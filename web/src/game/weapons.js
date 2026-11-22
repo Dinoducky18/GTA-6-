@@ -123,6 +123,7 @@ export class Weapons {
         this.reloadT = 0; this.reloadLen = 0; this.held = false; this.queued = false; this.pumpT = 0; this.punchT = 0;
         this.hitMark = 0; this.hitMarks = 0; this.flashT = 0; this.kickVis = 0; this.scopeOn = false; this.posePitch = -0.9; this.spread = 1;
         this.burstLeft = 0;
+        this.trigger = false;       // the trigger was pulled while the gun could fire (automatic fire needs that)
     }
 
     // ------------------------------------------------------------------ what is owned
@@ -217,7 +218,8 @@ export class Weapons {
     // Can a gun be used right now?
     armed() {
         const g = this.game, p = g.player;
-        return g.state === 'playing' && g.mode === 'foot' && !p.swimming && p.knock <= 0 && !this.down;
+        // (not while a car sequence has the player: his hands are on the door, carseq.js)
+        return g.state === 'playing' && g.mode === 'foot' && !p.swimming && p.knock <= 0 && !this.down && !(g.people && g.people.seq.active);
     }
     aimView() {
         if (this.aim <= 0.001) return null;
@@ -259,7 +261,11 @@ export class Weapons {
         this.hitMark = Math.max(0, this.hitMark - real);
         this.kickVis = Math.max(0, this.kickVis - dt * 8);
         this.punchT = Math.max(0, this.punchT - dt);
-        const wantAim = armed && !st.melee && s.aim > 0.5 && this.switchT <= 0 && !this.wheelOpen;
+        // aim when firing (setting, on by default): pulling the trigger brings the gun up to
+        // the sights (or the scope) and it stays there a moment after the last shot
+        if (armed && !st.melee && s.fire > 0.5 && !this.wheelOpen && g.settings.autoAim !== false && (this.trigger || !this.held)) this.autoAimT = 0.8;
+        else this.autoAimT = Math.max(0, (this.autoAimT || 0) - dt);
+        const wantAim = armed && !st.melee && (s.aim > 0.5 || this.autoAimT > 0) && this.switchT <= 0 && !this.wheelOpen;
         this.aim = clamp(this.aim + (wantAim ? dt : -dt * 1.6) / Math.max(0.08, st.ads || 0.2), 0, 1);
         const wantUp = armed && !st.melee && (wantAim || this.raiseHold > 0);
         this.raise = clamp(this.raise + (wantUp ? dt * 9 : -dt * 4), 0, 1);
@@ -271,13 +277,17 @@ export class Weapons {
             const fire = s.fire > 0.5;
             const pressed = fire && !this.held;
             this.held = fire;
+            if (pressed) this.trigger = true; else if (!fire) this.trigger = false;
             if (st.melee) {
                 // fists and what is swung; a tool is poured, lit, thrown or sprayed (crime/tools.js)
                 if (st.tool && g.crimes) g.crimes.tools.use(this, st, fire, pressed, dt);
                 else if (pressed) this.punch();
             } else {
                 if (pressed) this.queued = true;
-                if ((st.auto ? fire : this.queued || this.burstLeft > 0) && this.cool <= 0.0001 && this.switchT <= 0) {
+                // (a trigger held since before the gun could fire, in a car, RT being throttle too, does not count)
+                // a scoped rifle aimed by the trigger alone waits until the scope is up, so the shot goes where the scope points
+                const scoping = st.scope && g.settings.autoAim !== false && s.aim <= 0.5 && this.aim < 0.85;
+                if ((st.auto ? fire && this.trigger : this.queued || this.burstLeft > 0) && this.cool <= 0.0001 && this.switchT <= 0 && !scoping) {
                     // a burst: three rounds for one pull of the trigger
                     if (st.burst && this.burstLeft <= 0 && this.queued) this.burstLeft = st.burst;
                     this.queued = false;
@@ -286,7 +296,7 @@ export class Weapons {
                 }
                 if (!fire && this.cool > 0.12) this.queued = false;
             }
-        } else { this.held = s.fire > 0.5; this.queued = false; this.burstLeft = 0; }
+        } else { this.held = s.fire > 0.5; this.queued = false; this.burstLeft = 0; this.trigger = false; }
         // reloading: a magazine at once, or shell after shell
         if (this.reloadT > 0) {
             if (!armed) this.reloadT = 0;
@@ -682,7 +692,11 @@ export class Weapons {
             car.controls.brake = 1; car.npcBrake = true;
             car.syncVisual(1, 0);
             // the driver gets out and runs
-            if (g.peds && mine) g.peds.spawnFleeing(a.x + Math.cos(a.yaw) * 1.6, a.z - Math.sin(a.yaw) * 1.6, a.yaw);
+            if (g.peds && mine) {
+                // (he is the one who was at the wheel: the seat is empty now, people.js)
+                const p = g.peds.spawnFleeing(a.x + Math.cos(a.yaw) * 1.6, a.z - Math.sin(a.yaw) * 1.6, a.yaw);
+                if (p) { car.hasDriver = false; if (car.driverLook) p.look = car.driverLook; }
+            }
             this.vehicleHit(car, H, dx, dy, dz, dmg, mine);
             return true;
         }
@@ -753,6 +767,9 @@ export class Weapons {
         const g = this.game;
         this.health = 0; this.down = true; this.downT = 2.4;
         this.wheel.hide(false);
+        // a car sequence that has the player ends here: it would carry him into the car
+        const seq = g.people && g.people.seq;
+        if (seq && seq.player) seq.player.finish(true);
         if (g.mode === 'drive' && g.vehicle) g.exitVehicle(true);
         g.player.knock = 6;
         g.ui.big('DOWN', 2.4);
@@ -761,6 +778,7 @@ export class Weapons {
     // Wake on the pavement outside the nearest hospital, a tenth of the money poorer.
     wake() {
         const g = this.game, P = g.player.pos, plan = this.world.plan;
+        if (g.mode === 'drive' && g.vehicle) g.exitVehicle(true);       // (whatever put him in a vehicle meanwhile)
         let best = null, bd = 1e12;
         for (const h of this.world.content.spots.hospitals || []) { const d = (h.x - P.x) ** 2 + (h.z - P.z) ** 2; if (d < bd) { bd = d; best = h; } }
         if (best) {
@@ -1012,6 +1030,6 @@ export class Weapons {
         this.gun.visible = false; this.beam.visible = false; this.dot.visible = false;
         this.el.scope.classList.add('hidden'); this.el.scope.dataset.kind = '';
         this.crossKey = ''; this.cx.setTransform(1, 0, 0, 1, 0, 0); this.cx.clearRect(0, 0, this.el.cross.width, this.el.cross.width);
-        this.held = false; this.queued = false; this.aim = 0; this.scopeOn = false;
+        this.held = false; this.queued = false; this.aim = 0; this.scopeOn = false; this.autoAimT = 0;
     }
 }

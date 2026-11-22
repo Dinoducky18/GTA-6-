@@ -399,6 +399,7 @@ export class Traffic {
         const car = this.toPhysics(a, game);
         car.vel.multiplyScalar(0);
         if (game.peds) game.peds.spawnFleeing(a.x + Math.cos(a.yaw) * 1.6, a.z - Math.sin(a.yaw) * 1.6, a.yaw);
+        car.hasDriver = false;      // (people.js gave the car its driver in toPhysics: he has just got out)
         return car;
     }
 

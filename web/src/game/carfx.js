@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { applySoftState } from '../vehicles/cage.js';
 
-const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matrix4();
+const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matrix4(), _size = new THREE.Vector2();
 
 export class CarFx {
     constructor(game) {
@@ -17,10 +17,13 @@ export class CarFx {
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
         g.setAttribute('aPuff', new THREE.BufferAttribute(new Float32Array(N * 3), 3));      // size, opacity, darkness
+        // (a puff's size is in metres: on screen it follows the field of view and the height
+        // of the drawing buffer, uScale is half that height; 252 is the 505 px it was tuned at)
         this.mat = new THREE.ShaderMaterial({
             transparent: true, depthWrite: false,
-            vertexShader: `attribute vec3 aPuff; varying vec3 vPuff;
-                void main() { vPuff = aPuff; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = aPuff.x * 420.0 / max(0.5, -mv.z); }`,
+            uniforms: { uScale: { value: 252 } },
+            vertexShader: `attribute vec3 aPuff; uniform float uScale; varying vec3 vPuff;
+                void main() { vPuff = aPuff; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = aPuff.x * uScale * projectionMatrix[1][1] / max(0.5, -mv.z); }`,
             fragmentShader: `varying vec3 vPuff;
                 void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = smoothstep(1.0, 0.25, d) * vPuff.y; if (a < 0.01) discard; gl_FragColor = vec4(vec3(mix(0.62, 0.06, vPuff.z)), a); }`,
         });
@@ -164,6 +167,7 @@ export class CarFx {
             pf[i * 3] = p.size * (0.5 + u * 2.2); pf[i * 3 + 1] = Math.min(1, u * 6) * (1 - u) * 0.75; pf[i * 3 + 2] = p.dark;
         }
         this.points.visible = live > 0;
+        if (live > 0) this.mat.uniforms.uScale.value = game.renderer.getDrawingBufferSize(_size).y * 0.5;
         this.points.geometry.attributes.position.needsUpdate = true; this.points.geometry.attributes.aPuff.needsUpdate = true;
     }
 }

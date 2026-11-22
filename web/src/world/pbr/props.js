@@ -16,7 +16,7 @@ function fieldFor(city, P, id, items) {
     const lf = new LodField(city.scene, model, items, {
         radii: [(10 + 9 * size) * Math.min(1.2, k + 0.2), Math.min(far, 34 + 24 * size), far],
         caps: [Math.round(60 * k), Math.round(220 * k), Math.round(1400 * k)],
-        shadows: q.shadows,
+        shadows: true,      // (whether a shadow pass runs is the sun's and the renderer's business)
     });
     city.fields.push(lf);
     return lf;

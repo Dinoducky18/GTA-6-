@@ -110,7 +110,14 @@ export class Game {
             try { copied = document.execCommand('copy'); } catch (e) { copied = false; }
             ui.pauseNote(copied ? 'Performance report copied: paste it into a message' : 'Performance report shown below: select it and copy');
         });
-        ui.on('title', () => { this.save('auto', true); this.toTitle(hasSave()); });
+        ui.on('title', () => {
+            this.save('auto', true);
+            // Continue only if there is something to continue (this save, or an older one
+            // if this one failed), and a failed save is said so
+            this.toTitle(hasSave());
+            const note = document.getElementById('titlenote'), failed = 'Progress could not be saved in this browser (storage is blocked or full)';
+            if (note) { if (!this.saveOk) note.textContent = failed; else if (note.textContent === failed) note.textContent = ''; }
+        });
         ui.onPauseShown = () => this.drawPauseMap();
         ui.audio = () => this.audio;
         this.saves = new SavesScreen(ui, {
@@ -209,7 +216,9 @@ export class Game {
     }
 
     cleanupVehicles() {
-        const P = this.playerPos();
+        // (during a round on the shooting range the player's real place is where he comes back to)
+        const b = this.range && this.range.active ? this.range.back : null;
+        const P = b ? _look.set(b.x, b.y, b.z) : this.playerPos();
         for (const v of this.vehicles.slice()) {
             if (v === this.vehicle || v === this.ownCar || v.owned || v.rental) continue;
             if (this.police && this.police.units.some((u) => u.car === v)) continue;
@@ -256,7 +265,8 @@ export class Game {
         if (this.weapons) this.weapons.fx.density = s.effects === 'reduced' ? 0.5 : 1;      // half the particles of an impact
         this.input.sensitivity = s.sensitivity;
         this.input.invertY = s.invertY;
-        this.world.weather.setting = s.weather;
+        // (no weather indoors: on the shooting range the choice waits for the way out)
+        if (this.range && this.range.active) this.range.back.weather = s.weather; else this.world.weather.setting = s.weather;
         if (this.audio) this.audio.setVolume(s.volume, s.music);
         this.ui.setRestartNeeded(this.needsRestart());
         this.pauseDraw = 3;
@@ -284,6 +294,7 @@ export class Game {
         document.getElementById('app').classList.remove('paused');
         this.ui.show('title');
         this.ui.showHud(false);
+        this.ui.fade(false);
         document.getElementById('btn-continue').classList.toggle('hidden', !canContinue);
         document.getElementById('btn-load').classList.toggle('hidden', !canContinue);
         document.getElementById('btn-play').textContent = canContinue ? 'New game' : 'Play';
@@ -301,6 +312,8 @@ export class Game {
         if (this.audio) { this.audio.resume(); this.audio.setMuted(false); }
         const save = cont ? loadGame(slot) : null;
         this.autosave = 0; this.wantSave = null;
+        // (a car sequence from the game before must not finish in this one)
+        if (this.people && this.people.seq.player) this.people.seq.player.finish(true);
         for (const v of this.vehicles.slice()) if (!v.slot) this.removeVehicle(v);
         if (this.police) { this.police.wanted = 0; this.police.units.length = 0; this.police.gunCrime = false; }
         if (this.officers) this.officers.clear();
@@ -309,6 +322,8 @@ export class Game {
         if (this.nav) this.nav.clear();
         this.mode = 'foot';
         this.vehicle = null;
+        // (the game before may have been left while down, or while a sunk car faded out)
+        this.ui.fade(false); this.player.knock = 0; this.sinkFade = 0; this.sunk = 0;
         if (save) {
             this.money = save.money ?? 500;
             this.hour = save.hour ?? 15.5;
@@ -412,6 +427,7 @@ export class Game {
         this.mode = 'drive';
         v.driver = 'player';
         this.player.setVisible(false);
+        this.player.setGhost(false);       // (got in from the eyes view: the figure at the wheel is drawn)
         this.rig.mode = this.driveCamMode || 0;
         if (!silent) this.ui.message(v.name, 2);
         if (this.onEnterVehicle) this.onEnterVehicle(v);
@@ -631,6 +647,8 @@ export class Game {
         let pos = null;
         if (v && v.type === 'car') pos = { x: v.group.position.x, z: v.group.position.z, yaw: v.yaw };
         else if (this.ownCar) pos = { x: this.ownCar.group.position.x, z: this.ownCar.group.position.z, yaw: this.ownCar.yaw };
+        // (on the shooting range the clock shows a fixed midday: the real hour is kept there)
+        const hour = this.range && this.range.active ? this.range.back.hour : this.hour;
         const P = this.playerPos();
         const L = this.loadouts[this.who];
         const summary = { who: (L && L.name) || 'Player', place: this.world.districtName(P.x, P.z), money: Math.round(this.money), playTime: Math.round(this.playTime) };
@@ -638,7 +656,7 @@ export class Game {
         const more = {};
         if (this.crimes) more.crimes = this.crimes.serialize();
         if (this.roster) more.roster = this.roster.serialize();
-        this.saveOk = saveGame({ money: this.money, hour: this.hour, pos, progress: this.progress, car: this.carConfig, playTime: this.playTime, characters: this.loadouts.map((l) => l.serialize()), character: this.who, summary, ...more }, slot);
+        this.saveOk = saveGame({ money: this.money, hour, pos, progress: this.progress, car: this.carConfig, playTime: this.playTime, characters: this.loadouts.map((l) => l.serialize()), character: this.who, summary, ...more }, slot);
         this.autosave = 0;
         if (!quiet && this.state === 'playing') this.ui.saving(this.saveOk, this.saveOk ? '' : `The game could not be saved. ${storageErrorText()}`);
         return this.saveOk;
@@ -828,7 +846,8 @@ export class Game {
         if (input.consume('camera')) this.rig.mode = (this.rig.mode + 1) % 2;
         this.rig.lookBack = input.down('KeyB');
         const v = this.vehicle;
-        if (input.consume('enter')) {
+        // (not while down or knocked over: the key would put him back in a car)
+        if (input.consume('enter') && !(this.mode === 'foot' && (this.weapons.down || this.player.knock > 0))) {
             if (this.people && this.people.seq.onKey()) { /* an animated sequence took the key (carseq.js) */ }
             else if (this.mode === 'drive') this.exitVehicle();
             else this.tryEnter();

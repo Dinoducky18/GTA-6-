@@ -293,7 +293,7 @@ export class People {
         this.gunUp = true;
         const reloading = w.reloadT > 0;
         if (reloading) { if (!this.gunReload) an.playUpperBody('reload'); } else if (w.kickVis > 0.9 && !(this.gunKick > 0.9)) an.playUpperBody('fire');
-        else if (!an.upper || (an.upper.name !== 'fire' && an.upper.name !== 'reload')) an.playUpperBody('aim');
+        else if (!an.upper || an.upperHold < 0 || (an.upper.name !== 'fire' && an.upper.name !== 'reload')) an.playUpperBody('aim');
         this.gunReload = reloading; this.gunKick = w.kickVis;
         if (!w.placed || reloading || game.rig.mode === 1 || w.scopeOn) return;
         // where the gun was put last frame, carried along with the player since
@@ -459,9 +459,11 @@ export class People {
         }
         // physics cars that still have someone in them
         for (const v of game.vehicles) {
-            if (v.type !== 'car' || v === game.vehicle || this.seq.car === v) continue;
-            const cop = game.police.units.some((u) => u.car === v);
-            if (!v.hasDriver && !cop) continue;
+            // (the car of a running sequence keeps its driver in the seat until he is taken out of it)
+            if (v.type !== 'car' || v === game.vehicle || (this.seq.car === v && !v.hasDriver)) continue;
+            // (a patrol car whose officers are out on foot, or gone, or whose driver is being walked out, is empty)
+            const unit = game.police.units.find((u) => u.car === v), cop = !!unit;
+            if (unit ? (unit.hold || unit.empty || v.hasDriver === false) : !v.hasDriver) continue;
             if (v.group.position.distanceToSquared(game.camera.position) > 60 * 60) continue;
             const info = this.seatOf(v);
             if (!info) continue;

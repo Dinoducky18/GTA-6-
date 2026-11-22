@@ -75,6 +75,10 @@ export async function loadModels(tier, step) {
         const bytes = assetBytes(`${m.id}.glb`);
         const gltf = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
         const seen = new Set();
+        // materials of one .glb may share a texture: it is shrunk once (the first shrink
+        // closes the image, so a second would be left holding an empty one)
+        const done = new Map();
+        const once = (t, max) => { if (!done.has(t)) done.set(t, shrink(t, max)); return done.get(t); };
         gltf.scene.traverse((o) => {
             if (!o.isMesh) return;
             for (const mat of [].concat(o.material)) {
@@ -82,15 +86,15 @@ export async function loadModels(tier, step) {
                 seen.add(mat);
                 // (at the middle tier a prop's textures are halved: there are many of them)
                 const cap = (t) => Math.max(64, Math.min(T.model, (t.image ? t.image.width : T.model) / (T.modelDiv || 1)));
-                if (mat.map) { mat.map = shrink(mat.map, cap(mat.map)); mat.map.anisotropy = Math.min(4, T.aniso); }
+                if (mat.map) { mat.map = once(mat.map, cap(mat.map)); mat.map.anisotropy = Math.min(4, T.aniso); }
                 if (mat.normalMap) {
-                    if (T.modelMaps) mat.normalMap = shrink(mat.normalMap, Math.max(64, cap(mat.normalMap) / 2));
+                    if (T.modelMaps) mat.normalMap = once(mat.normalMap, Math.max(64, cap(mat.normalMap) / 2));
                     else { mat.normalMap.dispose(); mat.normalMap = null; }
                 }
                 // occlusion, roughness and metalness share one image
                 const arm = mat.roughnessMap || mat.metalnessMap || mat.aoMap;
                 if (arm) {
-                    if (T.modelMaps) { const t = shrink(arm, cap(arm)); if (mat.roughnessMap) mat.roughnessMap = t; if (mat.metalnessMap) mat.metalnessMap = t; if (mat.aoMap) mat.aoMap = t; }
+                    if (T.modelMaps) { const t = once(arm, cap(arm)); if (mat.roughnessMap) mat.roughnessMap = t; if (mat.metalnessMap) mat.metalnessMap = t; if (mat.aoMap) mat.aoMap = t; }
                     else { arm.dispose(); mat.roughnessMap = mat.metalnessMap = mat.aoMap = null; mat.roughness = 0.8; mat.metalness = 0.05; }
                 }
                 mat.envMapIntensity = 0.7;

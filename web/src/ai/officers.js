@@ -22,7 +22,7 @@ export class Officers {
         this.world = game.world;
         this.mesh = makeCrowd(MAX);
         this.mesh.count = MAX;
-        this.mesh.castShadow = game.quality.shadows;
+        this.mesh.castShadow = true;
         game.scene.add(this.mesh);
         // the service pistol, once for all of them
         this.spec = gunParts(gunOf('glock17'), {});

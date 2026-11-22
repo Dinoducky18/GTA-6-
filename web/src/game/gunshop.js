@@ -87,6 +87,8 @@ export class GunShop {
     open(marker) {
         const g = this.game;
         if (g.state !== 'playing' || g.mode !== 'foot') return;
+        // (still getting out of the car: the sequence would pull him back from the range)
+        if (g.people && g.people.seq.active) return;
         if (g.police && g.police.wanted > 0) { g.ui.message('Harbor Arms is closed to you while the police are looking for you', 3); return; }
         this.marker = marker;
         g.autosaveSoon('building');        // (walking into a shop is a safe moment)

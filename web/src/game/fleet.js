@@ -75,7 +75,8 @@ export class Fleet {
         this.timer -= dt;
         if (this.timer > 0) return;
         this.timer = 2;
-        const P = game.playerPos();
+        // (during a round on the shooting range the player's real place is where he comes back to)
+        const P = game.range && game.range.active ? game.range.back : game.playerPos();
         for (const sl of this.slots) {
             const v = sl.vehicle;
             const away = Math.hypot(P.x - sl.x, P.z - sl.z);

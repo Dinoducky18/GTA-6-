@@ -358,6 +358,7 @@ export class SoundTest {
         this.ui.push('soundtest');
         this.open = true;
         this.wasMuted = audio.muted;
+        this.wasStation = audio.station;      // (the station tried here is not the game's)
         audio.testing = this.game;
         audio.radioAnywhere = true;
         audio.setMuted(false);
@@ -382,6 +383,7 @@ export class SoundTest {
         this.game.state = 'playing';
         audio.testing = null;
         audio.radioAnywhere = false;
+        audio.station = this.wasStation; audio.radioText = '';
         audio.setMuted(this.wasMuted);
     }
 

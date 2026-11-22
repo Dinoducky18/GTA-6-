@@ -225,8 +225,11 @@ export class GameAudio {
         this.ambience.update(dt, game, v);
         // radio in cars
         const inCar = this.radioAnywhere || (v && (v.type === 'car' || v.type === 'boat'));
-        if (game.input.consume('radioNext')) { this.station = this.station >= STATIONS.length - 1 ? -1 : this.station + 1; this.radioText = ''; }
-        if (game.input.consume('radioPrev')) { this.station = this.station <= -1 ? STATIONS.length - 1 : this.station - 1; this.radioText = ''; }
+        // (only where the radio is: on foot the same keys and the d-pad change the gun, and with
+        // the weapon wheel open they step through a class)
+        const tune = inCar && !(game.weapons && game.weapons.wheelOpen);
+        if (tune && game.input.consume('radioNext')) { this.station = this.station >= STATIONS.length - 1 ? -1 : this.station + 1; this.radioText = ''; }
+        if (tune && game.input.consume('radioPrev')) { this.station = this.station <= -1 ? STATIONS.length - 1 : this.station - 1; this.radioText = ''; }
         if (!this.radioText) this.radioText = this.station >= 0 ? `Radio: ${STATIONS[this.station].name}` : 'Radio off';
         game.ui.setRadio(inCar ? this.radioText : '');
         this.set(this.music.gain, inCar && this.station >= 0 ? this.settings.music * 0.55 : 0, 0.3);

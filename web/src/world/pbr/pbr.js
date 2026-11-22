@@ -15,7 +15,23 @@ export const PBR = { ready: false, tier: -1, surf: null, noise: null, atlas: {},
 const frame = () => new Promise((r) => setTimeout(r, 0));
 
 // progress(fraction, text). Resolves to PBR (ready or not).
+// One embedded file that cannot be read or decoded does not end the start: what was
+// unpacked is dropped, PBR.ready stays false and the island is built with the painted
+// look, as in a lite build.
 export async function loadPbr(renderer, settings, progress) {
+    if (!hasAssets()) return PBR;
+    try {
+        return await readPbr(renderer, settings, progress);
+    } catch (e) {
+        console.warn('Neon Harbor: the embedded textures and models could not be read, so the painted look is used instead.', e);
+        for (const t of [PBR.noise, PBR.pano, ...Object.values(PBR.surf || {})]) if (t && t.isTexture) t.dispose();
+        PBR.surf = null; PBR.noise = null; PBR.pano = null; PBR.atlas = {}; PBR.models = {}; PBR.tier = -1; PBR.ready = false;
+        textureStats.bytes = 0; textureStats.count = 0;
+        releaseAssets();
+        return PBR;
+    }
+}
+async function readPbr(renderer, settings, progress) {
     if (!hasAssets()) return PBR;
     const ix = assetIndex();
     const tier = textureTier(settings);

@@ -149,7 +149,7 @@ export class Post {
     resizeTargets(w, h) {
         if (!this.rtScene || !this.mFinal) return false;
         let levels = 0;
-        for (let i = 0, ww = w >> 1, hh = h >> 1; i < 5 && ww > 8 && hh > 8; i++, ww >>= 1, hh >>= 1) levels++;
+        for (let i = 0, ww = w >> 1, hh = h >> 1; i < 5 && (i === 0 || (ww > 8 && hh > 8)); i++, ww >>= 1, hh >>= 1) levels++;
         if (levels !== this.bloom.length || levels === 0) return false;
         this.rtScene.setSize(w, h);
         for (let i = 0, ww = w >> 1, hh = h >> 1; i < levels; i++, ww >>= 1, hh >>= 1) { this.bloom[i].down.setSize(Math.max(2, ww), Math.max(2, hh)); this.bloom[i].up.setSize(Math.max(2, ww), Math.max(2, hh)); }
@@ -184,7 +184,8 @@ export class Post {
             return rt;
         };
         this.bloom = [];
-        for (let i = 0, ww = w >> 1, hh = h >> 1; i < 5 && ww > 8 && hh > 8; i++, ww >>= 1, hh >>= 1) this.bloom.push({ down: small(ww, hh), up: small(ww, hh) });
+        // (always one level, however small the picture: render() reads the first and the last)
+        for (let i = 0, ww = w >> 1, hh = h >> 1; i < 5 && (i === 0 || (ww > 8 && hh > 8)); i++, ww >>= 1, hh >>= 1) this.bloom.push({ down: small(ww, hh), up: small(ww, hh) });
         const ao = level >= 2;
         this.rtAO = ao ? small(w >> 1, h >> 1, THREE.UnsignedByteType) : null;
         if (ao) {
@@ -221,7 +222,11 @@ export class Post {
         const r = this.renderer;
         r.info.reset();
         const level = this.failed ? 0 : (LEVEL[this.quality.name] ?? 2);
-        if (level === 0) { r.setRenderTarget(null); r.render(scene, camera); return; }
+        if (level === 0) {
+            // (quality dropped to Low in play: the targets of the level before are not kept)
+            if (this.rtScene) { this.dispose(); this.w = this.h = 0; this.builtLevel = -1; }
+            r.setRenderTarget(null); r.render(scene, camera); return;
+        }
         r.getDrawingBufferSize(this.size);
         const w = Math.max(4, Math.floor(this.size.x)), h = Math.max(4, Math.floor(this.size.y));
         if (w !== this.w || h !== this.h || level !== this.builtLevel) { if (level !== this.builtLevel || !this.resizeTargets(w, h)) this.build(level, w, h); }

@@ -277,6 +277,12 @@ export class CarSeq {
         pl.vel.set(0, 0, 0);
         this.log.push(kind);
         this.kind = kind;
+        if (kind !== 'exit' && kind !== 'dismount') {
+            // from on foot: the arms leave the gun, which is put away for the sequence (weapons.js armed())
+            const f = this.people.playerFig;
+            f.setIK('handL', null); f.setIK('handR', null);
+            this.people.playerAnim.playUpperBody(null);
+        }
         this.player = new Runner(this, this.who, car, door, steps, (r, cancelled) => {
             this.player = null; this.car = null;
             pl.yaw = r.yaw; pl.vel.set(0, 0, 0);
@@ -364,7 +370,12 @@ export class CarSeq {
         };
         const steps = [...approach(car, g.player.pos, door.A0, { cancel: this.cancelCheck(), patience: 7 }), face(0.14), reach(0.2), openDoor(0.3), grab, pull, stepTo('S1', 0.36, 'yawS1'), sitDown(), closeDoor()];
         const ok = this.start('steal', car, door, steps, (r, cancelled) => {
-            if (cancelled) { setPartOpen(car, door.name, 0); return; }
+            if (cancelled) {
+                setPartOpen(car, door.name, 0);
+                // called off with the driver half out: he is back in his seat
+                if (victim && !victim.update) { people.release(victim); car.hasDriver = true; }
+                return;
+            }
             car.npcBrake = false;
             g.enterVehicle(car);
         });
@@ -475,6 +486,7 @@ export class CarSeq {
                 a.skip = false;
             });
             a.skip = true;
+            a.runner = r;      // (for whoever ends the ride early: activities.js)
             this.others.add(r);
             this.passenger = a;
         } else if (this.passenger) {

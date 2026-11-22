@@ -252,8 +252,8 @@ export class Animator {
     // 'aim' | 'fire' | 'reload' are here for the weapons to use; one-shots end by themselves.
     playUpperBody(name, hold = 0) {
         if (name === (this.upper && this.upper.name) && !ONE_SHOT[name]) { this.upperHold = hold; return; }
-        if (!name) { this.upperHold = 0.0001; return; }
-        this.upper = { name, fn: UPPER_CLIPS[name], after: this.upper && ONE_SHOT[name] && !ONE_SHOT[this.upper.name] ? this.upper.name : null };
+        if (!name) { this.upper.after = null; this.upperHold = -1; return; }      // (below zero: fading out)
+        this.upper = { name, fn: UPPER_CLIPS[name], after: ONE_SHOT[name] && this.upper && this.upperHold >= 0 ? (ONE_SHOT[this.upper.name] ? this.upper.after : this.upper.name) : null };
         this.upperT = 0; this.upperHold = hold || ONE_SHOT[name] || 0;
     }
 
@@ -278,7 +278,15 @@ export class Animator {
         if (this.upper) {
             this.upperT += dt;
             let want = 1;
-            if (this.upperHold > 0) { this.upperHold -= dt; if (this.upperHold <= 0) want = 0; }
+            if (this.upperHold > 0) {
+                this.upperHold -= dt;
+                if (this.upperHold <= 0) {
+                    // its time is up: straight on to what it interrupted, or fade out (and stay fading)
+                    const after = this.upper.after;
+                    if (after) { this.upper = null; this.playUpperBody(after); } else this.upperHold = -1;
+                }
+            }
+            if (this.upperHold < 0) want = 0;
             this.upperW += (want - this.upperW) * Math.min(1, dt * 9);
             if (want === 0 && this.upperW < 0.02) {
                 const after = this.upper.after;

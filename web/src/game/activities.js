@@ -306,6 +306,7 @@ export class Activities {
         if (d < 7 && v.speed < 2.5) {
             if (c.stage === 'pickup') {
                 if (g.people && c.passenger) g.people.seq.fare(v, true, c.passenger, c.passenger.look);      // walks to the door and gets in
+                c.car = v;
                 if (c.passenger && g.peds) { const i = g.peds.list.indexOf(c.passenger); if (i >= 0) g.peds.remove(i); c.passenger = null; }
                 // destination 400-1200 m away
                 for (let k = 0; k < 30; k++) {
@@ -530,6 +531,14 @@ export class Activities {
     endActivity(msg) {
         const g = this.game;
         if (this.current && this.current.passenger && g.peds) { const i = g.peds.list.indexOf(this.current.passenger); if (i >= 0) g.peds.remove(i); }
+        // a fare still on board gets out and walks off; if the car is moving or gone, or he
+        // was still on his way to the door, he is simply no longer there
+        const sq = g.people && g.people.seq, fare = sq && sq.passenger;
+        if (fare) {
+            const car = this.current && this.current.car;
+            if (car && g.vehicles.includes(car) && car.speed < 2.5 && !(fare.runner && !fare.runner.over)) sq.fare(car, false);
+            if (sq.passenger === fare) { if (fare.runner) fare.runner.finish(true); g.people.release(fare); sq.passenger = null; }
+        }
         this.current = null;
         this.fareMarker.hidden = true;
         this.setMarkersVisible(true);

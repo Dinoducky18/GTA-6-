@@ -643,7 +643,7 @@ input[type=range]:focus-visible { outline: none; }
           <tr><td>E</td><td>Start what a marker offers, walk into a shop</td></tr>
           <tr><th colspan="2">Guns (on foot)</th></tr>
           <tr><td>Right mouse</td><td>Aim</td></tr>
-          <tr><td>Left mouse</td><td>Fire (unarmed: shove)</td></tr>
+          <tr><td>Left mouse</td><td>Fire, and aim down the sights while firing (Settings: Aim when firing). Unarmed: shove</td></tr>
           <tr><td>R</td><td>Reload</td></tr>
           <tr><td>Tab or Q (hold)</td><td>Weapon wheel: point at a class, let go</td></tr>
           <tr><td>1 to 9, 0, -</td><td>Weapon class (again: the next in it); 0 melee, - tools</td></tr>
@@ -1110,6 +1110,7 @@ const DEFAULTS = {
     softBody: true,        // SOFT-BODY HOOK (optional): node-and-beam physics for the player's car and those near it
     softBodySoftness: 1.5, // how easily the bodywork bends (1 the solver's own default, 2 very soft)
     blood: true,
+    autoAim: true,         // pulling the trigger also aims down the sights (or the scope)
     autosave: 1,           // minutes between automatic saves (0: off; 1, 2, 5, 10)
     uiAnim: true,          // menu and HUD animation (the system's "reduce motion" switches it off too)
     navChevrons: true,     // a line of chevrons on the road ahead while a route is set
@@ -1981,7 +1982,8 @@ class Input {
                 // this click captures the mouse: it must not also fire a shot (unless
                 // the browser cannot capture the mouse at all)
                 if (e.button === 0 && !this.lockFailed) this.fireBlocked = true;
-                try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { this.lockFailed = true; this.fireBlocked = false; }); } catch (err) { this.lockFailed = true; this.fireBlocked = false; }
+                // (refused: this click still does not fire; the next one will, until a capture works again)
+                try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { this.lockFailed = true; }); } catch (err) { this.lockFailed = true; }
             }
             e.preventDefault();
         });
@@ -1997,11 +1999,29 @@ class Input {
                 this.mouseDY += e.movementY || 0;
             }
         });
-        canvas.addEventListener('wheel', (e) => { this.edges.add(e.deltaY > 0 ? 'weaponNext' : 'weaponPrev'); e.preventDefault(); }, { passive: false });
-        document.addEventListener('pointerlockerror', () => { this.lockFailed = true; this.fireBlocked = false; });
+        // The mouse wheel: one notch is one step. A trackpad swipe or a free-spinning wheel
+        // is a stream of small events: the first steps at once, then one step for every 100
+        // pixels scrolled and at most one every 150 ms. Sideways scrolling is nothing.
+        this.wheelAt = -1e9; this.wheelStepAt = -1e9; this.wheelAcc = 0; this.wheelDir = 0;
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const dy = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1);
+            if (!dy) return;
+            const now = performance.now(), dir = dy > 0 ? 1 : -1;
+            let stepNow = false;
+            if (now - this.wheelAt > 200 || dir !== this.wheelDir) { stepNow = true; this.wheelAcc = 0; }      // a new gesture
+            else {
+                this.wheelAcc = Math.min(200, this.wheelAcc + Math.abs(dy));
+                if (this.wheelAcc >= 100 && now - this.wheelStepAt >= 150) { this.wheelAcc -= 100; stepNow = true; }
+            }
+            this.wheelAt = now; this.wheelDir = dir;
+            if (stepNow) { this.wheelStepAt = now; this.edges.add(dir > 0 ? 'weaponNext' : 'weaponPrev'); }
+        }, { passive: false });
+        document.addEventListener('pointerlockerror', () => { this.lockFailed = true; });
         document.addEventListener('pointerlockchange', () => {
             const was = this.locked;
             this.locked = document.pointerLockElement === canvas;
+            if (this.locked) this.lockFailed = false;      // the mouse can be captured after all
             // lost without the game asking (the player pressed Esc, or switched windows)
             if (was && !this.locked && !this.releasing && this.onLockLost) this.onLockLost();
             this.releasing = false;
@@ -4367,6 +4387,7 @@ class UI {
         row('Speed and distance in', select('mph', [false, true], ['km/h, metres', 'mph, feet and miles']));
         row('Chevrons on the road', toggle('navChevrons'), 'A line of arrows on the road ahead while a route is set and you are driving.');
         row('Blood', select('blood', [true, false], ['On', 'Off']));
+        row('Aim when firing', select('autoAim', [true, false], ['On', 'Off']));
 
         section('Sound');
         row('Sound volume', range('volume', 0, 1, 0.05, pct));
@@ -14593,6 +14614,10 @@ async function loadModels(tier, step) {
         const bytes = assetBytes(`${m.id}.glb`);
         const gltf = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
         const seen = new Set();
+        // materials of one .glb may share a texture: it is shrunk once (the first shrink
+        // closes the image, so a second would be left holding an empty one)
+        const done = new Map();
+        const once = (t, max) => { if (!done.has(t)) done.set(t, shrink(t, max)); return done.get(t); };
         gltf.scene.traverse((o) => {
             if (!o.isMesh) return;
             for (const mat of [].concat(o.material)) {
@@ -14600,15 +14625,15 @@ async function loadModels(tier, step) {
                 seen.add(mat);
                 // (at the middle tier a prop's textures are halved: there are many of them)
                 const cap = (t) => Math.max(64, Math.min(T.model, (t.image ? t.image.width : T.model) / (T.modelDiv || 1)));
-                if (mat.map) { mat.map = shrink(mat.map, cap(mat.map)); mat.map.anisotropy = Math.min(4, T.aniso); }
+                if (mat.map) { mat.map = once(mat.map, cap(mat.map)); mat.map.anisotropy = Math.min(4, T.aniso); }
                 if (mat.normalMap) {
-                    if (T.modelMaps) mat.normalMap = shrink(mat.normalMap, Math.max(64, cap(mat.normalMap) / 2));
+                    if (T.modelMaps) mat.normalMap = once(mat.normalMap, Math.max(64, cap(mat.normalMap) / 2));
                     else { mat.normalMap.dispose(); mat.normalMap = null; }
                 }
                 // occlusion, roughness and metalness share one image
                 const arm = mat.roughnessMap || mat.metalnessMap || mat.aoMap;
                 if (arm) {
-                    if (T.modelMaps) { const t = shrink(arm, cap(arm)); if (mat.roughnessMap) mat.roughnessMap = t; if (mat.metalnessMap) mat.metalnessMap = t; if (mat.aoMap) mat.aoMap = t; }
+                    if (T.modelMaps) { const t = once(arm, cap(arm)); if (mat.roughnessMap) mat.roughnessMap = t; if (mat.metalnessMap) mat.metalnessMap = t; if (mat.aoMap) mat.aoMap = t; }
                     else { arm.dispose(); mat.roughnessMap = mat.metalnessMap = mat.aoMap = null; mat.roughness = 0.8; mat.metalness = 0.05; }
                 }
                 mat.envMapIntensity = 0.7;
@@ -14742,7 +14767,23 @@ const PBR = { ready: false, tier: -1, surf: null, noise: null, atlas: {}, models
 const frame = () => new Promise((r) => setTimeout(r, 0));
 
 // progress(fraction, text). Resolves to PBR (ready or not).
+// One embedded file that cannot be read or decoded does not end the start: what was
+// unpacked is dropped, PBR.ready stays false and the island is built with the painted
+// look, as in a lite build.
 async function loadPbr(renderer, settings, progress) {
+    if (!hasAssets()) return PBR;
+    try {
+        return await readPbr(renderer, settings, progress);
+    } catch (e) {
+        console.warn('Neon Harbor: the embedded textures and models could not be read, so the painted look is used instead.', e);
+        for (const t of [PBR.noise, PBR.pano, ...Object.values(PBR.surf || {})]) if (t && t.isTexture) t.dispose();
+        PBR.surf = null; PBR.noise = null; PBR.pano = null; PBR.atlas = {}; PBR.models = {}; PBR.tier = -1; PBR.ready = false;
+        textureStats.bytes = 0; textureStats.count = 0;
+        releaseAssets();
+        return PBR;
+    }
+}
+async function readPbr(renderer, settings, progress) {
     if (!hasAssets()) return PBR;
     const ix = assetIndex();
     const tier = textureTier(settings);
@@ -16014,7 +16055,7 @@ function fieldFor(city, P, id, items) {
     const lf = new LodField(city.scene, model, items, {
         radii: [(10 + 9 * size) * Math.min(1.2, k + 0.2), Math.min(far, 34 + 24 * size), far],
         caps: [Math.round(60 * k), Math.round(220 * k), Math.round(1400 * k)],
-        shadows: q.shadows,
+        shadows: true,      // (whether a shadow pass runs is the sun's and the renderer's business)
     });
     city.fields.push(lf);
     return lf;
@@ -16688,7 +16729,9 @@ class City {
             const built = buildBuildings(C, this.tex.facade);
             const mesh = built.mesh, items = built.items, mat = pbrFacade(this) || built.mat;
             mesh.material = mat;
-            mesh.castShadow = q.shadows; mesh.receiveShadow = true;
+            // (cast shadows whatever the quality the island is built with: the sun's castShadow
+            // and the renderer decide whether a shadow pass runs, and Shadows can be turned on in play)
+            mesh.castShadow = true; mesh.receiveShadow = true;
             this.buildings = mesh;
             this.materials.night.push(mat);
             this.facadeMat = mat;
@@ -16710,7 +16753,7 @@ class City {
             const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0);
             const mat = pbrPlain(this) || new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.05 });
             const mesh = makeInstanced(geo, mat, Math.min(C.plain.length, q.plainCap), true);
-            mesh.castShadow = q.shadows; mesh.receiveShadow = true;
+            mesh.castShadow = true; mesh.receiveShadow = true;
             this.fields.push(new NearField(mesh, C.plain, {
                 radiusFn: (q) => Math.min(900, q.drawDistance), quality: q,
                 matrixOf: (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(b.w, b.h, b.d)),
@@ -16723,7 +16766,7 @@ class City {
             const geo = gableGeometry();
             const mat = pbrGable(this) || roofMaterial();
             const mesh = makeInstanced(geo, mat, C.gables.length, true);
-            mesh.castShadow = q.shadows; mesh.receiveShadow = true;
+            mesh.castShadow = true; mesh.receiveShadow = true;
             this.fields.push(new NearField(mesh, C.gables, {
                 radiusFn: (q) => q.drawDistance, quality: q,
                 matrixOf: (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(b.w, b.h, b.d)),
@@ -16736,7 +16779,7 @@ class City {
             const geo = new THREE.CylinderGeometry(1, 1, 1, 20, 1); geo.translate(0, 0.5, 0);
             const mat = pbrCyl(this) || new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0.3 });
             const mesh = makeInstanced(geo, mat, C.cyl.length, true);
-            mesh.castShadow = q.shadows; mesh.receiveShadow = true;
+            mesh.castShadow = true; mesh.receiveShadow = true;
             this.fields.push(new NearField(mesh, C.cyl, {
                 radiusFn: (q) => q.drawDistance, quality: q,
                 matrixOf: (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.identity(), _s.set(b.r, b.h, b.r)),
@@ -16749,7 +16792,7 @@ class City {
             const geo = containerGeometry();
             const mat = pbrContainer(this) || containerMaterial();
             const mesh = makeInstanced(geo, mat, C.containers.length, true);
-            mesh.castShadow = q.shadows; mesh.receiveShadow = true;
+            mesh.castShadow = true; mesh.receiveShadow = true;
             this.fields.push(new NearField(mesh, C.containers, {
                 radiusFn: (q) => Math.min(1200, q.drawDistance), quality: q,
                 matrixOf: (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(1, 1, 1)),
@@ -16798,7 +16841,7 @@ class City {
             for (const [items, geoFn] of [[normal, () => propGeometry(type)], [small, smallLampGeometry]]) {
                 if (!items.length) continue;
                 const mesh = makeInstanced(geoFn(), this.propMat, Math.min(items.length, q.propCap), type === PROP.UMBRELLA);
-                mesh.castShadow = q.shadows && (type === PROP.LAMP || type === PROP.BUSSTOP || type === PROP.BILLBOARD || type === PROP.LIFEGUARD);
+                mesh.castShadow = (type === PROP.LAMP || type === PROP.BUSSTOP || type === PROP.BILLBOARD || type === PROP.LIFEGUARD);
                 mesh.receiveShadow = true;
                 const nf = new NearField(mesh, items, {
                     radiusFn: (q) => type === PROP.BILLBOARD ? Math.min(600, q.drawDistance) : type === PROP.LAMP ? Math.min(420, q.drawDistance * 0.45) : q.propRadius, quality: q,
@@ -16861,13 +16904,13 @@ class City {
             // near: trunk + leaf cards
             const nearR = q.treeNear;
             const trunk = makeInstanced(treeTrunk(type), trunkMat, Math.min(items.length, q.treeNearCap));
-            trunk.castShadow = q.shadows; trunk.receiveShadow = true;
+            trunk.castShadow = true; trunk.receiveShadow = true;
             this.fields.push(new NearField(trunk, items, { radiusFn: (qq) => qq.treeNear, quality: q, matrixOf }));
             scene.add(trunk);
             const crownGeo = treeCrownNear(type);
             if (crownGeo) {
                 const crown = makeInstanced(crownGeo, leafMat(crownTex[type], crownTint[type]), Math.min(items.length, q.treeNearCap));
-                crown.castShadow = q.shadows; crown.receiveShadow = true;
+                crown.castShadow = true; crown.receiveShadow = true;
                 const cf = new NearField(crown, items, { radiusFn: (qq) => qq.treeNear, quality: q, matrixOf });
                 this.fields.push(cf);
                 crownGeo.computeBoundingBox();
@@ -16888,7 +16931,7 @@ class City {
         const C = this.C, scene = this.scene;
         const items = C.tlights;
         const mesh = makeInstanced(propGeometry(PROP.TLIGHT), this.propMat, items.length);
-        mesh.castShadow = this.quality.shadows;
+        mesh.castShadow = true;
         this.fields.push(new NearField(mesh, items, {
             radius: 500,
             matrixOf: (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.yaw), _s.set(1, 1, 1)),
@@ -24964,6 +25007,7 @@ class Traffic {
         const car = this.toPhysics(a, game);
         car.vel.multiplyScalar(0);
         if (game.peds) game.peds.spawnFleeing(a.x + Math.cos(a.yaw) * 1.6, a.z - Math.sin(a.yaw) * 1.6, a.yaw);
+        car.hasDriver = false;      // (people.js gave the car its driver in toPhysics: he has just got out)
         return car;
     }
 
@@ -25035,7 +25079,7 @@ class Peds {
         // only the slots in use are drawn
         this.cap = PEDS_MAX.ultra * 2 + 8;
         this.mesh = makeCrowd(this.cap);
-        this.mesh.castShadow = game.quality.shadows;
+        this.mesh.castShadow = true;
         game.scene.add(this.mesh);
         this.list = [];
         this.free = [];
@@ -25117,6 +25161,7 @@ class Peds {
         if (!p) return;
         p.x = x; p.z = z;
         this.flee(p, x - Math.sin(yaw), z - Math.cos(yaw), 8);
+        return p;
     }
 
     remove(i) {
@@ -25499,6 +25544,7 @@ class Police {
         if (gun && (floor > this.wanted || add || this.wanted > 0)) { this.gunCrime = true; this.lastSeen.copy(pos); this.seenTimer = 0; }
         if (!add && floor <= this.wanted) return;
         const before = this.wanted;
+        if (before === 0) this.chaseTime = 0;      // a new chase
         this.wanted = Math.min(5, Math.max(this.wanted + (type === 'theft' && this.wanted > 0 ? 0 : add), floor, 1));
         this.lastSeen.copy(pos);
         this.seenTimer = 0;
@@ -25550,7 +25596,7 @@ class Police {
             for (const a of game.traffic.agents) if (a.kind === 'police' && (a.x - P.x) ** 2 + (a.z - P.z) ** 2 < 30 * 30) { this.crime('speeding', P); break; }
         }
         if (this.wanted === 0) {
-            this.gunCrime = false; this.pedShots = 0;
+            this.gunCrime = false; this.pedShots = 0; this.chaseTime = 0;
             for (let i = this.units.length - 1; i >= 0; i--) this.retire(i, P);
             game.ui.setStars(0, false);
             return;
@@ -26740,7 +26786,7 @@ class Officers {
         this.world = game.world;
         this.mesh = makeCrowd(MAX);
         this.mesh.count = MAX;
-        this.mesh.castShadow = game.quality.shadows;
+        this.mesh.castShadow = true;
         game.scene.add(this.mesh);
         // the service pistol, once for all of them
         this.spec = gunParts(gunOf('glock17'), {});
@@ -27394,6 +27440,7 @@ class Activities {
         if (d < 7 && v.speed < 2.5) {
             if (c.stage === 'pickup') {
                 if (g.people && c.passenger) g.people.seq.fare(v, true, c.passenger, c.passenger.look);      // walks to the door and gets in
+                c.car = v;
                 if (c.passenger && g.peds) { const i = g.peds.list.indexOf(c.passenger); if (i >= 0) g.peds.remove(i); c.passenger = null; }
                 // destination 400-1200 m away
                 for (let k = 0; k < 30; k++) {
@@ -27618,6 +27665,14 @@ class Activities {
     endActivity(msg) {
         const g = this.game;
         if (this.current && this.current.passenger && g.peds) { const i = g.peds.list.indexOf(this.current.passenger); if (i >= 0) g.peds.remove(i); }
+        // a fare still on board gets out and walks off; if the car is moving or gone, or he
+        // was still on his way to the door, he is simply no longer there
+        const sq = g.people && g.people.seq, fare = sq && sq.passenger;
+        if (fare) {
+            const car = this.current && this.current.car;
+            if (car && g.vehicles.includes(car) && car.speed < 2.5 && !(fare.runner && !fare.runner.over)) sq.fare(car, false);
+            if (sq.passenger === fare) { if (fare.runner) fare.runner.finish(true); g.people.release(fare); sq.passenger = null; }
+        }
         this.current = null;
         this.fareMarker.hidden = true;
         this.setMarkersVisible(true);
@@ -28930,7 +28985,8 @@ class Fleet {
         this.timer -= dt;
         if (this.timer > 0) return;
         this.timer = 2;
-        const P = game.playerPos();
+        // (during a round on the shooting range the player's real place is where he comes back to)
+        const P = game.range && game.range.active ? game.range.back : game.playerPos();
         for (const sl of this.slots) {
             const v = sl.vehicle;
             const away = Math.hypot(P.x - sl.x, P.z - sl.z);
@@ -30976,8 +31032,11 @@ class GameAudio {
         this.ambience.update(dt, game, v);
         // radio in cars
         const inCar = this.radioAnywhere || (v && (v.type === 'car' || v.type === 'boat'));
-        if (game.input.consume('radioNext')) { this.station = this.station >= STATIONS.length - 1 ? -1 : this.station + 1; this.radioText = ''; }
-        if (game.input.consume('radioPrev')) { this.station = this.station <= -1 ? STATIONS.length - 1 : this.station - 1; this.radioText = ''; }
+        // (only where the radio is: on foot the same keys and the d-pad change the gun, and with
+        // the weapon wheel open they step through a class)
+        const tune = inCar && !(game.weapons && game.weapons.wheelOpen);
+        if (tune && game.input.consume('radioNext')) { this.station = this.station >= STATIONS.length - 1 ? -1 : this.station + 1; this.radioText = ''; }
+        if (tune && game.input.consume('radioPrev')) { this.station = this.station <= -1 ? STATIONS.length - 1 : this.station - 1; this.radioText = ''; }
         if (!this.radioText) this.radioText = this.station >= 0 ? `Radio: ${STATIONS[this.station].name}` : 'Radio off';
         game.ui.setRadio(inCar ? this.radioText : '');
         this.set(this.music.gain, inCar && this.station >= 0 ? this.settings.music * 0.55 : 0, 0.3);
@@ -35125,8 +35184,8 @@ class Animator {
     // 'aim' | 'fire' | 'reload' are here for the weapons to use; one-shots end by themselves.
     playUpperBody(name, hold = 0) {
         if (name === (this.upper && this.upper.name) && !ONE_SHOT[name]) { this.upperHold = hold; return; }
-        if (!name) { this.upperHold = 0.0001; return; }
-        this.upper = { name, fn: UPPER_CLIPS[name], after: this.upper && ONE_SHOT[name] && !ONE_SHOT[this.upper.name] ? this.upper.name : null };
+        if (!name) { this.upper.after = null; this.upperHold = -1; return; }      // (below zero: fading out)
+        this.upper = { name, fn: UPPER_CLIPS[name], after: ONE_SHOT[name] && this.upper && this.upperHold >= 0 ? (ONE_SHOT[this.upper.name] ? this.upper.after : this.upper.name) : null };
         this.upperT = 0; this.upperHold = hold || ONE_SHOT[name] || 0;
     }
 
@@ -35151,7 +35210,15 @@ class Animator {
         if (this.upper) {
             this.upperT += dt;
             let want = 1;
-            if (this.upperHold > 0) { this.upperHold -= dt; if (this.upperHold <= 0) want = 0; }
+            if (this.upperHold > 0) {
+                this.upperHold -= dt;
+                if (this.upperHold <= 0) {
+                    // its time is up: straight on to what it interrupted, or fade out (and stay fading)
+                    const after = this.upper.after;
+                    if (after) { this.upper = null; this.playUpperBody(after); } else this.upperHold = -1;
+                }
+            }
+            if (this.upperHold < 0) want = 0;
             this.upperW += (want - this.upperW) * Math.min(1, dt * 9);
             if (want === 0 && this.upperW < 0.02) {
                 const after = this.upper.after;
@@ -35453,6 +35520,12 @@ class CarSeq {
         pl.vel.set(0, 0, 0);
         this.log.push(kind);
         this.kind = kind;
+        if (kind !== 'exit' && kind !== 'dismount') {
+            // from on foot: the arms leave the gun, which is put away for the sequence (weapons.js armed())
+            const f = this.people.playerFig;
+            f.setIK('handL', null); f.setIK('handR', null);
+            this.people.playerAnim.playUpperBody(null);
+        }
         this.player = new Runner(this, this.who, car, door, steps, (r, cancelled) => {
             this.player = null; this.car = null;
             pl.yaw = r.yaw; pl.vel.set(0, 0, 0);
@@ -35540,7 +35613,12 @@ class CarSeq {
         };
         const steps = [...approach(car, g.player.pos, door.A0, { cancel: this.cancelCheck(), patience: 7 }), face(0.14), reach(0.2), openDoor(0.3), grab, pull, stepTo('S1', 0.36, 'yawS1'), sitDown(), closeDoor()];
         const ok = this.start('steal', car, door, steps, (r, cancelled) => {
-            if (cancelled) { setPartOpen(car, door.name, 0); return; }
+            if (cancelled) {
+                setPartOpen(car, door.name, 0);
+                // called off with the driver half out: he is back in his seat
+                if (victim && !victim.update) { people.release(victim); car.hasDriver = true; }
+                return;
+            }
             car.npcBrake = false;
             g.enterVehicle(car);
         });
@@ -35651,6 +35729,7 @@ class CarSeq {
                 a.skip = false;
             });
             a.skip = true;
+            a.runner = r;      // (for whoever ends the ride early: activities.js)
             this.others.add(r);
             this.passenger = a;
         } else if (this.passenger) {
@@ -35708,7 +35787,7 @@ __f["game/carfx.js"] = function(){ "use strict";
 const THREE = __m["three"];
 const { applySoftState } = __m["vehicles/cage.js"];
 
-const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matrix4();
+const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matrix4(), _size = new THREE.Vector2();
 
 class CarFx {
     constructor(game) {
@@ -35720,10 +35799,13 @@ class CarFx {
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
         g.setAttribute('aPuff', new THREE.BufferAttribute(new Float32Array(N * 3), 3));      // size, opacity, darkness
+        // (a puff's size is in metres: on screen it follows the field of view and the height
+        // of the drawing buffer, uScale is half that height; 252 is the 505 px it was tuned at)
         this.mat = new THREE.ShaderMaterial({
             transparent: true, depthWrite: false,
-            vertexShader: `attribute vec3 aPuff; varying vec3 vPuff;
-                void main() { vPuff = aPuff; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = aPuff.x * 420.0 / max(0.5, -mv.z); }`,
+            uniforms: { uScale: { value: 252 } },
+            vertexShader: `attribute vec3 aPuff; uniform float uScale; varying vec3 vPuff;
+                void main() { vPuff = aPuff; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = aPuff.x * uScale * projectionMatrix[1][1] / max(0.5, -mv.z); }`,
             fragmentShader: `varying vec3 vPuff;
                 void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = smoothstep(1.0, 0.25, d) * vPuff.y; if (a < 0.01) discard; gl_FragColor = vec4(vec3(mix(0.62, 0.06, vPuff.z)), a); }`,
         });
@@ -35867,6 +35949,7 @@ class CarFx {
             pf[i * 3] = p.size * (0.5 + u * 2.2); pf[i * 3 + 1] = Math.min(1, u * 6) * (1 - u) * 0.75; pf[i * 3 + 2] = p.dark;
         }
         this.points.visible = live > 0;
+        if (live > 0) this.mat.uniforms.uScale.value = game.renderer.getDrawingBufferSize(_size).y * 0.5;
         this.points.geometry.attributes.position.needsUpdate = true; this.points.geometry.attributes.aPuff.needsUpdate = true;
     }
 }
@@ -36182,7 +36265,7 @@ class People {
         this.gunUp = true;
         const reloading = w.reloadT > 0;
         if (reloading) { if (!this.gunReload) an.playUpperBody('reload'); } else if (w.kickVis > 0.9 && !(this.gunKick > 0.9)) an.playUpperBody('fire');
-        else if (!an.upper || (an.upper.name !== 'fire' && an.upper.name !== 'reload')) an.playUpperBody('aim');
+        else if (!an.upper || an.upperHold < 0 || (an.upper.name !== 'fire' && an.upper.name !== 'reload')) an.playUpperBody('aim');
         this.gunReload = reloading; this.gunKick = w.kickVis;
         if (!w.placed || reloading || game.rig.mode === 1 || w.scopeOn) return;
         // where the gun was put last frame, carried along with the player since
@@ -36348,9 +36431,11 @@ class People {
         }
         // physics cars that still have someone in them
         for (const v of game.vehicles) {
-            if (v.type !== 'car' || v === game.vehicle || this.seq.car === v) continue;
-            const cop = game.police.units.some((u) => u.car === v);
-            if (!v.hasDriver && !cop) continue;
+            // (the car of a running sequence keeps its driver in the seat until he is taken out of it)
+            if (v.type !== 'car' || v === game.vehicle || (this.seq.car === v && !v.hasDriver)) continue;
+            // (a patrol car whose officers are out on foot, or gone, or whose driver is being walked out, is empty)
+            const unit = game.police.units.find((u) => u.car === v), cop = !!unit;
+            if (unit ? (unit.hold || unit.empty || v.hasDriver === false) : !v.hasDriver) continue;
             if (v.group.position.distanceToSquared(game.camera.position) > 60 * 60) continue;
             const info = this.seatOf(v);
             if (!info) continue;
@@ -37575,6 +37660,7 @@ class Weapons {
         this.reloadT = 0; this.reloadLen = 0; this.held = false; this.queued = false; this.pumpT = 0; this.punchT = 0;
         this.hitMark = 0; this.hitMarks = 0; this.flashT = 0; this.kickVis = 0; this.scopeOn = false; this.posePitch = -0.9; this.spread = 1;
         this.burstLeft = 0;
+        this.trigger = false;       // the trigger was pulled while the gun could fire (automatic fire needs that)
     }
 
     // ------------------------------------------------------------------ what is owned
@@ -37669,7 +37755,8 @@ class Weapons {
     // Can a gun be used right now?
     armed() {
         const g = this.game, p = g.player;
-        return g.state === 'playing' && g.mode === 'foot' && !p.swimming && p.knock <= 0 && !this.down;
+        // (not while a car sequence has the player: his hands are on the door, carseq.js)
+        return g.state === 'playing' && g.mode === 'foot' && !p.swimming && p.knock <= 0 && !this.down && !(g.people && g.people.seq.active);
     }
     aimView() {
         if (this.aim <= 0.001) return null;
@@ -37711,7 +37798,11 @@ class Weapons {
         this.hitMark = Math.max(0, this.hitMark - real);
         this.kickVis = Math.max(0, this.kickVis - dt * 8);
         this.punchT = Math.max(0, this.punchT - dt);
-        const wantAim = armed && !st.melee && s.aim > 0.5 && this.switchT <= 0 && !this.wheelOpen;
+        // aim when firing (setting, on by default): pulling the trigger brings the gun up to
+        // the sights (or the scope) and it stays there a moment after the last shot
+        if (armed && !st.melee && s.fire > 0.5 && !this.wheelOpen && g.settings.autoAim !== false && (this.trigger || !this.held)) this.autoAimT = 0.8;
+        else this.autoAimT = Math.max(0, (this.autoAimT || 0) - dt);
+        const wantAim = armed && !st.melee && (s.aim > 0.5 || this.autoAimT > 0) && this.switchT <= 0 && !this.wheelOpen;
         this.aim = clamp(this.aim + (wantAim ? dt : -dt * 1.6) / Math.max(0.08, st.ads || 0.2), 0, 1);
         const wantUp = armed && !st.melee && (wantAim || this.raiseHold > 0);
         this.raise = clamp(this.raise + (wantUp ? dt * 9 : -dt * 4), 0, 1);
@@ -37723,13 +37814,17 @@ class Weapons {
             const fire = s.fire > 0.5;
             const pressed = fire && !this.held;
             this.held = fire;
+            if (pressed) this.trigger = true; else if (!fire) this.trigger = false;
             if (st.melee) {
                 // fists and what is swung; a tool is poured, lit, thrown or sprayed (crime/tools.js)
                 if (st.tool && g.crimes) g.crimes.tools.use(this, st, fire, pressed, dt);
                 else if (pressed) this.punch();
             } else {
                 if (pressed) this.queued = true;
-                if ((st.auto ? fire : this.queued || this.burstLeft > 0) && this.cool <= 0.0001 && this.switchT <= 0) {
+                // (a trigger held since before the gun could fire, in a car, RT being throttle too, does not count)
+                // a scoped rifle aimed by the trigger alone waits until the scope is up, so the shot goes where the scope points
+                const scoping = st.scope && g.settings.autoAim !== false && s.aim <= 0.5 && this.aim < 0.85;
+                if ((st.auto ? fire && this.trigger : this.queued || this.burstLeft > 0) && this.cool <= 0.0001 && this.switchT <= 0 && !scoping) {
                     // a burst: three rounds for one pull of the trigger
                     if (st.burst && this.burstLeft <= 0 && this.queued) this.burstLeft = st.burst;
                     this.queued = false;
@@ -37738,7 +37833,7 @@ class Weapons {
                 }
                 if (!fire && this.cool > 0.12) this.queued = false;
             }
-        } else { this.held = s.fire > 0.5; this.queued = false; this.burstLeft = 0; }
+        } else { this.held = s.fire > 0.5; this.queued = false; this.burstLeft = 0; this.trigger = false; }
         // reloading: a magazine at once, or shell after shell
         if (this.reloadT > 0) {
             if (!armed) this.reloadT = 0;
@@ -38134,7 +38229,11 @@ class Weapons {
             car.controls.brake = 1; car.npcBrake = true;
             car.syncVisual(1, 0);
             // the driver gets out and runs
-            if (g.peds && mine) g.peds.spawnFleeing(a.x + Math.cos(a.yaw) * 1.6, a.z - Math.sin(a.yaw) * 1.6, a.yaw);
+            if (g.peds && mine) {
+                // (he is the one who was at the wheel: the seat is empty now, people.js)
+                const p = g.peds.spawnFleeing(a.x + Math.cos(a.yaw) * 1.6, a.z - Math.sin(a.yaw) * 1.6, a.yaw);
+                if (p) { car.hasDriver = false; if (car.driverLook) p.look = car.driverLook; }
+            }
             this.vehicleHit(car, H, dx, dy, dz, dmg, mine);
             return true;
         }
@@ -38205,6 +38304,9 @@ class Weapons {
         const g = this.game;
         this.health = 0; this.down = true; this.downT = 2.4;
         this.wheel.hide(false);
+        // a car sequence that has the player ends here: it would carry him into the car
+        const seq = g.people && g.people.seq;
+        if (seq && seq.player) seq.player.finish(true);
         if (g.mode === 'drive' && g.vehicle) g.exitVehicle(true);
         g.player.knock = 6;
         g.ui.big('DOWN', 2.4);
@@ -38213,6 +38315,7 @@ class Weapons {
     // Wake on the pavement outside the nearest hospital, a tenth of the money poorer.
     wake() {
         const g = this.game, P = g.player.pos, plan = this.world.plan;
+        if (g.mode === 'drive' && g.vehicle) g.exitVehicle(true);       // (whatever put him in a vehicle meanwhile)
         let best = null, bd = 1e12;
         for (const h of this.world.content.spots.hospitals || []) { const d = (h.x - P.x) ** 2 + (h.z - P.z) ** 2; if (d < bd) { bd = d; best = h; } }
         if (best) {
@@ -38464,7 +38567,7 @@ class Weapons {
         this.gun.visible = false; this.beam.visible = false; this.dot.visible = false;
         this.el.scope.classList.add('hidden'); this.el.scope.dataset.kind = '';
         this.crossKey = ''; this.cx.setTransform(1, 0, 0, 1, 0, 0); this.cx.clearRect(0, 0, this.el.cross.width, this.el.cross.width);
-        this.held = false; this.queued = false; this.aim = 0; this.scopeOn = false;
+        this.held = false; this.queued = false; this.aim = 0; this.scopeOn = false; this.autoAimT = 0;
     }
 }
 
@@ -38683,6 +38786,8 @@ class GunShop {
     open(marker) {
         const g = this.game;
         if (g.state !== 'playing' || g.mode !== 'foot') return;
+        // (still getting out of the car: the sequence would pull him back from the range)
+        if (g.people && g.people.seq.active) return;
         if (g.police && g.police.wanted > 0) { g.ui.message('Harbor Arms is closed to you while the police are looking for you', 3); return; }
         this.marker = marker;
         g.autosaveSoon('building');        // (walking into a shop is a safe moment)
@@ -44633,7 +44738,14 @@ class Game {
             try { copied = document.execCommand('copy'); } catch (e) { copied = false; }
             ui.pauseNote(copied ? 'Performance report copied: paste it into a message' : 'Performance report shown below: select it and copy');
         });
-        ui.on('title', () => { this.save('auto', true); this.toTitle(hasSave()); });
+        ui.on('title', () => {
+            this.save('auto', true);
+            // Continue only if there is something to continue (this save, or an older one
+            // if this one failed), and a failed save is said so
+            this.toTitle(hasSave());
+            const note = document.getElementById('titlenote'), failed = 'Progress could not be saved in this browser (storage is blocked or full)';
+            if (note) { if (!this.saveOk) note.textContent = failed; else if (note.textContent === failed) note.textContent = ''; }
+        });
         ui.onPauseShown = () => this.drawPauseMap();
         ui.audio = () => this.audio;
         this.saves = new SavesScreen(ui, {
@@ -44732,7 +44844,9 @@ class Game {
     }
 
     cleanupVehicles() {
-        const P = this.playerPos();
+        // (during a round on the shooting range the player's real place is where he comes back to)
+        const b = this.range && this.range.active ? this.range.back : null;
+        const P = b ? _look.set(b.x, b.y, b.z) : this.playerPos();
         for (const v of this.vehicles.slice()) {
             if (v === this.vehicle || v === this.ownCar || v.owned || v.rental) continue;
             if (this.police && this.police.units.some((u) => u.car === v)) continue;
@@ -44779,7 +44893,8 @@ class Game {
         if (this.weapons) this.weapons.fx.density = s.effects === 'reduced' ? 0.5 : 1;      // half the particles of an impact
         this.input.sensitivity = s.sensitivity;
         this.input.invertY = s.invertY;
-        this.world.weather.setting = s.weather;
+        // (no weather indoors: on the shooting range the choice waits for the way out)
+        if (this.range && this.range.active) this.range.back.weather = s.weather; else this.world.weather.setting = s.weather;
         if (this.audio) this.audio.setVolume(s.volume, s.music);
         this.ui.setRestartNeeded(this.needsRestart());
         this.pauseDraw = 3;
@@ -44807,6 +44922,7 @@ class Game {
         document.getElementById('app').classList.remove('paused');
         this.ui.show('title');
         this.ui.showHud(false);
+        this.ui.fade(false);
         document.getElementById('btn-continue').classList.toggle('hidden', !canContinue);
         document.getElementById('btn-load').classList.toggle('hidden', !canContinue);
         document.getElementById('btn-play').textContent = canContinue ? 'New game' : 'Play';
@@ -44824,6 +44940,8 @@ class Game {
         if (this.audio) { this.audio.resume(); this.audio.setMuted(false); }
         const save = cont ? loadGame(slot) : null;
         this.autosave = 0; this.wantSave = null;
+        // (a car sequence from the game before must not finish in this one)
+        if (this.people && this.people.seq.player) this.people.seq.player.finish(true);
         for (const v of this.vehicles.slice()) if (!v.slot) this.removeVehicle(v);
         if (this.police) { this.police.wanted = 0; this.police.units.length = 0; this.police.gunCrime = false; }
         if (this.officers) this.officers.clear();
@@ -44832,6 +44950,8 @@ class Game {
         if (this.nav) this.nav.clear();
         this.mode = 'foot';
         this.vehicle = null;
+        // (the game before may have been left while down, or while a sunk car faded out)
+        this.ui.fade(false); this.player.knock = 0; this.sinkFade = 0; this.sunk = 0;
         if (save) {
             this.money = save.money ?? 500;
             this.hour = save.hour ?? 15.5;
@@ -44935,6 +45055,7 @@ class Game {
         this.mode = 'drive';
         v.driver = 'player';
         this.player.setVisible(false);
+        this.player.setGhost(false);       // (got in from the eyes view: the figure at the wheel is drawn)
         this.rig.mode = this.driveCamMode || 0;
         if (!silent) this.ui.message(v.name, 2);
         if (this.onEnterVehicle) this.onEnterVehicle(v);
@@ -45154,6 +45275,8 @@ class Game {
         let pos = null;
         if (v && v.type === 'car') pos = { x: v.group.position.x, z: v.group.position.z, yaw: v.yaw };
         else if (this.ownCar) pos = { x: this.ownCar.group.position.x, z: this.ownCar.group.position.z, yaw: this.ownCar.yaw };
+        // (on the shooting range the clock shows a fixed midday: the real hour is kept there)
+        const hour = this.range && this.range.active ? this.range.back.hour : this.hour;
         const P = this.playerPos();
         const L = this.loadouts[this.who];
         const summary = { who: (L && L.name) || 'Player', place: this.world.districtName(P.x, P.z), money: Math.round(this.money), playTime: Math.round(this.playTime) };
@@ -45161,7 +45284,7 @@ class Game {
         const more = {};
         if (this.crimes) more.crimes = this.crimes.serialize();
         if (this.roster) more.roster = this.roster.serialize();
-        this.saveOk = saveGame({ money: this.money, hour: this.hour, pos, progress: this.progress, car: this.carConfig, playTime: this.playTime, characters: this.loadouts.map((l) => l.serialize()), character: this.who, summary, ...more }, slot);
+        this.saveOk = saveGame({ money: this.money, hour, pos, progress: this.progress, car: this.carConfig, playTime: this.playTime, characters: this.loadouts.map((l) => l.serialize()), character: this.who, summary, ...more }, slot);
         this.autosave = 0;
         if (!quiet && this.state === 'playing') this.ui.saving(this.saveOk, this.saveOk ? '' : `The game could not be saved. ${storageErrorText()}`);
         return this.saveOk;
@@ -45351,7 +45474,8 @@ class Game {
         if (input.consume('camera')) this.rig.mode = (this.rig.mode + 1) % 2;
         this.rig.lookBack = input.down('KeyB');
         const v = this.vehicle;
-        if (input.consume('enter')) {
+        // (not while down or knocked over: the key would put him back in a car)
+        if (input.consume('enter') && !(this.mode === 'foot' && (this.weapons.down || this.player.knock > 0))) {
             if (this.people && this.people.seq.onKey()) { /* an animated sequence took the key (carseq.js) */ }
             else if (this.mode === 'drive') this.exitVehicle();
             else this.tryEnter();
@@ -45920,6 +46044,7 @@ class SoundTest {
         this.ui.push('soundtest');
         this.open = true;
         this.wasMuted = audio.muted;
+        this.wasStation = audio.station;      // (the station tried here is not the game's)
         audio.testing = this.game;
         audio.radioAnywhere = true;
         audio.setMuted(false);
@@ -45944,6 +46069,7 @@ class SoundTest {
         this.game.state = 'playing';
         audio.testing = null;
         audio.radioAnywhere = false;
+        audio.station = this.wasStation; audio.radioText = '';
         audio.setMuted(this.wasMuted);
     }
 
@@ -46337,7 +46463,7 @@ class Post {
     resizeTargets(w, h) {
         if (!this.rtScene || !this.mFinal) return false;
         let levels = 0;
-        for (let i = 0, ww = w >> 1, hh = h >> 1; i < 5 && ww > 8 && hh > 8; i++, ww >>= 1, hh >>= 1) levels++;
+        for (let i = 0, ww = w >> 1, hh = h >> 1; i < 5 && (i === 0 || (ww > 8 && hh > 8)); i++, ww >>= 1, hh >>= 1) levels++;
         if (levels !== this.bloom.length || levels === 0) return false;
         this.rtScene.setSize(w, h);
         for (let i = 0, ww = w >> 1, hh = h >> 1; i < levels; i++, ww >>= 1, hh >>= 1) { this.bloom[i].down.setSize(Math.max(2, ww), Math.max(2, hh)); this.bloom[i].up.setSize(Math.max(2, ww), Math.max(2, hh)); }
@@ -46372,7 +46498,8 @@ class Post {
             return rt;
         };
         this.bloom = [];
-        for (let i = 0, ww = w >> 1, hh = h >> 1; i < 5 && ww > 8 && hh > 8; i++, ww >>= 1, hh >>= 1) this.bloom.push({ down: small(ww, hh), up: small(ww, hh) });
+        // (always one level, however small the picture: render() reads the first and the last)
+        for (let i = 0, ww = w >> 1, hh = h >> 1; i < 5 && (i === 0 || (ww > 8 && hh > 8)); i++, ww >>= 1, hh >>= 1) this.bloom.push({ down: small(ww, hh), up: small(ww, hh) });
         const ao = level >= 2;
         this.rtAO = ao ? small(w >> 1, h >> 1, THREE.UnsignedByteType) : null;
         if (ao) {
@@ -46409,7 +46536,11 @@ class Post {
         const r = this.renderer;
         r.info.reset();
         const level = this.failed ? 0 : (LEVEL[this.quality.name] ?? 2);
-        if (level === 0) { r.setRenderTarget(null); r.render(scene, camera); return; }
+        if (level === 0) {
+            // (quality dropped to Low in play: the targets of the level before are not kept)
+            if (this.rtScene) { this.dispose(); this.w = this.h = 0; this.builtLevel = -1; }
+            r.setRenderTarget(null); r.render(scene, camera); return;
+        }
         r.getDrawingBufferSize(this.size);
         const w = Math.max(4, Math.floor(this.size.x)), h = Math.max(4, Math.floor(this.size.y));
         if (w !== this.w || h !== this.h || level !== this.builtLevel) { if (level !== this.builtLevel || !this.resizeTargets(w, h)) this.build(level, w, h); }

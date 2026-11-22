@@ -26,7 +26,7 @@ export class Peds {
         // only the slots in use are drawn
         this.cap = PEDS_MAX.ultra * 2 + 8;
         this.mesh = makeCrowd(this.cap);
-        this.mesh.castShadow = game.quality.shadows;
+        this.mesh.castShadow = true;
         game.scene.add(this.mesh);
         this.list = [];
         this.free = [];
@@ -108,6 +108,7 @@ export class Peds {
         if (!p) return;
         p.x = x; p.z = z;
         this.flee(p, x - Math.sin(yaw), z - Math.cos(yaw), 8);
+        return p;
     }
 
     remove(i) {

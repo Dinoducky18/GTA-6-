@@ -76,7 +76,9 @@ export class City {
             const built = buildBuildings(C, this.tex.facade);
             const mesh = built.mesh, items = built.items, mat = pbrFacade(this) || built.mat;
             mesh.material = mat;
-            mesh.castShadow = q.shadows; mesh.receiveShadow = true;
+            // (cast shadows whatever the quality the island is built with: the sun's castShadow
+            // and the renderer decide whether a shadow pass runs, and Shadows can be turned on in play)
+            mesh.castShadow = true; mesh.receiveShadow = true;
             this.buildings = mesh;
             this.materials.night.push(mat);
             this.facadeMat = mat;
@@ -98,7 +100,7 @@ export class City {
             const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0);
             const mat = pbrPlain(this) || new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.05 });
             const mesh = makeInstanced(geo, mat, Math.min(C.plain.length, q.plainCap), true);
-            mesh.castShadow = q.shadows; mesh.receiveShadow = true;
+            mesh.castShadow = true; mesh.receiveShadow = true;
             this.fields.push(new NearField(mesh, C.plain, {
                 radiusFn: (q) => Math.min(900, q.drawDistance), quality: q,
                 matrixOf: (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(b.w, b.h, b.d)),
@@ -111,7 +113,7 @@ export class City {
             const geo = gableGeometry();
             const mat = pbrGable(this) || roofMaterial();
             const mesh = makeInstanced(geo, mat, C.gables.length, true);
-            mesh.castShadow = q.shadows; mesh.receiveShadow = true;
+            mesh.castShadow = true; mesh.receiveShadow = true;
             this.fields.push(new NearField(mesh, C.gables, {
                 radiusFn: (q) => q.drawDistance, quality: q,
                 matrixOf: (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(b.w, b.h, b.d)),
@@ -124,7 +126,7 @@ export class City {
             const geo = new THREE.CylinderGeometry(1, 1, 1, 20, 1); geo.translate(0, 0.5, 0);
             const mat = pbrCyl(this) || new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0.3 });
             const mesh = makeInstanced(geo, mat, C.cyl.length, true);
-            mesh.castShadow = q.shadows; mesh.receiveShadow = true;
+            mesh.castShadow = true; mesh.receiveShadow = true;
             this.fields.push(new NearField(mesh, C.cyl, {
                 radiusFn: (q) => q.drawDistance, quality: q,
                 matrixOf: (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.identity(), _s.set(b.r, b.h, b.r)),
@@ -137,7 +139,7 @@ export class City {
             const geo = containerGeometry();
             const mat = pbrContainer(this) || containerMaterial();
             const mesh = makeInstanced(geo, mat, C.containers.length, true);
-            mesh.castShadow = q.shadows; mesh.receiveShadow = true;
+            mesh.castShadow = true; mesh.receiveShadow = true;
             this.fields.push(new NearField(mesh, C.containers, {
                 radiusFn: (q) => Math.min(1200, q.drawDistance), quality: q,
                 matrixOf: (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(1, 1, 1)),
@@ -186,7 +188,7 @@ export class City {
             for (const [items, geoFn] of [[normal, () => propGeometry(type)], [small, smallLampGeometry]]) {
                 if (!items.length) continue;
                 const mesh = makeInstanced(geoFn(), this.propMat, Math.min(items.length, q.propCap), type === PROP.UMBRELLA);
-                mesh.castShadow = q.shadows && (type === PROP.LAMP || type === PROP.BUSSTOP || type === PROP.BILLBOARD || type === PROP.LIFEGUARD);
+                mesh.castShadow = (type === PROP.LAMP || type === PROP.BUSSTOP || type === PROP.BILLBOARD || type === PROP.LIFEGUARD);
                 mesh.receiveShadow = true;
                 const nf = new NearField(mesh, items, {
                     radiusFn: (q) => type === PROP.BILLBOARD ? Math.min(600, q.drawDistance) : type === PROP.LAMP ? Math.min(420, q.drawDistance * 0.45) : q.propRadius, quality: q,
@@ -249,13 +251,13 @@ export class City {
             // near: trunk + leaf cards
             const nearR = q.treeNear;
             const trunk = makeInstanced(treeTrunk(type), trunkMat, Math.min(items.length, q.treeNearCap));
-            trunk.castShadow = q.shadows; trunk.receiveShadow = true;
+            trunk.castShadow = true; trunk.receiveShadow = true;
             this.fields.push(new NearField(trunk, items, { radiusFn: (qq) => qq.treeNear, quality: q, matrixOf }));
             scene.add(trunk);
             const crownGeo = treeCrownNear(type);
             if (crownGeo) {
                 const crown = makeInstanced(crownGeo, leafMat(crownTex[type], crownTint[type]), Math.min(items.length, q.treeNearCap));
-                crown.castShadow = q.shadows; crown.receiveShadow = true;
+                crown.castShadow = true; crown.receiveShadow = true;
                 const cf = new NearField(crown, items, { radiusFn: (qq) => qq.treeNear, quality: q, matrixOf });
                 this.fields.push(cf);
                 crownGeo.computeBoundingBox();
@@ -276,7 +278,7 @@ export class City {
         const C = this.C, scene = this.scene;
         const items = C.tlights;
         const mesh = makeInstanced(propGeometry(PROP.TLIGHT), this.propMat, items.length);
-        mesh.castShadow = this.quality.shadows;
+        mesh.castShadow = true;
         this.fields.push(new NearField(mesh, items, {
             radius: 500,
             matrixOf: (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.yaw), _s.set(1, 1, 1)),

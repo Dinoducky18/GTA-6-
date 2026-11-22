@@ -52,7 +52,8 @@ export class Input {
                 // this click captures the mouse: it must not also fire a shot (unless
                 // the browser cannot capture the mouse at all)
                 if (e.button === 0 && !this.lockFailed) this.fireBlocked = true;
-                try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { this.lockFailed = true; this.fireBlocked = false; }); } catch (err) { this.lockFailed = true; this.fireBlocked = false; }
+                // (refused: this click still does not fire; the next one will, until a capture works again)
+                try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { this.lockFailed = true; }); } catch (err) { this.lockFailed = true; }
             }
             e.preventDefault();
         });
@@ -68,11 +69,29 @@ export class Input {
                 this.mouseDY += e.movementY || 0;
             }
         });
-        canvas.addEventListener('wheel', (e) => { this.edges.add(e.deltaY > 0 ? 'weaponNext' : 'weaponPrev'); e.preventDefault(); }, { passive: false });
-        document.addEventListener('pointerlockerror', () => { this.lockFailed = true; this.fireBlocked = false; });
+        // The mouse wheel: one notch is one step. A trackpad swipe or a free-spinning wheel
+        // is a stream of small events: the first steps at once, then one step for every 100
+        // pixels scrolled and at most one every 150 ms. Sideways scrolling is nothing.
+        this.wheelAt = -1e9; this.wheelStepAt = -1e9; this.wheelAcc = 0; this.wheelDir = 0;
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const dy = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1);
+            if (!dy) return;
+            const now = performance.now(), dir = dy > 0 ? 1 : -1;
+            let stepNow = false;
+            if (now - this.wheelAt > 200 || dir !== this.wheelDir) { stepNow = true; this.wheelAcc = 0; }      // a new gesture
+            else {
+                this.wheelAcc = Math.min(200, this.wheelAcc + Math.abs(dy));
+                if (this.wheelAcc >= 100 && now - this.wheelStepAt >= 150) { this.wheelAcc -= 100; stepNow = true; }
+            }
+            this.wheelAt = now; this.wheelDir = dir;
+            if (stepNow) { this.wheelStepAt = now; this.edges.add(dir > 0 ? 'weaponNext' : 'weaponPrev'); }
+        }, { passive: false });
+        document.addEventListener('pointerlockerror', () => { this.lockFailed = true; });
         document.addEventListener('pointerlockchange', () => {
             const was = this.locked;
             this.locked = document.pointerLockElement === canvas;
+            if (this.locked) this.lockFailed = false;      // the mouse can be captured after all
             // lost without the game asking (the player pressed Esc, or switched windows)
             if (was && !this.locked && !this.releasing && this.onLockLost) this.onLockLost();
             this.releasing = false;

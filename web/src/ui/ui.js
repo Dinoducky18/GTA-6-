@@ -211,6 +211,7 @@ export class UI {
         row('Speed and distance in', select('mph', [false, true], ['km/h, metres', 'mph, feet and miles']));
         row('Chevrons on the road', toggle('navChevrons'), 'A line of arrows on the road ahead while a route is set and you are driving.');
         row('Blood', select('blood', [true, false], ['On', 'Off']));
+        row('Aim when firing', select('autoAim', [true, false], ['On', 'Off']));
 
         section('Sound');
         row('Sound volume', range('volume', 0, 1, 0.05, pct));

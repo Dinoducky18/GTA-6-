@@ -68,6 +68,7 @@ export class Police {
         if (gun && (floor > this.wanted || add || this.wanted > 0)) { this.gunCrime = true; this.lastSeen.copy(pos); this.seenTimer = 0; }
         if (!add && floor <= this.wanted) return;
         const before = this.wanted;
+        if (before === 0) this.chaseTime = 0;      // a new chase
         this.wanted = Math.min(5, Math.max(this.wanted + (type === 'theft' && this.wanted > 0 ? 0 : add), floor, 1));
         this.lastSeen.copy(pos);
         this.seenTimer = 0;
@@ -119,7 +120,7 @@ export class Police {
             for (const a of game.traffic.agents) if (a.kind === 'police' && (a.x - P.x) ** 2 + (a.z - P.z) ** 2 < 30 * 30) { this.crime('speeding', P); break; }
         }
         if (this.wanted === 0) {
-            this.gunCrime = false; this.pedShots = 0;
+            this.gunCrime = false; this.pedShots = 0; this.chaseTime = 0;
             for (let i = this.units.length - 1; i >= 0; i--) this.retire(i, P);
             game.ui.setStars(0, false);
             return;
