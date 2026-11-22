@@ -277,6 +277,7 @@ export async function renderScene(name, opts = {}) {
     const audio = new GameAudio({ volume: 0.8, music: 0.5 });
     audio.init(ctx);
     EngineSynth.noWorklet = false;
+    if (opts.adaptive === false) audio.adaptiveTc = false;      // (the time constants as they were before: web/test/audio_glitch.mjs)
     await audio.ready;
     audio.t = 0;
     audio.setMuted(false);
@@ -284,7 +285,7 @@ export async function renderScene(name, opts = {}) {
     if (sc.reset) sc.reset();
     if (sc.loops) await audio.radio.makeLoops();
     if (sc.setup) sc.setup(game, audio);
-    const dt = 1 / 60;
+    const dt = 1 / (opts.fps || 60);          // (the game's frames a second: a slow machine's 17 for the tests)
     for (let k = 0; k * dt < sc.seconds; k++) {
         const t = k * dt;
         audio.t = t; game.realTime = t;
@@ -401,6 +402,9 @@ export class SoundTest {
         row('Thunder', btns([['Close', () => A().thunder(250)], ['Far', () => A().thunder(1500)]]));
         row('Game', btns([['Beep', () => A().beep(0)], ['Checkpoint', () => A().beep(2)], ['Go', () => A().beep(1)], ['Not allowed', () => A().beep(3)], ['Cash', () => A().cash()], ['Police alert', () => A().alert()], ['Fanfare', () => A().fanfare()], ['Click', () => A().click()]]));
         row('Radio', btns([['Off', () => { this.v.radio = -1; }], ...STATIONS.map((s, i) => [s.name, () => { this.v.radio = i; }])]));
+        // the score (audio/music.js) held at a level: a mission's bed, a chase at two and at five stars
+        row('Score', btns([['Off', () => A().score.force(null)], ['Mission', () => A().score.force(0.24)], ['Chase, 2 stars', () => A().score.force(0.6)], ['Chase, 5 stars', () => A().score.force(1)]]));
+        row('Voices', btns([['A townsperson', () => A().speech.say('Hey, watch where you are going!', { kind: 'ped', who: 'test-ped', female: false })], ['The police', () => A().speech.say('Police! Hands where I can see them!', { kind: 'police', who: 'cop', name: 'Police' })], ['A story line', () => A().speech.say('We go at dawn. Bring the car round the back.', { kind: 'story', who: 'odile', female: true })]]));
         // the same scenes the test measures, as files
         const scene = document.createElement('select'); scene.id = 'st-scene';
         for (const k of Object.keys(SCENES)) { const o = document.createElement('option'); o.value = k; o.textContent = SCENES[k].title; scene.appendChild(o); }
@@ -453,6 +457,7 @@ export class SoundTest {
         audio.testing = null;
         audio.radioAnywhere = false;
         audio.station = this.wasStation; audio.radioText = '';
+        if (audio.score) audio.score.force(null);
         audio.setMuted(this.wasMuted);
     }
 

@@ -190,7 +190,8 @@ export class Peds {
         for (let i = this.list.length - 1; i >= 0; i--) {
             const p = this.list[i];
             const d2 = (p.x - P.x) ** 2 + (p.z - P.z) ** 2;
-            if (d2 > 175 * 175 || (this.list.length > want + 10 && d2 > 120 * 120)) { this.remove(i); continue; }
+            // (someone an activity is about, p.mission: a bounty, a robber, is kept further out)
+            if (p.mission ? d2 > 900 * 900 : d2 > 175 * 175 || (this.list.length > want + 10 && d2 > 120 * 120)) { this.remove(i); continue; }
             // the dead are cleared away when out of sight (and never more than a dozen lie about)
             if (p.mode === 'dead') {
                 const cam = game.camera.position;

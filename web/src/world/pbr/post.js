@@ -112,7 +112,9 @@ export class Post {
         if (!g || !g.world) return;
         const sky = g.world.sky;
         sky.envFrozen = !!fx.envFrozen;
-        sky.uniforms.uSimple.value = fx.simpleSky ? 1 : 0;
+        // (the first time at once; a change of level in play fades the sky over a second: world/sky.js)
+        if (sky.simpleTarget === undefined) sky.uniforms.uSimple.value = fx.simpleSky ? 1 : 0;
+        sky.simpleTarget = fx.simpleSky ? 1 : 0;
         const far = g.world.city && g.world.city.far;
         if (far && far.sky) far.sky.visible = !fx.farLite;
         if (g.nightLights) g.nightLights.setQuality(fx);
@@ -201,7 +203,7 @@ export class Post {
         f.look.sunset = sstep(-7, 0, e) * (1 - sstep(4, 18, e)) * (1 - w.overcast * 0.7);
         f.look.night = night;
         f.look.overcast = w.overcast;
-        f.wet = w.wet; f.rain = w.rain;
+        f.wet = w.wet; f.rain = w.rain; f.flash = w.flash || 0;
         // speed: felt from about 90 km/h, all of it at 250
         const v = g.vehicle, reduced = s.effects === 'reduced';
         const sp = g.state === 'playing' && g.mode === 'drive' && v ? Math.abs(v.speed || 0) : 0;
@@ -217,7 +219,10 @@ export class Post {
         f.bloom = 0.32 + 0.3 * night + 0.12 * sky.dusk * (1 - night);
         f.ao = 0.8;
         // (a lift at night; more where no exposure pass adapts to the dark: Low)
-        f.exposure = 1 + (this.pipeline.on.exposure ? 0.1 : 0.55) * night;
+        // (eased: a change of level in play that switches the exposure pass changes the lift)
+        const lift = 1 + (this.pipeline.on.exposure ? 0.1 : 0.55) * night;
+        f.exposure = this._lifted ? f.exposure + (lift - f.exposure) * Math.min(1, dt * 1.5) : lift;
+        this._lifted = true;
         // the road plane for the mirror: the ground under the camera's focus
         const c = g.camera.position;
         const p = g.mode === 'drive' && v ? (v.pos || v.group.position) : g.player && g.player.pos ? g.player.pos : c;

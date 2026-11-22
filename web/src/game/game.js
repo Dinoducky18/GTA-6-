@@ -44,6 +44,7 @@ import { Nav } from './nav.js';
 import { installAnimals } from '../world/animals/animals.js';      // ANIMALS HOOK
 import { installHunting } from './hunting.js';
 import { installMissions } from './missions/missions.js';
+import { installVoiceLines } from './voicelines.js';
 import { CATS } from '../ui/maps.js';
 
 const FIXED = 1 / 120;
@@ -163,7 +164,9 @@ export class Game {
         this.systems = [];
         this.audio = new GameAudio(this.settings);
         world.onThunder = (d) => this.audio.thunder(d);
-        window.addEventListener('keydown', () => { if (this.state === 'playing') this.audio.resume(); });
+        window.addEventListener('keydown', () => { if (this.state === 'playing' || this.state === 'title') this.audio.resume(); });
+        // (the title screen's first click lets the menu theme play: browsers start sound only after one)
+        window.addEventListener('pointerdown', () => { if (this.state === 'title' && this.audio.ctx && this.audio.ctx.state !== 'running') this.audio.resume(); });
         // (a shop or panel over the game counts: what was bought there is saved too)
         window.addEventListener('beforeunload', () => { if (['playing', 'paused', 'modal', 'gunshop', 'garage', 'bodyshop'].includes(this.state) && this.settings.autosave !== 0) this.save('auto', true); });
         this.autosave = 0;
@@ -268,6 +271,7 @@ export class Game {
         installAnimals(this);     // animals, placed by rule round the player (world/animals/)
         installHunting(this);     // hunting cabins in the forests (hunting.js)
         installMissions(this);    // missions, heists and the story (missions/missions.js)
+        installVoiceLines(this);  // what people and the police say (voicelines.js, audio/speech.js)
         this.applyLevel();
     }
 
@@ -727,6 +731,9 @@ export class Game {
         if (this.audio) this.audio.setMuted(false);
     }
 
+    // Every postcard on the map (forty on the old island, three in each newer district, one
+    // in each square kilometre that had none: activities.js, activities_county.js, activities_map.js).
+    totalCards() { const A = this.activities; return A && A.map ? A.map.totalCards() : 40; }
     playerPos() { return this.mode === 'drive' && this.vehicle ? this.vehicle.group.position : this.player.pos; }
 
     // What the maps show: every system's places. The list is made ten times a second
@@ -765,7 +772,10 @@ export class Game {
         this.ui.drawBigMap(p.x, p.z, this.heading, this.blips(), this.nav);
         const cards = this.progress.postcards.length;
         const m = Math.floor(this.playTime / 60);
-        document.getElementById('pausestats').innerHTML = `<span class="chip money">Money <b>$${Math.round(this.money).toLocaleString('en-US')}</b></span><span class="chip">Postcards <b>${cards}/40</b></span><span class="chip">Stunt jumps <b>${this.progress.stunts.length}/10</b></span><span class="chip">Played <b>${m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`}</b></span>`;
+        // (what the whole map holds: activities_map.js adds postcards, packages and ramps)
+        const A = this.activities, M = A && A.map, done = M ? Object.keys(this.progress.acts || {}).length : 0;
+        const extra = M ? `<span class="chip">Hidden packages <b>${(this.progress.packages || []).length}/${M.packages.length}</b></span><span class="chip">Places tried <b>${done}/${M.sites.length}</b></span>` : '';
+        document.getElementById('pausestats').innerHTML = `<span class="chip money">Money <b>$${Math.round(this.money).toLocaleString('en-US')}</b></span><span class="chip">Postcards <b>${cards}/${this.totalCards()}</b></span><span class="chip">Stunt jumps <b>${this.progress.stunts.length}/${A ? A.ramps.length : 10}</b></span>${extra}<span class="chip">Played <b>${m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`}</b></span>`;
         this.pauseDraw = 3;
     }
 
@@ -1215,7 +1225,7 @@ export class Game {
             const inRange = this.range && this.range.active;
             ui.setDistrict(inRange ? 'Harbor Arms range' : w.districtName(p.x, p.z), inRange ? '' : nav.streetAt(p.x, p.z));
             ui.setClock(this.hour, w.weather.label || w.weather.mode);
-            ui.setCards(this.progress.postcards.length, 40);
+            ui.setCards(this.progress.postcards.length, this.totalCards());
             // crossing a county line: say which county this is
             const county = w.countyAt(p.x, p.z);
             if (county >= 0 && county !== this.county) {

@@ -32,7 +32,10 @@ void main() {
     vec2 e = uTexel * 0.5;
     vec3 c = texture(tSrc, min((vUv + vec2(-e.x, -e.y)) * uA.xy, uA.zw)).rgb + texture(tSrc, min((vUv + vec2(e.x, -e.y)) * uA.xy, uA.zw)).rgb
            + texture(tSrc, min((vUv + vec2(-e.x, e.y)) * uA.xy, uA.zw)).rgb + texture(tSrc, min((vUv + vec2(e.x, e.y)) * uA.xy, uA.zw)).rgb;
-    o = vec4(min(c * 0.25, vec3(256.0)), 1.0);
+    c *= 0.25;
+    // (a pixel that is not a number would spread over the whole bloom chain: a black or white frame)
+    if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
+    o = vec4(min(c, vec3(256.0)), 1.0);
 }`;
 
 // The passes of a quality level when nothing else is given (settings.js: PASSES holds
@@ -253,7 +256,7 @@ export class Pipeline {
             this._end(p);
         }
         this.grade.exposureOn = on.exposure;
-        if (on.exposure && this.grade.meter) { const p = this._begin('exposure'); this.grade.expose(S, f.dt, f.night); this._end(p); } else this.grade.expose(S, 0, 0);
+        if (on.exposure && this.grade.meter) { const p = this._begin('exposure'); this.grade.expose(S, f.dt, f.night, f.flash || 0); this._end(p); } else this.grade.expose(S, 0, 0);
         {
             const p = this._begin('composite');
             this.grade.setLook(f.look);

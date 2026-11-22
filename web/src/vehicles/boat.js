@@ -9,6 +9,7 @@ import { waveHeight } from '../world/water.js';
 import { clamp, wrapAngle } from '../core/rng.js';
 import { makeCrowd, setLook, lookDirty } from '../game/characters.js';
 import { metaOf } from './vehiclemeta.js';
+const _eul = new THREE.Euler();
 
 export const BOAT_TYPES = [
     { name: 'Sea-Doo RXP-X', kind: 'jetski', L: 3.3, W: 1.25, power: 220000, mass: 380, top: 30, turn: 1.6, paint: 0xffc837 },
@@ -127,8 +128,7 @@ export class Boat {
     }
 
     updateQuat() {
-        const e = new THREE.Euler(this.pitch, this.yaw, this.roll, 'YXZ');
-        this.quat.setFromEuler(e);
+        this.quat.setFromEuler(_eul.set(this.pitch, this.yaw, this.roll, 'YXZ'));
     }
 
     step(dt) {
@@ -160,6 +160,18 @@ export class Boat {
         this.vel.x = nfx * nvf + nfz * nvs;
         this.vel.z = nfz * nvf - nfx * nvs;
         this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
+        // the wind: a boat makes leeway (it drifts downwind, a jet ski less), and one going
+        // slowly swings its bow round towards the wind (weathervanes)
+        const W = world.weather;
+        if (W && W.windSpeed > 0.5) {
+            const gust = 1 + 0.25 * Math.sin(t * 0.7 + this.hl), lee = 0.035 * W.windSpeed * gust * (T.kind === 'jetski' ? 0.6 : 1) * (1 - 0.6 * plane);
+            this.pos.x += W.windX * lee * dt; this.pos.z += W.windZ * lee * dt;
+            if (Math.abs(vf) < 3) {
+                // (the wind blows towards (windX, windZ): the bow turns to face where it comes from)
+                const want = Math.atan2(-W.windX, -W.windZ), d = wrapAngle(want - this.yaw);
+                this.yawRate += d * Math.min(0.25, W.windSpeed * 0.012) * dt * (1 - Math.abs(c.steer));
+            }
+        }
         // run aground: push back to deeper water
         const g2 = world.plan.heightAt(this.pos.x, this.pos.z);
         if (g2 > -0.25) {
@@ -187,7 +199,9 @@ export class Boat {
         const targetY = wl + h0 + plane * 0.15 - (T.kind === 'boat' ? 0.15 : 0.05);
         this.pos.y += (targetY - this.pos.y) * Math.min(1, dt * 6);
         const wantPitch = -Math.atan2(hF - hB, this.hl * 2) - plane * 0.07 - (c.throttle > 0.5 && Math.abs(vf) < 8 ? 0.06 : 0);
-        const wantRoll = Math.atan2(hL - hR, this.hw * 2) + this.yawRate * Math.abs(vf) * 0.012;
+        // (and heels a little in the gusts)
+        const heel = W ? Math.sin(t * 1.3 + this.hw) * Math.min(0.06, W.windSpeed * 0.003) : 0;
+        const wantRoll = Math.atan2(hL - hR, this.hw * 2) + this.yawRate * Math.abs(vf) * 0.012 + heel;
         this.pitch += (wantPitch - this.pitch) * Math.min(1, dt * 4);
         this.roll += (wantRoll - this.roll) * Math.min(1, dt * 4);
         this.angVel.set(0, this.yawRate, 0);

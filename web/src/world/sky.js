@@ -79,19 +79,27 @@ vec4 clouds(vec3 dir) {
 }
 vec3 skyColor(vec3 dir, bool withDisk) {
     vec3 col = skyBase(dir);
+    // (a star's size in pixels: outside every branch, where derivatives are defined)
+    float starPx = length(fwidth(dir * 260.0));
     if (withDisk) {
         // stars (fewer near the horizon's haze and round a bright moon)
-        if (uNight > 0.01 && dir.y > 0.0 && uSimple < 0.5) {
+        if (uNight > 0.01 && dir.y > 0.0 && uSimple < 0.999) {
             vec3 q = dir * 260.0;
             vec3 cell = floor(q);
             float hs = sh3(cell);
             if (hs > 0.9955) {
                 vec3 c = cell + 0.5 + (vec3(sh3(cell + 1.3), sh3(cell + 2.7), sh3(cell + 5.1)) - 0.5) * 0.6;
                 float d = length(q - c);
-                float tw = 0.65 + 0.35 * sin(uTime * (2.0 + hs * 40.0) + hs * 100.0);
+                // a slow twinkle, each star at its own pace (it was 6-7 times a second for every
+                // star: a strobe); a star never smaller than a pixel, its light kept, so it does
+                // not sparkle on and off as the view turns
+                float hr = sh3(cell + 4.4);
+                float tw = 0.72 + 0.28 * sin(uTime * (0.7 + 1.6 * hr) + hr * 40.0);
+                float rad = max(0.34, 0.75 * starPx);
+                tw *= (0.34 * 0.34) / (rad * rad);
                 vec3 tint = mix(vec3(1.0, 0.86, 0.72), vec3(0.78, 0.86, 1.0), sh3(cell + 9.1));
                 float moonGlare = 1.0 - 0.7 * pow(max(dot(dir, uMoonDir), 0.0), 6.0) * sin(uMoonPhase * 3.14159265);
-                col += tint * smoothstep(0.34, 0.0, d) * uNight * uStars * tw * (hs - 0.9955) * 700.0 * smoothstep(0.0, 0.25, dir.y) * moonGlare * (1.0 - uOvercast);
+                col += tint * smoothstep(rad, 0.0, d) * (1.0 - uSimple) * uNight * uStars * tw * (hs - 0.9955) * 700.0 * smoothstep(0.0, 0.25, dir.y) * moonGlare * (1.0 - uOvercast);
             }
         }
         // sun disk
@@ -114,7 +122,8 @@ vec3 skyColor(vec3 dir, bool withDisk) {
         }
         col += vec3(0.32, 0.38, 0.5) * pow(max(md, 0.0), 300.0) * uNight * 0.9 * (0.3 + 0.7 * sin(uMoonPhase * 3.14159265)) * (1.0 - uOvercast * 0.7);
     }
-    vec4 cl = uSimple > 0.5 ? vec4(uCloudDark, uOvercast * 0.85) : clouds(dir);
+    // (the simple sky of Very low; between the two while a change of level fades it in or out)
+    vec4 cl = uSimple >= 0.999 ? vec4(uCloudDark, uOvercast * 0.85) : mix(clouds(dir), vec4(uCloudDark, uOvercast * 0.85), uSimple);
     col = mix(col, cl.rgb, cl.a * step(0.01, dir.y));
     col += vec3(0.75, 0.8, 1.0) * uFlash * (0.4 + cl.a);
     return col;
@@ -247,6 +256,8 @@ export class Sky {
         u.uCloud.value = weather.cloud;
         u.uOvercast.value = weather.overcast;
         u.uFlash.value = weather.flash;
+        // the simple sky (Very low) fades in or out over a second when the level changes in play
+        if (this.simpleTarget !== undefined) u.uSimple.value = dt > 0 ? u.uSimple.value + clamp(this.simpleTarget - u.uSimple.value, -dt, dt) : u.uSimple.value;
         this.night = smoothstep(2, -10, e);
         this.dusk = smoothstep(4, -3, e);
         u.uNight.value = this.night;
@@ -278,7 +289,9 @@ export class Sky {
         u.uCloudLit.value.setRGB(1, 1, 1).multiplyScalar(0.25 + 0.95 * day).lerp(u.uSunColor.value, smoothstep(12, 0, e) * day * 0.7);
         u.uCloudLit.value.multiplyScalar(1 - oc * 0.45);
         u.uCloudDark.value.copy(u.uHorizon.value).multiplyScalar(0.55 + 0.1 * day).lerp(this._c1.setRGB(0.32, 0.34, 0.38), oc * 0.6 * day);
-        if (this.night > 0.5) u.uCloudLit.value.lerp(this._c1.setRGB(0.09, 0.1, 0.14), this.night);
+        // (towards the night's blue-grey from the middle of dusk on, smoothly: it was switched
+        // on at half night at once, a step in the clouds' brightness every dusk and dawn)
+        u.uCloudLit.value.lerp(this._c1.setRGB(0.09, 0.1, 0.14), smoothstep(0.3, 1, this.night));
 
         // Lights. The directional light is the sun by day and the moon by night (one light,
         // so the number of lights in every shader never changes): soft blue-silver, as
@@ -294,9 +307,12 @@ export class Sky {
         const useSun = sunI >= moonI;
         this.useMoon = !useSun;
         this.lightDir = useSun ? this.sunDir : this.moonDir;
-        this.sun.intensity = Math.max(sunI, moonI) + weather.flash * 3;
-        if (useSun) this.sun.color.copy(u.uSunColor.value).lerp(this._c1.setRGB(1, 1, 1), 0.25);
-        else this.sun.color.setRGB(0.6, 0.7, 1.0);
+        // (the one light hands over from the sun to the moon where both are equally weak: its
+        // strength passes through nothing there, so the change of direction and colour is not
+        // seen; it was a step of direction, colour and shadows every dusk and dawn)
+        this.sun.intensity = Math.max(sunI, moonI) - Math.min(sunI, moonI) + (weather.flashLight ?? weather.flash) * 3;
+        // (and its colour is the two mixed by their strengths: continuous through the handover)
+        this.sun.color.copy(u.uSunColor.value).lerp(this._c1.setRGB(1, 1, 1), 0.25).lerp(this._c1.setRGB(0.6, 0.7, 1.0), moonI / Math.max(1e-6, sunI + moonI));
         const skyLum = 0.2 + 1.0 * day;
         this.hemi.color.copy(u.uZenith.value).lerp(this._c1.setRGB(1, 1, 1), 0.45).multiplyScalar(1);
         // at night the sky's own light: a deep blue from above (moon and city glow in the
@@ -304,7 +320,7 @@ export class Sky {
         if (this.night > 0) this.hemi.color.lerp(this._c1.setRGB(0.42, 0.52, 0.85), this.night * 0.85);
         this.hemi.groundColor.setRGB(0.32, 0.29, 0.25).multiplyScalar(0.3 + 0.7 * day);
         if (this.night > 0) this.hemi.groundColor.lerp(this._c1.setRGB(0.3, 0.22, 0.15), this.night * 0.7);
-        this.hemi.intensity = (0.12 + 0.5 * day) * (1 + oc * 0.6) * skyLum + 0.1 + this.night * (0.1 + 0.08 * full * moonUp) + weather.flash * 2.5;
+        this.hemi.intensity = (0.12 + 0.5 * day) * (1 + oc * 0.6) * skyLum + 0.1 + this.night * (0.1 + 0.08 * full * moonUp) + (weather.flashLight ?? weather.flash) * 2.5;
         // Shadow box follows the camera, snapped to its texels so edges do not crawl.
         const r = this.shadowRange;
         const ld = this.lightDir;
@@ -315,7 +331,9 @@ export class Sky {
         this.sun.position.set(sx + ld.x * 600, 4 + Math.max(ld.y, 0.08) * 600, sz + ld.z * 600);
         this.sun.target.updateMatrixWorld();
         // Fog: thin on clear days, thick in fog and rain; tinted by the horizon.
-        const dd = quality.drawDistance;
+        // (eased: a change of draw distance in play, by the tuner or the settings, would step the haze)
+        this._dd = this._dd === undefined ? quality.drawDistance : this._dd + (quality.drawDistance - this._dd) * Math.min(1, Math.max(0, dt) * 1.5);
+        const dd = this._dd;
         // (the haze is tied to the draw distance: at that distance it hides nearly everything,
         // so the edge of what is drawn is never seen; the far ring shows through it, pale)
         const base = 1.7 / dd;
@@ -339,21 +357,28 @@ export class Sky {
             force = true;
         }
         const p = this.probe;
-        // a frozen probe (Low, Medium, Very low: PASSES envFrozen) is drawn once and never
-        // again: its light follows the hour by its strength alone
-        if (this.envFrozen && !force && !p.busy) { scene.environmentIntensity = 0.06 + 0.74 * (1 - this.night) * (1 - 0.45 * this.dusk * (1 - this.night)); return; }
+        // its strength: a frozen probe (Low, Medium, Very low: PASSES envFrozen) is drawn once
+        // and never again, its light follows the hour by its strength alone. Eased, so that a
+        // change of level in play (the tuner stepping down) does not step the light.
+        const want = this.envFrozen ? 0.06 + 0.74 * (1 - this.night) * (1 - 0.45 * this.dusk * (1 - this.night)) : 0.3 + 0.5 * (1 - this.night);
+        this.envK = this.envK === undefined || force ? want : this.envK + (want - this.envK) * Math.min(1, dt * 1.5);
+        scene.environmentIntensity = this.envK;
+        if (this.envFrozen && !force && !p.busy) return;
         this.envTimer -= dt;
         let dh = Math.abs(this.hour - this.envHour);
         if (dh > 12) dh = 24 - dh;
+        // (the probe is drawn without lightning: a flash caught in it stayed in every
+        // reflection and in the ambient light until the next refresh)
+        const u = this.uniforms, flash = u.uFlash.value;
+        u.uFlash.value = 0;
         if (force) p.complete();
         else if (p.busy) p.step();
-        else if ((dh > 0.12 && this.envTimer <= 0) || weatherId !== this.envWeather || Math.abs(this.uniforms.uOvercast.value - this.envOvercast) > 0.04) p.start();
-        else { scene.environmentIntensity = 0.3 + 0.5 * (1 - this.night); return; }
+        else if ((dh > 0.12 && this.envTimer <= 0) || weatherId !== this.envWeather || Math.abs(u.uOvercast.value - this.envOvercast) > 0.04) p.start();
+        u.uFlash.value = flash;
         if (force || p.at === 1) {
             // a cycle has begun (or was done in one go): this is the light it shows
-            this.envHour = this.hour; this.envWeather = weatherId; this.envOvercast = this.uniforms.uOvercast.value; this.envTimer = 1.5;
+            this.envHour = this.hour; this.envWeather = weatherId; this.envOvercast = u.uOvercast.value; this.envTimer = 1.5;
         }
-        scene.environmentIntensity = 0.3 + 0.5 * (1 - this.night);
     }
 }
 

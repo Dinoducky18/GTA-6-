@@ -24,6 +24,9 @@ export class FarCull {
 
     // limit: metres; keep: an object never left out (the player's vehicle).
     update(camPos, limit, keep) {
+        // (the player's vehicle is never judged; one left out while parked far away is put
+        // back at once, or a plane taken from a distant airfield would fly on unseen)
+        if (keep && keep.isObject3D && keep.userData.farOff) this.show(keep);
         if (--this.wait > 0) return;
         this.wait = 12;
         this.culled = 0;
@@ -32,6 +35,11 @@ export class FarCull {
             const list = fn();
             if (list) for (const v of list) { const o = v.group || v; if (o && o !== keep && o.isObject3D) this.judge(o, camPos, limit); }
         }
+    }
+
+    show(o) {
+        o.userData.farOff = false;
+        o.traverse((m) => { if (m.isMesh || m.isLine || m.isPoints || m.isSprite) m.layers.enable(0); });
     }
 
     judge(o, camPos, limit) {

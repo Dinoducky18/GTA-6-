@@ -209,16 +209,23 @@ export class City {
         const leafMat = (tex, tint) => {
             const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.38, alphaToCoverage: !!q.antialias, side: THREE.DoubleSide, vertexColors: true, color: tint, roughness: 0.85, metalness: 0 });
             m.userData.uTime = { value: 0 };
+            // the wind (world/weather/weather.js sets it): x, z the way it blows, y its strength (0 calm, 1 a gale)
+            m.userData.uWindL = { value: new THREE.Vector3(1, 0.2, 0) };
             m.onBeforeCompile = (sh) => {
                 sh.uniforms.uTime = m.userData.uTime;
+                sh.uniforms.uWindL = m.userData.uWindL;
                 sh.vertexShader = sh.vertexShader
-                    .replace('#include <common>', '#include <common>\nuniform float uTime;')
+                    .replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uWindL;')
                     .replace('#include <begin_vertex>', `#include <begin_vertex>
                         {
                             vec3 ip = vec3(instanceMatrix[3].x, 0.0, instanceMatrix[3].z);
-                            float w = sin(uTime * 1.3 + ip.x * 0.11 + ip.z * 0.07) * 0.5 + sin(uTime * 2.7 + ip.z * 0.13) * 0.25;
+                            float s = uWindL.y;
+                            // sway that grows with the wind, and a lean away from it in a strong one
+                            float w = (sin(uTime * 1.3 + ip.x * 0.11 + ip.z * 0.07) * 0.5 + sin(uTime * 2.7 + ip.z * 0.13) * 0.25) * (0.5 + 0.9 * s);
                             float k = max(transformed.y - 2.5, 0.0) * 0.022;
-                            transformed.x += w * k; transformed.z += w * k * 0.6;
+                            vec3 ld = normalize(vec3(uWindL.x, 0.0, uWindL.z) * mat3(instanceMatrix) + vec3(1e-4, 0.0, 0.0));
+                            float lean = s * s * 1.5;
+                            transformed.x += (w + lean * ld.x) * k; transformed.z += (w * 0.6 + lean * ld.z) * k;
                         }`);
             };
             this.leafMats = this.leafMats || [];

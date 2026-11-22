@@ -475,6 +475,8 @@ input[type=range]:focus-visible { outline: none; }
 
 /* ---- the weather: radio bulletin and warning on the HUD, forecast under the map, the settings' disaster buttons (game/weather/forecast.js) */
 /* the weather radio (above the subtitles) and a disaster's warning (under the compass and the mission panel) */
+#wxnext { display: flex; align-items: center; gap: 0.3rem; margin-top: 0.1rem; font-size: 0.8rem; font-weight: 600; color: var(--ink-dim); white-space: nowrap; }
+#wxnext canvas { width: 1.15rem; height: 1.15rem; flex: none; }
 #wxradio { position: absolute; left: 50%; bottom: 8.6rem; transform: translateX(-50%); max-width: min(48rem, 70vw); padding: 0.35rem 0.95rem; border-radius: var(--radius-s); background: var(--panel-soft); border: 1px solid var(--line); border-left: 0.2rem solid var(--aqua); color: var(--ink); font-size: 0.95rem; font-weight: 600; line-height: 1.35; text-align: center; text-shadow: none; transition: opacity 0.6s; }
 #wxalert { position: absolute; left: 50%; top: 7.4rem; transform: translateX(-50%); max-width: min(46rem, 76vw); padding: 0.45rem 1.2rem; border-radius: var(--radius-s); font: 800 1.08rem var(--font-display); letter-spacing: 0.03em; text-align: center; text-shadow: none; box-shadow: var(--shadow); transition: opacity 0.4s; }
 #wxalert.red { background: linear-gradient(90deg, #b3123f 0%, #e0283a 55%, #ff6a2a 100%); color: #fff; border: 1px solid rgba(255, 220, 210, 0.7); }

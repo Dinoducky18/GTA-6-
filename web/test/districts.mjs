@@ -11,6 +11,9 @@
 //   - the canals are water, the airport's runway is laid
 //   - what stands on a chunk per county (counts), and the longest step of building one
 //     (warm, best of three)
+//   - the things to do over the whole map (game/actsites.js): each county its share per
+//     square kilometre, no land square without one, every kind somewhere, the same places
+//     and ids in two runs
 // Exit code 0 when every check passes.
 
 import path from 'node:path';
@@ -126,6 +129,38 @@ const buildAt = (x, z, timed) => {
     const hs = []; for (let x = AIRPORT.x - 700; x <= AIRPORT.x + 700; x += 100) hs.push(plan.heightAt(x, AIRPORT.z));
     log(`runway: ${run.length} pieces in the chunk at its middle; height along it ${Math.min(...hs).toFixed(1)} to ${Math.max(...hs).toFixed(1)} m`);
     check(Math.max(...hs) - Math.min(...hs) < 2.5, 'the runway is not level');
+}
+// ---- things to do over the whole map (game/actsites.js): every land square has some,
+// each county its share, and the same places (and ids) every time
+{
+    const { planSites, NX, NZ } = await import(src('game/actsites.js'));
+    const t = Date.now();
+    const A = planSites(plan, C, {});
+    const ms = Date.now() - t;
+    const B = planSites(plan, C, {});
+    check(JSON.stringify(A.sites.map((s) => [s.id, s.kind, Math.round(s.x), Math.round(s.z)])) === JSON.stringify(B.sites.map((s) => [s.id, s.kind, Math.round(s.x), Math.round(s.z)])), 'the places to do things differ between two runs');
+    const kinds = {};
+    for (const s of A.sites) kinds[s.kind] = (kinds[s.kind] || 0) + 1;
+    log(`places to do things: ${A.sites.length} (${Object.entries(kinds).map(([k, n]) => `${k} ${n}`).join(', ')}), ramps ${A.ramps.length}, postcards ${A.cards.length}, packages ${A.packages.length}, in ${ms} ms`);
+    const cnt = new Map();
+    for (const s of [...A.sites, ...A.ramps]) { const k = `${Math.floor((s.x + 6800) / 1000)},${Math.floor((s.z + 10480) / 1000)}`; cnt.set(k, (cnt.get(k) || 0) + 1); }
+    const land = [0, 0, 0], things = [0, 0, 0], bare = [0, 0, 0];
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+        const per = [0, 0, 0]; let n = 0;
+        for (let b = 0; b < 10; b++) for (let a = 0; a < 10; a++) { const x = -6800 + i * 1000 + 50 + a * 100, z = -10480 + j * 1000 + 50 + b * 100; if (z > 1600 || plan.heightRaw(x, z) < 0.2) continue; const c = plan.county(x, z); if (c >= 0) { per[c]++; n++; } }
+        if (n < 20) continue;
+        const c = per.indexOf(Math.max(...per)), k = cnt.get(`${i},${j}`) || 0;
+        land[c] += n / 100; things[c] += k; if (!k) bare[c]++;
+    }
+    for (let c = 0; c < 3; c++) {
+        log(`${COUNTIES[c].name}: ${(things[c] / land[c]).toFixed(2)} new places a km2 of land, ${bare[c]} land squares without one`);
+        check(things[c] / land[c] >= [2.5, 1.6, 0.9][c], `${COUNTIES[c].name}: too few new places (${(things[c] / land[c]).toFixed(2)} a km2)`);
+    }
+    check(bare[0] + bare[1] <= 1 && bare[2] <= 3, `land squares without anything new to do: ${bare.join(' / ')}`);
+    check(A.packages.length > 100, `only ${A.packages.length} hidden packages`);
+    for (const k of ['sprint', 'circuit', 'trial', 'drag', 'offroad', 'dirtbike', 'boatrace', 'airrace', 'flight', 'tow', 'ambulance', 'fire', 'bounty', 'rampage', 'lift', 'robbery', 'chase', 'meet', 'range', 'gym', 'hoops', 'golf', 'tennis', 'bowling', 'arcade', 'bar', 'club', 'cinema', 'fishing', 'hunt'])
+        check(kinds[k] > 0, `no ${k} anywhere on the map`);
+    check(ms < 1500, `placing them took ${ms} ms`);
 }
 log(fails ? `${fails} checks failed` : 'all checks passed');
 process.exit(fails ? 1 : 0);

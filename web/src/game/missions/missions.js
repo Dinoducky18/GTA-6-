@@ -24,6 +24,7 @@ import { CAST, SPECIALISTS, specialist, PLAYERS } from './cast.js';
 import { VEHICLE_META } from '../../vehicles/vehiclemeta.js';
 import { MissionScreens } from './screens.js';
 import { ACTS, ENDINGS, STORY_MISSIONS, OUTROS, TRUST_CHOICE } from './campaign.js';
+import { rosterLook } from '../humanroster.js';
 
 const _v = new THREE.Vector3();
 const COUNTY = ['Meridian County', 'Brightwater County', 'Cedar Fork County'];
@@ -285,7 +286,33 @@ export class Missions {
         const m = this.current, ge = m && m.giverExtra;
         if (ge) ge.talking = who === m.def.giver ? secs : 0;
         const pa = g.people && g.people.playerAnim;
-        if (pa && g.mode === 'foot' && (who === 'me' || who === g.who)) { pa.playUpperBody('talk', secs); if (pa.playFace) pa.playFace('talk', secs); }
+        const mine = who === 'me' || who === g.who;
+        if (pa && g.mode === 'foot' && mine) { pa.playUpperBody('talk', secs); if (pa.playFace) pa.playFace('talk', secs); }
+        // and says it aloud (audio/speech.js): each character with a voice of their own
+        const sp = g.audio && g.audio.ok ? g.audio.speech : null;
+        this.hush();
+        if (sp) {
+            let key = String(who), female, pitch;
+            const pi = who === 'me' ? g.who : typeof who === 'number' ? who : -1;
+            if (pi >= 0) { key = PLAYERS[pi] || key; const c = g.roster && g.roster.chars[pi]; female = c && c.def && c.def.look ? !!c.def.look.female : undefined; }
+            else if (CAST[who]) { const look = rosterLook(CAST[who].roster); female = look.female; pitch = look.voice; }
+            this.line = sp.say(text, { kind: 'story', who: key, female, pitch, name });
+        }
+        // the camera frames whoever speaks (cinemaCam), the other one in the near shoulder
+        if (this.cine) this.cine.speaker = mine ? 'player' : ge && who === m.def.giver && !ge.gone ? ge : null;
+    }
+    // Is the line just given still being said? (a scene waits for it, a few seconds at most)
+    talking() {
+        const sp = this.game.audio && this.game.audio.speech, busy = !!(this.line && sp && sp.busy(this.line));
+        // (the speaker's hands and mouth keep going while the voice does)
+        const who = this.cine && this.cine.speaker;
+        if (busy && who && who !== 'player') who.talking = Math.max(who.talking || 0, 0.3);
+        return busy;
+    }
+    hush() {
+        const sp = this.game.audio && this.game.audio.speech, l = this.line;
+        if (l && sp) { if (sp.talking === l) sp.stop('skip'); else { const i = sp.q.indexOf(l); if (i >= 0) sp.q.splice(i, 1); } }
+        this.line = null;
     }
     flash() { const el = document.getElementById('mflash'); if (el) { el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); } }
     cinema(on, focus) {
@@ -305,8 +332,34 @@ export class Missions {
         if (!c || !f) return;
         if (g.mode === 'drive' && g.vehicle) { const v = g.vehicle; v.controls.throttle = 0; v.controls.brake = 1; }
         const a = c.a + t * 0.12, r = 9, gy = g.world.groundAt(f.x, f.z, 500);
-        const x = f.x + Math.sin(a) * r, z = f.z + Math.cos(a) * r, y = Math.max(gy, g.world.groundAt(x, z, 500)) + 3.2;
-        g.debugCam = { x, y, z, yaw: Math.atan2(f.x - x, f.z - z), pitch: Math.atan2(gy + 1.4 - y, r) };
+        let x = f.x + Math.sin(a) * r, z = f.z + Math.cos(a) * r, y = Math.max(gy, g.world.groundAt(x, z, 500)) + 3.2;
+        let yaw = Math.atan2(f.x - x, f.z - z), pitch = Math.atan2(gy + 1.4 - y, r);
+        // a line being said: over the listener's shoulder onto the speaker (the player and
+        // the one who gives the job, when both stand there on foot); eased from where the
+        // camera was, so that a change of speaker is a short move and not a jump
+        const ge = this.current && this.current.giverExtra;
+        let sp = c.speaker, P = g.playerPos();
+        if (sp && ge && !ge.gone && g.mode === 'foot') {
+            const S = sp === 'player' ? P : ge, Lr = sp === 'player' ? ge : P;
+            const dx = S.x - Lr.x, dz = S.z - Lr.z, d = Math.hypot(dx, dz);
+            if (d > 0.8 && d < 14) {
+                const ux = dx / d, uz = dz / d, sy = g.world.groundAt(S.x, S.z, 500);
+                const cx = Lr.x - ux * 1.9 + uz * 0.85, cz = Lr.z - uz * 1.9 - ux * 0.85;
+                const cy = Math.max(g.world.groundAt(cx, cz, 500), g.world.groundAt(Lr.x, Lr.z, 500)) + 1.75;
+                yaw = Math.atan2(S.x - cx, S.z - cz); pitch = Math.atan2(sy + 1.55 - cy, Math.hypot(S.x - cx, S.z - cz));
+                x = cx; y = cy; z = cz;
+            } else sp = null;
+        } else sp = null;
+        if (c.key !== sp) { c.key = sp; c.from = c.cur || null; c.shotT = t; }
+        if (c.from) {
+            const k = Math.min(1, (t - c.shotT) * 2.2), e = k * k * (3 - 2 * k), F = c.from;
+            let dyw = yaw - F.yaw; dyw -= Math.round(dyw / 6.2832) * 6.2832;
+            x = F.x + (x - F.x) * e; y = F.y + (y - F.y) * e; z = F.z + (z - F.z) * e;
+            yaw = F.yaw + dyw * e; pitch = F.pitch + (pitch - F.pitch) * e;
+            if (k >= 1) c.from = null;
+        }
+        c.cur = { x, y, z, yaw, pitch };
+        g.debugCam = c.cur;
     }
     // How a skill shortens a job: 1 is the normal time.
     skillK(kind) {

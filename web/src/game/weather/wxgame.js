@@ -56,8 +56,8 @@ export class WeatherGame {
 
     // ------------------------------------------------------------ settings
     settingsRows(row, select) {
-        row('Weather', select('weather', ['auto', ...KIND_IDS], ['Changes by itself', ...KIND_IDS.map((k) => KIND_LABEL[k])]),
-            'Changes by itself: the weather develops over the hours and differs from place to place (the map and the weather radio have the forecast). Anything else holds that weather everywhere.');
+        row('Weather', select('weather', ['auto', ...KIND_IDS], ['Dynamic (changes by itself)', ...KIND_IDS.map((k) => KIND_LABEL[k])]),
+            'Dynamic: the weather develops over the hours on its own and differs from county to county (fronts and showers come and go, storms grow over the hot city in the afternoon, fog lies on the shore in the morning; the HUD, the map and the weather radio have the forecast). Anything else holds that weather everywhere.');
         row('Season', select('season', SEASONS, ['Follows the calendar', 'Spring', 'Summer', 'Autumn', 'Winter']));
         row('Disasters', select('disasters', ['off', 'rare', 'often'], ['Off', 'Rare', 'Often']),
             'Tornado, hurricane, earthquake, flood, wildfire, blizzard. Each is announced by a warning. Rare: one every few game days at most.');

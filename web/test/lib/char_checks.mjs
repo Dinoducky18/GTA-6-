@@ -54,6 +54,11 @@ export async function charChecks({ page, ev, pic, check, log, waitFrames, shots 
         return { x: p.x, z: p.z, record: C.record.length, car: g.ownCar.kind };
     });
     const vp = page.viewportSize() || { width: 960, height: 540 }, cx = vp.width / 2, cy = vp.height / 2;
+    // (the mouse let go first: a test browser's moves with the pointer captured come in pairs
+    // that cancel out, which a real mouse does not do; the plain mouse points the wheel too;
+    // let go the way the game does it, so that it is not taken for Esc and a pause)
+    await ev(() => { if (document.pointerLockElement) { window.__NH.input.releasing = true; document.exitPointerLock(); } });
+    await page.waitForFunction(() => !document.pointerLockElement, null, { timeout: 10000 }).catch(() => {});
     await page.mouse.move(cx, cy);
     await page.keyboard.down('KeyZ');
     await waitFrames(3);

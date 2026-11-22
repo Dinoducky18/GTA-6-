@@ -119,6 +119,7 @@ export class WeatherSim {
         this.onStrike = null;                    // (x, z) lightning
         this.focus = { x: this.cx, z: this.cz }; // where forced thunder strikes (the player)
         this.strikeAcc = 0;
+        this.realPerHour = 30;                   // real seconds in a game hour (the game sets it from the length of its day)
         this._out = makeSample();
         this.updateSyn();
         // the ground
@@ -130,10 +131,16 @@ export class WeatherSim {
             this.wet = new Float32Array(n); this.puddle = new Float32Array(n); this.snowD = new Float32Array(n);
             this.ice = new Float32Array(n); this.dry = new Float32Array(n).fill(0.3); this.rainAcc = new Float32Array(n);
             this.alt = new Float32Array(n); this.dryK = new Float32Array(n);
+            // the county of each cell (0 city, 1 suburbs, 2 country, -1 sea) and how near the
+            // water it is (1 on the shore and over the sea near it, 0 half a kilometre inland)
+            this.cty = new Int8Array(n).fill(1); this.coast = new Float32Array(n);
+            const county = this.env.county, inland = this.env.inland;
             for (let j = 0; j < this.gh; j++) for (let i = 0; i < this.gw; i++) {
-                const x = b.x0 + (i + 0.5) * cell, z = b.z0 + (j + 0.5) * cell;
-                this.alt[j * this.gw + i] = this.height(x, z);
-                this.dryK[j * this.gw + i] = this.dryLand(x, z);
+                const x = b.x0 + (i + 0.5) * cell, z = b.z0 + (j + 0.5) * cell, k = j * this.gw + i;
+                this.alt[k] = this.height(x, z);
+                this.dryK[k] = this.dryLand(x, z);
+                if (county) this.cty[k] = county(x, z);
+                if (inland) { const d = inland(x, z); this.coast[k] = d < -900 ? 0 : sstep(550, 40, d); }
             }
             this.rowT = new Float64Array(this.gh).fill(this.t);
             this.row = 0;
@@ -255,18 +262,50 @@ export class WeatherSim {
             if (kind === 'front' && list.some((q) => q.kind === 'front')) continue;
             if (this.rnd() < rate[kind] * dtH) { this.spawn(kind); count++; }
         }
-        // lightning
+        // showers and storms that grow where they are on a warm, damp afternoon (they do not
+        // come in from the edge: the sky clouds over, it rains, it thunders, it clears), more
+        // over the county that favours them (COUNTY)
+        if (this.cty && count <= 5 * k + 3) {
+            const warmth = sstep(14, 28, s.tmean + s.Ta), heat = (0.25 + 0.75 * afternoon) * warmth * damp * k;
+            for (const kind of ['shower', 'storm']) {
+                const base = kind === 'shower' ? 0.06 + 0.1 * s.unsettled : cold ? 0 : 0.015 + 0.07 * s.unsettled;
+                if (!(this.rnd() < base * heat * 2 * dtH)) continue;
+                // a place: of three tried, the one whose county favours it most (by chance)
+                const b = this.bounds;
+                let best = null, bw = -1;
+                for (let i = 0; i < 3; i++) {
+                    const q = { x: b.x0 + this.rnd() * (b.x1 - b.x0), z: b.z0 + this.rnd() * (b.z1 - b.z0) };
+                    const C = COUNTY[this.cty[this.cellAt(q.x, q.z)] + 1] || COUNTY[2], wgt = (kind === 'shower' ? C.shower : C.storm) * this.rnd();
+                    if (wgt > bw) { bw = wgt; best = q; }
+                }
+                const sys = this.spawn(kind, best);
+                sys.local = 1;
+                // (it grows slowly where it stands: clouds first, then the rain)
+                sys.life *= 0.7;
+                count++;
+            }
+        }
+        // lightning: counted in real seconds, not game hours (a game hour is half a minute
+        // with the default 12-minute day: 70 strikes a game hour were two or three flashes
+        // a second from every storm cell on the map). A strong cell strikes about once in
+        // eight seconds, a weak one once in forty; a held storm once in seven.
+        // (and never two within a couple of seconds, whichever cells they come from: several
+        // storms on the map together were a flicker)
         if (this.onStrike) {
+            const realS = dtH * this.realPerHour;
+            this.sinceStrike = (this.sinceStrike ?? 99) + realS;
             for (const sys of list) {
-                if (sys.kind !== 'storm') continue;
+                if (sys.kind !== 'storm' || this.sinceStrike < 2.2) continue;
                 const st = this.strength(sys) * sys.peak;
-                if (st > 0.3 && this.rnd() < st * 70 * dtH) {
+                if (st > 0.3 && this.rnd() < st * realS / 8) {
+                    this.sinceStrike = 0;
                     const a = this.rnd() * TAU, d = Math.sqrt(this.rnd()) * sys.r * 0.75;
                     this.onStrike(sys.x + Math.cos(a) * d, sys.z + Math.sin(a) * d);
                 }
             }
             const f = this.fix && this.fixW > 0.5 ? FIXED[this.fix] : null;
-            if (f && f.thunder > 0 && this.rnd() < f.thunder * 60 * dtH) {
+            if (f && f.thunder > 0 && this.sinceStrike >= 2.2 && this.rnd() < f.thunder * realS / 7) {
+                this.sinceStrike = 0;
                 const a = this.rnd() * TAU, d = 250 + this.rnd() * 1500;
                 this.onStrike(this.focus.x + Math.cos(a) * d, this.focus.z + Math.sin(a) * d);
             }
@@ -306,24 +345,35 @@ export class WeatherSim {
             if (sys.kind === 'fog') { fog = Math.max(fog, sstep(1, 0.45, d) * k * sys.peak); continue; }
             if (sys.kind === 'dust') { dust = Math.max(dust, sstep(1.3, 0.5, d) * k * sys.peak); gust += 5 * sstep(1.3, 0.5, d) * k; continue; }
             const core = sstep(1, 0.3, d);
-            cloud = Math.max(cloud, sstep(1.7, 0.85, d) * k * (0.75 + 0.25 * sys.peak));
-            precip = Math.max(precip, core * k * sys.peak);
-            gust += 6 * core * k * sys.peak;
+            // (one that grows where it stands clouds the sky over before it rains, and rains before it thunders)
+            const kc = sys.local ? Math.min(1, k * 2) : k, kp = sys.local ? k * k : k;
+            cloud = Math.max(cloud, sstep(1.7, 0.85, d) * kc * (0.75 + 0.25 * sys.peak));
+            precip = Math.max(precip, core * kp * sys.peak);
+            gust += 6 * core * kp * sys.peak;
             if (sys.kind === 'storm') {
-                thunder = Math.max(thunder, sstep(1.0, 0.35, d) * k * sys.peak);
+                thunder = Math.max(thunder, sstep(1.0, 0.35, d) * kp * kp * sys.peak);
                 if (sys.hail) hail = Math.max(hail, sstep(0.5, 0.2, d) * k);
             }
         }
+        // the county: the city holds its warmth at night and makes little fog of its own, the
+        // country cools and fogs more; the shore and the sea near it fog in the morning
+        let cty = 1, coast = 0;
+        if (this.cty) { const ci = this.cellAt(x, z); cty = this.cty[ci]; coast = this.coast[ci]; }
+        const C = COUNTY[cty + 1] || COUNTY[2];
+        const nightK = clamp(0.3 + 0.8 * Math.cos((this.hour - 5.5) / 24 * TAU), 0, 1);
         // temperature: season, air mass, the hour (less swing under cloud), height, fronts, rain
         const swing = (3 + 5 * (1 - cloud)) * Math.cos((this.hour - 15) / 24 * TAU);
-        let temp = s.tmean + s.Ta + swing - alt * 0.012 + dT - precip * 2.2;
+        let temp = s.tmean + s.Ta + swing - alt * 0.012 + dT - precip * 2.2 + C.warm * (0.4 + 0.6 * nightK);
         let wind = s.speed * (1 + alt / 500) * (1 + 0.22 * n1(t * 9 + x / 700, this.seed + 30)) + gust;
         let dir = s.dir + shift;
         let humidity = clamp(s.H + precip * 0.3 - (temp - s.tmean - s.Ta) * 0.02, 0.08, 1);
         // fog that forms by itself: damp, still air cooling at night, in the low ground
-        const nightK = clamp(0.3 + 0.8 * Math.cos((this.hour - 5.5) / 24 * TAU), 0, 1);
-        const radiation = sstep(0.66, 0.84, humidity) * sstep(5.5, 1.5, wind) * nightK * (0.35 + 0.65 * sstep(140, 15, alt));
-        fog = Math.max(fog, radiation) * (1 - 0.7 * precip);
+        const radiation = sstep(0.66, 0.84, humidity) * sstep(5.5, 1.5, wind) * nightK * (0.35 + 0.65 * sstep(140, 15, alt)) * C.fog;
+        // sea fog: damp air over the cool water drifts onto the shore in the early morning and
+        // burns off by late morning (a breeze clears it sooner)
+        const morning = sstep(3.5, 5.5, this.hour) * sstep(10.5, 7.5, this.hour);
+        const seaFog = coast * morning * sstep(0.5, 0.78, humidity) * sstep(7, 2.5, wind) * 0.8;
+        fog = Math.max(fog, radiation, seaFog) * (1 - 0.7 * precip);
         dust *= this.dryLand(x, z);
         let haze = sstep(27.5, 32, temp) * sstep(6, 2.5, wind) * (1 - cloud) * (1 - precip);
         // a kind of weather held everywhere
@@ -489,6 +539,18 @@ export class WeatherSim {
         return out;
     }
 }
+
+// What each county does to the weather over it: warm (degrees kept at night: the city's
+// heat), fog (radiation fog by night, times), and how likely a shower or a thunderstorm is
+// to grow over it by itself on a warm day (local, times): the hot city sets off afternoon
+// storms, the open country more showers.
+// (indexed by county + 1)
+const COUNTY = [
+    { warm: 0, fog: 0.7, shower: 0.6, storm: 0.5 },             // the sea
+    { warm: 1.4, fog: 0.45, shower: 0.8, storm: 1.6 },          // Meridian, the city
+    { warm: 0.5, fog: 0.85, shower: 1.0, storm: 1.0 },          // Brightwater, the suburbs
+    { warm: -0.5, fog: 1.4, shower: 1.45, storm: 1.1 },         // Cedar Fork, the country
+];
 
 // which kind of weather an hour is named after when several pass in it
 const RANK = { clear: 0, partly: 1, hazy: 2, overcast: 3, mist: 4, windy: 5, drizzle: 6, fog: 7, rain: 8, sleet: 9, snow: 10, dust: 11, storm: 12, hail: 13 };

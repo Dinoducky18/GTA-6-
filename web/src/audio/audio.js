@@ -16,6 +16,9 @@
 //   spaces.js    the reverb of the place (city canyon, suburb, country, underpass, rooms)
 //                and what gets through a car's windows or a building's walls
 //   life.js      footsteps, people's voices, birds, animals
+//   music.js     the score: the menu theme, and the music that rises with the wanted level
+//   speech.js    spoken lines (townsfolk, police, missions, the story, the DJs) with the
+//                browser's speech synthesis, queued one at a time
 // Rules that keep it from sounding like a synthesizer: nothing is a bare oscillator
 // where the real thing is noise or impulses; every parameter is smoothed
 // (setTargetAtTime), never stepped; everything that lasts has slow random movement that
@@ -34,6 +37,8 @@ import { Radio, STATIONS } from './radio.js';
 import { Spatial } from './spatial.js';
 import { Spaces } from './spaces.js';
 import { Life } from './life.js';
+import { Score } from './music.js';
+import { Speech } from './speech.js';
 
 // The compressor adds its own make-up gain (about 0.6 of the reduction it would apply at
 // full scale); this takes it out again so that the limiter only ever turns things down.
@@ -58,6 +63,7 @@ export class GameAudio {
         this.ready = Promise.resolve();
         this.radioText = '';
         this.seed = 1;
+        this.tcMin = 0;           // the shortest time constant set() uses (half a frame)
     }
 
     resume() {
@@ -108,6 +114,8 @@ export class GameAudio {
         this.withBus(this.veh, () => { this.vehicle = new VehicleSound(this); });
         this.withBus(this.outside, () => { this.ambience = new Ambience(this); this.life = new Life(this); });
         this.radio = new Radio(this);
+        this.score = new Score(this);
+        this.speech = new Speech(this);
         // names from before the rebuild, kept for anything that reaches in
         this.eng = this.vehicle; this.horn = this.vehicle.hornGain.gain; this.sirenG = this.ambience.sirens[0].gain;
         this.ok = true;
@@ -271,17 +279,25 @@ export class GameAudio {
     // The quality tier sets the size of the voice pool and how many get HRTF panning.
     setQuality(q) { if (this.ok) this.space.setTier(q); }
 
-    // Move a parameter smoothly to a value (never a step: steps click).
+    // Move a parameter smoothly to a value (never a step: steps click). The time constant
+    // is never shorter than about half a frame (tcMin, set each frame from the frame's
+    // length): a value that is set once a frame then glides from one frame's value to the
+    // next instead of jumping in steps, which at 17 frames a second was a buzz of 17 small
+    // steps a second on the engine's revs, the tyres and every moving sound's place.
     set(param, value, tc = 0.06) {
         if (!param || param.nhValue === value) return;
         param.nhValue = value;
-        param.setTargetAtTime(value, this.now(), tc);
+        param.setTargetAtTime(value, this.now(), tc < this.tcMin ? this.tcMin : tc);
     }
 
     // ------------------------------------------------------------------ per frame
     update(dt, game) {
         if (!this.ok || (this.testing && game !== this.testing)) return;
         if (!this.offline) this.t = this.ctx.currentTime;
+        // (half a frame, at most 80 ms: see set())
+        this.tcMin = this.adaptiveTc === false ? 0 : Math.min(0.08, Math.max(0, dt) * 0.45);
+        this.score.update(dt, game);
+        this.speech.update(dt, game);
         if (game.state !== 'playing') {
             this.vehicle.quiet();
             this.ambience.quiet();
@@ -305,9 +321,12 @@ export class GameAudio {
         if (tune && game.input.consume('radioPrev')) { this.station = this.station <= -1 ? STATIONS.length - 1 : this.station - 1; this.radioText = ''; }
         if (!this.radioText) this.radioText = this.station >= 0 ? `Radio: ${STATIONS[this.station].name}` : 'Radio off';
         game.ui.setRadio(inCar ? this.radioText : '');
-        this.set(this.music.gain, inCar && this.station >= 0 ? this.settings.music * 0.55 : 0, 0.3);
+        // (the radio goes down under the chase music as it rises, and under speech)
+        const sc = this.score.level, chase = sc > 0.25 ? Math.min(1, (sc - 0.25) / 0.5) : 0;
+        const talk = this.speech.talking && this.speech.talking.kind !== 'dj' ? 0.6 : 1;
+        this.set(this.music.gain, inCar && this.station >= 0 ? Math.round(this.settings.music * 0.55 * (1 - 0.7 * chase) * talk * 1000) / 1000 : 0, 0.3);
         if (inCar && this.station >= 0) this.sequence(STATIONS[this.station]);
-        else this.nextBeat = 0;
+        else if (this.nextBeat) { this.nextBeat = 0; this.radio.cancelPending(); this.radio.cur = null; }
         this.radio.update(dt, game, inCar ? this.station : -1, v);
     }
 

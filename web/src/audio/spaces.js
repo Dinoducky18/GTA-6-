@@ -64,7 +64,13 @@ export class Spaces {
         this.fan = A.noiseChannel('bandpass', 700, 0.5, 0, A.pinkBuf, A.dry);
         this.inCar = 0; this.open = 1;
         this.state = { space: 'suburb', inCar: false, open: 1, indoor: false };
-        if (ctx.createConvolver) A.later(() => { for (const k of Object.keys(OUTDOOR)) this.ir(k, OUTDOOR[k]); this.use('suburb', true); });
+        this.convs = new Map(); this.rooms = [];
+        this.asked = true;        // (the first space the place suggests is taken at once)
+        // (the outdoor spaces' reverbs made after start-up, one a job, so no single moment is long)
+        if (ctx.createConvolver) {
+            for (const k of Object.keys(OUTDOOR)) A.later(() => { this.ir(k, OUTDOOR[k]); this.conv(k, OUTDOOR[k]); });
+            A.later(() => this.use('suburb', true));
+        }
     }
 
     ir(key, p) {
@@ -80,6 +86,27 @@ export class Spaces {
         return b;
     }
 
+    // The convolver of a space, made once and kept (setting a convolver's impulse response
+    // is 20 to 60 ms of work on this thread, measured: it was done again at every change
+    // of space, a hitch every few seconds when driving through the city). Rooms indoors:
+    // the last few are kept.
+    conv(key, p) {
+        let c = this.convs.get(key);
+        if (!c) {
+            const ctx = this.A.ctx;
+            c = ctx.createConvolver(); c.normalize = false;
+            c.buffer = this.ir(key, p);
+            c.nhKey = key;
+            this.convs.set(key, c);
+            this.built = (this.built || 0) + 1;
+            if (key.startsWith('room:')) {
+                this.rooms.push(key);
+                if (this.rooms.length > 3) { const k = this.rooms.shift(); const o = this.convs.get(k); if (o && this.slots[0] !== o && this.slots[1] !== o) { try { o.disconnect(); } catch (e) { /* gone */ } this.convs.delete(k); } }
+            }
+        }
+        return c;
+    }
+
     // Crossfade the reverb to another space.
     use(key, now) {
         const A = this.A, ctx = A.ctx;
@@ -87,12 +114,15 @@ export class Spaces {
         const p = this.indoor && key === this.indoorKey ? this.indoor : OUTDOOR[key];
         if (!p) return;
         const t = A.now(), next = this.slots[this.cur] ? 1 - this.cur : this.cur;
-        const old = this.slots[next];
-        if (old) { try { old.disconnect(); } catch (e) { /* gone */ } }
-        const conv = ctx.createConvolver(); conv.normalize = false;
-        conv.buffer = this.ir(key, p);
-        A.send.connect(conv); conv.connect(this.gains[next]);
-        this.slots[next] = conv;
+        const conv = this.conv(key, p);
+        this.switches = (this.switches || 0) + 1;
+        if (this.slots[next] !== conv) {
+            // (the slot taken is the one faded out: its convolver hears nothing more and goes quiet)
+            const old = this.slots[next];
+            if (old) { try { A.send.disconnect(old); old.disconnect(this.gains[next]); } catch (e) { /* gone */ } }
+            A.send.connect(conv); conv.connect(this.gains[next]);
+            this.slots[next] = conv;
+        }
         const fade = now ? 0.01 : 0.35;
         this.gains[next].gain.cancelScheduledValues(t); this.gains[next].gain.setTargetAtTime(1, t, fade);
         if (next !== this.cur) { this.gains[this.cur].gain.cancelScheduledValues(t); this.gains[this.cur].gain.setTargetAtTime(0, t, fade); }
@@ -115,7 +145,7 @@ export class Spaces {
             this.state.indoor = false;
             this.want = this.outdoorWant || 'suburb';
         }
-        this.switchT = 0;       // at once
+        this.switchT = 0; this.asked = true;      // at once
     }
 
     // Every frame. outdoor: the space the surroundings suggest; v: the player's vehicle.
@@ -123,9 +153,12 @@ export class Spaces {
         const A = this.A;
         this.outdoorWant = outdoor;
         if (!this.indoor) this.want = outdoor;
+        // (outdoors the place must say the same for a second and a half before the reverb
+        // follows it: at the edge between two kinds of street it flipped back and forth)
         this.switchT -= dt;
-        if (this.want !== this.name && this.switchT <= 0 && A.ctx.createConvolver && this.cache.size >= 4) {
-            this.switchT = 1.5;
+        this.wantT = this.want !== this.name ? (this.wantT || 0) + dt : 0;
+        if (this.want !== this.name && this.switchT <= 0 && (this.asked || this.wantT > 1.5) && A.ctx.createConvolver && this.cache.size >= 4) {
+            this.switchT = 2.5; this.asked = false;
             this.use(this.want, false);
         }
         // a car's cabin: shut, or open to the world

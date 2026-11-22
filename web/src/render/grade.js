@@ -39,7 +39,11 @@ void main() {
     for (int i = 0; i < 4; i++) {
         vec2 uv = vUv + e * vec2(i < 2 ? -1.0 : 1.0, (i == 0 || i == 2) ? -1.0 : 1.0);
         vec3 c = texture(tScene, min(uv * uS.xy, uS.zw)).rgb;
-        l += log2(max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.002));
+        // (a pixel that is not a number or is infinite, from some shader somewhere, must not
+        // take the whole picture's exposure with it: one such pixel made a frame black or white)
+        float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        y = isnan(y) ? 0.002 : isinf(y) ? 64.0 : clamp(y, 0.002, 64.0);
+        l += log2(y);
     }
     o = vec4(l * 0.25, 0.0, 0.0, 1.0);
 }`;
@@ -57,7 +61,9 @@ void main() {
     // follow only part of the way: a night stays dark, a sunny street does not glare
     float target = clamp(pow(uK.y / avg, 0.4), uK.z, uK.w);
     float prev = texelFetch(tPrev, ivec2(0, 0), 0).r;
-    float e = (uK.x >= 1.0 || !(prev > 0.0)) ? target : mix(prev, target, uK.x);
+    bool bad = isnan(prev) || isinf(prev) || !(prev > 0.0);
+    float e = (uK.x >= 1.0 || bad) ? target : mix(prev, target, uK.x);
+    if (isnan(e) || isinf(e)) e = 1.0;
     o = vec4(e, avg, 0.0, 1.0);
 }`;
 
@@ -285,7 +291,8 @@ export class Grade {
     get targets() { const t = []; if (this.ldr) t.push(this.ldr); if (this.meter) t.push(this.meter, this.adapt[0], this.adapt[1]); return t; }
 
     // Exposure: meter the scene, move the exposure towards what it asks for.
-    expose(scene, dt, night) {
+    // flash: lightning just now (0..1): the eye does not adapt to a flash, it is held
+    expose(scene, dt, night, flash = 0) {
         if (!this.meter || !this.exposureOn) { this.mComposite.uniforms.tExposure.value = this.white; return; }
         const fs = this.fs;
         let u = this.mMeter.uniforms;
@@ -296,7 +303,7 @@ export class Grade {
         u.tMeter.value = this.meter.texture; u.tPrev.value = prev.texture;
         // at night the picture may be lifted well above what it is by itself (an eye that
         // has got used to the dark): streets readable, the darkest corners still dark
-        const rate = this.snap ? 1 : 1 - Math.exp(-Math.min(dt, 0.25) * 1.6);
+        const rate = this.snap ? 1 : flash > 0.01 ? 0 : 1 - Math.exp(-Math.min(dt, 0.25) * 1.6);
         u.uK.value.set(rate, this.key, 0.72, 1.55 + 0.55 * night);
         this.snap = false;
         fs.draw(this.mAdapt, next);

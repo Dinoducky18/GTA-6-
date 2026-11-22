@@ -368,7 +368,10 @@ export class Maps {
         const cat = CATS[b.cat] || CATS.other;
         const draw = ICONS[b.icon || cat.icon] || ICONS.dot;
         const big = b.nav || b.cat === 'mycar';
-        const r = (big ? 11 : b.cat === 'card' || b.cat === 'police' || !b.cat ? 6.5 : 9) * u;
+        // (with hundreds of places on the map, zoomed right out they are dots, a little
+        // smaller than up close, and the icons come in as the map is zoomed)
+        const far = this.view.k < 1.8 && !big && b.cat !== 'objective' && b.cat !== 'waypoint' && b.cat !== 'mission';
+        const r = (big ? 11 : b.cat === 'card' || b.cat === 'police' || !b.cat ? 6.5 : far ? 5 : 9) * u;
         ctx.beginPath(); ctx.arc(x, y, r, 0, 7);
         ctx.fillStyle = b.color || cat.color; ctx.fill();
         ctx.lineWidth = 1.6 * u; ctx.strokeStyle = '#0b0a2a'; ctx.stroke();

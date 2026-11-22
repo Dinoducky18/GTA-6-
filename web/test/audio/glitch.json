@@ -1,0 +1,85 @@
+{
+ "normal": {
+  "seconds": 33,
+  "fps": 0.3,
+  "automationPerFrame": 352,
+  "automationMaxFrame": 107,
+  "starts": 825,
+  "lateStarts": 0,
+  "lateMaxMs": 0,
+  "radioRestarts": 0,
+  "stalls": 0,
+  "nodesPerSecond": 14,
+  "playingMax": 44,
+  "playingEnd": 44,
+  "suspend": 0,
+  "resume": 0,
+  "state": "running",
+  "tapMaxStep": 0.197,
+  "audioThreadMaxGapMs": 629,
+  "audioThreadGapsOver40ms": 8,
+  "station": 0,
+  "inCar": true,
+  "convolversMade": 0
+ },
+ "slow": {
+  "seconds": 35,
+  "fps": 0.3,
+  "automationPerFrame": 83,
+  "automationMaxFrame": 108,
+  "starts": 142,
+  "lateStarts": 0,
+  "lateMaxMs": 0,
+  "radioRestarts": 0,
+  "stalls": 0,
+  "nodesPerSecond": 14,
+  "playingMax": 29,
+  "playingEnd": 21,
+  "suspend": 0,
+  "resume": 0,
+  "state": "running",
+  "tapMaxStep": 0.193,
+  "audioThreadMaxGapMs": 352,
+  "audioThreadGapsOver40ms": 10,
+  "station": 0,
+  "inCar": true,
+  "convolversMade": 0
+ },
+ "stalls": {
+  "seconds": 45,
+  "fps": 0.1,
+  "automationPerFrame": 113,
+  "automationMaxFrame": 188,
+  "starts": 112,
+  "lateStarts": 8,
+  "lateMaxMs": 100,
+  "radioRestarts": 0,
+  "stalls": 4,
+  "nodesPerSecond": 8,
+  "playingMax": 48,
+  "playingEnd": 25,
+  "suspend": 0,
+  "resume": 0,
+  "state": "running",
+  "tapMaxStep": 0.197,
+  "audioThreadMaxGapMs": 1093,
+  "audioThreadGapsOver40ms": 6,
+  "station": 0,
+  "inCar": true,
+  "convolversMade": 0
+ },
+ "offline": {
+  "tyres_road": {
+   "before": 7.2,
+   "now": 7.2
+  },
+  "passby": {
+   "before": 8.1,
+   "now": 8.1
+  },
+  "wind": {
+   "before": 7.8,
+   "now": 7.8
+  }
+ }
+}

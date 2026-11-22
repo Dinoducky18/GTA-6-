@@ -8,6 +8,10 @@
 //   Pier Lounge  jazz lounge in D major, 88 bpm, swung: walking bass, electric piano, vibraphone, brushes
 //   Rust Radio   rock in E minor, 126 bpm: overdriven power chords, eighth-note bass, a pentatonic lead
 //
+//   Low Tide     chill in F, 76 bpm: soft kick, shaker, held electric piano, upright bass, vibraphone
+//   Circuit 9    house in G minor, 122 bpm: four on the floor, off-beat bass and open hats, chord stabs
+// Each station plays its arrangement in a few keys, one song after another (STATIONS[].keys).
+//
 // It is heard from the car's speakers: small door speakers (no deep bass, a forward
 // middle) in the cabin. Now and then the station speaks: an original line from its DJ
 // through the browser's speech synthesis, but only with a voice that is on the device
@@ -18,6 +22,7 @@
 
 import { makeImpulse, makeNoise, rng32 } from './dsp.js';
 
+const LOOKAHEAD = 0.8;        // seconds of the song scheduled ahead of the clock (see sequence)
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
 const PC = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
 const chord = (root, ...tones) => ({ root: PC[root], tones: tones.map((t) => PC[t]) });
@@ -52,7 +57,33 @@ export const STATIONS = [
         leadA: [[[0, 76, 2], [2, 74, 2], [4, 71, 4], [8, 74, 2], [10, 71, 2], [12, 69, 4]], [[0, 71, 4], [4, 74, 4], [8, 79, 6], [14, 76, 2]], [[0, 74, 2], [2, 76, 2], [4, 74, 4], [8, 69, 4], [12, 71, 4]], [[0, 69, 4], [4, 71, 2], [6, 69, 2], [8, 64, 8]]],
         leadB: [[[0, 72, 8], [8, 76, 8]], [[0, 74, 8], [8, 78, 8]], [[0, 79, 12], [12, 76, 4]], [[0, 71, 6], [6, 67, 2], [8, 64, 8]]],
     },
+    {
+        name: 'Low Tide', bpm: 76, style: 'chill', swing: 0.18, seed: 404, level: 1.9, pitch: 0.95, keys: [0, -2, 3],
+        dj: ['Low Tide. Easy listening for the long way home.', 'You found Low Tide. Breathe out, the road will keep.', 'Low Tide, slow and warm, all through the night.'],
+        form: ['intro', 'a', 'al', 'b', 'al', 'break'], loopFrom: 1,
+        progA: [chord('F', 'F', 'A', 'C', 'E'), chord('E', 'E', 'G', 'B', 'D'), chord('D', 'D', 'F', 'A', 'C'), chord('C', 'C', 'E', 'G', 'B')],
+        progB: [chord('A#', 'A#', 'D', 'F', 'A'), chord('A', 'A', 'C', 'E', 'G'), chord('G', 'G', 'A#', 'D', 'F'), chord('C', 'C', 'E', 'G', 'A#')],
+        leadA: [[[0, 72, 6], [8, 76, 4], [12, 74, 4]], [[2, 71, 6], [10, 67, 6]], [[0, 69, 4], [4, 72, 4], [8, 77, 8]], [[0, 76, 6], [8, 72, 8]]],
+        leadB: [[[0, 74, 8], [8, 77, 8]], [[0, 76, 4], [6, 72, 2], [8, 69, 8]], [[0, 70, 6], [8, 74, 4], [12, 77, 4]], [[0, 76, 12], [12, 72, 4]]],
+    },
+    {
+        name: 'Circuit 9', bpm: 122, style: 'house', swing: 0.06, seed: 505, level: 1.5, pitch: 1.0, keys: [0, 5, -3],
+        dj: ['Circuit 9. Four on the floor, all over the county.', 'This is Circuit 9. The bass is the speed limit.', 'Circuit 9, wired for the night shift.'],
+        form: ['intro', 'a', 'al', 'break', 'bl', 'al'], loopFrom: 1,
+        progA: [chord('G', 'G', 'A#', 'D'), chord('G', 'G', 'A#', 'D'), chord('D#', 'D#', 'G', 'A#'), chord('F', 'F', 'A', 'C')],
+        progB: [chord('C', 'C', 'D#', 'G'), chord('D#', 'D#', 'G', 'A#'), chord('F', 'F', 'A', 'C'), chord('D', 'D', 'F#', 'A')],
+        leadA: [[[0, 79, 2], [3, 79, 2], [6, 77, 2], [8, 74, 4], [14, 74, 2]], [[0, 77, 2], [3, 74, 2], [6, 70, 4], [12, 74, 4]], [[0, 75, 4], [6, 79, 2], [8, 82, 4], [12, 79, 4]], [[0, 77, 6], [8, 72, 2], [10, 74, 6]]],
+        leadB: [[[0, 72, 4], [4, 75, 4], [8, 79, 8]], [[0, 79, 4], [4, 82, 4], [8, 79, 8]], [[0, 77, 4], [4, 81, 4], [8, 84, 8]], [[0, 81, 6], [6, 78, 2], [8, 74, 8]]],
+    },
 ];
+// a station's songs: the same arrangement in other keys (keys: semitones from the first),
+// one song after another, so that a station does not play one tune for ever
+for (const st of STATIONS) {
+    const keys = st.keys || [0];
+    const tc = (c, k) => ({ root: (c.root + k + 12) % 12, tones: c.tones.map((t) => (t + k + 12) % 12) });
+    const tl = (bars, k) => bars.map((bar) => bar.map(([a, n, l]) => [a, n + k, l]));
+    st.songs = keys.map((k) => ({ progA: st.progA.map((c) => tc(c, k)), progB: st.progB.map((c) => tc(c, k)), leadA: tl(st.leadA, k), leadB: tl(st.leadB, k) }));
+}
 // the old shape of a station (name, bpm, style) is still there; root and prog are gone
 
 // a pitch class at or above a floor note
@@ -65,7 +96,8 @@ export class Radio {
         this.cur = null;
         this.skipIntro = false;       // the sound test starts eight bars in, where the whole band plays
         this.r = rng32(7);
-        this.talkT = 40; this.talking = false; this.lastSt = -1; this.lines = [0, 0, 0];
+        this.talkT = 40; this.talking = false; this.lastSt = -1; this.lines = STATIONS.map(() => 0);
+        this.pending = [];
         // the band's bus: a car radio's speakers, and a little room; ducked when the DJ talks
         this.bus = ctx.createGain();
         this.out = ctx.createGain(); this.out.connect(A.music);
@@ -107,17 +139,53 @@ export class Radio {
         const A = this.A, now = A.now();
         const spb = 60 / st.bpm / 4;                       // a sixteenth note
         if (st !== this.cur) {
+            this.cancelPending();
             this.cur = st; A.nextBeat = 0;
             this.r = rng32(st.seed);
             this.echo.delayTime.setTargetAtTime(spb * 3, now, 0.05);     // a dotted eighth
             this.bus.gain.setTargetAtTime(st.level, now, 0.05);          // the stations are about equally loud
         }
-        if (A.nextBeat <= now) { A.nextBeat = now + 0.06; A.beat = this.skipIntro ? 128 : 0; }
-        while (A.nextBeat < now + 0.3) {
+        if (A.nextBeat <= 0) {
+            // tuning in
+            if (A.offline || this.skipIntro) { A.nextBeat = now + 0.06; A.beat = this.skipIntro ? 128 : 0; }
+            else {
+                if (st.epoch === undefined) st.epoch = now - (60 + 240 * A.rnd());      // on air for a while already
+                const b = Math.ceil((now + 0.06 - st.epoch) / spb);
+                A.beat = b; A.nextBeat = st.epoch + b * spb;
+            }
+        } else if (A.nextBeat < now) {
+            // a stall longer than the lookahead: skip what was missed (it used to start
+            // the song again from its first bar, with the notes that were due all at once)
+            const miss = Math.ceil((now + 0.02 - A.nextBeat) / spb);
+            A.beat += miss; A.nextBeat += miss * spb;
+            this.skipped = (this.skipped || 0) + miss;
+        }
+        // (scheduled LOOKAHEAD seconds ahead: a slow frame, 60 ms at 17 fps, or a stall of
+        // half a second never leaves the band without its next notes)
+        while (A.nextBeat < now + (A.offline ? 0.3 : LOOKAHEAD)) {
             this.playStep(st, A.beat, A.nextBeat, spb);
             A.nextBeat += spb;
             A.beat++;
         }
+    }
+    // Notes scheduled but not started yet are taken back when the station changes or the
+    // radio goes off (with the long lookahead they would otherwise play on for a moment).
+    cancelPending() {
+        const now = this.A.now(), p = this.pending;
+        for (let i = 0; i < p.length; i += 2) if (p[i + 1] > now + 0.005) { try { p[i].stop(0); } catch (e) { /* already */ } }
+        p.length = 0;
+    }
+    // a source that starts at t (a flat list: source, start, source, start ...)
+    hold(src, t) {
+        if (this.A.offline || this.A.stub) return;
+        const p = this.pending;
+        if (p.length > 800) {
+            const now = this.A.now();
+            let k = 0;
+            for (let i = 0; i < p.length; i += 2) if (p[i + 1] > now) { p[k++] = p[i]; p[k++] = p[i + 1]; }
+            p.length = k;
+        }
+        p.push(src, t);
     }
 
     // One sixteenth-note step of a station's arrangement.
@@ -126,9 +194,11 @@ export class Radio {
         const i = step % 16, bar = Math.floor(step / 16), b4 = bar % 4, sec = Math.floor(bar / 8);
         const form = st.form, n = form.length;
         const kind = form[sec < n ? sec : st.loopFrom + (sec - n) % (n - st.loopFrom)];
+        // which song: each pass through the form (after the first) is the next key
+        const sg = st.songs[sec < n ? 0 : (1 + Math.floor((sec - n) / (n - st.loopFrom))) % st.songs.length];
         const B = kind === 'b' || kind === 'bl';
-        const prog = B ? st.progB : st.progA, ch = prog[b4], next = prog[(b4 + 1) % 4];
-        const lead = kind.length > 1 && kind[1] === 'l' ? (B ? st.leadB : st.leadA)[b4] : kind === 'break' ? st.leadA[b4] : null;
+        const prog = B ? sg.progB : sg.progA, ch = prog[b4], next = prog[(b4 + 1) % 4];
+        const lead = kind.length > 1 && kind[1] === 'l' ? (B ? sg.leadB : sg.leadA)[b4] : kind === 'break' ? sg.leadA[b4] : null;
         const lastBar = bar % 8 === 7;
         // swing: the off-beat arrives late; and nobody plays exactly on the grid
         let t = Math.max(this.A.now() + 0.002, t0 + (r() - 0.5) * 0.006);
@@ -170,7 +240,28 @@ export class Radio {
                 const long = i === 0 || i === 8;
                 for (let k = 0; k < ch.tones.length; k++) this.epiano(t + 0.006 * k, above(ch.tones[(k + 1) % ch.tones.length], 55), (long ? 5 : 1.6) * spb, (long ? 0.8 : 0.6) * v);
             }
-            for (const [s, note, len] of (B ? st.leadB : st.leadA)[b4]) if (s === i) this.vibes(t, note, len * spb, v);
+            for (const [s, note, len] of (B ? sg.leadB : sg.leadA)[b4]) if (s === i) this.vibes(t, note, len * spb, v);
+        } else if (st.style === 'chill') {
+            // a soft kick, a rim on four, a shaker, warm chords held, a vibraphone tune
+            const beat = kind !== 'intro';
+            if (beat && (i === 0 || (i === 10 && b4 % 2 === 1))) this.kick(t, 0.5 * v);
+            if (beat && i === 12) this.brush(t, 0.55 * v);
+            if (i % 2 === 0) this.hat(t, (i % 4 === 2 ? 0.32 : 0.18) * v, false);
+            if (i === 0) this.pad(t, ch, spb * 16, 0.8);
+            if (i === 0 || (i === 8 && b4 % 2 === 0)) for (let k = 0; k < ch.tones.length; k++) this.epiano(t + 0.012 * k, above(ch.tones[k], 57), spb * 7, 0.55 * v);
+            if (beat && (i === 0 || i === 6 || i === 10)) this.uprightBass(t, above(i === 10 ? ch.tones[2] : ch.root, 36), spb * (i === 0 ? 5 : 3.5), 0.8 * v);
+            if (lead) for (const [s, note, len] of lead) if (s === i) this.vibes(t, note, len * spb, 0.85 * v);
+        } else if (st.style === 'house') {
+            // four on the floor, the open hat on the off-beat, a clap, an off-beat bass, chord stabs in the echo
+            const drums = kind !== 'intro' && kind !== 'break';
+            if (drums && i % 4 === 0) this.kick(t, 1.05 * v);
+            if (kind !== 'break' && i % 4 === 2) this.hat(t, 0.6 * v, true);
+            if (i % 2 === 1 && kind !== 'intro') this.hat(t, 0.2, false);
+            if (drums && (i === 4 || i === 12)) { this.snare(t, 0.7 * v, 0.12); this.brush(t, 0.6 * v); }
+            if (kind !== 'intro' && i % 4 === 2) this.synthBass(t, above(ch.root, 33), spb * 1.4, 1.1 * v);
+            if (i === 3 || i === 6 || i === 10 || (i === 14 && b4 === 3)) for (const pc of ch.tones) this.pluck(t, above(pc, 62), spb * 1.1, 0.55 * v);
+            if (kind === 'break' && i === 0) this.pad(t, ch, spb * 16, 1.3);
+            if (lead) for (const [s, note, len] of lead) if (s === i) this.lead(t, note, len * spb, 0.8 * v, 'synth');
         } else {
             if (i === 0 && bar % 8 === 0) this.crash(t, 0.8);
             if (i === 0 || i === 8 || i === 10 || (i === 6 && b4 % 2 === 1)) this.kick(t, 1.05 * v);
@@ -189,7 +280,9 @@ export class Radio {
     // ---------------------------------------------------------------- the DJ, the jingles
     quiet() { this.hush(); }
     hush() {
-        if (this.talking && typeof speechSynthesis !== 'undefined') { try { speechSynthesis.cancel(); } catch (e) { /* none */ } }
+        const sp = this.A.speech, l = this.djLine;
+        if (l && sp && sp.busy(l)) { if (sp.talking === l) sp.stop('radio'); else { const i = sp.q.indexOf(l); if (i >= 0) sp.q.splice(i, 1); } }
+        this.djLine = null;
         if (this.talking) this.duck(false);
         this.talking = false;
     }
@@ -212,20 +305,19 @@ export class Radio {
         }
     }
 
-    // A line from the DJ if there is a voice on the device, else the jingle.
+    // A line from the DJ if there is a voice on the device, else the jingle. The line
+    // waits its turn with everyone else's (speech.js): a DJ never talks over a person.
     announce(k) {
-        const st = STATIONS[k], A = this.A;
-        const voice = A.offline ? null : this.localVoice();          // (a file rendered offline cannot hold speech)
-        if (voice) {
-            try {
-                const u = new SpeechSynthesisUtterance(st.dj[this.lines[k]++ % st.dj.length]);
-                u.voice = voice; u.lang = voice.lang; u.rate = 1.04; u.pitch = st.pitch;
-                u.volume = Math.max(0, Math.min(1, (A.muted ? 0 : A.vol) * A.mus * 1.6));
-                u.onend = u.onerror = () => { this.talking = false; this.duck(false); };
-                this.talking = true; this.duck(true);
-                speechSynthesis.speak(u);
-                return 'speech';
-            } catch (e) { this.talking = false; this.duck(false); }
+        const st = STATIONS[k], A = this.A, sp = A.speech;
+        if (!A.offline && sp && sp.hasVoice()) {          // (a file rendered offline cannot hold speech)
+            this.talking = true;
+            const line = sp.say(st.dj[this.lines[k]++ % st.dj.length], {
+                kind: 'dj', who: `dj${k}`, female: k === 1,
+                onStart: () => this.duck(true),
+                onEnd: () => { if (this.djLine === line) { this.djLine = null; this.talking = false; this.duck(false); } },
+            });
+            if (line) { this.djLine = line; return 'speech'; }
+            this.talking = false;
         }
         this.jingle(k, A.now() + 0.05);
         return 'jingle';
@@ -261,6 +353,8 @@ export class Radio {
         g.setTargetAtTime(1, end, 0.4); g.nhValue = 1;
     }
 
+    loopCount() { return STATIONS.length; }
+
     // Four bars of each station, rendered once into a loop for other cars' radios. Off
     // the main thread (an OfflineAudioContext), one station after the other.
     async makeLoops() {
@@ -278,7 +372,7 @@ export class Radio {
     noise(t, dur, at = 0.2) {
         const s = this.A.ctx.createBufferSource(); s.buffer = this.A.noiseBuf;
         s.start(t, at + this.r() * 1.2); s.stop(t + dur + 0.03);
-        this.A.track(s, s, null, 0);
+        this.A.track(s, s, null, 0); this.hold(s, t);
         return s;
     }
     env(t, peak, attack, decay, hold = 0) {
@@ -295,7 +389,7 @@ export class Radio {
         const ctx = this.A.ctx, o = ctx.createOscillator();
         o.frequency.setValueAtTime(125, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.09);
         o.connect(this.env(t, 0.55 * v, 0.003, 0.07)).connect(this.bus);
-        o.start(t); o.stop(t + 0.5); this.A.track(o, o, null, 0);
+        o.start(t); o.stop(t + 0.5); this.A.track(o, o, null, 0); this.hold(o, t);
         this.noise(t, 0.02).connect(this.filter('lowpass', 3000)).connect(this.env(t, 0.2 * v, 0.001, 0.005)).connect(this.bus);
     }
     snare(t, v, dec) {
@@ -306,7 +400,7 @@ export class Radio {
         const o = ctx.createOscillator(); o.type = 'triangle';
         o.frequency.setValueAtTime(205, t); o.frequency.exponentialRampToValueAtTime(155, t + 0.06);
         o.connect(this.env(t, 0.3 * v, 0.002, 0.035)).connect(this.bus);
-        o.start(t); o.stop(t + 0.3); this.A.track(o, o, null, 0);
+        o.start(t); o.stop(t + 0.3); this.A.track(o, o, null, 0); this.hold(o, t);
     }
     hat(t, v, open) {
         const dec = open ? 0.09 : 0.012;
@@ -319,7 +413,7 @@ export class Radio {
         // the stick's ping
         const o = this.A.ctx.createOscillator(); o.frequency.value = 3140 + 60 * this.r();
         o.connect(this.env(t, 0.025 * v, 0.001, 0.05)).connect(this.bus);
-        o.start(t); o.stop(t + 0.4); this.A.track(o, o, null, 0);
+        o.start(t); o.stop(t + 0.4); this.A.track(o, o, null, 0); this.hold(o, t);
     }
     brush(t, v) {
         this.noise(t, 0.4).connect(this.filter('bandpass', 1400, 0.5)).connect(this.env(t, 0.2 * v, 0.02, 0.05)).connect(this.bus);
@@ -328,7 +422,7 @@ export class Radio {
         const o = this.A.ctx.createOscillator();
         o.frequency.setValueAtTime(f * 1.25, t); o.frequency.exponentialRampToValueAtTime(f * 0.8, t + 0.18);
         o.connect(this.env(t, 0.5 * v, 0.003, 0.07)).connect(this.bus);
-        o.start(t); o.stop(t + 0.5); this.A.track(o, o, null, 0);
+        o.start(t); o.stop(t + 0.5); this.A.track(o, o, null, 0); this.hold(o, t);
         this.noise(t, 0.05).connect(this.filter('bandpass', 900, 1)).connect(this.env(t, 0.12 * v, 0.001, 0.012)).connect(this.bus);
     }
     crash(t, v) {
@@ -343,7 +437,7 @@ export class Radio {
         o.type = type; o.frequency.value = midi(note); o.detune.value = detune;
         o.start(t); o.stop(t + dur);
         // (when a note's sources end they let go of their chain: nothing stays in the graph)
-        this.A.track(o, o, null, 0);
+        this.A.track(o, o, null, 0); this.hold(o, t);
         return o;
     }
     // filter that opens with the note and closes again
@@ -384,7 +478,7 @@ export class Radio {
         const vib = ctx.createOscillator(); vib.frequency.value = 5.4;
         const vd = ctx.createGain(); vd.gain.setValueAtTime(0, t); vd.gain.setTargetAtTime(dur > 0.3 ? 14 : 0, t + 0.16, 0.15);
         vib.connect(vd); vd.connect(o.detune); vd.connect(o2.detune);
-        vib.start(t); vib.stop(t + dur + 0.5); this.A.track(vib, vib, null, 0);
+        vib.start(t); vib.stop(t + dur + 0.5); this.A.track(vib, vib, null, 0); this.hold(vib, t);
         const g = ctx.createGain();
         g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.012); g.gain.setTargetAtTime(0.7, t + 0.012, 0.1); g.gain.setTargetAtTime(0, t + dur * 0.92, 0.05);
         if (rock) {
@@ -427,7 +521,7 @@ export class Radio {
         const trem = ctx.createGain(); trem.gain.value = 0.8;
         const lfo = ctx.createOscillator(); lfo.frequency.value = 5.2;
         const ld = ctx.createGain(); ld.gain.value = 0.2;
-        lfo.connect(ld).connect(trem.gain); lfo.start(t); lfo.stop(t + d * 6 + 0.2); this.A.track(lfo, lfo, null, 0);
+        lfo.connect(ld).connect(trem.gain); lfo.start(t); lfo.stop(t + d * 6 + 0.2); this.A.track(lfo, lfo, null, 0); this.hold(lfo, t);
         g.connect(trem).connect(this.bus);
     }
     rockBass(t, note, dur, v) {

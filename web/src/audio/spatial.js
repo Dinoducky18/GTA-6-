@@ -155,6 +155,7 @@ export class Spatial {
         this.newThisFrame = 0; this.startsThisFrame = 0;
         this.hrtfT = 0;
         this.stats = { shots: 0, dropped: 0, stolen: 0, shared: 0, maxBusy: 0, busy: 0, hrtf: 0, emitters: 0 };
+        this.dying = [];          // node, destination, when: faded out, to be disconnected
     }
 
     get size() { return TIERS[this.tier].voices; }
@@ -209,9 +210,9 @@ export class Spatial {
         if (p.nhPanner) {
             if (p.positionX) {
                 if (jump) { p.positionX.cancelScheduledValues(now); p.positionY.cancelScheduledValues(now); p.positionZ.cancelScheduledValues(now); p.positionX.setValueAtTime(r[0], now); p.positionY.setValueAtTime(r[1], now); p.positionZ.setValueAtTime(r[2], now); }
-                else { p.positionX.setTargetAtTime(r[0], now, 0.03); p.positionY.setTargetAtTime(r[1], now, 0.03); p.positionZ.setTargetAtTime(r[2], now, 0.03); }
+                else { const tc = Math.max(0.03, A.tcMin || 0); p.positionX.setTargetAtTime(r[0], now, tc); p.positionY.setTargetAtTime(r[1], now, tc); p.positionZ.setTargetAtTime(r[2], now, tc); }
             } else p.setPosition(r[0], r[1], r[2]);
-        } else if (p.pan) p.pan.setTargetAtTime(Math.max(-1, Math.min(1, r[0] / Math.max(1, d))), now, 0.03);
+        } else if (p.pan) p.pan.setTargetAtTime(Math.max(-1, Math.min(1, r[0] / Math.max(1, d))), now, Math.max(0.03, A.tcMin || 0));
         const occ = v.occ;
         const lvl = gain * (1 - 0.72 * occ);
         v.g = lvl;            // (how loud it arrives: a faint sound is made with less detail)
@@ -291,10 +292,21 @@ export class Spatial {
         try { if (dest) node.disconnect(dest); else node.disconnect(); } catch (e) { /* not connected */ }
     }
 
-    // Let a voice go. Hard: at once (it is taken by something that matters more).
+    // A node faded out over a few milliseconds and taken out of the graph a moment later
+    // (cutting a sound off in the middle of a sample is a click).
+    fadeCut(node, dest, now) {
+        if (this.A.offline) return;
+        const g = node.gain;
+        if (g) { g.cancelScheduledValues(now); g.setTargetAtTime(0, now, 0.004); }
+        this.dying.push(node, dest || null, now + 0.04);
+    }
+    // Let a voice go. Hard: at once (it is taken by something that matters more); the
+    // sounds that were playing through it fade out in a few milliseconds instead of being
+    // cut off.
     release(v, soft) {
         const now = this.A.now();
-        for (const t of v.tails) this.cut(t);
+        if (soft) for (const t of v.tails) this.cut(t);
+        else for (const t of v.tails) this.fadeCut(t, null, now);
         v.tails.length = 0;
         if (v.owner && v.owner !== 'shot') {
             const em = v.owner;
@@ -303,7 +315,7 @@ export class Spatial {
                 v.gate.gain.setTargetAtTime(0, now, 0.02);
                 v.releaseAt = now + 0.12;
                 v.pendingInput = em.input;
-            } else this.cut(em.input, v.input);
+            } else { this.fadeCut(em.input, v.input, now); em.faded = true; }
         } else if (soft) {
             v.gate.gain.setTargetAtTime(0, now, 0.01);
             v.releaseAt = now + 0.06;
@@ -315,6 +327,20 @@ export class Spatial {
     update(dt) {
         const A = this.A, now = A.now(), n = this.size, L = this.L;
         this.newThisFrame = 0; this.startsThisFrame = 0;
+        // nodes faded out by a hard release: out of the graph now
+        const dy = this.dying;
+        if (dy.length) {
+            let k = 0;
+            for (let i = 0; i < dy.length; i += 3) {
+                if (dy[i + 2] <= now) {
+                    const node = dy[i], dest = dy[i + 1];
+                    this.cut(node, dest);
+                    // (an emitter's input is its own: back to full for its next voice, unless it has one already)
+                    if (dest && node.gain) { const em = this.emitters.find((e) => e.input === node); if (em && !em.voice) { em.faded = false; node.gain.cancelScheduledValues(now); node.gain.setValueAtTime(1, now); } }
+                } else { dy[k++] = dy[i]; dy[k++] = dy[i + 1]; dy[k++] = dy[i + 2]; }
+            }
+            dy.length = k;
+        }
         // one-shots that have ended, emitters' voices that have faded
         for (let i = 0; i < n; i++) {
             const v = this.voices[i];
@@ -353,6 +379,7 @@ export class Spatial {
             if (v.pendingInput) { this.cut(v.pendingInput, v.input); v.pendingInput = null; }
             v.owner = em; em.voice = v; v.score = em.score; v.k = em.k;
             em.input.connect(v.input);
+            if (em.faded) { em.faded = false; em.input.gain.cancelScheduledValues(now); em.input.gain.setTargetAtTime(1, now, 0.02); }
             v.occ = em.occ = this.occlusion(em.x, em.y, em.z); v.occT = OCC_EVERY * Math.random();
             this.place(v, em.x, em.y, em.z, em.d, distGain(em.d, em.k) * em.gain, now, true);
             v.gate.gain.cancelScheduledValues(now); v.gate.gain.setValueAtTime(0, now); v.gate.gain.setTargetAtTime(1, now, 0.03);
@@ -380,7 +407,7 @@ export class Spatial {
                     const vr = ((em.vx - this.LV.x) * dx + (em.vy - this.LV.y) * dy + (em.vz - this.LV.z) * dz) / d;
                     const ratio = SOUND_SPEED / (SOUND_SPEED + Math.max(-80, Math.min(80, vr)));
                     const cents = Math.round(1200 * Math.log2(ratio));
-                    if (cents !== em.cents) { em.cents = cents; em.dop.offset.setTargetAtTime(cents, now, 0.05); }
+                    if (cents !== em.cents) { em.cents = cents; em.dop.offset.setTargetAtTime(cents, now, Math.max(0.05, A.tcMin || 0)); }
                 }
             } else if (v.occT === OCC_EVERY) {
                 // a one-shot keeps its place, but the listener moves

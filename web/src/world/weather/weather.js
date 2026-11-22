@@ -31,6 +31,9 @@ export class DynamicWeather {
         const zones = this.zones;
         const env = {
             height: (x, z) => plan.heightAt(x, z),
+            // the county (0 Meridian, 1 Brightwater, 2 Cedar Fork, -1 sea) and metres inland (the shore's fog)
+            county: (x, z) => plan.county(x, z),
+            inland: plan.inland ? (x, z) => plan.inland(x, z) : null,
             // dry country: open land where dry-land plants grow, or bare open land well above the shore
             dryLand: (x, z) => {
                 const h = plan.heightAt(x, z);
@@ -49,6 +52,7 @@ export class DynamicWeather {
         this.season = 'auto';
         this.mode = 'clear'; this.kind = 'clear'; this.label = 'Clear';
         this.cloud = 0.22; this.overcast = 0; this.rain = 0; this.fog = 0; this.wind = 0.2; this.wet = 0; this.flash = 0;
+        this.flashLight = 0; this.flashT = 0; this.flashPeak = 0; this.flashLightPeak = 0;
         this.snow = 0; this.hail = 0; this.dust = 0; this.haze = 0; this.thunder = 0; this.smoke = 0; this.whiteout = 0;
         this.temp = 15; this.humidity = 0.5; this.pressure = 1013; this.windSpeed = 3; this.windX = 1; this.windZ = 0; this.visibility = 20000;
         this.puddle = 0; this.snowDepth = 0; this.ice = 0; this.gripK = 1; this.dry = 0.3;
@@ -94,7 +98,14 @@ export class DynamicWeather {
     // Lightning at a place: the flash by its distance, the bolt, the thunder after it.
     strike(x, z) {
         const d = Math.hypot(x - this.cam.x, z - this.cam.z);
-        if (d < 7000) this.flash = Math.max(this.flash, clamp(1.15 - d / 3200, 0.12, 1));
+        // the flash: the sky and the clouds by the distance; the ground (the light on the
+        // city) only from a strike within a kilometre and a half. A strike is a stroke and a
+        // weaker return stroke a tenth of a second later (flashes() below draws the shape).
+        if (d < 7000) {
+            this.flashPeak = Math.max(this.flashT > 0 ? this.flashPeak : 0, clamp(1.1 - d / 4000, 0.08, 1));
+            this.flashLightPeak = Math.max(this.flashT > 0 ? this.flashLightPeak : 0, clamp(1 - d / 1500, 0, 1) ** 2);
+            this.flashT = 0.001;
+        }
         const world = this.world;
         if (d < 4500 && world.rain) {
             const rain = world.rain, pts = [];
@@ -125,6 +136,18 @@ export class DynamicWeather {
         if (d < 7000 && world.onThunder) world.onThunder(d);
         this.lastStrike = { x, z, d, t: this.sim.t };
         for (const fn of this.strikes) fn(x, z, d);
+    }
+
+    // The shape of a flash in time: up in one frame, a dip, the return stroke, then a
+    // fall over a third of a second. flash lights the sky and the clouds, flashLight the
+    // ground and everything on it.
+    flashes(dt) {
+        if (!(this.flashT > 0)) { this.flash = 0; this.flashLight = 0; return; }
+        const t = this.flashT;
+        this.flashT += dt;
+        const k = t < 0.06 ? 1 : t < 0.1 ? 0.35 : t < 0.16 ? 0.75 : 0.75 * Math.exp(-(t - 0.16) * 9);
+        this.flash = this.flashPeak * k; this.flashLight = this.flashLightPeak * k;
+        if (t > 0.8) { this.flashT = 0; this.flash = 0; this.flashLight = 0; }
     }
 
     // Read the sim at the camera and ease the drawn values towards it.
@@ -172,7 +195,9 @@ export class DynamicWeather {
         if ((KIND_ALIAS[this.setting] || this.setting) !== this.applied) this.set(this.setting, false);
         if (this.season !== sim.season) sim.season = this.season;
         sim.focus.x = camPos.x; sim.focus.z = camPos.z;
-        this.flash = Math.max(0, this.flash - dt * 4);
+        this.flashes(dt);
+        // (lightning is counted in real seconds by the sim: how many there are in a game hour now)
+        if (dt > 0 && dH > 0 && dH < 0.25) sim.realPerHour = clamp(dt / dH, 5, 600);
         // (the simulation, and the band of the ground it brings up to date, ten times a game
         // second rather than every frame: what it gives moves over minutes, and it was most
         // of the 'sky' part of a frame on a laptop; what is drawn eases towards it anyway)
@@ -243,7 +268,8 @@ export class DynamicWeather {
         const city = world.city;
         if (city && city.leafMats) {
             this.leafT = (this.leafT || 0) + dt * (0.5 + this.windSpeed * 0.16);
-            for (const m of city.leafMats) m.userData.uTime.value = this.leafT;
+            const s = clamp(this.windSpeed / 20, 0, 2);
+            for (const m of city.leafMats) { m.userData.uTime.value = this.leafT; if (m.userData.uWindL) m.userData.uWindL.value.set(this.windX, s, this.windZ); }
         }
     }
 

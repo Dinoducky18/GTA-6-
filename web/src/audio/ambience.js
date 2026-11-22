@@ -316,7 +316,7 @@ export class Ambience {
         }
         vo.agent = a;
         // its radio: some cars have one on (always the same station for the same car)
-        if (a.nhRadio === undefined) a.nhRadio = A.rnd() < RADIO_ON ? Math.floor(A.rnd() * 3) : -1;
+        if (a.nhRadio === undefined) a.nhRadio = A.rnd() < RADIO_ON ? Math.floor(A.rnd() * A.radio.loopCount()) : -1;
         this.tune(vo, a);
     }
     // The car's radio (a.nhRadio: its station, -1 off), faint through its glass.
@@ -380,7 +380,7 @@ export class Ambience {
     // then a rumble that rolls and darkens.
     thunder(dist) {
         const A = this.A, ctx = A.ctx;
-        const t0 = A.now() + Math.min(7, dist / SOUND_SPEED) + 0.02;
+        const t0 = A.now() + Math.min(22, dist / SOUND_SPEED) + 0.02;      // (sound takes three seconds a kilometre: up to 20 s for the farthest strike that is heard)
         const near = Math.max(0, Math.min(1, 1 - dist / 2600));
         if (near > 0.3) {
             const n = 2 + Math.floor(A.rnd() * 3);

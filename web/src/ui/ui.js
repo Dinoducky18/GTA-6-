@@ -193,14 +193,15 @@ export class UI {
             ' Lower levels apply at once; a higher level that needs shaders the game was not started with asks for a restart.');
         {
             // one click for the weakest machines (the owner's HD 620): Very low, thin traffic and
-            // people, rigid cars, a fixed resolution, clear weather
+            // people, rigid cars, a fixed resolution (the weather stays as it is: it costs a draw
+            // call or two, and holding it clear was taken for a broken weather system)
             const b = this.button('Potato: the lightest settings in one click', () => {
-                Object.assign(s, { quality: 'verylow', resScale: QUALITY.verylow.resScale, shadows: false, drawDistance: QUALITY.verylow.drawDistance, traffic: 0.3, people: 0.3, softBody: false, autoRes: false, weather: 'clear' });
+                Object.assign(s, { quality: 'verylow', resScale: QUALITY.verylow.resScale, shadows: false, drawDistance: QUALITY.verylow.drawDistance, traffic: 0.3, people: 0.3, softBody: false, autoRes: false });
                 this.buildSettings();
                 this.changed('all');
             }, 'btn');
             b.id = 'btn-potato';
-            row('Slow computer?', b, 'Very low, traffic and people at 30 %, soft-body cars off, automatic resolution off, clear weather.');
+            row('Slow computer?', b, 'Very low, traffic and people at 30 %, soft-body cars off, automatic resolution off.');
         }
         {
             const wrap = document.createElement('div');
@@ -233,7 +234,7 @@ export class UI {
         row('Autosave', select('autosave', [0, 1, 2, 5, 10], ['Off', 'Every minute', 'Every 2 minutes', 'Every 5 minutes', 'Every 10 minutes']),
             'The game also saves after a race or a shift, after buying something, on entering a shop and when the page closes; never in the air, in the water or during a chase\'s arrest.');
         // (game/weather/wxgame.js adds a Weather section of its own and this row then goes)
-        if (!this.settingsHooks.some((h) => h.weather)) row('Weather', select('weather', ['auto', ...WEATHERS], ['Changes by itself', 'Clear', 'Cloudy', 'Rain', 'Storm', 'Fog']));
+        if (!this.settingsHooks.some((h) => h.weather)) row('Weather', select('weather', ['auto', ...WEATHERS], ['Dynamic (changes by itself)', 'Clear', 'Cloudy', 'Rain', 'Storm', 'Fog']));
         row('Length of a day', range('dayMinutes', 4, 48, 1, (v) => `${v} minutes`));
         row('Speed and distance in', select('mph', [false, true], ['km/h, metres', 'mph, feet and miles']));
         row('Chevrons on the road', toggle('navChevrons'), 'A line of arrows on the road ahead while a route is set and you are driving.');
@@ -243,7 +244,8 @@ export class UI {
 
         section('Sound');
         row('Sound volume', range('volume', 0, 1, 0.05, pct));
-        row('Radio volume', range('music', 0, 1, 0.05, pct));
+        row('Music volume', range('music', 0, 1, 0.05, pct), 'The radio in cars, the menu theme and the music that rises in a chase.');
+        row('Voices volume', range('voices', 0, 1, 0.05, pct), 'What people, the police, the missions and the DJs say (the browser\'s own voices; subtitles for the lines that matter).');
         row('Hit sound', toggle('hitSound'), 'A short tick when a shot lands on a person, a vehicle or a target.');
         if (this.soundRows) this.soundRows(f, row);
 

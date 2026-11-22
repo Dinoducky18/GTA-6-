@@ -251,11 +251,11 @@ export class Extras {
             fig.pos.set(e.x, g.world.groundAt(e.x, e.z, 500), e.z);
             const P = g.playerPos();
             const close = (P.x - e.x) ** 2 + (P.z - e.z) ** 2 < 36;
-            fig.yaw = close ? Math.atan2(P.x - e.x, P.z - e.z) : e.yaw;
-            a.anim.play('stand', {}, 0.3);
-            // speaking in a scene: hands and face (missions.js say())
+            // speaking in a scene: to the player, with hands, head and face (missions.js say())
             if (e.talking > 0) e.talking -= dt;
             const talk = e.talking > 0;
+            fig.yaw = close || talk ? Math.atan2(P.x - e.x, P.z - e.z) : e.yaw;
+            a.anim.play('stand', {}, 0.3);
             a.anim.playUpperBody(talk || close ? 'talk' : e.act);
             if (a.anim.playFace && talk !== e.faced) { e.faced = talk; a.anim.playFace(talk ? 'talk' : 'neutral'); }
         };

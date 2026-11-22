@@ -72,8 +72,8 @@ thing on offer (G), and both sticks pressed together put the hands up.
 | HUD | A compass strip with waypoint and objective ticks; money that counts up, wanted stars that pulse when gained, notifications that slide in and stack (money, wanted level, missions, saving, routes); the next turn and the distance to go; a round minimap with the heading, the route, health and armour bars, the street and the area; speedometer with rev arc, gear and damage; weapon panel; objective panel; subtitles; a saving mark. It scales with the window from 1280 x 720 to 4K |
 | Waypoints | Click the big map to set a waypoint; a route along the roads on both maps, the distance, turn by turn directions, a beam at the destination, chevrons on the road ahead; activities set their own (see Waypoints and directions) |
 | Saving | Autosave at an interval you choose and at safe moments, three save slots with summaries, export to a file and import; every storage failure is shown (see Saving) |
-| Settings | Quality (low, medium, high, ultra), resolution scale, automatic resolution (keeps about 45 fps), shadows, draw distance, traffic density, people density, sound and radio volume, mouse sensitivity and inversion, weather (by itself, or one of fourteen kinds held), season, disasters (off, rare, often, and buttons that start one), length of a day, km/h or mph. Changing the quality in play applies at once to shadows and their map size, draw distances, resolution, cars, people and rain; texture detail, edge smoothing and the number of trees and street furniture built need a restart, which the settings offer as one button (the game is saved first and continues afterwards). On the first start the game works out what it is running on, measures a few seconds of real frames and chooses all of these itself; "Detect my device" does it again, and a setting changed by hand is left alone from then on (see Automatic settings). Effects (full, or reduced: half the rain and hardly any camera shake) |
-| Settings | Quality (low, medium, high, ultra; it also sets the texture tier, see below), resolution scale, automatic resolution (keeps about 45 fps), shadows, draw distance, traffic density, people density, sound and radio volume, mouse sensitivity and inversion, weather, length of a day, km/h or mph. Changing the quality in play applies at once to shadows and their map size, draw distances, resolution, cars, people and rain; texture detail, edge smoothing and the number of trees and street furniture built need a restart, which the settings offer as one button (the game is saved first and continues afterwards). On the first start, a browser that draws without a graphics card (SwiftShader, llvmpipe, Microsoft Basic Render Driver) starts at Low with automatic resolution |
+| Settings | Quality (low, medium, high, ultra), resolution scale, automatic resolution (keeps about 45 fps), shadows, draw distance, traffic density, people density, sound, music and voices volume, mouse sensitivity and inversion, weather (by itself, or one of fourteen kinds held), season, disasters (off, rare, often, and buttons that start one), length of a day, km/h or mph. Changing the quality in play applies at once to shadows and their map size, draw distances, resolution, cars, people and rain; texture detail, edge smoothing and the number of trees and street furniture built need a restart, which the settings offer as one button (the game is saved first and continues afterwards). On the first start the game works out what it is running on, measures a few seconds of real frames and chooses all of these itself; "Detect my device" does it again, and a setting changed by hand is left alone from then on (see Automatic settings). Effects (full, or reduced: half the rain and hardly any camera shake) |
+| Settings | Quality (low, medium, high, ultra; it also sets the texture tier, see below), resolution scale, automatic resolution (keeps about 45 fps), shadows, draw distance, traffic density, people density, sound, music and voices volume, mouse sensitivity and inversion, weather, length of a day, km/h or mph. Changing the quality in play applies at once to shadows and their map size, draw distances, resolution, cars, people and rain; texture detail, edge smoothing and the number of trees and street furniture built need a restart, which the settings offer as one button (the game is saved first and continues afterwards). On the first start, a browser that draws without a graphics card (SwiftShader, llvmpipe, Microsoft Basic Render Driver) starts at Low with automatic resolution |
 | The land | About 120 km² in three counties of about 40 km² each, generated from a seed (same seed, same land) and built round the player as they go (see "The map: three counties"). Meridian County is the city of Port Meridian: on its peninsula Downtown Core with towers and the 236 m Meridian Tower and its turning sign, Harborside docks with container yards and gantry cranes, the Boardwalk with beach, pier, big wheel and roller coaster, the Old Quarter's brick terraces and clock tower (it keeps the game's time), Sunset Hills villas with pools and the hillside sign, Rustbelt factories, tank farms and the twin smokestacks, the Airfield with runway, hangars, terminal, control tower and a drive-in screen, Pine Ridge forest and mountains with a fire lookout and a lake, a central park with a fountain; north of the ridge Midtown, Uptown, Northgate, College Park, Foundry Row and Ironworks; round the old island a coastal city: Coral Beach's Art Deco hotels and boardwalk, the canals and villas of Palm Isles, Bayfront's glass towers, the Seaport's cranes, Meridian International airport and Founders Park with the stadium (see "The whole map filled"). Brightwater County is suburbs: houses with gardens and drives on curving streets and cul-de-sacs, schools, strip malls, petrol stations, a village, a golf course. Cedar Fork County is country: fields, farms with barns and silos, a small town, forest and hills, a river and a lake, a quarry, a sawmill, farm tracks and long highways |
 | Streets | Avenues, streets and lanes in the city, highways, residential streets, country roads and farm tracks outside it, lane markings, junctions, zebra crossings and stop lines, working traffic lights, pavements with kerbs, street lamps with light pools at night, trees, benches, bins, hydrants, bus stops, mailboxes, phone boxes, billboards, parked cars at the kerbs, on drives and in car parks |
 | Buildings | About 4,700 buildings drawn as one instanced mesh. Walls of photographed brick (four kinds), plaster, stucco, concrete, cladding, corrugated metal and timber, weathered and stained; windows always fit the walls and are set back into them, with stone lintels and sills, frames and glazing bars; glass mirrors the sky and has a room behind it (floor, ceiling, walls, blinds) that is lit in the evening; shop fronts on busy streets (fascia, awning, door, shelves behind the glass) with signs lettered with names from `data/config/brands.txt`; roller doors on sheds, sliding doors on hangars; flat roofs of roofing felt with plant on them, tiled and slated gables; hotel names on the roofs; water tanks and antennae. The lite build paints its facades on canvas |
@@ -108,7 +108,7 @@ thing on offer (G), and both sticks pressed together put the hands up.
 | Harbor Arms | Three gun shops to walk round (purple on the maps, a sign over the door): racks of long guns on the walls, glass cases of pistols, revolvers and submachine guns, shelves of ammunition, a locker of body armour, the counter with the shop keeper and the till, the gunsmith's benches in the back room, the yellow door to the range. E at any of them opens the page that belongs to it: every gun by class with outline, numbers and bars, ammunition by calibre, body armour, first aid; a gunsmith page where each gun takes what its slots allow: optics (iron sights, Aimpoint red dot, EOTech holographic, Trijicon ACOG 4x, Leupold 10x: zoom and reticle change), Magpul stocks, vertical and angled hand grips, extended and drum magazines, Crimson Trace laser (a visible beam and dot, tighter hip fire), SureFire light (lights the street at night) and suppressor (quiet: heard a quarter as far), compensator, choke. Parts change the mesh on show and the numbers; bars show the build against the factory gun and, when a part is pointed at, what it would do |
 | Body shops | Five, placed by rule in the commercial streets (pink spray can on the maps, a sign at the kerb). Drive in with any car, yours or one you took, and press E: paint from a palette or hue / saturation / brightness sliders, seven finishes (gloss, metallic, pearl with a shimmer colour of your choice, matte, satin, chrome, carbon look), two-tone (roof, bonnet or lower body), racing stripes and pinstripes, fourteen original wraps, body kits grown on each model (splitters, skirts, diffusers, lip, duck-tail, wing and big wing spoilers, vented, scooped and carbon bonnets, arch flares, roof scoop or rack, exhaust tips, bull bar), grille, mirrors, head and tail lamp tints, neon underglow, ride height, wheel size, interior trim, five horns and a custom number plate; everything shows on the car while you choose, Buy pays for the lot, a new colour on a wanted car loses two stars. Walk in for the gun bench: the gunsmith's finishes (see Body shops) |
 | Shooting range | Behind the shop: an indoor hall, sixty seconds, seven steel targets from 10 to 50 m that stand up for a few seconds each; a hit scores by ring and distance, a dollar a point (up to $400), best score kept; ammunition is free there and nobody hears it |
-| Things to do | Six street races on the old island (one in each district with roads to race on, and the Island Grand Prix) and fourteen more over the three counties (street races, circuits, rallies on dirt, an off-road run, a cross-county run, a boat race, a jet-ski slalom, a drag race) through checkpoint gates with gold, silver and bronze times and best times; the car starts in the lane facing the first gate; taxi shifts with fares and tips and a route on the minimap (one fare in four goes 1.5 to 4 km); delivery jobs from six depots across the counties; a golf driving range and beach volleyball on foot; twenty stunt ramps (unique jump bonus); forty postcards on the old island, five per district, and three in every newer district; money for all of it (see "The whole map filled") |
+| Things to do | Six street races on the old island (one in each district with roads to race on, and the Island Grand Prix) and fourteen more over the three counties (street races, circuits, rallies on dirt, an off-road run, a cross-county run, a boat race, a jet-ski slalom, a drag race) through checkpoint gates with gold, silver and bronze times and best times; the car starts in the lane facing the first gate; taxi shifts with fares and tips and a route on the minimap (one fare in four goes 1.5 to 4 km); delivery jobs from six depots across the counties; a golf driving range and beach volleyball on foot; twenty stunt ramps (unique jump bonus); forty postcards on the old island, five per district, and three in every newer district; money for all of it (see "The whole map filled"). And over the whole map, several in every square kilometre of the city, two in the suburbs, one or more in the country: more street races, circuits and time trials (a race series per county), drag strips, off-road and dirt-bike trails, boat races, air races and flight schools, forty more stunt ramps, tow, paramedic and fire callouts, bounties, rampages, encounters as you pass (a lift, a robbery, a car chase), car meets, shooting ranges, gyms, basketball, pitch and putt, tennis, bowling, arcades, bars with darts, night clubs, cinemas, fishing spots, hunting stands, a hidden package in every square kilometre and more postcards (see "Things to do everywhere") |
 | Tuning garage | Three garages: paint (12 colours) and finish (gloss, metallic, pearl, matte, chrome), rims lettered BBS, Volk Racing, HRE, Vossen, Enkei and their colour, window tint, engine stages, Garrett / BorgWarner / Precision turbos and ProCharger / Whipple superchargers, Brembo / StopTech brakes, Toyo / Pirelli tyres, Bilstein / KW / Ohlins suspension, armour (more weight, less damage), repairs, a showroom to swap cars; the car's power, torque, weight, 0-100 and top speed change and are shown |
 | Motorbikes | Fourteen, five at each dealer: Ducati Panigale V4, Kawasaki Ninja H2, BMW S 1000 RR, Yamaha YZF-R1, Suzuki Hayabusa, Yamaha MT-07, Triumph Bonneville T120, Harley-Davidson Fat Boy, Indian Chief, Vespa Primavera, Honda Africa Twin, BMW R 1250 GS, KTM 450 EXC-F, Honda CRF450R; built from frame, tank, fairing, forks, swingarm, engine, exhaust and bars in six styles; lean into turns, wheelies, come off in a hard crash |
 | Boats | Sea-Doo RXP-X and Boston Whaler 280 Outrage at the Boardwalk pier and the Harborside quay: they ride the shader's waves, plane, run aground |
@@ -411,6 +411,126 @@ grew.
 - Frame rates could again only be judged by draw calls and triangles: there is no
   graphics card on the build machine. The 60 frames a second target has not been measured.
 
+### Things to do everywhere (`game/actsites.js`, `game/activities_map.js`)
+
+Something to do every few hundred metres in all three counties, each on the big map and
+the minimap with its name and kind (the map's tooltip). `actsites.js` chooses the places
+by rule from the plan (plain data, no meshes: node.js runs it in `districts.mjs`);
+`activities_map.js` draws their markers and plays them with the game's own systems.
+
+**Where.** The map is cut into squares of a kilometre, each into four quarters. A square
+gets three things to do in Meridian, two in Brightwater and one in Cedar Fork (fewer
+where it is mostly sea), each in another quarter where the roads allow. The kind is dealt
+in turn from the county's list, skipping kinds that do not suit the spot: by the kind of
+district (a night club needs a busy centre), the class of road (a street race an avenue
+or a street, a time trial anything but a lane or a track), the places of
+`world/districts/` within 300 m (a basketball court a park or a school, a car meet a mall,
+a petrol station or a truck stop). Before that, the places that need something special:
+the three airfields (a flight school and an air race at each), the shore (a fishing spot
+where land meets water within reach of a road, at least 1.1 km apart; boat races where
+the water is deep and open off the shore, and on Harlow Lake and the Cedar River), the
+woods of Cedar Fork (hunting stands; a square of woods with no road gets one too), country
+roads that run straight for 440 m (drag strips) and roads that run straight for 200 m (a
+stunt ramp in about every two square kilometres). Each square also gets a hidden package
+(somewhere open: a park, a field, the woods; else by a pavement) and, if it had none, a
+postcard. Nothing names a coordinate; the same seed gives the same places and ids, which
+the saved game keeps. Placing them takes about 0.15 s at start-up.
+
+**What, and how each plays** (a start marker, then E; the panel shows the objective, the
+time and the best; money at the end; best times and scores saved per place):
+
+| Kind | Where | How it plays |
+| --- | --- | --- |
+| Street race, circuit, time trial | city, suburbs, everywhere | activities.js's gates, medals and best times; the route is walked along the roads from the marker when it is first started (a seed per place, so always the same); circuits come back to the start, time trials go 1.6 to 2.6 km to a far finish |
+| Race series | per county | every street race, circuit and time trial of a county with a medal: $10,000 (progress shown after each race) |
+| Drag strip | straight country roads | 400 m from a standing start, three gates |
+| Off-road and dirt-bike trails | Cedar Fork's fields, woods and tracks | gates over open ground, or along the dirt tracks |
+| Boat race | the coast, Harlow Lake, the Cedar River | a loop of gates on the water (a boat or a jet ski) |
+| Air race, flight school | the airport, the Airfield, the airstrip | rings in the sky (an aircraft); the school has four lessons (take off and climb, a low pass, once round the field, land and stop), each passed with a medal; all four: a pilot's licence and $5,000 |
+| Stunt jumps | straight roads | forty more ramps (sixty in all), the unique-jump bonus as before; on the map, dimmer once done |
+| Taxi, deliveries | as there were | the taxi shifts and delivery jobs of activities.js and activities_county.js |
+| Tow yard, paramedic, fire callouts | everywhere | a call 250 to 900 m away against the clock; stop by it; the tow goes back to the yard, the patient to the nearest hospital, the fire is held for six seconds; one call after another until E |
+| Bounty | everywhere | a wanted man is seen 160 to 420 m away; he runs when you come within 30 m; bring him down within 150 s |
+| Rampage | city and suburbs, on foot | sixty seconds with a submachine gun: take down eight (six in the suburbs) |
+| Encounters | everywhere | start by themselves as you pass (driving, or walking for a robbery; not with stars, in a mission or another activity): someone waving for a lift (pick up, drop off 0.6 to 1.6 km away), a robber running from a shop (bring him down within 60 s), a getaway car among the traffic (stay within 12 m of it for five seconds); four minutes before the same one comes back |
+| Car meet | malls, petrol stations, truck stops, avenues | the judges rate the car you drive in (power to weight, tuning, finish, damage), $8 a point |
+| Shooting range | country and industry | the gun shops' range hall (sixty seconds), from anywhere |
+| Gym, basketball, pitch and putt, tennis, bowling, arcade, darts (bars), dancing (clubs), fishing | by their places | a bar runs up and down; E stops it on the green part. Gym: twelve reps, health back, fitness kept; free throws; six shots at the pin; a tennis rally; five frames of bowling; an arcade game that gets quicker; nine darts and a drink (+20 health); twelve beats on the dance floor for tips (an hour passes); fishing: cast, then reel five times (the fish and its weight; best weight kept) |
+| Cinema | city and malls | $12, two hours pass |
+| Hunting stand | Cedar Fork's woods | hunting.js's hunt (the rifle, the way to the nearest deer or boar); sell the bag here or at a cabin |
+| Hidden packages | one in every square kilometre of land | walk over it: $250; the map's blip is up to 70 m from the box; all of them: $25,000 |
+| Postcards | one in every square kilometre that had none | as the others (shown on the map within 300 m) |
+
+**On the map.** New kinds of place for the legend (each a switch, with its name and
+count in the tooltip): Off-road trails, Boat races, Flying, Stunt jumps, Jobs, Bounties
+and rampages, Encounters, Car meets, Sports and games, Bars, clubs, cinemas, Fishing,
+Hidden packages (races, taxi ranks and hunting go in the kinds there were), and their icons.
+With hundreds of places, the big map zoomed right out draws them as smaller dots, and
+their icons as it is zoomed in.
+
+**Cost.** The start markers are one ring and one beam drawn as instances (one draw call
+each, none when nothing is near): rings within 230 m (at most 48), beams within 900 m
+(at most 96), refilled four times a second from a kept list, with no new objects. The
+ramps (within 450 m, two draw calls for their two materials), the packages and the
+postcards (within 150 m, one each) are instances too. The maps' list of places is the
+places' own blip objects, pushed ten times a second. Their programs are compiled behind
+the loading screen with the rest (the meshes are in the scene from the start). Measured
+with `node web/test/activitymap.mjs --cost 1` (lite build, Low, software rendering on the
+shared build machine; the frame drawn at the city street only; "can add" counts the
+instanced meshes with something in them there; the maps' list is every system's places,
+the new ones among them; the shader programs were 109 at all three places, none compiled
+in play):
+
+| Place | frame draw calls with the new markers / without | draw calls they can add here | rings, beams, ramps, packages, postcards drawn | their update, ms a frame | refresh, ms (4 a second) | the maps' list, ms (10 a second) |
+| --- | --- | --- | --- | --- | --- | --- |
+| city street (Bayfront) | 127.0 / 124.8 | 2 | 1, 8, 0, 0, 0 | 0.001 | 0.007 | 0.13 |
+| suburb (Maple Glen) | not drawn | 3 | 0, 4, 1, 0, 0 | 0.000 | 0.008 | 0.20 |
+| country (Golden Plains) | not drawn | 2 | 1, 3, 0, 0, 0 | 0.001 | 0.008 | 0.13 |
+
+At most six draw calls in all (rings, beams, two for the ramps, packages, postcards), and
+no shadow draws but the ramps' (with shadows on).
+
+**Saved** in `game.progress`: `acts` (per place: how often, and the best time or score;
+`l` the lessons passed at a flight school), `packages`, `series` (per county, the races
+with a medal), and as before `races` (best times; the new races under `m` and the place's
+id), `postcards` (the new ones 300 and up) and `stunts` (the new ramps 100 and up).
+
+**For other code.** `game.activities.map.sites` (`{ id, kind, x, z, name, county, district }`),
+`.packages`, `.cards`; `game.activities.addRamps(list)`; `activities.onRaceFinished(race,
+medal, time)`; an activity object may have `onEnd()`, called by `endActivity`; a person of
+`ai/peds.js` with `mission` set is kept up to 900 m from the player.
+
+**Tests.** `node web/test/activitymap.mjs` counts what the maps show per square kilometre
+by county, as the big map gets it when a game has just started (`--strict 1` fails on an
+empty land square or a county under its target); `--play 1` plays one of each kind
+through by script (started at the place nearest the start, its objective met by moving
+the player or the car, the money and the saved best checked; `--kinds a,b` for some);
+`--cost 1` measures draw calls and script time. `node web/test/districts.mjs` checks the
+placing in node.js: each county's share, no land square without a new place, every kind
+somewhere, the same places and ids twice.
+
+Before and after (the big map's places when a game has just started; a land square is a
+square kilometre at least a fifth land):
+
+| County | land squares | before: per km2 | before: empty squares | after: per km2 | after: empty squares | after: fewest in a square |
+| --- | --- | --- | --- | --- | --- | --- |
+| Meridian | 44 | 2.63 | 19 | 7.67 | 0 | 2 |
+| Brightwater | 48 | 0.37 | 40 | 4.45 | 0 | 1 |
+| Cedar Fork | 45 | 0.65 | 31 | 3.64 | 0 | 1 |
+
+(After: one of the places in each square is its hidden package. All the places on the
+map when a game has just started: 147 before, 631 after.)
+
+**Limits.** The tow truck does not pull a car behind it (the breakdown is a ring to reach
+and the yard a ring to come back to); the fire callouts show no flames (the fire of
+crime/fire.js spreads to buildings and was not used for this); bars, clubs, gyms, bowling
+alleys, arcades and cinemas are a marker on the pavement and a game with a meter, not a
+room of their own (the interiors are not told which building is which); the getaway car of
+a chase is one of the traffic's cars told to drive faster, not a car that flees; a
+rampage counts anyone brought down. The games and races were played through by script
+(the player or the car moved to each objective), not by hand; frame rates on a real
+graphics card were not measured.
+
 ## Automatic settings
 
 On the first start the game finds out what it is running on and chooses its own
@@ -610,6 +730,28 @@ Fresnel reflection, sun glitter (its interface, `waterLevelAt` and the boats' he
 is unchanged). `world/rain.js`: streaks and splashes drawn in a shader from a fixed
 buffer, the count by quality.
 
+**No flashing** (`node --import ./web/test/lib/three-node.mjs web/test/skyflash.test.mjs`,
+in node with the real map, weather, sky and frame numbers; `node web/test/skyflash.mjs
+[low] [--draw]` in the browser, with `--draw` also the graphics card's adapted exposure and
+the picture's brightness and flicker). Every frame's sky colours, fog colour and density,
+sun and ambient light (strength, colour, direction), probe strength and exposure are
+recorded over a minute of play per scene (dawn, day, dusk, night, a shower coming and
+going, a held storm, the weather left to itself, a level stepped down in play) at Very
+low, Low and High, and a step or spike over 6 % of a quantity's daily range fails the test
+(`web/test/lib/skyjumps.mjs`), as does lightning within 2 s of the last strike. What it
+found, and what was done:
+
+| Cause | Before (measured) | Fix | After |
+| --- | --- | --- | --- |
+| Lightning counted per game hour (70 a game hour = 2-3 a real second per cell with a 12-minute day), every storm cell on the map flashing the whole scene, even under a clear sky | 19 flashes a minute under a clear sky, 83 a minute in a held storm, 93 a minute over 15 minutes of Dynamic weather (1,352 of 1,401 within 2 s of the last) | strikes per real second, a 2.2 s gap between any two, the ground lit only from within 1.5 km, a shaped flash; the exposure does not adapt to a flash; the probe is never drawn with a flash in it | 2 a minute (faint, far), 4 a minute in a storm, 3.5 a minute over 15 minutes of Dynamic weather, none within 2 s |
+| The clouds' lit colour switched towards the night's at half night in one frame | a step of 0.49 to 0.32 every dusk (and back every dawn), all levels | eased over the dusk | largest change 0.007 a frame |
+| The one directional light switched from sun to moon at once | a 169 degree turn of the light with its colour (orange to blue-white) in one frame at dusk, 14 degrees at dawn | the strength passes through nothing at the handover, the colour is the two mixed | 1.2 degrees (weighed by strength), colour continuous |
+| A level stepped down in play (the tuner) stepped the haze (draw distance), the night's exposure lift (exposure pass off) and the probe's strength (frozen) | fog density x1.5, exposure 1.10 to 1.55, probe 0.30 to 0.06 in one frame | all three eased over about a second | largest 0.16, 0.03, 0.03 a frame |
+| Very low's simple sky (no clouds, no stars) was switched on at once when the tuner stepped down from Low | clouds and stars gone in one frame | the sky fades between the two over a second (`sky.simpleTarget`) | 0.04 a frame |
+| Every star twinkled six or seven times a second, and stars under a pixel blinked as the view turned | (seen in the shader) | a slow twinkle at each star's own pace, never smaller than a pixel, its light kept | |
+| A pixel that is not a number, or infinite, would take the exposure (and the bloom chain) with it: a black or white frame | (not reproduced in software rendering; Intel drivers handle such values differently) | the exposure meter and the bloom's source ignore such pixels | |
+
+
 ### The night (`render/nightlights.js`, `render/neon.js`, `world/sky.js`)
 
 - **Moon.** The scene's one directional light is the sun by day and the moon by night
@@ -688,8 +830,10 @@ the owner's reports). It is Low to every system that keys its tables by the leve
   each compile).
 
 **Potato** (Settings, Picture, "Slow computer?"): one click for Very low, traffic and
-people at 30 %, soft-body cars off, automatic resolution off, clear weather. Soft-body
-cars are a setting of their own now (Settings, Picture).
+people at 30 %, soft-body cars off, automatic resolution off. (It used to hold the weather
+clear too, which looked like a weather system that did nothing; settings saved that way are
+given the Dynamic weather back once, `loadSettings`.) Soft-body cars are a setting of their
+own now (Settings, Picture).
 
 **The tuner** (`core/autotune.js`, `core/device.js`). The tier by name is the first
 guess; the measured frame time decides, held against the frame-rate limit the player
@@ -951,17 +1095,22 @@ files (the file has to work offline), but the sounds are no longer bare oscillat
   turbo or supercharger a crack from the exhaust as the throttle comes back; the turbo
   whistles as it spools and blows off when the throttle is lifted; engines pop and
   crackle on the overrun (more on the sporty ones).
-- **Radio**: three bands that play written tunes in a key on a grid of sixteenth
+- **Radio**: five bands that play written tunes in a key on a grid of sixteenth
   notes, with swing, timing that is never exactly on the grid, envelopes on every note
   and a little room: Harbor FM (synth pop, A minor, 104 bpm), Pier Lounge (swung jazz,
   D major, 88 bpm: walking bass, electric piano, vibraphone, brushes), Rust Radio (rock,
-  E minor, 126 bpm: overdriven power chords). Each has a form (intro, verses with and
-  without the lead, a B part with other chords, a break, fills on the eighth bar). It is
-  heard from the car's speakers (small door speakers: no deep bass, a forward middle).
-  Tuning in, and every two to four minutes after, the station speaks: one of three
-  original lines of its DJ through the browser's speech synthesis, only with a voice
-  that runs on the device (`localService`; nothing goes over the network), else the
-  station's jingle (a sweep and its chord as a sting); the band ducks under both.
+  E minor, 126 bpm: overdriven power chords), Low Tide (chill, F, 76 bpm: soft kick,
+  shaker, held electric piano, upright bass, vibraphone) and Circuit 9 (house, G minor,
+  122 bpm: four on the floor, off-beat bass and open hats, chord stabs in an echo). Each
+  has a form (intro, verses with and without the lead, a B part with other chords, a
+  break, fills on the eighth bar) and plays it in two or three keys, one song after
+  another. A station is a broadcast: its song runs on a clock of its own, so getting out
+  of the car and back in finds it further on. Comma and full stop (or the d-pad) change
+  station while driving. It is heard from the car's speakers (small door speakers: no
+  deep bass, a forward middle). Tuning in, and every two to four minutes after, the
+  station speaks: one of three original lines of its DJ (through the spoken-lines queue
+  below, so a DJ never talks over a person), else the station's jingle (a sweep and its
+  chord as a sting); the band ducks under both, and under the chase music.
   Other cars play the radio too: about a third of the traffic has a station on, heard
   faintly through their glass (four bars of each station are rendered once into a loop,
   off the main thread, in an OfflineAudioContext).
@@ -1006,12 +1155,114 @@ a scream or a shout now and then when people run from something (a buzz at the p
 of a voice through three formants); birds in the trees by day, gulls over the shore, an
 owl at night; crickets at night as before.
 
+**Music (`audio/music.js`).** Besides the radio there is a score, also written by the
+code as it plays (no audio files and nobody else's tune: common minor-key progressions,
+melodies drawn from the scale by a seeded random walk). On the title screen the menu
+theme: slow pad chords, a bell arpeggio in an echo, a soft sub bass, a melody from the
+second phrase, a soft kick from the third (A minor, 84 bpm; browsers start sound only
+after a click, so it begins with the first click on the title screen). In play the score
+is silent until something happens: during a mission a tension bed (pad and a low pulse),
+in a mission's fight, chase or escape more; with the police after you it rises with the
+wanted level, layer by layer (pad, pulse bass, hats, drums, a string ostinato, brass
+stabs, a lead: E minor, 132 bpm), holds for seven seconds after they lose you and then
+falls off over about fifteen. The radio goes down under it as it rises (to 30 % at full),
+and both go down a little under speech. The score's instruments are a few long-lived
+oscillators and looped noises made once; a note is only automation on their frequency
+and gain, so it makes no nodes and changes no connection while it plays; it is scheduled
+a second ahead; when it is silent its bus is taken off the output and costs the audio
+thread nothing. Volume: Music volume (the same as the radio's). In the sound test:
+"Score" (mission, two stars, five stars).
+
+**Voices (`audio/speech.js`, `game/voicelines.js`).** Spoken lines with the browser's
+speech synthesis, only with voices that run on the device (`localService`: nothing goes
+over the network). Each character has a voice of their own: one of the device's voices
+chosen by their name (a woman's line prefers a voice whose name says so, where the device
+names them), with a pitch (the roster's own `voice` pitch for townsfolk and the mission
+cast) and a rate. Who speaks:
+
+| Who | When | Subtitle |
+| --- | --- | --- |
+| Townsfolk | the player walks up to them on foot, calm and unarmed (a greeting by the hour; they stop for it); bumped on foot; knocked over by the player's car; hurt by a shot; near gunfire; the car taken from them or next to them | no |
+| Police | the wanted level rises (from the nearest patrol car); now and then from officers out on foot; "lost him" on the radio when the stars go | yes |
+| Mission givers and the story's characters | every line of a mission's scenes (the subtitles the missions already showed) | yes (the mission's) |
+| DJs | as before | no |
+
+One line at a time: lines wait in a queue of four by priority (story, police, townsfolk,
+greetings, DJ); a line that waited too long is dropped (a townsperson's after 1.6 s), a
+townsperson does not speak again within eight seconds, each kind has a pause after it,
+and a story line cuts in over a lesser one, so they never overlap and never chatter. A
+scene waits for its line to be said (three seconds at most); E or Space skips it. The
+volume is Voices volume times Sound volume, less for someone far off; beyond 35 m a
+townsperson is not heard. Where the device has no voice (or speech is missing) the line is
+a murmur: a buzz at the voice's pitch through vowel formants, a syllable at a time, from
+where the speaker stands (one long-lived voice of the spatial pool), with the subtitle if
+the line matters.
+
+**Acting.** The one who speaks acts it: a townsperson turns to the player, talks with
+hands and head (angry arms for a complaint) and the mouth opens and shuts with the
+syllables (`game.people.speak(ped, secs, mood)`, the poses' `talk` and `angry` actions and
+the `talk` face). In a mission's scene the giver turns to the player while talking, and
+the camera frames whoever is speaking over the other one's shoulder (the giver and the
+player, when both are on foot), eased from shot to shot; otherwise it circles as before.
+
+**Measured** (`web/test/music.mjs`, in the real game with the speech stubbed): the menu
+theme plays after the first click on the title; in play the score is silent with no
+police, at one star at 0.45 (pad, pulse, hats), at four at 0.86 (drums, ostinato, brass),
+held at 0.86 four seconds after the police went and down to 0.05 thirty seconds later;
+with the score held at full for 15 s (135 steps) every node made and every connection in
+that time was traced to the function that asked for it: none was the score's (its notes
+are automation on long-lived nodes; the 364 nodes made were footsteps); a 0.9 s stall moved the radio on by 146 steps where the
+clock said 155 (it skipped, it did not restart); twelve townsfolk lines at once: one said,
+no overlap; a story line cut in over a townsperson; Voices 50 % with Sound 80 % gave an
+utterance volume of 0.46, Voices 0 none; three characters had three different pitch and
+rate pairs; a bumped townsperson turned to the player with the angry arms and the talking
+face; with no voices a murmur; the prologue's six lines were said one after another, each
+with the speaker's voice, the camera over the listener's shoulder; 120 s of busy play
+(radio changing station every 10 s, the score at full, gunfire, lines): 61 then 58
+short-lived sources playing on average, at most 81, 76 nodes made a second, all let go.
+
+**Not verified (music and voices).** Nobody has listened to the score or the two new
+stations: the build machine has no audio device, and the numbers (`web/test/music.mjs`)
+show that they play, rise and fall, make no nodes and pile nothing up, not that they
+sound good. The spoken lines were tested with a stand-in for the browser's speech (it
+keeps time like a voice and counts overlaps); which voices a real device offers, how
+they sound at these pitches, and how long they really take were not heard. Some browsers
+(Firefox on Linux without speech-dispatcher, many phones) have no local voices: there the
+murmur and the subtitles are what is heard and seen.
+
+**Why the sound glitched, and what was done.** Measured with `web/test/audio_glitch.mjs`:
+the real game drives with the radio on while the main thread is made slow on purpose
+(normal; every frame 45 ms longer; a stall of 0.25 to 0.9 s every few seconds) and the
+sound's own work is counted. The causes found, by measurement:
+
+| Cause (measured) | Before | Now |
+| --- | --- | --- |
+| **The radio started its song again on every slow frame.** It scheduled its notes only 0.3 s ahead, and when a frame came later than that (a stall, a save, streaming land, or simply 3 to 7 frames a second on a loaded machine) it took the gap for "not playing yet" and began the song at bar one, with the notes that were due all at once: a jump and a jumble of notes | 10 restarts in 63 s of driving (5 at about 7 fps, 2 with every frame 45 ms longer, 3 with stalls of 0.25-0.9 s) | 0 restarts in 113 s, though this run was at 0.1 to 0.3 fps (the machine was shared with other tests); a stall longer than the lookahead now skips the missed steps and the song goes on where it would be; notes are scheduled 0.8 s ahead; notes not yet started are taken back when the station changes |
+| **A change of reverb space was a main-thread hitch.** Every change (city canyon, suburb, open land, underpass; it could flip every 1.5 s at the edge between two) made a new ConvolverNode and set its impulse response | setting a 0.9 to 3.5 s impulse response: 19 to 57 ms (median of five, up to 187 ms) on this thread | each space's convolver is made once after start-up (one a job) and kept; a change only reconnects (0 made during the probe); the place must say the same for 1.5 s before the reverb follows |
+| **A voice taken by a louder sound was cut off mid-sample** (a click) | the sounds through it were disconnected at once | they fade out in a few milliseconds and are disconnected 40 ms later |
+| Sources started after their time (they play late, bunched with the next) | 2 in 63 s | 8 in 113 s, all in the stall phase at 0.1 fps, up to 100 ms (the thread was not running at all) |
+| Parameters set once a frame step at the frame rate | at 8 fps, share of the level's movement at the frame rate: siren going by 15.7 %, car going by 12.9 % | 14.9 %, 12.8 %: time constants are never shorter than half a frame now; a small effect, measurable only below about 10 fps |
+
+What was not a cause: the audio context was never suspended or resumed during play (0
+calls), short-lived sources playing at once stayed between 20 and 50 (no pile-up),
+AudioParam automation was 10 to 21 calls a frame (nothing accumulates: the browser drops
+events once they are past), no sample-rate mismatch (every buffer is made at the
+context's rate; the other cars' radio loops are 22.05 kHz buffers that the browser
+resamples). The build machine's audio thread itself was late by up to 74 ms when the
+machine was loaded, which no code in the page can change; on a slow laptop the remedy is
+the same as for the picture (fewer things at once: Very low, the voice pool's 12 voices).
+
 **Hooks for other pieces.** `game.audio.at(x, y, z)` (or `at(vector)`) returns a handle
 for a sound at a place: `.burst()`, `.tone()`, `.impact()`, `.knock()`, `.thud()`,
 `.glass()`, `.toot()`, `.explosion()`, `.sparks()`, `.shout()`, `.footstep()`. Guns:
 `weapons.sound.at(pos).shot(...)`, `.hit(...)`, `.ricochet(...)`. Animals:
 `game.audio.animal('dog' | 'bird' | 'gull' | 'cat' | 'cow' | 'crow' | 'owl', x, y, z)`;
-people: `game.audio.voice('scream' | 'shout' | 'hey', x, y, z)`; rooms:
+people: `game.audio.voice('scream' | 'shout' | 'hey', x, y, z)`; spoken lines:
+`game.audio.speech.say(text, { kind: 'story' | 'mission' | 'police' | 'ped' | 'greet', who,
+female, name, at: { x, y, z }, sub, actor })` (returns the queued line; `speech.busy(line)`,
+`speech.stop()`), lines from the lists `LINES` of `audio/speech.js`; acting:
+`game.people.speak(ped, secs, 'talk' | 'angry')`; the score held at a level:
+`game.audio.score.force(0..1)` (null lets go); rooms:
 `game.audio.setSpace(...)`; the quality tier: `game.audio.setQuality(name)`. The old
 calls (`audio.burst`, `impact`, `toot` and the rest without a place) still work and
 sound at the listener. The weather's state may give `x, z` for the tornado, a fire and
@@ -2088,10 +2339,13 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | `web/src/audio/` | synthesized sound and radio; `gun_audio.js` (gun sounds, a module of its own that only borrows the audio context) |
 | `web/test/smoke.mjs` | the smoke test |
 | `web/test/reload.mjs` | saved progress across several reloads (see "Saved progress and reloads") |
+| `web/test/activitymap.mjs` | things to do per square kilometre of the whole map by county, as the big map shows them (`--strict 1`: no empty land square, each county at its target); `--play 1` plays one of each kind of the map's activities through; `--cost 1` the new markers' draw calls and script time (see "Things to do everywhere") |
 | `web/test/device.test.mjs` | 110 renderer strings and the tier rules (run by the smoke test too) |
 | `web/test/audio.mjs`, `web/test/lib/audiotools.mjs` | the sound measurements: WAV writer, levels, spectra, pitch |
 | `web/test/audio/` | the rendered scenes as WAV, `report.md` and `report.json`; `drive.json` from the busy drive |
 | `web/test/audio_drive.mjs` | the sound's node budget over a busy drive in the real game (`[seconds=300] [quality=high]`; see Sound) |
+| `web/test/audio_glitch.mjs` | why the sound glitched: the real game with the radio on and the main thread slowed on purpose (normal, 45 ms more a frame, stalls of 0.25-0.9 s), the sound's own work counted; and offline, how much of the level moves in steps at 17 frames a second (`[secs=30]`, `NH_STRICT=1` fails on late notes or radio restarts; writes `audio/glitch.json`) |
+| `web/test/music.mjs` | the score and the spoken lines in the real game, speech stubbed: the menu theme, the settings rows, the score rising and falling with the wanted level, no nodes or connections per frame, a stall that skips the radio ahead, lines that never overlap, the Voices volume, a voice per character, the speaker acting, the murmur without voices, a mission scene spoken, and no pile-up over a busy few minutes (`[leakSeconds=180]`; writes `audio/music.json`) |
 | `web/test/studio.mjs` | pictures from the studio: every vehicle in line-ups, close-ups, lamps at night, a damaged car, people and their poses, bikes; with the people pack also `roster` (all hundred people), `faces` (eight close-ups and the expressions), `hair` (styles swinging as the head turns and in wind), `skin` (dry and sweating), `gait` (walk, run and turn from the side), `ground` (feet on steps and a kerb) |
 | `web/test/anim.mjs` | frame sequences in the game: getting out, getting in, stealing a car, on foot, traffic by day and night |
 | `web/test/glass.mjs` | glass that cracks and breaks: a car's side window (a star, then cubes on the seat and the road, a hole a bullet flies through), the windscreen (crazed, then sagging), a repair, a shop front (two bullets, a blow), a bus shelter; `shots` takes a picture |
@@ -3077,16 +3331,26 @@ happens (unless a disaster or a change of setting interferes).
 | --- | --- |
 | Sky, light, air | Cloud cover and overcast from the simulation at the camera; fog, mist, falling snow, dust and smoke thicken and tint the game's own distance haze (they multiply the fog the sky sets from the draw distance and never replace it; the simulated visibility sets a floor under it, so fog hides at 100 m whatever the draw distance) |
 | Rain, snow, hail, dust | Rain slants with the real wind; snow flakes, hailstones, dust clouds and wind-blown litter are each one instanced mesh moved in its vertex shader; counts follow the picture quality and are halved by Effects: reduced |
-| Lightning | Strikes fall inside the storm cells, at real places: the flash lights the scene by its distance, the bolt stands where it struck, the thunder arrives late by the distance (343 m/s). A strike near the player can set what it hits alight (a tree, a bench, a bin: the crime system's fire, `src/crime/fire.js`); one in dry open country can start a wildfire; one in town can cut the power to the blocks round it for a while (windows dark there, street lamps out) |
+| Lightning | Strikes fall inside the storm cells, at real places, counted in real seconds (a strong cell about once in eight seconds, a held thunderstorm once in seven, never two within 2.2 s of each other): the flash lights the sky and clouds by its distance (a faint glow from 4 km and more) and the ground only from a strike within 1.5 km, a stroke and a weaker return stroke a tenth of a second later; the bolt stands where it struck; the thunder arrives late by the distance (343 m/s, up to 20 s for a strike 7 km away). A strike near the player can set what it hits alight (a tree, a bench, a bin: the crime system's fire, `src/crime/fire.js`); one in dry open country can start a wildfire; one in town can cut the power to the blocks round it for a while (windows dark there, street lamps out) |
 | The ground | Wet roads and puddles that fill and dry (the road materials' own wetness, now from the ground grid); snow that settles on the ground, on roofs and tree tops and melts: a few lines added to every standard material of the world read a snow map and whiten what faces up, with one uniform that switches it off on a day without snow |
 | Driving | Grip: wet a fifth less, snow up to a third less, ice more than half, hail a seventh (the same number for the cheap car model and the soft-body solver); spray behind wheels on a wet road and powder on a snowy one, from traffic too; deep snow drags at cars; headlamps come on in murk and show as beams in fog, rain and snow; rain on the glass and a wiper that speeds up with the rain in the bonnet view |
-| Wind | Pushes vehicles sideways by their flank area and weight (a van or a bus much more than a sports car, motorbikes most), rolls tall ones in a hurricane, drifts and buffets aircraft, leans on the player; trees move faster, flags on town-centre roofs stream with it, litter flies, light street furniture is knocked over in a gale (the heavier the stronger the wind); waves on the sea by the wind speed |
+| Wind | Pushes vehicles sideways by their flank area and weight (a van or a bus much more than a sports car, motorbikes most), rolls tall ones in a hurricane, drifts and buffets aircraft, leans on the player; trees sway harder and, in a strong wind, lean away from it (one uniform, `uWindL`, in the leaf material), flags on town-centre roofs stream with it, litter flies, light street furniture is knocked over in a gale (the heavier the stronger the wind); boats make leeway downwind, swing their bow into the wind when slow and heel in the gusts (`vehicles/boat.js`); waves on the sea by the wind speed, higher in a thunderstorm |
 | People | Four in ten carry an umbrella and put it up; the rest run and are gone; coats and hats below 9 °C; up to four fifths fewer people out in bad weather; they trudge in deep snow |
 | Traffic | Slower on wet, snowy, icy or foggy roads (down to 45 %), and less of it |
-| Told to the player | The HUD shows the kind, the temperature and the wind; a weather radio bulletin every three game hours as a line of text (now, the next change and when, the high or low, warnings); the pause menu has the forecast for the next 24 game hours where the player stands, and the map shows the rain, storm, fog and dust cells where they are now and the wind |
+| Told to the player | The HUD shows the kind, the temperature and the wind, and under the clock a small picture of the weather now with the next change within six game hours ("Rain from 14:00", "Clearing by 17:00", "Dry for six hours": the simulation run ahead every four seconds, `game/weather/forecast.js`); a weather radio bulletin every three game hours as a line of text (now, the next change and when, the high or low, warnings); the pause menu has the forecast for the next 24 game hours where the player stands, and the map shows the rain, storm, fog and dust cells where they are now and the wind |
 | Sound | Gale and whistle, hail (duller on a car roof), the hush of snow, hissing dust, beside the rain and thunder there were; made the same way as the rest (`src/audio/weather.js`) |
 
-**Settings**: Weather (changes by itself, or one of the fourteen kinds held everywhere),
+**Counties.** The simulation knows the county of every ground cell (`env.county`) and how
+near the water it is (`env.inland`): Meridian keeps 1.4 degrees of warmth at night and
+makes half the radiation fog, Cedar Fork cools half a degree more and fogs 1.4 times as
+much, Brightwater lies between; on warm damp afternoons showers and thunderstorms also grow
+where they stand (not only crossing from the edge), the city favouring storms (1.6) and the
+country showers (1.45), and such a cell clouds the sky over before it rains and rains
+before it thunders (clear, cloudy, rain, storm, clearing). In the early morning (04:00 to
+10:00) damp calm air brings sea fog onto the shore and the water near it, gone by late
+morning or in a breeze (`COUNTY` in `world/weather/sim.js`).
+
+**Settings**: Weather (Dynamic, the default: changes by itself; or one of the fourteen kinds held everywhere),
 Season (follows the calendar, or one held), Disasters (off, rare, often), and six buttons
 that start a disaster where the player is, for testing.
 

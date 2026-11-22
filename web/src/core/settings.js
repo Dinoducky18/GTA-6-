@@ -75,9 +75,11 @@ export const DEFAULTS = {
     traffic: 1.0,
     people: 1.0,
     volume: 0.8,
-    music: 0.5,
+    music: 0.5,            // Music volume: the radio and the score
+    voices: 0.9,           // Voices volume: spoken lines (people, police, missions, the DJs)
     sensitivity: 1.0,
-    weather: 'auto',       // or one kind held everywhere (world/weather/sim.js KIND_IDS)
+    weather: 'auto',       // 'auto' is Dynamic (the simulation), or one kind held everywhere (world/weather/sim.js KIND_IDS)
+    wxv: 2,                // (settings saved before the weather's version 2 are looked at once: loadSettings)
     season: 'auto',        // auto (the calendar), spring, summer, autumn, winter
     disasters: 'rare',     // off, rare, often
     dayMinutes: 12,
@@ -203,6 +205,12 @@ export function loadSettings() {
         out.firstRunSoftware = true;
     }
     if (!QUALITY[out.quality]) out.quality = 'high';
+    // (the Potato button of earlier versions also held the weather clear, which looked like a
+    // weather system that did nothing: settings it left are given the dynamic weather back, once)
+    if (saved && !saved.wxv) {
+        if (saved.weather === 'clear' && saved.quality === 'verylow' && saved.traffic === 0.3 && saved.people === 0.3 && saved.autoRes === false) out.weather = 'auto';
+        out.wxv = 2;
+    }
     return out;
 }
 export function saveSettings(s) { return write(SKEY, s); }

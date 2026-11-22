@@ -7,6 +7,7 @@ import { DISTRICTS, ROAD_BY_ID } from '../world/plan.js';
 import { Rng, clamp } from '../core/rng.js';
 import { makeTextTexture } from '../world/textures.js';
 import { CountyActivities } from './activities_county.js';
+import { MapActivities } from './activities_map.js';
 
 const RACE_NAMES = ['Harbor Sprint', 'Old Town Dash', 'Hill Climb', 'Ridge Run', 'Rust Run', 'Island Grand Prix'];
 // What a marker is on the maps: the legend's kind, an icon, a colour, a name.
@@ -58,6 +59,8 @@ export class Activities {
         this.air = { t: 0, start: new THREE.Vector3(), ramp: null };
         // races, deliveries, minigames and postcards in all three counties (activities_county.js)
         this.county = new CountyActivities(this);
+        // and many more, over the whole map, placed by rule (actsites.js, activities_map.js)
+        try { this.map = new MapActivities(this); } catch (e) { console.warn('map activities', e); this.map = null; }
         // no parked car sits in a marker's ring
         if (game.parked) for (const m of this.markers) if (!m.hidden && m.type !== 'card') game.parked.clearAround(m.x, m.z, m.r + 1.5);
     }
@@ -99,7 +102,7 @@ export class Activities {
     // the player, the beam as far as the camera's reach; with markers in every county this
     // keeps their draw calls down. The markers of places walked into and the chop shops,
     // hundreds as the map is explored, are not drawn at all beyond FOOT_R: cullMarkers)
-    setMarkersVisible(v) { this.markersOn = v; for (const m of this.markers) { m.ring.visible = v && !m.hidden && !m.culled && (m.fare || m.near !== false); m.beam.visible = v && !m.hidden && !m.culled; } }
+    setMarkersVisible(v) { this.markersOn = v; if (this.map) this.map.setVisible(v); for (const m of this.markers) { m.ring.visible = v && !m.hidden && !m.culled && (m.fare || m.near !== false); m.beam.visible = v && !m.hidden && !m.culled; } }
     cullMarkers(dt, P) {
         this.cullT = (this.cullT || 0) - dt;
         if (this.cullT > 0) return;
@@ -268,6 +271,7 @@ export class Activities {
         const record = !best || t < best;
         if (record) g.progress.races[race.id] = Math.round(t * 100) / 100;
         g.ui.big(medal ? `${medal}!` : 'FINISHED', 3);
+        if (this.onRaceFinished) { try { this.onRaceFinished(race, medal, t); } catch (e) { console.warn(e); } }
         g.ui.message(`${race.name}: ${fmt(t)}${record ? ' (new best)' : ''}  +$${pay}`, 5);
         if (g.audio) g.audio.fanfare();
         this.endActivity();
@@ -367,6 +371,7 @@ export class Activities {
         this.ramps = [];
         const steel = new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.7, roughness: 0.4 });
         const stripe = new THREE.MeshStandardMaterial({ map: stripeTexture(), metalness: 0.3, roughness: 0.5 });
+        this.rampMats = [steel, stripe];
         const L = 7, W = 4.2, Hh = 1.7;
         for (const [i, r] of this.world.content.spots.ramps.entries()) {
             // wedge rising along +z in local space
@@ -380,6 +385,7 @@ export class Activities {
             g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 4, 0, 0, 1, 4, 0, 4, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0], 2));
             g.computeVertexNormals();
             g.addGroup(0, 6, 1); g.addGroup(6, 12, 0);
+            if (!this.rampGeo) this.rampGeo = g;
             const mesh = new THREE.Mesh(g, [steel, stripe]);
             mesh.position.set(r.x, r.y + 0.04, r.z);
             mesh.rotation.y = r.yaw;
@@ -391,12 +397,17 @@ export class Activities {
             this.world.platforms.push({ ramp: true, custom: ramp, x0: r.x - 6, x1: r.x + 6, z0: r.z - 6, z1: r.z + 6, y0: 0, y1: 0 });
             this.ramps.push(ramp);
         }
-        // let the world ask the ramps for height
+        // let the world ask the ramps for height (the ramps by square of 32 m: the ground is
+        // asked thousands of times a frame, and there are sixty ramps)
         const world = this.world;
         const base = world.groundAt.bind(world);
+        this.rampGrid = new Map();
+        for (const r of this.ramps) this.gridRamp(r);
+        const grid = this.rampGrid;
         world.groundAt = (x, z, y = 1e9) => {
             let h = base(x, z, y);
-            for (const r of this.ramps) {
+            const list = grid.get(rampKey(x, z));
+            if (list) for (const r of list) {
                 const dx = x - r.x, dz = z - r.z;
                 if (dx * dx + dz * dz > 64) continue;
                 const along = dx * r.fx + dz * r.fz, side = dx * r.fz - dz * r.fx;
@@ -408,6 +419,21 @@ export class Activities {
         };
         // the ramps' own platform entries are only for bookkeeping
         world.platforms = world.platforms.filter((p) => !p.custom);
+    }
+    gridRamp(r) {
+        for (let dx = -8; dx <= 8; dx += 8) for (let dz = -8; dz <= 8; dz += 8) {
+            const k = rampKey(r.x + dx, r.z + dz), l = this.rampGrid.get(k);
+            if (!l) this.rampGrid.set(k, [r]); else if (!l.includes(r)) l.push(r);
+        }
+    }
+    // More ramps (activities_map.js draws them, as instances, near the player): [{ id, x, z, y, yaw, district }]
+    addRamps(list) {
+        const L = 7, W = 4.2, Hh = 1.7;
+        for (const r of list) {
+            const ramp = { id: r.id, x: r.x, z: r.z, y: r.y, yaw: r.yaw, fx: Math.sin(r.yaw), fz: Math.cos(r.yaw), L, W, H: Hh, district: r.district, instanced: true };
+            this.ramps.push(ramp);
+            this.gridRamp(ramp);
+        }
     }
 
     updateStunts(dt) {
@@ -439,6 +465,7 @@ export class Activities {
                     g.money += pay;
                     g.ui.big(txt, 2.5);
                     g.ui.message(`${t.toFixed(1)} s in the air  +$${pay}  (${g.progress.stunts.length}/${this.ramps.length} ramps)`, 3);
+                    if (g.autosaveSoon) g.autosaveSoon('stunt');
                     if (g.audio) g.audio.cash();
                 }
             }
@@ -521,6 +548,7 @@ export class Activities {
         }
         this.updateCards(dt);
         if (this.county) this.county.update(dt);
+        if (this.map) this.map.update(dt);
         this.updateStunts(dt);
         this.gpsTarget = null;
         if (this.current) {
@@ -556,7 +584,7 @@ export class Activities {
                 }
             } else if (inM && game.mode === 'foot' && (inM.type === 'race' || inM.type === 'taxi' || inM.type === 'garage')) {
                 game.ui.hint('Bring a car here');
-            }
+            } else if (!inM && this.map) this.map.idle(game, P);
         }
         // the way to the activity's target: game.nav finds the route, draws it on the
         // maps and gives the directions; it is cleared when the activity ends
@@ -570,6 +598,7 @@ export class Activities {
 
     endActivity(msg) {
         const g = this.game;
+        if (this.current && this.current.onEnd) { try { this.current.onEnd(); } catch (e) { console.warn(e); } }
         if (this.current && this.current.passenger && g.peds) { const i = g.peds.list.indexOf(this.current.passenger); if (i >= 0) g.peds.remove(i); }
         // a fare still on board gets out and walks off; if the car is moving or gone, or he
         // was still on his way to the door, he is simply no longer there
@@ -612,12 +641,15 @@ export class Activities {
         const P = this.game.playerPos(), got = this.game.progress.postcards;
         for (const c of this.cards) if (Math.abs(c.x - P.x) < 300 && Math.abs(c.z - P.z) < 300 && !got.includes(c.id)) out.push({ x: c.x, z: c.z, color: '#ffe066', size: 2.5, cat: 'card', label: 'Postcard', kind: 'collectible: walk over it to collect' });
         if (this.county) this.county.blips(out);
+        if (this.map) this.map.blips(out);
     }
 
     legend() {
         return '<span style="color:#ff8a1a">&#9679;</span> races &nbsp; <span style="color:#ffc837">&#9679;</span> taxi &nbsp; <span style="color:#00abeb">&#9679;</span> garages &nbsp; <span style="color:#ff4fa0">&#9679;</span> motorbikes &nbsp; <span style="color:#2ad8c8">&#9679;</span> boats &nbsp; <span style="color:#f0f0ff">&#9679;</span> aircraft &nbsp; <span style="color:#b07cff">&#9679;</span> Harbor Arms (guns) &nbsp; <span style="color:#ffe066">&#9679;</span> postcards nearby &nbsp; ';
     }
 }
+
+function rampKey(x, z) { return (Math.floor(x / 32) + 2048) * 4096 + Math.floor(z / 32) + 2048; }
 
 export function fmt(t) {
     const m = Math.floor(t / 60), s = t - m * 60;

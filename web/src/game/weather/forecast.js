@@ -62,6 +62,14 @@ export class Forecast {
         this.radio = el('div', 'wxradio', hud);
         this.alert = el('div', 'wxalert', hud);
         this.radio.style.opacity = 0; this.alert.style.opacity = 0;
+        // on the HUD under the clock: the weather now as a small picture, and what comes next
+        // (from the simulation run ahead six game hours, every few seconds)
+        const tl = $('topleft') || hud;
+        this.chip = el('div', 'wxnext', tl, 'small');
+        this.chipIcon = el('canvas', null, this.chip);
+        this.chipIcon.width = this.chipIcon.height = 20;
+        this.chipText = el('span', null, this.chip);
+        this.chipT = 0; this.chipKey = '';
         // beside the map, under the menu's buttons (under the map it did not fit a small screen)
         const menu = $('pausemenu') || wrap;
         this.canvas = el('canvas', 'wxforecast', menu);
@@ -118,7 +126,40 @@ export class Forecast {
         if (ui && ui.toast && text !== this.lastToast) { this.lastToast = text; ui.toast(text, { kind: level >= 2 ? 'bad' : 'info', icon: 'warn', key: 'wxwarn', secs: Math.min(secs, 6) }); }
     }
 
+    // The HUD's line: now, and the next change within six hours ("Rain from 14:00").
+    next(game) {
+        const w = game.world.weather, p = game.playerPos();
+        const fc = w.sim.forecast(p.x, p.z, 6);
+        const cls = (k) => (k === 'storm' || k === 'hail' ? 3 : k === 'rain' || k === 'drizzle' || k === 'sleet' || k === 'snow' ? 2 : k === 'fog' || k === 'mist' ? 1 : 0);
+        const now = cls(w.mode);
+        let text = '';
+        for (const f of fc) {
+            const c = cls(f.kind);
+            if (c === now) continue;
+            const at = hh(f.hour - 1);
+            text = c === 3 ? `Thunder from ${at}` : c === 2 ? `${KIND_LABEL[f.kind]} from ${at}` : c === 1 ? `${KIND_LABEL[f.kind]} from ${at}` : now >= 2 ? `Clearing by ${at}` : `Fog lifting by ${at}`;
+            break;
+        }
+        if (!text) text = now >= 2 ? 'No let-up for six hours' : now === 1 ? 'Fog for some hours' : 'Dry for six hours';
+        return text;
+    }
+
     update(dt, game) {
+        // the HUD's weather line, every few seconds (and its picture when the weather turns)
+        this.chipT -= dt;
+        if (this.chipT <= 0 && this.chip) {
+            this.chipT = 4;
+            const w = game.world.weather, night = game.world.sky.night > 0.5;
+            const text = this.next(game), key = `${w.mode}|${night}|${text}`;
+            if (key !== this.chipKey) {
+                this.chipKey = key;
+                const ctx = this.chipIcon.getContext('2d');
+                ctx.clearRect(0, 0, 20, 20);
+                drawIcon(ctx, w.mode, 10, 9, 18, night);
+                this.chipText.textContent = text;
+                this.chip.title = `Now: ${w.describe()}`;
+            }
+        }
         if (this.radioT > 0) { this.radioT -= dt; if (this.radioT <= 0) this.radio.style.opacity = 0; }
         if (this.alertT > 0) { this.alertT -= dt; if (this.alertT <= 0) this.alert.style.opacity = 0; }
         // a bulletin on the hour every three hours, and a little after the game starts

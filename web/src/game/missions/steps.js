@@ -53,7 +53,9 @@ export const STEPS = {
         update(M, m, o, dt) {
             const lines = o.def.lines || [];
             o.lt -= dt;
-            if (M.skip()) o.lt = Math.min(o.lt, 0) - (o.li >= lines.length - 1 ? 1 : 0);
+            if (M.skip()) { o.lt = Math.min(o.lt, 0) - (o.li >= lines.length - 1 ? 1 : 0); if (M.hush) M.hush(); }
+            // a line still being said holds the scene a little (3 s at most): the voice is never cut off
+            if (o.lt <= 0 && o.lt > -3 && M.talking && M.talking()) return M.cinemaCam(o.focus, o.t);
             if (o.lt <= 0) {
                 o.li++;
                 if (o.li >= lines.length) return 'done';
@@ -63,7 +65,7 @@ export const STEPS = {
             }
             M.cinemaCam(o.focus, o.t);
         },
-        end(M) { M.cinema(false); M.game.ui.subtitle(''); },
+        end(M) { M.cinema(false); M.game.ui.subtitle(''); if (M.hush) M.hush(); },
         auto(M) { M.game.input.edges.add('start'); },
     },
 

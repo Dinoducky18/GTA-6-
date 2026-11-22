@@ -188,6 +188,16 @@ export class People {
         e.lookAt = this.time + secs;
         return true;
     }
+    // A townsperson says something (audio/speech.js): for secs seconds they turn to the
+    // player, talk with their hands and head (mood 'angry': the angry arms), and the mouth
+    // moves. Returns false if that person has no figure (the line is still heard).
+    speak(ped, secs = 2, mood = 'talk') {
+        const e = this.pedFigs.get(ped);
+        if (!e) return false;
+        e.speakUntil = this.time + secs; e.speakMood = mood;
+        e.lookAt = this.time + secs;
+        return true;
+    }
     // What a townsperson's arms are doing (the name of the upper-body action), or null.
     gestureOf(ped) { const e = this.pedFigs.get(ped); return e && e.anim.upper ? e.anim.upper.name : null; }
     // Something for a townsperson to carry in the right hand (null: nothing).
@@ -561,6 +571,13 @@ export class People {
                 if (this.time > e.lookAt) an.playUpperBody(p.umbrella ? 'phone' : e.habit > 0.93 ? 'text' : e.habit > 0.88 ? 'phone' : null);
                 effort = (p.cur || 0) > 2.5 ? 0.6 : 0.05;
             }
+            // saying something: to the player, with hands, head and mouth (speak())
+            const talking = e.speakUntil > this.time && (p.mode === 'idle' || p.mode === 'walk' || p.mode === 'wait' || p.mode === 'return' || (p.mode === 'down' && p.timer <= 0));
+            if (talking) {
+                const pp = game.playerPos();
+                if (p.mode !== 'walk') { const want = Math.atan2(pp.x - p.x, pp.z - p.z); let dy = want - fig.yaw; dy -= Math.round(dy / 6.2832) * 6.2832; fig.yaw += dy * Math.min(1, dt * 8); p.yaw = fig.yaw; }
+                an.playUpperBody(e.speakMood === 'angry' ? 'angry' : 'talk');
+            }
             if (this.deaths) this.deaths.cover(e, p, an);        // keeping low after shots (deaths.js)
             // eyes: on whoever they talk to, on the player when he comes close or does something alarming
             if (d2 < 30 * 30) {
@@ -568,7 +585,8 @@ export class People {
                 if (e.partner && p.mode === 'idle') an.lookAt(e.eyes.set(e.partner.x, e.partner.y + 1.6, e.partner.z));
                 else if (pd < (p.mode === 'flee' || p.cower ? 400 : e.habit < 0.5 ? 20 : 9) && pd > 0.3) an.lookAt(e.eyes.set(pp.x, pp.y + 1.55, pp.z), p.mode === 'walk' ? 0.6 : 1);
                 else an.lookAt(null);
-                an.playFace(p.mode === 'flee' || p.cower ? 'fear' : p.mode === 'stagger' || p.limp ? 'pain' : e.partner && p.mode === 'idle' ? 'smile' : null);
+                if (e.speakUntil > this.time && p.mode !== 'dead') { an.playFace('talk'); if (pd > 0.3) an.lookAt(e.eyes.set(pp.x, pp.y + 1.55, pp.z), 1); }
+                else an.playFace(p.mode === 'flee' || p.cower ? 'fear' : p.mode === 'stagger' || p.limp ? 'pain' : e.partner && p.mode === 'idle' ? 'smile' : null);
             }
             an.update(dt);
             this.sweat(fig, dt, effort);
