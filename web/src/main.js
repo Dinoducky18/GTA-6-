@@ -1,0 +1,124 @@
+// SBS - Sandbox Simulator (the browser edition). Start-up: check WebGL, build the island while a
+// loading bar fills, then the title screen over a slow flight round Downtown.
+
+import * as THREE from 'three';
+import { loadSettings, qualityOf, hasSave, storageReady } from './core/settings.js';
+import { AutoTune } from './core/autotune.js';
+import { Input } from './core/input.js';
+import { UI } from './ui/ui.js';
+import { World } from './world/world.js';
+import { Game } from './game/game.js';
+import { GameAudio } from './audio/audio.js';
+import { SoundTest } from './ui/soundtest.js';
+import { runStudio } from './game/studio.js';
+import { loadCarModels } from './vehicles/carglb.js';
+import { prebuild } from './vehicles/carprebuild.js';
+import { loadPbr } from './world/pbr/pbr.js';
+import { Post } from './world/pbr/post.js';
+
+async function main() {
+    await storageReady();      // before the first read of settings or a save (see settings.js)
+    if (/soundtest/i.test(window.location.hash)) {
+        // the sound test on its own (SBS-SandboxSimulator.html#soundtest): no island is built
+        const settings = loadSettings();
+        const ui = new UI(settings, () => {});
+        const audio = new GameAudio(settings);
+        const test = new SoundTest(ui, settings, () => audio);
+        test.standalone = true;
+        ui.hideAll();
+        window.__NH_started = true;
+        test.show();
+        return;
+    }
+    if (!window.__NH_webgl2) return;     // boot.js has already explained
+    const canvas = document.getElementById('view');
+    const settings = loadSettings();
+    delete settings.firstRunSoftware;
+    // first start: settings chosen for this device (measured once the island stands)
+    const tuner = new AutoTune(settings);
+    tuner.prepare();
+    const quality = qualityOf(settings);
+    let renderer;
+    try {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.antialias, powerPreference: 'high-performance', stencil: false });
+    } catch (e) {
+        window.__NH_fatal('WebGL could not be started',
+            'The browser has WebGL 2 but refused to create a drawing context for the game. Close other tabs that use 3D, update the graphics driver, or restart the browser.',
+            String(e && e.stack || e));
+        return;
+    }
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setClearColor(0x0b1d4d);
+    canvas.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+        const saved = game ? game.contextLost() : false;
+        window.__NH_fatal('The graphics context was lost',
+            'The browser or the graphics driver reset the 3D drawing. Reload the page to continue. ' +
+            (saved ? 'Your game was saved just now.' : 'Progress up to your last save is kept in this browser.'), '');
+    });
+
+    await loadCarModels();      // car models from files, if the build embedded any (vehicles/carglb.js)
+    // #studio: a bare stage for looking at the vehicles and people (game/studio.js)
+    if (/^#studio/.test(window.location.hash)) { runStudio(renderer, canvas); return; }
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(62, 1, 0.3, quality.drawDistance * 1.6);
+    const ui = new UI(settings, (key) => { tuner.manual(key); if (game) game.applySettings(key); });
+    ui.show('loading');
+    const input = new Input(canvas);
+    input.sensitivity = settings.sensitivity;
+    input.invertY = settings.invertY;
+
+    const resize = () => {
+        const w = window.innerWidth, h = window.innerHeight;
+        const dpr = Math.min(window.devicePixelRatio || 1, quality.dprCap);
+        renderer.setPixelRatio(dpr * (game ? game.resScale : settings.resScale));
+        renderer.setSize(w, h, false);
+        camera.aspect = w / Math.max(1, h);
+        camera.updateProjectionMatrix();
+        // the HUD grows on tall screens
+        const hud = document.getElementById('hud');
+        if (hud) hud.style.setProperty('--hud', String(Math.min(1.6, Math.max(1, h / 900)).toFixed(3)));
+        if (game) game.pauseDraw = 3;       // (a paused game draws the world again after a resize)
+    };
+    let game = null;
+    window.addEventListener('resize', resize);
+    resize();
+
+    const world = new World(renderer, scene, quality, 1);
+    // the embedded textures and props first (nothing to do in a lite build)
+    const pbr = await loadPbr(renderer, settings, (f, t) => ui.progress(0.3 + f * 0.2, t));
+    const base = pbr.ready ? 0.5 : 0;
+    await world.build((f, t) => ui.progress(base + f * (1 - base), t));
+    game = new Game({ renderer, scene, camera, world, ui, input, settings, quality, canvas, resize });
+    game.post = new Post(renderer, quality);
+    await game.init((f, t) => ui.progress(f, t));
+    ui.progress(1, 'Ready');
+    window.__NH_started = true;
+    window.__NH = game;   // for the automated test and the curious
+    game.prebuild = prebuild;
+    resize();
+    game.toTitle(hasSave());
+    game.run();
+    tuner.attach(game, ui);
+    new SoundTest(ui, settings, () => game.audio);
+    // menu buttons click (and the first click starts the sound, as browsers require)
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest || !e.target.closest('button')) return;
+        game.audio.resume();
+        game.audio.click();
+    });
+    tuner.start();
+    // after "Restart now to apply" in the settings: carry on where the player was
+    let resume = null;
+    try { resume = sessionStorage.getItem('sbs.resume'); sessionStorage.removeItem('sbs.resume'); } catch (e) { resume = null; }
+    if (resume === '1' && hasSave()) game.startGame(true);
+}
+
+main().catch((e) => {
+    window.__NH_fatal('SBS - Sandbox Simulator could not start', 'Something went wrong while the island was being built. Try reloading the page, choosing a lower picture quality, or another browser.', String(e && e.stack || e));
+});

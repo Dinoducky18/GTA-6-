@@ -1,0 +1,531 @@
+// The two maps: the minimap of the HUD and the big map of the pause menu.
+//
+// Both draw the island from one picture made at start-up (buildMap) and, on top, the
+// route of game.nav and the blips the game's systems give ({ x, z, color, size, edge,
+// cat, icon, label, kind }). The minimap is redrawn only when what it shows has changed. The
+// big map can be zoomed (wheel, + and -), moved (drag) and clicked: a click sets a
+// waypoint, a click on the waypoint clears it, a click on a place sets the waypoint
+// there. Its legend is a row of switches, one per kind of place. Pointing at a place (or a
+// legend entry) shows a tooltip with its name and what it is (blip.label, blip.kind).
+
+import { WORLD, ROAD_BY_ID, DISTRICTS } from '../world/plan.js';
+
+const $ = (id) => document.getElementById(id);
+const TAU = Math.PI * 2;
+
+// Kinds of place on the map: a name for the legend, a colour, an icon. Other modules
+// add their own with ui.mapCategory(key, { name, kind, color, icon }). name: the legend's
+// (plural) name; kind: what one such place is, for the pointer's tooltip.
+export const CATS = {
+    waypoint: { name: 'Waypoint', kind: 'your waypoint', color: '#ff4fa3', icon: 'pin' },
+    objective: { name: 'Objective', kind: 'objective', color: '#ffc23a', icon: 'flag' },
+    mycar: { name: 'Your car', kind: 'your car', color: '#6dffb0', icon: 'car' },
+    mission: { name: 'Missions', kind: 'mission', color: '#ff3d9a', icon: 'star' },
+    race: { name: 'Races', kind: 'activity: race', color: '#ff8a3c', icon: 'flag' },
+    taxi: { name: 'Taxi ranks', kind: 'activity: taxi job', color: '#ffc23a', icon: 'taxi' },
+    garage: { name: 'Garages', kind: 'garage: repairs and upgrades', color: '#5ee9e2', icon: 'wrench' },
+    gunshop: { name: 'Gun shops', kind: 'gun shop', color: '#b98cff', icon: 'target' },
+    dealer: { name: 'Dealers and rentals', kind: 'vehicle dealer', color: '#ff7ab8', icon: 'wheel' },
+    shop: { name: 'Shops', kind: 'shop', color: '#7fd0ff', icon: 'bag' },
+    property: { name: 'Your property', kind: 'your property', color: '#6dffb0', icon: 'house' },
+    card: { name: 'Postcards nearby', kind: 'collectible', color: '#ffe066', icon: 'card' },
+    police: { name: 'Police', kind: 'police', color: '#4d8dff', icon: 'shield' },
+    other: { name: 'Other', kind: 'place', color: '#ffffff', icon: 'dot' },
+};
+
+// Icons: drawn in a box from -1 to 1, filled with the current fill style.
+export const ICONS = {
+    dot(c) { c.beginPath(); c.arc(0, 0, 0.5, 0, TAU); c.fill(); },
+    pin(c) { c.beginPath(); c.arc(0, -0.25, 0.62, Math.PI * 0.85, Math.PI * 2.15); c.lineTo(0, 0.95); c.closePath(); c.fill('evenodd'); },
+    flag(c) { c.fillRect(-0.7, -0.85, 0.22, 1.7); c.beginPath(); c.moveTo(-0.48, -0.8); c.lineTo(0.8, -0.8); c.lineTo(0.5, -0.3); c.lineTo(0.8, 0.2); c.lineTo(-0.48, 0.2); c.closePath(); c.fill(); },
+    star(c) { c.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.4 : 0.92, a = -Math.PI / 2 + i * Math.PI / 5; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill(); },
+    car(c) { c.beginPath(); rr(c, -0.52, -0.92, 1.04, 1.84, 0.3); c.rect(-0.32, -0.42, 0.64, 0.3); c.rect(-0.32, 0.34, 0.64, 0.2); c.fill('evenodd'); },
+    taxi(c) { c.beginPath(); rr(c, -0.85, -0.2, 1.7, 0.7, 0.2); c.fill(); c.beginPath(); c.moveTo(-0.5, -0.2); c.lineTo(-0.3, -0.7); c.lineTo(0.3, -0.7); c.lineTo(0.5, -0.2); c.closePath(); c.fill(); c.beginPath(); c.arc(-0.45, 0.55, 0.24, 0, TAU); c.arc(0.45, 0.55, 0.24, 0, TAU); c.fill(); },
+    wrench(c) { c.save(); c.rotate(-Math.PI / 4); c.fillRect(-0.16, -0.35, 0.32, 1.25); c.beginPath(); c.arc(0, -0.5, 0.48, Math.PI * 1.75, Math.PI * 1.25); c.lineTo(0, -0.42); c.closePath(); c.fill(); c.restore(); },
+    target(c) { c.beginPath(); c.arc(0, 0, 0.85, 0, TAU); c.arc(0, 0, 0.58, 0, TAU, true); c.fill(); c.beginPath(); c.arc(0, 0, 0.28, 0, TAU); c.fill(); },
+    wheel(c) { c.beginPath(); c.arc(0, 0, 0.88, 0, TAU); c.arc(0, 0, 0.6, 0, TAU, true); c.fill(); c.fillRect(-0.7, -0.1, 1.4, 0.2); c.fillRect(-0.1, -0.7, 0.2, 1.4); },
+    bag(c) { c.beginPath(); rr(c, -0.7, -0.35, 1.4, 1.25, 0.15); c.fill(); c.beginPath(); c.arc(0, -0.35, 0.4, Math.PI, TAU); c.lineWidth = 0.16; c.strokeStyle = c.fillStyle; c.stroke(); },
+    house(c) { c.beginPath(); c.moveTo(0, -0.9); c.lineTo(0.95, -0.05); c.lineTo(0.65, -0.05); c.lineTo(0.65, 0.85); c.lineTo(-0.65, 0.85); c.lineTo(-0.65, -0.05); c.lineTo(-0.95, -0.05); c.closePath(); c.fill(); },
+    card(c) { c.beginPath(); rr(c, -0.85, -0.6, 1.7, 1.2, 0.12); c.fill(); },
+    shield(c) { c.beginPath(); c.moveTo(0, -0.9); c.lineTo(0.8, -0.6); c.lineTo(0.8, 0.1); c.quadraticCurveTo(0.7, 0.7, 0, 0.95); c.quadraticCurveTo(-0.7, 0.7, -0.8, 0.1); c.lineTo(-0.8, -0.6); c.closePath(); c.fill(); },
+    cross(c) { c.fillRect(-0.28, -0.85, 0.56, 1.7); c.fillRect(-0.85, -0.28, 1.7, 0.56); },
+    plane(c) { c.beginPath(); c.moveTo(0, -0.95); c.lineTo(0.18, -0.2); c.lineTo(0.95, 0.25); c.lineTo(0.95, 0.45); c.lineTo(0.18, 0.25); c.lineTo(0.12, 0.7); c.lineTo(0.4, 0.9); c.lineTo(-0.4, 0.9); c.lineTo(-0.12, 0.7); c.lineTo(-0.18, 0.25); c.lineTo(-0.95, 0.45); c.lineTo(-0.95, 0.25); c.lineTo(-0.18, -0.2); c.closePath(); c.fill(); },
+    boat(c) { c.beginPath(); c.moveTo(-0.9, 0.2); c.lineTo(0.9, 0.2); c.lineTo(0.55, 0.8); c.lineTo(-0.55, 0.8); c.closePath(); c.fill(); c.beginPath(); c.moveTo(0.05, -0.9); c.lineTo(0.05, 0.05); c.lineTo(0.75, 0.05); c.closePath(); c.fill(); c.fillRect(-0.12, -0.9, 0.14, 1.1); },
+    bike(c) { c.beginPath(); c.arc(-0.55, 0.35, 0.36, 0, TAU); c.arc(-0.55, 0.35, 0.18, 0, TAU, true); c.fill(); c.beginPath(); c.arc(0.55, 0.35, 0.36, 0, TAU); c.arc(0.55, 0.35, 0.18, 0, TAU, true); c.fill(); c.beginPath(); c.moveTo(-0.55, 0.3); c.lineTo(-0.1, -0.4); c.lineTo(0.35, -0.4); c.lineTo(0.6, 0.3); c.lineTo(0.42, 0.3); c.lineTo(0.2, -0.2); c.lineTo(-0.05, -0.2); c.lineTo(-0.4, 0.35); c.closePath(); c.fill(); },
+};
+
+export class Maps {
+    constructor(settings) {
+        this.settings = settings;
+        this.mini = $('minimap').getContext('2d');
+        this.big = $('bigmap').getContext('2d');
+        this.mapCanvas = null;
+        this.miniKey = '';
+        this.view = { cx: 0, cz: 0, k: 1 };          // the big map: world point in the middle, zoom (1: the whole island)
+        this.cursor = null;                           // the gamepad's pointer on the big map, in canvas pixels
+        this.off = new Set();                         // kinds switched off in the legend
+        this.state = null;                            // what the big map was last asked to draw
+        this.onPick = null;                           // (x, z, blip or null, onWaypoint) when the map is clicked
+        this.bindBigMap();
+    }
+
+    // ------------------------------------------------------------------ the picture of the island
+    buildMap(plan, content) {
+        const W = 1100, H = Math.round(W * (WORLD.z1 - WORLD.z0) / (WORLD.x1 - WORLD.x0));
+        const c = document.createElement('canvas'); c.width = W; c.height = H;
+        const ctx = c.getContext('2d');
+        const img = ctx.createImageData(W, H);
+        const sx = (WORLD.x1 - WORLD.x0) / W, sz = (WORLD.z1 - WORLD.z0) / H;
+        const dcol = DISTRICTS.map((d) => hexToRgb(d.color));
+        for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+            const x = WORLD.x0 + (i + 0.5) * sx, z = WORLD.z0 + (j + 0.5) * sz;
+            const h = plan.heightRaw(x, z);
+            const k = (j * W + i) * 4;
+            if (h < 0.2) {
+                // the sea: teal in the shallows, night blue far out
+                const deep = Math.min(1, -h / 25);
+                img.data[k] = 22 - 10 * deep; img.data[k + 1] = 126 - 82 * deep; img.data[k + 2] = 150 - 62 * deep;
+            } else {
+                const d = plan.district(x, z);
+                const col = dcol[d] || [120, 140, 90];
+                const shade = 0.85 + Math.min(0.35, h / 400);
+                img.data[k] = col[0] * shade * 0.62 + 46; img.data[k + 1] = col[1] * shade * 0.62 + 40; img.data[k + 2] = col[2] * shade * 0.62 + 52;
+            }
+            img.data[k + 3] = 255;
+        }
+        ctx.putImageData(img, 0, 0);
+        const P = (x, z) => [(x - WORLD.x0) / sx, (z - WORLD.z0) / sz];
+        ctx.fillStyle = 'rgba(16,12,44,0.38)';
+        for (const b of content.boxes) { const [x, y] = P(b.x - b.w / 2, b.z - b.d / 2); ctx.fillRect(x, y, b.w / sx, b.d / sz); }
+        ctx.lineCap = 'round';
+        for (const e of plan.edges) {
+            const A = plan.nodes[e.a], B = plan.nodes[e.b];
+            const cls = ROAD_BY_ID[e.cls];
+            const [x0, y0] = P(A.x, A.z), [x1, y1] = P(B.x, B.z);
+            ctx.strokeStyle = e.cls === 0 ? '#ffe2a6' : '#f3ece6';
+            ctx.lineWidth = Math.max(1.2, cls.width / sx * 0.75);
+            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        }
+        if (content.landmarks.runway) {
+            const r = content.landmarks.runway;
+            const [x0, y0] = P(r.x0, r.z - r.w / 2), [x1, y1] = P(r.x1, r.z + r.w / 2);
+            ctx.fillStyle = '#4a4660'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        }
+        this.mapCanvas = c;
+        this.mapScale = { sx, sz, W, H };
+        this.plan = plan;
+        this.view.cx = (WORLD.x0 + WORLD.x1) / 2; this.view.cz = (WORLD.z0 + WORLD.z1) / 2;
+    }
+
+    toMap(x, z) { return [(x - WORLD.x0) / this.mapScale.sx, (z - WORLD.z0) / this.mapScale.sz]; }
+
+    // The canvases follow the size they are shown at (sharp at 4K, no more pixels than
+    // needed at 720p). Called when the window changes, never while drawing.
+    resize() {
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const cv = $('minimap');
+        const css = cv.clientWidth || 220;
+        const px = Math.max(160, Math.min(520, Math.round(css * dpr)));
+        if (cv.width !== px) { cv.width = px; cv.height = px; this.miniKey = ''; }
+    }
+
+    // ------------------------------------------------------------------ the minimap
+    // route: game.nav (its path from where the player is) or null.
+    drawMinimap(px, pz, heading, blips, zoom = 1, policeCircle, nav, blipVersion = 0) {
+        if (!this.mapCanvas) return;
+        const ctx = this.mini, S = ctx.canvas.width, u = S / 220;
+        const [mx, my] = this.toMap(px, pz);
+        // nothing moved, nothing to draw
+        // (numbers compared one by one: no string is built on a frame)
+        const K = this.mk || (this.mk = [0, 0, 0, 0, 0, 0, 0]);
+        const k0 = Math.round(mx * 3), k1 = Math.round(my * 3), k2 = Math.round(heading * 160), k5 = nav && nav.path.length > 1 ? nav.version * 1000 + nav.index : -1, k6 = policeCircle ? Math.round(policeCircle.r) + 1 : 0;
+        if (this.miniKey && K[0] === k0 && K[1] === k1 && K[2] === k2 && K[3] === zoom && K[4] === blipVersion && K[5] === k5 && K[6] === k6) return;
+        K[0] = k0; K[1] = k1; K[2] = k2; K[3] = zoom; K[4] = blipVersion; K[5] = k5; K[6] = k6;
+        this.miniKey = 'drawn';
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.save();
+        ctx.beginPath(); ctx.arc(S / 2, S / 2, S / 2, 0, 7); ctx.clip();
+        ctx.fillStyle = '#0c3b63'; ctx.fillRect(0, 0, S, S);
+        const scale = 1.6 * zoom * u;    // minimap pixels per map pixel (the map is 4 m a pixel)
+        ctx.translate(S / 2, S / 2);
+        ctx.rotate(-heading);
+        ctx.scale(scale, scale);
+        ctx.drawImage(this.mapCanvas, -mx, -my);
+        // the route: from the player along what is left of it
+        if (nav && nav.path.length > 1) {
+            const pts = nav.path;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            for (let i = nav.index + 1; i < pts.length; i++) { const p = pts[i]; ctx.lineTo((p.x - WORLD.x0) / this.mapScale.sx - mx, (p.z - WORLD.z0) / this.mapScale.sz - my); }
+            ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+            ctx.strokeStyle = 'rgba(11,10,42,0.9)'; ctx.lineWidth = 7 * u / scale; ctx.stroke();
+            ctx.strokeStyle = nav.target && nav.target.objective ? '#ffc23a' : '#ff4fa3'; ctx.lineWidth = 4 * u / scale; ctx.stroke();
+        }
+        if (policeCircle) {
+            const [cx, cy] = this.toMap(policeCircle.x, policeCircle.z);
+            ctx.beginPath(); ctx.arc(cx - mx, cy - my, policeCircle.r / this.mapScale.sx, 0, 7);
+            ctx.fillStyle = 'rgba(60,120,255,0.2)'; ctx.fill(); ctx.strokeStyle = 'rgba(110,170,255,0.85)'; ctx.lineWidth = 2 * u / scale; ctx.stroke();
+        }
+        const maxR = (S / 2 - 9 * u) / scale;
+        for (let i = 0; i < blips.length; i++) {
+            const b = blips[i];
+            let dx = (b.x - WORLD.x0) / this.mapScale.sx - mx, dy = (b.z - WORLD.z0) / this.mapScale.sz - my;
+            const d = Math.hypot(dx, dy);
+            if (d > maxR) { if (!b.edge) continue; dx *= maxR / d; dy *= maxR / d; }
+            const r = (b.size || 4) * u / scale;
+            ctx.beginPath(); ctx.arc(dx, dy, r, 0, 7);
+            ctx.fillStyle = b.color; ctx.fill();
+            ctx.lineWidth = 1.3 * u / scale; ctx.strokeStyle = '#0b0a2a'; ctx.stroke();
+            if (b.nav) { ctx.beginPath(); ctx.arc(dx, dy, r * 0.4, 0, 7); ctx.fillStyle = '#0b0a2a'; ctx.fill(); }
+        }
+        ctx.restore();
+        // the player's arrow (always points up), north on the rim
+        ctx.save();
+        ctx.translate(S / 2, S / 2); ctx.scale(u, u);
+        ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(7, 7.5); ctx.lineTo(0, 3.5); ctx.lineTo(-7, 7.5); ctx.closePath();
+        ctx.fillStyle = '#fff6ee'; ctx.fill(); ctx.strokeStyle = '#0b0a2a'; ctx.lineWidth = 1.6; ctx.stroke();
+        ctx.rotate(-heading);
+        ctx.beginPath(); ctx.arc(0, -98, 9, 0, 7); ctx.fillStyle = '#0b0a2a'; ctx.fill();
+        ctx.fillStyle = '#ffc23a'; ctx.font = '800 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('N', 0, -97.5);
+        ctx.restore();
+    }
+
+    // ------------------------------------------------------------------ the big map
+    // Called when the pause menu opens (and by its own handlers after that).
+    drawBigMap(px, pz, heading, blips, nav) {
+        this.state = { px, pz, heading, blips: blips || [], nav: nav && nav.path ? nav : null };
+        this.sizeBig();
+        this.legend();
+        this.paintBig();
+    }
+    // Open the map on the player, a little closer than the whole island.
+    openOn(px, pz) {
+        this.view.k = 1.8; this.view.cx = px; this.view.cz = pz; this.cursor = null;
+        this.clampView();
+    }
+    sizeBig() {
+        const cv = $('bigmap');
+        const w = cv.clientWidth, h = cv.clientHeight;
+        if (!w || !h) return;
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const W = Math.round(w * dpr), H = Math.round(h * dpr);
+        if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    }
+    // Pixels of the canvas per metre, and the canvas point of a world point.
+    bigScale() {
+        const cv = $('bigmap');
+        return Math.min(cv.width / (WORLD.x1 - WORLD.x0), cv.height / (WORLD.z1 - WORLD.z0)) * this.view.k;
+    }
+    worldToBig(x, z) { const cv = $('bigmap'), s = this.bigScale(); return [cv.width / 2 + (x - this.view.cx) * s, cv.height / 2 + (z - this.view.cz) * s]; }
+    bigToWorld(cxp, cyp) { const cv = $('bigmap'), s = this.bigScale(); return [this.view.cx + (cxp - cv.width / 2) / s, this.view.cz + (cyp - cv.height / 2) / s]; }
+    clampView() {
+        const v = this.view;
+        v.k = Math.max(1, Math.min(10, v.k));
+        const hw = (WORLD.x1 - WORLD.x0) / 2 * (1 - 1 / v.k) + 60, hh = (WORLD.z1 - WORLD.z0) / 2 * (1 - 1 / v.k) + 60;
+        const mx = (WORLD.x0 + WORLD.x1) / 2, mz = (WORLD.z0 + WORLD.z1) / 2;
+        v.cx = Math.max(mx - hw, Math.min(mx + hw, v.cx)); v.cz = Math.max(mz - hh, Math.min(mz + hh, v.cz));
+    }
+    zoomAt(factor, cxp, cyp) {
+        const cv = $('bigmap');
+        if (cxp === undefined) { cxp = cv.width / 2; cyp = cv.height / 2; }
+        const [wx, wz] = this.bigToWorld(cxp, cyp);
+        this.view.k = Math.max(1, Math.min(10, this.view.k * factor));
+        const s = this.bigScale();
+        this.view.cx = wx - (cxp - cv.width / 2) / s; this.view.cz = wz - (cyp - cv.height / 2) / s;
+        this.clampView();
+        this.paintBig();
+    }
+    visible(b) { return !this.off.has(b.cat || 'other'); }
+
+    paintBig() {
+        const st = this.state;
+        if (!st || !this.mapCanvas) return;
+        const cv = $('bigmap'), ctx = this.big, W = cv.width, H = cv.height;
+        const s = this.bigScale(), u = W / 900;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = '#0c2b52'; ctx.fillRect(0, 0, W, H);
+        const [ox, oy] = this.worldToBig(WORLD.x0, WORLD.z0);
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(this.mapCanvas, ox, oy, (WORLD.x1 - WORLD.x0) * s, (WORLD.z1 - WORLD.z0) * s);
+        // close up the picture is coarse (4 m a pixel): the roads are drawn again as lines
+        if (this.view.k >= 2.2 && this.plan) {
+            const [x0, z0] = this.bigToWorld(0, 0), [x1, z1] = this.bigToWorld(W, H);
+            ctx.lineCap = 'round';
+            for (let pass = 0; pass < 2; pass++) {
+                ctx.beginPath();
+                for (const e of this.plan.edges) {
+                    if ((e.cls === 0) !== (pass === 1)) continue;
+                    const A = this.plan.nodes[e.a], B = this.plan.nodes[e.b];
+                    if (Math.max(A.x, B.x) < x0 || Math.min(A.x, B.x) > x1 || Math.max(A.z, B.z) < z0 || Math.min(A.z, B.z) > z1) continue;
+                    ctx.moveTo((A.x - this.view.cx) * s + W / 2, (A.z - this.view.cz) * s + H / 2);
+                    ctx.lineTo((B.x - this.view.cx) * s + W / 2, (B.z - this.view.cz) * s + H / 2);
+                }
+                ctx.strokeStyle = pass ? '#ffe2a6' : '#f3ece6';
+                ctx.lineWidth = Math.max(1.5, (pass ? 13 : 7) * s);
+                ctx.stroke();
+            }
+        }
+        // district names
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `800 ${Math.round(12 * u)}px sans-serif`;
+        for (const d of DISTRICTS) {
+            const [x, y] = this.worldToBig(d.seed[0], d.seed[1]);
+            if (x < -50 || y < -20 || x > W + 50 || y > H + 20) continue;
+            const w = ctx.measureText(d.name.toUpperCase()).width + 14 * u;
+            ctx.fillStyle = 'rgba(11,10,42,0.62)';
+            ctx.beginPath(); rr(ctx, x - w / 2, y - 10 * u, w, 20 * u, 10 * u); ctx.fill();
+            ctx.fillStyle = '#fff6ee'; ctx.fillText(d.name.toUpperCase(), x, y + 0.5 * u);
+        }
+        // the route
+        const nav = st.nav;
+        if (nav && nav.path.length > 1 && this.visible({ cat: nav.target && nav.target.objective ? 'objective' : 'waypoint' })) {
+            ctx.beginPath();
+            const [sx0, sy0] = this.worldToBig(st.px, st.pz);
+            ctx.moveTo(sx0, sy0);
+            for (let i = nav.index + 1; i < nav.path.length; i++) { const [x, y] = this.worldToBig(nav.path[i].x, nav.path[i].z); ctx.lineTo(x, y); }
+            ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+            ctx.strokeStyle = 'rgba(11,10,42,0.9)'; ctx.lineWidth = 7 * u; ctx.stroke();
+            ctx.strokeStyle = nav.target && nav.target.objective ? '#ffc23a' : '#ff4fa3'; ctx.lineWidth = 3.6 * u; ctx.stroke();
+        }
+        // places
+        for (const b of st.blips) {
+            if (!this.visible(b)) continue;
+            const [x, y] = this.worldToBig(b.x, b.z);
+            if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+            this.icon(ctx, x, y, b, u);
+        }
+        // the player: an arrow that points the way they face
+        const [x, y] = this.worldToBig(st.px, st.pz);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(st.heading); ctx.scale(u, u);
+        ctx.beginPath(); ctx.arc(0, 0, 15, 0, 7); ctx.fillStyle = 'rgba(255,246,238,0.22)'; ctx.fill();
+        ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(9, 9); ctx.lineTo(0, 4.5); ctx.lineTo(-9, 9); ctx.closePath();
+        ctx.fillStyle = '#fff6ee'; ctx.fill(); ctx.strokeStyle = '#0b0a2a'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.restore();
+        // the gamepad's pointer
+        if (this.cursor) {
+            const c = this.cursor;
+            ctx.strokeStyle = '#fff6ee'; ctx.lineWidth = 2 * u;
+            ctx.beginPath(); ctx.arc(c.x, c.y, 9 * u, 0, 7); ctx.moveTo(c.x - 16 * u, c.y); ctx.lineTo(c.x - 4 * u, c.y); ctx.moveTo(c.x + 4 * u, c.y); ctx.lineTo(c.x + 16 * u, c.y);
+            ctx.moveTo(c.x, c.y - 16 * u); ctx.lineTo(c.x, c.y - 4 * u); ctx.moveTo(c.x, c.y + 4 * u); ctx.lineTo(c.x, c.y + 16 * u); ctx.stroke();
+        }
+        // scale bar
+        const metres = [50, 100, 200, 500, 1000, 2000].find((m) => m * s > 60 * u) || 2000;
+        ctx.fillStyle = 'rgba(11,10,42,0.6)'; ctx.beginPath(); rr(ctx, W - metres * s - 22 * u, H - 30 * u, metres * s + 14 * u, 22 * u, 6 * u); ctx.fill();
+        ctx.fillStyle = '#fff6ee'; ctx.fillRect(W - metres * s - 15 * u, H - 13 * u, metres * s, 2 * u);
+        ctx.font = `700 ${Math.round(10 * u)}px sans-serif`; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+        ctx.fillText(metres >= 1000 ? `${metres / 1000} km` : `${metres} m`, W - 15 * u, H - 16 * u);
+    }
+
+    icon(ctx, x, y, b, u) {
+        const cat = CATS[b.cat] || CATS.other;
+        const draw = ICONS[b.icon || cat.icon] || ICONS.dot;
+        const big = b.nav || b.cat === 'mycar';
+        const r = (big ? 11 : b.cat === 'card' || b.cat === 'police' || !b.cat ? 6.5 : 9) * u;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 7);
+        ctx.fillStyle = b.color || cat.color; ctx.fill();
+        ctx.lineWidth = 1.6 * u; ctx.strokeStyle = '#0b0a2a'; ctx.stroke();
+        if (r < 7 * u) return;
+        ctx.save(); ctx.translate(x, y); ctx.scale(r * 0.62, r * 0.62);
+        ctx.fillStyle = '#0b0a2a';
+        draw(ctx);
+        ctx.restore();
+    }
+
+    // The legend: one switch per kind of place that is on the map now.
+    legend() {
+        const el = $('maplegend'), st = this.state;
+        const seen = [];
+        for (const b of st.blips) { const k = b.cat || 'other'; if (!seen.includes(k)) seen.push(k); }
+        const order = Object.keys(CATS);
+        seen.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+        const key = seen.join(',') + '|' + [...this.off].join(',');
+        if (key === this.legendKey) return;
+        this.legendKey = key;
+        this.counts = {};
+        for (const b of st.blips) { const k = b.cat || 'other'; this.counts[k] = (this.counts[k] || 0) + 1; }
+        el.innerHTML = seen.map((k) => { const c = CATS[k] || CATS.other; return `<button type="button" data-cat="${k}" class="${this.off.has(k) ? 'off' : ''}" aria-pressed="${!this.off.has(k)}" style="--c:${c.color}"><i></i>${esc(c.name)}</button>`; }).join('');
+    }
+
+    // The place under a point of the canvas (within 13 pixels), or null. The waypoint wins
+    // over a place it was set on.
+    blipAt(cxp, cyp) {
+        const st = this.state;
+        if (!st) return null;
+        const u = $('bigmap').width / 900;
+        let best = null, bd = (13 * u) ** 2;
+        for (const b of st.blips) {
+            if (!this.visible(b)) continue;
+            const [x, y] = this.worldToBig(b.x, b.z);
+            let d = (x - cxp) ** 2 + (y - cyp) ** 2;
+            if (b.cat === 'waypoint') d *= 0.25;          // on top of a place: a click clears it
+            if (d < bd) { bd = d; best = b; }
+        }
+        return best;
+    }
+    pick(cxp, cyp) {
+        const b = this.blipAt(cxp, cyp);
+        const [wx, wz] = this.bigToWorld(cxp, cyp);
+        if (this.onPick) this.onPick(b ? b.x : wx, b ? b.z : wz, b);
+    }
+    info(cxp, cyp) {
+        const el = $('mapinfo'), st = this.state;
+        if (!st) return;
+        const b = this.blipAt(cxp, cyp);
+        let t = '';
+        if (b) t = b.label || (CATS[b.cat] || CATS.other).name;
+        else if (this.plan) { const [wx, wz] = this.bigToWorld(cxp, cyp); const d = this.plan.district(wx, wz); t = DISTRICTS[d] ? DISTRICTS[d].name : ''; }
+        if (st.nav && st.nav.target) t = `${t ? t + ' · ' : ''}${st.nav.target.label}: ${this.fmt ? this.fmt(st.nav.distance) : Math.round(st.nav.distance) + ' m'} by road`;
+        if (el.textContent !== t) el.textContent = t;
+    }
+
+    // ------------------------------------------------------------------ the tooltip
+    // One element in the body (fixed, above every screen), placed next to the pointer and
+    // kept inside the window: to the left of the pointer near the right edge, above it near
+    // the bottom. Written only when its text changes.
+    tipEl() {
+        if (!this.tip) {
+            const d = document.createElement('div');
+            d.id = 'maptip'; d.className = 'maptip hidden'; d.setAttribute('role', 'tooltip');
+            document.body.appendChild(d);
+            this.tip = d; this.tipHtml = '';
+        }
+        return this.tip;
+    }
+    // What the tooltip says about a place: its name and what it is, and what a click does.
+    tipFor(b) {
+        const cat = CATS[b.cat] || CATS.other;
+        const name = b.label || cat.name;
+        const kind = b.kind || cat.kind || '';
+        const st = this.state, nav = st && st.nav;
+        let hint = '';
+        if (b.cat === 'waypoint') hint = nav && nav.target && !nav.target.objective && nav.distance > 0 ? `${this.fmt ? this.fmt(nav.distance) : Math.round(nav.distance) + ' m'} by road · click to clear` : 'Click to clear';
+        else if (st) { const d = Math.hypot(b.x - st.px, b.z - st.pz); hint = `${this.fmt ? this.fmt(d) : Math.round(d) + ' m'} away · click to set a route`; }
+        const same = kind && kind.toLowerCase() === name.toLowerCase();
+        return `<b>${esc(name)}</b>${kind && !same ? `<span class="k"> — ${esc(kind)}</span>` : ''}${hint ? `<small>${esc(hint)}</small>` : ''}`;
+    }
+    showTip(html, clientX, clientY) {
+        const el = this.tipEl();
+        if (html !== this.tipHtml) { el.innerHTML = html; this.tipHtml = html; }
+        el.classList.remove('hidden');
+        const w = el.offsetWidth, h = el.offsetHeight, W = window.innerWidth, H = window.innerHeight, m = 8, gap = 16;
+        let x = clientX + gap, y = clientY + gap;
+        if (x + w > W - m) x = clientX - gap - w;
+        if (y + h > H - m) y = clientY - gap - h;
+        x = Math.max(m, Math.min(W - m - w, x)); y = Math.max(m, Math.min(H - m - h, y));
+        el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    }
+    hideTip() { if (this.tip && !this.tip.classList.contains('hidden')) this.tip.classList.add('hidden'); }
+    // The tooltip for a point of the big map's canvas (the mouse or the gamepad's pointer).
+    tipAt(cxp, cyp) {
+        const cv = $('bigmap');
+        const b = this.blipAt(cxp, cyp);
+        if (!b || !cv.offsetParent) { this.hideTip(); return null; }
+        const r = cv.getBoundingClientRect();
+        this.showTip(this.tipFor(b), r.left + cxp * r.width / cv.width, r.top + cyp * r.height / cv.height);
+        return b;
+    }
+
+    bindBigMap() {
+        const cv = $('bigmap');
+        const at = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+        let down = null;
+        cv.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0) return;
+            const [x, y] = at(e);
+            down = { x, y, cx: this.view.cx, cz: this.view.cz, moved: false };
+            try { cv.setPointerCapture(e.pointerId); } catch (err) { /* not essential */ }
+            this.cursor = null;
+        });
+        cv.addEventListener('pointermove', (e) => {
+            const [x, y] = at(e);
+            if (down) {
+                if (Math.hypot(x - down.x, y - down.y) > 6 * (cv.width / 900)) { down.moved = true; cv.classList.add('drag'); }
+                if (down.moved) {
+                    const s = this.bigScale();
+                    this.view.cx = down.cx - (x - down.x) / s; this.view.cz = down.cz - (y - down.y) / s;
+                    this.clampView();
+                    this.paintBig();
+                }
+                if (down.moved) this.hideTip();
+            } else { this.info(x, y); this.tipAt(x, y); }
+        });
+        cv.addEventListener('pointerleave', () => { if (!this.cursor) this.hideTip(); });
+        cv.addEventListener('blur', () => this.hideTip());
+        const up = (e) => {
+            if (!down) return;
+            const [x, y] = at(e);
+            const moved = down.moved;
+            down = null; cv.classList.remove('drag');
+            if (!moved && e.type === 'pointerup') { this.pick(x, y); this.info(x, y); this.tipAt(x, y); }
+        };
+        cv.addEventListener('pointerup', up);
+        cv.addEventListener('pointercancel', up);
+        cv.addEventListener('wheel', (e) => { e.preventDefault(); const [x, y] = at(e); this.zoomAt(e.deltaY < 0 ? 1.25 : 0.8, x, y); this.tipAt(x, y); }, { passive: false });
+        document.querySelector('.mapzoom').addEventListener('click', (e) => {
+            const b = e.target.closest('button[data-map]');
+            if (!b || !this.state) return;
+            if (b.dataset.map === 'in') this.zoomAt(1.4); else if (b.dataset.map === 'out') this.zoomAt(1 / 1.4);
+            else { this.view.cx = this.state.px; this.view.cz = this.state.pz; this.clampView(); this.paintBig(); }
+        });
+        const legendTip = (e) => {
+            const b = e.target.closest && e.target.closest('button[data-cat]');
+            if (!b) { this.hideTip(); return; }
+            const k = b.dataset.cat, c = CATS[k] || CATS.other, n = (this.counts && this.counts[k]) || 0;
+            const r = b.getBoundingClientRect(), atButton = e.type === 'focusin' || (e.type === 'click' && e.detail === 0);
+            const what = c.kind && c.kind.toLowerCase() !== c.name.toLowerCase() ? `<span class="k"> \u2014 ${esc(c.kind)}</span>` : '';
+            this.showTip(`<b>${esc(c.name)}</b>${what}<small>${n} on the map \u00b7 click to ${this.off.has(k) ? 'show' : 'hide'}</small>`, atButton ? r.left + r.width / 2 : e.clientX, atButton ? r.bottom : e.clientY);
+        };
+        $('maplegend').addEventListener('pointermove', legendTip);
+        $('maplegend').addEventListener('focusin', legendTip);
+        $('maplegend').addEventListener('pointerleave', () => this.hideTip());
+        $('maplegend').addEventListener('focusout', () => this.hideTip());
+        $('maplegend').addEventListener('click', (e) => {
+            const b = e.target.closest('button[data-cat]');
+            if (!b) return;
+            const k = b.dataset.cat;
+            if (this.off.has(k)) this.off.delete(k); else this.off.add(k);
+            b.classList.toggle('off', this.off.has(k)); b.setAttribute('aria-pressed', String(!this.off.has(k)));
+            this.legendKey = '';
+            this.paintBig();
+            legendTip(e);
+        });
+    }
+
+    // Keys and the gamepad on the big map (ui.js calls these while the map has the focus).
+    // dx, dy: -1 to 1; a pointer appears in the middle and moves; at the edge the map moves.
+    movePointer(dx, dy, dt) {
+        const cv = $('bigmap');
+        if (!this.cursor) this.cursor = { x: cv.width / 2, y: cv.height / 2 };
+        const sp = cv.width * 0.55 * dt;
+        const c = this.cursor;
+        c.x += dx * sp; c.y += dy * sp;
+        const m = cv.width * 0.06, s = this.bigScale();
+        if (c.x < m) { this.view.cx -= (m - c.x) / s; c.x = m; } else if (c.x > cv.width - m) { this.view.cx += (c.x - cv.width + m) / s; c.x = cv.width - m; }
+        if (c.y < m) { this.view.cz -= (m - c.y) / s; c.y = m; } else if (c.y > cv.height - m) { this.view.cz += (c.y - cv.height + m) / s; c.y = cv.height - m; }
+        this.clampView();
+        this.paintBig();
+        this.info(c.x, c.y);
+        this.tipAt(c.x, c.y);
+    }
+    pickAtPointer() {
+        const cv = $('bigmap');
+        const c = this.cursor || { x: cv.width / 2, y: cv.height / 2 };
+        this.pick(c.x, c.y); this.info(c.x, c.y);
+        if (this.cursor) this.tipAt(c.x, c.y);
+    }
+}
+
+// A rectangle with round corners added to the current path (Safari 15 has no roundRect).
+export function rr(c, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.arcTo(x + w, y, x + w, y + r, r); c.lineTo(x + w, y + h - r); c.arcTo(x + w, y + h, x + w - r, y + h, r);
+    c.lineTo(x + r, y + h); c.arcTo(x, y + h, x, y + h - r, r); c.lineTo(x, y + r); c.arcTo(x, y, x + r, y, r); c.closePath();
+}
+
+function esc(t) { return String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]); }
+
+function hexToRgb(h) {
+    const v = parseInt(h.slice(1), 16);
+    return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+}

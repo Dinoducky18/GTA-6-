@@ -1,0 +1,325 @@
+// Building facades from real wall materials. The buildings stay the one instanced mesh
+// of world/buildings.js (a box per building with its style, seed and flags); this is
+// its material when the photographic textures are there. Nothing is painted on a
+// canvas: per pixel the shader works out, from the size of the wall,
+//   - the wall itself (brick, plaster, concrete, corrugated metal, timber) with the
+//     texture set its style names, tinted, weathered and stained,
+//   - whole windows fitted to the bays and storeys: an opening set back into the wall
+//     (the reveal is seen at an angle), stone lintel and sill, frame and glazing bars,
+//   - glass that mirrors the sky, with a room behind it (interior mapping: floor,
+//     ceiling, walls, blinds) that is dim by day and lit in the evening,
+//   - shop fronts on the ground floor of busy streets: fascia, awning, pilasters,
+//     stall riser, door, shop window with lit shelves behind,
+//   - roller doors and roof lights on sheds, sliding doors on hangars,
+//   - flat roofs of roofing felt and chippings with a coping round the edge.
+// Materials are chosen by facade style (a surface type), not by where a building is.
+
+import * as THREE from 'three';
+import { FAC, FAC_INFO, FAC_LAYERS, SHOP_H } from '../styles.js';
+import { pbrInject, surfUniforms, surfDefines } from './inject.js';
+import { grayTint } from './roadmat.js';
+
+export function pbrFacadeMaterial(P) {
+    const L = P.surf.L;
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0.0 });
+    mat.userData.uNight = { value: 0 };
+    mat.userData.uLit = { value: 0.5 };
+    const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
+    // type: 0 windows in a wall, 1 curtain wall, 2 shed, 3 hangar, 4 factory windows
+    // flags: 1 stone lintel and sill, 2 colour from the palette, 4 balcony rail, 8 shutters
+    const S = [];
+    const style = (id, o) => { S[id] = o; };
+    const one = new THREE.Vector3(1, 1, 1);
+    style(FAC.GLASS_BLUE, { set: L.metal, type: 1, wall: grayTint(0x9aa4ad), frame: 0xc8d0d8, glass: [0.16, 0.3, 0.46], metal: 0.9 });
+    style(FAC.GLASS_TEAL, { set: L.metal, type: 1, wall: grayTint(0x8fa3a0), frame: 0xb8c4c2, glass: [0.12, 0.36, 0.36], metal: 0.9 });
+    style(FAC.DARK_GOLD, { set: L.metal, type: 1, wall: grayTint(0x3a332a), frame: 0xa07a3c, glass: [0.3, 0.22, 0.12], metal: 0.92 });
+    style(FAC.OFFICE, { set: L.concrete, alt: L.cladding, type: 0, wall: grayTint(0xc4beb2), frame: 0x55595e, win: [1.22, 1.0, 0.85, 0.06], glass: [0.2, 0.27, 0.34], metal: 0.75 });
+    style(FAC.CONCRETE, { set: L.concrete, type: 0, wall: grayTint(0xa8a6a0), frame: 0x3c4046, win: [0.9, 0.72, 1.0, 0.06], glass: [0.2, 0.25, 0.3], metal: 0.65 });
+    style(FAC.BRICK_RED, { set: L.brick, alt: L.brickOld, type: 0, wall: one, frame: 0xf2efe6, win: [0.72, 1.0, 0.8, 0.07], glass: [0.2, 0.25, 0.3], metal: 0.6, flags: 1 });
+    style(FAC.BRICK_BROWN, { set: L.brickBrown, alt: L.brickYellow, type: 0, wall: one, frame: 0xe8e2d2, win: [0.78, 1.05, 0.8, 0.07], glass: [0.2, 0.25, 0.3], metal: 0.6, flags: 1 });
+    style(FAC.STUCCO, { set: L.plaster, alt: L.stucco, type: 0, wall: grayTint(0xe2d4ba), frame: 0xffffff, win: [0.7, 0.88, 0.85, 0.06], glass: [0.2, 0.25, 0.3], metal: 0.55, flags: 2 + 8 });
+    style(FAC.HOTEL, { set: L.stucco, alt: L.plaster, type: 0, wall: grayTint(0xeed6ce), frame: 0xf8f4ee, win: [1.4, 1.2, 0.12, 0.06], glass: [0.16, 0.28, 0.4], metal: 0.7, flags: 4 });
+    style(FAC.METAL_SHED, { set: L.corrugated, type: 2, wall: grayTint(0x7c8a92), frame: 0x5d646a, glass: [0.5, 0.56, 0.54], metal: 0.2 });
+    style(FAC.FACTORY, { set: L.brickOld, alt: L.brickYellow, type: 4, wall: one, frame: 0x34383a, win: [1.75, 1.55, 1.1, 0.07], glass: [0.26, 0.3, 0.3], metal: 0.45, flags: 1 });
+    style(FAC.HOUSE, { set: L.siding, alt: L.brickPainted, type: 0, wall: grayTint(0xece8de), frame: 0xffffff, win: [0.66, 0.74, 0.9, 0.06], glass: [0.2, 0.25, 0.3], metal: 0.55, flags: 2 });
+    style(FAC.MODERN, { set: L.plaster, alt: L.cladding, type: 0, wall: grayTint(0xeaecec), frame: 0x2c3036, win: [1.42, 0.9, 0.7, 0.05], glass: [0.14, 0.22, 0.3], metal: 0.8 });
+    style(FAC.HANGAR, { set: L.corrugated, type: 3, wall: grayTint(0x969ea2), frame: 0x6c757b, glass: [0.3, 0.36, 0.4], metal: 0.5 });
+    style(FAC.WOOD, { set: L.wood, type: 0, wall: grayTint(0x8e6240), frame: 0x4a3222, win: [0.62, 0.6, 1.0, 0.07], glass: [0.2, 0.24, 0.26], metal: 0.5 });
+    const fa = [], fb = [], fc = [], fd = [], fe = [];
+    for (let i = 0; i < FAC_LAYERS; i++) {
+        const s = S[i] || S[FAC.CONCRETE], inf = FAC_INFO[i];
+        fa.push(new THREE.Vector4(s.set, s.type, s.alt ?? s.set, s.flags || 0));
+        fb.push(new THREE.Vector4(...(s.win || [1, 1, 0.8, 0.05])));
+        fc.push(new THREE.Vector4(s.wall.x, s.wall.y, s.wall.z, s.metal));
+        fd.push(new THREE.Vector4(...lin(s.frame), inf.bayW));
+        fe.push(new THREE.Vector4(...s.glass, inf.floorH));
+    }
+    // colours for rendered and weatherboarded houses (as tints of a mid-grey texture)
+    const pal = [0xe2d4ba, 0xd9c2a0, 0xe8dccb, 0xcfd8d2, 0xe6c9b4, 0xd4d9e0, 0xf0e6d0, 0xc9b79c].map((h) => grayTint(h));
+    return pbrInject(mat, {
+        key: 'facade',
+        defines: { ...surfDefines(P), L_ROOF: L.roofing, L_CONC: L.concrete, L_CORR: L.corrugated, L_RUST: L.rust, SHOP_H: SHOP_H.toFixed(2) },
+        uniforms: {
+            ...surfUniforms(P), uFA: { value: fa }, uFB: { value: fb }, uFC: { value: fc }, uFD: { value: fd }, uFE: { value: fe }, uPal: { value: pal },
+            uNight: mat.userData.uNight, uLit: mat.userData.uLit,
+        },
+        vertDecl: /* glsl */`
+            attribute vec4 aBox; attribute float aTint;
+            varying vec3 vFac; flat varying vec4 vBox; flat varying float vTint; varying vec2 vFace; flat varying float vFaceId;`,
+        vertCode: /* glsl */`
+            vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+            vec3 lp = position;
+            float bury = aBox.w;
+            if (normal.y > 0.5) { vFac = vec3(lp.x * sc.x, lp.z * sc.z, 1.0); vFace = sc.xz; vFaceId = 4.0; }
+            else if (abs(normal.x) > 0.5) { vFac = vec3((lp.z * normal.x + 0.5) * sc.z, lp.y * sc.y - bury, 0.0); vFace = vec2(sc.z, sc.y - bury); vFaceId = normal.x > 0.0 ? 1.0 : 3.0; }
+            else { vFac = vec3((-lp.x * normal.z + 0.5) * sc.x, lp.y * sc.y - bury, 0.0); vFace = vec2(sc.x, sc.y - bury); vFaceId = normal.z > 0.0 ? 2.0 : 0.0; }
+            vBox = aBox; vTint = aTint;`,
+        fragDecl: /* glsl */`
+            uniform vec4 uFA[${FAC_LAYERS}]; uniform vec4 uFB[${FAC_LAYERS}]; uniform vec4 uFC[${FAC_LAYERS}]; uniform vec4 uFD[${FAC_LAYERS}]; uniform vec4 uFE[${FAC_LAYERS}];
+            uniform vec3 uPal[8]; uniform float uNight; uniform float uLit;
+            varying vec3 vFac; flat varying vec4 vBox; flat varying float vTint; varying vec2 vFace; flat varying float vFaceId;
+            // integer hash: the same answer for every pixel of a window
+            float hh1(vec3 p) {
+                uvec3 q = uvec3(ivec3(floor(p + 0.5)) + 4096);
+                uint h = q.x * 1597334677u ^ q.y * 3812015801u ^ q.z * 2798796415u;
+                h = (h ^ (h >> 16u)) * 2246822519u;
+                h ^= h >> 13u;
+                return float(h & 0xffffffu) / 16777216.0;
+            }
+            vec3 fCol; float fRough; float fMetal; float fAO; vec3 fEmis; vec3 fNt;
+            // The room behind a pane. o: where the ray enters, metres from the middle of
+            // the room's front; d: its direction (z into the building); box: half width,
+            // half height, depth. shop > 0.5 puts shelves on the back wall.
+            void room(vec3 o, vec3 d, vec3 box, vec3 id, float lit, float shop, vec3 tintG, float glassMetal) {
+                d.xy += vec2(1e-4);
+                d.z = max(d.z, 0.06);
+                vec3 tb = (vec3(sign(d.x) * box.x, sign(d.y) * box.y, box.z) - o) / d;
+                float t = min(tb.x, min(tb.y, tb.z));
+                vec3 hp = o + d * t;
+                float h = hh1(id);
+                vec3 wallC = mix(vec3(0.75, 0.7, 0.62), vec3(0.6, 0.66, 0.7), fract(h * 7.7));
+                vec3 rc;
+                float bright = 1.0;
+                if (t == tb.z) {
+                    rc = wallC * 0.9;
+                    if (shop > 0.5) {
+                        // shelves of goods
+                        vec2 g = vec2(hp.x / 0.55, (hp.y + box.y) / 0.42);
+                        float hs = hh1(vec3(floor(g), id.x + 3.0));
+                        rc = mix(vec3(0.25 + 0.5 * hs, 0.18 + 0.5 * fract(hs * 5.3), 0.15 + 0.45 * fract(hs * 11.1)) * (0.5 + 0.5 * fract(g.y)), vec3(0.08), step(0.88, fract(g.y)) + step(hp.y, -box.y + 0.3));
+                    } else {
+                        // a door or a picture
+                        float dx = hp.x - (h - 0.5) * box.x;
+                        rc = mix(rc, vec3(0.32, 0.22, 0.15), step(abs(dx), 0.45) * step(hp.y, -box.y + 2.05) * step(0.3, fract(h * 3.1)));
+                    }
+                } else if (t == tb.y) {
+                    if (d.y > 0.0) { rc = vec3(0.86); bright = 1.25; }
+                    else rc = mix(vec3(0.34, 0.26, 0.2), vec3(0.3, 0.32, 0.36), step(0.5, fract(h * 9.3)));
+                } else rc = wallC * 0.8;
+                // a shop is fitted out darker than a flat, and seen from close by
+                if (shop > 0.5) rc *= 0.45;
+                float depthK = 1.0 - 0.75 * hp.z / box.z;
+                vec3 lamp = mix(vec3(1.0, 0.72, 0.42), vec3(0.78, 0.86, 1.0), step(0.75, fract(h * 13.7)));
+                if (shop > 0.5) lamp = vec3(1.0, 0.86, 0.66);
+                float b = (0.35 + 0.65 * fract(h * 7.31)) * bright * depthK;
+                // blinds or curtains across part of some windows
+                float blind = step(0.55, fract(h * 5.13)) * (1.0 - shop);
+                float cover = blind * step(1.0 - 0.9 * fract(h * 3.7), (o.y + box.y) / (2.0 * box.y));
+                vec3 seen = mix(rc, vec3(0.8, 0.78, 0.72), cover);
+                float day = 1.0 - uNight;
+                fEmis = seen * (lamp * lit * uNight * b * mix(1.5, 1.0, cover) * (1.0 - 0.45 * shop) + day * (0.03 + 0.07 * depthK) * (1.0 - glassMetal * 0.7) + day * cover * 0.1);
+                fCol = tintG * 0.35;
+                fRough = 0.07; fMetal = glassMetal; fAO = 1.0;
+                // no two panes are quite flat or quite parallel
+                fNt = vec3((hh1(id + 11.0) - 0.5) * 0.035, (hh1(id + 23.0) - 0.5) * 0.035, 1.0);
+            }`,
+        fragCode: /* glsl */`
+            int st = int(vBox.x + 0.5);
+            float seed = vBox.y;
+            float flags = vBox.z;
+            bool shop = mod(flags, 2.0) > 0.5;
+            float industrial = step(1.5, mod(flags, 4.0));
+            vec4 fa = uFA[st], fb = uFB[st], fc = uFC[st], fd = uFD[st], fe = uFE[st];
+            vec3 N = normalize(vNW);
+            vec4 slow = texture2D(uPN, vPW.xz / 97.0 + vPW.y / 61.0);
+            if (vFac.z > 0.5) {
+                // ---------------------------------------------------------- roof
+                int rl = fa.y > 1.5 && fa.y < 3.5 ? L_CORR : L_ROOF;
+                float rt = uSI[rl].x;
+                vec2 ruv = (vFac.xy + seed * 31.0) / rt;
+                Surf r = surf(rl, ruv, dFdx(vFac.xy) / rt, dFdy(vFac.xy) / rt);
+                vec3 rc = r.c * (rl == L_CORR ? fc.rgb * 0.85 : vec3(0.8 + 0.5 * fract(seed * 5.7)));
+                vec2 edge = vFace * 0.5 - abs(vFac.xy);
+                float e = min(edge.x, edge.y);
+                // coping round the edge, dirt gathered against it, stains where water stands
+                rc *= 0.55 + 0.45 * smoothstep(0.3, 2.2, e);
+                rc *= 1.0 - 0.3 * smoothstep(0.5, 0.8, texture2D(uPN, vFac.xy / 23.0 + seed).r);
+                rc = mix(rc, vec3(0.5, 0.49, 0.46) * (0.8 + 0.4 * r.ao), step(e, 0.32));
+                diffuseColor.rgb *= rc;
+                pbrRough = r.r; pbrAO = mix(1.0, r.ao, 0.7) * (0.75 + 0.25 * smoothstep(0.3, 1.5, e));
+                pbrN = surfWorld(r.n, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0), N, 1.0);
+                pbrMetal = rl == L_CORR ? 0.35 : 0.0;
+            } else {
+                // ---------------------------------------------------------- wall
+                vec3 T = abs(N.x) > 0.5 ? vec3(0.0, 0.0, sign(N.x)) : vec3(-sign(N.z), 0.0, 0.0);
+                vec3 U = vec3(0.0, 1.0, 0.0);
+                vec3 V = normalize(vPW - cameraPosition);
+                vec3 vd = vec3(dot(V, T), V.y, max(0.05, -dot(V, N)));
+                float W = max(vFace.x, 0.5), Hh = max(vFace.y, 0.5), x = vFac.x, y = vFac.y;
+                // two wall materials per style: which one is the building's own choice
+                int wl = int((fract(seed * 5.31) > 0.5 ? fa.z : fa.x) + 0.5);
+                float tile = uSI[wl].x;
+                vec2 fxy = vec2(x, -y);
+                Surf s = surf(wl, (fxy + vec2(seed * 37.0, seed * 11.0)) / tile, dFdx(fxy) / tile, dFdy(fxy) / tile);
+                vec3 tint = fc.rgb;
+                if (mod(floor(fa.w / 2.0), 2.0) > 0.5) tint = uPal[int(fract(seed * 13.37) * 7.99)];
+                tint *= vec3(vTint, vTint * 0.985 + 0.015, vTint * 0.97 + 0.03);
+                // fine grain that no stored texture is sharp enough for
+                float fine = texture2D(uPN, fxy / 0.37).b + texture2D(uPN, fxy.yx / 1.9 + 0.3).a;
+                s.c *= 0.88 + 0.12 * fine;
+                fCol = s.c * tint; fRough = s.r; fMetal = fa.y > 1.5 && fa.y < 3.5 ? 0.4 : 0.0; fAO = s.ao; fEmis = vec3(0.0); fNt = s.n;
+                // weather: streaks running down, a darker foot, lighter where rain washes the top
+                float streak = texture2D(uPN, vec2(x * 0.31 + seed * 7.0, y * 0.017)).g;
+                float grime = smoothstep(0.52, 0.85, streak) * (0.25 + 0.2 * industrial);
+                fCol *= 1.0 - grime;
+                fCol *= 0.9 + 0.2 * slow.a;
+                fCol *= mix(0.6, 1.0, smoothstep(-0.2, 1.6 + slow.r, y));
+                if (industrial > 0.5 && fa.y > 1.5) {
+                    // rust creeping up corrugated sheets
+                    float rk = smoothstep(0.45, 0.75, texture2D(uPN, vec2(x, y) / 9.0 + seed).r + (1.0 - smoothstep(0.0, 3.0, y)) * 0.35) * 0.8;
+                    vec3 rust = surfCol(L_RUST, fxy / 2.0, dFdx(fxy) / 2.0, dFdy(fxy) / 2.0);
+                    fCol = mix(fCol, rust * 0.9, rk); fRough = mix(fRough, 0.9, rk); fMetal *= 1.0 - rk;
+                }
+                float y0 = shop ? SHOP_H : 0.0;
+                if (shop && y < SHOP_H) {
+                    // ------------------------------------------------------ shop front
+                    float nS = max(1.0, floor(W / 9.0 + 0.5));
+                    float bw = W / nS, bay = floor(x / bw), sx = x - bay * bw;
+                    vec3 sid = vec3(bay, -7.0, floor(seed * 9973.0) + vFaceId * 17.0);
+                    float h = hh1(sid);
+                    vec3 trim = mix(mix(vec3(0.03, 0.08, 0.2), vec3(0.3, 0.03, 0.03), step(0.25, h)), mix(vec3(0.05, 0.16, 0.08), vec3(0.02), step(0.75, h)), step(0.5, h));
+                    if (fract(h * 17.0) > 0.8) trim = vec3(0.7, 0.66, 0.58);
+                    float pil = 0.28;
+                    if (sx > pil && sx < bw - pil) {
+                        if (y > 3.45) { fCol = trim; fRough = 0.45; fAO = 0.9 + 0.1 * step(y, 4.5); fNt = vec3(0.0, 0.0, 1.0); }
+                        else if (y < 0.42) { fCol = vec3(0.045, 0.045, 0.05) + 0.03 * s.c; fRough = 0.35; fNt = vec3(0.0, 0.0, 1.0); }
+                        else {
+                            float awn = step(0.45, fract(h * 29.0));
+                            if (awn > 0.5 && y > 2.95) {
+                                // a striped awning
+                                vec3 a1 = mix(vec3(0.55, 0.06, 0.05), vec3(0.06, 0.25, 0.12), step(0.5, fract(h * 41.0)));
+                                fCol = mix(a1, vec3(0.85, 0.82, 0.74), step(0.5, fract(sx / 0.7))) * (0.75 + 0.5 * (y - 2.95));
+                                fRough = 0.85; fNt = vec3(0.0, -0.5, 0.86);
+                            } else {
+                                float door = pil + 0.4 + fract(h * 3.3) * (bw - 2.0 * pil - 2.1);
+                                float inDoor = step(door, sx) * step(sx, door + 1.1) * step(y, 2.5);
+                                // frames: round the window, round the door, mullions every two metres or so
+                                float nM = max(1.0, floor((bw - 2.0 * pil) / 2.1));
+                                float mx = fract((sx - pil) / ((bw - 2.0 * pil) / nM));
+                                float mull = step(mx * (bw - 2.0 * pil) / nM, 0.05) + step((1.0 - mx) * (bw - 2.0 * pil) / nM, 0.05);
+                                float dfr = inDoor * (step(sx - door, 0.06) + step(door + 1.1 - sx, 0.06) + step(2.44, y));
+                                float top = step(3.39, y) + step(y, 0.48);
+                                float handle = inDoor * step(abs(sx - door - 0.92), 0.02) * step(abs(y - 1.1), 0.18);
+                                if (mull * (1.0 - inDoor) + dfr + top + handle > 0.5) { fCol = mix(trim * 0.6 + 0.02, vec3(0.6), handle); fRough = 0.4; fMetal = 0.5 * handle; fNt = vec3(0.0, 0.0, 1.0); }
+                                else {
+                                    vec3 o = vec3(sx - bw * 0.5, y - SHOP_H * 0.5, 0.0);
+                                    room(o, vd, vec3(bw * 0.5, SHOP_H * 0.5, 6.0), sid, step(h * 0.999, 0.72), 1.0, vec3(0.2, 0.25, 0.28), 0.3);
+                                    // at street level a window mirrors the other side of the street, not the sky
+                                    fAO = 0.18; fEmis *= 1.0 + 2.5 * (1.0 - uNight);
+                                }
+                            }
+                        }
+                    } else { fCol *= 0.9; }
+                } else if (fa.y < 1.5 || fa.y > 3.5) {
+                    // ------------------------------------------------------ windows
+                    float hgt = max(Hh - y0, 0.5);
+                    float nb = max(1.0, floor(W / fd.w + 0.5)), nf = max(1.0, floor(hgt / fe.w + 0.5));
+                    vec2 cs = vec2(W / nb, hgt / nf);
+                    vec2 cc = vec2(x, y - y0) / cs;
+                    vec2 id = floor(cc);
+                    vec2 pm = (fract(cc) - vec2(0.5, 0.0)) * cs;      // metres from the middle of the cell's foot
+                    bool curtain = fa.y > 0.5 && fa.y < 1.5;
+                    float bottom = curtain ? 0.95 : fb.z, fw = fb.w;
+                    float hw = curtain ? cs.x * 0.5 - 0.035 : min(fb.x, cs.x * 0.5 - 0.3);
+                    float hh = curtain ? (cs.y - bottom - 0.05) * 0.5 : min(fb.y, (cs.y - bottom - 0.35) * 0.5);
+                    float rec = curtain ? 0.04 : 0.16;
+                    vec2 q = pm - vec2(0.0, bottom + hh);
+                    vec2 dq = abs(q) - vec2(hw, hh);
+                    vec3 wid = vec3(id, floor(seed * 9973.0) + vFaceId * 17.0);
+                    float wh = hh1(wid);
+                    float lintel = mod(fa.w, 2.0);
+                    if (max(dq.x, dq.y) < 0.0) {
+                        vec2 q2 = q + vd.xy / vd.z * rec;
+                        vec2 e2 = vec2(hw, hh) - abs(q2);
+                        if (min(e2.x, e2.y) < 0.0) {
+                            // the reveal: the side of the opening, in shade
+                            fCol *= e2.y < 0.0 && q2.y < 0.0 ? 1.15 : 0.5;
+                            fAO *= 0.75;
+                        } else {
+                            float bars;
+                            if (fa.y > 3.5) { vec2 g = abs(fract(q2 / vec2(0.58, 0.62) + 0.5) - 0.5) * vec2(0.58, 0.62); bars = step(min(g.x, g.y), 0.022); }
+                            else if (curtain) bars = 0.0;
+                            else bars = step(abs(q2.x), fw * 0.35) * step(0.8, hw) + step(abs(q2.y - hh * 0.3), fw * 0.35) * step(hh, 1.15) * step(0.75, hh);
+                            if (min(e2.x, e2.y) < fw || bars > 0.5) {
+                                fCol = fd.rgb * (0.75 + 0.25 * smoothstep(0.0, fw, min(e2.x, e2.y))); fRough = 0.45; fMetal = curtain ? 0.7 : 0.0; fAO = 0.9; fNt = vec3(0.0, 0.0, 1.0);
+                            } else {
+                                float share = uLit * (1.0 - 0.75 * industrial);
+                                vec3 o = vec3(q2.x, q2.y + bottom + hh - cs.y * 0.5, 0.0);
+                                room(o, vd, vec3(cs.x * 0.5, cs.y * 0.5, 4.2), wid, step(wh, share), 0.0, fe.rgb, fc.a);
+                                // low windows mirror the street, high ones the sky
+                                fAO = mix(0.35, 1.0, smoothstep(4.0, 16.0, y));
+                                // the lintel's shadow on the glass
+                                fEmis *= 0.6 + 0.4 * smoothstep(0.0, 0.25, e2.y + (q2.y < 0.0 ? 1.0 : 0.0));
+                                // a balcony rail in front of tall windows
+                                if (mod(floor(fa.w / 4.0), 2.0) > 0.5 && q.y < -hh + 1.05) {
+                                    float bar = step(abs(fract(q.x / 0.13) - 0.5), 0.12) + step(abs(q.y + hh - 1.02), 0.03);
+                                    if (bar > 0.5) { fCol = vec3(0.03, 0.035, 0.04); fEmis *= 0.1; fRough = 0.5; fMetal = 0.6; }
+                                }
+                            }
+                        }
+                    } else if (curtain) {
+                        // spandrel panel between the floors, a cap over every mullion
+                        fCol = mix(fe.rgb * 0.22, fd.rgb, step(cs.x * 0.5 - 0.035, abs(pm.x)) + step(pm.y, 0.04));
+                        fRough = 0.25; fMetal = 0.75; fNt = vec3(0.0, 0.0, 1.0); fAO = 1.0;
+                    } else {
+                        // stone over and under the opening, the shade and the dirt beneath the sill
+                        float inX = step(abs(q.x), hw + 0.12);
+                        if (lintel > 0.5 && inX > 0.5 && q.y > hh && q.y < hh + 0.24) { fCol = vec3(0.62, 0.59, 0.52) * (0.7 + 0.5 * s.ao); fRough = 0.8; fNt = vec3(0.0, 0.0, 1.0); }
+                        else if (inX > 0.5 && q.y < -hh && q.y > -hh - 0.11) { fCol = mix(fd.rgb, vec3(0.66, 0.63, 0.56), lintel) * (0.8 + 0.3 * s.ao); fRough = 0.75; fNt = vec3(0.0, 0.25, 0.97); }
+                        else if (inX > 0.5 && q.y < -hh - 0.11) fCol *= 1.0 - 0.38 * smoothstep(0.75, 0.0, -hh - 0.11 - q.y) * (0.5 + 0.5 * smoothstep(0.3, 0.7, streak));
+                        // shutters either side
+                        if (mod(floor(fa.w / 8.0), 2.0) > 0.5 && fract(seed * 3.9 + id.x * 0.37) > 0.35 && abs(q.y) < hh + 0.03 && dq.x > 0.02 && dq.x < hw * 0.62) {
+                            vec3 sc2 = mix(mix(vec3(0.05, 0.14, 0.08), vec3(0.04, 0.1, 0.2), step(0.33, fract(seed * 7.7))), vec3(0.2, 0.07, 0.04), step(0.66, fract(seed * 7.7)));
+                            fCol = sc2 * (0.7 + 0.3 * step(0.4, fract(q.y / 0.09))); fRough = 0.6; fNt = vec3(0.0, 0.3, 0.95);
+                        }
+                        // a course of stone at every floor of brick fronts
+                        if (lintel > 0.5 && pm.y < 0.16 && id.y > 0.5) fCol = mix(fCol, vec3(0.6, 0.57, 0.5) * (0.7 + 0.5 * s.ao), 0.85);
+                    }
+                } else if (fa.y < 2.5) {
+                    // ------------------------------------------------------ shed: roller doors, a band of roof light
+                    float nb = max(1.0, floor(W / 8.0 + 0.5)), cw = W / nb;
+                    float bay = floor(x / cw), px = x - (bay + 0.5) * cw;
+                    float h = hh1(vec3(bay, 3.0, floor(seed * 9973.0) + vFaceId * 17.0));
+                    if (h < 0.6 && Hh > 4.6 && abs(px) < 1.9 && y < 3.9) {
+                        if (abs(px) > 1.72 || y > 3.72) { fCol = vec3(0.75, 0.5, 0.05) * (0.5 + 0.5 * step(0.5, fract((y + px) / 0.6))); fRough = 0.6; fMetal = 0.0; }
+                        else { fCol = fd.rgb * mix(vec3(1.0), vec3(0.5, 0.7, 1.0), step(0.5, fract(h * 9.0))) * (0.8 + 0.2 * step(0.35, fract(y / 0.11))) * (1.0 - 0.3 * grime); fRough = 0.5; fMetal = 0.5; fNt = vec3(0.0, 0.35 * (step(0.35, fract(y / 0.11)) - 0.5), 0.95); }
+                    } else if (Hh > 5.5 && y > Hh - 1.75 && y < Hh - 1.0) {
+                        fCol = fe.rgb * 0.8; fRough = 0.3; fMetal = 0.0; fEmis = vec3(1.0, 0.9, 0.7) * uNight * 0.35 * step(h, 0.4 + uLit);
+                    }
+                } else {
+                    // ------------------------------------------------------ hangar: sliding doors, a row of small panes
+                    if (y < Hh * 0.72 && abs(x - W * 0.5) < W * 0.42) {
+                        float leaf = fract(x / 4.2);
+                        fCol = fd.rgb * (0.85 + 0.2 * slow.g) * (1.0 - 0.5 * step(leaf, 0.02)) * (1.0 - 0.25 * grime); fRough = 0.55; fMetal = 0.5;
+                        fCol = mix(fCol, vec3(0.7, 0.55, 0.08), step(y, 0.35));
+                    } else if (y > Hh * 0.78 && y < Hh * 0.9) {
+                        float pane = fract(x / 1.6);
+                        if (pane > 0.08 && pane < 0.92) { fCol = fe.rgb * 0.3; fRough = 0.08; fMetal = 0.6; fNt = vec3(0.0, 0.0, 1.0); fEmis = vec3(1.0, 0.9, 0.7) * uNight * 0.3 * step(hh1(vec3(floor(x / 1.6), 5.0, floor(seed * 99.0))), uLit); }
+                    }
+                }
+                diffuseColor.rgb *= fCol;
+                pbrRough = fRough; pbrMetal = fMetal; pbrAO = mix(1.0, fAO, 0.8) * mix(0.72, 1.0, smoothstep(0.0, 1.2, y)); pbrEmis = fEmis;
+                pbrN = surfWorld(fNt, T, U, N, 1.0);
+            }`,
+    });
+}

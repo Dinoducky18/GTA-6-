@@ -1,0 +1,131 @@
+// Car bodies grown ahead of need, off the main thread. Growing a full-detail body takes
+// some tens of milliseconds: done in the frame in which a car first comes near, that is
+// a stutter. So bodies are asked for (want) as soon as it is known that a model may be
+// needed, grown in a Web Worker, and handed back as ready buffers; until one arrives the
+// car is drawn at the next lower level of detail.
+//
+// The worker is made from this page's own script: the build (web/build.mjs) keeps every
+// module as a function in window.__NH_MODS, and the text of the few modules the worker
+// needs (three.js, the body generator) is joined into a Blob. Nothing is downloaded.
+// Where there is no Worker (or it cannot be made), bodies are grown on the main thread a
+// little at a time by tick(), as before.
+
+import { buildBody, wholeBody, isBuilt, hasWhole, adoptBody } from './carbody.js';
+import { unpackModel } from './carpack.js';
+import './carworker.js';
+
+const ENTRY = 'vehicles/carworker.js';
+
+function workerSource() {
+    const mods = typeof window !== 'undefined' ? window.__NH_MODS : null;
+    if (!mods || !mods.f || !mods.f[ENTRY]) return null;
+    // the entry and everything it imports, in the order the page loaded them
+    const need = new Set();
+    const visit = (id) => { if (need.has(id)) return; need.add(id); for (const d of mods.deps[id] || []) visit(d); };
+    visit(ENTRY);
+    let src = '"use strict";\nself.__NH_CAR_WORKER = true;\nconst __m = Object.create(null);\n';
+    for (const id of ['three', ...mods.order]) if (need.has(id)) src += `__m[${JSON.stringify(id)}] = (${mods.f[id].toString()})();\n`;
+    return src;
+}
+
+class Prebuild {
+    constructor() {
+        this.queue = [];             // { id, lod, whole, key }
+        this.pending = new Set();
+        this.worker = null; this.busy = false; this.tried = false; this.ready = false;
+        this.done = 0; this.failed = 0; this.workerMs = 0; this.syncBuilds = 0; this.syncMs = 0;
+        this.waiters = [];
+        this.useWorker = true;
+    }
+
+    start() {
+        if (this.tried) return;
+        this.tried = true;
+        if (!this.useWorker || typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined') return;
+        try {
+            const src = workerSource();
+            if (!src) return;
+            this.url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+            const w = new Worker(this.url);
+            w.onmessage = (e) => this.onMessage(e.data);
+            w.onerror = (e) => { if (e && e.preventDefault) e.preventDefault(); this.fail('worker error: ' + (e && e.message)); };
+            this.worker = w;
+        } catch (e) { this.fail(String(e)); }
+    }
+    fail(why) {
+        // back to growing them on the main thread
+        if (this.worker) { try { this.worker.terminate(); } catch (e) { /* gone already */ } }
+        this.worker = null; this.busy = false; this.ready = false; this.why = why;
+        if (this.inFlight) { this.queue.unshift(this.inFlight); this.inFlight = null; }
+    }
+    onMessage(msg) {
+        if (msg.ready) { this.ready = true; this.pump(); return; }
+        const job = this.inFlight;
+        this.inFlight = null; this.busy = false;
+        if (job) this.pending.delete(job.key);
+        if (msg.ok) {
+            const { model, whole } = unpackModel(msg.data);
+            adoptBody(msg.id, msg.lod, model, whole);
+            this.done++; this.workerMs += msg.ms;
+        } else { this.failed++; this.lastError = msg.error; }
+        this.pump();
+        this.wake();
+    }
+    wake() { if (!this.queue.length && !this.busy) { for (const r of this.waiters) r(); this.waiters = []; } }
+
+    // Ask for a body. lod 0 full (with `whole`: also its one-mesh form for instancing), 1 mid, 2 far.
+    // urgent puts it at the head of the queue. Returns true if it is there already.
+    want(id, lod, { whole = false, urgent = false } = {}) {
+        if (whole ? hasWhole(id, lod) && isBuilt(id, lod) : isBuilt(id, lod)) return true;
+        const key = id + ':' + lod;
+        if (this.pending.has(key)) {
+            if (urgent) { const i = this.queue.findIndex((j) => j.key === key); if (i > 0) this.queue.unshift(this.queue.splice(i, 1)[0]); }
+            return false;
+        }
+        this.pending.add(key);
+        const job = { id, lod, whole: whole || lod === 0, key };
+        if (urgent) this.queue.unshift(job); else this.queue.push(job);
+        this.start();
+        this.pump();
+        return false;
+    }
+    pump() {
+        if (!this.worker || !this.ready || this.busy || !this.queue.length) return;
+        const job = this.queue.shift();
+        if (isBuilt(job.id, job.lod) && (!job.whole || hasWhole(job.id, job.lod))) { this.pending.delete(job.key); this.pump(); return; }
+        this.busy = true; this.inFlight = job;
+        this.worker.postMessage({ id: job.id, lod: job.lod, whole: job.whole });
+    }
+    // Without a worker: grow what is asked for on the main thread, at most `ms` of it a call (the small ones
+    // first; a full body only when `full` allows it, since one takes longer than a frame).
+    tick(ms = 4, full = true) {
+        if (this.worker || !this.queue.length) { if (!this.worker) this.wake(); return; }
+        const t0 = performance.now();
+        while (this.queue.length && performance.now() - t0 < ms) {
+            let i = this.queue.findIndex((j) => j.lod > 0);
+            if (i < 0) { if (!full) break; i = 0; }
+            const job = this.queue.splice(i, 1)[0];
+            this.pending.delete(job.key);
+            const t1 = performance.now();
+            buildBody(job.id, job.lod);
+            if (job.whole) wholeBody(job.id, job.lod);
+            this.syncBuilds++; this.syncMs += performance.now() - t1;
+            if (job.lod === 0) break;
+        }
+        this.wake();
+    }
+    // resolves when everything asked for so far has arrived
+    idle() {
+        if (!this.queue.length && !this.busy) return Promise.resolve();
+        return new Promise((resolve) => this.waiters.push(resolve));
+    }
+    // resolves when no far body is still waiting to be grown
+    idleFar() {
+        const left = () => this.queue.some((j) => j.lod === 2) || (this.inFlight && this.inFlight.lod === 2);
+        if (!left()) return Promise.resolve();
+        return new Promise((resolve) => { const t = setInterval(() => { if (!this.worker) this.tick(8, false); if (!left()) { clearInterval(t); resolve(); } }, 30); });
+    }
+    get waiting() { return this.queue.length + (this.busy ? 1 : 0); }
+}
+
+export const prebuild = new Prebuild();

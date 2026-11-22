@@ -1,0 +1,103 @@
+// One way of putting photographic materials into three.js's standard material. A material
+// made here computes, per pixel and in its own GLSL, the colour and these globals:
+//   pbrN      the surface normal in world space (after the normal map)
+//   pbrRough  roughness      pbrMetal  metalness      pbrAO  ambient occlusion
+//   pbrEmis   light given off (lit windows)
+// and the standard lighting, shadows, fog, reflections and tone mapping carry on from
+// there. The vertex stage provides vPW (world position) and vNW (world normal).
+//
+// surf(layer, uv, dx, dy) reads one texture set from the shared arrays: colour, the
+// tangent-space normal, roughness and occlusion (derived from the colour on devices
+// that load no such maps).
+
+export const SURF_GLSL = /* glsl */`
+    uniform highp sampler2DArray uSCol; uniform highp sampler2DArray uSHero;
+    #ifdef PBR_NOR
+        uniform highp sampler2DArray uSNor; uniform highp sampler2DArray uSAr;
+    #endif
+    uniform vec4 uSI[NSETS];
+    uniform sampler2D uPN;
+    struct Surf { vec3 c; vec3 n; float r; float ao; };
+    float lum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
+    // the colour of a set: the first NHERO sets live in their own, larger array
+    vec3 surfCol(int layer, vec2 uv, vec2 dx, vec2 dy) {
+        if (layer < NHERO) return textureGrad(uSHero, vec3(uv, float(layer)), dx, dy).rgb;
+        return textureGrad(uSCol, vec3(uv, float(layer - NHERO)), dx, dy).rgb;
+    }
+    Surf surf(int layer, vec2 uv, vec2 dx, vec2 dy) {
+        Surf s;
+        s.c = surfCol(layer, uv, dx, dy);
+        #ifdef PBR_NOR
+            vec3 at = vec3(uv, float(layer));
+            vec2 xy = textureGrad(uSNor, at, dx, dy).rg * 2.0 - 1.0;
+            s.n = vec3(xy, sqrt(max(0.05, 1.0 - dot(xy, xy))));
+            vec2 ar = textureGrad(uSAr, at, dx, dy).rg;
+            s.ao = ar.r; s.r = ar.g;
+        #else
+            // no maps on weak devices: crevices are darker than the set's average, and rougher
+            vec4 si = uSI[layer];
+            float rel = lum(s.c) / max(si.z, 0.02);
+            s.ao = 0.4 + 0.6 * smoothstep(0.2, 0.85, rel);
+            s.r = clamp(si.y + (1.0 - rel) * 0.3, 0.12, 1.0);
+            s.n = vec3(0.0, 0.0, 1.0);
+        #endif
+        return s;
+    }
+    Surf surfMix(Surf a, Surf b, float t) {
+        Surf s; s.c = mix(a.c, b.c, t); s.n = mix(a.n, b.n, t); s.r = mix(a.r, b.r, t); s.ao = mix(a.ao, b.ao, t);
+        return s;
+    }
+    // a tangent-space normal on a surface with u along T, image-up along U
+    vec3 surfWorld(vec3 n, vec3 T, vec3 U, vec3 N, float k) { return normalize(n.x * k * T + n.y * k * U + n.z * N); }
+`;
+
+let serial = 0;
+
+// The uniforms every material that calls surf() needs.
+export function surfUniforms(P) {
+    return { uSCol: { value: P.surf.col }, uSHero: { value: P.surf.hero }, uSNor: { value: P.surf.nor }, uSAr: { value: P.surf.ar }, uSI: { value: P.surf.info }, uPN: { value: P.noise } };
+}
+export function surfDefines(P) { return { NSETS: P.surf.info.length, NHERO: P.surf.heroCount, PBR_NOR: !!P.surf.nor }; }
+
+// opts: { key, uniforms, defines, vertDecl, vertCode, fragDecl, fragCode, patch }
+export function pbrInject(mat, opts) {
+    const key = `nh-pbr-${opts.key || serial++}-${JSON.stringify(opts.defines || {})}`;
+    mat.userData.pbr = opts.uniforms || {};
+    const defs = Object.entries(opts.defines || {}).filter(([, v]) => v !== false && v !== undefined).map(([k, v]) => `#define ${k} ${v === true ? '' : v}`).join('\n');
+    mat.customProgramCacheKey = () => key;
+    mat.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, opts.uniforms || {});
+        sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', `#include <common>\n${defs}\nvarying vec3 vPW; varying vec3 vNW;\n${opts.vertDecl || ''}`)
+            .replace('#include <project_vertex>', `#include <project_vertex>
+                {
+                    vec4 pw = vec4(transformed, 1.0);
+                    vec3 nw = objectNormal;
+                    #ifdef USE_INSTANCING
+                        pw = instanceMatrix * pw;
+                        mat3 im = mat3(instanceMatrix);
+                        nw = im * (nw / vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2])));
+                    #endif
+                    vPW = (modelMatrix * pw).xyz;
+                    vNW = normalize(mat3(modelMatrix) * nw);
+                    ${opts.vertCode || ''}
+                }`);
+        sh.fragmentShader = sh.fragmentShader
+            .replace('#include <common>', `#include <common>\n${defs}\nvarying vec3 vPW; varying vec3 vNW;
+                vec3 pbrN; float pbrRough; float pbrMetal; float pbrAO; vec3 pbrEmis;
+                ${SURF_GLSL}\n${opts.fragDecl || ''}`)
+            .replace('#include <map_fragment>', `
+                pbrN = normalize(vNW); pbrRough = 0.8; pbrMetal = 0.0; pbrAO = 1.0; pbrEmis = vec3(0.0);
+                #ifdef DOUBLE_SIDED
+                    if (!gl_FrontFacing) pbrN = -pbrN;
+                #endif
+                ${opts.fragCode || ''}`)
+            .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(pbrRough, 0.03, 1.0);')
+            .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = clamp(pbrMetal, 0.0, 1.0);')
+            .replace('#include <normal_fragment_maps>', 'normal = normalize(mat3(viewMatrix) * pbrN);')
+            .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += pbrEmis;')
+            .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= pbrAO; reflectedLight.indirectSpecular *= mix(1.0, pbrAO, 0.6);');
+        if (opts.patch) opts.patch(sh);
+    };
+    return mat;
+}

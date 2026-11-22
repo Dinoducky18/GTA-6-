@@ -1,0 +1,72 @@
+// The hub of the photographic look. loadPbr() reads the embedded assets once, before
+// the island is built; after that PBR.ready is true and the world code swaps its
+// painted materials for the ones in this folder (one small hook each). In a lite build
+// (no assets) PBR.ready stays false and everything draws as it always did.
+
+import { hasAssets, releaseAssets, assetIndex } from '../../assets/store.js';
+import * as THREE from 'three';
+import { textureTier, TEXTURE_TIERS, buildSurfaces, surfaceImageCount, atlasPixels, makeNoiseTexture, textureStats, decodeImage, noteTexture } from '../../assets/textures.js';
+import { assetBlob, hasAsset } from '../../assets/store.js';
+import { loadModels } from '../../assets/models.js';
+import { buildZones } from './zones.js';
+
+export const PBR = { ready: false, tier: -1, surf: null, noise: null, atlas: {}, models: {}, zones: null, stats: textureStats };
+
+const frame = () => new Promise((r) => setTimeout(r, 0));
+
+// progress(fraction, text). Resolves to PBR (ready or not).
+export async function loadPbr(renderer, settings, progress) {
+    if (!hasAssets()) return PBR;
+    const ix = assetIndex();
+    const tier = textureTier(settings);
+    const T = TEXTURE_TIERS[tier];
+    const total = surfaceImageCount(tier) + ix.atlases.length + ix.models.length;
+    let done = 0, last = 0;
+    const step = async (text) => {
+        done++;
+        const now = performance.now();
+        if (now - last > 60) { last = now; progress(done / total, text); await frame(); }
+    };
+    PBR.tier = tier; PBR.T = T;
+    PBR.surf = await buildSurfaces(tier, renderer, () => step('Unpacking the textures'));
+    PBR.noise = makeNoiseTexture(256);
+    for (const a of ix.atlases) {
+        const px = await atlasPixels(a.use, T.atlas);
+        if (px) {
+            const size = Math.round(Math.sqrt(px.length / 4));
+            // colour under the clear parts, so that filtering never pulls black in
+            let r = 0, g = 0, b = 0, n = 0;
+            for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 200) { r += px[i]; g += px[i + 1]; b += px[i + 2]; n++; }
+            if (n) { r /= n; g /= n; b /= n; }
+            for (let i = 0; i < px.length; i += 4) if (px[i + 3] < 6) { px[i] = r; px[i + 1] = g; px[i + 2] = b; }
+            PBR.atlas[a.use] = { data: px, size };
+        }
+        await step('Unpacking the textures');
+    }
+    if (ix.panorama && hasAsset(`${ix.panorama}.webp`) && tier > 0) {
+        const w = tier >= 2 ? 1024 : 512;
+        const img = await decodeImage(assetBlob(`${ix.panorama}.webp`), w);
+        const c = document.createElement('canvas');
+        c.width = w; c.height = w / 2;
+        c.getContext('2d').drawImage(img, 0, 0, w, w / 2);
+        if (img.close) img.close();
+        PBR.pano = new THREE.CanvasTexture(c);
+        PBR.pano.colorSpace = THREE.SRGBColorSpace;
+        PBR.pano.wrapS = THREE.RepeatWrapping;
+        noteTexture(w, w / 2);
+    }
+    PBR.models = await loadModels(tier, () => step('Unpacking the props and trees'));
+    releaseAssets();
+    PBR.ready = true;
+    if (typeof window !== 'undefined') window.__NH_PBR = PBR;   // for the automated tests, like window.__NH
+    progress(1, 'Unpacking done');
+    return PBR;
+}
+
+// Called once the island's content exists: the zone map the materials and the
+// scatter rules read.
+export function pbrForWorld(content) {
+    if (!PBR.ready) return null;
+    if (!PBR.zones || PBR.zonesFor !== content) { PBR.zones = buildZones(content); PBR.zonesFor = content; }
+    return PBR;
+}

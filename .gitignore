@@ -1,0 +1,16 @@
+build/
+build-*/
+third_party/.cache/
+release/
+*.nhreplay
+/cache/
+/tools/
+/user/
+/.claude/
+
+# Browser edition: downloaded CC0 assets (web/tools/fetch_assets.mjs) and the built game
+web/assets/*
+!web/assets/MANIFEST.json
+web/dist/
+web/tools/__pycache__/
+web/test/shots/wip*

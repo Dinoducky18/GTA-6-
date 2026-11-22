@@ -1,0 +1,928 @@
+// What stands on the island: buildings block by block in the manner of each district,
+// street furniture along every pavement, trees, parked cars, signs, and the places
+// where the landmarks and the things to do are.
+
+import { Rng, hash2, fbm2, clamp, lerp } from '../core/rng.js';
+import { D, DISTRICTS, GRID, ROAD_BY_ID, ROAD, PARK, LAKE, RUNWAY, AIRFIELD_PAD, WORLD, HM_NX, HM_NZ } from './plan.js';
+import { FAC } from './styles.js';
+import { SHOPS, LOCAL, HOTELS, FIRMS } from '../data/brands.js';
+
+export const SIGN_NAMES = [...SHOPS, ...LOCAL, ...HOTELS, ...FIRMS];
+const SIGN_SHOP0 = 0, SIGN_SHOPN = SHOPS.length + LOCAL.length;
+const SIGN_HOTEL0 = SIGN_SHOPN, SIGN_FIRM0 = SIGN_HOTEL0 + HOTELS.length;
+
+export const TREE = { BROAD: 0, PINE: 1, PALM: 2, CYPRESS: 3, CACTUS: 4 };
+export const PROP = { LAMP: 0, BENCH: 1, BIN: 2, HYDRANT: 3, BUSSTOP: 4, MAILBOX: 5, UMBRELLA: 6, LIFEGUARD: 7, BOLLARD: 8, CONE: 9, BARRIER: 10, TLIGHT: 11, BILLBOARD: 12, PHONE: 13 };
+export const CAR_KINDS = ['saloon', 'hatch', 'suv', 'pickup', 'van', 'muscle', 'super'];
+
+const PAINTS = [0xc8ccd2, 0x1d1f24, 0xf2f2f0, 0x7a0e12, 0x16335f, 0x9aa3ad, 0x2c4a2f, 0xb8860b, 0x5a1d6b, 0xd65a1a, 0x0f6f8f, 0x3a3a40, 0xe8d9b0, 0x8b1a1a];
+
+export function populate(plan, seed, opts = {}) {
+    const rng = new Rng((seed * 9176 + 11) >>> 0);
+    const C = {
+        boxes: [], plain: [], gables: [], cyl: [], trees: [], props: [], parked: [], signs: [], pools: [],
+        ground: [], cols: [], lights: [], tlights: [], landmarks: {}, spots: { garages: [], taxi: [], bikes: [], boats: [], planes: [], ramps: [], hospitals: [], police: [], gunshops: [] },
+        cranes: [], containers: [],
+    };
+    const occ = new Uint8Array(HM_NX * HM_NZ);
+    C.occ = occ;
+    const mark = (x0, z0, x1, z1, v = 1) => {
+        const i0 = Math.max(0, Math.floor((Math.min(x0, x1) - WORLD.x0) / WORLD.cell)), i1 = Math.min(HM_NX - 1, Math.ceil((Math.max(x0, x1) - WORLD.x0) / WORLD.cell));
+        const j0 = Math.max(0, Math.floor((Math.min(z0, z1) - WORLD.z0) / WORLD.cell)), j1 = Math.min(HM_NZ - 1, Math.ceil((Math.max(z0, z1) - WORLD.z0) / WORLD.cell));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) occ[j * HM_NX + i] = Math.max(occ[j * HM_NX + i], v);
+    };
+    const isOcc = (x, z) => {
+        const i = Math.round((x - WORLD.x0) / WORLD.cell), j = Math.round((z - WORLD.z0) / WORLD.cell);
+        if (i < 0 || j < 0 || i >= HM_NX || j >= HM_NZ) return 1;
+        return occ[j * HM_NX + i];
+    };
+    const H = (x, z) => plan.heightAt(x, z);
+    const minH = (x0, z0, x1, z1) => Math.min(H(x0, z0), H(x1, z0), H(x0, z1), H(x1, z1), H((x0 + x1) / 2, (z0 + z1) / 2));
+    const maxH = (x0, z0, x1, z1) => Math.max(H(x0, z0), H(x1, z0), H(x0, z1), H(x1, z1), H((x0 + x1) / 2, (z0 + z1) / 2));
+
+    // ------------------------------------------------------------ primitives
+    // A facade box: centre x,z, size w (x) by d (z), from ground g up h metres.
+    const box = (x, z, w, d, g, h, style, flags = 0, opt = {}) => {
+        const bury = opt.bury ?? 3;
+        const b = { x, z, w, d, y0: g - bury, h: h + bury, bury, style, flags, seed: rng.next(), tint: opt.tint ?? rng.float(0.82, 1.08) };
+        C.boxes.push(b);
+        if (opt.collide !== false) C.cols.push({ t: 'box', x, z, hx: w / 2, hz: d / 2, y0: g - bury, y1: g + h });
+        mark(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 2);
+        return b;
+    };
+    const plain = (x, y, z, w, h, d, color, opt = {}) => {
+        C.plain.push({ x, y, z, w, h, d, color, rot: opt.rot || 0 });
+        if (opt.collide) C.cols.push(opt.rot ? { t: 'obb', x, z, hx: w / 2, hz: d / 2, a: opt.rot, y0: y, y1: y + h } : { t: 'box', x, z, hx: w / 2, hz: d / 2, y0: y, y1: y + h });
+    };
+    const cyl = (x, y, z, r, h, color, opt = {}) => {
+        C.cyl.push({ x, y, z, r, h, color, kind: opt.kind || 0 });
+        if (opt.collide !== false) C.cols.push({ t: 'circle', x, z, r, y0: y, y1: y + h });
+    };
+    const gable = (x, z, w, d, y, h, rot, color) => { C.gables.push({ x, z, w, d, y, h, rot, color }); };
+    const tree = (x, z, type, s = 1, collide = true) => {
+        const y = H(x, z);
+        if (y < 0.8) return;
+        C.trees.push({ x, z, y, type, s, rot: rng.float(0, Math.PI * 2) });
+        if (collide) C.cols.push({ t: 'circle', x, z, r: 0.3 * s + 0.05, y0: y, y1: y + 6 * s, tree: true });
+    };
+    const prop = (type, x, z, rot, extra) => {
+        const y = H(x, z) + (extra && extra.dy || 0);
+        const p = { type, x, z, y, rot, ...(extra || {}) };
+        C.props.push(p);
+        return p;
+    };
+    const ground = (x0, z0, x1, z1, type) => C.ground.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), type });
+    const sign = (x, y, z, rot, w, h, idx) => C.signs.push({ x, y, z, rot, w, h, idx });
+    const shopSign = () => SIGN_SHOP0 + rng.int(0, SIGN_SHOPN - 1);
+
+    // Flat-roof clutter: AC units, stair houses, water tanks, antennae.
+    const roofStuff = (x, z, w, d, top, tall, kind = 0) => {
+        if (w < 6 || d < 6) return;
+        const n = Math.min(6, Math.floor((w * d) / 120) + rng.int(0, 2));
+        for (let k = 0; k < n; k++) {
+            const sw = rng.float(1.2, 3.2), sd = rng.float(1.2, 3.2), sh = rng.float(0.8, 2.2);
+            const px = x + rng.float(-w / 2 + sw, w / 2 - sw), pz = z + rng.float(-d / 2 + sd, d / 2 - sd);
+            plain(px, top, pz, sw, sh, sd, rng.pick([0x9aa0a6, 0xb5b8bb, 0x7d8388, 0xc9c5bc]));
+        }
+        if (rng.chance(0.6)) plain(x + rng.float(-w / 4, w / 4), top, z + rng.float(-d / 4, d / 4), 3.2, 3.0, 3.6, 0x8d8a84);
+        if (kind === 1 && rng.chance(0.55)) {
+            // Old-style water tank on legs.
+            const tx = x + rng.float(-w / 3, w / 3), tz = z + rng.float(-d / 3, d / 3);
+            plain(tx, top, tz, 2.6, 2.4, 2.6, 0x5a4a3c);
+            cyl(tx, top + 2.4, tz, 1.7, 3.2, 0x7a5a3e, { collide: false, kind: 2 });
+        }
+        if (tall) {
+            cyl(x + w * 0.2, top, z - d * 0.15, 0.25, rng.float(8, 18), 0xd0d0d0, { collide: false, kind: 3 });
+            C.lights.push({ x: x + w * 0.2, y: top + 14, z: z - d * 0.15, kind: 'beacon' });
+        }
+    };
+    const cornice = (x, z, w, d, top, color) => {
+        plain(x, top - 0.6, z, w + 0.7, 0.6, d + 0.7, color);
+        // parapet lip
+        plain(x, top, z - d / 2 + 0.15, w, 0.9, 0.3, color);
+        plain(x, top, z + d / 2 - 0.15, w, 0.9, 0.3, color);
+        plain(x - w / 2 + 0.15, top, z, 0.3, 0.9, d - 0.6, color);
+        plain(x + w / 2 - 0.15, top, z, 0.3, 0.9, d - 0.6, color);
+    };
+    // Signs over shopfronts on every side of a box that faces a road.
+    const shopSigns = (b, g, faces) => {
+        for (const f of faces) {
+            const len = f === 0 || f === 2 ? b.w : b.d;
+            const n = Math.max(1, Math.round(len / 10));
+            for (let s = 0; s < n; s++) {
+                if (rng.chance(0.25)) continue;
+                const along = (-len / 2) + (s + 0.5) * (len / n);
+                const sw = Math.min(len / n * 0.75, rng.float(4, 7.5)), sh = 0.9;
+                const y = g + 3.85;
+                if (f === 0) sign(b.x + along, y, b.z - b.d / 2 - 0.12, Math.PI, sw, sh, shopSign());
+                else if (f === 2) sign(b.x - along, y, b.z + b.d / 2 + 0.12, 0, sw, sh, shopSign());
+                else if (f === 1) sign(b.x + b.w / 2 + 0.12, y, b.z + along, Math.PI / 2, sw, sh, shopSign());
+                else sign(b.x - b.w / 2 - 0.12, y, b.z - along, -Math.PI / 2, sw, sh, shopSign());
+            }
+        }
+    };
+
+    // ------------------------------------------------------------ the cells
+    const nx = GRID.nx, nz = GRID.nz;
+    const cellInfo = [];
+    for (let j = 0; j < nz - 1; j++) {
+        for (let i = 0; i < nx - 1; i++) {
+            const x0 = plan.gx(i), x1 = plan.gx(i + 1), z0 = plan.gz(j), z1 = plan.gz(j + 1);
+            const N = plan.edgeAt(i, j, true), S = plan.edgeAt(i, j + 1, true), W = plan.edgeAt(i, j, false), E = plan.edgeAt(i + 1, j, false);
+            const ins = (e) => (e ? ROAD_BY_ID[e.cls].width / 2 + ROAD_BY_ID[e.cls].walk : 0.6);
+            const r = { x0: x0 + ins(W), x1: x1 - ins(E), z0: z0 + ins(N), z1: z1 - ins(S), N, S, W, E, i, j };
+            r.w = r.x1 - r.x0; r.d = r.z1 - r.z0; r.cx = (r.x0 + r.x1) / 2; r.cz = (r.z0 + r.z1) / 2;
+            r.d0 = plan.district(r.cx, r.cz);
+            cellInfo.push(r);
+        }
+    }
+    const cellLand = (r, m = 2) => {
+        for (const [x, z] of [[r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1], [r.cx, r.cz]]) {
+            if (H(x, z) < m) return false;
+            if (plan.shore(x, z) < 10) return false;
+        }
+        return true;
+    };
+    const inPark = (x, z, pad = 0) => (x - PARK.x) ** 2 + (z - PARK.z) ** 2 < (PARK.r + pad) ** 2;
+    const inLake = (x, z, pad = 0) => (x - LAKE.x) ** 2 + (z - LAKE.z) ** 2 < (LAKE.r + pad) ** 2;
+    const inPad = (x, z) => x > AIRFIELD_PAD.x0 && x < AIRFIELD_PAD.x1 && z > AIRFIELD_PAD.z0 && z < AIRFIELD_PAD.z1;
+    const roadFaces = (r) => { const f = []; if (r.N) f.push(0); if (r.E) f.push(1); if (r.S) f.push(2); if (r.W) f.push(3); return f; };
+    const bigRoad = (e) => e && (e.cls === ROAD.AVENUE.id || e.cls === ROAD.STREET.id);
+
+    // Landmark cells chosen first.
+    const nearestCell = (x, z, pred) => {
+        let best = null, bd = 1e9;
+        for (const r of cellInfo) {
+            if (!pred(r)) continue;
+            const d = Math.hypot(r.cx - x, r.cz - z);
+            if (d < bd) { bd = d; best = r; }
+        }
+        return best;
+    };
+    const towerCell = nearestCell(DISTRICTS[0].seed[0], DISTRICTS[0].seed[1], (r) => r.d0 === D.DOWNTOWN && r.w > 28 && r.d > 28 && cellLand(r));
+    const clockCell = nearestCell(DISTRICTS[3].seed[0], DISTRICTS[3].seed[1], (r) => r.d0 === D.OLD_QUARTER && r.w > 24 && r.d > 24 && cellLand(r));
+    const used = new Set();
+    if (towerCell) {
+        used.add(towerCell);
+        const g = maxH(towerCell.x0, towerCell.z0, towerCell.x1, towerCell.z1);
+        C.landmarks.tower = { x: towerCell.cx, z: towerCell.cz, y: g, w: Math.min(towerCell.w, towerCell.d) - 4 };
+        ground(towerCell.x0, towerCell.z0, towerCell.x1, towerCell.z1, 'plaza');
+        mark(towerCell.x0, towerCell.z0, towerCell.x1, towerCell.z1, 2);
+    }
+    if (clockCell) {
+        used.add(clockCell);
+        const g = H(clockCell.cx, clockCell.cz);
+        C.landmarks.clock = { x: clockCell.cx, z: clockCell.cz, y: g };
+        ground(clockCell.x0, clockCell.z0, clockCell.x1, clockCell.z1, 'cobble');
+        C.cols.push({ t: 'box', x: clockCell.cx, z: clockCell.cz, hx: 3.6, hz: 3.6, y0: g - 2, y1: g + 48 });
+        mark(clockCell.cx - 4, clockCell.cz - 4, clockCell.cx + 4, clockCell.cz + 4, 2);
+        for (let k = 0; k < 4; k++) {
+            const a = k * Math.PI / 2 + Math.PI / 4;
+            tree(clockCell.cx + Math.cos(a) * 11, clockCell.cz + Math.sin(a) * 11, TREE.BROAD, 0.8);
+            prop(PROP.BENCH, clockCell.cx + Math.cos(a + 0.4) * 8, clockCell.cz + Math.sin(a + 0.4) * 8, -a + Math.PI / 2);
+        }
+    }
+
+    for (const r of cellInfo) {
+        if (used.has(r)) continue;
+        if (r.w < 8 || r.d < 8) continue;
+        if (inLake(r.cx, r.cz, 10) || inPad(r.cx, r.cz)) continue;
+        if (inPark(r.cx, r.cz, 15)) continue;
+        const land = cellLand(r);
+        const d = r.d0;
+        if (d === D.SEA) continue;
+        if (!land) {
+            coastCell(r, d);
+            continue;
+        }
+        switch (d) {
+            case D.DOWNTOWN: downtown(r); break;
+            case D.OLD_QUARTER: oldQuarter(r); break;
+            case D.BOARDWALK: boardwalk(r); break;
+            case D.HARBORSIDE: harborside(r); break;
+            case D.SUNSET_HILLS: sunset(r); break;
+            case D.RUSTBELT: rustbelt(r); break;
+            case D.AIRFIELD: airfieldCell(r); break;
+            case D.PINE_RIDGE: pineCell(r); break;
+        }
+    }
+
+    function downtown(r) {
+        const cen = clamp(1 - Math.hypot(r.cx - DISTRICTS[0].seed[0], r.cz - DISTRICTS[0].seed[1]) / 420, 0, 1);
+        const roll = rng.next();
+        const g = minH(r.x0, r.z0, r.x1, r.z1);
+        ground(r.x0, r.z0, r.x1, r.z1, 'plaza');
+        if (roll < 0.07) {
+            // A small plaza with trees and benches.
+            for (let k = 0; k < 4; k++) tree(r.cx + rng.float(-r.w / 3, r.w / 3), r.cz + rng.float(-r.d / 3, r.d / 3), TREE.BROAD, rng.float(0.8, 1.1));
+            cyl(r.cx, g, r.cz, 3.2, 0.6, 0xb8b0a2, { kind: 1 });
+            C.pools.push({ x: r.cx, z: r.cz, y: g + 0.55, w: 5.6, d: 5.6, round: true });
+            for (let k = 0; k < 3; k++) prop(PROP.BENCH, r.cx + rng.float(-r.w / 3, r.w / 3), r.cz + rng.float(-r.d / 3, r.d / 3), rng.float(0, 6.28));
+            return;
+        }
+        if (roll < 0.13) {
+            // Parking garage.
+            const h = 3.4 * rng.int(3, 5);
+            const b = box(r.cx, r.cz, r.w - 2, r.d - 2, g, h, FAC.CONCRETE, 0);
+            cornice(b.x, b.z, b.w, b.d, g + h, 0x9c9a94);
+            return;
+        }
+        const styles = [FAC.GLASS_BLUE, FAC.GLASS_TEAL, FAC.OFFICE, FAC.DARK_GOLD, FAC.MODERN, FAC.OFFICE, FAC.GLASS_BLUE];
+        const split = r.w > 30 && r.d > 30 && rng.chance(0.22);
+        const parts = [];
+        if (split) {
+            if (rng.chance(0.5)) {
+                const m = lerp(r.x0, r.x1, rng.float(0.4, 0.6));
+                parts.push({ x0: r.x0, x1: m - 1, z0: r.z0, z1: r.z1 }, { x0: m + 1, x1: r.x1, z0: r.z0, z1: r.z1 });
+            } else {
+                const m = lerp(r.z0, r.z1, rng.float(0.4, 0.6));
+                parts.push({ x0: r.x0, x1: r.x1, z0: r.z0, z1: m - 1 }, { x0: r.x0, x1: r.x1, z0: m + 1, z1: r.z1 });
+            }
+        } else parts.push({ x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1 });
+        for (const p of parts) {
+            const set = rng.float(0.3, 2.0);
+            const w = p.x1 - p.x0 - set * 2, dd = p.z1 - p.z0 - set * 2;
+            if (w < 8 || dd < 8) continue;
+            const x = (p.x0 + p.x1) / 2, z = (p.z0 + p.z1) / 2;
+            const style = rng.pick(styles);
+            let hgt = lerp(22, 70, cen) * rng.float(0.55, 1.45);
+            if (rng.chance(0.18 * cen + 0.03)) hgt += rng.float(50, 110);
+            if (split) hgt *= 0.75;
+            hgt = Math.max(14, hgt);
+            const podium = rng.chance(0.55) && hgt > 40;
+            const gg = minH(x - w / 2, z - dd / 2, x + w / 2, z + dd / 2);
+            if (podium) {
+                const ph = rng.pick([9.2, 13.8]);
+                const pb = box(x, z, w, dd, gg, ph, rng.pick([FAC.CONCRETE, FAC.OFFICE, FAC.STUCCO]), 1);
+                shopSigns(pb, gg, roadFaces(r));
+                const ins = rng.float(2.5, 6);
+                const tw = w - ins * 2, td = dd - ins * 2;
+                const tb = box(x, z, tw, td, gg + ph, hgt - ph, style, 0, { bury: 0.5, collide: false });
+                C.cols.push({ t: 'box', x, z, hx: tw / 2, hz: td / 2, y0: gg + ph, y1: gg + hgt });
+                let top = gg + hgt;
+                if (hgt > 80 && rng.chance(0.6)) {
+                    const s2 = rng.float(3, 6), th = rng.float(12, 30);
+                    box(x, z, tw - s2 * 2, td - s2 * 2, top, th, style, 0, { bury: 0.5, collide: false });
+                    top += th;
+                    roofStuff(x, z, tw - s2 * 2, td - s2 * 2, top, true);
+                } else {
+                    roofStuff(x, z, tw, td, top, hgt > 70);
+                }
+                cornice(x, z, tb.w, tb.d, gg + hgt, 0x8a8f96);
+                plain(x, gg + ph, z, w, 0.8, dd, 0x8c8a86);
+            } else {
+                const b = box(x, z, w, dd, gg, hgt, style, 1);
+                shopSigns(b, gg, roadFaces(r));
+                cornice(x, z, w, dd, gg + hgt, style === FAC.OFFICE ? 0xb8b2a6 : 0x7f868f);
+                let top = gg + hgt;
+                if (hgt > 60 && rng.chance(0.5)) {
+                    const s2 = rng.float(3, 7), th = rng.float(10, 24);
+                    box(x, z, w - s2 * 2, dd - s2 * 2, top, th, style, 0, { bury: 0.5, collide: false });
+                    top += th;
+                    roofStuff(x, z, w - s2 * 2, dd - s2 * 2, top, true);
+                } else roofStuff(x, z, w, dd, top, hgt > 70);
+            }
+        }
+    }
+
+    function oldQuarter(r) {
+        const g0 = minH(r.x0, r.z0, r.x1, r.z1);
+        ground(r.x0, r.z0, r.x1, r.z1, 'cobble');
+        const dep = Math.min(rng.float(9, 12), Math.min(r.w, r.d) / 2 - 1);
+        const units = [];
+        const row = (ax0, ax1, fixed0, fixed1, alongX, face, roadE) => {
+            let a = ax0;
+            while (a < ax1 - 3) {
+                let wU = rng.float(6, 10);
+                if (ax1 - (a + wU) < 5) wU = ax1 - a;
+                units.push({ alongX, a0: a, a1: a + wU, f0: fixed0, f1: fixed1, face, roadE });
+                a += wU;
+            }
+        };
+        if (r.d < dep * 2 + 4 || r.w < dep * 2 + 4) {
+            // A small block: one row of houses.
+            if (r.w >= r.d) row(r.x0, r.x1, r.z0, r.z1, true, r.N ? 0 : 2, r.N || r.S);
+            else row(r.z0, r.z1, r.x0, r.x1, false, r.W ? 3 : 1, r.W || r.E);
+        } else {
+            row(r.x0, r.x1, r.z0, r.z0 + dep, true, 0, r.N);
+            row(r.x0, r.x1, r.z1 - dep, r.z1, true, 2, r.S);
+            row(r.z0 + dep, r.z1 - dep, r.x0, r.x0 + dep, false, 3, r.W);
+            row(r.z0 + dep, r.z1 - dep, r.x1 - dep, r.x1, false, 1, r.E);
+            // Courtyard.
+            ground(r.x0 + dep, r.z0 + dep, r.x1 - dep, r.z1 - dep, 'grass');
+            if (rng.chance(0.7)) tree(r.cx + rng.float(-2, 2), r.cz + rng.float(-2, 2), TREE.BROAD, rng.float(0.7, 1.0));
+        }
+        for (const u of units) {
+            const x0 = u.alongX ? u.a0 : u.f0, x1 = u.alongX ? u.a1 : u.f1;
+            const z0 = u.alongX ? u.f0 : u.a0, z1 = u.alongX ? u.f1 : u.a1;
+            const w = x1 - x0 - 0.1, dd = z1 - z0 - 0.1;
+            if (w < 3 || dd < 3) continue;
+            const x = (x0 + x1) / 2, z = (z0 + z1) / 2;
+            const style = rng.pick([FAC.BRICK_RED, FAC.BRICK_RED, FAC.BRICK_BROWN, FAC.STUCCO, FAC.BRICK_BROWN]);
+            const floors = rng.int(2, 5);
+            const hgt = floors * 3.4 + (rng.chance(0.5) ? 0.6 : 0);
+            const g = minH(x0, z0, x1, z1);
+            const shop = bigRoad(u.roadE) && rng.chance(0.65);
+            const b = box(x, z, w, dd, g, hgt, style, shop ? 1 : 0, { tint: rng.float(0.78, 1.1) });
+            if (shop) shopSigns(b, g, [u.face]);
+            if (rng.chance(0.45)) {
+                const rot = u.alongX ? 0 : Math.PI / 2;
+                gable(x, z, w + 0.4, dd + 0.4, g + hgt, rng.float(2.2, 3.6), rot, rng.pick([0x8a3b2a, 0x6e4a3a, 0x5b5f66, 0x7c3326]));
+            } else {
+                plain(x, g + hgt - 0.5, z, w + 0.4, 0.5, dd + 0.4, rng.pick([0xd8d0c0, 0xb9b1a3, 0x9c8f80]));
+                if (rng.chance(0.35)) roofStuff(x, z, w, dd, g + hgt, false, 1);
+            }
+        }
+        void g0;
+    }
+
+    function boardwalk(r) {
+        const shoreD = plan.shore(r.cx, r.cz);
+        const g = minH(r.x0, r.z0, r.x1, r.z1);
+        ground(r.x0, r.z0, r.x1, r.z1, 'plaza');
+        if (shoreD < 170 && rng.chance(0.75)) {
+            // Beach hotel.
+            const w = r.w - rng.float(2, 5), dd = r.d - rng.float(2, 5);
+            const floors = rng.int(7, 22);
+            const hgt = 4.6 + floors * 3.2;
+            const style = rng.pick([FAC.HOTEL, FAC.HOTEL, FAC.STUCCO, FAC.MODERN]);
+            const b = box(r.cx, r.cz, w, dd, g, hgt, style, 1);
+            shopSigns(b, g, roadFaces(r));
+            cornice(r.cx, r.cz, w, dd, g + hgt, 0xe8e2d6);
+            roofStuff(r.cx, r.cz, w, dd, g + hgt, false);
+            if (rng.chance(0.75)) {
+                const idx = SIGN_HOTEL0 + rng.int(0, HOTELS.length - 1);
+                const sw = Math.min(w * 0.8, 16);
+                sign(r.cx, g + hgt + 2.0, r.cz + dd / 2 - 0.5, 0, sw, sw * 0.2, idx);
+                plain(r.cx, g + hgt, r.cz + dd / 2 - 0.8, sw, 0.3, 0.3, 0x555555);
+            }
+            for (let k = 0; k < 2; k++) tree(r.cx + rng.float(-r.w / 2, r.w / 2), r.z1 + 1.2, TREE.PALM, rng.float(0.9, 1.2));
+        } else {
+            const n = r.w > 30 ? 2 : 1;
+            for (let k = 0; k < n; k++) {
+                const x0 = n === 1 ? r.x0 : (k === 0 ? r.x0 : r.cx + 0.5), x1 = n === 1 ? r.x1 : (k === 0 ? r.cx - 0.5 : r.x1);
+                const w = x1 - x0 - 1, x = (x0 + x1) / 2;
+                const dd = r.d - 2;
+                const floors = rng.int(1, 4);
+                const hgt = 4.6 + floors * 3.3;
+                const gg = minH(x0, r.z0, x1, r.z1);
+                const b = box(x, r.cz, w, dd, gg, hgt, rng.pick([FAC.STUCCO, FAC.HOTEL, FAC.MODERN, FAC.STUCCO]), 1, { tint: rng.float(0.85, 1.1) });
+                shopSigns(b, gg, roadFaces(r));
+                cornice(x, r.cz, w, dd, gg + hgt, rng.pick([0xf0e8da, 0xe0d2bc, 0xd9e6ea]));
+                roofStuff(x, r.cz, w, dd, gg + hgt, false);
+            }
+        }
+    }
+
+    function harborside(r) {
+        const g = minH(r.x0, r.z0, r.x1, r.z1);
+        ground(r.x0, r.z0, r.x1, r.z1, 'concrete');
+        const roll = rng.next();
+        if (roll < 0.25 && r.w > 20 && r.d > 20) {
+            containerYard(r.x0 + 2, r.z0 + 2, r.x1 - 2, r.z1 - 2, g);
+            return;
+        }
+        const w = r.w - rng.float(2, 6), dd = r.d - rng.float(2, 6);
+        const style = rng.pick([FAC.METAL_SHED, FAC.METAL_SHED, FAC.FACTORY, FAC.BRICK_BROWN, FAC.CONCRETE]);
+        const hgt = style === FAC.BRICK_BROWN ? 3.6 * rng.int(2, 5) : rng.float(9, 16);
+        const b = box(r.cx, r.cz, w, dd, g, hgt, style, 0, { tint: rng.float(0.75, 1.1) });
+        if (style === FAC.METAL_SHED) gable(r.cx, r.cz, w + 0.3, dd + 0.3, g + hgt, Math.min(w, dd) * 0.12, w > dd ? 0 : Math.PI / 2, rng.pick([0x7c858c, 0x5e6e78, 0x8a8d84]));
+        else { cornice(r.cx, r.cz, w, dd, g + hgt, 0x8a8278); roofStuff(r.cx, r.cz, w, dd, g + hgt, false, 1); }
+        if (rng.chance(0.55)) {
+            const faces = roadFaces(r); if (faces.length) {
+                const f = rng.pick(faces), idx = SIGN_FIRM0 + rng.int(0, FIRMS.length - 1);
+                const sw = Math.min((f % 2 === 0 ? w : dd) * 0.6, 14), sy = g + hgt - 2.2;
+                if (f === 0) sign(r.cx, sy, b.z - dd / 2 - 0.12, Math.PI, sw, sw * 0.2, idx);
+                else if (f === 2) sign(r.cx, sy, b.z + dd / 2 + 0.12, 0, sw, sw * 0.2, idx);
+                else if (f === 1) sign(b.x + w / 2 + 0.12, sy, r.cz, Math.PI / 2, sw, sw * 0.2, idx);
+                else sign(b.x - w / 2 - 0.12, sy, r.cz, -Math.PI / 2, sw, sw * 0.2, idx);
+            }
+        }
+        // Parked vans and pickups in the yard.
+        if (rng.chance(0.5)) parkedCar(r.x0 + 3, r.z1 - 3, 0, rng.pick(['van', 'pickup']));
+    }
+
+    function containerYard(x0, z0, x1, z1, g) {
+        const cols = [0xb03a2e, 0x2e6fb0, 0x2f8f4e, 0xd8a12a, 0x7a3e9a, 0xd85a1a, 0x5a6b74, 0x1f4f7f, 0x9b2f2f, 0xe3e3e3];
+        const L = 12.2, Wc = 2.45, Hc = 2.6;
+        const along = x1 - x0 > z1 - z0;
+        const len = along ? x1 - x0 : z1 - z0, wid = along ? z1 - z0 : x1 - x0;
+        const nL = Math.floor(len / (L + 1.2)), nW = Math.floor(wid / (Wc + 0.25));
+        for (let a = 0; a < nL; a++) {
+            for (let b = 0; b < nW; b++) {
+                if ((b % 6) === 5) continue;   // aisles
+                const stack = rng.int(0, 4);
+                const cx = along ? x0 + (a + 0.5) * (L + 1.2) : x0 + (b + 0.5) * (Wc + 0.25);
+                const cz = along ? z0 + (b + 0.5) * (Wc + 0.25) : z0 + (a + 0.5) * (L + 1.2);
+                for (let s = 0; s < stack; s++) {
+                    C.containers.push({ x: cx, y: g + s * Hc, z: cz, rot: along ? 0 : Math.PI / 2, color: rng.pick(cols) });
+                }
+                if (stack > 0) C.cols.push({ t: 'box', x: cx, z: cz, hx: along ? L / 2 : Wc / 2, hz: along ? Wc / 2 : L / 2, y0: g, y1: g + stack * Hc });
+            }
+        }
+        mark(x0, z0, x1, z1, 2);
+    }
+
+    function sunset(r) {
+        ground(r.x0, r.z0, r.x1, r.z1, 'grass');
+        const faces = roadFaces(r);
+        const front = faces.length ? rng.pick(faces) : 2;
+        const w = Math.min(r.w - 10, rng.float(10, 17)), dd = Math.min(r.d - 10, rng.float(9, 14));
+        if (w < 6 || dd < 6) return;
+        // House stands towards the road it faces.
+        let x = r.cx, z = r.cz;
+        const setb = rng.float(6, 9);
+        if (front === 0) z = r.z0 + setb + dd / 2; else if (front === 2) z = r.z1 - setb - dd / 2;
+        else if (front === 1) x = r.x1 - setb - w / 2; else x = r.x0 + setb + w / 2;
+        const g = minH(x - w / 2, z - dd / 2, x + w / 2, z + dd / 2);
+        const style = rng.pick([FAC.HOUSE, FAC.HOUSE, FAC.STUCCO, FAC.MODERN]);
+        const floors = rng.int(1, 2);
+        const hgt = floors * 3.1 + 0.4;
+        box(x, z, w, dd, g, hgt, style, 0, { tint: rng.float(0.85, 1.12) });
+        if (style !== FAC.MODERN && rng.chance(0.8)) {
+            gable(x, z, w + 0.8, dd + 0.8, g + hgt, rng.float(2.4, 3.6), w > dd ? 0 : Math.PI / 2, rng.pick([0xa0482e, 0x8c3b2b, 0x5d5f63, 0x6b4a36, 0x3f4a55]));
+        } else {
+            plain(x, g + hgt - 0.3, z, w + 0.6, 0.35, dd + 0.6, 0xeeeeea);
+            if (rng.chance(0.5)) box(x + w * 0.2, z + dd * 0.1, w * 0.5, dd * 0.6, g + hgt, 3.0, style, 0, { bury: 0.3, collide: false });
+        }
+        // Pool behind, garden trees, a hedge along the road.
+        const backX = front === 1 ? -1 : front === 3 ? 1 : 0, backZ = front === 0 ? 1 : front === 2 ? -1 : 0;
+        if (rng.chance(0.55)) {
+            const px = x + backX * (w / 2 + 5), pz = z + backZ * (dd / 2 + 5);
+            if (px > r.x0 + 4 && px < r.x1 - 4 && pz > r.z0 + 4 && pz < r.z1 - 4) {
+                const pw = backX ? 4 : 8, pd = backX ? 8 : 4;
+                const pg = H(px, pz);
+                plain(px, pg - 0.3, pz, pw + 1.2, 0.42, pd + 1.2, 0xe9e4da);
+                C.pools.push({ x: px, z: pz, y: pg + 0.1, w: pw, d: pd });
+            }
+        }
+        for (let k = 0; k < rng.int(2, 5); k++) {
+            const tx = rng.float(r.x0 + 2, r.x1 - 2), tz = rng.float(r.z0 + 2, r.z1 - 2);
+            if (Math.abs(tx - x) < w / 2 + 2 && Math.abs(tz - z) < dd / 2 + 2) continue;
+            tree(tx, tz, rng.chance(0.25) ? TREE.CYPRESS : rng.chance(0.2) ? TREE.PALM : TREE.BROAD, rng.float(0.7, 1.15));
+        }
+        for (const f of faces) {
+            if (!rng.chance(0.6)) continue;
+            const hc = 0x3d6b35;
+            const gap = 4;
+            if (f === 0 || f === 2) {
+                const zz = f === 0 ? r.z0 + 0.6 : r.z1 - 0.6;
+                const l1 = (x - gap) - r.x0, l2 = r.x1 - (x + gap);
+                if (l1 > 1) plain(r.x0 + l1 / 2, H(r.x0 + l1 / 2, zz) - 0.2, zz, l1, 1.5, 0.9, hc, { collide: true });
+                if (l2 > 1) plain(x + gap + l2 / 2, H(x + gap + l2 / 2, zz) - 0.2, zz, l2, 1.5, 0.9, hc, { collide: true });
+            } else {
+                const xx = f === 3 ? r.x0 + 0.6 : r.x1 - 0.6;
+                const l1 = (z - gap) - r.z0, l2 = r.z1 - (z + gap);
+                if (l1 > 1) plain(xx, H(xx, r.z0 + l1 / 2) - 0.2, r.z0 + l1 / 2, 0.9, 1.5, l1, hc, { collide: true });
+                if (l2 > 1) plain(xx, H(xx, z + gap + l2 / 2) - 0.2, z + gap + l2 / 2, 0.9, 1.5, l2, hc, { collide: true });
+            }
+        }
+        // Driveway car.
+        if (rng.chance(0.45)) {
+            const cx = x + (front === 1 ? w / 2 + 3.5 : front === 3 ? -w / 2 - 3.5 : w * 0.3);
+            const cz = z + (front === 0 ? -dd / 2 - 3.5 : front === 2 ? dd / 2 + 3.5 : dd * 0.3);
+            parkedCar(cx, cz, front === 0 || front === 2 ? 0 : Math.PI / 2, rng.pick(['suv', 'saloon', 'super', 'muscle', 'hatch']));
+        }
+    }
+
+    function rustbelt(r) {
+        const g = minH(r.x0, r.z0, r.x1, r.z1);
+        const roll = rng.next();
+        ground(r.x0, r.z0, r.x1, r.z1, roll < 0.35 ? 'dirt' : 'concrete');
+        if (roll < 0.5) {
+            const w = r.w - rng.float(3, 8), dd = r.d - rng.float(3, 8);
+            const style = rng.pick([FAC.FACTORY, FAC.FACTORY, FAC.METAL_SHED, FAC.CONCRETE]);
+            const hgt = rng.float(9, 17);
+            box(r.cx, r.cz, w, dd, g, hgt, style, 0, { tint: rng.float(0.7, 1.05) });
+            // Saw-tooth roof lights.
+            const n = Math.floor(w / 8);
+            for (let k = 0; k < n; k++) gable(r.cx - w / 2 + (k + 0.5) * (w / n), r.cz, w / n, dd, g + hgt, 2.2, Math.PI / 2, 0x6f7377);
+            if (rng.chance(0.4)) cyl(r.cx + w / 2 - 3, g, r.cz - dd / 2 + 3, rng.float(1.0, 1.8), hgt + rng.float(10, 25), 0x8a6a5a, { kind: 4 });
+            if (rng.chance(0.4)) {
+                const faces = roadFaces(r);
+                if (faces.length) {
+                    const f = faces[0], idx = SIGN_FIRM0 + rng.int(0, FIRMS.length - 1);
+                    const sw = Math.min(12, (f % 2 === 0 ? w : dd) * 0.5);
+                    if (f === 0) sign(r.cx, g + hgt - 2.5, r.cz - dd / 2 - 0.12, Math.PI, sw, sw * 0.2, idx);
+                    else if (f === 2) sign(r.cx, g + hgt - 2.5, r.cz + dd / 2 + 0.12, 0, sw, sw * 0.2, idx);
+                    else if (f === 1) sign(r.cx + w / 2 + 0.12, g + hgt - 2.5, r.cz, Math.PI / 2, sw, sw * 0.2, idx);
+                    else sign(r.cx - w / 2 - 0.12, g + hgt - 2.5, r.cz, -Math.PI / 2, sw, sw * 0.2, idx);
+                }
+            }
+        } else if (roll < 0.72) {
+            // Tank farm.
+            const n = rng.int(2, 4);
+            for (let k = 0; k < n; k++) {
+                const tr = rng.float(4.5, 8);
+                const tx = rng.float(r.x0 + tr + 1, r.x1 - tr - 1), tz = rng.float(r.z0 + tr + 1, r.z1 - tr - 1);
+                cyl(tx, H(tx, tz), tz, tr, rng.float(7, 15), rng.pick([0xd9d6cf, 0xbfc4c6, 0x9aa5a8]), { kind: 5 });
+                mark(tx - tr, tz - tr, tx + tr, tz + tr, 2);
+            }
+            plain(r.cx, g + 4, r.cz, r.w - 6, 0.6, 0.6, 0x7a6a5a);
+        } else if (roll < 0.86) {
+            // Scrap and gravel heaps, trucks.
+            for (let k = 0; k < 3; k++) {
+                const hx = rng.float(r.x0 + 5, r.x1 - 5), hz = rng.float(r.z0 + 5, r.z1 - 5);
+                gable(hx, hz, rng.float(6, 10), rng.float(6, 10), H(hx, hz) - 0.2, rng.float(2, 4), rng.float(0, 3), rng.pick([0x6a5a48, 0x7a7a74, 0x5b4636]));
+                C.cols.push({ t: 'box', x: hx, z: hz, hx: 3, hz: 3, y0: H(hx, hz), y1: H(hx, hz) + 3 });
+            }
+            parkedCar(r.cx, r.cz, rng.chance(0.5) ? 0 : Math.PI / 2, 'pickup');
+        } else {
+            const w = Math.min(r.w - 6, 18), dd = Math.min(r.d - 6, 14);
+            box(r.cx, r.cz, w, dd, g, 3.6 * rng.int(1, 3), FAC.BRICK_BROWN, 0);
+            cyl(r.cx + w / 2 + 3, g, r.cz, 1.6, rng.float(25, 40), 0x7e5a48, { kind: 4 });
+        }
+        // Chain-link fence along roads.
+        for (const f of roadFaces(r)) {
+            if (!rng.chance(0.5)) continue;
+            const fc = 0x8a9096;
+            if (f === 0 || f === 2) { const zz = f === 0 ? r.z0 + 0.4 : r.z1 - 0.4; plain(r.cx, H(r.cx, zz), zz, r.w - 8, 2.0, 0.08, fc); }
+            else { const xx = f === 3 ? r.x0 + 0.4 : r.x1 - 0.4; plain(xx, H(xx, r.cz), r.cz, 0.08, 2.0, r.d - 8, fc); }
+        }
+    }
+
+    function airfieldCell(r) {
+        const g = minH(r.x0, r.z0, r.x1, r.z1);
+        ground(r.x0, r.z0, r.x1, r.z1, 'desert');
+        const roll = rng.next();
+        if (roll < 0.15) {
+            const w = Math.min(r.w - 8, 26), dd = Math.min(r.d - 8, 12);
+            const b = box(r.cx, r.cz, w, dd, g, 3.4 * rng.int(1, 2), rng.pick([FAC.STUCCO, FAC.MODERN]), 1);
+            shopSigns(b, g, roadFaces(r));
+            cornice(r.cx, r.cz, w, dd, g + b.h - b.bury, 0xeae0cc);
+        } else {
+            for (let k = 0; k < rng.int(1, 4); k++) {
+                const tx = rng.float(r.x0 + 2, r.x1 - 2), tz = rng.float(r.z0 + 2, r.z1 - 2);
+                tree(tx, tz, TREE.CACTUS, rng.float(0.7, 1.3));
+            }
+        }
+    }
+
+    function pineCell(r) {
+        ground(r.x0, r.z0, r.x1, r.z1, 'forest');
+        if (rng.chance(0.18) && (r.N || r.S || r.E || r.W)) {
+            const faces = roadFaces(r);
+            const f = rng.pick(faces);
+            let x = r.cx, z = r.cz;
+            if (f === 0) z = r.z0 + 9; else if (f === 2) z = r.z1 - 9; else if (f === 1) x = r.x1 - 9; else x = r.x0 + 9;
+            const w = rng.float(7, 10), dd = rng.float(6, 8);
+            const g = minH(x - w / 2, z - dd / 2, x + w / 2, z + dd / 2);
+            box(x, z, w, dd, g, 3.2, FAC.WOOD, 0, { tint: rng.float(0.8, 1.1) });
+            gable(x, z, w + 1, dd + 1, g + 3.2, 2.6, w > dd ? 0 : Math.PI / 2, 0x4a3a2c);
+            if (rng.chance(0.6)) parkedCar(x + w / 2 + 3, z, Math.PI / 2, rng.pick(['pickup', 'suv']));
+        }
+    }
+
+    function coastCell(r, d) {
+        const g = Math.max(1.0, H(r.cx, r.cz));
+        if (d === D.BOARDWALK || d === D.DOWNTOWN || d === D.OLD_QUARTER) {
+            // Beach: umbrellas, palms, a lifeguard tower.
+            for (let k = 0; k < 7; k++) {
+                const x = rng.float(r.x0, r.x1), z = rng.float(r.z0, r.z1);
+                const h = H(x, z);
+                if (h > 0.5 && h < 3.5) prop(PROP.UMBRELLA, x, z, rng.float(0, 6.28), { color: rng.pick([0xe6403a, 0x2a8fe0, 0xffc837, 0xf2f2f2, 0x31b36b]) });
+            }
+            if (rng.chance(0.25)) {
+                const x = r.cx, z = r.cz, h = H(x, z);
+                if (h > 0.6) prop(PROP.LIFEGUARD, x, z, Math.PI);
+            }
+            for (let k = 0; k < 2; k++) {
+                const x = rng.float(r.x0, r.x1), z = rng.float(r.z0, r.z1);
+                if (H(x, z) > 1.5) tree(x, z, TREE.PALM, rng.float(0.9, 1.25));
+            }
+        } else if (d === D.HARBORSIDE || d === D.RUSTBELT) {
+            if (H(r.cx, r.cz) > 1.5) {
+                ground(r.x0, r.z0, r.x1, r.z1, 'concrete');
+                if (rng.chance(0.6)) containerYard(r.x0 + 2, r.z0 + 2, r.x1 - 2, r.z1 - 2, H(r.cx, r.cz));
+            }
+        } else if (d === D.SUNSET_HILLS || d === D.PINE_RIDGE) {
+            for (let k = 0; k < 3; k++) {
+                const x = rng.float(r.x0, r.x1), z = rng.float(r.z0, r.z1);
+                if (H(x, z) > 2) tree(x, z, d === D.PINE_RIDGE ? TREE.PINE : TREE.CYPRESS, rng.float(0.8, 1.2));
+            }
+        }
+        void g;
+    }
+
+    function parkedCar(x, z, rot, kind) {
+        const y = H(x, z);
+        if (y < 1) return;
+        C.parked.push({ x, z, y, rot, kind: kind || rng.pick(CAR_KINDS), color: rng.pick(PAINTS) });
+    }
+
+    // ------------------------------------------------------------ the streets
+    const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    for (const e of plan.edges) {
+        const A = plan.nodes[e.a], B = plan.nodes[e.b];
+        const cls = ROAD_BY_ID[e.cls];
+        const dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len;
+        const rx = -dz, rz = dx;    // right of travel a->b
+        const startPad = (A.junction ? (e.ew ? A.hx : A.hz) : 0) + 2.5;
+        const endPad = (B.junction ? (e.ew ? B.hx : B.hz) : 0) + 2.5;
+        const usable = e.len - startPad - endPad;
+        const dist = e.district;
+        mark(A.x - (e.ew ? 0 : cls.width / 2 + cls.walk), A.z - (e.ew ? cls.width / 2 + cls.walk : 0), B.x + (e.ew ? 0 : cls.width / 2 + cls.walk), B.z + (e.ew ? cls.width / 2 + cls.walk : 0), 1);
+        if (usable < 4) continue;
+        const at = (s, off) => [A.x + dx * s + rx * off, A.z + dz * s + rz * off];
+        const urban = dist !== D.PINE_RIDGE && dist !== D.AIRFIELD;
+        for (const side of [-1, 1]) {
+            const off = side * (cls.width / 2);
+            const faceRoad = side > 0 ? Math.atan2(-rx, -rz) : Math.atan2(rx, rz);    // yaw that faces the road from this side
+            // Lamps.
+            if (urban || cls === ROAD.AVENUE) {
+                const step = cls === ROAD.LANE ? 22 : 30;
+                for (let s = startPad + (side > 0 ? 4 : 4 + step / 2); s < e.len - endPad; s += step) {
+                    const [x, z] = at(s, off + side * 0.55);
+                    const p = prop(PROP.LAMP, x, z, faceRoad);
+                    const [lx, lz] = at(s, off - side * 1.6);
+                    C.lights.push({ x: lx, y: p.y + 7.6, z: lz, kind: 'lamp', gy: H(lx, lz) });
+                }
+            } else if (dist === D.PINE_RIDGE && rng.chance(0.3)) {
+                // Wooden posts with reflectors (as bollards).
+                for (let s = startPad; s < e.len - endPad; s += 15) { const [x, z] = at(s, off + side * 0.7); prop(PROP.BOLLARD, x, z, 0); }
+            }
+            // Street trees.
+            const treeStep = { [D.DOWNTOWN]: 13, [D.BOARDWALK]: 12, [D.OLD_QUARTER]: 0, [D.SUNSET_HILLS]: 14, [D.HARBORSIDE]: 0, [D.RUSTBELT]: 0, [D.AIRFIELD]: 0, [D.PINE_RIDGE]: 0 }[dist];
+            if (treeStep && cls.walk >= 3) {
+                for (let s = startPad + 8; s < e.len - endPad - 3; s += treeStep) {
+                    if (rng.chance(0.2)) continue;
+                    const [x, z] = at(s, off + side * 1.1);
+                    tree(x, z, dist === D.BOARDWALK ? TREE.PALM : TREE.BROAD, dist === D.BOARDWALK ? rng.float(0.9, 1.2) : rng.float(0.65, 0.9));
+                }
+            }
+            if (urban && cls.walk >= 2) {
+                if (rng.chance(0.5)) { const [x, z] = at(startPad + rng.float(2, usable - 2), off + side * 0.45); prop(PROP.HYDRANT, x, z, faceRoad); }
+                if (rng.chance(0.55)) { const [x, z] = at(startPad + 1.5, off + side * 0.6); prop(PROP.BIN, x, z, faceRoad); }
+                if (rng.chance(0.35)) { const [x, z] = at(startPad + rng.float(3, Math.max(3.5, usable - 3)), off + side * (cls.walk - 0.7)); prop(PROP.BENCH, x, z, faceRoad); }
+                if (dist !== D.SUNSET_HILLS && rng.chance(0.18)) { const [x, z] = at(e.len - endPad - 1.5, off + side * 0.7); prop(PROP.MAILBOX, x, z, faceRoad); }
+                if (cls === ROAD.AVENUE && rng.chance(0.3)) { const [x, z] = at(startPad + usable * 0.5, off + side * 1.6); prop(PROP.BUSSTOP, x, z, faceRoad); }
+                if (rng.chance(0.06)) { const [x, z] = at(startPad + usable * 0.3, off + side * (cls.walk - 0.6)); prop(PROP.PHONE, x, z, faceRoad); }
+            }
+            // Parked cars in the parking lanes.
+            if (cls.park > 0) {
+                const pr = { [D.DOWNTOWN]: 0.5, [D.BOARDWALK]: 0.45, [D.OLD_QUARTER]: 0.55, [D.SUNSET_HILLS]: 0.22, [D.HARBORSIDE]: 0.3, [D.RUSTBELT]: 0.3, [D.AIRFIELD]: 0.15, [D.PINE_RIDGE]: 0.05 }[dist];
+                for (let s = startPad + 9; s < e.len - endPad - 7; s += 6.4) {
+                    if (!rng.chance(pr)) continue;
+                    const [x, z] = at(s, side * (cls.width / 2 - cls.park / 2 - 0.05));
+                    const yaw = side > 0 ? Math.atan2(dx, dz) : Math.atan2(-dx, -dz);
+                    parkedCar(x, z, yaw, dist === D.RUSTBELT || dist === D.HARBORSIDE ? rng.pick(['van', 'pickup', 'saloon', 'suv']) : undefined);
+                }
+            }
+        }
+        // Billboards along avenues in the busy districts.
+        if (cls === ROAD.AVENUE && urban && rng.chance(0.18)) {
+            const side = rng.sign();
+            const [x, z] = at(startPad + usable / 2, side * (cls.width / 2 + cls.walk + 2.5));
+            if (!isOcc(x, z) || isOcc(x, z) === 1) {
+                const faceRoad = side > 0 ? Math.atan2(-rx, -rz) : Math.atan2(rx, rz);
+                const g = H(x, z);
+                prop(PROP.BILLBOARD, x, z, faceRoad);
+                const fx = Math.sin(faceRoad), fz = Math.cos(faceRoad);
+                sign(x + fx * 0.35, g + 7.5, z + fz * 0.35, faceRoad, 9, 3.2, rng.int(0, SIGN_NAMES.length - 1));
+            }
+        }
+    }
+    // Traffic lights at signalled junctions: a post on the near right corner of every arm.
+    for (const n of plan.nodes) {
+        if (!n.signal) continue;
+        for (let k = 0; k < 4; k++) {
+            const ei = n.arms[k]; if (ei < 0) continue;
+            const e = plan.edges[ei], cls = ROAD_BY_ID[e.cls];
+            const [ax, az] = DIRS[k];
+            const mx = -ax, mz = -az;               // travel direction of cars arriving on this arm
+            const rx = -mz, rz = mx;                 // their right
+            const along = (k % 2 === 0 ? n.hz : n.hx) + 1.0;
+            const x = n.x + ax * along + rx * (cls.width / 2 + 0.7);
+            const z = n.z + az * along + rz * (cls.width / 2 + 0.7);
+            const yaw = Math.atan2(-mx, -mz);       // faces the arriving cars
+            C.tlights.push({ x, z, y: H(x, z), yaw, node: n.id, arm: k, reach: cls.width / 2 - 1.5 });
+            C.cols.push({ t: 'circle', x, z, r: 0.2, y0: H(x, z), y1: H(x, z) + 6 });
+        }
+    }
+
+    // ------------------------------------------------------------ dead ends at the water
+    // A street that stops at the beach or the quay gets a row of barriers across its end
+    // (they give way to a car, but nobody drives into the sea without noticing).
+    for (const n of plan.nodes) {
+        if (n.edges.length !== 1) continue;
+        const e = plan.edges[n.edges[0]], cls = ROAD_BY_ID[e.cls];
+        const o = plan.nodes[e.a === n.id ? e.b : e.a];
+        const dx = (n.x - o.x) / e.len, dz = (n.z - o.z) / e.len;     // outwards
+        let sea = false;
+        for (let k = 10; k <= 70 && !sea; k += 10) if (H(n.x + dx * k, n.z + dz * k) < 0.3) sea = true;
+        if (!sea) continue;
+        const rx = -dz, rz = dx;
+        const rot = Math.atan2(-rz, rx);    // the barrier's long side across the road
+        const half = cls.width / 2 - 1.0;
+        for (let w = -half; w <= half + 0.01; w += 2.2) {
+            const x = n.x - dx * 1.5 + rx * w, z = n.z - dz * 1.5 + rz * w;
+            if (H(x, z) > 0.3) prop(PROP.BARRIER, x, z, rot);
+        }
+    }
+
+    // ------------------------------------------------------------ the park
+    {
+        const steps = 26;
+        for (let k = 0; k < 160; k++) {
+            const a = rng.float(0, Math.PI * 2), rr = Math.sqrt(rng.next()) * (PARK.r - 6);
+            const x = PARK.x + Math.cos(a) * rr, z = PARK.z + Math.sin(a) * rr;
+            if (Math.abs(x - PARK.x) < 4 || Math.abs(z - PARK.z) < 4) continue;
+            if ((x - PARK.x) ** 2 + (z - PARK.z) ** 2 < 18 * 18) continue;
+            tree(x, z, rng.chance(0.15) ? TREE.CYPRESS : TREE.BROAD, rng.float(0.8, 1.35));
+        }
+        ground(PARK.x - PARK.r, PARK.z - PARK.r, PARK.x + PARK.r, PARK.z + PARK.r, 'park');
+        ground(PARK.x - PARK.r, PARK.z - 2.5, PARK.x + PARK.r, PARK.z + 2.5, 'path');
+        ground(PARK.x - 2.5, PARK.z - PARK.r, PARK.x + 2.5, PARK.z + PARK.r, 'path');
+        const g = H(PARK.x, PARK.z);
+        C.landmarks.fountain = { x: PARK.x, z: PARK.z, y: g };
+        cyl(PARK.x, g, PARK.z, 6.5, 0.7, 0xc9c1b2, { kind: 1 });
+        C.pools.push({ x: PARK.x, z: PARK.z, y: g + 0.6, w: 12, d: 12, round: true });
+        cyl(PARK.x, g, PARK.z, 0.8, 3.2, 0xd8d0c0, { kind: 1 });
+        for (let k = 0; k < steps; k++) {
+            const t = (k / steps) * 2 - 1;
+            if (Math.abs(t) < 0.15) continue;
+            const along = t * (PARK.r - 8);
+            prop(PROP.BENCH, PARK.x + along, PARK.z + 4, Math.PI);
+            prop(PROP.BENCH, PARK.x - 4, PARK.z + along, Math.PI / 2);
+            if (k % 3 === 0) {
+                prop(PROP.LAMP, PARK.x + along, PARK.z - 3.2, 0, { small: true });
+                C.lights.push({ x: PARK.x + along, y: g + 4, z: PARK.z - 3.2, kind: 'lamp', gy: H(PARK.x + along, PARK.z - 3.2), small: true });
+            }
+        }
+        mark(PARK.x - PARK.r, PARK.z - PARK.r, PARK.x + PARK.r, PARK.z + PARK.r, 1);
+    }
+
+    // ------------------------------------------------------------ the airfield
+    {
+        const zR = RUNWAY.z;
+        C.landmarks.runway = { ...RUNWAY, y: H((RUNWAY.x0 + RUNWAY.x1) / 2, zR) };
+        mark(RUNWAY.x0, zR - RUNWAY.w / 2, RUNWAY.x1, zR + RUNWAY.w / 2, 1);
+        ground(AIRFIELD_PAD.x0, AIRFIELD_PAD.z0, AIRFIELD_PAD.x1, AIRFIELD_PAD.z1, 'desert');
+        ground(RUNWAY.x0 + 80, zR - 95, RUNWAY.x1 - 300, zR - 40, 'apron');
+        // Hangars along the north side.
+        for (let k = 0; k < 5; k++) {
+            const x = RUNWAY.x0 + 140 + k * 62, z = zR - 128;
+            const g = H(x, z);
+            box(x, z, 44, 34, g, 14, FAC.HANGAR, 0, { tint: rng.float(0.85, 1.05) });
+            gable(x, z, 45, 35, g + 14, 4, 0, 0x8e979e);
+            if (k === 1 || k === 3) C.spots.planes.push({ x, z: z + 30, y: g, yaw: Math.PI, kind: k === 1 ? 0 : 1 + (k === 3 ? 0 : 1) });
+        }
+        // Terminal and the control tower.
+        const tx = RUNWAY.x0 + 470, tz = zR - 130;
+        const tg = H(tx, tz);
+        const tb = box(tx, tz, 70, 26, tg, 9.2, FAC.GLASS_TEAL, 1);
+        shopSigns(tb, tg, [2]);
+        cornice(tx, tz, 70, 26, tg + 9.2, 0xd8d8d8);
+        C.landmarks.control = { x: tx + 50, z: tz - 4, y: H(tx + 50, tz - 4) };
+        C.cols.push({ t: 'circle', x: tx + 50, z: tz - 4, r: 4, y0: tg, y1: tg + 38 });
+        mark(tx + 46, tz - 8, tx + 54, tz, 2);
+        C.spots.planes.push({ x: RUNWAY.x0 + 260, z: zR - 72, y: H(RUNWAY.x0 + 260, zR - 72), yaw: Math.PI / 2, kind: 1 });
+        C.spots.planes.push({ x: RUNWAY.x0 + 320, z: zR - 72, y: H(RUNWAY.x0 + 320, zR - 72), yaw: Math.PI / 2, kind: 2 });
+        C.spots.planes.push({ x: RUNWAY.x0 + 380, z: zR - 72, y: H(RUNWAY.x0 + 380, zR - 72), yaw: Math.PI / 2, kind: 3 });
+        C.spots.planes.push({ x: RUNWAY.x0 + 200, z: zR - 72, y: H(RUNWAY.x0 + 200, zR - 72), yaw: Math.PI / 2, kind: 0 });
+        // Fuel tanks.
+        for (let k = 0; k < 3; k++) cyl(RUNWAY.x1 - 120 + k * 16, H(RUNWAY.x1 - 120, zR - 120), zR - 120, 6, 8, 0xe6e6e0, { kind: 5 });
+        // The drive-in screen in the flats south of the runway.
+        const sx = RUNWAY.x0 + 700, sz = zR + 150;
+        C.landmarks.screen = { x: sx, z: sz, y: H(sx, sz) };
+        C.cols.push({ t: 'box', x: sx, z: sz, hx: 14, hz: 1.2, y0: H(sx, sz), y1: H(sx, sz) + 18 });
+        for (let k = 0; k < 14; k++) parkedCar(sx - 30 + (k % 7) * 9, sz + 30 + Math.floor(k / 7) * 12, Math.PI, undefined);
+        // Windsock poles and runway lights handled by the landmark builder.
+    }
+
+    // ------------------------------------------------------------ other landmarks
+    {
+        // Big wheel and roller coaster on the Boardwalk beach; the pier runs out to sea.
+        const bx = DISTRICTS[2].seed[0], bz = DISTRICTS[2].seed[1];
+        // Find the beach line straight south of the district centre.
+        let beachZ = bz;
+        for (let z = bz - 200; z < bz + 400; z += 4) { if (H(bx, z) < 1.2) { beachZ = z; break; } }
+        const wz = beachZ - 34, wx = bx + 40;
+        C.landmarks.wheel = { x: wx, z: wz, y: H(wx, wz) };
+        C.cols.push({ t: 'box', x: wx, z: wz, hx: 3, hz: 6, y0: H(wx, wz), y1: H(wx, wz) + 70 });
+        mark(wx - 30, wz - 8, wx + 30, wz + 8, 2);
+        const cx = bx - 70, cz = beachZ - 40;
+        C.landmarks.coaster = { x: cx, z: cz, y: H(cx, cz) };
+        mark(cx - 45, cz - 22, cx + 45, cz + 22, 2);
+        C.landmarks.pier = { x: bx - 5, z0: beachZ - 22, z1: beachZ + 210, w: 14, y: 4.0 };
+        C.spots.boats.push({ x: bx + 16, z: beachZ + 60, kind: 0 }, { x: bx + 18, z: beachZ + 110, kind: 1 });
+        // Harborside quay with gantry cranes facing the bay.
+        const hx = DISTRICTS[1].seed[0] - 40, hz = DISTRICTS[1].seed[1];
+        let quayZ = hz; let found = false;
+        for (let x = hx - 200; x < hx + 200 && !found; x += 20) {
+            for (let z = hz - 150; z < hz + 300; z += 4) { if (H(x, z) < 1.0) { quayZ = z; found = true; C.landmarks.quay = { x, z }; break; } }
+        }
+        for (let k = 0; k < 3; k++) {
+            const qx = (C.landmarks.quay ? C.landmarks.quay.x : hx) - 60 + k * 60;
+            let qz = quayZ;
+            for (let z = hz - 200; z < hz + 300; z += 2) { if (H(qx, z) < 1.0) { qz = z; break; } }
+            C.cranes.push({ x: qx, z: qz - 14, y: H(qx, qz - 18), yaw: 0, main: k === 1 });
+            C.cols.push({ t: 'box', x: qx - 9, z: qz - 14, hx: 1.2, hz: 12, y0: H(qx, qz - 14), y1: H(qx, qz - 14) + 50 });
+            C.cols.push({ t: 'box', x: qx + 9, z: qz - 14, hx: 1.2, hz: 12, y0: H(qx, qz - 14), y1: H(qx, qz - 14) + 50 });
+        }
+        C.spots.boats.push({ x: (C.landmarks.quay ? C.landmarks.quay.x : hx) + 100, z: quayZ + 30, kind: 1 });
+        C.spots.boats.push({ x: (C.landmarks.quay ? C.landmarks.quay.x : hx) + 130, z: quayZ + 28, kind: 0 });
+        // Smokestacks.
+        const sx = DISTRICTS[5].seed[0], sz = DISTRICTS[5].seed[1];
+        const sc = nearestCell(sx, sz, (r) => r.d0 === D.RUSTBELT && cellLand(r));
+        const ssx = sc ? sc.cx : sx, ssz = sc ? sc.cz : sz;
+        C.landmarks.stacks = { x: ssx, z: ssz, y: H(ssx, ssz) };
+        C.cols.push({ t: 'circle', x: ssx - 9, z: ssz, r: 4.2, y0: H(ssx, ssz), y1: H(ssx, ssz) + 90 });
+        C.cols.push({ t: 'circle', x: ssx + 9, z: ssz, r: 4.2, y0: H(ssx, ssz), y1: H(ssx, ssz) + 90 });
+        // Hillside sign facing the middle of town.
+        const hs = { x: -990, z: -300 };
+        C.landmarks.sign = { x: hs.x, z: hs.z, y: H(hs.x, hs.z) };
+        // Fire lookout on the ridge: the highest point near the ridge's south shoulder.
+        let best = { x: 27, z: -575, h: -1 };
+        for (let z = -760; z < -420; z += 12) for (let x = -300; x < 300; x += 12) { const h = H(x, z); if (h > best.h) best = { x, z, h }; }
+        C.landmarks.lookout = { x: best.x, z: best.z, y: best.h };
+        C.cols.push({ t: 'box', x: best.x, z: best.z, hx: 3.5, hz: 3.5, y0: best.h - 1, y1: best.h + 22 });
+        mark(best.x - 5, best.z - 5, best.x + 5, best.z + 5, 2);
+    }
+
+    // ------------------------------------------------------------ trees in open land
+    {
+        const step = 9;
+        const dens = { [D.DOWNTOWN]: 0.02, [D.HARBORSIDE]: 0.01, [D.BOARDWALK]: 0.05, [D.OLD_QUARTER]: 0.03, [D.SUNSET_HILLS]: 0.3, [D.RUSTBELT]: 0.04, [D.AIRFIELD]: 0.015, [D.PINE_RIDGE]: 0.62 };
+        const treeScale = opts.treeDensity ?? 1;
+        for (let z = WORLD.z0 + 40; z < WORLD.z1 - 40; z += step) {
+            for (let x = WORLD.x0 + 40; x < WORLD.x1 - 40; x += step) {
+                const jx = x + (hash2(Math.round(x), Math.round(z), seed + 3) - 0.5) * step * 0.9;
+                const jz = z + (hash2(Math.round(x), Math.round(z), seed + 4) - 0.5) * step * 0.9;
+                const d = plan.district(jx, jz);
+                if (d === D.SEA) continue;
+                const h = H(jx, jz);
+                if (h < 2.2 || h > 205) continue;
+                if (isOcc(jx, jz)) continue;
+                if (inLake(jx, jz, 6) || inPad(jx, jz) || inPark(jx, jz, 4)) continue;
+                const n = 0.5 + 0.5 * fbm2(jx / 120, jz / 120, 3, seed + 99);
+                let p = dens[d] * (0.4 + 1.2 * n) * treeScale;
+                if (d === D.PINE_RIDGE && h > 160) p *= 0.4;
+                if (hash2(Math.round(jx * 3), Math.round(jz * 3), seed + 5) > p) continue;
+                let type = TREE.BROAD;
+                if (d === D.PINE_RIDGE) type = h > 40 || hash2(Math.round(jx), Math.round(jz), 7) < 0.7 ? TREE.PINE : TREE.BROAD;
+                else if (d === D.SUNSET_HILLS) type = hash2(Math.round(jx), Math.round(jz), 8) < 0.3 ? TREE.CYPRESS : hash2(Math.round(jx), Math.round(jz), 9) < 0.35 ? TREE.PINE : TREE.BROAD;
+                else if (d === D.AIRFIELD) type = TREE.CACTUS;
+                else if (d === D.BOARDWALK) type = TREE.PALM;
+                tree(jx, jz, type, 0.75 + 0.6 * hash2(Math.round(jx), Math.round(jz), 10), d !== D.PINE_RIDGE || hash2(Math.round(jx), Math.round(jz), 12) < 0.5);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ places for things to do
+    {
+        // Garages (tuning), taxi ranks, the bike dealer, hospitals and police stations
+        // at the kerb of chosen streets.
+        const kerbSpot = (x, z, pred = () => true) => {
+            const nr = plan.nearestRoad(x, z, 500);
+            if (!nr) return null;
+            const e = nr.edge, cls = ROAD_BY_ID[e.cls];
+            const A = plan.nodes[e.a], B = plan.nodes[e.b];
+            const dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len;
+            const off = cls.width / 2 - 1.4;
+            const t = clamp(nr.t, 0.35, 0.65);
+            const px = lerp(A.x, B.x, t) - dz * off, pz = lerp(A.z, B.z, t) + dx * off;
+            if (!pred(e)) return null;
+            return { x: px, z: pz, y: plan.roadHeightOnEdge(e, px, pz), yaw: Math.atan2(dx, dz), edge: e.id };
+        };
+        const add = (list, x, z, extra) => { const s = kerbSpot(x, z); if (s) list.push({ ...s, ...extra }); };
+        add(C.spots.garages, DISTRICTS[5].seed[0] - 60, DISTRICTS[5].seed[1] + 80, { name: "Vic's Garage" });
+        add(C.spots.garages, DISTRICTS[0].seed[0] - 160, DISTRICTS[0].seed[1] - 110, { name: 'Meridian Motor Works' });
+        add(C.spots.garages, DISTRICTS[4].seed[0] + 180, DISTRICTS[4].seed[1] + 160, { name: 'Hilltop Customs' });
+        add(C.spots.taxi, DISTRICTS[0].seed[0] + 90, DISTRICTS[0].seed[1] - 40, { name: 'Downtown taxi rank' });
+        add(C.spots.taxi, DISTRICTS[2].seed[0] + 60, DISTRICTS[2].seed[1] - 120, { name: 'Boardwalk taxi rank' });
+        add(C.spots.bikes, DISTRICTS[0].seed[0] + 120, DISTRICTS[0].seed[1] + 100, { name: 'Moto Meridian' });
+        add(C.spots.bikes, DISTRICTS[3].seed[0] - 60, DISTRICTS[3].seed[1] - 120, { name: 'Old Quarter Motorcycles' });
+        add(C.spots.hospitals, DISTRICTS[0].seed[0] - 60, DISTRICTS[0].seed[1] + 150, { name: 'Meridian General' });
+        add(C.spots.police, DISTRICTS[0].seed[0] + 200, DISTRICTS[0].seed[1] - 150, { name: 'Police headquarters' });
+        add(C.spots.police, DISTRICTS[3].seed[0] + 50, DISTRICTS[3].seed[1] - 200, { name: 'Old Quarter precinct' });
+        add(C.spots.gunshops, DISTRICTS[0].seed[0] + 60, DISTRICTS[0].seed[1] - 120, { name: 'Harbor Arms' });
+        add(C.spots.gunshops, DISTRICTS[1].seed[0] - 40, DISTRICTS[1].seed[1] - 60, { name: 'Harbor Arms Dockside' });
+        add(C.spots.gunshops, DISTRICTS[3].seed[0] + 90, DISTRICTS[3].seed[1] + 70, { name: 'Harbor Arms Old Quarter' });
+        // Stunt ramps on long straight runs.
+        const ramps = [];
+        const runs = [];
+        for (const e of plan.edges) {
+            if (e.cls !== ROAD.AVENUE.id && e.cls !== ROAD.RURAL.id && e.cls !== ROAD.STREET.id) continue;
+            const A = plan.nodes[e.a];
+            if (A.junction) continue;
+            runs.push(e);
+        }
+        const rr = new Rng(seed * 31 + 5);
+        for (let k = 0; k < 400 && ramps.length < 10; k++) {
+            const e = rr.pick(runs); if (!e) break;
+            const A = plan.nodes[e.a], B = plan.nodes[e.b];
+            if (ramps.some((r) => Math.hypot(r.x - A.x, r.z - A.z) < 300)) continue;
+            const d = e.district;
+            if (ramps.filter((r) => r.district === d).length >= 2) continue;
+            const dir = rr.chance(0.5) ? 1 : -1;
+            const dx = (B.x - A.x) / e.len * dir, dz = (B.z - A.z) / e.len * dir;
+            const cls = ROAD_BY_ID[e.cls];
+            const lane = cls.lanes === 2 ? cls.laneW * 1.5 : cls.laneW * 0.5;
+            const mx = (A.x + B.x) / 2 - dz * lane, mz = (A.z + B.z) / 2 + dx * lane;
+            ramps.push({ x: mx, z: mz, y: plan.heightAt(mx, mz), yaw: Math.atan2(dx, dz), district: d, edge: e.id });
+        }
+        C.spots.ramps = ramps;
+    }
+    return C;
+}

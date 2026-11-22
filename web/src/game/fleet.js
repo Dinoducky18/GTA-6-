@@ -1,0 +1,99 @@
+// Vehicles waiting to be used: motorbikes at the dealers, a jet ski and a centre-console
+// at the docks, a light aircraft and three fighter jets at the Airfield. They are free
+// to take (test rides and rentals, no crime) and come back to their place after a while.
+
+import { Bike, BIKE_NAMES } from '../vehicles/bike.js';
+import { Boat, BOAT_TYPES } from '../vehicles/boat.js';
+import { Plane, PLANE_TYPES } from '../vehicles/plane.js';
+import { ROAD_BY_ID } from '../world/plan.js';
+
+export class Fleet {
+    constructor(game) {
+        this.game = game;
+        this.world = game.world;
+        this.slots = [];
+        const C = this.world.content;
+        // bikes in a row at the kerb by each dealer
+        for (const s of C.spots.bikes) {
+            const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
+            // five to a dealer, a different five at each
+            const first = C.spots.bikes.indexOf(s) * 5;
+            [0, 1, 2, 3, 4].map((j) => BIKE_NAMES[(first + j) % BIKE_NAMES.length]).forEach((name, i) => {
+                const x = s.x + fx * (i - 2) * 1.9, z = s.z + fz * (i - 2) * 1.9;
+                this.slots.push({ kind: 'bike', name, x, z, yaw: s.yaw + Math.PI / 2 * 0.9, make: () => new Bike(this.world, name) });
+            });
+            game.activities.addMarker('bike', s.x, s.z, 3.5, { name: s.name });
+        }
+        // boats: find water deep enough near each dock spot
+        for (const s of C.spots.boats) {
+            const p = this.findWater(s.x, s.z);
+            if (!p) continue;
+            const type = s.kind || 0;
+            this.slots.push({ kind: 'boat', name: BOAT_TYPES[type].name, x: p.x, z: p.z, yaw: Math.PI, make: () => new Boat(this.world, type) });
+        }
+        // aircraft on the apron
+        for (const s of C.spots.planes) {
+            const type = s.kind || 0;
+            this.slots.push({ kind: 'plane', name: PLANE_TYPES[type].name, x: s.x, z: s.z, yaw: s.yaw, make: () => new Plane(this.world, type) });
+        }
+        for (const sl of this.slots) this.spawn(sl);
+        this.timer = 0;
+    }
+
+    findWater(x, z) {
+        const plan = this.world.plan;
+        for (let r = 0; r < 120; r += 6) {
+            for (let a = 0; a < 12; a++) {
+                const px = x + Math.cos(a * 0.52) * r, pz = z + Math.sin(a * 0.52) * r;
+                if (plan.heightAt(px, pz) < -1.5 && plan.heightAt(px + 4, pz) < -1 && plan.heightAt(px - 4, pz) < -1 && plan.heightAt(px, pz + 4) < -1 && plan.heightAt(px, pz - 4) < -1) {
+                    // not under the pier
+                    const p = this.world.content.landmarks.pier;
+                    if (p && Math.abs(px - p.x) < p.w / 2 + 4 && pz > p.z0 - 5 && pz < p.z1 + 5) continue;
+                    return { x: px, z: pz };
+                }
+            }
+        }
+        return null;
+    }
+
+    spawn(sl) {
+        const g = this.game;
+        const v = sl.make();
+        v.place(sl.x, this.world.groundAt(sl.x, sl.z), sl.z, sl.yaw);
+        v.onCrash = (veh, impact, px, py, pz) => g.onCrash(veh, impact, px, py, pz);
+        v.onProp = (col, speed, veh) => g.onProp(col, speed, veh);
+        v.awake = false;
+        v.rental = true;
+        v.slot = sl;
+        g.scene.add(v.group);
+        g.vehicles.push(v);
+        v.syncVisual(1, 0);
+        sl.vehicle = v;
+    }
+
+    update(dt, game) {
+        this.timer -= dt;
+        if (this.timer > 0) return;
+        this.timer = 2;
+        const P = game.playerPos();
+        for (const sl of this.slots) {
+            const v = sl.vehicle;
+            const away = Math.hypot(P.x - sl.x, P.z - sl.z);
+            if (v && game.vehicles.includes(v)) {
+                // left somewhere else: take it back when nobody is looking
+                const vp = v.group.position;
+                const moved = Math.hypot(vp.x - sl.x, vp.z - sl.z) > 15;
+                if (moved && game.vehicle !== v && away > 220 && vp.distanceTo(P) > 220) { game.removeVehicle(v); sl.vehicle = null; }
+            } else if (away > 220) this.spawn(sl);
+        }
+    }
+
+    blips(out) {
+        for (const sl of this.slots) {
+            if (sl.kind === 'bike') continue;
+            out.push({ x: sl.x, z: sl.z, color: sl.kind === 'boat' ? '#2ad8c8' : '#f0f0ff', size: 3.5, cat: 'dealer', icon: sl.kind === 'boat' ? 'boat' : 'plane', label: sl.kind === 'boat' ? 'Boat' : 'Aircraft', kind: 'free to take' });
+        }
+    }
+}
+
+void ROAD_BY_ID;

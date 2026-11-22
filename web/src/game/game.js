@@ -1,0 +1,1032 @@
+// The game: states (title, playing, paused, garage), the frame loop with a fixed 120 Hz
+// physics step and interpolation, the player in and out of vehicles, and the systems
+// that make Port Meridian live.
+
+import * as THREE from 'three';
+import { qualityOf, saveGame, loadGame, hasSave, storageErrorText, QUALITY } from '../core/settings.js';
+import { SavesScreen } from '../ui/saves.js';
+import { clamp, wrapAngle } from '../core/rng.js';
+import { ROAD_BY_ID } from '../world/plan.js';
+import { Car } from '../vehicles/car.js';
+import { CameraRig } from './camera.js';
+import { Player } from './player.js';
+import { Debris } from './debris.js';
+import { collideVehicles } from './collide.js';
+import { RoadNet } from '../ai/roadnet.js';
+import { Traffic } from '../ai/traffic.js';
+import { Peds } from '../ai/peds.js';
+import { Police } from '../ai/police.js';
+import { Officers } from '../ai/officers.js';
+import { Parked } from '../ai/parked.js';
+import { Activities } from './activities.js';
+import { Garage } from './garage.js';
+import { Fleet } from './fleet.js';
+import { GameAudio } from '../audio/audio.js';
+import { Perf } from '../core/perf.js';
+import { softbodyFrame } from '../physics/softbody_game.js';   // SOFT-BODY HOOK (optional)
+import { installPeople } from './people.js';
+import { Weapons } from './weapons.js';
+import { Loadout } from './loadout.js';
+import { GunShop } from './gunshop.js';
+import { prewarmCars } from '../vehicles/carinst.js';
+import { prebuild } from '../vehicles/carprebuild.js';
+import { Range } from './range.js';
+import { installCrimes } from '../crime/crimes.js';
+import { installRoster } from './roster.js';
+import { Nav } from './nav.js';
+import { CATS } from '../ui/maps.js';
+
+const FIXED = 1 / 120;
+const _look = new THREE.Vector3(), _hp = new THREE.Vector3(), _ht = new THREE.Vector3();
+const MAX_STEPS = 10;       // physics steps a frame can catch up: below 12 fps the game slows down rather than doing ever more work per frame
+
+export class Game {
+    constructor(o) {
+        Object.assign(this, o);
+        this.state = 'loading';
+        this.hour = 15.5;
+        this.money = 500;
+        this.resScale = this.settings.resScale;
+        this.fpsShown = false;
+        this.clock = new THREE.Clock();
+        this.acc = 0;
+        this.realTime = 0;
+        this.titleAngle = 0;
+        this.stats = { frames: 0, avgMs: 16, worst: 0, cpu: 1 };
+        this.perf = new Perf();          // where the time of a frame goes (core/perf.js); the pause menu shows its report
+        if (this.world) this.world.perf = this.perf;
+        this.autoResTimer = 0;
+        this.vehicles = [];          // every vehicle that has its own physics
+        this.mode = 'foot';
+        this.vehicle = null;
+        this.heading = 0;
+        this.headLights = null;
+        this.mapZoom = 1;
+        this.playTime = 0;
+        this.progress = { postcards: [], races: {}, stunts: [], jumps: 0 };
+        // What each playable character carries (guns, ammunition, health, armour): one
+        // Loadout per character, `who` is the one being played.
+        this.loadouts = [new Loadout('Player')];
+        this.who = 0;
+    }
+
+    // Play as another character: their guns, their health, and (roster.js) their place,
+    // car, money and wanted level. This is the switch without the camera's flight; the
+    // character wheel (Z) asks through roster.request(i). Returns false, with the reason
+    // on screen, when the game will not switch now.
+    switchCharacter(i) {
+        if (!this.loadouts[i] || i === this.who) return false;
+        if (this.roster) {
+            const why = this.roster.refusal(i);
+            if (why) { this.ui.message(why, 3); return false; }
+            this.roster.apply(i);
+            return true;
+        }
+        this.who = i;
+        this.weapons.use(this.loadouts[i]);
+        this.autosaveSoon('character');
+        return true;
+    }
+
+    async init() {
+        const ui = this.ui, world = this.world;
+        ui.buildMap(world.plan, world.content);
+        ui.on('play', () => this.startGame(false));
+        ui.on('continue', () => this.startGame(true));
+        ui.on('settings', () => ui.push('settings'));
+        ui.on('controls', () => ui.push('controls'));
+        ui.on('resume', () => this.resume());
+        // "Save game" in the pause menu writes the autosave slot; the save slots screen
+        // has three more, and loads, exports, imports and deletes (ui/saves.js)
+        ui.on('save', () => { this.save('auto', true); ui.pauseNote(this.saveOk ? 'Game saved' : `Not saved. ${storageErrorText() || 'The browser refused to store it.'}`, !this.saveOk); });
+        ui.on('restart', () => this.restartForQuality());
+        ui.on('perf', () => {
+            const box = document.getElementById('perfreport');
+            if (!box) return;
+            box.value = this.perfReport();
+            box.classList.remove('hidden');
+            box.focus(); box.select();
+            let copied = false;
+            try { copied = document.execCommand('copy'); } catch (e) { copied = false; }
+            ui.pauseNote(copied ? 'Performance report copied: paste it into a message' : 'Performance report shown below: select it and copy');
+        });
+        ui.on('title', () => { this.save('auto', true); this.toTitle(hasSave()); });
+        ui.onPauseShown = () => this.drawPauseMap();
+        ui.audio = () => this.audio;
+        this.saves = new SavesScreen(ui, {
+            inGame: () => this.state === 'paused',
+            save: (slot) => { this.save(slot, true); return this.saveOk; },
+            load: (slot) => this.startGame(true, slot),
+            changed: () => { if (this.state === 'title') this.toTitle(hasSave()); },
+        });
+        // the big map: a click sets the waypoint (on a place: there, with its name),
+        // a click on the waypoint clears it
+        ui.maps.onPick = (x, z, blip) => {
+            if (blip && blip.cat === 'waypoint') this.nav.clear('player');
+            else this.nav.setWaypoint(x, z, blip && blip.label ? blip.label : 'Waypoint', { quiet: true });
+            if (this.audio) this.audio.click();
+            this._blipT = -1;
+            this.drawPauseMap(true);
+        };
+        world.weather.setting = this.settings.weather;
+        world.weather.set(this.settings.weather === 'auto' ? 'clear' : this.settings.weather, true);
+        this.rig = new CameraRig(this.camera, world);
+        this.player = new Player(this.scene, world);
+        this.player.setVisible(false);
+        this.debris = new Debris(this.scene, world);
+        world.city.colliders && (this.colliders = world.city.colliders);
+        // player's headlights
+        this.headLights = [0, 1].map(() => {
+            const l = new THREE.SpotLight(0xfff1d8, 0, 70, 0.55, 0.45, 1.4);
+            this.scene.add(l); this.scene.add(l.target);
+            return l;
+        });
+        // hooks for the other systems (filled in by their modules)
+        this.systems = [];
+        this.audio = new GameAudio(this.settings);
+        world.onThunder = (d) => this.audio.thunder(d);
+        window.addEventListener('keydown', () => { if (this.state === 'playing') this.audio.resume(); });
+        window.addEventListener('beforeunload', () => { if ((this.state === 'playing' || this.state === 'paused') && this.settings.autosave !== 0) this.save('auto', true); });
+        this.autosave = 0;
+        this.canvas.addEventListener('mousedown', () => { if (this.state === 'playing') this.audio.resume(); });
+        // Esc while the mouse is captured: browsers use that Esc to release the mouse and
+        // do not pass it on, so losing the capture during play pauses the game.
+        this.input.onLockLost = () => {
+            if (this.state === 'playing') { this.pause(); this.pausedByLock = performance.now(); }
+        };
+        this.builtQuality = { ...this.quality };
+        await this.initSystems();
+        // warm up: compile shaders and fill the reflection probe once
+        world.update(0.016, this.camera.position, this.hour, this.quality);
+        world.sky.updateEnvironment(this.renderer, this.scene, 0, true);
+        // every shader the cars use, now and not when the first car of a kind drives up
+        prewarmCars(this.renderer, this.scene, this.camera, { physical: this.quality.name !== 'low', wear: this.quality.name !== 'low' });
+        this.warmShaders();
+        // the far bodies of every model are grown by now, or nearly (a moment's wait, never a long one)
+        prebuild.tick(4000);
+        await Promise.race([prebuild.idleFar(), new Promise((r) => setTimeout(r, 6000))]);
+    }
+
+    async initSystems() {
+        this.net = new RoadNet(this.world.plan);
+        this.nav = new Nav(this);          // waypoints and directions (nav.js): game.nav.setWaypoint(x, z, label) ...
+        this.traffic = new Traffic(this);
+        this.peds = new Peds(this);
+        this.police = new Police(this);
+        this.parked = new Parked(this);
+        this.activities = new Activities(this);
+        this.garage = new Garage(this);
+        this.fleet = new Fleet(this);
+        this.weapons = new Weapons(this);
+        this.officers = new Officers(this);
+        this.gunshop = new GunShop(this);
+        this.range = new Range(this);
+        const city = this.world.city, net = this.net;
+        this.systems.push(
+            { perfName: 'signals', update: (dt) => { net.update(dt); city.updateTrafficLights((t) => net.light(net.nodes[t.node], t.arm), this.camera.position); } },
+            this.traffic, this.peds, this.police, this.officers, this.parked, this.activities, this.fleet, this.range, this.nav,
+            { perfName: 'cleanup', update: () => this.cleanupVehicles() },
+        );
+        installPeople(this);      // figures and animations for everyone (people.js)
+        this.vehicleCollisions = () => { collideVehicles(this); this.traffic.wakeTouched(this); };
+        this.onPedHit = (p, v) => {
+            if (v === this.vehicle) { this.police.crime('ped', this.playerPos()); if (this.audio) this.audio.thud(); }
+        };
+        // a, b: the two vehicles; vaN, vbN: their velocities along the contact normal
+        // (which points from b to a) before the impulse.
+        this.onCarHit = (a, b, impact, vaN, vbN) => {
+            const mine = this.vehicle;
+            if (mine && ((a === mine && b.policeCar) || (b === mine && a.policeCar))) {
+                // who rammed whom: each car's speed towards the other
+                const mineApproach = a === mine ? -vaN : vbN;
+                const copApproach = a === mine ? vbN : -vaN;
+                if (mineApproach > 3 && mineApproach > copApproach + 0.5) this.police.crime('cop', this.playerPos());
+            }
+            if (impact > 8 && this.peds) this.peds.scare(a.pos, 20);
+        };
+        installCrimes(this);      // crimes, witnesses, fire, the record (crime/crimes.js)
+        installRoster(this);      // the four playable characters (roster.js)
+    }
+
+    cleanupVehicles() {
+        const P = this.playerPos();
+        for (const v of this.vehicles.slice()) {
+            if (v === this.vehicle || v === this.ownCar || v.owned || v.rental) continue;
+            if (this.police && this.police.units.some((u) => u.car === v)) continue;
+            const d = v.group.position.distanceTo(P);
+            if (d > 330 || (d > 140 && this.realTime - (v.wokeAt || 0) > 90)) this.removeVehicle(v);
+            else if (v.npcBrake && v.speed < 0.5) { v.controls.brake = 1; v.controls.throttle = 0; }
+        }
+    }
+
+    // Settings changed in the menu. Everything that can change in a running game changes
+    // at once: quality name, shadows and their map size, draw distance, resolution and
+    // its cap, the number of cars, people and rain drops, how far trees and street
+    // furniture are drawn (up to what was built). Texture detail, edge smoothing and the
+    // number of trees and props built need a restart (the menu offers one).
+    applySettings() {
+        const s = this.settings;
+        const q = qualityOf(s);
+        const Q = this.quality, B = this.builtQuality || Q;
+        Q.name = q.name;
+        Q.dprCap = q.dprCap;
+        Q.drawDistance = q.drawDistance;
+        Q.shadows = q.shadows;
+        Q.shadowRange = q.shadowRange;
+        Q.treeNear = Math.min(q.treeNear, B.treeNear);
+        Q.propRadius = Math.min(q.propRadius, B.propRadius);
+        this.resScale = s.resScale;
+        this.camera.far = q.drawDistance * 1.6;
+        this.camera.updateProjectionMatrix();
+        this.renderer.shadowMap.enabled = q.shadows;
+        const sky = this.world.sky;
+        sky.sun.castShadow = q.shadows;
+        sky.shadowRange = q.shadowRange;
+        if (sky.sun.shadow.mapSize.x !== q.shadowSize) {
+            sky.sun.shadow.mapSize.set(q.shadowSize, q.shadowSize);
+            if (sky.sun.shadow.map) { sky.sun.shadow.map.dispose(); sky.sun.shadow.map = null; }
+        }
+        Q.shadowSize = q.shadowSize;
+        if (this.traffic) this.traffic.setQuality(q.name);
+        if (this.peds) this.peds.setQuality(q.name);
+        if (this.parked) this.parked.setRadius(Q.propRadius);
+        this.world.rain.count = { low: 2500, medium: 5000, high: 8000, ultra: 12000 }[q.name] || 6000;
+        this.world.city.setQuality(Q, B);
+        if (this.tuner) this.tuner.applyEffects(this);
+        if (this.weapons) this.weapons.fx.density = s.effects === 'reduced' ? 0.5 : 1;      // half the particles of an impact
+        this.input.sensitivity = s.sensitivity;
+        this.input.invertY = s.invertY;
+        this.world.weather.setting = s.weather;
+        if (this.audio) this.audio.setVolume(s.volume, s.music);
+        this.ui.setRestartNeeded(this.needsRestart());
+        this.pauseDraw = 3;
+        this.resize();
+    }
+
+    // The parts of a quality preset that are built into the island when it starts.
+    needsRestart() {
+        const B = this.builtQuality, q = QUALITY[this.settings.quality];
+        if (!B || !q) return false;
+        return q.textureSize !== B.textureSize || q.antialias !== B.antialias || q.treeNearCap !== B.treeNearCap
+            || q.propCap !== B.propCap || q.waterDetail !== B.waterDetail || q.treeFarCap !== B.treeFarCap;
+    }
+
+    restartForQuality() {
+        const inGame = this.state === 'playing' || this.state === 'paused';
+        if (inGame) this.save('auto', true);
+        this.stopped = true;
+        try { sessionStorage.setItem('sbs.resume', inGame && this.saveOk ? '1' : '0'); } catch (e) { /* not needed */ }
+        window.location.reload();
+    }
+
+    toTitle(canContinue) {
+        this.state = 'title';
+        document.getElementById('app').classList.remove('paused');
+        this.ui.show('title');
+        this.ui.showHud(false);
+        document.getElementById('btn-continue').classList.toggle('hidden', !canContinue);
+        document.getElementById('btn-load').classList.toggle('hidden', !canContinue);
+        document.getElementById('btn-play').textContent = canContinue ? 'New game' : 'Play';
+        this.ui.focusFirst();
+        this.input.releaseLock();
+        this.input.wantLock = false;
+        if (this.weapons) this.weapons.hide();
+        if (this.roster) this.roster.wheel.reset();
+        if (this.audio) this.audio.setMuted(true);
+    }
+
+    // ------------------------------------------------------------------ start
+    // cont: continue from a save (the newest, or the slot named); otherwise a new game.
+    startGame(cont, slot) {
+        if (this.audio) { this.audio.resume(); this.audio.setMuted(false); }
+        const save = cont ? loadGame(slot) : null;
+        this.autosave = 0; this.wantSave = null;
+        for (const v of this.vehicles.slice()) if (!v.slot) this.removeVehicle(v);
+        if (this.police) { this.police.wanted = 0; this.police.units.length = 0; this.police.gunCrime = false; }
+        if (this.officers) this.officers.clear();
+        if (this.activities && this.activities.current) this.activities.endActivity();
+        if (this.range && this.range.active) this.range.stop(false);
+        if (this.nav) this.nav.clear();
+        this.mode = 'foot';
+        this.vehicle = null;
+        if (save) {
+            this.money = save.money ?? 500;
+            this.hour = save.hour ?? 15.5;
+            this.progress = { postcards: [], races: {}, stunts: [], jumps: 0, ...(save.progress || {}) };
+            this.carConfig = save.car || null;
+            this.playTime = save.playTime || 0;
+        } else {
+            this.money = 500;
+            this.hour = 14.5;
+            this.progress = { postcards: [], races: {}, stunts: [], jumps: 0 };
+            this.carConfig = null;
+            this.playTime = 0;
+        }
+        // guns, attachments, ammunition, health (a save from before there were guns
+        // starts with the pistol)
+        for (const l of this.loadouts) l.reset();
+        if (this.roster) this.roster.kits();       // (each character's own starting kit)
+        if (this.crimes) { this.crimes.reset(); if (save) this.crimes.load(save.crimes); }
+        if (save && Array.isArray(save.characters)) {
+            save.characters.forEach((c, i) => { if (!this.loadouts[i]) this.loadouts[i] = new Loadout(); this.loadouts[i].load(c); });
+            this.who = Math.max(0, Math.min(this.loadouts.length - 1, save.character | 0));
+        } else this.who = 0;
+        // every gun from the start, for new games and old saves alike (owned guns keep their parts)
+        for (const l of this.loadouts) l.giveAll();
+        this.weapons.use(this.loadouts[this.who]);
+        const cfg = this.carConfig || { kind: 'muscle', paint: 0xc8102e, finish: 'metallic', rim: 'five', rimColor: 0x2a2a2a, tint: 0.35, tune: {} };
+        this.carConfig = cfg;
+        const spot = save && save.pos ? save.pos : this.startSpot();
+        if (this.parked) this.parked.clearAround(spot.x, spot.z, 7);
+        const car = this.spawnCar(cfg.kind, spot.x, spot.z, spot.yaw, { ...cfg, owned: true, physical: this.quality.name !== 'low', wear: this.quality.name !== 'low' });
+        this.ownCar = car;
+        this.enterVehicle(car, true);
+        this.warmShaders();
+        this.perf.reset();
+        this.state = 'playing';
+        document.getElementById('app').classList.remove('paused');
+        this.ui.stack = [];
+        this.ui.hideAll();
+        this.ui.showHud(true);
+        this.ui.setMoney(this.money, true);        // (no count-up and no "+$" for what a save holds)
+        this._blipT = -1;
+        this.canvas.focus();
+        this.input.wantLock = true;
+        this.ui.big('PORT MERIDIAN', 2.5);
+        this.ui.message('W A S D to drive, F to get out, Esc for the map. On foot: right mouse aims, left mouse fires, Tab picks a weapon', 7);
+        this.input.clearButtons();
+        if (this.roster) this.roster.started(save);
+        if (this.onStart) this.onStart(cont);
+    }
+
+    // Where a new game starts: a lane in Downtown, clear of activity markers.
+    startSpot() {
+        const plan = this.world.plan;
+        const markers = this.activities ? this.activities.markers : [];
+        const tries = [[60, 470], [60, 430], [110, 560], [10, 560], [60, 560]];
+        let spot = null;
+        for (const [x, z] of tries) {
+            const nr = plan.nearestRoad(x, z, 600);
+            if (!nr) continue;
+            const s = this.laneSpot(nr.edge, nr.t);
+            if (!spot) spot = s;
+            if (markers.every((m) => m.hidden || Math.hypot(m.x - s.x, m.z - s.z) > m.r + 18)) { spot = s; break; }
+        }
+        return spot;
+    }
+
+    // A point in the right-hand lane of an edge, facing along it.
+    laneSpot(e, t) {
+        const plan = this.world.plan;
+        const A = plan.nodes[e.a], B = plan.nodes[e.b];
+        const cls = ROAD_BY_ID[e.cls];
+        const dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len;
+        const off = cls.lanes === 2 ? cls.laneW * 1.5 : cls.laneW * 0.5;
+        const tt = clamp(t, 0.25, 0.75);
+        const x = A.x + (B.x - A.x) * tt - dz * off, z = A.z + (B.z - A.z) * tt + dx * off;
+        return { x, z, y: plan.edgeHeight(e, tt), yaw: Math.atan2(dx, dz) };
+    }
+
+    spawnCar(kind, x, z, yaw, opts = {}) {
+        const car = new Car(this.world, kind, opts);
+        car.place(x, this.world.groundAt(x, z), z, yaw);
+        car.onCrash = (c, impact, px, py, pz) => this.onCrash(c, impact, px, py, pz);
+        car.onProp = (col, speed, c) => this.onProp(col, speed, c);
+        car.onParked = (pc, c) => this.onParkedHit(pc, c);
+        this.scene.add(car.group);
+        this.vehicles.push(car);
+        return car;
+    }
+
+    removeVehicle(v) {
+        const i = this.vehicles.indexOf(v);
+        if (i >= 0) this.vehicles.splice(i, 1);
+        this.scene.remove(v.group);
+        if (v.dispose) v.dispose();
+    }
+
+    // ------------------------------------------------------------------ in and out
+    enterVehicle(v, silent = false) {
+        this.vehicle = v;
+        v.awake = true;
+        this.mode = 'drive';
+        v.driver = 'player';
+        this.player.setVisible(false);
+        this.rig.mode = this.driveCamMode || 0;
+        if (!silent) this.ui.message(v.name, 2);
+        if (this.onEnterVehicle) this.onEnterVehicle(v);
+    }
+
+    exitVehicle(thrown = false) {
+        const v = this.vehicle;
+        if (!v) return;
+        if (!thrown && v.speed > 6 && v.type !== 'boat') { this.ui.message(v.type === 'plane' ? 'Land first' : 'Slow down to get out', 1.5); return; }
+        const g = v.group;
+        const left = new THREE.Vector3(1, 0, 0).applyQuaternion(g.quaternion);
+        const side = (v.hw || 1) + 0.8;
+        let x = g.position.x + left.x * side, z = g.position.z + left.z * side;
+        if (v.type === 'boat') {
+            // step ashore if land is near, otherwise swim
+            const nr = this.world.plan.nearestRoad(x, z, 60);
+            if (nr && nr.dist < 40) { x = nr.x; z = nr.z; }
+        }
+        v.controls.throttle = 0; v.controls.brake = 0; v.controls.steer = 0; v.controls.handbrake = 1;
+        v.driver = null;
+        this.mode = 'foot';
+        this.vehicle = null;
+        this.player.place(x, this.world.groundAt(x, z, g.position.y + 2), z, v.yaw);
+        this.player.setVisible(true);
+        if (thrown) { this.player.vel.set(v.vel.x * 0.5, 3, v.vel.z * 0.5); this.player.knock = 2.2; v.controls.throttle = 0; }
+        this.rig.yaw = v.yaw;
+        this.rig.pitch = -0.15;
+        this.driveCamMode = this.rig.mode;
+        this.rig.mode = 0;
+        if (this.onExitVehicle) this.onExitVehicle(v);
+    }
+
+    nearestEnterable() {
+        const p = this.player.pos;
+        let best = null, bd = 4.5;
+        for (const v of this.vehicles) {
+            const d = v.group.position.distanceTo(p) - (v.hw || 1);
+            if (d < bd) { bd = d; best = v; }
+        }
+        if (this.traffic) {
+            const t = this.traffic.nearestCar(p, bd + 0.5);
+            if (t && (!best || t.dist < bd)) return { traffic: t.car };
+        }
+        if (this.parked) {
+            const pc = this.parked.nearest(p, Math.min(bd, 4));
+            if (pc && (!best)) return { parked: pc };
+        }
+        return best ? { vehicle: best } : null;
+    }
+
+    tryEnter() {
+        const n = this.nearestEnterable();
+        if (!n) return;
+        if (n.vehicle) {
+            this.enterVehicle(n.vehicle);
+            if (!n.vehicle.owned && !n.vehicle.rental && this.police) this.police.crime('theft', this.player.pos);
+        } else if (n.traffic) {
+            const car = this.traffic.takeOver(n.traffic, this);
+            if (car) { this.enterVehicle(car); if (this.police) this.police.crime('carjack', this.player.pos); if (this.peds) this.peds.scare(this.player.pos, 20); }
+        } else if (n.parked) {
+            const car = this.parked.takeOver(n.parked, this);
+            if (car) { this.enterVehicle(car); if (this.police) this.police.crime('theft', this.player.pos); }
+        }
+    }
+
+    resetVehicle(quiet = false, fromWater = false) {
+        const v = this.vehicle;
+        if (!v || !v.place) return;
+        if (v.type !== 'car' && v.reset) { v.reset(); return; }
+        const g = v.group.position;
+        const nr = this.world.plan.nearestRoad(g.x, g.z, 800);
+        if (!nr) return;
+        const s = this.laneSpot(nr.edge, nr.t);
+        // face the way the car was facing, along the road (out of the water: away from it)
+        let yaw = s.yaw;
+        let flip = Math.abs(wrapAngle(v.yaw - yaw)) > Math.PI / 2;
+        if (fromWater) {
+            const ahead = (a) => this.world.groundAt(s.x + Math.sin(a) * 40, s.z + Math.cos(a) * 40);
+            flip = ahead(yaw + Math.PI) > ahead(yaw);
+        }
+        if (flip) {
+            yaw = wrapAngle(yaw + Math.PI);
+            const A = this.world.plan.nodes[nr.edge.a], B = this.world.plan.nodes[nr.edge.b];
+            const dx = (B.x - A.x) / nr.edge.len, dz = (B.z - A.z) / nr.edge.len;
+            const cls = ROAD_BY_ID[nr.edge.cls];
+            const off = cls.lanes === 2 ? cls.laneW * 1.5 : cls.laneW * 0.5;
+            s.x += dz * off * 2; s.z -= dx * off * 2;
+        }
+        v.place(s.x, this.world.groundAt(s.x, s.z), s.z, yaw);
+        if (this.activities) this.activities.airborne = false;
+        if (v === this.ownCar || v.owned) v.repair();
+        if (!quiet) this.ui.message('Back on the road', 1.5);
+    }
+
+    // ------------------------------------------------------------------ events
+    onCrash(car, impact, px, py, pz) {
+        if (car === this.vehicle && car.type === 'bike' && impact > 8) {
+            this.ui.message('Off the bike!', 2);
+            this.exitVehicle(true);
+        }
+        if (car === this.vehicle && car.type === 'plane') {
+            this.ui.big('CRASHED', 2.5);
+            this.ui.message('A new aircraft is waiting on the apron', 3);
+            if (this.audio) this.audio.impact(30, true);
+            this.rig.addShake(1.5);
+            return;
+        }
+        if (car === this.vehicle) {
+            this.rig.addShake(Math.min(1, impact / 20));
+            if (this.audio) this.audio.impact(impact, true);
+        } else if (this.audio) {
+            const d = this.camera.position.distanceTo(car.group.position);
+            if (d < 60) this.audio.impact(impact * (1 - d / 60), false);
+        }
+        if (this.peds && impact > 6) this.peds.scare(car.group.position, 25);
+        void px; void py; void pz;
+    }
+
+    onParkedHit(pc, car) {
+        if (!this.parked || pc.taken) return false;
+        const woke = this.parked.takeOver(pc, this);
+        woke.npcBrake = true;
+        woke.controls.brake = 1; woke.controls.handbrake = 1;
+        return true;
+    }
+
+    onProp(col, speed, car) {
+        const p = col.prop;
+        if (!p || p.broken) return;
+        p.broken = true;
+        col.alive = false;
+        if (p.field) p.field.hide(p.index);
+        this.debris.spawn(p, p.mat || this.world.city.propMat, car.vel, col.phys.mass);
+        if (car === this.vehicle) {
+            this.rig.addShake(Math.min(0.4, speed / 30));
+            if (this.audio) this.audio.knock(col.phys.mass);
+        }
+    }
+
+    // ------------------------------------------------------------------ pause and save
+    pause() {
+        if (this.state !== 'playing') return;
+        this.state = 'paused';
+        this.ui.stack = [];
+        this.ui.show('pause');
+        this.ui.showHud(false);
+        this.ui.pauseNote('');
+        if (this.weapons) this.weapons.wheel.hide(false);
+        this.input.clearButtons();
+        this.input.releaseLock();
+        document.getElementById('app').classList.add('paused');       // (panels opened from the pause menu blur the world too)
+        const pp = this.playerPos();
+        this.ui.maps.openOn(pp.x, pp.z);
+        this._blipT = -1;
+        this.drawPauseMap();
+        this.pauseDraw = 3;
+        if (this.audio) this.audio.setMuted(true);
+    }
+    resume() {
+        this.state = 'playing';
+        document.getElementById('app').classList.remove('paused');
+        this.ui.stack = [];
+        this.ui.hideAll();
+        this.ui.showHud(true);
+        this.canvas.focus();
+        this.input.clearButtons();     // the click on Resume is not a shot
+        if (this.audio) this.audio.setMuted(false);
+    }
+
+    playerPos() { return this.mode === 'drive' && this.vehicle ? this.vehicle.group.position : this.player.pos; }
+
+    // What the maps show: every system's places. The list is made ten times a second
+    // at most and the same array handed out in between; blipVersion changes when its
+    // contents do (the minimap is drawn again only then, or when the player moves).
+    blips() {
+        const now = this.realTime;
+        if (this._blips && this._blipT >= 0 && now - this._blipT < 0.1 && now >= this._blipT) return this._blips;
+        this._blipT = now;
+        const out = this._blips || (this._blips = []);
+        out.length = 0;
+        for (const s of this.systems) {
+            if (!s.blips) continue;
+            const n0 = out.length;
+            s.blips(out);
+            // (systems that say nothing about the kind of place)
+            const cat = s === this.police || s === this.officers ? 'police' : 'other';
+            for (let i = n0; i < out.length; i++) if (!out[i].cat) out[i].cat = cat;
+        }
+        if (this.ownCar && this.vehicle !== this.ownCar) out.push({ x: this.ownCar.group.position.x, z: this.ownCar.group.position.z, color: '#6dffb0', size: 4, edge: true, cat: 'mycar', label: 'Your car', kind: 'your car' });
+        // every place has a name and a kind (the big map's tooltip shows them): what a
+        // system left out comes from its category
+        for (let i = 0; i < out.length; i++) {
+            const b = out[i], c = CATS[b.cat] || CATS.other;
+            if (!b.label) { const k = c.kind || c.name; b.label = k.charAt(0).toUpperCase() + k.slice(1); }
+            if (!b.kind) b.kind = c.kind || '';
+        }
+        let sum = out.length;
+        for (let i = 0; i < out.length; i++) { const b = out[i]; if (!b.color) b.color = '#ffffff'; sum += b.x * 1.31 + b.z * 0.77 + b.color.charCodeAt(1) + b.color.charCodeAt(3); }
+        if (sum !== this._blipSum) { this._blipSum = sum; this.blipVersion = (this.blipVersion || 0) + 1; }
+        return out;
+    }
+
+    drawPauseMap() {
+        const p = this.playerPos();
+        this.ui.drawBigMap(p.x, p.z, this.heading, this.blips(), this.nav);
+        const cards = this.progress.postcards.length;
+        const m = Math.floor(this.playTime / 60);
+        document.getElementById('pausestats').innerHTML = `<span class="chip money">Money <b>$${Math.round(this.money).toLocaleString('en-US')}</b></span><span class="chip">Postcards <b>${cards}/40</b></span><span class="chip">Stunt jumps <b>${this.progress.stunts.length}/10</b></span><span class="chip">Played <b>${m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`}</b></span>`;
+        this.pauseDraw = 3;
+    }
+
+    // Write a save. slot: 'auto' (the autosave), 'slot1', 'slot2', 'slot3'. Every
+    // failure is shown: in play by the saving mark and a notification, in the menus by
+    // the caller (this.saveOk says how it went).
+    save(slot = 'auto', quiet = false) {
+        const v = this.vehicle;
+        let pos = null;
+        if (v && v.type === 'car') pos = { x: v.group.position.x, z: v.group.position.z, yaw: v.yaw };
+        else if (this.ownCar) pos = { x: this.ownCar.group.position.x, z: this.ownCar.group.position.z, yaw: this.ownCar.yaw };
+        const P = this.playerPos();
+        const L = this.loadouts[this.who];
+        const summary = { who: (L && L.name) || 'Player', place: this.world.districtName(P.x, P.z), money: Math.round(this.money), playTime: Math.round(this.playTime) };
+        // (the crimes' and the cast's own state: crime/crimes.js, roster.js)
+        const more = {};
+        if (this.crimes) more.crimes = this.crimes.serialize();
+        if (this.roster) more.roster = this.roster.serialize();
+        this.saveOk = saveGame({ money: this.money, hour: this.hour, pos, progress: this.progress, car: this.carConfig, playTime: this.playTime, characters: this.loadouts.map((l) => l.serialize()), character: this.who, summary, ...more }, slot);
+        this.autosave = 0;
+        if (!quiet && this.state === 'playing') this.ui.saving(this.saveOk, this.saveOk ? '' : `The game could not be saved. ${storageErrorText()}`);
+        return this.saveOk;
+    }
+
+    // An automatic save at the next safe moment (now, if this is one): after a mission
+    // or an activity, after buying something, on entering a building, on switching
+    // character. Nothing is saved while "Autosave" is Off in the settings.
+    autosaveSoon(reason = 'event') {
+        if (this.settings.autosave === 0) return false;
+        if (this.state === 'garage' || this.state === 'gunshop') { this.save('auto', true); return this.saveOk; }
+        this.wantSave = reason;
+        return true;
+    }
+    // Not in the air, not sinking, not during a scripted car sequence, not dead or
+    // being arrested.
+    safeToSave() {
+        if (this.state !== 'playing') return false;
+        const w = this.weapons;
+        if (w && (w.down || w.health <= 0)) return false;
+        if (this.police && this.police.wanted > 0 && this.police.bustTimer > 0) return false;
+        if (this.people && this.people.seq && this.people.seq.active) return false;
+        if (this.sunk > 0 || this.sinkFade) return false;
+        if (this.activities && this.activities.airborne) return false;
+        const v = this.vehicle;
+        if (this.mode === 'drive' && v) {
+            if (v.groundedCount === 0 || v.airTime > 0.15 || v.inWater > 0) return false;
+        } else {
+            const p = this.player;
+            if (!p.onGround || p.swimming || p.knock > 0) return false;
+        }
+        return true;
+    }
+
+    // ------------------------------------------------------------------ loop
+    run() {
+        const gl = this.renderer.getContext();
+        const loop = () => {
+            // a lost context can be noticed here before its event arrives: drawing with
+            // it would only throw
+            if (!this.stopped && gl.isContextLost && gl.isContextLost()) this.contextLost();
+            if (this.stopped) return;      // context lost, fatal error or restarting
+            requestAnimationFrame(loop);
+            try {
+                this.frame();
+            } catch (e) {
+                this.stopped = true;
+                console.error(e);
+                window.__NH_fatal('SBS - Sandbox Simulator stopped', 'Something went wrong in the game. Reload the page to continue from your last save (the game saves every minute and when you save from the pause menu).', String(e && e.stack || e));
+            }
+        };
+        requestAnimationFrame(loop);
+    }
+
+    // Compile every shader the scene needs now, so that none is compiled in the middle of
+    // play (a compile is a long frame). Called behind the loading screen and again when a
+    // game starts (the player's car and the first people exist only then).
+    //  - compiled for the target the frames are drawn into: a program for the float
+    //    target of the post-processing is not the one for the screen;
+    //  - things hidden until they are needed (rain, muzzle flashes, tracers, smoke,
+    //    debris, the gun) are shown for the compile; lights stay as they are, their
+    //    number is part of every program.
+    warmShaders() {
+        const warm = this.post && this.post.warmTarget ? this.post.warmTarget() : null;
+        const hidden = [];
+        this.scene.traverse((o) => { if (o.visible === false && !o.isLight) { hidden.push(o); o.visible = true; } });
+        try { this.renderer.setRenderTarget(warm); this.renderer.compile(this.scene, this.camera); } catch (e) { /* compiled lazily */ } finally { this.renderer.setRenderTarget(null); for (const o of hidden) o.visible = false; }
+    }
+
+    // What the pause menu's "Performance report" shows: the device, the settings and where
+    // the time of the frames went (core/perf.js), as text to copy.
+    perfReport() {
+        const s = this.settings, info = this.renderer.info;
+        let device = '';
+        try { device = this.tuner && this.tuner.summary ? this.tuner.summary() : ''; } catch (e) { device = ''; }
+        const head = [
+            `Performance report, build ${window.__NH_BUILD || '?'}, ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`,
+            device,
+            `Settings: quality ${s.quality}, resolution ${Math.round(this.resScale * 100)} % (set ${Math.round(s.resScale * 100)} %, automatic ${s.autoRes ? 'on' : 'off'}), shadows ${s.shadows ? 'on' : 'off'}, draw distance ${s.drawDistance} m, traffic ${Math.round(s.traffic * 100)} %, people ${Math.round(s.people * 100)} %, soft-body cars ${s.softBody ? 'on' : 'off'}.`,
+            `Picture ${this.renderer.domElement.width} x ${this.renderer.domElement.height}, ${info.render.calls} draw calls, ${Math.round(info.render.triangles / 1000)}k triangles, ${info.programs ? info.programs.length : 0} shader programs, ${info.memory.textures} textures, ${info.memory.geometries} geometries, ${this.vehicles.length} vehicles${this.soft ? ` (${this.soft.cars.length} soft)` : ''}.`,
+        ].filter(Boolean).join('\n');
+        return this.perf.report(head);
+    }
+
+    // The graphics context was lost: stop drawing and keep what can be kept.
+    contextLost() {
+        if (this.lostHandled) return this.lostSaved;
+        this.lostHandled = true;
+        this.stopped = true;
+        this.lostSaved = false;
+        if (this.state === 'playing' || this.state === 'paused' || this.state === 'gunshop') { this.save('auto', true); this.lostSaved = !!this.saveOk; }
+        return this.lostSaved;
+    }
+
+    frame() {
+        const t0 = performance.now();
+        const P = this.perf;
+        const interval = this.lastFrameAt ? t0 - this.lastFrameAt : 16.7;
+        this.lastFrameAt = t0;
+        let pt = t0;
+        if (this.pendingResize) { this.pendingResize = false; this.resize(); this.pauseDraw = 3; P.note('picture resized'); }
+        let dt = this.clock.getDelta();
+        this.rawDt = dt;
+        if (dt > 0.2) dt = 0.2;
+        if (this.timeScale) dt *= this.timeScale;      // slow motion, for the tests' frame sequences
+        this.realTime += dt;
+        const input = this.input;
+        input.poll();
+        if (input.consume('fps')) { this.fpsShown = !this.fpsShown; this.ui.toggleFps(this.fpsShown); }
+        if (this.state === 'playing') {
+            if (input.consume('pause')) this.pause();
+        } else if (this.state === 'paused') {
+            // (an Esc that arrives just after the mouse capture was released is the same press)
+            const fresh = this.pausedByLock && performance.now() - this.pausedByLock < 400;
+            if (input.consume('pause') && !fresh) { if (this.ui.current === 'pause') this.resume(); else this.ui.pop(); }
+            if (input.consume('map') && this.ui.current === 'pause') this.resume();
+            // a route set on the big map that was not found at once: go on with it, a
+            // few hundred junctions a frame, and show it when found
+            if (this.nav && this.nav.searching && this.nav.pump() && this.ui.current === 'pause') { this._blipT = -1; this.drawPauseMap(); }
+        } else if (this.state === 'title') {
+            if (input.consume('pause') && this.ui.current !== 'title') this.ui.pop();
+        } else if (this.state === 'garage') {
+            if (input.consume('pause') && this.garage) this.garage.close();
+        } else if (this.state === 'gunshop') {
+            if (input.consume('pause')) this.gunshop.close();
+        } else if (this.state === 'modal') {
+            // a screen over the game that some system opened (a shop of crime/record.js): Esc closes it
+            if (input.consume('pause') && this.modal) this.modal.close();
+        }
+        const playing = this.state === 'playing';
+        this.frameDt = dt;
+        if (!playing) this.ui.padMenu(input.gp, this.rawDt);       // the gamepad in the menus
+        // (the weapon wheel slows the world while it is open)
+        let slow = playing && this.weapons ? this.weapons.begin(dt, input) : 1;
+        // (so does the character wheel; the flight between two characters runs the world itself)
+        if (playing && this.roster) slow = Math.min(slow, this.roster.wheel.update(dt, input));
+        pt = P.lap('input', pt);
+        if (playing) this.updatePlay(dt * slow);
+        else if (this.state === 'switch') this.roster.wheel.updateFly(dt, input);
+        else if (this.state === 'title') this.updateTitleCam(dt);
+        else if (this.state === 'garage' && this.garage) this.garage.update(dt);
+        else if (this.state === 'gunshop') this.gunshop.update(dt);
+        this.world.update(playing ? dt * slow : this.state === 'title' || this.state === 'garage' || this.state === 'gunshop' || this.state === 'switch' ? dt : 0, this.camera.position, this.hour, this.quality);
+        pt = P.now();
+        if (playing) this.updateHud(dt);
+        pt = P.lap('hud', pt);
+        if (this.audio) this.audio.update(dt, this);
+        pt = P.lap('audio', pt);
+        this.ui.tick(this.rawDt > 0.2 ? 0.2 : this.rawDt);
+        this.world.city.fadeNear(this.camera.position);
+        pt = P.lap('ui', pt);
+        const script = pt - t0;
+        // paused: the world stands still under the blurred pause menu, so it is drawn
+        // only when something could have changed it (the first frames, a resize, a
+        // setting, a device measurement in the settings)
+        const still = this.state === 'paused' && !(this.pauseDraw > 0) && !(this.tuner && this.tuner.bench);
+        if (this.pauseDraw > 0) this.pauseDraw--;
+        if (this.noDraw) { /* tests: the game's own code at full speed, nothing drawn */ }
+        else if (still) { /* the picture on screen is still right */ }
+        else if (this.post) this.post.render(this.scene, this.camera, this.world.sky.night);
+        else this.renderer.render(this.scene, this.camera);
+        pt = P.lap('draw', pt);
+        input.endFrame();
+        P.frame(interval, script, this.renderer, playing);
+        this.measure(dt, performance.now() - t0);
+    }
+
+    updatePlay(dt) {
+        const input = this.input, s = input.state;
+        this.playTime += dt;
+        // autosave: every so many minutes (the settings say how many, or never), and
+        // when something asked for one; both wait for a safe moment
+        this.autosave += this.frameDt;
+        const P = this.perf;
+        let pt = P.now();
+        const every = (this.settings.autosave ?? 1) * 60;
+        if (every > 0 && this.autosave > every) this.wantSave = this.wantSave || 'timer';
+        if (this.wantSave && this.safeToSave()) { this.wantSave = null; this.save('auto'); P.note('autosave'); }
+        // (X gives up a crime's lock, search or bar first: crime/crimes.js)
+        if (this.nav.waypoint && !(this.crimes && this.crimes.busy()) && input.consume('cancel')) { this.nav.clear('player'); this.ui.toast('Waypoint cleared', { kind: 'nav', key: 'nav', secs: 2 }); }
+        this.hour = (this.hour + dt * (24 / (this.settings.dayMinutes * 60))) % 24;
+        if (input.consume('earlier')) this.hour = (this.hour + 23) % 24;
+        if (input.consume('later')) this.hour = (this.hour + 1) % 24;
+        if (input.consume('map')) { this.pause(); return; }
+        if (input.down('KeyN') && !this._zoomHeld) { this.mapZoom = this.mapZoom === 1 ? 0.45 : 1; }
+        this._zoomHeld = input.down('KeyN');
+        if (input.consume('camera')) this.rig.mode = (this.rig.mode + 1) % 2;
+        this.rig.lookBack = input.down('KeyB');
+        const v = this.vehicle;
+        if (input.consume('enter')) {
+            if (this.people && this.people.seq.onKey()) { /* an animated sequence took the key (carseq.js) */ }
+            else if (this.mode === 'drive') this.exitVehicle();
+            else this.tryEnter();
+        }
+        if (this.mode === 'drive' && v) {
+            if (input.consume('lights')) { v.lightsOn = !v.lightsOn; v.lightsManual = true; }
+            if (!v.lightsManual) v.lightsOn = this.world.sky.dusk > 0.55 || this.world.weather.fog > 0.4;
+            if (input.consume('reset')) this.resetVehicle();
+            v.horn = s.horn > 0.5;
+            if (v.setControls) v.setControls(s);
+            else {
+                v.controls.throttle = s.throttle; v.controls.brake = s.brake; v.controls.steer = s.steer; v.controls.handbrake = s.handbrake;
+            }
+        }
+        // SOFT-BODY HOOK (optional, off unless settings.softBody): see web/src/physics/softbody_game.js
+        pt = P.lap('controls', pt);
+        softbodyFrame(this, dt);
+        pt = P.lap('soft body', pt);
+        // physics at a fixed rate
+        this.acc += dt;
+        let steps = 0;
+        while (this.acc >= FIXED && steps < MAX_STEPS) {
+            for (const veh of this.vehicles) if (veh.awake !== false) veh.step(FIXED);
+            if (this.vehicleCollisions) this.vehicleCollisions(FIXED);
+            this.acc -= FIXED;
+            steps++;
+        }
+        if (steps >= MAX_STEPS) this.acc = 0;
+        const alpha = this.acc / FIXED;
+        pt = P.lap('vehicle physics', pt);
+        for (const veh of this.vehicles) veh.syncVisual(alpha, dt);
+        pt = P.lap('vehicle visuals', pt);
+        if (this.mode === 'foot') {
+            this.player.update(dt, input, this.rig.yaw, this.vehicles, this.traffic && this.traffic.agents);
+            // through the eyes: the figure is not drawn on screen (its own legs would
+            // fill the view) but still casts its shadow
+            this.player.setGhost(this.rig.mode === 1);
+            const n = this.nearestEnterable();
+            let hint = '';
+            if (n && n.vehicle) hint = n.vehicle.owned ? 'F: get in your car' : n.vehicle.rental ? `F: take the ${n.vehicle.name} (free to use)` : 'F: get in (not yours: the police will want a word)';
+            else if (n) hint = 'F: take this car (not yours: the police will want a word)';
+            this.ui.hint(hint);
+        } else this.ui.hint('');
+        pt = P.lap('player', pt);
+        for (const sys of this.systems) if (sys.update) { sys.update(dt, this); pt = P.lap(sys.perfName || sys.constructor.name, pt); }
+        this.checkSunk(dt);
+        this.debris.update(dt, this.camera.position);
+        pt = P.lap('debris', pt);
+        // camera
+        if (this.mode === 'drive' && v) this.rig.vehicle(v, dt, input);
+        else this.rig.foot(this.player, dt, input, this.weapons.aimView());
+        if (this.debugCam) {
+            // a fixed viewpoint for screenshots and tests: { x, y, z, yaw, pitch }
+            const d = this.debugCam;
+            this.camera.up.set(0, 1, 0);
+            this.camera.position.set(d.x, d.y, d.z);
+            this.camera.lookAt(d.x + Math.sin(d.yaw) * Math.cos(d.pitch), d.y + Math.sin(d.pitch), d.z + Math.cos(d.yaw) * Math.cos(d.pitch));
+        }
+        const look = this.camera.getWorldDirection(_look);
+        this.heading = Math.atan2(look.x, -look.z);
+        this.updateHeadlights();
+        pt = P.lap('camera', pt);
+        this.weapons.update(dt, this.frameDt);
+        P.lap('weapons', pt);
+    }
+
+    // A car or motorbike that has gone into the sea or the lake: fade out and put it back
+    // on the nearest road.
+    checkSunk(dt) {
+        const v = this.vehicle;
+        if (this.mode !== 'drive' || !v || (v.type !== 'car' && v.type !== 'bike')) { this.sunk = 0; return; }
+        const p = v.pos || v.group.position;
+        const wl = this.world.waterLevelAt(p.x, p.z);
+        // deeper than about 0.6 m: wading through the shallows at the beach is fine
+        const under = p.y < wl + 0.1 && this.world.groundAt(p.x, p.z, p.y + 1) < wl - 0.6;
+        this.sunk = under ? (this.sunk || 0) + dt : 0;
+        if (this.sunk > 1.0 && !this.sinkFade) {
+            this.sinkFade = 0.6;
+            this.ui.fade(true);
+        }
+        if (this.sinkFade) {
+            this.sinkFade -= dt;
+            if (this.sinkFade <= 0) {
+                this.sinkFade = 0;
+                this.sunk = 0;
+                this.resetVehicle(true, true);
+                this.ui.message(v.type === 'bike' ? 'The bike went into the water. Back on the road.' : 'The car went into the water. Back on the road.', 3);
+                this.ui.fade(false);
+            }
+        }
+    }
+
+    updateHeadlights() {
+        const v = this.vehicle;
+        const on = v && v.lightsOn && v.type === 'car';
+        for (let i = 0; i < 2; i++) {
+            const l = this.headLights[i];
+            l.intensity = on ? 60 : 0;
+            if (!on) continue;
+            const side = i === 0 ? 0.6 : -0.6;
+            const g = v.group;
+            const p = _hp.set(side, (v.model.lights.headY - v.cg), v.hl).applyQuaternion(g.quaternion).add(g.position);
+            l.position.copy(p);
+            const t = _ht.set(side * 1.5, -1.2, v.hl + 25).applyQuaternion(g.quaternion).add(g.position);
+            l.target.position.copy(t);
+            l.target.updateMatrixWorld();
+        }
+    }
+
+    updateTitleCam(dt) {
+        this.titleAngle += dt * 0.03;
+        this.hour = 17.9;
+        const t = this.world.content.landmarks.tower || { x: 0, z: 600, y: 4 };
+        const r = 420;
+        const cam = this.camera;
+        cam.up.set(0, 1, 0);
+        cam.position.set(t.x + Math.cos(this.titleAngle) * r, t.y + 150, t.z + Math.sin(this.titleAngle) * r);
+        cam.lookAt(t.x, t.y + 90, t.z);
+        if (cam.fov !== 62) { cam.fov = 62; cam.updateProjectionMatrix(); }
+    }
+
+    updateHud(dt) {
+        const p = this.playerPos();
+        const w = this.world, ui = this.ui, nav = this.nav;
+        // where the player is: asked twice a second
+        this.placeT = (this.placeT || 0) - Math.min(0.2, this.rawDt || dt || 0.016);
+        if (this.placeT <= 0) {
+            this.placeT = 0.5;
+            const inRange = this.range && this.range.active;
+            ui.setDistrict(inRange ? 'Harbor Arms range' : w.districtName(p.x, p.z), inRange ? '' : nav.streetAt(p.x, p.z));
+            ui.setClock(this.hour, w.weather.mode);
+            ui.setCards(this.progress.postcards.length, 40);
+        }
+        ui.setMoney(this.money);
+        // the compass: the heading, and the bearings of the waypoint and the objective
+        const wp = nav.waypoint, ob = nav.objective;
+        ui.setCompass(this.heading, wp ? Math.atan2(wp.x - p.x, -(wp.z - p.z)) : null, ob ? Math.atan2(ob.x - p.x, -(ob.z - p.z)) : null);
+        ui.setNav(nav);
+        ui.drawMinimap(p.x, p.z, this.heading, this.blips(), this.mapZoom * (this.mode === 'drive' && this.vehicle && this.vehicle.speed > 25 ? 0.75 : 1), this.police && this.police.searchCircle(), nav, this.blipVersion);
+        const v = this.vehicle;
+        if (this.mode === 'drive' && v) {
+            ui.drawSpeedo(v.hud ? v.hud() : this.speedoOf(v));
+        } else ui.drawSpeedo(null);
+        this.weapons.hud();
+    }
+    // What the speedometer shows of a car (one object, filled again each frame).
+    speedoOf(v) {
+        const o = this._sp || (this._sp = { name: '', speed: 0, rpm: 0, redline: 1, gear: '', damage: 0, maxDial: 340 });
+        o.name = v.name; o.speed = v.speed; o.rpm = v.rpm; o.redline = v.spec.redline; o.gear = v.gearLabel(); o.damage = v.damage / 1.5; o.maxDial = this.settings.mph ? 220 : 340;
+        return o;
+    }
+
+    measure(dt, cpuMs) {
+        const s = this.stats;
+        s.frames++;
+        const raw = Math.min(2, this.rawDt || dt);
+        s.avgMs = s.avgMs * 0.9 + raw * 1000 * 0.1;
+        s.cpu = s.cpu * 0.95 + cpuMs * 0.05;
+        if (this.fpsShown && s.frames % 10 === 0) {
+            const info = this.renderer.info;
+            this.ui.setFps(`${(1000 / s.avgMs).toFixed(0)} fps  ${s.avgMs.toFixed(1)} ms  cpu ${s.cpu.toFixed(1)} ms  hud ${(s.hud || 0).toFixed(2)} ms\n${info.render.calls} draws  ${(info.render.triangles / 1000).toFixed(0)}k tris  res ${(this.resScale * 100).toFixed(0)}%  ${this.quality.name}${this.needsRestart() ? ' (restart for all of it)' : ''}`);
+        }
+        // automatic resolution: lower it when the frame rate is low, and raise it again
+        // only with care. A change of resolution is itself a long frame, so the rule
+        // must not swing: the frame rate is taken as the median of the last few seconds
+        // (one long frame does not count), the resolution goes down a step when that is
+        // under 42 fps, and up a small step only after a long spell at the screen's full
+        // rate; a rise that had to be taken back sets a ceiling and doubles the wait.
+        if (this.settings.autoRes && this.state === 'playing') {
+            const A = this.autoRes || (this.autoRes = { win: new Float32Array(360), n: 0, t: 0, goodFor: 0, hold: 30, raisedAt: -1e9, ceiling: 9, setting: this.settings.resScale });
+            if (A.setting !== this.settings.resScale) { A.setting = this.settings.resScale; A.ceiling = 9; A.hold = 30; A.goodFor = 0; }
+            if (A.n < A.win.length) A.win[A.n++] = raw * 1000;
+            A.t += raw;
+            if (A.t > 3 && A.n >= 20) {
+                const ms = Array.from(A.win.subarray(0, A.n)).sort((x, y) => x - y)[A.n >> 1];
+                const fps = 1000 / Math.max(1, ms);
+                A.t = 0; A.n = 0;
+                const top = Math.min(this.settings.resScale, A.ceiling);
+                const minScale = Math.min(this.settings.resScale, Math.max(0.45, this.settings.resScale * 0.5));
+                let ns = this.resScale;
+                if (fps < 42) {
+                    ns = Math.max(minScale, this.resScale - 0.1);
+                    A.goodFor = 0;
+                    // a rise that did not hold: not that high again, and wait longer next time
+                    if (this.realTime - A.raisedAt < 90 && ns < this.resScale) { A.ceiling = Math.max(minScale, this.resScale - 0.05); A.hold = Math.min(900, A.hold * 2); }
+                } else if (fps > 57) {
+                    A.goodFor += 3;
+                    if (A.goodFor >= A.hold && this.resScale < top - 0.001) { ns = Math.min(top, this.resScale + 0.05); A.goodFor = 0; A.raisedAt = this.realTime; }
+                } else A.goodFor = 0;
+                // applied at the top of the next frame: resizing now would clear the
+                // drawing buffer after this frame was drawn and flash an empty canvas
+                if (Math.abs(ns - this.resScale) > 0.001) { this.resScale = ns; this.pendingResize = true; }
+            }
+        }
+        // automatic settings: the start-up measurement, and one quality level down if
+        // the frame rate stays low although the resolution is already at its lowest
+        if (this.tuner) this.tuner.tick(this, dt, cpuMs);
+    }
+}
+
+export { FIXED };

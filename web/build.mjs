@@ -1,0 +1,272 @@
+// SBS - Sandbox Simulator: build script.
+//
+//   node web/build.mjs            writes web/dist/SBS-SandboxSimulator.html (the full game with
+//                                 the CC0 textures and models of web/assets/ inside, about 100 MB)
+//   node web/build.mjs --lite     writes web/dist/SBS-SandboxSimulator-lite.html (no assets, about
+//                                 2.5 MB: the game then paints its own textures, as it always could)
+// Each file is also written as a copy under its old name (NeonHarbor.html, NeonHarbor-lite.html ...).
+//   node web/build.mjs --size small | standard | large
+//                                 the same game with the assets converted smaller or larger
+//                                 (profiles in web/tools/assets.config.mjs; standard is the
+//                                 default; the others are written as SBS-SandboxSimulator-<size>.html and
+//                                 are converted from the downloaded originals on first use)
+//
+// The assets come from `node web/tools/fetch_assets.mjs` (web/assets/<size>/index.json
+// lists them). Without them the full build is the same as the lite one, under the usual name,
+// so that the tests can run either way. Each asset goes into the page as its own
+// <script type="application/octet-stream"> block of base64 that the browser never runs
+// and the game decodes to a Blob only when it needs it.
+//
+// The game is written as plain ES modules in web/src/. A page opened from file://
+// cannot load modules from other files, so this script joins them into ONE classic
+// <script> inside ONE html file: three.js first, then every module of the game in the
+// order its imports need. No npm packages are required.
+//
+// The bundler is deliberately small. It understands the import and export forms the
+// game's own code uses:
+//   import { a, b as c } from './x.js';     import * as NS from './x.js';
+//   import THREE_DEFAULT from 'three';       (not used)
+//   export function f() {}   export class C {}   export const x = ...;   export let y = ...;
+//   export { a, b as c };
+// Exported bindings are copied when a module finishes loading, so a module must not
+// reassign an exported let and expect the importer to see it (the game never does).
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+
+const WEB = path.dirname(fileURLToPath(import.meta.url));
+const SRC = path.join(WEB, 'src');
+const DIST = path.join(WEB, 'dist');
+const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+
+async function threeSource() {
+    const candidates = [
+        path.join(WEB, 'node_modules', 'three', 'build', 'three.module.min.js'),
+        path.join(WEB, 'vendor', 'three.module.min.js'),
+    ];
+    for (const c of candidates) {
+        if (fs.existsSync(c)) {
+            const text = fs.readFileSync(c, 'utf8');
+            if (!text.startsWith('/**') || !text.includes('const t="170"')) {
+                console.warn(`warning: ${c} does not look like three.js r170`);
+            }
+            return { text, from: path.relative(WEB, c) };
+        }
+    }
+    console.log(`three.js not found locally, downloading ${THREE_URL}`);
+    const res = await fetch(THREE_URL);
+    if (!res.ok) throw new Error(`download failed: ${res.status}`);
+    const text = await res.text();
+    fs.mkdirSync(path.join(WEB, 'vendor'), { recursive: true });
+    fs.writeFileSync(candidates[1], text);
+    return { text, from: THREE_URL };
+}
+
+// three.module.min.js is a single module whose last statement is export{a as B,...}.
+function wrapThree(text) {
+    const at = text.lastIndexOf('export{');
+    if (at < 0) throw new Error('three.js: export statement not found');
+    const end = text.indexOf('}', at);
+    const list = text.slice(at + 7, end).split(',').map((s) => s.trim()).filter(Boolean);
+    const props = list.map((item) => {
+        const m = item.match(/^([\w$]+)\s+as\s+([\w$]+)$/);
+        return m ? `${m[2]}:${m[1]}` : `${item}:${item}`;
+    });
+    if (/\bimport\s*[{*\w]/.test(text.slice(0, 2000))) throw new Error('three.js: unexpected import');
+    return `(function(){\n${text.slice(0, at)}\nreturn {${props.join(',')}};\n})()`;
+}
+
+const IMPORT_RE = /^[ \t]*import\s+(?:(\*\s+as\s+[\w$]+)|\{([^}]*)\}|([\w$]+))\s+from\s+['"]([^'"]+)['"]\s*;?/gm;
+const SIDE_IMPORT_RE = /^[ \t]*import\s+['"]([^'"]+)['"]\s*;?/gm;
+
+function resolveSpec(fromFile, spec) {
+    if (spec === 'three') return 'three';
+    if (spec.startsWith('three/addons/')) {
+        const rel = spec.slice('three/addons/'.length);
+        const p = path.join(WEB, 'vendor', 'addons', rel);
+        if (!fs.existsSync(p)) throw new Error(`addon ${spec} missing (expected ${p})`);
+        return p;
+    }
+    if (spec.startsWith('.')) return path.resolve(path.dirname(fromFile), spec);
+    throw new Error(`${fromFile}: cannot resolve import '${spec}'`);
+}
+
+function transformModule(file, code, idOf) {
+    const deps = [];
+    let out = code.replace(IMPORT_RE, (all, star, named, def, spec) => {
+        const target = resolveSpec(file, spec);
+        deps.push(target);
+        const ref = `__m[${JSON.stringify(idOf(target))}]`;
+        if (star) return `const ${star.replace(/\*\s+as\s+/, '').trim()} = ${ref};`;
+        if (def) return `const ${def} = ${ref}.default;`;
+        const parts = named.split(',').map((s) => s.trim()).filter(Boolean).map((s) => {
+            const m = s.match(/^([\w$]+)\s+as\s+([\w$]+)$/);
+            return m ? `${m[1]}: ${m[2]}` : s;
+        });
+        return `const { ${parts.join(', ')} } = ${ref};`;
+    });
+    out = out.replace(SIDE_IMPORT_RE, (all, spec) => {
+        const target = resolveSpec(file, spec);
+        deps.push(target);
+        return `__m[${JSON.stringify(idOf(target))}];`;
+    });
+    const exported = [];
+    out = out.replace(/^export\s+(async\s+function\*?|function\*?|class)\s+([\w$]+)/gm, (all, kw, name) => {
+        exported.push([name, name]);
+        return `${kw} ${name}`;
+    });
+    out = out.replace(/^export\s+(const|let|var)\s+([\w$]+)/gm, (all, kw, name) => {
+        exported.push([name, name]);
+        return `${kw} ${name}`;
+    });
+    out = out.replace(/^export\s+default\s+/gm, () => {
+        exported.push(['default', '__default']);
+        return 'const __default = ';
+    });
+    out = out.replace(/^export\s*\{([^}]*)\}\s*;?/gm, (all, list) => {
+        for (const s of list.split(',').map((x) => x.trim()).filter(Boolean)) {
+            const m = s.match(/^([\w$]+)\s+as\s+([\w$]+)$/);
+            exported.push(m ? [m[2], m[1]] : [s, s]);
+        }
+        return '';
+    });
+    if (/^\s*export\s/m.test(out)) {
+        const line = out.split('\n').find((l) => /^\s*export\s/.test(l));
+        throw new Error(`${file}: unsupported export form: ${line.trim()}`);
+    }
+    if (/\bimport\s*\(/.test(out)) throw new Error(`${file}: dynamic import() is not supported`);
+    const ret = exported.map(([k, v]) => (k === v ? k : `${k}: ${v}`)).join(', ');
+    return { deps, body: `${out}\nreturn { ${ret} };` };
+}
+
+function bundle(entry, threeWrapped) {
+    const ids = new Map();
+    const idOf = (abs) => {
+        if (abs === 'three') return 'three';
+        if (!ids.has(abs)) ids.set(abs, path.relative(SRC, abs).split(path.sep).join('/'));
+        return ids.get(abs);
+    };
+    const done = new Set();
+    const visiting = new Set();
+    const order = [];
+    const bodies = new Map();
+    const depsOf = {};
+    const visit = (abs) => {
+        if (abs === 'three' || done.has(abs)) return;
+        if (visiting.has(abs)) throw new Error(`import cycle through ${idOf(abs)}`);
+        visiting.add(abs);
+        if (!fs.existsSync(abs)) throw new Error(`missing module ${abs}`);
+        const { deps, body } = transformModule(abs, fs.readFileSync(abs, 'utf8'), idOf);
+        bodies.set(abs, body);
+        depsOf[idOf(abs)] = deps.map((d) => idOf(d));
+        for (const d of deps) visit(d);
+        visiting.delete(abs);
+        done.add(abs);
+        order.push(abs);
+    };
+    visit(entry);
+    // Every module is kept as a function (__f) as well as run: a worker can then be made from the text of
+    // the few modules it needs (src/vehicles/carprebuild.js does, to grow car bodies off the main thread).
+    let js = '"use strict";\nconst __m = Object.create(null), __f = Object.create(null);\n';
+    js += `__f["three"] = function(){ return ${threeWrapped}; };\n__m["three"] = __f["three"]();\n`;
+    js += `window.__NH_MODS = { f: __f, order: ${JSON.stringify(order.map((abs) => idOf(abs)))}, deps: ${JSON.stringify(depsOf)} };\n`;
+    for (const abs of order) {
+        const id = JSON.stringify(idOf(abs));
+        js += `\n// ---- ${idOf(abs)} ----\n__f[${id}] = function(){ "use strict";\n${bodies.get(abs)}\n};\n__m[${id}] = __f[${id}]();\n`;
+    }
+    return { js, modules: order.length };
+}
+
+// Car models from files: every web/assets/cars/<id>.glb is embedded (base64) and takes
+// the place of the generated body of that id (src/vehicles/carglb.js).
+function carModels() {
+    const dir = path.join(WEB, 'assets', 'cars');
+    if (!fs.existsSync(dir)) return { js: '', count: 0 };
+    const out = {};
+    for (const f of fs.readdirSync(dir).sort()) if (f.toLowerCase().endsWith('.glb')) out[f.slice(0, -4)] = fs.readFileSync(path.join(dir, f)).toString('base64');
+    const count = Object.keys(out).length;
+    return { js: count ? `window.__NH_CAR_GLB=${JSON.stringify(out)};\n` : '', count };
+}
+
+// The embedded assets: an index (JSON) and one inert block per file. Small scripts in
+// between move the loading bar while the browser is still reading the file.
+function assetBlocks(lite, size) {
+    const indexFile = path.join(WEB, 'assets', size, 'index.json');
+    if (lite) return { html: '', count: 0, bytes: 0 };
+    if (!fs.existsSync(indexFile) && size !== 'standard' && fs.existsSync(path.join(WEB, 'assets', 'src'))) {
+        // another size from the same downloads
+        console.log(`converting the assets for --size ${size} ...`);
+        const r = spawnSync(process.execPath, [path.join(WEB, 'tools', 'fetch_assets.mjs'), '--profile', size], { stdio: ['ignore', 'ignore', 'inherit'] });
+        if (r.status !== 0) throw new Error(`web/tools/fetch_assets.mjs --profile ${size} failed`);
+    }
+    if (!fs.existsSync(indexFile)) {
+        console.warn(`warning: web/assets/${size}/index.json not found (run node web/tools/fetch_assets.mjs${size === 'standard' ? '' : ` --profile ${size}`}): building without assets`);
+        return { html: '', count: 0, bytes: 0 };
+    }
+    const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
+    const parts = [];
+    let bytes = 0, since = 0;
+    const total = index.files.reduce((s, f) => s + f.bytes, 0);
+    const files = [];
+    index.files.forEach((f, i) => {
+        const p = path.join(WEB, f.file);
+        if (!fs.existsSync(p)) throw new Error(`asset ${f.file} is listed but missing (run node web/tools/fetch_assets.mjs)`);
+        const buf = fs.readFileSync(p);
+        files.push({ name: f.name, id: `nha${i}`, bytes: buf.length });
+        parts.push(`<script type="application/octet-stream" id="nha${i}">${buf.toString('base64')}</script>`);
+        bytes += buf.length; since += buf.length;
+        if (since > 3 << 20) { since = 0; parts.push(`<script>window.__NH_read&&__NH_read(${(bytes / total).toFixed(3)})</script>`); }
+    });
+    const { files: _f, ...rest } = index;
+    const json = JSON.stringify({ ...rest, files, totalBytes: bytes }).replace(/</g, '\\u003c');
+    const html = `<script type="application/json" id="nh-assets">${json}</script>\n${parts.join('\n')}\n`;
+    return { html, count: files.length, bytes };
+}
+
+function safeForScriptTag(js) {
+    return js.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
+}
+
+async function main() {
+    const t0 = Date.now();
+    const three = await threeSource();
+    const { js, modules } = bundle(path.join(SRC, 'main.js'), wrapThree(three.text));
+    let html = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(SRC, 'style.css'), 'utf8');
+    const boot = fs.readFileSync(path.join(SRC, 'boot.js'), 'utf8');
+    const stamp = new Date().toISOString().slice(0, 10);
+    html = html.replace('/*__STYLE__*/', () => css);
+    html = html.replace('/*__BOOT__*/', () => safeForScriptTag(boot));
+    const cars = carModels();
+    if (cars.count) console.log(`embedding ${cars.count} car model(s) from assets/cars`);
+    html = html.replace('/*__GAME__*/', () => safeForScriptTag(`window.__NH_BUILD=${JSON.stringify(stamp)};\n` + cars.js + js));
+    if (html.includes('/*__')) throw new Error('index.html: placeholder left unreplaced');
+    const lite = process.argv.includes('--lite');
+    const si = process.argv.indexOf('--size');
+    const size = si > 0 ? process.argv[si + 1] : 'standard';
+    if (!/^[a-z]+$/.test(size || '')) throw new Error('--size needs a profile name (small, standard, large)');
+    const assets = assetBlocks(lite, size);
+    if (!html.includes('<!--__ASSETS__-->')) throw new Error('index.html: the assets placeholder is missing');
+    const [head, tail] = html.split('<!--__ASSETS__-->');
+    fs.mkdirSync(DIST, { recursive: true });
+    // SBS-SandboxSimulator.html (-lite, -small, -large). The game was called Neon Harbor:
+    // the same file is also written under the old name until every script that opens
+    // it has moved over.
+    const suffix = lite ? '-lite' : size === 'standard' ? '' : `-${size}`;
+    const outFile = path.join(DIST, `SBS-SandboxSimulator${suffix}.html`);
+    const oldFile = path.join(DIST, `NeonHarbor${suffix}.html`);
+    // written in pieces: the whole page would be a string of over 100 MB
+    const fd = fs.openSync(outFile, 'w');
+    fs.writeSync(fd, head); fs.writeSync(fd, assets.html); fs.writeSync(fd, tail);
+    fs.closeSync(fd);
+    fs.copyFileSync(outFile, oldFile);
+    const mb = (fs.statSync(outFile).size / 1048576).toFixed(2);
+    console.log(`wrote ${path.relative(process.cwd(), outFile)} (and a copy as ${path.basename(oldFile)}): ${mb} MB, ${modules} modules + three.js (${three.from}), ${assets.count ? `${assets.count} asset files (${(assets.bytes / 1048576).toFixed(1)} MB before base64)` : 'no assets'} in ${Date.now() - t0} ms`);
+}
+
+main().catch((e) => {
+    console.error('build failed:', e.message);
+    process.exit(1);
+});

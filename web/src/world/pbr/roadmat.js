@@ -1,0 +1,114 @@
+// The material of the ground mesh (roads, pavements, kerbs, runway, pier deck) when
+// the photographic textures are there. Which pavement and how worn the asphalt is
+// follows the zone class of the place (world/pbr/zones.js), not a district.
+
+import * as THREE from 'three';
+import { RL, RL_LAYERS } from '../textures.js';
+import { WORLD } from '../plan.js';
+import { pbrInject, surfUniforms, surfDefines } from './inject.js';
+
+// The tint that brings a "gray" texture set (average mid grey) to a colour.
+export function grayTint(hex, k = 1) {
+    const c = new THREE.Color(hex);     // linear
+    return new THREE.Vector3(c.r / 0.214 * k, c.g / 0.214 * k, c.b / 0.214 * k);
+}
+
+export function pbrGroundMaterial(P, markTex) {
+    const L = P.surf.L;
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    mat.userData.uWet = { value: 0 };
+    mat.userData.uDetail = { value: null };   // kept: world/city.js sets it
+    // per road layer: x texture set, y tile multiplier, z kind (0 plain, 1 asphalt, 2 pavement), w has markings
+    const lay = [], tint = [];
+    for (let i = 0; i < RL_LAYERS; i++) { lay.push(new THREE.Vector4(L.asphalt, 1, 1, 1)); tint.push(new THREE.Vector3(3.3, 3.3, 3.4)); }
+    tint[RL.WALK].set(1, 1, 1); tint[RL.COBBLE].set(1, 1, 1);
+    lay[RL.WALK].set(L.pavement, 1, 2, 0);
+    lay[RL.KERB].set(L.concreteFloor, 0.5, 0, 0); tint[RL.KERB].set(1.1, 1.1, 1.08);
+    lay[RL.RUNWAY].set(L.asphalt, 1.6, 1, 1); tint[RL.RUNWAY].set(4.2, 4.2, 4.2);
+    lay[RL.COBBLE].set(L.cobble, 1, 0, 0);
+    lay[RL.DECK].set(L.wood, 1, 0, 0); tint[RL.DECK] = grayTint(0x8a6a4a);
+    // pavement per zone class (open, centre, old town, residential, industrial):
+    // x texture set, y brightness, z how worn the roads are, w tile multiplier
+    const walk = [
+        new THREE.Vector4(L.pavement, 1.0, 0.5, 1), new THREE.Vector4(L.pavers, 1.0, 0.3, 1), new THREE.Vector4(L.cobble, 1.0, 0.6, 1),
+        new THREE.Vector4(L.paving, 1.0, 0.15, 1), new THREE.Vector4(L.pavement, 0.78, 1.0, 1.3),
+    ];
+    return pbrInject(mat, {
+        key: 'ground',
+        defines: { ...surfDefines(P), L_OLD: L.asphaltOld },
+        uniforms: {
+            ...surfUniforms(P), uMark: { value: markTex }, uZone: { value: P.zones.zoneTex },
+            uGL: { value: lay }, uGT: { value: tint }, uWalk: { value: walk }, uWet: mat.userData.uWet,
+            uWorld: { value: new THREE.Vector4(WORLD.x0, WORLD.z0, WORLD.x1 - WORLD.x0, WORLD.z1 - WORLD.z0) },
+        },
+        vertDecl: 'attribute float aLayer; varying float vLayer; varying vec2 vRUv;',
+        vertCode: 'vLayer = aLayer; vRUv = uv;',
+        fragDecl: /* glsl */`
+            uniform highp sampler2DArray uMark; uniform sampler2D uZone;
+            uniform vec4 uGL[${RL_LAYERS}]; uniform vec3 uGT[${RL_LAYERS}]; uniform vec4 uWalk[5]; uniform float uWet; uniform vec4 uWorld;
+            varying float vLayer; varying vec2 vRUv;`,
+        fragCode: /* glsl */`
+            float Lr = floor(vLayer + 0.5);
+            vec4 gq = uGL[int(Lr)];
+            vec3 gtint = uGT[int(Lr)];
+            bool vert = abs(vNW.y) < 0.5;
+            float zc = floor(texture2D(uZone, (vPW.xz - uWorld.xy) / uWorld.zw).r * 5.0 + 0.5);
+            vec4 wk = uWalk[int(clamp(zc, 0.0, 4.0))];
+            int layer = int(gq.x + 0.5);
+            float tileK = gq.y;
+            if (gq.z > 1.5) { layer = int(wk.x + 0.5); gtint = vec3(wk.y); tileK = wk.w; }
+            float tile = uSI[layer].x * tileK;
+            vec2 wuv = vert ? vec2(vPW.x + vPW.z, vPW.y) : vPW.xz;
+            vec2 uv = wuv / tile;
+            vec2 gdx = dFdx(uv), gdy = dFdy(uv);
+            Surf s = surf(layer, uv, gdx, gdy);
+            vec4 slow = texture2D(uPN, vPW.xz / 310.0);
+            vec4 mid = texture2D(uPN, vPW.zx / 47.0 + 0.31);
+            float asph = (gq.z > 0.5 && gq.z < 1.5) ? 1.0 : 0.0;
+            if (asph > 0.5) {
+                // old, cracked asphalt where the slow field is high; more of it where roads are worn
+                float wear = wk.z;
+                float wO = smoothstep(0.64 - 0.34 * wear, 0.78 - 0.34 * wear, slow.r * 0.7 + mid.g * 0.3);
+                if (wO > 0.01) {
+                    float k2 = tile / uSI[L_OLD].x;
+                    Surf o = surf(L_OLD, uv * k2 + 0.37, gdx * k2, gdy * k2);
+                    o.c *= 0.25;
+                    s = surfMix(s, o, wO);
+                }
+                // the same asphalt once more, turned and much larger: no visible repeat
+                vec3 far = surfCol(layer, uv.yx * 0.23 + 0.13, gdx.yx * 0.23, gdy.yx * 0.23);
+                s.c *= mix(1.0, lum(far) / uSI[layer].z, 0.55);
+                // squares of newer tar where the road was dug up
+                vec2 pc = floor(vPW.xz / vec2(5.0, 3.0));
+                float ph = fract(sin(dot(pc, vec2(12.9898, 78.233))) * 43758.5453);
+                vec2 pf = fract(vPW.xz / vec2(5.0, 3.0));
+                float tarK = step(0.985 - 0.05 * wear, ph) * step(0.08, pf.x) * step(pf.x, 0.92) * step(0.1, pf.y) * step(pf.y, 0.9);
+                s.c *= 1.0 - 0.3 * tarK; s.r -= 0.12 * tarK;
+            } else {
+                // stains and wear on paving
+                s.c *= 1.0 - 0.22 * smoothstep(0.55, 0.85, mid.a) - 0.12 * smoothstep(0.6, 0.9, slow.g);
+            }
+            vec3 c = s.c * gtint * (0.86 + 0.26 * slow.a + 0.08 * (mid.r - 0.5));
+            // paint
+            if (gq.w > 0.5) {
+                vec4 mk = texture(uMark, vec3(vRUv, Lr));
+                float grain = texture2D(uPN, vPW.xz / 1.7).b;
+                float worn = smoothstep(0.3, 0.7, s.ao) * (0.45 + 0.55 * smoothstep(0.1, 0.8, grain * 0.6 + mid.g * 0.7 - 0.15));
+                float bright = step(0.35, lum(mk.rgb) / max(mk.a, 0.05));
+                float k = mix(1.0, worn, bright);
+                c = c * (1.0 - mk.a * k) + mk.rgb * k;
+                s.r = mix(s.r, 0.55, mk.a * k * bright);
+            }
+            // rain
+            float flatK = vert ? 0.0 : 1.0;
+            float low = slow.r * 0.5 + mid.r * 0.5 + (1.0 - s.ao) * 0.3;
+            float puddle = smoothstep(0.55, 0.65, low) * uWet * flatK * (asph > 0.5 ? 1.0 : 0.6);
+            c *= 1.0 - 0.4 * uWet;
+            c = mix(c, c * 0.5, puddle);
+            diffuseColor.rgb *= c;
+            pbrRough = mix(mix(s.r, s.r * 0.45, uWet), 0.03, puddle);
+            pbrAO = mix(1.0, s.ao, 0.8);
+            vec3 N = normalize(vNW);
+            pbrN = vert ? N : surfWorld(s.n, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0), N, 1.0 - puddle);`,
+    });
+}

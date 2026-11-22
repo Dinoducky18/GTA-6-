@@ -1,0 +1,1819 @@
+# SBS - Sandbox Simulator
+
+SBS - Sandbox Simulator is an open-world driving and crime sandbox that runs in a
+browser (it was called Neon Harbor - Browser Edition until this version; the city is
+still Port Meridian). The whole game in **one file**: `web/dist/SBS-SandboxSimulator.html` (about 26 MB). Download it,
+double-click it, and it opens in the browser. Nothing is installed and nothing is
+downloaded while you play: the photographic textures, the 3D props and the trees are
+inside the file (CC0 assets from Poly Haven and ambientCG, listed below), and the island,
+the cars and the sound are made by the page itself when it starts. There is also a
+**lite build**, `web/dist/SBS-SandboxSimulator-lite.html` (2.5 MB), with no assets inside: it
+paints its own textures and draws its own shapes, as the game did before. It works offline from `file://` in Chrome, Edge, Firefox and Safari 15+
+(it needs WebGL 2; if a browser does not have it, the page says so and what to do).
+
+Your settings and progress are kept in the browser (localStorage): an autosave and three
+save slots, each of which can be exported to a file and imported again (see Saving). A
+private window or blocked site data means nothing is remembered, and the game says so
+when it tries to save.
+
+## Playing
+
+| Input | Driving | On foot |
+| --- | --- | --- |
+| W / S, Up / Down | accelerate / brake, hold S to reverse | walk |
+| A / D, Left / Right | steer (a motorbike leans) | walk sideways |
+| Space | handbrake | jump |
+| Shift | | run |
+| Mouse | look round (click the game first) | look round |
+| F | get out (stop first): the door opens, you step out and shut it | get into the nearest vehicle: your own, a parked one, one in traffic (a crime unless it is yours), or a rental bike, boat or aircraft. You walk to the door, open it and sit down; an occupied car's driver is pulled out first. Walking away before the door is open calls it off |
+| E | start what a marker offers (race, taxi shift, garage) | |
+| Right mouse | | aim: over the shoulder, down the sights with the eyes camera, through a scope |
+| Left mouse | | fire (unarmed: shove) |
+| R | back on the road | reload |
+| Tab or Q (hold) | weapon wheel (not in aircraft) | weapon wheel: point the mouse at a class, let go to take its gun; scroll to step through the guns in the class |
+| 1 to 9, 0, - | | weapon class: unarmed, pistols, revolvers, submachine guns, shotguns, assault rifles, battle rifles, machine guns, sniper rifles; 0 melee weapons (bat, knife, crowbar), - tools (petrol can, lighter, petrol bomb, spray can, lock picks); again: the next in the class |
+| Mouse wheel, V | | next / previous gun; fire mode (automatic, burst, single) |
+| F | get out (stop first) | get into the nearest vehicle: your own, a parked one, one in traffic (a crime unless it is yours), or a rental bike, boat or aircraft |
+| E | start what a marker offers (race, taxi shift, garage) | walk into Harbor Arms; leave the shooting range |
+| G | | the second thing a prompt offers: kick a door in, demand a wallet, siphon petrol, leave |
+| U | | hands up: give yourself up to the police |
+| Z (hold) | character wheel: point the mouse at one of the four, let go to become them | the same |
+| J | the criminal record (also in the pause menu) | the same |
+| K | | say hello to another of your characters standing near (E does it too) |
+| C | camera: chase / bonnet | over the shoulder / eyes |
+| B | look back | |
+| H, L | horn, lights | |
+| , and . | radio station | |
+| Esc or P, M | pause menu with the map (M again closes it): click the map to set a waypoint, click the waypoint to clear it, wheel to zoom, drag to move it; Save game, Save slots | |
+| X | clear the waypoint | give up what you are doing (a search, a lock, the wires); with nothing under way, clear the waypoint |
+| N | minimap zoom | |
+| F1 | frames per second, draw calls, triangles | |
+| T / Y | an hour earlier / later | |
+
+Flying: W / S throttle, Up / Down arrows nose down / up, A / D roll, Q / E rudder.
+A gamepad works too (standard mapping): RT / LT accelerate and brake, left stick steers
+and walks, right stick looks, A or RB handbrake and jump, Y in and out, X starts a marker,
+B camera, Start pauses, Back map, the d-pad changes the radio, lights and reset. On foot
+LT aims and RT fires, LB holds the weapon wheel and the right stick points at a class, the
+d-pad's left and right change the gun, down reloads and up changes the fire mode. In the
+menus the d-pad or the left stick moves between buttons and settings, A chooses, B goes
+back, LB and RB switch tabs; on the map the left stick moves a pointer, A sets or clears
+the waypoint, LT and RT zoom. With a keyboard: arrows or Tab, Enter or Space, Esc.
+Back held opens the character wheel (a tap is still the map), RB on foot is the second
+thing on offer (G), and both sticks pressed together put the hands up.
+
+## What is in it
+
+| Part | What there is |
+| --- | --- |
+| Title and menus | The SBS lock-up and a menu that slides in over a flight round Downtown, in the colours of a coast at sunset (pink, orange, gold, violet, teal, night blue); Continue, New game, Load game, Settings (in tabs), Controls; a pause menu that blurs and dims the world, with the map, Save game and the save slots; a loading screen with progress and tips; every screen works with the mouse, the keyboard and a gamepad (see The interface) |
+| HUD | A compass strip with waypoint and objective ticks; money that counts up, wanted stars that pulse when gained, notifications that slide in and stack (money, wanted level, missions, saving, routes); the next turn and the distance to go; a round minimap with the heading, the route, health and armour bars, the street and the area; speedometer with rev arc, gear and damage; weapon panel; objective panel; subtitles; a saving mark. It scales with the window from 1280 x 720 to 4K |
+| Waypoints | Click the big map to set a waypoint; a route along the roads on both maps, the distance, turn by turn directions, a beam at the destination, chevrons on the road ahead; activities set their own (see Waypoints and directions) |
+| Saving | Autosave at an interval you choose and at safe moments, three save slots with summaries, export to a file and import; every storage failure is shown (see Saving) |
+| Settings | Quality (low, medium, high, ultra), resolution scale, automatic resolution (keeps about 45 fps), shadows, draw distance, traffic density, people density, sound and radio volume, mouse sensitivity and inversion, weather, length of a day, km/h or mph. Changing the quality in play applies at once to shadows and their map size, draw distances, resolution, cars, people and rain; texture detail, edge smoothing and the number of trees and street furniture built need a restart, which the settings offer as one button (the game is saved first and continues afterwards). On the first start the game works out what it is running on, measures a few seconds of real frames and chooses all of these itself; "Detect my device" does it again, and a setting changed by hand is left alone from then on (see Automatic settings). Effects (full, or reduced: half the rain and hardly any camera shake) |
+| Settings | Quality (low, medium, high, ultra; it also sets the texture tier, see below), resolution scale, automatic resolution (keeps about 45 fps), shadows, draw distance, traffic density, people density, sound and radio volume, mouse sensitivity and inversion, weather, length of a day, km/h or mph. Changing the quality in play applies at once to shadows and their map size, draw distances, resolution, cars, people and rain; texture detail, edge smoothing and the number of trees and street furniture built need a restart, which the settings offer as one button (the game is saved first and continues afterwards). On the first start, a browser that draws without a graphics card (SwiftShader, llvmpipe, Microsoft Basic Render Driver) starts at Low with automatic resolution |
+| The island | Port Meridian generated from a seed (same seed, same island), half the size of the full game's map: Downtown Core with towers and the 236 m Meridian Tower and its turning sign, Harborside docks with container yards and gantry cranes, the Boardwalk with beach, pier, big wheel and roller coaster, the Old Quarter's brick terraces and clock tower (it keeps the game's time), Sunset Hills villas with pools and the hillside sign, Rustbelt factories, tank farms and the twin smokestacks, the Airfield with runway, hangars, terminal, control tower and a drive-in screen, Pine Ridge forest and mountains with a fire lookout and a lake, a central park with a fountain |
+| Streets | A road grid with avenues, streets and lanes, lane markings, junctions, zebra crossings and stop lines, working traffic lights, pavements with kerbs, street lamps with light pools at night, trees, benches, bins, hydrants, bus stops, mailboxes, phone boxes, billboards, about 5,000 parked cars |
+| Buildings | About 4,700 buildings drawn as one instanced mesh. Walls of photographed brick (four kinds), plaster, stucco, concrete, cladding, corrugated metal and timber, weathered and stained; windows always fit the walls and are set back into them, with stone lintels and sills, frames and glazing bars; glass mirrors the sky and has a room behind it (floor, ceiling, walls, blinds) that is lit in the evening; shop fronts on busy streets (fascia, awning, door, shelves behind the glass) with signs lettered with names from `data/config/brands.txt`; roller doors on sheds, sliding doors on hangars; flat roofs of roofing felt with plant on them, tiled and slated gables; hotel names on the roofs; water tanks and antennae. The lite build paints its facades on canvas |
+| Materials | 37 photographed texture sets (colour, normal map, roughness and occlusion), chosen by the kind of surface and the kind of place, never by district name: asphalt (new and old, mixed so that no street repeats, with tar patches and worn paint), pavement slabs, pavers, brick paving and cobbles by zone, lawn, dry grass, forest floor, sand, gravel, dirt, desert ground and rock on the terrain, bark on trunks, rust on tanks and containers. Rain darkens them, makes them shine and fills puddles |
+| Props and plants | 46 models with three levels of detail each, instanced: hydrants, bins, benches, street lamps, planters, cafe tables, utility boxes, barriers, barrels, crates, tyres, rubbish bags, generators, air-conditioning units on roofs, cars under covers, boulders, stumps, logs, shrubs, ferns, quiver trees, buoys; tree crowns from photographed leaves and bark on the trunks; grass tufts on every lawn; manhole covers, road damage, fallen leaves and tags on walls as decals. All placed by rule (zone class from the buildings around, surface type of a lot, what grows nearby) |
+| Light | Reflections from the sky probe with a photographed sky's clouds in it, ACES tone mapping, soft shadows; by quality: bloom, ambient occlusion from the depth buffer, a colour grade |
+| Sky and weather | Day and night (12 minutes a day by default), sun and moon on their paths, stars, drifting clouds, fog, reflections of the sky, shadows fitted round the camera; clear, cloudy, rain (wet roads with puddles, streaks of rain), storm (lightning, thunder), fog; changes by itself or set in the settings |
+| Sea | A wave shader all round the island and on the lake: rolling waves, ripples, Fresnel reflection of the sky, sun glint, turquoise shallows, foam at the shore |
+| Driving | Rigid body on four ray-cast springs, Pacejka-like tyre grip inside a load-dependent friction circle, weight transfer, anti-roll bars, automatic gearbox and torque curve, handbrake drifts, wet roads and sand cost grip; crashes dent the body and its panels where they happen, bumpers and mirrors come off and tumble, bonnet, boot and doors pop their catches and flap, glass cracks and then breaks out, lamps go dark, tyres burst, a badly damaged engine smokes; props break off and tumble (hydrants gush); chase and bonnet cameras; speedometer, rev counter, gear and damage on the HUD |
+| Cars | 82 cars, trucks and buses grown by one body generator from a catalogue of real models (list below): bodies lofted from cross-sections with wheel arches and flares, a glasshouse with real window openings and tinted glass, an interior (seats, dashboard, steering wheel), doors, bonnet and boot as hinged panels with shut lines, bumpers, grilles, lamps shaped per model (head, brake, reversing and indicator lamps work), mirrors, handles, plates, exhausts, wipers; wheels with a tyre section, seven rim designs, brake discs and calipers; clear-coat paint with metallic flake. Names as lettering only, no logos. A model file can replace any generated body (see "Car models from files") |
+| Traffic | Lanes on the road graph, intelligent-driver car following, red lights, giving way, indicators, horns; every model of the catalogue drives past, with buses, trucks, an ambulance or a fire engine now and then, and a driver you can see at the wheel of the cars near you; a car that is hit or taken becomes a full physics car |
+| People | Jointed figures (blocky on purpose) with knees, elbows, hands and faces that move; body types from slim to heavy, short to tall. They walk the pavements each with a gait of their own, turn corners, wait for the green man and cross at the zebras, stop to talk to each other, phone, text, sit on benches, jump out of the way, flee with their arms up from crashes and chases, shake a fist or wave when honked at, get knocked over, tumble and get up again (rated Teen: nobody is hurt for good). Skin shines and beads with sweat, and shirts darken, as someone runs or stands in the afternoon heat |
+| Animations | The player idles (breathing, shifting weight), walks, runs, jumps, lands, falls, gets up, swims; gets into a car (walks to the door, reaches for the handle, the door swings open, sits, pulls it shut) and out again; takes an occupied car (flings the door open, hauls the driver out, who lands in the road, gets up and shakes a fist or runs); breaks into a parked one (tries the handle, forces it). At the wheel the hands turn with the steering, the body leans in corners, the head looks into the bend; on a motorbike the rider leans forward on the bars and puts a foot down when stopped, swings a leg over to mount, and is thrown off in a crash. A taxi fare walks to the door and gets in, and out at the other end; an officer steps out of the patrol car when you are busted |
+| Police | Wanted level of one to five stars for crimes that are seen; patrol cars join in, more arrive; they drive physics cars along the streets or straight at you; ramming a patrol car is a crime (one star per incident), being rammed by one is not; lose them by breaking line of sight (search circle on the minimap); stop beside one and you are busted (a fine) |
+| Driving | Rigid body on four ray-cast springs, Pacejka-like tyre grip inside a load-dependent friction circle, weight transfer, anti-roll bars, automatic gearbox and torque curve, handbrake drifts, wet roads and sand cost grip; crashes dent the body mesh where they happen; props break off and tumble (hydrants gush); chase and bonnet cameras; speedometer, rev counter, gear and damage on the HUD |
+| Cars | Toyota Camry, Volkswagen Golf, Jeep Grand Cherokee, Ford F-150, Ford Transit, Chevrolet Camaro, Lamborghini Aventador, Ford Police Interceptor and a Camry taxi, each swept from its own side profile (names as lettering only, no logos) |
+| Traffic | Lanes on the road graph, intelligent-driver car following, red lights, giving way, indicators, horns; a car that is hit or taken becomes a full physics car |
+| People | Walk the pavements, turn corners, wait for the green man and cross at the zebras, stop to chat, jump out of the way, flee from crashes, horns, chases and gunfire, get knocked over by cars and get up again. Shot, they bleed, stagger and limp away, or fall and stay down until out of sight |
+| Crime | Besides taking cars: assault and murder with fists, a bat, a knife or a crowbar; arson with petrol, a lighter or petrol bombs; armed robbery of fourteen shops and two banks; burglary of houses and of shops after dark, with a fence to sell to; mugging and pickpocketing; smashing cars, shop windows, street furniture and parking meters, and spraying walls; breaking into parked cars and hot-wiring them, a chop shop, hit and run. Quiet crimes reach the police only through a witness, who can be seen phoning and can be stopped; bodies are found later. Everything goes on a criminal record. See "Crime" below |
+| Fire | Petrol poured on the ground lies there until it is lit; fire passes to more petrol at once, to cars after a while (they explode when it reaches the tank, and burn out black), to bins, benches, trees, grass and the forest floor, and up the walls of buildings; people and the player are hurt in it; rain shortens it. Three draw calls, no lights |
+| Four characters | Mara Vance, Dez Okafor, Lena Sorokin and Tomas Reyes: each with their own looks, home, car, money, guns, skills, wardrobe, wanted level and record. Hold Z for the wheel; the camera flies from one to the other. The three who are not played go about their day and can be met. See "The four characters" below |
+| Police | Wanted level of one to five stars for crimes that are seen; patrol cars join in, more arrive; they drive physics cars along the streets or straight at you; ramming a patrol car is a crime (one star per incident), being rammed by one is not; lose them by breaking line of sight (search circle on the minimap); stop beside one and you are arrested: a fine for everything on the record, guns and loot taken, some hours in a cell. The police work from a description (clothes, car, plate) shown under the stars: in other clothes or another car they do not know you from a distance. From four stars there are road blocks with spikes, at five a helicopter with a searchlight. Gunfire that someone hears is one star, shooting a person two, shooting an officer or a patrol car three and more; from three stars with guns involved the patrol cars pull up short and their officers get out and shoot back, and nobody is let off with a fine |
+| Guns | Fifty of them in one catalogue (`web/src/data/guns.js`): 8 pistols (Glock 17 and 18C, Beretta 92FS, Colt M1911A1, SIG Sauer P226, H&K USP .45, FN Five-seveN, Desert Eagle), 4 revolvers (Colt Python, Ruger GP100, Smith & Wesson Model 29 and 500), 7 submachine guns (H&K MP5, UMP45 and MP7, IMI Uzi, Ingram MAC-10, FN P90, KRISS Vector), 6 shotguns (Remington 870, Mossberg 590A1, Benelli M4, Franchi SPAS-12, Saiga-12, AA-12), 10 carbines and assault rifles (Colt M4A1 and M16A4, H&K G36C, AKS-74U, AK-47, AK-74M, Steyr AUG, FAMAS, Tavor, FN SCAR-L), 6 battle and marksman rifles (FN FAL, H&K G3, FN SCAR-H, M14, Dragunov SVD, SR-25), 4 machine guns (FN M249 and M240, PKM, RPK), 5 sniper rifles (Barrett M82, Remington 700, AI AWM, CheyTac M200, Mosin-Nagant). Each has its own damage, rate and modes of fire, magazine, recoil, spread, range, reload, weight (heavy guns come up slower and slow the walk) and price; guns of one calibre share ammunition. Meshes are built from the catalogue's parameters by one parametric builder (boxes and cylinders, no logos); the same parts draw the outline on the HUD, the wheel and in the shop |
+| Shooting | Aim over the shoulder with a crosshair whose gap is the real spread (it opens with movement and fire), whose shape follows the weapon class and which tints over people and vehicles, with hit markers for hits, kills, head shots and broken tyres and panes; down the sights through the eyes camera, or through a scope (ACOG 4x, 10x); recoil that mostly comes back; automatic, three-round burst, single shots, pump and bolt actions; reloads by magazine or shell by shell; muzzle flash and its light, tracers, and impacts that differ by surface: sparks with streaks, a flash and now and then a ricochet whine on metal, dust and chips on concrete and brick, splinters on wood, shards on glass, clods on earth, leaves from trees, a column and rings on water, cloth and blood on people (Settings: Blood on or off), each with its own lasting mark, all from fixed pools (see Shooting feedback). A bullet is a ray against buildings and street furniture (bins fall, hydrants gush), the ground, water, cars (dents where they are hit, burst tyres, cracked windows), traffic and parked cars (they become real cars with a hole in them), people and officers |
+| Weapon wheel | Hold Tab, Q or LB: one sector per class with the outline, name and ammunition of the gun in it; the world runs at about a seventh of its speed while it is open |
+| Health | Health and body armour on the HUD, red at the edges of the screen when hit and an arc that shows where the shot came from, a faint beating edge when health is low, health that returns out of combat; at nothing, the player wakes on the pavement outside Meridian General, three hours later and a tenth of their money poorer, with the stars gone |
+| Harbor Arms | Three gun shops (purple on the maps, a sign over the door): every gun by class with outline, numbers and bars, ammunition by calibre, body armour, first aid; a gunsmith page where each gun takes what its slots allow: optics (iron sights, Aimpoint red dot, EOTech holographic, Trijicon ACOG 4x, Leupold 10x: zoom and reticle change), Magpul stocks, vertical and angled hand grips, extended and drum magazines, Crimson Trace laser (a visible beam and dot, tighter hip fire), SureFire light (lights the street at night) and suppressor (quiet: heard a quarter as far), compensator, choke. Parts change the mesh on show and the numbers; bars show the build against the factory gun and, when a part is pointed at, what it would do |
+| Shooting range | Behind the shop: an indoor hall, sixty seconds, seven steel targets from 10 to 50 m that stand up for a few seconds each; a hit scores by ring and distance, a dollar a point (up to $400), best score kept; ammunition is free there and nobody hears it |
+| Things to do | Six street races (one in each district with roads to race on, and the Island Grand Prix) through checkpoint gates with gold, silver and bronze times and best times; the car starts in the lane facing the first gate; taxi shifts with fares and tips and a route on the minimap; ten stunt ramps (unique jump bonus); forty postcards, five per district; money for all of it |
+| Tuning garage | Three garages: paint (12 colours) and finish (gloss, metallic, pearl, matte, chrome), rims lettered BBS, Volk Racing, HRE, Vossen, Enkei and their colour, window tint, engine stages, Garrett / BorgWarner / Precision turbos and ProCharger / Whipple superchargers, Brembo / StopTech brakes, Toyo / Pirelli tyres, Bilstein / KW / Ohlins suspension, armour (more weight, less damage), repairs, a showroom to swap cars; the car's power, torque, weight, 0-100 and top speed change and are shown |
+| Motorbikes | Fourteen, five at each dealer: Ducati Panigale V4, Kawasaki Ninja H2, BMW S 1000 RR, Yamaha YZF-R1, Suzuki Hayabusa, Yamaha MT-07, Triumph Bonneville T120, Harley-Davidson Fat Boy, Indian Chief, Vespa Primavera, Honda Africa Twin, BMW R 1250 GS, KTM 450 EXC-F, Honda CRF450R; built from frame, tank, fairing, forks, swingarm, engine, exhaust and bars in six styles; lean into turns, wheelies, come off in a hard crash |
+| Boats | Sea-Doo RXP-X and Boston Whaler 280 Outrage at the Boardwalk pier and the Harborside quay: they ride the shader's waves, plane, run aground |
+| Aircraft | Cessna 172 Skyhawk, Lockheed Martin F-22 Raptor, Sukhoi Su-57 and Mikoyan MiG-31 on the Airfield apron: lift, drag and stall, take-off and landing on wheels, afterburner, a crash returns the aircraft to the apron |
+| Sound | Made by the page as it plays, no audio files (see Sound): engines as trains of firing pulses in an AudioWorklet (inline four, turbo four, diesel, V6, cross-plane V8, V12, motorbike, outboard, flat four), each with starter, idle, overrun pops and its own exhaust; turbo, supercharger, jets with afterburner; tyres by speed and surface, squeal that follows the slip, gravel, a scrape along walls; wind; rain with single drops; thunder that arrives late; a city that drifts with far cars, horns and sirens; the sea, wind in trees, crickets; crashes with a thump, ringing metal and glass; a two-reed horn; police sirens that wail and yelp; traffic going by in stereo with distance and Doppler; door, indicator relay, menu and race sounds; one reverb that grows between tall buildings; a limiter; three radio stations in three styles; a sound test screen |
+| Performance | Instancing everywhere (one draw call per kind of thing), near-field instance lists refreshed round the camera, two levels of detail for terrain and trees, three for cars (see "Levels of detail"), every person in the game in one draw call, frustum culling, fixed 120 Hz physics with interpolation, no allocations in the hot loops, automatic resolution |
+
+## Automatic settings
+
+On the first start the game finds out what it is running on and chooses its own
+settings, aiming at 45 frames a second. It does it in two steps.
+
+1. **By name, before the island is built.** It reads the name of the graphics chip
+   (WebGL's renderer string; Firefox gives it directly, Chrome, Edge and Safari through
+   `WEBGL_debug_renderer_info`) and sorts it into one of six tiers. The name is only a
+   first guess: Firefox reports a bucket ("GeForce GTX 980, or similar"), Safari says
+   "Apple GPU", and a privacy setting can hide it altogether (then: tier 2, or 3 on a
+   machine with 12 or more processor threads).
+2. **By measuring, once the island stands.** Behind the title screen, under the line
+   "Tuning the game for your device...", it times about two and a half seconds of real
+   frames of the flight round Downtown (`performance.now`; the first two frames and the
+   first 0.4 s are ignored; each frame is timed until the graphics chip has finished
+   it, by reading one pixel back; the median counts). Drawing the city alone may take
+   60 % of the 22.2 ms that 45 frames a second allow, 13.3 ms, the rest being for
+   traffic, people and physics. Up to 2.7 ms: two tiers up. Up to 6 ms: one up. Up to
+   13.3 ms: the tier stays. Beyond that: one tier down for every factor of 1.8.
+
+The title screen then says what was found and chosen, for example "Detected: Intel Iris
+Xe Graphics (integrated), 8 processor threads, measured 9.8 ms a frame. Chosen: Medium,
+75 % resolution, shadows on, draw distance 1000 m, traffic 100 %, people 100 %, full
+effects." The same line is in the settings, with the button **Detect my device**, which
+does both steps again.
+
+| Tier | Graphics (examples) | Quality | Resolution scale | Shadows | Draw distance | Traffic, people | Effects |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | No graphics driver: SwiftShader, llvmpipe, Microsoft Basic Render Driver | Low | 50 %, at most 0.35 megapixels | off | 600 m | 50 % | reduced |
+| 1 | Weak integrated: Intel HD and UHD, older Iris, Radeon Vega 3, GeForce GT 7xx, virtual machines, older phones | Low | 70 %, at most 0.8 MP | off | 700 m | 80 % | reduced |
+| 2 | Integrated: Intel Iris Xe and Iris Plus, AMD Radeon Graphics and Vega 6 to 11, GeForce MX150 to MX350, GTX 7xx, good phones | Medium | 75 %, at most 1.3 MP | on | 1000 m | 100 % | full |
+| 3 | Strong integrated or an entry card: Apple M1 to M4, Radeon 680M and 780M, Intel Arc integrated, GeForce MX450, GTX 1050 and 960, Radeon RX 550 and 560 | High | 90 %, at most 2.1 MP | on | 1200 m | 100 % | full |
+| 4 | A graphics card: GTX 1060 to 1660 and 970 to 980, RTX xx50, Radeon RX 570 to 590 and 6500, Arc A380, Apple M Pro | High | 100 %, at most 3.7 MP | on | 1400 m | 100 % | full |
+| 5 | A fast graphics card: RTX xx60 and up, GTX 1070 and 1080, Radeon RX 5600 and up, Arc A5xx, A7xx and B5xx, Apple M Max and Ultra | Ultra | 100 %, at most 8.3 MP | on | 2000 m | 120 % | full |
+
+The resolution scale is the smaller of the tier's figure and what keeps the picture
+within the tier's megapixels on this screen (so a 4K screen on integrated graphics gets
+40 %). Automatic resolution is switched on in every tier. The tier is held down by the
+rest of the device: two processor threads or fewer, or 2 GB of memory or less, tier 1
+at most; four threads or fewer, tier 4 at most and 80 % of the traffic and people (60 %
+with two); 4 GB or less, tier 3 at most; textures limited to under 8192, tier 1, under
+4096, tier 0; a phone or tablet, tier 2 at most; a battery at 20 % or less and not
+charging, one tier down; "reduce motion" set in the system, reduced effects.
+
+**While playing** the game keeps adapting. Automatic resolution works as before (below
+40 frames a second the resolution goes down a tenth at a time, to half of the scale set
+but not under 45 %; above 56 it comes back up). If the frame rate then still stays
+under 38 for six seconds, the picture quality goes one level down, at most once in ten
+seconds, with a line on screen ("Picture quality lowered to medium to keep the game
+smooth. Settings can undo it."); at Low, traffic and people are thinned to 50 % once.
+It never goes back up by itself, so it cannot swing to and fro; between 38 and 42
+frames a second the count neither grows nor resets. The settings show an **Undo**
+button after such a step.
+
+**What the player changes stays changed.** Every picture setting changed in the
+settings is marked as changed by hand; detection, the measurement and the steps during
+play leave marked settings alone (the settings list them). "Detect my device" clears
+the marks, "Defaults" sets them all. Detection runs by itself only on the first start,
+when the graphics chip is not the one from last time, or when the first start could not
+measure (a hidden tab). One exception, once: a browser that holds settings saved by an
+earlier version of this file has never been detected, so the first start of this
+version detects and replaces its picture settings.
+
+**Touch screens.** There are no touch controls. A device with only a touch screen (a
+phone or tablet without a keyboard, mouse or controller) is told so on the title
+screen: "SBS - Sandbox Simulator is played with a keyboard and mouse or a gamepad and has no touch
+controls yet: connect a keyboard or a controller to play." The line goes away when a
+key is pressed or a controller connects.
+
+The rules are in `web/src/core/device.js` and are tested without a browser
+(`node web/test/device.test.mjs`): 110 real renderer strings against the tier
+expected, the rules above, the measurement, and what each tier chooses.
+
+## Sound
+
+Everything heard is computed by the page while it plays. There are still no audio
+files (the file has to work offline), but the sounds are no longer bare oscillators:
+
+- **Engines** are trains of exhaust pressure pulses, one for every cylinder that
+  fires, at the engine's real firing frequency (rpm / 60 x cylinders / 2). Each pulse
+  differs a little from the last in strength and timing, each cylinder keeps its own
+  character, the pulses ring in exhaust resonances that stay put while the revs move
+  through them (a different set for every engine), a pipe echoes them, the silencer
+  opens with load, and the rush of gas behind each pulse and the intake are noise. A
+  V engine's second bank arrives a little late, which gives the cross-plane V8 its
+  uneven beat. Idle wanders and is lumpier; lifting off at speed pops and crackles; the
+  rev limiter cuts in bursts; getting in works the starter, whose whine sags on each
+  compression stroke before the engine catches and flares. It runs in an AudioWorklet
+  (`audio/dsp.js`, `audio/engine.js`). The worklet's code is handed over as a `data:`
+  URL: a page opened from `file://` has no origin, and Chromium refuses a worklet module
+  from a Blob URL there ("blob:null/..."); the Blob URL is the second try, and where
+  there is no AudioWorklet at all the same code runs on the main thread in a
+  ScriptProcessorNode. Camry and taxi: inline four; Golf: turbo four; Transit: diesel
+  with knock; Grand Cherokee: V6; F-150, Camaro and the Police Interceptor: three
+  different V8s; Aventador: V12; motorbikes, boats and the Cessna have their own.
+- **Tyres and road**: rolling noise by speed, lower rumble, spray on a wet road,
+  gravel or sand off the road (a crackle of small stones), squeal as three narrow bands
+  of noise that follow the slip, start a little high and never hold still, a scrape
+  along walls.
+- **Weather and place**: wind by speed with gusts; rain as a hiss, a patter and single
+  drops, each its own tick, duller on the car's roof; thunder as a crack and a rolling
+  rumble that darkens, late by the distance at 343 m/s; the city as two noise beds that
+  drift on their own, a far car now and then, a horn, a siren, quieter at night and in
+  the hills; surf near the water, wind in the trees, crickets at night.
+- **Things that happen**: crashes are a thump, bursts of noise for the crumpling metal,
+  seven decaying modes of a steel panel and, when hard, glass; scaled by how hard.
+  The horn is two reeds a third apart that speak a little flat and settle. Police
+  sirens wail (650 to 1540 Hz, once every four seconds) and switch to the yelp when
+  close. The car door, the indicator relay (the car now indicates by itself when the
+  wheel is held over at town speed, and the lamps blink in step with the relay), menu
+  clicks, race beeps, cash and a brass fanfare.
+- **Space**: traffic going by has four voices, each with its place between the
+  loudspeakers, its distance and its Doppler shift, as has the siren. Everything in the
+  world shares one reverb (an impulse response computed at start-up: early echoes off
+  the facades, then a tail that loses its treble first), more of it between tall
+  buildings. The sum goes through a limiter and a soft clip that cannot pass full
+  scale. Every parameter is moved with `setTargetAtTime`, never stepped.
+- **Radio**: three bands that play written tunes in a key on a grid of sixteenth
+  notes, with swing, timing that is never exactly on the grid, envelopes on every note
+  and a little room: Harbor FM (synth pop, A minor, 104 bpm), Pier Lounge (swung jazz,
+  D major, 88 bpm: walking bass, electric piano, vibraphone, brushes), Rust Radio (rock,
+  E minor, 126 bpm: overdriven power chords).
+
+**Sound test.** Settings, "Open the sound test", or the page opened as
+`SBS-SandboxSimulator.html#soundtest` (nothing else is built then): every sound on a button or a
+slider, and "Save as WAV" for the scenes listed below.
+
+**Nobody has listened to any of this.** The build machine has no audio device. What
+could be done instead: `node web/test/audio.mjs` renders 23 scenes with the game's own
+audio graph into an OfflineAudioContext in Chromium (engine in its AudioWorklet,
+reverb, limiter and all), saves them as `web/test/audio/*.wav` (44.1 kHz, 16 bit) and
+measures them; the engine voice is also run in node for all eleven engine types. The
+numbers show that the sounds are built as intended. They cannot show that the result
+is pleasant, that the levels suit real loudspeakers, or that it sounds "natural": that
+needs ears, and the WAV files and the sound test are there for that. All 121
+measurements are in `web/test/audio/report.md`; the main ones:
+
+<!-- AUDIO-TABLE -->
+Levels (full scale is 0 dBFS; the highest peak is -4.2 dBFS, the largest DC offset 1.3e-3, the largest step between two samples 0.230 of full scale: nothing clips, and a click would show as a far larger step):
+
+| Scene (web/test/audio/*.wav) | Seconds | Peak, dBFS | RMS, dBFS | DC offset | Largest step between samples |
+| --- | --- | --- | --- | --- | --- |
+| engine_i4: Engine: Toyota Camry (inline four): starter, idle, full throttle to the red line, lift off | 6 | -7.2 | -21.1 | 5.3e-5 | 0.116 (14 x typical) |
+| engine_v8: Engine: Chevrolet Camaro (V8): starter, idle, full throttle to the red line, lift off | 6 | -6.8 | -20.0 | 3.1e-5 | 0.136 (11 x typical) |
+| engine_v12: Engine: Lamborghini Aventador (V12): starter, idle, full throttle to the red line, lift off | 6 | -6.1 | -21.2 | 3.5e-5 | 0.187 (9 x typical) |
+| steady_i4: Engine: Toyota Camry (inline four) held at 2500 and 5000 rpm, 70 % load | 3.2 | -8.2 | -19.4 | -2.2e-4 | 0.086 (8 x typical) |
+| steady_v8: Engine: Chevrolet Camaro (V8) held at 2500 and 5000 rpm, 70 % load | 3.2 | -7.0 | -17.1 | -2.2e-4 | 0.101 (8 x typical) |
+| steady_v12: Engine: Lamborghini Aventador (V12) held at 2500 and 5000 rpm, 70 % load | 3.2 | -7.5 | -20.3 | -1.7e-4 | 0.134 (6 x typical) |
+| steady_diesel: Engine: Ford Transit (diesel) held at 1800 and 3600 rpm, 70 % load | 3.2 | -7.2 | -18.4 | -2.3e-4 | 0.088 (11 x typical) |
+| tyres_road: Tyres on a dry road, 0 to 160 km/h (engine off) | 4 | -12.6 | -30.6 | -6.1e-5 | 0.040 (7 x typical) |
+| tyres_squeal: Tyres squealing: a slide that starts, wavers and stops | 4 | -7.3 | -22.9 | -7.0e-5 | 0.137 (7 x typical) |
+| tyres_gravel: Off the road: gravel under the tyres, then a slide | 3 | -6.7 | -27.6 | 1.3e-3 | 0.230 (13 x typical) |
+| wind: Wind, 0 to 360 km/h (an aircraft, engine off) | 4 | -14.1 | -32.7 | -2.8e-5 | 0.045 (9 x typical) |
+| rain: Rain, on foot in the hills | 4 | -12.3 | -31.2 | -5.2e-6 | 0.185 (12 x typical) |
+| thunder: Thunder: a strike 300 m away, then one 1.4 km away | 8 | -5.5 | -22.3 | -5.7e-4 | 0.192 (44 x typical) |
+| city: The city, on foot Downtown at midday: far cars, a horn, a siren | 8 | -16.4 | -31.2 | 5.3e-6 | 0.012 (5 x typical) |
+| impacts: Crashes: a tap, a hard knock, a heavy crash with glass; then a lamp post and a soft bump | 5.5 | -4.2 | -23.9 | -2.2e-4 | 0.165 (25 x typical) |
+| horn: The horn held for a second, then a passing car hoots | 2.5 | -6.5 | -24.9 | -1.2e-4 | 0.133 (9 x typical) |
+| siren: A police siren: wail from 80 m, then yelp from 30 m | 7 | -13.2 | -25.4 | -5.8e-7 | 0.047 (4 x typical) |
+| passby: A car drives past from left to right at 63 km/h, six metres away | 6, stereo | -10.7 | -29.4 | -1.3e-6 | 0.076 (11 x typical) |
+| cabin: In the car: door, starter muted, the indicator relay; then the race beeps, cash, the police alert, a click, the fanfare | 7.5 | -11.8 | -35.2 | 4.9e-5 | 0.082 (29 x typical) |
+| jet: A jet: idle to full power with the afterburner | 4 | -5.0 | -17.8 | -1.7e-4 | 0.104 (6 x typical) |
+| radio_harbor: Radio: Harbor FM | 6 | -5.7 | -23.7 | -3.9e-5 | 0.230 (19 x typical) |
+| radio_lounge: Radio: Pier Lounge | 6 | -5.2 | -23.4 | -6.1e-5 | 0.083 (12 x typical) |
+| radio_rust: Radio: Rust Radio | 6 | -4.8 | -21.9 | -3.1e-5 | 0.156 (10 x typical) |
+
+What each sound is (121 measurements in all, 0 outside their range):
+
+| Sound | Measurement | Result | Intended |
+| --- | --- | --- | --- |
+| engine voice, all 11 engine types (in node) | firing frequency at two speeds, the second twice the first | within 0.30 % of rpm / 120 x cylinders for every engine | within 1.5 % |
+| dsp | same seed, same samples | yes | yes |
+| sound test | the screen opens on its own (#soundtest) with its buttons | 33 buttons | 20 or more |
+| engine_i4 | starter / idle / full throttle near the red line / off the throttle | -28.8 / -28.8 / -17.0 / -27.2 dBFS | full throttle 8 dB or more above idle, lift-off 5 dB or more below full |
+| engine_i4 | brightness (centroid) idle / full throttle | 235 / 717 Hz | brighter under load |
+| engine_v8 | starter / idle / full throttle near the red line / off the throttle | -27.7 / -27.1 / -16.5 / -24.4 dBFS | full throttle 8 dB or more above idle, lift-off 5 dB or more below full |
+| engine_v8 | brightness (centroid) idle / full throttle | 203 / 792 Hz | brighter under load |
+| engine_v12 | starter / idle / full throttle near the red line / off the throttle | -28.0 / -27.5 / -18.2 / -25.6 dBFS | full throttle 8 dB or more above idle, lift-off 5 dB or more below full |
+| engine_v12 | brightness (centroid) idle / full throttle | 540 / 1652 Hz | brighter under load |
+| steady_i4 | firing frequency at 2500 / 5000 rpm | 83.3 / 166.7 Hz (36 / 30 dB above the surroundings) | 83.3 / 166.7 Hz within 1.5 %, 10 dB or more |
+| steady_i4 | harmonics 2 to 5 of the firing frequency | 4 of 4 found (167, 250, 333, 417 Hz) | 3 or more |
+| steady_i4 | moves with the revs (ratio of the two peaks) | 2.000 | 2.00 within 1.5 % |
+| steady_i4 | half orders / centroid / level | 2 % / 395 Hz / -19.9 dBFS | reported |
+| steady_v8 | firing frequency at 2500 / 5000 rpm | 166.6 / 332.6 Hz (40 / 33 dB above the surroundings) | 166.7 / 333.3 Hz within 1.5 %, 10 dB or more |
+| steady_v8 | harmonics 2 to 5 of the firing frequency | 4 of 4 found (333, 500, 666, 833 Hz) | 3 or more |
+| steady_v8 | moves with the revs (ratio of the two peaks) | 1.997 | 2.00 within 1.5 % |
+| steady_v8 | half orders / centroid / level | 40 % / 308 Hz / -16.5 dBFS | reported |
+| steady_v12 | firing frequency at 2500 / 5000 rpm | 250.0 / 500.3 Hz (22 / 31 dB above the surroundings) | 250.0 / 500.0 Hz within 1.5 %, 10 dB or more |
+| steady_v12 | harmonics 2 to 5 of the firing frequency | 4 of 4 found (500, 750, 1000, 1250 Hz) | 3 or more |
+| steady_v12 | moves with the revs (ratio of the two peaks) | 2.001 | 2.00 within 1.5 % |
+| steady_v12 | half orders / centroid / level | 17 % / 1343 Hz / -21.4 dBFS | reported |
+| steady_diesel | firing frequency at 1800 / 3600 rpm | 59.9 / 120.0 Hz (32 / 25 dB above the surroundings) | 60.0 / 120.0 Hz within 1.5 %, 10 dB or more |
+| steady_diesel | harmonics 2 to 5 of the firing frequency | 4 of 4 found (120, 180, 240, 300 Hz) | 3 or more |
+| steady_diesel | moves with the revs (ratio of the two peaks) | 2.002 | 2.00 within 1.5 % |
+| steady_diesel | half orders / centroid / level | 1 % / 267 Hz / -17.6 dBFS | reported |
+| tyres_road | level at about 30 km/h / 150 km/h | -49.3 / -26.6 dBFS | rises 12 dB or more |
+| tyres_road | broadband: spread of third-octave bands 150 Hz - 6 kHz / strongest bin above the median | 20.5 dB / 9.9 dB | spread < 30 dB, no bin 18 dB above the median (no tone) |
+| tyres_squeal | a narrow band: peak / share of the power within 10 % of it | 1280 Hz / 59 % | peak 700-2000 Hz, share 35 % or more |
+| tyres_squeal | the pitch wavers (standard deviation of the tracked peak) | 74 Hz round 1264 Hz | 8 to 250 Hz |
+| tyres_squeal | onset and offset: 900-1800 Hz before / during / after the slide | -44.7 / -22.3 / -42.8 dB | during 15 dB or more above before and after |
+| tyres_squeal | level rolling / sliding | -29.2 / -20.6 dBFS | the slide 5 dB or more louder |
+| tyres_gravel | grainy: variation of the level in 5 ms steps, gravel / smooth road | 0.49 / 0.26 | gravel 1.5 times the road or more |
+| tyres_gravel | level rolling / sliding | -28.7 / -26.2 dBFS | louder in the slide |
+| wind | level and centroid at about 60 km/h / 320 km/h | -54.6 / -27.4 dBFS, 761 / 1039 Hz | rises 12 dB or more and gets brighter |
+| rain | broadband: spread of third-octave bands 400 Hz - 9 kHz | 14.1 dB | < 25 dB |
+| rain | single drops: 2 ms frames standing 2.2 times above the hiss | 5.9 a second | 3 a second or more |
+| thunder | the first strike (300 m) is heard after | 1.10 s | 1.07 s within 0.1 s (0.2 s + 300 m at 343 m/s) |
+| thunder | centroid of the crack / of the rumble two seconds later | 451 / 130 Hz | crack above 400 Hz, rumble below 250 Hz |
+| thunder | the second strike (1.4 km): level just before / after it arrives | -35.8 / -18.7 dBFS at 4.78 s | rises |
+| thunder | length of the first roll (time above a tenth of its peak) | 2.6 s | 1 s or more |
+| city | never a constant hum: variation of the level in half-second steps | 0.30 | 0.08 or more |
+| city | share of the power below 300 Hz / 300 Hz - 2 kHz / above | 66 / 34 / 1 % | reported |
+| impacts | peak of the tap / the knock / the heavy crash | -11.6 / -5.6 / -4.2 dBFS | each louder than the last |
+| impacts | the thump: share of the heavy crash below 120 Hz | -0.4 dB of the total | -12 dB or more |
+| impacts | it dies away: level 0.8 s after the knock | -50.3 dBFS | below -45 dBFS |
+| horn | two reeds | 420.0 and 515.9 Hz (49 and 48 dB above the surroundings) | 420 and 516 Hz within 2 %, 10 dB or more |
+| horn | attack (10 % to 90 % of the level) | 38 ms | 4 to 90 ms |
+| siren | the wail sweeps between | 661 and 1514 Hz | 650 and 1540 Hz within 6 % |
+| siren | sweeps a second: wail / yelp | 0.22 / 3.01 | 0.24 and 3.3 within 25 % |
+| siren | level at 80 m / 30 m | -29.3 / -21.3 dBFS | louder when near |
+| passby | left minus right: approaching / leaving | 16.9 / -16.1 dB | left by 6 dB or more, then right by 6 dB or more |
+| passby | loudest at | 3.13 s (-21.6 dBFS) | about 2.97 s, when the car is level with the listener |
+| passby | Doppler: a harmonic approaching / leaving | 218.7 / 197.9 Hz, ratio 1.105 | ratio 1.06 to 1.14 (63 km/h past a listener: 1.10) |
+| cabin | indicator: ticks and the time between them | 6 ticks, 0.32 0.32 0.30 0.32 0.32 s | 0.31 s apart (the lamp blinks 1.6 times a second), 4 or more |
+| cabin | menu and race sounds: peak | -15.3 dBFS | -30 to -3 dBFS |
+| jet | level at idle / full power with afterburner | -26.1 / -14.9 dBFS | rises 6 dB or more |
+| jet | broadband: spread of third-octave bands 100 Hz - 6 kHz | 33.2 dB | < 35 dB |
+| radio_harbor | tempo found in the onsets | 104.3 beats a minute | 104 within 3 % |
+| radio_harbor | centroid / bass below 150 Hz / treble above 4 kHz / level | 536 Hz / 56 % / 2.9 % / -23.7 dBFS | bass and treble both present |
+| radio_lounge | tempo found in the onsets | 88.2 beats a minute | 88 within 3 % |
+| radio_lounge | centroid / bass below 150 Hz / treble above 4 kHz / level | 273 Hz / 66 % / 1.1 % / -23.4 dBFS | bass and treble both present |
+| radio_rust | tempo found in the onsets | 126.3 beats a minute | 126 within 3 % |
+| radio_rust | centroid / bass below 150 Hz / treble above 4 kHz / level | 894 Hz / 28 % / 1.1 % / -21.9 dBFS | bass and treble both present |
+| sound test | live context after clicking Tap and Engine | running, engine worklet, clock 62.85 s | running, worklet, clock moving |
+| engines against each other | mean difference of the third-octave spectra at the same revs, 6 pairs | 5.2 to 13.6 dB | 3 dB or more: measurably different |
+| radio stations against each other | mean difference of the third-octave spectra, 3 pairs | 5.0 to 9.7 dB | 3 dB or more |
+<!-- /AUDIO-TABLE -->
+
+## What is not in it (compared with the full C++ game)
+
+- The story (twelve chapters, scenes and choices), phone calls and dialogue.
+- Launchers, grenades and other explosives (there are petrol bombs), cover and
+  crouching, firing from vehicles. Guns are for the player on foot.
+- Kidnapping and hostages; a fire service (fires burn out by themselves); interiors: a
+  burglary is a search with a bar while the player is out of sight, and a robbery
+  happens at the shop door (see "Crime": both are written to move indoors when the
+  buildings can be entered).
+- Helicopters, skydiving, parachutes, diving, fishing, the fairground rides as rides,
+  the triathlon and the other activities beyond races, taxis, stunts and postcards.
+- People are blocky jointed figures (the owner allowed that), not the full game's grown
+  faces and hair; there are no animals. A driver thrown out of his car shakes a fist and
+  runs; some people fight back with their fists when attacked or robbed, and out in the
+  country now and then one is armed.
+- The island is half the full game's size, with one street grid (no bridges, tunnels
+  or highways), and Pine Ridge has few roads.
+- A car that goes into the sea is put back on the nearest road (streets that end at
+  the water have barriers). Doors pop open in a crash but stay on their hinges; wheels
+  do not come off.
+- The cars are generated, not modelled by hand: each is recognisable as its kind of car
+  and the best-known ones by their face and outline, but they are simpler than the real
+  things, and the many models added from a style template differ mostly in size, stance
+  and lamps. Boats and aircraft are as they were.
+- A car that goes into the sea is put back on the nearest road (streets that end at
+  the water have barriers).
+- No replays, photo mode or show reel.
+- Trees are still the game's own shapes (with photographed leaves and bark). Poly
+  Haven's CC0 trees have millions of triangles each; reduced to a game's budget with
+  the tools at hand they came out as bare branches with a few huge leaves, so they
+  were left out. Chain-link fences, 3D balconies and awnings are not modelled either
+  (balcony rails and awnings are drawn on the facades).
+- Frame rate has only been measured with software rendering on the build machine
+  (no graphics card there: SwiftShader in Chromium, llvmpipe in Firefox). The budgets
+  were set for a mid-range laptop at "high" and weak integrated graphics at "low", but
+  they have not been measured on real hardware; "automatic resolution" lowers the
+  resolution if the game falls below about 40 fps and raises it again above 56.
+- Automatic settings have run on one device only: this build machine, which they
+  correctly find to be a software renderer and set to Low. Which tier a real chip
+  belongs in, what each tier can afford and the thresholds of the measurement are
+  estimates from published figures, not from machines tried; the measurement is there
+  to correct a wrong guess, and "Detect my device" and the settings remain. While it
+  measures, Chrome may print a performance warning ("GPU stall due to ReadPixels") to
+  the console: that is the measurement waiting for the frame, on purpose.
+- Nobody has heard the sound: no audio device on the build machine (see Sound). It
+  has been rendered to files and measured, and it runs in Chromium's live audio
+  context without errors; whether it sounds natural is for the player's ears.
+- There are no touch controls: a device with only a touch screen is told to connect a
+  keyboard or a controller.
+- Tested in Chromium and Firefox (both with software rendering). Safari/WebKit and Edge
+  were not available on the build machine; Edge uses the same engine as Chrome, and the
+  code avoids newer JavaScript and has a webkitAudioContext fallback for older Safari.
+- The gamepad mapping has not been tried on real hardware (no controller on the build
+  machine); the test feeds a simulated standard-mapping pad
+  through the Gamepad API and checks that triggers, stick and buttons are read. The motorbike, boats and aircraft were driven by
+  scripted tests only.
+- At Low quality there is no edge smoothing, so alpha-tested leaves can show the odd
+  pixel of sky through their gaps.
+- `window.__NH` (the game object), `game.debugCam` and `game.timeScale` (slow motion) are
+  left in for the automated tests, and so is the studio (`SBS-SandboxSimulator.html#studio`).
+- Gun handling was tuned by the numbers and by a scripted test at about one frame a
+  second; nobody has yet played a firefight at full speed, so recoil, spread, police
+  accuracy and prices may want adjusting. Gun sounds have not been heard (no audio
+  device on the build machine).
+- The red edge of the screen, the blood and the wounded and dead are shown by default;
+  Settings has Blood: Off (people still fall).
+- `window.__NH` (the game object), `game.debugCam` and `weapons.fx.hold` are left in for
+  the automated test.
+
+## Crime
+
+Code: `web/src/crime/` (`crimes.js` is the middle of it and says at its head what the
+other files do). Every prompt appears in a yellow-edged line above the usual hint; E is
+the first thing on offer and G the second.
+
+| Crime | How it is done | What follows |
+| --- | --- | --- |
+| Assault, murder | Left mouse with fists (1), or a bat, a knife or a crowbar in hand (0; bought at Harbor Arms or a hardware shop). Guns as before | A blow knocks down or wounds, more of them kill. Anyone who can see it becomes a witness; the victim phones too, once on their feet and away. A killing nobody saw stays off the police's books until someone walks past the body (or, in a street, after a couple of minutes) |
+| Witnesses | | A witness stops, takes out a phone (the gesture is on the figure, an orange phone hangs over the head and blinks on the minimap) and after five to eight seconds the police have the crime and a description. Knock the witness down, kill them, or point a gun at them (most drop the phone and cower) and the call is not made. Witnesses who run first phone when they stop; one who gets out of sight phones from there |
+| Arson | The petrol can (-): hold left mouse to pour a trail or to soak a car; G beside a car siphons a refill; hardware shops fill it. The lighter: left mouse lights what is at your feet (petrol, a soaked car, grass, a bin, a bench, a tree). The petrol bomb: left mouse throws it | Fire spreads as described under "What is in it". Arson is reported by whoever sees it lit or sees it burning; an explosion is heard for streets around and brings the police at once |
+| Armed robbery | Walk up to a shop keeper (light blue markers; 7:00 to 23:00) and point a gun at them (right mouse); with a blade or a bat, stand close. Keep them covered for seven seconds while the bag fills, then walk over the bag. If the keeper is dead the till can be emptied by hand (E) | Two shops in five have a silent alarm, half of those a camera; a keeper left standing phones as soon as he dares; look away for three seconds and he runs and rings the alarm. The shop is shut for most of a day afterwards |
+| Bank robbery | The same at a bank (gold markers; 9:00 to 17:00): the vault is on a thirty-second time lock | The alarm goes at once and there is a camera: four stars before the lock has run down, then road blocks; $14,000 to $32,000 |
+| Burglary | At the door of a house at any hour, or of a shop after 21:00: E picks the lock (needs lock picks; a mini-game: press E when the pick is over the green, three pins, a miss breaks a pick), G kicks the door in (heard up and down the street; with the crowbar in hand it is forced more quietly). Inside, E searches on, a find at a time, and G leaves | Each search may wake someone (more by day, more after a noisy entry): then the police are phoned, or a shop's alarm rings. What is taken (up to eight things) is sold to a fence (dark gold markers) for a good half of its worth |
+| Mugging | Point a gun at someone within seven metres and press G; or, with a blade or a bat in hand, stand beside them and press G | By their nature: the frightened put their hands up and hold out the wallet (walk over it), the quick run, some fight back with their fists, and in the country one in six is armed and shoots. The victim phones afterwards |
+| Pickpocketing | Walk (do not run) up behind someone and press E | It works more often for someone stealthy; unnoticed, it is on the record and nowhere else; noticed, the victim shouts, fights or phones |
+| Vandalism | Left mouse with a bat, a knife or a crowbar at a car (glass cracks, then breaks; bodywork dents; car alarms), a shop window (it breaks; shop alarms), street furniture, a parking meter (coins) | Criminal damage, where someone sees it; an alarm brings the police without a description |
+| Graffiti | The spray can (-): hold left mouse at a wall for two and a half seconds | A tag stays on the wall; a crime where it is seen |
+| Parked cars | By the car's era: see "Stealing a parked car" below | A theft that is reported is known by the plate: a patrol car that sees the car gives chase (driving a stolen car), until the car is another colour (a garage) or wears other plates ($300 at a chop shop: G) |
+| Carjacking | F at the door of a car with a driver in it: the driver is hauled out and left in the road | A star at once, and the police have the car with it (model, colour, plate): the car taken is no disguise |
+| Chop shop | Drive any car that is not yours onto a grey marker and press E | Paid by model (a supercar about $9,000, a hatchback about $1,500), less for damage, half for the same model twice in a day |
+| Hit and run | Knock someone down | Where it is seen, a star; drive more than fifty metres on and it is hit and run (two); above about 55 km/h it kills (death by dangerous driving) |
+| Evading the police | Lose a chase of two stars or more | On the record; they never find out who it was |
+
+**Stealing a parked car** (`crime/cartheft.js`). Every vehicle has a year, a maker, a
+tier (Economy, Classic, Luxury, Supercar, Commercial) and a security level from 0 to 5:
+`vehicleInfo(kind, car)` reads them from the vehicle's own data (`vehicle.meta`, or
+`metaOf(kind)` for a parked car: `vehicles/vehiclemeta.js`), whose security level 1 to 4
+gives the era (1 old, 2 keyed, 3 modern, 4 exotic or armoured); the theft's finer level
+(0 to 5) is made from it with the year and the tier. A vehicle without that data is
+judged from its class and a small table of years. The era decides the theft; all of it
+is play (timing, matching, steadiness) with invented tools:
+
+| Era | The door | In the seat |
+| --- | --- | --- |
+| Old, mostly before 1996 | Nearly half are not locked. Else E with a door shim (two timed presses), G with the crowbar in hand (hold E: loud), or F for the window | Hold E to break the column cover off; tap A and D in turn until the wires fire |
+| Keyed, mostly 1996 to 2012 | E picks the lock (lock picks: three timed presses, a miss breaks a pick), or F for the window (most have an alarm) | Hold E to pull the dash panel; then a bypass box (press the four keys shown, in order, in time), or a punch driver through the cylinder (three timed blows, each of which may be heard) |
+| Modern, mostly 2013 on | The key is copied from the owner, who is somewhere near the car, with a signal cloner: stand within a few metres, E, and keep the dot in the ring with A and D for four seconds; the car then opens and starts. Or F for the window | Without the key: a port programmer under the wheel (five keys in order). Or take such a car at gunpoint while it is running, as before |
+| Exotic: supercars, armoured cars | Only its own key fob opens it quietly: it comes with the wallet when the owner is mugged or their pocket picked | Without the fob: the master programmer (seven keys in order) |
+
+Tools: door shim $40 and punch driver $25 at hardware shops; bypass box $600, signal
+cloner $1,500, port programmer $2,500 and master programmer $9,000 from the fence (E at
+the fence's door opens his counter: he also buys what is in the bag). Each is good for
+four to ten cars, belongs to the character who bought it, and is taken at an arrest.
+Each character has a hand for it (Tomas the best to begin with) that improves with
+every car: quicker, wider margins, quieter. While the work goes on the camera comes in
+over the shoulder at the door and into the cockpit in the seat, and the hands go to the
+lock, the column, the ignition or the port: the models' own `car.model.points`
+(`doorLock`, or the handle on a car without a key lock; `windowDriver`, `column`,
+`ignition` or `startButton`, `port`), turned into the world by `car.pointWorld()`;
+estimated from the door handle and the steering wheel for a vehicle without them. X
+gives up; F gets out.
+
+**The police.** A report without a witness's description (an alarm, a body, an
+explosion) brings one star fewer, and the line under the stars reads "anyone near the
+scene". With a description they look for the clothes worn and the car driven: a patrol
+car more than about 24 m away does not know the player in other clothes (a clothes shop,
+pink markers, or the wardrobe at home) or in another car or after a respray, and if
+nobody is looking when the change is made a level of one or two stars is dropped at
+once and a higher one by a star. That is for a change from what they were told: someone
+they know only on foot is not let off for getting into a car (from a distance they do
+not know the car, and the search runs down as it always does), and a car that was seen
+being taken goes into the description. U puts the hands up: the officers hold their fire and
+make the arrest. An arrest costs the fine of every offence the police know of (the
+table in `crime/law.js`), the guns, the loot, and three to twelve hours.
+
+**The record** (pause menu, or J): every offence with when, where, what was done, and
+what the police know: nobody saw it; seen, not reported; reported without a description;
+reported and pinned on the player; convicted.
+
+**Shops.** Hardware and fuel (orange markers): petrol can $40 and $15 a fill, lighter
+$5, petrol bombs $45 each (six carried), spray can $15, lock picks $80, crowbar $35,
+bat $60, knife $90. Clothes (pink): eight outfits from $45 to $320; what is bought
+hangs in the wardrobe at home (green marker at the played character's door).
+
+**Chosen by rule.** No place is set by coordinates or district names
+(`crime/places.js`): shops are shop-fronted buildings spread at least 170 m apart, banks
+the largest shop-fronted buildings among the towers, hardware shops the shop nearest
+the middle of each kind of area, fences and chop shops doors of sheds and factories,
+homes a house in the inner suburbs, a flat in the old town, a villa far out and a
+cabin, parking meters at kerbs with parking in front of shop fronts. The kind of area
+comes from the facade styles of the buildings, as in `world/pbr/zones.js`. When the
+list of buildings grows (a map built as the player approaches), the new ones are taken
+in every three seconds and the same rules find more places among them.
+
+**For other systems** (`game.crimes` is `C`, `game.roster` is `R`):
+
+    C.report(type, pos, { detail, victim, range, immediate, desc, all, key, gap })   // a crime of law.js: witnesses, the record; returns the entry
+    C.setWanted(stars, reason, { pos, desc, gun, type, quiet })     C.clearWanted(reason)
+    C.alarm(x, z, { secs, call, silent, camera, entry })  -> alarm  C.alarmAt(x, z, r) -> alarm or null   C.stopAlarm(alarm)
+    C.robbery.add({ x, z, out, kind, name, dur, cash, hours, manual, noKeeper })    // a place of your own to rob
+    C.robbery.start(place, { gun, alarm, quiet })    C.robbery.end(place, 'done' | 'ran' | 'dead' | 'off')    C.robbery.stateOf(place)
+    C.response.setRoadBlocks('auto' | 'on' | 'off')  C.response.setHelicopter('auto' | 'on' | 'off')   C.response.roadBlock()
+    C.on('robbery:start' | 'robbery:end' | 'alarm' | 'wanted' | 'arrest', fn)        C.off(name, fn)
+    C.offer({ text, e, g, pri })     // a prompt for this frame        C.timed(label, seconds, { done, cancel, still, freeze })
+    C.fire.lightNear(x, z, r)   C.fire.pour(x, z)   C.fire.igniteCar(car, 'player')   C.fire.splash(x, y, z)
+    C.theft.sec(car) -> { year, tier, securityLevel, era, open, alarm, key }   C.theft.give(tool)   vehicleInfo(kind, car)   // crime/cartheft.js
+    R.refusal(i) -> null or the reason     R.request(i)   // with the flight     game.switchCharacter(i)   // without
+    game.noSwitch = 'why'                  // a mission forbids switching; null allows it again
+
+Used when present: `game.destruction.ignite(x, y, z)` when a wall catches fire and
+`game.destruction.damageAt(x, y, z, radius, energy, 'explosion')` when a car explodes;
+`game.interiors.current.tills` and `.safes` (each with a position and `take()`), which
+are offered as "E: empty the till" and "E: crack the safe" inside a building;
+`world.requestArea(x, z, r)` and `world.areaReady(x, z)` before a character is switched
+to. Without them a wall burns by itself, robbery is at the door, and the switch goes
+ahead.
+
+## The four characters
+
+| | Home (by rule) | Car | Money | Carries | Driving, shooting, stealth, strength |
+| --- | --- | --- | --- | --- | --- |
+| Mara Vance: drove a taxi until the firm folded | a house in the inner suburbs | Chevrolet Camaro | $500 | Glock 17 | 0.8, 0.4, 0.4, 0.3 |
+| Dez Okafor: worked the cranes until a container went missing | a cabin, or a room by the works | Ford F-150 | $1,200 | crowbar, bat | 0.4, 0.3, 0.2, 0.95 |
+| Lena Sorokin: a biathlete who missed the national team by one target | a villa far out | Volkswagen Golf | $2,500 | Glock 17, Remington 700 | 0.45, 0.95, 0.5, 0.2 |
+| Tomas Reyes: fitted locks and alarms for twenty years | a flat in the old town | Ford Transit | $900 | knife, lock picks | 0.5, 0.3, 0.95, 0.4 |
+
+"Carries" is what each has in hand at the start. Like every game since the whole arsenal
+came in, each of the four also has every gun and melee weapon from the start
+(`Loadout.giveAll`); tools (petrol can, lighter, petrol bomb, spray can, lock picks) are
+not handed out: they are bought at hardware shops, and an arrest takes everything.
+
+Skills are small numbers: driving gives up to 12 % more grip and 10 % more brake and
+quicker hot-wiring; shooting up to 35 % less spread and 30 % less recoil; stealth up to
+40 % less distance at which a crime is noticed, better odds with pockets, wider
+tolerance with locks, less risk in a burglary; strength up to 60 % more in a blow and
+25 % less damage taken.
+
+**Switching.** Hold Z (gamepad: hold Back): a wheel of the four, with what each is doing
+and what they have; point at one and let go. The camera lifts off the character, crosses
+the map from above and comes down on the other in about three seconds; any key or a
+click skips it. It is refused, with the reason on screen, in the air, during a police
+chase of three stars or more, during a race or a taxi shift, on the shooting range,
+half way into a car, in the middle of a burglary or a mini-game, and when a mission
+sets `game.noSwitch`.
+
+**The others' day.** A character who is not played is plain data (a position, what they
+are doing, where their car is) that is moved once a second towards where the hour puts
+them, at walking or driving pace, without asking the world anything: at home until 9,
+on a bench near home until noon, at the place they haunt until 17 (the taxi rank, the
+breakers, the gun shop, the hardware shop), outside the nearest shop to home until
+20:30, then home. The places are worked out once by rule and kept in the save as
+coordinates. When the played character comes within about 110 m, or is switched to
+them, they are put on the pavement, on the bench or in their car in a lane, and their
+car at the nearest kerb. Within three metres E says hello (K too) and G hands over
+$500. A wanted level of one or two stars goes with the character and runs down while
+they are away.
+
+Saved with the game (`roster` and `crimes` in the save); a save from before loads with
+Mara as she was and the other three at home with what they start with.
+
+## Building
+
+```
+node web/test/device.test.mjs               # the device classifier's table, no browser
+node web/test/audio.mjs                     # renders and measures the sounds, WAVs in web/test/audio/
+node web/tools/fetch_assets.mjs             # once: downloads and converts the CC0 assets into web/assets/
+node web/build.mjs                          # writes web/dist/SBS-SandboxSimulator.html (about 26 MB, assets inside)
+node web/build.mjs --lite                   # writes web/dist/SBS-SandboxSimulator-lite.html (2.5 MB, no assets)
+node web/build.mjs --size small             # SBS-SandboxSimulator-small.html: the same assets stored smaller (also: large)
+node web/test/smoke.mjs                     # Chromium test, screenshots in web/test/shots/
+NH_HTML=web/dist/SBS-SandboxSimulator-lite.html node web/test/smoke.mjs    # the same test on the lite build
+node web/test/uishots.mjs 1920 1080         # pictures of every screen and of the HUD, in web/test/shots/wip_ui/
+node web/test/uiperf.mjs                    # script time of the HUD per frame and of gunfire per shot
+node web/test/shots.mjs --prefix after      # fixed cameras in every district, by day, at night, in rain
+xvfb-run -a node web/test/smoke.mjs firefox # Firefox (needs a display for WebGL), shots/firefox/
+```
+
+Every build is also written as a copy under the name it had before the game was renamed
+(`NeonHarbor.html`, `NeonHarbor-lite.html`, ...), until every script that opens one has
+moved over. Names inside the code that other modules use were not renamed: `window.__NH`
+(the game), the `__NH_*` globals, the `NH_HTML` and `NH_SHOTS` environment variables of
+the tests, the ids and classes of the page.
+
+The built files are not in git any more (`web/dist/` is ignored: the full build is far
+too large for it), and neither are the downloaded assets (`web/assets/` except
+`MANIFEST.json`). Without the assets `node web/build.mjs` still works: it warns and
+writes a build without them, so the tests can run either way.
+
+### Assets
+
+`web/tools/fetch_assets.mjs` (node 18+, python3 with Pillow; no npm packages) reads the
+list in `web/tools/assets.config.mjs`, downloads from Poly Haven and ambientCG with a
+generic user agent, checks every download against the SHA-256 recorded in
+`web/assets/MANIFEST.json` (and Poly Haven's MD5), and converts:
+
+- texture sets to three WebP images each: colour, normal map, and occlusion + roughness
+  in one image; in the standard size 2048 px colour for the three surfaces seen most
+  and closest (asphalt, pavement, the main brick), 1024 px for most, 512 px for minor
+  ones;
+- models to one `.glb` each (mesh simplified to three levels of detail with
+  meshoptimizer, `web/vendor/tools/`, MIT; positions and normals quantized; colour,
+  normal and occlusion-roughness-metalness textures as WebP inside; foliage keeps a
+  share of its leaf cards instead of having them welded, with the transparency from
+  Poly Haven's separate alpha maps);
+- cut-out sheets (leaves, grass blades, manhole, road damage, tags) to WebP with
+  transparency; a Poly Haven sky to a small panorama.
+
+**Sizes.** `web/tools/assets.config.mjs` has three profiles made from the same
+downloads: `small` (hero sets at 1024 px, most at 512, props with half-size textures
+and fewer triangles), `standard` (the default) and `large` (six sets at 2048 px, none
+below 1024). They come to about 9 MB, 26 MB and 37 MB of HTML.
+`node web/build.mjs --size <name>` builds any of them (it converts the
+profile first if that has not been done: `node web/tools/fetch_assets.mjs --profile
+<name>`). Nothing is ever padded: a build is exactly its code plus the listed assets.
+
+`web/build.mjs` puts every file into the page as its own
+`<script type="application/octet-stream">` block of base64, which the browser never
+runs. The game decodes a block to a Blob the first time it is needed and removes it
+from the page; the loading bar shows the file being read, then the textures and props
+being unpacked, then the island being built. three.js's GLTFLoader is bundled
+(`web/vendor/addons/`, MIT); nothing is fetched at run time.
+
+**Texture tiers.** `textureTier(settings)` in `web/src/assets/textures.js` returns 0 to 3
+and decides how much is loaded: 0 loads colour maps at 256 px and no normal, roughness
+or occlusion maps (weak devices); 1 loads 512 px colour and 256 px maps; 2 loads the
+most-seen surfaces at 1024 px, the rest at 512; 3 loads everything as stored. Images are
+shrunk while they are decoded, so a weak device never holds the large versions. The
+tier follows the quality preset (low, medium, high, ultra) unless `settings.textureTier`
+is set to 0..3, which is the hook for automatic device detection.
+
+**Cost.** Measured with `web/test/shots.mjs` on the build machine (headless Chromium,
+software rendering with SwiftShader, 960 x 540, the Downtown street view; in brackets
+the game before this change, 1.3 MB with painted textures). Triangles include the
+shadow pass. Frame rates cannot be measured here (about two seconds a frame in
+software) and have not been measured on real graphics hardware.
+
+| Quality (texture tier) | Draw calls | Triangles | Texture memory | To the title screen | JS heap |
+| --- | --- | --- | --- | --- | --- |
+| low (0) | 139 (99) | 0.58 M (0.56 M) | 49 MB (12 MB) | 15 to 17 s (10 s) | 170 to 215 MB (125 MB) |
+| medium (1) | 244 (115) | 1.40 M (0.83 M) | 155 MB (28 MB) | 27 to 29 s (14 s) | 228 to 242 MB (169 MB) |
+| high (2) | 273 (133) | 1.92 M (1.16 M) | 228 MB (28 MB) | 34 to 43 s (13 to 17 s) | 242 to 307 MB (169 MB) |
+| ultra (3) | 307 (156) | 2.43 M (1.63 M) | 610 MB (28 MB) | 42 to 43 s (24 s) | about 500 MB (159 MB) |
+
+Every embedded asset, with what it costs in the page (the full hashes of the downloads
+and of the embedded files are in `web/assets/MANIFEST.json`):
+
+<!-- assets:begin -->
+| Asset | Used as | Source | Licence | KB in the page | SHA-256 of the embedded files (first 12 digits) |
+| --- | --- | --- | --- | --- | --- |
+| Asphalt Track | texture set (asphalt) | https://polyhaven.com/a/asphalt_track | CC0 1.0 | 1159 | 8e967597a290 8cd618de23f4 b748151da251 |
+| Asphalt 02 | texture set (asphaltOld) | https://polyhaven.com/a/asphalt_02 | CC0 1.0 | 822 | ee4c33bcb15f e34a65e523c1 e6900cc1924e |
+| Concrete Pavement | texture set (pavement) | https://polyhaven.com/a/concrete_pavement | CC0 1.0 | 1485 | 14ae563846a7 f170d9664c14 32aadd774664 |
+| Cobblestone Floor 08 | texture set (cobble) | https://polyhaven.com/a/cobblestone_floor_08 | CC0 1.0 | 493 | c56cfd8fc1d4 20fd01b47e46 cd5b394451a4 |
+| Square Concrete Pavers | texture set (pavers) | https://polyhaven.com/a/square_concrete_pavers | CC0 1.0 | 335 | 3e19d9f05315 2ea8c7d7f281 bfb4f761385d |
+| Herringbone Pavement | texture set (paving) | https://polyhaven.com/a/herringbone_pavement | CC0 1.0 | 84 | 517969b7c067 b7b520e8ee61 6c0422586fbe |
+| Rectangular Paving | texture set (plazaStone) | https://polyhaven.com/a/rectangular_paving | CC0 1.0 | 82 | 4b973056238e e95a22d82766 108e571bdf21 |
+| Concrete Floor Worn 001 | texture set (concreteFloor) | https://polyhaven.com/a/concrete_floor_worn_001 | CC0 1.0 | 62 | 10dee3cb6123 658510ad6582 2354347057e6 |
+| Red Brick | texture set (brick) | https://polyhaven.com/a/red_brick | CC0 1.0 | 768 | 1194179204a3 3989b4e81cc0 dcf8ab21259a |
+| Brick Wall 001 | texture set (brickOld) | https://polyhaven.com/a/brick_wall_001 | CC0 1.0 | 385 | d631a6df91c7 5d082b8b030e 5df8d097e80c |
+| Brown Brick 02 | texture set (brickBrown) | https://polyhaven.com/a/brown_brick_02 | CC0 1.0 | 581 | 867649fd98bf e16ab503aef4 2aeb3596b6aa |
+| Yellow Brick | texture set (brickYellow) | https://polyhaven.com/a/yellow_brick | CC0 1.0 | 183 | a6d6b812be8d 155a71f9127f 2cbede4d7c45 |
+| Painted Brick | texture set (brickPainted) | https://polyhaven.com/a/painted_brick | CC0 1.0 | 408 | 561778edf257 de9fedb5eac8 f879fa42feb2 |
+| Plastered Wall 04 | texture set (plaster) | https://polyhaven.com/a/plastered_wall_04 | CC0 1.0 | 14 | 937e9926547c 01414b9406ff bc36ac84fdb3 |
+| White Stucco 02 | texture set (stucco) | https://polyhaven.com/a/white_stucco_02 | CC0 1.0 | 104 | a797935a7f92 5b285f98d358 72d60a7c27f0 |
+| Concrete Wall 008 | texture set (concrete) | https://polyhaven.com/a/concrete_wall_008 | CC0 1.0 | 89 | aa8b6d61a4f9 2927c1924004 5547262c4c6f |
+| Rectangular Facade Tiles | texture set (cladding) | https://polyhaven.com/a/rectangular_facade_tiles | CC0 1.0 | 40 | 082c6b02351f f69226d64a73 f9e7515b55f2 |
+| Corrugated Iron 02 | texture set (corrugated) | https://polyhaven.com/a/corrugated_iron_02 | CC0 1.0 | 109 | adc8c8c0cce0 75e52533b09c 9c6c6145fcb6 |
+| Blue Metal Plate | texture set (metal) | https://polyhaven.com/a/blue_metal_plate | CC0 1.0 | 25 | ecc1e74ec97e 592eb1c85f4f 1d462f6ce70a |
+| Container Side | texture set (container) | https://polyhaven.com/a/container_side | CC0 1.0 | 8 | 9e7598cbd152 4ec2cb60c163 a7539c93ed98 |
+| Rusty Metal 02 | texture set (rust) | https://polyhaven.com/a/rusty_metal_02 | CC0 1.0 | 62 | e4d9362ca045 14894e7d640b e7d48d6870e4 |
+| Weathered Brown Planks | texture set (wood) | https://polyhaven.com/a/weathered_brown_planks | CC0 1.0 | 408 | 06612e78c767 dbef31bd4b6c 53bffe0e4ade |
+| White Planks Clean | texture set (siding) | https://polyhaven.com/a/white_planks_clean | CC0 1.0 | 9 | 8d9b59837abd f8eef02bae2e 49ba27ed59de |
+| Clay Roof Tiles 02 | texture set (rooftile) | https://polyhaven.com/a/clay_roof_tiles_02 | CC0 1.0 | 462 | c9b365b67829 bc2c4937dde1 c4928d8aaf56 |
+| Grey Roof Tiles | texture set (slate) | https://polyhaven.com/a/grey_roof_tiles | CC0 1.0 | 124 | 45495ade2941 28521fc58f6a 60ff9a55791e |
+| Roof 09 | texture set (roofOld) | https://polyhaven.com/a/roof_09 | CC0 1.0 | 292 | 126bcd471428 b6cc31a33b12 adbe9e3e0041 |
+| Tarred Gravel | texture set (roofing) | https://polyhaven.com/a/tarred_gravel | CC0 1.0 | 68 | 2f74b04ef509 a18e0c25a25a d4b71eadbc91 |
+| Grass001 | texture set (grass) | https://ambientcg.com/a/Grass001 | CC0 1.0 | 725 | 55390c5a541c 9ae4ae9a75fe 32cbbb9efa35 |
+| Sparse Grass | texture set (dryGrass) | https://polyhaven.com/a/sparse_grass | CC0 1.0 | 723 | 5a58522dcbcb a267fd7cae9d fed6469bbe5e |
+| Forest Ground 01 | texture set (forest) | https://polyhaven.com/a/forrest_ground_01 | CC0 1.0 | 846 | 40283e4e4c81 3315a5a59780 80af67d2f82c |
+| Forest Leaves 02 | texture set (forestLeaves) | https://polyhaven.com/a/forest_leaves_02 | CC0 1.0 | 1026 | d3383a2bfa64 cf9a3f3e4254 3dbb18932fe1 |
+| Sand 01 | texture set (sand) | https://polyhaven.com/a/sand_01 | CC0 1.0 | 366 | 4c6a8c6e960a d22e57e1724b 10ab02780c2d |
+| Gravel Floor 02 | texture set (gravel) | https://polyhaven.com/a/gravel_floor_02 | CC0 1.0 | 266 | 28edf3b0f5f5 7739021d1e77 a0dee0bfc406 |
+| Brown Mud Dry | texture set (dirt) | https://polyhaven.com/a/brown_mud_dry | CC0 1.0 | 1029 | 00e3b8ee0491 75d444423710 d19227fdfcc3 |
+| Dry Ground Rocks | texture set (desert) | https://polyhaven.com/a/dry_ground_rocks | CC0 1.0 | 196 | 48c4a4f89525 114dd66649a1 f333cac147f8 |
+| Rock Face | texture set (rock) | https://polyhaven.com/a/rock_face | CC0 1.0 | 366 | b9cef047eeb0 a1c81895e5b0 d7636db4f9cf |
+| Bark Brown 02 | texture set (bark) | https://polyhaven.com/a/bark_brown_02 | CC0 1.0 | 728 | e4c8da175710 8705b8eb6c24 0f5f7207436c |
+| Foliage001 | cut-out sheet (blades) | https://ambientcg.com/a/Foliage001 | CC0 1.0 | 109 | 95aedcd56697 |
+| LeafSet010 | cut-out sheet (leaves) | https://ambientcg.com/a/LeafSet010 | CC0 1.0 | 91 | 647708db9b25 |
+| PineNeedles001 | cut-out sheet (needles) | https://ambientcg.com/a/PineNeedles001 | CC0 1.0 | 41 | 0a567ebe09b6 |
+| ManholeCover001 | cut-out sheet (manhole) | https://ambientcg.com/a/ManholeCover001 | CC0 1.0 | 31 | 1591a27a0149 |
+| AsphaltDamageSet001 | cut-out sheet (damage) | https://ambientcg.com/a/AsphaltDamageSet001 | CC0 1.0 | 278 | 347572e78b82 |
+| GraffitiSet001 | cut-out sheet (graffiti) | https://ambientcg.com/a/GraffitiSet001 | CC0 1.0 | 283 | 86a35ed10d54 |
+| Fire Hydrant | model | https://polyhaven.com/a/fire_hydrant | CC0 1.0 | 245 | 5331b45c7d0d |
+| Metal Trash Can | model | https://polyhaven.com/a/metal_trash_can | CC0 1.0 | 301 | 0639c84c56aa |
+| Street Lamp 01 | model | https://polyhaven.com/a/street_lamp_01 | CC0 1.0 | 148 | 44a020c91649 |
+| Concrete Road Barrier | model | https://polyhaven.com/a/concrete_road_barrier | CC0 1.0 | 117 | 7089a13c1021 |
+| Utility Box 01 | model | https://polyhaven.com/a/utility_box_01 | CC0 1.0 | 81 | 90d4ee85ed56 |
+| Utility Box 02 | model | https://polyhaven.com/a/utility_box_02 | CC0 1.0 | 98 | 5bd261e7905f |
+| Power Box 01 | model | https://polyhaven.com/a/power_box_01 | CC0 1.0 | 77 | 8898b5200502 |
+| Painted Wooden Bench | model | https://polyhaven.com/a/painted_wooden_bench | CC0 1.0 | 79 | e47036c64367 |
+| Wooden Picnic Table | model | https://polyhaven.com/a/wooden_picnic_table | CC0 1.0 | 174 | 945bd2afa0f6 |
+| Outdoor Table Chair Set 01 | model | https://polyhaven.com/a/outdoor_table_chair_set_01 | CC0 1.0 | 148 | ca4f83ab45dd |
+| Plastic Monobloc Chair 01 | model | https://polyhaven.com/a/plastic_monobloc_chair_01 | CC0 1.0 | 117 | 8140e4c3d4b5 |
+| Planter Box 01 | model | https://polyhaven.com/a/planter_box_01 | CC0 1.0 | 144 | b3f12567d677 |
+| Planter Box 02 | model | https://polyhaven.com/a/planter_box_02 | CC0 1.0 | 143 | ab626aac7c97 |
+| Potted Plant 01 | model | https://polyhaven.com/a/potted_plant_01 | CC0 1.0 | 369 | 875a0ca7b9ba |
+| Wet Floor Sign 01 | model | https://polyhaven.com/a/WetFloorSign_01 | CC0 1.0 | 30 | 8675e181ec5c |
+| Trashbag | model | https://polyhaven.com/a/trashbag | CC0 1.0 | 59 | c1ae90e3ab66 |
+| Cardboard Box 01 | model | https://polyhaven.com/a/cardboard_box_01 | CC0 1.0 | 84 | d92f0b12b788 |
+| Plastic Crate 01 | model | https://polyhaven.com/a/plastic_crate_01 | CC0 1.0 | 51 | 9dd3351f9f57 |
+| Wooden Crate 01 | model | https://polyhaven.com/a/wooden_crate_01 | CC0 1.0 | 103 | 15dc9459a407 |
+| Wooden Crate 02 | model | https://polyhaven.com/a/wooden_crate_02 | CC0 1.0 | 119 | 0a91037fdcb5 |
+| Old Military Crate | model | https://polyhaven.com/a/old_military_crate | CC0 1.0 | 85 | fa64fc996a20 |
+| Barrel_01 | model | https://polyhaven.com/a/Barrel_01 | CC0 1.0 | 121 | ea0ef8863f83 |
+| Barrel 02 | model | https://polyhaven.com/a/Barrel_02 | CC0 1.0 | 74 | 4d0d3f961e9e |
+| Old Tyre | model | https://polyhaven.com/a/old_tyre | CC0 1.0 | 54 | 5db22a2ff769 |
+| Cement Bag | model | https://polyhaven.com/a/cement_bag | CC0 1.0 | 38 | ed9fa3b0251d |
+| Propane Tank | model | https://polyhaven.com/a/propane_tank | CC0 1.0 | 65 | 299c1813982b |
+| Metal Jerrycan | model | https://polyhaven.com/a/metal_jerrycan | CC0 1.0 | 53 | 19e32e542e99 |
+| Portable Generator | model | https://polyhaven.com/a/portable_generator | CC0 1.0 | 248 | 8c410dfac289 |
+| Hand Truck | model | https://polyhaven.com/a/hand_truck | CC0 1.0 | 70 | 9b4e8fda94fb |
+| Tool Cart | model | https://polyhaven.com/a/tool_cart | CC0 1.0 | 119 | 822fff774f24 |
+| Industrial Plastic Container | model | https://polyhaven.com/a/industrial_pastic_container | CC0 1.0 | 66 | 7c1bf34fdcc9 |
+| Covered Car | model | https://polyhaven.com/a/covered_car | CC0 1.0 | 419 | d6f48c6eb469 |
+| Exterior Aircon Unit | model | https://polyhaven.com/a/exterior_aircon_unit | CC0 1.0 | 451 | 9dbadb19b934 |
+| Garden Gnome | model | https://polyhaven.com/a/garden_gnome | CC0 1.0 | 76 | ea1848543c85 |
+| Lifebuoy | model | https://polyhaven.com/a/lifebuoy | CC0 1.0 | 65 | 0e43a08f24f6 |
+| Ocean Buoy | model | https://polyhaven.com/a/ocean_buoy | CC0 1.0 | 220 | b17c6aca0435 |
+| Boulder 01 | model | https://polyhaven.com/a/boulder_01 | CC0 1.0 | 618 | 50f045edab45 |
+| Namaqualand Boulder 02 | model | https://polyhaven.com/a/namaqualand_boulder_02 | CC0 1.0 | 609 | 122b5343a717 |
+| Namaqualand Boulder 03 | model | https://polyhaven.com/a/namaqualand_boulder_03 | CC0 1.0 | 440 | e063da816de7 |
+| Rock Moss Set 01 | model | https://polyhaven.com/a/rock_moss_set_01 | CC0 1.0 | 526 | 006c2211de16 |
+| Tree Stump 01 | model | https://polyhaven.com/a/tree_stump_01 | CC0 1.0 | 261 | 8bdc5fc02a21 |
+| Dead Tree Trunk | model | https://polyhaven.com/a/dead_tree_trunk | CC0 1.0 | 173 | 47204384f0b0 |
+| Shrub 03 | model | https://polyhaven.com/a/shrub_03 | CC0 1.0 | 238 | e5b66b2d418a |
+| Fern 02 | model | https://polyhaven.com/a/fern_02 | CC0 1.0 | 177 | 267e5318e72a |
+| Wild Rooibos Bush | model | https://polyhaven.com/a/wild_rooibos_bush | CC0 1.0 | 275 | b45cdad552b8 |
+| Quiver Tree 02 | model | https://polyhaven.com/a/quiver_tree_02 | CC0 1.0 | 583 | 92ffd4feb285 |
+| Kloofendal 48d Partly Cloudy (Pure Sky) | sky panorama | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | CC0 1.0 | 63 | 6b61596e617b |
+| **Total: 90 assets** | | | | **24.1 MB** | |
+<!-- assets:end -->
+
+All of them are CC0 1.0 (public domain); no attribution is required, the list is here
+so that every byte in the file can be traced.
+
+The Firefox run needs Playwright's Firefox (`npx playwright install firefox`); headless
+Firefox offers no WebGL on Linux without a GPU, so it runs in a window on a virtual
+display (xvfb-run) and draws with Mesa's llvmpipe.
+
+No npm packages are needed. `web/build.mjs` reads three.js r170 from
+`web/node_modules/three` if present, else from `web/vendor/three.module.min.js`
+(the npm package's `build/three.module.min.js`, MIT licence in `web/vendor/three.LICENSE`),
+else downloads it once from jsDelivr. It then joins every module in `web/src/` into one
+classic `<script>` (a page opened from `file://` cannot load modules from other files)
+and inlines it, the CSS and a small start-up guard into one HTML file.
+
+| Path | Contents |
+| --- | --- |
+| `web/src/main.js`, `boot.js`, `index.html`, `style.css` | start-up, WebGL check and error screen, page and menus |
+| `web/src/core/` | random numbers and noise, input (keyboard, mouse, gamepad), settings and saves, geometry helpers, device detection (`device.js`: the rules; `autotune.js`: measuring and applying) |
+| `web/src/world/` | island plan, blocks and lots, textures, terrain, roads, buildings, near-field instancing, collision, sky and weather, rain, sea, landmarks |
+| `web/src/vehicles/` | car physics (`car.js`); the catalogue (`carprofiles.js`), the body generator (`carbody.js`), wheels (`wheels.js`), panels, glass and damage (`carparts.js`), instanced cars and their levels of detail (`carinst.js`), models from files (`carglb.js`), the cage for the soft-body solver (`cage.js`), car material; motorbikes (`bike.js`, `bikemodel.js`), boats, aircraft |
+| `web/src/ai/` | road network and signals, traffic, pedestrians, police, parked cars |
+| `web/src/game/` | the game loop, cameras, player on foot, figures (`figure.js`), poses and the animator (`poses.js`), who plays what (`people.js`), getting in, out and stealing (`carseq.js`), parts in flight and smoke (`carfx.js`), the studio (`studio.js`), debris, collisions, activities, garage, fleet of rentals |
+| `web/src/audio/` | sound: `audio.js` the mixing desk, `dsp.js` the engine as firing pulses and the computed buffers, `engine.js` the AudioWorklet, `vehicle.js`, `ambience.js`, `oneshots.js`, `radio.js` |
+| `web/src/ui/` | menus and HUD, the sound test (`soundtest.js`) |
+| `web/src/core/` | random numbers and noise, input (keyboard, mouse, gamepad), settings and saves, geometry helpers |
+| `web/src/data/guns.js` | the gun catalogue: classes, calibres and one entry per gun (see below) |
+| `web/src/world/` | island plan, blocks and lots, textures, terrain, roads, buildings, near-field instancing, collision, sky and weather, rain, sea, landmarks |
+| `web/src/world/pbr/` | the photographic look: materials for roads, terrain, facades, roofs, containers and trunks, the zone map, scatter rules for props, levels of detail, decals, grass, post-processing; `hooks.js` is the only thing the rest of the world code calls |
+| `web/src/assets/` | the embedded assets: reading the blocks, texture arrays by tier, models |
+| `web/tools/` | `fetch_assets.mjs`, `assets.config.mjs`, `convert_images.py` |
+| `web/src/vehicles/` | car bodies and physics, car material, motorbike, boats, aircraft |
+| `web/src/ai/` | road network and signals, traffic, pedestrians, police, officers on foot, parked cars |
+| `web/src/game/` | the game loop, cameras, player on foot, people's figures, debris, collisions, activities, garage, fleet of rentals; guns: `weapons.js` (aiming, firing, the bullet's path, HUD, health), `weapondata.js` (attachments and the numbers that follow), `gunmesh.js` (the parametric mesh builder), `gunfx.js` (pooled effects), `loadout.js` (what a character carries), `wheel.js`, `gunshop.js`, `range.js` |
+| `web/src/audio/` | synthesized sound and radio; `gun_audio.js` (gun sounds, a module of its own that only borrows the audio context) |
+| `web/test/smoke.mjs` | the smoke test |
+| `web/test/reload.mjs` | saved progress across several reloads (see "Saved progress and reloads") |
+| `web/test/device.test.mjs` | 110 renderer strings and the tier rules (run by the smoke test too) |
+| `web/test/audio.mjs`, `web/test/lib/audiotools.mjs` | the sound measurements: WAV writer, levels, spectra, pitch |
+| `web/test/audio/` | the rendered scenes as WAV, `report.md` and `report.json` |
+| `web/test/studio.mjs` | pictures from the studio: every vehicle in line-ups, close-ups, lamps at night, a damaged car, people and their poses, bikes |
+| `web/test/anim.mjs` | frame sequences in the game: getting out, getting in, stealing a car, on foot, traffic by day and night |
+| `web/test/perf.mjs` | triangles, draw calls and frame time in a busy street |
+
+## Adding a gun
+
+One entry in `web/src/data/guns.js`, for example:
+
+```js
+{ id: 'ak47', maker: 'Kalashnikov', model: 'AK-47', cls: 'rifle', cal: '762x39', dmg: 40, rpm: 600,
+  modes: ['auto', 'semi'], mag: [30, 40, 75], rec: 1.9, hip: 3.6, aim: 0.7, rng: 250, rl: 2.6,
+  wt: 3.9, $: 2600, slots: 'OSGMLFB',
+  mesh: { z1: 0.14, rh: 0.062, hg: [0.2, 'a', 0.05, 'w'], bl: 0.2, gas: 0.19, tp: 'cov', fs: 'k',
+          rs: 'l', st: ['akw', 0.26], mg: ['curve', 0.21, 0.09, 0.055], mz: 's', gc: 'w', c: 'kw' } },
+```
+
+Class, calibre, damage, rate and modes of fire, magazines (standard, extended, drum),
+recoil, hip and aimed spread, range, reload, weight, price, the attachment slots it takes
+(O optic, S stock, G hand grip, M magazine, L laser, F light, B barrel) and the mesh
+parameters: receiver, handguard, barrel, stock, magazine, sights, muzzle, colours (the
+head of `web/src/game/gunmesh.js` lists them all). The shop, the wheel, the HUD, the
+save and the test pick a new entry up by themselves.
+
+## The test
+
+`node web/test/crimes.mjs` runs the checks for the crimes and the characters on their
+own (about ten minutes with software rendering; `NH_NOSHOTS=1` skips the screenshots;
+`NH_SMALL=1 NH_NOSHOTS=1` runs them in a 480 x 270 window with nothing drawn, in about a
+minute; `NH_NODRAW=1 NH_ONLY_SHOTS='graffiti|char_'` draws only for the screenshots
+named); the smoke test runs the same checks at its end. They step the game in the page without
+drawing, so they do not depend on the frame rate. While they run the cars are rigid
+bodies (`settings.softBody` off, put back afterwards): the soft-body solver works in a
+worker between frames, and a car the test places somewhere has to be there at once.
+
+| `web/test/shots.mjs` | screenshots from fixed cameras (before / after), with draw calls, triangles and texture memory per view |
+
+The test fails on any console error, any page error, and any network request that is
+not `file:`, `data:` or `blob:`. It also checks that every indexed mesh only uses
+vertices it has (a bad index draws nothing in Firefox and spikes in Chrome), that rain
+changes the picture (a render with and without the rain mesh), that every race starts
+facing its first gate, that being rammed by the police is no crime and that ramming them
+is one star per incident, that a quality change in play takes effect, that the eyes
+camera does not draw the player's own figure, that getting out of your car, getting in
+again and stealing an occupied car each play to the end (doors shut again, the driver left
+outside, the player at the wheel), that a simulated gamepad is read, that the pause menu hides the HUD and shows
+"Game saved", that M closes the map, that the Back button of the Controls screen is on
+screen, and that saved progress comes back after a reload. For this version it also
+checks: the document and the title screen carry the new name and no screen the old one;
+settings and a save put under the old storage keys are found again after the reload
+under the new ones; `game.nav` has its four calls, a click on the big map sets a
+waypoint, a route with a distance and a direction follows, a second click clears it,
+arriving clears it and calls back; a save slot is saved, exported, deleted (asked
+first), imported and loaded, a failing store is said in the menu and in play, an
+autosave waits for a safe moment and Autosave: Off saves nothing by itself; the
+crosshair's gap grows when firing and closes again and tints over a vehicle, a hit
+marker is drawn on a hit, steel throws sparks and lights the surface while a wall gives
+dust and a different mark, and a shot from the right marks the right of the screen. For
+the automatic settings
+it starts with nothing saved and checks that the first start shows "Tuning the game for
+your device...", classifies this machine as a software renderer, measures frames,
+chooses Low, says so on the title screen and saves it; that "Detect my device" measures
+again and clears the marks; that a slider moved by hand is marked, is left alone by a
+later automatic choice and survives a reload without a second detection; that a low
+frame rate steps the quality down one level at a time, ten seconds apart, never up,
+with a notice and an undo; and, in a second browser context that pretends to be a
+phone, that a touch-only device is told what it needs. For sound it checks that the
+audio context runs and that the engine is in its AudioWorklet.
+
+### Saved progress and reloads
+
+`node web/test/reload.mjs [rounds] [reloads]` plays, saves from the pause menu and
+reloads several times; every reload must offer Continue with the same money and must
+not detect the device again.
+
+Why it exists: the smoke test's "saved progress comes back after a reload" step used to
+fail on some runs with an empty save. The cause was found by measurement. Chromium now
+and then shows a page opened from a file an **empty store** if `localStorage` or
+`sessionStorage` is touched in the first moments after a reload; the data is not lost
+and is there again on the next reload. Whichever kind of storage is touched first is
+the one affected. On a bare `file://` page, 100 reloads each:
+
+| First touch of storage after the reload | Empty store seen |
+| --- | --- |
+| while the page is being read, at DOMContentLoaded, or in the load event | 14 |
+| load event, then `setTimeout(0)` | 5 |
+| load event, then two animation frames (or 250 ms) | 0 |
+| the same page from `http://localhost`, read while loading (80 reloads) | 0 |
+
+Two things followed from it:
+
+1. **The test** marked its first start in `sessionStorage` from a start-up script, so on
+   about one reload in five the mark was missing and the script itself removed the
+   save. It now touches no storage in a start-up script (a new browser context is empty
+   anyway), and the workaround that put the save back has gone.
+2. **The game** read its settings as soon as its code ran. It now waits for
+   `storageReady()` (`src/core/settings.js`: the load event plus two frames, or 300 ms
+   in a background tab) before the first read, so a player who reloads is not shown a
+   title screen without Continue.
+
+Not verified: the size of the effect in Chrome and Edge on Windows (measured here in
+Chromium 153 on Linux: the headless shell, and the full browser with a profile on disk).
+
+## Soft-body vehicle physics (on by default)
+## The interface
+
+One look for every screen and the HUD, defined once in `web/src/style.css`: a coast at
+sunset (hot pink and magenta, orange and gold, violet dusk, teal and aqua over a deep
+night blue, light text, gradients). It is an original design: the SBS lock-up (a
+setting sun cut by the lines of the sea, the three letters in the evening's colours, a
+wave) is drawn in SVG in `index.html` and used by the loading, title, pause and error
+screens; the fonts are the system's (no font is embedded, none is fetched).
+
+Everything is sized in `rem`, and the root font size follows the window
+(`clamp(13.5px, min(1.48vh, 1.25vw), 32px)`): 13.5 px at 1280 x 720 (which is also a
+1920 x 1080 screen at 150 % display scaling), 16 px at 1080p, 21 px at 1440p, 32 px at
+4K. The HUD's canvases (minimap, speedometer, compass strip, crosshair, big map) are
+given the pixels of the size they are shown at, up to twice for a high-density screen.
+
+**Variables** (`:root`): `--pink --magenta --orange --gold --violet --dusk --teal --aqua
+--night --night2 --ink --ink-dim --good --bad`, gradients `--grad-sun --grad-sun-v
+--grad-sea --grad-dusk --grad-ring`, surfaces `--panel --panel-soft --glass --line
+--line-strong --shadow --radius --radius-s`, `--font --font-display --ease`. The names
+of the first interface (`--navy --navy2 --sky --yellow --white`) are kept as aliases.
+
+**Classes** a new screen is built from:
+
+| Class | What it is |
+| --- | --- |
+| `.screen` (with `.hidden`) | a full-window layer; list its id in `ui.screens` and `ui.show(id)` / `ui.push(id)` / `ui.pop()` handle it |
+| `.screen.panel` > `.panelbox` (`.wide`, `.withfoot`) | a dimmed layer with a box in the middle: gradient bar on top, `h2` in the display face, scrolls when it is too tall. Opened from the pause menu it blurs the world |
+| `.menu` | a column of big buttons that slide in one after another; `.menu.row` a centred row; `.menu.row.sticky` stays at the bottom of a `.panelbox.withfoot`. `button.primary` is the filled one |
+| `.btn` (`.small`, `.danger`, `.on`, `.cant`) | a button anywhere; every `button` inside a `.screen` has this look without the class |
+| `.tabs` > `button` (`.on`) | tabs with an underline that slides in (`.shoptabs` in the gun shop) |
+| `.form` | a grid of `label` + control (+ `.note` under them); `select` and `input[type=range]` are styled; `.val` is the value beside a slider |
+| `.toggle` | a switch: `<button class="toggle" aria-pressed="true">` |
+| `.list` > `.item` (`.what` with `b` and `span`, `.acts`) | rows with a title, a line under it and buttons on the right (the save slots) |
+| `.chips` > `.chip` (`b` inside is the value) | small labelled values (the pause menu's money, postcards, time played) |
+| `.legend` > `button` (`.off`, `--c` the colour) | switches with a coloured dot (the map's legend) |
+| `.note`, `.small`, `.tip`, `kbd` | small print, a tip, a key cap |
+| `.toast` (`.good .bad .money .wanted .mission .save .nav`), `.ico-pin -flag -save -cash -star -info -warn -check` | a notification and its icons (made by `ui.toast`) |
+
+Buttons light up on hover and on keyboard focus the same way, and tick when the pointer
+or the focus comes onto them (`audio.tone`), click when chosen (`audio.click()`).
+Animation is CSS only (transform and opacity; keyframes `rise slidein slideleft pop
+fadein bump starpop`): menus slide in item by item, panels pop, tabs fade their page
+in, notifications slide in from the right. Settings, Interface, "Interface animation"
+is "As the system asks" (off when the system says reduce motion), On or Off
+(`html.noanim` stops every animation and transition).
+
+**Helpers** in `web/src/ui/ui.js` (`game.ui`):
+
+| Call | What it does |
+| --- | --- |
+| `ui.screens.push(id)`, `ui.show(id)`, `ui.push(id)`, `ui.pop()`, `ui.hideAll()` | screens as before; showing one puts the keyboard focus on its first button |
+| `ui.on(act, fn)` | what a `button[data-act="act"]` on a screen of the game does |
+| `ui.el(tag, cls, text)`, `ui.button(label, fn, cls = 'btn')`, `ui.toggleButton(on, fn, label)`, `ui.chip(label, value, cls)` | elements in the shared look |
+| `ui.confirm(button, text, fn)` | the button turns into "text Yes No"; `fn` runs on Yes |
+| `ui.addSettings(fn)` | `fn({ section, row, select, range, toggle, form })` is called whenever the settings are built: `section('Game')` picks the tab (a new name makes a new tab), `row(label, control, note)` adds a row, `select(key, values, labels)`, `range(key, min, max, step, fmt)` and `toggle(key)` make controls bound to `settings[key]`. (`ui.extras.deviceRows` and `ui.soundRows` still work) |
+| `ui.message(text, secs)`, `ui.big(text, secs)`, `ui.hint(text)` | as before; a hint that starts "E: " shows the key as a key cap |
+| `ui.mission(html)` / `ui.objective(text)` / `ui.mission(null)` | the panel of a running mission or activity, under the compass |
+| `ui.toast(text, { kind, icon, secs, key })` | a notification on the right, stacked, five at most. `kind`: info, good, bad, money, wanted, mission, save, nav. With a `key` it replaces the one on screen with that key. `*text*` is set in gold |
+| `ui.subtitle(text, secs = 4, who)` | a line of speech at the bottom; `ui.subtitle('')` removes it |
+| `ui.saving(ok, why)` | the saving mark (top left); a failure also notifies |
+| `ui.setMoney(v)` | counts up or down to `v` and notifies "+$350"; `ui.setMoney(v, true)` sets it silently. `game.money` is shown every frame, so changing `game.money` is enough |
+| `ui.setStars(n, blink)` | new stars pop, and "Wanted" / "The police have lost you" is notified |
+| `ui.mapCategory(key, { name, kind, color, icon })` | a kind of place for the big map's legend (`name`, plural) and its tooltip (`kind`, what one such place is). Blips are `{ x, z, color, size, edge, cat, icon, label, kind }` pushed by a system's `blips(out)`; `cat` is the legend's kind (waypoint, objective, mycar, mission, race, taxi, garage, gunshop, dealer, shop, property, card, police, other), `icon` one of pin, flag, star, car, taxi, wrench, target, wheel, bag, house, card, shield, cross, plane, boat, bike, dot (or a function given as `draw`), `label` the place's name and `kind` what it is ("Pacific Garage", "garage: repairs and upgrades"): the big map's tooltip shows both, and `game.blips()` fills either one a system leaves out from the category |
+| `ui.damageFrom(angle)` | an arc round the middle of the screen where a hit came from (0 ahead, clockwise) |
+| `ui.fade(on)`, `ui.pauseNote(text, bad)`, `ui.showHud(v)`, `ui.progress(f, text)` | as before |
+
+**Keyboard and gamepad in the menus.** Arrows (or Tab) move the focus to the nearest
+control in that direction; left and right change a slider or a choice and switch tabs;
+Enter or Space chooses; Esc goes back. On a gamepad the d-pad or the left stick moves, A
+chooses, B goes back, LB and RB switch tabs. On the big map (focus it with the arrows,
+or just use the mouse) the arrows or the left stick move a pointer, Enter or A sets or
+clears the waypoint, + and - or LT and RT zoom. Any screen made of the shared classes
+gets all of this without code.
+
+**The HUD.** Top: a compass strip with a pink tick for the waypoint and a gold one for
+the objective. Top right: money (counts up), wanted stars (pulse when gained),
+postcards, the radio, notifications. Top left: the saving mark. Bottom left: the next
+turn and the distance to go, the minimap in its ring with the heading, health and
+armour, the street and the area with the time. Bottom right: the speedometer with the
+gear (or the weapon panel on foot). Bottom middle: subtitles, and the prompt. What the
+HUD costs is under "Measured" below.
+
+## Waypoints and directions (`game.nav`, `web/src/game/nav.js`)
+
+On the big map a click sets a waypoint (a click on a place sets it there and takes its
+name), a click on the waypoint clears it, X clears it while playing. The route is found
+along the roads from where the player is, drawn on both maps (pink; gold for an
+objective), measured ("900 m"), and read out as the next turn ("Turn left in 200 m",
+"Continue 1.2 km", "Turn round when you can", "Destination ahead", and "Arrived" with the
+place's name for three seconds on arrival). A route set while the game is paused is drawn
+on the big map as soon as it is found. Pointing at a place on the big map (or at a legend
+entry, or with the gamepad's pointer) shows a tooltip with its name and what it is
+("Harbor Arms — gun shop"), how far it is and what a click does. A beam marks the destination in the world
+and can be seen from far; while driving a line of chevrons lies on the road ahead
+(Settings, Game, "Chevrons on the road"). Leaving the route, or driving away from it,
+finds a new one. Arriving clears it.
+
+```js
+game.nav.setWaypoint(x, z, label = 'Waypoint', opts = {})   // -> metres by road
+    // opts: objective (true: a mission's or an activity's target, gold, kept apart
+    //       from the player's own waypoint), radius (arrived within, default 14 m),
+    //       beam (false: no beam in the world), quiet (true: no notification),
+    //       onArrive (called once on arrival), color (hex number for the beam)
+game.nav.clear(which)          // 'objective', 'player', or nothing for both
+game.nav.routeTo(x, z)         // -> metres by road from the player; sets and draws nothing
+game.nav.onArrive(cb)          // cb({ x, z, label, objective }) on every arrival; returns a function that removes it
+game.nav.target                // what the guidance follows now, or null ({ x, z, label, objective, radius })
+game.nav.distance              // metres left by road
+game.nav.turn                  // { dir: 'left' | 'right' | 'uturn' | 'arrive' | 'none', dist, text, icon }
+game.nav.path, game.nav.index  // the route's points and the stretch the player is on
+game.nav.streetAt(x, z)        // the street's name ('' off the roads)
+game.nav.nearest(list)         // the nearest of a list of { x, z }
+game.nav.pump(budget)          // go on with a search while update() is not called (paused); true when just found
+```
+
+The player's waypoint and an objective can both be set; the guidance follows the
+player's waypoint while there is one and goes back to the objective when it is reached
+or cleared. Races and taxi shifts set an objective for their next gate or stop and
+clear it when they end; running out of ammunition sets the way to the nearest Harbor
+Arms (unless the player has a waypoint of their own).
+
+The search is A* over the road plan's junctions (`plan.nodes`, `plan.edges`: the whole
+map, whether its streets are drawn or not), on typed arrays, with a binary heap, and it
+is spread over frames: 1500 junctions at once when the destination is set (a route
+across the present island needs fewer), then 500 a frame. Avenues cost a tenth less and
+lanes a fifth more than their length. An edge with `oneway` (1: only from `a` to `b`,
+-1: only from `b` to `a`) is not driven against; on foot it is ignored. (The present
+plan has no one-way streets, so this is exercised only by the code path.) A car is not
+turned round for a few metres' gain: the end of its road that lies behind it counts 90 m
+more. `routeTo` answers at once and is bounded at 60,000 junctions. When the plan
+grows, `RouteSearch` sizes its arrays to it again; a plan that is generated piece by
+piece needs its `nodes`, `edges` and `nearestRoad` to cover the destination, or the
+route is a straight line there (as it is for a boat or an aircraft).
+
+## Saving
+
+The game saves by itself into the **autosave** slot: every minute (Settings, Game,
+"Autosave": off, 1, 2, 5 or 10 minutes), after a race, a fare, a postcard, a round on
+the range, on entering and leaving a shop, after buying something, after a spell in
+hospital, when another character takes over, and when the page closes. An autosave
+waits for a safe moment: never in the air, in the water, during a scripted car
+sequence, while down or while being arrested (`game.safeToSave()`). A small mark, top
+left, turns while it saves. With Autosave off the game saves only when the player
+saves, and on "Back to title".
+
+The pause menu has "Save game" (the autosave slot, at once) and "Save slots": the
+autosave and **three slots**, each with what is in it (who, where, money, time played,
+date), Save here, Load, Export, Delete (asked first). The title screen's Continue loads
+the newest of the four; "Load game" opens the slots. **Export** writes the slot to a
+file (`SBS-save-slot1-2026-11-21.json`), **Import from a file** reads one into the
+first empty slot. A browser keeps the storage of a page opened from a file only as
+long as it likes (and a private window not at all): the screen says so in one line, and
+exporting is the way to keep a save.
+
+Every failure is shown: the pause menu and the slots screen say why ("the browser's
+storage for this page is full", "this browser does not let the page store anything"),
+and in play the saving mark turns red and a notification says the same.
+
+For other code: `game.autosaveSoon(reason)` asks for an autosave at the next safe
+moment (missions: call it when one ends); `game.save(slot = 'auto', quiet = false)`
+saves now and sets `game.saveOk`; `game.startGame(true, slot)` loads. Storage
+(`web/src/core/settings.js`): `sbs.settings.v1`, `sbs.save.v1` (the autosave) and
+`sbs.save.v1.slot1` to `.slot3`; `listSaves()`, `loadGame(slot)`, `saveGame(g, slot)`,
+`deleteSave(slot)`, `exportSave(slot)`, `importSave(text, slot)`, `storageErrorText()`.
+A save carries `summary: { who, place, money, playTime }` for the slots screen.
+Settings and a save that an earlier version stored as `neonharbor.settings.v1` and
+`neonharbor.save.v1` are copied to the new keys once, at the first read (which is after
+`storageReady()`), and left where they were; `sbs.migrated` marks that it was done.
+
+## Shooting feedback
+
+**The crosshair** (`weapons.drawCross`) is drawn only when it changes. From the hip its
+gap is the real spread on screen (the cone's half angle against the field of view): it
+opens when the player walks, runs, jumps or fires and closes again. Its shape follows
+the weapon: four ticks and a dot for pistols, revolvers and submachine guns; three
+ticks (none above) for rifles and machine guns; a ring the size of the pattern for
+shotguns; long thin ticks for a sniper rifle without its scope; the settings can fix a
+cross, a dot or a circle instead, and set its colour and size. It turns red over a
+person and amber over a vehicle (asked ten times a second, with the same ray a bullet
+takes). Aiming shows the optic's reticle; a scope fills the screen; menus, the wheel
+and driving hide it. A hit on a person, a vehicle or a target flashes four strokes and
+ticks; a kill is red and longer, a head shot adds a ring, a burst tyre or a broken pane
+is aqua (Settings, Sound, "Hit sound").
+
+**Impacts by surface** (`web/src/game/surfaces.js` says what was hit, `gunfx.js` draws
+it). Colliders carry no material, so it is worked out where the bullet lands: trees are
+wood below and leaves above; street furniture is steel, timber or concrete by its kind;
+a wall takes the material of its building's facade style, and its windows are glass
+where the facade's bays put them; the ground is asphalt on and beside a road, sand by
+the sea, earth elsewhere.
+
+| Surface | What the bullet does | The mark |
+| --- | --- | --- |
+| Metal, vehicles | a flash, ten bright sparks with streaks and four slower orange ones, their light on the surface (stronger at night), a wisp of smoke; a glancing hit sometimes whines away | a clean hole in a scorched ring (on a car: bare metal round the hole) |
+| Concrete, plaster | a puff of grey dust, chips, now and then two sparks | a crater with a chipped edge |
+| Brick | red dust, brick chips and mortar | a wide ragged crater |
+| Wood | splinters, a little dust | a hole torn along the grain |
+| Glass (windows, shop fronts, curtain walls) | a glint, shards outwards and falling | a hole with cracks |
+| Earth, sand, asphalt | clods and brown dust; a tall pale puff and grains; grey dust and chips | a soft dent; a pale dent; a small pit |
+| Foliage | leaves that drift down, splinters | a small hole in the wood |
+| Water | a column of drops, spray, two rings that spread | none |
+| People | a puff from the cloth; blood (spray, a mark on the ground and on a wall behind) if the setting allows | |
+| Car glass, tyres | shards and a cracked pane; rubber and dust | a crack that rides on the car |
+
+Sparks, puffs, glows and rings are three new pools beside the old ones (tracers 32,
+flashes 16, solid particles 256, sparks 96, puffs 48, glows and rings 20, holes 96,
+blood 56, marks on cars 20): one instanced mesh and one draw call each, drawn only
+while something of it is alive, the oldest entry reused when a pool is full, nothing
+allocated per shot. With Settings, Picture, Effects: Reduced, an impact throws half the
+particles. The muzzle flash still borrows the second headlamp for its light on walls
+and ground; a spark's light is an additive disc on the surface, not a lamp, so no
+material is recompiled and no light is added to the scene.
+
+**Being hit.** An arc round the middle of the screen shows where the shot came from
+(four can show at once and fade in a second). The red at the edges of the screen is now
+confined to the outer part of the picture and clears in a second; under 30 health a
+faint edge stays and beats, and the health bar turns red and beats too.
+
+## Soft-body vehicle physics (optional, off by default)
+
+`web/src/physics/` holds a node-and-beam soft-body solver and vehicles built on it, in
+the manner of BeamNG: every vehicle is 126 to 192 point masses joined by 1,047 to 1,371
+beams that stretch, bend for good and break. It is **switched on in the game by
+default** (`settings.softBody` in `core/settings.js`; not in the settings screen:
+`window.__NH.settings.softBody = false` in the console, or in the saved settings, turns
+it off). The game has one marked hook (`SOFT-BODY HOOK` in `game/game.js` and
+`core/settings.js`): the player's car, the physics cars within 30 m of the player and
+those that have just been hit within 90 m run on the soft-body solver in a Web Worker
+(up to the quality's cap), and everything else stays on the cheap model. So the car the
+player drives is always a soft body: see "The seam with the game" below for what that
+asks of the hook.
+
+| File | Contents |
+| --- | --- |
+| `physics/softbody.js` | the solver: nodes, beams (normal, bounded with stops, push-only props, pull-only straps), yield, break, anti-roll couplers, ground and static contact, vehicle against vehicle, the stability rule |
+| `physics/softbody_vehicle.js` | body types, the builder (cage, crumple zones, engine, panels, suspension, steering), tyres, engine, gearbox, differentials, brakes, aerodynamics, damage, skinning helpers |
+| `physics/softbody_worker.js` | `SoftbodyHost`: promote and demote, the cap by quality, the Blob-URL worker (SharedArrayBuffer or transferred arrays) with a main-thread fallback, interpolation |
+| `physics/softbody_game.js` | the optional hook: wraps a game `Car` so that the rest of the game does not notice |
+| `test/softbody.test.mjs` | the tests (plain `node`, about a minute; prints every number below) |
+| `test/softbody_bench.mjs` | cost per sub-step and vehicles per frame |
+| `test/build_softbody_demo.mjs`, `softbody_demo.src.js`, `softbody_demo.html` | a standalone page to look at the physics alone (double-click the HTML) |
+| `test/softbody_demo_shots.mjs`, `softbody_game.mjs` | Chromium: screenshots of the demo (`test/shots/softbody/`), and the hook inside the built game |
+| `test/softbody_seam.mjs` | Chromium, the lite build: one check for each defect found where soft bodies meet the rest of the game (below) |
+| `test/softbody_cost.mjs` | Chromium, the lite build: what a promotion costs the main thread, counted as work |
+
+```
+node web/test/softbody.test.mjs         # exit code 1 if a check fails; "crash" etc. as an argument runs a part
+node web/test/softbody_bench.mjs
+node web/test/build_softbody_demo.mjs && node web/test/softbody_demo_shots.mjs
+node web/build.mjs && node web/test/softbody_game.mjs
+node web/build.mjs --lite && node web/test/softbody_seam.mjs [check ...] && node web/test/softbody_cost.mjs
+```
+
+### How it is built
+
+Axes as the car meshes: x to the vehicle's left, y up, z forwards, origin on the ground
+midway between the axles.
+
+- **Cage**: a lattice of 3 (across) x 4 (up) x 8 or 9 (along) nodes over the body, every
+  cell braced along its edges, face diagonals and body diagonals, rails running on past
+  one station. Each cell between two stations is a zone: front or rear crumple (weak),
+  cabin (strong; its roof layer weaker than its floor), body (cargo). Index of node
+  (i, j, k) is `i + 3 * (j + 4 * k)`: i = 0 right, 2 left; j = 0 floor, 3 top; k = 0
+  rear. These are the first `3 * 4 * nz` nodes of every vehicle.
+- **Engine and gearbox**: six heavy nodes braced into a block, on 18 mounts that bend at
+  20 kN and tear at 45 kN (for a 1.5 t car), each with a damper; props that stack the
+  block against the structure once it has been pushed far enough.
+- **Doors, bonnet, boot or tailgate**: five nodes each, on hinge beams and latch beams
+  that break under load (a door's latch at 5 kN per beam, a lid's at 9 kN, hinges at 20 to
+  30 kN), props that keep them from swinging in through the car, a check strap on doors.
+  **Bumpers**: three nodes on 13 mounts that break at 7 kN or when crushed by half.
+- **Suspension** per wheel: a hub carrier of five nodes (axle inner and outer, lower and
+  upper joint, steering arm), two lower and two upper arm beams to a subframe of five
+  nodes, a tie rod, and one bounded beam that is spring, damper and bump stops. An
+  anti-roll bar couples the two springs of an axle. Arms and tie rods bend at about
+  twice the hardest driving load, so a kerb or a crash leaves a wheel out of line.
+- **Steering**: the front tie rods end on two rack nodes; steering moves where those
+  nodes rest (the rest lengths of the beams that hold them).
+- **Wheels** are not node rings: each is a spin state on its hub carrier with a tyre model
+  (radial spring from 22 mm of static squash, load-sensitive grip, combined slip through
+  one force curve, relaxation lengths so that it also holds a parked car, rolling
+  resistance, burst at 4.5 times the static load or by `burstTyre()`). So there are no
+  pressure beams.
+- **Drivetrain**: torque curve, idle governor, a clutch as a viscous coupling as stiff
+  as the step allows, automatic gearbox (the game's ratios), open differentials (a
+  limited slip on the sports types), a centre differential with a viscous lock for AWD,
+  traction control, brakes with ABS, handbrake on the rear wheels, drag and downforce.
+- **Body softness**, the one tuning factor: `vehicleParams(type, { softness })`, default
+  1 (on the soft side: see the table of dents below), 0.5 a stiff body, 2 a very soft
+  one. It divides the stiffness of the body and the forces at which metal bends and
+  hinges, latches and mounts let go. The hook reads `settings.softBodySoftness`.
+
+| Type | Nodes | Beams | Cage | Mass kg | Front axle | CG height m |
+| --- | --- | --- | --- | --- | --- | --- |
+| sedan | 180 | 1260 | 3x4x8 | 1550 | 60 % | 0.52 |
+| hatch | 180 | 1260 | 3x4x8 | 1400 | 62 % | 0.54 |
+| suv | 180 | 1260 | 3x4x8 | 2100 | 54 % | 0.72 |
+| pickup | 192 | 1371 | 3x4x9 | 2250 | 56 % | 0.73 |
+| van | 170 | 1200 | 3x4x8 | 2350 | 52 % | 0.88 |
+| truck | 177 | 1284 | 3x4x9 | 7500 | 42 % | 1.22 |
+| bus | 172 | 1253 | 3x4x9 | 11500 | 38 % | 1.10 |
+| sports | 170 | 1200 | 3x4x8 | 1700 | 53 % | 0.50 |
+| bike | 126 | 1047 | 3x4x8 | 300 | 50 % | 0.45 |
+
+The game's car kinds map onto these with their own dimensions, profile, engine and gears:
+`paramsFromSpec(kind, SPECS[kind])` (saloon, police, taxi: sedan; muscle, super: sports).
+
+### Stability
+
+Semi-implicit Euler at a fixed 1920 Hz (16 sub-steps per 120 Hz tick). For one damped
+oscillator stepped that way the step matrix is stable when `h^2 w^2 + 2 h d < 4`. With
+Gershgorin's bound on the stiffness and damping matrices this becomes, for every node i,
+
+    sum over its beams of ( k h^2 + 2 h c )  <=  2 * 0.7 * m_i
+
+The builder gives each structural beam an equal share of what its two nodes may carry
+(times a factor of at most 1, with the unused part going into damping), counts springs,
+dampers and tyres against the same allowance, and scales down anything that breaks the
+rule (`body.stability` reports it; nothing is clamped in the nine types). So stiffness
+follows node mass: about 1 MN/m per cabin beam in a 1.5 t car. A stiffer body needs a
+higher sub-step rate or heavier nodes.
+
+### The interface
+
+Directly (one thread; this is what the tests and the demo use):
+
+```js
+import { SoftWorld, SOFT } from './physics/softbody.js';
+import { SoftVehicle, vehicleParams, paramsFromSpec, bindPoints, skinPoints } from './physics/softbody_vehicle.js';
+
+const world = new SoftWorld({ substeps: 16, env });       // env: see below
+const car = new SoftVehicle(world, paramsFromSpec('saloon', SPECS.saloon));   // or vehicleParams('sedan', { softness: 1.2 })
+car.place(x, groundY, z, yaw);                            // on its wheels, at rest
+car.controls.throttle = 1;                                // throttle, brake, steer (+1 right), handbrake: the game's inputs
+const alpha = world.advance(dt);                          // whole 120 Hz ticks; alpha = how far into the next one (or world.tick())
+
+car.framePos, car.frameQuat           // the vehicle's origin and attitude (a frame fitted to the cabin), world
+car.vel, car.angVel, car.speed, car.forwardSpeed, car.rpm, car.gear, car.gearLabel(), car.load, car.skid
+car.wheelState                        // Float32Array, 14 numbers per wheel (front left, front right, rear left, rear right):
+                                      //   hub xyz and axle direction xyz in the vehicle's frame, steer angle (+ left), spin angle,
+                                      //   spin rate, slip ratio, slip angle, load N, skid 0..1, state (0 in the air, 1 on the road, 2 burst)
+car.cageLocal, car.cageRest           // Float32Array 3 * nCage: cage nodes now and undamaged, in the vehicle's frame; car.meta.dims
+car.partState                         // Float32Array, 8 per part: state (0 attached, 1 open or loose, 2 detached), centroid xyz
+                                      //   in the frame, quaternion from its rest attitude; names in car.meta.parts[i].name
+car.damage                            // 0 as new .. 1 a wreck
+car.damageReport()                    // { damage, energy (J of bent metal), broken, groups: { name: { broken, of, energy } },
+                                      //   parts: { door_fl: 'attached' | 'open' | 'detached', ... }, deform: { front, cabin, rear, max } (m), tyresBurst }
+car.impact, car.impactPos, car.brokeThisTick              // hardest contact of the last tick (m/s) and where: for sound
+car.scrape                                                // fastest sliding of a node along a wall or a post in the last tick (m/s)
+car.burstTyre(i); car.body.impulseAt(x, y, z, jx, jy, jz, radius)             // a bullet; a push
+car.setPose(px, py, pz, qx, qy, qz, qw, vx, vy, vz, wx, wy, wz); car.rigidState(); car.saveDamage(); car.loadDamage(d); car.dispose()
+```
+
+`env` is what the game supplies, sampled into a patch of 24 x 24 heights under each body
+and a list of up to 64 static shapes whenever the body nears the patch's edge (not per
+node, not per sub-step):
+
+```js
+env = {
+    height(x, z, y) { return groundHeight; },             // y: about the height of the body (for bridges and ramps)
+    statics(x, z, r, out, max) { ...; return count; },    // fill out with 10 numbers per shape:
+    //   box:      SOFT.S_BOX, x, z, half x, half z, cos, sin, y0, y1, 0       (the game's box, OBB and y range)
+    //   cylinder: SOFT.S_CYL, x, z, radius, 0, 1, 0, y0, y1, 0
+    //   triangle: SOFT.S_TRI, ax, ay, az, bx, by, bz, cx, cy, cz              (normal towards where vehicles are)
+    grip(x, z) { return 1; },                             // optional: tyre grip of the surface (wet, sand)
+};
+```
+
+Nodes collide with the ground, with boxes (sides and top), cylinders and triangles; the
+cage's surface edges collide with posts and with the upright edges of boxes, so a lamp
+post does not slip between two nodes. Vehicles collide node against the other's cage
+triangles (164 or 184 of them) after an AABB test, with an impulse shared between the
+node and the triangle's three nodes.
+
+**For the car meshes.** A mesh that wants to follow the body gets the displaced cage
+node positions (`cageLocal`, in the mesh's own coordinates) and the undamaged ones
+(`cageRest`), with `dims = [3, 4, nz]`. Either deform by lattice in the mesh's own code,
+or use the helpers: `bind = bindPoints(car.meta, restPositions)` once (eight nodes and
+weights per vertex), then `skinPoints(bind, cageLocal, cageRest, restPositions, out)`
+whenever the shape has changed (the hook does so only when `plastic` or `broken`
+change). The hook calls `car.setCage(cage, handle)` if a `Car` has that function and
+otherwise moves `car.bodyGeo`'s vertices itself. Detachable parts are named `door_fl`,
+`door_fr`, `door_rl`, `door_rr`, `bonnet`, `boot`, `bumper_f`, `bumper_r`; their
+attachment points are the beam groups `<part>.hinge`, `<part>.latch` and
+`<part>.mount`, and `partState` gives each part's state and rigid movement.
+
+Beside the game (what the hook uses):
+
+```js
+import { SoftbodyHost } from './physics/softbody_worker.js';
+const host = new SoftbodyHost({ quality: 'high', env });  // worker from a Blob URL if it can, else the main thread; host.mode
+host.prepare(key, params);                                // true once the solver has built this kind (in pieces, about half a second):
+                                                          //   promote() without it works, but stops every soft body for a tenth of a second
+const h = host.promote({ params, pos, quat /* or yaw */, vel, angVel, damage: saved });   // null when host.full
+host.setControls(h, controls);
+host.update(dt);                                          // once per frame
+host.sample(h);                                           // h.pos, h.quat, h.cage, h.wheels, h.parts between the last two ticks
+h.speed, h.rpm, h.gear, h.damage, h.skid, h.plastic, h.broken, host.events(h)   // { impact, pos, broke, scrape } since last asked
+const out = host.demote(h);                               // { pos, quat, vel, angVel, rpm, gear, damage (give back to promote), damageLevel, cage }
+const seq = host.kick(h, dv, dw, at);                     // a rigid push; h.cur shows it once host.acked >= seq (see the seam, below)
+host.impulse(h, x, y, z, jx, jy, jz, r); host.burstTyre(h, i);
+host.setPose(h, pos, quat, vel, angVel);                  // h.cur and h.prev have the new pose at once
+```
+
+Every frame the host sends has a number and the state that answers it carries the
+number back: `host.acked` is the last frame answered. A state made before a `setPose()`
+reached the simulation is not taken for that body.
+
+Caps on soft bodies at once: low 2, medium 4, high 6, ultra 10 (`SoftbodyHost.CAPS`).
+The worker never runs more than 6 ticks (50 ms of game time) per message and the host
+never has more than 3 messages outstanding: if the machine cannot keep up, the soft
+bodies go into slow motion and `host.stats.load` (solver time per game time) says so;
+the frame rate does not go with them.
+
+### The seam with the game
+
+`physics/softbody_game.js` replaces a `Car`'s `step()`, `syncVisual()`, `place()`,
+`repair()` and `crash()` while it is a soft body. The game sees the soft body one frame
+late on the main thread and two or more through the worker; most of what follows is
+about that. Each point has a check of the same name in `test/softbody_seam.mjs`.
+
+- **Pushes from the game** (`kick`, `near`). The game's car-to-car contact (`game/collide.js`)
+  changes `car.vel`; the soft `step()` sends the change to the solver as a kick and keeps
+  it in a list until the solver's state shows it, adding what is still on its way to
+  the velocity and spin the `Car` shows. Otherwise the game would give the same impulse
+  again on every step until the state caught up (a car that hit a bus used to leave it
+  backwards at up to 58 m/s). A kick also carries the place the game gave it at: the
+  solver puts the body back to there along the push if it has run further in meanwhile,
+  and the `Car` is not shown further in either. Two soft bodies get nothing from
+  `collide.js` (they collide node by node in the solver; the pair is still reported for
+  the sound and for who rammed whom), so every change that reaches `step()` is passed
+  on, whatever stands next to the car.
+- **Things that can break** (`post`). Lamp posts, shelters, phone boxes and hydrants are
+  not in the solver's list of statics: the game breaks them when the car is faster than
+  0.6 of their break speed. Below that the hook holds the car off with a kick along
+  the contact normal (no speed into the thing, out again at up to 1.5 m/s while inside),
+  with the place of the touch, so a slow car does not creep through.
+- **Reset and garage** (`reset`). `place()` moves the soft body and the host's copy of
+  its state at once, so the repair that follows (which demotes the car to that copy)
+  leaves it where it was put. `repair()` also puts back panels and wheels the solver
+  had moved, and a demoted car's `softHandle` is cleared (`tyre`): the effects read
+  burst tyres and loose panels from it.
+- **Garage upgrades** (`tune`). The soft body is built from the car's spec. When
+  `applyTune()` changes mass, power, torque, grip, brake or spring stiffness, the next
+  pass (four a second) demotes the car and promotes it again from the new numbers, with
+  its damage, once the solver has the new kind ready. The suspension upgrade raises the
+  ride frequency; armour divides the damage the game counts.
+- **Parts** (`parts`). The soft `syncVisual()` ends with `updateParts()` as the `Car`'s
+  own does: doors that people open, indicators, reversing lamps, the roof lamps' clock,
+  tint and calipers.
+- **Who is promoted** (`centre`). Distances are measured from `game.playerPos()`: on a
+  motorbike, in a boat or an aircraft that is the vehicle, not where the player got on.
+- **Scrape** (`scrape`). The solver reports the fastest sliding of a node along a wall
+  or a post (`events(h).scrape`); the hook sets `car.scraping` from it for the sound.
+- **The cost of a promotion** (`test/softbody_cost.mjs`). Nothing of the vehicle is
+  built on the main thread. The solver builds a kind of vehicle ahead of its first
+  promotion and in pieces (`host.prepare()`; the 240 settling ticks are done a few at a
+  time between frames, so the bodies in play keep their ticks), and the car stays on
+  the cheap model for that half second. The mesh is bound to the cage after the
+  promotion, 600 vertices a frame (`car.bindCage`, 4,000 a frame once a dent waits),
+  and `setCage()` is only called when there is damage to show, at most 30 times a
+  second. What is left in the promotion's frame is the ground patch (576 heights) and
+  one message of about 5 kB.
+
+### Numbers (`node web/test/softbody.test.mjs`, all checks pass)
+
+- **Rest**: a sedan let go 30 cm above the road lands at 2.2 m/s and settles; from 5 s
+  to 60 s it moves 0.000 mm, its fastest node 0.013 mm/s, kinetic energy at most 2e-8 J;
+  nothing bent or broken; the wheel loads add up to its weight. The system's energy
+  (body and tyres) never rises by more than 0.9 J of 13 kJ between samples (the tyres'
+  sideways deflection is not in the sum). All nine types stand still on their wheels.
+- **Shape**: strain / yield at most 0.15 standing and 0.72 in full-throttle starts,
+  1 g braking and 0.9 to 1.1 g cornering (sedan, SUV, sports); nothing bent.
+- **Energy, closed system** (a body alone in space, elastic): with damping, never above
+  its start and falling (10.8 to 9.5 kJ in 5 s); without damping, within 0.35 %; linear
+  and angular momentum kept to 1e-15.
+- **Stability limit**: two masses on a spring are stable at `h^2 w^2 = 3.9` and blow up
+  at 4.1, as derived; a spring asked for at 1e12 N/m is built at the limit (6.5e6 N/m
+  between two 2 kg nodes) and is stable; a lattice of 125 nodes from 0.25 to 100 kg with
+  every beam at its full share keeps its energy below 1.04 of the start (the explicit
+  scheme's energy error near 1/h) and falls from there; all nine bodies shaken at
+  3 m/s per node only lose energy.
+- **Wall at 50 km/h** (sedan): front pushed back 39.9 cm on average (42.7 at most), the
+  largest movement of a cabin node 3.5 cm; peak 24 g; 87 of 149 kJ into bent metal;
+  bonnet open, front bumper off, doors shut.
+- **Wall, by speed and type** (front crush / largest cabin node movement / damage):
+
+| Type | 30 km/h | 60 km/h | 90 km/h |
+| --- | --- | --- | --- |
+| sedan | 16.3 cm / 0.4 cm / 0.21 | 57.8 cm / 10.3 cm / 0.56 | 85.6 cm / 37.0 cm / 0.80 |
+| hatch | 14.3 / 0.1 / 0.20 | 44.4 / 18.5 / 0.53 | 73.1 / 36.8 / 0.79 |
+| suv | 17.3 / 0.7 / 0.22 | 66.5 / 0.7 / 0.57 | 99.6 / 4.0 / 0.83 |
+| pickup | 16.5 / 0.8 / 0.22 | 67.7 / 4.2 / 0.56 | 102.7 / 6.9 / 0.82 |
+| van | 20.0 / 0.5 / 0.27 | 72.5 / 0.9 / 0.60 | 94.3 / 14.3 / 0.80 |
+| truck | 23.4 / 8.7 / 0.23 | 63.5 / 18.7 / 0.57 | 68.7 / 38.7 / 0.79 |
+| bus | 16.3 / 8.2 / 0.21 | 65.7 / 24.1 / 0.49 | 125.7 / 21.6 / 0.71 |
+| sports | 18.4 / 0.6 / 0.21 | 58.7 / 21.3 / 0.60 | 88.7 / 39.8 / 0.84 |
+| bike | 1.9 / 0.8 / 0.16 | 14.6 / 3.6 / 0.55 | 43.7 / 6.5 / 0.76 |
+
+- **Softness** (sedan, 50 km/h, front / cabin): 0.5: 25.0 / 0.7 cm, bonnet and bumper
+  stay on; 1: 39.9 / 3.5 cm; 2: 69.2 / 30.0 cm.
+- **Offset** (40 % overlap, 56 km/h): the struck side pushed back 74.9 cm, the other
+  8.3 cm; the front ring turned 23 degrees against the cabin; the car ends turned 26
+  degrees, its front wheels pointing 5 degrees apart with the steering straight.
+- **Rollover** (tripped sideways at 60 km/h, three turns): roof nodes moved up to 7.5 cm,
+  floor nodes 6.5 cm, 6.5 kJ into the cabin, two doors sprung open.
+- **Latches**: at 10 km/h nothing opens (six of 13 bumper mounts break: it hangs); at
+  60 km/h the bonnet is open and the bumper off, doors shut; at 110 km/h both front
+  doors are open too.
+- **Post** (12 cm radius, 40 km/h, between two columns of the cage): stops the car; a
+  dent 1 m deep where it went in.
+- **Two vehicles**: in space, sedan at 14 m/s against SUV at -8 m/s: total momentum kept
+  to 4e-15, they leave together at 1.6 and 1.2 m/s with 81 + 54 kJ of bent metal; on the
+  road, a sedan at 50 km/h into a standing hatch: momentum within 0.1 % over the impact,
+  the sedan's front dented 12.8 cm, the hatch's rear 38.5 cm.
+- **Driving**:
+
+| Type | kW / kg | 0-60 km/h | 0-100 km/h | 100-0 km/h | Steady turn | Roll |
+| --- | --- | --- | --- | --- | --- | --- |
+| sedan | 152 / 1550 | 4.3 s | 8.8 s | 43.6 m | 0.89 g | 5.0 deg |
+| hatch | 180 / 1400 | 3.7 s | 6.5 s | 44.6 m | 0.91 g | 5.3 deg |
+| suv | 216 / 2100 | 4.0 s | 8.4 s | 44.5 m | 0.80 g | 6.3 deg |
+| pickup | 298 / 2250 | 4.0 s | 7.6 s | 44.0 m | 0.82 g | 4.9 deg |
+| van | 138 / 2350 | 4.7 s | 11.8 s | 46.1 m | 0.63 g (part lock) | 4.4 deg |
+| truck | 210 / 7500 | 8.0 s | 25.4 s | 48.7 m | 0.50 g (part lock) | 3.2 deg |
+| bus | 220 / 11500 | 11.4 s | 40.6 s | 57.0 m | 0.41 g (part lock) | 2.6 deg |
+| sports | 339 / 1700 | 3.1 s | 5.7 s | 40.2 m | 0.92 g | 2.8 deg |
+| bike | 150 / 300 | 2.5 s | 4.0 s | 60.5 m (0.7 brake) | 1.03 g | 38 deg lean |
+
+- **Reverse, handbrake, tyres**: holding the brake at a standstill selects reverse; the
+  handbrake locks the rear wheels at 84 km/h; a burst front left tyre turns the car 5.5
+  degrees to the left in 3 s; a 3 m drop bursts all four tyres.
+- **Determinism**: two runs of a 5 s scenario (a sedan drives into a pickup and a wall)
+  give the same hash of all positions, velocities, rest lengths and broken flags; the
+  worker (both ways of passing state) gives the same hash as the main thread.
+- **Promote and demote**: after a 60 km/h crash the state handed out and back in
+  reproduces damage, broken beams, part states and the cage shape exactly, position to
+  0.00 mm and velocity to 1e-14 m/s; the wreck then stands still.
+
+### Cost, and what is realistic
+
+Measured with `node web/test/softbody_bench.mjs` on the build machine (4 x Xeon 2.1 GHz,
+shared: the load average was 14 to 17 during every run, so these are CPU time of the
+process, and the true figures on a quiet machine may be somewhat better):
+
+- **25 to 30 microseconds per sub-step per vehicle** (20 for the bike), the same while
+  driving and while crashing; 22 of them are the beam loop (17 ns per beam), 1.2 the
+  wheels and drivetrain, 2.4 integration and ground contact.
+- At 1920 Hz a 22 ms frame (45 fps) is 42.2 sub-steps: **1.1 ms of solver per vehicle
+  per frame, 5 % of one core**. Ten sedans, two of them colliding: 10.6 ms per frame,
+  48 % of a core. About 18 would fill a whole core.
+- In the worker the solver has a core of its own, so on this machine the caps (2, 4, 6,
+  10) leave it at 10 to 50 % of that core. On a laptop with a free core expect the
+  same; on battery or with a core of half the speed High still fits (6 vehicles, about
+  13 ms per 22 ms frame) and Ultra is at the edge. On the main-thread fallback the
+  solver shares the frame with drawing: 4 vehicles cost 4.2 ms of every frame here,
+  which is why Medium is 4.
+- **Honest summary**: a browser runs a handful of full soft bodies, not a street of
+  them. Two to six on a laptop, ten on a desktop; the traffic stays on the cheap model
+  and is promoted when it is near the player or hit.
+
+### Limits and what was not verified
+
+- Run in the game only through the hook's tests (`softbody_game.mjs`,
+  `softbody_seam.mjs`, `softbody_cost.mjs`) with software rendering. Not played by
+  hand; the frame rate with it on has not been measured on real hardware.
+- The game's box contact still decides what a soft car and a cheap-model car do to
+  each other: one impulse at a corner of the boxes, with the spin that gives. After a
+  hard crash the soft car's box can stay up to a metre inside the other's (its own
+  front is that much shorter by then).
+- Moving a car's 30,000 to 50,000 vertices to follow the cage takes 2 to 4 ms each time
+  the shape changes (now at most 30 times a second): a crash costs that per update.
+- With the hook on, a promoted car's mesh is deformed here by moving the body
+  geometry's vertices with the cage; doors, bonnet and bumpers of the mesh do not swing
+  or fall off until the car meshes take `partState` (the physics does it; the demo
+  shows it). Wheels follow their hubs. Props that break off and parked cars that wake
+  up are handled by the game as before; a bump from a cheap-model car arrives as a
+  push plus a dent at the point of contact, not node by node. Two soft bodies have been
+  run side by side in the game (`softbody_seam.mjs`); two soft bodies colliding there
+  are covered by the solver's tests but not by a run of the game.
+- Cars do not collide with their own parts (a door can swing a little way into the
+  wheel arch) and two vehicles collide node against triangle only: two cages can
+  interlock edge to edge by some centimetres.
+- Tyres are a model on a hub, not soft rings: no sidewall bulge, no kerb pinch.
+- The motorbike is the weakest type. It stays upright because a couple on the frame
+  balances it and holds it on the line the steering asks for (a rider's job, done here
+  by an outside torque); it is governed to 133 km/h because above about 145 km/h its
+  steering weaves; hard cornering bends its frame a little (240 J at 1 g). The game's
+  own motorbikes are untouched.
+- Tall types tip over if thrown into full lock at speed (the van and the truck at
+  54 km/h), as their track and centre of gravity say they should; the steady-turn
+  figures for them are at part lock.
+- SharedArrayBuffer was exercised in node's worker threads only: a page opened from
+  `file://` is not cross-origin isolated, so browsers there use transferred arrays (that
+  path was run in Chromium by the demo).
+- Sound and smoke are not wired to the soft body's own numbers (`wheelState` slip and
+  skid): the hook fills the fields the game's audio already reads (rpm, load, skid,
+  and the scrape along walls from `events()`).
+- Only Chromium (software rendering) was used; Firefox and Safari not tried.
+screen, and that saved progress comes back after a reload. For the guns it checks that
+the catalogue holds fifty and each builds with every part it takes, that the player
+starts with the pistol, aiming, firing and reloading, that nothing fires in a menu or
+the shop, the weapon wheel by mouse and by gamepad, number keys and fire modes, what a
+bullet does to a car (body, glass, tyre) and to people (wounded, killed, blood only when
+switched on), the stars, the police shooting back, the hospital, buying a gun and seven
+parts at Harbor Arms (money, mesh and numbers), the range, and that guns, attachments,
+ammunition and armour come back from the save. Screenshots of aiming, the weapon wheel,
+a firefight and the gunsmith page are taken at 1366x768.
+
+## Names
+
+Real makers' and shops' names (cars, tuning parts, guns, optics and gun parts) appear only
+as lettering, never as copied logos, as the
+owner asked for this private build (data/config/brands.txt, docs/CR-02_PLAN.md section 6).
+Everything else (the island, its people, its look, its music) is original to this game.
+
+## The vehicle catalogue
+
+Every car, truck, bus and tractor is one entry in `web/src/vehicles/carprofiles.js`: an id,
+make and model, year, a style (saloon, hatch, suv, pickup, van, coupe, super, bus, truck),
+its length, width, height, wheelbase, front overhang and track, tyre size, mass, power,
+torque, driven wheels and price, and whatever makes it itself (where the bonnet ends and
+how high, the screen's and the rear window's rake, roof and deck heights, how the plan
+sweeps back at the corners, haunches, wings, a face and a tail of lamps, grilles and
+intakes, wheel design, trim). The sizes and engine figures are the makers' published
+numbers as they were remembered, rounded; they were not checked against a source. To add a
+vehicle, add an entry: it turns up in traffic and parked (through `VARIANTS` and `SERVICE`
+at the end of that file) and, with a price, in the showroom.
+
+Every vehicle (cars, motorbikes, boats, aircraft) also carries `vehicle.meta`
+(`vehiclemeta.js`, and `VEHICLE_META[id]` / `metaOf(id or name)`): `year`,
+`manufacturer`, `model`, `tier` (`Economy`, `Classic`, `Luxury`, `Supercar`,
+`Commercial`) and `securityLevel` 1 to 4 (1 no immobiliser, 2 a keyed ignition with a
+transponder, 3 keyless with a start button, 4 keyless with an armoured column and an
+alarm). The level decides what the cockpit has: a key cylinder on the column (1-2) or a
+start button on the dash (3-4), and a lock under the driver's handle (1-2).
+
+143 cars, trucks, buses and tractors, by tier:
+
+| Tier | Models |
+| --- | --- |
+| Economy (42) | Toyota Camry 2018, Volkswagen Golf 2020, Jeep Grand Cherokee 2022, Ford F-150 2021, Chevrolet Camaro SS 2019, Honda Civic 2022, Toyota Corolla 2020, Honda Accord 2023, Hyundai Elantra 2021, Chevrolet Malibu 2019, Dodge Charger R/T 2019, Ford Crown Victoria 2008, Toyota Prius 2023, Toyota Yaris 2020, Ford Fiesta 2018, Honda Civic Type R 2019, Mini Cooper S 2019, Fiat 500 2015, Smart Fortwo 2016, Subaru Outback 2020, Ford Mustang GT 2018, Dodge Challenger R/T 2019, Nissan 370Z 2015, Toyota GR86 2022, Subaru WRX STI 2018, Mitsubishi Lancer Evolution X 2010, Honda S2000 2004, Mazda MX-5 Miata 2019, Toyota RAV4 2019, Honda CR-V 2023, Ford Explorer 2020, Jeep Wrangler Rubicon 2019, Toyota FJ Cruiser 2010, Ford Bronco 2021, Suzuki Jimny 2019, Chrysler Pacifica 2018, Chevrolet Silverado 2019, Ram 1500 2019, Toyota Tacoma 2018, Toyota Hilux 2017, Ford Ranger 2019, Volkswagen Transporter 2018 |
+| Commercial (30) | Ford Transit 2020, Ford Police Interceptor 2013, Toyota Camry Taxi 2018, Dodge Charger Pursuit 2019, Ford Police Interceptor Utility 2020, Mercedes-Benz Sprinter 2019, Mercedes-Benz Sprinter Ambulance 2019, Ford E-150 Econoline 1995, Grumman Step Van 1985, Ford E-450 Ambulance 2015, Isuzu NPR Box Truck 2018, Hino 195 Tow Truck 2017, Mack Refuse Truck 2015, Pierce Pumper 2012, Lenco BearCat 2015, Kenworth W900 1998, Peterbilt 379 1999, Freightliner Cascadia 2019, Volvo FH 2018, Kenworth T880 Dump Truck 2018, Mack Granite Mixer 2016, International HV Fuel Tanker 2018, Mercedes-Benz Unimog U4000 2010, Meridian Transit City Bus 2016, Blue Bird School Bus 2010, Prevost Coach 2015, AEC Routemaster 1962, Toyota Coaster 2017, John Deere 6R 2019, Massey Ferguson 135 1970 |
+| Supercar (18) | Lamborghini Aventador 2012, Nissan GT-R 2017, Porsche 911 Carrera S 2020, Chevrolet Corvette Stingray 2020, Mercedes-AMG GT 2018, Dodge Viper GTS 2015, Lamborghini Huracan 2015, Lamborghini Diablo 1995, Ferrari F40 1988, Ferrari 488 GTB 2016, McLaren 720S 2018, McLaren F1 1994, Bugatti Chiron 2017, Audi R8 2017, Acura NSX 2017, Ford GT 2017, Pagani Huayra 2014, Porsche 918 Spyder 2015 |
+| Luxury (26) | Audi A4 2020, Audi A6 2020, BMW 530i 2021, Mercedes-Benz E 350 2021, Mercedes-Benz S 580 2021, Lexus LS 500 2019, Rolls-Royce Phantom 2018, BMW M3 2021, Alfa Romeo Giulia Quadrifoglio 2019, Tesla Model S 2021, Tesla Model 3 2020, Toyota GR Supra 2020, Nissan Skyline GT-R R34 1999, Porsche 718 Cayman 2019, Bentley Continental GT 2019, Lotus Elise 2015, Volvo XC90 2019, Tesla Model Y 2021, Cadillac Escalade 2021, Land Rover Range Rover 2022, Mercedes-Benz G 550 2019, Land Rover Defender 110 2020, Toyota Land Cruiser 2016, AM General Hummer H1 1996, Tesla Cybertruck 2024, Lincoln Town Car Limousine 2005 |
+| Classic (27) | Volkswagen Beetle 1967, Volkswagen Golf GTI 1983, Volvo 240 Estate 1988, Mazda RX-7 1993, Toyota Sprinter Trueno AE86 1985, Jaguar E-Type 1965, Aston Martin DB5 1964, Mercedes-Benz 300 SL 1955, Ford Mustang 1965, Chevrolet Camaro 1969, Dodge Charger 1969, Pontiac GTO 1967, Chevrolet Impala 1967, Chevrolet Bel Air 1957, Cadillac Eldorado 1959, Chevrolet Corvette Sting Ray 1963, Shelby Cobra 427 1966, Pontiac Firebird Trans Am 1977, DeLorean DMC-12 1981, Citroen 2CV 1970, Citroen DS 21 1968, Austin Mini 1965, Lamborghini Countach LP400 1974, Land Rover Series III 1975, Lada Niva 1980, Chevrolet C10 1972, Volkswagen Type 2 Microbus 1966 |
+
+With the fourteen motorbikes, the two boats and the four aircraft that is 163 vehicles.
+`node --import ./web/test/lib/three-node.mjs web/test/carbody.test.mjs all` grows every
+body (full, mid and far) and checks it (see below).
+
+### How a body is made
+
+`carshape.js` describes the body as functions of the distance from the nose: the roof line
+and the underside in side view (they meet at the bumpers' tips, so the nose and the tail
+are part of the surface), the half width in plan, the belt and waist lines, and a
+cross-section of 22 points a side (a sill that tucks under, a waist, a crisp edge into the
+bonnet or the belt, glass that leans to a roof rail, a crowned roof, arches with rolled lips
+and flares). `carbody.js` lofts a grid through those sections, bends the finished body back
+towards its corners, cuts it into panels (shell, four doors, bonnet, boot, two bumpers, with
+shut lines between them and rubbers round every pane) and lines the panels inside.
+`carface.js` lays the faces on the nose and the tail (lamps as units with lenses and
+housings, grilles with their own pattern, intakes, plates with invented numbers, makers'
+and models' names as lettering only, never a logo); `carfit.js` hangs on mirrors, handles,
+locks, wipers, aerials, fuel flaps, exhausts, wings that stand apart from the body (a
+Beetle's or a 2CV's, an off-roader's flat guards: they grow out of the body side and close
+into it at their ends), roof racks, light bars, the extra deck of a double-decker;
+`carcabin.js` puts in seats, a dashboard with needles that move, a steering wheel that
+turns, pedals, a gear lever, a handbrake, door cards, the column with its cover and the
+wires under it, the panel under the dash, and the underside (floor pan, rails, exhaust,
+springs and dampers). `wheels.js` has eighteen rim designs (`RIM_DESIGNS`), tyres with a
+tread pattern and lettered sidewalls, vented discs and calipers.
+`node --import ./web/test/lib/three-node.mjs web/tools/carsheet.mjs <dir> <ids|all> side,front34`
+draws the bodies without a browser, in a second or so each, for working on a profile.
+
+### Interaction points
+
+`car.model.points` (also `car.points`) says where things are, in the car's own frame (x to
+the left, y up from the road, z forwards from midway between the axles; `car.group` sits
+`car.cg` above that origin; `car.pointWorld(p)` turns one into world space):
+
+- `seats` (driver's first: the driver sits on the left), `eye`, `sillY`, `roofY`;
+- `doors.fl / fr / rl / rr`: `handle`, `lock` (keyed cars, front doors), `window` (the
+  middle of the pane), `hinge`, `sill`; and for the driver's door under plain names,
+  `doorHandle`, `doorLock`, `windowDriver`;
+- `wheel`: `centre`, `r`, `tilt`, `gripL`, `gripR` (where the hands go);
+- `column` (the cover behind the wheel), `ignition` (a key cylinder, security 1-2) or
+  `startButton` (3-4), `port` (the diagnostic socket under the dash), `kneePanel` (the
+  lower dash panel), `gearLever`, `handbrake` and `handbrakeKind`, `pedals`;
+- `year`, `securityLevel`, `keyed`.
+
+`car.model.moving.columnCover` and `.kneePanel` are separate pieces (`car.cockpit`) that a
+theft can take away to show the wires and the lock barrel's loom. `car.partState` reads,
+by the names `door_fl door_fr door_rl door_rr bonnet boot bumper_f bumper_r`, `intact`,
+`open`, `jammed` (a door bent shut in a crash) or `off`.
+
+### Paint
+
+`carmaterial.js` gathers the paint's inputs in the fragment shader under plain names
+before three.js lights them, so that a shared lighting chunk (`web/src/render/`, another
+piece of work) can take them over: `carBaseColor`, `carBaseRoughness`, `carMetalness`,
+`carFlake`, `carClearcoat`, `carClearcoatRoughness`, `carDamage` (0..1, scratched to the
+primer or the bare metal), `carDirt`, `carWetness`. Finishes (`FINISHES`): gloss,
+metallic (flake), pearl (the colour drifts as the surface turns away), matte (no lacquer),
+chrome. Per car: `car.dirt` and `car.dust` (they build up with distance and off the road
+and wash off in rain), `car.rust` (from the year), the wet look in rain, and up to eight
+places where it has been hit (`uHits`: the paint is scratched and chipped round them, bare
+metal at the centre of a hard one). No shadows and no post-processing are done here.
+
+## Levels of detail
+
+| Level | Used for | Triangles (mean over the catalogue) |
+| --- | --- | --- |
+| Full | your car and every physics car: panels as separate hinged parts, glass, interior, underside, wheels with spokes, discs and calipers | about 18,300 for the body, glass and interior and 3,000 a wheel; one saloon close up draws 34,000 in 39 draw calls (before the new bodies: 20,500 in 29) |
+| Near | traffic and parked cars close to the camera, instanced: the full body in one mesh less what cannot be seen from outside a closed car (the underside between the wheels, the cabin below the waist, the panels' linings, the inner side of shut lines and rubbers: a quarter to a third of it), lighter wheels (800 each) | about 12,000-13,000 |
+| Mid | traffic and parked cars further off: every other line of the section, dark glass, lamps and grille only, simple wheels | about 1,700 and 120 a wheel |
+| Far | the rest: a few sections with the wheels baked in, then a box in one shared draw call beyond that | about 410, then 12 |
+
+Every level is built once per model and shared by all the cars of that model. Bodies are
+asked for as soon as a model may be needed and grown in a worker (`carworker.js`,
+`carprebuild.js`); a car is drawn a level down until its body arrives, so nothing is grown
+in the frame in which a car appears (the spawn test below counts the bodies grown on the
+main thread: none). The far bodies of every model are grown while the game loads, and
+every car shader is compiled then. How many cars get the near level, and from what
+distance, goes with the quality setting (`NEAR` in `ai/traffic.js` and `PARKED_NEAR` in
+`ai/parked.js`).
+
+## Car models from files
+
+A model file takes the place of a generated body. Put it at
+
+    web/assets/cars/<id>.glb
+
+where `<id>` is the vehicle's id in the catalogue (`saloon`, `mustang`, `p911`, `bus`,
+... the first argument of each `V(...)` in `carprofiles.js`), and build. The build embeds
+every `.glb` it finds there (base64, so the page grows by a third more than the file:
+keep a model to 1-2 MB); nothing is embedded if the folder is empty or missing.
+
+- Binary glTF 2.0 (`.glb`) with its textures inside. Draco or meshopt compression is not
+  supported (no decoder is embedded).
+- Any size and position: the model is scaled so that it is as long as the catalogue says,
+  centred, and stood on the road. Its longest horizontal side is taken as its length. The
+  nose should point to +Z (glTF's forward); if the model faces the other way, name the
+  file `<id>.rev.glb`.
+- Wheels: nodes with `wheel`, `tire`, `tyre` or `rim` in their name, one for each corner
+  (a wheel and its tyre under one such node count as one). Without such names the four
+  round, narrow meshes that touch the ground at the corners are taken. The wheels are
+  hung on the car's suspension: they spin, steer and ride the bumps. If no four wheels can
+  be found the model's wheels stay as they are (they do not turn).
+- Paint: the material named `body`, `paint`, `carpaint` or `exterior` takes the car's
+  paint colour; without such a name, the opaque material that covers most of the model.
+  All other materials are kept as they are.
+- The mid and far levels of detail are made from the model by merging its vertices on a
+  grid; they wear the materials' flat colours, not their textures.
+- A car with a model from a file has no animated doors, visible driver or panel damage
+  (its inside is not known): getting in is instant, as before, and a crash dents the
+  model through the cage below.
+
+This path has been run only against a small test model made by a script, not against a
+real downloaded or generated car.
+
+## Deforming a vehicle with a cage (for the soft-body solver)
+
+`web/src/vehicles/cage.js` has two ways in.
+
+**The soft-body solver's own cage** (`web/src/physics/`, branch `web-softbody`). Every
+`Car` has `car.setCage(cage, handle)`, which that branch's game hook calls when the shape
+has changed. The lattice's size is read from `handle.dims` (3 x 4 x 8 or 9 there) and its
+uneven spacing from `handle.cageRest`; nothing is assumed. Each vertex of every
+full-detail piece of the body (the shell with its interior, each panel, all the glass) is
+bound once to the eight nodes of its cell (`bindLattice(dims, cageRest, positions)`) and
+follows them; the normals of the skin are smoothed again. `setCage` keeps the handle, and
+every frame after that (`applySoftState(car)`, called from `game/carfx.js`):
+
+- the panels take `handle.parts` (8 numbers a part: state, centroid, quaternion) by the
+  names in `handle.partNames`: `door_fl door_fr door_rl door_rr bonnet boot bumper_f
+  bumper_r` are `car.parts.doorFL doorFR doorRL doorRR bonnet boot bumperF bumperR`. A part
+  in state 1 or 2 is placed by the solver's centroid and attitude (so it swings on its
+  hinge when the latch has gone and falls away when the hinge has); in state 0 it is the
+  game's own (a door opened by hand). A part the model does not have (a two-door car's
+  rear doors, a bus's doors) is ignored;
+- the wheels take camber and toe from the axle direction in `handle.wheels` (14 numbers a
+  wheel), on top of the position, steering and spin the hook sets, and a tyre whose state
+  is 2 is shown burst.
+
+Each model's spec (`SPECS[id]` in `carmodels.js`) carries what the solver's builder reads:
+`softType` (one of sedan, hatch, suv, pickup, van, truck, bus, sports), `L W H`, `axles`,
+`track`, `mass`, `bottom`, `wr`, `tw`, and its own roof line `top` and `roofK` in the form
+the first specs had. `paramsFromSpec(kind, S)` in that branch looks the type up by the
+first nine ids only: for the others it should take `S.softType` (one line, at the merge).
+This was run under node against that branch's builder for a saloon, a coupe, an SUV, a bus
+and a box truck (the builder accepts the specs; a pushed-in nose moves the mesh's nose by
+the same amount and leaves the tail; a door given state 1 and a turn takes it), not in the
+game with the hook, which is not on this branch.
+
+**A cage of this file's own**, for anything else that wants to bend a vehicle (the models
+from files are dented through it). Every vehicle's visible mesh can follow a regular
+lattice of control points:
+
+    import { vehicleCage, deformByCage, attachments } from '../vehicles/cage.js';
+    const cage = vehicleCage(vehicle);     // made on first use, then vehicle.cage
+    cage.dims                              // [5, 4, 5]: nodes across (x), up (y), along (z)
+    cage.rest                              // Float32Array, 3 numbers a node: the undamaged positions
+    cage.index(ix, iy, iz)                 // node number = ix + 5 * (iy + 4 * iz)
+    cage.hubs                              // number of the first wheel-hub node (100); cage.hubCount of them
+    cage.box                               // the THREE.Box3 the lattice spans
+    cage.apply(nodes)                      // same as deformByCage(vehicle, nodes)
+    cage.reset()
+
+- `nodes` is a Float32Array laid out like `cage.rest`: the present position of each node
+  in the vehicle's body frame (x to the left, y up, z forwards). For a car the origin is
+  on the road midway between the axles (`vehicle.group` sits `vehicle.cg` above it); for
+  bikes, boats and aircraft it is the origin of `vehicle.group`. The rigid motion of the
+  whole vehicle stays in `vehicle.group`; the solver hands over positions relative to it.
+- Lattice order: `ix` 0 is the right-hand side (-x), 4 the left; `iy` 0 the underside, 3
+  the roof; `iz` 0 the tail, 4 the nose. The wheel hubs follow the 100 lattice nodes in
+  the order of `vehicle.model.wheels` (cars: rear right, rear left, front right, front
+  left); moving a hub node moves that wheel.
+- Each vertex follows the eight nodes of the lattice cell it sits in (trilinear weights,
+  worked out once when the cage is made, per mesh: shell, each panel, glass). `apply`
+  moves every vertex to its undamaged position plus the weighted displacement of its
+  nodes and then smooths the normals of the car's skin. Broken-out panes stay out.
+- Parts that come off are separate objects. `attachments(vehicle)` returns, by name,
+  `doorFL doorFR doorRL doorRR` (`hinge`, `axis`, `latch`), `bonnet` and `boot` (`hinge`,
+  `axis`, `latch`), `bumperF` and `bumperR` (`mount`, `mounts`), `mirrorL` and `mirrorR`
+  (`mount`), and `wheels` (four of `{ name, index, hub, object }`), each with `object`,
+  the Object3D that holds the part. `detachPart(vehicle, name)` in `carparts.js` takes a
+  part off and hands it to `vehicle.fx.onPartLoose`; `setPartOpen(vehicle, name, 0..1)`
+  swings a hinged one; `crackPane`, `breakLamp` and `burstTyre` do what they say.
+- The game's own crashes still use `car.dent(point, direction, amount)`, which pushes
+  vertices directly; a solver that drives the cage should not call it as well.
+
+## Animation hooks for other systems
+
+    game.people.playerAnim.playUpperBody('aim' | 'fire' | 'reload' | null)   // over walking, running, standing
+    game.player.playUpperBody(name)                                           // the same
+    game.people.playerFig.held = object3D     // carried in the right hand: placed there every frame
+    game.people.playerFig.handPos('R', v)     // the hand itself (and handQuat), after the frame's update
+    ped.cower = true                          // a townsperson crouches with his arms over his head
+    game.people.actor(look)                   // a figure of your own: { fig, anim, update }; release(actor)
+
+Upper-body actions (`UPPER_CLIPS` in `poses.js`): talk, listen, phone, text, wave, panic,
+angry, shrug, reach, push, drag, aim, fire, reload. Whole-body clips (`CLIPS`): stand,
+gait, air, land, down, getUp, sit, drive, ride, cower, swim. `fire` and `reload` are
+one-shots that return to `aim`. No weapon is implemented here.
+
+## The studio
+
+`SBS-SandboxSimulator.html#studio` shows a bare stage with one car turning (no island is built);
+`#studio-manual` leaves it empty for `window.__NH_STUDIO` to fill: `add(id, x, z, yaw,
+{ paint, rim })`, `grid(ids, yaw)`, `addBike(name, x, z, yaw)`, `person(x, z, yaw, clip,
+arg, upper, look, wet)`, `view(...)`, `night(on)`, `rims()`, `crowd(layout, n, quality)`
+(thirty cars in a street or eighty in a car park, drawn as the game draws traffic and
+parked cars), `tris()`. `web/test/studio.mjs` takes its pictures there:
+`node web/test/studio.mjs closeups p911 beetle` draws those models from the front and rear
+three-quarters, the side, the driver's seat, a wheel, at night with the lamps on, dirty and
+damaged; `catalogue` draws every vehicle, twenty-four to a sheet (`NH_HTML` picks the
+build, the lite one is enough; `NH_W`, `NH_H` the size).
+
+### Which models read as the real car
+
+Looked at in the studio and with `carsheet.mjs` (front three-quarter of all 143, closer
+views of about twenty). Read at a glance as the model: Volkswagen Beetle, Porsche 911,
+Mini Cooper S, Fiat 500, Mercedes-Benz G 550, Jeep Wrangler, Land Rover Defender,
+Volkswagen Golf GTI (1983), Ford Mustang GT (the three-bar tail lamps), Lamborghini
+Countach, Ferrari F40, Tesla Cybertruck, Citroen 2CV, the school bus, the tractors. Read
+as the right kind of car but not clearly as the model: most modern saloons, hatchbacks and
+SUVs (they share proportions and differ mostly in their faces), the Freightliner Cascadia
+and Volvo FH (trucks without their sleeper cabs' real shapes), the AEC Routemaster (two
+decks now, but no half cab). Known faults: the intake pattern on some front bumpers shows
+the body through it at the corners where the bumper turns sharply; the Cybertruck's glass
+roof makes its cabin look open from above.
+
+## What the cars cost (`node web/test/carperf.mjs`)
+
+Counted in the studio at 480 x 270 with software rendering, this build against `web-full`
+before the new bodies (the same cost test added to both). Triangles and draw calls of the
+cars alone:
+
+| | Before | After |
+| --- | --- | --- |
+| Your car close up (a saloon, full detail) | 20,514 tris, 29 calls | 34,374 tris, 39 calls |
+| Street of 30, low | 68,396 tris, 37 calls | 59,210 tris, 30 calls |
+| Street of 30, high | 141,082 tris, 48 calls | 138,748 tris, 49 calls |
+| Car park of 80, low | 193,576 tris, 90 calls | 159,677 tris, 90 calls |
+| Car park of 80, high | 305,510 tris, 103 calls | 284,451 tris, 105 calls |
+
+Script time of each frame (nothing drawn: `NH_NODRAW=1`) for 150-175 frames from the
+start of play, driving down the street while traffic and parked cars come into view, one
+run each on a machine that other work was loading heavily (so a single long frame can be
+the machine's, not the game's):
+
+| | Mean | 95th percentile | Longest | Frames over 50 ms | Bodies grown on the main thread |
+| --- | --- | --- | --- | --- | --- |
+| Before, low | 4.6 ms | 12.0 ms | 69.8 ms | 2 | (all) |
+| After, low | 4.4 ms | 14.2 ms | 38.1 ms | 0 | 0 of 284 |
+| Before, high | 3.5 ms | 10.1 ms | 102 ms | 1 | (all) |
+| After, high | 4.7 ms | 12.5 ms | 71.9 ms | 2 | 0 of 283 |
+
+The title screen comes up later than before (5-7 s before, 6-10 s after here), because the
+far bodies of every model are grown and every car shader is compiled while the game loads.
+None of this has been measured on a real graphics card.
+
+## Measured earlier (software rendering on the build machine, 960 x 540)
+
+`node web/test/perf.mjs low` and `high`, this build against the one before it, in the
+street after a few seconds' driving. The frame times are SwiftShader's (no graphics card)
+and only compare the two builds; the CPU figure is the game's own moving average and had
+not settled in so short a run (after a few hundred frames the same build showed 23 ms).
+
+| | Draw calls | Triangles a frame | Frame | of which traffic (near / mid / far) | parked (near / mid / far) |
+| --- | --- | --- | --- | --- | --- |
+| Before, low | 103 | 586,000 | 1.6-2.0 s | | |
+| After, low | 167 | 579,000 | 2.0-2.5 s | 0 / 0 / 9,700 | 0 / 20,300 / 13,200 |
+| Before, high | 104 | 820,000 | 1.7 s | | |
+| After, high | 218 | 778,000 | 2.5 s | 0 / 19,500 / 19,100 | 10,700 / 41,400 / 39,100 |
+
+So a frame draws slightly fewer triangles than before (the far level is much lighter than
+the old cars were, which pays for the near ones) in about twice the draw calls (one per
+model and level in view, where there were nine kinds), and with software rendering it
+takes a fifth to a half longer. On a real graphics card none of this has been measured.
+
+The smoke test was run four times on the last builds of this work, on a machine that
+other test runs were loading at the same time: it passed twice and failed twice, both
+times at the same step (the saved game was gone after the page was reloaded, so there was
+no Continue button). That step uses none of the new code and passes when run on its own;
+the cause was not found.

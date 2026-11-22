@@ -1,0 +1,301 @@
+// Street furniture and trees, built from primitives. Local +Z faces the road.
+
+import * as THREE from 'three';
+import { part, merge, box, cyl, BOX } from '../core/geom.js';
+import { PROP, TREE } from './lots.js';
+import { Rng } from '../core/rng.js';
+
+const MET = [0, 0.45, 0.8, 0];
+const PAINTED = [0, 0.5, 0.3, 0];
+const ROUGH = [0, 0.9, 0, 0];
+const GLOW = [0, 0.4, 0, 1.0];
+const TINT = [1, 0.7, 0, 0];
+
+export function propGeometry(type) {
+    const p = [];
+    switch (type) {
+        case PROP.LAMP: {
+            p.push(cyl(0.12, 0.5, 0x3a3d40, 0, 0.25, 0, MET, 6));
+            p.push(cyl(0.085, 7.6, 0x4a4e52, 0, 3.8, 0, MET, 6, 0, 0, 0, 0.06));
+            p.push(box(0.08, 0.08, 2.0, 0x4a4e52, 0, 7.55, 1.0, MET));
+            p.push(box(0.36, 0.16, 0.7, 0x3a3d40, 0, 7.5, 1.95, MET));
+            p.push(box(0.3, 0.04, 0.6, 0xfff1c8, 0, 7.4, 1.95, GLOW));
+            break;
+        }
+        case PROP.BENCH: {
+            for (let k = 0; k < 3; k++) p.push(box(1.8, 0.04, 0.12, 0x8a5a32, 0, 0.45, -0.12 + k * 0.14, ROUGH));
+            for (let k = 0; k < 2; k++) p.push(box(1.8, 0.12, 0.04, 0x8a5a32, 0, 0.62 + k * 0.16, -0.22, ROUGH, -0.15));
+            for (const sx of [-0.8, 0.8]) { p.push(box(0.06, 0.45, 0.4, 0x2a2c2e, sx, 0.22, 0, MET)); p.push(box(0.06, 0.4, 0.05, 0x2a2c2e, sx, 0.65, -0.22, MET)); }
+            break;
+        }
+        case PROP.BIN: {
+            p.push(cyl(0.3, 0.85, 0x2f4a36, 0, 0.43, 0, PAINTED, 12));
+            p.push(cyl(0.32, 0.08, 0x23382a, 0, 0.88, 0, PAINTED, 12));
+            break;
+        }
+        case PROP.HYDRANT: {
+            p.push(cyl(0.14, 0.6, 0xc0261f, 0, 0.3, 0, PAINTED, 10));
+            p.push(cyl(0.17, 0.08, 0xc0261f, 0, 0.62, 0, PAINTED, 10));
+            p.push(part(new THREE.SphereGeometry(0.14, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0xc0261f, 0, 0.64, 0, 0, 0, 0, PAINTED));
+            p.push(cyl(0.06, 0.4, 0xd8d8d8, 0, 0.42, 0, MET, 8, 0, 0, Math.PI / 2));
+            p.push(cyl(0.18, 0.06, 0xc0261f, 0, 0.03, 0, PAINTED, 10));
+            break;
+        }
+        case PROP.BUSSTOP: {
+            p.push(box(3.4, 0.08, 1.4, 0x2a3c55, 0, 2.5, 0, MET));
+            for (const sx of [-1.6, 1.6]) p.push(box(0.08, 2.5, 0.08, 0x3a3d40, sx, 1.25, -0.6, MET));
+            p.push(box(3.2, 2.0, 0.04, 0x9fc4d8, 0, 1.4, -0.65, [0, 0.05, 0.6, 0]));
+            p.push(box(1.1, 1.8, 0.1, 0xf0f0f0, 1.1, 1.3, -0.62, [0, 0.4, 0, 0.6]));
+            p.push(box(2.0, 0.06, 0.4, 0x6a6e72, -0.4, 0.5, -0.4, MET));
+            p.push(box(0.6, 0.06, 0.06, 0xffc837, -1.5, 2.6, 0.7, PAINTED));
+            break;
+        }
+        case PROP.MAILBOX: {
+            p.push(box(0.5, 0.9, 0.45, 0x1f4f9f, 0, 0.75, 0, PAINTED));
+            p.push(part(new THREE.CylinderGeometry(0.25, 0.25, 0.45, 12, 1, false, 0, Math.PI), 0x1f4f9f, 0, 1.2, 0, Math.PI / 2, 0, Math.PI / 2, PAINTED));
+            for (const sx of [-0.2, 0.2]) p.push(box(0.06, 0.3, 0.06, 0x222222, sx, 0.15, 0, MET));
+            break;
+        }
+        case PROP.UMBRELLA: {
+            p.push(cyl(0.03, 2.4, 0xdddddd, 0, 1.2, 0, MET, 6));
+            p.push(part(new THREE.ConeGeometry(1.4, 0.5, 10, 1, true), 0xffffff, 0, 2.3, 0, 0, 0, 0, TINT));
+            p.push(part(new THREE.ConeGeometry(1.4, 0.5, 10, 1, true), 0xffffff, 0, 2.29, 0, Math.PI, 0, 0, TINT));
+            p.push(box(0.7, 0.03, 1.8, 0xffffff, 1.0, 0.03, 0.4, TINT));
+            break;
+        }
+        case PROP.LIFEGUARD: {
+            for (const sx of [-1, 1]) for (const sz of [-1, 1]) p.push(box(0.15, 2.2, 0.15, 0xe8e2d4, sx, 1.1, sz, ROUGH));
+            p.push(box(2.6, 0.15, 2.6, 0xd8d0c0, 0, 2.25, 0, ROUGH));
+            p.push(box(2.4, 1.6, 2.4, 0xe24a3a, 0, 3.1, 0, PAINTED));
+            p.push(box(2.0, 0.9, 0.05, 0x3a5060, 0, 3.4, 1.22, [0, 0.1, 0.4, 0]));
+            p.push(part(new THREE.ConeGeometry(2.1, 0.9, 4), 0xf2f2f2, 0, 4.35, 0, 0, Math.PI / 4, 0, ROUGH));
+            p.push(box(1.0, 0.08, 3.0, 0xd8d0c0, 0, 1.1, 2.2, ROUGH, 0.75));
+            break;
+        }
+        case PROP.BOLLARD: {
+            p.push(cyl(0.08, 0.9, 0x7a5a3a, 0, 0.45, 0, ROUGH, 6));
+            p.push(box(0.1, 0.12, 0.02, 0xffffff, 0, 0.75, 0.08, [0, 0.2, 0.5, 0.4]));
+            break;
+        }
+        case PROP.CONE: {
+            p.push(part(new THREE.ConeGeometry(0.2, 0.7, 10), 0xff6a1a, 0, 0.35, 0, 0, 0, 0, PAINTED));
+            p.push(box(0.42, 0.04, 0.42, 0x222222, 0, 0.02, 0, ROUGH));
+            break;
+        }
+        case PROP.BARRIER: {
+            p.push(box(2.0, 0.25, 0.08, 0xf2f2f2, 0, 0.9, 0, PAINTED));
+            p.push(box(2.0, 0.25, 0.09, 0xd8261f, 0, 0.6, 0, PAINTED));
+            for (const sx of [-0.9, 0.9]) p.push(box(0.08, 1.0, 0.5, 0x555555, sx, 0.5, 0, MET));
+            break;
+        }
+        case PROP.TLIGHT: {
+            p.push(cyl(0.11, 6.2, 0x2a2d30, 0, 3.1, 0, MET, 10));
+            p.push(box(0.1, 0.1, 4.2, 0x2a2d30, 0, 5.9, 2.1, MET));
+            p.push(box(0.36, 1.0, 0.3, 0x1c1d1f, 0, 5.4, 4.0, MET));
+            p.push(box(0.5, 1.15, 0.04, 0xffc837, 0, 5.4, 3.84, PAINTED));
+            p.push(box(0.32, 0.9, 0.26, 0x1c1d1f, 0, 2.9, 0.22, MET));
+            break;
+        }
+        case PROP.BILLBOARD: {
+            for (const sx of [-3, 3]) p.push(box(0.3, 6.0, 0.3, 0x5a5e62, sx, 3.0, 0, MET));
+            p.push(box(9.6, 3.8, 0.4, 0x3a3d40, 0, 7.5, 0.0, MET));
+            p.push(box(9.2, 0.15, 0.8, 0x4a4e52, 0, 5.5, 0.3, MET));
+            break;
+        }
+        case PROP.PHONE: {
+            p.push(box(0.9, 2.3, 0.9, 0x2a5aa0, 0, 1.15, 0, PAINTED));
+            p.push(box(0.7, 1.6, 0.92, 0x9fc4d8, 0, 1.25, 0, [0, 0.05, 0.5, 0]));
+            p.push(box(0.95, 0.2, 0.95, 0xf0f0f0, 0, 2.2, 0, [0, 0.4, 0, 0.8]));
+            break;
+        }
+    }
+    return merge(p);
+}
+
+export function smallLampGeometry() {
+    return merge([
+        cyl(0.07, 4.0, 0x2a2c2e, 0, 2.0, 0, MET, 8),
+        part(new THREE.SphereGeometry(0.28, 12, 8), 0xfff4d6, 0, 4.2, 0, 0, 0, 0, GLOW),
+    ]);
+}
+
+// Collision and break-off figures for each prop type.
+export const PROP_PHYS = {
+    [PROP.LAMP]: { r: 0.18, h: 7.8, breakSpeed: 7, mass: 120, solid: true },
+    [PROP.BENCH]: { r: 0.6, h: 0.9, breakSpeed: 1.5, mass: 60 },
+    [PROP.BIN]: { r: 0.32, h: 0.9, breakSpeed: 0.8, mass: 15 },
+    [PROP.HYDRANT]: { r: 0.2, h: 0.7, breakSpeed: 4, mass: 80, water: true },
+    [PROP.BUSSTOP]: { r: 1.3, h: 2.6, breakSpeed: 9, mass: 300 },
+    [PROP.MAILBOX]: { r: 0.32, h: 1.4, breakSpeed: 1.5, mass: 40 },
+    [PROP.UMBRELLA]: { r: 0.2, h: 2.5, breakSpeed: 0.5, mass: 5 },
+    [PROP.LIFEGUARD]: { r: 1.4, h: 4.5, breakSpeed: 99, mass: 2000 },
+    [PROP.BOLLARD]: { r: 0.1, h: 0.9, breakSpeed: 1, mass: 10 },
+    [PROP.CONE]: { r: 0.2, h: 0.7, breakSpeed: 0.2, mass: 3 },
+    [PROP.BARRIER]: { r: 0.6, h: 1.0, breakSpeed: 0.5, mass: 20 },
+    [PROP.BILLBOARD]: { r: 0.4, h: 9.5, breakSpeed: 99, mass: 3000 },
+    [PROP.PHONE]: { r: 0.5, h: 2.3, breakSpeed: 3, mass: 150 },
+};
+
+// ---------------------------------------------------------------------- trees
+// Near version: trunk with vertex colours, crown of alpha-tested leaf cards whose
+// normals point out from the crown centre (soft, round shading).
+function cardsOnEllipsoid(rng, n, cx, cy, cz, rx, ry, rz, size, droop = 0) {
+    const pos = [], nor = [], uv = [], col = [];
+    const up = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < n; i++) {
+        const u = rng.next() * 2 - 1, a = rng.next() * Math.PI * 2;
+        const s = Math.sqrt(1 - u * u);
+        const dir = new THREE.Vector3(s * Math.cos(a), u, s * Math.sin(a));
+        const rr = 0.55 + 0.45 * Math.cbrt(rng.next());
+        const c = new THREE.Vector3(cx + dir.x * rx * rr, cy + dir.y * ry * rr, cz + dir.z * rz * rr);
+        // card plane: random orientation, mostly facing outwards
+        const nrm = dir.clone().add(new THREE.Vector3(rng.float(-0.6, 0.6), rng.float(-0.4, 0.6) - droop, rng.float(-0.6, 0.6))).normalize();
+        let t1 = new THREE.Vector3().crossVectors(nrm, up);
+        if (t1.lengthSq() < 0.01) t1.set(1, 0, 0);
+        t1.normalize();
+        const t2 = new THREE.Vector3().crossVectors(t1, nrm).normalize();
+        const rot = rng.float(0, Math.PI * 2);
+        const a1 = t1.clone().multiplyScalar(Math.cos(rot)).add(t2.clone().multiplyScalar(Math.sin(rot)));
+        const a2 = new THREE.Vector3().crossVectors(nrm, a1);
+        const h = size * rng.float(0.8, 1.2) / 2;
+        const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+        const shade = 0.75 + 0.25 * (dir.y * 0.5 + 0.5) + rng.float(-0.08, 0.08);
+        const idx = [0, 1, 2, 0, 2, 3];
+        for (const k of idx) {
+            const [sx, sy] = corners[k];
+            const p = c.clone().addScaledVector(a1, sx * h).addScaledVector(a2, sy * h);
+            pos.push(p.x, p.y, p.z);
+            const nn = new THREE.Vector3(p.x - cx, (p.y - cy) * 0.7, p.z - cz).normalize();
+            nor.push(nn.x, nn.y, nn.z);
+            uv.push(sx * 0.5 + 0.5, sy * 0.5 + 0.5);
+            col.push(shade, shade, shade);
+        }
+    }
+    return { pos, nor, uv, col };
+}
+
+function toGeom({ pos, nor, uv, col }) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.computeBoundingSphere();
+    return g;
+}
+
+function appendAll(a, b) { for (const k of Object.keys(a)) a[k].push(...b[k]); return a; }
+
+export function treeCrownNear(type) {
+    const rng = new Rng(100 + type);
+    if (type === TREE.BROAD) {
+        const all = cardsOnEllipsoid(rng, 46, 0, 5.6, 0, 2.9, 2.4, 2.9, 2.3);
+        appendAll(all, cardsOnEllipsoid(rng, 16, 1.2, 4.6, 0.6, 1.6, 1.4, 1.6, 1.8));
+        appendAll(all, cardsOnEllipsoid(rng, 16, -1.0, 6.4, -0.8, 1.6, 1.4, 1.6, 1.8));
+        return toGeom(all);
+    }
+    if (type === TREE.CYPRESS) return toGeom(cardsOnEllipsoid(rng, 44, 0, 5.2, 0, 1.15, 4.0, 1.15, 1.5));
+    if (type === TREE.PINE) {
+        const all = { pos: [], nor: [], uv: [], col: [] };
+        for (let t = 0; t < 6; t++) {
+            const y = 3.2 + t * 1.55, r = 2.6 * (1 - t / 6.5) + 0.3;
+            appendAll(all, cardsOnEllipsoid(rng, 12, 0, y, 0, r, 0.55, r, 1.9 * (1 - t / 9), 0.6));
+        }
+        return toGeom(all);
+    }
+    if (type === TREE.PALM) {
+        // fronds: long drooping strips from the crown, made of two quads each
+        const pos = [], nor = [], uv = [], col = [];
+        const top = new THREE.Vector3(0.6, 8.2, 0);
+        for (let f = 0; f < 11; f++) {
+            const a = (f / 11) * Math.PI * 2 + rng.float(-0.2, 0.2);
+            const dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+            const side = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(0.55);
+            const len = rng.float(3.2, 4.0);
+            const pts = [0, 0.5, 1].map((t) => top.clone().addScaledVector(dir, t * len).add(new THREE.Vector3(0, 0.6 * t - 2.2 * t * t, 0)));
+            for (let s = 0; s < 2; s++) {
+                const p0 = pts[s], p1 = pts[s + 1];
+                const quad = [[p0, -1, s / 2], [p0, 1, s / 2], [p1, 1, (s + 1) / 2], [p1, -1, (s + 1) / 2]];
+                for (const k of [0, 1, 2, 0, 2, 3]) {
+                    const [p, sd, v] = quad[k];
+                    const q = p.clone().addScaledVector(side, sd);
+                    pos.push(q.x, q.y, q.z); nor.push(0, 1, 0); uv.push(sd * 0.5 + 0.5, v); col.push(1, 1, 1);
+                }
+            }
+        }
+        return toGeom({ pos, nor, uv, col });
+    }
+    return null;
+}
+
+export function treeTrunk(type, far = false) {
+    const bark = 0x5a4632, seg = far ? 3 : 8;
+    const p = [];
+    if (type === TREE.BROAD) {
+        p.push(cyl(0.26, 4.6, bark, 0, 2.3, 0, ROUGH, seg, 0, 0, 0, 0.16));
+        if (!far) {
+            p.push(cyl(0.1, 2.2, bark, 0.6, 4.4, 0.2, ROUGH, 6, 0.2, 0, -0.7, 0.05));
+            p.push(cyl(0.1, 2.0, bark, -0.5, 4.6, -0.3, ROUGH, 6, -0.3, 0, 0.6, 0.05));
+        }
+    } else if (type === TREE.CYPRESS) {
+        p.push(cyl(0.2, 2.6, bark, 0, 1.3, 0, ROUGH, seg, 0, 0, 0, 0.14));
+    } else if (type === TREE.PINE) {
+        p.push(cyl(0.3, 12.5, 0x4e3a2a, 0, 6.25, 0, ROUGH, seg, 0, 0, 0, 0.08));
+    } else if (type === TREE.PALM) {
+        const n = far ? 3 : 7;
+        for (let i = 0; i < n; i++) {
+            const t0 = i / n, t1 = (i + 1) / n;
+            const x0 = 0.6 * t0 * t0, x1 = 0.6 * t1 * t1;
+            const y0 = 8.2 * t0, y1 = 8.2 * t1;
+            const len = Math.hypot(x1 - x0, y1 - y0);
+            p.push(cyl(0.22 - 0.06 * t0, len, i % 2 ? 0x8a7656 : 0x7a6648, (x0 + x1) / 2, (y0 + y1) / 2, 0, ROUGH, seg, 0, 0, -Math.atan2(x1 - x0, y1 - y0), 0.21 - 0.06 * t1));
+        }
+        if (far) {
+            for (let f = 0; f < 6; f++) {
+                const a = f / 6 * Math.PI * 2;
+                p.push(box(3.4, 0.05, 0.9, 0x3f7a32, 0.6 + Math.cos(a) * 1.5, 7.9, Math.sin(a) * 1.5, ROUGH, 0, -a, -0.45));
+            }
+        }
+    } else if (type === TREE.CACTUS) {
+        const g = 0x4f7a3a;
+        p.push(cyl(0.32, 4.2, g, 0, 2.1, 0, ROUGH, 10));
+        p.push(part(new THREE.SphereGeometry(0.32, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), g, 0, 4.2, 0, 0, 0, 0, ROUGH));
+        p.push(cyl(0.2, 1.2, g, 0.6, 1.9, 0, ROUGH, 8, 0, 0, Math.PI / 2));
+        p.push(cyl(0.2, 1.6, g, 1.1, 2.7, 0, ROUGH, 8));
+        p.push(cyl(0.2, 1.0, g, -0.5, 2.6, 0, ROUGH, 8, 0, 0, Math.PI / 2));
+        p.push(cyl(0.2, 1.2, g, -0.95, 3.2, 0, ROUGH, 8));
+    }
+    return merge(p);
+}
+
+// Far version of the crown: a single lumpy low-poly solid with vertex colours.
+export function treeCrownFar(type) {
+    const rng = new Rng(300 + type);
+    const lump = (r, cx, cy, cz, sx, sy, sz, color) => {
+        const g = new THREE.IcosahedronGeometry(r, 0);
+        const pos = g.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+            const k = 0.9 + 0.2 * rng.next();
+            pos.setXYZ(i, pos.getX(i) * k * sx + cx, pos.getY(i) * k * sy + cy, pos.getZ(i) * k * sz + cz);
+        }
+        g.computeVertexNormals();
+        return part(g, color, 0, 0, 0, 0, 0, 0, ROUGH);
+    };
+    if (type === TREE.BROAD) return merge([lump(3.0, 0, 5.6, 0, 1, 0.85, 1, 0x47702f)]);
+    if (type === TREE.CYPRESS) return merge([lump(1.3, 0, 5.2, 0, 1, 3.4, 1, 0x2f5228)]);
+    if (type === TREE.PINE) {
+        return merge([
+            part(new THREE.ConeGeometry(2.7, 5.0, 6, 1, true), 0x2a4a2a, 0, 5.5, 0, 0, 0, 0, ROUGH),
+            part(new THREE.ConeGeometry(1.8, 4.0, 6, 1, true), 0x2e4f2c, 0, 8.6, 0, 0, 0.5, 0, ROUGH),
+        ]);
+    }
+    return null;
+}
+
+// Pretty containers for the docks.
+export function containerGeometry() {
+    const g = BOX.clone();
+    g.translate(0, 0.5, 0);
+    g.scale(12.2, 2.6, 2.44);
+    return g;
+}

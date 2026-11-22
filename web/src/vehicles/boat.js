@@ -1,0 +1,210 @@
+// Boats: they ride the same waves the sea shader draws (pitching and rolling with the
+// slope of the water), plane up with speed, slide in turns, and run aground in the
+// shallows. A Sea-Doo jet ski and a Boston Whaler centre-console.
+
+import * as THREE from 'three';
+import { merge, box, cyl, part } from '../core/geom.js';
+import { carMaterial, setFinish } from './carmaterial.js';
+import { waveHeight } from '../world/water.js';
+import { clamp, wrapAngle } from '../core/rng.js';
+import { makeCrowd, setLook, lookDirty } from '../game/characters.js';
+import { metaOf } from './vehiclemeta.js';
+
+export const BOAT_TYPES = [
+    { name: 'Sea-Doo RXP-X', kind: 'jetski', L: 3.3, W: 1.25, power: 220000, mass: 380, top: 30, turn: 1.6, paint: 0xffc837 },
+    { name: 'Boston Whaler 280 Outrage', kind: 'boat', L: 8.6, W: 2.9, power: 450000, mass: 4200, top: 26, turn: 0.75, paint: 0xf4f4f4 },
+];
+
+function hullGeometry(L, W, paint, kind) {
+    // A swept V hull: sections from the transom (stern) to a pointed bow.
+    const N = 16, ring = [];
+    const pos = [], idx = [];
+    for (let i = 0; i <= N; i++) {
+        const t = i / N;
+        const z = -L / 2 + t * L;
+        const w = (W / 2) * (t < 0.6 ? 1 : Math.cos((t - 0.6) / 0.4 * Math.PI / 2) ** 0.8);
+        const keel = -0.35 * (kind === 'boat' ? 1.6 : 1) * (0.6 + 0.4 * t);
+        const deck = kind === 'boat' ? 0.9 + 0.35 * t * t : 0.45 + 0.2 * t * t;
+        const sec = [[0, keel + t * t * 0.5], [w * 0.75, keel * 0.35 + t * t * 0.3], [w, 0.1], [w * 1.02, deck * 0.75], [w * 0.98, deck], [0, deck + 0.04]];
+        ring.push(sec);
+        for (const [x, y] of sec) pos.push(x, y, z);
+        for (let k = sec.length - 2; k >= 1; k--) pos.push(-sec[k][0], sec[k][1], z);
+    }
+    const RW = 10;
+    for (let i = 0; i < N; i++) for (let k = 0; k < RW; k++) {
+        const a = i * RW + k, b = i * RW + ((k + 1) % RW), c = (i + 1) * RW + k, d = (i + 1) * RW + ((k + 1) % RW);
+        idx.push(a, b, c, b, d, c);
+    }
+    // transom
+    const base = 0;
+    for (let k = 1; k < RW - 1; k++) idx.push(base, base + k + 1, base + k);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const flat = g.toNonIndexed();
+    const n = flat.attributes.position.count;
+    const col = new Float32Array(n * 3), mt = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+        const y = flat.attributes.position.getY(i);
+        const below = y < 0.12;
+        const c = below ? [0.12, 0.16, 0.22] : [1, 1, 1];
+        col.set(c, i * 3);
+        mt.set(below ? [0, 0.5, 0.1, 0] : [1, 0.25, 0.3, 0], i * 4);
+    }
+    flat.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    flat.setAttribute('aMat', new THREE.BufferAttribute(mt, 4));
+    flat.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+    return flat;
+}
+
+export class Boat {
+    constructor(world, typeIndex = 0) {
+        this.world = world;
+        this.type = 'boat';
+        const T = BOAT_TYPES[typeIndex];
+        this.T = T;
+        this.name = T.name;
+        this.meta = metaOf(this.name);       // year, manufacturer, tier, securityLevel (vehiclemeta.js)
+        this.mass = T.mass;
+        this.inertia = new THREE.Vector3(1, T.mass * T.L * T.L / 12, 1);
+        this.group = new THREE.Group();
+        this.material = carMaterial({});
+        setFinish(this.material, 'gloss', T.paint);
+        const parts = [hullGeometry(T.L, T.W, T.paint, T.kind)];
+        const TR = [0, 0.6, 0.2, 0], C = [0, 0.15, 1, 0], GL = [0, 0.05, 0.6, 7];
+        if (T.kind === 'boat') {
+            parts.push(box(1.1, 0.9, 1.0, 0xf0f0f0, 0, 1.35, 0.6, [1, 0.3, 0.2, 0]));
+            parts.push(box(1.1, 0.5, 0.06, 0x3a5060, 0, 1.95, 1.05, GL, -0.35));
+            parts.push(cyl(0.03, 1.4, 0xd0d0d0, 0, 2.5, 0.4, C, 6));
+            parts.push(box(1.6, 0.06, 1.4, 0x2a3a4a, 0, 2.8, 0.3, TR));
+            for (const s of [-0.45, 0.45]) parts.push(box(0.5, 1.0, 0.6, 0x222222, s, 0.9, -T.L / 2 - 0.25, TR));
+            parts.push(box(T.W * 0.8, 0.5, 0.6, 0xf0f0f0, 0, 1.15, -T.L / 2 + 0.6, [1, 0.3, 0.2, 0]));
+            parts.push(box(0.12, 0.06, 0.06, 0xff2a2a, 1.2, 1.1, 3.5, [0, 0.2, 0, 5]));
+            parts.push(box(0.12, 0.06, 0.06, 0x2aff4a, -1.2, 1.1, 3.5, [0, 0.2, 0, 5]));
+        } else {
+            parts.push(box(0.5, 0.25, 0.9, 0x111111, 0, 0.75, -0.3, TR));
+            parts.push(box(0.7, 0.05, 0.08, 0x222222, 0, 0.95, 0.45, TR));
+            parts.push(cyl(0.05, 0.3, 0x333333, 0, 0.8, 0.45, TR, 6));
+            parts.push(box(0.8, 0.12, 0.6, 0x1a1a1a, 0, 0.62, 0.7, TR, 0.3));
+        }
+        this.mesh = new THREE.Mesh(merge(parts), this.material);
+        this.mesh.castShadow = true;
+        this.group.add(this.mesh);
+        this.rider = makeCrowd(1);
+        this.rider.count = 1;
+        setLook(this.rider, 0, { skin: 0xc68c64, shirt: 0x00abeb, pants: 0x1d2a44, hair: 0x111111 });
+        lookDirty(this.rider);
+        const seat = T.kind === 'boat' ? new THREE.Vector3(0, 0.95, 0.0) : new THREE.Vector3(0, 0.35, -0.25);
+        this.rider.setMatrixAt(0, new THREE.Matrix4().compose(seat, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), T.kind === 'boat' ? 0 : 0.3), new THREE.Vector3(1, T.kind === 'boat' ? 1 : 0.85, 1)));
+        this.rider.visible = false;
+        this.group.add(this.rider);
+        this.pos = new THREE.Vector3(); this.prevPos = new THREE.Vector3();
+        this.vel = new THREE.Vector3(); this.angVel = new THREE.Vector3();
+        this.quat = new THREE.Quaternion(); this.prevQuat = new THREE.Quaternion();
+        this.yaw = 0; this.yawRate = 0; this.pitch = 0; this.roll = 0;
+        this.controls = { throttle: 0, brake: 0, steer: 0, handbrake: 0 };
+        this.hl = T.L / 2; this.hw = T.W / 2; this.cg = 0;
+        this.spec = { H: 1.5 };
+        this.camDist = T.kind === 'boat' ? 11 : 6; this.camHeight = T.kind === 'boat' ? 3.5 : 2.2;
+        this.camSeat = T.kind === 'boat' ? { x: 0, y: 2.2, z: 0.3 } : { x: 0, y: 1.6, z: 0 };
+        this.rental = true;
+        this.time = 0;
+        this.groundedCount = 4;
+        this.rpm = 1000;
+        this.spray = 0;
+    }
+
+    get speed() { return this.vel.length(); }
+    forwardSpeed() { return this.vel.x * Math.sin(this.yaw) + this.vel.z * Math.cos(this.yaw); }
+    gearLabel() { return this.forwardSpeed() < -0.3 ? 'R' : 'F'; }
+
+    place(x, y, z, yaw) {
+        this.pos.set(x, 0, z); this.yaw = yaw; this.vel.set(0, 0, 0); this.yawRate = 0;
+        this.prevPos.copy(this.pos);
+        this.updateQuat(); this.prevQuat.copy(this.quat);
+        void y;
+    }
+
+    updateQuat() {
+        const e = new THREE.Euler(this.pitch, this.yaw, this.roll, 'YXZ');
+        this.quat.setFromEuler(e);
+    }
+
+    step(dt) {
+        const T = this.T, c = this.controls, world = this.world;
+        this.prevPos.copy(this.pos); this.prevQuat.copy(this.quat);
+        this.time = world.time;
+        const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+        const vf = this.vel.x * fx + this.vel.z * fz;
+        const vs = this.vel.x * fz - this.vel.z * fx;
+        const amp = world.water ? world.water.uniforms.uAmp.value : 1;
+        const t = world.time;
+        const ground = world.plan.heightAt(this.pos.x, this.pos.z);
+        const depth = 0 - ground;
+        // thrust, drag (water resistance falls as the hull planes), keel
+        let thrust = 0;
+        if (depth > 0.4) thrust = c.throttle * T.power / Math.max(3, Math.abs(vf)) - c.brake * T.power * 0.4 / Math.max(3, Math.abs(vf));
+        thrust = clamp(thrust, -T.mass * 3, T.mass * 7);
+        const plane = clamp((Math.abs(vf) - 6) / 10, 0, 1);
+        const dragK = (T.power / (T.top ** 3)) * (1.2 - plane * 0.35);
+        const aF = (thrust - dragK * vf * Math.abs(vf) - vf * T.mass * 0.05) / T.mass;
+        const aS = -vs * (2.5 + plane * 1.5) * (T.kind === 'jetski' ? 1.2 : 1);
+        let nvf = vf + aF * dt, nvs = vs + aS * dt;
+        // steering: works with water flowing past (jet or prop)
+        const steerK = clamp(Math.abs(vf) / 6, 0.15, 1) * T.turn * (c.throttle > 0.1 ? 1 : 0.6);
+        const wantRate = -c.steer * steerK * Math.sign(vf || 1);
+        this.yawRate += (wantRate - this.yawRate) * Math.min(1, dt * 3);
+        this.yaw = wrapAngle(this.yaw + this.yawRate * dt);
+        const nfx = Math.sin(this.yaw), nfz = Math.cos(this.yaw);
+        this.vel.x = nfx * nvf + nfz * nvs;
+        this.vel.z = nfz * nvf - nfx * nvs;
+        this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
+        // run aground: push back to deeper water
+        const g2 = world.plan.heightAt(this.pos.x, this.pos.z);
+        if (g2 > -0.25) {
+            const gx = world.plan.heightAt(this.pos.x + 2, this.pos.z) - world.plan.heightAt(this.pos.x - 2, this.pos.z);
+            const gz = world.plan.heightAt(this.pos.x, this.pos.z + 2) - world.plan.heightAt(this.pos.x, this.pos.z - 2);
+            const l = Math.hypot(gx, gz) || 1;
+            this.pos.x -= gx / l * 0.15; this.pos.z -= gz / l * 0.15;
+            this.vel.multiplyScalar(0.85);
+        }
+        // the pier's piles and the quay
+        const cols = world.colliders.query(this.pos.x, this.pos.z, this.hl + 1);
+        for (const col of cols) {
+            if (col.y0 > 2 || col.y1 < -1) continue;
+            const dx = this.pos.x - col.x, dz = this.pos.z - col.z;
+            const r = col.r + this.hw;
+            if (dx * dx + dz * dz < r * r) { const d = Math.sqrt(dx * dx + dz * dz) || 1; this.pos.x = col.x + dx / d * r; this.pos.z = col.z + dz / d * r; this.vel.multiplyScalar(0.6); }
+        }
+        // float on the waves: height and slope under the hull
+        const h0 = waveHeight(this.pos.x, this.pos.z, t, amp * 0.85);
+        const hF = waveHeight(this.pos.x + nfx * this.hl, this.pos.z + nfz * this.hl, t, amp * 0.85);
+        const hB = waveHeight(this.pos.x - nfx * this.hl, this.pos.z - nfz * this.hl, t, amp * 0.85);
+        const hL = waveHeight(this.pos.x + nfz * this.hw, this.pos.z - nfx * this.hw, t, amp * 0.85);
+        const hR = waveHeight(this.pos.x - nfz * this.hw, this.pos.z + nfx * this.hw, t, amp * 0.85);
+        const wl = world.waterLevelAt(this.pos.x, this.pos.z);
+        const targetY = wl + h0 + plane * 0.15 - (T.kind === 'boat' ? 0.15 : 0.05);
+        this.pos.y += (targetY - this.pos.y) * Math.min(1, dt * 6);
+        const wantPitch = -Math.atan2(hF - hB, this.hl * 2) - plane * 0.07 - (c.throttle > 0.5 && Math.abs(vf) < 8 ? 0.06 : 0);
+        const wantRoll = Math.atan2(hL - hR, this.hw * 2) + this.yawRate * Math.abs(vf) * 0.012;
+        this.pitch += (wantPitch - this.pitch) * Math.min(1, dt * 4);
+        this.roll += (wantRoll - this.roll) * Math.min(1, dt * 4);
+        this.angVel.set(0, this.yawRate, 0);
+        this.updateQuat();
+        this.rpm = 1000 + Math.abs(vf) / T.top * 6000 + c.throttle * 1500;
+        this.spray = plane * Math.min(1, Math.abs(vf) / 15);
+    }
+
+    syncVisual(alpha) {
+        this.group.position.lerpVectors(this.prevPos, this.pos, alpha);
+        this.group.quaternion.slerpQuaternions(this.prevQuat, this.quat, alpha);
+        this.rider.visible = this.driver === 'player';
+        this.material.userData.uState.value.set(this.lightsOn ? 1 : 0, 0, 0, 0);
+        this.material.userData.uNight.value = this.world.sky.dusk;
+    }
+    hud() { const kn = this.speed * 1.944; return { name: this.name, speed: this.speed, rpm: this.rpm, redline: 8000, gear: this.gearLabel(), extra: `${kn.toFixed(0)} knots`, maxDial: 120 }; }
+    reset() { this.vel.set(0, 0, 0); }
+}
+
+void part;

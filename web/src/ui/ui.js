@@ -1,0 +1,767 @@
+// Menus and the heads-up display of SBS - Sandbox Simulator: title, settings, controls,
+// pause menu with the map, saved games, and in play the compass, minimap, directions,
+// money, wanted stars, notifications, messages, subtitles, speedometer.
+//
+// What other modules use (README, "The interface"):
+//   screens    ui.screens.push(id), ui.show(id), ui.push(id), ui.pop(), ui.hideAll(), ui.on(act, fn)
+//   building   ui.el(tag, cls, text), ui.button(label, fn, cls), ui.toggleButton(on, fn, label),
+//              ui.chip(label, value, cls), ui.addSettings(fn), ui.confirm(button, text, fn)
+//   in play    ui.message, ui.big, ui.hint, ui.mission / ui.objective, ui.toast, ui.subtitle,
+//              ui.saving, ui.fade, ui.mapCategory
+// Nothing here costs a frame: text is written only when it changes, canvases are drawn
+// only when what they show changes, and everything that moves is a CSS transform or
+// opacity.
+
+import { DEFAULTS, QUALITY, saveSettings } from '../core/settings.js';
+import { WEATHERS } from '../world/sky.js';
+import { Maps, CATS, ICONS } from './maps.js';
+import { fmtDist } from '../game/nav.js';
+
+const $ = (id) => document.getElementById(id);
+const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ESC[c]);
+const HEADINGS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const DEG = 0.2;                // rem of compass strip per degree
+const STRIP0 = -60;             // the heading at the left end of the strip
+
+export const TIPS = [
+    'Press M in the game for the map, and click it to set a waypoint.',
+    'The pink line on the minimap is the way to your waypoint; the gold one leads to an objective.',
+    'The game saves by itself. The pause menu has three more save slots, and can export a save to a file.',
+    'Hold Tab for the weapon wheel. The world slows down while it is open.',
+    'Break the line of sight to lose the police: the blue circle on the minimap is where they are looking.',
+    'A garage repairs and tunes your car. Whatever you buy there makes the car yours.',
+    'Postcards are worth $100 each, and $500 more for all five of a district.',
+    'The crosshair opens when you move or fire. Stand still and aim for the tightest shot.',
+    'Stop next to a patrol car with stars and you are busted. Keep moving.',
+    'N changes the zoom of the minimap. F1 shows the frame rate.',
+];
+
+export class UI {
+    constructor(settings, onSettingsChanged) {
+        this.settings = settings;
+        this.onSettingsChanged = onSettingsChanged;
+        this.screens = ['loading', 'title', 'pause', 'saves', 'settings', 'controls', 'garage', 'gunshop'];
+        this.stack = [];
+        this.handlers = {};
+        this.settingsHooks = [];
+        this.tab = 'Picture';
+        this.msgTimer = 0; this.bigTimer = 0; this.subTimer = 0; this.saveTimer = 0;
+        this.toasts = [];
+        this.hudEl = $('hud');
+        this.fpsEl = $('fps');
+        this.maps = new Maps(settings);
+        this.maps.fmt = (m) => fmtDist(m, !!this.settings.mph);
+        this.speedo = $('speedo').getContext('2d');
+        this.moneyShown = null; this.moneyTarget = 0; this.moneyText = '';
+        this.dmg = Array.from($('dmgdir').children).map((el) => ({ el, t: 0, a: 0 }));
+        this.e = { money: $('money'), stars: $('stars'), district: $('district'), clock: $('clock'), msg: $('msg'), big: $('bigmsg'), subs: $('subs'), hint: $('hint'), mission: $('mission'),
+            strip: $('compassstrip'), cwp: $('cwp'), cobj: $('cobj'), heading: $('heading'), nav: $('navline'), navicon: $('navicon'), navtext: $('navtext'), navdist: $('navdist'),
+            save: $('savemark'), toasts: $('toasts'), vehicle: $('vehicle'), vname: $('vname') };
+        for (const id of ['title', 'pause', 'saves', 'settings', 'controls', 'garage', 'gunshop']) {
+            $(id).addEventListener('click', (e) => {
+                const b = e.target.closest('button[data-act]');
+                if (!b) return;
+                const act = b.dataset.act;
+                if (this.handlers[act]) this.handlers[act](b);
+            });
+        }
+        this.on('back', () => this.pop());
+        this.on('defaults', () => {
+            Object.assign(this.settings, DEFAULTS);
+            this.buildSettings();
+            this.changed('all');
+        });
+        $('settingstabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) this.settingsTab(b.dataset.tab); });
+        this.buildSettings();
+        this.applyAnim();
+        this.lastDistrict = '';
+        this.bindMenuKeys();
+        this.drawCompassStrip();
+        window.addEventListener('resize', () => { this.sized = false; });
+        // tips on the loading screen
+        this.tipAt = Math.floor(Math.random() * TIPS.length);
+        this.tipTimer = setInterval(() => {
+            if ($('loading').classList.contains('hidden')) { clearInterval(this.tipTimer); return; }
+            this.tipAt = (this.tipAt + 1) % TIPS.length;
+            const el = $('loadtip');
+            el.textContent = `Tip: ${TIPS[this.tipAt]}`;
+            el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+        }, 4200);
+    }
+
+    on(act, fn) { this.handlers[act] = fn; }
+
+    // ------------------------------------------------------------ screens
+    show(id) {
+        for (const s of this.screens) { const el = $(s); if (el) el.classList.toggle('hidden', s !== id); }
+        this.current = id;
+        if (id) this.focusFirst();
+    }
+    hideAll() { this.maps.hideTip(); for (const s of this.screens) { const el = $(s); if (el) el.classList.add('hidden'); } this.current = null; if (document.activeElement && document.activeElement.blur && document.activeElement !== document.body) document.activeElement.blur(); }
+    push(id) { this.stack.push(this.current); this.show(id); }
+    pop() { const prev = this.stack.pop(); if (prev) this.show(prev); else this.hideAll(); if (prev === 'pause' && this.onPauseShown) this.onPauseShown(); }
+
+    progress(frac, text) {
+        $('loadbar').style.width = `${Math.round(frac * 100)}%`;
+        $('loadtext').textContent = text;
+    }
+
+    // ------------------------------------------------------------ small builders
+    // An element with a class and a text.
+    el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = text; return e; }
+    // A button in the shared look: cls 'btn', 'btn small', 'btn danger', 'primary' (in a .menu) ...
+    button(label, fn, cls = 'btn') { const b = this.el('button', cls, label); b.type = 'button'; if (fn) b.addEventListener('click', (e) => fn(b, e)); return b; }
+    // A switch. fn(on) is called when it is flipped.
+    toggleButton(on, fn, label = '') {
+        const b = this.el('button', 'toggle', label); b.type = 'button';
+        b.setAttribute('role', 'switch'); b.setAttribute('aria-pressed', String(!!on));
+        b.addEventListener('click', () => { const v = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(v)); if (fn) fn(v, b); });
+        return b;
+    }
+    // A small labelled value: <span class="chip">label <b>value</b></span>
+    chip(label, value, cls = '') { const c = this.el('span', `chip ${cls}`.trim()); c.innerHTML = `${esc(label)}${value !== undefined ? ` <b>${esc(value)}</b>` : ''}`; return c; }
+    // Ask before something that cannot be undone: the button turns into "text  Yes  No".
+    confirm(button, text, fn) {
+        const wrap = this.el('span', 'acts');
+        const q = this.el('span', 'note', text);
+        const yes = this.button('Yes', () => { wrap.replaceWith(button); fn(); }, 'btn small danger');
+        const no = this.button('No', () => { wrap.replaceWith(button); button.focus(); }, 'btn small');
+        wrap.appendChild(q); wrap.appendChild(yes); wrap.appendChild(no);
+        button.replaceWith(wrap);
+        no.focus();
+    }
+    // A kind of place for the big map's legend: ui.mapCategory('mission', { name, color, icon }).
+    mapCategory(key, def) { CATS[key] = { ...(CATS[key] || {}), ...def }; if (def.draw) ICONS[def.icon] = def.draw; }
+
+    // ------------------------------------------------------------ settings form
+    // fn({ section, row, select, range, toggle }) is called whenever the form is built:
+    // other modules add their own rows with it.
+    addSettings(fn) { this.settingsHooks.push(fn); this.buildSettings(); }
+
+    buildSettings() {
+        const s = this.settings;
+        const f = $('settingsform');
+        f.innerHTML = '';
+        const tabs = [];
+        let sec = 'Picture';
+        const tag = (el) => { el.dataset.sec = sec; return el; };
+        const section = (name) => { sec = name; if (!tabs.includes(name)) tabs.push(name); };
+        const row = (label, el, note) => {
+            const l = document.createElement('label'); l.textContent = label;
+            f.appendChild(tag(l)); f.appendChild(tag(el));
+            if (note) { const n = document.createElement('div'); n.className = 'note'; n.textContent = note; f.appendChild(tag(n)); }
+        };
+        const select = (key, options, labels) => {
+            const el = document.createElement('select');
+            options.forEach((o, i) => { const op = document.createElement('option'); op.value = String(o); op.textContent = labels ? labels[i] : String(o); el.appendChild(op); });
+            el.value = String(s[key]);
+            el.addEventListener('change', () => {
+                const v = el.value;
+                s[key] = typeof DEFAULTS[key] === 'number' ? Number(v) : typeof DEFAULTS[key] === 'boolean' ? v === 'true' : v;
+                if (key === 'quality') {
+                    const p = QUALITY[v];
+                    s.resScale = p.resScale; s.shadows = p.shadows; s.drawDistance = p.drawDistance;
+                    this.buildSettings();
+                }
+                this.changed(key);
+            });
+            return el;
+        };
+        const range = (key, min, max, step, fmt) => {
+            const wrap = document.createElement('div');
+            const el = document.createElement('input');
+            el.type = 'range'; el.min = min; el.max = max; el.step = step; el.value = s[key];
+            const val = document.createElement('span'); val.className = 'val';
+            const upd = () => { val.textContent = fmt(Number(el.value)); };
+            upd();
+            el.addEventListener('input', () => { s[key] = Number(el.value); upd(); this.changed(key); });
+            wrap.style.display = 'flex'; wrap.style.alignItems = 'center';
+            wrap.appendChild(el); wrap.appendChild(val);
+            return wrap;
+        };
+        const toggle = (key) => this.toggleButton(s[key] !== false, (v, b) => { s[key] = v; b.textContent = v ? 'On' : 'Off'; this.changed(key); }, s[key] !== false ? 'On' : 'Off');
+        const pct = (v) => `${Math.round(v * 100)}%`;
+
+        section('Picture');
+        row('Picture quality', select('quality', ['low', 'medium', 'high', 'ultra'], ['Low (weak integrated graphics)', 'Medium', 'High', 'Ultra']),
+            'Shadows, draw distance, resolution, cars, people and rain change at once. Texture detail, edge smoothing and the number of trees and street furniture built change after a restart.');
+        {
+            const wrap = document.createElement('div');
+            wrap.id = 'restartrow';
+            wrap.className = 'restartrow' + (this.restartNeeded ? '' : ' hidden');
+            const b = this.button('Restart now to apply all of it', () => { if (this.handlers.restart) this.handlers.restart(); }, 'btn');
+            const n = this.el('span', 'note', 'Your game is saved first and continues after the restart.');
+            wrap.appendChild(b); wrap.appendChild(n);
+            f.appendChild(tag(wrap));
+        }
+        if (this.extras) this.extras.deviceRows(f, row, select);
+        row('Resolution scale', range('resScale', 0.4, 1.0, 0.05, pct));
+        row('Automatic resolution', select('autoRes', [true, false], ['On: lower it to keep 45 fps', 'Off']));
+        row('Shadows', select('shadows', [true, false], ['On', 'Off']));
+        row('Draw distance', range('drawDistance', 500, 2400, 100, (v) => `${v} m`));
+        row('Traffic density', range('traffic', 0, 2, 0.1, pct));
+        row('People density', range('people', 0, 2, 0.1, pct));
+
+        section('Game');
+        row('Autosave', select('autosave', [0, 1, 2, 5, 10], ['Off', 'Every minute', 'Every 2 minutes', 'Every 5 minutes', 'Every 10 minutes']),
+            'The game also saves after a race or a shift, after buying something, on entering a shop and when the page closes; never in the air, in the water or during a chase\'s arrest.');
+        row('Weather', select('weather', ['auto', ...WEATHERS], ['Changes by itself', 'Clear', 'Cloudy', 'Rain', 'Storm', 'Fog']));
+        row('Length of a day', range('dayMinutes', 4, 48, 1, (v) => `${v} minutes`));
+        row('Speed and distance in', select('mph', [false, true], ['km/h, metres', 'mph, feet and miles']));
+        row('Chevrons on the road', toggle('navChevrons'), 'A line of arrows on the road ahead while a route is set and you are driving.');
+        row('Blood', select('blood', [true, false], ['On', 'Off']));
+
+        section('Sound');
+        row('Sound volume', range('volume', 0, 1, 0.05, pct));
+        row('Radio volume', range('music', 0, 1, 0.05, pct));
+        row('Hit sound', toggle('hitSound'), 'A short tick when a shot lands on a person, a vehicle or a target.');
+        if (this.soundRows) this.soundRows(f, row);
+
+        section('Controls');
+        row('Mouse sensitivity', range('sensitivity', 0.2, 3, 0.1, (v) => `${v.toFixed(1)}x`));
+        row('Invert mouse Y', select('invertY', [false, true], ['No', 'Yes']));
+        row('Crosshair', select('crossStyle', ['auto', 'cross', 'dot', 'circle'], ['By weapon: cross, ring for shotguns, dot for rifles', 'Cross', 'Dot', 'Circle']));
+        row('Crosshair colour', select('crossColor', ['white', 'aqua', 'gold', 'pink', 'green'], ['White', 'Aqua', 'Gold', 'Pink', 'Green']));
+        row('Crosshair size', range('crossSize', 0.7, 1.6, 0.1, pct));
+
+        section('Interface');
+        row('Interface animation', select('uiAnim', ['auto', true, false], ['As the system asks (reduce motion)', 'On', 'Off']),
+            'Menus that slide and fade, notifications, the pulse of the stars. Off also stops the beat of the low-health warning.');
+        for (const hook of this.settingsHooks) { try { hook({ section, row, select, range, toggle, form: f }); } catch (e) { console.error(e); } }
+
+        // the tabs
+        const tb = $('settingstabs');
+        tb.innerHTML = '';
+        for (const t of tabs) { const b = this.el('button', '', t); b.type = 'button'; b.dataset.tab = t; b.setAttribute('role', 'tab'); tb.appendChild(b); }
+        if (!tabs.includes(this.tab)) this.tab = tabs[0];
+        this.settingsTab(this.tab, true);
+    }
+    // Show one section of the settings.
+    settingsTab(name, quiet = false) {
+        this.tab = name;
+        for (const b of $('settingstabs').children) { const on = b.dataset.tab === name; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
+        for (const el of $('settingsform').children) {
+            const hide = el.dataset.sec !== name;
+            // (the restart row has its own reason to hide)
+            if (el.id === 'restartrow') el.classList.toggle('hidden', hide || !this.restartNeeded);
+            else el.classList.toggle('hidden', hide);
+        }
+        if (!quiet) { const f = $('settingsform'); f.style.animation = 'none'; void f.offsetWidth; f.style.animation = ''; }
+    }
+    setRestartNeeded(v) {
+        this.restartNeeded = !!v;
+        const el = $('restartrow');
+        if (el) el.classList.toggle('hidden', !v || el.dataset.sec !== this.tab);
+    }
+    changed(key) {
+        saveSettings(this.settings);
+        if (key === 'uiAnim' || key === 'all') this.applyAnim();
+        if (this.onSettingsChanged) this.onSettingsChanged(key);
+    }
+    // Interface animation: on, off, or as the system's "reduce motion" asks.
+    applyAnim() {
+        const v = this.settings.uiAnim;
+        const c = document.documentElement.classList;
+        c.toggle('noanim', v === false || v === 'false');
+        c.toggle('anim', v === true || v === 'true');
+    }
+
+    // ------------------------------------------------------------ keyboard and gamepad in the menus
+    sound(kind) {
+        const a = this.audio ? this.audio() : null;
+        if (!a || !a.ok) return;
+        if (kind === 'move') { if (a.tone) a.tone(1250, 0.035, 0.035, 'sine'); } else if (a.click) a.click();
+    }
+    root() { return this.current ? $(this.current) : null; }
+    focusables() {
+        const r = this.root();
+        if (!r) return [];
+        return Array.from(r.querySelectorAll('button, select, input[type=range], canvas[tabindex="0"]')).filter((el) => !el.disabled && el.offsetParent !== null);
+    }
+    focusFirst() {
+        const r = this.root();
+        if (!r) return;
+        const el = r.querySelector('.menu:not(.row) button:not(.hidden), .tabs button.on, button.primary:not(.hidden)') || this.focusables()[0];
+        if (el && el.offsetParent !== null) { try { el.focus({ preventScroll: true }); } catch (e) { /* not essential */ } }
+    }
+    // Move the focus to the nearest control in a direction (dx, dy are -1, 0 or 1).
+    moveFocus(dx, dy) {
+        const list = this.focusables();
+        if (!list.length) return;
+        const cur = document.activeElement;
+        const i = list.indexOf(cur);
+        if (i < 0) { list[0].focus(); this.sound('move'); return; }
+        const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+        let best = null, bs = 1e18;
+        for (const el of list) {
+            if (el === cur) continue;
+            const b = el.getBoundingClientRect();
+            const ex = Math.max(b.left, Math.min(ax, b.right)), ey = Math.max(b.top, Math.min(ay, b.bottom));
+            const along = dx ? (ex - ax) * dx : (ey - ay) * dy, across = dx ? Math.abs(ey - ay) : Math.abs(ex - ax);
+            const lead = dx ? (dx > 0 ? b.left - a.right : a.left - b.right) : (dy > 0 ? b.top - a.bottom : a.top - b.bottom);
+            if (lead < -2 || along <= 0) continue;
+            const score = along + across * 3;
+            if (score < bs) { bs = score; best = el; }
+        }
+        if (!best) best = list[(i + (dx + dy > 0 ? 1 : -1) + list.length) % list.length];
+        best.focus(); best.scrollIntoView({ block: 'nearest' });
+        this.sound('move');
+    }
+    // Left and right on a slider or a choice change it.
+    adjust(el, dir) {
+        if (el.tagName === 'INPUT' && el.type === 'range') {
+            const step = Number(el.step) || 1, v = Math.max(Number(el.min), Math.min(Number(el.max), Number(el.value) + dir * step));
+            if (v !== Number(el.value)) { el.value = String(Math.round(v / step) * step); el.dispatchEvent(new Event('input', { bubbles: true })); this.sound('move'); }
+            return true;
+        }
+        if (el.tagName === 'SELECT') {
+            const n = el.options.length, i = Math.max(0, Math.min(n - 1, el.selectedIndex + dir));
+            if (i !== el.selectedIndex) {
+                const label = el.closest('.form') ? el.previousElementSibling : null;
+                el.selectedIndex = i; el.dispatchEvent(new Event('change', { bubbles: true })); this.sound('move');
+                // (a choice can rebuild the form: the focus goes back to the same row)
+                if (!el.isConnected && label) { const l = Array.from($('settingsform').querySelectorAll('label')).find((x) => x.textContent === label.textContent); const again = l && l.nextElementSibling; if (again && again.focus) again.focus(); }
+            }
+            return true;
+        }
+        return false;
+    }
+    // LB / RB, or left and right on a tab: the next tab of the screen.
+    nextTab(dir) {
+        const r = this.root();
+        const bar = r && r.querySelector('.tabs, .shoptabs');
+        if (!bar) return false;
+        const tabs = Array.from(bar.querySelectorAll('button'));
+        const i = tabs.findIndex((b) => b.classList.contains('on'));
+        const t = tabs[(Math.max(0, i) + dir + tabs.length) % tabs.length];
+        if (!t) return false;
+        t.click();
+        const again = Array.from((this.root() || document).querySelectorAll('.tabs button, .shoptabs button')).find((b) => b.classList.contains('on'));
+        if (again) again.focus();
+        return true;
+    }
+    back() {
+        const r = this.root();
+        if (!r) return;
+        const b = r.querySelector('button[data-act="back"], button[data-act="resume"], button[data-act="leave"], button[data-act="leaveshop"]') || r.querySelector('.menu.row button');
+        if (b) b.click();
+    }
+    bindMenuKeys() {
+        window.addEventListener('keydown', (e) => {
+            if (!this.current || this.current === 'loading' || e.ctrlKey || e.metaKey || e.altKey) return;
+            const el = document.activeElement, onMap = el && el.id === 'bigmap';
+            const k = e.code;
+            const dir = k === 'ArrowLeft' ? [-1, 0] : k === 'ArrowRight' ? [1, 0] : k === 'ArrowUp' ? [0, -1] : k === 'ArrowDown' ? [0, 1] : null;
+            if (onMap && this.maps.state) {
+                if (dir) { this.maps.movePointer(dir[0], dir[1], 0.07); e.preventDefault(); return; }
+                if (k === 'Enter' || k === 'Space') { this.maps.pickAtPointer(); this.sound('click'); e.preventDefault(); return; }
+                if (k === 'Equal' || k === 'NumpadAdd') { this.maps.zoomAt(1.3); return; }
+                if (k === 'Minus' || k === 'NumpadSubtract') { this.maps.zoomAt(1 / 1.3); return; }
+            }
+            if (dir) {
+                e.preventDefault();
+                if (dir[0] && el && this.adjust(el, dir[0])) return;
+                if (dir[0] && el && el.closest && el.closest('.tabs, .shoptabs') && this.nextTab(dir[0])) return;
+                this.moveFocus(dir[0], dir[1]);
+            } else if (k === 'Tab') {
+                const list = this.focusables();
+                if (!list.length) return;
+                const i = list.indexOf(el);
+                list[(i + (e.shiftKey ? -1 : 1) + list.length) % list.length].focus();
+                this.sound('move');
+                e.preventDefault();
+            } else if (k === 'Space') {
+                // (the game stops Space from scrolling the page, which also stops it pressing a button)
+                if (el && el.tagName === 'BUTTON') { el.click(); e.preventDefault(); }
+            }
+        });
+        // a tick when the pointer comes onto a button
+        document.addEventListener('mouseover', (e) => {
+            const b = e.target.closest && e.target.closest('button');
+            if (b === this.hoverBtn) return;
+            this.hoverBtn = b;
+            if (b && this.current) this.sound('move');
+        });
+    }
+    // The gamepad in the menus, once a frame while a screen is open. D-pad or left stick
+    // moves, A chooses, B goes back, LB and RB change tabs; on the map the left stick
+    // moves a pointer, A sets the waypoint, LT and RT zoom.
+    padMenu(gp, dt) {
+        if (!gp || !this.current || this.current === 'loading') { this.padPrev = null; return; }
+        const bt = (i) => { const b = gp.buttons[i]; return b ? (typeof b === 'object' ? b.pressed || b.value > 0.5 : b > 0.5) : false; };
+        const ax = (i) => { const v = gp.axes[i] || 0; return Math.abs(v) < 0.35 ? 0 : v; };
+        // (the first look at the pad after a screen opens only notes what is held, so a
+        // button still down from the game chooses nothing)
+        if (!this.padPrev) { this.padPrev = { held: 0, dir: '', b: [] }; for (let i = 0; i < gp.buttons.length; i++) this.padPrev.b[i] = bt(i); return; }
+        const P = this.padPrev;
+        const el = document.activeElement, onMap = el && el.id === 'bigmap' && this.maps.state;
+        const edge = (i) => { const now = bt(i), was = !!P.b[i]; P.b[i] = now; return now && !was; };
+        const lx = ax(0), ly = ax(1);
+        if (onMap) {
+            if (lx || ly) this.maps.movePointer(lx, ly, dt || 0.016);
+            const z = (bt(7) ? 1 : 0) - (bt(6) ? 1 : 0);
+            if (z) this.maps.zoomAt(1 + z * 1.2 * (dt || 0.016));
+            if (edge(0)) { this.maps.pickAtPointer(); this.sound('click'); }
+        } else if (edge(0)) { if (el && el.click && el !== document.body) el.click(); }
+        if (edge(1)) this.back();
+        if (edge(4)) this.nextTab(-1);
+        if (edge(5)) this.nextTab(1);
+        // directions, with a repeat while held
+        let dx = bt(15) ? 1 : bt(14) ? -1 : 0, dy = bt(13) ? 1 : bt(12) ? -1 : 0;
+        if (!onMap && !dx && !dy) { dx = lx > 0.5 ? 1 : lx < -0.5 ? -1 : 0; dy = ly > 0.5 ? 1 : ly < -0.5 ? -1 : 0; if (dx && dy) { if (Math.abs(lx) > Math.abs(ly)) dy = 0; else dx = 0; } }
+        const d = dx || dy ? `${dx},${dy}` : '';
+        if (d !== P.dir) { P.dir = d; P.held = 0; if (d) this.padMove(dx, dy); }
+        else if (d) { P.held += dt || 0.016; if (P.held > 0.38) { P.held -= 0.11; this.padMove(dx, dy); } }
+    }
+    padMove(dx, dy) {
+        const el = document.activeElement;
+        if (dx && el && this.adjust(el, dx)) return;
+        this.moveFocus(dx, dy);
+    }
+
+    // ------------------------------------------------------------ messages
+    message(text, secs = 3) { const el = this.e.msg; el.textContent = text; el.style.opacity = 1; this.msgTimer = secs; }
+    big(text, secs = 2.5) {
+        const el = this.e.big; el.textContent = text; el.style.opacity = 1; this.bigTimer = secs;
+        el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    }
+    // A prompt at the bottom of the screen. "E: start" shows the key as a key cap.
+    hint(text) {
+        const el = this.e.hint; text = text || '';
+        if (this.hintText === text) return;
+        this.hintText = text;
+        const m = /^([A-Z0-9]{1,5}): (.*)$/s.exec(text);
+        if (m) el.innerHTML = `<kbd>${esc(m[1])}</kbd>: ${esc(m[2])}`; else el.textContent = text;
+    }
+    // The panel of a running mission or activity (HTML), or null to remove it.
+    mission(text) {
+        const el = this.e.mission;
+        if (!text) { if (this.missionText) { this.missionText = ''; el.classList.add('hidden'); } return; }
+        if (this.missionText === text) return;
+        if (!this.missionText) el.classList.remove('hidden');
+        this.missionText = text;
+        el.innerHTML = text;
+    }
+    objective(text) { this.mission(text ? esc(text) : null); }
+    // A line of speech at the bottom: ui.subtitle('We go at dawn.', 4, 'Marta').
+    subtitle(text, secs = 4, who = '') {
+        const el = this.e.subs;
+        if (!text) { el.classList.remove('show'); this.subTimer = 0; return; }
+        el.innerHTML = `${who ? `<b>${esc(who)}</b>` : ''}${esc(text)}`;
+        el.classList.add('show');
+        this.subTimer = secs;
+    }
+    // A notification that slides in on the right and stacks under the others.
+    //   kind: 'info', 'good', 'bad', 'money', 'wanted', 'mission', 'save', 'nav'
+    //   icon: 'pin', 'flag', 'save', 'cash', 'star', 'info', 'warn', 'check'
+    //   key:  a notification with the same key replaces the one on screen
+    // Text between * is set in gold: 'Paid *$200*'.
+    toast(text, opts = {}) {
+        const kind = opts.kind || 'info', secs = opts.secs || 3.5;
+        const icon = opts.icon || { good: 'check', bad: 'warn', money: 'cash', wanted: 'star', mission: 'flag', save: 'save', nav: 'pin' }[kind] || 'info';
+        const html = `<i class="ico-${icon}"></i><span>${esc(text).replace(/\*([^*]+)\*/g, '<b>$1</b>')}</span>`;
+        let t = opts.key ? this.toasts.find((x) => x.key === opts.key && !x.out) : null;
+        if (t) { t.el.className = `toast ${kind}`; t.el.innerHTML = html; t.t = secs; return t; }
+        const el = this.el('div', `toast ${kind}`);
+        el.innerHTML = html;
+        this.e.toasts.appendChild(el);
+        t = { el, t: secs, key: opts.key || null, out: false };
+        this.toasts.push(t);
+        // five at most: the oldest goes
+        const live = this.toasts.filter((x) => !x.out);
+        if (live.length > 5) live[0].t = 0;
+        return t;
+    }
+    // The saving mark: ui.saving(true) after a save that worked, ui.saving(false, why) after one that did not.
+    saving(ok, why = '') {
+        const el = this.e.save;
+        el.classList.remove('hidden');
+        el.classList.toggle('bad', !ok);
+        el.lastElementChild.textContent = ok ? 'Saving' : 'Not saved';
+        this.saveTimer = ok ? 1.3 : 4;
+        if (!ok) this.toast(why || 'The game could not be saved in this browser', { kind: 'bad', key: 'savefail', secs: 7 });
+    }
+    showHud(v) { this.hudEl.classList.toggle('hidden', !v); if (v) this.maps.miniKey = ''; }
+    // A line in the pause menu (the HUD's messages are hidden while paused).
+    pauseNote(text, bad = false) {
+        const el = $('pausenote');
+        el.textContent = text || '';
+        el.classList.toggle('bad', !!bad);
+        this.pauseNoteTimer = text ? (bad ? 9 : 4) : 0;
+    }
+    // Fade the picture to night and back (a car that went into the sea is put back).
+    fade(on) { $('fade').style.opacity = on ? 1 : 0; }
+
+    tick(dt) {
+        const d = dt || 0.016;
+        if (this.msgTimer > 0) { this.msgTimer -= dt; if (this.msgTimer <= 0) this.e.msg.style.opacity = 0; }
+        if (this.bigTimer > 0) { this.bigTimer -= dt; if (this.bigTimer <= 0) this.e.big.style.opacity = 0; }
+        if (this.subTimer > 0) { this.subTimer -= dt; if (this.subTimer <= 0) this.e.subs.classList.remove('show'); }
+        if (this.pauseNoteTimer > 0) { this.pauseNoteTimer -= d; if (this.pauseNoteTimer <= 0) $('pausenote').textContent = ''; }
+        if (this.saveTimer > 0) { this.saveTimer -= d; if (this.saveTimer <= 0) this.e.save.classList.add('hidden'); }
+        if (this.toasts.length) {
+            for (let i = this.toasts.length - 1; i >= 0; i--) {
+                const t = this.toasts[i];
+                t.t -= d;
+                if (!t.out && t.t <= 0) { t.out = true; t.el.classList.add('out'); t.t = 0.32; }
+                else if (t.out && t.t <= 0) { t.el.remove(); this.toasts.splice(i, 1); }
+            }
+        }
+        // money counts up (or down) to what it is
+        if (this.moneyShown !== null && this.moneyShown !== this.moneyTarget) {
+            const diff = this.moneyTarget - this.moneyShown;
+            const step = Math.max(1, Math.abs(diff) * Math.min(1, d * 7));
+            this.moneyShown = Math.abs(diff) <= step ? this.moneyTarget : this.moneyShown + Math.sign(diff) * step;
+            this.writeMoney();
+        }
+        if (this.moneyFx > 0) { this.moneyFx -= d; if (this.moneyFx <= 0) this.e.money.className = ''; }
+        // where the shots came from: the arcs fade
+        for (const g of this.dmg) if (g.t > 0) { g.t -= d; if (g.t <= 0) g.el.style.opacity = '0'; }
+    }
+
+    // ------------------------------------------------------------ the HUD's values
+    // The area, and the street when there is one: "12th Street · Downtown Core".
+    setDistrict(name, street = '') {
+        const t = street ? `${street} · ${name}` : name;
+        if (t !== this.lastDistrict) { this.lastDistrict = t; this.e.district.textContent = t; }
+    }
+    setClock(hour, weather) {
+        const h = Math.floor(hour), m = Math.floor((hour - h) * 60);
+        const key = h * 60 + m;
+        if (key === this.clockKey && weather === this.clockWeather) return;
+        this.clockKey = key; this.clockWeather = weather;
+        this.e.clock.textContent = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}  ${weather}`;
+    }
+    writeMoney() {
+        const v = Math.round(this.moneyShown);
+        if (v === this.moneyInt) return;
+        this.moneyInt = v;
+        this.e.money.textContent = `${v < 0 ? '-' : ''}$${Math.abs(v).toLocaleString('en-US')}`;
+    }
+    // The money on the HUD counts to the new value, and a notification says what was
+    // gained or lost. ui.setMoney(v, true) sets it without either (a game just loaded).
+    setMoney(v, quiet = false) {
+        v = Math.round(v);
+        if (this.moneyShown === null || quiet) { this.moneyShown = v; this.moneyTarget = v; this.moneySum = 0; this.writeMoney(); return; }
+        if (v === this.moneyTarget) return;
+        const diff = v - this.moneyTarget;
+        this.moneyTarget = v;
+        const el = this.e.money;
+        // (two names for the same animation, taken in turn: it starts again without the page being laid out)
+        this.moneyFlip = !this.moneyFlip;
+        el.className = `${diff > 0 ? 'up' : 'down'} ${this.moneyFlip ? 'a' : 'b'}`;
+        this.moneyFx = 0.9;
+        // gains and losses within a few seconds add up in one notification
+        const live = this.toasts.find((x) => x.key === 'money' && !x.out);
+        this.moneySum = (live ? this.moneySum || 0 : 0) + diff;
+        const s = this.moneySum;
+        this.toast(`${s >= 0 ? '+' : '-'}$${Math.abs(s).toLocaleString('en-US')}`, { kind: s >= 0 ? 'money' : 'bad', icon: 'cash', key: 'money', secs: 3 });
+    }
+    // n stars; blink: the police have lost sight. A star that is new pops.
+    setStars(n, blink) {
+        const el = this.e.stars;
+        if (this.starN === n && this.starBlink === blink) return;
+        const was = this.starN || 0;
+        this.starBlink = blink;
+        if (n !== this.starN) {
+            this.starN = n;
+            let h = '';
+            for (let i = 0; i < 5; i++) h += `<span class="${i < n ? (i >= was ? 'on new' : 'on') : 'off'}">&#9733;</span>`;
+            el.innerHTML = n > 0 ? h : '';
+            if (n > was) this.toast(`Wanted: ${'★'.repeat(n)}`, { kind: 'wanted', key: 'wanted', secs: 3 });
+            else if (n === 0 && was > 0) this.toast('The police have lost you', { kind: 'good', key: 'wanted', secs: 3.5 });
+        }
+        el.classList.toggle('blink', !!blink);
+    }
+    setCards(n, total) { if (n === this.cardsN) return; this.cardsN = n; $('cards').textContent = `Postcards ${n}/${total}`; }
+    setRadio(name) { const el = $('radio'); if (el.textContent !== name) el.textContent = name; }
+    setFps(text) { this.fpsEl.textContent = text; }
+    toggleFps(v) { this.fpsEl.classList.toggle('hidden', !v); }
+
+    // The compass strip at the top: the heading (radians, 0 north, clockwise) and the
+    // bearings of the waypoint and of the objective (radians, or null).
+    setCompass(heading, wp, obj) {
+        let deg = heading * 57.29578; deg -= Math.floor(deg / 360) * 360;
+        const q = Math.round(deg * 4);
+        if (q !== this.compassQ) {
+            this.compassQ = q;
+            this.e.strip.style.transform = `translateX(${(13 - (deg - STRIP0) * DEG).toFixed(3)}rem)`;
+            const h = HEADINGS[Math.round(deg / 45) % 8];
+            if (h !== this.headingText) { this.headingText = h; this.e.heading.textContent = h; }
+        }
+        this.tick1(this.e.cwp, wp, deg, 0);
+        this.tick1(this.e.cobj, obj, deg, 1);
+    }
+    tick1(el, bearing, deg, i) {
+        const K = this.tickKey || (this.tickKey = [-1e9, -1e9]);
+        if (bearing === null || bearing === undefined) { if (K[i] !== -1e9) { K[i] = -1e9; el.classList.add('hidden'); } return; }
+        let d = bearing * 57.29578 - deg; d -= Math.round(d / 360) * 360;
+        d = Math.max(-58, Math.min(58, d));
+        const q = Math.round(d * 4);
+        if (q === K[i]) return;
+        if (K[i] === -1e9) el.classList.remove('hidden');
+        K[i] = q;
+        el.style.transform = `translateX(${(d * DEG).toFixed(3)}rem) rotate(-45deg)`;
+    }
+    // The strip is drawn once (and again when the window's size changes): 480 degrees.
+    drawCompassStrip() {
+        const cv = this.e.strip, dpr = Math.min(2, window.devicePixelRatio || 1);
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        this.rem = rem;          // CSS pixels to a rem (the crosshair's gap is worked out in pixels)
+        const W = Math.min(4096, Math.round(96 * rem * dpr)), H = Math.round(2.3 * rem * dpr);
+        if (cv.width === W && cv.height === H && this.stripDrawn) return;
+        cv.width = W; cv.height = H; this.stripDrawn = true;
+        const ctx = cv.getContext('2d'), px = W / 480;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        for (let d = 0; d <= 480; d += 5) {
+            const a = ((d + STRIP0) % 360 + 360) % 360, x = d * px;
+            const major = a % 45 === 0, mid = a % 15 === 0;
+            ctx.fillStyle = major ? '#ffc23a' : 'rgba(255,246,238,0.75)';
+            const h = major ? H * 0.3 : mid ? H * 0.22 : H * 0.12;
+            ctx.fillRect(x - (major ? 1.2 : 0.7) * dpr, H - h, (major ? 2.4 : 1.4) * dpr, h);
+            if (major) {
+                ctx.font = `800 ${Math.round(H * (a % 90 === 0 ? 0.46 : 0.34))}px sans-serif`;
+                ctx.fillStyle = a === 0 ? '#ff4fa3' : '#fff6ee';
+                ctx.fillText(HEADINGS[a / 45], x, H * 0.36);
+            } else if (mid) {
+                ctx.font = `600 ${Math.round(H * 0.26)}px sans-serif`;
+                ctx.fillStyle = 'rgba(255,246,238,0.6)';
+                ctx.fillText(String(a), x, H * 0.38);
+            }
+        }
+    }
+    // The directions over the minimap: game.nav, or null.
+    setNav(nav) {
+        const el = this.e.nav;
+        const t = nav && nav.target;
+        if (!t && nav && nav.arrivedUntil > performance.now()) {
+            // just arrived: "Arrived" and the place's name for a few seconds
+            if (!this.navOn) { this.navOn = true; el.classList.remove('hidden'); }
+            if (this.navText !== 'Arrived') { this.navText = 'Arrived'; this.e.navtext.textContent = 'Arrived'; }
+            if (this.navIcon !== 'flag') { this.navIcon = 'flag'; this.e.navicon.className = 'navicon flag'; }
+            const lab = nav.arrivedLabel || '';
+            if (this.navDq !== lab) { this.navDq = lab; this.e.navdist.textContent = lab; }
+            return;
+        }
+        if (!t) { if (this.navOn) { this.navOn = false; el.classList.add('hidden'); } return; }
+        if (!this.navOn) { this.navOn = true; el.classList.remove('hidden'); this.navKey = ''; }
+        const turn = nav.turn, text = turn.text || t.label, icon = turn.text ? turn.icon : 'flag';
+        const d = nav.distance, dq = d < 1000 ? Math.round(d / 10) : 1000 + Math.round(d / 100);
+        if (text !== this.navText) { this.navText = text; this.e.navtext.textContent = text; }
+        if (icon !== this.navIcon) { this.navIcon = icon; this.e.navicon.className = `navicon ${icon}`; }
+        if (dq !== this.navDq) { this.navDq = dq; this.e.navdist.textContent = fmtDist(d, !!this.settings.mph); }
+        if (t.objective !== this.navObj) { this.navObj = t.objective; el.classList.toggle('obj', !!t.objective); }
+    }
+    // Hit from a direction: angle in radians round the player, 0 ahead, clockwise.
+    damageFrom(angle) {
+        let g = this.dmg[0];
+        for (const x of this.dmg) if (x.t < g.t) g = x;
+        g.t = 1.1; g.a = angle;
+        g.el.style.transform = `rotate(${angle.toFixed(3)}rad)`;
+        g.el.style.opacity = '1';
+    }
+
+    // The canvases of the HUD follow the size they are shown at. Once after the window
+    // changes size, never on an ordinary frame.
+    resizeHud() {
+        if (this.sized) return;
+        this.sized = true;
+        this.maps.resize();
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const cv = this.speedo.canvas, css = cv.clientWidth || 208;
+        const px = Math.max(160, Math.min(520, Math.round(css * dpr)));
+        if (cv.width !== px) { cv.width = px; cv.height = px; }
+        this.face = null; this.speedoKey = -1;
+        this.stripDrawn = false; this.drawCompassStrip();
+        const ch = document.getElementById('crosshair'), cpx = Math.max(200, Math.min(640, Math.round(12.5 * this.rem * dpr)));
+        if (ch.width !== cpx) { ch.width = cpx; ch.height = cpx; }
+        this.compassQ = -1;
+    }
+
+    // ------------------------------------------------------------ speedometer
+    // The dial's face (ring, ticks, numbers) is drawn once into a picture; a frame
+    // draws that picture, two arcs and three numbers, and only when one of them changed.
+    drawSpeedo(v) {
+        const E = this.e;
+        if (!v) { if (this.speedoOn !== false) { this.speedoOn = false; E.vehicle.style.display = 'none'; } return; }
+        if (this.speedoOn !== true) { this.speedoOn = true; E.vehicle.style.display = ''; this.speedoKey = -1; this.sized = false; }
+        this.resizeHud();
+        if (v.name !== this.vnameText) { this.vnameText = v.name; E.vname.textContent = v.name; }
+        const mph = this.settings.mph;
+        const speed = Math.abs(v.speed) * (mph ? 2.23694 : 3.6);
+        const maxS = v.maxDial || (mph ? 200 : 320);
+        const unit = v.unit || (mph ? 'MPH' : 'KM/H');
+        const rf = v.rpm !== undefined ? Math.min(1, v.rpm / v.redline) : -1;
+        const dmg = v.damage !== undefined && v.damage > 0.02 ? Math.min(1, v.damage) : 0;
+        // (numbers, not strings: nothing is allocated on a frame where nothing changed)
+        const key = Math.round(speed * 2) + Math.round((rf + 1) * 120) * 4096 + Math.round(dmg * 40) * 2097152;
+        if (key === this.speedoKey && v.gear === this.gearText && v.extra === this.extraText && maxS === this.faceMax) return;
+        this.speedoKey = key; this.gearText = v.gear; this.extraText = v.extra;
+        const ctx = this.speedo, S = ctx.canvas.width, u = S / 220;
+        if (!this.face || this.faceMax !== maxS || this.faceUnit !== unit || this.face.width !== S) this.drawFace(S, maxS, unit);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, S, S);
+        ctx.drawImage(this.face, 0, 0);
+        ctx.setTransform(u, 0, 0, u, 0, 0);
+        const cx = 110, cy = 116, R = 92;
+        const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
+        ctx.lineCap = 'round';
+        if (rf >= 0) {
+            ctx.beginPath(); ctx.arc(cx, cy, R - 17, a0, a0 + (a1 - a0) * rf);
+            ctx.strokeStyle = rf > 0.9 ? '#ff5a5a' : '#5ee9e2'; ctx.lineWidth = 5; ctx.stroke();
+        }
+        const sf = Math.min(1, speed / maxS);
+        if (sf > 0.002) { ctx.beginPath(); ctx.arc(cx, cy, R, a0, a0 + (a1 - a0) * sf); ctx.strokeStyle = this.speedGrad; ctx.lineWidth = 10; ctx.stroke(); }
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#fff6ee'; ctx.font = '900 42px sans-serif';
+        ctx.fillText(String(Math.round(speed)), cx, cy - 4);
+        if (v.gear !== undefined) {
+            ctx.beginPath(); ctx.arc(cx, cy + 50, 15, 0, 7); ctx.fillStyle = 'rgba(11,10,42,0.85)'; ctx.fill();
+            ctx.lineWidth = 2; ctx.strokeStyle = '#ffc23a'; ctx.stroke();
+            ctx.font = '900 18px sans-serif'; ctx.fillStyle = '#ffc23a';
+            ctx.fillText(v.gear, cx, cy + 51);
+        }
+        if (v.extra) { ctx.font = '700 12px sans-serif'; ctx.fillStyle = '#fff6ee'; ctx.fillText(v.extra, cx, cy + 76); }
+        if (dmg > 0) {
+            ctx.fillStyle = 'rgba(255,246,238,0.22)'; ctx.fillRect(cx - 40, cy + 86, 80, 5);
+            ctx.fillStyle = dmg > 0.7 ? '#ff5a5a' : '#ffc23a'; ctx.fillRect(cx - 40, cy + 86, 80 * dmg, 5);
+        }
+    }
+    drawFace(S, maxS, unit) {
+        const c = this.face && this.face.width === S ? this.face : document.createElement('canvas');
+        c.width = S; c.height = S;
+        const ctx = c.getContext('2d'), u = S / 220;
+        ctx.setTransform(u, 0, 0, u, 0, 0);
+        const cx = 110, cy = 116, R = 92, a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
+        // a dark disc behind the gauge, so it reads over zebra stripes and tail lights
+        const bg = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, R + 14);
+        bg.addColorStop(0, 'rgba(11,10,42,0.82)'); bg.addColorStop(0.85, 'rgba(27,21,82,0.66)'); bg.addColorStop(1, 'rgba(27,21,82,0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath(); ctx.arc(cx, cy, R + 14, 0, Math.PI * 2); ctx.fill();
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(cx, cy, R, a0, a1); ctx.strokeStyle = 'rgba(255,246,238,0.14)'; ctx.lineWidth = 12; ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, cy, R - 17, a0, a1); ctx.strokeStyle = 'rgba(255,246,238,0.1)'; ctx.lineWidth = 5; ctx.stroke();
+        ctx.fillStyle = 'rgba(255,246,238,0.9)'; ctx.font = '700 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const step = maxS > 800 ? 200 : maxS > 250 ? 40 : 20;
+        for (let s = 0; s <= maxS; s += step) {
+            const a = a0 + (a1 - a0) * (s / maxS);
+            ctx.fillText(String(s), cx + Math.cos(a) * (R - 34), cy + Math.sin(a) * (R - 34));
+        }
+        ctx.font = '800 11px sans-serif'; ctx.fillStyle = '#5ee9e2';
+        ctx.fillText(unit, cx, cy + 24);
+        // the colours of the speed arc: aqua, gold, orange, pink round the dial
+        const g = ctx.createConicGradient ? ctx.createConicGradient(a0 - 0.2, cx, cy) : null;
+        if (g) { g.addColorStop(0, '#5ee9e2'); g.addColorStop(0.3, '#ffc23a'); g.addColorStop(0.55, '#ff8a3c'); g.addColorStop(0.8, '#ff3d9a'); g.addColorStop(1, '#ff3d9a'); }
+        this.speedGrad = g || '#ff8a3c';
+        this.face = c; this.faceMax = maxS; this.faceUnit = unit;
+    }
+
+    // ------------------------------------------------------------ maps (ui/maps.js)
+    buildMap(plan, content) { this.maps.buildMap(plan, content); this.mapCanvas = this.maps.mapCanvas; this.mapScale = this.maps.mapScale; this.plan = plan; }
+    toMap(x, z) { return this.maps.toMap(x, z); }
+    drawMinimap(px, pz, heading, blips, zoom, policeCircle, nav, blipVersion) { this.resizeHud(); this.maps.drawMinimap(px, pz, heading, blips, zoom, policeCircle, nav && nav.path ? nav : null, blipVersion); }
+    drawBigMap(px, pz, heading, blips, nav) { this.maps.drawBigMap(px, pz, heading, blips, nav); }
+}
+
+export { CATS, ICONS, fmtDist };

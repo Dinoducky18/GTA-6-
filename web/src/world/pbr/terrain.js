@@ -1,0 +1,172 @@
+// The natural ground from photographic materials: lawn, dry grass, forest floor, sand,
+// gravel, dirt, rock on the slopes, and the concrete and paving of yards and plazas.
+// Three small maps of the island say how much of each lies where. They are painted
+// here by rules, from what is there and not from where it is:
+//   - by the zone class (industrial ground is dirt and gravel, lawns in town),
+//   - by what grows nearby (forest floor under conifers, sand and dry earth among
+//     palms and cactus), by height (beaches at the water line, scree high up),
+//   - and by the surface type of every lot (plaza, cobble, concrete, dirt, path...).
+// The colour map world/terrain.js paints stays in use as a slow tint (lush and dry
+// patches, the shade under trees).
+
+import * as THREE from 'three';
+import { WORLD } from '../plan.js';
+import { fbm2, smoothstep } from '../../core/rng.js';
+import { pbrInject, surfUniforms, surfDefines } from './inject.js';
+import { ZONE } from './zones.js';
+import { noteTexture } from '../../assets/textures.js';
+
+// weights per channel: A = dry grass, forest floor, sand; B = gravel, dirt, desert;
+// C = concrete, plaza paving, cobbles. What is left over is lawn.
+const LOT = {
+    plaza: [null, null, [0, 255, 0]], cobble: [null, null, [0, 0, 255]], concrete: [null, null, [255, 0, 0]], apron: [null, null, [255, 0, 0]],
+    dirt: [null, [0, 255, 0], null], desert: [null, [0, 0, 255], null], path: [null, [255, 0, 0], null],
+    forest: [[0, 255, 0], null, null], sand: [[0, 0, 255], null, null], grass: [null, null, null], park: [null, null, null],
+};
+
+export function paintSplat(plan, content, zones, size = 2048) {
+    const W = size, H = Math.round(W * (WORLD.z1 - WORLD.z0) / (WORLD.x1 - WORLD.x0));
+    // the slow natural layout at a quarter of the size, then scaled up smoothly
+    const w = W >> 2, h = H >> 2;
+    const small = [0, 1, 2].map(() => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
+    const sctx = small.map((c) => c.getContext('2d'));
+    const imgs = sctx.map((x) => x.createImageData(w, h));
+    const sx = (WORLD.x1 - WORLD.x0) / w, sz = (WORLD.z1 - WORLD.z0) / h;
+    for (let j = 0; j < h; j++) {
+        const z = WORLD.z0 + (j + 0.5) * sz;
+        for (let i = 0; i < w; i++) {
+            const x = WORLD.x0 + (i + 0.5) * sx;
+            const ht = plan.heightRaw(x, z), zc = zones.classAt(x, z);
+            const [pine, dryVeg, broad] = zones.vegAt(x, z);
+            const n = fbm2(x / 60, z / 60, 3, 5), n2 = fbm2(x / 23, z / 23, 2, 9);
+            let dry = 0, forest = 0, sand = 0, gravel = 0, dirt = 0, desert = 0;
+            if (zc === ZONE.INDUSTRIAL) { dirt = 0.55 + 0.4 * smoothstep(-0.2, 0.3, n); gravel = 1 - dirt; }
+            else if (zc === ZONE.CENTRE) dry = smoothstep(0.25, 0.5, n) * 0.4;
+            else if (zc === ZONE.OLD) dry = smoothstep(0.15, 0.5, n) * 0.6;
+            else if (zc === ZONE.RESIDENTIAL) dry = smoothstep(0.2, 0.45, n) * 0.8;
+            else dry = 0.35 + 0.5 * smoothstep(-0.1, 0.4, n);
+            // what grows here says what the soil is
+            const fk = Math.min(1, pine * 2.2) * (1 - smoothstep(0.3, 0.55, n2) * 0.6);
+            if (fk > 0) { forest = fk; dry *= 1 - fk; dirt *= 1 - fk; gravel *= 1 - fk; }
+            const dk = Math.min(1, dryVeg * 2.5);
+            if (dk > 0 && zc !== ZONE.INDUSTRIAL) { desert = dk * (1 - forest) * (0.6 + 0.4 * smoothstep(-0.3, 0.2, n2)); sand = Math.max(sand, dk * (1 - forest) - desert); dry *= 1 - dk; }
+            if (broad > 0.25 && zc === ZONE.OPEN) dry *= 1 - Math.min(1, broad) * 0.7;
+            // beaches and the sea bed (quays stay as they are)
+            if (ht < 3.6 && zc !== ZONE.INDUSTRIAL) {
+                const t = smoothstep(3.6, 2.2, ht);
+                dry *= 1 - t; forest *= 1 - t; gravel *= 1 - t; dirt *= 1 - t; desert *= 1 - t; sand = Math.max(sand, t);
+            }
+            if (ht < 0.3) { const t = smoothstep(0.3, -1, ht); dry *= 1 - t; forest *= 1 - t; dirt *= 1 - t; desert *= 1 - t; sand = Math.max(sand, t * (1 - gravel)); }
+            // high ground: scree
+            if (ht > 80) { const t = smoothstep(80, 150, ht); forest *= 1 - t; dry *= 1 - t; gravel = Math.max(gravel, t); }
+            const k = (j * w + i) * 4;
+            imgs[0].data[k] = dry * 255; imgs[0].data[k + 1] = forest * 255; imgs[0].data[k + 2] = sand * 255; imgs[0].data[k + 3] = 255;
+            imgs[1].data[k] = gravel * 255; imgs[1].data[k + 1] = dirt * 255; imgs[1].data[k + 2] = desert * 255; imgs[1].data[k + 3] = 255;
+            imgs[2].data[k + 3] = 255;
+        }
+    }
+    const out = [];
+    const toPx = (x, z) => [(x - WORLD.x0) / (WORLD.x1 - WORLD.x0) * W, (z - WORLD.z0) / (WORLD.z1 - WORLD.z0) * H];
+    for (let m = 0; m < 3; m++) {
+        sctx[m].putImageData(imgs[m], 0, 0);
+        const c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(small[m], 0, 0, W, H);
+        for (const gr of content.ground) {
+            const lot = LOT[gr.type];
+            if (!lot) continue;
+            const col = lot[m] || [0, 0, 0];
+            const [x0, y0] = toPx(gr.x0, gr.z0), [x1, y1] = toPx(gr.x1, gr.z1);
+            ctx.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
+            if (gr.type === 'park') { ctx.beginPath(); ctx.ellipse((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, 0, 0, 7); ctx.fill(); }
+            else ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.flipY = false;
+        tex.colorSpace = THREE.NoColorSpace;
+        tex.generateMipmaps = false;
+        tex.minFilter = tex.magFilter = THREE.LinearFilter;
+        tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+        noteTexture(W, H, 1, false);
+        out.push(tex);
+    }
+    return out;
+}
+
+export function pbrTerrainMaterial(P, albedo, splat) {
+    const L = P.surf.L;
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0 });
+    mat.userData.uWet = { value: 0 };
+    return pbrInject(mat, {
+        key: 'terrain',
+        defines: { ...surfDefines(P), L_GRASS: L.grass, L_FOREST: L.forest, L_SAND: L.sand, L_GRAVEL: L.gravel, L_DIRT: L.dirt, L_ROCK: L.rock, L_CONC: L.concreteFloor, L_PAVE: L.plazaStone, L_COBBLE: L.cobble, L_LEAVES: L.forestLeaves, L_DRY: L.dryGrass, L_DESERT: L.desert },
+        uniforms: {
+            ...surfUniforms(P), uAlbedo: { value: albedo },
+            uSplatA: { value: splat[0] }, uSplatB: { value: splat[1] }, uSplatC: { value: splat[2] },
+            uWet: mat.userData.uWet,
+            uWorld: { value: new THREE.Vector4(WORLD.x0, WORLD.z0, WORLD.x1 - WORLD.x0, WORLD.z1 - WORLD.z0) },
+        },
+        fragDecl: /* glsl */`
+            uniform sampler2D uAlbedo; uniform sampler2D uSplatA; uniform sampler2D uSplatB; uniform sampler2D uSplatC;
+            uniform float uWet; uniform vec4 uWorld;
+            vec3 tC; vec3 tN; float tR; float tA; float tSum;
+            void tAdd(int layer, float w, vec3 tint, vec2 p, vec2 dx, vec2 dy) {
+                if (w < 0.02) return;
+                float t = uSI[layer].x;
+                Surf s = surf(layer, p / t, dx / t, dy / t);
+                tC += s.c * tint * w; tN += s.n * w; tR += s.r * w; tA += s.ao * w; tSum += w;
+            }`,
+        fragCode: /* glsl */`
+            vec2 auv = (vPW.xz - uWorld.xy) / uWorld.zw;
+            vec3 alb = texture2D(uAlbedo, auv).rgb;
+            vec3 sa = texture2D(uSplatA, auv).rgb, sb = texture2D(uSplatB, auv).rgb, sc = texture2D(uSplatC, auv).rgb;
+            vec3 N = normalize(vNW);
+            float slope = 1.0 - clamp(N.y, 0.0, 1.0);
+            vec4 slow = texture2D(uPN, vPW.xz / 173.0);
+            vec4 mid = texture2D(uPN, vPW.zx / 29.0 + 0.19);
+            float wRock = smoothstep(0.3, 0.5, slope + (slow.g - 0.5) * 0.12);
+            float paved = sc.r + sc.g + sc.b;
+            float others = sa.r + sa.g + sa.b + sb.r + sb.g + sb.b + paved;
+            float k = (1.0 - wRock) / max(1.0, others);
+            float lawn = max(0.0, 1.0 - others) * (1.0 - wRock);
+            vec2 p = vPW.xz, pdx = dFdx(p), pdy = dFdy(p);
+            // steep rock is mapped from the side it faces
+            vec2 rp = abs(N.x) > abs(N.z) ? vPW.zy : vPW.xy;
+            rp = slope > 0.45 ? rp : p;
+            vec2 rdx = dFdx(rp), rdy = dFdy(rp);
+            tC = vec3(0.0); tN = vec3(0.0); tR = 0.0; tA = 0.0; tSum = 0.0;
+            // lawn, greener and darker in patches; dry grass is the same turf bleached
+            tAdd(L_GRASS, lawn, vec3(1.25, 1.3, 1.1) * (0.85 + 0.35 * mid.r), p, pdx, pdy);
+            tAdd(L_DRY, sa.r * k, vec3(0.95 + 0.2 * mid.g), p, pdx, pdy);
+            // forest floor: bare earth and needles, drifts of leaves and moss between
+            float lv = smoothstep(0.42, 0.6, mid.g * 0.6 + slow.a * 0.4);
+            tAdd(L_FOREST, sa.g * k * (1.0 - lv), vec3(1.0), p, pdx, pdy);
+            tAdd(L_LEAVES, sa.g * k * lv, vec3(1.0), p, pdx, pdy);
+            tAdd(L_SAND, sa.b * k, vec3(1.08, 1.02, 0.94), p, pdx, pdy);
+            tAdd(L_GRAVEL, sb.r * k, vec3(1.0), p, pdx, pdy);
+            tAdd(L_DIRT, sb.g * k, vec3(1.0), p, pdx, pdy);
+            tAdd(L_DESERT, sb.b * k, vec3(1.05, 1.0, 0.92), p, pdx, pdy);
+            tAdd(L_ROCK, wRock, vec3(0.95, 0.93, 0.9), rp, rdx, rdy);
+            tAdd(L_CONC, sc.r * k, vec3(1.05), p, pdx, pdy);
+            tAdd(L_PAVE, sc.g * k, vec3(1.05), p, pdx, pdy);
+            tAdd(L_COBBLE, sc.b * k, vec3(0.9), p, pdx, pdy);
+            if (tSum < 0.02) tAdd(L_GRASS, 1.0, vec3(1.0), p, pdx, pdy);
+            vec3 base = tC / tSum;
+            // the painted map as a slow tint: lush and dry patches, shade under trees
+            float al = lum(alb);
+            base *= mix(1.0, clamp(al / 0.2, 0.5, 1.3), 0.5 * (1.0 - wRock));
+            base = mix(base, base * alb / max(al, 0.03), 0.18 * (1.0 - min(1.0, paved)));
+            base *= 0.84 + 0.3 * slow.r;
+            // grime and stains on paved yards
+            base *= 1.0 - min(1.0, paved) * (0.2 * smoothstep(0.5, 0.85, mid.a) + 0.1 * smoothstep(0.55, 0.9, slow.a));
+            base = mix(base, base * vec3(0.7, 0.85, 0.85), smoothstep(0.5, -2.0, vPW.y));
+            float wetK = uWet * smoothstep(-0.5, 1.0, vPW.y);
+            base *= 1.0 - 0.35 * wetK;
+            diffuseColor.rgb *= base;
+            pbrRough = mix(tR / tSum, tR / tSum * 0.55, uWet * (0.5 + 0.5 * min(1.0, paved)));
+            pbrAO = mix(1.0, tA / tSum, 0.75);
+            pbrN = surfWorld(normalize(tN), vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0), N, 0.9);`,
+    });
+}
