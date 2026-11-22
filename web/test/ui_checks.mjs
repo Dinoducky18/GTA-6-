@@ -142,7 +142,7 @@ export async function checkShooting(page, { log, check }) {
         }
         g.removeVehicle(car);
         // a wall: concrete or brick
-        const isWall = (h) => h.kind === 'static' && h.ref && !h.ref.prop && !h.ref.tree && !h.ref.parked && h.t > 4 && ['concrete', 'brick'].includes(w.surf.ofStatic(h));
+        const isWall = (h) => h.kind === 'static' && h.ref && !h.ref.prop && !h.ref.tree && !h.ref.parked && h.t > 4 && h.t < w.stats.range - 5 && ['concrete', 'brick'].includes(w.surf.ofStatic(h));     // (within the gun's reach: the player may start anywhere)
         let wall = null;
         for (let k0 = 0, n = 0; n < 14 && !wall; n++) {
             const c = find(isWall, k0);
