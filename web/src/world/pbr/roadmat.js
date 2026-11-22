@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { RL, RL_LAYERS } from '../textures.js';
 import { WORLD } from '../plan.js';
+import { ZONE_GLSL } from './zones.js';
 import { pbrInject, surfUniforms, surfDefines } from './inject.js';
 
 // The tint that brings a "gray" texture set (average mid grey) to a colour.
@@ -27,11 +28,15 @@ export function pbrGroundMaterial(P, markTex) {
     lay[RL.RUNWAY].set(L.asphalt, 1.6, 1, 1); tint[RL.RUNWAY].set(4.2, 4.2, 4.2);
     lay[RL.COBBLE].set(L.cobble, 1, 0, 0);
     lay[RL.DECK].set(L.wood, 1, 0, 0); tint[RL.DECK] = grayTint(0x8a6a4a);
-    // pavement per zone class (open, centre, old town, residential, industrial):
-    // x texture set, y brightness, z how worn the roads are, w tile multiplier
+    // farm tracks: packed earth with ruts
+    lay[RL.DIRT].set(L.dirt, 1.5, 0, 1); tint[RL.DIRT].set(1.05, 1.0, 0.95);
+    tint[RL.HIGHWAY].set(3.0, 3.0, 3.1);
+    // pavement per zone class (open, centre, old town, residential, industrial, suburb,
+    // farmland): x texture set, y brightness, z how worn the roads are, w tile multiplier
     const walk = [
         new THREE.Vector4(L.pavement, 1.0, 0.5, 1), new THREE.Vector4(L.pavers, 1.0, 0.3, 1), new THREE.Vector4(L.cobble, 1.0, 0.6, 1),
         new THREE.Vector4(L.paving, 1.0, 0.15, 1), new THREE.Vector4(L.pavement, 0.78, 1.0, 1.3),
+        new THREE.Vector4(L.pavement, 1.08, 0.2, 1), new THREE.Vector4(L.pavement, 0.92, 0.75, 1.2),
     ];
     return pbrInject(mat, {
         key: 'ground',
@@ -45,15 +50,15 @@ export function pbrGroundMaterial(P, markTex) {
         vertCode: 'vLayer = aLayer; vRUv = uv;',
         fragDecl: /* glsl */`
             uniform highp sampler2DArray uMark; uniform sampler2D uZone;
-            uniform vec4 uGL[${RL_LAYERS}]; uniform vec3 uGT[${RL_LAYERS}]; uniform vec4 uWalk[5]; uniform float uWet; uniform vec4 uWorld;
+            uniform vec4 uGL[${RL_LAYERS}]; uniform vec3 uGT[${RL_LAYERS}]; uniform vec4 uWalk[7]; uniform float uWet; uniform vec4 uWorld;
             varying float vLayer; varying vec2 vRUv;`,
         fragCode: /* glsl */`
             float Lr = floor(vLayer + 0.5);
             vec4 gq = uGL[int(Lr)];
             vec3 gtint = uGT[int(Lr)];
             bool vert = abs(vNW.y) < 0.5;
-            float zc = floor(texture2D(uZone, (vPW.xz - uWorld.xy) / uWorld.zw).r * 5.0 + 0.5);
-            vec4 wk = uWalk[int(clamp(zc, 0.0, 4.0))];
+            float zc = floor(texture2D(uZone, (vPW.xz - uWorld.xy) / uWorld.zw).r * ${ZONE_GLSL} + 0.5);
+            vec4 wk = uWalk[int(clamp(zc, 0.0, 6.0))];
             int layer = int(gq.x + 0.5);
             float tileK = gq.y;
             if (gq.z > 1.5) { layer = int(wk.x + 0.5); gtint = vec3(wk.y); tileK = wk.w; }

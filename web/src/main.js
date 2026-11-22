@@ -11,6 +11,7 @@ import { Game } from './game/game.js';
 import { GameAudio } from './audio/audio.js';
 import { SoundTest } from './ui/soundtest.js';
 import { runStudio } from './game/studio.js';
+import { loadPeoplePack } from './game/humanpack.js';
 import { loadCarModels } from './vehicles/carglb.js';
 import { prebuild } from './vehicles/carprebuild.js';
 import { loadPbr } from './world/pbr/pbr.js';
@@ -61,12 +62,13 @@ async function main() {
             (saved ? 'Your game was saved just now.' : 'Progress up to your last save is kept in this browser.'), '');
     });
 
+    await loadPeoplePack();     // the human meshes, clothes and skins, if the build embedded them (game/humanpack.js)
     await loadCarModels();      // car models from files, if the build embedded any (vehicles/carglb.js)
     // #studio: a bare stage for looking at the vehicles and people (game/studio.js)
     if (/^#studio/.test(window.location.hash)) { runStudio(renderer, canvas); return; }
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(62, 1, 0.3, quality.drawDistance * 1.6);
+    const camera = new THREE.PerspectiveCamera(62, 1, 0.3, Math.max(quality.drawDistance * 1.6, 16000));
     const ui = new UI(settings, (key) => { tuner.manual(key); if (game) game.applySettings(key); });
     ui.show('loading');
     const input = new Input(canvas);

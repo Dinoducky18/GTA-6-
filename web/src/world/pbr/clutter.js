@@ -8,8 +8,8 @@
 // All of it is placed by rule (zone class, surface type, what grows nearby).
 
 import * as THREE from 'three';
-import { NearField, makeInstanced } from '../nearfield.js';
-import { ROAD_BY_ID, WORLD, HM_NX, HM_NZ } from '../plan.js';
+import { NearField, makeInstanced, chunkData } from '../nearfield.js';
+import { ROAD_BY_ID, ROAD, WORLD, HM_NX, HM_NZ } from '../plan.js';
 import { Rng, hash2 } from '../../core/rng.js';
 import { FAC } from '../styles.js';
 import { TREE } from '../lots.js';
@@ -18,7 +18,14 @@ import { pixelTexture } from '../../assets/textures.js';
 
 const _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler();
 
-// Per 4 m cell: road (carriageway and pavement) and turf (0 none, 1 thin, 2 lawn).
+const HARD = new Set(['plaza', 'cobble', 'concrete', 'apron', 'dirt', 'desert', 'path', 'sand', 'forest', 'plough', 'gravel', 'bunker', 'green']);
+// 2 lawn, 3 ripe grain (tall, golden), 4 a green crop (tall), 1 thin grass
+const TURF = { park: 2, grass: 2, lawn: 2, fairway: 2, wheat: 3, corn: 4, soy: 4, pasture: 1, hay: 1 };
+
+// Per 4 m cell: road (carriageway and pavement) and turf (0 none, 1 thin, 2 lawn, 3 and 4
+// crops). Made once for the whole land from the plan: where roads run, what the zone
+// class and the vegetation say grows, what each lot's surface is. What is built on a
+// chunk is cut out of the turf when the chunk comes into full detail (chunkMasks).
 export function buildMasks(plan, C, zones) {
     const road = new Uint8Array(HM_NX * HM_NZ), turf = new Uint8Array(HM_NX * HM_NZ);
     const cell = (x, z) => {
@@ -34,31 +41,45 @@ export function buildMasks(plan, C, zones) {
             if (c >= 0) road[c] = 1;
         }
     }
-    for (let j = 0; j < HM_NZ; j++) for (let i = 0; i < HM_NX; i++) {
-        const k = j * HM_NX + i;
-        if (road[k] || C.occ[k] >= 2) continue;
-        const x = WORLD.x0 + i * WORLD.cell, z = WORLD.z0 + j * WORLD.cell;
-        const h = plan.hm[k];
-        if (h < 3.8) continue;
+    // thin grass wherever the zone and the vegetation allow it (decided per 16 m, then cell by cell)
+    const step = 4, hm = plan.hm;
+    for (let j = 0; j < HM_NZ; j += step) for (let i = 0; i < HM_NX; i += step) {
+        const x = WORLD.x0 + (i + 2) * WORLD.cell, z = WORLD.z0 + (j + 2) * WORLD.cell;
+        if (hm[j * HM_NX + i] < -2) continue;
         const zc = zones.classAt(x, z);
-        if (zc === ZONE.INDUSTRIAL) continue;
-        const [pine, dry] = zones.vegAt(x, z);
-        if (pine > 0.4 || dry > 0.3 || h > 85) continue;
-        turf[k] = 1;
+        if (zc === ZONE.INDUSTRIAL || zc === ZONE.CENTRE || zc === ZONE.OLD) continue;
+        if (zones.veg(x, z, 0) > 0.4 || zones.veg(x, z, 1) > 0.3) continue;
+        for (let b = j; b < j + step && b < HM_NZ; b++) for (let a = i; a < i + step && a < HM_NX; a++) {
+            const k = b * HM_NX + a, h = hm[k];
+            if (h > 3.8 && h < 85 && !road[k]) turf[k] = 1;
+        }
     }
-    const HARD = new Set(['plaza', 'cobble', 'concrete', 'apron', 'dirt', 'desert', 'path', 'sand', 'forest']);
-    for (const gr of C.ground) {
-        const v = HARD.has(gr.type) ? 0 : (gr.type === 'park' || gr.type === 'grass') ? 2 : -1;
+    const masks = { road, turf, cell, plan, occ: C.occ };
+    lotMasks(masks, C.grounds());
+    return masks;
+}
+// The surfaces of lots: hard ground has no grass, lawns and crops their own kind.
+function lotMasks(masks, grounds) {
+    const { road, turf, plan, occ } = masks;
+    for (const gr of grounds) {
+        const v = HARD.has(gr.type) ? 0 : TURF[gr.type] ?? -1;
         if (v < 0) continue;
         const i0 = Math.max(0, Math.floor((gr.x0 - WORLD.x0) / WORLD.cell)), i1 = Math.min(HM_NX - 1, Math.ceil((gr.x1 - WORLD.x0) / WORLD.cell));
         const j0 = Math.max(0, Math.floor((gr.z0 - WORLD.z0) / WORLD.cell)), j1 = Math.min(HM_NZ - 1, Math.ceil((gr.z1 - WORLD.z0) / WORLD.cell));
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
             const k = j * HM_NX + i;
             if (v === 0) turf[k] = 0;
-            else if (!road[k] && C.occ[k] < 2 && plan.hm[k] > 1.5) turf[k] = 2;
+            else if (!road[k] && occ[k] < 2 && plan.hm[k] > 1.5) turf[k] = v;
         }
     }
-    return { road, turf, cell };
+}
+// A chunk has been built: its lots as they really are, and no grass where something stands.
+export function chunkMasks(masks, plan, ch) {
+    lotMasks(masks, ch.ground);
+    const i0 = Math.max(0, Math.floor((ch.x0 - 30 - WORLD.x0) / WORLD.cell)), i1 = Math.min(HM_NX - 1, Math.ceil((ch.x0 + ch.size + 30 - WORLD.x0) / WORLD.cell));
+    const j0 = Math.max(0, Math.floor((ch.z0 - 30 - WORLD.z0) / WORLD.cell)), j1 = Math.min(HM_NZ - 1, Math.ceil((ch.z0 + ch.size + 30 - WORLD.z0) / WORLD.cell));
+    const turf = masks.turf, occ = masks.occ;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * HM_NX + i; if (occ[k] >= 2) turf[k] = 0; }
 }
 
 // ------------------------------------------------------------------------ decals
@@ -76,34 +97,50 @@ function decalMaterial(tex, opts = {}) {
     return mat;
 }
 
-function decalField(city, tex, items, opts) {
-    if (!items.length) return;
+function decalField(city, tex, opts) {
+    if (!tex) return null;
     const geo = new THREE.PlaneGeometry(1, 1);
     if (!opts.upright) geo.rotateX(-Math.PI / 2);
-    const mesh = makeInstanced(geo, decalMaterial(tex, opts), Math.min(items.length, opts.cap), true, [{ name: 'aUvRect', size: 4 }]);
+    const mesh = makeInstanced(geo, decalMaterial(tex, opts), opts.cap, true, [{ name: 'aUvRect', size: 4 }]);
     mesh.receiveShadow = true;
     mesh.renderOrder = 2;
-    city.fields.push(new NearField(mesh, items, {
-        radius: opts.radius,
-        matrixOf: (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromEuler(_e.set(0, b.rot, 0)), _s.set(b.w, opts.upright ? b.h : 1, opts.upright ? 1 : b.h)),
-        colorOf: (b, c) => c.setRGB(b.r ?? 1, b.g ?? 1, b.b ?? 1),
-        extra: [{ name: 'aUvRect', size: 4, fill: (b, a, o) => { a[o] = b.u; a[o + 1] = b.v; a[o + 2] = b.uw; a[o + 3] = b.vh; } }],
-    }));
+    const f = new NearField(mesh, { radius: opts.radius, extra: [{ name: 'aUvRect', size: 4, fill: (b, a, o) => { a[o] = b.u; a[o + 1] = b.v; a[o + 2] = b.uw; a[o + 3] = b.vh; } }] });
+    f.upright = !!opts.upright;
+    city.fields.push(f);
     city.scene.add(mesh);
+    return f;
 }
 
-export function buildDecals(city, P) {
-    const plan = city.plan, C = city.C, zones = P.zones, q = city.quality;
-    const rng = new Rng(4711);
+// The four kinds of decal, empty: chunks fill them as they come into full detail.
+export function decalFields(city, P) {
+    const q = city.quality;
     const tex = (use) => { const a = P.atlas[use]; return a ? pixelTexture(a.data, a.size, a.size, { aniso: 4 }) : null; };
     const k = { low: 0.5, medium: 0.8, high: 1, ultra: 1.3 }[q.name] || 1;
+    const out = {
+        manhole: decalField(city, tex('manhole'), { radius: 160, cap: 400, rough: 0.5, metal: 0.6 }),
+        damage: decalField(city, tex('damage'), { radius: 200, cap: 600 }),
+        leaves: decalField(city, tex('leaves'), { radius: 45, cap: Math.round(2500 * k) }),
+        tags: decalField(city, tex('graffiti'), { radius: 220, cap: 300, upright: true }),
+    };
+    for (const key of Object.keys(out)) if (!out[key]) delete out[key];
+    return out;
+}
+
+const WEAR = [0.35, 0.3, 0.6, 0.15, 1.0, 0.12, 0.5];
+const TAGGED = new Set([FAC.BRICK_RED, FAC.BRICK_BROWN, FAC.FACTORY, FAC.METAL_SHED, FAC.CONCRETE, FAC.STUCCO]);
+
+export function chunkDecals(city, P, ch) {
+    const plan = city.plan, zones = P.zones, q = city.quality, D = city.pbrDecals;
+    if (!D) return;
+    const rng = new Rng((4711 + (typeof ch.key === 'number' ? ch.key * 31 : 0)) >>> 0);
+    const k = { low: 0.5, medium: 0.8, high: 1, ultra: 1.3 }[q.name] || 1;
     const manholes = [], damage = [], leaves = [], tags = [];
-    const WEAR = [0.35, 0.3, 0.6, 0.15, 1.0];
-    for (const e of plan.edges) {
+    for (const e of ch.edges || []) {
+        if (e.cls === ROAD.DIRT.id) continue;        // no manholes or patched tar on a farm track
         const cls = ROAD_BY_ID[e.cls];
         const A = plan.nodes[e.a], B = plan.nodes[e.b];
         const dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len, rx = -dz, rz = dx, yaw = Math.atan2(dx, dz);
-        for (let s = 14 + rng.float(0, 30); s < e.len - 14; s += rng.float(35, 80)) {
+        for (let s = 14 + rng.float(0, 30); cls.walk > 0 && s < e.len - 14; s += rng.float(35, 80)) {
             const o = (rng.chance(0.5) ? 1 : -1) * rng.float(0.8, cls.width / 2 - 1.2);
             manholes.push({ x: A.x + dx * s + rx * o, y: plan.edgeHeight(e, s / e.len) + 0.045, z: A.z + dz * s + rz * o, rot: rng.float(0, 6.28), w: 0.82, h: 0.82, u: 0, v: 0, uw: 1, vh: 1 });
         }
@@ -114,8 +151,9 @@ export function buildDecals(city, P) {
             damage.push({ x: A.x + dx * s + rx * o, y: plan.edgeHeight(e, s / e.len) + 0.04, z: A.z + dz * s + rz * o, rot: yaw + Math.PI / 2 + rng.float(-0.25, 0.25), w, h: w * 0.25, u: 0, v: row * 0.25, uw: 1, vh: 0.25, r: g, g, b: g });
         }
     }
-    for (const t of C.trees) {
-        if (t.type !== TREE.BROAD || !rng.chance(0.6 * k)) continue;
+    for (const t of ch.trees) {
+        // (leaves lie under the trees of streets and gardens; a wood has its own floor)
+        if (t.type !== TREE.BROAD || !rng.chance(0.6 * k) || (zones.classAt(t.x, t.z) === ZONE.OPEN && !rng.chance(0.15))) continue;
         const n = rng.int(3, 7);
         for (let i = 0; i < n; i++) {
             const a = rng.float(0, 6.28), d = Math.sqrt(rng.next()) * 3.2 * t.s, x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d;
@@ -124,8 +162,7 @@ export function buildDecals(city, P) {
                 r: 0.8 + au * 0.9, g: 0.9 - au * 0.25, b: 0.5 - au * 0.3 });
         }
     }
-    const TAGGED = new Set([FAC.BRICK_RED, FAC.BRICK_BROWN, FAC.FACTORY, FAC.METAL_SHED, FAC.CONCRETE, FAC.STUCCO]);
-    for (const b of C.boxes) {
+    for (const b of ch.boxes) {
         if (!TAGGED.has(b.style) || (b.flags & 1) || b.h - b.bury < 3) continue;
         const p = b.style === FAC.FACTORY || b.style === FAC.METAL_SHED ? 0.3 : 0.1;
         for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -136,12 +173,11 @@ export function buildDecals(city, P) {
             tags.push({ x, y: g + rng.float(1.0, 1.9), z, rot: Math.atan2(ax, az), w, h: w * 0.62, u: (c % 4) * 0.25, v: Math.floor(c / 4) * 0.25, uw: 0.25, vh: 0.25, r: 0.9, g: 0.9, b: 0.9 });
         }
     }
-    const tm = tex('manhole'), td = tex('damage'), tl = tex('leaves'), tg = tex('graffiti');
-    if (tm) decalField(city, tm, manholes, { radius: 160, cap: 400, rough: 0.5, metal: 0.6 });
-    if (td) decalField(city, td, damage, { radius: 200, cap: 600 });
-    if (tl) decalField(city, tl, leaves, { radius: 45, cap: Math.round(2500 * k) });
-    if (tg) decalField(city, tg, tags, { radius: 220, cap: 300, upright: true });
-    return manholes.length + damage.length + leaves.length + tags.length;
+    const put = (f, items) => {
+        if (!f || !items.length) return;
+        f.add(ch.key, chunkData(items, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromEuler(_e.set(0, b.rot, 0)), _s.set(b.w, f.upright ? b.h : 1, f.upright ? 1 : b.h)), (b, c) => c.setRGB(b.r ?? 1, b.g ?? 1, b.b ?? 1), ch.cx, ch.cz, ch.rad));
+    };
+    put(D.manhole, manholes); put(D.damage, damage); put(D.leaves, leaves); put(D.tags, tags);
 }
 
 // ------------------------------------------------------------------------ grass
@@ -216,14 +252,15 @@ export class Grass {
             const t = M.turf[c];
             if (!t || (t === 1 && h1 > 0.45)) continue;
             const y = plan.heightAt(x, z);
-            const h2 = hash2(i, j, 79), a = h2 * 6.283, w = 0.55 + 0.5 * h1, hgt = (t === 2 ? 0.26 : 0.34) + 0.22 * h2;
+            const h2 = hash2(i, j, 79), a = h2 * 6.283, w = 0.55 + 0.5 * h1, hgt = (t === 2 ? 0.26 : t === 3 ? 0.7 : t === 4 ? 0.85 : 0.34) + 0.22 * h2;
             const ca = Math.cos(a) * w, sa = Math.sin(a) * w, o = n * 16;
             arr[o] = ca; arr[o + 1] = 0; arr[o + 2] = -sa; arr[o + 3] = 0;
             arr[o + 4] = 0; arr[o + 5] = hgt; arr[o + 6] = 0; arr[o + 7] = 0;
             arr[o + 8] = sa; arr[o + 9] = 0; arr[o + 10] = ca; arr[o + 11] = 0;
             arr[o + 12] = x; arr[o + 13] = y - 0.02; arr[o + 14] = z; arr[o + 15] = 1;
             const g = 0.75 + 0.5 * hash2(i, j, 80);
-            col[n * 3] = 0.85 * g + (t === 1 ? 0.25 : 0); col[n * 3 + 1] = 1.05 * g; col[n * 3 + 2] = 0.6 * g;
+            if (t === 3) { col[n * 3] = 1.9 * g; col[n * 3 + 1] = 1.5 * g; col[n * 3 + 2] = 0.55 * g; }
+            else { col[n * 3] = 0.85 * g + (t === 1 ? 0.25 : 0); col[n * 3 + 1] = (t === 4 ? 1.2 : 1.05) * g; col[n * 3 + 2] = 0.6 * g; }
             n++;
         }
         this.mesh.count = n;

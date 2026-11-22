@@ -38,10 +38,11 @@ import { box, cyl, merge, hintedMaterial } from '../core/geom.js';
 import { partsOf } from './weapondata.js';
 
 export const GUN_SCALE = 1.2;
+export const gunHooks = { finish: null };       // gunfinish.js fills it in
 
 const BLK = 0x1c1d21, POLY = 0x2b2d33, STEEL = 0x8d9299, GREY = 0x4a4e55, WOOD = 0x70482a, TAN = 0x9c845f, OLIVE = 0x4c5638, PLUM = 0x6a2f22, RED = 0xff2a1a, GLASS = 0x5f95cc, WHITE = 0xfff0c8, RUB = 0x141414;
 const M_METAL = [0, 0.42, 0.65, 0], M_BRIGHT = [0, 0.3, 0.85, 0], M_POLY = [0, 0.74, 0.05, 0], M_WOOD = [0, 0.58, 0, 0], M_GLOW = [0, 0.4, 0, 1], M_GLASS = [0, 0.08, 0.9, 0.12];
-const COL = {
+export const COL = {
     k: [BLK, M_METAL], g: [GREY, M_METAL], s: [STEEL, M_BRIGHT], p: [POLY, M_POLY], w: [WOOD, M_WOOD], t: [TAN, M_POLY], o: [OLIVE, M_POLY], r: [PLUM, M_POLY],
 };
 
@@ -497,6 +498,7 @@ export function gunParts(gun, att) {
     else if (m.t === 'pistol') pistol(g, m, a, out);
     else if (m.t === 'revolver') revolver(g, m, a, out);
     else longGun(g, m, a, out);
+    if (a.fin && gunHooks.finish) gunHooks.finish(gun, a, out);      // finishes from a body shop or the gunsmith (gunfinish.js)
     return out;
 }
 
@@ -542,11 +544,19 @@ export function drawGun(ctx, spec, x, y, w, h, color = '#f4f8ff') {
     const k = Math.min(w / (z1 - z0), h / (y1 - y0));
     const ox = x + (w - (z1 - z0) * k) / 2 - z0 * k, oy = y + (h + (y1 - y0) * k) / 2 + y0 * k;
     ctx.fillStyle = color;
-    for (const pts of polys) {
+    const path = (pts) => {
         ctx.beginPath();
         if (pts.c) ctx.arc(ox + pts.c[0] * k, oy - pts.c[1] * k, pts.c[2] * k, 0, Math.PI * 2);
         else pts.forEach(([zz, yy], i) => (i ? ctx.lineTo(ox + zz * k, oy - yy * k) : ctx.moveTo(ox + zz * k, oy - yy * k)));
         ctx.fill();
+    };
+    for (const pts of polys) path(pts);
+    // a gun with a finish: its finished parts in their colours over the outline
+    if (spec.fin) {
+        const a0 = ctx.globalAlpha;
+        ctx.globalAlpha = a0 * 0.8;
+        spec.P.forEach((p, i) => { if (p.tint) { ctx.fillStyle = p.tint; path(polys[i]); } });
+        ctx.globalAlpha = a0;
     }
 }
 

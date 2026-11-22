@@ -137,6 +137,7 @@
           <tr><td>H</td><td>Horn</td></tr>
           <tr><td>L</td><td>Lights</td></tr>
           <tr><td>R</td><td>Back onto the nearest road</td></tr>
+          <tr><td>E</td><td>Start a race or taxi shift, open a garage or body shop</td></tr>
           <tr><td>, and .</td><td>Radio station</td></tr>
           <tr><th colspan="2">Flying</th></tr>
           <tr><td>W / S</td><td>Throttle up / down</td></tr>
@@ -227,6 +228,14 @@
       <div class="shoptabs" id="shoptabs"></div>
       <div id="shopbody" class="shop"></div>
       <div class="menu row"><button data-act="leaveshop">Leave the shop</button></div>
+    </div>
+  </div>
+
+  <div id="ipanel" class="screen panel hidden">
+    <div class="panelbox shopbox ipbox">
+      <div class="shophead"><h2 id="ipaneltitle"></h2><div id="ipanelmoney"></div></div>
+      <div id="ipanelbody" class="shop"></div>
+      <div class="menu row"><button data-do="close">Close</button></div>
     </div>
   </div>
 

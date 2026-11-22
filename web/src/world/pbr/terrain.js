@@ -22,6 +22,11 @@ const LOT = {
     plaza: [null, null, [0, 255, 0]], cobble: [null, null, [0, 0, 255]], concrete: [null, null, [255, 0, 0]], apron: [null, null, [255, 0, 0]],
     dirt: [null, [0, 255, 0], null], desert: [null, [0, 0, 255], null], path: [null, [255, 0, 0], null],
     forest: [[0, 255, 0], null, null], sand: [[0, 0, 255], null, null], grass: [null, null, null], park: [null, null, null],
+    // fields: ripe grain and cut hay are dry grass, ploughed land bare earth, green crops and
+    // pasture turf; the golf course is lawn with bunkers of sand; the quarry's floor gravel
+    wheat: [[235, 0, 0], null, null], hay: [[190, 0, 0], null, null], plough: [null, [0, 235, 0], null], pasture: [[70, 0, 0], null, null],
+    corn: [null, null, null], soy: [null, null, null], fairway: [null, null, null], green: [null, null, null], lawn: [null, null, null],
+    bunker: [[0, 0, 255], null, null], gravel: [null, [235, 20, 0], null],
 };
 
 export function paintSplat(plan, content, zones, size = 2048) {
@@ -36,14 +41,18 @@ export function paintSplat(plan, content, zones, size = 2048) {
         const z = WORLD.z0 + (j + 0.5) * sz;
         for (let i = 0; i < w; i++) {
             const x = WORLD.x0 + (i + 0.5) * sx;
-            const ht = plan.heightRaw(x, z), zc = zones.classAt(x, z);
-            const [pine, dryVeg, broad] = zones.vegAt(x, z);
+            const ht = plan.heightRaw(x, z);
+            if (ht < -6) { imgs[0].data[(j * w + i) * 4 + 2] = 255; imgs[0].data[(j * w + i) * 4 + 3] = 255; imgs[1].data[(j * w + i) * 4 + 3] = 255; imgs[2].data[(j * w + i) * 4 + 3] = 255; continue; }     // the sea bed is sand
+            const zc = zones.classAt(x, z);
+            const pine = zones.veg(x, z, 0), dryVeg = zones.veg(x, z, 1), broad = zones.veg(x, z, 2);
             const n = fbm2(x / 60, z / 60, 3, 5), n2 = fbm2(x / 23, z / 23, 2, 9);
             let dry = 0, forest = 0, sand = 0, gravel = 0, dirt = 0, desert = 0;
             if (zc === ZONE.INDUSTRIAL) { dirt = 0.55 + 0.4 * smoothstep(-0.2, 0.3, n); gravel = 1 - dirt; }
             else if (zc === ZONE.CENTRE) dry = smoothstep(0.25, 0.5, n) * 0.4;
             else if (zc === ZONE.OLD) dry = smoothstep(0.15, 0.5, n) * 0.6;
             else if (zc === ZONE.RESIDENTIAL) dry = smoothstep(0.2, 0.45, n) * 0.8;
+            else if (zc === ZONE.SUBURB) dry = smoothstep(0.3, 0.55, n) * 0.5;
+            else if (zc === ZONE.FARM) dry = 0.3 + 0.4 * smoothstep(-0.1, 0.4, n);
             else dry = 0.35 + 0.5 * smoothstep(-0.1, 0.4, n);
             // what grows here says what the soil is
             const fk = Math.min(1, pine * 2.2) * (1 - smoothstep(0.3, 0.55, n2) * 0.6);
@@ -74,13 +83,13 @@ export function paintSplat(plan, content, zones, size = 2048) {
         const ctx = c.getContext('2d');
         ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(small[m], 0, 0, W, H);
-        for (const gr of content.ground) {
+        for (const gr of content.grounds()) {
             const lot = LOT[gr.type];
             if (!lot) continue;
             const col = lot[m] || [0, 0, 0];
             const [x0, y0] = toPx(gr.x0, gr.z0), [x1, y1] = toPx(gr.x1, gr.z1);
             ctx.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
-            if (gr.type === 'park') { ctx.beginPath(); ctx.ellipse((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, 0, 0, 7); ctx.fill(); }
+            if (gr.type === 'park' || gr.type === 'green' || gr.type === 'bunker') { ctx.beginPath(); ctx.ellipse((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, 0, 0, 7); ctx.fill(); }
             else ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
         }
         const tex = new THREE.CanvasTexture(c);
@@ -100,7 +109,7 @@ export function pbrTerrainMaterial(P, albedo, splat) {
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0 });
     mat.userData.uWet = { value: 0 };
     return pbrInject(mat, {
-        key: 'terrain',
+        key: 'terrain', fade: false,
         defines: { ...surfDefines(P), L_GRASS: L.grass, L_FOREST: L.forest, L_SAND: L.sand, L_GRAVEL: L.gravel, L_DIRT: L.dirt, L_ROCK: L.rock, L_CONC: L.concreteFloor, L_PAVE: L.plazaStone, L_COBBLE: L.cobble, L_LEAVES: L.forestLeaves, L_DRY: L.dryGrass, L_DESERT: L.desert },
         uniforms: {
             ...surfUniforms(P), uAlbedo: { value: albedo },

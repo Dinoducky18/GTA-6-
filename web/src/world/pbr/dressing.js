@@ -11,9 +11,11 @@
 //   lots       picnic tables, benches, shrubs and boulders in parks; planters on
 //              plazas; yard clutter on dirt and concrete; ferns and stumps in woods
 //   open land  ferns and stumps under conifers, boulders and scrub on dry ground
+//   suburbs    a bin or a planter at the kerb now and then, shrubs in the gardens
+//   farmland   barrels, crates, tyres and carts against barns and sheds and in the yards
 // Returns { modelId: [items] }; items are { x, y, z, rot, s }.
 
-import { ROAD_BY_ID, WORLD, HM_NX, HM_NZ } from '../plan.js';
+import { ROAD_BY_ID, WORLD } from '../plan.js';
 import { Rng } from '../../core/rng.js';
 import { FAC } from '../styles.js';
 import { ZONE } from './zones.js';
@@ -29,28 +31,19 @@ export const MODEL_FIT = {
 };
 
 const GABLED = new Set([FAC.HOUSE, FAC.WOOD, FAC.STUCCO, FAC.BRICK_RED, FAC.BRICK_BROWN]);
-const INDUSTRIAL = new Set([FAC.METAL_SHED, FAC.FACTORY, FAC.HANGAR]);
-const HOMES = new Set([FAC.HOUSE, FAC.MODERN, FAC.WOOD]);
+const INDUSTRIAL = new Set([FAC.METAL_SHED, FAC.FACTORY, FAC.HANGAR, FAC.BARN, FAC.FARM_SHED]);
+const HOMES = new Set([FAC.HOUSE, FAC.MODERN, FAC.WOOD, FAC.RANCH, FAC.HOUSE_BRICK]);
+const BARE = new Set([FAC.SILO]);
 
-export function dress(plan, C, zones, have, density = 1) {
-    const rng = new Rng(90210);
+// C: the content of one chunk of the land (or the static content). masks: the road and
+// turf masks of world/pbr/clutter.js.
+export function dress(plan, C, zones, have, density = 1, masks) {
+    const chunk = typeof C.key === 'number';
+    const rng = new Rng((90210 + (chunk ? C.key * 7919 : 0)) >>> 0);
     const out = {};
     const H = (x, z) => plan.heightAt(x, z);
     // cells taken by roads and pavements, and by what already stands somewhere
-    const road = new Uint8Array(HM_NX * HM_NZ);
-    const cell = (x, z) => {
-        const i = Math.round((x - WORLD.x0) / WORLD.cell), j = Math.round((z - WORLD.z0) / WORLD.cell);
-        return i < 0 || j < 0 || i >= HM_NX || j >= HM_NZ ? -1 : j * HM_NX + i;
-    };
-    for (const e of plan.edges) {
-        const A = plan.nodes[e.a], B = plan.nodes[e.b], cls = ROAD_BY_ID[e.cls];
-        const half = cls.width / 2 + cls.walk + 1, n = Math.ceil(e.len / 3);
-        const dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len;
-        for (let k = 0; k <= n; k++) for (let o = -half; o <= half; o += 3) {
-            const c = cell(A.x + dx * e.len * k / n - dz * o, A.z + dz * e.len * k / n + dx * o);
-            if (c >= 0) road[c] = 1;
-        }
-    }
+    const road = masks.road, cell = masks.cell;
     const taken = new Map();
     const tkey = (x, z) => Math.floor(x / 2) * 100003 + Math.floor(z / 2);
     const mark = (x, z) => taken.set(tkey(x, z), 1);
@@ -85,9 +78,9 @@ export function dress(plan, C, zones, have, density = 1) {
 
     // ---------------------------------------------------------------- streets
     const KERB = 0.18;
-    for (const e of plan.edges) {
+    for (const e of C.edges || []) {
         const cls = ROAD_BY_ID[e.cls];
-        if (cls.walk < 2) continue;
+        if (cls.walk < 1.5) continue;
         const A = plan.nodes[e.a], B = plan.nodes[e.b];
         const dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len, rx = -dz, rz = dx;
         const yaw = Math.atan2(dx, dz);
@@ -118,6 +111,10 @@ export function dress(plan, C, zones, have, density = 1) {
                     if (r < 0.07) Bk(['planter_box_01', 'planter_box_02', 'potted_plant_01'], yaw);
                     else if (r < 0.085) K('metal_trash_can');
                     else if (r < 0.1) Bk('utility_box_01');
+                } else if (z === ZONE.SUBURB) {
+                    if (r < 0.02) K('metal_trash_can');
+                    else if (r < 0.03) Bk(['utility_box_01', 'power_box_01']);
+                    else if (r < 0.045) Bk(['planter_box_01', 'potted_plant_01'], yaw);
                 } else if (z === ZONE.INDUSTRIAL) {
                     if (r < 0.09 && !near(bx, bz)) cluster(['Barrel_01', 'Barrel_02', 'wooden_crate_02', 'old_tyre', 'metal_jerrycan', 'cement_bag', 'propane_tank'], bx, bz, rng.int(2, 5), 0.9, { y });
                     else if (r < 0.13) K('concrete_road_barrier', yaw);
@@ -140,7 +137,7 @@ export function dress(plan, C, zones, have, density = 1) {
         if (b.h - b.bury < 2.5) continue;
         const flat = !gabled.has(tkey(b.x, b.z));
         // plant on flat roofs
-        if (flat && !HOMES.has(b.style) && b.w > 8 && b.d > 8 && rng.chance(0.55)) {
+        if (flat && !HOMES.has(b.style) && !BARE.has(b.style) && b.w > 8 && b.d > 8 && rng.chance(0.55)) {
             const n = Math.min(4, 1 + Math.floor(b.w * b.d / 260));
             const along = b.w > b.d;
             const ox = rng.float(-0.25, 0.25) * b.w, oz = rng.float(-0.25, 0.25) * b.d;
@@ -179,6 +176,10 @@ export function dress(plan, C, zones, have, density = 1) {
             tries(Math.min(60, Math.ceil(area / 220)), (x, z) => cluster(['shrub_03', 'shrub_03', 'fern_02'], x, z, rng.int(1, 3), 1.5, { }));
             tries(Math.min(8, Math.ceil(area / 2500)), (x, z) => put(rock(), x, z, any(), { s: rng.float(0.5, 1.2), lift: -0.1 }));
             tries(Math.min(12, Math.ceil(area / 1200)), (x, z) => { if (put('street_lamp_01', x, z, any(), {})) C.lights.push({ x, y: H(x, z) + 3.55, z, kind: 'lamp', small: true, gy: H(x, z) }); });
+        } else if (gr.type === 'lawn') {
+            // a private garden: a few shrubs, now and then a gnome
+            tries(Math.min(3, Math.ceil(area / 700)), (x, z) => cluster(['shrub_03', 'shrub_03', 'fern_02'], x, z, rng.int(1, 2), 1.2, {}));
+            if (rng.chance(0.05)) tries(1, (x, z) => put('garden_gnome', x, z, any(), {}));
         } else if (gr.type === 'plaza' || gr.type === 'cobble') {
             tries(Math.min(12, Math.ceil(area / 300)), (x, z) => put(rng.chance(0.6) ? ['planter_box_01', 'planter_box_02', 'potted_plant_01'] : 'outdoor_table_chair_set_01', x, z, rng.int(0, 3) * Math.PI / 2, {}));
             tries(Math.min(8, Math.ceil(area / 700)), (x, z) => { if (put('street_lamp_01', x, z, any(), {})) C.lights.push({ x, y: H(x, z) + 3.55, z, kind: 'lamp', small: true, gy: H(x, z) }); });
@@ -193,7 +194,11 @@ export function dress(plan, C, zones, have, density = 1) {
 
     // ---------------------------------------------------------------- open land
     const STEP = 22;
-    for (let z = WORLD.z0 + 40; z < WORLD.z1 - 40; z += STEP) for (let x = WORLD.x0 + 40; x < WORLD.x1 - 40; x += STEP) {
+    const gx0 = WORLD.x0 + 40, gz0 = WORLD.z0 + 40;
+    const a0 = chunk ? Math.ceil((C.x0 - gx0) / STEP) : 0, a1 = chunk ? Math.ceil((C.x0 + C.size - gx0) / STEP) : 0;
+    const b0 = chunk ? Math.ceil((C.z0 - gz0) / STEP) : 0, b1 = chunk ? Math.ceil((C.z0 + C.size - gz0) / STEP) : 0;
+    for (let b = b0; b < b1; b++) for (let a = a0; a < a1; a++) {
+        const x = gx0 + a * STEP, z = gz0 + b * STEP;
         const px = x + rng.float(-9, 9), pz = z + rng.float(-9, 9), r = rng.next();
         if (zones.classAt(px, pz) !== ZONE.OPEN || !offRoad(px, pz) || near(px, pz)) continue;
         const h = H(px, pz);
@@ -214,11 +219,11 @@ export function dress(plan, C, zones, have, density = 1) {
 
     // ---------------------------------------------------------------- water's edge
     // life rings along a pier's rail, marker buoys where the water is a few metres deep
-    const pier = C.landmarks && C.landmarks.pier;
+    const pier = !chunk && C.landmarks && C.landmarks.pier;
     if (pier) {
         for (let z = pier.z0 + 6; z < pier.z1 - 2; z += 18) for (const sgn of [-1, 1]) put('lifebuoy', pier.x + sgn * (pier.w / 2 - 0.25), z, sgn > 0 ? Math.PI / 2 : -Math.PI / 2, { y: pier.y + 0.55, soft: true });
     }
-    for (let z = WORLD.z0 + 60; z < WORLD.z1 - 60; z += 110) for (let x = WORLD.x0 + 60; x < WORLD.x1 - 60; x += 110) {
+    if (!chunk) for (let z = WORLD.z0 + 60; z < WORLD.z1 - 60; z += 110) for (let x = WORLD.x0 + 60; x < WORLD.x1 - 60; x += 110) {
         const px = x + rng.float(-40, 40), pz = z + rng.float(-40, 40), h = plan.heightRaw(px, pz);
         if (h < -3.5 && h > -9 && rng.chance(0.3)) put('ocean_buoy', px, pz, any(), { y: -0.75, soft: true });
     }

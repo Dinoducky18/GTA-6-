@@ -5,8 +5,10 @@
 
 import { buildBody, wholeBody, dropBody } from './carbody.js';
 import { packModel } from './carpack.js';
+import { buildKit, packKit } from './bodykit.js';
 
 export function answer(msg) {
+    if (msg.kit) return packKit(buildKit(msg.id, msg.kit, msg.panels));      // a body kit (bodykit.js)
     const m = buildBody(msg.id, msg.lod);
     const whole = msg.whole && msg.lod === 0 ? wholeBody(msg.id, 0, true) : null;
     const packed = packModel(m, whole);

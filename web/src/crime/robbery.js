@@ -230,7 +230,8 @@ export class Robbery {
     tills(game) {
         const I = game.interiors;
         if (!I || game.mode !== 'foot') return;
-        const cur = I.current || (typeof I.inside === 'function' ? I.inside() : null);
+        // (game.interiors.current() is a function: world/interiors/interiors.js)
+        const cur = typeof I.current === 'function' ? I.current() : I.current || (typeof I.inside === 'function' ? I.inside() : null);
         if (!cur) return;
         const C = this.crimes, P = game.player.pos;
         const at = (o) => (o.pos || o.position || o);

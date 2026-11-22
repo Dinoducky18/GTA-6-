@@ -154,7 +154,7 @@ export class VehicleSound {
                     this.engine.setType(this.cfg);
                 }
                 this.ignWant = jet ? 0 : Math.abs(v.speed || 0) > 2 ? 2 : 1;
-                const hk = v.type === 'bike' ? HORNS.bike : v.type === 'boat' ? HORNS.boat : v.kind === 'pickup' || v.kind === 'van' || v.kind === 'suv' ? HORNS.truck : HORNS.car;
+                const hk = v.hornTones || (v.type === 'bike' ? HORNS.bike : v.type === 'boat' ? HORNS.boat : v.kind === 'pickup' || v.kind === 'van' || v.kind === 'suv' ? HORNS.truck : HORNS.car);       // (a body shop's horn: v.hornTones)
                 for (let i = 0; i < 2; i++) A.set(this.reeds[i].frequency, hk[i], 0.01);
                 if (v.type === 'car') A.shots.door(A.now(), true);
             } else {

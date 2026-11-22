@@ -9,7 +9,7 @@ import { SPECS } from '../vehicles/carmodels.js';
 import { CarInstancer, liveryOf } from '../vehicles/carinst.js';
 import { prebuild } from '../vehicles/carprebuild.js';
 import { VARIANTS, SERVICE } from '../vehicles/carprofiles.js';
-import { ROAD_BY_ID, D } from '../world/plan.js';
+import { ROAD_BY_ID, D, DISTRICTS } from '../world/plan.js';
 import { clamp, wrapAngle } from '../core/rng.js';
 
 export const TRAFFIC_KINDS = ['saloon', 'hatch', 'suv', 'pickup', 'van', 'muscle', 'super', 'taxi', 'police'];
@@ -21,6 +21,16 @@ const MIX = {
     [D.RUSTBELT]: ['van', 'pickup', 'pickup', 'saloon', 'suv', 'hatch', 'muscle'],
     [D.SUNSET_HILLS]: ['suv', 'suv', 'super', 'muscle', 'saloon', 'hatch'],
     [D.PINE_RIDGE]: ['pickup', 'suv', 'suv', 'saloon'],
+};
+// What drives in the districts of the counties and the newer parts of the city, by the
+// kind of district: family cars in the suburbs, pickups and a tractor now and then in the country.
+const KIND_MIX = {
+    midtown: ['saloon', 'saloon', 'hatch', 'taxi', 'suv', 'van', 'super', 'muscle'], blocks: ['saloon', 'hatch', 'hatch', 'taxi', 'suv', 'van', 'pickup'],
+    foundry: ['van', 'van', 'pickup', 'pickup', 'saloon', 'suv', 'hatch'],
+    suburb: ['suv', 'suv', 'suv', 'saloon', 'saloon', 'hatch', 'pickup', 'van', 'muscle'], village: ['suv', 'saloon', 'saloon', 'hatch', 'pickup', 'van', 'taxi'],
+    golf: ['suv', 'saloon', 'super', 'muscle'], town: ['pickup', 'pickup', 'saloon', 'suv', 'van', 'hatch', 'tractor'],
+    farm: ['pickup', 'pickup', 'pickup', 'tractor', 'tractor', 'suv', 'saloon', 'van'], forest: ['pickup', 'pickup', 'suv', 'tractor'],
+    woods: ['pickup', 'pickup', 'suv', 'van', 'tractor'], quarry: ['pickup', 'van', 'suv'],
 };
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
@@ -74,7 +84,10 @@ export class Traffic {
     target() {
         const h = this.game.hour;
         const rush = (h > 7 && h < 9.5) || (h > 16.5 && h < 19) ? 1.2 : h > 23 || h < 5 ? 0.45 : 1;
-        return Math.round(this.max * this.game.settings.traffic * rush);
+        // busy in the city, moderate in the suburbs, sparse in the country
+        const P = this.game.playerPos();
+        this.busy = this.busy === undefined ? this.world.busy(P.x, P.z) : this.busy + (this.world.busy(P.x, P.z) - this.busy) * 0.02;
+        return Math.round(this.max * this.game.settings.traffic * rush * this.busy * (this.weatherK ?? 1));      // (less of it in bad weather)
     }
 
     spawnAround(px, pz, camFwd, minR, maxR) {
@@ -94,15 +107,16 @@ export class Traffic {
             this.net.pointOn(e, dir, lane, s, tmpPt);
             if (this.blockedAt(tmpPt.x, tmpPt.z, 9)) continue;
             const d = this.world.plan.district(tmpPt.x, tmpPt.z);
-            const mix = MIX[d] || MIX.default;
+            const mix = MIX[d] || (DISTRICTS[d] && KIND_MIX[DISTRICTS[d].kind]) || MIX.default;
             let kind = mix[Math.floor(this.rnd() * mix.length)];
             // one of the models of that kind; now and then a bus, a truck, an ambulance
             { const v = VARIANTS[kind]; if (v) kind = v[Math.floor(this.rnd() * v.length)]; }
             if (this.rnd() < 0.06 && cls.lanes > 1) kind = SERVICE[Math.floor(this.rnd() * SERVICE.length)];
             if (this.rnd() < 0.05) kind = 'police';
+            const slow = kind === 'tractor' ? 0.42 : 1;       // a tractor holds everybody up
             const ag = {
                 id: this.nextId++, kind, color: liveryOf(kind) ?? PAINTS[Math.floor(this.rnd() * PAINTS.length)], len: SPECS[kind].L,
-                edge: e, dir, lane, s, v: Math.min(cls.limit * 0.7, 9), vmax: cls.limit * (0.85 + this.rnd() * 0.3),
+                edge: e, dir, lane, s, v: Math.min(cls.limit * 0.7, 9) * slow, vmax: cls.limit * (0.85 + this.rnd() * 0.3) * slow,
                 state: 'lane', turn: null, next: null, x: tmpPt.x, y: tmpPt.y, z: tmpPt.z, yaw: tmpPt.yaw, spin: 0, brake: 0, wait: 0, indicator: 0,
                 accel: 1.6 + this.rnd() * 1.2, gapT: 1.1 + this.rnd() * 0.6, steer: 0,
             };
@@ -225,7 +239,7 @@ export class Traffic {
                 a.indicator = toEnd < 40 && a.next && (a.next.turn === 1 || a.next.turn === -1) ? 1 : 0;
             }
             // slow for the turn ahead
-            let vmax = a.vmax;
+            let vmax = a.vmax * (this.weatherSlow ?? 1);      // (slower on wet, snowy or foggy roads)
             if (a.next && E.junction) {
                 const vt = a.next.turn === 0 ? 13 : a.next.turn === 2 ? 3.5 : 6.5;
                 vmax = Math.min(vmax, Math.sqrt(vt * vt + 2 * 2.2 * Math.max(0, toEnd)));

@@ -8,7 +8,9 @@ import { Car } from '../vehicles/car.js';
 import { SPECS, modelName } from '../vehicles/carmodels.js';
 import { FigurePool } from './figure.js';
 import { Bike, BIKE_NAMES } from '../vehicles/bike.js';
-import { Animator } from './poses.js';
+import { Animator, ANIM_EVENTS } from './poses.js';
+import { ROSTER } from './humanroster.js';
+import { Ragdoll } from './ragdoll.js';
 import { RIM_DESIGNS } from '../vehicles/wheels.js';
 import { CarInstancer, liveryOf } from '../vehicles/carinst.js';
 import { prebuild } from '../vehicles/carprebuild.js';
@@ -58,7 +60,7 @@ export function runStudio(renderer, canvas) {
         people: [],
         // a figure doing something: clip and upper are names from poses.js; phase freezes a stride
         person(x, z, yaw, clip = 'stand', arg = {}, upper = null, look = {}, wet = 0) {
-            if (!st.pool) st.pool = new FigurePool(scene, 1200);
+            if (!st.pool) { st.pool = new FigurePool(scene, 4000, { camera, quality: st.quality || 'ultra', blocks: !!st.blocks }); ANIM_EVENTS.ground = (x, z, y) => st.groundAt(x, z, y); }
             const fig = st.pool.make(look), anim = new Animator(fig);
             fig.pos.set(x, 0, z); fig.yaw = yaw; fig.wet = wet;
             const p = { fig, anim, clip, arg, upper };
@@ -93,6 +95,37 @@ export function runStudio(renderer, canvas) {
             const d = Math.max(w / 2 / Math.tan(hf / 2), rows * depth * 1.25) + 3;
             const zc = -(rows - 1) * depth / 2;
             st.view(0, d * (yaw > 1.2 ? 0.5 : 0.36), zc + d * 0.93, 0, 0.6, zc - 0.5, 30);
+        },
+        // people: the roster's ids; quality of the people ('low' .. 'ultra'); wind on hair (m/s)
+        roster() { return ROSTER.map((e) => ({ id: e.id, job: e.job, hair: e.hairStyle, beard: e.beard, female: e.female })); },
+        setQuality(q) { st.quality = q; if (st.pool) st.pool.setQuality(q); st.need = 4; },
+        wind(x, z, gust = 1) { if (st.pool && st.pool.hair) { st.pool.hair.wind.set(x, 0, z); st.pool.hair.gust = gust; } },
+        groundAt: () => 0,
+        // a flight of steps and a kerb to walk over (the ground the feet are planted on)
+        steps(x0 = 0, n = 5, rise = 0.17, run = 0.3, width = 4) {
+            const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0x8a8d92, roughness: 0.9 });
+            for (let i = 0; i < n; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(run * (n - i), rise, width), mat); b.position.set(x0 + run * (i + (n - i) / 2), rise * (i + 0.5), 0); b.castShadow = b.receiveShadow = true; g.add(b); }
+            const k = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.14, width), mat); k.position.set(x0 - 1.6, 0.07, 0); k.receiveShadow = true; g.add(k);
+            scene.add(g);
+            st.groundAt = (x) => (x > x0 - 2.2 && x < x0 - 1.0 ? 0.14 : x >= x0 && x < x0 + run * n ? rise * (Math.floor((x - x0) / run) + 1) : x >= x0 + run * n ? rise * n : 0);
+            const top = new THREE.Mesh(new THREE.BoxGeometry(6, rise * n, width), mat); top.position.set(x0 + run * n + 3, rise * n / 2, 0); top.receiveShadow = true; g.add(top);
+            st.need = 4;
+            return g;
+        },
+        // knock a person down: he becomes a falling body with this velocity (m/s); up(p) gets him up again
+        knock(p, vx = 3, vy = 1.5, vz = 0) { p.fig.solve(); p.rag = (p.rag || new Ragdoll()).start(p.fig, vx, vy, vz); p.falling = true; },
+        up(p) { const r = p.rag; p.kept = p.fig.keepBones(p.kept); p.blend = 1; p.fig.yaw = Math.atan2(-(r.p[6] - r.p[0]), -(r.p[8] - r.p[2])); p.fig.pos.set(r.p[0], st.groundAt(r.p[0], r.p[2]), r.p[2]); p.falling = false; p.clip = 'getUp'; p.arg = { u: 0 }; p.anim.name = 'down'; p.getUp = 0; },
+        // run the stage for a while without drawing (hair settles, a walk gets going)
+        run(seconds, dt = 1 / 60) { for (let t = 0; t < seconds; t += dt) st.step(dt); st.need = 4; },
+        // what a frame of these people costs: script time of a step (ms), draw calls and triangles of the picture
+        measure(n = 30) {
+            for (let i = 0; i < 5; i++) st.step(1 / 60);
+            // (the least of several short runs: other work on the machine only ever adds time)
+            let ms = 1e9;
+            for (let k = 0; k < Math.max(1, Math.round(n / 6)); k++) { const t0 = performance.now(); for (let i = 0; i < 6; i++) st.step(1 / 60); ms = Math.min(ms, (performance.now() - t0) / 6); }
+            renderer.info.reset(); renderer.render(scene, camera);
+            const h = st.pool && st.pool.humans;
+            return { ms: +ms.toFixed(3), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, people: st.people.length, levels: h ? [h.stats.l0, h.stats.l1, h.stats.l2] : null, hair: h ? { ...st.pool.hair.stats } : null };
         },
         // Many cars drawn the way the game draws them (instanced, by distance), for counting
         // triangles and draw calls: 'street' is thirty in two lanes as traffic, 'park' is
@@ -156,7 +189,15 @@ export function runStudio(renderer, canvas) {
             for (const c of st.cars) c.syncVisual(1, dt);
             if (st.pool) {
                 st.pool.begin(st.time);
-                for (const p of st.people) { p.anim.play(p.clip, p.arg, 0); if (p.upper) p.anim.playUpperBody(p.upper); p.anim.upperW = p.upper ? 1 : 0; p.anim.update(dt); if (p.after) p.after(p); p.fig.solve(); p.fig.draw(); }
+                for (const p of st.people) {
+                    if (p.falling) { p.rag.step(Math.min(dt, 0.05), (x, z, y) => st.groundAt(x, z, y), null); p.fig.solvePoints(p.rag.p); p.fig.draw(); continue; }
+                    if (p.getUp !== undefined) { p.getUp = Math.min(1, p.getUp + dt / 1.1); p.arg = { u: p.getUp }; if (p.getUp >= 1) { p.clip = 'stand'; p.getUp = undefined; } }
+                    if (p.before) p.before(p, dt);
+                    if (p.walk) p.anim.move(p.walk, dt, false, 0.2, p.walkOpts); else { p.anim.play(p.clip, p.arg, p.fadeIn || 0); if (p.upper) p.anim.playUpperBody(p.upper); p.anim.upperW = p.upper ? 1 : p.anim.upperW; }
+                    p.anim.update(dt); if (p.after) p.after(p); p.fig.solve();
+                    if (p.blend > 0) { p.fig.blendBones(p.kept, p.blend * p.blend * (3 - 2 * p.blend)); p.blend -= dt / 0.5; }
+                    p.fig.draw();
+                }
                 st.pool.end();
             }
             for (const u of st.updaters) u(dt, st);

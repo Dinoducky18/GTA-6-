@@ -25,6 +25,11 @@ for (const k of ['OFFICE', 'MODERN', 'HOTEL', 'STUCCO', 'CONCRETE', 'ROOF', 'SHO
 for (const k of ['BRICK_RED', 'BRICK_BROWN', 'FACTORY']) STYLE_SURF[FAC[k]] = 'brick';
 for (const k of ['METAL_SHED', 'HANGAR']) STYLE_SURF[FAC[k]] = 'metal';
 for (const k of ['HOUSE', 'WOOD']) STYLE_SURF[FAC[k]] = 'wood';
+// (the styles of the suburbs and the farms)
+for (const k of ['RANCH', 'BARN']) STYLE_SURF[FAC[k]] = 'wood';
+for (const k of ['HOUSE_BRICK']) STYLE_SURF[FAC[k]] = 'brick';
+for (const k of ['STRIP_MALL', 'PETROL']) STYLE_SURF[FAC[k]] = 'concrete';
+for (const k of ['SILO', 'FARM_SHED']) STYLE_SURF[FAC[k]] = 'metal';
 const frac = (v) => v - Math.floor(v);
 
 export class Surfaces {
@@ -32,8 +37,20 @@ export class Surfaces {
         this.world = world;
         this.plan = world.plan;
         // the buildings by where they stand, so that a wall can be asked for its facade
+        // (the land is built as the player goes: world.content.boxes grows, and the new
+        // ones are taken in when a wall is next asked about)
         this.cells = new Map();
-        for (const b of world.content.boxes || []) {
+        this.src = null; this.seen = 0;
+        this.take();
+        this.wood = new Set([PROP.BENCH, PROP.LIFEGUARD]);
+        this.stone = new Set([PROP.BARRIER, PROP.CONE, PROP.UMBRELLA]);
+    }
+
+    take() {
+        const src = this.world.content.boxes || [];
+        if (src === this.src && src.length === this.seen) return;
+        for (let n = src === this.src ? this.seen : 0; n < src.length; n++) {
+            const b = src[n];
             const i0 = Math.floor((b.x - b.w / 2 - 1) / CELL), i1 = Math.floor((b.x + b.w / 2 + 1) / CELL);
             const j0 = Math.floor((b.z - b.d / 2 - 1) / CELL), j1 = Math.floor((b.z + b.d / 2 + 1) / CELL);
             for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
@@ -43,12 +60,12 @@ export class Surfaces {
                 c.push(b);
             }
         }
-        this.wood = new Set([PROP.BENCH, PROP.LIFEGUARD]);
-        this.stone = new Set([PROP.BARRIER, PROP.CONE, PROP.UMBRELLA]);
+        this.src = src; this.seen = src.length;
     }
 
     // The building whose wall or roof is at a point (the smallest, if several), or null.
     boxAt(x, y, z) {
+        this.take();
         const c = this.cells.get((Math.floor(x / CELL) + 512) * 1024 + (Math.floor(z / CELL) + 512));
         if (!c) return null;
         let best = null, ba = 1e18;

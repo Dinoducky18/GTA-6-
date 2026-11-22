@@ -11,7 +11,7 @@ import { setFinish, FINISHES } from '../vehicles/carmaterial.js';
 import { showroomExtras } from '../vehicles/carprofiles.js';
 
 const PAINTS = [0xc8102e, 0x0f3a8a, 0x111111, 0xf4f4f4, 0x9aa3ad, 0xffc837, 0x00abeb, 0x1f7a3a, 0xff6a13, 0x6a1b9a, 0x051a53, 0x8b5a2b];
-const FIN_PRICE = { gloss: 0, metallic: 300, pearl: 600, matte: 500, chrome: 2500 };
+const FIN_PRICE = { gloss: 0, metallic: 300, pearl: 600, matte: 500, satin: 550, chrome: 2500, carbon: 3000 };
 const RIM_MAKER = { five: 'Enkei', five2: 'Vossen', six: 'Method', seven: 'OZ', ten: 'Enkei', multi: 'Vossen', mesh: 'BBS', turbine: 'HRE', blade: 'Volk Racing', dish: 'Work', tele: 'OZ', minilite: 'Minilite', wire: 'Dayton', aero: 'Vossen', steel: 'Enkei', steelie: 'Method', cap: 'Enkei', truck: 'Alcoa' };
 const RIM_PRICE = { five: 400, five2: 1100, six: 500, seven: 600, ten: 800, multi: 950, mesh: 900, turbine: 1000, blade: 1200, dish: 700, tele: 650, minilite: 450, wire: 850, aero: 500, steel: 300, steelie: 150, cap: 100, truck: 350 };
 const RIM_COLORS = [[0xc8ccd0, 'silver'], [0x1a1a1a, 'black'], [0xc9a13a, 'gold'], [0xf2f2f2, 'white'], [0x4a4e54, 'gunmetal']];
@@ -125,6 +125,14 @@ export class Garage {
         h += '<div class="group" style="grid-column:1 / span 2"><h3>Showroom (swap your car)</h3><div class="opts" style="max-height:132px;overflow-y:auto">';
         for (const [k, p] of SHOWROOM) h += btn('swap', k, modelName(k), car.kind === k ? 0 : p, car.kind === k);
         h += '</div></div>';
+        // the player's other cars are kept at the garages (bought at the dealers: dealer.js)
+        const mine = g.progress.cars || [], bikes = g.progress.bikes || [];
+        if (mine.length || bikes.length) {
+            h += '<div class="group" style="grid-column:1 / span 2"><h3>Your cars and motorbikes (kept here)</h3><div class="opts">';
+            mine.forEach((c, i) => { h += btn('own', i, `Take the ${modelName(c.kind)}`, 0); });
+            bikes.forEach((n, i) => { h += btn('ownbike', i, `${n}: bring it to the door`, 0); });
+            h += '</div></div>';
+        }
         this.el.innerHTML = h;
     }
 
@@ -199,6 +207,27 @@ export class Garage {
             const price = Math.round(Math.min(1, car.damage / 1.5) * 1200);
             if (!price || !this.pay(price)) return;
             car.repair();
+        } else if (what === 'own') {
+            // another of the player's cars: the one driven until now stays here in its place
+            const list = g.progress.cars || [], next = list[Number(val)];
+            if (!next) return;
+            list.splice(Number(val), 1);
+            if (g.carConfig && car === g.ownCar) list.push(g.carConfig);
+            else if (g.carConfig && g.ownCar) { list.push(g.carConfig); g.removeVehicle(g.ownCar); }
+            const s = this.marker.spot;
+            const nc = g.spawnCar(next.kind, s.x, s.z, s.yaw, { ...next, owned: true, physical: g.quality.name !== 'low' });
+            g.vehicle = nc; nc.driver = 'player';
+            g.ownCar = nc;
+            g.carConfig = next;
+            g.removeVehicle(car);
+            this.car = nc;
+            g.ui.message(`Your ${modelName(next.kind)}`, 2);
+        } else if (what === 'ownbike') {
+            const name = (g.progress.bikes || [])[Number(val)];
+            if (!name || !g.dealers) return;
+            const s = this.marker.spot;
+            if (!g.vehicles.some((v) => v.type === 'bike' && v.owned && v.name === name)) g.dealers.deliverBike(name, { x: s.x + Math.cos(s.yaw) * 2.2, z: s.z - Math.sin(s.yaw) * 2.2, yaw: s.yaw });
+            g.ui.message(`Your ${name} is beside the garage`, 2);
         } else if (what === 'swap') {
             if (car.kind === val) return;
             const price = SHOWROOM.find((x) => x[0] === val)[1];

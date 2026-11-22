@@ -17,7 +17,7 @@ const GLOW = [0, 0.3, 0, 1.2];
 // Adds what can be drawn with the city's own instanced meshes (facade boxes, plain
 // boxes, cylinders) and the platforms you can drive on. Call before City.build.
 export function prepareLandmarks(C, plan) {
-    C.platforms = [];
+    C.platforms = C.platforms || [];
     const L = C.landmarks;
     const fbox = (x, z, w, d, y0, h, style, bury = 0.5) => C.boxes.push({ x, z, w, d, y0: y0 - bury, h: h + bury, bury, style, flags: 0, seed: Math.random(), tint: 1 });
     const pbox = (x, y, z, w, h, d, color) => C.plain.push({ x, y, z, w, h, d, color, rot: 0 });

@@ -225,6 +225,24 @@ function assetBlocks(lite, size) {
     return { html, count: files.length, bytes };
 }
 
+// The people pack (web/assets/people/, written by web/tools/fetch_assets.mjs --only people):
+// its own index and blocks, read by src/game/humanpack.js. A lite build has none and
+// draws people as it did before.
+function peopleBlocks(lite) {
+    const indexFile = path.join(WEB, 'assets', 'people', 'index.json');
+    if (lite || process.argv.includes('--no-people') || !fs.existsSync(indexFile)) return { html: '', count: 0, bytes: 0 };
+    const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
+    const parts = [], files = [];
+    let bytes = 0;
+    index.files.forEach((f, i) => {
+        const buf = fs.readFileSync(path.join(WEB, f.file));
+        files.push({ name: f.name, id: `nhp${i}`, bytes: buf.length });
+        parts.push(`<script type="application/octet-stream" id="nhp${i}">${buf.toString('base64')}</script>`);
+        bytes += buf.length;
+    });
+    return { html: `<script type="application/json" id="nh-people">${JSON.stringify({ files })}</script>\n${parts.join('\n')}\n`, count: files.length, bytes };
+}
+
 function safeForScriptTag(js) {
     return js.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 }
@@ -259,11 +277,12 @@ async function main() {
     const oldFile = path.join(DIST, `NeonHarbor${suffix}.html`);
     // written in pieces: the whole page would be a string of over 100 MB
     const fd = fs.openSync(outFile, 'w');
-    fs.writeSync(fd, head); fs.writeSync(fd, assets.html); fs.writeSync(fd, tail);
+    const people = peopleBlocks(lite);
+    fs.writeSync(fd, head); fs.writeSync(fd, assets.html); fs.writeSync(fd, people.html); fs.writeSync(fd, tail);
     fs.closeSync(fd);
     fs.copyFileSync(outFile, oldFile);
     const mb = (fs.statSync(outFile).size / 1048576).toFixed(2);
-    console.log(`wrote ${path.relative(process.cwd(), outFile)} (and a copy as ${path.basename(oldFile)}): ${mb} MB, ${modules} modules + three.js (${three.from}), ${assets.count ? `${assets.count} asset files (${(assets.bytes / 1048576).toFixed(1)} MB before base64)` : 'no assets'} in ${Date.now() - t0} ms`);
+    console.log(`wrote ${path.relative(process.cwd(), outFile)} (and a copy as ${path.basename(oldFile)}): ${mb} MB, ${modules} modules + three.js (${three.from}), ${assets.count ? `${assets.count} asset files (${(assets.bytes / 1048576).toFixed(1)} MB before base64)` : 'no assets'}${people.count ? `, people pack ${(people.bytes / 1048576).toFixed(1)} MB` : ''} in ${Date.now() - t0} ms`);
 }
 
 main().catch((e) => {

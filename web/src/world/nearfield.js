@@ -1,120 +1,186 @@
-// Near-field instancing. A category of things (trees, lamps, parked cars...) is one
-// InstancedMesh holding only the instances within a radius of the camera. The full list
-// is bucketed on a grid; when the camera has moved far enough the visible ones are
-// copied into the mesh. One draw call per category, however big the island.
+// Near-field instancing. A category of things (trees, lamps, buildings...) is one
+// InstancedMesh holding only the instances within a radius of the camera. One draw call
+// per category, however big the map.
+//
+// The land is built region by region as the player moves (world/stream.js), so a field
+// does not own a fixed list: it is given the things of a region as a chunk when the
+// region comes up and loses it when the region is released. A chunk carries its items'
+// matrices (and colours) ready to copy, so refreshing a field is a copy per instance.
 
 import * as THREE from 'three';
 
-const BUCKET = 64;
+const _m = new THREE.Matrix4(), _c = new THREE.Color();
+
+// The ready-to-copy data of a list of items. cx, cz, rad: a circle that holds them all.
+export function chunkData(items, matrixOf, colorOf, cx, cz, rad) {
+    const n = items.length;
+    const mats = new Float32Array(n * 16), cols = colorOf ? new Float32Array(n * 3) : null;
+    for (let i = 0; i < n; i++) {
+        matrixOf(items[i], _m);
+        _m.toArray(mats, i * 16);
+        if (cols) { colorOf(items[i], _c); cols[i * 3] = _c.r; cols[i * 3 + 1] = _c.g; cols[i * 3 + 2] = _c.b; }
+    }
+    return { items, mats, cols, cx, cz, rad };
+}
 
 export class NearField {
-    // items: array of objects with x, z; matrixOf(item, m4) and colorOf(item, color) fill
-    // per-instance data once. extra: [{ name, size, fill(item, array, offset) }].
-    constructor(mesh, items, opts = {}) {
+    // opts: radius or radiusFn(quality); extra: [{ name, size, fill(item, array, offset) }]
+    // (per-instance attributes, written when an instance is copied in).
+    constructor(mesh, opts = {}) {
         this.mesh = mesh;
         this.radiusFn = opts.radiusFn || null;
         this.radius = this.radiusFn ? this.radiusFn(opts.quality) : (opts.radius ?? 300);
         this.builtRadius = this.radius;
-        this.items = items;
-        this.n = items.length;
-        this.x0 = opts.x0 ?? -2300; this.z0 = opts.z0 ?? -1700;
-        this.nx = Math.ceil(4600 / BUCKET); this.nz = Math.ceil(3400 / BUCKET);
-        this.buckets = Array.from({ length: this.nx * this.nz }, () => []);
-        this.mats = new Float32Array(this.n * 16);
-        this.cols = opts.colorOf ? new Float32Array(this.n * 3) : null;
-        this.extra = (opts.extra || []).map((e) => ({ ...e, data: new Float32Array(this.n * e.size) }));
-        const m = new THREE.Matrix4(), c = new THREE.Color();
-        for (let i = 0; i < this.n; i++) {
-            const it = items[i];
-            opts.matrixOf(it, m);
-            m.toArray(this.mats, i * 16);
-            if (this.cols) { opts.colorOf(it, c); this.cols[i * 3] = c.r; this.cols[i * 3 + 1] = c.g; this.cols[i * 3 + 2] = c.b; }
-            for (const e of this.extra) e.fill(it, e.data, i * e.size);
-            const bi = Math.max(0, Math.min(this.nx - 1, Math.floor((it.x - this.x0) / BUCKET)));
-            const bj = Math.max(0, Math.min(this.nz - 1, Math.floor((it.z - this.z0) / BUCKET)));
-            this.buckets[bj * this.nx + bi].push(i);
-        }
+        this.chunks = new Map();
+        this.n = 0;
+        this.extra = opts.extra || [];
+        this.hasColor = !!mesh.instanceColor;
         this.capacity = mesh.instanceMatrix.count;
         this.lastX = 1e9; this.lastZ = 1e9;
-        this.hidden = new Uint8Array(this.n);
-        this.slotOf = new Int32Array(this.n).fill(-1);
-        this.itemAt = new Int32Array(this.capacity).fill(-1);
+        this.blank = null;          // items not drawn for the moment (a Set), see blankItem
+        this.wait = 0;
         mesh.count = 0;
+        mesh.visible = false;
         mesh.frustumCulled = true;
         mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), this.radius + 250);
         this.dirty = true;
     }
 
-    hide(i) {
-        this.hidden[i] = 1;
-        const s = this.slotOf[i];
-        if (s >= 0) {
-            // zero scale in place: no full refresh needed
-            const a = this.mesh.instanceMatrix.array;
-            for (let k = 0; k < 16; k++) a[s * 16 + k] = 0;
-            this.mesh.instanceMatrix.needsUpdate = true;
-        }
+    add(key, data) {
+        if (!data.items.length) return;
+        // the per-instance attributes of the chunk, worked out once here (a refresh copies them)
+        if (this.extra.length && !data.ex) data.ex = this.extra.map((e) => { const a = new Float32Array(data.items.length * e.size); data.items.forEach((it, i) => e.fill(it, a, i * e.size)); return a; });
+        this.chunks.set(key, data); this.n += data.items.length; this.dirty = true;
     }
-    show(i) { this.hidden[i] = 0; this.dirty = true; }
+    // The items of a chunk changed what their per-instance attributes say (a building's
+    // style or tint): worked out again at the next refresh.
+    restamp(key) { const d = this.chunks.get(key); if (d) { d.ex = null; this.chunks.delete(key); this.n -= d.items.length; this.add(key, d); } }
+    remove(key) { const d = this.chunks.get(key); if (!d) return; this.n -= d.items.length; this.chunks.delete(key); this.dirty = true; }
 
-    // Blank / restore the slot an item has this frame, without a refresh (used to hide
-    // something for a moment, such as a tree crown the camera is inside).
-    blankSlot(i) {
-        const s = this.slotOf[i];
-        if (s < 0) return;
-        const a = this.mesh.instanceMatrix.array;
-        for (let k = 0; k < 16; k++) a[s * 16 + k] = 0;
-        this.mesh.instanceMatrix.needsUpdate = true;
-    }
-    restoreSlot(i) {
-        const s = this.slotOf[i];
-        if (s < 0 || this.hidden[i]) return;
-        this.mesh.instanceMatrix.array.set(this.mats.subarray(i * 16, i * 16 + 16), s * 16);
-        this.mesh.instanceMatrix.needsUpdate = true;
-    }
+    // An item that is gone for good (a lamp knocked over) or back again. The argument is
+    // the item itself.
+    hide(item) { if (item) { item._hid = 1; this.dirty = true; this.wait = 99; } }
+    show(item) { if (item) { item._hid = 0; this.dirty = true; this.wait = 99; } }
+    // Not drawn for the moment (a tree crown the camera is inside).
+    blankItem(item) { (this.blank || (this.blank = new Set())).add(item); this.dirty = true; this.wait = 99; }
+    restoreItem(item) { if (this.blank && this.blank.delete(item)) { this.dirty = true; this.wait = 99; } }
+    // Left out of this field only, until undrop (a tree's crown burnt off: the trunk, in
+    // another field with the same item, stays).
+    drop(item) { (this.dropped || (this.dropped = new Set())).add(item); this.dirty = true; this.wait = 99; }
+    undrop(item) { if (this.dropped && this.dropped.delete(item)) { this.dirty = true; this.wait = 99; } }
 
-    update(cx, cz, force = false) {
-        const moved = Math.hypot(cx - this.lastX, cz - this.lastZ);
-        if (!force && !this.dirty && moved < Math.max(8, this.radius * 0.08)) return false;
-        this.lastX = cx; this.lastZ = cz; this.dirty = false;
+    // Would a refresh be due now? (A change of what is there, a chunk come or gone, is
+    // picked up within a few frames, not in the same one: while the land is being built
+    // that would be every frame.) The city asks every field once a frame and refreshes
+    // only a few of those that answer yes (City.update), so that they do not all fall in
+    // the same frame.
+    wants(cx, cz) {
+        const dx = cx - this.lastX, dz = cz - this.lastZ, t = Math.max(8, this.radius * 0.08);
+        return dx * dx + dz * dz >= t * t || (this.dirty && ++this.wait >= 6);
+    }
+    update(cx, cz, force = false) { return force || this.wants(cx, cz) ? this.refresh(cx, cz) : 0; }
+
+    // Copy the instances in range into the mesh. Returns the number of items looked at
+    // (the cost of the call).
+    refresh(cx, cz) {
+        this.lastX = cx; this.lastZ = cz; this.dirty = false; this.wait = 0;
+        let seen = 0;
         const r = this.radius, r2 = r * r;
         this.mesh.boundingSphere.center.set(cx, 40, cz);
         this.mesh.boundingSphere.radius = r + 250;
-        const i0 = Math.max(0, Math.floor((cx - r - this.x0) / BUCKET)), i1 = Math.min(this.nx - 1, Math.floor((cx + r - this.x0) / BUCKET));
-        const j0 = Math.max(0, Math.floor((cz - r - this.z0) / BUCKET)), j1 = Math.min(this.nz - 1, Math.floor((cz + r - this.z0) / BUCKET));
         const dst = this.mesh.instanceMatrix.array;
-        const dc = this.cols ? this.mesh.instanceColor.array : null;
+        const dc = this.hasColor ? this.mesh.instanceColor.array : null;
+        const cap = this.capacity, blank = this.blank && this.blank.size ? this.blank : null, dropped = this.dropped && this.dropped.size ? this.dropped : null;
+        const extra = this.extra, attrs = extra.length ? extra.map((e) => this.mesh.geometry.attributes[e.name].array) : null;
         let count = 0;
-        const cap = this.capacity;
-        // clear previous slots
-        for (let s = 0; s < cap && this.itemAt[s] >= 0; s++) { this.slotOf[this.itemAt[s]] = -1; this.itemAt[s] = -1; }
-        for (let j = j0; j <= j1 && count < cap; j++) {
-            for (let i = i0; i <= i1 && count < cap; i++) {
-                const b = this.buckets[j * this.nx + i];
-                for (let k = 0; k < b.length && count < cap; k++) {
-                    const id = b[k];
-                    if (this.hidden[id]) continue;
-                    const it = this.items[id];
-                    const dx = it.x - cx, dz = it.z - cz;
-                    if (dx * dx + dz * dz > r2) continue;
-                    dst.set(this.mats.subarray(id * 16, id * 16 + 16), count * 16);
-                    if (dc) { dc[count * 3] = this.cols[id * 3]; dc[count * 3 + 1] = this.cols[id * 3 + 1]; dc[count * 3 + 2] = this.cols[id * 3 + 2]; }
-                    for (const e of this.extra) {
-                        const attr = this.mesh.geometry.attributes[e.name];
-                        attr.array.set(e.data.subarray(id * e.size, id * e.size + e.size), count * e.size);
-                    }
-                    this.slotOf[id] = count;
-                    this.itemAt[count] = id;
-                    count++;
-                }
+        for (const d of this.chunks.values()) {
+            const ddx = d.cx - cx, ddz = d.cz - cz, reach = r + d.rad;
+            if (ddx * ddx + ddz * ddz > reach * reach) continue;
+            const items = d.items, src = d.mats, sc = d.cols, ex = d.ex;
+            seen += items.length;
+            for (let i = 0; i < items.length && count < cap; i++) {
+                const it = items[i];
+                if (it._hid) continue;
+                const dx = it.x - cx, dz = it.z - cz;
+                if (dx * dx + dz * dz > r2) continue;
+                if (blank && blank.has(it)) continue;
+                if (dropped && dropped.has(it)) continue;
+                const so = i * 16, to = count * 16;
+                for (let k = 0; k < 16; k++) dst[to + k] = src[so + k];
+                if (dc && sc) { dc[count * 3] = sc[i * 3]; dc[count * 3 + 1] = sc[i * 3 + 1]; dc[count * 3 + 2] = sc[i * 3 + 2]; }
+                if (attrs) for (let e = 0; e < extra.length; e++) { const z = extra[e].size, a = attrs[e], x = ex[e]; for (let k = 0; k < z; k++) a[count * z + k] = x[i * z + k]; }
+                count++;
+            }
+            if (count >= cap) break;
+        }
+        this.mesh.count = count;
+        this.mesh.visible = count > 0;
+        // only what is in use goes to the graphics card
+        upload(this.mesh.instanceMatrix, count * 16);
+        if (dc) upload(this.mesh.instanceColor, count * 3);
+        if (attrs) for (const e of extra) upload(this.mesh.geometry.attributes[e.name], count * e.size);
+        return seen + 1;
+    }
+}
+
+// A near field that shows only items between an inner and an outer radius (the far
+// trees). When more are in range than the mesh holds, every item is kept or left out by
+// a number of its own, so the ring thins evenly instead of ending where the slots run out.
+export class RingField extends NearField {
+    constructor(mesh, opts) {
+        super(mesh, opts);
+        this.innerFn = opts.innerFn || null;
+        this.inner = this.innerFn ? this.innerFn(opts.quality) : opts.inner;
+    }
+    wants(cx, cz) {
+        const dx = cx - this.lastX, dz = cz - this.lastZ;
+        return dx * dx + dz * dz >= 144 || (this.dirty && ++this.wait >= 6);
+    }
+    refresh(cx, cz) {
+        this.wait = 0;
+        let seen = 0;
+        const r = this.radius, r2 = r * r, ri = Math.max(0, this.inner - 6), ri2 = ri * ri;
+        this.lastX = cx; this.lastZ = cz; this.dirty = false;
+        this.mesh.boundingSphere.center.set(cx, 40, cz);
+        this.mesh.boundingSphere.radius = r + 100;
+        const dst = this.mesh.instanceMatrix.array, cap = this.capacity;
+        let total = 0;
+        for (const d of this.chunks.values()) {
+            const bd = Math.hypot(d.cx - cx, d.cz - cz);
+            if (bd - d.rad > r) continue;
+            if (bd + d.rad < r && bd - d.rad > ri) { total += d.items.length; continue; }
+            const items = d.items;
+            seen += items.length;
+            for (let i = 0; i < items.length; i++) { const dx = items[i].x - cx, dz = items[i].z - cz, d2 = dx * dx + dz * dz; if (d2 <= r2 && d2 >= ri2) total++; }
+        }
+        const keep = total > cap ? Math.floor(cap / total * 0.97 * 1024) : 1024;
+        let count = 0;
+        for (const d of this.chunks.values()) {
+            const bd = Math.hypot(d.cx - cx, d.cz - cz);
+            if (bd - d.rad > r) continue;
+            const items = d.items, src = d.mats;
+            seen += items.length;
+            for (let i = 0; i < items.length && count < cap; i++) {
+                const it = items[i];
+                if (keep < 1024 && ((Math.imul((it.x * 8) | 0, 2654435761) ^ Math.imul((it.z * 8) | 0, 40503)) >>> 10 & 1023) >= keep) continue;
+                const dx = it.x - cx, dz = it.z - cz, d2 = dx * dx + dz * dz;
+                if (d2 > r2 || d2 < ri2) continue;
+                const so = i * 16, to = count * 16;
+                for (let k = 0; k < 16; k++) dst[to + k] = src[so + k];
+                count++;
             }
         }
         this.mesh.count = count;
-        this.mesh.instanceMatrix.needsUpdate = true;
-        if (dc) this.mesh.instanceColor.needsUpdate = true;
-        for (const e of this.extra) this.mesh.geometry.attributes[e.name].needsUpdate = true;
-        return true;
+        this.mesh.visible = count > 0;
+        upload(this.mesh.instanceMatrix, count * 16);
+        return seen + 1;
     }
+}
+
+// Mark the first n numbers of an attribute for upload.
+export function upload(attr, n) {
+    if (attr.clearUpdateRanges) { attr.clearUpdateRanges(); attr.addUpdateRange(0, Math.max(n, attr.itemSize)); }
+    attr.needsUpdate = true;
 }
 
 export function makeInstanced(geometry, material, capacity, withColor = false, extra = []) {

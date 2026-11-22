@@ -288,7 +288,9 @@ export class Sky {
         this.sun.target.updateMatrixWorld();
         // Fog: thin on clear days, thick in fog and rain; tinted by the horizon.
         const dd = quality.drawDistance;
-        const base = 1.25 / dd;
+        // (the haze is tied to the draw distance: at that distance it hides nearly everything,
+        // so the edge of what is drawn is never seen; the far ring shows through it, pale)
+        const base = 1.7 / dd;
         this.fog.density = base * (1 + weather.fog * 9 + weather.rain * 1.6 + oc * 0.8) * (0.85 + 0.3 * this.night);
         this.fog.color.copy(u.uHorizon.value).lerp(u.uZenith.value, 0.15);
         if (weather.fog > 0) this.fog.color.lerp(this._c1.setRGB(0.6, 0.63, 0.66).multiplyScalar(0.15 + 0.85 * day), weather.fog * 0.8);

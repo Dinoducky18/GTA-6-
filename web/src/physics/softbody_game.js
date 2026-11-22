@@ -53,8 +53,8 @@ function makeHost(game) {
             return n;
         },
         grip(x, z) {
-            const wet = world.weather ? world.weather.wet : 0, h = world.plan.heightAt(x, z);
-            return (1 - wet * 0.22) * (h < 2.2 && h > -0.5 ? 0.75 : 1);       // wet roads and sand, as the cheap model has them
+            const wx = world.weather, wet = wx ? wx.wet : 0, h = world.plan.heightAt(x, z);
+            return (wx && wx.gripK !== undefined ? wx.gripK : 1 - wet * 0.22) * (h < 2.2 && h > -0.5 ? 0.75 : 1);       // wet roads and sand, as the cheap model has them
         },
     };
     return new SoftbodyHost({ quality: game.settings.quality, env, onError: (m) => console.warn('soft body worker: ' + m) });

@@ -253,6 +253,10 @@ export function prewarmCars(renderer, scene, camera, { physical = true, wear = t
     const own = carMaterial({ wear }), ownP = carMaterial({ physical: true, wear }), plain = carMaterial({ wear: false });
     add(own, false, true); add(own, false, false); add(plain, false, false); add(plain, true, false);
     if (physical) add(ownP, false, true);
+    // the same with a body shop's look (carlook.js): an owned car with paint work, a gun with a finish
+    const ownL = carMaterial({ wear, look: true }), ownPL = carMaterial({ physical: true, wear, look: true }), plainL = carMaterial({ wear: false, look: true });
+    add(ownL, false, true); add(ownL, false, false); add(plainL, false, false);
+    if (physical) add(ownPL, false, true);
     const glass = glassMaterial(0.3);
     add(glass, false, false); add(glass, true, false);
     try { renderer.compile(scene, camera); } catch (e) { /* they compile when first drawn, as before */ }

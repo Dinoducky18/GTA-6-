@@ -53,6 +53,11 @@ export const SURF_GLSL = /* glsl */`
 
 let serial = 0;
 
+// Where what stands on the land ends: between these two distances from the camera
+// (metres) everything drawn with these materials thins out by dither instead of ending
+// at an edge. world/city.js sets it from the streaming radius.
+export const FADE = { value: [1e6, 1e6 + 1] };
+
 // The uniforms every material that calls surf() needs.
 export function surfUniforms(P) {
     return { uSCol: { value: P.surf.col }, uSHero: { value: P.surf.hero }, uSNor: { value: P.surf.nor }, uSAr: { value: P.surf.ar }, uSI: { value: P.surf.info }, uPN: { value: P.noise } };
@@ -67,6 +72,7 @@ export function pbrInject(mat, opts) {
     mat.customProgramCacheKey = () => key;
     mat.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, opts.uniforms || {});
+        sh.uniforms.uFade = FADE;
         sh.vertexShader = sh.vertexShader
             .replace('#include <common>', `#include <common>\n${defs}\nvarying vec3 vPW; varying vec3 vNW;\n${opts.vertDecl || ''}`)
             .replace('#include <project_vertex>', `#include <project_vertex>
@@ -84,10 +90,14 @@ export function pbrInject(mat, opts) {
                 }`);
         sh.fragmentShader = sh.fragmentShader
             .replace('#include <common>', `#include <common>\n${defs}\nvarying vec3 vPW; varying vec3 vNW;
-                vec3 pbrN; float pbrRough; float pbrMetal; float pbrAO; vec3 pbrEmis;
+                vec3 pbrN; float pbrRough; float pbrMetal; float pbrAO; vec3 pbrEmis; uniform vec2 uFade;
                 ${SURF_GLSL}\n${opts.fragDecl || ''}`)
             .replace('#include <map_fragment>', `
                 pbrN = normalize(vNW); pbrRough = 0.8; pbrMetal = 0.0; pbrAO = 1.0; pbrEmis = vec3(0.0);
+                ${opts.fade === false ? '' : `{
+                    float fadeK = 1.0 - smoothstep(uFade.x, uFade.y, distance(cameraPosition.xz, vPW.xz));
+                    if (fadeK < 0.999 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= fadeK) discard;
+                }`}
                 #ifdef DOUBLE_SIDED
                     if (!gl_FrontFacing) pbrN = -pbrN;
                 #endif

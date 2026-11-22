@@ -1,37 +1,103 @@
-// The plan of Port Meridian: terrain, districts and the street grid, all from one seed.
-// Half the size of the full game's island (3.8 by 2.6 km instead of 7.6 by 5.2), laid out
-// the same way: Downtown on the north shore of the harbour bay, the Old Quarter west of
-// it, the Boardwalk beach in the south-west, Harborside's docks in the south-east, the
-// Rustbelt east, the Airfield north-east, the Pine Ridge mountains across the north and
-// the Sunset Hills in the north-west.
+// The plan of the land: terrain, counties, districts and the road network, all from one
+// seed. Three counties of about 40 square kilometres each on one piece of land:
+//   Meridian County (urban)       the city of Port Meridian on its peninsula in the south,
+//                                 laid out as it always was (Downtown on the north shore of
+//                                 the harbour bay, the Old Quarter west of it, the Boardwalk
+//                                 beach, Harborside's docks, the Rustbelt, the Airfield, the
+//                                 Pine Ridge mountains and the Sunset Hills), grown northwards
+//                                 past the ridge: Midtown, Northgate, Foundry Row and more
+//   Brightwater County (suburban) west of the Cedar River: curving streets and cul-de-sacs of
+//                                 detached houses, a village centre, a golf course
+//   Cedar Fork County (rural)     east of the river: farmland, the small town of Cedar Fork,
+//                                 forest and hills in the north-east, a quarry, a lake
+// The city keeps the coordinates it had when it was an island of its own (x -1900..1900,
+// z -1300..1300), so its landmarks and old saved games are where they were.
+//
+// Roads run on a lattice of 45 m. In the city the lattice is square; outside it every
+// lattice point is moved by a slow noise field, so streets and highways curve. An edge
+// still joins two neighbouring lattice points and is "east-west" or "north-south" by the
+// line it lies on, but its real direction is from node to node: everything that needs a
+// direction takes it from the nodes.
+//
+// What is planned here is the whole land (heights, districts, roads). What stands on it
+// is made region by region as the player comes near (world/stream.js, world/lots.js).
 
-import { fbm2, noise2, smoothstep, clamp, lerp, Rng } from '../core/rng.js';
+import { fbm2, noise2, hash2, smoothstep, clamp, lerp, Rng } from '../core/rng.js';
 
-export const D = { DOWNTOWN: 0, HARBORSIDE: 1, BOARDWALK: 2, OLD_QUARTER: 3, SUNSET_HILLS: 4, RUSTBELT: 5, AIRFIELD: 6, PINE_RIDGE: 7, SEA: 255 };
+export const D = {
+    DOWNTOWN: 0, HARBORSIDE: 1, BOARDWALK: 2, OLD_QUARTER: 3, SUNSET_HILLS: 4, RUSTBELT: 5, AIRFIELD: 6, PINE_RIDGE: 7,
+    MIDTOWN: 8, NORTHGATE: 9, FOUNDRY: 10,
+    BRIGHTWATER: 11, MAPLE_GLEN: 12, FAIRVIEW: 13, WILLOW_CREEK: 14, GREENS: 15, NORTHSHORE: 16,
+    CEDAR_FORK: 17, AMBER_FIELDS: 18, HARLOW: 19, BLACKPINE: 20, STONECUT: 21, MILLBROOK: 22,
+    UPTOWN: 23, COLLEGE_PARK: 24, IRONWORKS: 25, OAKMONT: 26, ELMWOOD: 27, GOLDEN_PLAINS: 28, NORTH_HOLLOW: 29,
+    SEA: 255,
+};
 
-export const DISTRICTS = [
-    { id: 0, name: 'Downtown Core', seed: [2, 625], w: 1.0, color: '#3d5a9e', landmark: 'Meridian Tower' },
-    { id: 1, name: 'Harborside', seed: [677, 1025], w: 1.1, color: '#6f7f8f', landmark: 'the giant gantry crane' },
-    { id: 2, name: 'The Boardwalk', seed: [-798, 1025], w: 1.0, color: '#d8b98a', landmark: 'the big wheel' },
-    { id: 3, name: 'Old Quarter', seed: [-648, 575], w: 0.9, color: '#9a5a48', landmark: 'the clock tower' },
-    { id: 4, name: 'Sunset Hills', seed: [-1173, -425], w: 1.35, color: '#7fae6a', landmark: 'the hillside sign' },
-    { id: 5, name: 'Rustbelt', seed: [977, 475], w: 1.1, color: '#8e6a52', landmark: 'the twin smokestacks' },
-    { id: 6, name: 'The Airfield', seed: [1127, -575], w: 1.3, color: '#cdb487', landmark: 'the control tower' },
-    { id: 7, name: 'Pine Ridge', seed: [2, -775], w: 1.4, color: '#3f6f45', landmark: 'the fire lookout' },
+export const COUNTY = { URBAN: 0, SUBURBAN: 1, RURAL: 2 };
+export const COUNTIES = [
+    { id: 0, name: 'Meridian County', kind: 'urban', color: '#4f6fb0', traffic: 1.0, people: 1.0 },
+    { id: 1, name: 'Brightwater County', kind: 'suburban', color: '#7fae6a', traffic: 0.55, people: 0.4 },
+    { id: 2, name: 'Cedar Fork County', kind: 'rural', color: '#b9a25e', traffic: 0.22, people: 0.12 },
 ];
 
-export const WORLD = { x0: -2200, z0: -1600, x1: 2200, z1: 1600, cell: 4 };
+// kind says how a district is laid out and built (lots.js); the first eight are the city
+// as it was and keep their ids (postcards and races are counted by them).
+export const DISTRICTS = [
+    { id: 0, name: 'Downtown Core', seed: [2, 625], w: 1.0, color: '#3d5a9e', landmark: 'Meridian Tower', county: 0, kind: 'downtown' },
+    { id: 1, name: 'Harborside', seed: [677, 1025], w: 1.1, color: '#6f7f8f', landmark: 'the giant gantry crane', county: 0, kind: 'docks' },
+    { id: 2, name: 'The Boardwalk', seed: [-798, 1025], w: 1.0, color: '#d8b98a', landmark: 'the big wheel', county: 0, kind: 'beach' },
+    { id: 3, name: 'Old Quarter', seed: [-648, 575], w: 0.9, color: '#9a5a48', landmark: 'the clock tower', county: 0, kind: 'old' },
+    { id: 4, name: 'Sunset Hills', seed: [-1173, -425], w: 1.35, color: '#7fae6a', landmark: 'the hillside sign', county: 0, kind: 'villas' },
+    { id: 5, name: 'Rustbelt', seed: [977, 475], w: 1.1, color: '#8e6a52', landmark: 'the twin smokestacks', county: 0, kind: 'industry' },
+    { id: 6, name: 'The Airfield', seed: [1127, -575], w: 1.3, color: '#cdb487', landmark: 'the control tower', county: 0, kind: 'airfield' },
+    { id: 7, name: 'Pine Ridge', seed: [2, -775], w: 1.4, color: '#3f6f45', landmark: 'the fire lookout', county: 0, kind: 'ridge' },
+    { id: 8, name: 'Midtown', seed: [-1700, -2400], w: 1.1, color: '#5a70a8', landmark: 'the Exchange', county: 0, kind: 'midtown' },
+    { id: 9, name: 'Northgate', seed: [200, -2700], w: 1.1, color: '#a06a58', landmark: 'the water tower', county: 0, kind: 'blocks' },
+    { id: 10, name: 'Foundry Row', seed: [2150, -2300], w: 1.1, color: '#86705e', landmark: 'the gasholder', county: 0, kind: 'foundry' },
+    { id: 11, name: 'Brightwater', seed: [-4005, -4420], w: 0.42, color: '#c8b48a', landmark: 'the village green', county: 1, kind: 'village' },
+    { id: 12, name: 'Maple Glen', seed: [-5150, -2300], w: 1.1, color: '#8fb878', landmark: 'the elementary school', county: 1, kind: 'suburb' },
+    { id: 13, name: 'Fairview', seed: [-2100, -5300], w: 1.1, color: '#9cc083', landmark: 'the high school', county: 1, kind: 'suburb' },
+    { id: 14, name: 'Willow Creek', seed: [-4900, -6300], w: 1.1, color: '#86b070', landmark: 'the creek park', county: 1, kind: 'suburb', dens: 0.6 },
+    { id: 15, name: 'Brightwater Greens', seed: [-2300, -7100], w: 0.55, color: '#6fb46a', landmark: 'the clubhouse', county: 1, kind: 'golf' },
+    { id: 16, name: 'Northshore', seed: [-3900, -8500], w: 1.0, color: '#a4c48c', landmark: 'the lighthouse', county: 1, kind: 'suburb', dens: 0.5 },
+    { id: 17, name: 'Cedar Fork', seed: [3915, -5320], w: 0.3, color: '#b88a6a', landmark: 'the grain elevator', county: 2, kind: 'town' },
+    { id: 18, name: 'Amber Fields', seed: [5100, -2700], w: 1.2, color: '#c9b05c', landmark: 'the red barn', county: 2, kind: 'farm' },
+    { id: 19, name: 'Harlow Lake', seed: [1900, -5700], w: 1.0, color: '#a8b66a', landmark: 'the boat house', county: 2, kind: 'farm' },
+    { id: 20, name: 'Blackpine Forest', seed: [4500, -7900], w: 1.3, color: '#3f6f45', landmark: 'the ranger station', county: 2, kind: 'forest' },
+    { id: 21, name: 'Stonecut Quarry', seed: [5500, -4500], w: 0.4, color: '#9a968c', landmark: 'the quarry', county: 2, kind: 'quarry' },
+    { id: 22, name: 'Millbrook', seed: [2200, -7200], w: 1.0, color: '#6f8f55', landmark: 'the sawmill', county: 2, kind: 'woods' },
+    { id: 23, name: 'Uptown', seed: [-2900, -3500], w: 1.0, color: '#6478a6', landmark: 'the concert hall', county: 0, kind: 'midtown' },
+    { id: 24, name: 'College Park', seed: [-300, -3900], w: 1.0, color: '#a87864', landmark: 'the campus', county: 0, kind: 'blocks' },
+    { id: 25, name: 'Ironworks', seed: [2900, -3500], w: 1.0, color: '#7c6a5c', landmark: 'the rolling mill', county: 0, kind: 'foundry' },
+    { id: 26, name: 'Oakmont', seed: [-5500, -4400], w: 1.0, color: '#94bc7c', landmark: 'the reservoir', county: 1, kind: 'suburb' },
+    { id: 27, name: 'Elmwood', seed: [-1400, -8800], w: 1.0, color: '#8cb474', landmark: 'the old mill', county: 1, kind: 'suburb', dens: 0.6 },
+    { id: 28, name: 'Golden Plains', seed: [3500, -6300], w: 1.1, color: '#d0b866', landmark: 'the water tower', county: 2, kind: 'farm' },
+    { id: 29, name: 'North Hollow', seed: [1800, -9000], w: 1.0, color: '#5f8a50', landmark: 'the covered bridge', county: 2, kind: 'woods' },
+];
+
+export const WORLD = { x0: -6800, z0: -10480, x1: 6800, z1: 1600, cell: 4 };
 export const HM_NX = Math.round((WORLD.x1 - WORLD.x0) / WORLD.cell) + 1;
 export const HM_NZ = Math.round((WORLD.z1 - WORLD.z0) / WORLD.cell) + 1;
 
-export const GRID = { x0: -2025, z0: -1395, pitch: 45, nx: 91, nz: 63 };
+// The lattice. (104, 200) is the lattice point that was (0, 0) when the city was the whole
+// map; both are multiples of 8, so every line of the city keeps its class.
+export const GRID = { x0: -6705, z0: -10395, pitch: 45, nx: 299, nz: 263 };
 
+// The city's peninsula (the old island) and the land north of it.
 export const ISLAND = { a: 1890, b: 1290 };
+export const MAINLAND = { x: 0, z: -5050, a: 6330, b: 5000, n: 4 };
 export const BAY = { x: 142, z: 1400, r: 465 };
 export const PARK = { x: -198, z: 370, r: 105 };
 export const LAKE = { x: 277, z: -325, r: 150, level: 0 };
 export const RUNWAY = { x0: 640, x1: 1660, z: -560, w: 46 };
 export const AIRFIELD_PAD = { x0: 560, x1: 1740, z0: -760, z1: -420 };
+// The Cedar River (at sea level, from the north coast) and the lake at its head.
+export const RIVER = { pts: [[450, -10600], [330, -9000], [-90, -7800], [-460, -6600], [-170, -5700], [420, -5200], [1250, -4950]], w: 40 };
+export const HARLOW_LAKE = { x: 1650, z: -4900, r: 420 };
+// The quarry: a pit with terraces in the hills of the east.
+export const QUARRY = { x: 5500, z: -4500, r: 260, depth: 28 };
+// Where the city ends: its peninsula, and a rounded block of land north of it.
+export const CITY_EXT = { x: 0, z: -2100, a: 4360, b: 2450, n: 3 };
 
 // Road classes. Widths are kerb to kerb; lanes per direction; parking lane each side.
 export const ROAD = {
@@ -39,39 +105,83 @@ export const ROAD = {
     STREET: { id: 1, name: 'street', width: 11.6, lanes: 1, laneW: 3.4, park: 2.4, walk: 3.5, limit: 13.5 },
     LANE: { id: 2, name: 'lane', width: 6.0, lanes: 1, laneW: 3.0, park: 0, walk: 2.0, limit: 10 },
     RURAL: { id: 3, name: 'rural', width: 8.0, lanes: 1, laneW: 3.5, park: 0, walk: 0, limit: 20 },
+    HIGHWAY: { id: 4, name: 'highway', width: 17.0, lanes: 2, laneW: 3.6, park: 0, walk: 0, limit: 27 },
+    DIRT: { id: 5, name: 'dirt', width: 6.0, lanes: 1, laneW: 2.8, park: 0, walk: 0, limit: 12 },
+    RESID: { id: 6, name: 'residential', width: 8.4, lanes: 1, laneW: 3.3, park: 0, walk: 1.8, limit: 11 },
 };
-export const ROAD_BY_ID = [ROAD.AVENUE, ROAD.STREET, ROAD.LANE, ROAD.RURAL];
+export const ROAD_BY_ID = [ROAD.AVENUE, ROAD.STREET, ROAD.LANE, ROAD.RURAL, ROAD.HIGHWAY, ROAD.DIRT, ROAD.RESID];
 
-function lineAllowed(d, idx, eastWest) {
-    switch (d) {
-        case D.DOWNTOWN: return idx % 2 === 0;
-        case D.OLD_QUARTER: return true;
-        case D.HARBORSIDE: return eastWest ? idx % 2 === 0 : idx % 4 === 0;
-        case D.BOARDWALK: return idx % 2 === 0;
-        case D.SUNSET_HILLS: return idx % 2 === 0;
-        case D.RUSTBELT: return idx % 4 === 0;
-        case D.AIRFIELD: return idx % 4 === 0;
-        default: return idx % 8 === 4;
+// Highways: whole lattice lines (east-west ones by j, north-south ones by i).
+//   Route 9    the commuter highway just north of the ridge, coast to coast
+//   Route 12   along the city's northern edge, through Brightwater
+//   Route 40   across the north, over the river
+//   Route 3    down through the suburbs to the south shore (Brightwater's main street)
+//   Route 27   down through the farmland and Cedar Fork (its main street)
+export const HIGHWAYS = [
+    { name: 'Route 9', ew: true, idx: 196 },
+    { name: 'Route 12', ew: true, idx: 140 },
+    { name: 'Route 40', ew: true, idx: 76 },
+    { name: 'Route 3', ew: false, idx: 60 },
+    { name: 'Route 27', ew: false, idx: 236 },
+];
+const HWY_EW = new Set(HIGHWAYS.filter((h) => h.ew).map((h) => h.idx));
+const HWY_NS = new Set(HIGHWAYS.filter((h) => !h.ew).map((h) => h.idx));
+
+// Which lattice lines carry a road in a district of each kind. (ew: the line runs east-west.)
+function lineAllowed(kind, idx, eastWest, flip) {
+    switch (kind) {
+        case 'downtown': case 'midtown': case 'beach': case 'villas': return idx % 2 === 0;
+        case 'old': return true;
+        case 'blocks': return idx % 2 === 0;
+        case 'docks': return eastWest ? idx % 2 === 0 : idx % 4 === 0;
+        case 'industry': case 'airfield': case 'foundry': return idx % 4 === 0;
+        // houses: streets 90 m apart one way and 180 m the other (which way, by district)
+        case 'suburb': return (eastWest !== flip) ? idx % 2 === 0 : idx % 4 === 0;
+        case 'village': case 'town': return idx % 2 === 0;
+        case 'golf': return idx % 16 === 4;
+        case 'farm': return idx % 8 === 4;
+        case 'quarry': return idx % 8 === 4;
+        default: return idx % 8 === 4;      // ridge, forest, woods
     }
 }
-function lineClass(idx, d) {
-    if (d === D.PINE_RIDGE) return ROAD.RURAL;
-    const base = idx % 8 === 4 ? ROAD.AVENUE : idx % 2 === 0 ? ROAD.STREET : ROAD.LANE;
-    if (d === D.AIRFIELD && base !== ROAD.AVENUE) return ROAD.RURAL;
-    return base;
+function lineClass(kind, idx) {
+    const major = idx % 8 === 4;
+    switch (kind) {
+        case 'ridge': return ROAD.RURAL;
+        case 'airfield': return major ? ROAD.AVENUE : ROAD.RURAL;
+        case 'suburb': return major ? ROAD.STREET : ROAD.RESID;
+        case 'village': return major ? ROAD.AVENUE : ROAD.STREET;
+        case 'town': return major ? ROAD.STREET : ROAD.RESID;
+        case 'golf': return ROAD.RURAL;
+        case 'farm': return idx % 16 === 4 ? ROAD.RURAL : ROAD.DIRT;
+        case 'forest': case 'woods': return idx % 16 === 4 ? ROAD.RURAL : ROAD.DIRT;
+        case 'quarry': return ROAD.DIRT;
+        default: return major ? ROAD.AVENUE : idx % 2 === 0 ? ROAD.STREET : ROAD.LANE;
+    }
+}
+// Districts whose junctions all have traffic lights (elsewhere only those with a big road).
+const SIGNAL_ALL = new Set(['downtown', 'docks', 'beach', 'industry', 'midtown', 'blocks', 'foundry', 'village']);
+
+// The "radius" of a point in a rounded rectangle (1 on its outline); n is 3 or 4.
+function superR(x, z, e) {
+    const u = Math.abs(x - e.x) / e.a, v = Math.abs(z - e.z) / e.b;
+    if (e.n === 4) { const u2 = u * u, v2 = v * v; return Math.sqrt(Math.sqrt(u2 * u2 + v2 * v2)); }
+    return Math.cbrt(u * u * u + v * v * v);
 }
 
 export class Plan {
     constructor(seed = 1) {
         this.seed = seed;
         this.hm = new Float32Array(HM_NX * HM_NZ);
-        this.dmap = null;   // district per heightmap cell, 8 m
+        this.dmap = null;   // district per 16 m cell
         this.nodes = [];
         this.edges = [];
+        this._sp = new Float64Array(2);     // [the peninsula's own value, both]
     }
 
     // ---------------------------------------------------------------- shape
-    shore(x, z) {
+    // Metres inland (negative: out at sea) for the city's peninsula alone, as it was.
+    shoreOld(x, z) {
         const s = this.seed;
         let wx = x + 170 * fbm2(x / 950, z / 950, 3, s + 3);
         let wz = z + 170 * fbm2(x / 950 + 7.7, z / 950 - 3.1, 3, s + 4);
@@ -80,16 +190,65 @@ export class Plan {
         const u = Math.abs(wx) / ISLAND.a, v = Math.abs(wz) / ISLAND.b;
         const n = 2.7;
         const r = Math.pow(Math.pow(u, n) + Math.pow(v, n), 1 / n);
-        let inland = (1 - r) * ISLAND.b;
-        const bx = (x - BAY.x) * 0.78, bz = z - BAY.z;
-        const bay = Math.sqrt(bx * bx + bz * bz) - BAY.r + 30 * fbm2(x / 150, z / 150, 3, s + 7);
-        inland = Math.min(inland, bay);
+        return (1 - r) * ISLAND.b;
+    }
+    // The same for the land north of it: a rounded block with a ragged coast, the river
+    // and its lake cut into it.
+    shoreNew(x, z) {
+        const s = this.seed;
+        if (z > 900) return -1e4;
+        // (far from the coast its ragged outline does not matter)
+        const r0 = superR(x, z, MAINLAND);
+        let inland;
+        if (r0 < 0.7) inland = (1 - r0) * MAINLAND.b * 0.75;
+        else if (r0 > 1.35) return -1e3;
+        else {
+            const wx = x + 230 * fbm2(x / 1400, z / 1400, 3, s + 43) + 70 * fbm2(x / 330, z / 330, 3, s + 45);
+            const wz = z + 230 * fbm2(x / 1400 + 3.9, z / 1400 - 6.2, 3, s + 44) + 70 * fbm2(x / 330 - 8.4, z / 330 + 2.6, 3, s + 46);
+            inland = (1 - superR(wx, wz, MAINLAND)) * MAINLAND.b * 0.75;
+        }
+        if (inland > -200) {
+            // the river: distance to its centre line, wider towards the mouth
+            const P = RIVER.pts;
+            if (z < P[P.length - 1][1] + 600 && x > -1200 && x < 2400) {
+                let best = 1e9;
+                for (let k = 0; k < P.length - 1; k++) {
+                    const ax = P[k][0], az = P[k][1], bx = P[k + 1][0], bz = P[k + 1][1];
+                    const dx = bx - ax, dz = bz - az;
+                    const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
+                    const d = Math.hypot(x - ax - dx * t, z - az - dz * t) - RIVER.w * (1 + 0.8 * smoothstep(-7600, -9800, z));
+                    if (d < best) best = d;
+                }
+                best += 14 * fbm2(x / 120, z / 120, 2, s + 47);
+                if (best < inland) inland = best;
+                const lx = x - HARLOW_LAKE.x, lz = z - HARLOW_LAKE.z;
+                const lake = Math.sqrt(lx * lx + lz * lz * 1.5) * (1 + 0.2 * fbm2(x / 170, z / 170, 3, s + 48)) - HARLOW_LAKE.r;
+                if (lake < inland) inland = lake;
+            }
+        }
         return inland;
     }
-
-    naturalHeight(x, z) {
+    // Both together, with the harbour bay cut out: out[0] is the peninsula's own value,
+    // out[1] the whole land's.
+    shoreParts(x, z, out) {
         const s = this.seed;
-        const inlandM = this.shore(x, z);
+        const near = x > -2700 && x < 2700 && z > -2200;
+        const io = near ? this.shoreOld(x, z) : -1000;
+        const inw = this.shoreNew(x, z);
+        let inland = Math.max(io, inw);
+        if (z > 600) {
+            const bx = (x - BAY.x) * 0.78, bz = z - BAY.z;
+            const bay = Math.sqrt(bx * bx + bz * bz) - BAY.r + 30 * fbm2(x / 150, z / 150, 3, s + 7);
+            inland = Math.min(inland, bay);
+        }
+        out[0] = io; out[1] = inland;
+        return out;
+    }
+    shore(x, z) { return this.shoreParts(x, z, this._sp)[1]; }
+
+    naturalHeight(x, z, sp = this.shoreParts(x, z, this._sp)) {
+        const s = this.seed;
+        const inlandM = sp[1], io = sp[0];
         let h;
         if (inlandM < 0) {
             const out = -inlandM;
@@ -101,47 +260,104 @@ export class Plan {
         }
         const inland = smoothstep(40, 250, inlandM);
         h += 1.0 * fbm2(x / 190, z / 190, 3, s) * inland;
-        // Sunset Hills: a broad dome in the north-west.
-        {
-            const u = (x + 1223) / 750, v = (z + 575) / 575;
-            h += 78 * Math.exp(-(u * u + v * v) * 1.7) * (0.8 + 0.2 * fbm2(x / 130, z / 130, 3, s + 11)) * inland;
+        // ---- the city's own hills (only on the peninsula, as they were)
+        if (io > -300) {
+            const inOld = smoothstep(40, 250, io);
+            // Sunset Hills: a broad dome in the north-west.
+            {
+                const u = (x + 1223) / 750, v = (z + 575) / 575;
+                h += 78 * Math.exp(-(u * u + v * v) * 1.7) * (0.8 + 0.2 * fbm2(x / 130, z / 130, 3, s + 11)) * inOld;
+            }
+            // Pine Ridge: a ridge of mountains across the north.
+            {
+                const band = smoothstep(-300, -700, z) * smoothstep(30, 260, io);
+                const span = smoothstep(-820, -420, x) * smoothstep(840, 480, x);
+                if (band * span > 0) {
+                    const rr = 1 - Math.abs(fbm2(x / 310, z / 310, 4, s + 23));
+                    h += 190 * band * span * (0.3 + 0.7 * rr * rr);
+                }
+            }
+            // Dry flats with low dunes in the north-east.
+            {
+                const m = smoothstep(677, 927, x) * smoothstep(0, -250, z) * inOld;
+                if (m > 0) h += (3 + 0.8 * fbm2(x / 65, z / 65, 2, s + 37)) * m;
+            }
+            // The airfield is levelled.
+            {
+                const p = AIRFIELD_PAD;
+                const m = smoothstep(p.x0 - 60, p.x0 + 20, x) * smoothstep(p.x1 + 60, p.x1 - 20, x) * smoothstep(p.z0 - 60, p.z0 + 20, z) * smoothstep(p.z1 + 60, p.z1 - 20, z);
+                if (m > 0) h = lerp(h, 7.5, m);
+            }
         }
-        // Pine Ridge: a ridge of mountains across the north.
-        {
-            const band = smoothstep(-300, -700, z) * smoothstep(30, 260, inlandM);
-            const span = smoothstep(-820, -420, x) * smoothstep(840, 480, x);
-            const rr = 1 - Math.abs(fbm2(x / 310, z / 310, 4, s + 23));
-            h += 190 * band * span * (0.3 + 0.7 * rr * rr);
-        }
-        // Dry flats with low dunes in the north-east.
-        {
-            const m = smoothstep(677, 927, x) * smoothstep(0, -250, z) * inland;
-            h += (3 + 0.8 * fbm2(x / 65, z / 65, 2, s + 37)) * m;
-        }
-        // The airfield is levelled.
-        {
-            const p = AIRFIELD_PAD;
-            const m = smoothstep(p.x0 - 60, p.x0 + 20, x) * smoothstep(p.x1 + 60, p.x1 - 20, x) * smoothstep(p.z0 - 60, p.z0 + 20, z) * smoothstep(p.z1 + 60, p.z1 - 20, z);
-            if (m > 0) h = lerp(h, 7.5, m);
+        // ---- the land beyond the peninsula
+        const out = smoothstep(120, -260, io) * inland;
+        if (out > 0) {
+            // rolling country everywhere, gentler in the city's north
+            const urban = smoothstep(1.15, 0.85, superR(x, z, CITY_EXT));
+            h += (4 + 7 * (1 - urban)) * (0.5 + 0.5 * fbm2(x / 760, z / 760, 3, s + 61)) * out;
+            h += 9 * Math.max(0, fbm2(x / 1700 + 2.2, z / 1700 - 1.4, 2, s + 62)) * (1 - urban) * out;
+            // the Blackpine hills in the north-east, falling to the river and the coast
+            const mE = smoothstep(1900, 4300, x) * smoothstep(-6300, -7700, z) * smoothstep(60, 520, inlandM);
+            if (mE > 0) {
+                const rr = 1 - Math.abs(fbm2(x / 520, z / 520, 4, s + 63));
+                h += 120 * mE * (0.25 + 0.75 * rr * rr) * out;
+            }
+            // Stonecut: a hill in the east with the quarry dug into it
+            {
+                const qx = x - QUARRY.x, qz = z - QUARRY.z, qr = Math.sqrt(qx * qx + qz * qz);
+                const hill = Math.exp(-(qr * qr) / (520 * 520)) * smoothstep(60, 400, inlandM);
+                h += 38 * hill * out;
+                if (qr < QUARRY.r + 40) {
+                    const rn = qr * (1 + 0.12 * fbm2(x / 90, z / 90, 2, s + 64));
+                    // three terraces down to the floor
+                    const k = clamp(1 - rn / QUARRY.r, 0, 1);
+                    const step = Math.min(3, Math.floor(k * 4.2)) / 3;
+                    const floor = Math.max(h - QUARRY.depth * step, 6);
+                    h = lerp(h, floor, smoothstep(QUARRY.r + 30, QUARRY.r - 10, rn));
+                }
+            }
         }
         return h;
     }
 
     lakeCarve(x, z, h) {
         const dx = x - LAKE.x, dz = z - LAKE.z;
+        if (dx * dx + dz * dz > 220 * 220) return h;
         const r = Math.sqrt(dx * dx + dz * dz) * (1 + 0.22 * fbm2(x / 85, z / 85, 3, this.seed + 41));
         if (r >= LAKE.r) return h;
         const hollow = LAKE.level - 0.6 - 6 * (1 - Math.min(r / 100, 1) ** 2);
         return Math.min(h, lerp(hollow, Math.max(h, LAKE.level + 0.6), smoothstep(95, LAKE.r, r)));
     }
 
-    districtRaw(x, z) {
-        if (this.shore(x, z) < -20) return D.SEA;
+    // Which side of the river: the x of the county line at this z (the river, and a line
+    // from its bend down to the city).
+    riverX(z) {
+        const P = RIVER.pts;
+        if (z <= P[0][1]) return P[0][0];
+        for (let k = 0; k < P.length - 2; k++) {
+            if (z <= P[k + 1][1]) return lerp(P[k][0], P[k + 1][0], (z - P[k][1]) / (P[k + 1][1] - P[k][1]));
+        }
+        return P[P.length - 2][0];
+    }
+    // How far inside the city's county a point is, roughly in metres (negative: outside).
+    cityDepth(x, z, io) {
         const s = this.seed;
+        const wx = x + 110 * fbm2(x / 800, z / 800, 2, s + 71), wz = z + 110 * fbm2(x / 800 + 5.1, z / 800 - 2.7, 2, s + 72);
+        return Math.max(io + 60, (1 - superR(wx, wz, CITY_EXT)) * CITY_EXT.b);
+    }
+    countyRaw(x, z, io) {
+        if (this.cityDepth(x, z, io) > 0) return COUNTY.URBAN;
+        const wx = x + 60 * fbm2(x / 500, z / 500, 2, this.seed + 73);
+        return wx < this.riverX(z) ? COUNTY.SUBURBAN : COUNTY.RURAL;
+    }
+    districtRaw(x, z, io = this.shoreParts(x, z, this._sp)[0]) {
+        const s = this.seed;
+        const county = this.countyRaw(x, z, io);
         const wx = x + 90 * fbm2(x / 400, z / 400, 2, s + 51);
         const wz = z + 90 * fbm2(x / 400 + 3.3, z / 400 - 8.1, 2, s + 52);
         let best = 0, bd = 1e9;
         for (const d of DISTRICTS) {
+            if (d.county !== county) continue;
             const dx = wx - d.seed[0], dz = wz - d.seed[1];
             const dist = Math.sqrt(dx * dx + dz * dz) / d.w;
             if (dist < bd) { bd = dist; best = d.id; }
@@ -153,57 +369,137 @@ export class Plan {
     build(progress) {
         this.buildTerrain();
         progress && progress('terrain');
-        this.buildDistrictMap();
         this.buildRoads();
         progress && progress('streets');
         this.carveRoads();
+        this.measure();
         return this;
     }
 
     buildTerrain() {
-        // The smooth natural terrain is computed on an 8 m lattice and filled in.
-        const step = 2;
+        // The natural terrain is worked out on a 16 m lattice (with it: how far inland
+        // each point is, and its district), on an 8 m one over the city, and filled in.
+        const s = this.seed;
+        const C = 16, step = C / WORLD.cell;
         const cx = Math.ceil((HM_NX - 1) / step) + 1, cz = Math.ceil((HM_NZ - 1) / step) + 1;
         const coarse = new Float32Array(cx * cz);
+        this.sW = cx; this.sH = cz;
+        this.smap = new Float32Array(cx * cz);
+        this.dW = cx; this.dH = cz;
+        this.dmap = new Uint8Array(cx * cz);
+        const sp = new Float64Array(2);
         // LAKE.level: a little below the ground round the lake.
         LAKE.level = this.naturalHeight(LAKE.x, LAKE.z + LAKE.r + 30) - 2.5;
         for (let j = 0; j < cz; j++) {
-            const z = WORLD.z0 + j * step * WORLD.cell;
+            const z = WORLD.z0 + j * C;
             for (let i = 0; i < cx; i++) {
-                const x = WORLD.x0 + i * step * WORLD.cell;
-                coarse[j * cx + i] = this.lakeCarve(x, z, this.naturalHeight(x, z));
+                const x = WORLD.x0 + i * C;
+                this.shoreParts(x, z, sp);
+                const h = this.lakeCarve(x, z, this.naturalHeight(x, z, sp));
+                const k = j * cx + i;
+                coarse[k] = h;
+                this.smap[k] = sp[1];
+                this.dmap[k] = sp[1] < -24 || h < -1 ? D.SEA : this.districtRaw(x + C / 2, z + C / 2, sp[0]);
             }
         }
+        // 16 m to 4 m: Catmull-Rom, so slopes have no creases
         const hm = this.hm;
-        for (let j = 0; j < HM_NZ; j++) {
-            const fj = j / step, j0 = Math.min(Math.floor(fj), cz - 2), tj = fj - j0;
+        const cr = (a, b, c, d, t) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+        const rowT = new Float32Array(HM_NX), rowI = new Int32Array(HM_NX);
+        for (let i = 0; i < HM_NX; i++) { const f = i / step; rowI[i] = Math.min(Math.floor(f), cx - 2); rowT[i] = f - rowI[i]; }
+        const tmp = new Float32Array(cz * HM_NX);
+        for (let j = 0; j < cz; j++) {
+            const o = j * cx;
             for (let i = 0; i < HM_NX; i++) {
-                const fi = i / step, i0 = Math.min(Math.floor(fi), cx - 2), ti = fi - i0;
-                const a = coarse[j0 * cx + i0], b = coarse[j0 * cx + i0 + 1];
-                const c = coarse[(j0 + 1) * cx + i0], d = coarse[(j0 + 1) * cx + i0 + 1];
-                hm[j * HM_NX + i] = (a + (b - a) * ti) * (1 - tj) + (c + (d - c) * ti) * tj;
+                const i0 = rowI[i], t = rowT[i];
+                const a = coarse[o + Math.max(i0 - 1, 0)], b = coarse[o + i0], c = coarse[o + i0 + 1], d = coarse[o + Math.min(i0 + 2, cx - 1)];
+                tmp[j * HM_NX + i] = t === 0 ? b : cr(a, b, c, d, t);
+            }
+        }
+        for (let j = 0; j < HM_NZ; j++) {
+            const f = j / step, j0 = Math.min(Math.floor(f), cz - 2), t = f - j0;
+            const ra = Math.max(j0 - 1, 0) * HM_NX, rb = j0 * HM_NX, rc = (j0 + 1) * HM_NX, rd = Math.min(j0 + 2, cz - 1) * HM_NX;
+            const o = j * HM_NX;
+            if (t === 0) { for (let i = 0; i < HM_NX; i++) hm[o + i] = tmp[rb + i]; continue; }
+            for (let i = 0; i < HM_NX; i++) hm[o + i] = cr(tmp[ra + i], tmp[rb + i], tmp[rc + i], tmp[rd + i], t);
+        }
+        // The city at 8 m, as it was built when it was the whole map (blended in at the edge).
+        {
+            const R = { x0: -2192, x1: 2192, z0: -1592, z1: 1592 };
+            const st = 2, i0 = (R.x0 - WORLD.x0) / WORLD.cell, j0 = (R.z0 - WORLD.z0) / WORLD.cell;
+            const nx = (R.x1 - R.x0) / WORLD.cell + 1, nz = (R.z1 - R.z0) / WORLD.cell + 1;
+            const fx = (nx - 1) / st + 1, fz = (nz - 1) / st + 1;
+            const fine = new Float32Array(fx * fz);
+            for (let j = 0; j < fz; j++) {
+                const z = R.z0 + j * st * WORLD.cell;
+                for (let i = 0; i < fx; i++) {
+                    const x = R.x0 + i * st * WORLD.cell;
+                    this.shoreParts(x, z, sp);
+                    fine[j * fx + i] = sp[0] > -160 || sp[1] < 40 ? this.lakeCarve(x, z, this.naturalHeight(x, z, sp)) : NaN;
+                }
+            }
+            for (let j = 0; j < nz; j++) {
+                const fj = j / st, ja = Math.min(Math.floor(fj), fz - 2), tj = fj - ja;
+                const z = R.z0 + j * WORLD.cell;
+                for (let i = 0; i < nx; i++) {
+                    const fi = i / st, ia = Math.min(Math.floor(fi), fx - 2), ti = fi - ia;
+                    const a = fine[ja * fx + ia], b = fine[ja * fx + ia + 1], c = fine[(ja + 1) * fx + ia], d = fine[(ja + 1) * fx + ia + 1];
+                    const v = (a + (b - a) * ti) * (1 - tj) + (c + (d - c) * ti) * tj;
+                    if (v !== v) continue;
+                    const x = R.x0 + i * WORLD.cell;
+                    const m = smoothstep(0, 96, Math.min(x - R.x0, R.x1 - x, z - R.z0, R.z1 - z));
+                    const k = (j0 + j) * HM_NX + i0 + i;
+                    hm[k] = lerp(hm[k], v, m);
+                }
             }
         }
         // Fine grain on land.
         for (let j = 0; j < HM_NZ; j++) {
+            const o = j * HM_NX;
             for (let i = 0; i < HM_NX; i++) {
-                const k = j * HM_NX + i;
-                if (hm[k] > 1.5) hm[k] += 0.25 * noise2(i * 0.37, j * 0.37, this.seed + 77);
+                if (hm[o + i] > 1.5) hm[o + i] += 0.25 * noise2(i * 0.37, j * 0.37, s + 77);
             }
+        }
+        // Where the lattice points are: square in the city, swaying outside it.
+        const { nx, nz } = GRID;
+        this.lx = new Float32Array(nx * nz); this.lz = new Float32Array(nx * nz);
+        for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+            const x = GRID.x0 + i * GRID.pitch, z = GRID.z0 + j * GRID.pitch;
+            const k = j * nx + i;
+            let wx = 0, wz = 0;
+            const far = x < -2500 || x > 2500 || z < -2100;
+            const io = far ? -1000 : this.shoreOld(x, z);
+            const m = smoothstep(-70, -420, this.cityDepth(x, z, io));
+            if (m > 0) {
+                wx = m * (46 * fbm2(x / 1350, z / 1350, 2, s + 81) + 15 * noise2(x / 410, z / 410, s + 83));
+                wz = m * (46 * fbm2(x / 1350 + 4.7, z / 1350 - 3.3, 2, s + 82) + 15 * noise2(x / 410 - 6.1, z / 410 + 1.9, s + 84));
+            }
+            this.lx[k] = x + wx; this.lz[k] = z + wz;
         }
     }
 
-    buildDistrictMap() {
-        // 16 m cells.
-        this.dW = Math.ceil((WORLD.x1 - WORLD.x0) / 16);
-        this.dH = Math.ceil((WORLD.z1 - WORLD.z0) / 16);
-        this.dmap = new Uint8Array(this.dW * this.dH);
-        for (let j = 0; j < this.dH; j++) {
-            for (let i = 0; i < this.dW; i++) {
-                const x = WORLD.x0 + (i + 0.5) * 16, z = WORLD.z0 + (j + 0.5) * 16;
-                this.dmap[j * this.dW + i] = this.heightRaw(x, z) < -1 ? D.SEA : this.districtRaw(x, z);
-            }
+    // Measured land (above the sea, the mountain lake left out) per county, in km2.
+    measure() {
+        const a = [0, 0, 0];
+        const C = 16;
+        for (let j = 0; j < this.dH; j++) for (let i = 0; i < this.dW; i++) {
+            const d = this.dmap[j * this.dW + i];
+            if (d === D.SEA) continue;
+            const x = WORLD.x0 + i * C + C / 2, z = WORLD.z0 + j * C + C / 2;
+            if (this.heightRaw(x, z) < 0.3) continue;
+            if ((x - LAKE.x) ** 2 + (z - LAKE.z) ** 2 < LAKE.r * LAKE.r && this.heightRaw(x, z) < LAKE.level) continue;
+            a[DISTRICTS[d].county] += C * C;
         }
+        this.countyAreas = a.map((v) => Math.round(v / 1e4) / 100);
+        this.viewSpots = {
+            suburb: { x: DISTRICTS[D.MAPLE_GLEN].seed[0], z: DISTRICTS[D.MAPLE_GLEN].seed[1] },
+            village: { x: DISTRICTS[D.BRIGHTWATER].seed[0], z: DISTRICTS[D.BRIGHTWATER].seed[1] },
+            rural: { x: DISTRICTS[D.AMBER_FIELDS].seed[0] - 60, z: DISTRICTS[D.AMBER_FIELDS].seed[1] },
+            town: { x: DISTRICTS[D.CEDAR_FORK].seed[0], z: DISTRICTS[D.CEDAR_FORK].seed[1] + 60 },
+            farm: { x: DISTRICTS[D.AMBER_FIELDS].seed[0] - 300, z: DISTRICTS[D.AMBER_FIELDS].seed[1] - 300 },
+            forest: { x: DISTRICTS[D.BLACKPINE].seed[0], z: DISTRICTS[D.BLACKPINE].seed[1] },
+            midtown: { x: DISTRICTS[D.MIDTOWN].seed[0], z: DISTRICTS[D.MIDTOWN].seed[1] },
+        };
     }
 
     district(x, z) {
@@ -222,6 +518,25 @@ export class Plan {
             }
         }
         return D.SEA;
+    }
+    // The county of a spot: 0 urban, 1 suburban, 2 rural (-1 out at sea).
+    county(x, z) {
+        const d = this.districtNear(x, z);
+        return d === D.SEA ? -1 : DISTRICTS[d].county;
+    }
+    kind(x, z) {
+        const d = this.district(x, z);
+        return d === D.SEA ? 'sea' : DISTRICTS[d].kind;
+    }
+    // Metres inland, from the map made with the terrain (bilinear, 16 m).
+    inland(x, z) {
+        const fx = (x - WORLD.x0) / 16, fz = (z - WORLD.z0) / 16;
+        let i = Math.floor(fx), j = Math.floor(fz);
+        if (i < 0) i = 0; else if (i > this.sW - 2) i = this.sW - 2;
+        if (j < 0) j = 0; else if (j > this.sH - 2) j = this.sH - 2;
+        const tx = clamp(fx - i, 0, 1), tz = clamp(fz - j, 0, 1);
+        const m = this.smap, k = j * this.sW + i;
+        return (m[k] + (m[k + 1] - m[k]) * tx) * (1 - tz) + (m[k + this.sW] + (m[k + this.sW + 1] - m[k + this.sW]) * tx) * tz;
     }
 
     heightRaw(x, z) {
@@ -248,13 +563,16 @@ export class Plan {
     }
 
     // ---------------------------------------------------------------- roads
+    // Lattice point (i, j): where it lies.
     gx(i) { return GRID.x0 + i * GRID.pitch; }
     gz(j) { return GRID.z0 + j * GRID.pitch; }
+    px(i, j) { return this.lx[j * GRID.nx + i]; }
+    pz(i, j) { return this.lz[j * GRID.nx + i]; }
     nodeId(i, j) { return j * GRID.nx + i; }
 
     landOK(x, z) {
         if (this.heightRaw(x, z) < 1.6) return false;
-        if (this.shore(x, z) < 10) return false;
+        if (this.inland(x, z) < 10) return false;
         const dx = x - LAKE.x, dz = z - LAKE.z;
         if (dx * dx + dz * dz < (LAKE.r + 25) ** 2) return false;
         return true;
@@ -262,56 +580,90 @@ export class Plan {
 
     buildRoads() {
         const { nx, nz } = GRID;
+        const s = this.seed;
+        const lx = this.lx, lz = this.lz;
         // Node heights: the terrain smoothed over the neighbourhood.
         const nh = new Float32Array(nx * nz);
         const land = new Uint8Array(nx * nz);
+        const kindOf = new Array(nx * nz);
         for (let j = 0; j < nz; j++) {
             for (let i = 0; i < nx; i++) {
-                const x = this.gx(i), z = this.gz(j);
-                let s = 0, n = 0;
-                for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { s += this.heightRaw(x + a * 14, z + b * 14); n++; }
-                nh[j * nx + i] = Math.max(s / n, 2.0);
-                land[j * nx + i] = this.landOK(x, z) ? 1 : 0;
+                const k = j * nx + i, x = lx[k], z = lz[k];
+                let sum = 0, n = 0;
+                for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { sum += this.heightRaw(x + a * 14, z + b * 14); n++; }
+                nh[k] = Math.max(sum / n, 2.0);
+                land[k] = this.landOK(x, z) ? 1 : 0;
             }
         }
-        const edgesH = new Int32Array(nx * nz).fill(-1);  // edge from (i,j) to (i+1,j)
-        const edgesV = new Int32Array(nx * nz).fill(-1);  // edge from (i,j) to (i,j+1)
         const edges = [];
         const inRunway = (x, z) => x > RUNWAY.x0 - 60 && x < RUNWAY.x1 + 60 && Math.abs(z - RUNWAY.z) < 120;
         const inPark = (x, z) => (x - PARK.x) ** 2 + (z - PARK.z) ** 2 < (PARK.r - 10) ** 2;
+        const inQuarry = (x, z) => (x - QUARRY.x) ** 2 + (z - QUARRY.z) ** 2 < (QUARRY.r + 30) ** 2;
+        const onHwy = (i, j) => HWY_EW.has(j) || HWY_NS.has(i);
         const tryEdge = (i0, j0, i1, j1, eastWest) => {
             const a = j0 * nx + i0, b = j1 * nx + i1;
-            if (!land[a] || !land[b]) return -1;
-            const x0 = this.gx(i0), z0 = this.gz(j0), x1 = this.gx(i1), z1 = this.gz(j1);
+            const x0 = lx[a], z0 = lz[a], x1 = lx[b], z1 = lz[b];
             const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
             const d = this.district(mx, mz);
-            if (d === D.SEA) return -1;
             const idx = eastWest ? j0 : i0;
-            if (!lineAllowed(d, idx, eastWest)) return -1;
+            const hwy = eastWest ? HWY_EW.has(idx) : HWY_NS.has(idx);
+            // Route 40 and two country roads cross the river on causeways; nothing else
+            // goes into the water
+            const wet = !land[a] || !land[b];
+            const cause = eastWest && (hwy || idx % 16 === 4) && mz < -5300 && Math.abs(mx) < 1400 && this.inland(mx, mz) > -90 && this.inland(x0, z0) > -90 && this.inland(x1, z1) > -90;
+            if (wet && !cause) return -1;
+            if (d === D.SEA && !cause) return -1;
+            const ds = DISTRICTS[d === D.SEA ? this.districtNear(mx, mz) : d];
+            if (!ds) return -1;
+            const kind = ds.kind;
+            if (!hwy) {
+                if (!lineAllowed(kind, idx, eastWest, ds.id % 2 === 1)) return -1;
+                // side roads join a highway only on the main lines (in a town it is the main street)
+                if (idx % 8 !== 4 && kind !== 'village' && kind !== 'town' && (onHwy(i0, j0) || onHwy(i1, j1))) return -1;
+                if (inQuarry(mx, mz)) return -1;
+                // cul-de-sacs: a residential street loses the last piece before the cross street
+                if (kind === 'suburb' && idx % 8 !== 4) {
+                    const along = eastWest ? i0 : j0, across = idx;
+                    const flip = ds.id % 2 === 1;
+                    const longSide = eastWest !== flip;      // streets of this direction are the close-set ones
+                    const seg = Math.floor(along / 4);
+                    if (longSide) {
+                        const h = hash2(seg, across, s + 91);
+                        if (h < 0.42 && along % 4 === (hash2(seg, across, s + 92) < 0.5 ? 0 : 3)) return -1;
+                    } else if (hash2(Math.floor(along / 2), across, s + 93) < 0.16) return -1;
+                }
+                // farm tracks come and go
+                if ((kind === 'farm' || kind === 'forest' || kind === 'woods') && idx % 16 !== 4 && hash2(Math.floor((eastWest ? i0 : j0) / 8), idx, s + 94) < (kind === 'farm' ? 0.35 : 0.6)) return -1;
+            }
             if (inRunway(mx, mz) || inRunway(x0, z0) || inRunway(x1, z1)) return -1;
             if (inPark(mx, mz)) return -1;
-            for (let t = 0.25; t < 1; t += 0.25) if (!this.landOK(lerp(x0, x1, t), lerp(z0, z1, t))) return -1;
-            const slope = Math.abs(nh[b] - nh[a]) / GRID.pitch;
-            if (slope > 0.17) return -1;
-            const cls = lineClass(idx, d);
-            const e = { id: edges.length, a, b, cls: cls.id, ew: eastWest, len: GRID.pitch, district: d };
+            if (!cause) for (let t = 0.25; t < 1; t += 0.25) if (!this.landOK(lerp(x0, x1, t), lerp(z0, z1, t))) return -1;
+            const len = Math.hypot(x1 - x0, z1 - z0);
+            const slope = Math.abs(nh[b] - nh[a]) / len;
+            if (slope > (hwy ? 0.24 : 0.17)) return -1;
+            let cls = hwy ? ROAD.HIGHWAY : lineClass(kind, idx);
+            // through Cedar Fork and Brightwater the highway is the main street
+            if (hwy && (kind === 'town' || kind === 'village')) cls = ROAD.AVENUE;
+            const e = { id: edges.length, a, b, cls: cls.id, ew: eastWest, len, district: ds.id };
             edges.push(e);
             return e.id;
         };
         for (let j = 0; j < nz; j++) {
             for (let i = 0; i < nx; i++) {
-                if (i + 1 < nx) edgesH[j * nx + i] = tryEdge(i, j, i + 1, j, true);
-                if (j + 1 < nz) edgesV[j * nx + i] = tryEdge(i, j, i, j + 1, false);
+                if (i + 1 < nx) tryEdge(i, j, i + 1, j, true);
+                if (j + 1 < nz) tryEdge(i, j, i, j + 1, false);
             }
         }
+        void kindOf;
         // Keep only the largest connected network.
-        const adj = Array.from({ length: nx * nz }, () => []);
-        for (const e of edges) { adj[e.a].push(e.id); adj[e.b].push(e.id); }
+        const adj = Array.from({ length: nx * nz }, () => null);
+        const link = (v, id) => { (adj[v] || (adj[v] = [])).push(id); };
+        for (const e of edges) { link(e.a, e.id); link(e.b, e.id); }
         const comp = new Int32Array(nx * nz).fill(-1);
         let bestC = -1, bestN = 0, c = 0;
-        for (let s = 0; s < nx * nz; s++) {
-            if (comp[s] >= 0 || adj[s].length === 0) continue;
-            const stack = [s]; comp[s] = c; let n = 0;
+        for (let st = 0; st < nx * nz; st++) {
+            if (comp[st] >= 0 || !adj[st]) continue;
+            const stack = [st]; comp[st] = c; let n = 0;
             while (stack.length) {
                 const v = stack.pop(); n++;
                 for (const ei of adj[v]) {
@@ -324,14 +676,15 @@ export class Plan {
         }
         const keep = edges.filter((e) => comp[e.a] === bestC);
         // Renumber nodes and edges.
-        const nodeMap = new Map();
+        const nodeMap = new Int32Array(nx * nz).fill(-1);
         const nodes = [];
         const getNode = (g) => {
-            let k = nodeMap.get(g);
-            if (k === undefined) {
-                k = nodes.length; nodeMap.set(g, k);
+            let k = nodeMap[g];
+            if (k < 0) {
+                k = nodes.length; nodeMap[g] = k;
                 const i = g % nx, j = Math.floor(g / nx);
-                nodes.push({ id: k, gi: i, gj: j, x: this.gx(i), z: this.gz(j), y: nh[g], edges: [], arms: [-1, -1, -1, -1], junction: false, signal: false, district: this.district(this.gx(i), this.gz(j)) });
+                const d = this.districtNear(lx[g], lz[g]);
+                nodes.push({ id: k, gi: i, gj: j, x: lx[g], z: lz[g], y: nh[g], edges: [], arms: [-1, -1, -1, -1], junction: false, signal: false, district: d === D.SEA ? 0 : d });
             }
             return k;
         };
@@ -345,6 +698,7 @@ export class Plan {
             if (e.ew) { nodes[a].arms[1] = ne.id; nodes[b].arms[3] = ne.id; }
             else { nodes[a].arms[2] = ne.id; nodes[b].arms[0] = ne.id; }
         }
+        const BIG = (cl) => cl === ROAD.AVENUE.id || cl === ROAD.HIGHWAY.id;
         for (const n of nodes) {
             const deg = n.edges.length;
             const straight = deg === 2 && ((n.arms[0] >= 0 && n.arms[2] >= 0) || (n.arms[1] >= 0 && n.arms[3] >= 0));
@@ -358,16 +712,25 @@ export class Plan {
             }
             n.hx = wx / 2; n.hz = wz / 2;   // half extent along x is set by north-south roads
             if (!n.junction) { n.hx = n.hz = 0; }
-            const urban = n.district !== D.PINE_RIDGE && n.district !== D.AIRFIELD && n.district !== D.SUNSET_HILLS;
-            const big = n.edges.some((ei) => finalEdges[ei].cls === ROAD.AVENUE.id);
-            n.signal = n.junction && deg >= 3 && (big || (urban && deg === 4 && n.district !== D.OLD_QUARTER));
-            if (n.junction && deg >= 3 && n.district === D.OLD_QUARTER && big) n.signal = true;
+            const ds = DISTRICTS[n.district];
+            const big = n.edges.some((ei) => BIG(finalEdges[ei].cls));
+            const paved = n.edges.filter((ei) => finalEdges[ei].cls !== ROAD.DIRT.id).length;
+            if (ds.id < 8) {
+                // the city as it was
+                const urban = n.district !== D.PINE_RIDGE && n.district !== D.AIRFIELD && n.district !== D.SUNSET_HILLS;
+                n.signal = n.junction && deg >= 3 && (big || (urban && deg === 4 && n.district !== D.OLD_QUARTER));
+            } else if (ds.county === COUNTY.RURAL && ds.kind !== 'town') {
+                n.signal = false;       // country junctions: give way
+            } else {
+                const collectors = n.edges.filter((ei) => finalEdges[ei].cls === ROAD.STREET.id || BIG(finalEdges[ei].cls)).length;
+                n.signal = n.junction && paved >= 3 && ((big && collectors >= 3) || (SIGNAL_ALL.has(ds.kind) && deg === 4) || (ds.kind === 'suburb' && collectors === 4));
+            }
             n.phaseOffset = (n.gi * 7 + n.gj * 13) % 4;
+            n.dead = deg === 1;
         }
         this.nodes = nodes;
         this.edges = finalEdges;
-        this.gridNode = new Int32Array(nx * nz).fill(-1);
-        for (const n of nodes) this.gridNode[n.gj * nx + n.gi] = n.id;
+        this.gridNode = nodeMap;
         this.edgeH = new Int32Array(nx * nz).fill(-1);
         this.edgeV = new Int32Array(nx * nz).fill(-1);
         for (const e of finalEdges) {
@@ -393,32 +756,29 @@ export class Plan {
     carveRoads() {
         const hm = this.hm;
         const cell = WORLD.cell;
-        const apply = (x0, z0, x1, z1, hAt, core, margin) => {
-            // Axis-aligned band [x0,x1]x[z0,z1] widened by core+margin across.
-            const ew = Math.abs(x1 - x0) > Math.abs(z1 - z0);
-            const minX = Math.min(x0, x1) - (ew ? 0 : core + margin), maxX = Math.max(x0, x1) + (ew ? 0 : core + margin);
-            const minZ = Math.min(z0, z1) - (ew ? core + margin : 0), maxZ = Math.max(z0, z1) + (ew ? core + margin : 0);
-            const i0 = Math.max(0, Math.floor((minX - WORLD.x0) / cell)), i1 = Math.min(HM_NX - 1, Math.ceil((maxX - WORLD.x0) / cell));
-            const j0 = Math.max(0, Math.floor((minZ - WORLD.z0) / cell)), j1 = Math.min(HM_NZ - 1, Math.ceil((maxZ - WORLD.z0) / cell));
+        // Along every edge the ground is brought to the road's height: fully within `core`
+        // metres of the centre line, fading out over `margin` more.
+        for (const e of this.edges) {
+            const A = this.nodes[e.a], B = this.nodes[e.b];
+            const cls = ROAD_BY_ID[e.cls];
+            const core = cls.width / 2 + cls.walk + 1.5, margin = e.cls === ROAD.HIGHWAY.id ? 12 : 7;
+            const r = core + margin;
+            const dx = B.x - A.x, dz = B.z - A.z, l2 = dx * dx + dz * dz;
+            const i0 = Math.max(0, Math.floor((Math.min(A.x, B.x) - r - WORLD.x0) / cell)), i1 = Math.min(HM_NX - 1, Math.ceil((Math.max(A.x, B.x) + r - WORLD.x0) / cell));
+            const j0 = Math.max(0, Math.floor((Math.min(A.z, B.z) - r - WORLD.z0) / cell)), j1 = Math.min(HM_NZ - 1, Math.ceil((Math.max(A.z, B.z) + r - WORLD.z0) / cell));
             for (let j = j0; j <= j1; j++) {
                 const z = WORLD.z0 + j * cell;
                 for (let i = i0; i <= i1; i++) {
                     const x = WORLD.x0 + i * cell;
-                    let t, across;
-                    if (ew) { t = clamp((x - x0) / (x1 - x0), 0, 1); across = Math.abs(z - z0); }
-                    else { t = clamp((z - z0) / (z1 - z0), 0, 1); across = Math.abs(x - x0); }
-                    const w = 1 - smoothstep(core, core + margin, across);
-                    if (w <= 0) continue;
+                    const t = clamp(((x - A.x) * dx + (z - A.z) * dz) / l2, 0, 1);
+                    const ox = x - A.x - dx * t, oz = z - A.z - dz * t;
+                    const across = Math.sqrt(ox * ox + oz * oz);
+                    if (across >= r) continue;
+                    const w = 1 - smoothstep(core, r, across);
                     const k = j * HM_NX + i;
-                    const target = hAt(t) - 0.06;
-                    hm[k] = lerp(hm[k], target, w);
+                    hm[k] = lerp(hm[k], this.edgeHeight(e, t) - 0.06, w);
                 }
             }
-        };
-        for (const e of this.edges) {
-            const A = this.nodes[e.a], B = this.nodes[e.b];
-            const cls = ROAD_BY_ID[e.cls];
-            apply(A.x, A.z, B.x, B.z, (t) => this.edgeHeight(e, t), cls.width / 2 + cls.walk + 1.5, 7);
         }
         // Junction squares are level.
         for (const n of this.nodes) {
@@ -435,32 +795,39 @@ export class Plan {
         }
     }
 
-    // Road surface height at a point known to be on an edge.
-    roadHeightOnEdge(e, x, z) {
+    // Where a point lies along an edge: 0 at a, 1 at b.
+    edgeT(e, x, z) {
         const A = this.nodes[e.a], B = this.nodes[e.b];
-        const t = e.ew ? (x - A.x) / (B.x - A.x) : (z - A.z) / (B.z - A.z);
-        return this.edgeHeight(e, clamp(t, 0, 1));
+        const dx = B.x - A.x, dz = B.z - A.z;
+        return clamp(((x - A.x) * dx + (z - A.z) * dz) / (dx * dx + dz * dz), 0, 1);
     }
+    // Road surface height at a point known to be on an edge.
+    roadHeightOnEdge(e, x, z) { return this.edgeHeight(e, this.edgeT(e, x, z)); }
 
     // Nearest point on the network: returns {edge, x, z, t, dist}.
     nearestRoad(x, z, maxDist = 400) {
-        const i = Math.round((x - GRID.x0) / GRID.pitch), j = Math.round((z - GRID.z0) / GRID.pitch);
+        const P = GRID.pitch;
+        const i = Math.round((x - GRID.x0) / P), j = Math.round((z - GRID.z0) / P);
         let best = null, bd = maxDist;
-        const R = Math.ceil(maxDist / GRID.pitch) + 1;
+        const R = Math.ceil((maxDist + 70) / P) + 1;
+        const nodes = this.nodes;
         for (let r = 0; r <= R; r++) {
-            for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
-                if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
-                for (const ew of [true, false]) {
-                    const e = this.edgeAt(i + di, j + dj, ew); if (!e) continue;
-                    const A = this.nodes[e.a], B = this.nodes[e.b];
-                    let t;
-                    if (e.ew) t = clamp((x - A.x) / (B.x - A.x), 0, 1); else t = clamp((z - A.z) / (B.z - A.z), 0, 1);
-                    const px = lerp(A.x, B.x, t), pz = lerp(A.z, B.z, t);
-                    const d = Math.hypot(px - x, pz - z);
-                    if (d < bd) { bd = d; best = { edge: e, x: px, z: pz, t, dist: d }; }
+            for (let dj = -r; dj <= r; dj++) {
+                const step = Math.abs(dj) === r ? 1 : 2 * r;      // the ring only
+                for (let di = -r; di <= r; di += step || 1) {
+                    for (let w = 0; w < 2; w++) {
+                        const e = this.edgeAt(i + di, j + dj, w === 0); if (!e) continue;
+                        const A = nodes[e.a], B = nodes[e.b];
+                        const ex = B.x - A.x, ez = B.z - A.z;
+                        const t = clamp(((x - A.x) * ex + (z - A.z) * ez) / (ex * ex + ez * ez), 0, 1);
+                        const qx = A.x + ex * t, qz = A.z + ez * t;
+                        const d = Math.hypot(qx - x, qz - z);
+                        if (d < bd) { bd = d; best = { edge: e, x: qx, z: qz, t, dist: d }; }
+                    }
                 }
             }
-            if (best && r * GRID.pitch > bd + GRID.pitch) break;
+            // (lattice points are up to 70 m from where a square lattice would have them)
+            if (best && r * P > bd + P + 70) break;
         }
         return best;
     }

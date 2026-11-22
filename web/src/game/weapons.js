@@ -9,6 +9,7 @@ import { CLASSES, CALIBRES } from '../data/guns.js';
 import { ROAD_BY_ID } from '../world/plan.js';
 import { statsOf, gunOf, voiceOf, slotsOf, magSize } from './weapondata.js';
 import { gunParts, gunGeometry, gunMaterial, drawGun, drawFist, GUN_SCALE } from './gunmesh.js';
+import { gunMatFor } from './gunfinish.js';
 import { GunFx } from './gunfx.js';
 import { Surfaces } from './surfaces.js';
 import { Wheel } from './wheel.js';
@@ -170,6 +171,9 @@ export class Weapons {
             const g = this.specOf(this.gunDef, it.att);
             this.spec = g.spec;
             this.gun.geometry = g.geo;
+            // a gun with a finish has the finish material, and its laser its colour (gunfinish.js)
+            this.gun.material = gunMatFor(g.spec, gunMaterial());
+            this.beam.material.color.setHex(g.spec.laserCol ?? 0xff2418); this.dot.material.color.setHex(g.spec.laserCol ?? 0xff3a2a);
         }
         this.game.player.speedMul = this.stats.melee ? 1 : this.stats.move;
         this.hudKey = ''; this.crossKey = '';
@@ -397,7 +401,7 @@ export class Weapons {
             if (this.flashT > 0) {
                 this.flashT -= g.frameDt || 0.016;
                 L1.intensity = 120 * Math.max(0, this.flashT / 0.07);
-            } else { L1.intensity = 0; L1.angle = 0.55; L1.distance = 70; }
+            } else if (!(g.lendLamp && g.lendLamp(L1))) { L1.intensity = 0; L1.angle = 0.55; L1.distance = 70; }
         }
     }
 
@@ -445,7 +449,9 @@ export class Weapons {
         for (let i = 0; i < st.pellets; i++) {
             const a = Math.random() * Math.PI * 2, r = Math.tan(spread * Math.sqrt(Math.random()));
             _d.copy(_f).addScaledVector(_r, Math.cos(a) * r).addScaledVector(_u, Math.sin(a) * r).normalize();
+            this.live = true;
             const H = this.cast(_o.x, _o.y, _o.z, _d.x, _d.y, _d.z, st.range, this.hit);
+            this.live = false;
             const far = H.kind ? H.t : Math.min(st.range, 160);
             if (i < 4) this.fx.tracer(_muz.x, _muz.y, _muz.z, _o.x + _d.x * far, _o.y + _d.y * far, _o.z + _d.z * far, heavy ? 0.06 : 0.035, heavy ? 0.14 : 0.07);
             if (H.kind) { if (this.impact(H, _d.x, _d.y, _d.z, st.dmg, true)) any = true; }
@@ -530,6 +536,8 @@ export class Weapons {
         if (g.peds) for (const q of g.peds.list) test(q, false);
         if (g.officers) for (const q of g.officers.list) test(q, true);
         this.sound.punch();
+        // nobody in reach: the blow is a kick at the door or the shop window in front (world/interiors)
+        if (!best && g.interiors) { if (g.interiors.kick(p.pos.x, p.pos.y, p.pos.z, g.rig.yaw)) g.rig.addShake(0.12); }
         if (!best) return;
         if (cop) g.officers.shot(best, 30, fx, fz, false, true);
         else if (g.peds.shoved) g.peds.shoved(best, fx, fz);
@@ -547,7 +555,8 @@ export class Weapons {
         const g = this.game, world = this.world;
         H.kind = null; H.ref = null; H.head = false;
         let best = range;
-        const t = world.colliders.rayHit(ox, oy, oz, dx, dy, dz, best, _ch);
+        // (only a bullet breaks the glass in its way: `live` is set while a shot is being traced)
+        const t = world.colliders.rayHit(ox, oy, oz, dx, dy, dz, best, _ch, !!this.live);
         if (_ch.col) { best = t; H.kind = 'static'; H.ref = _ch.col; H.nx = _ch.nx; H.ny = _ch.ny; H.nz = _ch.nz; }
         // the ground and the water: march, then close in
         {
@@ -676,6 +685,8 @@ export class Weapons {
                 return true;
             }
             this.lastSurf = this.surf.impact(fx, this.sound, this.surf.ofStatic(H), H, dx, dy, dz, near, night);
+            // a wall, a window, a fuel pump: what the bullet does to it (game/destruction.js)
+            if (mine && g.destruction && !c.prop && !c.tree) g.destruction.bulletHit(c, H, dx, dy, dz, dmg);
             // light street furniture is knocked over; a hydrant gushes
             const ph = c.phys;
             if (c.prop && !c.prop.broken && ph && (ph.water || ph.mass < 40) && g.onProp) {
@@ -721,7 +732,7 @@ export class Weapons {
             fx.burst(H.x, H.y, H.z, -dx * 0.4, 0.3, -dz * 0.4, 4, 0xa01010, 1.8, 0.026, 9.8, 0.4, 0.6);
             const k = 0.5 + Math.random() * 0.9, gx = p.x + dx * k, gz = p.z + dz * k;
             fx.blood(gx, this.surfaceY(gx, gz, p.y + 0.4), gz, 0, 1, 0, 0.3 + Math.random() * 0.35);
-            const t = this.world.colliders.rayHit(H.x, H.y, H.z, dx, dy, dz, 3.2, _ch);
+            const t = this.world.colliders.rayHit(H.x, H.y, H.z, dx, dy, dz, 3.2, _ch, false);
             if (_ch.col && !_ch.col.prop && !_ch.col.parked) fx.blood(H.x + dx * t, H.y + dy * t, H.z + dz * t, _ch.nx, _ch.ny, _ch.nz, 0.35 + Math.random() * 0.4);
         } else fx.burst(H.x, H.y, H.z, -dx, 0.3, -dz, 5, 0xd8d2c4, 2, 0.03, 6, 0.35);
         const dead = cop ? g.officers.shot(p, dmg, dx, dz, H.head, false) : g.peds.shot(p, dmg, dx, dz, H.head);

@@ -8,11 +8,13 @@ import * as THREE from 'three';
 import { GUNS, CLASSES, CALIBRES } from '../data/guns.js';
 import { gunOf, gunName, className, slotsOf, statsOf, partsOf, partName, partPrice, SLOT_NAMES, BARS, magSize } from './weapondata.js';
 import { gunMaterial, drawGun, GUN_SCALE } from './gunmesh.js';
+import { gunMatFor, finishPage, finishBuy, finWith, isFactory } from './gunfinish.js';
 import { makeTextTexture } from '../world/textures.js';
 
 const $ = (id) => document.getElementById(id);
 const money = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
 const ARMOUR_PRICE = 5;      // a point
+export const GRENADE_PRICE = 150, GRENADE_MAX = 12;
 const _f = new THREE.Vector3(), _r = new THREE.Vector3();
 
 export class GunShop {
@@ -79,6 +81,7 @@ export class GunShop {
         this.body.addEventListener('mouseover', (e) => {
             const b = e.target.closest('[data-do="part"]');
             this.hoverPart(b ? b.dataset : null);
+            if (this.tab === 'fin') this.hoverFin(e.target.closest('[data-do="fin"]'));
         });
     }
 
@@ -105,8 +108,10 @@ export class GunShop {
         if (this.tab === 'range') this.tab = 'guns';
         this.render();
         g.ui.showHud(false);
-        // inside: the hall the shooting range uses is shown while the shop is open
-        g.range.group.visible = true;
+        // inside: the hall the shooting range uses is shown while the shop is open (the
+        // walk-in store shows its own room: gunstore.js)
+        if (!this.walkIn) g.range.group.visible = true;
+        else g.player.setVisible(false);
         this.preview.visible = true; this.disc.visible = true;
         this.showGun();
         this.update(0);
@@ -118,6 +123,7 @@ export class GunShop {
         g.state = 'playing';
         this.preview.visible = false; this.disc.visible = false;
         if (!g.range.active) g.range.group.visible = false;
+        if (this.walkIn) { g.player.setVisible(true); this.walkIn = null; }
         g.headLights[1].intensity = 0;
         g.ui.hideAll();
         g.ui.showHud(true);
@@ -135,6 +141,7 @@ export class GunShop {
         const att = tryAtt || (it ? it.att : partsOf(gun));
         const s = this.game.weapons.specOf(gun, att);
         this.preview.geometry = s.geo;
+        this.preview.material = gunMatFor(s.spec, gunMaterial());
         s.geo.computeBoundingBox();
         this.box = s.geo.boundingBox;
     }
@@ -143,10 +150,17 @@ export class GunShop {
     update(dt) {
         this.t += dt;
         const g = this.game, cam = g.camera, R = g.range;
-        // the camera stands in the hall behind the shop and looks at its plain side wall
         cam.up.set(0, 1, 0);
-        cam.position.set(R.cx + 3, R.Y + 1.5, R.cz + 2.4);
-        cam.lookAt(R.cx - 7, R.Y + 1.5, R.cz + 2.4);
+        if (this.walkIn) {
+            // in the store: through the player's eyes, looking at the rack, case or bench in front
+            const P = g.player.pos, w = this.walkIn;
+            cam.position.set(P.x, P.y + 1.6, P.z);
+            cam.lookAt(w.x, w.y, w.z);
+        } else {
+            // the camera stands in the hall behind the shop and looks at its plain side wall
+            cam.position.set(R.cx + 3, R.Y + 1.5, R.cz + 2.4);
+            cam.lookAt(R.cx - 7, R.Y + 1.5, R.cz + 2.4);
+        }
         if (cam.fov !== 36) { cam.fov = 36; cam.updateProjectionMatrix(); }
         cam.updateMatrixWorld();
         cam.getWorldDirection(_f);
@@ -179,12 +193,13 @@ export class GunShop {
     render() {
         const g = this.game, L = this.L;
         $('shopmoney').innerHTML = `Money: <b>${money(g.money)}</b>`;
-        const tabs = [['guns', 'Guns'], ['ammo', 'Ammunition and armour'], ['smith', 'Gunsmith'], ['range', 'Shooting range']];
+        const tabs = [['guns', 'Guns'], ['ammo', 'Ammunition and armour'], ['smith', 'Gunsmith'], ['fin', 'Finishes'], ['range', 'Shooting range']];
         this.tabsEl.innerHTML = tabs.map(([id, n]) => `<button data-do="tab" data-v="${id}" class="${this.tab === id ? 'on' : ''}">${n}</button>`).join('');
         let h = '';
         if (this.tab === 'guns') h = this.pageGuns();
         else if (this.tab === 'ammo') h = this.pageAmmo();
         else if (this.tab === 'smith') h = this.pageSmith();
+        else if (this.tab === 'fin') h = this.pageFin();
         else h = this.pageRange();
         this.body.innerHTML = h;
         // the outlines
@@ -252,7 +267,9 @@ export class GunShop {
         h += `<div class="row"><div><b>Body armour</b> <span class="small">takes most of a hit while it lasts</span><br><span class="have">${Math.round(L.armour)} / 100</span></div><div class="opts">${need > 0 ? this.btn('armour', 1, 'Body armour', need * ARMOUR_PRICE) : '<span class="small">as new</span>'}</div></div>`;
         const heal = Math.ceil(100 - L.health);
         h += `<div class="row"><div><b>First aid</b> <span class="small">health also comes back by itself out of trouble</span><br><span class="have">${Math.round(L.health)} / 100</span></div><div class="opts">${heal > 0 ? this.btn('heal', 1, 'First aid kit', heal * 2) : '<span class="small">in good health</span>'}</div></div>`;
-        void g;
+        // hand grenades (thrown with N: game/explosives.js)
+        const have = g.progress.grenades || 0;
+        h += `<div class="row"><div><b>M67 hand grenade</b> <span class="small">N throws it; it goes off after a moment and brings walls down</span><br><span class="have">${have} / ${GRENADE_MAX}</span></div><div class="opts">${have < GRENADE_MAX ? this.btn('grenade', 1, 'One grenade', GRENADE_PRICE) + this.btn('grenade', 4, 'Box of four', GRENADE_PRICE * 4) : '<span class="small">all you can carry</span>'}</div></div>`;
         return h + '</div>';
     }
 
@@ -281,6 +298,31 @@ export class GunShop {
             h += '</div></div>';
         }
         return h + '</div>';
+    }
+
+    // Finishes (gunfinish.js): pointing at one shows it on the gun on show.
+    pageFin() {
+        const L = this.L;
+        const owned = L.all().filter((x) => x && !gunOf(x).melee);      // (guns: not what is swung or poured)
+        if (!owned.includes(this.sel)) this.sel = owned.includes(L.current) ? L.current : owned[0];
+        const gun = gunOf(this.sel), it = L.inv[this.sel];
+        let h = '<div class="classes">';
+        for (const id of owned) h += `<button data-do="sel" data-v="${id}" class="${this.sel === id ? 'on' : ''}">${gunName(gunOf(id))}</button>`;
+        h += '</div>';
+        if (!gun || !it) return h + '<p>Buy a gun first.</p>';
+        return h + `<div class="detail"><h3>${gunName(gun)} <small>finishes: point at one to see it, choose it to buy it</small></h3></div>` + finishPage(it, (...a) => this.btn(...a), it.att.laser === 'laser');
+    }
+    hoverFin(b) {
+        const key = b ? `${b.dataset.k}|${b.dataset.v}` : '';
+        if (key === this.hoverKey) return;
+        this.hoverKey = key;
+        const it = this.L.inv[this.sel];
+        if (!it) return;
+        if (!b) { this.showGun(); return; }
+        const f = finWith(it, { k: b.dataset.k, v: b.dataset.v });
+        const att = { ...it.att };
+        if (isFactory(f)) delete att.fin; else att.fin = f;
+        this.showGun(att);
     }
 
     pageRange() {
@@ -345,6 +387,10 @@ export class GunShop {
             const need = Math.ceil(100 - L.health);
             if (need <= 0 || !this.pay(need * 2)) return;
             L.health = 100;
+        } else if (what === 'grenade') {
+            const n = Math.min(Number(v), GRENADE_MAX - (g.progress.grenades || 0));
+            if (n <= 0 || !this.pay(n * GRENADE_PRICE)) return;
+            g.progress.grenades = (g.progress.grenades || 0) + n;
         } else if (what === 'part') {
             const gun = gunOf(this.sel), it = L.inv[this.sel];
             if (!gun || !it || it.att[d.slot] === d.part) return;
@@ -353,6 +399,10 @@ export class GunShop {
             g.weapons.setPart(this.sel, d.slot, d.part);
             this.hoverKey = null;
             void magSize;
+        } else if (what === 'fin') {
+            if (!finishBuy(L, this.sel, { k: d.k, v: v }, (p) => this.pay(p))) return;
+            if (this.sel === L.current) g.weapons.refresh();
+            this.hoverKey = null;
         } else if (what === 'range') {
             if (!g.range) return;
             if (!this.pay(50)) return;

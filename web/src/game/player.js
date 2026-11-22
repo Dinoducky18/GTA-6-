@@ -68,15 +68,20 @@ export class Player {
         if (this.faceYaw !== null && this.knock <= 0) this.yaw = this.yaw + wrapAngle(this.faceYaw - this.yaw) * Math.min(1, dt * 18);
         if (s.jump > 0.5 && this.onGround && this.knock <= 0) { this.vel.y = 5.2; this.onGround = false; }
         this.vel.y -= 18 * dt;
-        this.pos.addScaledVector(this.vel, dt);
-        // walls and poles
-        const cols = this.world.colliders.query(this.pos.x, this.pos.z, 1.5);
-        for (const c of cols) {
-            if (c.y1 < this.pos.y + 0.45 || c.y0 > this.pos.y + 1.8) continue;
-            if (circleVs(c, this.pos.x, this.pos.z, this.radius, hit)) {
-                this.pos.x += hit.nx * hit.depth; this.pos.z += hit.nz * hit.depth;
-                const vn = this.vel.x * hit.nx + this.vel.z * hit.nz;
-                if (vn < 0) { this.vel.x -= hit.nx * vn; this.vel.z -= hit.nz * vn; }
+        this.pos.y += this.vel.y * dt;
+        // walls and poles (a long step, when frames are slow, is taken in pieces: a wall of
+        // a room is thin enough to be stepped through otherwise)
+        const sub = Math.min(8, Math.max(1, Math.ceil(Math.hypot(this.vel.x, this.vel.z) * dt / 0.2)));
+        for (let k = 0; k < sub; k++) {
+            this.pos.x += this.vel.x * dt / sub; this.pos.z += this.vel.z * dt / sub;
+            const cols = this.world.colliders.query(this.pos.x, this.pos.z, 1.5);
+            for (const c of cols) {
+                if (c.y1 < this.pos.y + 0.45 || c.y0 > this.pos.y + 1.8) continue;
+                if (circleVs(c, this.pos.x, this.pos.z, this.radius, hit)) {
+                    this.pos.x += hit.nx * hit.depth; this.pos.z += hit.nz * hit.depth;
+                    const vn = this.vel.x * hit.nx + this.vel.z * hit.nz;
+                    if (vn < 0) { this.vel.x -= hit.nx * vn; this.vel.z -= hit.nz * vn; }
+                }
             }
         }
         // stand on car roofs and bonnets; be pushed by them

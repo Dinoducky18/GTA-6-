@@ -1,0 +1,688 @@
+// What is on a storey: the rooms, the partition walls with their doorways, the
+// furniture and the people, all from the building's record and a seed, so the same
+// building is always furnished the same way. Nothing here knows where a building
+// stands: the use of a storey follows from the building's class (layout.js), who has
+// its shop front, and how big the floor is.
+//
+// planStorey(B, s, density) -> {
+//   use, rooms: [{ x0, z0, x1, z1, role }], walls: [{ x0, z0, x1, z1 }],
+//   items: [{ t, x, y, z, rot, tint, use, ... }], people: [{ x, z, yaw, pose, role, y }],
+//   floorCol, wallCol }
+// An item's front looks along (sin rot, cos rot).
+
+import { Rng } from '../../core/rng.js';
+import { PROPS } from './props.js';
+import { WALL_T } from './layout.js';
+
+const TINTS = [0x8a3b32, 0x2f5f8a, 0x3c7a4a, 0xb8862a, 0x6a4a8a, 0x4a4e58, 0xb86a3a, 0x2a7a7a, 0x9a9488, 0x7a2a4a];
+const FLOORS = { wood: 0x9a7248, tile: 0xb9b4a8, carpet: 0x5a6672, concrete: 0x7c7a76, lino: 0xa8b0a4, dark: 0x4a3626, marble: 0xcfc8ba, plank: 0x7a5a3a };
+const HALF = Math.PI / 2;
+
+// What a storey is used for.
+export function usageOf(B, s) {
+    const sp = B.special ? B.special.kind : null;
+    const cls = B.cls;
+    if (s === 0) {
+        if (sp) return sp;
+        if (B.storeys[0].shop) return B.tenant || 'shop';
+        if (cls === 'house' || cls === 'cabin') return 'home';
+        if (cls === 'flats') return 'flat';
+        if (cls === 'hotel') return 'lobby';
+        if (cls === 'mall') return 'shop';
+        if (cls === 'offices') return 'office';
+        return cls;                      // warehouse, factory, hangar, barn, silo, parking, petrol
+    }
+    if (sp === 'hospital') return 'ward';
+    if (sp === 'police') return s === 1 ? 'cells' : 'office';
+    if (cls === 'house' || cls === 'cabin') return 'homeup';
+    if (cls === 'flats') return 'flat';
+    if (cls === 'hotel') return 'hotelrooms';
+    if (cls === 'parking') return 'parking';
+    return 'office';
+}
+
+const overlap = (a, b, pad = 0) => a[0] < b[2] + pad && a[2] > b[0] - pad && a[1] < b[3] + pad && a[3] > b[1] - pad;
+
+class Fit {
+    constructor(rng, y, ceil, density) { this.rng = rng; this.y = y; this.ceil = ceil; this.density = density; this.blocked = []; this.items = []; this.people = []; }
+    block(x0, z0, x1, z1) { this.blocked.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]); }
+    free(r, pad = 0.04) { for (const b of this.blocked) if (overlap(r, b, pad)) return false; return true; }
+    opt(p) { return this.rng.next() < p * this.density; }
+    tint() { return this.rng.pick(TINTS); }
+    rectOf(type, x, z, rot) {
+        const [w, d] = PROPS[type].size;
+        const q = Math.abs(Math.sin(rot)) > 0.5;
+        const hw = (q ? d : w) / 2, hd = (q ? w : d) / 2;
+        return [x - hw, z - hd, x + hw, z + hd];
+    }
+    // put a thing at a place if nothing is in the way
+    at(type, x, z, rot = 0, o = {}) {
+        const r = this.rectOf(type, x, z, rot);
+        const room = o.room;
+        if (room && (r[0] < room.x0 - 0.01 || r[2] > room.x1 + 0.01 || r[1] < room.z0 - 0.01 || r[3] > room.z1 + 0.01)) return null;
+        if (!o.force && !this.free(r, o.pad ?? 0.04)) return null;
+        const it = { t: type, x, y: o.y ?? this.y, z, rot, tint: o.tint, use: o.use || null, solid: !!PROPS[type].solid && o.solid !== false, rect: r, h: PROPS[type].size[2] };
+        if (o.data) Object.assign(it, o.data);
+        this.items.push(it);
+        if (!o.ghost) this.blocked.push(o.clear ? this.grow(r, rot, o.clear) : r);
+        return it;
+    }
+    // the rectangle with room left in front of the thing
+    grow(r, rot, c) {
+        const fx = Math.sin(rot), fz = Math.cos(rot);
+        return [r[0] + Math.min(0, fx * c), r[1] + Math.min(0, fz * c), r[2] + Math.max(0, fx * c), r[3] + Math.max(0, fz * c)];
+    }
+    // against a wall of the room, its back to the wall; sides: 0 north (z0), 1 east (x1), 2 south (z1), 3 west (x0)
+    wall(room, type, o = {}) {
+        const [w, d] = PROPS[type].size;
+        const sides = o.sides || [0, 1, 2, 3];
+        for (let tries = 0; tries < (o.tries || 14); tries++) {
+            const side = sides[Math.floor(this.rng.next() * sides.length) % sides.length];
+            const len = side === 0 || side === 2 ? room.x1 - room.x0 : room.z1 - room.z0;
+            if (len < w + 0.2) continue;
+            const t = o.t !== undefined && tries === 0 ? o.t : this.rng.next();
+            const along = 0.1 + w / 2 + t * (len - w - 0.2);
+            const g = (o.gap ?? 0.03) + d / 2;
+            let x, z, rot;
+            if (side === 0) { x = room.x0 + along; z = room.z0 + g; rot = 0; } else if (side === 2) { x = room.x0 + along; z = room.z1 - g; rot = Math.PI; } else if (side === 3) { x = room.x0 + g; z = room.z0 + along; rot = HALF; } else { x = room.x1 - g; z = room.z0 + along; rot = -HALF; }
+            const it = this.at(type, x, z, rot, { ...o, room });
+            if (it) { it.side = side; return it; }
+        }
+        return null;
+    }
+    // a row of things along one wall, touching
+    row(room, types, side, o = {}) {
+        let total = 0;
+        for (const t of types) total += PROPS[t].size[0] + 0.02;
+        const len = side === 0 || side === 2 ? room.x1 - room.x0 : room.z1 - room.z0;
+        if (len < total + 0.3) return [];
+        let a = 0.15 + this.rng.next() * (len - total - 0.3);
+        const out = [];
+        for (const t of types) {
+            const [w, d] = PROPS[t].size;
+            const g = 0.03 + d / 2, along = a + w / 2;
+            let x, z, rot;
+            if (side === 0) { x = room.x0 + along; z = room.z0 + g; rot = 0; } else if (side === 2) { x = room.x1 - along; z = room.z1 - g; rot = Math.PI; } else if (side === 3) { x = room.x0 + g; z = room.z1 - along; rot = HALF; } else { x = room.x1 - g; z = room.z0 + along; rot = -HALF; }
+            const it = this.at(t, x, z, rot, { ...(o[t] || {}), room, clear: 0.6 });
+            if (it) out.push(it);
+            a += w + 0.02;
+        }
+        return out;
+    }
+    // a seat in front of a thing (a chair at a desk), facing it
+    seat(type, it, dist, o = {}) {
+        const fx = Math.sin(it.rot), fz = Math.cos(it.rot);
+        return this.at(type, it.x + fx * dist + (o.side || 0) * fz, it.z + fz * dist - (o.side || 0) * fx, it.rot + Math.PI, { use: 'sit', tint: o.tint ?? 0x3a3f48, room: o.room, pad: -0.2, ...o });
+    }
+    person(x, z, yaw, pose, role, y, extra) { this.people.push({ x, z, yaw, pose, role, y: y ?? this.y, ...(extra || {}) }); }
+    lamp(room, type = 'lamp') {
+        const cx = (room.x0 + room.x1) / 2, cz = (room.z0 + room.z1) / 2;
+        if (type === 'lamp') { this.items.push({ t: 'lamp', x: cx, y: this.ceil, z: cz, rot: 0 }); return; }
+        const nx = Math.max(1, Math.round((room.x1 - room.x0) / (7 / Math.max(0.5, this.density)))), nz = Math.max(1, Math.round((room.z1 - room.z0) / (5 / Math.max(0.5, this.density))));
+        for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) this.items.push({ t: 'striplamp', x: room.x0 + (i + 0.5) * (room.x1 - room.x0) / nx, y: this.ceil, z: room.z0 + (j + 0.5) * (room.z1 - room.z0) / nz, rot: 0 });
+    }
+}
+
+// ------------------------------------------------------------------ rooms
+function bsp(rect, target, minSide, rng, snapX, snapZ, walls, leaves, depth = 0) {
+    const w = rect.x1 - rect.x0, d = rect.z1 - rect.z0;
+    const area = w * d;
+    const canX = w >= minSide * 2, canZ = d >= minSide * 2;
+    if (depth > 9 || area <= target * (0.75 + rng.next() * 0.7) || (!canX && !canZ)) { leaves.push(rect); return; }
+    const alongX = canX && (!canZ || w > d * (0.85 + rng.next() * 0.3));
+    const lo = alongX ? rect.x0 : rect.z0, len = alongX ? w : d;
+    let at = lo + len * (0.38 + rng.next() * 0.24);
+    const snaps = alongX ? snapX : snapZ;
+    let bs = 1.1, sn = at;
+    for (const v of snaps) if (Math.abs(v - at) < bs && v - lo >= minSide && lo + len - v >= minSide) { bs = Math.abs(v - at); sn = v; }
+    at = sn;
+    const a = alongX ? { x0: rect.x0, x1: at, z0: rect.z0, z1: rect.z1 } : { x0: rect.x0, x1: rect.x1, z0: rect.z0, z1: at };
+    const b = alongX ? { x0: at, x1: rect.x1, z0: rect.z0, z1: rect.z1 } : { x0: rect.x0, x1: rect.x1, z0: at, z1: rect.z1 };
+    walls.push(alongX ? { x0: at, z0: rect.z0, x1: at, z1: rect.z1 } : { x0: rect.x0, z0: at, x1: rect.x1, z1: at });
+    bsp(a, target, minSide, rng, snapX, snapZ, walls, leaves, depth + 1);
+    bsp(b, target, minSide, rng, snapX, snapZ, walls, leaves, depth + 1);
+}
+
+// Cut a doorway into each partition and take away what lies inside the stair core.
+function finishWalls(raw, keepOut, rng, F, gaps, gapW = 1.0) {
+    const out = [];
+    for (const w of raw) {
+        const horiz = Math.abs(w.z1 - w.z0) < 1e-6;
+        const lo = horiz ? Math.min(w.x0, w.x1) : Math.min(w.z0, w.z1), hi = horiz ? Math.max(w.x0, w.x1) : Math.max(w.z0, w.z1);
+        const c = horiz ? w.z0 : w.x0;
+        // the stretches of the wall outside the kept-clear rectangles
+        let segs = [[lo, hi]];
+        for (const k of keepOut) {
+            const k0 = horiz ? k[0] : k[1], k1 = horiz ? k[2] : k[3], c0 = horiz ? k[1] : k[0], c1 = horiz ? k[3] : k[2];
+            if (c < c0 - 0.05 || c > c1 + 0.05) continue;
+            const next = [];
+            for (const [a, b] of segs) {
+                if (k1 <= a || k0 >= b) { next.push([a, b]); continue; }
+                if (k0 - a > 0.25) next.push([a, k0]);
+                if (b - k1 > 0.25) next.push([k1, b]);
+            }
+            segs = next;
+        }
+        if (!segs.length) continue;
+        // the doorway goes into the longest stretch (a wall a gap already crosses needs none)
+        const whole = segs.length === 1 && segs[0][0] === lo && segs[0][1] === hi;
+        if (whole || w.needGap) {
+            let li = 0;
+            for (let i = 1; i < segs.length; i++) if (segs[i][1] - segs[i][0] > segs[li][1] - segs[li][0]) li = i;
+            const [a, b] = segs[li];
+            if (b - a > gapW + 0.5) {
+                const g0 = a + 0.25 + rng.next() * (b - a - gapW - 0.5);
+                segs.splice(li, 1, [a, g0], [g0 + gapW, b]);
+                const gm = g0 + gapW / 2;
+                if (horiz) F.block(gm - 0.7, c - 1.1, gm + 0.7, c + 1.1); else F.block(c - 1.1, gm - 0.7, c + 1.1, gm + 0.7);
+                w.gap = horiz ? { x: gm, z: c, horiz, w: gapW, vault: !!w.vault } : { x: c, z: gm, horiz, w: gapW, vault: !!w.vault };
+                gaps.push(w.gap);
+            }
+        }
+        for (const [a, b] of segs) if (b - a > 0.05) out.push(horiz ? { x0: a, z0: c, x1: b, z1: c } : { x0: c, z0: a, x1: c, z1: b });
+    }
+    return out;
+}
+
+// ------------------------------------------------------------------ furniture by room
+const R = {
+    living(F, r) {
+        const sofa = F.wall(r, 'sofa', { tint: F.tint(), use: 'sit', clear: 1.3 });
+        if (sofa) {
+            const fx = Math.sin(sofa.rot), fz = Math.cos(sofa.rot);
+            F.at('coffee', sofa.x + fx * 1.15, sofa.z + fz * 1.15, sofa.rot, { room: r, pad: -0.5 });
+            if (F.opt(0.8)) F.at('rug', sofa.x + fx * 1.2, sofa.z + fz * 1.2, sofa.rot, { room: r, tint: F.tint(), ghost: true, force: true, y: F.y + 0.014 });
+            F.wall(r, 'tv', { sides: [(sofa.side + 2) % 4], use: 'tv', t: 0.5, clear: 0.5 }) || F.wall(r, 'tv', { use: 'tv', clear: 0.5 });
+        }
+        if (F.opt(0.8)) F.wall(r, 'bookshelf', { clear: 0.5 });
+        if (F.opt(0.6)) F.wall(r, 'armchair', { tint: F.tint(), use: 'sit', clear: 0.6 });
+        if (F.opt(0.6)) F.wall(r, 'plant');
+        F.lamp(r);
+        if (sofa && F.rng.next() < 0.55) F.person(sofa.x + Math.cos(sofa.rot) * 0.45, sofa.z - Math.sin(sofa.rot) * 0.45, sofa.rot, 'sit', 'resident', F.y + 0.47);
+    },
+    kitchen(F, r) {
+        const side = F.rng.int(0, 3);
+        const row = F.row(r, ['fridge', 'counter', 'stove', 'sink', 'counter'], side, { fridge: { use: 'fridge' }, counter: { use: 'cupboard' } });
+        if (!row.length) { F.wall(r, 'fridge', { use: 'fridge', clear: 0.7 }); F.wall(r, 'sink', { clear: 0.6 }); F.wall(r, 'stove', { clear: 0.6 }); }
+        const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+        const tb = F.at('table', cx, cz, 0, { room: r }) || F.at('round', cx, cz, 0, { room: r });
+        if (tb) for (const [dx, dz, rot] of [[0, 0.75, Math.PI], [0, -0.75, 0], [0.95, 0, -HALF], [-0.95, 0, HALF]]) if (F.opt(0.9)) F.at('chair', tb.x + dx, tb.z + dz, rot, { room: r, use: 'sit', tint: 0x8a6238, pad: -0.3 });
+        F.lamp(r);
+        if (F.rng.next() < 0.35 && row.length) { const s = row[row.length - 1]; F.person(s.x + Math.sin(s.rot) * 0.75, s.z + Math.cos(s.rot) * 0.75, s.rot + Math.PI, 'stand', 'resident'); }
+    },
+    bedroom(F, r, o = {}) {
+        const bed = F.wall(r, o.single ? 'single' : 'bed', { tint: F.tint(), use: 'sleep', clear: 0.5, gap: 0.0, data: { rented: !!o.hotel } });
+        F.wall(r, 'wardrobe', { use: 'wardrobe', clear: 0.7 });
+        if (F.opt(0.6)) { const d = F.wall(r, 'desk', { clear: 0.9 }); if (d) F.seat('chair', d, 0.62, { room: r }); }
+        if (o.hotel) F.wall(r, 'tv', { use: 'tv', clear: 0.4 });
+        if (F.opt(0.4)) F.wall(r, 'plant');
+        if (bed && F.opt(0.5)) F.at('rug', bed.x + Math.sin(bed.rot) * 1.5, bed.z + Math.cos(bed.rot) * 1.5, bed.rot, { room: r, tint: F.tint(), ghost: true, force: true, y: F.y + 0.014 });
+        F.lamp(r);
+    },
+    bath(F, r) {
+        F.wall(r, 'toilet', { use: 'sit', clear: 0.5 }); F.wall(r, 'basin', { clear: 0.5 }); F.wall(r, 'bath', {});
+        F.lamp(r);
+    },
+    openoffice(F, r) {
+        // desks in facing pairs, a chair at each
+        const w = r.x1 - r.x0, d = r.z1 - r.z0;
+        const nx = Math.floor((w - 1.2) / 2.2), nz = Math.floor((d - 1.6) / 3.3);
+        let k = 0;
+        for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+            if (!F.opt(0.92)) continue;
+            const x = r.x0 + 0.6 + (i + 0.5) * (w - 1.2) / nx, z = r.z0 + 0.8 + (j + 0.5) * (d - 1.6) / nz;
+            for (const sgn of [-1, 1]) {
+                const dk = F.at('desk', x, z + sgn * 0.4, sgn > 0 ? 0 : Math.PI, { room: r, pad: -0.02 });
+                if (!dk) continue;
+                const ch = F.seat('officechair', dk, 0.7, { room: r });
+                if (ch && (k++ % 3 === 0)) F.person(ch.x, ch.z, ch.rot, 'sit', 'worker', F.y + 0.48, { type: k % 2 });
+            }
+        }
+        for (let i = 0; i < 3; i++) if (F.opt(0.7)) F.wall(r, 'cabinet', { use: 'cabinet', clear: 0.6 });
+        if (F.opt(0.7)) F.wall(r, 'plant');
+        if (F.opt(0.5)) F.wall(r, 'vending', { use: 'vending', tint: 0xb0362c, clear: 0.7 });
+        F.lamp(r, 'striplamp');
+    },
+    meeting(F, r) {
+        const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, lx = r.x1 - r.x0 >= r.z1 - r.z0;
+        const tb = F.at('meeting', cx, cz, lx ? 0 : HALF, { room: r });
+        if (tb) for (let i = -1; i <= 1; i++) for (const sgn of [-1, 1]) {
+            const x = lx ? cx + i * 0.8 : cx + sgn * 0.85, z = lx ? cz + sgn * 0.85 : cz + i * 0.8;
+            F.at('officechair', x, z, lx ? (sgn > 0 ? Math.PI : 0) : (sgn > 0 ? -HALF : HALF), { room: r, use: 'sit', pad: -0.3 });
+        }
+        F.wall(r, 'screen', { ghost: true });
+        if (F.opt(0.5)) F.wall(r, 'plant');
+        F.lamp(r, 'striplamp');
+    },
+    manager(F, r) {
+        const dk = F.wall(r, 'desk', { gap: 1.0, clear: 1.6 });
+        if (dk) {
+            F.at('officechair', dk.x - Math.sin(dk.rot) * 0.65, dk.z - Math.cos(dk.rot) * 0.65, dk.rot, { room: r, use: 'sit', pad: -0.3 });
+            F.seat('chair', dk, 0.75, { room: r, side: -0.4 }); F.seat('chair', dk, 0.75, { room: r, side: 0.4 });
+        }
+        F.wall(r, 'cabinet', { use: 'cabinet', clear: 0.6 });
+        if (F.rng.next() < 0.35) F.wall(r, 'safe', { use: 'safe', clear: 0.7, data: { cash: 800 + F.rng.int(0, 2400) } });
+        if (F.opt(0.7)) F.wall(r, 'plant');
+        if (F.opt(0.6)) F.wall(r, 'bookshelf', { clear: 0.5 });
+        F.lamp(r);
+    },
+    kitchenette(F, r) {
+        F.row(r, ['fridge', 'counter', 'sink'], F.rng.int(0, 3), { fridge: { use: 'fridge' }, counter: { use: 'cupboard' } });
+        const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+        const tb = F.at('round', cx, cz, 0, { room: r });
+        if (tb) for (const [dx, dz, rot] of [[0, 0.72, Math.PI], [0, -0.72, 0]]) F.at('chair', tb.x + dx, tb.z + dz, rot, { room: r, use: 'sit', tint: 0x4a4e58, pad: -0.3 });
+        F.wall(r, 'vending', { use: 'vending', tint: 0x2f5f9a, clear: 0.7 });
+        F.lamp(r);
+    },
+    archive(F, r) {
+        for (let i = 0; i < 6; i++) F.wall(r, i % 2 ? 'cabinet' : 'bookshelf', { use: i % 2 ? 'cabinet' : null, clear: 0.6 });
+        F.lamp(r);
+    },
+    shop(F, r, o = {}) {
+        const cnt = F.wall(r, 'shopcounter', { tint: F.tint(), gap: 1.0, clear: 1.2, sides: o.counterSides });
+        if (cnt) counterTill(F, cnt, o.buy || 'buy', 'keeper');
+        // rows of shelving with aisles between
+        const w = r.x1 - r.x0, d = r.z1 - r.z0, alongX = w >= d;
+        const rows = Math.floor(((alongX ? d : w) - 2.6) / 2.6), per = Math.floor(((alongX ? w : d) - 3.0) / 2.5);
+        for (let j = 0; j < rows; j++) for (let i = 0; i < per; i++) {
+            if (!F.opt(0.95)) continue;
+            const u = (alongX ? r.x0 : r.z0) + 1.5 + (i + 0.5) * ((alongX ? w : d) - 3.0) / per, v = (alongX ? r.z0 : r.x0) + 1.3 + (j + 0.5) * ((alongX ? d : w) - 2.6) / rows;
+            F.at('gondola', alongX ? u : v, alongX ? v : u, alongX ? 0 : HALF, { room: r, tint: F.tint() });
+        }
+        for (let i = 0; i < 4 + rows; i++) if (F.opt(0.9)) F.wall(r, 'shelf', { tint: F.tint(), clear: 0.6 });
+        F.wall(r, 'drinks', { use: 'drinks', clear: 0.8 });
+        if (F.opt(0.6)) F.wall(r, 'vending', { use: 'vending', tint: 0xb0362c, clear: 0.7 });
+        F.lamp(r, 'striplamp');
+    },
+    store(F, r, o = {}) {
+        if (o.safe !== false) F.wall(r, 'safe', { use: 'safe', clear: 0.7, data: { cash: 1500 + F.rng.int(0, 5000) } });
+        for (let i = 0; i < 5; i++) if (F.opt(0.9)) F.wall(r, i % 2 ? 'crates' : 'shelf', { tint: F.tint(), clear: 0.5 });
+        F.lamp(r);
+    },
+    dining(F, r) {
+        const rc = F.wall(r, 'bar', { gap: 1.0, clear: 1.1 });
+        if (rc) counterTill(F, rc, 'food', 'keeper');
+        const w = r.x1 - r.x0, d = r.z1 - r.z0;
+        const nx = Math.floor((w - 1.5) / 2.6), nz = Math.floor((d - 1.5) / 2.6);
+        let k = 0;
+        for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+            if (!F.opt(0.9)) continue;
+            const x = r.x0 + 0.75 + (i + 0.5) * (w - 1.5) / nx, z = r.z0 + 0.75 + (j + 0.5) * (d - 1.5) / nz;
+            const tb = F.at((i + j) % 2 ? 'round' : 'table', x, z, 0, { room: r, pad: 0.5 });
+            if (!tb) continue;
+            for (const [dx, dz, rot] of [[0, 0.75, Math.PI], [0, -0.75, 0]]) {
+                const ch = F.at('chair', x + dx, z + dz, rot, { room: r, use: 'sit', tint: 0x7a3b2a, pad: -0.4 });
+                if (ch && (k++ % 5 === 1)) F.person(ch.x, ch.z, ch.rot, 'sit', 'guest', F.y + 0.46);
+            }
+        }
+        for (let i = 0; i < 2; i++) if (F.opt(0.7)) F.wall(r, 'plant');
+        F.lamp(r, 'striplamp');
+    },
+    galley(F, r) {
+        F.row(r, ['stove', 'stove', 'counter', 'sink', 'fridge', 'fridge'], F.rng.int(0, 3), { fridge: { use: 'fridge' }, counter: { use: 'cupboard' } });
+        F.wall(r, 'shelf', { clear: 0.5 }); F.wall(r, 'crates', { clear: 0.4 });
+        F.lamp(r, 'striplamp');
+    },
+    bar(F, r) {
+        const back = F.wall(r, 'bottles', { clear: 2.2 });
+        if (back) {
+            const fx = Math.sin(back.rot), fz = Math.cos(back.rot);
+            const b = F.at('bar', back.x + fx * 1.45, back.z + fz * 1.45, back.rot, { room: r, force: true });
+            if (b) {
+                b.use = 'drink';
+                F.items.push({ t: 'till', x: b.x - fz * 0.8, y: F.y + 1.12, z: b.z + fx * 0.8, rot: back.rot + Math.PI, use: 'till', cash: 150 + F.rng.int(0, 500) });
+                F.person(back.x + fx * 0.72, back.z + fz * 0.72, back.rot, 'stand', 'keeper');
+                for (let i = -1; i <= 1; i++) F.at('stool', b.x + fx * 0.72 + fz * i * 0.75, b.z + fz * 0.72 - fx * i * 0.75, back.rot + Math.PI, { room: r, use: 'sit', tint: 0x7a2a2a, pad: -0.3 });
+            }
+        }
+        for (let i = 0; i < 4; i++) if (F.opt(0.9)) F.wall(r, 'booth', { tint: 0x6a2a2a, use: 'sit', clear: 0.3 });
+        for (let i = 0; i < 3; i++) F.wall(r, 'neon', { tint: [0xff5a3a, 0x29d8ff, 0xffd23f][i], ghost: true, force: true, gap: 0.0, solid: false });
+        const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+        for (const [dx, dz] of [[-1.6, -1.2], [1.6, 1.2], [1.6, -1.2], [-1.6, 1.2]]) {
+            if (!F.opt(0.8)) continue;
+            const tb = F.at('round', cx + dx, cz + dz, 0, { room: r, pad: 0.4 });
+            if (tb) { const ch = F.at('stool', tb.x, tb.z + 0.68, Math.PI, { room: r, use: 'sit', tint: 0x4a2a2a, pad: -0.4 }); if (ch && F.rng.next() < 0.4) F.person(ch.x, ch.z, ch.rot, 'sit', 'guest', F.y + 0.75); }
+        }
+        F.lamp(r);
+    },
+    club(F, r) {
+        // a dance floor in the middle, the booth at one wall, the bar at another, neon everywhere
+        const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+        const fl = F.at('dancefloor', cx, cz, 0, { room: r, ghost: true, force: true, y: F.y + 0.014 });
+        if (fl) F.block(cx - 2.2, cz - 2.2, cx + 2.2, cz + 2.2);
+        const dj = F.wall(r, 'djbooth', { clear: 1.0 });
+        if (dj) F.person(dj.x - Math.sin(dj.rot) * 0.7, dj.z - Math.cos(dj.rot) * 0.7, dj.rot, 'stand', 'worker');
+        const back = F.wall(r, 'bottles', { clear: 2.2 });
+        if (back) {
+            const fx = Math.sin(back.rot), fz = Math.cos(back.rot);
+            const b = F.at('bar', back.x + fx * 1.45, back.z + fz * 1.45, back.rot, { room: r, force: true });
+            if (b) {
+                b.use = 'drink';
+                F.items.push({ t: 'till', x: b.x - fz * 0.8, y: F.y + 1.12, z: b.z + fx * 0.8, rot: back.rot + Math.PI, use: 'till', cash: 400 + F.rng.int(0, 900) });
+                F.person(back.x + fx * 0.72, back.z + fz * 0.72, back.rot, 'stand', 'keeper');
+                for (let i = -1; i <= 1; i++) F.at('stool', b.x + fx * 0.72 + fz * i * 0.75, b.z + fz * 0.72 - fx * i * 0.75, back.rot + Math.PI, { room: r, use: 'sit', tint: 0x2a2a34, pad: -0.3 });
+            }
+        }
+        for (let i = 0; i < 4; i++) F.wall(r, 'speaker', { clear: 0.3 });
+        for (let i = 0; i < 4; i++) if (F.opt(0.9)) F.wall(r, 'booth', { tint: 0x3a1a4a, use: 'sit', clear: 0.3 });
+        const NEON = [0xff3fa4, 0x29d8ff, 0x9a4dff, 0xffd23f, 0x4dff9a];
+        for (let i = 0; i < 8; i++) F.wall(r, 'neon', { tint: NEON[i % NEON.length], ghost: true, force: true, gap: 0.0, solid: false });
+        // a few dancers
+        for (let i = 0; i < 4; i++) if (F.rng.next() < 0.7) F.person(cx + (F.rng.next() - 0.5) * 3, cz + (F.rng.next() - 0.5) * 3, F.rng.next() * 6.28, 'dance', 'guest');
+    },
+    bankhall(F, r) {
+        // counters across the hall with the staff behind them, cash machines by the wall
+        const w = r.x1 - r.x0, d = r.z1 - r.z0, alongX = w >= d;
+        const n = Math.max(1, Math.min(4, Math.floor(((alongX ? w : d) - 2) / 2.8)));
+        const side = alongX ? (F.rng.next() < 0.5 ? 0 : 2) : (F.rng.next() < 0.5 ? 3 : 1);
+        for (let i = 0; i < n; i++) {
+            const t = (i + 0.5) / n;
+            const cnt = F.wall(r, 'shopcounter', { sides: [side], t, tries: 1, gap: 1.2, clear: 1.4, tint: 0x1d3a60 });
+            if (cnt) counterTill(F, cnt, 'bank', 'keeper', 900 + F.rng.int(0, 2500));
+        }
+        for (let i = 0; i < 2; i++) F.wall(r, 'atm', { tint: 0x1d3a60, use: 'atm', clear: 0.8 });
+        F.wall(r, 'sofa', { tint: 0x2f5f8a, use: 'sit', clear: 0.8 });
+        for (let i = 0; i < 2; i++) if (F.opt(0.8)) F.wall(r, 'plant');
+        F.lamp(r, 'striplamp');
+    },
+    vault(F, r) {
+        for (let i = 0; i < 4; i++) F.wall(r, 'safe', { use: 'safe', clear: 0.7, data: { cash: 6000 + F.rng.int(0, 14000), hard: true } });
+        const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+        const tb = F.at('table', cx, cz, 0, { room: r });
+        if (tb) for (let i = -1; i <= 1; i++) F.items.push({ t: 'cash', x: tb.x + i * 0.45, y: F.y + 0.77, z: tb.z, rot: i * 0.3, use: 'cash', cash: 2500 + F.rng.int(0, 4000) });
+        F.lamp(r, 'striplamp');
+    },
+    lobby(F, r) {
+        const rc = F.wall(r, 'reception', { tint: 0x7a5a3a, gap: 1.1, clear: 1.3 });
+        if (rc) { rc.use = 'rent'; F.person(rc.x - Math.sin(rc.rot) * 0.75, rc.z - Math.cos(rc.rot) * 0.75, rc.rot, 'stand', 'keeper'); }
+        for (let i = 0; i < 3; i++) { const s = F.wall(r, i ? 'armchair' : 'sofa', { tint: 0x7a3b32, use: 'sit', clear: 1.0 }); if (s && i === 0 && F.rng.next() < 0.6) F.person(s.x, s.z, s.rot, 'sit', 'guest', F.y + 0.47); }
+        for (let i = 0; i < 3; i++) if (F.opt(0.9)) F.wall(r, 'plant');
+        F.wall(r, 'vending', { use: 'vending', tint: 0x2f5f9a, clear: 0.7 });
+        F.lamp(r, 'striplamp');
+    },
+    reception(F, r) {
+        const rc = F.wall(r, 'reception', { tint: 0xe8eef0, gap: 1.1, clear: 1.3 });
+        if (rc) { rc.use = 'heal'; F.person(rc.x - Math.sin(rc.rot) * 0.75, rc.z - Math.cos(rc.rot) * 0.75, rc.rot, 'stand', 'keeper', undefined, { look: { shirt: 0xe8f0f0, pants: 0x9ab8c0 } }); }
+        for (let i = 0; i < 5; i++) { const c = F.wall(r, 'chair', { tint: 0x2f7a8a, use: 'sit', clear: 0.5 }); if (c && i % 3 === 0) F.person(c.x, c.z, c.rot, 'sit', 'guest', F.y + 0.46); }
+        F.wall(r, 'vending', { use: 'vending', tint: 0x2f5f9a, clear: 0.7 });
+        if (F.opt(0.8)) F.wall(r, 'plant');
+        F.lamp(r, 'striplamp');
+    },
+    ward(F, r) {
+        const n = Math.max(1, Math.floor((r.x1 - r.x0) * (r.z1 - r.z0) / 9));
+        for (let i = 0; i < Math.min(8, n); i++) { const b = F.wall(r, 'hospbed', { use: 'sleep', clear: 0.6, gap: 0.05, data: { rented: true } }); if (b && i % 3 === 1) F.person(b.x, b.z, b.rot, 'lie', 'patient', F.y + 0.78); }
+        F.wall(r, 'basin', { clear: 0.5 }); F.wall(r, 'cabinet', { use: 'cabinet', clear: 0.6 });
+        F.lamp(r, 'striplamp');
+    },
+    policedesk(F, r) {
+        const rc = F.wall(r, 'reception', { tint: 0x1c2a4a, gap: 1.1, clear: 1.3 });
+        if (rc) F.person(rc.x - Math.sin(rc.rot) * 0.75, rc.z - Math.cos(rc.rot) * 0.75, rc.rot, 'stand', 'officer', undefined, { cop: true });
+        for (let i = 0; i < 3; i++) F.wall(r, 'chair', { tint: 0x30343a, use: 'sit', clear: 0.5 });
+        for (let i = 0; i < 3; i++) F.wall(r, 'locker', { use: 'cabinet', clear: 0.6 });
+        for (let i = 0; i < 2; i++) { const d = F.wall(r, 'desk', { gap: 0.9, clear: 0.9 }); if (d) { const ch = F.at('officechair', d.x - Math.sin(d.rot) * 0.6, d.z - Math.cos(d.rot) * 0.6, d.rot, { room: r, use: 'sit', pad: -0.3 }); if (ch && i === 0) F.person(ch.x, ch.z, ch.rot, 'sit', 'officer', F.y + 0.48, { cop: true }); } }
+        F.lamp(r, 'striplamp');
+    },
+    cell(F, r) {
+        F.wall(r, 'single', { tint: 0x6a6e74, use: 'sleep', clear: 0.4, gap: 0.0, data: { cell: true } });
+        F.wall(r, 'toilet', { use: 'sit', clear: 0.4 });
+        F.lamp(r);
+    },
+    warehouse(F, r) {
+        const w = r.x1 - r.x0, d = r.z1 - r.z0, alongX = w >= d, tall = F.ceil - F.y > 4.8;
+        const rows = Math.floor(((alongX ? d : w) - 3) / 4.2), per = Math.floor(((alongX ? w : d) - 4) / 3.0);
+        for (let j = 0; j < rows; j++) for (let i = 0; i < per; i++) {
+            if (!F.opt(0.9)) continue;
+            const u = (alongX ? r.x0 : r.z0) + 2 + (i + 0.5) * ((alongX ? w : d) - 4) / per, v = (alongX ? r.z0 : r.x0) + 1.5 + (j + 0.5) * ((alongX ? d : w) - 3) / rows;
+            F.at(tall ? 'rack' : 'crates', alongX ? u : v, alongX ? v : u, alongX ? 0 : HALF, { room: r });
+        }
+        for (let i = 0; i < 8; i++) if (F.opt(0.9)) F.wall(r, ['crates', 'barrel', 'pallet', 'crates'][i % 4], { clear: 0.4 });
+        const dk = F.wall(r, 'desk', { clear: 1.0 });
+        if (dk) { const ch = F.seat('officechair', dk, 0.7, { room: r }); if (ch && F.rng.next() < 0.6) F.person(ch.x, ch.z, ch.rot, 'sit', 'worker', F.y + 0.48); }
+        if (F.rng.next() < 0.4) F.wall(r, 'safe', { use: 'safe', clear: 0.7, data: { cash: 1200 + F.rng.int(0, 4000) } });
+        F.wall(r, 'locker', { use: 'cabinet', clear: 0.6 });
+        F.lamp(r, 'striplamp');
+    },
+    factory(F, r) {
+        const w = r.x1 - r.x0, d = r.z1 - r.z0;
+        const nx = Math.floor((w - 3) / 4.5), nz = Math.floor((d - 3) / 4);
+        let k = 0;
+        for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+            if (!F.opt(0.9)) continue;
+            const m = F.at('machine', r.x0 + 1.5 + (i + 0.5) * (w - 3) / nx, r.z0 + 1.5 + (j + 0.5) * (d - 3) / nz, (i + j) % 2 ? 0 : Math.PI, { room: r, pad: 0.6 });
+            if (m && (k++ % 4 === 0)) F.person(m.x + Math.sin(m.rot) * 1.1, m.z + Math.cos(m.rot) * 1.1, m.rot + Math.PI, 'stand', 'worker');
+        }
+        for (let i = 0; i < 3; i++) F.wall(r, 'workbench', { clear: 0.8 });
+        for (let i = 0; i < 6; i++) if (F.opt(0.9)) F.wall(r, ['barrel', 'crates', 'locker', 'gastank'][i % 4], { clear: 0.5, use: i % 4 === 2 ? 'cabinet' : null, data: i % 4 === 3 ? { explosive: 900 } : null });
+        F.lamp(r, 'striplamp');
+    },
+    hangar(F, r) {
+        for (let i = 0; i < 3; i++) F.wall(r, 'workbench', { clear: 0.8 });
+        for (let i = 0; i < 10; i++) if (F.opt(0.9)) F.wall(r, ['tyres', 'barrel', 'crates', 'locker', 'gastank'][i % 5], { clear: 0.5, use: i % 5 === 3 ? 'cabinet' : null, data: i % 5 === 4 ? { explosive: 900 } : null });
+        F.lamp(r, 'striplamp');
+    },
+    barn(F, r) {
+        for (let i = 0; i < 12; i++) if (F.opt(0.95)) F.wall(r, ['hay', 'hay', 'crates', 'pallet', 'barrel'][i % 5], { clear: 0.3 });
+        const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+        F.at('tractorpart', cx, cz, F.rng.next() * 6.28, { room: r });
+        F.wall(r, 'workbench', { clear: 0.8 });
+        F.lamp(r);
+    },
+    silo(F, r) {
+        for (let i = 0; i < 5; i++) F.wall(r, i % 2 ? 'barrel' : 'hay', { clear: 0.3 });
+        F.lamp(r);
+    },
+    parking(F, r) {
+        const w = r.x1 - r.x0, d = r.z1 - r.z0;
+        const nx = Math.floor(w / 7), nz = Math.floor(d / 7);
+        for (let j = 1; j < nz; j++) for (let i = 1; i < nx; i++) F.at('column', r.x0 + i * w / nx, r.z0 + j * d / nz, 0, { room: r });
+        // cars nose to the walls on two sides
+        for (const side of [0, 2]) {
+            const n = Math.floor((w - 2) / 2.9);
+            for (let i = 0; i < n; i++) if (F.rng.next() < 0.5 * Math.max(0.5, F.density)) F.at('parkedcar', r.x0 + 1 + (i + 0.5) * (w - 2) / n, side === 0 ? r.z0 + 2.5 : r.z1 - 2.5, side === 0 ? Math.PI : 0, { room: r, tint: F.rng.pick([0xc8ccd2, 0x1d1f24, 0x7a0e12, 0x16335f, 0x9aa3ad, 0xf2f2f0, 0x2c4a2f]) });
+        }
+        F.lamp(r, 'striplamp');
+    },
+    gunshop(F, r) {
+        const cnt = F.wall(r, 'shopcounter', { tint: 0x051a53, gap: 1.0, clear: 1.3 });
+        if (cnt) { counterTill(F, cnt, 'guncounter', 'keeper', 600 + F.rng.int(0, 1200)); cnt.use = 'guncounter'; }
+        const classes = ['rifle', 'shotgun', 'battle', 'sniper', 'lmg', 'smg', 'pistol', 'revolver'];
+        let k = 0;
+        for (let i = 0; i < 12 && k < classes.length; i++) { const g = F.wall(r, 'gunrack', { clear: 0.9, gap: 0.0 }); if (g) { g.use = 'gunrack'; g.cls = classes[k++]; g.solid = false; } }
+        const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, alongX = r.x1 - r.x0 >= r.z1 - r.z0;
+        for (let i = -1; i <= 1; i++) { const c = F.at('guncase', alongX ? cx + i * 2.6 : cx, alongX ? cz : cz + i * 2.6, alongX ? 0 : HALF, { room: r, pad: 0.7 }); if (c) { c.use = 'guncase'; c.n = i + 1; } }
+        for (let i = 0; i < 2; i++) { const a = F.wall(r, 'ammo', { clear: 0.8 }); if (a) a.use = 'ammo'; }
+        const lk = F.wall(r, 'locker', { clear: 0.8 }); if (lk) lk.use = 'armour';
+        const rd = F.wall(r, 'liftdoor', { clear: 1.2, gap: 0.0, tint: 0xffc837 }); if (rd) rd.use = 'range';
+        F.lamp(r, 'striplamp');
+    },
+    gunsmith(F, r) {
+        for (let i = 0; i < 2; i++) { const b = F.wall(r, 'workbench', { clear: 0.9 }); if (b) b.use = 'gunsmith'; }
+        F.wall(r, 'gunrack', { gap: 0.0, clear: 0.5, solid: false }); F.wall(r, 'ammo', { clear: 0.6, use: 'ammo' }); F.wall(r, 'target', {});
+        F.lamp(r, 'striplamp');
+    },
+    showroom(F, r) {
+        // cars on low plinths in rows, room to walk round each
+        const w = r.x1 - r.x0, d = r.z1 - r.z0, alongX = w >= d;
+        const L = alongX ? w : d, S = alongX ? d : w;
+        const per = Math.max(1, Math.floor((L - 2.5) / 4.0)), rows = Math.max(1, Math.floor((S - 4.5) / 6.6));
+        let n = 0;
+        for (let j = 0; j < rows; j++) for (let i = 0; i < per; i++) {
+            const u = (alongX ? r.x0 : r.z0) + 1.25 + (i + 0.5) * (L - 2.5) / per, v = (alongX ? r.z0 : r.x0) + 2.6 + (j + 0.5) * (S - 4.5) / rows;
+            const p = F.at('plinth', alongX ? u : v, alongX ? v : u, alongX ? HALF : 0, { room: r, pad: 0.35 });
+            if (p) { p.use = 'car'; p.slot = n++; }
+        }
+        const rc = F.wall(r, 'reception', { tint: 0x051a53, gap: 1.1, clear: 1.3 });
+        if (rc) { rc.use = 'dealer'; F.person(rc.x - Math.sin(rc.rot) * 0.75, rc.z - Math.cos(rc.rot) * 0.75, rc.rot, 'stand', 'keeper', undefined, { look: { shirt: 0xf2f2f2, pants: 0x1d2a44, sleeves: 1 } }); }
+        for (let i = 0; i < 2; i++) F.wall(r, i ? 'plant' : 'sofa', { tint: 0x30343a, use: i ? null : 'sit', clear: 0.8 });
+        F.lamp(r, 'striplamp');
+    },
+};
+
+// A till on a counter, the keeper behind it, and what can be bought there.
+function counterTill(F, cnt, buy, role, cash) {
+    const fx = Math.sin(cnt.rot), fz = Math.cos(cnt.rot);
+    const h = PROPS[cnt.t].size[2];
+    F.items.push({ t: 'till', x: cnt.x + fz * 0.7, y: F.y + h + 0.01, z: cnt.z - fx * 0.7, rot: cnt.rot + Math.PI, use: 'till', cash: cash ?? 120 + F.rng.int(0, 600) });
+    cnt.use = buy;
+    F.person(cnt.x - fx * 0.78, cnt.z - fz * 0.78, cnt.rot, 'stand', role);
+}
+
+const USE = {
+    // [target room area, smallest side, roles by size (largest first, then cycled), floor, wall colour]
+    home: [20, 2.7, ['living', 'kitchen', 'bath', 'bedroom'], 'wood'],
+    homeup: [15, 2.6, ['bedroom', 'bedroom1', 'bath', 'bedroom1'], 'wood'],
+    cabin: [30, 2.6, ['living', 'kitchen', 'bedroom'], 'plank'],
+    flat: [19, 2.7, ['living', 'bedroom', 'kitchen', 'bath', 'bedroom1'], 'wood'],
+    hotelrooms: [17, 3.0, ['hotelroom'], 'carpet'],
+    office: [70, 3.0, ['openoffice', 'openoffice', 'meeting', 'manager', 'kitchenette', 'archive'], 'carpet'],
+    ward: [34, 3.2, ['ward', 'ward', 'manager'], 'lino'],
+    cells: [11, 2.4, ['cell'], 'concrete'],
+};
+const FRONT = {
+    // [share of the depth at the back, role in front, role at the back, floor]
+    shop: [0.22, 'shop', 'store', 'tile'], petrol: [0.2, 'shop', 'store', 'tile'], restaurant: [0.3, 'dining', 'galley', 'dark'], bar: [0.2, 'bar', 'store', 'dark'],
+    club: [0.16, 'club', 'store', 'dark'], bank: [0.3, 'bankhall', 'vault', 'marble'], clinic: [0.45, 'reception', 'ward', 'lino'], hospital: [0.5, 'reception', 'ward', 'lino'], lobby: [0, 'lobby', null, 'marble'],
+    police: [0.4, 'policedesk', 'manager', 'lino'], gunstore: [0.26, 'gunshop', 'gunsmith', 'concrete'], dealer: [0, 'showroom', null, 'marble'],
+    warehouse: [0, 'warehouse', null, 'concrete'], factory: [0, 'factory', null, 'concrete'], hangar: [0, 'hangar', null, 'concrete'], barn: [0, 'barn', null, 'plank'],
+    silo: [0, 'silo', null, 'concrete'], parking: [0, 'parking', null, 'concrete'],
+};
+
+export function planStorey(B, s, density = 1) {
+    const gen = planSteps(B, s, density);
+    let r = gen.next();
+    while (!r.done) r = gen.next();
+    return r.value;
+}
+// The same a piece at a time: it yields after the rooms and walls are laid out and after
+// the furniture of every few rooms, and returns the plan (an open building is furnished
+// over a few frames: interiors.js steps()).
+export function* planSteps(B, s, density = 1) {
+    const st = B.storeys[s], p = B.parts[st.part];
+    const rng = new Rng((B.seed + s * 7919) >>> 0);
+    const use = usageOf(B, s);
+    const n = B.storeys.length;
+    const y = st.floor, ceil = (s + 1 < n ? B.storeys[s + 1].floor : B.top) - 0.28;
+    const F = new Fit(rng, y, ceil, density);
+    const rect = { x0: p.x0 + WALL_T, x1: p.x1 - WALL_T, z0: p.z0 + WALL_T, z1: p.z1 - WALL_T };
+    const plan = { use, rooms: [], walls: [], items: F.items, people: F.people, floorCol: FLOORS.concrete, wallCol: undefined, ceil };
+    // kept clear: the stair core and its landings, the lift, the way in through each door
+    const keepOut = [];
+    const c = B.core;
+    if (c) {
+        keepOut.push([c.clear.x0 - 0.05, c.clear.z0 - 0.05, c.clear.x1 + 0.05, c.clear.z1 + 0.05]);
+        F.block(c.clear.x0, c.clear.z0, c.clear.x1, c.clear.z1);
+        if (c.lift) { const L = liftSpot(B); F.block(L.x - 1.2, L.z - 1.2, L.x + 1.2, L.z + 1.2); }
+    }
+    if (s === 0) for (const d of B.doors) {
+        const hw = (d.a1 - d.a0) / 2 + 0.3, deep = d.kind === 'roller' || d.kind === 'slide' ? 6 : 1.7;
+        const ax = d.x - d.tx * hw, az = d.z - d.tz * hw, bx = d.x + d.tx * hw - d.nx * deep, bz = d.z + d.tz * hw - d.nz * deep;
+        F.block(ax, az, bx, bz);
+    }
+    // rooms
+    const raw = [];
+    const fr = FRONT[use];
+    if (fr) {
+        plan.floorCol = FLOORS[fr[3]]; plan.floorKind = fr[3];
+        let front = rect, back = null;
+        if (fr[0] > 0 && Math.min(rect.x1 - rect.x0, rect.z1 - rect.z0) > 6.5) {
+            // the back of the building is the side away from the first door
+            const d = B.doors[0], share = fr[0];
+            if (Math.abs(d.nx) > 0.5) {
+                const at = d.nx > 0 ? rect.x0 + (rect.x1 - rect.x0) * share : rect.x1 - (rect.x1 - rect.x0) * share;
+                back = d.nx > 0 ? { ...rect, x1: at } : { ...rect, x0: at }; front = d.nx > 0 ? { ...rect, x0: at } : { ...rect, x1: at };
+                raw.push({ x0: at, z0: rect.z0, x1: at, z1: rect.z1, needGap: true, vault: use === 'bank' });
+            } else {
+                const at = d.nz > 0 ? rect.z0 + (rect.z1 - rect.z0) * share : rect.z1 - (rect.z1 - rect.z0) * share;
+                back = d.nz > 0 ? { ...rect, z1: at } : { ...rect, z0: at }; front = d.nz > 0 ? { ...rect, z0: at } : { ...rect, z1: at };
+                raw.push({ x0: rect.x0, z0: at, x1: rect.x1, z1: at, needGap: true, vault: use === 'bank' });
+            }
+        }
+        plan.rooms.push({ ...front, role: fr[1] });
+        if (back) plan.rooms.push({ ...back, role: fr[2] });
+    } else {
+        const U = USE[use] || USE.office;
+        plan.floorCol = FLOORS[U[3]]; plan.floorKind = U[3];
+        const lay = B.lay || null;
+        // partitions meet the outer walls between the bays, not in a window
+        const snapX = [], snapZ = [];
+        if (lay) {
+            const L = lay.parts[st.part];
+            for (const c2 of L.faces[0].rows[st.si].cells) snapX.push(p.x0 + c2.a0);
+            for (const c2 of L.faces[1].rows[st.si].cells) snapZ.push(p.z0 + c2.a0);
+        }
+        const leaves = [];
+        bsp(rect, U[0], U[1], rng, snapX, snapZ, raw, leaves);
+        leaves.sort((a, b) => (b.x1 - b.x0) * (b.z1 - b.z0) - (a.x1 - a.x0) * (a.z1 - a.z0));
+        leaves.forEach((r, i) => {
+            let role = U[2][i % U[2].length];
+            const area = (r.x1 - r.x0) * (r.z1 - r.z0);
+            if (use === 'office' && area < 26 && role === 'openoffice') role = ['meeting', 'manager', 'kitchenette'][i % 3];
+            if ((use === 'flat' || use === 'home' || use === 'homeup' || use === 'hotelrooms') && area < 7.5) role = 'bath';
+            plan.rooms.push({ ...r, role });
+        });
+    }
+    for (const w of raw) w.needGap = true;
+    yield 'rooms';
+    plan.gaps = [];
+    plan.walls = finishWalls(raw, keepOut, rng, F, plan.gaps);
+    // the strongroom door stands in the doorway of the vault
+    const vw = raw.find((w) => w.vault && w.gap);
+    if (vw) {
+        const g = vw.gap, back = plan.rooms[1];
+        const inX = g.horiz ? 0 : ((back.x0 + back.x1) / 2 < g.x ? -1 : 1), inZ = g.horiz ? ((back.z0 + back.z1) / 2 < g.z ? -1 : 1) : 0;
+        plan.items.push({ t: 'vault', x: g.x, y, z: g.z, rot: Math.atan2(-inX, -inZ), use: 'vault', solid: true, force: true, rect: g.horiz ? [g.x - 0.6, g.z - 0.2, g.x + 0.6, g.z + 0.2] : [g.x - 0.2, g.z - 0.6, g.x + 0.2, g.z + 0.6], h: 2.3 });
+    }
+    // partitions are in the way of furniture too
+    for (const w of plan.walls) F.block(w.x0 - 0.08, w.z0 - 0.08, w.x1 + 0.08, w.z1 + 0.08);
+    // the lift, a light switch by the way in
+    if (c && c.lift) { const L = liftSpot(B); plan.items.push({ t: 'liftdoor', x: L.x, y, z: L.z, rot: L.rot, use: 'lift' }); }
+    {
+        const sw = switchSpot(B, s);
+        if (sw) plan.items.push({ t: 'switch', x: sw.x, y, z: sw.z, rot: sw.rot, use: 'switch' });
+    }
+    // furniture, room by room (the core's own rectangle is not a place for it)
+    if (c) F.block(c.x0 - 0.1, c.z0 - 0.1, c.x1 + 0.1, c.z1 + 0.1);
+    yield 'walls';
+    let things = 0;
+    for (let ri = 0; ri < plan.rooms.length; ri++) {
+        const r = plan.rooms[ri], role = r.role;
+        if (things > 40) { things = 0; yield 'furniture'; }
+        const n0 = F.items.length, p0 = F.people.length;
+        if (role === 'bedroom1') R.bedroom(F, r, { single: true });
+        else if (role === 'hotelroom') R.bedroom(F, r, { hotel: true });
+        else if (role === 'shop') R.shop(F, r, { buy: use === 'petrol' ? 'fuelshop' : 'buy' });
+        else if (role === 'store') R.store(F, r, {});
+        else if (R[role]) R[role](F, r);
+        // (which room a thing is in: only the rooms that can be seen are drawn)
+        for (let i = n0; i < F.items.length; i++) F.items[i].room = ri;
+        for (let i = p0; i < F.people.length; i++) F.people[i].room = ri;
+        if (role === 'club') plan.lampLevel = 0.3; else if (role === 'bar') plan.lampLevel = 0.6;
+        things += F.items.length - n0;
+    }
+    return plan;
+}
+
+// Where the lift doors are: in the middle of the long side of the core that has more room in front of it.
+export function liftSpot(B) {
+    const c = B.core, top = B.parts[B.roofPart];
+    if (c.alongX) {
+        const south = top.z1 - c.z1 > c.z0 - top.z0;
+        return { x: (c.x0 + c.x1) / 2, z: south ? c.z1 + 0.04 : c.z0 - 0.04, rot: south ? 0 : Math.PI, nx: 0, nz: south ? 1 : -1 };
+    }
+    const east = top.x1 - c.x1 > c.x0 - top.x0;
+    return { x: east ? c.x1 + 0.04 : c.x0 - 0.04, z: (c.z0 + c.z1) / 2, rot: east ? HALF : -HALF, nx: east ? 1 : -1, nz: 0 };
+}
+
+// The light switch: beside the first door on the ground floor, on the core by the stairs above.
+function switchSpot(B, s) {
+    if (s === 0 || !B.core) {
+        const d = B.doors[0];
+        if (!d || s !== 0) return null;
+        const o = (d.a1 - d.a0) / 2 + 0.3, inn = WALL_T / 2 + 0.02;
+        return { x: d.x + d.tx * o - d.nx * inn, z: d.z + d.tz * o - d.nz * inn, rot: Math.atan2(-d.nx, -d.nz) };
+    }
+    const c = B.core, L = liftSpot(B);
+    const u = s % 2 === 0 ? 0.35 : c.run - 0.35;
+    if (c.alongX) return { x: c.x0 + u, z: L.z, rot: L.rot };
+    return { x: L.x, z: c.z0 + u, rot: L.rot };
+}

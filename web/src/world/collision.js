@@ -24,26 +24,68 @@ export class Colliders {
             const k = j * this.nx + i;
             (this.cells[k] || (this.cells[k] = [])).push(c);
         }
+        c.ci0 = i0; c.ci1 = i1; c.cj0 = j0; c.cj1 = j1;
+    }
+
+    // Take a collider out again (walls of a building that is no longer open, a door
+    // that was smashed): out of its cells and out of the list, so nothing piles up.
+    remove(c) {
+        if (!c || c.removed) return;
+        c.alive = false; c.removed = true;
+        for (let j = c.cj0; j <= c.cj1; j++) for (let i = c.ci0; i <= c.ci1; i++) {
+            const cell = this.cells[j * this.nx + i];
+            if (!cell) continue;
+            const k = cell.indexOf(c);
+            if (k >= 0) { cell[k] = cell[cell.length - 1]; cell.pop(); }
+        }
+        const li = c.li;
+        if (li !== undefined && this.list[li] === c) {
+            const last = this.list.pop();
+            if (last !== c) { this.list[li] = last; last.li = li; }
+        }
     }
 
     // opts: { kind, breakable, mass, ref, solid }
     addBox(x, z, hx, hz, y0, y1, opts = {}) {
         const c = { type: COL_BOX, x, z, hx, hz, y0, y1, r: Math.hypot(hx, hz), alive: true, mark: 0, ...opts };
+        c.li = this.list.length;
         this.list.push(c);
         this._insert(c, x - hx, z - hz, x + hx, z + hz);
         return c;
     }
     addOBB(x, z, hx, hz, angle, y0, y1, opts = {}) {
         const c = { type: COL_OBB, x, z, hx, hz, cos: Math.cos(angle), sin: Math.sin(angle), y0, y1, r: Math.hypot(hx, hz), alive: true, mark: 0, ...opts };
+        c.li = this.list.length;
         this.list.push(c);
         this._insert(c, x - c.r, z - c.r, x + c.r, z + c.r);
         return c;
     }
     addCircle(x, z, r, y0, y1, opts = {}) {
         const c = { type: COL_CIRCLE, x, z, r, hx: r, hz: r, y0, y1, alive: true, mark: 0, ...opts };
+        c.li = this.list.length;
         this.list.push(c);
         this._insert(c, x - r, z - r, x + r, z + r);
         return c;
+    }
+
+    // Take colliders out again (a region of the land that has been released).
+    removeList(list) {
+        for (const c of list) {
+            if (!c) continue;
+            c.alive = false;
+            const ex = c.type === COL_BOX ? c.hx : c.r, ez = c.type === COL_BOX ? c.hz : c.r;
+            const i0 = Math.max(0, Math.floor((c.x - ex - this.x0) / CELL)), i1 = Math.min(this.nx - 1, Math.floor((c.x + ex - this.x0) / CELL));
+            const j0 = Math.max(0, Math.floor((c.z - ez - this.z0) / CELL)), j1 = Math.min(this.nz - 1, Math.floor((c.z + ez - this.z0) / CELL));
+            for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+                const cell = this.cells[j * this.nx + i];
+                if (!cell) continue;
+                const k = cell.indexOf(c);
+                if (k >= 0) { cell[k] = cell[cell.length - 1]; cell.pop(); }
+            }
+        }
+        // (the full list is only compacted now and then)
+        this.dead = (this.dead || 0) + list.length;
+        if (this.dead > 20000) { this.list = this.list.filter((c) => c.alive !== false || c.keep); this.dead = 0; }
     }
 
     // Colliders whose cells touch the square of half size r round (x, z). The array is
@@ -101,8 +143,11 @@ export class Colliders {
 
     // The first thing a bullet meets: origin o, unit direction d, within maxT metres.
     // Everything counts, low and breakable things too. Returns the distance (maxT when
-    // nothing is hit) and writes the collider and the surface normal into out.
-    rayHit(ox, oy, oz, dx, dy, dz, maxT, out) {
+    // nothing is hit) and writes the collider and the surface normal into out. A wall of
+    // an open building has openings (c.gap: a window, a doorway, a section that fell):
+    // a bullet that meets one goes through. `shoot` tells the wall a bullet did it (the
+    // glass in the way breaks); a sight line (shoot false) breaks nothing.
+    rayHit(ox, oy, oz, dx, dy, dz, maxT, out, shoot = true) {
         out.col = null;
         let best = maxT;
         const hx = dx * maxT, hz = dz * maxT;
@@ -121,7 +166,10 @@ export class Colliders {
                     if (c.mark === stamp || !c.alive) continue;
                     c.mark = stamp;
                     const h = rayCol(c, ox, oy, oz, dx, dy, dz, best, _rc);
-                    if (h >= 0 && h < best) { best = h; out.col = c; out.nx = _rc.nx; out.ny = _rc.ny; out.nz = _rc.nz; }
+                    if (h >= 0 && h < best) {
+                        if (c.gap && c.gap(ox + dx * h, oy + dy * h, oz + dz * h, shoot, dx, dy, dz)) continue;
+                        best = h; out.col = c; out.nx = _rc.nx; out.ny = _rc.ny; out.nz = _rc.nz;
+                    }
                 }
             }
             if (best < t * maxT) break;

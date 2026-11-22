@@ -13,25 +13,11 @@ export const PARKED_NEAR = { low: [9, 40, 3, 80], medium: [12, 60, 5, 120], high
 export class Parked {
     constructor(game) {
         this.game = game;
-        const list = game.world.content.parked;
-        this.list = list;
         this.builtRadius = Math.min(170, game.quality.propRadius * 0.7 + 30);
         this.radius = this.builtRadius;
         this.inst = new CarInstancer(game.scene, { caps: [8, 64, 220], wheelCaps: [48, 700], impostors: 600, dynamic: false, physical: game.quality.name !== 'low', wear: game.quality.name !== 'low' });
         this.buckets = new Map();
-        const cols = game.world.colliders;
-        list.forEach((c, i) => {
-            // the model: the same one every time for the same place
-            const v = VARIANTS[c.kind];
-            if (v) { const h = Math.abs(Math.floor(c.x * 7.3 + c.z * 3.1 + i * 13)); c.kind = v[h % v.length]; }
-            const key = Math.floor(c.x / BUCKET) * 4096 + Math.floor(c.z / BUCKET);
-            let b = this.buckets.get(key);
-            if (!b) this.buckets.set(key, b = []);
-            b.push(c);
-            // solid until something hits them hard enough to move them
-            const S = PROFILES[c.kind];
-            c.col = cols.addOBB(c.x, c.z, S.L / 2 - 0.05, S.W / 2 - 0.05, Math.PI / 2 - c.rot, c.y, c.y + S.H, { parked: c });
-        });
+        this.clear = [];        // spots kept free of parked cars: [x, z, r]
         this.lastX = 1e9; this.lastZ = 1e9; this.dirty = true; this.lastNight = -1;
         // ask now for the far and mid bodies of every model that can turn up (they are grown off the main
         // thread: carprebuild.js), the far ones first; game.init waits for the far ones
@@ -39,6 +25,42 @@ export class Parked {
         for (const k of all) prebuild.want(k, 2);
         for (const k of all) prebuild.want(k, 1);
         this.waiting = 0;
+        // the parked cars of every chunk of the land in full detail, as the chunks come and go
+        const city = game.world.city;
+        city.listeners.push({ add: (ch) => this.addChunk(ch), remove: (ch) => this.removeChunk(ch) });
+        for (const ch of city.live.values()) this.addChunk(ch);
+    }
+
+    key(x, z) { return Math.floor(x / BUCKET) * 4096 + Math.floor(z / BUCKET); }
+
+    addChunk(ch) {
+        const cols = this.game.world.colliders;
+        ch.parked.forEach((c, i) => {
+            if (c.taken) return;
+            // the model: the same one every time for the same place
+            if (!c.model) { const v = VARIANTS[c.kind]; c.model = true; if (v) { const h = Math.abs(Math.floor(c.x * 7.3 + c.z * 3.1 + i * 13)); c.kind = v[h % v.length]; } }
+            for (let k = 0; k < this.clear.length; k += 3) if (Math.hypot(c.x - this.clear[k], c.z - this.clear[k + 1]) <= this.clear[k + 2] + 2.5) { c.taken = true; return; }
+            const key = this.key(c.x, c.z);
+            let b = this.buckets.get(key);
+            if (!b) this.buckets.set(key, b = []);
+            b.push(c);
+            // solid until something hits them hard enough to move them
+            const S = PROFILES[c.kind];
+            c.col = cols.addOBB(c.x, c.z, S.L / 2 - 0.05, S.W / 2 - 0.05, Math.PI / 2 - c.rot, c.y, c.y + S.H, { parked: c });
+        });
+        this.dirty = true;
+    }
+
+    removeChunk(ch) {
+        const gone = [];
+        for (const c of ch.parked) {
+            if (!c.col) continue;
+            gone.push(c.col); c.col = null;
+            const b = this.buckets.get(this.key(c.x, c.z));
+            if (b) { const k = b.indexOf(c); if (k >= 0) { b[k] = b[b.length - 1]; b.pop(); } if (!b.length) this.buckets.delete(this.key(c.x, c.z)); }
+        }
+        if (gone.length) this.game.world.colliders.removeList(gone);
+        this.dirty = true;
     }
 
     // Draw parked cars up to this far (never further than the island was built for).
@@ -54,12 +76,18 @@ export class Parked {
     }
 
     // Keep a spot clear (where the player starts, activity markers): the parked cars
-    // there are removed for good.
+    // there are removed for good, now and whenever that piece of land is built again.
     clearAround(x, z, r) {
-        for (const c of this.list) {
-            if (c.taken || Math.abs(c.x - x) > r + 4 || Math.abs(c.z - z) > r + 4) continue;
-            if (Math.hypot(c.x - x, c.z - z) > r + 2.5) continue;
-            this.hide(c);
+        this.clear.push(x, z, r);
+        this.near(x, z, r + 4, (c) => { if (Math.hypot(c.x - x, c.z - z) <= r + 2.5) this.hide(c); });
+    }
+
+    // Every parked car within r of a spot (roughly: whole buckets).
+    near(x, z, r, fn) {
+        const i0 = Math.floor((x - r) / BUCKET), i1 = Math.floor((x + r) / BUCKET), j0 = Math.floor((z - r) / BUCKET), j1 = Math.floor((z + r) / BUCKET);
+        for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+            const b = this.buckets.get(i * 4096 + j);
+            if (b) for (let k = b.length - 1; k >= 0; k--) if (!b[k].taken) fn(b[k]);
         }
     }
 
@@ -103,13 +131,10 @@ export class Parked {
 
     nearest(p, r) {
         let best = null, bd = r;
-        for (const c of this.list) {
-            if (c.taken) continue;
-            const dx = c.x - p.x, dz = c.z - p.z;
-            if (Math.abs(dx) > r + 3 || Math.abs(dz) > r + 3) continue;
-            const d = Math.hypot(dx, dz) - 1.0;
+        this.near(p.x, p.z, r + 3, (c) => {
+            const d = Math.hypot(c.x - p.x, c.z - p.z) - 1.0;
             if (d < bd) { bd = d; best = c; }
-        }
+        });
         return best;
     }
 

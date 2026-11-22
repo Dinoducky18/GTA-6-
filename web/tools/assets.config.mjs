@@ -77,6 +77,15 @@ export const TEXTURES = [
     { use: 'rock', id: 'rock_face', src: 'ph', cls: 'std', tile: 5 },
     // ---- trees
     { use: 'bark', id: 'bark_brown_02', src: 'ph', cls: 'std', tile: 1.4, gray: true },
+    // ---- indoors: floors and walls of the rooms (world/interiors)
+    { use: 'floorWood', id: 'laminate_floor_02', src: 'ph', cls: 'std', tile: 2.4 },
+    { use: 'floorParquet', id: 'herringbone_parquet', src: 'ph', cls: 'std', tile: 2 },
+    { use: 'floorTiles', id: 'floor_tiles_06', src: 'ph', cls: 'std', tile: 2.4 },
+    { use: 'floorMarble', id: 'marble_01', src: 'ph', cls: 'std', tile: 3 },
+    { use: 'floorRubber', id: 'rubber_tiles', src: 'ph', cls: 'minor', tile: 2 },
+    { use: 'carpet', id: 'dirty_carpet', src: 'ph', cls: 'minor', tile: 2, gray: true },
+    { use: 'wallPaint', id: 'beige_wall_001', src: 'ph', cls: 'minor', tile: 3, gray: true },
+    { use: 'wallTiles', id: 'long_white_tiles', src: 'ph', cls: 'minor', tile: 1.6 },
 ];
 
 // Cut-out sheets: one WebP with transparency each.

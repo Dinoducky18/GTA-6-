@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { makeCrowd, setLook, lookDirty, randomLook } from '../game/characters.js';
-import { ROAD_BY_ID, D } from '../world/plan.js';
+import { ROAD_BY_ID, D, DISTRICTS } from '../world/plan.js';
 import { circleVs } from '../world/collision.js';
 import { clamp, wrapAngle } from '../core/rng.js';
 
@@ -12,6 +12,8 @@ const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const hit = { nx: 0, nz: 0, depth: 0 };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0);
 const DENSITY = { [D.DOWNTOWN]: 1, [D.BOARDWALK]: 1, [D.OLD_QUARTER]: 0.9, [D.HARBORSIDE]: 0.35, [D.RUSTBELT]: 0.3, [D.SUNSET_HILLS]: 0.35, [D.AIRFIELD]: 0.2, [D.PINE_RIDGE]: 0.1 };
+// the same for the districts of the counties and the newer parts of the city, by their kind
+const KIND_DENSITY = { midtown: 0.85, blocks: 0.8, foundry: 0.25, suburb: 0.35, village: 0.8, golf: 0.05, town: 0.6, farm: 0.05, forest: 0.05, woods: 0.05, quarry: 0.05 };
 
 const PEDS_MAX = { low: 40, medium: 70, high: 110, ultra: 160 };
 
@@ -67,7 +69,10 @@ export class Peds {
     target() {
         const h = this.game.hour;
         const k = h > 7 && h < 21 ? 1 : h > 21 || h < 1 ? 0.6 : 0.25;
-        return Math.round(this.max * this.game.settings.people * k);
+        // many people in the city, some in the suburbs, hardly anyone in the country
+        const P = this.game.playerPos();
+        this.busy = this.busy === undefined ? this.world.busy(P.x, P.z, 'people') : this.busy + (this.world.busy(P.x, P.z, 'people') - this.busy) * 0.02;
+        return Math.round(this.max * this.game.settings.people * k * this.busy * (this.weatherK ?? 1));      // (fewer in bad weather)
     }
 
     spawnAt(e, side, t, dir) {
@@ -90,7 +95,7 @@ export class Peds {
             const nr = this.plan.nearestRoad(x, z, 40);
             if (!nr || ROAD_BY_ID[nr.edge.cls].walk <= 0) continue;
             const d = this.plan.district(x, z);
-            if (Math.random() > (DENSITY[d] ?? 0.2)) continue;
+            if (Math.random() > (DENSITY[d] ?? (DISTRICTS[d] && KIND_DENSITY[DISTRICTS[d].kind]) ?? 0.2)) continue;
             const [i0, i1] = this.insets(nr.edge);
             if (i1 - i0 < 4) continue;
             const t = i0 + Math.random() * (i1 - i0);

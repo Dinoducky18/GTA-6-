@@ -436,6 +436,28 @@ input[type=range]:focus-visible { outline: none; }
 .shop p { margin: 0 0 0.5rem; font-size: 0.86rem; line-height: 1.4; }
 #gunshop .menu.row { margin-top: 0.6rem; }
 #gunshop .menu button { font-size: 0.9rem; padding: 0.5rem 1.25rem; }
+/* finishes (the gunsmith's page and the body shops' gun bench) */
+.fdot { display: inline-block; width: 0.72rem; height: 0.72rem; border-radius: 50%; background: var(--c); margin-right: 0.3rem; vertical-align: -0.1rem; box-shadow: 0 0 0 1px rgba(255, 246, 238, 0.45); }
+.shop .finopts button { font-size: 0.72rem; padding: 0.3rem 0.5rem; }
+.finpage { display: grid; grid-template-columns: 1fr; gap: 0.4rem; margin-top: 0.4rem; }
+
+/* ------------------------------------------------------------------ body shops: the panel keeps to the right, the car has the left */
+#bodyshop { background: none; align-items: flex-end; padding-right: 1.5vw; }
+@media (max-aspect-ratio: 5/4) { #bodyshop { align-items: center; padding-right: 0; } }
+#bsbody { flex: 1 1 auto; min-height: 0; overflow: auto; padding-right: 0.25rem; scrollbar-width: thin; scrollbar-color: rgba(255, 246, 238, 0.35) transparent; display: flex; flex-direction: column; gap: 0.4rem; }
+#bsmoney b { color: var(--good); font-size: 1.2rem; }
+.bshop .swatches { gap: 0.3rem; }
+.bshop .swatch { width: 1.55rem; height: 1.55rem; padding: 0; border-radius: 50%; border: 2px solid rgba(255, 246, 238, 0.5); }
+.bshop .swatch.on { box-shadow: 0 0 0 0.16rem var(--gold); border-color: var(--night); }
+.bshop .form.hsb { grid-template-columns: max-content minmax(0, 1fr) 3.2rem; min-width: 0; gap: 0.35rem 0.8rem; margin: 0.45rem 0 0.2rem; }
+.bshop .form input[type=text] { font: 700 1rem var(--font); letter-spacing: 0.12em; text-transform: uppercase; padding: 0.35rem 0.6rem; border-radius: var(--radius-s); border: 1px solid var(--line-strong); background: rgba(5, 10, 30, 0.6); color: var(--ink); width: 100%; }
+.bshop .group.hot { border-color: var(--bad); }
+.bscart { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; min-height: 1.9rem; margin-top: 0.5rem; padding-top: 0.45rem; border-top: 1px solid var(--line); }
+.bscart .note { margin: 0; }
+.bscart .note.bad { color: var(--bad); }
+.bscart .note.good { color: var(--good); }
+#bodyshop .menu.row { margin-top: 0.5rem; }
+#bodyshop .menu button { font-size: 0.9rem; padding: 0.5rem 1.1rem; }
 
 /* the sound test (ui/soundtest.js builds it) */
 .stgrid { display: grid; grid-template-columns: max-content 1fr; gap: 0.6rem 1rem; align-items: center; min-width: min(40rem, 86vw); }
@@ -448,6 +470,18 @@ input[type=range]:focus-visible { outline: none; }
 .fatalbox { max-width: 46rem; padding: 1.75rem; border: 1px solid var(--line-strong); border-top: 0.26rem solid var(--orange); border-radius: var(--radius); background: var(--panel); margin: 1rem; max-height: 92vh; overflow: auto; box-shadow: var(--shadow); line-height: 1.5; }
 .fatalbox h2 { color: var(--gold); margin: 1rem 0 0.6rem; }
 #fatalstack { font-size: 0.75rem; white-space: pre-wrap; opacity: 0.75; max-height: 16rem; overflow: auto; }
+
+/* ---- the weather: radio bulletin and warning on the HUD, forecast under the map, the settings' disaster buttons (game/weather/forecast.js) */
+/* the weather radio (above the subtitles) and a disaster's warning (under the compass and the mission panel) */
+#wxradio { position: absolute; left: 50%; bottom: 8.6rem; transform: translateX(-50%); max-width: min(48rem, 70vw); padding: 0.35rem 0.95rem; border-radius: var(--radius-s); background: var(--panel-soft); border: 1px solid var(--line); border-left: 0.2rem solid var(--aqua); color: var(--ink); font-size: 0.95rem; font-weight: 600; line-height: 1.35; text-align: center; text-shadow: none; transition: opacity 0.6s; }
+#wxalert { position: absolute; left: 50%; top: 7.4rem; transform: translateX(-50%); max-width: min(46rem, 76vw); padding: 0.45rem 1.2rem; border-radius: var(--radius-s); font: 800 1.08rem var(--font-display); letter-spacing: 0.03em; text-align: center; text-shadow: none; box-shadow: var(--shadow); transition: opacity 0.4s; }
+#wxalert.red { background: linear-gradient(90deg, #b3123f 0%, #e0283a 55%, #ff6a2a 100%); color: #fff; border: 1px solid rgba(255, 220, 210, 0.7); }
+#wxalert.amber { background: var(--grad-sun); color: var(--night); border: 1px solid rgba(255, 246, 238, 0.6); }
+#wxforecast { display: block; width: 100%; max-width: 19rem; height: auto; margin-top: 0.5rem; border-radius: var(--radius-s); border: 1px solid var(--line); }
+#wxnote { margin-top: 0.25rem; max-width: 19rem; color: var(--ink-dim); }
+#wxnote .wxred { color: var(--bad); font-weight: 800; }
+#wxnote .wxamber { color: var(--gold); font-weight: 800; }
+.wxtriggers { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 
 /* the performance report in the pause menu: text to copy */
 #perfreport { width: 100%; box-sizing: border-box; margin-top: 0.5rem; font: 0.68rem/1.35 ui-monospace, Consolas, monospace; color: var(--ink); background: var(--panel-soft); border: 1px solid var(--line-strong); border-radius: var(--radius-s); padding: 0.4rem; resize: vertical; }
@@ -480,3 +514,18 @@ input[type=range]:focus-visible { outline: none; }
 .storebox .shop { overflow: auto; }
 .storebox .list { min-width: 0; gap: 0.4rem; }
 .storebox .list .item { padding: 0.5rem 0.75rem; }
+
+/* the window for things done indoors (game/panel.js): a shop counter, a lift, a car on a showroom floor */
+#ipanel { background: rgba(8, 6, 30, 0.38); }
+#ipanel.side { background: none; align-items: flex-end; padding-right: 1.5vw; }
+.ipbox { width: min(40rem, 54vw); }
+.ipbox.wide { width: min(52rem, 62vw); max-width: none; }
+#ipanelbody { overflow-y: auto; }
+#ipanelbody p { margin: 0.25rem 0 0.5rem; font-size: 0.85rem; }
+#ipanelbody .swatch { width: 1.7rem; height: 1.7rem; padding: 0; border-radius: 50%; border: 2px solid rgba(255, 246, 238, 0.5); }
+#ipanelbody .swatch.on { box-shadow: 0 0 0 0.16rem var(--gold); border-color: var(--night); }
+#ipanelbody .floors { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.75rem, 1fr)); gap: 0.4rem; }
+@media (max-aspect-ratio: 5/4) { #ipanel.side { align-items: center; padding-right: 0; } .ipbox, .ipbox.wide { width: 96vw; } }
+#ipanelbody .pick { position: relative; height: 1.4rem; background: rgba(255, 246, 238, 0.12); border-radius: var(--radius-s); margin: 0.6rem 0; }
+#ipanelbody .pick i { position: absolute; top: 0; bottom: 0; background: var(--gold); opacity: 0.85; border-radius: var(--radius-s); }
+#ipanelbody .pick b { position: absolute; top: -0.25rem; bottom: -0.25rem; width: 0.25rem; margin-left: -0.125rem; background: var(--ink); border-radius: 2px; }

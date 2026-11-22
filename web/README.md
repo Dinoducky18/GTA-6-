@@ -5,8 +5,9 @@ browser (it was called Neon Harbor - Browser Edition until this version; the cit
 still Port Meridian). The whole game in **one file**: `web/dist/SBS-SandboxSimulator.html` (about 26 MB). Download it,
 double-click it, and it opens in the browser. Nothing is installed and nothing is
 downloaded while you play: the photographic textures, the 3D props and the trees are
-inside the file (CC0 assets from Poly Haven and ambientCG, listed below), and the island,
-the cars and the sound are made by the page itself when it starts. There is also a
+inside the file (CC0 assets from Poly Haven and ambientCG, listed below), and the land
+(three counties, about 120 km², built round you as you go), the cars and the sound are
+made by the page itself. There is also a
 **lite build**, `web/dist/SBS-SandboxSimulator-lite.html` (2.5 MB), with no assets inside: it
 paints its own textures and draws its own shapes, as the game did before. It works offline from `file://` in Chrome, Edge, Firefox and Safari 15+
 (it needs WebGL 2; if a browser does not have it, the page says so and what to do).
@@ -26,16 +27,17 @@ when it tries to save.
 | Shift | | run |
 | Mouse | look round (click the game first) | look round |
 | F | get out (stop first): the door opens, you step out and shut it | get into the nearest vehicle: your own, a parked one, one in traffic (a crime unless it is yours), or a rental bike, boat or aircraft. You walk to the door, open it and sit down; an occupied car's driver is pulled out first. Walking away before the door is open calls it off |
-| E | start what a marker offers (race, taxi shift, garage) | |
+| E | start what a marker offers (race, taxi shift, garage, body shop) | |
 | Right mouse | | aim: over the shoulder, down the sights with the eyes camera, through a scope |
-| Left mouse | | fire (unarmed: shove) |
+| Left mouse | | fire (unarmed: shove; in front of a door or a shop window: kick it) |
 | R | back on the road | reload |
 | Tab or Q (hold) | weapon wheel (not in aircraft) | weapon wheel: point the mouse at a class, let go to take its gun; scroll to step through the guns in the class |
 | 1 to 9, 0, - | | weapon class: unarmed, pistols, revolvers, submachine guns, shotguns, assault rifles, battle rifles, machine guns, sniper rifles; 0 melee weapons (bat, knife, crowbar), - tools (petrol can, lighter, petrol bomb, spray can, lock picks); again: the next in the class |
 | Mouse wheel, V | | next / previous gun; fire mode (automatic, burst, single) |
 | F | get out (stop first) | get into the nearest vehicle: your own, a parked one, one in traffic (a crime unless it is yours), or a rental bike, boat or aircraft |
-| E | start what a marker offers (race, taxi shift, garage) | walk into Harbor Arms; leave the shooting range |
+| E | start what a marker offers (race, taxi shift, garage, body shop) | indoors: use what is in front of you (sit down, sleep, open a fridge or a cupboard, switch the lights, buy at a counter, call the lift, look at a car in a showroom, a rack or the counter in the gun store); pick the lock of a locked door; hold E to crack a safe; use a body shop's gun bench; leave the shooting range |
 | G | | the second thing a prompt offers: kick a door in, demand a wallet, siphon petrol, leave |
+| N | | throw a hand grenade (Harbor Arms sells them) |
 | U | | hands up: give yourself up to the police |
 | Z (hold) | character wheel: point the mouse at one of the four, let go to become them | the same |
 | J | the criminal record (also in the pause menu) | the same |
@@ -44,9 +46,9 @@ when it tries to save.
 | B | look back | |
 | H, L | horn, lights | |
 | , and . | radio station | |
-| Esc or P, M | pause menu with the map (M again closes it): click the map to set a waypoint, click the waypoint to clear it, wheel to zoom, drag to move it; Save game, Save slots | |
+| Esc or P, M | pause menu with the map of the three counties (M again closes it), the rain and storm cells on it and the weather forecast: click the map to set a waypoint, click the waypoint to clear it, wheel or + and - to zoom, drag to move it; Save game, Save slots | |
 | X | clear the waypoint | give up what you are doing (a search, a lock, the wires); with nothing under way, clear the waypoint |
-| N | minimap zoom | |
+| N | minimap zoom (550 m, 1.2 km, 3.5 km across) | |
 | F1 | frames per second, draw calls, triangles | |
 | T / Y | an hour earlier / later | |
 
@@ -70,20 +72,24 @@ thing on offer (G), and both sticks pressed together put the hands up.
 | HUD | A compass strip with waypoint and objective ticks; money that counts up, wanted stars that pulse when gained, notifications that slide in and stack (money, wanted level, missions, saving, routes); the next turn and the distance to go; a round minimap with the heading, the route, health and armour bars, the street and the area; speedometer with rev arc, gear and damage; weapon panel; objective panel; subtitles; a saving mark. It scales with the window from 1280 x 720 to 4K |
 | Waypoints | Click the big map to set a waypoint; a route along the roads on both maps, the distance, turn by turn directions, a beam at the destination, chevrons on the road ahead; activities set their own (see Waypoints and directions) |
 | Saving | Autosave at an interval you choose and at safe moments, three save slots with summaries, export to a file and import; every storage failure is shown (see Saving) |
-| Settings | Quality (low, medium, high, ultra), resolution scale, automatic resolution (keeps about 45 fps), shadows, draw distance, traffic density, people density, sound and radio volume, mouse sensitivity and inversion, weather, length of a day, km/h or mph. Changing the quality in play applies at once to shadows and their map size, draw distances, resolution, cars, people and rain; texture detail, edge smoothing and the number of trees and street furniture built need a restart, which the settings offer as one button (the game is saved first and continues afterwards). On the first start the game works out what it is running on, measures a few seconds of real frames and chooses all of these itself; "Detect my device" does it again, and a setting changed by hand is left alone from then on (see Automatic settings). Effects (full, or reduced: half the rain and hardly any camera shake) |
+| Settings | Quality (low, medium, high, ultra), resolution scale, automatic resolution (keeps about 45 fps), shadows, draw distance, traffic density, people density, sound and radio volume, mouse sensitivity and inversion, weather (by itself, or one of fourteen kinds held), season, disasters (off, rare, often, and buttons that start one), length of a day, km/h or mph. Changing the quality in play applies at once to shadows and their map size, draw distances, resolution, cars, people and rain; texture detail, edge smoothing and the number of trees and street furniture built need a restart, which the settings offer as one button (the game is saved first and continues afterwards). On the first start the game works out what it is running on, measures a few seconds of real frames and chooses all of these itself; "Detect my device" does it again, and a setting changed by hand is left alone from then on (see Automatic settings). Effects (full, or reduced: half the rain and hardly any camera shake) |
 | Settings | Quality (low, medium, high, ultra; it also sets the texture tier, see below), resolution scale, automatic resolution (keeps about 45 fps), shadows, draw distance, traffic density, people density, sound and radio volume, mouse sensitivity and inversion, weather, length of a day, km/h or mph. Changing the quality in play applies at once to shadows and their map size, draw distances, resolution, cars, people and rain; texture detail, edge smoothing and the number of trees and street furniture built need a restart, which the settings offer as one button (the game is saved first and continues afterwards). On the first start, a browser that draws without a graphics card (SwiftShader, llvmpipe, Microsoft Basic Render Driver) starts at Low with automatic resolution |
-| The island | Port Meridian generated from a seed (same seed, same island), half the size of the full game's map: Downtown Core with towers and the 236 m Meridian Tower and its turning sign, Harborside docks with container yards and gantry cranes, the Boardwalk with beach, pier, big wheel and roller coaster, the Old Quarter's brick terraces and clock tower (it keeps the game's time), Sunset Hills villas with pools and the hillside sign, Rustbelt factories, tank farms and the twin smokestacks, the Airfield with runway, hangars, terminal, control tower and a drive-in screen, Pine Ridge forest and mountains with a fire lookout and a lake, a central park with a fountain |
-| Streets | A road grid with avenues, streets and lanes, lane markings, junctions, zebra crossings and stop lines, working traffic lights, pavements with kerbs, street lamps with light pools at night, trees, benches, bins, hydrants, bus stops, mailboxes, phone boxes, billboards, about 5,000 parked cars |
+| The land | About 120 km² in three counties of about 40 km² each, generated from a seed (same seed, same land) and built round the player as they go (see "The map: three counties"). Meridian County is the city of Port Meridian: on its peninsula Downtown Core with towers and the 236 m Meridian Tower and its turning sign, Harborside docks with container yards and gantry cranes, the Boardwalk with beach, pier, big wheel and roller coaster, the Old Quarter's brick terraces and clock tower (it keeps the game's time), Sunset Hills villas with pools and the hillside sign, Rustbelt factories, tank farms and the twin smokestacks, the Airfield with runway, hangars, terminal, control tower and a drive-in screen, Pine Ridge forest and mountains with a fire lookout and a lake, a central park with a fountain; north of the ridge Midtown, Uptown, Northgate, College Park, Foundry Row and Ironworks. Brightwater County is suburbs: houses with gardens and drives on curving streets and cul-de-sacs, schools, strip malls, petrol stations, a village, a golf course. Cedar Fork County is country: fields, farms with barns and silos, a small town, forest and hills, a river and a lake, a quarry, a sawmill, farm tracks and long highways |
+| Streets | Avenues, streets and lanes in the city, highways, residential streets, country roads and farm tracks outside it, lane markings, junctions, zebra crossings and stop lines, working traffic lights, pavements with kerbs, street lamps with light pools at night, trees, benches, bins, hydrants, bus stops, mailboxes, phone boxes, billboards, parked cars at the kerbs, on drives and in car parks |
 | Buildings | About 4,700 buildings drawn as one instanced mesh. Walls of photographed brick (four kinds), plaster, stucco, concrete, cladding, corrugated metal and timber, weathered and stained; windows always fit the walls and are set back into them, with stone lintels and sills, frames and glazing bars; glass mirrors the sky and has a room behind it (floor, ceiling, walls, blinds) that is lit in the evening; shop fronts on busy streets (fascia, awning, door, shelves behind the glass) with signs lettered with names from `data/config/brands.txt`; roller doors on sheds, sliding doors on hangars; flat roofs of roofing felt with plant on them, tiled and slated gables; hotel names on the roofs; water tanks and antennae. The lite build paints its facades on canvas |
+| Inside the buildings | Every building can be walked into. A building the player comes near is taken out of the instanced mesh and drawn with a real door (walk into it and it swings open), real window openings with glass where the facade paints its windows, floors at the facade's storeys, a stair core that leads to every storey and, where the roof is flat, out onto it, and a lift in buildings of five storeys or more (E, choose a floor). The storeys round the player are furnished by rule from the building's record (size, storeys, style, shop fronts, a seed), never from where it stands: flats and houses (living room, kitchen, bedrooms, bathroom), offices (open-plan desks, meeting rooms, a manager's room, a kitchenette), shops and petrol station shops (shelves, a counter with a till, a back room with a safe), restaurants, bars and night clubs with neon, banks with a strongroom, hotels (a lobby with a desk, rooms upstairs), clinics and the hospital, the police stations with cells, warehouses, factories, hangars, barns, parking garages. People are in them: shop keepers, office workers, residents, guests. Things to do, each with something to show for it: sit, sleep in your own home or a rented hotel room (morning comes, health is restored), open fridges, cupboards and wardrobes, switch the lights, watch television go on and off, buy food and drink for health, empty a till, crack a safe, pick or kick in a locked door. From inside, the street is seen through the windows. When the player has gone, all of it is taken away again and the box comes back (see "Buildings") |
+| Car dealers | Showrooms to walk round, of three kinds, stocked from the vehicle catalogue by its tier and style: everyday cars (Meridian Motors: the Economy models and the cheaper classics), premium and sports cars (Prestige Auto Gallery: Luxury and Supercar models and the dearer classics), trucks, vans, pickups and motorbikes (Harbor Trucks & Bikes); car icons on the maps, lettering over the door. Walk up to a car: its maker, model year, tier and security level (what it has against theft), power, torque, weight, 0-100 and top speed, twelve colours, a seat behind the wheel (the view from the driver's eye of `car.model.points`, once the full body is on the floor), a two-minute test drive, and buying it. A car that is bought is the player's (saved), stands at the kerb outside, and every car the player owns can be fetched at any tuning garage; the sales desk orders any model of the dealer's range and buys cars back at 55 % |
+| Destruction | Every building can be damaged and brought down: bullets break panes and chip walls, a car goes through a shop front (and the shelves behind it), a hard crash knocks a section out of a wall, blasts take out wall sections, floors and roofs, fire spreads from floor cell to floor cell and upwards, breaks the glass, blackens the walls and brings timber buildings down. Sections with nothing left under them fall; a storey that has lost most of its walls brings down everything above it; a ground floor that has lost them leaves a heap of rubble that can be walked and driven over. Lumps of wall, splinters of glass, dust, smoke and flames come from fixed pools. Hand grenades (N), fuel pumps beside the tuning garages, gas bottles in workshops and the tanks of the tank farms explode. The buildings the player wrecked stay wrecked in the saved game |
 | Materials | 37 photographed texture sets (colour, normal map, roughness and occlusion), chosen by the kind of surface and the kind of place, never by district name: asphalt (new and old, mixed so that no street repeats, with tar patches and worn paint), pavement slabs, pavers, brick paving and cobbles by zone, lawn, dry grass, forest floor, sand, gravel, dirt, desert ground and rock on the terrain, bark on trunks, rust on tanks and containers. Rain darkens them, makes them shine and fills puddles |
 | Props and plants | 46 models with three levels of detail each, instanced: hydrants, bins, benches, street lamps, planters, cafe tables, utility boxes, barriers, barrels, crates, tyres, rubbish bags, generators, air-conditioning units on roofs, cars under covers, boulders, stumps, logs, shrubs, ferns, quiver trees, buoys; tree crowns from photographed leaves and bark on the trunks; grass tufts on every lawn; manhole covers, road damage, fallen leaves and tags on walls as decals. All placed by rule (zone class from the buildings around, surface type of a lot, what grows nearby) |
 | Light | Reflections from the sky probe with a photographed sky's clouds in it, ACES tone mapping, soft shadows; by quality: bloom, ambient occlusion from the depth buffer, a colour grade |
-| Sky and weather | Day and night (12 minutes a day by default), sun and moon on their paths, stars, drifting clouds, fog, reflections of the sky, shadows fitted round the camera; clear, cloudy, rain (wet roads with puddles, streaks of rain), storm (lightning, thunder), fog; changes by itself or set in the settings |
+| Sky and weather | Day and night (12 minutes a day by default), sun and moon on their paths, stars, drifting clouds, fog, reflections of the sky, shadows fitted round the camera. The weather is simulated (see Weather and disasters): temperature, humidity, pressure, wind, cloud, rain, snow and visibility that change over the hours and from place to place, with fronts, showers and storm cells that cross the map; clear, hazy heat, partly cloudy, overcast, drizzle, rain, thunderstorm, fog, mist, strong wind, hail, snow, sleet, dust storm; puddles, wet and icy grip, snow that settles and melts, spray, wind on vehicles, umbrellas and coats, a forecast and a weather radio; or one kind held by a setting |
+| Disasters | Tornado, hurricane, earthquake, flood, wildfire, blizzard: rare, each announced by a warning, each with a beginning, a peak and an aftermath with closed roads and emergency vehicles, each dangerous; a setting for how often (off, rare, often) and buttons to start one |
 | Sea | A wave shader all round the island and on the lake: rolling waves, ripples, Fresnel reflection of the sky, sun glint, turquoise shallows, foam at the shore |
 | Driving | Rigid body on four ray-cast springs, Pacejka-like tyre grip inside a load-dependent friction circle, weight transfer, anti-roll bars, automatic gearbox and torque curve, handbrake drifts, wet roads and sand cost grip; crashes dent the body and its panels where they happen, bumpers and mirrors come off and tumble, bonnet, boot and doors pop their catches and flap, glass cracks and then breaks out, lamps go dark, tyres burst, a badly damaged engine smokes; props break off and tumble (hydrants gush); chase and bonnet cameras; speedometer, rev counter, gear and damage on the HUD |
 | Cars | 82 cars, trucks and buses grown by one body generator from a catalogue of real models (list below): bodies lofted from cross-sections with wheel arches and flares, a glasshouse with real window openings and tinted glass, an interior (seats, dashboard, steering wheel), doors, bonnet and boot as hinged panels with shut lines, bumpers, grilles, lamps shaped per model (head, brake, reversing and indicator lamps work), mirrors, handles, plates, exhausts, wipers; wheels with a tyre section, seven rim designs, brake discs and calipers; clear-coat paint with metallic flake. Names as lettering only, no logos. A model file can replace any generated body (see "Car models from files") |
 | Traffic | Lanes on the road graph, intelligent-driver car following, red lights, giving way, indicators, horns; every model of the catalogue drives past, with buses, trucks, an ambulance or a fire engine now and then, and a driver you can see at the wheel of the cars near you; a car that is hit or taken becomes a full physics car |
-| People | Jointed figures (blocky on purpose) with knees, elbows, hands and faces that move; body types from slim to heavy, short to tall. They walk the pavements each with a gait of their own, turn corners, wait for the green man and cross at the zebras, stop to talk to each other, phone, text, sit on benches, jump out of the way, flee with their arms up from crashes and chases, shake a fist or wave when honked at, get knocked over, tumble and get up again (rated Teen: nobody is hurt for good). Skin shines and beads with sweat, and shirts darken, as someone runs or stands in the afternoon heat |
+| People | In the full build, a hundred different people (`humanroster.js`) drawn as skinned human meshes made from a CC0 base mesh: modelled faces with eyes that blink, look about and shine wet, brows, lashes, teeth; porous skin with freckles, moles, stubble, scars and tattoos, sweat that builds with effort and heat; fitted clothes with weave and creases, hats, glasses and bags; strand hair (up to 5,000 strands a head from 256 simulated guide strands) and beards for the nearest, cards and shells further off. They walk the pavements each with a gait of their own (stride, sway, stoop by age, build and mood), turn corners, wait for the green man and cross at the zebras, stop to talk, phone, text, sit on benches, jump out of the way, flee, shake a fist when honked at, get knocked over (an active ragdoll near the camera) and get up again. The lite build keeps the older jointed figures of blocks (see People) |
 | Animations | The player idles (breathing, shifting weight), walks, runs, jumps, lands, falls, gets up, swims; gets into a car (walks to the door, reaches for the handle, the door swings open, sits, pulls it shut) and out again; takes an occupied car (flings the door open, hauls the driver out, who lands in the road, gets up and shakes a fist or runs); breaks into a parked one (tries the handle, forces it). At the wheel the hands turn with the steering, the body leans in corners, the head looks into the bend; on a motorbike the rider leans forward on the bars and puts a foot down when stopped, swings a leg over to mount, and is thrown off in a crash. A taxi fare walks to the door and gets in, and out at the other end; an officer steps out of the patrol car when you are busted |
 | Police | Wanted level of one to five stars for crimes that are seen; patrol cars join in, more arrive; they drive physics cars along the streets or straight at you; ramming a patrol car is a crime (one star per incident), being rammed by one is not; lose them by breaking line of sight (search circle on the minimap); stop beside one and you are busted (a fine) |
 | Driving | Rigid body on four ray-cast springs, Pacejka-like tyre grip inside a load-dependent friction circle, weight transfer, anti-roll bars, automatic gearbox and torque curve, handbrake drifts, wet roads and sand cost grip; crashes dent the body mesh where they happen; props break off and tumble (hydrants gush); chase and bonnet cameras; speedometer, rev counter, gear and damage on the HUD |
@@ -98,7 +104,8 @@ thing on offer (G), and both sticks pressed together put the hands up.
 | Shooting | Aim over the shoulder with a crosshair whose gap is the real spread (it opens with movement and fire), whose shape follows the weapon class and which tints over people and vehicles, with hit markers for hits, kills, head shots and broken tyres and panes; down the sights through the eyes camera, or through a scope (ACOG 4x, 10x); recoil that mostly comes back; automatic, three-round burst, single shots, pump and bolt actions; reloads by magazine or shell by shell; muzzle flash and its light, tracers, and impacts that differ by surface: sparks with streaks, a flash and now and then a ricochet whine on metal, dust and chips on concrete and brick, splinters on wood, shards on glass, clods on earth, leaves from trees, a column and rings on water, cloth and blood on people (Settings: Blood on or off), each with its own lasting mark, all from fixed pools (see Shooting feedback). A bullet is a ray against buildings and street furniture (bins fall, hydrants gush), the ground, water, cars (dents where they are hit, burst tyres, cracked windows), traffic and parked cars (they become real cars with a hole in them), people and officers |
 | Weapon wheel | Hold Tab, Q or LB: one sector per class with the outline, name and ammunition of the gun in it; the world runs at about a seventh of its speed while it is open |
 | Health | Health and body armour on the HUD, red at the edges of the screen when hit and an arc that shows where the shot came from, a faint beating edge when health is low, health that returns out of combat; at nothing, the player wakes on the pavement outside Meridian General, three hours later and a tenth of their money poorer, with the stars gone |
-| Harbor Arms | Three gun shops (purple on the maps, a sign over the door): every gun by class with outline, numbers and bars, ammunition by calibre, body armour, first aid; a gunsmith page where each gun takes what its slots allow: optics (iron sights, Aimpoint red dot, EOTech holographic, Trijicon ACOG 4x, Leupold 10x: zoom and reticle change), Magpul stocks, vertical and angled hand grips, extended and drum magazines, Crimson Trace laser (a visible beam and dot, tighter hip fire), SureFire light (lights the street at night) and suppressor (quiet: heard a quarter as far), compensator, choke. Parts change the mesh on show and the numbers; bars show the build against the factory gun and, when a part is pointed at, what it would do |
+| Harbor Arms | Three gun shops to walk round (purple on the maps, a sign over the door): racks of long guns on the walls, glass cases of pistols, revolvers and submachine guns, shelves of ammunition, a locker of body armour, the counter with the shop keeper and the till, the gunsmith's benches in the back room, the yellow door to the range. E at any of them opens the page that belongs to it: every gun by class with outline, numbers and bars, ammunition by calibre, body armour, first aid; a gunsmith page where each gun takes what its slots allow: optics (iron sights, Aimpoint red dot, EOTech holographic, Trijicon ACOG 4x, Leupold 10x: zoom and reticle change), Magpul stocks, vertical and angled hand grips, extended and drum magazines, Crimson Trace laser (a visible beam and dot, tighter hip fire), SureFire light (lights the street at night) and suppressor (quiet: heard a quarter as far), compensator, choke. Parts change the mesh on show and the numbers; bars show the build against the factory gun and, when a part is pointed at, what it would do |
+| Body shops | Five, placed by rule in the commercial streets (pink spray can on the maps, a sign at the kerb). Drive in with any car, yours or one you took, and press E: paint from a palette or hue / saturation / brightness sliders, seven finishes (gloss, metallic, pearl with a shimmer colour of your choice, matte, satin, chrome, carbon look), two-tone (roof, bonnet or lower body), racing stripes and pinstripes, fourteen original wraps, body kits grown on each model (splitters, skirts, diffusers, lip, duck-tail, wing and big wing spoilers, vented, scooped and carbon bonnets, arch flares, roof scoop or rack, exhaust tips, bull bar), grille, mirrors, head and tail lamp tints, neon underglow, ride height, wheel size, interior trim, five horns and a custom number plate; everything shows on the car while you choose, Buy pays for the lot, a new colour on a wanted car loses two stars. Walk in for the gun bench: the gunsmith's finishes (see Body shops) |
 | Shooting range | Behind the shop: an indoor hall, sixty seconds, seven steel targets from 10 to 50 m that stand up for a few seconds each; a hit scores by ring and distance, a dollar a point (up to $400), best score kept; ammunition is free there and nobody hears it |
 | Things to do | Six street races (one in each district with roads to race on, and the Island Grand Prix) through checkpoint gates with gold, silver and bronze times and best times; the car starts in the lane facing the first gate; taxi shifts with fares and tips and a route on the minimap; ten stunt ramps (unique jump bonus); forty postcards, five per district; money for all of it |
 | Tuning garage | Three garages: paint (12 colours) and finish (gloss, metallic, pearl, matte, chrome), rims lettered BBS, Volk Racing, HRE, Vossen, Enkei and their colour, window tint, engine stages, Garrett / BorgWarner / Precision turbos and ProCharger / Whipple superchargers, Brembo / StopTech brakes, Toyo / Pirelli tyres, Bilstein / KW / Ohlins suspension, armour (more weight, less damage), repairs, a showroom to swap cars; the car's power, torque, weight, 0-100 and top speed change and are shown |
@@ -106,7 +113,201 @@ thing on offer (G), and both sticks pressed together put the hands up.
 | Boats | Sea-Doo RXP-X and Boston Whaler 280 Outrage at the Boardwalk pier and the Harborside quay: they ride the shader's waves, plane, run aground |
 | Aircraft | Cessna 172 Skyhawk, Lockheed Martin F-22 Raptor, Sukhoi Su-57 and Mikoyan MiG-31 on the Airfield apron: lift, drag and stall, take-off and landing on wheels, afterburner, a crash returns the aircraft to the apron |
 | Sound | Made by the page as it plays, no audio files (see Sound): engines as trains of firing pulses in an AudioWorklet (inline four, turbo four, diesel, V6, cross-plane V8, V12, motorbike, outboard, flat four), each with starter, idle, overrun pops and its own exhaust; turbo, supercharger, jets with afterburner; tyres by speed and surface, squeal that follows the slip, gravel, a scrape along walls; wind; rain with single drops; thunder that arrives late; a city that drifts with far cars, horns and sirens; the sea, wind in trees, crickets; crashes with a thump, ringing metal and glass; a two-reed horn; police sirens that wail and yelp; traffic going by in stereo with distance and Doppler; door, indicator relay, menu and race sounds; one reverb that grows between tall buildings; a limiter; three radio stations in three styles; a sound test screen |
-| Performance | Instancing everywhere (one draw call per kind of thing), near-field instance lists refreshed round the camera, two levels of detail for terrain and trees, three for cars (see "Levels of detail"), every person in the game in one draw call, frustum culling, fixed 120 Hz physics with interpolation, no allocations in the hot loops, automatic resolution |
+| Performance | The land is built and released in 200 m chunks within a time budget per frame; instancing everywhere (one draw call per kind of thing), near-field instance lists refreshed round the camera, a far ring that is always in sight, two levels of detail for terrain and trees, three for cars (see "Levels of detail"), every person in the game in one draw call, frustum culling, fixed 120 Hz physics with interpolation, no allocations in the hot loops, automatic resolution |
+
+## The map: three counties
+
+The game's land is one piece of about 120 km² in three counties of about 40 km² each
+(measured at start-up, land above the sea: **39.64, 40.69 and 39.74 km² (urban, suburban, rural), 120.07 km² in all**; the test prints them):
+
+| County | What is there |
+| --- | --- |
+| Meridian County (urban) | The city of Port Meridian. Its peninsula in the south is the island the game used to be, at the same coordinates (Downtown, the Old Quarter, the Boardwalk, Harborside, the Rustbelt, the Airfield, Pine Ridge, Sunset Hills: saved games and the forty postcards are where they were). North of the ridge the city has grown: Midtown and Uptown (lower towers, shops, parking garages), Northgate and College Park (brick tenements round yards, slabs of flats, a water tower), Foundry Row and Ironworks (industry). Palms line the avenues; hotels and rendered houses take pastel colours (the photographic build) |
+| Brightwater County (suburban) | West of the Cedar River. Detached houses in weatherboard and brick with garages, drives, garden paths, fences, hedges, sheds and pools; streets that curve, about four in ten ending in a cul-de-sac with a turning circle; collector streets; schools with a bus, parks with a gazebo, strip malls with car parks, petrol stations (EXXON, TEXACO, BP, SHELL, CHEVRON and GAS & GO as lettering only); the village of Brightwater on Route 3; the golf course Brightwater Greens with greens, flags and bunkers and a clubhouse; leafier districts (Willow Creek, Northshore, Elmwood) where every other lot is left as woods; a lighthouse |
+| Cedar Fork County (rural) | East of the river. Fields several lots large (wheat, maize, soya, hay with bales, plough, pasture with board fences), farmsteads with a farmhouse, a red barn, silos, a machine shed, a tractor and a windbreak; farm tracks of earth; the small town of Cedar Fork with a main street of shops, a church, a school, a grain elevator; Harlow Lake with a boat house; Blackpine Forest and its hills; the Stonecut quarry (a pit with terraces, the crusher, heaps); the Millbrook sawmill; cabins in the woods |
+
+**Roads.** Everything still runs on the 45 m lattice the city had, but outside the city
+every lattice point is moved by a slow noise field (up to about 60 m, at most about 9
+degrees off the axis), so streets, country roads and highways curve. The road strips are
+mitred at bends and the junctions are drawn from the directions of their arms. New road
+classes: `highway` (two lanes each way, hard shoulders, 100 km/h), `residential`, `dirt`.
+Five highways cross the land: Route 9 (just north of the ridge, coast to coast), Route 12
+(along the city's northern edge, through Brightwater), Route 40 (across the north, over
+the river), Route 3 (down through the suburbs) and Route 27 (down through the farmland,
+Cedar Fork's main street). Side streets join a highway only every 360 m. The river is
+crossed on three causeways with parapets (Route 40 and two country roads); south of the
+lake the county line is on dry land and every road crosses it. The county lines are
+dashed on the map; the HUD names the county when one is crossed.
+
+**Built as you go.** Nothing that stands on the land is made before the game starts,
+except the landmarks, the park and the airfield. The land is divided into chunks of
+200 m square on a spatial hash (`world/stream.js`):
+
+| Distance from the camera's chunk | What a chunk has |
+| --- | --- |
+| up to 2 chunks | full detail: colliders, every prop, signs, near trees, clutter and decals, parked cars |
+| 3 to 6 chunks | the silhouette level: buildings as plain instanced boxes with their roofs, tanks and stacks, far trees, the road surface, lamp glows |
+| beyond | nothing of the chunk; the far ring (below) |
+
+Each frame at most 2.5 ms are spent on chunks that are not at their level yet, nearest
+first, in small steps: what stands on a chunk's lots six at a time, its streets, its
+trees (once the chunks round it are built), then attaching it piece by piece (boxes and
+roofs; tanks; far trees; its road surface eight roads, then sixteen junctions, a step;
+colliders; small things; near trees; props; the photographic dressing in three steps).
+No step is large: measured in node.js with a warm engine, the slowest step of any kind
+on chunks round eight spots of the three counties takes under half a millisecond
+(`window.__NH_stream.kinds` keeps the count, mean and longest time of each kind of step
+in the browser). A chunk more than 240 m beyond the silhouette radius is taken off the
+screen; 520 m beyond, its content is dropped. Every lot and every street draws its own
+random numbers, so a chunk comes out the same when it is built again. Only after a jump
+of the camera (the start, a respawn) is the land right round it built at once.
+
+**One draw call per kind of thing.** Every repeated thing is one instanced draw per kind
+for all chunks together, with a transform (and a tint) per instance; a chunk's instances
+join and leave the shared instanced meshes (its per-instance attributes are worked out
+once, when it joins). The road surface of every chunk on screen is one mesh too
+(`GroundSlab` in `world/roads.js`): a chunk takes a range of a large vertex buffer (24
+bytes a vertex) and gives it back when it leaves, and only that range is sent to the
+graphics card; the buffer is sized for the draw distance at the start and when the draw
+distance is raised in the menu (it would grow on the road only if it ever filled up). Chunks own no geometry, textures or materials of their own, so releasing one
+frees its share of the buffers and nothing is left to dispose of. The terrain is meshes
+of 256 m, made at most one detailed and four coarse a frame, released 300 m beyond
+their reach, and reaching 2.6 km at most whatever the draw distance (the far ring stands
+in beyond). Landmarks, activity markers, postcards and the cars standing about the land
+(rental stations) are left out of the picture beyond 1.6 times the draw distance, as the
+camera's own reach used to do (`world/farcull.js`; by layer, so the game's own showing
+and hiding of them is untouched): the camera sees 16 km now, for the far ring.
+
+**Steady frames.** Besides the streaming budget: the instanced fields refresh a few a
+frame in turn (about 24,000 items looked at a frame, all fields together) instead of all
+in the frame the camera has moved far enough; every kind of prop field and every
+photographic model's field is made at the start, with its textures uploaded then; the
+minimap draws only the part of the map round the player; a parked car of a model whose
+full-detail body has not been grown yet stays at mid detail while the camera moves
+faster than 5 m/s (growing a body takes tens of milliseconds), and the bodies are grown
+one a frame while the game is not being played (title screen, pause, garage). The frame
+profiler (pause menu, "Performance report") shows the city's update as `streaming`,
+`instances`, `terrain` and `city other`.
+
+**The far ring** (`world/farring.js`, material in `world/pbr/far.js`) is always in sight,
+so that the horizon is never empty: the whole land as one coarse mesh in nine pieces (a
+vertex every 64 m, coloured like the ground, rising into a dark canopy over woods), and
+the skyline (3,499 tall buildings of Downtown, Midtown, Uptown and the Boardwalk as
+plain boxes, their real sizes, asked of the same generator once at the start). The haze
+is tied to the draw distance (it hides nearly everything at that distance) but is capped
+for the far ring, which shows through it, pale. In the photographic build what stands on
+the land thins out by dither over the last 120 m of the silhouette radius, and the
+skyline's boxes take over by the same dither. The draw distance setting now runs from
+300 m to 6 km.
+
+**For other code.**
+- Building records are `{ id, lot, x, z, w, d, y0, h, bury, style, flags, seed, tint }`
+  as before, with `id` and `lot` added: `lot` is the lattice cell (`j * GRID.nx + i`,
+  -1 for landmark buildings), `id` is `lot * 64 + n` (the n-th building on that lot), the
+  same every time. They are no longer one list: `world.city.sil` (a Map) holds the chunks
+  on screen and `world.city.live` those in full detail; a chunk's `boxes` are its
+  buildings. `world.city.listeners.push({ add(chunk), remove(chunk) })` is told when a
+  chunk comes into full detail and when it leaves (this is how the parked cars follow).
+  `world.content` is the static content (landmarks, spots for things to do), except
+  `world.content.boxes`, `.trees` and `.props`: lists that only grow, of everything that
+  has come into full detail so far, each thing once (trees up to 150,000; of the props
+  only benches). The crime places, fire, bullet surfaces and the characters' benches
+  read them and take in what is new.
+- New facade styles (`world/styles.js`): `RANCH`, `HOUSE_BRICK`, `BARN`, `SILO`,
+  `STRIP_MALL`, `PETROL`, `FARM_SHED` (ids 20 to 26). A silo is also drawn as a cylinder
+  (`chunk.cyl`); the `SILO` style is the square headhouse of a grain elevator.
+- What kind of place is this? `world.describe(x, z)` returns `{ county, district, kind,
+  zone, landUse, surface, place, water, waterEdge, inland, elevation, road }` (landUse:
+  road, water, shore, field, pasture, forest, garden, park, paved, golf, scrub, quarry,
+  yard, open) and `world.lotsNear(x, z, r, pred, max)` the lots round a spot that a rule
+  accepts (each with its district, county, kind, zone, surface, land use, named place
+  such as `school`, `park`, `petrol`, `church`, `sawmill`, and the classes of the roads on
+  its four sides). Neither needs the land to have been built there. `world.content.places`
+  lists the one-off places. `world.countyAt(x, z)`, `world.countyName(x, z)`.
+- The road graph is plain data (`plan.nodes`, `plan.edges`: objects of numbers; `plan.lx`,
+  `plan.lz`, `plan.hm`: typed arrays) and can be posted to a worker.
+- Zone classes (`world/pbr/zones.js`) have two more, `SUBURB` and `FARM`, and now come
+  from the plan (the kind of district, and for villas whether a road is near) instead of
+  from the buildings, which no longer all exist.
+- Traffic and people follow the county (`COUNTIES` in `world/plan.js`: traffic 100 %,
+  55 %, 22 %; people 100 %, 40 %, 12 %). In the country pickups and the new John Deere
+  6R tractor (`tractor` in the catalogue, at 40 % of the limit) are on the roads.
+
+**Measured** (software rendering on the build machine, windows of 480 x 270 to 960 x 540
+of the same shape, `node web/test/counties.mjs`; "before" is the one-island map, the same
+tool; the machine was heavily shared with other test runs, so times are rough guides and
+counts are what to compare). `--why 1` prints the draw calls of a view by kind, `--drive
+border|tour|laps` the streaming steps by kind and the frame profiler's parts, `--probe
+file.js` the value of a script run in the page.
+
+Draw calls and triangles for fixed views (the same camera before and after where the
+place exists; "before" suburb and rural are the one-island map's villas, Sunset Hills,
+and its forest, Pine Ridge). Low is the low preset (draw distance 700 m), high the high
+preset (1.4 km, shadows).
+
+| View | lite low before | lite low after | lite high before | lite high after | full low before | full low after |
+| --- | --- | --- | --- | --- | --- | --- |
+| city street (Downtown) | 154 / 514k | 153 / 514k | 298 / 1630k | 306 / 1548k | 190 / 537k | 191 / 540k |
+| city from above | 199 / 630k | 196 / 635k | | | 236 / 634k | |
+| suburb street | 148 / 490k | 135 / 401k | | 226 / 1073k | 185 / 522k | 145 / 407k |
+| suburb from above | | 85 / 422k | | | | |
+| country road | 182 / 430k | 57 / 209k | | 125 / 712k | 197 / 461k | 58 / 209k |
+| country from above | | 52 / 209k | | | | |
+
+The full build at high could not be drawn within the five minutes a test may take on the
+shared machine; before it was 397 / 1750k (city street) and 472 / 1637k (Sunset Hills).
+
+| | before | after |
+| --- | --- | --- |
+| JS heap after a collection, lite low | 159 MB | 190 to 202 MB |
+| JS heap after a collection, full low | (not collected: 347 MB) | 215 MB |
+| On the graphics card at the title, lite low | 109 geometries, 18 textures | 152 geometries, 18 textures |
+| Time to the title, lite low (the same hour, a shared machine) | 19.9 s | 22.8 s (15 to 46 s over the day) |
+| The world's build log, lite (cumulative: plan, content, city, sky) | 0.7, 1.0, 3.0, 3.4 s | 2.3, 2.3, 5.2, 5.7 s |
+| Same view at a draw distance of 300 m, 1 km, 6 km (lite low) | | 130 / 353k, 150 / 717k, 434 / 1104k |
+
+Driving at 120 km/h (0.55 m a frame) across the line between the city and the suburbs, lite
+low, nothing drawn, 640 frames: the world's update took 0.10 ms in the median frame, 5.4 ms
+in the 99th percentile and 26 ms in the longest (the machine's load was about 33 on four
+cores: single long frames there are other programs); the streaming itself at most 6.9 ms
+in one frame, its longest single step 5.8 ms. Before the work on stutter the same drive had
+a 92 ms frame and a 248 ms one in the parked cars (a full-detail body grown on the road).
+With a warm engine in node.js (best of six, no other load on the timing), the steps of the
+chunks round eight spots take: lots 0.16 to 0.24 ms (six at a time), streets 0.18 to
+0.23 ms, trees 0.03 ms, roads 0.07 to 0.43 ms; a detailed terrain chunk 0.32 ms (1.07 ms
+before).
+
+Ten minutes of driving (25 km through all three counties, at 30 m a frame so that it fits
+in a test, lite low): on the graphics card 302 geometries and 19 textures at the start, 400
+and 21 at the end at the same place; the car models' instanced meshes went from 91 to 215
+(one per model and level of detail, made when a model first turns up), everything else
+from 211 to 185 (terrain meshes 60 and 57, the road surface one mesh, chunks 23 in full
+detail and 61 as silhouettes at the start, 22 and 60 at the end). JS heap 202 MB at both
+ends. The roads' shared buffer held at most 209,000 of its 309,000 vertices and never
+grew.
+
+**Not done, or not verified.**
+- No new downloaded assets were added (the allowance for suburban and rural surface
+  sets, vegetation and props was not used): fields, lawns and farm tracks use the texture
+  sets that were there, houses and barns the wall sets that were there.
+- Elevated highways, canals, marinas, power lines and dumpsters are not there. Causeways
+  are embankments with parapets, not bridges: nothing passes under them.
+- A full-detail car body is still grown in one piece (tens of milliseconds) when a car
+  of a model not grown yet comes within 15 m of a slow camera during play; a worker or a
+  body built over several frames would remove that (vehicles code).
+- What is on the graphics card is flat over a long drive except the car models' instanced
+  meshes, which are made once per model and level of detail when a model first appears
+  (up to the size of the catalogue).
+- The dither at the edge of the built land is in the photographic materials only; in the
+  lite build things end at an edge inside the haze, and trees and props of the painted
+  kind appear at their radius as they always did.
+- Bullets and aircraft meet buildings only within full detail (about 500 m); beyond it a
+  building is a silhouette without a collider.
+- The maps of the ground (colour and surface maps of the terrain) cover 13.6 km with the
+  same number of pixels that used to cover 4.4 km, so lot edges on the terrain are softer
+  than they were; car parks, drives and forecourts are part of the road mesh and sharp.
+- Frame rates could again only be judged by draw calls and triangles: there is no
+  graphics card on the build machine. The 60 frames a second target has not been measured.
 
 ## Automatic settings
 
@@ -349,22 +550,23 @@ What each sound is (121 measurements in all, 0 outside their range):
 ## What is not in it (compared with the full C++ game)
 
 - The story (twelve chapters, scenes and choices), phone calls and dialogue.
-- Launchers, grenades and other explosives (there are petrol bombs), cover and
+- Launchers and explosives other than the hand grenade and the petrol bomb, cover and
   crouching, firing from vehicles. Guns are for the player on foot.
-- Kidnapping and hostages; a fire service (fires burn out by themselves); interiors: a
-  burglary is a search with a bar while the player is out of sight, and a robbery
-  happens at the shop door (see "Crime": both are written to move indoors when the
-  buildings can be entered).
+- Kidnapping and hostages; a fire service (fires burn out by themselves, except that
+  the fire engines standing by at a wildfire put out the flames near them); a burglary
+  is a search with a bar while the player is out of sight, not a walk through the
+  rooms (see "Crime"; a robbery inside empties the tills and safes of the buildings).
 - Helicopters, skydiving, parachutes, diving, fishing, the fairground rides as rides,
   the triathlon and the other activities beyond races, taxis, stunts and postcards.
-- People are blocky jointed figures (the owner allowed that), not the full game's grown
-  faces and hair; there are no animals. A driver thrown out of his car shakes a fist and
+- People are human meshes only in the full build (the lite build has no people pack and
+  draws the jointed figures of blocks); there is no cloth simulation (clothes are fitted
+  and move with the body) and there are no animals. A driver thrown out of his car shakes a fist and
   runs; some people fight back with their fists when attacked or robbed, and out in the
   country now and then one is armed.
-- The island is half the full game's size, with one street grid (no bridges, tunnels
-  or highways), and Pine Ridge has few roads.
+- There are no bridges or tunnels (the river is crossed on causeways), and Pine Ridge
+  has few roads.
 - A car that goes into the sea is put back on the nearest road (streets that end at
-  the water have barriers). Doors pop open in a crash but stay on their hinges; wheels
+  the water have barriers); in a flood it floats instead. Doors pop open in a crash but stay on their hinges; wheels
   do not come off.
 - The cars are generated, not modelled by hand: each is recognisable as its kind of car
   and the best-known ones by their face and outline, but they are simpler than the real
@@ -373,6 +575,23 @@ What each sound is (121 measurements in all, 0 outside their range):
 - A car that goes into the sea is put back on the nearest road (streets that end at
   the water have barriers).
 - No replays, photo mode or show reel.
+- Buildings (see "Buildings: inside, the shops, destruction" for what was measured and what was not): interiors are
+  generated, not designed: rooms are rectangles cut by rule, furniture is made of boxes,
+  and a big podium is one big shop. The people indoors stand, sit and cower; bullets pass
+  through them. A tower's storeys are furnished only round the player; the others keep
+  their painted windows. The lift moves the player between floors behind a short fade:
+  there is no moving cab. In the lite build the painted facades do not line up with the
+  openings that are cut (its windows are painted on a texture); in the full build they
+  do. Walls fall a bay and a storey at a time; a collapse swaps the walls for rubble
+  behind dust rather than simulating the fall. Fire is flames and smoke over burning
+  floor cells, not a simulation of heat. The modelled exterior detail the owner asked
+  for later (balconies with rails, fire escapes, awnings, gutters, roof plant as
+  geometry) was not made: doors, steps up to doors and the stair house on flat roofs
+  are the only modelled detail.
+  A tall building brought down far away is still drawn whole by the far ring
+  (`world/farring.js`) beyond the chunks on screen. The lamp of a room and the light of
+  a fire are one borrowed spot light, the player's own; when the car's headlights are on
+  there is none.
 - Trees are still the game's own shapes (with photographed leaves and bark). Poly
   Haven's CC0 trees have millions of triangles each; reduced to a game's budget with
   the tools at hand they came out as bare branches with a few huge leaves, so they
@@ -516,9 +735,12 @@ in every three seconds and the same rules find more places among them.
     game.noSwitch = 'why'                  // a mission forbids switching; null allows it again
 
 Used when present: `game.destruction.ignite(x, y, z)` when a wall catches fire and
-`game.destruction.damageAt(x, y, z, radius, energy, 'explosion')` when a car explodes;
-`game.interiors.current.tills` and `.safes` (each with a position and `take()`), which
-are offered as "E: empty the till" and "E: crack the safe" inside a building;
+`game.destruction.damageAt(x, y, z, 8, 1500, 'blast')` when a car explodes (1500 kJ, as
+a fuel pump); `game.interiors.current()` with its `tills` and `safes` (each with a
+position, `empty` and `take()`), which are offered as "E: empty the till" and "E: crack
+the safe" inside a building (the buildings leave those two to this system and offer
+everything else they have through `C.offer`, so there is one prompt line); break-ins and
+money taken indoors are reported through `C.report` (burglary, robbery, bank job);
 `world.requestArea(x, z, r)` and `world.areaReady(x, z)` before a character is switched
 to. Without them a wall burns by itself, robbery is at the door, and the switch goes
 ahead.
@@ -566,6 +788,127 @@ they are away.
 Saved with the game (`roster` and `crimes` in the save); a save from before loads with
 Mara as she was and the other three at home with what they start with.
 
+## Buildings: inside, the shops, destruction
+
+Code: `web/src/world/interiors/` (the registry of buildings, layouts, floor plans,
+furniture, shells, damage state), `web/src/game/buildings.js` (switches it all on),
+`destruction.js` and `destructfx.js`, `dealer.js`, `gunstore.js`, `places.js`,
+`explosives.js`, `panel.js` (the small window used indoors).
+
+**How a building opens.** Every building of the map is a box (or a few, a tower on a
+podium) in the city's one instanced mesh. The registry takes the map's boxes in a few
+hundred at a time and knows each building by where it stands (its id), so a map that
+grows while the player travels gets its buildings the same way. The buildings nearest
+the player (2 at Low, 3 Medium, 4 High, 6 Ultra, within 15 to 40 m) are "open": the box
+leaves the instanced mesh and its solid collider is switched off, and the building is
+drawn from its record with real doors, window openings with glass where the facade
+paints its windows, floors at the facade's storeys, a stair core to every storey (and to
+the roof where it is flat) and a lift from five storeys up. Only the storeys round the
+player are furnished and peopled (two at Low, three above). Opening, furnishing and
+damage are drawn again as a list of small steps (the plan of a storey alone is cut into
+pieces: rooms, walls, furniture a few rooms at a time), run within about 3 ms a frame,
+and swapped in whole; nothing is half built on screen. On the counties' map, built in chunks as the
+player goes, the registry takes in `world.content.boxes` as it grows; what is wanted of
+a building's box (hidden while it is open or a ruin, drawn lower when its upper storeys
+have fallen) is kept by where the box stands and given to every record of it the city's
+near field holds, including those of a chunk that is built again later, and a ruin's
+solid collider is switched off again when its chunk comes back into full detail. The
+car dealers are three spots chosen from the map's lots by rule (lots on a street; in
+town for the everyday and the premium dealer, among works and yards for trucks), shown
+on the maps at once; each becomes the nearest suitable building when the buildings round
+it are built. A map that names its own (`content.spots.dealers`) uses those. When the player has gone,
+everything is given back (geometry, colliders, people) and the box comes back. Room
+types, furniture and people are chosen by rule from the record (size, storeys, style
+class, shop fronts, a seed), with a default for a style it does not know.
+
+**What is compiled and lit.** Every material the buildings draw with is in a hidden
+group that `game.warmShaders()` compiles behind the loading screen; walking into a
+shop, a dealer and the gun store, breaking windows, knocking a wall out, a fire and a
+grenade compile no program during play (`node web/test/bprograms.mjs`). The buildings
+add no light to the scene: fire, a blast's flash and the lamp of the room the player
+stands in borrow the second headlight lamp when it has nothing else to do
+(`destructfx.js lend()`, called by `weapons.js` on foot and by `updateHeadlights()`
+when the car's lights are off), so no lit shader anywhere has one more light to
+evaluate. Showroom cars grow no body on the main thread: they start with the far or mid
+body that is already grown and take the full one from the worker (`carprebuild.js`).
+
+**Quality.** Low / Medium / High / Ultra: open buildings 2 / 3 / 4 / 6, radius 15 / 22
+/ 30 / 40 m, furniture density 0.45 / 0.7 / 1 / 1, people indoors 3 / 6 / 10 / 14,
+furnished storeys 2 / 3 / 3 / 3; lumps of rubble 140 / 260 / 420 / 640, puffs of dust
+and smoke 50 / 90 / 140 / 200, flames 60 / 120 / 200 / 300 (`interiors.js TIERS`,
+`destructfx.js CAPS`).
+
+**For other code:**
+
+```
+game.destruction.damageAt(x, y, z, radius, energy, kind, opts)  -> { buildings, sections, panes, collapsed }
+    kind: 'bullet' | 'impact' | 'blast' | 'fire' | 'quake' | 'wind' | 'flood' ('explosion' = 'blast')
+    energy in kJ at the centre: pistol bullet 2, car at 50 km/h 150, grenade 500, fuel pump 1500, tank 6000
+    quake / wind / flood: energy is what each wall section takes; spread over the frames that follow
+    opts: { byPlayer }
+game.destruction.ignite(x, y, z)            -> true if something caught fire
+game.destruction.stateOf(id)                -> { id, health, storeys, standing, ruin, burning, burnt, sectionsGone, panesBroken, byPlayer }
+game.destruction.blast(x, y, z, energy, radius, { byPlayer, quiet, noFire })
+game.destruction.onDamage.push((ev) => ...) ev: { id, kind, x, y, z, sections, panes, collapsed, ruin, byPlayer }
+game.interiors.buildingAt(x, z)  info(id)  current()  tillsNear(x, z, r)  safesNear(x, z, r)
+    current(): { id, building, storey, use, kind, tills, safes, cash, people } or null
+    a till / safe: { x, y, z, cash, empty, locked (safes), open(), take() } take() returns the money
+    (on a locked safe it opens it: the caller has done the cracking)
+game.interiors.doorsOf(id) -> [{ kind, interior, storey, x, z, open, locked, broken, set({ open, locked, broken }), kick(force) }]
+game.interiors.kick(x, y, z, yaw)   handlers[kind] = { label(it, o), use(it, o) }   onFurnish / onClear
+game.dealers.list  buy(kind, paint, open)  sell(i)  owned()   stockOf('economy' | 'premium' | 'trucks') (dealer.js)
+game.places.list  of(kind)  onPlace  home()          game.explosives.throwGrenade()
+game.panel.open({ title, render, act, update, onClose, wide, side })
+```
+
+With the crime system (`crime/`) in the game, tills and safes are its to offer
+(robbery.js reads `current()`); everything else to do indoors is offered on its prompt
+line (`crimes.offer`), and break-ins and money taken indoors go to `crimes.report`
+(burglary, robbery, bank job). Without it the buildings show their own prompts and tell
+the police directly.
+
+**The steps a building takes** (`interiors.perf.steps`: per kind of step, how many, the
+longest, how many over 4 ms; `node web/test/bsteps.mjs` prints them): on this machine,
+with a load average of 25 on four cores, single steps of plan, storey and shell are
+mostly 0.1 to 3 ms with a few between 4 and 15 ms, which on a loaded machine can as well
+be the machine as the step. The work of a step is bounded: one storey's plan is cut at
+every forty or so things, one storey's structure or one part's outer walls per step.
+
+**Measured** (`node web/test/bperf.mjs low|high street|shop|tower|collapse`, the lite
+build, software rendering, renderer.info and the JS heap after a forced collection; the
+street is the camera at eye height where the game starts, traffic included, so a few
+draw calls come and go with the cars; measured on the island before the three counties
+and the people pack were merged in, not again since):
+
+| View | Draw calls | Triangles | Geometries | JS heap |
+| --- | --- | --- | --- | --- |
+| Street, Low, without the buildings piece (web-full) | 151 | 510k | 231 | 217 MB |
+| Street, Low, with it (2 buildings open) | 163 | 536k | 230 | 195 MB |
+| Street, High, without | 256 | 892k | 277 | 233 MB |
+| Street, High, with it (4 open) | 248 | 910k | 279 | 195 MB |
+| Inside a shop, Low / High | 119 / 227 | 465k / 837k | 263 / 330 | 205 / 218 MB |
+| Floor 12 of a 17-storey tower, Low | 202 | 529k | 284 | 197 MB |
+| A 4-storey building before it is brought down, Low | 147 | 471k | 300 | 200 MB |
+| During the collapse (139 lumps in the air), Low | 165 | 488k | 319 | 205 MB |
+| After it (a ruin), Low | 164 | 489k | 321 | 226 MB |
+
+Shader programs compiled during play by the buildings: 0 (`bprograms.mjs`: a shop at
+night, a dealer, the gun store, a window, a wall, a fire, a grenade); 69 programs at the
+start (65 before the warm-up group, which compiles four more up front). Lights added to
+the scene: none. The work of one step, timed as the best of five runs so that the
+machine's own stalls drop out: one storey's structure 0.1 to 0.4 ms, one part's outer
+walls 0.3 ms (a 33 x 33 m tower of 15 storeys, furnished storeys included). Single frames
+of the buildings' update of 100 ms and more were seen in some runs and not in others on
+this machine (load average 25 on four cores); the best-of-five times say the steps are
+not the cause, but it was not proved on a quiet machine. Not measured: a real laptop's
+frame rate (there is none here).
+
+**Tests.** `node web/test/buildings.mjs [parts]` (walk, doors, portal, memory, dealer,
+gun, window, car, collapse, misc; `NH_SHOTS=1` for pictures at 960 x 540 without the
+HUD), also run by the smoke test after the crime checks; `bperf.mjs` (above);
+`bprograms.mjs` (programs compiled in play: exit code 1 if any); `bsteps.mjs` (the steps
+by kind for ten buildings, a dealer and a collapse).
+
 ## Building
 
 ```
@@ -576,10 +919,16 @@ node web/build.mjs                          # writes web/dist/SBS-SandboxSimulat
 node web/build.mjs --lite                   # writes web/dist/SBS-SandboxSimulator-lite.html (2.5 MB, no assets)
 node web/build.mjs --size small             # SBS-SandboxSimulator-small.html: the same assets stored smaller (also: large)
 node web/test/smoke.mjs                     # Chromium test, screenshots in web/test/shots/
+node web/test/buildings.mjs                 # only the buildings checks, on the lite build (shots/buildings/)
+node web/test/bperf.mjs low street          # draw calls, triangles, heap: street, shop, tower, collapse (one a run)
+node web/test/bprograms.mjs low             # shader programs the buildings compile during play (none)
+node web/test/weather.test.mjs              # the weather simulation over many game days, no browser
+node web/test/weather.mjs                   # weather and disasters in Chromium (the smoke test runs the same checks); --gallery for pictures, --perf and --hitch for numbers
 NH_HTML=web/dist/SBS-SandboxSimulator-lite.html node web/test/smoke.mjs    # the same test on the lite build
 node web/test/uishots.mjs 1920 1080         # pictures of every screen and of the HUD, in web/test/shots/wip_ui/
 node web/test/uiperf.mjs                    # script time of the HUD per frame and of gunfire per shot
 node web/test/shots.mjs --prefix after      # fixed cameras in every district, by day, at night, in rain
+node web/test/counties.mjs --quality low    # the three counties: load time, heap, draw calls per view; --drive tour, --dd 300,1000,6000
 xvfb-run -a node web/test/smoke.mjs firefox # Firefox (needs a display for WebGL), shots/firefox/
 ```
 
@@ -692,6 +1041,14 @@ and of the embedded files are in `web/assets/MANIFEST.json`):
 | Dry Ground Rocks | texture set (desert) | https://polyhaven.com/a/dry_ground_rocks | CC0 1.0 | 196 | 48c4a4f89525 114dd66649a1 f333cac147f8 |
 | Rock Face | texture set (rock) | https://polyhaven.com/a/rock_face | CC0 1.0 | 366 | b9cef047eeb0 a1c81895e5b0 d7636db4f9cf |
 | Bark Brown 02 | texture set (bark) | https://polyhaven.com/a/bark_brown_02 | CC0 1.0 | 728 | e4c8da175710 8705b8eb6c24 0f5f7207436c |
+| Laminate Floor 02 | texture set (floorWood) | https://polyhaven.com/a/laminate_floor_02 | CC0 1.0 | 155 | 7127a1287795 7b801f2cafcc a6c1ca2d53cc |
+| Herringbone Parquet | texture set (floorParquet) | https://polyhaven.com/a/herringbone_parquet | CC0 1.0 | 160 | f22908c73d66 8852dda3a740 0cde3db74b0c |
+| Floor Tiles 06 | texture set (floorTiles) | https://polyhaven.com/a/floor_tiles_06 | CC0 1.0 | 79 | 914ce645072f 01ee8c5467b5 937e5da52638 |
+| Marble 01 | texture set (floorMarble) | https://polyhaven.com/a/marble_01 | CC0 1.0 | 63 | 827913dc97ac b2cb41d56d43 4a298c5619a0 |
+| Rubber Tiles | texture set (floorRubber) | https://polyhaven.com/a/rubber_tiles | CC0 1.0 | 8 | c256026a67e7 859d6ff0e353 e55339faccb7 |
+| Dirty Carpet | texture set (carpet) | https://polyhaven.com/a/dirty_carpet | CC0 1.0 | 211 | b9c0b6b06d73 b54867b69438 d7776126d8c5 |
+| Beige Wall 001 | texture set (wallPaint) | https://polyhaven.com/a/beige_wall_001 | CC0 1.0 | 3 | 448afb2ab929 8f150084901a 38830d862c5d |
+| Long White Tiles | texture set (wallTiles) | https://polyhaven.com/a/long_white_tiles | CC0 1.0 | 47 | 5cc166f95900 9611578b441c 9d21421cdae7 |
 | Foliage001 | cut-out sheet (blades) | https://ambientcg.com/a/Foliage001 | CC0 1.0 | 109 | 95aedcd56697 |
 | LeafSet010 | cut-out sheet (leaves) | https://ambientcg.com/a/LeafSet010 | CC0 1.0 | 91 | 647708db9b25 |
 | PineNeedles001 | cut-out sheet (needles) | https://ambientcg.com/a/PineNeedles001 | CC0 1.0 | 41 | 0a567ebe09b6 |
@@ -745,7 +1102,8 @@ and of the embedded files are in `web/assets/MANIFEST.json`):
 | Wild Rooibos Bush | model | https://polyhaven.com/a/wild_rooibos_bush | CC0 1.0 | 275 | b45cdad552b8 |
 | Quiver Tree 02 | model | https://polyhaven.com/a/quiver_tree_02 | CC0 1.0 | 583 | 92ffd4feb285 |
 | Kloofendal 48d Partly Cloudy (Pure Sky) | sky panorama | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | CC0 1.0 | 63 | 6b61596e617b |
-| **Total: 90 assets** | | | | **24.1 MB** | |
+| Human base mesh, shape targets, skeleton, clothes, skin (MakeHuman) | people pack (people) | http://www.makehumancommunity.org | CC0 1.0 | 15883 | 665f48fdedec b1fe42830d4d 2dcef376d22a and 45 more |
+| **Total: 99 assets** | | | | **40.3 MB** | |
 <!-- assets:end -->
 
 All of them are CC0 1.0 (public domain); no attribution is required, the list is here
@@ -766,7 +1124,7 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | --- | --- |
 | `web/src/main.js`, `boot.js`, `index.html`, `style.css` | start-up, WebGL check and error screen, page and menus |
 | `web/src/core/` | random numbers and noise, input (keyboard, mouse, gamepad), settings and saves, geometry helpers, device detection (`device.js`: the rules; `autotune.js`: measuring and applying) |
-| `web/src/world/` | island plan, blocks and lots, textures, terrain, roads, buildings, near-field instancing, collision, sky and weather, rain, sea, landmarks |
+| `web/src/world/` | the plan of the land (`plan.js`), what stands on it by chunk (`lots.js`, `lots_county.js`), streaming (`stream.js`), the far ring (`farring.js`), textures, terrain, roads, buildings, near-field instancing, collision, sky and weather, rain, sea, landmarks |
 | `web/src/vehicles/` | car physics (`car.js`); the catalogue (`carprofiles.js`), the body generator (`carbody.js`), wheels (`wheels.js`), panels, glass and damage (`carparts.js`), instanced cars and their levels of detail (`carinst.js`), models from files (`carglb.js`), the cage for the soft-body solver (`cage.js`), car material; motorbikes (`bike.js`, `bikemodel.js`), boats, aircraft |
 | `web/src/ai/` | road network and signals, traffic, pedestrians, police, parked cars |
 | `web/src/game/` | the game loop, cameras, player on foot, figures (`figure.js`), poses and the animator (`poses.js`), who plays what (`people.js`), getting in, out and stealing (`carseq.js`), parts in flight and smoke (`carfx.js`), the studio (`studio.js`), debris, collisions, activities, garage, fleet of rentals |
@@ -787,7 +1145,7 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | `web/test/device.test.mjs` | 110 renderer strings and the tier rules (run by the smoke test too) |
 | `web/test/audio.mjs`, `web/test/lib/audiotools.mjs` | the sound measurements: WAV writer, levels, spectra, pitch |
 | `web/test/audio/` | the rendered scenes as WAV, `report.md` and `report.json` |
-| `web/test/studio.mjs` | pictures from the studio: every vehicle in line-ups, close-ups, lamps at night, a damaged car, people and their poses, bikes |
+| `web/test/studio.mjs` | pictures from the studio: every vehicle in line-ups, close-ups, lamps at night, a damaged car, people and their poses, bikes; with the people pack also `roster` (all hundred people), `faces` (eight close-ups and the expressions), `hair` (styles swinging as the head turns and in wind), `skin` (dry and sweating), `gait` (walk, run and turn from the side), `ground` (feet on steps and a kerb) |
 | `web/test/anim.mjs` | frame sequences in the game: getting out, getting in, stealing a car, on foot, traffic by day and night |
 | `web/test/perf.mjs` | triangles, draw calls and frame time in a busy street |
 
@@ -853,7 +1211,35 @@ later automatic choice and survives a reload without a second detection; that a 
 frame rate steps the quality down one level at a time, ten seconds apart, never up,
 with a notice and an undo; and, in a second browser context that pretends to be a
 phone, that a touch-only device is told what it needs. For sound it checks that the
-audio context runs and that the engine is in its AudioWorklet.
+audio context runs and that the engine is in its AudioWorklet. For the weather and
+the disasters (`web/test/lib/weather_checks.mjs`) it steps the simulation three game days
+and checks that the state changes over time and differs between two places; that the HUD
+shows the weather, the weather radio speaks and the pause menu has the forecast on
+screen; that an hour of rain wets the road, fills puddles and lowers the grip the tyres
+get, and that the road dries; that three hours of snow settle on the ground, whiten the
+picture and melt again; and that each of the six disasters starts with a warning, lists
+itself in the forecast, harms a parked car or street furniture, ends, and leaves nothing
+behind (sea level, barriers, fire).
+
+For the buildings (`web/test/lib/buildings_checks.mjs`, run by the smoke test and on
+its own by `node web/test/buildings.mjs`) it checks that the map's buildings are taken
+in and that three kinds of car dealer and the gun stores are on the map; that a
+building opens when the player comes near (its box leaves the instanced mesh, its solid
+collider is switched off) and that holding W walks him through the door; that the
+stairs take him to the first floor and the lift to the top; that a switch switches the
+lights, a seat seats him and a fridge opens; that a locked door stays shut, is picked
+(the mini-game is played), kicked in and broken through `doorsOf()`, and that a kick
+smashes a shop window which is then a way in on foot; that fewer rooms and things are
+drawn through doorways than when everything is drawn; that after ten buildings have
+been opened and closed `renderer.info.memory`, the colliders and the people are back
+at their numbers; that a car on a showroom floor shows its numbers, is bought in a
+chosen colour, is in the saved game and can be sold back; that a rack in Harbor Arms
+opens its class of guns and a grenade is sold; that shooting at a window of a building
+across the street breaks it; that a car at 58 km/h goes through a shop front; that
+charges round a ground floor bring a building down to a ruin that is walked on, stays
+a ruin from afar and is in the saved game; that `ignite()` starts a fire with flames;
+that a till and a safe give up their money through `interior.tills` and
+`interior.safes`; and that no mesh made here has an out-of-range index.
 
 ### Saved progress and reloads
 
@@ -971,6 +1357,102 @@ turn and the distance to go, the minimap in its ring with the heading, health an
 armour, the street and the area with the time. Bottom right: the speedometer with the
 gear (or the weapon panel on foot). Bottom middle: subtitles, and the prompt. What the
 HUD costs is under "Measured" below.
+
+## Body shops (`web/src/game/bodyshop.js`)
+
+**Where.** `BodyShop.place()` looks at every avenue and street of the road plan and keeps
+those whose middle lies in a commercial district (by the kind of district, as the zone
+classes of `world/pbr/zones.js` are made: downtown, midtown and the beach first, then the
+old town's high streets, then the towns' and villages' main streets, docks and industry
+last), at least 70 m from every other marker and spot and 520 m (then 380, 260) from each
+other; five to eight shops (more on a bigger map), named from a list of invented names. Nothing is at a fixed coordinate, so a bigger map gets its own. Each has a ring
+and a column of light on the road (the activities' geometry and materials), a sign at
+the kerb, and a blip `{ cat: 'bodyshop', icon: 'spray', label, kind: 'body shop: paint,
+body kits, wraps, gun finishes' }` (`ui.mapCategory('bodyshop', ...)`): a click on it on
+the big map sets a route there through `game.nav` like any place.
+
+**The screen.** Built at start-up from the shared classes (`.screen.panel` > `.panelbox
+.shopbox`, `.shophead`, `.shoptabs`, `.shop .group .opts`, `.form`, `.menu.row`,
+`.chip`, `.note`), so the keyboard, the mouse and the gamepad move through it as through
+every other screen; the panel keeps to the right and the car turns slowly in the free part
+of the picture (drag on it to turn it; choosing a front part turns the car to show its
+nose, a spoiler its tail). Tabs: Paint, Wraps and stripes, Body kit, Lights and extras,
+Interior and plate, Gun bench. Pointing at a choice tries it on the car; choosing it puts
+it in the order, priced against the car as it came in; the line under the tabs adds it up
+against your money. Buy (only if the money covers all of it), Reset, Before / after,
+Leave (anything not bought is put back). Esc leaves (or leaves the plate box first).
+Whatever is bought makes the car your own (`game.ownCar`, `game.carConfig`), as the
+garage does.
+
+**Hot cars.** With a wanted level, a new colour bought here takes two stars off (and the
+Paint tab offers a quick respray in a new colour).
+
+**What is saved.** `game.carConfig.look` (with `paint` and `finish` as before):
+
+```js
+{ twoTone: 'none' | 'roof' | 'bonnet' | 'lower', paint2, pearl, stripes: 'none' | 'racing' | 'centre' | 'pin' | 'both', stripeCol,
+  livery: 'none' | 'sweep' | 'flames' | 'woodland' | 'digital' | 'shards' | 'fade' | 'chequer' | 'number' | 'honeycomb' | 'splash' | 'tiger' | 'bands' | 'surf' | 'halftone',
+  livA, livB, livNum, kit: { front, skirts, rear, spoiler, bonnet, flares, roof, exhaust }, grille: 'factory' | 'colour' | 'mesh' | 'black', grilleCol,
+  mirrors, headTint: 'clear' | 'yellow' | 'blue' | 'smoked', tailTint: 'factory' | 'dark' | 'smoked', neon, ride: -2..2, wheel: -1..1, trim, horn, plate }
+```
+
+A save without it loads with the factory look; `cleanLook()` drops anything it does not
+know. `game.spawnCar(kind, x, z, yaw, { ...cfg })` dresses the car (`dressLook`) when the
+options carry a `look`.
+
+**How it is drawn** (nothing compiled in play, nothing large built in a frame):
+
+- Paint extras are uniforms of the car's own material (`web/src/vehicles/carlook.js`:
+  `uLook uPaint2 uLivA uLivB uStripeC uPearl uBox uCut uGrille uHeadT uTailT uTrim
+  uLivNum`, `setLook(material, look, lookDims(model))`). The code that reads the wraps,
+  stripes, two-tone, carbon look and trim sits behind `CAR_LOOK`, which `setLook` switches
+  on only for a car that has something for it to do; the programs with it (own car, own
+  car with clear coat, the plain one for guns) are compiled at load with the others
+  (`prewarmCars`). Instanced traffic and parked cars never carry it. Grille, lamp tints
+  and the pearl's shimmer colour are a few lines in every car program.
+- The fourteen wraps (each seen from the side and from above), the twelve gun patterns,
+  the engraving and the digits of the race numbers are layers of one `DataArrayTexture`
+  (256 x 128 a layer, 42 layers) drawn by code when the first car material is made, at
+  load. All of them are original.
+- Kit parts (`web/src/vehicles/bodykit.js`) are grown from the model's own body
+  description (`carShape`: the sections, the roof and underside lines, the sweep of the
+  plan) in the generator's vertex format, in the car-body worker (`prebuild.wantKit`,
+  `carworker.js`; without a worker on the main thread a few at a time), about 300 to 2,500
+  triangles for a full kit. `KIT_SLOTS` lists the choices and `kitFits(id, slot, option)`
+  which fit which model (no ducktail on a hatchback, no bull bar on a coupe, nothing but
+  tips on a bus or a truck). `dressKit(car, pieces)` hangs them on the panels they belong
+  to (splitter and bull bar on the front bumper, diffuser and tips on the rear bumper,
+  spoilers on the boot lid or hatch, bonnet parts on the bonnet, the rest on the shell),
+  drawn with the car's own material: they come off with their bumper, swing with the
+  bonnet or the boot, are dented where the car is dented (`car.dent`), follow the
+  soft-body cage (`car.setCage`) and are put right by a repair.
+- Mirrors take a colour in their own vertex colours; ride height moves the body on its
+  wheels (-4.5 to +6 cm, the look only); wheel size is the rim a size up or down
+  (`buildWheel(..., rimK)`); neon is a soft light on the road under the car drawn with the
+  shot glows' material (`weapons.fx.glows`), lit from dusk; the horn sets the two reeds of
+  the car's horn (`car.hornTones`); a plate text is drawn into one of six free plates of
+  the decal texture (row 15) and copied to the card alone (`renderer.copyTextureToTexture`).
+
+**Gun finishes** (`web/src/game/gunfinish.js`): on the gunsmith's new Finishes page at
+Harbor Arms and at every body shop's gun bench. Slide or receiver, frame and furniture
+each in black, tan, olive drab, sniper grey, arctic white, stainless, gold, rose gold,
+chrome, carbon fibre, or a pattern (woodland, desert, urban, digital, tiger stripe,
+Damascus steel, engraved, hex, gradient, splash, flames, marble); scrollwork engraving on
+the slide; sights in green, red, orange, yellow or blue (the dots and reticles of the
+optics, and a fibre dot on iron sights); the laser in red, green or blue (the beam and
+its dot too). Pointing at one shows it on the gun on show. They are kept with the gun's
+parts (`Loadout.setFin(id, fin)`, saved in `att.fin`), so the gun in hand, the HUD's
+outline and the weapon wheel (the finished parts drawn in their colours over the
+outline) show them. A gun with a finish is drawn with a car material with `CAR_LOOK`
+(compiled at load): solid finishes are vertex colours and material hints, patterns the car
+shader's kind 23.
+
+**Test.** `node web/test/bodyshop.mjs [folder]` (lite build): drives into a shop, buys
+paint, a finish, a wrap, a spoiler, a front bumper and a plate, checks the car and the
+money, saves, reloads the page (no start-up script touches the storage) and continues,
+checks the car came back dressed, buys gun finishes at the gun bench and checks the gun
+in hand; it fails if a shader program is compiled on the way. `node web/test/bodylook.mjs
+[folder]` takes studio pictures of four dressed cars.
 
 ## Waypoints and directions (`game.nav`, `web/src/game/nav.js`)
 
@@ -1499,6 +1981,145 @@ parts at Harbor Arms (money, mesh and numbers), the range, and that guns, attach
 ammunition and armour come back from the save. Screenshots of aiming, the weapon wheel,
 a firefight and the gunsmith page are taken at 1366x768.
 
+## Weather and disasters
+
+The weather is a simulation, not a random pick, and it is local: it can rain in one
+county while the sun shines in the next, and a shower can be driven out of.
+
+**The simulation** (`src/world/weather/sim.js`, no drawing in it: it runs in node for the
+tests) has three layers.
+
+1. *The air over the whole map*: pressure, the humidity and temperature of the air mass,
+   the prevailing wind and its gales, as smooth functions of game time. Low pressure
+   means unsettled weather. The season sets the mean temperature (the calendar moves six
+   days in a game day; the settings can hold a season), the hour of the day swings it
+   (most under a clear sky, warmest at three in the afternoon, coldest before dawn), and
+   it falls with height, so the hills get snow while the shore gets rain.
+2. *Systems that travel with the wind*: showers, thunderstorm cells (some with a hail
+   core), fronts (a broken band of rain with colder air and a wind shift behind it), fog
+   banks that gather in the lowest ground at night, dust clouds off dry country. They
+   are born at the upwind edge of the map at a rate that follows the pressure and the
+   humidity, cross it in some game hours and die. Their sizes are those of real cells
+   (0.5 to 2 km across), their number grows with the map: the same code serves the
+   14 km² island and a map of 120 km².
+3. *The ground*, on a coarse grid (about 50 m cells on the island, 140 m on 120 km²;
+   some 6,000 cells either way, a few rows of it brought up to date each frame): how wet
+   it is, puddles (they outlast the wet), snow depth in centimetres, ice, how dry the
+   country has become, how much rain fell lately.
+
+From these, any place has a temperature, humidity, pressure, wind speed and direction,
+cloud cover, precipitation and its kind, visibility, and a name: clear, hazy heat,
+partly cloudy, overcast, drizzle, rain, thunderstorm, fog, mist, strong wind, hail, snow,
+sleet, dust storm. Everything random comes from one generator whose state can be copied:
+the forecast is the simulation itself run 24 game hours ahead, so what it says is what
+happens (unless a disaster or a change of setting interferes).
+
+**What is drawn and felt** (`src/world/weather/weather.js`, `precip.js`, `cover.js`;
+`src/game/weather/`):
+
+| | |
+| --- | --- |
+| Sky, light, air | Cloud cover and overcast from the simulation at the camera; fog, mist, falling snow, dust and smoke thicken and tint the game's own distance haze (they multiply the fog the sky sets from the draw distance and never replace it; the simulated visibility sets a floor under it, so fog hides at 100 m whatever the draw distance) |
+| Rain, snow, hail, dust | Rain slants with the real wind; snow flakes, hailstones, dust clouds and wind-blown litter are each one instanced mesh moved in its vertex shader; counts follow the picture quality and are halved by Effects: reduced |
+| Lightning | Strikes fall inside the storm cells, at real places: the flash lights the scene by its distance, the bolt stands where it struck, the thunder arrives late by the distance (343 m/s). A strike near the player can set what it hits alight (a tree, a bench, a bin: the crime system's fire, `src/crime/fire.js`); one in dry open country can start a wildfire; one in town can cut the power to the blocks round it for a while (windows dark there, street lamps out) |
+| The ground | Wet roads and puddles that fill and dry (the road materials' own wetness, now from the ground grid); snow that settles on the ground, on roofs and tree tops and melts: a few lines added to every standard material of the world read a snow map and whiten what faces up, with one uniform that switches it off on a day without snow |
+| Driving | Grip: wet a fifth less, snow up to a third less, ice more than half, hail a seventh (the same number for the cheap car model and the soft-body solver); spray behind wheels on a wet road and powder on a snowy one, from traffic too; deep snow drags at cars; headlamps come on in murk and show as beams in fog, rain and snow; rain on the glass and a wiper that speeds up with the rain in the bonnet view |
+| Wind | Pushes vehicles sideways by their flank area and weight (a van or a bus much more than a sports car, motorbikes most), rolls tall ones in a hurricane, drifts and buffets aircraft, leans on the player; trees move faster, flags on town-centre roofs stream with it, litter flies, light street furniture is knocked over in a gale (the heavier the stronger the wind); waves on the sea by the wind speed |
+| People | Four in ten carry an umbrella and put it up; the rest run and are gone; coats and hats below 9 °C; up to four fifths fewer people out in bad weather; they trudge in deep snow |
+| Traffic | Slower on wet, snowy, icy or foggy roads (down to 45 %), and less of it |
+| Told to the player | The HUD shows the kind, the temperature and the wind; a weather radio bulletin every three game hours as a line of text (now, the next change and when, the high or low, warnings); the pause menu has the forecast for the next 24 game hours where the player stands, and the map shows the rain, storm, fog and dust cells where they are now and the wind |
+| Sound | Gale and whistle, hail (duller on a car roof), the hush of snow, hissing dust, beside the rain and thunder there were; made the same way as the rest (`src/audio/weather.js`) |
+
+**Settings**: Weather (changes by itself, or one of the fourteen kinds held everywhere),
+Season (follows the calendar, or one held), Disasters (off, rare, often), and six buttons
+that start a disaster where the player is, for testing.
+
+**Disasters** (`src/game/disasters/`). Rare by default: at most one every 36 game hours,
+and only when the weather allows it (a tornado needs a thunderstorm overhead, a wildfire
+dry heat or lightning in dry country, a blizzard frost and snow, a flood long rain, a
+hurricane an unsettled summer or autumn; an earthquake needs nothing). Each is announced
+(a civil-defence siren, a red banner on the HUD, the weather radio, a line in the
+forecast), has a beginning, a peak and an aftermath in which roads round the damage are
+closed with barriers, a patrol car, an ambulance and a fire engine from the vehicle
+catalogue stand by with their lights going, and things are put right again; each can hurt
+the player.
+
+| | What happens | Harm |
+| --- | --- | --- |
+| Tornado | A funnel from the cloud to the ground (one bent, widening cylinder with winding cloud bands, a debris cloud at its foot) wanders along a track under a storm cell of its own | Cars within five radii are carried round and drawn in, lifted and thrown in the core, dented by the car's own crash code; parked cars and traffic in its way become physics cars first; street furniture is torn loose; trees go down; people are knocked flat; the player on foot is pulled in and thrown |
+| Hurricane | The simulated sky is taken over for some game hours: 140 km/h wind, flooding rain, the sea up to 2.6 m over its level along the shore, power cuts area by area, boards and spray in the air | Everything the wind does at that strength (cars pushed and rolled, furniture thrown), trees coming down on parked cars, debris that hits the player on foot |
+| Earthquake | Five seconds of early warning, a main shock of fifteen seconds, two aftershocks; the camera shakes, every vehicle is thrown about; cracks open in the roads near the player and stay until mended | Parked cars rock and are hit by what falls, furniture topples, trees fall, people fall and run, a car that takes a crack at speed is thrown up, dented and may lose a tyre, power cut |
+| Flood | Near the shore the sea itself comes up over the low ground; inland a sheet of muddy water gathers in the lowest ground round the place; it rises, stands, and drains over some game hours | Cars float off their wheels and drift with the current, engines stall in water over the sills (until it has drained), parked cars and traffic come adrift, people wade uphill, swimming in it wears the player down |
+| Wildfire | A fire on a grid over the whole map (cells of about 18 m): it spreads to neighbours with fuel, faster downwind and uphill and the drier the country, slower across roads, and rain puts it out. Flames, embers and smoke that darkens and reddens the sky; burnt ground and bare trunks afterwards, which green over after some game days. Started by lightning, by dry heat, from the settings, or from a small fire of the crime system that reaches dry country (the player's petrol and lighter or petrol bomb on grass, a tree or a bench: arson, on the record) | Trees lose their crowns; near the player furniture and cars catch through the crime system's fire and burn, explode and burn out as an arson fire's do, farther off cars are blackened, dented and lose tyres; people flee, the player burns. The fire engines at the scene put out the flames near them |
+| Blizzard | The sky is taken over: a whiteout, gales, snow that gets deep enough to hold cars fast, ice | Branches and trees break onto parked cars, the wind throws furniture, the cold drains the player's health on foot |
+
+Buildings: another part of the game is to make them destructible. The disasters call
+`game.destruction.damageAt(x, y, z, radius, energy, kind)` (kind `wind`, `quake`,
+`flood`) and `game.destruction.ignite(x, y, z)` when that object exists; without it
+buildings stand unharmed and everything else happens as described.
+
+**For other code**:
+
+- `world.weather.at(x, z)` returns `{ rain, snow, hail, fog, dust, thunder, wind,
+  windX, windZ, temp, humidity, visibility, snowDepth, wet, ice, kind, danger }` for any
+  place on the map, loaded or not (`danger` 0 to 1: a storm overhead, a gale, hail, deep
+  cold, and any disaster that reaches the place). Meant for animals and the like.
+- `world.weather.sim.forecast(x, z, hours)`, `.sample(x, z)`, `.groundAt(x, z, out)`.
+- `game.disasters.trigger(kind, { x, z, warn })`, `.active`, `.history`, `.rate`.
+- `game.wx.fx` is the particle pool (`spawn(x, y, z, vx, vy, vz, options)`), shared by
+  spray, smoke, flames, debris.
+- Fire: one fire at two scales. `game.disasters.fire` (`src/game/disasters/wildfire.js`)
+  is the grid over the map (`ignite(x, z)`, `fuelAt(x, z)`, `burning`, `small` is the
+  crime system's fire); `game.crimes.fire` (`src/crime/fire.js`) the flames on things.
+  A small fire's node on grass, a tree or furniture is looked at once after four
+  seconds (`fromSmall`): in dry country with fuel the cell under it catches and a
+  wildfire begins (cause `arson` when the player lit it). A wildfire lights things
+  through `lightThing('car' | 'prop', ref)` while the small fire's pool has room (it
+  keeps some thirty of its 80 spots for the player's own fires); what it lights carries
+  `by: 'wildfire'`, is no crime, and does not pass the flame on to trees or grass (the
+  grid does that).
+
+**Frame rate.** Nothing here does a large piece of work in one frame. The ground grid is
+brought up to date a few rows a frame; the snow map is a 6,000-byte texture; the fire
+spreads twice a second over the cells that burn; particles come from one fixed pool (one
+draw call); a disaster may wake one parked car into a physics car, dent one car and knock
+three things loose in a frame, and its emergency vehicles arrive one a frame. A car is
+woken, or an emergency vehicle drives up, only once its model's full body has been grown
+by the worker of `src/vehicles/carprebuild.js` (asked for round a disaster from its
+warning, and for the services' models while the game loads), so no frame grows a body.
+A woken car is a full physics car of some thirty meshes, so there are at most 4, 6, 8 or
+10 of them (low to ultra quality; the emergency vehicles not counted), and none is woken
+more than 160 m from the camera: far off, a disaster's harm to cars is counted, not drawn.
+Street furniture that is knocked loose (by a disaster, the wind or a car) flies as a plain
+mesh whose shader is compiled while the game loads (before, the first bin hit in a game
+compiled one). No material or shader is
+made during play: the funnel, the flood's sheet, the cracks' material, the barriers, the
+particles and the snow in the world's materials are all built while the game loads and
+compiled then. Far weather and far disasters are plain data: only what is within some
+hundreds of metres of the player touches cars, trees, furniture or people.
+
+**Numbers** (`node web/test/weather.mjs --perf`, lite build, low quality, 480 x 270, the
+same camera for each; counts, not times). A clear day costs 1 to 3 draw calls more than
+the game without the weather (the forecast's hidden meshes, flags where there are roofs to
+put them on) and 14 more shader programs, all compiled while loading:
+
+| View | Draw calls | Triangles | Programs |
+| --- | --- | --- | --- |
+| street, without the weather (web-full) | 200 | 536,714 | 69 |
+| street: clear day | 201 | 543,098 | 84 |
+| street: heavy rain | 207 | 545,272 | 84 |
+| street: snow | 208 | 560,387 | 86 |
+| street: tornado at 200 m | 223 | 563,817 | 86 |
+| street: flood | 223 | 561,447 | 86 |
+| above, without the weather (web-full) | 229 | 540,738 | 69 |
+| above: clear day | 227 to 252 | 547,296 to 561,181 | 84 to 86 |
+| above: flood, four cars afloat | 405 to 412 | 694,665 to 701,027 | 86 |
+
+What a disaster costs is mostly the cars it wakes: a physics car is some 33 draw calls
+(body, wheels, glass, lamps, doors: `vehicles/car.js`), so the caps above (4 to 10 by
+quality) bound it; the funnel, the flood's sheet, the barriers and the particles are a
+draw call each.
+
 ## Names
 
 Real makers' and shops' names (cars, tuning parts, guns, optics and gun parts) appear only
@@ -1722,6 +2343,101 @@ lattice of control points:
 - The game's own crashes still use `car.dent(point, direction, amount)`, which pushes
   vertices directly; a solver that drives the cage should not call it as well.
 
+## People
+
+In the full build (with the people pack, `web/assets/people/`, made by
+`web/tools/people_assets.mjs` from the CC0 MakeHuman base mesh, targets, skeleton, clothes
+and skins) everyone is a skinned human mesh; the lite build has no pack and draws the
+older figures of blocks with the same public surface.
+
+| File | What it does |
+| --- | --- |
+| `humanpack.js` | reads the pack from the page (base mesh, shape and expression targets, skeleton and weights, fitted clothes, textures) |
+| `humans.js` | builds every person's shape while the game loads and draws them: one instanced mesh per piece (body at three levels, each outfit, shoes, hats, glasses, bags, face parts), shapes and bones in float textures read by the vertex shader, skin, cloth and eye shading in marked blocks |
+| `hair.js` | 256 guide strands a head grown by style and simulated for the nearest heads (gravity, the head's movement, wind, stiffness, collision with head, neck, shoulders and chest); strands, cards and shells drawn from them |
+| `humanroster.js` | the hundred people, the four playable characters' entries and their wardrobe; who is picked by role and place |
+| `figure.js` | the skeleton, two-bone IK for hands and feet, the public surface (`FigurePool.make(look)`, `fig.setIK`, `handPos/handQuat`, `held`, `wet`, `exertion` ...) |
+| `poses.js` | clips and the animator (layers, cross-fades, the gait, feet planted on the ground, look-at, events) |
+| `ragdoll.js` | an active ragdoll (15 points, fixed 1/120 s steps) for people knocked down near the camera |
+| `people.js`, `carseq.js` | who plays what; getting in and out of cars, stealing one, arrests |
+
+**The hundred.** `ROSTER` in `humanroster.js`: office workers, police, medics, builders,
+mechanics, farmers, chefs, pilots, shop keepers, joggers, tourists, bikers, students,
+pensioners and people in the street, men and women of every age band, build and skin
+tone, each with some forty face sliders, an outfit and its colours, shoes, a hat,
+glasses or a bag, one of 16 hair styles (short, cropped, buzz, bald, receding, afro,
+curls, long, bob, fringe, ponytail, bun, braids, dreads, mohawk, undercut), a beard
+(stubble, moustache, goatee, short, full), eye colour, freckles, a scar or a tattoo now
+and then, a voice pitch (for later) and a gait (stride, arm swing, bounce, lean, sway,
+cadence, stoop, width by age, weight and mood). They are made from a fixed seed, so the
+same hundred are there every time; none is modelled on a real person or a character of
+another game. `pickLook(role, where)` picks by role ('ped', 'driver', 'officer',
+'shop', 'medic' ...) and district, and not the same person twice within 28 picks.
+
+**Looks from other code.** `FigurePool.make(look)` still takes the old fields (skin,
+shirt, pants, hair, height, width, build, belly, female, hairStyle, sleeves, shorts,
+shoes): such a look is matched to the nearest person of the roster and its colours dye
+the clothes. A look with an `id` is that person. The four playable characters of
+`roster.js` (`mara`, `dez`, `lena`, `tomas`) pass their `id`, and with it `outfit`, an id
+of `crime/record.js` OUTFITS: the cut is taken from 15 wardrobe shapes built for them at
+load (jacket, suit, work wear, tee, shorts) and the outfit's colours dye it; their faces,
+builds, skin and hair follow the descriptions written for them in `roster.js`.
+
+**Levels of detail** (`LOD` in `humans.js`, by quality):
+
+| Quality | Full mesh (27,000 triangles, fingers, expressions, eyes, teeth) | Mid mesh (1,600 polygons, simple clothes) | Strand heads, strands a head | Beyond |
+| --- | --- | --- | --- | --- |
+| Low | 1, to 5 m | 4, to 12 m | none (cards) | 741-polygon stand-in with painted clothes |
+| Medium | 2, to 7 m | 10, to 18 m | 1, 2,500 | the same |
+| High | 4, to 9 m | 20, to 28 m | 2, 5,000 | the same |
+| Ultra | 6, to 11 m | 30, to 36 m | 4, 5,000 | the same |
+
+Hair goes from strands to cards (a few hundred wide ribbons from the same guides) to a
+shell (under a hundred, to 55 m) to the hair painted on the scalp; the count shrinks and
+the width grows with distance so the outline does not change from one to the next.
+Everything is built at load: when someone appears a slot is taken in textures that
+exist already, no material, shader, geometry or render target is made in play.
+
+**Animation.** Layers: a whole-body clip, an upper-body action over it, the face, and
+additive motion (breathing, leaning into starts and turns, a flinch). The gait has heel
+strike and toe-off, knee drive, hip and shoulder counter-rotation and arms matched to
+the stride; the stride is driven by the ground really covered, so feet do not slide, and
+planted feet follow kerbs, steps and slopes (`groundAt`). `anim.move(speed, dt, fear,
+fade, { dir, limp, drunk })` also strafes and backs up. `anim.playFace('neutral' |
+'smile' | 'anger' | 'fear' | 'pain' | 'talk', hold)`, `anim.lookAt(vector3, weight)`
+(head and eyes; the player looks where the camera does), `anim.addMotion(fn, secs)`,
+`anim.on('footstep', cb)` and `ANIM_EVENTS.on(type, cb)` for every figure.
+`playUpperBody(null)` and `playFace(null)` fade out at any frame rate.
+
+**Cars.** Getting in and out reads `car.model.points` (vehicles/carbody.js, carcabin.js):
+each door's handle, hinge and sill (`points.doors.fl/fr/rl/rr`), the seats (rear ones for
+the rear doors), `sillY` and `roofY`. A high sill is stepped on, a low roof is ducked
+under, with a hand on the door frame getting out; jammed doors send the person to the
+other side or through the window, a door that is off is not opened. At the wheel the
+seat slides forward (up to 0.3 m) until the hands reach the rim, which they hold where
+`car.gripWorld()` says, turning with it.
+
+**Cost** (`node web/test/people_perf.mjs`, the studio's bare stage, draw calls and
+triangles of a frame including the shadow pass; script time per frame for animation,
+skeletons, hair and instance buffers on this machine, under load, a rough guide only):
+
+| Scene | Blocks (before), low | Humans, low | Blocks (before), high | Humans, high |
+| --- | --- | --- | --- | --- |
+| One person 1.6 m from the camera | 1 call, 1,200 tris | 8 calls, 44,800 tris (cards for hair) | 1 call, 1,150 tris | 9 calls, 129,000 tris (88,700 of them 5,000 hair strands) |
+| 20 people 10 to 40 m away | 1 call, 23,300 tris | 5 calls, 38,500 tris | 1 call, 23,400 tris | 10 calls, 136,500 tris |
+| 60 people along a street, 4 to 90 m | 1 call, 69,600 tris | 10 calls, 125,400 tris | 1 call, 70,400 tris | 10 calls, 206,500 tris |
+
+Script time per frame stayed under 2 ms in every case (0.2 to 0.6 ms for blocks, 0.2 to
+1.8 ms for humans); one simulated strand head costs about 0.8 ms of it (measured
+directly, repeated, on a loaded machine). The people's shape and bone textures take
+about 58 MB of video memory for the 115 shapes (100 people and the wardrobe), built at
+load in about a second here.
+
+**Not done, or short of the bar.** No cloth simulation; long loose hair (style `long`)
+sometimes lets strands lie in front of the neck; the moustache of a man in a cap can be
+lost under the stubble; no swimming or climbing over things beyond the existing clips;
+the active ragdoll is for knock-downs only (not for gunshots, which play clips).
+
 ## Animation hooks for other systems
 
     game.people.playerAnim.playUpperBody('aim' | 'fire' | 'reload' | null)   // over walking, running, standing
@@ -1732,9 +2448,11 @@ lattice of control points:
     game.people.actor(look)                   // a figure of your own: { fig, anim, update }; release(actor)
 
 Upper-body actions (`UPPER_CLIPS` in `poses.js`): talk, listen, phone, text, wave, panic,
-angry, shrug, reach, push, drag, aim, fire, reload. Whole-body clips (`CLIPS`): stand,
-gait, air, land, down, getUp, sit, drive, ride, cower, swim. `fire` and `reload` are
-one-shots that return to `aim`. No weapon is implemented here.
+angry, shrug, reach, push, drag, aim, fire, reload, hold, swing, stab, throw, pour,
+spray, give, handsup, jab, pick. Whole-body clips (`CLIPS`): stand, gait, air, land,
+down, getUp, sit, drive, ride, cower, swim. Face clips (`FACE_CLIPS`): neutral, smile,
+anger, fear, pain, talk. One-shots (fire, reload, shrug, push, swing, stab, throw, give,
+jab) return to what they interrupted.
 
 ## The studio
 

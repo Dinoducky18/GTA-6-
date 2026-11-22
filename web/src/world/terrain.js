@@ -1,20 +1,32 @@
 // The ground: a height-field mesh in chunks with two levels of detail, coloured by a
-// painted map of the island (grass, sand, paving, desert, forest floor) and a tiling
-// grain close up. Rock shows where it is steep; rain darkens it.
+// painted map of the land (grass, sand, paving, desert, forest floor, fields) and a tiling
+// grain close up. Rock shows where it is steep; rain darkens it. The land is large, so a
+// chunk's meshes are made when the camera comes near and dropped when it has gone.
 
 import * as THREE from 'three';
-import { WORLD, HM_NX, HM_NZ, D } from './plan.js';
+import { WORLD, HM_NX, HM_NZ, D, DISTRICTS } from './plan.js';
 import { fbm2, clamp, smoothstep } from '../core/rng.js';
 
 const CHUNK = 64;   // cells of 4 m: 256 m chunks
+// The terrain's meshes reach no further than this (metres) whatever the draw distance:
+// beyond it the far ring's land (world/farring.js) stands in, a few draw calls for the
+// whole land instead of one per 256 m chunk.
+const REACH = 2600;
 
-const GROUND_COLORS = {
+export const GROUND_COLORS = {
     plaza: [176, 172, 162], cobble: [138, 128, 116], grass: [104, 146, 72], concrete: [150, 148, 140], dirt: [125, 106, 80],
     desert: [201, 176, 131], forest: [79, 95, 60], park: [100, 150, 70], path: [190, 174, 138], apron: [120, 120, 118], sand: [214, 196, 154],
+    // farmland, the quarry, the golf course
+    wheat: [206, 180, 98], corn: [92, 138, 58], soy: [118, 152, 70], plough: [118, 90, 64], pasture: [128, 160, 84], hay: [186, 170, 104],
+    gravel: [156, 152, 144], fairway: [96, 160, 76], green: [124, 190, 100], bunker: [226, 210, 168], lawn: [102, 150, 72],
 };
-const DISTRICT_GROUND = {
-    [D.DOWNTOWN]: [112, 140, 78], [D.HARBORSIDE]: [128, 128, 118], [D.BOARDWALK]: [176, 166, 120], [D.OLD_QUARTER]: [116, 136, 80],
-    [D.SUNSET_HILLS]: [108, 150, 74], [D.RUSTBELT]: [122, 108, 82], [D.AIRFIELD]: [196, 172, 128], [D.PINE_RIDGE]: [74, 92, 56], [D.SEA]: [150, 140, 110],
+// the natural ground of a district of each kind
+export const KIND_GROUND = {
+    downtown: [112, 140, 78], docks: [128, 128, 118], beach: [176, 166, 120], old: [116, 136, 80],
+    villas: [108, 150, 74], industry: [122, 108, 82], airfield: [196, 172, 128], ridge: [74, 92, 56], sea: [150, 140, 110],
+    midtown: [112, 140, 78], blocks: [116, 136, 80], foundry: [122, 108, 82],
+    suburb: [104, 150, 76], village: [110, 146, 80], golf: [96, 156, 76], town: [112, 144, 78],
+    farm: [126, 150, 80], forest: [72, 94, 56], woods: [82, 106, 60], quarry: [128, 124, 110],
 };
 
 export function paintAlbedo(plan, content, scale = 1) {
@@ -31,15 +43,16 @@ export function paintAlbedo(plan, content, scale = 1) {
             const x = WORLD.x0 + (i + 0.5) * sx;
             const h = plan.heightRaw(x, z);
             const dist = plan.district(x, z);
-            let col = DISTRICT_GROUND[dist] || DISTRICT_GROUND[D.SEA];
+            const kind = dist === D.SEA ? 'sea' : DISTRICTS[dist].kind;
+            let col = KIND_GROUND[kind] || KIND_GROUND.sea;
             let r = col[0], g = col[1], b = col[2];
             const n = fbm2(x / 60, z / 60, 3, 5);
             const n2 = fbm2(x / 14, z / 14, 2, 6);
             // dry and lush patches
             r += n * 18 + n2 * 8; g += n * 14 + n2 * 8; b += n * 6;
-            if (dist === D.SUNSET_HILLS && n > 0.25) { r += 30; g += 10; b -= 5; }
+            if (kind === 'villas' && n > 0.25) { r += 30; g += 10; b -= 5; }
             // beach sand near the water line, wet sand below it
-            if (h < 3.6 && dist !== D.HARBORSIDE) {
+            if (h < 3.6 && kind !== 'docks') {
                 const t = smoothstep(3.6, 2.2, h);
                 r = r + (214 - r) * t; g = g + (196 - g) * t; b = b + (154 - b) * t;
             }
@@ -54,20 +67,34 @@ export function paintAlbedo(plan, content, scale = 1) {
     ctx.putImageData(img, 0, 0);
     // Lots and grounds.
     const toPx = (x, z) => [(x - WORLD.x0) / sx, (z - WORLD.z0) / sz];
-    for (const gr of content.ground) {
+    for (const gr of content.grounds()) {
         const col = GROUND_COLORS[gr.type];
         if (!col) continue;
         const [x0, y0] = toPx(gr.x0, gr.z0), [x1, y1] = toPx(gr.x1, gr.z1);
         ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${gr.type === 'park' ? 0.75 : 0.92})`;
-        if (gr.type === 'park') {
+        if (gr.type === 'park' || gr.type === 'green' || gr.type === 'bunker') {
             ctx.beginPath(); ctx.ellipse((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, 0, 0, 7); ctx.fill();
         } else ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    }
+    // The roads, faintly: from far off, where no road mesh is drawn, they still show.
+    ctx.lineCap = 'round';
+    for (const w of [0, 1]) {
+        ctx.strokeStyle = w ? 'rgba(86,84,82,0.8)' : 'rgba(132,112,86,0.7)';
+        ctx.beginPath();
+        for (const e of plan.edges) {
+            if ((e.cls === 5) === !!w) continue;
+            const A = plan.nodes[e.a], B = plan.nodes[e.b];
+            const [x0, y0] = toPx(A.x, A.z), [x1, y1] = toPx(B.x, B.z);
+            ctx.lineWidth = Math.max(1, [18, 11, 6, 8, 17, 5, 8][e.cls] / sx);
+            ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+        }
+        ctx.stroke();
     }
     // Soft shade under trees.
     ctx.fillStyle = 'rgba(30,40,20,0.22)';
     for (const t of content.trees) {
-        const [x, y] = toPx(t.x, t.z);
-        ctx.beginPath(); ctx.arc(x, y, 2.2 * t.s / sx, 0, 7); ctx.fill();
+        const [x, y] = toPx(t.x, t.z), rad = 2.2 * t.s / sx;
+        if (rad > 0.8) { ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fill(); } else ctx.fillRect(x - 0.5, y - 0.5, 1, 1);
     }
     const tex = new THREE.CanvasTexture(c);
     // canvas row 0 is the north edge (z0) and the shader maps z0 to v = 0: no flip, or
@@ -117,96 +144,115 @@ export function terrainMaterial(albedo, detail) {
 export class Terrain {
     constructor(plan, material) {
         this.plan = plan;
+        this.material = material;
         this.group = new THREE.Group();
         this.chunks = [];
         const ncx = Math.ceil((HM_NX - 1) / CHUNK), ncz = Math.ceil((HM_NZ - 1) / CHUNK);
+        const hm = plan.hm;
         for (let cj = 0; cj < ncz; cj++) {
             for (let ci = 0; ci < ncx; ci++) {
                 const i0 = ci * CHUNK, j0 = cj * CHUNK;
                 const i1 = Math.min(HM_NX - 1, i0 + CHUNK), j1 = Math.min(HM_NZ - 1, j0 + CHUNK);
                 let minH = 1e9, maxH = -1e9;
-                for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const h = plan.hm[j * HM_NX + i]; minH = Math.min(minH, h); maxH = Math.max(maxH, h); }
+                for (let j = j0; j <= j1; j += 2) { const o = j * HM_NX; for (let i = i0; i <= i1; i += 2) { const h = hm[o + i]; if (h < minH) minH = h; if (h > maxH) maxH = h; } }
                 if (maxH < -12) continue;   // deep sea floor: never seen through the water
-                const near = new THREE.Mesh(this.build(i0, j0, i1, j1, 1), material);
-                const far = new THREE.Mesh(this.build(i0, j0, i1, j1, 4), material);
-                for (const m of [near, far]) { m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m); }
-                far.visible = false;
                 const cx = WORLD.x0 + (i0 + i1) / 2 * WORLD.cell, cz = WORLD.z0 + (j0 + j1) / 2 * WORLD.cell;
-                this.chunks.push({ near, far, cx, cz, minH, maxH });
+                // near and far are made when first needed (mesh()), dropped when far away
+                this.chunks.push({ near: null, far: null, i0, j0, i1, j1, cx, cz, minH, maxH });
             }
         }
+        this.lastX = 1e9; this.lastZ = 1e9;
+        this.made = 0;
     }
 
+    mesh(c, near) {
+        const m = new THREE.Mesh(this.build(c.i0, c.j0, c.i1, c.j1, near ? 1 : 4), this.material);
+        m.receiveShadow = true; m.matrixAutoUpdate = false;
+        this.group.add(m);
+        this.made++;
+        if (near) c.near = m; else c.far = m;
+        return m;
+    }
+    drop(c, near) {
+        const m = near ? c.near : c.far;
+        if (!m) return;
+        this.group.remove(m); m.geometry.dispose();
+        if (near) c.near = null; else c.far = null;
+        this.made--;
+    }
+
+    // The mesh of cells i0..i1, j0..j1 every `step` cells, with skirts. Typed arrays only and
+    // the normals straight from the height map (the same as plan.normalAt there): about a
+    // millisecond for a detailed chunk, made at most one a frame (update()).
     build(i0, j0, i1, j1, step) {
-        const plan = this.plan;
+        const hm = this.plan.hm, cell = WORLD.cell;
         const nx = Math.floor((i1 - i0) / step) + 1, nz = Math.floor((j1 - j0) / step) + 1;
-        // the grid, plus one dropped vertex under every edge vertex for the skirts
-        const edgeCount = 2 * nx + 2 * (nz - 2);
-        const verts = nx * nz + edgeCount;
+        // the grid, plus one vertex 3 m below every edge vertex for the skirts
+        const edge = 2 * nx + 2 * (nz - 2);
+        const verts = nx * nz + edge;
         const pos = new Float32Array(verts * 3), nor = new Float32Array(verts * 3);
-        const idx = [];
-        const n = new THREE.Vector3();
+        const H = (i, j) => hm[Math.max(0, Math.min(HM_NZ - 1, j)) * HM_NX + Math.max(0, Math.min(HM_NX - 1, i))];
         let v = 0;
         const put = (i, j, drop) => {
-            if (v >= verts) throw new Error('terrain: vertex budget exceeded');
-            const x = WORLD.x0 + i * WORLD.cell, z = WORLD.z0 + j * WORLD.cell;
-            const h = plan.hm[Math.min(HM_NZ - 1, j) * HM_NX + Math.min(HM_NX - 1, i)];
-            pos[v * 3] = x; pos[v * 3 + 1] = h - drop; pos[v * 3 + 2] = z;
-            plan.normalAt(x, z, n);
-            nor[v * 3] = n.x; nor[v * 3 + 1] = n.y; nor[v * 3 + 2] = n.z;
+            const o = v * 3;
+            pos[o] = WORLD.x0 + i * cell; pos[o + 1] = H(i, j) - drop; pos[o + 2] = WORLD.z0 + j * cell;
+            const hx = (H(i + 1, j) - H(i - 1, j)) * 0.5, hz = (H(i, j + 1) - H(i, j - 1)) * 0.5;
+            const l = 1 / Math.sqrt(hx * hx + 16 + hz * hz);
+            nor[o] = -hx * l; nor[o + 1] = 4 * l; nor[o + 2] = -hz * l;
             return v++;
         };
-        const grid = [];
-        for (let b = 0; b < nz; b++) for (let a = 0; a < nx; a++) grid.push(put(i0 + a * step, j0 + b * step, 0));
+        for (let b = 0; b < nz; b++) for (let a = 0; a < nx; a++) put(i0 + a * step, j0 + b * step, 0);
+        // skirts: the edge vertices in order round the chunk (top, right, bottom, left), each
+        // with its dropped twin; every skirt quad is drawn from both sides
+        const ring = [];
+        for (let a = 0; a < nx; a++) ring.push(a);
+        for (let b = 1; b < nz; b++) ring.push(b * nx + nx - 1);
+        for (let a = nx - 2; a >= 0; a--) ring.push((nz - 1) * nx + a);
+        for (let b = nz - 2; b >= 0; b--) ring.push(b * nx);
+        const low = new Int32Array(nx * nz).fill(-1);
+        for (const top of ring) if (low[top] < 0) { const a = top % nx, b = (top - a) / nx; low[top] = put(i0 + a * step, j0 + b * step, 3); }
+        const tris = (nx - 1) * (nz - 1) * 2 + (ring.length - 1) * 4;
+        const idx = v > 65535 ? new Uint32Array(tris * 3) : new Uint16Array(tris * 3);
+        let k = 0;
         for (let b = 0; b < nz - 1; b++) for (let a = 0; a < nx - 1; a++) {
-            const p = grid[b * nx + a], q = grid[b * nx + a + 1], r = grid[(b + 1) * nx + a], s = grid[(b + 1) * nx + a + 1];
-            idx.push(p, r, q, q, r, s);
+            const p = b * nx + a, q = p + 1, r = p + nx, s2 = r + 1;
+            idx[k++] = p; idx[k++] = r; idx[k++] = q; idx[k++] = q; idx[k++] = r; idx[k++] = s2;
         }
-        // Skirts hide cracks between levels of detail: each edge vertex gets one vertex
-        // dropped 3 m below it (shared by the two skirt quads that meet there), and the
-        // skirt is drawn from both sides.
-        const dropOf = new Map();
-        const dropped = (top) => {
-            let d = dropOf.get(top);
-            if (d === undefined) {
-                const i = Math.round((pos[top * 3] - WORLD.x0) / WORLD.cell), j = Math.round((pos[top * 3 + 2] - WORLD.z0) / WORLD.cell);
-                d = put(i, j, 3);
-                dropOf.set(top, d);
-            }
-            return d;
-        };
-        const skirt = (list) => {
-            for (let k = 0; k < list.length - 1; k++) {
-                const a = list[k], b = list[k + 1];
-                const a2 = dropped(a), b2 = dropped(b);
-                idx.push(a, a2, b, b, a2, b2);
-                idx.push(a, b, a2, b, b2, a2);
-            }
-        };
-        const top = [], bottom = [], left = [], right = [];
-        for (let a = 0; a < nx; a++) { top.push(grid[a]); bottom.push(grid[(nz - 1) * nx + a]); }
-        for (let b = 0; b < nz; b++) { left.push(grid[b * nx]); right.push(grid[b * nx + nx - 1]); }
-        skirt(top); skirt(bottom); skirt(left); skirt(right);
-        // every index must point at a real vertex (a bad one is dropped by some browsers
-        // and stretched to the origin by others)
-        let maxIdx = 0;
-        for (let k = 0; k < idx.length; k++) if (idx[k] > maxIdx) maxIdx = idx[k];
-        if (maxIdx >= v) throw new Error(`terrain: index ${maxIdx} out of range (${v} vertices)`);
+        for (let m = 0; m < ring.length - 1; m++) {
+            const A = ring[m], B = ring[m + 1], A2 = low[A], B2 = low[B];
+            idx[k++] = A; idx[k++] = A2; idx[k++] = B; idx[k++] = B; idx[k++] = A2; idx[k++] = B2;
+            idx[k++] = A; idx[k++] = B; idx[k++] = A2; idx[k++] = B; idx[k++] = B2; idx[k++] = A2;
+        }
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(pos.subarray(0, v * 3), 3));
         g.setAttribute('normal', new THREE.BufferAttribute(nor.subarray(0, v * 3), 3));
-        g.setIndex(v > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+        g.setIndex(new THREE.BufferAttribute(idx.subarray(0, k), 1));
         g.computeBoundingSphere();
         return g;
     }
 
+    // Show the chunks in range, the near ones in full detail. A detailed chunk that has
+    // not been made yet shows its coarse mesh meanwhile; at most a few are made a frame,
+    // all of them when the camera has jumped.
     update(camPos, drawDistance) {
+        const jumped = Math.hypot(camPos.x - this.lastX, camPos.z - this.lastZ) > 300;
+        this.lastX = camPos.x; this.lastZ = camPos.z;
+        let nearBudget = jumped ? 1e9 : 1, farBudget = jumped ? 1e9 : 4;
+        const reach = Math.min(drawDistance + 200, REACH);
         for (const c of this.chunks) {
             const d = Math.hypot(c.cx - camPos.x, c.cz - camPos.z);
-            const vis = d < drawDistance + 200;
+            const vis = d < reach;
             const near = d < 420;
-            c.near.visible = vis && near;
-            c.far.visible = vis && !near;
+            if (!vis) {
+                if (c.near) { c.near.visible = false; if (d > 650) this.drop(c, true); }
+                if (c.far) { c.far.visible = false; if (d > reach + 300) this.drop(c, false); }
+                continue;
+            }
+            if (near && !c.near && nearBudget > 0) { nearBudget--; this.mesh(c, true); }
+            const showNear = near && !!c.near;
+            if (!showNear && !c.far) { if (farBudget > 0 || !c.near) { farBudget--; this.mesh(c, false); } }
+            if (c.near) { c.near.visible = showNear; if (!near && d > 650) this.drop(c, true); }
+            if (c.far) c.far.visible = !showNear;
         }
     }
 }

@@ -1,7 +1,12 @@
-// Everything flat that people made on the ground, as one mesh with one material: road
-// strips with their markings, junction squares, zebra crossings and stop lines,
-// pavements with kerbs, the runway and aprons, the pier's deck. Each vertex says which
-// layer of the road texture array it shows.
+// Everything flat that people made on the ground, with one material: road strips with
+// their markings, junctions, zebra crossings and stop lines, pavements with kerbs,
+// turning circles, drives and car parks, the runway and aprons, the pier's deck. Each
+// vertex says which layer of the road texture array it shows.
+//
+// The map is too large to hold all of it at once: the made ground of each 200 m chunk is
+// one mesh, built when the chunk comes up and disposed of when it is released
+// (regionGround, called by world/city.js). A road's direction is taken from its two nodes: in the city roads lie
+// along the axes, outside it they sway, and the same code draws both.
 
 import * as THREE from 'three';
 import { ROAD_BY_ID, ROAD, RUNWAY } from './plan.js';
@@ -19,6 +24,12 @@ export class GroundBuilder {
         const order = [0, 1, 2, 0, 2, 3];
         for (const k of order) this.vert(p[k][0], p[k][1], p[k][2], uvs[k][0], uvs[k][1], layer, n[0], n[1], n[2]);
     }
+    // a triangle seen from above, whichever way round its corners are given
+    tri(a, b, c, layer, L) {
+        const ccw = (b[0] - a[0]) * (-(c[2] - a[2])) - (c[0] - a[0]) * (-(b[2] - a[2])) > 0;
+        const q = ccw ? [a, b, c] : [a, c, b];
+        for (const p of q) this.vert(p[0], p[1], p[2], p[0] / L, p[2] / L, layer);
+    }
     geometry() {
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
@@ -31,160 +42,361 @@ export class GroundBuilder {
 }
 
 const KERB = 0.15;
+const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+const STRIP_LAYER = [RL.AVENUE, RL.STREET, RL.LANE, RL.RURAL, RL.HIGHWAY, RL.DIRT, RL.LANE];
+const BULB_R = 8.5;         // a turning circle at the end of a dead-end residential street
+const PAD_LAYER = { walk: RL.WALK, asphalt: RL.ASPHALT, parking: RL.PARKING };
 
-export function buildGround(plan, content) {
-    const gb = new GroundBuilder();
+// Where an edge's strip ends at one of its nodes: a point on the centre line and the
+// line across it. At a junction the cut is square to the road, at the junction's edge; at
+// a bend it is the mitre between the two roads. Returns [cx, cz, mx, mz, s], where
+// (mx, mz) is how far one metre to the right of the centre line lies, and s how far
+// along the edge the cut is from this node.
+function endCut(plan, e, node, dx, dz) {
+    const rx = -dz, rz = dx;
+    if (node.junction) {
+        const s = e.ew ? node.hx : node.hz;
+        const toB = node.id === e.a ? 1 : -1;
+        return [node.x + dx * s * toB, node.z + dz * s * toB, rx, rz, s];
+    }
+    // the other road here, in the same direction of travel
+    const oe = plan.edges[node.edges[0] === e.id ? node.edges[1] : node.edges[0]];
+    const on = plan.nodes[oe.a === node.id ? oe.b : oe.a];
+    let ox = on.x - node.x, oz = on.z - node.z;
+    const ol = Math.hypot(ox, oz); ox /= ol; oz /= ol;
+    if (node.id === e.b) { /* the next road leads on from b */ } else { ox = -ox; oz = -oz; }
+    let mx = rx + (-oz), mz = rz + ox;
+    const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
+    const k = 1 / Math.max(0.5, mx * rx + mz * rz);
+    return [node.x, node.z, mx * k, mz * k, 0];
+}
+
+function strip(gb, plan, e, bulbAt) {
     const nodes = plan.nodes;
-    // ------------------------------------------------ road strips
-    for (const e of plan.edges) {
-        const A = nodes[e.a], B = nodes[e.b];
-        const cls = ROAD_BY_ID[e.cls];
-        const layer = [RL.AVENUE, RL.STREET, RL.LANE, RL.RURAL][e.cls];
-        const dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len;
-        const rx = -dz, rz = dx;     // right of a->b
-        const s0 = A.junction ? (e.ew ? A.hx : A.hz) : 0;
-        const s1 = e.len - (B.junction ? (e.ew ? B.hx : B.hz) : 0);
-        const hw = cls.width / 2;
-        // flat streets need one quad; sloping ones are followed every 9 m
-        const rise = Math.abs(B.y - A.y);
-        const segs = rise < 0.25 ? 1 : Math.max(2, Math.ceil((s1 - s0) / 9));
+    const A = nodes[e.a], B = nodes[e.b];
+    const cls = ROAD_BY_ID[e.cls];
+    const layer = STRIP_LAYER[e.cls];
+    const dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len;
+    const c0 = endCut(plan, e, A, dx, dz), c1 = endCut(plan, e, B, dx, dz);
+    const s0 = c0[4], s1 = e.len - c1[4];
+    if (s1 - s0 < 0.2) return;
+    const hw = cls.width / 2;
+    // flat streets need one quad; sloping ones are followed every 9 m
+    const rise = Math.abs(B.y - A.y);
+    const segs = rise < 0.25 ? 1 : Math.max(2, Math.ceil((s1 - s0) / 9));
+    // a point f of the way along (0 at the cut at a, 1 at the cut at b), o metres to the right
+    const P = (f, o, y) => [c0[0] + c0[2] * o + (c1[0] + c1[2] * o - c0[0] - c0[2] * o) * f, y, c0[1] + c0[3] * o + (c1[1] + c1[3] * o - c0[1] - c0[3] * o) * f];
+    // pavements stop short of a turning circle
+    const walkEnd = bulbAt === B.id ? (e.len - BULB_R - s0) / (s1 - s0) : 1, walkStart = bulbAt === A.id ? (BULB_R - s0) / (s1 - s0) : 0;
+    for (let k = 0; k < segs; k++) {
+        const fa = k / segs, fb = (k + 1) / segs;
+        const sa = s0 + (s1 - s0) * fa, sb = s0 + (s1 - s0) * fb;
+        const ya = plan.edgeHeight(e, sa / e.len) + 0.03, yb = plan.edgeHeight(e, sb / e.len) + 0.03;
+        const va = sa / RL_LEN[layer], vb = sb / RL_LEN[layer];
         // the road runs left (u=0) to right (u=1) of the travel direction a->b
+        const L = P(fa, -hw, ya), R = P(fa, hw, ya), L2 = P(fb, -hw, yb), R2 = P(fb, hw, yb);
+        gb.quad(orderCCW([L, R, R2, L2]), orderUV([L, R, R2, L2], [[0, va], [1, va], [1, vb], [0, vb]]), layer);
+        // pavements and kerbs
+        if (cls.walk > 0) {
+            const wa = Math.max(fa, walkStart), wb = Math.min(fb, walkEnd);
+            if (wb - wa < 0.01) continue;
+            const yA = ya + (yb - ya) * (wa - fa) / (fb - fa), yB = ya + (yb - ya) * (wb - fa) / (fb - fa);
+            const swa = s0 + (s1 - s0) * wa, swb = s0 + (s1 - s0) * wb;
+            for (const side of [-1, 1]) {
+                const o0 = hw * side, o1 = (hw + cls.walk) * side;
+                const t0 = P(wa, o0, yA + KERB), t1 = P(wa, o1, yA + KERB), t2 = P(wb, o1, yB + KERB), t3 = P(wb, o0, yB + KERB);
+                const wuv = (q) => [q[0] / RL_LEN[RL.WALK], q[2] / RL_LEN[RL.WALK]];
+                const top = orderCCW([t0, t1, t2, t3]);
+                gb.quad(top, top.map(wuv), RL.WALK);
+                // kerb face towards the road
+                const k0 = P(wa, o0, yA - 0.05), k1 = P(wb, o0, yB - 0.05);
+                const fn = [dz * side, 0, -dx * side];
+                const face = [k0, k1, t3, t0];
+                const fuv = [[swa / 4, 0], [swb / 4, 0], [swb / 4, 0.25], [swa / 4, 0.25]];
+                gb.quad(faceOrder(face, fn), faceOrder(fuv, fn, face), RL.KERB, fn);
+            }
+        }
+    }
+}
+
+function junction(gb, plan, n) {
+    if (!n.junction) return;
+    const y = n.y - 0.06 + 0.09;
+    const hx = Math.max(n.hx, 0.01), hz = Math.max(n.hz, 0.01);
+    const full = n.hx > 0.5 && n.hz > 0.5;
+    // The four arms: out along each road that is there (a missing one continues the
+    // road opposite, or lies along its axis), and how far out the junction reaches.
+    const ax = [0, 0, 0, 0], az = [0, 0, 0, 0], sd = [hz, hx, hz, hx], hw = [hx, hz, hx, hz];
+    for (let k = 0; k < 4; k++) {
+        const ei = n.arms[k];
+        if (ei < 0) continue;
+        const e = plan.edges[ei], o = plan.nodes[e.a === n.id ? e.b : e.a];
+        ax[k] = (o.x - n.x) / e.len; az[k] = (o.z - n.z) / e.len;
+        hw[k] = ROAD_BY_ID[e.cls].width / 2;
+    }
+    for (let k = 0; k < 4; k++) {
+        if (n.arms[k] >= 0) continue;
+        const op = (k + 2) % 4;
+        if (n.arms[op] >= 0) { ax[k] = -ax[op]; az[k] = -az[op]; } else { ax[k] = DIRS[k][0]; az[k] = DIRS[k][1]; }
+    }
+    // the corner between arm k and the next one round
+    const Q = (k) => { const m = (k + 1) % 4; return [n.x + ax[k] * sd[k] + ax[m] * sd[m], n.z + az[k] * sd[k] + az[m] * sd[m]]; };
+    if (full) {
+        // asphalt: a fan through the ends of the arms and the corners between them
+        const L = RL_LEN[RL.ASPHALT];
+        const ring = [];
+        for (let k = 0; k < 4; k++) {
+            const rx = -az[k], rz = ax[k];
+            ring.push([n.x + ax[k] * sd[k] - rx * hw[k], y, n.z + az[k] * sd[k] - rz * hw[k]], [n.x + ax[k] * sd[k] + rx * hw[k], y, n.z + az[k] * sd[k] + rz * hw[k]]);
+            const q = Q(k); ring.push([q[0], y, q[1]]);
+        }
+        const c = [n.x, y, n.z];
+        for (let k = 0; k < ring.length; k++) {
+            const a = ring[k], b = ring[(k + 1) % ring.length];
+            if (Math.abs(a[0] - b[0]) + Math.abs(a[2] - b[2]) < 0.01) continue;
+            gb.tri(c, a, b, RL.ASPHALT, L);
+        }
+    }
+    // pavements round the junction: corner squares and edges where no road comes in
+    let walk = 0;
+    for (const ei of n.edges) walk = Math.max(walk, ROAD_BY_ID[plan.edges[ei].cls].walk);
+    if (walk > 0 && full) {
+        const yt = y + KERB - 0.03;
+        const wl = RL_LEN[RL.WALK];
+        const sq = (p0, p1, p2, p3) => {
+            const q = orderCCW([[p0[0], yt, p0[1]], [p1[0], yt, p1[1]], [p2[0], yt, p2[1]], [p3[0], yt, p3[1]]]);
+            gb.quad(q, q.map((p) => [p[0] / wl, p[2] / wl]), RL.WALK);
+        };
+        for (let k = 0; k < 4; k++) {
+            const m = (k + 1) % 4, q = Q(k);
+            const a = [q[0] + ax[m] * walk, q[1] + az[m] * walk], b = [q[0] + ax[k] * walk, q[1] + az[k] * walk];
+            sq(q, a, [a[0] + ax[k] * walk, a[1] + az[k] * walk], b);
+            kerbFace(gb, q, a, y, yt, [-ax[k], 0, -az[k]]);
+            kerbFace(gb, q, b, y, yt, [-ax[m], 0, -az[m]]);
+        }
+        for (let k = 0; k < 4; k++) {
+            if (n.arms[k] >= 0) continue;
+            const q0 = Q((k + 3) % 4), q1 = Q(k);
+            sq(q0, q1, [q1[0] + ax[k] * walk, q1[1] + az[k] * walk], [q0[0] + ax[k] * walk, q0[1] + az[k] * walk]);
+            kerbFace(gb, q0, q1, y, yt, [-ax[k], 0, -az[k]]);
+        }
+    }
+    // zebra crossings and stop lines at signalled and urban junctions
+    if (n.signal || (n.edges.length >= 3 && walk >= 2)) {
+        for (let k = 0; k < 4; k++) {
+            const ei = n.arms[k]; if (ei < 0) continue;
+            const e = plan.edges[ei], cls = ROAD_BY_ID[e.cls];
+            if (e.cls === ROAD.DIRT.id) continue;
+            const along0 = sd[k];
+            const rx = -az[k], rz = ax[k];   // perpendicular
+            const yc = plan.roadHeightOnEdge(e, n.x + ax[k] * (along0 + 2), n.z + az[k] * (along0 + 2)) + 0.045;
+            const P = (a, o) => [n.x + ax[k] * a + rx * o, yc, n.z + az[k] * a + rz * o];
+            const zebra = [P(along0 + 0.3, -hw[k]), P(along0 + 0.3, hw[k]), P(along0 + 3.3, hw[k]), P(along0 + 3.3, -hw[k])];
+            const stripes = Math.round(cls.width / 1.2) / 8;
+            if (cls.walk > 0 || n.signal) gb.quad(orderCCW(zebra), orderUV(zebra, [[0, 0.07], [stripes, 0.07], [stripes, 0.72], [0, 0.72]]), RL.CROSS);
+            if (n.signal || cls !== ROAD.LANE) {
+                // stop line on the arriving half: cars arriving travel -dir; their right is (az, -ax)
+                const mx = -ax[k], mz = -az[k], ox = -mz, oz = mx;
+                const sign = (ox * rx + oz * rz) > 0 ? 1 : -1;
+                const sl = [P(along0 + 3.8, 0), P(along0 + 3.8, sign * hw[k]), P(along0 + 4.25, sign * hw[k]), P(along0 + 4.25, 0)];
+                gb.quad(orderCCW(sl), orderUV(sl, [[0, 0.83], [1, 0.83], [1, 0.88], [0, 0.88]]), RL.CROSS);
+            }
+        }
+    }
+}
+
+// A turning circle: a disc of asphalt round the end of the street.
+function bulb(gb, b) {
+    const y = b.y + 0.035, L = RL_LEN[RL.ASPHALT], N = 18;
+    const c = [b.x, y, b.z];
+    for (let k = 0; k < N; k++) {
+        const a0 = k / N * Math.PI * 2, a1 = (k + 1) / N * Math.PI * 2;
+        gb.tri(c, [b.x + Math.cos(a0) * BULB_R, y, b.z + Math.sin(a0) * BULB_R], [b.x + Math.cos(a1) * BULB_R, y, b.z + Math.sin(a1) * BULB_R], RL.ASPHALT, L);
+    }
+}
+
+// A drive, a car park, a forecourt: laid on the terrain, in pieces small enough to follow it.
+function pad(gb, plan, p) {
+    const layer = PAD_LAYER[p.layer] ?? RL.ASPHALT;
+    const nx = Math.max(1, Math.ceil((p.x1 - p.x0) / 4.5)), nz = Math.max(1, Math.ceil((p.z1 - p.z0) / 4.5));
+    const L = RL_LEN[layer];
+    const uv = (x, z) => {
+        if (layer !== RL.PARKING) return [x / L, z / L];
+        // one row of bays: the lines run across the row
+        return p.alongX ? [x / 12, 0.02 + 0.38 * (z - p.z0) / (p.z1 - p.z0)] : [z / 12, 0.02 + 0.38 * (x - p.x0) / (p.x1 - p.x0)];
+    };
+    const lift = layer === RL.PARKING ? 0.085 : 0.07;
+    const V = (i, j) => { const x = p.x0 + (p.x1 - p.x0) * i / nx, z = p.z0 + (p.z1 - p.z0) * j / nz; return [x, plan.heightAt(x, z) + lift, z]; };
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+        const q = orderCCW([V(i, j), V(i + 1, j), V(i + 1, j + 1), V(i, j + 1)]);
+        gb.quad(q, q.map((v) => uv(v[0], v[2])), layer);
+    }
+}
+
+function runway(gb, plan, content) {
+    const r = RUNWAY, y = content.landmarks.runway.y + 0.05;
+    const L = RL_LEN[RL.RUNWAY];
+    const P = [[r.x0, y, r.z - r.w / 2], [r.x1, y, r.z - r.w / 2], [r.x1, y, r.z + r.w / 2], [r.x0, y, r.z + r.w / 2]];
+    // u across (z), v along (x)
+    gb.quad(orderCCW(P), orderUV(P, [[0, r.x0 / L], [0, r.x1 / L], [1, r.x1 / L], [1, r.x0 / L]]), RL.RUNWAY);
+    const ty = y - 0.01;
+    const T = [[r.x0 + 60, ty, r.z - 68], [r.x1 - 60, ty, r.z - 68], [r.x1 - 60, ty, r.z - 50], [r.x0 + 60, ty, r.z - 50]];
+    const al = RL_LEN[RL.ASPHALT];
+    gb.quad(orderCCW(T), T.map((p) => [p[0] / al, p[2] / al]), RL.ASPHALT);
+    for (const xx of [r.x0 + 80, r.x0 + 400, r.x1 - 80]) {
+        const C = [[xx - 9, ty, r.z - 50], [xx + 9, ty, r.z - 50], [xx + 9, ty, r.z - r.w / 2], [xx - 9, ty, r.z - r.w / 2]];
+        gb.quad(orderCCW(C), C.map((p) => [p[0] / al, p[2] / al]), RL.ASPHALT);
+    }
+    const A = [[r.x0 + 100, ty, r.z - 110], [r.x0 + 520, ty, r.z - 110], [r.x0 + 520, ty, r.z - 68], [r.x0 + 100, ty, r.z - 68]];
+    const pl = RL_LEN[RL.PARKING];
+    gb.quad(orderCCW(A), A.map((p) => [p[0] / pl, p[2] / pl]), RL.PARKING);
+    // a road from the apron to the nearest street
+    const nr = plan.nearestRoad(r.x0 + 300, r.z - 115, 600);
+    if (nr) {
+        const x0 = r.x0 + 296, x1 = r.x0 + 304;
+        const zs = r.z - 110, ze = nr.z;
+        const zA = Math.min(zs, ze), zB = Math.max(zs, ze);
+        const segs = Math.max(1, Math.ceil((zB - zA) / 4));
         for (let k = 0; k < segs; k++) {
-            const sa = s0 + (s1 - s0) * (k / segs), sb = s0 + (s1 - s0) * ((k + 1) / segs);
-            const ya = plan.edgeHeight(e, sa / e.len) + 0.03, yb = plan.edgeHeight(e, sb / e.len) + 0.03;
-            const ax = A.x + dx * sa, az = A.z + dz * sa, bx = A.x + dx * sb, bz = A.z + dz * sb;
-            const va = sa / RL_LEN[layer], vb = sb / RL_LEN[layer];
-            const L = [ax - rx * hw, ya, az - rz * hw], R = [ax + rx * hw, ya, az + rz * hw];
-            const L2 = [bx - rx * hw, yb, bz - rz * hw], R2 = [bx + rx * hw, yb, bz + rz * hw];
-            // winding: counter-clockwise from above
-            gb.quad(orderCCW([L, R, R2, L2]), orderUV([L, R, R2, L2], [[0, va], [1, va], [1, vb], [0, vb]]), layer);
-            // pavements and kerbs
-            if (cls.walk > 0) {
-                for (const side of [-1, 1]) {
-                    const o0 = hw, o1 = hw + cls.walk;
-                    const p = (s, o, y) => [A.x + dx * s + rx * o * side, y, A.z + dz * s + rz * o * side];
-                    const t0 = p(sa, o0, ya + KERB), t1 = p(sa, o1, ya + KERB), t2 = p(sb, o1, yb + KERB), t3 = p(sb, o0, yb + KERB);
-                    const wuv = (q) => [q[0] / RL_LEN[RL.WALK], q[2] / RL_LEN[RL.WALK]];
-                    const top = orderCCW([t0, t1, t2, t3]);
-                    gb.quad(top, top.map(wuv), RL.WALK);
-                    // kerb face towards the road
-                    const k0 = p(sa, o0, ya - 0.05), k1 = p(sb, o0, yb - 0.05);
-                    const fn = [-rx * side, 0, -rz * side];
-                    const face = [k0, k1, t3, t0];
-                    const fuv = [[sa / 4, 0], [sb / 4, 0], [sb / 4, 0.25], [sa / 4, 0.25]];
-                    gb.quad(faceOrder(face, fn), faceOrder(fuv, fn, face), RL.KERB, fn);
-                }
-            }
+            const za = zA + (zB - zA) * k / segs, zb = zA + (zB - zA) * (k + 1) / segs;
+            const ya = plan.heightAt(300 + r.x0, za) + 0.06, yb = plan.heightAt(300 + r.x0, zb) + 0.06;
+            const Q = [[x0, ya, za], [x1, ya, za], [x1, yb, zb], [x0, yb, zb]];
+            gb.quad(orderCCW(Q), Q.map((p) => [p[0] / al, p[2] / al]), RL.ASPHALT);
         }
+        content.landmarks.airportRoad = { x: r.x0 + 300, z0: zA, z1: zB };
     }
-    // ------------------------------------------------ junctions
-    const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-    for (const n of nodes) {
-        if (!n.junction) continue;
-        const y = n.y - 0.06 + 0.09;
-        const hx = Math.max(n.hx, 0.01), hz = Math.max(n.hz, 0.01);
-        if (n.hx > 0.5 && n.hz > 0.5) {
-            const P = [[n.x - hx, y, n.z - hz], [n.x + hx, y, n.z - hz], [n.x + hx, y, n.z + hz], [n.x - hx, y, n.z + hz]];
-            const L = RL_LEN[RL.ASPHALT];
-            const q = orderCCW(P);
-            gb.quad(q, q.map((p) => [p[0] / L, p[2] / L]), RL.ASPHALT);
-        }
-        // pavements round the junction: corner squares and edges where no road comes in
-        let walk = 0;
-        for (const ei of n.edges) walk = Math.max(walk, ROAD_BY_ID[plan.edges[ei].cls].walk);
-        if (walk > 0 && n.hx > 0.5 && n.hz > 0.5) {
-            const yt = y + KERB - 0.03;
-            const wl = RL_LEN[RL.WALK];
-            const sq = (x0, z0, x1, z1) => {
-                const q = orderCCW([[x0, yt, z0], [x1, yt, z0], [x1, yt, z1], [x0, yt, z1]]);
-                gb.quad(q, q.map((p) => [p[0] / wl, p[2] / wl]), RL.WALK);
-            };
-            for (const sxs of [-1, 1]) for (const szs of [-1, 1]) {
-                const x0 = n.x + sxs * hx, x1 = n.x + sxs * (hx + walk), z0 = n.z + szs * hz, z1 = n.z + szs * (hz + walk);
-                sq(x0, z0, x1, z1);
-                kerbFace(gb, [x0, z0], [x1, z0], y, yt, [0, 0, -szs]);
-                kerbFace(gb, [x0, z0], [x0, z1], y, yt, [-sxs, 0, 0]);
+}
+
+function pier(gb, plan, p) {
+    const y = p.y;
+    const P = [[p.x - p.w / 2, y, p.z0], [p.x + p.w / 2, y, p.z0], [p.x + p.w / 2, y, p.z1], [p.x - p.w / 2, y, p.z1]];
+    const L = RL_LEN[RL.DECK];
+    gb.quad(orderCCW(P), orderUV(P, [[0, p.z0 / L], [p.w / L, p.z0 / L], [p.w / L, p.z1 / L], [0, p.z1 / L]]), RL.DECK);
+    // a ramp up from the beach
+    const rz0 = p.z0 - 22;
+    const yb = Math.max(0.5, plan.heightAt(p.x, rz0)) + 0.05;
+    const R = [[p.x - p.w / 2, yb, rz0], [p.x + p.w / 2, yb, rz0], [p.x + p.w / 2, y, p.z0], [p.x - p.w / 2, y, p.z0]];
+    gb.quad(orderCCW(R), orderUV(R, [[0, rz0 / L], [p.w / L, rz0 / L], [p.w / L, p.z0 / L], [0, p.z0 / L]]), RL.DECK, [0, 0.98, -0.18]);
+    p.rampZ0 = rz0; p.rampY0 = yb;
+}
+
+// The made ground of one chunk of the land (its streets, junctions, turning circles and
+// pads; the runway and the pier with the static content), as one geometry. Null when
+// there is nothing.
+// It is made in two parts (part 0: the road strips; part 1: junctions, turning circles and
+// pads), each its own geometry, and each part a few roads or junctions a call, so that no
+// call is a large piece of work for one frame. Call it until it returns true (the part is
+// done); its geometry, if there is any, has then been pushed onto `out`.
+const GROUND_BATCH = 8;
+export function regionGround(plan, content, ch, part, out) {
+    const st = ch.groundWork || (ch.groundWork = { gb: new GroundBuilder(), i: 0 });
+    const gb = st.gb;
+    let more = false;
+    if (part === 0) {
+        if (ch.edges) {
+            const isBulb = (n) => n.edges.length === 1 && plan.edges[n.edges[0]].cls === ROAD.RESID.id;
+            const end = Math.min(ch.edges.length, st.i + GROUND_BATCH);
+            for (; st.i < end; st.i++) {
+                const e = ch.edges[st.i];
+                const A = plan.nodes[e.a], B = plan.nodes[e.b];
+                strip(gb, plan, e, isBulb(A) ? e.a : isBulb(B) ? e.b : -1);
             }
-            for (let k = 0; k < 4; k++) {
-                if (n.arms[k] >= 0) continue;
-                const [ax, az] = DIRS[k];
-                if (ax === 0) { const z0 = n.z + az * hz, z1 = n.z + az * (hz + walk); sq(n.x - hx, z0, n.x + hx, z1); kerbFace(gb, [n.x - hx, z0], [n.x + hx, z0], y, yt, [0, 0, -az]); }
-                else { const x0 = n.x + ax * hx, x1 = n.x + ax * (hx + walk); sq(x0, n.z - hz, x1, n.z + hz); kerbFace(gb, [x0, n.z - hz], [x0, n.z + hz], y, yt, [-ax, 0, 0]); }
-            }
+            more = st.i < ch.edges.length;
         }
-        // zebra crossings and stop lines at signalled and urban junctions
-        if (n.signal || (n.edges.length >= 3 && walk >= 2)) {
-            for (let k = 0; k < 4; k++) {
-                const ei = n.arms[k]; if (ei < 0) continue;
-                const e = plan.edges[ei], cls = ROAD_BY_ID[e.cls];
-                const [ax, az] = DIRS[k];
-                const along0 = (k % 2 === 0 ? n.hz : n.hx);
-                const hw = cls.width / 2;
-                const rx = -az, rz = ax;   // perpendicular
-                const yc = plan.roadHeightOnEdge(e, n.x + ax * (along0 + 2), n.z + az * (along0 + 2)) + 0.045;
-                const P = (a, o) => [n.x + ax * a + rx * o, yc, n.z + az * a + rz * o];
-                const zebra = [P(along0 + 0.3, -hw), P(along0 + 0.3, hw), P(along0 + 3.3, hw), P(along0 + 3.3, -hw)];
-                const stripes = Math.round(cls.width / 1.2) / 8;
-                gb.quad(orderCCW(zebra), orderUV(zebra, [[0, 0.07], [stripes, 0.07], [stripes, 0.72], [0, 0.72]]), RL.CROSS);
-                if (n.signal || cls !== ROAD.LANE) {
-                    // stop line on the arriving half: cars arriving travel -dir; their right is (az, -ax)
-                    const mx = -ax, mz = -az, ox = -mz, oz = mx;
-                    const sign = (ox * rx + oz * rz) > 0 ? 1 : -1;
-                    const sl = [P(along0 + 3.8, 0), P(along0 + 3.8, sign * hw), P(along0 + 4.25, sign * hw), P(along0 + 4.25, 0)];
-                    gb.quad(orderCCW(sl), orderUV(sl, [[0, 0.83], [1, 0.83], [1, 0.88], [0, 0.88]]), RL.CROSS);
-                }
-            }
+    } else if (ch.edges) {
+        // junctions, then turning circles, then pads: one list, a batch of it a call
+        const nn = ch.nodes.length, nb = ch.bulbs.length, total = nn + nb + ch.pads.length;
+        const end = Math.min(total, st.i + GROUND_BATCH * 2);
+        for (; st.i < end; st.i++) {
+            const i = st.i;
+            if (i < nn) junction(gb, plan, ch.nodes[i]);
+            else if (i < nn + nb) bulb(gb, ch.bulbs[i - nn]);
+            else pad(gb, plan, ch.pads[i - nn - nb]);
         }
+        more = st.i < total;
+    } else {
+        // the static content
+        if (content.landmarks.runway) runway(gb, plan, content);
+        if (content.landmarks.pier) pier(gb, plan, content.landmarks.pier);
+        for (const p of ch.pads) pad(gb, plan, p);
     }
-    // ------------------------------------------------ runway, taxiway, apron
-    {
-        const r = RUNWAY, y = content.landmarks.runway.y + 0.05;
-        const L = RL_LEN[RL.RUNWAY];
-        const P = [[r.x0, y, r.z - r.w / 2], [r.x1, y, r.z - r.w / 2], [r.x1, y, r.z + r.w / 2], [r.x0, y, r.z + r.w / 2]];
-        // u across (z), v along (x)
-        gb.quad(orderCCW(P), orderUV(P, [[0, r.x0 / L], [0, r.x1 / L], [1, r.x1 / L], [1, r.x0 / L]]), RL.RUNWAY);
-        const ty = y - 0.01;
-        const T = [[r.x0 + 60, ty, r.z - 68], [r.x1 - 60, ty, r.z - 68], [r.x1 - 60, ty, r.z - 50], [r.x0 + 60, ty, r.z - 50]];
-        const al = RL_LEN[RL.ASPHALT];
-        gb.quad(orderCCW(T), T.map((p) => [p[0] / al, p[2] / al]), RL.ASPHALT);
-        for (const xx of [r.x0 + 80, r.x0 + 400, r.x1 - 80]) {
-            const C = [[xx - 9, ty, r.z - 50], [xx + 9, ty, r.z - 50], [xx + 9, ty, r.z - r.w / 2], [xx - 9, ty, r.z - r.w / 2]];
-            gb.quad(orderCCW(C), C.map((p) => [p[0] / al, p[2] / al]), RL.ASPHALT);
-        }
-        const A = [[r.x0 + 100, ty, r.z - 110], [r.x0 + 520, ty, r.z - 110], [r.x0 + 520, ty, r.z - 68], [r.x0 + 100, ty, r.z - 68]];
-        const pl = RL_LEN[RL.PARKING];
-        gb.quad(orderCCW(A), A.map((p) => [p[0] / pl, p[2] / pl]), RL.PARKING);
-        // a road from the apron to the nearest street
-        const nr = plan.nearestRoad(r.x0 + 300, r.z - 115, 600);
-        if (nr) {
-            const x0 = r.x0 + 296, x1 = r.x0 + 304;
-            const zs = r.z - 110, ze = nr.z;
-            const zA = Math.min(zs, ze), zB = Math.max(zs, ze);
-            const segs = Math.max(1, Math.ceil((zB - zA) / 4));
-            for (let k = 0; k < segs; k++) {
-                const za = zA + (zB - zA) * k / segs, zb = zA + (zB - zA) * (k + 1) / segs;
-                const ya = plan.heightAt(300 + r.x0, za) + 0.06, yb = plan.heightAt(300 + r.x0, zb) + 0.06;
-                const Q = [[x0, ya, za], [x1, ya, za], [x1, yb, zb], [x0, yb, zb]];
-                gb.quad(orderCCW(Q), Q.map((p) => [p[0] / al, p[2] / al]), RL.ASPHALT);
-            }
-            content.landmarks.airportRoad = { x: r.x0 + 300, z0: zA, z1: zB };
-        }
+    if (more) return false;
+    if (part === 0 && ch.edges) { st.i = 0; return true; }        // (the junctions go into the same builder)
+    ch.groundWork = null;
+    if (gb.pos.length) out.push(gb);
+    return true;
+}
+
+// The road surface of every chunk on screen in one mesh, so one draw call: each chunk
+// takes a range of a large vertex buffer and gives it back when it is released (its
+// vertices are zeroed: triangles of no size, nothing to draw). Only the range that
+// changed is sent to the graphics card. If the buffer is full it grows (once or twice
+// a game at most: it starts at about what the draw distance needs).
+// (normals as bytes, the layer as a byte: 24 bytes a vertex instead of 36)
+const SLAB_ATTRS = [['position', 3, Float32Array, false], ['normal', 3, Int8Array, true], ['uv', 2, Float32Array, false], ['aLayer', 1, Uint8Array, false]];
+export class GroundSlab {
+    constructor(material, capacity) {
+        this.material = material;
+        this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+        this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; this.mesh.receiveShadow = true;
+        this.used = 0; this.peak = 0; this.grown = 0;
+        this.alloc(Math.ceil(capacity / 3) * 3, null);
     }
-    // ------------------------------------------------ the pier deck
-    if (content.landmarks.pier) {
-        const p = content.landmarks.pier;
-        const y = p.y;
-        const P = [[p.x - p.w / 2, y, p.z0], [p.x + p.w / 2, y, p.z0], [p.x + p.w / 2, y, p.z1], [p.x - p.w / 2, y, p.z1]];
-        const L = RL_LEN[RL.DECK];
-        gb.quad(orderCCW(P), orderUV(P, [[0, p.z0 / L], [p.w / L, p.z0 / L], [p.w / L, p.z1 / L], [0, p.z1 / L]]), RL.DECK);
-        // a ramp up from the beach
-        const rz0 = p.z0 - 22;
-        const yb = Math.max(0.5, plan.heightAt(p.x, rz0)) + 0.05;
-        const R = [[p.x - p.w / 2, yb, rz0], [p.x + p.w / 2, yb, rz0], [p.x + p.w / 2, y, p.z0], [p.x - p.w / 2, y, p.z0]];
-        gb.quad(orderCCW(R), orderUV(R, [[0, rz0 / L], [p.w / L, rz0 / L], [p.w / L, p.z0 / L], [0, p.z0 / L]]), RL.DECK, [0, 0.98, -0.18]);
-        p.rampZ0 = rz0; p.rampY0 = yb;
+
+    alloc(cap, old) {
+        const g = new THREE.BufferGeometry();
+        for (const [name, size, Arr, norm] of SLAB_ATTRS) {
+            const a = new THREE.BufferAttribute(new Arr(cap * size), size, norm);
+            a.setUsage(THREE.DynamicDrawUsage);
+            if (old) a.array.set(old.attributes[name].array);
+            g.setAttribute(name, a);
+        }
+        if (old) { g.setDrawRange(0, old.drawRange.count); old.dispose(); this.free.push([this.cap, cap - this.cap]); this.merge(); }
+        else { g.setDrawRange(0, 0); this.free = [[0, cap]]; }
+        this.cap = cap;
+        this.mesh.geometry = g;
     }
-    return gb.geometry();
+
+    // Free ranges in order, neighbours joined.
+    merge() {
+        const f = this.free;
+        f.sort((a, b) => a[0] - b[0]);
+        for (let k = f.length - 2; k >= 0; k--) if (f[k][0] + f[k][1] === f[k + 1][0]) { f[k][1] += f[k + 1][1]; f.splice(k + 1, 1); }
+    }
+
+    // A chunk's road surface (a GroundBuilder): returns its range [start, count].
+    add(gb) {
+        const n = gb.lay.length;
+        let k = this.free.findIndex((r) => r[1] >= n);
+        if (k < 0) { this.grown++; this.alloc(Math.ceil(Math.max(this.cap * 1.5, this.cap + n * 4) / 3) * 3, this.mesh.geometry); k = this.free.findIndex((r) => r[1] >= n); }
+        const r = this.free[k], start = r[0];
+        r[0] += n; r[1] -= n;
+        if (!r[1]) this.free.splice(k, 1);
+        const g = this.mesh.geometry, src = [gb.pos, gb.nor, gb.uv, gb.lay];
+        SLAB_ATTRS.forEach(([name, size], i) => {
+            const a = g.attributes[name];
+            if (name === 'normal') { const arr = a.array, s = src[i], o = start * 3; for (let k = 0; k < s.length; k++) arr[o + k] = Math.round(s[k] * 127); }
+            else a.array.set(src[i], start * size);
+            a.addUpdateRange(start * size, n * size);
+            a.needsUpdate = true;
+        });
+        if (start + n > g.drawRange.count) g.setDrawRange(0, start + n);
+        this.used += n; if (this.used > this.peak) this.peak = this.used;
+        return [start, n];
+    }
+
+    remove(range) {
+        const [start, n] = range, g = this.mesh.geometry, a = g.attributes.position;
+        a.array.fill(0, start * 3, (start + n) * 3);
+        a.addUpdateRange(start * 3, n * 3);
+        a.needsUpdate = true;
+        this.free.push([start, n]);
+        this.merge();
+        this.used -= n;
+        // the end of what is drawn: the start of a free range that runs to the end
+        const last = this.free[this.free.length - 1];
+        g.setDrawRange(0, last && last[0] + last[1] === this.cap ? last[0] : this.cap);
+    }
 }
 
 function kerbFace(gb, a, b, y0, y1, n) {

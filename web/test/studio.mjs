@@ -28,10 +28,11 @@ const html = process.env.NH_HTML ? path.resolve(process.env.NH_HTML) : path.reso
 const shots = path.join(here, 'shots');
 fs.mkdirSync(shots, { recursive: true });
 const args = process.argv.slice(2);
-const sets = args.length ? args : ['lineup', 'close', 'night', 'damage', 'people', 'bikes', 'closeups', 'catalogue'];
-const VW = +(process.env.NH_W || 1600), VH = +(process.env.NH_H || 900);
+const sets = args.length ? args : ['lineup', 'close', 'night', 'damage', 'people', 'bikes', 'closeups', 'catalogue', 'roster', 'faces', 'hair', 'skin', 'gait', 'ground'];
+// NH_W, NH_H: the picture's size (1600 x 900 by default); NH_Q: the quality of the people (ultra by default)
+const VW = +(process.env.NH_W || 1600), VH = +(process.env.NH_H || Math.round(VW * 9 / 16)), VK = VW / 1600;
 const problems = [];
-const deadline = setTimeout(() => { console.error('[studio] timed out'); process.exit(3); }, +(process.env.NH_DEADLINE || 25) * 60 * 1000);
+const deadline = setTimeout(() => { console.error('[studio] timed out'); process.exit(3); }, +(process.env.NH_DEADLINE || 90) * 60 * 1000);
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 try {
     const page = await browser.newPage({ viewport: { width: VW, height: VH } });
@@ -41,7 +42,7 @@ try {
     await page.goto(pathToFileURL(html).href + '#studio-manual');
     await page.waitForFunction(() => window.__NH_STUDIO, null, { timeout: 120000 });
     const settle = async (n = 2) => { await page.evaluate((n) => { window.__NH_STUDIO.need = n + 1; }, n);  const f0 = await page.evaluate(() => window.__NH_STUDIO.frames); await page.waitForFunction((f) => window.__NH_STUDIO.frames >= f, f0 + n, { timeout: 180000 }); };
-    const shot = async (name, clip) => { await settle(); await page.screenshot({ path: path.join(shots, `${name}.png`), clip, timeout: 180000 }); console.log(`[studio] ${name}.png`); };
+    const shot = async (name, clip) => { await settle(); await page.screenshot({ path: path.join(shots, `${name}.png`), clip: clip ? { x: Math.round(clip.x * VK), y: Math.round(clip.y * VK), width: Math.round(clip.width * VK), height: Math.round(clip.height * VK) } : undefined, timeout: 180000 }); console.log(`[studio] ${name}.png`); };
     const ev = (fn, arg) => page.evaluate(fn, arg);
     const kinds = await ev(() => window.__NH_STUDIO.kinds());
     const PAINTS = [0xb0121a, 0x1c3f8f, 0xd8dade, 0x1b1d20, 0xe0b020, 0x2c6a3c, 0xe06a18, 0x7a8590, 0xf2f2ee, 0x5a1d6b, 0x0f6f8f, 0x8b1a1a];
@@ -192,6 +193,89 @@ try {
             s.view(0, 1.62, 2.2, 0, 1.58, 0, 26);
         });
         await shot('people_faces');
+    }
+
+    // ---- the hundred people of the roster (the full build: with the lite build these are figures of blocks)
+    const human = await ev((q) => { const s = window.__NH_STUDIO; s.clear(); if (q) s.quality = q; const p = s.person(0, 0, 0); const h = !!s.pool.humans; s.clear(); return h; }, process.env.NH_Q || '');
+    const roster = human ? await ev(() => window.__NH_STUDIO.roster()) : [];
+    if (sets.includes('roster') && human) {
+        // all hundred in one picture, then twenty-five at a time
+        await ev((ids) => { const s = window.__NH_STUDIO; s.clear(); s.paused = true; s.time = 3; ids.forEach((id, i) => s.person((i % 20 - 9.5) * 0.85, -Math.floor(i / 20) * 1.6, 0.25, 'stand', {}, null, { id })); s.view(0, 5.5, 15.5, 0, 0.4, -3.4, 30); }, roster.map((r) => r.id));
+        await shot('roster_all_100');
+        for (let k = 0; k < 4; k++) {
+            await ev((ids) => { const s = window.__NH_STUDIO; s.clear(); s.time = 3; ids.forEach((id, i) => s.person((i % 9 - 4 + (i >= 18 ? 0.5 : 0)) * 0.8, -Math.floor(i / 9) * 1.5, 0.25, 'stand', {}, null, { id })); s.view(0, 4.6, 8.4, 0, 0.6, -1.4, 30); }, roster.slice(k * 25, k * 25 + 25).map((r) => r.id));
+            await shot(`roster_${k + 1}`);
+            console.log(`[studio] roster ${k + 1}: ${roster.slice(k * 25, k * 25 + 25).map((r) => r.id).join(', ')}`);
+        }
+    }
+    if (sets.includes('faces') && human) {
+        // eight faces close up, two to a picture (so that both get strand hair at high quality)
+        const who = ['mara', 'dez', 'lena', 'tomas', 'pensioner_02', 'office_09', 'builder_03', 'student_02'];
+        for (let k = 0; k < 4; k++) {
+            await ev((ids) => { const s = window.__NH_STUDIO; s.clear(); s.paused = true; s.time = 3; ids.forEach((id, i) => { const p = s.person((i - 0.5) * 0.44, 0, 0.14 * (0.5 - i), 'stand', {}, null, { id }); p.fig.hero = true; }); s.run(1.2); s.paused = true; s.view(0, 1.62 + (ids[0] === 'dez' ? 0.08 : 0), 1.25, 0, 1.6 + (ids[0] === 'dez' ? 0.08 : 0), 0, 26); }, who.slice(k * 2, k * 2 + 2));
+            await shot(`faces_${k + 1}`);
+        }
+        // expressions: neutral, smile, anger, fear, pain, talking (the face layer), on one face
+        await ev(() => { const s = window.__NH_STUDIO; s.clear(); s.time = 3; ['neutral', 'smile', 'anger', 'fear', 'pain', 'talk'].forEach((f, i) => { const p = s.person((i - 2.5) * 0.36, 0, 0, 'stand', {}, null, { id: 'office_02' }); p.fig.hero = true; p.before = (q) => { q.anim.playFace(f); q.anim.faceW = 1; q.anim.faceT = 0.35; }; }); s.view(0, 1.56, 2.3, 0, 1.55, 0, 24); });
+        await shot('faces_expressions');
+    }
+    if (sets.includes('hair') && human) {
+        // one head of each style (four to a picture), then long hair in motion: the head turns, the wind blows
+        const styles = ['short', 'cropped', 'afro', 'curls', 'long', 'ponytail', 'bun', 'braids', 'bald', 'receding', 'bob', 'fringe', 'mohawk', 'dreads', 'undercut', 'buzz'];
+        const pick = (st) => (roster.find((r) => r.hair === st && !/police|pilot|chef|builder/.test(r.job)) || roster.find((r) => r.hair === st) || {}).id;
+        const have = styles.map((st) => [st, pick(st)]).filter((x) => x[1]);
+        console.log(`[studio] hair styles in the roster: ${have.map((x) => `${x[0]}=${x[1]}`).join(' ')}`);
+        const from = +(process.env.NH_FROM || 0);
+        for (let k = from; k * 2 < have.length; k++) {
+            await ev((ids) => { const s = window.__NH_STUDIO; s.clear(); s.paused = true; s.time = 3; ids.forEach((id, i) => { const p = s.person((i - 0.5) * 0.5, 0, 0.6, 'stand', {}, null, { id }); p.fig.hero = true; }); s.wind(0, 0, 0); s.run(1.5); s.paused = true; s.view(0.25, 1.64, 1.35, 0, 1.58, 0, 26); }, have.slice(k * 2, k * 2 + 2).map((x) => x[1]));
+            await shot(`hair_styles_${k + 1}`);
+            console.log(`[studio] hair picture ${k + 1}: ${have.slice(k * 2, k * 2 + 2).map((x) => x[0]).join(', ')}`);
+            if (process.env.NH_ONLY_STYLES && k - from >= +process.env.NH_ONLY_STYLES - 1) break;
+        }
+        if (!process.env.NH_ONLY_STYLES) {
+        const long = pick('long') || pick('bob') || 'mara';
+        await ev((id) => { const s = window.__NH_STUDIO; s.clear(); s.time = 0; const p = s.person(0, 0, 0.5, 'stand', {}, null, { id }); p.fig.hero = true; p.after = (q) => { q.fig.pose[10] = Math.sin(s.time * 3.2) * 0.95; q.fig.pose[9] = Math.sin(s.time * 1.6) * 0.15; }; s.wind(0, 0, 0); s.run(1.0); s.paused = true; s.view(0.3, 1.6, 1.5, 0, 1.52, 0, 26); }, long);
+        for (let i = 0; i < 6; i++) { await ev(() => { const s = window.__NH_STUDIO; s.run(0.2); s.paused = true; }); await shot(`hair_turn_${i + 1}`); }
+        await ev(() => { const s = window.__NH_STUDIO; s.people[0].after = null; s.wind(5, 2, 1.4); });
+        for (let i = 0; i < 4; i++) { await ev(() => { const s = window.__NH_STUDIO; s.run(0.35); s.paused = true; }); await shot(`hair_wind_${i + 1}`); }
+        await ev(() => window.__NH_STUDIO.wind(0.6, 0.2, 1));
+        }
+    }
+    if (sets.includes('skin') && human) {
+        // the same face dry, after a run, and soaked; then a hand
+        await ev(() => { const s = window.__NH_STUDIO; s.clear(); s.paused = true; s.time = 2; [0, 0.55, 1].forEach((w, i) => { const p = s.person((i - 1) * 0.42, 0, 0.25 * (1 - i), 'stand', {}, null, { id: 'dez' }, w); p.fig.hero = true; }); s.view(0, 1.7, 1.35, 0, 1.68, 0, 24); });
+        await shot('skin_dry_sweating');
+        await ev(() => { const s = window.__NH_STUDIO; s.view(-0.75, 1.0, 0.75, -0.62, 0.86, 0.05, 24); });
+        await shot('skin_hand');
+    }
+    if (sets.includes('gait') && human) {
+        // walking, running and turning on the spot from the side, every tenth of a second
+        const seq = async (name, id, speed, turn, frames, step) => {
+            await ev(({ id, speed, turn }) => {
+                const s = window.__NH_STUDIO; s.clear(); s.time = 0;
+                const p = s.person(-speed * 1.6, 0, Math.PI / 2, 'stand', {}, null, { id });
+                p.fig.hero = true; p.walk = speed || 0.0001;
+                p.before = (q, dt) => { q.fig.pos.x += speed * dt; q.fig.yaw += turn * dt; };
+                s.run(1.2); s.paused = true;
+                s.view(p.fig.pos.x + speed * 0.4, 1.0, 5.2, p.fig.pos.x + speed * 0.4, 0.9, 0, 30);
+            }, { id, speed, turn });
+            for (let i = 0; i < frames; i++) { await ev((step) => { const s = window.__NH_STUDIO; s.run(step); s.paused = true; }, step); await shot(`gait_${name}_${String(i + 1).padStart(2, '0')}`, { x: 320, y: 180, width: 960, height: 620 }); }
+        };
+        await seq('walk', 'office_04', 1.4, 0, 8, 0.1);
+        await seq('run', 'jogger_02', 5.5, 0, 8, 0.05);
+        await seq('turn', 'street_03', 0, 2.2, 8, 0.15);
+        await seq('old', 'pensioner_03', 0.9, 0, 4, 0.15);
+    }
+    if (sets.includes('ground') && human) {
+        // up a kerb and a flight of steps: the feet find each step, the hips follow
+        await ev(() => {
+            const s = window.__NH_STUDIO; s.clear(); s.time = 0; s.steps(0.6, 5, 0.17, 0.32, 3);
+            const p = s.person(-3.2, 0, Math.PI / 2, 'stand', {}, null, { id: 'student_04' });
+            p.fig.hero = true; p.walk = 1.1;
+            p.before = (q, dt) => { q.fig.pos.x += 1.1 * dt; q.fig.pos.y += (s.groundAt(q.fig.pos.x) - q.fig.pos.y) * Math.min(1, dt * 9); };
+            s.run(0.6); s.paused = true; s.view(0.2, 1.3, 6.2, 0.2, 0.9, 0, 30);
+        });
+        for (let i = 0; i < 8; i++) { await ev(() => { const s = window.__NH_STUDIO; s.run(0.38); s.paused = true; }); await shot(`ground_steps_${i + 1}`, { x: 250, y: 150, width: 1100, height: 650 }); }
     }
 
     if (sets.includes('bikes')) {

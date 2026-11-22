@@ -62,6 +62,22 @@
 //     tints over a vehicle, a hit marker shows on a hit; metal throws sparks and
 //     lights the surface, concrete or brick gives dust and a different mark; a shot
 //     from one side marks that side of the screen
+//   - weather and disasters (lib/weather_checks.mjs, also run alone by weather.mjs): the
+//     simulated weather changes over time and between places; the forecast and the
+//     weather radio are there; rain wets the road and lowers the tyres' grip and the
+//     road dries again; snow settles and melts; tornado, hurricane, earthquake, flood,
+//     wildfire and blizzard each start with a warning, harm a parked car or street
+//     furniture, end, and leave nothing behind
+//   - buildings (lib/buildings_checks.mjs, also run on its own by buildings.mjs): a
+//     building opens when the player comes near and he walks in through its door; the
+//     stairs lead to the next floor and the lift to the top; a switch, a seat, a fridge;
+//     a locked door is picked, kicked in and broken, and a smashed shop window is a way
+//     in; only the rooms that can be seen are drawn; ten buildings visited leave nothing
+//     in memory; three kinds of car dealer are on the map, a car on the showroom floor
+//     shows its numbers and is bought, kept in the save and sold back; Harbor Arms is
+//     a shop to walk round whose racks open the guns' pages; a window is shot out; a
+//     car goes through a shop front; charges bring a building down to a ruin that
+//     stays one; fire; tills and safes
 // Software rendering is slow: the test runs at the "low" quality in a small window and
 // judges progress by frames, not by time.
 
@@ -71,8 +87,11 @@ import fs from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { runDeviceTests } from './device.test.mjs';
+import { runWeatherTests } from './weather.test.mjs';
+import { weatherChecks } from './lib/weather_checks.mjs';
 import { crimeChecks } from './lib/crime_checks.mjs';
 import { checkName, checkWaypoints, checkShooting, checkSaves } from './ui_checks.mjs';
+import { buildingChecks } from './lib/buildings_checks.mjs';
 
 const require = createRequire(import.meta.url);
 const playwright = require('playwright');
@@ -95,6 +114,10 @@ const deadline = setTimeout(() => { console.error('[smoke] timed out'); process.
     const d = runDeviceTests();
     for (const f of d.fails) problems.push('device classifier: ' + f);
     log(`device classifier: ${d.count} renderer strings, ${d.fails.length} failures`);
+    // the weather simulation over many game days (no browser needed either)
+    const w = runWeatherTests();
+    for (const f of w.fails) problems.push('weather simulation: ' + f);
+    log(`weather simulation: ${w.fails.length} failures`);
 }
 
 const launch = which === 'chromium'
@@ -824,7 +847,12 @@ try {
         // (every gun is given at the start: the rifle is taken back so that buying it can be checked)
         delete g.loadouts[0].inv.m4a1; if (g.loadouts[0].current === 'm4a1') g.loadouts[0].current = 'glock17';
         const blip = g.blips().some((b) => Math.abs(b.x - m.x) < 0.1 && Math.abs(b.z - m.z) < 0.1);
-        g.player.place(m.x, m.y, m.z, 0);
+        // the shop is a building now: through its door to the counter (the marker is the dot on the map, at the door)
+        const I = g.interiors, o = I.ensure(m.store.id, true);
+        I.flush(o);
+        const it = o.floors.get(0).uses.find((u) => u.use === 'guncounter');
+        g.player.place(it.x + Math.sin(it.rot) * 1.3, it.y + 0.02, it.z + Math.cos(it.rot) * 1.3, it.rot + Math.PI);
+        g.rig.yaw = it.rot + Math.PI;
         return { shops: g.gunshop.markers.length, blip, legend: g.activities.legend().includes('Harbor Arms') };
     });
     await waitFrames(2);
@@ -883,6 +911,12 @@ try {
     check(out.money === rng.money + rng.score && out.best === rng.score && out.y < 100 && !out.safe, `the range does not pay out and let the player go (${JSON.stringify(out)})`);
     await page.evaluate(() => { const g = window.__NH; g.settings.people = 1; g.settings.traffic = 1; });
 
+    // ---------------------------------------------------------------- weather and disasters
+    // (lib/weather_checks.mjs: the state changes over time and between places, rain wets
+    // the road and lowers grip, snow settles and melts, each of the six disasters starts
+    // with a warning, harms a parked car or street furniture, and ends)
+    await weatherChecks(page, { check, log, shot: null });
+
     await checkSaves(page, T);
 
     // progress is saved: save from the pause menu (the result shows there), reload, Continue
@@ -937,6 +971,10 @@ try {
         await waitFrames(2);
         await crimeChecks({ page, check, log, shot, waitFrames, shots: true });
     } else problems.push('crimes and characters: the game was not being played, so they were not checked');
+
+    // buildings: walking in, the stairs, doors and windows, the car dealer, the walk-in gun store, a
+    // window shot out, a car through a shop front, a collapse, fire (lib/buildings_checks.mjs)
+    if (await page.evaluate(() => window.__NH.state === 'playing')) await buildingChecks(page, { waitFrames, shot, log, check });
 
     // a lost graphics context: a clear message, the loop stops, no errors
     const lost = await page.evaluate(async () => {

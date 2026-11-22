@@ -12,6 +12,7 @@
 
 import { buildBody, wholeBody, isBuilt, hasWhole, adoptBody } from './carbody.js';
 import { unpackModel } from './carpack.js';
+import { buildKit, unpackKit } from './bodykit.js';
 import './carworker.js';
 
 const ENTRY = 'vehicles/carworker.js';
@@ -63,6 +64,7 @@ class Prebuild {
         const job = this.inFlight;
         this.inFlight = null; this.busy = false;
         if (job) this.pending.delete(job.key);
+        if (job && job.kit) { job.cb(msg.ok ? unpackKit(msg.data) : buildKit(job.id, job.kit, job.panels)); this.pump(); this.wake(); return; }
         if (msg.ok) {
             const { model, whole } = unpackModel(msg.data);
             adoptBody(msg.id, msg.lod, model, whole);
@@ -89,9 +91,17 @@ class Prebuild {
         this.pump();
         return false;
     }
+    // A body kit (bodykit.js) for a model: cb({ panel: geometry }) when it is grown (in the
+    // worker; without one, on the main thread at the next tick).
+    wantKit(id, kit, panels, cb) {
+        this.queue.unshift({ id, lod: -1, kit, panels, cb, key: 'kit:' + Math.random() });
+        this.start();
+        this.pump();
+    }
     pump() {
         if (!this.worker || !this.ready || this.busy || !this.queue.length) return;
         const job = this.queue.shift();
+        if (job.kit) { this.busy = true; this.inFlight = job; this.worker.postMessage({ id: job.id, kit: job.kit, panels: job.panels }); return; }
         if (isBuilt(job.id, job.lod) && (!job.whole || hasWhole(job.id, job.lod))) { this.pending.delete(job.key); this.pump(); return; }
         this.busy = true; this.inFlight = job;
         this.worker.postMessage({ id: job.id, lod: job.lod, whole: job.whole });
@@ -102,10 +112,11 @@ class Prebuild {
         if (this.worker || !this.queue.length) { if (!this.worker) this.wake(); return; }
         const t0 = performance.now();
         while (this.queue.length && performance.now() - t0 < ms) {
-            let i = this.queue.findIndex((j) => j.lod > 0);
+            let i = this.queue.findIndex((j) => j.lod > 0 || j.kit);
             if (i < 0) { if (!full) break; i = 0; }
             const job = this.queue.splice(i, 1)[0];
             this.pending.delete(job.key);
+            if (job.kit) { job.cb(buildKit(job.id, job.kit, job.panels)); continue; }
             const t1 = performance.now();
             buildBody(job.id, job.lod);
             if (job.whole) wholeBody(job.id, job.lod);

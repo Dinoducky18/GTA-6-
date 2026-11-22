@@ -367,9 +367,10 @@ export class Car {
 
     surfaceGrip(x, z) {
         // wet roads and sand cost grip
-        const wet = this.world.weather ? this.world.weather.wet : 0;
+        // (wet, snow, ice and hail together when the weather knows them: world/weather/weather.js)
+        const wx = this.world.weather, wet = wx ? wx.wet : 0;
         const h = this.world.plan.heightAt(x, z);
-        let g = 1 - wet * 0.22;
+        let g = wx && wx.gripK !== undefined ? wx.gripK : 1 - wet * 0.22;
         if (h < 2.2 && h > -0.5) g *= 0.75;   // beach sand
         return g;
     }

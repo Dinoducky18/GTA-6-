@@ -68,12 +68,13 @@ function tyre(bk, r, w, ri, seg, burst, letters) {
 
 const cache = new Map();
 // detail: 0 full, 1 instanced near, 2 simple
-export function buildWheel(r, w, rimName = 'five', rimColor = 0xc8ccd0, detail = 0, burst = false) {
+// rimK: the rim one size up (above 1, a lower tyre) or down (a body shop's wheel size)
+export function buildWheel(r, w, rimName = 'five', rimColor = 0xc8ccd0, detail = 0, burst = false, rimK = 1) {
     const rim = ALIAS[rimName] || (RIM_DESIGNS.includes(rimName) ? rimName : 'five');
-    const key = `${r.toFixed(3)}|${w.toFixed(3)}|${rim}|${rimColor}|${detail}|${burst ? 1 : 0}`;
+    const key = `${r.toFixed(3)}|${w.toFixed(3)}|${rim}|${rimColor}|${detail}|${burst ? 1 : 0}${rimK !== 1 ? '|' + rimK : ''}`;
     if (cache.has(key)) return cache.get(key);
     const parts = [];
-    const ri = r * rimShare(rim, r, w);
+    const ri = r * Math.min(0.86, rimShare(rim, r, w) * rimK);
     const rt = burst ? r * 0.9 : r;
     if (detail >= 2) {
         parts.push(cyl(r, w, 0x141414, 0, 0, 0, RUBBER, 12, 0, 0, Math.PI / 2));

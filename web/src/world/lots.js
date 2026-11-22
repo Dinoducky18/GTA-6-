@@ -1,13 +1,21 @@
-// What stands on the island: buildings block by block in the manner of each district,
+// What stands on the land: buildings block by block in the manner of each district,
 // street furniture along every pavement, trees, parked cars, signs, and the places
-// where the landmarks and the things to do are.
+// where the landmarks and the things to do are. The city's districts are built here;
+// the suburbs, the farmland, the small town and the rest are in lots_county.js.
+//
+// populate() does not build the land. It returns the static content (the landmarks, the
+// park, the airfield, the places for things to do: always there) and the means to build
+// any 200 m chunk of the land when it is wanted: newChunk, stepChunk, plantChunk. Every cell
+// and every street draws its own random numbers, so a region comes out the same each
+// time it is built, whatever was built before it.
 
-import { Rng, hash2, fbm2, clamp, lerp } from '../core/rng.js';
-import { D, DISTRICTS, GRID, ROAD_BY_ID, ROAD, PARK, LAKE, RUNWAY, AIRFIELD_PAD, WORLD, HM_NX, HM_NZ } from './plan.js';
+import { Rng, mulberry32, hash2, fbm2, clamp, lerp } from '../core/rng.js';
+import { D, DISTRICTS, GRID, ROAD_BY_ID, ROAD, PARK, LAKE, RUNWAY, AIRFIELD_PAD, WORLD, HM_NX, HM_NZ, QUARRY, HARLOW_LAKE } from './plan.js';
 import { FAC } from './styles.js';
-import { SHOPS, LOCAL, HOTELS, FIRMS } from '../data/brands.js';
+import { SHOPS, LOCAL, HOTELS, FIRMS, ROADSIDE } from '../data/brands.js';
+import { countyGenerators, cropOf } from './lots_county.js';
 
-export const SIGN_NAMES = [...SHOPS, ...LOCAL, ...HOTELS, ...FIRMS];
+export const SIGN_NAMES = [...SHOPS, ...LOCAL, ...HOTELS, ...FIRMS, ...ROADSIDE];
 const SIGN_SHOP0 = 0, SIGN_SHOPN = SHOPS.length + LOCAL.length;
 const SIGN_HOTEL0 = SIGN_SHOPN, SIGN_FIRM0 = SIGN_HOTEL0 + HOTELS.length;
 
@@ -19,13 +27,15 @@ const PAINTS = [0xc8ccd2, 0x1d1f24, 0xf2f2f0, 0x7a0e12, 0x16335f, 0x9aa3ad, 0x2c
 
 export function populate(plan, seed, opts = {}) {
     const rng = new Rng((seed * 9176 + 11) >>> 0);
-    const C = {
+    const C0 = {
         boxes: [], plain: [], gables: [], cyl: [], trees: [], props: [], parked: [], signs: [], pools: [],
         ground: [], cols: [], lights: [], tlights: [], landmarks: {}, spots: { garages: [], taxi: [], bikes: [], boats: [], planes: [], ramps: [], hospitals: [], police: [], gunshops: [] },
-        cranes: [], containers: [],
+        cranes: [], containers: [], pads: [], bulbs: [], platforms: [],
     };
+    // where the primitives below put things: the static content, or the chunk being built
+    let C = C0;
     const occ = new Uint8Array(HM_NX * HM_NZ);
-    C.occ = occ;
+    C0.occ = occ;
     const mark = (x0, z0, x1, z1, v = 1) => {
         const i0 = Math.max(0, Math.floor((Math.min(x0, x1) - WORLD.x0) / WORLD.cell)), i1 = Math.min(HM_NX - 1, Math.ceil((Math.max(x0, x1) - WORLD.x0) / WORLD.cell));
         const j0 = Math.max(0, Math.floor((Math.min(z0, z1) - WORLD.z0) / WORLD.cell)), j1 = Math.min(HM_NZ - 1, Math.ceil((Math.max(z0, z1) - WORLD.z0) / WORLD.cell));
@@ -42,9 +52,14 @@ export function populate(plan, seed, opts = {}) {
 
     // ------------------------------------------------------------ primitives
     // A facade box: centre x,z, size w (x) by d (z), from ground g up h metres.
+    // Every building has an id that is the same each time the map is built: the lot it
+    // stands on (a lattice cell; -1 for one-off structures) and its number on that lot.
+    let curLot = -1, lotN = 0, looseN = 0;
+    const setLot = (lot) => { curLot = lot; lotN = 0; };
+    const nextId = () => (curLot >= 0 ? curLot * 64 + Math.min(63, lotN++) : 0x4000000 + looseN++);
     const box = (x, z, w, d, g, h, style, flags = 0, opt = {}) => {
         const bury = opt.bury ?? 3;
-        const b = { x, z, w, d, y0: g - bury, h: h + bury, bury, style, flags, seed: rng.next(), tint: opt.tint ?? rng.float(0.82, 1.08) };
+        const b = { id: nextId(), lot: curLot, x, z, w, d, y0: g - bury, h: h + bury, bury, style, flags, seed: rng.next(), tint: opt.tint ?? rng.float(0.82, 1.08) };
         C.boxes.push(b);
         if (opt.collide !== false) C.cols.push({ t: 'box', x, z, hx: w / 2, hz: d / 2, y0: g - bury, y1: g + h });
         mark(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 2);
@@ -73,6 +88,12 @@ export function populate(plan, seed, opts = {}) {
     };
     const ground = (x0, z0, x1, z1, type) => C.ground.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), type });
     const sign = (x, y, z, rot, w, h, idx) => C.signs.push({ x, y, z, rot, w, h, idx });
+    // A flat piece of made ground (a drive, a car park, a forecourt): drawn with the roads,
+    // laid on the terrain. layer: 'walk' (concrete), 'asphalt', 'parking' (marked bays).
+    const pad = (x0, z0, x1, z1, layer, alongX = false) => {
+        C.pads.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), layer, alongX });
+        mark(x0, z0, x1, z1, 2);
+    };
     const shopSign = () => SIGN_SHOP0 + rng.int(0, SIGN_SHOPN - 1);
 
     // Flat-roof clutter: AC units, stair houses, water tanks, antennae.
@@ -123,24 +144,30 @@ export function populate(plan, seed, opts = {}) {
     };
 
     // ------------------------------------------------------------ the cells
+    // A cell is the land between four neighbouring lattice points; its rectangle is what
+    // lies inside all four sides, less the roads' own width. Cells are worked out when
+    // asked for: the land is built region by region, not all at once.
     const nx = GRID.nx, nz = GRID.nz;
-    const cellInfo = [];
-    for (let j = 0; j < nz - 1; j++) {
-        for (let i = 0; i < nx - 1; i++) {
-            const x0 = plan.gx(i), x1 = plan.gx(i + 1), z0 = plan.gz(j), z1 = plan.gz(j + 1);
-            const N = plan.edgeAt(i, j, true), S = plan.edgeAt(i, j + 1, true), W = plan.edgeAt(i, j, false), E = plan.edgeAt(i + 1, j, false);
-            const ins = (e) => (e ? ROAD_BY_ID[e.cls].width / 2 + ROAD_BY_ID[e.cls].walk : 0.6);
-            const r = { x0: x0 + ins(W), x1: x1 - ins(E), z0: z0 + ins(N), z1: z1 - ins(S), N, S, W, E, i, j };
-            r.w = r.x1 - r.x0; r.d = r.z1 - r.z0; r.cx = (r.x0 + r.x1) / 2; r.cz = (r.z0 + r.z1) / 2;
-            r.d0 = plan.district(r.cx, r.cz);
-            cellInfo.push(r);
-        }
-    }
+    const lx = plan.lx, lz = plan.lz;
+    const cellAt = (i, j) => {
+        if (i < 0 || j < 0 || i >= nx - 1 || j >= nz - 1) return null;
+        const a = j * nx + i;
+        const mx = (lx[a] + lx[a + 1] + lx[a + nx] + lx[a + nx + 1]) / 4, mz = (lz[a] + lz[a + 1] + lz[a + nx] + lz[a + nx + 1]) / 4;
+        const d0 = plan.district(mx, mz);
+        if (d0 === D.SEA) return null;
+        const N = plan.edgeAt(i, j, true), S = plan.edgeAt(i, j + 1, true), W = plan.edgeAt(i, j, false), E = plan.edgeAt(i + 1, j, false);
+        // (where the lattice sways, a road is a little wider across the cell than its width)
+        const skew = Math.abs(lx[a] - lx[a + nx]) + Math.abs(lz[a] - lz[a + 1]) > 0.01 ? 0.5 : 0;
+        const ins = (e) => (e ? ROAD_BY_ID[e.cls].width / 2 + ROAD_BY_ID[e.cls].walk + skew : 0.6);
+        const r = { x0: Math.max(lx[a], lx[a + nx]) + ins(W), x1: Math.min(lx[a + 1], lx[a + nx + 1]) - ins(E), z0: Math.max(lz[a], lz[a + 1]) + ins(N), z1: Math.min(lz[a + nx], lz[a + nx + 1]) - ins(S), N, S, W, E, i, j, lot: a };
+        r.w = r.x1 - r.x0; r.d = r.z1 - r.z0; r.cx = (r.x0 + r.x1) / 2; r.cz = (r.z0 + r.z1) / 2;
+        r.d0 = d0; r.kind = DISTRICTS[d0].kind;
+        return r;
+    };
     const cellLand = (r, m = 2) => {
-        for (const [x, z] of [[r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1], [r.cx, r.cz]]) {
-            if (H(x, z) < m) return false;
-            if (plan.shore(x, z) < 10) return false;
-        }
+        if (H(r.cx, r.cz) < m || plan.inland(r.cx, r.cz) < 10) return false;
+        if (H(r.x0, r.z0) < m || H(r.x1, r.z0) < m || H(r.x0, r.z1) < m || H(r.x1, r.z1) < m) return false;
+        if (plan.inland(r.x0, r.z0) < 10 || plan.inland(r.x1, r.z0) < 10 || plan.inland(r.x0, r.z1) < 10 || plan.inland(r.x1, r.z1) < 10) return false;
         return true;
     };
     const inPark = (x, z, pad = 0) => (x - PARK.x) ** 2 + (z - PARK.z) ** 2 < (PARK.r + pad) ** 2;
@@ -149,28 +176,37 @@ export function populate(plan, seed, opts = {}) {
     const roadFaces = (r) => { const f = []; if (r.N) f.push(0); if (r.E) f.push(1); if (r.S) f.push(2); if (r.W) f.push(3); return f; };
     const bigRoad = (e) => e && (e.cls === ROAD.AVENUE.id || e.cls === ROAD.STREET.id);
 
-    // Landmark cells chosen first.
-    const nearestCell = (x, z, pred) => {
+    // The cell nearest to a spot that will do (looked for in rings round the spot).
+    const nearestCell = (x, z, pred, rings = 30) => {
+        const ci = Math.round((x - GRID.x0) / GRID.pitch - 0.5), cj = Math.round((z - GRID.z0) / GRID.pitch - 0.5);
         let best = null, bd = 1e9;
-        for (const r of cellInfo) {
-            if (!pred(r)) continue;
-            const d = Math.hypot(r.cx - x, r.cz - z);
-            if (d < bd) { bd = d; best = r; }
+        for (let q = 0; q <= rings; q++) {
+            if (best && (q - 3) * GRID.pitch > bd) break;
+            for (let dj = -q; dj <= q; dj++) {
+                const step = Math.abs(dj) === q ? 1 : 2 * q;
+                for (let di = -q; di <= q; di += step || 1) {
+                    const c = cellAt(ci + di, cj + dj);
+                    if (!c) continue;
+                    const d = Math.hypot(c.cx - x, c.cz - z);
+                    if (d < bd && pred(c)) { bd = d; best = c; }
+                }
+            }
         }
         return best;
     };
+    // Landmark cells chosen first.
     const towerCell = nearestCell(DISTRICTS[0].seed[0], DISTRICTS[0].seed[1], (r) => r.d0 === D.DOWNTOWN && r.w > 28 && r.d > 28 && cellLand(r));
     const clockCell = nearestCell(DISTRICTS[3].seed[0], DISTRICTS[3].seed[1], (r) => r.d0 === D.OLD_QUARTER && r.w > 24 && r.d > 24 && cellLand(r));
-    const used = new Set();
+    const used = new Set();       // lots taken by a landmark
     if (towerCell) {
-        used.add(towerCell);
+        used.add(towerCell.lot);
         const g = maxH(towerCell.x0, towerCell.z0, towerCell.x1, towerCell.z1);
         C.landmarks.tower = { x: towerCell.cx, z: towerCell.cz, y: g, w: Math.min(towerCell.w, towerCell.d) - 4 };
         ground(towerCell.x0, towerCell.z0, towerCell.x1, towerCell.z1, 'plaza');
         mark(towerCell.x0, towerCell.z0, towerCell.x1, towerCell.z1, 2);
     }
     if (clockCell) {
-        used.add(clockCell);
+        used.add(clockCell.lot);
         const g = H(clockCell.cx, clockCell.cz);
         C.landmarks.clock = { x: clockCell.cx, z: clockCell.cz, y: g };
         ground(clockCell.x0, clockCell.z0, clockCell.x1, clockCell.z1, 'cobble');
@@ -183,32 +219,182 @@ export function populate(plan, seed, opts = {}) {
         }
     }
 
-    for (const r of cellInfo) {
-        if (used.has(r)) continue;
-        if (r.w < 8 || r.d < 8) continue;
-        if (inLake(r.cx, r.cz, 10) || inPad(r.cx, r.cz)) continue;
-        if (inPark(r.cx, r.cz, 15)) continue;
-        const land = cellLand(r);
-        const d = r.d0;
-        if (d === D.SEA) continue;
-        if (!land) {
-            coastCell(r, d);
-            continue;
-        }
-        switch (d) {
-            case D.DOWNTOWN: downtown(r); break;
-            case D.OLD_QUARTER: oldQuarter(r); break;
-            case D.BOARDWALK: boardwalk(r); break;
-            case D.HARBORSIDE: harborside(r); break;
-            case D.SUNSET_HILLS: sunset(r); break;
-            case D.RUSTBELT: rustbelt(r); break;
-            case D.AIRFIELD: airfieldCell(r); break;
-            case D.PINE_RIDGE: pineCell(r); break;
-        }
+    // One-off places of the counties and the newer districts, each on the cell nearest to
+    // where it belongs (found from the district seeds, like the tower and the clock).
+    const special = new Map();
+    const places = [];
+    const hasRoad = (r) => !!(r.N || r.S || r.E || r.W);
+    const place = (name, x, z, pred) => {
+        const c = nearestCell(x, z, (r) => pred(r) && r.w > 30 && r.d > 30 && hasRoad(r) && !used.has(r.lot) && !special.has(r.lot) && cellLand(r));
+        if (c) { special.set(c.lot, name); places.push({ name, x: c.cx, z: c.cz, district: c.d0, lot: c.lot }); }
+        return c;
+    };
+    for (const ds of DISTRICTS) {
+        const sx = ds.seed[0], sz = ds.seed[1], k = (r) => r.d0 === ds.id;
+        if (ds.kind === 'suburb') {
+            place('school', sx + 60, sz - 40, k);
+            place('park', sx - 150, sz + 120, k); place('park', sx + 420, sz - 300, k); place('park', sx - 380, sz - 420, k); place('park', sx + 700, sz + 600, k);
+        } else if (ds.kind === 'village') {
+            place('park', sx, sz, k); place('petrol', sx - 200, sz + 330, k); place('school', sx + 230, sz - 180, k);
+        } else if (ds.kind === 'town') {
+            place('elevator', sx + 140, sz + 380, k); place('church', sx - 150, sz - 60, k); place('petrol', sx + 60, sz - 380, k);
+            place('school', sx - 200, sz + 150, k); place('park', sx + 140, sz + 60, k);
+        } else if (ds.kind === 'golf') place('clubhouse', sx, sz, k);
+        else if (ds.kind === 'woods') place('sawmill', sx, sz, k);
+        else if (ds.kind === 'forest') place('ranger', sx, sz, k);
+        else if (ds.kind === 'quarry') place('works', QUARRY.x - QUARRY.r - 120, QUARRY.z + 60, k);
+        else if (ds.kind === 'blocks') place('watertower', sx, sz, k);
     }
+    place('lighthouse', DISTRICTS[D.NORTHSHORE].seed[0] - 1500, DISTRICTS[D.NORTHSHORE].seed[1] - 300, (r) => r.kind === 'suburb');
+    place('boathouse', HARLOW_LAKE.x - 60, HARLOW_LAKE.z + HARLOW_LAKE.r + 90, (r) => r.kind === 'farm');
+    // strip malls and petrol stations stand at corners where main roads cross
+    const majorRoad = (e) => e && (e.cls === ROAD.STREET.id || e.cls === ROAD.AVENUE.id || e.cls === ROAD.HIGHWAY.id || e.cls === ROAD.RURAL.id);
+    const cornerSpecial = (r) => {
+        if (r.kind !== 'suburb' && r.kind !== 'farm') return null;
+        if (!((majorRoad(r.N) || majorRoad(r.S)) && (majorRoad(r.W) || majorRoad(r.E)))) return null;
+        if (r.w < 30 || r.d < 30) return null;
+        const h = hash2(r.i, r.j, seed + 21);
+        if (r.kind === 'suburb') return h < 0.07 ? 'strip' : h < 0.1 ? 'petrol' : null;
+        return [r.N, r.S, r.W, r.E].some((e) => e && e.cls === ROAD.HIGHWAY.id) && h < 0.3 ? 'petrol' : null;
+    };
+    // Turning circles at the end of dead-end residential streets (drawn with the roads).
+    const isBulb = (n) => n.edges.length === 1 && plan.edges[n.edges[0]].cls === ROAD.RESID.id;
+    const bulbsIn = (i0, j0, i1, j1) => {
+        const out = [];
+        for (let j = Math.max(0, j0); j <= Math.min(nz - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(nx - 1, i1); i++) {
+            const ni = plan.gridNode[j * nx + i];
+            if (ni >= 0 && isBulb(plan.nodes[ni])) { const n = plan.nodes[ni]; out.push({ x: n.x, z: n.z, y: n.y, r: 9.5, node: n.id }); }
+        }
+        return out;
+    };
+    const G = {
+        plan, get C() { return C; }, rng, H, minH, maxH, box, plain, cyl, gable, tree, prop, ground, sign, pad, roofStuff, cornice, shopSigns, shopSign, roadFaces, mark, isOcc,
+        parkedCar: (x, z, rot, kind) => parkedCar(x, z, rot, kind), oldQuarter: (r, o) => oldQuarter(r, o),
+        signOf: (name) => Math.max(0, SIGN_NAMES.indexOf(name)), TREE, PROP, seed, special, bulbs: [],
+    };
+    const county = countyGenerators(G);
 
-    function downtown(r) {
-        const cen = clamp(1 - Math.hypot(r.cx - DISTRICTS[0].seed[0], r.cz - DISTRICTS[0].seed[1]) / 420, 0, 1);
+    const DT = { x: DISTRICTS[0].seed[0], z: DISTRICTS[0].seed[1], rad: 420, k: 1, tall: 1 };
+    const OQ = { floors: [2, 5], shop: 0.65, ground: 'cobble', unit: [6, 10] };
+    // What stands on one cell.
+    const buildCell = (r) => {
+        if (used.has(r.lot)) return;
+        if (r.w < 8 || r.d < 8) return;
+        if (inLake(r.cx, r.cz, 10) || inPad(r.cx, r.cz)) return;
+        if (inPark(r.cx, r.cz, 15)) return;
+        // a cell always draws the same random numbers, whatever was built before it
+        rng.next = mulberry32((Math.imul(r.i + 1, 73856093) ^ Math.imul(r.j + 1, 19349663) ^ Math.imul(seed + 7, 83492791)) >>> 0);
+        setLot(r.lot);
+        const ds = DISTRICTS[r.d0];
+        if (!cellLand(r)) { coastCell(r, ds.kind); return; }
+        if (!special.has(r.lot)) { const cs = cornerSpecial(r); if (cs) special.set(r.lot, cs); }
+        switch (ds.kind) {
+            case 'downtown': downtown(r); break;
+            case 'midtown': downtown(r, { x: ds.seed[0], z: ds.seed[1], rad: 1000, k: 0.5, tall: 0.45 }); break;
+            case 'old': oldQuarter(r); break;
+            case 'blocks': county.blocks(r, ds); break;
+            case 'beach': boardwalk(r); break;
+            case 'docks': harborside(r); break;
+            case 'villas': sunset(r); break;
+            case 'industry': case 'foundry': rustbelt(r); break;
+            case 'airfield': airfieldCell(r); break;
+            case 'ridge': pineCell(r); break;
+            case 'suburb': county.suburb(r, ds); break;
+            case 'village': county.village(r, ds); break;
+            case 'golf': county.golf(r, ds); break;
+            case 'town': county.town(r, ds); break;
+            case 'farm': county.farm(r, ds); break;
+            case 'forest': case 'woods': county.forest(r, ds); break;
+            case 'quarry': county.quarry(r, ds); break;
+        }
+    };
+
+    // ------------------------------------------------------------ chunks
+    // The land is built in chunks of 200 m square (a spatial hash on the world's x and z),
+    // each in two stages:
+    //   1  what stands on the cells whose middle lies in the chunk and along the streets
+    //      whose middle does (a few cells at a time, so no frame waits for a whole chunk)
+    //   2  the trees of its open land, which need to know what the chunks round it built
+    // A chunk's content has the same lists as the static content (C0), for that piece of
+    // land only. world/stream.js asks for chunks as the player moves and drops them again.
+    const CHUNK = 200;
+    const newChunk = (ci, cj) => ({
+        ci, cj, key: (cj + 512) * 1024 + ci + 512, k: 0, stage: 0,
+        x0: ci * CHUNK, z0: cj * CHUNK, size: CHUNK, cx: (ci + 0.5) * CHUNK, cz: (cj + 0.5) * CHUNK, rad: CHUNK * 0.71 + 34,
+        boxes: [], plain: [], gables: [], cyl: [], trees: [], props: [], parked: [], signs: [], pools: [], ground: [], cols: [], lights: [], tlights: [], containers: [], pads: [], bulbs: [],
+        landmarks: C0.landmarks, spots: C0.spots, cranes: C0.cranes, platforms: C0.platforms, occ,
+    });
+    // Is there anything to build in a chunk (land)?
+    const chunkHasLand = (ci, cj) => {
+        for (let b = 0; b <= 2; b++) for (let a = 0; a <= 2; a++) if (plan.district((ci + a / 2) * CHUNK, (cj + b / 2) * CHUNK) !== D.SEA) return true;
+        return false;
+    };
+    // What of the lattice belongs to a chunk: cells, streets and junctions by where their middle is.
+    const survey = (ch) => {
+        const P = GRID.pitch, m = 80;
+        const i0 = Math.max(0, Math.floor((ch.x0 - m - GRID.x0) / P)), i1 = Math.min(nx - 1, Math.ceil((ch.x0 + CHUNK + m - GRID.x0) / P));
+        const j0 = Math.max(0, Math.floor((ch.z0 - m - GRID.z0) / P)), j1 = Math.min(nz - 1, Math.ceil((ch.z0 + CHUNK + m - GRID.z0) / P));
+        const inside = (x, z) => x >= ch.x0 && x < ch.x0 + CHUNK && z >= ch.z0 && z < ch.z0 + CHUNK;
+        ch.cells = []; ch.edges = []; ch.nodes = []; ch.nearBulbs = [];
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+            const a = j * nx + i;
+            if (i < nx - 1 && j < nz - 1 && inside((lx[a] + lx[a + 1] + lx[a + nx] + lx[a + nx + 1]) / 4, (lz[a] + lz[a + 1] + lz[a + nx] + lz[a + nx + 1]) / 4)) { const r = cellAt(i, j); if (r) ch.cells.push(r); }
+            for (let w = 0; w < 2; w++) {
+                const e = plan.edgeAt(i, j, w === 0);
+                if (e && inside((plan.nodes[e.a].x + plan.nodes[e.b].x) / 2, (plan.nodes[e.a].z + plan.nodes[e.b].z) / 2)) ch.edges.push(e);
+            }
+            const ni = plan.gridNode[a];
+            if (ni >= 0) {
+                const n = plan.nodes[ni];
+                if (isBulb(n)) { const bl = { x: n.x, z: n.z, y: n.y, r: 9.5, node: n.id }; ch.nearBulbs.push(bl); if (inside(n.x, n.z)) { ch.bulbs.push(bl); mark(n.x - 9.5, n.z - 9.5, n.x + 9.5, n.z + 9.5, 1); } }
+                if (inside(n.x, n.z)) ch.nodes.push(n);
+            }
+        }
+    };
+    // One piece of stage 1; true when the stage is done.
+    const stepChunk = (ch) => {
+        C = ch;
+        if (!ch.cells) survey(ch);
+        G.bulbs = ch.nearBulbs;
+        if (ch.k < ch.cells.length) {
+            const end = Math.min(ch.cells.length, ch.k + 6);
+            for (; ch.k < end; ch.k++) buildCell(ch.cells[ch.k]);
+        } else {
+            for (const e of ch.edges) street(e);
+            for (const n of ch.nodes) { if (n.signal) signals(n); if (n.edges.length === 1) barriers(n); }
+            ch.stage = 1;
+        }
+        setLot(-1);
+        C = C0;
+        return ch.stage >= 1;
+    };
+    // The surface of a cell's lot, for the maps of the ground that are painted once for
+    // the whole land (the lots themselves are only known where a region has been built).
+    const cellGround = (i, j) => {
+        const r = cellAt(i, j);
+        if (!r || r.w < 8 || r.d < 8 || H(r.cx, r.cz) < 2.2) return null;
+        let type = null;
+        switch (r.kind) {
+            case 'downtown': case 'midtown': case 'blocks': case 'beach': type = 'plaza'; break;
+            case 'old': type = 'cobble'; break;
+            case 'docks': type = 'concrete'; break;
+            case 'industry': case 'foundry': type = hash2(i, j, seed + 31) < 0.35 ? 'dirt' : 'concrete'; break;
+            case 'airfield': type = 'desert'; break;
+            case 'ridge': case 'forest': case 'woods': type = 'forest'; break;
+            case 'villas': type = 'grass'; break;
+            case 'suburb': case 'village': case 'town': type = 'lawn'; break;
+            case 'golf': type = 'fairway'; break;
+            case 'farm': type = cropOf(i, j, seed); break;
+            case 'quarry': type = Math.hypot(r.cx - QUARRY.x, r.cz - QUARRY.z) < QUARRY.r + 90 ? 'gravel' : 'forest'; break;
+        }
+        if (!type) return null;
+        r.type = type;
+        if (r.kind === 'farm' || r.kind === 'golf' || type === 'forest') { r.x0 -= r.W ? 0 : 0.6; r.x1 += r.E ? 0 : 0.6; r.z0 -= r.N ? 0 : 0.6; r.z1 += r.S ? 0 : 0.6; }
+        return r;
+    };
+
+    function downtown(r, o = DT) {
+        const cen = clamp(1 - Math.hypot(r.cx - o.x, r.cz - o.z) / o.rad, 0, 1) * o.k;
         const roll = rng.next();
         const g = minH(r.x0, r.z0, r.x1, r.z1);
         ground(r.x0, r.z0, r.x1, r.z1, 'plaza');
@@ -246,7 +432,7 @@ export function populate(plan, seed, opts = {}) {
             const x = (p.x0 + p.x1) / 2, z = (p.z0 + p.z1) / 2;
             const style = rng.pick(styles);
             let hgt = lerp(22, 70, cen) * rng.float(0.55, 1.45);
-            if (rng.chance(0.18 * cen + 0.03)) hgt += rng.float(50, 110);
+            if (rng.chance(0.18 * cen + 0.03)) hgt += rng.float(50, 110) * o.tall;
             if (split) hgt *= 0.75;
             hgt = Math.max(14, hgt);
             const podium = rng.chance(0.55) && hgt > 40;
@@ -255,13 +441,14 @@ export function populate(plan, seed, opts = {}) {
                 const ph = rng.pick([9.2, 13.8]);
                 const pb = box(x, z, w, dd, gg, ph, rng.pick([FAC.CONCRETE, FAC.OFFICE, FAC.STUCCO]), 1);
                 shopSigns(pb, gg, roadFaces(r));
-                const ins = rng.float(2.5, 6);
+                // (a tower never comes out thinner than five metres)
+                const ins = Math.max(0.5, Math.min(rng.float(2.5, 6), (Math.min(w, dd) - 5) / 2));
                 const tw = w - ins * 2, td = dd - ins * 2;
                 const tb = box(x, z, tw, td, gg + ph, hgt - ph, style, 0, { bury: 0.5, collide: false });
                 C.cols.push({ t: 'box', x, z, hx: tw / 2, hz: td / 2, y0: gg + ph, y1: gg + hgt });
                 let top = gg + hgt;
-                if (hgt > 80 && rng.chance(0.6)) {
-                    const s2 = rng.float(3, 6), th = rng.float(12, 30);
+                if (hgt > 80 && rng.chance(0.6) && Math.min(tw, td) > 11) {
+                    const s2 = Math.min(rng.float(3, 6), (Math.min(tw, td) - 5) / 2), th = rng.float(12, 30);
                     box(x, z, tw - s2 * 2, td - s2 * 2, top, th, style, 0, { bury: 0.5, collide: false });
                     top += th;
                     roofStuff(x, z, tw - s2 * 2, td - s2 * 2, top, true);
@@ -275,8 +462,8 @@ export function populate(plan, seed, opts = {}) {
                 shopSigns(b, gg, roadFaces(r));
                 cornice(x, z, w, dd, gg + hgt, style === FAC.OFFICE ? 0xb8b2a6 : 0x7f868f);
                 let top = gg + hgt;
-                if (hgt > 60 && rng.chance(0.5)) {
-                    const s2 = rng.float(3, 7), th = rng.float(10, 24);
+                if (hgt > 60 && rng.chance(0.5) && Math.min(w, dd) > 11) {
+                    const s2 = Math.min(rng.float(3, 7), (Math.min(w, dd) - 5) / 2), th = rng.float(10, 24);
                     box(x, z, w - s2 * 2, dd - s2 * 2, top, th, style, 0, { bury: 0.5, collide: false });
                     top += th;
                     roofStuff(x, z, w - s2 * 2, dd - s2 * 2, top, true);
@@ -285,15 +472,16 @@ export function populate(plan, seed, opts = {}) {
         }
     }
 
-    function oldQuarter(r) {
+    // o: storeys, how many ground floors on busy streets are shops, the paving.
+    function oldQuarter(r, o = OQ) {
         const g0 = minH(r.x0, r.z0, r.x1, r.z1);
-        ground(r.x0, r.z0, r.x1, r.z1, 'cobble');
+        ground(r.x0, r.z0, r.x1, r.z1, o.ground);
         const dep = Math.min(rng.float(9, 12), Math.min(r.w, r.d) / 2 - 1);
         const units = [];
         const row = (ax0, ax1, fixed0, fixed1, alongX, face, roadE) => {
             let a = ax0;
             while (a < ax1 - 3) {
-                let wU = rng.float(6, 10);
+                let wU = rng.float(o.unit[0], o.unit[1]);
                 if (ax1 - (a + wU) < 5) wU = ax1 - a;
                 units.push({ alongX, a0: a, a1: a + wU, f0: fixed0, f1: fixed1, face, roadE });
                 a += wU;
@@ -319,10 +507,10 @@ export function populate(plan, seed, opts = {}) {
             if (w < 3 || dd < 3) continue;
             const x = (x0 + x1) / 2, z = (z0 + z1) / 2;
             const style = rng.pick([FAC.BRICK_RED, FAC.BRICK_RED, FAC.BRICK_BROWN, FAC.STUCCO, FAC.BRICK_BROWN]);
-            const floors = rng.int(2, 5);
+            const floors = rng.int(o.floors[0], o.floors[1]);
             const hgt = floors * 3.4 + (rng.chance(0.5) ? 0.6 : 0);
             const g = minH(x0, z0, x1, z1);
-            const shop = bigRoad(u.roadE) && rng.chance(0.65);
+            const shop = bigRoad(u.roadE) && rng.chance(o.shop);
             const b = box(x, z, w, dd, g, hgt, style, shop ? 1 : 0, { tint: rng.float(0.78, 1.1) });
             if (shop) shopSigns(b, g, [u.face]);
             if (rng.chance(0.45)) {
@@ -337,7 +525,7 @@ export function populate(plan, seed, opts = {}) {
     }
 
     function boardwalk(r) {
-        const shoreD = plan.shore(r.cx, r.cz);
+        const shoreD = plan.inland(r.cx, r.cz);
         const g = minH(r.x0, r.z0, r.x1, r.z1);
         ground(r.x0, r.z0, r.x1, r.z1, 'plaza');
         if (shoreD < 170 && rng.chance(0.75)) {
@@ -573,9 +761,9 @@ export function populate(plan, seed, opts = {}) {
         }
     }
 
-    function coastCell(r, d) {
+    function coastCell(r, kind) {
         const g = Math.max(1.0, H(r.cx, r.cz));
-        if (d === D.BOARDWALK || d === D.DOWNTOWN || d === D.OLD_QUARTER) {
+        if (kind === 'beach' || kind === 'downtown' || kind === 'old') {
             // Beach: umbrellas, palms, a lifeguard tower.
             for (let k = 0; k < 7; k++) {
                 const x = rng.float(r.x0, r.x1), z = rng.float(r.z0, r.z1);
@@ -590,15 +778,17 @@ export function populate(plan, seed, opts = {}) {
                 const x = rng.float(r.x0, r.x1), z = rng.float(r.z0, r.z1);
                 if (H(x, z) > 1.5) tree(x, z, TREE.PALM, rng.float(0.9, 1.25));
             }
-        } else if (d === D.HARBORSIDE || d === D.RUSTBELT) {
+        } else if (kind === 'docks' || kind === 'industry') {
             if (H(r.cx, r.cz) > 1.5) {
                 ground(r.x0, r.z0, r.x1, r.z1, 'concrete');
                 if (rng.chance(0.6)) containerYard(r.x0 + 2, r.z0 + 2, r.x1 - 2, r.z1 - 2, H(r.cx, r.cz));
             }
-        } else if (d === D.SUNSET_HILLS || d === D.PINE_RIDGE) {
-            for (let k = 0; k < 3; k++) {
+        } else if (kind !== 'airfield' && kind !== 'foundry' && kind !== 'midtown' && kind !== 'blocks') {
+            // a wooded or a grassy shore
+            const woods = kind === 'ridge' || kind === 'forest' || kind === 'woods';
+            for (let k = 0; k < (woods ? 3 : kind === 'villas' ? 3 : 1); k++) {
                 const x = rng.float(r.x0, r.x1), z = rng.float(r.z0, r.z1);
-                if (H(x, z) > 2) tree(x, z, d === D.PINE_RIDGE ? TREE.PINE : TREE.CYPRESS, rng.float(0.8, 1.2));
+                if (H(x, z) > 2) tree(x, z, woods ? TREE.PINE : kind === 'villas' ? TREE.CYPRESS : TREE.BROAD, rng.float(0.8, 1.2));
             }
         }
         void g;
@@ -611,8 +801,22 @@ export function populate(plan, seed, opts = {}) {
     }
 
     // ------------------------------------------------------------ the streets
-    const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-    for (const e of plan.edges) {
+    // What lines a street, by the kind of district it runs through: lamps every so many
+    // metres (0: none, but avenues are always lit), street trees, how much furniture
+    // stands on the pavement, how full the parking lanes are.
+    const STREETS = {
+        downtown: { lamp: 30, tree: 13, furn: 1, park: 0.5, palmAve: true }, midtown: { lamp: 30, tree: 13, furn: 0.8, park: 0.32, palmAve: true },
+        beach: { lamp: 30, tree: 12, palm: true, furn: 1, park: 0.45 }, old: { lamp: 30, tree: 0, furn: 1, park: 0.55 },
+        blocks: { lamp: 30, tree: 16, furn: 0.8, park: 0.36, palmAve: true }, villas: { lamp: 30, tree: 14, furn: 1, park: 0.22, noMail: true, palmAve: true },
+        docks: { lamp: 30, tree: 0, furn: 1, park: 0.3, vans: true }, industry: { lamp: 30, tree: 0, furn: 1, park: 0.3, vans: true },
+        foundry: { lamp: 30, tree: 0, furn: 0.7, park: 0.2, vans: true }, airfield: { lamp: 0, tree: 0, furn: 0, park: 0.15 },
+        ridge: { lamp: 0, tree: 0, furn: 0, park: 0.05, posts: 0.3 },
+        suburb: { lamp: 45, tree: 0, furn: 0.12, park: 0.1, oneSide: true, noMail: true }, village: { lamp: 30, tree: 15, furn: 0.8, park: 0.4 },
+        town: { lamp: 36, tree: 0, furn: 0.5, park: 0.3 }, golf: { lamp: 0, tree: 0, furn: 0, park: 0 },
+        farm: { lamp: 0, tree: 0, furn: 0, park: 0, posts: 0.1 }, forest: { lamp: 0, tree: 0, furn: 0, park: 0, posts: 0.25 },
+        woods: { lamp: 0, tree: 0, furn: 0, park: 0, posts: 0.25 }, quarry: { lamp: 0, tree: 0, furn: 0, park: 0 },
+    };
+    function street(e) {
         const A = plan.nodes[e.a], B = plan.nodes[e.b];
         const cls = ROAD_BY_ID[e.cls];
         const dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len;
@@ -620,60 +824,69 @@ export function populate(plan, seed, opts = {}) {
         const startPad = (A.junction ? (e.ew ? A.hx : A.hz) : 0) + 2.5;
         const endPad = (B.junction ? (e.ew ? B.hx : B.hz) : 0) + 2.5;
         const usable = e.len - startPad - endPad;
-        const dist = e.district;
-        mark(A.x - (e.ew ? 0 : cls.width / 2 + cls.walk), A.z - (e.ew ? cls.width / 2 + cls.walk : 0), B.x + (e.ew ? 0 : cls.width / 2 + cls.walk), B.z + (e.ew ? cls.width / 2 + cls.walk : 0), 1);
-        if (usable < 4) continue;
+        const ds = DISTRICTS[e.district], S = STREETS[ds.kind];
+        const hwm = cls.width / 2 + cls.walk;
+        mark(Math.min(A.x, B.x) - (e.ew ? 0 : hwm), Math.min(A.z, B.z) - (e.ew ? hwm : 0), Math.max(A.x, B.x) + (e.ew ? 0 : hwm), Math.max(A.z, B.z) + (e.ew ? hwm : 0), 1);
+        if (usable < 4) return;
+        // an edge always draws the same random numbers
+        rng.next = mulberry32((Math.imul(A.gi + 1, 2654435761) ^ Math.imul(A.gj + 1, 40503) ^ Math.imul(seed + (e.ew ? 11 : 13), 83492791)) >>> 0);
         const at = (s, off) => [A.x + dx * s + rx * off, A.z + dz * s + rz * off];
-        const urban = dist !== D.PINE_RIDGE && dist !== D.AIRFIELD;
+        const paved = e.cls !== ROAD.DIRT.id, highway = e.cls === ROAD.HIGHWAY.id;
+        const lampStep = !paved ? 0 : highway ? (S.lamp ? 45 : 0) : S.lamp ? (cls === ROAD.LANE ? 22 : S.lamp) : cls === ROAD.AVENUE ? 30 : 0;
         for (const side of [-1, 1]) {
             const off = side * (cls.width / 2);
             const faceRoad = side > 0 ? Math.atan2(-rx, -rz) : Math.atan2(rx, rz);    // yaw that faces the road from this side
             // Lamps.
-            if (urban || cls === ROAD.AVENUE) {
-                const step = cls === ROAD.LANE ? 22 : 30;
-                for (let s = startPad + (side > 0 ? 4 : 4 + step / 2); s < e.len - endPad; s += step) {
+            if (lampStep && !(S.oneSide && side < 0)) {
+                for (let s = startPad + (side > 0 ? 4 : 4 + lampStep / 2); s < e.len - endPad; s += lampStep) {
                     const [x, z] = at(s, off + side * 0.55);
                     const p = prop(PROP.LAMP, x, z, faceRoad);
-                    const [lx, lz] = at(s, off - side * 1.6);
-                    C.lights.push({ x: lx, y: p.y + 7.6, z: lz, kind: 'lamp', gy: H(lx, lz) });
+                    const [lx2, lz2] = at(s, off - side * 1.6);
+                    C.lights.push({ x: lx2, y: p.y + 7.6, z: lz2, kind: 'lamp', gy: H(lx2, lz2) });
                 }
-            } else if (dist === D.PINE_RIDGE && rng.chance(0.3)) {
+            } else if (S.posts && paved && rng.chance(S.posts)) {
                 // Wooden posts with reflectors (as bollards).
                 for (let s = startPad; s < e.len - endPad; s += 15) { const [x, z] = at(s, off + side * 0.7); prop(PROP.BOLLARD, x, z, 0); }
             }
             // Street trees.
-            const treeStep = { [D.DOWNTOWN]: 13, [D.BOARDWALK]: 12, [D.OLD_QUARTER]: 0, [D.SUNSET_HILLS]: 14, [D.HARBORSIDE]: 0, [D.RUSTBELT]: 0, [D.AIRFIELD]: 0, [D.PINE_RIDGE]: 0 }[dist];
-            if (treeStep && cls.walk >= 3) {
-                for (let s = startPad + 8; s < e.len - endPad - 3; s += treeStep) {
+            if (S.tree && cls.walk >= 3) {
+                for (let s = startPad + 8; s < e.len - endPad - 3; s += S.tree) {
                     if (rng.chance(0.2)) continue;
                     const [x, z] = at(s, off + side * 1.1);
-                    tree(x, z, dist === D.BOARDWALK ? TREE.PALM : TREE.BROAD, dist === D.BOARDWALK ? rng.float(0.9, 1.2) : rng.float(0.65, 0.9));
+                    const palm = S.palm || (S.palmAve && cls === ROAD.AVENUE);
+                    tree(x, z, palm ? TREE.PALM : TREE.BROAD, palm ? rng.float(0.9, 1.2) : rng.float(0.65, 0.9));
                 }
             }
-            if (urban && cls.walk >= 2) {
-                if (rng.chance(0.5)) { const [x, z] = at(startPad + rng.float(2, usable - 2), off + side * 0.45); prop(PROP.HYDRANT, x, z, faceRoad); }
-                if (rng.chance(0.55)) { const [x, z] = at(startPad + 1.5, off + side * 0.6); prop(PROP.BIN, x, z, faceRoad); }
-                if (rng.chance(0.35)) { const [x, z] = at(startPad + rng.float(3, Math.max(3.5, usable - 3)), off + side * (cls.walk - 0.7)); prop(PROP.BENCH, x, z, faceRoad); }
-                if (dist !== D.SUNSET_HILLS && rng.chance(0.18)) { const [x, z] = at(e.len - endPad - 1.5, off + side * 0.7); prop(PROP.MAILBOX, x, z, faceRoad); }
-                if (cls === ROAD.AVENUE && rng.chance(0.3)) { const [x, z] = at(startPad + usable * 0.5, off + side * 1.6); prop(PROP.BUSSTOP, x, z, faceRoad); }
-                if (rng.chance(0.06)) { const [x, z] = at(startPad + usable * 0.3, off + side * (cls.walk - 0.6)); prop(PROP.PHONE, x, z, faceRoad); }
+            if (S.furn && cls.walk >= 1.5) {
+                const k = S.furn;
+                if (rng.chance(0.5 * k)) { const [x, z] = at(startPad + rng.float(2, usable - 2), off + side * 0.45); prop(PROP.HYDRANT, x, z, faceRoad); }
+                if (rng.chance(0.55 * k)) { const [x, z] = at(startPad + 1.5, off + side * 0.6); prop(PROP.BIN, x, z, faceRoad); }
+                if (rng.chance(0.35 * k) && cls.walk >= 2) { const [x, z] = at(startPad + rng.float(3, Math.max(3.5, usable - 3)), off + side * (cls.walk - 0.7)); prop(PROP.BENCH, x, z, faceRoad); }
+                if (!S.noMail && rng.chance(0.18 * k)) { const [x, z] = at(e.len - endPad - 1.5, off + side * 0.7); prop(PROP.MAILBOX, x, z, faceRoad); }
+                if (cls === ROAD.AVENUE && rng.chance(0.3 * k)) { const [x, z] = at(startPad + usable * 0.5, off + side * 1.6); prop(PROP.BUSSTOP, x, z, faceRoad); }
+                if (rng.chance(0.06 * k) && cls.walk >= 2) { const [x, z] = at(startPad + usable * 0.3, off + side * (cls.walk - 0.6)); prop(PROP.PHONE, x, z, faceRoad); }
             }
             // Parked cars in the parking lanes.
-            if (cls.park > 0) {
-                const pr = { [D.DOWNTOWN]: 0.5, [D.BOARDWALK]: 0.45, [D.OLD_QUARTER]: 0.55, [D.SUNSET_HILLS]: 0.22, [D.HARBORSIDE]: 0.3, [D.RUSTBELT]: 0.3, [D.AIRFIELD]: 0.15, [D.PINE_RIDGE]: 0.05 }[dist];
+            if (cls.park > 0 && S.park > 0) {
                 for (let s = startPad + 9; s < e.len - endPad - 7; s += 6.4) {
-                    if (!rng.chance(pr)) continue;
+                    if (!rng.chance(S.park)) continue;
                     const [x, z] = at(s, side * (cls.width / 2 - cls.park / 2 - 0.05));
                     const yaw = side > 0 ? Math.atan2(dx, dz) : Math.atan2(-dx, -dz);
-                    parkedCar(x, z, yaw, dist === D.RUSTBELT || dist === D.HARBORSIDE ? rng.pick(['van', 'pickup', 'saloon', 'suv']) : undefined);
+                    parkedCar(x, z, yaw, S.vans ? rng.pick(['van', 'pickup', 'saloon', 'suv']) : undefined);
                 }
             }
+            // A causeway over the river has a low wall on either side.
+            if (plan.inland((A.x + B.x) / 2, (A.z + B.z) / 2) < 14 && cls.walk === 0) {
+                const [x, z] = at(e.len / 2, side * (cls.width / 2 + 0.6));
+                plain(x, plan.edgeHeight(e, 0.5) - 0.4, z, e.len + 0.4, 1.3, 0.35, 0xb9b5aa, { rot: Math.atan2(-dz, dx), collide: true });
+            }
         }
-        // Billboards along avenues in the busy districts.
-        if (cls === ROAD.AVENUE && urban && rng.chance(0.18)) {
+        // Billboards along avenues in the busy districts, and now and then beside a highway.
+        const urban = S.furn >= 0.5;
+        if ((cls === ROAD.AVENUE && urban && rng.chance(0.18)) || (highway && !S.lamp && rng.chance(0.035))) {
             const side = rng.sign();
-            const [x, z] = at(startPad + usable / 2, side * (cls.width / 2 + cls.walk + 2.5));
-            if (!isOcc(x, z) || isOcc(x, z) === 1) {
+            const [x, z] = at(startPad + usable / 2, side * (cls.width / 2 + cls.walk + (highway ? 5 : 2.5)));
+            if ((!isOcc(x, z) || isOcc(x, z) === 1) && H(x, z) > 1.5) {
                 const faceRoad = side > 0 ? Math.atan2(-rx, -rz) : Math.atan2(rx, rz);
                 const g = H(x, z);
                 prop(PROP.BILLBOARD, x, z, faceRoad);
@@ -682,13 +895,13 @@ export function populate(plan, seed, opts = {}) {
             }
         }
     }
-    // Traffic lights at signalled junctions: a post on the near right corner of every arm.
-    for (const n of plan.nodes) {
-        if (!n.signal) continue;
+    // Traffic lights at a signalled junction: a post on the near right corner of every arm.
+    function signals(n) {
         for (let k = 0; k < 4; k++) {
             const ei = n.arms[k]; if (ei < 0) continue;
             const e = plan.edges[ei], cls = ROAD_BY_ID[e.cls];
-            const [ax, az] = DIRS[k];
+            const o = plan.nodes[e.a === n.id ? e.b : e.a];
+            const ax = (o.x - n.x) / e.len, az = (o.z - n.z) / e.len;     // out along this arm
             const mx = -ax, mz = -az;               // travel direction of cars arriving on this arm
             const rx = -mz, rz = mx;                 // their right
             const along = (k % 2 === 0 ? n.hz : n.hx) + 1.0;
@@ -703,14 +916,13 @@ export function populate(plan, seed, opts = {}) {
     // ------------------------------------------------------------ dead ends at the water
     // A street that stops at the beach or the quay gets a row of barriers across its end
     // (they give way to a car, but nobody drives into the sea without noticing).
-    for (const n of plan.nodes) {
-        if (n.edges.length !== 1) continue;
+    function barriers(n) {
         const e = plan.edges[n.edges[0]], cls = ROAD_BY_ID[e.cls];
         const o = plan.nodes[e.a === n.id ? e.b : e.a];
         const dx = (n.x - o.x) / e.len, dz = (n.z - o.z) / e.len;     // outwards
         let sea = false;
         for (let k = 10; k <= 70 && !sea; k += 10) if (H(n.x + dx * k, n.z + dz * k) < 0.3) sea = true;
-        if (!sea) continue;
+        if (!sea) return;
         const rx = -dz, rz = dx;
         const rot = Math.atan2(-rz, rx);    // the barrier's long side across the road
         const half = cls.width / 2 - 1.0;
@@ -841,33 +1053,52 @@ export function populate(plan, seed, opts = {}) {
     }
 
     // ------------------------------------------------------------ trees in open land
-    {
+    // Stage 2 of a chunk: the trees between what was built (in it and round it).
+    const plantChunk = (ch) => {
+        C = ch;
+        const gx0 = WORLD.x0 + 40, gz0 = WORLD.z0 + 40;
         const step = 9;
-        const dens = { [D.DOWNTOWN]: 0.02, [D.HARBORSIDE]: 0.01, [D.BOARDWALK]: 0.05, [D.OLD_QUARTER]: 0.03, [D.SUNSET_HILLS]: 0.3, [D.RUSTBELT]: 0.04, [D.AIRFIELD]: 0.015, [D.PINE_RIDGE]: 0.62 };
+        // how thickly trees stand in a district of each kind
+        const dens = {
+            downtown: 0.02, docks: 0.01, beach: 0.05, old: 0.03, villas: 0.3, industry: 0.04, airfield: 0.015, ridge: 0.62, midtown: 0.02, blocks: 0.03, foundry: 0.03,
+            suburb: 0.03, village: 0.03, golf: 0.035, town: 0.05, farm: 0.006, forest: 0.5, woods: 0.4, quarry: 0.1,
+        };
         const treeScale = opts.treeDensity ?? 1;
-        for (let z = WORLD.z0 + 40; z < WORLD.z1 - 40; z += step) {
-            for (let x = WORLD.x0 + 40; x < WORLD.x1 - 40; x += step) {
+        const a0 = Math.ceil((ch.x0 - gx0) / step), a1 = Math.ceil((ch.x0 + ch.size - gx0) / step);
+        const b0 = Math.ceil((ch.z0 - gz0) / step), b1 = Math.ceil((ch.z0 + ch.size - gz0) / step);
+        for (let b = b0; b < b1; b++) {
+            const z = gz0 + b * step;
+            for (let a = a0; a < a1; a++) {
+                const x = gx0 + a * step;
+                const d = plan.district(x, z);
+                if (d === D.SEA) continue;
                 const jx = x + (hash2(Math.round(x), Math.round(z), seed + 3) - 0.5) * step * 0.9;
                 const jz = z + (hash2(Math.round(x), Math.round(z), seed + 4) - 0.5) * step * 0.9;
-                const d = plan.district(jx, jz);
-                if (d === D.SEA) continue;
+                const kind = DISTRICTS[d].kind;
+                if (hash2(Math.round(jx * 3), Math.round(jz * 3), seed + 5) > dens[kind] * 1.6 * treeScale) continue;
                 const h = H(jx, jz);
                 if (h < 2.2 || h > 205) continue;
                 if (isOcc(jx, jz)) continue;
                 if (inLake(jx, jz, 6) || inPad(jx, jz) || inPark(jx, jz, 4)) continue;
                 const n = 0.5 + 0.5 * fbm2(jx / 120, jz / 120, 3, seed + 99);
-                let p = dens[d] * (0.4 + 1.2 * n) * treeScale;
-                if (d === D.PINE_RIDGE && h > 160) p *= 0.4;
+                let p = dens[kind] * (0.4 + 1.2 * n) * treeScale;
+                if (kind === 'ridge' && h > 160) p *= 0.4;
                 if (hash2(Math.round(jx * 3), Math.round(jz * 3), seed + 5) > p) continue;
+                const woods = kind === 'ridge' || kind === 'forest' || kind === 'woods';
                 let type = TREE.BROAD;
-                if (d === D.PINE_RIDGE) type = h > 40 || hash2(Math.round(jx), Math.round(jz), 7) < 0.7 ? TREE.PINE : TREE.BROAD;
-                else if (d === D.SUNSET_HILLS) type = hash2(Math.round(jx), Math.round(jz), 8) < 0.3 ? TREE.CYPRESS : hash2(Math.round(jx), Math.round(jz), 9) < 0.35 ? TREE.PINE : TREE.BROAD;
-                else if (d === D.AIRFIELD) type = TREE.CACTUS;
-                else if (d === D.BOARDWALK) type = TREE.PALM;
-                tree(jx, jz, type, 0.75 + 0.6 * hash2(Math.round(jx), Math.round(jz), 10), d !== D.PINE_RIDGE || hash2(Math.round(jx), Math.round(jz), 12) < 0.5);
+                if (kind === 'ridge') type = h > 40 || hash2(Math.round(jx), Math.round(jz), 7) < 0.7 ? TREE.PINE : TREE.BROAD;
+                else if (kind === 'forest') type = h > 60 || hash2(Math.round(jx), Math.round(jz), 7) < 0.72 ? TREE.PINE : TREE.BROAD;
+                else if (kind === 'woods' || kind === 'quarry') type = hash2(Math.round(jx), Math.round(jz), 7) < 0.4 ? TREE.PINE : TREE.BROAD;
+                else if (kind === 'villas') type = hash2(Math.round(jx), Math.round(jz), 8) < 0.3 ? TREE.CYPRESS : hash2(Math.round(jx), Math.round(jz), 9) < 0.35 ? TREE.PINE : TREE.BROAD;
+                else if (kind === 'airfield') type = TREE.CACTUS;
+                else if (kind === 'beach') type = TREE.PALM;
+                else if (kind === 'suburb' || kind === 'golf' || kind === 'town') type = hash2(Math.round(jx), Math.round(jz), 8) < 0.15 ? TREE.PINE : TREE.BROAD;
+                tree(jx, jz, type, 0.75 + 0.6 * hash2(Math.round(jx), Math.round(jz), 10), !woods || hash2(Math.round(jx), Math.round(jz), 12) < (kind === 'ridge' ? 0.5 : 0.35));
             }
         }
-    }
+        C = C0;
+        ch.stage = 2;
+    };
 
     // ------------------------------------------------------------ places for things to do
     {
@@ -899,6 +1130,17 @@ export function populate(plan, seed, opts = {}) {
         add(C.spots.gunshops, DISTRICTS[0].seed[0] + 60, DISTRICTS[0].seed[1] - 120, { name: 'Harbor Arms' });
         add(C.spots.gunshops, DISTRICTS[1].seed[0] - 40, DISTRICTS[1].seed[1] - 60, { name: 'Harbor Arms Dockside' });
         add(C.spots.gunshops, DISTRICTS[3].seed[0] + 90, DISTRICTS[3].seed[1] + 70, { name: 'Harbor Arms Old Quarter' });
+        // the counties have their own
+        const BW = DISTRICTS[D.BRIGHTWATER].seed, CF = DISTRICTS[D.CEDAR_FORK].seed, MT = DISTRICTS[D.MIDTOWN].seed;
+        add(C.spots.garages, BW[0] + 130, BW[1] + 100, { name: 'Brightwater Auto' });
+        add(C.spots.garages, CF[0] - 90, CF[1] + 200, { name: 'Cedar Fork Tractor & Tune' });
+        add(C.spots.taxi, BW[0] - 90, BW[1] - 60, { name: 'Brightwater taxi rank' });
+        add(C.spots.taxi, MT[0] + 60, MT[1] + 40, { name: 'Midtown taxi rank' });
+        add(C.spots.hospitals, BW[0] + 60, BW[1] - 200, { name: 'Brightwater Medical Center' });
+        add(C.spots.hospitals, CF[0] - 100, CF[1] - 120, { name: 'Cedar Fork Clinic' });
+        add(C.spots.police, BW[0] - 180, BW[1] + 60, { name: "Brightwater sheriff's office" });
+        add(C.spots.police, CF[0] + 90, CF[1] + 90, { name: "Cedar Fork sheriff's office" });
+        add(C.spots.gunshops, CF[0] + 50, CF[1] - 150, { name: 'Harbor Arms Cedar Fork' });
         // Stunt ramps on long straight runs.
         const ramps = [];
         const runs = [];
@@ -924,5 +1166,70 @@ export function populate(plan, seed, opts = {}) {
         }
         C.spots.ramps = ramps;
     }
-    return C;
+    // The static content is always there; the rest is built by region (world/stream.js).
+    C0.plan = plan; C0.seed = seed;
+    C0.CHUNK = CHUNK;
+    C0.places = places;
+    // ------------------------------------------------------------ what kind of place is this?
+    // For placing things by rule instead of by coordinate (animals, missions): what a spot
+    // is, and which lots round a spot are of some kind. Nothing here needs the land to
+    // have been built there.
+    const USE = { wheat: 'field', corn: 'field', soy: 'field', hay: 'field', plough: 'field', pasture: 'pasture', forest: 'forest', lawn: 'garden', grass: 'garden',
+        plaza: 'paved', cobble: 'paved', concrete: 'paved', fairway: 'golf', desert: 'scrub', gravel: 'quarry', dirt: 'yard' };
+    const ZONE_OF = { downtown: 'centre', midtown: 'centre', beach: 'centre', old: 'old town', blocks: 'old town', villas: 'residential', docks: 'industrial', industry: 'industrial',
+        foundry: 'industrial', suburb: 'suburb', village: 'suburb', town: 'suburb', farm: 'farmland', airfield: 'open', ridge: 'open', forest: 'open', woods: 'open', golf: 'open', quarry: 'open' };
+    const lotInfo = (r) => {
+        const g = cellGround(r.i, r.j), sp = special.get(r.lot) || null;
+        const road = (e) => (e ? ROAD_BY_ID[e.cls].name : null);
+        return { lot: r.lot, i: r.i, j: r.j, x: r.cx, z: r.cz, w: r.w, d: r.d, district: DISTRICTS[r.d0].name, county: DISTRICTS[r.d0].county, kind: r.kind, zone: ZONE_OF[r.kind] || 'open',
+            surface: g ? g.type : null, landUse: sp === 'park' ? 'park' : g ? USE[g.type] || 'open' : 'shore', place: sp, roads: { north: road(r.N), east: road(r.E), south: road(r.S), west: road(r.W) } };
+    };
+    // The lot a spot lies on (null: on a road, or at sea).
+    const lotAt = (x, z) => {
+        const ci = Math.round((x - GRID.x0) / GRID.pitch - 0.5), cj = Math.round((z - GRID.z0) / GRID.pitch - 0.5);
+        for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const r = cellAt(ci + di, cj + dj); if (r && x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return r; }
+        return null;
+    };
+    // { county, district, kind, zone, landUse, surface, place, water, waterEdge, inland,
+    //   elevation, road: { class, dist } }. landUse: road, water, shore, field, pasture,
+    // forest, garden, park, paved, golf, scrub, quarry, yard, open.
+    C0.describe = (x, z) => {
+        const d = plan.districtNear(x, z), ds = d === D.SEA ? null : DISTRICTS[d];
+        const h = H(x, z), inland = plan.inland(x, z), nr = plan.nearestRoad(x, z, 300);
+        const r = lotAt(x, z), info = r ? lotInfo(r) : null;
+        const water = h < 0.2 || inLake(x, z, 0) && h < LAKE.level;
+        const onRoad = !!nr && nr.dist < ROAD_BY_ID[nr.edge.cls].width / 2 + ROAD_BY_ID[nr.edge.cls].walk;
+        return {
+            county: ds ? ds.county : -1, district: ds ? ds.name : 'sea', kind: ds ? ds.kind : 'sea', zone: ds ? ZONE_OF[ds.kind] || 'open' : 'open',
+            landUse: water ? 'water' : onRoad ? 'road' : Math.abs(inland) < 25 ? 'shore' : info ? info.landUse : 'open',
+            surface: info ? info.surface : null, place: info ? info.place : null, lot: info ? info.lot : -1,
+            water, waterEdge: Math.abs(inland) < 40, inland, elevation: h, road: nr ? { class: ROAD_BY_ID[nr.edge.cls].name, dist: nr.dist } : null,
+        };
+    };
+    // The lots within r metres of a spot that pred(lot) accepts, nearest first (at most `max`).
+    C0.lotsNear = (x, z, r, pred = () => true, max = 200) => {
+        const out = [], ci = Math.round((x - GRID.x0) / GRID.pitch - 0.5), cj = Math.round((z - GRID.z0) / GRID.pitch - 0.5), n = Math.ceil(r / GRID.pitch) + 1;
+        for (let dj = -n; dj <= n; dj++) for (let di = -n; di <= n; di++) {
+            const c = cellAt(ci + di, cj + dj);
+            if (!c || Math.hypot(c.cx - x, c.cz - z) > r || !cellLand(c)) continue;
+            const info = lotInfo(c);
+            if (pred(info)) out.push(info);
+        }
+        out.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+        return out.slice(0, max);
+    };
+    // Every lot's surface over the whole land, then the static content's own (for the maps
+    // of the ground that are painted once; dropped again with forgetGrounds()).
+    let allGrounds = null;
+    C0.grounds = () => {
+        if (!allGrounds) {
+            allGrounds = [];
+            for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const g = cellGround(i, j); if (g) allGrounds.push(g); }
+            for (const g of C0.ground) allGrounds.push(g);
+        }
+        return allGrounds;
+    };
+    C0.forgetGrounds = () => { allGrounds = null; };
+    Object.assign(C0, { newChunk, stepChunk, plantChunk, chunkHasLand, cellAt, cellGround, cellLand, nearestCell });
+    return C0;
 }

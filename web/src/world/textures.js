@@ -141,8 +141,9 @@ function paintFacade(style, S, rng) {
         }
         case FAC.BRICK_RED:
         case FAC.BRICK_BROWN:
+        case FAC.HOUSE_BRICK:
         case FAC.FACTORY: {
-            const base = style === FAC.BRICK_RED ? [138, 50, 34] : style === FAC.BRICK_BROWN ? [112, 76, 50] : [108, 52, 38];
+            const base = style === FAC.BRICK_RED ? [138, 50, 34] : style === FAC.BRICK_BROWN ? [112, 76, 50] : style === FAC.HOUSE_BRICK ? [150, 86, 62] : [108, 52, 38];
             bricks(ctx, S, S, base, rng, 22 * k, 9 * k);
             for (let f = 0; f < info.floors; f++) for (let b = 0; b < info.bays; b++) {
                 const x = b * bw, y = f * fh;
@@ -179,14 +180,55 @@ function paintFacade(style, S, rng) {
             blotches(ctx, S, S, 10, 'rgba(40,30,20,A)', 0.12, rng, 20 * k, 90 * k);
             break;
         }
+        case FAC.STRIP_MALL:
+        case FAC.PETROL: {
+            // a plain rendered wall (the shop fronts below are their own layers)
+            const base = style === FAC.STRIP_MALL ? [226, 214, 188] : [238, 238, 234];
+            ctx.fillStyle = `rgb(${base})`; ctx.fillRect(0, 0, S, S);
+            grain(ctx, S, S, 10, rng);
+            ctx.fillStyle = 'rgba(0,0,0,0.1)'; for (let x = 0; x < S; x += bw) ctx.fillRect(x, 0, 2 * k, S);
+            ctx.fillStyle = style === FAC.STRIP_MALL ? 'rgba(150,90,60,0.5)' : 'rgba(200,40,40,0.6)'; ctx.fillRect(0, S * 0.06, S, S * 0.05);
+            streaks(ctx, S, S, 8, rng);
+            break;
+        }
+        case FAC.BARN:
+        case FAC.SILO:
+        case FAC.FARM_SHED: {
+            const base = style === FAC.BARN ? [140, 46, 36] : style === FAC.SILO ? [196, 200, 198] : [128, 148, 124];
+            ctx.fillStyle = `rgb(${base})`; ctx.fillRect(0, 0, S, S);
+            // boards or ribs
+            const rib = (style === FAC.BARN ? 14 : 10) * k;
+            for (let x = 0; x < S; x += rib) {
+                const g = ctx.createLinearGradient(x, 0, x + rib, 0);
+                g.addColorStop(0, 'rgba(255,255,255,0.14)'); g.addColorStop(0.5, 'rgba(0,0,0,0.0)'); g.addColorStop(1, 'rgba(0,0,0,0.24)');
+                ctx.fillStyle = g; ctx.fillRect(x, 0, rib, S);
+            }
+            grain(ctx, S, S, 12, rng);
+            if (style !== FAC.SILO) {
+                // a big door in every other bay: white frame and cross braces on a barn, a roller door on a shed
+                const dw = bw * 0.56, dh = S * 0.55, dx = (bw - dw) / 2, dy = S - dh;
+                if (style === FAC.BARN) {
+                    ctx.strokeStyle = '#f0ece2'; ctx.lineWidth = 7 * k;
+                    ctx.strokeRect(dx, dy, dw, dh);
+                    ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(dx + dw, S); ctx.moveTo(dx + dw, dy); ctx.lineTo(dx, S); ctx.stroke();
+                    ctx.fillStyle = '#f0ece2'; ctx.fillRect(0, 0, S, 8 * k);
+                } else {
+                    ctx.fillStyle = '#5d646a'; ctx.fillRect(dx, dy, dw, dh);
+                    ctx.fillStyle = 'rgba(0,0,0,0.25)'; for (let y = dy; y < S; y += 6 * k) ctx.fillRect(dx, y, dw, 1.5 * k);
+                }
+            }
+            blotches(ctx, S, S, 12, 'rgba(90,60,40,A)', 0.12, rng, 10 * k, 50 * k);
+            break;
+        }
         case FAC.STUCCO:
         case FAC.HOTEL:
         case FAC.MODERN:
         case FAC.HOUSE:
+        case FAC.RANCH:
         case FAC.WOOD: {
-            const base = { [FAC.STUCCO]: [226, 212, 186], [FAC.HOTEL]: [238, 214, 206], [FAC.MODERN]: [234, 236, 236], [FAC.HOUSE]: [236, 232, 222], [FAC.WOOD]: [142, 98, 64] }[style];
+            const base = { [FAC.STUCCO]: [226, 212, 186], [FAC.HOTEL]: [238, 214, 206], [FAC.MODERN]: [234, 236, 236], [FAC.HOUSE]: [236, 232, 222], [FAC.RANCH]: [230, 226, 212], [FAC.WOOD]: [142, 98, 64] }[style];
             ctx.fillStyle = `rgb(${base})`; ctx.fillRect(0, 0, S, S);
-            if (style === FAC.HOUSE) { ctx.fillStyle = 'rgba(0,0,0,0.08)'; for (let y = 0; y < S; y += 8 * k) ctx.fillRect(0, y, S, 1.5 * k); }
+            if (style === FAC.HOUSE || style === FAC.RANCH) { ctx.fillStyle = 'rgba(0,0,0,0.08)'; for (let y = 0; y < S; y += 8 * k) ctx.fillRect(0, y, S, 1.5 * k); }
             if (style === FAC.WOOD) { for (let y = 0; y < S; y += 18 * k) { ctx.fillStyle = `rgba(60,35,20,${0.25 + rng.float(0, 0.15)})`; ctx.fillRect(0, y, S, 3 * k); ctx.fillStyle = 'rgba(255,230,190,0.08)'; ctx.fillRect(0, y + 4 * k, S, 3 * k); } }
             grain(ctx, S, S, style === FAC.WOOD ? 22 : 10, rng);
             for (let f = 0; f < info.floors; f++) for (let b = 0; b < info.bays; b++) {
@@ -209,7 +251,7 @@ function paintFacade(style, S, rng) {
                     glass(ctx, mx, wx, wy, ww, wh, rng, 4);
                     ctx.fillStyle = style === FAC.WOOD ? '#5a3d28' : '#ffffff';
                     ctx.fillRect(wx + ww / 2 - 2 * k, wy, 4 * k, wh); mx.fillStyle = '#000'; mx.fillRect(wx + ww / 2 - 2 * k, wy, 4 * k, wh);
-                    if (style === FAC.STUCCO || (style === FAC.HOUSE && rng.chance(0.5))) {
+                    if (style === FAC.STUCCO || ((style === FAC.HOUSE || style === FAC.RANCH) && rng.chance(0.5))) {
                         const sc = rng.pick(['#3e6b4a', '#2f5a7a', '#7a4a2f', '#556b2f', '#38546e']);
                         ctx.fillStyle = sc;
                         ctx.fillRect(wx - ww * 0.42, wy - 2 * k, ww * 0.36, wh + 4 * k);
@@ -375,10 +417,10 @@ export function makeSignAtlas(scale = 1) {
 }
 
 // --------------------------------------------------------------------- roads
-export const RL = { AVENUE: 0, STREET: 1, LANE: 2, RURAL: 3, ASPHALT: 4, CROSS: 5, WALK: 6, KERB: 7, RUNWAY: 8, PARKING: 9, COBBLE: 10, DECK: 11 };
-export const RL_LAYERS = 12;
+export const RL = { AVENUE: 0, STREET: 1, LANE: 2, RURAL: 3, ASPHALT: 4, CROSS: 5, WALK: 6, KERB: 7, RUNWAY: 8, PARKING: 9, COBBLE: 10, DECK: 11, HIGHWAY: 12, DIRT: 13 };
+export const RL_LAYERS = 14;
 // Metres covered by one repeat of each layer along v (and across u for the tiling ones).
-export const RL_LEN = [12, 12, 12, 12, 8, 4, 4, 4, 60, 12, 4, 6];
+export const RL_LEN = [12, 12, 12, 12, 8, 4, 4, 4, 60, 12, 4, 6, 12, 12];
 
 function asphalt(ctx, S, rng, tone = 64) {
     ctx.fillStyle = `rgb(${tone},${tone},${tone + 2})`;
@@ -401,9 +443,9 @@ function paintRoadLayer(l, S, rng) {
     const white = 'rgba(236,236,228,0.92)', yellow = 'rgba(240,190,40,0.95)';
     const across = (m, width) => (m / width) * S;   // metres across -> px
     const along = (m) => (m / 12) * S;
-    if (l <= RL.RURAL) {
-        asphalt(ctx, S, rng, l === RL.RURAL ? 70 : 62);
-        const cls = [{ w: 18.4, lanes: 2, laneW: 3.4, park: 2.4 }, { w: 11.6, lanes: 1, laneW: 3.4, park: 2.4 }, { w: 6, lanes: 1, laneW: 3.0, park: 0 }, { w: 8, lanes: 1, laneW: 3.5, park: 0 }][l];
+    if (l <= RL.RURAL || l === RL.HIGHWAY) {
+        asphalt(ctx, S, rng, l === RL.RURAL ? 70 : l === RL.HIGHWAY ? 58 : 62);
+        const cls = l === RL.HIGHWAY ? { w: 17, lanes: 2, laneW: 3.6, park: 0 } : [{ w: 18.4, lanes: 2, laneW: 3.4, park: 2.4 }, { w: 11.6, lanes: 1, laneW: 3.4, park: 2.4 }, { w: 6, lanes: 1, laneW: 3.0, park: 0 }, { w: 8, lanes: 1, laneW: 3.5, park: 0 }][l];
         // wear in the wheel tracks
         for (let s = -cls.lanes; s < cls.lanes; s++) {
             const lc = cls.w / 2 + (s + 0.5) * cls.laneW;
@@ -436,6 +478,9 @@ function paintRoadLayer(l, S, rng) {
         const edge = cls.w / 2 - cls.lanes * cls.laneW;
         if (l === RL.RURAL) {
             ctx.fillRect(across(0.35, cls.w), 0, 5 * k, S); ctx.fillRect(across(cls.w - 0.35, cls.w) - 5 * k, 0, 5 * k, S);
+        } else if (l === RL.HIGHWAY) {
+            // a solid line between the lanes and the hard shoulder
+            ctx.fillRect(across(edge, cls.w) - 3 * k, 0, 6 * k, S); ctx.fillRect(across(cls.w - edge, cls.w) - 3 * k, 0, 6 * k, S);
         } else if (cls.park > 0) {
             ctx.fillRect(across(edge, cls.w) - 2 * k, 0, 4 * k, S); ctx.fillRect(across(cls.w - edge, cls.w) - 2 * k, 0, 4 * k, S);
             for (let v = 0; v < S; v += along(6.4)) { ctx.fillRect(0, v, across(edge, cls.w), 3 * k); ctx.fillRect(across(cls.w - edge, cls.w), v, across(edge, cls.w), 3 * k); }
@@ -443,7 +488,7 @@ function paintRoadLayer(l, S, rng) {
         // gutters
         ctx.fillStyle = 'rgba(30,30,30,0.35)'; ctx.fillRect(0, 0, 6 * k, S); ctx.fillRect(S - 6 * k, 0, 6 * k, S);
         // manholes
-        if (rng.chance(0.7)) { ctx.fillStyle = 'rgba(40,40,40,0.8)'; ctx.beginPath(); ctx.arc(S * 0.62, S * 0.4, 14 * k, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(90,90,90,0.6)'; ctx.stroke(); }
+        if (l !== RL.HIGHWAY && l !== RL.RURAL && rng.chance(0.7)) { ctx.fillStyle = 'rgba(40,40,40,0.8)'; ctx.beginPath(); ctx.arc(S * 0.62, S * 0.4, 14 * k, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(90,90,90,0.6)'; ctx.stroke(); }
     } else if (l === RL.ASPHALT || l === RL.PARKING) {
         asphalt(ctx, S, rng, 62);
         if (l === RL.PARKING) {
@@ -492,6 +537,22 @@ function paintRoadLayer(l, S, rng) {
             ctx.beginPath(); ctx.ellipse(x + st / 2, y + st / 2, st * 0.44, st * 0.42, 0, 0, 7); ctx.fill();
         }
         grain(ctx, S, S, 16, rng);
+    } else if (l === RL.DIRT) {
+        // a farm track: packed earth, two wheel ruts, grass creeping in at the edges
+        ctx.fillStyle = '#8a7252'; ctx.fillRect(0, 0, S, S);
+        grain(ctx, S, S, 30, rng);
+        blotches(ctx, S, S, 26, 'rgba(60,45,28,A)', 0.2, rng, S * 0.02, S * 0.1);
+        blotches(ctx, S, S, 18, 'rgba(190,170,130,A)', 0.14, rng, S * 0.02, S * 0.08);
+        for (const u of [0.3, 0.7]) {
+            const g = ctx.createLinearGradient((u - 0.09) * S, 0, (u + 0.09) * S, 0);
+            g.addColorStop(0, 'rgba(50,38,24,0)'); g.addColorStop(0.5, 'rgba(50,38,24,0.4)'); g.addColorStop(1, 'rgba(50,38,24,0)');
+            ctx.fillStyle = g; ctx.fillRect((u - 0.09) * S, 0, 0.18 * S, S);
+        }
+        for (const [x0, x1] of [[0, 0.1 * S], [S, 0.9 * S]]) {
+            const g = ctx.createLinearGradient(x0, 0, x1, 0);
+            g.addColorStop(0, 'rgba(96,126,62,0.85)'); g.addColorStop(1, 'rgba(96,126,62,0)');
+            ctx.fillStyle = g; ctx.fillRect(Math.min(x0, x1), 0, 0.1 * S, S);
+        }
     } else if (l === RL.DECK) {
         ctx.fillStyle = '#7a5a3a'; ctx.fillRect(0, 0, S, S);
         for (let x = 0; x < S; x += S / 10) {

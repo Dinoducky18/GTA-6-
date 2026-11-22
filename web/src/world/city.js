@@ -1,11 +1,18 @@
-// Puts the island on screen: ground, roads, buildings, roofs, trees, street furniture,
+// Puts the land on screen: ground, roads, buildings, roofs, trees, street furniture,
 // signs, water features, lamp glows and the traffic-light heads, each category as one
 // mesh (instanced where it repeats), refreshed around the camera as it moves.
+//
+// What stands on the land arrives chunk by chunk (world/stream.js), at two levels:
+// attachSil() puts a chunk's silhouette on screen (buildings, roofs, tanks, far trees,
+// roads, lamp glows), attachFull() the rest (colliders, props, signs, near trees, clutter,
+// parked cars), each in a few small steps; detachFull() and detachSil() take them out
+// again and dispose of the chunk's own geometry. The static content (landmarks, the park,
+// the airfield) is one chunk that is always there.
 
 import * as THREE from 'three';
-import { NearField, makeInstanced } from './nearfield.js';
+import { NearField, RingField, makeInstanced, chunkData } from './nearfield.js';
 import { buildBuildings } from './buildings.js';
-import { buildGround, groundMaterial } from './roads.js';
+import { regionGround, groundMaterial, GroundSlab } from './roads.js';
 import { Terrain, paintAlbedo, terrainMaterial } from './terrain.js';
 import { makeFacadeArray, makeSignAtlas, makeRoadArray, makeDetailTexture, makeLeafTexture, makeGlowTexture, SIGN_COLS, SIGN_ROWS } from './textures.js';
 import { propGeometry, smallLampGeometry, treeCrownNear, treeCrownFar, treeTrunk, containerGeometry, PROP_PHYS } from './props.js';
@@ -14,10 +21,30 @@ import { PROP, TREE } from './lots.js';
 import { FAC } from './styles.js';
 import { Colliders } from './collision.js';
 import { WORLD } from './plan.js';
-import { PBR, pbrTerrain, pbrGround, pbrFacade, pbrPlain, pbrCyl, pbrContainer, pbrGable, pbrTrunk, pbrLeaf, pbrSwapProps, pbrDress, pbrUpdate } from './pbr/hooks.js';
+import { Stream, FULL_CHUNKS, SIL_CHUNKS } from './stream.js';
+import { FarRing } from './farring.js';
+import { FADE } from './pbr/inject.js';
+import { PBR, pbrTerrain, pbrGround, pbrFacade, pbrPlain, pbrCyl, pbrContainer, pbrGable, pbrTrunk, pbrLeaf, pbrSwapField, pbrDress, pbrUpdate, pbrChunk, pbrUnchunk } from './pbr/hooks.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler();
 const UP = new THREE.Vector3(0, 1, 0);
+const _geos = [];
+const TREE_TYPES = [TREE.BROAD, TREE.PINE, TREE.PALM, TREE.CYPRESS, TREE.CACTUS];
+const INDUSTRIAL = new Set([FAC.METAL_SHED, FAC.FACTORY, FAC.HANGAR, FAC.BARN, FAC.SILO, FAC.FARM_SHED]);
+// How far out a chunk is in full detail, and how far its silhouette stands (metres from
+// the camera to the chunk's middle); beyond that the far ring stands in (world/farring.js).
+export const fullRadius = (q) => Math.min((FULL_CHUNKS + 0.5) * 200, q.drawDistance + 100);
+export const silRadius = (q) => Math.min((SIL_CHUNKS + 0.5) * 200, Math.max(fullRadius(q), q.drawDistance + 150));
+const contentRadius = (q) => silRadius(q) + 100;
+// Vertices of the roads' shared buffer for a quality (about 2600 a chunk kept on screen).
+const slabSize = (q) => Math.round(Math.PI * (silRadius(q) + 380) ** 2 / (200 * 200) * 2600);
+// The steps of attaching a chunk at each level, in order (each is a small piece of work).
+// Items an instanced field looks at in one refresh, all fields together, a frame (see
+// refreshFields; a copy of 16 numbers per item in range).
+const REFRESH_ITEMS = 24000;
+const SIL_STEPS = ['boxes', 'tall', 'treesFar', 'ground', 'ground2', 'on'];
+const FULL_STEPS = ['colliders', 'small', 'trees', 'props', 'pbr', 'pbr2', 'pbr3', 'on'];
+const SIL_KINDS = SIL_STEPS.map((s) => 'silhouette: ' + s), FULL_KINDS = FULL_STEPS.map((s) => 'full: ' + s);
 
 export class City {
     constructor(plan, content, renderer, scene, quality) {
@@ -29,6 +56,10 @@ export class City {
         this.materials = { night: [], wet: [] };
         this.time = 0;
         this.renderer = renderer;
+        this.live = new Map();          // key -> chunk, for everything in full detail
+        this.sil = new Map();           // key -> chunk, for everything at least at the silhouette level
+        this.benches = []; this.benchVer = 0;
+        this.listeners = [];            // { add(chunk), remove(chunk) }: parked cars and others
     }
 
     build(progress) {
@@ -47,13 +78,7 @@ export class City {
             glow: makeGlowTexture(128, 2.0),
         };
         progress && progress('textures');
-        // ------------------------------------------------ collision
         this.colliders = new Colliders(WORLD.x0, WORLD.z0, WORLD.x1, WORLD.z1);
-        for (const c of C.cols) {
-            if (c.t === 'box') this.colliders.addBox(c.x, c.z, c.hx, c.hz, c.y0, c.y1, { tree: false });
-            else if (c.t === 'obb') this.colliders.addOBB(c.x, c.z, c.hx, c.hz, c.a, c.y0, c.y1, {});
-            else this.colliders.addCircle(c.x, c.z, c.r, c.y0, c.y1, { tree: !!c.tree });
-        }
         // ------------------------------------------------ terrain
         const albedo = paintAlbedo(this.plan, C, q.textureSize >= 512 ? 1 : 0.6);
         this.albedo = albedo;
@@ -61,165 +86,109 @@ export class City {
         this.materials.wet.push(tmat);
         this.terrain = new Terrain(this.plan, tmat);
         scene.add(this.terrain.group);
+        this.far = new FarRing(this.plan, C, albedo, scene, q);
         progress && progress('ground');
-        // ------------------------------------------------ roads, pavements, runway
+        // ------------------------------------------------ roads, pavements, runway (a mesh per region)
         const gmat = pbrGround(this) || groundMaterial(this.tex.road);
         gmat.userData.uDetail.value = this.tex.detail;
         this.materials.wet.push(gmat);
-        const ggeo = buildGround(this.plan, C);
-        this.groundMesh = new THREE.Mesh(ggeo, gmat);
-        this.groundMesh.receiveShadow = true;
-        this.groundMesh.matrixAutoUpdate = false;
-        scene.add(this.groundMesh);
-        // ------------------------------------------------ buildings
+        this.groundMat = gmat;
+        this.groundGroup = new THREE.Group();
+        scene.add(this.groundGroup);
+        // every chunk's roads in one mesh, sized for the chunks the draw distance keeps on
+        // screen (those within the silhouette radius and 240 m more, see stream.js)
+        this.slab = new GroundSlab(gmat, slabSize(q));
+        this.groundGroup.add(this.slab.mesh);
+        this.groundMesh = new THREE.Mesh(new THREE.BufferGeometry(), gmat);     // kept for tools that ask for the material
+        // ------------------------------------------------ the fields: one instanced mesh per kind of thing
+        // (meshes cast shadows whatever the quality the land is built with: the sun's
+        // castShadow and the renderer decide whether a shadow pass runs, and Shadows can be
+        // turned on in play)
+        const field = (name, mesh, opts, shadow = true) => {
+            mesh.castShadow = shadow; mesh.receiveShadow = true;
+            const f = new NearField(mesh, { quality: q, ...opts });
+            f.name = name;
+            this.fields.push(f);
+            scene.add(mesh);
+            return f;
+        };
+        const F = this.F = {};
         {
-            const built = buildBuildings(C, this.tex.facade);
-            const mesh = built.mesh, items = built.items, mat = pbrFacade(this) || built.mat;
+            const built = buildBuildings({ boxes: { length: q.name === 'low' ? 9000 : 20000 } }, this.tex.facade);
+            const mesh = built.mesh, mat = pbrFacade(this) || built.mat;
             mesh.material = mat;
-            // (cast shadows whatever the quality the island is built with: the sun's castShadow
-            // and the renderer decide whether a shadow pass runs, and Shadows can be turned on in play)
-            mesh.castShadow = true; mesh.receiveShadow = true;
+            mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
             this.buildings = mesh;
             this.materials.night.push(mat);
             this.facadeMat = mat;
-            const industrial = new Set([FAC.METAL_SHED, FAC.FACTORY, FAC.HANGAR]);
-            const nf = new NearField(mesh, items, {
-                radiusFn: (q) => q.drawDistance + 150, quality: q,
-                matrixOf: (b, m) => m.compose(_p.set(b.x, b.y0, b.z), _q.identity(), _s.set(b.w, b.h, b.d)),
+            F.boxes = field('boxes', mesh, {
+                radiusFn: (qq) => Math.min(contentRadius(qq), qq.drawDistance + 150),
                 extra: [
-                    { name: 'aBox', size: 4, fill: (b, a, o) => { a[o] = b.style; a[o + 1] = b.seed; a[o + 2] = (b.flags & 1) | (industrial.has(b.style) ? 2 : 0); a[o + 3] = b.bury; } },
+                    { name: 'aBox', size: 4, fill: (b, a, o) => { a[o] = b.style; a[o + 1] = b.seed; a[o + 2] = (b.flags & 1) | (INDUSTRIAL.has(b.style) ? 2 : 0); a[o + 3] = b.bury; } },
                     { name: 'aTint', size: 1, fill: (b, a, o) => { a[o] = b.tint; } },
                 ],
             });
-            this.fields.push(nf);
-            scene.add(mesh);
+            this.buildingField = F.boxes;         // (world/interiors takes single buildings out of it)
         }
         progress && progress('buildings');
-        // ------------------------------------------------ plain boxes (roof clutter, cornices, hedges, fences)
         {
             const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0);
             const mat = pbrPlain(this) || new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.05 });
-            const mesh = makeInstanced(geo, mat, Math.min(C.plain.length, q.plainCap), true);
-            mesh.castShadow = true; mesh.receiveShadow = true;
-            this.fields.push(new NearField(mesh, C.plain, {
-                radiusFn: (q) => Math.min(900, q.drawDistance), quality: q,
-                matrixOf: (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(b.w, b.h, b.d)),
-                colorOf: (b, c) => c.setHex(b.color),
-            }));
-            scene.add(mesh);
+            F.plain = field('plain', makeInstanced(geo, mat, Math.min(q.plainCap, 24000), true), { radiusFn: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance) });
         }
-        // ------------------------------------------------ gabled roofs
         {
-            const geo = gableGeometry();
             const mat = pbrGable(this) || roofMaterial();
-            const mesh = makeInstanced(geo, mat, C.gables.length, true);
-            mesh.castShadow = true; mesh.receiveShadow = true;
-            this.fields.push(new NearField(mesh, C.gables, {
-                radiusFn: (q) => q.drawDistance, quality: q,
-                matrixOf: (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(b.w, b.h, b.d)),
-                colorOf: (b, c) => c.setHex(b.color),
-            }));
-            scene.add(mesh);
+            F.gables = field('gables', makeInstanced(gableGeometry(), mat, q.name === 'low' ? 6000 : 14000, true), { radiusFn: (qq) => Math.min(contentRadius(qq), qq.drawDistance) });
         }
-        // ------------------------------------------------ cylinders (tanks, chimneys, columns)
         {
             const geo = new THREE.CylinderGeometry(1, 1, 1, 20, 1); geo.translate(0, 0.5, 0);
             const mat = pbrCyl(this) || new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0.3 });
-            const mesh = makeInstanced(geo, mat, C.cyl.length, true);
-            mesh.castShadow = true; mesh.receiveShadow = true;
-            this.fields.push(new NearField(mesh, C.cyl, {
-                radiusFn: (q) => q.drawDistance, quality: q,
-                matrixOf: (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.identity(), _s.set(b.r, b.h, b.r)),
-                colorOf: (b, c) => c.setHex(b.color),
-            }));
-            scene.add(mesh);
+            F.cyl = field('cyl', makeInstanced(geo, mat, 5000, true), { radiusFn: (qq) => Math.min(contentRadius(qq), qq.drawDistance) });
         }
-        // ------------------------------------------------ shipping containers
         {
-            const geo = containerGeometry();
             const mat = pbrContainer(this) || containerMaterial();
-            const mesh = makeInstanced(geo, mat, C.containers.length, true);
-            mesh.castShadow = true; mesh.receiveShadow = true;
-            this.fields.push(new NearField(mesh, C.containers, {
-                radiusFn: (q) => Math.min(1200, q.drawDistance), quality: q,
-                matrixOf: (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(1, 1, 1)),
-                colorOf: (b, c) => c.setHex(b.color),
-            }));
-            scene.add(mesh);
+            F.containers = field('containers', makeInstanced(containerGeometry(), mat, 3000, true), { radiusFn: (qq) => Math.min(contentRadius(qq), qq.drawDistance) });
         }
-        // ------------------------------------------------ signs
         {
-            const geo = new THREE.PlaneGeometry(1, 1);
             const mat = signMaterial(this.tex.signs);
             this.materials.night.push(mat);
-            const mesh = makeInstanced(geo, mat, C.signs.length, false, [{ name: 'aUvRect', size: 4 }]);
             const rows = SIGN_ROWS, cols = SIGN_COLS;
-            this.fields.push(new NearField(mesh, C.signs, {
-                radiusFn: (q) => Math.min(700, q.drawDistance), quality: q,
-                matrixOf: (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(b.w, b.h, 1)),
+            F.signs = field('signs', makeInstanced(new THREE.PlaneGeometry(1, 1), mat, 5000, false, [{ name: 'aUvRect', size: 4 }]), {
+                radiusFn: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance),
                 extra: [{ name: 'aUvRect', size: 4, fill: (b, a, o) => { const i = b.idx % (rows * cols); a[o] = (i % cols) / cols; a[o + 1] = 1 - (Math.floor(i / cols) + 1) / rows; a[o + 2] = 1 / cols; a[o + 3] = 1 / rows; } }],
-            }));
-            scene.add(mesh);
+            }, false);
         }
-        // ------------------------------------------------ pools and fountains
         {
             const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
             const mat = new THREE.MeshStandardMaterial({ color: 0x3fb8d8, roughness: 0.04, metalness: 0.2, emissive: 0x0a3a4a, emissiveIntensity: 0.6 });
-            const mesh = makeInstanced(geo, mat, C.pools.length, false);
-            this.fields.push(new NearField(mesh, C.pools, {
-                radius: 700,
-                matrixOf: (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.identity(), _s.set(b.round ? b.w * 0.9 : b.w, 1, b.round ? b.d * 0.9 : b.d)),
-            }));
-            scene.add(mesh);
+            F.pools = field('pools', makeInstanced(geo, mat, 1200, false), { radiusFn: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance) }, false);
         }
         progress && progress('details');
-        // ------------------------------------------------ trees
         this.buildTrees();
-        // ------------------------------------------------ props
+        // ------------------------------------------------ props: a field per kind, made when the first one turns up
         this.propMat = hintedMaterial();
         this.materials.night.push(this.propMat);
-        this.propFields = {};
-        const byType = {};
-        for (const p of C.props) (byType[p.type] || (byType[p.type] = [])).push(p);
-        for (const t of Object.keys(byType)) {
-            const type = Number(t);
-            const list = byType[type];
-            const small = list.filter((p) => p.small), normal = pbrSwapProps(this, type, list.filter((p) => !p.small)) ? [] : list.filter((p) => !p.small);
-            for (const [items, geoFn] of [[normal, () => propGeometry(type)], [small, smallLampGeometry]]) {
-                if (!items.length) continue;
-                const mesh = makeInstanced(geoFn(), this.propMat, Math.min(items.length, q.propCap), type === PROP.UMBRELLA);
-                mesh.castShadow = (type === PROP.LAMP || type === PROP.BUSSTOP || type === PROP.BILLBOARD || type === PROP.LIFEGUARD);
-                mesh.receiveShadow = true;
-                const nf = new NearField(mesh, items, {
-                    radiusFn: (q) => type === PROP.BILLBOARD ? Math.min(600, q.drawDistance) : type === PROP.LAMP ? Math.min(420, q.drawDistance * 0.45) : q.propRadius, quality: q,
-                    matrixOf: (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(1, 1, 1)),
-                    colorOf: type === PROP.UMBRELLA ? (b, c) => c.setHex(b.color || 0xffffff) : undefined,
-                });
-                this.fields.push(nf);
-                scene.add(mesh);
-                items.forEach((p, i) => { p.field = nf; p.index = i; p.geoFn = geoFn; });
-            }
-        }
-        // breakable colliders for props
-        for (const p of C.props) {
-            const ph = PROP_PHYS[p.type];
-            if (!ph) continue;
-            const c = this.colliders.addCircle(p.x, p.z, ph.r, p.y, p.y + ph.h, { breakable: ph.breakSpeed < 50, prop: p, phys: ph });
-            p.col = c;
-        }
-        // scattered props, decals and grass (before the glows: park lamps bring lights)
-        pbrDress(this);
-        // traffic light posts and their lamps
+        this.propFields = new Map();
+        // every kind made now, not when the first one turns up on the road (a new mesh, a
+        // new upload, perhaps a new shader during play); empty fields draw nothing
+        for (const t of Object.values(PROP)) if (t !== PROP.TLIGHT) this.propField(t, false);
+        this.propField(PROP.LAMP, true);
         this.buildTrafficLights();
-        // lamp glows and light pools
         this.buildGlows();
+        // scattered props, decals and grass (the photographic build)
+        pbrDress(this);
         progress && progress('streets');
-        for (const f of this.fields) f.update(0, 0, true);
+        // ------------------------------------------------ the land itself, region by region
+        this.stream = new Stream(this);
+        C.key = 'static'; C.cx = 0; C.cz = 0; C.rad = 1e6;
+        while (!this.attachSil(C));
+        while (!this.attachFull(C));
     }
 
+    matrixOfTree(t, m) { return m.compose(_p.set(t.x, t.y - 0.1, t.z), _q.setFromAxisAngle(UP, t.rot), _s.setScalar(t.s)); }
+
     buildTrees() {
-        const q = this.quality, C = this.C, scene = this.scene;
-        const types = [TREE.BROAD, TREE.PINE, TREE.PALM, TREE.CYPRESS, TREE.CACTUS];
+        const q = this.quality, scene = this.scene;
         const leafMat = (tex, tint) => {
             const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.38, alphaToCoverage: !!q.antialias, side: THREE.DoubleSide, vertexColors: true, color: tint, roughness: 0.85, metalness: 0 });
             m.userData.uTime = { value: 0 };
@@ -242,93 +211,105 @@ export class City {
         const trunkMat = pbrTrunk(this) || hintedMaterial();
         const farMat = hintedMaterial();
         const crownTex = { [TREE.BROAD]: this.tex.leafBroad, [TREE.CYPRESS]: this.tex.leafBroad, [TREE.PINE]: this.tex.leafPine, [TREE.PALM]: this.tex.leafPalm };
-        this.crownFields = [];
         const crownTint = { [TREE.BROAD]: 0xffffff, [TREE.CYPRESS]: 0x9fbf8f, [TREE.PINE]: 0xffffff, [TREE.PALM]: 0xffffff };
-        const matrixOf = (t, m) => m.compose(_p.set(t.x, t.y - 0.1, t.z), _q.setFromAxisAngle(UP, t.rot), _s.setScalar(t.s));
-        for (const type of types) {
-            const items = C.trees.filter((t) => t.type === type);
-            if (!items.length) continue;
+        this.crownFields = [];
+        this.treeFields = {};
+        for (const type of TREE_TYPES) {
+            const tf = this.treeFields[type] = [];
             // near: trunk + leaf cards
-            const nearR = q.treeNear;
-            const trunk = makeInstanced(treeTrunk(type), trunkMat, Math.min(items.length, q.treeNearCap));
+            const trunk = makeInstanced(treeTrunk(type), trunkMat, q.treeNearCap);
             trunk.castShadow = true; trunk.receiveShadow = true;
-            this.fields.push(new NearField(trunk, items, { radiusFn: (qq) => qq.treeNear, quality: q, matrixOf }));
+            const f = new NearField(trunk, { radiusFn: (qq) => qq.treeNear, quality: q });
+            this.fields.push(f); tf.push(f);
             scene.add(trunk);
             const crownGeo = treeCrownNear(type);
             if (crownGeo) {
-                const crown = makeInstanced(crownGeo, leafMat(crownTex[type], crownTint[type]), Math.min(items.length, q.treeNearCap));
+                const crown = makeInstanced(crownGeo, leafMat(crownTex[type], crownTint[type]), q.treeNearCap);
                 crown.castShadow = true; crown.receiveShadow = true;
-                const cf = new NearField(crown, items, { radiusFn: (qq) => qq.treeNear, quality: q, matrixOf });
-                this.fields.push(cf);
+                const cf = new NearField(crown, { radiusFn: (qq) => qq.treeNear, quality: q });
+                this.fields.push(cf); tf.push(cf);
                 crownGeo.computeBoundingBox();
                 this.crownFields.push({ field: cf, box: crownGeo.boundingBox.clone() });
                 scene.add(crown);
             }
-            // far: a ring beyond the near radius
+            // far: a ring beyond the near radius, out to where the land is built
             const farGeo = type === TREE.PALM || type === TREE.CACTUS ? treeTrunk(type, true) : mergeFar(treeTrunk(type, true), treeCrownFar(type));
-            const far = makeInstanced(farGeo, farMat, Math.min(items.length, q.treeFarCap));
+            const far = makeInstanced(farGeo, farMat, q.treeFarCap);
             far.castShadow = false; far.receiveShadow = false;
-            const ring = new RingField(far, items, { radiusFn: (qq) => qq.drawDistance * 0.85, innerFn: (qq) => qq.treeNear, quality: q, matrixOf });
-            this.fields.push(ring);
+            const ring = new RingField(far, { radiusFn: (qq) => Math.min(qq.drawDistance * 0.85, silRadius(qq)), innerFn: (qq) => qq.treeNear, quality: q });
+            this.fields.push(ring); tf.ring = ring;
             scene.add(far);
         }
     }
 
+    // The field of one kind of prop (and of the small lamps), made when first needed.
+    propField(type, small) {
+        const key = type * 2 + (small ? 1 : 0);
+        let f = this.propFields.get(key);
+        if (f) return f;
+        const q = this.quality;
+        const geoFn = small ? smallLampGeometry : () => propGeometry(type);
+        const mesh = makeInstanced(geoFn(), this.propMat, q.propCap, type === PROP.UMBRELLA);
+        mesh.castShadow = (type === PROP.LAMP || type === PROP.BUSSTOP || type === PROP.BILLBOARD || type === PROP.LIFEGUARD);
+        mesh.receiveShadow = true;
+        f = new NearField(mesh, { radiusFn: (qq) => (type === PROP.BILLBOARD ? Math.min(600, qq.drawDistance) : type === PROP.LAMP ? Math.min(420, qq.drawDistance * 0.45) : qq.propRadius), quality: q });
+        f.geoFn = geoFn;
+        f.swap = !small && pbrSwapField(this, type);       // the photographic model of a hydrant, a bin, a bench
+        this.fields.push(f);
+        this.scene.add(mesh);
+        this.propFields.set(key, f);
+        return f;
+    }
+
     buildTrafficLights() {
-        const C = this.C, scene = this.scene;
-        const items = C.tlights;
-        const mesh = makeInstanced(propGeometry(PROP.TLIGHT), this.propMat, items.length);
+        const scene = this.scene;
+        const mesh = makeInstanced(propGeometry(PROP.TLIGHT), this.propMat, 1200);
         mesh.castShadow = true;
-        this.fields.push(new NearField(mesh, items, {
-            radius: 500,
-            matrixOf: (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.yaw), _s.set(1, 1, 1)),
-        }));
+        this.F.tlights = new NearField(mesh, { radius: 500 });
+        this.fields.push(this.F.tlights);
         scene.add(mesh);
         // lamps: two per post (over the road and on the post), coloured by the phase
         const bulbGeo = new THREE.SphereGeometry(0.13, 10, 6);
         const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
-        this.bulbs = new THREE.InstancedMesh(bulbGeo, bulbMat, Math.max(1, items.length * 2));
-        this.bulbs.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, items.length * 2) * 3), 3);
+        this.bulbCap = 1400;
+        this.bulbs = new THREE.InstancedMesh(bulbGeo, bulbMat, this.bulbCap);
+        this.bulbs.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.bulbCap * 3), 3);
         this.bulbs.frustumCulled = false;
         this.bulbs.count = 0;
         scene.add(this.bulbs);
-        this.tlState = new Int8Array(items.length).fill(-1);
+        this.tlCols = [new THREE.Color(0xff2a1a).multiplyScalar(3), new THREE.Color(0xffb21a).multiplyScalar(3), new THREE.Color(0x2aff6a).multiplyScalar(3)];
     }
 
-    // states: per item 0 red, 1 amber, 2 green. Refreshed a few times a second, only
+    // states: per post 0 red, 1 amber, 2 green. Refreshed a few times a second, only
     // for the posts near the camera.
     updateTrafficLights(stateOf, camPos) {
         const now = this.time;
         if (this.tlNext !== undefined && now < this.tlNext && camPos.distanceToSquared(this.tlCam) < 400) return;
         this.tlNext = now + 0.25;
         (this.tlCam || (this.tlCam = new THREE.Vector3())).copy(camPos);
-        const items = this.C.tlights;
-        if (!this.tlPos) {
-            this.tlPos = new Float32Array(items.length * 6);
-            items.forEach((t, i) => {
-                const fx = Math.sin(t.yaw), fz = Math.cos(t.yaw);
-                this.tlPos.set([t.x + fx * 4.17, t.y + 5.4, t.z + fz * 4.17, t.x + fx * 0.39, t.y + 2.9, t.z + fz * 0.39], i * 6);
-            });
-            this.tlCols = [new THREE.Color(0xff2a1a).multiplyScalar(3), new THREE.Color(0xffb21a).multiplyScalar(3), new THREE.Color(0x2aff6a).multiplyScalar(3)];
-        }
         let n = 0;
-        const arr = this.bulbs.instanceMatrix.array, carr = this.bulbs.instanceColor.array, P = this.tlPos;
-        const cx = camPos.x, cz = camPos.z;
-        for (let i = 0; i < items.length; i++) {
-            const t = items[i];
-            const dx = t.x - cx, dz = t.z - cz;
-            if (dx * dx + dz * dz > 122500) continue;
-            const s = stateOf(t);
-            const slotY = s === 0 ? 0.3 : s === 1 ? 0 : -0.3;
-            const col = this.tlCols[s];
-            for (let k = 0; k < 2; k++) {
-                const o = n * 16, b = i * 6 + k * 3;
-                arr[o] = 1; arr[o + 1] = 0; arr[o + 2] = 0; arr[o + 3] = 0;
-                arr[o + 4] = 0; arr[o + 5] = 1; arr[o + 6] = 0; arr[o + 7] = 0;
-                arr[o + 8] = 0; arr[o + 9] = 0; arr[o + 10] = 1; arr[o + 11] = 0;
-                arr[o + 12] = P[b]; arr[o + 13] = P[b + 1] + slotY; arr[o + 14] = P[b + 2]; arr[o + 15] = 1;
-                carr[n * 3] = col.r; carr[n * 3 + 1] = col.g; carr[n * 3 + 2] = col.b;
-                n++;
+        const arr = this.bulbs.instanceMatrix.array, carr = this.bulbs.instanceColor.array;
+        const cx = camPos.x, cz = camPos.z, cap = this.bulbCap - 2;
+        for (const ch of this.live.values()) {
+            const items = ch.tlights;
+            if (!items.length || (ch.cx - cx) ** 2 + (ch.cz - cz) ** 2 > (350 + ch.rad) ** 2) continue;
+            for (let i = 0; i < items.length && n < cap; i++) {
+                const t = items[i];
+                const dx = t.x - cx, dz = t.z - cz;
+                if (dx * dx + dz * dz > 122500) continue;
+                const s = stateOf(t);
+                const slotY = s === 0 ? 0.3 : s === 1 ? 0 : -0.3;
+                const col = this.tlCols[s];
+                const fx = Math.sin(t.yaw), fz = Math.cos(t.yaw);
+                for (let k = 0; k < 2; k++) {
+                    const o = n * 16, reach = k === 0 ? 4.17 : 0.39;
+                    arr[o] = 1; arr[o + 1] = 0; arr[o + 2] = 0; arr[o + 3] = 0;
+                    arr[o + 4] = 0; arr[o + 5] = 1; arr[o + 6] = 0; arr[o + 7] = 0;
+                    arr[o + 8] = 0; arr[o + 9] = 0; arr[o + 10] = 1; arr[o + 11] = 0;
+                    arr[o + 12] = t.x + fx * reach; arr[o + 13] = t.y + (k === 0 ? 5.4 : 2.9) + slotY; arr[o + 14] = t.z + fz * reach; arr[o + 15] = 1;
+                    carr[n * 3] = col.r; carr[n * 3 + 1] = col.g; carr[n * 3 + 2] = col.b;
+                    n++;
+                }
             }
         }
         this.bulbs.count = n;
@@ -337,20 +318,12 @@ export class City {
     }
 
     buildGlows() {
-        const C = this.C, scene = this.scene;
+        const scene = this.scene;
         // Halo sprites round lamp heads and ground pools beneath, both additive.
-        const lamps = C.lights.filter((l) => l.kind === 'lamp');
-        const beacons = C.lights.filter((l) => l.kind === 'beacon');
-        const runway = C.lights.filter((l) => l.kind === 'runway');
         this.glowMat = glowMaterial(this.tex.glow);
         const geo = new THREE.InstancedBufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
-        const glowItems = [];
-        for (const l of lamps) glowItems.push({ x: l.x, y: l.y - 0.15, z: l.z, size: l.small ? 1.6 : 2.6, r: 1.0, g: 0.82, b: 0.55, mode: 0 });
-        for (const l of beacons) glowItems.push({ x: l.x, y: l.y, z: l.z, size: 3.5, r: 1.0, g: 0.1, b: 0.05, mode: 1 });
-        for (const l of runway) glowItems.push({ x: l.x, y: l.y, z: l.z, size: 1.2, r: 0.7, g: 0.85, b: 1.0, mode: 0 });
-        this.glowItems = glowItems;
-        const cap = Math.min(glowItems.length, 4000);
+        const cap = 4000;
         geo.setAttribute('aOff', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
         geo.setAttribute('aCol', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
         geo.instanceCount = 0;
@@ -366,9 +339,7 @@ export class City {
         this.poolMat = poolMat;
         const pgeo = new THREE.InstancedBufferGeometry();
         pgeo.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, 1, 1, 0, -1, -1, 0, -1, -1, 0, 1, 1, 0, 1], 3));
-        const poolItems = lamps.map((l) => ({ x: l.x, y: (l.gy ?? 0) + 0.22, z: l.z, size: l.small ? 5 : 9 }));
-        this.poolItems = poolItems;
-        const pcap = Math.min(poolItems.length, 3000);
+        const pcap = 3000;
         pgeo.setAttribute('aOff', new THREE.InstancedBufferAttribute(new Float32Array(pcap * 4), 4));
         pgeo.instanceCount = 0;
         this.poolGeo = pgeo; this.poolCap = pcap;
@@ -380,44 +351,165 @@ export class City {
     }
 
     refreshGlows(cam) {
-        if (cam.distanceTo(this.lastGlow) < 15) return;
+        if (!this.glowDirty && cam.distanceTo(this.lastGlow) < 15) return;
+        this.glowDirty = false;
         this.lastGlow.copy(cam);
         const off = this.glowGeo.attributes.aOff.array, col = this.glowGeo.attributes.aCol.array;
-        let n = 0;
+        const poff = this.poolGeo.attributes.aOff.array;
+        let n = 0, m = 0;
         const R2 = 650 * 650;
-        for (const g of this.glowItems) {
-            if (n >= this.glowCap) break;
-            const dx = g.x - cam.x, dz = g.z - cam.z;
-            if (dx * dx + dz * dz > R2) continue;
-            off[n * 4] = g.x; off[n * 4 + 1] = g.y; off[n * 4 + 2] = g.z; off[n * 4 + 3] = g.size;
-            col[n * 4] = g.r; col[n * 4 + 1] = g.g; col[n * 4 + 2] = g.b; col[n * 4 + 3] = g.mode;
-            n++;
+        for (const ch of this.sil.values()) {
+            const L = ch.lights;
+            if (!L.length || (ch.cx - cam.x) ** 2 + (ch.cz - cam.z) ** 2 > (650 + ch.rad) ** 2) continue;
+            for (let i = 0; i < L.length; i++) {
+                const l = L[i];
+                const dx = l.x - cam.x, dz = l.z - cam.z, d2 = dx * dx + dz * dz;
+                if (d2 > R2) continue;
+                if (n < this.glowCap) {
+                    const lamp = l.kind === 'lamp', beacon = l.kind === 'beacon';
+                    off[n * 4] = l.x; off[n * 4 + 1] = lamp ? l.y - 0.15 : l.y; off[n * 4 + 2] = l.z; off[n * 4 + 3] = lamp ? (l.small ? 1.6 : 2.6) : beacon ? 3.5 : 1.2;
+                    col[n * 4] = lamp ? 1.0 : beacon ? 1.0 : 0.7; col[n * 4 + 1] = lamp ? 0.82 : beacon ? 0.1 : 0.85; col[n * 4 + 2] = lamp ? 0.55 : beacon ? 0.05 : 1.0; col[n * 4 + 3] = beacon ? 1 : 0;
+                    n++;
+                }
+                if (l.kind === 'lamp' && d2 < 90000 && m < this.poolCap) {
+                    poff[m * 4] = l.x; poff[m * 4 + 1] = (l.gy ?? 0) + 0.22; poff[m * 4 + 2] = l.z; poff[m * 4 + 3] = l.small ? 5 : 9;
+                    m++;
+                }
+            }
         }
         this.glowGeo.instanceCount = n;
         this.glowGeo.attributes.aOff.needsUpdate = true;
         this.glowGeo.attributes.aCol.needsUpdate = true;
-        const poff = this.poolGeo.attributes.aOff.array;
-        let m = 0;
-        for (const p of this.poolItems) {
-            if (m >= this.poolCap) break;
-            const dx = p.x - cam.x, dz = p.z - cam.z;
-            if (dx * dx + dz * dz > 300 * 300) continue;
-            poff[m * 4] = p.x; poff[m * 4 + 1] = p.y; poff[m * 4 + 2] = p.z; poff[m * 4 + 3] = p.size;
-            m++;
-        }
         this.poolGeo.instanceCount = m;
         this.poolGeo.attributes.aOff.needsUpdate = true;
     }
 
-    // Quality changed during play: how far each kind of thing is drawn. A field whose
-    // mesh was built with fewer slots than items keeps at most its built radius (more
-    // would fill the slots from one side of the circle only).
+    // ------------------------------------------------------------ chunks coming and going
+    // The name of the next step of attaching a chunk (for the streaming statistics).
+    stepKind(ch, full) { return full ? FULL_KINDS[ch.fullStep || 0] || 'full' : SIL_KINDS[ch.silStep || 0] || 'silhouette'; }
+
+    // One step of putting a chunk's silhouette on screen; true when it is all there.
+    attachSil(ch) {
+        const key = ch.key, C = ch, cx = ch.cx, cz = ch.cz, rad = ch.rad, F = this.F;
+        const step = SIL_STEPS[ch.silStep || 0];
+        ch.silStep = (ch.silStep || 0) + 1;
+        if (step === 'boxes') {
+            F.boxes.add(key, chunkData(C.boxes, (b, m) => m.compose(_p.set(b.x, b.y0, b.z), _q.identity(), _s.set(b.w, b.h, b.d)), null, cx, cz, rad));
+            F.gables.add(key, chunkData(C.gables, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(b.w, b.h, b.d)), (b, c) => c.setHex(b.color), cx, cz, rad));
+        } else if (step === 'tall') {
+            F.cyl.add(key, chunkData(C.cyl, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.identity(), _s.set(b.r, b.h, b.r)), (b, c) => c.setHex(b.color), cx, cz, rad));
+            F.containers.add(key, chunkData(C.containers, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(1, 1, 1)), (b, c) => c.setHex(b.color), cx, cz, rad));
+        } else if (step === 'treesFar') {
+            ch.treeData = {};
+            if (C.trees.length) {
+                for (const type of TREE_TYPES) {
+                    const items = C.trees.filter((t) => t.type === type);
+                    if (!items.length) continue;
+                    const data = ch.treeData[type] = chunkData(items, this.matrixOfTree, null, cx, cz, rad);
+                    this.treeFields[type].ring.add(key, data);
+                }
+            }
+        } else if (step === 'ground' || step === 'ground2') {
+            _geos.length = 0;
+            if (!regionGround(this.plan, this.C, ch, step === 'ground' ? 0 : 1, _geos)) { ch.silStep--; return false; }      // (more of it next time)
+            for (const gb of _geos) (ch.groundRanges || (ch.groundRanges = [])).push(this.slab.add(gb));
+        } else {
+            this.sil.set(key, ch);
+            this.glowDirty = true;
+            return true;
+        }
+        return false;
+    }
+
+    // One step of bringing a chunk to full detail; true when it is all there.
+    attachFull(ch) {
+        const key = ch.key, C = ch, cx = ch.cx, cz = ch.cz, rad = ch.rad, F = this.F;
+        const step = FULL_STEPS[ch.fullStep || 0];
+        ch.fullStep = (ch.fullStep || 0) + 1;
+        if (step === 'colliders') {
+            const refs = ch.colRefs = [];
+            for (const c of C.cols) {
+                if (c.t === 'box') refs.push(this.colliders.addBox(c.x, c.z, c.hx, c.hz, c.y0, c.y1, { tree: false }));
+                else if (c.t === 'obb') refs.push(this.colliders.addOBB(c.x, c.z, c.hx, c.hz, c.a, c.y0, c.y1, {}));
+                else refs.push(this.colliders.addCircle(c.x, c.z, c.r, c.y0, c.y1, { tree: !!c.tree }));
+            }
+        } else if (step === 'small') {
+            F.plain.add(key, chunkData(C.plain, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(b.w, b.h, b.d)), (b, c) => c.setHex(b.color), cx, cz, rad));
+            F.signs.add(key, chunkData(C.signs, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(b.w, b.h, 1)), null, cx, cz, rad));
+            F.pools.add(key, chunkData(C.pools, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.identity(), _s.set(b.round ? b.w * 0.9 : b.w, 1, b.round ? b.d * 0.9 : b.d)), null, cx, cz, rad));
+            F.tlights.add(key, chunkData(C.tlights, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.yaw), _s.set(1, 1, 1)), null, cx, cz, rad));
+        } else if (step === 'trees') {
+            for (const type of TREE_TYPES) { const data = ch.treeData[type]; if (data) for (const f of this.treeFields[type]) f.add(key, data); }
+        } else if (step === 'props') {
+            const refs = ch.colRefs;
+            const groups = new Map();
+            for (const p of C.props) {
+                const k = p.type * 2 + (p.small ? 1 : 0);
+                let g = groups.get(k);
+                if (!g) groups.set(k, g = []);
+                g.push(p);
+                // breakable colliders
+                const ph = PROP_PHYS[p.type];
+                if (ph && !p._hid) { p.col = this.colliders.addCircle(p.x, p.z, ph.r, p.y, p.y + ph.h, { breakable: ph.breakSpeed < 50, prop: p, phys: ph }); refs.push(p.col); }
+                if (p.type === PROP.BENCH) this.benches.push(p);
+            }
+            for (const [k, items] of groups) {
+                const type = k >> 1, f = this.propField(type, !!(k & 1));
+                if (f.swap) f.swap.attach(key, items, cx, cz, rad);
+                else {
+                    f.add(key, chunkData(items, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(1, 1, 1)), type === PROP.UMBRELLA ? (b, c) => c.setHex(b.color || 0xffffff) : null, cx, cz, rad));
+                    for (const p of items) { p.field = f; p.index = p; p.geoFn = f.geoFn; }
+                }
+            }
+            ch.propKeys = [...groups.keys()];
+            this.benchVer++;
+        } else if (step === 'pbr' || step === 'pbr2' || step === 'pbr3') {
+            pbrChunk(this, ch, step === 'pbr' ? 0 : step === 'pbr2' ? 1 : 2);
+        } else {
+            this.live.set(key, ch);
+            for (const l of this.listeners) l.add(ch);
+            return true;
+        }
+        return false;
+    }
+
+    // Out of full detail again (also when it was only part of the way there).
+    detachFull(ch) {
+        const key = ch.key, F = this.F;
+        if (this.live.delete(key)) for (const l of this.listeners) l.remove(ch);
+        F.plain.remove(key); F.signs.remove(key); F.pools.remove(key); F.tlights.remove(key);
+        for (const type of TREE_TYPES) for (const f of this.treeFields[type]) f.remove(key);
+        for (const k of ch.propKeys || []) { const f = this.propFields.get(k); if (f.swap) f.swap.detach(key); else f.remove(key); }
+        ch.propKeys = null;
+        if (ch.colRefs) { this.colliders.removeList(ch.colRefs); ch.colRefs = null; }
+        pbrUnchunk(this, ch);
+        if (ch.props.length) { const gone = new Set(ch.props); this.benches = this.benches.filter((p) => !gone.has(p)); this.benchVer++; }
+        ch.fullStep = 0;
+    }
+
+    // Off the screen altogether: the chunk's own geometry is disposed of.
+    detachSil(ch) {
+        const key = ch.key, F = this.F;
+        this.sil.delete(key);
+        F.boxes.remove(key); F.gables.remove(key); F.cyl.remove(key); F.containers.remove(key);
+        for (const type of TREE_TYPES) this.treeFields[type].ring.remove(key);
+        ch.treeData = null;
+        // the chunk's roads give their part of the shared mesh back (it owns no geometry,
+        // textures or materials of its own: everything else was instances in the fields)
+        for (const r of ch.groundRanges || []) this.slab.remove(r);
+        ch.groundRanges = null; ch.groundWork = null;
+        ch.silStep = 0;
+        this.glowDirty = true;
+    }
+
+    // Quality changed during play: how far each kind of thing is drawn.
     setQuality(q) {
+        this.quality = q;
+        // (a longer draw distance: the roads' buffer grows now, in the menu, not on the road)
+        if (this.slab && slabSize(q) > this.slab.cap) { this.slab.grown++; this.slab.alloc(Math.ceil(slabSize(q) / 3) * 3, this.slab.mesh.geometry); }
         for (const f of this.fields) {
             if (!f.radiusFn) continue;
-            let r = f.radiusFn(q);
-            if (f.capacity < f.n) r = Math.min(r, f.builtRadius);
-            f.radius = r;
+            f.radius = f.radiusFn(q);
             if (f.innerFn) f.inner = f.innerFn(q);
             f.dirty = true;
         }
@@ -426,46 +518,67 @@ export class City {
     // Tree crowns the camera is inside (a chase camera beside the kerb, the eyes on foot)
     // are hidden for as long as it is there, instead of filling the screen with leaves.
     fadeNear(cam) {
-        const hiddenNow = this._fadeList || (this._fadeList = []);
-        const keep = this._fadeKeep || (this._fadeKeep = []);
-        keep.length = 0;
-        if (this.crownFields) {
-            for (const cf of this.crownFields) {
-                const f = cf.field, box = cf.box;
-                const rx = Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z);
-                const bi = Math.floor((cam.x - f.x0) / 64), bj = Math.floor((cam.z - f.z0) / 64);
-                for (let j = bj - 1; j <= bj + 1; j++) {
-                    if (j < 0 || j >= f.nz) continue;
-                    for (let i = bi - 1; i <= bi + 1; i++) {
-                        if (i < 0 || i >= f.nx) continue;
-                        const b = f.buckets[j * f.nx + i];
-                        for (let k = 0; k < b.length; k++) {
-                            const t = f.items[b[k]];
-                            const s = t.s || 1;
-                            const dx = cam.x - t.x, dz = cam.z - t.z, R = rx * s + 1.2;
-                            if (dx * dx + dz * dz > R * R) continue;
-                            const y0 = t.y + box.min.y * s - 0.8, y1 = t.y + box.max.y * s + 0.8;
-                            if (cam.y < y0 || cam.y > y1) continue;
-                            keep.push(f, b[k]);
-                        }
-                    }
+        const now = this._fadeNow || (this._fadeNow = []), was = this._fadeWas || (this._fadeWas = []);
+        now.length = 0;
+        for (const cf of this.crownFields) {
+            const f = cf.field, box = cf.box;
+            const rx = Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z);
+            for (const d of f.chunks.values()) {
+                if ((d.cx - cam.x) ** 2 + (d.cz - cam.z) ** 2 > (d.rad + 12) ** 2) continue;
+                const items = d.items;
+                for (let k = 0; k < items.length; k++) {
+                    const t = items[k];
+                    const s = t.s || 1;
+                    const dx = cam.x - t.x, dz = cam.z - t.z, R = rx * s + 1.2;
+                    if (dx * dx + dz * dz > R * R) continue;
+                    const y0 = t.y + box.min.y * s - 0.8, y1 = t.y + box.max.y * s + 0.8;
+                    if (cam.y < y0 || cam.y > y1) continue;
+                    now.push(f, t);
                 }
             }
         }
         // show the ones the camera has left, hide the ones it is in
-        for (let k = 0; k < hiddenNow.length; k += 2) {
+        for (let k = 0; k < was.length; k += 2) {
             let still = false;
-            for (let m = 0; m < keep.length; m += 2) if (keep[m] === hiddenNow[k] && keep[m + 1] === hiddenNow[k + 1]) { still = true; break; }
-            if (!still) hiddenNow[k].restoreSlot(hiddenNow[k + 1]);
+            for (let m = 0; m < now.length; m += 2) if (now[m] === was[k] && now[m + 1] === was[k + 1]) { still = true; break; }
+            if (!still) was[k].restoreItem(was[k + 1]);
         }
-        hiddenNow.length = 0;
-        for (let k = 0; k < keep.length; k += 2) { keep[k].blankSlot(keep[k + 1]); hiddenNow.push(keep[k], keep[k + 1]); }
+        was.length = 0;
+        for (let k = 0; k < now.length; k += 2) { now[k].blankItem(now[k + 1]); was.push(now[k], now[k + 1]); }
+    }
+
+    // The instanced fields due a refresh, a few a frame: each frame they are taken in turn
+    // from where the last frame stopped, until about REFRESH_ITEMS items have been looked
+    // at (at least one field a frame, all of them after a jump of the camera). Without
+    // this, moving a few metres made every field copy its instances in the same frame.
+    refreshFields(cx, cz) {
+        const fs = this.fields, n = fs.length;
+        const jumped = (cx - this.fieldX) ** 2 + (cz - this.fieldZ) ** 2 > 90000;
+        this.fieldX = cx; this.fieldZ = cz;
+        let budget = jumped ? 1e12 : REFRESH_ITEMS, k = 0;
+        const start = (this.fieldAt || 0) % Math.max(1, n);
+        for (; k < n; k++) {
+            const f = fs[(start + k) % n];
+            if (!f.wants(cx, cz)) continue;
+            if (budget <= 0) break;
+            budget -= f.refresh(cx, cz);
+        }
+        this.fieldAt = start + k;
     }
 
     update(dt, camPos, sky, weather) {
+        const P = this.perf;
+        let pt = P ? P.now() : 0;
         this.time += dt;
-        for (const f of this.fields) f.update(camPos.x, camPos.z);
+        // the land round the camera: a few milliseconds of building a frame, no more
+        this.stream.update(camPos.x, camPos.z, fullRadius(this.quality), silRadius(this.quality));
+        if (P) pt = P.lap('streaming', pt);
+        FADE.value[0] = silRadius(this.quality) - 60; FADE.value[1] = silRadius(this.quality) + 60;
+        this.refreshFields(camPos.x, camPos.z);
+        if (P) pt = P.lap('instances', pt);
         this.terrain.update(camPos, this.quality.drawDistance);
+        if (P) pt = P.lap('terrain', pt);
+        this.far.update(camPos, silRadius(this.quality), sky);
         const night = sky.dusk;
         for (const m of this.materials.night) m.userData.uNight.value = night;
         // share of windows lit: most in the evening, few before dawn
@@ -480,43 +593,7 @@ export class City {
         this.glowMesh.visible = night > 0.02;
         this.refreshGlows(camPos);
         pbrUpdate(this, dt, camPos, weather);
-    }
-}
-
-// A near field that shows only items between an inner and an outer radius.
-class RingField extends NearField {
-    constructor(mesh, items, opts) {
-        super(mesh, items, opts);
-        this.innerFn = opts.innerFn || null;
-        this.inner = this.innerFn ? this.innerFn(opts.quality) : opts.inner;
-    }
-    update(cx, cz, force = false) {
-        const moved = Math.hypot(cx - this.lastX, cz - this.lastZ);
-        if (!force && !this.dirty && moved < 12) return false;
-        const r = this.radius, r2 = r * r, ri2 = (this.inner - 6) * (this.inner - 6);
-        this.lastX = cx; this.lastZ = cz; this.dirty = false;
-        this.mesh.boundingSphere.center.set(cx, 40, cz);
-        this.mesh.boundingSphere.radius = r + 100;
-        const BUCKET = 64;
-        const i0 = Math.max(0, Math.floor((cx - r - this.x0) / BUCKET)), i1 = Math.min(this.nx - 1, Math.floor((cx + r - this.x0) / BUCKET));
-        const j0 = Math.max(0, Math.floor((cz - r - this.z0) / BUCKET)), j1 = Math.min(this.nz - 1, Math.floor((cz + r - this.z0) / BUCKET));
-        const dst = this.mesh.instanceMatrix.array;
-        let count = 0;
-        const cap = this.capacity;
-        for (let j = j0; j <= j1 && count < cap; j++) for (let i = i0; i <= i1 && count < cap; i++) {
-            const b = this.buckets[j * this.nx + i];
-            for (let k = 0; k < b.length && count < cap; k++) {
-                const id = b[k];
-                const it = this.items[id];
-                const dx = it.x - cx, dz = it.z - cz, d2 = dx * dx + dz * dz;
-                if (d2 > r2 || d2 < ri2) continue;
-                dst.set(this.mats.subarray(id * 16, id * 16 + 16), count * 16);
-                count++;
-            }
-        }
-        this.mesh.count = count;
-        this.mesh.instanceMatrix.needsUpdate = true;
-        return true;
+        if (P) P.lap('city other', pt);
     }
 }
 

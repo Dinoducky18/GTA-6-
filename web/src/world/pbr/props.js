@@ -8,51 +8,72 @@ import { PROP } from '../lots.js';
 
 const QK = { low: 0.5, medium: 0.75, high: 1, ultra: 1.5 };
 
-function fieldFor(city, P, id, items) {
+// The field of one model, made when the first copy turns up.
+function fieldFor(city, P, id) {
+    const fields = city.pbrFields || (city.pbrFields = new Map());
+    let lf = fields.get(id);
+    if (lf) return lf;
     const model = P.models[id], q = city.quality;
     const size = Math.max(0.3, Math.min(3, Math.max(...model.size) * ((MODEL_FIT[id] || {}).s || 1)));
     const k = QK[q.name] || 1;
     const far = Math.min(q.propRadius * 1.15, 70 + 95 * size);
-    const lf = new LodField(city.scene, model, items, {
+    lf = new LodField(city.scene, model, {
         radii: [(10 + 9 * size) * Math.min(1.2, k + 0.2), Math.min(far, 34 + 24 * size), far],
         caps: [Math.round(60 * k), Math.round(220 * k), Math.round(1400 * k)],
         shadows: true,      // (whether a shadow pass runs is the sun's and the renderer's business)
     });
     city.fields.push(lf);
+    fields.set(id, lf);
     return lf;
+}
+
+// Every model's field made at the start, and its textures sent to the graphics card then:
+// a field made, or a texture uploaded, or a shader compiled for the first copy of a model
+// met on the road would be a long frame during play.
+export function prewarmFields(city, P) {
+    const r = city.renderer;
+    for (const id of Object.keys(P.models)) {
+        const m = P.models[id];
+        if (!m || !m.lods || !m.lods.length) continue;
+        fieldFor(city, P, id);
+        if (r && r.initTexture) for (const lod of m.lods) for (const mat of [].concat(lod.material)) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap']) if (mat && mat[k]) { try { r.initTexture(mat[k]); } catch (e) { /* uploaded on first use */ } }
+    }
 }
 
 const SWAP = { [PROP.HYDRANT]: 'fire_hydrant', [PROP.BIN]: 'metal_trash_can', [PROP.BENCH]: 'painted_wooden_bench' };
 
-// The island's own hydrants, bins and benches drawn with the models. True when taken.
-export function swapProps(city, P, type, items) {
+// The land's own hydrants, bins and benches drawn with the models, chunk by chunk.
+export function swapField(city, P, type) {
     const id = SWAP[type];
-    if (!id || !P.models[id] || !items.length) return false;
+    if (!id || !P.models[id]) return false;
     const fit = MODEL_FIT[id] || {}, s = fit.s || 1;
-    const list = items.map((p) => ({ x: p.x, y: p.y, z: p.z, rot: (p.rot || 0) + (fit.yaw || 0), s }));
-    const lf = fieldFor(city, P, id, list);
+    const lf = fieldFor(city, P, id);
     const lod = P.models[id].lods[Math.min(1, P.models[id].lods.length - 1)];
     let geo = null;
     const geoFn = () => { if (!geo) { geo = lod.geometry.clone(); geo.scale(s, s, s); if (fit.yaw) geo.rotateY(fit.yaw); } return geo; };
     const mat = Array.isArray(lod.material) ? lod.material[0] : lod.material;
-    items.forEach((p, i) => { p.field = lf; p.index = i; p.geoFn = geoFn; p.mat = mat; });
-    return true;
+    return {
+        attach(key, items, cx, cz, rad) {
+            const list = items.map((p) => ({ x: p.x, y: p.y, z: p.z, rot: (p.rot || 0) + (fit.yaw || 0), s, _hid: p._hid }));
+            lf.add(`s${key}`, list, cx, cz, rad);
+            items.forEach((p, i) => { p.field = lf; p.index = list[i]; p.geoFn = geoFn; p.mat = mat; });
+        },
+        detach(key) { lf.remove(`s${key}`); },
+    };
 }
 
-// Everything the rules scatter. Returns the number of props placed.
-export function scatterProps(city, P) {
+// What a car cannot drive through.
+const SOLID = { covered_car: [1.6, 1.4], concrete_road_barrier: [0.7, 0.8], wooden_picnic_table: [1.1, 0.8], quiver_tree_02: [0.35, 4], portable_generator: [0.5, 0.7] };
+
+// Everything the rules scatter in one chunk of the land.
+export function scatterChunk(city, P, ch) {
     const q = city.quality;
-    const placed = dress(city.plan, city.C, P.zones, P.models, { low: 0.45, medium: 0.75, high: 1, ultra: 1 }[q.name] || 1);
-    let n = 0;
+    const placed = dress(city.plan, ch, P.zones, P.models, { low: 0.45, medium: 0.75, high: 1, ultra: 1 }[q.name] || 1, P.masks);
+    ch.pbrIds = [];
     for (const id of Object.keys(placed)) {
         if (!P.models[id]) continue;
-        fieldFor(city, P, id, placed[id]);
-        n += placed[id].length;
-    }
-    city.dressing = placed;
-    // what a car cannot drive through
-    const SOLID = { covered_car: [1.6, 1.4], concrete_road_barrier: [0.7, 0.8], wooden_picnic_table: [1.1, 0.8], quiver_tree_02: [0.35, 4], portable_generator: [0.5, 0.7] };
-    for (const id of Object.keys(placed)) {
+        fieldFor(city, P, id).add(ch.key, placed[id], ch.cx, ch.cz, ch.rad);
+        ch.pbrIds.push(id);
         const base = id.split(':')[0];
         const rock = /boulder|rock_moss/.test(base);
         if (!SOLID[base] && !rock) continue;
@@ -60,8 +81,12 @@ export function scatterProps(city, P) {
             const size = P.models[id].size;
             const r = rock ? Math.max(size[0], size[2]) * 0.38 * it.s : SOLID[base][0] * (base === 'quiver_tree_02' ? it.s / 3 : 1);
             if (r < 0.45 && rock) continue;
-            city.colliders.addCircle(it.x, it.z, r, it.y - 0.5, it.y + (rock ? size[1] * it.s : SOLID[base][1]), {});
+            const c = city.colliders.addCircle(it.x, it.z, r, it.y - 0.5, it.y + (rock ? size[1] * it.s : SOLID[base][1]), {});
+            if (ch.colRefs) ch.colRefs.push(c);
         }
     }
-    return n;
+}
+export function unscatterChunk(city, ch) {
+    for (const id of ch.pbrIds || []) { const lf = city.pbrFields.get(id); if (lf) lf.remove(ch.key); }
+    ch.pbrIds = null;
 }

@@ -25,7 +25,8 @@ export function pbrFacadeMaterial(P) {
     mat.userData.uNight = { value: 0 };
     mat.userData.uLit = { value: 0.5 };
     const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
-    // type: 0 windows in a wall, 1 curtain wall, 2 shed, 3 hangar, 4 factory windows
+    // type: 0 windows in a wall (none when the window is given no width), 1 curtain wall, 2 shed,
+    // 3 hangar, 4 factory windows, 5 barn
     // flags: 1 stone lintel and sill, 2 colour from the palette, 4 balcony rail, 8 shutters
     const S = [];
     const style = (id, o) => { S[id] = o; };
@@ -38,13 +39,22 @@ export function pbrFacadeMaterial(P) {
     style(FAC.BRICK_RED, { set: L.brick, alt: L.brickOld, type: 0, wall: one, frame: 0xf2efe6, win: [0.72, 1.0, 0.8, 0.07], glass: [0.2, 0.25, 0.3], metal: 0.6, flags: 1 });
     style(FAC.BRICK_BROWN, { set: L.brickBrown, alt: L.brickYellow, type: 0, wall: one, frame: 0xe8e2d2, win: [0.78, 1.05, 0.8, 0.07], glass: [0.2, 0.25, 0.3], metal: 0.6, flags: 1 });
     style(FAC.STUCCO, { set: L.plaster, alt: L.stucco, type: 0, wall: grayTint(0xe2d4ba), frame: 0xffffff, win: [0.7, 0.88, 0.85, 0.06], glass: [0.2, 0.25, 0.3], metal: 0.55, flags: 2 + 8 });
-    style(FAC.HOTEL, { set: L.stucco, alt: L.plaster, type: 0, wall: grayTint(0xeed6ce), frame: 0xf8f4ee, win: [1.4, 1.2, 0.12, 0.06], glass: [0.16, 0.28, 0.4], metal: 0.7, flags: 4 });
+    style(FAC.HOTEL, { set: L.stucco, alt: L.plaster, type: 0, wall: grayTint(0xeed6ce), frame: 0xf8f4ee, win: [1.4, 1.2, 0.12, 0.06], glass: [0.16, 0.28, 0.4], metal: 0.7, flags: 2 + 4 });
     style(FAC.METAL_SHED, { set: L.corrugated, type: 2, wall: grayTint(0x7c8a92), frame: 0x5d646a, glass: [0.5, 0.56, 0.54], metal: 0.2 });
     style(FAC.FACTORY, { set: L.brickOld, alt: L.brickYellow, type: 4, wall: one, frame: 0x34383a, win: [1.75, 1.55, 1.1, 0.07], glass: [0.26, 0.3, 0.3], metal: 0.45, flags: 1 });
     style(FAC.HOUSE, { set: L.siding, alt: L.brickPainted, type: 0, wall: grayTint(0xece8de), frame: 0xffffff, win: [0.66, 0.74, 0.9, 0.06], glass: [0.2, 0.25, 0.3], metal: 0.55, flags: 2 });
     style(FAC.MODERN, { set: L.plaster, alt: L.cladding, type: 0, wall: grayTint(0xeaecec), frame: 0x2c3036, win: [1.42, 0.9, 0.7, 0.05], glass: [0.14, 0.22, 0.3], metal: 0.8 });
     style(FAC.HANGAR, { set: L.corrugated, type: 3, wall: grayTint(0x969ea2), frame: 0x6c757b, glass: [0.3, 0.36, 0.4], metal: 0.5 });
     style(FAC.WOOD, { set: L.wood, type: 0, wall: grayTint(0x8e6240), frame: 0x4a3222, win: [0.62, 0.6, 1.0, 0.07], glass: [0.2, 0.24, 0.26], metal: 0.5 });
+    // the counties: weatherboard and brick houses, barns, silos, strip malls, petrol stations, farm sheds
+    style(FAC.RANCH, { set: L.siding, alt: L.siding, type: 0, wall: grayTint(0xe6e0d2), frame: 0xffffff, win: [0.75, 0.62, 0.95, 0.06], glass: [0.2, 0.25, 0.3], metal: 0.55, flags: 2 + 8 });
+    style(FAC.HOUSE_BRICK, { set: L.brickBrown, alt: L.brick, type: 0, wall: one, frame: 0xf2efe6, win: [0.75, 0.62, 0.95, 0.06], glass: [0.2, 0.25, 0.3], metal: 0.55, flags: 1 + 8 });
+    style(FAC.BARN, { set: L.wood, type: 5, wall: grayTint(0x8a2f25), frame: 0xf0ece2, glass: [0.3, 0.3, 0.28], metal: 0.0 });
+    style(FAC.SILO, { set: L.corrugated, type: 0, wall: grayTint(0xc4c8c6), frame: 0x8a8f96, win: [0, 0, 1, 0.05], glass: [0.3, 0.3, 0.3], metal: 0.3 });
+    style(FAC.STRIP_MALL, { set: L.plaster, alt: L.stucco, type: 0, wall: grayTint(0xe2d6bc), frame: 0x55595e, win: [0, 0, 1, 0.05], glass: [0.2, 0.26, 0.32], metal: 0.6, flags: 2 });
+    style(FAC.PETROL, { set: L.cladding, type: 0, wall: grayTint(0xf0f0ee), frame: 0x2c3036, win: [0, 0, 1, 0.05], glass: [0.14, 0.22, 0.3], metal: 0.8 });
+    style(FAC.FARM_SHED, { set: L.corrugated, type: 2, wall: grayTint(0x8a9a86), frame: 0x6a705e, glass: [0.5, 0.56, 0.54], metal: 0.2 });
+    mat.userData.styleTable = S;       // world/interiors/layout.js cuts its openings by these numbers
     const fa = [], fb = [], fc = [], fd = [], fe = [];
     for (let i = 0; i < FAC_LAYERS; i++) {
         const s = S[i] || S[FAC.CONCRETE], inf = FAC_INFO[i];
@@ -55,7 +65,8 @@ export function pbrFacadeMaterial(P) {
         fe.push(new THREE.Vector4(...s.glass, inf.floorH));
     }
     // colours for rendered and weatherboarded houses (as tints of a mid-grey texture)
-    const pal = [0xe2d4ba, 0xd9c2a0, 0xe8dccb, 0xcfd8d2, 0xe6c9b4, 0xd4d9e0, 0xf0e6d0, 0xc9b79c].map((h) => grayTint(h));
+    // (a coastal city: sand and cream, and the pastels of its beach fronts)
+    const pal = [0xe2d4ba, 0xf2c4c0, 0xe8dccb, 0xbfe3d0, 0xf6dfa4, 0xbcd9ee, 0xf0e6d0, 0xf4c9a4].map((h) => grayTint(h));
     return pbrInject(mat, {
         key: 'facade',
         defines: { ...surfDefines(P), L_ROOF: L.roofing, L_CONC: L.concrete, L_CORR: L.corrugated, L_RUST: L.rust, SHOP_H: SHOP_H.toFixed(2) },
@@ -230,6 +241,22 @@ export function pbrFacadeMaterial(P) {
                             }
                         }
                     } else { fCol *= 0.9; }
+                } else if (fa.y > 4.5) {
+                    // ------------------------------------------------------ barn: boards and battens, big doors with cross braces
+                    float nb = max(1.0, floor(W / 6.0 + 0.5)), cw = W / nb;
+                    float bay = floor(x / cw), px = x - (bay + 0.5) * cw;
+                    float h = hh1(vec3(bay, 3.0, floor(seed * 9973.0) + vFaceId * 17.0));
+                    fCol *= 0.9 + 0.1 * step(0.14, fract(x / 0.32));
+                    if (h < 0.55 && abs(px) < 1.75 && y < 3.5) {
+                        float fr = step(1.58, abs(px)) + step(3.33, y);
+                        float d1 = abs(px / 1.58 - (y / 3.33 * 2.0 - 1.0)), d2 = abs(px / 1.58 + (y / 3.33 * 2.0 - 1.0));
+                        if (fr + step(min(d1, d2), 0.09) > 0.5) { fCol = fd.rgb * (0.75 + 0.25 * s.ao); fRough = 0.7; }
+                        else fCol *= 0.82;
+                    }
+                    if (x < 0.2 || x > W - 0.2 || y > Hh - 0.22) { fCol = fd.rgb * (0.75 + 0.25 * s.ao); fRough = 0.7; }
+                } else if (fa.y < 0.5 && fb.x < 0.01) {
+                    // ------------------------------------------------------ a bare wall: silos, the wall over a row of shops
+                    fCol *= 0.94 + 0.06 * step(0.5, fract(y / 1.2));
                 } else if (fa.y < 1.5 || fa.y > 3.5) {
                     // ------------------------------------------------------ windows
                     float hgt = max(Hh - y0, 0.5);

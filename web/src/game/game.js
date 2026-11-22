@@ -28,9 +28,12 @@ import { installPeople } from './people.js';
 import { Weapons } from './weapons.js';
 import { Loadout } from './loadout.js';
 import { GunShop } from './gunshop.js';
+import { BodyShop } from './bodyshop.js';
 import { prewarmCars } from '../vehicles/carinst.js';
 import { prebuild } from '../vehicles/carprebuild.js';
 import { Range } from './range.js';
+import { installBuildings } from './buildings.js';      // walk-in buildings, shops and destruction
+import { installWeather } from './weather/wxgame.js';
 import { installCrimes } from '../crime/crimes.js';
 import { installRoster } from './roster.js';
 import { Nav } from './nav.js';
@@ -188,6 +191,10 @@ export class Game {
         this.officers = new Officers(this);
         this.gunshop = new GunShop(this);
         this.range = new Range(this);
+        // markers, postcards and the cars standing about the land (rental stations) are not
+        // drawn beyond the old reach of the camera (world/farcull.js)
+        if (this.world.farCull) { this.world.farCull.watch(this.activities.group); this.world.farCull.watchList(() => this.vehicles); }
+        this.bodyshop = new BodyShop(this);         // body shops: paint, kits, wraps, gun finishes (it adds itself to the systems)
         const city = this.world.city, net = this.net;
         this.systems.push(
             { perfName: 'signals', update: (dt) => { net.update(dt); city.updateTrafficLights((t) => net.light(net.nodes[t.node], t.arm), this.camera.position); } },
@@ -195,6 +202,8 @@ export class Game {
             { perfName: 'cleanup', update: () => this.cleanupVehicles() },
         );
         installPeople(this);      // figures and animations for everyone (people.js)
+        installBuildings(this);   // every building can be entered and destroyed (buildings.js)
+        installWeather(this);     // what the weather does in play, and the disasters (game/weather/, game/disasters/)
         this.vehicleCollisions = () => { collideVehicles(this); this.traffic.wakeTouched(this); };
         this.onPedHit = (p, v) => {
             if (v === this.vehicle) { this.police.crime('ped', this.playerPos()); if (this.audio) this.audio.thud(); }
@@ -245,7 +254,7 @@ export class Game {
         Q.treeNear = Math.min(q.treeNear, B.treeNear);
         Q.propRadius = Math.min(q.propRadius, B.propRadius);
         this.resScale = s.resScale;
-        this.camera.far = q.drawDistance * 1.6;
+        this.camera.far = Math.max(q.drawDistance * 1.6, 16000);      // (the far ring is always in sight)
         this.camera.updateProjectionMatrix();
         this.renderer.shadowMap.enabled = q.shadows;
         const sky = this.world.sky;
@@ -259,6 +268,8 @@ export class Game {
         if (this.traffic) this.traffic.setQuality(q.name);
         if (this.peds) this.peds.setQuality(q.name);
         if (this.parked) this.parked.setRadius(Q.propRadius);
+        if (this.interiors) this.interiors.setQuality(q.name);          // how many buildings are open, how much furniture, how many people
+        if (this.destruction) this.destruction.fx.setQuality(q.name);     // how much debris, smoke and flame
         this.world.rain.count = { low: 2500, medium: 5000, high: 8000, ultra: 12000 }[q.name] || 6000;
         this.world.city.setQuality(Q, B);
         if (this.tuner) this.tuner.applyEffects(this);
@@ -267,6 +278,7 @@ export class Game {
         this.input.invertY = s.invertY;
         // (no weather indoors: on the shooting range the choice waits for the way out)
         if (this.range && this.range.active) this.range.back.weather = s.weather; else this.world.weather.setting = s.weather;
+        if (this.wx) this.wx.applySettings();
         if (this.audio) this.audio.setVolume(s.volume, s.music);
         this.ui.setRestartNeeded(this.needsRestart());
         this.pauseDraw = 3;
@@ -349,9 +361,14 @@ export class Game {
         // every gun from the start, for new games and old saves alike (owned guns keep their parts)
         for (const l of this.loadouts) l.giveAll();
         this.weapons.use(this.loadouts[this.who]);
+        if (this.destruction) this.destruction.restore(save ? save.wrecked : null);      // the buildings the player wrecked stay wrecked
         const cfg = this.carConfig || { kind: 'muscle', paint: 0xc8102e, finish: 'metallic', rim: 'five', rimColor: 0x2a2a2a, tint: 0.35, tune: {} };
         this.carConfig = cfg;
-        const spot = save && save.pos ? save.pos : this.startSpot();
+        // (a save from an older map may have its car where there is no land any more)
+        const spot = save && save.pos && this.world.onLand(save.pos.x, save.pos.z) ? save.pos : this.startSpot();
+        this.county = this.world.countyAt(spot.x, spot.z);
+        // the player's home: the flats or the house nearest where the game begins (places.js)
+        if (this.places && (this.progress.home === undefined || !this.interiors.info(this.progress.home))) this.progress.home = this.places.pickHome(spot.x, spot.z);
         if (this.parked) this.parked.clearAround(spot.x, spot.z, 7);
         const car = this.spawnCar(cfg.kind, spot.x, spot.z, spot.yaw, { ...cfg, owned: true, physical: this.quality.name !== 'low', wear: this.quality.name !== 'low' });
         this.ownCar = car;
@@ -408,6 +425,7 @@ export class Game {
         car.onCrash = (c, impact, px, py, pz) => this.onCrash(c, impact, px, py, pz);
         car.onProp = (col, speed, c) => this.onProp(col, speed, c);
         car.onParked = (pc, c) => this.onParkedHit(pc, c);
+        if (opts.look && this.bodyshop) this.bodyshop.dress(car, opts.look);      // an owned car's paint, kit, plate ... (bodyshop.js)
         this.scene.add(car.group);
         this.vehicles.push(car);
         return car;
@@ -543,7 +561,8 @@ export class Game {
             if (d < 60) this.audio.impact(impact * (1 - d / 60), false);
         }
         if (this.peds && impact > 6) this.peds.scare(car.group.position, 25);
-        void px; void py; void pz;
+        // a wall that was hit hard enough gives way (game/destruction.js)
+        if (this.destruction) this.destruction.crash(car, impact, px, py, pz);
     }
 
     onParkedHit(pc, car) {
@@ -656,7 +675,7 @@ export class Game {
         const more = {};
         if (this.crimes) more.crimes = this.crimes.serialize();
         if (this.roster) more.roster = this.roster.serialize();
-        this.saveOk = saveGame({ money: this.money, hour, pos, progress: this.progress, car: this.carConfig, playTime: this.playTime, characters: this.loadouts.map((l) => l.serialize()), character: this.who, summary, ...more }, slot);
+        this.saveOk = saveGame({ money: this.money, hour, pos, progress: this.progress, car: this.carConfig, playTime: this.playTime, characters: this.loadouts.map((l) => l.serialize()), character: this.who, summary, wrecked: this.destruction ? this.destruction.serialize() : [], ...more }, slot);
         this.autosave = 0;
         if (!quiet && this.state === 'playing') this.ui.saving(this.saveOk, this.saveOk ? '' : `The game could not be saved. ${storageErrorText()}`);
         return this.saveOk;
@@ -667,7 +686,7 @@ export class Game {
     // character. Nothing is saved while "Autosave" is Off in the settings.
     autosaveSoon(reason = 'event') {
         if (this.settings.autosave === 0) return false;
-        if (this.state === 'garage' || this.state === 'gunshop') { this.save('auto', true); return this.saveOk; }
+        if (this.state === 'garage' || this.state === 'gunshop' || this.state === 'bodyshop' || this.state === 'modal') { this.save('auto', true); return this.saveOk; }
         this.wantSave = reason;
         return true;
     }
@@ -747,7 +766,7 @@ export class Game {
         this.lostHandled = true;
         this.stopped = true;
         this.lostSaved = false;
-        if (this.state === 'playing' || this.state === 'paused' || this.state === 'gunshop') { this.save('auto', true); this.lostSaved = !!this.saveOk; }
+        if (this.state === 'playing' || this.state === 'paused' || this.state === 'gunshop' || this.state === 'modal') { this.save('auto', true); this.lostSaved = !!this.saveOk; }
         return this.lostSaved;
     }
 
@@ -782,11 +801,15 @@ export class Game {
             if (input.consume('pause') && this.garage) this.garage.close();
         } else if (this.state === 'gunshop') {
             if (input.consume('pause')) this.gunshop.close();
+        } else if (this.state === 'bodyshop') {
+            if (input.consume('pause')) this.bodyshop.back();
         } else if (this.state === 'modal') {
-            // a screen over the game that some system opened (a shop of crime/record.js): Esc closes it
+            // a window over the running game: a panel of the buildings (game/panel.js) or a screen
+            // some other system opened (a shop of crime/record.js): Esc closes it
             if (input.consume('pause') && this.modal) this.modal.close();
         }
         const playing = this.state === 'playing';
+        if (!playing && this.interiors) this.interiors.idle();      // (takes in the map's buildings a few at a time)
         this.frameDt = dt;
         if (!playing) this.ui.padMenu(input.gp, this.rawDt);       // the gamepad in the menus
         // (the weapon wheel slows the world while it is open)
@@ -799,7 +822,9 @@ export class Game {
         else if (this.state === 'title') this.updateTitleCam(dt);
         else if (this.state === 'garage' && this.garage) this.garage.update(dt);
         else if (this.state === 'gunshop') this.gunshop.update(dt);
-        this.world.update(playing ? dt * slow : this.state === 'title' || this.state === 'garage' || this.state === 'gunshop' || this.state === 'switch' ? dt : 0, this.camera.position, this.hour, this.quality);
+        else if (this.state === 'modal' && this.modal && this.modal.update) this.updateModal(dt);
+        else if (this.state === 'bodyshop') this.bodyshop.tick(dt);
+        this.world.update(playing ? dt * slow : this.state === 'title' || this.state === 'garage' || this.state === 'gunshop' || this.state === 'switch' || this.state === 'bodyshop' || (this.state === 'modal' && this.modal && this.modal.update) ? dt : 0, this.camera.position, this.hour, this.quality);
         pt = P.now();
         if (playing) this.updateHud(dt);
         pt = P.lap('hud', pt);
@@ -825,6 +850,7 @@ export class Game {
     }
 
     updatePlay(dt) {
+        if (this.world.farCull) this.world.farKeep = this.vehicle ? this.vehicle.group : null;
         const input = this.input, s = input.state;
         this.playTime += dt;
         // autosave: every so many minutes (the settings say how many, or never), and
@@ -841,7 +867,8 @@ export class Game {
         if (input.consume('earlier')) this.hour = (this.hour + 23) % 24;
         if (input.consume('later')) this.hour = (this.hour + 1) % 24;
         if (input.consume('map')) { this.pause(); return; }
-        if (input.down('KeyN') && !this._zoomHeld) { this.mapZoom = this.mapZoom === 1 ? 0.45 : 1; }
+        // N: the minimap shows 550 m across, 1.2 km, or 3.5 km (for the long roads of the counties)
+        if (input.down('KeyN') && !this._zoomHeld) { this.mapZoom = this.mapZoom === 1 ? 0.45 : this.mapZoom === 0.45 ? 0.16 : 1; }
         this._zoomHeld = input.down('KeyN');
         if (input.consume('camera')) this.rig.mode = (this.rig.mode + 1) % 2;
         this.rig.lookBack = input.down('KeyB');
@@ -854,7 +881,7 @@ export class Game {
         }
         if (this.mode === 'drive' && v) {
             if (input.consume('lights')) { v.lightsOn = !v.lightsOn; v.lightsManual = true; }
-            if (!v.lightsManual) v.lightsOn = this.world.sky.dusk > 0.55 || this.world.weather.fog > 0.4;
+            if (!v.lightsManual) v.lightsOn = this.world.sky.dusk > 0.55 || this.world.weather.fog > 0.4 || !!this.world.weather.lightsNeeded;
             if (input.consume('reset')) this.resetVehicle();
             v.horn = s.horn > 0.5;
             if (v.setControls) v.setControls(s);
@@ -899,6 +926,7 @@ export class Game {
         // camera
         if (this.mode === 'drive' && v) this.rig.vehicle(v, dt, input);
         else this.rig.foot(this.player, dt, input, this.weapons.aimView());
+        if (this.interiors) this.interiors.fixCamera(this.camera, this.rig);      // indoors the camera stays in the room
         if (this.debugCam) {
             // a fixed viewpoint for screenshots and tests: { x, y, z, yaw, pitch }
             const d = this.debugCam;
@@ -914,13 +942,24 @@ export class Game {
         P.lap('weapons', pt);
     }
 
+    // A window is open over the game: the world goes on, the player stands still.
+    updateModal(dt) {
+        this.hour = (this.hour + dt * (24 / (this.settings.dayMinutes * 60))) % 24;
+        for (const veh of this.vehicles) veh.syncVisual(1, dt);
+        for (const sys of this.systems) if (sys.update && sys.modal) sys.update(dt, this);
+        if (this.people) this.people.update(dt, this);
+        this.debris.update(dt, this.camera.position);
+        this.modal.update(dt);
+    }
+
     // A car or motorbike that has gone into the sea or the lake: fade out and put it back
     // on the nearest road.
     checkSunk(dt) {
         const v = this.vehicle;
         if (this.mode !== 'drive' || !v || (v.type !== 'car' && v.type !== 'bike')) { this.sunk = 0; return; }
         const p = v.pos || v.group.position;
-        const wl = this.world.waterLevelAt(p.x, p.z);
+        // (the sea and the lake as they are on the map: a flood does not put the car back, it floats)
+        const wl = this.world.baseWaterLevelAt ? this.world.baseWaterLevelAt(p.x, p.z) : this.world.waterLevelAt(p.x, p.z);
         // deeper than about 0.6 m: wading through the shallows at the beach is fine
         const under = p.y < wl + 0.1 && this.world.groundAt(p.x, p.z, p.y + 1) < wl - 0.6;
         this.sunk = under ? (this.sunk || 0) + dt : 0;
@@ -945,6 +984,9 @@ export class Game {
         const on = v && v.lightsOn && v.type === 'car';
         for (let i = 0; i < 2; i++) {
             const l = this.headLights[i];
+            // (off, the second lamp may light a fire or a room for the buildings: destructfx.js lend())
+            if (!on && i === 1 && this.lendLamp && this.lendLamp(l)) continue;
+            if (l.userData.lent) { l.color.setHex(l.userData.ownColor); l.userData.lent = false; l.angle = 0.55; l.distance = 70; }
             l.intensity = on ? 60 : 0;
             if (!on) continue;
             const side = i === 0 ? 0.6 : -0.6;
@@ -978,8 +1020,14 @@ export class Game {
             this.placeT = 0.5;
             const inRange = this.range && this.range.active;
             ui.setDistrict(inRange ? 'Harbor Arms range' : w.districtName(p.x, p.z), inRange ? '' : nav.streetAt(p.x, p.z));
-            ui.setClock(this.hour, w.weather.mode);
+            ui.setClock(this.hour, w.weather.label || w.weather.mode);
             ui.setCards(this.progress.postcards.length, 40);
+            // crossing a county line: say which county this is
+            const county = w.countyAt(p.x, p.z);
+            if (county >= 0 && county !== this.county) {
+                if (this.county !== undefined && this.county >= 0 && this.state === 'playing') { ui.big(w.countyName(p.x, p.z).toUpperCase(), 2.5); ui.message(`Entering ${w.countyName(p.x, p.z)}`, 4); }
+                this.county = county;
+            }
         }
         ui.setMoney(this.money);
         // the compass: the heading, and the bearings of the waypoint and the objective

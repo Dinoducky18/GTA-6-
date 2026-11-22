@@ -1,14 +1,26 @@
-// People as jointed figures. A figure is a skeleton (pelvis, spine, head, two arms with
-// elbows, two legs with knees and ankles) dressed in blocks: every block of every figure
-// in the game is one instance of one rounded box, so a whole crowd is a single draw call.
-// The skeleton is posed by numbers (poses.js), then hands and feet can be pulled to
-// targets by two-bone inverse kinematics (a hand on a door handle, on a steering wheel).
+// People as jointed figures. A figure is a skeleton: pelvis, three spine joints, neck,
+// head, collar bones, two arms with elbows, wrists and fifteen finger joints each, two
+// legs with knees, ankles and toes, two eyes. It is posed by numbers (poses.js), then
+// hands and feet can be pulled to targets by two-bone inverse kinematics (a hand on a
+// door handle, on a steering wheel; a foot on a kerb), a hand may be given an
+// orientation too, and fingers close on what a hand holds.
 //
-// Faces are simple but they move: brows lift or frown, the mouth opens. Skin gets a wet
-// sheen and beads of sweat as a figure exerts itself or stands in the heat; shirts
-// darken where they are soaked.
+// What is drawn on the skeleton depends on the build. With the people pack (the full
+// build) every figure is one of the hundred people of humanroster.js, a skinned human mesh
+// with clothes, a face and hair, drawn by humans.js and hair.js at a level of detail
+// chosen by distance. Without it (the lite build) a figure is dressed in rounded blocks,
+// all of them instances of one box, as the game drew people before.
+//
+// The public surface is the same either way: FigurePool.make(look), fig.free(), fig.pos,
+// fig.yaw, fig.visible, fig.detail, fig.ghost, fig.parent, fig.setIK(name, target,
+// weight, pole, quat), fig.solve(), fig.draw(), fig.handPos / handQuat / headPos,
+// fig.held, fig.wet, fig.exertion, and the pose vector indexed by P.
 
 import * as THREE from 'three';
+import { peoplePack } from './humanpack.js';
+import { Humans } from './humans.js';
+import { Hair } from './hair.js';
+import { SHAPES, resolveLook } from './humanroster.js';
 
 // ------------------------------------------------------------------ the pose vector
 export const P = {
@@ -19,19 +31,27 @@ export const P = {
     RSP: 16, RSR: 17, RST: 18, RE: 19,
     LHP: 20, LHR: 21, LHT: 22, LK: 23, LA: 24,             // left hip pitch (forward +), roll (out +), twist, knee, ankle
     RHP: 25, RHR: 26, RHT: 27, RK: 28, RA: 29,
-    BROW: 30, MOUTH: 31, N: 32,
+    BROW: 30, MOUTH: 31,                                   // brows -1 (frown) .. 1 (raised), mouth 0 .. 1 open
+    // added with the human figures (0 is neutral for all of them, so older clips need not know them)
+    LGRIP: 32, RGRIP: 33,                                  // fingers: 0 relaxed .. 1 a fist (a hand with an IK target closes by itself)
+    SMILE: 34, BLINK: 35, PAIN: 36, PURSE: 37,             // face: 0 .. 1
+    EYEX: 38, EYEY: 39,                                    // where the eyes look, radians (left +, up +)
+    LTOE: 40, RTOE: 41,                                    // toes bent up, radians (they bend by themselves at toe-off)
+    N: 42,
 };
 // the part of a pose an upper-body action takes over
-export const UPPER = [P.SP, P.SY, P.SR, P.HP, P.HY, P.HR, P.LSP, P.LSR, P.LST, P.LE, P.RSP, P.RSR, P.RST, P.RE, P.BROW, P.MOUTH];
+export const UPPER = [P.SP, P.SY, P.SR, P.HP, P.HY, P.HR, P.LSP, P.LSR, P.LST, P.LE, P.RSP, P.RSR, P.RST, P.RE, P.BROW, P.MOUTH, P.LGRIP, P.RGRIP, P.SMILE, P.PAIN, P.PURSE];
+export const FACE = [P.BROW, P.MOUTH, P.SMILE, P.BLINK, P.PAIN, P.PURSE, P.EYEX, P.EYEY];
 
 const B = { hip: 0.92, spine: 0.1, chest: 0.44, shoulder: 0.21, shoulderY: 0.38, neck: 0.06, upper: 0.29, fore: 0.26, hipW: 0.095, thigh: 0.44, shin: 0.42, ankle: 0.06 };
 export const BODY = B;
 
-const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
-const _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _c = new THREE.Color(), _x = new THREE.Vector3(1, 0, 0), _yAx = new THREE.Vector3(0, 1, 0);
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qs = new THREE.Quaternion(), _qh = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
+const _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _c = new THREE.Color(), _x = new THREE.Vector3(1, 0, 0), _yAx = new THREE.Vector3(0, 1, 0), _zAx = new THREE.Vector3(0, 0, 1), _I = new THREE.Quaternion();
 const _bx = new THREE.Vector3(), _by = new THREE.Vector3(), _bz = new THREE.Vector3(), _bm = new THREE.Matrix4();
+const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
-// A box with softened edges (unit size, centred).
+// ------------------------------------------------------------------ the blocks (lite build)
 function roundedBox() {
     const g = new THREE.BoxGeometry(1, 1, 1, 2, 2, 2);
     const p = g.attributes.position, n = g.attributes.normal;
@@ -46,8 +66,7 @@ function roundedBox() {
     }
     return g;
 }
-
-function figureMaterial(uTime) {
+function boxMaterial(uTime) {
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0 });
     mat.onBeforeCompile = (sh) => {
         sh.uniforms.uTime = uTime;
@@ -62,7 +81,6 @@ function figureMaterial(uTime) {
             .replace('#include <color_fragment>', `#include <color_fragment>
                 float wet = max(vFx.x, 0.0), soak = max(-vFx.x, 0.0), bead = 0.0;
                 if (wet > 0.02) {
-                    // beads of sweat that creep down the skin
                     vec2 g = vec2((vLp.x + vLp.z * 1.37) * 46.0, vLp.y * 27.0);
                     vec2 cell = floor(g);
                     float r = fh(cell);
@@ -76,7 +94,6 @@ function figureMaterial(uTime) {
                     diffuseColor.rgb *= 1.0 - wet * 0.08;
                 }
                 if (soak > 0.02) {
-                    // a shirt darkens where it is soaked: from the chest and the armpits outwards
                     float edge = fh(floor(vLp.xy * 55.0)) * 0.1;
                     float chest = length(vec2(vLp.x * 2.4, (vLp.y - 0.07) * 1.7));
                     float pit = length(vec2((abs(vLp.x) - 0.17) * 3.0, (vLp.y - 0.1) * 2.2));
@@ -115,26 +132,58 @@ export function fullLook(look = {}, rnd = Math.random) {
     return l;
 }
 
+// the lengths the solver needs, for a figure of blocks
+function blockDims(L) {
+    const h = L.height, wS = L.female ? 0.9 : 1, wH = L.female ? 1.1 : 1, v = (x, y, z) => new THREE.Vector3(x, y, z);
+    const d = { hipH: B.hip * h, sp1: v(0, B.spine * h * 0.3, 0), sp2: v(0, B.spine * h * 0.35, 0), sp3: v(0, B.spine * h * 0.35, 0), neck: v(0, B.chest * h, 0), head: v(0, B.neck * h, 0), eye: [v(0.045 * h, 0.14 * h, 0.1 * h), v(-0.045 * h, 0.14 * h, 0.1 * h)], headTop: 0.24 * h, arm: {}, leg: {}, fingers: null };
+    for (const t of [1, -1]) {
+        d.arm[t] = { clav: v(t * 0.04 * h, B.shoulderY * h, 0), sh: v(t * (B.shoulder * h * L.width * wS - 0.04 * h), 0, 0), upper: B.upper * h, fore: B.fore * h, palm: 0.045 * h };
+        d.leg[t] = { hip: v(t * B.hipW * h * L.width * wH, 0, 0), thigh: B.thigh * h, shin: B.shin * h, ankle: B.ankle * h, ball: v(0, -0.03 * h, 0.1 * h), toe: v(0, 0, 0.07 * h) };
+    }
+    return d;
+}
+
 // ------------------------------------------------------------------ the pool
+let shared = null;      // the human renderer is one per page (one scene is ever built)
 export class FigurePool {
-    constructor(scene, capacity = 3600) {
-        this.capacity = capacity;
+    constructor(scene, capacity = 3600, opts = {}) {
+        this.capacity = capacity; this.scene = scene;
         this.uTime = { value: 0 };
+        this.n = 0; this.time = 0;
+        this.figures = new Set();
+        this.camera = opts.camera || null;
+        const pack = opts.blocks ? null : peoplePack();
+        if (pack) {
+            if (!shared || shared.scene !== scene) {
+                const humans = new Humans(scene, pack, null, opts.quality || 'high');
+                humans.build(SHAPES);
+                shared = { scene, humans, hair: new Hair(scene, humans, pack), pools: new Set() };
+            }
+            this.humans = shared.humans; this.hair = shared.hair; shared.pools.add(this);
+            this.list = [];
+            // the camera of the frame, if nobody tells us: a mesh that is always drawn hears of it
+            this.probe = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ visible: true }));
+            this.probe.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+            this.probe.frustumCulled = false;
+            this.probe.onBeforeRender = (r, s, cam) => { if (!cam.isOrthographicCamera) this.seenCamera = cam; };
+            scene.add(this.probe);
+            this.mesh = this.probe;      // (older code hides or shows `mesh`)
+            return;
+        }
         const geo = roundedBox();
         geo.setAttribute('aFx', new THREE.InstancedBufferAttribute(new Float32Array(capacity * 2), 2));
-        this.mesh = new THREE.InstancedMesh(geo, figureMaterial(this.uTime), capacity);
+        this.mesh = new THREE.InstancedMesh(geo, boxMaterial(this.uTime), capacity);
         this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
         this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         this.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
         geo.attributes.aFx.setUsage(THREE.DynamicDrawUsage);
         this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.castShadow = true;
         scene.add(this.mesh);
-        this.n = 0;
-        this.figures = new Set();
     }
+    setQuality(name) { if (this.humans) { this.humans.setQuality(name); this.hair.setQuality(name); } }
     make(look) { const f = new Figure(this, look); this.figures.add(f); return f; }
-    free(f) { this.figures.delete(f); }
-    begin(time) { this.n = 0; this.uTime.value = time; }
+    free(f) { this.figures.delete(f); if (f.hairSlot) this.hair.release(f); }
+    begin(time) { this.n = 0; this.time = time; this.uTime.value = time; if (this.humans) this.list.length = 0; }
     box(q, p, ox, oy, oz, sx, sy, sz, color, fx, ghost) {
         if (this.n >= this.capacity) return;
         _v.set(ox, oy, oz).applyQuaternion(q).add(p);
@@ -148,6 +197,16 @@ export class FigurePool {
         a[i * 2] = fx; a[i * 2 + 1] = ghost;
     }
     end() {
+        if (this.humans) {
+            // every pool of the page hands its figures to the one renderer
+            const h = this.humans, cam = this.camera || this.seenCamera || null;
+            h.begin(this.time);
+            for (const pool of shared.pools) for (const f of pool.list) h.submit(f);
+            h.end(cam);
+            this.hair.update(h.list, cam, this.time);
+            this.n = h.stats.n * 22;      // (the old count of blocks: about 22 a figure)
+            return;
+        }
         this.mesh.count = this.n;
         this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true; this.mesh.geometry.attributes.aFx.needsUpdate = true;
     }
@@ -167,39 +226,73 @@ function boneQuat(out, dir, fwd) {
     return out.setFromRotationMatrix(_bm);
 }
 
+const SIDES = [['L', 1], ['R', -1]];
 export class Figure {
     constructor(pool, look) {
         this.pool = pool;
-        this.look = fullLook(look);
         this.pos = new THREE.Vector3();
         this.yaw = 0;
         this.parent = null;            // a Matrix4 the figure rides on (a car body), or null
         this.pose = new Float32Array(P.N);
         this.visible = true; this.ghost = false; this.detail = 1;
         this.wet = 0; this.exertion = 0;
-        // inverse kinematics: target (world), weight, pole (world direction for elbow or knee)
+        this.lod = 2; this.hero = false;
+        this.expr = new Float32Array(8);
+        this.wind = 0;
+        // inverse kinematics: target (world), weight, pole (world direction for elbow or knee), orientation
         this.ik = { handL: null, handR: null, footL: null, footR: null };
-        this.f = { base: new Frame(), pelvis: new Frame(), chest: new Frame(), head: new Frame(), uaL: new Frame(), faL: new Frame(), hL: new Frame(), uaR: new Frame(), faR: new Frame(), hR: new Frame(), thL: new Frame(), shL: new Frame(), ftL: new Frame(), thR: new Frame(), shR: new Frame(), ftR: new Frame() };
+        const f = this.f = {};
+        for (const n of ['base', 'pelvis', 'sp1', 'sp2', 'chest', 'neck', 'head', 'eyeL', 'eyeR', 'clL', 'uaL', 'faL', 'hL', 'gL', 'clR', 'uaR', 'faR', 'hR', 'gR', 'thL', 'shL', 'ftL', 'toeL', 'thR', 'shR', 'ftR', 'toeR']) f[n] = new Frame();
         this.held = null;              // an Object3D carried in the right hand
+        this.setLook(look);
+    }
+
+    // Who this figure is. (Also for changing a figure's clothes: the roster entry may change.)
+    setLook(look) {
+        const pool = this.pool;
+        if (pool.humans) {
+            const { entry, over } = resolveLook(look || {});
+            this.entry = entry;
+            // the old fields other code reads (height, width, female, gait ...) describe the person shown
+            this.look = fullLook({ ...(look || {}), female: entry.female, height: entry.height, gait: (look && look.gait) || entry.gait });
+            this.h = pool.humans.look(entry, over);
+            this.dims = this.h.shape.dims;
+            const hb = pool.humans.bone, nb = pool.humans.pack.bones.length + 2, f = this.f;
+            this.bf = this.bf || new Float32Array(nb * 7);
+            this.bmap = [[hb.Root, f.base], [hb.pelvis, f.pelvis], [hb.spine_01, f.sp1], [hb.spine_02, f.sp2], [hb.spine_03, f.chest], [hb.neck_01, f.neck], [hb.head, f.head], [hb.eye_l, f.eyeL], [hb.eye_r, f.eyeR],
+                [hb.clavicle_l, f.clL], [hb.upperarm_l, f.uaL], [hb.lowerarm_l, f.faL], [hb.hand_l, f.hL], [hb.clavicle_r, f.clR], [hb.upperarm_r, f.uaR], [hb.lowerarm_r, f.faR], [hb.hand_r, f.hR],
+                [hb.thigh_l, f.thL], [hb.calf_l, f.shL], [hb.foot_l, f.ftL], [hb.ball_l, f.toeL], [hb.thigh_r, f.thR], [hb.calf_r, f.shR], [hb.foot_r, f.ftR], [hb.ball_r, f.toeR]];
+        } else {
+            this.look = fullLook(look);
+            this.dims = blockDims(this.look);
+        }
     }
 
     free() { this.pool.free(this); }
 
-    // World position of a hand ('L' or 'R') after solve(): where a held thing goes.
-    handPos(side, out) { return out.copy(this.f['h' + side].p); }
+    // World position of a hand ('L' or 'R') after solve(): the middle of the palm, where a
+    // held thing goes and where an IK target puts it.
+    handPos(side, out) { return out.copy(this.f['g' + side].p); }
     handQuat(side, out) { return out.copy(this.f['h' + side].q); }
     headPos(out) { return out.copy(this.f.head.p); }
+    // (for the eyes camera and for looking at someone)
+    eyePos(out) { return out.copy(this.f.eyeL.p).add(this.f.eyeR.p).multiplyScalar(0.5); }
 
-    setIK(name, target, weight = 1, pole = null) {
+    // Pull a hand or a foot to a point in the world. weight 0..1 blends from the posed
+    // limb; pole is a world direction for the elbow or knee; quat (hands and feet) is the
+    // orientation the hand or foot takes at the target.
+    setIK(name, target, weight = 1, pole = null, quat = null) {
         if (!target || weight <= 0) { this.ik[name] = null; return; }
-        const k = this.ik[name] || (this.ik[name] = { t: new THREE.Vector3(), w: 0, pole: new THREE.Vector3(), hasPole: false });
+        const k = this.ik[name] || (this.ik[name] = { t: new THREE.Vector3(), w: 0, pole: new THREE.Vector3(), hasPole: false, q: new THREE.Quaternion(), hasQ: false });
         k.t.copy(target); k.w = weight;
         k.hasPole = !!pole; if (pole) k.pole.copy(pole);
+        k.hasQ = !!quat; if (quat) k.q.copy(quat);
+        k.auto = false;                // (the animator marks the foot targets it sets itself)
     }
 
     // Work out every joint from the pose (and the IK targets).
     solve() {
-        const f = this.f, a = this.pose, L = this.look, h = L.height;
+        const f = this.f, a = this.pose, D = this.dims;
         const base = f.base;
         base.q.setFromAxisAngle(_yAx, this.yaw);
         base.p.copy(this.pos);
@@ -207,26 +300,110 @@ export class Figure {
             base.p.applyMatrix4(this.parent);
             base.q.premultiply(_q.setFromRotationMatrix(this.parent));
         }
-        // pelvis
+        // pelvis (its origin is between the hip joints)
         f.pelvis.q.copy(base.q).multiply(_q.setFromEuler(_e.set(a[P.PITCH], a[P.YAW], a[P.ROLL], 'YXZ')));
-        f.pelvis.p.set(a[P.X], a[P.Y] + B.hip * h, a[P.Z]).applyQuaternion(base.q).add(base.p);
-        // chest and head
-        f.chest.q.copy(f.pelvis.q).multiply(_q.setFromEuler(_e.set(a[P.SP], a[P.SY], a[P.SR], 'YXZ')));
-        f.chest.p.set(0, B.spine * h, 0).applyQuaternion(f.pelvis.q).add(f.pelvis.p);
-        f.head.q.copy(f.chest.q).multiply(_q.setFromEuler(_e.set(a[P.HP], a[P.HY], a[P.HR], 'YXZ')));
-        f.head.p.set(0, (B.chest + B.neck) * h, 0).applyQuaternion(f.chest.q).add(f.chest.p);
-        const wS = L.female ? 0.9 : 1, wH = L.female ? 1.1 : 1;
-        this.limb(f.chest, f.uaL, f.faL, f.hL, B.shoulder * h * L.width * wS, B.shoulderY * h, a[P.LSP], a[P.LSR], a[P.LST], -a[P.LE], B.upper * h, B.fore * h, this.ik.handL, 1, true);
-        this.limb(f.chest, f.uaR, f.faR, f.hR, -B.shoulder * h * L.width * wS, B.shoulderY * h, a[P.RSP], -a[P.RSR], -a[P.RST], -a[P.RE], B.upper * h, B.fore * h, this.ik.handR, -1, true);
-        this.limb(f.pelvis, f.thL, f.shL, f.ftL, B.hipW * h * L.width * wH, 0, a[P.LHP], a[P.LHR], a[P.LHT], a[P.LK], B.thigh * h, B.shin * h, this.ik.footL, 1, false);
-        this.limb(f.pelvis, f.thR, f.shR, f.ftR, -B.hipW * h * L.width * wH, 0, a[P.RHP], -a[P.RHR], -a[P.RHT], a[P.RK], B.thigh * h, B.shin * h, this.ik.footR, -1, false);
-        f.ftL.q.multiply(_q.setFromAxisAngle(_x, a[P.LA]));
-        f.ftR.q.multiply(_q.setFromAxisAngle(_x, a[P.RA]));
+        f.pelvis.p.set(a[P.X], a[P.Y] + D.hipH, a[P.Z]).applyQuaternion(base.q).add(base.p);
+        // the spine bends over three joints, the neck takes part of the head's turn
+        _qs.setFromEuler(_e.set(a[P.SP], a[P.SY], a[P.SR], 'YXZ'));
+        f.sp1.q.copy(f.pelvis.q).multiply(_q.copy(_I).slerp(_qs, 0.3));
+        f.sp1.p.copy(D.sp1).applyQuaternion(f.pelvis.q).add(f.pelvis.p);
+        f.sp2.q.copy(f.pelvis.q).multiply(_q.copy(_I).slerp(_qs, 0.65));
+        f.sp2.p.copy(D.sp2).applyQuaternion(f.sp1.q).add(f.sp1.p);
+        f.chest.q.copy(f.pelvis.q).multiply(_qs);
+        f.chest.p.copy(D.sp3).applyQuaternion(f.sp2.q).add(f.sp2.p);
+        _qh.setFromEuler(_e.set(a[P.HP], a[P.HY], a[P.HR], 'YXZ'));
+        f.neck.q.copy(f.chest.q).multiply(_q.copy(_I).slerp(_qh, 0.4));
+        f.neck.p.copy(D.neck).applyQuaternion(f.chest.q).add(f.chest.p);
+        f.head.q.copy(f.chest.q).multiply(_qh);
+        f.head.p.copy(D.head).applyQuaternion(f.neck.q).add(f.neck.p);
+        _q.setFromEuler(_e.set(-a[P.EYEY], a[P.EYEX], 0, 'YXZ'));
+        f.eyeL.q.copy(f.head.q).multiply(_q); f.eyeR.q.copy(f.eyeL.q);
+        f.eyeL.p.copy(D.eye[0]).applyQuaternion(f.head.q).add(f.head.p);
+        f.eyeR.p.copy(D.eye[1]).applyQuaternion(f.head.q).add(f.head.p);
+        for (const [S, t] of SIDES) {
+            // arm: the collar bone lifts as the arm goes up
+            const A = D.arm[t], o = t > 0 ? P.LSP : P.RSP, cl = f['cl' + S], ua = f['ua' + S], fa = f['fa' + S], hd = f['h' + S], gp = f['g' + S];
+            const lift = c01((Math.abs(a[o + 1]) + Math.max(0, a[o]) * 0.6 - 1.1) / 1.5) * 0.42;
+            cl.q.copy(f.chest.q).multiply(_q.setFromAxisAngle(_zAx, t * lift));
+            cl.p.copy(A.clav).applyQuaternion(f.chest.q).add(f.chest.p);
+            ua.p.copy(A.sh).applyQuaternion(cl.q).add(cl.p);
+            const ik = this.ik[t > 0 ? 'handL' : 'handR'];
+            this.limb(f.chest, ua, fa, hd, a[o], t * a[o + 1], t * a[o + 2], -a[o + 3], A.upper, A.fore, ik, t, true, A.palm);
+            gp.p.set(0, -A.palm, 0).applyQuaternion(hd.q).add(hd.p); gp.q.copy(hd.q);
+            // leg
+            const Lg = D.leg[t], l = t > 0 ? P.LHP : P.RHP, th = f['th' + S], sh = f['sh' + S], ft = f['ft' + S], toe = f['toe' + S];
+            th.p.copy(Lg.hip).applyQuaternion(f.pelvis.q).add(f.pelvis.p);
+            const fk = this.ik[t > 0 ? 'footL' : 'footR'];
+            this.limb(f.pelvis, th, sh, ft, a[l], t * a[l + 1], t * a[l + 2], a[l + 3], Lg.thigh, Lg.shin, fk, t, false, 0);
+            if (!(fk && fk.hasQ)) ft.q.multiply(_q.setFromAxisAngle(_x, a[l + 4]));
+            // toes: flat on the ground while the heel is up
+            toe.p.copy(Lg.ball).applyQuaternion(ft.q).add(ft.p);
+            _v.set(0, 0, 1).applyQuaternion(ft.q);
+            const up = _v2.set(0, 1, 0).applyQuaternion(base.q);
+            const down = -_v.dot(up), hgt = _v3.subVectors(toe.p, base.p).dot(up);
+            const bend = a[t > 0 ? P.LTOE : P.RTOE] + (down > 0 && !this.parent ? Math.min(0.9, Math.asin(Math.min(1, down))) * c01(1 - (hgt - 0.05) / 0.08) : 0);
+            toe.q.copy(ft.q).multiply(_q.setFromAxisAngle(_x, -bend));
+        }
+        if (this.bf) this.bones();
+    }
+
+    // The skeleton from the fifteen points of a ragdoll (ragdoll.js) instead of from a pose.
+    solvePoints(pt) {
+        const f = this.f, D = this.dims, g = (i, out) => out.set(pt[i * 3], pt[i * 3 + 1], pt[i * 3 + 2]);
+        const basis = (out, x, up) => { _bx.copy(x).normalize(); _bz.crossVectors(_bx, up).normalize(); _by.crossVectors(_bz, _bx); _bm.makeBasis(_bx, _by, _bz); return out.setFromRotationMatrix(_bm); };
+        f.base.p.set(pt[0], pt[1] - D.hipH, pt[2]); f.base.q.identity();
+        g(0, f.pelvis.p);
+        basis(f.pelvis.q, _v.subVectors(g(9, _v2), g(12, _v3)), _v4.subVectors(g(1, _v4), f.pelvis.p));
+        basis(f.chest.q, _v.subVectors(g(3, _v2), g(6, _v3)), _v4.subVectors(g(1, _v4), f.pelvis.p));
+        f.sp1.q.copy(f.pelvis.q).slerp(f.chest.q, 0.3); f.sp1.p.copy(D.sp1).applyQuaternion(f.pelvis.q).add(f.pelvis.p);
+        f.sp2.q.copy(f.pelvis.q).slerp(f.chest.q, 0.65); f.sp2.p.copy(D.sp2).applyQuaternion(f.sp1.q).add(f.sp1.p);
+        f.chest.p.copy(D.sp3).applyQuaternion(f.sp2.q).add(f.sp2.p);
+        f.neck.p.copy(D.neck).applyQuaternion(f.chest.q).add(f.chest.p);
+        basis(f.head.q, _v.set(1, 0, 0).applyQuaternion(f.chest.q), _v4.subVectors(g(2, _v4), f.neck.p));
+        f.neck.q.copy(f.chest.q).slerp(f.head.q, 0.4);
+        f.head.p.copy(D.head).applyQuaternion(f.neck.q).add(f.neck.p);
+        f.eyeL.q.copy(f.head.q); f.eyeR.q.copy(f.head.q);
+        f.eyeL.p.copy(D.eye[0]).applyQuaternion(f.head.q).add(f.head.p); f.eyeR.p.copy(D.eye[1]).applyQuaternion(f.head.q).add(f.head.p);
+        for (const [S, t] of SIDES) {
+            const A = D.arm[t], cl = f['cl' + S], ua = f['ua' + S], fa = f['fa' + S], hd = f['h' + S], gp = f['g' + S], i0 = t > 0 ? 3 : 6;
+            cl.q.copy(f.chest.q); cl.p.copy(A.clav).applyQuaternion(f.chest.q).add(f.chest.p);
+            ua.p.copy(A.sh).applyQuaternion(cl.q).add(cl.p);
+            const fwd = _v4.set(0, 0, 1).applyQuaternion(f.chest.q);
+            boneQuat(ua.q, _v.subVectors(g(i0 + 1, _v2), g(i0, _v3)), fwd);
+            fa.p.set(0, -A.upper, 0).applyQuaternion(ua.q).add(ua.p);
+            boneQuat(fa.q, _v.subVectors(g(i0 + 2, _v2), g(i0 + 1, _v3)), fwd);
+            hd.p.set(0, -A.fore, 0).applyQuaternion(fa.q).add(fa.p); hd.q.copy(fa.q);
+            gp.p.set(0, -A.palm, 0).applyQuaternion(hd.q).add(hd.p); gp.q.copy(hd.q);
+            const Lg = D.leg[t], th = f['th' + S], sh = f['sh' + S], ft = f['ft' + S], toe = f['toe' + S], j0 = t > 0 ? 9 : 12;
+            th.p.copy(Lg.hip).applyQuaternion(f.pelvis.q).add(f.pelvis.p);
+            const pf = _v4.set(0, 0, 1).applyQuaternion(f.pelvis.q);
+            boneQuat(th.q, _v.subVectors(g(j0 + 1, _v2), g(j0, _v3)), pf);
+            sh.p.set(0, -Lg.thigh, 0).applyQuaternion(th.q).add(th.p);
+            boneQuat(sh.q, _v.subVectors(g(j0 + 2, _v2), g(j0 + 1, _v3)), pf);
+            ft.p.set(0, -Lg.shin, 0).applyQuaternion(sh.q).add(sh.p);
+            ft.q.copy(sh.q).multiply(_q.setFromAxisAngle(_x, 0.4));
+            toe.p.copy(Lg.ball).applyQuaternion(ft.q).add(ft.p); toe.q.copy(ft.q);
+        }
+        if (this.bf) this.bones();
+    }
+    // The bones as they are now, for blending out of a ragdoll: keep(out) stores them,
+    // blend(kept, w) moves the present bones towards the kept ones (w 1: all kept).
+    keepBones(out) { if (this.bf) (out || (out = new Float32Array(this.bf.length))).set(this.bf); return out; }
+    blendBones(kept, w) {
+        const bf = this.bf;
+        if (!bf || !kept || w <= 0) return;
+        for (let o = 0; o < bf.length; o += 7) {
+            bf[o] += (kept[o] - bf[o]) * w; bf[o + 1] += (kept[o + 1] - bf[o + 1]) * w; bf[o + 2] += (kept[o + 2] - bf[o + 2]) * w;
+            const d = bf[o + 3] * kept[o + 3] + bf[o + 4] * kept[o + 4] + bf[o + 5] * kept[o + 5] + bf[o + 6] * kept[o + 6], s = d < 0 ? -1 : 1;
+            let x = bf[o + 3] + (kept[o + 3] * s - bf[o + 3]) * w, y = bf[o + 4] + (kept[o + 4] * s - bf[o + 4]) * w, z = bf[o + 5] + (kept[o + 5] * s - bf[o + 5]) * w, q = bf[o + 6] + (kept[o + 6] * s - bf[o + 6]) * w;
+            const l = Math.hypot(x, y, z, q) || 1;
+            bf[o + 3] = x / l; bf[o + 4] = y / l; bf[o + 5] = z / l; bf[o + 6] = q / l;
+        }
     }
 
     // One arm or leg: forward kinematics, then pulled to its IK target if it has one.
-    limb(root, up, low, end, ox, oy, pitch, roll, twist, bend, la, lb, ik, side, arm) {
-        up.p.set(ox, oy, 0).applyQuaternion(root.q).add(root.p);
+    // up.p is set by the caller. For an arm the target is where the palm goes.
+    limb(root, up, low, end, pitch, roll, twist, bend, la, lb, ik, side, arm, palm) {
         up.q.copy(root.q).multiply(_q.setFromEuler(_e.set(-pitch, twist, roll, 'YZX')));
         low.p.set(0, -la, 0).applyQuaternion(up.q).add(up.p);
         low.q.copy(up.q).multiply(_q.setFromAxisAngle(_x, bend));
@@ -234,14 +411,17 @@ export class Figure {
         end.q.copy(low.q);
         if (!ik || ik.w <= 0) return;
         // two-bone IK towards the target (blended in by its weight)
-        const T = _v2.copy(end.p).lerp(ik.t, Math.min(1, ik.w));
+        const w = Math.min(1, ik.w);
+        let reach = lb + palm;
+        const T = _v2.set(0, -reach, 0).applyQuaternion(low.q).add(low.p).lerp(ik.t, w);
+        if (ik.hasQ && palm > 0) { T.sub(_v.set(0, -palm, 0).applyQuaternion(ik.q).multiplyScalar(w)).addScaledVector(_v.set(0, -palm, 0).applyQuaternion(low.q), 1 - w); reach = lb; }
         const d = _v3.subVectors(T, up.p);
         let dist = d.length();
-        const max = la + lb - 0.004, min = Math.abs(la - lb) + 0.02;
+        const max = la + reach - 0.004, min = Math.abs(la - reach) + 0.02;
         if (dist > max) { T.copy(up.p).addScaledVector(d, max / dist); dist = max; }
         if (dist < min) dist = min;
         d.normalize();
-        const cosA = Math.min(1, Math.max(-1, (la * la + dist * dist - lb * lb) / (2 * la * dist)));
+        const cosA = Math.min(1, Math.max(-1, (la * la + dist * dist - reach * reach) / (2 * la * dist)));
         // which way the elbow or knee points
         const pole = _v4;
         if (ik.hasPole) pole.copy(ik.pole);
@@ -251,16 +431,60 @@ export class Figure {
         if (pole.lengthSq() < 1e-6) pole.set(0, 0, arm ? -1 : 1).applyQuaternion(root.q);
         pole.normalize();
         low.p.copy(up.p).addScaledVector(d, la * cosA).addScaledVector(pole, la * Math.sqrt(1 - cosA * cosA));
-        end.p.copy(T);
         const fwd = _v.set(0, 0, 1).applyQuaternion(root.q);
         boneQuat(up.q, _v3.subVectors(low.p, up.p), arm ? fwd : pole);
-        boneQuat(low.q, _v3.subVectors(end.p, low.p), arm ? fwd : pole);
+        boneQuat(low.q, _v3.subVectors(T, low.p), arm ? fwd : pole);
+        end.p.set(0, -lb, 0).applyQuaternion(low.q).add(low.p);
         end.q.copy(low.q);
+        if (ik.hasQ) end.q.slerp(ik.q, w);
     }
 
-    // Put the figure's blocks into the pool (after solve()).
+    // The skeleton as the renderer wants it: position and quaternion of every bone,
+    // with the fingers curled by what the hands are doing.
+    bones() {
+        const bf = this.bf, f = this.f, a = this.pose;
+        for (const [b, fr] of this.bmap) { const o = b * 7; bf[o] = fr.p.x; bf[o + 1] = fr.p.y; bf[o + 2] = fr.p.z; bf[o + 3] = fr.q.x; bf[o + 4] = fr.q.y; bf[o + 5] = fr.q.z; bf[o + 6] = fr.q.w; }
+        const fin = this.dims.fingers;
+        if (!fin || this.lod > 0) return;      // (further off the fingers ride on the hands: humans.js)
+        for (const [S, t] of SIDES) {
+            const hd = f['h' + S], ik = this.ik[t > 0 ? 'handL' : 'handR'];
+            const grip = Math.max(a[t > 0 ? P.LGRIP : P.RGRIP], ik ? Math.min(1, ik.w) * (this.gripMax ?? 0.8) : 0, t < 0 && this.held ? 0.85 : 0);
+            for (let k = 0; k < 5; k++) {
+                const segs = fin[t][k];
+                // relaxed fingers curl a little, more towards the little finger; the thumb closes less
+                const curl = k === 0 ? 0.15 + grip * 0.5 : 0.32 + k * 0.05 + grip;
+                let pq = hd.q, px = hd.p.x, py = hd.p.y, pz = hd.p.z;
+                for (let m = 0; m < 3; m++) {
+                    const sg = segs[m], o = sg.bone * 7;
+                    _v.copy(sg.off).applyQuaternion(pq);
+                    px += _v.x; py += _v.y; pz += _v.z;
+                    _q.copy(pq).multiply(sg.q).multiply(_q2.setFromAxisAngle(sg.axis, -t * curl * (m === 0 ? (k === 0 ? 0.5 : 0.8) : 1)));
+                    bf[o] = px; bf[o + 1] = py; bf[o + 2] = pz; bf[o + 3] = _q.x; bf[o + 4] = _q.y; bf[o + 5] = _q.z; bf[o + 6] = _q.w;
+                    pq = _qf[m].copy(_q);
+                }
+            }
+        }
+    }
+
+    // Hand the figure to the renderer (after solve()).
     draw() {
+        const f = this.f;
+        if (this.held) { this.held.position.copy(f.gR.p); this.held.quaternion.copy(f.hR.q); }
         if (!this.visible) return;
+        if (this.pool.humans) {
+            // the face, from the pose's channels
+            const a = this.pose, X = this.expr, br = a[P.BROW], mo = c01(a[P.MOUTH]);
+            const t = this.pool.time * 0.27 + (this.h.seed * 17.3), bl = t - Math.floor(t);      // a blink every few seconds
+            X[0] = mo * 0.8; X[1] = c01(a[P.SMILE]); X[2] = c01(br) * (1 - mo * 0.5); X[3] = c01(-br);
+            X[4] = Math.max(c01(a[P.BLINK]), bl < 0.035 ? Math.sin(bl / 0.035 * Math.PI) : 0); X[5] = c01(a[P.PAIN]); X[6] = c01(br) * mo; X[7] = c01(a[P.PURSE]);
+            this.pool.list.push(this);
+            return;
+        }
+        this.blocks();
+    }
+
+    // The figure as rounded blocks (the lite build).
+    blocks() {
         const pl = this.pool, f = this.f, L = this.look, h = L.height, w = L.width * L.build, a = this.pose;
         const g = this.ghost ? 1 : 0;
         const wet = Math.min(1, this.wet), soak = -Math.min(1, Math.max(0, this.wet - 0.25) * 1.3);
@@ -308,6 +532,6 @@ export class Figure {
             pl.box(sh.q, sh.p, 0, -B.shin * h * 0.5, 0, sw, B.shin * h + 0.03, sw, L.shorts ? skin : pants, L.shorts ? wet : 0, g);
             pl.box(ft.q, ft.p, 0, -0.025 * h, 0.055 * h, 0.095 * h, 0.07 * h, 0.25 * h, L.shoes, 0, g);
         }
-        if (this.held) { this.held.position.copy(f.hR.p); this.held.quaternion.copy(f.hR.q); }
     }
 }
+const _qf = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];

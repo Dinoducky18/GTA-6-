@@ -9,6 +9,7 @@ const EDGE_KEYS = {
     Digit0: 'slot10', Minus: 'slot11',     // melee weapons, tools
     KeyG: 'act2',                          // the second thing on offer: force the door, threaten, light it
     KeyU: 'surrender', KeyJ: 'record', KeyK: 'greet',
+    KeyN: 'throw',                         // a hand grenade (game/explosives.js)
 };
 
 export class Input {

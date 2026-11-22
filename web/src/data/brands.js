@@ -11,6 +11,10 @@ export const SHOPS = [
 export const HOTELS = ['HILTON', 'MARRIOTT', 'HYATT', 'SHERATON', 'HOLIDAY INN', 'RADISSON', 'WESTIN', 'FOUR SEASONS'];
 export const FIRMS = ['FEDEX', 'UPS', 'DHL', 'AMAZON', 'CATERPILLAR', 'JOHN DEERE', 'GENERAL ELECTRIC', 'SHELL', 'CHEVRON', 'GOODYEAR', 'MICHELIN'];
 
+// Along the roads of the counties: petrol stations (lettering only) and the plain words on
+// a school, a feed store, a clubhouse and a sawmill.
+export const ROADSIDE = ['EXXON', 'TEXACO', 'BP', 'GAS & GO', 'SCHOOL', 'FEED & SEED', 'COUNTRY DINER', 'GOLF CLUB', 'MILLBROOK LUMBER'];
+
 // Port Meridian's own businesses (invented for this game).
 export const LOCAL = [
     'MERIDIAN BANK', 'HARBOR LIGHT DINER', 'NEON NOODLE', 'PIER 9 FISH', 'SALT & SAGE', 'RUST CITY TOOLS', 'OLD QUARTER BOOKS',

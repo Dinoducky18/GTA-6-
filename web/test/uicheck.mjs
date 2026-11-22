@@ -68,7 +68,7 @@ try {
         return out;
     });
     log(`settings: ${JSON.stringify(st)}`);
-    check(st.tabs.join() === 'Picture,Game,Sound,Controls,Interface' && st.game.includes('Autosave') && !st.game.includes('Picture quality'), `the settings' tabs are wrong (${JSON.stringify(st.tabs)}, ${JSON.stringify(st.game)})`);
+    check(st.tabs.slice(0, 5).join() === 'Picture,Game,Sound,Controls,Interface' && (st.tabs.length === 5 || st.tabs[5] === 'Weather') && st.game.includes('Autosave') && !st.game.includes('Picture quality'), `the settings' tabs are wrong (${JSON.stringify(st.tabs)}, ${JSON.stringify(st.game)})`);
     check(st.noanim && st.auto && st.slider[1] < st.slider[0], `the animation switch or the arrow keys on a slider do not work (${JSON.stringify(st)})`);
     await dom('#settings button[data-act="back"]');
 

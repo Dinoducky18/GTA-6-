@@ -9,8 +9,11 @@ export const FAC = {
     METAL_SHED: 8, FACTORY: 9, HOUSE: 10, MODERN: 11,
     SHOP0: 12, SHOP1: 13, SHOP2: 14, SHOP3: 15,
     ROOF: 16, HANGAR: 17, CONCRETE: 18, WOOD: 19,
+    // the counties: suburban houses (weatherboard and brick), barns, silos and grain
+    // elevators, strip malls, petrol station shops, farm and machine sheds
+    RANCH: 20, HOUSE_BRICK: 21, BARN: 22, SILO: 23, STRIP_MALL: 24, PETROL: 25, FARM_SHED: 26,
 };
-export const FAC_LAYERS = 20;
+export const FAC_LAYERS = 27;
 
 // tileW = bays*bayW, tileH = floors*floorH
 export const FAC_INFO = [
@@ -34,6 +37,13 @@ export const FAC_INFO = [
     { bays: 2, floors: 1, bayW: 8, floorH: 10, glass: 0.1 },       // hangar
     { bays: 3, floors: 3, bayW: 3.4, floorH: 3.4, glass: 0.3 },    // concrete panels
     { bays: 2, floors: 1, bayW: 3.0, floorH: 3.0, glass: 0.3 },    // wood cabin
+    { bays: 3, floors: 2, bayW: 3.4, floorH: 3.0, glass: 0.4 },    // suburban house, weatherboard
+    { bays: 3, floors: 2, bayW: 3.6, floorH: 3.0, glass: 0.4 },    // suburban house, brick
+    { bays: 2, floors: 1, bayW: 6.0, floorH: 6.4, glass: 0.05 },   // barn: boards, a big door
+    { bays: 2, floors: 2, bayW: 4.5, floorH: 8.0, glass: 0 },      // silo, grain elevator: bare ribbed metal
+    { bays: 3, floors: 1, bayW: 4.0, floorH: 5.6, glass: 0.3 },    // strip mall (shop fronts below)
+    { bays: 3, floors: 1, bayW: 4.0, floorH: 4.8, glass: 0.5 },    // petrol station shop
+    { bays: 2, floors: 1, bayW: 6.0, floorH: 4.6, glass: 0.05 },   // farm shed
 ];
 export const SHOP_H = 4.6;
 

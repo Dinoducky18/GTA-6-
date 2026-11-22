@@ -23,7 +23,9 @@ export const DEFAULTS = {
     volume: 0.8,
     music: 0.5,
     sensitivity: 1.0,
-    weather: 'auto',
+    weather: 'auto',       // or one kind held everywhere (world/weather/sim.js KIND_IDS)
+    season: 'auto',        // auto (the calendar), spring, summer, autumn, winter
+    disasters: 'rare',     // off, rare, often
     dayMinutes: 12,
     invertY: false,
     autoRes: true,

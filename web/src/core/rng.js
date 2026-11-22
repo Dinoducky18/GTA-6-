@@ -31,8 +31,10 @@ export function hash2(x, y, seed = 0) { return hash3(x, y, 0, seed); }
 
 // Classic gradient noise with a seeded permutation table per seed.
 const permCache = new Map();
+const permSmall = new Array(1024).fill(null);     // seeds 0..1023: no Map lookup in the inner loops
 function permFor(seed) {
-    let p = permCache.get(seed);
+    const small = seed >= 0 && seed < 1024 && (seed | 0) === seed;
+    let p = small ? permSmall[seed] : permCache.get(seed);
     if (p) return p;
     const r = mulberry32((seed * 7919 + 13) >>> 0);
     const a = new Uint8Array(256);
@@ -43,7 +45,7 @@ function permFor(seed) {
     }
     p = new Uint8Array(512);
     for (let i = 0; i < 512; i++) p[i] = a[i & 255];
-    permCache.set(seed, p);
+    if (small) permSmall[seed] = p; else permCache.set(seed, p);
     return p;
 }
 const GX = new Float32Array(16), GY = new Float32Array(16);

@@ -20,13 +20,16 @@
 
 import * as THREE from 'three';
 import { paintDecals, PLATE_STEP, PLATE_COLS, PLATE_ROWS } from './cardecals.js';
+import { LOOK_UNI, LOOK_FUNCS, LOOK_PAINT, lookUniforms, setLookOn } from './carlook.js';      // body shop looks (all zero: factory)
 
 export const FINISHES = {
     gloss: { rough: 0.3, metal: 0.0, clear: 1.0, flake: 0 },
     metallic: { rough: 0.38, metal: 0.55, clear: 1.0, flake: 1 },
     pearl: { rough: 0.32, metal: 0.4, clear: 1.0, flake: 0.6, sheen: 0.5 },
     matte: { rough: 0.8, metal: 0.05, clear: 0.0, flake: 0 },
+    satin: { rough: 0.55, metal: 0.25, clear: 0.35, flake: 0.25 },
     chrome: { rough: 0.05, metal: 1.0, clear: 0.6, flake: 0 },
+    carbon: { rough: 0.3, metal: 0.15, clear: 1.0, flake: 0, carbon: 1 },
 };
 export const MAX_HITS = 8;
 
@@ -51,11 +54,13 @@ const NOISE = `
     }`;
 
 // opts: instanced (traffic, parked), physical (clear coat), wear (dirt, dust, rust, scratches: off at low quality)
-export function carMaterial({ instanced = false, physical = false, wear = true } = {}) {
+// look: carries the body shop's paint code (CAR_LOOK, carlook.js); setLookOn() switches it on a car that gets a look
+export function carMaterial({ instanced = false, physical = false, wear = true, look = false } = {}) {
     const Mat = physical ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
     const opts = { vertexColors: true, roughness: 1, metalness: 1 };
     if (physical) { opts.clearcoat = 1.0; opts.clearcoatRoughness = 0.06; }
     const mat = new Mat(opts);
+    mat.isInstancedCar = instanced;
     const hits = [];
     for (let i = 0; i < MAX_HITS; i++) hits.push(new THREE.Vector4(0, 0, 0, 0));
     const u = {
@@ -72,6 +77,7 @@ export function carMaterial({ instanced = false, physical = false, wear = true }
         uNight: { value: 0 },
         uHits: { value: hits }, uHitN: { value: 0 },                              // where the car was hit: xyz in its own frame, w the radius (0: unused)
         uDecal: { value: decalTexture() },
+        ...lookUniforms(),
     };
     mat.userData = u;
     mat.onBeforeCompile = (sh) => {
@@ -80,10 +86,10 @@ export function carMaterial({ instanced = false, physical = false, wear = true }
             .replace('#include <common>', `#include <common>
                 attribute vec4 aMat;
                 ${instanced ? 'attribute vec4 aState; attribute vec4 aWear;' : ''}
-                varying vec4 vMat; varying vec4 vState; varying vec4 vWear; varying vec3 vPaint; varying vec3 vFlake; varying vec2 vCarUv;
+                varying vec4 vMat; varying vec4 vState; varying vec4 vWear; varying vec3 vPaint; varying vec3 vFlake; varying vec2 vCarUv; varying vec3 vObjN;
                 uniform vec3 uPaint; uniform vec4 uState; uniform vec4 uWear;`)
             .replace('#include <begin_vertex>', `#include <begin_vertex>
-                vMat = aMat; vFlake = position; vCarUv = uv;
+                vMat = aMat; vFlake = position; vCarUv = uv; vObjN = objectNormal;
                 ${instanced ? 'vState = aState; vWear = aWear;' : 'vState = uState; vWear = uWear;'}`)
             .replace('#include <color_vertex>', `
                 vColor = vec3(1.0);
@@ -102,6 +108,10 @@ export function carMaterial({ instanced = false, physical = false, wear = true }
                 uniform vec4 uHits[${MAX_HITS}]; uniform float uHitN;
                 uniform sampler2D uDecal;
                 ${NOISE}
+                ${LOOK_UNI}${instanced ? '' : `
+#ifdef CAR_LOOK
+${LOOK_FUNCS}
+#endif`}
                 // ---- CAR PAINT INPUTS (named so that the lighting below can be exchanged)
                 vec3 carBaseColor; float carBaseRoughness; float carMetalness; float carFlake; float carClearcoat; float carClearcoatRoughness; float carDamage; float carDirt; float carWetness;
                 vec3 carEmissive; float carKind; float carDesign;`)
@@ -120,6 +130,7 @@ export function carMaterial({ instanced = false, physical = false, wear = true }
                     float brake = step(0.5, mod(vState.y, 2.0)), rev = step(1.5, vState.y), siren = vState.z;
                     float blink = step(0.5, fract(uTime * 1.6)) * 4.0;
                     float lit = 0.0; vec3 glow = vec3(1.0, 0.95, 0.86);
+                    glow = mix(glow, glow * uHeadT.rgb, uHeadT.w);
                     if (carKind == 7.0) col *= 1.0 - 0.75 * uTint;
                     else if (carKind == 1.0 || carKind == 11.0 || carKind == 12.0 || carKind == 13.0) {
                         // front lamps: 1 dipped, 11 main, 12 daytime, 13 fog
@@ -143,6 +154,7 @@ export function carMaterial({ instanced = false, physical = false, wear = true }
                             col *= 0.7 + 0.2 * fl + 0.1 * fv;
                             carEmissive = glow * lit * power * (0.7 + 0.3 * fl);
                         }
+                        col *= mix(vec3(1.0), uHeadT.rgb, uHeadT.w * 0.6);
                         carEmissive += col * 0.05;
                         coat = 1.0;
                     } else if (carKind == 2.0 || carKind == 14.0) {
@@ -152,8 +164,8 @@ export function carMaterial({ instanced = false, physical = false, wear = true }
                         if (carDesign == 3.0) { vec2 g = abs(fract(uv * 70.0) - 0.5); pat = 0.35 + 0.65 * step(max(g.x, g.y), 0.3); }
                         else if (carDesign == 1.0) { float r = length(uv - 0.5) * 2.0; pat = 0.5 + 0.5 * step(fract(r * 3.0), 0.6); col = mix(col, vec3(0.7), smoothstep(0.88, 0.92, r)); }
                         else pat = 0.75 + 0.25 * sin(uv.y * 380.0);
-                        col *= 0.55 + 0.45 * pat;
-                        carEmissive = vec3(1.0, 0.04, 0.02) * on * pat;
+                        col *= (0.55 + 0.45 * pat) * (1.0 - 0.75 * uTailT);
+                        carEmissive = vec3(1.0, 0.04, 0.02) * on * pat * (1.0 - 0.4 * uTailT);
                         coat = 1.0;
                     }
                     else if (carKind == 3.0) carEmissive = vec3(1.0, 0.05, 0.05) * siren * 8.0 * step(0.5, fract(uTime * 2.6));
@@ -176,6 +188,7 @@ export function carMaterial({ instanced = false, physical = false, wear = true }
                     else if (carKind == 20.0) {
                         // grilles: bars, upright slats, mesh, honeycomb, egg crate, dots; the holes are dark
                         float m = 1.0;
+                        if (uGrille.w > 0.5) { col = uGrille.w > 2.5 ? vec3(0.012) : uGrille.rgb; if (uGrille.w > 1.5 && uGrille.w < 2.5) carDesign = 2.0; }
                         if (carDesign == 0.0) m = step(abs(fract(uv.y * 34.0) - 0.5), 0.2);
                         else if (carDesign == 1.0) m = step(abs(fract(uv.x * 40.0) - 0.5), 0.2);
                         else if (carDesign == 2.0) { vec2 q = vec2(uv.x + uv.y, uv.x - uv.y) * 55.0; m = 1.0 - step(0.2, abs(fract(q.x) - 0.5)) * step(0.2, abs(fract(q.y) - 0.5)); }
@@ -201,11 +214,15 @@ export function carMaterial({ instanced = false, physical = false, wear = true }
                     else if (carKind == 31.0) {
                         if (texture2D(uDecal, uv).a < 0.5) discard;
                     }
+                    ${instanced ? '' : `
+#ifdef CAR_LOOK
+${LOOK_PAINT}
+#endif`}
                     #ifdef CAR_WEAR
                     {
                         // pearl: the colour drifts towards another as the surface turns away
                         float nv = abs(dot(normalize(vViewPosition), normalize(vNormal)));
-                        if (uSheen > 0.0) col = mix(col, col.brg * 0.7 + 0.3 * col, paintMask * uSheen * pow(1.0 - nv, 2.0));
+                        if (uSheen > 0.0) col = mix(col, uPearl.w > 0.5 ? uPearl.rgb : col.brg * 0.7 + 0.3 * col, paintMask * uSheen * pow(1.0 - nv, 2.0));
                         float y = vFlake.y;
                         float n1 = 0.5, n2 = 0.5;
                         if (vWear.x + vWear.y + vWear.z + uHitN > 0.0) { n1 = carNoise(vFlake * vec3(3.1, 2.3, 2.7)); n2 = carNoise(vFlake * 17.0); }
@@ -267,7 +284,8 @@ export function carMaterial({ instanced = false, physical = false, wear = true }
         }
     };
     if (wear) mat.defines = { ...(mat.defines || {}), CAR_WEAR: 1 };
-    mat.customProgramCacheKey = () => `car-${instanced ? 1 : 0}-${physical ? 1 : 0}-${wear ? 1 : 0}`;
+    if (look && !instanced) mat.defines = { ...(mat.defines || {}), CAR_LOOK: 1 };
+    mat.customProgramCacheKey = () => `car-${instanced ? 1 : 0}-${physical ? 1 : 0}-${wear ? 1 : 0}${mat.defines && mat.defines.CAR_LOOK ? '-L' : ''}`;
     return mat;
 }
 
@@ -280,6 +298,8 @@ export function setFinish(mat, finishName, color) {
     if (color !== undefined) mat.userData.uPaint.value.set(color);
     if (mat.isMeshPhysicalMaterial) mat.clearcoat = f.clear;
     mat.userData.finish = finishName;
+    if (mat.userData.uLook) mat.userData.uLook.value.w = f.carbon ? 1 : 0;      // the carbon look (carlook.js)
+    if (f.carbon) setLookOn(mat, true);
 }
 
 // Record where a car was hit (its own frame), so that the paint there is scratched and
@@ -292,4 +312,5 @@ export function addHit(mat, x, y, z, radius) {
     mat.userData.uHitN.value = hits.filter((h) => h.w > 0).length;
 }
 export function clearHits(mat) { for (const h of mat.userData.uHits.value) h.set(0, 0, 0, 0); mat.userData.uHitN.value = 0; }
+export { setLookOn };
 void PLATE_ROWS;

@@ -21,8 +21,8 @@ export function makeMarkArray(size, renderer) {
         ctx.clearRect(0, 0, S, S);
         const across = (m, width) => (m / width) * S;
         const along = (m) => (m / 12) * S;
-        if (l <= RL.RURAL) {
-            const cls = [{ w: 18.4, lanes: 2, laneW: 3.4, park: 2.4 }, { w: 11.6, lanes: 1, laneW: 3.4, park: 2.4 }, { w: 6, lanes: 1, laneW: 3.0, park: 0 }, { w: 8, lanes: 1, laneW: 3.5, park: 0 }][l];
+        if (l <= RL.RURAL || l === RL.HIGHWAY) {
+            const cls = l === RL.HIGHWAY ? { w: 17, lanes: 2, laneW: 3.6, park: 0 } : [{ w: 18.4, lanes: 2, laneW: 3.4, park: 2.4 }, { w: 11.6, lanes: 1, laneW: 3.4, park: 2.4 }, { w: 6, lanes: 1, laneW: 3.0, park: 0 }, { w: 8, lanes: 1, laneW: 3.5, park: 0 }][l];
             // tyres polish and darken the wheel tracks
             for (let s = -cls.lanes; s < cls.lanes; s++) {
                 const lc = cls.w / 2 + (s + 0.5) * cls.laneW;
@@ -59,6 +59,9 @@ export function makeMarkArray(size, renderer) {
             const edge = cls.w / 2 - cls.lanes * cls.laneW;
             if (l === RL.RURAL) {
                 ctx.fillRect(across(0.35, cls.w), 0, 5 * k, S); ctx.fillRect(across(cls.w - 0.35, cls.w) - 5 * k, 0, 5 * k, S);
+            } else if (l === RL.HIGHWAY) {
+                // a solid line between the lanes and the hard shoulder
+                ctx.fillRect(across(edge, cls.w) - 3 * k, 0, 6 * k, S); ctx.fillRect(across(cls.w - edge, cls.w) - 3 * k, 0, 6 * k, S);
             } else if (cls.park > 0) {
                 ctx.fillRect(across(edge, cls.w) - 2 * k, 0, 4 * k, S); ctx.fillRect(across(cls.w - edge, cls.w) - 2 * k, 0, 4 * k, S);
                 for (let v = 0; v < S; v += along(6.4)) { ctx.fillRect(0, v, across(edge, cls.w), 3 * k); ctx.fillRect(across(cls.w - edge, cls.w), v, across(edge, cls.w), 3 * k); }
@@ -68,6 +71,18 @@ export function makeMarkArray(size, renderer) {
                 const g = ctx.createLinearGradient(x0, 0, x1, 0);
                 g.addColorStop(0, 'rgba(18,16,12,0.5)'); g.addColorStop(1, 'rgba(18,16,12,0)');
                 ctx.fillStyle = g; ctx.fillRect(Math.min(x0, x1), 0, 14 * k, S);
+            }
+        } else if (l === RL.DIRT) {
+            // wheel ruts worn into the track, grass creeping in at the edges
+            for (const u of [0.3, 0.7]) {
+                const g = ctx.createLinearGradient((u - 0.1) * S, 0, (u + 0.1) * S, 0);
+                g.addColorStop(0, 'rgba(40,30,18,0)'); g.addColorStop(0.5, 'rgba(40,30,18,0.42)'); g.addColorStop(1, 'rgba(40,30,18,0)');
+                ctx.fillStyle = g; ctx.fillRect((u - 0.1) * S, 0, 0.2 * S, S);
+            }
+            for (const [x0, x1] of [[0, 0.12 * S], [S, 0.88 * S]]) {
+                const g = ctx.createLinearGradient(x0, 0, x1, 0);
+                g.addColorStop(0, 'rgba(70,96,44,0.9)'); g.addColorStop(1, 'rgba(70,96,44,0)');
+                ctx.fillStyle = g; ctx.fillRect(Math.min(x0, x1), 0, 0.12 * S, S);
             }
         } else if (l === RL.PARKING) {
             ctx.fillStyle = white;

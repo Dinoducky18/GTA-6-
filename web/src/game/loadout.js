@@ -78,6 +78,15 @@ export class Loadout {
         return true;
     }
 
+    // A gun's finishes (gunfinish.js: slide, frame, furniture, engraving, sights, laser); null: the factory's.
+    setFin(id, fin) {
+        const it = this.inv[id];
+        if (!it) return false;
+        it.att = { ...it.att };
+        if (fin) it.att.fin = { ...fin }; else delete it.att.fin;
+        return true;
+    }
+
     serialize() {
         const inv = {};
         for (const id of Object.keys(this.inv)) { const it = this.inv[id]; inv[id] = { att: it.att, have: it.have, mag: it.mag, mode: it.mode }; }
@@ -99,6 +108,14 @@ export class Loadout {
                 const owned = it.have && Array.isArray(it.have[slot]) ? it.have[slot] : [];
                 for (const p of owned) if (slots[slot].includes(p) && !have[slot].includes(p)) have[slot].push(p);
                 if (it.att && have[slot].includes(it.att[slot])) att[slot] = it.att[slot];
+            }
+            // finishes from the gunsmith or a body shop (gunfinish.js reads them; what it does not know it ignores)
+            const fin = it.att && it.att.fin;
+            if (fin && typeof fin === 'object') {
+                const f = {};
+                for (const k of ['slide', 'frame', 'furn', 'sight', 'laser']) if (typeof fin[k] === 'string' && fin[k].length < 24) f[k] = fin[k];
+                f.engrave = !!fin.engrave;
+                att.fin = f;
             }
             this.inv[gun.id] = { att, have, mag: clampInt(it.mag, 0, magSize(gun, att.mag)), mode: clampInt(it.mode, 0, gun.modes.length - 1) };
         }

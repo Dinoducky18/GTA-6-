@@ -28,6 +28,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { TEXTURES, ATLASES, MODELS, PANORAMA, PROFILES } from './assets.config.mjs';
 import { MeshoptSimplifier } from '../vendor/tools/meshopt_simplifier.module.js';
+import { buildPeople } from './people_assets.mjs';
 
 const TOOLS = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.dirname(TOOLS);
@@ -617,8 +618,11 @@ async function main() {
     await run(ATLASES, atlas, 'atlas  ');
     await run(MODELS, model, 'model  ');
     if (want(PANORAMA.id)) { const e = await panorama(); done.push(e); console.log(`sky     ${PANORAMA.id.padEnd(28)} ${(e.outputs[0].bytes / 1024).toFixed(0).padStart(5)} KB`); }
+    // the people pack (base mesh, targets, clothes, skins): the same for every profile, kept in web/assets/people/
+    const peopleOnly = !!ONLY && ONLY.size === 1 && ONLY.has('people');
+    if (want('people') && PROFILE === 'standard') { const e = await buildPeople({ WEB, known, update: flag('update'), check: flag('check'), python }); entries.set('people:people', e); done.push(e); }
     // the manifest and the index list the configured assets, in the configured order
-    const order = [...TEXTURES.map((t) => `texture:${t.id}`), ...ATLASES.map((t) => `atlas:${t.id}`), ...MODELS.map((t) => `model:${t.id}`), `panorama:${PANORAMA.id}`];
+    const order = [...TEXTURES.map((t) => `texture:${t.id}`), ...ATLASES.map((t) => `atlas:${t.id}`), ...MODELS.map((t) => `model:${t.id}`), `panorama:${PANORAMA.id}`, 'people:people'];
     const assets = order.map((k) => entries.get(k)).filter(Boolean);
     const missing = order.filter((k) => !entries.get(k));
     const total = assets.reduce((s, a) => s + a.outputs.reduce((t, o) => t + o.bytes, 0), 0);
@@ -627,28 +631,28 @@ async function main() {
         for (const a of assets) a.bytesInPage = a.outputs.reduce((t, o) => t + inPage(o.bytes), 0);
         fs.writeFileSync(MANIFEST, JSON.stringify({
             profile: PROFILE,
-            note: 'Every asset the full build of SBS - Sandbox Simulator embeds. All are CC0 1.0 (public domain) from Poly Haven and ambientCG. "files" are the downloads with their SHA-256; "outputs" are the converted files that go into the HTML; "bytesInPage" is what an asset costs there (base64). Written by web/tools/fetch_assets.mjs.',
+            note: 'Every asset the full build of SBS - Sandbox Simulator embeds. All are CC0 1.0 (public domain) from Poly Haven, ambientCG and the MakeHuman project. "files" are the downloads with their SHA-256; "outputs" are the converted files that go into the HTML; "bytesInPage" is what an asset costs there (base64). Written by web/tools/fetch_assets.mjs.',
             licence: 'CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)',
             totalOutputBytes: total,
             totalBytesInPage: assets.reduce((s, a) => s + a.bytesInPage, 0),
             assets,
         }, null, 1) + '\n');
-        const index = {
+        const index = peopleOnly ? null : {
             textures: assets.filter((a) => a.type === 'texture').map((a) => ({ use: a.use, id: a.id, res: a.res, nor: a.nor, ar: a.ar, tile: a.tile, gray: a.gray, avg: a.meta.avg, rough: a.meta.rough })),
             panorama: (assets.find((a) => a.type === 'panorama') || {}).id || null,
             atlases: assets.filter((a) => a.type === 'atlas').map((a) => ({ use: a.use, id: a.id, res: a.res })),
             models: assets.filter((a) => a.type === 'model').map((a) => ({ id: a.id, objects: a.objects })),
-            files: assets.flatMap((a) => a.outputs.map((o) => ({ name: path.basename(o.file), file: o.file, bytes: o.bytes }))),
+            files: assets.filter((a) => a.type !== 'people').flatMap((a) => a.outputs.map((o) => ({ name: path.basename(o.file), file: o.file, bytes: o.bytes }))),
         };
-        fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index));
+        if (index) fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index));
         // the same list as a table in web/README.md, between its two markers
         const readme = path.join(WEB, 'README.md');
         if (PROFILE === 'standard' && fs.existsSync(readme)) {
             const text = fs.readFileSync(readme, 'utf8');
             const b = text.indexOf('<!-- assets:begin -->'), e = text.indexOf('<!-- assets:end -->');
             if (b >= 0 && e > b) {
-                const kind = { texture: 'texture set', atlas: 'cut-out sheet', model: 'model', panorama: 'sky panorama' };
-                const rows = assets.map((a) => `| ${a.name || a.id} | ${kind[a.type]}${a.use ? ` (${a.use})` : ''} | ${a.page} | ${a.licence} | ${(a.bytesInPage / 1024).toFixed(0)} | ${a.outputs.map((o) => o.sha256.slice(0, 12)).join(' ')} |`);
+                const kind = { texture: 'texture set', atlas: 'cut-out sheet', model: 'model', panorama: 'sky panorama', people: 'people pack' };
+                const rows = assets.map((a) => `| ${a.name || a.id} | ${kind[a.type]}${a.use ? ` (${a.use})` : ''} | ${a.page} | ${a.licence} | ${(a.bytesInPage / 1024).toFixed(0)} | ${a.outputs.slice(0, 3).map((o) => o.sha256.slice(0, 12)).join(" ")}${a.outputs.length > 3 ? ` and ${a.outputs.length - 3} more` : ""} |`);
                 const table = ['| Asset | Used as | Source | Licence | KB in the page | SHA-256 of the embedded files (first 12 digits) |', '| --- | --- | --- | --- | --- | --- |', ...rows,
                     `| **Total: ${assets.length} assets** | | | | **${(assets.reduce((t, a) => t + a.bytesInPage, 0) / 1048576).toFixed(1)} MB** | |`].join('\n');
                 fs.writeFileSync(readme, `${text.slice(0, b)}<!-- assets:begin -->\n${table}\n${text.slice(e)}`);

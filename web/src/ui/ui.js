@@ -41,7 +41,7 @@ export class UI {
     constructor(settings, onSettingsChanged) {
         this.settings = settings;
         this.onSettingsChanged = onSettingsChanged;
-        this.screens = ['loading', 'title', 'pause', 'saves', 'settings', 'controls', 'garage', 'gunshop'];
+        this.screens = ['loading', 'title', 'pause', 'saves', 'settings', 'controls', 'garage', 'gunshop', 'ipanel'];
         this.stack = [];
         this.handlers = {};
         this.settingsHooks = [];
@@ -199,14 +199,15 @@ export class UI {
         row('Resolution scale', range('resScale', 0.4, 1.0, 0.05, pct));
         row('Automatic resolution', select('autoRes', [true, false], ['On: lower it to keep 45 fps', 'Off']));
         row('Shadows', select('shadows', [true, false], ['On', 'Off']));
-        row('Draw distance', range('drawDistance', 500, 2400, 100, (v) => `${v} m`));
+        row('Draw distance', range('drawDistance', 300, 6000, 100, (v) => (v >= 1000 ? `${(v / 1000).toFixed(1)} km` : `${v} m`)));
         row('Traffic density', range('traffic', 0, 2, 0.1, pct));
         row('People density', range('people', 0, 2, 0.1, pct));
 
         section('Game');
         row('Autosave', select('autosave', [0, 1, 2, 5, 10], ['Off', 'Every minute', 'Every 2 minutes', 'Every 5 minutes', 'Every 10 minutes']),
             'The game also saves after a race or a shift, after buying something, on entering a shop and when the page closes; never in the air, in the water or during a chase\'s arrest.');
-        row('Weather', select('weather', ['auto', ...WEATHERS], ['Changes by itself', 'Clear', 'Cloudy', 'Rain', 'Storm', 'Fog']));
+        // (game/weather/wxgame.js adds a Weather section of its own and this row then goes)
+        if (!this.settingsHooks.some((h) => h.weather)) row('Weather', select('weather', ['auto', ...WEATHERS], ['Changes by itself', 'Clear', 'Cloudy', 'Rain', 'Storm', 'Fog']));
         row('Length of a day', range('dayMinutes', 4, 48, 1, (v) => `${v} minutes`));
         row('Speed and distance in', select('mph', [false, true], ['km/h, metres', 'mph, feet and miles']));
         row('Chevrons on the road', toggle('navChevrons'), 'A line of arrows on the road ahead while a route is set and you are driving.');

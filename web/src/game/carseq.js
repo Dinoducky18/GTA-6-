@@ -22,22 +22,44 @@ export function bodyMatrix(v, out) {
     if (v.type === 'car') out.multiply(_mt.makeTranslation(0, -v.cg, 0));
     return out;
 }
+const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const ss = (v) => { const t = v < 0 ? 0 : v > 1 ? 1 : v; return t * t * (3 - 2 * t); };
 const lerpAngle = (a, b, t) => a + wrapAngle(b - a) * t;
 
-// Everything about one door of a car, in the car's body frame.
+// How a door is: 'ok', 'jammed' (it will not open: the other side, or the window) or 'off'
+// (torn away: nothing to open or shut). Read from car.partState when the vehicle code
+// provides it, from the part itself otherwise.
+export function doorState(car, name) {
+    const part = car.parts && car.parts[name], ps = car.partState ? car.partState[name] : null;
+    const is = (k) => ps === k || (ps && typeof ps === 'object' && ps[k]);
+    if ((part && part.gone) || is('off') || is('gone')) return 'off';
+    if ((part && part.jammed) || is('jammed')) return 'jammed';
+    return 'ok';
+}
+// Everything about one door of a car, in the car's body frame. The handle, the hinge, the
+// sill, the seats and the roof are taken from car.model.points where the vehicle code
+// gives them (points.doors.fl/fr/rl/rr { handle, hinge, sill }, seats, sillY, roofY:
+// vehicles/carbody.js and carcabin.js), from the door part and the model's seats otherwise.
+const DOOR_KEY = { doorFL: 'fl', doorFR: 'fr', doorRL: 'rl', doorRR: 'rr' };
+const xyz = (p) => (p ? [p.x ?? p[0], p.y ?? p[1], p.z ?? p[2]] : null);
 function doorOf(car, name) {
     const part = car.parts && car.parts[name];
-    if (!part || part.gone || !part.def.handle || car.glb) return null;
-    const m = car.model, s = name.endsWith('L') ? 1 : -1, h = part.def.handle, hinge = part.def.hinge;
-    const front = name[4] === 'F';
-    const seat = front ? m.seats[s > 0 ? 0 : 1] : { x: s * Math.abs(m.seats[0].x), y: m.seats[0].y, z: m.seats[0].z - 0.9 };
+    if (!part || !part.def.handle || car.glb) return null;
+    const m = car.model, pts = m.points || {}, s = name.endsWith('L') ? 1 : -1;
+    const pd = pts.doors && pts.doors[DOOR_KEY[name]];
+    const h = xyz(pd && pd.handle) || part.def.handle, hinge = xyz(pd && pd.hinge) || part.def.hinge;
+    const front = name[4] === 'F', seats = pts.seats || m.seats;
+    const seat = front ? seats[s > 0 ? 0 : 1] : seats[s > 0 ? 2 : 3] || { x: s * Math.abs(seats[0].x), y: seats[0].y, z: seats[0].z - 0.9 };
     const rearZ = h[2] - 0.2;
+    const sill = pd && typeof pd.sill === 'number' ? pd.sill : pts.sillY, sillY = typeof sill === 'number' ? sill : Math.max(0.1, seat.y - 0.34);
+    const roof = typeof pts.roofY === 'number' ? pts.roofY : m.shape && m.xMid !== undefined ? m.shape.top(m.xMid - seat.z) : 1.4;
     return {
         name, part, s, seat, handle: new THREE.Vector3(h[0], h[1], h[2]), hinge: new THREE.Vector3(hinge[0], hinge[1], hinge[2]),
         A0: new THREE.Vector3(s * (Math.abs(h[0]) + 0.5), 0, rearZ - 0.3),
         S1: new THREE.Vector3(s * (Math.abs(h[0]) + 0.27), 0, seat.z + 0.06),
-        yawS1: -s * 0.4,
+        yawS1: -s * 0.4, state: doorState(car, name), sillY,
+        // how far to duck under the roof: a low car a lot, a van hardly
+        duck: Math.max(0.2, Math.min(1.25, (1.62 - roof) / 0.3 + 0.75)), roofY: roof,
     };
 }
 
@@ -59,6 +81,7 @@ class Runner {
         if (this.i >= this.steps.length) { this.finish(); return; }
         this.from.copy(this.inCar ? this.local : this.pos); this.fromYaw = this.inCar ? this.localYaw : this.yaw;
         const st = this.steps[this.i];
+        if (st.swap) this.door = st.swap;      // (from here on the sequence works on another door)
         if (st.enter) st.enter(this);
     }
     finish(cancelled = false) {
@@ -197,10 +220,15 @@ const sitDown = (dur = 0.75, clip = 'drive') => ({
         const w = 1 - ss((u - 0.45) / 0.3);
         _v.copy(r.from); _v.x += d.s * 0.12; _v.y = 0.08; _v.z -= 0.05;
         r.fig.setIK(d.s > 0 ? 'footL' : 'footR', r.world(_v, _v), w);
+        // a high sill (a truck, a van): the inside foot steps up onto it first
+        if (d.sillY > 0.3) { _v.set(s.x + d.s * 0.28, d.sillY + 0.07, s.z + 0.25); r.fig.setIK(d.s > 0 ? 'footR' : 'footL', r.world(_v, _v), Math.sin(Math.min(1, u * 1.6) * Math.PI)); }
+        // a hand on the wheel (or the dash) to pull oneself in
+        const st = r.car.model && r.car.model.steer;
+        if (st && clip === 'drive' && d.s > 0) { _v.set(st.x - 0.12, st.y + 0.1, st.z - 0.02); r.fig.setIK('handR', r.world(_v, _v), ss((u - 0.15) / 0.4)); }
     },
-    // duck under the roof on the way in
-    post(r, u) { const b = Math.sin(ss(u) * Math.PI); r.fig.pose[6] += b * 0.45; r.fig.pose[9] += b * 0.3; r.fig.pose[8] -= r.door.s * b * 0.3; },
-    exit(r) { r.fig.setIK('footL', null); r.fig.setIK('footR', null); },
+    // duck under the roof on the way in: as far as this roof asks
+    post(r, u) { const b = Math.sin(ss(u) * Math.PI) * (r.door.duck ?? 1); r.fig.pose[6] += b * 0.45; r.fig.pose[9] += b * 0.3; r.fig.pose[8] -= r.door.s * b * 0.3; },
+    exit(r) { r.fig.setIK('footL', null); r.fig.setIK('footR', null); r.fig.setIK('handL', null); r.fig.setIK('handR', null); },
 });
 const standUp = (dur = 0.7) => ({
     dur,
@@ -214,9 +242,36 @@ const standUp = (dur = 0.7) => ({
         const w = ss((u - 0.1) / 0.25) * (1 - ss((u - 0.75) / 0.25));
         _v.copy(T); _v.x += d.s * 0.1; _v.y = 0.08;
         r.fig.setIK(d.s > 0 ? 'footL' : 'footR', r.world(_v, _v), w);
+        // a high sill (a truck, a van): the other foot comes down by way of it
+        if (d.sillY > 0.3) { const s0 = d.seat; _v.set(s0.x + d.s * 0.3, d.sillY + 0.07, s0.z + 0.2); r.fig.setIK(d.s > 0 ? 'footR' : 'footL', r.world(_v, _v), Math.sin(c01((u - 0.25) / 0.6) * Math.PI)); }
+        // a hand on the door frame to get out from under a low roof
+        if (d.duck > 0.8) r.fig.setIK(d.s > 0 ? 'handL' : 'handR', r.world(_v.set(d.s * (Math.abs(d.seat.x) + 0.35), Math.min(d.roofY - 0.05, d.seat.y + 0.75), d.seat.z + 0.1), _v), Math.sin(c01(u / 0.8) * Math.PI) * 0.8);
     },
-    post(r, u) { const b = Math.sin(ss(u) * Math.PI); r.fig.pose[6] += b * 0.5; r.fig.pose[9] += b * 0.25; },
-    exit(r) { r.fig.setIK('footL', null); r.fig.setIK('footR', null); r.toWorld(); },
+    post(r, u) { const b = Math.sin(ss(u) * Math.PI) * (r.door.duck ?? 1); r.fig.pose[6] += b * 0.5; r.fig.pose[9] += b * 0.25; },
+    exit(r) { r.fig.setIK('footL', null); r.fig.setIK('footR', null); r.fig.setIK('handL', null); r.fig.setIK('handR', null); r.toWorld(); },
+});
+// across the car from one front seat to the other (the driver's door will not open)
+const slideTo = (seat, dur = 0.7) => ({
+    dur,
+    enter(r) { r.anim.play('drive', { recline: 0.3 }, 0.3); },
+    tick(r, u) { const k = ss(u); r.local.x = r.from.x + (seat.x - r.from.x) * k; r.local.z = r.from.z + (seat.z - r.from.z) * k; r.local.y = seat.y + Math.sin(k * Math.PI) * 0.06; },
+    post(r, u) { const b = Math.sin(ss(u) * Math.PI); r.fig.pose[8] += Math.sign(seat.x - r.from.x) * b * 0.35; r.fig.pose[6] += b * 0.2; },
+});
+// in through the window: head and arms first, the legs follow (both doors jammed)
+const climbIn = (dur = 1.3) => ({
+    dur,
+    enter(r) { r.toCar(); r.anim.play('drive', { recline: 0.3 }, dur * 0.9); r.anim.playUpperBody('reach'); },
+    tick(r, u) {
+        const k = ss(u), s = r.door.seat, sill = s.y + 0.42;
+        r.local.x = r.from.x + (s.x - r.from.x) * ss((u - 0.15) / 0.7);
+        r.local.z = r.from.z + (s.z - r.from.z) * k;
+        r.local.y = u < 0.5 ? r.from.y + (sill - r.from.y) * ss(u / 0.5) : sill + (s.y - sill) * ss((u - 0.5) / 0.5);
+        r.localYaw = lerpAngle(r.fromYaw, -r.door.s * 1.2 * (1 - ss((u - 0.5) / 0.5)), ss(u * 2));
+        _v.set(s.x * 0.2, s.y + 0.35, s.z + 0.3);
+        r.fig.setIK('handR', r.world(_v, _v), Math.sin(Math.min(1, u * 1.3) * Math.PI));
+    },
+    post(r, u) { const b = Math.sin(ss(u) * Math.PI); r.fig.pose[3] += b * 1.1; r.fig.pose[6] += b * 0.3; r.fig.pose[20] -= b * 0.9; r.fig.pose[25] -= b * 0.9; r.fig.pose[23] -= b * 0.6; r.fig.pose[28] -= b * 0.6; },
+    exit(r) { r.fig.setIK('handR', null); r.anim.playUpperBody(null); },
 });
 // pull (from inside) or push (from outside) the door shut
 const closeDoor = (dur = 0.42, hand = 'handL', inset = 0.1) => ({
@@ -297,22 +352,47 @@ export class CarSeq {
     // walking up to the door, the player may still change his mind
     cancelCheck() { return (r) => { if (this.cancelWanted) { r.finish(true); } return false; }; }
 
-    enter(car, crime, locked) {
+    // The steps that put someone into the driver's seat, whatever state the doors are in:
+    // through the driver's door; with that door torn off, straight in; with it jammed,
+    // through the passenger's door and across; with both jammed, through the window.
+    wayIn(car, from, opts, locked) {
         const door = doorOf(car, 'doorFL');
-        if (!door) return false;
+        if (!door) return null;
+        if (door.state === 'ok') {
+            const steps = [...approach(car, from, door.A0, opts), face(), reach()];
+            if (locked) steps.push(jiggle());
+            steps.push(openDoor(), stepTo('S1', 0.4, 'yawS1'), sitDown(), closeDoor());
+            return { door, steps, kind: locked ? 'breakin' : 'enter' };
+        }
+        if (door.state === 'off') return { door, steps: [...approach(car, from, door.A0, opts), stepTo('S1', 0.4, 'yawS1'), sitDown()], kind: 'enter' };
+        const other = doorOf(car, 'doorFR');
+        if (other && other.state !== 'jammed') {
+            const steps = [...approach(car, from, door.A0, opts), face(), reach(), jiggle(0.6), ...approach(car, door.A0, other.A0, opts).map((s) => ({ ...s, swap: other }))];
+            if (other.state === 'ok') steps.push({ ...face(), swap: other }, reach(0.28, 'handL'), openDoor(0.42, 'handL'));
+            steps.push(stepTo('S1', 0.4, 'yawS1'), sitDown(0.75, 'sit'));
+            if (other.state === 'ok') steps.push(closeDoor(0.42, 'handR', 0.1));
+            steps.push(slideTo(door.seat));
+            return { door, other, steps, kind: 'enter' };
+        }
+        return { door, steps: [...approach(car, from, door.A0, opts), face(), reach(), jiggle(0.6), stepTo('S1', 0.3, 'yawS1'), climbIn()], kind: 'enter' };
+    }
+
+    enter(car, crime, locked) {
         const g = this.game;
-        const steps = [...approach(car, g.player.pos, door.A0, { cancel: this.cancelCheck() }), face(), reach()];
-        if (locked) steps.push(jiggle());
-        steps.push(openDoor(), stepTo('S1', 0.4, 'yawS1'), sitDown(), closeDoor());
-        return this.start(locked ? 'breakin' : 'enter', car, door, steps, (r, cancelled) => {
-            if (cancelled) { setPartOpen(car, door.name, 0); return; }
+        const way = this.wayIn(car, g.player.pos, { cancel: this.cancelCheck() }, locked);
+        if (!way) return false;
+        const { door, other } = way;
+        return this.start(way.kind, car, door, way.steps, (r, cancelled) => {
+            if (door.state === 'ok') setPartOpen(car, door.name, 0);
+            if (other && other.state === 'ok') setPartOpen(car, other.name, 0);
+            if (cancelled) return;
             g.enterVehicle(car);
         });
     }
 
     steal(car, crime) {
         const door = doorOf(car, 'doorFL');
-        if (!door) return false;
+        if (!door || door.state !== 'ok') return false;
         const g = this.game, people = this.people;
         let victim = null;
         const D = new THREE.Vector3(), from = new THREE.Vector3();
@@ -398,12 +478,15 @@ export class CarSeq {
         pl.pos.set(info.seat.x, info.seat.y, info.seat.z).applyMatrix4(_m2);
         pl.yaw = v.yaw;
         if (bike) return this.dismount(v, info);
+        // (a door that is off needs no opening or shutting; a jammed one is forced from inside)
+        const off = door.state === 'off';
         const steps = [
-            { dur: 0.36, enter(r) { r.toCar(); r.local.copy(door.seat); r.localYaw = 0; r.from.copy(r.local); setPartOpen(v, door.name, 1); }, tick(r, u) { r.fig.setIK('handL', r.handleNow(_v, 0.1), Math.sin(u * Math.PI)); } },
-            standUp(), stepTo('A0', 0.36, 'handle'), closeDoor(0.4, 'handR', 0),
+            { dur: door.state === 'jammed' ? 0.9 : 0.36, enter(r) { r.toCar(); r.local.copy(door.seat); r.localYaw = 0; r.from.copy(r.local); if (!off) setPartOpen(v, door.name, 1); }, tick(r, u) { if (!off) r.fig.setIK('handL', r.handleNow(_v, 0.1), Math.sin(u * Math.PI)); }, post(r, u) { if (door.state === 'jammed') r.fig.pose[8] += Math.sin(u * 30) * 0.06 * (1 - u); } },
+            standUp(), stepTo('A0', 0.36, 'handle'),
         ];
+        if (!off) steps.push(closeDoor(0.4, 'handR', 0));
         void who;
-        return this.start('exit', v, door, steps, (r) => { setPartOpen(v, door.name, 0); pl.pos.copy(r.pos); pl.yaw = r.yaw; g.rig.yaw = v.yaw; });
+        return this.start('exit', v, door, steps, (r) => { if (!off) setPartOpen(v, door.name, 0); pl.pos.copy(r.pos); pl.yaw = r.yaw; g.rig.yaw = v.yaw; });
     }
 
     // ------------------------------------------------------------------ motorbikes
@@ -444,7 +527,7 @@ export class CarSeq {
     // An officer gets out of a patrol car, has a word, and gets back in.
     copOut(car) {
         const door = doorOf(car, 'doorFL');
-        if (!door) return;
+        if (!door || door.state !== 'ok') return;
         const people = this.people;
         const a = people.takeDriver(car);
         a.fig.parent = null;
@@ -471,7 +554,7 @@ export class CarSeq {
     // A fare gets in at the kerb (front passenger door), or out and walks off.
     fare(car, getIn, fromPos, look) {
         const door = car.parts ? doorOf(car, 'doorFR') : null;
-        if (!door) return;
+        if (!door || door.state !== 'ok') return;
         const people = this.people;
         if (getIn) {
             const a = people.actor(look || {});

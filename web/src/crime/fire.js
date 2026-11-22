@@ -413,11 +413,12 @@ export class Fire {
             if (!c.prop || c.prop.broken || c.prop.onFire || !PROP_BURNS[c.prop.type]) continue;
             if (Math.hypot(c.x - n.x, c.z - n.z) < R + c.r && Math.random() < 0.5) this.igniteProp(c, by);
         }
-        // trees
-        const t = this.treeNear(n.x, n.z, R + (n.kind === 'tree' ? 3.5 : 1.2));
+        // trees (not from what a wildfire lit: its grid carries the fire over the country, game/disasters/wildfire.js)
+        const wild = by === 'wildfire';
+        const t = wild ? null : this.treeNear(n.x, n.z, R + (n.kind === 'tree' ? 3.5 : 1.2));
         if (t && Math.random() < 0.3) this.igniteTree(t, by);
         // dry ground, with the wind
-        if (n.kids < 2 && n.age > 1.5 && (n.kind === 'ground' || n.kind === 'tree' || n.kind === 'petrol' || n.kind === 'prop')) {
+        if (!wild && n.kids < 2 && n.age > 1.5 && (n.kind === 'ground' || n.kind === 'tree' || n.kind === 'petrol' || n.kind === 'prop')) {
             const a = Math.random() * Math.PI * 2, d = n.r + 1.1 + Math.random() * 1.2;
             const x = n.x + Math.cos(a) * d, z = n.z + Math.sin(a) * d;
             const b = this.burnable(x, z);
@@ -467,8 +468,9 @@ export class Fire {
             t.onFire = false; t.burnt = true;
             // the crown is gone: a bare trunk is left
             const city = this.world.city;
-            for (const cf of city.crownFields || []) { const i = cf.field.items.indexOf(t); if (i >= 0) cf.field.hide(i); }
-            for (const f of city.fields || []) if (f.innerFn && f.items && f.items.length && f.items[0].type === t.type) { const i = f.items.indexOf(t); if (i >= 0) f.hide(i); }
+            // (the fields are given the trees chunk by chunk: the crown field of its kind leaves it out, the trunk stays)
+            const crowns = new Set((city.crownFields || []).map((c) => c.field));
+            for (const f of (city.treeFields && city.treeFields[t.type]) || []) if (crowns.has(f) && f.drop) f.drop(t);
         } else if (n.kind === 'wall') {
             const b = n.ref;
             if (b.burn) { b.burn.nodes = Math.max(0, b.burn.nodes - 1); b.burn.t += n.life; if (b.burn.t > 150) b.burn.out = true; }
@@ -503,7 +505,7 @@ export class Fire {
         if (dc < 60) g.rig.addShake(Math.min(1.5, 14 / Math.max(4, dc)));
         if (fx) fx.hole(P.x, W.surfaceY(P.x, P.z, P.y), P.z, 0, 1, 0, 6);
         const d = g.destruction;
-        if (d && d.damageAt) { try { d.damageAt(P.x, P.y, P.z, 8, 2.5e6, 'explosion'); } catch (e) { /* the other system's business */ } }
+        if (d && d.damageAt) { try { d.damageAt(P.x, P.y, P.z, 8, 1500, 'blast'); } catch (e) { /* the other system's business */ } }      // (kilojoules: as a fuel pump, game/destruction.js)
         this.blast(P.x, P.y, P.z, 8.5, 95, by, car, gen + 1);
         if (this.crimes) this.crimes.loud(P, 170, 'explosion', by === 'player');
     }

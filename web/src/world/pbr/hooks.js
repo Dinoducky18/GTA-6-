@@ -7,8 +7,8 @@ import { paintSplat, pbrTerrainMaterial } from './terrain.js';
 import { makeMarkArray } from './ground.js';
 import { pbrGroundMaterial } from './roadmat.js';
 import { pbrFacadeMaterial } from './facade.js';
-import { swapProps, scatterProps } from './props.js';
-import { buildMasks, buildDecals, Grass } from './clutter.js';
+import { swapField, scatterChunk, unscatterChunk, prewarmFields } from './props.js';
+import { buildMasks, chunkMasks, decalFields, chunkDecals, Grass } from './clutter.js';
 import { pbrPlainMaterial, pbrCylinderMaterial, pbrContainerMaterial, pbrGableMaterial, pbrTrunkMaterial, pbrLeafTexture } from './misc.js';
 
 const P = (city) => pbrForWorld(city.C);
@@ -38,16 +38,34 @@ export function pbrGable(city) { const p = P(city); return p ? pbrGableMaterial(
 export function pbrTrunk(city) { const p = P(city); return p ? pbrTrunkMaterial(p) : null; }
 export function pbrLeaf(kind) { return PBR.ready ? pbrLeafTexture(PBR, kind, PBR.tier >= 2 ? 512 : 256) : null; }
 
-// Hydrants, bins and benches drawn with the models (true when taken over).
-export function pbrSwapProps(city, type, items) { const p = P(city); return p ? swapProps(city, p, type, items) : false; }
+// Hydrants, bins and benches drawn with the models: { attach(key, items, cx, cz, rad),
+// detach(key) }, or false when there is no model for that kind of prop.
+export function pbrSwapField(city, type) { const p = P(city); return p ? swapField(city, p, type) : false; }
 
-// Scattered props, ground decals and grass, once the rest of the city stands.
+// Once, when the city's meshes stand: the masks the grass and the scatter rules read, the
+// grass, the empty fields for decals. The scattering itself is done chunk by chunk.
 export function pbrDress(city) {
     const p = P(city);
     if (!p) return;
     p.masks = buildMasks(city.plan, city.C, p.zones);
-    city.pbrCounts = { props: scatterProps(city, p), decals: buildDecals(city, p) };
+    city.pbrDecals = decalFields(city, p);
     city.pbrGrass = new Grass(city, p);
+    prewarmFields(city, p);
+}
+// A chunk of the land comes into full detail: its scattered props and its decals, in
+// three steps (part 0, 1, 2), each a frame's small piece of work.
+export function pbrChunk(city, ch, part = -1) {
+    const p = P(city);
+    if (!p) return;
+    if (part <= 0) chunkMasks(p.masks, city.plan, ch);
+    if (part < 0 || part === 1) scatterChunk(city, p, ch);
+    if (part < 0 || part === 2) chunkDecals(city, p, ch);
+}
+export function pbrUnchunk(city, ch) {
+    const p = P(city);
+    if (!p) return;
+    unscatterChunk(city, ch);
+    for (const f of Object.values(city.pbrDecals || {})) f.remove(ch.key);
 }
 export function pbrUpdate(city, dt, camPos, weather) {
     if (city.pbrGrass) city.pbrGrass.update(dt, camPos, weather.wind);

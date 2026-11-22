@@ -8,7 +8,7 @@
 // there. Its legend is a row of switches, one per kind of place. Pointing at a place (or a
 // legend entry) shows a tooltip with its name and what it is (blip.label, blip.kind).
 
-import { WORLD, ROAD_BY_ID, DISTRICTS } from '../world/plan.js';
+import { WORLD, ROAD_BY_ID, DISTRICTS, COUNTIES } from '../world/plan.js';
 
 const $ = (id) => document.getElementById(id);
 const TAU = Math.PI * 2;
@@ -70,13 +70,16 @@ export class Maps {
     }
 
     // ------------------------------------------------------------------ the picture of the island
+    // The whole land drawn once: sea, the three counties with the dashed lines between
+    // them, districts, roads (highways stand out, farm tracks are faint), the runway.
     buildMap(plan, content) {
-        const W = 1100, H = Math.round(W * (WORLD.z1 - WORLD.z0) / (WORLD.x1 - WORLD.x0));
+        const W = 2048, H = Math.round(W * (WORLD.z1 - WORLD.z0) / (WORLD.x1 - WORLD.x0));
         const c = document.createElement('canvas'); c.width = W; c.height = H;
         const ctx = c.getContext('2d');
         const img = ctx.createImageData(W, H);
         const sx = (WORLD.x1 - WORLD.x0) / W, sz = (WORLD.z1 - WORLD.z0) / H;
         const dcol = DISTRICTS.map((d) => hexToRgb(d.color));
+        const county = new Int8Array(W * H).fill(-1);
         for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
             const x = WORLD.x0 + (i + 0.5) * sx, z = WORLD.z0 + (j + 0.5) * sz;
             const h = plan.heightRaw(x, z);
@@ -90,21 +93,39 @@ export class Maps {
                 const col = dcol[d] || [120, 140, 90];
                 const shade = 0.85 + Math.min(0.35, h / 400);
                 img.data[k] = col[0] * shade * 0.62 + 46; img.data[k + 1] = col[1] * shade * 0.62 + 40; img.data[k + 2] = col[2] * shade * 0.62 + 52;
+                if (dcol[d]) county[j * W + i] = DISTRICTS[d].county;
             }
             img.data[k + 3] = 255;
         }
+        // the county lines: dashes where one county meets another
+        for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
+            const c0 = county[j * W + i];
+            if (c0 < 0) continue;
+            const c1 = county[j * W + i + 1], c2 = county[(j + 1) * W + i];
+            if ((c1 >= 0 && c1 !== c0) || (c2 >= 0 && c2 !== c0)) {
+                if (((i + j) >> 3) & 1) continue;
+                for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = ((j + a) * W + i + b) * 4; img.data[k] = 11; img.data[k + 1] = 10; img.data[k + 2] = 42; }
+            }
+        }
         ctx.putImageData(img, 0, 0);
         const P = (x, z) => [(x - WORLD.x0) / sx, (z - WORLD.z0) / sz];
-        ctx.fillStyle = 'rgba(16,12,44,0.38)';
-        for (const b of content.boxes) { const [x, y] = P(b.x - b.w / 2, b.z - b.d / 2); ctx.fillRect(x, y, b.w / sx, b.d / sz); }
+        // roads: farm tracks first, highways last (classes: avenue 0, street 1, lane 2, rural 3, highway 4, dirt 5, residential 6)
         ctx.lineCap = 'round';
-        for (const e of plan.edges) {
-            const A = plan.nodes[e.a], B = plan.nodes[e.b];
-            const cls = ROAD_BY_ID[e.cls];
-            const [x0, y0] = P(A.x, A.z), [x1, y1] = P(B.x, B.z);
-            ctx.strokeStyle = e.cls === 0 ? '#ffe2a6' : '#f3ece6';
-            ctx.lineWidth = Math.max(1.2, cls.width / sx * 0.75);
-            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        const order = [5, 6, 2, 3, 1, 0, 4];
+        const style = ['#ffe2a6', '#f3ece6', '#f3ece6', '#f3ece6', '#ffb347', '#c9ae82', '#f3ece6'];
+        for (const cl of order) {
+            const cls = ROAD_BY_ID[cl];
+            if (!cls) continue;
+            ctx.strokeStyle = style[cl];
+            ctx.lineWidth = cl === 4 ? 4.2 : cl === 5 ? 1.0 : Math.max(1.2, cls.width / sx * 0.8);
+            ctx.beginPath();
+            for (const e of plan.edges) {
+                if (e.cls !== cl) continue;
+                const A = plan.nodes[e.a], B = plan.nodes[e.b];
+                const [x0, y0] = P(A.x, A.z), [x1, y1] = P(B.x, B.z);
+                ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+            }
+            ctx.stroke();
         }
         if (content.landmarks.runway) {
             const r = content.landmarks.runway;
@@ -115,6 +136,12 @@ export class Maps {
         this.mapScale = { sx, sz, W, H };
         this.plan = plan;
         this.view.cx = (WORLD.x0 + WORLD.x1) / 2; this.view.cz = (WORLD.z0 + WORLD.z1) / 2;
+        // where each county's name goes on the big map: the middle of its land
+        this.countyLabels = COUNTIES.map((cn) => {
+            let n = 0, mx = 0, mz = 0;
+            for (let j = 0; j < H; j += 8) for (let i = 0; i < W; i += 8) if (county[j * W + i] === cn.id) { n++; mx += i; mz += j; }
+            return { name: cn.name, x: WORLD.x0 + (mx / Math.max(1, n)) * sx, z: WORLD.z0 + (mz / Math.max(1, n)) * sz };
+        });
     }
 
     toMap(x, z) { return [(x - WORLD.x0) / this.mapScale.sx, (z - WORLD.z0) / this.mapScale.sz]; }
@@ -146,11 +173,17 @@ export class Maps {
         ctx.save();
         ctx.beginPath(); ctx.arc(S / 2, S / 2, S / 2, 0, 7); ctx.clip();
         ctx.fillStyle = '#0c3b63'; ctx.fillRect(0, 0, S, S);
-        const scale = 1.6 * zoom * u;    // minimap pixels per map pixel (the map is 4 m a pixel)
+        const scale = 1.6 * zoom * u * this.mapScale.sx / 4;    // minimap pixels per map pixel (0.4 px a metre at zoom 1)
         ctx.translate(S / 2, S / 2);
         ctx.rotate(-heading);
         ctx.scale(scale, scale);
-        ctx.drawImage(this.mapCanvas, -mx, -my);
+        // only the part of the map round the player (the whole land is a large picture)
+        {
+            const mc = this.mapCanvas, R = Math.ceil(S * 0.72 / scale) + 2;
+            const sx = Math.max(0, Math.floor(mx - R)), sy = Math.max(0, Math.floor(my - R));
+            const sw = Math.min(mc.width, Math.ceil(mx + R)) - sx, sh = Math.min(mc.height, Math.ceil(my + R)) - sy;
+            if (sw > 0 && sh > 0) ctx.drawImage(mc, sx, sy, sw, sh, sx - mx, sy - my, sw, sh);
+        }
         // the route: from the player along what is left of it
         if (nav && nav.path.length > 1) {
             const pts = nav.path;
@@ -201,7 +234,7 @@ export class Maps {
     }
     // Open the map on the player, a little closer than the whole island.
     openOn(px, pz) {
-        this.view.k = 1.8; this.view.cx = px; this.view.cz = pz; this.cursor = null;
+        this.view.k = 4; this.view.cx = px; this.view.cz = pz; this.cursor = null;     // (about 3.4 km across)
         this.clampView();
     }
     sizeBig() {
@@ -221,7 +254,7 @@ export class Maps {
     bigToWorld(cxp, cyp) { const cv = $('bigmap'), s = this.bigScale(); return [this.view.cx + (cxp - cv.width / 2) / s, this.view.cz + (cyp - cv.height / 2) / s]; }
     clampView() {
         const v = this.view;
-        v.k = Math.max(1, Math.min(10, v.k));
+        v.k = Math.max(1, Math.min(24, v.k));
         const hw = (WORLD.x1 - WORLD.x0) / 2 * (1 - 1 / v.k) + 60, hh = (WORLD.z1 - WORLD.z0) / 2 * (1 - 1 / v.k) + 60;
         const mx = (WORLD.x0 + WORLD.x1) / 2, mz = (WORLD.z0 + WORLD.z1) / 2;
         v.cx = Math.max(mx - hw, Math.min(mx + hw, v.cx)); v.cz = Math.max(mz - hh, Math.min(mz + hh, v.cz));
@@ -230,7 +263,7 @@ export class Maps {
         const cv = $('bigmap');
         if (cxp === undefined) { cxp = cv.width / 2; cyp = cv.height / 2; }
         const [wx, wz] = this.bigToWorld(cxp, cyp);
-        this.view.k = Math.max(1, Math.min(10, this.view.k * factor));
+        this.view.k = Math.max(1, Math.min(24, this.view.k * factor));
         const s = this.bigScale();
         this.view.cx = wx - (cxp - cv.width / 2) / s; this.view.cz = wz - (cyp - cv.height / 2) / s;
         this.clampView();
@@ -266,8 +299,17 @@ export class Maps {
                 ctx.stroke();
             }
         }
-        // district names
+        // county names (big, faint), then district names
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        if (this.countyLabels) {
+            ctx.font = `900 ${Math.round(20 * u)}px sans-serif`;
+            for (const c of this.countyLabels) {
+                const [x, y] = this.worldToBig(c.x, c.z);
+                if (x < -200 || y < -40 || x > W + 200 || y > H + 40) continue;
+                ctx.fillStyle = 'rgba(11,10,42,0.45)'; ctx.fillText(c.name.toUpperCase(), x + 1.5 * u, y + 1.5 * u - 26 * u);
+                ctx.fillStyle = 'rgba(255,246,238,0.8)'; ctx.fillText(c.name.toUpperCase(), x, y - 26 * u);
+            }
+        }
         ctx.font = `800 ${Math.round(12 * u)}px sans-serif`;
         for (const d of DISTRICTS) {
             const [x, y] = this.worldToBig(d.seed[0], d.seed[1]);
@@ -310,7 +352,7 @@ export class Maps {
             ctx.moveTo(c.x, c.y - 16 * u); ctx.lineTo(c.x, c.y - 4 * u); ctx.moveTo(c.x, c.y + 4 * u); ctx.lineTo(c.x, c.y + 16 * u); ctx.stroke();
         }
         // scale bar
-        const metres = [50, 100, 200, 500, 1000, 2000].find((m) => m * s > 60 * u) || 2000;
+        const metres = [50, 100, 200, 500, 1000, 2000, 5000].find((m) => m * s > 60 * u) || 5000;
         ctx.fillStyle = 'rgba(11,10,42,0.6)'; ctx.beginPath(); rr(ctx, W - metres * s - 22 * u, H - 30 * u, metres * s + 14 * u, 22 * u, 6 * u); ctx.fill();
         ctx.fillStyle = '#fff6ee'; ctx.fillRect(W - metres * s - 15 * u, H - 13 * u, metres * s, 2 * u);
         ctx.font = `700 ${Math.round(10 * u)}px sans-serif`; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';

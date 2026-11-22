@@ -40,7 +40,7 @@ export const CAST = [
         id: 'mara', name: 'Mara Vance', short: 'Mara',
         story: 'Drove a taxi out of the rank under the towers until the firm folded; she kept the habit of knowing every street.',
         face: 'A woman of about thirty, light brown skin, long straight black hair, quick dark eyes; medium height and build.',
-        look: { skin: 0xc68c64, shirt: 0x00abeb, pants: 0x1d2a44, hair: 0x1a1410, height: 1, width: 1, build: 1, belly: 1, female: true, hairStyle: 1, sleeves: 0, shorts: false, shoes: 0xe8e8e8 },
+        look: { id: 'mara', skin: 0xc68c64, shirt: 0x00abeb, pants: 0x1d2a44, hair: 0x1a1410, height: 1, width: 1, build: 1, belly: 1, female: true, hairStyle: 1, sleeves: 0, shorts: false, shoes: 0xe8e8e8 },
         own: { name: 'Sky-blue top and navy jeans' },
         skills: { driving: 0.8, shooting: 0.4, stealth: 0.4, strength: 0.3 },
         money: 500, car: { kind: 'muscle', paint: 0xc8102e, finish: 'metallic', rim: 'five', rimColor: 0x2a2a2a, tint: 0.35, tune: {} },
@@ -50,7 +50,7 @@ export const CAST = [
         id: 'dez', name: 'Dez Okafor', short: 'Dez',
         story: 'Worked the cranes on the night shift until a container went missing with his name on the paperwork.',
         face: 'A big man in his forties, very dark skin, shaved head, a short grey-flecked beard, a broken nose; tall and heavy in the shoulder.',
-        look: { skin: 0x4a3022, shirt: 0xd8a020, pants: 0x3a3a3a, hair: 0x14100c, height: 1.08, width: 1.1, build: 1.3, belly: 1.15, female: false, hairStyle: 2, sleeves: 0, shorts: false, shoes: 0x3a2a1c },
+        look: { id: 'dez', skin: 0x4a3022, shirt: 0xd8a020, pants: 0x3a3a3a, hair: 0x14100c, height: 1.08, width: 1.1, build: 1.3, belly: 1.15, female: false, hairStyle: 2, sleeves: 0, shorts: false, shoes: 0x3a2a1c },
         own: { name: 'Work shirt and grey trousers' },
         skills: { driving: 0.4, shooting: 0.3, stealth: 0.2, strength: 0.95 },
         money: 1200, car: { kind: 'pickup', paint: 0x16335f, finish: 'gloss', rim: 'five', rimColor: 0xc8ccd0, tint: 0.3, tune: {} },
@@ -60,7 +60,7 @@ export const CAST = [
         id: 'lena', name: 'Lena Sorokin', short: 'Lena',
         story: 'A biathlete who missed the national team by one target, and has been making up for that shot ever since.',
         face: 'A woman in her late twenties, pale skin, long ash-blonde hair worn tied back, grey eyes, high cheekbones; slight and upright.',
-        look: { skin: 0xf1c8a8, shirt: 0xf2f2f2, pants: 0x1a1a1a, hair: 0xd8c890, height: 0.98, width: 0.92, build: 0.86, belly: 1, female: true, hairStyle: 1, sleeves: 1, shorts: false, shoes: 0x141414 },
+        look: { id: 'lena', skin: 0xf1c8a8, shirt: 0xf2f2f2, pants: 0x1a1a1a, hair: 0xd8c890, height: 0.98, width: 0.92, build: 0.86, belly: 1, female: true, hairStyle: 1, sleeves: 1, shorts: false, shoes: 0x141414 },
         own: { name: 'White shirt and black trousers' },
         skills: { driving: 0.45, shooting: 0.95, stealth: 0.5, strength: 0.2 },
         money: 2500, car: { kind: 'hatch', paint: 0xc8ccd2, finish: 'metallic', rim: 'five', rimColor: 0x2a2a2a, tint: 0.4, tune: {} },
@@ -70,7 +70,7 @@ export const CAST = [
         id: 'tomas', name: 'Tomas Reyes', short: 'Tomas',
         story: 'Fitted locks and alarms for twenty years; he knows which of them were only ever a sticker in the window.',
         face: 'A man of fifty-five, olive-brown skin, grey hair under a dark cap, a grey moustache, reading glasses on a cord; small and neat.',
-        look: { skin: 0x9a6a46, shirt: 0x3a3a40, pants: 0x2a2a2a, hair: 0x8a8a8a, hat: 0x1c1d21, height: 0.95, width: 0.98, build: 1, belly: 1.08, female: false, hairStyle: 3, sleeves: 1, shorts: false, shoes: 0x141414 },
+        look: { id: 'tomas', skin: 0x9a6a46, shirt: 0x3a3a40, pants: 0x2a2a2a, hair: 0x8a8a8a, hat: 0x1c1d21, height: 0.95, width: 0.98, build: 1, belly: 1.08, female: false, hairStyle: 3, sleeves: 1, shorts: false, shoes: 0x141414 },
         own: { name: 'Dark jacket and cap' },
         skills: { driving: 0.5, shooting: 0.3, stealth: 0.95, strength: 0.4 },
         money: 900, car: { kind: 'van', paint: 0xf2f2f0, finish: 'gloss', rim: 'five', rimColor: 0xc8ccd0, tint: 0.2, tune: {} },
@@ -140,7 +140,7 @@ export class Roster {
     lookOf(c) {
         const l = { ...c.def.look };
         const o = OUTFITS.find((x) => x.id === c.outfit);
-        if (o) { l.shirt = o.shirt; l.pants = o.pants; l.sleeves = o.sleeves; l.shorts = o.shorts; }
+        if (o) { l.shirt = o.shirt; l.pants = o.pants; l.sleeves = o.sleeves; l.shorts = o.shorts; l.outfit = o.id; }      // (id: their own face and body, humanroster.js; outfit: the cut of the clothes)
         return l;
     }
     applyLook() {
