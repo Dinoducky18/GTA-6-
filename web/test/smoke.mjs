@@ -676,22 +676,28 @@ try {
     await size(960, 540);
     await page.mouse.move(480, 270);
     // number keys pick a class (again: the next gun in it), V changes the fire mode
+    // (which guns: the first and second submachine guns owned, from the catalogue as it is now)
+    const smgs = await page.evaluate(() => window.__NH.weapons.L.owned('smg'));
     await press('Digit4'); const k1 = await page.evaluate(() => window.__NH.weapons.current);
     await press('Digit4'); const k2 = await page.evaluate(() => window.__NH.weapons.current);
-    await press('Digit6'); await press('KeyV');
-    const k3 = await page.evaluate(() => { const w = window.__NH.weapons; return { cur: w.current, mode: w.stats.mode }; });
+    await press('Digit6');
+    const mode0 = await page.evaluate(() => window.__NH.weapons.stats.mode);
+    await press('KeyV');
+    const k3 = await page.evaluate(() => { const w = window.__NH.weapons; return { cur: w.current, mode: w.stats.mode, modes: w.gunDef ? w.gunDef.modes : [] }; });
     log(`keys: 4 -> ${k1}, 4 -> ${k2}, 6 and V -> ${JSON.stringify(k3)}`);
-    check(k1 === 'mp5' && k2 === 'p90' && k3.cur === wh2 && k3.mode === 'semi', `number keys and V do not switch (${k1}, ${k2}, ${JSON.stringify(k3)})`);
+    check(k1 === smgs[0] && k2 === smgs[1] && k3.cur === wh2 && (k3.modes.length < 2 || k3.mode !== mode0), `number keys and V do not switch (${k1}, ${k2}, ${JSON.stringify(k3)})`);
     // a simulated gamepad: LB holds the wheel, the right stick points
     const padWheel = await page.evaluate(() => {
         const g = window.__NH, inp = g.input, real = navigator.getGamepads;
         const btn = (v) => ({ pressed: v > 0.5, value: v });
         const buttons = Array.from({ length: 17 }, () => btn(0));
         buttons[4] = btn(1);
-        const fake = { connected: true, axes: [0, 0, 0.95, -0.2], buttons };
+        // (the right stick towards the revolvers' sector: worked out from the catalogue, which has grown)
+        const C = __m['data/guns.js'].CLASSES, ri = C.findIndex((c) => c.id === 'revolver'), ra = ri * Math.PI * 2 / C.length;
+        const fake = { connected: true, axes: [0, 0, Math.sin(ra) * 0.95, -Math.cos(ra) * 0.95], buttons };
         Object.defineProperty(navigator, 'getGamepads', { value: () => [fake], configurable: true });
         inp.lastDevice = 'gamepad'; inp.poll(); g.weapons.begin(0.1, inp);
-        const a = { open: g.weapons.wheel.open, hot: g.weapons.wheel.hot };
+        const a = { open: g.weapons.wheel.open, hot: g.weapons.wheel.hot, want: ri, sel: g.weapons.wheel.sel.revolver };
         buttons[4] = btn(0); fake.axes[2] = 0; fake.axes[3] = 0; inp.poll(); g.weapons.begin(0.1, inp);
         a.cur = g.weapons.current;
         Object.defineProperty(navigator, 'getGamepads', { value: real || (() => []), configurable: true });
@@ -699,7 +705,7 @@ try {
         return a;
     });
     log(`gamepad wheel: ${JSON.stringify(padWheel)}`);
-    check(padWheel.open && padWheel.hot === 2 && padWheel.cur === 'python', `LB and the right stick do not work the wheel (${JSON.stringify(padWheel)})`);
+    check(padWheel.open && padWheel.hot === padWheel.want && padWheel.cur === padWheel.sel, `LB and the right stick do not work the wheel (${JSON.stringify(padWheel)})`);
 
     // what a bullet does: a car (body, glass, tyre) and two people
     await page.evaluate(() => {
