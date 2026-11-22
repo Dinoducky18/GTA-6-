@@ -79,7 +79,10 @@ export class Input {
         // is a stream of small events: the first steps at once, then one step for every 100
         // pixels scrolled and at most one every 150 ms. Sideways scrolling is nothing.
         this.wheelAt = -1e9; this.wheelStepAt = -1e9; this.wheelAcc = 0; this.wheelDir = 0;
-        canvas.addEventListener('wheel', (e) => {
+        // (on the window: while the weapon wheel is open the cursor may be over the wheel's
+        // picture or the HUD rather than the game's canvas, and the scroll still belongs to it)
+        window.addEventListener('wheel', (e) => {
+            if (e.target !== canvas && !this.holdLock) return;
             e.preventDefault();
             const dy = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1);
             if (!dy) return;

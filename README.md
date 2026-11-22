@@ -14,7 +14,7 @@ An open-world driving and crime sandbox that runs in the browser, set in Port Me
 | F | Get in or out, or take a car |
 | Right / left mouse | Aim / fire |
 | R | Reload (on foot) |
-| Tab or Q (hold) | Weapon wheel: point with the yellow cursor, click or let go to take the gun |
+| Tab or Q (hold) | Weapon wheel: scroll (or point) to a class, click, scroll to the model, click or let go of Tab to take it |
 | 1 to 9 | Weapon class |
 | E | Enter a shop or garage |
 | Esc | Pause: map (click to set a waypoint), save slots, settings, performance report |

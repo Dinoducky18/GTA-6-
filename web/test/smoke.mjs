@@ -663,6 +663,8 @@ try {
     await page.mouse.move(683 + rifleAt.x, 384 + rifleAt.y, { steps: 4 });
     await waitFrames(2);
     const wh1 = await page.evaluate(() => { const g = window.__NH, w = g.weapons.wheel; return { open: w.open, shown: !document.getElementById('wheel').classList.contains('hidden'), hot: w.hot, sel: w.sel.rifle, slow: +((g.playTime - window.__t[0]) / (g.realTime - window.__t[1])).toFixed(2) }; });
+    // (a click chooses the class; then the scroll steps through its models)
+    await page.mouse.down(); await waitFrames(2); await page.mouse.up(); await waitFrames(2);
     await page.mouse.wheel(0, 100);
     await waitFrames(2);
     const wh2 = await page.evaluate(() => window.__NH.weapons.wheel.sel.rifle);
