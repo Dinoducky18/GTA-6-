@@ -569,6 +569,12 @@ input[type=range]:focus-visible { outline: none; }
 .mwhy { font-size: 1.1rem; font-weight: 700; }
 .mlines { margin: 0.6rem 0; padding-left: 1.2rem; font-size: 0.9rem; line-height: 1.5; }
 
+/* the frame counter (Settings: Frame counter) */
+#fpsmeter { position: absolute; top: 0.35rem; left: 0.45rem; z-index: 9; padding: 0.15rem 0.45rem; border-radius: 0.35rem; background: rgba(5,26,83,0.72); color: #fff6ee; font: 700 0.78rem/1.25 ui-monospace, Menlo, Consolas, monospace; pointer-events: none; letter-spacing: 0.02em; }
+#fpsmeter b { color: #00abeb; }
+#fpsmeter.bad b { color: #ff5a6e; }
+#fpsmeter.ok b { color: #ffc837; }
+
 </style>
 </head>
 <body>
@@ -819,6 +825,7 @@ input[type=range]:focus-visible { outline: none; }
   </div>
 
   <div id="hud" class="hidden">
+    <div id="fpsmeter" class="hidden"></div>
     <div id="compass" aria-hidden="true">
       <div class="compasswin"><canvas id="compassstrip" width="1536" height="44"></canvas></div>
       <i class="cneedle"></i>
@@ -1314,6 +1321,7 @@ const DEFAULTS = {
     lensDrops: true,       // rain drops on the lens (where the quality level has them)
     grain: false,          // film grain
     fpsCap: 60,            // frames a second at most: 30, 60, or 0 for no limit
+    showFps: true,         // the frame counter in the corner of the screen (game.js)
     autoAim: true,         // pulling the trigger also aims down the sights (or the scope)
     autosave: 1,           // minutes between automatic saves (0: off; 1, 2, 5, 10)
     uiAnim: true,          // menu and HUD animation (the system's "reduce motion" switches it off too)
@@ -2239,7 +2247,9 @@ class Input {
             this.mouseX = e.clientX; this.mouseY = e.clientY;
             this.rawDX += e.movementX || 0;
             this.rawDY += e.movementY || 0;
-            if (this.locked || this.mouseDown) {
+            // (look: with the mouse captured, while a button is held, or, when the capture is
+            // not there in play, with the plain mouse: walking then still follows the view)
+            if (this.locked || this.mouseDown || (this.wantLock && !this.holdLock)) {
                 this.mouseDX += e.movementX || 0;
                 this.mouseDY += e.movementY || 0;
             }
@@ -2275,8 +2285,17 @@ class Input {
             this.releasing = false;
         });
         canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+        this.canvas = canvas;
         window.addEventListener('gamepadconnected', () => { this.lastDevice = 'gamepad'; });
         this.wantLock = false;
+    }
+
+    // Capture the mouse now (from the click on Play, Continue or Resume: the browser allows
+    // it only right after a click; refused, the plain mouse still turns the view).
+    capture() {
+        const c = this.canvas;
+        if (!c || this.locked || !c.requestPointerLock || this.holdLock) return;
+        try { const p = c.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* refused: the plain mouse turns the view */ }
     }
 
     releaseLock() {
@@ -5730,6 +5749,7 @@ class UI {
         row('Chevrons on the road', toggle('navChevrons'), 'A line of arrows on the road ahead while a route is set and you are driving.');
         row('Blood', select('blood', [true, false], ['On', 'Off']));
         row('Aim when firing', select('autoAim', [true, false], ['On', 'Off']));
+        row('Frame counter', toggle('showFps'), 'Frames a second in the top-left corner, with the slowest 1 % of frames.');
 
         section('Sound');
         row('Sound volume', range('volume', 0, 1, 0.05, pct));
@@ -31438,6 +31458,7 @@ const THREE = __m["three"];
 const { clamp, damp, wrapAngle } = __m["core/rng.js"];
 
 const _v = new THREE.Vector3(), _f = new THREE.Vector3(), _u = new THREE.Vector3(), _t = new THREE.Vector3(), _w = new THREE.Vector3();
+const _look = new THREE.Vector3();
 
 class CameraRig {
     constructor(camera, world) {
@@ -31484,7 +31505,9 @@ class CameraRig {
             this.pos.lerp(want, 1 - Math.exp(-25 * dt));
             this.cam.position.copy(this.pos);
             this.cam.up.lerp(up, 0.15).normalize();
-            const look = _f.copy(g.position).addScaledVector(fwd, 25).addScaledVector(up, 2);
+            // (_f holds fwd: the point ahead goes in a vector of its own, or the camera looked
+            // at 26 times the aircraft's position, far off to one side)
+            const look = _look.copy(g.position).addScaledVector(fwd, 25).addScaledVector(up, 2);
             this.cam.lookAt(look);
             this.fov = damp(this.fov, fixedFov + Math.min(14, speed * 0.04), 3, dt);
             this.applyShake(dt);
@@ -77717,6 +77740,7 @@ class Game {
         this._blipT = -1;
         this.canvas.focus();
         this.input.wantLock = true;
+        this.input.capture();          // (the click on Play or Continue: the mouse turns the view at once)
         this.ui.big('PORT MERIDIAN', 2.5);
         this.ui.message('W A S D to drive, F to get out, Esc for the map. On foot: right mouse aims, left mouse fires, Tab picks a weapon', 7);
         this.input.clearButtons();
@@ -77961,6 +77985,7 @@ class Game {
         this.ui.showHud(true);
         this.canvas.focus();
         this.input.clearButtons();     // the click on Resume is not a shot
+        this.input.capture();
         if (this.audio) this.audio.setMuted(false);
     }
 
@@ -78250,7 +78275,26 @@ class Game {
         pt = P.lap('draw', pt);
         input.endFrame();
         P.frame(interval, script, this.renderer, playing);
+        this.fpsMeter(interval, playing);
         this.measure(dt, performance.now() - t0);
+    }
+
+    // The frame counter in the corner (Settings: Frame counter): frames a second over the
+    // last few seconds and the slowest 1 % of frames, written twice a second.
+    fpsMeter(ms, playing) {
+        const el = this._fpsEl || (this._fpsEl = document.getElementById('fpsmeter'));
+        if (!el) return;
+        if (!playing || this.settings.showFps === false) { if (!el.classList.contains('hidden')) el.classList.add('hidden'); return; }
+        const F = this._fps || (this._fps = { buf: new Float32Array(240), i: 0, n: 0, t: 0 });
+        if (!(ms > 0) || ms > 2000) return;
+        F.buf[F.i] = ms; F.i = (F.i + 1) % F.buf.length; F.n = Math.min(F.buf.length, F.n + 1); F.t += ms;
+        if (F.t < 500 && !el.classList.contains('hidden')) return;
+        F.t = 0;
+        const a = Array.from(F.buf.subarray(0, F.n)).sort((x, y) => y - x);
+        let sum = 0; for (const v of a) sum += v;
+        const fps = 1000 / (sum / a.length), low = 1000 / a[Math.min(a.length - 1, Math.floor(a.length * 0.01))];
+        el.innerHTML = `<b>${Math.round(fps)}</b> FPS &middot; 1% low ${Math.round(low)}`;
+        el.className = fps < 25 ? 'bad' : fps < 45 ? 'ok' : '';
     }
 
     updatePlay(dt) {

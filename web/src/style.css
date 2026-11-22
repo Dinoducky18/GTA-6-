@@ -561,3 +561,9 @@ input[type=range]:focus-visible { outline: none; }
 .hsum { margin-top: 0.8rem; }
 .mwhy { font-size: 1.1rem; font-weight: 700; }
 .mlines { margin: 0.6rem 0; padding-left: 1.2rem; font-size: 0.9rem; line-height: 1.5; }
+
+/* the frame counter (Settings: Frame counter) */
+#fpsmeter { position: absolute; top: 0.35rem; left: 0.45rem; z-index: 9; padding: 0.15rem 0.45rem; border-radius: 0.35rem; background: rgba(5,26,83,0.72); color: #fff6ee; font: 700 0.78rem/1.25 ui-monospace, Menlo, Consolas, monospace; pointer-events: none; letter-spacing: 0.02em; }
+#fpsmeter b { color: #00abeb; }
+#fpsmeter.bad b { color: #ff5a6e; }
+#fpsmeter.ok b { color: #ffc837; }

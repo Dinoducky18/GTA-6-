@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { clamp, damp, wrapAngle } from '../core/rng.js';
 
 const _v = new THREE.Vector3(), _f = new THREE.Vector3(), _u = new THREE.Vector3(), _t = new THREE.Vector3(), _w = new THREE.Vector3();
+const _look = new THREE.Vector3();
 
 export class CameraRig {
     constructor(camera, world) {
@@ -52,7 +53,9 @@ export class CameraRig {
             this.pos.lerp(want, 1 - Math.exp(-25 * dt));
             this.cam.position.copy(this.pos);
             this.cam.up.lerp(up, 0.15).normalize();
-            const look = _f.copy(g.position).addScaledVector(fwd, 25).addScaledVector(up, 2);
+            // (_f holds fwd: the point ahead goes in a vector of its own, or the camera looked
+            // at 26 times the aircraft's position, far off to one side)
+            const look = _look.copy(g.position).addScaledVector(fwd, 25).addScaledVector(up, 2);
             this.cam.lookAt(look);
             this.fov = damp(this.fov, fixedFov + Math.min(14, speed * 0.04), 3, dt);
             this.applyShake(dt);

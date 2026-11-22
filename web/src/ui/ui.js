@@ -239,6 +239,7 @@ export class UI {
         row('Chevrons on the road', toggle('navChevrons'), 'A line of arrows on the road ahead while a route is set and you are driving.');
         row('Blood', select('blood', [true, false], ['On', 'Off']));
         row('Aim when firing', select('autoAim', [true, false], ['On', 'Off']));
+        row('Frame counter', toggle('showFps'), 'Frames a second in the top-left corner, with the slowest 1 % of frames.');
 
         section('Sound');
         row('Sound volume', range('volume', 0, 1, 0.05, pct));

@@ -96,6 +96,7 @@ export const DEFAULTS = {
     lensDrops: true,       // rain drops on the lens (where the quality level has them)
     grain: false,          // film grain
     fpsCap: 60,            // frames a second at most: 30, 60, or 0 for no limit
+    showFps: true,         // the frame counter in the corner of the screen (game.js)
     autoAim: true,         // pulling the trigger also aims down the sights (or the scope)
     autosave: 1,           // minutes between automatic saves (0: off; 1, 2, 5, 10)
     uiAnim: true,          // menu and HUD animation (the system's "reduce motion" switches it off too)

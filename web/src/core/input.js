@@ -70,7 +70,9 @@ export class Input {
             this.mouseX = e.clientX; this.mouseY = e.clientY;
             this.rawDX += e.movementX || 0;
             this.rawDY += e.movementY || 0;
-            if (this.locked || this.mouseDown) {
+            // (look: with the mouse captured, while a button is held, or, when the capture is
+            // not there in play, with the plain mouse: walking then still follows the view)
+            if (this.locked || this.mouseDown || (this.wantLock && !this.holdLock)) {
                 this.mouseDX += e.movementX || 0;
                 this.mouseDY += e.movementY || 0;
             }
@@ -106,8 +108,17 @@ export class Input {
             this.releasing = false;
         });
         canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+        this.canvas = canvas;
         window.addEventListener('gamepadconnected', () => { this.lastDevice = 'gamepad'; });
         this.wantLock = false;
+    }
+
+    // Capture the mouse now (from the click on Play, Continue or Resume: the browser allows
+    // it only right after a click; refused, the plain mouse still turns the view).
+    capture() {
+        const c = this.canvas;
+        if (!c || this.locked || !c.requestPointerLock || this.holdLock) return;
+        try { const p = c.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* refused: the plain mouse turns the view */ }
     }
 
     releaseLock() {

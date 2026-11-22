@@ -478,6 +478,7 @@ export class Game {
         this._blipT = -1;
         this.canvas.focus();
         this.input.wantLock = true;
+        this.input.capture();          // (the click on Play or Continue: the mouse turns the view at once)
         this.ui.big('PORT MERIDIAN', 2.5);
         this.ui.message('W A S D to drive, F to get out, Esc for the map. On foot: right mouse aims, left mouse fires, Tab picks a weapon', 7);
         this.input.clearButtons();
@@ -722,6 +723,7 @@ export class Game {
         this.ui.showHud(true);
         this.canvas.focus();
         this.input.clearButtons();     // the click on Resume is not a shot
+        this.input.capture();
         if (this.audio) this.audio.setMuted(false);
     }
 
@@ -1011,7 +1013,26 @@ export class Game {
         pt = P.lap('draw', pt);
         input.endFrame();
         P.frame(interval, script, this.renderer, playing);
+        this.fpsMeter(interval, playing);
         this.measure(dt, performance.now() - t0);
+    }
+
+    // The frame counter in the corner (Settings: Frame counter): frames a second over the
+    // last few seconds and the slowest 1 % of frames, written twice a second.
+    fpsMeter(ms, playing) {
+        const el = this._fpsEl || (this._fpsEl = document.getElementById('fpsmeter'));
+        if (!el) return;
+        if (!playing || this.settings.showFps === false) { if (!el.classList.contains('hidden')) el.classList.add('hidden'); return; }
+        const F = this._fps || (this._fps = { buf: new Float32Array(240), i: 0, n: 0, t: 0 });
+        if (!(ms > 0) || ms > 2000) return;
+        F.buf[F.i] = ms; F.i = (F.i + 1) % F.buf.length; F.n = Math.min(F.buf.length, F.n + 1); F.t += ms;
+        if (F.t < 500 && !el.classList.contains('hidden')) return;
+        F.t = 0;
+        const a = Array.from(F.buf.subarray(0, F.n)).sort((x, y) => y - x);
+        let sum = 0; for (const v of a) sum += v;
+        const fps = 1000 / (sum / a.length), low = 1000 / a[Math.min(a.length - 1, Math.floor(a.length * 0.01))];
+        el.innerHTML = `<b>${Math.round(fps)}</b> FPS &middot; 1% low ${Math.round(low)}`;
+        el.className = fps < 25 ? 'bad' : fps < 45 ? 'ok' : '';
     }
 
     updatePlay(dt) {
