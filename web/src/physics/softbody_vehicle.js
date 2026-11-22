@@ -977,7 +977,9 @@ export function softbodyVehicleLib(core) {
             let we = this.we;
             const x = we / red;
             const curve = x < 0.55 ? 0.62 + 0.38 * (x / 0.55) : x < 0.78 ? 1 : 1 - (x - 0.78) * 1.1;
-            // traction control: ease the throttle while a driven wheel spins well past the grip peak
+            // traction control: ease the throttle while a driven wheel slips past the grip peak (it used to allow
+            // 0.16 against a peak at 0.10: past the peak the wheel that slips more grips less, and a car pulling
+            // away at full throttle turned with the slightest difference between its driven wheels)
             let th = this.throttleEff;
             if (p.tc !== false) {
                 let sl = 0;
@@ -989,7 +991,7 @@ export function softbodyVehicleLib(core) {
                 }
                 // (and on two wheels: while the front one is about to leave the road)
                 const wheelie = this.nw === 2 && this.wFz[0] < 0.3 * this.wLoad0[0];
-                let f = this.tcF + (sl > 0.16 || wheelie ? -14 * h : 5 * h);
+                let f = this.tcF + (sl > 0.10 || wheelie ? -14 * h : 5 * h);
                 if (f < 0.05) f = 0.05; else if (f > 1) f = 1;
                 this.tcF = f;
                 th *= f;
@@ -1026,6 +1028,19 @@ export function softbodyVehicleLib(core) {
                     tl = 120 * (wOmega[a[0]] - wOmega[a[1]]);
                     const lim = this.lsd * Math.abs(t) + 40;
                     if (tl > lim) tl = lim; else if (tl < -lim) tl = -lim;
+                } else if (p.tc !== false && t !== 0) {
+                    // An open differential under traction control: the control brakes a driven wheel that slips
+                    // more than the other, so its torque goes to the other. Without it, a wheel that slipped
+                    // past the peak ran away with any difference at all (a crossfall of 0.07 deg was enough):
+                    // it spun up, the other pushed, and the car turned as it pulled away, which is the
+                    // "whenever I drive, the car leans to one side" of web/test/straight.test.mjs.
+                    const sg = this.ratio < 0 ? -1 : 1;
+                    const s0 = this.wSlip[a[0]] * sg, s1 = this.wSlip[a[1]] * sg, d = s0 - s1;
+                    if ((s0 > 0.4 * SLIP_PEAK || s1 > 0.4 * SLIP_PEAK) && (d > 0.004 || d < -0.004)) {
+                        let k = d / (0.7 * SLIP_PEAK);
+                        if (k > 0.9) k = 0.9; else if (k < -0.9) k = -0.9;
+                        tl = 0.5 * t * k;
+                    }
                 }
                 wT[a[0]] = 0.5 * t - tl; wT[a[1]] = 0.5 * t + tl;
             }

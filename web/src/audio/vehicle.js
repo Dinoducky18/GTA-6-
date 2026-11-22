@@ -161,13 +161,13 @@ export class VehicleSound {
                 this.ignWant = 0;
                 if (was && was.type === 'car') A.shots.door(A.now(), false);
             }
-            this.spool = 0; this.indOn = false; this.indT = 0;
+            this.spool = 0; this.indOn = false; this.indT = 0; this.gear = undefined;
         }
         if (this.ignSet !== this.ignWant) this.ignition(this.ignWant);
         if (!v) {
             this.quiet(true);
             // on foot: only the weather's wind
-            A.set(this.wind.g.gain, 0.012 + 0.03 * game.world.weather.wind, 0.5);
+            A.set(this.wind.g.gain, (0.012 + 0.03 * game.world.weather.wind) * (A.spaces.indoor ? 0.1 : 1), 0.5);
             A.set(this.wind.f.frequency, 380, 0.5);
             return;
         }
@@ -204,6 +204,15 @@ export class VehicleSound {
             A.set(this.blowerG.gain, Math.min(0.05, 0.02 * blower) * (0.25 + 0.75 * load) * this.engineMix, 0.05);
         } else A.set(this.blowerG.gain, 0);
         this.prevLoad = load;
+        // ---- a gear change: the clunk, and on a tuned car a crack from the exhaust
+        if (type === 'car' && v.gear !== undefined) {
+            if (this.gear !== undefined && v.gear !== this.gear && this.gear > 0 && v.gear > 0 && speed > 2) {
+                const up = v.gear > this.gear, tuned = (turbo || blower) ? 1 : 0;
+                A.shots.shift(up, up && tuned && this.shiftLoad > 0.6 ? 0.5 + 0.25 * Math.min(2, turbo + blower) : 0);
+            }
+            this.gear = v.gear;
+            this.shiftLoad = Math.max(load, (this.shiftLoad || 0) * Math.exp(-dt / 0.3));
+        }
         // ---- jet
         if (jet) {
             const th = v.throttle, ab = th > 0.9 ? 1 : 0;

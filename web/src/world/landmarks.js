@@ -279,13 +279,16 @@ export class Landmarks {
         const maxY = Math.max(...pts.map((p) => p.y));
         const tmp = new THREE.Vector3(), tan = new THREE.Vector3();
         this.anim.push((dt) => {
-            const p0 = curve.getPointAt(((s % len) + len) % len / len);
+            const p0 = curve.getPointAt(((s % len) + len) % len / len, tmp);
             v = Math.sqrt(Math.max(36, 2 * 9.81 * (maxY + 3 - p0.y)));
             s += v * dt;
             for (let k = 0; k < cars.length; k++) {
                 const u = ((s - k * 2.7) % len + len) % len / len;
+                // (the tangent from a second point: Curve.getTangentAt makes two vectors a call)
                 curve.getPointAt(u, tmp);
-                curve.getTangentAt(u, tan);
+                curve.getPointAt(Math.min(1, u + 0.0005), tan);
+                if (u + 0.0005 > 1) { tan.copy(tmp); curve.getPointAt(u - 0.0005, tmp); tan.sub(tmp); curve.getPointAt(u, tmp); } else tan.sub(tmp);
+                tan.normalize();
                 cars[k].position.copy(tmp);
                 cars[k].lookAt(tmp.x + tan.x, tmp.y + tan.y, tmp.z + tan.z);
             }

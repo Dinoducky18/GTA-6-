@@ -56,7 +56,7 @@ function crush(d, h, game, mgr) {
         hit++;
     });
     if (hit || !tried || f.t < -2) d.falls.shift();        // (done, nothing there, or given up)
-    if (hit && game.audio && Math.hypot(f.x - P.x, f.z - P.z) < 60) game.audio.impact(14, false);
+    if (hit && game.audio && game.audio.ok) game.audio.at(f.x, P.y, f.z).impact(14, false);
 }
 
 export class Hurricane {

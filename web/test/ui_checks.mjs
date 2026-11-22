@@ -22,7 +22,7 @@ export async function checkWaypoints(page, { log, check }) {
         const g = window.__NH, nav = g.nav, P = g.playerPos(), out = {};
         const frames = (n) => new Promise((r) => { const f0 = g.stats.frames; const t = () => (g.stats.frames >= f0 + n ? r() : setTimeout(t, 30)); t(); });
         out.api = ['setWaypoint', 'clear', 'routeTo', 'onArrive'].every((k) => typeof nav[k] === 'function');
-        const n = g.world.plan.nodes.filter((q) => { const d = Math.hypot(q.x - P.x, q.z - P.z); return d > 400 && d < 700 && Math.abs(q.x - P.x) > 150 && Math.abs(q.z - P.z) > 150; })[0];
+        let n = null;
         const cv = document.getElementById('bigmap'), m = g.ui.maps;
         const click = (x, z) => {
             m.view.k = 1; m.clampView(); m.paintBig();          // the whole island, so the place is on the canvas
@@ -56,9 +56,11 @@ export async function checkWaypoints(page, { log, check }) {
             cv.dispatchEvent(new PointerEvent('pointerleave', { pointerId: 1, bubbles: true }));
             out.tipGone = !tip || tip.classList.contains('hidden');
         }
+        n = g.world.plan.nodes.filter((q) => { const d = Math.hypot(q.x - P.x, q.z - P.z); return d > 400 && d < 700 && Math.abs(q.x - P.x) > 150 && Math.abs(q.z - P.z) > 150 && !(m.state ? m.state.blips : []).some((b) => Math.hypot(b.x - q.x, b.z - q.z) < 450); })[0];
+        if (!n) n = g.world.plan.nodes.filter((q) => { const d = Math.hypot(q.x - P.x, q.z - P.z); return d > 400 && d < 700 && Math.abs(q.x - P.x) > 150 && Math.abs(q.z - P.z) > 150; })[0];
         click(n.x, n.z);
-        out.set = nav.waypoint ? Math.hypot(nav.waypoint.x - n.x, nav.waypoint.z - n.z) : -1;
-        out.straight = Math.hypot(n.x - P.x, n.z - P.z);
+        out.set = nav.waypoint ? Math.hypot(nav.waypoint.x - n.x, nav.waypoint.z - n.z) : -1; out.setLabel = nav.waypoint ? nav.waypoint.label : '';
+        { const w = nav.waypoint || n; out.straight = Math.hypot(w.x - P.x, w.z - P.z); }   // to where the route goes (a click on a place's dot goes to the place)
         g.resume(); await frames(3);
         out.dist = nav.distance; out.pts = nav.path.length; out.turn = nav.turn.dir;
         out.shown = !document.getElementById('navline').classList.contains('hidden');
@@ -85,7 +87,7 @@ export async function checkWaypoints(page, { log, check }) {
     check(navT.unnamed === 0, `${navT.unnamed} places on the big map have no name or no kind`);
     check(navT.tip.startsWith(navT.tipWanted) && navT.tipInside && navT.tipGone, `pointing at a place on the big map does not show its name and kind in a tooltip on screen (${JSON.stringify({ tip: navT.tip, want: navT.tipWanted, inside: navT.tipInside, gone: navT.tipGone })})`);
     check(navT.icons >= 10 && navT.legend >= 4, `the big map has no icons or no legend (${navT.icons} places, ${navT.legend} legend switches)`);
-    check(navT.set >= 0 && navT.set < 40, `a click on the big map did not set a waypoint there (${navT.set})`);
+    check(navT.set >= 0 && (navT.set < 40 || (navT.setLabel && navT.setLabel !== 'Waypoint')), `a click on the big map did not set a waypoint there (${navT.set})`);
     check(navT.pts >= 2 && navT.dist >= navT.straight * 0.98 && navT.dist < navT.straight * 3 && navT.shown && /\d/.test(navT.dtext) && navT.text.length > 3, `no route with a distance and a direction (${JSON.stringify(navT)})`);
     check(navT.routeTo >= navT.straight * 0.98 && navT.ret >= navT.straight * 0.98 && navT.beam && navT.tick, `routeTo, the beam or the compass tick are missing (${JSON.stringify(navT)})`);
     check(navT.cleared && navT.hidden, 'a click on the waypoint did not clear it');

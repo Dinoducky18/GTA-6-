@@ -57,14 +57,22 @@ export class RoadNet {
         const he = E.junction ? (e.ew ? E.hx : E.hz) + 0.6 : 0;
         return [hs, e.len - he];
     }
+    // the same as span(e, dir)[0] and [1], without making an array (the traffic asks every frame)
+    spanStart(e, dir) { const S = this.nodes[dir > 0 ? e.a : e.b]; return S.junction ? (e.ew ? S.hx : S.hz) + 0.6 : 0; }
+    spanEnd(e, dir) { const E = this.nodes[dir > 0 ? e.b : e.a]; return e.len - (E.junction ? (e.ew ? E.hx : E.hz) + 0.6 : 0); }
+    // (no object made: this runs for every car every frame)
     pointOn(e, dir, lane, s, out) {
-        const L = this.lane(e, dir, lane);
-        out.x = L.S.x + L.dx * s + L.rx * L.off;
-        out.z = L.S.z + L.dz * s + L.rz * L.off;
+        const A = this.nodes[e.a], B = this.nodes[e.b];
+        const S = dir > 0 ? A : B, E = dir > 0 ? B : A;
+        const dx = (E.x - S.x) / e.len, dz = (E.z - S.z) / e.len;
+        const off = (lane + 0.5) * ROAD_BY_ID[e.cls].laneW;
+        out.x = S.x + dx * s - dz * off;
+        out.z = S.z + dz * s + dx * off;
         out.y = this.plan.edgeHeight(e, dir > 0 ? s / e.len : 1 - s / e.len);
-        out.yaw = Math.atan2(L.dx, L.dz);
+        out.yaw = Math.atan2(dx, dz);
         return out;
     }
+    laneOff(e, lane) { return (lane + 0.5) * ROAD_BY_ID[e.cls].laneW; }
 
     // Choose where to go at the end node: returns {edge, dir} (never straight back unless dead end).
     nextEdge(e, dir, rnd) {

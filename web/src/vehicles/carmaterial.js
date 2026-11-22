@@ -16,10 +16,13 @@
 //   carDamage           0..1: scratched to the primer or the bare metal here
 //   carDirt, carWetness 0..1
 //
-// No shadows and no post-processing are done here.
+// No shadows and no post-processing are done here. The lighting is the game's shared
+// chunk (render/pbr.glsl.js): the inputs above become its coat and flake layers
+// (physical: true; without it one layer, for the lightest quality level).
 
 import * as THREE from 'three';
 import { paintDecals, PLATE_STEP, PLATE_COLS, PLATE_ROWS } from './cardecals.js';
+import { adoptPbr, pbrKey } from '../render/pbr.glsl.js';
 import { LOOK_UNI, LOOK_FUNCS, LOOK_PAINT, lookUniforms, setLookOn } from './carlook.js';      // body shop looks (all zero: factory)
 
 export const FINISHES = {
@@ -56,10 +59,9 @@ const NOISE = `
 // opts: instanced (traffic, parked), physical (clear coat), wear (dirt, dust, rust, scratches: off at low quality)
 // look: carries the body shop's paint code (CAR_LOOK, carlook.js); setLookOn() switches it on a car that gets a look
 export function carMaterial({ instanced = false, physical = false, wear = true, look = false } = {}) {
-    const Mat = physical ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
-    const opts = { vertexColors: true, roughness: 1, metalness: 1 };
-    if (physical) { opts.clearcoat = 1.0; opts.clearcoatRoughness = 0.06; }
-    const mat = new Mat(opts);
+    // (a standard material: the clear coat and the flake come from the shared lighting chunk)
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
+    const lighting = physical ? { coat: true, flake: true } : {};
     mat.isInstancedCar = instanced;
     const hits = [];
     for (let i = 0; i < MAX_HITS; i++) hits.push(new THREE.Vector4(0, 0, 0, 0));
@@ -69,6 +71,7 @@ export function carMaterial({ instanced = false, physical = false, wear = true, 
         uPaintMetal: { value: 0.55 },
         uFlake: { value: 1 },
         uSheen: { value: 0 },
+        uClear: { value: 1 },            // how much lacquer the finish has (0 matte .. 1)
         uTint: { value: 0.3 },
         uState: { value: new THREE.Vector4(0, 0, 0, 0) },   // lamps (0 off, 1 dipped, 2 main; +4 daytime lamps, +8 fog), brake (+2 reversing), siren, indicators
         uWear: { value: new THREE.Vector4(0, 0, 0, 0) },    // dirt, dust, rust, number plate
@@ -104,7 +107,7 @@ export function carMaterial({ instanced = false, physical = false, wear = true, 
         sh.fragmentShader = sh.fragmentShader
             .replace('#include <common>', `#include <common>
                 varying vec4 vMat; varying vec4 vState; varying vec4 vWear; varying vec3 vPaint; varying vec3 vFlake; varying vec2 vCarUv;
-                uniform float uPaintRough; uniform float uPaintMetal; uniform float uFlake; uniform float uTint; uniform float uTime; uniform float uNight; uniform float uSheen; uniform float uWet;
+                uniform float uPaintRough; uniform float uPaintMetal; uniform float uFlake; uniform float uTint; uniform float uTime; uniform float uNight; uniform float uSheen; uniform float uWet; uniform float uClear;
                 uniform vec4 uHits[${MAX_HITS}]; uniform float uHitN;
                 uniform sampler2D uDecal;
                 ${NOISE}
@@ -265,27 +268,24 @@ ${LOOK_PAINT}
                     diffuseColor.rgb = carBaseColor;
                 }`)
             .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+                vec3 carSmoothN = normal;
                 if (carFlake > 0.0) {
                     // metallic flake: tiny mirrors under the lacquer, each tilted its own way
                     vec3 cell = floor(vFlake * 900.0);
                     vec3 h = fract(sin(vec3(dot(cell, vec3(12.99, 78.23, 37.72)), dot(cell, vec3(39.35, 11.14, 83.16)), dot(cell, vec3(73.16, 52.24, 9.15)))) * 43758.55) - 0.5;
                     float fade = clamp(1.0 - length(fwidth(vFlake)) * 220.0, 0.0, 1.0);
                     normal = normalize(normal + h * 0.11 * carFlake * fade);
-                }`)
+                    ${physical ? 'nhFlake = carFlake * fade; nhFlakeN = normalize(carSmoothN + h * 0.5);' : ''}
+                }
+                ${physical ? '// the lacquer over the paint, smooth (render/pbr.glsl.js)\n                nhCoat = carClearcoat * uClear; nhCoatRough = carClearcoatRoughness; nhCoatN = carSmoothN;' : ''}`)
             .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = carBaseRoughness;')
             .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = carMetalness;')
             .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += carEmissive;');
-        if (physical) {
-            sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-                #ifdef USE_CLEARCOAT
-                    material.clearcoat *= carClearcoat;
-                    material.clearcoatRoughness = max(material.clearcoatRoughness, carClearcoatRoughness);
-                #endif`);
-        }
+        adoptPbr(sh, lighting);
     };
     if (wear) mat.defines = { ...(mat.defines || {}), CAR_WEAR: 1 };
     if (look && !instanced) mat.defines = { ...(mat.defines || {}), CAR_LOOK: 1 };
-    mat.customProgramCacheKey = () => `car-${instanced ? 1 : 0}-${physical ? 1 : 0}-${wear ? 1 : 0}${mat.defines && mat.defines.CAR_LOOK ? '-L' : ''}`;
+    mat.customProgramCacheKey = () => `car-${instanced ? 1 : 0}-${physical ? 1 : 0}-${wear ? 1 : 0}${mat.defines && mat.defines.CAR_LOOK ? '-L' : ''}${pbrKey(lighting)}`;
     return mat;
 }
 
@@ -296,7 +296,7 @@ export function setFinish(mat, finishName, color) {
     mat.userData.uSheen.value = f.sheen || 0;
     mat.userData.uFlake.value = f.flake || 0;
     if (color !== undefined) mat.userData.uPaint.value.set(color);
-    if (mat.isMeshPhysicalMaterial) mat.clearcoat = f.clear;
+    mat.userData.uClear.value = f.clear;
     mat.userData.finish = finishName;
     if (mat.userData.uLook) mat.userData.uLook.value.w = f.carbon ? 1 : 0;      // the carbon look (carlook.js)
     if (f.carbon) setLookOn(mat, true);

@@ -263,7 +263,7 @@ export function countyGenerators(G) {
             lplain(F, su * (ca - 6), cv + sv * 2.6, 1.6, 0.7, g, 1.5, 0xe8e6e0, { collide: true });
             lplain(F, su * (ca - 6), cv + sv * 2.6, 1.7, 0.75, g + 1.5, 0.25, 0x33363a);
         }
-        G.C.lights.push({ x: wx(F, 0, cv), y: g + 4.6, z: wz(F, 0, cv), kind: 'lamp', gy: g });
+        G.C.lights.push({ x: wx(F, 0, cv), y: g + 4.6, z: wz(F, 0, cv), kind: 'canopy', gy: g });     // (the canopy's lights: render/nightlights.js)
         const b = Math.min(8, F.Dp - cv - 8), v = F.Dp - b / 2 - 1.5;
         if (b > 4) {
             const sg = gAt(F, 0, v, 14, b);
@@ -430,33 +430,50 @@ export function countyGenerators(G) {
     // ------------------------------------------------------------ farmland
     // Fields are several cells large: a cell's crop is that of the field it belongs to.
     const crop = (i, j) => cropOf(i, j, seed);
+    // A farmstead in about four of every five blocks of five by five cells, at a road: on the
+    // first cell of the block (from a point the hash chooses) that is a big enough field
+    // with a road. Worked out from the plan, so the same cell whatever was built first and
+    // however often the land there is built again.
+    const FB = 5;
     const steads = new Map();
+    const steadOf = (bi, bj) => {
+        const bk = bi * 4096 + bj;
+        let s = steads.get(bk);
+        if (s !== undefined) return s;
+        s = -1;
+        if (hash2(bi, bj, seed + 313) < 0.8) {
+            for (let k = Math.floor(hash2(bi, bj, seed + 314) * 14); k < FB * FB && s < 0; k++) {
+                const c = G.farmCellAt(bi * FB + (k % FB), bj * FB + Math.floor(k / FB));
+                if (c && c.w > 30 && c.d > 30 && frontOf(c) >= 0) s = c.lot;
+            }
+        }
+        steads.set(bk, s);
+        return s;
+    };
     function farm(r, ds) {
         const sp = G.special.get(r.lot);
         if (sp === 'petrol') return petrol(r);
         if (sp === 'boathouse') return boathouse(r);
         const faces = roadFaces(r);
         const cropHere = crop(r.i, r.j);
-        // one farmstead in about every second block of seven by seven cells, at a road
-        const bk = Math.floor(r.i / 7) * 4096 + Math.floor(r.j / 7);
-        const front = frontOf(r);
-        if (front >= 0 && !steads.has(bk) && hash2(Math.floor(r.i / 7), Math.floor(r.j / 7), seed + 313) < 0.62
-            && (r.j % 7) * 7 + (r.i % 7) >= Math.floor(hash2(Math.floor(r.i / 7), Math.floor(r.j / 7), seed + 314) * 30) && r.w > 30 && r.d > 30) {
-            steads.set(bk, 1);
-            return farmstead(r, front);
-        }
+        // the block's farmstead (steadOf)
+        if (steadOf(Math.floor(r.i / FB), Math.floor(r.j / FB)) === r.lot) return farmstead(r, frontOf(r));
         // the field, right up to the next one (a road keeps its verge)
         ground(r.x0 - (r.W ? 0 : 0.6), r.z0 - (r.N ? 0 : 0.6), r.x1 + (r.E ? 0 : 0.6), r.z1 + (r.S ? 0 : 0.6), cropHere);
         if (cropHere === 'hay') {
             for (let k = rng.int(2, 5); k > 0; k--) { const x = rng.float(r.x0 + 3, r.x1 - 3), z = rng.float(r.z0 + 3, r.z1 - 3); cyl(x, H(x, z) - 0.1, z, 0.8, 1.3, 0xc9b266, { kind: 6 }); }
         } else if (cropHere === 'pasture') {
-            // board fences along the road, a tree or two for shade
+            // board fences along the road, a tree or two for shade, a trough
             for (const f of faces) { const F = frame(r, f); fenceRun(F, -F.L / 2, F.L / 2, 0.8, 0xe8e4da, 1.1); }
-            if (rng.chance(0.35)) tree(rng.float(r.x0 + 4, r.x1 - 4), rng.float(r.z0 + 4, r.z1 - 4), TREE.BROAD, rng.float(1.0, 1.5));
+            if (rng.chance(0.5)) tree(rng.float(r.x0 + 4, r.x1 - 4), rng.float(r.z0 + 4, r.z1 - 4), TREE.BROAD, rng.float(1.0, 1.5));
+            if (rng.chance(0.3)) { const x = rng.float(r.x0 + 4, r.x1 - 4), z = rng.float(r.z0 + 4, r.z1 - 4); plain(x, H(x, z), z, 2.6, 0.6, 0.9, 0x8a9096); }
+        } else {
+            // wire fences on posts along the roads round the crops
+            for (const f of faces) if (rng.chance(0.55)) { const F = frame(r, f); fenceRun(F, -F.L / 2 + 1, F.L / 2 - 1, 0.6, 0x9a8a72, 0.9); }
         }
         // a line of trees where two fields meet
-        if (!r.E && crop(r.i + 1, r.j) !== cropHere && hash2(r.i, r.j, seed + 315) < 0.3) for (let z = r.z0 + 3; z < r.z1; z += rng.float(7, 12)) tree(r.x1 + 0.3, z, rng.chance(0.2) ? TREE.CYPRESS : TREE.BROAD, rng.float(0.8, 1.3));
-        if (!r.S && crop(r.i, r.j + 1) !== cropHere && hash2(r.i, r.j, seed + 316) < 0.22) for (let x = r.x0 + 3; x < r.x1; x += rng.float(7, 12)) tree(x, r.z1 + 0.3, TREE.BROAD, rng.float(0.8, 1.3));
+        if (!r.E && crop(r.i + 1, r.j) !== cropHere && hash2(r.i, r.j, seed + 315) < 0.45) for (let z = r.z0 + 3; z < r.z1; z += rng.float(7, 12)) tree(r.x1 + 0.3, z, rng.chance(0.2) ? TREE.CYPRESS : TREE.BROAD, rng.float(0.8, 1.3));
+        if (!r.S && crop(r.i, r.j + 1) !== cropHere && hash2(r.i, r.j, seed + 316) < 0.35) for (let x = r.x0 + 3; x < r.x1; x += rng.float(7, 12)) tree(x, r.z1 + 0.3, TREE.BROAD, rng.float(0.8, 1.3));
         // now and then a lone shed in a field
         if (faces.length && rng.chance(0.03)) { const F = frame(r, faces[0]), g = gAt(F, 0, 12, 9, 7); lbox(F, 0, 12, 9, 7, g, 4.2, FAC.FARM_SHED, 0, { tint: rng.float(0.8, 1.05) }); lgable(F, 0, 12, 9.4, 7.4, g + 4.2, 1.3, 0x7c858c, true); }
     }

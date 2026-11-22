@@ -1,9 +1,24 @@
-// The sea all round the island (and the lake): rolling waves in the vertex shader, fine
-// ripples from a tiling normal map, the sky reflected by Fresnel's law, the sun's glint,
-// turquoise shallows over sand, and foam where the waves meet the shore.
+// The sea all round the island (and the lake).
+//   waves        four Gerstner waves in the vertex shader (crests sharpen, troughs widen),
+//                their size and steepness driven by the wind; the same four are what the
+//                boats ride (waveHeight). Four shorter ones and two layers of a normal map
+//                give the surface its detail per pixel.
+//   light        Cook-Torrance like everything else (render/pbr.glsl.js): the sky from
+//                the environment map by Fresnel's law, and the sun as a GGX highlight
+//                whose roughness grows with distance, which is the glitter path towards
+//                the sun
+//   under water  refraction: the picture behind the surface (render/frame.js: the scene
+//                copied just before the sea is drawn), bent by the surface's slope and
+//                dimmed and tinted by the depth of water it crossed; where there is no
+//                copy (the lightest quality level) the water blends over what is behind
+//   foam         along the shore from the depth of water (the terrain's height map),
+//                in bands that roll in, and on breaking crests when it blows
+// The interface is unchanged: WAVES, waveHeight(), Water.update(), .uniforms, .mesh, .lake.
 
 import * as THREE from 'three';
-import { SKY_GLSL } from './sky.js';
+import { NH_BRDF_GLSL } from '../render/pbr.glsl.js';
+import { envSampleGlsl } from '../render/envprobe.js';
+import { FRAME } from '../render/frame.js';
 import { WORLD, HM_NX, HM_NZ, LAKE } from './plan.js';
 import { makeWaterNormals } from './textures.js';
 
@@ -75,6 +90,7 @@ export class Water {
             uWaves: { value: wavesU },
             uWaveA: { value: wavesA },
             uAmp: { value: 1 },
+            uChop: { value: 1 },
             uNormals: { value: this.normals },
             uHeight: { value: this.heightTex },
             uWorld: { value: new THREE.Vector4(WORLD.x0, WORLD.z0, WORLD.x1 - WORLD.x0, WORLD.z1 - WORLD.z0) },
@@ -88,10 +104,13 @@ export class Water {
         }]);
         // the sky uniforms are shared objects so the reflections follow the sky
         for (const k of Object.keys(skyUniforms)) this.uniforms[k] = skyUniforms[k];
+        // the environment map and the scene behind the water (render/frame.js)
+        for (const k of Object.keys(FRAME.uniforms)) this.uniforms[k] = FRAME.uniforms[k];
+        const envSize = quality.fx && quality.fx.envSize ? quality.fx.envSize : quality.name === 'low' || quality.name === 'medium' ? 128 : 256;
         this.mat = new THREE.ShaderMaterial({
             uniforms: this.uniforms,
             vertexShader: VERT,
-            fragmentShader: FRAG,
+            fragmentShader: FRAG.replace('/*ENV*/', envSampleGlsl(envSize)),
             transparent: true,
             fog: true,
             depthWrite: true,
@@ -101,27 +120,45 @@ export class Water {
         this.mesh = new THREE.Mesh(radialGrid(Math.round(segs * 0.6), segs, 1.5, 9000), this.mat);
         this.mesh.frustumCulled = false;
         this.mesh.renderOrder = 2;
+        // everything opaque has been drawn when the sea's turn comes: copy it for the refraction
+        this.mesh.onBeforeRender = () => { if (FRAME.copyScene) FRAME.copyScene(); };
         scene.add(this.mesh);
         // the lake: a disc at its own level with gentle ripples
         this.lakeMat = this.mat.clone();
-        this.lakeMat.uniforms = { ...this.uniforms, uWaterY: { value: LAKE.level }, uAmp: { value: 0.08 }, uDeep: { value: new THREE.Color(0x173f3a) }, uShallow: { value: new THREE.Color(0x4a8a70) } };
+        this.lakeMat.uniforms = { ...this.uniforms, uWaterY: { value: LAKE.level }, uAmp: { value: 0.08 }, uChop: { value: 0.3 }, uDeep: { value: new THREE.Color(0x173f3a) }, uShallow: { value: new THREE.Color(0x4a8a70) } };
         const lakeGeo = new THREE.CircleGeometry(LAKE.r + 30, 64); lakeGeo.rotateX(-Math.PI / 2);
         this.lake = new THREE.Mesh(lakeGeo, this.lakeMat);
         this.lake.position.set(LAKE.x, 0, LAKE.z);
         this.lake.renderOrder = 2;
+        this.lake.onBeforeRender = this.mesh.onBeforeRender;
         scene.add(this.lake);
+        this.windAngle = null;
     }
 
     update(dt, time, camPos, sky, weather) {
         const u = this.uniforms;
         u.uTimeW.value = time;
+        // the wind raises the waves and makes them steeper
         u.uAmp.value = 0.7 + weather.wind * 0.9 + (weather.mode === 'storm' ? 0.6 : 0);
+        u.uChop.value = 0.75 + 0.5 * weather.wind;
+        // and turns them, where the weather says which way it blows (weather.windDir, radians)
+        if (typeof weather.windDir === 'number' && weather.windDir !== this.windAngle) {
+            const d = weather.windDir - BASE_WIND;
+            const c = Math.cos(d), s = Math.sin(d);
+            for (let i = 0; i < WAVES.length; i++) {
+                const x = BASE_DIRS[i][0], z = BASE_DIRS[i][1];
+                WAVES[i][0] = x * c - z * s; WAVES[i][1] = x * s + z * c;
+                u.uWaves.value[i].x = WAVES[i][0]; u.uWaves.value[i].y = WAVES[i][1];
+            }
+            this.windAngle = weather.windDir;
+        }
         const snap = 8;
         this.mesh.position.set(Math.round(camPos.x / snap) * snap, 0, Math.round(camPos.z / snap) * snap);
         u.uLightDir.value.copy(sky.lightDir || sky.sunDir);
         u.uSunCol.value.copy(sky.sun.color);
         u.uLightI.value = sky.sun.intensity;
         u.uDay.value = 1 - sky.night;
+        if (sky.probe) { u.nhEnv.value = sky.probe.texture; u.nhEnvK.value = 0.14 + 0.66 * (1 - sky.night); }
         this.lakeMat.uniforms.uTimeW = u.uTimeW;
         this.lakeMat.uniforms.uLightDir = u.uLightDir;
         this.lakeMat.uniforms.uSunCol = u.uSunCol;
@@ -130,9 +167,13 @@ export class Water {
     }
 }
 
+// the waves' directions as written above belong to the game's usual wind (from the south-west)
+const BASE_DIRS = WAVES.map((w) => [w[0], w[1]]);
+const BASE_WIND = Math.atan2(0.5, 0.86);
+
 const VERT = /* glsl */`
-uniform float uTimeW; uniform vec4 uWaves[4]; uniform float uWaveA[4]; uniform float uAmp; uniform float uWaterY;
-varying vec3 vWP; varying vec3 vN; varying float vDist;
+uniform float uTimeW; uniform vec4 uWaves[4]; uniform float uWaveA[4]; uniform float uAmp; uniform float uChop; uniform float uWaterY;
+varying vec3 vWP; varying vec3 vN; varying float vDist; varying float vCrest;
 #include <fog_pars_vertex>
 void main() {
     vec4 wp = modelMatrix * vec4(position, 1.0);
@@ -140,72 +181,104 @@ void main() {
     float fade = 1.0 - smoothstep(300.0, 1600.0, dist);
     vec3 p = wp.xyz;
     vec3 nrm = vec3(0.0, 1.0, 0.0);
-    float y = 0.0;
+    float y = 0.0, fold = 0.0;
     for (int i = 0; i < 4; i++) {
         vec4 w = uWaves[i];
         float k = 6.2831853 / w.z;
         float c = sqrt(9.81 / k);
         float ph = k * (w.x * wp.x + w.y * wp.z) - k * c * uTimeW;
         float a = uWaveA[i] * uAmp * fade;
-        float q = w.w * uAmp * fade;
+        float q = w.w * uAmp * uChop * fade;
         p.x += w.x * q * cos(ph);
         p.z += w.y * q * cos(ph);
         y += a * sin(ph);
         nrm.x -= w.x * k * a * cos(ph);
         nrm.z -= w.y * k * a * cos(ph);
+        fold += k * q * sin(ph);        // how far the surface is pulled together: crests about to break
     }
     p.y = uWaterY + y;
     vWP = p;
     vN = normalize(nrm);
     vDist = dist;
+    vCrest = fold;
     vec4 mvPosition = viewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mvPosition;
     #include <fog_vertex>
 }`;
 
 const FRAG = /* glsl */`
-${SKY_GLSL}
+uniform float uOvercast;
+${NH_BRDF_GLSL}
 uniform float uTimeW; uniform sampler2D uNormals; uniform sampler2D uHeight; uniform vec4 uWorld; uniform float uWaterY;
-uniform vec3 uSunCol; uniform vec3 uLightDir; uniform float uLightI; uniform vec3 uDeep; uniform vec3 uShallow; uniform float uDay; uniform float uAmp;
-varying vec3 vWP; varying vec3 vN; varying float vDist;
+uniform vec3 uSunCol; uniform vec3 uLightDir; uniform float uLightI; uniform vec3 uDeep; uniform vec3 uShallow; uniform float uDay; uniform float uAmp; uniform float uChop;
+uniform sampler2D nhEnv; uniform float nhEnvK; uniform sampler2D nhSceneCopy; uniform vec4 nhSceneSt; uniform float nhRefract;
+varying vec3 vWP; varying vec3 vN; varying float vDist; varying float vCrest;
+/*ENV*/
 #include <fog_pars_fragment>
 void main() {
     vec2 hv = (vWP.xz - uWorld.xy) / uWorld.zw;
     float ground = (hv.x < 0.0 || hv.y < 0.0 || hv.x > 1.0 || hv.y > 1.0) ? -40.0 : texture2D(uHeight, hv).r;
     float depth = uWaterY - ground;
     if (depth < -0.3) discard;
-    // ripples: two scrolling layers of the normal map
+    float near = 1.0 - smoothstep(150.0, 900.0, vDist);
+    // detail: four short Gerstner waves per pixel, and two scrolling layers of the normal map
+    vec2 slope = vec2(0.0);
+    for (int i = 0; i < 4; i++) {
+        float fi = float(i);
+        vec2 d = normalize(vec2(0.86, 0.5) + vec2(sin(fi * 2.4 + 0.7), cos(fi * 1.7)) * 0.9);
+        float L = 4.6 / (1.0 + fi * 0.75), k = 6.2831853 / L, c = sqrt(9.81 / k);
+        slope += d * (0.016 * L * uChop * k * cos(k * dot(d, vWP.xz) - k * c * uTimeW));
+    }
     vec2 uv1 = vWP.xz / 23.0 + vec2(uTimeW * 0.021, uTimeW * 0.013);
     vec2 uv2 = vWP.xz / 9.0 - vec2(uTimeW * 0.017, -uTimeW * 0.027);
     vec3 n1 = texture2D(uNormals, uv1).xyz * 2.0 - 1.0;
     vec3 n2 = texture2D(uNormals, uv2).xyz * 2.0 - 1.0;
-    float rip = (0.35 + 0.25 * uAmp) * (1.0 - smoothstep(150.0, 900.0, vDist));
-    vec3 N = normalize(vN + vec3(n1.x + n2.x, 0.0, n1.y + n2.y) * rip);
+    float rip = (0.35 + 0.25 * uAmp) * near;
+    vec3 N = normalize(vN + vec3(n1.x + n2.x, 0.0, n1.y + n2.y) * rip - vec3(slope.x, 0.0, slope.y) * near * smoothstep(0.3, 2.0, depth));
     vec3 V = normalize(cameraPosition - vWP);
     float NdV = max(dot(N, V), 0.0);
-    float F = 0.02 + 0.98 * pow(1.0 - NdV, 5.0);
+    // water: 2 % head-on, everything at a glancing angle
+    float F = nhF_Schlick1(0.02, NdV);
+    // far away many small waves share a pixel: the surface is rougher there
+    float rough = 0.05 + 0.2 * smoothstep(30.0, 900.0, vDist) + 0.05 * (uAmp - 0.7);
     vec3 R = reflect(-V, N);
     R.y = abs(R.y);
-    vec3 refl = skyColor(R, false);
-    // the water body: deep blue far out, turquoise over sand
+    vec3 refl = nhEnvSample(nhEnv, R, rough) * nhEnvK;
+    // ---- what is under the surface
     float shallow = 1.0 - smoothstep(0.5, 9.0, depth);
-    vec3 body = mix(uDeep, uShallow, shallow) * (0.12 + 0.88 * uDay) * (0.45 + 0.55 * clamp(uLightDir.y * 2.0 + 0.3, 0.0, 1.0));
     float diff = max(dot(N, uLightDir), 0.0);
-    body *= 0.55 + 0.6 * diff;
-    vec3 col = mix(body, refl, F);
-    // sun glint
-    vec3 H = normalize(uLightDir + V);
-    float spec = pow(max(dot(N, H), 0.0), 380.0) * 6.0 + pow(max(dot(N, H), 0.0), 60.0) * 0.12;
-    col += uSunCol * spec * uLightI * (1.0 - uOvercast * 0.9);
-    // foam along the shore and on wave crests in rough weather
+    float lightK = (0.12 + 0.88 * uDay) * (0.45 + 0.55 * clamp(uLightDir.y * 2.0 + 0.3, 0.0, 1.0));
+    vec3 body = mix(uDeep, uShallow, shallow) * lightK * (0.55 + 0.6 * diff);
+    vec3 col; float alpha;
+    float F2 = F;
+    if (nhRefract > 0.5) {
+        // the scene behind the surface, looked up where the bent ray comes out; the path
+        // through the water takes the red first and hides the bottom in the end
+        float path = max(depth, 0.0) / max(V.y, 0.25);
+        vec2 suv = gl_FragCoord.xy * nhSceneSt.xy + N.xz * (0.035 * clamp(depth, 0.0, 2.0) / (1.0 + vDist * 0.04));
+        vec3 under = texture2D(nhSceneCopy, min(suv, nhSceneSt.zw)).rgb;
+        vec3 tr = exp(-path * vec3(0.46, 0.13, 0.085));
+        col = under * tr + body * (1.0 - tr.g);
+        alpha = smoothstep(-0.3, 0.05, depth);
+        F2 = F * smoothstep(-0.1, 0.4, depth);      // the wet sand at the very edge is not a mirror yet
+    } else {
+        col = body;
+        alpha = clamp(smoothstep(-0.3, 2.2, depth) * 0.85 + F * 0.3, 0.0, 1.0);
+        alpha = mix(alpha, 1.0, smoothstep(6.0, 14.0, depth));
+    }
+    col = mix(col, refl, F2);
+    // ---- the sun (or the moon) on the water: a GGX highlight, the glitter path
+    vec3 spec = nhSpecularGGX(N, V, uLightDir, vec3(0.02), 1.0, max(rough, 0.07));
+    col += uSunCol * spec * max(dot(N, uLightDir), 0.0) * uLightI * (1.0 - uOvercast * 0.9) * 0.6;
+    // ---- foam: where the waves run out on the shore, and on crests that break when it blows
     float fn = texture2D(uNormals, vWP.xz / 6.0 + uTimeW * 0.03).x;
+    float fn2 = texture2D(uNormals, vWP.xz / 2.7 - uTimeW * 0.021).y;
     float band = 0.5 + 0.5 * sin(depth * 5.0 - uTimeW * 1.6 + fn * 3.0);
     float foam = (1.0 - smoothstep(0.0, 1.4, depth)) * smoothstep(0.35, 0.75, band * (0.6 + 0.6 * fn));
-    foam += smoothstep(0.62, 0.9, fn) * smoothstep(1.2, 2.0, uAmp) * (vWP.y - uWaterY) * 0.8;
-    foam = clamp(foam, 0.0, 1.0);
-    col = mix(col, vec3(0.9, 0.94, 0.96) * (0.2 + 0.8 * uDay) * (0.6 + 0.4 * diff), foam * 0.85);
-    float alpha = clamp(smoothstep(-0.3, 2.2, depth) * 0.85 + F * 0.3 + foam, 0.0, 1.0);
-    alpha = mix(alpha, 1.0, smoothstep(6.0, 14.0, depth));
+    foam += smoothstep(0.55, 0.95, vCrest * (0.55 + 0.9 * fn)) * smoothstep(0.9, 1.7, uAmp) * step(0.5, depth);
+    foam = clamp(foam * (0.55 + 0.9 * fn2), 0.0, 1.0);
+    col = mix(col, vec3(0.9, 0.94, 0.96) * lightK * (0.75 + 0.5 * diff), foam * 0.85);
+    alpha = clamp(alpha + foam * step(-0.05, depth), 0.0, 1.0);
     gl_FragColor = vec4(col, alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

@@ -352,9 +352,9 @@ export function makeImpulse(sr, seconds, seed, opts = {}) {
             d[i] = lp2 * env * Math.sqrt(sr / (2 * fc));     // keep the level as the filter closes
         }
         // early reflections: discrete slaps, alternating sides
-        const taps = opts.taps || 7;
+        const taps = opts.taps || 7, early = opts.early || 0.075;
         for (let k = 0; k < taps; k++) {
-            const t = 0.008 + 0.075 * (k + r()) / taps, at = pre + Math.round(t * sr);
+            const t = 0.008 + early * (k + r()) / taps, at = pre + Math.round(t * sr);
             const g = (0.9 - 0.6 * k / taps) * ((k + ch) % 2 ? 0.45 : 1) * (r() < 0.5 ? -1 : 1);
             if (at + 2 < n) { d[at] += g * 0.6; d[at + 1] += g * 0.3; d[at + 2] += g * 0.1; }
         }

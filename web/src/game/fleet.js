@@ -18,7 +18,8 @@ export class Fleet {
             const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
             // five to a dealer, a different five at each
             const first = C.spots.bikes.indexOf(s) * 5;
-            [0, 1, 2, 3, 4].map((j) => BIKE_NAMES[(first + j) % BIKE_NAMES.length]).forEach((name, i) => {
+            // (the dealers of the counties keep three: s.count)
+            [0, 1, 2, 3, 4].slice(0, s.count || 5).map((j) => BIKE_NAMES[(first + j) % BIKE_NAMES.length]).forEach((name, i) => {
                 const x = s.x + fx * (i - 2) * 1.9, z = s.z + fz * (i - 2) * 1.9;
                 this.slots.push({ kind: 'bike', name, x, z, yaw: s.yaw + Math.PI / 2 * 0.9, make: () => new Bike(this.world, name) });
             });
@@ -36,7 +37,10 @@ export class Fleet {
             const type = s.kind || 0;
             this.slots.push({ kind: 'plane', name: PLANE_TYPES[type].name, x: s.x, z: s.z, yaw: s.yaw, make: () => new Plane(this.world, type) });
         }
-        for (const sl of this.slots) this.spawn(sl);
+        // (only those near the start are made now: with rentals in every county, the rest
+        // are made as the player comes within NEAR of them and dropped again beyond FAR)
+        let P = null; try { P = game.playerPos(); } catch (e) { P = null; }
+        for (const sl of this.slots) if (!P || Math.hypot(P.x - sl.x, P.z - sl.z) < Fleet.NEAR) this.spawn(sl);
         this.timer = 0;
     }
 
@@ -81,11 +85,13 @@ export class Fleet {
             const v = sl.vehicle;
             const away = Math.hypot(P.x - sl.x, P.z - sl.z);
             if (v && game.vehicles.includes(v)) {
-                // left somewhere else: take it back when nobody is looking
+                // left somewhere else: take it back when nobody is looking; standing in its
+                // place far from the player: dropped until the player comes back
                 const vp = v.group.position;
                 const moved = Math.hypot(vp.x - sl.x, vp.z - sl.z) > 15;
                 if (moved && game.vehicle !== v && away > 220 && vp.distanceTo(P) > 220) { game.removeVehicle(v); sl.vehicle = null; }
-            } else if (away > 220) this.spawn(sl);
+                else if (!moved && game.vehicle !== v && away > Fleet.FAR) { game.removeVehicle(v); sl.vehicle = null; }
+            } else if (away > 220 && away < Fleet.NEAR) this.spawn(sl);
         }
     }
 
@@ -96,5 +102,9 @@ export class Fleet {
         }
     }
 }
+
+// (metres from the player: a rental is made within NEAR of its place and dropped beyond FAR)
+Fleet.NEAR = 1500;
+Fleet.FAR = 2200;
 
 void ROAD_BY_ID;

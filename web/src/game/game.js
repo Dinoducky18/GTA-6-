@@ -3,7 +3,7 @@
 // that make Port Meridian live.
 
 import * as THREE from 'three';
-import { qualityOf, saveGame, loadGame, hasSave, storageErrorText, QUALITY } from '../core/settings.js';
+import { qualityOf, saveGame, loadGame, hasSave, storageErrorText, QUALITY, listSaves, importSave } from '../core/settings.js';
 import { SavesScreen } from '../ui/saves.js';
 import { clamp, wrapAngle } from '../core/rng.js';
 import { ROAD_BY_ID } from '../world/plan.js';
@@ -23,7 +23,8 @@ import { Garage } from './garage.js';
 import { Fleet } from './fleet.js';
 import { GameAudio } from '../audio/audio.js';
 import { Perf } from '../core/perf.js';
-import { softbodyFrame } from '../physics/softbody_game.js';   // SOFT-BODY HOOK (optional)
+import { Pacing } from '../render/pacing.js';
+import { softbodyFrame, softbodyWarm } from '../physics/softbody_game.js';   // SOFT-BODY HOOK (optional)
 import { installPeople } from './people.js';
 import { Weapons } from './weapons.js';
 import { Loadout } from './loadout.js';
@@ -36,7 +37,13 @@ import { installBuildings } from './buildings.js';      // walk-in buildings, sh
 import { installWeather } from './weather/wxgame.js';
 import { installCrimes } from '../crime/crimes.js';
 import { installRoster } from './roster.js';
+import { installGlass } from './glass.js';
+import { installDeaths } from './deaths.js';
+import { installReloads } from './reloads.js';
 import { Nav } from './nav.js';
+import { installAnimals } from '../world/animals/animals.js';      // ANIMALS HOOK
+import { installHunting } from './hunting.js';
+import { installMissions } from './missions/missions.js';
 import { CATS } from '../ui/maps.js';
 
 const FIXED = 1 / 120;
@@ -94,6 +101,7 @@ export class Game {
     async init() {
         const ui = this.ui, world = this.world;
         ui.buildMap(world.plan, world.content);
+        // (New game keeps the game in the autosave: startGame, keepAutosave)
         ui.on('play', () => this.startGame(false));
         ui.on('continue', () => this.startGame(true));
         ui.on('settings', () => ui.push('settings'));
@@ -156,7 +164,8 @@ export class Game {
         this.audio = new GameAudio(this.settings);
         world.onThunder = (d) => this.audio.thunder(d);
         window.addEventListener('keydown', () => { if (this.state === 'playing') this.audio.resume(); });
-        window.addEventListener('beforeunload', () => { if ((this.state === 'playing' || this.state === 'paused') && this.settings.autosave !== 0) this.save('auto', true); });
+        // (a shop or panel over the game counts: what was bought there is saved too)
+        window.addEventListener('beforeunload', () => { if (['playing', 'paused', 'modal', 'gunshop', 'garage', 'bodyshop'].includes(this.state) && this.settings.autosave !== 0) this.save('auto', true); });
         this.autosave = 0;
         this.canvas.addEventListener('mousedown', () => { if (this.state === 'playing') this.audio.resume(); });
         // Esc while the mouse is captured: browsers use that Esc to release the mouse and
@@ -166,11 +175,42 @@ export class Game {
         };
         this.builtQuality = { ...this.quality };
         await this.initSystems();
+        // the land where the game will begin (the newest save's place, or where a new game
+        // starts) built now and kept while the title screen shows: the warm-up frame below
+        // draws it once, so its buffers and textures are on the card before Play is pressed
+        // (pressing Play was a freeze of seconds on the owner's laptop: the new land's first
+        // draws, and a second warm-up frame of everything)
+        try {
+            const sv = hasSave() ? loadGame() : null;
+            const p = sv && sv.pos && world.onLand(sv.pos.x, sv.pos.z) ? sv.pos : this.startSpot();
+            if (p) {
+                world.focus(p.x, p.z);
+                // (the car dealers of a map built as the player goes, chosen round there now and
+                // not in the first frame of play: 40-110 ms)
+                const pl = this.places;
+                if (pl && !pl.lotDealers && !(world.content.spots && world.content.spots.dealers) && world.lotsNear) pl.lotDealers = pl.dealerLots(this, p);
+            }
+            // the body of the player's car grown in the worker while the title screen shows
+            // (built in the click on Play it was a quarter of a second)
+            this.prebuild = prebuild;
+            prebuild.want((sv && sv.car && sv.car.kind) || 'muscle', 0, { whole: true, urgent: true });
+            // (and the other characters' cars, built when the player is near one of them)
+            if (this.roster) for (const c of this.roster.chars) if (c.def && c.def.car && c.def.car.kind) prebuild.want(c.def.car.kind, 0, { whole: true, urgent: true });
+        } catch (e) { /* streamed round the camera */ }
+        // the sound's graph and its synthesised samples (reverbs, gravel, rain: a third of a
+        // second here) made now; the context waits, suspended, for the click on Play
+        try { if (this.audio && !this.audio.ctx) { this.audio.init(); if (this.audio.ctx && this.audio.ctx.state === 'running') this.audio.ctx.suspend(); this.audio.setMuted(true); } } catch (e) { /* made at the first click instead */ }
         // warm up: compile shaders and fill the reflection probe once
         world.update(0.016, this.camera.position, this.hour, this.quality);
         world.sky.updateEnvironment(this.renderer, this.scene, 0, true);
         // every shader the cars use, now and not when the first car of a kind drives up
+        // (compiled for the target the frame pipeline draws the scene into: a program for
+        // the screen has another colour space and tone mapping and would not be the one used)
+        this.renderer.setRenderTarget(this.post && this.post.warmTarget ? this.post.warmTarget() : null);
         prewarmCars(this.renderer, this.scene, this.camera, { physical: this.quality.name !== 'low', wear: this.quality.name !== 'low' });
+        this.renderer.setRenderTarget(null);
+        // (in parallel first where the browser can, then the warm-up frame: render/ and post.js)
+        if (this.post && this.post.warmAsync) { try { await this.post.warmAsync(this.scene, this.camera); } catch (e) { /* warmShaders does it */ } }
         this.warmShaders();
         // the far bodies of every model are grown by now, or nearly (a moment's wait, never a long one)
         prebuild.tick(4000);
@@ -222,18 +262,38 @@ export class Game {
         };
         installCrimes(this);      // crimes, witnesses, fire, the record (crime/crimes.js)
         installRoster(this);      // the four playable characters (roster.js)
+        installGlass(this);       // windows that crack and shatter (glass.js)
+        installDeaths(this);      // dying by cause, taking cover from gunfire (deaths.js)
+        installReloads(this);     // reloads, drawing and holstering, recoil, limping, falls (reloads.js)
+        installAnimals(this);     // animals, placed by rule round the player (world/animals/)
+        installHunting(this);     // hunting cabins in the forests (hunting.js)
+        installMissions(this);    // missions, heists and the story (missions/missions.js)
+        this.applyLevel();
     }
 
     cleanupVehicles() {
         // (during a round on the shooting range the player's real place is where he comes back to)
         const b = this.range && this.range.active ? this.range.back : null;
         const P = b ? _look.set(b.x, b.y, b.z) : this.playerPos();
-        for (const v of this.vehicles.slice()) {
-            if (v === this.vehicle || v === this.ownCar || v.owned || v.rental) continue;
-            if (this.police && this.police.units.some((u) => u.car === v)) continue;
+        // (no copy of the list, no closure: this runs every frame)
+        const units = this.police ? this.police.units : null;
+        for (let i = this.vehicles.length - 1; i >= 0; i--) {
+            const v = this.vehicles[i];
+            if (!v || v === this.vehicle || v === this.ownCar || v.owned || v.rental || v.mission) continue;     // (a mission's cars are its own to remove)
+            let unit = false;
+            if (units) for (let k = 0; k < units.length; k++) if (units[k].car === v) { unit = true; break; }
+            if (unit) continue;
             const d = v.group.position.distanceTo(P);
             if (d > 330 || (d > 140 && this.realTime - (v.wokeAt || 0) > 90)) this.removeVehicle(v);
-            else if (v.npcBrake && v.speed < 0.5) { v.controls.brake = 1; v.controls.throttle = 0; }
+            else if (v.npcBrake) {
+                // a car that nobody drives brakes to a stop and stays there: at a standstill
+                // the brake puts a car in reverse (vehicles/car.js), and in reverse the
+                // brake pedal drives it, so these cars drove off backwards. Now they brake
+                // only while rolling forwards and otherwise hold the handbrake.
+                const fwd = v.forwardSpeed ? v.forwardSpeed() : v.speed;
+                v.controls.throttle = 0;
+                if (fwd > 0.8) v.controls.brake = 1; else { v.controls.brake = 0; v.controls.handbrake = 1; }
+            }
         }
     }
 
@@ -247,6 +307,7 @@ export class Game {
         const q = qualityOf(s);
         const Q = this.quality, B = this.builtQuality || Q;
         Q.name = q.name;
+        Q.level = q.level;
         Q.dprCap = q.dprCap;
         Q.drawDistance = q.drawDistance;
         Q.shadows = q.shadows;
@@ -256,19 +317,27 @@ export class Game {
         this.resScale = s.resScale;
         this.camera.far = Math.max(q.drawDistance * 1.6, 16000);      // (the far ring is always in sight)
         this.camera.updateProjectionMatrix();
-        this.renderer.shadowMap.enabled = q.shadows;
         const sky = this.world.sky;
-        sky.sun.castShadow = q.shadows;
         sky.shadowRange = q.shadowRange;
-        if (sky.sun.shadow.mapSize.x !== q.shadowSize) {
-            sky.sun.shadow.mapSize.set(q.shadowSize, q.shadowSize);
-            if (sky.sun.shadow.map) { sky.sun.shadow.map.dispose(); sky.sun.shadow.map = null; }
-        }
         Q.shadowSize = q.shadowSize;
-        if (this.traffic) this.traffic.setQuality(q.name);
-        if (this.peds) this.peds.setQuality(q.name);
+        Q.fx = q.fx;
+        if (this.post && this.post.csm) {
+            // the frame pipeline switches its passes and cascades; nothing is compiled in play
+            // (on the title screen what needs new programs is applied too and compiled at once,
+            // behind the menu; in play it waits for "Restart now to apply")
+            const full = this.state === 'title' && this.post.needsPrograms && this.post.needsPrograms(Q);
+            this.post.applyQuality(Q, full);
+            if (full) this.warmShaders();
+        } else {
+            this.renderer.shadowMap.enabled = q.shadows;
+            sky.sun.castShadow = q.shadows;
+            if (sky.sun.shadow.mapSize.x !== q.shadowSize) {
+                sky.sun.shadow.mapSize.set(q.shadowSize, q.shadowSize);
+                if (sky.sun.shadow.map) { sky.sun.shadow.map.dispose(); sky.sun.shadow.map = null; }
+            }
+        }
         if (this.parked) this.parked.setRadius(Q.propRadius);
-        if (this.interiors) this.interiors.setQuality(q.name);          // how many buildings are open, how much furniture, how many people
+        this.applyLevel(q);
         if (this.destruction) this.destruction.fx.setQuality(q.name);     // how much debris, smoke and flame
         this.world.rain.count = { low: 2500, medium: 5000, high: 8000, ultra: 12000 }[q.name] || 6000;
         this.world.city.setQuality(Q, B);
@@ -279,16 +348,29 @@ export class Game {
         // (no weather indoors: on the shooting range the choice waits for the way out)
         if (this.range && this.range.active) this.range.back.weather = s.weather; else this.world.weather.setting = s.weather;
         if (this.wx) this.wx.applySettings();
-        if (this.audio) this.audio.setVolume(s.volume, s.music);
+        if (this.audio) { this.audio.setVolume(s.volume, s.music); this.audio.setQuality(s.quality); }
         this.ui.setRestartNeeded(this.needsRestart());
         this.pauseDraw = 3;
         this.resize();
+    }
+
+    // What each system draws at this level (also at the start: Very low is Low to their
+    // tables, then fewer cars, people and open buildings, and the simplest figures).
+    applyLevel(q = this.quality) {
+        const vl = q.level === 'verylow';
+        if (this.traffic) { this.traffic.setQuality(q.name); if (vl) this.traffic.max = Math.round(this.traffic.max * 0.6); }
+        if (this.peds) { this.peds.setQuality(q.name); if (vl) this.peds.max = Math.round(this.peds.max * 0.5); }
+        if (this.people && this.people.pool && this.people.pool.setQuality) this.people.pool.setQuality(q.level || q.name);
+        if (this.interiors) this.interiors.setQuality(vl ? 'verylow' : q.name);          // how many buildings are open, how much furniture, how many people
     }
 
     // The parts of a quality preset that are built into the island when it starts.
     needsRestart() {
         const B = this.builtQuality, q = QUALITY[this.settings.quality];
         if (!B || !q) return false;
+        // what would need shader programs the game was not started with (compiling them in
+        // play froze an Intel HD 620 for seconds): waits for the restart, the rest applies now
+        if (this.post && this.post.needsPrograms && this.post.needsPrograms(qualityOf(this.settings))) return true;
         return q.textureSize !== B.textureSize || q.antialias !== B.antialias || q.treeNearCap !== B.treeNearCap
             || q.propCap !== B.propCap || q.waterDetail !== B.waterDetail || q.treeFarCap !== B.treeFarCap;
     }
@@ -303,6 +385,8 @@ export class Game {
 
     toTitle(canContinue) {
         this.state = 'title';
+        // (back from a game: the land stays where the player was, what Continue goes back to)
+        if (this.world.city && !this.world.city.focus && this.player && this.player.pos) { const p = this.playerPos ? this.playerPos() : this.player.pos; this.world.city.focus = { x: p.x, z: p.z }; }
         document.getElementById('app').classList.remove('paused');
         this.ui.show('title');
         this.ui.showHud(false);
@@ -323,6 +407,8 @@ export class Game {
     startGame(cont, slot) {
         if (this.audio) { this.audio.resume(); this.audio.setMuted(false); }
         const save = cont ? loadGame(slot) : null;
+        // a new game writes the autosave slot from its first save: the game there is kept in a free slot first
+        if (!cont) this.keepAutosave();
         this.autosave = 0; this.wantSave = null;
         // (a car sequence from the game before must not finish in this one)
         if (this.people && this.people.seq.player) this.people.seq.player.finish(true);
@@ -336,6 +422,7 @@ export class Game {
         this.vehicle = null;
         // (the game before may have been left while down, or while a sunk car faded out)
         this.ui.fade(false); this.player.knock = 0; this.sinkFade = 0; this.sunk = 0;
+        if (this.people && this.people.resetPlayerBody) this.people.resetPlayerBody();
         if (save) {
             this.money = save.money ?? 500;
             this.hour = save.hour ?? 15.5;
@@ -373,8 +460,15 @@ export class Game {
         const car = this.spawnCar(cfg.kind, spot.x, spot.z, spot.yaw, { ...cfg, owned: true, physical: this.quality.name !== 'low', wear: this.quality.name !== 'low' });
         this.ownCar = car;
         this.enterVehicle(car, true);
-        this.warmShaders();
+        this.world.focus(null);
+        // (every program was compiled behind the loading screen, the player's car and the
+        // people included; a missing one is compiled here, without the warm-up frame of
+        // everything, which on a weak card was seconds of drawing on pressing Play. With
+        // shadows on, the shadow maps' depth programs of the player's car are only made by
+        // drawing them: there the warm-up frame stays)
+        if (this.quality.shadows) this.warmShaders(); else this.compileMissing();
         this.perf.reset();
+        if (this.gpuMem && this.gpuMem.resetUploads) this.gpuMem.resetUploads();
         this.state = 'playing';
         document.getElementById('app').classList.remove('paused');
         this.ui.stack = [];
@@ -388,6 +482,15 @@ export class Game {
         this.ui.message('W A S D to drive, F to get out, Esc for the map. On foot: right mouse aims, left mouse fires, Tab picks a weapon', 7);
         this.input.clearButtons();
         if (this.roster) this.roster.started(save);
+        // the chase that was on when the game was saved (the description of the police,
+        // loaded with the crimes, needs the stars to stay) and the player's own waypoint
+        if (save && save.police && this.police && Number.isFinite(save.police.wanted) && save.police.wanted > 0) {
+            const pol = this.police;
+            pol.wanted = Math.max(0, Math.min(5, save.police.wanted | 0));
+            pol.gunCrime = !!save.police.gunCrime;
+            pol.lastSeen.set(spot.x, 0, spot.z); pol.seenTimer = 3;
+        }
+        if (save && save.nav && this.nav && Number.isFinite(save.nav.x) && Number.isFinite(save.nav.z)) this.nav.setWaypoint(save.nav.x, save.nav.z, typeof save.nav.label === 'string' ? save.nav.label : 'Waypoint', { quiet: true });
         if (this.onStart) this.onStart(cont);
     }
 
@@ -420,6 +523,10 @@ export class Game {
     }
 
     spawnCar(kind, x, z, yaw, opts = {}) {
+        // (the car materials the game was started with: a physical car on a game started on
+        // Low would compile its programs on the road; game.applySettings never changes this)
+        const B = this.builtQuality;
+        if (B && B.name === 'low' && (opts.physical || opts.wear)) opts = { ...opts, physical: false, wear: false };
         const car = new Car(this.world, kind, opts);
         car.place(x, this.world.groundAt(x, z), z, yaw);
         car.onCrash = (c, impact, px, py, pz) => this.onCrash(c, impact, px, py, pz);
@@ -500,6 +607,8 @@ export class Game {
         const n = this.nearestEnterable();
         if (!n) return;
         if (n.vehicle) {
+            // (whoever was at the wheel is not left counted in the seat: carseq.js pulls them out first)
+            n.vehicle.hasDriver = false;
             this.enterVehicle(n.vehicle);
             if (!n.vehicle.owned && !n.vehicle.rental && this.police) this.police.crime('theft', this.player.pos);
         } else if (n.traffic) {
@@ -557,8 +666,8 @@ export class Game {
             this.rig.addShake(Math.min(1, impact / 20));
             if (this.audio) this.audio.impact(impact, true);
         } else if (this.audio) {
-            const d = this.camera.position.distanceTo(car.group.position);
-            if (d < 60) this.audio.impact(impact * (1 - d / 60), false);
+            // from where it happens (the spatial pool does the distance and the buildings)
+            this.audio.at(car.group.position).impact(impact, false);
         }
         if (this.peds && impact > 6) this.peds.scare(car.group.position, 25);
         // a wall that was hit hard enough gives way (game/destruction.js)
@@ -583,7 +692,7 @@ export class Game {
         if (car === this.vehicle) {
             this.rig.addShake(Math.min(0.4, speed / 30));
             if (this.audio) this.audio.knock(col.phys.mass);
-        }
+        } else if (this.audio) this.audio.at(col.x, (col.y0 || 0) + 0.5, col.z).knock(col.phys.mass);
     }
 
     // ------------------------------------------------------------------ pause and save
@@ -658,6 +767,24 @@ export class Game {
         this.pauseDraw = 3;
     }
 
+    // Before a new game: the game in the autosave slot is copied into the first free save
+    // slot (as it was, its date too), so that the new game's first autosave does not take
+    // the only copy of it. Returns the slot, or null.
+    keepAutosave() {
+        const prev = loadGame('auto');
+        if (!prev) return null;
+        const free = listSaves().find((s) => s.slot !== 'auto' && s.empty);
+        if (free) {
+            const r = importSave(JSON.stringify(prev), free.slot);
+            if (r.ok && this.ui.toast) this.ui.toast(`Your last game was kept in ${free.name}`, { icon: 'save', key: 'keep', secs: 4 });
+            return r.ok ? free.slot : null;
+        }
+        // (every slot taken: a copy beside the autosave, which an export or the next version can offer)
+        try { localStorage.setItem('sbs.save.v1.previous', JSON.stringify(prev)); } catch (e) { return null; }
+        if (this.ui.toast) this.ui.toast('Every save slot is taken: your last game was kept as a backup copy', { icon: 'save', key: 'keep', secs: 4 });
+        return 'previous';
+    }
+
     // Write a save. slot: 'auto' (the autosave), 'slot1', 'slot2', 'slot3'. Every
     // failure is shown: in play by the saving mark and a notification, in the menus by
     // the caller (this.saveOk says how it went).
@@ -675,6 +802,10 @@ export class Game {
         const more = {};
         if (this.crimes) more.crimes = this.crimes.serialize();
         if (this.roster) more.roster = this.roster.serialize();
+        if (this.police) more.police = { wanted: this.police.wanted, gunCrime: !!this.police.gunCrime };
+        // (the player's own waypoint; an objective's is set again by whatever set it)
+        const wp = this.nav && this.nav.waypoint;
+        if (wp) more.nav = { x: Math.round(wp.x), z: Math.round(wp.z), label: wp.label };
         this.saveOk = saveGame({ money: this.money, hour, pos, progress: this.progress, car: this.carConfig, playTime: this.playTime, characters: this.loadouts.map((l) => l.serialize()), character: this.who, summary, wrecked: this.destruction ? this.destruction.serialize() : [], ...more }, slot);
         this.autosave = 0;
         if (!quiet && this.state === 'playing') this.ui.saving(this.saveOk, this.saveOk ? '' : `The game could not be saved. ${storageErrorText()}`);
@@ -713,14 +844,15 @@ export class Game {
     // ------------------------------------------------------------------ loop
     run() {
         const gl = this.renderer.getContext();
-        const loop = () => {
+        this.pacing = new Pacing();
+        const loop = (stamp) => {
             // a lost context can be noticed here before its event arrives: drawing with
             // it would only throw
             if (!this.stopped && gl.isContextLost && gl.isContextLost()) this.contextLost();
             if (this.stopped) return;      // context lost, fatal error or restarting
             requestAnimationFrame(loop);
             try {
-                this.frame();
+                this.frame(stamp || performance.now());
             } catch (e) {
                 this.stopped = true;
                 console.error(e);
@@ -739,9 +871,21 @@ export class Game {
     //    debris, the gun) are shown for the compile; lights stay as they are, their
     //    number is part of every program.
     warmShaders() {
+        // the frame pipeline draws one whole frame with every pass on and everything shown:
+        // the scene's programs, the shadow maps' and its own (render/pipeline.js)
+        if (this.post && this.post.warmUp && !this.post.failed) { try { this.post.warmUp(this.scene, this.camera); } catch (e) { console.warn(e); } return; }
         const warm = this.post && this.post.warmTarget ? this.post.warmTarget() : null;
         const hidden = [];
         this.scene.traverse((o) => { if (o.visible === false && !o.isLight) { hidden.push(o); o.visible = true; } });
+        try { this.renderer.setRenderTarget(warm); this.renderer.compile(this.scene, this.camera); } catch (e) { /* compiled lazily */ } finally { this.renderer.setRenderTarget(null); for (const o of hidden) o.visible = false; }
+    }
+
+    // The programs the scene needs that are not compiled yet, compiled now (none, normally:
+    // a safety net for game start; nothing is drawn).
+    compileMissing() {
+        const warm = this.post && this.post.warmTarget ? this.post.warmTarget() : null;
+        const hidden = [];
+        this.scene.traverse((o) => { if (o.visible === false && !o.isLight && !o.userData.noWarm) { hidden.push(o); o.visible = true; } });
         try { this.renderer.setRenderTarget(warm); this.renderer.compile(this.scene, this.camera); } catch (e) { /* compiled lazily */ } finally { this.renderer.setRenderTarget(null); for (const o of hidden) o.visible = false; }
     }
 
@@ -757,7 +901,14 @@ export class Game {
             `Settings: quality ${s.quality}, resolution ${Math.round(this.resScale * 100)} % (set ${Math.round(s.resScale * 100)} %, automatic ${s.autoRes ? 'on' : 'off'}), shadows ${s.shadows ? 'on' : 'off'}, draw distance ${s.drawDistance} m, traffic ${Math.round(s.traffic * 100)} %, people ${Math.round(s.people * 100)} %, soft-body cars ${s.softBody ? 'on' : 'off'}.`,
             `Picture ${this.renderer.domElement.width} x ${this.renderer.domElement.height}, ${info.render.calls} draw calls, ${Math.round(info.render.triangles / 1000)}k triangles, ${info.programs ? info.programs.length : 0} shader programs, ${info.memory.textures} textures, ${info.memory.geometries} geometries, ${this.vehicles.length} vehicles${this.soft ? ` (${this.soft.cars.length} soft)` : ''}.`,
         ].filter(Boolean).join('\n');
-        return this.perf.report(head);
+        // the passes of the frame and the graphics memory, from the renderer's own books (render/)
+        let extra = '';
+        try {
+            const r = this.post && this.post.report ? this.post.report() : null;
+            if (r && r.passes.length) extra += `\nFrame passes (script ms, draw calls, triangles): ${r.passes.filter((p) => p.ran).map((p) => `${p.name} ${p.cpuMs.toFixed(1)}/${p.calls}/${Math.round(p.triangles / 1000)}k`).join(', ')}. Drawn at ${r.usedWidth} x ${r.usedHeight}; render targets ${(r.targetBytes / 1048576).toFixed(0)} MB.`;
+            if (this.gpuMem) extra += '\n' + this.gpuMem.text();
+        } catch (e) { /* the report does without */ }
+        return this.perf.report(head) + extra;
     }
 
     // The graphics context was lost: stop drawing and keep what can be kept.
@@ -770,13 +921,16 @@ export class Game {
         return this.lostSaved;
     }
 
-    frame() {
+    // stamp: the refresh's timestamp when the browser's loop calls (a test that steps frames by hand passes none)
+    frame(stamp) {
+        // the frame-rate limit, at an even pace (render/pacing.js): not this refresh
+        if (stamp !== undefined && this.pacing && !this.pacing.tick(stamp, this.settings.fpsCap)) return;
         const t0 = performance.now();
         const P = this.perf;
         const interval = this.lastFrameAt ? t0 - this.lastFrameAt : 16.7;
         this.lastFrameAt = t0;
         let pt = t0;
-        if (this.pendingResize) { this.pendingResize = false; this.resize(); this.pauseDraw = 3; P.note('picture resized'); }
+        if (this.pendingResize) { this.pendingResize = false; if (this.resize() !== false) P.note('picture resized'); }
         let dt = this.clock.getDelta();
         this.rawDt = dt;
         if (dt > 0.2) dt = 0.2;
@@ -811,15 +965,25 @@ export class Game {
         const playing = this.state === 'playing';
         if (!playing && this.interiors) this.interiors.idle();      // (takes in the map's buildings a few at a time)
         this.frameDt = dt;
-        if (!playing) this.ui.padMenu(input.gp, this.rawDt);       // the gamepad in the menus
-        // (the weapon wheel slows the world while it is open)
-        let slow = playing && this.weapons ? this.weapons.begin(dt, input) : 1;
-        // (so does the character wheel; the flight between two characters runs the world itself)
-        if (playing && this.roster) slow = Math.min(slow, this.roster.wheel.update(dt, input));
+        // (the gamepad in the menus; in play its held-button guard is let go, so the first look
+        // at the pad when the next screen opens only notes what is held)
+        if (!playing) this.ui.padMenu(input.gp, this.rawDt); else this.ui.padPrev = null;
+        // back in play from a screen (pause, a shop, the garage, a switch): a key that
+        // chose a button there (Enter, which is also 'get in') is not acted on in play
+        if (playing && this.lastState !== 'playing' && this.lastState !== undefined) input.edges.clear();
+        // a screen over the game closes the character wheel (left open, letting go of Z
+        // after Resume would switch character); the flight of a switch keeps it
+        if (!playing && this.state !== 'switch' && this.roster && this.roster.wheel.open) this.roster.wheel.reset();
+        this.lastState = this.state;
+        // (the character wheel slows the world while it is open, and takes the number keys
+        // before the weapons do; the flight between two characters runs the world itself)
+        let slow = playing && this.roster ? this.roster.wheel.update(dt, input) : 1;
+        // (so does the weapon wheel)
+        if (playing && this.weapons) slow = Math.min(slow, this.weapons.begin(dt, input));
         pt = P.lap('input', pt);
         if (playing) this.updatePlay(dt * slow);
         else if (this.state === 'switch') this.roster.wheel.updateFly(dt, input);
-        else if (this.state === 'title') this.updateTitleCam(dt);
+        else if (this.state === 'title') { this.updateTitleCam(dt); if (this.stats.frames > 90 && !this.soft && !(this.tuner && this.tuner.bench)) softbodyWarm(this); }
         else if (this.state === 'garage' && this.garage) this.garage.update(dt);
         else if (this.state === 'gunshop') this.gunshop.update(dt);
         else if (this.state === 'modal' && this.modal && this.modal.update) this.updateModal(dt);
@@ -834,6 +998,7 @@ export class Game {
         this.world.city.fadeNear(this.camera.position);
         pt = P.lap('ui', pt);
         const script = pt - t0;
+        this.lastScript = script;
         // paused: the world stands still under the blurred pause menu, so it is drawn
         // only when something could have changed it (the first frames, a resize, a
         // setting, a device measurement in the settings)
@@ -860,7 +1025,14 @@ export class Game {
         let pt = P.now();
         const every = (this.settings.autosave ?? 1) * 60;
         if (every > 0 && this.autosave > every) this.wantSave = this.wantSave || 'timer';
-        if (this.wantSave && this.safeToSave()) { this.wantSave = null; this.save('auto'); P.note('autosave'); }
+        // (the timer's save also waits for a frame that is not already long: it serializes the
+        // game and writes it to the browser's storage, on this thread; up to ten seconds)
+        if (this.wantSave && this.safeToSave() && (this.wantSave !== 'timer' || (this.lastScript || 0) < 6 || (this.saveWait = (this.saveWait || 0) + this.frameDt) > 10)) {
+            this.wantSave = null; this.saveWait = 0;
+            const t = P.now();
+            this.save('auto');
+            P.note(`autosave ${(P.now() - t).toFixed(1)} ms`);
+        }
         // (X gives up a crime's lock, search or bar first: crime/crimes.js)
         if (this.nav.waypoint && !(this.crimes && this.crimes.busy()) && input.consume('cancel')) { this.nav.clear('player'); this.ui.toast('Waypoint cleared', { kind: 'nav', key: 'nav', secs: 2 }); }
         this.hour = (this.hour + dt * (24 / (this.settings.dayMinutes * 60))) % 24;
@@ -870,7 +1042,8 @@ export class Game {
         // N: the minimap shows 550 m across, 1.2 km, or 3.5 km (for the long roads of the counties)
         if (input.down('KeyN') && !this._zoomHeld) { this.mapZoom = this.mapZoom === 1 ? 0.45 : this.mapZoom === 0.45 ? 0.16 : 1; }
         this._zoomHeld = input.down('KeyN');
-        if (input.consume('camera')) this.rig.mode = (this.rig.mode + 1) % 2;
+        // (with a gamepad B also gives up a crime's mini-game: crime/minigame.js reads it then)
+        if (!(this.crimes && this.crimes.burglary.mini.active) && input.consume('camera')) this.rig.mode = (this.rig.mode + 1) % 2;
         this.rig.lookBack = input.down('KeyB');
         const v = this.vehicle;
         // (not while down or knocked over: the key would put him back in a car)
@@ -1076,12 +1249,14 @@ export class Game {
                 const top = Math.min(this.settings.resScale, A.ceiling);
                 const minScale = Math.min(this.settings.resScale, Math.max(0.45, this.settings.resScale * 0.5));
                 let ns = this.resScale;
-                if (fps < 42) {
+                // (measured against the frame-rate limit: at 30 a second, 30 is the goal, not a shortfall)
+                const goal = this.settings.fpsCap > 0 ? Math.min(60, this.settings.fpsCap) : 60;
+                if (fps < goal * 0.7) {
                     ns = Math.max(minScale, this.resScale - 0.1);
                     A.goodFor = 0;
                     // a rise that did not hold: not that high again, and wait longer next time
                     if (this.realTime - A.raisedAt < 90 && ns < this.resScale) { A.ceiling = Math.max(minScale, this.resScale - 0.05); A.hold = Math.min(900, A.hold * 2); }
-                } else if (fps > 57) {
+                } else if (fps > goal * 0.95) {
                     A.goodFor += 3;
                     if (A.goodFor >= A.hold && this.resScale < top - 0.001) { ns = Math.min(top, this.resScale + 0.05); A.goodFor = 0; A.raisedAt = this.realTime; }
                 } else A.goodFor = 0;

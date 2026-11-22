@@ -4,7 +4,7 @@ An open-world driving and crime sandbox that runs in the browser, set in Port Me
 
 ## Play
 
-1. Download [`play/SBS-SandboxSimulator.html`](play/SBS-SandboxSimulator.html) (about 27 MB).
+1. Download [`play/SBS-SandboxSimulator.html`](play/SBS-SandboxSimulator.html) (about 47 MB).
 2. Double-click it to open it in Chrome or Edge.
 3. The game detects your device on first start and picks settings for it; Settings can change them.
 
@@ -14,7 +14,7 @@ An open-world driving and crime sandbox that runs in the browser, set in Port Me
 | F | Get in or out, or take a car |
 | Right / left mouse | Aim / fire |
 | R | Reload (on foot) |
-| Tab or Q (hold) | Weapon wheel |
+| Tab or Q (hold) | Weapon wheel: point with the yellow cursor, click or let go to take the gun |
 | 1 to 9 | Weapon class |
 | E | Enter a shop or garage |
 | Esc | Pause: map (click to set a waypoint), save slots, settings, performance report |

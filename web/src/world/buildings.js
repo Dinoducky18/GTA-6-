@@ -119,7 +119,7 @@ export function facadeMaterial(facadeTex) {
                     float h = hh1(vec3(winId, floor(vBox.y * 9973.0) + vFaceId * 17.0));
                     float flags = vBox.z;
                     float industrial = step(1.5, mod(flags, 4.0));
-                    float share = isShop > 0.5 ? 0.7 : uLit * (1.0 - 0.75 * industrial);
+                    float share = isShop > 0.5 ? 0.7 : uLit * (1.0 - 0.75 * industrial) * mix(0.55, 1.25, smoothstep(5.0, 30.0, vFace.y));      // (more lit in the city's tall blocks, fewer in a farmhouse)
                     float lit = step(h, share);
                     vec3 wc = mix(vec3(1.0, 0.7, 0.38), vec3(0.75, 0.84, 1.0), step(0.75, fract(h * 13.7)));
                     wc = mix(wc, vec3(1.0, 0.82, 0.55), isShop);

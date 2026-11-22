@@ -223,7 +223,8 @@ export class Weapons {
     armed() {
         const g = this.game, p = g.player;
         // (not while a car sequence has the player: his hands are on the door, carseq.js)
-        return g.state === 'playing' && g.mode === 'foot' && !p.swimming && p.knock <= 0 && !this.down && !(g.people && g.people.seq.active);
+        // (nor while a crime's mini-game holds the player still: crime/crimes.js freeze)
+        return g.state === 'playing' && g.mode === 'foot' && !p.swimming && p.knock <= 0 && !this.down && !(g.people && g.people.seq.active) && !(g.crimes && g.crimes.freeze);
     }
     aimView() {
         if (this.aim <= 0.001) return null;
@@ -237,8 +238,10 @@ export class Weapons {
     begin(dt, input) {
         const g = this.game;
         const slow = this.wheel.update(dt, input);
-        if (!this.wheelOpen) for (let i = 0; i < CLASSES.length; i++) if (input.consume('slot' + (i + 1))) this.pickClass(CLASSES[i].id);
-        if (g.mode === 'foot' && !this.wheelOpen) {
+        // (the number keys and the mouse wheel point at a character while the character wheel is open)
+        const charWheel = !!(g.roster && g.roster.wheel.open);
+        if (!this.wheelOpen && !charWheel) for (let i = 0; i < CLASSES.length; i++) if (input.consume('slot' + (i + 1))) this.pickClass(CLASSES[i].id);
+        if (g.mode === 'foot' && !this.wheelOpen && !charWheel) {
             if (input.consume('weaponNext')) this.cycle(1);
             if (input.consume('weaponPrev')) this.cycle(-1);
             if (input.consume('fireMode')) this.nextMode();
@@ -556,7 +559,8 @@ export class Weapons {
         H.kind = null; H.ref = null; H.head = false;
         let best = range;
         // (only a bullet breaks the glass in its way: `live` is set while a shot is being traced)
-        const t = world.colliders.rayHit(ox, oy, oz, dx, dy, dz, best, _ch, !!this.live);
+        // (`solid`: a blow or a spray can, which meets the glass without breaking it)
+        const t = world.colliders.rayHit(ox, oy, oz, dx, dy, dz, best, _ch, this.live ? true : this.solidCast ? 'solid' : false);
         if (_ch.col) { best = t; H.kind = 'static'; H.ref = _ch.col; H.nx = _ch.nx; H.ny = _ch.ny; H.nz = _ch.nz; }
         // the ground and the water: march, then close in
         {
@@ -807,6 +811,7 @@ export class Weapons {
         g.money -= fee;
         this.health = 100; this.down = false; this.lastHurt = -99; this.vitKey = '';
         g.player.knock = 0; g.player.vel.set(0, 0, 0);
+        if (g.people && g.people.resetPlayerBody) g.people.resetPlayerBody();      // (the body is not left lying where he fell)
         if (g.police) { g.police.wanted = 0; g.police.gunCrime = false; g.police.seenTimer = 0; g.police.bustTimer = 0; }
         if (g.officers) g.officers.clear();
         if (g.crimes) g.crimes.onHospital();
@@ -866,11 +871,11 @@ export class Weapons {
             fx.spark(H.x, H.y, H.z, H.nx, H.ny, H.nz, near < 0.3 ? 5 : 10, 11, 0.26, 0xfff3c4);
             if (near >= 0.3) fx.spark(H.x, H.y, H.z, H.nx, H.ny, H.nz, 4, 5, 0.42, 0xffa040);
             fx.glow(H.x, H.y, H.z, H.nx, H.ny, H.nz, 0xffc070, 1.2 + night * 1.4, 0.08, 0.3 + 0.7 * night);
-            if (Math.random() < (Math.abs(dx * H.nx + dy * H.ny + dz * H.nz) < 0.6 ? 0.45 : 0.14)) this.sound.ricochet(near);
+            if (Math.random() < (Math.abs(dx * H.nx + dy * H.ny + dz * H.nz) < 0.6 ? 0.45 : 0.14)) this.sound.at(H).ricochet(1);
         }
         this.lastSurf = what === 'metal' ? 'metal' : what === 'glass' ? 'glass' : 'rubber';
         if (mine) this.noteMark('hit');
-        this.sound.hit(what === 'glass' ? 'glass' : 'metal', 1);
+        this.sound.at(H).hit(what === 'glass' ? 'glass' : 'metal', 1);
         if (mine && v.policeCar && g.police) g.police.crime('shootcop', g.player.pos);
     }
 

@@ -326,7 +326,7 @@ export class FireGrid {
                 void half;
             }
         }
-        if (dist < 500) st.fire = { k: clamp(1.25 - dist / 220, 0.06, 1), pan: game.wx.panOf(nx, nz) };
+        if (dist < 500) st.fire = { k: clamp(1.25 - dist / 220, 0.06, 1), pan: game.wx.panOf(nx, nz), x: nx, z: nz, d: dist };
     }
 }
 

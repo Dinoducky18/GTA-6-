@@ -225,6 +225,35 @@ function assetBlocks(lite, size) {
     return { html, count: files.length, bytes };
 }
 
+// The decoders (web/vendor/CODECS.md): embedded only when the build's assets need them
+// (.ktx2 textures: the Basis transcoder; Draco- or meshopt-compressed models as the
+// asset index says), or all of them with --codecs. Inert base64 blocks like the assets;
+// the game runs them in a worker (src/assets/codecs.js).
+function codecBlocks(indexFile, force) {
+    const want = { basis: force, draco: force, meshopt: force };
+    if (fs.existsSync(indexFile)) {
+        const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
+        if ((index.files || []).some((f) => /\.ktx2$/i.test(f.name || f.file || ''))) want.basis = true;
+        for (const c of index.codecs || []) if (c in want) want[c] = true;
+    }
+    const V = path.join(WEB, 'vendor');
+    const files = [];
+    if (want.basis) files.push(['basis_transcoder.js', path.join(V, 'basis', 'basis_transcoder.js')], ['basis_transcoder.wasm', path.join(V, 'basis', 'basis_transcoder.wasm')]);
+    if (want.draco) files.push(['draco_wasm_wrapper.js', path.join(V, 'draco', 'draco_wasm_wrapper.js')], ['draco_decoder.wasm', path.join(V, 'draco', 'draco_decoder.wasm')]);
+    if (want.meshopt) files.push(['meshopt_decoder.js', path.join(V, 'meshopt', 'meshopt_decoder.module.js')]);
+    if (!files.length) return { html: '', bytes: 0, names: [] };
+    let html = `<script type="application/json" id="nh-codecs">${JSON.stringify(want)}</script>\n`, bytes = 0;
+    for (const [name, file] of files) {
+        if (!fs.existsSync(file)) throw new Error(`decoder file ${path.relative(WEB, file)} is missing (see web/vendor/CODECS.md)`);
+        let buf = fs.readFileSync(file);
+        // (the meshopt decoder is an ES module: as a plain script it only loses its last line)
+        if (name === 'meshopt_decoder.js') buf = Buffer.from(buf.toString('utf8').replace(/^export \{ MeshoptDecoder \};?\s*$/m, ''), 'utf8');
+        html += `<script type="application/octet-stream" id="nh-codec-${name}">${buf.toString('base64')}</script>\n`;
+        bytes += buf.length;
+    }
+    return { html, bytes, names: Object.keys(want).filter((k) => want[k]) };
+}
+
 // The people pack (web/assets/people/, written by web/tools/fetch_assets.mjs --only people):
 // its own index and blocks, read by src/game/humanpack.js. A lite build has none and
 // draws people as it did before.
@@ -277,8 +306,10 @@ async function main() {
     const oldFile = path.join(DIST, `NeonHarbor${suffix}.html`);
     // written in pieces: the whole page would be a string of over 100 MB
     const fd = fs.openSync(outFile, 'w');
+    const codecs = lite ? { html: '', bytes: 0, names: [] } : codecBlocks(path.join(WEB, 'assets', size, 'index.json'), process.argv.includes('--codecs'));
+    if (codecs.names.length) console.log(`embedding decoders: ${codecs.names.join(', ')} (${(codecs.bytes / 1024).toFixed(0)} KB before base64)`);
     const people = peopleBlocks(lite);
-    fs.writeSync(fd, head); fs.writeSync(fd, assets.html); fs.writeSync(fd, people.html); fs.writeSync(fd, tail);
+    fs.writeSync(fd, head); fs.writeSync(fd, codecs.html); fs.writeSync(fd, assets.html); fs.writeSync(fd, people.html); fs.writeSync(fd, tail);
     fs.closeSync(fd);
     fs.copyFileSync(outFile, oldFile);
     const mb = (fs.statSync(outFile).size / 1048576).toFixed(2);

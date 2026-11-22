@@ -46,6 +46,8 @@ export function pbrFacadeMaterial(P) {
     style(FAC.MODERN, { set: L.plaster, alt: L.cladding, type: 0, wall: grayTint(0xeaecec), frame: 0x2c3036, win: [1.42, 0.9, 0.7, 0.05], glass: [0.14, 0.22, 0.3], metal: 0.8 });
     style(FAC.HANGAR, { set: L.corrugated, type: 3, wall: grayTint(0x969ea2), frame: 0x6c757b, glass: [0.3, 0.36, 0.4], metal: 0.5 });
     style(FAC.WOOD, { set: L.wood, type: 0, wall: grayTint(0x8e6240), frame: 0x4a3222, win: [0.62, 0.6, 1.0, 0.07], glass: [0.2, 0.24, 0.26], metal: 0.5 });
+    // Art Deco: smooth render in the palette's pastels, wide ribbon windows with white frames
+    style(FAC.DECO, { set: L.plaster, alt: L.stucco, type: 0, wall: grayTint(0xf0d8d8), frame: 0xffffff, win: [1.25, 0.62, 0.9, 0.05], glass: [0.14, 0.3, 0.38], metal: 0.7, flags: 2 });
     // the counties: weatherboard and brick houses, barns, silos, strip malls, petrol stations, farm sheds
     style(FAC.RANCH, { set: L.siding, alt: L.siding, type: 0, wall: grayTint(0xe6e0d2), frame: 0xffffff, win: [0.75, 0.62, 0.95, 0.06], glass: [0.2, 0.25, 0.3], metal: 0.55, flags: 2 + 8 });
     style(FAC.HOUSE_BRICK, { set: L.brickBrown, alt: L.brick, type: 0, wall: one, frame: 0xf2efe6, win: [0.75, 0.62, 0.95, 0.06], glass: [0.2, 0.25, 0.3], metal: 0.55, flags: 1 + 8 });
@@ -68,6 +70,7 @@ export function pbrFacadeMaterial(P) {
     // (a coastal city: sand and cream, and the pastels of its beach fronts)
     const pal = [0xe2d4ba, 0xf2c4c0, 0xe8dccb, 0xbfe3d0, 0xf6dfa4, 0xbcd9ee, 0xf0e6d0, 0xf4c9a4].map((h) => grayTint(h));
     return pbrInject(mat, {
+        lighting: {},       // the game's own lighting chunk (render/pbr.glsl.js)
         key: 'facade',
         defines: { ...surfDefines(P), L_ROOF: L.roofing, L_CONC: L.concrete, L_CORR: L.corrugated, L_RUST: L.rust, SHOP_H: SHOP_H.toFixed(2) },
         uniforms: {
@@ -290,7 +293,7 @@ export function pbrFacadeMaterial(P) {
                             if (min(e2.x, e2.y) < fw || bars > 0.5) {
                                 fCol = fd.rgb * (0.75 + 0.25 * smoothstep(0.0, fw, min(e2.x, e2.y))); fRough = 0.45; fMetal = curtain ? 0.7 : 0.0; fAO = 0.9; fNt = vec3(0.0, 0.0, 1.0);
                             } else {
-                                float share = uLit * (1.0 - 0.75 * industrial);
+                                float share = uLit * (1.0 - 0.75 * industrial) * mix(0.55, 1.25, smoothstep(5.0, 30.0, vFace.y));      // (more lit in tall city blocks, fewer in the country)
                                 vec3 o = vec3(q2.x, q2.y + bottom + hh - cs.y * 0.5, 0.0);
                                 room(o, vd, vec3(cs.x * 0.5, cs.y * 0.5, 4.2), wid, step(wh, share), 0.0, fe.rgb, fc.a);
                                 // low windows mirror the street, high ones the sky

@@ -166,8 +166,8 @@ export class Places {
     // everyday and the premium dealer, among works and yards for trucks and bikes (or in
     // town where there are none), the nearest to the player that are at least 120 m away
     // and 350 m from each other.
-    dealerLots(game) {
-        const W = game.world, P = game.playerPos(), out = [];
+    dealerLots(game, at = null) {
+        const W = game.world, P = at || game.playerPos(), out = [];
         const onStreet = (l) => !l.place && l.w * l.d > 500 && Object.values(l.roads).some((r) => r);
         const want = [['economy', (l) => l.zone === 'suburb' || l.zone === 'centre' || l.zone === 'old town'], ['premium', (l) => l.zone === 'centre' || l.zone === 'residential' || l.zone === 'old town'], ['trucks', (l) => l.zone === 'industrial']];
         for (const [kind, pred] of want) {

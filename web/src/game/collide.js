@@ -5,20 +5,27 @@
 import * as THREE from 'three';
 
 const _f = new THREE.Vector3();
+// (two boxes and one contact, filled again for every pair: contacts are resolved 120 times
+// a second, and a car resting against another touches it in every step)
+const BA = { x: 0, z: 0, fx: 0, fz: 1, hl: 2.2, hw: 0.9 }, BB = { x: 0, z: 0, fx: 0, fz: 1, hl: 2.2, hw: 0.9 };
+const CONTACT = { nx: 0, nz: 0, depth: 0, px: 0, pz: 0 };
 
-function boxOf(v) {
-    const g = v;
-    const f = _f.set(0, 0, 1).applyQuaternion(g.quat || g.group.quaternion);
+function boxOf(v, out = { x: 0, z: 0, fx: 0, fz: 1, hl: 2.2, hw: 0.9 }) {
+    const f = _f.set(0, 0, 1).applyQuaternion(v.quat || v.group.quaternion);
     const l = Math.hypot(f.x, f.z) || 1;
-    return { x: (g.pos || g.group.position).x, z: (g.pos || g.group.position).z, fx: f.x / l, fz: f.z / l, hl: v.hl || 2.2, hw: v.hw || 0.9 };
+    const p = v.pos || v.group.position;
+    out.x = p.x; out.z = p.z; out.fx = f.x / l; out.fz = f.z / l; out.hl = v.hl || 2.2; out.hw = v.hw || 0.9;
+    return out;
 }
 
 // SAT between two boxes; returns {nx, nz, depth, px, pz} with n from b to a, or null.
-export function boxBox(A, B) {
-    const axes = [[A.fx, A.fz], [-A.fz, A.fx], [B.fx, B.fz], [-B.fz, B.fx]];
+// (out: the object to fill; by default a new one)
+export function boxBox(A, B, out = null) {
     const dx = A.x - B.x, dz = A.z - B.z;
     let best = 1e9, nx = 0, nz = 0;
-    for (const [x, z] of axes) {
+    for (let k = 0; k < 4; k++) {
+        const x = k === 0 ? A.fx : k === 1 ? -A.fz : k === 2 ? B.fx : -B.fz;
+        const z = k === 0 ? A.fz : k === 1 ? A.fx : k === 2 ? B.fz : B.fx;
         const ra = A.hl * Math.abs(A.fx * x + A.fz * z) + A.hw * Math.abs(-A.fz * x + A.fx * z);
         const rb = B.hl * Math.abs(B.fx * x + B.fz * z) + B.hw * Math.abs(-B.fz * x + B.fx * z);
         const d = dx * x + dz * z;
@@ -28,20 +35,20 @@ export function boxBox(A, B) {
     }
     // contact: the corner of either box deepest inside the other
     let px = (A.x + B.x) / 2, pz = (A.z + B.z) / 2, deepest = -1e9;
-    const corners = (P, Q, sign) => {
-        for (const a of [-1, 1]) for (const b of [-1, 1]) {
-            const cx = P.x + P.fx * P.hl * a - P.fz * P.hw * b, cz = P.z + P.fz * P.hl * a + P.fx * P.hw * b;
-            const lx = cx - Q.x, lz = cz - Q.z;
-            const lf = lx * Q.fx + lz * Q.fz, ls = -lx * Q.fz + lz * Q.fx;
-            if (Math.abs(lf) <= Q.hl && Math.abs(ls) <= Q.hw) {
-                const d = (cx * nx + cz * nz) * sign;
-                if (d > deepest) { deepest = d; px = cx; pz = cz; }
-            }
+    for (let c = 0; c < 8; c++) {
+        const P = c < 4 ? A : B, Q = c < 4 ? B : A, sign = c < 4 ? -1 : 1;
+        const a = (c & 1) ? 1 : -1, b = (c & 2) ? 1 : -1;
+        const cx = P.x + P.fx * P.hl * a - P.fz * P.hw * b, cz = P.z + P.fz * P.hl * a + P.fx * P.hw * b;
+        const lx = cx - Q.x, lz = cz - Q.z;
+        const lf = lx * Q.fx + lz * Q.fz, ls = -lx * Q.fz + lz * Q.fx;
+        if (Math.abs(lf) <= Q.hl && Math.abs(ls) <= Q.hw) {
+            const d = (cx * nx + cz * nz) * sign;
+            if (d > deepest) { deepest = d; px = cx; pz = cz; }
         }
-    };
-    corners(A, B, -1);
-    corners(B, A, 1);
-    return { nx, nz, depth: best, px, pz };
+    }
+    const o = out || {};
+    o.nx = nx; o.nz = nz; o.depth = best; o.px = px; o.pz = pz;
+    return o;
 }
 
 export function collideVehicles(game) {
@@ -57,7 +64,7 @@ export function collideVehicles(game) {
             const r = (a.hl || 2.3) + (b.hl || 2.3);
             if (dx * dx + dz * dz > r * r) continue;
             if (Math.abs(pa.y - pb.y) > 2.5) continue;
-            const c = boxBox(boxOf(a), boxOf(b));
+            const c = boxBox(boxOf(a, BA), boxOf(b, BB), CONTACT);
             if (!c) continue;
             resolve(a, b, c, game);
         }
@@ -98,7 +105,8 @@ function resolve(a, b, c, game) {
         a.vel.x += (jt * tx) / ma; a.vel.z += (jt * tz) / ma;
         b.vel.x -= (jt * tx) / mb; b.vel.z -= (jt * tz) / mb;
     }
-    for (const v of [a, b]) if (v.type === 'bike') v.speedF = v.vel.x * Math.sin(v.yaw) + v.vel.z * Math.cos(v.yaw);
+    if (a.type === 'bike') a.speedF = a.vel.x * Math.sin(a.yaw) + a.vel.z * Math.cos(a.yaw);
+    if (b.type === 'bike') b.speedF = b.vel.x * Math.sin(b.yaw) + b.vel.z * Math.cos(b.yaw);
     const impact = -vn;
     if (impact > 2) {
         const y = (a.pos.y + b.pos.y) / 2;

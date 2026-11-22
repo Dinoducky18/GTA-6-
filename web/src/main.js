@@ -16,6 +16,8 @@ import { loadCarModels } from './vehicles/carglb.js';
 import { prebuild } from './vehicles/carprebuild.js';
 import { loadPbr } from './world/pbr/pbr.js';
 import { Post } from './world/pbr/post.js';
+import { installCsm } from './render/csm.js';
+import { installGpuMem } from './render/gpumem.js';
 
 async function main() {
     await storageReady();      // before the first read of settings or a save (see settings.js)
@@ -41,13 +43,16 @@ async function main() {
     const quality = qualityOf(settings);
     let renderer;
     try {
-        renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.antialias, powerPreference: 'high-performance', stencil: false });
+        // (the canvas itself is never multisampled: the scene is drawn into the pipeline's own targets)
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
     } catch (e) {
         window.__NH_fatal('WebGL could not be started',
             'The browser has WebGL 2 but refused to create a drawing context for the game. Close other tabs that use 3D, update the graphics driver, or restart the browser.',
             String(e && e.stack || e));
         return;
     }
+    installGpuMem(renderer);    // the ledger of everything put on the graphics card (render/gpumem.js)
+    installCsm();               // cascaded shadows: two shader chunks, before any material is compiled (render/csm.js)
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
@@ -75,17 +80,36 @@ async function main() {
     input.sensitivity = settings.sensitivity;
     input.invertY = settings.invertY;
 
+    let lastRatio = 0, lastW = 0, lastH = 0;
     const resize = () => {
         const w = window.innerWidth, h = window.innerHeight;
         const dpr = Math.min(window.devicePixelRatio || 1, quality.dprCap);
-        renderer.setPixelRatio(dpr * (game ? game.resScale : settings.resScale));
-        renderer.setSize(w, h, false);
+        const post = game && game.post, dyn = post && post.dynamicResolution;
+        // the canvas keeps the screen's size; the resolution scale (the setting, automatic
+        // resolution, the quality level's own share) only sets how much of the pipeline's
+        // targets is drawn, and the last pass scales that up and sharpens it
+        const ratio = dyn ? dpr : dpr * (game ? game.resScale : settings.resScale);
+        if (dyn) {
+            // and never more pixels than the level's budget (fx.pixels): a high-density
+            // laptop screen is not drawn at four times the cost of a 1080p one
+            const px = w * h * dpr * dpr, cap = post.fx.pixels ? Math.sqrt(post.fx.pixels / Math.max(1, px)) : 1;
+            post.setScale(Math.min(game.resScale * (post.fx.renderScale || 1), cap));
+        }
+        // (setting a canvas's size, even to what it is, throws its picture away: only when it changed)
+        let changed = false;
+        if (ratio !== lastRatio || w !== lastW || h !== lastH) {
+            lastRatio = ratio; lastW = w; lastH = h;
+            renderer.setPixelRatio(ratio);
+            renderer.setSize(w, h, false);
+            changed = true;
+        }
         camera.aspect = w / Math.max(1, h);
         camera.updateProjectionMatrix();
         // the HUD grows on tall screens
         const hud = document.getElementById('hud');
         if (hud) hud.style.setProperty('--hud', String(Math.min(1.6, Math.max(1, h / 900)).toFixed(3)));
         if (game) game.pauseDraw = 3;       // (a paused game draws the world again after a resize)
+        return changed;     // (false when only the scene's share of the targets moved: automatic resolution costs nothing)
     };
     let game = null;
     window.addEventListener('resize', resize);
@@ -98,6 +122,8 @@ async function main() {
     await world.build((f, t) => ui.progress(base + f * (1 - base), t));
     game = new Game({ renderer, scene, camera, world, ui, input, settings, quality, canvas, resize });
     game.post = new Post(renderer, quality);
+    game.post.attach(game);
+    game.gpuMem = renderer.gpuMem;
     await game.init((f, t) => ui.progress(f, t));
     ui.progress(1, 'Ready');
     window.__NH_started = true;

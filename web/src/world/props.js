@@ -102,6 +102,15 @@ export function propGeometry(type) {
             p.push(box(9.2, 0.15, 0.8, 0x4a4e52, 0, 5.5, 0.3, MET));
             break;
         }
+        case PROP.TURBINE: {
+            // a wind turbine's rotor: the hub and three blades in the plane facing +Z
+            p.push(part(new THREE.SphereGeometry(1.3, 12, 8), 0xf2f2f0, 0, 0, 0.6, 0, 0, 0, PAINTED));
+            for (let k = 0; k < 3; k++) {
+                const a = k * Math.PI * 2 / 3;
+                p.push(box(1.6, 36, 0.35, 0xf4f4f2, Math.sin(a) * 18.6, Math.cos(a) * 18.6, 0.6, PAINTED, 0, 0, -a));
+            }
+            break;
+        }
         case PROP.PHONE: {
             p.push(box(0.9, 2.3, 0.9, 0x2a5aa0, 0, 1.15, 0, PAINTED));
             p.push(box(0.7, 1.6, 0.92, 0x9fc4d8, 0, 1.25, 0, [0, 0.05, 0.5, 0]));
@@ -134,6 +143,7 @@ export const PROP_PHYS = {
     [PROP.BARRIER]: { r: 0.6, h: 1.0, breakSpeed: 0.5, mass: 20 },
     [PROP.BILLBOARD]: { r: 0.4, h: 9.5, breakSpeed: 99, mass: 3000 },
     [PROP.PHONE]: { r: 0.5, h: 2.3, breakSpeed: 3, mass: 150 },
+    [PROP.TURBINE]: { r: 0.01, h: 0.01, breakSpeed: 99, mass: 9000 },
 };
 
 // ---------------------------------------------------------------------- trees

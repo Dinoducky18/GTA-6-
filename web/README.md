@@ -35,7 +35,7 @@ when it tries to save.
 | 1 to 9, 0, - | | weapon class: unarmed, pistols, revolvers, submachine guns, shotguns, assault rifles, battle rifles, machine guns, sniper rifles; 0 melee weapons (bat, knife, crowbar), - tools (petrol can, lighter, petrol bomb, spray can, lock picks); again: the next in the class |
 | Mouse wheel, V | | next / previous gun; fire mode (automatic, burst, single) |
 | F | get out (stop first) | get into the nearest vehicle: your own, a parked one, one in traffic (a crime unless it is yours), or a rental bike, boat or aircraft |
-| E | start what a marker offers (race, taxi shift, garage, body shop) | indoors: use what is in front of you (sit down, sleep, open a fridge or a cupboard, switch the lights, buy at a counter, call the lift, look at a car in a showroom, a rack or the counter in the gun store); pick the lock of a locked door; hold E to crack a safe; use a body shop's gun bench; leave the shooting range |
+| E | start what a marker offers (race, taxi shift, garage, body shop) | indoors: use what is in front of you (sit down, sleep, open a fridge or a cupboard, switch the lights, buy at a counter, call the lift, look at a car in a showroom, a rack or the counter in the gun store); pick the lock of a locked door; hold E to crack a safe; use a body shop's gun bench; leave the shooting range; at a hunting cabin start a hunt or sell what was shot |
 | G | | the second thing a prompt offers: kick a door in, demand a wallet, siphon petrol, leave |
 | N | | throw a hand grenade (Harbor Arms sells them) |
 | U | | hands up: give yourself up to the police |
@@ -74,7 +74,7 @@ thing on offer (G), and both sticks pressed together put the hands up.
 | Saving | Autosave at an interval you choose and at safe moments, three save slots with summaries, export to a file and import; every storage failure is shown (see Saving) |
 | Settings | Quality (low, medium, high, ultra), resolution scale, automatic resolution (keeps about 45 fps), shadows, draw distance, traffic density, people density, sound and radio volume, mouse sensitivity and inversion, weather (by itself, or one of fourteen kinds held), season, disasters (off, rare, often, and buttons that start one), length of a day, km/h or mph. Changing the quality in play applies at once to shadows and their map size, draw distances, resolution, cars, people and rain; texture detail, edge smoothing and the number of trees and street furniture built need a restart, which the settings offer as one button (the game is saved first and continues afterwards). On the first start the game works out what it is running on, measures a few seconds of real frames and chooses all of these itself; "Detect my device" does it again, and a setting changed by hand is left alone from then on (see Automatic settings). Effects (full, or reduced: half the rain and hardly any camera shake) |
 | Settings | Quality (low, medium, high, ultra; it also sets the texture tier, see below), resolution scale, automatic resolution (keeps about 45 fps), shadows, draw distance, traffic density, people density, sound and radio volume, mouse sensitivity and inversion, weather, length of a day, km/h or mph. Changing the quality in play applies at once to shadows and their map size, draw distances, resolution, cars, people and rain; texture detail, edge smoothing and the number of trees and street furniture built need a restart, which the settings offer as one button (the game is saved first and continues afterwards). On the first start, a browser that draws without a graphics card (SwiftShader, llvmpipe, Microsoft Basic Render Driver) starts at Low with automatic resolution |
-| The land | About 120 km² in three counties of about 40 km² each, generated from a seed (same seed, same land) and built round the player as they go (see "The map: three counties"). Meridian County is the city of Port Meridian: on its peninsula Downtown Core with towers and the 236 m Meridian Tower and its turning sign, Harborside docks with container yards and gantry cranes, the Boardwalk with beach, pier, big wheel and roller coaster, the Old Quarter's brick terraces and clock tower (it keeps the game's time), Sunset Hills villas with pools and the hillside sign, Rustbelt factories, tank farms and the twin smokestacks, the Airfield with runway, hangars, terminal, control tower and a drive-in screen, Pine Ridge forest and mountains with a fire lookout and a lake, a central park with a fountain; north of the ridge Midtown, Uptown, Northgate, College Park, Foundry Row and Ironworks. Brightwater County is suburbs: houses with gardens and drives on curving streets and cul-de-sacs, schools, strip malls, petrol stations, a village, a golf course. Cedar Fork County is country: fields, farms with barns and silos, a small town, forest and hills, a river and a lake, a quarry, a sawmill, farm tracks and long highways |
+| The land | About 120 km² in three counties of about 40 km² each, generated from a seed (same seed, same land) and built round the player as they go (see "The map: three counties"). Meridian County is the city of Port Meridian: on its peninsula Downtown Core with towers and the 236 m Meridian Tower and its turning sign, Harborside docks with container yards and gantry cranes, the Boardwalk with beach, pier, big wheel and roller coaster, the Old Quarter's brick terraces and clock tower (it keeps the game's time), Sunset Hills villas with pools and the hillside sign, Rustbelt factories, tank farms and the twin smokestacks, the Airfield with runway, hangars, terminal, control tower and a drive-in screen, Pine Ridge forest and mountains with a fire lookout and a lake, a central park with a fountain; north of the ridge Midtown, Uptown, Northgate, College Park, Foundry Row and Ironworks; round the old island a coastal city: Coral Beach's Art Deco hotels and boardwalk, the canals and villas of Palm Isles, Bayfront's glass towers, the Seaport's cranes, Meridian International airport and Founders Park with the stadium (see "The whole map filled"). Brightwater County is suburbs: houses with gardens and drives on curving streets and cul-de-sacs, schools, strip malls, petrol stations, a village, a golf course. Cedar Fork County is country: fields, farms with barns and silos, a small town, forest and hills, a river and a lake, a quarry, a sawmill, farm tracks and long highways |
 | Streets | Avenues, streets and lanes in the city, highways, residential streets, country roads and farm tracks outside it, lane markings, junctions, zebra crossings and stop lines, working traffic lights, pavements with kerbs, street lamps with light pools at night, trees, benches, bins, hydrants, bus stops, mailboxes, phone boxes, billboards, parked cars at the kerbs, on drives and in car parks |
 | Buildings | About 4,700 buildings drawn as one instanced mesh. Walls of photographed brick (four kinds), plaster, stucco, concrete, cladding, corrugated metal and timber, weathered and stained; windows always fit the walls and are set back into them, with stone lintels and sills, frames and glazing bars; glass mirrors the sky and has a room behind it (floor, ceiling, walls, blinds) that is lit in the evening; shop fronts on busy streets (fascia, awning, door, shelves behind the glass) with signs lettered with names from `data/config/brands.txt`; roller doors on sheds, sliding doors on hangars; flat roofs of roofing felt with plant on them, tiled and slated gables; hotel names on the roofs; water tanks and antennae. The lite build paints its facades on canvas |
 | Inside the buildings | Every building can be walked into. A building the player comes near is taken out of the instanced mesh and drawn with a real door (walk into it and it swings open), real window openings with glass where the facade paints its windows, floors at the facade's storeys, a stair core that leads to every storey and, where the roof is flat, out onto it, and a lift in buildings of five storeys or more (E, choose a floor). The storeys round the player are furnished by rule from the building's record (size, storeys, style, shop fronts, a seed), never from where it stands: flats and houses (living room, kitchen, bedrooms, bathroom), offices (open-plan desks, meeting rooms, a manager's room, a kitchenette), shops and petrol station shops (shelves, a counter with a till, a back room with a safe), restaurants, bars and night clubs with neon, banks with a strongroom, hotels (a lobby with a desk, rooms upstairs), clinics and the hospital, the police stations with cells, warehouses, factories, hangars, barns, parking garages. People are in them: shop keepers, office workers, residents, guests. Things to do, each with something to show for it: sit, sleep in your own home or a rented hotel room (morning comes, health is restored), open fridges, cupboards and wardrobes, switch the lights, watch television go on and off, buy food and drink for health, empty a till, crack a safe, pick or kick in a locked door. From inside, the street is seen through the windows. When the player has gone, all of it is taken away again and the box comes back (see "Buildings") |
@@ -97,6 +97,7 @@ thing on offer (G), and both sticks pressed together put the hands up.
 | Traffic | Lanes on the road graph, intelligent-driver car following, red lights, giving way, indicators, horns; a car that is hit or taken becomes a full physics car |
 | People | Walk the pavements, turn corners, wait for the green man and cross at the zebras, stop to chat, jump out of the way, flee from crashes, horns, chases and gunfire, get knocked over by cars and get up again. Shot, they bleed, stagger and limp away, or fall and stay down until out of sight |
 | Crime | Besides taking cars: assault and murder with fists, a bat, a knife or a crowbar; arson with petrol, a lighter or petrol bombs; armed robbery of fourteen shops and two banks; burglary of houses and of shops after dark, with a fence to sell to; mugging and pickpocketing; smashing cars, shop windows, street furniture and parking meters, and spraying walls; breaking into parked cars and hot-wiring them, a chop shop, hit and run. Quiet crimes reach the police only through a witness, who can be seen phoning and can be stopped; bodies are found later. Everything goes on a criminal record. See "Crime" below |
+| Animals | Twenty-seven kinds of animal that live where they belong, placed by rule round the player: cows, horses and sheep in the pastures, pigs and goats in pens, chickens and a farm dog in the farmyards, deer (most at dusk and dawn), rabbits, foxes, coyotes, wild boar and a few black bears in Cedar Fork, hawks circling, owls and bats at night, ducks and jumping fish on the lake; dogs in gardens and on leads with the people who walk them, cats on fences and porches, squirrels that run up the trees, songbirds in Brightwater; pigeons that flock and scatter, gulls on the beach, rats in the alleys at night, stray cats, pelicans and dolphins offshore in Meridian. They graze, flock, flee from the player, cars and gunfire, stalk, bark and chase, cross roads (traffic stops for them), and can be hit and shot; hunting cabins in the forests pay for deer and boar. Three draw calls (see "Animals") |
 | Fire | Petrol poured on the ground lies there until it is lit; fire passes to more petrol at once, to cars after a while (they explode when it reaches the tank, and burn out black), to bins, benches, trees, grass and the forest floor, and up the walls of buildings; people and the player are hurt in it; rain shortens it. Three draw calls, no lights |
 | Four characters | Mara Vance, Dez Okafor, Lena Sorokin and Tomas Reyes: each with their own looks, home, car, money, guns, skills, wardrobe, wanted level and record. Hold Z for the wheel; the camera flies from one to the other. The three who are not played go about their day and can be met. See "The four characters" below |
 | Police | Wanted level of one to five stars for crimes that are seen; patrol cars join in, more arrive; they drive physics cars along the streets or straight at you; ramming a patrol car is a crime (one star per incident), being rammed by one is not; lose them by breaking line of sight (search circle on the minimap); stop beside one and you are arrested: a fine for everything on the record, guns and loot taken, some hours in a cell. The police work from a description (clothes, car, plate) shown under the stars: in other clothes or another car they do not know you from a distance. From four stars there are road blocks with spikes, at five a helicopter with a searchlight. Gunfire that someone hears is one star, shooting a person two, shooting an officer or a patrol car three and more; from three stars with guns involved the patrol cars pull up short and their officers get out and shoot back, and nobody is let off with a fine |
@@ -107,7 +108,7 @@ thing on offer (G), and both sticks pressed together put the hands up.
 | Harbor Arms | Three gun shops to walk round (purple on the maps, a sign over the door): racks of long guns on the walls, glass cases of pistols, revolvers and submachine guns, shelves of ammunition, a locker of body armour, the counter with the shop keeper and the till, the gunsmith's benches in the back room, the yellow door to the range. E at any of them opens the page that belongs to it: every gun by class with outline, numbers and bars, ammunition by calibre, body armour, first aid; a gunsmith page where each gun takes what its slots allow: optics (iron sights, Aimpoint red dot, EOTech holographic, Trijicon ACOG 4x, Leupold 10x: zoom and reticle change), Magpul stocks, vertical and angled hand grips, extended and drum magazines, Crimson Trace laser (a visible beam and dot, tighter hip fire), SureFire light (lights the street at night) and suppressor (quiet: heard a quarter as far), compensator, choke. Parts change the mesh on show and the numbers; bars show the build against the factory gun and, when a part is pointed at, what it would do |
 | Body shops | Five, placed by rule in the commercial streets (pink spray can on the maps, a sign at the kerb). Drive in with any car, yours or one you took, and press E: paint from a palette or hue / saturation / brightness sliders, seven finishes (gloss, metallic, pearl with a shimmer colour of your choice, matte, satin, chrome, carbon look), two-tone (roof, bonnet or lower body), racing stripes and pinstripes, fourteen original wraps, body kits grown on each model (splitters, skirts, diffusers, lip, duck-tail, wing and big wing spoilers, vented, scooped and carbon bonnets, arch flares, roof scoop or rack, exhaust tips, bull bar), grille, mirrors, head and tail lamp tints, neon underglow, ride height, wheel size, interior trim, five horns and a custom number plate; everything shows on the car while you choose, Buy pays for the lot, a new colour on a wanted car loses two stars. Walk in for the gun bench: the gunsmith's finishes (see Body shops) |
 | Shooting range | Behind the shop: an indoor hall, sixty seconds, seven steel targets from 10 to 50 m that stand up for a few seconds each; a hit scores by ring and distance, a dollar a point (up to $400), best score kept; ammunition is free there and nobody hears it |
-| Things to do | Six street races (one in each district with roads to race on, and the Island Grand Prix) through checkpoint gates with gold, silver and bronze times and best times; the car starts in the lane facing the first gate; taxi shifts with fares and tips and a route on the minimap; ten stunt ramps (unique jump bonus); forty postcards, five per district; money for all of it |
+| Things to do | Six street races on the old island (one in each district with roads to race on, and the Island Grand Prix) and fourteen more over the three counties (street races, circuits, rallies on dirt, an off-road run, a cross-county run, a boat race, a jet-ski slalom, a drag race) through checkpoint gates with gold, silver and bronze times and best times; the car starts in the lane facing the first gate; taxi shifts with fares and tips and a route on the minimap (one fare in four goes 1.5 to 4 km); delivery jobs from six depots across the counties; a golf driving range and beach volleyball on foot; twenty stunt ramps (unique jump bonus); forty postcards on the old island, five per district, and three in every newer district; money for all of it (see "The whole map filled") |
 | Tuning garage | Three garages: paint (12 colours) and finish (gloss, metallic, pearl, matte, chrome), rims lettered BBS, Volk Racing, HRE, Vossen, Enkei and their colour, window tint, engine stages, Garrett / BorgWarner / Precision turbos and ProCharger / Whipple superchargers, Brembo / StopTech brakes, Toyo / Pirelli tyres, Bilstein / KW / Ohlins suspension, armour (more weight, less damage), repairs, a showroom to swap cars; the car's power, torque, weight, 0-100 and top speed change and are shown |
 | Motorbikes | Fourteen, five at each dealer: Ducati Panigale V4, Kawasaki Ninja H2, BMW S 1000 RR, Yamaha YZF-R1, Suzuki Hayabusa, Yamaha MT-07, Triumph Bonneville T120, Harley-Davidson Fat Boy, Indian Chief, Vespa Primavera, Honda Africa Twin, BMW R 1250 GS, KTM 450 EXC-F, Honda CRF450R; built from frame, tank, fairing, forks, swingarm, engine, exhaust and bars in six styles; lean into turns, wheelies, come off in a hard crash |
 | Boats | Sea-Doo RXP-X and Boston Whaler 280 Outrage at the Boardwalk pier and the Harborside quay: they ride the shader's waves, plane, run aground |
@@ -125,6 +126,103 @@ The game's land is one piece of about 120 km² in three counties of about 40 km�
 | Meridian County (urban) | The city of Port Meridian. Its peninsula in the south is the island the game used to be, at the same coordinates (Downtown, the Old Quarter, the Boardwalk, Harborside, the Rustbelt, the Airfield, Pine Ridge, Sunset Hills: saved games and the forty postcards are where they were). North of the ridge the city has grown: Midtown and Uptown (lower towers, shops, parking garages), Northgate and College Park (brick tenements round yards, slabs of flats, a water tower), Foundry Row and Ironworks (industry). Palms line the avenues; hotels and rendered houses take pastel colours (the photographic build) |
 | Brightwater County (suburban) | West of the Cedar River. Detached houses in weatherboard and brick with garages, drives, garden paths, fences, hedges, sheds and pools; streets that curve, about four in ten ending in a cul-de-sac with a turning circle; collector streets; schools with a bus, parks with a gazebo, strip malls with car parks, petrol stations (EXXON, TEXACO, BP, SHELL, CHEVRON and GAS & GO as lettering only); the village of Brightwater on Route 3; the golf course Brightwater Greens with greens, flags and bunkers and a clubhouse; leafier districts (Willow Creek, Northshore, Elmwood) where every other lot is left as woods; a lighthouse |
 | Cedar Fork County (rural) | East of the river. Fields several lots large (wheat, maize, soya, hay with bales, plough, pasture with board fences), farmsteads with a farmhouse, a red barn, silos, a machine shed, a tractor and a windbreak; farm tracks of earth; the small town of Cedar Fork with a main street of shops, a church, a school, a grain elevator; Harlow Lake with a boat house; Blackpine Forest and its hills; the Stonecut quarry (a pit with terraces, the crusher, heaps); the Millbrook sawmill; cabins in the woods |
+
+### The whole map filled (`world/districts/`)
+
+The first version of the three counties had most of what there is to see and do on the
+old island. Now every county is filled, everything by rule (the kind of district, the
+roads a lot faces, how far it is from the sea, whether a canal runs beside it), never by
+a place's coordinates, and everything streams with the chunks in the same instanced
+fields as before (`world/districts/index.js` says which hooks of `lots.js` call it).
+
+| County | New |
+| --- | --- |
+| Meridian (urban) | Six new districts round the old island, which keeps its districts (`plan.districtRaw` never gives a piece of it to them): **Coral Beach** (`deco`): Art Deco hotels in pastel on the ocean front with a fin, their name and cafe tables under umbrellas, a boardwalk along the top of the sand, palms, lifeguard towers, umbrellas, volleyball nets and a beach bar; a strip of clubs and bars behind them (tagged as nightlife, below); condominium towers with pool decks further in. **Palm Isles** (`marina`): finger islands with a street down each and a 30 m canal between them (`plan.carveCanals`: cut into the heights before the roads are laid, from the sea to 600 m inland), two villas to a lot with a drive, palms and a pool, the garden down to a private dock with a boat; a marina of piers with boats in their berths on the shore. **Bayfront** (`towers`): glass towers taller than Downtown's on podiums of shops, palms in planters, a corner of clubs now and then. **Seaport** (`port`): container stacks, warehouses with the names of carriers, tank farms, lorry parks, gantry cranes on the quay and container ships alongside. **Meridian International** (`airport`): a levelled field (`plan.AIRPORT`) with a 1.6 km runway (markings, threshold bars, edge lights), a taxiway, the apron with airliners, a glass terminal with jet bridges, a control tower, hangars, cargo sheds and fuel tanks; car parks, rental lots and an airport hotel round it; a light aircraft to fly. **Founders Park** (`civic`): the stadium over a block of four by four lots (three tiers of stands, a roof ring, light towers, the pitch), parks with palms and fountains, plazas with sculptures, a museum and a convention centre with colonnades, flats. A hospital, a police station and a fire station of its own; an elevated railway along Route 12 (below); planters, news boxes, bike racks and bins on the pavements of every busy district |
+| Brightwater (suburban) | A shopping mall over a block in every third suburb (anchor stores, a glass atrium, the car park with lamp masts and trolley bays), an office park in others; a hospital with an emergency canopy and a helipad, police and fire stations; a church in every suburb; drive-in restaurants at one corner in twenty of two collector streets; a park round a pond in the leafier suburbs; in the gardens: tables and chairs, barbecues, trampolines, swings, sheds, bins at the kerb, basketball hoops; the elevated railway along Route 12 with a station every 1.2 km and a train standing at some |
+| Cedar Fork (rural) | A farmstead in four of five blocks of five by five lots (was one in two of seven by seven), wire fences round the crops, troughs in the pastures, more windbreaks; machinery, bales and fuel tanks round the yards; wind turbines on the high fields (the rotor is a prop, `PROP.TURBINE`); power poles with three wires along the country roads; on Cedar Fork's main street a diner, a motel and a general store; truck stops where country roads meet a highway; a drive-in cinema; a grass airstrip over a row of fields with a hangar and a windsock; two campsites in each forest (tents, tables, fire rings); jetties with rowing boats and a bait shop on Harlow Lake |
+
+**Things to do in every county** (`game/activities_county.js`, using the race code of
+`activities.js`; each marker has a label and a kind for the map's tooltip, and a
+running activity sets its target on `game.nav`): street races (Ocean Drive Sprint,
+Bayfront Night Run, Midtown Rush, Seaport Cargo Dash), circuits back to the start in the
+suburbs (three), rallies on the dirt tracks of Blackpine and Millbrook, an off-road run
+across the fields of Amber Fields, the Cross-County Run from Ironworks to Cedar Fork, the
+Palm Isles Boat Race out of the canals and along the coast, a jet-ski slalom off Coral
+Beach, a drag race down the airstrip; delivery depots (Seaport, air cargo, Brightwater,
+Cedar Fork feed store, Millbrook lumber, Foundry Row) whose jobs go 1.5 to 5 km, as often
+as not into another county; the golf driving range at Brightwater Greens and beach
+volleyball on Coral Beach (on foot, a swing meter); three postcards in every district
+beyond the old island (ids 40 and up); twenty stunt ramps (the first ten as they were);
+garages, gun shops, motorbike dealers, taxi ranks, hospitals and police stations in
+every county, boats at the marina, the seaport, Coral Beach and Harlow Lake, a light
+aircraft at the airport and the airstrip. The rental vehicles are made within 1.5 km of
+the player and dropped beyond 2.2 km (`game/fleet.js`), so the new ones cost nothing far
+away. The race best times of the new races are saved under ids 6 and up. No hunting
+area was added (the animals piece may take it).
+
+**For other code.**
+- Nightlife: a building tagged as a club, a bar, a hotel with a neon sign, a diner or a
+  motel has bit 4 set in its `flags` (bit 1 is still the shop front), and its chunk lists
+  where a sign goes: `chunk.nightlife = [{ x, y, z, rot, w, h, id, kind }]` (`id` is the
+  building's, `kind` one of `club`, `hotel`, `diner`, `motel`). `world.nightlifeNear(x, z,
+  r)` returns those in full detail within r metres.
+- New facade style `DECO` (27): pastel render with banded floors and ribbon windows (both
+  builds). Building records are unchanged (`{ id, lot, x, z, w, d, y0, h, bury, style,
+  flags, seed, tint }`), ids stable.
+- New district kinds `deco`, `marina`, `towers`, `port`, `airport`, `civic` (district ids
+  30 to 35, `D.CORAL_BEACH` ...); `world.describe()` gives their zones (centre,
+  residential, industrial, open). `plan.canals` lists the canal pieces, `plan.AIRPORT`
+  the airport's field and runway. Landmarks added by chunks as they are built:
+  `stadium`, `atc`, `airstrip`, `drivein2`, and lists `marinas`, `quays`, `malls`,
+  `hospitals`, `police`, `fire`, `churches`, `ponds`, `diners`, `motels`, `truckstops`,
+  `campsites`, `docks`, `stations`, `volleyball`. One-off places in `content.places`:
+  `stadium`, `mall`, `office`, `fire`, `police2`, `hospital2`, `church`, `pond`, `diner`,
+  `motel`, `store`, `drivein`, `airstrip`, `campsite` (and `fastfood`, `truckstop`, chosen
+  at corners as the chunks are built).
+- Traffic and people outside the city a little busier: `COUNTIES` 100 %, 65 %, 30 %
+  (traffic) and 100 %, 50 %, 18 % (people).
+- `node web/test/districts.mjs` checks all this in node.js (below); `node
+  web/test/counties.mjs --set world` takes the views of the new places by day and night.
+
+**Measured** (lite build, low preset, 640 x 360, software rendering on the shared build
+machine; "before" is the build this work started from, the same tool and views;
+`node web/test/counties.mjs --set world`). Draw calls stay at the city street's: every new
+thing is an instance in the fields there were (one new prop field, the turbine rotor),
+the activity markers' rings are drawn only within 260 m of the player, and the rental
+vehicles are made only near the player. The beach view's count includes 33 draws of the
+player's car, which the test leaves standing in Downtown, 3 km off but inside the view. The
+pictures are `web/test/shots/world_low_*.jpg` (and `base_low_*.jpg` for the views that
+existed before).
+
+| View | before | after |
+| --- | --- | --- |
+| city street (Downtown) | 144 / 490k | 145 / 511k |
+| Coral Beach street | (Sunset Hills' outskirts) | 162 / 805k |
+| Coral Beach by night | | 164 / 803k |
+| Palm Isles from above | | 67 / 545k |
+| Bayfront street | | 145 / 800k |
+| Founders Park (stadium) from above | | 75 / 691k |
+| Seaport from above | | 74 / 347k |
+| Meridian International from above | | 139 / 474k |
+| suburb street (Maple Glen) | 200 / 429k | 145 / 595k |
+| suburb from above | | 83 / 596k |
+| country road (Amber Fields) | 42 / 217k | 52 / 292k |
+| Cedar Fork's main street | 128 / 358k | 132 / 472k |
+
+Time to the title (the same hour): 18.9 s before, 16.0 s after; the world's build log
+(plan, content, city, sky) 3.2, 3.2, 5.0, 5.8 s before and 2.4, 2.5, 4.3, 4.8 s after (the
+machine's load moves these by more than the difference). Building a chunk, warm, in
+node.js (`node web/test/districts.mjs`, best of three): the longest step of any chunk
+round twelve spots of the three counties is 2 ms (Coral Beach, six lots a step; 0.1 to
+1.4 ms elsewhere). Driving 2 km through Coral Beach at 1.1 m a frame (`--drive border
+--route -3500,-450,-1900,-450,-1900,-900`, the machine less loaded for the last pair):
+the world's update took 0.10 ms in the median frame before and after, 6.5 ms before and
+6.9 ms after in the 99th percentile; streaming 0.12 ms a frame on average before, 0.16 ms
+after. Per step, on average: bringing a chunk to full detail 0.40 ms before and 0.72 ms
+after (the parked cars and the other listeners of `city.listeners`), releasing one 0.28
+and 0.24 ms, its small boxes 0.25 ms (a step of their own now: together with the signs
+they took 1.47 ms). What is on the graphics card stays flat over the drive (295
+geometries at the start, 313 at the end, never more than 295 on the way).
 
 **Roads.** Everything still runs on the 45 m lattice the city had, but outside the city
 every lattice point is moved by a slow noise field (up to about 60 m, at most about 9
@@ -290,8 +388,12 @@ grew.
 - No new downloaded assets were added (the allowance for suburban and rural surface
   sets, vegetation and props was not used): fields, lawns and farm tracks use the texture
   sets that were there, houses and barns the wall sets that were there.
-- Elevated highways, canals, marinas, power lines and dumpsters are not there. Causeways
-  are embankments with parapets, not bridges: nothing passes under them.
+- Elevated highways are not there (the elevated railway along Route 12 is scenery: it
+  cannot be ridden), and causeways are still embankments with parapets, not bridges:
+  nothing passes under them. The canals stop short of the cross streets, so no road
+  crosses one. Dumpsters are not there.
+- Wind turbines' rotors are props (seen within the full-detail radius) and do not turn;
+  the towers are seen as far as the land is built.
 - A full-detail car body is still grown in one piece (tens of milliseconds) when a car
   of a model not grown yet comes within 15 m of a slow camera during play; a worker or a
   body built over several frames would remove that (vehicles code).
@@ -382,6 +484,428 @@ The rules are in `web/src/core/device.js` and are tested without a browser
 (`node web/test/device.test.mjs`): 110 real renderer strings against the tier
 expected, the rules above, the measurement, and what each tier chooses.
 
+## The renderer
+
+three.js r170 is the drawing layer; the frame itself is the project's own passes over its
+own render targets, in `web/src/render/` (one module per concern). `web/src/world/pbr/post.js`
+keeps the old entry point (`game.post = new Post(renderer, quality)`, `post.render(scene,
+camera, night)`) as a wrapper round `Pipeline`.
+
+### The frame
+
+| Pass | Module | What it does | Cost (full-screen-pass equivalents, at the scene's size) | Setting (`settings.js` PASSES) |
+| --- | --- | --- | --- | --- |
+| shadows | `csm.js` | up to three cascades from the sun (the moon at night), fitted to the view, moved in whole texels (no shimmer), a 3 x 3 tent filter, blended at the borders. Cascade 1 every frame; cascade 2 every 2nd (medium: 3rd) frame without anything under 1.5 m; cascade 3 every 4th frame without anything under 4 m (buildings and big things). None on Low. | depth only; the triangles below | `cascades`, `shadowFar`, `shadowSize`, `shadowEvery` |
+| reflection | `wetroad.js` | the scene mirrored in the road plane into a small half-float target with mips, only while the road is wet | a scene pass at a quarter to a third of the size | `reflections: 'planar' \| 'env'`, `reflScale`, `reflEvery` |
+| scene | | everything into a half-float target with a depth texture | the scene | `renderScale`, `pixels`, `msaa` |
+| refraction | `pipeline.js` | a blit of the scene so far, under the sea | 0.3 | `refraction` |
+| half | `pipeline.js` | the scene at half size (bloom's source) | 0.25 | (with bloom) |
+| ssao | `ssao.js` | occlusion from depth at half size, 6-8 samples, two depth-aware blurs, upsampled in the composite | 1.0-1.3 | `ssao` (0: off) |
+| bloom | `bloom.js` | threshold with a soft knee, Kawase dual-filter mip chain down and up, energy kept | 0.4 | `bloom` (levels, 0: off) |
+| exposure | `grade.js` | a 32 x 18 luminance map and a 1 x 1 exposure that follows it; at night it may lift the picture up to 2.1 times (on every level, Low included) | ~0 | `exposure` |
+| composite | `grade.js` | occlusion, bloom, exposure, ACES filmic, the day / sunset / night grade, vignette and colour fringes with speed, lens drops in heavy rain, grain (off) | 1.0 | `motionFx`, `drops`, settings `grain` |
+| fxaa | `grade.js` | edge smoothing, then the upscale to the canvas: Catmull-Rom (5 taps) where there is no edge, a contrast-limited sharpen | 1.0 at the canvas's size | `fxaa` |
+
+Every pass can be switched off in play (`game.post.pipeline.set(name, false)`) and reports
+what it cost (`game.post.report()`: script ms, draw calls, triangles per pass, the targets
+and their sizes). Nothing is compiled or allocated in play: every program is built in
+`game.warmShaders()` behind the loading screen (one frame with every pass on and every
+object shown), the targets are allocated at the canvas's size, and the resolution scale
+moves a viewport inside them. Only a change of canvas size or of quality in the settings
+allocates.
+
+**Internal resolution.** The canvas keeps the screen's size (at most `dprCap` drawn pixels
+per screen pixel: 1 on Low to High, 1.25 on Ultra). The scene is drawn smaller, by
+`resScale x renderScale` (Low 0.51, Medium 0.68, High 0.75, Ultra 0.85) and never more than
+`pixels` (0.55, 1.0, 1.25 and 1.6 million), and the last pass scales it up and sharpens it.
+Automatic resolution lowers only that share (the scene target), never the canvas.
+
+**Frame-rate limit.** Settings, Frame rate limit: 30, 45, 60 or no limit (default 60).
+`render/pacing.js`, asked first thing by `game.frame(stamp)` (the browser's loop passes the
+refresh's timestamp; a test stepping frames by hand passes none and is never paced). It
+measures the screen's refresh and draws on a whole number of refreshes per frame when one
+comes within a quarter of the limit (30 or 60 on 60 Hz, 60 on 144 Hz = every 2nd refresh,
+72 a second, 45 on 90 Hz), so the intervals are equal; otherwise (45 on 60 Hz) it keeps a
+schedule 1000 / limit ms apart in phase, the closest the screen can show (2-1-1 refreshes). Automatic resolution and the automatic quality step measure
+against the limit (30 a second is not a shortfall when the limit is 30).
+
+**Instances culled per pass** (`instcull.js`). The world draws each kind of thing as one
+InstancedMesh holding every instance within a radius of the camera. Each of those gets
+views that share its vertex buffers and material and hold only what one pass can see:
+the camera's (a frustum a few degrees and metres wider, rebuilt every few metres or
+degrees), each cascade's (rebuilt only on the frames that cascade is drawn, against its
+box from the light, without instances too small for its texels) and the mirror's.
+Small instanced sets that three.js does not cull (the cars, one InstancedMesh per style
+and level) are left out of a pass none of their cars is in, and single meshes under
+`cullPx` pixels across (in a 1080-line picture: Low 10, Medium 5, High 2, Ultra 1.5) are not drawn.
+
+**Budgets** (`settings.js` BUDGET, measured by `node web/test/budget.mjs`): draw calls and
+triangles of a whole frame, shadow and mirror passes included.
+
+| Level | View | Before: draw calls / triangles (of which shadows) | After | Budget |
+| --- | --- | --- | --- | --- |
+| low | street | 165 / 840k (0 / 0k) | 128 / 304k (0 / 0k) | 120 / 400k |
+| low | chase | 182 / 941k (0 / 0k) | 172 / 381k (0 / 0k) | 120 / 400k |
+| low | high | 167 / 849k (0 / 0k) | 112 / 305k (0 / 0k) | 120 / 400k |
+| medium | street | 231 / 1337k (21 / 382k) | 162 / 351k (13 / 6k) | 150 / 600k |
+| medium | chase | 269 / 1495k (46 / 421k) | 216 / 462k (24 / 36k) | 150 / 600k |
+| medium | high | 239 / 1377k (28 / 404k) | 162 / 370k (22 / 16k) | 150 / 600k |
+| high | street | 291 / 1519k (44 / 469k) | 200 / 441k (15 / 10k) | 200 / 1000k |
+| high | chase | 319 / 1697k (58 / 502k) | 266 / 626k (36 / 91k) | 200 / 1000k |
+| high | high | 303 / 1578k (54 / 501k) | 226 / 534k (39 / 62k) | 200 / 1000k |
+| ultra | street | 334 / 1793k (53 / 579k) | 231 / 584k (25 / 61k) | 250 / 1500k |
+| ultra | chase | 357 / 1911k (67 / 581k) | 295 / 682k (32 / 64k) | 250 / 1500k |
+| ultra | high | 362 / 1861k (73 / 619k) | 235 / 540k (25 / 29k) | 250 / 1500k |
+
+Measured on the lite build at 480 x 270 in software rendering (counts do not depend on the
+machine), by day, means over a few frames; "before" is web-full at a7f7f92 (its own
+renderer: one shadow map, the old post-processing), "after" this branch with web-full merged
+later (more people and map content than a7f7f92). Triangles are now a third to a quarter of
+before and well inside every budget. Draw calls are 25-35 % fewer and within about 15 % of
+the budgets (ultra: inside them) in the street
+and overview views but over them in the chase view (camera behind the player's car): the
+player's car is a few dozen separate meshes (doors, bumpers, mirrors, cabin, for damage and
+animation), each a draw call in the scene and in the first cascade, and the traffic and
+parked cars are one InstancedMesh per model at the near and mid levels. Merging the player
+car's static parts and sharing the mid level across models (vehicles piece) is what is left
+to meet the call budgets there.
+
+### Materials: the shared lighting chunk
+
+`render/pbr.glsl.js`: Cook-Torrance (GGX, height-correlated Smith, Schlick), metal /
+roughness, a clear-coat layer (car paint, the water film on wet roads), metallic flake,
+image-based light from the environment probe, and the planar mirror where a material asks
+for it. Roads (`world/pbr/roadmat.js`), facades (`world/pbr/facade.js`), car paint
+(`vehicles/carmaterial.js`) and the sea use it. A material adopts it with one call at the
+end of its own `onBeforeCompile`:
+
+```js
+import { adoptPbr, pbrKey } from '../render/pbr.glsl.js';
+mat.onBeforeCompile = (sh) => {
+    // ...the material's own replacements: it fills diffuseColor, roughnessFactor,
+    // metalnessFactor and the view-space normal as three.js expects...
+    adoptPbr(sh, { coat: true, flake: true });            // options: coat, flake, wet, planar: '<world-position varying>'
+};
+mat.customProgramCacheKey = () => 'my-material' + pbrKey({ coat: true, flake: true });
+```
+
+and sets, anywhere before the lighting, the globals it wants: `nhCoat`, `nhCoatRough`,
+`nhCoatF0`, `nhCoatN`, `nhFlake`, `nhFlakeN`, `nhPlanar`, `nhOcclusion` (all optional; the
+full list with meanings is at the top of `pbr.glsl.js`). Shared uniforms: `PBR_UNIFORMS`
+(`nhPlanarMap`, `nhPlanarMatrix`, `nhPlanarK`, `nhWeather`: wet, rain, time, wind). Shaders
+that are not three.js materials use `NH_BRDF_GLSL`. Materials made through
+`world/pbr/inject.js` pass `lighting: { coat, flake, wet, planar }` instead. A new
+material must be in the scene when `game.warmShaders()` runs (at load and at the start
+of a game), or its program is compiled in play.
+
+### Sky, light, sea, rain
+
+`render/atmosphere.js`: a Rayleigh / Mie sky table (a small target redrawn when the sun
+has moved) that drives the sky, sun colour and fog over 24 hours. `render/envprobe.js`:
+the environment map, a panorama and its roughness levels in three.js's cube-UV layout,
+refreshed one pass per frame (never the whole map in one frame), its targets allocated
+once. In `world/sky.js` only `updateEnvironment` and the sky's uniforms were touched.
+`world/water.js`: Gerstner waves, foam at the shore, refraction of a copy of the scene,
+Fresnel reflection, sun glitter (its interface, `waterLevelAt` and the boats' heights,
+is unchanged). `world/rain.js`: streaks and splashes drawn in a shader from a fixed
+buffer, the count by quality.
+
+### The night (`render/nightlights.js`, `render/neon.js`, `world/sky.js`)
+
+- **Moon.** The scene's one directional light is the sun by day and the moon by night
+  (one light, so the number of lights in every shader never changes): blue-silver
+  (0.6, 0.7, 1.0), from the moon's own direction (roughly opposite the sun), up to 0.38 in
+  strength at full moon. The phase runs over eight game days (`sky.day` counts the
+  midnights, `sky.moonPhase()`: 0 new, 0.5 full); the sky draws the disc with its
+  terminator and a halo that grows with the phase, and stars of a few colours that fade
+  round a bright moon and under cloud. The moon casts the shadow cascades on High and
+  Ultra only (`PASSES.moonShadows`); elsewhere at night `csm.update(camera, false)` draws
+  nothing into them (no program changes). At night the hemisphere light turns deep blue
+  from above (sky and city glow) and warm brown from below (the lit ground) and is
+  stronger with the moon up.
+- **Street lamps that light the world.** Every lamp keeps its glow sprite and its pool
+  of light on the ground (additive decals to 300 m, `world/city.js`; a broad soft pool,
+  (1 - r^2)^3, strong enough to read under the night's ambient light, not a white sheet
+  where pools overlap). On top, the four
+  lamps nearest the camera are real three.js point lights with a sphere of influence (26 m,
+  decay 2), moved every 0.3 s or 3 m; every lit material (facades, roads, props, cars,
+  people) gets them through three.js's own point-light loop. Their number is fixed (four,
+  plus one for the police light bar, at every level, created before the warm-up), the level
+  only sets how many are lit (`PASSES.lampLights`: 3 on Very low, 4 elsewhere); a lamp about
+  to leave the set fades out as it nears the distance of the next one, so nothing pops.
+  Colour by district: sodium orange in the old city, the docks, the industry and the
+  country, white LED in Downtown, Midtown and the new districts, a mix in the suburbs.
+  The glow sprites no longer blow out into white blobs: a small core and a soft halo
+  (the falloff to two powers, at most ~1.1 before the bloom), sized in metres close by but
+  never under 0.3 degrees far away (distant lamps stay points), shrunk and faded within
+  10 m of the camera.
+- **Vehicle lights.** The player's car has two spot lights (as before); traffic has
+  headlight pools on the road ahead (decals, `ai/traffic.js`); tail, brake and indicator
+  lamps glow in the car materials (`uState`, `aState`). The light bar of the nearest car
+  with its siren on (within 70 m) throws red and blue round it through the fifth point
+  light.
+- **Neon and signs.** The nightlife places of the world builder (`chunk.nightlife`) and
+  one in four shop fronts of the busy districts get neon signs: one instanced field of
+  quads (`F.neon`, one draw call), the tube lettering and shapes drawn once at load into
+  a 1024 x 1024 sign atlas (32 cells: original names for clubs, bars, hotels, diners,
+  motels, pharmacies and shops; a star, a glass, an arrow, a cross, a heart, a palm...),
+  each sign with its colour (cyan, magenta, amber, green, red, violet, warm white) and some
+  flickering (a stuttering tube, or a word lit letter by letter). At night the tubes are far
+  over the bloom's threshold; by day they are dull coloured glass. Each sign casts a
+  coloured spill on the pavement (a coloured light-pool decal; on a wet road the road's
+  own mirror picks the sign up). Also lit at night: windows by building (more in tall city
+  blocks, fewer in low houses and industry), the existing shop signs, the runway's edge
+  lights, the stadium's floodlights (pools of 26 m and a real light when near), the
+  Seaport cranes (a red light at the boom's tip, a work light on the trolley), villas'
+  and hotels' pools (the water glows, a blue light on the deck), the drive-in's screen
+  (a film of slow colours with cuts, its cold light on the cars) and petrol station
+  canopies. All instanced, no light per sign.
+- **Checked by** `node web/test/night.mjs [--quality high]`: pictures of a Downtown street,
+  the Coral Beach strip, a suburb and a country road by day, at dusk and at night
+  (`web/test/shots/night_<level>_<place>_<hour>.jpg`), the lamps lit and the signs drawn,
+  and the programs at the start of play and after a day and night (they must be equal).
+
+### Very low, and the automatic tuner
+
+**Very low** is for weak integrated graphics such as the Intel HD Graphics 620, where the
+cost of a frame is the processor's side of the draw calls (10-13 ms for 200-230 calls in
+the owner's reports). It is Low to every system that keys its tables by the level's name
+(`qualityOf` gives `name: 'low', level: 'verylow'`), and differs in what is drawn:
+
+- draw distance 450 m, trees in full to 45 m, street furniture to 55 m, small meshes left
+  out under 24 pixels (`cullPx`), the far ring's land only (no skyline), the nearest four
+  activity markers' columns of light only (`beams`);
+- traffic at 60 % and people at 50 % of Low's caps; traffic and parked cars are boxes
+  beyond 40 and 35 m and never in full detail (`ai/traffic.js` NEAR, `ai/parked.js`
+  PARKED_NEAR); the people's simplest figures;
+- no post-processing but the composite (ACES and the grade straight to the canvas): no
+  FXAA, exposure pass, bloom or occlusion; the scene at 80 % of the picture, at most 0.4
+  megapixels;
+- a sky of fixed cost (`uSimple`: no clouds, no stars), a reflection probe of 64 texels
+  drawn once at load (`envFrozen`, also on Low and Medium: the refresh cost 80-90 ms on the
+  HD 620; its light follows the hour by strength alone);
+- three.js's per-program link check off (on Low too: `getProgramParameter` waits for
+  each compile).
+
+**Potato** (Settings, Picture, "Slow computer?"): one click for Very low, traffic and
+people at 30 %, soft-body cars off, automatic resolution off, clear weather. Soft-body
+cars are a setting of their own now (Settings, Picture).
+
+**The tuner** (`core/autotune.js`, `core/device.js`). The tier by name is the first
+guess; the measured frame time decides, held against the frame-rate limit the player
+chose (60 by default: 60 % of 16.7 ms = 10 ms for the city alone; 30 a second allows
+20 ms). Tier 0 (software renderers, and a weak chip that measures slow) is Very low, so
+an HD 620 named as tier 1 (Low) that measures over 10 ms starts on Very low. During play
+the step down follows the **1 % low**, not the average: every 5 s the 99th percentile of
+the frame intervals is taken; three windows in a row over 1.6 times the limit's frame
+time (26.7 ms at 60) and the level goes one down (after automatic resolution has reached
+its floor, at most once in 10 s, never up again by itself; at the lowest level traffic and
+people are thinned once). The choice is saved with the settings (`settings.device.stepped`)
+and the settings offer Undo.
+
+**Changing quality in play compiles nothing.** Going down switches passes and cascades
+off. What a higher level would need and the game was not started with (shadows that were
+off, a pass that was off, a planar mirror, the physical car materials of a game started on
+Low) waits: the settings show "Restart now to apply all of it" (the game is saved and
+continues after the reload); the rest of the level applies at once. On the title screen,
+before a game, such a change is applied whole and compiled behind the menu
+(`post.applyQuality(q, true)` and `game.warmShaders()`). `post.needsPrograms(q)` says which.
+
+**Pressing Play does no large work** (the owner's HD 620 froze for 5.7 s just after Play).
+The land where the game will begin (the newest save's place, or a new game's start) is
+built at load (`world.focus(x, z)`: the streaming and the instance fields held there while
+the title screen shows, the title camera only looks) and drawn by the load's warm-up frame,
+so its buffers and textures are on the card before Play; `startGame` no longer draws a
+second warm-up frame of everything with every pass on and nothing culled when shadows are
+off (Very low, Low: it only calls `renderer.compile` for a missing program, none normally);
+with shadows on it still does, since a shadow map's depth program for the player's car is
+only made by drawing it (without it High compiled one depth program in the first frame). The player's car body and the
+other characters' are asked of the body worker at load, a map's car dealers are chosen at
+load, the sound's graph and synthesised samples are made at load (the context waits,
+suspended, for the click on Play), and the characters' cars near the start are built one a
+tick. Measured with a software renderer (counts; times only as a rough guide): the click
+on Play went from 450-560 ms of script to 180-300 ms, the first frame's script from
+250-370 ms to ~240 ms with Roster 60-200 ms down to ~27 ms and Places ~55 ms down to ~20 ms, programs
+105 before and after Play on Low. Left: Missions.onStart resolving the missions' start
+places (`lotsNear`, ~110 ms here) in the click, and ~12 MB of new car bodies (the player's
+and the instanced traffic and parked kinds near the start) uploaded in the first frame.
+
+**Stalls of the driver.** At load: `renderer.compileAsync` compiles every program in
+parallel where the browser can, then the warm-up frame draws every instanced kind once
+even when it has no instance yet (a dummy draw: ANGLE on Direct3D builds shaders per
+vertex layout at the first real draw, and textures are uploaded at first use), so the
+first car, person or sign in play is not a stall. The ledger of graphics memory counts the
+bytes sent to the card every frame (`gpuMem.up`: average, most in one frame, frames over
+1 MB; in the performance report).
+
+### Loaders
+
+`assets/glb.js` (glTF 2.0 binary: geometries, materials, node tree, skins and animations
+as typed arrays; hooks `material`, `texture`, `geometry`), `assets/ktx2.js` (the KTX2
+container, the format choice BC7 > ASTC > BC3/BC1 > ETC2 > RGBA8, BC5 for two-channel
+maps, compressed mip upload), `assets/codecs.js` (the official Basis Universal transcoder,
+Draco and meshoptimizer decoders, embedded in the page and run in a worker:
+`web/vendor/CODECS.md`). `node web/tools/make_ktx2.mjs` writes KTX2 texture sets from an
+asset profile; `node web/build.mjs --size ktx` builds with them.
+
+### Graphics memory
+
+`render/gpumem.js` keeps a ledger of every texture, buffer and renderbuffer from the WebGL
+calls that allocate and free them: `game.gpuMem.report()`, also in the pause menu's
+performance report, with a budget per level (`GPU_BUDGET_MB`: 256, 448, 704, 1024 MB).
+`disposeObject(root)` frees geometry, materials and textures of a subtree together.
+`node web/test/render.mjs` checks that no program is built after the warm-up, that every
+pass can be switched off and on without allocating, that the ledger returns to its
+baseline after a tour of the island, and takes pictures per level.
+
+
+## Performance: the game's own work in a frame
+
+The drawing, the frame-rate cap and the pacing of frames are the renderer's (above).
+This is about the rest of a frame: the script, the garbage it leaves, storage, and the
+traffic. At the lowest settings the drawing is cheap, so a stutter there is the script:
+a frame with too much work in it, or a garbage collection.
+
+**How it is measured.** `node web/test/stutter.mjs` (the lite build, nothing drawn, the
+game at its real pacing) drives the player's car through the city, the suburbs and the
+country, then walks a pavement in the city, at the lowest preset and at High. For each
+leg it prints the frame interval (median, 1 % low, 0.1 % low), the script time, the
+bytes allocated a frame (the precise heap size before and after every frame) and by part
+of the frame (core/perf.js's laps), the heaviest frames, the collections traced from V8,
+and the shader programs compiled after the title. Then it stands at a busy junction for
+two minutes of game time (rush hour, double traffic, cars added round it while fewer than
+16 are near, a car knocked into a physics car every 15 s) and counts the cars through the
+junction, the cars stood still for over 10 s (not at a red light) and the cars driving
+backwards. `--quality low,high`, `--frames 900` (per leg), `--only drive|junction`,
+`--draw 1`, `--html`. The machine it ran on was shared (a load of 30 to 40 on four cores,
+one long collection there took over a second): single long frames are other programs, so
+the work counted (bytes, collections, programs, cars) is what to compare, not the 1 % lows.
+
+**Garbage** (lite, nothing drawn, bytes allocated a frame, median of the frames of each
+leg; "before" is this branch's starting point, "after" includes everything merged since:
+the weather, the buildings, the renderer):
+
+| Leg | Low before | Low after | High before | High after |
+| --- | --- | --- | --- | --- |
+| city, driving | 253 KB | 144 KB | 250 KB | 135 KB |
+| suburbs, driving | 191 KB | 103 KB | 212 KB | 68 KB |
+| country, driving | 173 KB | 97 KB | 173 KB | 99 KB |
+| city, on foot | 219 KB | 147 KB | 231 KB | 126 KB |
+
+A sampling allocation profile of a drive (Chrome's sampling heap profiler, collected
+objects included) found 334 KB of garbage a frame at first, so a young-generation
+collection every 40 frames or so, each one a pause inside a frame. What made it, and what
+was done:
+- the terrain looked at all 2,500 chunks of the land every frame to choose what to show
+  (77 KB a frame: a loop V8 never optimised, every number boxed). Now only the chunks
+  that have a mesh and a window of the grid round the camera, and nothing at all when the
+  camera moved less than 4 m;
+- the weather (merged meanwhile) stepped its simulation and a band of its ground grid
+  every frame: 66 KB a frame and 1.6 to 3.9 ms on the owner's laptop. Now ten times a
+  game second, read at the camera at most ten times a second; the sky's colours from the
+  atmosphere (integrated in JavaScript) only when the sun or the moon moved enough to see;
+- car-to-car contacts made two boxes, an array of axes and two closures per pair in
+  contact, 120 times a second: one set of objects, filled again;
+- the figures of the lite build turned every block's colour with `Color.setHex` (which
+  allocates) every frame: each colour is turned once and kept; the joints' names were
+  built as `'cl' + side` per figure per frame: spelt out;
+- every walking figure made a new arguments object for its gait every frame, every
+  driver a seat-info object and a stand-in vehicle with a closure: one each, kept;
+- `Car.step` and `bodyGround` made arrays every physics step, the people an array per
+  walker, the traffic arrays and objects per car (`span`, `lane`, `probe`'s closure and
+  result, `overlapBoxes`' axes), `cleanupVehicles` a copy of the vehicle list and a
+  closure per car: gone.
+What is left: a car denting in a crash (the dent and the smoothing of the body's normals,
+about 30 to 60 KB a frame while the self-driving test car scrapes walls), the buildings'
+update (merged meanwhile, 5 to 65 KB), the activities' markers and blips (another piece).
+
+**Long frames found on the owner's laptop** (Intel HD 620, four threads, Low) and what was
+done about the ones in the game's own code:
+- the four characters' places (home, bench, haunt) were looked for all at once every six
+  seconds until found, with their markers (166 to 266 ms): one character at a time, 1.5 s
+  apart;
+- the soft-body host and its worker were made in the first frame of play (up to 313 ms:
+  the worker's source is put together from the modules' text): behind the title screen;
+  one promotion a quarter of a second besides the player's car, and at Low only the
+  player's car and cars just hit are made soft (130 to 150 ms); at Low a soft body's mesh
+  follows its cage ten times a second instead of thirty;
+- the terrain made one detailed and four coarse meshes in a frame (18 to 26 ms): one mesh
+  a frame; the instanced fields went on refreshing after 2 ms (17 to 32 ms): they stop;
+- a traffic or parked car that wakes into a physics car grew its full body on the main
+  thread when it had not been grown yet (frames of 60 to 130 ms with new geometries): it
+  is asked of the worker from 120 m (traffic) and 60 m (parked cars).
+The renderer's parts (the draw call cost, the reflection probe, resizing, the first frame
+of play on that laptop) went to the renderer piece.
+
+**Traffic decisions in a Web Worker** (`ai/worker/`). Who is in front of whom (a spatial
+hash of all the cars), who may enter a junction and the gridlock rules run in a worker
+made from the page's own script; the main thread posts the cars as one Float32Array a
+frame (16 numbers a car) and gets one back (4 a car), the buffers transferred both ways,
+nothing allocated. The answers are a frame old; the gap to the car in front is worked out
+on the main thread from both cars' positions in the frame that uses it, so it is exact.
+Collisions with what is not traffic (physics cars, the player, people) and the movement
+along the lanes stay on the main thread. The pedestrians were not moved (their step is
+small: which way at a corner, when to cross). Without a worker the same code runs on the
+main thread. In the worker a frame's decisions take about 0.1 ms.
+
+**Traffic that does not pile up and reverse.** A busy unsignalled junction in the city
+(-315, 495), two minutes of game time (lite, Low):
+
+| | before | after |
+| --- | --- | --- |
+| cars through the junction | 13 | 17 |
+| cars stood still over 10 s, not at a red light | 48 (28 traffic, 20 physics cars) | 18 (17 traffic, 1 physics car) |
+| cars that drove backwards | 95, 1,937 car-seconds | 3, 2 car-seconds |
+| physics cars near the junction at most | 64 | 2 |
+
+Why the old traffic piled up: a traffic car that touched any physics car became a physics
+car itself, braked and stood there; the next car that came up to it did the same, so one
+bump filled the junction with physics cars. And a car that nobody drives held its brake at
+a standstill, which puts a car in reverse (`vehicles/car.js`), and in reverse the brake
+pedal drives it: they drove off backwards. Now:
+- a car that nobody drives holds the handbrake at a standstill (`game.cleanupVehicles`);
+- a physics car that stands still does not wake the traffic: the cars stop behind it,
+  seeing its box as it stands across the lane;
+- a bumped car that has come to rest drives on after three seconds: it rejoins the
+  traffic in the lane it faces best (in a junction, of any of the junction's streets) and
+  eases into it; one that cannot (wrecked, burning, far off a road) goes when nobody
+  looks;
+- junctions: the cars go in the order they reached the line, each when its way crosses
+  none in the junction nor of those let in before it (cars whose ways do not cross go
+  together); a car that has waited over 4 s holds its turn; nobody enters without room on
+  the way out (so nobody stops in the box); a car stood 4 s in a junction passes through
+  the others in it; at a signal only cars with green ask, and a left turn waits for the
+  cars coming the other way;
+- lanes: a car keeps its lane and its gap; on a road of two lanes a way it changes lane
+  round a car that has stopped; on a road of one it overtakes a stopped car only when the
+  opposite lane is clear for 50 m;
+- a car stopped by something that does not move (not a red light, not a queue at a
+  junction) for 12 s backs up for at most 1.2 s, only with the way behind clear, then
+  turns round and takes another way; one stuck for 25 s is taken away out of sight;
+- the police: a stuck patrol car backs off only with the way behind clear, then
+  re-routes; the third time in half a minute one out of sight is put on the nearest road
+  facing the player. (The crimes have no getaway drivers of their own.)
+
+**Also:** the timer's autosave waits for a frame that is not already long (script under
+6 ms, at most 10 s) and the performance report notes its time; the minimap is drawn at
+most 30 times a second when only the player's place or heading changed; the profiler has
+a `weather` part of its own.
+
+**Shader programs during play:** one program (the cars' instanced physical material) was
+compiled when play began on this branch's starting point, none during play; after the
+merge with the renderer's work none are compiled after the title at Low or High.
+
+**Not done, or not verified.**
+- The pedestrians' simulation is not in the worker.
+- Frame rates on real graphics cards and on phones could not be measured here (no
+  graphics card on the build machine); the 1 % lows the owner asks for depend on the
+  renderer's pacing and on the collections, which are fewer but not gone.
+- The soft-body promotion's cost on a slow processor was not measured here: the changes
+  above remove what could be found by reading (the host made in play, several promotions
+  at once); the soft-body seam test was not run.
+- The longest a traffic car stood at the busy junction after the change was 92 s (one car
+  in two minutes, against 60 s before): a case left to find.
+
 ## Sound
 
 Everything heard is computed by the page while it plays. There are still no audio
@@ -396,7 +920,7 @@ files (the file has to work offline), but the sounds are no longer bare oscillat
   V engine's second bank arrives a little late, which gives the cross-plane V8 its
   uneven beat. Idle wanders and is lumpier; lifting off at speed pops and crackles; the
   rev limiter cuts in bursts; getting in works the starter, whose whine sags on each
-  compression stroke before the engine catches and flares. It runs in an AudioWorklet
+  compression stroke before the engine catches and flares. Load opens the silencer and brightens it; a gear change lifts the throttle for a moment. It runs in an AudioWorklet
   (`audio/dsp.js`, `audio/engine.js`). The worklet's code is handed over as a `data:`
   URL: a page opened from `file://` has no origin, and Chromium refuses a worklet module
   from a Blob URL there ("blob:null/..."); the Blob URL is the second try, and where
@@ -420,130 +944,238 @@ files (the file has to work offline), but the sounds are no longer bare oscillat
   close. The car door, the indicator relay (the car now indicates by itself when the
   wheel is held over at town speed, and the lamps blink in step with the relay), menu
   clicks, race beeps, cash and a brass fanfare.
-- **Space**: traffic going by has four voices, each with its place between the
-  loudspeakers, its distance and its Doppler shift, as has the siren. Everything in the
-  world shares one reverb (an impulse response computed at start-up: early echoes off
-  the facades, then a tail that loses its treble first), more of it between tall
-  buildings. The sum goes through a limiter and a soft clip that cannot pass full
-  scale. Every parameter is moved with `setTargetAtTime`, never stepped.
+- **Space**: see Places and Spaces below. The sum goes through a limiter and a soft
+  clip that cannot pass full scale. Every parameter is moved with `setTargetAtTime`,
+  never stepped.
+- **Polish**: a gear change has the clutch's clunk, and on a car with the garage's
+  turbo or supercharger a crack from the exhaust as the throttle comes back; the turbo
+  whistles as it spools and blows off when the throttle is lifted; engines pop and
+  crackle on the overrun (more on the sporty ones).
 - **Radio**: three bands that play written tunes in a key on a grid of sixteenth
   notes, with swing, timing that is never exactly on the grid, envelopes on every note
   and a little room: Harbor FM (synth pop, A minor, 104 bpm), Pier Lounge (swung jazz,
   D major, 88 bpm: walking bass, electric piano, vibraphone, brushes), Rust Radio (rock,
-  E minor, 126 bpm: overdriven power chords).
+  E minor, 126 bpm: overdriven power chords). Each has a form (intro, verses with and
+  without the lead, a B part with other chords, a break, fills on the eighth bar). It is
+  heard from the car's speakers (small door speakers: no deep bass, a forward middle).
+  Tuning in, and every two to four minutes after, the station speaks: one of three
+  original lines of its DJ through the browser's speech synthesis, only with a voice
+  that runs on the device (`localService`; nothing goes over the network), else the
+  station's jingle (a sweep and its chord as a sting); the band ducks under both.
+  Other cars play the radio too: about a third of the traffic has a station on, heard
+  faintly through their glass (four bars of each station are rendered once into a loop,
+  off the main thread, in an OfflineAudioContext).
+
+**Places (`audio/spatial.js`).** Whatever happens somewhere is heard from there: other
+cars' engines, tyres and radios, horns, police sirens, gunshots and what bullets hit,
+crashes, glass, explosions, sparks, footsteps, screams, birds and gulls, the surf, a
+tornado, a fire, the emergency sirens at a disaster. All of them go through a fixed
+pool of voices (input, gate, a lowpass for the air, level, a PannerNode) that never
+grows: 12, 20, 28 or 32 voices for the Low, Medium, High and Ultra quality, of which
+0, 4, 8 or 12, the ones that matter most just now, pan with HRTF and the rest with
+equal power. The level follows an inverse law from a reference distance that each kind
+of sound has (a gunshot 12 m, a footstep 1.5 m, an explosion 30 m) down to nothing at
+its maximum; the lowpass closes with distance (about 11 kHz at 100 m, 4 kHz at 400 m:
+the air takes the treble first); sirens and passing cars are Doppler-shifted by the
+speed at which they and the listener close or part (a ConstantSource summed into the
+detune of their sources). A ray from the listener to each sound against the city's
+colliders (five times a second) finds a building in the way: the sound is then about
+11 dB quieter and its lowpass nearly shut; if it can still go over the roof, half
+that. A new sound takes a free voice, or the voice of the least audible one playing,
+or is dropped when everything playing matters more; at most six a frame start a new
+voice (more at the same place share one). The sounds' own short-lived nodes are
+disconnected when they end (`GameAudio.track`), and `audio.stats` counts what is made.
+
+**Spaces (`audio/spaces.js`).** The reverb follows the place: between tall buildings
+("canyon": slaps off the facades and a bright 1.7 s tail), among houses ("suburb":
+0.85 s, soft), in open country (almost dry), under a bridge deck or in a tunnel
+("underpass": dense and boomy, 2.3 s). Indoors `game.audio.setSpace({ kind: 'indoor',
+volume, soft })` gives a room of that many cubic metres whose tail lasts what Sabine's
+formula says for walls that soak up `soft` (0 hard, 1 soft); `setSpace(null)` is
+outdoors again (the burglary's search calls them now; the interiors piece can do the
+same). The impulse responses are computed at start-up or the first time a room of that
+size is asked for, and two convolvers crossfade, so a change of space is never a jump.
+In a car with the windows shut the world outside is muffled (a lowpass near 900 Hz,
+about 7 dB down) and the cabin has its own sound (a little boom round 95 Hz in whatever the
+car makes, the fan); broken windows (or `vehicle.windowsDown`) let the world in again;
+indoors the walls take more of it.
+
+**Life (`audio/life.js`).** Footsteps, the player's and the nearest three people's,
+by what is underfoot (asphalt, grass, sand, a wooden floor indoors, a splash when wet);
+a scream or a shout now and then when people run from something (a buzz at the pitch
+of a voice through three formants); birds in the trees by day, gulls over the shore, an
+owl at night; crickets at night as before.
+
+**Hooks for other pieces.** `game.audio.at(x, y, z)` (or `at(vector)`) returns a handle
+for a sound at a place: `.burst()`, `.tone()`, `.impact()`, `.knock()`, `.thud()`,
+`.glass()`, `.toot()`, `.explosion()`, `.sparks()`, `.shout()`, `.footstep()`. Guns:
+`weapons.sound.at(pos).shot(...)`, `.hit(...)`, `.ricochet(...)`. Animals:
+`game.audio.animal('dog' | 'bird' | 'gull' | 'cat' | 'cow' | 'crow' | 'owl', x, y, z)`;
+people: `game.audio.voice('scream' | 'shout' | 'hey', x, y, z)`; rooms:
+`game.audio.setSpace(...)`; the quality tier: `game.audio.setQuality(name)`. The old
+calls (`audio.burst`, `impact`, `toot` and the rest without a place) still work and
+sound at the listener. The weather's state may give `x, z` for the tornado, a fire and
+the sirens at a scene (the disasters now do); without them they are placed by the side
+and the distance they give.
 
 **Sound test.** Settings, "Open the sound test", or the page opened as
 `SBS-SandboxSimulator.html#soundtest` (nothing else is built then): every sound on a button or a
 slider, and "Save as WAV" for the scenes listed below.
 
 **Nobody has listened to any of this.** The build machine has no audio device. What
-could be done instead: `node web/test/audio.mjs` renders 23 scenes with the game's own
+could be done instead: `node web/test/audio.mjs` renders 29 scenes with the game's own
 audio graph into an OfflineAudioContext in Chromium (engine in its AudioWorklet,
-reverb, limiter and all), saves them as `web/test/audio/*.wav` (44.1 kHz, 16 bit) and
-measures them; the engine voice is also run in node for all eleven engine types. The
-numbers show that the sounds are built as intended. They cannot show that the result
-is pleasant, that the levels suit real loudspeakers, or that it sounds "natural": that
-needs ears, and the WAV files and the sound test are there for that. All 121
-measurements are in `web/test/audio/report.md`; the main ones:
+spatial voices with HRTF, reverb, limiter and all), saves them as
+`web/test/audio/*.wav` (44.1 kHz, 16 bit) and measures them; the engine voice is also
+run in node for all eleven engine types (`NH_AUDIO_ONLY=regex` renders only some). The
+scenes for the places: a police car going by with its siren (the Doppler shift of the
+yelp against what 25 m/s past at 8 m gives, left then right), a pistol in the open and
+the same shot with a building in the way (quieter and darker), a clap outdoors and in a
+room (the tail's slope against Sabine's formula), the city through a building's walls,
+the station's jingle, and a car at the lights whose radio comes on. The numbers show
+that the sounds are built as intended. They cannot show that the result is pleasant,
+that the levels suit real loudspeakers, or that it sounds "natural": that needs ears,
+and the WAV files and the sound test are there for that. Nor does a file rendered
+offline hold the DJ's speech (it is the browser's, outside the audio graph), so that
+was not heard or measured either; the jingle was.
+
+**The node budget** (`node web/test/audio_drive.mjs 300 high`): the real game drives
+itself for five minutes with the police after it, traffic about, and every two seconds
+a gunshot, every five glass, a scream, horns, an explosion every twelve, and every
+thirty seconds forty sounds started at once; the audio's own counters are read every
+ten seconds (`web/test/audio/drive.json`). On the build machine (software rendering,
+heavily loaded, voice pool at High: 28 voices, 8 with HRTF), 303 s: the long-lived
+graph is fixed at start-up (the pool's 32 voices, 12 emitters, the beds, the engine);
+short-lived nodes were made at 93 a second on average (28,500 in all, most of them the
+radio's notes), and the short-lived sources playing at once stayed between 15 and 97
+(43 on average in the first half, 32 in the second: nothing piles up, every one is
+disconnected when it ends); at most 19 of the 28 voices were busy, 1,756 one-shots were
+asked for, 468 dropped as inaudible or over a frame's budget, 163 shared a voice, none
+had to take one; forty sounds started in one frame took 5.6 ms of the main thread
+(median of nine; the worst 43 ms on this loaded machine). The context ran throughout.
+The self-driving car was stuck against something for much of the second half (moving
+in 28 % of the samples), so the traffic round it changed less than in a real drive.
+
+All the measurements are in `web/test/audio/report.md`; the main ones:
 
 <!-- AUDIO-TABLE -->
-Levels (full scale is 0 dBFS; the highest peak is -4.2 dBFS, the largest DC offset 1.3e-3, the largest step between two samples 0.230 of full scale: nothing clips, and a click would show as a far larger step):
+Levels (full scale is 0 dBFS; the highest peak is -4.3 dBFS, the largest DC offset 5.4e-5, the largest step between two samples 0.326 of full scale: nothing clips, and a click would show as a far larger step):
 
 | Scene (web/test/audio/*.wav) | Seconds | Peak, dBFS | RMS, dBFS | DC offset | Largest step between samples |
 | --- | --- | --- | --- | --- | --- |
-| engine_i4: Engine: Toyota Camry (inline four): starter, idle, full throttle to the red line, lift off | 6 | -7.2 | -21.1 | 5.3e-5 | 0.116 (14 x typical) |
-| engine_v8: Engine: Chevrolet Camaro (V8): starter, idle, full throttle to the red line, lift off | 6 | -6.8 | -20.0 | 3.1e-5 | 0.136 (11 x typical) |
-| engine_v12: Engine: Lamborghini Aventador (V12): starter, idle, full throttle to the red line, lift off | 6 | -6.1 | -21.2 | 3.5e-5 | 0.187 (9 x typical) |
-| steady_i4: Engine: Toyota Camry (inline four) held at 2500 and 5000 rpm, 70 % load | 3.2 | -8.2 | -19.4 | -2.2e-4 | 0.086 (8 x typical) |
-| steady_v8: Engine: Chevrolet Camaro (V8) held at 2500 and 5000 rpm, 70 % load | 3.2 | -7.0 | -17.1 | -2.2e-4 | 0.101 (8 x typical) |
-| steady_v12: Engine: Lamborghini Aventador (V12) held at 2500 and 5000 rpm, 70 % load | 3.2 | -7.5 | -20.3 | -1.7e-4 | 0.134 (6 x typical) |
-| steady_diesel: Engine: Ford Transit (diesel) held at 1800 and 3600 rpm, 70 % load | 3.2 | -7.2 | -18.4 | -2.3e-4 | 0.088 (11 x typical) |
-| tyres_road: Tyres on a dry road, 0 to 160 km/h (engine off) | 4 | -12.6 | -30.6 | -6.1e-5 | 0.040 (7 x typical) |
-| tyres_squeal: Tyres squealing: a slide that starts, wavers and stops | 4 | -7.3 | -22.9 | -7.0e-5 | 0.137 (7 x typical) |
-| tyres_gravel: Off the road: gravel under the tyres, then a slide | 3 | -6.7 | -27.6 | 1.3e-3 | 0.230 (13 x typical) |
-| wind: Wind, 0 to 360 km/h (an aircraft, engine off) | 4 | -14.1 | -32.7 | -2.8e-5 | 0.045 (9 x typical) |
-| rain: Rain, on foot in the hills | 4 | -12.3 | -31.2 | -5.2e-6 | 0.185 (12 x typical) |
-| thunder: Thunder: a strike 300 m away, then one 1.4 km away | 8 | -5.5 | -22.3 | -5.7e-4 | 0.192 (44 x typical) |
-| city: The city, on foot Downtown at midday: far cars, a horn, a siren | 8 | -16.4 | -31.2 | 5.3e-6 | 0.012 (5 x typical) |
-| impacts: Crashes: a tap, a hard knock, a heavy crash with glass; then a lamp post and a soft bump | 5.5 | -4.2 | -23.9 | -2.2e-4 | 0.165 (25 x typical) |
-| horn: The horn held for a second, then a passing car hoots | 2.5 | -6.5 | -24.9 | -1.2e-4 | 0.133 (9 x typical) |
-| siren: A police siren: wail from 80 m, then yelp from 30 m | 7 | -13.2 | -25.4 | -5.8e-7 | 0.047 (4 x typical) |
-| passby: A car drives past from left to right at 63 km/h, six metres away | 6, stereo | -10.7 | -29.4 | -1.3e-6 | 0.076 (11 x typical) |
-| cabin: In the car: door, starter muted, the indicator relay; then the race beeps, cash, the police alert, a click, the fanfare | 7.5 | -11.8 | -35.2 | 4.9e-5 | 0.082 (29 x typical) |
-| jet: A jet: idle to full power with the afterburner | 4 | -5.0 | -17.8 | -1.7e-4 | 0.104 (6 x typical) |
-| radio_harbor: Radio: Harbor FM | 6 | -5.7 | -23.7 | -3.9e-5 | 0.230 (19 x typical) |
-| radio_lounge: Radio: Pier Lounge | 6 | -5.2 | -23.4 | -6.1e-5 | 0.083 (12 x typical) |
-| radio_rust: Radio: Rust Radio | 6 | -4.8 | -21.9 | -3.1e-5 | 0.156 (10 x typical) |
+| engine_i4: Engine: Toyota Camry (inline four): starter, idle, full throttle to the red line, lift off | 6 | -7.2 | -20.4 | 2.0e-5 | 0.105 (13 x typical) |
+| engine_v8: Engine: Chevrolet Camaro (V8): starter, idle, full throttle to the red line, lift off | 6 | -6.6 | -19.5 | -8.0e-6 | 0.121 (11 x typical) |
+| engine_v12: Engine: Lamborghini Aventador (V12): starter, idle, full throttle to the red line, lift off | 6 | -6.7 | -21.3 | 4.4e-6 | 0.173 (9 x typical) |
+| steady_i4: Engine: Toyota Camry (inline four) held at 2500 and 5000 rpm, 70 % load | 3.2 | -7.2 | -18.8 | 5.4e-6 | 0.077 (7 x typical) |
+| steady_v8: Engine: Chevrolet Camaro (V8) held at 2500 and 5000 rpm, 70 % load | 3.2 | -6.5 | -16.8 | -2.4e-6 | 0.092 (7 x typical) |
+| steady_v12: Engine: Lamborghini Aventador (V12) held at 2500 and 5000 rpm, 70 % load | 3.2 | -7.2 | -20.4 | 5.1e-6 | 0.116 (5 x typical) |
+| steady_diesel: Engine: Ford Transit (diesel) held at 1800 and 3600 rpm, 70 % load | 3.2 | -7.0 | -17.9 | -5.4e-5 | 0.074 (10 x typical) |
+| tyres_road: Tyres on a dry road, 0 to 160 km/h (engine off) | 4 | -12.9 | -30.1 | -1.0e-5 | 0.038 (8 x typical) |
+| tyres_squeal: Tyres squealing: a slide that starts, wavers and stops | 4 | -7.0 | -23.2 | -1.3e-6 | 0.134 (7 x typical) |
+| tyres_gravel: Off the road: gravel under the tyres, then a slide | 3 | -6.7 | -27.7 | -9.4e-6 | 0.193 (13 x typical) |
+| wind: Wind, 0 to 360 km/h (an aircraft, engine off) | 4 | -14.7 | -32.8 | -4.5e-6 | 0.048 (10 x typical) |
+| rain: Rain, on foot in the hills | 4 | -13.3 | -31.2 | 7.3e-6 | 0.183 (12 x typical) |
+| thunder: Thunder: a strike 300 m away, then one 1.4 km away | 8 | -5.4 | -22.4 | -9.0e-6 | 0.193 (44 x typical) |
+| city: The city, on foot Downtown at midday: far cars, a horn, a siren | 8 | -16.3 | -31.8 | 3.2e-6 | 0.012 (5 x typical) |
+| impacts: Crashes: a tap, a hard knock, a heavy crash with glass; then a lamp post and a soft bump | 5.5 | -4.3 | -24.0 | -4.1e-5 | 0.166 (25 x typical) |
+| horn: The horn held for a second, then a passing car hoots | 2.5 | -7.1 | -25.3 | 1.4e-6 | 0.122 (8 x typical) |
+| siren: A police siren: wail from 80 m, then yelp from 30 m | 7 | -13.5 | -24.6 | 9.4e-7 | 0.037 (4 x typical) |
+| passby: A car drives past from left to right at 63 km/h, six metres away | 6, stereo | -9.4 | -29.7 | -6.8e-7 | 0.042 (10 x typical) |
+| cabin: In the car: door, starter muted, the indicator relay; then the race beeps, cash, the police alert, a click, the fanfare | 7.5 | -11.2 | -35.2 | 5.6e-7 | 0.082 (29 x typical) |
+| jet: A jet: idle to full power with the afterburner | 4 | -4.8 | -17.7 | 1.6e-5 | 0.104 (6 x typical) |
+| radio_harbor: Radio: Harbor FM | 6 | -5.3 | -23.6 | -1.5e-5 | 0.202 (17 x typical) |
+| radio_lounge: Radio: Pier Lounge | 6 | -5.4 | -23.3 | -5.7e-6 | 0.081 (12 x typical) |
+| radio_rust: Radio: Rust Radio | 6 | -4.8 | -21.5 | 1.0e-5 | 0.162 (10 x typical) |
+| siren_pass: A police car with its siren on drives past at 90 km/h, eight metres in front | 8, stereo | -7.4 | -23.4 | 2.4e-6 | 0.099 (8 x typical) |
+| gun_wall: A pistol fired 40 m away in the open, then the same shot with a building in the way | 4.5 | -12.9 | -44.2 | 3.9e-8 | 0.059 (78 x typical) |
+| indoor: A hand clap outdoors in open country, then the same in a room of 300 cubic metres with hard walls | 7 | -12.3 | -49.5 | 2.4e-7 | 0.326 (95 x typical) |
+| walls: On foot Downtown, then indoors: the city through the walls | 7 | -25.4 | -42.1 | 2.2e-6 | 0.004 (8 x typical) |
+| radio_dj: Radio: switching to Harbor FM in the car, and its jingle | 4.5 | -12.9 | -32.0 | 3.3e-8 | 0.142 (29 x typical) |
+| radio_nearby: Radio: on foot beside a car waiting at the lights; at 3 s its driver puts Pier Lounge on | 6 | -22.4 | -36.6 | 4.8e-6 | 0.004 (6 x typical) |
 
-What each sound is (121 measurements in all, 0 outside their range):
+What each sound is (141 measurements in all, 0 outside their range):
 
 | Sound | Measurement | Result | Intended |
 | --- | --- | --- | --- |
 | engine voice, all 11 engine types (in node) | firing frequency at two speeds, the second twice the first | within 0.30 % of rpm / 120 x cylinders for every engine | within 1.5 % |
 | dsp | same seed, same samples | yes | yes |
 | sound test | the screen opens on its own (#soundtest) with its buttons | 33 buttons | 20 or more |
-| engine_i4 | starter / idle / full throttle near the red line / off the throttle | -28.8 / -28.8 / -17.0 / -27.2 dBFS | full throttle 8 dB or more above idle, lift-off 5 dB or more below full |
-| engine_i4 | brightness (centroid) idle / full throttle | 235 / 717 Hz | brighter under load |
-| engine_v8 | starter / idle / full throttle near the red line / off the throttle | -27.7 / -27.1 / -16.5 / -24.4 dBFS | full throttle 8 dB or more above idle, lift-off 5 dB or more below full |
-| engine_v8 | brightness (centroid) idle / full throttle | 203 / 792 Hz | brighter under load |
-| engine_v12 | starter / idle / full throttle near the red line / off the throttle | -28.0 / -27.5 / -18.2 / -25.6 dBFS | full throttle 8 dB or more above idle, lift-off 5 dB or more below full |
-| engine_v12 | brightness (centroid) idle / full throttle | 540 / 1652 Hz | brighter under load |
+| engine_i4 | starter / idle / full throttle near the red line / off the throttle | -28.6 / -27.1 / -16.9 / -26.6 dBFS | full throttle 8 dB or more above idle, lift-off 5 dB or more below full |
+| engine_i4 | brightness (centroid) idle / full throttle | 196 / 667 Hz | brighter under load |
+| engine_v8 | starter / idle / full throttle near the red line / off the throttle | -27.4 / -26.0 / -16.4 / -23.5 dBFS | full throttle 8 dB or more above idle, lift-off 5 dB or more below full |
+| engine_v8 | brightness (centroid) idle / full throttle | 173 / 749 Hz | brighter under load |
+| engine_v12 | starter / idle / full throttle near the red line / off the throttle | -27.8 / -27.6 / -18.4 / -25.7 dBFS | full throttle 8 dB or more above idle, lift-off 5 dB or more below full |
+| engine_v12 | brightness (centroid) idle / full throttle | 516 / 1537 Hz | brighter under load |
 | steady_i4 | firing frequency at 2500 / 5000 rpm | 83.3 / 166.7 Hz (36 / 30 dB above the surroundings) | 83.3 / 166.7 Hz within 1.5 %, 10 dB or more |
 | steady_i4 | harmonics 2 to 5 of the firing frequency | 4 of 4 found (167, 250, 333, 417 Hz) | 3 or more |
 | steady_i4 | moves with the revs (ratio of the two peaks) | 2.000 | 2.00 within 1.5 % |
-| steady_i4 | half orders / centroid / level | 2 % / 395 Hz / -19.9 dBFS | reported |
-| steady_v8 | firing frequency at 2500 / 5000 rpm | 166.6 / 332.6 Hz (40 / 33 dB above the surroundings) | 166.7 / 333.3 Hz within 1.5 %, 10 dB or more |
+| steady_i4 | half orders / centroid / level | 1 % / 308 Hz / -18.2 dBFS | reported |
+| steady_v8 | firing frequency at 2500 / 5000 rpm | 166.5 / 332.6 Hz (40 / 31 dB above the surroundings) | 166.7 / 333.3 Hz within 1.5 %, 10 dB or more |
 | steady_v8 | harmonics 2 to 5 of the firing frequency | 4 of 4 found (333, 500, 666, 833 Hz) | 3 or more |
 | steady_v8 | moves with the revs (ratio of the two peaks) | 1.997 | 2.00 within 1.5 % |
-| steady_v8 | half orders / centroid / level | 40 % / 308 Hz / -16.5 dBFS | reported |
-| steady_v12 | firing frequency at 2500 / 5000 rpm | 250.0 / 500.3 Hz (22 / 31 dB above the surroundings) | 250.0 / 500.0 Hz within 1.5 %, 10 dB or more |
+| steady_v8 | half orders / centroid / level | 34 % / 285 Hz / -15.9 dBFS | reported |
+| steady_v12 | firing frequency at 2500 / 5000 rpm | 250.0 / 500.3 Hz (24 / 31 dB above the surroundings) | 250.0 / 500.0 Hz within 1.5 %, 10 dB or more |
 | steady_v12 | harmonics 2 to 5 of the firing frequency | 4 of 4 found (500, 750, 1000, 1250 Hz) | 3 or more |
 | steady_v12 | moves with the revs (ratio of the two peaks) | 2.001 | 2.00 within 1.5 % |
-| steady_v12 | half orders / centroid / level | 17 % / 1343 Hz / -21.4 dBFS | reported |
-| steady_diesel | firing frequency at 1800 / 3600 rpm | 59.9 / 120.0 Hz (32 / 25 dB above the surroundings) | 60.0 / 120.0 Hz within 1.5 %, 10 dB or more |
+| steady_v12 | half orders / centroid / level | 15 % / 1208 Hz / -20.9 dBFS | reported |
+| steady_diesel | firing frequency at 1800 / 3600 rpm | 59.9 / 120.0 Hz (31 / 25 dB above the surroundings) | 60.0 / 120.0 Hz within 1.5 %, 10 dB or more |
 | steady_diesel | harmonics 2 to 5 of the firing frequency | 4 of 4 found (120, 180, 240, 300 Hz) | 3 or more |
 | steady_diesel | moves with the revs (ratio of the two peaks) | 2.002 | 2.00 within 1.5 % |
-| steady_diesel | half orders / centroid / level | 1 % / 267 Hz / -17.6 dBFS | reported |
-| tyres_road | level at about 30 km/h / 150 km/h | -49.3 / -26.6 dBFS | rises 12 dB or more |
-| tyres_road | broadband: spread of third-octave bands 150 Hz - 6 kHz / strongest bin above the median | 20.5 dB / 9.9 dB | spread < 30 dB, no bin 18 dB above the median (no tone) |
-| tyres_squeal | a narrow band: peak / share of the power within 10 % of it | 1280 Hz / 59 % | peak 700-2000 Hz, share 35 % or more |
-| tyres_squeal | the pitch wavers (standard deviation of the tracked peak) | 74 Hz round 1264 Hz | 8 to 250 Hz |
-| tyres_squeal | onset and offset: 900-1800 Hz before / during / after the slide | -44.7 / -22.3 / -42.8 dB | during 15 dB or more above before and after |
-| tyres_squeal | level rolling / sliding | -29.2 / -20.6 dBFS | the slide 5 dB or more louder |
-| tyres_gravel | grainy: variation of the level in 5 ms steps, gravel / smooth road | 0.49 / 0.26 | gravel 1.5 times the road or more |
-| tyres_gravel | level rolling / sliding | -28.7 / -26.2 dBFS | louder in the slide |
-| wind | level and centroid at about 60 km/h / 320 km/h | -54.6 / -27.4 dBFS, 761 / 1039 Hz | rises 12 dB or more and gets brighter |
-| rain | broadband: spread of third-octave bands 400 Hz - 9 kHz | 14.1 dB | < 25 dB |
-| rain | single drops: 2 ms frames standing 2.2 times above the hiss | 5.9 a second | 3 a second or more |
+| steady_diesel | half orders / centroid / level | 1 % / 230 Hz / -17.5 dBFS | reported |
+| tyres_road | level at about 30 km/h / 150 km/h | -47.8 / -26.1 dBFS | rises 12 dB or more |
+| tyres_road | broadband: spread of third-octave bands 150 Hz - 6 kHz / strongest bin above the median | 23.6 dB / 10.5 dB | spread < 30 dB, no bin 18 dB above the median (no tone) |
+| tyres_squeal | a narrow band: peak / share of the power within 10 % of it | 1280 Hz / 62 % | peak 700-2000 Hz, share 35 % or more |
+| tyres_squeal | the pitch wavers (standard deviation of the tracked peak) | 73 Hz round 1263 Hz | 8 to 250 Hz |
+| tyres_squeal | onset and offset: 900-1800 Hz before / during / after the slide | -44.7 / -22.4 / -43.4 dB | during 15 dB or more above before and after |
+| tyres_squeal | level rolling / sliding | -29.0 / -20.8 dBFS | the slide 5 dB or more louder |
+| tyres_gravel | grainy: variation of the level in 5 ms steps, gravel / smooth road | 0.45 / 0.25 | gravel 1.5 times the road or more |
+| tyres_gravel | level rolling / sliding | -28.7 / -26.5 dBFS | louder in the slide |
+| wind | level and centroid at about 60 km/h / 320 km/h | -53.8 / -27.5 dBFS, 656 / 990 Hz | rises 12 dB or more and gets brighter |
+| rain | broadband: spread of third-octave bands 400 Hz - 9 kHz | 13.9 dB | < 25 dB |
+| rain | single drops: 2 ms frames standing 2.2 times above the hiss | 5.5 a second | 3 a second or more |
 | thunder | the first strike (300 m) is heard after | 1.10 s | 1.07 s within 0.1 s (0.2 s + 300 m at 343 m/s) |
-| thunder | centroid of the crack / of the rumble two seconds later | 451 / 130 Hz | crack above 400 Hz, rumble below 250 Hz |
-| thunder | the second strike (1.4 km): level just before / after it arrives | -35.8 / -18.7 dBFS at 4.78 s | rises |
+| thunder | centroid of the crack / of the rumble two seconds later | 438 / 127 Hz | crack above 400 Hz, rumble below 250 Hz |
+| thunder | the second strike (1.4 km): level just before / after it arrives | -36.2 / -18.9 dBFS at 4.78 s | rises |
 | thunder | length of the first roll (time above a tenth of its peak) | 2.6 s | 1 s or more |
-| city | never a constant hum: variation of the level in half-second steps | 0.30 | 0.08 or more |
-| city | share of the power below 300 Hz / 300 Hz - 2 kHz / above | 66 / 34 / 1 % | reported |
-| impacts | peak of the tap / the knock / the heavy crash | -11.6 / -5.6 / -4.2 dBFS | each louder than the last |
-| impacts | the thump: share of the heavy crash below 120 Hz | -0.4 dB of the total | -12 dB or more |
-| impacts | it dies away: level 0.8 s after the knock | -50.3 dBFS | below -45 dBFS |
-| horn | two reeds | 420.0 and 515.9 Hz (49 and 48 dB above the surroundings) | 420 and 516 Hz within 2 %, 10 dB or more |
+| city | never a constant hum: variation of the level in half-second steps | 0.28 | 0.08 or more |
+| city | share of the power below 300 Hz / 300 Hz - 2 kHz / above | 75 / 23 / 2 % | reported |
+| impacts | peak of the tap / the knock / the heavy crash | -11.3 / -5.8 / -4.3 dBFS | each louder than the last |
+| impacts | the thump: share of the heavy crash below 120 Hz | -0.3 dB of the total | -12 dB or more |
+| impacts | it dies away: level 0.8 s after the knock | -56.1 dBFS | below -45 dBFS |
+| horn | two reeds | 420.0 and 515.9 Hz (46 and 46 dB above the surroundings) | 420 and 516 Hz within 2 %, 10 dB or more |
 | horn | attack (10 % to 90 % of the level) | 38 ms | 4 to 90 ms |
-| siren | the wail sweeps between | 661 and 1514 Hz | 650 and 1540 Hz within 6 % |
+| siren | the wail sweeps between | 662 and 1513 Hz | 650 and 1540 Hz within 6 % |
 | siren | sweeps a second: wail / yelp | 0.22 / 3.01 | 0.24 and 3.3 within 25 % |
-| siren | level at 80 m / 30 m | -29.3 / -21.3 dBFS | louder when near |
-| passby | left minus right: approaching / leaving | 16.9 / -16.1 dB | left by 6 dB or more, then right by 6 dB or more |
-| passby | loudest at | 3.13 s (-21.6 dBFS) | about 2.97 s, when the car is level with the listener |
-| passby | Doppler: a harmonic approaching / leaving | 218.7 / 197.9 Hz, ratio 1.105 | ratio 1.06 to 1.14 (63 km/h past a listener: 1.10) |
+| siren | level at 80 m / 30 m | -28.9 / -20.4 dBFS | louder when near |
+| passby | left minus right, all / above 1.5 kHz: approaching; leaving | 5.0 / 15.3 dB; -5.1 / -15.2 dB | left by 3 / 9 dB or more, then right by as much |
+| passby | loudest at | 3.13 s (-21.5 dBFS) | about 2.97 s, when the car is level with the listener |
+| passby | Doppler: a harmonic approaching / leaving | 218.9 / 197.9 Hz, ratio 1.106 | ratio 1.06 to 1.14 (63 km/h past a listener: 1.10) |
 | cabin | indicator: ticks and the time between them | 6 ticks, 0.32 0.32 0.30 0.32 0.32 s | 0.31 s apart (the lamp blinks 1.6 times a second), 4 or more |
 | cabin | menu and race sounds: peak | -15.3 dBFS | -30 to -3 dBFS |
-| jet | level at idle / full power with afterburner | -26.1 / -14.9 dBFS | rises 6 dB or more |
-| jet | broadband: spread of third-octave bands 100 Hz - 6 kHz | 33.2 dB | < 35 dB |
+| jet | level at idle / full power with afterburner | -26.1 / -14.7 dBFS | rises 6 dB or more |
+| jet | broadband: spread of third-octave bands 100 Hz - 6 kHz | 33.4 dB | < 35 dB |
 | radio_harbor | tempo found in the onsets | 104.3 beats a minute | 104 within 3 % |
-| radio_harbor | centroid / bass below 150 Hz / treble above 4 kHz / level | 536 Hz / 56 % / 2.9 % / -23.7 dBFS | bass and treble both present |
+| radio_harbor | centroid / bass below 150 Hz / treble above 4 kHz / level | 520 Hz / 56 % / 2.7 % / -23.6 dBFS | bass and treble both present |
 | radio_lounge | tempo found in the onsets | 88.2 beats a minute | 88 within 3 % |
-| radio_lounge | centroid / bass below 150 Hz / treble above 4 kHz / level | 273 Hz / 66 % / 1.1 % / -23.4 dBFS | bass and treble both present |
+| radio_lounge | centroid / bass below 150 Hz / treble above 4 kHz / level | 279 Hz / 65 % / 1.1 % / -23.3 dBFS | bass and treble both present |
 | radio_rust | tempo found in the onsets | 126.3 beats a minute | 126 within 3 % |
-| radio_rust | centroid / bass below 150 Hz / treble above 4 kHz / level | 894 Hz / 28 % / 1.1 % / -21.9 dBFS | bass and treble both present |
-| sound test | live context after clicking Tap and Engine | running, engine worklet, clock 62.85 s | running, worklet, clock moving |
-| engines against each other | mean difference of the third-octave spectra at the same revs, 6 pairs | 5.2 to 13.6 dB | 3 dB or more: measurably different |
+| radio_rust | centroid / bass below 150 Hz / treble above 4 kHz / level | 959 Hz / 26 % / 1.0 % / -21.5 dBFS | bass and treble both present |
+| siren_pass | Doppler: middle of the yelp coming / going | 1059 / 939 Hz, ratio 1.128 | 1.146 within 4 % (25 m/s past at 8 m) |
+| siren_pass | left minus right above 1.5 kHz: coming / going | 12.3 / -12.7 dB | left, then right, by 6 dB or more |
+| siren_pass | loudest at | 4.13 s | about 4 s, when it is level with the listener |
+| siren_pass | level at 100 m / 8 m | -32.2 / -15.8 dBFS | 15 dB or more louder close by |
+| gun_wall | level in the open / behind the building (rms; peak) | -35.0 / -46.2 dBFS; -12.9 / -26.3 dBFS | the building takes 6 dB or more off |
+| gun_wall | treble over bass (2-8 kHz / 100 Hz-1 kHz), open / behind | -21.5 / -34.2 dB | darker behind the building by 6 dB or more |
+| indoor | reverberation time from the slope of the tail: outdoors / in the room | 0.00 s (0 ms of tail) / 0.93 s (230 ms) | outdoors under 0.6 s; the room 0.86 s (Sabine) within 35 % |
+| indoor | the tail 60 ms after the clap, below the clap: outdoors / in the room | 99.0 / 22.6 dB | the room 6 dB or more nearer the clap |
+| walls | the city 800 Hz-8 kHz / 30-300 Hz: outside / inside | 15.4 / 6.1 dB less inside | treble 12 dB or more less, bass less |
+| radio_dj | the sting's chord A4, C5, E5 | 439.9 Hz (25 dB), 522.9 Hz (28 dB), 656.2 Hz (30 dB) | each within 2 %, 10 dB above the surroundings |
+| radio_dj | the band before the jingle / after it (it ducks under the sting and comes back) | -29.5 / -30.6 dBFS | both playing, within 6 dB of each other |
+| radio_nearby | level 60 Hz-1.6 kHz with the radio on, over off | 8.8 dB more | 3 dB or more |
+| radio_nearby | onsets a second (sum of the rises of the level), radio on / off | 1.50 times | 1.3 times or more |
+| radio_nearby | level beside the car / in your own car (radio_lounge) | -33.5 / -23.3 dBFS | faint: 10 dB or more below |
+| sound test | live context after clicking Tap and Engine | running, engine worklet, clock 91.79 s | running, worklet, clock moving |
+| engines against each other | mean difference of the third-octave spectra at the same revs, 6 pairs | 5.3 to 13.4 dB | 3 dB or more: measurably different |
 | radio stations against each other | mean difference of the third-octave spectra, 3 pairs | 5.0 to 9.7 dB | 3 dB or more |
 <!-- /AUDIO-TABLE -->
 
@@ -657,6 +1289,7 @@ the first thing on offer and G the second.
 | Chop shop | Drive any car that is not yours onto a grey marker and press E | Paid by model (a supercar about $9,000, a hatchback about $1,500), less for damage, half for the same model twice in a day |
 | Hit and run | Knock someone down | Where it is seen, a star; drive more than fifty metres on and it is hit and run (two); above about 55 km/h it kills (death by dangerous driving) |
 | Evading the police | Lose a chase of two stars or more | On the record; they never find out who it was |
+| Harming an animal | Shoot or run down a pet (a dog, a cat) or a farm animal | Where someone sees it (the owner of a dog on a lead always does), one star and a $250 fine. Wild animals are not protected, and in the forests shooting is lawful (see "Animals": hunting) |
 
 **Stealing a parked car** (`crime/cartheft.js`). Every vehicle has a year, a maker, a
 tier (Economy, Classic, Luxury, Supercar, Commercial) and a security level from 0 to 5:
@@ -745,6 +1378,165 @@ money taken indoors are reported through `C.report` (burglary, robbery, bank job
 to. Without them a wall burns by itself, robbery is at the door, and the switch goes
 ahead.
 
+## Animals
+
+Code: `web/src/world/animals/` (`species.js` the catalogue, `bodies.js` the body generator
+and its shaders, `animals.js` where they live and what they do), `web/src/game/hunting.js`
+(the hunting cabins), `web/src/audio/animal_audio.js` (their calls). Hooked into the game
+by two lines in `game.js` (`installAnimals`, `installHunting`); everything else is wrapped
+from those modules (see "For other code" below).
+
+| Where | Who lives there (placed by rule, see below) |
+| --- | --- |
+| Cedar Fork: pastures | herds of cows (Holstein, Hereford, black, brown), sheep (white and black faces), horses (bay, chestnut, black, grey, palomino, with socks and blazes) behind the board fences; they graze round the herd's middle, wander, lie down at night and in heavy rain, look up at someone close and run to the far side of the field when frightened |
+| Cedar Fork: farmyards (every barn) | chickens pecking round the yard, pigs or goats in a pen, often a horse or two, a farm dog, a cat |
+| Cedar Fork: fields, forest, hills | deer in groups (out in the fields at dusk and dawn, lying up in the forest by day), rabbits, foxes, coyotes (most at night), wild boar, black bears only in deep forest away from every road (a few in Blackpine Forest), hawks circling high over fields and forest, songbirds and squirrels in the trees, owls and bats at night |
+| Harlow Lake, the river | ducks (mallards, drakes and hens) that paddle and dabble and fly off together at a shot; fish that jump clear now and then |
+| Brightwater | dogs in back gardens (they bark at the fence), cats on garden fences and porches, squirrels, songbirds, pigeons in the parks, an urban fox now and then; about three in ten people walking a suburban street have a dog on a lead (a line from the hand to the collar, slack or taut), fewer in the city |
+| Meridian | pigeons on squares, plazas and in parks, gulls on the beach and the harbour's shore and over the sea near it, rats in the alleys of the old town, the docks and the centre at night, stray cats and dogs in the old town; pelicans gliding in a line low over the sea, dolphins rolling through the surface offshore |
+
+**What they do.** Grazing and wandering; herds that keep together and flocks that take off
+together; fleeing from the player on foot (farther when running, less at night), from a car
+coming fast, from gunfire, crashes and explosions (a deer looks up for a moment first, a
+rabbit zigzags and freezes, a flock of pigeons bursts into the air with a clatter of wings,
+circles and lands again somewhere in its square); foxes and coyotes that stalk a rabbit, a
+chicken or a squirrel (low and slow, then a dash; a catch is carried off out of sight);
+dogs that bark and chase a stranger who runs past (a farm dog up to 40 m from its yard, a
+garden dog along its fence) and wag at someone who stands still; squirrels that run up a
+trunk when anyone comes near; cats that jump off the fence and run; a bear that charges
+someone who comes within a few metres on foot or wounds it, swipes once or twice and makes
+off. Deer and boar cross roads now and then (on purpose: they aim for the far side), and
+traffic brakes and waits for an animal in its lane. Day and night: deer and rabbits at dusk
+and dawn, owls, bats, rats, foxes and coyotes at night, songbirds, pigeons, squirrels and
+chickens by day; cows and sheep lie down at night. Rain: dogs and cats in gardens go in,
+songbirds and squirrels shelter, flocks stay on the ground, herds lie down; where the weather
+can say more (`world.weather.at(x, z)`: snow and hail count as rain, and its `danger`, a
+storm, a gale or a disaster), the small and the tame take shelter in proportion. Whatever
+is not about at the hour leaves when nobody is looking, and comes back the same way.
+
+**Harm.** A car hits an animal it runs into: a big one (a cow, a horse, a deer, a bear)
+costs the car speed and shakes the camera, anything above about 22 km/h (11 for something
+small) kills it, slower knocks it aside. Bullets meet animals (a body of three spheres and
+the head; a head shot counts three times), with blood out of the far side and a small mark
+on the ground only if the Blood setting is on (otherwise a puff of fur; feathers from a
+bird). A dead animal lies on its side, a bird falls; it goes once it has lain ten seconds
+and nobody has seen it for four, and never lies more than a minute. Nothing more than that. Shooting or running down a pet or a
+farm animal is the offence "Harming an animal" (`crimes.report('animal', ...)`: one star,
+$250, through the witnesses as any other crime). Wild animals are not protected.
+
+**Hunting.** A hunting cabin in each forest of Cedar Fork (Blackpine Forest, Millbrook and
+North Hollow), found by rule: a forest lot with a road along it, a few hundred metres from
+the district's ranger station or sawmill; a log cabin with a porch and antlers, and a marker
+(tan) at the road. On the maps: "Hunting cabins", with the cabin's name and "hunting cabin:
+rifle hunts for deer and boar, paid by the head" in the tooltip. E at the marker starts a
+hunt: the Remington 700 in hand, a line in the mission panel, the way to the nearest deer or
+boar on the map. Deer ($350) and boar ($250, a fifth more for a clean head shot) shot in the
+wild are bagged (a notification) and paid for at any cabin (E: sell). In the forests
+shooting is lawful at any time; in the farmland only during a hunt; elsewhere gunfire is the
+crime it always was. A hunt ends at a sale, with E at a cabin, or 3 km away from it.
+
+**Bodies.** Three body plans, each one template mesh of unit primitives whose every vertex
+knows the part it belongs to: a quadruped (torso, neck, head, muzzle with a nose, ears that
+stand, flop, round or lie sideways, two-part legs with hooves or paws, a tail, horns,
+antlers with tines or tusks, a mane, eyes), a bird (body, neck, head, beak, wings of an inner
+and an outer part, a fan tail, legs, a comb) and a fish (a body that bends, tail fin or
+flukes, fins, a beak). The vertex shader reads each species' proportions from a small float
+texture (8 numbers x 4 a species) and builds the shape: so all quadrupeds are one draw
+call, all birds a second, all fish a third, at each of two levels of detail (768 and 294
+triangles for a quadruped, 352 and 144 for a bird, 212 and 112 for a fish). Coats and patterns are per animal:
+two colours and a pattern (patches, a pale belly and throat, spots, stripes, a saddle, dark
+head and legs, socks and a blaze), hooves, noses and horns in their own colours. Gaits are
+procedural: walk (lateral sequence), trot (diagonal pairs), gallop (with the body pitching)
+and a bound for rabbits and squirrels, knees that bend as the foot lifts, the stride worked
+out from the leg's length and the swing so that a foot on the ground moves back exactly as
+fast as the body moves on (the phase is advanced by the distance walked, not by time); a
+neck that lowers to graze, a head that turns towards whoever is near, a wagging tail, lying
+down, sitting (dogs and cats). Birds flap, glide in long spells, bank in turns, fold their
+wings when they land, bob their heads as they walk and peck; ducks dabble tail up; fish and
+dolphins bend as they swim.
+
+**Sound** (made by the page, no files): barks, moos, a whinny, bleats and baas, grunts and
+oinks, clucks, gull calls, birdsong, pigeons' coos and wing claps, quacks, a meow, a coyote's
+howl, a fox's yips, an owl's hoots, a hawk's screech, a bear's growl, a deer's snort,
+squeaks, a squirrel's chitter and splashes: a buzzing source shaped by formant filters with a
+pitch contour, vibrato or tremolo, or filtered noise; each call is a few nodes that stop by
+themselves, quieter with distance and panned.
+
+**Placed by rule.** When a chunk of the land comes into full detail
+(`world.city.listeners`), its animals are worked out from what is there, in three steps on
+three frames: its lots (`world.lotsNear`: land use and kind of district: pasture, field,
+forest and whether a road runs along it, garden, park, paved, golf, scrub; the zone for the
+city's rats and strays), its buildings and trees (every barn is a farmyard; a house's
+garden lies on the side away from the nearest road; a cat sits on the nearest garden fence,
+or on the porch; squirrels, songbirds and owls take the nearest tree), and 36 points of the
+plan's height and distance from the coast (fresh water, the shore, the sea offshore). Each
+candidate herd or flock draws its own random numbers from its lot or building, so the same
+land always holds the same animals. A candidate comes to life when its species is about
+(each has a threshold against the hour and the rain, so at dusk all the deer of a forest
+are out and at noon fewer), a few animals a frame, never in front of the player's eyes; and
+it goes with its chunk. At most 320 animals live at once on Low, 450 on Medium, 600 on High,
+800 on Ultra; a near herd takes the place of the farthest when the count is full.
+
+**Cost.** Animals are simulated in groups at a rate that falls with distance (every frame
+within 70 m, every second frame within 160 m, fourth within 320 m, eighth beyond), drawn
+only within a reach that depends on their size (a cow 260 m, a hawk 420 m, a rat 70 m) and
+inside the view, written into per-instance buffers of which only the used part is sent;
+objects are pooled. The six programs (three, and their shadow versions) are compiled with
+everything else at the start: one instance of each mesh is drawn out of sight on the title
+screen, and again for three frames after the settings change.
+
+Measured (`node web/test/animals.mjs`, lite build, Low, 480 x 270, software rendering on
+the shared build machine; the whole frame's script time includes everything else):
+
+| View (camera on the nearest big group) | Draw calls (of them the animals') | Triangles (the animals') | Animals drawn / alive | Animals' script a frame | Whole script a frame |
+| --- | --- | --- | --- | --- | --- |
+| farm, a herd of cows, Low | 42 (2) | 174k (8.4k) | 19 / 319 | 0.8 ms | 2.9 ms |
+| forest at dusk, deer, Low | 29 (2) | 220k (8.1k) | 21 / 320 | 0.4 ms | 3.9 ms |
+| city square, pigeons, Low | 127 (2) | 482k (2.8k) | 8 / 245 | 0.3 ms | 3.4 ms |
+| beach, gulls, Low | 63 (2) | 350k (5.3k) | 24 / 193 | 0.3 ms | 7.0 ms |
+| suburb, a dog walker, Low | 73 (2, and the leads 1) | 343k (3.4k) | 10 / 280 | 0.6 ms | 16.5 ms |
+| farm, Medium (shadows, 1 km) | 70 (1 to 3, and their shadows) | 342k (14.8k) | 36 / 444 | 0.3 to 2.3 ms | 15 ms |
+| forest at dusk, Medium | 61 (3) | 294k (8.1k) | 21 / 304 | 0.4 ms | 4.4 ms |
+| city square, Medium | 134 (2) | 545k (2.0k) | 6 / 320 | 0.3 ms | 15.6 ms |
+| beach, Medium | 59 (1 to 3) | 398k (4.3k) | 17 / 291 | 0.3 to 1.3 ms | 10.6 ms |
+
+A drive of 1.2 km from the farmland towards the forest at 120 km/h, nothing drawn (900
+frames): the animals' script 0.30 ms in the median frame, 3.8 ms at the 99th percentile,
+6.7 ms at most; 34 chunks planned, 0.36 ms a step on average and 3.2 ms at most (Medium: 0.40
+ms median, 5.0 ms at the 99th percentile). Timed call by call, all of the animals' work comes
+to about 0.36 ms a frame with 300 alive (`step` 0.18, `render` 0.09, the rest under 0.03
+each). Shader programs: 74 at the start of play on Low (3 of them the animals', 6 on Medium
+with their shadow versions), and none of the animals' made during play.
+
+**For other code** (`game.animals`, `game.hunting`):
+
+    animals.list                        every animal: { sp, x, y, z, yaw, state, group, dead, role, owner, ... }
+    animals.spawn(key, x, z, { n, home: { x, z, r }, role, state, yaw })   // animals of SPECIES[key]; returns it (or the list)
+    animals.noise(x, z, r, kind)        something loud: animals within r react (gunfire and crashes call it already)
+    animals.near(x, z, r, fn)           each living animal within r
+    animals.stats                       { alive, drawn, tris, simMs, maxMs, planMs, groups }
+    hunting.cabins, hunting.active, hunting.bag, hunting.legalHere(pos), hunting.bagged(animal, head)
+    ped.dog                             the dog a townsperson is walking (and dog.owner the person)
+
+Wrapped by `installAnimals` (so that the rest of the game needs no change): `weapons.cast`
+and `weapons.impact` (bullets meet animals: `H.kind === 'animal'`), `weapons.noise`
+(gunfire startles them; lawful hunting is not reported), `game.onCrash` and
+`crimes.loud` (crashes and explosions startle them), `traffic.probe` (an animal in the lane
+is something to stop for), `peds.remove` (a walked dog knows its person has gone),
+`game.applySettings` (the count follows the quality); `CRIME.animal` is added to the table
+of `crime/law.js`. `installHunting` wraps `ui.mission` so that the activities' clearing of
+the mission panel does not blank a running hunt, and adds the map category `hunting`.
+
+**Not done, or not verified.** Frame rates on real graphics hardware (none on the build
+machine); animals do not swim across water (land animals turn back at its edge), climb
+walls or enter buildings; birds do not perch on roofs or wires; fish are drawn under the
+water's surface, where the water shader hides most of them, so a jump is what is seen;
+nothing is saved (herds come back as they were; the bag of an unfinished hunt is lost on a
+reload); a hit animal does not dent the car. The single slowest frames of the animals' code
+measured here (tens of milliseconds) fell in trivial functions (drawing the leads, one
+pigeon's step) and are pauses of the shared machine, not work; the numbers to compare are
+the medians and the 99th percentiles.
+
 ## The four characters
 
 | | Home (by rule) | Car | Money | Carries | Driving, shooting, stealth, strength |
@@ -787,6 +1579,159 @@ they are away.
 
 Saved with the game (`roster` and `crimes` in the save); a save from before loads with
 Mara as she was and the other three at home with what they start with.
+
+## Missions, heists and the story
+
+Code: `web/src/game/missions/` (`missions.js` runs them and says at its head what the
+other files do: `steps.js` the kinds of objective, `data.js` the missions and heists,
+`campaign.js` the story, `where.js` places by rule, `actors.js` what a mission puts in the
+world, `cast.js` its people, `screens.js` its screens). Test: `node web/test/missions.mjs`.
+
+**Playing.** Pink stars on the maps are missions, pink-white ones heist set-ups, gold
+ones heists (hover for the name, who gives it and who can take it). Stand in the marker
+(on foot or in a car) and press E. A mission shows its name, the objective and any timer
+under the compass, sets a gold route (`game.nav`, objective) to each objective, and opens
+with a short scene: black bars, the camera circling the speakers, subtitles with names,
+the one giving the job talking with face and hands (E or Space skips a line). Some jobs
+are for one of the four only ("Only Dez takes this job: hold Z to switch"); during a
+mission switching is off except where a step asks for it (the one switched to is waiting
+where the job needs them). It fails when the player goes down, is arrested, gets more
+stars than a quiet job allows, or a step fails (they got away, too late, the cargo is
+ruined); the end screen offers **Retry** from the last checkpoint or Quit. A pass shows
+the time, best time, people taken down, damage taken, most stars, pay and reputation; a
+replay pays a third. **O** (or Pause, Missions) opens the mission list: the act of the
+story, every mission by county with its state and best time, Route to its start, Replay
+for one that is done, and the heists' boards.
+
+**Kinds of objective** (`steps.js`): scene, goto, enter (into a building, or up to its
+roof), pickup (a case, a parcel, floating cargo from a boat, a person), follow (keep a car
+in sight, not too close), chase (ram or shoot a fleeing car until it stops, or box it in),
+escape (get far enough, with cars after you if asked), defend (waves of armed people for a
+time), kill (armed people at a place; `fromCar` for a drive-by), steal (a given parked car,
+or any car of an order by tier, era and security level: the era-based theft of
+`crime/cartheft.js` does the stealing), photo (the target in the middle of the view,
+near enough but not too near, E), plant (hold E: a charge, a tracker, gas in a vent), hack
+(match a row of arrows, WASD, arrow keys or the gamepad's d-pad and stick, before the
+trace), crack (the building's own safe from `game.interiors.safesNear`, else one of the
+mission's; hold E, the money is added to the take), deliver (a car, a boat, on foot; clean
+of police, unscratched, in time), lose (the police), survive, wait, switch (to one of the
+four), race (gates along the roads against the clock, with rival cars), choice (the story
+remembers it). Fail conditions per mission: `fails: ['dead', 'arrested', 'stars:N']`.
+Actions on a step's start or end: wanted level, alarm, power cut (`game.disasters.outage`),
+a disaster (`game.disasters.trigger`), road blocks and the helicopter
+(`crimes.response`), the hour, money, loot.
+
+**The story: "Last Light over Port Meridian"** (`campaign.js`). Odile Fairweather, who
+plans jobs from a laundrette in the Old Quarter, brings the four together; the jobs lead
+to Councillor Gideon Marsh, who sells the county's land and police; Hester Quill, a
+reporter, wants him exposed, Odile wants him paying her. Recurring people: Odile (fixer,
+then betrayer), Hester (from buying photographs to breaking the story), Marsh (seen,
+followed, photographed, finally ruined or paying), Abel Strand (his courier), Bram (chop
+shop), Ines (dock steward), Pell (guns at the quarry), Ro (boats), Cass (farm), Noor
+(nurse), Sunny and the Gulls (racers), the Tidewater crew (a gang). Four acts open in
+order; the story missions of an act open one after another, its side jobs all at once
+and stay open:
+
+| Act | Story | Side jobs |
+| --- | --- | --- |
+| 1 Strangers | Four Strangers (prologue), Fare Game, Crane Shift, Long Shot, Lock, Stock and Ledger | Chop Order: Classics, Boardwalk Drop, Hot Property, Night Class, Return Fire |
+| 2 Paper Trail | Greens Fees, Rooftop Exit, Hard Shoulder, Grain of Truth (choice: the files to Hester or to Odile) | Gulls' Run, Garden Party, The Lighthouse Parcel, Stormchaser, Mall Rats, Harvest Moon, Quarry Rules, Sawdust, Blackpine Pursuit, Route 27 Express, Chop Order: Push to Start |
+| 3 The Big Score | The Covered Bridge; the four heists | |
+| 4 Last Light | Last Light (after two heists; choice: go back for Tomas, or take the money and run) | |
+
+Choices that matter: who gets the files (`trust`), the Glasshouse heist's approach
+(`approach`, its outro scene), and the finale (`tomas`). Endings: **Clean Break** (Hester
+trusted, Tomas saved: Marsh exposed), **Kingpins** (Odile trusted, Tomas saved: the crew
+takes over her network), **Last Light** (Tomas left at the port: he can no longer be
+switched to). Short scenes after missions (`OUTROS`) change with the choices.
+
+**The 25 missions** (plus the prologue and the finale):
+
+| Mission | County | Who | What it is |
+| --- | --- | --- | --- |
+| Fare Game | Meridian | Mara | chase: stop the coupe that wrecked her taxi |
+| Crane Shift | Meridian | Dez | steal a tractor unit at the docks, deliver it to the Rustbelt |
+| Long Shot | Meridian | Lena | stakeout: photograph a meeting, follow the car unseen, photograph the warehouse |
+| Lock, Stock and Ledger | Meridian | Tomas | into an office building, crack the safe, out without three stars |
+| Chop Order: Classics | Meridian | any | car-theft order: a Classic-tier car (era theft) to the chop shop, clean |
+| Chop Order: Push to Start | Meridian | any | a keyless Luxury or Supercar (security 3+); pays a signal cloner |
+| Boardwalk Drop | Meridian | Mara | boat drop: a boat from the pier, cargo from the water, to the quay |
+| Rooftop Exit | Meridian | Tomas, then Lena | into a building, up to the roof, switch to Lena to clear the street, back, lose the police |
+| Hard Shoulder | Meridian | Dez, then Lena | hit on an armoured car with shooters: ram it, switch to clear the guards, take the crates |
+| Return Fire | Meridian | Dez | drive-by retaliation on a gang corner in Northgate |
+| Night Class | Meridian | Lena | defend a street in College Park for 70 s, three waves |
+| Hot Property | Meridian | Mara | timed delivery across Foundry Row without damage |
+| Gulls' Run | Brightwater | Mara | a street race for a crew at night, gates and rival cars; unlocks the best driver |
+| Garden Party | Brightwater | Tomas | into a house during a party, the jewellery box, away unseen |
+| Greens Fees | Brightwater | Lena | photograph a bribe on the golf course, escape the security cars |
+| The Lighthouse Parcel | Brightwater | Mara | chase a courier, take the parcel back |
+| Stormchaser | Brightwater | any | rescue during a flood (weather piece's disaster), to the medical center in time |
+| Mall Rats | Brightwater | Dez | plant a tracker, follow the van, deal with the sellers |
+| Harvest Moon | Cedar Fork | Dez | farm-county job: steal a tractor, drive it to a buyer's barn |
+| Grain of Truth | Cedar Fork | Tomas | hack the grain elevator office, survive the attack, deliver the copies; the trust choice |
+| Quarry Rules | Cedar Fork | Lena | clear five gunmen out of the quarry, take the charges, escape |
+| Sawdust | Cedar Fork | Mara | collect money at the sawmill, shake off two cars |
+| The Covered Bridge | Cedar Fork | Lena, then Tomas | stakeout at the bridge, photograph, switch, plant a tracker |
+| Blackpine Pursuit | Cedar Fork | Dez | chase a poacher's pickup through the forest |
+| Route 27 Express | Cedar Fork to Meridian | any | fragile cargo against the clock from the country to Ironworks |
+
+**Heists** (`HEISTS` in `data.js`; Odile's, Pell's or Ines's board at their gold marker):
+
+| Heist | County | Target | Set-ups |
+| --- | --- | --- | --- |
+| The Glasshouse Vault | Meridian | the strongroom of a bank (`crimes.places.banks`, found as the towers stream in) | security van (both), keycard (quiet: follow and lift), shaped charges (loud: from the quarry) |
+| Saltwater Sparkle | Meridian | the jewellers on the Boardwalk (a shop of `crimes.places`) | gas canisters (quiet), a supercar (both) |
+| The Route 40 Haul | Cedar Fork | an armoured van on the highway | dump truck (both), stinger and thermite (both) |
+| The Counting House | Meridian | the container port's counting room | overalls (quiet), the boat (both) |
+
+The board: approach (quiet: the hack loops the cameras and cuts the power round the
+target, gas, a stolen pass; loud: a charge on the vault door, the alarm, four or five
+stars, road blocks and the helicopter), who of the four plays each part (the job switches
+between them), and hired hands with skill and cut (drivers Wren, Moss, Kit; hackers Juno,
+Felix, Pip; gunmen Rook, Sasha, Lenny). The hacker's skill shortens hacks and safes, the
+stealth of the one inside shortens a safe. A quiet job that reaches two stars goes loud
+and loses a seventh of the take. Payout: the approach's take plus what was in the safes,
+less each surviving hand's cut; a hand may be lost on the way out (more likely when loud,
+the poorer their skill and the more damage was taken) and their bag with them (-15 %);
+the rest is split between the characters who took part (the others' money goes to their
+own purse in `roster.js`).
+
+**Places by rule** (`where.js`): a district by its kind and county (`DISTRICTS[].kind`),
+lots round it by zone, land use or named place (`world.lotsNear`), the kerb or lane of
+the nearest road; a crime place (bank, shop, chop shop, fence) when its building has
+streamed in, with a stand-in until then; the map's spots (hospitals, boats), landmarks,
+open water near a shore; a point a distance from another point of the same mission.
+Start markers are resolved once and kept in the save as coordinates.
+
+**For other code** (`game.missions`; the phone and properties plug in here):
+
+    M.start(id, { replay, force })   M.abort()   M.retry()   M.current   M.list()   M.info(id)
+    M.available()                    // ids that could be started now (open and not done)
+    M.offer(id, from)                // a contact offers it: a notification, "from X" in the list; emits 'offer'
+    M.on('done' | 'failed' | 'started' | 'offer' | 'choice' | 'ending', fn)    M.off(name, fn)
+    M.state                          // { done: { id: { n, best } }, rep, flags, heists, offered, ending, lost }
+    M.board(id)                      // a heist's planning board        M.auto()   // tests: do the step
+    mission.requires = { property: 'nightclub' }   // locked until game.properties.owns('nightclub')
+    mission.reward = { money, rep, tool, property: 'id' }   // game.properties.give(id, 'mission'), else kept in state.propertyRewards
+
+Saved as `progress.missions` with the rest of `progress` (no change to the save format).
+Hooks elsewhere: `game.js` installs it and leaves cars with `v.mission` to it; `input.js`
+O is `missions`; `roster.js` lets a character placed by a mission wait (`away.hold`).
+
+**To add a mission**: add an entry to `MISSIONS` in `data.js` (id, name, county, who,
+kind, giver from `cast.js`, `at` rule, blurb, reward, steps) and put its id in an act of
+`ACTS` in `campaign.js` (story or side). It appears on the maps and in the list, and
+`node web/test/missions.mjs starts` checks it starts and routes. A heist is an entry of
+`HEISTS` with `target`, `base`, `roles`, `crew`, `setups` and steps (`only: 'quiet'` /
+`'loud'`, `role: 'inside'` in a switch step).
+
+**Not done or not verified.** Hostiles are the pavement people held in place, firing with
+an officer's pistol flash and sound (no new figures or animations); mission cars are driven
+by a simple route follower; a crack inside a building whose safes are not furnished yet
+uses the mission's own safe. Routes into Brightwater and Cedar Fork were very long when
+measured (tens of km by road from Downtown): the nav's county road costs were being fixed
+in another piece. The playthroughs are by script (`missions.auto()` moves the player and
+presses E), not by hand.
 
 ## Buildings: inside, the shops, destruction
 
@@ -929,6 +1874,7 @@ node web/test/uishots.mjs 1920 1080         # pictures of every screen and of th
 node web/test/uiperf.mjs                    # script time of the HUD per frame and of gunfire per shot
 node web/test/shots.mjs --prefix after      # fixed cameras in every district, by day, at night, in rain
 node web/test/counties.mjs --quality low    # the three counties: load time, heap, draw calls per view; --drive tour, --dd 300,1000,6000
+node web/test/animals.mjs                   # the animals on the lite build: where they are, how they behave, what they cost; --shots 1 for pictures
 xvfb-run -a node web/test/smoke.mjs firefox # Firefox (needs a display for WebGL), shots/firefox/
 ```
 
@@ -1144,9 +2090,13 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | `web/test/reload.mjs` | saved progress across several reloads (see "Saved progress and reloads") |
 | `web/test/device.test.mjs` | 110 renderer strings and the tier rules (run by the smoke test too) |
 | `web/test/audio.mjs`, `web/test/lib/audiotools.mjs` | the sound measurements: WAV writer, levels, spectra, pitch |
-| `web/test/audio/` | the rendered scenes as WAV, `report.md` and `report.json` |
+| `web/test/audio/` | the rendered scenes as WAV, `report.md` and `report.json`; `drive.json` from the busy drive |
+| `web/test/audio_drive.mjs` | the sound's node budget over a busy drive in the real game (`[seconds=300] [quality=high]`; see Sound) |
 | `web/test/studio.mjs` | pictures from the studio: every vehicle in line-ups, close-ups, lamps at night, a damaged car, people and their poses, bikes; with the people pack also `roster` (all hundred people), `faces` (eight close-ups and the expressions), `hair` (styles swinging as the head turns and in wind), `skin` (dry and sweating), `gait` (walk, run and turn from the side), `ground` (feet on steps and a kerb) |
 | `web/test/anim.mjs` | frame sequences in the game: getting out, getting in, stealing a car, on foot, traffic by day and night |
+| `web/test/glass.mjs` | glass that cracks and breaks: a car's side window (a star, then cubes on the seat and the road, a hole a bullet flies through), the windscreen (crazed, then sagging), a repair, a shop front (two bullets, a blow), a bus shelter; `shots` takes a picture |
+| `web/test/moves.mjs` | deaths by cause, the player's reload for each class of gun (both hands checked against the gun's parts), holstering and drawing, people taking cover from a shot, the player killed; with the full build and `shots`, picture sequences `web/test/shots/move_*.png` |
+| `web/test/straight.test.mjs` | (node, no browser: `node --import ./web/test/lib/three-node.mjs web/test/straight.test.mjs`) six models driven 200 m straight as soft bodies and on the rigid model: roll under 0.5 deg and under 0.3 m to the side; pulling away on a 0.07 deg crossfall, the driven wheels together |
 | `web/test/perf.mjs` | triangles, draw calls and frame time in a busy street |
 
 ## Adding a gun
@@ -1590,6 +2540,68 @@ material is recompiled and no light is added to the scene.
 confined to the outer part of the picture and clears in a second; under 30 health a
 faint edge stays and beats, and the health bar turns red and beats too.
 
+## Glass (`web/src/game/glass.js`)
+
+A bullet leaves a crack star where it went in; more hits, a crash or a blow break the
+pane. What happens then depends on the glass:
+
+| Glass | Where | When it breaks |
+| --- | --- | --- |
+| Tempered | car side windows, quarter lights, rear window, roof glass; bus shelters | the second bullet (or a blow, a crash, the car theft's "smash the window"): the whole pane goes into small cubes (8 to 17 mm), about 260 a square metre up to 140 a pane. A blow or a shot from outside sends three in four onto the seat (they stay in the car's frame and lie there), a crash three in ten; the rest scatter on the road with the car's speed. Eight to fifteen stay in the frame along its bottom edge and corners |
+| Laminated | car windscreens | it does not fall out: every bullet adds a star, three craze the whole screen, six (or a hard crash) make it sag into the car by 5 to 7 cm in the middle, held by its plastic layer; only `crackPane(car, 'ws', 3)` tears it out |
+| Plate | shop fronts, building windows, curtain walls | the second bullet, a blow, a car driven into it: 9 shards a square metre (up to 46) from 8 to 50 cm, thrown with the push, tumbling, bouncing once or twice and lying flat on the pavement; 6 to 14 jagged pieces stay in the frame pointing into the opening; a dark hole where the pane was |
+
+Each break is heard (`audio.shatter(kind, size, near)`, synthesized in
+`audio/oneshots.js`): a sharp crack, then for tempered glass a hiss of pouring cubes and
+a patter of tiny tinkles over 0.7 s, for plate glass a heavier crash and fewer, lower,
+longer rings of shards landing over a second, for laminated glass a dull crunch and a
+crackle; a bullet into glass that holds is a hard tick (`audio.glassCrack`).
+
+A pane that has gone is a hole: a bullet that meets a car where a window has broken out
+flies on through the car (`weapons.cast` looks a little way in along the bullet for the
+opening), a whole window stops it. A bus shelter whose glass has gone is drawn again
+without its back panel (its instance in the street furniture is hidden).
+
+    glass.registerPane({ id, x, y, z, nx, nz, w, h, kind, owner, onBreak, bare })   // a building's pane: centre,
+                                     // outward normal across the ground, width and height (m), 'plate' |
+                                     // 'tempered' | 'laminated'; the same id gives the same pane; bare: no hole
+                                     // or frame pieces when it breaks (the owner draws the opening)
+    glass.paneAt(x, y, z, nx, nz)    // the window of a building's wall at a point (the facade's bays decide,
+                                     // as for the bullets' surfaces; shop fronts in panes of about 2.4 m
+                                     // from 0.7 to 3.1 m up), registered on first use; null where no glass
+    glass.shelterPane(collider, x, y, z)   // a bus shelter's back panel, or null
+    glass.hit(pane, point, dir, power)     // a bullet: a star; the pane goes on the second (power > 1: at once)
+    glass.shatter(pane, point, impulse)    // it breaks; impulse (THREE.Vector3, m/s) sends the pieces;
+                                           // calls pane.onBreak(pane) and glass.onBreak(pane)
+    glass.isBroken(pane), glass.panes      // (a Map by id; pane.state 0 whole, 1 starred, 2 broken)
+    glass.carPane(car, name), glass.carOpen(car, name), glass.carBullet(car, localPoint, localDir)
+    glass.inwardNext = true                // before crackPane(): the blow came from outside
+
+**With the buildings piece** (`game.destruction`, destruction.js): a building's windows and shop
+fronts are destruction.js's panes (its per-building glass bits decide what is broken and how the
+opening is drawn), so where it runs glass.js does not register facade panes of its own for
+bullets, blows or crashes: a player's bullet, the car theft's or a bat's blow (`smashWindow`, as
+`damageAt(..., 'impact', { glassOnly: true })`) and a car into a front go to destruction.js, and
+every pane it breaks (`destruction.fx.glass`, also for fire and walls coming down) falls as
+glass.js's plate shards with its sound, without glass.js's hole or frame pieces (`bare`
+panes). Car windows and bus shelters stay glass.js's own. Without destruction.js, the facade
+panes below are used.
+
+For the interiors: a broken shop front is `glass.paneAt(...)` with `state === 2`, or set
+`glass.onBreak = (pane) => ...` to hear of every pane that goes (`pane.owner` is the
+building box). Car windows are still `car.paneState` and `crackPane(car, name, level)`
+(carparts.js); glass.js hooks `car.fx.onGlass` for the pieces and the sound, and
+`weapons.vehicleHit`, `weapons.cast`, `weapons.surf.impact`, `crimes.tools.smashWindow`
+and `game.onCrash` for the bullets, blows and crashes. A repair gives the car a new
+`paneState`; its stars and the cubes on its seat go with it.
+
+Everything is made when the game starts: two instanced meshes of pieces (360 shards and
+1,100 cubes, one draw call each, drawn only while something of them is alive), 96 stars,
+64 holes, 24 stand-in shelters and one canvas texture for the star; pieces move only
+while they fly (lying ones are written once), the oldest is reused when a pool is full.
+No material, shader or geometry is made in play (`glass.mjs` checks that the renderer
+compiled no program while all of the above happened).
+
 ## Soft-body vehicle physics (optional, off by default)
 
 `web/src/physics/` holds a node-and-beam soft-body solver and vehicles built on it, in
@@ -1835,6 +2847,50 @@ about that. Each point has a check of the same name in `test/softbody_seam.mjs`.
   and `setCage()` is only called when there is damage to show, at most 30 times a
   second. What is left in the promotion's frame is the ground patch (576 heights) and
   one message of about 5 kB.
+
+- **Straight driving** (`straight`, and `test/straight.test.mjs` without a browser). "Whenever
+  I drive, the car leans to one side." A car driven straight on a flat road for 200 m must keep
+  its roll under 0.5 deg and end less than 0.3 m to the side of its line; pulling away on a road
+  that falls 0.07 deg across (the town's lanes fall up to about that much), it may drift a
+  little down the fall, the same either way, with its driven wheels turning together.
+  **The cause**: the traction control let the driven wheels slip to 0.16 before it eased the
+  throttle, past the peak of the tyres' grip at 0.10, and past the peak the wheel that slips
+  more grips less. At full throttle from a standstill both driven wheels ran there for a
+  second or two; the open differential gives both the same torque, so the slightest difference
+  between them (a 0.1 % difference in load from a 0.07 deg crossfall, the unevenness of the
+  ground) made one push harder than the other, and the car turned a little while pulling away
+  and held that line. Light, powerful cars with an open differential were worst (the hatch: 4.85
+  rad/s between its front wheels, 0.7 to 1.4 m to the side over 200 m in the game); the sports
+  cars, with a limited-slip differential, hardly moved. **The fix** (`softbody_vehicle.js`):
+  traction control eases the throttle at the peak (slip 0.10), where a wheel that slips more
+  also grips more and the two even out by themselves; and for an open differential it takes
+  torque from a driven wheel that slips past 40 % of the peak by more than the other and gives
+  it to the other, as braking that wheel would. Acceleration and braking stay within the
+  checks of `softbody.test.mjs`. Measured (to the side over 200 m; + is up the fall):
+
+  | Model | Flat road, before / after | 0.07 deg crossfall from rest, before / after | Driven wheels apart, before / after |
+  | --- | --- | --- | --- |
+  | muscle (the starting car; limited-slip) | 0.000 / 0.000 m | -0.10 / -0.24 m | 0.01 / 0.01 rad/s |
+  | hatch | 0.000 / 0.000 m | +1.09 m from a standing start (-0.29 after a moment on the handbrake) / -0.18 m | 4.85 / 0.18 rad/s |
+  | pickup | 0.000 / 0.000 m | +0.82 (+0.41) / -0.19 m | 2.94 / 0.31 rad/s |
+  | SUV | 0.000 / 0.000 m | -0.27 / -0.27 m | 0.01 / 0.01 rad/s |
+  | van | 0.000 / 0.000 m | -0.25 / -0.25 m | 0.10 / 0.59 rad/s |
+  | saloon | 0.000 / 0.000 m | -0.33 / -0.32 m | 0.01 / 0.45 rad/s |
+
+  (A road that falls 0.01 deg across: the hatch ended 0.19 m up the fall before and 0.01 m down
+  it after.) In the game (`straight`, through the hook and its worker, on a real road that falls about
+  0.07 deg across) the hatch ended 0.68 to 1.43 m to the side in five runs before (once it
+  went into the kerb), the others 0.02 to 0.05 m; after, the hatch 0.05 m, the muscle 0.004,
+  the pickup 0.06, the SUV 0.05 and the van 0.04 m; roll stayed at 0.02 deg on average and
+  0.13 at most for all of them, before and after. The rest was looked at and is symmetric: the solver's builder and
+  the cheap rigid model drive dead straight on a flat road for all 143 models (0.000 deg,
+  0.000 m, equal loads on each axle); every model's wheels are in mirror pairs; the body, its
+  glass and its four levels of detail are symmetric about the middle (the full body has 1,300
+  more vertices on the left: the steering wheel); the wheels' camber and toe are mirrored; the
+  camera does not roll; the cage is not bent by driving. Things that make a car lean and pull
+  and are meant to: a burst tyre (a single 12 cm kerb edge struck at 43 km/h bursts the light
+  hatch's front tyre), suspension arms bent by a crash or a kerb, dents from an earlier crash;
+  a garage repair puts them right.
 
 ### Numbers (`node web/test/softbody.test.mjs`, all checks pass)
 
@@ -2210,8 +3266,9 @@ by the names `door_fl door_fr door_rl door_rr bonnet boot bumper_f bumper_r`, `i
 ### Paint
 
 `carmaterial.js` gathers the paint's inputs in the fragment shader under plain names
-before three.js lights them, so that a shared lighting chunk (`web/src/render/`, another
-piece of work) can take them over: `carBaseColor`, `carBaseRoughness`, `carMetalness`,
+and the shared lighting chunk (`web/src/render/pbr.glsl.js`, see The renderer) lights
+them: `carClearcoat` and `carClearcoatRoughness` become its coat layer, `carFlake` its flake
+layer (on the "physical" material; the lightest one has one layer). The inputs: `carBaseColor`, `carBaseRoughness`, `carMetalness`,
 `carFlake`, `carClearcoat`, `carClearcoatRoughness`, `carDamage` (0..1, scratched to the
 primer or the bare metal), `carDirt`, `carWetness`. Finishes (`FINISHES`): gloss,
 metallic (flake), pearl (the colour drifts as the surface turns away), matte (no lacquer),
@@ -2433,10 +3490,76 @@ directly, repeated, on a loaded machine). The people's shape and bone textures t
 about 58 MB of video memory for the 115 shapes (100 people and the wardrobe), built at
 load in about a second here.
 
+**Dying** (`web/src/game/deaths.js`). Someone killed plays a death by what killed them,
+readable from the third-person camera, and close to the camera (with the people pack)
+the active ragdoll takes the body over in the pose the clip has reached, thrown the way
+it was falling, and settles on whatever is under it; far away, or in the lite build, the
+clip itself ends lying down.
+
+| Cause | The death | Ragdoll from |
+| --- | --- | --- |
+| head | the head snaps back, the knees go at once: dropped where they stood | 0.22 s, limp |
+| chest | a jolt back, a hand pressed to the chest, two steps back, the knees give, over backwards | 0.75 s |
+| legs | the leg folds, down onto a knee with the hands out, then forwards onto the face | 0.95 s |
+| car | the legs swept away, thrown back and turned with the car's speed, arms everywhere | 0.06 s |
+| explosion | lifted, spread out, turned over and thrown away from the blast | 0.1 s |
+| fall | the legs fold under the landing and the body goes over | 0.12 s |
+| fire, melee | arms up to the face, a stagger, then down; turned by the blow and down sideways | 1.9 s, 0.4 s |
+
+The cause comes from the hit: the height the bullet struck the body at
+(`weapons.personHit`: under 47 % of the height is the legs, the head shot is the head),
+`crimes.hurtPed`'s `how` (car, explosion, fire, melee, knife), and kept on the person as
+`p.death = { cause, dx, dz, speed }` for townsfolk and officers alike; the player falls by
+what hurt him last. Blood follows the Blood setting as before; nothing comes off.
+
+**Reloads by gun** (`web/src/game/reloads.js`). The player's reload brings the gun in to
+the chest and cants it to the left hand, and both hands are placed by IK on the gun's own
+parts, which the gun builder now reports (`spec.reload`: the magazine's base and well,
+the charging handle or bolt, the loading port, the feed cover, a pistol's slide, a
+revolver's cylinder); what the left hand carries (a magazine, a shell, a speedloader, a
+stripper clip, a belt box) travels in it. Each is laid over the gun's own reload time:
+
+| Kind | Guns | What the hands do |
+| --- | --- | --- |
+| pistol | pistols | the magazine dropped, the left hand to the belt and back with one, into the grip, a slap, the slide racked over the top |
+| revolver | revolvers | the cylinder swung out, the muzzle up to dump the cases, a speedloader from the belt, in, shut |
+| rifle | rifles, carbines, sub-machine guns, battle rifles | the old magazine out and dropped, a new one from the pouch, rocked into the well, the charging handle pulled |
+| shotgun | pump and semi shotguns | shell by shell into the loading port under the gun (weapons.js loads one shell per reload, so the hand goes once per shell) |
+| bolt | bolt-action rifles | the right hand off the grip to the bolt: up, back; rounds pressed in from a clip; forward, down |
+| belt | machine guns | the feed cover up, the old box off, a new one on, the belt laid in, the cover slapped shut, the handle pulled |
+
+Officers on foot reload their pistols every six to nine shots (and stop firing while they
+do), with the canned clip (`reload_pistol`). **Drawing and holstering**: a new gun is
+drawn from the right hip (a long gun off the back) over 0.3 s, and a change of gun first
+takes the old one back to its holster in the right hand (0.3 s more before the new one
+can fire). **Recoil** by class: the gun kicks up and back in the hands by its class (a
+revolver flips 0.5 rad, a shotgun shoves 8 cm back, a machine gun hardly moves) and the
+arms follow it by IK; the shoulders and head take a share of it.
+
+**Moving.** Under 40 health the player limps (more the worse it is); a fall faster than
+7.5 m/s flails, and landing faster than 9.5 m/s takes the knees and a hand down before
+getting up; water between knee and chest is waded with high steps and the arms up (and
+slower); walking into a low wall (0.45 to 1.15 m, thin enough, ground on the far side)
+climbs over it, a hand on the top and the legs swung across.
+
+**Gunfire.** People within reach of a shot flinch; those near duck with their hands over
+their heads and then run bent double for a few seconds, or (one in four) crouch where they
+are with their arms over their heads until it has been quiet for five to seventeen seconds,
+and then run.
+
+New clips: `CLIPS` death, crouch, crouchRun, fallFlail, landHard, wade, vault;
+`UPPER_CLIPS` duck, reloadHold, reload_pistol, reload_revolver, reload_rifle,
+reload_shotgun, reload_bolt, reload_mg, draw, holster (the canned reloads take their
+length from `fig.actLen`). Every older clip is as it was. Pictures:
+`web/test/shots/move_death_*`, `move_reload_*`, `move_switch_*`, `move_cover_*`,
+`move_player_down_*` (`node web/test/moves.mjs shots` with the full build).
+
 **Not done, or short of the bar.** No cloth simulation; long loose hair (style `long`)
 sometimes lets strands lie in front of the neck; the moustache of a man in a cap can be
-lost under the stubble; no swimming or climbing over things beyond the existing clips;
-the active ragdoll is for knock-downs only (not for gunshots, which play clips).
+lost under the stubble; no swimming strokes beyond the crawl; no crouch control for the
+player (crouching is for townsfolk taking cover); the magazine in a reload is a plain
+box beside the one modelled into the gun (the gun's own magazine is part of its mesh and
+stays in it); NPCs other than officers do not carry guns, so only officers reload.
 
 ## Animation hooks for other systems
 
@@ -2450,7 +3573,10 @@ the active ragdoll is for knock-downs only (not for gunshots, which play clips).
 Upper-body actions (`UPPER_CLIPS` in `poses.js`): talk, listen, phone, text, wave, panic,
 angry, shrug, reach, push, drag, aim, fire, reload, hold, swing, stab, throw, pour,
 spray, give, handsup, jab, pick. Whole-body clips (`CLIPS`): stand, gait, air, land,
-down, getUp, sit, drive, ride, cower, swim. Face clips (`FACE_CLIPS`): neutral, smile,
+down, getUp, sit, drive, ride, cower, swim. Added by deaths.js and reloads.js: whole-body death (arg { cause,
+side }), crouch, crouchRun, fallFlail, landHard, wade, vault; upper-body duck, reloadHold,
+reload_pistol, reload_revolver, reload_rifle, reload_shotgun, reload_bolt, reload_mg, draw,
+holster. `game.deaths.shotsFired(x, z, loudness)` sends the townsfolk near a point to cover. Face clips (`FACE_CLIPS`): neutral, smile,
 anger, fear, pain, talk. One-shots (fire, reload, shrug, push, swing, stab, throw, give,
 jab) return to what they interrupted.
 

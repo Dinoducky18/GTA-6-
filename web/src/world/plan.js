@@ -30,14 +30,15 @@ export const D = {
     BRIGHTWATER: 11, MAPLE_GLEN: 12, FAIRVIEW: 13, WILLOW_CREEK: 14, GREENS: 15, NORTHSHORE: 16,
     CEDAR_FORK: 17, AMBER_FIELDS: 18, HARLOW: 19, BLACKPINE: 20, STONECUT: 21, MILLBROOK: 22,
     UPTOWN: 23, COLLEGE_PARK: 24, IRONWORKS: 25, OAKMONT: 26, ELMWOOD: 27, GOLDEN_PLAINS: 28, NORTH_HOLLOW: 29,
+    CORAL_BEACH: 30, PALM_ISLES: 31, BAYFRONT: 32, SEAPORT: 33, INTERNATIONAL: 34, FOUNDERS_PARK: 35,
     SEA: 255,
 };
 
 export const COUNTY = { URBAN: 0, SUBURBAN: 1, RURAL: 2 };
 export const COUNTIES = [
     { id: 0, name: 'Meridian County', kind: 'urban', color: '#4f6fb0', traffic: 1.0, people: 1.0 },
-    { id: 1, name: 'Brightwater County', kind: 'suburban', color: '#7fae6a', traffic: 0.55, people: 0.4 },
-    { id: 2, name: 'Cedar Fork County', kind: 'rural', color: '#b9a25e', traffic: 0.22, people: 0.12 },
+    { id: 1, name: 'Brightwater County', kind: 'suburban', color: '#7fae6a', traffic: 0.65, people: 0.5 },
+    { id: 2, name: 'Cedar Fork County', kind: 'rural', color: '#b9a25e', traffic: 0.3, people: 0.18 },
 ];
 
 // kind says how a district is laid out and built (lots.js); the first eight are the city
@@ -73,7 +74,20 @@ export const DISTRICTS = [
     { id: 27, name: 'Elmwood', seed: [-1400, -8800], w: 1.0, color: '#8cb474', landmark: 'the old mill', county: 1, kind: 'suburb', dens: 0.6 },
     { id: 28, name: 'Golden Plains', seed: [3500, -6300], w: 1.1, color: '#d0b866', landmark: 'the water tower', county: 2, kind: 'farm' },
     { id: 29, name: 'North Hollow', seed: [1800, -9000], w: 1.0, color: '#5f8a50', landmark: 'the covered bridge', county: 2, kind: 'woods' },
+    // the rest of Meridian County, round the old island (never on it: see districtRaw): a
+    // coastal city of beachfront hotels, canals, glass towers, a container port, an
+    // airport and a stadium (world/districts/meridian.js)
+    { id: 30, name: 'Coral Beach', seed: [-2650, -250], w: 0.85, color: '#f2b8c6', landmark: 'the Art Deco hotels', county: 0, kind: 'deco' },
+    { id: 31, name: 'Palm Isles', seed: [-3750, -650], w: 0.8, color: '#6fd0c8', landmark: 'the marina', county: 0, kind: 'marina' },
+    { id: 32, name: 'Bayfront', seed: [-2700, -1250], w: 0.9, color: '#4a7fc0', landmark: 'the glass towers', county: 0, kind: 'towers' },
+    { id: 33, name: 'Seaport', seed: [2550, -250], w: 0.9, color: '#7c8a96', landmark: 'the container cranes', county: 0, kind: 'port' },
+    { id: 34, name: 'Meridian International', seed: [2450, -1050], w: 1.0, color: '#d4c6a0', landmark: 'the terminal', county: 0, kind: 'airport' },
+    { id: 35, name: 'Founders Park', seed: [-150, -1750], w: 0.85, color: '#78b46e', landmark: 'the stadium', county: 0, kind: 'civic' },
 ];
+// The districts the old island is made of (its own districts and the city's first ring);
+// the newer ones never take a piece of the island (districtRaw).
+const ISLAND_DISTRICTS = 30;
+
 
 export const WORLD = { x0: -6800, z0: -10480, x1: 6800, z1: 1600, cell: 4 };
 export const HM_NX = Math.round((WORLD.x1 - WORLD.x0) / WORLD.cell) + 1;
@@ -82,6 +96,15 @@ export const HM_NZ = Math.round((WORLD.z1 - WORLD.z0) / WORLD.cell) + 1;
 // The lattice. (104, 200) is the lattice point that was (0, 0) when the city was the whole
 // map; both are multiples of 8, so every line of the city keeps its class.
 export const GRID = { x0: -6705, z0: -10395, pitch: 45, nx: 299, nz: 263 };
+// Meridian International: a levelled field round its district's seed; the runway runs
+// east-west along the lattice row midway between the two main roads (every 16th line)
+// either side of the seed, and nothing crosses it (lineAllowed).
+export const AIRPORT = (() => {
+    const s = DISTRICTS[34].seed;
+    const j = Math.round((s[1] - GRID.z0) / GRID.pitch), jl = j - ((j - 4) % 16 + 16) % 16;
+    const z = GRID.z0 + (jl + 8) * GRID.pitch;
+    return { x: s[0], z, a: 1000, b: 300, len: 1600, w: 50, jMain: [jl, jl + 16] };
+})();
 
 // The city's peninsula (the old island) and the land north of it.
 export const ISLAND = { a: 1890, b: 1290 };
@@ -141,6 +164,15 @@ function lineAllowed(kind, idx, eastWest, flip) {
         case 'golf': return idx % 16 === 4;
         case 'farm': return idx % 8 === 4;
         case 'quarry': return idx % 8 === 4;
+        // the coastal city (world/districts/meridian.js)
+        case 'deco': case 'towers': return idx % 2 === 0;
+        case 'civic': return idx % 4 === 0;
+        case 'port': return eastWest ? idx % 4 === 0 : idx % 8 === 4;
+        // finger islands: a street down each, a canal between (the canals run north-south)
+        case 'marina': return eastWest ? idx % 8 === 4 : idx % 4 === 0;
+        // the runway lies between the main east-west roads; nothing crosses it
+        // (and the roads that come up to its terminal and its cargo sheds)
+        case 'airport': return idx % 16 === 4;
         default: return idx % 8 === 4;      // ridge, forest, woods
     }
 }
@@ -156,11 +188,15 @@ function lineClass(kind, idx) {
         case 'farm': return idx % 16 === 4 ? ROAD.RURAL : ROAD.DIRT;
         case 'forest': case 'woods': return idx % 16 === 4 ? ROAD.RURAL : ROAD.DIRT;
         case 'quarry': return ROAD.DIRT;
+        case 'marina': return major ? ROAD.STREET : ROAD.RESID;
+        case 'airport': case 'port': return ROAD.AVENUE;
+        case 'civic': return major ? ROAD.AVENUE : ROAD.STREET;
+        case 'deco': case 'towers': return major ? ROAD.AVENUE : ROAD.STREET;
         default: return major ? ROAD.AVENUE : idx % 2 === 0 ? ROAD.STREET : ROAD.LANE;
     }
 }
 // Districts whose junctions all have traffic lights (elsewhere only those with a big road).
-const SIGNAL_ALL = new Set(['downtown', 'docks', 'beach', 'industry', 'midtown', 'blocks', 'foundry', 'village']);
+const SIGNAL_ALL = new Set(['downtown', 'docks', 'beach', 'industry', 'midtown', 'blocks', 'foundry', 'village', 'deco', 'towers', 'civic', 'port']);
 
 // The "radius" of a point in a rounded rectangle (1 on its outline); n is 3 or 4.
 function superR(x, z, e) {
@@ -356,8 +392,10 @@ export class Plan {
         const wx = x + 90 * fbm2(x / 400, z / 400, 2, s + 51);
         const wz = z + 90 * fbm2(x / 400 + 3.3, z / 400 - 8.1, 2, s + 52);
         let best = 0, bd = 1e9;
+        // (the old island keeps the districts it always had)
+        const island = io > 0;
         for (const d of DISTRICTS) {
-            if (d.county !== county) continue;
+            if (d.county !== county || (island && d.id >= ISLAND_DISTRICTS)) continue;
             const dx = wx - d.seed[0], dz = wz - d.seed[1];
             const dist = Math.sqrt(dx * dx + dz * dz) / d.w;
             if (dist < bd) { bd = dist; best = d.id; }
@@ -460,6 +498,19 @@ export class Plan {
                 if (hm[o + i] > 1.5) hm[o + i] += 0.25 * noise2(i * 0.37, j * 0.37, s + 77);
             }
         }
+        // Meridian International is levelled (to the height at its middle).
+        {
+            const A = AIRPORT, top = Math.max(6, this.heightRaw(A.x, A.z));
+            const i0 = Math.max(0, Math.floor((A.x - A.a - 200 - WORLD.x0) / WORLD.cell)), i1 = Math.min(HM_NX - 1, Math.ceil((A.x + A.a + 200 - WORLD.x0) / WORLD.cell));
+            const j0 = Math.max(0, Math.floor((A.z - A.b - 200 - WORLD.z0) / WORLD.cell)), j1 = Math.min(HM_NZ - 1, Math.ceil((A.z + A.b + 200 - WORLD.z0) / WORLD.cell));
+            for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+                const x = WORLD.x0 + i * WORLD.cell, z = WORLD.z0 + j * WORLD.cell, k = j * HM_NX + i;
+                if (hm[k] < 1) continue;
+                const r = superR(x, z, { x: A.x, z: A.z, a: A.a, b: A.b, n: 4 });
+                const m = smoothstep(1.35, 1.0, r);
+                if (m > 0) hm[k] = lerp(hm[k], top, m);
+            }
+        }
         // Where the lattice points are: square in the city, swaying outside it.
         const { nx, nz } = GRID;
         this.lx = new Float32Array(nx * nz); this.lz = new Float32Array(nx * nz);
@@ -475,6 +526,47 @@ export class Plan {
                 wz = m * (46 * fbm2(x / 1350 + 4.7, z / 1350 - 3.3, 2, s + 82) + 15 * noise2(x / 410 - 6.1, z / 410 + 1.9, s + 84));
             }
             this.lx[k] = x + wx; this.lz[k] = z + wz;
+        }
+        this.carveCanals();
+    }
+
+    // The canals of the finger islands (districts of the kind 'marina'): 30 m wide and 3 m
+    // deep along every lattice line whose index is 2 more than a multiple of 4 (the streets
+    // are on the multiples of 4), from the sea up to 600 m inland, stopping short of the
+    // cross streets (every 8th line). Cut into the heights before the roads are laid, so
+    // that no road runs into one.
+    carveCanals() {
+        const hm = this.hm, { nx, nz } = GRID, P = GRID.pitch, HW = 15;
+        const marina = new Set(DISTRICTS.filter((d) => d.kind === 'marina').map((d) => d.id));
+        this.canals = [];
+        for (let i = 2; i < nx; i += 4) {
+            for (let j = 0; j < nz - 1; j++) {
+                if (j % 8 === 4 || (j + 1) % 8 === 4 || HWY_EW.has(j) || HWY_EW.has(j + 1)) continue;     // (the cross streets)
+                const a = j * nx + i, b = a + nx;
+                const x0 = this.lx[a], z0 = this.lz[a], x1 = this.lx[b], z1 = this.lz[b];
+                const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+                if (!marina.has(this.district(mx, mz)) && !marina.has(this.district(mx, mz - P))) continue;
+                const inl = this.inland(mx, mz);
+                if (inl > 600 || inl < -60) continue;
+                this.canals.push({ i, j, x0, z0, x1, z1 });
+                // (rounded where it stops, square where it goes on)
+                const endA = (j % 8 === 5) || HWY_EW.has(j - 1), endB = ((j + 2) % 8 === 4) || HWY_EW.has(j + 2);
+                const ci0 = Math.max(0, Math.floor((Math.min(x0, x1) - HW - 4 - WORLD.x0) / WORLD.cell)), ci1 = Math.min(HM_NX - 1, Math.ceil((Math.max(x0, x1) + HW + 4 - WORLD.x0) / WORLD.cell));
+                const cj0 = Math.max(0, Math.floor((Math.min(z0, z1) - WORLD.z0) / WORLD.cell)), cj1 = Math.min(HM_NZ - 1, Math.ceil((Math.max(z0, z1) - WORLD.z0) / WORLD.cell));
+                for (let jj = cj0; jj <= cj1; jj++) for (let ii = ci0; ii <= ci1; ii++) {
+                    const x = WORLD.x0 + ii * WORLD.cell, z = WORLD.z0 + jj * WORLD.cell;
+                    const t = clamp((z - z0) / (z1 - z0), 0, 1);
+                    let d = Math.abs(x - lerp(x0, x1, t));
+                    // the ends: rounded at the last lattice point before a cross street
+                    const ea = z - z0, eb = z1 - z;
+                    if (endA && ea < HW) d = Math.max(d, Math.hypot(d, HW - ea));
+                    if (endB && eb < HW) d = Math.max(d, Math.hypot(d, HW - eb));
+                    if (d >= HW + 3) continue;
+                    const k = jj * HM_NX + ii;
+                    const bed = d < HW - 4 ? -3.2 : lerp(-3.2, 0.6, smoothstep(HW - 4, HW + 3, d));
+                    if (bed < hm[k]) hm[k] = bed;
+                }
+            }
         }
     }
 
@@ -499,6 +591,13 @@ export class Plan {
             farm: { x: DISTRICTS[D.AMBER_FIELDS].seed[0] - 300, z: DISTRICTS[D.AMBER_FIELDS].seed[1] - 300 },
             forest: { x: DISTRICTS[D.BLACKPINE].seed[0], z: DISTRICTS[D.BLACKPINE].seed[1] },
             midtown: { x: DISTRICTS[D.MIDTOWN].seed[0], z: DISTRICTS[D.MIDTOWN].seed[1] },
+            // the coastal city round the old island
+            beach: { x: DISTRICTS[D.CORAL_BEACH].seed[0], z: DISTRICTS[D.CORAL_BEACH].seed[1] - 150 },
+            marina: { x: DISTRICTS[D.PALM_ISLES].seed[0], z: DISTRICTS[D.PALM_ISLES].seed[1] },
+            towers: { x: DISTRICTS[D.BAYFRONT].seed[0], z: DISTRICTS[D.BAYFRONT].seed[1] },
+            port: { x: DISTRICTS[D.SEAPORT].seed[0], z: DISTRICTS[D.SEAPORT].seed[1] },
+            airport: { x: AIRPORT.x, z: AIRPORT.z - 120 },
+            stadium: { x: DISTRICTS[D.FOUNDERS_PARK].seed[0], z: DISTRICTS[D.FOUNDERS_PARK].seed[1] },
         };
     }
 
@@ -597,6 +696,8 @@ export class Plan {
         }
         const edges = [];
         const inRunway = (x, z) => x > RUNWAY.x0 - 60 && x < RUNWAY.x1 + 60 && Math.abs(z - RUNWAY.z) < 120;
+        // (and Meridian International's: its field between the two main roads)
+        const inAirport = (x, z) => Math.abs(x - AIRPORT.x) < AIRPORT.len / 2 + 120 && Math.abs(z - AIRPORT.z) < AIRPORT.b - 20;
         const inPark = (x, z) => (x - PARK.x) ** 2 + (z - PARK.z) ** 2 < (PARK.r - 10) ** 2;
         const inQuarry = (x, z) => (x - QUARRY.x) ** 2 + (z - QUARRY.z) ** 2 < (QUARRY.r + 30) ** 2;
         const onHwy = (i, j) => HWY_EW.has(j) || HWY_NS.has(i);
@@ -636,6 +737,7 @@ export class Plan {
                 if ((kind === 'farm' || kind === 'forest' || kind === 'woods') && idx % 16 !== 4 && hash2(Math.floor((eastWest ? i0 : j0) / 8), idx, s + 94) < (kind === 'farm' ? 0.35 : 0.6)) return -1;
             }
             if (inRunway(mx, mz) || inRunway(x0, z0) || inRunway(x1, z1)) return -1;
+            if (!hwy && (inAirport(mx, mz) || inAirport(x0, z0) || inAirport(x1, z1))) return -1;
             if (inPark(mx, mz)) return -1;
             if (!cause) for (let t = 0.25; t < 1; t += 0.25) if (!this.landOK(lerp(x0, x1, t), lerp(z0, z1, t))) return -1;
             const len = Math.hypot(x1 - x0, z1 - z0);

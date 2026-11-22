@@ -170,7 +170,14 @@ export class Interact {
         // with the crime system in the game, one prompt line for everything: what is here is
         // offered there among its own offers (crime/crimes.js offer(); E runs the one shown)
         const C = game.crimes;
-        if (C && C.offer && !C.action) { const b = best; C.offer({ pri: 4, text: b.label, e: () => b.h.use(b.it, b.o) }); return; }
+        // (a shop's counter, rack or bench comes before emptying the till beside it while the
+        // player is not aiming a gun: E at a gun counter opens the shop; aiming, the till)
+        if (C && C.offer && !C.action) {
+            const b = best, u = b.it && b.it.use, crime = u === 'till' || u === 'cash' || u === 'safe' || b.h === I.handlers.lock;
+            const armed = !!(game.weapons && game.weapons.gunDef && !game.weapons.stats.melee && game.weapons.aim > 0.5);   // (aiming a gun)
+            C.offer({ pri: !crime && !armed ? 7 : 4, text: b.label, e: () => b.h.use(b.it, b.o) });
+            return;
+        }
         game.ui.hint(best.label);
         if (game.input.consume('start')) best.h.use(best.it, best.o);
     }

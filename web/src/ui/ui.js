@@ -184,8 +184,24 @@ export class UI {
         const pct = (v) => `${Math.round(v * 100)}%`;
 
         section('Picture');
-        row('Picture quality', select('quality', ['low', 'medium', 'high', 'ultra'], ['Low (weak integrated graphics)', 'Medium', 'High', 'Ultra']),
-            'Shadows, draw distance, resolution, cars, people and rain change at once. Texture detail, edge smoothing and the number of trees and street furniture built change after a restart.');
+        row('Picture quality', select('quality', ['verylow', 'low', 'medium', 'high', 'ultra'], ['Very low (older laptops: Intel HD and UHD Graphics)', 'Low (weak integrated graphics)', 'Medium', 'High', 'Ultra']),
+            ({ verylow: 'Very low: about 100 draw calls or fewer, a short draw distance, no shadows or effects, simple people and fewer cars: for an Intel HD 620 and the like.',
+                low: 'Low: no shadows, the scene drawn at about half size: weak integrated graphics.',
+                medium: 'Medium: two shadow cascades, bloom: integrated graphics such as Iris Xe.',
+                high: 'High: three shadow cascades, ambient occlusion, mirrored wet roads: a graphics card.',
+                ultra: 'Ultra: everything further and sharper: a fast graphics card.' }[s.quality] || '') +
+            ' Lower levels apply at once; a higher level that needs shaders the game was not started with asks for a restart.');
+        {
+            // one click for the weakest machines (the owner's HD 620): Very low, thin traffic and
+            // people, rigid cars, a fixed resolution, clear weather
+            const b = this.button('Potato: the lightest settings in one click', () => {
+                Object.assign(s, { quality: 'verylow', resScale: QUALITY.verylow.resScale, shadows: false, drawDistance: QUALITY.verylow.drawDistance, traffic: 0.3, people: 0.3, softBody: false, autoRes: false, weather: 'clear' });
+                this.buildSettings();
+                this.changed('all');
+            }, 'btn');
+            b.id = 'btn-potato';
+            row('Slow computer?', b, 'Very low, traffic and people at 30 %, soft-body cars off, automatic resolution off, clear weather.');
+        }
         {
             const wrap = document.createElement('div');
             wrap.id = 'restartrow';
@@ -199,9 +215,19 @@ export class UI {
         row('Resolution scale', range('resScale', 0.4, 1.0, 0.05, pct));
         row('Automatic resolution', select('autoRes', [true, false], ['On: lower it to keep 45 fps', 'Off']));
         row('Shadows', select('shadows', [true, false], ['On', 'Off']));
+        row('Frame rate limit', select('fpsCap', [30, 45, 60, 0], ['30 a second (even, cooler, quieter)', '45 a second', '60 a second', 'No limit']));
+        // the passes of the frame pipeline (web/src/render/); "By quality" follows the level above
+        row('Ambient occlusion', select('ssao', ['auto', 'on', 'off'], ['By quality', 'On', 'Off']));
+        row('Bloom', select('bloom', ['auto', 'on', 'off'], ['By quality', 'On', 'Off']));
+        row('Edge smoothing (FXAA)', select('fxaa', ['auto', 'on', 'off'], ['By quality', 'On', 'Off']));
+        row('Wet-road reflections', select('reflections', ['auto', 'planar', 'env'], ['By quality', 'The street mirrored', 'The sky only']));
+        row('Speed effects', select('motionFx', [true, false], ['On: vignette and colour fringes at speed', 'Off']));
+        row('Rain on the lens', select('lensDrops', [true, false], ['On', 'Off']));
+        row('Film grain', select('grain', [false, true], ['Off', 'On']));
         row('Draw distance', range('drawDistance', 300, 6000, 100, (v) => (v >= 1000 ? `${(v / 1000).toFixed(1)} km` : `${v} m`)));
         row('Traffic density', range('traffic', 0, 2, 0.1, pct));
         row('People density', range('people', 0, 2, 0.1, pct));
+        row('Soft-body cars', select('softBody', [true, false], ['On: bodywork bends in crashes', 'Off: rigid cars (a crash costs no hitch on a slow processor)']));
 
         section('Game');
         row('Autosave', select('autosave', [0, 1, 2, 5, 10], ['Off', 'Every minute', 'Every 2 minutes', 'Every 5 minutes', 'Every 10 minutes']),
@@ -306,9 +332,26 @@ export class UI {
             const score = along + across * 3;
             if (score < bs) { bs = score; best = el; }
         }
+        if (!best && dy) {
+            // nothing further up or down: a long page (the criminal record) scrolls instead
+            const scr = this.scrollerOf(cur, dy);
+            if (scr) { scr.scrollBy({ top: dy * 120 }); return; }
+        }
         if (!best) best = list[(i + (dx + dy > 0 ? 1 : -1) + list.length) % list.length];
         best.focus(); best.scrollIntoView({ block: 'nearest' });
         this.sound('move');
+    }
+    // The part of the current screen that scrolls and has room to go in direction dy, or null.
+    scrollerOf(from, dy) {
+        const root = (this.current && document.getElementById(this.current)) || (from && from.closest('.screen'));
+        if (!root) return null;
+        for (const el of root.querySelectorAll('*')) {
+            if (el.scrollHeight <= el.clientHeight + 2) continue;
+            const ov = getComputedStyle(el).overflowY;
+            if (ov !== 'auto' && ov !== 'scroll') continue;
+            if (dy > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0) return el;
+        }
+        return null;
     }
     // Left and right on a slider or a choice change it.
     adjust(el, dir) {

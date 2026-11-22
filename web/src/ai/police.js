@@ -8,14 +8,21 @@
 
 import * as THREE from 'three';
 import { clamp, wrapAngle } from '../core/rng.js';
+import { prebuild } from '../vehicles/carprebuild.js';
+import { pinBody, isBuilt } from '../vehicles/carbody.js';
 
 const UNITS = [0, 2, 3, 4, 6, 8];
+const _fwd = new THREE.Vector3();
 
 export class Police {
     constructor(game) {
         this.game = game;
         this.world = game.world;
         this.net = game.net;
+        // the patrol car is spawned in one frame when a star is earned: its full body is grown
+        // now, off the main thread, and kept (vehicles/carbody.js pinBody)
+        pinBody('police');
+        prebuild.want('police', 0, { whole: true });
         this.wanted = 0;
         this.units = [];
         this.seenTimer = 0;
@@ -199,6 +206,10 @@ export class Police {
 
     spawnUnit(P) {
         const g = this.game;
+        // (the patrol car's full body is grown off the main thread: until it is there, the unit comes a little later)
+        pinBody('police');
+        prebuild.want('police', 0, { whole: true, urgent: true });
+        if (!isBuilt('police', 0)) return;
         const camF = new THREE.Vector3();
         g.camera.getWorldDirection(camF);
         for (let k = 0; k < 10; k++) {
@@ -275,8 +286,11 @@ export class Police {
         const ctl = car.controls;
         const reversing = u.reverse > 0;
         if (reversing) {
+            // backing off whatever stopped it: briefly, and only while the way behind is clear
             u.reverse -= dt;
+            if (!this.clearBehind(car)) u.reverse = 0;
             ctl.throttle = 0; ctl.brake = 1; ctl.steer = clamp(err * 1.5, -1, 1); ctl.handbrake = 0;
+            if (u.reverse <= 0) { u.pathTimer = 0; u.path = null; }       // then another way
             return;
         }
         ctl.steer = clamp(-err * 2.2, -1, 1);
@@ -288,9 +302,53 @@ export class Police {
         ctl.throttle = v < vDes ? 1 : 0;
         ctl.brake = v > vDes + 3 ? clamp((v - vDes) / 6, 0, 1) : 0;
         ctl.handbrake = Math.abs(err) > 1.3 && car.speed > 12 ? 1 : 0;
-        // stuck against something
-        if (car.speed < 1.0 && ctl.throttle > 0) { u.stuck += dt; if (u.stuck > 2.2) { u.stuck = 0; u.reverse = 1.4; } }
-        else u.stuck = 0;
+        // stuck against something: back off a little if the way behind is clear (not over and
+        // over again: after the third time in half a minute, one out of sight is put on the
+        // nearest road a little way off, facing the player; one in sight goes another way)
+        if (car.speed < 1.0 && ctl.throttle > 0) {
+            u.stuck += dt;
+            if (u.stuck > 2.2) {
+                u.stuck = 0;
+                const now = this.game.realTime;
+                if (now - (u.stuckAt || -1e9) > 30) u.stuckN = 0;
+                u.stuckAt = now; u.stuckN = (u.stuckN || 0) + 1;
+                if (u.stuckN >= 3 && this.reposition(u, P)) u.stuckN = 0;
+                else if (this.clearBehind(car)) u.reverse = 1.0;
+                else { u.pathTimer = 0; u.path = null; }
+            }
+        } else u.stuck = 0;
+    }
+
+    // nothing within 5 m behind the car (walls, cars)
+    clearBehind(car) {
+        const c = car.group.position, yaw = car.yaw;
+        const bx = c.x - Math.sin(yaw) * ((car.hl || 2.3) + 5), bz = c.z - Math.cos(yaw) * ((car.hl || 2.3) + 5);
+        if (this.world.colliders.raycast(c.x, c.y + 0.6, c.z, bx, c.y + 0.6, bz, 1.0) < 1) return false;
+        const fx = Math.sin(yaw), fz = Math.cos(yaw);
+        for (const v of this.game.vehicles) {
+            if (v === car) continue;
+            const p = v.group.position, dx = p.x - c.x, dz = p.z - c.z, ahead = dx * fx + dz * fz;
+            if (ahead < 0 && ahead > -((car.hl || 2.3) + (v.hl || 2.3) + 5) && Math.abs(-dx * fz + dz * fx) < 2.2) return false;
+        }
+        return true;
+    }
+
+    // A patrol car hopelessly stuck where the player cannot see it: put on the nearest road
+    // a little way off, facing the player. Returns true if it was moved.
+    reposition(u, P) {
+        const g = this.game, car = u.car, c = car.group.position;
+        const cam = g.camera.position;
+        g.camera.getWorldDirection(_fwd);
+        const dx = c.x - cam.x, dz = c.z - cam.z, d = Math.hypot(dx, dz);
+        if (d < 60 && dx * _fwd.x + dz * _fwd.z > -0.2 * d) return false;          // in sight
+        const nr = this.world.plan.nearestRoad(c.x + (P.x - c.x) * 0.15, c.z + (P.z - c.z) * 0.15, 80);
+        if (!nr) return false;
+        const s = g.laneSpot(nr.edge, nr.t);
+        let yaw = s.yaw;
+        if (Math.abs(wrapAngle(Math.atan2(P.x - s.x, P.z - s.z) - yaw)) > Math.PI / 2) yaw = wrapAngle(yaw + Math.PI);
+        car.place(s.x, this.world.groundAt(s.x, s.z), s.z, yaw);
+        u.path = null; u.pathTimer = 0; u.reverse = 0;
+        return true;
     }
 
     bust(game) {

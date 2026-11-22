@@ -9,6 +9,7 @@
 //                                  driving (GPU memory at the start and at the end), `laps`
 //                                  three times round a square across a county line (GPU
 //                                  memory after each lap)
+//        [--route x0,z0,x1,z1,...] with --drive border: the camera's way instead of the fixed one
 //        [--w 640 --h 360]         the window (small: this is software rendering)
 //
 // Opens the build from file://, notes the time to the title screen, the JS heap and the
@@ -64,6 +65,26 @@ const SETS = {
         ['midtown_street', 'midtown', 0, 'street', 16],
         ['suburb_night', 'suburb', 0, 'street', 22],
         ['urban_night', 2, 625, 'street', 22],
+    ],
+    // the content of the whole map (world/districts/): the coastal city round the old island
+    // and the counties' new places, by day and by night
+    world: [
+        ['beach_street', 'beach', 0, 'street', 13],
+        ['beach_aerial', 'beach', 0, 'aerial', 13],
+        ['beach_night', 'beach', 0, 'street', 22],
+        ['marina_aerial', 'marina', 0, 'aerial', 13],
+        ['towers_street', 'towers', 0, 'street', 13],
+        ['towers_night', 'towers', 0, 'aerial', 22],
+        ['port_aerial', 'port', 0, 'aerial', 13],
+        ['airport_aerial', 'airport', 0, 'aerial', 13],
+        ['stadium_aerial', 'stadium', 0, 'aerial', 13],
+        ['suburb_street', 'suburb', 0, 'street', 13],
+        ['suburb_aerial', 'suburb', 0, 'aerial', 13],
+        ['rural_street', 'rural', 0, 'street', 13],
+        ['rural_aerial', 'rural', 0, 'aerial', 13],
+        ['town_street', 'town', 0, 'street', 13],
+        ['town_night', 'town', 0, 'street', 22],
+        ['urban_street', 2, 625, 'street', 13],
     ],
 };
 // The drives (x, z of the camera's way; it rides 3 m above the ground).
@@ -249,7 +270,9 @@ try {
         // the same place (what is made once per kind of thing, a car model or a prop, is
         // there after the first lap: the count must not grow after it)
         const LAP = [[-2700, -3500], [-3900, -3500], [-3900, -4500], [-2700, -4500]];
-        const route = drive === 'laps' ? [...LAP, ...LAP, ...LAP, LAP[0]] : ROUTES[set === 'before' ? 'before' : 'after'][drive];
+        // (--route x0,z0,x1,z1,...: a drive of one's own, timed like `border`)
+        const own = arg('route', '') ? arg('route', '').split(',').map(Number).reduce((a, v, i, l) => (i % 2 ? a : [...a, [v, l[i + 1]]]), []) : null;
+        const route = own || (drive === 'laps' ? [...LAP, ...LAP, ...LAP, LAP[0]] : ROUTES[set === 'before' || set === 'world' ? (set === 'world' ? 'after' : 'before') : 'after'][drive]);
         const lapLen = drive === 'laps' ? LAP.length : 0;
         // border: 0.55 m a frame (120 km/h at 60 frames a second), nothing drawn, the game's
         // own building budget: the script time of the world's update, frame by frame.

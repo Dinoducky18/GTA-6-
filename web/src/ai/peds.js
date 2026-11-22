@@ -13,7 +13,8 @@ const hit = { nx: 0, nz: 0, depth: 0 };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0);
 const DENSITY = { [D.DOWNTOWN]: 1, [D.BOARDWALK]: 1, [D.OLD_QUARTER]: 0.9, [D.HARBORSIDE]: 0.35, [D.RUSTBELT]: 0.3, [D.SUNSET_HILLS]: 0.35, [D.AIRFIELD]: 0.2, [D.PINE_RIDGE]: 0.1 };
 // the same for the districts of the counties and the newer parts of the city, by their kind
-const KIND_DENSITY = { midtown: 0.85, blocks: 0.8, foundry: 0.25, suburb: 0.35, village: 0.8, golf: 0.05, town: 0.6, farm: 0.05, forest: 0.05, woods: 0.05, quarry: 0.05 };
+const KIND_DENSITY = { midtown: 0.85, blocks: 0.8, foundry: 0.25, suburb: 0.4, village: 0.85, golf: 0.08, town: 0.7, farm: 0.06, forest: 0.06, woods: 0.06, quarry: 0.05,
+    deco: 1, towers: 0.95, civic: 0.8, marina: 0.35, port: 0.25, airport: 0.4 };
 
 const PEDS_MAX = { low: 40, medium: 70, high: 110, ultra: 160 };
 
@@ -65,6 +66,9 @@ export class Peds {
         const ib = B.junction ? (e.ew ? B.hx : B.hz) + w * 0.5 : 0;
         return [ia, e.len - ib];
     }
+    // insets(e)[0] and [1] without the array (every walker asks every frame)
+    inset0(e) { const A = this.plan.nodes[e.a]; return A.junction ? (e.ew ? A.hx : A.hz) + ROAD_BY_ID[e.cls].walk * 0.5 : 0; }
+    inset1(e) { const B = this.plan.nodes[e.b]; return e.len - (B.junction ? (e.ew ? B.hx : B.hz) + ROAD_BY_ID[e.cls].walk * 0.5 : 0); }
 
     target() {
         const h = this.game.hour;
@@ -195,8 +199,9 @@ export class Peds {
                 else dead++;
             }
         }
-        // danger from fast vehicles
-        const threats = [];
+        // danger from fast vehicles (one list, filled again each frame)
+        const threats = this.threats || (this.threats = []);
+        threats.length = 0;
         for (const v of game.vehicles) if (v.speed > 6) threats.push(v);
         for (const p of this.list) this.step(p, dt, threats, game);
         this.draw();
@@ -281,7 +286,7 @@ export class Peds {
             const side = (-(p.x - A.x) * dzE + (p.z - A.z) * dxE) > 0 ? 1 : -1;
             const [i0, i1] = this.insets(e);
             const t = clamp(nr.t * e.len, i0 + 0.5, i1 - 0.5);
-            const tgt = this.pave(e, side, t, { x: 0, z: 0 });
+            const tgt = this.pave(e, side, t, this.tgt || (this.tgt = { x: 0, z: 0 }));
             const dx = tgt.x - p.x, dz = tgt.z - p.z, d = Math.hypot(dx, dz);
             if (d < 0.6) { p.mode = 'walk'; p.e = e; p.side = side; p.t = t; p.dir = Math.random() < 0.5 ? 1 : -1; return; }
             p.x += dx / d * 1.6 * dt; p.z += dz / d * 1.6 * dt;
@@ -311,7 +316,7 @@ export class Peds {
             return;
         }
         // walking along a pavement
-        const [i0, i1] = this.insets(p.e);
+        const i0 = this.inset0(p.e), i1 = this.inset1(p.e);
         p.t += p.dir * p.speed * dt;
         p.cur = p.speed;
         p.phase += dt * 7 * (p.speed / 1.3);

@@ -15,6 +15,17 @@
 // game takes { title, hint, onDone(ok) }; `auto` plays it by itself (the tests).
 
 const $ = (id) => document.getElementById(id);
+// The gamepad as the mini-games read it (the freeze of the crimes zeroes the movement the
+// input works out, so the pad is read here): X held (the button that gives E), the d-pad or
+// the left stick for the directions.
+function padOf(input) {
+    const gp = input.gp;
+    if (!gp) return null;
+    const bt = (i) => { const b = gp.buttons[i]; return b ? (typeof b === 'object' ? b.pressed || b.value > 0.5 : b > 0.5) : false; };
+    const ax = gp.axes || [], x = ax[0] || 0, y = ax[1] || 0;
+    return { hold: bt(2), up: bt(12) || y < -0.5, down: bt(13) || y > 0.5, left: bt(14) || x < -0.5, right: bt(15) || x > 0.5 };
+}
+const PAD_HINT = { lock: 'X (or RB) on the green', hold: 'Hold X', wire: 'Left and right on the d-pad in turn', match: 'The d-pad in the order shown', steady: 'Left and right on the d-pad: keep it steady' };
 const KEYS = [['KeyW', 'ArrowUp', 'W'], ['KeyA', 'ArrowLeft', 'A'], ['KeyS', 'ArrowDown', 'S'], ['KeyD', 'ArrowRight', 'D']];
 
 export class MiniGame {
@@ -60,7 +71,8 @@ export class MiniGame {
     update(dt, input) {
         const c = this.cur;
         if (!c) return;
-        if (input.consume('cancel')) { this.stop(false); return; }
+        // (B gives up with a gamepad: it has no 'cancel' of its own)
+        if (input.consume('cancel') || (input.gp && input.lastDevice === 'gamepad' && input.consume('camera'))) { this.stop(false); return; }
         if (c.kind === 'lock') this.updateLock(c, dt, input);
         else if (c.kind === 'hold') this.updateHold(c, dt, input);
         else if (c.kind === 'wire') this.updateWire(c, dt, input);
@@ -92,7 +104,8 @@ export class MiniGame {
     }
 
     updateHold(c, dt, input) {
-        const down = input.down('KeyE') || c.auto;
+        const pad = padOf(input);
+        const down = input.down('KeyE') || (pad && pad.hold) || c.auto;
         input.consume('start');
         c.k = Math.max(0, Math.min(1, c.k + (down ? dt / c.secs : -dt * 0.6)));
         c.down = down;
@@ -105,7 +118,8 @@ export class MiniGame {
         c.t += dt;
         c.k = Math.max(0, c.k - dt * 0.07);
         c.sparks = Math.max(0, c.sparks - dt * 4);
-        const a = input.down('KeyA') || input.down('ArrowLeft'), d = input.down('KeyD') || input.down('ArrowRight');
+        const pad = padOf(input);
+        const a = input.down('KeyA') || input.down('ArrowLeft') || (pad && pad.left), d = input.down('KeyD') || input.down('ArrowRight') || (pad && pad.right);
         const key = a && !d ? 'a' : d && !a ? 'd' : '';
         if ((key && key !== c.last && key !== c.held) || c.auto) {
             if (key) c.last = key;
@@ -123,7 +137,8 @@ export class MiniGame {
         c.t += dt;
         c.bad = Math.max(0, c.bad - dt);
         let pressed = -1;
-        for (let k = 0; k < 4; k++) if (input.down(KEYS[k][0]) || input.down(KEYS[k][1])) pressed = k;
+        const pad = padOf(input), dir = pad ? [pad.up, pad.left, pad.down, pad.right] : null;
+        for (let k = 0; k < 4; k++) if (input.down(KEYS[k][0]) || input.down(KEYS[k][1]) || (dir && dir[k])) pressed = k;
         if (c.auto) { c.autoT = (c.autoT || 0) + dt; if (c.autoT > 0.15) { c.autoT = 0; pressed = c.seq[c.i]; c.held = -1; } else pressed = -1; }
         const a = this.game.audio;
         if (pressed >= 0 && pressed !== c.held) {
@@ -139,7 +154,8 @@ export class MiniGame {
     updateSteady(c, dt, input) {
         c.t += dt;
         if (c.ok && !c.ok()) { this.stop(false); return; }
-        const a = input.down('KeyA') || input.down('ArrowLeft'), d = input.down('KeyD') || input.down('ArrowRight');
+        const pad = padOf(input);
+        const a = input.down('KeyA') || input.down('ArrowLeft') || (pad && pad.left), d = input.down('KeyD') || input.down('ArrowRight') || (pad && pad.right);
         // the dot wanders; the keys push it back
         c.v += (Math.sin(c.t * 2.3) * 1.6 + Math.sin(c.t * 5.1 + 1) * 1.1) * c.drift * dt + ((d ? 1 : 0) - (a ? 1 : 0)) * 3.2 * dt;
         c.v *= 1 - Math.min(1, dt * 1.5);
@@ -169,6 +185,8 @@ export class MiniGame {
         const bx = 40, bw = W - 80;
         const track = (y, h, k, col) => { x.fillStyle = 'rgba(255,255,255,0.12)'; x.fillRect(bx, y, bw, h); x.fillStyle = col; x.fillRect(bx, y, bw * Math.max(0, Math.min(1, k)), h); };
         let hint = c.hint;
+        // (with a gamepad, its buttons)
+        if (this.game.input.lastDevice === 'gamepad') hint = `${PAD_HINT[c.kind] || c.hint}   ·   B gives up`;
         if (c.kind === 'lock') {
             const by = 70, bh = 26;
             x.fillStyle = 'rgba(255,255,255,0.12)'; x.fillRect(bx, by, bw, bh);
@@ -205,6 +223,6 @@ export class MiniGame {
             track(128, 8, c.k, K.yellow);
         }
         x.fillStyle = K.white; x.font = '600 13px sans-serif';
-        x.fillText(`${hint}  ·  X gives up`, W / 2, 162);
+        x.fillText(this.game.input.lastDevice === 'gamepad' ? hint : `${hint}  ·  X gives up`, W / 2, 162);
     }
 }

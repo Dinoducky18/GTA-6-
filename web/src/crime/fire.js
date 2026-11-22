@@ -23,7 +23,9 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vect
 const _up = new THREE.Vector3(0, 1, 0), _v = new THREE.Vector3();
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
-const BURNS = { grass: 1, park: 1, forest: 1.2, desert: 0.5 };
+// How readily each surface burns (the static content's grounds and the lots' surfaces):
+// what is not listed (plaza, cobble, concrete, dirt, gravel, sand) does not.
+const BURNS = { grass: 1, park: 1, forest: 1.2, desert: 0.5, lawn: 0.8, fairway: 0.8, wheat: 1.1, corn: 1, soy: 0.9, hay: 1.2, pasture: 0.9, plough: 0.2 };
 const PROP_BURNS = { [PROP.BENCH]: 22, [PROP.BIN]: 16, [PROP.UMBRELLA]: 8, [PROP.MAILBOX]: 10, [PROP.BUSSTOP]: 26, [PROP.PHONE]: 18 };
 const TCELL = 24;
 
@@ -267,7 +269,11 @@ export class Fire {
         const P = this.crimes && this.crimes.places;
         if (P && P.wallNear(x, z, 0.4)) return 0;
         let k = -1;
-        for (const g of w.content.ground || []) if (x >= g.x0 && x <= g.x1 && z >= g.z0 && z <= g.z1) { k = BURNS[g.type] || 0; if (k === 0) return 0; }
+        // the lot's own surface (built chunk by chunk, so not in content.ground: asked of the plan)
+        const C = w.content, s = C.surfaceAt ? C.surfaceAt(x, z) : null;
+        if (s) { k = BURNS[s] || 0; if (k === 0) return 0; }
+        // the static content's grounds (the landmarks)
+        for (const g of C.ground || []) if (x >= g.x0 && x <= g.x1 && z >= g.z0 && z <= g.z1) { k = BURNS[g.type] || 0; if (k === 0) return 0; }
         return k < 0 ? 0.7 : k;
     }
     treeNear(x, z, r) {
@@ -326,7 +332,7 @@ export class Fire {
             // smoke
             n.smoke -= dt;
             const d2 = (n.x - cam.x) ** 2 + (n.z - cam.z) ** 2;
-            if (d2 < nearest) nearest = d2;
+            if (d2 < nearest) { nearest = d2; this.hotX = n.x; this.hotY = n.y; this.hotZ = n.z; }
             if (n.smoke <= 0 && d2 < 150 * 150 && game.carFx) {
                 n.smoke = n.kind === 'car' || n.kind === 'wall' || n.kind === 'tree' ? 0.16 : 0.4;
                 const top = n.kind === 'tree' || n.kind === 'wall' ? (n.tall || 4) * Math.min(1, 0.3 + n.age / 12) : n.kind === 'car' ? 1.6 : 0.9;
@@ -344,9 +350,10 @@ export class Fire {
         this.crackle = (this.crackle || 0) - dt;
         if (this.crackle <= 0 && nearest < 45 * 45 && game.audio && game.audio.ok) {
             this.crackle = 0.07 + Math.random() * 0.2;
-            const k = 1 - Math.sqrt(nearest) / 45;
-            game.audio.burst(0.05 + 0.13 * k * Math.random(), 1400 + Math.random() * 3000, 0.02 + Math.random() * 0.03, 'bandpass', 2);
-            if (Math.random() < 0.25) game.audio.burst(0.1 * k, 220, 0.25, 'lowpass', 0.7);
+            // from the nearest flames (the spatial pool does the distance)
+            const at = () => game.audio.at(this.hotX, (this.hotY || 0) + 0.5, this.hotZ);
+            at().burst(0.07 + 0.13 * Math.random(), 1400 + Math.random() * 3000, 0.02 + Math.random() * 0.03, 'bandpass', 2, 0, 'fire');
+            if (Math.random() < 0.25) at().burst(0.14, 220, 0.25, 'lowpass', 0.7, 0, 'fire');
         }
     }
 
@@ -501,7 +508,7 @@ export class Fire {
         }
         if (g.carFx) for (let i = 0; i < 14; i++) g.carFx.puff(P.x + (Math.random() - 0.5) * 3, P.y + Math.random() * 2, P.z + (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 4, 2 + Math.random() * 4, (Math.random() - 0.5) * 4, 1, 1.6 + Math.random());
         const dc = g.camera.position.distanceTo(P);
-        if (g.audio && g.audio.ok) { g.audio.impact(40 * Math.max(0.15, 1 - dc / 160), dc < 12); g.audio.burst(0.9 * Math.max(0.1, 1 - dc / 200), 70, 0.9, 'lowpass', 0.7); }
+        if (g.audio && g.audio.ok) { g.audio.at(P).explosion(1); g.audio.at(P).impact(40, dc < 12); }
         if (dc < 60) g.rig.addShake(Math.min(1.5, 14 / Math.max(4, dc)));
         if (fx) fx.hole(P.x, W.surfaceY(P.x, P.z, P.y), P.z, 0, 1, 0, 6);
         const d = g.destruction;
@@ -595,7 +602,7 @@ export class Fire {
         const g = this.game, fx = g.weapons && g.weapons.fx;
         const gy = this.world.groundAt(x, z, y + 1);
         if (fx) { fx.burst(x, y, z, 0, 1, 0, 14, 0xffa030, 6, 0.06, 9.8, 0.6, 1); fx.burst(x, y, z, 0, 1, 0, 8, 0x9fd0a0, 4, 0.03, 9.8, 0.5, 1); }
-        if (g.audio && g.audio.ok) { g.audio.burst(0.5, 3000, 0.08, 'highpass', 1); g.audio.burst(0.5, 160, 0.5, 'lowpass', 0.7); }
+        if (g.audio && g.audio.ok) { g.audio.at(x, y, z).glass(0.6); g.audio.at(x, y, z).burst(0.5, 160, 0.5, 'lowpass', 0.7, 0, 'fire'); }
         if (gy < this.world.waterLevelAt(x, z)) return;
         const n = this.add(x, gy, z, { kind: 'petrol', r: 1.5, fuel: 13, by });
         if (n) n.next = 0.05;

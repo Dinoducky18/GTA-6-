@@ -1,15 +1,69 @@
 // Settings and saved progress, kept in localStorage. Every access is wrapped: a private
 // window or blocked storage simply means nothing is remembered, never an error.
 
+// (antialias: the scene target is multisampled; every level smooths edges with FXAA, see PASSES)
 // dprCap: how many drawn pixels per screen pixel at most. A laptop set to 150 % or 200 %
 // display scaling reports 1.5 or 2; drawing at that density costs 2.25 to 4 times the
-// pixels for a difference few can see at this distance from the screen, and was the main
-// reason the top settings ran at 15 fps on laptops. Resolution scale applies on top.
+// pixels for a difference few can see at this distance from the screen. The scene itself
+// is drawn below that (PASSES renderScale and pixels) and scaled up by the last pass.
 export const QUALITY = {
+    // Very low: for weak integrated graphics (Intel HD 620 class). What is built into the
+    // island (the caps, textures, water) is Low's, so Low and Very low change into each
+    // other in play without a restart; what is drawn is far less (draw distance, trees,
+    // props, the passes, the people and the traffic: see PASSES and game.applySettings).
+    verylow: { resScale: 0.55, shadows: false, shadowSize: 1024, shadowRange: 60, drawDistance: 450, textureSize: 256, treeNear: 45, treeNearCap: 500, treeFarCap: 5000, propRadius: 55, propCap: 1500, plainCap: 16000, waterDetail: 64, antialias: false, dprCap: 1 },
     low: { resScale: 0.6, shadows: false, shadowSize: 1024, shadowRange: 70, drawDistance: 700, textureSize: 256, treeNear: 70, treeNearCap: 500, treeFarCap: 5000, propRadius: 110, propCap: 1500, plainCap: 16000, waterDetail: 64, antialias: false, dprCap: 1 },
-    medium: { resScale: 0.8, shadows: true, shadowSize: 1024, shadowRange: 90, drawDistance: 1000, textureSize: 512, treeNear: 110, treeNearCap: 1000, treeFarCap: 9000, propRadius: 150, propCap: 2500, plainCap: 30000, waterDetail: 96, antialias: true, dprCap: 1 },
-    high: { resScale: 1.0, shadows: true, shadowSize: 2048, shadowRange: 130, drawDistance: 1400, textureSize: 512, treeNear: 150, treeNearCap: 1800, treeFarCap: 14000, propRadius: 200, propCap: 4000, plainCap: 50000, waterDetail: 128, antialias: true, dprCap: 1 },
-    ultra: { resScale: 1.0, shadows: true, shadowSize: 2048, shadowRange: 170, drawDistance: 2000, textureSize: 512, treeNear: 220, treeNearCap: 3500, treeFarCap: 22000, propRadius: 280, propCap: 6000, plainCap: 70000, waterDetail: 160, antialias: true, dprCap: 1.25 },
+    medium: { resScale: 0.8, shadows: true, shadowSize: 1024, shadowRange: 80, drawDistance: 850, textureSize: 512, treeNear: 85, treeNearCap: 700, treeFarCap: 5000, propRadius: 110, propCap: 1800, plainCap: 22000, waterDetail: 80, antialias: false, dprCap: 1 },
+    high: { resScale: 1.0, shadows: true, shadowSize: 2048, shadowRange: 130, drawDistance: 1150, textureSize: 512, treeNear: 120, treeNearCap: 1300, treeFarCap: 9000, propRadius: 160, propCap: 3000, plainCap: 40000, waterDetail: 112, antialias: false, dprCap: 1 },
+    ultra: { resScale: 1.0, shadows: true, shadowSize: 2048, shadowRange: 200, drawDistance: 1500, textureSize: 512, treeNear: 160, treeNearCap: 2000, treeFarCap: 13000, propRadius: 200, propCap: 4000, plainCap: 50000, waterDetail: 128, antialias: false, dprCap: 1.25 },
+};
+
+// What each quality level switches on in the frame pipeline (web/src/render/). One
+// entry per pass; the player's own choices in the settings go over them (qualityOf).
+//   msaa         samples of the scene target (0 at every level: FXAA smooths edges)
+//   fxaa         edge smoothing after tone mapping
+//   ssao         samples of ambient occlusion (0: off)
+//   bloom        levels of the bloom chain (0: off)
+//   exposure     the picture's brightness follows the scene
+//   renderScale  the share of the picture's size the scene is drawn at (on top of the
+//                resolution scale); the last pass scales it up and sharpens it
+//   pixels       at most this many pixels are drawn in the scene, whatever the screen
+//                (about 1080p times renderScale squared): the scale goes down to meet it
+//   cullPx       single small meshes under this many pixels across (in a 1080-line
+//                picture) are not drawn (render/instcull.js)
+//   cascades     shadow cascades from the sun (0: none, up to 3), shadowFar how far they
+//                reach (m), shadowSize the three maps, shadowEvery: cascade i is redrawn
+//                every n-th frame (the last one with buildings only)
+//   reflections  'planar': the scene mirrored in wet roads; 'env': the sky probe only
+//                reflScale the mirror's size against the picture, reflEvery every n-th frame
+//   envSize      the reflection probe's sharpest level (cube face)
+//   motionFx     vignette and chromatic aberration that grow with speed
+//   drops        rain drops on the lens in heavy rain
+//   refraction   the sea shows what is under it, bent
+//   verylow only: simpleSky (the sky without clouds and stars: a fixed cost), farLite
+//                (the far ring's land only, no skyline), lampLights (how many of the
+//                street lamps nearest the camera light the world; render/nightlights.js),
+//                envFrozen (the reflection probe is drawn once at load and never again),
+//                beams (only this many of the activity markers' columns of light, the nearest),
+//                trimCars (a physical car's cockpit pieces and brake calipers left out when seen from outside)
+// Low and Medium freeze the probe too (envFrozen): its refresh was 80-90 ms on an Intel HD 620.
+export const PASSES = {
+    verylow: { renderScale: 0.8, pixels: 400000, cullPx: 24, fxaa: false, ssao: 0, bloom: 0, exposure: false, cascades: 0, shadowFar: 60, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 2, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 64, motionFx: false, drops: false, refraction: false, simpleSky: true, farLite: true, lampLights: 3, envFrozen: true, moonShadows: false, beams: 4, trimCars: true },
+    low: { renderScale: 0.85, pixels: 550000, cullPx: 10, fxaa: true, ssao: 0, bloom: 0, exposure: true, cascades: 0, shadowFar: 60, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 2, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: false, lampLights: 4, envFrozen: true, moonShadows: false },
+    medium: { renderScale: 0.85, pixels: 1000000, cullPx: 5, fxaa: true, ssao: 0, bloom: 4, exposure: true, cascades: 2, shadowFar: 80, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 3, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: true, lampLights: 4, envFrozen: true, moonShadows: false },
+    high: { renderScale: 0.75, pixels: 1250000, cullPx: 2, fxaa: true, ssao: 6, bloom: 5, exposure: true, cascades: 3, shadowFar: 130, shadowSize: [2048, 1024, 1024], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.25, reflEvery: 2, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
+    ultra: { renderScale: 0.85, pixels: 1600000, cullPx: 1.5, fxaa: true, ssao: 8, bloom: 6, exposure: true, cascades: 3, shadowFar: 200, shadowSize: [2048, 2048, 1024], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
+};
+
+// What one frame may cost at each level, everything counted (shadow cascades, the
+// wet-road mirror, the post-processing passes): what a mid-range laptop graphics chip
+// draws at 1080p within a 60 fps frame. web/test/budget.mjs measures views against it.
+export const BUDGET = {
+    verylow: { calls: 100, triangles: 250000 },
+    low: { calls: 120, triangles: 400000 },
+    medium: { calls: 150, triangles: 600000 },
+    high: { calls: 200, triangles: 1000000 },
+    ultra: { calls: 250, triangles: 1500000 },
 };
 
 export const DEFAULTS = {
@@ -33,6 +87,15 @@ export const DEFAULTS = {
     softBody: true,        // SOFT-BODY HOOK (optional): node-and-beam physics for the player's car and those near it
     softBodySoftness: 1.5, // how easily the bodywork bends (1 the solver's own default, 2 very soft)
     blood: true,
+    // the frame pipeline's passes: 'auto' follows the quality level (PASSES above)
+    ssao: 'auto',          // 'auto' | 'on' | 'off'
+    bloom: 'auto',         // 'auto' | 'on' | 'off'
+    fxaa: 'auto',          // 'auto' | 'on' | 'off'
+    reflections: 'auto',   // 'auto' | 'planar' | 'env'
+    motionFx: true,        // vignette and colour fringes at speed
+    lensDrops: true,       // rain drops on the lens (where the quality level has them)
+    grain: false,          // film grain
+    fpsCap: 60,            // frames a second at most: 30, 60, or 0 for no limit
     autoAim: true,         // pulling the trigger also aims down the sights (or the scope)
     autosave: 1,           // minutes between automatic saves (0: off; 1, 2, 5, 10)
     uiAnim: true,          // menu and HUD animation (the system's "reduce motion" switches it off too)
@@ -146,10 +209,26 @@ export function saveSettings(s) { return write(SKEY, s); }
 // The full quality description used by the renderer: preset plus the player's choices.
 export function qualityOf(settings) {
     const q = { ...QUALITY[settings.quality] };
-    q.name = settings.quality;
+    // (Very low is Low to every system that keys its own tables by the level's name: the
+    // traffic, the people, the rain, the interiors; what differs is in q.level and q.fx)
+    q.level = settings.quality;
+    q.name = settings.quality === 'verylow' ? 'low' : settings.quality;
     q.resScale = settings.resScale;
     q.shadows = settings.shadows;
-    q.drawDistance = settings.drawDistance;
+    // (a level's own draw distance is its ceiling unless the player moved the slider)
+    q.drawDistance = settings.manual && settings.manual.drawDistance ? settings.drawDistance : Math.min(settings.drawDistance, QUALITY[settings.quality].drawDistance);
+    // the passes of the frame pipeline: the level's, then the player's own choices
+    const fx = { ...(PASSES[settings.quality] || PASSES.high) };
+    const hi = PASSES.high;
+    if (settings.ssao === 'on') fx.ssao = fx.ssao || hi.ssao; else if (settings.ssao === 'off') fx.ssao = 0;
+    if (settings.bloom === 'on') fx.bloom = fx.bloom || hi.bloom; else if (settings.bloom === 'off') fx.bloom = 0;
+    if (settings.fxaa === 'on') fx.fxaa = true; else if (settings.fxaa === 'off') fx.fxaa = false;
+    if (settings.reflections === 'planar' || settings.reflections === 'env') fx.reflections = settings.reflections;
+    fx.msaa = q.antialias ? 4 : 0;
+    // (settings.fx: single entries by hand, e.g. { shadowSize: [512, 512, 512] }; the tests use it)
+    if (settings.fx && typeof settings.fx === 'object') Object.assign(fx, settings.fx);
+    if (!q.shadows) fx.cascades = 0; else if (!fx.cascades) fx.cascades = 1;
+    q.fx = fx;
     return q;
 }
 

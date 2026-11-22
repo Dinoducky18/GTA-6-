@@ -19,6 +19,7 @@ const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vect
 const _q = new THREE.Quaternion(), _m3 = new THREE.Matrix3(), _n = new THREE.Vector3();
 const _up = new THREE.Vector3(), _fw = new THREE.Vector3(), _rt = new THREE.Vector3();
 const contact = { nx: 0, nz: 0, depth: 0, px: 0, pz: 0 };
+const _comps = new Float64Array(4), _roll = new Float64Array(2);
 
 function tyreCurve(slip, B = 12) { return Math.sin(1.3 * Math.atan(B * slip)); }
 
@@ -213,7 +214,7 @@ export class Car {
         const nDriven = S.drive === 'A' ? 4 : 2;
         let grounded = 0;
         let skid = 0;
-        const comps = [0, 0, 0, 0];
+        const comps = _comps; comps.fill(0);      // (scratch: no arrays made in a physics step)
         for (let i = 0; i < 4; i++) {
             const w = this.wheels[i];
             // attachment point (top of the strut) at the body's centre height
@@ -229,7 +230,7 @@ export class Car {
             w.comp = comp; comps[i] = comp;
         }
         // anti-roll bars
-        const roll = [this.k * 0.6 * (comps[0] - comps[1]), this.k * 0.6 * (comps[2] - comps[3])];
+        const roll = _roll; roll[0] = this.k * 0.6 * (comps[0] - comps[1]); roll[1] = this.k * 0.6 * (comps[2] - comps[3]);
         for (let i = 0; i < 4; i++) {
             const w = this.wheels[i];
             if (!w.grounded) continue;
@@ -424,8 +425,9 @@ export class Car {
         const S = this.spec;
         let deepest = 0;
         const yb = Math.max(0.12, S.bottom * 0.75);
-        const pts = [[1, yb], [-1, yb], [1, S.H - 0.1], [-1, S.H - 0.1]];
-        for (const zs of [-1, 1]) for (const [xs, y] of pts) {
+        // the eight corners of the body (no arrays made: this runs every physics step)
+        for (let k = 0; k < 8; k++) {
+            const zs = k < 4 ? -1 : 1, xs = (k & 1) ? -1 : 1, y = (k & 2) ? S.H - 0.1 : yb;
             const p = _v3.set(xs * this.hw * 0.9, y - this.cg, zs * this.hl * 0.9).applyQuaternion(this.quat).add(this.pos);
             const gy = this.world.groundAt(p.x, p.z, p.y);
             const pen = gy - p.y;
@@ -499,6 +501,24 @@ export class Car {
                     this.crash(contact.px, (yb + yt) / 2, contact.pz, nx, nz, impact);
                 }
             }
+        }
+    }
+
+    // The damage a save holds, put back on a new body: the number (which slows the car)
+    // and dents to match it at the front, the back and the sides (the same places each
+    // time), so that a car that drives as damaged also looks it.
+    applySavedDamage(v) {
+        if (!(v > 0)) return;
+        this.damage = v;
+        if (!this.bodyGeo || !this.basePos) return;
+        const g = this.bodyGeo;
+        if (!g.boundingBox) g.computeBoundingBox();
+        const b = g.boundingBox, y = b.min.y + (b.max.y - b.min.y) * 0.35;
+        const amount = Math.min(0.24, 0.05 + v * 0.07);
+        const hits = [[0, b.max.z * 0.95, 0, -1], [0, b.min.z * 0.95, 0, 1], [b.max.x, b.max.z * 0.3, -1, 0], [b.min.x, b.min.z * 0.3, 1, 0]];
+        for (let k = 0; k < hits.length && k < 1 + Math.ceil(v * 1.5); k++) {
+            const [x, z, nx, nz] = hits[k];
+            this.dent(new THREE.Vector3(x, y, z), new THREE.Vector3(nx, 0, nz), amount);
         }
     }
 
@@ -611,7 +631,9 @@ export class Car {
         const names = { doorFL: 'door_fl', doorFR: 'door_fr', doorRL: 'door_rl', doorRR: 'door_rr', bonnet: 'bonnet', boot: 'boot', bumperF: 'bumper_f', bumperR: 'bumper_r' };
         for (const [name, p] of Object.entries(this.parts || {})) {
             const max = p.def.max || 0;
-            const state = p.gone ? 'off' : p.jammed ? 'jammed' : !p.latched || Math.abs(p.angle) > 0.03 ? 'open' : 'intact';
+            // (a soft body's panel: the solver's own state, cage.js applySoftState)
+            const soft = p.softState || 0;
+            const state = p.gone || soft >= 1.5 ? 'off' : soft >= 0.5 ? 'open' : p.jammed ? 'jammed' : !p.latched || Math.abs(p.angle) > 0.03 ? 'open' : 'intact';
             const e = { state, angle: Math.abs(p.angle), max, open: max ? Math.abs(p.angle) / max : 0, latched: !!p.latched, hp: p.hp };
             if (p.def.sill !== undefined) { e.sill = p.def.sill; e.top = p.def.top; }
             out[name] = e;

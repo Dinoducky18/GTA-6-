@@ -188,8 +188,8 @@ try {
     log(`first start: "${tuningShown}" then: ${det.note}`);
     check(/Tuning the game for your device/.test(tuningShown), `first start: no "Tuning the game for your device..." line ("${tuningShown}")`);
     check(det.device && det.device.kind === 'software' && det.device.tier === 0 && det.device.ms > 0, `first start: this software renderer was not classified as software (${JSON.stringify(det.device)})`);
-    check(det.quality === 'low' && det.shadows === false && det.autoRes === true && det.built === 'low' && !det.restart, `first start did not choose Low (${JSON.stringify({ q: det.quality, sh: det.shadows, ar: det.autoRes, built: det.built })})`);
-    check(/^Detected: .*software renderer.*Chosen: Low, \d+ % resolution, shadows off/.test(det.note), `first start: the title screen does not say what was detected and chosen ("${det.note}")`);
+    check((det.quality === 'low' || det.quality === 'verylow') && det.shadows === false && det.autoRes === true && (det.built === 'low' || det.built === 'verylow') && !det.restart, `first start did not choose Low or Very low (${JSON.stringify({ q: det.quality, sh: det.shadows, ar: det.autoRes, built: det.built })})`);
+    check(/^Detected: .*software renderer.*Chosen: (Very low|Low), \d+ % resolution, shadows off/.test(det.note), `first start: the title screen does not say what was detected and chosen ("${det.note}")`);
     check(det.saved, 'first start: the chosen settings were not saved');
     check(Object.keys(det.manual || {}).length === 0, `first start: settings marked as changed by hand (${JSON.stringify(det.manual)})`);
     check(!det.touch, 'the touch-screen note shows on a desktop');
@@ -239,7 +239,7 @@ try {
     const stClosed = await page.evaluate(() => ({ hidden: document.getElementById('soundtest').classList.contains('hidden'), settings: !document.getElementById('settings').classList.contains('hidden'), testing: !!window.__NH.audio.testing, muted: window.__NH.audio.muted }));
     check(stClosed.hidden && stClosed.settings && !stClosed.testing && stClosed.muted, `the sound test did not close back to the settings (${JSON.stringify(stClosed)})`);
     check(/Tuning the game for your device/.test(during), `"Detect my device" shows no tuning line ("${during}")`);
-    check(after.shadows === false && Object.keys(after.manual).length === 0 && after.quality === 'low' && after.ms > 0, `"Detect my device" did not reset the hand-made changes and choose again (${JSON.stringify(after)})`);
+    check(after.shadows === false && Object.keys(after.manual).length === 0 && (after.quality === 'low' || after.quality === 'verylow') && after.ms > 0, `"Detect my device" did not reset the hand-made changes and choose again (${JSON.stringify(after)})`);
     check(after.hand.drawDistance === 900 && after.hand.manual.drawDistance === true, `a change by hand is not marked (${JSON.stringify(after.hand)})`);
     check(after.kept === 900 && /left alone: draw distance/.test(after.summary), `an automatic choice overrode a setting changed by hand (draw distance ${after.kept}; "${after.summary}")`);
     await page.click('#settings button[data-act="back"]', { force: true, timeout: 60000 });
@@ -303,7 +303,7 @@ try {
     check(logic.rammedByCop === 0, `being rammed by the police raised the wanted level to ${logic.rammedByCop}`);
     check(logic.ramsCop === 1, `ramming a patrol car for 3 s gave ${logic.ramsCop} stars (expected 1)`);
     log(`quality in play: ultra ${JSON.stringify(logic.ultra)}, back to low ${JSON.stringify(logic.low)}`);
-    check(logic.ultra.name === 'ultra' && logic.ultra.traffic === 80 && logic.ultra.peds === 160 && logic.ultra.shadow === 4096 && logic.ultra.restart, 'switching to ultra in play did not apply');
+    check(logic.ultra.name === 'ultra' && logic.ultra.traffic === 80 && logic.ultra.peds === 160 && logic.ultra.shadow === 2048 && logic.ultra.restart, 'switching to ultra in play did not apply');
     check(logic.low.name === 'low' && logic.low.traffic === 26 && logic.low.peds === 40 && logic.low.shadow === 1024 && !logic.low.restart, 'switching back to low in play did not apply');
     check(logic.markersAtStart === 0, 'the new game starts on an activity marker');
 
@@ -311,21 +311,23 @@ try {
     // once in ten seconds, never up again, and not at all once the player has chosen
     const gov = await page.evaluate(() => {
         const g = window.__NH, t = g.tuner, s = g.settings, keep = JSON.stringify(s), out = {};
-        const run = (seconds, ms) => { g.stats.avgMs = ms; for (let i = 0; i < seconds * 5; i++) t.govern(g, 0.2); return s.quality; };
-        s.manual = {}; s.quality = 'high'; s.autoRes = false; s.traffic = 1; s.people = 1; s.device.stepped = null;
-        t.playT = 10; t.lowT = 0; t.sinceStep = 99;
-        out.a = run(5, 40);            // 25 frames a second for 5 s: not yet
-        out.b = run(2, 40);            // 7 s: one level down
+        // (the tuner judges the 1 % low of the frame times of each 5 s window: frames are faked through rawDt)
+        const raw0 = g.rawDt;
+        const run = (seconds, ms) => { const n = Math.round(seconds * 1000 / ms); for (let i = 0; i < n; i++) { g.rawDt = ms / 1000; t.govern(g, ms / 1000); } g.rawDt = raw0; return s.quality; };
+        s.manual = {}; s.quality = 'high'; s.autoRes = false; s.traffic = 1; s.people = 1; s.device.stepped = null; s.fpsCap = 60;
+        t.playT = 10; t.lowT = 0; t.sinceStep = 99; t.misses = 0; t.winN = 0; t.winT = 0;
+        out.a = run(12, 40);           // 25 frames a second for 12 s: two windows missed, not yet
+        out.b = run(4, 40);            // the third: one level down
         out.msg = document.getElementById('msg').textContent;
         out.undoButton = !!document.getElementById('btn-undostep');
-        out.c = run(8, 40);            // 8 s more: no second step within ten seconds
-        out.d = run(3, 40);            // 11 s after the first: the second
+        out.c = run(8, 40);            // 8 s more: no second step yet
+        out.d = run(10, 40);           // three more windows missed: the second
         out.e = run(30, 15);           // 66 frames a second for half a minute: it never goes back up
         t.undoStep();
         out.undo = s.quality; out.undoByHand = s.manual.quality === true;
         out.f = run(30, 40);           // chosen by hand now: left alone
-        s.manual = {}; s.quality = 'low'; t.sinceStep = 99; t.lowT = 0;
-        out.g = [run(8, 40), s.traffic, s.people];     // at Low: traffic and people thinned, once
+        s.manual = {}; s.quality = 'verylow'; t.sinceStep = 99; t.lowT = 0; t.misses = 0; t.winN = 0; t.winT = 0;
+        out.g = [run(16, 40), s.traffic, s.people];    // at the lowest level: traffic and people thinned, once
         t.sinceStep = 99;
         out.h = [run(20, 40), s.traffic, s.people];
         for (const k of Object.keys(s)) delete s[k];
@@ -341,7 +343,7 @@ try {
     check(/lowered to medium/.test(gov.msg) && gov.undoButton, `stepping down shows no notice or no undo in the settings ("${gov.msg}", undo button ${gov.undoButton})`);
     check(gov.e === 'low', `the quality went back up by itself (${gov.e})`);
     check(gov.undo === 'high' && gov.undoByHand && gov.f === 'high', `the undo did not bring the quality back for good (${JSON.stringify(gov)})`);
-    check(gov.g[1] === 0.5 && gov.g[2] === 0.5 && gov.h[1] === 0.5 && gov.h[0] === 'low', `at Low the traffic and people were not thinned once (${JSON.stringify([gov.g, gov.h])})`);
+    check(gov.g[1] === 0.5 && gov.g[2] === 0.5 && gov.h[1] === 0.5 && gov.h[0] === 'verylow', `at the lowest level the traffic and people were not thinned once (${JSON.stringify([gov.g, gov.h])})`);
 
     // sound: the live context runs and the engine is in its AudioWorklet
     const snd = await page.evaluate(async () => {

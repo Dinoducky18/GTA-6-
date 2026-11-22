@@ -225,7 +225,7 @@ export class Street {
                 let ax = P.x - mx, ay = ty - my, az = P.z - mz;
                 const l = Math.hypot(ax, ay, az) || 1; ax /= l; ay /= l; az /= l;
                 W.fx.flash(mx, my, mz, ax, ay, az, 0.26);
-                W.sound.shot('pistol', false, Math.max(0.2, 1 - d / 80));
+                W.sound.at({ x: mx, y: my, z: mz }).shot('pistol', false, 1);
                 peds.scare(p, 18);
                 p.mode = 'idle'; p.idle = 40;
                 const pv = game.mode === 'drive' && game.vehicle ? game.vehicle.speed : game.player.speed;

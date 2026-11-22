@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { assetIndex, assetBytes } from './store.js';
 import { TEXTURE_TIERS, noteTexture } from './textures.js';
+import { loadGlb } from './glb.js';
 
 function shrink(tex, max) {
     const im = tex && tex.image;
@@ -73,7 +74,12 @@ export async function loadModels(tier, step) {
     const out = {};
     for (const m of ix.models) {
         const bytes = assetBytes(`${m.id}.glb`);
-        const gltf = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
+        // the project's own .glb reader (assets/glb.js); three.js's loader only if it cannot read a file
+        let gltf;
+        try { gltf = await loadGlb(bytes); } catch (e) {
+            console.warn(`${m.id}.glb: ${e.message}; read with the bundled loader instead`);
+            gltf = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
+        }
         const seen = new Set();
         // materials of one .glb may share a texture: it is shrunk once (the first shrink
         // closes the image, so a second would be left holding an empty one)

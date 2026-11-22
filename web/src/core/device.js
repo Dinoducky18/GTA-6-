@@ -17,7 +17,7 @@ export const DEVICE_VERSION = 1;
 export const TARGET_FPS = 45;
 
 export const TIERS = [
-    { tier: 0, label: 'software renderer, no graphics card', quality: 'low', resScale: 0.5, megapixels: 0.35, shadows: false, drawDistance: 600, traffic: 0.5, people: 0.5, effects: 'reduced' },
+    { tier: 0, label: 'software renderer or very weak graphics', quality: 'verylow', resScale: 0.5, megapixels: 0.35, shadows: false, drawDistance: 450, traffic: 0.5, people: 0.5, effects: 'reduced' },
     { tier: 1, label: 'weak integrated graphics', quality: 'low', resScale: 0.7, megapixels: 0.8, shadows: false, drawDistance: 700, traffic: 0.8, people: 0.8, effects: 'reduced' },
     { tier: 2, label: 'integrated graphics', quality: 'medium', resScale: 0.75, megapixels: 1.3, shadows: true, drawDistance: 1000, traffic: 1.0, people: 1.0, effects: 'full' },
     { tier: 3, label: 'strong integrated graphics or an entry graphics card', quality: 'high', resScale: 0.9, megapixels: 2.1, shadows: true, drawDistance: 1200, traffic: 1.0, people: 1.0, effects: 'full' },
@@ -25,8 +25,8 @@ export const TIERS = [
     { tier: 5, label: 'fast graphics card', quality: 'ultra', resScale: 1.0, megapixels: 8.3, shadows: true, drawDistance: 2000, traffic: 1.2, people: 1.2, effects: 'full' },
 ];
 // the caps on devicePixelRatio that each quality preset uses (core/settings.js QUALITY)
-const DPR_CAP = { low: 1, medium: 1.25, high: 1.5, ultra: 2 };
-export const QUALITY_ORDER = ['low', 'medium', 'high', 'ultra'];
+const DPR_CAP = { verylow: 1, low: 1, medium: 1.25, high: 1.5, ultra: 2 };
+export const QUALITY_ORDER = ['verylow', 'low', 'medium', 'high', 'ultra'];
 // the settings detection may write, and the ones a hand change protects
 export const TUNED_KEYS = ['quality', 'resScale', 'shadows', 'drawDistance', 'traffic', 'people', 'effects', 'autoRes'];
 
@@ -202,10 +202,14 @@ export function baseTier(info) {
 // The measured frame time decides. ms is what a frame of the city took at the settings
 // of `tier` (drawing only: no traffic, people or physics), so a frame has to fit in 60 %
 // of the 22.2 ms that 45 frames a second allow. A tier up costs roughly twice as much.
+// fps: the frame-rate limit chosen in the settings (0: none, measured against 60): the
+// measurement is held against that cap, so a 30 a second limit lets a slower device keep
+// a higher level.
 export const BENCH_BUDGET_MS = (1000 / TARGET_FPS) * 0.6;
-export function refineTier(tier, ms) {
+export const benchBudget = (fps) => (fps > 0 ? (1000 / Math.min(60, Math.max(30, fps))) * 0.6 : BENCH_BUDGET_MS);
+export function refineTier(tier, ms, fps = 0) {
     if (!(ms > 0) || !isFinite(ms)) return tier;
-    const ratio = ms / BENCH_BUDGET_MS;
+    const ratio = ms / benchBudget(fps);
     let t = tier;
     if (ratio <= 0.2) t += 2;
     else if (ratio <= 0.45) t += 1;
@@ -236,7 +240,7 @@ export function settingsForTier(tier, info = {}) {
     return out;
 }
 
-const QUALITY_WORD = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra' };
+const QUALITY_WORD = { verylow: 'Very low', low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra' };
 export function describeChoice(c) {
     return `${QUALITY_WORD[c.quality] || c.quality}, ${Math.round(c.resScale * 100)} % resolution, shadows ${c.shadows ? 'on' : 'off'}, ` +
         `draw distance ${c.drawDistance} m, traffic ${Math.round(c.traffic * 100)} %, people ${Math.round(c.people * 100)} %, ` +

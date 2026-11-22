@@ -12,8 +12,11 @@ export const FAC = {
     // the counties: suburban houses (weatherboard and brick), barns, silos and grain
     // elevators, strip malls, petrol station shops, farm and machine sheds
     RANCH: 20, HOUSE_BRICK: 21, BARN: 22, SILO: 23, STRIP_MALL: 24, PETROL: 25, FARM_SHED: 26,
+    // the coastal city (world/districts/): Art Deco hotels and apartments in pastel render,
+    // with banded floors and corner windows
+    DECO: 27,
 };
-export const FAC_LAYERS = 27;
+export const FAC_LAYERS = 28;
 
 // tileW = bays*bayW, tileH = floors*floorH
 export const FAC_INFO = [
@@ -44,6 +47,7 @@ export const FAC_INFO = [
     { bays: 3, floors: 1, bayW: 4.0, floorH: 5.6, glass: 0.3 },    // strip mall (shop fronts below)
     { bays: 3, floors: 1, bayW: 4.0, floorH: 4.8, glass: 0.5 },    // petrol station shop
     { bays: 2, floors: 1, bayW: 6.0, floorH: 4.6, glass: 0.05 },   // farm shed
+    { bays: 3, floors: 3, bayW: 3.4, floorH: 3.3, glass: 0.5 },    // Art Deco: pastel render, bands, ribbon windows
 ];
 export const SHOP_H = 4.6;
 

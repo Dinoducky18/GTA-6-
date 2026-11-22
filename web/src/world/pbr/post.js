@@ -1,265 +1,277 @@
-// The picture after the scene is drawn, by quality:
-//   low      nothing: the scene goes straight to the screen, as before
-//   medium   bloom round bright lights, a gentle colour grade and vignette
-//   high     the same and ambient occlusion from the depth buffer (corners, gaps
-//            between things and the ground under cars darken)
-//   ultra    as high with more samples
-// The scene is drawn into a floating-point target (multisampled where the canvas would
-// have been), so lights can be brighter than white until the ACES tone mapping at the
-// very end. Works with every build: it needs no assets.
+// The picture after the scene is drawn. This file is the game's side of the renderer in
+// web/src/render/: it keeps the entry point the game has always called,
+//     game.post = new Post(renderer, quality);  game.post.render(scene, camera, night)
+// and behind it runs the frame pipeline (render/pipeline.js: cascaded shadows, the HDR
+// scene target, ambient occlusion, bloom, exposure, ACES and the grade, FXAA), tells it
+// each frame what the game is doing (the hour, the weather, the speed), and applies the
+// quality presets (settings.js: QUALITY[..].fx). Where the browser cannot draw into
+// floating-point targets the scene goes straight to the canvas, as it always could.
 
-import * as THREE from 'three';
+import { Pipeline, PASS_PRESETS } from '../../render/pipeline.js';
+import { Csm } from '../../render/csm.js';
+import { PlanarReflection } from '../../render/wetroad.js';
+import { InstanceCuller } from '../../render/instcull.js';
+import { PBR_UNIFORMS } from '../../render/pbr.glsl.js';
+import { NightLights } from '../../render/nightlights.js';
 
-const LEVEL = { low: 0, medium: 1, high: 2, ultra: 3 };
-
-const VERT = /* glsl */`
-    varying vec2 vUv;
-    void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
-
-const SSAO_FRAG = /* glsl */`
-    precision highp float;
-    uniform highp sampler2D tDepth; uniform mat4 uProj; uniform mat4 uProjInv; uniform vec2 uTexel; uniform float uRadius;
-    varying vec2 vUv;
-    vec3 viewPos(vec2 uv) {
-        float d = texture2D(tDepth, uv).x;
-        vec4 v = uProjInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
-        return v.xyz / v.w;
-    }
-    void main() {
-        float d = texture2D(tDepth, vUv).x;
-        if (d >= 0.99995) { gl_FragColor = vec4(1.0); return; }
-        vec3 p = viewPos(vUv);
-        float dist = -p.z;
-        if (dist > 110.0) { gl_FragColor = vec4(1.0); return; }
-        vec3 px1 = viewPos(vUv + vec2(uTexel.x, 0.0)), px0 = viewPos(vUv - vec2(uTexel.x, 0.0));
-        vec3 py1 = viewPos(vUv + vec2(0.0, uTexel.y)), py0 = viewPos(vUv - vec2(0.0, uTexel.y));
-        vec3 dx = abs(px1.z - p.z) < abs(p.z - px0.z) ? px1 - p : p - px0;
-        vec3 dy = abs(py1.z - p.z) < abs(p.z - py0.z) ? py1 - p : p - py0;
-        vec3 n = normalize(cross(dx, dy));
-        vec3 t = normalize(abs(n.y) < 0.9 ? cross(n, vec3(0.0, 1.0, 0.0)) : cross(n, vec3(1.0, 0.0, 0.0)));
-        vec3 b = cross(n, t);
-        float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-        float r = uRadius * clamp(dist / 10.0, 0.6, 2.5);
-        float occ = 0.0;
-        for (int i = 0; i < SAMPLES; i++) {
-            float fi = float(i);
-            float a = (fi + noise) * 2.399963;
-            float rr = sqrt((fi + 0.5) / float(SAMPLES));
-            vec3 sp = p + (t * cos(a) * rr + b * sin(a) * rr + n * (0.12 + 0.75 * (1.0 - rr))) * r;
-            vec4 c = uProj * vec4(sp, 1.0);
-            vec2 suv = c.xy / c.w * 0.5 + 0.5;
-            float sz = viewPos(suv).z;
-            float range = smoothstep(0.0, 1.0, r / max(abs(p.z - sz), 1e-3));
-            occ += step(sp.z + 0.02 + dist * 0.002, sz) * range;
-        }
-        float ao = 1.0 - occ / float(SAMPLES);
-        ao = mix(1.0, ao, smoothstep(110.0, 60.0, dist));
-        gl_FragColor = vec4(ao, ao, ao, 1.0);
-    }`;
-
-const BRIGHT_FRAG = /* glsl */`
-    precision highp float;
-    uniform sampler2D tColor; uniform float uThreshold; uniform vec2 uTexel;
-    varying vec2 vUv;
-    void main() {
-        // four taps: the average of a 4 x 4 block of the scene
-        vec3 c = texture2D(tColor, vUv + uTexel * vec2(-1.0, -1.0)).rgb + texture2D(tColor, vUv + uTexel * vec2(1.0, -1.0)).rgb
-               + texture2D(tColor, vUv + uTexel * vec2(-1.0, 1.0)).rgb + texture2D(tColor, vUv + uTexel * vec2(1.0, 1.0)).rgb;
-        c *= 0.25;
-        float l = max(c.r, max(c.g, c.b));
-        c *= smoothstep(uThreshold, uThreshold * 2.2, l);
-        gl_FragColor = vec4(min(c, vec3(24.0)), 1.0);
-    }`;
-
-const DOWN_FRAG = /* glsl */`
-    precision highp float;
-    uniform sampler2D tColor; uniform vec2 uTexel;
-    varying vec2 vUv;
-    void main() {
-        vec3 c = texture2D(tColor, vUv + uTexel * vec2(-1.0, -1.0)).rgb + texture2D(tColor, vUv + uTexel * vec2(1.0, -1.0)).rgb
-               + texture2D(tColor, vUv + uTexel * vec2(-1.0, 1.0)).rgb + texture2D(tColor, vUv + uTexel * vec2(1.0, 1.0)).rgb;
-        gl_FragColor = vec4(c * 0.25, 1.0);
-    }`;
-
-const UP_FRAG = /* glsl */`
-    precision highp float;
-    uniform sampler2D tColor; uniform sampler2D tAdd; uniform vec2 uTexel;
-    varying vec2 vUv;
-    void main() {
-        // a tent over the smaller level, added to this one
-        vec3 c = texture2D(tColor, vUv + uTexel * vec2(-1.0, -1.0)).rgb + texture2D(tColor, vUv + uTexel * vec2(1.0, -1.0)).rgb
-               + texture2D(tColor, vUv + uTexel * vec2(-1.0, 1.0)).rgb + texture2D(tColor, vUv + uTexel * vec2(1.0, 1.0)).rgb;
-        gl_FragColor = vec4(c * 0.25 + texture2D(tAdd, vUv).rgb, 1.0);
-    }`;
-
-const FINAL_FRAG = /* glsl */`
-    uniform sampler2D tColor; uniform sampler2D tBloom; uniform sampler2D tAO;
-    uniform vec2 uAOTexel; uniform float uBloom; uniform float uAO; uniform float uNight;
-    varying vec2 vUv;
-    void main() {
-        vec3 c = texture2D(tColor, vUv).rgb;
-        #ifdef USE_AO
-            float ao = texture2D(tAO, vUv + uAOTexel * vec2(-1.0, -1.0)).r + texture2D(tAO, vUv + uAOTexel * vec2(1.0, -1.0)).r
-                     + texture2D(tAO, vUv + uAOTexel * vec2(-1.0, 1.0)).r + texture2D(tAO, vUv + uAOTexel * vec2(1.0, 1.0)).r;
-            ao *= 0.25;
-            // occlusion takes ambient light away, not the sun: less of it on bright pixels
-            float l0 = max(c.r, max(c.g, c.b));
-            c *= mix(1.0, ao, uAO * (1.0 - 0.5 * smoothstep(0.6, 2.0, l0)));
-        #endif
-        c += texture2D(tBloom, vUv).rgb * uBloom;
-        // grade: a little more contrast and colour, cooler shadows by night
-        float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-        c = mix(vec3(l), c, 1.1);
-        c = mix(c, c * c * (3.0 - 2.0 * min(c, vec3(1.0))), 0.06 * step(l, 1.0));
-        c *= mix(vec3(1.0), vec3(0.94, 0.98, 1.08), uNight * 0.6 * (1.0 - smoothstep(0.0, 0.5, l)));
-        vec2 q = vUv - 0.5;
-        c *= 1.0 - 0.16 * smoothstep(0.3, 0.95, dot(q, q) * 2.0);
-        gl_FragColor = vec4(max(c, vec3(0.0)), 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-        // a little noise against banding in skies
-        gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
-    }`;
+const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export class Post {
     constructor(renderer, quality) {
         this.renderer = renderer;
         this.quality = quality;
-        this.size = new THREE.Vector2();
-        this.w = 0; this.h = 0; this.builtLevel = -1;
-        this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-        this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null);
-        this.quad.frustumCulled = false;
-        this.scene = new THREE.Scene();
-        this.scene.add(this.quad);
-        const mat = (frag, uniforms, defines) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false });
-        this.mBright = mat(BRIGHT_FRAG, { tColor: { value: null }, uThreshold: { value: 1.2 }, uTexel: { value: new THREE.Vector2() } });
-        this.mDown = mat(DOWN_FRAG, { tColor: { value: null }, uTexel: { value: new THREE.Vector2() } });
-        this.mUp = mat(UP_FRAG, { tColor: { value: null }, tAdd: { value: null }, uTexel: { value: new THREE.Vector2() } });
-        this.mSsao = null;
-        this.mFinal = null;
-        // lights brighter than white need a floating-point target; without one, no post
-        this.failed = !(renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'));
-        renderer.info.autoReset = false;
-    }
-
-    // The size of the picture changed and nothing else (automatic resolution, a window
-    // resize): the targets get the new size and the two materials stay, so no shader is
-    // compiled again. Returns false if the set of targets itself has to change.
-    resizeTargets(w, h) {
-        if (!this.rtScene || !this.mFinal) return false;
-        let levels = 0;
-        for (let i = 0, ww = w >> 1, hh = h >> 1; i < 5 && (i === 0 || (ww > 8 && hh > 8)); i++, ww >>= 1, hh >>= 1) levels++;
-        if (levels !== this.bloom.length || levels === 0) return false;
-        this.rtScene.setSize(w, h);
-        for (let i = 0, ww = w >> 1, hh = h >> 1; i < levels; i++, ww >>= 1, hh >>= 1) { this.bloom[i].down.setSize(Math.max(2, ww), Math.max(2, hh)); this.bloom[i].up.setSize(Math.max(2, ww), Math.max(2, hh)); }
-        if (this.rtAO) { this.rtAO.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); this.mSsao.uniforms.uTexel.value.set(2 / w, 2 / h); }
-        this.mFinal.uniforms.uAOTexel.value.set(1 / w, 1 / h);
-        this.w = w; this.h = h;
-        return true;
-    }
-
-    // The target the scene is drawn into, built if need be: shaders are compiled for it
-    // behind the loading screen (a program for a float target is not the one for the
-    // screen), see Game.init().
-    warmTarget() {
-        const level = this.failed ? 0 : (LEVEL[this.quality.name] ?? 2);
-        if (level === 0) return null;
-        this.renderer.getDrawingBufferSize(this.size);
-        const w = Math.max(4, Math.floor(this.size.x)), h = Math.max(4, Math.floor(this.size.y));
-        if (w !== this.w || h !== this.h || level !== this.builtLevel) { if (level !== this.builtLevel || !this.resizeTargets(w, h)) this.build(level, w, h); }
-        return this.rtScene;
-    }
-
-    build(level, w, h) {
-        this.dispose();
-        const samples = this.quality.antialias ? 4 : 0;
-        const depth = new THREE.DepthTexture(w, h);
-        depth.type = THREE.UnsignedIntType;
-        this.rtScene = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples, depthTexture: depth, depthBuffer: true, stencilBuffer: false });
-        this.rtScene.texture.minFilter = this.rtScene.texture.magFilter = THREE.LinearFilter;
-        const small = (ww, hh, type = THREE.HalfFloatType) => {
-            const rt = new THREE.WebGLRenderTarget(Math.max(2, ww), Math.max(2, hh), { type, depthBuffer: false, stencilBuffer: false });
-            rt.texture.minFilter = rt.texture.magFilter = THREE.LinearFilter;
-            return rt;
+        this.pipeline = new Pipeline(renderer);
+        // On the weakest levels three.js does not ask the driver whether each program linked
+        // (getProgramParameter right after the link waits for the compile to finish: a stall
+        // per program on an integrated chip). A broken shader then shows as a missing object
+        // instead of a console message; the tests run the other levels with the check on.
+        if (quality.level === 'verylow' || quality.level === 'low') renderer.debug.checkShaderErrors = false;
+        this.failed = !this.pipeline.ok;
+        this.game = null;
+        this.csm = null;
+        this.planar = null;
+        // what the frame looks like; the pipeline reads it (see Pipeline.render)
+        this.frame = {
+            dt: 0.016, time: 0, night: 0, look: { day: 1, sunset: 0, night: 0, overcast: 0 }, speed: 0, wet: 0, rain: 0, planeY: 0,
+            bloom: 0.4, threshold: 4, knee: 2, exposure: 1, vignette: 0.16, aberration: 0, drops: 0, grain: 0, ao: 0.8,
         };
-        this.bloom = [];
-        // (always one level, however small the picture: render() reads the first and the last)
-        for (let i = 0, ww = w >> 1, hh = h >> 1; i < 5 && (i === 0 || (ww > 8 && hh > 8)); i++, ww >>= 1, hh >>= 1) this.bloom.push({ down: small(ww, hh), up: small(ww, hh) });
-        const ao = level >= 2;
-        this.rtAO = ao ? small(w >> 1, h >> 1, THREE.UnsignedByteType) : null;
-        if (ao) {
-            this.mSsao = new THREE.ShaderMaterial({
-                vertexShader: VERT, fragmentShader: SSAO_FRAG, depthTest: false, depthWrite: false, toneMapped: false,
-                defines: { SAMPLES: level >= 3 ? 12 : 8 },
-                uniforms: { tDepth: { value: depth }, uProj: { value: new THREE.Matrix4() }, uProjInv: { value: new THREE.Matrix4() }, uTexel: { value: new THREE.Vector2(2 / w, 2 / h) }, uRadius: { value: 0.75 } },
-            });
+        this.fx = this.fxOf(quality);
+        this.pipeline.configure(this.fx);
+        if (renderer.gpuMem) renderer.gpuMem.quality = quality.name;
+        this.warmed = 0;
+        // what the shaders were built for (warmUp compiles these passes and no others)
+        this.builtFx = { ...this.fx };
+        this.builtShadows = !!quality.shadows;
+    }
+
+    // Would quality q need shader programs that were not built at load? (a pass that was
+    // off, shadows that were off, the physical car materials of a game started on Low)
+    needsPrograms(q) {
+        const fx = this.fxOf(q), b = this.builtFx, B = this.game && this.game.builtQuality;
+        return !!((q.shadows && !this.builtShadows) || (fx.ssao > 0 && !(b.ssao > 0)) || (fx.bloom > 0 && !(b.bloom > 0))
+            || (fx.reflections === 'planar' && b.reflections !== 'planar') || (fx.refraction && !b.refraction)
+            || (fx.exposure && !b.exposure) || (fx.fxaa && !b.fxaa) || (B && B.name === 'low' && q.name !== 'low'));
+    }
+
+    // The passes as the started game can draw them without new programs: what was off at
+    // load stays off until a restart (the settings offer one).
+    capFx(fx) {
+        const b = this.builtFx;
+        if (!(b.ssao > 0)) fx.ssao = 0;
+        if (!(b.bloom > 0)) fx.bloom = 0;
+        if (b.reflections !== 'planar') fx.reflections = 'env';
+        if (!b.refraction) fx.refraction = false;
+        if (!b.exposure) fx.exposure = false;
+        if (!b.fxaa) fx.fxaa = false;
+        return fx;
+    }
+
+    // The frame can be drawn smaller than the canvas without allocating anything.
+    get dynamicResolution() { return !this.failed; }
+    setScale(s) { this.pipeline.setScale(s); }
+
+    fxOf(q) { return { ...PASS_PRESETS.high, ...(q.fx || {}) }; }
+
+    // Once the world and the game exist: shadows, the wet-road mirror, what the mirror leaves out.
+    attach(game) {
+        this.game = game;
+        const world = game.world, fx = this.fx;
+        // the street lamps nearest the camera as real lights (before any shader is compiled:
+        // their number is in every program)
+        game.nightLights = new NightLights(game);
+        if (this.failed) { this.applyWorld(); return; }
+        this.csm = new Csm(game.scene, world.sky.sun, this.renderer);
+        this.csm.configure(fx);
+        this.pipeline.csm = this.csm;
+        this.planar = new PlanarReflection();
+        this.planar.configure(fx);
+        this.pipeline.planar = this.planar;
+        const city = world.city;
+        // the world's instanced kinds, culled per pass: the camera's and each cascade's (render/instcull.js)
+        this.culler = new InstanceCuller();
+        for (const fl of city.fields || []) {
+            if (fl.mesh && fl.mesh.isInstancedMesh && fl.capacity >= 8) this.culler.add(fl.mesh);
+            for (const m of new Set(fl.meshes || [])) if (m.isInstancedMesh && m.instanceMatrix.count >= 8) this.culler.add(m);     // (world/pbr/lodfield.js: a mesh per level)
         }
-        this.mFinal = new THREE.ShaderMaterial({
-            vertexShader: VERT, fragmentShader: FINAL_FRAG, depthTest: false, depthWrite: false, defines: ao ? { USE_AO: '' } : {},
-            uniforms: { tColor: { value: this.rtScene.texture }, tBloom: { value: null }, tAO: { value: ao ? this.rtAO.texture : null }, uAOTexel: { value: new THREE.Vector2(1 / w, 1 / h) }, uBloom: { value: 0.3 }, uAO: { value: 0.6 }, uNight: { value: 0 } },
-        });
-        this.w = w; this.h = h; this.builtLevel = level;
+        this.culler.scene = game.scene;
+        this.culler.minPx = fx.cullPx ?? 2;
+        this.pipeline.culler = this.culler;
+        this.csm.culler = this.culler;
+        if (city.buildings) city.buildings.userData.shadowFar = true;     // the far cascade draws these only (render/csm.js)
+        for (const o of [city.groundMesh, world.rain && world.rain.mesh, world.rain && world.rain.splash, world.water && world.water.mesh, world.water && world.water.lake, world.rain && world.rain.bolt]) this.planar.exclude(o);
+        if (world.rain) world.rain.groundAt = (x, z, y) => world.groundAt(x, z, y);
+        this.pipeline.onScene = () => this.allocatePlanar();
+        this.allocatePlanar();
+        this.applyWorld();
     }
 
-    dispose() {
-        if (this.rtScene) { this.rtScene.depthTexture.dispose(); this.rtScene.dispose(); this.rtScene = null; }
-        if (this.bloom) for (const b of this.bloom) { b.down.dispose(); b.up.dispose(); }
-        this.bloom = null;
-        if (this.rtAO) { this.rtAO.dispose(); this.rtAO = null; }
-        if (this.mSsao) { this.mSsao.dispose(); this.mSsao = null; }
-        if (this.mFinal) { this.mFinal.dispose(); this.mFinal = null; }
+    // What the level changes outside the pipeline: the sky's cost, the reflection probe,
+    // the far skyline, how many street lamps light the world (render/nightlights.js).
+    applyWorld() {
+        const g = this.game, fx = this.fx;
+        if (!g || !g.world) return;
+        const sky = g.world.sky;
+        sky.envFrozen = !!fx.envFrozen;
+        sky.uniforms.uSimple.value = fx.simpleSky ? 1 : 0;
+        const far = g.world.city && g.world.city.far;
+        if (far && far.sky) far.sky.visible = !fx.farLite;
+        if (g.nightLights) g.nightLights.setQuality(fx);
     }
 
-    pass(material, target) {
-        this.quad.material = material;
-        this.renderer.setRenderTarget(target);
-        this.renderer.render(this.scene, this.camera);
+    allocatePlanar() {
+        const p = this.pipeline;
+        if (this.planar && this.fx.reflections === 'planar' && p.W && (!this.planar.target || this._pw !== p.W || this._ph !== p.H)) {
+            this._pw = p.W; this._ph = p.H;
+            if (this.planar.allocate(p.W, p.H)) p.allocations++;
+        }
     }
 
-    // night: 0 by day, 1 at night (bloom reaches further down then)
+    // A change of quality in the settings or by the automatic tuner. Stepping down
+    // switches passes off and builds nothing; stepping up allocates what is missing.
+    // full: also what needs new programs (on the title screen, before a game: the game
+    // compiles them behind it with warmShaders); in play such parts wait for a restart.
+    applyQuality(quality, full = false) {
+        this.quality = quality;
+        this.fx = this.fxOf(quality);
+        if (!full) this.capFx(this.fx);
+        if (this.renderer.gpuMem) this.renderer.gpuMem.quality = quality.name;
+        if (this.failed) return;
+        this.pipeline.configure(this.fx);
+        if (this.csm) {
+            const shadows = quality.shadows && (full || this.builtShadows);
+            this.csm.configure({ ...this.fx, cascades: shadows ? this.fx.cascades : 0 });
+            // shadows wanted but the shaders were built without them (a start with shadows off): only before play
+            if (shadows && !this.csm.enabled) { this.renderer.shadowMap.enabled = true; this.csm.setCasting(true); }
+        }
+        if (full) { this.builtFx = { ...this.fx }; this.builtShadows = this.builtShadows || !!quality.shadows; }
+        if (this.planar) { this.planar.configure(this.fx); this._pw = 0; }
+        if (this.culler) this.culler.minPx = this.fx.cullPx ?? 2;
+        this.applyWorld();
+    }
+
+    // Kept for callers of the earlier Post: the target the scene is drawn into, and a
+    // change of picture size (the pipeline's targets follow the canvas by themselves and
+    // automatic resolution only moves a viewport inside them: nothing to do).
+    warmTarget() { if (this.failed) return null; this.pipeline.setSize(); return this.pipeline.scene ? this.pipeline.scene.rt : null; }
+    resizeTargets() { return !this.failed; }
+
+    // Before warmUp, behind the loading screen: every program the scene needs, compiled in
+    // parallel where the browser can (KHR_parallel_shader_compile through
+    // renderer.compileAsync), so the warm-up frame finds them linked and the loading screen
+    // does not freeze on one long compile. Returns the number of new programs.
+    async warmAsync(scene, camera) {
+        const r = this.renderer;
+        if (this.failed || !r.compileAsync) return 0;
+        const before = r.info.programs ? r.info.programs.length : 0;
+        const hidden = [];
+        scene.traverse((o) => { if (o.visible === false && !o.isLight && !o.userData.noWarm) { hidden.push(o); o.visible = true; } });
+        try {
+            r.setRenderTarget(this.warmTarget());
+            await Promise.race([r.compileAsync(scene, camera), new Promise((res) => setTimeout(res, 20000))]);
+        } catch (e) { /* the warm-up frame compiles what is left */ } finally {
+            for (const o of hidden) o.visible = false;
+            r.setRenderTarget(null);
+        }
+        return (r.info.programs ? r.info.programs.length : 0) - before;
+    }
+
+    // Everything that can be compiled is compiled now (behind the loading screen).
+    warmUp(scene, camera) {
+        if (this.failed) { try { this.renderer.compile(scene, camera); } catch (e) { /* compiled lazily */ } return 0; }
+        this.fill(0.016);
+        this.allocatePlanar();
+        // the people (one InstancedMesh of boxes, game/figure.js) exist once the game has started
+        const pool = this.game && this.game.people && this.game.people.pool;
+        if (this.culler && pool && pool.mesh) this.culler.add(pool.mesh);
+        const n = this.pipeline.warmUp(scene, camera, this.frame);
+        this.warmed = this.renderer.info.programs ? this.renderer.info.programs.length : 0;
+        return n;
+    }
+
+    // The frame's numbers from the state of the game.
+    fill(dt) {
+        const f = this.frame, g = this.game;
+        f.dt = dt;
+        if (!g) return f;
+        const sky = g.world.sky, w = g.world.weather, s = g.settings;
+        const e = sky.elevation ?? 40, night = sky.night;
+        f.time = g.world.time;
+        f.night = night;
+        f.look.day = sstep(5, 20, e);
+        f.look.sunset = sstep(-7, 0, e) * (1 - sstep(4, 18, e)) * (1 - w.overcast * 0.7);
+        f.look.night = night;
+        f.look.overcast = w.overcast;
+        f.wet = w.wet; f.rain = w.rain;
+        // speed: felt from about 90 km/h, all of it at 250
+        const v = g.vehicle, reduced = s.effects === 'reduced';
+        const sp = g.state === 'playing' && g.mode === 'drive' && v ? Math.abs(v.speed || 0) : 0;
+        const target = this.fx.motionFx && s.motionFx !== false && !reduced ? sstep(25, 70, sp) : 0;
+        f.speed += (target - f.speed) * Math.min(1, dt * 3);
+        f.vignette = 0.15 + 0.13 * f.speed;
+        f.aberration = 0.0065 * f.speed;
+        f.drops = this.fx.drops && s.lensDrops !== false && !reduced && g.state === 'playing' ? sstep(0.55, 0.95, w.rain) * 0.9 : 0;
+        f.grain = s.grain ? 0.035 : 0;
+        // bloom: lamps and windows glow more at night, the sun's glare by day
+        f.threshold = 4.0 - 2.6 * night;
+        f.knee = f.threshold * 0.5;
+        f.bloom = 0.32 + 0.3 * night + 0.12 * sky.dusk * (1 - night);
+        f.ao = 0.8;
+        // (a lift at night; more where no exposure pass adapts to the dark: Low)
+        f.exposure = 1 + (this.pipeline.on.exposure ? 0.1 : 0.55) * night;
+        // the road plane for the mirror: the ground under the camera's focus
+        const c = g.camera.position;
+        const p = g.mode === 'drive' && v ? (v.pos || v.group.position) : g.player && g.player.pos ? g.player.pos : c;
+        f.planeY = g.world.groundAt(p.x, p.z, c.y + 2) + 0.02;
+        PBR_UNIFORMS.nhWeather.value.set(w.wet, w.rain, g.world.time % 3600, w.wind);
+        return f;
+    }
+
+    // night: 0 by day, 1 at night (kept for callers; the frame is filled from the game)
     render(scene, camera, night = 0) {
         const r = this.renderer;
-        r.info.reset();
-        const level = this.failed ? 0 : (LEVEL[this.quality.name] ?? 2);
-        if (level === 0) {
-            // (quality dropped to Low in play: the targets of the level before are not kept)
-            if (this.rtScene) { this.dispose(); this.w = this.h = 0; this.builtLevel = -1; }
-            r.setRenderTarget(null); r.render(scene, camera); return;
-        }
-        r.getDrawingBufferSize(this.size);
-        const w = Math.max(4, Math.floor(this.size.x)), h = Math.max(4, Math.floor(this.size.y));
-        if (w !== this.w || h !== this.h || level !== this.builtLevel) { if (level !== this.builtLevel || !this.resizeTargets(w, h)) this.build(level, w, h); }
-        r.setRenderTarget(this.rtScene);
-        r.render(scene, camera);
-        if (this.rtAO) {
-            const u = this.mSsao.uniforms;
-            u.uProj.value.copy(camera.projectionMatrix); u.uProjInv.value.copy(camera.projectionMatrixInverse);
-            this.pass(this.mSsao, this.rtAO);
-        }
-        // bloom: bright parts, down a chain of halves, back up adding each level
-        const B = this.bloom;
-        this.mBright.uniforms.tColor.value = this.rtScene.texture;
-        this.mBright.uniforms.uThreshold.value = 4.0 - 2.0 * night;
-        this.mBright.uniforms.uTexel.value.set(1 / w, 1 / h);
-        this.pass(this.mBright, B[0].down);
-        for (let i = 1; i < B.length; i++) {
-            this.mDown.uniforms.tColor.value = B[i - 1].down.texture;
-            this.mDown.uniforms.uTexel.value.set(1 / B[i - 1].down.width, 1 / B[i - 1].down.height);
-            this.pass(this.mDown, B[i].down);
-        }
-        let prev = B[B.length - 1].down;
-        for (let i = B.length - 2; i >= 0; i--) {
-            this.mUp.uniforms.tColor.value = prev.texture;
-            this.mUp.uniforms.tAdd.value = B[i].down.texture;
-            this.mUp.uniforms.uTexel.value.set(1 / prev.width, 1 / prev.height);
-            this.pass(this.mUp, B[i].up);
-            prev = B[i].up;
-        }
-        const f = this.mFinal.uniforms;
-        f.tBloom.value = prev.texture;
-        f.uBloom.value = 0.05 + 0.02 * night;
-        f.uNight.value = night;
-        this.pass(this.mFinal, null);
+        if (this.failed) { if (this.game && this.game.nightLights) this.game.nightLights.update(this.game.rawDt || 0.016, this.game.world.sky.dusk); r.info.reset(); r.setRenderTarget(null); r.render(scene, camera); return; }
+        const f = this.fill(this.game ? this.game.rawDt || this.game.frameDt || 0.016 : 0.016);
+        if (!this.game) f.night = f.look.night = night;
+        // the moon casts the cascades on High and Ultra only (PASSES moonShadows); elsewhere at
+        // night nothing is drawn into them (no program changes: render/csm.js)
+        this.pipeline.noShadows = !!(this.game && this.game.world.sky.useMoon && !this.fx.moonShadows);
+        if (this.game && this.game.nightLights) this.game.nightLights.update(f.dt, this.game.world.sky.dusk);
+        // Very low: of the activity markers' columns of light (a draw call each) only the
+        // nearest few are drawn
+        const hid = this.fx.beams > 0 ? this.limitBeams(camera, this.fx.beams) : null;
+        if (this.fx.trimCars) this.trimCars(hid || (this._hid || (this._hid = [])));
+        this.pipeline.render(scene, camera, f);
+        const back = hid || this._hid;
+        if (back && back.length) { for (const b of back) b.visible = true; back.length = 0; }
     }
+
+    // Very low: what of a physical car cannot be seen from outside is not drawn: the
+    // cockpit's moving pieces (steering wheel, needles, column cover: a draw call each) and
+    // the brake calipers behind the wheels; from the driver's seat the player's own stay.
+    trimCars(hid) {
+        const g = this.game;
+        if (!g || !g.vehicles) return;
+        const inside = g.rig && g.rig.mode === 1 && g.mode === 'drive' ? g.vehicle : null;
+        for (const v of g.vehicles) {
+            if (v === inside || !v.group || !v.group.visible) continue;
+            if (v.cockpit) for (const k in v.cockpit) { const m = v.cockpit[k]; if (m && m.visible) { m.visible = false; hid.push(m); } }
+            if (v.wheelMeshes) for (const w of v.wheelMeshes) { const c = w && w.pivot && w.pivot.userData.cal; if (c && c.visible) { c.visible = false; hid.push(c); } }
+        }
+    }
+
+    limitBeams(camera, keep) {
+        const A = this.game && this.game.activities;
+        if (!A || !A.markers) return null;
+        const c = camera.position, near = this._near || (this._near = []), hid = this._hid || (this._hid = []);
+        near.length = 0;
+        for (const m of A.markers) if (m.beam && m.beam.visible) near.push(m);
+        if (near.length <= keep) return null;
+        near.sort((a, b) => ((a.x - c.x) ** 2 + (a.z - c.z) ** 2) - ((b.x - c.x) ** 2 + (b.z - c.z) ** 2));
+        for (let i = keep; i < near.length; i++) { near[i].beam.visible = false; hid.push(near[i].beam); }
+        return hid;
+    }
+
+    report() { return this.failed ? { passes: [], targets: [], targetBytes: 0, programs: this.renderer.info.programs.length } : this.pipeline.report(); }
+
+    dispose() { this.pipeline.dispose(); if (this.planar) this.planar.release(); }
 }

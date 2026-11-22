@@ -18,6 +18,8 @@
 //   near     a rigid car pushes a soft car that has another soft car beside it
 //   centre   on a motorbike the cars round the rider are the soft ones, not those where the rider got on
 //   scrape   rubbing along a wall is reported for the scrape sound
+//   straight a car driven straight on a flat road keeps level (roll under 0.5 deg) and on its line (under 0.3 m
+//            to the side over 200 m): the player's own car and a hatch, a pickup, an SUV and a van
 // Exit code 1 if a check fails, on any page error or console error and on any network request.
 
 import { createRequire } from 'node:module';
@@ -53,6 +55,7 @@ async function install() {
         g.settings.traffic = 0; g.settings.people = 0;
         if (g.traffic) g.traffic.agents.length = 0;
         g.soft.host.cap = 4;
+        g.softAll = true;          // (at Low the game makes only the player's car and cars just hit soft: these checks want the near ones too)
         const T = window.__T = { spawned: [], colliders: [], drive: null, each: null, cap: 4, roads: null };
         // the test's hand on the controls, and something to run every frame
         const poll = g.input.poll.bind(g.input);
@@ -463,6 +466,72 @@ check('scrape', 'rubbing along a wall is reported for the scrape sound', async (
     const r = await page.evaluate(() => { const v = window.__NH.vehicle, R = window.__T.rec; delete v.scraping; return { max: R.max, sets: R.sets, speed: v.speed, damage: v.damage }; });
     console.log(`  along a wall at 36 km/h, leaning on it for 1.6 s: scraping was reported ${r.sets} time(s), ${r.max.toFixed(1)} m/s at the most (the sound is at full level from 10 m/s)`);
     expect(r.sets >= 5 && r.max > 3, 'the car rubbed along a wall and no scrape was reported');
+});
+
+check('straight', 'driven straight on a flat road, the car stays level and on its line (the own car and four others)', async () => {
+    // a straight, flat stretch of 260 m with nothing across it, nearest to the start
+    const road = await page.evaluate(() => {
+        const g = window.__NH, plan = g.world.plan, s0 = g.startSpot();
+        let best = null;
+        for (const e of plan.edges) {
+            for (const t of [0.25, 0.5]) {
+                const s = g.laneSpot(e, t), dx = Math.sin(s.yaw), dz = Math.cos(s.yaw), d0 = Math.hypot(s.x - s0.x, s.z - s0.z);
+                if (best && d0 > best.d) continue;
+                let ok = true; const y0 = g.world.groundAt(s.x, s.z);
+                for (let d = -20; d <= 260 && ok; d += 10) {
+                    const x = s.x + dx * d, z = s.z + dz * d, h = g.world.groundAt(x, z), nr = plan.nearestRoad(x, z, 14);
+                    if (!nr || nr.dist > 6 || Math.abs(h - y0) > 0.4 || h < 2.5 || g.world.waterLevelAt(x, z) > h - 1) ok = false;
+                    // level across the lane as well (a road that falls across makes any car drift down it a little, as it should)
+                    if (Math.abs(g.world.groundAt(x + dz, z - dx) - g.world.groundAt(x - dz, z + dx)) > 0.004) ok = false;      // (0.11 deg: a flat road)
+                }
+                if (ok) best = { x: s.x, y: y0, z: s.z, yaw: s.yaw, dx, dz, d: d0 };
+            }
+        }
+        if (best) { const T = window.__T; T.clear(best, 270); for (let d = -20; d < 280; d += 6) for (const c of g.world.colliders.query(best.x + best.dx * d, best.z + best.dz * d, 7)) if (c.breakable) c.alive = false; }
+        return best;
+    });
+    if (!expect(road, 'no straight, flat stretch of 260 m found')) return;
+    for (const kind of ['own', 'hatch', 'pickup', 'suv', 'van']) {
+        await page.evaluate(() => window.__T.clean());
+        await softReady();
+        await page.evaluate(([kind, s]) => {
+            const g = window.__NH, T = window.__T;
+            g.soft.host.cap = 2;
+            if (kind === 'own') { g.vehicle.place(s.x, s.y, s.z, s.yaw); return; }
+            // the player's own car out of the way, behind
+            g.vehicle.place(s.x - s.dx * 40, g.world.groundAt(s.x - s.dx * 40, s.z - s.dz * 40), s.z - s.dz * 40, s.yaw);
+            g.exitVehicle(true);
+            const c = T.spawn(kind, s.x, s.z, s.yaw);
+            g.enterVehicle(c, true);
+        }, [kind, road]);
+        await waitFor((s) => { const v = window.__NH.vehicle; return v._soft && v._soft.handle.ready && Math.hypot(v.pos.x - s.x, v.pos.z - s.z) < 2 && v.speed < 0.15; }, road);
+        await waitTime(0.5);
+        const r = await page.evaluate((s) => new Promise((done) => {
+            const g = window.__NH, T = window.__T, V3 = g.vehicle.pos.constructor, left = new V3();
+            const R = { n: 0, max: 0, sum: 0, start: null, lat: 0, along: 0 };
+            T.drive = (v) => ({ throttle: Math.max(0, Math.min(1, (15 - v.speed) * 0.5)), brake: 0, steer: 0, handbrake: 0 });
+            T.each = () => {
+                const v = g.vehicle, along = (v.pos.x - s.x) * s.dx + (v.pos.z - s.z) * s.dz, lat = (v.pos.x - s.x) * s.dz - (v.pos.z - s.z) * s.dx;
+                if (along < 30) return;
+                if (!R.start) R.start = { along, lat, t: g.realTime };
+                left.set(1, 0, 0).applyQuaternion(v.group.quaternion);
+                const roll = Math.asin(left.y) * 57.2958;
+                R.max = Math.max(R.max, Math.abs(roll)); R.sum += roll; R.n++;
+                R.lat = lat - R.start.lat; R.along = along - R.start.along;
+                if (R.along >= 200 || g.realTime - R.start.t > 40) {
+                    T.each = null; T.drive = () => ({ throttle: 0, brake: 1, steer: 0, handbrake: 0 });
+                    const h = v._soft && v._soft.handle;
+                    done({ kind: v.kind, soft: !!v._soft, max: R.max, mean: R.sum / R.n, drift: R.lat, along: R.along, frames: R.n, bent: h ? h.plastic : 0 });
+                }
+            };
+        }), road);
+        console.log(`  ${r.kind}${r.soft ? '' : ' (not a soft body!)'}: over ${r.along.toFixed(0)} m, roll ${r.mean.toFixed(3)} deg on average and ${r.max.toFixed(3)} at most, ${r.drift.toFixed(3)} m to the side, bent ${r.bent.toFixed(1)} J (${r.frames} frames)`);
+        expect(r.soft, `${r.kind}: not a soft body`);
+        expect(r.along >= 199, `${r.kind}: drove ${r.along.toFixed(0)} m in 40 s`);
+        expect(r.max < 0.5, `${r.kind}: rolls ${r.max.toFixed(2)} deg driving straight (want under 0.5)`);
+        expect(Math.abs(r.drift) < 0.3, `${r.kind}: ends ${r.drift.toFixed(2)} m to the side over 200 m (want under 0.3)`);
+        await waitTime(1.5);
+    }
 });
 
 // ---------------------------------------------------------------------- run

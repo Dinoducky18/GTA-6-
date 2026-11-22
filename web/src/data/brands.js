@@ -15,6 +15,16 @@ export const FIRMS = ['FEDEX', 'UPS', 'DHL', 'AMAZON', 'CATERPILLAR', 'JOHN DEER
 // a school, a feed store, a clubhouse and a sawmill.
 export const ROADSIDE = ['EXXON', 'TEXACO', 'BP', 'GAS & GO', 'SCHOOL', 'FEED & SEED', 'COUNTRY DINER', 'GOLF CLUB', 'MILLBROOK LUMBER'];
 
+// The places of the three counties beyond the old island (world/districts/): the words
+// over their doors, Coral Beach's hotels and the clubs of its strips (all invented).
+export const PLACE_SIGNS = [
+    'STADIUM', 'MERIDIAN INTL', 'TERMINAL', 'SEAPORT', 'MARINA', 'YACHT CLUB', 'HOSPITAL', 'POLICE', 'FIRE DEPT', 'MALL',
+    'OFFICE PARK', 'MOTEL', 'GENERAL STORE', 'SHERIFF', 'TRUCK STOP', 'DRIVE-IN', 'CAMPGROUND', 'BAIT & TACKLE', 'DRIVING RANGE',
+    'DRAG STRIP', 'MUSEUM', 'CONVENTION CTR', 'CHURCH', 'BURGER BARN', 'TACO SHACK', 'CHICKEN COOP', 'CORAL PALMS', 'THE AZURE',
+    'SEABREEZE', 'BELLE MAR', 'THE ORCHID', 'SUNRAY HOTEL', 'PELICAN', 'MOONGLOW', 'CLUB NOVA', 'VELVET', 'LUNA LOUNGE',
+    'NEON RHUMBA', 'SALSA ROOM', 'AIRSTRIP',
+];
+
 // Port Meridian's own businesses (invented for this game).
 export const LOCAL = [
     'MERIDIAN BANK', 'HARBOR LIGHT DINER', 'NEON NOODLE', 'PIER 9 FISH', 'SALT & SAGE', 'RUST CITY TOOLS', 'OLD QUARTER BOOKS',

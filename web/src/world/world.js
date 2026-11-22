@@ -156,20 +156,44 @@ export class World {
     // for placing things by rule, not by coordinate.
     describe(x, z) { return this.content.describe(x, z); }
     lotsNear(x, z, r, pred, max) { return this.content.lotsNear(x, z, r, pred, max); }
+    // The places for neon signs within r metres of a spot, in the chunks in full detail
+    // (world/districts/: clubs, bars, hotels, diners, motels; each { x, y, z, rot, w, h,
+    // id (the building's id), kind }; the building's flags have bit 4 set).
+    nightlifeNear(x, z, r, out = []) {
+        for (const ch of this.city.live.values()) {
+            const list = ch.nightlife;
+            if (!list || (ch.cx - x) ** 2 + (ch.cz - z) ** 2 > (r + ch.rad) ** 2) continue;
+            for (const n of list) if ((n.x - x) ** 2 + (n.z - z) ** 2 < r * r) out.push(n);
+        }
+        return out;
+    }
     // How busy a spot is, 0..1: traffic and people follow the county.
     busy(x, z, what = 'traffic') { const c = this.plan.county(x, z); return c < 0 ? 1 : COUNTIES[c][what]; }
     // Can a car be put down here (a saved game from an older map may be out at sea)?
     onLand(x, z) {
         if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
-        return this.plan.heightAt(x, z) > this.waterLevelAt(x, z) + 0.4 && !!this.plan.nearestRoad(x, z, 500);
+        // (a deck over the water counts, as it does for groundAt: a car saved on the pier is on land)
+        return this.groundAt(x, z) > this.waterLevelAt(x, z) + 0.4 && !!this.plan.nearestRoad(x, z, 500);
+    }
+
+    // Everything round (x, z) built now (behind the loading screen), and the streaming held
+    // there until focus(null): the title screen keeps the land where the game will begin.
+    focus(x, z) {
+        const c = this.city;
+        if (x === null || x === undefined) { c.focus = null; return; }
+        c.focus = { x, z };
+        c.stream.update(x, z, fullRadius(this.quality), silRadius(this.quality), 1e9);
+        for (const f of c.fields) f.update(x, z, true);
     }
 
     update(dt, camPos, hour, quality) {
         const P = this.perf;
         let pt = P ? P.now() : 0;
         this.time += dt;
-        this.sky.setHour(hour);
         this.weather.update(dt, camPos, hour);
+        // (the weather has a lap of its own in the profiler: the sky's was mostly the weather's)
+        if (P) pt = P.lap('weather', pt);
+        this.sky.setHour(hour);
         this.sky.update(dt, this.time, this.weather, camPos, quality);
         if (P) pt = P.lap('sky', pt);
         this.water.update(dt, this.time, camPos, this.sky, this.weather);

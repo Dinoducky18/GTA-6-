@@ -233,7 +233,9 @@ export async function crimeChecks({ page, check, log, shot, waitFrames, shots = 
         car.controls.handbrake = 1; car.npc = true; car.wokeAt = g.realTime; car.npcBrake = true;
         window.__car = car;
         const calls = { ignite: 0, damageAt: 0 };
-        g.destruction = { ignite: () => { calls.ignite++; }, damageAt: () => { calls.damageAt++; } };
+        window.__realDestruction = g.destruction;
+        // (the real system answers everything else: the buildings ask it about open interiors)
+        g.destruction = Object.assign(Object.create(g.destruction || null), { ignite: () => { calls.ignite++; }, damageAt: () => { calls.damageAt++; } });
         window.__calls = calls;
         W.equip('jerrycan', true);
         T.ff(0.2);
@@ -278,6 +280,14 @@ export async function crimeChecks({ page, check, log, shot, waitFrames, shots = 
         // grass: a patch of open ground that burns, found by rule
         let spot = null;
         for (const gr of g.world.content.ground) { if (gr.type !== 'grass' && gr.type !== 'park' && gr.type !== 'forest') continue; const x = (gr.x0 + gr.x1) / 2, z = (gr.z0 + gr.z1) / 2; if (F.burnable(x, z) > 0) { spot = { x, z }; break; } }
+        // (the lots' own surfaces are built chunk by chunk: a grassed lot near the player, by the plan)
+        if (!spot) {
+            const P = g.playerPos();
+            for (const l of g.world.lotsNear(P.x, P.z, 900, (l) => /^(grass|lawn|park|forest)$/.test(l.surface || ''), 60)) {
+                for (const [fx, fz] of [[0, 0], [0.3, 0.3], [-0.3, 0.3], [0.3, -0.3], [-0.3, -0.3]]) { const x = l.x + fx * l.w, z = l.z + fz * l.d; if (F.burnable(x, z) > 0 && F.burnable(x + 4, z) > 0) { spot = { x, z }; break; } }
+                if (spot) break;
+            }
+        }
         out.grassSpot = !!spot;
         if (spot) {
             T.foot(spot.x - 2.5, spot.z, Math.PI / 2);
@@ -306,7 +316,7 @@ export async function crimeChecks({ page, check, log, shot, waitFrames, shots = 
         T.ff(9);
         out.wall = { node: !!wn, nodes: b.burn ? b.burn.nodes : 0 };
         out.hooks = { ...window.__calls };
-        delete g.destruction;
+        if (window.__realDestruction) g.destruction = window.__realDestruction; else delete g.destruction;
         // a petrol bomb
         F.clear();
         const e = T.quiet(1); T.stand(e, 0.5);

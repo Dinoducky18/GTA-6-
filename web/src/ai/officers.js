@@ -177,9 +177,8 @@ export class Officers {
         let dx = P.x - mx, dy = ty - my, dz = P.z - mzw;
         const l = Math.hypot(dx, dy, dz) || 1;
         dx /= l; dy /= l; dz /= l;
-        const near = Math.max(0, 1 - game.camera.position.distanceTo(_p.set(mx, my, mzw)) / 140);
         W.fx.flash(mx, my, mzw, dx, dy, dz, 0.26);
-        W.sound.shot('pistol', false, 0.25 + 0.75 * near);
+        W.sound.at(_p.set(mx, my, mzw)).shot('pistol', false, 1);      // (from the muzzle: the spatial pool does the distance)
         if (game.peds) game.peds.scare(_p.set(o.x, o.y, o.z), 25);
         let chance = Math.max(0.06, Math.min(0.36, 0.45 - dist / 90));
         if (pSpeed > 4) chance *= 0.55;

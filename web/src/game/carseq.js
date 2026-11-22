@@ -31,8 +31,9 @@ const lerpAngle = (a, b, t) => a + wrapAngle(b - a) * t;
 // provides it, from the part itself otherwise.
 export function doorState(car, name) {
     const part = car.parts && car.parts[name], ps = car.partState ? car.partState[name] : null;
-    const is = (k) => ps === k || (ps && typeof ps === 'object' && ps[k]);
-    if ((part && part.gone) || is('off') || is('gone')) return 'off';
+    const is = (k) => ps === k || (ps && typeof ps === 'object' && (ps.state === k || ps[k] === true));
+    // (a soft body's door that the solver has broken loose or torn off is not a door to open and shut)
+    if ((part && (part.gone || part.softState >= 0.5)) || is('off') || is('gone')) return 'off';
     if ((part && part.jammed) || is('jammed')) return 'jammed';
     return 'ok';
 }
@@ -306,8 +307,16 @@ export class CarSeq {
         if (n.vehicle) {
             const v = n.vehicle;
             if (v.type === 'bike') return this.mount(v);
+            if (v.type === 'car' && v.hasDriver) {
+                // someone at the wheel: hauled out by the driver's door when it opens; with no
+                // door there (a bus, a tractor, a door torn off) pulled from the seat; with
+                // the door jammed shut, not at all
+                const d = doorOf(v, 'doorFL');
+                if (d && d.state === 'ok') return this.steal(v, () => { g.police.crime('carjack', g.player.pos); if (g.peds) g.peds.scare(g.player.pos, 20); });
+                if (d && d.state === 'jammed') { if (g.ui) g.ui.message("The driver's door is jammed: he is not getting out that way", 2.5); return true; }
+                return this.pullOut(v);
+            }
             if (v.type !== 'car' || !doorOf(v, 'doorFL')) return false;
-            if (v.hasDriver) return this.steal(v, () => { g.police.crime('carjack', g.player.pos); if (g.peds) g.peds.scare(g.player.pos, 20); });
             return this.enter(v, v.owned || v.rental ? null : () => g.police.crime('theft', g.player.pos), false);
         }
         if (n.traffic) {
@@ -388,6 +397,23 @@ export class CarSeq {
             if (cancelled) return;
             g.enterVehicle(car);
         });
+    }
+
+    // A car with its driver in it and no door between them: he is pulled off the seat and
+    // runs (the same person who was at the wheel), the player takes the wheel, and it is a
+    // carjacking.
+    pullOut(car) {
+        const g = this.game, yaw = car.yaw, P = car.group.position;
+        car.hasDriver = false;
+        if (g.peds) {
+            const p = g.peds.spawnFleeing(P.x + Math.cos(yaw) * 1.6, P.z - Math.sin(yaw) * 1.6, yaw);
+            if (p && car.driverLook) p.look = car.driverLook;
+        }
+        g.enterVehicle(car);
+        if (g.police) g.police.crime('carjack', g.player.pos);
+        if (g.peds) g.peds.scare(g.player.pos, 20);
+        this.log.push('pullout');
+        return true;
     }
 
     steal(car, crime) {

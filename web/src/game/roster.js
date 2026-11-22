@@ -33,6 +33,8 @@ import { Loadout } from './loadout.js';
 import { PROP } from '../world/lots.js';
 import { CharWheel } from './charwheel.js';
 import { OUTFITS } from '../crime/record.js';
+import { prebuild } from '../vehicles/carprebuild.js';
+import { pinBody, isBuilt } from '../vehicles/carbody.js';
 
 // look: what the figure is made from; face: a few words for whoever fits a detailed face later
 export const CAST = [
@@ -166,10 +168,12 @@ export class Roster {
 
     // ------------------------------------------------------------------ anchors: the places of a character's day
     // Worked out by rule where the world is to hand; plain coordinates afterwards.
-    resolve() {
+    // only: one character's index (all of them when left out)
+    resolve(only = -1) {
         const g = this.game, P = g.crimes && g.crimes.places;
         if (!P) return;
         for (const c of this.chars) {
+            if (only >= 0 && c.i !== only) continue;
             const A = c.anchors;
             try {
                 if (!A.home) {
@@ -221,7 +225,13 @@ export class Roster {
         if (!nr) return { x, z, yaw: 0 };
         const dx = x - nr.x, dz = z - nr.z, d = Math.hypot(dx, dz) || 1;
         const e = nr.edge, A = plan.nodes[e.a], B = plan.nodes[e.b], ex = (B.x - A.x) / e.len, ez = (B.z - A.z) / e.len;
-        return { x: x + ex * along, z: z + ez * along, yaw: Math.atan2(-dx / d, -dz / d) };
+        // (along the road, or back the other way, or less far: not into the next building)
+        const P = this.game.crimes && this.game.crimes.places;
+        for (const k of [along, -along, along / 2, -along / 2, 0]) {
+            const px = x + ex * k, pz = z + ez * k;
+            if (!P || k === 0 || !P.wallNear(px, pz, 0.6)) return { x: px, z: pz, yaw: Math.atan2(-dx / d, -dz / d) };
+        }
+        return { x, z, yaw: Math.atan2(-dx / d, -dz / d) };
     }
 
     // ------------------------------------------------------------------ the routine (plain data, no world)
@@ -245,6 +255,7 @@ export class Roster {
     tick(c) {
         const g = this.game, a = c.away;
         if (!a) return;
+        if (a.hold) { a.t = g.playTime; return; }       // (a mission has them wait where they are: missions.js placeChar)
         const dt = Math.max(0, g.playTime - a.t);
         a.t = g.playTime;
         if (c.wanted > 0) { a.cool = (a.cool || 0) + dt; if (a.cool > 25) { a.cool = 0; c.wanted--; } }
@@ -311,6 +322,8 @@ export class Roster {
                 if (Array.isArray(d.wardrobe)) c.wardrobe = d.wardrobe.filter((id) => OUTFITS.some((o) => o.id === id));
                 if (d.outfit === 'own' || c.wardrobe.includes(d.outfit)) c.outfit = d.outfit;
                 if (num(d.wanted)) c.wanted = Math.max(0, Math.min(2, d.wanted | 0));
+                // (what the police know of how they look, while they are wanted: as response.load reads it)
+                if (c.wanted > 0 && d.desc && typeof d.desc === 'object') c.desc = { shirt: d.desc.shirt | 0, pants: d.desc.pants | 0, car: d.desc.car || null, name: String(d.desc.name || ''), paint: d.desc.paint | 0, plate: String(d.desc.plate || ''), who: d.desc.who | 0 };
                 if (num(d.carDamage)) c.carDamage = d.carDamage;
                 // (anchors are plain coordinates: a save made where the world was loaded serves where it is not)
                 if (d.anchors && typeof d.anchors === 'object') for (const k of ['home', 'bench', 'haunt', 'evening']) { const p = spot(d.anchors[k]); if (p && !c.anchors[k]) c.anchors[k] = { ...d.anchors[k], ...p }; }
@@ -323,10 +336,15 @@ export class Roster {
                 c.away = { x: h.x, z: h.z, yaw: h.yaw || 0, pose: 'inside', doing: 'at home', onWay: false, drove: false, parked: true, veh: { x: h.x, z: h.z, yaw: 0, near: true }, t: g.playTime - 1e5 };
             }
         }
+        // the four cars are spawned in one frame when a character is switched to or met:
+        // their full bodies are grown now, off the main thread, and kept
+        for (const o of this.chars) { pinBody(o.car.kind); prebuild.want(o.car.kind, 0, { whole: true }); }
         const c = this.cur;
         c.money = g.money;
         c.car = g.carConfig || c.car;
         c.carObj = g.ownCar;
+        // (the car the save held, as damaged as it was: a new body is spawned for it)
+        if (c.carDamage > 0.05 && g.ownCar) { if (g.ownCar.applySavedDamage) g.ownCar.applySavedDamage(c.carDamage); else g.ownCar.damage = c.carDamage; }
         c.away = null;
         this.applyLook();
         this.tickT = 0; this.nearT = 0;
@@ -341,7 +359,7 @@ export class Roster {
             chars: this.chars.map((c) => {
                 const a = c.away;
                 return {
-                    money: Math.round(c.money), wardrobe: c.wardrobe, outfit: c.outfit, wanted: c.wanted, car: c.car, carDamage: +(c.carObj ? c.carObj.damage || 0 : c.carDamage).toFixed(2), anchors: c.anchors,
+                    money: Math.round(c.money), wardrobe: c.wardrobe, outfit: c.outfit, wanted: c.wanted, desc: c.wanted > 0 ? c.desc : null, car: c.car, carDamage: +(c.carObj ? c.carObj.damage || 0 : c.carDamage).toFixed(2), anchors: c.anchors,
                     away: c.i === g.who || !a ? null : { x: Math.round(a.x * 10) / 10, z: Math.round(a.z * 10) / 10, yaw: +(a.yaw || 0).toFixed(2), pose: a.pose, doing: a.doing, onWay: a.onWay, drove: a.drove, parked: !!a.parked, veh: a.veh ? { x: Math.round(a.veh.x * 10) / 10, z: Math.round(a.veh.z * 10) / 10, yaw: +(a.veh.yaw || 0).toFixed(2) } : null },
                 };
             }),
@@ -435,7 +453,7 @@ export class Roster {
         if (!car) {
             if (g.parked) g.parked.clearAround(cs.x, cs.z, 6);
             car = g.spawnCar(to.car.kind, cs.x, cs.z, cs.yaw, { ...to.car, owned: true, physical: g.quality.name !== 'low' });
-            if (to.carDamage > 0.05) car.damage = to.carDamage;
+            if (to.carDamage > 0.05) { if (car.applySavedDamage) car.applySavedDamage(to.carDamage); else car.damage = to.carDamage; }
         } else if (w.inCar) car.place(cs.x, this.world.groundAt(cs.x, cs.z), cs.z, cs.yaw);
         car.friend = undefined;
         to.carObj = car;
@@ -450,6 +468,8 @@ export class Roster {
             g.rig.yaw = w.yaw; g.rig.pitch = -0.12; g.rig.mode = 0;
         }
         this.settle = 3;      // (the ground there may still be arriving: keep them on it for a moment)
+        // (no county line was crossed: the game does not announce the county over their name)
+        g.county = this.world.countyAt(w.x, w.z);
         // (they bring their own troubles with them)
         if (pol && to.wanted > 0) { pol.wanted = to.wanted; pol.lastSeen.set(w.x, 0, w.z); pol.seenTimer = 3; if (C && to.desc) C.response.desc = to.desc; }
         const doing = to.away ? to.away.doing : '';
@@ -473,7 +493,18 @@ export class Roster {
             if (c.i !== game.who && c.away) this.tick(c);
         }
         this.resolveT -= dt;
-        if (this.resolveT <= 0) { this.resolveT = 6; if (this.chars.some((c) => !c.anchors.home || !c.anchors.haunt)) this.resolve(); }
+        // (the places of their days, found as the land arrives: one character at a time, a
+        // second and a half apart, so that it is never four searches and markers in one frame)
+        if (this.resolveT <= 0) {
+            this.resolveT = 6;
+            const n = this.chars.length;
+            for (let k = 1; k <= n; k++) {
+                const c = this.chars[((this.resolveAt || 0) + k) % n];
+                if (c.anchors.home && c.anchors.haunt) continue;
+                this.resolveAt = c.i; this.resolve(c.i); this.resolveT = 1.5;
+                break;
+            }
+        }
         // just switched: stay on the ground while it arrives
         if (this.settle > 0) {
             this.settle -= dt;
@@ -483,6 +514,7 @@ export class Roster {
         this.nearT -= dt;
         if (this.nearT <= 0) {
             this.nearT = 1.2;
+            let built = false;      // (one car built a tick: two in one frame were a long frame at the start of a game)
             for (const c of this.chars) {
                 if (c.i === game.who || !c.away) continue;
                 const a = c.away;
@@ -494,12 +526,18 @@ export class Roster {
                 } else { if (c.actor) { game.people.release(c.actor); c.actor = null; } c.shown = null; }
                 // their car, when the player is near enough to see it
                 const vp = a.veh;
-                if (vp && !c.carObj && Math.hypot(vp.x - P.x, vp.z - P.z) < 150) {
+                // (its full body is grown off the main thread from 300 m, and only then is it spawned)
+                const dv = vp ? Math.hypot(vp.x - P.x, vp.z - P.z) : 1e9;
+                if (dv < 300) prebuild.want(c.car.kind, 0, { whole: true, urgent: dv < 150 });
+                const ready = dv < 300 && isBuilt(c.car.kind, 0);      // (the body new Car needs; drawn whole once the worker has it)
+                if (vp && !c.carObj && dv < 150 && ready && built) this.nearT = 0.25;
+                else if (vp && !c.carObj && dv < 150 && ready) {
+                    built = true;
                     const cs = (c.shown && c.shown.car) || this.present(c).car || vp;
                     if (game.parked) game.parked.clearAround(cs.x, cs.z, 5);
                     c.carObj = game.spawnCar(c.car.kind, cs.x, cs.z, cs.yaw, { ...c.car, owned: true, physical: false });
                     c.carObj.controls.handbrake = 1; c.carObj.friend = c.i;
-                    if (c.carDamage > 0.05) c.carObj.damage = c.carDamage;
+                    if (c.carDamage > 0.05) { if (c.carObj.applySavedDamage) c.carObj.applySavedDamage(c.carDamage); else c.carObj.damage = c.carDamage; }
                     a.veh = { x: cs.x, z: cs.z, yaw: cs.yaw, kerbed: true };
                 } else if (c.carObj && c.carObj !== game.vehicle) {
                     const cp = c.carObj.group.position, far = cp.distanceTo(P) > 260;

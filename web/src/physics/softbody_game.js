@@ -248,7 +248,8 @@ function promote(game, car, priority) {
             }
             // the body: only when the shape has changed, and not more than 30 times a second (moving 31,000
             // vertices takes 2 to 4 ms)
-            const key = h.plastic + h.broken * 1e6, due = key !== st.shown && S.clock - st.skinAt > 0.03;
+            // (at Low ten times a second: on a laptop's processor moving the vertices is 8 to 16 ms)
+            const key = h.plastic + h.broken * 1e6, due = key !== st.shown && S.clock - st.skinAt > (S.low ? 0.1 : 0.03);
             if (this.setCage) {
                 this.softHandle = h;         // for the effects (carfx.js): panels, wheels and burst tyres from the solver's state
                 // The binding of the mesh to the cage is 15 to 25 ms of work (30,000 to 50,000 vertices): done
@@ -329,6 +330,14 @@ function demote(game, car, fresh) {
     if (!fresh) { car._softSaved = out.damage; car._softExtra = st.dmgExtra; car.damage = Math.min(2, out.damageLevel * 1.5 / (car.armour || 1) + st.dmgExtra); }
 }
 
+// Behind the title screen: make the host (and so its worker, from the page's own script)
+// before play begins. Made in the first frame of play it was one long frame (300 ms on a
+// laptop: the worker's source is put together from the modules' text, then parsed).
+export function softbodyWarm(game) {
+    if (game.soft || !game.settings.softBody) return;
+    game.soft = { host: makeHost(game), cars: [], timer: 0, clock: 0 };
+}
+
 // Once per frame, before the game's own physics steps.
 export function softbodyFrame(game, dt) {
     let S = game.soft;
@@ -339,6 +348,7 @@ export function softbodyFrame(game, dt) {
     if (game.state !== 'playing') return;
     if (!S) S = game.soft = { host: makeHost(game), cars: [], timer: 0, clock: 0 };
     if (S.host.quality !== game.settings.quality) S.host.setQuality(game.settings.quality);
+    S.low = !!(game.quality && game.quality.name === 'low');
     // who should be a soft body: the player's car first, then the physics cars nearest to it
     S.timer -= dt; S.clock += dt;
     if (S.timer <= 0) {
@@ -367,7 +377,17 @@ export function softbodyFrame(game, dt) {
                 if (d < NEAR || hit) want.push([hit ? Math.min(d, NEAR) : d, v]);
             }
             want.sort((a, b) => a[0] - b[0]);
-            for (const [d, v] of want) { if (S.host.full) break; promote(game, v, d < 0 ? 10 : 1); }
+            // (one promotion a quarter of a second besides the player's own car: on a slow
+            // processor a promotion was a frame of 130 to 150 ms, and several at once worse;
+            // at Low only the player's car and cars just hit are made soft)
+            // (game.softAll: every near car, whatever the quality; for the tests of the seam)
+            const low = !game.softAll && game.quality && game.quality.name === 'low';
+            let others = 0;
+            for (const [d, v] of want) {
+                if (S.host.full) break;
+                if (d >= 0) { if (others >= 1) break; if (low && !((v._softHold || 0) > S.clock)) continue; }
+                if (promote(game, v, d < 0 ? 10 : 1) && d >= 0) others++;
+            }
         }
     }
     for (const car of S.cars) props(game, car);

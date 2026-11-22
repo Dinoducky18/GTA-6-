@@ -19,6 +19,8 @@
 
 import * as THREE from 'three';
 import { assetIndex, assetBlob, hasAsset } from './store.js';
+import { buildSurfacesKtx2 } from './surfaces_ktx2.js';
+import { hasCodec } from './codecs.js';
 
 export const TEXTURE_TIERS = [
     { name: 'colour only, 256', col: 256, hero: 256, nor: 0, ar: 0, aniso: 1, atlas: 256, model: 128, modelMaps: false },
@@ -99,6 +101,8 @@ function arrayTexture(data, size, layers, srgb, aniso, channels = 4) {
 export async function buildSurfaces(tier, renderer, step) {
     const ix = assetIndex();
     const T = TEXTURE_TIERS[tier];
+    // a build with KTX2 texture sets: compressed on the graphics card (assets/surfaces_ktx2.js)
+    if (ix.textures.every((s) => s.ktx2) && hasCodec('basis')) return buildSurfacesKtx2(ix, T, renderer, step, textureStats);
     const big = Math.max(...ix.textures.map((s) => s.res));
     const sets = [...ix.textures.filter((s) => s.res === big), ...ix.textures.filter((s) => s.res !== big)];
     const heroCount = ix.textures.filter((s) => s.res === big).length;
@@ -141,7 +145,7 @@ export async function buildSurfaces(tier, renderer, step) {
 }
 export function surfaceImageCount(tier) {
     const T = TEXTURE_TIERS[tier];
-    return assetIndex().textures.length * (1 + (T.nor ? 1 : 0) + (T.ar ? 1 : 0));
+    return assetIndex().textures.length * (1 + (T.nor ? 1 : 0) + (T.ar ? 1 : 0));     // (the same count for KTX2 sets)
 }
 
 // A cut-out sheet (by its `use`) as RGBA bytes with straight alpha, or null.

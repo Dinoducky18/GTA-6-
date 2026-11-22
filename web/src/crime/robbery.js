@@ -28,7 +28,18 @@ export class Robbery {
         this.near = [];             // the places close enough to need watching every frame
         this.slow = 0;
         this.done = 0;
+        // saved closing times of places not taken in yet (by key: see keyOf)
+        this.pending = new Map();
         for (const s of [...crimes.places.stores, ...crimes.places.banks]) this.adopt(s);
+        this.base = this.places.length;          // (the places there are from the start: an old save's list began with them)
+    }
+    // A place's name in a save: its building's id (the same each time the land there is
+    // built), or where it is for a place with no building. Never its place in the list,
+    // which depends on where the player has been.
+    keyOf(s) { return s.box && s.box.id !== undefined ? 'b' + s.box.id : `${Math.round(s.x)},${Math.round(s.z)}`; }
+    restore(s, until) {
+        s.closedUntil = until;
+        if (until > this.crimes.now()) s.state = 'done';
     }
 
     // A place joins the list: its state, and a marker at its door.
@@ -42,12 +53,15 @@ export class Robbery {
         if (game.activities && !s.noMarker) {
             const type = s.kind === 'bank' ? 'bank' : 'store';
             const m = game.activities.addMarker(type, s.x + s.out.x * 0.9, s.z + s.out.z * 0.9, 1.5, { name: s.name, foot: true });
-            m.use = () => {};
+            m.use = () => false;       // (nothing to open here: E is left to the crimes, a lock to pick at night)
             m.hintDrive = `${s.name}: get out and walk up`;
             s.marker = m;
         }
         if (game.parked) game.parked.clearAround(s.x + s.out.x * 3, s.z + s.out.z * 3, 2);
         this.places.push(s);
+        // robbed in a saved game before the land here was built in this one
+        const k = this.keyOf(s);
+        if (this.pending.has(k)) { this.restore(s, this.pending.get(k)); this.pending.delete(k); }
         return s;
     }
     add(o) { return this.adopt({ kind: 'store', name: 'The place', ...o }); }
@@ -256,7 +270,28 @@ export class Robbery {
     }
 
     blips() { /* the markers are on the map already (activities.js) */ }
-    reset() { for (const s of this.places) { s.state = 'open'; s.closedUntil = -1; s.keeper = null; s.hold = 0; s.keeperDead = 0; } this.done = 0; this.near.length = 0; this.slow = 0; }
-    serialize() { return this.places.map((s) => Math.round(s.closedUntil * 10) / 10); }
-    load(a) { if (Array.isArray(a)) this.places.forEach((s, i) => { if (Number.isFinite(a[i])) { s.closedUntil = a[i]; if (a[i] > this.crimes.now()) s.state = 'done'; } }); }
+    reset() { for (const s of this.places) { s.state = 'open'; s.closedUntil = -1; s.keeper = null; s.hold = 0; s.keeperDead = 0; } this.done = 0; this.near.length = 0; this.slow = 0; this.pending.clear(); }
+    // { key: closedUntil } for the places that are shut (and those of the save that are not
+    // taken in yet in this game).
+    serialize() {
+        const out = {}, now = this.crimes.now();
+        for (const [k, v] of this.pending) if (v > now) out[k] = v;
+        for (const s of this.places) if (s.closedUntil > -1) out[this.keyOf(s)] = Math.round(s.closedUntil * 10) / 10;
+        return out;
+    }
+    load(a) {
+        this.pending.clear();
+        if (Array.isArray(a)) {
+            // (an older save: by place in the list, which is only sure for the places there are from the start)
+            this.places.slice(0, this.base).forEach((s, i) => { if (Number.isFinite(a[i]) && a[i] > -1) this.restore(s, a[i]); });
+            return;
+        }
+        if (!a || typeof a !== 'object') return;
+        const byKey = new Map(this.places.map((s) => [this.keyOf(s), s]));
+        for (const [k, v] of Object.entries(a)) {
+            if (!Number.isFinite(v)) continue;
+            const s = byKey.get(k);
+            if (s) this.restore(s, v); else this.pending.set(k, v);
+        }
+    }
 }

@@ -117,7 +117,10 @@ export class Tools {
             if (d < reach + 0.2 && (dx * fx + dz * fz) > d * 0.3) { this.breakMeter(m); return; }
         }
         // a car, a wall, something in the street
+        // (a blow meets a shop window's glass, which a look passes through: world/interiors)
+        W.solidCast = true;
         const H = W.cast(p.pos.x, p.pos.y + 1.15, p.pos.z, fx * 0.99, -0.12, fz * 0.99, reach + 0.25, this.hit);
+        W.solidCast = false;
         if (!H.kind || H.kind === 'ground' || H.kind === 'water') { if (g.audio && g.audio.ok) g.audio.burst(0.12, 900, 0.07, 'bandpass', 1); return; }
         g.rig.addShake(0.12);
         if (H.kind === 'static') {
@@ -176,6 +179,7 @@ export class Tools {
                 let name = null, bd = 1.4;
                 for (const k of Object.keys(v.model.panes)) { const c = v.model.panes[k].c; if (!c || (v.paneState[k] || 0) >= 2) continue; const d = Math.hypot(c[0] - _lo.x, c[2] - _lo.z); if (d < bd) { bd = d; name = k; } }
                 if (name) {
+                    if (g.glass) g.glass.inwardNext = true;      // (a blow from outside: most of it falls in)
                     crackPane(v, name, (v.paneState[name] || 0) + 1);
                     W.fx.burst(H.x, H.y, H.z, H.nx, 0.2, H.nz, 8, 0xdff0ff, 3, 0.022, 9.8, 0.45);
                     W.sound.hit('glass', 1);
@@ -200,12 +204,15 @@ export class Tools {
     // A shop window goes: glass on the pavement, a hole, very likely an alarm.
     smashWindow(w, x, y, z, how = 'smashed') {
         const g = this.game, W = g.weapons, C = this.crimes, b = w.box;
-        W.sound.hit('glass', 1);
-        if (g.audio && g.audio.ok) g.audio.burst(0.5, 4200, 0.25, 'highpass', 0.8);
+        W.sound.at({ x, y, z }).hit('glass', 1);
+        if (g.audio && g.audio.ok) g.audio.at(x, y, z).glass(1);
         W.fx.burst(x, y, z, w.nx, 0.3, w.nz, 18, 0xdff0ff, 4, 0.03, 9.8, 0.7, 0.9);
         W.fx.hole(x + w.nx * 0.03, Math.max(y, this.world.groundAt(x, z, y + 1) + 1.1), z + w.nz * 0.03, w.nx, 0, w.nz, 1.5);
         b.windows = (b.windows || 0) + 1;
         this.smashed++;
+        // the building's own pane breaks too, where it has one (world/interiors: then a way in)
+        const D = g.destruction;
+        if (D && D.damageAt) try { D.damageAt(x - w.nx * 0.1, y, z - w.nz * 0.1, 1.1, 14, 'impact', { byPlayer: true, glassOnly: true }); } catch (e) { /* no building there to break */ }
         if (g.peds) g.peds.scare({ x, z }, 14);
         const e = C.report('vandalism', g.player.pos, { detail: `${how} a shop window`, key: 'vandal:window', gap: 6, range: 34 });
         if (!b.alarmOff && Math.random() < 0.7) C.alarm(x, z, { entry: e, secs: 25, call: 10 });
@@ -269,7 +276,9 @@ export class Tools {
             if (it.mag <= 0) { if (pressed) g.ui.message('The can is empty', 2); return; }
             g.camera.getWorldDirection(_f);
             W.rayStart(_o, _f);
+            W.solidCast = true;        // (paint lands on a shop window's glass too)
             const H = W.cast(_o.x, _o.y, _o.z, _f.x, _f.y, _f.z, 2.6, this.hit);
+            W.solidCast = false;
             const wall = H.kind === 'static' && !H.ref.prop && !H.ref.tree && !H.ref.parked && Math.abs(H.ny) < 0.3;
             if (!wall) { this.sprayK = 0; if (pressed) g.ui.message('Stand at a wall to spray it', 2); return; }
             if (this.lastTag && Math.hypot(H.x - this.lastTag.x, H.z - this.lastTag.z) < 1.8) { if (pressed) g.ui.message('This wall has your tag already: move along', 2); return; }

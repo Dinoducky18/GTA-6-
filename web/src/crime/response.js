@@ -15,6 +15,8 @@ import * as THREE from 'three';
 import { ROAD_BY_ID } from '../world/plan.js';
 import { wrapAngle } from '../core/rng.js';
 import { CRIME } from './law.js';
+import { prebuild } from '../vehicles/carprebuild.js';
+import { isBuilt } from '../vehicles/carbody.js';
 
 const $ = (id) => document.getElementById(id);
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0), _a = new THREE.Vector3(), _b = new THREE.Vector3();
@@ -170,6 +172,9 @@ export class Response {
     roadBlock() {
         const g = this.game, pol = g.police, v = g.vehicle, plan = g.world.plan;
         if (!v || v.speed < 8) return false;
+        // (two patrol cars at once: not before their body is grown, off the main thread; tried again soon)
+        prebuild.want('police', 0, { whole: true, urgent: true });
+        if (!isBuilt('police', 0)) return false;
         const P = v.group.position, sp = v.speed, dx = v.vel.x / sp, dz = v.vel.z / sp;
         // the road the player will be on in a few seconds
         for (const ahead of [150, 120, 190]) {
@@ -309,7 +314,7 @@ export class Response {
         // the beat of the blades
         h.thump -= dt;
         const dc = game.camera.position.distanceTo(m.position);
-        if (h.thump <= 0 && dc < 260 && game.audio && game.audio.ok) { h.thump = 0.09; game.audio.burst(0.22 * Math.max(0.05, 1 - dc / 260), 95, 0.05, 'lowpass', 1.2); }
+        if (h.thump <= 0 && dc < 600 && game.audio && game.audio.ok) { h.thump = 0.09; game.audio.at(m.position).burst(0.5, 95, 0.05, 'lowpass', 1.2, 0, 'heli'); }
         if (h.leave && (h.t > 600 || Math.hypot(h.x - P.x, h.z - P.z) > 420)) { this.heli = null; m.visible = false; this.beam.visible = false; this.spot.visible = false; }
         else if (h.leave && want) h.leave = false;
     }

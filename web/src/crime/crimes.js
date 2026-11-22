@@ -538,8 +538,10 @@ export class Crimes {
                 continue;
             }
             if (w.victim && p.mode === 'flee') { p.calling = false; continue; }
-            // a gun pointed at them: most put the phone away
+            // a gun pointed at them: most put the phone away (the one it is being done to,
+            // the keeper of a shop held up, keeps still while it is on them and phones after)
             if (!w.brave && this.aimingAt(p.x, p.y, p.z, 14, 0.06)) {
+                if (w.victim) { p.calling = false; continue; }
                 this.silence(p, 'the witness was frightened off');
                 this.street.cow(p, 7);
                 game.ui.message('The witness drops the phone', 2);
@@ -628,7 +630,7 @@ export class Crimes {
             if (!a.silent) {
                 a.beep -= dt;
                 const d = Math.hypot(cam.x - a.x, cam.z - a.z);
-                if (a.beep <= 0 && d < 90 && game.audio && game.audio.ok) { a.beep = 0.42; a.hi = !a.hi; game.audio.tone(a.hi ? 1180 : 890, 0.16 * Math.max(0.1, 1 - d / 90), 0.3, 'square'); }
+                if (a.beep <= 0 && d < 160 && game.audio && game.audio.ok) { a.beep = 0.42; a.hi = !a.hi; game.audio.at(a.x, (a.y || 0) + 3, a.z).tone(a.hi ? 1180 : 890, 0.3, 0.3, 'square', 0, 'horn'); }
             }
             if (a.t <= 0 && a.told) this.alarms.splice(i, 1);
         }

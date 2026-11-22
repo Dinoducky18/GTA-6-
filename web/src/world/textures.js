@@ -266,6 +266,27 @@ function paintFacade(style, S, rng) {
             streaks(ctx, S, S, 10, rng);
             break;
         }
+        case FAC.DECO: {
+            // pastel render, a white band at every floor, ribbon windows, a fluted pier between bays
+            const base = rng.pick([[244, 204, 210], [204, 232, 222], [250, 228, 178], [206, 222, 242], [238, 236, 226]]);
+            ctx.fillStyle = `rgb(${base})`; ctx.fillRect(0, 0, S, S);
+            grain(ctx, S, S, 8, rng);
+            for (let f = 0; f < info.floors; f++) {
+                const y = f * fh;
+                ctx.fillStyle = '#fbfaf6'; ctx.fillRect(0, y + fh * 0.8, S, fh * 0.1);
+                ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(0, y + fh * 0.9, S, 3 * k);
+                for (let b = 0; b < info.bays; b++) {
+                    const x = b * bw;
+                    ctx.fillStyle = '#ffffff'; ctx.fillRect(x + bw * 0.1, y + fh * 0.24, bw * 0.8, fh * 0.46);
+                    glass(ctx, mx, x + bw * 0.13, y + fh * 0.27, bw * 0.74, fh * 0.4, rng, 2);
+                    ctx.fillStyle = '#ffffff'; ctx.fillRect(x + bw * 0.5 - 1.5 * k, y + fh * 0.27, 3 * k, fh * 0.4); mx.fillStyle = '#000'; mx.fillRect(x + bw * 0.5 - 1.5 * k, y + fh * 0.27, 3 * k, fh * 0.4);
+                }
+            }
+            ctx.fillStyle = 'rgba(255,255,255,0.5)';
+            for (let b = 0; b <= info.bays; b++) { ctx.fillRect(b * bw - 3 * k, 0, 2 * k, S); ctx.fillRect(b * bw + 1 * k, 0, 2 * k, S); }
+            streaks(ctx, S, S, 6, rng);
+            break;
+        }
         case FAC.METAL_SHED:
         case FAC.HANGAR: {
             const base = style === FAC.METAL_SHED ? [124, 138, 146] : [150, 158, 162];
@@ -365,7 +386,7 @@ export function makeFacadeArray(size, renderer) {
 }
 
 // --------------------------------------------------------------------- signs
-export const SIGN_COLS = 4, SIGN_ROWS = 20;
+export const SIGN_COLS = 4, SIGN_ROWS = 30;
 export function makeSignAtlas(scale = 1) {
     const W = 2048 * scale, CH = Math.floor(102 * scale), H = CH * SIGN_ROWS, CW = W / SIGN_COLS;
     const c = canvas(W, H);

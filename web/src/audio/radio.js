@@ -7,8 +7,16 @@
 //   Harbor FM    synth pop in A minor, 104 bpm: octave bass, pad, an echoing arpeggio, a lead
 //   Pier Lounge  jazz lounge in D major, 88 bpm, swung: walking bass, electric piano, vibraphone, brushes
 //   Rust Radio   rock in E minor, 126 bpm: overdriven power chords, eighth-note bass, a pentatonic lead
+//
+// It is heard from the car's speakers: small door speakers (no deep bass, a forward
+// middle) in the cabin. Now and then the station speaks: an original line from its DJ
+// through the browser's speech synthesis, but only with a voice that is on the device
+// (nothing goes over the network; a page opened from a file must work offline), else a
+// jingle, the station's chord as a sting with a sweep. The music ducks under both.
+// Other cars' radios: four bars of each station are rendered once, off the main thread,
+// into a loop (makeLoops) that a nearby car plays through its own glass (ambience.js).
 
-import { makeImpulse, rng32 } from './dsp.js';
+import { makeImpulse, makeNoise, rng32 } from './dsp.js';
 
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
 const PC = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
@@ -16,7 +24,8 @@ const chord = (root, ...tones) => ({ root: PC[root], tones: tones.map((t) => PC[
 
 export const STATIONS = [
     {
-        name: 'Harbor FM', bpm: 104, style: 'synth', swing: 0.1, seed: 101, level: 1.7,
+        name: 'Harbor FM', bpm: 104, style: 'synth', swing: 0.1, seed: 101, level: 1.7, pitch: 1.05,
+        dj: ['Harbor FM. Synth pop for the coast road, all night long.', 'You are locked to Harbor FM. Keep it between the lines out there.', 'Harbor FM. Downtown is jammed, so take the long way round and turn this up.'],
         // sections of eight bars: which chords, who plays
         form: ['intro', 'a', 'al', 'bl', 'al', 'break'], loopFrom: 1,
         progA: [chord('A', 'A', 'C', 'E'), chord('F', 'F', 'A', 'C'), chord('C', 'C', 'E', 'G'), chord('G', 'G', 'B', 'D')],
@@ -26,7 +35,8 @@ export const STATIONS = [
         leadB: [[[0, 77, 4], [4, 76, 4], [8, 72, 8]], [[0, 79, 4], [4, 76, 4], [8, 74, 8]], [[0, 81, 6], [6, 79, 2], [8, 76, 4], [12, 72, 4]], [[0, 71, 6], [6, 72, 2], [8, 71, 4], [12, 64, 4]]],
     },
     {
-        name: 'Pier Lounge', bpm: 88, style: 'lounge', swing: 0.62, seed: 202, level: 1.7,
+        name: 'Pier Lounge', bpm: 88, style: 'lounge', swing: 0.62, seed: 202, level: 1.7, pitch: 0.85,
+        dj: ['Pier Lounge. Slow tunes for slow traffic.', 'This is Pier Lounge, where the bass walks so you do not have to.', 'Pier Lounge. Sit back. The bridge will wait.'],
         form: ['a', 'a', 'b', 'a'], loopFrom: 0,
         progA: [chord('E', 'E', 'G', 'B', 'D'), chord('A', 'A', 'C#', 'E', 'G'), chord('D', 'D', 'F#', 'A', 'C#'), chord('B', 'B', 'D', 'F#', 'A')],
         progB: [chord('G', 'G', 'B', 'D', 'F#'), chord('F#', 'F#', 'A', 'C#', 'E'), chord('E', 'E', 'G', 'B', 'D'), chord('A', 'A', 'C#', 'E', 'G')],
@@ -34,7 +44,8 @@ export const STATIONS = [
         leadB: [[[0, 79, 4], [6, 78, 2], [8, 74, 6]], [[0, 73, 4], [6, 76, 2], [8, 69, 6]], [[2, 67, 2], [6, 71, 2], [8, 74, 2], [10, 76, 4]], [[0, 73, 6], [8, 69, 4], [12, 71, 2], [14, 73, 2]]],
     },
     {
-        name: 'Rust Radio', bpm: 126, style: 'drive', swing: 0, seed: 303, level: 1,
+        name: 'Rust Radio', bpm: 126, style: 'drive', swing: 0, seed: 303, level: 1, pitch: 0.75,
+        dj: ['Rust Radio! Loud guitars, no brakes.', 'Rust Radio. If the police are behind you, they are probably fans.', 'This is Rust Radio. Floor it.'],
         form: ['a', 'al', 'bl', 'al'], loopFrom: 0,
         progA: [chord('E', 'E', 'G', 'B'), chord('G', 'G', 'B', 'D'), chord('D', 'D', 'F#', 'A'), chord('A', 'A', 'C#', 'E')],
         progB: [chord('C', 'C', 'E', 'G'), chord('D', 'D', 'F#', 'A'), chord('E', 'E', 'G', 'B'), chord('E', 'E', 'G', 'B')],
@@ -54,19 +65,24 @@ export class Radio {
         this.cur = null;
         this.skipIntro = false;       // the sound test starts eight bars in, where the whole band plays
         this.r = rng32(7);
-        // the band's bus: a car radio's range, and a little room
+        this.talkT = 40; this.talking = false; this.lastSt = -1; this.lines = [0, 0, 0];
+        // the band's bus: a car radio's speakers, and a little room; ducked when the DJ talks
         this.bus = ctx.createGain();
+        this.out = ctx.createGain(); this.out.connect(A.music);
         const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 45;
-        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 12000;
-        this.bus.connect(hp).connect(lp).connect(A.music);
+        const mid = ctx.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 2200; mid.Q.value = 0.8; mid.gain.value = 1.5;
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 11000;
+        this.bus.connect(hp).connect(mid).connect(lp).connect(this.out);
         this.room = ctx.createGain(); this.room.gain.value = 0.2;
         this.bus.connect(this.room);
         A.later(() => {
             if (!ctx.createConvolver) return;
             const conv = ctx.createConvolver(); conv.normalize = false;
             conv.buffer = A.buffer(makeImpulse(ctx.sampleRate, 0.9, 77, { rt60: 0.7, bright: 7000, dark: 1800, pre: 0.006 }));
-            this.room.connect(conv).connect(A.music);
+            this.room.connect(conv).connect(this.out);
         });
+        this.loops = null;
+        if (!A.offline && !A.stub) A.later(() => { this.makeLoops(); });
         // an echo for the arpeggio and the lead
         this.echoIn = ctx.createGain();
         this.echo = ctx.createDelay(1.5); this.echo.delayTime.value = 0.43;
@@ -170,10 +186,99 @@ export class Radio {
         }
     }
 
+    // ---------------------------------------------------------------- the DJ, the jingles
+    quiet() { this.hush(); }
+    hush() {
+        if (this.talking && typeof speechSynthesis !== 'undefined') { try { speechSynthesis.cancel(); } catch (e) { /* none */ } }
+        if (this.talking) this.duck(false);
+        this.talking = false;
+    }
+    duck(on) { const A = this.A; A.set(this.out.gain, on ? 0.35 : 1, on ? 0.15 : 0.6); }
+
+    // Every frame: station is the station playing in the player's car (-1: none).
+    update(dt, game, station) {
+        const A = this.A;
+        if (station !== this.lastSt) {
+            this.hush();
+            // a new station says who it is
+            if (station >= 0) this.talkT = 1.2;
+            this.lastSt = station;
+        }
+        if (station < 0 || (A.offline && !this.announceOffline)) return;
+        this.talkT -= dt;
+        if (this.talkT <= 0 && !this.talking) {
+            this.talkT = 120 + 120 * A.rnd();
+            this.announce(station);
+        }
+    }
+
+    // A line from the DJ if there is a voice on the device, else the jingle.
+    announce(k) {
+        const st = STATIONS[k], A = this.A;
+        const voice = A.offline ? null : this.localVoice();          // (a file rendered offline cannot hold speech)
+        if (voice) {
+            try {
+                const u = new SpeechSynthesisUtterance(st.dj[this.lines[k]++ % st.dj.length]);
+                u.voice = voice; u.lang = voice.lang; u.rate = 1.04; u.pitch = st.pitch;
+                u.volume = Math.max(0, Math.min(1, (A.muted ? 0 : A.vol) * A.mus * 1.6));
+                u.onend = u.onerror = () => { this.talking = false; this.duck(false); };
+                this.talking = true; this.duck(true);
+                speechSynthesis.speak(u);
+                return 'speech';
+            } catch (e) { this.talking = false; this.duck(false); }
+        }
+        this.jingle(k, A.now() + 0.05);
+        return 'jingle';
+    }
+    // A voice that runs on the device itself, in English (never one that goes to a server).
+    localVoice() {
+        if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') return null;
+        let list = [];
+        try { list = speechSynthesis.getVoices() || []; } catch (e) { return null; }
+        return list.find((v) => v.localService && /^en/i.test(v.lang)) || null;
+    }
+    // The station's sting: its first chord climbing in three notes, a sweep of noise up to
+    // it, and the chord held; the band ducks for it.
+    jingle(k, t) {
+        const A = this.A, ctx = A.ctx, st = STATIONS[k], ch = st.progA[0];
+        this.duck(true);
+        const out = A.music;
+        const sw = ctx.createBufferSource(); sw.buffer = A.noiseBuf;
+        const sf = ctx.createBiquadFilter(); sf.type = 'bandpass'; sf.Q.value = 2;
+        sf.frequency.setValueAtTime(400, t); sf.frequency.exponentialRampToValueAtTime(7000, t + 0.45);
+        const sg = ctx.createGain(); sg.gain.setValueAtTime(0, t); sg.gain.linearRampToValueAtTime(0.06, t + 0.4); sg.gain.setTargetAtTime(0, t + 0.45, 0.05);
+        sw.connect(sf).connect(sg).connect(out); sw.start(t, 0.1); sw.stop(t + 0.8);
+        A.track(sw, sg, null, t + 0.8);
+        const wave = st.style === 'lounge' ? 'sine' : st.style === 'drive' ? 'sawtooth' : 'square';
+        ch.tones.slice(0, 3).forEach((pc, i) => {
+            const n = above(pc, 60 + (st.style === 'drive' ? -12 : 0)), at = t + 0.42 + i * 0.11;
+            A.tone(midi(n), 0.07, 0.9 - i * 0.1, wave, 0, out, at);
+            A.tone(midi(n + 12), 0.03, 0.6, 'sine', 0, out, at);
+        });
+        A.tone(midi(above(ch.root, 36)), 0.12, 1.2, 'triangle', 0, out, t + 0.42);
+        // the band comes back once the sting has rung out (in the graph: on time in a file too)
+        const end = t + 1.7, g = this.out.gain;
+        g.setTargetAtTime(1, end, 0.4); g.nhValue = 1;
+    }
+
+    // Four bars of each station, rendered once into a loop for other cars' radios. Off
+    // the main thread (an OfflineAudioContext), one station after the other.
+    async makeLoops() {
+        const OAC = typeof OfflineAudioContext !== 'undefined' ? OfflineAudioContext : (typeof webkitOfflineAudioContext !== 'undefined' ? webkitOfflineAudioContext : null);
+        if (!OAC || this.loops) return this.loops;
+        const out = [];
+        try {
+            for (let k = 0; k < STATIONS.length; k++) out.push(await renderLoop(this.A, k, OAC));
+            this.loops = out;
+        } catch (e) { this.loops = null; }
+        return this.loops;
+    }
+
     // ---------------------------------------------------------------- drums
     noise(t, dur, at = 0.2) {
         const s = this.A.ctx.createBufferSource(); s.buffer = this.A.noiseBuf;
         s.start(t, at + this.r() * 1.2); s.stop(t + dur + 0.03);
+        this.A.track(s, s, null, 0);
         return s;
     }
     env(t, peak, attack, decay, hold = 0) {
@@ -190,7 +295,7 @@ export class Radio {
         const ctx = this.A.ctx, o = ctx.createOscillator();
         o.frequency.setValueAtTime(125, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.09);
         o.connect(this.env(t, 0.55 * v, 0.003, 0.07)).connect(this.bus);
-        o.start(t); o.stop(t + 0.5);
+        o.start(t); o.stop(t + 0.5); this.A.track(o, o, null, 0);
         this.noise(t, 0.02).connect(this.filter('lowpass', 3000)).connect(this.env(t, 0.2 * v, 0.001, 0.005)).connect(this.bus);
     }
     snare(t, v, dec) {
@@ -201,7 +306,7 @@ export class Radio {
         const o = ctx.createOscillator(); o.type = 'triangle';
         o.frequency.setValueAtTime(205, t); o.frequency.exponentialRampToValueAtTime(155, t + 0.06);
         o.connect(this.env(t, 0.3 * v, 0.002, 0.035)).connect(this.bus);
-        o.start(t); o.stop(t + 0.3);
+        o.start(t); o.stop(t + 0.3); this.A.track(o, o, null, 0);
     }
     hat(t, v, open) {
         const dec = open ? 0.09 : 0.012;
@@ -214,7 +319,7 @@ export class Radio {
         // the stick's ping
         const o = this.A.ctx.createOscillator(); o.frequency.value = 3140 + 60 * this.r();
         o.connect(this.env(t, 0.025 * v, 0.001, 0.05)).connect(this.bus);
-        o.start(t); o.stop(t + 0.4);
+        o.start(t); o.stop(t + 0.4); this.A.track(o, o, null, 0);
     }
     brush(t, v) {
         this.noise(t, 0.4).connect(this.filter('bandpass', 1400, 0.5)).connect(this.env(t, 0.2 * v, 0.02, 0.05)).connect(this.bus);
@@ -223,7 +328,7 @@ export class Radio {
         const o = this.A.ctx.createOscillator();
         o.frequency.setValueAtTime(f * 1.25, t); o.frequency.exponentialRampToValueAtTime(f * 0.8, t + 0.18);
         o.connect(this.env(t, 0.5 * v, 0.003, 0.07)).connect(this.bus);
-        o.start(t); o.stop(t + 0.5);
+        o.start(t); o.stop(t + 0.5); this.A.track(o, o, null, 0);
         this.noise(t, 0.05).connect(this.filter('bandpass', 900, 1)).connect(this.env(t, 0.12 * v, 0.001, 0.012)).connect(this.bus);
     }
     crash(t, v) {
@@ -237,6 +342,8 @@ export class Radio {
         const o = this.A.ctx.createOscillator();
         o.type = type; o.frequency.value = midi(note); o.detune.value = detune;
         o.start(t); o.stop(t + dur);
+        // (when a note's sources end they let go of their chain: nothing stays in the graph)
+        this.A.track(o, o, null, 0);
         return o;
     }
     // filter that opens with the note and closes again
@@ -277,7 +384,7 @@ export class Radio {
         const vib = ctx.createOscillator(); vib.frequency.value = 5.4;
         const vd = ctx.createGain(); vd.gain.setValueAtTime(0, t); vd.gain.setTargetAtTime(dur > 0.3 ? 14 : 0, t + 0.16, 0.15);
         vib.connect(vd); vd.connect(o.detune); vd.connect(o2.detune);
-        vib.start(t); vib.stop(t + dur + 0.5);
+        vib.start(t); vib.stop(t + dur + 0.5); this.A.track(vib, vib, null, 0);
         const g = ctx.createGain();
         g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.012); g.gain.setTargetAtTime(0.7, t + 0.012, 0.1); g.gain.setTargetAtTime(0, t + dur * 0.92, 0.05);
         if (rock) {
@@ -320,7 +427,7 @@ export class Radio {
         const trem = ctx.createGain(); trem.gain.value = 0.8;
         const lfo = ctx.createOscillator(); lfo.frequency.value = 5.2;
         const ld = ctx.createGain(); ld.gain.value = 0.2;
-        lfo.connect(ld).connect(trem.gain); lfo.start(t); lfo.stop(t + d * 6 + 0.2);
+        lfo.connect(ld).connect(trem.gain); lfo.start(t); lfo.stop(t + d * 6 + 0.2); this.A.track(lfo, lfo, null, 0);
         g.connect(trem).connect(this.bus);
     }
     rockBass(t, note, dur, v) {
@@ -342,4 +449,29 @@ export class Radio {
         this.noise(t, 0.02).connect(this.filter('bandpass', 2500, 1)).connect(this.env(t, 0.05 * v, 0.001, 0.004)).connect(g);
         f.connect(g).connect(this.amp);
     }
+}
+
+// Four bars of a station (from bar eight, where the whole band plays) rendered into a
+// mono loop at 22.05 kHz. The tail that rings past the end is folded back onto the start,
+// so the loop has no seam.
+async function renderLoop(A, k, OAC) {
+    const st = STATIONS[k], sr = 22050, spb = 60 / st.bpm / 4, steps = 64;
+    const len = steps * spb, n = Math.ceil(len * sr), tail = Math.ceil(1.2 * sr);
+    const c = new OAC(1, n + tail, sr);
+    const buf = (ch) => { const b = c.createBuffer(ch.length, ch[0].length, sr); for (let i = 0; i < ch.length; i++) b.getChannelData(i).set(ch[i]); return b; };
+    const stub = {
+        ctx: c, stub: true, offline: true, nextBeat: 0, beat: 0,
+        noiseBuf: buf([makeNoise(sr, 2, 'white', 11)]), music: c.destination,
+        later: (fn) => fn(), buffer: buf, distCurve: (kk) => A.distCurve(kk), now: () => 0, track() {},
+    };
+    const R = new Radio(stub);
+    R.r = rng32(st.seed);
+    R.bus.gain.value = st.level;
+    R.echo.delayTime.value = spb * 3;
+    for (let s = 0; s < steps; s++) R.playStep(st, 128 + s, 0.01 + s * spb, spb);
+    const r = (await c.startRendering()).getChannelData(0);
+    const out = A.ctx.createBuffer(1, n, sr), d = out.getChannelData(0);
+    d.set(r.subarray(0, n));
+    for (let i = 0; i < tail && i < n; i++) d[i] += r[n + i];
+    return out;
 }

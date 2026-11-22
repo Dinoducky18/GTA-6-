@@ -14,12 +14,24 @@
 //   response  the sirens of the emergency vehicles at the scene (the police siren's
 //             maker in ambience.js)
 // The game hands update() a small state object each frame (game/weather/wxgame.js).
+// Everything goes to the "outside" bus (muffled in a car or a building). The tornado, a
+// fire and the emergency sirens are emitters of the spatial pool (spatial.js): placed
+// where they are (x, z when the state gives them, else from the distance and the side),
+// darkened by the air and by buildings in the way. Their level stays the one the game
+// works out (it already falls with distance), so their emitters do not attenuate again.
 
 import { makeDroplets, makeGravel } from './dsp.js';
+
+// placed, not attenuated: the game's level for it already falls with distance
+const PLACED = { ref: 1e5, roll: 0, max: 1e6, pri: 3 };
 
 export class WeatherAudio {
     constructor(A) {
         this.A = A;
+        A.withBus(A.outside, () => this.build(A));
+    }
+
+    build(A) {
         const ctx = A.ctx;
         const swell = (ch, depth, rate) => {
             const m = ctx.createGain(); m.gain.value = 1;
@@ -48,10 +60,11 @@ export class WeatherAudio {
         // ---- tornado: a low roar that beats, and a higher rush
         this.torLow = A.noiseChannel('lowpass', 110, 0.9, 0, A.brownBuf);
         this.torMid = A.noiseChannel('bandpass', 420, 0.8, 0, A.pinkBuf);
-        this.torPan = A.pan();
+        this.torEm = A.space.emitter(PLACED);
+        this.torPan = ctx.createGain();
         for (const ch of [this.torLow, this.torMid]) { ch.g.disconnect(); ch.g.connect(this.torPan); }
         this.torBeat = ctx.createGain(); this.torBeat.gain.value = 0.75;
-        this.torPan.connect(this.torBeat).connect(A.sfx);
+        this.torPan.connect(this.torBeat).connect(this.torEm.input);
         A.lfo(this.torBeat.gain, 2.3, 0.22); A.drift(this.torBeat.gain, 0.5, 0.05);
         // ---- earthquake
         this.quake = A.noiseChannel('lowpass', 62, 1.4, 0, A.brownBuf);
@@ -65,9 +78,10 @@ export class WeatherAudio {
         this.fireRoar = A.noiseChannel('lowpass', 260, 0.6, 0, A.brownBuf);
         swell(this.fireRoar, 0.7, 0.06);
         this.crackle = ctx.createGain(); this.crackle.gain.value = 0;
-        this.cracklePan = A.pan();
+        this.fireEm = A.space.emitter(PLACED);
+        this.cracklePan = this.fireEm.input;
         const cf = ctx.createBiquadFilter(); cf.type = 'bandpass'; cf.frequency.value = 2600; cf.Q.value = 0.6;
-        cf.connect(this.crackle).connect(this.cracklePan).connect(A.sfx);
+        cf.connect(this.crackle).connect(this.cracklePan);
         this.fireRoar.g.disconnect(); this.fireRoar.g.connect(this.cracklePan);
         A.later(() => { A.loop(A.buffer(makeDroplets(ctx.sampleRate, 4.9, 24, 44)), 0.6).connect(cf); });
         // ---- the warning siren: a rotor that spins up and runs down
@@ -84,12 +98,27 @@ export class WeatherAudio {
         half.connect(lp).connect(far).connect(this.warn).connect(A.sfx);
         o.start(); o2.start(); lfo.start();
         // ---- emergency vehicles at the scene
-        this.siren = A.ambience.makeSiren(A.sfx);
+        this.sirenEm = A.space.emitter(PLACED);
+        this.siren = A.ambience.makeSiren(this.sirenEm.input);
         this.knockT = 2;
+    }
+
+    // Put an emitter where the state says: x, z if given, else d metres away on the side
+    // of pan (-1 left .. 1 right of the camera).
+    place(em, o, gain, d) {
+        const S = this.A.space, L = S.L;
+        let x = o.x, z = o.z;
+        if (x === undefined || z === undefined) {
+            const a = Math.asin(Math.max(-1, Math.min(1, o.pan || 0)));
+            const fx = S.F.x * Math.cos(a) + S.R.x * Math.sin(a), fz = S.F.z * Math.cos(a) + S.R.z * Math.sin(a), l = Math.hypot(fx, fz) || 1;
+            x = L.x + fx / l * d; z = L.z + fz / l * d;
+        }
+        em.set(x, o.y === undefined ? L.y : o.y, z, gain);
     }
 
     quiet() {
         const A = this.A;
+        this.torEm.off(); this.fireEm.off(); this.sirenEm.off();
         for (const g of [this.howl.g.gain, this.whistle.g.gain, this.hail.gain, this.hailRoof.gain, this.snow.g.gain, this.dust.g.gain, this.torLow.g.gain, this.torMid.g.gain,
             this.quake.g.gain, this.rattle.gain, this.flood.g.gain, this.fireRoar.g.gain, this.crackle.gain, this.warn.gain, this.siren.gain]) A.set(g, 0, 0.2);
     }
@@ -113,8 +142,8 @@ export class WeatherAudio {
             A.set(this.torLow.g.gain, Math.round((0.12 + 0.9 * near) * 100) / 100 * Math.min(1, 900 / Math.max(120, t.d)), 0.3);
             A.set(this.torMid.g.gain, Math.round(0.5 * near * 100) / 100, 0.3);
             A.set(this.torLow.f.frequency, Math.round(80 + 160 * near), 0.4);
-            if (this.torPan.pan) A.set(this.torPan.pan, Math.round(t.pan * 0.7 * 20) / 20, 0.2);
-        } else { A.set(this.torLow.g.gain, 0, 0.8); A.set(this.torMid.g.gain, 0, 0.8); }
+            this.place(this.torEm, t, 1, Math.max(40, t.d));
+        } else { A.set(this.torLow.g.gain, 0, 0.8); A.set(this.torMid.g.gain, 0, 0.8); this.torEm.off(); }
         // earthquake
         A.set(this.quake.g.gain, Math.round(Math.min(1, s.quake) * 1.3 * 50) / 50, 0.15);
         A.set(this.rattle.gain, Math.round(Math.min(1, s.quake) * 0.35 * 50) / 50, 0.15);
@@ -123,20 +152,24 @@ export class WeatherAudio {
         const f = s.fire;
         A.set(this.fireRoar.g.gain, f ? Math.round(f.k * 0.55 * 100) / 100 : 0, 0.5);
         A.set(this.crackle.gain, f ? Math.round(f.k * 0.5 * 100) / 100 : 0, 0.4);
-        if (f && this.cracklePan.pan) A.set(this.cracklePan.pan, Math.round(f.pan * 0.6 * 20) / 20, 0.3);
+        if (f) this.place(this.fireEm, f, 1, f.d || 60); else this.fireEm.off();
         // sirens
         A.set(this.warn.gain, Math.round(Math.min(1, s.warning) * 0.07 * 200) / 200, 1.2);
         const e = s.siren, S = this.siren;
         if (e && e.d < 260) {
             A.set(S.lfo, e.d < 40 ? 3.3 : 0.24, 0.4);
             A.set(S.gain, Math.round(0.14 / (1 + Math.pow(e.d / 25, 1.3)) * Math.min(1, (260 - e.d) / 60) * 500) / 500, 0.15);
-            A.set(S.pan, Math.round(e.pan * 0.8 * 20) / 20, 0.1);
-            A.set(S.air, Math.round(900 + 9000 / (1 + e.d / 40)), 0.2);
-        } else A.set(S.gain, 0, 0.3);
+            this.place(this.sirenEm, e, 1, e.d);
+        } else { A.set(S.gain, 0, 0.3); this.sirenEm.off(); }
         // things the wind throws about: a knock now and then
         if (s.debris > 0.05) {
             this.knockT -= dt * s.debris;
-            if (this.knockT <= 0) { this.knockT = 0.6 + 2.2 * A.rnd(); A.shots.knock(8 + 60 * A.rnd()); }
+            if (this.knockT <= 0) {
+                // somewhere round the listener
+                this.knockT = 0.6 + 2.2 * A.rnd();
+                const L = A.space.L, a = A.rnd() * 6.283, r = 6 + 30 * A.rnd();
+                A.at(L.x + Math.cos(a) * r, L.y - 1, L.z + Math.sin(a) * r).knock(8 + 60 * A.rnd());
+            }
         }
     }
 }

@@ -188,7 +188,7 @@ export class CarTheft {
             const h = part.def.handle;
             let name = null, bd = 1e9;
             for (const k of Object.keys(car.model.panes)) { const c = car.model.panes[k].c; const d = Math.hypot(c[0] - h[0], c[2] - h[2]) + (c[0] * h[0] < 0 ? 5 : 0); if (d < bd) { bd = d; name = k; } }
-            if (name) crackPane(car, name, 2);
+            if (name) { if (g.glass) g.glass.inwardNext = true; crackPane(car, name, 2); }      // (the cubes fall onto the seat: game/glass.js)
         }
         if (W) {
             W.sound.hit('glass', 1);
@@ -308,7 +308,7 @@ export class CarTheft {
         const name = j.steps[j.i];
         if (name === undefined) { this.started(v); return; }
         const next = (ok) => { if (this.job !== j) return; if (!ok) { j.wait = 0.6; j.retry = true; return; } j.i++; j.wait = 0.25; };
-        const spark = () => { if (W) { this.point(v, 'column', _v); W.fx.burst(_v.x, _v.y, _v.z, 0, 1, 0, 2, 0xffe08a, 1.2, 0.012, 4, 0.2, 1); } };
+        const spark = () => { if (W) { this.point(v, 'column', _v); W.fx.burst(_v.x, _v.y, _v.z, 0, 1, 0, 2, 0xffe08a, 1.2, 0.012, 4, 0.2, 1); if (g.audio && g.audio.ok) g.audio.at(_v).sparks(0.8); } };
         const a = this.auto;
         if (name === 'cover') { j.point = 'column'; mini.hold({ secs: 1.8 - 0.7 * k, title: 'THE COLUMN COVER', hint: 'Hold E to break it off', auto: a, onDone: next }); }
         else if (name === 'wires') { j.point = 'column'; mini.wire({ rate: 0.07 + 0.06 * k, title: 'THE WIRES', hint: 'Tap A and D in turn until it fires', auto: a, onSpark: spark, onDone: next }); }

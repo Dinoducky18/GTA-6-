@@ -18,7 +18,7 @@ import { PBR } from './pbr/pbr.js';
 
 const STEP = 16;        // heightmap cells between vertices: 64 m
 const WOODS = new Set(['ridge', 'forest', 'woods']);
-const TOWERS = new Set(['downtown', 'midtown', 'beach']);
+const TOWERS = new Set(['downtown', 'midtown', 'beach', 'towers', 'deco']);
 const TALL = 20;        // metres: what counts for the skyline
 
 export class FarRing {

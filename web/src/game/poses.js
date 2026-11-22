@@ -279,7 +279,7 @@ function jab(o, t) { const k = sin(c01(t / 0.4) * PI); o[P.RSP] = 1.35; o[P.RE] 
 
 export const CLIPS = { stand, gait, air, land, down, getUp, sit, drive, ride, cower, swim };
 export const UPPER_CLIPS = { talk, listen, phone, text, wave, panic, angry, shrug, reach, push, drag, aim, fire, reload, hold, swing, stab, throw: throwIt, pour, spray, give, handsup, jab, pick };
-const ONE_SHOT = { shrug: 1.2, push: 0.7, fire: 0.35, reload: 1.4, swing: 0.55, stab: 0.38, throw: 0.62, give: 1.2, jab: 0.4 };
+export const ONE_SHOT = { shrug: 1.2, push: 0.7, fire: 0.35, reload: 1.4, swing: 0.55, stab: 0.38, throw: 0.62, give: 1.2, jab: 0.4 };
 
 // ------------------------------------------------------------------ more of them (added with the human figures)
 // hit and reeling: a.k how badly (0..1), a.side which way the blow came from
@@ -412,7 +412,7 @@ export class Animator {
     move(speed, dt, fear = false, fade = 0.2, opts = null) {
         const fig = this.fig, L = fig.look, g = L.gait || {};
         const turning = Math.abs(this.yawRate) > 0.9 && !fig.parent;
-        if (speed < 0.15 && !turning) { this.play('stand', {}, 0.3); return; }
+        if (speed < 0.15 && !turning) { this.play('stand', this.standArg || (this.standArg = {}), 0.3); return; }
         const spot = speed < 0.15;
         const run = c01((speed - 2.6) / 3.2);
         // a step: longer the faster one goes; running adds the flight between steps
@@ -425,7 +425,10 @@ export class Animator {
         const onGround = step * mix(1, 0.6, run);
         const amp = Math.asin(Math.min(0.95, onGround / (2 * leg)));
         const dir = opts && opts.dir !== undefined ? opts.dir : (this.moved && this.vel > 0.4 ? this.dirv : 0);
-        this.play('gait', { phase: this.phase, run, speed, fear, amp, dir, spot: spot ? 1 : 0, limp: opts ? opts.limp : 0, drunk: opts ? opts.drunk : 0 }, fade);
+        // (one object for the gait's arguments, filled again each frame: every figure walks every frame)
+        const ga = this.gaitArg || (this.gaitArg = { phase: 0, run: 0, speed: 0, fear: false, amp: 0, dir: 0, spot: 0, limp: 0, drunk: 0 });
+        ga.phase = this.phase; ga.run = run; ga.speed = speed; ga.fear = fear; ga.amp = amp; ga.dir = dir; ga.spot = spot ? 1 : 0; ga.limp = opts ? opts.limp : 0; ga.drunk = opts ? opts.drunk : 0;
+        this.play('gait', ga, fade);
         // a heel lands each time the phase passes a half turn
         const a0 = Math.floor((before - PI / 2) / PI), a1 = Math.floor((this.phase - PI / 2) / PI);
         if (a1 !== a0 && dt > 0) this.stepNow = { foot: (a1 & 1) === 0 ? 'L' : 'R', speed, run };
@@ -584,8 +587,8 @@ export class Animator {
     feet(dt) {
         const fig = this.fig, ground = ANIM_EVENTS.ground;
         const on = this.plant && ground && !fig.parent && PLANTED[this.name] && (fig.lod <= 1 || fig.hero) && dt > 0;
-        for (const S of ['L', 'R']) {
-            const name = S === 'L' ? 'footL' : 'footR', ik = fig.ik[name];
+        for (let k = 0; k < 2; k++) {
+            const S = k ? 'R' : 'L', name = k ? 'footR' : 'footL', ik = fig.ik[name];
             if (ik && !ik.auto) { this.foot[S].lock = false; this.foot[S].w = 0; if (on) continue; }      // someone else has this foot (a car's sill)
             if (!on && ik && ik.auto) fig.setIK(name, null);
         }
@@ -598,9 +601,10 @@ export class Animator {
         fig.solve();      // where the clip alone puts the feet
         const by = fig.f.base.p.y, gaitOn = this.name === 'gait', S0 = gaitOn ? mix(0.62, 0.4, c01(this.arg.run || 0)) : 1;
         let low = 0, hl = 0, hr = 0;
-        for (const [S, own, sg] of [['L', ownL, 1], ['R', ownR, -1]]) {
+        for (let k = 0; k < 2; k++) {      // (no arrays or strings made: this runs for every figure every frame)
+            const S = k ? 'R' : 'L', own = k ? ownR : ownL, sg = k ? -1 : 1;
             if (!own) continue;
-            const F = this.foot[S], ft = fig.f['ft' + S], ankle = fig.dims.leg[sg].ankle;
+            const F = this.foot[S], ft = k ? fig.f.ftR : fig.f.ftL, ankle = fig.dims.leg[sg].ankle;
             // is this foot carrying weight?
             let stance = true, u = 0;
             if (gaitOn) { const cl = this.arg.phase - PI / 2 + (sg > 0 ? 0 : PI); u = cl / TAU - Math.floor(cl / TAU); stance = u < S0 - 0.06 && !this.arg.spot ? true : this.arg.spot ? u < 0.5 : false; }

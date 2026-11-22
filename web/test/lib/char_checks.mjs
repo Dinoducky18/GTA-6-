@@ -151,11 +151,12 @@ export async function charChecks({ page, ev, pic, check, log, waitFrames, shots 
             g.hour = 13;
             const ok = g.switchCharacter(i);
             T.ff(0.4);
+            const dbg = { mode: g.mode, at: [Math.round(g.playerPos().x), Math.round(g.playerPos().z)], away: R.cur.def.short };
             if (g.mode === 'drive') T.foot(g.playerPos().x + Math.cos(g.vehicle.yaw) * 2.4, g.playerPos().z - Math.sin(g.vehicle.yaw) * 2.4, g.vehicle.yaw);
             g.weapons.equip(R.cur.def.kit[0][0] || null, true);     // (what each carries in hand: every gun is everyone's)
             T.ff(0.3);
             const p = g.player.pos, c = R.cur;
-            return { ok, who: g.who, name: c.name, cur: g.weapons.current, skin: g.people.playerFig.look.skin, car: g.ownCar.kind, carD: Math.round(g.ownCar.group.position.distanceTo(p)), money: g.money, ground: +(p.y - g.world.groundAt(p.x, p.z, 500)).toFixed(2), inWall: !!C.places.wallNear(p.x, p.z, 0.05), road: Math.round((g.world.plan.nearestRoad(p.x, p.z, 400) || { dist: 999 }).dist) };
+            return { ok, who: g.who, name: c.name, cur: g.weapons.current, skin: g.people.playerFig.look.skin, car: g.ownCar.kind, carD: Math.round(g.ownCar.group.position.distanceTo(p)), money: g.money, ground: +(p.y - g.world.groundAt(p.x, p.z, 500)).toFixed(2), inWall: !!C.places.wallNear(p.x, p.z, 0.05), road: Math.round((g.world.plan.nearestRoad(p.x, p.z, 400) || { dist: 999 }).dist), dbg: { ...dbg, end: [Math.round(p.x), Math.round(p.z)] } };
         }, i);
         each.push(r);
         await pic(`char_${['mara', 'dez', 'lena', 'tomas'][i]}`, { dx: 1.2, dy: 1.6, dz: 3.2, pitch: -0.08 });
@@ -193,7 +194,8 @@ export async function charChecks({ page, ev, pic, check, log, waitFrames, shots 
         // a save from before there were four: one character, no roster, no crimes
         const raw = window.__raw;
         const o = { version: 1, money: 2222, hour: 12, pos: null, progress: raw.progress, car: { kind: 'muscle', paint: 0xc8102e, finish: 'metallic', rim: 'five', rimColor: 0x2a2a2a, tint: 0.35, tune: {} }, playTime: 100, characters: [raw.characters[0]], character: 0 };
-        try { localStorage.setItem('sbs.save.v1', JSON.stringify(o)); } catch (e) { out.blocked = true; }
+        // (the only save there is: New game keeps an earlier game in a free slot, and Continue loads the newest)
+        try { for (const k of Object.keys(localStorage)) if (k.startsWith('sbs.save.v1.')) localStorage.removeItem(k); localStorage.setItem('sbs.save.v1', JSON.stringify(o)); } catch (e) { out.blocked = true; }
         g.startGame(true);
         T.ff(0.3);
         out.loaded = { who: g.who, money: g.money, n: g.loadouts.length, record: C.record.length, others: R.chars.slice(1).map((c) => ({ money: c.money, cur: g.loadouts[c.i].current, away: !!c.away, pose: c.away && c.away.pose, home: c.away && c.anchors.home ? Math.round(Math.hypot(c.away.x - c.anchors.home.x, c.away.z - c.anchors.home.z)) : -1 })) };

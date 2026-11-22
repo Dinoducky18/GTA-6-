@@ -30,6 +30,11 @@ const RW = NK * 2 - 2;
 // panels), so only the most recently used are kept; mid and far bodies are small and stay.
 const cache = new Map();
 const KEEP_FULL = 26, KEEP_WHOLE = 64;
+// Kinds that are spawned on demand in one frame (the police, the characters' cars): their
+// full bodies are grown ahead (prebuild) and never trimmed, or traffic would evict them.
+const PINNED = new Set();
+export function pinBody(id) { PINNED.add(id); }
+const unpinnedFull = (k) => k.endsWith(':0') && !PINNED.has(k.slice(0, -2));
 function trim(map, pick, keep) {
     let n = 0;
     for (const k of map.keys()) if (pick(k)) n++;
@@ -38,20 +43,22 @@ function trim(map, pick, keep) {
 export function buildBody(id, lod = 0) {
     const key = id + ':' + lod;
     let m = cache.get(key);
-    if (!m) { m = lod >= 2 ? buildFarBody(id) : build(id, lod); cache.set(key, m); if (lod === 0) trim(cache, (k) => k.endsWith(':0'), KEEP_FULL); }
+    // (a full body trimmed from this cache may still be held whole: taken back from there, not grown again)
+    if (!m && lod === 0 && wholeCache.has(key)) { m = wholeCache.get(key).model; cache.set(key, m); trim(cache, unpinnedFull, KEEP_FULL); }
+    if (!m) { m = lod >= 2 ? buildFarBody(id) : build(id, lod); cache.set(key, m); if (lod === 0) trim(cache, unpinnedFull, KEEP_FULL); }
     else if (lod === 0) { cache.delete(key); cache.set(key, m); }      // most recently used last
     return m;
 }
 export function hasProfile(id) { return !!PROFILES[id]; }
 // has it doors that open (without growing its body to find out)?
 export function hasDoors(id) { return !!PROFILES[id] && shapeOf(id).doors.length > 0; }
-export function isBuilt(id, lod) { return cache.has(id + ':' + lod); }
+export function isBuilt(id, lod) { return cache.has(id + ':' + lod) || (lod === 0 && wholeCache.has(id + ':0')); }
 // a body made elsewhere (the worker that grows them ahead of need: carprebuild.js)
 export function adoptBody(id, lod, model, whole) {
     model.profile = PROFILES[id]; model.shape = shapeOf(id);
     cache.set(id + ':' + lod, model);
-    if (lod === 0) trim(cache, (k) => k.endsWith(':0'), KEEP_FULL);
-    if (whole) { wholeCache.set(id + ':' + lod, { geometry: whole.geometry, glass: whole.glass, model }); trim(wholeCache, (k) => k.endsWith(':0'), KEEP_WHOLE); }
+    if (lod === 0) trim(cache, unpinnedFull, KEEP_FULL);
+    if (whole) { wholeCache.set(id + ':' + lod, { geometry: whole.geometry, glass: whole.glass, model }); trim(wholeCache, unpinnedFull, KEEP_WHOLE); }
 }
 export function dropBody(id, lod) { cache.delete(id + ':' + lod); wholeCache.delete(id + ':' + lod); }
 export function hasWhole(id, lod) { return lod === 0 ? wholeCache.has(id + ':0') : cache.has(id + ':' + lod); }

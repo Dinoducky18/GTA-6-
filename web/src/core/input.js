@@ -10,6 +10,7 @@ const EDGE_KEYS = {
     KeyG: 'act2',                          // the second thing on offer: force the door, threaten, light it
     KeyU: 'surrender', KeyJ: 'record', KeyK: 'greet',
     KeyN: 'throw',                         // a hand grenade (game/explosives.js)
+    KeyO: 'missions',                      // the mission list (game/missions/screens.js)
 };
 
 export class Input {
@@ -49,7 +50,8 @@ export class Input {
             this.mouseDown = true;
             this.lastDevice = 'keyboard';
             if (e.button === 0) this.buttons |= 1; else if (e.button === 2) this.buttons |= 2;
-            if (this.wantLock && !this.locked && canvas.requestPointerLock) {
+            // (not while a wheel is open with a free cursor: that click picks on the wheel)
+            if (this.wantLock && !this.locked && !this.holdLock && canvas.requestPointerLock) {
                 // this click captures the mouse: it must not also fire a shot (unless
                 // the browser cannot capture the mouse at all)
                 if (e.button === 0 && !this.lockFailed) this.fireBlocked = true;
@@ -62,7 +64,10 @@ export class Input {
             this.mouseDown = false;
             if (e.button === 0) { this.buttons &= ~1; this.fireBlocked = false; } else if (e.button === 2) this.buttons &= ~2;
         });
+        this.mouseX = -1; this.mouseY = -1;
+        this.holdLock = false;                   // true while the weapon wheel is open: a click does not capture the mouse      // where the free (unlocked) cursor is, in page pixels
         window.addEventListener('mousemove', (e) => {
+            this.mouseX = e.clientX; this.mouseY = e.clientY;
             this.rawDX += e.movementX || 0;
             this.rawDY += e.movementY || 0;
             if (this.locked || this.mouseDown) {
@@ -147,6 +152,9 @@ export class Input {
         s.wheel = Math.max(k('Tab'), k('KeyQ'));
         s.charWheel = k('KeyZ');           // the character wheel (game/charwheel.js)
         s.pickX = this.rawDX; s.pickY = this.rawDY; s.stick = 0;
+        // (the weapon wheel follows the free cursor when the mouse is not locked to the game)
+        s.cursorX = this.locked ? -1 : this.mouseX; s.cursorY = this.locked ? -1 : this.mouseY;
+        s.click = this.buttons & 1 ? 1 : 0;
         this.rawDX = 0; this.rawDY = 0;
         this.pollGamepad(s);
     }

@@ -207,6 +207,9 @@ function pistol(g, m, a, out) {
         out.laser = { x: 0, y: ly, z: 0.126 };
     }
     out.muzzle = { y: by, z: mz }; out.support = 0;
+    // where the hands go for a reload (people's reload animations, game/reloads.js): the magazine's
+    // base under the grip, the back of the slide
+    out.reload = { kind: 'pistol', mag: { y: byy - gl / 2 * cz, z: bz - gl / 2 * sz }, rack: { y: top - 0.006, z: zr + 0.025 } };
 }
 
 function revolver(g, m, a, out) {
@@ -235,6 +238,7 @@ function revolver(g, m, a, out) {
     if (a.optic === 'reddot') out.sightY = optic(g, 'reddot', top, cz0 + cl / 2 - 0.01, true);
     if (a.laser === 'laser') { g.b(0.014, 0.014, 0.04, 0.02, cyY - cr - 0.004, b0 + 0.01, BLK, M_POLY); g.b(0.006, 0.006, 0.004, 0.02, cyY - cr - 0.004, b0 + 0.031, RED, M_GLOW); out.laser = { x: 0.02, y: cyY - cr - 0.004, z: b0 + 0.034 }; }
     out.muzzle = { y: by, z: mz }; out.support = 0;
+    out.reload = { kind: 'revolver', cyl: { y: cyY, z: cz0 + cl / 2 } };
 }
 
 // A bar from a front point (zf, yf) back to a rear point (zr, yr), th thick, w wide.
@@ -440,6 +444,13 @@ function longGun(g, m, a, out) {
     const under = hl > 0.12 && !m.pump ? { y: by - hh / 2 - (hs === 'f' ? hh * 0.4 : 0.002), z: z1 + hl * 0.5 } : null;
     accessories(g, a, side, under, out);
     out.muzzle = { y: by, z: mz }; out.sightY = sightY; out.support = hl > 0.1 ? z1 + hl * 0.5 : m.pump ? m.pump[0] : z1 + 0.04;
+    // where the hands go for a reload (game/reloads.js): the magazine (its base, and the well it goes into),
+    // the charging handle or bolt, the loading port (shells), the feed cover (belts)
+    out.reload = {
+        kind: mtype === 'belt' ? 'belt' : m.tube ? 'tube' : m.bolt !== undefined ? 'bolt' : 'mag', mtype,
+        mag: { y: mtop - mlen * 0.85, z: mzp, top: mtop }, charge: { y: by + rh * 0.35, z: m.bolt !== undefined ? m.bolt : z0 + 0.05 },
+        port: { y: by - rh * 0.3, z: z1 - 0.04 }, cover: { y: top + 0.01, z: (z0 + z1) / 2 },
+    };
 }
 
 // What is swung, poured, thrown and sprayed (the catalogue's melee weapons and tools):

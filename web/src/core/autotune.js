@@ -10,13 +10,17 @@
 // from then on; "Detect my device" clears the marks. core/device.js holds the rules and
 // needs no browser; this file is the browser half.
 
-import { baseTier, refineTier, settingsForTier, describeDevice, touchOnly, DEVICE_VERSION, TUNED_KEYS, QUALITY_ORDER, TARGET_FPS } from './device.js';
+import { baseTier, refineTier, settingsForTier, describeDevice, touchOnly, DEVICE_VERSION, TUNED_KEYS, QUALITY_ORDER } from './device.js';
 import { QUALITY, saveSettings } from './settings.js';
 
 const TUNING_TEXT = 'Tuning the game for your device...';
-const RAIN_COUNT = { low: 2500, medium: 5000, high: 8000, ultra: 12000 };
-const LOW_FPS = 38, RECOVER_FPS = 42;      // between the two the count neither grows nor resets
-const LOW_SECONDS = 6, STEP_PAUSE = 10;
+const RAIN_COUNT = { verylow: 1500, low: 2500, medium: 5000, high: 8000, ultra: 12000 };
+// The step down in play is decided by the 1 % low (the 99th percentile of the frame
+// intervals in a window of WINDOW seconds), not the average: a game that averages 55 a
+// second but stutters every second is not smooth. A window misses when its 1 % low is
+// over MISS times the frame time the limit asks for (at 60 a second: 26.7 ms); MISSES
+// windows in a row and the level goes one down. One good window resets the count.
+const WINDOW = 5, MISS = 1.6, MISSES = 3, STEP_PAUSE = 10;
 
 const media = (q) => { try { return !!(window.matchMedia && window.matchMedia(q).matches); } catch (e) { return false; } };
 
@@ -78,6 +82,7 @@ export class AutoTune {
         this.px = new Uint8Array(4);
         this.samples = new Float32Array(240);
         this.lowT = 0; this.sinceStep = STEP_PAUSE; this.playT = 0;
+        this.win = new Float32Array(600); this.winN = 0; this.winT = 0; this.misses = 0; this.lastP99 = 0;
         this.game = null; this.ui = null;
         this.said = [];             // what the title screen was told (the test reads it)
         // the battery answers late; a low battery counts at the next detection
@@ -101,7 +106,7 @@ export class AutoTune {
         const s = this.settings;
         const b = baseTier(this.info);
         const from = ms > 0 && this.benchTier !== null ? this.benchTier : b.tier;
-        const tier = ms > 0 ? refineTier(from, ms) : b.tier;
+        const tier = ms > 0 ? refineTier(from, ms, s.fpsCap ?? 60) : b.tier;
         const want = settingsForTier(tier, this.info);
         for (const k of TUNED_KEYS) if (!s.manual[k]) s[k] = want[k];
         const chosen = {};
@@ -220,20 +225,30 @@ export class AutoTune {
         this.govern(game, dt);
     }
 
-    // During play: one quality level down when the frame rate stays low.
+    // During play: one quality level down when the 1 % low frame time misses the limit
+    // for a while (see WINDOW, MISS, MISSES), at most once in STEP_PAUSE seconds.
     govern(game, dt) {
-        if (game.state !== 'playing') { this.playT = 0; return; }
+        if (game.state !== 'playing') { this.playT = 0; this.winN = 0; this.winT = 0; return; }
         const s = game.settings;
         this.playT += dt;
         this.sinceStep += dt;
         if (this.playT < 4) return;                          // the first seconds of play settle
-        const fps = 1000 / game.stats.avgMs;
+        const raw = Math.min(2, game.rawDt || dt);
+        if (this.winN < this.win.length) this.win[this.winN++] = raw * 1000;
+        this.winT += raw;
+        if (this.winT < WINDOW || this.winN < 20) return;
+        const a = Array.from(this.win.subarray(0, this.winN)).sort((x, y) => x - y);
+        const p99 = a[Math.min(a.length - 1, Math.floor(a.length * 0.99))];
+        this.lastP99 = p99;
+        this.winN = 0; this.winT = 0;
+        const goal = 1000 / (s.fpsCap > 0 ? Math.min(60, s.fpsCap) : 60);
         const minScale = Math.min(s.resScale, Math.max(0.45, s.resScale * 0.5));
+        // (automatic resolution goes first: it is cheaper to lose pixels than a level)
         const atMin = !s.autoRes || game.resScale <= minScale + 0.011;
-        if (fps < LOW_FPS && atMin) this.lowT += dt;
-        else if (fps > RECOVER_FPS) this.lowT = 0;
-        if (this.lowT < LOW_SECONDS || this.sinceStep < STEP_PAUSE || s.manual.quality) return;
-        this.lowT = 0;
+        if (p99 > goal * MISS && atMin) this.misses++; else this.misses = 0;
+        this.lowT = this.misses * WINDOW;
+        if (this.misses < MISSES || this.sinceStep < STEP_PAUSE || s.manual.quality) return;
+        this.misses = 0; this.lowT = 0;
         this.stepDown(game);
     }
 
@@ -248,7 +263,7 @@ export class AutoTune {
             if (!s.manual.resScale) s.resScale = Math.min(s.resScale, p.resScale);
             if (!s.manual.shadows) s.shadows = s.shadows && p.shadows;
             if (!s.manual.drawDistance) s.drawDistance = Math.min(s.drawDistance, p.drawDistance);
-            text = `Picture quality lowered to ${q} to keep the game smooth. Settings can undo it.`;
+            text = `Picture quality lowered to ${q === 'verylow' ? 'very low' : q} to keep the game smooth. Settings can undo it.`;
         } else if ((!s.manual.traffic && s.traffic > 0.5) || (!s.manual.people && s.people > 0.5)) {
             // already at Low: thin out the traffic and the people once
             if (!s.manual.traffic) s.traffic = Math.min(s.traffic, 0.5);
@@ -333,7 +348,7 @@ export class AutoTune {
         let t = describeDevice(d);
         const by = TUNED_KEYS.filter((k) => s.manual[k]);
         if (by.length) t += ` Changed by hand since and left alone: ${by.map((k) => HAND[k] || k).join(', ')}.`;
-        if (d.stepped) t += ` Lowered during play from ${d.stepped.quality} to ${d.stepped.to} because the frame rate stayed under ${LOW_FPS} a second (the aim is ${TARGET_FPS}).`;
+        if (d.stepped) t += ` Lowered during play from ${d.stepped.quality} to ${d.stepped.to} because the slowest 1 % of the frames stayed over ${MISS} times the frame-rate limit's frame time.`;
         return t;
     }
 

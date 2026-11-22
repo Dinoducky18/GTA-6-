@@ -1,0 +1,341 @@
+// The end of the frame: everything that turns the HDR scene into the picture on screen.
+//
+//   meter + adapt   the scene's brightness (a 32 x 18 map of log luminance, weighed
+//                   towards the middle) and an exposure that follows it over about a
+//                   second, kept in a 1 x 1 target (nothing is read back to the page)
+//   composite       ambient occlusion (a depth-aware upsample of the half-resolution
+//                   result), bloom (energy conserving), exposure, ACES filmic tone
+//                   mapping, the colour grade (lift / gamma / gain, saturation, contrast:
+//                   day, sunset and night looks mixed by the sun's height), vignette and
+//                   chromatic aberration that grow with speed, drops on the lens in
+//                   heavy rain, film grain; writes sRGB with luma in alpha
+//   fxaa            edge smoothing on that, and the upscale to the canvas when the
+//                   scene was drawn smaller (dynamic resolution)
+// With FXAA off the composite writes straight to the canvas. Every effect is a number
+// (0 switches it off): no shader is built when something is switched in play.
+
+import * as THREE from 'three';
+import { Target } from './fsq.js';
+
+export const ACES_GLSL = /* glsl */`
+// ACES filmic (the RRT and ODT fit by Stephen Hill), the curve the game always used
+vec3 nhRRTAndODTFit(vec3 v) { vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
+vec3 nhAces(vec3 color) {
+    const mat3 inM = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
+    const mat3 outM = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));
+    color = inM * (color / 0.6);
+    color = nhRRTAndODTFit(color);
+    return clamp(outM * color, 0.0, 1.0);
+}
+vec3 nhToSrgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
+`;
+
+const METER_FRAG = /* glsl */`
+uniform sampler2D tScene; uniform vec4 uS;
+void main() {
+    // four taps inside this cell of the 32 x 18 map
+    vec2 e = vec2(1.0 / 128.0, 1.0 / 72.0);
+    float l = 0.0;
+    for (int i = 0; i < 4; i++) {
+        vec2 uv = vUv + e * vec2(i < 2 ? -1.0 : 1.0, (i == 0 || i == 2) ? -1.0 : 1.0);
+        vec3 c = texture(tScene, min(uv * uS.xy, uS.zw)).rgb;
+        l += log2(max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.002));
+    }
+    o = vec4(l * 0.25, 0.0, 0.0, 1.0);
+}`;
+
+const ADAPT_FRAG = /* glsl */`
+uniform sampler2D tMeter; uniform sampler2D tPrev; uniform vec4 uK;     // rate (0..1), key, min, max
+void main() {
+    float sum = 0.0, wsum = 0.0;
+    for (int y = 0; y < 18; y++) for (int x = 0; x < 32; x++) {
+        vec2 q = (vec2(float(x), float(y)) + 0.5) / vec2(32.0, 18.0) - 0.5;
+        float w = 1.0 - 0.7 * smoothstep(0.1, 0.6, length(q * vec2(1.0, 1.3)));
+        sum += texelFetch(tMeter, ivec2(x, y), 0).r * w; wsum += w;
+    }
+    float avg = exp2(sum / wsum);
+    // follow only part of the way: a night stays dark, a sunny street does not glare
+    float target = clamp(pow(uK.y / avg, 0.4), uK.z, uK.w);
+    float prev = texelFetch(tPrev, ivec2(0, 0), 0).r;
+    float e = (uK.x >= 1.0 || !(prev > 0.0)) ? target : mix(prev, target, uK.x);
+    o = vec4(e, avg, 0.0, 1.0);
+}`;
+
+const COMPOSITE_FRAG = /* glsl */`
+uniform sampler2D tScene; uniform vec4 uS;
+uniform highp sampler2D tDepth; uniform vec4 uProj;
+uniform sampler2D tAO; uniform vec2 uAOSize; uniform float uAO;
+uniform sampler2D tBloom; uniform vec4 uB; uniform float uBloom; uniform vec2 uThreshold;
+uniform sampler2D tExposure; uniform float uExposure;
+uniform vec3 uLift; uniform vec3 uGamma; uniform vec3 uGain; uniform vec3 uLook;    // saturation, contrast, night tint
+uniform vec4 uLens;         // vignette, chromatic aberration, drops, grain
+uniform float uTime; uniform float uAspect;
+${ACES_GLSL}
+vec3 sceneAt(vec2 uv) { return texture(tScene, min(uv * uS.xy, uS.zw)).rgb; }
+float linZ(float d) { float n = uProj.z, f = uProj.w; return (2.0 * n * f) / (f + n - (d * 2.0 - 1.0) * (f - n)); }
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2 hash2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+// Drops on the lens: a grid of cells, some with a drop that sits a while and runs down.
+// Returns the offset to look through (xy) and how much of a drop there is (z).
+vec3 lensDrops(vec2 uv, float amount) {
+    vec3 acc = vec3(0.0);
+    for (int layer = 0; layer < 2; layer++) {
+        float sc = layer == 0 ? 7.0 : 13.0;
+        vec2 g = uv * vec2(uAspect, 1.0) * sc;
+        float col = floor(g.x);
+        g.y += uTime * (0.05 + 0.1 * hash(vec2(col, float(layer)))) * (layer == 0 ? 1.0 : 0.6);
+        vec2 id = floor(g), f = fract(g) - 0.5;
+        vec2 rnd = hash2(id + float(layer) * 17.0);
+        float life = fract(uTime * (0.08 + 0.1 * rnd.y) + rnd.x * 7.0);
+        float on = step(1.0 - amount * 0.75, rnd.x) * smoothstep(0.0, 0.08, life) * smoothstep(1.0, 0.6, life);
+        vec2 c = (rnd - 0.5) * 0.5;
+        vec2 d = f - c; d.y *= 0.8;
+        float r = (0.12 + 0.14 * rnd.y) * (layer == 0 ? 1.0 : 0.8);
+        float m = smoothstep(r, r * 0.55, length(d)) * on;
+        acc.xy += -d * m * 0.9 / sc; acc.z = max(acc.z, m);
+    }
+    return acc;
+}
+void main() {
+    vec2 uv = vUv;
+    vec3 dr = vec3(0.0);
+    if (uLens.z > 0.001) { dr = lensDrops(uv, uLens.z); uv = clamp(uv + dr.xy, 0.0, 1.0); }
+    vec2 q = uv - 0.5;
+    float r2 = dot(q, q) * 2.0;
+    vec3 c;
+    if (uLens.y > 0.00005) {
+        // red a little further out, blue a little further in, more towards the corners
+        vec2 off = q * r2 * uLens.y;
+        c = vec3(sceneAt(uv + off).r, sceneAt(uv).g, sceneAt(uv - off).b);
+    } else c = sceneAt(uv);
+    // ---- ambient occlusion: the four half-resolution pixels round this one, each weighed
+    // by how close its depth is to this pixel's (no dark fringe round things in front)
+    if (uAO > 0.0) {
+        float zf = linZ(texture(tDepth, min(uv * uS.xy, uS.zw)).x) / uProj.w;
+        vec2 p = uv * uAOSize - 0.5;
+        vec2 f = fract(p);
+        ivec2 i0 = ivec2(floor(p)), mx = ivec2(uAOSize) - 1;
+        float tol = 1.0 / (zf * 0.03 + 0.00002);
+        float sum = 0.0, wsum = 0.0;
+        for (int k = 0; k < 4; k++) {
+            ivec2 d = ivec2(k & 1, k >> 1);
+            vec2 a = texelFetch(tAO, clamp(i0 + d, ivec2(0), mx), 0).rg;
+            float w = (d.x == 1 ? f.x : 1.0 - f.x) * (d.y == 1 ? f.y : 1.0 - f.y) * (0.02 + exp(-pow((a.g - zf) * tol, 2.0)));
+            sum += a.r * w; wsum += w;
+        }
+        float ao = sum / max(wsum, 1e-5);
+        // occlusion takes ambient light away, not direct light: less of it on bright pixels
+        float l0 = max(c.r, max(c.g, c.b));
+        c *= mix(1.0, ao, uAO * (1.0 - 0.6 * smoothstep(0.5, 2.5, l0)));
+    }
+    // ---- bloom: take the spread share of the bright part out, add the blurred one
+    if (uBloom > 0.0) {
+        float l = max(c.r, max(c.g, c.b)), knee = uThreshold.y;
+        float soft = clamp(l - uThreshold.x + knee, 0.0, 2.0 * knee);
+        soft = soft * soft / (4.0 * knee + 1e-4);
+        vec3 bright = c * (max(soft, l - uThreshold.x) / max(l, 1e-4));
+        c += (texture(tBloom, min(uv * uB.xy, uB.zw)).rgb - bright) * uBloom;
+    }
+    // drops catch the light
+    c *= 1.0 + dr.z * 0.25;
+    // ---- exposure and tone mapping
+    c *= uExposure * texelFetch(tExposure, ivec2(0, 0), 0).r;
+    c = nhAces(max(c, vec3(0.0)));
+    c = nhToSrgb(c);
+    // ---- grade, on the picture as the eye sees it
+    c = c * uGain + uLift * (1.0 - c);
+    c = pow(max(c, vec3(0.0)), 1.0 / uGamma);
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c = mix(vec3(l), c, uLook.x);
+    c = mix(c, c * c * (3.0 - 2.0 * c), uLook.y);
+    c *= mix(vec3(1.0), vec3(0.93, 0.98, 1.09), uLook.z * (1.0 - smoothstep(0.0, 0.45, l)));
+    // ---- vignette
+    c *= 1.0 - uLens.x * smoothstep(0.28, 1.0, r2);
+    // ---- grain (off unless asked for) and a dither that keeps skies from banding
+    float n = hash(gl_FragCoord.xy + fract(uTime) * 61.0);
+    c += (n - 0.5) * uLens.w * (0.4 + 0.6 * (1.0 - l));
+    c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+    c = clamp(c, 0.0, 1.0);
+    o = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));
+}`;
+
+// FXAA: find the edge through this pixel from the luma of its neighbours, walk along it
+// to both ends, and blend across it by how near the closer end is.
+const FXAA_FRAG = /* glsl */`
+uniform sampler2D tSrc; uniform vec4 uA; uniform vec2 uTexel;      // one source texel in vUv units
+uniform float uSharp; uniform float uCubic;
+vec4 src(vec2 uv) { return texture(tSrc, min(uv * uA.xy, uA.zw)); }
+vec3 at(vec2 t) { return texture(tSrc, min(t, uA.zw)).rgb; }
+// Catmull-Rom from five bilinear taps (the four corner taps of the 4 x 4 weigh almost
+// nothing and are left out): a sharper upscale than one bilinear tap, when the scene was
+// drawn smaller than the screen
+vec3 cubic(vec2 uv) {
+    vec2 ts = uTexel * uA.xy;
+    vec2 sp = uv * uA.xy / ts, tc = floor(sp - 0.5) + 0.5, f = sp - tc;
+    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+    vec2 w12 = w1 + w2, t12 = (tc + w2 / w12) * ts, t0 = (tc - 1.0) * ts, t3 = (tc + 2.0) * ts;
+    float a = w12.x * w0.y, b = w0.x * w12.y, c = w12.x * w12.y, d = w3.x * w12.y, e = w12.x * w3.y;
+    vec3 s = at(vec2(t12.x, t0.y)) * a + at(vec2(t0.x, t12.y)) * b + at(t12) * c + at(vec2(t3.x, t12.y)) * d + at(vec2(t12.x, t3.y)) * e;
+    return s / (a + b + c + d + e);
+}
+void main() {
+    vec4 cm = src(vUv);
+    float lM = cm.a;
+    vec4 tN = src(vUv + vec2(0.0, uTexel.y)), tS = src(vUv - vec2(0.0, uTexel.y)), tE = src(vUv + vec2(uTexel.x, 0.0)), tW = src(vUv - vec2(uTexel.x, 0.0));
+    float lN = tN.a, lS = tS.a, lE = tE.a, lW = tW.a;
+    float lMin = min(lM, min(min(lN, lS), min(lE, lW))), lMax = max(lM, max(max(lN, lS), max(lE, lW)));
+    float range = lMax - lMin;
+    if (range < max(0.0312, lMax * 0.125)) {
+        // no edge here: sharpen instead (the picture may have been drawn smaller than the screen);
+        // the result stays between the darkest and the brightest neighbour, so nothing rings
+        vec3 mn = min(cm.rgb, min(min(tN.rgb, tS.rgb), min(tE.rgb, tW.rgb))), mx = max(cm.rgb, max(max(tN.rgb, tS.rgb), max(tE.rgb, tW.rgb)));
+        vec3 cc = uCubic > 0.5 ? cubic(vUv) : cm.rgb;
+        vec3 c = cc + (cm.rgb * 4.0 - tN.rgb - tS.rgb - tE.rgb - tW.rgb) * uSharp;
+        o = vec4(clamp(c, mn, mx), 1.0); return;
+    }
+    float lNE = src(vUv + uTexel).a, lSW = src(vUv - uTexel).a;
+    float lNW = src(vUv + vec2(-uTexel.x, uTexel.y)).a, lSE = src(vUv + vec2(uTexel.x, -uTexel.y)).a;
+    float edgeH = abs(lNW + lSW - 2.0 * lW) + 2.0 * abs(lN + lS - 2.0 * lM) + abs(lNE + lSE - 2.0 * lE);
+    float edgeV = abs(lNW + lNE - 2.0 * lN) + 2.0 * abs(lW + lE - 2.0 * lM) + abs(lSW + lSE - 2.0 * lS);
+    bool horz = edgeV >= edgeH;      // the edge runs across: blend up or down
+    float l1 = horz ? lS : lW, l2 = horz ? lN : lE;
+    float g1 = abs(l1 - lM), g2 = abs(l2 - lM);
+    bool first = g1 >= g2;
+    float grad = 0.25 * max(g1, g2);
+    float stepLen = horz ? uTexel.y : uTexel.x;
+    float lAvg = 0.5 * ((first ? l1 : l2) + lM);
+    if (first) stepLen = -stepLen;
+    vec2 uvE = vUv;
+    if (horz) uvE.y += stepLen * 0.5; else uvE.x += stepLen * 0.5;
+    vec2 along = horz ? vec2(uTexel.x, 0.0) : vec2(0.0, uTexel.y);
+    vec2 uv1 = uvE - along, uv2 = uvE + along;
+    float e1 = src(uv1).a - lAvg, e2 = src(uv2).a - lAvg;
+    bool r1 = abs(e1) >= grad, r2 = abs(e2) >= grad;
+    for (int i = 0; i < 6 && !(r1 && r2); i++) {
+        float st = i < 2 ? 1.5 : i < 4 ? 2.0 : 4.0;
+        if (!r1) { uv1 -= along * st; e1 = src(uv1).a - lAvg; r1 = abs(e1) >= grad; }
+        if (!r2) { uv2 += along * st; e2 = src(uv2).a - lAvg; r2 = abs(e2) >= grad; }
+    }
+    float d1 = horz ? vUv.x - uv1.x : vUv.y - uv1.y, d2 = horz ? uv2.x - vUv.x : uv2.y - vUv.y;
+    bool near1 = d1 < d2;
+    float dist = min(d1, d2), len = d1 + d2;
+    bool smaller = lM < lAvg;
+    bool good = ((near1 ? e1 : e2) < 0.0) != smaller;
+    float off = good ? 0.5 - dist / len : 0.0;
+    // single bright or dark pixels: blend by how far the centre is from its surroundings
+    float lAll = (2.0 * (lN + lS + lE + lW) + lNE + lNW + lSE + lSW) / 12.0;
+    float sub = smoothstep(0.0, 1.0, clamp(abs(lAll - lM) / range, 0.0, 1.0));
+    off = max(off, sub * sub * 0.6);
+    vec2 uvF = vUv;
+    if (horz) uvF.y += off * stepLen; else uvF.x += off * stepLen;
+    o = vec4(src(uvF).rgb, 1.0);
+}`;
+
+// Looks: lift, gamma, gain, saturation, contrast. A warm coast by day, gold at sunset,
+// cool and deep at night. Mixed by weights that follow the sun.
+const LOOKS = {
+    day: { lift: [0.000, 0.004, 0.010], gamma: [1.0, 1.0, 0.985], gain: [1.035, 1.0, 0.955], sat: 1.10, con: 0.09 },
+    sunset: { lift: [0.012, 0.000, 0.016], gamma: [1.02, 0.99, 0.96], gain: [1.08, 0.985, 0.88], sat: 1.14, con: 0.11 },
+    night: { lift: [0.000, 0.004, 0.016], gamma: [0.98, 1.0, 1.03], gain: [0.95, 0.99, 1.07], sat: 1.06, con: 0.12 },
+    neutral: { lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1], sat: 1, con: 0 },
+};
+
+export class Grade {
+    constructor(fs, white) {
+        this.fs = fs;
+        this.white = white;                 // a 1 x 1 white texture for inputs that are switched off
+        this.ldr = null;
+        this.meter = null; this.adapt = [null, null]; this.flip = 0;
+        this.exposureOn = true;
+        this.fxaaOn = true;
+        this.gradeOn = true;
+        this.key = 0.42;
+        const v3 = () => ({ value: new THREE.Vector3(1, 1, 1) });
+        this.mComposite = fs.material('composite', COMPOSITE_FRAG, {
+            tScene: { value: null }, uS: { value: null }, tDepth: { value: null }, uProj: { value: new THREE.Vector4() },
+            tAO: { value: white }, uAOSize: { value: new THREE.Vector2(1, 1) }, uAO: { value: 0 },
+            tBloom: { value: white }, uB: { value: new THREE.Vector4(1, 1, 1, 1) }, uBloom: { value: 0 }, uThreshold: { value: new THREE.Vector2(4, 2) },
+            tExposure: { value: white }, uExposure: { value: 1 },
+            uLift: { value: new THREE.Vector3() }, uGamma: v3(), uGain: v3(), uLook: { value: new THREE.Vector3(1, 0, 0) },
+            uLens: { value: new THREE.Vector4(0.16, 0, 0, 0) }, uTime: { value: 0 }, uAspect: { value: 1.78 },
+        });
+        this.mFxaa = fs.material('fxaa', FXAA_FRAG, { tSrc: { value: null }, uA: { value: null }, uTexel: { value: new THREE.Vector2() }, uSharp: { value: 0 }, uCubic: { value: 0 } });
+        this.sharpen = 0;
+        this.cubic = false;                 // Catmull-Rom upscale (set while the scene is drawn smaller than the canvas)
+        this.mMeter = fs.material('exposure meter', METER_FRAG, { tScene: { value: null }, uS: { value: null } });
+        this.mAdapt = fs.material('exposure adapt', ADAPT_FRAG, { tMeter: { value: null }, tPrev: { value: null }, uK: { value: new THREE.Vector4(1, 0.42, 0.7, 1.6) } });
+        this.snap = true;
+    }
+
+    allocate(W, H, fxaa, exposure) {
+        this.release();
+        if (fxaa) this.ldr = new Target('picture (sRGB, luma in alpha)', W, H, { type: THREE.UnsignedByteType });
+        if (exposure) {
+            const o = { filter: THREE.NearestFilter };
+            this.meter = new Target('exposure meter', 32, 18, o);
+            this.adapt = [new Target('exposure a', 1, 1, o), new Target('exposure b', 1, 1, o)];
+            this.snap = true;
+        }
+    }
+    release() {
+        if (this.ldr) { this.ldr.dispose(); this.ldr = null; }
+        if (this.meter) { this.meter.dispose(); this.adapt[0].dispose(); this.adapt[1].dispose(); this.meter = null; this.adapt = [null, null]; }
+    }
+    get targets() { const t = []; if (this.ldr) t.push(this.ldr); if (this.meter) t.push(this.meter, this.adapt[0], this.adapt[1]); return t; }
+
+    // Exposure: meter the scene, move the exposure towards what it asks for.
+    expose(scene, dt, night) {
+        if (!this.meter || !this.exposureOn) { this.mComposite.uniforms.tExposure.value = this.white; return; }
+        const fs = this.fs;
+        let u = this.mMeter.uniforms;
+        u.tScene.value = scene.texture; u.uS.value = scene.st;
+        fs.draw(this.mMeter, this.meter);
+        const prev = this.adapt[this.flip], next = this.adapt[1 - this.flip];
+        u = this.mAdapt.uniforms;
+        u.tMeter.value = this.meter.texture; u.tPrev.value = prev.texture;
+        // at night the picture may be lifted well above what it is by itself (an eye that
+        // has got used to the dark): streets readable, the darkest corners still dark
+        const rate = this.snap ? 1 : 1 - Math.exp(-Math.min(dt, 0.25) * 1.6);
+        u.uK.value.set(rate, this.key, 0.72, 1.55 + 0.55 * night);
+        this.snap = false;
+        fs.draw(this.mAdapt, next);
+        this.flip = 1 - this.flip;
+        this.mComposite.uniforms.tExposure.value = next.texture;
+    }
+
+    // The look for this moment. f: { day, sunset, night } weights (any sum), overcast 0..1.
+    setLook(f) {
+        const u = this.mComposite.uniforms;
+        const L = this.gradeOn ? LOOKS : { day: LOOKS.neutral, sunset: LOOKS.neutral, night: LOOKS.neutral };
+        const wd = Math.max(0, f.day), ws = Math.max(0, f.sunset), wn = Math.max(0, f.night), sum = wd + ws + wn || 1;
+        const mix3 = (k, out) => out.set(
+            (L.day[k][0] * wd + L.sunset[k][0] * ws + L.night[k][0] * wn) / sum,
+            (L.day[k][1] * wd + L.sunset[k][1] * ws + L.night[k][1] * wn) / sum,
+            (L.day[k][2] * wd + L.sunset[k][2] * ws + L.night[k][2] * wn) / sum);
+        mix3('lift', u.uLift.value); mix3('gamma', u.uGamma.value); mix3('gain', u.uGain.value);
+        // an overcast sky takes the colour out a little
+        const oc = f.overcast || 0;
+        const sat = (L.day.sat * wd + L.sunset.sat * ws + L.night.sat * wn) / sum, con = (L.day.con * wd + L.sunset.con * ws + L.night.con * wn) / sum;
+        u.uLook.value.set(1 + (sat - 1) * (1 - 0.6 * oc) - 0.06 * oc * (this.gradeOn ? 1 : 0), con, this.gradeOn ? wn / sum * 0.6 : 0);
+    }
+
+    // scene: the HDR Target; ao, bloom: Targets or null; out: null for the canvas.
+    composite(scene, ao, bloom, camera, f) {
+        const u = this.mComposite.uniforms;
+        u.tScene.value = scene.texture; u.uS.value = scene.st; u.tDepth.value = scene.depth;
+        u.uProj.value.set(0, 0, camera.near, camera.far);
+        if (ao) { u.tAO.value = ao.texture; u.uAOSize.value.copy(ao.size); u.uAO.value = f.ao; } else { u.tAO.value = this.white; u.uAO.value = 0; }
+        if (bloom) { u.tBloom.value = bloom.texture; u.uB.value.copy(bloom.st); u.uBloom.value = f.bloom; u.uThreshold.value.set(f.threshold, f.knee); } else { u.tBloom.value = this.white; u.uBloom.value = 0; }
+        u.uExposure.value = f.exposure;
+        u.uLens.value.set(f.vignette, f.aberration, f.drops, f.grain);
+        u.uTime.value = f.time % 1000; u.uAspect.value = camera.aspect;
+        const out = this.fxaaOn ? this.ldr : null;
+        this.fs.draw(this.mComposite, out);
+        if (out) {
+            const m = this.mFxaa.uniforms;
+            m.tSrc.value = this.ldr.texture; m.uA.value = this.ldr.st; m.uTexel.value.set(1 / this.ldr.w, 1 / this.ldr.h); m.uSharp.value = this.sharpen; m.uCubic.value = this.cubic ? 1 : 0;
+            this.fs.draw(this.mFxaa, null);
+        }
+    }
+}

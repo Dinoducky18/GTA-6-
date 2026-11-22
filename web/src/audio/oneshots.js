@@ -1,7 +1,9 @@
 // Sounds that happen once: crashes (a thump, crumpling metal that rings in a handful of
 // modes, glass), street furniture knocked over, a body bumped, the car door, the
-// indicator relay, a turbo's blow-off, far-off horns and passing cars, and the small
-// sounds of menus, races and money.
+// indicator relay, a turbo's blow-off, a gear change, an explosion, sparks, far-off horns
+// and passing cars, and the small sounds of menus, races and money.
+// The sounds of the world take a destination: a voice of the spatial pool (audio.at(),
+// spatial.js) when they happen somewhere, A.sfx when they happen to the player.
 
 // the ring of a steel panel: mode frequencies as multiples of the lowest
 const PANEL = [1, 1.58, 2.24, 2.92, 3.55, 4.6, 5.9];
@@ -22,18 +24,21 @@ export class OneShots {
         g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.0015); g.gain.setTargetAtTime(0, t + 0.0015, decay / 4);
         o.connect(g).connect(dest);
         o.start(t); o.stop(t + decay * 1.6 + 0.05);
+        A.track(o, g, dest, t + decay * 1.6 + 0.05);
     }
 
     // A hit of strength 0..1 on sheet metal.
     metal(t, k, dest, base) {
         const A = this.A;
         const f0 = base * (0.85 + 0.3 * A.rnd());
-        for (let i = 0; i < PANEL.length; i++) {
+        // far off (faint through its voice) the upper modes are lost anyway: fewer nodes
+        const faint = dest && dest.nhVoice && dest.nhVoice.g < 0.12;
+        for (let i = 0; i < (faint ? 3 : PANEL.length); i++) {
             const f = f0 * PANEL[i] * (0.97 + 0.06 * A.rnd());
             this.ping(t + 0.001 * i, f, 0.24 * k / (1 + 0.55 * i), (0.26 + 0.2 * k) / (1 + 0.45 * i), dest, 0.985);
         }
         // the crumple: bursts of noise in the panel's range, a few of them close together
-        const n = 2 + Math.floor(k * 4);
+        const n = faint ? 1 : 2 + Math.floor(k * 4);
         for (let j = 0; j < n; j++) {
             const at = t + (j ? 0.012 + 0.11 * A.rnd() * j / n : 0);
             A.burst(0.75 * k * (j ? 0.5 : 1), 500 + 1400 * A.rnd(), 0.05 + 0.1 * k, 'bandpass', 1.2, dest, at);
@@ -43,7 +48,8 @@ export class OneShots {
 
     glass(t, k, dest) {
         const A = this.A;
-        const n = 6 + Math.floor(10 * k);
+        const faint = dest && dest.nhVoice && dest.nhVoice.g < 0.12;
+        const n = faint ? 3 + Math.floor(3 * k) : 6 + Math.floor(10 * k);
         for (let j = 0; j < n; j++) {
             const at = t + 0.45 * Math.pow(A.rnd(), 1.6);
             this.ping(at, 2600 + 6500 * A.rnd(), 0.05 * k * (0.4 + 0.6 * A.rnd()), 0.03 + 0.07 * A.rnd(), dest);
@@ -51,31 +57,104 @@ export class OneShots {
         A.burst(0.16 * k, 5200, 0.3, 'highpass', 0.7, dest, t);
     }
 
+    // A pane breaking (game/glass.js). kind: 'tempered' (a crack, then a hiss of thousands of
+    // small cubes pouring and pattering down), 'laminated' (a dull crunch and a crackle, nothing
+    // falls), 'plate' (a big pane: a crash with weight, then heavy shards ringing as they hit the
+    // pavement over a second). k: 0..1, how big; near: 0..1 with distance.
+    shatter(t, kind, k, near, dest) {
+        const A = this.A, v = Math.max(0.05, near) * (0.5 + 0.5 * k);
+        // the break itself: a sharp, bright crack
+        A.burst(0.5 * v, 2400 + 1200 * A.rnd(), 0.03, 'bandpass', 1.4, dest, t);
+        this.ping(t, 4200 + 1500 * A.rnd(), 0.09 * v, 0.03, dest);
+        if (kind === 'laminated') {
+            A.burst(0.45 * v, 900, 0.12, 'lowpass', 0.8, dest, t + 0.005);
+            for (let j = 0; j < 9; j++) A.burst(0.12 * v, 1800 + 2600 * A.rnd(), 0.015, 'bandpass', 2.5, dest, t + 0.02 + 0.35 * A.rnd());
+            return;
+        }
+        if (kind === 'plate') {
+            this.ping(t, 180 + 60 * A.rnd(), 0.35 * v, 0.18, dest, 0.7);
+            A.burst(0.6 * v, 1400, 0.25, 'bandpass', 0.8, dest, t + 0.004);
+        }
+        // the pour: a noise hiss in the high range that dies over half a second
+        A.burst((kind === 'tempered' ? 0.32 : 0.22) * v, 6000, kind === 'tempered' ? 0.55 : 0.35, 'highpass', 0.6, dest, t + 0.01);
+        // the pieces landing: tinkles, many and small for cubes, fewer and lower and longer for shards
+        const n = kind === 'tempered' ? 26 : 16, span = kind === 'tempered' ? 0.7 : 1.1;
+        for (let j = 0; j < n; j++) {
+            const at = t + 0.08 + span * Math.pow(A.rnd(), 1.3);
+            const f = kind === 'tempered' ? 3800 + 6000 * A.rnd() : 1700 + 4200 * A.rnd();
+            this.ping(at, f, (kind === 'tempered' ? 0.035 : 0.06) * v * (0.4 + 0.6 * A.rnd()), kind === 'tempered' ? 0.02 + 0.03 * A.rnd() : 0.05 + 0.12 * A.rnd(), dest);
+        }
+    }
+    // a bullet through glass that holds: a hard tick and a short craze
+    glassCrack(t, near, dest) {
+        const A = this.A, v = Math.max(0.05, near);
+        A.burst(0.35 * v, 3600, 0.02, 'bandpass', 2, dest, t);
+        this.ping(t, 5200 + 1500 * A.rnd(), 0.06 * v, 0.025, dest);
+        for (let j = 0; j < 4; j++) A.burst(0.06 * v, 2500 + 3000 * A.rnd(), 0.01, 'bandpass', 3, dest, t + 0.01 + 0.06 * A.rnd());
+    }
+
     // A crash. strength: closing speed in m/s; own: the player's own car.
-    impact(strength, own) {
-        const A = this.A, t = A.now() + 0.001;
-        const k = Math.min(1, strength / 18) * (own ? 1 : 0.6);
+    impact(strength, own, dest) {
+        const A = this.A, t = A.now() + 0.001, out = dest || A.sfx;
+        const k = Math.min(1, strength / 18) * (own || dest ? 1 : 0.6);
         if (k < 0.03) return;
         // the thump of the mass behind it
-        this.ping(t, 62 + 30 * A.rnd(), 1.0 * k, 0.28 + 0.2 * k, A.sfx, 0.55);
-        A.burst(0.8 * k, 170, 0.14 + 0.1 * k, 'lowpass', 0.8, A.sfx, t);
-        this.metal(t, k, A.sfx, 150);
-        if (k > 0.5) this.glass(t + 0.02, (k - 0.4) / 0.6, A.sfx);
+        this.ping(t, 62 + 30 * A.rnd(), 1.0 * k, 0.28 + 0.2 * k, out, 0.55);
+        A.burst(0.8 * k, 170, 0.14 + 0.1 * k, 'lowpass', 0.8, out, t);
+        this.metal(t, k, out, 150);
+        if (k > 0.5) this.glass(t + 0.02, (k - 0.4) / 0.6, out);
     }
 
     // Street furniture goes over: light things clang, heavy ones thud and ring low.
-    knock(mass) {
-        const A = this.A, t = A.now() + 0.001;
+    knock(mass, dest) {
+        const A = this.A, t = A.now() + 0.001, out = dest || A.sfx;
         const k = Math.min(1, mass / 150);
-        this.ping(t, 80 + 60 * (1 - k), 0.3 + 0.25 * k, 0.16, A.sfx, 0.6);
-        this.metal(t, 0.3 + 0.3 * k, A.sfx, 520 - 300 * k);
+        this.ping(t, 80 + 60 * (1 - k), 0.3 + 0.25 * k, 0.16, out, 0.6);
+        this.metal(t, 0.3 + 0.3 * k, out, 520 - 300 * k);
     }
 
     // Something soft against the bodywork.
-    thud() {
+    thud(dest) {
+        const A = this.A, t = A.now() + 0.001, out = dest || A.sfx;
+        this.ping(t, 85, 0.5, 0.2, out, 0.5);
+        A.burst(0.3, 320, 0.12, 'lowpass', 0.7, out, t);
+    }
+
+    // An explosion: the crack of the blast, a deep thump that the ground carries, debris
+    // falling back for a second or two.
+    explosion(k, dest) {
+        const A = this.A, t = A.now() + 0.001, out = dest || A.sfx;
+        A.burst(0.9 * k, 2400, 0.09, 'bandpass', 0.5, out, t);
+        A.burst(0.7 * k, 6000, 0.05, 'highpass', 0.7, out, t);
+        this.ping(t, 48, 1.3 * k, 0.9, out, 0.5);
+        A.burst(1.1 * k, 120, 1.1, 'lowpass', 0.7, out, t + 0.005);
+        A.burst(0.5 * k, 400, 1.6, 'lowpass', 0.5, out, t + 0.02);
+        for (let j = 0; j < 7; j++) {
+            const at = t + 0.35 + 1.4 * A.rnd();
+            if (A.rnd() < 0.5) this.metal(at, 0.12 + 0.15 * A.rnd(), out, 300 + 500 * A.rnd());
+            else A.burst(0.1 + 0.12 * A.rnd(), 900 + 1500 * A.rnd(), 0.05, 'bandpass', 1, out, at);
+        }
+    }
+
+    // Sparks off a wire or a grinder: a dry crackle of tiny clicks with a hiss under it.
+    sparks(k, dest) {
+        const A = this.A, t = A.now() + 0.001, out = dest || A.sfx;
+        A.burst(0.08 * k, 5200, 0.18, 'highpass', 0.7, out, t);
+        const n = 5 + Math.floor(6 * k);
+        for (let j = 0; j < n; j++) A.burst((0.12 + 0.2 * A.rnd()) * k, 2500 + 5000 * A.rnd(), 0.004 + 0.006 * A.rnd(), 'bandpass', 2.5, out, t + 0.25 * Math.pow(A.rnd(), 1.4));
+        this.ping(t, 120, 0.06 * k, 0.05, out);          // the buzz of the arc
+    }
+
+    // A gear change: the clutch's clunk through the floor, and on a tuned car a crack
+    // from the exhaust as the throttle comes back.
+    shift(up, pop) {
         const A = this.A, t = A.now() + 0.001;
-        this.ping(t, 85, 0.5, 0.2, A.sfx, 0.5);
-        A.burst(0.3, 320, 0.12, 'lowpass', 0.7, A.sfx, t);
+        A.burst(0.05, 380, 0.04, 'bandpass', 1.4, A.veh, t);
+        this.ping(t, up ? 140 : 120, 0.045, 0.05, A.veh, 0.8);
+        if (pop > 0) {
+            A.burst(0.25 * pop, 900, 0.05, 'bandpass', 0.8, A.veh, t + 0.06);
+            this.ping(t + 0.06, 70, 0.3 * pop, 0.07, A.veh, 0.6);
+        }
     }
 
     // The car door: the latch, then the door's weight against the seal.
@@ -104,8 +183,9 @@ export class OneShots {
         f.frequency.setValueAtTime(4200, t); f.frequency.exponentialRampToValueAtTime(1300, t + 0.3);
         const g = ctx.createGain();
         g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.1 * k, t + 0.015); g.gain.setTargetAtTime(0, t + 0.03, 0.09);
-        s.connect(f).connect(g).connect(A.sfx);
+        s.connect(f).connect(g).connect(A.veh);
         s.start(t, 0.3); s.stop(t + 0.6);
+        A.track(s, g, null, t + 0.6);
     }
 
     // A car heard passing a few streets away.
@@ -118,31 +198,35 @@ export class OneShots {
         g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + dur * 0.45); g.gain.linearRampToValueAtTime(0, t + dur);
         const p = A.pan(pan);
         if (p.pan) p.pan.linearRampToValueAtTime(-pan, t + dur);
-        s.connect(f).connect(g).connect(p).connect(A.sfx);
+        s.connect(f).connect(g).connect(p).connect(A.outside);
         s.start(t, 0.5); s.stop(t + dur + 0.05);
-        s.onended = () => { p.disconnect(); };
+        A.track(s, p, null, t + dur + 0.05);
     }
 
     // A horn: two reeds a third apart that speak a little flat and settle.
-    horn(t, gain, dur, pan = 0, freq = 420, lowpass = 9000) {
+    horn(t, gain, dur, pan = 0, freq = 420, lowpass = 9000, dest = null) {
         const A = this.A, ctx = A.ctx;
         const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = lowpass;
         const body = ctx.createBiquadFilter(); body.type = 'peaking'; body.frequency.value = 2300; body.Q.value = 0.9; body.gain.value = 8;
         const g = ctx.createGain();
         g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(gain, t, 0.012); g.gain.setTargetAtTime(0, t + dur, 0.03);
-        const p = A.pan(pan);
-        body.connect(lp).connect(g).connect(p).connect(A.sfx);
+        // in the world: through a voice of the spatial pool; far off and placed by hand: a panner
+        const p = dest ? g : A.pan(pan);
+        body.connect(lp).connect(g);
+        if (!dest) g.connect(p).connect(A.outside); else g.connect(dest);
         const end = t + dur + 0.25;
         for (const k of [1, 1.228]) {
             const o = ctx.createOscillator(); o.setPeriodicWave(this.reed); o.frequency.value = freq * k;
             o.detune.setValueAtTime(-50, t); o.detune.setTargetAtTime(0, t, 0.03);
             o.connect(body); o.start(t); o.stop(end);
-            if (k === 1) o.onended = () => { p.disconnect(); };
+            if (k === 1) A.track(o, p, dest, end); else o.onended = () => o.disconnect();
         }
     }
-    toot(k, pan = 0) {
+    // A car's horn in the street; dest: the voice it sounds from (none: placed by pan).
+    toot(k, pan = 0, dest = null) {
         const A = this.A;
-        this.horn(A.now() + 0.001, 0.05 * k, 0.22 + 0.3 * A.rnd(), pan, 360 + 110 * A.rnd(), 1500 + 6000 * k);
+        // (from a voice the distance is already in the voice's level)
+        this.horn(A.now() + 0.001, dest ? 0.06 : 0.05 * k, 0.22 + 0.3 * A.rnd(), pan, 360 + 110 * A.rnd(), dest ? 9000 : 1500 + 6000 * k, dest);
     }
 
     // ---------------------------------------------------------------- menus, races, money
@@ -187,6 +271,7 @@ export class OneShots {
             g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(0.085, t + at + 0.03); g.gain.setTargetAtTime(0.055, t + at + 0.03, 0.1); g.gain.setTargetAtTime(0, t + at + dur, 0.08);
             o.connect(lp).connect(g).connect(A.ui);
             o.start(t + at); o.stop(t + at + dur + 0.5);
+            A.track(o, g, null, t + at + dur + 0.5);
         }
     }
     // The police have noticed: a radio's squelch and two tones.

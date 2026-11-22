@@ -26,11 +26,13 @@ const CELL = 16;
 const KIND_ZONE = {
     downtown: 1, midtown: 1, beach: 1, old: 2, blocks: 2, villas: -3, docks: 4, industry: 4, foundry: 4,
     suburb: 5, village: 5, town: 5, farm: 6, airfield: 0, ridge: 0, forest: 0, woods: 0, golf: 0, quarry: 0,
+    deco: 1, towers: 1, civic: 1, marina: -3, port: 4, airport: 0,
 };
 // What grows there: conifers, dry-land plants, broadleaf (0..1 each).
 const KIND_VEG = {
     ridge: [0.85, 0, 0.15], forest: [0.8, 0, 0.2], woods: [0.4, 0, 0.5], quarry: [0.2, 0.1, 0.2], airfield: [0, 0.8, 0], beach: [0, 0.5, 0.05],
     villas: [0.15, 0.05, 0.4], suburb: [0.05, 0, 0.3], village: [0, 0, 0.25], town: [0, 0, 0.3], golf: [0.1, 0, 0.3], farm: [0, 0, 0.06],
+    deco: [0, 0.4, 0.05], marina: [0, 0.2, 0.2], civic: [0, 0.1, 0.3], airport: [0, 0.3, 0.05],
 };
 
 function blur(src, W, H, r) {

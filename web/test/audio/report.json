@@ -137,6 +137,42 @@
    "Radio: Rust Radio",
    6,
    false
+  ],
+  [
+   "siren_pass",
+   "A police car with its siren on drives past at 90 km/h, eight metres in front",
+   8,
+   true
+  ],
+  [
+   "gun_wall",
+   "A pistol fired 40 m away in the open, then the same shot with a building in the way",
+   4.5,
+   false
+  ],
+  [
+   "indoor",
+   "A hand clap outdoors in open country, then the same in a room of 300 cubic metres with hard walls",
+   7,
+   false
+  ],
+  [
+   "walls",
+   "On foot Downtown, then indoors: the city through the walls",
+   7,
+   false
+  ],
+  [
+   "radio_dj",
+   "Radio: switching to Harbor FM in the car, and its jingle",
+   4.5,
+   false
+  ],
+  [
+   "radio_nearby",
+   "Radio: on foot beside a car waiting at the lights; at 3 s its driver puts Pier Lounge on",
+   6,
+   false
   ]
  ],
  "rows": [
@@ -318,70 +354,70 @@
   [
    "engine_i4",
    "peak / rms / DC / largest step",
-   "-7.2 dBFS / -21.1 dBFS / 5.3e-5 / 0.116 (14 x the typical step)",
+   "-7.2 dBFS / -20.4 dBFS / 2.0e-5 / 0.105 (13 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
   [
    "engine_i4",
    "starter / idle / full throttle near the red line / off the throttle",
-   "-28.8 / -28.8 / -17.0 / -27.2 dBFS",
+   "-28.6 / -27.1 / -16.9 / -26.6 dBFS",
    "full throttle 8 dB or more above idle, lift-off 5 dB or more below full",
    true
   ],
   [
    "engine_i4",
    "brightness (centroid) idle / full throttle",
-   "235 / 717 Hz",
+   "196 / 667 Hz",
    "brighter under load",
    true
   ],
   [
    "engine_v8",
    "peak / rms / DC / largest step",
-   "-6.8 dBFS / -20.0 dBFS / 3.1e-5 / 0.136 (11 x the typical step)",
+   "-6.6 dBFS / -19.5 dBFS / -8.0e-6 / 0.121 (11 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
   [
    "engine_v8",
    "starter / idle / full throttle near the red line / off the throttle",
-   "-27.7 / -27.1 / -16.5 / -24.4 dBFS",
+   "-27.4 / -26.0 / -16.4 / -23.5 dBFS",
    "full throttle 8 dB or more above idle, lift-off 5 dB or more below full",
    true
   ],
   [
    "engine_v8",
    "brightness (centroid) idle / full throttle",
-   "203 / 792 Hz",
+   "173 / 749 Hz",
    "brighter under load",
    true
   ],
   [
    "engine_v12",
    "peak / rms / DC / largest step",
-   "-6.1 dBFS / -21.2 dBFS / 3.5e-5 / 0.187 (9 x the typical step)",
+   "-6.7 dBFS / -21.3 dBFS / 4.4e-6 / 0.173 (9 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
   [
    "engine_v12",
    "starter / idle / full throttle near the red line / off the throttle",
-   "-28.0 / -27.5 / -18.2 / -25.6 dBFS",
+   "-27.8 / -27.6 / -18.4 / -25.7 dBFS",
    "full throttle 8 dB or more above idle, lift-off 5 dB or more below full",
    true
   ],
   [
    "engine_v12",
    "brightness (centroid) idle / full throttle",
-   "540 / 1652 Hz",
+   "516 / 1537 Hz",
    "brighter under load",
    true
   ],
   [
    "steady_i4",
    "peak / rms / DC / largest step",
-   "-8.2 dBFS / -19.4 dBFS / -2.2e-4 / 0.086 (8 x the typical step)",
+   "-7.2 dBFS / -18.8 dBFS / 5.4e-6 / 0.077 (7 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4 and < 16 x typical",
    true
   ],
@@ -409,21 +445,21 @@
   [
    "steady_i4",
    "half orders / centroid / level",
-   "2 % / 395 Hz / -19.9 dBFS",
+   "1 % / 308 Hz / -18.2 dBFS",
    "reported",
    true
   ],
   [
    "steady_v8",
    "peak / rms / DC / largest step",
-   "-7.0 dBFS / -17.1 dBFS / -2.2e-4 / 0.101 (8 x the typical step)",
+   "-6.5 dBFS / -16.8 dBFS / -2.4e-6 / 0.092 (7 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4 and < 16 x typical",
    true
   ],
   [
    "steady_v8",
    "firing frequency at 2500 / 5000 rpm",
-   "166.6 / 332.6 Hz (40 / 33 dB above the surroundings)",
+   "166.5 / 332.6 Hz (40 / 31 dB above the surroundings)",
    "166.7 / 333.3 Hz within 1.5 %, 10 dB or more",
    true
   ],
@@ -444,21 +480,21 @@
   [
    "steady_v8",
    "half orders / centroid / level",
-   "40 % / 308 Hz / -16.5 dBFS",
+   "34 % / 285 Hz / -15.9 dBFS",
    "reported",
    true
   ],
   [
    "steady_v12",
    "peak / rms / DC / largest step",
-   "-7.5 dBFS / -20.3 dBFS / -1.7e-4 / 0.134 (6 x the typical step)",
+   "-7.2 dBFS / -20.4 dBFS / 5.1e-6 / 0.116 (5 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4 and < 16 x typical",
    true
   ],
   [
    "steady_v12",
    "firing frequency at 2500 / 5000 rpm",
-   "250.0 / 500.3 Hz (22 / 31 dB above the surroundings)",
+   "250.0 / 500.3 Hz (24 / 31 dB above the surroundings)",
    "250.0 / 500.0 Hz within 1.5 %, 10 dB or more",
    true
   ],
@@ -479,21 +515,21 @@
   [
    "steady_v12",
    "half orders / centroid / level",
-   "17 % / 1343 Hz / -21.4 dBFS",
+   "15 % / 1208 Hz / -20.9 dBFS",
    "reported",
    true
   ],
   [
    "steady_diesel",
    "peak / rms / DC / largest step",
-   "-7.2 dBFS / -18.4 dBFS / -2.3e-4 / 0.088 (11 x the typical step)",
+   "-7.0 dBFS / -17.9 dBFS / -5.4e-5 / 0.074 (10 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4 and < 16 x typical",
    true
   ],
   [
    "steady_diesel",
    "firing frequency at 1800 / 3600 rpm",
-   "59.9 / 120.0 Hz (32 / 25 dB above the surroundings)",
+   "59.9 / 120.0 Hz (31 / 25 dB above the surroundings)",
    "60.0 / 120.0 Hz within 1.5 %, 10 dB or more",
    true
   ],
@@ -514,126 +550,126 @@
   [
    "steady_diesel",
    "half orders / centroid / level",
-   "1 % / 267 Hz / -17.6 dBFS",
+   "1 % / 230 Hz / -17.5 dBFS",
    "reported",
    true
   ],
   [
    "tyres_road",
    "peak / rms / DC / largest step",
-   "-12.6 dBFS / -30.6 dBFS / -6.1e-5 / 0.040 (7 x the typical step)",
+   "-12.9 dBFS / -30.1 dBFS / -1.0e-5 / 0.038 (8 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4 and < 16 x typical",
    true
   ],
   [
    "tyres_road",
    "level at about 30 km/h / 150 km/h",
-   "-49.3 / -26.6 dBFS",
+   "-47.8 / -26.1 dBFS",
    "rises 12 dB or more",
    true
   ],
   [
    "tyres_road",
    "broadband: spread of third-octave bands 150 Hz - 6 kHz / strongest bin above the median",
-   "20.5 dB / 9.9 dB",
+   "23.6 dB / 10.5 dB",
    "spread < 30 dB, no bin 18 dB above the median (no tone)",
    true
   ],
   [
    "tyres_squeal",
    "peak / rms / DC / largest step",
-   "-7.3 dBFS / -22.9 dBFS / -7.0e-5 / 0.137 (7 x the typical step)",
+   "-7.0 dBFS / -23.2 dBFS / -1.3e-6 / 0.134 (7 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
   [
    "tyres_squeal",
    "a narrow band: peak / share of the power within 10 % of it",
-   "1280 Hz / 59 %",
+   "1280 Hz / 62 %",
    "peak 700-2000 Hz, share 35 % or more",
    true
   ],
   [
    "tyres_squeal",
    "the pitch wavers (standard deviation of the tracked peak)",
-   "74 Hz round 1264 Hz",
+   "73 Hz round 1263 Hz",
    "8 to 250 Hz",
    true
   ],
   [
    "tyres_squeal",
    "onset and offset: 900-1800 Hz before / during / after the slide",
-   "-44.7 / -22.3 / -42.8 dB",
+   "-44.7 / -22.4 / -43.4 dB",
    "during 15 dB or more above before and after",
    true
   ],
   [
    "tyres_squeal",
    "level rolling / sliding",
-   "-29.2 / -20.6 dBFS",
+   "-29.0 / -20.8 dBFS",
    "the slide 5 dB or more louder",
    true
   ],
   [
    "tyres_gravel",
    "peak / rms / DC / largest step",
-   "-6.7 dBFS / -27.6 dBFS / 1.3e-3 / 0.230 (13 x the typical step)",
+   "-6.7 dBFS / -27.7 dBFS / -9.4e-6 / 0.193 (13 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
   [
    "tyres_gravel",
    "grainy: variation of the level in 5 ms steps, gravel / smooth road",
-   "0.49 / 0.26",
+   "0.45 / 0.25",
    "gravel 1.5 times the road or more",
    true
   ],
   [
    "tyres_gravel",
    "level rolling / sliding",
-   "-28.7 / -26.2 dBFS",
+   "-28.7 / -26.5 dBFS",
    "louder in the slide",
    true
   ],
   [
    "wind",
    "peak / rms / DC / largest step",
-   "-14.1 dBFS / -32.7 dBFS / -2.8e-5 / 0.045 (9 x the typical step)",
+   "-14.7 dBFS / -32.8 dBFS / -4.5e-6 / 0.048 (10 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4 and < 16 x typical",
    true
   ],
   [
    "wind",
    "level and centroid at about 60 km/h / 320 km/h",
-   "-54.6 / -27.4 dBFS, 761 / 1039 Hz",
+   "-53.8 / -27.5 dBFS, 656 / 990 Hz",
    "rises 12 dB or more and gets brighter",
    true
   ],
   [
    "rain",
    "peak / rms / DC / largest step",
-   "-12.3 dBFS / -31.2 dBFS / -5.2e-6 / 0.185 (12 x the typical step)",
+   "-13.3 dBFS / -31.2 dBFS / 7.3e-6 / 0.183 (12 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4 and < 16 x typical",
    true
   ],
   [
    "rain",
    "broadband: spread of third-octave bands 400 Hz - 9 kHz",
-   "14.1 dB",
+   "13.9 dB",
    "< 25 dB",
    true
   ],
   [
    "rain",
    "single drops: 2 ms frames standing 2.2 times above the hiss",
-   "5.9 a second",
+   "5.5 a second",
    "3 a second or more",
    true
   ],
   [
    "thunder",
    "peak / rms / DC / largest step",
-   "-5.5 dBFS / -22.3 dBFS / -5.7e-4 / 0.192 (44 x the typical step)",
+   "-5.4 dBFS / -22.4 dBFS / -9.0e-6 / 0.193 (44 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
@@ -647,14 +683,14 @@
   [
    "thunder",
    "centroid of the crack / of the rumble two seconds later",
-   "451 / 130 Hz",
+   "438 / 127 Hz",
    "crack above 400 Hz, rumble below 250 Hz",
    true
   ],
   [
    "thunder",
    "the second strike (1.4 km): level just before / after it arrives",
-   "-35.8 / -18.7 dBFS at 4.78 s",
+   "-36.2 / -18.9 dBFS at 4.78 s",
    "rises",
    true
   ],
@@ -668,70 +704,70 @@
   [
    "city",
    "peak / rms / DC / largest step",
-   "-16.4 dBFS / -31.2 dBFS / 5.3e-6 / 0.012 (5 x the typical step)",
+   "-16.3 dBFS / -31.8 dBFS / 3.2e-6 / 0.012 (5 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4 and < 16 x typical",
    true
   ],
   [
    "city",
    "never a constant hum: variation of the level in half-second steps",
-   "0.30",
+   "0.28",
    "0.08 or more",
    true
   ],
   [
    "city",
    "share of the power below 300 Hz / 300 Hz - 2 kHz / above",
-   "66 / 34 / 1 %",
+   "75 / 23 / 2 %",
    "reported",
    true
   ],
   [
    "impacts",
    "peak / rms / DC / largest step",
-   "-4.2 dBFS / -23.9 dBFS / -2.2e-4 / 0.165 (25 x the typical step)",
+   "-4.3 dBFS / -24.0 dBFS / -4.1e-5 / 0.166 (25 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
   [
    "impacts",
    "peak of the tap / the knock / the heavy crash",
-   "-11.6 / -5.6 / -4.2 dBFS",
+   "-11.3 / -5.8 / -4.3 dBFS",
    "each louder than the last",
    true
   ],
   [
    "impacts",
    "glass: power above 3 kHz in the heavy crash against the knock",
-   "6.4 dB more",
+   "6.2 dB more",
    "6 dB or more",
    true
   ],
   [
    "impacts",
    "the thump: share of the heavy crash below 120 Hz",
-   "-0.4 dB of the total",
+   "-0.3 dB of the total",
    "-12 dB or more",
    true
   ],
   [
    "impacts",
    "it dies away: level 0.8 s after the knock",
-   "-50.3 dBFS",
+   "-56.1 dBFS",
    "below -45 dBFS",
    true
   ],
   [
    "horn",
    "peak / rms / DC / largest step",
-   "-6.5 dBFS / -24.9 dBFS / -1.2e-4 / 0.133 (9 x the typical step)",
+   "-7.1 dBFS / -25.3 dBFS / 1.4e-6 / 0.122 (8 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
   [
    "horn",
    "two reeds",
-   "420.0 and 515.9 Hz (49 and 48 dB above the surroundings)",
+   "420.0 and 515.9 Hz (46 and 46 dB above the surroundings)",
    "420 and 516 Hz within 2 %, 10 dB or more",
    true
   ],
@@ -752,14 +788,14 @@
   [
    "siren",
    "peak / rms / DC / largest step",
-   "-13.2 dBFS / -25.4 dBFS / -5.8e-7 / 0.047 (4 x the typical step)",
+   "-13.5 dBFS / -24.6 dBFS / 9.4e-7 / 0.037 (4 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4 and < 16 x typical",
    true
   ],
   [
    "siren",
    "the wail sweeps between",
-   "661 and 1514 Hz",
+   "662 and 1513 Hz",
    "650 and 1540 Hz within 6 %",
    true
   ],
@@ -773,42 +809,42 @@
   [
    "siren",
    "level at 80 m / 30 m",
-   "-29.3 / -21.3 dBFS",
+   "-28.9 / -20.4 dBFS",
    "louder when near",
    true
   ],
   [
    "passby",
    "peak / rms / DC / largest step",
-   "-10.7 dBFS / -29.4 dBFS / -1.3e-6 / 0.076 (11 x the typical step)",
+   "-9.4 dBFS / -29.7 dBFS / -6.8e-7 / 0.042 (10 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
   [
    "passby",
-   "left minus right: approaching / leaving",
-   "16.9 / -16.1 dB",
-   "left by 6 dB or more, then right by 6 dB or more",
+   "left minus right, all / above 1.5 kHz: approaching; leaving",
+   "5.0 / 15.3 dB; -5.1 / -15.2 dB",
+   "left by 3 / 9 dB or more, then right by as much",
    true
   ],
   [
    "passby",
    "loudest at",
-   "3.13 s (-21.6 dBFS)",
+   "3.13 s (-21.5 dBFS)",
    "about 2.97 s, when the car is level with the listener",
    true
   ],
   [
    "passby",
    "Doppler: a harmonic approaching / leaving",
-   "218.7 / 197.9 Hz, ratio 1.105",
+   "218.9 / 197.9 Hz, ratio 1.106",
    "ratio 1.06 to 1.14 (63 km/h past a listener: 1.10)",
    true
   ],
   [
    "cabin",
    "peak / rms / DC / largest step",
-   "-11.8 dBFS / -35.2 dBFS / 4.9e-5 / 0.082 (29 x the typical step)",
+   "-11.2 dBFS / -35.2 dBFS / 5.6e-7 / 0.082 (29 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
@@ -829,28 +865,28 @@
   [
    "jet",
    "peak / rms / DC / largest step",
-   "-5.0 dBFS / -17.8 dBFS / -1.7e-4 / 0.104 (6 x the typical step)",
+   "-4.8 dBFS / -17.7 dBFS / 1.6e-5 / 0.104 (6 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4 and < 16 x typical",
    true
   ],
   [
    "jet",
    "level at idle / full power with afterburner",
-   "-26.1 / -14.9 dBFS",
+   "-26.1 / -14.7 dBFS",
    "rises 6 dB or more",
    true
   ],
   [
    "jet",
    "broadband: spread of third-octave bands 100 Hz - 6 kHz",
-   "33.2 dB",
+   "33.4 dB",
    "< 35 dB",
    true
   ],
   [
    "radio_harbor",
    "peak / rms / DC / largest step",
-   "-5.7 dBFS / -23.7 dBFS / -3.9e-5 / 0.230 (19 x the typical step)",
+   "-5.3 dBFS / -23.6 dBFS / -1.5e-5 / 0.202 (17 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
@@ -864,14 +900,14 @@
   [
    "radio_harbor",
    "centroid / bass below 150 Hz / treble above 4 kHz / level",
-   "536 Hz / 56 % / 2.9 % / -23.7 dBFS",
+   "520 Hz / 56 % / 2.7 % / -23.6 dBFS",
    "bass and treble both present",
    true
   ],
   [
    "radio_lounge",
    "peak / rms / DC / largest step",
-   "-5.2 dBFS / -23.4 dBFS / -6.1e-5 / 0.083 (12 x the typical step)",
+   "-5.4 dBFS / -23.3 dBFS / -5.7e-6 / 0.081 (12 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
@@ -885,14 +921,14 @@
   [
    "radio_lounge",
    "centroid / bass below 150 Hz / treble above 4 kHz / level",
-   "273 Hz / 66 % / 1.1 % / -23.4 dBFS",
+   "279 Hz / 65 % / 1.1 % / -23.3 dBFS",
    "bass and treble both present",
    true
   ],
   [
    "radio_rust",
    "peak / rms / DC / largest step",
-   "-4.8 dBFS / -21.9 dBFS / -3.1e-5 / 0.156 (10 x the typical step)",
+   "-4.8 dBFS / -21.5 dBFS / 1.0e-5 / 0.162 (10 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
@@ -906,21 +942,161 @@
   [
    "radio_rust",
    "centroid / bass below 150 Hz / treble above 4 kHz / level",
-   "894 Hz / 28 % / 1.1 % / -21.9 dBFS",
+   "959 Hz / 26 % / 1.0 % / -21.5 dBFS",
    "bass and treble both present",
+   true
+  ],
+  [
+   "siren_pass",
+   "peak / rms / DC / largest step",
+   "-7.4 dBFS / -23.4 dBFS / 2.4e-6 / 0.099 (8 x the typical step)",
+   "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4 and < 16 x typical",
+   true
+  ],
+  [
+   "siren_pass",
+   "Doppler: middle of the yelp coming / going",
+   "1059 / 939 Hz, ratio 1.128",
+   "1.146 within 4 % (25 m/s past at 8 m)",
+   true
+  ],
+  [
+   "siren_pass",
+   "left minus right above 1.5 kHz: coming / going",
+   "12.3 / -12.7 dB",
+   "left, then right, by 6 dB or more",
+   true
+  ],
+  [
+   "siren_pass",
+   "loudest at",
+   "4.13 s",
+   "about 4 s, when it is level with the listener",
+   true
+  ],
+  [
+   "siren_pass",
+   "level at 100 m / 8 m",
+   "-32.2 / -15.8 dBFS",
+   "15 dB or more louder close by",
+   true
+  ],
+  [
+   "gun_wall",
+   "peak / rms / DC / largest step",
+   "-12.9 dBFS / -44.2 dBFS / 3.9e-8 / 0.059 (78 x the typical step)",
+   "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
+   true
+  ],
+  [
+   "gun_wall",
+   "level in the open / behind the building (rms; peak)",
+   "-35.0 / -46.2 dBFS; -12.9 / -26.3 dBFS",
+   "the building takes 6 dB or more off",
+   true
+  ],
+  [
+   "gun_wall",
+   "treble over bass (2-8 kHz / 100 Hz-1 kHz), open / behind",
+   "-21.5 / -34.2 dB",
+   "darker behind the building by 6 dB or more",
+   true
+  ],
+  [
+   "indoor",
+   "peak / rms / DC / largest step",
+   "-12.3 dBFS / -49.5 dBFS / 2.4e-7 / 0.326 (95 x the typical step)",
+   "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
+   true
+  ],
+  [
+   "indoor",
+   "reverberation time from the slope of the tail: outdoors / in the room",
+   "0.00 s (0 ms of tail) / 0.93 s (230 ms)",
+   "outdoors under 0.6 s; the room 0.86 s (Sabine) within 35 %",
+   true
+  ],
+  [
+   "indoor",
+   "the tail 60 ms after the clap, below the clap: outdoors / in the room",
+   "99.0 / 22.6 dB",
+   "the room 6 dB or more nearer the clap",
+   true
+  ],
+  [
+   "walls",
+   "peak / rms / DC / largest step",
+   "-25.4 dBFS / -42.1 dBFS / 2.2e-6 / 0.004 (8 x the typical step)",
+   "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
+   true
+  ],
+  [
+   "walls",
+   "the city 800 Hz-8 kHz / 30-300 Hz: outside / inside",
+   "15.4 / 6.1 dB less inside",
+   "treble 12 dB or more less, bass less",
+   true
+  ],
+  [
+   "radio_dj",
+   "peak / rms / DC / largest step",
+   "-12.9 dBFS / -32.0 dBFS / 3.3e-8 / 0.142 (29 x the typical step)",
+   "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
+   true
+  ],
+  [
+   "radio_dj",
+   "the sting's chord A4, C5, E5",
+   "439.9 Hz (25 dB), 522.9 Hz (28 dB), 656.2 Hz (30 dB)",
+   "each within 2 %, 10 dB above the surroundings",
+   true
+  ],
+  [
+   "radio_dj",
+   "the band before the jingle / after it (it ducks under the sting and comes back)",
+   "-29.5 / -30.6 dBFS",
+   "both playing, within 6 dB of each other",
+   true
+  ],
+  [
+   "radio_nearby",
+   "peak / rms / DC / largest step",
+   "-22.4 dBFS / -36.6 dBFS / 4.8e-6 / 0.004 (6 x the typical step)",
+   "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
+   true
+  ],
+  [
+   "radio_nearby",
+   "level 60 Hz-1.6 kHz with the radio on, over off",
+   "8.8 dB more",
+   "3 dB or more",
+   true
+  ],
+  [
+   "radio_nearby",
+   "onsets a second (sum of the rises of the level), radio on / off",
+   "1.50 times",
+   "1.3 times or more",
+   true
+  ],
+  [
+   "radio_nearby",
+   "level beside the car / in your own car (radio_lounge)",
+   "-33.5 / -23.3 dBFS",
+   "faint: 10 dB or more below",
    true
   ],
   [
    "engines",
    "i4 against v8: mean difference of the third-octave spectra at the same revs",
-   "7.2 dB",
+   "7.4 dB",
    "3 dB or more",
    true
   ],
   [
    "engines",
    "i4 against v12: mean difference of the third-octave spectra at the same revs",
-   "8.9 dB",
+   "9.1 dB",
    "3 dB or more",
    true
   ],
@@ -941,14 +1117,14 @@
   [
    "engines",
    "v8 against diesel4: mean difference of the third-octave spectra at the same revs",
-   "5.2 dB",
+   "5.3 dB",
    "3 dB or more",
    true
   ],
   [
    "engines",
    "v12 against diesel4: mean difference of the third-octave spectra at the same revs",
-   "13.6 dB",
+   "13.4 dB",
    "3 dB or more",
    true
   ],
@@ -976,14 +1152,14 @@
   [
    "fallback",
    "engine without AudioWorklet (ScriptProcessor): mode / firing peak / level against the worklet",
-   "script / 83.3 Hz / -0.3 dB",
+   "script / 83.3 Hz / 0.5 dB",
    "script, 83.3 Hz within 1.5 %, within 2 dB",
    true
   ],
   [
    "sound test",
    "live context after clicking Tap and Engine",
-   "running, engine worklet, clock 62.85 s",
+   "running, engine worklet, clock 91.79 s",
    "running, worklet, clock moving",
    true
   ]

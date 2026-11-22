@@ -40,6 +40,8 @@ export function pbrGroundMaterial(P, markTex) {
     ];
     return pbrInject(mat, {
         key: 'ground',
+        // lit by the game's own chunk: a film of water as a second layer, the mirror image of the street in it
+        lighting: { coat: true, wet: true, planar: 'vPW' },
         defines: { ...surfDefines(P), L_OLD: L.asphaltOld },
         uniforms: {
             ...surfUniforms(P), uMark: { value: markTex }, uZone: { value: P.zones.zoneTex },
@@ -108,12 +110,19 @@ export function pbrGroundMaterial(P, markTex) {
             float flatK = vert ? 0.0 : 1.0;
             float low = slow.r * 0.5 + mid.r * 0.5 + (1.0 - s.ao) * 0.3;
             float puddle = smoothstep(0.55, 0.65, low) * uWet * flatK * (asph > 0.5 ? 1.0 : 0.6);
-            c *= 1.0 - 0.4 * uWet;
-            c = mix(c, c * 0.5, puddle);
+            // (render/pbr.glsl.js: darker, smoother, a water film; standing water is a mirror)
+            float rgh = s.r;
+            nhWetSurface(c, rgh, uWet, puddle, asph > 0.5 ? 1.0 : 0.75);
             diffuseColor.rgb *= c;
-            pbrRough = mix(mix(s.r, s.r * 0.45, uWet), 0.03, puddle);
-            pbrAO = mix(1.0, s.ao, 0.8);
+            pbrRough = rgh;
+            pbrAO = mix(1.0, s.ao, 0.8 * (1.0 - puddle));
             vec3 N = normalize(vNW);
-            pbrN = vert ? N : surfWorld(s.n, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0), N, 1.0 - puddle);`,
+            pbrN = vert ? N : surfWorld(s.n, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0), N, 1.0 - 0.7 * puddle);
+            if (uWet > 0.0 && !vert) {
+                // the water's own surface: level, with the rings of falling drops and a little of the road's grain where it is only damp
+                vec2 rp = nhRainRipples(vPW.xz, nhWeather.z, nhWeather.y) * puddle;
+                vec3 wn = normalize(mix(pbrN, N, 0.55 + 0.45 * puddle) + vec3(rp.x, 0.0, rp.y));
+                nhCoatN = mat3(viewMatrix) * wn;
+            }`,
     });
 }

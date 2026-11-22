@@ -27,6 +27,7 @@ export const KIND_GROUND = {
     midtown: [112, 140, 78], blocks: [116, 136, 80], foundry: [122, 108, 82],
     suburb: [104, 150, 76], village: [110, 146, 80], golf: [96, 156, 76], town: [112, 144, 78],
     farm: [126, 150, 80], forest: [72, 94, 56], woods: [82, 106, 60], quarry: [128, 124, 110],
+    deco: [176, 166, 120], marina: [108, 150, 74], towers: [112, 140, 78], port: [128, 128, 118], airport: [140, 150, 96], civic: [104, 150, 72],
 };
 
 export function paintAlbedo(plan, content, scale = 1) {
@@ -162,6 +163,7 @@ export class Terrain {
             }
         }
         this.lastX = 1e9; this.lastZ = 1e9;
+        this.seenX = 1e9; this.seenZ = 1e9; this.seenReach = 0; this.pending = true; this.tickN = 0;
         this.made = 0;
     }
 
@@ -234,25 +236,64 @@ export class Terrain {
     // Show the chunks in range, the near ones in full detail. A detailed chunk that has
     // not been made yet shows its coarse mesh meanwhile; at most a few are made a frame,
     // all of them when the camera has jumped.
+    // Only the chunks that have a mesh and those within reach of the camera are looked at
+    // (a window of the chunk grid), not all 2,500 of the land every frame; and when the
+    // camera has moved less than 4 m and nothing is waiting to be made, not even those.
     update(camPos, drawDistance) {
         const jumped = Math.hypot(camPos.x - this.lastX, camPos.z - this.lastZ) > 300;
+        const moved = (camPos.x - this.seenX) ** 2 + (camPos.z - this.seenZ) ** 2;
         this.lastX = camPos.x; this.lastZ = camPos.z;
-        let nearBudget = jumped ? 1e9 : 1, farBudget = jumped ? 1e9 : 4;
         const reach = Math.min(drawDistance + 200, REACH);
-        for (const c of this.chunks) {
-            const d = Math.hypot(c.cx - camPos.x, c.cz - camPos.z);
-            const vis = d < reach;
-            const near = d < 420;
-            if (!vis) {
-                if (c.near) { c.near.visible = false; if (d > 650) this.drop(c, true); }
-                if (c.far) { c.far.visible = false; if (d > reach + 300) this.drop(c, false); }
-                continue;
-            }
-            if (near && !c.near && nearBudget > 0) { nearBudget--; this.mesh(c, true); }
-            const showNear = near && !!c.near;
-            if (!showNear && !c.far) { if (farBudget > 0 || !c.near) { farBudget--; this.mesh(c, false); } }
-            if (c.near) { c.near.visible = showNear; if (!near && d > 650) this.drop(c, true); }
-            if (c.far) c.far.visible = !showNear;
+        if (!jumped && !this.pending && moved < 16 && reach === this.seenReach) return;
+        this.seenX = camPos.x; this.seenZ = camPos.z; this.seenReach = reach;
+        if (!this.grid) {
+            // the chunks by their place in the grid (null: deep sea, none)
+            this.gcx = Math.ceil((HM_NX - 1) / CHUNK); this.gcz = Math.ceil((HM_NZ - 1) / CHUNK);
+            this.grid = new Array(this.gcx * this.gcz).fill(null);
+            for (const c of this.chunks) this.grid[(c.j0 / CHUNK) * this.gcx + c.i0 / CHUNK] = c;
+            this.live = [];
         }
+        this.nb = jumped ? 1e9 : 1; this.fb = jumped ? 1e9 : 1; this.jumped = jumped;
+        this.pending = false;
+        const tick = ++this.tickN;
+        // 1. the chunks that have a mesh: shown, hidden or dropped
+        const live = this.live;
+        for (let k = live.length - 1; k >= 0; k--) {
+            const c = live[k];
+            c.seen = tick;
+            const d = Math.hypot(c.cx - camPos.x, c.cz - camPos.z);
+            this.place(c, d, reach);
+            if (!c.near && !c.far) { live[k] = live[live.length - 1]; live.pop(); c.isLive = false; }
+        }
+        // 2. the chunks within reach that have none yet
+        const span = CHUNK * WORLD.cell;
+        const ci0 = Math.max(0, Math.floor((camPos.x - reach - WORLD.x0) / span)), ci1 = Math.min(this.gcx - 1, Math.floor((camPos.x + reach - WORLD.x0) / span));
+        const cj0 = Math.max(0, Math.floor((camPos.z - reach - WORLD.z0) / span)), cj1 = Math.min(this.gcz - 1, Math.floor((camPos.z + reach - WORLD.z0) / span));
+        for (let cj = cj0; cj <= cj1; cj++) for (let ci = ci0; ci <= ci1; ci++) {
+            const c = this.grid[cj * this.gcx + ci];
+            if (!c || c.seen === tick) continue;
+            const d = Math.hypot(c.cx - camPos.x, c.cz - camPos.z);
+            if (d >= reach) continue;
+            this.place(c, d, reach);
+            if ((c.near || c.far) && !c.isLive) { c.isLive = true; live.push(c); }
+        }
+    }
+
+    place(c, d, reach) {
+        const vis = d < reach;
+        const near = d < 420;
+        if (!vis) {
+            if (c.near) { c.near.visible = false; if (d > 650) this.drop(c, true); }
+            if (c.far) { c.far.visible = false; if (d > reach + 300) this.drop(c, false); }
+            return;
+        }
+        // (a mesh a frame, near ones first: on a slow processor one near and four coarse
+        // meshes in one frame were 18 to 26 ms; a chunk with no mesh at all still gets its
+        // coarse one at once, or a hole would show)
+        if (near && !c.near) { if (this.nb-- > 0 && this.fb > 0) { this.mesh(c, true); if (!this.jumped) this.fb = 0; } else this.pending = true; }
+        const showNear = near && !!c.near;
+        if (!showNear && !c.far) { if (this.fb-- > 0 || !c.near) this.mesh(c, false); else this.pending = true; }
+        if (c.near) { c.near.visible = showNear; if (!near && d > 650) this.drop(c, true); }
+        if (c.far) c.far.visible = !showNear;
     }
 }

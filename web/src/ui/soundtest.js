@@ -11,6 +11,7 @@ import { GameAudio } from '../audio/audio.js';
 import { EngineSynth } from '../audio/engine.js';
 import { ENGINES, engineFor } from '../audio/dsp.js';
 import { STATIONS } from '../audio/radio.js';
+import { GunAudio } from '../audio/gun_audio.js';
 
 const SPEC = { saloon: [800, 6600], taxi: [800, 6600], hatch: [850, 6800], suv: [750, 6400], pickup: [700, 6000], van: [750, 4800], muscle: [750, 6500], super: [1000, 8500], police: [800, 6500] };
 const CAR_NAMES = { saloon: 'Toyota Camry (inline four)', hatch: 'Volkswagen Golf (turbo four)', suv: 'Jeep Grand Cherokee (V6)', pickup: 'Ford F-150 (V8)', van: 'Ford Transit (diesel)', muscle: 'Chevrolet Camaro (V8)', super: 'Lamborghini Aventador (V12)', police: 'Police Interceptor (V8)', bike: 'Motorbike (inline four)', boat: 'Boat (outboard V6)', plane: 'Cessna (flat four)', jet: 'Jet fighter' };
@@ -53,7 +54,8 @@ export function standInVehicle(game, kind) {
 // ---------------------------------------------------------------------- scenes
 const ramp = (t, t0, t1) => Math.max(0, Math.min(1, (t - t0) / (t1 - t0)));
 // away from the city's murmur, so that a scene holds only what it is about
-const calm = (g, a) => { g.world.plan.district = () => 7; g.world.weather.wind = 0; g.world.audioEnclosure = 0.25; a.station = -1; };
+// (no birds either: a scene holds only what it is about)
+const calm = (g, a) => { g.world.plan.district = () => 7; g.world.weather.wind = 0; g.world.audioEnclosure = 0.25; a.station = -1; a.life.birdT = 1e9; a.life.gullT = 1e9; };
 const quietEngine = (g, a) => { calm(g, a); a.vehicle.engineMix = 0; };
 
 // start, idle, a pull through the revs at full throttle, then off the throttle
@@ -196,7 +198,72 @@ export const SCENES = {
     radio_harbor: radioScene(0),
     radio_lounge: radioScene(1),
     radio_rust: radioScene(2),
+    // ---- places (spatial.js, spaces.js)
+    siren_pass: {
+        title: 'A police car with its siren on drives past at 90 km/h, eight metres in front', seconds: 8, stereo: true,
+        setup(g, a) { calm(g, a); g.police.units.push({ car: { siren: true, group: { position: { x: -100, y: 0, z: -8 } }, vel: { x: 25, y: 0, z: 0 } } }); },
+        frame(t, dt, g) { g.police.units[0].car.group.position.x = -100 + 25 * t; },
+    },
+    gun_wall: {
+        title: 'A pistol fired 40 m away in the open, then the same shot with a building in the way', seconds: 4.5,
+        setup(g, a) { calm(g, a); a.ambience.bedMix = 0; g.world.colliders = boxWorld([{ x: 14, z: -14, hx: 6, hz: 6, y0: 0, y1: 25 }]); this.gun = new GunAudio(a); },
+        frame(t, dt, g) {
+            if (t >= 0.3 && !this.a) { this.a = true; this.gun.at({ x: -28, y: 1.4, z: -28 }).shot('pistol'); }
+            if (t >= 2.3 && !this.b) { this.b = true; this.gun.at({ x: 28, y: 1.4, z: -28 }).shot('pistol'); }
+        },
+        reset() { this.a = false; this.b = false; },
+    },
+    indoor: {
+        title: 'A hand clap outdoors in open country, then the same in a room of 300 cubic metres with hard walls', seconds: 7,
+        setup(g, a) { calm(g, a); g.world.audioEnclosure = 0.05; },
+        frame(t, dt, g, a) {
+            const clap = () => { a.burst(0.5, 1800, 0.035, 'bandpass', 0.6, a.sfx); a.burst(0.25, 4000, 0.012, 'highpass', 0.7, a.sfx); };
+            if (t >= 1.0 && !this.a) { this.a = true; clap(); }
+            if (t >= 2.6 && !this.b) { this.b = true; a.setSpace({ kind: 'indoor', volume: 300, soft: 0.3 }); }
+            if (t >= 4.2 && !this.c) { this.c = true; clap(); }
+        },
+        reset() { this.a = false; this.b = false; this.c = false; },
+    },
+    walls: {
+        title: 'On foot Downtown, then indoors: the city through the walls', seconds: 7,
+        setup(g, a) { g.world.audioEnclosure = 0.8; g.world.weather.wind = 0; a.station = -1; a.life.birdT = 1e9; a.ambience.whooshT = 99; a.ambience.hornT = 99; a.ambience.sirenT = 99; },
+        frame(t, dt, g, a) { if (t >= 3.2 && !this.a) { this.a = true; a.setSpace({ kind: 'indoor', volume: 200, soft: 0.6 }); } },
+        reset() { this.a = false; },
+    },
+    radio_dj: {
+        title: 'Radio: switching to Harbor FM in the car, and its jingle', seconds: 4.5,
+        setup(g, a) { quietEngine(g, a); a.station = -1; a.radio.announceOffline = true; },
+        frame(t, dt, g, a) { if (!g.vehicle) standInVehicle(g, 'saloon'); if (t >= 0.3) a.station = 0; },
+    },
+    radio_nearby: {
+        title: 'Radio: on foot beside a car waiting at the lights; at 3 s its driver puts Pier Lounge on', seconds: 6, loops: true,
+        setup(g, a) { calm(g, a); g.traffic.agents.push({ x: 4, z: -3, v: 0, yaw: 0, kind: 'saloon', nhRadio: -1 }); },
+        frame(t, dt, g) { g.traffic.agents[0].nhRadio = t >= 3 ? 1 : -1; },
+    },
 };
+
+// A stand-in for the city's colliders: boxes, and the ray test the spatial pool asks.
+function boxWorld(boxes) {
+    return {
+        query() { return []; },
+        raycast(ax, ay, az, bx, by, bz, minH = 0) {
+            let best = 1;
+            const dx = bx - ax, dz = bz - az;
+            for (const b of boxes) {
+                if (b.y1 - b.y0 < minH) continue;
+                let t0 = 0, t1 = 1;
+                for (const [o, d, lo, hi] of [[ax, dx, b.x - b.hx, b.x + b.hx], [az, dz, b.z - b.hz, b.z + b.hz]]) {
+                    if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) { t0 = 2; break; } continue; }
+                    let u = (lo - o) / d, w = (hi - o) / d;
+                    if (u > w) [u, w] = [w, u];
+                    t0 = Math.max(t0, u); t1 = Math.min(t1, w);
+                }
+                if (t0 <= t1 && t0 < best) { const y = ay + (by - ay) * t0; if (y >= b.y0 - 0.2 && y <= b.y1 + 0.2) best = t0; }
+            }
+            return best;
+        },
+    };
+}
 
 // Render a scene to samples with the game's own audio graph. Resolves with
 // { sampleRate, channels: [left, right], engine: 'worklet' | 'script' | 'none' }.
@@ -215,6 +282,7 @@ export async function renderScene(name, opts = {}) {
     audio.setMuted(false);
     const game = standIn();
     if (sc.reset) sc.reset();
+    if (sc.loops) await audio.radio.makeLoops();
     if (sc.setup) sc.setup(game, audio);
     const dt = 1 / 60;
     for (let k = 0; k * dt < sc.seconds; k++) {
@@ -224,6 +292,7 @@ export async function renderScene(name, opts = {}) {
         audio.update(dt, game);
     }
     await audio.vehicle.engine.sync();
+    renderScene.last = audio;          // (for a test that wants to look inside: its counters, its voices)
     const buf = await ctx.startRendering();
     return { sampleRate: sr, channels: [buf.getChannelData(0), buf.getChannelData(1)], engine: audio.vehicle.engine.mode, stereo: !!sc.stereo };
 }
@@ -271,7 +340,7 @@ export class SoundTest {
             row('Sounds', b);
         };
         ui.buildSettings();
-        window.__NH_audio = { scenes: Object.keys(SCENES), render: renderBase64 };
+        window.__NH_audio = { scenes: Object.keys(SCENES), render: renderBase64, last: () => renderScene.last };
         window.__NH_soundtest = this;
     }
 

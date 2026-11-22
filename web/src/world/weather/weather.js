@@ -173,8 +173,16 @@ export class DynamicWeather {
         if (this.season !== sim.season) sim.season = this.season;
         sim.focus.x = camPos.x; sim.focus.z = camPos.z;
         this.flash = Math.max(0, this.flash - dt * 4);
-        if (dt > 0) sim.step(Math.min(dH, 0.05), hour);
-        this.read(dt, camPos, hour);
+        // (the simulation, and the band of the ground it brings up to date, ten times a game
+        // second rather than every frame: what it gives moves over minutes, and it was most
+        // of the 'sky' part of a frame on a laptop; what is drawn eases towards it anyway)
+        if (dt > 0) {
+            this.simAcc = (this.simAcc || 0) + dt; this.simH = (this.simH || 0) + dH;
+            if (this.simAcc >= 0.1 || this.first) { sim.step(Math.min(this.simH, 0.05), hour); this.simAcc = 0; this.simH = 0; this.readDue = true; }
+        }
+        // (and what is read at the camera: when the sim moved or every few frames as the camera moves)
+        this.readT = (this.readT || 0) + dt;
+        if (this.readDue || this.first || this.readT >= 0.1 || dt <= 0) { this.read(this.readT || dt, camPos, hour); this.readT = 0; this.readDue = false; }
         // the sky's reflections are drawn again when the look of the sky has changed enough,
         // and not more often than every few seconds
         this.idTimer -= dt;

@@ -8,7 +8,8 @@ import { VARIANTS, SERVICE, PROFILES } from '../vehicles/carprofiles.js';
 import { prebuild } from '../vehicles/carprebuild.js';
 
 const BUCKET = 48;
-export const PARKED_NEAR = { low: [9, 40, 3, 80], medium: [12, 60, 5, 120], high: [15, 75, 8, 150], ultra: [18, 95, 12, 180] };
+const WANT_WHOLE = { whole: true, urgent: false }, WANT_URGENT = { whole: true, urgent: true };
+export const PARKED_NEAR = { verylow: [0, 10, 0, 35], low: [9, 40, 3, 80], medium: [12, 60, 5, 120], high: [15, 75, 8, 150], ultra: [18, 95, 12, 180] };
 
 export class Parked {
     constructor(game) {
@@ -105,7 +106,7 @@ export class Parked {
     refresh(cx, cz, game) {
         this.lastX = cx; this.lastZ = cz; this.dirty = false;
         const inst = this.inst, r = this.radius, r2 = r * r;
-        const [r0, r1, max0, rFar] = PARKED_NEAR[game.quality.name] || PARKED_NEAR.high;
+        const [r0, r1, max0, rFar] = PARKED_NEAR[game.quality.level] || PARKED_NEAR[game.quality.name] || PARKED_NEAR.high;
         let near = 0;
         this.waiting = 0;
         inst.dirt = 0.2 + 0.4 * (game.world.weather.wet || 0);
@@ -120,7 +121,10 @@ export class Parked {
                 if (d2 > r2) continue;
                 let lod = inst.lodFor(d2, r0, r1, near < max0, rFar);
                 if (lod === 0) near++;
-                if (d2 < 400) prebuild.want(c.kind, 0, { whole: true });       // it may be taken: have its full body ready
+                // it may be taken, or hit and woken: have its full body ready (from 60 m: a car
+                // driven into it at speed is there in two seconds; grown when it wakes, it is
+                // a long frame)
+                if (d2 < 3600) prebuild.want(c.kind, 0, d2 < 625 ? WANT_URGENT : WANT_WHOLE);
                 const want = lod;
                 while (!inst.add(c.kind, lod, c.x, c.y, c.z, c.rot, c.color, 0, 0, 0, 0) && lod < 3) lod++;
                 if (lod !== want) this.waiting++;

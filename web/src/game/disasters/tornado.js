@@ -120,7 +120,7 @@ export class Tornado {
         if (this.phase === 'active' && this.k >= 0.3) this.forces(dt, game);
         const d = Math.hypot(this.x - cam.x, this.z - cam.z);
         if (this.phase !== 'active') { if (this.phase === 'warning') st.tornado = { d: 900, pan: game.wx.panOf(this.x, this.z) }; return; }
-        st.tornado = { d, pan: game.wx.panOf(this.x, this.z) };
+        st.tornado = { d, pan: game.wx.panOf(this.x, this.z), x: this.x, z: this.z };
         st.debrisExtra = Math.max(st.debrisExtra, sstep(250, 60, d));
         if (d < 5 * R && game.rig) game.rig.addShake(dt * 2.5 * sstep(5 * R, R, d));
         // the debris cloud round its foot (fewer bits when it is far away)

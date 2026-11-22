@@ -9,6 +9,7 @@ import { gunParts, drawGun, drawFist } from './gunmesh.js';
 
 const N = CLASSES.length, SEG = Math.PI * 2 / N;
 const R0 = 104, R1 = 306, C = 320;
+const RP = (R0 + R1) / 2;      // where the pointer is drawn when pushed all the way out (the middle of the ring)
 const GW = Math.min(112, 198 * SEG * 0.82);      // the width of a gun's outline in its sector
 // what is in it: rounds in the magazine and spare; a tool's own measure; nothing for a bat
 const amount = (gun, it, L) => (!gun.melee ? `${it.mag} / ${L.ammoOf(gun)}` : gun.count === 'both' ? `${it.mag} / ${L.ammoOf(gun)}` : gun.count ? `${it.mag}` : '');
@@ -26,6 +27,8 @@ export class Wheel {
         this.hot = -1;              // the sector pointed at
         this.sel = {};              // class -> the gun shown in its sector
         this.key = '';
+        this.clicked = false;
+        this.taken = -1;           // the sector a click took (letting go of the key there takes nothing more)      // the left button was down last frame (a click takes the gun at once)
         this.specs = new Map();     // outlines of guns as they come from the factory
     }
 
@@ -47,6 +50,8 @@ export class Wheel {
         if (L.current) this.sel[gunOf(L.current).cls] = L.current;
         this.el.classList.remove('hidden');
         this.weapons.wheelOpen = true;
+        this.taken = -1; this.clicked = true;      // (a button already down when the wheel opens is not a click)
+        this.game.input.holdLock = true;
     }
 
     hide(take) {
@@ -54,12 +59,17 @@ export class Wheel {
         this.open = false;
         this.el.classList.add('hidden');
         this.weapons.wheelOpen = false;
-        if (take && this.hot >= 0) {
-            const c = CLASSES[this.hot];
-            if (c.id === 'hands') this.weapons.equip(null);
-            else if (this.sel[c.id]) this.weapons.equip(this.sel[c.id]);
-            else this.game.ui.message(`No ${c.name.toLowerCase()} owned. ${c.store === 'hardware' ? 'Hardware shops and petrol stations sell' : 'Harbor Arms sells'} them.`, 2.5);
-        }
+        this.game.input.holdLock = false;
+        if (take && this.hot !== this.taken) this.take();
+    }
+
+    // Take the gun of the sector pointed at in hand.
+    take() {
+        if (this.hot < 0) return;
+        const c = CLASSES[this.hot];
+        if (c.id === 'hands') { if (this.weapons.L.current) this.weapons.equip(null); }
+        else if (this.sel[c.id]) { if (this.sel[c.id] !== this.weapons.L.current) this.weapons.equip(this.sel[c.id]); }
+        else this.game.ui.message(`No ${c.name.toLowerCase()} owned. ${c.store === 'hardware' ? 'Hardware shops and petrol stations sell' : 'Harbor Arms sells'} them.`, 2.5);
     }
 
     // Step through the guns owned in a class.
@@ -79,15 +89,26 @@ export class Wheel {
         else if (!want && this.open) this.hide(can);
         this.k = Math.max(0, Math.min(1, this.k + (this.open ? dt : -dt) * 7));
         if (!this.open) return 1 - 0.85 * this.k;
-        // the pointer: the mouse moves it, the stick places it
+        // the pointer: the stick places it; a free cursor (mouse not locked to the game) is
+        // followed where it is on the wheel; a locked mouse moves it
+        const r = s.stick || !(s.cursorX >= 0) ? null : this.cv.getBoundingClientRect();
         if (s.stick) { this.vx = s.pickX * 150; this.vy = s.pickY * 150; }
-        else {
-            this.vx += s.pickX; this.vy += s.pickY;
+        else if (r && r.width > 0) {
+            this.vx = ((s.cursorX - r.left) * 640 / r.width - C) * 150 / RP;
+            this.vy = ((s.cursorY - r.top) * 640 / r.height - C) * 150 / RP;
+            const l = Math.hypot(this.vx, this.vy);
+            if (l > 150) { this.vx *= 150 / l; this.vy *= 150 / l; }
+        } else {
+            this.vx += s.pickX * 1.3; this.vy += s.pickY * 1.3;
             const l = Math.hypot(this.vx, this.vy);
             if (l > 150) { this.vx *= 150 / l; this.vy *= 150 / l; }
         }
+        // a left click takes the gun pointed at at once (the wheel stays open until the key is let go)
+        const click = !!s.click;
+        if (click && !this.clicked && this.hot >= 0) { this.take(); this.taken = this.hot; this.key = ''; }
+        this.clicked = click;
         s.lookX = 0; s.lookY = 0; s.fire = 0; s.aim = 0;
-        if (Math.hypot(this.vx, this.vy) > 34) {
+        if (Math.hypot(this.vx, this.vy) > 22) {
             const a = Math.atan2(this.vx, -this.vy);
             this.hot = ((Math.round(a / SEG) % N) + N) % N;
         }
@@ -108,7 +129,7 @@ export class Wheel {
 
     draw() {
         const L = this.weapons.L;
-        let key = `${this.hot}|${L.current}|${Math.round(this.vx / 6)}|${Math.round(this.vy / 6)}`;
+        let key = `${this.hot}|${L.current}|${Math.round(this.vx / 2)}|${Math.round(this.vy / 2)}`;
         for (const c of CLASSES) key += `|${this.sel[c.id]}`;
         if (key === this.key) return;
         this.key = key;
@@ -174,13 +195,25 @@ export class Wheel {
             ctx.fillText(amount(gun, it, L), C, C + 26);
             if (own.length > 1) { ctx.font = '600 11px sans-serif'; ctx.fillStyle = '#5ee9e2'; ctx.fillText(`scroll: ${own.length} in class`, C, C + 48); }
         }
-        // the pointer
+        // the pointer: an arc on the inner rim towards it, a line out from the middle and
+        // a cursor where it is, so it is plain which gun a release (or a click) takes
         const l = Math.hypot(this.vx, this.vy);
         if (l > 6) {
-            const px = C + this.vx / 150 * (R0 - 22), py = C + this.vy / 150 * (R0 - 22);
-            void px; void py;
             const a = Math.atan2(this.vy, this.vx);
             ctx.beginPath(); ctx.arc(C, C, R0 - 4, a - 0.22, a + 0.22); ctx.lineWidth = 6; ctx.strokeStyle = '#ffc23a'; ctx.stroke();
         }
+        const px = C + this.vx / 150 * RP, py = C + this.vy / 150 * RP;
+        if (l > 6) {
+            ctx.beginPath(); ctx.moveTo(C + Math.cos(Math.atan2(this.vy, this.vx)) * (R0 - 2), C + Math.sin(Math.atan2(this.vy, this.vx)) * (R0 - 2));
+            if (l / 150 * RP > R0) { ctx.lineTo(px, py); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,194,58,0.55)'; ctx.stroke(); }
+        }
+        // (an arrow cursor, dark edged so it shows on any sector)
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 26); ctx.lineTo(7, 20); ctx.lineTo(12, 31); ctx.lineTo(17, 29); ctx.lineTo(12, 18); ctx.lineTo(21, 18); ctx.closePath();
+        ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#0b0a2a'; ctx.stroke();
+        ctx.fillStyle = '#ffc23a'; ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff6ee'; ctx.stroke();
+        ctx.restore();
     }
 }

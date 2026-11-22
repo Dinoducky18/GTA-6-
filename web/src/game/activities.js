@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { DISTRICTS, ROAD_BY_ID } from '../world/plan.js';
 import { Rng, clamp } from '../core/rng.js';
 import { makeTextTexture } from '../world/textures.js';
+import { CountyActivities } from './activities_county.js';
 
 const RACE_NAMES = ['Harbor Sprint', 'Old Town Dash', 'Hill Climb', 'Ridge Run', 'Rust Run', 'Island Grand Prix'];
 // What a marker is on the maps: the legend's kind, an icon, a colour, a name.
@@ -21,6 +22,8 @@ const KIND = {
     fence: { cat: 'crime', icon: 'cash', color: '#c9a227', name: 'Fence', kind: 'fence: sells stolen goods and buys them' }, chop: { cat: 'crime', icon: 'car', color: '#9aa3ad', name: 'Chop shop', kind: 'chop shop: pays for stolen cars, new plates' },
     home: { cat: 'property', icon: 'house', color: '#7dff9a', name: 'Home', kind: 'a character\'s home' },
 };
+const FOOT_R = 260;          // (metres: the markers of places walked into are drawn within this of the player)
+const RING_NEAR = 260;
 const COLORS = { race: 0xff8a1a, taxi: 0xffc837, garage: 0x00abeb, bike: 0xff4fa0, boat: 0x2ad8c8, plane: 0xf0f0ff, card: 0xffe066, gunshop: 0xb07cff,
     store: 0x4dd0e1, bank: 0xffd700, hardware: 0xff7a3d, fence: 0xc9a227, chop: 0x9aa3ad, clothes: 0xff9ecb, home: 0x7dff9a };
 
@@ -53,15 +56,21 @@ export class Activities {
         this.group.add(this.nextGate);
         this.airborne = false;
         this.air = { t: 0, start: new THREE.Vector3(), ramp: null };
+        // races, deliveries, minigames and postcards in all three counties (activities_county.js)
+        this.county = new CountyActivities(this);
         // no parked car sits in a marker's ring
         if (game.parked) for (const m of this.markers) if (!m.hidden && m.type !== 'card') game.parked.clearAround(m.x, m.z, m.r + 1.5);
     }
 
     // ------------------------------------------------------------------ markers
     addMarker(type, x, z, r, data = {}) {
-        const y = this.world.groundAt(x, z) + 0.1;
-        const color = COLORS[type];
-        const ring = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color, toneMapped: false, transparent: true, opacity: 0.9 }));
+        const y = Math.max(this.world.groundAt(x, z), data.onWater ? 0.4 : -1e9) + 0.1;
+        const color = data.color ?? COLORS[type] ?? 0xffffff;
+        // (one ring material per colour, as for the beams: hundreds of crime places share a few)
+        this.ringMats = this.ringMats || new Map();
+        let rm = this.ringMats.get(color);
+        if (!rm) { rm = new THREE.MeshBasicMaterial({ color, toneMapped: false, transparent: true, opacity: 0.9 }); this.ringMats.set(color, rm); }
+        const ring = new THREE.Mesh(this.ringGeo, rm);
         ring.scale.setScalar(r);
         ring.position.set(x, y + 0.15, z);
         const beam = new THREE.Mesh(this.beamGeo, this.beamMaterial(color));
@@ -86,7 +95,25 @@ export class Activities {
         return m;
     }
 
-    setMarkersVisible(v) { for (const m of this.markers) { m.ring.visible = v && !m.hidden; m.beam.visible = v && !m.hidden; } }
+    // (a marker's ring lies flat on the ground: it is drawn only within RING_NEAR metres of
+    // the player, the beam as far as the camera's reach; with markers in every county this
+    // keeps their draw calls down. The markers of places walked into and the chop shops,
+    // hundreds as the map is explored, are not drawn at all beyond FOOT_R: cullMarkers)
+    setMarkersVisible(v) { this.markersOn = v; for (const m of this.markers) { m.ring.visible = v && !m.hidden && !m.culled && (m.fare || m.near !== false); m.beam.visible = v && !m.hidden && !m.culled; } }
+    cullMarkers(dt, P) {
+        this.cullT = (this.cullT || 0) - dt;
+        if (this.cullT > 0) return;
+        this.cullT = 0.3;
+        const R2 = FOOT_R * FOOT_R, on = this.markersOn !== false;
+        for (const m of this.markers) {
+            if (!m.foot && m.type !== 'chop') continue;
+            const far = (m.x - P.x) ** 2 + (m.z - P.z) ** 2 > R2;
+            if (far === !!m.culled) continue;
+            m.culled = far;
+            const show = !far && !m.hidden && on;
+            m.ring.visible = show && m.near !== false; m.beam.visible = show;
+        }
+    }
 
     kerbSpot(x, z, minDist = 0, maxDist = 300) {
         const nr = this.plan.nearestRoad(x, z, maxDist);
@@ -310,7 +337,8 @@ export class Activities {
                 if (c.passenger && g.peds) { const i = g.peds.list.indexOf(c.passenger); if (i >= 0) g.peds.remove(i); c.passenger = null; }
                 // destination 400-1200 m away
                 for (let k = 0; k < 30; k++) {
-                    const a = this.rng.float(0, Math.PI * 2), r = this.rng.float(400, 1100);
+                    // (one fare in four goes far: across the county, or into the next one)
+                    const a = this.rng.float(0, Math.PI * 2), r = k < 15 && this.rng.chance(0.25) ? this.rng.float(1500, 4000) : this.rng.float(400, 1100);
                     const s = this.kerbSpot(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r);
                     if (!s) continue;
                     c.drop = s; c.stage = 'drop'; c.time = 0; c.limit = 30 + r / 10; c.dist = r; c.crashes = 0;
@@ -410,7 +438,7 @@ export class Activities {
                     if (r && !g.progress.stunts.includes(r.id)) { g.progress.stunts.push(r.id); pay += 300; txt = `UNIQUE ${txt}`; }
                     g.money += pay;
                     g.ui.big(txt, 2.5);
-                    g.ui.message(`${t.toFixed(1)} s in the air  +$${pay}  (${g.progress.stunts.length}/10 ramps)`, 3);
+                    g.ui.message(`${t.toFixed(1)} s in the air  +$${pay}  (${g.progress.stunts.length}/${this.ramps.length} ramps)`, 3);
                     if (g.audio) g.audio.cash();
                 }
             }
@@ -471,7 +499,7 @@ export class Activities {
                 g.money += 100;
                 const inD = this.cards.filter((k) => k.district === c.district && g.progress.postcards.includes(k.id)).length;
                 g.ui.big('POSTCARD', 1.8);
-                g.ui.message(`${DISTRICTS[c.district].name}: ${inD}/5  (${g.progress.postcards.length}/40)  +$100${inD === 5 ? '  District complete! +$500' : ''}`, 3.5);
+                g.ui.message(`${DISTRICTS[c.district].name}: ${inD}/5  (${g.progress.postcards.filter((id) => id < 40).length}/40)  +$100${inD === 5 ? '  District complete! +$500' : ''}`, 3.5);
                 if (inD === 5) g.money += 500;
                 if (g.audio) g.audio.cash();
                 g.autosaveSoon('postcard');
@@ -485,13 +513,20 @@ export class Activities {
         // pulse the markers
         const k = 0.85 + 0.15 * Math.sin(game.realTime * 4);
         if (this.beamMats) for (const m of this.beamMats.values()) m.uniforms.uK.value = 0.16 - 0.09 * game.world.sky.dusk;
-        for (const m of this.markers) if (m.ring.visible) m.ring.scale.setScalar(m.r * k);
+        this.cullMarkers(dt, P);
+        const on = this.markersOn !== false;
+        for (const m of this.markers) {
+            if (!m.fare) { const near = Math.abs(P.x - m.x) < RING_NEAR && Math.abs(P.z - m.z) < RING_NEAR; if (near !== m.near) { m.near = near; m.ring.visible = on && !m.hidden && near && !m.culled; } }
+            if (m.ring.visible) m.ring.scale.setScalar(m.r * k);
+        }
         this.updateCards(dt);
+        if (this.county) this.county.update(dt);
         this.updateStunts(dt);
         this.gpsTarget = null;
         if (this.current) {
             if (this.current.kind === 'race') this.updateRace(dt);
             else if (this.current.kind === 'taxi') this.updateTaxi(dt);
+            else if (this.current.update) this.current.update(dt);
         } else {
             this.checkpointMesh.visible = false; this.nextGate.visible = false;
             game.ui.mission(null);
@@ -504,13 +539,18 @@ export class Activities {
             this.inMarker = inM;
             if (inM && inM.use) {
                 // a shop: walked into, not driven into
-                if (game.mode === 'foot') { game.ui.hint(inM.hint || ''); if (game.input.consume('start')) inM.use(); }
-                else game.ui.hint(inM.hintDrive || '');
+                // (not while a crime wants E here: a lock being picked, a door that can be picked
+                // or kicked in; and a marker whose use() says false took nothing, so E goes on to the crimes)
+                const C = game.crimes, crimeWants = !!(C && (C.busy() || C.freeze || (C.burglary && C.burglary.at)));
+                if (game.mode === 'foot' && !crimeWants) { game.ui.hint(inM.hint || ''); if (game.input.edges.has('start') && inM.use() !== false) game.input.consume('start'); }
+                else if (game.mode !== 'foot') game.ui.hint(inM.hintDrive || '');
             } else if (inM && game.mode === 'drive') {
-                const txt = inM.type === 'race' ? `E: race "${inM.race.name}" (best ${game.progress.races[inM.race.id] ? fmt(game.progress.races[inM.race.id]) : 'none'})` : inM.type === 'taxi' ? 'E: start a taxi shift' : inM.type === 'garage' ? `E: ${inM.name} (tuning)` : '';
+                const best = inM.race ? ` (best ${game.progress.races[inM.race.id] ? fmt(game.progress.races[inM.race.id]) : 'none'})` : '';
+                const txt = inM.hintDrive ? inM.hintDrive + best : inM.type === 'race' ? `E: race "${inM.race.name}"${best}` : inM.type === 'taxi' ? 'E: start a taxi shift' : inM.type === 'garage' ? `E: ${inM.name} (tuning)` : '';
                 if (txt) game.ui.hint(txt);
                 if (game.input.consume('start')) {
-                    if (inM.type === 'race') this.startRace(inM.race);
+                    if (inM.onStart) inM.onStart();
+                    else if (inM.type === 'race') this.startRace(inM.race);
                     else if (inM.type === 'taxi') this.startTaxi();
                     else if (inM.type === 'garage' && game.garage) game.garage.open(inM);
                 }
@@ -554,6 +594,7 @@ export class Activities {
             if (cp) out.push({ x: cp.x, z: cp.z, color: '#ff8a3c', size: 6, edge: true, cat: 'objective', label: `Checkpoint ${c.idx + 1}`, kind: `race checkpoint (${c.idx + 1} of ${c.race.checkpoints.length})` });
             return;
         }
+        if (this.current && this.current.blips) { this.current.blips(out); return; }
         if (this.current && this.current.kind === 'taxi') {
             const t = this.current.stage === 'pickup' ? this.current.pick : this.current.drop;
             if (t) out.push({ x: t.x, z: t.z, color: '#ffc23a', size: 6, edge: true, cat: 'objective', label: this.current.stage === 'pickup' ? 'Passenger' : 'Drop-off', kind: this.current.stage === 'pickup' ? 'taxi job: pick up here' : 'taxi job: drop off here' });
@@ -562,11 +603,15 @@ export class Activities {
         // (the kind of place, an icon and a name: the big map's legend and its pointer use them)
         for (const m of this.markers) {
             if (m.hidden || m.fare) continue;
-            const k = KIND[m.type] || KIND.other;
-            out.push({ x: m.x, z: m.z, color: k.color, size: 4.5, cat: k.cat, icon: k.icon, label: m.race ? m.race.name : m.name || k.name, kind: k.kind });
+            const k = m.kindInfo || KIND[m.type] || KIND.other;
+            // (one blip kept on each marker, not a new object for each of hundreds ten times a second)
+            const b = m.blip || (m.blip = { size: 4.5 });
+            b.x = m.x; b.z = m.z; b.color = k.color; b.cat = k.cat; b.icon = k.icon; b.label = m.race ? m.race.name : m.name || k.name; b.kind = k.kind;
+            out.push(b);
         }
         const P = this.game.playerPos(), got = this.game.progress.postcards;
         for (const c of this.cards) if (Math.abs(c.x - P.x) < 300 && Math.abs(c.z - P.z) < 300 && !got.includes(c.id)) out.push({ x: c.x, z: c.z, color: '#ffe066', size: 2.5, cat: 'card', label: 'Postcard', kind: 'collectible: walk over it to collect' });
+        if (this.county) this.county.blips(out);
     }
 
     legend() {

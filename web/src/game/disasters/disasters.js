@@ -590,7 +590,7 @@ class Response {
             const d = c.pos.distanceTo(cam);
             if (d < bd) { bd = d; best = c; }
         }
-        if (best) st.siren = { d: bd, pan: game.wx.panOf(best.pos.x, best.pos.z) };
+        if (best) st.siren = { d: bd, pan: game.wx.panOf(best.pos.x, best.pos.z), x: best.pos.x, y: best.pos.y + 1.4, z: best.pos.z };
     }
     blips(out) {
         for (const s of this.sites) for (const c of s.cars) out.push({ x: c.pos.x, z: c.pos.z, color: '#ff4a3a', size: 3.5 });

@@ -14,7 +14,7 @@
 // spreads in rings. Each leaves its own mark.
 
 import { FAC, FAC_INFO } from '../world/styles.js';
-import { D } from '../world/plan.js';
+import { D, ROAD, ROAD_BY_ID } from '../world/plan.js';
 import { PROP } from '../world/lots.js';
 import { HOLE } from './gunfx.js';
 
@@ -104,15 +104,17 @@ export class Surfaces {
     ofGround(x, y, z) {
         const nr = this.plan.nearestRoad(x, z, 24);
         if (nr) {
-            const e = nr.edge, w = e.cls === 0 ? 12.7 : e.cls === 1 ? 9.3 : e.cls === 2 ? 5 : 4;      // half the road and its pavement
-            if (nr.dist < w) return 'asphalt';
+            // half the road and its pavement, from the road's own class (a dirt track is earth)
+            const c = ROAD_BY_ID[nr.edge.cls], w = c ? c.width / 2 + c.walk : 4;
+            if (nr.dist < w) return c && c.id === ROAD.DIRT.id ? 'earth' : 'asphalt';
         }
         if (y < 2.4) return 'sand';
         return 'earth';
     }
 
-    // What the bullet throws up, the mark it leaves and its sound. d: the bullet's
-    // direction; near: 1 beside the camera, down to 0.15 far off; night: 0 by day to 1.
+    // What the bullet throws up, the mark it leaves and its sound (from where it hits:
+    // sound.at(H), the spatial pool). d: the bullet's direction; near: 1 beside the
+    // camera, down to 0.15 far off; night: 0 by day to 1.
     // Returns the surface (for the tests and for whoever wants to know).
     impact(fx, sound, surf, H, dx, dy, dz, near, night) {
         const x = H.x, y = H.y, z = H.z, nx = H.nx, ny = H.ny, nz = H.nz;
@@ -125,9 +127,9 @@ export class Surfaces {
                 fx.glow(x, y, z, nx, ny, nz, 0xffc070, 1.3 + night * 1.5, 0.08, 0.3 + 0.7 * night);
                 if (!far) fx.puff(x + nx * 0.08, y + ny * 0.08, z + nz * 0.08, 0x9a9690, 0.1, 0.5, 0.22, 3.5, 0.6);
                 fx.hole(x, y, z, nx, ny, nz, 0.11 + Math.random() * 0.03, HOLE.metal, 0.08, 0.07, 0.07);
-                sound.hit('metal', near * 0.9);
+                sound.at(H).hit('metal', 0.9);
                 // a glancing hit sings as it leaves
-                if (Math.random() < (Math.abs(dx * nx + dy * ny + dz * nz) < 0.6 ? 0.45 : 0.14)) sound.ricochet(near);
+                if (Math.random() < (Math.abs(dx * nx + dy * ny + dz * nz) < 0.6 ? 0.45 : 0.14)) sound.at(H).ricochet(1);
                 break;
             }
             case 'concrete':
@@ -135,46 +137,46 @@ export class Surfaces {
                 fx.burst(x, y, z, nx, ny, nz, far ? 3 : 7, 0xb4afa4, 3.2, 0.028, 9.8, 0.5, 0.8);
                 if (Math.random() < 0.3) fx.spark(x, y, z, nx, ny, nz, 2, 6, 0.16, 0xffe2a0);
                 fx.hole(x, y, z, nx, ny, nz, 0.16 + Math.random() * 0.06, HOLE.concrete, 0.2, 0.2, 0.2);
-                sound.hit('wall', near * 0.8);
+                sound.at(H).hit('wall', 0.8);
                 break;
             case 'brick':
                 fx.puff(x + nx * 0.1, y + ny * 0.1, z + nz * 0.1, 0xb07a66, 0.17, 0.8, 0.52, 3.6, 0.3);
                 fx.burst(x, y, z, nx, ny, nz, far ? 3 : 7, 0x94483a, 3.0, 0.032, 9.8, 0.55, 0.8);
                 if (!far) fx.burst(x, y, z, nx, ny, nz, 3, 0xcdbfb0, 2.2, 0.02, 9.8, 0.45, 0.9);
                 fx.hole(x, y, z, nx, ny, nz, 0.2 + Math.random() * 0.07, HOLE.brick, 0.26, 0.16, 0.14);
-                sound.hit('wall', near * 0.8);
+                sound.at(H).hit('wall', 0.8);
                 break;
             case 'wood':
                 fx.burst(x, y, z, nx, ny, nz, far ? 3 : 8, 0xcda571, 3.4, 0.011, 8, 0.6, 0.9, 5);
                 if (!far) fx.puff(x + nx * 0.08, y + ny * 0.08, z + nz * 0.08, 0xd9c7a4, 0.1, 0.5, 0.3, 3, 0.3);
                 fx.hole(x, y, z, nx, ny, nz, 0.15 + Math.random() * 0.05, HOLE.wood, 0.16, 0.1, 0.06);
-                sound.hit('wood', near * 0.8);
+                sound.at(H).hit('wood', 0.8);
                 break;
             case 'foliage':
                 fx.burst(x, y, z, nx * 0.4, 0.3, nz * 0.4, far ? 4 : 9, Math.random() < 0.5 ? 0x4e8a3a : 0x7aa64a, 2.2, 0.034, 2.6, 1.3, 1, 1.7, 2.4);
                 fx.burst(x, y, z, nx, ny, nz, 3, 0xb89868, 3, 0.011, 8, 0.5, 0.9, 5);
                 fx.hole(x, y, z, nx, ny, nz, 0.12, HOLE.wood, 0.16, 0.1, 0.06);
-                sound.hit('wood', near * 0.7);
+                sound.at(H).hit('wood', 0.7);
                 break;
             case 'glass':
                 fx.flash(x + nx * 0.03, y + ny * 0.03, z + nz * 0.03, nx, ny, nz, 0.1, 0.03);
                 fx.burst(x, y, z, nx, ny, nz, far ? 4 : 9, 0xdff3ff, 3.6, 0.017, 9.8, 0.55, 0.9, 2.6);
                 if (!far) fx.burst(x, y, z, -nx * 0.3, -0.4, -nz * 0.3, 4, 0xbfe6f5, 1.2, 0.02, 9.8, 0.7, 0.6, 2.2);
                 fx.hole(x, y, z, nx, ny, nz, 0.32 + Math.random() * 0.14, HOLE.glass, 0.12, 0.14, 0.17);
-                sound.hit('glass', near);
+                sound.at(H).hit('glass', 1);
                 break;
             case 'asphalt':
                 fx.puff(x, y + 0.08, z, 0x9a9894, 0.14, 0.6, 0.4, 3.4, 0.45);
                 fx.burst(x, y, z, nx, ny, nz, far ? 2 : 5, 0x58585c, 2.8, 0.024, 9.8, 0.4, 0.8);
                 if (Math.random() < 0.3) fx.spark(x, y, z, nx, ny, nz, 2, 6, 0.15, 0xffe2a0);
                 fx.hole(x, y, z, nx, ny, nz, 0.12 + Math.random() * 0.03, HOLE.asphalt, 0.16, 0.16, 0.17);
-                if (near > 0.5) sound.hit('dirt', near * 0.6);
+                if (near > 0.5) sound.at(H).hit('dirt', 0.6);
                 break;
             case 'sand':
                 fx.puff(x, y + 0.1, z, 0xe2d2a4, 0.2, 0.8, 0.55, 3.6, 0.5);
                 fx.burst(x, y, z, nx, ny, nz, far ? 3 : 8, 0xd9c890, 2.8, 0.016, 9.8, 0.5, 0.7);
                 fx.hole(x, y, z, nx, ny, nz, 0.22, HOLE.earth, 0.62, 0.56, 0.44);
-                if (near > 0.5) sound.hit('dirt', near * 0.5);
+                if (near > 0.5) sound.at(H).hit('dirt', 0.5);
                 break;
             case 'water':
                 // a column that stands up and falls back, spray, and rings that spread
@@ -182,13 +184,13 @@ export class Surfaces {
                 fx.puff(x, y + 0.15, z, 0xf2fbff, 0.22, 0.7, 0.5, 4, 1.4);
                 fx.glow(x, y, z, 0, 1, 0, 0xcfe9f5, 0.4, 0.9, 0.5, true, 5.5);
                 fx.glow(x, y, z, 0, 1, 0, 0xcfe9f5, 0.9, 1.3, 0.32, true, 4.5);
-                sound.hit('water', near);
+                sound.at(H).hit('water', 1);
                 break;
             default:     // earth
                 fx.burst(x, y, z, nx, ny, nz, far ? 3 : 7, 0x6b5236, 3.0, 0.036, 9.8, 0.5, 0.75);
                 fx.puff(x, y + 0.1, z, 0x8f7a5c, 0.16, 0.7, 0.45, 3.4, 0.4);
                 fx.hole(x, y, z, nx, ny, nz, 0.2 + Math.random() * 0.05, HOLE.earth, 0.36, 0.3, 0.24);
-                if (near > 0.5) sound.hit('dirt', near * 0.6);
+                if (near > 0.5) sound.at(H).hit('dirt', 0.6);
         }
         return surf;
     }

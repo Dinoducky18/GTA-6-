@@ -167,6 +167,11 @@ export class Maps {
         const K = this.mk || (this.mk = [0, 0, 0, 0, 0, 0, 0]);
         const k0 = Math.round(mx * 3), k1 = Math.round(my * 3), k2 = Math.round(heading * 160), k5 = nav && nav.path.length > 1 ? nav.version * 1000 + nav.index : -1, k6 = policeCircle ? Math.round(policeCircle.r) + 1 : 0;
         if (this.miniKey && K[0] === k0 && K[1] === k1 && K[2] === k2 && K[3] === zoom && K[4] === blipVersion && K[5] === k5 && K[6] === k6) return;
+        // only the player's place or heading changed: thirty times a second is enough (the
+        // map is drawn from a large picture; at 60 frames a second every other frame is kept)
+        const now = performance.now();
+        if (this.miniKey && K[3] === zoom && K[4] === blipVersion && K[5] === k5 && K[6] === k6 && now - (this.miniAt || 0) < 30) return;
+        this.miniAt = now;
         K[0] = k0; K[1] = k1; K[2] = k2; K[3] = zoom; K[4] = blipVersion; K[5] = k5; K[6] = k6;
         this.miniKey = 'drawn';
         ctx.setTransform(1, 0, 0, 1, 0, 0);

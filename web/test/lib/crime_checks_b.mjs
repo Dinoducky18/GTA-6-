@@ -259,10 +259,20 @@ export async function crimeChecksB({ ev, pic, check, log }) {
         const s = C.places.stores[3], yaw = Math.atan2(-s.out.x, -s.out.z);
         T.foot(s.wall.x + s.out.x * 1.0 + s.out.z * 2.5, s.wall.z + s.out.z * 1.0 - s.out.x * 2.5, yaw);
         const w0 = s.box.windows || 0;
+        // (the land there may have been dropped while the player was elsewhere: wait for it to be built again)
+        for (let k = 0; k < 60 && !g.world.colliders.query(s.wall.x - s.out.x, s.wall.z - s.out.z, 2).some((c) => c.hx > 2 || c.hz > 2); k++) T.ff(0.25);
+        T.foot(s.wall.x + s.out.x * 1.0 + s.out.z * 2.5, s.wall.z + s.out.z * 1.0 - s.out.x * 2.5, yaw);
         W.punchT = 0; W.punch(); T.ff(0.6);
         const e = T.last('vandalism');
         out.window = { broken: (s.box.windows || 0) - w0, detail: e && e.detail, alarms: C.alarms.length };
-        // a tag on the wall
+        // a tag on the wall (beside the window just smashed, which is a hole now: a stretch of wall the can meets)
+        for (const along of [5, -5, 7, -7, 3.5, -3.5, 9]) {
+            const x = s.wall.x + s.out.x * 1.0 + s.out.z * along, z = s.wall.z + s.out.z * 1.0 - s.out.x * along;
+            W.solidCast = true;
+            const H = W.cast(x, g.world.groundAt(x, z, 500) + 1.6, z, -s.out.x, 0, -s.out.z, 2.4, {});
+            W.solidCast = false;
+            if (H.kind === 'static' && !H.ref.prop && !H.ref.tree && !H.ref.parked) { T.foot(x, z, yaw); break; }
+        }
         W.equip('spraycan', true);
         T.ff(0.2);
         g.rig.yaw = yaw; g.rig.pitch = 0;

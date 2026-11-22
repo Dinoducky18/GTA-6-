@@ -26,7 +26,7 @@ export class Burglary {
         this.count = 0;
         this.scan = 0; this.at = null;
         const P = crimes.places;
-        this.skip = new Set([...P.banks, ...P.fences, ...P.chops, ...P.homes.filter((h) => h)].map((p) => p.box));
+        this.skip = new Set([...P.banks, ...P.fences, ...P.chops, ...P.homes.filter((h) => h)].map((p) => p.box.id));      // (by building id: the same building built again is another object)
         this.hintT = 0;
         for (const f of P.fences) this.adopt(f);
     }
@@ -34,7 +34,7 @@ export class Burglary {
     // A fence: a marker at the back door.
     adopt(f) {
         const game = this.game;
-        this.skip.add(f.box);
+        this.skip.add(f.box.id);
         if (!game.activities || f.marker) return;
         const m = game.activities.addMarker('fence', f.x + f.out.x * 0.8, f.z + f.out.z * 0.8, 1.6, { name: f.name, foot: true });
         m.use = () => this.crimes.screen.open('fence', f);
@@ -48,7 +48,7 @@ export class Burglary {
 
     // Can this building be broken into now, and what is it?
     target(b) {
-        if (this.skip.has(b)) return null;
+        if (this.skip.has(b.id)) return null;
         const shop = !!(b.flags & 1), z = zoneOfBox(b);
         if (shop) return this.night() ? 'shop' : null;
         if (z === ZONE.RESIDENTIAL || z === ZONE.OLD) return 'house';
@@ -129,7 +129,7 @@ export class Burglary {
             tick: () => { if (pe && pe.playerAnim) pe.playerAnim.playUpperBody('push', 0.3); },
             done: () => {
                 const P = g.player.pos;
-                if (g.audio && g.audio.ok) { g.audio.burst(0.7, 180, 0.3, 'lowpass', 0.7); g.audio.burst(0.4, 1400, 0.12, 'bandpass', 1); }
+                if (g.audio && g.audio.ok) { g.audio.at(at.door.x, P.y + 1, at.door.z).burst(0.7, 180, 0.3, 'lowpass', 0.7, 0, 'impact'); g.audio.at(at.door.x, P.y + 1, at.door.z).burst(0.4, 1400, 0.12, 'bandpass', 1, 0, 'impact'); }
                 g.rig.addShake(0.3);
                 // it is heard: more people look round
                 C.witnesses(at.entry, P, { range: bar ? 24 : 40 });
@@ -145,6 +145,8 @@ export class Burglary {
         const g = this.game, C = this.crimes;
         at.box.burgled = C.now();
         this.inside = { ...at, quiet, found: 0, heat: 0, t: 0, busy: false, woke: false };
+        // a room's sound: a shop is bigger and harder than a home
+        if (g.audio && g.audio.setSpace) g.audio.setSpace({ kind: 'indoor', volume: at.kind === 'shop' ? 900 : 260, soft: at.kind === 'shop' ? 0.3 : 0.65 });
         this.count++;
         C.stats.burglaries = (C.stats.burglaries || 0) + 1;
         C.freeze = true;
@@ -214,6 +216,7 @@ export class Burglary {
         const g = this.game, C = this.crimes, s = this.inside;
         if (!s) return;
         this.inside = null;
+        if (this.game.audio && this.game.audio.setSpace) this.game.audio.setSpace(null);
         if (C.action) C.stopAction(false);
         C.freeze = false;
         g.player.setVisible(true);

@@ -529,3 +529,33 @@ input[type=range]:focus-visible { outline: none; }
 #ipanelbody .pick { position: relative; height: 1.4rem; background: rgba(255, 246, 238, 0.12); border-radius: var(--radius-s); margin: 0.6rem 0; }
 #ipanelbody .pick i { position: absolute; top: 0; bottom: 0; background: var(--gold); opacity: 0.85; border-radius: var(--radius-s); }
 #ipanelbody .pick b { position: absolute; top: -0.25rem; bottom: -0.25rem; width: 0.25rem; margin-left: -0.125rem; background: var(--ink); border-radius: 2px; }
+
+/* ---------------------------------------------------------------- missions (game/missions/) */
+#mission .mhead { display: flex; align-items: center; justify-content: center; gap: 0.6rem; }
+#mission .mobj { font-weight: 600; font-size: 0.95rem; margin-top: 0.15rem; }
+#mission .mnote { display: block; font-size: 0.82rem; color: var(--ink-dim); margin-top: 0.15rem; }
+#mission .mtime { font-variant-numeric: tabular-nums; color: var(--gold); }
+#mission .mtime.low { color: var(--bad); }
+.mtag { font-size: 0.7rem; letter-spacing: 0.1em; padding: 0.05rem 0.45rem; border-radius: 0.6rem; background: var(--glass); border: 1px solid var(--line); color: var(--gold); }
+.mhack { font-size: 1.5rem; letter-spacing: 0.3em; margin-top: 0.3rem; }
+.mhack span { color: var(--ink-dim); } .mhack span.ok { color: var(--good); } .mhack span.now { color: var(--gold); }
+.mbar { height: 0.3rem; background: var(--glass); border-radius: 0.2rem; overflow: hidden; margin-top: 0.3rem; }
+.mbar i { display: block; height: 100%; background: var(--grad-sun); }
+#app.cinema::before, #app.cinema::after { content: ''; position: absolute; left: 0; right: 0; height: 9vh; background: #05040f; z-index: 4; pointer-events: none; animation: fadein 0.4s both; }
+#app.cinema::before { top: 0; } #app.cinema::after { bottom: 0; }
+#mflash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 5; }
+#mflash.go { animation: mflash 0.45s ease-out; }
+@keyframes mflash { from { opacity: 0.85; } to { opacity: 0; } }
+.mcounty { margin: 1rem 0 0.4rem; font-size: 1rem; color: var(--gold); letter-spacing: 0.05em; }
+.list .item.mdone { opacity: 0.7; } .list .item.mlocked { opacity: 0.5; }
+.list .item.on { border-color: var(--gold); }
+.mtabs { margin: 0.6rem 0; }
+.hsec { margin: 0.8rem 0; } .hsec h3 { font-size: 1rem; margin: 0 0 0.4rem; color: var(--gold); }
+.hrow { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin: 0.25rem 0; }
+.hlabel { min-width: 11rem; font-weight: 700; font-size: 0.9rem; }
+.hcrew { margin: 0.4rem 0; }
+.skillbar { display: inline-block; width: 4rem; height: 0.35rem; background: var(--glass); border-radius: 0.2rem; overflow: hidden; vertical-align: middle; margin-left: 0.4rem; }
+.skillbar i { display: block; height: 100%; background: var(--grad-sea); }
+.hsum { margin-top: 0.8rem; }
+.mwhy { font-size: 1.1rem; font-weight: 700; }
+.mlines { margin: 0.6rem 0; padding-left: 1.2rem; font-size: 0.9rem; line-height: 1.5; }

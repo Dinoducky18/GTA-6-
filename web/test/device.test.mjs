@@ -175,7 +175,7 @@ export function runDeviceTests(log = () => {}) {
     eq(refineTier(3, 0), 3, 'zero is no measurement');
 
     // ---- what each tier chooses
-    const want = [['low', false], ['low', false], ['medium', true], ['high', true], ['high', true], ['ultra', true]];
+    const want = [['verylow', false], ['low', false], ['medium', true], ['high', true], ['high', true], ['ultra', true]];
     for (let t = 0; t < 6; t++) {
         const c = settingsForTier(t, laptop);
         eq(c.quality, want[t][0], `tier ${t} quality`);

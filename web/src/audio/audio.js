@@ -10,18 +10,30 @@
 //   vehicle.js   the player's vehicle: engine, turbo, jet, tyres and road, wind, horn
 //   ambience.js  rain, thunder, the city, the sea, sirens, traffic going by
 //   oneshots.js  crashes, knocks, doors, the indicator, menu and race sounds
-//   radio.js     the three stations
+//   radio.js     the three stations, the DJ, other cars' radios
+//   spatial.js   sounds with a place: a pool of voices with HRTF panning, distance, air,
+//                Doppler, buildings in the way, and a budget
+//   spaces.js    the reverb of the place (city canyon, suburb, country, underpass, rooms)
+//                and what gets through a car's windows or a building's walls
+//   life.js      footsteps, people's voices, birds, animals
 // Rules that keep it from sounding like a synthesizer: nothing is a bare oscillator
 // where the real thing is noise or impulses; every parameter is smoothed
 // (setTargetAtTime), never stepped; everything that lasts has slow random movement that
 // runs in the audio graph, not in the frame loop; the world's sounds share one reverb
-// whose amount follows the buildings around the listener.
+// whose character follows the place; whatever happens somewhere is heard from there.
+//
+// Buses: world sounds -> outside (muffled in a car or a building) -> sfx -> master, and
+// sfx -> send -> reverb; the player's vehicle -> veh (the cabin's colour) -> sfx; dry:
+// close sounds without reverb; music: the radio; ui: menus.
 
-import { makeNoise, makeImpulse } from './dsp.js';
+import { makeNoise } from './dsp.js';
 import { VehicleSound } from './vehicle.js';
 import { Ambience } from './ambience.js';
 import { OneShots } from './oneshots.js';
 import { Radio, STATIONS } from './radio.js';
+import { Spatial } from './spatial.js';
+import { Spaces } from './spaces.js';
+import { Life } from './life.js';
 
 // The compressor adds its own make-up gain (about 0.6 of the reduction it would apply at
 // full scale); this takes it out again so that the limiter only ever turns things down.
@@ -63,6 +75,7 @@ export class GameAudio {
         this.ctx = ctx;
         this.offline = !!offlineCtx;
         this.seed = this.offline ? 20241121 : ((Date.now() ^ 0x9e3779b9) >>> 0) || 1;
+        this.countNodes(ctx);
         this.master = ctx.createGain();
         this.master.gain.value = 0;
         // the end of the chain: a limiter, then a soft clip that cannot pass full scale
@@ -71,8 +84,12 @@ export class GameAudio {
         this.comp.attack.value = COMP.attack; this.comp.release.value = COMP.release;
         this.trim = ctx.createGain(); this.trim.gain.value = Math.pow(10, -MAKEUP_DB / 20);
         this.clip = ctx.createWaveShaper(); this.clip.curve = softClipCurve();
-        this.master.connect(this.comp).connect(this.trim).connect(this.clip).connect(ctx.destination);
-        this.sfx = ctx.createGain(); this.sfx.connect(this.master);          // the world: goes to the reverb too
+        // (first a DC blocker: an offset or a drift far below hearing only eats headroom)
+        this.dcBlock = ctx.createBiquadFilter(); this.dcBlock.type = 'highpass'; this.dcBlock.frequency.value = 12; this.dcBlock.Q.value = 0.5;
+        this.master.connect(this.dcBlock).connect(this.comp).connect(this.trim).connect(this.clip).connect(ctx.destination);
+        this.sfx = ctx.createGain(); this.sfx.connect(this.master);          // goes to the reverb too
+        this.outside = ctx.createGain();                                      // the world, muffled in a car or a building (spaces.js)
+        this.veh = ctx.createGain();                                          // the player's vehicle, coloured by its cabin (spaces.js)
         this.dry = ctx.createGain(); this.dry.connect(this.master);          // close sounds without reverb
         this.music = ctx.createGain(); this.music.connect(this.master);
         this.ui = ctx.createGain(); this.ui.gain.value = 0; this.ui.connect(this.comp);   // menus: heard while the world is muted
@@ -80,28 +97,76 @@ export class GameAudio {
         this.noiseBuf = this.buffer([makeNoise(ctx.sampleRate, 2, 'white', 11)]);
         this.brownBuf = this.buffer([makeNoise(ctx.sampleRate, 2.6, 'brown', 12)]);
         this.pinkBuf = this.buffer([makeNoise(ctx.sampleRate, 3.1, 'pink', 13)]);
-        // the reverb: one impulse response, more of it between tall buildings
-        this.send = ctx.createGain(); this.send.gain.value = 0.12;
+        // the reverb: its impulse response follows the place (spaces.js)
+        this.send = ctx.createGain(); this.send.gain.value = 0.08;
         this.verbOut = ctx.createGain(); this.verbOut.gain.value = 0.9;
         this.sfx.connect(this.send);
         this.verbOut.connect(this.master);
-        this.later(() => {
-            if (!ctx.createConvolver) return;
-            const conv = ctx.createConvolver();
-            conv.normalize = false;
-            conv.buffer = this.buffer(makeImpulse(ctx.sampleRate, 2.0, 5, { rt60: 1.7 }));
-            this.send.connect(conv).connect(this.verbOut);
-        });
+        this.spaces = new Spaces(this);
+        this.space = new Spatial(this, this.settings.quality);
         this.shots = new OneShots(this);
-        this.vehicle = new VehicleSound(this);
-        this.ambience = new Ambience(this);
+        this.withBus(this.veh, () => { this.vehicle = new VehicleSound(this); });
+        this.withBus(this.outside, () => { this.ambience = new Ambience(this); this.life = new Life(this); });
         this.radio = new Radio(this);
         // names from before the rebuild, kept for anything that reaches in
-        this.eng = this.vehicle; this.horn = this.vehicle.hornGain.gain; this.sirenG = this.ambience.siren.gain;
+        this.eng = this.vehicle; this.horn = this.vehicle.hornGain.gain; this.sirenG = this.ambience.sirens[0].gain;
         this.ok = true;
         this.setVolume(this.settings.volume, this.settings.music);
         this.ready = Promise.all([this.vehicle.engine.ready, this.runJobs(), this.calibrate()]);
     }
+
+    // Build something whose sounds go to another bus than sfx (the helpers noiseChannel,
+    // burst and tone send to this.sfx unless told otherwise).
+    withBus(bus, fn) {
+        const was = this.sfx;
+        this.sfx = bus;
+        try { return fn(); } finally { this.sfx = was; }
+    }
+
+    // Count the nodes made, and the short-lived sources playing (for the node budget:
+    // web/test/audio.mjs and the busy-drive measurement read audio.stats).
+    countNodes(ctx) {
+        const st = this.stats = { created: 0, byType: {}, started: 0, ended: 0, peakPlaying: 0 };
+        for (const name of ['createGain', 'createBiquadFilter', 'createOscillator', 'createBufferSource', 'createConvolver', 'createPanner', 'createStereoPanner',
+            'createWaveShaper', 'createDynamicsCompressor', 'createDelay', 'createConstantSource', 'createScriptProcessor']) {
+            const f = ctx[name];
+            if (typeof f !== 'function') continue;
+            ctx[name] = function (...a) { st.created++; st.byType[name] = (st.byType[name] || 0) + 1; return f.apply(this, a); };
+        }
+    }
+    // A short-lived source: when it ends, the end of its chain (tail) is disconnected, so
+    // that nothing it made stays in the graph; if it plays through a voice of the spatial
+    // pool, that voice knows how long it is busy.
+    track(src, tail, dest, end) {
+        const st = this.stats;
+        st.started++;
+        if (st.started - st.ended > st.peakPlaying) st.peakPlaying = st.started - st.ended;
+        const v = dest && dest.nhVoice;
+        if (v) this.space.hold(v, tail, end);
+        src.onended = () => {
+            st.ended++;
+            try { tail.disconnect(); } catch (e) { /* already */ }
+            if (v) this.space.drop(v, tail);
+        };
+    }
+    get playing() { return this.stats ? this.stats.started - this.stats.ended : 0; }
+
+    // ------------------------------------------------------------------ places
+    // A sound that happens at a place: audio.at(x, y, z) or audio.at(vector), then one of
+    // the handle's sounds (burst, tone, impact, knock, thud, glass, toot, explosion, sparks,
+    // shout, footstep). Use the handle at once (it is reused).
+    at(x, y, z) {
+        const h = this.here || (this.here = new Here(this));
+        if (typeof x === 'object' && x) { h.x = x.x; h.y = x.y || 0; h.z = x.z; } else { h.x = x; h.y = y || 0; h.z = z; }
+        return h;
+    }
+    // From the interiors: { kind: 'indoor', volume (cubic metres), soft (0..1) }, or null
+    // for outdoors again.
+    setSpace(space) { if (this.ok) this.spaces.set(space); }
+    // From the animals: a call at a place (dog, bird, gull, cat, cow, crow, owl).
+    animal(kind, x, y, z) { if (this.ok) this.life.animal(kind, x, y, z); }
+    // From people: a voice at a place (scream, shout, hey).
+    voice(kind, x, y, z) { if (this.ok) this.life.voice(kind, x, y, z); }
 
     // Measure the compressor's make-up gain with a quiet tone (browsers agree on the
     // formula, but measuring is surer than assuming) and set the trim to undo it.
@@ -203,6 +268,8 @@ export class GameAudio {
         this.ui.gain.setTargetAtTime(v * 0.6, t, 0.05);
     }
     setMuted(m) { this.muted = m; if (this.ok) this.setVolume(this.settings.volume, this.settings.music); }
+    // The quality tier sets the size of the voice pool and how many get HRTF panning.
+    setQuality(q) { if (this.ok) this.space.setTier(q); }
 
     // Move a parameter smoothly to a value (never a step: steps click).
     set(param, value, tc = 0.06) {
@@ -218,11 +285,17 @@ export class GameAudio {
         if (game.state !== 'playing') {
             this.vehicle.quiet();
             this.ambience.quiet();
+            this.life.quiet();
+            this.radio.quiet();
             return;
         }
         const v = game.mode === 'drive' ? game.vehicle : null;
+        this.listen(dt, game, v);
         this.vehicle.update(dt, game, v);
         this.ambience.update(dt, game, v);
+        this.life.update(dt, game, v);
+        this.spaces.update(dt, this.ambience.space, v);
+        this.space.update(dt);
         // radio in cars
         const inCar = this.radioAnywhere || (v && (v.type === 'car' || v.type === 'boat'));
         // (only where the radio is: on foot the same keys and the d-pad change the gun, and with
@@ -235,6 +308,21 @@ export class GameAudio {
         this.set(this.music.gain, inCar && this.station >= 0 ? this.settings.music * 0.55 : 0, 0.3);
         if (inCar && this.station >= 0) this.sequence(STATIONS[this.station]);
         else this.nextBeat = 0;
+        this.radio.update(dt, game, inCar ? this.station : -1, v);
+    }
+
+    // The listener is the camera; its velocity (for the Doppler shift) is the vehicle's
+    // when driving, else worked out from where the camera was.
+    listen(dt, game, v) {
+        const cam = game.camera, p = cam.position;
+        const lv = this.lv || (this.lv = { x: 0, y: 0, z: 0, px: p.x, py: p.y, pz: p.z });
+        if (v && v.vel) { lv.x = v.vel.x || 0; lv.y = v.vel.y || 0; lv.z = v.vel.z || 0; }
+        else if (dt > 0) {
+            const k = Math.min(1, dt * 6), jump = Math.hypot(p.x - lv.px, p.z - lv.pz) > 30;
+            lv.x += (jump ? -lv.x : (p.x - lv.px) / dt - lv.x) * k; lv.y += (jump ? -lv.y : (p.y - lv.py) / dt - lv.y) * k; lv.z += (jump ? -lv.z : (p.z - lv.pz) / dt - lv.z) * k;
+        }
+        lv.px = p.x; lv.py = p.y; lv.pz = p.z;
+        this.space.listen(cam, game.world, lv);
     }
 
     // ------------------------------------------------------------------ one-shots
@@ -246,8 +334,10 @@ export class GameAudio {
         const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
         const g = ctx.createGain();
         g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
-        s.connect(f).connect(g).connect(dest || this.sfx);
+        const out = dest || this.sfx;
+        s.connect(f).connect(g).connect(out);
         s.start(t, this.offline ? (t * 0.731) % 1.5 : Math.random() * 1.5); s.stop(t + decay + 0.05);
+        this.track(s, g, out, t + decay + 0.05);
     }
     // A note: an oscillator with a short attack and an exponential fall.
     tone(freq, gain, dur, type = 'sine', slide = 0, dest = null, at = 0) {
@@ -256,11 +346,17 @@ export class GameAudio {
         const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq, t);
         if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * slide), t + dur);
         const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        o.connect(g).connect(dest || this.sfx);
+        const out = dest || this.sfx;
+        o.connect(g).connect(out);
         o.start(t); o.stop(t + dur + 0.05);
+        this.track(o, g, out, t + dur + 0.05);
     }
     impact(strength, own) { if (this.ok) this.shots.impact(strength, own); }
     knock(mass) { if (this.ok) this.shots.knock(mass); }
+    // breaking glass (game/glass.js): kind 'tempered' | 'laminated' | 'plate', k 0..1, near 0..1
+    shatter(kind, k = 1, near = 1) { if (this.ok && near > 0) this.shots.shatter(this.now() + 0.001, kind, k, near, this.sfx); }
+    glassCrack(near = 1) { if (this.ok && near > 0) this.shots.glassCrack(this.now() + 0.001, near, this.sfx); }
+    glassTinkle(k = 0.3) { if (this.ok) this.shots.ping(this.now() + 0.001, 2500 + 5000 * this.rnd(), 0.04 * k, 0.04, this.sfx); }
     thud() { if (this.ok) this.shots.thud(); }
     toot(k, pan = 0) { if (this.ok) this.shots.toot(k, pan); }
     beep(kind) { if (this.ok) this.shots.beep(kind); }
@@ -273,6 +369,24 @@ export class GameAudio {
     // ------------------------------------------------------------------ the radio
     sequence(st) { this.radio.sequence(st); }
     playStep(st, step, t, spb) { this.radio.playStep(st, step, t, spb); }
+}
+
+// The handle audio.at() returns: the sounds of things that happen at a place, each
+// through a voice of the spatial pool (or not at all when it would not be heard).
+class Here {
+    constructor(A) { this.A = A; this.x = 0; this.y = 0; this.z = 0; }
+    out(kind, level) { const A = this.A; return A.ok ? A.space.shot(this.x, this.y, this.z, kind, level) : null; }
+    burst(gain, freq, decay, type, q, delay = 0, kind = 'small') { const d = this.out(kind, gain); if (d) this.A.burst(gain, freq, decay, type, q, d, delay ? this.A.now() + delay : 0); return this; }
+    tone(freq, gain, dur, type, slide, kind = 'small') { const d = this.out(kind, gain); if (d) this.A.tone(freq, gain, dur, type, slide, d); return this; }
+    impact(strength, own) { const d = this.out('impact', Math.min(1, strength / 18)); if (d) this.A.shots.impact(strength, own, d); return this; }
+    knock(mass) { const d = this.out('impact', 0.5); if (d) this.A.shots.knock(mass, d); return this; }
+    thud() { const d = this.out('impact', 0.4); if (d) this.A.shots.thud(d); return this; }
+    glass(k = 1) { const d = this.out('glass', k); if (d) this.A.shots.glass(this.A.now() + 0.001, k, d); return this; }
+    toot(k = 1) { const d = this.out('horn', k); if (d) this.A.shots.toot(k, 0, d); return this; }
+    explosion(k = 1) { const d = this.out('blast', 2 * k); if (d) this.A.shots.explosion(k, d); return this; }
+    sparks(k = 1) { const d = this.out('small', k); if (d) this.A.shots.sparks(k, d); return this; }
+    shout(kind = 'shout') { if (this.A.ok) this.A.life.voice(kind, this.x, this.y, this.z); return this; }
+    footstep(surface = 'asphalt', k = 1) { if (this.A.ok) this.A.life.step(this.x, this.y, this.z, surface, k); return this; }
 }
 
 // Straight up to 0.7, then bending over so that nothing leaves above 0.92 of full scale.

@@ -24,12 +24,17 @@ import { WORLD } from './plan.js';
 import { Stream, FULL_CHUNKS, SIL_CHUNKS } from './stream.js';
 import { FarRing } from './farring.js';
 import { FADE } from './pbr/inject.js';
+import { lampColour } from '../render/nightlights.js';
+import { makeNeonAtlas, neonMaterial, neonSigns } from '../render/neon.js';
 import { PBR, pbrTerrain, pbrGround, pbrFacade, pbrPlain, pbrCyl, pbrContainer, pbrGable, pbrTrunk, pbrLeaf, pbrSwapField, pbrDress, pbrUpdate, pbrChunk, pbrUnchunk } from './pbr/hooks.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler();
 const UP = new THREE.Vector3(0, 1, 0);
 const _geos = [];
 const TREE_TYPES = [TREE.BROAD, TREE.PINE, TREE.PALM, TREE.CYPRESS, TREE.CACTUS];
+const POOL_GLOW = [0.25, 0.85, 1.0];
+// the pools' water lit from below at night (a uniform: nothing is compiled)
+const F_POOL_GLOW = (m, night) => { m.emissiveIntensity = 0.6 + 3.4 * night; };        // the light of a lit swimming pool on what is round it
 const INDUSTRIAL = new Set([FAC.METAL_SHED, FAC.FACTORY, FAC.HANGAR, FAC.BARN, FAC.SILO, FAC.FARM_SHED]);
 // How far out a chunk is in full detail, and how far its silhouette stands (metres from
 // the camera to the chunk's middle); beyond that the far ring stands in (world/farring.js).
@@ -43,7 +48,8 @@ const slabSize = (q) => Math.round(Math.PI * (silRadius(q) + 380) ** 2 / (200 * 
 // refreshFields; a copy of 16 numbers per item in range).
 const REFRESH_ITEMS = 24000;
 const SIL_STEPS = ['boxes', 'tall', 'treesFar', 'ground', 'ground2', 'on'];
-const FULL_STEPS = ['colliders', 'small', 'trees', 'props', 'pbr', 'pbr2', 'pbr3', 'on'];
+// ('plain' on its own: the counties' denser lots have thousands of small boxes a chunk)
+const FULL_STEPS = ['colliders', 'plain', 'small', 'trees', 'props', 'pbr', 'pbr2', 'pbr3', 'on'];
 const SIL_KINDS = SIL_STEPS.map((s) => 'silhouette: ' + s), FULL_KINDS = FULL_STEPS.map((s) => 'full: ' + s);
 
 export class City {
@@ -147,7 +153,7 @@ export class City {
         }
         {
             const mat = pbrContainer(this) || containerMaterial();
-            F.containers = field('containers', makeInstanced(containerGeometry(), mat, 3000, true), { radiusFn: (qq) => Math.min(contentRadius(qq), qq.drawDistance) });
+            F.containers = field('containers', makeInstanced(containerGeometry(), mat, 6000, true), { radiusFn: (qq) => Math.min(contentRadius(qq), qq.drawDistance) });
         }
         {
             const mat = signMaterial(this.tex.signs);
@@ -157,6 +163,17 @@ export class City {
                 radiusFn: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance),
                 extra: [{ name: 'aUvRect', size: 4, fill: (b, a, o) => { const i = b.idx % (rows * cols); a[o] = (i % cols) / cols; a[o + 1] = 1 - (Math.floor(i / cols) + 1) / rows; a[o + 2] = 1 / cols; a[o + 3] = 1 / rows; } }],
             }, false);
+        }
+        {
+            // neon signs on the nightlife buildings and some shop fronts (render/neon.js)
+            this.tex.neon = makeNeonAtlas();
+            this.neonMat = neonMaterial(this.tex.neon);
+            F.neon = field('neon', makeInstanced(new THREE.PlaneGeometry(1, 1), this.neonMat, 1500, false, [{ name: 'aNeon', size: 4 }]), {
+                radiusFn: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance),
+                extra: [{ name: 'aNeon', size: 4, fill: (b, a, o) => { a[o] = b.cell; a[o + 1] = b.col; a[o + 2] = b.flick; a[o + 3] = b.seed; } }],
+            }, false);
+            F.neon.mesh.receiveShadow = false;
+            F.neon.mesh.renderOrder = 6;
         }
         {
             const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
@@ -250,9 +267,9 @@ export class City {
         const q = this.quality;
         const geoFn = small ? smallLampGeometry : () => propGeometry(type);
         const mesh = makeInstanced(geoFn(), this.propMat, q.propCap, type === PROP.UMBRELLA);
-        mesh.castShadow = (type === PROP.LAMP || type === PROP.BUSSTOP || type === PROP.BILLBOARD || type === PROP.LIFEGUARD);
+        mesh.castShadow = (type === PROP.LAMP || type === PROP.BUSSTOP || type === PROP.BILLBOARD || type === PROP.LIFEGUARD || type === PROP.TURBINE);
         mesh.receiveShadow = true;
-        f = new NearField(mesh, { radiusFn: (qq) => (type === PROP.BILLBOARD ? Math.min(600, qq.drawDistance) : type === PROP.LAMP ? Math.min(420, qq.drawDistance * 0.45) : qq.propRadius), quality: q });
+        f = new NearField(mesh, { radiusFn: (qq) => (type === PROP.BILLBOARD ? Math.min(600, qq.drawDistance) : type === PROP.TURBINE ? Math.min(fullRadius(qq) + 60, qq.drawDistance) : type === PROP.LAMP ? Math.min(420, qq.drawDistance * 0.45) : qq.propRadius), quality: q });
         f.geoFn = geoFn;
         f.swap = !small && pbrSwapField(this, type);       // the photographic model of a hydrant, a bin, a bench
         this.fields.push(f);
@@ -341,12 +358,14 @@ export class City {
         pgeo.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, 1, 1, 0, -1, -1, 0, -1, -1, 0, 1, 1, 0, 1], 3));
         const pcap = 3000;
         pgeo.setAttribute('aOff', new THREE.InstancedBufferAttribute(new Float32Array(pcap * 4), 4));
+        pgeo.setAttribute('aCol', new THREE.InstancedBufferAttribute(new Float32Array(pcap * 3), 3));
         pgeo.instanceCount = 0;
         this.poolGeo = pgeo; this.poolCap = pcap;
         const pmesh = new THREE.Mesh(pgeo, poolMat);
         pmesh.frustumCulled = false;
         pmesh.renderOrder = 4;
         scene.add(pmesh);
+        this.poolMesh = pmesh;
         this.lastGlow = new THREE.Vector3(1e9, 0, 0);
     }
 
@@ -355,7 +374,7 @@ export class City {
         this.glowDirty = false;
         this.lastGlow.copy(cam);
         const off = this.glowGeo.attributes.aOff.array, col = this.glowGeo.attributes.aCol.array;
-        const poff = this.poolGeo.attributes.aOff.array;
+        const poff = this.poolGeo.attributes.aOff.array, pcol = this.poolGeo.attributes.aCol.array;
         let n = 0, m = 0;
         const R2 = 650 * 650;
         for (const ch of this.sil.values()) {
@@ -365,14 +384,33 @@ export class City {
                 const l = L[i];
                 const dx = l.x - cam.x, dz = l.z - cam.z, d2 = dx * dx + dz * dz;
                 if (d2 > R2) continue;
-                if (n < this.glowCap) {
-                    const lamp = l.kind === 'lamp', beacon = l.kind === 'beacon';
-                    off[n * 4] = l.x; off[n * 4 + 1] = lamp ? l.y - 0.15 : l.y; off[n * 4 + 2] = l.z; off[n * 4 + 3] = lamp ? (l.small ? 1.6 : 2.6) : beacon ? 3.5 : 1.2;
-                    col[n * 4] = lamp ? 1.0 : beacon ? 1.0 : 0.7; col[n * 4 + 1] = lamp ? 0.82 : beacon ? 0.1 : 0.85; col[n * 4 + 2] = lamp ? 0.55 : beacon ? 0.05 : 1.0; col[n * 4 + 3] = beacon ? 1 : 0;
+                // kinds: lamp (street lamps: sodium or LED by district), beacon (red, blinking),
+                // runway (blue-white edge lights), flood (stadium and car-park masts), crane
+                // (red on the jibs), canopy (petrol stations), pool (a villa's pool at night)
+                const k = l.kind, lamp = k === 'lamp' || k === 'flood' || k === 'canopy';
+                if (k === 'neon') {
+                    // a sign's coloured spill on the pavement (render/neon.js): a decal, no sprite
+                    if (d2 < 62500 && m < this.poolCap) {
+                        poff[m * 4] = l.x; poff[m * 4 + 1] = (l.gy ?? 0) + 0.24; poff[m * 4 + 2] = l.z; poff[m * 4 + 3] = l.r || 4;
+                        pcol[m * 3] = l.col[0] * 1.3; pcol[m * 3 + 1] = l.col[1] * 1.3; pcol[m * 3 + 2] = l.col[2] * 1.3;
+                        m++;
+                    }
+                    continue;
+                }
+                if (n < this.glowCap && k !== 'pool') {
+                    const c = lamp ? lampColour(this.plan, l) : null;
+                    off[n * 4] = l.x; off[n * 4 + 1] = k === 'lamp' ? l.y - 0.15 : l.y; off[n * 4 + 2] = l.z;
+                    off[n * 4 + 3] = k === 'flood' ? 5 : k === 'canopy' ? 2.2 : k === 'lamp' ? (l.small ? 1.3 : 2.0) : k === 'beacon' || k === 'crane' ? 3.0 : 1.2;
+                    if (c) { col[n * 4] = c[0]; col[n * 4 + 1] = c[1]; col[n * 4 + 2] = c[2]; }
+                    else if (k === 'beacon' || k === 'crane') { col[n * 4] = 1.0; col[n * 4 + 1] = 0.1; col[n * 4 + 2] = 0.05; }
+                    else { col[n * 4] = 0.7; col[n * 4 + 1] = 0.85; col[n * 4 + 2] = 1.0; }
+                    col[n * 4 + 3] = k === 'beacon' || k === 'crane' ? 1 : 0;
                     n++;
                 }
-                if (l.kind === 'lamp' && d2 < 90000 && m < this.poolCap) {
-                    poff[m * 4] = l.x; poff[m * 4 + 1] = (l.gy ?? 0) + 0.22; poff[m * 4 + 2] = l.z; poff[m * 4 + 3] = l.small ? 5 : 9;
+                if ((lamp || k === 'pool') && d2 < 90000 && m < this.poolCap) {
+                    const c = k === 'pool' ? POOL_GLOW : lampColour(this.plan, l);
+                    poff[m * 4] = l.x; poff[m * 4 + 1] = (l.gy ?? 0) + 0.22; poff[m * 4 + 2] = l.z; poff[m * 4 + 3] = k === 'flood' ? 26 : k === 'pool' ? (l.r || 5) : k === 'canopy' ? 8 : l.small ? 5 : 9;
+                    pcol[m * 3] = c[0]; pcol[m * 3 + 1] = c[1]; pcol[m * 3 + 2] = c[2];
                     m++;
                 }
             }
@@ -382,6 +420,7 @@ export class City {
         this.glowGeo.attributes.aCol.needsUpdate = true;
         this.poolGeo.instanceCount = m;
         this.poolGeo.attributes.aOff.needsUpdate = true;
+        this.poolGeo.attributes.aCol.needsUpdate = true;
     }
 
     // ------------------------------------------------------------ chunks coming and going
@@ -433,11 +472,14 @@ export class City {
                 else if (c.t === 'obb') refs.push(this.colliders.addOBB(c.x, c.z, c.hx, c.hz, c.a, c.y0, c.y1, {}));
                 else refs.push(this.colliders.addCircle(c.x, c.z, c.r, c.y0, c.y1, { tree: !!c.tree }));
             }
-        } else if (step === 'small') {
+        } else if (step === 'plain') {
             F.plain.add(key, chunkData(C.plain, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(b.w, b.h, b.d)), (b, c) => c.setHex(b.color), cx, cz, rad));
+        } else if (step === 'small') {
             F.signs.add(key, chunkData(C.signs, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(b.w, b.h, 1)), null, cx, cz, rad));
             F.pools.add(key, chunkData(C.pools, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.identity(), _s.set(b.round ? b.w * 0.9 : b.w, 1, b.round ? b.d * 0.9 : b.d)), null, cx, cz, rad));
             F.tlights.add(key, chunkData(C.tlights, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.yaw), _s.set(1, 1, 1)), null, cx, cz, rad));
+            const neon = neonSigns(ch, this.plan);
+            if (neon.length) { F.neon.add(key, chunkData(neon, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(b.w, b.h, 1)), null, cx, cz, rad)); this.glowDirty = true; }
         } else if (step === 'trees') {
             for (const type of TREE_TYPES) { const data = ch.treeData[type]; if (data) for (const f of this.treeFields[type]) f.add(key, data); }
         } else if (step === 'props') {
@@ -477,7 +519,7 @@ export class City {
     detachFull(ch) {
         const key = ch.key, F = this.F;
         if (this.live.delete(key)) for (const l of this.listeners) l.remove(ch);
-        F.plain.remove(key); F.signs.remove(key); F.pools.remove(key); F.tlights.remove(key);
+        F.plain.remove(key); F.signs.remove(key); F.pools.remove(key); F.tlights.remove(key); F.neon.remove(key);
         for (const type of TREE_TYPES) for (const f of this.treeFields[type]) f.remove(key);
         for (const k of ch.propKeys || []) { const f = this.propFields.get(k); if (f.swap) f.swap.detach(key); else f.remove(key); }
         ch.propKeys = null;
@@ -557,11 +599,16 @@ export class City {
         this.fieldX = cx; this.fieldZ = cz;
         let budget = jumped ? 1e12 : REFRESH_ITEMS, k = 0;
         const start = (this.fieldAt || 0) % Math.max(1, n);
+        // (and a time budget: on a slow processor 24,000 items were 17 to 32 ms in one frame;
+        // after the first field the rest wait for the next frame once 2 ms are spent)
+        const t0 = performance.now();
+        let done = 0;
         for (; k < n; k++) {
             const f = fs[(start + k) % n];
             if (!f.wants(cx, cz)) continue;
-            if (budget <= 0) break;
+            if (budget <= 0 || (!jumped && done > 0 && performance.now() - t0 > 2)) break;
             budget -= f.refresh(cx, cz);
+            done++;
         }
         this.fieldAt = start + k;
     }
@@ -570,11 +617,14 @@ export class City {
         const P = this.perf;
         let pt = P ? P.now() : 0;
         this.time += dt;
-        // the land round the camera: a few milliseconds of building a frame, no more
-        this.stream.update(camPos.x, camPos.z, fullRadius(this.quality), silRadius(this.quality));
+        // the land round the camera: a few milliseconds of building a frame, no more (on the
+        // title screen round where the game will begin, game.js focus: built and drawn once at
+        // load, so pressing Play finds it there and nothing new goes to the graphics card)
+        const fp = this.focus || camPos;
+        this.stream.update(fp.x, fp.z, fullRadius(this.quality), silRadius(this.quality));
         if (P) pt = P.lap('streaming', pt);
         FADE.value[0] = silRadius(this.quality) - 60; FADE.value[1] = silRadius(this.quality) + 60;
-        this.refreshFields(camPos.x, camPos.z);
+        this.refreshFields(fp.x, fp.z);
         if (P) pt = P.lap('instances', pt);
         this.terrain.update(camPos, this.quality.drawDistance);
         if (P) pt = P.lap('terrain', pt);
@@ -591,6 +641,10 @@ export class City {
         this.glowMat.uniforms.uTime.value = this.time;
         this.poolMat.uniforms.uNight.value = night;
         this.glowMesh.visible = night > 0.02;
+        this.poolMesh.visible = night > 0.02;
+        this.neonMat.uniforms.uNight.value = night;
+        F_POOL_GLOW(this.F.pools.mesh.material, night);
+        this.neonMat.uniforms.uTime.value = this.time;
         this.refreshGlows(camPos);
         pbrUpdate(this, dt, camPos, weather);
         if (P) P.lap('city other', pt);
@@ -689,6 +743,11 @@ function signMaterial(atlas) {
     return mat;
 }
 
+// The glow round a light: a small bright core and a soft halo (the texture's falloff
+// raised to two powers), sized in metres close by and never under a fixed angle far away
+// (so distant lamps stay points of light), shrunk and faded right next to the camera (the
+// lamp's own head is there to see; a sprite filling the screen was the white blob that
+// blew out under the night exposure), and at most ~1.1 in brightness before the bloom.
 function glowMaterial(tex) {
     return new THREE.ShaderMaterial({
         uniforms: { uTex: { value: tex }, uNight: { value: 0 }, uTime: { value: 0 } },
@@ -698,13 +757,14 @@ function glowMaterial(tex) {
             uniform float uTime;
             void main() {
                 vec4 mv = modelViewMatrix * vec4(aOff.xyz, 1.0);
-                float s = aOff.w;
+                float d = -mv.z;
                 float blink = aCol.w > 0.5 ? step(0.5, fract(uTime * 0.7 + aOff.x * 0.01)) : 1.0;
+                float s = aOff.w * (0.45 + 0.55 * smoothstep(8.0, 70.0, d));
+                s = max(s, d * 0.0055);
                 mv.xy += position.xy * s;
                 vUv = position.xy * 0.5 + 0.5;
                 vCol = aCol.rgb;
-                float d = -mv.z;
-                vA = blink * smoothstep(700.0, 300.0, d);
+                vA = blink * smoothstep(900.0, 350.0, d) * smoothstep(2.5, 10.0, d);
                 gl_Position = projectionMatrix * mv;
             }`,
         fragmentShader: /* glsl */`
@@ -712,7 +772,8 @@ function glowMaterial(tex) {
             varying vec2 vUv; varying vec3 vCol; varying float vA;
             void main() {
                 float a = texture2D(uTex, vUv).a;
-                gl_FragColor = vec4(vCol * a * uNight * vA * 1.3, 1.0);
+                float core = a * a * a;
+                gl_FragColor = vec4(vCol * (core * 0.85 + a * 0.22) * uNight * vA, 1.0);
             }`,
         transparent: true,
         depthWrite: false,
@@ -725,21 +786,26 @@ function poolMaterial(tex) {
     return new THREE.ShaderMaterial({
         uniforms: { uTex: { value: tex }, uNight: { value: 0 } },
         vertexShader: /* glsl */`
-            attribute vec4 aOff;
-            varying vec2 vUv; varying float vFade;
+            attribute vec4 aOff; attribute vec3 aCol;
+            varying vec2 vUv; varying float vFade; varying vec3 vCol;
             void main() {
                 vec3 p = aOff.xyz + vec3(position.x, 0.0, position.z) * aOff.w;
                 vUv = position.xz * 0.5 + 0.5;
+                vCol = aCol;
                 vec4 mv = modelViewMatrix * vec4(p, 1.0);
                 vFade = smoothstep(320.0, 150.0, -mv.z);
                 gl_Position = projectionMatrix * mv;
             }`,
         fragmentShader: /* glsl */`
             uniform sampler2D uTex; uniform float uNight;
-            varying vec2 vUv; varying float vFade;
+            varying vec2 vUv; varying float vFade; varying vec3 vCol;
             void main() {
-                float a = texture2D(uTex, vUv).a;
-                gl_FragColor = vec4(vec3(1.0, 0.78, 0.5) * a * uNight * vFade * 0.55, 1.0);
+                // a pool of light: bright under the lamp, a long soft edge (not the glow
+                // sprite's tight core, which was lost under the night's ambient light)
+                vec2 q = vUv * 2.0 - 1.0;
+                float r2 = dot(q, q);
+                float a = max(0.0, 1.0 - r2); a *= a * a * (0.55 + 0.45 * texture2D(uTex, vUv).a);
+                gl_FragColor = vec4(vCol * a * uNight * vFade * 0.75, 1.0);
             }`,
         transparent: true,
         depthWrite: false,

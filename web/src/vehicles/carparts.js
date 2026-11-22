@@ -370,13 +370,26 @@ export function crackPane(car, name, level) {
             for (let v = r.at; v < r.at + r.n; v++) uv[v * 2] += 0.5;
             g.attributes.uv.needsUpdate = true;
         }
-        if (level === 2) {
+        // the windscreen is laminated (game/glass.js): at level 2 it sags into the car, held by its
+        // plastic layer, and only level 3 tears it out; every other pane breaks out at level 2
+        const laminated = name === 'ws';
+        if (level === 2 && laminated && was < 2) {
+            const p = g.attributes.position.array, c = pane.c, s = pane.size || [1, 0.5, 0.5];
+            const hx = Math.max(0.2, s[0] / 2), hy = Math.max(0.1, s[1] / 2);
+            for (let v = r.at; v < r.at + r.n; v++) {
+                const o = v * 3, u = (p[o] - c[0]) / hx, w = (p[o + 1] - c[1]) / hy;
+                const k = Math.max(0, 1 - u * u) * Math.max(0, 1 - w * w);         // most in the middle, none at the frame
+                p[o + 1] -= 0.05 * k; p[o + 2] -= 0.07 * k;
+            }
+            g.attributes.position.needsUpdate = true;
+        }
+        if (level >= 2 && (!laminated || level >= 3)) {
             const p = g.attributes.position.array;
             for (let v = r.at; v < r.at + r.n; v++) { p[v * 3] = p[r.at * 3]; p[v * 3 + 1] = p[r.at * 3 + 1]; p[v * 3 + 2] = p[r.at * 3 + 2]; }
             g.attributes.position.needsUpdate = true;
         }
     }
-    if (level === 2 && car.fx && car.fx.onGlass) car.fx.onGlass(car, pane.c, pane);
+    if (level >= 2 && car.fx && car.fx.onGlass) car.fx.onGlass(car, pane.c, pane);
 }
 
 // Take a part off the car. Returns the part ({ name, pivot (an Object3D holding the

@@ -10,10 +10,15 @@
 // tangent-space normal, roughness and occlusion (derived from the colour on devices
 // that load no such maps).
 
+import { adoptPbr, pbrKey } from '../../render/pbr.glsl.js';
+
 export const SURF_GLSL = /* glsl */`
     uniform highp sampler2DArray uSCol; uniform highp sampler2DArray uSHero;
     #ifdef PBR_NOR
         uniform highp sampler2DArray uSNor; uniform highp sampler2DArray uSAr;
+    #endif
+    #ifndef SURF_CH
+        #define SURF_CH rg
     #endif
     uniform vec4 uSI[NSETS];
     uniform sampler2D uPN;
@@ -29,9 +34,10 @@ export const SURF_GLSL = /* glsl */`
         s.c = surfCol(layer, uv, dx, dy);
         #ifdef PBR_NOR
             vec3 at = vec3(uv, float(layer));
-            vec2 xy = textureGrad(uSNor, at, dx, dy).rg * 2.0 - 1.0;
+            // (SURF_CH: the two channels' places; 'ra' when the arrays are KTX2 without BC5)
+            vec2 xy = textureGrad(uSNor, at, dx, dy).SURF_CH * 2.0 - 1.0;
             s.n = vec3(xy, sqrt(max(0.05, 1.0 - dot(xy, xy))));
-            vec2 ar = textureGrad(uSAr, at, dx, dy).rg;
+            vec2 ar = textureGrad(uSAr, at, dx, dy).SURF_CH;
             s.ao = ar.r; s.r = ar.g;
         #else
             // no maps on weak devices: crevices are darker than the set's average, and rougher
@@ -62,11 +68,14 @@ export const FADE = { value: [1e6, 1e6 + 1] };
 export function surfUniforms(P) {
     return { uSCol: { value: P.surf.col }, uSHero: { value: P.surf.hero }, uSNor: { value: P.surf.nor }, uSAr: { value: P.surf.ar }, uSI: { value: P.surf.info }, uPN: { value: P.noise } };
 }
-export function surfDefines(P) { return { NSETS: P.surf.info.length, NHERO: P.surf.heroCount, PBR_NOR: !!P.surf.nor }; }
+export function surfDefines(P) { return { NSETS: P.surf.info.length, NHERO: P.surf.heroCount, PBR_NOR: !!P.surf.nor, SURF_CH: P.surf.channels || 'rg' }; }
 
-// opts: { key, uniforms, defines, vertDecl, vertCode, fragDecl, fragCode, patch }
+// opts: { key, uniforms, defines, vertDecl, vertCode, fragDecl, fragCode, patch, lighting }
+// lighting: options of the game's shared lighting chunk (render/pbr.glsl.js: { coat, flake,
+// wet, planar }); given, the material is lit by that chunk instead of three.js's own model
+// and its fragCode may set nhCoat, nhCoatRough, nhPlanar and call nhWetSurface().
 export function pbrInject(mat, opts) {
-    const key = `nh-pbr-${opts.key || serial++}-${JSON.stringify(opts.defines || {})}`;
+    const key = `nh-pbr-${opts.key || serial++}-${JSON.stringify(opts.defines || {})}${opts.lighting ? pbrKey(opts.lighting) : ''}`;
     mat.userData.pbr = opts.uniforms || {};
     const defs = Object.entries(opts.defines || {}).filter(([, v]) => v !== false && v !== undefined).map(([k, v]) => `#define ${k} ${v === true ? '' : v}`).join('\n');
     mat.customProgramCacheKey = () => key;
@@ -107,6 +116,13 @@ export function pbrInject(mat, opts) {
             .replace('#include <normal_fragment_maps>', 'normal = normalize(mat3(viewMatrix) * pbrN);')
             .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += pbrEmis;')
             .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= pbrAO; reflectedLight.indirectSpecular *= mix(1.0, pbrAO, 0.6);');
+        if (opts.lighting) {
+            // the material's own occlusion goes to the chunk, which knows what it may dim
+            sh.fragmentShader = sh.fragmentShader
+                .replace('reflectedLight.indirectDiffuse *= pbrAO; reflectedLight.indirectSpecular *= mix(1.0, pbrAO, 0.6);', '')
+                .replace('#include <lights_physical_fragment>', 'nhOcclusion = pbrAO;\n#include <lights_physical_fragment>');
+            adoptPbr(sh, opts.lighting);
+        }
         if (opts.patch) opts.patch(sh);
     };
     return mat;

@@ -3,6 +3,24 @@
 // at junctions, indicate before turning, and honk when kept waiting. They are drawn
 // instanced, one draw call per model. A car that is hit, or taken, becomes a full
 // physics car.
+//
+// Who is in front of whom and who may enter a junction is decided in a Web Worker over a
+// spatial hash of all the cars (ai/worker/brain.js, client.js); here the cars move, and
+// meet what is not traffic (physics cars, the player, people). The rules that keep the
+// traffic flowing:
+//   - junctions: one at a time on a conflict, first come first served, never into a
+//     junction whose exit has no room (nobody stops in the box); a car locked in a
+//     junction for four seconds passes through the others in it (gridlock cleared);
+//   - lanes: a car keeps its lane and its gap; on a road of two lanes a way it changes
+//     lane round a car that has stopped; on a road of one it overtakes a stopped car only
+//     when the opposite lane is clear 50 m ahead;
+//   - stuck: a car stopped by something that does not move (not a red light, not a queue
+//     at a junction) for twelve seconds backs up briefly if the way behind is clear, then
+//     turns round and takes another way; one stuck for twenty-five seconds out of sight
+//     is taken away (another comes);
+//   - a car that was bumped (a physics car now) and has come to rest rejoins the traffic
+//     when it stands in a lane, and is taken away out of sight when it does not.
+// Nothing is allocated per car per frame (the arrays and objects of the old code went).
 
 import * as THREE from 'three';
 import { SPECS } from '../vehicles/carmodels.js';
@@ -11,6 +29,7 @@ import { prebuild } from '../vehicles/carprebuild.js';
 import { VARIANTS, SERVICE } from '../vehicles/carprofiles.js';
 import { ROAD_BY_ID, D, DISTRICTS } from '../world/plan.js';
 import { clamp, wrapAngle } from '../core/rng.js';
+import { BrainClient } from './worker/client.js';
 
 export const TRAFFIC_KINDS = ['saloon', 'hatch', 'suv', 'pickup', 'van', 'muscle', 'super', 'taxi', 'police'];
 const PAINTS = [0xc8ccd2, 0x1d1f24, 0xf2f2f0, 0x7a0e12, 0x16335f, 0x9aa3ad, 0x2c4a2f, 0xb8860b, 0x5a1d6b, 0xd65a1a, 0x0f6f8f, 0x3a3a40, 0xe8d9b0, 0x8b1a1a, 0x00abeb, 0xffc837];
@@ -31,16 +50,27 @@ const KIND_MIX = {
     golf: ['suv', 'saloon', 'super', 'muscle'], town: ['pickup', 'pickup', 'saloon', 'suv', 'van', 'hatch', 'tractor'],
     farm: ['pickup', 'pickup', 'pickup', 'tractor', 'tractor', 'suv', 'saloon', 'van'], forest: ['pickup', 'pickup', 'suv', 'tractor'],
     woods: ['pickup', 'pickup', 'suv', 'van', 'tractor'], quarry: ['pickup', 'van', 'suv'],
+    // the coastal city round the old island (world/districts/)
+    deco: ['super', 'muscle', 'taxi', 'taxi', 'saloon', 'hatch', 'suv'], towers: ['saloon', 'saloon', 'taxi', 'taxi', 'suv', 'super', 'van'],
+    marina: ['suv', 'super', 'super', 'muscle', 'saloon'], port: ['van', 'van', 'pickup', 'pickup', 'saloon', 'suv'],
+    airport: ['taxi', 'taxi', 'saloon', 'suv', 'van', 'hatch'], civic: ['saloon', 'hatch', 'taxi', 'suv', 'van'],
 };
 
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
-const _y = new THREE.Vector3(0, 1, 0), _x = new THREE.Vector3(1, 0, 0);
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
+const _y = new THREE.Vector3(0, 1, 0), _camFwd = new THREE.Vector3();
 const tmpPt = { x: 0, y: 0, z: 0, yaw: 0 };
+const NO_NODE = { id: -1 };        // (the 'junction' of a turn made in the middle of a street)
+// what probe() found (one object, filled again each call)
+const OB = { gap: 60, v: 0, what: null, still: false };
 
 const TRAFFIC_MAX = { low: 26, medium: 40, high: 60, ultra: 80 };
 // full-detail cars: within this many metres, the mid level up to this far, at most this many full ones
 // near, mid and far end at these distances (beyond: a box); the last number is how many cars may be near at once
-export const NEAR = { low: [14, 60, 2, 110], medium: [20, 90, 4, 170], high: [26, 120, 6, 230], ultra: [32, 150, 10, 300] };
+export const NEAR = { verylow: [0, 12, 0, 40], low: [14, 60, 2, 110], medium: [20, 90, 4, 170], high: [26, 120, 6, 230], ultra: [32, 150, 10, 300] };
+
+// seconds stopped by something that does not move: before backing up and turning round;
+// before being taken away when nobody is looking
+const STUCK_TURN = 12, STUCK_GONE = 25;
 
 export class Traffic {
     constructor(game) {
@@ -72,11 +102,15 @@ export class Traffic {
         this.pools.renderOrder = 4;
         scene.add(this.pools);
         this.spawnTimer = 0;
-        this.grid = new Map();
         this.rnd = Math.random;
         this.density = game.settings.traffic;
         this.nextId = 1;
         this.honks = [];
+        this.tick = 0;
+        this.rejoinT = 0;
+        // the decisions: in a worker (ai/worker/client.js)
+        this.brain = new BrainClient(this.world.plan, ROAD_BY_ID, this.net);
+        this.counts = { despawned: 0, turnedRound: 0, backedUp: 0, overtakes: 0, laneChanges: 0, rejoined: 0, removedBumped: 0 };
     }
 
     setQuality(name) { this.max = TRAFFIC_MAX[name] || 50; }
@@ -90,6 +124,23 @@ export class Traffic {
         return Math.round(this.max * this.game.settings.traffic * rush * this.busy * (this.weatherK ?? 1));      // (less of it in bad weather)
     }
 
+    // A new agent of `kind` on edge e, direction dir, lane, at s metres along the edge.
+    makeAgent(kind, color, e, dir, lane, s, v) {
+        const cls = ROAD_BY_ID[e.cls];
+        const slow = kind === 'tractor' ? 0.42 : 1;       // a tractor holds everybody up
+        this.net.pointOn(e, dir, lane, s, tmpPt);
+        const ag = {
+            id: this.nextId++, kind, color, len: SPECS[kind].L,
+            edge: e, dir, lane, s, s1: this.net.spanEnd(e, dir), v: v ?? Math.min(cls.limit * 0.7, 9) * slow, vmax: cls.limit * (0.85 + this.rnd() * 0.3) * slow,
+            state: 'lane', turn: null, next: null, x: tmpPt.x, y: tmpPt.y, z: tmpPt.z, yaw: tmpPt.yaw, spin: 0, brake: 0, wait: 0, indicator: 0,
+            accel: 1.6 + this.rnd() * 1.2, gapT: 1.1 + this.rnd() * 0.6, steer: 0,
+            stopped: 0, stuck: 0, held: false, latShift: 0, yawErr: 0, pass: 0, passOff: 0, passFor: 0, rev: 0, reversing: false, triedTurn: false,
+            leader: null, mayEnter: undefined, ghost: false, oppClear: false, tick: this.tick, wantOpt: null,
+        };
+        ag.next = this.chooseNext(ag);
+        return ag;
+    }
+
     spawnAround(px, pz, camFwd, minR, maxR) {
         for (let tries = 0; tries < 8; tries++) {
             const a = this.rnd() * Math.PI * 2, r = minR + this.rnd() * (maxR - minR);
@@ -101,7 +152,7 @@ export class Traffic {
             const dir = this.rnd() < 0.5 ? 1 : -1;
             const cls = ROAD_BY_ID[e.cls];
             const lane = cls.lanes > 1 && this.rnd() < 0.5 ? 1 : 0;
-            const [s0, s1] = this.net.span(e, dir);
+            const s0 = this.net.spanStart(e, dir), s1 = this.net.spanEnd(e, dir);
             if (s1 - s0 < 8) continue;
             const s = s0 + 3 + this.rnd() * Math.max(0, s1 - s0 - 10);
             this.net.pointOn(e, dir, lane, s, tmpPt);
@@ -113,14 +164,7 @@ export class Traffic {
             { const v = VARIANTS[kind]; if (v) kind = v[Math.floor(this.rnd() * v.length)]; }
             if (this.rnd() < 0.06 && cls.lanes > 1) kind = SERVICE[Math.floor(this.rnd() * SERVICE.length)];
             if (this.rnd() < 0.05) kind = 'police';
-            const slow = kind === 'tractor' ? 0.42 : 1;       // a tractor holds everybody up
-            const ag = {
-                id: this.nextId++, kind, color: liveryOf(kind) ?? PAINTS[Math.floor(this.rnd() * PAINTS.length)], len: SPECS[kind].L,
-                edge: e, dir, lane, s, v: Math.min(cls.limit * 0.7, 9) * slow, vmax: cls.limit * (0.85 + this.rnd() * 0.3) * slow,
-                state: 'lane', turn: null, next: null, x: tmpPt.x, y: tmpPt.y, z: tmpPt.z, yaw: tmpPt.yaw, spin: 0, brake: 0, wait: 0, indicator: 0,
-                accel: 1.6 + this.rnd() * 1.2, gapT: 1.1 + this.rnd() * 0.6, steer: 0,
-            };
-            ag.next = this.chooseNext(ag);
+            const ag = this.makeAgent(kind, liveryOf(kind) ?? PAINTS[Math.floor(this.rnd() * PAINTS.length)], e, dir, lane, s);
             this.agents.push(ag);
             // its bodies are grown now, off the main thread, long before it comes near
             prebuild.want(kind, 2); prebuild.want(kind, 1);
@@ -129,14 +173,17 @@ export class Traffic {
         return null;
     }
 
-    blockedAt(x, z, r) {
-        for (const a of this.agents) if ((a.x - x) ** 2 + (a.z - z) ** 2 < r * r) return true;
-        for (const v of this.game.vehicles) { const p = v.group.position; if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) return true; }
+    // anything (traffic or a physics car) within r of (x, z)? (but, butCar: an agent, a car not to count)
+    blockedAt(x, z, r, but = null, butCar = null) {
+        for (const a of this.agents) if (a !== but && (a.x - x) ** 2 + (a.z - z) ** 2 < r * r) return true;
+        for (const v of this.game.vehicles) { if (v === butCar) continue; const p = v.group.position; if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) return true; }
         return false;
     }
 
-    chooseNext(ag) {
-        const n = this.net.nextEdge(ag.edge, ag.dir, this.rnd());
+    // Where to go at the end of the edge. avoid: an edge not to take (the way that was blocked).
+    chooseNext(ag, avoid = -1) {
+        let n = this.net.nextEdge(ag.edge, ag.dir, this.rnd());
+        if (avoid >= 0 && n.edge.id === avoid) n = this.net.nextEdge(ag.edge, ag.dir, (this.rnd() + 0.5) % 1);
         const cls = ROAD_BY_ID[n.edge.cls];
         const E = this.net.nodes[ag.dir > 0 ? ag.edge.b : ag.edge.a];
         const arrive = this.net.armOf(E, ag.edge.id), leave = this.net.armOf(E, n.edge.id);
@@ -148,13 +195,15 @@ export class Traffic {
         }
         let lane = 0;
         if (cls.lanes > 1) lane = turn === -1 ? 1 : turn === 1 ? 0 : Math.min(ag.lane, 1);
-        return { edge: n.edge, dir: n.dir, lane, turn, node: E };
+        return { edge: n.edge, dir: n.dir, lane, turn, node: E, arm: arrive };
     }
 
     // ------------------------------------------------------------------ update
     update(dt, game) {
         const P = game.playerPos();
         const camFwd = game.camera.getWorldDirection(_camFwd);
+        const cam = game.camera.position;
+        this.tick++;
         // keep the count round the player
         this.spawnTimer -= dt;
         const want = this.target();
@@ -165,64 +214,123 @@ export class Traffic {
         }
         for (let i = this.agents.length - 1; i >= 0; i--) {
             const a = this.agents[i];
-            if ((a.x - P.x) ** 2 + (a.z - P.z) ** 2 > 400 * 400 || this.agents.length > want + 6) {
-                if ((a.x - P.x) ** 2 + (a.z - P.z) ** 2 > 200 * 200) this.agents.splice(i, 1);
-            }
+            const d2 = (a.x - P.x) ** 2 + (a.z - P.z) ** 2;
+            let gone = (d2 > 400 * 400 || this.agents.length > want + 6) && d2 > 200 * 200;
+            // hopelessly stuck, and nobody is looking: taken away (another will come)
+            if (!gone && a.stuck > STUCK_GONE && !this.inSight(a.x, a.z, cam, camFwd)) { gone = true; this.counts.despawned++; }
+            if (gone) { a.tick = -1; this.agents.splice(i, 1); }
+            else a.tick = this.tick;
         }
-        this.buildGrid();
+        // bumped cars at rest: back into the traffic, or away
+        this.rejoinT -= dt;
+        if (this.rejoinT <= 0) { this.rejoinT = 0.5; this.rejoin(game, cam, camFwd); }
         const steps = Math.ceil(dt / 0.05);
         const h = dt / steps;
-        for (let k = 0; k < steps; k++) for (const a of this.agents) this.drive(a, h, game);
+        for (let k = 0; k < steps; k++) for (let i = 0; i < this.agents.length; i++) this.drive(this.agents[i], h, game);
+        // the decisions for the next frame (in the worker)
+        this.brain.submit(this.agents, dt);
         this.draw(game);
     }
 
-    buildGrid() {
-        this.grid.clear();
-        const put = (x, z, o) => { const key = (Math.floor(x / 24) * 4096 + Math.floor(z / 24)) | 0; let l = this.grid.get(key); if (!l) { l = []; this.grid.set(key, l); } l.push(o); };
-        for (const a of this.agents) put(a.x, a.z, a);
-        this.gridKey = (x, z) => (Math.floor(x / 24) * 4096 + Math.floor(z / 24)) | 0;
+    inSight(x, z, cam, fwd) {
+        const dx = x - cam.x, dz = z - cam.z, d2 = dx * dx + dz * dz;
+        if (d2 > 90 * 90) return false;
+        if (d2 < 15 * 15) return true;
+        return dx * fwd.x + dz * fwd.z > -0.2 * Math.sqrt(d2);
     }
 
-    // Nearest obstacle ahead of agent a: distance to its bumper, and its speed.
+    // Nearest obstacle ahead of agent a: distance to its bumper, and its speed (in OB).
+    // The car in front among the traffic was found by the worker (a.leader); the gap to it
+    // is worked out here, from this frame's positions. Physics cars, the player and the
+    // people are looked at here.
     probe(a, game) {
         const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw);
-        let best = 60, bestV = 0, what = null;
+        OB.gap = 60; OB.v = 0; OB.what = null; OB.still = false;
         const range = 8 + a.v * 2.2;
-        const test = (x, z, vx, vz, len, kind, obj) => {
-            const dx = x - a.x, dz = z - a.z;
+        const wideCar = 1.7 + (a.state === 'turn' ? 0.6 : 0);
+        const L = a.leader;
+        // (turning round, the car it turns away from is not in the way)
+        const ignore = a.state === 'turn' ? a.turn.ignore : null;
+        if (L && L.tick === this.tick && L !== ignore && !(a.ghost && L.state === 'turn')) {
+            const dx = L.x - a.x, dz = L.z - a.z;
             const ahead = dx * fx + dz * fz;
-            if (ahead < 0.5 || ahead > range + len) return;
-            const lat = Math.abs(-dx * fz + dz * fx);
-            const wide = kind === 'ped' ? 1.4 : 1.7 + (a.state === 'turn' ? 0.6 : 0);
-            if (lat > wide) return;
-            const gap = ahead - (kind === 'ped' ? 0.2 + a.len / 2 : (a.len / 2 + len / 2));
-            if (gap < best) { best = gap; bestV = vx * fx + vz * fz; what = obj || kind; }
-        };
-        const gx = Math.floor(a.x / 24), gz = Math.floor(a.z / 24);
-        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-            const l = this.grid.get(((gx + i) * 4096 + (gz + j)) | 0);
-            if (!l) continue;
-            for (const b of l) {
-                if (b === a) continue;
-                // ignore cars going the other way unless they are right in front
-                const hd = Math.cos(b.yaw - a.yaw);
-                if (hd < -0.3 && ((b.x - a.x) ** 2 + (b.z - a.z) ** 2) > 49) continue;
-                test(b.x, b.z, Math.sin(b.yaw) * b.v, Math.cos(b.yaw) * b.v, b.len, 'car', b);
+            if (ahead > 0.5 && ahead < range + L.len + 4 && Math.abs(-dx * fz + dz * fx) < wideCar + 0.4) {
+                const gap = ahead - (a.len / 2 + L.len / 2);
+                if (gap < OB.gap) { OB.gap = gap; OB.v = L.v * Math.cos(L.yaw - a.yaw); OB.what = L; OB.still = L.v < 0.5 && L.stuck > 3; }
             }
         }
-        for (const v of game.vehicles) {
-            const p = v.group.position;
-            if ((p.x - a.x) ** 2 + (p.z - a.z) ** 2 > 3600) continue;
-            test(p.x, p.z, v.vel.x, v.vel.z, (v.hl || 2.2) * 2, 'car', v);
+        const vs = game.vehicles;
+        for (let k = 0; k < vs.length; k++) {
+            const v = vs[k], p = v.group.position;
+            if (v === ignore) continue;
+            const dx = p.x - a.x, dz = p.z - a.z;
+            if (dx * dx + dz * dz > 3600) continue;
+            // (a physics car may stand across the lane: its box as seen along this car's way)
+            const hl = v.hl || 2.2, hw = v.hw || 0.95, ry = (v.yaw || 0) - a.yaw;
+            const cs = Math.abs(Math.cos(ry)), sn = Math.abs(Math.sin(ry));
+            const halfAlong = hl * cs + hw * sn, halfAcross = hl * sn + hw * cs;
+            const ahead = dx * fx + dz * fz;
+            if (ahead < 0.5 || ahead > range + halfAlong * 2) continue;
+            if (Math.abs(-dx * fz + dz * fx) > Math.max(wideCar, 0.95 + halfAcross + 0.25)) continue;
+            const gap = ahead - (a.len / 2 + halfAlong);
+            if (gap < OB.gap) { OB.gap = gap; OB.v = v.vel.x * fx + v.vel.z * fz; OB.what = v; OB.still = v.speed < 0.5 && v !== game.vehicle; }
         }
-        if (game.mode === 'foot') test(game.player.pos.x, game.player.pos.z, 0, 0, 0.5, 'ped', 'player');
-        if (game.peds) game.peds.forNear(a.x, a.z, 20, (p) => test(p.x, p.z, 0, 0, 0.5, 'ped', p));
-        return { gap: best, v: bestV, what };
+        if (game.mode === 'foot') this.probePed(a, fx, fz, range, game.player.pos.x, game.player.pos.z, 'player');
+        const peds = game.peds;
+        if (peds) {
+            const list = peds.list;
+            for (let k = 0; k < list.length; k++) {
+                const p = list[k];
+                if (p.mode === 'down' || p.mode === 'dead') continue;
+                const dx = p.x - a.x, dz = p.z - a.z;
+                if (dx * dx + dz * dz > 400) continue;
+                this.probePed(a, fx, fz, range, p.x, p.z, p);
+            }
+        }
+        return OB;
+    }
+    probePed(a, fx, fz, range, x, z, obj) {
+        const dx = x - a.x, dz = z - a.z;
+        const ahead = dx * fx + dz * fz;
+        if (ahead < 0.5 || ahead > range + 0.5) return;
+        if (Math.abs(-dx * fz + dz * fx) > 1.4) return;
+        const gap = ahead - (0.2 + a.len / 2);
+        if (gap < OB.gap) { OB.gap = gap; OB.v = 0; OB.what = obj; OB.still = false; }
+    }
+
+    // the agent's place from its edge, lane and s, with its sideways shifts (a lane change, overtaking)
+    place(a, dt) {
+        this.net.pointOn(a.edge, a.dir, a.lane, a.s, tmpPt);
+        a.x = tmpPt.x; a.z = tmpPt.z; a.y = tmpPt.y; a.yaw = tmpPt.yaw;
+        // overtaking: across into the opposite lane and back (a shift to the left)
+        const passTo = a.pass ? this.net.laneOff(a.edge, a.lane) * 2 : 0;
+        if (a.passOff !== passTo) {
+            const step = 1.4 * dt, was = a.passOff;
+            a.passOff = Math.abs(passTo - was) <= step ? passTo : was + Math.sign(passTo - was) * step;
+            a.passYaw = clamp((a.passOff - was) / Math.max(0.05, Math.max(0, a.v) * dt), -0.35, 0.35);
+        } else a.passYaw = 0;
+        // (right of the travel direction: (-cos yaw, sin yaw))
+        const rx = -Math.cos(a.yaw), rz = Math.sin(a.yaw);
+        if (a.passOff) { a.x -= rx * a.passOff; a.z -= rz * a.passOff; a.yaw += a.passYaw; }
+        if (a.yawErr) {
+            // (a car that rejoined the traffic standing askew straightens up as it goes)
+            a.yaw += a.yawErr;
+            const st = dt * (0.4 + Math.max(0, a.v) * 0.25);
+            a.yawErr = Math.abs(a.yawErr) <= st ? 0 : a.yawErr - Math.sign(a.yawErr) * st;
+        }
+        if (a.latShift) {
+            a.x += rx * a.latShift; a.z += rz * a.latShift;
+            a.yaw += Math.sign(a.latShift) * Math.min(0.25, Math.abs(a.latShift) * 0.2);
+            const step = 1.6 * dt * Math.max(1, a.v * 0.3);
+            a.latShift = Math.abs(a.latShift) <= step ? 0 : a.latShift - Math.sign(a.latShift) * step;
+        }
     }
 
     drive(a, dt, game) {
+        let held = false;          // held by a red light or the junction's rules, or queued behind one so held (not a blockage)
+        let blocked = false;       // stopped by something in the way that does not move
         if (a.state === 'lane') {
-            const [s0, s1] = this.net.span(a.edge, a.dir);
+            const s1 = a.s1;
             const E = this.net.nodes[a.dir > 0 ? a.edge.b : a.edge.a];
             let gapStop = 1e9;
             const toEnd = s1 - a.s;
@@ -230,12 +338,10 @@ export class Traffic {
                 const arm = this.net.armOf(E, a.edge.id);
                 const light = this.net.light(E, arm);
                 const stopD = toEnd - 0.4;
-                if (light === 0) gapStop = stopD;
-                else if (light === 1 && stopD > a.v * a.v / (2 * 4.5)) gapStop = stopD;
-                // give way: something already in the junction
-                if (!E.signal && E.edges.length >= 3 && toEnd < 8) {
-                    for (const b of this.agents) if (b !== a && b.state === 'turn' && b.turn.node === E && b.turn.t < 0.8) { gapStop = Math.min(gapStop, stopD); break; }
-                }
+                const canStop = stopD > a.v * a.v / (2 * 4.5);
+                if (light === 0 || (light === 1 && canStop)) gapStop = stopD;
+                // the junction's rules (decided in the worker): wait at the line until let in
+                else if (toEnd < 12 && a.mayEnter !== true && !(light === 1 && !canStop)) gapStop = stopD;
                 a.indicator = toEnd < 40 && a.next && (a.next.turn === 1 || a.next.turn === -1) ? 1 : 0;
             }
             // slow for the turn ahead
@@ -244,87 +350,83 @@ export class Traffic {
                 const vt = a.next.turn === 0 ? 13 : a.next.turn === 2 ? 3.5 : 6.5;
                 vmax = Math.min(vmax, Math.sqrt(vt * vt + 2 * 2.2 * Math.max(0, toEnd)));
             }
+            if (a.pass) vmax = Math.min(vmax, 9);
             const ob = this.probe(a, game);
-            const gap = Math.min(ob.gap, gapStop);
-            const lead = ob.gap <= gapStop ? ob.v : 0;
+            const obGap = ob.gap, obV = ob.v, obWhat = ob.what, obStill = ob.still;
+            const gap = Math.min(obGap, gapStop);
+            const lead = obGap <= gapStop ? obV : 0;
+            if (gapStop <= obGap) held = gapStop < 8;
+            else if (obWhat && obWhat.held) held = true;          // a queue at a junction is a queue too
             this.idm(a, gap, lead, vmax, dt);
             a.s += a.v * dt;
-            if (a.s >= s1) {
-                const nx = a.next || this.chooseNext(a);
-                if (E.junction) {
-                    this.net.pointOn(a.edge, a.dir, a.lane, s1, tmpPt);
-                    const p0 = { x: tmpPt.x, z: tmpPt.z };
-                    const [n0] = this.net.span(nx.edge, nx.dir);
-                    this.net.pointOn(nx.edge, nx.dir, nx.lane, n0, tmpPt);
-                    const p2 = { x: tmpPt.x, z: tmpPt.z };
-                    const d0x = Math.sin(a.yaw), d0z = Math.cos(a.yaw);
-                    const d1x = Math.sin(tmpPt.yaw), d1z = Math.cos(tmpPt.yaw);
-                    let p1;
-                    const den = d0x * d1z - d0z * d1x;
-                    if (Math.abs(den) < 0.2) {
-                        p1 = nx.turn === 2 ? { x: p0.x + d0x * 6, z: p0.z + d0z * 6 } : { x: (p0.x + p2.x) / 2, z: (p0.z + p2.z) / 2 };
-                        if (nx.turn === 2) p2.x += d0x * 0, p2.z += d0z * 0;
-                    } else {
-                        const t = ((p2.x - p0.x) * d1z - (p2.z - p0.z) * d1x) / den;
-                        p1 = { x: p0.x + d0x * t, z: p0.z + d0z * t };
-                    }
-                    const len = Math.hypot(p1.x - p0.x, p1.z - p0.z) + Math.hypot(p2.x - p1.x, p2.z - p1.z);
-                    a.state = 'turn';
-                    a.turn = { p0, p1, p2, len: Math.max(1, len * 0.92), t: 0, nx, node: E };
-                } else {
-                    a.edge = nx.edge; a.dir = nx.dir; a.lane = Math.min(nx.lane, ROAD_BY_ID[nx.edge.cls].lanes - 1);
-                    a.s = Math.max(0, a.s - s1);
-                    a.next = this.chooseNext(a);
+            if (a.s >= s1) this.endOfEdge(a, E, s1);
+            blocked = !held && a.v < 0.3 && obGap < 12 && (obStill || (obV < 0.3 && obWhat !== null && obWhat !== 'player' && !(obWhat.mode !== undefined)));
+            if (blocked) a.blockedBy = obWhat;
+            if (a.state === 'lane' && blocked && a.stopped > 3 && toEnd > 20 && !a.pass) {
+                const cls = ROAD_BY_ID[a.edge.cls];
+                if (cls.lanes > 1) {
+                    // a road of two lanes a way: change lanes
+                    const nl = 1 - a.lane;
+                    this.net.pointOn(a.edge, a.dir, nl, a.s, tmpPt);
+                    if (!this.blockedAt(tmpPt.x, tmpPt.z, 5, a)) { a.latShift += this.net.laneOff(a.edge, a.lane) - this.net.laneOff(a.edge, nl); a.lane = nl; a.stopped = 0; a.stuck = 0; this.counts.laneChanges++; }
+                } else if (a.oppClear && obGap > 1.2) {
+                    // one lane a way: round it, when the opposite lane is clear far enough ahead
+                    a.pass = 1; a.passFor = 0; a.stopped = 0; a.stuck = 0; this.counts.overtakes++;
                 }
             }
-            // blocked by something that is not moving on a two-lane road: change lanes
-            const cls = ROAD_BY_ID[a.edge.cls];
-            if (a.state === 'lane' && cls.lanes > 1 && a.v < 0.5 && ob.gap < gapStop && ob.gap < 12 && a.wait > 3 && toEnd > 20) {
-                const L0 = this.net.lane(a.edge, a.dir, a.lane);
-                const nl = 1 - a.lane;
-                const L1 = this.net.lane(a.edge, a.dir, nl);
-                this.net.pointOn(a.edge, a.dir, nl, a.s, tmpPt);
-                if (!this.blockedAt(tmpPt.x, tmpPt.z, 5)) { a.latShift = (a.latShift || 0) + (L0.off - L1.off); a.lane = nl; a.wait = 0; }
+            if (a.pass) {
+                a.passFor += dt;
+                // back into the lane once past it (and nothing in the lane beside), or after a while
+                if (a.passFor > 1.5 && ((obGap > 8 && !this.laneBusy(a)) || a.passFor > 9)) a.pass = 0;
             }
-            if (a.state === 'lane') {
-                this.net.pointOn(a.edge, a.dir, a.lane, a.s, tmpPt);
-                a.x = tmpPt.x; a.z = tmpPt.z; a.y = tmpPt.y; a.yaw = tmpPt.yaw;
-                if (a.latShift) {
-                    const rx = -Math.cos(a.yaw), rz = Math.sin(a.yaw);
-                    a.x += rx * a.latShift; a.z += rz * a.latShift;
-                    a.yaw += Math.sign(a.latShift) * Math.min(0.25, Math.abs(a.latShift) * 0.2);
-                    const step = 1.6 * dt * Math.max(1, a.v * 0.3);
-                    a.latShift = Math.abs(a.latShift) <= step ? 0 : a.latShift - Math.sign(a.latShift) * step;
-                }
-            }
+            if (a.state === 'lane') this.place(a, dt);
         } else if (a.state === 'turn') {
             const T = a.turn;
             const ob = this.probe(a, game);
-            this.idm(a, ob.gap, ob.v, T.nx.turn === 0 ? 12 : 6.5, dt);
+            this.idm(a, ob.gap, ob.v, T.nx.turn === 0 ? 12 : T.nx.turn === 2 ? 4 : 6.5, dt);
+            blocked = a.v < 0.3 && ob.gap < 6 && ob.what !== 'player' && !(ob.what && ob.what.mode !== undefined);
+            // halfway through a turn and held for eight seconds by a physics car that stands
+            // there (nobody drives it): it squeezes past (better than the street locked)
+            if (blocked && a.stuck > 8 && ob.what && ob.what.group && ob.what.speed < 0.3 && ob.what !== game.vehicle) T.ignore = ob.what;
             T.t += a.v * dt / T.len;
             if (T.t >= 1) {
                 const nx = T.nx;
-                a.edge = nx.edge; a.dir = nx.dir; a.lane = nx.lane;
-                const [n0] = this.net.span(nx.edge, nx.dir);
-                a.s = n0;
+                a.edge = nx.edge; a.dir = nx.dir; a.lane = Math.min(nx.lane, ROAD_BY_ID[nx.edge.cls].lanes - 1);
+                a.s = T.s0 !== undefined ? T.s0 : this.net.spanStart(nx.edge, nx.dir);
+                a.s1 = this.net.spanEnd(a.edge, a.dir);
                 a.state = 'lane';
-                a.turn = null;
-                a.next = this.chooseNext(a);
-                this.net.pointOn(a.edge, a.dir, a.lane, a.s, tmpPt);
-                a.x = tmpPt.x; a.z = tmpPt.z; a.y = tmpPt.y; a.yaw = tmpPt.yaw;
+                a.turn = null; a.pass = 0; a.passOff = 0; a.latShift = 0;
+                a.next = this.chooseNext(a, T.avoid);
+                this.place(a, dt);
             } else {
                 const t = T.t, u = 1 - t;
-                const x = u * u * T.p0.x + 2 * u * t * T.p1.x + t * t * T.p2.x;
-                const z = u * u * T.p0.z + 2 * u * t * T.p1.z + t * t * T.p2.z;
-                const tx = 2 * u * (T.p1.x - T.p0.x) + 2 * t * (T.p2.x - T.p1.x);
-                const tz = 2 * u * (T.p1.z - T.p0.z) + 2 * t * (T.p2.z - T.p1.z);
+                const x = u * u * T.p0x + 2 * u * t * T.p1x + t * t * T.p2x;
+                const z = u * u * T.p0z + 2 * u * t * T.p1z + t * t * T.p2z;
+                const tx = 2 * u * (T.p1x - T.p0x) + 2 * t * (T.p2x - T.p1x);
+                const tz = 2 * u * (T.p1z - T.p0z) + 2 * t * (T.p2z - T.p1z);
                 const ny = Math.atan2(tx, tz);
                 a.steer = clamp(wrapAngle(ny - a.yaw) * 8, -0.5, 0.5);
                 a.x = x; a.z = z; a.yaw = ny;
                 a.y = this.world.groundAt(x, z, a.y + 1);
             }
+        } else if (a.state === 'reverse') {
+            // backing up a little, straight back along the lane, then turning round
+            // (a.v stays 0: everything else reads it as a speed forwards, never below 0)
+            a.rev -= dt;
+            a.reversing = true; a.brake = 0; a.v = 0;
+            const clear = !this.behindBusy(a, 2.5);
+            if (clear) { a.s = Math.max(this.net.spanStart(a.edge, a.dir), a.s - 1.5 * dt); a.spin -= 1.5 * dt / 0.35; }
+            this.place(a, dt);
+            if (a.rev <= 0 || !clear) { a.reversing = false; a.state = 'lane'; this.turnRound(a); }
         }
         a.spin += a.v * dt / 0.35;
+        // how long it has stood, and how long stood because of a blockage
+        if (a.v < 0.3) a.stopped += dt; else a.stopped = 0;
+        a.held = held;
+        if (blocked) a.stuck += dt; else if (a.v > 1 || held) a.stuck = 0;
+        // stopped by something that does not move, for a while: back up a little and turn round
+        if (a.state === 'lane' && a.stuck > STUCK_TURN && !a.triedTurn) { a.triedTurn = true; this.backUp(a); }
+        if (a.v > 3) a.triedTurn = false;
         // honk when stuck behind something that is not moving
         if (a.v < 0.3 && a.brake) {
             a.wait += dt;
@@ -332,17 +434,154 @@ export class Traffic {
         } else a.wait = 0;
     }
 
+    // the end of the edge: into the junction, or straight on to the next edge
+    endOfEdge(a, E, s1) {
+        const nx = a.next || this.chooseNext(a);
+        if (E.junction) {
+            this.net.pointOn(a.edge, a.dir, a.lane, s1, tmpPt);
+            const p0x = tmpPt.x, p0z = tmpPt.z;
+            this.net.pointOn(nx.edge, nx.dir, nx.lane, this.net.spanStart(nx.edge, nx.dir), tmpPt);
+            this.startTurn(a, p0x, p0z, Math.sin(a.yaw), Math.cos(a.yaw), tmpPt.x, tmpPt.z, Math.sin(tmpPt.yaw), Math.cos(tmpPt.yaw), nx, E, undefined, -1);
+            a.pass = 0; a.passOff = 0;
+        } else {
+            a.edge = nx.edge; a.dir = nx.dir; a.lane = Math.min(nx.lane, ROAD_BY_ID[nx.edge.cls].lanes - 1);
+            a.s = Math.max(0, a.s - s1);
+            a.s1 = this.net.spanEnd(a.edge, a.dir);
+            a.next = this.chooseNext(a);
+        }
+    }
+
+    // a curve from (p0, heading d0) to (p2, heading d1)
+    startTurn(a, p0x, p0z, d0x, d0z, p2x, p2z, d1x, d1z, nx, node, s0, avoid, bulge = 6) {
+        let p1x, p1z;
+        const den = d0x * d1z - d0z * d1x;
+        if (Math.abs(den) < 0.2) {
+            if (nx.turn === 2) { p1x = p0x + d0x * bulge; p1z = p0z + d0z * bulge; } else { p1x = (p0x + p2x) / 2; p1z = (p0z + p2z) / 2; }
+        } else {
+            const t = ((p2x - p0x) * d1z - (p2z - p0z) * d1x) / den;
+            p1x = p0x + d0x * t; p1z = p0z + d0z * t;
+        }
+        const len = Math.hypot(p1x - p0x, p1z - p0z) + Math.hypot(p2x - p1x, p2z - p1z);
+        a.state = 'turn';
+        a.turn = { p0x, p0z, p1x, p1z, p2x, p2z, len: Math.max(1, len * 0.92), t: 0, nx, node: node || NO_NODE, arm: nx.arm, s0, avoid, ignore: null };
+    }
+
+    // Stuck: back up briefly if the way behind is clear, then turn round.
+    backUp(a) {
+        if (!this.behindBusy(a, 4) && a.s - this.net.spanStart(a.edge, a.dir) > a.len) { a.state = 'reverse'; a.rev = 1.2; this.counts.backedUp++; }
+        else this.turnRound(a);
+    }
+    // Turn round onto the other side of the road, here (when the way is clear), and take
+    // another way at the next junction than the one that was blocked.
+    turnRound(a) {
+        const e = a.edge, nd = -a.dir;
+        const lo = this.net.spanStart(e, nd) + 2, hi = this.net.spanEnd(e, nd) - 2;
+        if (hi <= lo) return;
+        const s0 = clamp(e.len - a.s, lo, hi);       // the same place, seen the other way
+        this.net.pointOn(e, nd, 0, s0, tmpPt);
+        if (this.blockedAt(tmpPt.x, tmpPt.z, 4.5, a)) { a.triedTurn = false; a.stuck = STUCK_TURN - 3; return; }      // not now: something there
+        const blockedEdge = a.next ? a.next.edge.id : -1;
+        const nx = { edge: e, dir: nd, lane: 0, turn: 2, node: null, arm: -1 };
+        // (a tight turn: it bulges under 2 m forwards, towards whatever is in the way)
+        this.startTurn(a, a.x, a.z, Math.sin(a.yaw), Math.cos(a.yaw), tmpPt.x, tmpPt.z, Math.sin(tmpPt.yaw), Math.cos(tmpPt.yaw), nx, null, s0, blockedEdge, 3.5);
+        a.turn.ignore = a.blockedBy || null; a.blockedBy = null;
+        a.stuck = 0; a.pass = 0;
+        this.counts.turnedRound++;
+    }
+
+    // is a's own lane taken beside it (for coming back from the opposite lane)?
+    laneBusy(a) {
+        this.net.pointOn(a.edge, a.dir, a.lane, a.s, tmpPt);
+        return this.blockedAt(tmpPt.x, tmpPt.z, a.len / 2 + 3, a);
+    }
+    // anything right behind a, within r metres of its rear bumper?
+    behindBusy(a, r) {
+        const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), reach = a.len / 2 + r;
+        for (const b of this.agents) if (b !== a && this.isBehind(a, fx, fz, reach, b.x, b.z)) return true;
+        for (const v of this.game.vehicles) if (this.isBehind(a, fx, fz, reach, v.group.position.x, v.group.position.z)) return true;
+        if (this.game.mode === 'foot' && this.isBehind(a, fx, fz, reach, this.game.player.pos.x, this.game.player.pos.z)) return true;
+        return false;
+    }
+    isBehind(a, fx, fz, reach, x, z) {
+        const dx = x - a.x, dz = z - a.z, ahead = dx * fx + dz * fz;
+        return ahead < -0.5 && ahead > -(reach + 2.5) && Math.abs(-dx * fz + dz * fx) < 1.8;
+    }
+
     idm(a, gap, leadV, vmax, dt) {
-        const v = a.v;
+        const v = Math.max(0, a.v);
         const s0 = 2.0, b = 3.2;
         const dv = v - leadV;
         const sStar = s0 + Math.max(0, v * a.gapT + (v * dv) / (2 * Math.sqrt(a.accel * b)));
         const g = Math.max(0.1, gap);
-        let acc = a.accel * (1 - Math.pow(v / Math.max(0.5, vmax), 4) - (sStar / g) * (sStar / g));
+        const r = v / Math.max(0.5, vmax), ss = sStar / g;
+        let acc = a.accel * (1 - r * r * r * r - ss * ss);
         if (gap < 0.5) acc = Math.min(acc, -8);
         acc = clamp(acc, -9, a.accel);
         a.v = Math.max(0, v + acc * dt);
         a.brake = acc < -0.8 ? 1 : 0;
+    }
+
+    // Bumped cars (physics cars now) that have come to rest: after three seconds back into
+    // the traffic (its driver drives on) when it stands near a lane and roughly along it,
+    // even in a junction, easing into the lane; otherwise away as soon as nobody is looking.
+    rejoin(game, cam, fwd) {
+        const vs = game.vehicles;
+        for (let k = vs.length - 1; k >= 0; k--) {
+            const v = vs[k];
+            if (!v.bumped || v === game.vehicle || v === game.ownCar || v.owned || v.rental || v.onFire || v.wreck || v.burning) continue;
+            if (game.people && game.people.seq && game.people.seq.car === v) continue;
+            if (game.police && game.police.units.some((u) => u.car === v)) { v.bumped = false; continue; }
+            if (v.speed > 0.4) { v.restT = 0; continue; }
+            v.restT = (v.restT || 0) + 0.5;
+            if (v.restT < 3) continue;
+            const p = v.group.position;
+            let joined = false;
+            const nr = (v.damage || 0) < 0.9 && SPECS[v.kind] ? this.world.plan.nearestRoad(p.x, p.z, 14) : null;
+            if (nr) {
+                // the lane to take: on the nearest street, or (standing in a junction) on
+                // whichever of the junction's streets it faces best
+                const R = this.bestLane(v, p, nr.edge);
+                if (!R.e) { const N = this.net.nodes[nr.t < 0.5 ? nr.edge.a : nr.edge.b]; if (N.junction && Math.hypot(N.x - p.x, N.z - p.z) < 16) for (const ei of N.edges) this.bestLane(v, p, this.net.edges[ei], R); }
+                if (R.e && !this.blockedAt(p.x, p.z, 1.8, null, v)) {
+                    const cls = ROAD_BY_ID[R.e.cls];
+                    const ag = this.makeAgent(v.kind, v.paint ?? PAINTS[0], R.e, R.dir, R.lane, R.s, 0);
+                    ag.driverLook = v.driverLook;
+                    // where it stands against the lane: eased away as it drives off
+                    ag.latShift = R.right - (R.lane + 0.5) * cls.laneW;
+                    ag.yawErr = wrapAngle(v.yaw - ag.yaw);
+                    this.place(ag, 0);
+                    this.agents.push(ag);
+                    joined = true;
+                    this.counts.rejoined++;
+                }
+            }
+            if (joined || (!this.inSight(p.x, p.z, cam, fwd) && v.restT > 6)) {
+                if (!joined) this.counts.removedBumped++;
+                game.removeVehicle(v);
+            }
+        }
+    }
+
+    // The lane of edge e a car standing at p (facing v.yaw) could drive off in: filled into
+    // R ({ e, dir, lane, s, right, score }) when better than what R holds.
+    bestLane(v, p, e, R = { e: null, dir: 1, lane: 0, s: 0, right: 0, score: -1 }) {
+        const A = this.net.nodes[e.a], B = this.net.nodes[e.b];
+        const ex = (B.x - A.x) / e.len, ez = (B.z - A.z) / e.len;
+        const along = Math.sin(v.yaw) * ex + Math.cos(v.yaw) * ez;
+        if (Math.abs(along) < 0.75) return R;
+        const dir = along >= 0 ? 1 : -1;
+        const cls = ROAD_BY_ID[e.cls];
+        const sA = (p.x - A.x) * ex + (p.z - A.z) * ez;
+        // to the right of the travel direction (the lanes are there)
+        const right = (-(p.x - A.x) * ez + (p.z - A.z) * ex) * dir;
+        const s = dir > 0 ? sA : e.len - sA;
+        if (s < -3 || s > this.net.spanEnd(e, dir) - 2) return R;
+        let lane = -1, best = 3;
+        for (let l = 0; l < cls.lanes; l++) { const d = Math.abs(right - (l + 0.5) * cls.laneW); if (d < best) { best = d; lane = l; } }
+        if (lane < 0) return R;
+        const score = Math.abs(along) - best * 0.1;
+        if (score > R.score) { R.e = e; R.dir = dir; R.lane = lane; R.s = s; R.right = right; R.score = score; }
+        return R;
     }
 
     // ------------------------------------------------------------------ drawing
@@ -351,7 +590,8 @@ export class Traffic {
         inst.begin();
         const night = game.world.sky.dusk > 0.5 || game.world.weather.rain > 0.3 || game.world.weather.fog > 0.3;
         const cam = game.camera.position;
-        const [r0, r1, max0, r2] = NEAR[game.quality.name] || NEAR.high;
+        const nearQ = NEAR[game.quality.level] || NEAR[game.quality.name] || NEAR.high;
+        const r0 = nearQ[0], r1 = nearQ[1], max0 = nearQ[2], r2 = nearQ[3];
         let near = 0, pn = 0;
         prebuild.tick(2, game.frameSlack !== false);       // (only where there is no worker to grow the bodies)
         const wx = game.world.weather;
@@ -370,12 +610,18 @@ export class Traffic {
             let lod = inst.lodFor(d2, r0, r1, near < max0, r2);
             if (lod === 0) near++;
             // a car close enough to be hit or taken may become a physics car: have its full body ready
-            if (d2 < 3600) prebuild.want(a.kind, 0, { whole: true, urgent: d2 < 900 });
+            // (120 m: at 30 m/s the player covers 60 m in two seconds, and a body grown on the
+            // main thread when the car wakes is a frame of a hundred milliseconds on a laptop)
+            if (d2 < 14400) {
+                const w = a.wantOpt || (a.wantOpt = { whole: true, urgent: false });
+                w.urgent = d2 < 2500;
+                prebuild.want(a.kind, 0, w);
+            }
             const ind = a.indicator ? (a.next && a.next.turn === 1 ? 2 : 1) : 0;      // 1 left, 2 right
             const siren = a.kind === 'police' && a.siren ? 1 : 0;
             const steer = a.state === 'turn' ? a.steer : 0;
             // a level that is not ready (or is full) falls to the next one down
-            while (!inst.add(a.kind, lod, a.x, a.y, a.z, a.yaw, a.color, night ? 1 : 0, a.brake, siren, ind, a.spin, steer) && lod < 3) lod++;
+            while (!inst.add(a.kind, lod, a.x, a.y, a.z, a.yaw, a.color, night ? 1 : 0, a.brake || (a.reversing ? 1 : 0), siren, ind, a.spin, steer) && lod < 3) lod++;
             a.lod = lod;
         }
         inst.end(game.realTime, game.world.sky.dusk);
@@ -393,7 +639,7 @@ export class Traffic {
         return best ? { car: best, dist: bd } : null;
     }
 
-    remove(a) { const i = this.agents.indexOf(a); if (i >= 0) this.agents.splice(i, 1); }
+    remove(a) { const i = this.agents.indexOf(a); if (i >= 0) this.agents.splice(i, 1); a.tick = -1; }
 
     // Turn an agent into a physics car (taken by the player, or hit).
     toPhysics(a, game) {
@@ -401,11 +647,13 @@ export class Traffic {
         const car = game.spawnCar(a.kind === 'police' ? 'police' : a.kind, a.x, a.z, a.yaw, { paint: a.color, finish: 'metallic', tint: 0.3 });
         car.pos.y = this.world.groundAt(a.x, a.z, a.y + 1) + car.cg;
         car.prevPos.copy(car.pos);
-        const v = a.v;
+        const v = Math.max(0, a.v);
         car.vel.set(Math.sin(a.yaw) * v, 0, Math.cos(a.yaw) * v);
         car.npc = true;
         car.wokeAt = game.realTime;
         car.policeCar = a.kind === 'police';
+        if (car.kind === undefined) car.kind = a.kind;
+        car.paint = a.color;
         return car;
     }
 
@@ -417,10 +665,13 @@ export class Traffic {
         return car;
     }
 
-    // Physics cars that touch an agent wake it.
+    // Physics cars that touch an agent wake it. (A car that nobody drives and that stands
+    // still does not: the traffic stops behind it. It used to wake every car that came up
+    // to it, and those the next, and the junction filled with physics cars.)
     wakeTouched(game) {
         for (const v of game.vehicles) {
             if (v.type !== 'car' && v.type !== 'bike') continue;
+            if (v !== game.vehicle && v.npc && v.speed < 1) continue;
             const p = v.group.position;
             for (let i = this.agents.length - 1; i >= 0; i--) {
                 const a = this.agents[i];
@@ -432,20 +683,22 @@ export class Traffic {
                     const car = this.toPhysics(a, game);
                     car.controls.brake = 1;
                     car.npcBrake = true;
+                    car.bumped = true;          // (it may rejoin the traffic once it has come to rest)
                 }
             }
         }
     }
 }
 
-const _v3 = new THREE.Vector3(), _qa = new THREE.Quaternion(), _camFwd = new THREE.Vector3(), _col = new THREE.Color();
-
 export function overlapBoxes(ax, az, ayaw, ahl, ahw, bx, bz, byaw, bhl, bhw) {
-    const axes = [[Math.sin(ayaw), Math.cos(ayaw)], [Math.cos(ayaw), -Math.sin(ayaw)], [Math.sin(byaw), Math.cos(byaw)], [Math.cos(byaw), -Math.sin(byaw)]];
+    const sa = Math.sin(ayaw), ca = Math.cos(ayaw), sb = Math.sin(byaw), cb = Math.cos(byaw);
     const dx = bx - ax, dz = bz - az;
-    for (const [x, z] of axes) {
-        const ra = ahl * Math.abs(Math.sin(ayaw) * x + Math.cos(ayaw) * z) + ahw * Math.abs(Math.cos(ayaw) * x - Math.sin(ayaw) * z);
-        const rb = bhl * Math.abs(Math.sin(byaw) * x + Math.cos(byaw) * z) + bhw * Math.abs(Math.cos(byaw) * x - Math.sin(byaw) * z);
+    // the four axes: a's forward and right, b's forward and right (no arrays made)
+    for (let k = 0; k < 4; k++) {
+        const x = k === 0 ? sa : k === 1 ? ca : k === 2 ? sb : cb;
+        const z = k === 0 ? ca : k === 1 ? -sa : k === 2 ? cb : -sb;
+        const ra = ahl * Math.abs(sa * x + ca * z) + ahw * Math.abs(ca * x - sa * z);
+        const rb = bhl * Math.abs(sb * x + cb * z) + bhw * Math.abs(cb * x - sb * z);
         if (Math.abs(dx * x + dz * z) > ra + rb) return false;
     }
     return true;

@@ -125,7 +125,7 @@ export function vehicleCage(v) {
             if (v.smoothParts) v.smoothParts();
             // panes that were broken out stay out
             for (const [name, st] of Object.entries(v.paneState || {})) {
-                if (st < 2) continue;
+                if (st < 2 || (name === 'ws' && st < 3)) continue;        // (a sagging windscreen is still there)
                 for (const r of v.model.panes[name].ranges) {
                     const m = v.paneMesh[r.panel];
                     if (!m) continue;
@@ -282,6 +282,7 @@ export function applySoftState(car) {
         const o = i * 8, state = h.parts[o];
         _c.set(h.parts[o + 1], h.parts[o + 2], h.parts[o + 3]);
         const hp = p.def.hinge || p.def.centre;
+        p.softState = state;        // (what the solver says of it: 0 on, 1 its latch broken and swinging, 2 torn off; carseq.js reads it)
         if (state < 0.5) {
             // attached: remember where the solver has its centre; the panel stays the game's (a door opened by hand)
             (p.softC0 || (p.softC0 = new THREE.Vector3())).copy(_c);

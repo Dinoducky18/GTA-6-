@@ -235,14 +235,14 @@ export function prewarmCars(renderer, scene, camera, { physical = true, wear = t
     g.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(12), 4));
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(6), 2));
     const meshes = [];
-    const add = (mat, instanced, recv) => {
+    const add = (mat, instanced, recv, colors = true) => {
         let mesh;
         if (instanced) {
             const gi = g.clone();
             gi.setAttribute('aState', new THREE.InstancedBufferAttribute(new Float32Array(4), 4));
             gi.setAttribute('aWear', new THREE.InstancedBufferAttribute(new Float32Array(4), 4));
             mesh = new THREE.InstancedMesh(gi, mat, 1);
-            mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3), 3);
+            if (colors) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3), 3);
         } else mesh = new THREE.Mesh(g, mat);
         mesh.frustumCulled = false; mesh.receiveShadow = recv; mesh.castShadow = true;
         scene.add(mesh); meshes.push(mesh);
@@ -259,6 +259,8 @@ export function prewarmCars(renderer, scene, camera, { physical = true, wear = t
     if (physical) add(ownPL, false, true);
     const glass = glassMaterial(0.3);
     add(glass, false, false); add(glass, true, false);
+    // (the wheels and the near glass of traffic are instanced without a colour per car: another program)
+    add(plain, true, false, false); add(glass, true, false, false);
     try { renderer.compile(scene, camera); } catch (e) { /* they compile when first drawn, as before */ }
     for (const m of meshes) scene.remove(m);
     return warm.length;

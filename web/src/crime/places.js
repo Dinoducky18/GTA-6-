@@ -13,11 +13,19 @@
 //   homes       one for each playable character, each in a different kind of area
 //   meters      parking meters along kerbs with parking, beside shop fronts
 //
+// Stores, banks, hardware and clothes shops are found among the buildings as the land is
+// built round the player (poll). Homes, fences and chop shops are chosen over the whole
+// plan at the start, by the kind of lot (byRule): the plan knows every lot's kind without
+// the land being built, the lot chosen is built once as data (no meshes) to find its
+// building, and the same rule gives the same buildings in every game and after every
+// load, wherever the player has been. Buildings are known by their id, which is the same
+// each time their land is built.
+//
 // Every place is { x, z, y, out: {x, z} (unit vector from the wall to the street),
 // box (the building), kind, name }.
 
 import { FAC } from '../world/styles.js';
-import { ROAD_BY_ID } from '../world/plan.js';
+import { ROAD_BY_ID, DISTRICTS, GRID } from '../world/plan.js';
 
 export const ZONE = { OPEN: 0, CENTRE: 1, OLD: 2, RESIDENTIAL: 3, INDUSTRIAL: 4 };
 const STYLE_ZONE = {
@@ -25,8 +33,14 @@ const STYLE_ZONE = {
     [FAC.BRICK_RED]: 2, [FAC.BRICK_BROWN]: 2, [FAC.STUCCO]: 2,
     [FAC.HOUSE]: 3, [FAC.MODERN]: 3, [FAC.WOOD]: 3,
     [FAC.METAL_SHED]: 4, [FAC.FACTORY]: 4, [FAC.HANGAR]: 4,
+    // the counties' own: houses and ranches, the shops among them, and the farms' sheds and barns
+    [FAC.RANCH]: 3, [FAC.HOUSE_BRICK]: 3, [FAC.STRIP_MALL]: 3, [FAC.PETROL]: 3,
+    [FAC.FARM_SHED]: 4, [FAC.BARN]: 4,
 };
 export const zoneOfBox = (b) => STYLE_ZONE[b.style] || 0;
+// A shed or a works that a fence or a chop shop can be in (not a hangar of the airfield,
+// not a one-off structure).
+const isWorks = (b) => zoneOfBox(b) === ZONE.INDUSTRIAL && b.style !== FAC.HANGAR && b.lot >= 0;
 
 const CELL = 48;
 const hash = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -51,8 +65,10 @@ export class Places {
         this.centre = [0, 1, 2, 3, 4].map(() => ({ x: 0, z: 0, w: 0 }));
         for (const b of this.boxes) { const c = this.centre[zoneOfBox(b)], w = b.w * b.d; c.x += b.x * w; c.z += b.z * w; c.w += w; }
         for (const c of this.centre) if (c.w > 0) { c.x /= c.w; c.z /= c.w; }
-        this.used = new Set();
+        this.used = new Set();          // building ids already given a place
         this.stores = []; this.banks = []; this.hardware = []; this.clothes = []; this.fences = []; this.chops = []; this.homes = []; this.meters = [];
+        // (by rule first: what it chooses must not depend on what happens to be built already)
+        try { this.byRule(); } catch (e) { console.warn('places: could not choose homes, fences and chop shops by rule', e); }
         try { this.choose(); } catch (e) { console.warn('places: could not choose every place', e); }
     }
 
@@ -86,7 +102,7 @@ export class Places {
     }
     extend(fresh) {
         const added = [];
-        const shops = fresh.filter((b) => b.flags & 1), ind = fresh.filter((b) => zoneOfBox(b) === ZONE.INDUSTRIAL);
+        const shops = fresh.filter((b) => b.flags & 1);
         const area = (b) => b.w * b.d;
         const take = (list, cand, n, apart, score, kind, names) => {
             const ok = cand.filter((b) => !list.some((p) => Math.hypot(p.box.x - b.x, p.box.z - b.z) < apart));
@@ -97,9 +113,7 @@ export class Places {
         take(this.hardware, shops, 1, 900, (b) => hash(b.x + 1, b.z), 'hardware', HARDWARE_NAMES);
         take(this.clothes, shops, 1, 900, (b) => hash(b.x, b.z + 1), 'clothes', CLOTHES_NAMES);
         take(this.stores, shops, 10, 170, (b) => hash(b.x, b.z), 'store', STORE_NAMES);
-        take(this.fences, ind.filter((b) => area(b) < 900), 1, 1200, (b) => hash(b.z, b.x), 'fence', ['The fence']);
-        take(this.chops, ind, 1, 1500, area, 'chop', ['Breakers Yard']);
-        for (let i = 0; i < 4; i++) if (!this.homes[i]) { const h = this.spread(fresh.filter((b) => area(b) < 500 && !(b.flags & 1) && zoneOfBox(b) !== ZONE.CENTRE), 1, 0, (b) => hash(b.x + i, b.z), 'home', [''])[0]; if (h) this.homes[i] = h; }
+        // (fences, chop shops and homes were chosen over the whole plan at the start: byRule)
         this.metersFor(shops);
         return added;
     }
@@ -150,7 +164,10 @@ export class Places {
 
     // The door of a building: the middle of the wall that faces the nearest road, on the
     // ground just outside it. null if there is no road near or the spot is walled in.
-    door(b) {
+    // live false: by the plan only (the sea as it is on the map, nothing that stands
+    // there now), so that a choice made by rule is the same whatever the weather or what
+    // has been built round it.
+    door(b, live = true) {
         if (b._door !== undefined) return b._door;
         b._door = null;
         const nr = this.plan.nearestRoad(b.x, b.z, Math.max(b.w, b.d) / 2 + 45);
@@ -166,23 +183,23 @@ export class Places {
             const tx = x + ax * s, tz = z + az * s;
             if (Math.abs(tx - b.x) > b.w / 2 + 0.6 || Math.abs(tz - b.z) > b.d / 2 + 0.6) continue;
             let clear = true;
-            for (const c of cols.query(tx + out.x * 0.6, tz + out.z * 0.6, 1.6)) {
+            if (live) for (const c of cols.query(tx + out.x * 0.6, tz + out.z * 0.6, 1.6)) {
                 if (c.parked) continue;
                 if (Math.hypot(c.x - (tx + out.x * 0.6), c.z - (tz + out.z * 0.6)) < 0.9 + Math.min(c.r || 0.5, 0.8) && c.y1 - c.y0 > 0.6 && c.type === 1) { clear = false; break; }
             }
             if (!clear) continue;
             const y = this.world.groundAt(tx + out.x * 0.5, tz + out.z * 0.5, 500);
-            if (y < this.world.waterLevelAt(tx, tz) + 0.2) continue;
+            if (y < (live ? this.world.waterLevelAt(tx, tz) : this.world.baseWaterLevelAt(tx, tz)) + 0.2) continue;
             b._door = { x: tx, z: tz, y, out, box: b, road: nr };
             return b._door;
         }
         return null;
     }
 
-    place(b, kind, name) {
-        const d = this.door(b);
+    place(b, kind, name, live = true) {
+        const d = this.door(b, live);
         if (!d) return null;
-        this.used.add(b);
+        this.used.add(b.id);
         return { x: d.x + d.out.x * 0.7, z: d.z + d.out.z * 0.7, y: d.y, out: d.out, wall: { x: d.x, z: d.z }, box: b, kind, name, yaw: Math.atan2(d.out.x, d.out.z) };
     }
 
@@ -190,7 +207,7 @@ export class Places {
     // the order of `score` (highest first).
     spread(list, n, apart, score, kind, names, nameAt = 0) {
         const out = [];
-        const sorted = list.filter((b) => !this.used.has(b)).map((b) => [score(b), b]).sort((a, b) => b[0] - a[0]);
+        const sorted = list.filter((b) => !this.used.has(b.id)).map((b) => [score(b), b]).sort((a, b) => b[0] - a[0]);
         for (const [, b] of sorted) {
             if (out.length >= n) break;
             if (out.some((p) => Math.hypot(p.box.x - b.x, p.box.z - b.z) < apart)) continue;
@@ -229,22 +246,6 @@ export class Places {
         }
         // stores to rob: shop fronts spread over the map
         this.stores = this.spread(shops, 14, 170, (b) => hash(b.x, b.z), 'store', STORE_NAMES);
-        // fences: back doors of sheds and factories, away from the middle of town
-        const ind = byZone(ZONE.INDUSTRIAL);
-        const town = this.centre[ZONE.CENTRE].w ? this.centre[ZONE.CENTRE] : this.centre[ZONE.OLD];
-        this.fences = this.spread(ind.length ? ind.filter((b) => area(b) < 900) : this.boxes, 2, 500, (b) => hash(b.z, b.x) + Math.min(1, dist(b, town) / 800), 'fence', ['The fence', 'The fence']);
-        // chop shops: the largest sheds
-        this.chops = this.spread(ind.length ? ind : this.boxes, 2, 600, area, 'chop', ['Rustbelt Breakers', 'Quayside Breakers']);
-        // homes: each in a different kind of area
-        const pickHome = (list, score) => this.spread(list.filter((b) => area(b) < 500 && !(b.flags & 1)), 1, 0, score, 'home', [''])[0] || null;
-        const res = byZone(ZONE.RESIDENTIAL), old = byZone(ZONE.OLD), cabins = this.boxes.filter((b) => b.style === FAC.WOOD);
-        const far = (b) => dist(b, town);
-        this.homes = [
-            pickHome(res.length ? res : this.boxes, (b) => -Math.abs(far(b) - 420)),           // a house in the inner suburbs
-            pickHome(old.length ? old : this.boxes, (b) => -dist(b, this.centre[ZONE.OLD])),    // a flat in the old town
-            pickHome(res.length ? res : this.boxes, far),                                       // a villa far out
-            pickHome(cabins.length ? cabins : ind.length ? ind : this.boxes, (b) => (cabins.length ? far(b) : -dist(b, this.centre[ZONE.INDUSTRIAL]))),   // a cabin, or a room by the works
-        ];
         this.metersFor(shops);
     }
 
@@ -268,6 +269,97 @@ export class Places {
                 this.meters.push({ x, z, y: this.world.groundAt(x, z, 500), yaw: Math.atan2(d.out.x, d.out.z), broken: false });
             }
         }
+    }
+
+    // ------------------------------------------------------------------ by rule, over the whole plan
+    // Homes (one per character, each in its own kind of area, the four over the three
+    // counties), fences and chop shops (one per stretch of the map that has works or farms
+    // in it). A lot is chosen by its kind and by where it lies (or a hash of its cell),
+    // then its chunk is built as data to find the building. Never by list order, so the
+    // same buildings in every game whatever has been built so far.
+    byRule() {
+        const C = this.world.content;
+        if (!C.cellAt || !C.newChunk) return;
+        const t0 = performance.now();
+        // the lots, by kind (the plan's, nothing built; every other cell each way is plenty to choose from)
+        const lots = new Map();
+        for (let j = 0; j < GRID.nz - 1; j += 2) for (let i = 0; i < GRID.nx - 1; i += 2) {
+            const r = C.cellAt(i, j);
+            if (!r || r.w < 12 || r.d < 12) continue;
+            let a = lots.get(r.kind); if (!a) lots.set(r.kind, a = []);
+            a.push({ i, j, lot: r.lot, x: r.cx, z: r.cz, mx: r.mx ?? r.cx, mz: r.mz ?? r.cz, county: DISTRICTS[r.d0].county });
+        }
+        const of = (...kinds) => kinds.flatMap((k) => lots.get(k) || []);
+        const mid = (list) => { let x = 0, z = 0; for (const l of list) { x += l.x; z += l.z; } return list.length ? { x: x / list.length, z: z / list.length } : null; };
+        const tower = C.landmarks && C.landmarks.tower ? C.landmarks.tower : mid(of('downtown')) || { x: 0, z: 0 };
+        const dist = (l, c) => Math.hypot(l.x - c.x, l.z - c.z);
+        const area = (b) => b.w * b.d;
+        // the buildings of a chunk, built here as data once (only what the rule asks for is built)
+        const built = new Map(), CH = C.CHUNK || 200;
+        const boxesIn = (ci, cj) => {
+            const key = ci * 4096 + cj;
+            let list = built.get(key);
+            if (!list) {
+                const ch = C.newChunk(ci, cj);
+                for (let n = 0; n < 400 && !C.stepChunk(ch); n++);
+                list = ch.boxes.filter((b) => b.w > 3 && b.d > 3 && b.h - (b.bury || 0) > 2.4);
+                built.set(key, list);
+            }
+            return list;
+        };
+        // the kind and county of the lot a building stands on
+        const lotKind = new Map();
+        const lotOf = (lot) => {
+            let k = lotKind.get(lot);
+            if (k === undefined) { const r = lot >= 0 ? C.cellAt(lot % GRID.nx, Math.floor(lot / GRID.nx)) : null; k = r ? { kind: r.kind, county: DISTRICTS[r.d0].county } : null; lotKind.set(lot, k); }
+            return k;
+        };
+        // Through the chunks of the lots given (in their order, at most `tries` chunks): the
+        // first that has a building that `ok` accepts on a lot that `where` accepts, the best
+        // by `score`. (Anywhere in the chunk: the counties' generators build a block's houses
+        // from one of its cells.)
+        const first = (cands, where, ok, score, kind, name, tries = 8) => {
+            const seen = new Set();
+            for (const l of cands) {
+                const ci = Math.floor(l.mx / CH), cj = Math.floor(l.mz / CH), key = ci * 4096 + cj;
+                if (seen.has(key)) continue;
+                if (seen.size >= tries) break;
+                seen.add(key);
+                const list = boxesIn(ci, cj).filter((b) => !this.used.has(b.id) && ok(b) && where(lotOf(b.lot) || {})).sort((a, b) => score(b) - score(a) || a.id - b.id);
+                for (const b of list) { const p = this.place(b, kind, name, false); if (p) return p; }
+            }
+            return null;
+        };
+        const byDist = (list, c, far = false) => list.map((l) => [(far ? -1 : 1) * dist(l, c), l]).sort((a, b) => a[0] - b[0] || a[1].lot - b[1].lot).map((e) => e[1]);
+        const house = (b) => area(b) < 500 && !(b.flags & 1);
+        const homeOk = (z) => (b) => house(b) && zoneOfBox(b) === z;
+        const old = of('old'), country = mid(of('town')) || mid(of('farm')) || tower;
+        this.homes = [
+            // a house in the inner suburbs (Brightwater County): the suburban lots nearest town
+            first(byDist(of('suburb').filter((l) => l.county === 1), tower), (l) => l.kind === 'suburb' && l.county === 1, homeOk(ZONE.RESIDENTIAL), area, 'home', ''),
+            // a flat in the old town: the old lots nearest its middle
+            first(byDist(old, mid(old) || tower), (l) => l.kind === 'old', homeOk(ZONE.OLD), area, 'home', ''),
+            // a villa far out: the hillside villas farthest from town
+            first(byDist(of('villas'), tower, true), (l) => l.kind === 'villas', homeOk(ZONE.RESIDENTIAL), area, 'home', ''),
+            // a cabin (Cedar Fork County): the farm and wood lots nearest the small town, a timber house first
+            first(byDist(of('farm', 'woods').filter((l) => l.county === 2), country), (l) => (l.kind === 'farm' || l.kind === 'woods') && l.county === 2, homeOk(ZONE.RESIDENTIAL), (b) => (b.style === FAC.WOOD ? 1000 : 0) + area(b), 'home', '', 24),
+        ];
+        // (anything the rule could not find: among the buildings there are, as before)
+        for (let i = 0; i < 4; i++) if (!this.homes[i]) this.homes[i] = this.spread(this.boxes.filter((b) => house(b) && zoneOfBox(b) !== ZONE.CENTRE), 1, 0, (b) => hash(b.x + i, b.z), 'home', [''])[0] || null;
+        // fences and chop shops: one in each square of `size` metres whose works and farm
+        // lots have a building for it, the lot by a hash of its cell
+        const regions = (list, size) => {
+            const by = new Map();
+            for (const l of list) { const k = Math.floor(l.x / size) * 4096 + Math.floor(l.z / size); let a = by.get(k); if (!a) by.set(k, a = []); a.push(l); }
+            return [...by.keys()].sort((a, b) => a - b).map((k) => by.get(k).sort((a, b) => hash(b.i, b.j) - hash(a.i, a.j)));
+        };
+        const WORKS = ['docks', 'industry', 'foundry', 'port', 'farm', 'woods', 'quarry'], works = of(...WORKS), atWorks = (l) => WORKS.includes(l.kind);
+        this.fences = [];
+        for (const r of regions(works, 2600)) { const p = first(r, atWorks, (b) => isWorks(b) && area(b) < 900, (b) => hash(b.z, b.x), 'fence', 'The fence', 3); if (p) this.fences.push(p); }
+        this.chops = [];
+        const CHOP_NAMES = ['Rustbelt Breakers', 'Quayside Breakers', 'Breakers Yard', 'Cedar Salvage', 'Foundry Scrap', 'Northside Auto Parts'];
+        for (const r of regions(works, 3400)) { const p = first(r, atWorks, (b) => isWorks(b) && area(b) >= 100, area, 'chop', CHOP_NAMES[this.chops.length % CHOP_NAMES.length], 3); if (p) this.chops.push(p); }
+        this.ruleCost = { chunks: built.size, ms: Math.round(performance.now() - t0) };
     }
 
     // The home of character i (the same every time for the same map).

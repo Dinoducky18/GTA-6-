@@ -30,7 +30,10 @@ import * as THREE from 'three';
 import { ROAD_BY_ID } from '../world/plan.js';
 
 const BUDGET = 500;                 // nodes expanded per frame while a route is searched
-const CLASS_COST = [0.9, 1, 1.18, 1.05];      // avenues are preferred a little, lanes avoided a little
+// Cost per metre by road class (ROAD_BY_ID order: avenue street lane rural highway dirt
+// residential): avenues and highways preferred a little, lanes and dirt tracks avoided. None
+// below 0.9, the factor of the heuristic in relax(), so A* still finds the shortest route.
+const CLASS_COST = [0.9, 1, 1.18, 1.0, 0.9, 1.35, 1.08];
 const CHEVRONS = 26, CHEV_GAP = 8;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _up = new THREE.Vector3(0, 1, 0);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -147,7 +150,7 @@ export class RouteSearch {
                 const fwd = e.a === cur, nb = fwd ? e.b : e.a;
                 if (this.driving && e.oneway && (e.oneway > 0) !== fwd) continue;
                 if (this.shut[nb] === this.gen) continue;
-                this.relax(nb, g + e.len * CLASS_COST[e.cls], cur);
+                this.relax(nb, g + e.len * (CLASS_COST[e.cls] ?? 1), cur);
             }
         }
         return this.state;

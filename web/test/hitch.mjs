@@ -26,7 +26,7 @@ try {
     page.on('pageerror', (e) => { console.error('[hitch] page error', e.message); code = 1; });
     // (settings seeded at start-up: fine here because this test never reloads the page)
     await page.addInitScript(([quality, soft]) => {
-        try { localStorage.setItem('neonharbor.settings.v1', JSON.stringify({ quality, resScale: 0.4, autoRes: false, softBody: soft, traffic: 1, people: 1, tuned: 1, manual: { quality: true, resScale: true }, weather: 'clear' })); } catch (e) { /* the game copes */ }
+        try { localStorage.setItem('sbs.settings.v1', JSON.stringify({ quality, resScale: 0.4, autoRes: false, softBody: soft, traffic: 1, people: 1, tuned: 1, manual: { quality: true, resScale: true }, weather: 'clear' })); } catch (e) { /* the game copes */ }
     }, [quality, soft]);
     await page.goto(pathToFileURL(html).href);
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 600000 });
@@ -79,11 +79,12 @@ try {
             const kind = /USE_INSTANCING/.test(src) ? 'instanced ' : '';
             const base = /MeshStandard|PHYSICAL|STANDARD/.test(src) ? 'standard' : /LAMBERT/.test(src) ? 'lambert' : /DEPTH_PACKING|vHighPrecisionZW/.test(src) ? 'depth' : /PHONG/.test(src) ? 'phong' : 'own shader';
             return `${kind}${base} [${own}] used ${p.usedTimes}x`;
-        }), programs0: g.__programs0, report: g.perf.report(), summary: g.perf.summary(), speed: g.vehicle ? g.vehicle.speed : 0, draws: info.render.calls, tris: info.render.triangles, programs: info.programs.length, textures: info.memory.textures, geometries: info.memory.geometries, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0, vehicles: g.vehicles.length, softCars: g.soft ? g.soft.cars.length : 0 };
+        }), programs0: g.__programs0, report: g.perf.report(), summary: g.perf.summary(), speed: g.vehicle ? g.vehicle.speed : 0, draws: info.render.calls, tris: info.render.triangles, programs: info.programs.length, textures: info.memory.textures, geometries: info.memory.geometries, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0, vehicles: g.vehicles.length, softCars: g.soft ? g.soft.cars.length : 0, up: g.gpuMem && g.gpuMem.up ? { ...g.gpuMem.up } : null };
     });
     console.log(`[hitch] ${path.basename(html)}, quality ${quality}, soft body ${soft ? 'on' : 'off'}: ${frames} frames in ${((Date.now() - t0) / 1000).toFixed(0)} s; ${out.draws} draws, ${(out.tris / 1000).toFixed(0)}k triangles, ${out.programs} programs, ${out.textures} textures, ${out.geometries} geometries, heap ${out.heap} MB, ${out.vehicles} vehicles (${out.softCars} soft), speed ${(out.speed * 3.6).toFixed(0)} km/h`);
     console.log(`[hitch] shader programs: ${titlePrograms} at the title screen, ${out.programs0} after the first frames of play, ${out.programs} at the end (${out.programs - out.programs0} compiled during play)`);
     if (out.fresh.length) console.log('[hitch] compiled after the title screen: ' + out.fresh.join('; '));
+    if (out.up && out.up.frames) console.log(`[hitch] uploads to the graphics card: ${(out.up.sum / out.up.frames / 1024).toFixed(1)} KB a frame on average, at most ${(out.up.max / 1048576).toFixed(2)} MB in one frame, ${out.up.big} frame(s) over 1 MB, of ${out.up.frames} drawn`);
     console.log(out.report);
     console.log('[hitch] the heaviest frames by script time:');
     for (const h of out.summary.heavy.slice(0, 14)) console.log(`  ${h.script.toFixed(1)} ms at ${(h.at / 1000).toFixed(1)} s: ${h.parts.map((p) => `${p[0]} ${p[1].toFixed(1)}`).join(', ')}${h.note ? ' | ' + h.note : ''}`);

@@ -20,10 +20,13 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { engineDSP, ENGINES, firingHz } from '../src/audio/dsp.js';
+import { roomOf } from '../src/audio/spaces.js';
 import { dB, writeWav, mono, levels, spectrum, bandPower, centroid, peakHz, bandSpread, pitchTrack, envelope, tempo } from './lib/audiotools.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const html = path.resolve(here, '..', 'dist', 'SBS-SandboxSimulator.html');
+// (the sound is the same in both builds: the lite one will do when the full one is not built)
+const full = path.resolve(here, '..', 'dist', 'SBS-SandboxSimulator.html');
+const html = fs.existsSync(full) ? full : path.resolve(here, '..', 'dist', 'SBS-SandboxSimulator-lite.html');
 const outDir = path.join(here, 'audio');
 fs.mkdirSync(outDir, { recursive: true });
 if (!fs.existsSync(html)) { console.error(`missing ${html}: run node web/build.mjs first`); process.exit(2); }
@@ -226,16 +229,20 @@ const checks = {
         note(name, 'the wail sweeps between', `${f0(lo)} and ${f0(hi)} Hz`, '650 and 1540 Hz within 6 %', Math.abs(lo / 650 - 1) < 0.06 && Math.abs(hi / 1540 - 1) < 0.06);
         const rate = (t0, t1) => {
             const q = pitchTrack(m.subarray(Math.round(t0 * sr), Math.round(t1 * sr)), sr, 450, 1900, 1024, 128).map((x) => x.hz);
-            let n = 0;
-            for (let i = 1; i < q.length; i++) if ((q[i - 1] < 1000) !== (q[i] < 1000)) n++;
+            // crossings of 1 kHz, with a little hysteresis (the head-related filter of the panner
+            // puts notches in the spectrum that make the tracked peak flicker near the line)
+            let n = 0, hi = q[0] > 1000;
+            for (let i = 1; i < q.length; i++) { if (hi && q[i] < 950) { hi = false; n++; } else if (!hi && q[i] > 1050) { hi = true; n++; } }
             return n / 2 / (t1 - t0 - 1024 / sr);
         };
         note(name, 'sweeps a second: wail / yelp', `${rate(0.4, 4.9).toFixed(2)} / ${rate(5.6, 6.95).toFixed(2)}`, '0.24 and 3.3 within 25 %', Math.abs(rate(0.4, 4.9) / 0.24 - 1) < 0.25 && Math.abs(rate(5.6, 6.95) / 3.3 - 1) < 0.25);
         note(name, 'level at 80 m / 30 m', `${f1(rmsDb(m, sr, 1, 4.8))} / ${f1(rmsDb(m, sr, 5.6, 6.9))} dBFS`, 'louder when near', rmsDb(m, sr, 5.6, 6.9) > rmsDb(m, sr, 1, 4.8) + 3);
     },
     passby(name, m, sr, r, L, R) {
-        const bal = (t0, t1) => rmsDb(L, sr, t0, t1) - rmsDb(R, sr, t0, t1);
-        note(name, 'left minus right: approaching / leaving', `${f1(bal(0.8, 2.0))} / ${f1(bal(4.0, 5.2))} dB`, 'left by 6 dB or more, then right by 6 dB or more', bal(0.8, 2.0) >= 6 && bal(4.0, 5.2) <= -6);
+        // a head-related panner: the difference between the ears grows with frequency
+        const bal = (t0, t1) => ild(L, R, sr, t0, t1);
+        const ea = bal(0.8, 2.0), eb = bal(4.0, 5.2);
+        note(name, 'left minus right, all / above 1.5 kHz: approaching; leaving', `${f1(ea.all)} / ${f1(ea.high)} dB; ${f1(eb.all)} / ${f1(eb.high)} dB`, "left by 3 / 9 dB or more, then right by as much", ea.all >= 3 && ea.high >= 9 && eb.all <= -3 && eb.high <= -9);
         const env = envelope(m, sr, 0.25);
         let best = 0;
         for (let i = 0; i < env.length; i++) if (env[i] > env[best]) best = i;
@@ -269,9 +276,89 @@ const checks = {
         note(name, 'tempo found in the onsets', `${f1(t)} beats a minute`, `${bpm} within 3 %`, Math.abs(t / bpm - 1) < 0.03);
         const sp = spec(m, sr, 0.5, 5.9, 8192);
         note(name, 'centroid / bass below 150 Hz / treble above 4 kHz / level', `${f0(centroid(sp))} Hz / ${f0(100 * bandPower(sp, 20, 150) / bandPower(sp, 20, 20000))} % / ${f1(100 * bandPower(sp, 4000, 20000) / bandPower(sp, 20, 20000))} % / ${f1(levels(m).rmsDb)} dBFS`, 'bass and treble both present', bandPower(sp, 20, 150) / bandPower(sp, 20, 20000) > 0.05 && bandPower(sp, 4000, 20000) / bandPower(sp, 20, 20000) > 0.0005);
-        radioData[name] = { t, cen: centroid(sp), bands: thirdOctaves(sp) };
+        radioData[name] = { t, cen: centroid(sp), bands: thirdOctaves(sp), rms: levels(m).rmsDb };
+    },
+    // ---- places
+    siren_pass(name, m, sr, r, L, R) {
+        // the yelp (within 45 m) while it comes (x -40 .. -10 m) and goes (10 .. 40 m), 8 m in front, at 25 m/s
+        const mid = (t0, t1) => {
+            const q = pitchTrack(m.subarray(Math.round(t0 * sr), Math.round(t1 * sr)), sr, 500, 2000, 1024, 128).map((x) => x.hz).sort((a, b) => a - b);
+            return Math.sqrt(q[Math.round(q.length * 0.1)] * q[Math.round(q.length * 0.9)]);
+        };
+        const want = (t0, t1) => { let s = 0, n = 0; for (let t = t0; t <= t1; t += 0.01) { const x = -100 + 25 * t, d = Math.hypot(x, 8); s += 343 / (343 + 25 * x / d); n++; } return s / n; };
+        const a = mid(2.4, 3.6), b = mid(4.4, 5.6), exp = want(2.4, 3.6) / want(4.4, 5.6);
+        note(name, 'Doppler: middle of the yelp coming / going', `${f0(a)} / ${f0(b)} Hz, ratio ${(a / b).toFixed(3)}`, `${exp.toFixed(3)} within 4 % (25 m/s past at 8 m)`, Math.abs(a / b / exp - 1) < 0.04);
+        const ca = ild(L, R, sr, 1.5, 3.4), cb = ild(L, R, sr, 4.6, 6.5);
+        note(name, 'left minus right above 1.5 kHz: coming / going', `${f1(ca.high)} / ${f1(cb.high)} dB`, 'left, then right, by 6 dB or more', ca.high >= 6 && cb.high <= -6);
+        const env = envelope(m, sr, 0.25);
+        let best = 0;
+        for (let i = 0; i < env.length; i++) if (env[i] > env[best]) best = i;
+        note(name, 'loudest at', `${((best + 0.5) * 0.25).toFixed(2)} s`, 'about 4 s, when it is level with the listener', Math.abs((best + 0.5) * 0.25 - 4) < 0.6);
+        note(name, 'level at 100 m / 8 m', `${f1(rmsDb(m, sr, 0.1, 0.6))} / ${f1(rmsDb(m, sr, 3.8, 4.2))} dBFS`, '15 dB or more louder close by', rmsDb(m, sr, 3.8, 4.2) - rmsDb(m, sr, 0.1, 0.6) >= 15);
+    },
+    gun_wall(name, m, sr) {
+        const open = rmsDb(m, sr, 0.3, 0.8), wall = rmsDb(m, sr, 2.3, 2.8);
+        const po = levels(m, Math.round(0.3 * sr), Math.round(0.8 * sr)).peakDb, pw = levels(m, Math.round(2.3 * sr), Math.round(2.8 * sr)).peakDb;
+        note(name, 'level in the open / behind the building (rms; peak)', `${f1(open)} / ${f1(wall)} dBFS; ${f1(po)} / ${f1(pw)} dBFS`, 'the building takes 6 dB or more off', open - wall >= 6 && po - pw >= 6);
+        // (the quiet just before each shot taken off: the country's trees hiss above 2 kHz)
+        const tilt = (t0, t1) => {
+            const s = spec(m, sr, t0, t1, 4096), b = spec(m, sr, t0 - 0.29, t0 - 0.01, 4096);
+            const hi = Math.max(1e-20, bandPower(s, 2000, 8000) - bandPower(b, 2000, 8000)), lo = Math.max(1e-20, bandPower(s, 100, 1000) - bandPower(b, 100, 1000));
+            return 10 * Math.log10(hi / lo);
+        };
+        const to = tilt(0.3, 0.6), tw = tilt(2.3, 2.6);
+        note(name, 'treble over bass (2-8 kHz / 100 Hz-1 kHz), open / behind', `${f1(to)} / ${f1(tw)} dB`, 'darker behind the building by 6 dB or more', to - tw >= 6);
+    },
+    indoor(name, m, sr) {
+        // the reverberation time from the slope of the tail: the level in 10 ms steps from 60 ms
+        // after the clap (past the direct sound) until it is within 6 dB of the quiet before it,
+        // a straight line through it in dB, and the time that line takes to fall 60 dB
+        const rt = (t0) => {
+            const floor = median(envelope(m.subarray(Math.round((t0 - 0.5) * sr), Math.round((t0 - 0.05) * sr)), sr, 0.01));
+            const env = envelope(m.subarray(Math.round(t0 * sr), Math.round((t0 + 2.4) * sr)), sr, 0.01);
+            let pk = 0;
+            for (let i = 0; i < 20; i++) if (env[i] > env[pk]) pk = i;
+            const xs = [], ys = [];
+            for (let i = pk + 6; i < env.length && env[i] > floor * 2; i++) { xs.push(i * 0.01); ys.push(20 * Math.log10(env[i])); }
+            if (xs.length < 3) return { rt: xs.length * 0.01 * 3, n: xs.length };
+            const mx = xs.reduce((a, b) => a + b) / xs.length, my = ys.reduce((a, b) => a + b) / ys.length;
+            let sxy = 0, sxx = 0;
+            for (let i = 0; i < xs.length; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sxx += (xs[i] - mx) ** 2; }
+            return { rt: -60 / (sxy / sxx), n: xs.length, tail: ys[0] - 20 * Math.log10(env[pk]) };
+        };
+        const out = rt(1.0), inn = rt(4.2), want = roomOf(300, 0.3).rt60;
+        note(name, 'reverberation time from the slope of the tail: outdoors / in the room', `${out.rt.toFixed(2)} s (${out.n * 10} ms of tail) / ${inn.rt.toFixed(2)} s (${inn.n * 10} ms)`, `outdoors under 0.6 s; the room ${want.toFixed(2)} s (Sabine) within 35 %`, out.rt < 0.6 && Math.abs(inn.rt / want - 1) < 0.35);
+        note(name, 'the tail 60 ms after the clap, below the clap: outdoors / in the room', `${f1(-(out.tail || -99))} / ${f1(-(inn.tail || -99))} dB`, 'the room 6 dB or more nearer the clap', (inn.tail || -99) - (out.tail || -99) >= 6);
+    },
+    walls(name, m, sr) {
+        const hf = (t0, t1) => 10 * Math.log10(bandPower(spec(m, sr, t0, t1, 4096), 800, 8000) + 1e-20);
+        const lf = (t0, t1) => 10 * Math.log10(bandPower(spec(m, sr, t0, t1, 4096), 30, 300) + 1e-20);
+        note(name, 'the city 800 Hz-8 kHz / 30-300 Hz: outside / inside', `${f1(hf(1, 3) - hf(4.5, 6.8))} / ${f1(lf(1, 3) - lf(4.5, 6.8))} dB less inside`, 'treble 12 dB or more less, bass less', hf(1, 3) - hf(4.5, 6.8) >= 12 && lf(1, 3) - lf(4.5, 6.8) > 3);
+    },
+    radio_dj(name, m, sr) {
+        // the jingle: about 1.2 s after the switch at 0.3 s, a sweep, then the chord climbs (A, C, E)
+        const sp = spec(m, sr, 2.2, 2.9, 16384);
+        const found = [440, 523.25, 659.25].map((f) => prominence(sp, f, 0.02));
+        note(name, 'the sting\'s chord A4, C5, E5', found.map((p) => `${f1(p.hz)} Hz (${f0(p.db)} dB)`).join(', '), 'each within 2 %, 10 dB above the surroundings', found.every((p, i) => Math.abs(p.hz / [440, 523.25, 659.25][i] - 1) < 0.02 && p.db >= 10));
+        const before = rmsDb(m, sr, 0.8, 1.45), after = rmsDb(m, sr, 3.9, 4.5);
+        note(name, 'the band before the jingle / after it (it ducks under the sting and comes back)', `${f1(before)} / ${f1(after)} dBFS`, 'both playing, within 6 dB of each other', before > -45 && after > -45 && Math.abs(after - before) < 6);
+    },
+    radio_nearby(name, m, sr) {
+        // the car idles beside the listener; at 3 s its radio comes on, heard through its glass
+        const band = (t0, t1) => 10 * Math.log10(bandPower(spec(m, sr, t0, t1, 4096), 60, 1600) + 1e-20);
+        note(name, 'level 60 Hz-1.6 kHz with the radio on, over off', `${f1(band(3.6, 5.9) - band(0.8, 2.9))} dB more`, '3 dB or more', band(3.6, 5.9) - band(0.8, 2.9) >= 3);
+        // its beat: the onsets of the band (in 5 ms steps) stand out of the steady engine
+        const flux = (t0, t1) => { const e = envelope(highpass(m, sr, 150).subarray(Math.round(t0 * sr), Math.round(t1 * sr)), sr, 0.005); let s = 0; for (let i = 1; i < e.length; i++) s += Math.max(0, e[i] - e[i - 1]); return s / (t1 - t0); };
+        note(name, 'onsets a second (sum of the rises of the level), radio on / off', `${(flux(3.6, 5.9) / flux(0.8, 2.9)).toFixed(2)} times`, '1.3 times or more', flux(3.6, 5.9) / flux(0.8, 2.9) >= 1.3);
+        const lvl = rmsDb(m, sr, 3.6, 5.9);
+        note(name, 'level beside the car / in your own car (radio_lounge)', `${f1(lvl)} / ${radioData.radio_lounge ? f1(radioData.radio_lounge.rms) : '?'} dBFS`, 'faint: 10 dB or more below', !radioData.radio_lounge || radioData.radio_lounge.rms - lvl >= 10);
     },
 };
+// difference between the ears in dB, over everything and above 1.5 kHz
+function ild(L, R, sr, t0, t1) {
+    const a = spec(L, sr, t0, t1, 4096), b = spec(R, sr, t0, t1, 4096);
+    return { all: 10 * Math.log10(bandPower(a, 20, 20000) / bandPower(b, 20, 20000)), high: 10 * Math.log10(bandPower(a, 1500, 8000) / bandPower(b, 1500, 8000)) };
+}
 function cv(arr) { let s = 0, q = 0; for (const v of arr) { s += v; q += v * v; } const mean = s / arr.length; return Math.sqrt(Math.max(0, q / arr.length - mean * mean)) / (mean || 1); }
 function highpass(x, sr, fc) {
     const out = new Float32Array(x.length), a = Math.exp(-2 * Math.PI * fc / sr);
@@ -298,7 +385,10 @@ try {
     await page.waitForFunction(() => window.__NH_audio, null, { timeout: 60000 });
     const shown = await page.evaluate(() => !document.getElementById('soundtest').classList.contains('hidden') && document.querySelectorAll('#soundtest button').length);
     note('sound test', 'the screen opens on its own (#soundtest) with its buttons', `${shown} buttons`, '20 or more', shown >= 20);
-    const scenes = await page.evaluate(() => window.__NH_audio.scenes);
+    // NH_AUDIO_ONLY=regex renders only the scenes it matches (for working on one sound;
+    // the comparisons and the fallback are then left out)
+    const only = process.env.NH_AUDIO_ONLY ? new RegExp(process.env.NH_AUDIO_ONLY) : null;
+    const scenes = (await page.evaluate(() => window.__NH_audio.scenes)).filter((n) => !only || only.test(n));
     for (const name of scenes) {
         const t0 = Date.now();
         const r = await page.evaluate((n) => window.__NH_audio.render(n), name);
@@ -323,6 +413,7 @@ try {
         const d = bandDiff(rd[rn[i]].bands, rd[rn[j]].bands);
         note('radio', `${rn[i]} against ${rn[j]}: spectra / tempo`, `${f1(d)} dB / ${f1(rd[rn[i]].t)} and ${f1(rd[rn[j]].t)} bpm`, 'spectra 3 dB or more apart', d >= 3);
     }
+    if (only) throw new Error('only some scenes (NH_AUDIO_ONLY): the rest is left out');
     // the fallback: the same engine on the main thread (no AudioWorklet)
     const fb = await page.evaluate(() => window.__NH_audio.render('steady_i4', { noWorklet: true }));
     const fm = mono([dec(fb.left), dec(fb.right)]);

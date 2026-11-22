@@ -40,6 +40,7 @@ import { makeInstanced } from '../nearfield.js';
 import { box as gbox, merge } from '../../core/geom.js';
 
 const TIERS = {
+    verylow: { radius: 9, keep: 16, max: 1, density: 0.3, people: 1, storeys: 1, props: 60 },      // (Very low: core/settings.js)
     low: { radius: 15, keep: 26, max: 2, density: 0.45, people: 3, storeys: 2, props: 110 },
     medium: { radius: 22, keep: 34, max: 3, density: 0.7, people: 6, storeys: 3, props: 160 },
     high: { radius: 30, keep: 44, max: 4, density: 1, people: 10, storeys: 3, props: 220 },
@@ -731,6 +732,7 @@ export class Interiors {
                 if (op.door) return false;          // the door itself is another collider
                 if (op.kind !== 'win' && op.kind !== 'shopwin') return false;
                 if (D && (D.glass[ci] >> k) & 1) return true;
+                if (shoot === 'solid') return false;  // a blow or a spray can meets the glass (crime/tools.js)
                 if (!shoot) return true;            // a look goes through glass
                 if (this.game.destruction) this.game.destruction.breakGlass(B, ci, k, x, y, z, dx, dy, dz, true);
                 return true;

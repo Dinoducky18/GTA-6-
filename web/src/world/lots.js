@@ -12,15 +12,16 @@
 import { Rng, mulberry32, hash2, fbm2, clamp, lerp } from '../core/rng.js';
 import { D, DISTRICTS, GRID, ROAD_BY_ID, ROAD, PARK, LAKE, RUNWAY, AIRFIELD_PAD, WORLD, HM_NX, HM_NZ, QUARRY, HARLOW_LAKE } from './plan.js';
 import { FAC } from './styles.js';
-import { SHOPS, LOCAL, HOTELS, FIRMS, ROADSIDE } from '../data/brands.js';
+import { SHOPS, LOCAL, HOTELS, FIRMS, ROADSIDE, PLACE_SIGNS } from '../data/brands.js';
 import { countyGenerators, cropOf } from './lots_county.js';
+import { districtGenerators } from './districts/index.js';
 
-export const SIGN_NAMES = [...SHOPS, ...LOCAL, ...HOTELS, ...FIRMS, ...ROADSIDE];
+export const SIGN_NAMES = [...SHOPS, ...LOCAL, ...HOTELS, ...FIRMS, ...ROADSIDE, ...PLACE_SIGNS];
 const SIGN_SHOP0 = 0, SIGN_SHOPN = SHOPS.length + LOCAL.length;
 const SIGN_HOTEL0 = SIGN_SHOPN, SIGN_FIRM0 = SIGN_HOTEL0 + HOTELS.length;
 
 export const TREE = { BROAD: 0, PINE: 1, PALM: 2, CYPRESS: 3, CACTUS: 4 };
-export const PROP = { LAMP: 0, BENCH: 1, BIN: 2, HYDRANT: 3, BUSSTOP: 4, MAILBOX: 5, UMBRELLA: 6, LIFEGUARD: 7, BOLLARD: 8, CONE: 9, BARRIER: 10, TLIGHT: 11, BILLBOARD: 12, PHONE: 13 };
+export const PROP = { LAMP: 0, BENCH: 1, BIN: 2, HYDRANT: 3, BUSSTOP: 4, MAILBOX: 5, UMBRELLA: 6, LIFEGUARD: 7, BOLLARD: 8, CONE: 9, BARRIER: 10, TLIGHT: 11, BILLBOARD: 12, PHONE: 13, TURBINE: 14 };
 export const CAR_KINDS = ['saloon', 'hatch', 'suv', 'pickup', 'van', 'muscle', 'super'];
 
 const PAINTS = [0xc8ccd2, 0x1d1f24, 0xf2f2f0, 0x7a0e12, 0x16335f, 0x9aa3ad, 0x2c4a2f, 0xb8860b, 0x5a1d6b, 0xd65a1a, 0x0f6f8f, 0x3a3a40, 0xe8d9b0, 0x8b1a1a];
@@ -162,6 +163,7 @@ export function populate(plan, seed, opts = {}) {
         const r = { x0: Math.max(lx[a], lx[a + nx]) + ins(W), x1: Math.min(lx[a + 1], lx[a + nx + 1]) - ins(E), z0: Math.max(lz[a], lz[a + 1]) + ins(N), z1: Math.min(lz[a + nx], lz[a + nx + 1]) - ins(S), N, S, W, E, i, j, lot: a };
         r.w = r.x1 - r.x0; r.d = r.z1 - r.z0; r.cx = (r.x0 + r.x1) / 2; r.cz = (r.z0 + r.z1) / 2;
         r.d0 = d0; r.kind = DISTRICTS[d0].kind;
+        r.mx = mx; r.mz = mz;           // (the lattice middle: which chunk builds the cell)
         return r;
     };
     const cellLand = (r, m = 2) => {
@@ -247,6 +249,8 @@ export function populate(plan, seed, opts = {}) {
     }
     place('lighthouse', DISTRICTS[D.NORTHSHORE].seed[0] - 1500, DISTRICTS[D.NORTHSHORE].seed[1] - 300, (r) => r.kind === 'suburb');
     place('boathouse', HARLOW_LAKE.x - 60, HARLOW_LAKE.z + HARLOW_LAKE.r + 90, (r) => r.kind === 'farm');
+    // (and those of world/districts/: the stadium, malls, hospitals, the airstrip...)
+    let dist = null;
     // strip malls and petrol stations stand at corners where main roads cross
     const majorRoad = (e) => e && (e.cls === ROAD.STREET.id || e.cls === ROAD.AVENUE.id || e.cls === ROAD.HIGHWAY.id || e.cls === ROAD.RURAL.id);
     const cornerSpecial = (r) => {
@@ -270,12 +274,27 @@ export function populate(plan, seed, opts = {}) {
     const G = {
         plan, get C() { return C; }, rng, H, minH, maxH, box, plain, cyl, gable, tree, prop, ground, sign, pad, roofStuff, cornice, shopSigns, shopSign, roadFaces, mark, isOcc,
         parkedCar: (x, z, rot, kind) => parkedCar(x, z, rot, kind), oldQuarter: (r, o) => oldQuarter(r, o),
-        signOf: (name) => Math.max(0, SIGN_NAMES.indexOf(name)), TREE, PROP, seed, special, bulbs: [],
+        signOf: (name) => Math.max(0, SIGN_NAMES.indexOf(name)), TREE, PROP, seed, special, bulbs: [], farmCellAt: (i, j) => farmCellAt(i, j),
+        downtown: (r, o) => downtown(r, o), containerYard: (x0, z0, x1, z1, g) => containerYard(x0, z0, x1, z1, g), cellAt: (i, j) => cellAt(i, j), cellLand: (r) => cellLand(r),
     };
     const county = countyGenerators(G);
+    dist = districtGenerators(G);
+    dist.places(place);
 
     const DT = { x: DISTRICTS[0].seed[0], z: DISTRICTS[0].seed[1], rad: 420, k: 1, tall: 1 };
     const OQ = { floors: [2, 5], shop: 0.65, ground: 'cobble', unit: [6, 10] };
+    // A cell that buildCell would give to farm() as a field or farmstead (not a petrol
+    // station or a boathouse), or null. Asked before the cell is built (lots_county.js
+    // chooses each block's farmstead by it, so the choice does not depend on what was
+    // built first).
+    const farmCellAt = (i, j) => {
+        const r = cellAt(i, j);
+        if (!r || r.kind !== 'farm' || used.has(r.lot) || r.w < 8 || r.d < 8) return null;
+        if (inLake(r.cx, r.cz, 10) || inPad(r.cx, r.cz) || inPark(r.cx, r.cz, 15) || !cellLand(r)) return null;
+        if (!special.has(r.lot)) { const cs = cornerSpecial(r); if (cs) special.set(r.lot, cs); }
+        const sp = special.get(r.lot);
+        return sp === 'petrol' || sp === 'boathouse' ? null : r;
+    };
     // What stands on one cell.
     const buildCell = (r) => {
         if (used.has(r.lot)) return;
@@ -286,6 +305,7 @@ export function populate(plan, seed, opts = {}) {
         rng.next = mulberry32((Math.imul(r.i + 1, 73856093) ^ Math.imul(r.j + 1, 19349663) ^ Math.imul(seed + 7, 83492791)) >>> 0);
         setLot(r.lot);
         const ds = DISTRICTS[r.d0];
+        if (dist.claim(r, ds)) return;
         if (!cellLand(r)) { coastCell(r, ds.kind); return; }
         if (!special.has(r.lot)) { const cs = cornerSpecial(r); if (cs) special.set(r.lot, cs); }
         switch (ds.kind) {
@@ -306,7 +326,9 @@ export function populate(plan, seed, opts = {}) {
             case 'farm': county.farm(r, ds); break;
             case 'forest': case 'woods': county.forest(r, ds); break;
             case 'quarry': county.quarry(r, ds); break;
+            default: dist.build(r, ds);
         }
+        dist.after(r, ds);
     };
 
     // ------------------------------------------------------------ chunks
@@ -372,7 +394,16 @@ export function populate(plan, seed, opts = {}) {
     // the whole land (the lots themselves are only known where a region has been built).
     const cellGround = (i, j) => {
         const r = cellAt(i, j);
-        if (!r || r.w < 8 || r.d < 8 || H(r.cx, r.cz) < 2.2) return null;
+        const type = r ? cellType(r, i, j) : null;
+        if (!type) return null;
+        r.type = type;
+        // (the open land's lots reach to the kerb where no street runs: widened once, however often asked)
+        if (!r.grown && (r.kind === 'farm' || r.kind === 'golf' || type === 'forest')) { r.grown = true; r.x0 -= r.W ? 0 : 0.6; r.x1 += r.E ? 0 : 0.6; r.z0 -= r.N ? 0 : 0.6; r.z1 += r.S ? 0 : 0.6; }
+        return r;
+    };
+    // The surface type of a cell's lot (null: none, too small or awash). Changes nothing.
+    const cellType = (r, i, j) => {
+        if (r.w < 8 || r.d < 8 || H(r.cx, r.cz) < 2.2) return null;
         let type = null;
         switch (r.kind) {
             case 'downtown': case 'midtown': case 'blocks': case 'beach': type = 'plaza'; break;
@@ -386,11 +417,13 @@ export function populate(plan, seed, opts = {}) {
             case 'golf': type = 'fairway'; break;
             case 'farm': type = cropOf(i, j, seed); break;
             case 'quarry': type = Math.hypot(r.cx - QUARRY.x, r.cz - QUARRY.z) < QUARRY.r + 90 ? 'gravel' : 'forest'; break;
+            case 'deco': case 'towers': type = 'plaza'; break;
+            case 'marina': type = 'lawn'; break;
+            case 'port': type = 'concrete'; break;
+            case 'airport': type = dist && dist.M.inField(r.cx, r.cz) ? 'grass' : 'concrete'; break;
+            case 'civic': type = 'park'; break;
         }
-        if (!type) return null;
-        r.type = type;
-        if (r.kind === 'farm' || r.kind === 'golf' || type === 'forest') { r.x0 -= r.W ? 0 : 0.6; r.x1 += r.E ? 0 : 0.6; r.z0 -= r.N ? 0 : 0.6; r.z1 += r.S ? 0 : 0.6; }
-        return r;
+        return type;
     };
 
     function downtown(r, o = DT) {
@@ -762,6 +795,7 @@ export function populate(plan, seed, opts = {}) {
     }
 
     function coastCell(r, kind) {
+        if (dist.coast(r, kind)) return;
         const g = Math.max(1.0, H(r.cx, r.cz));
         if (kind === 'beach' || kind === 'downtown' || kind === 'old') {
             // Beach: umbrellas, palms, a lifeguard tower.
@@ -815,6 +849,10 @@ export function populate(plan, seed, opts = {}) {
         town: { lamp: 36, tree: 0, furn: 0.5, park: 0.3 }, golf: { lamp: 0, tree: 0, furn: 0, park: 0 },
         farm: { lamp: 0, tree: 0, furn: 0, park: 0, posts: 0.1 }, forest: { lamp: 0, tree: 0, furn: 0, park: 0, posts: 0.25 },
         woods: { lamp: 0, tree: 0, furn: 0, park: 0, posts: 0.25 }, quarry: { lamp: 0, tree: 0, furn: 0, park: 0 },
+        // the coastal city (world/districts/)
+        deco: { lamp: 30, tree: 11, palm: true, furn: 0.8, park: 0.4 }, towers: { lamp: 28, tree: 12, furn: 1, park: 0.4, palmAve: true },
+        marina: { lamp: 36, tree: 12, palm: true, furn: 0.3, park: 0.15, noMail: true }, port: { lamp: 30, tree: 0, furn: 0.6, park: 0.25, vans: true },
+        airport: { lamp: 30, tree: 18, palm: true, furn: 0.3, park: 0.1 }, civic: { lamp: 30, tree: 10, palmAve: true, furn: 0.8, park: 0.35 },
     };
     function street(e) {
         const A = plan.nodes[e.a], B = plan.nodes[e.b];
@@ -882,6 +920,7 @@ export function populate(plan, seed, opts = {}) {
             }
         }
         // Billboards along avenues in the busy districts, and now and then beside a highway.
+        dist.street(e, { A, B, cls, dx, dz, rx, rz, startPad, endPad, usable, S, ds });
         const urban = S.furn >= 0.5;
         if ((cls === ROAD.AVENUE && urban && rng.chance(0.18)) || (highway && !S.lamp && rng.chance(0.035))) {
             const side = rng.sign();
@@ -891,7 +930,7 @@ export function populate(plan, seed, opts = {}) {
                 const g = H(x, z);
                 prop(PROP.BILLBOARD, x, z, faceRoad);
                 const fx = Math.sin(faceRoad), fz = Math.cos(faceRoad);
-                sign(x + fx * 0.35, g + 7.5, z + fz * 0.35, faceRoad, 9, 3.2, rng.int(0, SIGN_NAMES.length - 1));
+                sign(x + fx * 0.35, g + 7.5, z + fz * 0.35, faceRoad, 9, 3.2, rng.int(0, SIGN_NAMES.length - PLACE_SIGNS.length - 1));
             }
         }
     }
@@ -1062,6 +1101,7 @@ export function populate(plan, seed, opts = {}) {
         const dens = {
             downtown: 0.02, docks: 0.01, beach: 0.05, old: 0.03, villas: 0.3, industry: 0.04, airfield: 0.015, ridge: 0.62, midtown: 0.02, blocks: 0.03, foundry: 0.03,
             suburb: 0.03, village: 0.03, golf: 0.035, town: 0.05, farm: 0.006, forest: 0.5, woods: 0.4, quarry: 0.1,
+            deco: 0.04, marina: 0.06, towers: 0.02, port: 0.005, airport: 0.01, civic: 0.06,
         };
         const treeScale = opts.treeDensity ?? 1;
         const a0 = Math.ceil((ch.x0 - gx0) / step), a1 = Math.ceil((ch.x0 + ch.size - gx0) / step);
@@ -1091,7 +1131,7 @@ export function populate(plan, seed, opts = {}) {
                 else if (kind === 'woods' || kind === 'quarry') type = hash2(Math.round(jx), Math.round(jz), 7) < 0.4 ? TREE.PINE : TREE.BROAD;
                 else if (kind === 'villas') type = hash2(Math.round(jx), Math.round(jz), 8) < 0.3 ? TREE.CYPRESS : hash2(Math.round(jx), Math.round(jz), 9) < 0.35 ? TREE.PINE : TREE.BROAD;
                 else if (kind === 'airfield') type = TREE.CACTUS;
-                else if (kind === 'beach') type = TREE.PALM;
+                else if (kind === 'beach' || kind === 'deco' || kind === 'marina' || kind === 'civic' || kind === 'airport') type = hash2(Math.round(jx), Math.round(jz), 8) < 0.7 ? TREE.PALM : TREE.BROAD;
                 else if (kind === 'suburb' || kind === 'golf' || kind === 'town') type = hash2(Math.round(jx), Math.round(jz), 8) < 0.15 ? TREE.PINE : TREE.BROAD;
                 tree(jx, jz, type, 0.75 + 0.6 * hash2(Math.round(jx), Math.round(jz), 10), !woods || hash2(Math.round(jx), Math.round(jz), 12) < (kind === 'ridge' ? 0.5 : 0.35));
             }
@@ -1141,6 +1181,8 @@ export function populate(plan, seed, opts = {}) {
         add(C.spots.police, BW[0] - 180, BW[1] + 60, { name: "Brightwater sheriff's office" });
         add(C.spots.police, CF[0] + 90, CF[1] + 90, { name: "Cedar Fork sheriff's office" });
         add(C.spots.gunshops, CF[0] + 50, CF[1] - 150, { name: 'Harbor Arms Cedar Fork' });
+        // and every county more of them (world/districts/index.js)
+        dist.spots(C, add);
         // Stunt ramps on long straight runs.
         const ramps = [];
         const runs = [];
@@ -1151,7 +1193,8 @@ export function populate(plan, seed, opts = {}) {
             runs.push(e);
         }
         const rr = new Rng(seed * 31 + 5);
-        for (let k = 0; k < 400 && ramps.length < 10; k++) {
+        // (ten more since the counties: the first ten come out as they always did)
+        for (let k = 0; k < 900 && ramps.length < 20; k++) {
             const e = rr.pick(runs); if (!e) break;
             const A = plan.nodes[e.a], B = plan.nodes[e.b];
             if (ramps.some((r) => Math.hypot(r.x - A.x, r.z - A.z) < 300)) continue;
@@ -1177,7 +1220,8 @@ export function populate(plan, seed, opts = {}) {
     const USE = { wheat: 'field', corn: 'field', soy: 'field', hay: 'field', plough: 'field', pasture: 'pasture', forest: 'forest', lawn: 'garden', grass: 'garden',
         plaza: 'paved', cobble: 'paved', concrete: 'paved', fairway: 'golf', desert: 'scrub', gravel: 'quarry', dirt: 'yard' };
     const ZONE_OF = { downtown: 'centre', midtown: 'centre', beach: 'centre', old: 'old town', blocks: 'old town', villas: 'residential', docks: 'industrial', industry: 'industrial',
-        foundry: 'industrial', suburb: 'suburb', village: 'suburb', town: 'suburb', farm: 'farmland', airfield: 'open', ridge: 'open', forest: 'open', woods: 'open', golf: 'open', quarry: 'open' };
+        foundry: 'industrial', suburb: 'suburb', village: 'suburb', town: 'suburb', farm: 'farmland', airfield: 'open', ridge: 'open', forest: 'open', woods: 'open', golf: 'open', quarry: 'open',
+        deco: 'centre', towers: 'centre', civic: 'centre', marina: 'residential', port: 'industrial', airport: 'open' };
     const lotInfo = (r) => {
         const g = cellGround(r.i, r.j), sp = special.get(r.lot) || null;
         const road = (e) => (e ? ROAD_BY_ID[e.cls].name : null);
@@ -1206,6 +1250,9 @@ export function populate(plan, seed, opts = {}) {
             water, waterEdge: Math.abs(inland) < 40, inland, elevation: h, road: nr ? { class: ROAD_BY_ID[nr.edge.cls].name, dist: nr.dist } : null,
         };
     };
+    // The surface of the lot under a spot ('lawn', 'plaza', 'wheat'...; null: a road, the sea,
+    // or a lot with no surface of its own). Cheap enough to ask per fire step.
+    C0.surfaceAt = (x, z) => { const r = lotAt(x, z); return r ? cellType(r, r.i, r.j) : null; };
     // The lots within r metres of a spot that pred(lot) accepts, nearest first (at most `max`).
     C0.lotsNear = (x, z, r, pred = () => true, max = 200) => {
         const out = [], ci = Math.round((x - GRID.x0) / GRID.pitch - 0.5), cj = Math.round((z - GRID.z0) / GRID.pitch - 0.5), n = Math.ceil(r / GRID.pitch) + 1;

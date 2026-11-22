@@ -48,6 +48,7 @@ export const BODY = B;
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qs = new THREE.Quaternion(), _qh = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
 const _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _c = new THREE.Color(), _x = new THREE.Vector3(1, 0, 0), _yAx = new THREE.Vector3(0, 1, 0), _zAx = new THREE.Vector3(0, 0, 1), _I = new THREE.Quaternion();
+const RGB = new Map();      // colour (0xrrggbb) -> its linear RGB, for box()
 const _bx = new THREE.Vector3(), _by = new THREE.Vector3(), _bz = new THREE.Vector3(), _bm = new THREE.Matrix4();
 const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -190,9 +191,11 @@ export class FigurePool {
         _m.compose(_v, q, _s.set(sx, sy, sz));
         const i = this.n++;
         _m.toArray(this.mesh.instanceMatrix.array, i * 16);
-        _c.setHex(color);
+        // (a colour is turned into linear RGB once: Color.setHex allocates on the way)
+        let rgb = RGB.get(color);
+        if (rgb === undefined) { _c.setHex(color); rgb = new Float32Array([_c.r, _c.g, _c.b]); RGB.set(color, rgb); }
         const c = this.mesh.instanceColor.array;
-        c[i * 3] = _c.r; c[i * 3 + 1] = _c.g; c[i * 3 + 2] = _c.b;
+        c[i * 3] = rgb[0]; c[i * 3 + 1] = rgb[1]; c[i * 3 + 2] = rgb[2];
         const a = this.mesh.geometry.attributes.aFx.array;
         a[i * 2] = fx; a[i * 2 + 1] = ghost;
     }
@@ -226,7 +229,9 @@ function boneQuat(out, dir, fwd) {
     return out.setFromRotationMatrix(_bm);
 }
 
-const SIDES = [['L', 1], ['R', -1]];
+// (the joints' names by side, spelt out: making them with 'cl' + S every frame made strings)
+const SIDE_NAMES = (S) => ({ cl: 'cl' + S, ua: 'ua' + S, fa: 'fa' + S, h: 'h' + S, g: 'g' + S, th: 'th' + S, sh: 'sh' + S, ft: 'ft' + S, toe: 'toe' + S });
+const SIDES = [['L', 1, SIDE_NAMES('L')], ['R', -1, SIDE_NAMES('R')]];
 export class Figure {
     constructor(pool, look) {
         this.pool = pool;
@@ -320,9 +325,10 @@ export class Figure {
         f.eyeL.q.copy(f.head.q).multiply(_q); f.eyeR.q.copy(f.eyeL.q);
         f.eyeL.p.copy(D.eye[0]).applyQuaternion(f.head.q).add(f.head.p);
         f.eyeR.p.copy(D.eye[1]).applyQuaternion(f.head.q).add(f.head.p);
-        for (const [S, t] of SIDES) {
+        for (let si = 0; si < 2; si++) {
+            const S = SIDES[si][0], t = SIDES[si][1], N = SIDES[si][2];
             // arm: the collar bone lifts as the arm goes up
-            const A = D.arm[t], o = t > 0 ? P.LSP : P.RSP, cl = f['cl' + S], ua = f['ua' + S], fa = f['fa' + S], hd = f['h' + S], gp = f['g' + S];
+            const A = D.arm[t], o = t > 0 ? P.LSP : P.RSP, cl = f[N.cl], ua = f[N.ua], fa = f[N.fa], hd = f[N.h], gp = f[N.g];
             const lift = c01((Math.abs(a[o + 1]) + Math.max(0, a[o]) * 0.6 - 1.1) / 1.5) * 0.42;
             cl.q.copy(f.chest.q).multiply(_q.setFromAxisAngle(_zAx, t * lift));
             cl.p.copy(A.clav).applyQuaternion(f.chest.q).add(f.chest.p);
@@ -331,7 +337,7 @@ export class Figure {
             this.limb(f.chest, ua, fa, hd, a[o], t * a[o + 1], t * a[o + 2], -a[o + 3], A.upper, A.fore, ik, t, true, A.palm);
             gp.p.set(0, -A.palm, 0).applyQuaternion(hd.q).add(hd.p); gp.q.copy(hd.q);
             // leg
-            const Lg = D.leg[t], l = t > 0 ? P.LHP : P.RHP, th = f['th' + S], sh = f['sh' + S], ft = f['ft' + S], toe = f['toe' + S];
+            const Lg = D.leg[t], l = t > 0 ? P.LHP : P.RHP, th = f[N.th], sh = f[N.sh], ft = f[N.ft], toe = f[N.toe];
             th.p.copy(Lg.hip).applyQuaternion(f.pelvis.q).add(f.pelvis.p);
             const fk = this.ik[t > 0 ? 'footL' : 'footR'];
             this.limb(f.pelvis, th, sh, ft, a[l], t * a[l + 1], t * a[l + 2], a[l + 3], Lg.thigh, Lg.shin, fk, t, false, 0);
@@ -364,8 +370,9 @@ export class Figure {
         f.head.p.copy(D.head).applyQuaternion(f.neck.q).add(f.neck.p);
         f.eyeL.q.copy(f.head.q); f.eyeR.q.copy(f.head.q);
         f.eyeL.p.copy(D.eye[0]).applyQuaternion(f.head.q).add(f.head.p); f.eyeR.p.copy(D.eye[1]).applyQuaternion(f.head.q).add(f.head.p);
-        for (const [S, t] of SIDES) {
-            const A = D.arm[t], cl = f['cl' + S], ua = f['ua' + S], fa = f['fa' + S], hd = f['h' + S], gp = f['g' + S], i0 = t > 0 ? 3 : 6;
+        for (let si = 0; si < 2; si++) {
+            const S = SIDES[si][0], t = SIDES[si][1], N = SIDES[si][2];
+            const A = D.arm[t], cl = f[N.cl], ua = f[N.ua], fa = f[N.fa], hd = f[N.h], gp = f[N.g], i0 = t > 0 ? 3 : 6;
             cl.q.copy(f.chest.q); cl.p.copy(A.clav).applyQuaternion(f.chest.q).add(f.chest.p);
             ua.p.copy(A.sh).applyQuaternion(cl.q).add(cl.p);
             const fwd = _v4.set(0, 0, 1).applyQuaternion(f.chest.q);
@@ -374,7 +381,7 @@ export class Figure {
             boneQuat(fa.q, _v.subVectors(g(i0 + 2, _v2), g(i0 + 1, _v3)), fwd);
             hd.p.set(0, -A.fore, 0).applyQuaternion(fa.q).add(fa.p); hd.q.copy(fa.q);
             gp.p.set(0, -A.palm, 0).applyQuaternion(hd.q).add(hd.p); gp.q.copy(hd.q);
-            const Lg = D.leg[t], th = f['th' + S], sh = f['sh' + S], ft = f['ft' + S], toe = f['toe' + S], j0 = t > 0 ? 9 : 12;
+            const Lg = D.leg[t], th = f[N.th], sh = f[N.sh], ft = f[N.ft], toe = f[N.toe], j0 = t > 0 ? 9 : 12;
             th.p.copy(Lg.hip).applyQuaternion(f.pelvis.q).add(f.pelvis.p);
             const pf = _v4.set(0, 0, 1).applyQuaternion(f.pelvis.q);
             boneQuat(th.q, _v.subVectors(g(j0 + 1, _v2), g(j0, _v3)), pf);
@@ -446,8 +453,9 @@ export class Figure {
         for (const [b, fr] of this.bmap) { const o = b * 7; bf[o] = fr.p.x; bf[o + 1] = fr.p.y; bf[o + 2] = fr.p.z; bf[o + 3] = fr.q.x; bf[o + 4] = fr.q.y; bf[o + 5] = fr.q.z; bf[o + 6] = fr.q.w; }
         const fin = this.dims.fingers;
         if (!fin || this.lod > 0) return;      // (further off the fingers ride on the hands: humans.js)
-        for (const [S, t] of SIDES) {
-            const hd = f['h' + S], ik = this.ik[t > 0 ? 'handL' : 'handR'];
+        for (let si = 0; si < 2; si++) {
+            const S = SIDES[si][0], t = SIDES[si][1], N = SIDES[si][2];
+            const hd = f[N.h], ik = this.ik[t > 0 ? 'handL' : 'handR'];
             const grip = Math.max(a[t > 0 ? P.LGRIP : P.RGRIP], ik ? Math.min(1, ik.w) * (this.gripMax ?? 0.8) : 0, t < 0 && this.held ? 0.85 : 0);
             for (let k = 0; k < 5; k++) {
                 const segs = fin[t][k];
@@ -507,7 +515,7 @@ export class Figure {
         }
         if (this.detail > 0) {
             const brow = a[P.BROW], mouth = Math.max(0, a[P.MOUTH]);
-            for (const s of [1, -1]) {
+            for (let s = 1; s >= -1; s -= 2) {
                 pl.box(hq, hp, s * 0.045 * hs, 0.14 * hs, 0.116 * hs, 0.032 * hs, 0.026 * hs + Math.max(0, brow) * 0.008, 0.01, 0x101014, 0, g);
                 // brows: up for fright, down and inwards for anger
                 _q2.copy(hq).multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), s * (brow < 0 ? brow * 0.5 : brow * -0.18)));
@@ -518,16 +526,16 @@ export class Figure {
         }
         // arms
         const aw = 0.092 * h * L.build, fw = 0.078 * h * L.build;
-        for (const s of ['L', 'R']) {
-            const ua = f['ua' + s], fa = f['fa' + s], hd = f['h' + s];
+        for (let k = 0; k < 2; k++) {
+            const ua = k ? f.uaR : f.uaL, fa = k ? f.faR : f.faL, hd = k ? f.hR : f.hL;
             pl.box(ua.q, ua.p, 0, -B.upper * h * 0.5, 0, aw, B.upper * h + 0.04, aw, shirt, soak * 0.6, g);
             pl.box(fa.q, fa.p, 0, -B.fore * h * 0.5, 0, fw, B.fore * h + 0.03, fw, L.sleeves ? shirt : skin, L.sleeves ? 0 : wet, g);
             if (this.detail > 0) pl.box(hd.q, hd.p, 0, -0.045 * h, 0.005, 0.045 * h, 0.1 * h, 0.085 * h, skin, wet, g);
         }
         // legs
         const lw = 0.125 * h * L.build, sw = 0.1 * h * L.build;
-        for (const s of ['L', 'R']) {
-            const th = f['th' + s], sh = f['sh' + s], ft = f['ft' + s];
+        for (let k = 0; k < 2; k++) {
+            const th = k ? f.thR : f.thL, sh = k ? f.shR : f.shL, ft = k ? f.ftR : f.ftL;
             pl.box(th.q, th.p, 0, -B.thigh * h * 0.5, 0, lw, B.thigh * h + 0.05, lw, pants, 0, g);
             pl.box(sh.q, sh.p, 0, -B.shin * h * 0.5, 0, sw, B.shin * h + 0.03, sw, L.shorts ? skin : pants, L.shorts ? wet : 0, g);
             pl.box(ft.q, ft.p, 0, -0.025 * h, 0.055 * h, 0.095 * h, 0.07 * h, 0.25 * h, L.shoes, 0, g);

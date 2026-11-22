@@ -63,7 +63,7 @@ export class People {
             if (this.seq.active) { this.seq.updatePlayer(dt, input, camYaw); return; }
             const y0 = pl.vel.y, g0 = pl.onGround;
             upd(dt, input, camYaw, vehicles, agents);
-            if (!g0 && pl.onGround && y0 < -4) this.landed = 0.35;
+            if (!g0 && pl.onGround && y0 < -4) { this.landV = -y0; this.landed = -y0 > 9.5 ? 0.9 : 0.35; }
         };
         this.landed = 0; this.knockMax = 0;
         // bodies that fall: a few ragdolls shared by whoever is knocked down near the camera
@@ -89,7 +89,7 @@ export class People {
             const car = toPhysics(a, g);
             const d = this.drivers.get(a);
             car.hasDriver = true;
-            car.driverLook = d ? d.fig.look : null;
+            car.driverLook = d ? d.fig.look : (a.driverLook || null);
             if (d) { this.drivers.delete(a); this.drivers.set(car, d); }
             return car;
         };
@@ -136,10 +136,20 @@ export class People {
         fig.solvePoints(r.p);
         return r.p;
     }
+    // The player is put somewhere else (the hospital, a new game, a switch): whatever was left
+    // of the body lying where he fell goes, with nothing kept to blend from.
+    resetPlayerBody() {
+        const e = this.playerRag;
+        if (e.rag) { this.rags.give(e.rag); e.rag = null; }
+        e.kept = null; e.blend = 0;
+        this.knockMax = 0;
+    }
     // the figure leaves its ragdoll: its bones are kept to blend from, and it faces the way the body lies
     ragEnd(e, fig) {
         const r = e.rag;
         if (!r) return;
+        // (a body that is not where the player now is, because he was moved, is not slid across)
+        if (e === this.playerRag && Math.hypot(r.p[0] - this.game.player.pos.x, r.p[2] - this.game.player.pos.z) > 3) { this.resetPlayerBody(); return; }
         e.kept = fig.keepBones(e.kept); e.blend = 1;
         fig.yaw = Math.atan2(-(r.p[6] - r.p[0]), -(r.p[8] - r.p[2]));
         fig.pos.set(r.p[0], this.ragGround(r.p[0], r.p[2], r.p[1] + 0.5), r.p[2]);
@@ -188,8 +198,7 @@ export class People {
         const pl = this.game.player, old = this.playerFig;
         const fig = this.pool.make(look);
         fig.pos.copy(old.pos); fig.yaw = old.yaw; fig.visible = old.visible; fig.ghost = old.ghost; fig.held = old.held;
-        if (this.playerRag.rag) { this.rags.give(this.playerRag.rag); this.playerRag.rag = null; }
-        this.playerRag.kept = null; this.playerRag.blend = 0;
+        this.resetPlayerBody();
         fig.hero = true;
         old.free();
         this.playerFig = fig;
@@ -271,6 +280,7 @@ export class People {
         fig.pos.copy(pl.pos); fig.yaw = pl.yaw;
         let effort = 0;
         const pr = this.playerRag;
+        if (pl.knock > 0 && this.deaths && this.deaths.player(pr, pl, fig, an, dt)) return;      // killed (deaths.js)
         if (pl.knock > 0) {
             // thrown: a falling body until it is time to get up again
             if (pl.knock > this.knockMax) this.knockMax = pl.knock;
@@ -296,9 +306,10 @@ export class People {
             if (pl.swimming) { an.play('swim', {}, 0.3); effort = 0.5; }
             else if (pl.sitting) an.play('sit', pl.sitting, 0.25);          // on a chair, a sofa, a bar stool (world/interiors)
             else if (pl.lying) an.play('down', { k: 1, spin: 0 }, 0.3);     // asleep in a bed
-            else if (!pl.onGround) an.play('air', { vy: pl.vel.y }, 0.12);
-            else if (this.landed > 0) { this.landed -= dt; an.play('land', {}, 0.05); }
-            else { an.move(pl.speed, dt); effort = Math.min(1, Math.max(0, pl.speed - 2.2) / 3.6); }
+            else if (!pl.onGround) an.play(pl.vel.y < -7.5 ? 'fallFlail' : 'air', { vy: pl.vel.y }, 0.12);
+            else if (this.landed > 0) { this.landed -= dt; an.play((this.landV || 0) > 9.5 ? 'landHard' : 'land', { v: this.landV || 6 }, 0.05); }
+            else if (this.reloads && this.reloads.override(pl, an, dt)) effort = 0.7;      // over a low wall (reloads.js)
+            else { an.move(pl.speed, dt, false, 0.2, this.reloads ? this.reloads.moveOpts(pl) : null); effort = Math.min(1, Math.max(0, pl.speed - 2.2) / 3.6); }
             // E on foot: a hand out to push the door of whatever the marker is (a garage, a dealer)
             const e = game.input.down('KeyE');
             if (e && !this.eHeld) an.playUpperBody('push');
@@ -323,6 +334,12 @@ export class People {
         }
         if (v.type === 'bike') { v.figureRider = true; return v.seatInfo || { seat: { x: 0, y: 0.8, z: -0.3 }, bars: [0.3, 1.02, 0.46], pegs: [0.17, 0.36, -0.12], bike: true }; }
         return null;
+    }
+
+    // a hand at angle a round the rim of wheel w (in the car's frame M); leaves the point in _v
+    handOnWheel(fig, name, a, w, M) {
+        _v.set(w.x - Math.sin(a) * w.r, w.y + Math.cos(a) * w.r * Math.cos(w.tilt), w.z + Math.cos(a) * w.r * Math.sin(w.tilt) - 0.02).applyMatrix4(M);
+        fig.setIK(name, _v, 1);
     }
 
     // Pose a figure at the wheel (or the bars) of a vehicle whose body frame is M.
@@ -356,17 +373,15 @@ export class People {
         fig.pos.z += slide;
         const room = info.roof - s.y - 0.16;
         const recline = Math.min(0.9, Math.max(0.16, Math.acos(Math.min(1, room / (0.84 * h)))));
-        const c = v.controls || {};
-        an.play('drive', { recline, steer: THREE.MathUtils.clamp(steer * 2.2, -0.6, 0.6), lat, brake: c.brake || 0, throttle: c.throttle || 0, look: player && this.game.rig.lookBack ? 2.2 : 0 }, 0.25);
+        const c = v.controls;
+        // (one object for the clip's arguments per figure, filled again each frame)
+        const da = an.driveArg || (an.driveArg = { recline: 0, steer: 0, lat: 0, brake: 0, throttle: 0, look: 0 });
+        da.recline = recline; da.steer = THREE.MathUtils.clamp(steer * 2.2, -0.6, 0.6); da.lat = lat; da.brake = (c && c.brake) || 0; da.throttle = (c && c.throttle) || 0; da.look = player && this.game.rig.lookBack ? 2.2 : 0;
+        an.play('drive', da, 0.25);
         an.update(dt);
         // hands on the rim, turning with it
         const w = info.steer, turn = THREE.MathUtils.clamp(-steer * 5, -1.1, 1.1);
-        const hand = (name, phi) => {
-            const a = phi + turn;
-            _v.set(w.x - Math.sin(a) * w.r, w.y + Math.cos(a) * w.r * Math.cos(w.tilt), w.z + Math.cos(a) * w.r * Math.sin(w.tilt) - 0.02).applyMatrix4(M);
-            fig.setIK(name, _v, 1);
-        };
-        hand('handL', -1.15); _cf.copy(_v); hand('handR', 1.15); _cf.add(_v).multiplyScalar(0.5);
+        this.handOnWheel(fig, 'handL', -1.15 + turn, w, M); _cf.copy(_v); this.handOnWheel(fig, 'handR', 1.15 + turn, w, M); _cf.add(_v).multiplyScalar(0.5);
         fig.setIK('footL', null); fig.setIK('footR', null);
         // (from the shoulders of the last frame: how much further forward to sit, along the car)
         const F = fig.f;
@@ -385,6 +400,9 @@ export class People {
     // aiming stance, a kick with each shot, the reload, and both hands on the gun itself.
     gunHands(dt, game, pl, fig, an) {
         const w = game.weapons;
+        // a lock picked, a door forced, a car's wires: the crime's own clip ('pick', 'push')
+        // plays and nothing is held up or aimed (weapons.armed() puts the gun away too)
+        if (game.crimes && game.crimes.freeze) { this.gunUp = false; this.toolUp = false; fig.held = null; return; }
         const armed = !!(w && w.armed() && !w.stats.melee && pl.knock <= 0 && !pl.swimming);
         if (!armed) {
             if (this.gunUp) { this.gunUp = false; an.playUpperBody(null); }
@@ -404,6 +422,8 @@ export class People {
         }
         if (this.toolUp) { this.toolUp = false; fig.held = null; }
         this.gunUp = true;
+        // reloads by kind of gun and the draw from the holster, both hands on the gun (reloads.js)
+        if (this.reloads && this.reloads.player(fig, an, w, dt)) { this.gunReload = w.reloadT > 0; this.gunKick = w.kickVis; return; }
         const reloading = w.reloadT > 0;
         if (reloading) { if (!this.gunReload) an.playUpperBody('reload'); } else if (w.kickVis > 0.9 && !(this.gunKick > 0.9)) an.playUpperBody('fire');
         else if (!an.upper || an.upperHold < 0 || (an.upper.name !== 'fire' && an.upper.name !== 'reload')) an.playUpperBody('aim');
@@ -444,6 +464,8 @@ export class People {
             fig.pos.set(o.x, o.y, o.z); fig.yaw = o.yaw;
             fig.setIK('handR', null);
             const armed = o.mode === 'out' || o.mode === 'back';
+            if (o.mode === 'dead' && this.deaths && this.deaths.officer(e, o, fig, an, dt)) continue;
+            if (this.reloads && armed && this.reloads.officer(e, o, fig, an, dt)) continue;
             if (o.mode === 'dead' || o.mode === 'down') {
                 an.playUpperBody(null);
                 if (o.mode === 'down' && o.timer <= 0) an.play('getUp', { u: 1 - o.down }, 0.15);
@@ -490,6 +512,8 @@ export class People {
             fig.detail = d2 < 45 * 45 ? 1 : 0;
             fig.pos.set(p.x, p.y, p.z); fig.yaw = p.yaw;
             let effort = 0;
+            // killed: a death by its cause, then a falling body (deaths.js)
+            if (p.mode === 'dead' && this.deaths && this.deaths.ped(e, p, fig, an, dt)) continue;
             // knocked down or killed near the camera: a falling body (far away, the canned fall)
             const falling = p.mode === 'dead' || (p.mode === 'down' && p.timer > 0);
             if (falling && !e.rag && !e.ragTried) { e.ragTried = true; fig.solve(); this.ragStart(e, fig, p.vx * 1.2, 1.2 + Math.hypot(p.vx, p.vz) * 0.25, p.vz * 1.2, p.mode === 'dead' ? 0.3 : 1); }
@@ -537,6 +561,7 @@ export class People {
                 if (this.time > e.lookAt) an.playUpperBody(p.umbrella ? 'phone' : e.habit > 0.93 ? 'text' : e.habit > 0.88 ? 'phone' : null);
                 effort = (p.cur || 0) > 2.5 ? 0.6 : 0.05;
             }
+            if (this.deaths) this.deaths.cover(e, p, an);        // keeping low after shots (deaths.js)
             // eyes: on whoever they talk to, on the player when he comes close or does something alarming
             if (d2 < 30 * 30) {
                 const pp = game.playerPos(), pd = (p.x - pp.x) ** 2 + (p.z - pp.z) ** 2;
@@ -578,22 +603,21 @@ export class People {
     updateDrivers(dt, game) {
         const drv = this.drivers;
         for (const d of drv.values()) d.seen = false;
-        const put = (key, look) => {
-            let d = drv.get(key);
-            if (!d) { const fig = this.pool.make(look || pickLook('driver')); fig.look.height = Math.min(fig.look.height, 0.98); d = { fig, anim: new Animator(fig), M: new THREE.Matrix4() }; drv.set(key, d); }
-            d.seen = true;
-            return d;
-        };
         // traffic drawn in full detail
+        // (each driver keeps the objects it hands to seated(): nothing is made per frame)
         for (const a of game.traffic.agents) {
             if (a.lod !== 0) continue;
             const sl = game.traffic.inst.slot(a.kind, 0);
             const m = sl && sl.model;
             if (!m || !m.seats) continue;
-            const d = put(a, a.kind === 'police' || a.kind === 'policesuv' ? (a.copLook || (a.copLook = copLook())) : a.driverLook);
+            // (the same person each time the car comes back into full detail: the look is kept on the agent)
+            const d = this.putDriver(a, a.kind === 'police' || a.kind === 'policesuv' ? (a.copLook || (a.copLook = copLook())) : (a.driverLook || (a.driverLook = pickLook('driver'))));
             d.M.compose(_v.set(a.x, a.y, a.z), _q.setFromAxisAngle(_yAx, a.yaw), _one);
-            const info = { seat: m.seats[0], steer: m.steer, roof: m.shape.top(m.xMid - m.seats[0].z) };
-            this.seated(d.fig, d.anim, { steerAngle: a.state === 'turn' ? a.steer : 0, forwardSpeed: () => a.v, controls: { brake: a.brake, throttle: 0.2 } }, d.M, info, dt, false);
+            const info = d.info || (d.info = { seat: null, steer: null, roof: 0, model: null });
+            if (info.model !== m) { info.model = m; info.seat = m.seats[0]; info.steer = m.steer; info.roof = m.shape.top(m.xMid - m.seats[0].z); }
+            const px = d.proxy || (d.proxy = { steerAngle: 0, agent: null, forwardSpeed() { return this.agent.v; }, controls: { brake: 0, throttle: 0.2 } });
+            px.agent = a; px.steerAngle = a.state === 'turn' ? a.steer : 0; px.controls.brake = a.brake;
+            this.seated(d.fig, d.anim, px, d.M, info, dt, false);
             if (a.honking) d.anim.playUpperBody('angry', 0.8);
             d.fig.solve(); d.fig.draw();
         }
@@ -602,16 +626,28 @@ export class People {
             // (the car of a running sequence keeps its driver in the seat until he is taken out of it)
             if (v.type !== 'car' || v === game.vehicle || (this.seq.car === v && !v.hasDriver)) continue;
             // (a patrol car whose officers are out on foot, or gone, or whose driver is being walked out, is empty)
-            const unit = game.police.units.find((u) => u.car === v), cop = !!unit;
+            let unit = null;
+            for (const u of game.police.units) if (u.car === v) { unit = u; break; }
+            const cop = !!unit;
             if (unit ? (unit.hold || unit.empty || v.hasDriver === false) : !v.hasDriver) continue;
             if (v.group.position.distanceToSquared(game.camera.position) > 60 * 60) continue;
             const info = this.seatOf(v);
             if (!info) continue;
-            const d = put(v, cop ? (v.copLook || (v.copLook = copLook())) : v.driverLook);
+            const d = this.putDriver(v, cop ? (v.copLook || (v.copLook = copLook())) : v.driverLook);
             this.seated(d.fig, d.anim, v, bodyMatrix(v, d.M), info, dt, false);
             d.fig.solve(); d.fig.draw();
         }
         for (const [k, d] of drv) if (!d.seen) { d.fig.free(); drv.delete(k); }
+    }
+
+    putDriver(key, look) {
+        let d = this.drivers.get(key);
+        if (!d) { const fig = this.pool.make(look || pickLook('driver')); fig.look.height = Math.min(fig.look.height, 0.98);
+            // (block figures fill the colours a look leaves out at random: the kept look takes them, so the car brings the same person back)
+            if (look && !this.pool.humans) Object.assign(look, fig.look);
+            d = { fig, anim: new Animator(fig), M: new THREE.Matrix4() }; this.drivers.set(key, d); }
+        d.seen = true;
+        return d;
     }
 
     // Take the driver's figure out of a car (for the sequence that drags him out).
