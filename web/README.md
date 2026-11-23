@@ -2385,6 +2385,8 @@ bodies (`settings.softBody` off, put back afterwards): the soft-body solver work
 worker between frames, and a car the test places somewhere has to be there at once.
 
 | `web/test/shots.mjs` | screenshots from fixed cameras (before / after), with draw calls, triangles and texture memory per view |
+| `web/test/crashlook.mjs` | what a crash looks like: each body type into a wall, a car, onto its roof, at Very low, Low and High, soft bodies on and off; how far the drawn body has moved, panels, glass, lamps, wheels, the engine, the damage over a save, the cost frame by frame (see "Crash damage that shows") |
+| `web/test/crumple.test.mjs` | plain node: the fold of the cheap model by speed and body type, the repair, and that the look a save keeps comes back to the millimetre (for a soft body: the solver's packed state) |
 
 The test fails on any console error, any page error, and any network request that is
 not `file:`, `data:` or `blob:`. It also checks that every indexed mesh only uses
@@ -2861,6 +2863,115 @@ Everything is made when the game starts: two instanced meshes of pieces (360 sha
 while they fly (lying ones are written once), the oldest is reused when a pool is full.
 No material, shader or geometry is made in play (`glass.mjs` checks that the renderer
 compiled no program while all of the above happened).
+
+## Crash damage that shows
+
+"Make it so that there are 50 nodes and 500 beams in the cars." The soft-body models
+already had more (170 to 192 nodes, 1,200 to 1,371 beams: the table under "How it is
+built" below), and yet a crash did not look like it. `node web/test/crashlook.mjs`
+measures what is on the screen after a crash (the vertices of the drawn body, not the
+solver's nodes) and found why:
+
+1. **The "Potato" button switches soft bodies off.** Settings, "Slow computer?", the
+   one-click button made for an Intel HD 620, sets Very low and also `softBody: false`
+   (a crash on the solver used to cost a hitch on a slow processor). From then on the
+   car is on the game's cheap model, whose crash was one shallow bowl round the point of
+   contact, capped at 32 cm and usually far less: 5 cm at 30 km/h, 17 cm at 60 km/h and
+   21 cm at 100 km/h, no glass broken at any speed, nothing at all from a 5 m drop.
+2. **With soft bodies on, the body bent but little else followed.** No pane ever
+   cracked and no lamp ever went out (the hook never told the glass and the lamps); a
+   bonnet whose latch had broken stayed within two degrees of shut; nothing flew.
+3. **From the chase camera a crash is seen from behind**, where a folded nose does not
+   show: what tells the player is what rises, flies and hangs (steam, pieces, a bonnet
+   standing up, a bumper in the road), and there was none of it below a wreck.
+4. **A soft body could drive through the car it hit.** The game sees a soft body once a
+   frame (its place comes from the solver's worker). At 20 frames a second and 60 km/h it
+   is suddenly most of a metre inside the other car; the box contact then took the
+   shallowest axis, the sideways one, along which nothing closes: the car that was hit
+   slid aside untouched and the soft body drove on (`game/collide.js`, `boxBox`: the
+   normal is now the axis along which the two are closing fastest, among those they could
+   have come in by in a frame).
+5. **A traffic car that was hit was often not made a soft body, and one that was hit
+   lightly drove off as new.** The hook looked four times a second for cars whose
+   collision cooldown (0.15 s) was running, so four hits in ten went unseen (`car.hitAt`
+   now, set for every crash); and a bumped car that came to rest went back into the
+   traffic, where every car is drawn as built (`ai/traffic.js`: a car that shows its
+   crash stays where it is until nobody is looking).
+
+What a crash does now, on either model:
+
+| | Soft body (the player's car, cars that were hit) | Cheap model (soft bodies off, other cars) |
+| --- | --- | --- |
+| The body | every vertex of the shell, the panels and the glass follows the solver's cage (`car.setCage`), front and rear crumple zones folding while the cabin holds | `vehicles/crumple.js`: the end that hit is pushed back over a crumple zone to about the depth the solver gives (16 cm at 30 km/h, 56 at 60, 80 at 90), the bonnet or boot folding up in the middle, the wings splaying; a side pushed in up to 42 cm; a roof or a floor up to 38 cm; nothing behind the zone moves |
+| Bonnet, boot, doors, bumpers | the solver's own parts: a broken latch lets a panel swing on its hinge, a broken hinge lets it fall; a lid the solver holds almost shut is shown ajar, lifting with the speed and bouncing (`applySoftState`) | a lid in the zone springs open (or comes off, hit hard enough), bumpers and mirrors come off and tumble away, a door pushed in from the side jams |
+| Wheels | camber and toe from the solver's bent arms and tie rods; burst tyres | a wheel in the zone is pushed back with the metal, leans, and steers wrong from then on (`wheel.toe`, read by `Car.step`); it may burst |
+| Glass | cracks and breaks where the cage has bent round the pane or the blow fell, and the screen at the end that hit cracks from the shock (`game/crashfx.js`, through `game/glass.js`: cubes for the side windows, a sagging laminated windscreen) | the same, by how deep the fold is at the pane |
+| Lamps | go out where the body has moved 12 cm | go out in the zone |
+| Engine | steam from a quarter damage, grey then black smoke, cuts out after a stop from more than 45 km/h, keeps cutting out once badly damaged ("The engine is failing"), and at the end catches fire and goes up (`crime/fire.js`) | the same |
+| Pieces | up to 22 bits of plastic and metal from the point of contact and a puff of dust (one pooled instanced mesh of 96, drawn only while pieces are about) | the same |
+| Feel | the crunch goes on while the car loses speed and is as loud as the energy lost, the camera shakes with it, the driver is hurt by a stop from more than 35 km/h (11 to 15 points of health at 60 km/h, 43 at 100) | the same |
+| Kept | with each character's car: the solver's state, packed (5 to 7 kB in the save), with glass, lamps, panels and tyres | the crashes themselves (seven numbers each), from which the fold is worked out again |
+
+**The numbers on screen.** With the frame counter on (Settings, "Frame counter"), a
+second line while driving a car: `body: 180 nodes, 1,260 beams, 326 bent, 42 broken` for
+a soft body (bent: beams whose rest length is no longer the one they were built with,
+counted by the solver; broken: beams that have let go), or `body: simple model (soft
+bodies off), 2 folds, 21 % damaged` on the cheap model.
+
+**Crash detail** (Settings, Picture; `settings.crashDetail`, `crashDetailOf()` in
+`core/settings.js`): *Simple* (the default at Low and Very low): the drawn body follows
+a crash ten times a second and its normals are smoothed once the shape has stopped
+changing, half the pieces fly, and only the player's car and one car that was hit are
+soft bodies. *Full* (the default from Medium up): thirty times a second, normals every
+time, all the pieces, as many soft bodies as the quality allows (2, 4, 6, 10; Very low
+used to get 6 by an oversight, it is 2). With soft bodies off a crash folds the car in
+one step either way.
+
+**Cost.** The solver is untouched (same beams, same worker, same caps; one more number
+per body per tick: the count of bent beams, recounted only when more metal has bent).
+On the main thread the drawn mesh used to be placed afresh from the cage at every
+update: all 30,000 to 50,000 vertices, then all normals. Now (`applySoftCage`) only
+the vertices whose cage nodes have moved since the last update are moved, by the change
+(so a fold from the cheap model or a sagged windscreen stays), only the buffers of the
+pieces that hold such vertices are uploaded, and nothing is allocated after the first
+call. COST_TABLE
+
+**The test** (`web/test/crashlook.mjs`, the lite build, Chromium with software
+rendering; about an hour for everything). Each body type (saloon, hatch, SUV, pickup,
+van, muscle car, box truck, bus) into a wall at 30, 60 and 100 km/h, sideways into it
+at 45, backwards at 40, tripped into a rollover at 60, dropped from 5 m, and into the
+back of a standing car at 60, at Very low, Low and High, soft bodies on and off. After
+each: how far the drawn vertices are from where they were built (shell and panels),
+panels that hang or are off, panes cracked and out, lamps out, wheels out of line and
+burst, damage, steam, whether the car drives away, the crunch, the shake and the hurt,
+the frame counter's line, and the same for the car that was struck. It fails when a car
+"looks untouched" (nothing drawn has moved 3 cm, no panel loose, no glass cracked, no
+lamp out), when the solver's cage has moved and the drawn body has not, and on any page
+error. `NH_FRAME_MS=55` makes every frame last 55 ms (18 frames a second, the owner's
+laptop) and adds the offset hit that used to go through; `NH_EXTRA=1` checks the
+Settings row, the engine (steam, cutting out, fire) and that the damage comes back after
+a save and a reload; `NH_COST=1` prints the cost frame by frame. Pictures from the chase
+camera and from outside go to `web/test/shots/crashlook/`.
+
+RESULT_TABLE
+
+Not done, or simplified:
+
+- The cheap model's fold is worked out from one point, one direction and one speed per
+  crash; it has no structure, so two crashes add up but do not interact, and a car on
+  the cheap model does not roll over (it never did: the model rights itself in the air),
+  so its roof is only flattened when it lands on it.
+- Glass, lamps and mirrors of a soft body go by how far the cage has moved at a few
+  points of each, not by forces.
+- A kept soft body takes its shape again half a second to two seconds after the game is
+  loaded (when the solver has the car and the mesh is bound to the cage); until then it
+  is drawn as built.
+- Pieces that fly are one grey shape; they do not take the car's colour.
+- The "Potato" button still switches soft bodies off: on the owner's machine that is a
+  decision about frame time that this piece could not measure. With them off the car
+  folds as above; "Soft-body cars: On" with "Crash detail: Simple" is the next step up.
+- Traffic that is not hit stays on rails and is drawn as built; only cars that have
+  become physics cars (hit, taken, parked and struck) carry damage.
 
 ## Soft-body vehicle physics (optional, off by default)
 
