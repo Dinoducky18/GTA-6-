@@ -64,7 +64,22 @@ const FIT = {
     cinema: (c) => c.county < 2 && c.walk && (c.near.has('mall') || c.zone === 'centre'),
     offroad: (c) => c.county === 2 && (c.kind === 'farm' || c.kind === 'quarry'),
     dirtbike: (c) => c.county === 2 && (c.kind === 'forest' || c.kind === 'woods' || c.cls === R.DIRT.id),
+    // (the second round of jobs and street encounters, dealt after everything else: MORE)
+    rubbish: (c) => c.county < 2 && c.cls !== R.HIGHWAY.id && c.cls !== R.DIRT.id && c.cls !== R.LANE.id && c.zone !== 'open' && c.zone !== 'farmland',
+    bus: (c) => c.county < 2 && (c.cls === R.AVENUE.id || c.cls === R.STREET.id),
+    breakdown: (c) => c.cls !== R.HIGHWAY.id && c.cls !== R.DIRT.id && c.cls !== R.LANE.id,
+    drunk: (c) => c.cls === R.AVENUE.id || c.cls === R.STREET.id || c.cls === R.RURAL.id || c.cls === R.RESID.id,
+    fight: (c) => c.county < 2 && c.walk && (c.zone === 'centre' || c.zone === 'old town' || c.zone === 'suburb' || c.zone === 'industrial'),
+    lostdog: (c) => c.walk && (c.zone === 'suburb' || c.zone === 'residential' || c.zone === 'old town' || c.near.has('park')),
+    loose: (c) => c.county === 2 && c.cls !== R.HIGHWAY.id && (c.kind === 'farm' || c.cls === R.RURAL.id || c.cls === R.DIRT.id),
 };
+// More jobs and street encounters, one for a square (every other square in Cedar Fork),
+// dealt in turn per county after all the places above, so those keep their ids.
+const MORE = [
+    ['rubbish', 'fight', 'breakdown', 'drunk', 'bus', 'lostdog', 'breakdown', 'fight', 'drunk'],
+    ['lostdog', 'breakdown', 'bus', 'drunk', 'fight', 'rubbish', 'lostdog', 'breakdown'],
+    ['loose', 'breakdown', 'drunk', 'loose', 'lostdog'],
+];
 // the order kinds are dealt in, per county (a kind that does not suit is skipped: the
 // next spot gets it)
 const DECK = [
@@ -73,7 +88,7 @@ const DECK = [
     ['trial', 'offroad', 'tow', 'lift', 'bounty', 'dirtbike', 'meet', 'fire', 'range', 'chase', 'bar', 'ambulance'],
 ];
 // kinds played on foot (their marker is on the pavement or the verge)
-export const FOOT = new Set(['rampage', 'range', 'gym', 'hoops', 'golf', 'tennis', 'bowling', 'arcade', 'bar', 'club', 'cinema', 'fishing', 'hunt', 'bounty', 'robbery']);
+export const FOOT = new Set(['rampage', 'range', 'gym', 'hoops', 'golf', 'tennis', 'bowling', 'arcade', 'bar', 'club', 'cinema', 'fishing', 'hunt', 'bounty', 'robbery', 'fight', 'lostdog', 'loose']);
 
 // Original names: a few lists, and the district's name.
 const NAMES = {
@@ -88,6 +103,7 @@ const NAMES = {
     fire: ['Fire station callouts', 'Volunteer fire post', 'Fire watch'],
     delivery: ['Parcel depot', 'Freight yard', 'Courier hub', 'Wholesale dock'],
     taxi: ['taxi rank'],
+    rubbish: ['refuse depot'], bus: ['bus depot'],
     range: ['Gun club range', 'Clay pigeon field', 'Rifle range'],
     meet: ['Car meet', 'Night meet', 'Chrome and coffee meet', 'Tuner meet'],
     hoops: ['Basketball court'], tennis: ['Tennis courts'], golf: ['Pitch and putt'],
@@ -154,8 +170,9 @@ export function planSites(plan, C, opts = {}) {
         if (kind === 'lift') return 'Someone needs a lift';
         if (kind === 'robbery') return 'Robbery in progress';
         if (kind === 'chase') return 'Car chase';
+        if (ENC_NAME[kind]) return ENC_NAME[kind];
         if (['sprint', 'circuit', 'trial', 'offroad', 'dirtbike'].includes(kind)) return `${ctx.district} ${list[(n - 1) % list.length]}`;
-        if (['hoops', 'tennis', 'golf', 'taxi', 'ambulance', 'fire', 'delivery', 'range', 'meet'].includes(kind)) return `${ctx.district} ${list[(n - 1) % list.length].toLowerCase()}`.replace(/^(.)/, (m) => m.toUpperCase());
+        if (['hoops', 'tennis', 'golf', 'taxi', 'ambulance', 'fire', 'delivery', 'range', 'meet', 'rubbish', 'bus'].includes(kind)) return `${ctx.district} ${list[(n - 1) % list.length].toLowerCase()}`.replace(/^(.)/, (m) => m.toUpperCase());
         return list ? list[(n - 1) % list.length] : kind;
     };
     const add = (kind, s, ctx, extra = {}) => {
@@ -430,8 +447,44 @@ export function planSites(plan, C, opts = {}) {
             }
         }
     }
+    // ---------------------------------------------------------------- more jobs and encounters
+    {
+        const turn = [0, 0, 0];
+        for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+            const cx = WORLD.x0 + i * KM + Q, cz = WORLD.z0 + j * KM + Q;
+            // (the quarter of the square by its number: another one than most of the first round's)
+            const order = [[1, 0], [0, 1], [1, 1], [0, 0]];
+            let done = false;
+            for (let o = 0; o < 4 && !done; o++) {
+                const [qa, qb] = order[(o + i + j * 2) % 4];
+                const q = quarters[(j * 2 + qb) * QX + i * 2 + qa];
+                if (!q || !q.length) continue;
+                const cand = q.slice().sort((a, b) => hashE(a.id * 7 + 3) - hashE(b.id * 7 + 3)).slice(0, 16);
+                for (const e of cand) {
+                    if (e.len < 30) continue;
+                    const mid = spotOn(e, 0.5, false);
+                    if (!isLand(mid.x, mid.z) || !free(mid.x, mid.z, 95)) continue;
+                    const ctx = ctxOf(e, mid.x, mid.z);
+                    if (ctx.county < 0) continue;
+                    if (ctx.county === 2 && (i + j) % 2) { done = true; break; }
+                    const deck = MORE[ctx.county];
+                    for (let k = 0; k < deck.length; k++) {
+                        const kind = deck[(turn[ctx.county] + k) % deck.length];
+                        if (!FIT[kind](ctx)) continue;
+                        turn[ctx.county] = (turn[ctx.county] + k + 1) % deck.length;
+                        add(kind, spotOn(e, 0.5, FOOT.has(kind), hashE(e.id) < 0.5 ? 1 : -1), ctx);
+                        done = true;
+                        break;
+                    }
+                    if (done) break;
+                }
+            }
+            void cx; void cz;
+        }
+    }
     return { sites, ramps, cards, packages };
 }
+const ENC_NAME = { breakdown: 'Someone has broken down', drunk: 'Drunk driver', fight: 'Street fight', lostdog: 'Lost dog', loose: 'Loose farm animal' };
 
 const ZONE_OF = { downtown: 'centre', midtown: 'centre', beach: 'centre', old: 'old town', blocks: 'old town', villas: 'residential', docks: 'industrial', industry: 'industrial',
     foundry: 'industrial', suburb: 'suburb', village: 'suburb', town: 'suburb', farm: 'farmland', airfield: 'open', ridge: 'open', forest: 'open', woods: 'open', golf: 'open', quarry: 'open',

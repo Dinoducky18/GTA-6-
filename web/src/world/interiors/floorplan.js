@@ -518,6 +518,203 @@ const R = {
     },
 };
 
+// ------------------------------------------------------------------ the going-out places
+// Bars, night clubs, gyms, bowling alleys, arcades and cinemas (game/venues.js gives a
+// building its kind: B.special.venue). Their rooms are laid out from the way in, not
+// by chance: u runs across the room, v into it from the wall with the first door.
+function frameOf(r, B, long) {
+    const d = B.doors[0] || { nx: 0, nz: 1, x: 0, z: 0 };
+    let ix = -d.nx, iz = -d.nz;
+    const w = r.x1 - r.x0, dp = r.z1 - r.z0;
+    // (lanes run the long way of the hall, away from the end the door is nearer to)
+    if (long && (Math.abs(ix) > 0.5) !== (w >= dp)) { if (w >= dp) { ix = d.x < (r.x0 + r.x1) / 2 ? 1 : -1; iz = 0; } else { iz = d.z < (r.z0 + r.z1) / 2 ? 1 : -1; ix = 0; } }
+    const alongX = Math.abs(ix) > 0.5;
+    const D = alongX ? w : dp, W = alongX ? dp : w;
+    const rx = -iz, rz = ix;
+    const ox = (r.x0 + r.x1) / 2 - ix * D / 2, oz = (r.z0 + r.z1) / 2 - iz * D / 2;
+    return { W, D, hw: W / 2, ix, iz, rx, rz, x: (u, v) => ox + rx * u + ix * v, z: (u, v) => oz + rz * u + iz * v,
+        in: Math.atan2(ix, iz), out: Math.atan2(-ix, -iz), right: Math.atan2(rx, rz), left: Math.atan2(-rx, -rz) };
+}
+// Is the outer wall nearest (x, z) plain wall for hw metres either side (no window, shop front or door)?
+function solidWall(B, x, z, hw) {
+    const p = B.parts[0], cells = B.faceCells0;
+    if (!cells) return true;
+    const dist = [z - p.z0, p.x1 - x, p.z1 - z, x - p.x0];
+    let f = 0;
+    for (let k = 1; k < 4; k++) if (dist[k] < dist[f]) f = k;
+    const a = f === 0 ? x - p.x0 : f === 1 ? z - p.z0 : f === 2 ? p.x1 - x : p.z1 - z;
+    for (const c of cells[f]) for (const op of c.ops) if (op.a0 < a + hw + 0.1 && op.a1 > a - hw - 0.1) return false;
+    return true;
+}
+// a thing at (u, v); `must`: the first of the places that is free, else the first all the same
+const vput = (F, f, r, type, u, v, rot, o = {}) => F.at(type, f.x(u, v), f.z(u, v), rot, { room: r, ...o });
+function vmust(F, f, r, type, places, o = {}) {
+    for (const [u, v, rot] of places) { const it = vput(F, f, r, type, u, v, rot, o); if (it) return it; }
+    const [u, v, rot] = places[0];
+    return vput(F, f, r, type, u, v, rot, { ...o, force: true });
+}
+// the counter with the bottles behind it, the keeper and three stools; returns the counter
+function vcounter(F, f, r, places, tint, cash) {
+    const back = vmust(F, f, r, 'bottles', places, { clear: 2.3 });
+    if (!back) return null;
+    const fx = Math.sin(back.rot), fz = Math.cos(back.rot);
+    const b = F.at('bar', back.x + fx * 1.45, back.z + fz * 1.45, back.rot, { room: r, force: true });
+    if (!b) return null;
+    b.use = 'vdrink';
+    F.items.push({ t: 'till', x: b.x - fz * 0.8, y: F.y + 1.12, z: b.z + fx * 0.8, rot: back.rot + Math.PI, use: 'till', cash });
+    F.person(back.x + fx * 0.72, back.z + fz * 0.72, back.rot, 'stand', 'keeper', undefined, { look: { shirt: 0x1d1f24, pants: 0x1d1f24, sleeves: 1 } });
+    for (let i = -1; i <= 1; i++) {
+        const st = F.at('stool', b.x + fx * 0.72 + fz * i * 0.75, b.z + fz * 0.72 - fx * i * 0.75, back.rot + Math.PI, { room: r, use: 'sit', tint, pad: -0.3 });
+        if (st && i === 0) F.person(st.x, st.z, st.rot, 'sit', 'guest', F.y + 0.75, { doing: 'drink' });
+    }
+    return b;
+}
+const NEONS = [0xff3fa4, 0x29d8ff, 0x9a4dff, 0xffd23f, 0x4dff9a, 0xff5a3a];
+const V = {
+    vbar(F, r, B) {
+        const f = frameOf(r, B), hw = f.hw, D = f.D;
+        vcounter(F, f, r, [[-hw * 0.35, D - 0.2, f.out], [hw * 0.35, D - 0.2, f.out]], 0x7a2a2a, 150 + F.rng.int(0, 500));
+        // the dartboard on a side wall, the line 2.37 m in front of it, the way between kept clear
+        // (on a stretch of wall without a window or a shop front, where there is one)
+        const spots = [];
+        for (const t of [0.42, 0.62, 0.25, 0.8]) spots.push([hw - 0.07, D * t, f.left], [-hw + 0.07, D * t, f.right]);
+        for (const t of [0.6, -0.6, 0.85, -0.85]) spots.push([hw * t, D - 0.07, f.out]);
+        const solid = spots.filter(([u, v]) => solidWall(B, f.x(u, v), f.z(u, v), 0.5));
+        const db = vmust(F, f, r, 'dartboard', solid.length ? solid : spots, { solid: false, clear: 2.9 });
+        if (db) {
+            db.use = 'darts';
+            const fx = Math.sin(db.rot), fz = Math.cos(db.rot);
+            const line = F.at('oche', db.x + fx * 2.37, db.z + fz * 2.37, db.rot, { room: r, ghost: true, force: true, y: F.y + 0.01 });
+            if (line) line.use = 'darts';        // (E at the line as well as at the board)
+        }
+        const pt = vmust(F, f, r, 'pooltable', [[-hw + 2.1, 3.5, f.in], [hw - 2.1, 3.5, f.in], [0, 3.6, f.in], [-hw + 2.1, D - 4.6, f.in]], { pad: 0.75 });
+        if (pt) { pt.use = 'pool'; F.person(pt.x + f.rx * 1.25, pt.z + f.rz * 1.25, Math.atan2(-f.rx, -f.rz), 'stand', 'guest'); }
+        for (const [u, v] of [[hw - 1.3, D - 1.5], [hw - 1.3, 1.5], [-hw + 1.3, 1.4], [0, D * 0.5], [-hw + 1.3, D - 1.6]]) {
+            const tb = vput(F, f, r, 'round', u, v, 0, { pad: 0.45 });
+            if (!tb) continue;
+            for (const s of [-1, 1]) { const ch = F.at('stool', tb.x + s * 0.68, tb.z, s > 0 ? -HALF : HALF, { room: r, use: 'sit', tint: 0x4a2a2a, pad: -0.4 }); if (ch && s < 0 && F.rng.next() < 0.6) F.person(ch.x, ch.z, ch.rot, 'sit', 'guest', F.y + 0.75, { doing: 'drink' }); }
+        }
+        for (let i = 0; i < 2; i++) if (F.opt(0.9)) F.wall(r, 'booth', { tint: 0x6a2a2a, use: 'sit', clear: 0.3 });
+        for (let i = 0; i < 3; i++) F.wall(r, 'neon', { tint: NEONS[i + 3], ghost: true, force: true, gap: 0.0, solid: false });
+        F.lamp(r);
+    },
+    vclub(F, r, B) {
+        const f = frameOf(r, B), hw = f.hw, D = f.D;
+        const cx = f.x(0, D / 2), cz = f.z(0, D / 2);
+        const fl = F.at('dancefloor', cx, cz, 0, { room: r, ghost: true, force: true, y: F.y + 0.014 });
+        if (fl) { fl.use = 'dance'; F.block(cx - 2.3, cz - 2.3, cx + 2.3, cz + 2.3); }
+        const dj = vmust(F, f, r, 'djbooth', [[0, D - 1.25, f.out]], { clear: 0.6 });
+        if (dj) { dj.use = 'dj'; F.person(dj.x - Math.sin(dj.rot) * 0.72, dj.z - Math.cos(dj.rot) * 0.72, dj.rot, 'stand', 'worker', undefined, { doing: 'dj', look: { shirt: 0x9a4dff, pants: 0x141518 } }); }
+        for (const s of [-1, 1]) vput(F, f, r, 'speaker', s * 1.9, D - 0.4, f.out, {});
+        vcounter(F, f, r, [[hw - 0.2, D * 0.32, f.left], [-hw + 0.2, D * 0.32, f.right]], 0x2a2a34, 400 + F.rng.int(0, 900));
+        for (let i = 0; i < 4; i++) if (F.opt(0.95)) F.wall(r, 'booth', { tint: 0x3a1a4a, use: 'sit', clear: 0.3 });
+        for (let i = 0; i < 8; i++) F.wall(r, 'neon', { tint: NEONS[i % 5], ghost: true, force: true, gap: 0.0, solid: false });
+        for (let i = 0; i < 6; i++) F.person(cx + (F.rng.next() - 0.5) * 3.4, cz + (F.rng.next() - 0.5) * 3.4, F.rng.next() * 6.28, 'dance', 'guest');
+    },
+    vgym(F, r, B) {
+        const f = frameOf(r, B), hw = f.hw, D = f.D;
+        const n = Math.max(1, Math.min(4, Math.floor((f.W - 1.4) / 1.4)));
+        for (let k = 0; k < n; k++) {
+            const t = vput(F, f, r, 'treadmill', (k - (n - 1) / 2) * 1.4, D - 1.15, f.out, { force: k === 0 });
+            if (t) { t.use = 'treadmill'; if (k === 1) F.person(t.x, t.z, f.in, 'stand', 'guest', F.y + 0.2, { doing: 'run' }); }
+        }
+        const nb = Math.max(1, Math.min(3, Math.floor((D - 5.2) / 2.5)));
+        for (let k = 0; k < nb; k++) {
+            const b = vput(F, f, r, 'weightbench', -hw + 1.7, 2.9 + k * 2.5, f.right, { tint: 0x23262b, force: k === 0, pad: 0.3 });
+            if (b) { b.use = 'weights'; if (k === 1) F.person(b.x - f.rx * 0.15, b.z - f.rz * 0.15, f.right, 'lie', 'guest', F.y + 0.55, { doing: 'lift' }); }
+        }
+        for (let k = 0; k < nb; k++) {
+            const b = vput(F, f, r, 'punchbag', hw - 1.6, 2.9 + k * 2.3, 0, { force: k === 0, pad: 0.7, solid: false });
+            if (b) { b.use = 'punchbag'; b.rect = [b.x - 0.2, b.z - 0.2, b.x + 0.2, b.z + 0.2]; b.h = 2; b.solid = true; if (k === 1) F.person(b.x - f.rx * 0.75, b.z - f.rz * 0.75, f.right, 'stand', 'guest', undefined, { doing: 'punch' }); }
+        }
+        for (const [u, v] of [[0, D * 0.45], [0, D * 0.45 - 1.6]]) vput(F, f, r, 'gymmat', u, v, 0, { ghost: true, y: F.y + 0.012 });
+        const dk = vput(F, f, r, 'reception', hw - 2.0, 1.1, f.in, { tint: 0x2f5f9a }) || vput(F, f, r, 'reception', -hw + 2.0, 1.1, f.in, { tint: 0x2f5f9a });
+        if (dk) { dk.use = 'gymdesk'; F.person(dk.x - Math.sin(dk.rot) * 0.75, dk.z - Math.cos(dk.rot) * 0.75, dk.rot, 'stand', 'keeper', undefined, { look: { shirt: 0xe0b030, pants: 0x23262b, shorts: true } }); }
+        F.wall(r, 'dumbbells', { clear: 0.8 });
+        for (let i = 0; i < 2; i++) F.wall(r, 'locker', { use: 'cabinet', clear: 0.6 });
+        F.wall(r, 'vending', { use: 'vending', tint: 0x2f5f9a, clear: 0.7 });
+        F.lamp(r, 'striplamp');
+    },
+    vbowl(F, r, B) {
+        const f = frameOf(r, B, true), hw = f.hw, D = f.D;
+        const n = Math.max(1, Math.min(6, Math.floor((f.W - 1.0) / 1.62)));
+        const v0 = Math.max(0.3, Math.min(2.4, D - 11.9));        // where the approach begins
+        for (let k = 0; k < n; k++) {
+            const u = (k - (n - 1) / 2) * 1.62;
+            const ap = vput(F, f, r, 'approach', u, v0 + 1.3, f.in, { ghost: true, force: true, y: F.y + 0.006 });
+            const ln = vput(F, f, r, 'lane', u, v0 + 6.6, f.in, { force: true, solid: false, y: F.y + 0.006 });
+            vput(F, f, r, 'pinsetter', u, v0 + 10.15, f.out, { force: true });
+            const pins = vput(F, f, r, 'pinset', u, v0 + 9.7, f.in, { ghost: true, force: true, y: F.y + 0.036 });
+            vput(F, f, r, 'scoreboard', u, v0 + 2.7, f.out, { ghost: true, force: true });
+            if (ap) { ap.use = 'bowl'; ap.lane = k; ap.pins = pins; ap.ln = ln; ap.dir = [f.ix, f.iz]; ap.foul = [f.x(u, v0 + 2.6), f.z(u, v0 + 2.6)]; }
+            if (k < n - 1 && k % 2 === 0) vput(F, f, r, 'ballreturn', u + 0.81, v0 + 1.5, f.in, { force: true });
+            if (k === 2) F.person(f.x(u, v0 + 1.0), f.z(u, v0 + 1.0), f.in, 'stand', 'guest', undefined, { doing: 'bowl' });
+        }
+        if (n < 2) vput(F, f, r, 'ballreturn', 0.95, v0 + 1.5, f.in, {});
+        // somewhere to sit behind the lanes, the desk by a wall
+        for (let k = 0; k < n; k += 2) { const s = vput(F, f, r, 'sofa', (k - (n - 1) / 2) * 1.62 + 0.8, Math.max(0.6, v0 - 0.9), f.in, { tint: 0x7a3b32, use: 'sit', pad: 0.1 }); if (s && k === 2) F.person(s.x, s.z, s.rot, 'sit', 'guest', F.y + 0.47); }
+        const cnt = F.wall(r, 'shopcounter', { tint: 0x7a3b32, gap: 1.0, clear: 1.2 });
+        if (cnt) counterTill(F, cnt, 'buy', 'keeper');
+        for (let i = 0; i < 3; i++) F.wall(r, 'neon', { tint: NEONS[i], ghost: true, force: true, gap: 0.0, solid: false });
+        F.wall(r, 'vending', { use: 'vending', tint: 0xb0362c, clear: 0.7 });
+        F.lamp(r, 'striplamp');
+    },
+    varcade(F, r, B) {
+        const f = frameOf(r, B), hw = f.hw, D = f.D;
+        const TINT = [0x1d3a8a, 0x8a1d3a, 0x2a2a34, 0x3c7a4a, 0xb86a3a, 0x6a4a8a, 0x2a7a7a, 0x7a2a4a];
+        let k = 0, folk = 0;
+        const cab = (u, v, rot) => {
+            const play = k < 2;
+            const c = vput(F, f, r, 'arcadecab', u, v, rot, { tint: TINT[play ? k : 2 + (k % 6)], force: play, pad: play ? 0.04 : 0.12 });
+            if (!c) return;
+            if (play) { c.use = 'arcade'; c.n = k; } else {
+                c.use = 'arcadebusy';
+                F.items.push({ t: 'arcadescreen', x: c.x, y: F.y, z: c.z, rot, tint: NEONS[k % 6] });
+                if (k % 3 === 0 && folk++ < 3) F.person(c.x + Math.sin(rot) * 0.72, c.z + Math.cos(rot) * 0.72, rot + Math.PI, 'stand', 'guest', undefined, { doing: 'play' });
+            }
+            k++;
+        };
+        const per = Math.max(2, Math.min(8, Math.floor((D - 3.2) / 1.05)));
+        for (let i = 0; i < per; i++) { cab(-hw + 0.5, 2.3 + i * 1.05, f.right); }
+        for (let i = 0; i < per; i++) { cab(hw - 0.5, 2.3 + i * 1.05, f.left); }
+        if (f.W >= 8.6) for (let i = 0; i < per - 2; i++) { cab(-0.45, 3.4 + i * 1.05, f.left); cab(0.45, 3.4 + i * 1.05, f.right); }
+        const cnt = vput(F, f, r, 'shopcounter', 0, D - 1.1, f.out, { tint: 0x9a4dff });
+        if (cnt) counterTill(F, cnt, 'buy', 'keeper');
+        for (let i = 0; i < 6; i++) F.wall(r, 'neon', { tint: NEONS[i], ghost: true, force: true, gap: 0.0, solid: false });
+        F.lamp(r, 'striplamp');
+    },
+    vfoyer(F, r, B) {
+        const cnt = F.wall(r, 'shopcounter', { tint: 0x7a0e12, gap: 1.0, clear: 1.3 });
+        if (cnt) { counterTill(F, cnt, 'ticket', 'keeper'); cnt.use = 'ticket'; }
+        const pc = F.wall(r, 'popcorn', { clear: 0.8 }); if (pc) pc.use = 'buy';
+        for (let i = 0; i < 4; i++) F.wall(r, 'poster', { tint: [0x16335f, 0x7a2a4a, 0x2c4a2f, 0x8a5a1d][i], ghost: true, gap: 0.0, solid: false });
+        const s = F.wall(r, 'sofa', { tint: 0x7a0e12, use: 'sit', clear: 0.8 });
+        if (s && F.rng.next() < 0.7) F.person(s.x, s.z, s.rot, 'sit', 'guest', F.y + 0.47);
+        for (let i = 0; i < 2; i++) F.wall(r, 'plant');
+        F.wall(r, 'vending', { use: 'vending', tint: 0xb0362c, clear: 0.7 });
+        F.lamp(r, 'striplamp');
+    },
+    vhall(F, r, B) {
+        const f = frameOf(r, B), D = f.D;
+        const sc = Math.max(0.5, Math.min(1.25, (f.W - 1.6) / 6.6));
+        const scr = vput(F, f, r, 'cinemascreen', 0, D - 0.14, f.out, { force: true, solid: false, data: { sc } });
+        if (scr) { scr.use = 'screen'; scr.wide = 6 * sc; }
+        const n = Math.max(3, Math.min(12, Math.floor((f.W - 2.4) / 0.62))), rows = Math.max(1, Math.min(7, Math.floor((D - 6.2) / 1.15) + 1));
+        let k = 0;
+        for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
+            const s = vput(F, f, r, 'cinemaseat', (i - (n - 1) / 2) * 0.62, 1.9 + j * 1.15, f.in, { tint: 0x8a1420, pad: -0.02 });
+            if (!s) continue;
+            s.use = 'cinemaseat';
+            if (k++ % 9 === 4) F.person(s.x, s.z, s.rot, 'sit', 'guest', F.y + 0.46);
+        }
+        F.lamp(r);
+    },
+};
+const VFRONT = {
+    bar: [0, 'vbar', null, 'dark'], club: [0, 'vclub', null, 'dark'], gym: [0, 'vgym', null, 'lino'], bowling: [0, 'vbowl', null, 'wood'],
+    arcade: [0, 'varcade', null, 'carpet'], cinema: [0.64, 'vfoyer', 'vhall', 'carpet'],
+};
+
 // A till on a counter, the keeper behind it, and what can be bought there.
 function counterTill(F, cnt, buy, role, cash) {
     const fx = Math.sin(cnt.rot), fz = Math.cos(cnt.rot);
@@ -580,7 +777,9 @@ export function* planSteps(B, s, density = 1) {
     }
     // rooms
     const raw = [];
-    const fr = FRONT[use];
+    const venue = B.special && B.special.venue ? B.special : null;      // a going-out place (game/venues.js)
+    F.venue = venue;
+    const fr = (venue && VFRONT[use]) || FRONT[use];
     if (fr) {
         plan.floorCol = FLOORS[fr[3]]; plan.floorKind = fr[3];
         let front = rect, back = null;
@@ -652,11 +851,12 @@ export function* planSteps(B, s, density = 1) {
         else if (role === 'hotelroom') R.bedroom(F, r, { hotel: true });
         else if (role === 'shop') R.shop(F, r, { buy: use === 'petrol' ? 'fuelshop' : 'buy' });
         else if (role === 'store') R.store(F, r, {});
+        else if (V[role]) V[role](F, r, B);
         else if (R[role]) R[role](F, r);
         // (which room a thing is in: only the rooms that can be seen are drawn)
         for (let i = n0; i < F.items.length; i++) F.items[i].room = ri;
         for (let i = p0; i < F.people.length; i++) F.people[i].room = ri;
-        if (role === 'club') plan.lampLevel = 0.3; else if (role === 'bar') plan.lampLevel = 0.6;
+        if (role === 'club' || role === 'vclub') plan.lampLevel = 0.3; else if (role === 'bar' || role === 'vbar' || role === 'varcade') plan.lampLevel = 0.6; else if (role === 'vhall') plan.lampLevel = 0.45;
         things += F.items.length - n0;
     }
     return plan;

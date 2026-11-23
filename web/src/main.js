@@ -1,6 +1,7 @@
 // SBS - Sandbox Simulator (the browser edition). Start-up: check WebGL, build the island while a
 // loading bar fills, then the title screen over a slow flight round Downtown.
 
+import './core/fastmath.js';      // (Math.hypot without garbage: before anything runs)
 import * as THREE from 'three';
 import { loadSettings, qualityOf, hasSave, storageReady } from './core/settings.js';
 import { AutoTune } from './core/autotune.js';
@@ -125,6 +126,13 @@ async function main() {
     game.post.attach(game);
     game.gpuMem = renderer.gpuMem;
     await game.init((f, t) => ui.progress(f, t));
+    // the sound's synthesised samples and reverbs are finished behind the loading screen
+    // (left to run on, each was a task of 35 to 90 ms in the first seconds of play)
+    if (game.audio && game.audio.ready) {
+        const t0 = performance.now();
+        await Promise.race([game.audio.ready, new Promise((r) => setTimeout(r, 6000))]);
+        window.__NH_audioWait = performance.now() - t0;
+    }
     ui.progress(1, 'Ready');
     window.__NH_started = true;
     window.__NH = game;   // for the automated test and the curious

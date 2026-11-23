@@ -237,6 +237,11 @@ export function addFittings(ctx) {
             for (const s of [1, -1]) shell.geo(box(0.05, 0.08, len * 0.92, 0xc8ccd0, s * 0.3, b.y1 + 0.16, zc, CHROME));
             for (let i = 0; i < 12; i++) shell.geo(box(0.6, 0.03, 0.04, 0xc8ccd0, 0, b.y1 + 0.16, zc - len * 0.44 + i * len * 0.08, CHROME));
         }
+        // a water cannon on the roof (the fire engine's: game/jobs.js sprays from it)
+        if (b.cannon && !lod) {
+            shell.geo(cyl(0.17, 0.28, 0xc8ccd0, 0, b.y1 + 0.14, zOf(b.x0) - 0.55, CHROME, 10));
+            shell.geo(cyl(0.075, 0.95, 0xb01414, 0, b.y1 + 0.4, zOf(b.x0) - 0.2, [0, 0.4, 0.3, 0], 8, Math.PI / 2 - 0.22));
+        }
         if (b.hopper) shell.geo(box(b.w * 0.96, (b.y1 - b.y0) * 0.75, 1.0, 0x30343a, 0, b.y0 + (b.y1 - b.y0) * 0.4, zOf(b.x1) - 0.3, [0, 0.5, 0.6, 0], 0.35));
         if (b.tank) shell.geo(cyl((b.y1 - b.y0) / 2, len, b.col ?? 0xc8ccd0, 0, (b.y0 + b.y1) / 2, zc, b.tank === 'steel' ? STEEL : BM, 18, Math.PI / 2));
         if (!lod) {
@@ -255,6 +260,19 @@ export function addFittings(ctx) {
         shell.geo(box(b.w, 0.9, 0.08, 0x2a2c30, 0, b.y + 0.45, zOf(b.x0) - 0.04, [0, 0.5, 0.6, 0]));
         if (!lod) for (const s of [1, -1]) shell.geo(box(0.05, 0.12, len, 0xc8a020, s * (b.w / 2 - 0.02), b.y + 0.08, zc, [0, 0.5, 0.2, 0]));
         if (!lod) for (const s of [1, -1]) shell.geo(box(0.16, 0.09, 0.03, 0xa00a06, s * (b.w / 2 - 0.2), b.y - 0.2, zOf(b.x1) - 0.02, [0, 0.1, 0.3, LAMPK.TAIL]));
+    }
+    if (P.boom) {
+        // a wrecker's boom: an A-frame behind the cab, an arm leaning back over the tail, the winch and the cable
+        const b = P.boom, zm = zOf(b.x), yb = P.flat ? P.flat.y + 0.05 : 1.1, M = [0, 0.45, 0.5, 0], col = 0x2a2c30;
+        for (const s of [1, -1]) shell.geo(box(0.12, b.h, 0.14, col, s * 0.45, yb + b.h / 2, zm, M));
+        shell.geo(box(1.02, 0.12, 0.16, col, 0, yb + b.h, zm, M));
+        const ay = yb + b.h * 0.5, by = yb + b.h + 0.3, zt = zOf(L) - 0.1, dy = by - ay, dz = zt - zm, len = Math.hypot(dy, dz);
+        shell.geo(box(0.2, 0.2, len, 0xf2c21a, 0, (ay + by) / 2, (zm + zt) / 2, M, Math.atan2(dy, -dz)));
+        if (!lod) {
+            shell.geo(cyl(0.2, 0.7, 0x8a8d92, 0, yb + 0.22, zm - 0.45, STEEL, 10, 0, 0, Math.PI / 2));
+            shell.geo(box(0.03, by - 0.75, 0.03, 0x101012, 0, (by + 0.75) / 2, zt, TRIM));
+            shell.geo(box(0.9, 0.1, 0.16, col, 0, 0.62, zt + 0.05, M));
+        }
     }
     if (P.tipper) {
         // a tipping body: a tub with a cab shield

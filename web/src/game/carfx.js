@@ -103,6 +103,8 @@ export class CarFx {
         o.add(mesh);
         scene.add(o);
         const v = car.vel;
+        // (a panel the soft-body solver had already torn off and laid in the road stays where it lies)
+        if ((p.softState || 0) >= 1.5 && !ld) { this.loose.push({ o, vel: new THREE.Vector3(), ang: new THREE.Vector3(), age: 0, low: 0.02, rest: true }); if (this.loose.length > 14) scene.remove(this.loose.shift().o); return; }
         this.loose.push({ o, vel: new THREE.Vector3(v.x * 0.7 + (ld ? -ld.x : 0) * 2 + (Math.random() - 0.5) * 2, 2 + Math.random() * 2, v.z * 0.7 + (ld ? -ld.z : 0) * 2 + (Math.random() - 0.5) * 2), ang: new THREE.Vector3((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 9), age: 0, low: p.name.startsWith('mirror') ? 0.08 : 0.16 });
         if (this.loose.length > 14) scene.remove(this.loose.shift().o);
         const a = this.game.audio;
@@ -123,7 +125,7 @@ export class CarFx {
     update(dt, game) {
         this.updateShards(dt);
         // cars that are soft bodies just now: panels and wheels from the solver's state
-        for (const c of game.vehicles) if (c.softHandle) applySoftState(c);
+        for (const c of game.vehicles) if (c.softHandle) applySoftState(c, dt);
         // parts in flight
         const world = game.world;
         for (let i = this.loose.length - 1; i >= 0; i--) {

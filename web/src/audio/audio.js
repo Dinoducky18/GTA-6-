@@ -298,7 +298,7 @@ export class GameAudio {
         this.tcMin = this.adaptiveTc === false ? 0 : Math.min(0.08, Math.max(0, dt) * 0.45);
         this.score.update(dt, game);
         this.speech.update(dt, game);
-        if (game.state !== 'playing') {
+        if (game.state !== 'playing' && !(game.venues && game.venues.cur)) {      // (a game in a bar or a club: the room goes on sounding)
             this.vehicle.quiet();
             this.ambience.quiet();
             this.life.quiet();
@@ -324,8 +324,12 @@ export class GameAudio {
         // (the radio goes down under the chase music as it rises, and under speech)
         const sc = this.score.level, chase = sc > 0.25 ? Math.min(1, (sc - 0.25) / 0.5) : 0;
         const talk = this.speech.talking && this.speech.talking.kind !== 'dj' ? 0.6 : 1;
-        this.set(this.music.gain, inCar && this.station >= 0 ? Math.round(this.settings.music * 0.55 * (1 - 0.7 * chase) * talk * 1000) / 1000 : 0, 0.3);
+        // (a night club's own tune on foot: loud in the room, low and shut in through its walls: game/venues.js)
+        const ven = !inCar && game.venues && game.venues.music.level > 0 ? game.venues.music : null;
+        this.set(this.music.gain, inCar && this.station >= 0 ? Math.round(this.settings.music * 0.55 * (1 - 0.7 * chase) * talk * 1000) / 1000 : ven ? Math.round(this.settings.music * 0.8 * ven.level * talk * 1000) / 1000 : 0, 0.3);
+        if (this.radio.lp) this.set(this.radio.lp.frequency, ven && ven.muffle > 0.5 ? 240 : 11000, 0.15);
         if (inCar && this.station >= 0) this.sequence(STATIONS[this.station]);
+        else if (ven) this.sequence(STATIONS[ven.station]);
         else if (this.nextBeat) { this.nextBeat = 0; this.radio.cancelPending(); this.radio.cur = null; }
         this.radio.update(dt, game, inCar ? this.station : -1, v);
     }

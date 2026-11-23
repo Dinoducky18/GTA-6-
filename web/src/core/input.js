@@ -2,7 +2,9 @@
 
 const EDGE_KEYS = {
     KeyF: 'enter', Enter: 'enter', KeyC: 'camera', KeyH: 'horn', KeyL: 'lights', KeyR: 'reset', Escape: 'pause', KeyP: 'pause',
-    KeyM: 'map', Comma: 'radioPrev', Period: 'radioNext', F1: 'fps', KeyE: 'start', KeyT: 'earlier', KeyY: 'later', Space: 'space',
+    KeyM: 'map', Comma: 'radioPrev', Period: 'radioNext', F1: 'fps', KeyE: 'start', KeyY: 'later', Space: 'space',
+    KeyT: 'phone',                         // the phone (game/phone.js); an hour earlier / later moved to [ and ] (Y still works)
+    BracketLeft: 'earlier', BracketRight: 'later',
     KeyB: 'lookBack', KeyX: 'cancel',
     Digit1: 'slot1', Digit2: 'slot2', Digit3: 'slot3', Digit4: 'slot4', Digit5: 'slot5', Digit6: 'slot6', Digit7: 'slot7', Digit8: 'slot8', Digit9: 'slot9',
     KeyV: 'fireMode',
@@ -214,14 +216,20 @@ export class Input {
             if (bt(11) > 0.5 && bt(10) > 0.5 && !this.gpPrev.both) this.edges.add('surrender');      // both sticks pressed: hands up
             this.gpPrev.both = bt(11) > 0.5 && bt(10) > 0.5;
         }
-        const map = { 3: 'enter', 2: 'start', 1: 'camera', 9: 'pause', 15: 'radioNext', 14: 'radioPrev', 12: 'lights', 13: 'reset', 5: 'act2' };
+        // d-pad up: a tap is the lights (in a car) and the fire mode (on foot), held it takes the phone out (game/phone.js)
+        {
+            const up = bt(12) > 0.5, now = performance.now();
+            if (up) { if (!this.upAt) this.upAt = now; if (!this.upLong && now - this.upAt > 350) { this.upLong = true; this.edges.add('phone'); this.lastDevice = 'gamepad'; } }
+            else { if (this.upAt && !this.upLong) { this.edges.add('lights'); this.edges.add('fireMode'); this.lastDevice = 'gamepad'; } this.upAt = 0; this.upLong = false; }
+        }
+        const map = { 3: 'enter', 2: 'start', 1: 'camera', 9: 'pause', 15: 'radioNext', 14: 'radioPrev', 13: 'reset', 5: 'act2' };
         for (const [i, a] of Object.entries(map)) {
             const now = bt(Number(i)) > 0.5;
             if (now && !this.gpPrev[i]) {
                 this.edges.add(a); this.lastDevice = 'gamepad';
                 // on foot the d-pad's left and right change the weapon
-                // and up changes the fire mode
-                if (a === 'radioNext') this.edges.add('weaponNext'); else if (a === 'radioPrev') this.edges.add('weaponPrev'); else if (a === 'lights') this.edges.add('fireMode');
+                // (up, a tap: the fire mode; see above)
+                if (a === 'radioNext') this.edges.add('weaponNext'); else if (a === 'radioPrev') this.edges.add('weaponPrev');
             }
             this.gpPrev[i] = now;
         }

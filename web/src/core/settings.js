@@ -58,12 +58,19 @@ export const PASSES = {
 // What one frame may cost at each level, everything counted (shadow cascades, the
 // wet-road mirror, the post-processing passes): what a mid-range laptop graphics chip
 // draws at 1080p within a 60 fps frame. web/test/budget.mjs measures views against it.
+// The game's own work in a frame (web/test/budget.mjs --script 1, stutter.mjs): scriptMs
+// the median script time of a frame driving through the city with nothing drawn, over8
+// how many frames a minute may take over 8 ms, worstMs the longest one, allocKB the
+// garbage a frame leaves (lite build, as stutter.mjs measures it, its own instruments
+// included). Times are the build machine's, with room in them: about twice what the legs
+// of stutter.mjs measured when the budgets were set (frames over 8 ms a minute 28, 48, 72
+// and 90 at Very low to High; the longest 19 to 27 ms; 208 to 461 KB a frame).
 export const BUDGET = {
-    verylow: { calls: 100, triangles: 250000 },
-    low: { calls: 120, triangles: 400000 },
-    medium: { calls: 150, triangles: 600000 },
-    high: { calls: 200, triangles: 1000000 },
-    ultra: { calls: 250, triangles: 1500000 },
+    verylow: { calls: 100, triangles: 250000, scriptMs: 3, over8: 60, worstMs: 45, allocKB: 300 },
+    low: { calls: 120, triangles: 400000, scriptMs: 3.5, over8: 90, worstMs: 45, allocKB: 450 },
+    medium: { calls: 150, triangles: 600000, scriptMs: 4, over8: 130, worstMs: 50, allocKB: 480 },
+    high: { calls: 200, triangles: 1000000, scriptMs: 4.5, over8: 160, worstMs: 55, allocKB: 600 },
+    ultra: { calls: 250, triangles: 1500000, scriptMs: 5.5, over8: 200, worstMs: 60, allocKB: 700 },
 };
 
 export const DEFAULTS = {
@@ -88,6 +95,7 @@ export const DEFAULTS = {
     mph: false,
     softBody: true,        // SOFT-BODY HOOK (optional): node-and-beam physics for the player's car and those near it
     softBodySoftness: 1.5, // how easily the bodywork bends (1 the solver's own default, 2 very soft)
+    crashDetail: 'auto',   // 'auto' (Simple at Low and Very low, Full above) | 'simple' | 'full': see crashDetailOf() below
     blood: true,
     // the frame pipeline's passes: 'auto' follows the quality level (PASSES above)
     ssao: 'auto',          // 'auto' | 'on' | 'off'
@@ -97,7 +105,8 @@ export const DEFAULTS = {
     motionFx: true,        // vignette and colour fringes at speed
     lensDrops: true,       // rain drops on the lens (where the quality level has them)
     grain: false,          // film grain
-    fpsCap: 60,            // frames a second at most: 30, 60, or 0 for no limit
+    fpsCap: 'auto',        // the frame rate: 'auto' (the highest even rate the device holds), 60, 45, 30, or 0 for every refresh
+    fpv: 2,                // (settings saved before the frame rate's Automatic are looked at once: loadSettings)
     showFps: true,         // the frame counter in the corner of the screen (game.js)
     autoAim: true,         // pulling the trigger also aims down the sights (or the scope)
     autosave: 1,           // minutes between automatic saves (0: off; 1, 2, 5, 10)
@@ -211,9 +220,22 @@ export function loadSettings() {
         if (saved.weather === 'clear' && saved.quality === 'verylow' && saved.traffic === 0.3 && saved.people === 0.3 && saved.autoRes === false) out.weather = 'auto';
         out.wxv = 2;
     }
+    // (60 was the default before there was an Automatic frame rate: settings saved then go to
+    // Automatic once, which is 60 wherever the device holds it and an even 30 where it does not)
+    if (saved && !saved.fpv) { if (saved.fpsCap === 60 || saved.fpsCap === undefined) out.fpsCap = 'auto'; out.fpv = 2; }
+    if (out.fpsCap !== 'auto' && !(typeof out.fpsCap === 'number' && out.fpsCap >= 0)) out.fpsCap = 'auto';
     return out;
 }
 export function saveSettings(s) { return write(SKEY, s); }
+
+// "Crash detail" as it applies: 'simple' (the drawn body follows a crash ten times a second, fewer pieces fly,
+// only the player's car and one car that was hit are soft bodies) or 'full' (thirty times a second, all the
+// pieces, as many soft bodies as the quality allows). 'auto' is Simple at Low and Very low.
+export function crashDetailOf(settings) {
+    const c = settings.crashDetail;
+    if (c === 'simple' || c === 'full') return c;
+    return settings.quality === 'low' || settings.quality === 'verylow' ? 'simple' : 'full';
+}
 
 // The full quality description used by the renderer: preset plus the player's choices.
 export function qualityOf(settings) {

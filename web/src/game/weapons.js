@@ -796,6 +796,7 @@ export class Weapons {
         if (g.mode === 'drive' && g.vehicle) g.exitVehicle(true);       // (whatever put him in a vehicle meanwhile)
         let best = null, bd = 1e12;
         for (const h of this.world.content.spots.hospitals || []) { const d = (h.x - P.x) ** 2 + (h.z - P.z) ** 2; if (d < bd) { bd = d; best = h; } }
+        if (g.property) best = g.property.wakeSpot(P, best);      // (a home that was bought, when it is nearer: property.js)
         if (best) {
             // the spot is at the kerb: step off the road onto the pavement
             const ox = -Math.cos(best.yaw), oz = Math.sin(best.yaw);

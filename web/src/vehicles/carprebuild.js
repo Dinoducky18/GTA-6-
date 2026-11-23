@@ -10,7 +10,7 @@
 // Where there is no Worker (or it cannot be made), bodies are grown on the main thread a
 // little at a time by tick(), as before.
 
-import { buildBody, wholeBody, isBuilt, hasWhole, adoptBody } from './carbody.js';
+import { buildBody, wholeBody, isBuilt, hasWhole, adoptBody, touchBody } from './carbody.js';
 import { unpackModel } from './carpack.js';
 import { buildKit, unpackKit } from './bodykit.js';
 import './carworker.js';
@@ -37,6 +37,7 @@ class Prebuild {
         this.done = 0; this.failed = 0; this.workerMs = 0; this.syncBuilds = 0; this.syncMs = 0;
         this.waiters = [];
         this.useWorker = true;
+        this.asks = 0; this.touched = new Map();
     }
 
     start() {
@@ -78,7 +79,12 @@ class Prebuild {
     // Ask for a body. lod 0 full (with `whole`: also its one-mesh form for instancing), 1 mid, 2 far.
     // urgent puts it at the head of the queue. Returns true if it is there already.
     want(id, lod, { whole = false, urgent = false } = {}) {
-        if (whole ? hasWhole(id, lod) && isBuilt(id, lod) : isBuilt(id, lod)) return true;
+        if (whole ? hasWhole(id, lod) && isBuilt(id, lod) : isBuilt(id, lod)) {
+            // (asked for again: still wanted. Marked as used every few hundred asks, not every one:
+            // the traffic asks for every car near, every frame)
+            if (lod === 0) { const n = ++this.asks; if (!(n - (this.touched.get(id) || -1e9) < 240)) { this.touched.set(id, n); touchBody(id); } }
+            return true;
+        }
         const key = id + ':' + lod;
         if (this.pending.has(key)) {
             if (urgent) { const i = this.queue.findIndex((j) => j.key === key); if (i > 0) this.queue.unshift(this.queue.splice(i, 1)[0]); }

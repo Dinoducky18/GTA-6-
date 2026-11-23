@@ -72,6 +72,8 @@ export const NEAR = { verylow: [0, 12, 0, 40], low: [14, 60, 2, 110], medium: [2
 // before being taken away when nobody is looking
 const STUCK_TURN = 12, STUCK_GONE = 25;
 
+const WAKE_WANT = { whole: false, urgent: true };
+
 export class Traffic {
     constructor(game) {
         this.game = game;
@@ -526,6 +528,7 @@ export class Traffic {
     // even in a junction, easing into the lane; otherwise away as soon as nobody is looking.
     rejoin(game, cam, fwd) {
         const vs = game.vehicles;
+        let stood = 0, far = null, farD = 0;        // crashed cars left standing in sight, and the one furthest from the player
         for (let k = vs.length - 1; k >= 0; k--) {
             const v = vs[k];
             if (!v.bumped || v === game.vehicle || v === game.ownCar || v.owned || v.rental || v.onFire || v.wreck || v.burning) continue;
@@ -536,7 +539,9 @@ export class Traffic {
             if (v.restT < 3) continue;
             const p = v.group.position;
             let joined = false;
-            const nr = (v.damage || 0) < 0.9 && SPECS[v.kind] ? this.world.plan.nearestRoad(p.x, p.z, 14) : null;
+            // (a car that shows its crash does not drive on: as traffic it would be drawn as new. It stands where it
+            // is, its driver's day spoilt, until nobody is looking)
+            const nr = (v.damage || 0) < 0.08 && SPECS[v.kind] ? this.world.plan.nearestRoad(p.x, p.z, 14) : null;
             if (nr) {
                 // the lane to take: on the nearest street, or (standing in a junction) on
                 // whichever of the junction's streets it faces best
@@ -558,8 +563,15 @@ export class Traffic {
             if (joined || (!this.inSight(p.x, p.z, cam, fwd) && v.restT > 6)) {
                 if (!joined) this.counts.removedBumped++;
                 game.removeVehicle(v);
+            } else if (v.restT > 6) {
+                stood++;
+                const d = (p.x - cam.x) * (p.x - cam.x) + (p.z - cam.z) * (p.z - cam.z);
+                if (d > farD) { farD = d; far = v; }
             }
         }
+        // (each of them is a full-detail car, some forty draw calls: more than four at once and the furthest goes,
+        // looked at or not)
+        if (stood > 4 && far) { this.counts.removedBumped++; game.removeVehicle(far); }
     }
 
     // The lane of edge e a car standing at p (facing v.yaw) could drive off in: filled into
@@ -680,6 +692,10 @@ export class Traffic {
                 if (dx * dx + dz * dz > r * r) continue;
                 // oriented test: agent as box 4.6 x 1.9
                 if (overlapBoxes(p.x, p.z, v.yaw, (v.hl || 2.3), (v.hw || 0.95), a.x, a.z, a.yaw, a.len / 2, 0.95)) {
+                    // (touched by a car that is not the player's, far from where full bodies are grown
+                    // ahead: it wakes when the worker has grown its body, a few frames on, instead of
+                    // this frame growing it, 70 to 140 ms)
+                    if (v !== game.vehicle && !prebuild.want(a.kind, 0, WAKE_WANT)) continue;
                     const car = this.toPhysics(a, game);
                     car.controls.brake = 1;
                     car.npcBrake = true;

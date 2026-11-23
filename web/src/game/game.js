@@ -7,7 +7,7 @@ import { qualityOf, saveGame, loadGame, hasSave, storageErrorText, QUALITY, list
 import { SavesScreen } from '../ui/saves.js';
 import { clamp, wrapAngle } from '../core/rng.js';
 import { ROAD_BY_ID } from '../world/plan.js';
-import { Car } from '../vehicles/car.js';
+import { Car, flushDents } from '../vehicles/car.js';
 import { CameraRig } from './camera.js';
 import { Player } from './player.js';
 import { Debris } from './debris.js';
@@ -25,6 +25,7 @@ import { GameAudio } from '../audio/audio.js';
 import { Perf } from '../core/perf.js';
 import { Pacing } from '../render/pacing.js';
 import { softbodyFrame, softbodyWarm } from '../physics/softbody_game.js';   // SOFT-BODY HOOK (optional)
+import { installCrashFx } from './crashfx.js';        // what a crash shows and how it feels
 import { installPeople } from './people.js';
 import { Weapons } from './weapons.js';
 import { Loadout } from './loadout.js';
@@ -34,6 +35,7 @@ import { prewarmCars } from '../vehicles/carinst.js';
 import { prebuild } from '../vehicles/carprebuild.js';
 import { Range } from './range.js';
 import { installBuildings } from './buildings.js';      // walk-in buildings, shops and destruction
+import { installVenues } from './venues.js';            // bars, clubs, gyms, bowling alleys, arcades and cinemas as rooms
 import { installWeather } from './weather/wxgame.js';
 import { installCrimes } from '../crime/crimes.js';
 import { installRoster } from './roster.js';
@@ -45,8 +47,13 @@ import { installAnimals } from '../world/animals/animals.js';      // ANIMALS HO
 import { installHunting } from './hunting.js';
 import { installMissions } from './missions/missions.js';
 import { installVoiceLines } from './voicelines.js';
+import { installPhone } from './phone.js';
+import { installProperty } from './property.js';
+import { installJobs } from './jobs.js';
 import { CATS } from '../ui/maps.js';
+import { flushSoftCages } from '../vehicles/cage.js';
 
+const WAKE_WANT = { whole: false, urgent: true };
 const FIXED = 1 / 120;
 const _look = new THREE.Vector3(), _hp = new THREE.Vector3(), _ht = new THREE.Vector3();
 const MAX_STEPS = 10;       // physics steps a frame can catch up: below 12 fps the game slows down rather than doing ever more work per frame
@@ -245,7 +252,9 @@ export class Game {
             { perfName: 'cleanup', update: () => this.cleanupVehicles() },
         );
         installPeople(this);      // figures and animations for everyone (people.js)
+        installCrashFx(this);     // flying pieces, glass and lamps of soft bodies, the engine, the crunch (crashfx.js)
         installBuildings(this);   // every building can be entered and destroyed (buildings.js)
+        installVenues(this);      // the going-out places are rooms with their games (venues.js)
         installWeather(this);     // what the weather does in play, and the disasters (game/weather/, game/disasters/)
         this.vehicleCollisions = () => { collideVehicles(this); this.traffic.wakeTouched(this); };
         this.onPedHit = (p, v) => {
@@ -272,6 +281,9 @@ export class Game {
         installHunting(this);     // hunting cabins in the forests (hunting.js)
         installMissions(this);    // missions, heists and the story (missions/missions.js)
         installVoiceLines(this);  // what people and the police say (voicelines.js, audio/speech.js)
+        installPhone(this);       // the phone: T (phone.js, phone/)
+        installProperty(this);    // homes and businesses to buy (property.js)
+        installJobs(this);        // the service jobs and the street encounters (jobs.js, encounters.js)
         this.applyLevel();
     }
 
@@ -445,6 +457,8 @@ export class Game {
         for (const l of this.loadouts) l.reset();
         if (this.roster) this.roster.kits();       // (each character's own starting kit)
         if (this.crimes) { this.crimes.reset(); if (save) this.crimes.load(save.crimes); }
+        if (this.property) this.property.load(save ? save.property : null);      // (a save without it: nothing owned)
+        if (this.venues) this.venues.load(save ? save.venues : null);
         if (save && Array.isArray(save.characters)) {
             save.characters.forEach((c, i) => { if (!this.loadouts[i]) this.loadouts[i] = new Loadout(); this.loadouts[i].load(c); });
             this.who = Math.max(0, Math.min(this.loadouts.length - 1, save.character | 0));
@@ -496,6 +510,7 @@ export class Game {
             pol.lastSeen.set(spot.x, 0, spot.z); pol.seenTimer = 3;
         }
         if (save && save.nav && this.nav && Number.isFinite(save.nav.x) && Number.isFinite(save.nav.z)) this.nav.setWaypoint(save.nav.x, save.nav.z, typeof save.nav.label === 'string' ? save.nav.label : 'Waypoint', { quiet: true });
+        if (this.phone) this.phone.load(save ? save.phone : null);      // (a save from before the phone: an empty one)
         if (this.onStart) this.onStart(cont);
     }
 
@@ -656,6 +671,7 @@ export class Game {
 
     // ------------------------------------------------------------------ events
     onCrash(car, impact, px, py, pz) {
+        if (this.crashFx) this.crashFx.onCrash(car, impact, px, py, pz);
         if (car === this.vehicle && car.type === 'bike' && impact > 8) {
             this.ui.message('Off the bike!', 2);
             this.exitVehicle(true);
@@ -681,6 +697,10 @@ export class Game {
 
     onParkedHit(pc, car) {
         if (!this.parked || pc.taken) return false;
+        // (hit by a car that is not the player's, often a patrol car a hundred metres off, where no
+        // full body was grown ahead: the parked car stays the solid thing it is until the worker
+        // has grown one, a tenth of a second or so, instead of this frame growing it, 40 to 140 ms)
+        if (car !== this.vehicle && !prebuild.want(pc.kind, 0, WAKE_WANT)) return false;
         const woke = this.parked.takeOver(pc, this);
         woke.npcBrake = true;
         woke.controls.brake = 1; woke.controls.handbrake = 1;
@@ -775,7 +795,7 @@ export class Game {
         // (what the whole map holds: activities_map.js adds postcards, packages and ramps)
         const A = this.activities, M = A && A.map, done = M ? Object.keys(this.progress.acts || {}).length : 0;
         const extra = M ? `<span class="chip">Hidden packages <b>${(this.progress.packages || []).length}/${M.packages.length}</b></span><span class="chip">Places tried <b>${done}/${M.sites.length}</b></span>` : '';
-        document.getElementById('pausestats').innerHTML = `<span class="chip money">Money <b>$${Math.round(this.money).toLocaleString('en-US')}</b></span><span class="chip">Postcards <b>${cards}/${this.totalCards()}</b></span><span class="chip">Stunt jumps <b>${this.progress.stunts.length}/${A ? A.ramps.length : 10}</b></span>${extra}<span class="chip">Played <b>${m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`}</b></span>`;
+        document.getElementById('pausestats').innerHTML = `<span class="chip money">Money <b>$${Math.round(this.money).toLocaleString('en-US')}</b></span><span class="chip">Postcards <b>${cards}/${this.totalCards()}</b></span><span class="chip">Stunt jumps <b>${this.progress.stunts.length}/${A ? A.ramps.length : 10}</b></span>${extra}${this.property ? this.property.chip() : ''}<span class="chip">Played <b>${m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`}</b></span>`;
         this.pauseDraw = 3;
     }
 
@@ -815,9 +835,12 @@ export class Game {
         if (this.crimes) more.crimes = this.crimes.serialize();
         if (this.roster) more.roster = this.roster.serialize();
         if (this.police) more.police = { wanted: this.police.wanted, gunCrime: !!this.police.gunCrime };
+        if (this.property) more.property = this.property.serialize();
+        if (this.venues) more.venues = this.venues.serialize();
         // (the player's own waypoint; an objective's is set again by whatever set it)
         const wp = this.nav && this.nav.waypoint;
         if (wp) more.nav = { x: Math.round(wp.x), z: Math.round(wp.z), label: wp.label };
+        if (this.phone) more.phone = this.phone.serialize();      // (messages, read marks, the call log: phone.js)
         this.saveOk = saveGame({ money: this.money, hour, pos, progress: this.progress, car: this.carConfig, playTime: this.playTime, characters: this.loadouts.map((l) => l.serialize()), character: this.who, summary, wrecked: this.destruction ? this.destruction.serialize() : [], ...more }, slot);
         this.autosave = 0;
         if (!quiet && this.state === 'playing') this.ui.saving(this.saveOk, this.saveOk ? '' : `The game could not be saved. ${storageErrorText()}`);
@@ -936,7 +959,7 @@ export class Game {
     // stamp: the refresh's timestamp when the browser's loop calls (a test that steps frames by hand passes none)
     frame(stamp) {
         // the frame-rate limit, at an even pace (render/pacing.js): not this refresh
-        if (stamp !== undefined && this.pacing && !this.pacing.tick(stamp, this.settings.fpsCap)) return;
+        if (stamp !== undefined && this.pacing && !this.pacing.tick(stamp, this.tuner ? this.tuner.cap(this) : this.settings.fpsCap > 0 ? this.settings.fpsCap : 0)) return;
         const t0 = performance.now();
         const P = this.perf;
         const interval = this.lastFrameAt ? t0 - this.lastFrameAt : 16.7;
@@ -951,6 +974,8 @@ export class Game {
         const input = this.input;
         input.poll();
         if (input.consume('fps')) { this.fpsShown = !this.fpsShown; this.ui.toggleFps(this.fpsShown); }
+        // (the phone: T takes it out and puts it away; while it is out it has the keys and the world runs slower)
+        const phoneSlow = this.phone ? this.phone.frame(dt, input) : 1;
         if (this.state === 'playing') {
             if (input.consume('pause')) this.pause();
         } else if (this.state === 'paused') {
@@ -992,6 +1017,7 @@ export class Game {
         let slow = playing && this.roster ? this.roster.wheel.update(dt, input) : 1;
         // (so does the weapon wheel)
         if (playing && this.weapons) slow = Math.min(slow, this.weapons.begin(dt, input));
+        if (playing) slow = Math.min(slow, phoneSlow);
         pt = P.lap('input', pt);
         if (playing) this.updatePlay(dt * slow);
         else if (this.state === 'switch') this.roster.wheel.updateFly(dt, input);
@@ -1000,6 +1026,8 @@ export class Game {
         else if (this.state === 'gunshop') this.gunshop.update(dt);
         else if (this.state === 'modal' && this.modal && this.modal.update) this.updateModal(dt);
         else if (this.state === 'bodyshop') this.bodyshop.tick(dt);
+        // (soft cars' bodies follow their cages a few thousand vertices a frame: vehicles/cage.js)
+        { const ct = P.now(); const did = flushDents(1, this.vehicle); if (!did || P.now() - ct < 1.5 || (this.stats.frames & 1)) flushSoftCages(this.vehicle); P.lap('car bodies', ct); }
         this.world.update(playing ? dt * slow : this.state === 'title' || this.state === 'garage' || this.state === 'gunshop' || this.state === 'switch' || this.state === 'bodyshop' || (this.state === 'modal' && this.modal && this.modal.update) ? dt : 0, this.camera.position, this.hour, this.quality);
         pt = P.now();
         if (playing) this.updateHud(dt);
@@ -1041,7 +1069,8 @@ export class Game {
         const a = Array.from(F.buf.subarray(0, F.n)).sort((x, y) => y - x);
         let sum = 0; for (const v of a) sum += v;
         const fps = 1000 / (sum / a.length), low = 1000 / a[Math.min(a.length - 1, Math.floor(a.length * 0.01))];
-        el.innerHTML = `<b>${Math.round(fps)}</b> FPS &middot; 1% low ${Math.round(low)}`;
+        // (the second line, while driving a car: "body: 180 nodes, 1,260 beams, 14 bent, 3 broken", crashfx.js)
+        el.innerHTML = `<b>${Math.round(fps)}</b> FPS &middot; 1% low ${Math.round(low)}${this.crashFx ? this.crashFx.meterLine() : ''}`;
         el.className = fps < 25 ? 'bad' : fps < 45 ? 'ok' : '';
     }
 
@@ -1092,6 +1121,7 @@ export class Game {
             else {
                 v.controls.throttle = s.throttle; v.controls.brake = s.brake; v.controls.steer = s.steer; v.controls.handbrake = s.handbrake;
             }
+            if (v.crashFx && this.crashFx) this.crashFx.controls(v);        // (an engine that has cut out: crashfx.js)
         }
         // SOFT-BODY HOOK (optional, off unless settings.softBody): see web/src/physics/softbody_game.js
         pt = P.lap('controls', pt);
@@ -1131,6 +1161,7 @@ export class Game {
         if (this.mode === 'drive' && v) this.rig.vehicle(v, dt, input);
         else this.rig.foot(this.player, dt, input, this.weapons.aimView());
         if (this.interiors) this.interiors.fixCamera(this.camera, this.rig);      // indoors the camera stays in the room
+        if (this.venues) this.venues.afterCamera(this.camera, dt);                // the sway of a drink (venues.js)
         if (this.debugCam) {
             // a fixed viewpoint for screenshots and tests: { x, y, z, yaw, pitch }
             const d = this.debugCam;
@@ -1138,6 +1169,7 @@ export class Game {
             this.camera.position.set(d.x, d.y, d.z);
             this.camera.lookAt(d.x + Math.sin(d.yaw) * Math.cos(d.pitch), d.y + Math.sin(d.pitch), d.z + Math.cos(d.yaw) * Math.cos(d.pitch));
         }
+        if (this.phone) this.phone.lens(this.camera);      // (the phone's camera app: zoom, the selfie)
         const look = this.camera.getWorldDirection(_look);
         this.heading = Math.atan2(look.x, -look.z);
         this.updateHeadlights();
@@ -1281,7 +1313,7 @@ export class Game {
                 const minScale = Math.min(this.settings.resScale, Math.max(0.45, this.settings.resScale * 0.5));
                 let ns = this.resScale;
                 // (measured against the frame-rate limit: at 30 a second, 30 is the goal, not a shortfall)
-                const goal = this.settings.fpsCap > 0 ? Math.min(60, this.settings.fpsCap) : 60;
+                const goal = this.tuner ? Math.min(60, this.tuner.goalFps(this)) : this.settings.fpsCap > 0 ? Math.min(60, this.settings.fpsCap) : 60;
                 if (fps < goal * 0.7) {
                     ns = Math.max(minScale, this.resScale - 0.1);
                     A.goodFor = 0;

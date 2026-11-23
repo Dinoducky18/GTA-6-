@@ -39,6 +39,20 @@ export function roomOf(volume = 200, soft = 0.5) {
     };
 }
 
+// The rooms the game has: every room indoors takes the nearest of these by how long its
+// sound dies away. They are made with the outdoor spaces at start-up: a room's reverb made
+// when the player came to it (its impulse response, and the convolver taking it) was 50 to
+// 70 ms of work in one frame, for every new size of room, also when driving past.
+export const ROOMS = [0.22, 0.4, 0.7, 1.1, 1.7, 2.6].map((rt60) => {
+    const side = 3 + 5 * rt60;
+    return { rt60, send: 0.18 + 0.2 * Math.min(1, rt60 / 1.5), pre: Math.min(0.04, side / 343 * 0.6), early: Math.min(0.1, side / 343 * 2.5), taps: 9, bright: Math.max(3500, 6600 - 1100 * rt60), dark: Math.max(800, 1300 - 180 * rt60), seconds: Math.min(3.5, rt60 * 1.25 + 0.15) };
+});
+export function roomClass(rt60) {
+    let best = 0, bd = 1e9;
+    for (let i = 0; i < ROOMS.length; i++) { const d = Math.abs(Math.log(ROOMS[i].rt60 / rt60)); if (d < bd) { bd = d; best = i; } }
+    return best;
+}
+
 export class Spaces {
     constructor(A) {
         this.A = A;
@@ -69,6 +83,7 @@ export class Spaces {
         // (the outdoor spaces' reverbs made after start-up, one a job, so no single moment is long)
         if (ctx.createConvolver) {
             for (const k of Object.keys(OUTDOOR)) A.later(() => { this.ir(k, OUTDOOR[k]); this.conv(k, OUTDOOR[k]); });
+            for (let i = 0; i < ROOMS.length; i++) A.later(() => { this.ir(`room:${i}`, ROOMS[i]); this.conv(`room:${i}`, ROOMS[i]); });
             A.later(() => this.use('suburb', true));
         }
     }
@@ -101,7 +116,7 @@ export class Spaces {
             this.built = (this.built || 0) + 1;
             if (key.startsWith('room:')) {
                 this.rooms.push(key);
-                if (this.rooms.length > 3) { const k = this.rooms.shift(); const o = this.convs.get(k); if (o && this.slots[0] !== o && this.slots[1] !== o) { try { o.disconnect(); } catch (e) { /* gone */ } this.convs.delete(k); } }
+                if (this.rooms.length > ROOMS.length + 2) { const k = this.rooms.shift(); const o = this.convs.get(k); if (o && this.slots[0] !== o && this.slots[1] !== o) { try { o.disconnect(); } catch (e) { /* gone */ } this.convs.delete(k); } }
             }
         }
         return c;
@@ -136,8 +151,9 @@ export class Spaces {
     set(space) {
         if (space && space.kind === 'indoor') {
             const vol = Math.round(space.volume || 200), soft = Math.round((space.soft === undefined ? 0.5 : space.soft) * 10) / 10;
-            this.indoorKey = `room:${Math.round(Math.log2(vol) * 4)}:${soft}`;
-            this.indoor = roomOf(vol, soft);
+            const room = roomOf(vol, soft), k = roomClass(room.rt60);
+            this.indoorKey = `room:${k}`;
+            this.indoor = { ...ROOMS[k], send: room.send };
             this.want = this.indoorKey;
             this.state.indoor = true;
         } else {

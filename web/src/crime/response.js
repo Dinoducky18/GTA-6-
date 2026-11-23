@@ -148,6 +148,7 @@ export class Response {
         const P = g.player.pos, spots = g.world.content.spots.police || [];
         let best = null, bd = 1e12;
         for (const s of spots) { const d = (s.x - P.x) ** 2 + (s.z - P.z) ** 2; if (d < bd) { bd = d; best = s; } }
+        if (g.property) best = g.property.wakeSpot(P, best);      // (a home that was bought, when it is nearer: property.js)
         if (best) {
             if (g.mode === 'drive') g.exitVehicle(true);
             const ox = -Math.cos(best.yaw), oz = Math.sin(best.yaw), plan = g.world.plan;

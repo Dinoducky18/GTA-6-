@@ -116,7 +116,7 @@ export class Interact {
 
     keeperGone(o) { return !!(o.D && o.D.burnt.size); }
     rented(o) { const r = this.game.progress.rent; return !!(r && r.id === o.id && r.until > this.game.playTime); }
-    mayUse(it, o) { const g = this.game; return it.cell || g.progress.home === o.id || (it.rented && (this.rented(o) || usageOf(o.B, 0) === 'hospital')); }
+    mayUse(it, o) { const g = this.game; return it.cell || g.progress.home === o.id || (g.property && g.property.homeBuilding(o.id)) || (it.rented && (this.rented(o) || usageOf(o.B, 0) === 'hospital')); }
 
     // ------------------------------------------------------------------ every frame
     update(dt, game) {
