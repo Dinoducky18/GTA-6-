@@ -1084,6 +1084,233 @@ merge with the renderer's work none are compiled after the title at Low or High.
 - The longest a traffic car stood at the busy junction after the change was 92 s (one car
   in two minutes, against 60 s before): a case left to find.
 
+### Long frames: the five-minute session (`node web/test/session.mjs`)
+
+The stutter that was left after the earlier rounds was not the average frame but the long
+one. `web/test/session.mjs` plays a scripted five minutes at Very low, Low, Medium and
+High and keeps every frame: the first minute after Play, a drive in the suburbs, the
+country and the city (the three counties), a city block on foot, into a shop, a police
+chase, a thunderstorm coming up at night, a flight, a switch of character, the big map,
+an autosave. For each frame it has the script time and its parts (`core/perf.js`'s laps),
+the bytes allocated and whether a collection ran in it (the precise heap size before and
+after; V8's own trace gives the collections of the page's thread), the browser's long
+tasks, and with `--draw n` the draw calls, triangles and new shader programs, textures and
+geometries of every n-th frame, which is drawn. Software rendering makes the graphics
+chip's time meaningless on the build machine, so a frame is **long** by its script time:
+over twice the median of its scene, or over 8 ms (and never under 3 ms). The run is not
+the same twice (the traffic, who crashes into whom), so single scenes move by a third
+from run to run; the sums and the causes are what to read. `web/test/cpuprof.mjs` and
+`web/test/allocprof.mjs` name the functions (V8's sampling profilers).
+
+**Two things about measuring that were wrong before.** Headless Chromium with the mouse
+captured sends itself mouse moves without end: the browser process and the page's
+compositor thread each use a whole processor and every frame waits for them (13 to 25
+frames a second with 2 ms of script; single commits of 2 to 4 s). Every earlier number of
+this README taken through the click on Play carries that; the tests of this round refuse
+the capture (`web/test/lib/frames.mjs` SEED) and the game then runs at the screen's 60. And
+`stutter.mjs` and `hitch.mjs` seeded their settings without a detected device, so the game
+detected the software renderer and ran both "low" and "high" at Very low: they are seeded
+as a detected device now.
+
+**What caused the long frames, ranked** (main as it was, the lite build, all four levels:
+the time over the limit summed, so a cause that is rare and huge and one that is small and
+constant both show):
+
+| Cause (the part of the frame) | Long frames before | Time over the limit before, ms | Longest before, ms | Long frames after | Time over after, ms | Longest after, ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| vehicle visuals | 1496 | 4039 | 37.8 | 71 | 216 | 21.9 |
+| audio | 162 | 1421 | 84.7 | 154 | 521 | 23.2 |
+| vehicle physics | 147 | 1219 | 132.9 | 91 | 629 | 50.2 |
+| streaming | 374 | 915 | 57.3 | 265 | 596 | 11.9 |
+| People | 246 | 627 | 22.0 | 316 | 843 | 31.7 |
+| Traffic | 278 | 528 | 20.2 | 191 | 515 | 45.2 |
+| animals | 124 | 404 | 30.8 | 124 | 327 | 21.2 |
+| spread (hud most) | 94 | 340 | 148.3 | 92 | 348 | 92.4 |
+| spread (People most) | 196 | 324 | 102.0 | 437 | 418 | 26.9 |
+| garbage collection | 29 | 318 | 133.2 | 24 | 152 | 78.1 |
+| soft body | 140 | 288 | 17.6 | 94 | 234 | 21.1 |
+| buildings | 94 | 258 | 21.9 | 87 | 283 | 31.6 |
+| hud | 84 | 253 | 27.5 | 79 | 225 | 35.1 |
+| weather | 52 | 171 | 29.0 | 34 | 82 | 16.4 |
+| **all causes** | **4547** | **13513** | | **3268** | **8418** | |
+
+(After: `car bodies`, the queue the soft cars' bodies and the dents' normals now go through, is a part of its own: 106 long frames, 485 ms over, the longest 28 ms in the lite build's four runs, held to one unit of work a frame since. `People` and the frames with no one cause (`spread`) count more often after because the median fell or the run differed, not because they do more.)
+
+**What was done, each measured on its own:**
+
+| Cause | What it was | What was done | Measured |
+| --- | --- | --- | --- |
+| Soft cars' bodies (`vehicle visuals`) | each soft car moved all 30,000 to 60,000 vertices of its body and smoothed every normal whenever its cage had changed, up to 30 times a second, up to four cars in one frame: 4 to 29 ms each time | `vehicles/cage.js`: the work is queued; `game.frame` does 9,000 vertices of it a frame, the car the player is in first, a shell's normals in a frame of their own; blocks of vertices none of whose cage nodes moved are left alone. A car's shape is a few frames behind its solver in a crash | High, the chase: 365 to 94 long frames (618 to 160 a minute); long frames from this cause 569 to under 30 a session |
+| Reverb of a room (`audio`) | every new size of room made an impulse response and a convolver in the frame the player came near it, also driving past: 53 to 66 ms | `audio/spaces.js`: six kinds of room by how long the sound dies away (0.22 to 2.6 s), made with the outdoor spaces at start-up; a room takes the nearest | none made in play; the longest `audio` frame 57 to 74 ms before, 11 to 25 ms after |
+| The sound's deferred jobs | rain, gravel, crickets, engine loops and reverbs were synthesised in timers that ran on into the first seconds of play: tasks of 35 to 86 ms | `main.js` waits for `audio.ready` behind the loading screen | half a second more loading; no such task after Play |
+| `Math.hypot` | the builtin is not inlined by the compiler: every call boxes its arguments (16 bytes each). 416 uses, many in loops over vertices, hair points, cars and people | `core/fastmath.js`: a plain function of the same name, put in its place at start-up | the full build at High: 639 to 294 KB of garbage a frame (the hair simulation alone made 320 KB) |
+| Dents of rigid cars | every contact of a crash (120 physics steps a second) smoothed the car's 30,000 to 60,000 normals again: 5 to 20 ms; the first dent of a car built a text key for every vertex: 15 ms | `vehicles/car.js`: the normals once a frame, one dented car a frame; keys are numbers | in the chase's profile `smoothNormals < dent` went from 21 ms stretches to none over 8 ms |
+| A car woken far away | a patrol car driving into a parked car or the traffic 100 to 180 m from the player woke it into a physics car whose full body had not been grown ahead (that is done within 60 and 120 m of the player): grown in that frame, 42 to 143 ms, two or three times in 150 s of chase | `game.onParkedHit`, `Traffic.wakeTouched`: hit by a car that is not the player's, it stays what it is until the worker has grown the body (asked for at once, ahead of the queue); bodies still wanted near the player count as used in the cache | 150 s of chase on the full build at Very low: no car made in over 20 ms |
+| The pace at 30 | with a target of 30 on a 60 Hz screen a device that needed two refreshes a frame was drawn on every other call: 15 a second | `render/pacing.js` counts the refreshes gone by | `pacing.test.mjs` |
+
+**Before and after** (`session.mjs`; "before" is main as it was; long frames a minute by
+the rule above, the longest frame's script time, frames over 8 ms a minute where the run
+has them; the click on Play is its own line and not in the sums; (*) on the lite build's
+"before" the big map and the autosave ran with the mouse captured again after Resume, so
+those two lines are the test's own fault there):
+
+**lite, verylow** (long frames a minute, and the longest frame's script time in ms)
+
+| Scene | Long a minute before | after | Worst before | after | Script median before | after | Over 8 ms a minute after | KB a frame before | after |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| click on Play | 204 | 963 | 148.3 | 89.0 | 22.60 | 13.50 | 962.8 | 4084 | 4048 |
+| first minute | 155 | 255 | 47.2 | 19.3 | 1.20 | 1.60 | 34.9 | 112 | 126 |
+| suburbs, driving | 247 | 182 | 38.4 | 15.1 | 1.60 | 1.40 | 33.6 | 190 | 145 |
+| country, driving | 254 | 79 | 57.5 | 6.8 | 1.50 | 1.50 | 0.0 | 176 | 77 |
+| city, driving | 93 | 51 | 8.2 | 23.8 | 1.40 | 1.50 | 3.0 | 64 | 59 |
+| city, on foot | 41 | 120 | 5.4 | 10.8 | 1.20 | 1.90 | 4.8 | 100 | 87 |
+| into a shop | 26 | 41 | 4.5 | 6.4 | 1.20 | 1.70 | 0.0 | 83 | 57 |
+| police chase | 349 | 127 | 70.6 | 36.1 | 2.10 | 3.30 | 51.4 | 438 | 299 |
+| storm at night | 86 | 91 | 16.3 | 15.5 | 1.90 | 2.30 | 7.9 | 82 | 95 |
+| flight | 120 | 52 | 57.0 | 8.1 | 1.30 | 1.10 | 2.0 | 135 | 141 |
+| character switch | 380 | 335 | 23.7 | 13.2 | 1.80 | 1.20 | 35.9 | 379 | 444 |
+| big map (*) | 346 | 24 | 23.0 | 6.5 | 0.50 | 0.30 | 0.0 | 74 | 37 |
+| autosave (*) | 237 | 20 | 30.8 | 5.4 | 2.10 | 1.20 | 0.0 | 107 | 100 |
+| **all of play** | **175** | **143** | **70.6** | **36.1** | | | **20.5** | | |
+
+**lite, low** (long frames a minute, and the longest frame's script time in ms)
+
+| Scene | Long a minute before | after | Worst before | after | Script median before | after | Over 8 ms a minute after | KB a frame before | after |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| click on Play | 395 | 707 | 133.2 | 92.4 | 27.10 | 3.20 | 530.3 | 3710 | 3070 |
+| first minute | 295 | 221 | 57.4 | 31.6 | 1.60 | 1.70 | 31.0 | 200 | 166 |
+| suburbs, driving | 491 | 173 | 63.3 | 11.9 | 1.60 | 1.50 | 4.8 | 247 | 139 |
+| country, driving | 60 | 55 | 7.2 | 18.1 | 1.10 | 1.60 | 7.2 | 82 | 77 |
+| city, driving | 60 | 60 | 9.1 | 26.0 | 1.30 | 1.60 | 6.0 | 113 | 92 |
+| city, on foot | 88 | 48 | 84.7 | 7.2 | 1.40 | 1.40 | 0.0 | 185 | 150 |
+| into a shop | 52 | 41 | 13.9 | 6.5 | 1.50 | 1.20 | 0.0 | 150 | 105 |
+| police chase | 241 | 214 | 34.5 | 25.9 | 2.40 | 2.10 | 50.9 | 428 | 376 |
+| storm at night | 56 | 40 | 18.0 | 6.5 | 2.30 | 1.30 | 0.0 | 108 | 83 |
+| flight | 170 | 122 | 56.3 | 11.9 | 1.70 | 1.30 | 6.0 | 218 | 134 |
+| character switch | 437 | 409 | 16.8 | 21.2 | 1.00 | 1.60 | 51.1 | 383 | 328 |
+| big map (*) | 195 | 18 | 13.5 | 4.5 | 0.30 | 0.40 | 0.0 | 62 | 45 |
+| autosave (*) | 390 | 100 | 21.0 | 6.3 | 1.70 | 1.70 | 0.0 | 98 | 76 |
+| **all of play** | **205** | **144** | **84.7** | **31.6** | | | **17.9** | | |
+
+**lite, medium** (long frames a minute, and the longest frame's script time in ms)
+
+| Scene | Long a minute before | after | Worst before | after | Script median before | after | Over 8 ms a minute after | KB a frame before | after |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| click on Play | 88 | 70 | 97.4 | 87.0 | 4.60 | 7.60 | 69.6 | 2097 | 2864 |
+| first minute | 196 | 209 | 66.6 | 31.6 | 1.60 | 2.10 | 58.9 | 240 | 228 |
+| suburbs, driving | 684 | 263 | 82.8 | 13.3 | 1.60 | 2.10 | 47.9 | 364 | 166 |
+| country, driving | 46 | 46 | 8.5 | 15.3 | 1.30 | 1.90 | 9.6 | 103 | 82 |
+| city, driving | 69 | 105 | 8.1 | 46.9 | 1.80 | 2.10 | 18.0 | 178 | 152 |
+| city, on foot | 82 | 108 | 6.0 | 15.1 | 1.70 | 2.50 | 24.0 | 224 | 190 |
+| into a shop | 60 | 56 | 11.4 | 15.0 | 2.00 | 2.20 | 3.8 | 209 | 190 |
+| police chase | 130 | 174 | 132.9 | 48.1 | 3.00 | 3.10 | 87.2 | 469 | 443 |
+| storm at night | 63 | 72 | 8.3 | 23.7 | 1.60 | 1.70 | 6.0 | 131 | 83 |
+| flight | 85 | 118 | 77.6 | 9.2 | 1.20 | 1.40 | 4.0 | 135 | 149 |
+| character switch | 557 | 375 | 13.1 | 19.0 | 1.30 | 1.50 | 59.8 | 374 | 374 |
+| big map (*) | 315 | 84 | 20.1 | 7.6 | 0.30 | 0.40 | 0.0 | 59 | 51 |
+| autosave (*) | 473 | 93 | 24.7 | 5.8 | 1.90 | 1.60 | 0.0 | 107 | 82 |
+| **all of play** | **185** | **154** | **132.9** | **48.1** | | | **36.5** | | |
+
+**lite, high** (long frames a minute, and the longest frame's script time in ms)
+
+| Scene | Long a minute before | after | Worst before | after | Script median before | after | Over 8 ms a minute after | KB a frame before | after |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| click on Play | 76 | 77 | 114.8 | 78.1 | 17.80 | 11.90 | 77.0 | 2258 | 2177 |
+| first minute | 251 | 233 | 74.1 | 33.4 | 2.20 | 2.80 | 100.4 | 327 | 303 |
+| suburbs, driving | 240 | 321 | 22.0 | 45.2 | 2.00 | 2.20 | 57.5 | 217 | 184 |
+| country, driving | 151 | 125 | 22.0 | 12.3 | 1.70 | 2.00 | 21.6 | 148 | 87 |
+| city, driving | 264 | 158 | 27.4 | 35.1 | 2.50 | 2.90 | 77.7 | 294 | 214 |
+| city, on foot | 53 | 98 | 43.8 | 17.3 | 2.30 | 2.50 | 19.2 | 268 | 225 |
+| into a shop | 60 | 56 | 12.1 | 11.1 | 2.90 | 3.10 | 11.2 | 240 | 257 |
+| police chase | 618 | 415 | 39.5 | 51.9 | 4.40 | 4.80 | 415.4 | 867 | 569 |
+| storm at night | 328 | 136 | 16.6 | 30.5 | 2.00 | 3.10 | 87.9 | 228 | 93 |
+| flight | 194 | 198 | 62.8 | 29.4 | 1.50 | 2.10 | 25.9 | 175 | 142 |
+| character switch | 464 | 139 | 57.3 | 13.5 | 1.90 | 3.40 | 79.6 | 363 | 170 |
+| big map (*) | 420 | 867 | 23.4 | 21.9 | 0.40 | 0.50 | 12.0 | 70 | 84 |
+| autosave (*) | 482 | 53 | 15.9 | 9.5 | 2.20 | 2.70 | 6.7 | 146 | 155 |
+| **all of play** | **273** | **209** | **74.1** | **51.9** | | | **105.1** | | |
+
+**full build, verylow** (long frames a minute, and the longest frame's script time in ms)
+
+| Scene | Long a minute before | after | Worst before | after | Script median before | after | Over 8 ms a minute after | KB a frame before | after |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| click on Play | 497 | 948 | 90.5 | 87.2 | 1.60 | 20.50 | 947.9 | 1637 | 4073 |
+| first minute | 264 | 226 | 75.7 | 69.8 | 1.90 | 1.90 | 50.9 | 125 | 150 |
+| suburbs, driving | 695 | 235 | 94.2 | 14.4 | 2.20 | 1.80 | 38.4 | 451 | 163 |
+| country, driving | 271 | 91 | 9.4 | 15.8 | 1.80 | 1.60 | 7.2 | 164 | 89 |
+| city, driving | 75 | 99 | 9.7 | 39.8 | 1.80 | 1.80 | 9.0 | 65 | 75 |
+| city, on foot | 71 | 77 | 83.2 | 24.6 | 1.90 | 1.60 | 4.8 | 95 | 83 |
+| into a shop | 45 | 22 | 6.3 | 14.2 | 1.70 | 1.40 | 3.7 | 65 | 61 |
+| police chase | 308 | 290 | 74.9 | 98.0 | 2.20 | 2.80 | 98.5 | 338 | 358 |
+| storm at night | 66 | 68 | 9.8 | 28.8 | 1.50 | 2.10 | 8.0 | 76 | 91 |
+| flight | 143 | 126 | 128.1 | 8.1 | 1.40 | 1.60 | 2.0 | 143 | 159 |
+| character switch | 503 | 405 | 47.7 | 26.3 | 1.40 | 1.70 | 86.5 | 358 | 358 |
+| big map | 72 | 47 | 10.5 | 4.3 | 0.40 | 0.50 | 0.0 | 52 | 41 |
+| autosave | 213 | 97 | 11.7 | 5.9 | 1.50 | 1.60 | 0.0 | 123 | 94 |
+| **all of play** | **238** | **165** | **128.1** | **98.0** | | | **32.0** | | |
+
+**full build, high** (long frames a minute, and the longest frame's script time in ms)
+
+| Scene | Long a minute before | after | Worst before | after | Script median before | after | Over 8 ms a minute after | KB a frame before | after |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| click on Play | 60 | 46 | 100.5 | 84.0 | 1.50 | 17.40 | 46.1 | 2532 | 4275 |
+| first minute | 269 | 233 | 71.4 | 39.2 | 2.70 | 3.30 | 150.5 | 638 | 309 |
+| suburbs, driving | 239 | 252 | 109.1 | 28.8 | 2.40 | 2.50 | 52.7 | 558 | 224 |
+| country, driving | 249 | 210 | 35.4 | 29.2 | 2.30 | 2.30 | 62.1 | 506 | 121 |
+| city, driving | 129 | 273 | 18.4 | 76.0 | 2.90 | 3.50 | 210.9 | 520 | 357 |
+| city, on foot | 107 | 101 | 62.6 | 27.5 | 2.90 | 3.50 | 47.9 | 590 | 320 |
+| into a shop | 120 | 213 | 20.7 | 19.2 | 2.90 | 4.70 | 212.9 | 656 | 542 |
+| police chase | 397 | 557 | 84.2 | 75.5 | 4.40 | 5.40 | 557.0 | 1121 | 466 |
+| storm at night | 158 | 68 | 24.1 | 32.3 | 2.70 | 3.50 | 53.7 | 625 | 168 |
+| flight | 155 | 161 | 125.7 | 28.9 | 1.30 | 2.20 | 33.0 | 184 | 289 |
+| character switch | 609 | 215 | 16.8 | 20.9 | 1.70 | 2.50 | 83.4 | 441 | 304 |
+| big map | 48 | 54 | 6.1 | 6.1 | 0.30 | 0.40 | 0.0 | 34 | 30 |
+| autosave | 160 | 53 | 19.4 | 4.9 | 1.80 | 1.80 | 0.0 | 391 | 76 |
+| **all of play** | **233** | **209** | **125.7** | **76.0** | | | **130.1** | | |
+
+**What it does not show.** The times are the build machine's (a server processor, no
+graphics chip): an Intel HD 620 laptop's processor is about half as fast per thread and
+has two cores for the game's three workers, so what is 4 ms here is 8 to 10 ms there, and
+the draw calls' own processor time (10 to 13 ms for 200 to 230 calls in the owner's
+reports) comes on top. Drawn with `--draw 20` on the full build at High the session
+counts 380 to 710 draw calls a frame by scene (670 at most in the first minute, 1,319 in
+the flight after a switch of character) against a budget of 200, 0.9 to 1.9 million
+triangles, and 8 shader programs compiled after the title screen: five depth programs of
+the shadow cascades in the first frame of play (as before: a shadow map's program is only
+made by drawing into it), and one each in the first minute, the storm and after the
+switch (a depth program for a kind of thing first seen there, and the `metal_trash_can`
+prop's material). The lite build compiles none after the title at any level. Those are
+the renderer's and are listed under what is left.
+
+(On the full build at High the storm, the flight and the switch of character of the
+"after" run were played at an even 30 a second: the frame rate was on Automatic, and the
+tuner took it down after the chase, where the main thread's slowest 5 % of frames went
+over 85 % of a 60 a second frame. Frames of twice the length do twice the physics, so
+those three lines are not like for like; the session holds 60 by hand since.)
+
+**What is left, by what the session measures now.**
+- **Collections of the old generation.** On the page's own thread 9 to 13 in five minutes,
+  the longest 49 to 115 ms (115 on the full build at High, a heap of 1.36 GB; main had 8,
+  the longest 29 and 47 ms on the full build: their length is chance, their number is not). They are the
+  longest frames left: the 98 ms under `Traffic` and the 67 ms under `People` in the
+  tables are a collection that fell in that part. What makes them is the size of the heap
+  and the large buffers made in play (3.4 MB of geometry copied for every physics car,
+  the streamed land), not the small garbage, which is down. Not done: keeping the
+  geometry's copies off the heap once they are on the graphics card.
+- **The click on Play**: 160 to 200 ms in the click and 80 to 90 ms in the first frame
+  (the HUD's first drawing, the player's car made soft, the places and the fleet near).
+  With shadows on, the first frame also draws the shadow warm-up, seconds in software
+  rendering and not measurable here.
+- **The detailed people** (full build): the joints' solver and the hair's simulation are
+  the largest steady cost (0.5 ms a frame for the hair alone on the build machine) and
+  the commonest long frame, 316 to 396 a session at up to 30 ms without a collection.
+- **Single frames of 10 to 23 ms** from the buildings' update in the city, the HUD (11 to
+  21 ms now and then), the animals (16 ms), the traffic, the weather's ground (10 to
+  28 ms), streaming during a flight or after a switch of character (12 to 20 ms).
+- **The renderer on the full build**: 380 to 710 draw calls a frame at High against a
+  budget of 200, three shader programs compiled in play at High, and uploads of 1.8 MB
+  per twentieth frame on average (21.5 MB in one frame after a switch of character).
+
 ## Sound
 
 Everything heard is computed by the page while it plays. There are still no audio

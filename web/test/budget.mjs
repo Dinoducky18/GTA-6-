@@ -40,7 +40,7 @@ const VIEWS = arg('views', 'street,chase,high').split(',').filter((v) => v && v 
 // --script 1: also the frame-time budget (the game's own work, nothing drawn); --views none for that alone
 const doScript = arg('script', '0') === '1', SCRIPT_FRAMES = Number(arg('scriptframes', 1500));
 
-const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info'] });
 const kill = setTimeout(() => { console.error('[budget] timed out'); process.exit(3); }, Number(arg('minutes', 40)) * 60000);
 const report = { html: path.basename(html), width: W, height: H, levels: {} };
 let over = 0;

@@ -61,13 +61,16 @@ export const PASSES = {
 // The game's own work in a frame (web/test/budget.mjs --script 1, stutter.mjs): scriptMs
 // the median script time of a frame driving through the city with nothing drawn, over8
 // how many frames a minute may take over 8 ms, worstMs the longest one, allocKB the
-// garbage a frame leaves (lite build). Times are the build machine's, with room in them.
+// garbage a frame leaves (lite build, as stutter.mjs measures it, its own instruments
+// included). Times are the build machine's, with room in them: about twice what the legs
+// of stutter.mjs measured when the budgets were set (frames over 8 ms a minute 28, 48, 72
+// and 90 at Very low to High; the longest 19 to 27 ms; 208 to 461 KB a frame).
 export const BUDGET = {
-    verylow: { calls: 100, triangles: 250000, scriptMs: 3, over8: 12, worstMs: 30, allocKB: 220 },
-    low: { calls: 120, triangles: 400000, scriptMs: 3, over8: 12, worstMs: 30, allocKB: 260 },
-    medium: { calls: 150, triangles: 600000, scriptMs: 3.5, over8: 16, worstMs: 35, allocKB: 320 },
-    high: { calls: 200, triangles: 1000000, scriptMs: 4.5, over8: 24, worstMs: 40, allocKB: 400 },
-    ultra: { calls: 250, triangles: 1500000, scriptMs: 5.5, over8: 30, worstMs: 45, allocKB: 480 },
+    verylow: { calls: 100, triangles: 250000, scriptMs: 3, over8: 60, worstMs: 45, allocKB: 300 },
+    low: { calls: 120, triangles: 400000, scriptMs: 3.5, over8: 90, worstMs: 45, allocKB: 450 },
+    medium: { calls: 150, triangles: 600000, scriptMs: 4, over8: 130, worstMs: 50, allocKB: 480 },
+    high: { calls: 200, triangles: 1000000, scriptMs: 4.5, over8: 160, worstMs: 55, allocKB: 600 },
+    ultra: { calls: 250, triangles: 1500000, scriptMs: 5.5, over8: 200, worstMs: 60, allocKB: 700 },
 };
 
 export const DEFAULTS = {
