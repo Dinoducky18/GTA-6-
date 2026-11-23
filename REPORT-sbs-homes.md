@@ -5,7 +5,7 @@
 | Item | Value |
 | --- | --- |
 | Branch | `sbs-homes` (from `main`, pushed to origin) |
-| Last commit | LASTCOMMIT |
+| Last commit | the commit that adds this report (see `git log -1 sbs-homes`); the code's last commit is "Property test: the wake check takes the new wording ..." |
 | New files | `web/src/game/propsites.js` (where the places stand), `web/src/game/property.js` (the system, `game.property`), `web/test/property.mjs` (its test) |
 | Hooks in existing files | `game.js` (install, save, load, one pause figure), `weapons.js` and `crime/response.js` (one line each: wake at home), `world/interiors/interact.js` and `interiors.js` (one condition each: the beds and doors of a bought home), `index.html` (a pause-menu button and the Property screen), `style.css` (one block at the end), `README.md` (a section and a table row) |
 | Save | one new top-level key, `property`; a save without it loads with nothing owned |
@@ -97,7 +97,7 @@ Measured with `node web/test/property.mjs --cost 1` (lite build, Low, software r
 
 | Measure | Result |
 | --- | --- |
-| Draw calls | 106.4 with the boards, 105.5 without: one per board drawn, three at most |
+| Draw calls | 107.3 with the boards, 106.1 without: one per board drawn, three at most |
 | Shader programs | 112 before, 112 after: none added (the boards use the lettering material the door signs already have) |
 | Script time every frame | 0.06 to 0.22 microseconds (a clock, two timers; nothing allocated) |
 | Four times a second | 3 to 28 microseconds (the three nearest of 53 places, the prompt's text) |
@@ -109,11 +109,50 @@ Measured with `node web/test/property.mjs --cost 1` (lite build, Low, software r
 
 ## 6.0 Tests
 
-TESTS
+All on the lite build, Chromium with software rendering, one test at a time, on the final code.
+
+| # | Test | Exit code | Note |
+| --- | --- | --- | --- |
+| 6.1 | `web/test/property.mjs --cost 1` (mine) | 0 | 370 s. Buys a home and a business with the real E key and clicks; locker, sleep, garage, takings, cap, collect, upgrade, job, every kind's job stops, trouble met and missed, reload, old save, legend, pause page; the garage's money holes found by the review are now checked too |
+| 6.2 | `web/test/property.mjs --plan 1` (mine, placement only) | 0 | 28 homes, 25 businesses, the same on a second run |
+| 6.3 | `wave3.mjs` | 0 | |
+| 6.4 | `reload.mjs` | 0 | |
+| 6.5 | `missions.mjs` | 0 | |
+| 6.6 | `uicheck.mjs` | 0, after two failures | Run four times on the same build: exit 1, 1, 0, 0. The two failures were different checks each time (a hit marker on a shot; a money notification), neither touching property. I take it for a timing-dependent test, but did not prove that it also fails now and then on `main` |
+| 6.7 | `glass.mjs` | 0 | |
+| 6.8 | `weather.mjs` | 0 | |
+| 6.9 | `audio.mjs` | 0 | |
+| 6.10 | `music.mjs` | 0 | |
+| 6.11 | `activitymap.mjs --strict 1` | 0 | |
+| 6.12 | `districts.mjs` | 0 | |
+| 6.13 | `skyflash.mjs verylow` | 0 | |
+| 6.14 | `NH_SMALL=1 NH_NOSHOTS=1 ... crimes.mjs` | 0 | |
+| 6.15 | `straight.test.mjs` | 0 | |
+
+An earlier pass that ran three browsers at once crashed five tests ("Target crashed", timeouts) from the machine's memory limit; they passed when run singly. `smoke.mjs` was not run (the brief calls it unreliable). The full build was not made, so nothing was tested on it.
 
 ## 7.0 Review
 
-REVIEW
+A fresh reviewer played the lite build by script (181 tool calls, its own scripts and screenshots) against `git diff main...HEAD`. What it confirmed, and what was done:
+
+| # | Finding | Done |
+| --- | --- | --- |
+| 7.1 | Another character's own car could be put in a garage, and the game gave that character a new one: free copies without limit | Fixed: the garage refuses it ("That is somebody else's own car"). Replayed and in the test |
+| 7.2 | Any kept car (a stolen one too) became "your own car" by the swap, and the dealer then bought it back at 55 % of list price | Fixed: only a kept car that was itself bought can take the place of the player's own car. Replayed and in the test |
+| 7.3 | A garbled `tune` in a stored car in a save loaded cleanly and then stopped the game when the car was brought out | Fixed: only the seven tuning parts are kept, each a whole number within the tuning garage's levels. Replayed and in the test |
+| 7.4 | One board (Studio, The Boardwalk) stood inside a bus shelter | Fixed: boards step along the pavement clear of shelters, benches, phone boxes and billboards. Bins are not counted (the world places them differently on each build of a chunk) |
+| 7.5 | The character wheel said "Not during a taxi shift" during a job and during trouble | Fixed (one line in `roster.js`) |
+| 7.6 | The job panel was a line taller than the other panels and the message line was drawn over it | Partly: the panel is three lines now, the same height as the taxi panel. At a 960 x 540 window the message line still touches every such panel (the taxi's too); not changed |
+| 7.7 | "Bring it out" put the car inside a car already at the kerb | Fixed: the first free length of kerb of six along the road |
+| 7.8 | Flight jobs: the drop zone was outside the map in 14 % and 30 % of cases | Fixed, in the test (0 of 600) |
+| 7.9 | Waking at home put the player exactly on the board; odd arrest wording | Fixed: two metres beside it; "At home, (name): ..." |
+| 7.10 | After missed trouble the vandals stood frozen | Fixed: they walk off |
+| 7.11 | "Show the way" far down the Property page gave no visible answer and lost keyboard focus | Fixed: the button itself reads "On the map", the page is not rebuilt |
+| 7.12 | Strings were built every frame during a job | Fixed: built five times a second |
+| 7.13 | Two E prompts at once near six boards (bowling started instead of the board) | Fixed by distance: those boards stand 9 m from the marker, not 7. Not replayed after the change |
+| 7.14 | Sleeping was possible during a mission or a race | Fixed: refused during a mission, a race, a job or trouble |
+
+Left as they are: a garbled owned record in a save is clamped to valid values, not dropped; each load puts the next trouble at least two game hours ahead. The reviewer did not check garbled `look` objects on a stored car, the boat and flight legs driven by hand, or the legend's last rows at 960 x 540.
 
 ## 8.0 Not done, simplified, or not verified
 
@@ -122,11 +161,13 @@ REVIEW
 | 8.1 | A place cannot be sold again |
 | 8.2 | Nothing was added to the rooms indoors: a bought home's beds, kitchen and wardrobe are what the interiors already give a dwelling. The two homes that are not in a dwelling (room over a workshop, foundry loft) have the board only |
 | 8.3 | The garage is a list in a panel, not a room: cars come out at the kerb. Cars only (no motorbikes, boats, aircraft) |
-| 8.4 | The player's own car (the one a game loads into) cannot simply be put away, only swapped for a kept car, because a saved game resumes in it |
+| 8.4 | The player's own car (the one a game loads into) cannot simply be put away, only swapped for a kept car that was bought, because a saved game resumes in it. A car taken from the street can be kept and driven but never becomes the own car |
 | 8.5 | The vandals are two or three passers-by who stand at the place and run when the player arrives; nothing is broken or painted, and there is no fight |
-| 8.6 | The jobs' stops are kerb spots chosen at random round the business, not named customers. The car jobs and the wreck job were played through by script; the boat and flight jobs only as far as "their stops are found" |
+| 8.6 | The jobs' stops are kerb spots chosen at random round the business, not named customers. The car jobs and the wreck job were played through by script; the boat and flight jobs were completed by the reviewer with the craft placed at each stop by script, never steered by hand |
 | 8.7 | Bars, clubs, gyms, bowling alleys, arcades and cinemas are owned as money and a job only (their rooms belong to another piece) |
 | 8.8 | The phone app and `game.style.openWardrobe()` were tested against a stand-in object only: those pieces are not on this branch |
 | 8.9 | The property clock ignores the "Length of a day" setting on purpose (so a setting cannot hurry the takings): at another day length a "day" of takings is still twelve minutes of play |
 | 8.10 | Frame rate on the owner's laptop (Intel HD 620) was not measured; only draw calls, programs and script time on the build machine |
 | 8.11 | The full (photographic) build was not made or tested |
+| 8.12 | `uicheck.mjs` failed in two of four runs on the final build, on checks that have nothing to do with property (see 6.6) |
+| 8.13 | `game.properties.owns(id)` and `give(id)` (what `missions.js` asks a property system for) were added without a test of their own |
