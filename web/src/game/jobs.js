@@ -101,6 +101,9 @@ export class Jobs {
         let r = A[job];
         if (!r || typeof r !== 'object') r = A[job] = { lv: 0, n: 0, c: [0, 0, 0], best: 0, r: 0 };
         if (!Array.isArray(r.c)) r.c = [0, 0, 0];
+        // (whatever a save holds: numbers, or nought)
+        for (const k of ['lv', 'n', 'best', 'r']) if (!Number.isFinite(r[k])) r[k] = 0;
+        for (let i = 0; i < 3; i++) if (!Number.isFinite(r.c[i])) r.c[i] = 0;
         return r;
     }
     perk(job) { const A = this.game.progress.jobs; return !!(A && A[job] && A[job].r); }
@@ -174,7 +177,8 @@ export class Jobs {
     park(sl) {
         const g = this.game, PK = g.parked, cols = this.world.colliders, S = PROFILES[sl.kind];
         if (!PK || !PK.buckets || !cols || !S) return false;
-        if (!sl.cleared) { sl.cleared = true; PK.clearAround(sl.x, sl.z, 7); }
+        // (no parked car in the bay, nor in the ring of the job's marker beside it)
+        if (!sl.cleared) { sl.cleared = true; PK.clearAround(sl.x, sl.z, 7); if (sl.site) PK.clearAround(sl.site.x, sl.site.z, 6); }
         const liv = liveryOf(sl.kind);
         const c = sl.rec || (sl.rec = { kind: sl.kind, model: true, x: sl.x, y: 0, z: sl.z, rot: sl.yaw, color: liv !== null && liv !== undefined ? liv : sl.kind === 'police' ? 0x111111 : 0xd8d8d2, jobSlot: sl, taken: false, col: null });
         c.y = this.world.groundAt(sl.x, sl.z); c.taken = false;
@@ -231,14 +235,23 @@ export class Jobs {
                 continue;
             }
             sl.vehicle = null;
-            // (the parked one was driven into and woke as a car of its own, or was taken: the bay is empty for now)
-            if (sl.parked && sl.rec.taken) { sl.parked = false; sl.rec.col = null; sl.gone = g.realTime + 120; }
+            // (the parked one was driven into and woke as a car of its own: that car is the base's from now on;
+            // if it is nowhere to be found the bay is empty for a while)
+            if (sl.parked && sl.rec.taken) {
+                sl.parked = false; sl.rec.col = null;
+                let woke = null;
+                for (const o of g.vehicles) if (o.kind === sl.kind && !o.jobSlot && !o.rental && !o.owned && !o.hasDriver && o !== g.vehicle && Math.hypot(o.group.position.x - sl.x, o.group.position.z - sl.z) < 12) { woke = o; break; }
+                if (woke) { woke.rental = true; woke.jobSlot = sl; woke.npc = false; woke.npcBrake = false; woke.locked = false; woke.controls.handbrake = 1; sl.vehicle = woke; continue; }
+                sl.gone = g.realTime + 120;
+            }
             if (sl.gone && (g.realTime < sl.gone || away < 200)) { if (g.realTime > sl.gone + 600) sl.gone = 0; continue; }
             sl.gone = 0;
             if (away > FAR) { if (sl.parked) this.unpark(sl); continue; }
             // (the body for the real car is grown off the main thread before the player is close)
             if (away < CLOSE + 80) prebuild.want(sl.kind, 0, away < CLOSE + 20 ? WANT_NOW : WANT_SOON);
-            if (away < CLOSE && isBuilt(sl.kind, 0)) { if (this.spawn(sl)) continue; }
+            // (if the worker has not delivered it after ten seconds beside the bay, it is grown here: one long frame, rarely)
+            sl.tried = away < CLOSE ? (sl.tried || 0) + 1 : 0;
+            if (away < CLOSE && (isBuilt(sl.kind, 0) || sl.tried > 10)) { if (this.spawn(sl)) continue; }
             if (!sl.parked && away < NEAR) this.park(sl);
         }
     }
@@ -325,6 +338,8 @@ export class Jobs {
     // ------------------------------------------------------------------ starting
     entered(v) {
         const g = this.game;
+        // (a car hanging on the hook has no mass: it is set down before it is driven)
+        if (this.hitch.car === v) this.hitch.detach();
         this.hintT = 12;
         if (this.perk('ambulance') && this.jobOf(v) === 'ambulance') { const L = g.loadouts && g.loadouts[g.who]; if (L) { L.health = 100; L.armour = Math.max(L.armour || 0, 25); } }
     }
@@ -348,6 +363,8 @@ export class Jobs {
         const g = this.game, act = this.act;
         if (!this.canStart() || !this.fits(job, v)) return false;
         if (job === 'police' && g.police && g.police.wanted > 0) { g.ui.message('Not while you are wanted yourself', 2.5); return false; }
+        // (a car hooked outside a shift is set down first: the hook is for the calls now)
+        if (this.hitch.car) { this.hitch.detach(); this.hitch.free = false; }
         const P = g.playerPos();
         const c = {
             kind: 'shift', job, car: v, site: site || this.nearestSite(job, P), level: 1, earned: 0, done: 0, calls: 0, time: 0, limit: 0, away: 0, hudT: 0, target: null, label: '', what: '',
@@ -416,6 +433,7 @@ export class Jobs {
         const g = this.game, v = g.vehicle, J = JOBS[c.job];
         if (!g.vehicles.includes(c.car)) { this.over(c, `The ${J.name} is gone`); return; }
         if (c.job === 'police' && g.police && g.police.wanted > 0) { this.over(c, 'You are wanted yourself now'); return; }
+        if (g.weapons && (g.weapons.down || g.weapons.health <= 0)) { this.over(c, 'Shift over'); return; }
         c.time += dt;
         if (v !== c.car) {
             c.away += dt;
@@ -1125,7 +1143,7 @@ class BusRun extends Run {
                 p.x += dx / d * 1.9 * dt; p.z += dz / d * 1.9 * dt; p.cur = 1.9; p.phase += dt * 7; peds.ground(p);
                 leftOut++;
             }
-            if (v.speed > 3) { for (const p of this.boarding) if (peds.list.includes(p)) { p.mission = false; p.idle = 1; } leftOut = 0; g.ui.message('You drove off without them', 2); }
+            if (v.speed > 3 && leftOut > 0) { for (const p of this.boarding) if (peds.list.includes(p)) { p.mission = false; p.idle = 1; } leftOut = 0; this.t = 9; g.ui.message('You drove off without them', 2); }
             if (leftOut === 0 && this.t > 1.6) {
                 this.boarding = null;
                 setPartOpen(v, 'doorFR', 0);

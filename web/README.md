@@ -555,7 +555,7 @@ traffic works as well. The jobs' markers still start them: in the service vehicl
 the marker starts the shift; in anything else E says which vehicle to take (a taxi
 shift at a rank takes any car, as it always did). During a shift E ends it, except
 where E has something to do (hook, set down); leaving the vehicle for 40 seconds ends
-it too.
+it too, and so does being knocked out (an encounter ends the same way).
 
 | Job | Vehicle | How it plays, step by step |
 | --- | --- | --- |
@@ -583,7 +583,8 @@ ten in one shift pays $2,000 once and gives, for good:
 | Patrol | half as much again for every offender |
 
 A tow truck outside a shift can hook any car that stands with nobody in it (**E: hook
-the ...**, E again sets it down).
+the ...**, E again sets it down). Getting into a car that is on the hook sets it down
+first, and so does starting a tow shift: the hook is then for the calls.
 
 **Encounters.** The encounter places of `actsites.js` (135 of them: 39 chases and drunk
 drivers, 18 lifts, 31 breakdowns, 17 fights, 15 lost dogs, 11 loose animals in Cedar Fork

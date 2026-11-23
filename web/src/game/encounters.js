@@ -92,6 +92,8 @@ class Enc {
         const g = this.g, act = this.act;
         this.time += dt;
         this.wantsE = false;
+        // (the player is down: it is over)
+        if (g.weapons && (g.weapons.down || g.weapons.health <= 0)) { this.fail(''); return; }
         this.step(dt);
         if (act.current !== this) return;
         act.gpsTarget = this.noNav ? null : this.target; act.gpsLabel = this.label;
@@ -464,8 +466,17 @@ class Fight extends Enc {
         const g = this.g, J = this.J, P = g.playerPos(), a = this.a, b = this.b, peds = g.peds, foot = g.mode === 'foot';
         this.dist = dist2(P, this.site);
         if (this.state === 'fight') {
-            if (!this.alive(a) || !this.alive(b) || a.mode !== 'idle' || b.mode !== 'idle') { this.fail(this.isDown(a) || this.isDown(b) ? 'One of them is down. The other is gone.' : 'They ran off'); return; }
+            if (!this.alive(a) || !this.alive(b) || this.isDown(a) || this.isDown(b)) { this.fail(this.alive(a) && this.alive(b) ? 'One of them is down. The other is gone.' : 'They ran off'); return; }
+            // (a car passing close makes them jump aside: they are at it again in a moment; frightened off for longer, it is over)
+            if (a.mode !== 'idle' || b.mode !== 'idle') {
+                this.scat = (this.scat || 0) + dt;
+                if (this.scat > 4) { this.fail('They ran off'); return; }
+                for (const p of [a, b]) if (p.mode !== 'idle' && p.mode !== 'flee') { p.mode = 'idle'; p.idle = 1e9; p.cross = null; }
+                return;
+            }
+            this.scat = 0;
             a.idle = 1e9; b.idle = 1e9;
+            { const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1; if (d > 1.3) { const st = Math.min(d - 1.1, 2.2 * dt) / 2; a.x += dx / d * st; a.z += dz / d * st; b.x -= dx / d * st; b.z -= dz / d * st; a.cur = b.cur = 2.2; a.phase += dt * 8; b.phase += dt * 8; } else { a.cur = 0; b.cur = 0; } }
             a.yaw = Math.atan2(b.x - a.x, b.z - a.z); b.yaw = Math.atan2(a.x - b.x, a.z - b.z);
             this.hitT -= dt;
             if (this.hitT <= 0) {

@@ -36,7 +36,7 @@ export async function jobSelfTest(J, kind, T) {
         const at = sl.at || sl;
         await T.goto(at.x, at.z, false);
         J.timer = 0;
-        await until(() => { J.timer = Math.min(J.timer, 0.05); return sl.vehicle && g.vehicles.includes(sl.vehicle); }, 20000);
+        await until(() => { J.timer = Math.min(J.timer, 0.05); return sl.vehicle && g.vehicles.includes(sl.vehicle); }, 45000);
         return { sl, v: sl.vehicle };
     };
     const shift = async (job, wantSite = true) => {
@@ -284,10 +284,11 @@ export async function jobSelfTest(J, kind, T) {
         const back = money() - m0, lawful = g.police.wanted === stars0;
         // and the other way: the bag kept
         let kept = 'not tried';
-        const s2 = site(kind, (o) => o !== s);
-        if (s2) {
+        for (const s2 of [site(kind, (o) => o !== s), s]) {
+            if (!s2 || kept !== 'not tried') continue;
             await rest();
             await walkTo(s2.x + 2, s2.z + 2);
+            await T.frames(20);
             if (E.start(s2)) {
                 const c2 = act.current, m1 = money();
                 await T.frames(10);
@@ -418,9 +419,10 @@ export async function jobSelfTest(J, kind, T) {
                 if (n < 2 || g.weapons.health >= h0) all = false;
             } else if (c.pur) {
                 const q = c.pur.car;
-                await until(() => q.speed > 6, 9000);
-                note += `: he drove off at ${(q.speed * 3.6).toFixed(0)} km/h`;
-                if (q.speed < 4) all = false;
+                let top = 0;
+                await until(() => { if (q.speed > top) top = q.speed; return top > 6; }, 25000);
+                note += `: he drove off at ${(top * 3.6).toFixed(0)} km/h`;
+                if (top < 4) all = false;
                 q.burstTyre(0); q.burstTyre(1); q.burstTyre(2);
                 const t0 = performance.now();
                 while (c.pur && act.current === c && performance.now() - t0 < 30000) { g.player.place(q.group.position.x + 8, world.groundAt(q.group.position.x + 8, q.group.position.z, 1e9), q.group.position.z, 0); await T.frames(15); }

@@ -105,7 +105,7 @@ export class Hitch {
     update(dt) {
         const car = this.car, tr = this.truck, g = this.game;
         if (!car) return;
-        if (!g.vehicles.includes(tr) || !g.vehicles.includes(car) || car.fire) { this.detach(); return; }
+        if (!g.vehicles.includes(tr) || !g.vehicles.includes(car) || car.fire || g.vehicle === car || car.driver) { this.detach(); return; }
         const world = g.world, tp = tr.group.position;
         _f.set(0, 0, 1).applyQuaternion(tr.group.quaternion);
         let fx = _f.x, fz = _f.z; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
