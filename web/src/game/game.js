@@ -46,6 +46,7 @@ import { installHunting } from './hunting.js';
 import { installMissions } from './missions/missions.js';
 import { installVoiceLines } from './voicelines.js';
 import { CATS } from '../ui/maps.js';
+import { flushSoftCages } from '../vehicles/cage.js';
 
 const FIXED = 1 / 120;
 const _look = new THREE.Vector3(), _hp = new THREE.Vector3(), _ht = new THREE.Vector3();
@@ -1000,6 +1001,8 @@ export class Game {
         else if (this.state === 'gunshop') this.gunshop.update(dt);
         else if (this.state === 'modal' && this.modal && this.modal.update) this.updateModal(dt);
         else if (this.state === 'bodyshop') this.bodyshop.tick(dt);
+        // (soft cars' bodies follow their cages a few thousand vertices a frame: vehicles/cage.js)
+        { const ct = P.now(); flushSoftCages(this.vehicle); P.lap('car bodies', ct); }
         this.world.update(playing ? dt * slow : this.state === 'title' || this.state === 'garage' || this.state === 'gunshop' || this.state === 'switch' || this.state === 'bodyshop' || (this.state === 'modal' && this.modal && this.modal.update) ? dt : 0, this.camera.position, this.hour, this.quality);
         pt = P.now();
         if (playing) this.updateHud(dt);

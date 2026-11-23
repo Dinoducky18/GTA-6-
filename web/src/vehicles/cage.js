@@ -206,20 +206,6 @@ export function bindLattice(dims, rest, positions) {
     return { idx, w };
 }
 
-function skinTo(bind, base, out, cage, rest) {
-    const { idx, w } = bind, n = base.length / 3;
-    for (let v = 0; v < n; v++) {
-        let dx = 0, dy = 0, dz = 0;
-        for (let c = 0; c < 8; c++) {
-            const wt = w[v * 8 + c];
-            if (wt === 0) continue;
-            const o = idx[v * 8 + c] * 3;
-            dx += (cage[o] - rest[o]) * wt; dy += (cage[o + 1] - rest[o + 1]) * wt; dz += (cage[o + 2] - rest[o + 2]) * wt;
-        }
-        out[v * 3] = base[v * 3] + dx; out[v * 3 + 1] = base[v * 3 + 1] + dy; out[v * 3 + 2] = base[v * 3 + 2] + dz;
-    }
-}
-
 // car.bindCage(handle, count): the binding of the car's meshes to the solver's lattice, a
 // piece at a time. A car has 30,000 to 50,000 vertices and binding them takes 15 to 25 ms
 // in one go: a frame lost when it happened inside the first setCage(). The soft-body hook
@@ -230,18 +216,26 @@ export function bindSoftCage(car, h, count = Infinity) {
     let sb = car.softBind;
     if (!sb || sb.key !== key) {
         const list = [];
-        const add = (mesh, base) => { if (mesh) list.push({ mesh, base, bind: { idx: new Uint16Array(base.length / 3 * 8), w: new Float32Array(base.length / 3 * 8) } }); };
+        // (words: a set of the lattice's nodes takes this many 32-bit words; blocks: for every SKIN_BLOCK
+        // vertices of the mesh, the set of nodes they hang on: see applySoftCage)
+        const nodes = h.cageRest.length / 3, words = Math.ceil(nodes / 32);
+        const add = (mesh, base, part) => { if (mesh) list.push({ mesh, base, part: !!part, bind: { idx: new Uint16Array(base.length / 3 * 8), w: new Float32Array(base.length / 3 * 8) }, blocks: new Uint32Array(Math.ceil(base.length / 3 / SKIN_BLOCK) * words) }); };
         add(car.body, car.basePos);
         if (car.shellGlass) add(car.shellGlass, Float32Array.from(car.model.glass.attributes.position.array));
-        for (const p of Object.values(car.parts || {})) { add(p.mesh, p.base); if (p.glass) add(p.glass, Float32Array.from(p.def.glass.attributes.position.array)); }
-        sb = car.softBind = { key, list, mesh: 0, vert: 0, done: false };
+        for (const p of Object.values(car.parts || {})) { add(p.mesh, p.base, true); if (p.glass) add(p.glass, Float32Array.from(p.def.glass.attributes.position.array)); }
+        sb = car.softBind = { key, list, mesh: 0, vert: 0, done: false, words, delta: new Float32Array(nodes * 3), moved: new Uint32Array(words), handle: null, queued: false, again: false, at: -1, sv: 0, cage: null, want: null, touched: false, parts: false };
     }
     if (sb.done) return true;
+    const words = sb.words;
     while (sb.mesh < sb.list.length && count > 0) {
         const s = sb.list[sb.mesh], n = s.base.length / 3, m = Math.min(count, n - sb.vert);
         if (m > 0) {
             const part = bindLattice(h.dims, h.cageRest, s.base.subarray(sb.vert * 3, (sb.vert + m) * 3));
             s.bind.idx.set(part.idx, sb.vert * 8); s.bind.w.set(part.w, sb.vert * 8);
+            for (let v = 0; v < m; v++) {
+                const b = ((sb.vert + v) / SKIN_BLOCK | 0) * words;
+                for (let c = 0; c < 8; c++) if (part.w[v * 8 + c] !== 0) { const node = part.idx[v * 8 + c]; s.blocks[b + (node >> 5)] |= 1 << (node & 31); }
+            }
             sb.vert += m; count -= m;
         }
         if (sb.vert >= n) { sb.mesh++; sb.vert = 0; }
@@ -252,16 +246,111 @@ export function bindSoftCage(car, h, count = Infinity) {
 
 // car.setCage(cage, handle): every full-detail piece of the body (shell with its
 // interior, each panel, all the glass) follows the solver's cage.
+//
+// Moving all 30,000 to 50,000 vertices of a car and smoothing every normal is 4 to 25 ms,
+// asked for up to 30 times a second by each soft car during a crash, and by several cars
+// in the same frame in a pile-up: the longest frames of a drive. So:
+// - the work is queued and done a few thousand vertices a frame by flushSoftCages()
+//   (the game calls it once a frame; the car the player is in goes first). A car's shape
+//   on screen is then a few frames behind the solver's, in a crash that lasts longer;
+// - only what moved is moved: the vertices are taken in blocks of SKIN_BLOCK, each block
+//   knowing which of the lattice's nodes it hangs on, and a block none of whose nodes
+//   moved (by SKIN_EPS or more since it was last placed) is left as it is, as are the
+//   normals of a mesh no block of which moved.
+// Without a caller of flushSoftCages() (the studio, a test of this file alone) the work
+// is done at once, as before.
+const SKIN_BLOCK = 96, SKIN_EPS = 0.0006, SKIN_SLICE = 9000;
+const queue = [];
+let pumped = false;
+
 export function applySoftCage(car, cage, h) {
     bindSoftCage(car, h);
-    for (const s of car.softBind.list) {
-        const a = s.mesh.geometry.attributes.position;
-        skinTo(s.bind, s.base, a.array, cage, h.cageRest);
-        a.needsUpdate = true;
-    }
-    car.smoothNormals();
-    if (car.smoothParts) car.smoothParts();
+    const sb = car.softBind;
     car.softHandle = h;
+    sb.cage = cage; sb.want = h;
+    if (sb.queued) { sb.again = true; return; }
+    sb.queued = true; sb.again = false; sb.at = -1;
+    queue.push(car);
+    if (!pumped) { while (queue.length) skinStep(queue[0], Infinity); }
+}
+
+// What a frame may spend on it: `verts` vertices moved (about a millisecond for 9,000),
+// one car at a time, `first` (the player's car) before the others.
+export function flushSoftCages(first = null, verts = SKIN_SLICE) {
+    pumped = true;
+    if (!queue.length) return;
+    // (a car half done is finished before the player's car jumps the queue: it is a frame or two)
+    if (first && queue[0] !== first && queue[0].softBind.at < 0) { const i = queue.indexOf(first); if (i > 0) { queue.splice(i, 1); queue.unshift(first); } }
+    while (queue.length && verts > 0) verts = skinStep(queue[0], verts);
+}
+
+// One slice of a car's pass: returns what is left of the vertex allowance.
+function skinStep(car, verts) {
+    const sb = car.softBind, h = sb.want, d = sb.delta, moved = sb.moved, words = sb.words;
+    if (car.softHandle !== h) {
+        // no longer that soft body (repaired, or back on the cheap model): the meshes are not this pass's any more
+        sb.at = -1; sb.handle = null; sb.queued = false; sb.again = false;
+        queue.shift();
+        return verts;
+    }
+    if (sb.at < 0) {
+        // the start of a pass: which nodes moved since the vertices were last placed
+        const cage = sb.cage, rest = h.cageRest;
+        // (another soft body than last time: the meshes were put back or repaired meanwhile, so everything is placed)
+        const all = sb.handle !== h;
+        sb.handle = h;
+        moved.fill(all ? 0xffffffff : 0);
+        let any = all;
+        for (let i = 0, n = d.length / 3; i < n; i++) {
+            const o = i * 3, x = cage[o] - rest[o], y = cage[o + 1] - rest[o + 1], z = cage[o + 2] - rest[o + 2];
+            if (all || Math.abs(x - d[o]) > SKIN_EPS || Math.abs(y - d[o + 1]) > SKIN_EPS || Math.abs(z - d[o + 2]) > SKIN_EPS) {
+                d[o] = x; d[o + 1] = y; d[o + 2] = z;
+                moved[i >> 5] |= 1 << (i & 31); any = true;
+            }
+        }
+        sb.again = false;
+        sb.at = any ? 0 : sb.list.length;
+        sb.sv = 0; sb.touched = false; sb.parts = false;
+    }
+    while (sb.at < sb.list.length && verts > 0) {
+        const s = sb.list[sb.at];
+        const { idx, w } = s.bind, base = s.base, a = s.mesh.geometry.attributes.position, out = a.array, n = base.length / 3;
+        let v0 = sb.sv;
+        for (; v0 < n && verts > 0; v0 += SKIN_BLOCK) {
+            const b = v0 / SKIN_BLOCK;
+            let hit = 0;
+            for (let k = 0; k < words; k++) hit |= s.blocks[b * words + k] & moved[k];
+            if (!hit) continue;
+            sb.touched = true;
+            const v1 = Math.min(n, v0 + SKIN_BLOCK);
+            verts -= v1 - v0;
+            for (let v = v0; v < v1; v++) {
+                let dx = 0, dy = 0, dz = 0;
+                for (let c = v * 8, e = c + 8; c < e; c++) {
+                    const wt = w[c];
+                    if (wt === 0) continue;
+                    const o = idx[c] * 3;
+                    dx += d[o] * wt; dy += d[o + 1] * wt; dz += d[o + 2] * wt;
+                }
+                out[v * 3] = base[v * 3] + dx; out[v * 3 + 1] = base[v * 3 + 1] + dy; out[v * 3 + 2] = base[v * 3 + 2] + dz;
+            }
+        }
+        sb.sv = v0;
+        if (v0 < n) break;
+        // the mesh is done: its normals (the shell's now, the panels' together at the end)
+        if (sb.touched) {
+            a.needsUpdate = true;
+            if (s.mesh === car.body) { car.smoothNormals(); verts -= n >> 1; } else if (s.part) sb.parts = true;
+        }
+        sb.at++; sb.sv = 0; sb.touched = false;
+    }
+    if (sb.at >= sb.list.length) {
+        if (sb.parts && car.smoothParts) car.smoothParts();
+        sb.parts = false; sb.at = -1;
+        queue.shift();
+        if (sb.again) queue.push(car); else sb.queued = false;
+    }
+    return verts;
 }
 
 export const SOFT_PARTS = { door_fl: 'doorFL', door_fr: 'doorFR', door_rl: 'doorRL', door_rr: 'doorRR', bonnet: 'bonnet', boot: 'boot', bumper_f: 'bumperF', bumper_r: 'bumperR' };
