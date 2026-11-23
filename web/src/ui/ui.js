@@ -159,6 +159,8 @@ export class UI {
             el.addEventListener('change', () => {
                 const v = el.value;
                 s[key] = typeof DEFAULTS[key] === 'number' ? Number(v) : typeof DEFAULTS[key] === 'boolean' ? v === 'true' : v;
+                // (the frame rate: Automatic, or a number)
+                if (key === 'fpsCap') { s[key] = v === 'auto' ? 'auto' : Number(v); this.buildSettings(); }
                 if (key === 'quality') {
                     const p = QUALITY[v];
                     s.resScale = p.resScale; s.shadows = p.shadows; s.drawDistance = p.drawDistance;
@@ -214,9 +216,10 @@ export class UI {
         }
         if (this.extras) this.extras.deviceRows(f, row, select);
         row('Resolution scale', range('resScale', 0.4, 1.0, 0.05, pct));
-        row('Automatic resolution', select('autoRes', [true, false], ['On: lower it to keep 45 fps', 'Off']));
+        row('Automatic resolution', select('autoRes', [true, false], ['On: lower it to keep the frame rate', 'Off']));
         row('Shadows', select('shadows', [true, false], ['On', 'Off']));
-        row('Frame rate limit', select('fpsCap', [30, 45, 60, 0], ['30 a second (even, cooler, quieter)', '45 a second', '60 a second', 'No limit']));
+        row('Frame rate', select('fpsCap', ['auto', 60, 45, 30, 0], ['Automatic: the highest even rate this device holds', '60 a second', '45 a second', '30 a second (cooler, quieter)', 'Unlimited']),
+            this.extras && this.extras.paceText ? this.extras.paceText(this.extras.game) : '');
         // the passes of the frame pipeline (web/src/render/); "By quality" follows the level above
         row('Ambient occlusion', select('ssao', ['auto', 'on', 'off'], ['By quality', 'On', 'Off']));
         row('Bloom', select('bloom', ['auto', 'on', 'off'], ['By quality', 'On', 'Off']));

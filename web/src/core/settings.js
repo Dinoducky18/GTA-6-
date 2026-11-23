@@ -97,7 +97,8 @@ export const DEFAULTS = {
     motionFx: true,        // vignette and colour fringes at speed
     lensDrops: true,       // rain drops on the lens (where the quality level has them)
     grain: false,          // film grain
-    fpsCap: 60,            // frames a second at most: 30, 60, or 0 for no limit
+    fpsCap: 'auto',        // the frame rate: 'auto' (the highest even rate the device holds), 60, 45, 30, or 0 for every refresh
+    fpv: 2,                // (settings saved before the frame rate's Automatic are looked at once: loadSettings)
     showFps: true,         // the frame counter in the corner of the screen (game.js)
     autoAim: true,         // pulling the trigger also aims down the sights (or the scope)
     autosave: 1,           // minutes between automatic saves (0: off; 1, 2, 5, 10)
@@ -211,6 +212,10 @@ export function loadSettings() {
         if (saved.weather === 'clear' && saved.quality === 'verylow' && saved.traffic === 0.3 && saved.people === 0.3 && saved.autoRes === false) out.weather = 'auto';
         out.wxv = 2;
     }
+    // (60 was the default before there was an Automatic frame rate: settings saved then go to
+    // Automatic once, which is 60 wherever the device holds it and an even 30 where it does not)
+    if (saved && !saved.fpv) { if (saved.fpsCap === 60 || saved.fpsCap === undefined) out.fpsCap = 'auto'; out.fpv = 2; }
+    if (out.fpsCap !== 'auto' && !(out.fpsCap >= 0)) out.fpsCap = 'auto';
     return out;
 }
 export function saveSettings(s) { return write(SKEY, s); }

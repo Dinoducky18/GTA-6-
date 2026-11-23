@@ -937,7 +937,7 @@ export class Game {
     // stamp: the refresh's timestamp when the browser's loop calls (a test that steps frames by hand passes none)
     frame(stamp) {
         // the frame-rate limit, at an even pace (render/pacing.js): not this refresh
-        if (stamp !== undefined && this.pacing && !this.pacing.tick(stamp, this.settings.fpsCap)) return;
+        if (stamp !== undefined && this.pacing && !this.pacing.tick(stamp, this.tuner ? this.tuner.cap(this) : this.settings.fpsCap > 0 ? this.settings.fpsCap : 0)) return;
         const t0 = performance.now();
         const P = this.perf;
         const interval = this.lastFrameAt ? t0 - this.lastFrameAt : 16.7;
@@ -1284,7 +1284,7 @@ export class Game {
                 const minScale = Math.min(this.settings.resScale, Math.max(0.45, this.settings.resScale * 0.5));
                 let ns = this.resScale;
                 // (measured against the frame-rate limit: at 30 a second, 30 is the goal, not a shortfall)
-                const goal = this.settings.fpsCap > 0 ? Math.min(60, this.settings.fpsCap) : 60;
+                const goal = this.tuner ? Math.min(60, this.tuner.goalFps(this)) : this.settings.fpsCap > 0 ? Math.min(60, this.settings.fpsCap) : 60;
                 if (fps < goal * 0.7) {
                     ns = Math.max(minScale, this.resScale - 0.1);
                     A.goodFor = 0;
