@@ -171,3 +171,4 @@ Left as they are: a garbled owned record in a save is clamped to valid values, n
 | 8.11 | The full (photographic) build was not made or tested |
 | 8.12 | `uicheck.mjs` failed in two of four runs on the final build, on checks that have nothing to do with property (see 6.6) |
 | 8.13 | `game.properties.owns(id)` and `give(id)` (what `missions.js` asks a property system for) were added without a test of their own |
+| 8.14 | Commits carry no co-author or session trailer lines (the brief forbids model identifiers in commits) |
