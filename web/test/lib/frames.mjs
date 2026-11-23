@@ -121,6 +121,11 @@ const q = (a, p) => (a.length ? a[Math.min(a.length - 1, Math.floor(p * a.length
 // script): with the device recorded as already detected and measured, so the game starts
 // on these settings and not on what it would choose for a software renderer.
 export const SEED = (s) => {
+    // (headless Chromium with the mouse captured sends itself mouse moves without end: the
+    // browser process and the page's compositor thread then use a whole processor each and
+    // every frame waits for them, seconds at a time. The capture is refused here; the game
+    // then takes the plain mouse, and runs at the screen's rate)
+    try { Element.prototype.requestPointerLock = function () { return Promise.reject(new Error('no pointer lock in this test')); }; } catch (e) { /* as it is */ }
     try {
         let name = '';
         const c = document.createElement('canvas'), gl = c.getContext('webgl2');

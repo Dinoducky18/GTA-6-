@@ -74,9 +74,20 @@ try {
     const longMs = Number(arg('long', 6));
     const inLong = new Map();
     let run = [], runT = 0, longs = 0, longT = 0;
+    const worst = [];
     const flush = () => {
         if (runT > longMs) {
             longs++; longT += runT;
+            // this stretch by itself: the functions with the most time of their own, with the way to them
+            const own = new Map();
+            for (const [id, dt] of run) {
+                const chain = [];
+                let p = id;
+                while (p !== undefined && chain.length < 7) { const m = nodes.get(p); if (m.callFrame.functionName !== '(root)') chain.push(m.callFrame.functionName || '(anonymous)'); p = parent.get(p); }
+                const k = chain.join(' < ');
+                own.set(k, (own.get(k) || 0) + dt);
+            }
+            worst.push({ ms: runT, top: [...own.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4) });
             for (const [id, dt] of run) {
                 const n = nodes.get(id), f = n.callFrame;
                 // the function, and the first named caller above it inside the game's own code
@@ -95,6 +106,8 @@ try {
     flush();
     console.log(`[cpuprof] stretches of work over ${longMs} ms: ${longs} (${(longs / secs * 60).toFixed(0)} a minute), ${longT.toFixed(0)} ms in all; the functions in them by their own time (ms in all):`);
     for (const [k, v] of [...inLong.entries()].sort((a, b) => b[1] - a[1]).slice(0, Number(arg('top', 45)))) console.log(`  ${v.toFixed(1)}  ${k}`);
+    console.log(`[cpuprof] the longest stretches, each with its heaviest functions:`);
+    for (const w of worst.sort((a, b) => b.ms - a.ms).slice(0, Number(arg('worst', 22)))) console.log(`  ${w.ms.toFixed(1)} ms: ${w.top.map(([k, v]) => `${v.toFixed(1)} ${k}`).join(' | ')}`);
     if (arg('out', '')) fs.writeFileSync(arg('out', ''), JSON.stringify(profile));
 } catch (e) { console.error('[cpuprof] failed:', e.stack || e.message); code = 1; } finally { await browser.close(); }
 process.exit(code);
