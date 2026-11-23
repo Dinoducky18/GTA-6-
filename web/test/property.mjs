@@ -353,7 +353,7 @@ try {
         const p = g.player.pos;
         return { d: Math.hypot(p.x - s.x, p.z - s.z), where: g.weapons.where };
     }, home);
-    check(st.d < 6 && /Home/.test(st.where || ''), `after hospital the player woke ${st.d.toFixed(0)} m from the home ("${st.where}")`);
+    check(st.d < 6 && /home/i.test(st.where || ''), `after hospital the player woke ${st.d.toFixed(0)} m from the home ("${st.where}")`);
 
     // ---- the map and the pause page
     await ev((id) => { window.T.atSign(id, 4); }, home);
@@ -428,7 +428,7 @@ try {
             // (frame about, with the signs and without, so that what streams in meanwhile counts for both)
             let withSigns = 0, without = 0;
             const N = 16;
-            for (let k = 0; k < N * 2; k++) { P.group.visible = k % 2 === 0; await frames(1); if (k % 2 === 0) withSigns += g.renderer.info.render.calls / N; else without += g.renderer.info.render.calls / N; }
+            for (let k = 0; k < N * 2; k++) { const on = k % 4 === 0 || k % 4 === 3; P.group.visible = on; await frames(1); if (on) withSigns += g.renderer.info.render.calls / N; else without += g.renderer.info.render.calls / N; }
             P.group.visible = true;
             // the script time of the system: its update called many times in a row
             const t0 = performance.now(); for (let k = 0; k < 20000; k++) { P.nearT = 1; P.slowT = 1; P.update(0, g); } const upd = (performance.now() - t0) / 20000;
