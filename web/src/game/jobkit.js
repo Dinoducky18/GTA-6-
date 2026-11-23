@@ -53,7 +53,7 @@ export class Hitch {
     }
     // Which end of the car the truck has backed up to ('front' or 'rear'), or null.
     canHook(truck, car) {
-        if (!truck || !car || this.car || car.fire || truck.speed > 2.2) return null;
+        if (!truck || !car || this.car || car.fire || truck.speed > 3.5) return null;
         const tp = truck.group.position, cp = car.group.position;
         _f.set(0, 0, 1).applyQuaternion(truck.group.quaternion);
         const fx = _f.x, fz = _f.z;
@@ -62,12 +62,12 @@ export class Hitch {
         _f.set(0, 0, 1).applyQuaternion(car.group.quaternion);
         const dF = Math.hypot(cp.x + _f.x * car.hl - tx, cp.z + _f.z * car.hl - tz), dR = Math.hypot(cp.x - _f.x * car.hl - tx, cp.z - _f.z * car.hl - tz);
         const d = Math.min(dF, dR);
-        if (d > 2.6 || Math.abs(cp.y - tp.y) > 2) return null;
+        if (d > 3 || Math.abs(cp.y - tp.y) > 2) return null;
         return dF <= dR ? 'front' : 'rear';
     }
     attach(truck, car, end = 'front') {
         if (this.car) this.detach();
-        this.truck = truck; this.car = car; this.end = end;
+        this.truck = truck; this.car = car; this.end = end; this.free = false;
         let zF = -1e9, zR = 1e9;
         for (const w of car.wheels) { if (w.z > zF) zF = w.z; if (w.z < zR) zR = w.z; w.grounded = false; }
         this.axUp = end === 'front' ? zF : zR; this.axDown = end === 'front' ? zR : zF;
@@ -311,8 +311,7 @@ export class Driver {
         this.swerveT -= dt;
         if (this.swerveT <= 0) {
             this.swerveT = 0.12; this.swerve = 0;
-            const probe = (ang) => cols.raycast(p.x, p.y + 0.6, p.z, p.x + Math.sin(yaw + ang) * reach, p.y + 0.6, p.z + Math.cos(yaw + ang) * reach, 1.0);
-            if (cols && probe(0) < 1) this.swerve = probe(0.45) > probe(-0.45) ? 0.6 : -0.6;
+            if (cols && this.probe(cols, p, yaw, 0, reach) < 1) this.swerve = this.probe(cols, p, yaw, 0.45, reach) > this.probe(cols, p, yaw, -0.45, reach) ? 0.6 : -0.6;
             else {
                 const fx = _f.x, fz = _f.z;
                 for (let i = 0; i < g.vehicles.length; i++) {
@@ -334,10 +333,10 @@ export class Driver {
         // how fast: the car's limit, slower for the bend ahead and for the turn at the junction
         let vmax = this.vmax;
         let flats = 0; for (let i = 0; i < car.wheels.length; i++) if (car.wheels[i].flat) flats++;
-        if (flats === 1) vmax *= 0.62; else if (flats >= 2) vmax *= 0.3;
+        if (flats === 1) vmax *= 0.62; else if (flats >= 2) vmax = 0;          // (on two rims he gives up)
         if (car.damage > 0.8) vmax *= 0.7;
         if (this.mode === 'drunk') vmax *= 0.8 + 0.2 * Math.sin(this.t * 0.37);
-        let vDes = vmax * (1 - Math.min(Math.abs(err), 1.3) / 1.7) + 4;
+        let vDes = vmax > 0 ? vmax * (1 - Math.min(Math.abs(err), 1.3) / 1.7) + 4 : 0;
         const vTurn = 7 + (vmax - 7) * Math.max(0, 1 - this.turn / 1.3);
         const brakeDist = Math.max(0, (sp * sp - vTurn * vTurn) / 12);
         if (left < brakeDist + 12) vDes = Math.min(vDes, vTurn);
@@ -349,6 +348,7 @@ export class Driver {
         // stuck against something: back off, then on
         if (sp < 1 && ctl.throttle > 0) { this.stuck += dt; if (this.stuck > 1.8) { this.stuck = 0; this.reverse = 1.1; } } else this.stuck = Math.max(0, this.stuck - dt * 0.5);
     }
+    probe(cols, p, yaw, ang, reach) { return cols.raycast(p.x, p.y + 0.6, p.z, p.x + Math.sin(yaw + ang) * reach, p.y + 0.6, p.z + Math.cos(yaw + ang) * reach, 1.0); }
     stop() { this.stopped = true; }
 }
 

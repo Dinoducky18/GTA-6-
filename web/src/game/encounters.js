@@ -370,7 +370,7 @@ class Breakdown extends Enc {
         if (!e) return false;
         for (const o of g.vehicles) if (dist2(o.group.position, s) < 9) return false;
         const car = this.carAt(PLAIN[Math.floor(J.rng.next() * PLAIN.length)], s.x, s.z, s.yaw || 0);
-        car.awake = false; car.controls.handbrake = 1;
+        car.awake = true; car.controls.handbrake = 1;
         setPartOpen(car, 'bonnet', 0.85);
         car.syncVisual(1, 0);
         this.bd = car;
@@ -640,7 +640,7 @@ class Bounty extends Enc {
             // his car waits at the kerb beside him
             let clear = true;
             for (const o of g.vehicles) if (dist2(o.group.position, sp) < 9) { clear = false; break; }
-            if (clear) { const car = this.carAt(FAST[Math.floor(J.rng.next() * FAST.length)], sp.x, sp.z, sp.yaw); car.awake = false; car.controls.handbrake = 1; car.syncVisual(1, 0); this.getaway = car; }
+            if (clear) { const car = this.carAt(FAST[Math.floor(J.rng.next() * FAST.length)], sp.x, sp.z, sp.yaw); car.awake = true; car.controls.handbrake = 1; car.syncVisual(1, 0); this.getaway = car; }
             else this.way = 'runs';
         }
         this.limit = 170; this.target = p; this.label = this.who; this.what = 'bounty: bring him down';

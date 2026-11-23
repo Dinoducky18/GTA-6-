@@ -569,3 +569,7 @@ input[type=range]:focus-visible { outline: none; }
 #fpsmeter b { color: #00abeb; }
 #fpsmeter.bad b { color: #ff5a6e; }
 #fpsmeter.ok b { color: #ffc837; }
+
+/* ---- jobs and street encounters (game/jobs.js, game/encounters.js) ----
+   A job panel is three lines tall: on a small window the message line would sit on it. */
+#mission:not(.hidden) + #msg { top: max(19%, 10.2rem); }

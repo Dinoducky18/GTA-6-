@@ -18,7 +18,16 @@ export async function jobSelfTest(J, kind, T) {
     const walkTo = async (x, z) => { await T.toFoot(); g.player.place(x, world.groundAt(x, z, 1e9), z, 0); map.nearT = 0; await T.frames(3); };
     const money = () => g.money;
     const hint = () => g.ui.hintText || '';
-    const rest = async () => { if (act.current) act.endActivity(); E.gapUntil = 0; await T.frames(2); };
+    // (between one and the next: nothing running, no stars left from the last one, full health)
+    const rest = async () => {
+        if (act.current) act.endActivity();
+        E.gapUntil = 0;
+        if (g.crimes && g.crimes.clearWanted) g.crimes.clearWanted('test');
+        g.police.wanted = 0; g.police.bustTimer = 0;
+        if (g.weapons && g.weapons.L) g.weapons.L.health = 100;
+        await T.frames(2);
+    };
+    await rest();
     // into the job's vehicle at the base nearest where the test began
     const board = async (job, wantSite = true) => {
         let sl = null, bd = 1e12;
@@ -326,7 +335,8 @@ export async function jobSelfTest(J, kind, T) {
         }
         const ok = !act.current && money() > m0;
         await rest();
-        return { ok, note: `${s.name}: pushed ${d0.toFixed(0)} m to the lay-by by the player's car, +$${money() - m0}` };
+        const why = ok ? '' : ` (wanted ${g.police.wanted}, health ${g.weapons.health}, in ${g.vehicle && g.vehicle.kind})`;
+        return { ok, note: `${s.name}: pushed ${d0.toFixed(0)} m to the lay-by by the player's car, +$${money() - m0}${why}` };
     }
     if (kind === 'fight') {
         const s = site(kind); if (!s) return { ok: true, note: 'none on the map' };

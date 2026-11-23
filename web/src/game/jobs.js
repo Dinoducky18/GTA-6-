@@ -183,6 +183,7 @@ export class Jobs {
             if (v && g.vehicles.includes(v)) {
                 const vp = v.group.position, moved = Math.hypot(vp.x - sl.x, vp.z - sl.z) > 12;
                 const busy = g.vehicle === v || (this.act.current && this.act.current.car === v) || v.towed;
+                if (!busy && !moved) { const near = away < 45; if (near !== (v.awake !== false)) { v.awake = near; v.controls.handbrake = 1; v.controls.throttle = 0; } }
                 if (!busy && ((moved && away > 240 && vp.distanceTo(P) > 240) || (!moved && away > FAR))) { g.removeVehicle(v); sl.vehicle = null; }
             } else {
                 sl.vehicle = null;
@@ -204,9 +205,12 @@ export class Jobs {
     // Which job a vehicle is for, or null.
     jobOf(v) {
         if (!v || v.type !== 'car') return null;
-        for (const k in JOBS) { const j = JOBS[k]; if (j.vehicle === v.kind || j.also.includes(v.kind)) return k; }
-        if (v.spec && v.spec.police) return 'police';
-        return null;
+        if (v.jobKind !== undefined) return v.jobKind;          // (worked out once for each vehicle)
+        let job = null;
+        for (const k in JOBS) { const j = JOBS[k]; if (j.vehicle === v.kind || j.also.includes(v.kind)) { job = k; break; } }
+        if (!job && v.spec && v.spec.police) job = 'police';
+        v.jobKind = job;
+        return job;
     }
     fits(job, v) { return !!v && v.type === 'car' && (job === 'taxi' || this.jobOf(v) === job); }
 
@@ -299,7 +303,7 @@ export class Jobs {
         if (job === 'police' && g.police && g.police.wanted > 0) { g.ui.message('Not while you are wanted yourself', 2.5); return false; }
         const P = g.playerPos();
         const c = {
-            kind: job, job, car: v, site: site || this.nearestSite(job, P), level: 1, earned: 0, done: 0, calls: 0, time: 0, limit: 0, away: 0, hudT: 0, target: null, label: '', what: '',
+            kind: 'shift', job, car: v, site: site || this.nearestSite(job, P), level: 1, earned: 0, done: 0, calls: 0, time: 0, limit: 0, away: 0, hudT: 0, target: null, label: '', what: '',
             home: { x: P.x, z: P.z }, county: 0, blip: null, wantsE: false,
             update: (dt) => this.updateShift(c, dt), blips: (out) => this.shiftBlips(c, out), onEnd: () => this.endShift(c),
         };
@@ -402,8 +406,13 @@ export class Jobs {
             const st = g.input.state;
             if (st.fire > 0.5 || (c && c.job === 'fire' && st.horn > 0.5)) this.spray(g.vehicle, dt, this.perk('fire') ? 2 : 1);
         }
+        // a tow truck outside a shift: any car nobody is driving can be hooked, and set down again
+        let towing = false;
+        if (g.mode === 'drive' && !c && g.state === 'playing' && this.jobOf(g.vehicle) === 'tow') towing = this.freeTow(dt, g.vehicle);
+        else if (!c && this.hitch.car && this.hitch.free && g.vehicle !== this.hitch.truck && (this.freeAway = (this.freeAway || 0) + dt) > 20) this.hitch.detach();
         // the key that starts the job, shown in its vehicle
         this.hintT = Math.max(0, this.hintT - dt);
+        if (towing) return;
         if (g.mode === 'drive' && !c && g.state === 'playing') {
             const v = g.vehicle, job = this.jobOf(v);
             if (job && job !== this.inJobKind) { this.inJobKind = job; this.inJobText = `E: ${JOBS[job].hint}${this.rec(job).lv ? ` (best: level ${this.rec(job).lv})` : ''}`; }
@@ -413,6 +422,32 @@ export class Jobs {
                 if (g.input.consume('start')) this.begin(job, v, null);
             }
         }
+    }
+    // In a tow truck with no shift on: E hooks the car it has backed up to (one that stands
+    // with nobody in it), E again sets it down. True while there is a car to hook or one on the hook.
+    freeTow(dt, truck) {
+        const g = this.game, H = this.hitch;
+        this.freeAway = 0;
+        if (H.car) {
+            if (!H.free) return false;
+            if (truck.speed < 1.5) { g.ui.hint('E: set the car down'); if (g.input.consume('start')) { const car = H.car; H.detach(); car.wokeAt = g.realTime; H.free = false; } }
+            return true;
+        }
+        this.towT = (this.towT || 0) - dt;
+        if (this.towT <= 0) {
+            this.towT = 0.2; this.towCar = null;
+            if (truck.speed < 2.2) for (let i = 0; i < g.vehicles.length; i++) {
+                const v = g.vehicles[i];
+                if (v === truck || v.type !== 'car' || v.hasDriver || v.driver || v.policeCar || v.fire || v.mission || v.speed > 1) continue;
+                const end = H.canHook(truck, v);
+                if (end) { this.towCar = v; this.towEnd = end; break; }
+            }
+        }
+        const car = this.towCar;
+        if (!car || !g.vehicles.includes(car)) return false;
+        g.ui.hint(`E: hook the ${car.name}`);
+        if (g.input.consume('start')) { H.attach(truck, car, this.towEnd); H.free = true; this.towCar = null; }
+        return true;
     }
     // Water from a fire engine's cannon for this frame: thrown from the roof along the
     // camera's line (a little above it: the camera looks down on the engine), and what
@@ -479,7 +514,7 @@ class TowRun extends Run {
         const g = this.g, J = this.J, sp = this.spot, rng = J.rng;
         if (g.parked) g.parked.clearAround(sp.x, sp.z, 8);
         const car = g.spawnCar(BROKEN[Math.floor(rng.next() * BROKEN.length)], sp.x, sp.z, sp.yaw, { paint: PAINTS[Math.floor(rng.next() * PAINTS.length)], finish: 'metallic', tint: 0.3 });
-        car.mission = true; car.npc = true; car.awake = false; car.controls.handbrake = 1; car.jobCar = true;
+        car.mission = true; car.npc = true; car.awake = true; car.controls.handbrake = 1; car.jobCar = true;
         setPartOpen(car, 'bonnet', 0.85);
         car.syncVisual(1, 0);
         this.bd = car; this.dmg0 = car.damage || 0;
@@ -668,11 +703,19 @@ class FireRun extends Run {
     next() {
         const c = this.c, J = this.J, g = this.g;
         if (!this.fire) { J.act.endActivity('No fire calls today'); return; }
-        const sp = this.call(240, 520 + c.level * 30);
-        if (!sp) return;
+        // what burns: a car at the kerb, the front of a building, a field, in turn; a few calls
+        // are looked at for one where there is such a thing (a car can burn anywhere)
+        const want = FIRE_KINDS[c.done % 3], P = g.playerPos();
+        let sp = null, A = null;
+        for (let k = 0; k < 6; k++) {
+            const s = J.map.callSpot(P, 240, 520 + c.level * 30);
+            if (!s) continue;
+            const a = this.plan(s, want);
+            if (!sp || a.type === want) { sp = s; A = a; }
+            if (a.type === want) break;
+        }
+        if (!sp) { J.act.endActivity('No calls right now'); return; }
         this.spot = sp; this.stage = 'go'; this.lit = false; this.n = 0; this.countT = 0; this.spreadT = 0; this.sprayed = false; this.car = null; this.litT = 0;
-        // what burns: a car at the kerb, the front of a building, a field (in turn, where there is one)
-        const A = this.plan(sp);
         this.at = A;
         c.time = 0; c.limit = Math.round((50 + sp.dist / 8) * J.tight(c.level));
         c.target = A; c.label = { car: 'Car fire', building: 'Building fire', field: 'Field fire' }[A.type]; c.what = 'fire: spray water on it until it is out';
@@ -680,21 +723,27 @@ class FireRun extends Run {
         const text = `${c.label} in ${this.where(sp)}! ${c.limit} s.`;
         g.ui.message(text, 3.5); J.notify(text);
     }
-    plan(sp) {
-        const g = this.g, c = this.c, F = this.fire, world = this.J.world;
+    // What can burn at a call: the kind wanted if it is there, else another.
+    plan(sp, want) {
+        const g = this.g, F = this.fire, world = this.J.world;
         const e = sp.edge, A = world.plan.nodes[e.a], B = world.plan.nodes[e.b], dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len;
         const places = g.crimes && g.crimes.places;
+        const y = (sp.y !== undefined ? sp.y : world.groundAt(sp.x, sp.z)) + 2.4;
         for (let k = 0; k < 3; k++) {
-            const type = FIRE_KINDS[(c.done + k) % 3];
+            const type = k === 0 ? want : FIRE_KINDS[(FIRE_KINDS.indexOf(want) + k) % 3];
             if (type === 'building' && places && places.wallNear) {
-                let w = null;
-                try { w = places.wallNear(sp.x - dz * 6, sp.z + dx * 6, 17); } catch (err) { w = null; }
-                // (a front that faces the road, with nothing between it and the kerb)
-                if (w && w.box && Number.isFinite(w.px) && (sp.x - w.px) * w.nx + (sp.z - w.pz) * w.nz > 2 && world.colliders.raycast(sp.x, sp.y + 1.5, sp.z, w.px + w.nx * 0.6, sp.y + 1.5, w.pz + w.nz * 0.6, 0.3) >= 1) return { type, x: w.px + w.nx * 0.15, z: w.pz + w.nz * 0.15, nx: w.nx, nz: w.nz, h: Math.min(9, (w.box.h || 8) - (w.box.bury || 0)) };
+                // a front that faces the road, with nothing between it and the kerb (on either side of the road)
+                for (const side of [1, -1]) {
+                    let w = null;
+                    try { w = places.wallNear(sp.x - dz * 6 * side, sp.z + dx * 6 * side, 15); } catch (err) { w = null; }
+                    if (!w || !w.box || !Number.isFinite(w.px)) continue;
+                    const face = (sp.x - w.px) * w.nx + (sp.z - w.pz) * w.nz;
+                    if (face > 2 && face < 24 && world.colliders.raycast(sp.x + w.nx * -1, y, sp.z + w.nz * -1, w.px + w.nx * 0.6, y, w.pz + w.nz * 0.6, 0.2) >= 1) return { type, x: w.px + w.nx * 0.15, z: w.pz + w.nz * 0.15, nx: w.nx, nz: w.nz, h: Math.min(9, (w.box.h || 8) - (w.box.bury || 0)) };
+                }
             }
             if (type === 'field') {
-                for (let j = 0; j < 6; j++) {
-                    const off = 9 + j * 5, x = sp.x - dz * off, z = sp.z + dx * off;
+                for (const side of [1, -1]) for (let j = 0; j < 4; j++) {
+                    const off = (9 + j * 4) * side, x = sp.x - dz * off, z = sp.z + dx * off;
                     if (F.burnable(x, z) > 0 && world.onLand(x, z)) return { type, x, z };
                 }
             }
@@ -709,7 +758,7 @@ class FireRun extends Run {
         if (A.type === 'car') {
             if (g.parked) g.parked.clearAround(sp.x, sp.z, 8);
             const car = g.spawnCar(BROKEN[Math.floor(this.J.rng.next() * BROKEN.length)], sp.x, sp.z, sp.yaw, { paint: PAINTS[Math.floor(this.J.rng.next() * PAINTS.length)], finish: 'metallic', tint: 0.3 });
-            car.mission = true; car.npc = true; car.awake = false; car.controls.handbrake = 1; car.jobCar = true;
+            car.mission = true; car.npc = true; car.awake = true; car.controls.handbrake = 1; car.jobCar = true;
             car.syncVisual(1, 0);
             this.car = car;
             if (F.igniteCar(car, 'job')) { car.fire.fuse = 1e9; for (const n of F.nodes) if (n.ref === car) { n.fuel = 900; n.life = 900; n.job = 1; } }
