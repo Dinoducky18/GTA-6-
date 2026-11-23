@@ -848,7 +848,7 @@ export class Interiors {
         if (d.broken) return false;
         if (d.lock !== 'auto') return !!d.lock;
         const B = o.B, g = this.game;
-        if (B.special || g.progress.home === B.id) return false;
+        if (B.special || g.progress.home === B.id || (g.property && g.property.homeBuilding(B.id))) return false;      // (a home that was bought: property.js)
         const seed = fr(B.seed * 0.000137 + d.i * 0.37);
         if (B.cls === 'house' || B.cls === 'cabin') return seed < 0.4;
         if (B.cls === 'flats' && !B.storeys[0].shop) return seed < 0.3;

@@ -45,6 +45,7 @@ import { installAnimals } from '../world/animals/animals.js';      // ANIMALS HO
 import { installHunting } from './hunting.js';
 import { installMissions } from './missions/missions.js';
 import { installVoiceLines } from './voicelines.js';
+import { installProperty } from './property.js';
 import { CATS } from '../ui/maps.js';
 
 const FIXED = 1 / 120;
@@ -272,6 +273,7 @@ export class Game {
         installHunting(this);     // hunting cabins in the forests (hunting.js)
         installMissions(this);    // missions, heists and the story (missions/missions.js)
         installVoiceLines(this);  // what people and the police say (voicelines.js, audio/speech.js)
+        installProperty(this);    // homes and businesses to buy (property.js)
         this.applyLevel();
     }
 
@@ -445,6 +447,7 @@ export class Game {
         for (const l of this.loadouts) l.reset();
         if (this.roster) this.roster.kits();       // (each character's own starting kit)
         if (this.crimes) { this.crimes.reset(); if (save) this.crimes.load(save.crimes); }
+        if (this.property) this.property.load(save ? save.property : null);      // (a save without it: nothing owned)
         if (save && Array.isArray(save.characters)) {
             save.characters.forEach((c, i) => { if (!this.loadouts[i]) this.loadouts[i] = new Loadout(); this.loadouts[i].load(c); });
             this.who = Math.max(0, Math.min(this.loadouts.length - 1, save.character | 0));
@@ -775,7 +778,7 @@ export class Game {
         // (what the whole map holds: activities_map.js adds postcards, packages and ramps)
         const A = this.activities, M = A && A.map, done = M ? Object.keys(this.progress.acts || {}).length : 0;
         const extra = M ? `<span class="chip">Hidden packages <b>${(this.progress.packages || []).length}/${M.packages.length}</b></span><span class="chip">Places tried <b>${done}/${M.sites.length}</b></span>` : '';
-        document.getElementById('pausestats').innerHTML = `<span class="chip money">Money <b>$${Math.round(this.money).toLocaleString('en-US')}</b></span><span class="chip">Postcards <b>${cards}/${this.totalCards()}</b></span><span class="chip">Stunt jumps <b>${this.progress.stunts.length}/${A ? A.ramps.length : 10}</b></span>${extra}<span class="chip">Played <b>${m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`}</b></span>`;
+        document.getElementById('pausestats').innerHTML = `<span class="chip money">Money <b>$${Math.round(this.money).toLocaleString('en-US')}</b></span><span class="chip">Postcards <b>${cards}/${this.totalCards()}</b></span><span class="chip">Stunt jumps <b>${this.progress.stunts.length}/${A ? A.ramps.length : 10}</b></span>${extra}${this.property ? this.property.chip() : ''}<span class="chip">Played <b>${m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`}</b></span>`;
         this.pauseDraw = 3;
     }
 
@@ -815,6 +818,7 @@ export class Game {
         if (this.crimes) more.crimes = this.crimes.serialize();
         if (this.roster) more.roster = this.roster.serialize();
         if (this.police) more.police = { wanted: this.police.wanted, gunCrime: !!this.police.gunCrime };
+        if (this.property) more.property = this.property.serialize();
         // (the player's own waypoint; an objective's is set again by whatever set it)
         const wp = this.nav && this.nav.waypoint;
         if (wp) more.nav = { x: Math.round(wp.x), z: Math.round(wp.z), label: wp.label };

@@ -83,6 +83,7 @@
           <button data-act="settings">Settings</button>
           <button data-act="controls">Controls</button>
           <button data-act="record">Criminal record</button>
+          <button data-act="property">Property</button>
           <button data-act="perf">Performance report</button>
           <button data-act="title">Back to title</button>
           <div id="pausenote" class="small" role="status" aria-live="polite"></div>
@@ -243,6 +244,14 @@
     <div class="panelbox wide withfoot recordbox">
       <h2 id="recordtitle">Criminal record</h2>
       <div id="recordbody" class="record"></div>
+      <div class="menu row sticky"><button data-act="back">Back</button></div>
+    </div>
+  </div>
+
+  <div id="property" class="screen panel hidden">
+    <div class="panelbox wide withfoot recordbox propertybox">
+      <h2>Property</h2>
+      <div id="propertybody" class="record propertypage"></div>
       <div class="menu row sticky"><button data-act="back">Back</button></div>
     </div>
   </div>
