@@ -5,7 +5,7 @@
 | Item | Value |
 | --- | --- |
 | Branch | `sbs-phone` (from `main` at `dac792d`), pushed to origin |
-| Last commit | the commit that holds this report, titled "The phone: the reviewer's ten findings fixed; README and report." (see `git log -1 origin/sbs-phone`) |
+| Last commit | see `git log -1 origin/sbs-phone` (the code is complete at `8c5ed43`; the commit after it only updates this line) |
 | Files added | `web/src/game/phone.js`, `web/src/game/phone/` (`kit`, `map`, `contacts`, `services`, `messages`, `jobs`, `weather`, `bank`, `camera`, `radio`, `stats`), `web/test/phone.mjs`, this report |
 | Files touched | `web/src/game/game.js` (7 hook lines), `web/src/core/input.js` (the key and the d-pad), `web/src/index.html` (the phone's elements beside the wheels, one HUD mark, three rows of key help), `web/src/style.css` (one block at the end), `web/README.md` (key table, a row in "What is in it", a row in the list of tests, the section "The phone") |
 | Nothing outside `web/` | except this file |
