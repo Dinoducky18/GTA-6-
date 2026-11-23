@@ -5,7 +5,7 @@
 | Item | Value |
 | --- | --- |
 | Branch | `sbs-crash` (from `main`), pushed to origin |
-| Last code commit | `be6fa6e` (this report is the commit after it) |
+| Last code commit | `be6fa6e`; the report itself is the last commit on the branch |
 | Build used | lite build only (`node web/build.mjs --lite`); the full build with the asset pack was not tried |
 | New files | `web/src/vehicles/crumple.js`, `web/src/game/crashfx.js`, `web/test/crashlook.mjs`, `web/test/crumple.test.mjs` |
 | Hooks in existing files | `vehicles/car.js`, `carparts.js`, `cage.js`; `physics/softbody_game.js`, `softbody_vehicle.js`, `softbody_worker.js`; `game/game.js`, `collide.js`, `carfx.js`, `roster.js`; `ai/traffic.js`; `core/settings.js`; `ui/ui.js`; `style.css`; `README.md` |
@@ -39,7 +39,6 @@ The owner's "50 nodes and 500 beams" were already exceeded (170 to 192 nodes, 1,
 
 Each cell: how far the drawn body moved; panes cracked or out; lamps out; panels loose or off; cars that look untouched. "Before" is `main`. At Very low the "before" rear run was invalid (a mistake in my test at the time) and is left out.
 
-**
 **Very low, soft bodies off** (before: saloon, suv, boxtruck; after: saloon, hatch, suv, pickup, van, muscle, boxtruck, bus)
 
 | Crash | Before: drawn body moved; panes cracked or out; lamps out; panels loose or off; cars that look untouched | After |
