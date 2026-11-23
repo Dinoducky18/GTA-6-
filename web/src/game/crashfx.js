@@ -78,13 +78,18 @@ export class CrashFx {
             if (fx && fx.puff) for (let i = 0; i < (impact > 9 ? 4 : 2); i++) fx.puff(px + (rnd() - 0.5) * 0.6, py + rnd() * 0.3, pz + (rnd() - 0.5) * 0.6, car.vel.x * 0.2 + (rnd() - 0.5) * 1.5, 0.5 + rnd() * 0.8, car.vel.z * 0.2 + (rnd() - 0.5) * 1.5, 0.12, 0.45 + Math.min(0.5, impact * 0.03));
         }
         // a soft body's glass where the blow fell (where the body bends round a pane, onShape breaks it)
-        if (car._soft && impact > 9 && car.model.panes && car.paneState) {
+        if (car._soft && impact > 6 && car.model.panes && car.paneState) {
             const lp = _v.set(px, py, pz).sub(car.group.position).applyQuaternion(_q.copy(car.group.quaternion).invert());
             lp.y += car.cg;
             for (const name in car.model.panes) {
                 const c = car.model.panes[name].c, dist = Math.hypot(c[0] - lp.x, c[1] - lp.y, c[2] - lp.z), was = car.paneState[name] || 0;
-                if (dist > 0.9 || was >= 2) continue;
+                if (dist > (impact > 9 ? 0.9 : 0.6) || was >= 2) continue;
                 if (name === 'ws') { if (was < 1) this.pane(car, name, 1); } else this.pane(car, name, impact > 15 && dist < 0.6 ? 2 : 1);
+            }
+            // the shock of a hard stop cracks the screen at the end that hit, also where the body has not bent round it
+            if (impact > 11 && Math.abs(lp.z) > car.hl * 0.6 && Math.abs(lp.z) > Math.abs(lp.x) * 1.5) {
+                const name = lp.z > 0 ? 'ws' : 'rw';
+                if (car.model.panes[name]) this.pane(car, name, impact > 21 ? 2 : 1);
             }
         }
         if (car !== g.vehicle) return;
@@ -195,7 +200,7 @@ export class CrashFx {
             else { const lv = strain > 0.05 || moved > 0.25 ? 2 : strain > 0.02 || moved > 0.1 ? 1 : 0; if (lv > was) this.pane(car, name, lv); }
         }
         let k = st.nPane * 5;
-        for (let i = 0; i < lamps.length; i++, k++) if (!car.lampOut.has(i) && at(k, _d) > 0.06) { breakLamp(car, i); this.counts.lamps++; }
+        for (let i = 0; i < lamps.length; i++, k++) if (!car.lampOut.has(i) && at(k, _d) > 0.12) { breakLamp(car, i); this.counts.lamps++; }
         for (const n of st.mirrors) { if (!car.parts[n].gone && at(k, _d) > 0.12) detachPart(car, n, _v2.set(_d[0], 0, _d[2]).normalize()); k++; }
     }
 
@@ -239,7 +244,7 @@ export class CrashFx {
             if (!c.group.parent || c.wreck) { this.cars.splice(i, 1); continue; }
             const dmg = c.damage || 0;
             if (dmg < 0.02 && !(st.stall > 0)) { st.lit = false; st.fuse = 0; st.told = false; st.smoke = 0; st.stalled = false; this.cars.splice(i, 1); continue; }
-            st.smoke = dmg > 1.15 ? 3 : dmg > 0.85 ? 2 : dmg > 0.5 ? 1 : 0;
+            st.smoke = dmg > 1.15 ? 3 : dmg > 0.85 ? 2 : dmg > 0.25 ? 1 : 0;
             st.burning = !!c.fire;
             if (st.stall > 0) { st.stall -= dt; st.stalled = st.stall > 0; }
             // steam from a body that is half wrecked (grey and black smoke later: carfx.js)
@@ -248,7 +253,7 @@ export class CrashFx {
                 if (c.group.position.distanceToSquared(game.camera.position) < 90 * 90 && game.carFx) {
                     const e = c.model.engineAt;
                     _v.set(e[0] + (rnd() - 0.5) * 0.5, e[1] - c.cg + 0.05, e[2] + (rnd() - 0.5) * 0.3).applyQuaternion(c.group.quaternion).add(c.group.position);
-                    game.carFx.puff(_v.x, _v.y, _v.z, c.vel.x * 0.3 + (rnd() - 0.5) * 0.3, 0.8 + rnd() * 0.6, c.vel.z * 0.3 + (rnd() - 0.5) * 0.3, 0.05, 0.3 + (dmg - 0.5) * 0.6);
+                    game.carFx.puff(_v.x, _v.y, _v.z, c.vel.x * 0.3 + (rnd() - 0.5) * 0.3, 0.8 + rnd() * 0.6, c.vel.z * 0.3 + (rnd() - 0.5) * 0.3, 0.05, 0.3 + (dmg - 0.25) * 0.5);
                 }
             }
             // a badly damaged engine keeps cutting out (the car the player drives)
@@ -287,7 +292,7 @@ export class CrashFx {
         const h = v._soft ? v._soft.handle : null;
         if (h && h.ready && h.nodes) return `<br><i>body: ${h.nodes} nodes, ${h.beams.toLocaleString('en-US')} beams, ${Math.round(h.bent || 0)} bent, ${Math.round(h.broken || 0)} broken</i>`;
         const hits = v.crushLog ? v.crushLog.length : 0;
-        return `<br><i>body: simple model${g.settings.softBody ? '' : ' (soft-body cars are off)'}, ${hits} ${hits === 1 ? 'fold' : 'folds'}, ${Math.round(Math.min(1, (v.damage || 0) / 1.5) * 100)} % damaged</i>`;
+        return `<br><i>body: simple model${g.settings.softBody ? '' : ' (soft bodies off)'}, ${hits} ${hits === 1 ? 'fold' : 'folds'}, ${Math.round(Math.min(1, (v.damage || 0) / 1.5) * 100)} % damaged</i>`;
     }
 }
 

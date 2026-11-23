@@ -54,6 +54,7 @@ function setField(car, lp, ld, impact) {
         // square on an end: the game's contact is a corner of the car's box, the wall met the whole width
         F.lx *= 0.3; F.rx = S.W * 1.6; F.ry = 2.4; F.rz = 1; F.Z = d + 0.9;
     } else if (az >= ax && az >= ay) { F.rx = 1.15; F.ry = 1.7; F.rz = 1; F.Z = d + 0.8; }
+    else if (ax > 0.92) { F.lz *= 0.3; F.rx = 1; F.ry = 1.6; F.rz = S.L * 0.75; F.Z = d + 0.45; }       // (square on a side: as above)
     else if (ax >= ay) { F.rx = 1; F.ry = 1.5; F.rz = 1.7; F.Z = d + 0.45; }
     else { F.rx = 1.3; F.ry = 1; F.rz = 1.7; F.Z = d + 0.4; }
     return d;
@@ -82,7 +83,7 @@ function fold(now, base) {
         let u = pushAt(x, y, z);
         if (u < 0.004) continue;
         hit = true;
-        u *= 0.78 + 0.44 * Math.abs(Math.sin(x * 37 + z * 23 + y * 11));      // the creases of bent sheet
+        u *= 0.86 + 0.28 * Math.abs(Math.sin(x * 9 + z * 7 + y * 5));         // the creases of bent sheet
         let mx = F.dx * u, my = F.dy * u, mz = F.dz * u;
         if (fd) {
             // an end: the bonnet or boot lid folds up in the middle of the zone, the sills go down a little, the wings out
@@ -142,8 +143,8 @@ export function crumple(car, lp, ld, impact, o) {
         const k = Math.min(0.3, u * 0.6);
         w.x = clampTo(w.x + F.dx * k, m.x, 0.3); w.z = clampTo(w.z + F.dz * k, m.z, 0.3);
         const out = m.x > 0 ? 1 : -1;
-        w.toe = clampTo((w.toe || 0) + out * (m.z > 0 ? 1 : -1) * (F.end > 0.5 ? 1 : 0.5) * Math.min(0.1, u * 0.22), 0, 0.14);
-        w.lean = clampTo((w.lean || 0) - out * Math.min(0.2, u * 0.5), 0, 0.3);
+        w.toe = clampTo((w.toe || 0) + out * (m.z > 0 ? 1 : -1) * (F.end > 0.5 ? 1 : 0.5) * Math.min(0.1, u * 0.5), 0, 0.14);
+        w.lean = clampTo((w.lean || 0) - out * Math.min(0.2, u * 0.9), 0, 0.3);
         if (car.wheelMeshes[i]) car.wheelMeshes[i].pivot.rotation.z = w.lean;
         if (!quiet && u > 0.22 && car.burstTyre && Math.random() < 0.6) car.burstTyre(i);
     }
@@ -155,6 +156,11 @@ export function crumple(car, lp, ld, impact, o) {
         if (name === 'ws') { if (u > 0.4 && st < 3) crackPane(car, name, 3); else if (u > 0.1 && st < 2) crackPane(car, name, 2); else if (u > 0.03 && st < 1) crackPane(car, name, 1); }
         else if (u > 0.09 && st < 2) crackPane(car, name, 2);
         else if (u > 0.03 && st < 1) crackPane(car, name, 1);
+    }
+    // the shock of a hard stop cracks the screen at that end even where the fold does not reach it
+    if (F.end > 0.5 && d > 0.3) {
+        const name = F.dz < 0 ? 'ws' : 'rw', st = car.paneState[name] || 0;
+        if (panes[name]) { if (d > 0.6 && st < 2) crackPane(car, name, 2); else if (st < 1) crackPane(car, name, 1); }
     }
     const lamps = car.model.lamps || [];
     for (let i = 0; i < lamps.length; i++) { const l = lamps[i].pos; if (!car.lampOut.has(i) && pushAt(l[0], l[1], l[2]) > 0.04) breakLamp(car, i); }

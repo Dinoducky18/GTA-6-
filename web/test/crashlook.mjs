@@ -366,12 +366,21 @@ try {
     for (const q of QUALITIES) {
         const ctx = await browser.newContext({ viewport: { width: 960, height: 540 } });
         page = await ctx.newPage();
-        await page.addInitScript((q) => {
+        // (the device is given as already detected and measured, or the first start would choose the quality itself)
+        await page.addInitScript((s) => {
             try {
+                let name = '';
+                const c = document.createElement('canvas'), gl = c.getContext('webgl2');
+                if (gl) {
+                    name = String(gl.getParameter(gl.RENDERER) || '');
+                    if (!name || /^webkit webgl$/i.test(name)) { const i = gl.getExtension('WEBGL_debug_renderer_info'); if (i) name = String(gl.getParameter(i.UNMASKED_RENDERER_WEBGL) || name); }
+                    const l = gl.getExtension('WEBGL_lose_context'); if (l) l.loseContext();
+                }
+                s.device = { v: 1, raw: name, ms: 5, tier: 4, base: 4, chosen: {}, stepped: null };
                 localStorage.removeItem('sbs.save.v1');
-                localStorage.setItem('sbs.settings.v1', JSON.stringify({ quality: q, resScale: 0.6, shadows: false, drawDistance: 450, autoRes: false, weather: 'clear', wxv: 2, traffic: 0, people: 0, softBody: true, showFps: true, tuned: true, autoTune: false }));
+                localStorage.setItem('sbs.settings.v1', JSON.stringify(s));
             } catch (e) { /* storage blocked */ }
-        }, q);
+        }, { quality: q, resScale: 0.6, shadows: false, drawDistance: 450, autoRes: false, weather: 'clear', wxv: 2, traffic: 0, people: 0, softBody: true, showFps: true, fpsCap: 0, manual: { quality: true, autoRes: true, resScale: true, shadows: true, drawDistance: true, traffic: true, people: true } });
         page.on('console', (m) => { if (m.type() === 'error') problems.push(`${q}: console error: ${m.text()}`); });
         page.on('pageerror', (e) => problems.push(`${q}: page error: ${e.message}`));
         await page.goto(pathToFileURL(html).href);
