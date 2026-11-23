@@ -45,6 +45,7 @@ import { installAnimals } from '../world/animals/animals.js';      // ANIMALS HO
 import { installHunting } from './hunting.js';
 import { installMissions } from './missions/missions.js';
 import { installVoiceLines } from './voicelines.js';
+import { installPhone } from './phone.js';
 import { CATS } from '../ui/maps.js';
 
 const FIXED = 1 / 120;
@@ -272,6 +273,7 @@ export class Game {
         installHunting(this);     // hunting cabins in the forests (hunting.js)
         installMissions(this);    // missions, heists and the story (missions/missions.js)
         installVoiceLines(this);  // what people and the police say (voicelines.js, audio/speech.js)
+        installPhone(this);       // the phone: T (phone.js, phone/)
         this.applyLevel();
     }
 
@@ -496,6 +498,7 @@ export class Game {
             pol.lastSeen.set(spot.x, 0, spot.z); pol.seenTimer = 3;
         }
         if (save && save.nav && this.nav && Number.isFinite(save.nav.x) && Number.isFinite(save.nav.z)) this.nav.setWaypoint(save.nav.x, save.nav.z, typeof save.nav.label === 'string' ? save.nav.label : 'Waypoint', { quiet: true });
+        if (this.phone) this.phone.load(save ? save.phone : null);      // (a save from before the phone: an empty one)
         if (this.onStart) this.onStart(cont);
     }
 
@@ -818,6 +821,7 @@ export class Game {
         // (the player's own waypoint; an objective's is set again by whatever set it)
         const wp = this.nav && this.nav.waypoint;
         if (wp) more.nav = { x: Math.round(wp.x), z: Math.round(wp.z), label: wp.label };
+        if (this.phone) more.phone = this.phone.serialize();      // (messages, read marks, the call log: phone.js)
         this.saveOk = saveGame({ money: this.money, hour, pos, progress: this.progress, car: this.carConfig, playTime: this.playTime, characters: this.loadouts.map((l) => l.serialize()), character: this.who, summary, wrecked: this.destruction ? this.destruction.serialize() : [], ...more }, slot);
         this.autosave = 0;
         if (!quiet && this.state === 'playing') this.ui.saving(this.saveOk, this.saveOk ? '' : `The game could not be saved. ${storageErrorText()}`);
@@ -951,6 +955,8 @@ export class Game {
         const input = this.input;
         input.poll();
         if (input.consume('fps')) { this.fpsShown = !this.fpsShown; this.ui.toggleFps(this.fpsShown); }
+        // (the phone: T takes it out and puts it away; while it is out it has the keys and the world runs slower)
+        const phoneSlow = this.phone ? this.phone.frame(dt, input) : 1;
         if (this.state === 'playing') {
             if (input.consume('pause')) this.pause();
         } else if (this.state === 'paused') {
@@ -992,6 +998,7 @@ export class Game {
         let slow = playing && this.roster ? this.roster.wheel.update(dt, input) : 1;
         // (so does the weapon wheel)
         if (playing && this.weapons) slow = Math.min(slow, this.weapons.begin(dt, input));
+        if (playing) slow = Math.min(slow, phoneSlow);
         pt = P.lap('input', pt);
         if (playing) this.updatePlay(dt * slow);
         else if (this.state === 'switch') this.roster.wheel.updateFly(dt, input);
@@ -1138,6 +1145,7 @@ export class Game {
             this.camera.position.set(d.x, d.y, d.z);
             this.camera.lookAt(d.x + Math.sin(d.yaw) * Math.cos(d.pitch), d.y + Math.sin(d.pitch), d.z + Math.cos(d.yaw) * Math.cos(d.pitch));
         }
+        if (this.phone) this.phone.lens(this.camera);      // (the phone's camera app: zoom, the selfie)
         const look = this.camera.getWorldDirection(_look);
         this.heading = Math.atan2(look.x, -look.z);
         this.updateHeadlights();

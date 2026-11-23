@@ -173,7 +173,8 @@
           <tr><td>J</td><td>Criminal record</td></tr>
           <tr><td>K</td><td>Say hello to another of your characters nearby</td></tr>
           <tr><td>Esc / P</td><td>Pause menu with the map and the save slots</td></tr>
-          <tr><td>T / Y</td><td>An hour earlier / later</td></tr>
+          <tr><td>T</td><td>Phone: arrows or W A S D, Enter chooses, Backspace goes back; T or Esc puts it away</td></tr>
+          <tr><td>[ / ]</td><td>An hour earlier / later (Y: later, too)</td></tr>
           <tr><td>F1</td><td>Frames per second</td></tr>
         </table>
         <table>
@@ -201,6 +202,7 @@
           <tr><td>LT / RT on foot</td><td>Aim / fire</td></tr>
           <tr><td>LB (hold)</td><td>Weapon wheel, right stick picks</td></tr>
           <tr><td>D-pad on foot</td><td>Left, right: gun; down: reload; up: fire mode</td></tr>
+          <tr><td>D-pad up (hold)</td><td>Phone: d-pad or left stick, A chooses, B goes back</td></tr>
           <tr><th colspan="2">Menus</th></tr>
           <tr><td>Arrows, Tab</td><td>Move between buttons and settings</td></tr>
           <tr><td>Left / Right</td><td>Change a slider or a choice, switch tabs</td></tr>
@@ -269,6 +271,7 @@
       <div id="wantedline" class="small"></div>
       <div id="cards" class="small"></div>
       <div id="radio" class="small"></div>
+      <div id="phonebadge" class="small hidden"></div>
       <div id="toasts" role="status" aria-live="polite"></div>
     </div>
     <div id="mission" class="hidden"></div>
@@ -309,6 +312,19 @@
   <div id="scope" class="hidden"></div>
   <div id="wheel" class="hidden"><canvas id="wheelcv" width="640" height="640"></canvas><div id="wheelhelp"></div></div>
   <div id="charwheel" class="hidden"><canvas id="charwheelcv" width="640" height="640"></canvas></div>
+  <!-- the phone (game/phone.js): T; its screens are filled by the apps in game/phone/ -->
+  <div id="phone" class="hidden">
+    <div id="ph-body">
+      <div id="ph-bar"><span id="ph-clock"></span><span id="ph-title"></span><span id="ph-net" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
+      <div id="ph-screen"></div>
+      <div id="ph-keys"></div>
+    </div>
+  </div>
+  <div id="phonecam" class="hidden">
+    <i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i>
+    <div id="phonecam-top"><b id="phonecam-mode">Photo</b> <span id="phonecam-zoom">1.0x</span> <span id="phonecam-n"></span></div>
+    <div id="phonecam-help"><b>Mouse</b>: look &nbsp;&middot;&nbsp; <b>Wheel</b> or <b>W S</b>: zoom &nbsp;&middot;&nbsp; <b>F</b>: selfie &nbsp;&middot;&nbsp; <b>Enter</b> or <b>click</b>: take it &nbsp;&middot;&nbsp; <b>Backspace</b>: back</div>
+  </div>
   <canvas id="minigame" class="hidden" width="440" height="184"></canvas>
   <div id="dmg"></div>
   <div id="dmgdir" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
