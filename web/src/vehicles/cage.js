@@ -337,15 +337,18 @@ function skinStep(car, verts) {
         }
         sb.sv = v0;
         if (v0 < n) break;
-        // the mesh is done: its normals (the shell's now, the panels' together at the end)
+        // the mesh is done: its normals (the shell's now, the panels' together at the end). Smoothing a
+        // shell's normals is 3 to 8 ms in one piece: nothing more is done in that frame.
         if (sb.touched) {
             a.needsUpdate = true;
-            if (s.mesh === car.body) { car.smoothNormals(); verts -= n >> 1; } else if (s.part) sb.parts = true;
+            if (s.mesh === car.body) { car.smoothNormals(); verts = Math.min(verts, 0); } else if (s.part) sb.parts = true;
         }
         sb.at++; sb.sv = 0; sb.touched = false;
     }
     if (sb.at >= sb.list.length) {
-        if (sb.parts && car.smoothParts) car.smoothParts();
+        // (the panels' normals in a frame of their own, unless this pass has done next to nothing so far)
+        if (sb.parts && verts <= 0) return verts;
+        if (sb.parts && car.smoothParts) { car.smoothParts(); verts = Math.min(verts, 0); }
         sb.parts = false; sb.at = -1;
         queue.shift();
         if (sb.again) queue.push(car); else sb.queued = false;

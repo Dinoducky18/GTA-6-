@@ -141,7 +141,9 @@ export const SEED = (s) => {
         for (const k of ['neonharbor.settings.v1', 'sbs.settings.v1']) localStorage.setItem(k, JSON.stringify(s));
     } catch (e) { /* the game copes */ }
 };
-export const seedFor = (quality, more = {}) => ({ quality, shadows: quality !== 'low' && quality !== 'verylow', resScale: 0.4, autoRes: false, traffic: 1, people: 1, autosave: 1, wxv: 2, tuned: 1, manual: { quality: true, resScale: true, shadows: true, drawDistance: true, traffic: true, people: true, autoRes: true }, ...more });
+// (the frame rate held at 60 by hand: on Automatic the tuner may take it to 30 in the middle of a
+// measurement, and frames of twice the length do twice the physics)
+export const seedFor = (quality, more = {}) => ({ quality, shadows: quality !== 'low' && quality !== 'verylow', resScale: 0.4, autoRes: false, traffic: 1, people: 1, autosave: 1, wxv: 2, fpv: 2, fpsCap: 60, tuned: 1, manual: { quality: true, resScale: true, shadows: true, drawDistance: true, traffic: true, people: true, autoRes: true }, ...more });
 
 // Turns what RECORD kept into per-scene numbers and a list of long frames with the part
 // that caused each. `limit` fixes the long-frame limit in ms (default: over twice the

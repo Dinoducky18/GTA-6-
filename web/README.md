@@ -872,7 +872,7 @@ time in a frame (`AutoTune.govern`):
 | --- | --- | --- |
 | A window is missed | the 99th percentile of the intervals is over the longest an on-time frame stays on screen at this pace plus 0.6 of a refresh (60 on a 60 Hz screen: 26.7 ms, a frame that took two refreshes; 30: 43.3 ms), that is, the 1 % low is under the target; or the main thread alone fills 85 % of the frame (the 1 % low is about to fall) | counted, once automatic resolution is at its floor |
 | Three windows missed in a row | at most once in 10 s | with the frame rate on Automatic the next lower even rate (kept with the settings, `settings.device.rung`); otherwise, or at the lowest rate, the picture quality one level down (`settings.device.stepped` remembers how it was); at the lowest level traffic and people thinned once |
-| A window has room | no late frame, and the main thread used under half of the frame the next step up would have | counted in seconds |
+| A window has room | no late frame, and the main thread's slowest 1 % of frames used under half of the frame (before a quality level goes up) or under 70 % of the shorter frame the higher rate has (before the frame rate goes up) | counted in seconds |
 | 45 s of room | | the last thing given is taken back: a quality level (only one whose shader programs this game was started with), then the frame rate |
 | A step up does not hold | a window missed within 40 s of it | undone at once (one window is enough then), and the wait before the next try doubles: 90 s, 180 s ... 15 minutes |
 
@@ -2418,6 +2418,11 @@ bodies (`settings.softBody` off, put back afterwards): the soft-body solver work
 worker between frames, and a car the test places somewhere has to be there at once.
 
 | `web/test/shots.mjs` | screenshots from fixed cameras (before / after), with draw calls, triangles and texture memory per view |
+| `web/test/session.mjs` | a scripted five-minute session at Very low, Low, Medium and High, every frame recorded: where the long frames come from (see "Performance: the game's own work in a frame") |
+| `web/test/stutter.mjs` | the frame-time distribution of four legs against the budgets of each quality level, the known causes of long frames each with a check of its own, the busy junction |
+| `web/test/budget.mjs` | draw calls and triangles per view against the budgets; `--script 1` the game's own work in a frame as well |
+| `web/test/pacing.test.mjs` | no browser: the pace of frames on screens of 50 to 240 Hz, the measurement of the screen, the tuner's steps down and back up |
+| `web/test/cpuprof.mjs`, `web/test/allocprof.mjs` | which functions fill the long stretches of work, and which make the garbage (V8's sampling profilers) |
 
 The test fails on any console error, any page error, and any network request that is
 not `file:`, `data:` or `blob:`. It also checks that every indexed mesh only uses

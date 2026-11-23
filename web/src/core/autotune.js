@@ -26,13 +26,15 @@ const RAIN_COUNT = { verylow: 1500, low: 2500, medium: 5000, high: 8000, ultra: 
 //     automatic resolution first (game.measure: it has to be at its floor);
 //     then, with the frame rate on Automatic, the next lower even rate (60 to 30);
 //     then the picture quality, one level; at the lowest, traffic and people thinned once.
-// - A window has ROOM when no frame was late and the main thread used under half of the
-//   frame the next step up would have (ROOM). After `hold` seconds of that (HOLD at first)
+// - A window has room when no frame was late and the main thread's slowest 1 % of frames
+//   used under ROOM of the frame (a quality level up makes every frame dearer) or, for
+//   the frame rate, under ROOM_RATE of the shorter frame the higher rate has (the same
+//   work has to fit in it). After `hold` seconds of that (HOLD at first)
 //   the last thing given is taken back: a quality level, then the frame rate. The main
 //   thread's time cannot see the graphics chip's, so a step up that does not hold (a
 //   step down within FAIL seconds of it) doubles the wait before the next try, to HOLD_MAX.
 // One good window resets the count of missed ones and the other way round.
-const WINDOW = 5, MISS = 1.6, MISSES = 3, STEP_PAUSE = 10, TIGHT = 0.85, ROOM = 0.5, HOLD = 45, HOLD_MAX = 900, FAIL = 40;
+const WINDOW = 5, MISS = 1.6, MISSES = 3, STEP_PAUSE = 10, TIGHT = 0.85, ROOM = 0.5, ROOM_RATE = 0.7, HOLD = 45, HOLD_MAX = 900, FAIL = 40;
 
 const media = (q) => { try { return !!(window.matchMedia && window.matchMedia(q).matches); } catch (e) { return false; } };
 
@@ -304,7 +306,7 @@ export class AutoTune {
         this.lowT = this.misses * WINDOW;
         // room for the step up that would come next: its frame is the one to fit in
         const up = this.nextUp(game, pc);
-        const roomy = !missed && hasBusy && up && b99 < (up.rung ? 1000 / pc.ladder[pc.rung - 1].rate : goal) * ROOM;
+        const roomy = !missed && hasBusy && up && b99 < (up.rung ? 1000 / pc.ladder[pc.rung - 1].rate * ROOM_RATE : goal * ROOM);
         this.goodT = roomy ? this.goodT + secs : 0;
         if (this.misses >= MISSES && this.sinceStep >= (trial ? WINDOW - 1 : STEP_PAUSE)) {
             this.misses = 0; this.lowT = 0; this.goodT = 0;
