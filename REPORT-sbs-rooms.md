@@ -5,7 +5,7 @@
 | Item | Value |
 | --- | --- |
 | 1.1 Branch | `sbs-rooms` (from `main`), pushed to `origin` |
-| 1.2 Last commit | `90f1dbf` (code and README; the commit after it adds only this report) |
+| 1.2 Last commit | `7dd0d11` on `origin/sbs-rooms` (code, README and tests were last changed in `90f1dbf`, which is the commit every test below ran on; the two commits after it add this report and put the audio tests' regenerated recordings back as on `main`) |
 | 1.3 Build used | `node web/build.mjs --lite` (the CC0 asset pack was not fetched: the lite build only, as the tests use) |
 | 1.4 Files added | `web/src/game/venues.js`, `venue_games.js`, `venue_arcade.js`, `venue_films.js`, `web/test/venues.mjs` |
 | 1.5 Files with small hooks | `game.js` (install, the save's `venues` key, the camera sway), `activities_map.js` (my kinds only: no ring and a door hint for a place with a building; its script test), `audio/audio.js` and `audio/radio.js` (a club's tune on foot), `world/interiors/floorplan.js`, `props.js`, `interiors.js` (the rooms, the furniture, what their people do), `index.html`, `style.css` (one block at the end), `README.md` |
