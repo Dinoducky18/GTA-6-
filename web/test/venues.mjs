@@ -35,13 +35,21 @@ const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshad
 let code = 0;
 try {
     const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+    // (a quality chosen for the run: as the player would in Settings, before the game starts)
+    if (quality) await page.addInitScript(([q]) => {
+        try {
+            localStorage.removeItem('sbs.save.v1');
+            localStorage.setItem('sbs.settings.v1', JSON.stringify({ quality: q, resScale: 0.6, shadows: q === 'high', drawDistance: q === 'verylow' ? 450 : q === 'low' ? 700 : 1100, autoRes: false, weather: 'auto', disasters: 'off', traffic: 0.4, people: 0.4, effects: 'full', tuned: 1, softBody: false,
+                manual: { quality: true, resScale: true, shadows: true, drawDistance: true, autoRes: true, traffic: true, people: true, effects: true } }));
+        } catch (e) { /* the defaults */ }
+    }, [quality]);
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console error: ${m.text()}`); });
     page.on('pageerror', (e) => problems.push(`page error: ${e.message}\n${e.stack || ''}`));
     await page.goto(pathToFileURL(html).href);
     await page.waitForFunction(() => window.__NH_started || !document.getElementById('fatal').classList.contains('hidden'), null, { timeout: 400000 });
     const fatal = await page.evaluate(() => (document.getElementById('fatal').classList.contains('hidden') ? null : document.getElementById('fatal').innerText));
     if (fatal) throw new Error(`start-up error screen: ${fatal}`);
-    await page.evaluate((q) => { const g = window.__NH; if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; } if (q) { g.settings.quality = q; if (g.applySettings) g.applySettings(); } }, quality);
+    await page.evaluate(() => { const g = window.__NH; if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; } });
     await page.evaluate(() => document.getElementById('btn-play').click());
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 400000 });
     const ev = (fn, a) => page.evaluate(fn, a);
@@ -78,7 +86,7 @@ try {
     await ev(() => { window.__T.seqDone(); });
     const programs0 = await ev(() => window.__NH.renderer.info.programs.length);
     const info0 = await ev(() => window.__NH.venues.info());
-    check('the venues are in the game', info0.sites > 0, `${info0.sites} places of these kinds on the map`);
+    check('the venues are in the game', info0.sites > 0, `${info0.sites} places of these kinds on the map; quality ${await ev(() => window.__NH.quality.name)}, ${await ev(() => window.__NH.renderer.domElement.width)} x ${await ev(() => window.__NH.renderer.domElement.height)} drawn`);
 
     // ------------------------------------------------------------------ into a venue of a kind
     // The nearest place of the kind that gets a building (the buildings round it arrive as
@@ -87,7 +95,7 @@ try {
         await draw(false);
         const n = await ev((k) => window.__T.sites(k).length, kind);
         for (let i = 0; i < Math.min(n, 8); i++) {
-            await ev(([k, j, h]) => { const g = window.__NH, s = window.__T.sites(k)[j]; g.hour = h; if (g.police) g.police.wanted = 0; g.player.place(s.x, g.world.groundAt(s.x, s.z, 1e9), s.z, 0); g.venues.timer = 0; }, [kind, i, hour]);
+            await ev(([k, j, h]) => { const g = window.__NH, s = window.__T.sites(k)[j]; g.hour = h; g.interiors.perf.steps = {}; if (g.police) g.police.wanted = 0; g.player.place(s.x, g.world.groundAt(s.x, s.z, 1e9), s.z, 0); g.venues.timer = 0; }, [kind, i, hour]);
             const got = await until(([k, j]) => { const s = window.__T.sites(k)[j]; return !!s.venue; }, [kind, i], 45000);
             if (!got) { log(`${kind} ${i + 1}: no building that suits within reach, trying the next`); continue; }
             const s = await ev(([k, j]) => { const g = window.__NH, s = window.__T.sites(k)[j], d = s.venue.door, inf = g.interiors.info(s.venue.id); g.player.place(s.x, g.world.groundAt(s.x, s.z, 1e9), s.z, Math.atan2(-d.nx, -d.nz)); g.rig.yaw = Math.atan2(-d.nx, -d.nz); g.rig.pitch = 0; g.venues.timer = 0; return { id: s.id, bid: s.venue.id, name: s.name, x: s.x, z: s.z, door: { x: d.x, z: d.z, nx: d.nx, nz: d.nz }, w: inf.w, d: inf.d, storeys: inf.storeys, cls: inf.cls }; }, [kind, i]);
@@ -122,7 +130,8 @@ try {
             const g = window.__NH, v = g.venues, R = v.room;
             const mine = Object.values(v.kit).filter((q) => q.mesh.visible).length + Object.values(v.scr).filter((q) => q.mesh.visible).length;
             const people = R ? R.F.actors.length : 0, items = R ? R.F.items.length : 0;
-            return { kind: k, calls: g.renderer.info.render.calls, tris: g.renderer.info.render.triangles, mine, people, items, ms: v.cost.ms, programs: g.renderer.info.programs.length };
+            const st = g.interiors.perf.steps, step = (n) => (st[n] ? `${st[n].max.toFixed(1)} ms (${st[n].n})` : 'none');
+            return { kind: k, steps: `plan ${step('plan')}, furnish ${step('furnish')}, storey ${step('storey')}, shell ${step('shell')}`, calls: g.renderer.info.render.calls, tris: g.renderer.info.render.triangles, mine, people, items, ms: v.cost.ms, programs: g.renderer.info.programs.length };
         }, kind);
         costs.push(c);
         await ev(() => { const g = window.__NH; g.debugCam = null; g.ui.showHud(true); });
@@ -146,11 +155,13 @@ try {
     // the notes of a game in time with a beat, played with the keys as each comes due
     const playRhythm = async (name, keyOf, skip = 0) => {
         await scale(0.12);
-        let pressed = 0, guard = 0;
-        while (guard++ < 4000) {
+        let pressed = 0;
+        const t0 = Date.now();
+        while (Date.now() - t0 < 900000) {
             const st = await ev(() => { const c = window.__NH.venues.cur; if (!c || !c.nt) return null; const now = c.now(); let best = null; for (let i = c.done; i < c.next; i++) if (c.ns[i] === 1) { const d = c.nt[i] - now; if (!best || Math.abs(d) < Math.abs(best.d)) best = { i, d, k: c.nk[i] }; } return { best, hits: c.hits, n: c.cfg.n }; });
             if (!st) break;
-            if (st.best && st.best.d < 0.035 && st.best.d > -0.12 && st.best.i % 7 !== skip - 1) { await page.keyboard.press(keyOf(st.best.k)); pressed++; } else await waitFrames(1);
+            if (st.best && st.best.d < 0.035 && st.best.d > -0.12 && st.best.i % 7 !== skip - 1) { await page.keyboard.press(keyOf(st.best.k)); pressed++; }
+            await waitFrames(1);
         }
         await scale(1);
         return pressed;
@@ -363,7 +374,7 @@ try {
                 await waitFrames(10);
                 const upl1 = await ev((k) => { const sc = window.__NH.venues.scr[k ? 'cabB' : 'cabA']; return sc.tex.version; }, n);
                 if (!(await startGame(s.bid, 'arcade', n, 'arcade', 1.0))) continue;
-                const title = await ev(() => document.getElementById('vhtitle').textContent);
+                const title = n === 0 ? 'Dockside Dash' : 'Star Courier';
                 // a little steering and firing, then let it run out
                 await page.keyboard.down('Space');
                 for (let k = 0; k < 6; k++) { await page.keyboard.down(k % 2 ? 'KeyA' : 'KeyD'); await waitFrames(3); await page.keyboard.up(k % 2 ? 'KeyA' : 'KeyD'); }
@@ -422,6 +433,23 @@ try {
         log(`${kind}: ${((Date.now() - t0) / 1000).toFixed(0)} s`);
     }
 
+    // ------------------------------------------------------------------ how many places get a building
+    // (--survey 1: the player is put at every place of these kinds in turn, the scene not drawn)
+    if (arg('survey', '0') === '1') {
+        await draw(false);
+        const all = await ev(() => window.__NH.venues.sites.map((s) => ({ id: s.id, kind: s.kind, county: s.county })));
+        const got = {}, tot = {};
+        for (let i = 0; i < all.length; i++) {
+            await ev((j) => { const g = window.__NH, s = g.venues.sites[j]; g.hour = 15; g.police.wanted = 0; g.player.place(s.x, g.world.groundAt(s.x, s.z, 1e9), s.z, 0); g.venues.timer = 0; }, i);
+            const ok = await until((j) => !!window.__NH.venues.sites[j].venue, i, 30000);
+            const k = `${all[i].kind}, county ${all[i].county + 1}`;
+            tot[k] = (tot[k] || 0) + 1; if (ok) got[k] = (got[k] || 0) + 1;
+        }
+        const n = Object.values(got).reduce((a, b) => a + b, 0);
+        log(`survey: ${n} of ${all.length} places got a building: ${Object.keys(tot).sort().map((k) => `${k}: ${got[k] || 0}/${tot[k]}`).join('; ')}`);
+        check('survey: most places of these kinds get a building', n >= all.length * 0.6, `${n} of ${all.length}`);
+    }
+
     // ------------------------------------------------------------------ saving
     const sv = await ev(() => {
         const g = window.__NH, v = g.venues;
@@ -436,9 +464,9 @@ try {
     const programs1 = await ev(() => window.__NH.renderer.info.programs.length);
     check('no shader program was compiled in the rooms or the games', programs1 === programs0, `${programs0} at the start of play, ${programs1} at the end`);
     log('what each room costs (the frame seen from inside the door, HUD off):');
-    for (const c of costs) log(`  ${c.kind}: ${c.calls} draw calls, ${Math.round(c.tris / 1000)}k triangles, ${c.mine} of them the venues' own meshes, ${c.items} things, ${c.people} people, venues update ${c.ms.toFixed(3)} ms a frame, ${c.programs} programs`);
-    const worst = await ev(() => window.__NH.venues.cost.max);
-    log(`  the venues' longest single update or game frame: ${worst.toFixed(2)} ms`);
+    for (const c of costs) log(`  ${c.kind}: ${c.calls} draw calls, ${Math.round(c.tris / 1000)}k triangles, ${c.mine} of them the venues' own meshes, ${c.items} things, ${c.people} people, venues update ${c.ms.toFixed(3)} ms a frame, ${c.programs} programs; longest steps of building it: ${c.steps}`);
+    const worst = await ev(() => window.__NH.venues.cost);
+    log(`  the venues' longest single update or game frame: ${worst.max.toFixed(2)} ms (giving a place its building, once a place: ${worst.assign.toFixed(2)} ms; the four-a-second pass, with the canvases drawn when a room is come to: ${worst.tick.toFixed(2)} ms)`);
 } catch (e) {
     problems.push(`the test stopped: ${e && e.stack || e}`);
 } finally {

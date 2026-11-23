@@ -536,7 +536,8 @@ export class Interiors {
         const folk = plan.people.slice().sort((a, b) => (b.role === 'keeper' ? 1 : 0) - (a.role === 'keeper' ? 1 : 0));
         for (const p of folk) {
             if (!this.game.people || (o.D && o.D.burnt.size)) break;
-            if (this.actors >= this.tier.people + (p.role === 'keeper' ? 3 : 0)) continue;
+            // (a going-out place keeps two of its customers however busy the street is: game/venues.js)
+            if (this.actors >= this.tier.people + (p.role === 'keeper' ? 3 : B.special && B.special.venue ? 2 : 0)) continue;
             F.actors.push(this.person(o, p));
             F.people.push(p);
         }

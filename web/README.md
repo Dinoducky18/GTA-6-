@@ -109,6 +109,7 @@ thing on offer (G), and both sticks pressed together put the hands up.
 | Body shops | Five, placed by rule in the commercial streets (pink spray can on the maps, a sign at the kerb). Drive in with any car, yours or one you took, and press E: paint from a palette or hue / saturation / brightness sliders, seven finishes (gloss, metallic, pearl with a shimmer colour of your choice, matte, satin, chrome, carbon look), two-tone (roof, bonnet or lower body), racing stripes and pinstripes, fourteen original wraps, body kits grown on each model (splitters, skirts, diffusers, lip, duck-tail, wing and big wing spoilers, vented, scooped and carbon bonnets, arch flares, roof scoop or rack, exhaust tips, bull bar), grille, mirrors, head and tail lamp tints, neon underglow, ride height, wheel size, interior trim, five horns and a custom number plate; everything shows on the car while you choose, Buy pays for the lot, a new colour on a wanted car loses two stars. Walk in for the gun bench: the gunsmith's finishes (see Body shops) |
 | Shooting range | Behind the shop: an indoor hall, sixty seconds, seven steel targets from 10 to 50 m that stand up for a few seconds each; a hit scores by ring and distance, a dollar a point (up to $400), best score kept; ammunition is free there and nobody hears it |
 | Things to do | Six street races on the old island (one in each district with roads to race on, and the Island Grand Prix) and fourteen more over the three counties (street races, circuits, rallies on dirt, an off-road run, a cross-county run, a boat race, a jet-ski slalom, a drag race) through checkpoint gates with gold, silver and bronze times and best times; the car starts in the lane facing the first gate; taxi shifts with fares and tips and a route on the minimap (one fare in four goes 1.5 to 4 km); delivery jobs from six depots across the counties; a golf driving range and beach volleyball on foot; twenty stunt ramps (unique jump bonus); forty postcards on the old island, five per district, and three in every newer district; money for all of it (see "The whole map filled"). And over the whole map, several in every square kilometre of the city, two in the suburbs, one or more in the country: more street races, circuits and time trials (a race series per county), drag strips, off-road and dirt-bike trails, boat races, air races and flight schools, forty more stunt ramps, tow, paramedic and fire callouts, bounties, rampages, encounters as you pass (a lift, a robbery, a car chase), car meets, shooting ranges, gyms, basketball, pitch and putt, tennis, bowling, arcades, bars with darts, night clubs, cinemas, fishing spots, hunting stands, a hidden package in every square kilometre and more postcards (see "Things to do everywhere") |
+| Going out | Bars, night clubs, gyms, bowling alleys, arcades and cinemas are rooms in the nearest building that suits each place, furnished and peopled: a bar with a counter, stools, a dartboard and a pool table; a club with a dance floor under moving lights, a DJ and one of the radio's stations loud inside and muffled outside; a gym; a bowling alley with lanes and pins; an arcade with rows of cabinets; a cinema with a foyer and a hall. The games are played in the room: darts (301 down, a hand that sways), pool, dancing in time with the tune, the bench press, treadmill and punch bag (a little strength a day), ten frames of bowling scored by the rules, two arcade games on the cabinets' own screens with high scores, three short films. Drinks that make the room sway (and the police notice a driver who has had one), a fee at the club's door at night, opening hours, a doorman who lets in nobody wanted (see "The going-out places as rooms") |
 | Tuning garage | Three garages: paint (12 colours) and finish (gloss, metallic, pearl, matte, chrome), rims lettered BBS, Volk Racing, HRE, Vossen, Enkei and their colour, window tint, engine stages, Garrett / BorgWarner / Precision turbos and ProCharger / Whipple superchargers, Brembo / StopTech brakes, Toyo / Pirelli tyres, Bilstein / KW / Ohlins suspension, armour (more weight, less damage), repairs, a showroom to swap cars; the car's power, torque, weight, 0-100 and top speed change and are shown |
 | Motorbikes | Fourteen, five at each dealer: Ducati Panigale V4, Kawasaki Ninja H2, BMW S 1000 RR, Yamaha YZF-R1, Suzuki Hayabusa, Yamaha MT-07, Triumph Bonneville T120, Harley-Davidson Fat Boy, Indian Chief, Vespa Primavera, Honda Africa Twin, BMW R 1250 GS, KTM 450 EXC-F, Honda CRF450R; built from frame, tank, fairing, forks, swingarm, engine, exhaust and bars in six styles; lean into turns, wheelies, come off in a hard crash |
 | Boats | Sea-Doo RXP-X and Boston Whaler 280 Outrage at the Boardwalk pier and the Harborside quay: they ride the shader's waves, plane, run aground |
@@ -455,8 +456,8 @@ time and the best; money at the end; best times and scores saved per place):
 | Encounters | everywhere | start by themselves as you pass (driving, or walking for a robbery; not with stars, in a mission or another activity): someone waving for a lift (pick up, drop off 0.6 to 1.6 km away), a robber running from a shop (bring him down within 60 s), a getaway car among the traffic (stay within 12 m of it for five seconds); four minutes before the same one comes back |
 | Car meet | malls, petrol stations, truck stops, avenues | the judges rate the car you drive in (power to weight, tuning, finish, damage), $8 a point |
 | Shooting range | country and industry | the gun shops' range hall (sixty seconds), from anywhere |
-| Gym, basketball, pitch and putt, tennis, bowling, arcade, darts (bars), dancing (clubs), fishing | by their places | a bar runs up and down; E stops it on the green part. Gym: twelve reps, health back, fitness kept; free throws; six shots at the pin; a tennis rally; five frames of bowling; an arcade game that gets quicker; nine darts and a drink (+20 health); twelve beats on the dance floor for tips (an hour passes); fishing: cast, then reel five times (the fish and its weight; best weight kept) |
-| Cinema | city and malls | $12, two hours pass |
+| Basketball, pitch and putt, tennis, fishing | by their places | a bar runs up and down; E stops it on the green part: free throws; six shots at the pin; a tennis rally; fishing: cast, then reel five times (the fish and its weight; best weight kept) |
+| Bars, night clubs, gyms, bowling alleys, arcades, cinemas | by their places, in the nearest building that suits | rooms to walk into, with their own games in 3D: darts and pool, dancing in time with the tune, the bench press, treadmill and punch bag, ten-pin bowling, two arcade cabinets, three films (see "The going-out places as rooms" below). A place with no building near that suits keeps the old game with the meter at its marker |
 | Hunting stand | Cedar Fork's woods | hunting.js's hunt (the rifle, the way to the nearest deer or boar); sell the bag here or at a cabin |
 | Hidden packages | one in every square kilometre of land | walk over it: $250; the map's blip is up to 70 m from the box; all of them: $25,000 |
 | Postcards | one in every square kilometre that had none | as the others (shown on the map within 300 m) |
@@ -523,13 +524,129 @@ map when a game has just started: 147 before, 631 after.)
 
 **Limits.** The tow truck does not pull a car behind it (the breakdown is a ring to reach
 and the yard a ring to come back to); the fire callouts show no flames (the fire of
-crime/fire.js spreads to buildings and was not used for this); bars, clubs, gyms, bowling
-alleys, arcades and cinemas are a marker on the pavement and a game with a meter, not a
-room of their own (the interiors are not told which building is which); the getaway car of
+crime/fire.js spreads to buildings and was not used for this); the getaway car of
 a chase is one of the traffic's cars told to drive faster, not a car that flees; a
 rampage counts anyone brought down. The games and races were played through by script
 (the player or the car moved to each objective), not by hand; frame rates on a real
 graphics card were not measured.
+
+### The going-out places as rooms (`game/venues.js`, `venue_games.js`, `venue_arcade.js`, `venue_films.js`)
+
+Bars, night clubs, gyms, bowling alleys, arcades and cinemas are places the player
+walks into. `actsites.js` still chooses where they are (the same places and ids as
+before, so saved bests carry over); `venues.js` gives each one a building, the
+interiors furnish it, and the games are played in the room in 3D.
+
+**Which building.** Once a second, each place of these kinds within 300 m of the player
+that has no building yet takes the nearest one within 170 m that suits, by the record
+alone (as the gun shops and the car dealers get theirs: `places.set`): big enough for
+the kind (a bar 7.5 x 8.5 m, a club 10 x 10.5, a gym 8.5 x 9.5, a bowling alley 6 x
+12.8, an arcade 7 x 8.5, a cinema 8.5 x 13.5), not a petrol station, silo, car park,
+hotel or hangar, not the player's home, not another special place, not a wreck; a
+shop front, one storey and a floor near the wanted size score best. The place's marker
+then moves to the pavement outside that building's first door, its ring is not drawn
+any more (the beam of light stays, and the dot on the maps), and standing there says
+what the place is, or why the door is shut. A place with no such building near (it
+happens in the country) keeps its old game with the meter at its marker.
+
+**The rooms** (`world/interiors/floorplan.js`: `vbar`, `vclub`, `vgym`, `vbowl`,
+`varcade`, `vfoyer`, `vhall`; the furniture is in `props.js`). Unlike the other rooms
+they are laid out from the way in, not by chance: across the room and into it from the
+wall with the first door.
+
+| Kind | What is in the room | Who is there |
+| --- | --- | --- |
+| Bar | the counter with bottles behind it, a till and three stools; a dartboard on a stretch of wall without a window, its throw line 2.37 m in front; a pool table; round tables with stools, booths, neon | the bar keeper, drinkers on stools, someone by the pool table |
+| Night club | a dance floor of 36 lit tiles with six beams sweeping over it, the DJ's booth and speakers at the far wall, a bar at the side, booths, neon; the lamps are low | the DJ, the bar keeper, six dancers; a doorman outside |
+| Gym | a row of treadmills at the far wall, weight benches down one side, punch bags down the other, mats, dumbbells, lockers, the trainer's desk | the trainer, a runner, a lifter, a boxer |
+| Bowling alley | up to six lanes the long way of the hall, each with its approach, pins, pin setter and score board; ball returns between them; sofas behind; a counter | the keeper, a bowler, someone watching |
+| Arcade | cabinets along both side walls (and back to back down the middle of a wide room), the two nearest the door on the left playable; a counter | the keeper, three players |
+| Cinema | a foyer (the ticket counter, a popcorn stand, posters, a sofa) and through a doorway the hall: the screen on the far wall, rows of seats | the ticket seller, a few people seated |
+
+How many people there are follows the quality as in every building (`interiors.js
+TIERS`: 1 at Very low, 3 at Low, up to 14); the keeper is placed first.
+
+**The games** (E at the thing; every game shows its keys at the foot of the screen; X or
+Esc stops it at any time; the room goes on behind it, its people, lights and music; the
+street outside stands still as it does while a shop's window is open):
+
+| Game | Where | How it plays | Pays, and what is kept |
+| --- | --- | --- | --- |
+| Darts, 301 down ($5) | the bar's dartboard or its line | The mouse (or WASD) moves the aim over the board; the hand sways all the time (more after a drink); click, E or Space throws. Three darts a turn, twelve turns. Twenty sectors with doubles and trebles, bull 50, outer bull 25. Going below nothing is a bust: the turn's darts do not count. | $80 in 12 darts or fewer, $50 in 18, $30 in 27, else $15. Fewest darts per place (`d`). |
+| Pool ($5) | the bar's table | The mouse (or A, D) turns the cue; hold the mouse button or Space and the power rises and falls; let go to shoot. Seven balls as circles on the cloth: friction, cushions, ball against ball, six pockets. Pot all six colours; the white in a pocket costs a shot. Thirty shots at most. | $60 in 7 shots or fewer, $35 in 10, $20 in 14, else $10. Fewest shots (`p`). |
+| Dancing | the club's floor | Notes fall in four lanes (A, W, S, D or the arrows) and meet the line on the beats of the tune that is playing (the radio's own clock: Circuit 9, 122 beats a minute); 28 notes. In time within 0.085 s: perfect, $6; within 0.17 s: good, $3. | The tips; an hour passes, as before. Best tips (`b`, the old record). |
+| Bench press, treadmill, punch bag ($10 each) | the gym | The same falling notes: Space for each of twelve reps, ever quicker; A and D in turn for forty steps; A, W, D for 24 punches. Each hit costs breath, each miss more; breath comes back slowly; out of breath ends the set. | Health; a clean set (three quarters in time, not out of breath) gives one point of strength, at most two a game day per character, ten in all. Strength gives more breath (55 + 4.5 a point). Most reps (`b`, the old record), steps (`r`), hits (`h`). |
+| Bowling, ten frames ($8) | a lane | A, D move along the foul line, the mouse sets the line (drawn on the lane), hold the mouse button or Space for power and let go; while the ball rolls A and D give it spin, which bends its path more the further it has gone. The ball and the ten pins are discs that knock each other on; a pin that is hit hard enough goes over and sweeps the others. A ball in the gutter stays there. Scored by the rules: strikes, spares, three balls in the tenth. | $1.50 for every point over 70. Best score (`b`, the old record). |
+| Dockside Dash, Star Courier ($2) | the arcade's two free cabinets | Drawn on the cabinet's own screen. Dockside Dash: steer down a quay road among cars that come ever faster (W, S for speed), take the crates; three cars. Star Courier: move and fire at waves of drones that weave down the screen; three ships. | Tickets swapped for money ($1 for 50 points, $40 at most). Five high scores a game (in the save), best score per place (`b`). |
+| A film ($12) | the cinema | Buy a ticket for one of three films at the counter, sit down in the hall (E at a seat): the lights go down and the film plays on the screen, drawn by code twelve times a second (a title card, three scenes, the end: The Last Lighthouse, Gravel and Gold, Neon Rain; 42 s each). Two game hours pass over the length of the film. E or a step gets up and leaves at any time. | Counted per place. |
+
+**Drinks, doors, hours.** At a bar's or a club's counter: beer, whisky, rum and cola
+(lemonade and coffee too). A drink goes to the head for a minute (more drinks: longer,
+up to two and a half minutes): the camera sways, the darts hand sways more, and a
+driver who has had one is noticed by the police after six seconds on the move (one
+star; again after twenty seconds if it goes on). Coffee shortens it. Opening hours: bar
+11:00 to 02:00, club 16:00 to 05:00, gym 06:00 to 22:00, bowling alley and arcade 10:00
+to midnight, cinema 11:00 to midnight. Outside them the doors are locked and the marker
+says when the place opens. The club costs $15 at the door from 20:00 (E at the door or
+at the marker; good until the morning), and its doorman lets in nobody the police are
+looking for. A player who is inside is never locked in. Kicking a locked door in is
+burglary, as anywhere.
+
+**The club's tune.** The club plays one of the radio's stations (Circuit 9). On foot
+within 45 m of an open club it is heard low and muffled (the radio's own lowpass shut
+to 240 Hz), inside it is loud; the reverb is the room's (`audio/spaces.js`, set by the
+interiors as for every room). The car radio comes first when the player is in a car.
+
+**Saved.** In `game.progress.acts` as before, per place: `n` how often, `b` the best
+score (the same field the meter games wrote: bowling points, arcade points, gym reps,
+club tips, so old bests are still there), and new `d` (darts), `p` (pool shots), `r`,
+`h` (treadmill, punch bag). One new top-level key in the save, `venues`: `{ str: { who:
+points }, day: { who: [game day, gained that day] }, hi: { dash: [...], courier: [...] },
+drunk }`. A save without it loads (nothing earned yet); nonsense in it is ignored.
+
+**Cost.** Nothing is made per place. A venue's room is furnished by the interiors'
+own steps, only when its building is one of the few open round the player. The new
+furniture is drawn as every other kind is (one instanced mesh per kind, shared by all
+open buildings). What moves is five instanced meshes made once behind the loading
+screen (balls, pins, darts, a glowing box and a plain box) and filled only in the room
+the player is in: the club's 36 tiles, six beams and six spots are 48 instances of the
+glowing box, one draw call; ten pins one, the balls one. The dartboard, the two playable
+cabinet screens, the cinema screen and the lettering over the door are five planes with
+a canvas each, moved to the room the player is in; a canvas is drawn on only when what
+it shows changes (a cabinet's while its game is played, the cinema's twelve times a
+second during a film). Everything is drawn with the interiors' furniture material and
+the plain textured material of the door signs, so no shader program is added. The games
+keep their state in typed arrays and make no objects per frame; the panel's text is
+written five times a second, the falling notes are moved by the browser (one element
+made per note).
+
+COSTTABLE
+
+**For other code.** `game.venues.sites` (the places of these kinds, each with `venue`
+once it has its building: `{ id, x, z, door }`), `.rooms` (building id to the furnished
+room), `.cur` (the game being played), `.strength(who)`, `.drunk` (seconds),
+`.open(kind)`, `.why(site)` (why the door is shut, or ''), `.serialize()` / `.load()`.
+A venue's building has `B.special = { kind, name, venue: true, site }`. If the property
+piece is in the game (`game.property.list()`), a club the player owns within 30 m of
+its door lets him in free.
+
+**Test.** `node web/test/venues.mjs` (`NH_SHOTS=dir` for pictures, `--kinds bar,club`
+for some): walks into one of each kind and plays every game to its end with the real
+keyboard and mouse (the games that go by the clock with the game's time slowed, since
+the test machine draws a few frames a second), and checks the drink, the police after
+it, the fee, the doorman, the hours, the scoring of bowling by the rules, the save.
+`activitymap.mjs --play 1` plays one of each kind by script (`venues.selfTest`).
+
+**Limits.** The dartboard and the bar's furniture do not know where the room's inner
+stair core is beyond keeping clear of it: in a building of several storeys the core
+stands in the room. A venue takes whatever building is nearest that is big enough, so a
+bar can be in what looks like a house, and where the walls are shop windows the room is
+seen from the street. Pool is six colours and a white, without the rules of a real
+frame (no order, no black). Bowling's pins are discs that tip over, not bodies that
+tumble: pins do not bounce off the side boards. The two arcade games are small. The
+films have no sound. The people in the rooms do not play against the player. Strength
+gives more breath in the gym and nothing else. The other people's cabinets and the
+pins of the other lanes do not move.
 
 ## Automatic settings
 
@@ -2339,6 +2456,7 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | `web/src/audio/` | synthesized sound and radio; `gun_audio.js` (gun sounds, a module of its own that only borrows the audio context) |
 | `web/test/smoke.mjs` | the smoke test |
 | `web/test/reload.mjs` | saved progress across several reloads (see "Saved progress and reloads") |
+| `web/test/venues.mjs` | walks into a bar, a club, a gym, a bowling alley, an arcade and a cinema and plays every game in them to the end with the real keyboard and mouse; the drink, the fee, the doorman, the hours, the save; what each room costs (see "The going-out places as rooms") |
 | `web/test/activitymap.mjs` | things to do per square kilometre of the whole map by county, as the big map shows them (`--strict 1`: no empty land square, each county at its target); `--play 1` plays one of each kind of the map's activities through; `--cost 1` the new markers' draw calls and script time (see "Things to do everywhere") |
 | `web/test/device.test.mjs` | 110 renderer strings and the tier rules (run by the smoke test too) |
 | `web/test/audio.mjs`, `web/test/lib/audiotools.mjs` | the sound measurements: WAV writer, levels, spectra, pitch |

@@ -16,7 +16,13 @@ export const BOARD = { order: [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16,
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0), _ax = new THREE.Vector3(), _t = new THREE.Vector3();
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const yawQ = (yaw) => _q.setFromAxisAngle(_up, yaw);
-function look(cam, x, y, z, tx, ty, tz) { cam.up.set(0, 1, 0); cam.position.set(x, y, z); cam.lookAt(_t.set(tx, ty, tz)); }
+// The camera of a game stays inside the room it is played in (venues.js says which before the game's frame).
+const ROOM = { on: false, x0: 0, z0: 0, x1: 0, z1: 0, top: 0 };
+export function cameraRoom(r, top) { ROOM.on = !!r; if (r) { ROOM.x0 = r.x0 + 0.32; ROOM.x1 = r.x1 - 0.32; ROOM.z0 = r.z0 + 0.32; ROOM.z1 = r.z1 - 0.32; ROOM.top = top - 0.2; } }
+function look(cam, x, y, z, tx, ty, tz) {
+    if (ROOM.on) { x = clamp(x, ROOM.x0, ROOM.x1); z = clamp(z, ROOM.z0, ROOM.z1); y = Math.min(y, ROOM.top); }
+    cam.up.set(0, 1, 0); cam.position.set(x, y, z); cam.lookAt(_t.set(tx, ty, tz));
+}
 // a point of a thing's own floor plan (lx to its right, lz to its front) in the world
 const wx = (it, lx, lz) => it.x + lx * Math.cos(it.rot) + lz * Math.sin(it.rot);
 const wz = (it, lx, lz) => it.z - lx * Math.sin(it.rot) + lz * Math.cos(it.rot);
@@ -296,24 +302,35 @@ export class Rhythm {
         this.endT = this.nt[n - 1] + 0.9;
         this.next = 0; this.hits = 0; this.perfect = 0; this.misses = 0; this.score = 0; this.done = 0; this.last = 'Get ready'; this.tk = 0; this.anim = 0;
         this.maxSt = 55 + 4.5 * V.strength(); this.st = this.maxSt;
-        this.was = new Uint8Array(nl);
+        // the keys are taken as they go down, not looked at once a frame: a tap between two
+        // slow frames counts, and is timed from when it was made
+        this.qk = new Int8Array(8); this.qt = new Float64Array(8); this.qn = 0;
+        this.onKey = (e) => {
+            if (e.repeat || this.qn >= 8) return;
+            for (let k = 0; k < c.lanes.length; k++) for (let j = 1; j < c.lanes[k].length; j++) if (c.lanes[k][j] === e.code) { this.qk[this.qn] = k; this.qt[this.qn++] = performance.now(); return; }
+        };
+        window.addEventListener('keydown', this.onKey);
         // the lanes at the foot of the screen
         const el = V.el.lanes;
         if (el) { el.classList.remove('hidden'); el.innerHTML = c.lanes.map((l, i) => `<div class="vlane" data-k="${i}"><b>${l[0]}</b></div>`).join(''); this.cols = Array.from(el.children); }
         if (!this.dance) V.meter(1);
         // where the player is, and what the body does
         this.px = it.x; this.pz = it.z; this.py = it.y; this.yaw = it.rot;
-        const back = V.back;
         if (this.kind === 'weights') { this.lying = true; this.py = it.y + 0.55; this.yaw = it.rot; it.t = 'benchfree'; V.I.propsDirty = true; }       // (the bar is in the player's hands now)
         else if (this.kind === 'treadmill') { this.py = it.y + 0.2; this.yaw = it.rot + Math.PI; }
-        else if (this.kind === 'punchbag') { const dx = it.x - back.x, dz = it.z - back.z, d = Math.hypot(dx, dz) || 1; this.dx = dx / d; this.dz = dz / d; this.px = it.x - this.dx * 0.72; this.pz = it.z - this.dz * 0.72; this.yaw = Math.atan2(this.dx, this.dz); }
+        else if (this.kind === 'punchbag') {
+            // on the side of the bag that looks into the room (the camera behind then has room to stand)
+            const rm = V.box || { x0: V.back.x, x1: V.back.x, z0: V.back.z, z1: V.back.z };
+            const dx = it.x - (rm.x0 + rm.x1) / 2, dz = it.z - (rm.z0 + rm.z1) / 2, d = Math.hypot(dx, dz) || 1;
+            this.dx = dx / d; this.dz = dz / d; this.px = it.x - this.dx * 0.72; this.pz = it.z - this.dz * 0.72; this.yaw = Math.atan2(this.dx, this.dz);
+        }
         pl.place(this.px, this.py, this.pz, this.yaw);
     }
     // the clock the notes are on: the tune's beats for dancing, the game's own time otherwise
     now0() { return this.dance ? this.V.beat() / this.V.bps() : 0; }
     now() { return this.dance ? this.V.beat() / this.V.bps() : this.tk; }
     update(dt, inp) {
-        const V = this.V, g = V.game, c = this.cfg, pl = g.player, I = g.input;
+        const V = this.V, g = V.game, c = this.cfg, pl = g.player;
         this.tk += dt;
         const now = this.now(), n = c.n;
         // notes come on screen a little before they are due
@@ -331,15 +348,10 @@ export class Rhythm {
             }
         }
         // keys
-        for (let k = 0; k < c.lanes.length; k++) {
-            const L = c.lanes[k];
-            let down = false;
-            for (let j = 1; j < L.length; j++) if (I.down(L[j])) down = true;
-            let pressed = down && !this.was[k];
-            this.was[k] = down ? 1 : 0;
-            if (L[1] === 'Space' && inp.click) pressed = true;
-            if (pressed) this.press(k, now);
-        }
+        const ts = (g.timeScale || 1) / 1000, tn = performance.now();
+        for (let q = 0; q < this.qn; q++) this.press(this.qk[q], now - Math.min(0.12, (tn - this.qt[q]) * ts));
+        this.qn = 0;
+        if (c.lanes[0][1] === 'Space' && inp.click) this.press(0, now);
         // notes that went by
         for (let i = this.done; i < this.next; i++) {
             if (this.ns[i] === 1 && now - this.nt[i] > WIN_LATE) this.judge(i, 0);
@@ -426,6 +438,7 @@ export class Rhythm {
         this.V.hud(c.title, this.dance ? `Tips <b>$${this.score}</b> &middot; ${this.hits} in time, ${this.misses} missed &middot; ${this.last}` : `<b>${this.hits}</b> of ${c.n} ${c.what} &middot; ${this.misses} missed &middot; breath ${Math.max(0, Math.round(this.st / this.maxSt * 100))} % &middot; ${this.last}`, c.keys);
     }
     exit() {
+        window.removeEventListener('keydown', this.onKey);
         if (this.it.t === 'benchfree') { this.it.t = 'weightbench'; this.V.I.propsDirty = true; }
         const el = this.V.el.lanes;
         if (el) { el.innerHTML = ''; el.classList.add('hidden'); }

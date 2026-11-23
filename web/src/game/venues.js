@@ -27,7 +27,7 @@ import { AMB } from '../world/interiors/material.js';
 import { classify, partStoreys, styleName } from '../world/interiors/layout.js';
 import { STATIONS } from '../audio/radio.js';
 import { btn } from './panel.js';
-import { Darts, Pool, Rhythm, Bowling, RHYTHMS, BOARD } from './venue_games.js';
+import { Darts, Pool, Rhythm, Bowling, RHYTHMS, BOARD, cameraRoom } from './venue_games.js';
 import { ArcadePlay, ARCADE, drawAttract } from './venue_arcade.js';
 import { FILMS, drawIdleScreen } from './venue_films.js';
 
@@ -105,8 +105,9 @@ export class Venues {
         this.film = null;                  // the film being shown
         this.data = { str: {}, day: {}, hi: {} };
         this.timer = 0; this.fastT = 0; this.t = 0; this.hudT = 0; this.hudKey = '';
+        this.todo = [];                    // canvases still to be drawn for the room that was come to, one a frame
         this.music = { level: 0, muffle: 1 };
-        this.cost = { ms: 0, max: 0 };
+        this.cost = { ms: 0, max: 0, assign: 0, tick: 0 };      // the update's time (ms): smoothed, the longest; the longest giving of a building, and four-a-second pass
         this.buildKit();
         this.buildHud();
         this.handlers();
@@ -114,6 +115,8 @@ export class Venues {
         this.I.onClear.push((o, s) => this.cleared(o, s));
         // what Esc does while a game is on, and the game's own frame (game.js updateModal)
         this.shell = { update: (dt) => this.step(dt), close: () => this.quit('You stopped') };
+        // (a click is taken when it is made: a quick one between two slow frames still throws the dart)
+        if (g.canvas) g.canvas.addEventListener('mousedown', (e) => { if (this.cur && e.button === 0) this.clicked = true; });
         this.lib = { Bowling, FILMS, ARCADE };      // (for the test: the scoring rules, the films)
     }
 
@@ -206,7 +209,7 @@ export class Venues {
     wanted() { const p = this.game.police; return !!(p && p.wanted > 0); }
     why(s) {
         if (!this.open(s.kind)) return `${s.name} is closed (open ${hh(HOURS[s.kind][0])} to ${hh(HOURS[s.kind][1])})`;
-        if (this.wanted()) return s.kind === 'club' || s.kind === 'bar' ? 'The doorman shakes his head: not with the police looking for you' : 'Not with the police looking for you';
+        if (s.kind === 'club' && this.wanted()) return 'The doorman shakes his head: not with the police looking for you';
         if (this.feeDue(s)) return `E: pay $${CLUB_FEE} at the door of ${s.name}`;
         return '';
     }
@@ -237,7 +240,7 @@ export class Venues {
         if (w) return w;
         return `${s.name}: ${WHAT[s.kind]}. Walk in.`;
     }
-    doorKey(s) { if (this.feeDue(s) && this.open(s.kind) && !this.wanted()) this.payFee(s); }
+    doorKey(s) { if (this.feeDue(s) && this.open(s.kind) && !this.wanted()) this.payFee(s); }       // (E at a club's door at night)
 
     // ------------------------------------------------------------------ the rooms
     furnished(o, st, F) {
@@ -274,24 +277,30 @@ export class Venues {
         this.rooms.delete(o.id);
         if (this.room === R) this.attach(null);
     }
-    // The planes with a canvas go to the room the player is in (or the nearest one).
+    // The planes with a canvas go to the room the player is in (or the nearest one). They
+    // are put in place at once; what each shows is drawn one canvas a frame after that
+    // (lettering is the slow part of a canvas: never two of them in one frame).
     attach(R) {
         this.room = R;
-        const S = this.scr;
+        const S = this.scr, todo = this.todo;
+        todo.length = 0;
         for (const k in S) S[k].hide();
         for (const k in this.kit) this.kit[k].show(0);
         if (!R) return;
         const o = R.o, d = o.B.doors[0], y0 = o.B.storeys[0].floor;
         // the lettering over the door
         if (d) {
-            const x = S.sign.ctx, name = R.site.name.toUpperCase();
-            x.fillStyle = '#051A53'; x.fillRect(0, 0, 512, 64);
-            x.fillStyle = TILE_HEX[VENUE_KINDS.indexOf(R.kind)]; x.fillRect(0, 58, 512, 6);
-            x.font = `900 ${name.length > 18 ? 34 : 42}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#FFC837';
-            x.fillText(name, 256, 30);
-            S.sign.changed();
-            const w = Math.min(7, 0.36 * name.length + 1.2);
+            const name = R.site.name.toUpperCase(), w = Math.min(7, 0.36 * name.length + 1.2);
             S.sign.place(d.x + d.nx * 0.24, y0 + 3.0, d.z + d.nz * 0.24, Math.atan2(d.nx, d.nz), w, w / 8);
+            S.sign.mesh.visible = false;
+            todo.push(() => {
+                const x = S.sign.ctx;
+                x.fillStyle = '#051A53'; x.fillRect(0, 0, 512, 64);
+                x.fillStyle = TILE_HEX[VENUE_KINDS.indexOf(R.kind)]; x.fillRect(0, 58, 512, 6);
+                x.font = `900 ${name.length > 18 ? 34 : 42}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#FFC837';
+                x.fillText(name, 256, 30);
+                S.sign.changed(); S.sign.mesh.visible = true;
+            });
         }
         const front = (it, up, out) => [it.x + Math.sin(it.rot) * out, it.y + up, it.z + Math.cos(it.rot) * out];
         if (R.board) { const [x, y, z] = front(R.board, 1.73, 0.032); S.board.place(x, y, z, R.board.rot, 0.8, 0.8); }
@@ -299,12 +308,14 @@ export class Venues {
             if (!it) return;
             const sc = n === 0 ? S.cabA : S.cabB, [x, y, z] = front(it, 1.35, 0.12);
             sc.place(x, y, z, it.rot, 0.56, 0.44);
-            drawAttract(sc.ctx, n, this.hi(n)); sc.changed();
+            sc.mesh.visible = false;
+            todo.push(() => { drawAttract(sc.ctx, n, this.hi(n)); sc.changed(); sc.mesh.visible = true; });
         });
         if (R.screen) {
             const it = R.screen, k = it.sc || 1, [x, y, z] = front(it, 2.25 * k, 0.04 * k);
             S.film.place(x, y, z, it.rot, 5.8 * k, 2.9 * k);
-            drawIdleScreen(S.film.ctx, R.site.name, FILMS.map((f) => f.title)); S.film.changed();
+            S.film.mesh.visible = false;
+            todo.push(() => { if (!this.film) { drawIdleScreen(S.film.ctx, R.site.name, FILMS.map((f) => f.title)); S.film.changed(); } S.film.mesh.visible = true; });
         }
     }
 
@@ -315,7 +326,7 @@ export class Venues {
         const best = (s, f, unit) => { const r = this.map.prog.acts[s.id]; return r && r[f] !== undefined ? ` (best ${r[f]}${unit})` : ''; };
         const lock0 = H.lock;
         H.lock = {
-            label: (d, o) => { const s = this.venueOf(o); return s ? this.why(s) || null : lock0.label(d, o); },
+            label: (d, o) => { const s = this.venueOf(o); return s ? this.why(s) || 'The door is locked' : lock0.label(d, o); },
             use: (d, o) => { const s = this.venueOf(o); if (s) this.doorKey(s); else lock0.use(d, o); },
         };
         H.vdrink = { label: () => 'E: order at the bar', use: (it, o) => this.bar(R(o)) };
@@ -411,8 +422,8 @@ export class Venues {
         const F = this.film, g = this.game;
         if (!g.player.sitting) { this.endFilm(false); return; }
         F.t += dt;
-        // two game hours over the length of the film
-        g.hour = (g.hour + dt * 2 / F.f.secs) % 24;
+        // two game hours over the length of the film (the clock's own going is part of them)
+        g.hour = (g.hour + dt * Math.max(0, 2 / F.f.secs - 24 / (g.settings.dayMinutes * 60))) % 24;
         F.drawT -= dt;
         if (F.drawT <= 0) { F.drawT = 1 / 12; F.f.draw(this.scr.film.ctx, F.t, 384, 192); this.scr.film.changed(); }
         AMB.value *= 0.1;                        // dark in the hall, whatever the hour outside
@@ -464,7 +475,11 @@ export class Venues {
         g.player.setGhost(false);
         g.ui.showHud(false);
         this.back = { x: g.player.pos.x, y: g.player.pos.y, z: g.player.pos.z, yaw: g.player.yaw, rigYaw: g.rig.yaw, rigPitch: g.rig.pitch, fov: g.camera.fov };
-        this.clickWas = true; this.hudKey = ''; this.hudT = 0;
+        this.clickWas = true; this.clicked = false; this.hudKey = ''; this.hudT = 0;
+        // the room of the building's floor the game is in: its camera stays inside it
+        const it = G.it, plan = G.R.F.plan;
+        this.box = plan.rooms.find((r) => it.x >= r.x0 && it.x <= r.x1 && it.z >= r.z0 && it.z <= r.z1) || null;
+        this.boxTop = plan.ceil;
         if (this.el.hud) { this.el.hud.classList.remove('hidden'); this.el.hud.dataset.game = G.name; this.el.lanes.innerHTML = ''; this.el.lanes.classList.add('hidden'); this.meter(null); this.el.flash.textContent = ''; }
         G.enter();
         return true;
@@ -478,13 +493,14 @@ export class Venues {
         const click = s.click > 0.5, hold = click || I.down('Space');
         const inp = this.inp || (this.inp = {});
         inp.e = I.consume('start'); inp.space = I.consume('space'); inp.x = I.consume('cancel');
-        inp.click = click && !this.clickWas; inp.hold = hold; inp.release = !hold && this.holdWas;
+        inp.click = (click && !this.clickWas) || this.clicked === true; inp.hold = hold; this.clicked = false; inp.release = !hold && this.holdWas;
         inp.mx = s.pickX || 0; inp.my = s.pickY || 0; inp.moveX = s.moveX || 0; inp.moveY = s.moveY || 0;
         this.clickWas = click; this.holdWas = hold;
         if (inp.x) { this.quit('You stopped'); return; }
         G.update(dt, inp);
         if (this.cur !== G) return;
         g.player.vel.set(0, 0, 0);
+        cameraRoom(this.box, this.boxTop);
         G.camera(g.camera, dt);
         if (this.drunk > 0) this.afterCamera(g.camera, dt);
         this.hudT -= dt;
@@ -536,7 +552,7 @@ export class Venues {
         this.t += dt;
         const P = g.player.pos, foot = g.mode === 'foot';
         this.timer -= dt;
-        if (this.timer <= 0) { this.timer = 1; this.assign(g.playerPos()); }
+        if (this.timer <= 0) { this.timer = 1; this.assign(g.playerPos()); const ta = performance.now() - t0; if (ta > this.cost.assign) this.cost.assign = ta; }
         this.fastT -= dt;
         if (this.fastT <= 0) {
             this.fastT = 0.25;
@@ -556,6 +572,7 @@ export class Venues {
                 if (bd < 0) { lvl = 1; muf = 0; } else if (bd < 45) { lvl = 0.5 * (1 - bd / 45); muf = 1; }
             }
             this.music.level = lvl; this.music.muffle = muf; this.music.station = CLUB_STATION;
+            const tt = performance.now() - t0; if (tt > this.cost.tick) this.cost.tick = tt;
         }
         // a drink wears off; driving while it lasts is noticed
         if (this.drunk > 0) {
@@ -568,6 +585,7 @@ export class Venues {
         }
         // (lying on the bench: the interiors stand a player up while a window is open, so it is said again every frame)
         if (this.cur && this.cur.lying) g.player.lying = true;
+        if (this.todo.length) this.todo.shift()();
         const R = this.room;
         if (R && R.kind === 'club' && R.floor) this.lights(R, dt);
         if (this.film && g.state === 'playing') this.filmStep(dt);
