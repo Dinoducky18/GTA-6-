@@ -2765,9 +2765,9 @@ home: they may sleep there, use its garage (one garage per home, shared), the lo
 
 | | |
 | --- | --- |
-| Sleep | E at the board, then "Sleep": six hours pass, health is full, the game saves. The beds in the building the home belongs to are the player's too (E at a bed, as in the first home: until morning), and its doors are never locked |
+| Sleep | E at the board, then "Sleep": six hours pass, health is full, the game saves. Not with the police after you, and not during a mission, a race, a job or trouble. The beds in the building the home belongs to are the player's too (E at a bed, as in the first home: until morning), and its doors are never locked |
 | Waking | After hospital or an arrest the player wakes at the nearest owned home when it is nearer than the hospital or the police station (`game.property.wakeSpot`, one line in `weapons.js` and one in `crime/response.js`) |
-| Garage | Two to six cars by the size of the home. Drive up to the board and press E: "Put it in the garage" stores the car you are in (a stolen one too) with its paint, finish, rims, tune, body-shop look and damage; "Bring it out" puts a kept car at the kerb. In a car, a kept car is swapped with it. The player's own car (the one a game loads into) is never simply put away, only swapped: the car taken out is then the player's own car. A car taken out and left more than 320 m behind goes back to its garage by itself, and a save counts it as back |
+| Garage | Two to six cars by the size of the home. Drive up to the board and press E: "Put it in the garage" stores the car you are in (a stolen one too) with its paint, finish, rims, tune, body-shop look and damage; "Bring it out" puts a kept car at the kerb. In a car, a kept car is swapped with it. The player's own car (the one a game loads into) is never simply put away, only swapped, and only with a kept car that was itself bought (a car taken from the street can be kept and driven, but it never becomes the player's own car, so a dealer never buys it back). The car another of the four characters left parked is theirs: the garage does not take it. A car brought out stands at the first free length of kerb by the board. A car taken out and left more than 320 m behind goes back to its garage by itself, and a save counts it as back |
 | Locker | Ammunition at the gun shops' prices: fill everything, or one calibre |
 | Wardrobe | `game.style.openWardrobe()` when the clothing piece is in the game, otherwise the wardrobe the game already has |
 | Map | A house icon in "Owned property" with the owner's name |
@@ -2878,7 +2878,10 @@ price, owned, income, cash }]` (income a game day, cash waiting in the safe; als
 `boosted`, `slots`, `cars`, `value`); `buy(id)` and `collect(id)` return `true` or the
 reason as a string (they work from anywhere: the phone uses them); also `upgrade(id)`,
 `startJob(id)`, `sleep(id)`, `sites`, `own`, `clock`, `wakeSpot(P, spot)`,
-`homeBuilding(id)`. When `game.phone` exists (looked for once a second, so the order the
+`homeBuilding(id)`. For the missions there is `game.properties.owns(id)` and
+`game.properties.give(id)` (a place by its id or its kind, such as 'nightclub', 'hangar',
+'home': `give` hands the first of that kind nobody owns to the character being played,
+free). When `game.phone` exists (looked for once a second, so the order the
 pieces are installed in does not matter) a "Property" app is added (`addApp`): what is
 owned, with a Collect button for each safe; trouble and a full safe are sent with
 `notify`. Without a phone a full safe is a notification on the HUD.

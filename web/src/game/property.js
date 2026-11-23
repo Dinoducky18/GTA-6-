@@ -34,7 +34,8 @@ import { planProperty, BIZ } from './propsites.js';
 import { btn } from './panel.js';
 import { SPECS, modelName } from '../vehicles/carmodels.js';
 import { GUNS, CALIBRES } from '../data/guns.js';
-import { COUNTIES } from '../world/plan.js';
+import { COUNTIES, WORLD } from '../world/plan.js';
+import { DEFAULT_TUNE } from '../vehicles/car.js';
 import { ICONS as MAP_ICONS } from '../ui/maps.js';
 
 const money = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
@@ -50,6 +51,7 @@ export const TIERS = [
 ];
 export const JOB_BOOST = 0.5, JOB_HOURS = 24;
 const SLEEP_HOURS = 6, SLEEP_EVERY = 18;
+const KERB = [0, 6.5, -6.5, 13, -13, 19.5];           // where a car from the garage may stand, along the kerb from the board
 const SIGN_R = 170, NSIGN = 3, REACH = 3.4, REACH_CAR = 9;
 const TROUBLE_FIRST = [30, 60], TROUBLE_NEXT = [40, 80];        // game hours of the property clock between two calls
 
@@ -567,6 +569,7 @@ export class Property {
         if (!s || !o || s.type !== 'home') return 'There is no bed of yours there';
         if (g.police && g.police.wanted > 0) { g.ui.message('No sleeping with the police after you', 2.5); return 'No sleeping with the police after you'; }
         if (this.sleeping) return 'Already asleep';
+        if ((g.missions && g.missions.current) || (g.activities && g.activities.current)) { g.ui.message('Finish what you are doing first', 2.5); return 'Finish what you are doing first'; }
         const Lo = g.loadouts[g.who];
         if (g.weapons) g.weapons.hide();
         g.ui.fade(true);
@@ -599,7 +602,10 @@ export class Property {
         }
         if (!home) return best;
         const ox = home.out[0], oz = home.out[1];
-        return { x: home.x - ox * 3.2, z: home.z - oz * 3.2, yaw: Math.atan2(oz, -ox), name: `Home: ${home.name}` };
+        // (the callers step 3.2 m in from a kerb spot: this one is made so that the step
+        // ends on the pavement two metres beside the board)
+        const sx = home.x - oz * 2, sz = home.z + ox * 2;
+        return { x: sx - ox * 3.2, z: sz - oz * 3.2, yaw: Math.atan2(oz, -ox), name: `At home, ${home.name}`, home: true };
     }
     // Is this building one of the homes that have been bought (its beds are the player's)?
     homeBuilding(id) { const s = this.homesByBuilding.get(id); return !!(s && this.own[s.id]); }
@@ -609,7 +615,7 @@ export class Property {
         const g = this.game;
         const cfg = v === g.ownCar && g.carConfig ? g.carConfig : null;
         const u = v.material && v.material.userData ? v.material.userData : {};
-        const r = cfg ? { ...cfg, tune: { ...(cfg.tune || {}) } } : {
+        const r = cfg ? { ...cfg, tune: { ...(cfg.tune || {}) }, bought: true } : {
             kind: v.kind, paint: u.uPaint ? u.uPaint.value.getHex() : 0x9aa3ad, finish: u.finish || 'metallic', rim: v.rim || 'five', rimColor: v.rimColor ?? 0xc8ccd0,
             tint: u.uTint ? u.uTint.value : 0.3, tune: { ...(v.tune || {}) },
         };
@@ -617,12 +623,21 @@ export class Property {
         r.dmg = Math.round((v.damage || 0) * 100) / 100;
         return r;
     }
+    // The car another of the four left parked (the roster puts it back for them: it is not this one's to keep).
+    othersCar(v) {
+        const g = this.game;
+        if (v.friend !== undefined && v.friend !== null) return true;
+        const cs = g.roster && g.roster.chars;
+        if (cs) for (const c of cs) if (c && c.i !== g.who && c.carObj === v) return true;
+        return false;
+    }
     cannotStore(s, o, v) {
         const g = this.game;
         if (!v || v.type !== 'car') return 'The garage takes cars only';
         if (v.rental) return 'This one is on loan: it goes back to its place';
         if (v.mission || v.policeCar) return 'Not this one';
         if (g.missions && g.missions.current) return 'Not during a mission';
+        if (this.othersCar(v)) return 'That is somebody else\'s own car: it stays theirs';
         if (v === g.ownCar) return o.cars.length ? 'Your own car stays with you: swap it for one below' : 'Your own car stays with you (it can be swapped for a car kept here)';
         if (o.cars.length >= s.slots) return 'The garage is full';
         if (v.speed > 3) return 'Stop first';
@@ -646,9 +661,18 @@ export class Property {
     }
     spawnFrom(rec, s, owned = true) {
         const g = this.game;
-        if (g.parked) g.parked.clearAround(s.kx, s.kz, 4);
-        const { dmg, ...cfg } = rec;
-        const car = g.spawnCar(cfg.kind, s.kx, s.kz, s.kyaw, { ...cfg, owned, physical: g.quality.name !== 'low', wear: g.quality.name !== 'low' });
+        // a free length of kerb: along it, clear of the cars that stand there
+        const ux = Math.sin(s.kyaw), uz = Math.cos(s.kyaw);
+        let kx = s.kx, kz = s.kz;
+        for (let k = 0; k < KERB.length; k++) {
+            const x = s.kx + ux * KERB[k], z = s.kz + uz * KERB[k];
+            let free = true;
+            for (const v of g.vehicles) { const p = v.group.position; if ((p.x - x) ** 2 + (p.z - z) ** 2 < 5.5 * 5.5) { free = false; break; } }
+            if (free) { kx = x; kz = z; break; }
+        }
+        if (g.parked) g.parked.clearAround(kx, kz, 4);
+        const { dmg, bought, ...cfg } = rec;
+        const car = g.spawnCar(cfg.kind, kx, kz, s.kyaw, { ...cfg, owned, physical: g.quality.name !== 'low', wear: g.quality.name !== 'low' });
         if (dmg > 0.05) { if (car.applySavedDamage) car.applySavedDamage(dmg); else car.damage = dmg; }
         return car;
     }
@@ -660,7 +684,10 @@ export class Property {
             // in a car: the two change places
             if (cur.type !== 'car' || cur.rental || cur.mission || cur.policeCar) return 'Get out first';
             if (cur.speed > 3) return 'Stop first';
+            if (this.othersCar(cur)) return 'Get out first';
             const mine = cur === g.ownCar, old = this.carRecord(cur);
+            // (only a car that was bought can take the place of the player's own car)
+            if (mine && !rec.bought) return 'Your own car can only change places with a car you bought. Get out to bring this one out.';
             o.cars.splice(i, 1, old);
             const k = this.spares.indexOf(cur); if (k >= 0) this.spares.splice(k, 1);
             cur.driver = null;
@@ -669,7 +696,7 @@ export class Property {
             const car = this.spawnFrom(rec, s);
             if (mine) {
                 // the car taken out is the player's own car from now on
-                const { dmg, ...cfg } = rec;
+                const { dmg, bought, ...cfg } = rec;
                 g.ownCar = car; g.carConfig = cfg;
                 if (g.roster && g.roster.stash) g.roster.stash();
             } else { car.propHome = s.id; this.spares.push(car); }
@@ -764,8 +791,13 @@ export class Property {
             return a ? [leg(a, J.a, { r: 30, stop: false, speed: 7 }), leg(base, `Back to ${s.name}`, { r: 40, stop: false, speed: 7 })] : null;
         }
         if (J.mode === 'flight') {
-            const a = Math.random() * Math.PI * 2, r = 1800 + Math.random() * 1500;
-            const drop = { x: s.bx + Math.cos(a) * r, z: s.bz + Math.sin(a) * r };
+            let drop = null;
+            for (let k = 0; k < 60 && !drop; k++) {
+                const a = Math.random() * Math.PI * 2, r = 1800 + Math.random() * 1500;
+                const x = s.bx + Math.cos(a) * r, z = s.bz + Math.sin(a) * r;
+                if (x > WORLD.x0 + 500 && x < WORLD.x1 - 500 && z > WORLD.z0 + 500 && z < WORLD.z1 - 500) drop = { x, z };
+            }
+            if (!drop) return null;
             return [leg(drop, J.a, { r: 170, stop: false, speed: 28, base: 70 }), leg({ x: s.bx, z: s.bz }, `Land at ${s.name}`, { r: 260, stop: true, speed: 20, base: 120 })];
         }
         return null;
@@ -793,7 +825,7 @@ export class Property {
         if (j.i < 0) {
             // not begun: in the right kind of vehicle first
             if (okVeh) this.nextLeg(j);
-            else this.jobHud(j, dt, `Get in ${NEED[j.need]}${j.need === 'boat' ? ' (they are moored nearby)' : j.need === 'plane' ? ' (they stand on the apron)' : ''}`, '');
+            else if ((j.hudT -= dt) <= 0) this.jobHud(j, `Get in ${NEED[j.need]}${j.need === 'boat' ? ' (they are moored nearby)' : j.need === 'plane' ? ' (they stand on the apron)' : ''}`, '');
             return;
         }
         const L = j.target, P = g.playerPos();
@@ -813,15 +845,14 @@ export class Property {
             this.nextLeg(j);
             return;
         }
+        if ((j.hudT -= dt) > 0) return;
         const what = L.wreckAt ? (d < 25 ? 'get in the wreck' : L.label) : L.inWreck && v !== j.wreck ? 'get back in the wreck' : !okVeh ? `get back in ${NEED[j.need]}` : L.label;
-        this.jobHud(j, dt, what, `${d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`} &middot; ${Math.max(0, Math.ceil(left))} s`);
+        this.jobHud(j, what, `${d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`} &middot; ${Math.max(0, Math.ceil(left))} s`);
     }
     // (the panel's text is made five times a second, not every frame)
-    jobHud(j, dt, what, line) {
-        j.hudT -= dt;
-        if (j.hudT > 0) return;
+    jobHud(j, what, line) {
         j.hudT = 0.2;
-        this.game.ui.mission(`${esc(j.site.job.title.toUpperCase())} &middot; ${esc(j.site.name)}<br><span style="font-size:22px">${esc(what)}</span>${line ? `<br><span style="font-size:20px">${line}</span>` : ''}<br><span style="font-size:14px">E gives the job up</span>`);
+        this.game.ui.mission(`${esc(j.site.job.title.toUpperCase())} &middot; ${esc(j.site.name)}<br><span style="font-size:22px">${esc(what)}</span><br><span style="font-size:14px">${line ? `${line} &middot; ` : ''}E gives the job up</span>`);
     }
     jobDone(j) {
         const g = this.game, s = j.site, o = this.own[s.id];
@@ -926,7 +957,7 @@ export class Property {
         if (g.autosaveSoon) g.autosaveSoon('property');
     }
     endTrouble(c) {
-        for (const p of c.peds) p.mission = false;
+        for (const p of c.peds) { p.mission = false; if (p.idle > 60) p.idle = 0; }
         c.peds.length = 0;
         if (this.trouble === c) this.trouble = null;
     }
@@ -942,7 +973,7 @@ export class Property {
             const d = e.target.closest('[data-do]');
             if (!d) return;
             if (d.dataset.do === 'collect') { const r = this.collect(d.dataset.v); if (r !== true) ui.pauseNote(r, true); this.renderPage(); }
-            else if (d.dataset.do === 'way') { const s = this.byId.get(d.dataset.v); if (s && g.nav) { g.nav.setWaypoint(s.x, s.z, s.name, { quiet: true }); this.renderPage(`Waypoint set: ${s.name}`); } }
+            else if (d.dataset.do === 'way') { const s = this.byId.get(d.dataset.v); if (s && g.nav) { g.nav.setWaypoint(s.x, s.z, s.name, { quiet: true }); d.textContent = 'On the map'; if (ui.pauseNote) ui.pauseNote(`Waypoint set: ${s.name}`); } }
         });
         ui.on('property', () => { ui.push('property'); this.renderPage(); });
     }
@@ -1016,7 +1047,10 @@ export function payback(s) {
 function cleanCar(c) {
     if (!c || typeof c !== 'object' || typeof c.kind !== 'string' || !SPECS[c.kind]) return null;
     const n = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
-    const r = { kind: c.kind, paint: n(c.paint, 0x9aa3ad) >>> 0 & 0xffffff, finish: typeof c.finish === 'string' ? c.finish : 'metallic', rim: typeof c.rim === 'string' ? c.rim : 'five', rimColor: n(c.rimColor, 0xc8ccd0), tint: Math.max(0, Math.min(1, n(c.tint, 0.3))), tune: c.tune && typeof c.tune === 'object' ? { ...c.tune } : {}, dmg: Math.max(0, Math.min(3, n(c.dmg, 0))) };
+    const r = { kind: c.kind, paint: n(c.paint, 0x9aa3ad) >>> 0 & 0xffffff, finish: typeof c.finish === 'string' ? c.finish : 'metallic', rim: typeof c.rim === 'string' ? c.rim : 'five', rimColor: n(c.rimColor, 0xc8ccd0), tint: Math.max(0, Math.min(1, n(c.tint, 0.3))), tune: {}, dmg: Math.max(0, Math.min(3, n(c.dmg, 0))) };
+    // (the seven parts of the tuning garage, each at one of its levels)
+    if (c.tune && typeof c.tune === 'object') for (const k in DEFAULT_TUNE) r.tune[k] = Math.max(0, Math.min(k === 'super' || k === 'brakes' || k === 'tyres' ? 2 : 3, Math.round(n(c.tune[k], 0))));
+    if (c.bought === true) r.bought = true;
     if (c.look && typeof c.look === 'object') r.look = c.look;
     return r;
 }

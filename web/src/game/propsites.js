@@ -26,6 +26,9 @@ import { classify, partStoreys } from '../world/interiors/layout.js';
 
 const R = ROAD;
 const CHUNK = 200;
+// street furniture a board must not stand in (lots.js PROP: bench, bus shelter, billboard, phone box);
+// the bins and cones are not counted: they are small, and not the same in every build of a chunk
+const BIG = { 1: true, 4: true, 12: true, 13: true };
 
 // Homes by kind of district: [label, cars in the garage, price, the class of building
 // wanted, how the building is chosen among those found ('tall', 'big', 'small' or any)].
@@ -113,7 +116,7 @@ export function planProperty(plan, C, opts = {}) {
             b = [];
             try {
                 const ch = C.newChunk(ci, cj);
-                if (ch) { for (let k = 0; k < 400; k++) if (C.stepChunk(ch)) break; b = (ch.boxes || []).filter((q) => q && q.id !== undefined && Math.min(q.w, q.d) >= 6); }
+                if (ch) { for (let k = 0; k < 400; k++) if (C.stepChunk(ch)) break; b = (ch.boxes || []).filter((q) => q && q.id !== undefined && Math.min(q.w, q.d) >= 6); b.furniture = (ch.props || []).filter((q) => BIG[q.type]); }
             } catch (e) { b = []; }
             chunks.set(key, b);
         }
@@ -138,7 +141,18 @@ export function planProperty(plan, C, opts = {}) {
     };
     // the same spot, d metres along its road
     const along = (s, d) => { const ux = -s.out[1], uz = s.out[0]; return d ? { ...s, x: s.x + ux * d, z: s.z + uz * d, kx: s.kx + ux * d, kz: s.kz + uz * d } : s; };
+    // street furniture in the way of a board (a bus shelter, a bench, a phone box ...)
+    const blocked = (x, z) => {
+        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+            const f = boxesAt(x + i * 8, z + j * 8).furniture;
+            if (f) for (const q of f) if ((q.x - x) ** 2 + (q.z - z) ** 2 < 3.2 * 3.2) return true;
+        }
+        for (const q of C.props || []) if (BIG[q.type] && (q.x - x) ** 2 + (q.z - z) ** 2 < 3.2 * 3.2) return true;
+        return false;
+    };
     const add = (o, s) => {
+        // (the board steps along the pavement, clear of what stands there)
+        if (blocked(s.x, s.z)) for (const d of [3.5, -3.5, 7, -7, 10.5, -10.5]) { const t = along(s, d); if (!blocked(t.x, t.z) && isLand(t.x, t.z)) { s = t; break; } }
         const d = plan.district(s.x, s.z), ds = DISTRICTS[d] || DISTRICTS[plan.districtNear ? plan.districtNear(s.x, s.z) : 0] || { name: '', county: 0 };
         const site = { building: -1, bx: s.x, bz: s.z, ...o, x: r1(s.x), z: r1(s.z), yaw: s.yaw, kx: r1(s.kx), kz: r1(s.kz), kyaw: s.kyaw, out: s.out, county: o.county !== undefined ? o.county : ds.county, district: o.district || ds.name };
         out.push(site);
@@ -230,7 +244,7 @@ export function planProperty(plan, C, opts = {}) {
         const A = nodes[e.a], B = nodes[e.b], dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len;
         const s0 = signAt(pick.x, pick.z, 60);
         if (!s0) return null;
-        for (const along of [7, -7, 11, -11]) {
+        for (const along of [9, -9, 13, -13]) {
             const s = { ...s0, x: s0.x + dx * along, z: s0.z + dz * along, kx: s0.kx + dx * along, kz: s0.kz + dz * along };
             if (isLand(s.x, s.z) && free(s.x, s.z, 60, 4.5)) return biz(kind, s, { name: pick.name, act: pick.id, bx: pick.x, bz: pick.z });
         }

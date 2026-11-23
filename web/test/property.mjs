@@ -198,6 +198,34 @@ try {
         return { own, back, n: o.cars.length };
     }, home);
     check(typeof st.own === 'string' && st.back === true && st.n === 1, `own car: "${st.own}"; the spare went back: ${st.back}`);
+    // no money out of the garage: a car from the street never becomes the player's own
+    // car (a dealer would buy it back), another character's car is not taken in, and a
+    // garbled tune in a save is cleaned before a car is made from it
+    st = await ev((id) => {
+        const g = window.__NH, P = g.property, s = P.byId.get(id), o = P.own[id], out = {};
+        g.enterVehicle(g.ownCar, true); g.ownCar.vel.set(0, 0, 0);
+        const before = g.carConfig;
+        out.swap = P.takeCar(s, o, 0); out.same = g.carConfig === before && g.vehicle === g.ownCar && o.cars.length === 1;
+        out.bought = P.carRecord(g.ownCar).bought === true;
+        g.ownCar.friend = 2; g.ownCar.owned = true;
+        const mine = g.ownCar; g.ownCar = null;
+        out.theirs = P.cannotStore(s, o, mine);
+        g.ownCar = mine; mine.friend = undefined;
+        g.exitVehicle();
+        const keep = P.serialize();
+        P.load({ own: { [id]: { w: 0, cars: [{ kind: 'hatch', tune: { engine: 'x', armour: -100, turbo: 1e9, junk: 5 }, bought: 'yes' }] } } });
+        out.tune = P.own[id].cars[0].tune; out.flag = P.own[id].cars[0].bought;
+        P.load(JSON.parse(JSON.stringify(keep)));
+        let bad = 0;
+        for (const b of ['b:hangar', 'b:airstrip']) { const q = P.byId.get(b); for (let k = 0; q && k < 300; k++) { const L = P.legsFor(q, q.job); if (!L || !(L[0].x > -6800 && L[0].x < 6800 && L[0].z > -10480 && L[0].z < 1600)) bad++; } }
+        out.bad = bad;
+        return out;
+    }, home);
+    check(typeof st.swap === 'string' && st.same, `a car from the street took the place of the player's own car: ${JSON.stringify(st.swap)}`);
+    check(st.bought, 'the record of the player\'s own car is not marked as bought');
+    check(typeof st.theirs === 'string' && /somebody else/.test(st.theirs), `another character's car may be stored: "${st.theirs}"`);
+    check(st.tune && st.tune.engine === 0 && st.tune.armour === 0 && st.tune.turbo === 3 && st.tune.junk === undefined && st.flag === undefined, `a garbled stored car was not cleaned: ${JSON.stringify(st.tune)} ${st.flag}`);
+    check(st.bad === 0, `${st.bad} of 600 flight jobs have their drop outside the map`);
 
     // ---- a business
     const biz = info.cheapBiz.id;
