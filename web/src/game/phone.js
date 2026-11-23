@@ -226,8 +226,10 @@ export class Phone {
     makeMesh() {
         const body = [0, 0.7, 0.1, 0], glow = [0, 0.4, 0, 1];
         const geo = merge([
-            box(0.012, 0.15, 0.074, 0x16171c, 0, 0.035, 0.012, body),
-            box(0.003, 0.132, 0.064, 0x7fd8ff, 0.0068, 0.036, 0.012, glow),
+            // (in the hand's frame: across the palm, up out of the fist, the screen towards the face.
+            // Sized and set out from the grip so that it shows beside the lite build's block hands)
+            box(0.078, 0.16, 0.014, 0x16171c, 0, 0.06, 0.05, body),
+            box(0.068, 0.142, 0.003, 0x7fd8ff, 0, 0.061, 0.0585, glow),
         ]);
         this.mesh = new THREE.Mesh(geo, gunMaterial());
         this.mesh.name = 'phone:handset';

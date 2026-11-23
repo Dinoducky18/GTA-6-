@@ -35,11 +35,22 @@ const check = (ok, what) => { if (!ok) { problems.push(what); console.log(`  FAI
 const log = (s) => console.log(`[phone] ${s}`);
 
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, acceptDownloads: true });
+const page = await browser.newPage({ viewport: { width: 960, height: 540 }, acceptDownloads: true });
 page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
 page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|pointer lock|PointerLock/i.test(m.text())) console.log(`  console error: ${m.text().slice(0, 200)}`); });
 const ev = (fn, arg) => page.evaluate(fn, arg);
-const pic = (name) => page.screenshot({ path: path.join(shotDir, `wip_phone_${name}.png`) });
+// (the game runs without drawing between the pictures: software rendering is a frame or two a
+// second, and the checks wait on the game, not on the clock)
+let drawing = false;
+const draw = async (on) => { if (on === drawing) return; drawing = on; await page.evaluate((v) => { window.__NH.noDraw = !v; }, on); };
+const pic = async (name) => {
+    const was = drawing;
+    await draw(true);
+    const f0 = await page.evaluate(() => window.__NH.stats.frames);
+    await page.waitForFunction((f) => window.__NH.stats.frames >= f, f0 + 3, { timeout: 180000 });
+    await page.screenshot({ path: path.join(shotDir, `wip_phone_${name}.png`) });
+    await draw(was);
+};
 const until = (fn, arg, timeout = 180000) => page.waitForFunction(fn, arg, { timeout });
 const frames = async (n = 2) => { const f0 = await ev(() => window.__NH.stats.frames); await until((f) => window.__NH.stats.frames >= f, f0 + n); };
 const key = async (code, n = 1) => { for (let i = 0; i < n; i++) { await page.keyboard.press(code); } };
@@ -56,7 +67,8 @@ const openApp = async (id) => {
     await until((x) => { const ph = window.__NH.phone; return ph.view && ph.view.app === x && ph.stack.length === 2; }, id, 20000);
 };
 // (tests wait on the game, not the clock: software rendering runs at a few frames a second)
-const fast = (on) => ev((v) => { window.__NH.noDraw = v; }, on);
+const fast = (on) => draw(!on && wantDraw);
+let wantDraw = false;
 // on foot, somewhere quiet near where the game began (out of the car the real way: F)
 const onFoot = async () => {
     if (await ev(() => window.__NH.mode === 'foot')) return;
@@ -74,6 +86,7 @@ try {
     await until(() => window.__NH.state === 'playing');
     await ev(() => { const g = window.__NH; g.settings.autosave = 0; if (g.police) g.police.wanted = 0; g.hour = 13; });
     await frames(3);
+    drawing = true; await draw(false);
     const start = await ev(() => { const g = window.__NH; return { phone: !!g.phone, apps: g.phone.apps.map((a) => a.id), programs: g.renderer.info.programs.length, mode: g.mode, calls: g.renderer.info.render.calls, hidden: document.getElementById('phone').classList.contains('hidden') }; });
     log(`started: ${JSON.stringify(start)}`);
     check(start.phone && start.apps.join() === 'map,contacts,messages,jobs,weather,bank,camera,radio,stats', `the nine apps are not there (${start.apps})`);
@@ -248,6 +261,10 @@ try {
             return { d: Math.hypot(c.x - x, c.z - z) };
         });
         await frames(4);
+        // (money is compared with what it was: something found on the way pays too)
+        const sum = () => ev(() => { const g = window.__NH; return { money: g.money, n: g.phone.ledger.length, health: g.weapons.health }; });
+        const paid = (a, b, d) => b.money - a.money === d || b.money - a.money === d + 100 || b.money - a.money === d + 250;
+        const s0 = await sum();
         await openApp('contacts');
         await key('ArrowDown', 4); await key('Enter');      // Kerbside Recovery
         await until(() => !window.__NH.phone.isOpen, null, 30000).catch(() => {});
@@ -260,9 +277,11 @@ try {
         await frames(4);
         const m1 = await ev(() => { const g = window.__NH, c = g.ownCar.group.position, p = g.player.pos, ph = g.phone; return { d: Math.hypot(c.x - p.x, c.z - p.z), money: g.money, msg: ph.messages[0], led: ph.ledger[0] }; });
         log(`the car was brought: ${JSON.stringify(m1)}`);
-        check(m1.d < 25 && m1.money === 910 && /Kerbside/.test(m1.msg.from) && m1.msg.kind === 'receipt' && m1.led.d === -90 && /Kerbside/.test(m1.led.why), `the mechanic did not bring the car for $90 with a receipt (${JSON.stringify(m1)})`);
+        check(m1.d < 25 && paid(s0, m1, -90) && /Kerbside/.test(m1.msg.from) && m1.msg.kind === 'receipt' && m1.led.d === -90 && /Kerbside/.test(m1.led.why), `the mechanic did not bring the car for $90 with a receipt (${JSON.stringify(m1)})`);
         await pic('40_mechanic');
         // the ambulance: hurt, not wanted
+        const s1 = await sum();
+        await ev(() => { window.__NH.weapons.health = 40; window.__NH.weapons.lastHurt = window.__NH.realTime; });
         await openApp('contacts');
         await key('ArrowDown', 5); await key('Enter');
         await until(() => !window.__NH.phone.isOpen, null, 30000).catch(() => {});
@@ -271,7 +290,7 @@ try {
         await fast(false);
         const a1 = await ev(() => { const g = window.__NH, ph = g.phone; return { health: g.weapons.health, money: g.money, msg: ph.messages[0].from, led: ph.ledger[0] }; });
         log(`the ambulance: ${JSON.stringify(a1)}`);
-        check(a1.health === 100 && a1.money === 760 && /Ambulance/.test(a1.msg) && a1.led.d === -150, `the ambulance did not heal for $150 (${JSON.stringify(a1)})`);
+        check(a1.health === 100 && paid(s1, a1, -150) && /Ambulance/.test(a1.msg) && a1.led.d === -150, `the ambulance did not heal for $150 (${JSON.stringify(a1)})`);
         // not hurt, and wanted: refused with the reason on screen
         await openApp('contacts');
         await key('ArrowDown', 5); await key('Enter');
@@ -375,7 +394,7 @@ try {
         log(`the viewfinder: ${JSON.stringify(v0)}`);
         check(v0.hud && v0.body === 'none' && v0.over && v0.rig === 1, `the viewfinder did not hide the HUD and the phone (${JSON.stringify(v0)})`);
         // free look with the mouse, zoom with the wheel and with W
-        await page.mouse.move(640, 300); await page.mouse.move(760, 300, { steps: 6 });
+        await page.mouse.move(480, 240); await page.mouse.move(600, 240, { steps: 6 });
         await frames(4);
         await page.mouse.wheel(0, -120); await frames(3);
         await key('KeyW'); await frames(4);
@@ -392,7 +411,7 @@ try {
         log(`selfie: ${JSON.stringify(v2)}`);
         check(v2.selfie && v2.dist < 1.2 && v2.facing > 0.95 && !v2.ghost && v2.front > 0.3, `the selfie does not look at the character's face from the front (${JSON.stringify(v2)})`);
         await pic('61_selfie');
-        await page.mouse.click(640, 360);
+        await page.mouse.click(480, 270);
         await until(() => window.__NH.phone.photos.length === 2, null, 60000).catch(() => {});
         const ph = await ev(() => { const p = window.__NH.phone.photos; return { n: p.length, big: p.map((x) => x.big.length), small: p.map((x) => x.small.length), jpeg: p.every((x) => x.big.startsWith('data:image/jpeg')), state: window.__NH.state }; });
         log(`photographs: ${JSON.stringify(ph)}`);
@@ -557,6 +576,7 @@ try {
     if (run('cost')) {
         await putAway();
         await onFoot();
+        wantDraw = true; await draw(true);
         await frames(5);
         // script time of the phone's own code per frame, put away and out (Messages showing), and what is drawn
         const measure = (n) => ev(async (count) => {
