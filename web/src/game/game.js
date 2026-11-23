@@ -7,7 +7,7 @@ import { qualityOf, saveGame, loadGame, hasSave, storageErrorText, QUALITY, list
 import { SavesScreen } from '../ui/saves.js';
 import { clamp, wrapAngle } from '../core/rng.js';
 import { ROAD_BY_ID } from '../world/plan.js';
-import { Car } from '../vehicles/car.js';
+import { Car, flushDents } from '../vehicles/car.js';
 import { CameraRig } from './camera.js';
 import { Player } from './player.js';
 import { Debris } from './debris.js';
@@ -1002,7 +1002,7 @@ export class Game {
         else if (this.state === 'modal' && this.modal && this.modal.update) this.updateModal(dt);
         else if (this.state === 'bodyshop') this.bodyshop.tick(dt);
         // (soft cars' bodies follow their cages a few thousand vertices a frame: vehicles/cage.js)
-        { const ct = P.now(); flushSoftCages(this.vehicle); P.lap('car bodies', ct); }
+        { const ct = P.now(); flushDents(); flushSoftCages(this.vehicle); P.lap('car bodies', ct); }
         this.world.update(playing ? dt * slow : this.state === 'title' || this.state === 'garage' || this.state === 'gunshop' || this.state === 'switch' || this.state === 'bodyshop' || (this.state === 'modal' && this.modal && this.modal.update) ? dt : 0, this.camera.position, this.hour, this.quality);
         pt = P.now();
         if (playing) this.updateHud(dt);

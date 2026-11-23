@@ -178,8 +178,17 @@ async function run(quality) {
     await done;
     const end = await page.evaluate(() => {
         const g = window.__NH, info = g.renderer.info;
-        const fresh = info.programs.filter((p) => !window.__keys.has(p.cacheKey)).length;
-        return { programs: info.programs.length, fresh, heap: Math.round(performance.memory.usedJSHeapSize / 1048576), textures: info.memory.textures, geometries: info.memory.geometries, quality: g.settings.quality, stopped: !!g.stopped,
+        // (a program has no name of its own: its own uniforms and attributes say whose it is)
+        const gl = g.renderer.getContext();
+        const freshList = info.programs.filter((p) => !window.__keys.has(p.cacheKey)).map((p) => {
+            const src = (gl.getShaderSource(p.vertexShader) || '') + (gl.getShaderSource(p.fragmentShader) || '');
+            const own = Array.from(new Set((src.match(/(?:uniform|attribute|in)\s+\w+\s+([ua][A-Z]\w*)/g) || []).map((m) => m.split(/\s+/).pop()))).slice(0, 8).join(' ');
+            const defs = Array.from(new Set(src.match(/#define (USE_\w+|\w*INSTANC\w*|SHADOWMAP_\w+|NUM_\w+ [1-9]\d*|TONE_MAPPING|DEPTH_PACKING \d+)/g) || [])).map((d) => d.replace('#define ', '')).slice(0, 14).join(' ');
+            const base = /PHYSICAL/.test(src) ? 'physical' : /STANDARD/.test(src) ? 'standard' : /LAMBERT/.test(src) ? 'lambert' : /DEPTH_PACKING/.test(src) ? 'depth' : /PHONG/.test(src) ? 'phong' : /define BASIC|MeshBasic/.test(src) ? 'basic' : 'own shader';
+            return `${base} [${own}] {${defs}} ${p.name || ''}`.trim();
+        });
+        const fresh = freshList.length;
+        return { programs: info.programs.length, fresh, freshList, heap: Math.round(performance.memory.usedJSHeapSize / 1048576), textures: info.memory.textures, geometries: info.memory.geometries, quality: g.settings.quality, stopped: !!g.stopped,
             up: g.gpuMem && g.gpuMem.up ? { ...g.gpuMem.up } : null };
     });
     await page.close();
@@ -195,6 +204,8 @@ try {
         const ranked = rank(scenes);
         all.push({ quality, scenes: scenes.map((s) => ({ ...s, long: s.long.slice().sort((a, b) => b.script - a.script).slice(0, 12), longCount: s.long.length })), ranked: ranked.map((b) => ({ ...b })), end: r.end });
         log(`==== ${quality} (${r.end.quality} at the end): ${r.programs0} shader programs at the title, ${r.end.programs} at the end (${r.end.fresh} not there at the title); JS heap ${r.end.heap} MB; ${r.end.textures} textures, ${r.end.geometries} geometries`);
+        for (const f of r.end.freshList || []) log(`  compiled after the title: ${f}`);
+        if (r.end.up && r.end.up.frames) log(`  uploads to the graphics card: ${(r.end.up.sum / r.end.up.frames / 1024).toFixed(1)} KB a drawn frame on average, at most ${(r.end.up.max / 1048576).toFixed(2)} MB in one, ${r.end.up.big} frame(s) over 1 MB of ${r.end.up.frames} drawn`);
         log('scene | frames | interval median / 99 % ms | script median / 99 % / worst ms | long frames (limit ms) | a minute | KB a frame | collections in a frame | long tasks' + (drawEvery ? ' | drawn: calls avg/max, triangles, new programs/textures/geometries, draw ms median/worst' : ''));
         for (const s of scenes) {
             log(`${s.scene} | ${s.frames} | ${fmt(s.ivMedian)} / ${fmt(s.iv99)} | ${fmt(s.median, 2)} / ${fmt(s.p99)} / ${fmt(s.worst)} | ${s.long.length} (${fmt(s.limit)}) | ${fmt(s.perMin)} | ${fmt(s.allocKB)} | ${s.gcs} | ${s.longtasks}` + (drawEvery ? ` | ${s.calls}/${s.callsMax}, ${Math.round(s.tris / 1000)}k, ${s.programs}/${s.textures}/${s.geometries}, ${fmt(s.drawMs)}/${fmt(s.drawMsWorst)}` : ''));

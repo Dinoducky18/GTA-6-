@@ -18,6 +18,19 @@
 // along a pavement in the city. The 90 frames after each move are not counted (the land
 // round a new place is built at once after a jump, which play never does).
 //
+// Budgets (web/src/core/settings.js BUDGET, per quality level): a leg whose median script
+// time, frames over 8 ms a minute, longest frame or garbage a frame is over its level's
+// budget fails the test, as do shader programs compiled after the title screen.
+//
+// Known causes of long frames, each with a check of its own (--only causes; they run by
+// default before the first level's legs):
+//   - the sound's deferred jobs are finished when the title screen shows;
+//   - a room's reverb is not made in play: 24 sizes of room, none builds a convolver;
+//   - Math.hypot leaves no garbage;
+//   - soft cars' bodies follow their cages a slice a frame: every soft car's cage moved in
+//     the same frame costs no frame more than 6 ms, and the bodies do arrive.
+// (The pace of frames and the tuner are tested without a browser: pacing.test.mjs.)
+//
 // The junction: the player stands at a corner of a busy junction in the city for two
 // minutes of game time in the rush hour with double traffic; every 15 s a car in the
 // junction is knocked (turned into a physics car, as when the player bumps it). Counted:
@@ -29,6 +42,9 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { SEED, seedFor } from './lib/frames.mjs';
+import { BUDGET } from '../src/core/settings.js';
+
 const require = createRequire(import.meta.url);
 const playwright = require('playwright');
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -39,8 +55,10 @@ const qualities = arg('quality', 'low,high').split(',');
 const legFrames = Number(arg('frames', 900));
 const draw = arg('draw', '0') === '1';
 const only = arg('only', '');
-const doJunction = arg('junction', '1') === '1' && only !== 'drive';
-const doDrive = only !== 'junction';
+const doJunction = arg('junction', '1') === '1' && only !== 'drive' && only !== 'causes';
+const doDrive = only !== 'junction' && only !== 'causes';
+const doCauses = arg('causes', '1') === '1' && (only === '' || only === 'causes');
+const judge = arg('budget', '1') === '1';
 const jsecs = Number(arg('jsecs', 120));
 const kill = setTimeout(() => { console.error('[stutter] timed out'); process.exit(3); }, Number(arg('minutes', 25)) * 60000);
 
@@ -51,17 +69,17 @@ const fmt = (v, d = 1) => (v ?? 0).toFixed(d);
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info'] });
 let code = 0;
 
-async function open(quality) {
+async function open(quality, soft = false) {
     const page = await browser.newPage({ viewport: { width: 480, height: 270 } });
     page.on('pageerror', (e) => { console.error('[stutter] page error', e.message); code = 1; });
     page.on('console', (m) => { if (m.type() === 'error') { console.error('[stutter] console error', m.text().slice(0, 300)); } });
-    await page.addInitScript((quality) => {
-        try { localStorage.setItem('neonharbor.settings.v1', JSON.stringify({ quality, resScale: 0.4, autoRes: false, softBody: false, traffic: 1, people: 1, tuned: 1, manual: { quality: true, resScale: true }, weather: 'clear', autosave: 1 })); } catch (e) { /* the game copes */ }
-    }, quality);
+    // (seeded as a device already detected, so the level asked for is the level played; soft-body
+    // cars off for the legs as before, on for the check of the car bodies)
+    await page.addInitScript(SEED, seedFor(quality, { softBody: !!soft, weather: 'clear' }));
     const t0 = Date.now();
     await page.goto(pathToFileURL(html).href);
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 600000, polling: 500 });
-    const title = await page.evaluate(() => { const P = window.__NH.renderer.info.programs; window.__keys = new Set(P.map((p) => p.cacheKey)); return P.length; });
+    const title = await page.evaluate(() => { const P = window.__NH.renderer.info.programs; window.__keys = new Set(P.map((p) => p.cacheKey)); window.__jobsAtTitle = window.__NH.audio && window.__NH.audio.jobs ? window.__NH.audio.jobs.length : 0; return P.length; });
     await page.click('#btn-play', { force: true, timeout: 120000 });
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 120000 });
     const atPlay = await page.evaluate(() => window.__NH.renderer.info.programs.length);
@@ -225,6 +243,69 @@ async function driveLegs(quality) {
     return out;
 }
 
+// The known causes of long frames, one check each.
+async function causes(quality) {
+    const { page } = await open(quality, true);
+    const fail = (what) => { console.error(`[stutter] FAIL ${quality}, ${what}`); code = 1; };
+    try {
+        await page.evaluate(() => { window.__NH.noDraw = true; });
+        await waitFrames(page, 60);
+        const r = await page.evaluate(async () => {
+            const g = window.__NH, out = {};
+            const frames = (n) => new Promise((res) => { const f0 = g.stats.frames; const t = () => (g.stats.frames >= f0 + n ? res() : setTimeout(t, 10)); t(); });
+            out.jobsAtTitle = window.__jobsAtTitle;
+            // Math.hypot: 200,000 calls, the heap before and after
+            out.fast = !!Math.hypot.sbsFast;
+            let s = 0;
+            for (let i = 0; i < 30000; i++) s += Math.hypot(i * 0.5, 3, i * 0.25) + Math.hypot(i, 2);
+            const h0 = performance.memory.usedJSHeapSize;
+            for (let i = 0; i < 100000; i++) s += Math.hypot(i * 0.5, 3, i * 0.25) + Math.hypot(i, 2);
+            out.hypotKB = (performance.memory.usedJSHeapSize - h0) / 1024; out.sum = s;
+            // rooms: every size of room there could be, each taken at once
+            const a = g.audio, sp = a.spaces;
+            out.rooms = { built0: sp.built || 0, worst: 0, kinds: new Set() };
+            for (const volume of [30, 80, 200, 600, 2000, 9000]) for (const soft of [0, 0.3, 0.6, 1]) {
+                a.setSpace({ kind: 'indoor', volume, soft });
+                sp.switchT = 0;
+                const t = performance.now();
+                sp.update(0.016, 'suburb', null);
+                out.rooms.worst = Math.max(out.rooms.worst, performance.now() - t);
+                out.rooms.kinds.add(sp.name);
+            }
+            a.setSpace(null);
+            out.rooms.built = (sp.built || 0) - out.rooms.built0; out.rooms.kinds = out.rooms.kinds.size;
+            // car bodies: every soft car's cage 5 cm off, all asked for in one frame
+            for (let k = 0; k < 600 && !(g.soft && g.soft.cars.some((c) => c.setCage && c._soft && c._soft.handle.ready && c._soft.bound)); k++) await frames(2);
+            const cars = g.soft ? g.soft.cars.filter((c) => c.setCage && c._soft && c._soft.handle.ready) : [];
+            out.cars = { n: cars.length, verts: 0 };
+            if (cars.length) {
+                const P = g.perf, id = P.id('car bodies');
+                const moved = cars.map((c) => { const h = c._soft.handle, cage = Float32Array.from(h.cage); for (let i = 0; i < cage.length; i++) cage[i] += 0.05; return cage; });
+                await frames(2);
+                P.max[id] = 0;
+                // (the same cars asked four times over, as a pile-up asks)
+                for (let k = 0; k < 4; k++) cars.forEach((c, i) => c.setCage(moved[i], c._soft.handle));
+                const f0 = g.stats.frames;
+                let done = false;
+                for (let k = 0; k < 300 && !done; k++) { await frames(1); done = cars.every((c) => !c.softBind.queued); }
+                out.cars.frames = g.stats.frames - f0; out.cars.done = done; out.cars.worst = P.max[id];
+                // the first vertex of each body is where its cage puts it now: 5 cm from where it was
+                out.cars.off = cars.map((c) => { const p = c.bodyGeo.attributes.position.array, b = c.basePos; out.cars.verts += b.length / 3; return Math.hypot(p[0] - b[0] - 0.05, p[1] - b[1] - 0.05, p[2] - b[2] - 0.05); });
+                // ... and back to the solver's own shape
+                cars.forEach((c) => c.setCage(c._soft.handle.cage, c._soft.handle));
+                for (let k = 0; k < 300 && !cars.every((c) => !c.softBind.queued); k++) await frames(1);
+            }
+            return out;
+        });
+        log(`${quality}, known causes: sound jobs left at the title ${r.jobsAtTitle}; Math.hypot ${r.fast ? 'replaced' : 'the builtin'}, ${fmt(r.hypotKB)} KB for 200,000 calls; rooms: 24 sizes, ${r.rooms.kinds} kinds of reverb, ${r.rooms.built} made in play, the longest change ${fmt(r.rooms.worst)} ms; car bodies: ${r.cars.n} soft car(s), ${r.cars.verts} vertices, all moved in ${r.cars.frames} frames, the longest ${fmt(r.cars.worst || 0)} ms`);
+        if (r.jobsAtTitle > 0) fail(`${r.jobsAtTitle} of the sound's deferred jobs were still to run when the title screen showed`);
+        if (!r.fast || r.hypotKB > 200) fail(`Math.hypot leaves garbage (${fmt(r.hypotKB)} KB for 200,000 calls)`);
+        if (r.rooms.built > 0 || r.rooms.worst > 8) fail(`a room's reverb was made in play (${r.rooms.built} made, the longest change of room ${fmt(r.rooms.worst)} ms)`);
+        if (!r.cars.n) fail('no soft car to check the car bodies with');
+        else if (!r.cars.done || r.cars.worst > 6 || r.cars.off.some((d) => d > 0.004)) fail(`soft cars' bodies: ${r.cars.done ? 'done' : 'not done'} in ${r.cars.frames} frames, the longest frame ${fmt(r.cars.worst)} ms (6 allowed), bodies off their cages by ${r.cars.off.map((d) => fmt(d * 1000)).join(', ')} mm`);
+    } finally { await page.close(); }
+}
+
 // The junction: two minutes, cars stuck and reversing.
 async function junction(quality) {
     const { page } = await open(quality);
@@ -324,6 +405,7 @@ async function junction(quality) {
 
 try {
     const all = [];
+    if (doCauses) await causes(qualities[0]);
     for (const quality of qualities) {
         if (doDrive) {
             const r = await driveLegs(quality);
@@ -332,6 +414,14 @@ try {
             const sc = r.legs.flatMap((l) => l.sc).sort((a, b) => a - b), iv = r.legs.flatMap((l) => l.iv).sort((a, b) => a - b);
             log(`${quality}, all legs: frame interval median ${fmt(q(iv, 0.5))} ms, 1 % low ${fmt(q(iv, 0.99))} ms, 0.1 % low ${fmt(q(iv, 0.999))} ms; script median ${fmt(q(sc, 0.5), 2)} ms, 99 % ${fmt(q(sc, 0.99))} ms, 99.9 % ${fmt(q(sc, 0.999))} ms; allocated ${fmt(r.legs.reduce((a, l) => a + l.alloc, 0) / r.legs.length / 1024)} KB a frame; collections inside a frame ${r.legs.reduce((a, l) => a + l.gcs, 0)}; JS heap ${r.heap} MB`);
             log(`${quality}, garbage collection (traced): ${r.gc.join('; ') || 'none traced'}`);
+            if (judge) {
+                const B = BUDGET[quality] || BUDGET.high;
+                for (const l of r.legs) {
+                    const med = q(l.sc, 0.5), over8 = l.sc.filter((x) => x > 8).length / (l.iv.reduce((a, b) => a + b, 0) / 60000 || 1), worst = l.sc[l.sc.length - 1];
+                    if (med > B.scriptMs || over8 > B.over8 || worst > B.worstMs || l.alloc / 1024 > B.allocKB) { console.error(`[stutter] FAIL ${l.label}: script median ${fmt(med, 2)} ms (budget ${B.scriptMs}), ${fmt(over8)} frames over 8 ms a minute (${B.over8}), the longest ${fmt(worst)} ms (${B.worstMs}), ${fmt(l.alloc / 1024, 0)} KB a frame (${B.allocKB})`); code = 1; }
+                }
+                if (r.programs.fresh.length) { console.error(`[stutter] FAIL ${quality}: ${r.programs.fresh.length} shader program(s) compiled after the title screen`); code = 1; }
+            }
             log(`${quality}, shader programs: ${r.programs.title} at the title, ${r.programs.atPlay} when play began, ${r.programs.end} at the end (${r.programs.end - r.programs.atPlay} compiled during play, ${r.programs.fresh.length} after the title)${r.programs.fresh.length ? ': ' + r.programs.fresh.join('; ') : ''}`);
         }
         if (doJunction) await junction(quality);

@@ -28,6 +28,14 @@ export function carGeometry(kind, lod = 0) { return buildCarGeometry(kind, lod);
 
 export const DEFAULT_TUNE = { engine: 0, turbo: 0, super: 0, armour: 0, brakes: 0, tyres: 0, suspension: 0 };
 
+// Cars dented since their normals were last smoothed (Car.dent): done once a frame, by the
+// game's frame or the car's own syncVisual, whichever comes first.
+const dented = [];
+export function flushDents() {
+    for (let i = 0; i < dented.length; i++) { const c = dented[i]; c._dented = false; c.smoothNormals(); }
+    dented.length = 0;
+}
+
 export class Car {
     // opts: { paint, finish, rim, rimColor, tint, tune, physical, owned }
     constructor(world, kind, opts = {}) {
@@ -556,7 +564,9 @@ export class Car {
             if (ol > maxIn) { const k = maxIn / ol; pos[i] = base[i] + ox * k; pos[i + 1] = base[i + 1] + oy * k; pos[i + 2] = base[i + 2] + oz * k; }
         }
         this.bodyGeo.attributes.position.needsUpdate = true;
-        this.smoothNormals();
+        // (the normals once a frame, not once a dent: a crash is several contacts in a frame, at 120
+        // physics steps a second, and smoothing 30,000 to 60,000 normals each time was 5 to 20 ms)
+        if (!this._dented) { this._dented = true; dented.push(this); }
         // the paint is scratched and chipped where the blow fell (the shader's damage mask)
         if (amount > 0.02 || radius) { addHit(this.material, lp.x, lp.y, lp.z, radius ? Math.max(0.06, radius * 0.6) : 0.25 + amount * 2.2); }
         dentParts(this, lp, ld, amount);
@@ -570,7 +580,8 @@ export class Car {
             const map = new Map();
             this.weld = new Int32Array(n);
             for (let i = 0; i < n; i++) {
-                const key = `${Math.round(this.basePos[i * 3] * 1000)},${Math.round(this.basePos[i * 3 + 1] * 1000)},${Math.round(this.basePos[i * 3 + 2] * 1000)}`;
+                // (whole millimetres within 65 m, 17 bits each, in one number: a key of text for every vertex took 15 ms a car)
+                const key = (Math.round(this.basePos[i * 3] * 1000) + 65536) * 17179869184 + (Math.round(this.basePos[i * 3 + 1] * 1000) + 65536) * 131072 + (Math.round(this.basePos[i * 3 + 2] * 1000) + 65536);
                 let id = map.get(key);
                 if (id === undefined) { id = map.size; map.set(key, id); }
                 this.weld[i] = id;
@@ -644,6 +655,7 @@ export class Car {
 
     // ------------------------------------------------------------------ picture
     syncVisual(alpha, dt = 1 / 60) {
+        if (this._dented) flushDents();
         const g = this.group;
         g.position.lerpVectors(this.prevPos, this.pos, alpha);
         g.quaternion.slerpQuaternions(this.prevQuat, this.quat, alpha);

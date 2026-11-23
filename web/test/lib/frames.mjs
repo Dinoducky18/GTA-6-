@@ -180,6 +180,7 @@ export function analyse(data, opts = {}) {
             scene: scenes[s], frames: idx.length, secs, median: med, p99: q(sc, 0.99), worst: sc[sc.length - 1], limit,
             ivMedian: q(iv, 0.5), iv99: q(iv, 0.99), ivWorst: iv[iv.length - 1],
             long, perMin: long.length / secs * 60,
+            over8: sc.filter((x) => x > 8).length, over16: sc.filter((x) => x > 16.7).length, over8PerMin: sc.filter((x) => x > 8).length / secs * 60,
             allocKB: al.length ? al.reduce((a, b) => a + b, 0) / al.length / 1024 : 0, gcs: idx.length - al.length,
             calls: dr.length ? Math.round(dr.reduce((a, d) => a + d[2], 0) / dr.length) : 0, callsMax: dr.reduce((a, d) => Math.max(a, d[2]), 0),
             tris: dr.length ? Math.round(dr.reduce((a, d) => a + d[3], 0) / dr.length) : 0,

@@ -58,12 +58,16 @@ export const PASSES = {
 // What one frame may cost at each level, everything counted (shadow cascades, the
 // wet-road mirror, the post-processing passes): what a mid-range laptop graphics chip
 // draws at 1080p within a 60 fps frame. web/test/budget.mjs measures views against it.
+// The game's own work in a frame (web/test/budget.mjs --script 1, stutter.mjs): scriptMs
+// the median script time of a frame driving through the city with nothing drawn, over8
+// how many frames a minute may take over 8 ms, worstMs the longest one, allocKB the
+// garbage a frame leaves (lite build). Times are the build machine's, with room in them.
 export const BUDGET = {
-    verylow: { calls: 100, triangles: 250000 },
-    low: { calls: 120, triangles: 400000 },
-    medium: { calls: 150, triangles: 600000 },
-    high: { calls: 200, triangles: 1000000 },
-    ultra: { calls: 250, triangles: 1500000 },
+    verylow: { calls: 100, triangles: 250000, scriptMs: 3, over8: 12, worstMs: 30, allocKB: 220 },
+    low: { calls: 120, triangles: 400000, scriptMs: 3, over8: 12, worstMs: 30, allocKB: 260 },
+    medium: { calls: 150, triangles: 600000, scriptMs: 3.5, over8: 16, worstMs: 35, allocKB: 320 },
+    high: { calls: 200, triangles: 1000000, scriptMs: 4.5, over8: 24, worstMs: 40, allocKB: 400 },
+    ultra: { calls: 250, triangles: 1500000, scriptMs: 5.5, over8: 30, worstMs: 45, allocKB: 480 },
 };
 
 export const DEFAULTS = {
