@@ -629,6 +629,8 @@ export class MapActivities {
     cooldown(s) { if (s) { s.cool = this.game.realTime + 240; this.nearT = 0; } }
     startEncounter(s) {
         const E = this.game.encounters;
+        // (not every time a place is passed: two times in five it stays quiet for a minute and a half)
+        if (E && this.rng.next() > 0.6) { s.cool = this.game.realTime + 90; this.nearT = 0; return false; }
         if (!E || !E.start(s)) { if (!s.cool || s.cool < this.game.realTime + 30) { s.cool = this.game.realTime + 30; this.nearT = 0; } return false; }
         return true;
     }

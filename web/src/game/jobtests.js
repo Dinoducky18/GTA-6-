@@ -35,9 +35,8 @@ export async function jobSelfTest(J, kind, T) {
         if (!sl) return { sl: null };
         const at = sl.at || sl;
         await T.goto(at.x, at.z, false);
-        g.playTime = Math.min(g.playTime, 1);          // (made at once, as when a game starts beside it)
         J.timer = 0;
-        await until(() => { J.timer = Math.min(J.timer, 0.05); g.playTime = Math.min(g.playTime, 1); return sl.vehicle && g.vehicles.includes(sl.vehicle); }, 15000);
+        await until(() => { J.timer = Math.min(J.timer, 0.05); return sl.vehicle && g.vehicles.includes(sl.vehicle); }, 20000);
         return { sl, v: sl.vehicle };
     };
     const shift = async (job, wantSite = true) => {
@@ -124,6 +123,7 @@ export async function jobSelfTest(J, kind, T) {
         let all = true;
         const S = await shift('fire'); if (S.skip) return { ok: true, note: S.skip }; if (S.err) return { ok: false, note: S.err };
         const { c, v } = S, F = g.crimes.fire;
+        g.input.keys.add('Space');          // (the handbrake held, as anyone would on a hill)
         // three calls: whatever each is (a car, a building front, a field in turn where there is one)
         for (let round = 0; round < 3 && act.current === c; round++) {
             const run = c.run, A = run.at, m0 = money(), type = A.type;
@@ -143,21 +143,26 @@ export async function jobSelfTest(J, kind, T) {
             const parts0 = g.weapons.fx.count.part;
             g.input.buttons |= 1; g.input.fireBlocked = false;
             const t0 = performance.now();
-            let level = c.done, aimed = 0;
-            while (c.done === level && act.current === c && performance.now() - t0 < 90000) {
+            let level = c.done, aimed = 0, turn = 0, missed = 0;
+            while (c.done === level && act.current === c && performance.now() - t0 < 120000) {
                 const list = nodes();
                 if (!list.length) { await T.frames(2); continue; }
-                const n = list[0], vp = v.group.position, d = Math.hypot(n.x - vp.x, n.z - vp.z);
-                // (the pitch that lands the water that far: found by trying)
+                const n = list[turn % list.length], vp = v.group.position;
+                // (the pitch that lands the water nearest the spot: found by trying)
                 let best = 0, bd = 1e9;
-                for (let pch = -0.45; pch <= 0.5; pch += 0.05) {
+                for (let pch = -0.9; pch <= 0.5; pch += 0.07) {
                     g.debugCam = { x: vp.x, y: vp.y + 3, z: vp.z, yaw: Math.atan2(n.x - vp.x, n.z - vp.z), pitch: pch };
                     await T.frames(1);
-                    if (J.jet.has) { const e = Math.abs(Math.hypot(J.jet.hit.x - vp.x, J.jet.hit.z - vp.z) - d); if (e < bd) { bd = e; best = pch; } }
+                    if (J.jet.has) { const e = Math.hypot(J.jet.hit.x - n.x, J.jet.hit.z - n.z); if (e < bd) { bd = e; best = pch; } }
                 }
                 g.debugCam = { x: vp.x, y: vp.y + 3, z: vp.z, yaw: Math.atan2(n.x - vp.x, n.z - vp.z), pitch: best };
                 aimed++;
-                await until(() => !F.nodes.includes(n) || c.done !== level, 4000);
+                await until(() => !F.nodes.includes(n) || c.done !== level, 3500);
+                if (F.nodes.includes(n) && c.done === level) {
+                    // not reached from here: the next spot, and after a few the engine moves along the road (as a player would)
+                    turn++; missed++;
+                    if (missed % 3 === 0) { const far = type === 'building' ? 8 : 14, k = ((missed / 3) % 2 ? 1 : -1) * (far + 6 * Math.floor(missed / 6)), x = run.spot.x + Math.sin(run.spot.yaw) * k, z = run.spot.z + Math.cos(run.spot.yaw) * k; put(v, x, z, Math.atan2(A.x - x, A.z - z)); }
+                }
             }
             g.input.buttons &= ~1; g.debugCam = null;
             const water = g.weapons.fx.count.part - parts0;
@@ -166,6 +171,7 @@ export async function jobSelfTest(J, kind, T) {
             out.push(`${type}: ${n0} spots, ${n1} after being left${spread ? '' : ' (did not spread)'}, out with ${water} drops of water in ${aimed} aims, +$${money() - m0}`);
             await T.frames(3);
         }
+        g.input.keys.delete('Space');
         await rest();
         return { ok: all, note: `${S.refused}; ${out.join('; ')}; ${lvl('fire')}` };
     }

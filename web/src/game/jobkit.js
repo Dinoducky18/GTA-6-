@@ -188,7 +188,7 @@ export class Hitch {
 }
 
 // ---------------------------------------------------------------------------------- the water
-const JET_SPEED = 25, JET_RATE = 110;
+const JET_SPEED = 25, JET_RATE = 120;          // (the gun effects have 256 particles in all: a jet keeps about 160 in the air)
 export class WaterJet {
     constructor(game) {
         this.game = game;
@@ -203,7 +203,7 @@ export class WaterJet {
         if (fx) {
             this.acc += dt * JET_RATE;
             const n = Math.min(12, Math.floor(this.acc));
-            if (n > 0) { this.acc -= n; fx.burst(ox, oy, oz, dx, dy - 0.2, dz, n, 0xbfe4ff, JET_SPEED, 0.07, 9.8, 1.5, 0.045, 2.4, 0); }
+            if (n > 0) { this.acc -= n; fx.burst(ox, oy, oz, dx, dy - 0.2, dz, n, 0xd8f0ff, JET_SPEED, 0.11, 9.8, 1.35, 0.04, 2.6, 0); }
         }
         // where it comes down: the middle of the jet followed in steps
         let x = ox, y = oy, z = oz, vx = dx * JET_SPEED * 0.8, vy = dy * JET_SPEED * 0.8 + JET_SPEED * 0.05, vz = dz * JET_SPEED * 0.8;
@@ -223,7 +223,7 @@ export class WaterJet {
         if (!this.has) { this.hit.set(x, y, z); }
         // spray where it lands, and the hiss of the hose
         this.puffT -= dt;
-        if (this.puffT <= 0 && fx && this.has) { this.puffT = 0.07; fx.puff(this.hit.x, this.hit.y + 0.25, this.hit.z, 0xe8f4ff, 0.45, 0.55, 0.3, 2.6, 0.9); }
+        if (this.puffT <= 0 && fx && this.has) { this.puffT = 0.06; fx.puff(this.hit.x + (Math.random() - 0.5) * 0.8, this.hit.y + 0.3, this.hit.z + (Math.random() - 0.5) * 0.8, 0xf0f8ff, 0.6, 0.7, 0.4, 2.8, 1.1); }
         this.hissT -= dt;
         if (this.hissT <= 0 && g.audio && g.audio.ok && g.audio.at) { this.hissT = 0.09; try { g.audio.at(ox, oy, oz).burst(0.12, 2600 + Math.random() * 1800, 0.035, 'bandpass', 0.8, 0, 'fire'); } catch (e) { /* no sound */ } }
         return this.has;

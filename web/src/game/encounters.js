@@ -50,10 +50,10 @@ export class Encounters {
         this.gapUntil = 0;
         this.started = 0;
     }
-    // (a quiet minute and more after one before the next can start)
+    // (nearly two quiet minutes after one before the next can start)
     ready() { return this.game.realTime >= this.gapUntil; }
     finished(c) {
-        this.gapUntil = this.game.realTime + 75;
+        this.gapUntil = this.game.realTime + 110;
         if (c && c.site) this.map.cooldown(c.site);
     }
     // An encounter place starts (activities_map.js calls this as the player passes). True if it did.

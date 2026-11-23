@@ -48,7 +48,9 @@ export const JOBS = {
 };
 // the kinds of place (actsites.js) that are a job's base
 export const SITE_JOB = { tow: 'tow', ambulance: 'ambulance', fire: 'fire', taxi: 'taxi', rubbish: 'rubbish', bus: 'bus' };
-const NEAR = 190, FAR = 300;
+// (metres from the player: a base's vehicle is a parked car within NEAR, a real car within CLOSE, gone beyond FAR)
+const NEAR = 240, FAR = 300, CLOSE = 42;
+const WANT_SOON = { whole: true, urgent: false }, WANT_NOW = { whole: true, urgent: true };
 const BROKEN = ['saloon', 'hatch', 'suv', 'civic', 'corolla', 'accord', 'golf1', 'volvo240', 'pickup', 'prius', 'beetle', 'crownvic'];
 const FAST = ['muscle', 'mustang', 'challenger', 'charger', 'wrx', 'evo', 'm3', 'supra'];
 const PAINTS = [0x8a1c1c, 0x1c3a6a, 0xd8d8d2, 0x2a2a2e, 0x3a6a3a, 0xc8a020, 0x6a6e74, 0x7a3a1a];
@@ -78,6 +80,9 @@ export class Jobs {
         this.timer = 0; this.hintT = 0; this.fairAt = -1; this.inJob = null;
         this.slots = [];
         this.buildSlots();
+        for (const k of new Set(this.slots.map((sl) => sl.kind))) { prebuild.want(k, 2); prebuild.want(k, 1); }
+        // (a base's parked car is not one to break into: it turns into the real, free one as the player walks up)
+        if (game.parked && game.parked.nearest) { const near = game.parked.nearest.bind(game.parked); game.parked.nearest = (p, r) => { const c = near(p, r); return c && c.jobSlot ? null : c; }; }
         this.buildMeshes();
         this.wrapLaw();
         this.encounters = new Encounters(game, this);
@@ -142,7 +147,8 @@ export class Jobs {
         let s = Math.min(s1, e.len - s1) >= Math.min(s2, e.len - s2) ? s1 : s2;
         s = clamp(s, Math.min(L / 2 + 3, e.len / 2), Math.max(e.len - L / 2 - 3, e.len / 2));
         if (Math.abs(s - s0) < step - 1.5) return null;          // (the road is too short for it)
-        const off = (cls.width / 2 - (cls.park > 0 ? 0.1 : 0.3) - W / 2) * side;
+        // (in the parking lane; at the kerb of a street without one; on the verge of a country road)
+        const off = (cls.park > 0 || cls.walk > 0 ? cls.width / 2 - (cls.park > 0 ? 0.1 : 0.3) - W / 2 : cls.width / 2 + W / 2 + 0.5) * side;
         const px = A.x + dx * s - dz * off, pz = A.z + dz * s + dx * off;
         if (!this.world.onLand(px, pz)) return null;
         return { x: px, z: pz, yaw: Math.atan2(dx * side, dz * side) };
@@ -161,42 +167,79 @@ export class Jobs {
         for (const s of spots.hospitals || []) add('ambulance', 'ambulance', this.bay(s.x, s.z, 'ambulance'), null, `Ambulance (${s.name || 'hospital'})`, s);
         for (const s of spots.police || []) add('police', 'police', this.bay(s.x, s.z, 'police'), null, `Patrol car (${s.name || 'police station'})`, s);
     }
+    // A base's vehicle is drawn as a parked car (one of ai/parked.js's instances: a draw
+    // call or two for all of a model, where a car of its own is about thirty-five) until
+    // the player is close; then it is a real car to get into, and a parked one again when
+    // he has gone. `park` puts the parked car there, `unpark` takes it away.
+    park(sl) {
+        const g = this.game, PK = g.parked, cols = this.world.colliders, S = PROFILES[sl.kind];
+        if (!PK || !PK.buckets || !cols || !S) return false;
+        if (!sl.cleared) { sl.cleared = true; PK.clearAround(sl.x, sl.z, 7); }
+        const liv = liveryOf(sl.kind);
+        const c = sl.rec || (sl.rec = { kind: sl.kind, model: true, x: sl.x, y: 0, z: sl.z, rot: sl.yaw, color: liv !== null && liv !== undefined ? liv : sl.kind === 'police' ? 0x111111 : 0xd8d8d2, jobSlot: sl, taken: false, col: null });
+        c.y = this.world.groundAt(sl.x, sl.z); c.taken = false;
+        const key = PK.key(sl.x, sl.z);
+        let b = PK.buckets.get(key);
+        if (!b) PK.buckets.set(key, b = []);
+        if (!b.includes(c)) b.push(c);
+        c.col = cols.addOBB(c.x, c.z, S.L / 2 - 0.05, Math.max(S.W, S.box ? S.box.w : 0) / 2 - 0.05, Math.PI / 2 - c.rot, c.y, c.y + S.H, { parked: c });
+        PK.dirty = true;
+        sl.parked = true;
+        return true;
+    }
+    unpark(sl) {
+        const g = this.game, PK = g.parked, c = sl.rec;
+        sl.parked = false;
+        if (!PK || !c) return;
+        const b = PK.buckets.get(PK.key(c.x, c.z));
+        if (b) { const k = b.indexOf(c); if (k >= 0) { b[k] = b[b.length - 1]; b.pop(); } if (!b.length) PK.buckets.delete(PK.key(c.x, c.z)); }
+        if (c.col) { this.world.colliders.removeList([c.col]); c.col = null; }
+        PK.dirty = true;
+    }
+    // The real car in the bay (its body is there already: nothing is grown in this frame). False if the bay is not free.
     spawn(sl) {
         const g = this.game;
-        if (g.parked) g.parked.clearAround(sl.x, sl.z, 7);
         // (a car nobody drives that stands in the bay is cleared away; anything else: later)
         for (let i = g.vehicles.length - 1; i >= 0; i--) {
             const v = g.vehicles[i];
             if (Math.hypot(v.group.position.x - sl.x, v.group.position.z - sl.z) > 7.5) continue;
-            if (v !== g.vehicle && v !== g.ownCar && !v.owned && !v.rental && !v.mission && !v.policeCar && (v.npcBrake || v.npc) && !v.hasDriver) g.removeVehicle(v); else return;
+            if (v !== g.vehicle && v !== g.ownCar && !v.owned && !v.rental && !v.mission && !v.policeCar && (v.npcBrake || v.npc) && !v.hasDriver) g.removeVehicle(v); else return false;
         }
+        if (sl.parked) this.unpark(sl);
+        else if (g.parked && !sl.cleared) { sl.cleared = true; g.parked.clearAround(sl.x, sl.z, 7); }
         const liv = liveryOf(sl.kind);
         const v = g.spawnCar(sl.kind, sl.x, sl.z, sl.yaw, { paint: liv !== null && liv !== undefined ? liv : sl.kind === 'police' ? 0x111111 : 0xd8d8d2, finish: 'gloss', tint: 0.4 });
-        v.awake = false; v.rental = true; v.jobSlot = sl; v.locked = false;
+        v.awake = true; v.rental = true; v.jobSlot = sl; v.locked = false;
         v.controls.handbrake = 1;
         v.syncVisual(1, 0);
         sl.vehicle = v; sl.tried = 0;
+        return true;
     }
     updateSlots() {
         const g = this.game, P = g.range && g.range.active ? g.range.back : g.playerPos();
         for (const sl of this.slots) {
             const dx = P.x - sl.x, dz = P.z - sl.z;
-            if (Math.abs(dx) > 600 || Math.abs(dz) > 600) { if (sl.vehicle && !g.vehicles.includes(sl.vehicle)) sl.vehicle = null; if (!sl.vehicle) continue; }
+            if ((Math.abs(dx) > 600 || Math.abs(dz) > 600) && !sl.vehicle && !sl.parked) continue;
             const away = Math.hypot(dx, dz), v = sl.vehicle;
             if (v && g.vehicles.includes(v)) {
                 const vp = v.group.position, moved = Math.hypot(vp.x - sl.x, vp.z - sl.z) > 12;
                 const busy = g.vehicle === v || (this.act.current && this.act.current.car === v) || v.towed;
-                if (!busy && !moved) { const near = away < 45; if (near !== (v.awake !== false)) { v.awake = near; v.controls.handbrake = 1; v.controls.throttle = 0; } }
-                if (!busy && ((moved && away > 240 && vp.distanceTo(P) > 240) || (!moved && away > FAR))) { g.removeVehicle(v); sl.vehicle = null; }
-            } else {
-                sl.vehicle = null;
-                if (away > 450) { sl.tried = 0; continue; }
-                // (its body is grown off the main thread first; it is made out of sight where it
-                // can be: beyond 60 m, or at once when a game starts beside it)
-                prebuild.want(sl.kind, 0, { whole: true });
-                sl.tried++;
-                if (away < NEAR && (isBuilt(sl.kind, 0) || sl.tried > 6) && (away > 60 || g.playTime < 3 || sl.tried > 15)) this.spawn(sl);
+                if (busy) continue;
+                // left somewhere else: taken back when nobody is near; in its bay with the player gone: a parked car again
+                if (moved) { if (away > 240 && vp.distanceTo(P) > 240) { g.removeVehicle(v); sl.vehicle = null; } }
+                else if (away > CLOSE + 25) { g.removeVehicle(v); sl.vehicle = null; if (away < FAR) this.park(sl); }
+                continue;
             }
+            sl.vehicle = null;
+            // (the parked one was driven into and woke as a car of its own, or was taken: the bay is empty for now)
+            if (sl.parked && sl.rec.taken) { sl.parked = false; sl.rec.col = null; sl.gone = g.realTime + 120; }
+            if (sl.gone && (g.realTime < sl.gone || away < 200)) { if (g.realTime > sl.gone + 600) sl.gone = 0; continue; }
+            sl.gone = 0;
+            if (away > FAR) { if (sl.parked) this.unpark(sl); continue; }
+            // (the body for the real car is grown off the main thread before the player is close)
+            if (away < CLOSE + 80) prebuild.want(sl.kind, 0, away < CLOSE + 20 ? WANT_NOW : WANT_SOON);
+            if (away < CLOSE && isBuilt(sl.kind, 0)) { if (this.spawn(sl)) continue; }
+            if (!sl.parked && away < NEAR) this.park(sl);
         }
     }
     // The base of a job nearest a point (a place of actsites.js), or null.
@@ -461,24 +504,31 @@ export class Jobs {
         _v.set(0, b ? b.y1 + 0.5 : (P ? P.H : 2) + 0.2, b ? P.fo + P.wb / 2 - b.x0 + 0.3 : 0.5);
         v.pointWorld(_v, _p);
         g.camera.getWorldDirection(_d);
-        const h = Math.hypot(_d.x, _d.z) || 1, pitch = clamp(Math.atan2(_d.y, h) + 0.3, -0.05, 0.8);
+        const h = Math.hypot(_d.x, _d.z) || 1, pitch = clamp(Math.atan2(_d.y, h) + 0.3, -0.6, 0.8);
         const dx = _d.x / h * Math.cos(pitch), dz = _d.z / h * Math.cos(pitch), dy = Math.sin(pitch);
         this.sprayT = 0.25;
+        // (the camera stays where the mouse put it while the water is on: it is the aim)
+        if (g.rig && g.rig.orbitTimer !== undefined) g.rig.orbitTimer = Math.max(g.rig.orbitTimer, 1.6);
         if (this.jet.spray(dt, _p.x, _p.y, _p.z, dx, dy, dz)) this.douse(this.jet.hit, dt, rate);
     }
     douse(hit, dt, rate) {
         const F = this.game.crimes && this.game.crimes.fire;
         if (!F) return;
         for (let i = 0; i < F.nodes.length; i++) {
-            const n = F.nodes[i], r = n.r + 2.4, dx = n.x - hit.x, dz = n.z - hit.z, dy = hit.y - n.y;
-            if (dx * dx + dz * dz > r * r || dy < -3 || dy > (n.tall || 3) + 3) continue;
+            const n = F.nodes[i], r = n.r + 3.2, dx = n.x - hit.x, dz = n.z - hit.z, dy = hit.y - n.y;
+            if (dx * dx + dz * dz > r * r || dy < -4 || dy > (n.tall || 3) + 4) continue;
             n.fuel = Math.min(n.fuel, 6) - 4.5 * rate * dt;
             this.doused = (this.doused || 0) + dt;
         }
     }
     blips(out) {
         const g = this.game;
-        for (const sl of this.slots) if (sl.vehicle && sl.vehicle !== g.vehicle) { sl.blip.x = sl.vehicle.group.position.x; sl.blip.z = sl.vehicle.group.position.z; out.push(sl.blip); } else if (!sl.vehicle) { sl.blip.x = sl.x; sl.blip.z = sl.z; out.push(sl.blip); }
+        for (const sl of this.slots) {
+            const v = sl.vehicle;
+            if (v === g.vehicle && v) continue;
+            sl.blip.x = v ? v.group.position.x : sl.x; sl.blip.z = v ? v.group.position.z : sl.z;
+            out.push(sl.blip);
+        }
     }
     selfTest(kind, T) { return jobSelfTest(this, kind, T); }
 }
@@ -743,7 +793,7 @@ class FireRun extends Run {
             if (a.type === want) break;
         }
         if (!sp) { J.act.endActivity('No calls right now'); return; }
-        this.spot = sp; this.stage = 'go'; this.lit = false; this.n = 0; this.countT = 0; this.spreadT = 0; this.sprayed = false; this.car = null; this.litT = 0;
+        this.spot = sp; this.stage = 'go'; this.lit = false; this.n = 0; this.countT = 0; this.spreadT = 0; this.sprayed = false; this.car = null; this.litT = 0; this.dry = 0;
         this.at = A;
         c.time = 0; c.limit = Math.round((50 + sp.dist / 8) * J.tight(c.level));
         c.target = A; c.label = { car: 'Car fire', building: 'Building fire', field: 'Field fire' }[A.type]; c.what = 'fire: spray water on it until it is out';
@@ -858,12 +908,13 @@ class FireRun extends Run {
         // it spreads while nobody fights it (quicker at the higher levels)
         this.spreadT += dt;
         if (this.spreadT > Math.max(4, 9 - c.level * 0.5)) { this.spreadT = 0; if (this.n < 14) this.spread(); }
-        // a burning car left for a minute goes up
-        if (this.car && this.car.fire && !this.car.wreck && this.litT > 75 && this.car.fire.fuse > 1e8) this.car.fire.fuse = this.car.fire.t + 3;
+        // a burning car left for more than a minute goes up (not while water is kept on it)
+        this.dry = (this.dry || 0) + dt;
+        if (this.car && this.car.fire && !this.car.wreck && this.litT > 75 && this.dry > 12 && this.car.fire.fuse > 1e8) this.car.fire.fuse = this.car.fire.t + 3;
         // the cannon
         if (g.vehicle === v && J.jobOf(v) === 'fire') {
             if (this.dist < 60) g.ui.hint('Hold the left mouse button (or H) to spray water: aim with the camera');
-            if (J.sprayT > 0) { this.sprayed = true; this.spreadT = Math.min(this.spreadT, 2); }
+            if (J.sprayT > 0) { this.sprayed = true; this.spreadT = 0; this.dry = 0; }          // (it does not spread while water is on it)
         } else if (this.dist < 40) g.ui.hint('Fight it from the fire engine: its cannon sprays water');
     }
     hud() {
@@ -979,11 +1030,11 @@ class RubbishRun extends Run {
             // the sacks stand on the pavement beside the kerb
             const e = sp.edge, A = world.plan.nodes[e.a], B = world.plan.nodes[e.b], dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len;
             const bx = sp.x - dz * 2.4, bz = sp.z + dx * 2.4;
-            this.stops.push({ x: sp.x, z: sp.z, bx, bz, n: 3 + (k % 2), gone: false, list: null });
+            this.stops.push({ x: sp.x, z: sp.z, y: sp.y !== undefined ? sp.y : world.groundAt(sp.x, sp.z), bx, bz, n: 3 + (k % 2), gone: false, list: null });
             len += sp.dist; from = sp;
         }
         if (this.stops.length < 2) { J.act.endActivity('No round today'); return; }
-        for (const s of this.stops) s.sack = { x: s.bx, y: world.groundAt(s.bx, s.bz, 500), z: s.bz, n: s.n, gone: false };
+        for (const s of this.stops) s.sack = { x: s.bx, y: world.groundAt(s.bx, s.bz, s.y + 2), z: s.bz, n: s.n, gone: false };
         this.sackList = this.stops.map((s) => s.sack);
         J.drawSacks(this.sackList);
         this.idx = 0; this.hold = 0; this.stage = 'round'; this.thudT = 0;

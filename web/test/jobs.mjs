@@ -99,11 +99,13 @@ const toBase = async (job, wantSite = true) => {
         window.__sl = sl;
         const at = sl.at || sl, v = g.vehicle;
         v.place(at.x, g.world.groundAt(at.x, at.z), at.z, sl.yaw); v.vel.set(0, 0, 0);
-        g.activities.map.nearT = 0; g.playTime = 0;
+        g.activities.map.nearT = 0;
         return { x: sl.x, z: sl.z, yaw: sl.yaw, name: sl.name, site: sl.site ? { x: sl.site.x, z: sl.site.z, name: sl.site.name } : null };
     }, { job, wantSite });
     if (!r) return null;
-    const n = await stepUntil((g) => { g.playTime = Math.min(g.playTime, 1); return window.__sl.vehicle && g.vehicles.includes(window.__sl.vehicle); }, 1500);
+    // (the real car's body is grown in a worker: the page has to be let breathe for its answer to arrive)
+    let n = -1;
+    for (let k = 0; k < 60 && n < 0; k++) { n = await stepUntil((g) => window.__sl.vehicle && g.vehicles.includes(window.__sl.vehicle), 30); if (n < 0) await page.waitForTimeout(200); }
     r.appeared = n >= 0;
     return r;
 };
@@ -281,6 +283,7 @@ check('fire', async () => {
     await key('KeyE');
     if ((await state()).job !== 'fire') return fail('E did not start the shift');
     const seen = [];
+    await page.keyboard.down('Space');          // (the handbrake held, as anyone would on a hill)
     for (let round = 0; round < 3; round++) {
         const A = await ev(() => {
             const g = window.__NH, c = g.activities.current, run = c.run, A = run.at, v = g.vehicle;
@@ -314,19 +317,25 @@ check('fire', async () => {
         const out = await ev(async (A) => {
             const g = window.__NH, J = g.jobs; g.timeScale = 0; const F = g.crimes.fire, c = g.activities.current, level = c.done, v = g.vehicle;
             const nodes = () => F.nodes.filter((n) => n.by === 'job' && Math.abs(n.x - A.x) < 70 && Math.abs(n.z - A.z) < 70);
-            let frames = 0;
+            let frames = 0, turn = 0, missed = 0;
+            const sp = c.run.spot, ux = Math.sin(sp.yaw), uz = Math.cos(sp.yaw);
             while (c.done === level && g.activities.current === c && frames < 9000) {
                 const list = nodes();
                 if (!list.length) { g.frame(); frames++; continue; }
-                const n = list[0], vp = v.group.position, d = Math.hypot(n.x - vp.x, n.z - vp.z);
+                const n = list[turn % list.length], vp = v.group.position, d = Math.hypot(n.x - vp.x, n.z - vp.z);
                 let best = 0, bd = 1e9;
-                for (let pch = -0.45; pch <= 0.5; pch += 0.05) {
+                for (let pch = -0.9; pch <= 0.5; pch += 0.07) {
                     g.debugCam = { x: vp.x, y: vp.y + 3, z: vp.z, yaw: Math.atan2(n.x - vp.x, n.z - vp.z), pitch: pch };
                     g.frame(); frames++;
-                    if (J.jet.has) { const e = Math.abs(Math.hypot(J.jet.hit.x - vp.x, J.jet.hit.z - vp.z) - d); if (e < bd) { bd = e; best = pch; } }
+                    if (J.jet.has) { const e = Math.hypot(J.jet.hit.x - n.x, J.jet.hit.z - n.z); if (e < bd) { bd = e; best = pch; } }
                 }
                 g.debugCam = { x: vp.x, y: vp.y + 3, z: vp.z, yaw: Math.atan2(n.x - vp.x, n.z - vp.z), pitch: best };
-                for (let k = 0; k < 240 && F.nodes.includes(n) && c.done === level; k++) { g.frame(); frames++; }
+                for (let k = 0; k < 200 && F.nodes.includes(n) && c.done === level; k++) { g.frame(); frames++; }
+                if (F.nodes.includes(n)) {
+                    // not reached from here: the next spot, and after a few the engine moves along the road (as a player would)
+                    turn++; missed++;
+                    if (missed % 3 === 0) { const far = A.type === 'building' ? 8 : 14, k = ((missed / 3) % 2 ? 1 : -1) * (far + 6 * Math.floor(missed / 6)), x = sp.x + ux * k, z = sp.z + uz * k; v.place(x, g.world.groundAt(x, z), z, Math.atan2(A.x - x, A.z - z)); v.vel.set(0, 0, 0); }
+                }
             }
             return { ok: c.done === level + 1, frames };
         }, A);
@@ -339,6 +348,7 @@ check('fire', async () => {
         if (!out.ok) return fail(`${A.type}: the fire would not go out (${seen.join('; ')})`);
         await step(10);
     }
+    await page.keyboard.up('Space');
     const s = await state();
     await endAll();
     log(`fire: ${seen.join('; ')}; level ${s.level}`);
@@ -393,7 +403,7 @@ check('rubbish', async () => {
     if ((await state()).job !== 'rubbish') return fail(`E did not start the round (hint "${(await state()).hint}")`);
     const st = await ev(() => { const g = window.__NH, c = g.activities.current, s = c.run.stops[0], v = g.vehicle; v.place(s.x, g.world.groundAt(s.x, s.z), s.z, v.yaw); v.vel.set(0, 0, 0); return { x: s.bx, z: s.bz, n: c.run.stops.length, sacks: g.jobs.sacks.count }; });
     await step(3);
-    await shot('rubbish_1_sacks', { x: st.x, z: st.z, a: 2, d: 8, h: 3, up: 0.3 });
+    await shot('rubbish_1_sacks', { x: st.x, z: st.z, a: await ev(() => window.__NH.vehicle.yaw + Math.PI), d: 7, h: 4, up: 0.3 });
     const r = await ev(async () => {
         const g = window.__NH; g.timeScale = 0; const c = g.activities.current, run = c.run, v = g.vehicle;
         for (let k = 0; k < run.stops.length && g.activities.current === c && c.done === 0; k++) { const s = run.stops[k]; v.place(s.x, g.world.groundAt(s.x, s.z), s.z, v.yaw); v.vel.set(0, 0, 0); for (let i = 0; i < 400 && run.idx === k; i++) g.frame(); }
@@ -506,8 +516,10 @@ encounter('chase', false, async () => {
     return r.units > 0 && r.speed > 5 ? null : fail('no real chase');
 });
 encounter('robbery', true, async () => {
-    await step(50);
-    await shot('enc_robbery_1', await ev(() => { const s = window.__s; return { x: s.x, z: s.z, a: 2.5, d: 9, h: 3 }; }));
+    await step(25);
+    await ev(() => { const g = window.__NH, r = g.activities.current.robber, P = g.player.pos; g.rig.yaw = Math.atan2(r.x - P.x, r.z - P.z); g.rig.pitch = -0.1; });
+    await step(6);
+    await shot('enc_robbery_1', null);
     await ev(() => { const g = window.__NH, c = g.activities.current; g.peds.shoved(c.robber, 1, 0); });
     await stepUntil((g) => g.activities.current.state === 'ground', 300);
     await step(20);
@@ -537,7 +549,9 @@ encounter('drunk', false, async () => {
     const r = await ev(() => {
         const g = window.__NH, c = g.activities.current, q = c.pur.car;
         let minS = 1, maxS = -1;
+        g.timeScale = 0;
         for (let i = 0; i < 600; i++) { g.frame(); minS = Math.min(minS, q.controls.steer); maxS = Math.max(maxS, q.controls.steer); }
+        g.timeScale = 1e-7;
         return { minS, maxS, speed: q.speed };
     });
     await shot('enc_drunk', await ev(() => { const g = window.__NH, c = g.activities.current, p = c.pur.car.group.position; return { x: p.x, z: p.z, a: c.pur.car.yaw + 0.4, d: 13, h: 6 }; }));
@@ -546,20 +560,27 @@ encounter('drunk', false, async () => {
     return r.maxS - r.minS > 0.5 ? null : fail('the drunk driver drove straight');
 });
 encounter('fight', true, async () => {
+    await ev(() => { const g = window.__NH, s = window.__s, P = g.player.pos; g.rig.yaw = Math.atan2(s.x - P.x, s.z - P.z); g.rig.pitch = -0.15; });
     await step(60);
-    await shot('enc_fight', await ev(() => { const s = window.__s; return { x: s.x, z: s.z, a: 2.2, d: 5.5, h: 2 }; }));
+    await shot('enc_fight', null);
     await endAll();
     return null;
 });
 encounter('lostdog', true, async () => {
-    await step(60);
-    await shot('enc_lostdog', await ev(() => { const d = window.__NH.activities.current.dog; return { x: d.x, z: d.z, a: 2.2, d: 5, h: 1.6, up: 0.3 }; }));
+    await ev(() => { const g = window.__NH, d = g.activities.current.dog, P = g.player.pos; g.rig.yaw = Math.atan2(d.x - P.x, d.z - P.z); g.rig.pitch = -0.2; });
+    await step(40);
+    await ev(() => { const g = window.__NH, d = g.activities.current.dog, P = g.player.pos; g.rig.yaw = Math.atan2(d.x - P.x, d.z - P.z); });
+    await step(4);
+    await shot('enc_lostdog', null);
     await endAll();
     return null;
 });
 encounter('loose', true, async () => {
-    await step(60);
-    await shot('enc_loose', await ev(() => { const a = window.__NH.activities.current.a; return { x: a.x, z: a.z, a: 2.2, d: 7, h: 2.2, up: 0.6 }; }));
+    await ev(() => { const g = window.__NH, a = g.activities.current.a, P = g.player.pos; g.rig.yaw = Math.atan2(a.x - P.x, a.z - P.z); g.rig.pitch = -0.2; });
+    await step(40);
+    await ev(() => { const g = window.__NH, a = g.activities.current.a, P = g.player.pos; g.rig.yaw = Math.atan2(a.x - P.x, a.z - P.z); });
+    await step(4);
+    await shot('enc_loose', null);
     await endAll();
     return null;
 });
@@ -690,7 +711,10 @@ try {
     for (const c of checks.filter(wanted)) {
         const t0 = Date.now();
         let res;
-        try { res = await c.run(); } catch (e) { res = `threw: ${String(e && e.stack || e).slice(0, 500)}`; }
+        try { res = await c.run(); } catch (e) {
+            res = `threw: ${String(e && e.stack || e).slice(0, 500)}`;
+            try { res += ` | ${JSON.stringify(await ev(() => { const g = window.__NH; return { state: g.state, mode: g.mode, health: g.weapons.health, down: !!g.weapons.down, wanted: g.police.wanted, cur: g.activities.current && g.activities.current.kind, msg: document.getElementById('msg').textContent, big: (g.ui.e.big || {}).textContent }; }))}`; } catch (e2) { /* the page is gone */ }
+        }
         results.push({ name: c.name, res });
         log(`${res ? 'FAIL' : 'ok  '} ${c.name}${res ? `: ${res}` : ''} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
         try { await endAll(); await page.keyboard.up('KeyW'); await page.keyboard.up('KeyA'); await page.keyboard.up('KeyS'); await page.mouse.up(); } catch (e) { /* next */ }

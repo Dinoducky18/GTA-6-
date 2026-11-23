@@ -452,7 +452,7 @@ time and the best; money at the end; best times and scores saved per place):
 | Taxi, tow yard, paramedic, fire callouts, refuse depot, bus depot | everywhere (the depots in the city and the suburbs) | the service jobs of jobs.js, started in the service vehicle parked at the place: see "Jobs and street encounters" below |
 | Bounty | everywhere | a wanted man is seen 160 to 380 m away; by the place he runs, drives off in his car, or fights back with two friends (below) |
 | Rampage | city and suburbs, on foot | a marked gang comes at the player and only the gang counts: with a submachine gun, with a bat only, from a car, or with petrol bombs (below) |
-| Encounters | everywhere | start by themselves as you pass (driving or walking, by the kind; not with stars, in a mission or another activity, and not within 75 s of the last one): eight kinds (below); four minutes before the same place comes back |
+| Encounters | everywhere | start by themselves as you pass (driving or walking, by the kind; not with stars, in a mission or another activity, not within 110 s of the last one, and three times in five that a place is passed): eight kinds (below); four minutes before the same place comes back |
 | Car meet | malls, petrol stations, truck stops, avenues | the judges rate the car you drive in (power to weight, tuning, finish, damage), $8 a point |
 | Shooting range | country and industry | the gun shops' range hall (sixty seconds), from anywhere |
 | Gym, basketball, pitch and putt, tennis, bowling, arcade, darts (bars), dancing (clubs), fishing | by their places | a bar runs up and down; E stops it on the green part. Gym: twelve reps, health back, fitness kept; free throws; six shots at the pin; a tennis rally; five frames of bowling; an arcade game that gets quicker; nine darts and a drink (+20 health); twelve beats on the dance floor for tips (an hour passes); fishing: cast, then reel five times (the fish and its weight; best weight kept) |
@@ -544,9 +544,11 @@ rampages, `jobtests.js` their scripted play for `activitymap.mjs --play 1`.
 beside the marker of every tow yard, paramedic station, fire station, taxi rank, refuse
 depot and bus depot that `actsites.js` places, at the three counties' hospitals (an
 ambulance), at the taxi ranks of the world's own spots, and at the police stations (a
-patrol car). 107 bases in all; the vehicle is made when the player comes within 190 m
-(out of sight where that can be) and dropped again 300 m away, as `fleet.js` does with
-its boats and aircraft, and it is free to take (F). In the driver's seat the screen
+patrol car). 107 bases in all; within 240 m the vehicle stands there as one of the parked cars'
+instances, within 42 m it is a real car, free to take (F), and it is a parked one again
+when the player has gone (taken somewhere else and left, it is fetched back when nobody
+is near, as `fleet.js` does with its boats and aircraft). On a country road it stands
+on the verge. In the driver's seat the screen
 shows the key: **E: start a tow shift** (or a paramedic shift, fire calls, a taxi shift,
 a rubbish round, a bus route, look for offenders). The same vehicle taken from the
 traffic works as well. The jobs' markers still start them: in the service vehicle, E at
@@ -588,7 +590,9 @@ drivers, 18 lifts, 31 breakdowns, 17 fights, 15 lost dogs, 11 loose animals in C
 only, 2 robberies by the shops) are plain data until the player passes within 45 m,
 moving, for three seconds: driving for a chase, a drunk driver, a lift and a breakdown,
 walking for the others. Never in a mission, during another activity or with stars, and
-not within 75 seconds of the last one; a place is quiet for four minutes afterwards.
+not within 110 seconds of the last one; three passes in five start it (the other two leave
+the place quiet for a minute and a half), and a place is quiet for four minutes after its
+encounter.
 
 | Encounter | How it plays |
 | --- | --- |
@@ -645,7 +649,20 @@ are in the scene from the start, so their programs are compiled behind the loadi
 screen. Measured with `node web/test/jobs.mjs cost` (lite build, Low, software rendering
 on the shared build machine, a city street):
 
-COSTTABLE
+| What | Cost |
+| --- | --- |
+| Shader programs | 109 before play, 109 after a tow shift and a fire call: none compiled in play |
+| `jobs.update` with no job on (every frame) | 0.0006 ms |
+| The 107 bases looked over (once a second) | 0.001 ms |
+| Their places for the maps (ten times a second) | 0.03 ms |
+| A base's vehicle further than 42 m away | one of the parked cars' instances (`ai/parked.js`: a draw call or two for all cars of a model, shared with the street's parked cars) |
+| A base's vehicle within 42 m (a real car to get into) | 21 draw calls (109 with the tow truck, 88 without, at the same place), as any car that is driven |
+| A tow shift with a car on the hook | 0.02 ms a frame (the shift and `jobs.update`); 2 draw calls for the lift, 1 for the arrow while the car is looked for |
+| A fire call with the cannon on it | 0.04 ms a frame; no draw call of its own (the flames and their glow are `crime/fire.js`'s two, the water the gun effects' particles) |
+| Stretcher, sacks, arrows | 1 draw call each while shown |
+
+A base's vehicle is made into a real car only when its body is ready (grown in the
+worker from 120 m away), so getting near one does not grow a body in a frame.
 
 **Saved** in `game.progress.jobs` (per job: `lv`, `n`, `c`, `best`, `r`), with the
 rest of the progress; the bests of bounties, rampages and encounters stay in
