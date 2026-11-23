@@ -117,7 +117,8 @@ function glassBase(car, mesh, src) {
 }
 
 // o: { quiet: true } puts a kept crash back (no sound, nothing flies, panels and glass are set by the caller);
-//    { soft: true } the car is a soft body just now (its wheels are the solver's)
+//    { soft: true } the car is a soft body just now (its wheels are the solver's);
+//    { dent } the depth of the dent Car.crash made with it (kept with the crash, for a save)
 export function crumple(car, lp, ld, impact, o) {
     if (!car.bodyGeo || !car.basePos || !car.spec || car.glb) return 0;
     const quiet = !!(o && o.quiet), soft = !!(o && o.soft) || !!car._soft;
@@ -126,7 +127,8 @@ export function crumple(car, lp, ld, impact, o) {
     if (!quiet) {
         // what a save keeps: the crashes themselves (the hardest sixteen)
         const log = car.crushLog || (car.crushLog = []);
-        const e = [+lp.x.toFixed(2), +lp.y.toFixed(2), +lp.z.toFixed(2), +ld.x.toFixed(2), +ld.y.toFixed(2), +ld.z.toFixed(2), +impact.toFixed(1)];
+        // (the eighth number: the depth of the cheap model's own dent that went with it, Car.dent; 0 for a soft body)
+        const e = [+lp.x.toFixed(3), +lp.y.toFixed(3), +lp.z.toFixed(3), +ld.x.toFixed(4), +ld.y.toFixed(4), +ld.z.toFixed(4), +impact.toFixed(2), +((o && o.dent) || 0).toFixed(4)];
         if (log.length < 16) log.push(e);
         else { let m = 0; for (let i = 1; i < log.length; i++) if (log[i][6] < log[m][6]) m = i; if (log[m][6] < impact) log[m] = e; }
     }
@@ -257,7 +259,7 @@ const unpack16 = (s, scale, signed) => {
 
 // The solver's state of a damaged soft body (softbody_vehicle.js saveDamage), packed: node positions and the
 // cage to half a millimetre, rest lengths to a tenth (or less finely for a vehicle with beams over 6.5 m).
-function packSoft(d) {
+export function packSoft(d) {
     if (!d || !d.shape || !d.restLen) return null;
     let longest = 0;
     for (let i = 0; i < d.restLen.length; i++) if (d.restLen[i] > longest) longest = d.restLen[i];
@@ -270,7 +272,7 @@ function packSoft(d) {
         p: Math.round(d.plastic), g: Array.from(d.gEnergy || [], (v) => Math.round(v)), bd: +(d.baseDamage || 0).toFixed(3), d: +(d.damage || 0).toFixed(3), c: d.cage ? pack16(d.cage, 5e-4, true) : null,
     };
 }
-function unpackSoft(k) {
+export function unpackSoft(k) {
     if (!k || !k.s || !k.r) return null;
     const shape = unpack16(k.s, 5e-4, true), restLen = unpack16(k.r, k.rs || 1e-4, false);
     if (shape.length !== k.n || restLen.length !== k.nb) return null;
@@ -312,8 +314,11 @@ export function applyLook(car, look, damage) {
         if (damage > 0) car.damage = damage;
         for (const h of look.hits || []) {
             if (!Array.isArray(h) || h.length < 7 || !h.every((v) => Number.isFinite(v))) continue;
-            crumple(car, _lp.set(h[0], h[1], h[2]), _ld.set(h[3], h[4], h[5]).normalize(), h[6], { quiet: true });
-            addHit(car.material, h[0], h[1], h[2], 0.6);
+            _lp.set(h[0], h[1], h[2]); _ld.set(h[3], h[4], h[5]).normalize();
+            // (the cheap model's own dent first, as in the crash; replaying: the panels are not asked again)
+            if (h[7] > 0 && car.dent) { car.replaying = true; try { car.dent(_lp, _ld, Math.min(0.35, h[7])); } finally { car.replaying = false; } }
+            crumple(car, _lp, _ld, h[6], { quiet: true });
+            if (!(h[7] > 0)) addHit(car.material, h[0], h[1], h[2], 0.6);       // (the paint scratched there; the dent does it itself)
         }
         if (look.hits && look.hits.length) car.crushLog = look.hits.slice(0, 16);
         const soft = unpackSoft(look.soft);

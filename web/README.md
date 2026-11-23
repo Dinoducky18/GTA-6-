@@ -2742,6 +2742,11 @@ saves now and sets `game.saveOk`; `game.startGame(true, slot)` loads. Storage
 `sbs.save.v1.slot1` to `.slot3`; `listSaves()`, `loadGame(slot)`, `saveGame(g, slot)`,
 `deleteSave(slot)`, `exportSave(slot)`, `importSave(text, slot)`, `storageErrorText()`.
 A save carries `summary: { who, place, money, playTime }` for the slots screen.
+Each character's car is kept with its damage: the number as before (`carDamage`) and
+how it looks (`carLook`, `saveLook()` and `restoreDamage()` in `vehicles/crumple.js`:
+the crashes of a car on the cheap model, the solver's packed state of a soft body, the
+glass, lamps, panels and tyres; 0.3 to 7 kB). A save without `carLook` (an older one)
+loads as before, with dents to match the number.
 Settings and a save that an earlier version stored as `neonharbor.settings.v1` and
 `neonharbor.save.v1` are copied to the new keys once, at the first read (which is after
 `storageReady()`), and left where they were; `sbs.migrated` marks that it was done.
@@ -2862,9 +2867,9 @@ compiled no program while all of the above happened).
 `web/src/physics/` holds a node-and-beam soft-body solver and vehicles built on it, in
 the manner of BeamNG: every vehicle is 126 to 192 point masses joined by 1,047 to 1,371
 beams that stretch, bend for good and break. It is **switched on in the game by
-default** (`settings.softBody` in `core/settings.js`; not in the settings screen:
-`window.__NH.settings.softBody = false` in the console, or in the saved settings, turns
-it off). The game has one marked hook (`SOFT-BODY HOOK` in `game/game.js` and
+default** (`settings.softBody` in `core/settings.js`; Settings, Picture, "Soft-body
+cars"; the "Potato" button there switches it off, and the car is then on the cheap model,
+which folds in a crash too: see "Crash damage that shows" above). The game has one marked hook (`SOFT-BODY HOOK` in `game/game.js` and
 `core/settings.js`): the player's car, the physics cars within 30 m of the player and
 those that have just been hit within 90 m run on the soft-body solver in a Web Worker
 (up to the quality's cap), and everything else stays on the cheap model. So the car the
@@ -3037,6 +3042,8 @@ host.setControls(h, controls);
 host.update(dt);                                          // once per frame
 host.sample(h);                                           // h.pos, h.quat, h.cage, h.wheels, h.parts between the last two ticks
 h.speed, h.rpm, h.gear, h.damage, h.skid, h.plastic, h.broken, host.events(h)   // { impact, pos, broke, scrape } since last asked
+h.nodes, h.beams, h.bent                                  // how many nodes and beams the body has, and how many beams are bent for good
+                                                          //   (rest length off by more than half a percent; the frame counter shows them)
 const out = host.demote(h);                               // { pos, quat, vel, angVel, rpm, gear, damage (give back to promote), damageLevel, cage }
 const seq = host.kick(h, dv, dw, at);                     // a rigid push; h.cur shows it once host.acked >= seq (see the seam, below)
 host.impulse(h, x, y, z, jx, jy, jz, r); host.burstTyre(h, i);
@@ -3047,7 +3054,8 @@ Every frame the host sends has a number and the state that answers it carries th
 number back: `host.acked` is the last frame answered. A state made before a `setPose()`
 reached the simulation is not taken for that body.
 
-Caps on soft bodies at once: low 2, medium 4, high 6, ultra 10 (`SoftbodyHost.CAPS`).
+Caps on soft bodies at once: very low 2, low 2, medium 4, high 6, ultra 10
+(`SoftbodyHost.CAPS`), and 2 with "Crash detail: Simple" whatever the quality.
 The worker never runs more than 6 ticks (50 ms of game time) per message and the host
 never has more than 3 messages outstanding: if the machine cannot keep up, the soft
 bodies go into slow motion and `host.stats.load` (solver time per game time) says so;
@@ -3253,14 +3261,16 @@ process, and the true figures on a quiet machine may be somewhat better):
   each other: one impulse at a corner of the boxes, with the spin that gives. After a
   hard crash the soft car's box can stay up to a metre inside the other's (its own
   front is that much shorter by then).
-- Moving a car's 30,000 to 50,000 vertices to follow the cage takes 2 to 4 ms each time
-  the shape changes (now at most 30 times a second): a crash costs that per update.
-- With the hook on, a promoted car's mesh is deformed here by moving the body
-  geometry's vertices with the cage; doors, bonnet and bumpers of the mesh do not swing
-  or fall off until the car meshes take `partState` (the physics does it; the demo
-  shows it). Wheels follow their hubs. Props that break off and parked cars that wake
-  up are handled by the game as before; a bump from a cheap-model car arrives as a
-  push plus a dent at the point of contact, not node by node. Two soft bodies have been
+- Moving a car's vertices to follow the cage takes 2 to 8 ms each time the shape
+  changes on the build machine (at most 30 times a second, 10 with "Crash detail:
+  Simple"): a crash costs that per update, for the vertices whose cage nodes have moved
+  (see "Crash damage that shows", Cost).
+- With the hook on, a promoted car's mesh follows the cage and its doors, bonnet, boot
+  and bumpers follow the solver's parts (`applySoftState` in `vehicles/cage.js`). Wheels
+  follow their hubs. Props that break off and parked cars that wake up are handled by
+  the game as before; a bump from a cheap-model car arrives in the solver as a push plus
+  a dent at the point of contact, not node by node, and the drawn body takes the cheap
+  model's fold there as well (`vehicles/crumple.js`), so that it shows the crash. Two soft bodies have been
   run side by side in the game (`softbody_seam.mjs`); two soft bodies colliding there
   are covered by the solver's tests but not by a run of the game.
 - Cars do not collide with their own parts (a door can swing a little way into the

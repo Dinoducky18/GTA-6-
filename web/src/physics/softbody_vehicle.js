@@ -1385,22 +1385,23 @@ export function softbodyVehicleLib(core) {
                 this.shape.set(d.shape);
                 this.placed = false;            // the next setPose() places this shape
             }
-            if (d.restLen) {
+            // (lengths are checked: a state kept in a save may be from a version that built the vehicle otherwise)
+            if (d.restLen && d.restLen.length === b.nb) {
                 const keep = this.meta.rack.map((q) => q.beam);
                 const steer = keep.map((i) => b.bL[i]);
                 b.bL.set(d.restLen);
                 keep.forEach((i, n) => { b.bL[i] = steer[n]; });
             }
-            if (d.broken) {
+            if (d.broken && d.broken.length === b.nb) {
                 b.bBroken.set(d.broken);
                 b.gBroken.fill(0);
                 let n = 0;
                 for (let i = 0; i < b.nb; i++) if (b.bBroken[i]) { b.gBroken[b.bGroup[i]]++; n++; }
                 b.brokenCount = n; this._brokenSeen = n;
             }
-            if (d.burst) this.wBurst.set(d.burst);
+            if (d.burst && d.burst.length === this.wBurst.length) this.wBurst.set(d.burst);
             if (d.plastic !== undefined) b.plastic = d.plastic;
-            if (d.gEnergy) b.gEnergy.set(d.gEnergy);
+            if (d.gEnergy && d.gEnergy.length === b.gEnergy.length) b.gEnergy.set(d.gEnergy);
             if (d.baseDamage !== undefined) this.baseDamage = d.baseDamage;
         }
 

@@ -539,7 +539,7 @@ export class Car {
         const ld = new THREE.Vector3(dx, dy, dz).applyQuaternion(inv).normalize();
         this.dent(lp, ld, amount);
         // at speed the end, the side or the roof that was hit folds as well (crumple.js)
-        if (impact > 5) crumple(this, lp, ld, impact);
+        if (impact > 5) crumple(this, lp, ld, impact, { dent: amount });
     }
 
     // radius: a small sharp dent (a bullet) instead of the wide one a crash leaves
@@ -568,7 +568,7 @@ export class Car {
         this.smoothNormals();
         // the paint is scratched and chipped where the blow fell (the shader's damage mask)
         if (amount > 0.02 || radius) { addHit(this.material, lp.x, lp.y, lp.z, radius ? Math.max(0.06, radius * 0.6) : 0.25 + amount * 2.2); }
-        dentParts(this, lp, ld, amount);
+        dentParts(this, lp, ld, amount, !!this.replaying);        // (replaying: a kept crash put back on a loaded car, crumple.js)
     }
 
     // Smooth normals over the swept body only (welded by original position), so a dent

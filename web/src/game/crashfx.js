@@ -47,7 +47,7 @@ export class CrashFx {
         this.p = new Float32Array(PIECES * STRIDE);
         this.next = 0; this.live = 0;
         // the player's own crash as it happens (one at a time)
-        this.win = { on: false, car: null, until: 0, v0: 0, vmin: 0, acc: 0, soundAt: 0, last: 0 };
+        this.win = { on: false, car: null, until: 0, t0: 0, v0: 0, vmin: 0, acc: 0, soundAt: 0, last: 0 };
         this.ring = new Float32Array(8); this.ri = 0;
         this.counts = { crashes: 0, pieces: 0, crunches: 0, hurt: 0, stalls: 0, fires: 0, panes: 0, lamps: 0 };
         this.foldStats = CRUMPLE_STATS;      // what the cheap model's last fold cost (the crash test reads it)
@@ -98,7 +98,7 @@ export class CrashFx {
         // the player's own crash: watched from here until the car has stopped losing speed
         const W = this.win;
         if (!W.on || W.car !== car) {
-            W.on = true; W.car = car; W.acc = 0; W.soundAt = g.realTime;
+            W.on = true; W.car = car; W.acc = 0; W.soundAt = g.realTime; W.t0 = g.realTime;
             let v0 = car.speed;
             for (let i = 0; i < 8; i++) if (this.ring[i] > v0) v0 = this.ring[i];
             W.v0 = v0; W.vmin = car.speed; W.last = car.speed;
@@ -255,7 +255,8 @@ export class CrashFx {
                         W.acc = 0; W.soundAt = now;
                     }
                 }
-                if (now > W.until) this.endCrash(v);
+                // (0.8 s at the longest: a car that rubs along a wall while braking is not one long crash)
+                if (now > W.until || now - W.t0 > 0.8) this.endCrash(v);
             } else if (W.on) W.on = false;
         } else if (W.on) W.on = false;
         // cars that have crashed: steam, the engine

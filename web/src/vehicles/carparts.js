@@ -290,7 +290,8 @@ const dist = (c, lp) => Math.hypot(c[0] - lp.x, c[1] - lp.y, c[2] - lp.z);
 
 // A crash at lp (body coordinates), pushed along ld, of strength `amount` (0.01 a tap,
 // 0.1 a hard hit, 0.35 the most one impact gives).
-export function dentParts(car, lp, ld, amount) {
+// (shapeOnly: the panels are dented and nothing else is asked of them: a kept crash put back on a loaded car)
+export function dentParts(car, lp, ld, amount, shapeOnly = false) {
     if (!car.parts || !car.model.profile || car.model.lod !== 0) return;
     if (car.glb) { if (car.dentGlb) car.dentGlb(lp, ld, amount); return; }
     const fx = car.fx;
@@ -301,6 +302,7 @@ export function dentParts(car, lp, ld, amount) {
         const reach = p.name.startsWith('bumper') ? 1.3 : p.name.startsWith('mirror') ? 0.7 : 1.5;
         if (near > reach + amount * 2) continue;
         dentGeometry(p.mesh.geometry, p.base, lp, ld, amount);
+        if (shapeOnly) continue;
         p.hp -= amount * (p.def.loose ? 2.6 : 1.4) * (1.2 - Math.min(1, near / reach));
         if (p.def.loose) {
             if (p.hp < 0 || (p.name.startsWith('mirror') && amount > 0.05 && rnd() < 0.7)) detachPart(car, p.name, ld);
@@ -310,6 +312,7 @@ export function dentParts(car, lp, ld, amount) {
             else if (!p.jammed) { p.latched = false; p.vel = 2 + amount * 20; if (fx && fx.onPartPop) fx.onPartPop(car, p); }
         }
     }
+    if (shapeOnly) return;
     // glass: crack first, then break
     for (const [name, pane] of Object.entries(car.model.panes || {})) {
         const st = car.paneState[name] || 0;
