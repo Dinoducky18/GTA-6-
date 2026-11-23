@@ -2934,7 +2934,108 @@ update: all 30,000 to 50,000 vertices, then all normals. Now (`applySoftCage`) o
 the vertices whose cage nodes have moved since the last update are moved, by the change
 (so a fold from the cheap model or a sagged windscreen stays), only the buffers of the
 pieces that hold such vertices are uploaded, and nothing is allocated after the first
-call. COST_TABLE
+call. Measured with `NH_COST=1` (a saloon into the wall at 60 km/h, three
+times; main thread, nothing drawn, on the build machine, which other work loads: a
+single frame can be long for reasons of its own, so all three are given). The longest
+frame of the crash, counting the car's own work (its step, its picture, the effects):
+
+| | Before (main), three runs, ms | After, three runs, ms |
+| --- | --- | --- |
+| Very low, soft bodies on | 12.4, 14.5, 48.6 | 6.3, 10.2, 29.3 |
+| Very low, soft bodies off | 7.7, 9.3, 29.3 | 9.4, 11.4, 39.2 |
+| High, soft bodies on | 7.6, 15.4, 35.2 | 27.2, 30.8, 50.5 |
+| High, soft bodies off | 6.5, 10.6, 16.4 | 13.2, 14.2, 35.1 |
+
+So at Very low with soft bodies on a crash costs less than it did; with them off the one
+frame in which the car folds costs a little more (the fold on top of the dent: 4 to 6 ms
+here); and at High with soft bodies on the worst frame is about twice what it was: the
+mesh itself is no dearer (8.8 ms at the most, 14.1 before), the rest is what did not
+happen before, in the frame in which it happens: panes breaking into cubes, lamps going
+out, mirrors and bumpers handed to the effects, pieces thrown. That was not brought
+down further. Before the crash the car's work per frame is 0.04 to 0.25 ms on both.
+The car the player drives is made ready for its first crash a piece a frame from the
+moment they get in (`CrashFx.warm`: which vertices are one point for the normals, now
+worked out once per model and by number, not by a string per vertex per car; the copies
+of the glass; one cold run of the fold and of the skin), which took 20 to 30 ms out of
+the frame of a first crash. The solver: `node web/test/softbody_bench.mjs` gives 17.5
+microseconds per sub-step per vehicle on this branch and 17.8 on main (0.8 ms per 22 ms
+frame for one sedan). Frame by frame (the middle run of the three):
+
+Very low, soft bodies on:
+
+| Game time s | Frame ms | Script ms | Car: step and picture | of it moving the mesh | Vertices moved | Normals | Effects | km/h | Beams broken |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.54 | 71.9 | 3.8 | 0.00 | 0.00 | 0 |  | 0.00 | 60 | 0 |
+| 0.63 | 88.3 | 1.9 | 0.00 | 0.00 | 0 |  | 0.00 | 59 | 0 |
+| 0.76 | 132.2 | 3.5 | 0.00 | 0.00 | 0 |  | 0.00 | 59 | 28 |
+| 0.94 | 177.8 | 13.6 | 6.20 | 4.20 | 56910 |  | 0.00 | 45 | 41 |
+| 1.14 | 223.9 | 13.2 | 9.00 | 8.90 | 52464 |  | 1.20 | 5 | 42 |
+| 1.34 | 391.2 | 9.4 | 2.30 | 2.20 | 47232 |  | 0.40 | 3 | 42 |
+| 1.54 | 221.9 | 9.1 | 3.70 | 3.60 | 47232 |  | 0.10 | 3 | 42 |
+| 1.63 | 91.4 | 8.3 | 1.90 | 1.80 | 40487 |  | 0.00 | 2 | 42 |
+| 1.65 | 17.5 | 1.8 | 0.20 | 0.00 | 0 |  | 0.10 | 1 | 42 |
+| 1.66 | 11.3 | 3.6 | 0.00 | 0.00 | 0 |  | 0.00 | 1 | 42 |
+| 1.67 | 14.1 | 1.8 | 0.00 | 0.00 | 0 |  | 0.00 | 0 | 42 |
+| 1.69 | 16.8 | 1.8 | 0.00 | 0.00 | 0 |  | 0.10 | 0 | 42 |
+| 1.71 | 21.6 | 1.6 | 0.10 | 0.00 | 0 |  | 0.10 | 0 | 42 |
+| 1.73 | 13.8 | 5.5 | 0.10 | 0.00 | 0 |  | 0.30 | 0 | 42 |
+
+Very low, soft bodies off:
+
+| Game time s | Frame ms | Script ms | Car: step and picture | of it moving the mesh | Vertices moved | Normals | Effects | km/h | Beams broken |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.56 | 17.1 | 1.1 | 0.10 | 0.00 | 0 |  | 0.00 | 58 | 0 |
+| 0.58 | 16.6 | 2.2 | 0.10 | 0.00 | 0 |  | 0.10 | 58 | 0 |
+| 0.60 | 17.2 | 8.0 | 0.30 | 0.00 | 0 |  | 0.00 | 58 | 0 |
+| 0.62 | 20.2 | 16.1 | 11.40 | 11.30 | 0 |  | 0.00 | 16 | 0 |
+| 0.64 | 21.3 | 12.5 | 0.20 | 0.00 | 0 |  | 3.00 | 16 | 0 |
+| 0.65 | 9.6 | 4.0 | 0.00 | 0.00 | 0 |  | 0.00 | 16 | 0 |
+| 0.68 | 26.1 | 4.3 | 0.10 | 0.00 | 0 |  | 0.10 | 16 | 0 |
+| 0.69 | 10.1 | 6.3 | 0.00 | 0.00 | 0 |  | 0.10 | 16 | 0 |
+| 0.70 | 18.2 | 5.4 | 0.10 | 0.00 | 0 |  | 0.00 | 16 | 0 |
+| 0.72 | 13.6 | 5.3 | 0.10 | 0.00 | 0 |  | 0.10 | 16 | 0 |
+| 0.73 | 15.0 | 1.8 | 0.10 | 0.00 | 0 |  | 0.00 | 16 | 0 |
+| 0.75 | 19.5 | 10.8 | 0.10 | 0.00 | 0 |  | 6.60 | 16 | 0 |
+| 0.77 | 13.6 | 0.9 | 0.00 | 0.00 | 0 |  | 0.00 | 16 | 0 |
+| 0.78 | 16.1 | 1.9 | 0.20 | 0.00 | 0 |  | 0.00 | 16 | 0 |
+
+High, soft bodies on:
+
+| Game time s | Frame ms | Script ms | Car: step and picture | of it moving the mesh | Vertices moved | Normals | Effects | km/h | Beams broken |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.58 | 16.5 | 1.2 | 0.10 | 0.00 | 0 |  | 0.10 | 59 | 0 |
+| 0.60 | 17.5 | 2.6 | 0.00 | 0.00 | 0 |  | 0.00 | 59 | 0 |
+| 0.62 | 16.6 | 3.7 | 0.10 | 0.00 | 0 |  | 0.00 | 59 | 17 |
+| 0.64 | 17.8 | 11.9 | 8.30 | 6.30 | 56910 | yes | 0.10 | 50 | 28 |
+| 0.65 | 16.8 | 2.5 | 0.10 | 0.00 | 0 |  | 0.00 | 41 | 32 |
+| 0.67 | 15.0 | 4.1 | 2.60 | 2.20 | 52464 |  | 0.00 | 31 | 39 |
+| 0.68 | 16.0 | 2.6 | 0.10 | 0.00 | 0 |  | 0.10 | 14 | 39 |
+| 0.70 | 17.4 | 4.9 | 2.00 | 2.00 | 47232 |  | 0.10 | 3 | 41 |
+| 0.72 | 16.6 | 1.6 | 0.00 | 0.00 | 0 |  | 0.00 | 4 | 41 |
+| 0.73 | 16.7 | 8.1 | 2.20 | 2.10 | 47232 |  | 4.30 | 6 | 41 |
+| 0.75 | 19.1 | 4.7 | 0.00 | 0.00 | 0 |  | 0.00 | 6 | 41 |
+| 0.77 | 21.9 | 11.5 | 2.80 | 2.60 | 47232 | yes | 0.00 | 5 | 42 |
+| 0.81 | 31.3 | 1.4 | 0.10 | 0.00 | 0 |  | 0.10 | 5 | 42 |
+| 0.82 | 10.5 | 5.4 | 2.00 | 2.00 | 47232 |  | 0.10 | 5 | 42 |
+
+High, soft bodies off:
+
+| Game time s | Frame ms | Script ms | Car: step and picture | of it moving the mesh | Vertices moved | Normals | Effects | km/h | Beams broken |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.56 | 16.5 | 1.7 | 0.00 | 0.00 | 0 |  | 0.00 | 58 | 0 |
+| 0.58 | 16.3 | 1.5 | 0.20 | 0.00 | 0 |  | 0.00 | 58 | 0 |
+| 0.60 | 17.1 | 1.4 | 0.00 | 0.00 | 0 |  | 0.00 | 58 | 0 |
+| 0.62 | 21.7 | 16.6 | 14.10 | 13.90 | 0 |  | 0.10 | 8 | 0 |
+| 0.63 | 11.4 | 4.5 | 0.10 | 0.00 | 0 |  | 2.00 | 16 | 0 |
+| 0.65 | 22.2 | 1.8 | 0.10 | 0.00 | 0 |  | 0.10 | 16 | 0 |
+| 0.67 | 17.9 | 3.1 | 0.10 | 0.00 | 0 |  | 0.00 | 16 | 0 |
+| 0.68 | 8.9 | 2.9 | 0.10 | 0.00 | 0 |  | 0.10 | 16 | 0 |
+| 0.70 | 17.9 | 2.1 | 0.10 | 0.00 | 0 |  | 0.10 | 16 | 0 |
+| 0.71 | 16.5 | 2.0 | 0.10 | 0.00 | 0 |  | 0.10 | 16 | 0 |
+| 0.73 | 21.2 | 1.5 | 0.10 | 0.00 | 0 |  | 0.00 | 16 | 0 |
+| 0.75 | 17.9 | 2.7 | 0.20 | 0.00 | 0 |  | 0.00 | 16 | 0 |
+| 0.78 | 27.3 | 2.3 | 0.10 | 0.00 | 0 |  | 0.10 | 16 | 0 |
+| 0.80 | 21.0 | 1.8 | 0.20 | 0.00 | 0 |  | 0.00 | 15 | 0 |
 
 **The test** (`web/test/crashlook.mjs`, the lite build, Chromium with software
 rendering; about an hour for everything). Each body type (saloon, hatch, SUV, pickup,
@@ -2953,7 +3054,103 @@ Settings row, the engine (steam, cutting out, fire) and that the damage comes ba
 a save and a reload; `NH_COST=1` prints the cost frame by frame. Pictures from the chase
 camera and from outside go to `web/test/shots/crashlook/`.
 
-RESULT_TABLE
+Before and after (before: `main`; the same test on both builds; "glass": panes cracked
+or out; "untouched": cars on which nothing drawn had moved 3 cm, no panel was loose, no
+glass cracked and no lamp out; at Very low the "before" rear run was not valid and is
+left out; Low and High were run with the saloon):
+
+**Very low, soft bodies off** (before: saloon, suv, boxtruck; after: saloon, hatch, suv, pickup, van, muscle, boxtruck, bus)
+
+| Crash | Before: drawn body moved; panes cracked or out; lamps out; panels loose or off; cars that look untouched | After |
+| --- | --- | --- |
+| Wall, 30 km/h | 0 to 7 cm; glass 0 to 1; lamps 0 to 5; panels 0; untouched 0/3 | 10 to 23 cm; glass 0 to 2; lamps 6 to 12; panels 0 to 2; untouched 0/8 |
+| Wall, 60 km/h | 6 to 22 cm; glass 0 to 3; lamps 0 to 8; panels 2 to 3; untouched 0/3 | 38 to 73 cm; glass 1 to 4; lamps 8 to 15; panels 2 to 4; untouched 0/8 |
+| Wall, 100 km/h | 5 to 21 cm; glass 0 to 3; lamps 0 to 5; panels 2; untouched 0/3 | 61 to 105 cm; glass 1 to 5; lamps 8 to 12; panels 2 to 6; untouched 0/8 |
+| Sideways into a wall, 45 km/h | 1 to 11 cm; glass 0 to 3; lamps 0 to 5; panels 0; untouched 0/3 | 15 to 23 cm; glass 2 to 3; lamps 0 to 6; panels 1 to 3; untouched 0/8 |
+| Backwards into a wall, 40 km/h | not measured | 36 to 50 cm; glass 0 to 3; lamps 6 to 7; panels 0 to 2; untouched 0/8 |
+| Tripped sideways at 60 km/h | 0 to 6 cm; glass 0; lamps 0 to 5; panels 0 to 1; untouched 1/3 | 20 to 48 cm; glass 0 to 2; lamps 2 to 8; panels 0 to 2; untouched 0/8 |
+| Dropped 5 m | 0 cm; glass 0; lamps 0; panels 0; untouched 3/3 | 13 to 26 cm; glass 0; lamps 0 to 5; panels 0 to 1; untouched 0/8 |
+| Into a standing car, 60 km/h | 20 to 31 cm; glass 0 to 4; lamps 5 to 10; panels 1 to 3; untouched 0/3 | 26 to 82 cm; glass 1 to 3; lamps 8 to 12; panels 1 to 3; untouched 0/7 |
+| ... the car that was struck | 16 to 26 cm; glass 2 to 3; lamps 3 to 10; panels 2 to 4; untouched 0/3 | 64 to 83 cm; glass 3 to 4; lamps 6 to 10; panels 3 to 4; untouched 0/7 |
+
+**Very low, soft bodies on** (before: saloon, suv, boxtruck; after: saloon, hatch, suv, pickup, van, muscle, boxtruck, bus)
+
+| Crash | Before: drawn body moved; panes cracked or out; lamps out; panels loose or off; cars that look untouched | After |
+| --- | --- | --- |
+| Wall, 30 km/h | 24 to 41 cm; glass 0; lamps 0; panels 0 to 1; untouched 0/3 | 24 to 42 cm; glass 0 to 4; lamps 8 to 12; panels 0 to 2; untouched 0/8 |
+| Wall, 60 km/h | 71 to 77 cm; glass 0; lamps 0; panels 2; untouched 0/3 | 70 to 100 cm; glass 1 to 5; lamps 8 to 14; panels 1 to 4; untouched 0/8 |
+| Wall, 100 km/h | 106 to 150 cm; glass 0; lamps 0; panels 2 to 4; untouched 0/3 | 108 to 233 cm; glass 3 to 7; lamps 9 to 18; panels 2 to 4; untouched 0/8 |
+| Sideways into a wall, 45 km/h | 9 to 13 cm; glass 0; lamps 0; panels 1 to 2; untouched 0/3 | 7 to 15 cm; glass 1 to 3; lamps 0; panels 0 to 2; untouched 0/8 |
+| Backwards into a wall, 40 km/h | not measured | 26 to 69 cm; glass 0 to 3; lamps 6 to 10; panels 0 to 1; untouched 0/8 |
+| Tripped sideways at 60 km/h | 26 to 68 cm; glass 0; lamps 0; panels 0 to 2; untouched 0/3 | 17 to 83 cm; glass 0 to 4; lamps 0 to 13; panels 0 to 3; untouched 0/8 |
+| Dropped 5 m | 6 to 12 cm; glass 0; lamps 0; panels 0 to 1; untouched 0/3 | 4 to 11 cm; glass 0 to 2; lamps 0 to 8; panels 0 to 2; untouched 0/8 |
+| Into a standing car, 60 km/h | 9 to 71 cm; glass 0; lamps 0; panels 0 to 2; untouched 0/3 | 32 to 108 cm; glass 1 to 5; lamps 8 to 14; panels 0 to 7; untouched 0/8 |
+| ... the car that was struck | 1 to 25 cm; glass 2 to 3; lamps 3; panels 2; untouched 0/3 | 70 to 92 cm; glass 3 to 7; lamps 6; panels 2 to 4; untouched 0/8 |
+
+**Low, soft bodies off** (before: saloon; after: saloon)
+
+| Crash | Before: drawn body moved; panes cracked or out; lamps out; panels loose or off; cars that look untouched | After |
+| --- | --- | --- |
+| Wall, 30 km/h | 5 cm; glass 0; lamps 4; panels 0; untouched 0/1 | 19 cm; glass 0; lamps 8; panels 0; untouched 0/1 |
+| Wall, 60 km/h | 17 cm; glass 0; lamps 7; panels 2; untouched 0/1 | 65 cm; glass 1; lamps 11; panels 2; untouched 0/1 |
+| Wall, 100 km/h | 21 cm; glass 0; lamps 4; panels 2; untouched 0/1 | 100 cm; glass 1; lamps 8; panels 3; untouched 0/1 |
+| Sideways into a wall, 45 km/h | 9 cm; glass 0; lamps 4; panels 1; untouched 0/1 | 23 cm; glass 3; lamps 4; panels 1; untouched 0/1 |
+| Backwards into a wall, 40 km/h | 17 cm; glass 2; lamps 3; panels 2; untouched 0/1 | 44 cm; glass 2; lamps 6; panels 2; untouched 0/1 |
+| Tripped sideways at 60 km/h | 5 cm; glass 0; lamps 4; panels 1; untouched 0/1 | 30 cm; glass 1; lamps 5; panels 0; untouched 0/1 |
+| Dropped 5 m | 0 cm; glass 0; lamps 0; panels 0; untouched 1/1 | 25 cm; glass 0; lamps 4; panels 0; untouched 0/1 |
+| Into a standing car, 60 km/h | 31 cm; glass 0; lamps 8; panels 1; untouched 0/1 | 82 cm; glass 1; lamps 8; panels 2; untouched 0/1 |
+| ... the car that was struck | 16 cm; glass 3; lamps 6; panels 4; untouched 0/1 | 64 cm; glass 3; lamps 6; panels 4; untouched 0/1 |
+
+**Low, soft bodies on** (before: saloon, suv; after: saloon)
+
+| Crash | Before: drawn body moved; panes cracked or out; lamps out; panels loose or off; cars that look untouched | After |
+| --- | --- | --- |
+| Wall, 30 km/h | 24 to 33 cm; glass 0; lamps 0; panels 0 to 1; untouched 0/3 | 25 cm; glass 0; lamps 8; panels 0; untouched 0/1 |
+| Wall, 60 km/h | 75 to 77 cm; glass 0; lamps 0; panels 2; untouched 0/2 | 75 cm; glass 1; lamps 8; panels 2; untouched 0/1 |
+| Wall, 100 km/h | 127 to 128 cm; glass 0; lamps 0; panels 4; untouched 0/2 | 127 cm; glass 6; lamps 14; panels 4; untouched 0/1 |
+| Sideways into a wall, 45 km/h | 13 cm; glass 0; lamps 0; panels 2; untouched 0/2 | 14 cm; glass 3; lamps 0; panels 2; untouched 0/1 |
+| Backwards into a wall, 40 km/h | 45 cm; glass 0; lamps 0; panels 1; untouched 0/1 | 45 cm; glass 1; lamps 6; panels 1; untouched 0/1 |
+| Tripped sideways at 60 km/h | 31 cm; glass 0; lamps 0; panels 1; untouched 0/2 | 27 cm; glass 1; lamps 0; panels 1; untouched 0/1 |
+| Dropped 5 m | 7 to 8 cm; glass 0; lamps 0; panels 1 to 2; untouched 0/2 | 7 cm; glass 0; lamps 0; panels 1; untouched 0/1 |
+| Into a standing car, 60 km/h | 6 to 9 cm; glass 0; lamps 0; panels 1 to 3; untouched 0/2 | 39 cm; glass 3; lamps 8; panels 2; untouched 0/1 |
+| ... the car that was struck | 28 to 31 cm; glass 3 to 5; lamps 3; panels 2; untouched 0/2 | 79 cm; glass 4; lamps 6; panels 3; untouched 0/1 |
+
+**High, soft bodies off** (before: saloon; after: saloon)
+
+| Crash | Before: drawn body moved; panes cracked or out; lamps out; panels loose or off; cars that look untouched | After |
+| --- | --- | --- |
+| Wall, 30 km/h | 5 cm; glass 0; lamps 4; panels 0; untouched 0/1 | 19 cm; glass 0; lamps 8; panels 1; untouched 0/1 |
+| Wall, 60 km/h | 17 cm; glass 0; lamps 7; panels 2; untouched 0/1 | 65 cm; glass 1; lamps 11; panels 3; untouched 0/1 |
+| Wall, 100 km/h | 21 cm; glass 0; lamps 4; panels 2; untouched 0/1 | 100 cm; glass 1; lamps 8; panels 3; untouched 0/1 |
+| Sideways into a wall, 45 km/h | 9 cm; glass 0; lamps 4; panels 1; untouched 0/1 | 23 cm; glass 3; lamps 4; panels 2; untouched 0/1 |
+| Backwards into a wall, 40 km/h | 17 cm; glass 2; lamps 3; panels 2; untouched 0/1 | 44 cm; glass 2; lamps 6; panels 2; untouched 0/1 |
+| Tripped sideways at 60 km/h | 6 cm; glass 0; lamps 4; panels 0; untouched 0/1 | 30 cm; glass 1; lamps 5; panels 2; untouched 0/1 |
+| Dropped 5 m | 0 cm; glass 0; lamps 0; panels 0; untouched 1/1 | 25 cm; glass 0; lamps 4; panels 1; untouched 0/1 |
+| Into a standing car, 60 km/h | 31 cm; glass 0; lamps 8; panels 1; untouched 0/1 | 82 cm; glass 1; lamps 8; panels 2; untouched 0/1 |
+| ... the car that was struck | 16 cm; glass 3; lamps 6; panels 3; untouched 0/1 | 64 cm; glass 3; lamps 6; panels 4; untouched 0/1 |
+
+**High, soft bodies on** (before: saloon; after: saloon)
+
+| Crash | Before: drawn body moved; panes cracked or out; lamps out; panels loose or off; cars that look untouched | After |
+| --- | --- | --- |
+| Wall, 30 km/h | 26 cm; glass 0; lamps 0; panels 0; untouched 0/1 | 26 cm; glass 0; lamps 8; panels 0; untouched 0/1 |
+| Wall, 60 km/h | 75 cm; glass 0; lamps 0; panels 2; untouched 0/1 | 75 cm; glass 1; lamps 8; panels 2; untouched 0/1 |
+| Wall, 100 km/h | 128 cm; glass 0; lamps 0; panels 4; untouched 0/1 | 128 cm; glass 7; lamps 14; panels 4; untouched 0/1 |
+| Sideways into a wall, 45 km/h | 13 cm; glass 0; lamps 0; panels 2; untouched 0/1 | 13 cm; glass 3; lamps 0; panels 1; untouched 0/1 |
+| Backwards into a wall, 40 km/h | 45 cm; glass 0; lamps 0; panels 1; untouched 0/1 | 45 cm; glass 1; lamps 6; panels 1; untouched 0/1 |
+| Tripped sideways at 60 km/h | 31 cm; glass 0; lamps 0; panels 1; untouched 0/1 | 27 cm; glass 1; lamps 0; panels 1; untouched 0/1 |
+| Dropped 5 m | 6 cm; glass 0; lamps 0; panels 1; untouched 0/1 | 9 cm; glass 0; lamps 8; panels 1; untouched 0/1 |
+| Into a standing car, 60 km/h | 46 cm; glass 0; lamps 0; panels 0; untouched 0/1 | 43 cm; glass 0; lamps 8; panels 0; untouched 0/1 |
+| ... the car that was struck | 56 cm; glass 0; lamps 0; panels 0; untouched 0/1 | 54 cm; glass 0; lamps 6; panels 0; untouched 0/1 |
+
+At 18 frames a second (`NH_FRAME_MS=55`, Very low, saloon): into a standing car at
+60 km/h the soft body's front moved 40 cm and the struck car's rear 76; half a width to
+one side at 100 km/h, 74 and 106 cm; with soft bodies off 82 and 64, 101 and 99. The
+engine (`NH_EXTRA=1`): a soft body at 100 km/h into the wall smokes black after the
+first crash and is on fire after the second; on the cheap model steam after the first,
+grey smoke after the third, black after the fourth, fire after the fifth. Over a save
+and a reload: 77 cm at the front before and after, the same pane, lamps and bumper,
+damage 0.91 (a soft body); 66 cm, damage 0.32 (the cheap model).
 
 Not done, or simplified:
 
