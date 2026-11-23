@@ -1,8 +1,8 @@
 // Weather: now and the next six hours in each of the three counties. It reads the same
 // simulation run ahead that the HUD's forecast line under the clock reads
 // (world/weather/sim.js: a copy of the weather stepped forward), one run for all three
-// counties when the screen opens and again every twelve seconds while it shows: never
-// more often than the HUD's own line (one run every four seconds).
+// counties when the screen opens and again every thirty seconds while it shows (an hour
+// of the game's day): far less often than the HUD's own line (one run every four seconds).
 
 import { KIND_LABEL, compassOf } from '../../world/weather/sim.js';
 import { drawIcon } from '../weather/forecast.js';
@@ -83,12 +83,15 @@ export function weatherApp(game, phone) {
                     el('b', null, `${Math.round(h.temp)}°`, cell);
                 }
             }
-            phone.items = Array.from(s.querySelectorAll('.ph-item'));
-            phone.focus(Math.min(phone.view ? phone.view.sel : 0, phone.items.length - 1), true);
+            // (written again while it shows: the highlight stays on the county it was on)
+            if (phone.isOpen && phone.view && phone.view.app === 'weather') {
+                phone.items = Array.from(s.querySelectorAll('.ph-item'));
+                phone.focus(Math.min(phone.view.sel || 0, phone.items.length - 1), true);
+            }
         };
         draw();
         let n = 0;
-        return { tick: () => { if (++n % 24 === 0) draw(); } };
+        return { tick: () => { if (++n % 60 === 0) draw(); } };      // (every thirty seconds: an hour of the game's day)
     };
     return { id: 'weather', name: 'Weather', icon: ICON.weather, open };
 }

@@ -56,6 +56,8 @@ const frames = async (n = 2) => { const f0 = await ev(() => window.__NH.stats.fr
 const key = async (code, n = 1) => { for (let i = 0; i < n; i++) { await page.keyboard.press(code); } };
 const isOpen = () => ev(() => window.__NH.phone.isOpen);
 const state = () => ev(() => { const ph = window.__NH.phone, v = ph.view; return { open: ph.isOpen, title: document.getElementById('ph-title').textContent, depth: ph.stack.length, sel: v ? v.sel : -1, items: ph.items.length, hidden: document.getElementById('phone').classList.contains('hidden') }; });
+// (out, and slid all the way up: a pointer aimed at a row while the phone is still sliding would miss it)
+const settled = () => until(() => window.__NH.phone.isOpen && document.getElementById('phone').getAnimations().every((a) => a.playState !== 'running'), null, 30000).catch(() => {});
 const takeOut = async () => { if (await isOpen()) return; await key('KeyT'); await until(() => window.__NH.phone.isOpen); };
 const putAway = async () => { if (!(await isOpen())) return; await key('KeyT'); await until(() => !window.__NH.phone.isOpen); };
 // from the home screen (highlight on the first app) to app number i with the arrows, then Enter
@@ -74,6 +76,7 @@ const onFoot = async () => {
     if (await ev(() => window.__NH.mode === 'foot')) return;
     await putAway();
     await ev(() => { const g = window.__NH, v = g.vehicle; if (v) { v.vel.set(0, 0, 0); v.controls.handbrake = 1; } });
+    await frames(2);
     await key('KeyF');
     await until(() => window.__NH.mode === 'foot' && !window.__NH.people.seq.active, null, 240000);
 };
@@ -128,6 +131,11 @@ try {
         const mp = await ev(() => { const ph = window.__NH.phone; return { rows: ph.items.length, names: ph.items.slice(0, 40).map((r) => r.tEl.textContent) }; });
         log(`map: ${mp.rows} kinds: ${mp.names.join(', ')}`);
         check(mp.rows >= 12 && ['Gun shop', 'Hospital', 'Body shop', 'Garage', 'Car dealer'].every((k) => mp.names.includes(k)), `the map does not list the kinds of place (${mp.names.join(', ')})`);
+        // Up from the first row goes round to the last one, and the list scrolls to it
+        await key('ArrowUp');
+        const last = await ev(() => { const ph = window.__NH.phone, it = ph.items[ph.view.sel].getBoundingClientRect(), sc = document.getElementById('ph-screen').getBoundingClientRect(); return { sel: ph.view.sel, n: ph.items.length, inside: it.top >= sc.top - 1 && it.bottom <= sc.bottom + 1, pageY: window.scrollY, top: document.getElementById('app').getBoundingClientRect().top }; });
+        check(last.sel === last.n - 1 && last.inside && last.pageY === 0 && last.top === 0, `the list did not scroll to the highlighted row, or the page moved (${JSON.stringify(last)})`);
+        await key('ArrowDown');
         const gi = mp.names.indexOf('Gun shop');
         await key('ArrowDown', gi); await key('Enter');
         const wp = await ev(() => { const g = window.__NH, w = g.nav.waypoint, p = g.phone.picked; return { w: w ? { x: w.x, z: w.z, label: w.label } : null, p }; });
@@ -139,6 +147,9 @@ try {
         const jb = await ev(() => { const ph = window.__NH.phone; return { rows: ph.items.length, names: ph.items.map((r) => r.tEl.textContent), subs: ph.items.slice(0, 3).map((r) => r.sEl.textContent) }; });
         log(`jobs: ${jb.rows} kinds: ${jb.names.join(', ')}`);
         check(jb.rows >= 15 && jb.names.includes('Taxi rank') && jb.names.includes('Street race'), `the jobs list is short (${jb.names.join(', ')})`);
+        await until(() => !document.pointerLockElement, null, 20000).catch(() => {});
+        check(!(await ev(() => !!document.pointerLockElement)), 'the mouse is still captured while the phone is out');
+        await settled();
         const box = await ev(() => { const r = window.__NH.phone.items[2].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
         await page.mouse.move(box.x, box.y);
         await page.mouse.click(box.x, box.y);
@@ -167,6 +178,7 @@ try {
         // T puts it away; the hand is empty again
         await key('KeyT');
         await until(() => !window.__NH.phone.isOpen);
+        await until(() => document.getElementById('phone').classList.contains('hidden'), null, 20000).catch(() => {});
         await frames(6);
         const away = await ev(() => { const g = window.__NH, ph = g.phone; return { hidden: document.getElementById('phone').classList.contains('hidden'), held: g.people.playerFig.held === ph.mesh, vis: ph.mesh.visible, k: ph.k, state: g.state }; });
         log(`T again: ${JSON.stringify(away)}`);
@@ -500,7 +512,7 @@ try {
         const h0 = await ev(() => { window.__NH.hour = 12; return window.__NH.hour; });
         await key('BracketRight'); await frames(3);
         const h1 = await ev(() => window.__NH.hour);
-        await key('BracketLeft'); await key('BracketLeft'); await frames(3);
+        await key('BracketLeft'); await frames(3); await key('BracketLeft'); await frames(3);
         const h2 = await ev(() => window.__NH.hour);
         check(h1 > h0 + 0.9 && h1 < h0 + 1.2 && h2 < h0 - 0.8 && h2 > h0 - 1.2, `[ and ] do not move the hour (${h0} -> ${h1} -> ${h2})`);
         await putAway();
@@ -515,7 +527,14 @@ try {
             window.__press = (i, on) => { pad.buttons[i] = { pressed: !!on, value: on ? 1 : 0 }; };
             navigator.getGamepads = () => [pad];
         });
-        const tap = async (i) => { await ev((b) => window.__press(b, true), i); await frames(2); await ev((b) => window.__press(b, false), i); await frames(2); };
+        // (a press is held until the phone has seen it and let go at once: a held button repeats)
+        const BIT = { 12: 1, 13: 2, 14: 4, 15: 8, 0: 16, 1: 32 };
+        const tap = async (i) => {
+            await ev((b) => window.__press(b, true), i);
+            await until((m) => { const ph = window.__NH.phone; return !ph.isOpen || (ph.padPrev > 0 && (ph.padPrev & m)); }, BIT[i], 30000).catch(() => {});
+            await ev((b) => window.__press(b, false), i);
+            await until((m) => { const ph = window.__NH.phone; return !ph.isOpen || !(ph.padPrev & m); }, BIT[i], 30000).catch(() => {});
+        };
         // a tap of the d-pad's up is still the lights; held, it is the phone
         await ev(() => window.__press(12, true));
         await until(() => window.__NH.phone.isOpen, null, 30000).catch(() => {});
@@ -579,31 +598,49 @@ try {
         await onFoot();
         wantDraw = true; await draw(true);
         await frames(5);
-        // script time of the phone's own code per frame, put away and out (Messages showing), and what is drawn
-        const measure = (n) => ev(async (count) => {
-            const g = window.__NH, ph = g.phone;
-            const fr = ph.frame.bind(ph), up = ph.update.bind(ph), hd = ph.hands.bind(ph);
-            let t = 0, frames0 = 0;
-            ph.frame = (dt, input) => { const a = performance.now(); const r = fr(dt, input); t += performance.now() - a; frames0++; return r; };
-            ph.update = (dt, game) => { const a = performance.now(); up(dt, game); t += performance.now() - a; };
-            ph.hands = (fig, an) => { const a = performance.now(); hd(fig, an); t += performance.now() - a; };
-            const r0 = ph.renders || 0;
-            await new Promise((res) => { const tick = () => (frames0 >= count ? res() : requestAnimationFrame(tick)); tick(); });
-            ph.frame = fr; ph.update = up; ph.hands = hd;
-            return { ms: t / frames0, frames: frames0, calls: g.renderer.info.render.calls, programs: g.renderer.info.programs.length, renders: (ph.renders || 0) - r0 };
-        }, n);
-        const closed = await measure(40);
-        await openApp('messages');
-        await frames(3);
-        const open = await measure(40);
+        // what is drawn, put away and out
+        // (the fewest draw calls of a dozen frames: the street's own number moves a little from frame to frame)
+        const drawn = () => ev(async () => {
+            const g = window.__NH; let calls = 1e9, f = -1, n = 0;
+            await new Promise((res) => { const tick = () => { if (g.stats.frames !== f) { f = g.stats.frames; calls = Math.min(calls, g.renderer.info.render.calls); n++; } if (n >= 12) res(); else requestAnimationFrame(tick); }; tick(); });
+            return { calls, programs: g.renderer.info.programs.length, handset: g.phone.mesh.visible, rig: g.rig.mode };
+        });
+        // script time of the phone's own code in a frame (frame, update and the hands' hook), as the mean
+        // of twenty thousand calls: one frame's share is far below what the page's clock can tell apart
+        const cost = () => ev(() => {
+            const g = window.__NH, ph = g.phone, fig = g.people.playerFig, an = g.people.playerAnim, N = 20000;
+            const r0 = ph.renders || 0, m0 = ph.messages.length, heap0 = performance.memory ? performance.memory.usedJSHeapSize : 0;
+            const t0 = performance.now();
+            for (let i = 0; i < N; i++) { ph.frame(1 / 60, g.input); ph.update(1 / 60, g); ph.hands(fig, an); }
+            const ms = (performance.now() - t0) / N;
+            return { us: ms * 1000, renders: (ph.renders || 0) - r0, msgs: ph.messages.length - m0, heapKB: performance.memory ? Math.round((performance.memory.usedJSHeapSize - heap0) / 1024) : null, seconds: Math.round(N / 60) };
+        });
+        await ev(() => { const g = window.__NH; g.rig.mode = 0; g.debugCam = null; if (g.traffic) g.traffic.max = 0; if (g.peds) g.peds.max = 0; });
+        await frames(20);
+        const d0 = await drawn();
+        const closed = await cost();
+        // the weather app's screen: one run of the simulation ahead for three counties, and its HTML
+        const wxMs = await ev(() => { const g = window.__NH, a = g.phone.apps.find((x) => x.id === 'weather'), box = document.createElement('div'); const t0 = performance.now(); for (let i = 0; i < 5; i++) { box.textContent = ''; a.open(box); } return (performance.now() - t0) / 5; });
+        // and the HUD's own forecast line, for comparison (one run for one place)
+        const hudMs = await ev(() => { const g = window.__NH, p = g.playerPos(), sim = g.world.weather.sim; const t0 = performance.now(); for (let i = 0; i < 5; i++) sim.forecast(p.x, p.z, 6); return (performance.now() - t0) / 5; });
+        log(`cost, weather: the app's screen ${wxMs.toFixed(2)} ms when it opens and every thirty seconds while it shows; the HUD's own line ${hudMs.toFixed(2)} ms every four seconds`);
+        check(wxMs < 40, `the weather screen takes ${wxMs.toFixed(1)} ms to make`);
+        await takeOut(); await frames(4);
+        const d1 = await drawn();
+        const home = await cost();
+        await openApp('map'); await frames(3);
+        const map = await cost();
+        await openApp('messages'); await frames(3);
+        const msgs = await cost();
         await putAway();
-        await frames(3);
-        const end = await ev(() => ({ programs: window.__NH.renderer.info.programs.length, calls: window.__NH.renderer.info.render.calls }));
-        log(`cost: put away ${closed.ms.toFixed(4)} ms a frame, ${closed.calls} draw calls; out ${open.ms.toFixed(4)} ms a frame, ${open.calls} draw calls, ${open.renders} screens written in ${open.frames} frames; shader programs ${start.programs} at the start, ${end.programs} now (${base.programs} on the title screen)`);
-        check(closed.ms < 0.05, `the phone costs ${closed.ms.toFixed(3)} ms a frame while it is put away`);
-        check(open.ms < 0.6, `the phone costs ${open.ms.toFixed(3)} ms a frame while it is out`);
-        check(open.renders <= 1, `the screen was written ${open.renders} times in ${open.frames} frames with nothing changing`);
-        check(open.calls <= closed.calls + 2, `the phone adds ${open.calls - closed.calls} draw calls`);
+        await frames(4);
+        const end = await drawn();
+        log(`cost, script time a frame (mean of 20,000 calls, ${closed.seconds} s of game time): put away ${closed.us.toFixed(2)} us (${closed.msgs} messages arrived in that time, heap ${closed.heapKB} KB); out on the home screen ${home.us.toFixed(2)} us; on Map ${map.us.toFixed(2)} us; on Messages ${msgs.us.toFixed(2)} us; screens written again: ${home.renders + msgs.renders} (for ${home.msgs + msgs.msgs} messages that arrived)`);
+        log(`cost, drawing: ${d0.calls} draw calls put away, ${d1.calls} out (handset drawn: ${d1.handset}); shader programs ${base.programs} on the title screen, ${start.programs} at the start of play, ${end.programs} at the end`);
+        check(closed.us < 5, `the phone costs ${closed.us.toFixed(2)} us a frame while it is put away`);
+        check(home.us < 60 && msgs.us < 60 && map.us < 250, `the phone costs ${home.us.toFixed(1)} / ${map.us.toFixed(1)} / ${msgs.us.toFixed(1)} us a frame while it is out`);
+        check(home.renders <= home.msgs && msgs.renders <= msgs.msgs, `screens were written with nothing changing (home ${home.renders} times for ${home.msgs} new messages, Messages ${msgs.renders} for ${msgs.msgs})`);
+        check(d1.calls <= d0.calls + 2, `the phone adds ${d1.calls - d0.calls} draw calls`);
         check(end.programs <= start.programs, `shader programs were compiled in play: ${start.programs} -> ${end.programs}`);
     }
 } catch (e) {

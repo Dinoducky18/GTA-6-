@@ -63,6 +63,14 @@ export class Services {
         if (g.activities && g.activities.current) return 'Finish what you are doing first';
         const kerb = g.activities ? g.activities.kerbSpot(P.x, P.z, 0, 250) : null;
         if (!kerb) return 'There is no road near enough for a cab';
+        // (not where a car already stands at that kerb, the player's own for one: a little along from it)
+        const kx = kerb.x, kz = kerb.z;
+        for (const along of [0, 9, -9, 18, -18]) {
+            const x = kx + Math.sin(kerb.yaw) * along, z = kz + Math.cos(kerb.yaw) * along;
+            let free = true;
+            for (const v of g.vehicles) { const p = v.group.position; if ((p.x - x) ** 2 + (p.z - z) ** 2 < 49) { free = false; break; } }
+            if (free) { kerb.x = x; kerb.z = z; break; }
+        }
         // where it comes from: a lane 80 to 160 m away
         let from = null;
         for (let k = 0; k < 8 && !from; k++) {
@@ -91,6 +99,43 @@ export class Services {
         a.mode = 'route'; a.stopped = false; a.arrived = false; a.speed = speed;
         car.npcBrake = false; car.controls.handbrake = 0; car.controls.brake = 0;
         this.cars.route(car, to);
+    }
+
+    // The missions' driver follows its route and brakes for walls. A cab also minds what is on
+    // the road in front of it: it holds back behind traffic and steers round a car that stands.
+    mind(car) {
+        const g = this.game, a = car.ai, ctl = car.controls;
+        if (a.mode !== 'route' || a.rev > 0) return;
+        const c = car.group.position, yaw = car.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), sp = car.speed, reach = 7 + sp * 0.7;
+        let near = 1e9, lat = 0, moving = false;
+        const V = g.vehicles;
+        for (let i = 0; i < V.length; i++) {
+            const v = V[i];
+            if (v === car) continue;
+            const p = v.group.position, dx = p.x - c.x, dz = p.z - c.z, ah = dx * fx + dz * fz;
+            if (ah < 1.5 || ah > reach) continue;
+            const l = dx * fz - dz * fx;                    // to the cab's left (+) or right (-)
+            if (Math.abs(l) > 1.9 || ah >= near) continue;
+            near = ah; lat = l; moving = v.speed > 2;
+        }
+        const A = g.traffic ? g.traffic.agents : null;
+        if (A) for (let i = 0; i < A.length; i++) {
+            const dx = A[i].x - c.x, dz = A[i].z - c.z, ah = dx * fx + dz * fz;
+            if (ah < 1.5 || ah > reach) continue;
+            const l = dx * fz - dz * fx;
+            if (Math.abs(l) > 1.7 || ah >= near) continue;
+            near = ah; lat = l; moving = true;
+        }
+        if (near === 1e9) return;
+        if (moving) {
+            // traffic ahead (moving, or waiting at a light): keep the gap, and do not take it for being stuck
+            ctl.throttle = 0; ctl.brake = sp > 1.5 ? Math.min(1, 0.25 + (reach - near) / reach) : 0; ctl.handbrake = sp < 1.5 ? 1 : 0;
+            a.stuck = 0;
+        } else {
+            // something standing in the lane: round it (to the left of what is dead ahead), slowly
+            ctl.steer = Math.max(-1, Math.min(1, ctl.steer + (lat > 0.3 ? 0.8 : -0.8)));
+            if (near < 5 && sp > 3) { ctl.throttle = 0; ctl.brake = 0.5; }
+        }
     }
 
     // E beside the waiting cab: in, and the phone asks where to.
@@ -170,7 +215,7 @@ export class Services {
     ride(to, fare, metres, skip) {
         const g = this.game, cab = this.cab;
         if (!cab || !cab.car) return;
-        cab.dest = to; cab.fare = fare; cab.total = metres; cab.stuck = 0; cab.t = 0; cab.part = null;
+        cab.dest = to; cab.fare = fare; cab.total = metres; cab.stuck = 0; cab.t = 0; cab.part = null; cab.turned = false;
         this.phone.hide();
         if (skip) { this.skip(true); return; }
         cab.stage = 'ride';
@@ -222,6 +267,16 @@ export class Services {
             if (g.autosaveSoon) g.autosaveSoon('cab');
         }
         cab.stage = 'leave'; cab.t = 0; cab.gone = false;
+    }
+    // Arrested or down while in the cab: out of it, wherever the game puts the player next.
+    bail() {
+        const g = this.game, cab = this.cab;
+        if (!this.inCab) return;
+        this.inCab = false;
+        g.player.setVisible(g.mode === 'foot');
+        this.release();
+        if (cab && cab.stage === 'skip') g.ui.fade(false);
+        if (cab) { cab.stage = 'leave'; cab.t = 0; cab.gone = false; }
     }
     drop() {
         if (this.cab && this.cab.car && this.cars) this.cars.remove(this.cab.car);
@@ -321,8 +376,9 @@ export class Services {
             return;
         }
         const c = car.group.position, P = g.player.pos;
+        if (this.inCab && g.weapons && g.weapons.down) this.bail();
         if (this.inCab) { P.copy(c); g.player.vel.set(0, 0, 0); }
-        if (car.ai.mode === 'park') this.hold(car);
+        if (car.ai.mode === 'park') this.hold(car); else this.mind(car);
         switch (cab.stage) {
             case 'come': {
                 const d = Math.hypot(cab.to.x - c.x, cab.to.z - c.z);
@@ -346,9 +402,43 @@ export class Services {
                 break;
             case 'ride': {
                 const d = Math.hypot(cab.dest.x - c.x, cab.dest.z - c.z);
+                // the way leads back the way the cab came: it is turned round in its road at once (a cut),
+                // rather than left to the route follower's three-point turn into the kerb
+                if (!cab.turned && car.ai.pts) {
+                    cab.turned = true;
+                    // (the route's first long stretch, if it begins near by: which way does it go? A route
+                    // that starts with a turn round goes a few metres on and then back)
+                    const pts = car.ai.pts;
+                    let want = car.yaw;
+                    for (let k = 0; k < Math.min(3, pts.length - 1); k++) {
+                        const a = pts[k], b = pts[k + 1];
+                        if (Math.hypot(a.x - c.x, a.z - c.z) > 45) break;
+                        if (Math.hypot(b.x - a.x, b.z - a.z) > 15) { want = Math.atan2(b.x - a.x, b.z - a.z); break; }
+                    }
+                    let err = want - car.yaw;
+                    err = Math.atan2(Math.sin(err), Math.cos(err));
+                    const nr = Math.abs(err) > 1.9 ? g.world.plan.nearestRoad(c.x, c.z, 40) : null;
+                    if (nr) {
+                        const sp = g.laneSpot(nr.edge, nr.t), A = g.world.plan.nodes[nr.edge.a], B = g.world.plan.nodes[nr.edge.b];
+                        let x = sp.x, z = sp.z, yaw = sp.yaw, e2 = yaw - want;
+                        e2 = Math.atan2(Math.sin(e2), Math.cos(e2));
+                        // (the lane on the other side of the road, if that is the one that goes the right way)
+                        if (Math.abs(e2) > Math.PI / 2) { x = 2 * (A.x + (B.x - A.x) * Math.max(0.25, Math.min(0.75, nr.t))) - sp.x; z = 2 * (A.z + (B.z - A.z) * Math.max(0.25, Math.min(0.75, nr.t))) - sp.z; yaw += Math.PI; }
+                        if (g.parked) g.parked.clearAround(x, z, 6);
+                        let free = true;
+                        for (const v of g.vehicles) { if (v === car) continue; const p = v.group.position; if ((p.x - x) ** 2 + (p.z - z) ** 2 < 36) { free = false; break; } }
+                        if (free) {
+                            g.ui.fade(true);
+                            this.later(0.3, () => g.ui.fade(false));
+                            car.place(x, g.world.groundAt(x, z), z, yaw);
+                            P.copy(car.group.position);
+                            this.go(car, { x: cab.dest.x, z: cab.dest.z }, CAB_SPEED);
+                        }
+                    }
+                }
                 if (car.ai.arrived || d < 16) { this.park(car); cab.stage = 'stop'; cab.t = 0; break; }
                 cab.stuck = car.speed < 1 ? cab.stuck + dt : Math.max(0, cab.stuck - dt * 2);
-                if (cab.stuck > 14 || car.wreck || car.fire) { g.ui.toast(`${CAB}: the driver knows a short cut`, { kind: 'info', key: 'cab' }); this.skip(true); break; }
+                if (cab.stuck > 25 || car.wreck || car.fire) { g.ui.toast(`${CAB}: the driver knows a short cut`, { kind: 'info', key: 'cab' }); this.skip(true); break; }
                 g.ui.hint(`Space: skip the rest (${money(Math.round(cab.fare * (SKIP_K - 1)))} more)   F: get out here`);
                 break;
             }

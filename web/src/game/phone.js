@@ -194,7 +194,7 @@ export class Phone {
             const dmg = W.damagePlayer.bind(W);
             W.damagePlayer = (n, ...rest) => { if (n > 0 && this.isOpen) this.hide(); return dmg(n, ...rest); };
         }
-        if (g.crimes && g.crimes.on) g.crimes.on('arrest', () => { if (this.isOpen) this.hide(); });
+        if (g.crimes && g.crimes.on) g.crimes.on('arrest', () => { if (this.isOpen) this.hide(); this.svc.bail(); });
         // the hands (people.js calls this for the played character, on foot and at the wheel)
         const pe = g.people;
         if (pe) { const prev = pe.handsHook; pe.handsHook = (fig, an) => { if (prev) prev(fig, an); this.hands(fig, an); }; }
@@ -202,6 +202,9 @@ export class Phone {
         // that Esc puts the phone away, it does not pause
         const lost = g.input.onLockLost;
         g.input.onLockLost = () => { if (this.isOpen) this.hide(); else if (lost) lost(); };
+        // the mouse is free while the phone is out. A capture asked for just before it came out
+        // (the phone put away and taken out again at once) arrives late: let go of it
+        document.addEventListener('pointerlockchange', () => { if (this.isOpen && !this.cam && document.pointerLockElement) g.input.releaseLock(); });
         // keys: handled as they come (the game may be running at a few frames a second)
         window.addEventListener('keydown', (e) => { if (this.isOpen && g.state === 'playing' && this.key(e.code)) e.preventDefault(); });
         const sc = this.e.screen;
@@ -301,7 +304,7 @@ export class Phone {
         if (g.state === 'playing') { g.input.clearButtons(); g.input.capture(); }
     }
     get view() { return this.stack[this.stack.length - 1] || null; }
-    leave(v) { if (v && v.close) { const c = v.close; v.close = null; try { c(); } catch (e) { console.warn(e); } } v.tick = null; v.key = null; v.frame = null; }
+    leave(v) { if (!v) return; if (v.close) { const c = v.close; v.close = null; try { c(); } catch (e) { console.warn(e); } } v.tick = null; v.key = null; v.frame = null; }
 
     // A screen on top of the one showing. render(el) fills it and may return what addApp's open may.
     push(title, render, opts = {}) {
@@ -352,6 +355,15 @@ export class Phone {
             if (n > 0) el('i', 'ph-badge', String(n), t);
             t._pick = () => this.openApp(a.id);
         }
+        // the clothing piece's wardrobe, if that piece is in the game and has no app of its own
+        const st = this.game.style;
+        if (st && typeof st.openWardrobe === 'function' && !this.apps.some((a) => a.id === 'wardrobe' || a.id === 'style')) {
+            const t = el('div', 'ph-item ph-tile', null, grid);
+            t.dataset.app = 'wardrobe';
+            setIcon(el('span', 'ph-ico', null, t), 'W');
+            el('span', 'ph-name', 'Wardrobe', t);
+            t._pick = () => { this.hide(); try { st.openWardrobe(); } catch (e) { console.warn(e); } };
+        }
     }
     focus(i, quiet) {
         const v = this.view;
@@ -360,7 +372,12 @@ export class Phone {
         if (old) old.classList.remove('sel');
         v.sel = Math.max(0, i);
         const it = this.items[v.sel];
-        if (it) { it.classList.add('sel'); if (it.scrollIntoView) it.scrollIntoView({ block: 'nearest' }); }
+        if (it) {
+            it.classList.add('sel');
+            // (the screen scrolls to it; never the page, which scrollIntoView may move)
+            const sc = this.e.screen, top = it.offsetTop, bot = top + it.offsetHeight;
+            if (top < sc.scrollTop) sc.scrollTop = Math.max(0, top - 6); else if (bot > sc.scrollTop + sc.clientHeight) sc.scrollTop = bot - sc.clientHeight + 6;
+        }
         if (!quiet && this.game.audio && this.game.audio.ok) this.game.audio.tone(880, 0.02, 0.03, 'sine');
     }
     move(dx, dy) {
@@ -399,6 +416,7 @@ export class Phone {
     // Called by game.frame() before anything reads the input. Returns how fast the world runs.
     frame(dt, input) {
         const g = this.game;
+        // (put away from a key between two frames: the Enter that chose "go" is not also "get into the car")
         if (this.swallow) { this.swallow = false; input.edges.delete('enter'); }
         if (g.state !== 'playing') { if (this.isOpen) this.hide(); this.k = 0; return 1; }
         const key = input.consume('phone');
@@ -415,6 +433,7 @@ export class Phone {
             let steps = 0;
             while (input.consume('weaponNext')) steps++;
             while (input.consume('weaponPrev')) steps--;
+            if (this.padPrev > 0 && (this.padPrev & 12)) steps = 0;      // (the d-pad's left and right are "next gun" too: not a wheel step)
             const v = this.view;
             if (steps && v) { if (v.key && v.key(steps > 0 ? 'WheelDown' : 'WheelUp') === true) { /* the screen's own */ } else this.move(0, Math.sign(steps)); }
             if (v && v.frame) v.frame(dt, input);
@@ -433,6 +452,7 @@ export class Phone {
         s.pitch = 0; s.roll = 0; s.yaw = 0; s.up = 0; s.down = 0; s.fire = 0; s.aim = 0; s.wheel = 0; s.charWheel = 0;
         if (!look) { s.lookX = 0; s.lookY = 0; }
         input.edges.clear();
+        this.swallow = false;          // (put away in this frame: its keys went with the rest just now)
         this.k = this.isOpen ? Math.min(1, this.k + dt * 6) : Math.max(0, this.k - dt * 6);
         return 1 - SLOW * this.k;
     }

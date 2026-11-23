@@ -347,7 +347,7 @@
   [
    "sound test",
    "the screen opens on its own (#soundtest) with its buttons",
-   "33 buttons",
+   "42 buttons",
    "20 or more",
    true
   ],
@@ -375,7 +375,7 @@
   [
    "engine_v8",
    "peak / rms / DC / largest step",
-   "-6.6 dBFS / -19.5 dBFS / -8.0e-6 / 0.121 (11 x the typical step)",
+   "-6.6 dBFS / -19.5 dBFS / -7.3e-6 / 0.121 (11 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
@@ -396,7 +396,7 @@
   [
    "engine_v12",
    "peak / rms / DC / largest step",
-   "-6.7 dBFS / -21.3 dBFS / 4.4e-6 / 0.173 (9 x the typical step)",
+   "-6.7 dBFS / -21.3 dBFS / 4.7e-6 / 0.173 (9 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
@@ -417,7 +417,7 @@
   [
    "steady_i4",
    "peak / rms / DC / largest step",
-   "-7.2 dBFS / -18.8 dBFS / 5.4e-6 / 0.077 (7 x the typical step)",
+   "-7.2 dBFS / -18.8 dBFS / 4.9e-6 / 0.077 (7 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4 and < 16 x typical",
    true
   ],
@@ -452,7 +452,7 @@
   [
    "steady_v8",
    "peak / rms / DC / largest step",
-   "-6.5 dBFS / -16.8 dBFS / -2.4e-6 / 0.092 (7 x the typical step)",
+   "-6.5 dBFS / -16.8 dBFS / -1.8e-6 / 0.092 (7 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4 and < 16 x typical",
    true
   ],
@@ -487,7 +487,7 @@
   [
    "steady_v12",
    "peak / rms / DC / largest step",
-   "-7.2 dBFS / -20.4 dBFS / 5.1e-6 / 0.116 (5 x the typical step)",
+   "-7.2 dBFS / -20.4 dBFS / 4.6e-6 / 0.116 (5 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4 and < 16 x typical",
    true
   ],
@@ -578,7 +578,7 @@
   [
    "tyres_squeal",
    "peak / rms / DC / largest step",
-   "-7.0 dBFS / -23.2 dBFS / -1.3e-6 / 0.134 (7 x the typical step)",
+   "-7.0 dBFS / -23.2 dBFS / -1.6e-6 / 0.134 (7 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
@@ -613,7 +613,7 @@
   [
    "tyres_gravel",
    "peak / rms / DC / largest step",
-   "-6.7 dBFS / -27.7 dBFS / -9.4e-6 / 0.193 (13 x the typical step)",
+   "-6.7 dBFS / -27.7 dBFS / -1.0e-5 / 0.193 (13 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
@@ -634,7 +634,7 @@
   [
    "wind",
    "peak / rms / DC / largest step",
-   "-14.7 dBFS / -32.8 dBFS / -4.5e-6 / 0.048 (10 x the typical step)",
+   "-14.7 dBFS / -32.8 dBFS / -4.3e-6 / 0.048 (10 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4 and < 16 x typical",
    true
   ],
@@ -648,7 +648,7 @@
   [
    "rain",
    "peak / rms / DC / largest step",
-   "-13.3 dBFS / -31.2 dBFS / 7.3e-6 / 0.183 (12 x the typical step)",
+   "-13.3 dBFS / -31.2 dBFS / 6.6e-6 / 0.183 (12 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4 and < 16 x typical",
    true
   ],
@@ -669,7 +669,7 @@
   [
    "thunder",
    "peak / rms / DC / largest step",
-   "-5.4 dBFS / -22.4 dBFS / -9.0e-6 / 0.193 (44 x the typical step)",
+   "-5.4 dBFS / -22.4 dBFS / -8.7e-6 / 0.193 (44 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
@@ -704,7 +704,7 @@
   [
    "city",
    "peak / rms / DC / largest step",
-   "-16.3 dBFS / -31.8 dBFS / 3.2e-6 / 0.012 (5 x the typical step)",
+   "-16.3 dBFS / -31.8 dBFS / 3.0e-6 / 0.012 (5 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4 and < 16 x typical",
    true
   ],
@@ -725,7 +725,7 @@
   [
    "impacts",
    "peak / rms / DC / largest step",
-   "-4.3 dBFS / -24.0 dBFS / -4.1e-5 / 0.166 (25 x the typical step)",
+   "-4.3 dBFS / -24.0 dBFS / -4.0e-5 / 0.166 (25 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
@@ -760,7 +760,7 @@
   [
    "horn",
    "peak / rms / DC / largest step",
-   "-7.1 dBFS / -25.3 dBFS / 1.4e-6 / 0.122 (8 x the typical step)",
+   "-7.1 dBFS / -25.3 dBFS / 5.6e-7 / 0.122 (8 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
@@ -788,7 +788,7 @@
   [
    "siren",
    "peak / rms / DC / largest step",
-   "-13.5 dBFS / -24.6 dBFS / 9.4e-7 / 0.037 (4 x the typical step)",
+   "-13.5 dBFS / -24.6 dBFS / 8.6e-7 / 0.037 (4 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4 and < 16 x typical",
    true
   ],
@@ -816,7 +816,7 @@
   [
    "passby",
    "peak / rms / DC / largest step",
-   "-9.4 dBFS / -29.7 dBFS / -6.8e-7 / 0.042 (10 x the typical step)",
+   "-9.4 dBFS / -29.7 dBFS / -5.8e-7 / 0.042 (10 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
@@ -844,7 +844,7 @@
   [
    "cabin",
    "peak / rms / DC / largest step",
-   "-11.2 dBFS / -35.2 dBFS / 5.6e-7 / 0.082 (29 x the typical step)",
+   "-11.2 dBFS / -35.2 dBFS / 5.5e-7 / 0.082 (29 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
@@ -865,7 +865,7 @@
   [
    "jet",
    "peak / rms / DC / largest step",
-   "-4.8 dBFS / -17.7 dBFS / 1.6e-5 / 0.104 (6 x the typical step)",
+   "-4.8 dBFS / -17.7 dBFS / 1.4e-5 / 0.104 (6 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4 and < 16 x typical",
    true
   ],
@@ -907,7 +907,7 @@
   [
    "radio_lounge",
    "peak / rms / DC / largest step",
-   "-5.4 dBFS / -23.3 dBFS / -5.7e-6 / 0.081 (12 x the typical step)",
+   "-5.4 dBFS / -23.3 dBFS / -6.2e-6 / 0.081 (12 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
@@ -928,7 +928,7 @@
   [
    "radio_rust",
    "peak / rms / DC / largest step",
-   "-4.8 dBFS / -21.5 dBFS / 1.0e-5 / 0.162 (10 x the typical step)",
+   "-4.8 dBFS / -21.5 dBFS / 1.1e-5 / 0.162 (10 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
@@ -949,7 +949,7 @@
   [
    "siren_pass",
    "peak / rms / DC / largest step",
-   "-7.4 dBFS / -23.4 dBFS / 2.4e-6 / 0.099 (8 x the typical step)",
+   "-7.4 dBFS / -23.4 dBFS / 2.6e-6 / 0.099 (8 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4 and < 16 x typical",
    true
   ],
@@ -984,28 +984,28 @@
   [
    "gun_wall",
    "peak / rms / DC / largest step",
-   "-12.9 dBFS / -44.2 dBFS / 3.9e-8 / 0.059 (78 x the typical step)",
+   "-13.7 dBFS / -44.3 dBFS / 1.7e-8 / 0.049 (66 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
   [
    "gun_wall",
    "level in the open / behind the building (rms; peak)",
-   "-35.0 / -46.2 dBFS; -12.9 / -26.3 dBFS",
+   "-35.1 / -46.4 dBFS; -13.7 / -27.6 dBFS",
    "the building takes 6 dB or more off",
    true
   ],
   [
    "gun_wall",
    "treble over bass (2-8 kHz / 100 Hz-1 kHz), open / behind",
-   "-21.5 / -34.2 dB",
+   "-20.7 / -34.3 dB",
    "darker behind the building by 6 dB or more",
    true
   ],
   [
    "indoor",
    "peak / rms / DC / largest step",
-   "-12.3 dBFS / -49.5 dBFS / 2.4e-7 / 0.326 (95 x the typical step)",
+   "-12.3 dBFS / -49.5 dBFS / 2.1e-7 / 0.326 (95 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
@@ -1026,7 +1026,7 @@
   [
    "walls",
    "peak / rms / DC / largest step",
-   "-25.4 dBFS / -42.1 dBFS / 2.2e-6 / 0.004 (8 x the typical step)",
+   "-25.4 dBFS / -42.1 dBFS / 2.3e-6 / 0.004 (8 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
@@ -1040,7 +1040,7 @@
   [
    "radio_dj",
    "peak / rms / DC / largest step",
-   "-12.9 dBFS / -32.0 dBFS / 3.3e-8 / 0.142 (29 x the typical step)",
+   "-12.9 dBFS / -32.0 dBFS / -2.2e-7 / 0.142 (29 x the typical step)",
    "peak < -0.5, rms -50..-12, |DC| < 0.002, step < 0.4",
    true
   ],
@@ -1159,7 +1159,7 @@
   [
    "sound test",
    "live context after clicking Tap and Engine",
-   "running, engine worklet, clock 91.79 s",
+   "running, engine worklet, clock 42.61 s",
    "running, worklet, clock moving",
    true
   ]

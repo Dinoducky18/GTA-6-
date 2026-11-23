@@ -2660,6 +2660,206 @@ checks the car came back dressed, buys gun finishes at the gun bench and checks 
 in hand; it fails if a shader program is compiled on the way. `node web/test/bodylook.mjs
 [folder]` takes studio pictures of four dressed cars.
 
+## The phone (`game.phone`, `web/src/game/phone.js`, `web/src/game/phone/`)
+
+**T** takes the phone out and puts it away, on foot and in a car (gamepad: **hold the
+d-pad up** for a third of a second; a tap is still the lights in a car and the fire
+mode on foot). It slides up in the bottom right corner as an HTML overlay in the
+game's look; the game keeps running at half speed (the weapon wheel slows it to 15 %),
+and the character holds a handset: both hands on it on foot, at the ear during a call,
+in the right hand in front of the chest at the wheel.
+
+| Working it | Keyboard | Mouse | Gamepad |
+| --- | --- | --- | --- |
+| Move the highlight | arrows or W A S D | point at it; the wheel steps it | d-pad or left stick |
+| Choose | Enter | click | A |
+| Back (from the home screen: put it away) | Backspace | | B |
+| Put it away | T or Esc | | hold the d-pad up again |
+
+While the phone is out it has those keys and the stick: the character stands, a car
+rolls on without anyone steering, nothing fires, the wheels stay shut. It goes away by
+itself when the player is hurt, arrested or down, when a mission's scene starts, and
+when any other screen opens. It is **refused, with the reason on screen, where the
+character wheel is refused** (the same `roster.refusal`): in the air, during a chase of
+three stars or more, during a race or a taxi shift, on the shooting range, half way
+into a car, in the middle of a burglary or a mini-game, during a mission
+(`game.noSwitch`), and during a cab ride.
+
+**Keys that moved.** T was "an hour earlier" (a debugging key): that is now **[**, and
+**]** is "an hour later" beside Y, which still works. On the gamepad the d-pad's up
+acts on release (lights, fire mode) so that holding it can mean the phone. No other
+key changed.
+
+### The apps
+
+Each is a small module in `web/src/game/phone/` added through the registry.
+
+| App | What it shows | Choosing a row |
+| --- | --- | --- |
+| Map (`map.js`) | the nearest of each kind of place the maps know (`game.blips()`: gun shop, body shop, garage, car and motorbike dealers, shops, banks, fences, chop shops, races, taxi ranks, jobs, sports, bars and clubs, stunt jumps, missions, your home, your car ... about thirty kinds) and the nearest hospital, each with its name and distance, nearest first; the distances are written again once a second | sets the waypoint there (`game.nav.setWaypoint`) |
+| Contacts (`contacts.js`, `services.js`) | the other three characters with what they are doing; the three services; contacts other pieces add; the last eight calls | a character: their story, **Call** (a line in their own voice through `audio/speech.js` with a subtitle, then what they are doing; a murmur where the device has no voice) and the way to where they are. A service: see below |
+| Messages (`messages.js`) | the inbox, newest first, unread ones marked | opens it (and marks it read): the text, **Set the waypoint** if it names a place, Delete |
+| Jobs (`jobs.js`) | the nearest activity or job of each kind (street race, circuit, time trial, drag strip, taxi rank, delivery depot, tow yard, paramedic and fire callouts, bounty, rampage, gym, bowling, fishing ... thirty kinds) with its name, the distance and the player's best there (a time for races, a score otherwise, or how often it was done) | sets the waypoint there |
+| Weather (`weather.js`) | now (picture, words, temperature, wind) and the next six hours for Meridian, Brightwater and Cedar Fork counties | |
+| Bank (`bank.js`) | the character's money and the last twenty sums in and out with the hour and what they were for; with the properties piece (`game.property`), each property owned with its income and what is waiting | Collect (`game.property.collect(id)`) |
+| Camera (`camera.js`) | Take a photo, Take a selfie, the gallery | the viewfinder (below); a photograph: the picture, **Download** (`SBS-photo-N.jpg`), Delete |
+| Radio (`radio.js`) | the five stations and Off | the station plays through earphones wherever the character is (`audio.radioAnywhere`); in a car it is the car radio's station |
+| Stats (`stats.js`) | **Save now**; progress (time played, the act, missions done, postcards, stunt jumps, packages, places tried); each of the four characters' money, wanted level and record | Save now writes the autosave slot (`game.save('auto')`) and says "Game saved", or why not (never in the air, sinking, half way into a car, down or being arrested: `game.safeToSave()`) |
+
+**Messages that arrive by themselves.** A mission or heist that has opened and has not
+written yet sends a text from whoever gives it ("Odile Fairweather: I have work: Four
+Strangers. ...") with the way to its start marker: one text every 24 seconds at most,
+the story first, so that a new act does not send nine at once (`missions.available()`,
+`missions.info(id)`, `missions.startOf(def)`; a mission that ends asks for the next one
+six seconds later through `missions.on('done')`). After two and a half minutes of play,
+then every four to five minutes, "Meridian Life" sends a tip about something within
+900 m that has not been tried (from `activities.map.sites`), not during a mission, an
+activity or a chase, and no more while three tips are unread. The services send
+receipts. Every message raises the HUD's mark under the radio ("2 new messages T"), a
+count on the Messages icon, a notification (`ui.toast`) and a buzz (two short low
+tones, and the gamepad's rumble where the browser has it). Forty messages are kept.
+
+**Harbor Cabs.** On foot, not wanted, not in a mission: a taxi (a real car driven
+along the roads by the missions' driver, `missions/actors.js` `MissionCars`) starts 70
+to 190 m away and pulls up at the nearest kerb; after 70 seconds it is put there if it
+could not get through. Beside it **E** gets in (F would be stealing it, as with any
+car): the player is in the cab and the phone asks "Where to?": **Pick a place on the big
+map** (the pause menu's map: the next click is the destination, snapped to the nearest
+road within 600 m), the waypoint, home, or the nearest place of each kind. The next
+screen shows the distance by road (`nav.routeTo`) and two prices: **Ride there** ($10
+and $3 for every 100 m, paid on arrival) or **Skip the ride** (half as much again: a
+fade, and the cab is there). During a ride the camera follows the cab, **Space** skips
+the rest for the same surcharge and **F** gets out early for the part driven (at least
+$10). A cab that is stuck for 25 seconds takes the short cut at no extra charge. The
+player gets out on the kerb side, pays, and gets a receipt; the cab drives off and is
+removed 150 m away. Backspace on "Where to?" (or putting the phone away) gets out
+again; a cab nobody boards leaves after 75 seconds.
+
+**Kerbside Recovery** ($90): seven seconds later the character's own car stands at the
+nearest kerb, seven metres along from the player. Refused when it is within 30 m,
+while sitting in it, when wanted, in a mission, or without the money.
+**Meridian Ambulance** ($150): five seconds later health is 100. Refused when not
+hurt, when wanted, or without the money. Each refusal is said on screen.
+
+**The camera.** "Take a photo" or "Take a selfie" turns the phone's screen into a
+viewfinder: the HUD and the phone hide, four corner marks and a line of help show, the
+view goes to the eyes on foot. The mouse (or the right stick) looks round; the wheel,
+W and S (or the d-pad's up and down) zoom from 1x to 5x; **F** (or left and right)
+turns the lens to the character's face: the camera stands 0.85 m in front of the head
+and the mouse moves it round a little, the arm reaches out with the phone. **Enter**
+or a **click** takes the picture: the frame is drawn once more and copied off the
+canvas (the HUD is HTML and is not in it) as a JPEG 960 pixels wide for the gallery
+and the Download button and one 256 wide for the save. The last twelve are kept in
+memory; the small copies go into the saved game while all of them together stay under
+200 KB (about 6 to 12 KB each, so normally all twelve), and after a load the gallery
+shows those small copies. Backspace leaves the viewfinder.
+
+**The weather app and the simulation.** The HUD's line under the clock runs a copy of
+the weather six hours ahead every four seconds (`weather/forecast.js`,
+`sim.forecast`). The app does one such run for all three counties together (one
+`sim.fork()`, 24 quarter-hour steps, three samples each, at a point in the middle of
+each county's roads) when its screen opens and again every thirty seconds while it
+shows (an hour of the game's day): far less often than the HUD's line, and not at all
+otherwise.
+
+### For other pieces
+
+```js
+game.phone.addApp({ id, name, icon, open(el) })   // icon: a short text or an inline SVG string. open(el) fills the
+    // phone's screen element; what can be chosen is a `.ph-item` (phone/kit.js: row(parent, { title, sub, right,
+    // icon, pick() })) or a plain <button>. It may return a function to call when the screen is left, or
+    // { close(), tick(), key(code) }: tick is called twice a second while the screen shows, key gets a key
+    // first ('ArrowUp' ... 'Enter', 'Backspace', 'WheelUp', 'WheelDown') and returns true if it took it.
+    // badge(): a number on the icon. An app with the id of one that exists replaces it.
+game.phone.notify({ from, text })                 // a message in the inbox with a toast and a buzz; { wp: { x, z, label } }
+    // makes opening it offer the waypoint; { quiet: true } no toast
+game.phone.addContact({ id, name, role, call() }) // listed under "Others" in Contacts; call() runs when it is rung
+game.phone.push(title, render)                    // a screen on top of the app's own (Backspace leaves it)
+game.phone.render()                               // write the screen showing again
+game.phone.show(appId) / hide() / isOpen / refusal()
+game.phone.pay(amount, why)                       // take money and name it in the bank's list
+```
+
+Optional links, each guarded: `game.property.list()` / `collect(id)` (the Bank).
+Classes for an app's own markup: `.ph-row` (`.ph-what` with `b` and `span`,
+`.ph-right`), `.ph-head`, `.ph-note`, `.ph-text`, `.ph-block` with `.ph-kv` rows.
+
+### How it is built
+
+`phone.js` is the handset: the registry, the stack of screens (home, an app, screens
+on top of it), the highlight, the keys (a `keydown` listener that acts at once, so
+that it does not depend on the frame rate), the mouse, the gamepad, messages, the call
+log, the bank's list, the saved state, and the hooks: `game.frame()` calls
+`phone.frame(dt, input)` first thing (T, Esc, the reasons to put it away, taking the
+controls, the slow-down), `game.updatePlay()` calls `phone.lens(camera)` after the
+camera is placed (zoom, the selfie), and it is one of `game.systems` (`update`: three
+timers). It wraps `ui.setMoney` (where the HUD is told the sum every frame: a change
+that is not a change of character is a line for the bank, named after what the game is
+doing: the shop that is open, the mission, a job, the district), `weapons.armed` (no
+gun in the hand that holds the phone), `weapons.damagePlayer` (hurt: away),
+`people.handsHook` (the handset and the arms), `input.onLockLost` and `game.onStart`.
+The handset in the hand is one mesh of two boxes in the guns' shared material
+(`gunMaterial()`, compiled behind the loading screen), given to the figure as
+`fig.held` with the `text` or `phone` upper-body clip on foot and a hand target at the
+wheel: the public figure surface, so it is the same code for the lite build's block
+figures and the full build's skinned humans.
+
+**Saved** as the top-level key `phone`: `{ v, id, ear, told, tips, msgs, calls,
+ledger, photos }` (messages with their read marks and waypoints, the call log, the
+bank's list, which missions have written, the earphones, the small photographs). A
+save without it, or with rubbish in it, loads with an empty phone.
+
+### What it costs
+
+Measured by `web/test/phone.mjs cost` in the lite build with software rendering
+(script time of the phone's own code, a frame; the picture's numbers from
+`renderer.info`):
+
+COST_TABLE
+
+Nothing is allocated per frame in either state (`frame()` and `update()` work on
+numbers; the lists the apps show are built when a screen opens, and Map rebuilds its
+distances once a second while it shows). The HTML is written when a screen opens and
+then only where a value changed, twice a second at most (the clock, Map's distances,
+the Bank's balance); nothing is written while the phone is away except the HUD's
+"new messages" mark when the number changes.
+
+### Test
+
+`NH_HTML=web/dist/SBS-SandboxSimulator-lite.html node web/test/phone.mjs [part ...]`
+(parts: screens, messages, contacts, services, cab, camera, radio, close, pad, save,
+cost; all of them when none is named; about TEST_MINUTES minutes). It works the phone with
+real key presses, real mouse moves, clicks and wheel steps and a stand-in gamepad, and
+writes a picture of every screen to `web/test/shots/wip_phone_*.png`. It checks: T in
+the car and on foot, the grid and every app with the arrows, WASD, Enter and
+Backspace; the waypoint from Map with the keyboard and from Jobs with a click; a
+message's badge, toast, buzz, read mark and waypoint; the first mission's text and a
+tip; a call (the line, the subtitle, the log, the handset at the ear); the mechanic
+and the ambulance with their fees, receipts and refusals; the cab from the call to the
+kerb, E, a click on the big map, the fare, the ride, Space, the payment and the
+receipt; the viewfinder (free look, zoom, selfie, Enter, a click, a picture that is
+not blank, the gallery, a real download); the radio on foot; Backspace, Esc, being
+hurt, a mission scene and two refusals; the gamepad; Save now, a reload of the save,
+and saves without a phone or with rubbish in it; and the cost.
+
+### Not done, simplified, not verified
+
+- The cab is driven by the missions' simple route follower: it keeps to the roads and
+  brakes for walls, not for traffic lights, and it may bump other cars. It does not
+  cross water: a destination on another island is reached by the skip.
+- In the cab nobody is drawn inside (the player's figure is hidden for the ride).
+- A character who is rung says one line; there is no conversation and no meeting up.
+- What a sum in the bank's list was for is worked out from what the game is doing when
+  the money changes (a shop, a mission, a job, the district), not told by the system
+  that paid or charged it.
+- The phone is refused during a whole mission (the character wheel's rule), so the
+  camera app is no help with a mission's photograph step.
+- The full build (skinned humans) was not built here: the asset pack is not in the
+  repository. The handset uses only the public figure surface, but how it sits in a
+  skinned hand has not been seen.
+- Nobody has listened to the calls or the buzz; the spoken line was checked as queued
+  with its subtitle.
+
 ## Waypoints and directions (`game.nav`, `web/src/game/nav.js`)
 
 On the big map a click sets a waypoint (a click on a place sets it there and takes its
