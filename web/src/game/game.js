@@ -48,6 +48,7 @@ import { installVoiceLines } from './voicelines.js';
 import { CATS } from '../ui/maps.js';
 import { flushSoftCages } from '../vehicles/cage.js';
 
+const WAKE_WANT = { whole: false, urgent: true };
 const FIXED = 1 / 120;
 const _look = new THREE.Vector3(), _hp = new THREE.Vector3(), _ht = new THREE.Vector3();
 const MAX_STEPS = 10;       // physics steps a frame can catch up: below 12 fps the game slows down rather than doing ever more work per frame
@@ -682,6 +683,10 @@ export class Game {
 
     onParkedHit(pc, car) {
         if (!this.parked || pc.taken) return false;
+        // (hit by a car that is not the player's, often a patrol car a hundred metres off, where no
+        // full body was grown ahead: the parked car stays the solid thing it is until the worker
+        // has grown one, a tenth of a second or so, instead of this frame growing it, 40 to 140 ms)
+        if (car !== this.vehicle && !prebuild.want(pc.kind, 0, WAKE_WANT)) return false;
         const woke = this.parked.takeOver(pc, this);
         woke.npcBrake = true;
         woke.controls.brake = 1; woke.controls.handbrake = 1;
@@ -1002,7 +1007,7 @@ export class Game {
         else if (this.state === 'modal' && this.modal && this.modal.update) this.updateModal(dt);
         else if (this.state === 'bodyshop') this.bodyshop.tick(dt);
         // (soft cars' bodies follow their cages a few thousand vertices a frame: vehicles/cage.js)
-        { const ct = P.now(); flushDents(); flushSoftCages(this.vehicle); P.lap('car bodies', ct); }
+        { const ct = P.now(); flushDents(2, this.vehicle); flushSoftCages(this.vehicle); P.lap('car bodies', ct); }
         this.world.update(playing ? dt * slow : this.state === 'title' || this.state === 'garage' || this.state === 'gunshop' || this.state === 'switch' || this.state === 'bodyshop' || (this.state === 'modal' && this.modal && this.modal.update) ? dt : 0, this.camera.position, this.hour, this.quality);
         pt = P.now();
         if (playing) this.updateHud(dt);

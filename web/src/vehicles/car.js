@@ -30,10 +30,16 @@ export const DEFAULT_TUNE = { engine: 0, turbo: 0, super: 0, armour: 0, brakes: 
 
 // Cars dented since their normals were last smoothed (Car.dent): done once a frame, by the
 // game's frame or the car's own syncVisual, whichever comes first.
+// `most`: how many cars a call does (the game's frame: two, the car the player is in first, so a
+// pile-up's normals are spread over a few frames; a car's own syncVisual, where no game
+// calls this: all of them).
 const dented = [];
-export function flushDents() {
-    for (let i = 0; i < dented.length; i++) { const c = dented[i]; c._dented = false; c.smoothNormals(); }
-    dented.length = 0;
+let pumped = false;
+export function flushDents(most = Infinity, first = null) {
+    if (most !== Infinity) pumped = true;
+    if (first && first._dented && dented[0] !== first) { const i = dented.indexOf(first); if (i > 0) { dented.splice(i, 1); dented.unshift(first); } }
+    let n = 0;
+    while (dented.length && n < most) { const c = dented.shift(); c._dented = false; c.smoothNormals(); n++; }
 }
 
 export class Car {
@@ -655,7 +661,7 @@ export class Car {
 
     // ------------------------------------------------------------------ picture
     syncVisual(alpha, dt = 1 / 60) {
-        if (this._dented) flushDents();
+        if (this._dented && !pumped) flushDents();
         const g = this.group;
         g.position.lerpVectors(this.prevPos, this.pos, alpha);
         g.quaternion.slerpQuaternions(this.prevQuat, this.quat, alpha);

@@ -72,6 +72,8 @@ export const NEAR = { verylow: [0, 12, 0, 40], low: [14, 60, 2, 110], medium: [2
 // before being taken away when nobody is looking
 const STUCK_TURN = 12, STUCK_GONE = 25;
 
+const WAKE_WANT = { whole: false, urgent: true };
+
 export class Traffic {
     constructor(game) {
         this.game = game;
@@ -680,6 +682,10 @@ export class Traffic {
                 if (dx * dx + dz * dz > r * r) continue;
                 // oriented test: agent as box 4.6 x 1.9
                 if (overlapBoxes(p.x, p.z, v.yaw, (v.hl || 2.3), (v.hw || 0.95), a.x, a.z, a.yaw, a.len / 2, 0.95)) {
+                    // (touched by a car that is not the player's, far from where full bodies are grown
+                    // ahead: it wakes when the worker has grown its body, a few frames on, instead of
+                    // this frame growing it, 70 to 140 ms)
+                    if (v !== game.vehicle && !prebuild.want(a.kind, 0, WAKE_WANT)) continue;
                     const car = this.toPhysics(a, game);
                     car.controls.brake = 1;
                     car.npcBrake = true;

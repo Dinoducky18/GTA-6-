@@ -67,10 +67,12 @@ async function run(quality) {
     await page.evaluate(AUTOPILOT);
     const cdp = await page.context().newCDPSession(page);
     const gc = [];
+    const threads = new Map();
     cdp.on('Tracing.dataCollected', (e) => {
         for (const ev of e.value) {
+            if (ev.ph === 'M' && ev.name === 'thread_name') threads.set(`${ev.pid}:${ev.tid}`, ev.args && ev.args.name);
             if (ev.ph !== 'X') continue;
-            if (/^(MinorGC|MajorGC|V8\.GCScavenger|V8\.GCFinalizeMC|V8\.GCIncrementalMarking|V8\.GCMinorMS|V8\.GC_MC_.*|BlinkGC\.AtomicPhase)$/.test(ev.name)) gc.push([ev.name, ev.ts / 1000, (ev.dur || 0) / 1000]);
+            if (/^(MinorGC|MajorGC|V8\.GCScavenger|V8\.GCFinalizeMC|V8\.GCIncrementalMarking|V8\.GCMinorMS|V8\.GC_MC_.*|BlinkGC\.AtomicPhase)$/.test(ev.name)) gc.push([ev.name, ev.ts / 1000, (ev.dur || 0) / 1000, `${ev.pid}:${ev.tid}`]);
         }
     });
     await cdp.send('Tracing.start', { categories: 'v8,disabled-by-default-v8.gc', transferMode: 'ReportEvents' });
@@ -193,7 +195,9 @@ async function run(quality) {
     });
     await page.close();
     if (end.stopped) { console.error('[session] the game stopped with an error'); code = 1; }
-    return { quality, data, gc, end, programs0 };
+    // (the page's own thread only: the workers collect too, without holding a frame up)
+    const main = [...threads.entries()].filter(([, n]) => n === 'CrRendererMain').map(([k]) => k);
+    return { quality, data, gc: main.length ? gc.filter((g) => main.includes(g[3])) : gc, end, programs0 };
 }
 
 const all = [];
@@ -217,7 +221,7 @@ try {
         // collections, from V8's trace
         const byName = {};
         for (const [name, , d] of r.gc) { const b = byName[name] || (byName[name] = [0, 0, 0]); b[0]++; b[1] += d; b[2] = Math.max(b[2], d); }
-        log(`${quality}: collections traced: ${Object.entries(byName).filter(([n]) => /^(MinorGC|MajorGC|V8\.GCScavenger|V8\.GCFinalizeMC|V8\.GCIncrementalMarking|V8\.GCMinorMS)$/.test(n)).map(([n, b]) => `${n} ${b[0]}x, ${fmt(b[1])} ms in all, longest ${fmt(b[2])} ms`).join('; ') || 'none'}`);
+        log(`${quality}: collections on the page's own thread: ${Object.entries(byName).filter(([n]) => /^(MinorGC|MajorGC|V8\.GCScavenger|V8\.GCFinalizeMC|V8\.GCIncrementalMarking|V8\.GCMinorMS)$/.test(n)).map(([n, b]) => `${n} ${b[0]}x, ${fmt(b[1])} ms in all, longest ${fmt(b[2])} ms`).join('; ') || 'none'}`);
         all[all.length - 1].gc = byName;
         if (budget) {
             const B = SESSION_BUDGET[quality] || SESSION_BUDGET.high;

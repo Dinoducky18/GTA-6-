@@ -73,7 +73,7 @@ thing on offer (G), and both sticks pressed together put the hands up.
 | Waypoints | Click the big map to set a waypoint; a route along the roads on both maps, the distance, turn by turn directions, a beam at the destination, chevrons on the road ahead; activities set their own (see Waypoints and directions) |
 | Saving | Autosave at an interval you choose and at safe moments, three save slots with summaries, export to a file and import; every storage failure is shown (see Saving) |
 | Settings | Quality (low, medium, high, ultra), resolution scale, automatic resolution (keeps about 45 fps), shadows, draw distance, traffic density, people density, sound, music and voices volume, mouse sensitivity and inversion, weather (by itself, or one of fourteen kinds held), season, disasters (off, rare, often, and buttons that start one), length of a day, km/h or mph. Changing the quality in play applies at once to shadows and their map size, draw distances, resolution, cars, people and rain; texture detail, edge smoothing and the number of trees and street furniture built need a restart, which the settings offer as one button (the game is saved first and continues afterwards). On the first start the game works out what it is running on, measures a few seconds of real frames and chooses all of these itself; "Detect my device" does it again, and a setting changed by hand is left alone from then on (see Automatic settings). Effects (full, or reduced: half the rain and hardly any camera shake) |
-| Settings | Quality (low, medium, high, ultra; it also sets the texture tier, see below), resolution scale, automatic resolution (keeps about 45 fps), shadows, draw distance, traffic density, people density, sound, music and voices volume, mouse sensitivity and inversion, weather, length of a day, km/h or mph. Changing the quality in play applies at once to shadows and their map size, draw distances, resolution, cars, people and rain; texture detail, edge smoothing and the number of trees and street furniture built need a restart, which the settings offer as one button (the game is saved first and continues afterwards). On the first start, a browser that draws without a graphics card (SwiftShader, llvmpipe, Microsoft Basic Render Driver) starts at Low with automatic resolution |
+| Settings | Quality (low, medium, high, ultra; it also sets the texture tier, see below), resolution scale, automatic resolution (keeps the frame rate chosen), frame rate (Automatic: the highest even rate the device holds; 60, 45, 30; Unlimited), shadows, draw distance, traffic density, people density, sound, music and voices volume, mouse sensitivity and inversion, weather, length of a day, km/h or mph. Changing the quality in play applies at once to shadows and their map size, draw distances, resolution, cars, people and rain; texture detail, edge smoothing and the number of trees and street furniture built need a restart, which the settings offer as one button (the game is saved first and continues afterwards). On the first start, a browser that draws without a graphics card (SwiftShader, llvmpipe, Microsoft Basic Render Driver) starts at Low with automatic resolution |
 | The land | About 120 km² in three counties of about 40 km² each, generated from a seed (same seed, same land) and built round the player as they go (see "The map: three counties"). Meridian County is the city of Port Meridian: on its peninsula Downtown Core with towers and the 236 m Meridian Tower and its turning sign, Harborside docks with container yards and gantry cranes, the Boardwalk with beach, pier, big wheel and roller coaster, the Old Quarter's brick terraces and clock tower (it keeps the game's time), Sunset Hills villas with pools and the hillside sign, Rustbelt factories, tank farms and the twin smokestacks, the Airfield with runway, hangars, terminal, control tower and a drive-in screen, Pine Ridge forest and mountains with a fire lookout and a lake, a central park with a fountain; north of the ridge Midtown, Uptown, Northgate, College Park, Foundry Row and Ironworks; round the old island a coastal city: Coral Beach's Art Deco hotels and boardwalk, the canals and villas of Palm Isles, Bayfront's glass towers, the Seaport's cranes, Meridian International airport and Founders Park with the stadium (see "The whole map filled"). Brightwater County is suburbs: houses with gardens and drives on curving streets and cul-de-sacs, schools, strip malls, petrol stations, a village, a golf course. Cedar Fork County is country: fields, farms with barns and silos, a small town, forest and hills, a river and a lake, a quarry, a sawmill, farm tracks and long highways |
 | Streets | Avenues, streets and lanes in the city, highways, residential streets, country roads and farm tracks outside it, lane markings, junctions, zebra crossings and stop lines, working traffic lights, pavements with kerbs, street lamps with light pools at night, trees, benches, bins, hydrants, bus stops, mailboxes, phone boxes, billboards, parked cars at the kerbs, on drives and in car parks |
 | Buildings | About 4,700 buildings drawn as one instanced mesh. Walls of photographed brick (four kinds), plaster, stucco, concrete, cladding, corrugated metal and timber, weathered and stained; windows always fit the walls and are set back into them, with stone lintels and sills, frames and glazing bars; glass mirrors the sky and has a room behind it (floor, ceiling, walls, blinds) that is lit in the evening; shop fronts on busy streets (fascia, awning, door, shelves behind the glass) with signs lettered with names from `data/config/brands.txt`; roller doors on sheds, sliding doors on hangars; flat roofs of roofing felt with plant on them, tiled and slated gables; hotel names on the roofs; water tanks and antennae. The lite build paints its facades on canvas |
@@ -114,7 +114,7 @@ thing on offer (G), and both sticks pressed together put the hands up.
 | Boats | Sea-Doo RXP-X and Boston Whaler 280 Outrage at the Boardwalk pier and the Harborside quay: they ride the shader's waves, plane, run aground |
 | Aircraft | Cessna 172 Skyhawk, Lockheed Martin F-22 Raptor, Sukhoi Su-57 and Mikoyan MiG-31 on the Airfield apron: lift, drag and stall, take-off and landing on wheels, afterburner, a crash returns the aircraft to the apron |
 | Sound | Made by the page as it plays, no audio files (see Sound): engines as trains of firing pulses in an AudioWorklet (inline four, turbo four, diesel, V6, cross-plane V8, V12, motorbike, outboard, flat four), each with starter, idle, overrun pops and its own exhaust; turbo, supercharger, jets with afterburner; tyres by speed and surface, squeal that follows the slip, gravel, a scrape along walls; wind; rain with single drops; thunder that arrives late; a city that drifts with far cars, horns and sirens; the sea, wind in trees, crickets; crashes with a thump, ringing metal and glass; a two-reed horn; police sirens that wail and yelp; traffic going by in stereo with distance and Doppler; door, indicator relay, menu and race sounds; one reverb that grows between tall buildings; a limiter; three radio stations in three styles; a sound test screen |
-| Performance | The land is built and released in 200 m chunks within a time budget per frame; instancing everywhere (one draw call per kind of thing), near-field instance lists refreshed round the camera, a far ring that is always in sight, two levels of detail for terrain and trees, three for cars (see "Levels of detail"), every person in the game in one draw call, frustum culling, fixed 120 Hz physics with interpolation, no allocations in the hot loops, automatic resolution |
+| Performance | The land is built and released in 200 m chunks within a time budget per frame; instancing everywhere (one draw call per kind of thing), near-field instance lists refreshed round the camera, a far ring that is always in sight, two levels of detail for terrain and trees, three for cars (see "Levels of detail"), every person in the game in one draw call, frustum culling, fixed 120 Hz physics with interpolation, no allocations in the hot loops, automatic resolution, frames paced evenly on whole refreshes of the screen, a tuner that holds the frame rate by its 1 % low (see "Performance: the game's own work in a frame") |
 
 ## The map: three counties
 
@@ -575,15 +575,19 @@ with two); 4 GB or less, tier 3 at most; textures limited to under 8192, tier 1,
 4096, tier 0; a phone or tablet, tier 2 at most; a battery at 20 % or less and not
 charging, one tier down; "reduce motion" set in the system, reduced effects.
 
-**While playing** the game keeps adapting. Automatic resolution works as before (below
-40 frames a second the resolution goes down a tenth at a time, to half of the scale set
-but not under 45 %; above 56 it comes back up). If the frame rate then still stays
-under 38 for six seconds, the picture quality goes one level down, at most once in ten
-seconds, with a line on screen ("Picture quality lowered to medium to keep the game
-smooth. Settings can undo it."); at Low, traffic and people are thinned to 50 % once.
-It never goes back up by itself, so it cannot swing to and fro; between 38 and 42
-frames a second the count neither grows nor resets. The settings show an **Undo**
-button after such a step.
+**While playing** the game holds the frame rate chosen (Settings, Frame rate) by its
+1 % low, giving things up in this order and taking them back when there is room; the
+rules are under "Very low, and the automatic tuner" below. In short: automatic resolution
+first (a tenth at a time, to half of the scale set but not under 45 %); then, with the
+frame rate on Automatic, the next lower even rate (60 to 30 on a 60 Hz screen: "Frame
+rate set to an even 30 a second to keep the game smooth. Settings can change it."); then
+the picture quality, one level at a time ("Picture quality lowered to medium to keep the
+game smooth. Settings can undo it."), and at the lowest level traffic and people thinned
+to 50 % once. With 60, 45 or 30 chosen by hand the rate is held and only the picture
+gives. After 45 seconds with room to spare the last thing given is taken back ("Room to
+spare: picture quality back to high."); a step up that does not hold is undone within
+five seconds and the wait before the next try doubles, up to fifteen minutes. The
+settings show an **Undo** button after a step down of the quality.
 
 **What the player changes stays changed.** Every picture setting changed in the
 settings is marked as changed by hand; detection, the measurement and the steps during
@@ -640,14 +644,33 @@ per screen pixel: 1 on Low to High, 1.25 on Ultra). The scene is drawn smaller, 
 `pixels` (0.55, 1.0, 1.25 and 1.6 million), and the last pass scales it up and sharpens it.
 Automatic resolution lowers only that share (the scene target), never the canvas.
 
-**Frame-rate limit.** Settings, Frame rate limit: 30, 45, 60 or no limit (default 60).
+**Frame rate.** Settings, Frame rate: Automatic (the default), 60, 45, 30 or Unlimited.
 `render/pacing.js`, asked first thing by `game.frame(stamp)` (the browser's loop passes the
 refresh's timestamp; a test stepping frames by hand passes none and is never paced). It
-measures the screen's refresh and draws on a whole number of refreshes per frame when one
-comes within a quarter of the limit (30 or 60 on 60 Hz, 60 on 144 Hz = every 2nd refresh,
-72 a second, 45 on 90 Hz), so the intervals are equal; otherwise (45 on 60 Hz) it keeps a
-schedule 1000 / limit ms apart in phase, the closest the screen can show (2-1-1 refreshes). Automatic resolution and the automatic quality step measure
-against the limit (30 a second is not a shortfall when the limit is 30).
+measures the screen's refresh from the first frame of the loading screen on (the shortest
+of the last 90 intervals, the mean of those within 7 % of it, then the nearest common
+rate) and draws on a whole number of refreshes per frame when one comes within a quarter
+of the target, so every frame is on screen for the same time:
+
+| Screen | 60 | 45 | 30 | Automatic chooses from |
+| --- | --- | --- | --- | --- |
+| 60 Hz | 60, every refresh | not even: frames of two, one and one refresh (the settings say so and name 60 or 30) | 30, every 2nd | 60, 30 |
+| 75 Hz | 75 | 37.5, every 2nd | 25, every 3rd | 75, 37.5, 25 |
+| 90 Hz | 45, every 2nd | 45, every 2nd | 30, every 3rd | 45, 30 |
+| 120 Hz | 60, every 2nd | 40, every 3rd | 30, every 4th | 60, 40, 30 |
+| 144 Hz | 72, every 2nd | 48, every 3rd | 28.8, every 5th | 72, 48, 28.8 |
+| 165 Hz | 55, every 3rd | 41, every 4th | 27.5, every 6th | 55, 41, 27.5 |
+| 240 Hz | 60, every 4th | 48, every 5th | 30, every 8th | 60, 48, 30 |
+
+The refreshes are counted as they go by, not the calls: a device that needs two refreshes
+for a frame is called every second refresh, and a target of 30 on 60 Hz then draws on
+every call (counting calls it drew every other one, 15 a second: fixed in this round).
+Under "Frame rate" the settings say what the screen is and what the choice comes to on it
+("This screen shows 60 pictures a second. Automatic: 60, then 30 a second, the highest
+this device holds; now 60."). Automatic resolution and the tuner measure against the rate
+aimed at (30 a second is not a shortfall when the target is 30). `node
+web/test/pacing.test.mjs` checks the table above, the measurement and the tuner's rules
+without a browser.
 
 **Instances culled per pass** (`instcull.js`). The world draws each kind of thing as one
 InstancedMesh holding every instance within a radius of the camera. Each of those gets
@@ -836,16 +859,27 @@ given the Dynamic weather back once, `loadSettings`.) Soft-body cars are a setti
 own now (Settings, Picture).
 
 **The tuner** (`core/autotune.js`, `core/device.js`). The tier by name is the first
-guess; the measured frame time decides, held against the frame-rate limit the player
-chose (60 by default: 60 % of 16.7 ms = 10 ms for the city alone; 30 a second allows
-20 ms). Tier 0 (software renderers, and a weak chip that measures slow) is Very low, so
-an HD 620 named as tier 1 (Low) that measures over 10 ms starts on Very low. During play
-the step down follows the **1 % low**, not the average: every 5 s the 99th percentile of
-the frame intervals is taken; three windows in a row over 1.6 times the limit's frame
-time (26.7 ms at 60) and the level goes one down (after automatic resolution has reached
-its floor, at most once in 10 s, never up again by itself; at the lowest level traffic and
-people are thinned once). The choice is saved with the settings (`settings.device.stepped`)
-and the settings offer Undo.
+guess; the measured frame time decides, held against the frame rate the player chose (60
+unless 45 or 30 was chosen: 60 % of 16.7 ms = 10 ms for the city alone; 30 a second
+allows 20 ms). Tier 0 (software renderers, and a weak chip that measures slow) is Very
+low, so an HD 620 named as tier 1 (Low) that measures over 10 ms starts on Very low.
+
+During play it holds the frame rate by its **1 % low**. Every 5 s it takes the 99th
+percentile of the frame intervals and the 95th and 99th percentile of the main thread's
+time in a frame (`AutoTune.govern`):
+
+| | When | What happens |
+| --- | --- | --- |
+| A window is missed | the 99th percentile of the intervals is over the longest an on-time frame stays on screen at this pace plus 0.6 of a refresh (60 on a 60 Hz screen: 26.7 ms, a frame that took two refreshes; 30: 43.3 ms), that is, the 1 % low is under the target; or the main thread alone fills 85 % of the frame (the 1 % low is about to fall) | counted, once automatic resolution is at its floor |
+| Three windows missed in a row | at most once in 10 s | with the frame rate on Automatic the next lower even rate (kept with the settings, `settings.device.rung`); otherwise, or at the lowest rate, the picture quality one level down (`settings.device.stepped` remembers how it was); at the lowest level traffic and people thinned once |
+| A window has room | no late frame, and the main thread used under half of the frame the next step up would have | counted in seconds |
+| 45 s of room | | the last thing given is taken back: a quality level (only one whose shader programs this game was started with), then the frame rate |
+| A step up does not hold | a window missed within 40 s of it | undone at once (one window is enough then), and the wait before the next try doubles: 90 s, 180 s ... 15 minutes |
+
+The main thread's time cannot see the graphics chip's, which is why a step up is a try
+and its failure is remembered; with a quality the player chose by hand
+(`settings.manual.quality`) the quality is left alone both ways. A change of level eases
+the sky, the fog and the exposure over (`skyflash.mjs`), and compiles nothing.
 
 **Changing quality in play compiles nothing.** Going down switches passes and cascades
 off. What a higher level would need and the game was not started with (shadows that were
