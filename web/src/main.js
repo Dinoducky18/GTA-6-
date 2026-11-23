@@ -1,6 +1,7 @@
 // SBS - Sandbox Simulator (the browser edition). Start-up: check WebGL, build the island while a
 // loading bar fills, then the title screen over a slow flight round Downtown.
 
+import './core/fastmath.js';      // (Math.hypot without garbage: before anything runs)
 import * as THREE from 'three';
 import { loadSettings, qualityOf, hasSave, storageReady } from './core/settings.js';
 import { AutoTune } from './core/autotune.js';
