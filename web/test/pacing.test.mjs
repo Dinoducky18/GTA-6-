@@ -47,6 +47,20 @@ for (const [hz, cap, fps, kinds] of [
     check(Math.abs(P.refreshHz - 60) < 1, `a slow device's screen measured as ${P.refreshHz.toFixed(1)} Hz`);
 }
 
+{
+    // a device that is called only every 2nd refresh (its frames take 20 to 30 ms) and a target of 30 on 60 Hz:
+    // every call draws (30 a second), not every other one (15)
+    const P = new Pacing();
+    let t = 0, drawn = 0, calls = 0;
+    for (let i = 0; i < 120; i++) { t += 16.667; P.tick(t, 30); }
+    for (let i = 0; i < 120; i++) { t += 33.333; calls++; if (P.tick(t, 30)) drawn++; }
+    check(drawn === calls, `a device two refreshes a frame with a target of 30: ${drawn} of ${calls} calls drawn`);
+    // ... and one called every 3rd refresh with a target of 30 draws every time too
+    drawn = 0; calls = 0;
+    for (let i = 0; i < 90; i++) { t += 50; calls++; if (P.tick(t, 30)) drawn++; }
+    check(drawn === calls, `a device three refreshes a frame with a target of 30: ${drawn} of ${calls} calls drawn`);
+}
+
 // ---- the tuner: a game that takes `ms` of work a frame at a level, on a 60 Hz screen
 function world(fpsCap, costOf) {
     const settings = { ...DEFAULTS, fpsCap, quality: 'high', autoRes: false, manual: {}, device: { v: 1, raw: '', tier: 4, stepped: null } };

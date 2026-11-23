@@ -89,9 +89,13 @@ export class Pacing {
         if (cap !== this.cap) { this.cap = cap; this.count = 0; this.next = now; }
         if (p.n === 1) { this.every = 1; this.next = now; return true; }
         if (p.n > 1) {
-            // counted in refreshes (a clock would drift against the screen's own)
+            // counted in refreshes (a clock would drift against the screen's own): the ones
+            // gone by since the last call, which is more than one when the device was late
+            // (a device that needs two refreshes a frame is called every second one: a
+            // target of 30 on 60 Hz must then draw every time, not every other)
             this.every = p.n; this.next = now;
-            if (++this.count >= p.n || d > this.period * (p.n + 0.5)) { this.count = 0; return true; }
+            this.count += d > 0 ? Math.max(1, Math.round(d / this.period)) : 1;
+            if (this.count >= p.n) { this.count = 0; return true; }
             return false;
         }
         const interval = 1000 / cap;
