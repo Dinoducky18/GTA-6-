@@ -37,7 +37,7 @@ function drone(x, cx, cy, k) { x.fillStyle = CARS[k % 5]; x.fillRect(cx - 8, cy 
 // ---------------------------------------------------------------------- Dockside Dash
 class Dash {
     constructor(seed) {
-        this.rnd = lcg(seed); this.x = 128; this.v = 130; this.t = 0; this.score = 0; this.lives = 3; this.safe = 1; this.over = false; this.off = 0; this.spawn = 0.6; this.crate = 2.5; this.hit = 0;
+        this.rnd = lcg(seed); this.x = 128; this.v = 130; this.t = 0; this.score = 0; this.lives = 3; this.safe = 1; this.over = false; this.off = 0; this.spawn = 0.6; this.crate = 2.5; this.hit = 0; this.n = 0;
         this.cars = Array.from({ length: 9 }, () => ({ on: false, x: 0, y: 0, v: 0, c: 0, crate: false }));
     }
     step(dt, inp) {
@@ -50,10 +50,10 @@ class Dash {
         if (this.safe > 0) this.safe -= dt;
         if (this.hit > 0) this.hit -= dt;
         this.spawn -= dt * (this.v / 150); this.crate -= dt;
-        const put = (crate) => { const c = this.cars.find((q) => !q.on); if (!c) return; c.on = true; c.crate = crate; c.x = 68 + Math.floor(this.rnd() * 4) * 40; c.y = -20; c.v = crate ? 0 : 40 + this.rnd() * 60; c.c = Math.floor(this.rnd() * 6); };
-        if (this.spawn <= 0) { this.spawn = Math.max(0.32, 0.85 - this.t * 0.008); put(false); }
-        if (this.crate <= 0) { this.crate = 3 + this.rnd() * 2; put(true); }
-        for (const c of this.cars) {
+        if (this.spawn <= 0) { this.spawn = Math.max(0.32, 0.85 - this.t * 0.008); this.put(false); }
+        if (this.crate <= 0) { this.crate = 3 + this.rnd() * 2; this.put(true); }
+        for (let i = 0; i < this.cars.length; i++) {
+            const c = this.cars[i];
             if (!c.on) continue;
             c.y += (this.v - c.v) * dt;
             if (c.y > H + 20) { c.on = false; continue; }
@@ -63,6 +63,15 @@ class Dash {
                 else if (this.safe <= 0) { this.lives--; this.safe = 1.6; this.hit = 0.4; this.v = 100; if (this.lives <= 0) this.over = true; }
             }
         }
+    }
+    // a car (or a crate to take) comes on at the top, in one of the four lanes
+    put(crate) {
+        let c = null;
+        for (let i = 0; i < this.cars.length && !c; i++) if (!this.cars[i].on) c = this.cars[i];
+        if (!c) return;
+        c.on = true; c.crate = crate; c.y = -20;
+        // (anywhere across the road, and every third car straight at the player: no safe place to sit)
+        c.x = !crate && this.n++ % 3 === 2 ? this.x : 62 + this.rnd() * 132; c.v = crate ? 0 : 40 + this.rnd() * 60; c.c = Math.floor(this.rnd() * 6);
     }
     draw(x) {
         x.fillStyle = '#16335f'; x.fillRect(0, 0, W, H);
@@ -103,7 +112,7 @@ class Courier {
         if (this.hit > 0) this.hit -= dt;
         for (const s of this.stars) { s.y += s.v * dt; if (s.y > H) { s.y = 0; s.x = (s.x * 7 + 31) % W; } }
         this.cool -= dt;
-        if (inp.hold && this.cool <= 0) { const s = this.shots.find((q) => !q.on); if (s) { s.on = true; s.x = this.x; s.y = 160; this.cool = 0.2; } }
+        if (inp.hold && this.cool <= 0) { let s = null; for (let i = 0; i < this.shots.length && !s; i++) if (!this.shots[i].on) s = this.shots[i]; if (s) { s.on = true; s.x = this.x; s.y = 160; this.cool = 0.2; } }
         for (const s of this.shots) { if (!s.on) continue; s.y -= 270 * dt; if (s.y < -6) s.on = false; }
         const fall = 13 + this.wave * 3.5;
         for (const d of this.dr) {
@@ -150,7 +159,7 @@ export class ArcadePlay {
     }
     update(dt, inp) {
         const G = this.g, x = this.scr.ctx;
-        if (!G.over) { G.step(Math.min(dt, 0.05), inp); G.draw(x); }
+        if (!G.over) { const n = Math.max(1, Math.min(4, Math.ceil(dt / 0.034))); for (let k = 0; k < n && !G.over; k++) G.step(dt / n, inp); G.draw(x); }      // (small steps, so a slow frame does not carry a car through another)
         else {
             if (this.endT === 0) {
                 G.draw(x);

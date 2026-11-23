@@ -535,6 +535,17 @@ function frameOf(r, B, long) {
     return { W, D, hw: W / 2, ix, iz, rx, rz, x: (u, v) => ox + rx * u + ix * v, z: (u, v) => oz + rz * u + iz * v,
         in: Math.atan2(ix, iz), out: Math.atan2(-ix, -iz), right: Math.atan2(rx, rz), left: Math.atan2(-rx, -rz) };
 }
+// Is the outer wall nearest (x, z) plain wall for hw metres either side (no window, shop front or door)?
+function solidWall(B, x, z, hw) {
+    const p = B.parts[0], cells = B.faceCells0;
+    if (!cells) return true;
+    const dist = [z - p.z0, p.x1 - x, p.z1 - z, x - p.x0];
+    let f = 0;
+    for (let k = 1; k < 4; k++) if (dist[k] < dist[f]) f = k;
+    const a = f === 0 ? x - p.x0 : f === 1 ? z - p.z0 : f === 2 ? p.x1 - x : p.z1 - z;
+    for (const c of cells[f]) for (const op of c.ops) if (op.a0 < a + hw + 0.1 && op.a1 > a - hw - 0.1) return false;
+    return true;
+}
 // a thing at (u, v); `must`: the first of the places that is free, else the first all the same
 const vput = (F, f, r, type, u, v, rot, o = {}) => F.at(type, f.x(u, v), f.z(u, v), rot, { room: r, ...o });
 function vmust(F, f, r, type, places, o = {}) {
@@ -564,11 +575,17 @@ const V = {
         const f = frameOf(r, B), hw = f.hw, D = f.D;
         vcounter(F, f, r, [[-hw * 0.35, D - 0.2, f.out], [hw * 0.35, D - 0.2, f.out]], 0x7a2a2a, 150 + F.rng.int(0, 500));
         // the dartboard on a side wall, the line 2.37 m in front of it, the way between kept clear
-        const db = vmust(F, f, r, 'dartboard', [[hw - 0.07, D * 0.42, f.left], [-hw + 0.07, D * 0.42, f.right], [hw - 0.07, D * 0.7, f.left]], { solid: false, clear: 2.9 });
+        // (on a stretch of wall without a window or a shop front, where there is one)
+        const spots = [];
+        for (const t of [0.42, 0.62, 0.25, 0.8]) spots.push([hw - 0.07, D * t, f.left], [-hw + 0.07, D * t, f.right]);
+        for (const t of [0.6, -0.6, 0.85, -0.85]) spots.push([hw * t, D - 0.07, f.out]);
+        const solid = spots.filter(([u, v]) => solidWall(B, f.x(u, v), f.z(u, v), 0.5));
+        const db = vmust(F, f, r, 'dartboard', solid.length ? solid : spots, { solid: false, clear: 2.9 });
         if (db) {
             db.use = 'darts';
             const fx = Math.sin(db.rot), fz = Math.cos(db.rot);
-            F.at('oche', db.x + fx * 2.37, db.z + fz * 2.37, db.rot, { room: r, ghost: true, force: true, y: F.y + 0.01 });
+            const line = F.at('oche', db.x + fx * 2.37, db.z + fz * 2.37, db.rot, { room: r, ghost: true, force: true, y: F.y + 0.01 });
+            if (line) line.use = 'darts';        // (E at the line as well as at the board)
         }
         const pt = vmust(F, f, r, 'pooltable', [[-hw + 2.1, 3.5, f.in], [hw - 2.1, 3.5, f.in], [0, 3.6, f.in], [-hw + 2.1, D - 4.6, f.in]], { pad: 0.75 });
         if (pt) { pt.use = 'pool'; F.person(pt.x + f.rx * 1.25, pt.z + f.rz * 1.25, Math.atan2(-f.rx, -f.rz), 'stand', 'guest'); }

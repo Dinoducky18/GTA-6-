@@ -949,6 +949,8 @@ export class MapActivities {
         const money = () => g.money;
         const meter = ['gym', 'hoops', 'golf', 'tennis', 'bowling', 'arcade', 'bar', 'club', 'fishing'];
         const run = async () => {
+            // (the going-out places are rooms: game/venues.js plays one of the kind; none with a building near: the marker's game below)
+            if (g.venues && g.venues.sites.some((q) => q.kind === kind)) { const r = await g.venues.selfTest(kind, frames); if (r) return r; }
             if (meter.includes(kind)) {
                 const s = near(kind); if (!s) return { ok: true, note: 'none on the map' };
                 g.money += 100;

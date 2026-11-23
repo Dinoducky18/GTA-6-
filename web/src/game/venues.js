@@ -114,6 +114,7 @@ export class Venues {
         this.I.onClear.push((o, s) => this.cleared(o, s));
         // what Esc does while a game is on, and the game's own frame (game.js updateModal)
         this.shell = { update: (dt) => this.step(dt), close: () => this.quit('You stopped') };
+        this.lib = { Bowling, FILMS, ARCADE };      // (for the test: the scoring rules, the films)
     }
 
     // ------------------------------------------------------------------ what is drawn
@@ -244,7 +245,7 @@ export class Venues {
         if (!s || st !== 0) return;
         const R = { o, F, site: s, kind: s.kind, shut: null, lanes: [], cabs: [], seats: [] };
         for (const it of F.items) {
-            if (it.use === 'darts') R.board = it;
+            if (it.use === 'darts') { if (it.t === 'dartboard') R.board = it; }
             else if (it.use === 'pool') R.table = it;
             else if (it.use === 'dance') R.floor = it;
             else if (it.use === 'bowl') R.lanes.push(it);
@@ -318,7 +319,7 @@ export class Venues {
             use: (d, o) => { const s = this.venueOf(o); if (s) this.doorKey(s); else lock0.use(d, o); },
         };
         H.vdrink = { label: () => 'E: order at the bar', use: (it, o) => this.bar(R(o)) };
-        H.darts = { label: (it, o) => `E: darts, 301 down ($5)${best(R(o).site, 'd', ' darts')}`, use: (it, o) => this.pay(5) && this.play(new Darts(this, R(o), it)) };
+        H.darts = { label: (it, o) => `E: darts, 301 down ($5)${best(R(o).site, 'd', ' darts')}`, use: (it, o) => R(o).board && this.pay(5) && this.play(new Darts(this, R(o), R(o).board)) };
         H.pool = { label: (it, o) => `E: a frame of pool ($5)${best(R(o).site, 'p', ' shots')}`, use: (it, o) => this.pay(5) && this.play(new Pool(this, R(o), it)) };
         H.dance = { label: (it, o) => `E: dance${best(R(o).site, 'b', ' in tips')}`, use: (it, o) => this.play(new Rhythm(this, R(o), it, 'dance')) };
         H.dj = { label: () => `The DJ is playing ${STATIONS[CLUB_STATION].name}`, use: () => g.ui.message('"Requests? It is all one long tune tonight."', 3) };
@@ -522,7 +523,7 @@ export class Venues {
     bps() { return STATIONS[CLUB_STATION].bpm / 60; }
     beat() {
         const A = this.game.audio;
-        if (A && A.ok && A.ctx && A.ctx.state === 'running' && A.radio && A.radio.cur === STATIONS[CLUB_STATION] && A.nextBeat > 0) {
+        if (!this.ownClock && A && A.ok && A.ctx && A.ctx.state === 'running' && A.radio && A.radio.cur === STATIONS[CLUB_STATION] && A.nextBeat > 0) {       // (ownClock: the test, which slows the game's time)
             const spb = 60 / STATIONS[CLUB_STATION].bpm / 4;
             return (A.beat - (A.nextBeat - A.now()) / spb) / 4;
         }
@@ -565,6 +566,8 @@ export class Venues {
                 if (this.duiT > 6) { this.duiT = -14; if (g.police) { g.ui.message('Driving after a drink: the police have noticed', 3); g.police.crime('speeding', g.playerPos()); } }
             } else if (this.duiT > 0) this.duiT = Math.max(0, this.duiT - dt);
         }
+        // (lying on the bench: the interiors stand a player up while a window is open, so it is said again every frame)
+        if (this.cur && this.cur.lying) g.player.lying = true;
         const R = this.room;
         if (R && R.kind === 'club' && R.floor) this.lights(R, dt);
         if (this.film && g.state === 'playing') this.filmStep(dt);
@@ -607,6 +610,84 @@ export class Venues {
             sites: this.sites.length, placed: this.sites.filter((s) => s.venue).length, rooms: this.rooms.size, room: R ? R.kind : null, inRoom: !!this.inRoom,
             game: this.cur ? this.cur.name : null, film: this.film ? this.film.f.title : null, drunk: this.drunk, strength: this.strength(), ms: this.cost.ms, max: this.cost.max,
         };
+    }
+    // One kind played through by script, for web/test/activitymap.mjs --play 1 (as the
+    // other kinds are in activities_map.js selfTest): to the nearest place of the kind
+    // that gets a building, into its room, a game started at its thing and played to
+    // the end by setting what the keys and the mouse would. null: no place of the kind
+    // near the start has a building that suits (the caller then plays the marker's game).
+    async selfTest(kind, frames) {
+        const g = this.game, I = this.I, H = I.handlers, keys = g.input.keys;
+        const O = this.map.testFrom || (this.map.testFrom = { x: g.playerPos().x, z: g.playerPos().z });
+        const list = this.sites.filter((s) => s.kind === kind).sort((a, b) => ((a.x - O.x) ** 2 + (a.z - O.z) ** 2) - ((b.x - O.x) ** 2 + (b.z - O.z) ** 2));
+        const wait = async (fn, n) => { for (let k = 0; k < n; k++) { if (fn()) return true; await frames(4); } return fn(); };
+        for (const s of list.slice(0, 5)) {
+            g.hour = kind === 'club' ? 17 : 15; if (g.police) g.police.wanted = 0;
+            g.money = Math.max(g.money, 200);
+            if (g.mode === 'drive') { g.vehicle.vel.set(0, 0, 0); g.exitVehicle(); await frames(30); if (g.people && g.people.seq && g.people.seq.player) g.people.seq.player.finish(true); await frames(3); }
+            g.player.place(s.x, g.world.groundAt(s.x, s.z, 1e9), s.z, 0); this.timer = 0;
+            if (!(await wait(() => !!s.venue, 60))) continue;
+            g.player.place(s.x, g.world.groundAt(s.x, s.z, 1e9), s.z, 0); this.timer = 0;
+            const id = s.venue.id;
+            if (!(await wait(() => { const o = I.open.get(id); return !!(o && o.floors.has(0) && !o.job && this.rooms.has(id)); }, 200))) continue;
+            const R = this.rooms.get(id), o = R.o, d = s.venue.door, y = o.B.storeys[0].floor;
+            g.player.place(d.x - d.nx * 2.2, y + 0.02, d.z - d.nz * 2.2, 0);
+            await frames(12);
+            const item = (use) => R.F.items.find((it) => it.use === use);
+            const m0 = g.money;
+            const done = () => wait(() => !this.cur && g.state === 'playing', 3000);
+            const rhythm = async () => { for (let k = 0; k < 20000 && this.cur && this.cur.nt; k++) { const c = this.cur, now = c.now(); for (let i = c.done; i < c.next; i++) if (c.ns[i] === 1 && Math.abs(c.nt[i] - now) < 0.11) c.press(c.nk[i], now); await frames(1); } };
+            if (kind === 'bar') {
+                const it = item('darts'); if (!it) continue;
+                H.darts.use(it, o);
+                // trebles of twenty, then the number that is left
+                for (let k = 0; k < 400 && this.cur; k++) {
+                    const c = this.cur;
+                    if (c.state === 'aim') { const n = c.rem >= 60 ? 20 : c.rem <= 20 ? c.rem : 20, r = c.rem >= 60 ? 0.1835 : 0.21, a = BOARD.order.indexOf(n) * Math.PI / 10; c.ax = Math.sin(a) * r - c.swayX; c.ay = Math.cos(a) * r - c.swayY; g.input.edges.add('start'); }
+                    await frames(2);
+                }
+                await done();
+                const r = this.map.prog.acts[s.id];
+                return { ok: !this.cur && !!r && r.n > 0 && r.d > 0 && g.money > m0 - 5, note: `${s.name}: darts, ${r && r.d !== undefined ? `301 in ${r.d} darts` : 'not finished'}` };
+            }
+            if (kind === 'club' || kind === 'gym') {
+                const use = kind === 'club' ? 'dance' : 'weights', it = item(use); if (!it) continue;
+                H[use].use(it, o);
+                await rhythm(); await done();
+                const r = this.map.prog.acts[s.id];
+                return { ok: !this.cur && !!r && r.n > 0 && r.b > 0, note: `${s.name}: ${kind === 'club' ? `danced for $${r && r.b} in tips` : `${r && r.b} reps, strength ${this.strength()}`}` };
+            }
+            if (kind === 'bowling') {
+                const it = item('bowl'); if (!it) continue;
+                H.bowl.use(it, o);
+                for (let k = 0; k < 4000 && this.cur; k++) { const c = this.cur; if (c.state === 'aim') { keys.add('Space'); await frames(6); keys.delete('Space'); } await frames(2); }
+                keys.delete('Space');
+                await done();
+                const r = this.map.prog.acts[s.id];
+                return { ok: !this.cur && !!r && r.n > 0 && r.b !== undefined, note: `${s.name}: ten frames, ${r && r.b} points` };
+            }
+            if (kind === 'arcade') {
+                const it = item('arcade'); if (!it) continue;
+                H.arcade.use(it, o);
+                await done();
+                const r = this.map.prog.acts[s.id];
+                return { ok: !this.cur && !!r && r.n > 0 && this.hi(it.n).length > 0, note: `${s.name}: ${ARCADE[it.n].title}, ${r && r.b} points` };
+            }
+            if (kind === 'cinema') {
+                const seat = item('cinemaseat'); if (!seat || !R.screen) continue;
+                const h0 = g.hour;
+                this.ticket = { site: s, film: 0 }; g.money -= 12;
+                H.cinemaseat.use(seat, o);
+                const was = g.timeScale; g.timeScale = 4;
+                await wait(() => !this.film, 4000);
+                g.timeScale = was;
+                if (I.interact && g.player.sitting) I.interact.stand();
+                const dh = (g.hour - h0 + 24) % 24;
+                return { ok: !this.film && dh > 1.9 && dh < 3, note: `${s.name}: "${FILMS[0].title}", ${h0.toFixed(1)} h -> ${g.hour.toFixed(1)} h` };
+            }
+        }
+        if (this.cur) this.quit('');
+        return null;
     }
     nearest(kind, x, z) { let b = null, bd = 1e12; for (const s of this.sites) if (s.kind === kind) { const d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < bd) { bd = d; b = s; } } return b; }
 }

@@ -110,16 +110,17 @@ export class Darts {
         } else msg = `Out of turns with ${this.rem} to go`;
         V.quit(msg);
     }
+    // a point of the board's face (x to the right, y up, out from the wall) in the world
+    at(x, y, out, o) { o[0] = this.bx + this.rx * x + this.fx * out; o[1] = this.by + y; o[2] = this.bz + this.rz * x + this.fz * out; return o; }
     draw() {
         const K = this.V.kit, D = K.darts, G = K.glow, it = this.it;
-        const P = (x, y, out, o) => { o[0] = this.bx + this.rx * x + this.fx * out; o[1] = this.by + y; o[2] = this.bz + this.rz * x + this.fz * out; return o; };
         const o = this._o || (this._o = [0, 0, 0]);
         yawQ(it.rot);
         let n = 0;
-        for (let i = 0; i < this.nStuck; i++) { P(this.stuck[i * 2], this.stuck[i * 2 + 1], 0.075, o); D.put(n++, o[0], o[1], o[2], _q, 1, 1, 1, 0xc8102e); }
+        for (let i = 0; i < this.nStuck; i++) { this.at(this.stuck[i * 2], this.stuck[i * 2 + 1], 0.075, o); D.put(n++, o[0], o[1], o[2], _q, 1, 1, 1, 0xc8102e); }
         if (this.state === 'fly') {
             const f = this.fly, u = f.t, e = this.eye();
-            P(f.x1, f.y1, 0.075, o);
+            this.at(f.x1, f.y1, 0.075, o);
             const hx = e[0] + this.rx * 0.16 - this.fx * 0.35, hy = e[1] - 0.16, hz = e[2] + this.rz * 0.16 - this.fz * 0.35;
             D.put(n++, hx + (o[0] - hx) * u, hy + (o[1] - hy) * u + Math.sin(u * Math.PI) * 0.12, hz + (o[2] - hz) * u, _q, 1, 1, 1, 0xc8102e);
         } else if (this.state === 'aim') {
@@ -131,7 +132,7 @@ export class Darts {
         // where the dart would go: a small cross on the board
         let m = 0;
         if (this.state === 'aim') {
-            P(this.ax + this.swayX, this.ay + this.swayY, 0.012, o);
+            this.at(this.ax + this.swayX, this.ay + this.swayY, 0.012, o);
             G.put(m++, o[0], o[1], o[2], _q, 0.05, 0.006, 0.004, 0xffd23f);
             G.put(m++, o[0], o[1], o[2], _q, 0.006, 0.05, 0.004, 0xffd23f);
         }
@@ -303,7 +304,7 @@ export class Rhythm {
         // where the player is, and what the body does
         this.px = it.x; this.pz = it.z; this.py = it.y; this.yaw = it.rot;
         const back = V.back;
-        if (this.kind === 'weights') { pl.lying = true; this.py = it.y + 0.55; this.yaw = it.rot; }
+        if (this.kind === 'weights') { this.lying = true; this.py = it.y + 0.55; this.yaw = it.rot; it.t = 'benchfree'; V.I.propsDirty = true; }       // (the bar is in the player's hands now)
         else if (this.kind === 'treadmill') { this.py = it.y + 0.2; this.yaw = it.rot + Math.PI; }
         else if (this.kind === 'punchbag') { const dx = it.x - back.x, dz = it.z - back.z, d = Math.hypot(dx, dz) || 1; this.dx = dx / d; this.dz = dz / d; this.px = it.x - this.dx * 0.72; this.pz = it.z - this.dz * 0.72; this.yaw = Math.atan2(this.dx, this.dz); }
         pl.place(this.px, this.py, this.pz, this.yaw);
@@ -397,7 +398,7 @@ export class Rhythm {
         const V = this.V, g = V.game, c = this.cfg, s = this.R.site, Lo = g.loadouts && g.loadouts[g.who];
         let msg;
         if (this.dance) {
-            const rec = V.map.record(s, this.score), pay = V.win(s, this.score, 'club');
+            const rec = V.map.record(s, this.score) && this.score > 0, pay = V.win(s, this.score, 'club');
             g.hour = (g.hour + 1) % 24;
             msg = `${this.hits} of ${c.n} steps in time: $${pay} in tips. An hour has gone by.${rec ? '  (your best here)' : ''}`;
         } else {
@@ -425,6 +426,7 @@ export class Rhythm {
         this.V.hud(c.title, this.dance ? `Tips <b>$${this.score}</b> &middot; ${this.hits} in time, ${this.misses} missed &middot; ${this.last}` : `<b>${this.hits}</b> of ${c.n} ${c.what} &middot; ${this.misses} missed &middot; breath ${Math.max(0, Math.round(this.st / this.maxSt * 100))} % &middot; ${this.last}`, c.keys);
     }
     exit() {
+        if (this.it.t === 'benchfree') { this.it.t = 'weightbench'; this.V.I.propsDirty = true; }
         const el = this.V.el.lanes;
         if (el) { el.innerHTML = ''; el.classList.add('hidden'); }
         this.V.meter(null);
@@ -589,9 +591,10 @@ export class Bowling {
         if (sc >= 120 && V.game.audio) V.game.audio.fanfare();
         V.quit(`Ten frames: ${sc} points${pay ? `  +$${pay}` : ''}${rec ? '  (your best here)' : ''}`);
     }
+    X(x, s) { return this.fx + this.dx * s + this.rx * x; }
+    Z(x, s) { return this.fz + this.dz * s + this.rz * x; }
     draw(dt) {
         const K = this.V.kit, p = this.p, b = this.b, y = this.y + 0.036;
-        const X = (x, s) => this.fx + this.dx * s + this.rx * x, Z = (x, s) => this.fz + this.dz * s + this.rz * x;
         let n = 0;
         for (let i = 0; i < 10; i++) {
             if (p.st[i] === 2) continue;
@@ -602,18 +605,18 @@ export class Bowling {
                 _ax.set(wzp, 0, -wxp).normalize();
                 q = _q2.setFromAxisAngle(_ax, p.tilt[i] * 1.5);
             }
-            K.pins.put(n++, X(p.x[i], p.s[i]), y + (p.tilt[i] > 0 ? 0.04 * p.tilt[i] : 0), Z(p.x[i], p.s[i]), q, 1, 1, 1, 0xf4f1e8);
+            K.pins.put(n++, this.X(p.x[i], p.s[i]), y + (p.tilt[i] > 0 ? 0.04 * p.tilt[i] : 0), this.Z(p.x[i], p.s[i]), q, 1, 1, 1, 0xf4f1e8);
         }
         K.pins.show(n);
         let m = 0, gl = 0;
         if (this.state === 'aim') {
-            K.balls.put(m++, X(this.sx, 0.15), y + BALL_R, Z(this.sx, 0.15), null, BALL_R, BALL_R, BALL_R, 0x16335f);
+            K.balls.put(m++, this.X(this.sx, 0.15), y + BALL_R, this.Z(this.sx, 0.15), null, BALL_R, BALL_R, BALL_R, 0x16335f);
             // the line the ball will take
             const ca = Math.cos(this.aim), sa = Math.sin(this.aim);
             yawQ(Math.atan2(this.dx * ca + this.rx * sa, this.dz * ca + this.rz * sa));
             const cx = this.sx + Math.sin(this.aim) * 1.9, cs = 0.15 + Math.cos(this.aim) * 1.9;
-            K.glow.put(gl++, X(cx, cs), y + 0.006, Z(cx, cs), _q, 0.03, 0.004, 3.4, 0xffd23f);
-        } else if (b.on) K.balls.put(m++, X(b.x, b.s), y + (b.gutter ? 0.04 : BALL_R), Z(b.x, b.s), null, BALL_R, BALL_R, BALL_R, 0x16335f);
+            K.glow.put(gl++, this.X(cx, cs), y + 0.006, this.Z(cx, cs), _q, 0.03, 0.004, 3.4, 0xffd23f);
+        } else if (b.on) K.balls.put(m++, this.X(b.x, b.s), y + (b.gutter ? 0.04 : BALL_R), this.Z(b.x, b.s), null, BALL_R, BALL_R, BALL_R, 0x16335f);
         K.balls.show(m); K.glow.show(gl);
         // the camera follows the ball down the lane a little way
         const want = this.state === 'roll' || this.state === 'settle' ? clamp(b.s - 2.2, 0, 3.6) : 0;
