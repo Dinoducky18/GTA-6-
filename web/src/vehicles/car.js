@@ -40,6 +40,7 @@ export function flushDents(most = Infinity, first = null) {
     if (first && first._dented && dented[0] !== first) { const i = dented.indexOf(first); if (i > 0) { dented.splice(i, 1); dented.unshift(first); } }
     let n = 0;
     while (dented.length && n < most) { const c = dented.shift(); c._dented = false; c.smoothNormals(); n++; }
+    return n;
 }
 
 export class Car {

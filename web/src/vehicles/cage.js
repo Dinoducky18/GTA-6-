@@ -261,7 +261,7 @@ export function bindSoftCage(car, h, count = Infinity) {
 // is done at once, as before.
 const SKIN_BLOCK = 96, SKIN_EPS = 0.0006, SKIN_SLICE = 9000;
 const queue = [];
-let pumped = false;
+let pumped = false, lastDone = null;
 
 export function applySoftCage(car, cage, h) {
     bindSoftCage(car, h);
@@ -280,7 +280,8 @@ export function flushSoftCages(first = null, verts = SKIN_SLICE) {
     pumped = true;
     if (!queue.length) return;
     // (a car half done is finished before the player's car jumps the queue: it is a frame or two)
-    if (first && queue[0] !== first && queue[0].softBind.at < 0) { const i = queue.indexOf(first); if (i > 0) { queue.splice(i, 1); queue.unshift(first); } }
+    // (not twice running: a car that keeps changing shape would keep every other car waiting)
+    if (first && lastDone !== first && queue[0] !== first && queue[0].softBind.at < 0) { const i = queue.indexOf(first); if (i > 0) { queue.splice(i, 1); queue.unshift(first); } }
     while (queue.length && verts > 0) verts = skinStep(queue[0], verts);
 }
 
@@ -350,7 +351,7 @@ function skinStep(car, verts) {
         if (sb.parts && verts <= 0) return verts;
         if (sb.parts && car.smoothParts) { car.smoothParts(); verts = Math.min(verts, 0); }
         sb.parts = false; sb.at = -1;
-        queue.shift();
+        queue.shift(); lastDone = car;
         if (sb.again) queue.push(car); else sb.queued = false;
     }
     return verts;

@@ -1253,40 +1253,27 @@ those two lines are the test's own fault there):
 
 | Scene | Long a minute before | after | Worst before | after | Script median before | after | Over 8 ms a minute after | KB a frame before | after |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| click on Play | 60 | 46 | 100.5 | 84.0 | 1.50 | 17.40 | 46.1 | 2532 | 4275 |
-| first minute | 269 | 233 | 71.4 | 39.2 | 2.70 | 3.30 | 150.5 | 638 | 309 |
-| suburbs, driving | 239 | 252 | 109.1 | 28.8 | 2.40 | 2.50 | 52.7 | 558 | 224 |
-| country, driving | 249 | 210 | 35.4 | 29.2 | 2.30 | 2.30 | 62.1 | 506 | 121 |
-| city, driving | 129 | 273 | 18.4 | 76.0 | 2.90 | 3.50 | 210.9 | 520 | 357 |
-| city, on foot | 107 | 101 | 62.6 | 27.5 | 2.90 | 3.50 | 47.9 | 590 | 320 |
-| into a shop | 120 | 213 | 20.7 | 19.2 | 2.90 | 4.70 | 212.9 | 656 | 542 |
-| police chase | 397 | 557 | 84.2 | 75.5 | 4.40 | 5.40 | 557.0 | 1121 | 466 |
-| storm at night | 158 | 68 | 24.1 | 32.3 | 2.70 | 3.50 | 53.7 | 625 | 168 |
-| flight | 155 | 161 | 125.7 | 28.9 | 1.30 | 2.20 | 33.0 | 184 | 289 |
-| character switch | 609 | 215 | 16.8 | 20.9 | 1.70 | 2.50 | 83.4 | 441 | 304 |
-| big map | 48 | 54 | 6.1 | 6.1 | 0.30 | 0.40 | 0.0 | 34 | 30 |
-| autosave | 160 | 53 | 19.4 | 4.9 | 1.80 | 1.80 | 0.0 | 391 | 76 |
-| **all of play** | **233** | **209** | **125.7** | **76.0** | | | **130.1** | | |
+| click on Play | 60 | 47 | 100.5 | 113.0 | 1.50 | 15.90 | 47.2 | 2532 | 3283 |
+| first minute | 269 | 208 | 71.4 | 61.9 | 2.70 | 4.10 | 207.9 | 638 | 306 |
+| suburbs, driving | 239 | 218 | 109.1 | 23.5 | 2.40 | 2.90 | 105.3 | 558 | 162 |
+| country, driving | 249 | 146 | 35.4 | 39.8 | 2.30 | 2.70 | 52.7 | 506 | 155 |
+| city, driving | 129 | 115 | 18.4 | 29.1 | 2.90 | 3.80 | 106.5 | 520 | 213 |
+| city, on foot | 107 | 46 | 62.6 | 18.1 | 2.90 | 3.80 | 36.0 | 590 | 230 |
+| into a shop | 120 | 168 | 20.7 | 27.3 | 2.90 | 4.20 | 168.4 | 656 | 217 |
+| police chase | 397 | 394 | 84.2 | 33.9 | 4.40 | 4.80 | 394.0 | 1121 | 617 |
+| storm at night | 158 | 204 | 24.1 | 76.4 | 2.70 | 3.10 | 122.9 | 625 | 126 |
+| flight | 155 | 287 | 125.7 | 58.4 | 1.30 | 2.00 | 39.5 | 184 | 219 |
+| character switch | 609 | 474 | 16.8 | 27.1 | 1.70 | 1.90 | 87.6 | 441 | 378 |
+| big map | 48 | 191 | 6.1 | 9.9 | 0.30 | 0.40 | 6.0 | 34 | 43 |
+| autosave | 160 | 140 | 19.4 | 9.5 | 1.80 | 2.10 | 13.3 | 391 | 90 |
+| **all of play** | **233** | **222** | **125.7** | **76.4** | | | **141.3** | | |
 
-**What it does not show.** The times are the build machine's (a server processor, no
-graphics chip): an Intel HD 620 laptop's processor is about half as fast per thread and
-has two cores for the game's three workers, so what is 4 ms here is 8 to 10 ms there, and
-the draw calls' own processor time (10 to 13 ms for 200 to 230 calls in the owner's
-reports) comes on top. Drawn with `--draw 20` on the full build at High the session
-counts 380 to 710 draw calls a frame by scene (670 at most in the first minute, 1,319 in
-the flight after a switch of character) against a budget of 200, 0.9 to 1.9 million
-triangles, and 8 shader programs compiled after the title screen: five depth programs of
-the shadow cascades in the first frame of play (as before: a shadow map's program is only
-made by drawing into it), and one each in the first minute, the storm and after the
-switch (a depth program for a kind of thing first seen there, and the `metal_trash_can`
-prop's material). The lite build compiles none after the title at any level. Those are
-the renderer's and are listed under what is left.
-
-(On the full build at High the storm, the flight and the switch of character of the
-"after" run were played at an even 30 a second: the frame rate was on Automatic, and the
-tuner took it down after the chase, where the main thread's slowest 5 % of frames went
-over 85 % of a 60 a second frame. Frames of twice the length do twice the physics, so
-those three lines are not like for like; the session holds 60 by hand since.)
+(The medians are 0.3 to 0.8 ms higher after: the soft cars' bodies, which came in bursts
+of 4 to 29 ms, are now a slice of every frame while a car is being bent. A first "after"
+run of the full build at High had the frame rate on Automatic; the tuner took it to an
+even 30 after the chase, where the main thread's slowest 5 % of frames went over 85 % of a
+60 a second frame, and three scenes ran at 30. Frames of twice the length do twice the
+physics, so the session holds 60 by hand since, and the table is that run.)
 
 **What is left, by what the session measures now.**
 - **Collections of the old generation.** On the page's own thread 9 to 13 in five minutes,

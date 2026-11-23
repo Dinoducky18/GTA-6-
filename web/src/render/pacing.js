@@ -47,6 +47,9 @@ export class Pacing {
         for (let i = 0; i < this.filled; i++) if (this.ring[i] < m * 1.07) { sum += this.ring[i]; n++; }
         let p = n ? sum / n : m;
         for (const hz of COMMON) if (Math.abs(1000 / hz - p) < p * 0.025) { p = 1000 / hz; break; }
+        // (no screen refreshes under 48 times a second: an interval that long is a device that is
+        // called every second refresh, not a slow screen, and is not taken for the screen's)
+        if (p > 1000 / 48) return;
         this.period = p;
         this.measured = true;
     }

@@ -1007,7 +1007,7 @@ export class Game {
         else if (this.state === 'modal' && this.modal && this.modal.update) this.updateModal(dt);
         else if (this.state === 'bodyshop') this.bodyshop.tick(dt);
         // (soft cars' bodies follow their cages a few thousand vertices a frame: vehicles/cage.js)
-        { const ct = P.now(); flushDents(1, this.vehicle); if (P.now() - ct < 1.5) flushSoftCages(this.vehicle); P.lap('car bodies', ct); }
+        { const ct = P.now(); const did = flushDents(1, this.vehicle); if (!did || P.now() - ct < 1.5 || (this.stats.frames & 1)) flushSoftCages(this.vehicle); P.lap('car bodies', ct); }
         this.world.update(playing ? dt * slow : this.state === 'title' || this.state === 'garage' || this.state === 'gunshop' || this.state === 'switch' || this.state === 'bodyshop' || (this.state === 'modal' && this.modal && this.modal.update) ? dt : 0, this.camera.position, this.hour, this.quality);
         pt = P.now();
         if (playing) this.updateHud(dt);

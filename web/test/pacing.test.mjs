@@ -61,6 +61,13 @@ for (const [hz, cap, fps, kinds] of [
     check(drawn === calls, `a device three refreshes a frame with a target of 30: ${drawn} of ${calls} calls drawn`);
 }
 
+{
+    // a device never once on time (called every 2nd refresh from the start) is not taken for a 30 Hz screen
+    const P = new Pacing();
+    for (let i = 0; i < 400; i++) P.tick(1000 + i * 33.37, 60);
+    check(Math.abs(P.refreshHz - 60) < 1.5 && P.plan(60).rate > 55, `a device called every 2nd refresh: screen taken as ${P.refreshHz.toFixed(1)} Hz`);
+}
+
 // ---- the tuner: a game that takes `ms` of work a frame at a level, on a 60 Hz screen
 function world(fpsCap, costOf) {
     const settings = { ...DEFAULTS, fpsCap, quality: 'high', autoRes: false, manual: {}, device: { v: 1, raw: '', tier: 4, stepped: null } };

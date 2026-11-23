@@ -266,7 +266,7 @@ export class AutoTune {
             t += `Automatic: ${pc.ladder.map((r) => Math.round(r.rate)).join(', then ')} a second, the highest this device holds; now ${Math.round(pc.fps)}.`;
         } else if (s.fpsCap > 0) {
             const p = P.plan(s.fpsCap);
-            t += p.even ? (Math.abs(p.rate - s.fpsCap) > 1 ? `${s.fpsCap} comes to ${Math.round(p.rate)} a second on it (every ${p.n === 2 ? '2nd' : p.n === 3 ? '3rd' : p.n + 'th'} picture), evenly.` : `${s.fpsCap} a second is even on it.`)
+            t += p.even ? (Math.abs(p.rate - s.fpsCap) > 1 ? `${s.fpsCap} comes to ${Math.round(p.rate)} a second on it (${p.n === 1 ? 'every picture' : `every ${p.n === 2 ? '2nd' : p.n === 3 ? '3rd' : p.n + 'th'} picture`}), evenly.` : `${s.fpsCap} a second is even on it.`)
                 : `${s.fpsCap} a second cannot be even on it (frames take turns of one and two pictures): ${P.ladder().map((r) => Math.round(r.rate)).join(' or ')} look smoother.`;
         } else t += 'Unlimited draws every one of them.';
         return t;

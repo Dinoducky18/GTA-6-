@@ -222,7 +222,7 @@ export function loadSettings() {
     // (60 was the default before there was an Automatic frame rate: settings saved then go to
     // Automatic once, which is 60 wherever the device holds it and an even 30 where it does not)
     if (saved && !saved.fpv) { if (saved.fpsCap === 60 || saved.fpsCap === undefined) out.fpsCap = 'auto'; out.fpv = 2; }
-    if (out.fpsCap !== 'auto' && !(out.fpsCap >= 0)) out.fpsCap = 'auto';
+    if (out.fpsCap !== 'auto' && !(typeof out.fpsCap === 'number' && out.fpsCap >= 0)) out.fpsCap = 'auto';
     return out;
 }
 export function saveSettings(s) { return write(SKEY, s); }
