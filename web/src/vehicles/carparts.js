@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { buildWheel, buildCaliper } from './wheels.js';
 import { applyGlb } from './carglb.js';
-import { applySoftCage, bindSoftCage } from './cage.js';
+import { applySoftCage, bindSoftCage, setSmoothSkin } from './cage.js';
 
 const _v = new THREE.Vector3();
 
@@ -129,7 +129,7 @@ export function attachParts(car) {
     car.lampOut = new Set();
     car.burst = [false, false, false, false];
     // for the soft-body solver's hook (cage.js): the whole body follows its cage
-    car.setCage = (cage, handle) => applySoftCage(car, cage, handle);
+    car.setCage = (cage, handle, normals) => applySoftCage(car, cage, handle, normals);
     car.bindCage = (handle, count) => bindSoftCage(car, handle, count);       // the binding for it, a few hundred vertices at a time
     car.burstTyre = (i) => burstTyre(car, i);
     addCalipers(car);
@@ -241,10 +241,11 @@ function dentGeometry(geo, base, lp, ld, amount) {
         hit = true;
         const f = 1 - Math.sqrt(d2) / R;
         const push = amount * f * f * (0.8 + 0.4 * Math.sin(base[i] * 37 + base[i + 2] * 23));
+        const was = Math.max(maxIn, Math.hypot(pos[i] - base[i], pos[i + 1] - base[i + 1], pos[i + 2] - base[i + 2]));      // (a fold from an earlier crash is not taken back)
         pos[i] += ld.x * push; pos[i + 1] += (ld.y - 0.25) * push * 0.4; pos[i + 2] += ld.z * push;
         const ox = pos[i] - base[i], oy = pos[i + 1] - base[i + 1], oz = pos[i + 2] - base[i + 2];
         const ol = Math.hypot(ox, oy, oz);
-        if (ol > maxIn) { const k = maxIn / ol; pos[i] = base[i] + ox * k; pos[i + 1] = base[i + 1] + oy * k; pos[i + 2] = base[i + 2] + oz * k; }
+        if (ol > was) { const k = was / ol; pos[i] = base[i] + ox * k; pos[i + 1] = base[i + 1] + oy * k; pos[i + 2] = base[i + 2] + oz * k; }
     }
     if (hit) { geo.attributes.position.needsUpdate = true; smoothSkin(geo, base); }
     return hit;
@@ -281,6 +282,8 @@ export function smoothSkin(geo, base) {
     }
     geo.attributes.normal.needsUpdate = true;
 }
+
+setSmoothSkin(smoothSkin);
 
 const dist = (c, lp) => Math.hypot(c[0] - lp.x, c[1] - lp.y, c[2] - lp.z);
 

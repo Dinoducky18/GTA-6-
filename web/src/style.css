@@ -569,3 +569,6 @@ input[type=range]:focus-visible { outline: none; }
 #fpsmeter b { color: #00abeb; }
 #fpsmeter.bad b { color: #ff5a6e; }
 #fpsmeter.ok b { color: #ffc837; }
+
+/* ---- crash damage (sbs-crash): the frame counter's second line, "body: 180 nodes, 1,260 beams, 14 bent, 3 broken" ---- */
+#fpsmeter i { font-style: normal; font-weight: 500; color: #cfd8ee; }

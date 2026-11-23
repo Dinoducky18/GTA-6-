@@ -27,6 +27,8 @@ import { SOFTVEHICLE } from './softbody_vehicle.js';
 import { obbVs } from '../world/collision.js';
 import { updateParts } from '../vehicles/carparts.js';
 import { bindLattice } from '../vehicles/cage.js';
+import { detachPart } from '../vehicles/carparts.js';
+import { crashDetailOf } from '../core/settings.js';
 
 const NEAR = 30, FAR = 45;        // metres from the player: promote inside NEAR, demote beyond FAR
 const HIT_RANGE = 90;             // a physics car that has just been hit within this range is promoted too
@@ -248,15 +250,23 @@ function promote(game, car, priority) {
             }
             // the body: only when the shape has changed, and not more than 30 times a second (moving 31,000
             // vertices takes 2 to 4 ms)
-            // (at Low ten times a second: on a laptop's processor moving the vertices is 8 to 16 ms)
-            const key = h.plastic + h.broken * 1e6, due = key !== st.shown && S.clock - st.skinAt > (S.low ? 0.1 : 0.03);
+            // (with "Crash detail: Simple", the default at Low and Very low, ten times a second: on a laptop's
+            // processor moving the vertices is 8 to 16 ms; and the normals of the skin, which cost as much again,
+            // only once the shape has stopped changing)
+            const key = h.plastic + h.broken * 1e6, due = key !== st.shown && S.clock - st.skinAt > (S.simple ? 0.1 : 0.03);
             if (this.setCage) {
                 this.softHandle = h;         // for the effects (carfx.js): panels, wheels and burst tyres from the solver's state
                 // The binding of the mesh to the cage is 15 to 25 ms of work (30,000 to 50,000 vertices): done
                 // 600 vertices a frame from the moment the body is there (about a second in all, a third of a
                 // millisecond a frame), 4,000 a frame once a dent is waiting for it.
                 if (!st.bound) st.bound = this.bindCage ? this.bindCage(h, key !== st.shown ? 4000 : 600) : true;
-                if (due && st.bound) { st.shown = key; st.skinAt = S.clock; this.setCage(h.cage, h); }
+                if (due && st.bound) {
+                    st.shown = key; st.skinAt = S.clock;
+                    this.setCage(h.cage, h, !S.simple);
+                    st.normalsAt = S.simple ? S.clock + 0.25 : 0;
+                    // glass, lamps and mirrors where the body has bent (game/crashfx.js)
+                    if (game.crashFx) game.crashFx.onShape(this, h);
+                } else if (st.normalsAt && S.clock > st.normalsAt && st.bound) { st.normalsAt = 0; this.setCage(h.cage, h, true); }
             } else if (due && this.bodyGeo && this.basePos) {
                 // a car without panels of its own: its one mesh follows the cage here
                 st.shown = key; st.skinAt = S.clock;
@@ -301,8 +311,9 @@ function promote(game, car, priority) {
         for (const p of Object.values(this.parts || {})) {
             if (!p.softMoved) continue;
             const at = p.def.hinge || p.def.centre;
-            p.softMoved = false; p.pivot.quaternion.identity(); p.pivot.position.set(at[0], at[1], at[2]);
+            p.softMoved = false; p.swing = 0; p.swingV = 0; p.softState = 0; p.pivot.quaternion.identity(); p.pivot.position.set(at[0], at[1], at[2]);
         }
+        if (this.softSkin) this.softSkin.all = true;       // (the mesh is as built again: the next body places every vertex)
         for (const wm of this.wheelMeshes) wm.pivot.rotation.z = 0;
         demote(game, this, true);
     };
@@ -319,6 +330,9 @@ function demote(game, car, fresh) {
     // the effects (carfx.js) read panels, wheels and burst tyres from this handle every frame: it is dead now, and
     // would burst a repaired tyre again and hang a repaired door back where it was (setCage sets the next one)
     car.softHandle = null;
+    // a panel the solver had torn off lies in the road as the solver had it; without the solver it would ride
+    // along with the car, so it is handed to the effects where it is (carfx.js: it lies there for a while)
+    if (!fresh && car.parts) for (const name in car.parts) { const p = car.parts[name]; if (!p.gone && (p.softState || 0) >= 1.5) detachPart(car, name, null); }
     const i = S.cars.indexOf(car);
     if (i >= 0) S.cars.splice(i, 1);
     if (!out) return;
@@ -347,8 +361,10 @@ export function softbodyFrame(game, dt) {
     }
     if (game.state !== 'playing') return;
     if (!S) S = game.soft = { host: makeHost(game), cars: [], timer: 0, clock: 0 };
-    if (S.host.quality !== game.settings.quality) S.host.setQuality(game.settings.quality);
-    S.low = !!(game.quality && game.quality.name === 'low');
+    if (S.host.quality !== game.settings.quality) { S.host.setQuality(game.settings.quality); S.simple = undefined; }
+    // ("Crash detail: Simple": two soft bodies at most, the player's car and one that was hit)
+    const simple = crashDetailOf(game.settings) === 'simple';
+    if (simple !== S.simple) { S.simple = simple; S.host.setQuality(game.settings.quality); if (simple && !game.softAll) S.host.cap = Math.min(2, S.host.cap); }
     // who should be a soft body: the player's car first, then the physics cars nearest to it
     S.timer -= dt; S.clock += dt;
     if (S.timer <= 0) {
@@ -372,16 +388,19 @@ export function softbodyFrame(game, dt) {
                 if (v.type !== 'car' || v._soft || v.awake === false || !v.spec || !v.kind) continue;
                 const d = v === me ? -1 : v.pos.distanceTo(centre);
                 // near the player, or just hit (anywhere within sight): that one stays soft for a while
-                const hit = v.collisionCooldown > 0 && d < HIT_RANGE;
+                // (hitAt: set by the game for every crash, game/crashfx.js; the cooldown alone lasts 0.15 s and this
+                // pass comes round four times a second, so that four hits in ten went unseen)
+                const hit = (v.collisionCooldown > 0 || (v.hitAt !== undefined && game.realTime - v.hitAt < 0.5)) && d < HIT_RANGE;
                 if (hit) v._softHold = S.clock + 8;
                 if (d < NEAR || hit) want.push([hit ? Math.min(d, NEAR) : d, v]);
             }
             want.sort((a, b) => a[0] - b[0]);
             // (one promotion a quarter of a second besides the player's own car: on a slow
             // processor a promotion was a frame of 130 to 150 ms, and several at once worse;
-            // at Low only the player's car and cars just hit are made soft)
+            // with "Crash detail: Simple", the default at Low and Very low, only the player's car and cars
+            // just hit are made soft)
             // (game.softAll: every near car, whatever the quality; for the tests of the seam)
-            const low = !game.softAll && game.quality && game.quality.name === 'low';
+            const low = !game.softAll && S.simple;
             let others = 0;
             for (const [d, v] of want) {
                 if (S.host.full) break;

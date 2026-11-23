@@ -536,7 +536,9 @@ export class Traffic {
             if (v.restT < 3) continue;
             const p = v.group.position;
             let joined = false;
-            const nr = (v.damage || 0) < 0.9 && SPECS[v.kind] ? this.world.plan.nearestRoad(p.x, p.z, 14) : null;
+            // (a car that shows its crash does not drive on: as traffic it would be drawn as new. It stands where it
+            // is, its driver's day spoilt, until nobody is looking)
+            const nr = (v.damage || 0) < 0.08 && SPECS[v.kind] ? this.world.plan.nearestRoad(p.x, p.z, 14) : null;
             if (nr) {
                 // the lane to take: on the nearest street, or (standing in a junction) on
                 // whichever of the junction's streets it faces best

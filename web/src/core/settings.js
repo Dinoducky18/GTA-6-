@@ -88,6 +88,7 @@ export const DEFAULTS = {
     mph: false,
     softBody: true,        // SOFT-BODY HOOK (optional): node-and-beam physics for the player's car and those near it
     softBodySoftness: 1.5, // how easily the bodywork bends (1 the solver's own default, 2 very soft)
+    crashDetail: 'auto',   // 'auto' (Simple at Low and Very low, Full above) | 'simple' | 'full': see crashDetailOf() below
     blood: true,
     // the frame pipeline's passes: 'auto' follows the quality level (PASSES above)
     ssao: 'auto',          // 'auto' | 'on' | 'off'
@@ -214,6 +215,15 @@ export function loadSettings() {
     return out;
 }
 export function saveSettings(s) { return write(SKEY, s); }
+
+// "Crash detail" as it applies: 'simple' (the drawn body follows a crash ten times a second, fewer pieces fly,
+// only the player's car and one car that was hit are soft bodies) or 'full' (thirty times a second, all the
+// pieces, as many soft bodies as the quality allows). 'auto' is Simple at Low and Very low.
+export function crashDetailOf(settings) {
+    const c = settings.crashDetail;
+    if (c === 'simple' || c === 'full') return c;
+    return settings.quality === 'low' || settings.quality === 'verylow' ? 'simple' : 'full';
+}
 
 // The full quality description used by the renderer: preset plus the player's choices.
 export function qualityOf(settings) {

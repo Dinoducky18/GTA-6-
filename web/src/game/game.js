@@ -25,6 +25,7 @@ import { GameAudio } from '../audio/audio.js';
 import { Perf } from '../core/perf.js';
 import { Pacing } from '../render/pacing.js';
 import { softbodyFrame, softbodyWarm } from '../physics/softbody_game.js';   // SOFT-BODY HOOK (optional)
+import { installCrashFx } from './crashfx.js';        // what a crash shows and how it feels
 import { installPeople } from './people.js';
 import { Weapons } from './weapons.js';
 import { Loadout } from './loadout.js';
@@ -245,6 +246,7 @@ export class Game {
             { perfName: 'cleanup', update: () => this.cleanupVehicles() },
         );
         installPeople(this);      // figures and animations for everyone (people.js)
+        installCrashFx(this);     // flying pieces, glass and lamps of soft bodies, the engine, the crunch (crashfx.js)
         installBuildings(this);   // every building can be entered and destroyed (buildings.js)
         installWeather(this);     // what the weather does in play, and the disasters (game/weather/, game/disasters/)
         this.vehicleCollisions = () => { collideVehicles(this); this.traffic.wakeTouched(this); };
@@ -656,6 +658,7 @@ export class Game {
 
     // ------------------------------------------------------------------ events
     onCrash(car, impact, px, py, pz) {
+        if (this.crashFx) this.crashFx.onCrash(car, impact, px, py, pz);
         if (car === this.vehicle && car.type === 'bike' && impact > 8) {
             this.ui.message('Off the bike!', 2);
             this.exitVehicle(true);
@@ -1041,7 +1044,8 @@ export class Game {
         const a = Array.from(F.buf.subarray(0, F.n)).sort((x, y) => y - x);
         let sum = 0; for (const v of a) sum += v;
         const fps = 1000 / (sum / a.length), low = 1000 / a[Math.min(a.length - 1, Math.floor(a.length * 0.01))];
-        el.innerHTML = `<b>${Math.round(fps)}</b> FPS &middot; 1% low ${Math.round(low)}`;
+        // (the second line, while driving a car: "body: 180 nodes, 1,260 beams, 14 bent, 3 broken", crashfx.js)
+        el.innerHTML = `<b>${Math.round(fps)}</b> FPS &middot; 1% low ${Math.round(low)}${this.crashFx ? this.crashFx.meterLine() : ''}`;
         el.className = fps < 25 ? 'bad' : fps < 45 ? 'ok' : '';
     }
 
@@ -1092,6 +1096,7 @@ export class Game {
             else {
                 v.controls.throttle = s.throttle; v.controls.brake = s.brake; v.controls.steer = s.steer; v.controls.handbrake = s.handbrake;
             }
+            if (v.crashFx && this.crashFx) this.crashFx.controls(v);        // (an engine that has cut out: crashfx.js)
         }
         // SOFT-BODY HOOK (optional, off unless settings.softBody): see web/src/physics/softbody_game.js
         pt = P.lap('controls', pt);

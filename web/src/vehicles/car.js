@@ -13,6 +13,7 @@ import { obbVs } from '../world/collision.js';
 import { clamp } from '../core/rng.js';
 import { attachParts, updateParts, dentParts, repairParts } from './carparts.js';
 import { metaOf } from './vehiclemeta.js';
+import { crumple, repairCrumple } from './crumple.js';
 
 const G = 9.81;
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
@@ -249,7 +250,7 @@ export class Car {
             T.x += ry * fz - rz * fy; T.y += rz * fx - rx * fz; T.z += rx * fy - ry * fx;
             // tyre frame on the ground plane
             const n = world.normalAt(P.x, P.z, _n, P.y);
-            const st = w.front ? this.steerAngle : 0;
+            const st = (w.front ? this.steerAngle : 0) + (w.toe || 0);       // (toe: a wheel knocked out of line by a crash, crumple.js)
             const cs = Math.cos(st), sn = Math.sin(st);
             let tfx = fw.x * cs + rt.x * sn, tfy = fw.y * cs + rt.y * sn, tfz = fw.z * cs + rt.z * sn;
             const dn = tfx * n.x + tfy * n.y + tfz * n.z;
@@ -434,8 +435,11 @@ export class Car {
             if (pen > 0.02) {
                 deepest = Math.max(deepest, pen);
                 // impulse at the corner: stop sinking, add friction
+                const wx = p.x, wy = p.y, wz = p.z;
                 const r = p.sub(this.pos);
                 const vp = _v4.copy(this.angVel).cross(r).add(this.vel);
+                // landing on the roof or the belly is a crash too: the metal there is pushed away from the ground
+                if (vp.y < -3 && this.collisionCooldown <= 0) { this.collisionCooldown = 0.12; this.crash(wx, wy, wz, 0, 0, -vp.y, 1); }
                 if (vp.y < 0) {
                     this.vel.y -= vp.y * 0.25;
                     this.vel.x *= 0.985; this.vel.z *= 0.985;
@@ -523,7 +527,8 @@ export class Car {
     }
 
     // Damage at a world point, pushed along the world direction (dx, dz).
-    crash(px, py, pz, dx, dz, impact) {
+    // (dy: for a blow from below or above, a landing on the roof)
+    crash(px, py, pz, dx, dz, impact, dy = 0) {
         this.lastImpact = impact;
         if (this.onCrash) this.onCrash(this, impact, px, py, pz);
         const amount = Math.min(0.35, (impact - 2) * 0.022) / this.armour;
@@ -531,8 +536,10 @@ export class Car {
         const inv = _q.copy(this.quat).invert();
         const lp = _v4.set(px - this.pos.x, py - this.pos.y, pz - this.pos.z).applyQuaternion(inv);
         lp.y += this.cg;
-        const ld = new THREE.Vector3(dx, 0, dz).applyQuaternion(inv).normalize();
+        const ld = new THREE.Vector3(dx, dy, dz).applyQuaternion(inv).normalize();
         this.dent(lp, ld, amount);
+        // at speed the end, the side or the roof that was hit folds as well (crumple.js)
+        if (impact > 5) crumple(this, lp, ld, impact);
     }
 
     // radius: a small sharp dent (a bullet) instead of the wide one a crash leaves
@@ -549,11 +556,13 @@ export class Car {
             if (d2 > R2) continue;
             const f = 1 - Math.sqrt(d2) / R;
             const push = amount * f * f * (0.8 + 0.4 * Math.sin(base[i] * 37 + base[i + 2] * 23));
+            // (how far it already is from where it started: a fold from an earlier crash is not taken back)
+            const was = Math.max(maxIn, Math.hypot(pos[i] - base[i], pos[i + 1] - base[i + 1], pos[i + 2] - base[i + 2]));
             pos[i] += ld.x * push; pos[i + 1] += (ld.y - 0.25) * push * 0.4; pos[i + 2] += ld.z * push;
             // limit how far a point can move from where it started
             const ox = pos[i] - base[i], oy = pos[i + 1] - base[i + 1], oz = pos[i + 2] - base[i + 2];
             const ol = Math.hypot(ox, oy, oz);
-            if (ol > maxIn) { const k = maxIn / ol; pos[i] = base[i] + ox * k; pos[i + 1] = base[i + 1] + oy * k; pos[i + 2] = base[i + 2] + oz * k; }
+            if (ol > was) { const k = was / ol; pos[i] = base[i] + ox * k; pos[i + 1] = base[i + 1] + oy * k; pos[i + 2] = base[i + 2] + oz * k; }
         }
         this.bodyGeo.attributes.position.needsUpdate = true;
         this.smoothNormals();
@@ -610,6 +619,7 @@ export class Car {
         this.damage = 0;
         clearHits(this.material);
         repairParts(this);
+        repairCrumple(this);
     }
 
     // Where a point of model.points is in the world (or any point given in the car's own frame).

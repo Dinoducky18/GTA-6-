@@ -25,7 +25,7 @@ export function softbodySim(core, lib) {
     // layout of one body's block of numbers
     const B = {
         ID: 0, SPEED: 1, FWD: 2, RPM: 3, GEAR: 4, DAMAGE: 5, SKID: 6, IMPACT: 7, IPOS: 8, LOAD: 11, BROKE: 12, PLASTIC: 13, BROKEN: 14,
-        AABB: 15, AV: 21, POS: 24, QUAT: 27, VEL: 31, ANG: 34, NW: 37, NCAGE: 38, NPARTS: 39, STEER: 40, REDLINE: 41, SCRAPE: 42,
+        AABB: 15, AV: 21, POS: 24, QUAT: 27, VEL: 31, ANG: 34, NW: 37, NCAGE: 38, NPARTS: 39, STEER: 40, REDLINE: 41, SCRAPE: 42, BENT: 43,
         WHEELS: 48, PARTS: 48 + 4 * WS, CAGE: 48 + 4 * WS + 10 * PS, STRIDE: 512,
     };
     const HEAD = 8;       // slab header: count, time, tick length, us per sub-step, ticks run, load, time owed, the frame's number
@@ -133,7 +133,7 @@ export function softbodySim(core, lib) {
             const v = e.v, b = v.body;
             o[B.ID] = e.id; o[B.SPEED] = v.speed; o[B.FWD] = v.forwardSpeed; o[B.RPM] = v.rpm; o[B.GEAR] = v.gear; o[B.DAMAGE] = v.damage; o[B.SKID] = v.skid;
             o[B.IMPACT] = e.impact; o[B.IPOS] = e.ipos[0]; o[B.IPOS + 1] = e.ipos[1]; o[B.IPOS + 2] = e.ipos[2];
-            o[B.LOAD] = v.load; o[B.BROKE] = e.broke; o[B.PLASTIC] = b.plastic; o[B.BROKEN] = b.brokenCount; o[B.SCRAPE] = e.scrape;
+            o[B.LOAD] = v.load; o[B.BROKE] = e.broke; o[B.PLASTIC] = b.plastic; o[B.BROKEN] = b.brokenCount; o[B.SCRAPE] = e.scrape; o[B.BENT] = v.bentCount();
             for (let i = 0; i < 6; i++) o[B.AABB + i] = b.aabb[i];
             o[B.AV] = b.avx; o[B.AV + 1] = b.avy; o[B.AV + 2] = b.avz;
             for (let i = 0; i < 3; i++) { o[B.POS + i] = v.framePos[i]; o[B.VEL + i] = v.vel[i]; o[B.ANG + i] = v.angVel[i]; }
@@ -259,7 +259,7 @@ export function workerSource() {
 }
 
 // ---------------------------------------------------------------------- host side
-const CAPS = { low: 2, medium: 4, high: 6, ultra: 10 };
+const CAPS = { verylow: 2, low: 2, medium: 4, high: 6, ultra: 10 };
 const GRID = SOFT.GRID;
 
 export class SoftbodyHost {
@@ -356,7 +356,7 @@ export class SoftbodyHost {
             pos: Float64Array.from(o.pos), quat: Float64Array.from(quat), vel: new Float64Array(o.vel || [0, 0, 0]), angVel: new Float64Array(o.angVel || [0, 0, 0]),
             prev: new Float64Array(B.STRIDE), cur: new Float64Array(B.STRIDE),
             cage: null, cageRest: null, dims: null, wheels: null, parts: null, partNames: [], nw: 0, wheelRadius: [], wheelLeft: [], wheelFront: [],
-            speed: 0, forwardSpeed: 0, rpm: 0, gear: 1, damage: 0, skid: 0, impact: 0, impactPos: [0, 0, 0], scrape: 0, load: 0, broke: 0, plastic: 0, broken: 0, steer: 0, redline: o.params.redline,
+            speed: 0, forwardSpeed: 0, rpm: 0, gear: 1, damage: 0, skid: 0, impact: 0, impactPos: [0, 0, 0], scrape: 0, load: 0, broke: 0, plastic: 0, broken: 0, bent: 0, steer: 0, redline: o.params.redline,
             saved: o.damage || null, controls: new Float64Array(4), sentControls: new Float64Array([-9, 0, 0, 0]),
             px0: 0, pz0: 0, pcs: 0, patched: false, mass: o.params.mass, nodes: 0, beams: 0, poseSeq: 0,
         };
@@ -506,7 +506,7 @@ export class SoftbodyHost {
             for (let k = 0; k < B.STRIDE; k++) { h.prev[k] = slab[o + k]; h.cur[k] = slab[o + B.STRIDE + k]; }
             const c = h.cur;
             h.speed = c[B.SPEED]; h.forwardSpeed = c[B.FWD]; h.rpm = c[B.RPM]; h.gear = c[B.GEAR]; h.damage = c[B.DAMAGE]; h.skid = c[B.SKID]; h.load = c[B.LOAD];
-            h.plastic = c[B.PLASTIC]; h.broken = c[B.BROKEN]; h.steer = c[B.STEER];
+            h.plastic = c[B.PLASTIC]; h.broken = c[B.BROKEN]; h.steer = c[B.STEER]; h.bent = c[B.BENT];
             if (c[B.IMPACT] > h.impact) { h.impact = c[B.IMPACT]; h.impactPos[0] = c[B.IPOS]; h.impactPos[1] = c[B.IPOS + 1]; h.impactPos[2] = c[B.IPOS + 2]; }
             h.broke += c[B.BROKE];
             if (c[B.SCRAPE] > h.scrape) h.scrape = c[B.SCRAPE];

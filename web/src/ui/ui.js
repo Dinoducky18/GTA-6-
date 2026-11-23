@@ -12,7 +12,7 @@
 // only when what they show changes, and everything that moves is a CSS transform or
 // opacity.
 
-import { DEFAULTS, QUALITY, saveSettings } from '../core/settings.js';
+import { DEFAULTS, QUALITY, saveSettings, crashDetailOf } from '../core/settings.js';
 import { WEATHERS } from '../world/sky.js';
 import { Maps, CATS, ICONS } from './maps.js';
 import { fmtDist } from '../game/nav.js';
@@ -229,6 +229,8 @@ export class UI {
         row('Traffic density', range('traffic', 0, 2, 0.1, pct));
         row('People density', range('people', 0, 2, 0.1, pct));
         row('Soft-body cars', select('softBody', [true, false], ['On: bodywork bends in crashes', 'Off: rigid cars (a crash costs no hitch on a slow processor)']));
+        row('Crash detail', select('crashDetail', ['auto', 'simple', 'full'], [`By quality (${crashDetailOf({ ...s, crashDetail: 'auto' }) === 'simple' ? 'Simple' : 'Full'})`, 'Simple', 'Full']),
+            'Simple: the bodywork is redrawn ten times a second during a crash, fewer pieces fly, and only your car and one car you hit bend as soft bodies. Full: thirty times a second, every piece, more cars. With soft-body cars off a crash folds the car in one step either way.');
 
         section('Game');
         row('Autosave', select('autosave', [0, 1, 2, 5, 10], ['Off', 'Every minute', 'Every 2 minutes', 'Every 5 minutes', 'Every 10 minutes']),
