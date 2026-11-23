@@ -27,6 +27,7 @@
 //   game.property.buy(id)       true, or the reason it did not go through (a string)
 //   game.property.collect(id)   true, or the reason
 //   game.property.upgrade(id), .startJob(id), .sleep(id), .sites, .own, .clock
+//   game.properties.owns(id), .give(id)   what missions.js asks for: a place by id or kind
 
 import * as THREE from 'three';
 import { planProperty, BIZ } from './propsites.js';
@@ -1024,6 +1025,22 @@ export function installProperty(game) {
     const P = new Property(game);
     game.property = P;
     game.systems.push(P);
+    // what the missions ask a property system for (missions.js hasProperty, giveProperty):
+    // a place by its id or by its kind ('nightclub', 'boathouse', 'home' ...)
+    const ALIAS = { nightclub: 'club', hangars: 'hangar', garage: 'bodyshop', house: 'home', flat: 'home' };
+    const match = (id) => { const k = ALIAS[id] || id; return P.sites.filter((s) => s.id === id || s.kind === k); };
+    if (!game.properties) game.properties = {
+        owns: (id) => match(id).some((s) => !!P.own[s.id]),
+        // a place handed over as a reward: the first of its kind nobody owns yet, to whoever is played
+        give: (id) => {
+            const s = match(id).find((q) => !P.own[q.id]);
+            if (!s) return false;
+            P.own[s.id] = { w: game.who, t: 0, c: 0, a: P.clock, b: 0, n: 0, u: 0, j: 0, cars: [] };
+            s.ver++; P.blipOf(s); P.nearT = 0;
+            if (s.type === 'biz' && !Number.isFinite(P.nextTrouble)) P.nextTrouble = P.clock + rnd(TROUBLE_FIRST);
+            return true;
+        },
+    };
     return P;
 }
 
