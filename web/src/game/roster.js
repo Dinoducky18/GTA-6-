@@ -346,7 +346,7 @@ export class Roster {
         c.car = g.carConfig || c.car;
         c.carObj = g.ownCar;
         // (the car the save held, as damaged as it was: a new body is spawned for it)
-        if (c.carDamage > 0.05 && g.ownCar) restoreDamage(g.ownCar, c.carDamage, c.carLook);
+        if (c.carDamage > 0.05 && g.ownCar) restoreDamage(g.ownCar, c.carDamage, c.carLook, g.settings.softBody);
         c.away = null;
         this.applyLook();
         this.tickT = 0; this.nearT = 0;
@@ -455,7 +455,7 @@ export class Roster {
         if (!car) {
             if (g.parked) g.parked.clearAround(cs.x, cs.z, 6);
             car = g.spawnCar(to.car.kind, cs.x, cs.z, cs.yaw, { ...to.car, owned: true, physical: g.quality.name !== 'low' });
-            if (to.carDamage > 0.05) restoreDamage(car, to.carDamage, to.carLook);
+            if (to.carDamage > 0.05) restoreDamage(car, to.carDamage, to.carLook, g.settings.softBody);
         } else if (w.inCar) car.place(cs.x, this.world.groundAt(cs.x, cs.z), cs.z, cs.yaw);
         car.friend = undefined;
         to.carObj = car;
@@ -539,7 +539,7 @@ export class Roster {
                     if (game.parked) game.parked.clearAround(cs.x, cs.z, 5);
                     c.carObj = game.spawnCar(c.car.kind, cs.x, cs.z, cs.yaw, { ...c.car, owned: true, physical: false });
                     c.carObj.controls.handbrake = 1; c.carObj.friend = c.i;
-                    if (c.carDamage > 0.05) restoreDamage(c.carObj, c.carDamage, c.carLook);
+                    if (c.carDamage > 0.05) restoreDamage(c.carObj, c.carDamage, c.carLook, game.settings.softBody);
                     a.veh = { x: cs.x, z: cs.z, yaw: cs.yaw, kerbed: true };
                 } else if (c.carObj && c.carObj !== game.vehicle) {
                     const cp = c.carObj.group.position, far = cp.distanceTo(P) > 260;

@@ -313,7 +313,6 @@ function promote(game, car, priority) {
             const at = p.def.hinge || p.def.centre;
             p.softMoved = false; p.swing = 0; p.swingV = 0; p.softState = 0; p.pivot.quaternion.identity(); p.pivot.position.set(at[0], at[1], at[2]);
         }
-        if (this.softSkin) this.softSkin.all = true;       // (the mesh is as built again: the next body places every vertex)
         for (const wm of this.wheelMeshes) wm.pivot.rotation.z = 0;
         demote(game, this, true);
     };

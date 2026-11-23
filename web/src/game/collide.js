@@ -20,9 +20,17 @@ function boxOf(v, out = { x: 0, z: 0, fx: 0, fz: 1, hl: 2.2, hw: 0.9 }) {
 
 // SAT between two boxes; returns {nx, nz, depth, px, pz} with n from b to a, or null.
 // (out: the object to fill; by default a new one)
-export function boxBox(A, B, out = null) {
+// rvx, rvz, reach (optional): A's velocity against B's and how far that carries it between two looks at it.
+// The normal is then the axis along which the boxes are closing fastest, among those they could have come
+// in by in that time, not simply the shallowest one. A soft body is seen once a frame (its place comes from
+// the solver's worker), so at 20 frames a second and 60 km/h it is suddenly most of a metre inside the car it
+// hit: the shallowest axis was then often the sideways one, along which nothing is closing, and the car that
+// was hit slid aside untouched while the soft body drove on through where it had stood.
+const AX = new Float64Array(12);
+export function boxBox(A, B, out = null, rvx = 0, rvz = 0, reach = 0) {
     const dx = A.x - B.x, dz = A.z - B.z;
     let best = 1e9, nx = 0, nz = 0;
+    const fast = reach > 0;
     for (let k = 0; k < 4; k++) {
         const x = k === 0 ? A.fx : k === 1 ? -A.fz : k === 2 ? B.fx : -B.fz;
         const z = k === 0 ? A.fz : k === 1 ? A.fx : k === 2 ? B.fz : B.fx;
@@ -31,7 +39,18 @@ export function boxBox(A, B, out = null) {
         const d = dx * x + dz * z;
         const o = ra + rb - Math.abs(d);
         if (o <= 0) return null;
-        if (o < best) { best = o; const s = d >= 0 ? 1 : -1; nx = x * s; nz = z * s; }
+        const s = d >= 0 ? 1 : -1;
+        if (fast) { AX[k * 3] = o; AX[k * 3 + 1] = x * s; AX[k * 3 + 2] = z * s; }
+        if (o < best) { best = o; nx = x * s; nz = z * s; }
+    }
+    if (fast) {
+        const within = best + reach + 0.2;
+        let vn = rvx * nx + rvz * nz;
+        for (let k = 0; k < 4; k++) {
+            if (AX[k * 3] > within) continue;
+            const v = rvx * AX[k * 3 + 1] + rvz * AX[k * 3 + 2];
+            if (v < vn - 0.5) { vn = v; best = AX[k * 3]; nx = AX[k * 3 + 1]; nz = AX[k * 3 + 2]; }
+        }
     }
     // contact: the corner of either box deepest inside the other
     let px = (A.x + B.x) / 2, pz = (A.z + B.z) / 2, deepest = -1e9;
@@ -64,7 +83,10 @@ export function collideVehicles(game) {
             const r = (a.hl || 2.3) + (b.hl || 2.3);
             if (dx * dx + dz * dz > r * r) continue;
             if (Math.abs(pa.y - pb.y) > 2.5) continue;
-            const c = boxBox(boxOf(a, BA), boxOf(b, BB), CONTACT);
+            // (a soft body against a car on the cheap model at speed: see boxBox)
+            const rvx = a.vel.x - b.vel.x, rvz = a.vel.z - b.vel.z;
+            const fast = (a._soft || b._soft) && !(a._soft && b._soft) && rvx * rvx + rvz * rvz > 25;
+            const c = fast ? boxBox(boxOf(a, BA), boxOf(b, BB), CONTACT, rvx, rvz, Math.sqrt(rvx * rvx + rvz * rvz) * Math.min(0.25, game.frameDt || 0.016)) : boxBox(boxOf(a, BA), boxOf(b, BB), CONTACT);
             if (!c) continue;
             resolve(a, b, c, game);
         }

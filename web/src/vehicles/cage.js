@@ -223,26 +223,26 @@ export function bindLattice(dims, rest, positions) {
     return { idx, w };
 }
 
-// moved (optional): one byte a node, 1 where the node is not where it was when the mesh last followed the cage. A
-// vertex whose eight nodes have all stayed is left as it is (a crash at the front moves a third of the car).
-// Returns how many vertices were placed.
-function skinTo(bind, base, out, cage, rest, moved) {
-    const { idx, w } = bind, n = base.length / 3;
+// The mesh follows a change of the cage: each vertex moves by what its eight nodes have moved since the mesh last
+// followed them (from: the cage then; cage: now). moved: one byte a node, 1 where the node has moved; a vertex
+// whose eight nodes have all stayed is left as it is (a crash at the front moves a third of the car). Adding
+// the change, not placing the vertex afresh from where it was built, keeps what else has bent the mesh (a fold
+// the car took on the cheap model, a windscreen that has sagged). Returns how many vertices were moved.
+function skinBy(bind, out, cage, from, moved) {
+    const { idx, w } = bind, n = out.length / 3;
     let done = 0;
     for (let v = 0; v < n; v++) {
-        if (moved) {
-            const q = v * 8;
-            if (!(moved[idx[q]] | moved[idx[q + 1]] | moved[idx[q + 2]] | moved[idx[q + 3]] | moved[idx[q + 4]] | moved[idx[q + 5]] | moved[idx[q + 6]] | moved[idx[q + 7]])) continue;
-        }
+        const q = v * 8;
+        if (!(moved[idx[q]] | moved[idx[q + 1]] | moved[idx[q + 2]] | moved[idx[q + 3]] | moved[idx[q + 4]] | moved[idx[q + 5]] | moved[idx[q + 6]] | moved[idx[q + 7]])) continue;
         done++;
         let dx = 0, dy = 0, dz = 0;
         for (let c = 0; c < 8; c++) {
-            const wt = w[v * 8 + c];
+            const wt = w[q + c];
             if (wt === 0) continue;
-            const o = idx[v * 8 + c] * 3;
-            dx += (cage[o] - rest[o]) * wt; dy += (cage[o + 1] - rest[o + 1]) * wt; dz += (cage[o + 2] - rest[o + 2]) * wt;
+            const o = idx[q + c] * 3;
+            dx += (cage[o] - from[o]) * wt; dy += (cage[o + 1] - from[o + 1]) * wt; dz += (cage[o + 2] - from[o + 2]) * wt;
         }
-        out[v * 3] = base[v * 3] + dx; out[v * 3 + 1] = base[v * 3 + 1] + dy; out[v * 3 + 2] = base[v * 3 + 2] + dz;
+        out[v * 3] += dx; out[v * 3 + 1] += dy; out[v * 3 + 2] += dz;
     }
     return done;
 }
@@ -282,44 +282,39 @@ export function bindSoftCage(car, h, count = Infinity) {
 // normals (default true): smooth the skin's normals again. The soft-body hook leaves them for the moments
 // between two updates of a crash in progress (they cost as much as moving the vertices) and asks for them
 // once the shape has stopped changing.
-// Only the pieces whose cage nodes have moved since the last call are touched and uploaded: car.softSkin
-// keeps the cage as the mesh last followed it (nothing is allocated after the first call).
+// Only the vertices whose cage nodes have moved since the last call are touched, and only the buffers of the
+// pieces that hold such vertices are uploaded: car.softSkin keeps the cage as the mesh last followed it
+// (nothing is allocated after the first call). Car.repair clears it (the mesh is as built again).
 export function applySoftCage(car, cage, h, normals = true) {
     bindSoftCage(car, h);
     const sb = car.softBind, n = h.cageRest.length;
     let sk = car.softSkin;
-    if (!sk || sk.key !== sb.key) {
-        sk = car.softSkin = { key: sb.key, last: Float32Array.from(h.cageRest), moved: new Uint8Array(n / 3), stale: false, verts: 0, total: 0 };
-        // (a body whose mesh is not as built, dented while it was on the cheap model: everything is placed once)
-        sk.all = true;
-        sk.total = sb.list.reduce((a, s) => a + s.base.length / 3, 0);
-    }
-    const moved = sk.moved, last = sk.last;
+    if (!sk || sk.key !== sb.key) sk = car.softSkin = { key: sb.key, last: Float32Array.from(h.cageRest), next: new Float32Array(n), moved: new Uint8Array(n / 3), stale: false, verts: 0 };
+    const moved = sk.moved, last = sk.last, next = sk.next;
     let any = 0;
     for (let i = 0, o = 0; o < n; i++, o += 3) {
         const m = Math.abs(cage[o] - last[o]) > 5e-4 || Math.abs(cage[o + 1] - last[o + 1]) > 5e-4 || Math.abs(cage[o + 2] - last[o + 2]) > 5e-4 ? 1 : 0;
         moved[i] = m; any |= m;
-        if (m) { last[o] = cage[o]; last[o + 1] = cage[o + 1]; last[o + 2] = cage[o + 2]; }
+        // (a node that has not moved far enough yet keeps its old place: its small steps add up until they count)
+        if (m) { next[o] = cage[o]; next[o + 1] = cage[o + 1]; next[o + 2] = cage[o + 2]; } else { next[o] = last[o]; next[o + 1] = last[o + 1]; next[o + 2] = last[o + 2]; }
     }
     let verts = 0;
-    if (any || sk.all) {
-        // (a windscreen that has sagged is placed whole and sags again: its sag is not in the cage)
-        const ws = car.paneState && car.paneState.ws === 2 && car.model.panes && car.model.panes.ws ? car.paneMesh[car.model.panes.ws.ranges[0].panel] : null;
+    if (any) {
         for (let q = 0; q < sb.list.length; q++) {
             const s = sb.list[q], a = s.mesh.geometry.attributes.position;
             if (s.part && (s.part.softMoved || s.part.gone)) continue;      // (a panel that has come loose keeps the shape it had: applySoftState)
-            const k = skinTo(s.bind, s.base, a.array, cage, h.cageRest, sk.all || s.mesh === ws ? null : moved);
+            const k = skinBy(s.bind, a.array, next, last, moved);
             if (k) { a.needsUpdate = true; s.dirty = true; verts += k; }
         }
-        sk.all = false; sk.stale = true;
-        keepPanesOut(car, !!ws);
+        sk.last = next; sk.next = last;
+        sk.stale = true;
+        keepPanesOut(car);
     }
     sk.verts = verts;
     if (normals && sk.stale) {
         sk.stale = false;
         if (sb.list[0].dirty) { car.smoothNormals(); sb.list[0].dirty = false; }
-        for (const p of Object.values(car.parts || {})) if (!p.gone) smoothSkinOf(p.mesh.geometry, p.base);
-        for (let q = 1; q < sb.list.length; q++) sb.list[q].dirty = false;
+        for (let q = 1; q < sb.list.length; q++) { const s = sb.list[q]; if (s.dirty) { s.dirty = false; if (s.part && s.mesh === s.part.mesh && !s.part.gone) smoothSkinOf(s.mesh.geometry, s.part.base); } }
     }
     car.softHandle = h;
     return verts;

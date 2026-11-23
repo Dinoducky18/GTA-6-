@@ -93,9 +93,11 @@ function fold(now, base) {
         } else if (F.side > 0.5) {
             if (y > 0.72 * H) my += u * 0.15;                               // the roof bows
         } else mx += (x > 0 ? 1 : -1) * u * 0.15 * Math.min(1, Math.abs(x) / hw);   // roof or floor: the pillars splay
+        // (no further from where it was built than MAX_OFF, or than it already is: a soft body may have taken it further)
+        const lim = Math.max(MAX_OFF, Math.hypot(now[i] - x, now[i + 1] - y, now[i + 2] - z));
         let ox = now[i] + mx - x, oy = now[i + 1] + my - y, oz = now[i + 2] + mz - z;
         const ol = Math.hypot(ox, oy, oz);
-        if (ol > MAX_OFF) { const k = MAX_OFF / ol; ox *= k; oy *= k; oz *= k; }
+        if (ol > lim) { const k = lim / ol; ox *= k; oy *= k; oz *= k; }
         now[i] = x + ox; now[i + 1] = y + oy; now[i + 2] = z + oz;
     }
     return hit;
@@ -183,6 +185,7 @@ function clampTo(v, mid, range) { return v < mid - range ? mid - range : v > mid
 // The wheels back where they were built (the body and its panels are reset by Car.repair and repairParts).
 export function repairCrumple(car) {
     car.crushLog = null;
+    car.softSkin = null;            // (cage.js: the mesh is as built again, so is the cage it last followed)
     const mw = (car.model && car.model.wheels) || [];
     for (let i = 0; i < mw.length && i < car.wheels.length; i++) {
         const w = car.wheels[i];
@@ -302,11 +305,11 @@ export function applyLook(car, look, damage) {
 
 // A car that a save (or a character who was away) held damaged: the look that was kept if there is one, else
 // (an older save, a vehicle with no look) dents to match the number as before.
-export function restoreDamage(car, damage, look) {
+// softOn: soft-body cars are on (a kept soft body then takes its own shape again once the solver has the car,
+// half a second on, and nothing else is put on the mesh).
+export function restoreDamage(car, damage, look, softOn) {
     if (!car || !(damage > 0.05)) return;
     const ok = look ? applyLook(car, look, damage) : false;
-    if (ok && look.hits && look.hits.length) return;
-    // (a soft body's kept state shows once the solver has the car, half a second on: until then, and for good
-    // with soft-body cars off, the dents that match the number)
+    if (ok && ((look.hits && look.hits.length) || (look.soft && softOn && car._softSaved))) return;
     if (car.applySavedDamage) car.applySavedDamage(damage); else car.damage = damage;
 }

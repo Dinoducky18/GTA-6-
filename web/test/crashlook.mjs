@@ -19,6 +19,9 @@
 //   NH_SCEN   wall30,wall60,wall100,side,rear,rollover,drop,traffic
 //   NH_SHOTS  kind:scenario,... or 'none'   NH_COST=1  the cost of a 60 km/h crash frame by frame (saloon)
 //   NH_OUT    a name for the results file (results-<name>.json)
+//   NH_FRAME_MS=55  every frame lasts at least that long (a slow laptop: 18 frames a second); 'offset' is a further
+//             scenario for it (into a standing car at 100 km/h, half a width to one side)
+//   NH_EXTRA=1  instead of the crashes: the Settings row, the engine (steam, cutting out, fire), damage kept over a save
 
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -44,7 +47,7 @@ const COST = !!process.env.NH_COST;
 const problems = [];
 const rows = [];
 const deadline = setTimeout(() => { console.error('timed out'); process.exit(3); }, 170 * 60 * 1000);
-const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info'] });
 const LONG = 600000;
 let page;
 const waitFor = (fn, arg) => page.waitForFunction(fn, arg, { timeout: LONG });
@@ -59,7 +62,13 @@ async function install() {
         if (g.traffic) g.traffic.agents.length = 0;
         const T = window.__T = { car: null, others: [], wall: null, drive: null, each: null, rec: null, roads: null, crashes: [], sounds: [], shake: 0, hurt: 0 };
         const poll = g.input.poll.bind(g.input);
-        g.input.poll = () => { poll(); if (T.drive) Object.assign(g.input.state, T.drive(g.vehicle)); if (T.each) T.each(); };
+        // (T.slow: every frame is made to last at least that many milliseconds, as on a slow laptop: 55 is 18 frames a second)
+        let lastPoll = performance.now();
+        g.input.poll = () => {
+            if (T.slow) { while (performance.now() - lastPoll < T.slow) { /* busy */ } }
+            lastPoll = performance.now();
+            poll(); if (T.drive) Object.assign(g.input.state, T.drive(g.vehicle)); if (T.each) T.each();
+        };
         // what the player feels: the crunch (strength asked of the sound), the shake, the hurt
         if (g.audio && g.audio.impact) { const im = g.audio.impact.bind(g.audio); g.audio.impact = (s, own) => { T.sounds.push(s); return im(s, own); }; }
         const sh = g.rig.addShake.bind(g.rig);
@@ -246,6 +255,7 @@ const SC = {
     rollover: { along: 10, turn: Math.PI / 2, v: [60 / 3.6, 0, 0.5, 4.5], most: 10 },   // tripped sideways at 60 km/h, turning over
     drop: { along: 10, turn: 0, v: [0, 0, 5, 0] },                             // let go 5 m above the road
     traffic: { along: 20, turn: 0, v: [60 / 3.6, 0, 0, 0], other: true },      // into the back of a standing car at 60 km/h
+    offset: { along: 20, turn: 0, v: [100 / 3.6, 0, 0, 0], other: true, side: 0.95 },   // ... at 100 km/h, half a car's width to one side
 };
 
 async function crash(q, kind, scen, soft) {
@@ -260,7 +270,8 @@ async function crash(q, kind, scen, soft) {
         T.fresh(kind, soft, along, S.back ? Math.PI : S.turn, 0);
         if (S.other) {
             const s = T.road();
-            const o = g.spawnCar('saloon', s.x + s.dx * (along + hl + 2.4 + 12), s.z + s.dz * (along + hl + 2.4 + 12), s.yaw, { paint: 0x2f6fb0 });
+            const sd = S.side || 0;
+            const o = g.spawnCar('saloon', s.x + s.dx * (along + hl + 2.4 + 12) - s.dz * sd, s.z + s.dz * (along + hl + 2.4 + 12) + s.dx * sd, s.yaw, { paint: 0x2f6fb0 });
             o.npcBrake = true; o.controls.brake = 1; o.controls.handbrake = 1; o.hasDriver = true;
             T.others.push(o);
         }
@@ -335,13 +346,15 @@ async function cost(q, soft) {
         wrap(car, 'syncVisual', 'sync'); wrap(car, 'step', 'step');
         if (g.carFx) wrap(g.carFx, 'update', 'fx');
         if (g.crashFx) wrap(g.crashFx, 'update', 'crashfx');
-        if (car.setCage) { const f = car.setCage; car.setCage = (c, h) => { const t = performance.now(); f(c, h); C.cur.skin = (C.cur.skin || 0) + performance.now() - t; C.cur.skins = (C.cur.skins || 0) + 1; }; }
+        if (car.setCage) { const f = car.setCage; car.setCage = (c, h, n) => { const t = performance.now(); const k = f(c, h, n); C.cur.skin = (C.cur.skin || 0) + performance.now() - t; C.cur.skins = (C.cur.skins || 0) + 1; C.cur.verts = (C.cur.verts || 0) + (k || 0); if (n !== false) C.cur.normals = 1; return k; }; }
+        // (the cheap model: the fold and the dent are done inside crash())
+        { const f = car.crash; car.crash = function (...a) { const t = performance.now(); const r = f.apply(this, a); C.cur.skin = (C.cur.skin || 0) + performance.now() - t; C.cur.skins = (C.cur.skins || 0) + 1; return r; }; }
         const mem = () => (performance.memory ? performance.memory.usedJSHeapSize : 0);
         let last = performance.now(), m0 = mem();
         T.each = () => {
             const now = performance.now();
             const h = car._soft ? car._soft.handle : null;
-            C.frames.push({ t: +(g.realTime - C.t0).toFixed(3), ms: +(now - last).toFixed(2), script: +(g.lastScript || 0).toFixed(2), sync: +(C.cur.sync || 0).toFixed(3), skin: +(C.cur.skin || 0).toFixed(3), skins: C.cur.skins || 0, fx: +((C.cur.fx || 0) + (C.cur.crashfx || 0)).toFixed(3), step: +(C.cur.step || 0).toFixed(3), speed: +(car.speed * 3.6).toFixed(1), heap: mem() - m0, us: g.soft ? +g.soft.host.stats.usPerSubstep.toFixed(1) : 0, load: g.soft ? +g.soft.host.stats.load.toFixed(3) : 0, broken: h ? h.broken : 0 });
+            C.frames.push({ t: +(g.realTime - C.t0).toFixed(3), ms: +(now - last).toFixed(2), script: +(g.lastScript || 0).toFixed(2), sync: +(C.cur.sync || 0).toFixed(3), skin: +(C.cur.skin || 0).toFixed(3), skins: C.cur.skins || 0, verts: C.cur.verts || 0, normals: C.cur.normals || 0, fx: +((C.cur.fx || 0) + (C.cur.crashfx || 0)).toFixed(3), step: +(C.cur.step || 0).toFixed(3), speed: +(car.speed * 3.6).toFixed(1), heap: mem() - m0, us: g.soft ? +g.soft.host.stats.usPerSubstep.toFixed(1) : 0, load: g.soft ? +g.soft.host.stats.load.toFixed(3) : 0, broken: h ? h.broken : 0 });
             last = now; C.cur = {}; m0 = mem();
         };
         T.launch(car, 60 / 3.6, 0, 0, 0);
@@ -354,10 +367,83 @@ async function cost(q, soft) {
     const before = frames.slice(0, Math.max(1, i0 - 3));
     console.log(`cost of a 60 km/h crash, ${q}, soft bodies ${soft ? 'on' : 'off'} (saloon; main thread, milliseconds; nothing drawn):`);
     console.log(`  driving before the wall (${before.length} frames): the car's own work per frame mean ${(mean('sync', before) + mean('step', before) + mean('fx', before)).toFixed(2)} ms, mesh updates ${before.reduce((a, f) => a + f.skins, 0)}`);
-    console.log(`  the ${win.length} frames from the impact: car work mean ${(mean('sync', win) + mean('step', win) + mean('fx', win)).toFixed(2)} ms, longest ${max('sync', win).toFixed(2)} (sync) of which moving the mesh ${max('skin', win).toFixed(2)}; mesh updates ${win.reduce((a, f) => a + f.skins, 0)}; effects mean ${mean('fx', win).toFixed(2)} longest ${max('fx', win).toFixed(2)}; whole script mean ${mean('script', win).toFixed(1)} longest ${max('script', win).toFixed(1)}; solver ${max('us', win).toFixed(0)} us per sub-step, load ${max('load', win).toFixed(2)}`);
-    console.log('  frame by frame from the impact (t s | frame ms | script | car sync | of it mesh | effects | km/h | beams broken):');
-    for (const f of win.slice(0, 30)) console.log(`    ${f.t.toFixed(2)} | ${f.ms.toFixed(1)} | ${f.script.toFixed(1)} | ${f.sync.toFixed(2)} | ${f.skin.toFixed(2)} | ${f.fx.toFixed(2)} | ${f.speed.toFixed(0)} | ${f.broken}`);
+    console.log(`  the ${win.length} frames from the impact: car work mean ${(mean('sync', win) + mean('step', win) + mean('fx', win)).toFixed(2)} ms, longest ${max('sync', win).toFixed(2)} (sync) and ${max('step', win).toFixed(2)} (step), of which moving the mesh ${max('skin', win).toFixed(2)}; mesh updates ${win.reduce((a, f) => a + f.skins, 0)}; effects mean ${mean('fx', win).toFixed(2)} longest ${max('fx', win).toFixed(2)}; whole script mean ${mean('script', win).toFixed(1)} longest ${max('script', win).toFixed(1)}; solver ${max('us', win).toFixed(0)} us per sub-step, load ${max('load', win).toFixed(2)}`);
+    const grew = win.reduce((a, f) => a + Math.max(0, f.heap), 0);
+    console.log(`  memory taken by the page's script over these frames: ${(grew / 1024).toFixed(0)} kB (everything the game does in them, not only the crash)`);
+    console.log('  frame by frame from the impact (t s | frame ms | script | car step and sync | of it moving the mesh | vertices moved | normals | effects | km/h | beams broken):');
+    for (const f of win.slice(0, 30)) console.log(`    ${f.t.toFixed(2)} | ${f.ms.toFixed(1)} | ${f.script.toFixed(1)} | ${(f.sync + f.step).toFixed(2)} | ${f.skin.toFixed(2)} | ${f.verts} | ${f.normals ? 'yes' : ''} | ${f.fx.toFixed(2)} | ${f.speed.toFixed(0)} | ${f.broken}`);
     return { q, soft, frames: win };
+}
+
+// ---------------------------------------------------------------------- the damage stays with the car over a save
+async function saved(q, soft) {
+    const tag = `${q} ${soft ? 'soft' : 'rigid'} save`;
+    await page.evaluate(([soft]) => {
+        const g = window.__NH, T = window.__T, s = T.road();
+        T.drive = null; T.each = null; T.crashes.length = 0; T.sounds.length = 0; T.shake = 0;
+        g.settings.softBody = soft;
+        if (g.vehicle !== g.ownCar) { if (g.vehicle) g.exitVehicle(true); g.player.knock = 0; g.ownCar.awake = true; g.enterVehicle(g.ownCar, true); }
+        if (T.car && T.car !== g.ownCar) { g.removeVehicle(T.car); }
+        T.car = g.ownCar; T.parkedOwn = false;
+        g.ownCar.repair();
+        g.ownCar.place(s.x + s.dx * 48, g.world.groundAt(s.x + s.dx * 48, s.z + s.dz * 48), s.z + s.dz * 48, s.yaw);
+    }, [soft]);
+    await waitFor((soft) => { const v = window.__T.car; return v.speed < 0.3 && (soft ? v._soft && v._soft.handle.ready && v._soft.bound !== false : !v._soft); }, soft);
+    await waitTime(0.5);
+    await page.evaluate(() => { const T = window.__T; T.launch(T.car, 60 / 3.6, 0, 0, 0); T.watch(T.car, 1.2, 8); });
+    await waitFor(() => window.__T.rec && window.__T.rec.done);
+    await waitTime(1.2);        // (the solver hands its state over four times a second at most)
+    const a = await page.evaluate(() => { const g = window.__NH, T = window.__T; const o = T.look(T.car); g.save('auto'); o.saveOk = g.saveOk; sessionStorage.setItem('crashlook.keep', '1'); return o; });
+    await page.reload({ timeout: LONG });
+    await page.waitForFunction(() => window.__NH_started || !document.getElementById('fatal').classList.contains('hidden'), null, { timeout: LONG });
+    await page.click('#btn-continue', { force: true, timeout: LONG });
+    await waitFor(() => window.__NH.state === 'playing');
+    await page.evaluate(() => { sessionStorage.removeItem('crashlook.keep'); window.__NH.hour = 13; });
+    await install();
+    await page.evaluate(() => { window.__T.car = window.__NH.ownCar; });
+    // (a soft body shows its kept shape once the solver has it and the mesh is bound to the cage)
+    await waitFor((soft) => { const v = window.__NH.ownCar; return soft ? v._soft && v._soft.handle.ready && v._soft.bound === true && v._soft.shown !== -1 : true; }, soft);
+    await waitTime(1);
+    const b = await page.evaluate(() => { const T = window.__T; return T.look(T.car); });
+    const off = (o) => Object.entries(o.parts).filter(([, p]) => p.state === 'off').map(([n]) => n).sort().join(',');
+    console.log(`${tag}: before the save the drawn body had moved ${(a.body.max * 100).toFixed(0)} cm (front ${(a.front * 100).toFixed(0)}), ${a.cracked}+${a.broken} panes, ${a.lampsOut} lamps out, off: ${off(a) || 'nothing'}, damage ${a.damage.toFixed(2)}; after loading it ${(b.body.max * 100).toFixed(0)} cm (front ${(b.front * 100).toFixed(0)}), ${b.cracked}+${b.broken} panes, ${b.lampsOut} lamps out, off: ${off(b) || 'nothing'}, damage ${b.damage.toFixed(2)}${b.soft ? ', a soft body again' : ''}`);
+    if (!a.saveOk) problems.push(`${tag}: the save failed`);
+    if (!(b.front > a.front * 0.6)) problems.push(`${tag}: the fold did not come back (${(a.front * 100).toFixed(0)} cm before, ${(b.front * 100).toFixed(0)} after)`);
+    if (b.cracked + b.broken !== a.cracked + a.broken) problems.push(`${tag}: the glass did not come back as it was`);
+    if (b.lampsOut !== a.lampsOut) problems.push(`${tag}: the lamps did not come back as they were`);
+    if (off(a) !== off(b)) problems.push(`${tag}: panels that were off are back on (${off(a)} / ${off(b)})`);
+    if (Math.abs(b.damage - a.damage) > 0.08) problems.push(`${tag}: damage ${a.damage.toFixed(2)} became ${b.damage.toFixed(2)}`);
+    rows.push({ q, scen: 'save', softOn: soft, before: a, after: b });
+}
+
+// ---------------------------------------------------------------------- the engine: smoke, cutting out, fire
+async function engine(q, soft) {
+    const tag = `${q} ${soft ? 'soft' : 'rigid'} engine`;
+    await page.evaluate(([soft]) => { const T = window.__T; T.road(); T.fresh('saloon', soft, 40, 0, 0); window.__NH.driverHurt = false; }, [soft]);
+    const out = [];
+    for (let n = 0; n < 9; n++) {
+        await waitFor((soft) => { const v = window.__T.car; return v.speed < 0.6 && (soft ? v._soft && v._soft.handle.ready : !v._soft); }, soft);
+        const st = await page.evaluate(() => {
+            const g = window.__NH, T = window.__T, v = T.car, s = T.road(), c = v.crashFx || {};
+            const r = { damage: v.damage, smoke: c.smoke || 0, fire: !!v.fire, wreck: !!v.wreck, stalls: g.crashFx.counts.stalls, fires: g.crashFx.counts.fires, driving: g.vehicle === v };
+            if (!v.fire && !v.wreck && g.vehicle === v) { v.place(s.x + s.dx * 40, g.world.groundAt(s.x + s.dx * 40, s.z + s.dz * 40), s.z + s.dz * 40, s.yaw); }
+            return r;
+        });
+        out.push(st);
+        if (st.fire || st.wreck || !st.driving) break;
+        await waitFor(() => window.__T.car.speed < 0.3);
+        await waitTime(0.4);
+        await page.evaluate(() => { const T = window.__T; T.launch(T.car, 100 / 3.6, 0, 0, 0); T.watch(T.car, 1.2, 6); });
+        await waitFor(() => window.__T.rec && window.__T.rec.done);
+        await waitTime(2.2);
+    }
+    const last = out[out.length - 1];
+    console.log(`${tag}: wall at 100 km/h again and again: ` + out.map((o, i) => `${i}: damage ${o.damage.toFixed(2)} smoke ${o.smoke}${o.fire ? ' ON FIRE' : ''}${o.wreck ? ' wreck' : ''}`).join('; ') + `; the engine cut out ${last.stalls} times, ${last.fires} fire(s) started`);
+    if (!out.some((o) => o.smoke >= 1)) problems.push(`${tag}: no steam or smoke`);
+    if (!(last.stalls > 0)) problems.push(`${tag}: the engine never cut out`);
+    if (!(last.fire || last.wreck || last.fires > 0)) problems.push(`${tag}: the car never caught fire`);
+    await page.evaluate(() => { window.__NH.driverHurt = true; });
+    rows.push({ q, scen: 'engine', softOn: soft, steps: out });
 }
 
 // ---------------------------------------------------------------------- run
@@ -377,8 +463,10 @@ try {
                     const l = gl.getExtension('WEBGL_lose_context'); if (l) l.loseContext();
                 }
                 s.device = { v: 1, raw: name, ms: 5, tier: 4, base: 4, chosen: {}, stepped: null };
-                localStorage.removeItem('sbs.save.v1');
-                localStorage.setItem('sbs.settings.v1', JSON.stringify(s));
+                if (!sessionStorage.getItem('crashlook.keep')) {       // (the save check reloads the page and wants what it saved)
+                    localStorage.removeItem('sbs.save.v1');
+                    localStorage.setItem('sbs.settings.v1', JSON.stringify(s));
+                }
             } catch (e) { /* storage blocked */ }
         }, { quality: q, resScale: 0.6, shadows: false, drawDistance: 450, autoRes: false, weather: 'clear', wxv: 2, traffic: 0, people: 0, softBody: true, showFps: true, fpsCap: 0, manual: { quality: true, autoRes: true, resScale: true, shadows: true, drawDistance: true, traffic: true, people: true } });
         page.on('console', (m) => { if (m.type() === 'error') problems.push(`${q}: console error: ${m.text()}`); });
@@ -392,7 +480,21 @@ try {
         if (got.q !== q) problems.push(`asked for ${q}, the game chose ${got.q}`);
         await page.evaluate(() => { window.__NH.hour = 13; });
         await install();
-        if (COST) { for (const so of SOFTS) costs.push(await cost(q, so === 'on')); }
+        if (process.env.NH_FRAME_MS) await page.evaluate((ms) => { window.__T.slow = ms; }, Number(process.env.NH_FRAME_MS));
+        if (process.env.NH_EXTRA) {
+            const setting = await page.evaluate(() => {
+                const g = window.__NH;
+                g.ui.buildSettings();
+                const lab = [...document.querySelectorAll('label')].find((l) => l.textContent === 'Crash detail');
+                const sel = lab && lab.nextElementSibling && lab.nextElementSibling.querySelector ? (lab.nextElementSibling.tagName === 'SELECT' ? lab.nextElementSibling : lab.nextElementSibling.querySelector('select')) : null;
+                const note = sel && sel.nextElementSibling ? sel.nextElementSibling.textContent : '';
+                return { row: !!lab, options: sel ? [...sel.options].map((o) => o.textContent) : [], note, simple: g.soft ? g.soft.simple : null, cap: g.soft ? g.soft.host.cap : 0 };
+            });
+            console.log(`settings: "Crash detail" ${setting.row ? 'is there' : 'IS MISSING'} (${setting.options.join(' | ')}): "${setting.note}"; now ${setting.simple ? 'Simple' : 'Full'}, ${setting.cap} soft bodies at most`);
+            if (!setting.row || setting.options.length !== 3 || !setting.note) problems.push(`${q}: the "Crash detail" setting is not on the Settings screen`);
+            for (const so of SOFTS) { try { await engine(q, so === 'on'); } catch (e) { problems.push(`${q} ${so} engine: threw ${String(e.message || e).split('\n')[0]}`); } }
+            for (const so of SOFTS) { try { await saved(q, so === 'on'); } catch (e) { problems.push(`${q} ${so} save: threw ${String(e.message || e).split('\n')[0]}`); } }
+        } else if (COST) { for (const so of SOFTS) costs.push(await cost(q, so === 'on')); }
         else for (const so of SOFTS) for (const kind of KINDS) for (const scen of SCENARIOS) {
             try { await crash(q, kind, scen, so === 'on'); } catch (e) { problems.push(`${q} ${so} ${kind} ${scen}: threw ${String(e.message || e).split('\n')[0]}`); }
         }
@@ -406,7 +508,7 @@ try {
 }
 const out = path.join(shotDir, `results${process.env.NH_OUT ? '-' + process.env.NH_OUT : ''}.json`);
 fs.writeFileSync(out, JSON.stringify(COST ? costs : rows));
-if (!COST) {
+if (!COST && !process.env.NH_EXTRA) {
     // the table: one line per quality, soft or not, and scenario, over the body types
     console.log('\n| Preset | Soft bodies | Crash | Drawn body moved, cm (least to most over the types) | Panels loose / off | Glass cracked / out | Lamps out | Wheels bent / burst | Still drives | Looks untouched |');
     console.log('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');

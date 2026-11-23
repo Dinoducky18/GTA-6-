@@ -131,12 +131,12 @@ export class CrashFx {
     pieces(dt) {
         if (!this.live) return;
         const p = this.p, world = this.game.world, mesh = this.mesh;
-        let live = 0;
+        let live = 0, wrote = false;
         for (let i = 0; i < PIECES; i++) {
             const o = i * STRIDE;
             if (p[o + 11] <= 0) continue;
             p[o + 11] -= dt;
-            if (p[o + 11] <= 0) { mesh.setMatrixAt(i, ZERO); continue; }
+            if (p[o + 11] <= 0) { mesh.setMatrixAt(i, ZERO); wrote = true; continue; }
             live++;
             if (!p[o + 13]) {
                 p[o + 4] -= 9.81 * dt;
@@ -154,8 +154,9 @@ export class CrashFx {
             const k = p[o + 12] * Math.min(1, p[o + 11]);
             _m.compose(_v.set(p[o], p[o + 1], p[o + 2]), _q.set(p[o + 6], p[o + 7], p[o + 8], p[o + 9]), _s.set(k, k, k));
             mesh.setMatrixAt(i, _m);
+            wrote = true;
         }
-        mesh.instanceMatrix.needsUpdate = true;
+        if (wrote) mesh.instanceMatrix.needsUpdate = true;      // (pieces that lie still are not sent again)
         mesh.visible = live > 0;
         this.live = live;
     }
