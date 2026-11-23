@@ -180,6 +180,9 @@ export class Phone {
         const g = this.game, W = g.weapons, ui = g.ui;
         // where money changes: the HUD is told the sum every frame (ui.setMoney); a change that
         // is not a change of character goes into the bank's list
+        // (a prompt of the cab's takes the place of the game's own for that frame: one write, not two)
+        const hint = ui.hint.bind(ui);
+        ui.hint = (t) => hint(this.svc.hintText || t);
         const setMoney = ui.setMoney.bind(ui);
         ui.setMoney = (v, quiet) => {
             if (quiet || g.who !== this.lastWho || this.lastMoney === null) { this.lastMoney = v; this.lastWho = g.who; }
@@ -206,7 +209,12 @@ export class Phone {
         // (the phone put away and taken out again at once) arrives late: let go of it
         document.addEventListener('pointerlockchange', () => { if (this.isOpen && !this.cam && document.pointerLockElement) g.input.releaseLock(); });
         // keys: handled as they come (the game may be running at a few frames a second)
-        window.addEventListener('keydown', (e) => { if (this.isOpen && g.state === 'playing' && this.key(e.code)) e.preventDefault(); });
+        window.addEventListener('keydown', (e) => {
+            if (!this.isOpen || g.state !== 'playing') return;
+            // (a held Enter or Backspace is one choice, not one for every repeat of the key)
+            if (e.repeat && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Backspace')) { e.preventDefault(); return; }
+            if (this.key(e.code)) e.preventDefault();
+        });
         const sc = this.e.screen;
         sc.addEventListener('click', (e) => {
             const it = e.target.closest ? e.target.closest('.ph-item, button') : null, i = this.items.indexOf(it);
@@ -283,6 +291,7 @@ export class Phone {
         g.input.holdLock = true;
         g.input.releaseLock();
         if (g.weapons && g.weapons.wheel) g.weapons.wheel.hide(false);
+        if (g.roster && g.roster.wheel.open) g.roster.wheel.reset();      // (shut without switching: T is not "let go of Z")
         this.tickT = 0;
         this.padPrev = -1; this.padT = 0.5;      // (what is held on the gamepad now is not a press)
         this.shown = (this.shown || 0) + 1;
@@ -501,7 +510,7 @@ export class Phone {
     // ------------------------------------------------------------------ the saved game
     serialize() {
         const out = {
-            v: 1, id: this.msgId, ear: this.earphones, told: Object.keys(this.told), tips: this.feed.serialize(),
+            v: 1, id: this.msgId, ear: this.earphones, st: this.game.audio ? this.game.audio.station : -1, told: Object.keys(this.told), tips: this.feed.serialize(),
             msgs: this.messages.map((m) => ({ id: m.id, from: m.from, text: m.text, hour: +m.hour.toFixed(2), read: m.read, wp: m.wp ? { x: Math.round(m.wp.x), z: Math.round(m.wp.z), label: m.wp.label } : null, kind: m.kind })),
             calls: this.calls.map((c) => ({ name: c.name, hour: +c.hour.toFixed(2) })),
             ledger: this.ledger.map((l) => ({ d: l.d, why: l.why, who: l.who, hour: +l.hour.toFixed(2) })),
@@ -532,7 +541,7 @@ export class Phone {
         }
         this.feed.load(d && typeof d === 'object' ? d.tips : null);
         const A = this.game.audio;
-        if (A) A.radioAnywhere = this.earphones;
+        if (A) { A.radioAnywhere = this.earphones; if (this.earphones && d && Number.isInteger(d.st) && d.st >= 0 && d.st < 5) { A.station = d.st; A.radioText = ''; } }
         this.badgeN = -1;
         this.badge();
     }

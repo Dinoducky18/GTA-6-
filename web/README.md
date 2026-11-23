@@ -2348,6 +2348,7 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | `web/test/audio_drive.mjs` | the sound's node budget over a busy drive in the real game (`[seconds=300] [quality=high]`; see Sound) |
 | `web/test/audio_glitch.mjs` | why the sound glitched: the real game with the radio on and the main thread slowed on purpose (normal, 45 ms more a frame, stalls of 0.25-0.9 s), the sound's own work counted; and offline, how much of the level moves in steps at 17 frames a second (`[secs=30]`, `NH_STRICT=1` fails on late notes or radio restarts; writes `audio/glitch.json`) |
 | `web/test/music.mjs` | the score and the spoken lines in the real game, speech stubbed: the menu theme, the settings rows, the score rising and falling with the wanted level, no nodes or connections per frame, a stall that skips the radio ahead, lines that never overlap, the Voices volume, a voice per character, the speaker acting, the murmur without voices, a mission scene spoken, and no pile-up over a busy few minutes (`[leakSeconds=180]`; writes `audio/music.json`) |
+| `web/test/phone.mjs` | the phone, worked with real key presses, clicks, the wheel and a stand-in gamepad: every screen (with a picture of each), waypoints from Map and Jobs, messages (badge, toast, buzz, the first mission's text, a tip), a call, the mechanic, the ambulance, the cab from the kerb to the receipt, the camera and a real download, the radio on foot, how it goes away and where it is refused, the saved state and old saves, and what it costs (see "The phone") |
 | `web/test/studio.mjs` | pictures from the studio: every vehicle in line-ups, close-ups, lamps at night, a damaged car, people and their poses, bikes; with the people pack also `roster` (all hundred people), `faces` (eight close-ups and the expressions), `hair` (styles swinging as the head turns and in wind), `skin` (dry and sweating), `gait` (walk, run and turn from the side), `ground` (feet on steps and a kerb) |
 | `web/test/anim.mjs` | frame sequences in the game: getting out, getting in, stealing a car, on foot, traffic by day and night |
 | `web/test/glass.mjs` | glass that cracks and breaks: a car's side window (a star, then cubes on the seat and the road, a hole a bullet flies through), the windscreen (crazed, then sagging), a repair, a shop front (two bullets, a blow), a bus shelter; `shots` takes a picture |
@@ -2721,14 +2722,19 @@ tones, and the gamepad's rumble where the browser has it). Forty messages are ke
 
 **Harbor Cabs.** On foot, not wanted, not in a mission: a taxi (a real car driven
 along the roads by the missions' driver, `missions/actors.js` `MissionCars`) starts 70
-to 190 m away and pulls up at the nearest kerb; after 70 seconds it is put there if it
-could not get through. Beside it **E** gets in (F would be stealing it, as with any
+to 190 m away and pulls up at the nearest kerb (a few metres along from any car that
+already stands there, the player's own for one); after 70 seconds it is put there if it
+could not get through. On top of the route follower a cab minds what is in front of it
+(`services.js` `mind`): it holds back behind traffic and steers round a car that stands
+in its lane. Beside it **E** gets in (F would be stealing it, as with any
 car): the player is in the cab and the phone asks "Where to?": **Pick a place on the big
 map** (the pause menu's map: the next click is the destination, snapped to the nearest
 road within 600 m), the waypoint, home, or the nearest place of each kind. The next
 screen shows the distance by road (`nav.routeTo`) and two prices: **Ride there** ($10
 and $3 for every 100 m, paid on arrival) or **Skip the ride** (half as much again: a
-fade, and the cab is there). During a ride the camera follows the cab, **Space** skips
+fade, and the cab is there). If the way leads back the way the cab came, it is turned
+round in its road at once (a cut) instead of turning in the street. During a ride the
+camera follows the cab, **Space** skips
 the rest for the same surcharge and **F** gets out early for the part driven (at least
 $10). A cab that is stuck for 25 seconds takes the short cut at no extra charge. The
 player gets out on the kerb side, pays, and gets a receipt; the cab drives off and is
@@ -2739,7 +2745,9 @@ again; a cab nobody boards leaves after 75 seconds.
 nearest kerb, seven metres along from the player. Refused when it is within 30 m,
 while sitting in it, when wanted, in a mission, or without the money.
 **Meridian Ambulance** ($150): five seconds later health is 100. Refused when not
-hurt, when wanted, or without the money. Each refusal is said on screen.
+hurt, when wanted, or without the money. Each refusal is said on screen. A service
+called by a character who is switched away from before it arrives does not come and
+is not charged. A waiting cab does not take a wanted player either.
 
 **The camera.** "Take a photo" or "Take a selfie" turns the phone's screen into a
 viewfinder: the HUD and the phone hide, four corner marks and a line of help show, the
@@ -2815,7 +2823,17 @@ Measured by `web/test/phone.mjs cost` in the lite build with software rendering
 (script time of the phone's own code, a frame; the picture's numbers from
 `renderer.info`):
 
-COST_TABLE
+| State | Script time a frame | Draw calls | Shader programs | HTML written |
+| --- | --- | --- | --- | --- |
+| Put away | 0.2 to 0.4 microseconds (`frame`, `update` and the hands' hook together, the mean of 20,000 calls) | none | none | nothing, except the HUD's "new messages" mark when the number changes |
+| Out, on the home screen | 0.5 to 0.8 microseconds | one for the handset where the figure is drawn; on foot with a gun in hand it takes the gun's place, so the total does not change (98 and 98 measured) | none: the handset uses the guns' material. 109 programs on the title screen, at the start of play and after the whole test | the screen once when it opens; the clock when the minute changes |
+| Out, on Map | 2.6 to 3.1 microseconds (the nearest of each kind is worked out again once a second) | the same | none | the distances that changed, once a second |
+| Out, on Messages | 0.2 to 0.5 microseconds | the same | none | the list again when a message arrives |
+| Weather's screen | 2.7 to 5.2 ms when it opens and every thirty seconds while it shows (one run of the simulation ahead for three counties, 21 small pictures); the HUD's own line is 0.06 to 0.12 ms every four seconds | | | the whole screen each time |
+| A photograph | the frame is drawn once more and two JPEGs are made: about one frame's time, once (not measured on a real graphics card) | | | |
+
+A laptop is several times slower than the build machine these numbers are from: put
+away the phone still costs well under a hundredth of a millisecond a frame there.
 
 Nothing is allocated per frame in either state (`frame()` and `update()` work on
 numbers; the lists the apps show are built when a screen opens, and Map rebuilds its
@@ -2828,7 +2846,7 @@ the Bank's balance); nothing is written while the phone is away except the HUD's
 
 `NH_HTML=web/dist/SBS-SandboxSimulator-lite.html node web/test/phone.mjs [part ...]`
 (parts: screens, messages, contacts, services, cab, camera, radio, close, pad, save,
-cost; all of them when none is named; about TEST_MINUTES minutes). It works the phone with
+cost; all of them when none is named; about five minutes: the game runs without drawing between the pictures). It works the phone with
 real key presses, real mouse moves, clicks and wheel steps and a stand-in gamepad, and
 writes a picture of every screen to `web/test/shots/wip_phone_*.png`. It checks: T in
 the car and on foot, the grid and every app with the arrows, WASD, Enter and
@@ -2844,9 +2862,12 @@ and saves without a phone or with rubbish in it; and the cost.
 
 ### Not done, simplified, not verified
 
-- The cab is driven by the missions' simple route follower: it keeps to the roads and
-  brakes for walls, not for traffic lights, and it may bump other cars. It does not
-  cross water: a destination on another island is reached by the skip.
+- The cab is driven by the missions' simple route follower with a little care added
+  (it holds back behind traffic and steers round a standing car). It does not read
+  traffic lights itself (it stops at one only behind traffic that has stopped), it cuts
+  corners, and it can still get wedged: after 25 seconds it takes the short cut. It
+  does not cross water: a destination that no road reaches is refused, one across
+  water is reached by the skip.
 - In the cab nobody is drawn inside (the player's figure is hidden for the ride).
 - A character who is rung says one line; there is no conversation and no meeting up.
 - What a sum in the bank's list was for is worked out from what the game is doing when

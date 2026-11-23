@@ -52,7 +52,7 @@ export class Feed {
     }
     started() { this.jobT = 8; }
     serialize() { return { t: Math.round(this.tipT), n: this.tipN }; }
-    load(d) { this.tipT = d && Number.isFinite(d.t) ? Math.max(20, d.t) : TIP_FIRST; this.tipN = d && Number.isFinite(d.n) ? d.n | 0 : 0; }
+    load(d) { this.tipT = d && Number.isFinite(d.t) ? Math.max(20, d.t) : TIP_FIRST; this.tipN = d && Number.isFinite(d.n) ? Math.abs(d.n | 0) % 1000 : 0; }
 
     update(dt) {
         this.jobT -= dt;
@@ -100,13 +100,13 @@ export class Feed {
         const p = g.playerPos(), acts = (g.progress && g.progress.acts) || {};
         let best = null, bd = 900 * 900;
         for (const s of map.sites) {
-            if (acts[s.id] || s.kind === 'chase' || s.kind === 'lift' || s.kind === 'robber') continue;      // (encounters start by themselves)
+            if (acts[s.id] || s.kind === 'chase' || s.kind === 'lift' || s.kind === 'robbery') continue;      // (encounters start by themselves)
             const d = (s.x - p.x) ** 2 + (s.z - p.z) ** 2;
             if (d > 120 * 120 && d < bd && s.id !== this.lastTip) { bd = d; best = s; }
         }
         if (!best) return false;
         this.lastTip = best.id;
-        const text = TIPS[this.tipN++ % TIPS.length](best, dist(Math.sqrt(bd)));
+        const text = TIPS[Math.abs(this.tipN++) % TIPS.length](best, dist(Math.sqrt(bd)));
         ph.notify({ from: 'Meridian Life', text, kind: 'tip', wp: { x: best.x, z: best.z, label: best.name } });
         return true;
     }

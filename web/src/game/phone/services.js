@@ -44,6 +44,8 @@ export class Services {
         if (this.cars) this.cars.clear();
         if (this.inCab) g.player.setVisible(g.mode === 'foot');
         this.release();
+        if (this.unpick) this.unpick();
+        this.hintText = null;
         this.cab = null; this.inCab = false; this.jobs.length = 0; this.picking = false; this.picked = null; this.settle = 0;
     }
     release() {
@@ -145,7 +147,7 @@ export class Services {
         this.inCab = true;
         g.player.setVisible(false);
         if (g.weapons && g.weapons.wheel) g.weapons.wheel.hide(false);
-        g.ui.hint('');
+        this.hintText = null;
         this.lock = 'Not during a cab ride';
         if (!g.noSwitch) g.noSwitch = this.lock; else this.lock = null;
         this.ask();
@@ -243,7 +245,6 @@ export class Services {
         cab.part = true;
         this.park(cab.car);
         cab.stage = 'stop'; cab.t = 0;
-        g.ui.hint('');
     }
     // Out of the cab, onto the kerb side.
     getOut(pay) {
@@ -287,7 +288,10 @@ export class Services {
     frame(dt, input) {
         const g = this.game, cab = this.cab;
         if (!cab) return;
-        if (cab.stage === 'wait' && g.mode === 'foot' && this.near(6) && !(g.weapons && g.weapons.down) && input.consume('start')) { this.board(); return; }
+        if (cab.stage === 'wait' && g.mode === 'foot' && this.near(6) && !(g.weapons && g.weapons.down) && input.consume('start')) {
+            if (g.police && g.police.wanted > 0) g.ui.message('The driver will not take you with the police about', 3); else this.board();
+            return;
+        }
         if (!this.inCab) return;
         const e = input.edges, pause = e.has('pause'), map = e.has('map'), fps = e.has('fps');
         if (cab.stage === 'ride') { if (e.has('enter')) this.stopHere(); else if (e.has('space')) this.skip(false); }
@@ -309,7 +313,7 @@ export class Services {
         if (Math.hypot(car.group.position.x - P.x, car.group.position.z - P.z) < 30) return 'Your car is right here';
         if (g.money < MECH_FEE) return `That costs ${money(MECH_FEE)}: not enough money`;
         if (!g.activities || !g.activities.kerbSpot(P.x, P.z, 0, 250)) return 'There is no road near enough';
-        this.jobs.push({ t: 7, mech: true, fn: () => this.bringCar() });
+        this.jobs.push({ t: 7, mech: true, who: g.who, fn: () => this.bringCar() });
         return null;
     }
     bringCar() {
@@ -333,7 +337,7 @@ export class Services {
         if (g.police && g.police.wanted > 0) return 'Not with the police after you';
         if (this.jobs.some((j) => j.amb)) return 'The ambulance is already on its way';
         if (g.money < AMB_FEE) return `That costs ${money(AMB_FEE)}: not enough money`;
-        this.jobs.push({ t: 5, amb: true, fn: () => {
+        this.jobs.push({ t: 5, amb: true, who: g.who, fn: () => {
             if (W.down || (g.police && g.police.wanted > 0)) { g.ui.toast(`${AMB}: the crew turned back. No charge`, { kind: 'bad', key: 'svc' }); return; }
             W.health = 100; W.vitKey = '';
             this.phone.pay(Math.min(AMB_FEE, Math.max(0, Math.round(g.money))), AMB);
@@ -346,7 +350,7 @@ export class Services {
     // ------------------------------------------------------------------ while something is under way
     update(dt) {
         const g = this.game;
-        for (let i = this.jobs.length - 1; i >= 0; i--) { const j = this.jobs[i]; j.t -= dt; if (j.t <= 0) { this.jobs.splice(i, 1); try { j.fn(); } catch (e) { console.warn(e); } } }
+        for (let i = this.jobs.length - 1; i >= 0; i--) { const j = this.jobs[i]; j.t -= dt; if (j.t <= 0) { this.jobs.splice(i, 1); if (j.who !== undefined && j.who !== g.who) continue; try { j.fn(); } catch (e) { console.warn(e); } } }      // (called by someone who is no longer played: it does not come)
         // back from the big map: the fare to the place clicked, or the list again
         if (this.picking && g.state === 'playing') {
             this.picking = false;
@@ -360,6 +364,7 @@ export class Services {
             if (g.mode === 'foot' && !this.inCab) { const p = g.player.pos, gy = g.world.groundAt(p.x, p.z, 500); if (p.y < gy - 0.2) { p.y = gy; g.player.vel.y = 0; } }
         }
         const cab = this.cab;
+        this.hintText = null;
         if (!cab) return;
         this.cars.update(dt);
         cab.t += dt;
@@ -393,7 +398,7 @@ export class Services {
                 break;
             }
             case 'wait':
-                if (g.mode === 'foot' && this.near(6)) g.ui.hint('E: ride in the cab');
+                if (g.mode === 'foot' && this.near(6)) this.hintText = 'E: ride in the cab';
                 if (cab.t > 75 || Math.hypot(P.x - c.x, P.z - c.z) > 110) { g.ui.toast(`${CAB}: the cab did not wait`, { kind: 'info', key: 'cab' }); cab.stage = 'leave'; cab.t = 0; cab.gone = false; }
                 break;
             case 'choose':
@@ -439,7 +444,7 @@ export class Services {
                 if (car.ai.arrived || d < 16) { this.park(car); cab.stage = 'stop'; cab.t = 0; break; }
                 cab.stuck = car.speed < 1 ? cab.stuck + dt : Math.max(0, cab.stuck - dt * 2);
                 if (cab.stuck > 25 || car.wreck || car.fire) { g.ui.toast(`${CAB}: the driver knows a short cut`, { kind: 'info', key: 'cab' }); this.skip(true); break; }
-                g.ui.hint(`Space: skip the rest (${money(Math.round(cab.fare * (SKIP_K - 1)))} more)   F: get out here`);
+                this.hintText = `Space: skip the rest (${money(Math.round(cab.fare * (SKIP_K - 1)))} more)   F: get out here`;
                 break;
             }
             case 'stop':
