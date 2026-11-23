@@ -45,6 +45,7 @@ import { installAnimals } from '../world/animals/animals.js';      // ANIMALS HO
 import { installHunting } from './hunting.js';
 import { installMissions } from './missions/missions.js';
 import { installVoiceLines } from './voicelines.js';
+import { installJobs } from './jobs.js';
 import { CATS } from '../ui/maps.js';
 
 const FIXED = 1 / 120;
@@ -272,6 +273,7 @@ export class Game {
         installHunting(this);     // hunting cabins in the forests (hunting.js)
         installMissions(this);    // missions, heists and the story (missions/missions.js)
         installVoiceLines(this);  // what people and the police say (voicelines.js, audio/speech.js)
+        installJobs(this);        // the service jobs and the street encounters (jobs.js, encounters.js)
         this.applyLevel();
     }
 

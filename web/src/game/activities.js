@@ -289,6 +289,7 @@ export class Activities {
     startTaxi() {
         const g = this.game;
         if (!g.vehicle || g.vehicle.type !== 'car') { g.ui.message('Taxi shifts need a car', 2); return; }
+        if (g.jobs) { g.jobs.begin('taxi', g.vehicle, null); return; }      // (jobs.js: the fare walks up, tips, levels)
         this.current = { kind: 'taxi', stage: 'pickup', fares: 0, earned: 0, time: 0, limit: 0 };
         this.setMarkersVisible(false);
         this.newFare();
