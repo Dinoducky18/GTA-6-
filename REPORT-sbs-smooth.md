@@ -4,7 +4,7 @@
 
 | Item | Result |
 | --- | --- |
-| 1.1 Branch | `sbs-smooth`, from `main` at dac792d. Last commit: see `git log -1 sbs-smooth` (the commit that adds this file) |
+| 1.1 Branch | `sbs-smooth`, from `main` at dac792d. Last code commit 1d8e3d5; the commit after it only corrects this line |
 | 1.2 What was asked | Frame-time consistency: no long frames; a frame-rate setting that paces evenly; a tuner that holds the target by its 1 % low; no stutter in the first minute; tests that fail when a known cause comes back |
 | 1.3 What changed for the player | Long frames from the six largest causes found are gone or far smaller (2.0, 3.0). The Frame rate setting has Automatic (the default), 60, 45, 30 and Unlimited, paced on whole refreshes of the measured screen (4.0). The tuner steps down by the 1 % low and steps back up when there is room (4.0) |
 | 1.4 Honest limit | The build machine has no graphics card. Everything here is the game's own script time, garbage, collections, shader compiles and uploads. What the owner's Intel HD 620 does with the draw calls could not be measured (7.0) |
