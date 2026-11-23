@@ -108,7 +108,7 @@ thing on offer (G), and both sticks pressed together put the hands up.
 | Harbor Arms | Three gun shops to walk round (purple on the maps, a sign over the door): racks of long guns on the walls, glass cases of pistols, revolvers and submachine guns, shelves of ammunition, a locker of body armour, the counter with the shop keeper and the till, the gunsmith's benches in the back room, the yellow door to the range. E at any of them opens the page that belongs to it: every gun by class with outline, numbers and bars, ammunition by calibre, body armour, first aid; a gunsmith page where each gun takes what its slots allow: optics (iron sights, Aimpoint red dot, EOTech holographic, Trijicon ACOG 4x, Leupold 10x: zoom and reticle change), Magpul stocks, vertical and angled hand grips, extended and drum magazines, Crimson Trace laser (a visible beam and dot, tighter hip fire), SureFire light (lights the street at night) and suppressor (quiet: heard a quarter as far), compensator, choke. Parts change the mesh on show and the numbers; bars show the build against the factory gun and, when a part is pointed at, what it would do |
 | Body shops | Five, placed by rule in the commercial streets (pink spray can on the maps, a sign at the kerb). Drive in with any car, yours or one you took, and press E: paint from a palette or hue / saturation / brightness sliders, seven finishes (gloss, metallic, pearl with a shimmer colour of your choice, matte, satin, chrome, carbon look), two-tone (roof, bonnet or lower body), racing stripes and pinstripes, fourteen original wraps, body kits grown on each model (splitters, skirts, diffusers, lip, duck-tail, wing and big wing spoilers, vented, scooped and carbon bonnets, arch flares, roof scoop or rack, exhaust tips, bull bar), grille, mirrors, head and tail lamp tints, neon underglow, ride height, wheel size, interior trim, five horns and a custom number plate; everything shows on the car while you choose, Buy pays for the lot, a new colour on a wanted car loses two stars. Walk in for the gun bench: the gunsmith's finishes (see Body shops) |
 | Shooting range | Behind the shop: an indoor hall, sixty seconds, seven steel targets from 10 to 50 m that stand up for a few seconds each; a hit scores by ring and distance, a dollar a point (up to $400), best score kept; ammunition is free there and nobody hears it |
-| Things to do | Six street races on the old island (one in each district with roads to race on, and the Island Grand Prix) and fourteen more over the three counties (street races, circuits, rallies on dirt, an off-road run, a cross-county run, a boat race, a jet-ski slalom, a drag race) through checkpoint gates with gold, silver and bronze times and best times; the car starts in the lane facing the first gate; taxi shifts with fares and tips and a route on the minimap (one fare in four goes 1.5 to 4 km); delivery jobs from six depots across the counties; a golf driving range and beach volleyball on foot; twenty stunt ramps (unique jump bonus); forty postcards on the old island, five per district, and three in every newer district; money for all of it (see "The whole map filled"). And over the whole map, several in every square kilometre of the city, two in the suburbs, one or more in the country: more street races, circuits and time trials (a race series per county), drag strips, off-road and dirt-bike trails, boat races, air races and flight schools, forty more stunt ramps, tow, paramedic and fire callouts, bounties, rampages, encounters as you pass (a lift, a robbery, a car chase), car meets, shooting ranges, gyms, basketball, pitch and putt, tennis, bowling, arcades, bars with darts, night clubs, cinemas, fishing spots, hunting stands, a hidden package in every square kilometre and more postcards (see "Things to do everywhere") |
+| Things to do | Six street races on the old island (one in each district with roads to race on, and the Island Grand Prix) and fourteen more over the three counties (street races, circuits, rallies on dirt, an off-road run, a cross-county run, a boat race, a jet-ski slalom, a drag race) through checkpoint gates with gold, silver and bronze times and best times; the car starts in the lane facing the first gate; taxi shifts with fares and tips and a route on the minimap (one fare in four goes 1.5 to 4 km); delivery jobs from six depots across the counties; a golf driving range and beach volleyball on foot; twenty stunt ramps (unique jump bonus); forty postcards on the old island, five per district, and three in every newer district; money for all of it (see "The whole map filled"). And over the whole map, several in every square kilometre of the city, two in the suburbs, one or more in the country: more street races, circuits and time trials (a race series per county), drag strips, off-road and dirt-bike trails, boat races, air races and flight schools, forty more stunt ramps, service jobs started in the service vehicle parked at its base (tow truck, ambulance, fire engine, taxi, refuse truck, bus, patrol car: see "Jobs and street encounters"), bounties whose targets run, drive off or fight back, rampages against a marked gang, eight kinds of encounter as you pass (a car chase, a robbery, someone who needs a lift, a breakdown, a drunk driver, a street fight, a lost dog, a loose farm animal), car meets, shooting ranges, gyms, basketball, pitch and putt, tennis, bowling, arcades, bars with darts, night clubs, cinemas, fishing spots, hunting stands, a hidden package in every square kilometre and more postcards (see "Things to do everywhere") |
 | Tuning garage | Three garages: paint (12 colours) and finish (gloss, metallic, pearl, matte, chrome), rims lettered BBS, Volk Racing, HRE, Vossen, Enkei and their colour, window tint, engine stages, Garrett / BorgWarner / Precision turbos and ProCharger / Whipple superchargers, Brembo / StopTech brakes, Toyo / Pirelli tyres, Bilstein / KW / Ohlins suspension, armour (more weight, less damage), repairs, a showroom to swap cars; the car's power, torque, weight, 0-100 and top speed change and are shown |
 | Motorbikes | Fourteen, five at each dealer: Ducati Panigale V4, Kawasaki Ninja H2, BMW S 1000 RR, Yamaha YZF-R1, Suzuki Hayabusa, Yamaha MT-07, Triumph Bonneville T120, Harley-Davidson Fat Boy, Indian Chief, Vespa Primavera, Honda Africa Twin, BMW R 1250 GS, KTM 450 EXC-F, Honda CRF450R; built from frame, tank, fairing, forks, swingarm, engine, exhaust and bars in six styles; lean into turns, wheelies, come off in a hard crash |
 | Boats | Sea-Doo RXP-X and Boston Whaler 280 Outrage at the Boardwalk pier and the Harborside quay: they ride the shader's waves, plane, run aground |
@@ -448,11 +448,11 @@ time and the best; money at the end; best times and scores saved per place):
 | Boat race | the coast, Harlow Lake, the Cedar River | a loop of gates on the water (a boat or a jet ski) |
 | Air race, flight school | the airport, the Airfield, the airstrip | rings in the sky (an aircraft); the school has four lessons (take off and climb, a low pass, once round the field, land and stop), each passed with a medal; all four: a pilot's licence and $5,000 |
 | Stunt jumps | straight roads | forty more ramps (sixty in all), the unique-jump bonus as before; on the map, dimmer once done |
-| Taxi, deliveries | as there were | the taxi shifts and delivery jobs of activities.js and activities_county.js |
-| Tow yard, paramedic, fire callouts | everywhere | a call 250 to 900 m away against the clock; stop by it; the tow goes back to the yard, the patient to the nearest hospital, the fire is held for six seconds; one call after another until E |
-| Bounty | everywhere | a wanted man is seen 160 to 420 m away; he runs when you come within 30 m; bring him down within 150 s |
-| Rampage | city and suburbs, on foot | sixty seconds with a submachine gun: take down eight (six in the suburbs) |
-| Encounters | everywhere | start by themselves as you pass (driving, or walking for a robbery; not with stars, in a mission or another activity): someone waving for a lift (pick up, drop off 0.6 to 1.6 km away), a robber running from a shop (bring him down within 60 s), a getaway car among the traffic (stay within 12 m of it for five seconds); four minutes before the same one comes back |
+| Deliveries | as there were | the delivery jobs of activities_county.js |
+| Taxi, tow yard, paramedic, fire callouts, refuse depot, bus depot | everywhere (the depots in the city and the suburbs) | the service jobs of jobs.js, started in the service vehicle parked at the place: see "Jobs and street encounters" below |
+| Bounty | everywhere | a wanted man is seen 160 to 380 m away; by the place he runs, drives off in his car, or fights back with two friends (below) |
+| Rampage | city and suburbs, on foot | a marked gang comes at the player and only the gang counts: with a submachine gun, with a bat only, from a car, or with petrol bombs (below) |
+| Encounters | everywhere | start by themselves as you pass (driving or walking, by the kind; not with stars, in a mission or another activity, and not within 75 s of the last one): eight kinds (below); four minutes before the same place comes back |
 | Car meet | malls, petrol stations, truck stops, avenues | the judges rate the car you drive in (power to weight, tuning, finish, damage), $8 a point |
 | Shooting range | country and industry | the gun shops' range hall (sixty seconds), from anywhere |
 | Gym, basketball, pitch and putt, tennis, bowling, arcade, darts (bars), dancing (clubs), fishing | by their places | a bar runs up and down; E stops it on the green part. Gym: twelve reps, health back, fitness kept; free throws; six shots at the pin; a tennis rally; five frames of bowling; an arcade game that gets quicker; nine darts and a drink (+20 health); twelve beats on the dance floor for tips (an hour passes); fishing: cast, then reel five times (the fish and its weight; best weight kept) |
@@ -464,7 +464,8 @@ time and the best; money at the end; best times and scores saved per place):
 **On the map.** New kinds of place for the legend (each a switch, with its name and
 count in the tooltip): Off-road trails, Boat races, Flying, Stunt jumps, Jobs, Bounties
 and rampages, Encounters, Car meets, Sports and games, Bars, clubs, cinemas, Fishing,
-Hidden packages (races, taxi ranks and hunting go in the kinds there were), and their icons.
+Hidden packages (races, taxi ranks and hunting go in the kinds there were), and their icons;
+and Service vehicles (jobs.js: the vehicle of each job where it stands, free to take).
 With hundreds of places, the big map zoomed right out draws them as smaller dots, and
 their icons as it is zoomed in.
 
@@ -519,17 +520,163 @@ square kilometre at least a fifth land):
 | Cedar Fork | 45 | 0.65 | 31 | 3.64 | 0 | 1 |
 
 (After: one of the places in each square is its hidden package. All the places on the
-map when a game has just started: 147 before, 631 after.)
+map when a game has just started: 147 before, 631 after; 858 with the second round of jobs and
+encounters and the 107 service vehicles of the next section.)
 
-**Limits.** The tow truck does not pull a car behind it (the breakdown is a ring to reach
-and the yard a ring to come back to); the fire callouts show no flames (the fire of
-crime/fire.js spreads to buildings and was not used for this); bars, clubs, gyms, bowling
+**Limits.** Bars, clubs, gyms, bowling
 alleys, arcades and cinemas are a marker on the pavement and a game with a meter, not a
-room of their own (the interiors are not told which building is which); the getaway car of
-a chase is one of the traffic's cars told to drive faster, not a car that flees; a
-rampage counts anyone brought down. The games and races were played through by script
+room of their own (the interiors are not told which building is which). (The towing, the
+fire callouts, the car chase and the rampage, which were simplified here, are now played
+with the game's own systems: next section, with its own list of limits.) The games and races were played through by script
 (the player or the car moved to each objective), not by hand; frame rates on a real
 graphics card were not measured.
+
+### Jobs and street encounters (`game/jobs.js`, `game/encounters.js`, `game/jobkit.js`)
+
+The service jobs, the encounters, the bounties and the rampages are played with the
+game's own vehicles, people, police, fire and animals. `jobkit.js` holds the working
+parts they share (the tow hitch, the water jet, a driver for a real car, patrol cars
+after another car, hostile people, the arrow over a target), `jobs.js` the bases, the
+shifts and the seven jobs, `encounters.js` the eight encounters, the bounties and the
+rampages, `jobtests.js` their scripted play for `activitymap.mjs --play 1`.
+
+**How a job starts.** Each job has a vehicle, and the vehicle stands at the job's base:
+beside the marker of every tow yard, paramedic station, fire station, taxi rank, refuse
+depot and bus depot that `actsites.js` places, at the three counties' hospitals (an
+ambulance), at the taxi ranks of the world's own spots, and at the police stations (a
+patrol car). 107 bases in all; the vehicle is made when the player comes within 190 m
+(out of sight where that can be) and dropped again 300 m away, as `fleet.js` does with
+its boats and aircraft, and it is free to take (F). In the driver's seat the screen
+shows the key: **E: start a tow shift** (or a paramedic shift, fire calls, a taxi shift,
+a rubbish round, a bus route, look for offenders). The same vehicle taken from the
+traffic works as well. The jobs' markers still start them: in the service vehicle, E at
+the marker starts the shift; in anything else E says which vehicle to take (a taxi
+shift at a rank takes any car, as it always did). During a shift E ends it, except
+where E has something to do (hook, set down); leaving the vehicle for 40 seconds ends
+it too.
+
+| Job | Vehicle | How it plays, step by step |
+| --- | --- | --- |
+| Tow | Hino 258 Wrecker (a boom and a wheel lift; new in the catalogue) | A breakdown 240 to 550 m away (a real car, bonnet up, steaming, its driver waving). Back the truck up to either end of it (S); when the tail is within three metres and the truck is slow the screen offers **E: hook it up**. The car is lifted by that pair of wheels and follows the truck as a trailer does. Drive it to the yard; stop in the ring; **E: set it down**. Pay: the distance and the time left, less $600 for every unit of damage the towed car took on the way (what it hits dents it) |
+| Paramedic | Ford E-450 Ambulance (the Sprinter ambulance too) | Someone has collapsed 220 to 500 m away and lies on the pavement. Stop within 12 m: the patient is lifted on a stretcher, carried to the back doors and slid in (3.4 s; the camera steps back to watch; the ambulance is held still). Then the nearest hospital (or paramedic station, if much nearer) with the siren on, against a health bar: it falls slowly by itself (faster at higher levels and when the clock has run out), by 85 points for a unit of crash damage, and while the ambulance is thrown about (over 11 m/s2). At zero the patient is lost and the shift ends. Pay grows with the health left |
+| Fire | Pierce Pumper (a water cannon on the roof) | A car at the kerb, the front of a building or a field burns (in turn, where there is one near a call): the flames, glow, smoke and crackle are `crime/fire.js`'s own pooled ones, lit by the job and not as a crime. Hold the **left mouse button** (or H) in the engine: water is thrown from the cannon along the camera's line (turn and tilt the camera to aim) and what burns within three metres of where it lands goes out in about a second and a half. Left alone the fire spreads every four to nine seconds (quicker at higher levels), a burning car explodes after 75 seconds, and fifteen burning spots end the shift. The cannon works at any time, on any fire |
+| Taxi | Toyota Camry Taxi (a quarter more fare), or any car | The fare waits at the kerb and waves; stop beside them: they walk to the passenger door, open it, get in and shut it (`carseq.js`), then name the place, aloud and in the subtitle. A bar shows how smooth the ride is (crashes and hard braking or cornering spoil it). At the drop-off they get out and pay: the fare by distance, and a tip for a smooth and quick ride |
+| Rubbish round | Mack Refuse Truck | Four to nine lots of sacks stand on the pavement (drawn as instances): stop beside each (within 8.5 m) while they are thrown in, one sack about every half second; then back to the depot to tip the load |
+| Bus route | Meridian Transit City Bus (the other buses too) | Three to eight stops 180 to 340 m apart, each with one to three people waiting (made as the bus comes near). Pull up: the door opens, they walk to it and are aboard, some get off and walk away. Pay per fare and for every stop reached by its time on the timetable |
+| Patrol | Ford Police Interceptor (any police car) | Not while wanted. A call comes after a few seconds: a real car flees 110 to 240 m away with an arrow over it. Stop it: ram it until it gives out, box it in (it stands still beside you for three seconds), or shoot two of its tyres; the driver gets out with his hands up. From level three other patrol cars join in, driven by the police AI with the offender as their quarry. If it gets 520 m away or the clock runs out the shift is over |
+
+**Levels and rewards.** Every call done is a level: the pay rises by 12 per cent a level
+and the clocks tighten by 3.5 per cent a level (down to three fifths). Kept per job: the
+highest level finished in one shift (shown with the key: "best: level 4"), the levels
+finished in all, how many in each county, the most earned in a shift. Finishing level
+ten in one shift pays $2,000 once and gives, for good:
+
+| Job | For ten levels in one shift |
+| --- | --- |
+| Tow | damage to a towed car costs half as much |
+| Paramedic | getting into an ambulance restores health and gives 25 armour |
+| Fire | the water cannon puts fires out twice as fast |
+| Taxi | tips are doubled |
+| Rubbish round, bus route | a fifth more pay |
+| Patrol | half as much again for every offender |
+
+A tow truck outside a shift can hook any car that stands with nobody in it (**E: hook
+the ...**, E again sets it down).
+
+**Encounters.** The encounter places of `actsites.js` (135 of them: 39 chases and drunk
+drivers, 18 lifts, 31 breakdowns, 17 fights, 15 lost dogs, 11 loose animals in Cedar Fork
+only, 2 robberies by the shops) are plain data until the player passes within 45 m,
+moving, for three seconds: driving for a chase, a drunk driver, a lift and a breakdown,
+walking for the others. Never in a mission, during another activity or with stars, and
+not within 75 seconds of the last one; a place is quiet for four minutes afterwards.
+
+| Encounter | How it plays |
+| --- | --- |
+| Car chase | A real car is put on the road ahead and flees: its driver follows the roads, takes at each junction the road that leads away from the player, swerves round walls and cars, backs off when stuck. One or two patrol cars are put behind it and driven by the police AI's own `driveUnit` with the fleeing car as its quarry, sirens on. Stop it (ram it until its damage is past 1.1, hold it still beside you for three seconds, or shoot two tyres): the driver gets out with his hands up, the police pay $500 and more. Ram a patrol car and they are after you instead |
+| Drunk driver | A car weaving slowly along the road (the same driver, drunk: slow, steering in and out). Get in front of it or nudge it to a stop |
+| Robbery | The keeper stands at the shop's door shouting "Stop! Thief!"; the robber runs. Run into him, knock him down or shoot him (no crime: he is fair game) and he drops the bag. Walk over the bag, then either take it back to the keeper (a reward: $150 and a quarter of the takings) or walk 130 m off with it: the takings are yours, with a star and "Handling stolen goods" on the record |
+| A lift | Someone waves at the kerb. Stop: they walk up and get in, say where, and talk on the way (four lines, heard and in the subtitles; four different passengers). Drop them off 0.5 to 1.4 km away for a fare |
+| Breakdown | A stranded car, bonnet up, its driver waving. Pull up: the driver asks for a push to the lay-by fifty metres on (push the car with yours; its handbrake comes off), or, if you came in a tow truck, hook it and take it to the nearest tow yard |
+| Street fight | Two people trade blows on the pavement. Walk up, **E: break it up**: half the time they stop (a small reward from a shopkeeper), half the time one of them turns on you: knock him down. Left alone for forty seconds, one goes down and the other runs |
+| Lost dog | A dog with a collar, by itself. **E: call it**, and it keeps to your heel while you walk (not in a car) to its owner 110 to 220 m away, who is on the map |
+| Loose farm animal | Cedar Fork: a cow, a sheep, a goat or a pig on the road. **E: shoo it home**: it trots to its field (the nearest pasture or field) while you walk within 28 m behind it, and stops to graze when left |
+
+The animals are returned and never harmed for the reward (the game's own rules for
+harming an animal apply as everywhere).
+
+**Bounties** (E at the marker, on foot or in a car): the target is seen 160 to 380 m
+away and has an arrow over him. By the place, he *runs* when you come within 30 m; he
+*drives off* in the car that waits beside him (a real fleeing car: stop it as in a chase,
+then he gets out and runs); or he *fights*: he and two friends come at the player with
+fists and a bat (in Cedar Fork the target has a pistol). Bring him down for the bounty.
+
+**Rampages** (E at the marker, on foot): a gang of marked people comes at the player,
+four at a time from all round, with fists, bats and (not in the bat-only variant) a
+pistol among every three. Only the gang counts; anyone else brought down is the crime
+it always was. By the place: with a submachine gun (the dead count), with a bat only
+(knocked down counts, and only with the bat in hand), from a car (those run down
+count), with petrol bombs and grenades (six bottles and four grenades are handed out).
+Eight to take down in the city, six in the suburbs, in 70 or 100 seconds.
+
+**The law.** Whoever a job marks (`ped.fair`: a robber, a bounty, the gang, a man who
+turned on you) can be shoved, shot or run down without that being reported as an
+assault on a bystander; firing a gun in public is still heard as it always was.
+
+**For other code** (`game.jobs` is `J`, `game.encounters` is `E`):
+
+    J.begin(job, vehicle, site)      J.startAt(site)       J.jobOf(vehicle) -> 'tow' ... or null
+    J.rec(job) -> { lv, n, c: [per county], best, r }      J.perk(job)      J.summary()
+    J.hitch.canHook(truck, car) / .attach(truck, car, 'front' | 'rear') / .detach()   // any truck, any car
+    J.spray(vehicle, dt)             J.hostiles.add(ped, 'fist' | 'bat' | 'gun') / .remove(ped) / .clear()
+    J.marks.add(x, y, z, colour)     // an arrow for this frame (between J.marks.begin() and .end())
+    E.start(site)    E.startBounty(site)    E.startRampage(site)    E.ready()
+    new Pursuit(game, car, { mode: 'flee' | 'drunk', vmax, lose, hold })   // jobkit.js: update(dt) -> 'run' | 'stopped' | 'lost'
+    new Driver(game, car, { mode, vmax, threat })    new Patrols(game).send(car, n)
+
+If `game.phone` is there (another piece) the calls are also sent as texts from
+"Dispatch", and a contact "Dispatch" puts the nearest job's vehicle on the map.
+
+**Cost.** Nothing is made in a frame: the vectors are kept, the lists refilled, the
+panel's text is rebuilt five times a second. The arrows over targets are one instanced
+mesh (at most 24), the sacks one (at most 40), the stretcher one mesh, the tow lift two
+small meshes shown only with a car on the hook; the water is particles of the gun
+effects' own pool and its spray their puffs, the flames `crime/fire.js`'s. Their meshes
+are in the scene from the start, so their programs are compiled behind the loading
+screen. Measured with `node web/test/jobs.mjs cost` (lite build, Low, software rendering
+on the shared build machine, a city street):
+
+COSTTABLE
+
+**Saved** in `game.progress.jobs` (per job: `lv`, `n`, `c`, `best`, `r`), with the
+rest of the progress; the bests of bounties, rampages and encounters stay in
+`progress.acts` by place. A save without `jobs` loads as before.
+
+**Tests.** `node web/test/activitymap.mjs --play 1` plays every one of them through its
+real steps by script (`jobtests.js`: into the vehicle at the base, the wrong car
+refused at the marker, the key, the hook and an arc with the hook's error, the overlap
+with the truck and the towed car's turn per frame checked, the stretcher, the fire
+left to spread and then put out by aiming the camera with the fire button down, the
+fare walking to the door, the offender's tyres, every way of a bounty and a rampage, a
+bystander not counted...). `node web/test/jobs.mjs` plays them on screen with the keys
+a player uses (F to get in, E, S to back up, W and A to drive round a corner with the
+car on the hook, Space, the mouse button for the water) and takes the pictures
+`web/test/shots/jobs_*.png`; `jobs.mjs cost` measures the table above.
+
+**Limits.** The towed car is moved by hand, not by the solver: it has no weight on the
+truck (the truck drives as if empty), it does not swing out or roll over, and a wall it
+is dragged along dents it but does not hold the truck back. The hook can be offered and
+taken at up to 3.5 m/s, so a careless reverse still shunts the car first. The patient
+is carried by nobody: the stretcher moves by itself to the doors. The water jet is the
+gun effects' particles, which do not collide with anything; where the water lands is
+worked out along the middle of the jet, so drops can be seen passing a thin obstacle
+that the water is counted as hitting. A building front on fire is flames and smoke on
+the wall: the building is not damaged (the fire of an arson still does that). With a
+gamepad the cannon is on the horn button only during a fire shift. The fleeing driver
+knows the roads, not the traffic lights, and does not leave the road to cut a corner;
+the drunk driver does not crash by himself. People on the bus and in the refuse truck
+are not shown inside. A dog follows only someone on foot. The rewards for ten levels
+are small and are not shown anywhere but in the notification that gives them. Car meets
+were not changed. Frame rates on a real graphics card were not measured.
 
 ## Automatic settings
 
@@ -3468,17 +3615,18 @@ transponder, 3 keyless with a start button, 4 keyless with an armoured column an
 alarm). The level decides what the cockpit has: a key cylinder on the column (1-2) or a
 start button on the dash (3-4), and a lock under the driver's handle (1-2).
 
-143 cars, trucks, buses and tractors, by tier:
+144 cars, trucks, buses and tractors, by tier:
 
 | Tier | Models |
 | --- | --- |
 | Economy (42) | Toyota Camry 2018, Volkswagen Golf 2020, Jeep Grand Cherokee 2022, Ford F-150 2021, Chevrolet Camaro SS 2019, Honda Civic 2022, Toyota Corolla 2020, Honda Accord 2023, Hyundai Elantra 2021, Chevrolet Malibu 2019, Dodge Charger R/T 2019, Ford Crown Victoria 2008, Toyota Prius 2023, Toyota Yaris 2020, Ford Fiesta 2018, Honda Civic Type R 2019, Mini Cooper S 2019, Fiat 500 2015, Smart Fortwo 2016, Subaru Outback 2020, Ford Mustang GT 2018, Dodge Challenger R/T 2019, Nissan 370Z 2015, Toyota GR86 2022, Subaru WRX STI 2018, Mitsubishi Lancer Evolution X 2010, Honda S2000 2004, Mazda MX-5 Miata 2019, Toyota RAV4 2019, Honda CR-V 2023, Ford Explorer 2020, Jeep Wrangler Rubicon 2019, Toyota FJ Cruiser 2010, Ford Bronco 2021, Suzuki Jimny 2019, Chrysler Pacifica 2018, Chevrolet Silverado 2019, Ram 1500 2019, Toyota Tacoma 2018, Toyota Hilux 2017, Ford Ranger 2019, Volkswagen Transporter 2018 |
-| Commercial (30) | Ford Transit 2020, Ford Police Interceptor 2013, Toyota Camry Taxi 2018, Dodge Charger Pursuit 2019, Ford Police Interceptor Utility 2020, Mercedes-Benz Sprinter 2019, Mercedes-Benz Sprinter Ambulance 2019, Ford E-150 Econoline 1995, Grumman Step Van 1985, Ford E-450 Ambulance 2015, Isuzu NPR Box Truck 2018, Hino 195 Tow Truck 2017, Mack Refuse Truck 2015, Pierce Pumper 2012, Lenco BearCat 2015, Kenworth W900 1998, Peterbilt 379 1999, Freightliner Cascadia 2019, Volvo FH 2018, Kenworth T880 Dump Truck 2018, Mack Granite Mixer 2016, International HV Fuel Tanker 2018, Mercedes-Benz Unimog U4000 2010, Meridian Transit City Bus 2016, Blue Bird School Bus 2010, Prevost Coach 2015, AEC Routemaster 1962, Toyota Coaster 2017, John Deere 6R 2019, Massey Ferguson 135 1970 |
+| Commercial (31) | Ford Transit 2020, Ford Police Interceptor 2013, Toyota Camry Taxi 2018, Dodge Charger Pursuit 2019, Ford Police Interceptor Utility 2020, Mercedes-Benz Sprinter 2019, Mercedes-Benz Sprinter Ambulance 2019, Ford E-150 Econoline 1995, Grumman Step Van 1985, Ford E-450 Ambulance 2015, Isuzu NPR Box Truck 2018, Hino 195 Tow Truck 2017, Hino 258 Wrecker 2016 (a boom and a wheel lift: the tow yards' truck, not sold and not in traffic), Mack Refuse Truck 2015, Pierce Pumper 2012, Lenco BearCat 2015, Kenworth W900 1998, Peterbilt 379 1999, Freightliner Cascadia 2019, Volvo FH 2018, Kenworth T880 Dump Truck 2018, Mack Granite Mixer 2016, International HV Fuel Tanker 2018, Mercedes-Benz Unimog U4000 2010, Meridian Transit City Bus 2016, Blue Bird School Bus 2010, Prevost Coach 2015, AEC Routemaster 1962, Toyota Coaster 2017, John Deere 6R 2019, Massey Ferguson 135 1970 |
 | Supercar (18) | Lamborghini Aventador 2012, Nissan GT-R 2017, Porsche 911 Carrera S 2020, Chevrolet Corvette Stingray 2020, Mercedes-AMG GT 2018, Dodge Viper GTS 2015, Lamborghini Huracan 2015, Lamborghini Diablo 1995, Ferrari F40 1988, Ferrari 488 GTB 2016, McLaren 720S 2018, McLaren F1 1994, Bugatti Chiron 2017, Audi R8 2017, Acura NSX 2017, Ford GT 2017, Pagani Huayra 2014, Porsche 918 Spyder 2015 |
 | Luxury (26) | Audi A4 2020, Audi A6 2020, BMW 530i 2021, Mercedes-Benz E 350 2021, Mercedes-Benz S 580 2021, Lexus LS 500 2019, Rolls-Royce Phantom 2018, BMW M3 2021, Alfa Romeo Giulia Quadrifoglio 2019, Tesla Model S 2021, Tesla Model 3 2020, Toyota GR Supra 2020, Nissan Skyline GT-R R34 1999, Porsche 718 Cayman 2019, Bentley Continental GT 2019, Lotus Elise 2015, Volvo XC90 2019, Tesla Model Y 2021, Cadillac Escalade 2021, Land Rover Range Rover 2022, Mercedes-Benz G 550 2019, Land Rover Defender 110 2020, Toyota Land Cruiser 2016, AM General Hummer H1 1996, Tesla Cybertruck 2024, Lincoln Town Car Limousine 2005 |
 | Classic (27) | Volkswagen Beetle 1967, Volkswagen Golf GTI 1983, Volvo 240 Estate 1988, Mazda RX-7 1993, Toyota Sprinter Trueno AE86 1985, Jaguar E-Type 1965, Aston Martin DB5 1964, Mercedes-Benz 300 SL 1955, Ford Mustang 1965, Chevrolet Camaro 1969, Dodge Charger 1969, Pontiac GTO 1967, Chevrolet Impala 1967, Chevrolet Bel Air 1957, Cadillac Eldorado 1959, Chevrolet Corvette Sting Ray 1963, Shelby Cobra 427 1966, Pontiac Firebird Trans Am 1977, DeLorean DMC-12 1981, Citroen 2CV 1970, Citroen DS 21 1968, Austin Mini 1965, Lamborghini Countach LP400 1974, Land Rover Series III 1975, Lada Niva 1980, Chevrolet C10 1972, Volkswagen Type 2 Microbus 1966 |
 
-With the fourteen motorbikes, the two boats and the four aircraft that is 163 vehicles.
+With the fourteen motorbikes, the two boats and the four aircraft that is 164 vehicles.
+The fire engine (Pierce Pumper) carries a water cannon on its roof.
 `node --import ./web/test/lib/three-node.mjs web/test/carbody.test.mjs all` grows every
 body (full, mid and far) and checks it (see below).
 

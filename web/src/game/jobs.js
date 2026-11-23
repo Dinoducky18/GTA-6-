@@ -27,7 +27,7 @@
 
 import * as THREE from 'three';
 import { ROAD_BY_ID, COUNTIES } from '../world/plan.js';
-import { Rng, clamp } from '../core/rng.js';
+import { Rng, clamp, wrapAngle } from '../core/rng.js';
 import { PROFILES } from '../vehicles/carprofiles.js';
 import { liveryOf } from '../vehicles/carinst.js';
 import { prebuild } from '../vehicles/carprebuild.js';
@@ -136,9 +136,12 @@ export class Jobs {
         const side = (x - (A.x + (B.x - A.x) * t)) * -dz + (z - (A.z + (B.z - A.z) * t)) * dx >= 0 ? 1 : -1;
         const P = PROFILES[kind], L = P ? P.L : 5, W = P ? Math.max(P.W, P.box ? P.box.w : 0) : 2;
         const step = 6.5 + L / 2;
-        let s = t * e.len + step;
-        if (s > e.len - L / 2 - 4) s = t * e.len - step;
-        s = clamp(s, Math.min(L / 2 + 2, e.len / 2), Math.max(e.len - L / 2 - 2, e.len / 2));
+        // (on the side of the marker with more road before the junction: clear of its crossing
+        // and the turning traffic where the road is long enough, and never in the marker's ring)
+        const s0 = t * e.len, s1 = s0 + step, s2 = s0 - step;
+        let s = Math.min(s1, e.len - s1) >= Math.min(s2, e.len - s2) ? s1 : s2;
+        s = clamp(s, Math.min(L / 2 + 3, e.len / 2), Math.max(e.len - L / 2 - 3, e.len / 2));
+        if (Math.abs(s - s0) < step - 1.5) return null;          // (the road is too short for it)
         const off = (cls.width / 2 - (cls.park > 0 ? 0.1 : 0.3) - W / 2) * side;
         const px = A.x + dx * s - dz * off, pz = A.z + dz * s + dx * off;
         if (!this.world.onLand(px, pz)) return null;
@@ -219,7 +222,8 @@ export class Jobs {
         const scene = this.game.scene, act = this.act;
         const steel = (act.rampMats && act.rampMats[0]) || new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.7, roughness: 0.4 });
         // the stretcher a patient is carried on
-        this.stretcher = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.07, 1.95), steel);
+        // (an orange mattress on it: the same kind of material as the ramps' steel, so no new program)
+        this.stretcher = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.1, 1.95), new THREE.MeshStandardMaterial({ color: 0xe0541c, metalness: 0.1, roughness: 0.7 }));
         this.stretcher.visible = false; this.stretcher.name = 'jobs: stretcher';
         scene.add(this.stretcher);
         // rubbish sacks at the kerb (a rubbish round), and a robber's bag (encounters.js)
@@ -632,19 +636,41 @@ class AmbulanceRun extends Run {
             }
         } else if (this.stage === 'load') {
             this.t += dt;
-            const u = clamp(this.t / 3.2, 0, 1), a = this.actor;
-            // lifted, carried to the back doors, slid in
+            const u = clamp(this.t / 3.4, 0, 1), a = this.actor, world = J.world;
+            // (the ambulance is held where it stands while they load)
+            if (v.speed < 3) { v.vel.multiplyScalar(0.7); v.angVel.multiplyScalar(0.7); }
+            // lifted to carrying height, carried to the back doors, slid in on the ambulance's floor
             _d.set(0, 0, 1).applyQuaternion(v.group.quaternion);
-            const bx = vp.x - _d.x * (v.hl + 0.9), bz = vp.z - _d.z * (v.hl + 0.9), by = vp.y - (v.cg || 0.6) + 0.95;
+            const fx = _d.x, fz = _d.z;
+            const bx = vp.x - fx * (v.hl + 1.1), bz = vp.z - fz * (v.hl + 1.1), by = vp.y - (v.cg || 0.6) + 0.95;
             const lift = clamp(u / 0.22, 0, 1), carry = clamp((u - 0.22) / 0.5, 0, 1), slide = clamp((u - 0.72) / 0.28, 0, 1);
             const k = carry * carry * (3 - 2 * carry);
-            let x = this.from.x + (bx - this.from.x) * k, z = this.from.z + (bz - this.from.z) * k, y = this.from.y + (by - this.from.y) * lift;
+            let x = this.from.x + (bx - this.from.x) * k, z = this.from.z + (bz - this.from.z) * k;
+            const carryY = world.groundAt(x, z, vp.y + 3) + 0.85;
+            let y = this.from.y + 0.1 + (carryY - this.from.y) * lift;
+            y += (by - y) * Math.max(slide, k * k * k);
             x += (vp.x - bx) * slide * 0.75; z += (vp.z - bz) * slide * 0.75;
-            const yaw = this.yaw + (Math.atan2(_d.x, _d.z) - this.yaw) * k;
-            if (a) { a.fig.pos.set(x, y, z); a.fig.yaw = yaw; }
-            J.stretcher.position.set(x, y - 0.06, z); J.stretcher.rotation.set(0, yaw, 0);
+            const yaw = this.yaw + wrapAngle(Math.atan2(fx, fz) - this.yaw) * k;
+            if (a) { a.fig.pos.set(x, y + 0.06, z); a.fig.yaw = yaw; }
+            J.stretcher.position.set(x, y, z); J.stretcher.rotation.set(0, yaw, 0);
             this.dist = 0;
+            // the camera steps back behind the ambulance, up above the parked cars, to watch
+            // (a little to the patient's side; not if a wall is in the way)
+            if (this.camSide === undefined) {
+                const sd = (this.from.x - vp.x) * fz - (this.from.z - vp.z) * fx >= 0 ? 1 : -1;
+                const cx = bx - fx * 5 + fz * 2 * sd, cz = bz - fz * 5 - fx * 2 * sd, cols = world.colliders;
+                this.camSide = !cols || cols.raycast(cx, by + 3.2, cz, bx, by + 0.6, bz, 0.3) >= 1 ? sd : 0;
+            }
+            if (this.camSide && !g.debugCam) this.cam = g.debugCam = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+            if (this.cam && g.debugCam === this.cam) {
+                const c = this.cam, cx = bx - fx * 5 + fz * 2 * this.camSide, cz = bz - fz * 5 - fx * 2 * this.camSide;
+                const tx = (x + bx) / 2, tz = (z + bz) / 2;
+                c.x = cx; c.z = cz; c.y = by + 3.2;
+                c.yaw = Math.atan2(tx - cx, tz - cz); c.pitch = Math.atan2(by - 0.2 - c.y, Math.hypot(tx - cx, tz - cz));
+            }
             if (u >= 1 || v.speed > 4) {
+                if (this.cam && g.debugCam === this.cam) g.debugCam = null;
+                this.cam = null; this.camSide = undefined;
                 if (a) { g.people.release(a); this.actor = null; }
                 J.stretcher.visible = false;
                 setPartOpen(v, 'boot', 0);
@@ -690,6 +716,8 @@ class AmbulanceRun extends Run {
     end() {
         const g = this.g;
         if (this.actor) { g.people.release(this.actor); this.actor = null; }
+        if (this.cam && g.debugCam === this.cam) g.debugCam = null;
+        this.cam = null;
         if (this.p) { this.p.mission = false; this.p.timer = 2; this.p.patient = false; }
         this.c.car.siren = false;
         setPartOpen(this.c.car, 'boot', 0);
