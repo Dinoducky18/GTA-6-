@@ -34,6 +34,7 @@ import { prewarmCars } from '../vehicles/carinst.js';
 import { prebuild } from '../vehicles/carprebuild.js';
 import { Range } from './range.js';
 import { installBuildings } from './buildings.js';      // walk-in buildings, shops and destruction
+import { installVenues } from './venues.js';            // bars, clubs, gyms, bowling alleys, arcades and cinemas as rooms
 import { installWeather } from './weather/wxgame.js';
 import { installCrimes } from '../crime/crimes.js';
 import { installRoster } from './roster.js';
@@ -246,6 +247,7 @@ export class Game {
         );
         installPeople(this);      // figures and animations for everyone (people.js)
         installBuildings(this);   // every building can be entered and destroyed (buildings.js)
+        installVenues(this);      // the going-out places are rooms with their games (venues.js)
         installWeather(this);     // what the weather does in play, and the disasters (game/weather/, game/disasters/)
         this.vehicleCollisions = () => { collideVehicles(this); this.traffic.wakeTouched(this); };
         this.onPedHit = (p, v) => {
@@ -445,6 +447,7 @@ export class Game {
         for (const l of this.loadouts) l.reset();
         if (this.roster) this.roster.kits();       // (each character's own starting kit)
         if (this.crimes) { this.crimes.reset(); if (save) this.crimes.load(save.crimes); }
+        if (this.venues) this.venues.load(save ? save.venues : null);
         if (save && Array.isArray(save.characters)) {
             save.characters.forEach((c, i) => { if (!this.loadouts[i]) this.loadouts[i] = new Loadout(); this.loadouts[i].load(c); });
             this.who = Math.max(0, Math.min(this.loadouts.length - 1, save.character | 0));
@@ -815,6 +818,7 @@ export class Game {
         if (this.crimes) more.crimes = this.crimes.serialize();
         if (this.roster) more.roster = this.roster.serialize();
         if (this.police) more.police = { wanted: this.police.wanted, gunCrime: !!this.police.gunCrime };
+        if (this.venues) more.venues = this.venues.serialize();
         // (the player's own waypoint; an objective's is set again by whatever set it)
         const wp = this.nav && this.nav.waypoint;
         if (wp) more.nav = { x: Math.round(wp.x), z: Math.round(wp.z), label: wp.label };
@@ -1131,6 +1135,7 @@ export class Game {
         if (this.mode === 'drive' && v) this.rig.vehicle(v, dt, input);
         else this.rig.foot(this.player, dt, input, this.weapons.aimView());
         if (this.interiors) this.interiors.fixCamera(this.camera, this.rig);      // indoors the camera stays in the room
+        if (this.venues) this.venues.afterCamera(this.camera, dt);                // the sway of a drink (venues.js)
         if (this.debugCam) {
             // a fixed viewpoint for screenshots and tests: { x, y, z, yaw, pitch }
             const d = this.debugCam;

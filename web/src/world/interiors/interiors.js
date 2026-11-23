@@ -51,6 +51,18 @@ const pt = {};
 const DOORS = 240;
 const fr = (v) => v - Math.floor(v);
 
+// What the people of the going-out places are busy with (floorplan.js gives them a `doing`).
+const every = (p, dt, secs) => { p.dt = (p.dt || secs * 0.5) - dt; if (p.dt > 0) return false; p.dt = secs; return true; };
+const DOING = {
+    drink(p, act, dt) { act.anim.play('sit', { recline: 0.1, knee: 1.45, spread: 0.1 }); if (every(p, dt, 5)) act.anim.playUpperBody('give', 1); },
+    run(p, act, dt) { p.ph = (p.ph || 0) + dt * 9; act.anim.play('gait', { phase: p.ph, run: 0.8, speed: 3, fear: false }, 0.2); },
+    lift(p, act, dt) { act.anim.play('down', { k: 1, spin: 0 }, 0.01); if (every(p, dt, 1.6)) act.anim.playUpperBody('push', 1); },
+    punch(p, act, dt, habit) { act.anim.play('stand', {}, 0.3); if (every(p, dt, 0.7 + habit * 0.3)) act.anim.playUpperBody('jab', 1); },
+    bowl(p, act, dt) { act.anim.play('stand', {}, 0.3); if (every(p, dt, 6)) act.anim.playUpperBody('throw', 1); },
+    play(p, act) { act.anim.play('stand', {}, 0.3); act.anim.playUpperBody('text', 1); },
+    dj(p, act, dt) { act.anim.play('stand', {}, 0.3); if (every(p, dt, 3)) act.anim.playUpperBody('wave', 1); },
+};
+
 export class Interiors {
     constructor(game) {
         this.game = game;
@@ -574,6 +586,7 @@ export class Interiors {
             const scared = p.scared > g.realTime;
             if (g.weapons && g.realTime - g.weapons.lastShot < 0.5 && d2 < 900) p.scared = g.realTime + 7;
             if (scared) { act.anim.play('cower', {}, 0.25); return; }
+            if (p.doing && DOING[p.doing]) { DOING[p.doing](p, act, dt, habit); return; }
             if (p.pose === 'sit') act.anim.play('sit', { recline: 0.12, knee: 1.45, spread: 0.1 });
             else if (p.pose === 'lie') act.anim.play('down', { k: 1, spin: 0 }, 0.01);
             else if (p.pose === 'dance') { p.ph = (p.ph || habit * 6) + dt * 7; act.anim.play('gait', { phase: p.ph, run: 0.15, speed: 1.2, fear: false }, 0.2); act.fig.yaw += dt * (habit - 0.5) * 1.5; act.anim.playUpperBody('wave', 1); }

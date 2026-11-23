@@ -58,15 +58,15 @@ export const MAPKIND = {
     chase: ['encounter', 'question', '#9ef0ff', 'Car chase', 'encounter: box in the getaway car (starts as you drive past)'],
     meet: ['meet', 'car', '#ff6ad5', 'Car meet', 'car meet: the judges rate the car you bring'],
     range: ['sport', 'target', '#b98cff', 'Shooting range', 'sport: sixty seconds on the range (on foot)'],
-    gym: ['sport', 'dumbbell', '#9bd1ff', 'Gym', 'sport: work out (health back, fitness kept)'],
+    gym: ['sport', 'dumbbell', '#9bd1ff', 'Gym', 'sport: weights, treadmill, punch bag (walk in)'],
     hoops: ['sport', 'ball', '#ff9f43', 'Basketball court', 'sport: ten free throws'],
     golf: ['sport', 'flag', '#9aff9a', 'Pitch and putt', 'sport: six shots at the pin'],
     tennis: ['sport', 'ball', '#d4ff4a', 'Tennis courts', 'sport: keep the rally going'],
-    bowling: ['sport', 'pin', '#ffd1f0', 'Bowling alley', 'sport: five frames of bowling'],
-    arcade: ['sport', 'star', '#7dfcff', 'Arcade', 'sport: beat the high score ($2 a game)'],
-    bar: ['night', 'glass', '#ffb3e6', 'Bar', 'nightlife: a drink and a game of darts'],
-    club: ['night', 'note', '#e07bff', 'Night club', 'nightlife: dance for tips'],
-    cinema: ['night', 'film', '#ffe9a8', 'Cinema', 'nightlife: see a film (two hours pass)'],
+    bowling: ['sport', 'pin', '#ffd1f0', 'Bowling alley', 'sport: ten frames of bowling (walk in)'],
+    arcade: ['sport', 'star', '#7dfcff', 'Arcade', 'sport: two cabinets to play, $2 a game (walk in)'],
+    bar: ['night', 'glass', '#ffb3e6', 'Bar', 'nightlife: drinks, darts and pool (walk in)'],
+    club: ['night', 'note', '#e07bff', 'Night club', 'nightlife: the dance floor (walk in; $15 at the door at night)'],
+    cinema: ['night', 'film', '#ffe9a8', 'Cinema', 'nightlife: three short films (walk in; two hours pass)'],
     fishing: ['outdoors', 'fish', '#6fd3ff', 'Fishing spot', 'outdoors: cast and reel (on foot)'],
     hunt: ['hunting', 'antlers', '#d9a35b', 'Hunting stand', 'hunting stand: rifle hunts, sell what you bag here'],
 };
@@ -226,7 +226,7 @@ export class MapActivities {
                 _m.makeScale(s.r * 0.55, 1, s.r * 0.55); _m.setPosition(s.x, s.y, s.z);
                 beam.setMatrixAt(nb, _m); beam.setColorAt(nb, _c.setHex(s.hex)); nb++;
             }
-            if (d2 < RING_R * RING_R && nr < MAXRING) {
+            if (d2 < RING_R * RING_R && nr < MAXRING && !s.venue) {       // (a place with a door has no ring: game/venues.js)
                 _m.makeScale(s.r, s.r, s.r); _m.setPosition(s.x, s.y + 0.15, s.z);
                 ring.setMatrixAt(nr, _m); ring.setColorAt(nr, _c.setHex(s.hex)); nr++;
             }
@@ -304,6 +304,8 @@ export class MapActivities {
         this.inSite = inS;
         if (!inS) return false;
         const foot = game.mode === 'foot';
+        // (a bar, club, gym, bowling alley, arcade or cinema that has its building: its door says what it is)
+        if (inS.venue && game.venues) { game.ui.hint(foot ? game.venues.doorHint(inS) : `${inS.name}: get out and walk in`); if (foot && game.input.consume('start')) game.venues.doorKey(inS); return true; }
         const C = game.crimes, crimeWants = !!(C && (C.busy() || C.freeze || (C.burglary && C.burglary.at)));
         if (inS.foot && !foot) { game.ui.hint(inS.kind === 'bounty' ? this.hintFor(inS) : 'Get out to play'); if (inS.kind !== 'bounty') return true; }
         if (!inS.foot && foot && !['hunt'].includes(inS.kind)) { game.ui.hint(this.needText(inS)); return true; }

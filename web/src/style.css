@@ -569,3 +569,26 @@ input[type=range]:focus-visible { outline: none; }
 #fpsmeter b { color: #00abeb; }
 #fpsmeter.bad b { color: #ff5a6e; }
 #fpsmeter.ok b { color: #ffc837; }
+
+/* ---- the going-out places: the panel of a game played in a room (game/venues.js) ---- */
+#venuehud { position: absolute; inset: 0; pointer-events: none; z-index: 6; font-family: inherit; color: #fff6ee; }
+#venuehud .vhbox { position: absolute; top: 1rem; left: 50%; transform: translateX(-50%); max-width: min(52rem, 94vw); padding: 0.45rem 1.1rem 0.55rem; border-radius: 0.6rem; background: rgba(5, 26, 83, 0.82); border-top: 0.2rem solid #ffc837; text-align: center; font-size: 0.95rem; line-height: 1.35; }
+#venuehud .vhbox > b { display: block; font-size: 1.05rem; letter-spacing: 0.05em; text-transform: uppercase; color: #ffc837; }
+#venuehud .vhbox span b { color: #00abeb; font-size: 1.1em; }
+#vhkeys { position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%); max-width: 94vw; padding: 0.3rem 0.9rem; border-radius: 0.5rem; background: rgba(5, 26, 83, 0.72); font-size: 0.82rem; white-space: pre-wrap; text-align: center; }
+#vhflash { position: absolute; top: 30%; left: 50%; transform: translateX(-50%); font: 900 1.9rem/1 inherit; letter-spacing: 0.04em; text-shadow: 0 0.12rem 0.5rem rgba(0, 0, 0, 0.7); opacity: 0; }
+#vhflash.good { color: #ffc837; }
+#vhflash.bad { color: #ff5a6e; }
+#vhflash.go { animation: vhflash 0.7s ease-out both; }
+@keyframes vhflash { 0% { opacity: 1; transform: translateX(-50%) scale(1.25); } 100% { opacity: 0; transform: translateX(-50%) translateY(-1.2rem) scale(1); } }
+#vhmeter { position: absolute; bottom: 4.2rem; left: 50%; transform: translateX(-50%); width: min(22rem, 70vw); height: 0.9rem; border-radius: 0.5rem; background: rgba(5, 26, 83, 0.8); border: 1px solid rgba(255, 246, 238, 0.5); overflow: hidden; }
+#vhfill { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #00abeb, #ffc837); }
+#vhlanes { position: absolute; bottom: 5.8rem; left: 50%; transform: translateX(-50%); display: flex; gap: 0.5rem; height: 15rem; }
+#vhlanes .vlane { position: relative; width: 3.4rem; height: 100%; border-radius: 0.5rem; background: rgba(5, 26, 83, 0.55); overflow: hidden; }
+#vhlanes .vlane::after { content: ''; position: absolute; left: 0; right: 0; top: 13.04rem; height: 0.22rem; margin-top: -0.11rem; background: #ffc837; box-shadow: 0 0 0.5rem #ffc837; }
+#vhlanes .vlane > b { position: absolute; left: 0; right: 0; bottom: 0.15rem; text-align: center; font-size: 0.8rem; color: #fff6ee; z-index: 2; }
+#vhlanes .vnote { position: absolute; left: 0.45rem; right: 0.45rem; top: -0.5rem; height: 1rem; border-radius: 0.5rem; background: #00abeb; box-shadow: 0 0 0.4rem #00abeb; animation: vnote linear both; }
+#vhlanes .vlane:nth-child(2) .vnote { background: #ff3d9a; box-shadow: 0 0 0.4rem #ff3d9a; }
+#vhlanes .vlane:nth-child(3) .vnote { background: #5ee9e2; box-shadow: 0 0 0.4rem #5ee9e2; }
+#vhlanes .vlane:nth-child(4) .vnote { background: #ffc837; box-shadow: 0 0 0.4rem #ffc837; }
+@keyframes vnote { from { transform: translateY(0); } to { transform: translateY(15rem); } }
