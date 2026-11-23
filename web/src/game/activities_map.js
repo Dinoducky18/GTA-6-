@@ -305,7 +305,12 @@ export class MapActivities {
         if (!inS) return false;
         const foot = game.mode === 'foot';
         // (a bar, club, gym, bowling alley, arcade or cinema that has its building: its door says what it is)
-        if (inS.venue && game.venues) { game.ui.hint(foot ? game.venues.doorHint(inS) : `${inS.name}: get out and walk in`); if (foot && game.input.consume('start')) game.venues.doorKey(inS); return true; }
+        if (inS.venue && game.venues) {
+            if (game.interiors && game.interiors.inside) return false;      // (just inside the door: E belongs to what is in the room)
+            game.ui.hint(foot ? game.venues.doorHint(inS) : `${inS.name}: get out and walk in`);
+            if (foot && game.venues.feeDue(inS) && game.input.consume('start')) game.venues.doorKey(inS);
+            return true;
+        }
         const C = game.crimes, crimeWants = !!(C && (C.busy() || C.freeze || (C.burglary && C.burglary.at)));
         if (inS.foot && !foot) { game.ui.hint(inS.kind === 'bounty' ? this.hintFor(inS) : 'Get out to play'); if (inS.kind !== 'bounty') return true; }
         if (!inS.foot && foot && !['hunt'].includes(inS.kind)) { game.ui.hint(this.needText(inS)); return true; }

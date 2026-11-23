@@ -107,7 +107,7 @@ export class Venues {
         this.timer = 0; this.fastT = 0; this.t = 0; this.hudT = 0; this.hudKey = '';
         this.todo = [];                    // canvases still to be drawn for the room that was come to, one a frame
         this.music = { level: 0, muffle: 1 };
-        this.cost = { ms: 0, max: 0, assign: 0, tick: 0 };      // the update's time (ms): smoothed, the longest; the longest giving of a building, and four-a-second pass
+        this.cost = { ms: 0, max: 0, assign: 0, tick: 0, gameSum: 0, gameN: 0, gameMax: 0, last: null };      // the update's time (ms): smoothed, the longest; the longest giving of a building, and four-a-second pass
         this.buildKit();
         this.buildHud();
         this.handlers();
@@ -190,7 +190,12 @@ export class Venues {
             if (cls === 'petrol' || cls === 'silo' || cls === 'parking' || cls === 'hotel' || cls === 'hangar' || /CHURCH|SCHOOL|HOSPITAL|POLICE|STADIUM/.test(sn)) continue;
             if (g.destruction && g.destruction.states && g.destruction.states.has(id)) continue;       // (a wreck is no place to go out)
             const shop = (b.flags & 1) === 1;
-            const score = d + Math.abs(b.w * b.d - need[2]) * 0.05 + (shop ? 0 : 30) + (n > 1 ? 25 + n * 4 : 0) + (cls === 'house' || cls === 'cabin' ? 45 : cls === 'barn' || cls === 'factory' ? 30 : 0);
+            // (not on a slope if it can be helped: the land comes up through a floor that is cut into a hill)
+            const H = g.world.plan, hw = b.w / 2 - 1, hd = b.d / 2 - 1;
+            let lo2 = 1e9, hi2 = -1e9;
+            for (let k = 0; k < 5; k++) { const hh = H.heightAt(b.x + (k === 4 ? 0 : k & 1 ? hw : -hw), b.z + (k === 4 ? 0 : k & 2 ? hd : -hd)); if (hh < lo2) lo2 = hh; if (hh > hi2) hi2 = hh; }
+            const slope = hi2 - lo2;
+            const score = (slope > 0.6 ? 80 + slope * 40 : slope * 10) + d + Math.abs(b.w * b.d - need[2]) * 0.05 + (shop ? 0 : 30) + (n > 1 ? 25 + n * 4 : 0) + (cls === 'house' || cls === 'cabin' ? 45 : cls === 'barn' || cls === 'factory' ? 30 : 0);
             if (score < bs) { bs = score; best = id; }
         }
         return best;
@@ -271,7 +276,8 @@ export class Venues {
     cleared(o, st) {
         const R = this.rooms.get(o.id);
         if (!R || st !== 0) return;
-        if (this.cur && this.cur.R === R) this.quit('');
+        // (the game is ended in its own next frame: game.js is in the middle of the window's update now)
+        if (this.cur && this.cur.R === R) this.gone = true;
         if (this.film && this.film.R === R) this.endFilm(false);
         if (R.doorman) { this.game.people.release(R.doorman); R.doorman = null; }
         this.rooms.delete(o.id);
@@ -408,12 +414,13 @@ export class Venues {
         g.rig.yaw = Math.atan2(sc.x - seat.x, sc.z - seat.z); g.rig.pitch = 0.05;
         g.ui.message(`"${f.title}" begins. E or a step: leave.`, 4);
     }
-    endFilm(seen) {
+    endFilm(seen, drop = false) {
         const F = this.film, g = this.game;
         if (!F) return;
         this.film = null;
         if (F.lampWas === undefined) F.R.o.lamp.delete(0); else F.R.o.lamp.set(0, F.lampWas);
         drawIdleScreen(this.scr.film.ctx, F.R.site.name, FILMS.map((f) => f.title)); this.scr.film.changed();
+        if (drop) return;                 // (another game is being loaded: nothing of this one goes into it)
         this.map.record(F.R.site);
         if (g.autosaveSoon) g.autosaveSoon('cinema');
         g.ui.message(seen ? `"${F.f.title}": the end. Two hours have gone by.` : `You left "${F.f.title}" before the end.`, 4);
@@ -453,13 +460,13 @@ export class Venues {
         this.data = { str: {}, day: {}, hi: {} };
         this.drunk = 0; this.drunkK = 0; this.ticket = null;
         if (this.cur) this.quit('');
-        if (this.film) this.endFilm(false);
+        if (this.film) this.endFilm(false, true);
         for (const s of this.sites) s.paid = 0;
         if (!d || typeof d !== 'object') return;
         const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
         for (const [k, v] of Object.entries(obj(d.str))) if (Number.isFinite(Number(v))) this.data.str[k] = Math.max(0, Math.min(10, Math.round(Number(v))));
         for (const [k, v] of Object.entries(obj(d.day))) if (Array.isArray(v) && v.length === 2 && v.every(Number.isFinite)) this.data.day[k] = [v[0], v[1]];
-        for (const [k, v] of Object.entries(obj(d.hi))) if (Array.isArray(v)) this.data.hi[k] = v.filter(Number.isFinite).slice(0, 5);
+        for (const [k, v] of Object.entries(obj(d.hi))) if (Array.isArray(v) && ARCADE.some((q) => q.id === k)) this.data.hi[k] = v.filter(Number.isFinite).sort((x, y) => y - x).slice(0, 5);
         if (Number.isFinite(d.drunk) && d.drunk > 0) { this.drunk = Math.min(150, d.drunk); this.drunkK = 1; }
     }
 
@@ -467,7 +474,7 @@ export class Venues {
     play(G) {
         const g = this.game;
         if (g.state !== 'playing' || this.cur) return false;
-        this.cur = G;
+        this.cur = G; this.gone = false;
         g.state = 'modal'; g.modal = this.shell;
         g.input.clearButtons(); g.input.edges.clear();
         if (g.weapons) g.weapons.hide();
@@ -488,6 +495,7 @@ export class Venues {
     step(dt) {
         const G = this.cur, g = this.game;
         if (!G) return;
+        if (this.gone) { this.gone = false; G.keepPlace = true; this.quit(''); return; }      // (its room is no longer there)
         const t0 = performance.now();
         const s = g.input.state, I = g.input;
         const click = s.click > 0.5, hold = click || I.down('Space');
@@ -505,14 +513,17 @@ export class Venues {
         if (this.drunk > 0) this.afterCamera(g.camera, dt);
         this.hudT -= dt;
         if (this.hudT <= 0) { this.hudT = 0.2; G.hud(); }
-        const ms = performance.now() - t0;
-        this.cost.ms += (ms - this.cost.ms) * 0.1; if (ms > this.cost.max) this.cost.max = ms;
+        const ms = performance.now() - t0, C = this.cost;
+        C.gameSum += ms; C.gameN++; if (ms > C.gameMax) C.gameMax = ms; if (ms > C.max) C.max = ms;
     }
     // Over: msg is shown; what was won is paid by the game itself before it calls this.
     quit(msg) {
         const G = this.cur, g = this.game;
         if (!G) return;
         this.cur = null;
+        const C = this.cost;
+        C.last = { name: G.name, ms: C.gameN ? C.gameSum / C.gameN : 0, max: C.gameMax, frames: C.gameN };      // (what the game's own frame took: the test prints it)
+        C.gameSum = 0; C.gameN = 0; C.gameMax = 0;
         G.exit();
         const b = this.back;
         g.player.sitting = null; g.player.lying = false; g.player.speed = 0;
@@ -537,13 +548,15 @@ export class Venues {
     // Quarter notes of the tune that is playing, as a number that grows (the radio's own
     // clock when it is sounding; else the game's time at the station's tempo).
     bps() { return STATIONS[CLUB_STATION].bpm / 60; }
-    beat() {
+    beat() { const b = this.beatLive(); return b >= 0 ? b : this.t * this.bps(); }
+    // the radio's own count of beats while the club's tune is sounding, else -1
+    beatLive() {
         const A = this.game.audio;
         if (!this.ownClock && A && A.ok && A.ctx && A.ctx.state === 'running' && A.radio && A.radio.cur === STATIONS[CLUB_STATION] && A.nextBeat > 0) {       // (ownClock: the test, which slows the game's time)
             const spb = 60 / STATIONS[CLUB_STATION].bpm / 4;
             return (A.beat - (A.nextBeat - A.now()) / spb) / 4;
         }
-        return this.t * this.bps();
+        return -1;
     }
 
     // ------------------------------------------------------------------ every frame
@@ -571,6 +584,7 @@ export class Venues {
             if (best && best.kind === 'club' && foot && this.open('club')) {
                 if (bd < 0) { lvl = 1; muf = 0; } else if (bd < 45) { lvl = 0.5 * (1 - bd / 45); muf = 1; }
             }
+            if (this.cur && this.cur.dance) { lvl = 1; muf = 0; }       // (a dance that is on is danced to its end)
             this.music.level = lvl; this.music.muffle = muf; this.music.station = CLUB_STATION;
             const tt = performance.now() - t0; if (tt > this.cost.tick) this.cost.tick = tt;
         }

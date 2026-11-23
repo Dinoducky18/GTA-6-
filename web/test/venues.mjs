@@ -86,7 +86,7 @@ try {
     await ev(() => { window.__T.seqDone(); });
     const programs0 = await ev(() => window.__NH.renderer.info.programs.length);
     const info0 = await ev(() => window.__NH.venues.info());
-    check('the venues are in the game', info0.sites > 0, `${info0.sites} places of these kinds on the map; quality ${await ev(() => window.__NH.quality.name)}, ${await ev(() => window.__NH.renderer.domElement.width)} x ${await ev(() => window.__NH.renderer.domElement.height)} drawn`);
+    check('the venues are in the game', info0.sites > 0, `${info0.sites} places of these kinds on the map; quality ${await ev(() => window.__NH.quality.level || window.__NH.quality.name)}, ${await ev(() => window.__NH.renderer.domElement.width)} x ${await ev(() => window.__NH.renderer.domElement.height)} drawn`);
 
     // ------------------------------------------------------------------ into a venue of a kind
     // The nearest place of the kind that gets a building (the buildings round it arrive as
@@ -102,6 +102,10 @@ try {
             const open = await until((id) => { const g = window.__NH, o = g.interiors.open.get(id); return !!(o && o.floors.has(0) && !o.job && g.venues.rooms.has(id)); }, s.bid, 120000);
             if (!open) { log(`${kind} ${i + 1}: ${s.name} did not open`); continue; }
             const hint = await ev(() => window.__NH.ui.hintText || document.getElementById('hint').textContent);
+            // (the frame from the pavement outside the door, HUD off, to set the room's against)
+            await ev(() => { window.__NH.noDraw = false; window.__NH.ui.showHud(false); }); await waitFrames(8);
+            s.outside = await ev(() => window.__NH.renderer.info.render.calls);
+            await ev(() => { window.__NH.noDraw = true; window.__NH.ui.showHud(true); });
             if (walk) {
                 // through the door on foot: W held, looking at the door
                 await page.keyboard.down('KeyW');
@@ -130,9 +134,14 @@ try {
             const g = window.__NH, v = g.venues, R = v.room;
             const mine = Object.values(v.kit).filter((q) => q.mesh.visible).length + Object.values(v.scr).filter((q) => q.mesh.visible).length;
             const people = R ? R.F.actors.length : 0, items = R ? R.F.items.length : 0;
+            // (furniture is one draw call a kind in use: how many kinds are drawn now, and how many of them are the venues' new ones)
+            const NEW = ['dartboard', 'oche', 'pooltable', 'treadmill', 'weightbench', 'benchfree', 'punchbag', 'dumbbells', 'gymmat', 'lane', 'approach', 'pinsetter', 'pinset', 'ballreturn', 'scoreboard', 'arcadecab', 'arcadescreen', 'cinemaseat', 'cinemascreen', 'poster', 'popcorn', 'velvetrope'];
+            let kindsDrawn = 0, kindsNew = 0;
+            for (const [t, p] of g.interiors.props.pools) if (p.mesh.visible && p.n > 0) { kindsDrawn++; if (NEW.includes(t)) kindsNew++; }
             const st = g.interiors.perf.steps, step = (n) => (st[n] ? `${st[n].max.toFixed(1)} ms (${st[n].n})` : 'none');
-            return { kind: k, steps: `plan ${step('plan')}, furnish ${step('furnish')}, storey ${step('storey')}, shell ${step('shell')}`, calls: g.renderer.info.render.calls, tris: g.renderer.info.render.triangles, mine, people, items, ms: v.cost.ms, programs: g.renderer.info.programs.length };
+            return { kind: k, outside: 0, kindsDrawn, kindsNew, steps: `plan ${step('plan')}, furnish ${step('furnish')}, storey ${step('storey')}, shell ${step('shell')}`, calls: g.renderer.info.render.calls, tris: g.renderer.info.render.triangles, mine, people, items, ms: v.cost.ms, programs: g.renderer.info.programs.length };
         }, kind);
+        c.outside = s.outside || 0;
         costs.push(c);
         await ev(() => { const g = window.__NH; g.debugCam = null; g.ui.showHud(true); });
         await draw(false);
@@ -148,7 +157,8 @@ try {
         check(`${name}: E starts it`, on, `prompt "${label}"`);
         return on;
     };
-    const over = (ms = 300000) => until(() => !window.__NH.venues.cur && window.__NH.state === 'playing', null, ms);
+    const gameCosts = [];
+    const over = async (ms = 300000) => { const ok = await until(() => !window.__NH.venues.cur && window.__NH.state === 'playing', null, ms); const c = await ev(() => window.__NH.venues.cost.last); if (c) gameCosts.push(c); return ok; };
     const msg = () => ev(() => document.getElementById('msg').textContent);
     const scale = (k) => ev((v) => { window.__NH.timeScale = v; }, k);
     const money = () => ev(() => window.__NH.money);
@@ -243,6 +253,13 @@ try {
                 const done = await over();
                 const rec = await ev((id) => window.__NH.progress.acts[id], s.id);
                 check('pool: played to the end (aim with A, D; power with the mouse button)', done, `${shots} shots by the test; "${await msg()}"; saved ${JSON.stringify(rec)}`);
+            }
+            // the building is left behind while a game is on (its room is given back): the game ends, play goes on
+            if (await startGame(s.bid, 'darts', 1, 'darts', 0.3)) {
+                await ev(() => { const g = window.__NH, p = g.player.pos; g.player.place(p.x + 700, g.world.groundAt(p.x + 700, p.z, 1e9), p.z, 0); });
+                const ended = await until(() => !window.__NH.venues.cur, null, 120000);
+                const st = await ev(() => ({ state: window.__NH.state, stopped: !!window.__NH.stopped, fatal: !document.getElementById('fatal').classList.contains('hidden') }));
+                check('a game whose room is given back ends quietly', ended && st.state === 'playing' && !st.stopped && !st.fatal, JSON.stringify(st));
             }
             // driving after a drink: the police notice
             const dui = await ev(() => { const g = window.__NH; g.venues.drunk = 60; g.venues.drunkK = 1; g.venues.duiT = 0; if (g.police) g.police.wanted = 0; const c = g.ownCar; if (!c) return false; g.enterVehicle(c, true); return true; });
@@ -464,7 +481,9 @@ try {
     const programs1 = await ev(() => window.__NH.renderer.info.programs.length);
     check('no shader program was compiled in the rooms or the games', programs1 === programs0, `${programs0} at the start of play, ${programs1} at the end`);
     log('what each room costs (the frame seen from inside the door, HUD off):');
-    for (const c of costs) log(`  ${c.kind}: ${c.calls} draw calls, ${Math.round(c.tris / 1000)}k triangles, ${c.mine} of them the venues' own meshes, ${c.items} things, ${c.people} people, venues update ${c.ms.toFixed(3)} ms a frame, ${c.programs} programs; longest steps of building it: ${c.steps}`);
+    for (const c of costs) log(`  ${c.kind}: ${c.calls} draw calls${c.outside ? ` (${c.outside} from the pavement outside its door)` : ''}, ${Math.round(c.tris / 1000)}k triangles, ${c.mine} of them the venues' own meshes and ${c.kindsNew} new kinds of furniture (of ${c.kindsDrawn} kinds drawn), ${c.items} things, ${c.people} people, venues update ${c.ms.toFixed(3)} ms a frame, ${c.programs} programs; longest steps of building it: ${c.steps}`);
+    log('what each game\'s own frame takes (script, ms; mostly with the scene not drawn):');
+    for (const c of gameCosts) log(`  ${c.name}: ${c.ms.toFixed(3)} ms a frame on average, ${c.max.toFixed(2)} ms the longest, over ${c.frames} frames`);
     const worst = await ev(() => window.__NH.venues.cost);
     log(`  the venues' longest single update or game frame: ${worst.max.toFixed(2)} ms (giving a place its building, once a place: ${worst.assign.toFixed(2)} ms; the four-a-second pass, with the canvases drawn when a room is come to: ${worst.tick.toFixed(2)} ms)`);
 } catch (e) {

@@ -289,7 +289,8 @@ export class Rhythm {
         this.els = new Array(n).fill(null);
         const rnd = lcg(1234 + this.R.site.id * 7 + (this.kind.length << 4));
         this.dance = this.kind === 'dance';
-        this.t0 = this.now0();
+        this.clk = this.now0();
+        this.t0 = this.clk;
         let t = this.dance ? Math.ceil(this.t0 * V.bps() + 4) / V.bps() : 2.2, last = -1;
         for (let i = 0; i < n; i++) {
             this.nt[i] = t;
@@ -328,10 +329,12 @@ export class Rhythm {
     }
     // the clock the notes are on: the tune's beats for dancing, the game's own time otherwise
     now0() { return this.dance ? this.V.beat() / this.V.bps() : 0; }
-    now() { return this.dance ? this.V.beat() / this.V.bps() : this.tk; }
+    // (dancing keeps one clock from its first note to its last: the tune's while it sounds, and on from there by the game's time if it stops)
+    now() { return this.dance ? this.clk : this.tk; }
     update(dt, inp) {
         const V = this.V, g = V.game, c = this.cfg, pl = g.player;
         this.tk += dt;
+        if (this.dance) { const b = V.beatLive(), want = b >= 0 ? b / V.bps() : -1; this.clk = want >= 0 && Math.abs(want - (this.clk + dt)) < 0.6 ? want : this.clk + dt; }
         const now = this.now(), n = c.n;
         // notes come on screen a little before they are due
         while (this.next < n && this.nt[this.next] - now <= c.lead) {
@@ -466,7 +469,7 @@ export class Bowling {
         this.wait = 0; this.last = 'Ten frames'; this.camS = 0; this.rollT = 0;
         if (it.pins) { it.pins.hidden = true; this.V.I.propsDirty = true; }
         this.rack();
-        g.player.place(this.fx - this.dx * 0.7, this.y, this.fz - this.dz * 0.7, Math.atan2(this.dx, this.dz));
+        g.player.place(this.fx - this.dx * 0.7 - this.rx * 0.42, this.y, this.fz - this.dz * 0.7 - this.rz * 0.42, Math.atan2(this.dx, this.dz));
     }
     rack() { const p = this.p; for (let i = 0; i < 10; i++) { p.x[i] = PIN_AT[i][0] * 0.152; p.s[i] = HEAD + PIN_AT[i][1] * 0.264; p.vx[i] = 0; p.vs[i] = 0; p.st[i] = 0; p.tilt[i] = 0; } this.stood = 10; }
     standing() { let n = 0; for (let i = 0; i < 10; i++) if (this.p.st[i] === 0) n++; return n; }
@@ -485,7 +488,8 @@ export class Bowling {
                 if (g.audio) g.audio.knock(30);
             }
             V.meter(this.charging ? this.pw : null);
-            g.player.pos.set(this.fx - this.dx * 0.7 + this.rx * this.sx, this.y, this.fz - this.dz * 0.7 + this.rz * this.sx);
+            // (the bowler stands beside the ball's line, not on it: the lane ahead is in view)
+            g.player.pos.set(this.fx - this.dx * 0.7 + this.rx * (this.sx - 0.42), this.y, this.fz - this.dz * 0.7 + this.rz * (this.sx - 0.42));
         } else if (this.state === 'roll') {
             this.rollT += dt;
             // spin: A and D bend the ball's path while it rolls, more the further it has gone
@@ -636,8 +640,8 @@ export class Bowling {
         this.camS += (want - this.camS) * Math.min(1, dt * 3);
     }
     camera(cam) {
-        const s = this.camS - 2.7, x = this.sx * 0.5;
-        look(cam, this.fx + this.dx * s + this.rx * x, this.y + 1.45 - this.camS * 0.12, this.fz + this.dz * s + this.rz * x, this.fx + this.dx * 7, this.y + 0.25, this.fz + this.dz * 7);
+        const s = this.camS - 2.7, x = this.sx * 0.6 + 0.22;
+        look(cam, this.fx + this.dx * s + this.rx * x, this.y + 1.62 - this.camS * 0.14, this.fz + this.dz * s + this.rz * x, this.fx + this.dx * 7, this.y + 0.25, this.fz + this.dz * 7);
     }
     hud() {
         const f = Math.min(10, this.frame + 1);

@@ -620,7 +620,33 @@ keep their state in typed arrays and make no objects per frame; the panel's text
 written five times a second, the falling notes are moved by the browser (one element
 made per note).
 
-COSTTABLE
+Measured with `node web/test/venues.mjs --quality verylow` (the lite build, the Very
+low preset, 960 x 540, software rendering on the shared build machine; the frame as seen
+from just inside the door with the HUD off, and from the pavement outside the same door;
+"own" is what the room draws that an ordinary shop would not: the moving meshes and
+canvases, and the kinds of furniture that are new, one draw call each):
+
+| Room | frame draw calls in the room | from the pavement outside | own: moving meshes and canvases + new kinds of furniture (of the kinds drawn) | things | people | venues' update, ms a frame |
+| --- | --- | --- | --- | --- | --- | --- |
+| Bar | 76 | 75 | 2 + 3 (of 12) | 15 | 3 | under 0.01 |
+| Night club | 73 | not measured | 2 + 0 (of 9) | 18 | 3 | 0.05 (the lights) |
+| Gym | 82 | 88 | 1 + 5 (of 10) | 19 | 3 | 0.02 |
+| Bowling alley | 72 | 77 | 1 + 6 (of 13) | 43 | 2 | under 0.01 |
+| Arcade | 81 | 94 | 3 + 2 (of 8) | 47 | 3 | 0.02 |
+| Cinema, the foyer | 77 | 85 | 2 + 4 (of 12) | 54 | 3 | 0.02 |
+| Cinema, the hall | 65 | 85 | 2 + 2 (of 4) | 54 | 3 | under 0.01 |
+
+All under the Very low budget of about 100 draw calls, and at or below the street
+outside. A game's own frame (script, the average and the longest of a whole game):
+darts 0.09 / 8.4 ms, pool 0.04 / 3.9, dancing 0.02 / 2.2, bench press 0.02 / 2.4,
+treadmill 0.02 / 4.9, punch bag 0.02 / 1.3, bowling 0.06 / 2.4, the arcade games 0.11
+to 0.13 / 3.1 (the longest is the first frame of a game: its panel and lanes are made
+then). Giving a place its building: 1.5 to 6 ms, once a place. Coming to a room (the
+canvases are drawn one a frame after that): 1 to 6 ms in the four-a-second pass. The
+interiors' own steps for these rooms: plan 0.1 to 0.5 ms, furnish 0.9 to 4 ms (8.7 once,
+with a second run on the machine). Shader programs: 109 when play starts and 109 after
+every room and game, the same as before this piece (it adds none to the loading
+screen either). Not measured: a real laptop's frame rate (there is none here).
 
 **For other code.** `game.venues.sites` (the places of these kinds, each with `venue`
 once it has its building: `{ id, x, z, door }`), `.rooms` (building id to the furnished
@@ -637,7 +663,7 @@ the test machine draws a few frames a second), and checks the drink, the police 
 it, the fee, the doorman, the hours, the scoring of bowling by the rules, the save.
 `activitymap.mjs --play 1` plays one of each kind by script (`venues.selfTest`).
 
-**Limits.** The dartboard and the bar's furniture do not know where the room's inner
+**Limits.** Esc stops a game, but a browser that holds the mouse uses the first Esc to let it go: X always works. The strength a day and the club's paid door go by time played, not by the clock that a film or a sleep moves on. A film left early still uses up its ticket. Where a building stands on a slope the land can come up through the floor, as in any building there; a flat site is preferred. The dartboard and the bar's furniture do not know where the room's inner
 stair core is beyond keeping clear of it: in a building of several storeys the core
 stands in the room. A venue takes whatever building is nearest that is big enough, so a
 bar can be in what looks like a house, and where the walls are shop windows the room is
