@@ -42,7 +42,11 @@ export function cameraApp(game, phone) {
     // The viewfinder (a screen of its own on top of the camera's menu).
     const finder = (selfie) => phone.push('Camera', () => {
         const g = game, rig = g.rig, root = phone.e.root, over = $('phonecam');
-        const st = phone.cam = { selfie: !!selfie, zoom: 1, yaw: 0, pitch: 0, shoot: false, down: true, lens: null };
+        const st = phone.cam = { selfie: !!selfie, zoom: 1, yaw: 0, pitch: 0, shoot: false, lens: null };
+        // a click on the game takes the picture (heard as it happens: a quick click can begin and end between two frames)
+        const cv = g.canvas || g.renderer.domElement;
+        const click = (e) => { if (e.button === 0) st.shoot = true; };
+        cv.addEventListener('mousedown', click);
         const mode0 = rig.mode;
         const setMode = () => { if (g.mode === 'foot') rig.mode = st.selfie ? 0 : 1; $('phonecam-mode').textContent = st.selfie ? 'Selfie' : 'Photo'; };
         root.classList.add('cam');
@@ -71,6 +75,7 @@ export function cameraApp(game, phone) {
             keys: '',
             close: () => {
                 phone.cam = null;
+                cv.removeEventListener('mousedown', click);
                 root.classList.remove('cam');
                 over.classList.add('hidden');
                 if (g.state === 'playing') g.ui.showHud(true);
@@ -86,11 +91,9 @@ export function cameraApp(game, phone) {
                     default: return false;
                 }
             },
-            // every frame while framing: a click takes the picture; in a selfie the look moves the lens, not the character
+            // every frame while framing: in a selfie the look moves the lens, not the character
             frame: (dt, input) => {
-                const s = input.state, down = !!(input.buttons & 1);
-                if (down && !st.down) st.shoot = true;
-                st.down = down;
+                const s = input.state;
                 if (st.selfie) {
                     st.yaw = Math.max(-0.9, Math.min(0.9, st.yaw - s.lookX));
                     st.pitch = Math.max(-0.35, Math.min(0.6, st.pitch + s.lookY));

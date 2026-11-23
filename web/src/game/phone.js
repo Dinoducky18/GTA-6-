@@ -281,6 +281,7 @@ export class Phone {
         g.input.releaseLock();
         if (g.weapons && g.weapons.wheel) g.weapons.wheel.hide(false);
         this.tickT = 0;
+        this.padPrev = -1; this.padT = 0.5;      // (what is held on the gamepad now is not a press)
         this.shown = (this.shown || 0) + 1;
         if (app) this.openApp(app); else this.render();
         this.sound();
@@ -446,7 +447,7 @@ export class Phone {
     // The gamepad while the phone is out: d-pad or left stick, A, B (with a repeat when held).
     pad(dt, input) {
         const gp = input.gp;
-        if (!gp) { this.padPrev = 0; return; }
+        if (!gp) return;
         const b = (i) => { const x = gp.buttons[i]; return x && (x.pressed || x.value > 0.5) ? 1 : 0; };
         const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
         let bits = 0;
@@ -470,7 +471,6 @@ export class Phone {
     // The game's update (a system): only timers while the phone is away.
     update(dt, game) {
         if (this.callT > 0) this.callT -= dt;
-        if (this.isOpen) this.padPrev = this.padPrev || 0; else this.padPrev = -1;
         this.feed.update(dt);
         if (this.svc.active) this.svc.update(dt);
         void game;

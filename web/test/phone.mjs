@@ -315,7 +315,7 @@ try {
         log(`a cab called: ${JSON.stringify(c0)}`);
         check(!c0.why && c0.stage, `the cab did not take the call (${JSON.stringify(c0)})`);
         await fast(true);
-        await until(() => { const s = window.__NH.phone.svc; return !s.cab || s.cab.stage === 'wait'; }, null, 400000).catch(() => {});
+        await until(() => { const s = window.__NH.phone.svc; return !s.cab || (s.cab.stage === 'wait' && s.cab.car.speed < 0.3); }, null, 400000).catch(() => {});
         await fast(false);
         // (walk up to it: put beside it, the walk is not what is tested)
         const c1 = await ev(() => {
@@ -346,11 +346,12 @@ try {
         await until(() => window.__NH.state === 'paused', null, 60000);
         await frames(3);
         await pic('52_cab_map');
-        const mapBox = await ev(() => { const r = document.getElementById('bigmap').getBoundingClientRect(); return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.42 }; });
+        const mapBox = await ev(() => { const r = document.getElementById('bigmap').getBoundingClientRect(); return { x: r.left + r.width * 0.26, y: r.top + r.height * 0.36 }; });      // (Sunset Hills: streets)
+        await ev((b) => { const e = document.elementFromPoint(b.x, b.y); window.__hit = e ? e.id || e.className || e.tagName : null; }, mapBox);
         await page.mouse.click(mapBox.x, mapBox.y);
         await until(() => window.__NH.state === 'playing' && window.__NH.phone.isOpen && window.__NH.phone.stack.length === 3, null, 120000).catch(() => {});
         await frames(2);
-        const c3 = await ev(() => { const g = window.__NH, ph = g.phone; return { state: g.state, title: document.getElementById('ph-title').textContent, rows: ph.items.map((r) => `${r.tEl.textContent} / ${r.sEl.textContent}`), text: document.querySelector('.ph-text') ? document.querySelector('.ph-text').textContent : '', wp: !!g.nav.waypoint }; });
+        const c3 = await ev(() => { const g = window.__NH, ph = g.phone; return { state: g.state, title: document.getElementById('ph-title').textContent, rows: ph.items.map((r) => `${r.tEl.textContent} / ${r.sEl.textContent}`), text: document.querySelector('.ph-text') ? document.querySelector('.ph-text').textContent : '', wp: !!g.nav.waypoint, note: document.getElementById('pausenote').textContent, picking: ph.svc.picking, mine: !!ph.svc.unpick, stage: ph.svc.cab ? ph.svc.cab.stage : null, el: window.__hit }; });
         log(`a click on the map: ${JSON.stringify(c3)}`);
         check(c3.title === 'Fare' && /Ride there: \$\d+/.test(c3.rows[0] || '') && /Skip the ride: \$\d+/.test(c3.rows[1] || '') && /by road/.test(c3.text), `the click on the map did not come back with a fare (${JSON.stringify(c3)})`);
         check(!c3.wp, 'the click that chose the cab\'s destination also set the player\'s waypoint');

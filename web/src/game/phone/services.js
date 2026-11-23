@@ -75,11 +75,17 @@ export class Services {
         if (!from) from = { x: kerb.x - Math.sin(kerb.yaw) * 30, z: kerb.z - Math.cos(kerb.yaw) * 30, yaw: kerb.yaw };
         if (!this.cars) this.cars = new MissionCars(g);
         const cab = this.cab = { stage: 'call', t: 0, car: null, to: { x: kerb.x, z: kerb.z, yaw: kerb.yaw }, dest: null, fare: 0, total: 0, stuck: 0, wait: 0 };
-        this.cars.spawn({ kind: 'taxi', mode: 'route', to: cab.to, speed: 13 }, from.x, from.z, from.yaw, (car) => { cab.car = car; car.cab = true; car.name = 'Harbor Cabs taxi'; });
+        this.cars.spawn({ kind: 'taxi', mode: 'route', to: cab.to, speed: 13, paint: 0xf2c200, finish: 'gloss', tint: 0.3 }, from.x, from.z, from.yaw, (car) => { cab.car = car; car.cab = true; car.name = 'Harbor Cabs taxi'; });
         return null;
     }
     near(r) { const c = this.cab && this.cab.car, p = this.game.player.pos; return !!c && Math.hypot(c.group.position.x - p.x, c.group.position.z - p.z) < r; }
     park(car) { const a = car.ai; a.mode = 'park'; a.pts = null; }
+    // A cab that stands: the brake while it still rolls forwards, then only the handbrake (at a
+    // standstill the brake pedal is reverse: vehicles/car.js, and game.cleanupVehicles for the same reason)
+    hold(car) {
+        const c = car.controls, fwd = car.forwardSpeed ? car.forwardSpeed() : car.speed;
+        c.throttle = 0; c.steer = 0; c.handbrake = 1; c.brake = fwd > 0.8 ? 1 : 0;
+    }
     go(car, to, speed) {
         const a = car.ai;
         a.mode = 'route'; a.stopped = false; a.arrived = false; a.speed = speed;
@@ -145,8 +151,9 @@ export class Services {
     pickOnMap() {
         const g = this.game, ui = g.ui;
         this.picking = true; this.picked = null;
-        this.phone.hide();
+        // (paused first: putting the phone away in play captures the mouse again, and the map needs it free)
         g.pause();
+        this.phone.hide();
         if (g.state !== 'paused') { this.picking = false; return; }
         const prev = ui.maps.onPick;
         this.unpick = () => { if (ui.maps.onPick === mine) ui.maps.onPick = prev; this.unpick = null; };
@@ -315,12 +322,13 @@ export class Services {
         }
         const c = car.group.position, P = g.player.pos;
         if (this.inCab) { P.copy(c); g.player.vel.set(0, 0, 0); }
+        if (car.ai.mode === 'park') this.hold(car);
         switch (cab.stage) {
             case 'come': {
                 const d = Math.hypot(cab.to.x - c.x, cab.to.z - c.z);
                 // (a cab that cannot get through is at the kerb all the same after a while)
                 if (cab.t > 70 && d > 12) { car.place(cab.to.x, g.world.groundAt(cab.to.x, cab.to.z), cab.to.z, cab.to.yaw); }
-                if (car.ai.arrived || d < 9 || cab.t > 70 || Math.hypot(P.x - c.x, P.z - c.z) < 7) {
+                if (car.ai.arrived || d < 9 || cab.t > 70 || (car.speed < 3 && Math.hypot(P.x - c.x, P.z - c.z) < 7)) {
                     this.park(car);
                     cab.stage = 'wait'; cab.t = 0;
                     g.ui.toast(`${CAB}: your cab is here`, { kind: 'good', key: 'cab', secs: 4 });
