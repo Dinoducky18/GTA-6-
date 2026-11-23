@@ -87,6 +87,7 @@ thing on offer (G), and both sticks pressed together put the hands up.
 | Disasters | Tornado, hurricane, earthquake, flood, wildfire, blizzard: rare, each announced by a warning, each with a beginning, a peak and an aftermath with closed roads and emergency vehicles, each dangerous; a setting for how often (off, rare, often) and buttons to start one |
 | Sea | A wave shader all round the island and on the lake: rolling waves, ripples, Fresnel reflection of the sky, sun glint, turquoise shallows, foam at the shore |
 | Driving | Rigid body on four ray-cast springs, Pacejka-like tyre grip inside a load-dependent friction circle, weight transfer, anti-roll bars, automatic gearbox and torque curve, handbrake drifts, wet roads and sand cost grip; crashes dent the body and its panels where they happen, bumpers and mirrors come off and tumble, bonnet, boot and doors pop their catches and flap, glass cracks and then breaks out, lamps go dark, tyres burst, a badly damaged engine smokes; props break off and tumble (hydrants gush); chase and bonnet cameras; speedometer, rev counter, gear and damage on the HUD |
+| Crash damage | A crash shows on every car and on both physics models (see "Crash damage that shows"): the body folds at the end that hit while the cabin holds, bonnet, boot and doors spring open, hang and come off, bumpers and mirrors fly, glass cracks and breaks where it was hit, lamps go out, wheels are knocked out of line and steer wrong, pieces scatter, the engine steams, smokes, cuts out and in the end burns; the crunch is as loud as the energy lost, the camera shakes and the driver is hurt by a stop from speed. The damage stays with each character's car over a save. With the frame counter on, a second line reads "body: 180 nodes, 1,260 beams, 14 bent, 3 broken"; Settings has "Crash detail" (Simple or Full) |
 | Cars | 82 cars, trucks and buses grown by one body generator from a catalogue of real models (list below): bodies lofted from cross-sections with wheel arches and flares, a glasshouse with real window openings and tinted glass, an interior (seats, dashboard, steering wheel), doors, bonnet and boot as hinged panels with shut lines, bumpers, grilles, lamps shaped per model (head, brake, reversing and indicator lamps work), mirrors, handles, plates, exhausts, wipers; wheels with a tyre section, seven rim designs, brake discs and calipers; clear-coat paint with metallic flake. Names as lettering only, no logos. A model file can replace any generated body (see "Car models from files") |
 | Traffic | Lanes on the road graph, intelligent-driver car following, red lights, giving way, indicators, horns; every model of the catalogue drives past, with buses, trucks, an ambulance or a fire engine now and then, and a driver you can see at the wheel of the cars near you; a car that is hit or taken becomes a full physics car |
 | People | In the full build, a hundred different people (`humanroster.js`) drawn as skinned human meshes made from a CC0 base mesh: modelled faces with eyes that blink, look about and shine wet, brows, lashes, teeth; porous skin with freckles, moles, stubble, scars and tattoos, sweat that builds with effort and heat; fitted clothes with weave and creases, hats, glasses and bags; strand hair (up to 5,000 strands a head from 256 simulated guide strands) and beards for the nearest, cards and shells further off. They walk the pavements each with a gait of their own (stride, sway, stoop by age, build and mood), turn corners, wait for the green man and cross at the zebras, stop to talk, phone, text, sit on benches, jump out of the way, flee, shake a fist when honked at, get knocked over (an active ragdoll near the camera) and get up again. The lite build keeps the older jointed figures of blocks (see People) |
@@ -3603,16 +3604,32 @@ has changed. The lattice's size is read from `handle.dims` (3 x 4 x 8 or 9 there
 uneven spacing from `handle.cageRest`; nothing is assumed. Each vertex of every
 full-detail piece of the body (the shell with its interior, each panel, all the glass) is
 bound once to the eight nodes of its cell (`bindLattice(dims, cageRest, positions)`) and
-follows them; the normals of the skin are smoothed again. `setCage` keeps the handle, and
-every frame after that (`applySoftState(car)`, called from `game/carfx.js`):
+follows them. `car.setCage(cage, handle, normals = true)` moves only the vertices whose
+nodes have moved since the last call (by more than half a millimetre), by the change of
+their nodes since then, not afresh from where they were built: so whatever else has bent
+the mesh stays (a fold the car took on the cheap model, a windscreen that has sagged),
+only the buffers of the pieces that hold such vertices are uploaded, and nothing is
+allocated after the first call (`car.softSkin` keeps the cage as the mesh last followed
+it; `Car.repair` clears it). It returns the number of vertices moved. With `normals`
+false the normals of the skin are left for a later call (they cost as much as moving
+the vertices): the hook does that between the updates of a crash in progress under
+"Crash detail: Simple". Panes that were broken out stay out (`keepPanesOut`). `setCage`
+keeps the handle, and every frame after that (`applySoftState(car, dt)`, called from
+`game/carfx.js`):
 
 - the panels take `handle.parts` (8 numbers a part: state, centroid, quaternion) by the
   names in `handle.partNames`: `door_fl door_fr door_rl door_rr bonnet boot bumper_f
   bumper_r` are `car.parts.doorFL doorFR doorRL doorRR bonnet boot bumperF bumperR`. A part
-  in state 1 or 2 is placed by the solver's centroid and attitude (so it swings on its
-  hinge when the latch has gone and falls away when the hinge has); in state 0 it is the
-  game's own (a door opened by hand). A part the model does not have (a two-door car's
-  rear doors, a bus's doors) is ignored;
+  in state 1 or 2 is placed by how the solver's part has moved and turned since it came
+  loose (so it swings on its hinge when the latch has gone and falls away when the hinge
+  has) and keeps the shape it had at that moment (`setCage` leaves a loose panel alone:
+  the crush is not shown twice); in state 0 it is the game's own (a door opened by hand)
+  and follows the cage like the rest of the body. A bonnet, boot or door whose latch has
+  gone but which the solver holds within nine degrees of shut is shown ajar: a bonnet
+  lifts with the speed (9 degrees standing, 40 at 50 km/h, up to its stop) and bounces
+  with the car. A torn-off part is handed to the effects when the car stops being a soft
+  body, and lies where it lay (`softbody_game.js`, `demote`). A part the model does not
+  have (a two-door car's rear doors, a bus's doors) is ignored;
 - the wheels take camber and toe from the axle direction in `handle.wheels` (14 numbers a
   wheel), on top of the position, steering and spin the hook sets, and a tyre whose state
   is 2 is shown burst.

@@ -334,8 +334,26 @@ async function crash(q, kind, scen, soft) {
 
 // ---------------------------------------------------------------------- the cost of a 60 km/h crash, frame by frame
 async function cost(q, soft) {
+    // (three crashes of three new cars: one frame of a busy test machine can be long for reasons of its own;
+    // the run whose longest crash frame is the middle one of the three is the one printed)
+    const runs = [];
+    for (let rep = 0; rep < 3; rep++) runs.push(await costOnce(q, soft));
+    runs.sort((a, b) => a.worst - b.worst);
+    const { frames, win, before } = runs[1];
+    const mean = (k, l) => l.reduce((a, f) => a + f[k], 0) / (l.length || 1), max = (k, l) => l.reduce((a, f) => Math.max(a, f[k]), 0);
+    console.log(`cost of a 60 km/h crash, ${q}, soft bodies ${soft ? 'on' : 'off'} (saloon; main thread, milliseconds; nothing drawn; the middle one of three runs, whose longest crash frames cost the car ${runs.map((r) => r.worst.toFixed(1)).join(', ')} ms):`);
+    console.log(`  driving before the wall (${before.length} frames): the car's own work per frame mean ${(mean('sync', before) + mean('step', before) + mean('fx', before)).toFixed(2)} ms, mesh updates ${before.reduce((a, f) => a + f.skins, 0)}`);
+    console.log(`  the ${win.length} frames from the impact: the car's work (step, picture, effects) mean ${(mean('sync', win) + mean('step', win) + mean('fx', win)).toFixed(2)} ms, longest ${max('car', win).toFixed(2)}, of which moving the mesh ${max('skin', win).toFixed(2)}; mesh updates ${win.reduce((a, f) => a + f.skins, 0)}; effects mean ${mean('fx', win).toFixed(2)} longest ${max('fx', win).toFixed(2)}; whole script mean ${mean('script', win).toFixed(1)} longest ${max('script', win).toFixed(1)}; solver ${max('us', win).toFixed(0)} us per sub-step, load ${max('load', win).toFixed(2)}`);
+    const grew = win.reduce((a, f) => a + Math.max(0, f.heap), 0);
+    console.log(`  memory taken by the page's script over these frames: ${(grew / 1024).toFixed(0)} kB (everything the game does in them, not only the crash)`);
+    console.log('  frame by frame from the impact (t s | frame ms | script | car step and picture | of it moving the mesh | vertices moved | normals | effects | km/h | beams broken):');
+    for (const f of win.slice(0, 26)) console.log(`    ${f.t.toFixed(2)} | ${f.ms.toFixed(1)} | ${f.script.toFixed(1)} | ${(f.sync + f.step).toFixed(2)} | ${f.skin.toFixed(2)} | ${f.verts} | ${f.normals ? 'yes' : ''} | ${f.fx.toFixed(2)} | ${f.speed.toFixed(0)} | ${f.broken}`);
+    void frames;
+    return { q, soft, frames: win, worst: runs.map((r) => r.worst) };
+}
+async function costOnce(q, soft) {
     await page.evaluate(([soft]) => { const T = window.__T; T.road(); T.fresh('saloon', soft, 48, 0, 0); }, [soft]);
-    await waitFor((soft) => { const v = window.__T.car; return window.__NH.vehicle === v && v.speed < 0.3 && (soft ? v._soft && v._soft.handle.ready && v._soft.bound !== false : !v._soft); }, soft);
+    await waitFor((soft) => { const v = window.__T.car; return window.__NH.vehicle === v && v.speed < 0.3 && (soft ? v._soft && v._soft.handle.ready && v._soft.bound === true : !v._soft) && (!window.__NH.crashFx || (v.crashWarm && v.crashWarm.done)); }, soft);
     await waitTime(0.5);
     await page.evaluate(() => {
         const g = window.__NH, T = window.__T, car = T.car;
@@ -344,8 +362,7 @@ async function cost(q, soft) {
         const wrap = (obj, name, key) => { const f = obj[name]; if (!f || f.__w) return; const w = function (...a) { const t = performance.now(); const r = f.apply(this, a); C.cur[key] = (C.cur[key] || 0) + performance.now() - t; return r; }; w.__w = true; obj[name] = w; };
         C.cur = {};
         wrap(car, 'syncVisual', 'sync'); wrap(car, 'step', 'step');
-        if (g.carFx) wrap(g.carFx, 'update', 'fx');
-        if (g.crashFx) wrap(g.crashFx, 'update', 'crashfx');
+        for (const sys of [g.carFx, g.crashFx]) if (sys) { const f = sys.update; sys.update = function (...a) { const t = performance.now(); const r = f.apply(this, a); C.cur.fx = (C.cur.fx || 0) + performance.now() - t; return r; }; T.unwrap = (T.unwrap || []).concat([[sys, f]]); }
         if (car.setCage) { const f = car.setCage; car.setCage = (c, h, n) => { const t = performance.now(); const k = f(c, h, n); C.cur.skin = (C.cur.skin || 0) + performance.now() - t; C.cur.skins = (C.cur.skins || 0) + 1; C.cur.verts = (C.cur.verts || 0) + (k || 0); if (n !== false) C.cur.normals = 1; return k; }; }
         // (the cheap model: the fold and the dent are done inside crash())
         { const f = car.crash; car.crash = function (...a) { const t = performance.now(); const r = f.apply(this, a); C.cur.skin = (C.cur.skin || 0) + performance.now() - t; C.cur.skins = (C.cur.skins || 0) + 1; return r; }; }
@@ -354,25 +371,16 @@ async function cost(q, soft) {
         T.each = () => {
             const now = performance.now();
             const h = car._soft ? car._soft.handle : null;
-            C.frames.push({ t: +(g.realTime - C.t0).toFixed(3), ms: +(now - last).toFixed(2), script: +(g.lastScript || 0).toFixed(2), sync: +(C.cur.sync || 0).toFixed(3), skin: +(C.cur.skin || 0).toFixed(3), skins: C.cur.skins || 0, verts: C.cur.verts || 0, normals: C.cur.normals || 0, fx: +((C.cur.fx || 0) + (C.cur.crashfx || 0)).toFixed(3), step: +(C.cur.step || 0).toFixed(3), speed: +(car.speed * 3.6).toFixed(1), heap: mem() - m0, us: g.soft ? +g.soft.host.stats.usPerSubstep.toFixed(1) : 0, load: g.soft ? +g.soft.host.stats.load.toFixed(3) : 0, broken: h ? h.broken : 0 });
+            C.frames.push({ t: +(g.realTime - C.t0).toFixed(3), ms: +(now - last).toFixed(2), script: +(g.lastScript || 0).toFixed(2), sync: +(C.cur.sync || 0).toFixed(3), skin: +(C.cur.skin || 0).toFixed(3), skins: C.cur.skins || 0, verts: C.cur.verts || 0, normals: C.cur.normals || 0, fx: +(C.cur.fx || 0).toFixed(3), step: +(C.cur.step || 0).toFixed(3), car: +((C.cur.sync || 0) + (C.cur.step || 0) + (C.cur.fx || 0)).toFixed(3), speed: +(car.speed * 3.6).toFixed(1), heap: mem() - m0, us: g.soft ? +g.soft.host.stats.usPerSubstep.toFixed(1) : 0, load: g.soft ? +g.soft.host.stats.load.toFixed(3) : 0, broken: h ? h.broken : 0 });
             last = now; C.cur = {}; m0 = mem();
         };
         T.launch(car, 60 / 3.6, 0, 0, 0);
     });
     await waitTime(3);
-    const frames = await page.evaluate(() => { const T = window.__T; T.each = null; return T.cost.frames; });
+    const frames = await page.evaluate(() => { const T = window.__T; T.each = null; for (const [sys, f] of T.unwrap || []) sys.update = f; T.unwrap = []; return T.cost.frames; });
     const i0 = frames.findIndex((f, i) => i > 2 && f.speed < frames[1].speed - 6);
-    const win = frames.slice(Math.max(0, i0 - 3), i0 + 40);
-    const mean = (k, l) => l.reduce((a, f) => a + f[k], 0) / (l.length || 1), max = (k, l) => l.reduce((a, f) => Math.max(a, f[k]), 0);
-    const before = frames.slice(0, Math.max(1, i0 - 3));
-    console.log(`cost of a 60 km/h crash, ${q}, soft bodies ${soft ? 'on' : 'off'} (saloon; main thread, milliseconds; nothing drawn):`);
-    console.log(`  driving before the wall (${before.length} frames): the car's own work per frame mean ${(mean('sync', before) + mean('step', before) + mean('fx', before)).toFixed(2)} ms, mesh updates ${before.reduce((a, f) => a + f.skins, 0)}`);
-    console.log(`  the ${win.length} frames from the impact: car work mean ${(mean('sync', win) + mean('step', win) + mean('fx', win)).toFixed(2)} ms, longest ${max('sync', win).toFixed(2)} (sync) and ${max('step', win).toFixed(2)} (step), of which moving the mesh ${max('skin', win).toFixed(2)}; mesh updates ${win.reduce((a, f) => a + f.skins, 0)}; effects mean ${mean('fx', win).toFixed(2)} longest ${max('fx', win).toFixed(2)}; whole script mean ${mean('script', win).toFixed(1)} longest ${max('script', win).toFixed(1)}; solver ${max('us', win).toFixed(0)} us per sub-step, load ${max('load', win).toFixed(2)}`);
-    const grew = win.reduce((a, f) => a + Math.max(0, f.heap), 0);
-    console.log(`  memory taken by the page's script over these frames: ${(grew / 1024).toFixed(0)} kB (everything the game does in them, not only the crash)`);
-    console.log('  frame by frame from the impact (t s | frame ms | script | car step and sync | of it moving the mesh | vertices moved | normals | effects | km/h | beams broken):');
-    for (const f of win.slice(0, 30)) console.log(`    ${f.t.toFixed(2)} | ${f.ms.toFixed(1)} | ${f.script.toFixed(1)} | ${(f.sync + f.step).toFixed(2)} | ${f.skin.toFixed(2)} | ${f.verts} | ${f.normals ? 'yes' : ''} | ${f.fx.toFixed(2)} | ${f.speed.toFixed(0)} | ${f.broken}`);
-    return { q, soft, frames: win };
+    const win = frames.slice(Math.max(0, i0 - 3), i0 + 40), before = frames.slice(0, Math.max(1, i0 - 3));
+    return { frames, win, before, worst: win.reduce((a, f) => Math.max(a, f.car), 0) };
 }
 
 // ---------------------------------------------------------------------- the damage stays with the car over a save
@@ -382,6 +390,8 @@ async function saved(q, soft) {
         const g = window.__NH, T = window.__T, s = T.road();
         T.drive = null; T.each = null; T.crashes.length = 0; T.sounds.length = 0; T.shake = 0;
         g.settings.softBody = soft;
+        // (the setting is kept too: the game that is loaded again has soft bodies on or off as this one)
+        try { const k = 'sbs.settings.v1', st = JSON.parse(localStorage.getItem(k) || '{}'); st.softBody = soft; localStorage.setItem(k, JSON.stringify(st)); } catch (e) { /* storage blocked */ }
         if (g.vehicle !== g.ownCar) { if (g.vehicle) g.exitVehicle(true); g.player.knock = 0; g.ownCar.awake = true; g.enterVehicle(g.ownCar, true); }
         if (T.car && T.car !== g.ownCar) { g.removeVehicle(T.car); }
         T.car = g.ownCar; T.parkedOwn = false;

@@ -19,9 +19,10 @@
 // Nothing here runs for a car that has not crashed: the cars with something to show are kept in a list.
 
 import * as THREE from 'three';
-import { crackPane, breakLamp, detachPart } from '../vehicles/carparts.js';
+import { crackPane, breakLamp, detachPart, smoothSkin } from '../vehicles/carparts.js';
 import { bindLattice } from '../vehicles/cage.js';
 import { crashDetailOf } from '../core/settings.js';
+import { warmCrumple, CRUMPLE_STATS } from '../vehicles/crumple.js';
 
 const PIECES = 96, STRIDE = 14;        // x y z  vx vy vz  qx qy qz qw  spin  life  size  lain
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matrix4();
@@ -49,6 +50,7 @@ export class CrashFx {
         this.win = { on: false, car: null, until: 0, v0: 0, vmin: 0, acc: 0, soundAt: 0, last: 0 };
         this.ring = new Float32Array(8); this.ri = 0;
         this.counts = { crashes: 0, pieces: 0, crunches: 0, hurt: 0, stalls: 0, fires: 0, panes: 0, lamps: 0 };
+        this.foldStats = CRUMPLE_STATS;      // what the cheap model's last fold cost (the crash test reads it)
     }
 
     simple() { return crashDetailOf(this.game.settings) === 'simple'; }
@@ -213,10 +215,27 @@ export class CrashFx {
         if (v.gear < 0) v.controls.brake = 0; else v.controls.throttle = 0;
     }
 
+    // The car the player drives is made ready for its first crash a piece a frame, from the moment they get in:
+    // which vertices of the shell and of each panel are one point (for the normals of bent metal), the copies
+    // of the glass as built, and one cold run of the fold. Left to the crash itself all of that was in the
+    // frame of the impact, the longest frame of the crash.
+    warm(v) {
+        const w = v.crashWarm || (v.crashWarm = { i: -1, k: 0, names: v.parts ? Object.keys(v.parts) : [] });
+        if (w.i < 0) { if (v.smoothNormals && v.model && v.model.bodyVerts && !v.weld) v.smoothNormals(); w.i = 0; return; }
+        if (w.i < w.names.length) {
+            const p = v.parts[w.names[w.i++]];
+            if (p && !p.gone && p.mesh.geometry.userData.skinVerts && !p.mesh.geometry.userData.weld) smoothSkin(p.mesh.geometry, p.base);
+            return;
+        }
+        // ... and the fold of the cheap model (a soft body takes it too when it hits a car that is not one)
+        if (!warmCrumple(v, w.k++)) w.done = true;
+    }
+
     // ------------------------------------------------------------------ every frame
     update(dt, game) {
         this.pieces(dt);
         const v = game.vehicle && game.vehicle.type === 'car' ? game.vehicle : null;
+        if (v && !(v.crashWarm && v.crashWarm.done)) this.warm(v);
         const W = this.win;
         if (v) {
             const sp = v.speed;

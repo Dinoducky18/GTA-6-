@@ -576,15 +576,23 @@ export class Car {
     smoothNormals() {
         const n = this.model.bodyVerts;
         if (!this.weld) {
-            const map = new Map();
-            this.weld = new Int32Array(n);
-            for (let i = 0; i < n; i++) {
-                const key = `${Math.round(this.basePos[i * 3] * 1000)},${Math.round(this.basePos[i * 3 + 1] * 1000)},${Math.round(this.basePos[i * 3 + 2] * 1000)}`;
-                let id = map.get(key);
-                if (id === undefined) { id = map.size; map.set(key, id); }
-                this.weld[i] = id;
+            // (which vertices are one point: the same for every car of a model, so it is worked out once per
+            // model; the key is the position in millimetres as one number, three 16-bit fields. It used to be a
+            // string per vertex and per car: 20 to 30 ms in the frame of a car's first crash)
+            let w = this.model.bodyWeld;
+            if (!w || w.length !== n) {
+                const map = new Map(), bp = this.basePos;
+                w = new Int32Array(n);
+                for (let i = 0; i < n; i++) {
+                    const key = ((Math.round(bp[i * 3] * 1000) + 32768) * 65536 + (Math.round(bp[i * 3 + 1] * 1000) + 32768)) * 65536 + (Math.round(bp[i * 3 + 2] * 1000) + 32768);
+                    let id = map.get(key);
+                    if (id === undefined) { id = map.size; map.set(key, id); }
+                    w[i] = id;
+                }
+                this.model.bodyWeld = w; this.model.bodyWeldCount = map.size;
             }
-            this.weldN = new Float32Array(map.size * 3);
+            this.weld = w;
+            this.weldN = new Float32Array(this.model.bodyWeldCount * 3);
         }
         const pos = this.bodyGeo.attributes.position.array, nor = this.bodyGeo.attributes.normal.array, acc = this.weldN;
         acc.fill(0);

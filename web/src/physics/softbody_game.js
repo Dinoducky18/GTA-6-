@@ -26,8 +26,9 @@ import { SOFT } from './softbody.js';
 import { SOFTVEHICLE } from './softbody_vehicle.js';
 import { obbVs } from '../world/collision.js';
 import { updateParts } from '../vehicles/carparts.js';
-import { bindLattice } from '../vehicles/cage.js';
+import { bindLattice, warmSoftCage } from '../vehicles/cage.js';
 import { detachPart } from '../vehicles/carparts.js';
+import { crumple } from '../vehicles/crumple.js';
 import { crashDetailOf } from '../core/settings.js';
 
 const NEAR = 30, FAR = 45;        // metres from the player: promote inside NEAR, demote beyond FAR
@@ -259,14 +260,20 @@ function promote(game, car, priority) {
                 // The binding of the mesh to the cage is 15 to 25 ms of work (30,000 to 50,000 vertices): done
                 // 600 vertices a frame from the moment the body is there (about a second in all, a third of a
                 // millisecond a frame), 4,000 a frame once a dent is waiting for it.
-                if (!st.bound) st.bound = this.bindCage ? this.bindCage(h, key !== st.shown ? 4000 : 600) : true;
+                if (!st.bound) {
+                    st.bound = this.bindCage ? this.bindCage(h, key !== st.shown ? 4000 : 600) : true;
+                    if (st.bound && key === st.shown) warmSoftCage(this, h);       // (nothing to show yet: the code that will show it is run once)
+                }
                 if (due && st.bound) {
                     st.shown = key; st.skinAt = S.clock;
-                    this.setCage(h.cage, h, !S.simple);
-                    st.normalsAt = S.simple ? S.clock + 0.25 : 0;
+                    // (the normals: ten times a second at most while the shape is changing, with "Crash detail:
+                    // Simple" only once it has stopped; whatever is left out is made up a moment later, below)
+                    const normals = !S.simple && S.clock - (st.normalsDone || -1) > 0.1;
+                    this.setCage(h.cage, h, normals);
+                    if (normals) { st.normalsDone = S.clock; st.normalsAt = 0; } else st.normalsAt = S.clock + (S.simple ? 0.25 : 0.1);
                     // glass, lamps and mirrors where the body has bent (game/crashfx.js)
                     if (game.crashFx) game.crashFx.onShape(this, h);
-                } else if (st.normalsAt && S.clock > st.normalsAt && st.bound) { st.normalsAt = 0; this.setCage(h.cage, h, true); }
+                } else if (st.normalsAt && S.clock > st.normalsAt && st.bound) { st.normalsAt = 0; st.normalsDone = S.clock; this.setCage(h.cage, h, true); }
             } else if (due && this.bodyGeo && this.basePos) {
                 // a car without panels of its own: its one mesh follows the cage here
                 st.shown = key; st.skinAt = S.clock;
@@ -302,6 +309,20 @@ function promote(game, car, priority) {
         this.lastImpact = impact;
         if (this.onCrash) this.onCrash(this, impact, px, py, pz);
         st.hit = { x: px, y: py, z: pz, impact };
+        // The push reaches the solver as momentum and a small dent (the game's contact is one point between two
+        // boxes): at 60 km/h into the back of a car the soft body's nose moved 4 to 9 cm while the car it hit,
+        // on the cheap model, folded half a metre. So the drawn body takes the cheap model's fold here as well
+        // (vehicles/crumple.js; the mesh keeps it under whatever the solver bends afterwards), unless what it
+        // met is another soft body: those two the solver has collide node by node.
+        if (impact > 6.5 && this.bodyGeo && this.basePos) {
+            for (let i = 0; i < S.cars.length; i++) { const o = S.cars[i]; if (o !== this && Math.hypot(o.pos.x - px, o.pos.z - pz) < o.hl + 1) return; }
+            const inv = _q.copy(this.quat).invert();
+            const lp = _v.set(px - this.pos.x, py - this.pos.y, pz - this.pos.z).applyQuaternion(inv);
+            lp.y += cg;
+            const ld = _e.set(dx, 0, dz).applyQuaternion(inv).normalize();
+            crumple(this, lp, ld, impact * 0.75, { soft: true });
+            this.damage += Math.min(0.35, (impact - 2) * 0.022) / (this.armour || 1) * 0.5;      // (step() keeps what the game adds)
+        }
     };
     car.repair = function () {
         this._softSaved = null; this._softExtra = 0;

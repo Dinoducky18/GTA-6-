@@ -526,6 +526,7 @@ export class Traffic {
     // even in a junction, easing into the lane; otherwise away as soon as nobody is looking.
     rejoin(game, cam, fwd) {
         const vs = game.vehicles;
+        let stood = 0, far = null, farD = 0;        // crashed cars left standing in sight, and the one furthest from the player
         for (let k = vs.length - 1; k >= 0; k--) {
             const v = vs[k];
             if (!v.bumped || v === game.vehicle || v === game.ownCar || v.owned || v.rental || v.onFire || v.wreck || v.burning) continue;
@@ -560,8 +561,15 @@ export class Traffic {
             if (joined || (!this.inSight(p.x, p.z, cam, fwd) && v.restT > 6)) {
                 if (!joined) this.counts.removedBumped++;
                 game.removeVehicle(v);
+            } else if (v.restT > 6) {
+                stood++;
+                const d = (p.x - cam.x) * (p.x - cam.x) + (p.z - cam.z) * (p.z - cam.z);
+                if (d > farD) { farD = d; far = v; }
             }
         }
+        // (each of them is a full-detail car, some forty draw calls: more than four at once and the furthest goes,
+        // looked at or not)
+        if (stood > 4 && far) { this.counts.removedBumped++; game.removeVehicle(far); }
     }
 
     // The lane of edge e a car standing at p (facing v.yaw) could drive off in: filled into

@@ -29,6 +29,9 @@ import { keepPanesOut } from './cage.js';
 import { addHit } from './carmaterial.js';
 
 const MAX_OFF = 1.05;          // no vertex ends further than this from where it was built
+// what the last fold cost, milliseconds: the shell, its normals, the panels and glass, the rest (test/crashlook.mjs reads it)
+export const CRUMPLE_STATS = { shell: 0, normals: 0, panels: 0, rest: 0, folds: 0 };
+const now = () => (typeof performance !== 'undefined' ? performance.now() : 0);
 const F = { lx: 0, ly: 0, lz: 0, dx: 0, dy: 0, dz: 1, d: 0, Z: 1, rx: 1, ry: 1, rz: 1, end: 0, side: 0, top: 0, H: 1.4, hw: 0.9 };
 const _lp = new THREE.Vector3(), _ld = new THREE.Vector3(), _v = new THREE.Vector3();
 
@@ -48,7 +51,9 @@ function setField(car, lp, ld, impact) {
     F.d = d;
     F.end = az / sum; F.side = ax / sum; F.top = ay / sum;
     F.dx = ld.x; F.dy = ld.y; F.dz = ld.z;
-    F.lx = lp.x; F.ly = lp.y; F.lz = lp.z;
+    // (the point of contact is on the body: the game's box contact can report it up to a metre outside, when a
+    // car seen once a frame has run that far into the other before the two are pushed apart)
+    F.lx = clampTo(lp.x, 0, S.W / 2); F.ly = clampTo(lp.y, S.H / 2, S.H / 2); F.lz = clampTo(lp.z, 0, S.L / 2);
     F.H = S.H; F.hw = S.W / 2;
     if (az > 0.92) {
         // square on an end: the game's contact is a corner of the car's box, the wall met the whole width
@@ -111,10 +116,11 @@ function glassBase(car, mesh, src) {
     return b;
 }
 
-// o: { quiet: true } puts a kept crash back (no sound, nothing flies, panels and glass are set by the caller)
+// o: { quiet: true } puts a kept crash back (no sound, nothing flies, panels and glass are set by the caller);
+//    { soft: true } the car is a soft body just now (its wheels are the solver's)
 export function crumple(car, lp, ld, impact, o) {
     if (!car.bodyGeo || !car.basePos || !car.spec || car.glb) return 0;
-    const quiet = !!(o && o.quiet);
+    const quiet = !!(o && o.quiet), soft = !!(o && o.soft) || !!car._soft;
     const d = setField(car, lp, ld, impact);
     if (d < 0.03) return 0;
     if (!quiet) {
@@ -125,7 +131,11 @@ export function crumple(car, lp, ld, impact, o) {
         else { let m = 0; for (let i = 1; i < log.length; i++) if (log[i][6] < log[m][6]) m = i; if (log[m][6] < impact) log[m] = e; }
     }
     const pos = car.bodyGeo.attributes.position;
-    if (fold(pos.array, car.basePos)) { pos.needsUpdate = true; car.smoothNormals(); }
+    const t0 = now();
+    const bent = fold(pos.array, car.basePos);
+    const t1 = now();
+    if (bent) { pos.needsUpdate = true; car.smoothNormals(); }
+    const t2 = now();
     if (car.shellGlass && car.model.glass) { const a = car.shellGlass.geometry.attributes.position; if (fold(a.array, glassBase(car, car.shellGlass, car.model.glass))) a.needsUpdate = true; }
     const parts = car.parts || {};
     for (const name in parts) {
@@ -136,9 +146,11 @@ export function crumple(car, lp, ld, impact, o) {
         if (p.glass && p.def.glass) { const g = p.glass.geometry.attributes.position; if (fold(g.array, glassBase(car, p.glass, p.def.glass))) g.needsUpdate = true; }
     }
     keepPanesOut(car);
+    const t3 = now();
+    CRUMPLE_STATS.shell = t1 - t0; CRUMPLE_STATS.normals = t2 - t1; CRUMPLE_STATS.panels = t3 - t2; CRUMPLE_STATS.rest = 0; CRUMPLE_STATS.folds++;
     // the wheels in the zone: pushed back with the metal, leaning, steering wrong
     const mw = car.model.wheels || [];
-    for (let i = 0; i < mw.length && i < car.wheels.length; i++) {
+    for (let i = 0; i < mw.length && i < car.wheels.length && !soft; i++) {
         const w = car.wheels[i], m = mw[i];
         const u = pushAt(m.x, m.y !== undefined ? m.y : car.spec.wr, m.z);
         if (u < 0.05) continue;
@@ -178,8 +190,25 @@ export function crumple(car, lp, ld, impact, o) {
         if (!lid && F.side > 0.5 && u > 0.1) { p.jammed = true; p.latched = true; continue; }       // a door pushed in stays shut
         if (p.latched && !p.jammed && u > 0.1) { p.latched = false; p.vel = 2 + u * 8; if (car.fx && car.fx.onPartPop) car.fx.onPartPop(car, p); }
     }
+    CRUMPLE_STATS.rest = now() - t3;
     return d;
 }
+// Ahead of a car's first crash, one piece per call (game/crashfx.js does it for the car the player drives, a
+// piece a frame): the copies of the glass as built, and one pass of the fold over each mesh with a depth of
+// nothing, so that the first real one does not run as cold code (it was 30 ms in the frame of the first
+// crash, 4 ms in later ones). Returns false when there is nothing left to do.
+export function warmCrumple(car, step) {
+    if (!car.bodyGeo || !car.basePos || !car.spec || car.glb) return false;
+    F.d = 0; F.Z = 1; F.rx = F.ry = F.rz = 3; F.lx = F.ly = F.lz = 0; F.dx = 0; F.dy = 0; F.dz = -1; F.end = 1; F.side = 0; F.top = 0; F.H = car.spec.H; F.hw = car.spec.W / 2;
+    if (step === 0) { fold(car.bodyGeo.attributes.position.array, car.basePos); return true; }
+    if (step === 1) { if (car.shellGlass && car.model.glass) fold(car.shellGlass.geometry.attributes.position.array, glassBase(car, car.shellGlass, car.model.glass)); return true; }
+    const names = car.parts ? Object.keys(car.parts) : [], p = car.parts ? car.parts[names[step - 2]] : null;
+    if (!p) return false;
+    fold(p.mesh.geometry.attributes.position.array, p.base);
+    if (p.glass && p.def.glass) fold(p.glass.geometry.attributes.position.array, glassBase(car, p.glass, p.def.glass));
+    return true;
+}
+
 function clampTo(v, mid, range) { return v < mid - range ? mid - range : v > mid + range ? mid + range : v; }
 
 // The wheels back where they were built (the body and its panels are reset by Car.repair and repairParts).

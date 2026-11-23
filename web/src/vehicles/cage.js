@@ -319,6 +319,16 @@ export function applySoftCage(car, cage, h, normals = true) {
     car.softHandle = h;
     return verts;
 }
+// Once a car's mesh is bound to the cage: one pass over the shell with a cage that has not moved, so that the
+// first update of a crash does not run as cold code (17 ms for the first, 2 to 5 ms for the following ones).
+export function warmSoftCage(car, h) {
+    const sb = car.softBind;
+    if (!sb || !sb.done || sb.warm) return;
+    sb.warm = true;
+    const ones = new Uint8Array(h.cageRest.length / 3).fill(1);
+    skinBy(sb.list[0].bind, sb.list[0].mesh.geometry.attributes.position.array, h.cageRest, h.cageRest, ones);
+}
+
 // (carparts.smoothSkin, reached through the car so that this file does not import carparts.js, which imports it)
 let smoothSkinOf = () => {};
 export function setSmoothSkin(f) { smoothSkinOf = f; }

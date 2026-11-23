@@ -260,7 +260,8 @@ export function smoothSkin(geo, base) {
         const map = new Map();
         w = geo.userData.weld = new Int32Array(n);
         for (let i = 0; i < n; i++) {
-            const key = `${Math.round(base[i * 3] * 1000)},${Math.round(base[i * 3 + 1] * 1000)},${Math.round(base[i * 3 + 2] * 1000)}`;
+            // (the position in millimetres as one number, three 16-bit fields: no string per vertex)
+            const key = ((Math.round(base[i * 3] * 1000) + 32768) * 65536 + (Math.round(base[i * 3 + 1] * 1000) + 32768)) * 65536 + (Math.round(base[i * 3 + 2] * 1000) + 32768);
             let id = map.get(key);
             if (id === undefined) { id = map.size; map.set(key, id); }
             w[i] = id;
