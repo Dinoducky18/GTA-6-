@@ -136,6 +136,8 @@ export function planProperty(plan, C, opts = {}) {
         const koff = cls.width / 2 - (cls.park > 0 ? 1.2 : 1.7);
         return { x: rx + ox * off, z: rz + oz * off, yaw: Math.atan2(-ox, -oz), kx: rx + ox * koff, kz: rz + oz * koff, kyaw: Math.atan2(dx * side, dz * side), out: [ox, oz], edge: e.id };
     };
+    // the same spot, d metres along its road
+    const along = (s, d) => { const ux = -s.out[1], uz = s.out[0]; return d ? { ...s, x: s.x + ux * d, z: s.z + uz * d, kx: s.kx + ux * d, kz: s.kz + uz * d } : s; };
     const add = (o, s) => {
         const d = plan.district(s.x, s.z), ds = DISTRICTS[d] || DISTRICTS[plan.districtNear ? plan.districtNear(s.x, s.z) : 0] || { name: '', county: 0 };
         const site = { building: -1, bx: s.x, bz: s.z, ...o, x: r1(s.x), z: r1(s.z), yaw: s.yaw, kx: r1(s.kx), kz: r1(s.kz), kyaw: s.kyaw, out: s.out, county: o.county !== undefined ? o.county : ds.county, district: o.district || ds.name };
@@ -195,9 +197,13 @@ export function planProperty(plan, C, opts = {}) {
         const l = places.filter((p) => p.name === placeName);
         for (let k = 0; k < l.length; k++) {
             const p = l[(k + n) % l.length];
-            const s = signAt(p.x, p.z, 260);
-            if (!s || !isLand(s.x, s.z) || !free(s.x, s.z, 45)) continue;
-            return biz(kind, s, { name: nameIn(p.x, p.z, what), bx: p.x, bz: p.z });
+            const s0 = signAt(p.x, p.z, 260);
+            if (!s0) continue;
+            // (a marker that stands there already: a few steps along the pavement)
+            for (const d of [0, 9, -9, 16, -16, 24, -24]) {
+                const s = along(s0, d);
+                if (isLand(s.x, s.z) && free(s.x, s.z, 45)) return biz(kind, s, { name: nameIn(p.x, p.z, what), bx: p.x, bz: p.z });
+            }
         }
         return null;
     };

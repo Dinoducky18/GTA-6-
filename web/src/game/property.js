@@ -286,8 +286,6 @@ export class Property {
         // (whose it is reads differently when another character is played)
         if (this._who !== this.game.who) { this._who = this.game.who; for (const s of this.sites) if (this.own[s.id]) { this.blipOf(s); s.ver++; } }
         for (const s of this.sites) out.push(s.blip);
-        const j = this.job;
-        if (j && j.target && this.game.activities.current === j) { const b = j.blip; b.x = j.target.x; b.z = j.target.z; b.label = j.target.label; out.push(b); }
     }
 
     // ------------------------------------------------------------------ the signs
@@ -298,7 +296,6 @@ export class Property {
         this.group = new THREE.Group();
         this.group.name = 'property: signs';
         g.scene.add(this.group);
-        if (this.world.farCull && this.world.farCull.watch) this.world.farCull.watch(this.group);
         const W = 1.9, Y0 = 1.5, Y1 = 2.75, V0 = 20 / 192, pv = 8 / 192;
         const pos = [], uv = [];
         const quad = (a, b, c, d, u) => { for (const [p, t] of [[a, u[0]], [b, u[1]], [c, u[2]], [a, u[0]], [c, u[2]], [d, u[3]]]) { pos.push(p[0], p[1], p[2]); uv.push(t[0], t[1]); } };
@@ -718,7 +715,7 @@ export class Property {
             kind: 'propjob', site: s, mode: J.mode, need: s.vehicle, legs: null, i: -1, time: 0, limit: 0, target: null, wreck: null, text: '', hudT: 0,
             blip: { size: 6, edge: true, cat: 'objective', color: '#ffc837', kind: `${s.name}: ${J.title.toLowerCase()}` },
             update(dt) { self.updateJob(this, dt); },
-            blips(out) { self.blips(out); },
+            blips(out) { const L = this.target; if (!L) return; const b = this.blip; b.x = L.x; b.z = L.z; b.label = L.label; out.push(b); },
             onEnd() { self.endJob(this); },
         };
         j.legs = this.legsFor(s, J);

@@ -107,6 +107,7 @@ thing on offer (G), and both sticks pressed together put the hands up.
 | Health | Health and body armour on the HUD, red at the edges of the screen when hit and an arc that shows where the shot came from, a faint beating edge when health is low, health that returns out of combat; at nothing, the player wakes on the pavement outside Meridian General, three hours later and a tenth of their money poorer, with the stars gone |
 | Harbor Arms | Three gun shops to walk round (purple on the maps, a sign over the door): racks of long guns on the walls, glass cases of pistols, revolvers and submachine guns, shelves of ammunition, a locker of body armour, the counter with the shop keeper and the till, the gunsmith's benches in the back room, the yellow door to the range. E at any of them opens the page that belongs to it: every gun by class with outline, numbers and bars, ammunition by calibre, body armour, first aid; a gunsmith page where each gun takes what its slots allow: optics (iron sights, Aimpoint red dot, EOTech holographic, Trijicon ACOG 4x, Leupold 10x: zoom and reticle change), Magpul stocks, vertical and angled hand grips, extended and drum magazines, Crimson Trace laser (a visible beam and dot, tighter hip fire), SureFire light (lights the street at night) and suppressor (quiet: heard a quarter as far), compensator, choke. Parts change the mesh on show and the numbers; bars show the build against the factory gun and, when a part is pointed at, what it would do |
 | Body shops | Five, placed by rule in the commercial streets (pink spray can on the maps, a sign at the kerb). Drive in with any car, yours or one you took, and press E: paint from a palette or hue / saturation / brightness sliders, seven finishes (gloss, metallic, pearl with a shimmer colour of your choice, matte, satin, chrome, carbon look), two-tone (roof, bonnet or lower body), racing stripes and pinstripes, fourteen original wraps, body kits grown on each model (splitters, skirts, diffusers, lip, duck-tail, wing and big wing spoilers, vented, scooped and carbon bonnets, arch flares, roof scoop or rack, exhaust tips, bull bar), grille, mirrors, head and tail lamp tints, neon underglow, ride height, wheel size, interior trim, five horns and a custom number plate; everything shows on the car while you choose, Buy pays for the lot, a new colour on a wanted car loses two stars. Walk in for the gun bench: the gunsmith's finishes (see Body shops) |
+| Property | Twenty-eight homes and twenty-five businesses for sale over the three counties, placed by rule (a "For sale" board with the price at each, their own kinds on the map). Walk up, press E, read what it gives, buy. A home: sleep (six hours, full health, the game saves), wake there after hospital or an arrest when it is nearer, a garage for two to six cars kept with paint and dents, a locker with ammunition at shop prices, the wardrobe. A business: takings build up in its safe to a cap (collect them there, or by phone when there is one), three upgrades, one job that can be repeated and raises the takings by half for a game day, and now and then vandals or a raid to see off. A Property page in the pause menu. See "Property: homes and businesses" |
 | Shooting range | Behind the shop: an indoor hall, sixty seconds, seven steel targets from 10 to 50 m that stand up for a few seconds each; a hit scores by ring and distance, a dollar a point (up to $400), best score kept; ammunition is free there and nobody hears it |
 | Things to do | Six street races on the old island (one in each district with roads to race on, and the Island Grand Prix) and fourteen more over the three counties (street races, circuits, rallies on dirt, an off-road run, a cross-county run, a boat race, a jet-ski slalom, a drag race) through checkpoint gates with gold, silver and bronze times and best times; the car starts in the lane facing the first gate; taxi shifts with fares and tips and a route on the minimap (one fare in four goes 1.5 to 4 km); delivery jobs from six depots across the counties; a golf driving range and beach volleyball on foot; twenty stunt ramps (unique jump bonus); forty postcards on the old island, five per district, and three in every newer district; money for all of it (see "The whole map filled"). And over the whole map, several in every square kilometre of the city, two in the suburbs, one or more in the country: more street races, circuits and time trials (a race series per county), drag strips, off-road and dirt-bike trails, boat races, air races and flight schools, forty more stunt ramps, tow, paramedic and fire callouts, bounties, rampages, encounters as you pass (a lift, a robbery, a car chase), car meets, shooting ranges, gyms, basketball, pitch and putt, tennis, bowling, arcades, bars with darts, night clubs, cinemas, fishing spots, hunting stands, a hidden package in every square kilometre and more postcards (see "Things to do everywhere") |
 | Tuning garage | Three garages: paint (12 colours) and finish (gloss, metallic, pearl, matte, chrome), rims lettered BBS, Volk Racing, HRE, Vossen, Enkei and their colour, window tint, engine stages, Garrett / BorgWarner / Precision turbos and ProCharger / Whipple superchargers, Brembo / StopTech brakes, Toyo / Pirelli tyres, Bilstein / KW / Ohlins suspension, armour (more weight, less damage), repairs, a showroom to swap cars; the car's power, torque, weight, 0-100 and top speed change and are shown |
@@ -2709,6 +2710,212 @@ more. `routeTo` answers at once and is bounded at 60,000 junctions. When the pla
 grows, `RouteSearch` sizes its arrays to it again; a plan that is generated piece by
 piece needs its `nodes`, `edges` and `nearestRoad` to cover the destination, or the
 route is a straight line there (as it is for a boat or an aircraft).
+
+## Property: homes and businesses (`game/property.js`, `game/propsites.js`)
+
+Homes and businesses the player can buy, in all three counties. `propsites.js` chooses
+where they stand (plain data, no meshes: node.js runs it); `property.js` sells and runs
+them, draws their boards, and is `game.property`.
+
+**Where.** By rule from the plan, the way `actsites.js` places the things to do; nothing
+names a coordinate, and the same seed gives the same places and ids (`h:<district>:0`
+for a home, `b:<kind>` for a business), which the saved games keep. Placing takes about
+0.12 s at start-up (it builds the building records of the few chunks it looks at and
+throws them away again).
+
+- **Homes (28):** one in each district that has dwellings, the kind and the price by the
+  kind of district and the size: flats in Meridian (a room in Northgate and over a
+  workshop in the Rustbelt, studios and lofts, flats in Midtown and Uptown, a high-rise
+  flat in Bayfront, the penthouse in the tallest block of flats found Downtown), villas in
+  Sunset Hills and Palm Isles, houses in Brightwater's suburbs (the bigger kinds take the
+  biggest house found), a cottage in the village, a town house, farmhouses and a lake
+  house in Cedar Fork's farmland, cabins in its woods. Each belongs to a real building of
+  the right class (flats, house, cabin); its board stands on the pavement or the verge of
+  the nearest road, on the building's side.
+- **Businesses (25),** each kind where it fits: the bar, the night club, the gym, the
+  arcade, the cinema and the bowling alley are places of `actsites.js` (the first of each
+  kind that was dealt: the bar you buy is a bar you can drink in; the board stands a few
+  steps along the pavement from its marker); the taxi firm is at a taxi rank in the
+  middle of town; the marina at a mooring (a marina district's first); the hangar on the
+  Airfield's apron and the air freight hangar on Cedar Fork's airstrip; the petrol
+  station, diner, motel, general store, boat hire, sawmill, golf club, drive-in and
+  campsite are the places of `world/districts/` of those names; the body shop, the
+  scrapyard and the bonded warehouse are works buildings of the industrial districts and
+  the docks; the car wash a shop front in the suburbs; the farm and the vineyard a barn
+  or farmhouse of the first and the last farm district.
+
+**The board.** A "For sale" board on a post with the name and the price (bought: the
+owner's name). Only the three nearest within 170 m are drawn, from a pool of three
+meshes of one draw call each; a board's texture (256 x 192) is painted again only when
+another place takes it. The material is the unlit lettering material the door signs
+already use, so no shader program is added.
+
+**Buying.** Walk to the board: the line at the bottom says what it is and the price; E
+opens a panel (`game/panel.js`) with what the place is, the price and what it gives, and
+a Buy button. Too little money: the button is dimmed and pressing it says what it costs.
+
+**Who owns what.** Whoever of the four characters pays owns the place. Only the owner
+collects a business's takings, upgrades it, does its job and is called when there is
+trouble; the takings build up whoever is played. The other three are guests in every
+home: they may sleep there, use its garage (one garage per home, shared), the locker
+(with their own money) and the wardrobe. The maps show everybody's property in one kind
+("Owned property"), the name saying whose.
+
+**A home gives**
+
+| | |
+| --- | --- |
+| Sleep | E at the board, then "Sleep": six hours pass, health is full, the game saves. The beds in the building the home belongs to are the player's too (E at a bed, as in the first home: until morning), and its doors are never locked |
+| Waking | After hospital or an arrest the player wakes at the nearest owned home when it is nearer than the hospital or the police station (`game.property.wakeSpot`, one line in `weapons.js` and one in `crime/response.js`) |
+| Garage | Two to six cars by the size of the home. Drive up to the board and press E: "Put it in the garage" stores the car you are in (a stolen one too) with its paint, finish, rims, tune, body-shop look and damage; "Bring it out" puts a kept car at the kerb. In a car, a kept car is swapped with it. The player's own car (the one a game loads into) is never simply put away, only swapped: the car taken out is then the player's own car. A car taken out and left more than 320 m behind goes back to its garage by itself, and a save counts it as back |
+| Locker | Ammunition at the gun shops' prices: fill everything, or one calibre |
+| Wardrobe | `game.style.openWardrobe()` when the clothing piece is in the game, otherwise the wardrobe the game already has |
+| Map | A house icon in "Owned property" with the owner's name |
+
+**A business pays.** Takings build up in its safe with the property clock, up to a cap,
+and are worked out when they are asked for (`cash()`: nothing is ticked each frame).
+The property clock runs one game hour for every thirty seconds of play (a day of twelve
+minutes, the default day) whatever "Length of a day" is set to and whatever the clock
+keys do, so a setting cannot hurry the takings; a night's sleep at a home counts its six
+hours once in eighteen.
+
+| Level | Costs (of the price) | Takings | The safe holds |
+| --- | --- | --- | --- |
+| As bought | | x 1 | 1.5 days |
+| 1 New equipment | 35 % | x 1.3 | 2 days |
+| 2 More staff, longer hours | 60 % | x 1.65 | 2.5 days |
+| 3 A full refit | 90 % | x 2.1 | 3 days |
+
+**The job** of each kind can be done again and again; done in time, the takings are half
+as much again for a game day (doing it again starts the day afresh; it does not stack).
+It runs as the game's current activity (no race or mission beside it, E gives it up),
+with the route and the marker the taxi fares use:
+
+| Kinds | The job |
+| --- | --- |
+| Taxi firm | a fare: pick someone up, take them where they are going |
+| Bar, club, gym, bowling alley, arcade, cinema, drive-in, car wash, general store, diner, campsite, petrol station, body shop, motel, golf club | a run in a car: collect something 350 to 950 m away and bring it back |
+| Farm, vineyard, sawmill, warehouse | a round in a car: two drops |
+| Scrapyard | a wreck stands at a kerb 300 to 800 m away: get in and drive it back to the yard |
+| Marina, boat hire | in a boat: out to a point on the water 450 to 1100 m off and back |
+| Hangar, air freight | in an aircraft: over a drop zone 1.8 to 3.3 km away, back, land and stop |
+
+**Trouble.** Twenty to forty minutes of play after the last time (fifteen to thirty after
+the first business is bought), vandals (or, at a business of $100,000 or more, a raid)
+at one of the played character's businesses between 150 m and 3.5 km away: a message, a
+route and a time limit (50 s and 10 m a second, at least 75 s, at most 320 s). Come
+within 28 m and they run; too late (or E), and a day's takings are gone (from the safe,
+the rest worked off). Never during a mission, an activity, a chase, a round on the range
+or while a mission holds the character switch: it waits.
+
+**Prices and takings** (a game day is twelve minutes of play; "pays for itself" is the
+price over the takings as bought, in hours of play):
+
+| Business | Price | Takings a day | Level 3 a day | Pays for itself |
+| --- | --- | --- | --- | --- |
+| Car wash | $12,000 | $1,200 | $2,520 | 2.0 h |
+| General store | $15,000 | $1,400 | $2,940 | 2.1 h |
+| Diner | $20,000 | $1,750 | $3,675 | 2.3 h |
+| Campsite | $24,000 | $2,000 | $4,200 | 2.4 h |
+| Boat hire | $30,000 | $2,300 | $4,830 | 2.6 h |
+| Taxi firm | $38,000 | $2,800 | $5,880 | 2.7 h |
+| Bar | $45,000 | $3,100 | $6,510 | 2.9 h |
+| Petrol station | $55,000 | $3,600 | $7,560 | 3.1 h |
+| Body shop | $65,000 | $4,000 | $8,400 | 3.3 h |
+| Scrapyard | $72,000 | $4,200 | $8,820 | 3.4 h |
+| Arcade | $80,000 | $4,500 | $9,450 | 3.6 h |
+| Gym | $90,000 | $4,800 | $10,080 | 3.8 h |
+| Farm | $100,000 | $5,100 | $10,710 | 3.9 h |
+| Bowling alley | $110,000 | $5,400 | $11,340 | 4.1 h |
+| Sawmill | $125,000 | $5,800 | $12,180 | 4.3 h |
+| Motel | $140,000 | $6,200 | $13,020 | 4.5 h |
+| Drive-in cinema | $150,000 | $6,400 | $13,440 | 4.7 h |
+| Warehouse | $170,000 | $6,900 | $14,490 | 4.9 h |
+| Cinema | $190,000 | $7,400 | $15,540 | 5.1 h |
+| Vineyard | $220,000 | $8,000 | $16,800 | 5.5 h |
+| Golf club | $260,000 | $8,800 | $18,480 | 5.9 h |
+| Air freight hangar | $300,000 | $9,500 | $19,950 | 6.3 h |
+| Night club | $360,000 | $10,500 | $22,050 | 6.9 h |
+| Marina | $430,000 | $11,500 | $24,150 | 7.5 h |
+| Hangar | $520,000 | $12,500 | $26,250 | 8.3 h |
+
+| Home | Price | Garage |
+| --- | --- | --- |
+| Room over a workshop (Rustbelt) | $6,000 | 2 |
+| Room (Northgate) | $9,000 | 2 |
+| Hunting cabin (North Hollow), cabins (Millbrook, Blackpine Forest) | $14,000, $18,000, $22,000 | 2 |
+| Small flat (College Park) | $28,000 | 2 |
+| Foundry loft (Foundry Row) | $45,000 | 3 |
+| Town house (Cedar Fork), cottage (Brightwater) | $48,000, $55,000 | 2 |
+| Old town flat (Old Quarter) | $60,000 | 2 |
+| Farmhouses (Golden Plains, Amber Fields), lake house (Harlow Lake) | $70,000, $90,000, $150,000 | 3, 4, 3 |
+| Bungalow, houses (Brightwater's suburbs) | $75,000 to $130,000 | 2 to 3 |
+| Studio (The Boardwalk), loft (Harborside) | $85,000, $95,000 | 2, 3 |
+| Flats (Uptown, Midtown) | $120,000, $140,000 | 3 |
+| Family house, shore house, large house (suburbs) | $180,000, $240,000, $290,000 | 4, 4, 5 |
+| Beach flat (Coral Beach) | $210,000 | 3 |
+| High-rise flat (Bayfront) | $320,000 | 4 |
+| Waterside villa (Palm Isles), villa (Sunset Hills) | $390,000, $480,000 | 5, 6 |
+| Penthouse (Downtown Core) | $650,000 | 6 |
+
+**Progress.** "Property" in the pause menu: what is owned (whose, what it is worth with
+its upgrades, takings a day, what waits in the safe, "Show the way" sets the waypoint)
+and everything still for sale, cheapest first. The pause screen's figures have
+"Property n/53" beside the postcards and the stunt jumps.
+
+**On the map.** Three kinds for the legend: "Homes for sale" and "Businesses for sale"
+(a board icon; the tooltip has the name, the price and the takings) and "Owned property"
+(a house or a till; the name says whose).
+
+**Saved** as one top-level key of the save, `property`: `{ v, clock, slept, next (the
+next trouble), own: { id: { w (who), t (level), c (in the safe at a), a (clock), b
+(boosted until), n (collected in all), u (spent on upgrades), j (jobs done), cars } } }`.
+A save without it loads with nothing owned.
+
+**For other code.** `game.property.list()` gives `[{ id, name, kind, county, x, z,
+price, owned, income, cash }]` (income a game day, cash waiting in the safe; also `type`
+'home' or 'biz', `label`, `district`, `owner`, `ownerName`, `mine`, `tier`, `cap`,
+`boosted`, `slots`, `cars`, `value`); `buy(id)` and `collect(id)` return `true` or the
+reason as a string (they work from anywhere: the phone uses them); also `upgrade(id)`,
+`startJob(id)`, `sleep(id)`, `sites`, `own`, `clock`, `wakeSpot(P, spot)`,
+`homeBuilding(id)`. When `game.phone` exists (looked for once a second, so the order the
+pieces are installed in does not matter) a "Property" app is added (`addApp`): what is
+owned, with a Collect button for each safe; trouble and a full safe are sent with
+`notify`. Without a phone a full safe is a notification on the HUD.
+
+**Cost** (`node web/test/property.mjs --cost 1`: lite build, Low, software rendering on
+the shared build machine, standing at a board):
+
+| | |
+| --- | --- |
+| Draw calls | at most 3 (one for each board drawn; usually 0 or 1: the places are hundreds of metres apart) |
+| Every frame | 0.2 microseconds (the clock, two timers, the prompt's kept object: nothing is allocated) |
+| Four times a second | 25 microseconds: the three nearest of the 53 places, the prompt's text |
+| Once a second | 2.5 microseconds: cars left behind, full safes, trouble due |
+| The maps' list (10 a second) | 3 microseconds: 53 kept objects pushed |
+| Shader programs | 112 before and after: none added |
+| Start-up | about 0.12 s to place them |
+
+**Tests.** `node web/test/property.mjs` plays it in Chromium: the places and the
+interface; the prompt at a board, E (the real key), the panel and Buy (real clicks),
+with too little money and with enough; the locker; sleeping; a car put in the garage and
+taken out with its paint and damage; takings to the cap, collecting, an upgrade, the job
+(the car moved from stop to stop), trouble met and missed, none during a mission; the
+property clock against the clock keys and the day length; waking at home; the legend,
+the pause figure and the Property page; a reload; a save without the key. `--cost 1`
+measures; `--plan 1` checks the placing in node.js alone.
+
+**Limits.** A place cannot be sold again. The beds, kitchen and wardrobe indoors are
+what the interiors already give a dwelling: nothing was added to the rooms, and the two
+homes that are not in a dwelling (the room over a workshop, the foundry loft) have the
+board only. The garage is a list, not a room: cars come out at the kerb. Motorbikes,
+boats and aircraft cannot be kept. The vandals are two or three passers-by who stand at
+the place and run; nothing is broken or painted. The jobs' stops are kerb spots chosen
+at random round the business, not named customers; the boat and flight jobs were played
+by script only as far as their stops are found. Bars, clubs, gyms, bowling alleys,
+arcades and cinemas are owned as money and a job only (their rooms and games belong to
+another piece). Other characters' businesses earn while they are not played, but have
+no trouble then.
 
 ## Saving
 
