@@ -132,8 +132,11 @@ function resolve(a, b, c, game) {
     const impact = -vn;
     if (impact > 2) {
         const y = (a.pos.y + b.pos.y) / 2;
-        if (a.crash && (a.collisionCooldown || 0) <= 0) { a.collisionCooldown = 0.15; a.crash(c.px, y, c.pz, c.nx, c.nz, impact); }
-        if (b.crash && (b.collisionCooldown || 0) <= 0) { b.collisionCooldown = 0.15; b.crash(c.px, y, c.pz, -c.nx, -c.nz, impact); }
+        // (what a crash does to a vehicle goes with the mass of what hit it: a motorbike does not fold a car as a
+        // car would; two of the same mass, or anything against something heavier, take the closing speed as before)
+        const ka = Math.min(1, 2 * mb / tot), kb = Math.min(1, 2 * ma / tot);
+        if (a.crash && (a.collisionCooldown || 0) <= 0) { a.collisionCooldown = 0.15; a.crash(c.px, y, c.pz, c.nx, c.nz, impact * ka); }
+        if (b.crash && (b.collisionCooldown || 0) <= 0) { b.collisionCooldown = 0.15; b.crash(c.px, y, c.pz, -c.nx, -c.nz, impact * kb); }
         if (game.onCarHit) game.onCarHit(a, b, impact, vaN, vbN);
     }
 }

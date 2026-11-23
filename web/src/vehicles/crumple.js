@@ -217,6 +217,14 @@ function clampTo(v, mid, range) { return v < mid - range ? mid - range : v > mid
 export function repairCrumple(car) {
     car.crushLog = null;
     car.softSkin = null;            // (cage.js: the mesh is as built again, so is the cage it last followed)
+    // a soft body's kept state goes with the repair (or the car would be crushed again the next time it is one),
+    // and panels the solver had moved go back to their mounts
+    car._softSaved = null; car._softExtra = 0;
+    for (const name in car.parts || {}) {
+        const p = car.parts[name], at = p.def.hinge || p.def.centre;
+        if (p.softMoved || p.softState) { p.pivot.quaternion.identity(); if (at) p.pivot.position.set(at[0], at[1], at[2]); }
+        p.softMoved = false; p.softState = 0; p.swing = 0; p.swingV = 0;
+    }
     const mw = (car.model && car.model.wheels) || [];
     for (let i = 0; i < mw.length && i < car.wheels.length; i++) {
         const w = car.wheels[i];
