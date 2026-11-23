@@ -35,14 +35,14 @@
    "value": {
     "w1": {
      "wanted": 1,
-     "intensity": 0.45,
-     "level": 0.99,
+     "intensity": 0.46,
+     "level": 1,
      "connected": true,
      "layers": {
       "pad": 1,
       "pulse": 1,
       "hats": 1,
-      "drums": 0,
+      "drums": 0.05,
       "ost": 0,
       "brass": 0,
       "lead": 0
@@ -61,7 +61,7 @@
       "drums": 1,
       "ost": 1,
       "brass": 1,
-      "lead": 0.01
+      "lead": 0.04
      },
      "radioGain": 0.083
     }
@@ -72,25 +72,25 @@
    "what": "after the police have gone the score holds a moment, then falls off",
    "value": {
     "held": 0.86,
-    "heldAfterSeconds": 1.7,
-    "fell": 0.09,
-    "fellAfterSeconds": 27.8
+    "heldAfterSeconds": 4.9,
+    "fell": 0.04,
+    "fellAfterSeconds": 38.4
    }
   },
   {
    "ok": true,
    "what": "the score plays its notes without making nodes or changing the graph (none of the nodes or connections made meanwhile is the score's)",
    "value": {
-    "steps": 132,
+    "steps": 83,
     "scoreNodesAndConnects": 0,
-    "allNodesMade": 59,
-    "allConnectsAndDisconnects": 69,
-    "frames": 483,
+    "allNodesMade": 107,
+    "allConnectsAndDisconnects": 154,
+    "frames": 15,
     "madeBy": [
-     "45: N.connect < AnimalVoice.voiced < AnimalVoice.call < Animals.call",
-     "42: ctx.<computed> < AnimalVoice.voiced < AnimalVoice.call < Animals.call",
-     "9: ctx.<computed> < AnimalVoice.noise < AnimalVoice.call < Animals.call",
-     "9: N.connect < AnimalVoice.noise < AnimalVoice.call < Animals.call"
+     "78: ctx.<computed> < GameAudio.burst < Life.step < Life.update",
+     "78: N.connect < GameAudio.burst < Life.step < Life.update",
+     "26: ctx.<computed> < OneShots.ping < Life.step < Life.update",
+     "26: N.connect < OneShots.ping < Life.step < Life.update"
     ]
    }
   },
@@ -98,11 +98,11 @@
    "ok": true,
    "what": "a 0.9 s stall: the radio skips ahead with the clock, it does not start the song again",
    "value": {
-    "b0": 2222,
-    "b1": 2239,
-    "expect": 17,
-    "skipped": 3,
-    "pendingBefore": 340,
+    "b0": 3507,
+    "b1": 3659,
+    "expect": 143,
+    "skipped": 199,
+    "pendingBefore": 246,
     "cur": "Pier Lounge"
    }
   },
@@ -207,196 +207,136 @@
   },
   {
    "ok": true,
-   "what": "180 s of busy play: short-lived sources come and go, nothing piles up",
+   "what": "120 s of busy play: short-lived sources come and go, nothing piles up",
    "value": {
-    "playingFirstHalf": 52,
-    "playingSecondHalf": 39,
-    "maxPlaying": 64,
-    "maxPendingRadio": 758,
-    "nodesMadePerSecond": 88
+    "playingFirstHalf": 53,
+    "playingSecondHalf": 56,
+    "maxPlaying": 87,
+    "maxPendingRadio": 628,
+    "nodesMadePerSecond": 35
    }
   }
  ],
  "leak": [
   {
    "t": 11,
-   "playing": 36,
-   "created": 8849,
-   "pending": 548,
+   "playing": 45,
+   "created": 5754,
+   "pending": 420,
    "dying": 0,
    "q": 0,
    "state": "running",
-   "frames": 3923
+   "frames": 316
   },
   {
-   "t": 21,
-   "playing": 57,
-   "created": 9697,
-   "pending": 620,
-   "dying": 0,
-   "q": 0,
-   "state": "running",
-   "frames": 4296
-  },
-  {
-   "t": 31,
-   "playing": 61,
-   "created": 10484,
-   "pending": 570,
+   "t": 22,
+   "playing": 49,
+   "created": 6192,
+   "pending": 320,
    "dying": 0,
    "q": 1,
    "state": "running",
-   "frames": 4607
+   "frames": 326
   },
   {
-   "t": 41,
-   "playing": 56,
-   "created": 11615,
-   "pending": 120,
+   "t": 32,
+   "playing": 66,
+   "created": 6496,
+   "pending": 252,
    "dying": 0,
    "q": 0,
    "state": "running",
-   "frames": 4962
+   "frames": 332
   },
   {
-   "t": 50,
-   "playing": 47,
-   "created": 12180,
-   "pending": 338,
+   "t": 40,
+   "playing": 38,
+   "created": 6771,
+   "pending": 222,
    "dying": 0,
-   "q": 1,
+   "q": 0,
    "state": "running",
-   "frames": 5287
+   "frames": 336
+  },
+  {
+   "t": 53,
+   "playing": 68,
+   "created": 6984,
+   "pending": 174,
+   "dying": 0,
+   "q": 0,
+   "state": "running",
+   "frames": 342
   },
   {
    "t": 61,
-   "playing": 37,
-   "created": 13303,
-   "pending": 588,
+   "playing": 49,
+   "created": 7366,
+   "pending": 268,
    "dying": 0,
-   "q": 0,
+   "q": 1,
    "state": "running",
-   "frames": 5606
+   "frames": 368
   },
   {
    "t": 71,
    "playing": 60,
-   "created": 14462,
-   "pending": 626,
+   "created": 7664,
+   "pending": 232,
    "dying": 0,
    "q": 1,
    "state": "running",
-   "frames": 5937
+   "frames": 375
   },
   {
-   "t": 80,
-   "playing": 64,
-   "created": 15544,
-   "pending": 580,
-   "dying": 0,
-   "q": 0,
-   "state": "running",
-   "frames": 6272
-  },
-  {
-   "t": 91,
-   "playing": 54,
-   "created": 16741,
-   "pending": 758,
+   "t": 81,
+   "playing": 45,
+   "created": 8219,
+   "pending": 454,
    "dying": 0,
    "q": 1,
    "state": "running",
-   "frames": 6755
+   "frames": 459
   },
   {
-   "t": 100,
-   "playing": 28,
-   "created": 17214,
-   "pending": 296,
+   "t": 90,
+   "playing": 56,
+   "created": 9006,
+   "pending": 628,
+   "dying": 0,
+   "q": 0,
+   "state": "running",
+   "frames": 503
+  },
+  {
+   "t": 105,
+   "playing": 22,
+   "created": 9195,
+   "pending": 150,
    "dying": 0,
    "q": 1,
    "state": "running",
-   "frames": 7121
+   "frames": 518
   },
   {
-   "t": 110,
-   "playing": 34,
-   "created": 18135,
-   "pending": 608,
-   "dying": 0,
-   "q": 0,
-   "state": "running",
-   "frames": 7642
-  },
-  {
-   "t": 120,
-   "playing": 39,
-   "created": 18890,
-   "pending": 546,
-   "dying": 0,
-   "q": 0,
-   "state": "running",
-   "frames": 8107
-  },
-  {
-   "t": 131,
-   "playing": 46,
-   "created": 19641,
-   "pending": 608,
+   "t": 114,
+   "playing": 63,
+   "created": 9516,
+   "pending": 222,
    "dying": 0,
    "q": 1,
    "state": "running",
-   "frames": 8562
+   "frames": 536
   },
   {
-   "t": 141,
-   "playing": 31,
-   "created": 20610,
-   "pending": 734,
+   "t": 125,
+   "playing": 87,
+   "created": 9696,
+   "pending": 144,
    "dying": 0,
    "q": 0,
    "state": "running",
-   "frames": 9044
-  },
-  {
-   "t": 150,
-   "playing": 43,
-   "created": 21100,
-   "pending": 354,
-   "dying": 0,
-   "q": 1,
-   "state": "running",
-   "frames": 9454
-  },
-  {
-   "t": 160,
-   "playing": 35,
-   "created": 22006,
-   "pending": 604,
-   "dying": 0,
-   "q": 0,
-   "state": "running",
-   "frames": 9974
-  },
-  {
-   "t": 171,
-   "playing": 52,
-   "created": 22962,
-   "pending": 682,
-   "dying": 0,
-   "q": 1,
-   "state": "running",
-   "frames": 10531
-  },
-  {
-   "t": 181,
-   "playing": 44,
-   "created": 23768,
-   "pending": 608,
-   "dying": 0,
-   "q": 0,
-   "state": "running",
-   "frames": 11075
+   "frames": 539
   }
  ]
 }
