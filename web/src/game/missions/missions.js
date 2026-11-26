@@ -120,7 +120,8 @@ export class Missions {
     // ------------------------------------------------------------------ the campaign (campaign.js)
     actOf(id) { const d = this.defs.get(id); const hid = d && d.heist ? d.heist : id; for (const a of ACTS) if (a.story.includes(hid) || a.side.includes(hid) || (a.heists || []).includes(hid)) return a.n; return 0; }
     // the act open now: the first whose story is not all done
-    act() { for (const a of ACTS) if (!a.story.every((id) => this.isDone(id))) return a.n; return ACTS.length; }
+    // (named so: a second act(list, m) below, the steps' actions, had taken the name act and left this one unreachable)
+    currentAct() { for (const a of ACTS) if (!a.story.every((id) => this.isDone(id))) return a.n; return ACTS.length; }
     flag(k) { return this.state.flags[k]; }
     // Why a mission is not open yet (null: it is): its act, the story before it, its own
     // needs, a property it asks for.

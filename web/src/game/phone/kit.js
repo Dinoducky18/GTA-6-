@@ -25,7 +25,8 @@ export const head = (parent, text) => el('div', 'ph-head', text, parent);
 // An icon: a short text (one or two characters) or an inline SVG string.
 export function setIcon(e, icon) {
     const s = String(icon ?? '');
-    if (s.trim().startsWith('<svg')) e.innerHTML = s; else e.textContent = s.slice(0, 3);
+    if (ICON[s]) e.innerHTML = ICON[s];       // (another piece names an icon: 'house')
+    else if (s.trim().startsWith('<svg')) e.innerHTML = s; else e.textContent = s.slice(0, 3);
 }
 
 export const dist = (m) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(m < 9950 ? 1 : 0)} km`);
@@ -48,5 +49,6 @@ export const ICON = {
     taxi: svg('<path d="M5 17h14v-4l-2-5H7l-2 5z"/><circle cx="8" cy="17" r="1.5"/><circle cx="16" cy="17" r="1.5"/><path d="M10 5h4v3"/>'),
     wrench: svg('<path d="M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9"/><path d="M14 6l3-3"/>'),
     cross: svg('<path d="M9 4h6v5h5v6h-5v5H9v-5H4V9h5z"/>'),
+    house: svg('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'),
     app: svg('<rect x="5" y="5" width="14" height="14" rx="3"/>'),
 };

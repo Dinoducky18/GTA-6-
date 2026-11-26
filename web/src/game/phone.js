@@ -276,7 +276,7 @@ export class Phone {
         if (!R) return null;
         let lost = null;
         try { lost = g.missions && g.missions.state.lost; } catch (e) { lost = null; }
-        for (const c of R.chars) if (c.i !== g.who && !(lost && lost.includes(c.i))) return R.refusal(c.i);
+        for (const c of R.chars) if (c.i !== g.who && !(lost && lost.includes(c.i))) return R.refusal(c.i, true);
         return null;
     }
 
