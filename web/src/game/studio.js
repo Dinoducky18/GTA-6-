@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Car } from '../vehicles/car.js';
 import { SPECS, modelName } from '../vehicles/carmodels.js';
 import { FigurePool } from './figure.js';
-import { bodyShapes, NSHAPE } from './hair.js';
+import { bodyShapes, seatPlane, NSHAPE } from './hair.js';
 import { Bike, BIKE_NAMES } from '../vehicles/bike.js';
 import { Animator, ANIM_EVENTS } from './poses.js';
 import { ROSTER } from './humanroster.js';
@@ -56,7 +56,7 @@ export function runStudio(renderer, canvas) {
     scene.environment = pm.fromScene(envScene, 0, 0.1, 500).texture;
     const world = { groundAt: () => 0, normalAt: (x, z, n) => n.set(0, 1, 0), waterLevelAt: () => -100, colliders: { query: () => [] }, plan: { heightAt: () => 10 }, weather: { wet: 0 } };
     const st = {
-        THREE, bodyShapes, NSHAPE, scene, camera, renderer, world, cars: [], sun, hemi, sky, ground, updaters: [], time: 0,
+        THREE, bodyShapes, seatPlane, NSHAPE, scene, camera, renderer, world, cars: [], sun, hemi, sky, ground, updaters: [], time: 0,
         clear() { for (const c of st.cars) { scene.remove(c.group); if (c.dispose) c.dispose(); } st.cars = []; for (const p of st.people) p.fig.free(); st.people = []; st.need = 4; },
         people: [],
         // a figure doing something: clip and upper are names from poses.js; phase freezes a stride
