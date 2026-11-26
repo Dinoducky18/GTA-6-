@@ -81,9 +81,10 @@ function strip(gb, plan, e, bulbAt) {
     const s0 = c0[4], s1 = e.len - c1[4];
     if (s1 - s0 < 0.2) return;
     const hw = cls.width / 2;
-    // flat streets need one quad; sloping ones are followed every 9 m
+    // flat streets need one quad; sloping ones are followed every 4 m (the height map the cars stand on has a point every 4 m: at 9 m the
+    // straight strips cut across a crest or a dip by up to 8 cm, and a car's tyres were that far in the road or above it)
     const rise = Math.abs(B.y - A.y);
-    const segs = rise < 0.25 ? 1 : Math.max(2, Math.ceil((s1 - s0) / 9));
+    const segs = rise < 0.25 ? 1 : Math.max(2, Math.ceil((s1 - s0) / 4));
     // a point f of the way along (0 at the cut at a, 1 at the cut at b), o metres to the right
     const P = (f, o, y) => [c0[0] + c0[2] * o + (c1[0] + c1[2] * o - c0[0] - c0[2] * o) * f, y, c0[1] + c0[3] * o + (c1[1] + c1[3] * o - c0[1] - c0[3] * o) * f];
     // pavements stop short of a turning circle

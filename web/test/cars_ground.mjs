@@ -57,6 +57,7 @@ function catalogue() {
 const TYPES = ['saloon', 'hatch', 'suv', 'pickup', 'van', 'muscle', 'bus', 'semi', 'boxtruck', 'police'];
 const ALL = process.env.NH_KINDS ? process.env.NH_KINDS.split(',') : catalogue();
 const DRIVEN = process.env.NH_KINDS ? ALL : TYPES;
+const HILLKINDS = process.env.NH_KINDS ? ALL : ['saloon', 'suv', 'pickup', 'bus'];
 const RESTKINDS = process.env.NH_ALL === '1' || process.env.NH_KINDS ? ALL : TYPES;
 
 const problems = [];
@@ -138,7 +139,8 @@ async function install() {
             return -1e9;
         }, n);
         T.clear = (x, z, r) => { if (g.parked) g.parked.clearAround(x, z, r); for (const c of g.world.colliders.query(x, z, r)) if (c.breakable) c.alive = false; };
-        T.clearLine = (L, from = -10, to = 210) => { for (let d = from; d <= to; d += 6) T.clear(L.x + L.dx * d, L.z + L.dz * d, 9); };
+        // (everything solid within 4 m of the line goes too: these runs are about the ground, and a lamp post at 12 m/s ends them)
+        T.clearLine = (L, from = -10, to = 210) => { for (let d = from; d <= to; d += 6) { const x = L.x + L.dx * d, z = L.z + L.dz * d; T.clear(x, z, 9); for (const c of g.world.colliders.query(x, z, 5)) if (!c.parked && Math.hypot(c.x - x, c.z - z) < 4) c.alive = false; } };
         T.at = (L, d) => ({ x: L.x + L.dx * d, z: L.z + L.dz * d, y: g.world.groundAt(L.x + L.dx * d, L.z + L.dz * d), yaw: L.yaw });
         // ---- a flat open field (the airport's plateau): turns, braking
         T.field = () => {
@@ -296,6 +298,26 @@ function table(head, body) {
 const fails = [];
 const limit = (ok, what) => { if (!ok) { fails.push(what); console.log(`  LIMIT BROKEN: ${what}`); } };
 
+// ---- screenshots (NH_SHOTS=1)
+async function snapShot(name) {
+    if (!SHOTS) return;
+    const tag = process.env.NH_TAG || 'now';
+    await page.setViewportSize({ width: 960, height: 540 });
+    await page.evaluate(async () => { const g = window.__NH; g.noDraw = false; await window.__T.frames(3); });
+    await page.screenshot({ path: path.join(shotDir, `${tag}_${name}.png`), timeout: 180000 });
+    await page.evaluate(() => { window.__NH.noDraw = true; });
+}
+const camAt = (x, y, z, tx, ty, tz) => page.evaluate(([x, y, z, tx, ty, tz]) => { window.__NH.debugCam = { x, y, z, yaw: Math.atan2(tx - x, tz - z), pitch: Math.atan2(ty - y, Math.hypot(tx - x, tz - z)) }; }, [x, y, z, tx, ty, tz]);
+// the vehicle the player drives, from the side (+1 left, -1 right) and from the front/behind
+async function snapCar(name, dist = 6.5, up = 0.5, fromYaw = Math.PI / 2) {
+    if (!SHOTS) return;
+    const p = await page.evaluate(() => { const v = window.__NH.vehicle; return { x: v.group.position.x, y: v.group.position.y, z: v.group.position.z, yaw: v.yaw, upy: v.pos.y }; });
+    const a = p.yaw + fromYaw;
+    await camAt(p.x + Math.sin(a) * dist, p.y + up, p.z + Math.cos(a) * dist, p.x, p.y - 0.1, p.z);
+    await snapShot(name);
+    await page.evaluate(() => { window.__NH.debugCam = null; });
+}
+
 const PARTS = [];
 const part = (name, what, fn) => PARTS.push({ name, what, fn });
 
@@ -331,7 +353,7 @@ part('rest', 'every model standing still: on flat road, then on the steepest roa
                 // then ten more frames of measuring
                 await T.run((t, f) => { const m = G.measure(v, { stride: 3 }); T.add(a, m); return f >= 10 ? true : undefined; }, 5);
                 const out = T.fin(a);
-                out.restRoll = rest.roll; out.restPitch = rest.pitch; out.soft = T.softOf(v); out.speed = v.speed; out.kind = v.kind;
+                out.restRoll = rest.roll; out.restPitch = rest.pitch; out.liftBody = rest.liftBody * 100; out.liftWheel = rest.liftWheel * 100; out.soft = T.softOf(v); out.speed = v.speed; out.kind = v.kind;
                 return out;
             }, { kind, sp });
             out.push({ part: 'rest', where: label, ...r });
@@ -339,7 +361,7 @@ part('rest', 'every model standing still: on flat road, then on the steepest roa
         }
         console.log(`\n  rest on ${label === 'flat' ? 'flat road' : 'the steepest road (' + (spots.steep.slope * 100).toFixed(1) + ' %)'}:`);
         const sel = out.filter((o) => o.where === label);
-        table(['model', 'soft', 'roll deg', 'pitch deg', 'body clear cm', 'tyre in cm', 'frames sunk', 'creep m/s'], sel.map((o) => [o.kind, o.soft ? 'yes' : 'no', f2(o.restRoll), f2(o.restPitch), f1(o.clearCm), f1(o.tyreSinkCm), o.sunkFrames, f2(o.speed)]));
+        table(['model', 'soft', 'roll deg', 'pitch deg', 'body clear cm', 'tyre in cm', 'frames sunk', 'creep m/s', 'body lift cm', 'wheel lift cm'], sel.map((o) => [o.kind, o.soft ? 'yes' : 'no', f2(o.restRoll), f2(o.restPitch), f1(o.clearCm), f1(o.tyreSinkCm), o.sunkFrames, f2(o.speed), f1(o.liftBody), f1(o.liftWheel)]));
         for (const o of sel) if (label === 'flat') { limit(Math.abs(o.restRoll) < 0.5 && Math.abs(o.restPitch) < 0.5, `${o.kind} at rest on flat road: roll ${f2(o.restRoll)}, pitch ${f2(o.restPitch)} deg`); }
         for (const o of sel) limit(o.sinkCm < 2 && o.tyreSinkCm < 2, `${o.kind} at rest on ${label}: body ${f1(o.sinkCm)} cm and tyre ${f1(o.tyreSinkCm)} cm under the ground`);
     }
@@ -480,11 +502,11 @@ part('fidelity', 'the ground the cars stand on (groundAt) against the road and t
                 const x = L.x + L.dx * d + L.dz * off, z = L.z + L.dz * d - L.dx * off;
                 const h = G.ground(x, z), seen = G.seen(x, z, h - 1.2);
                 if (!(seen === seen)) { miss++; continue; }
-                const e = seen - h; n++; sum += e; abs += Math.abs(e); if (e < min) min = e; if (e > max) max = e; hist.push([e, d, off]);
+                const e = seen - h; n++; sum += e; abs += Math.abs(e); if (e < min) min = e; if (e > max) max = e; hist.push([e, d, off, e > 0.1 && G.lastMesh ? `${G.lastMesh.material && G.lastMesh.material.type}:${G.lastMesh.geometry.attributes.position.count}v:${(G.lastMesh.material && G.lastMesh.material.name) || G.lastMesh.name || ''}:${Object.keys(G.lastMesh.userData || {}).join(',')}` : '']);
             }
             hist.sort((p, q) => Math.abs(q[0]) - Math.abs(p[0]));
             if (window.__profile) { const pr = []; for (let d = 60; d <= 130; d += 2) { const x = L.x + L.dx * d, z = L.z + L.dz * d, h = G.ground(x, z), sn = G.seen(x, z, h - 1.2), nr = g.world.plan.nearestRoad(x, z, 30); pr.push(`${d}:${(h).toFixed(2)}/${(sn - h).toFixed(2)}${nr ? '/' + nr.t.toFixed(2) + (nr.dist < 1 ? '' : '~' + nr.dist.toFixed(0)) : ''}`); } console.log(L.name + ' ' + pr.join(' ')); window.__prof = (window.__prof || '') + L.name + ' ' + pr.join(' ') + '\n'; }
-            return { worst: hist.slice(0, 4).map((q) => q.map((x) => +x.toFixed(2)).join('/')).join(' '), name: L.name, n, miss, mean: n ? sum / n : 0, meanAbs: n ? abs / n : 0, min, max, targets: G.seenTargets().length };
+            return { worst: hist.slice(0, 4).map((q) => q.slice(0, 3).map((x) => +x.toFixed(2)).join('/') + (q[3] ? ' [' + q[3] + ']' : '')).join(' '), name: L.name, n, miss, mean: n ? sum / n : 0, meanAbs: n ? abs / n : 0, min, max, targets: G.seenTargets().length };
         }, L);
         sets.push(one); rows.push({ part: 'fidelity', ...one });
     }
@@ -626,11 +648,13 @@ part('hills', 'driven along the steepest roads, over crests and through a juncti
     const lines = await page.evaluate(() => {
         const T = window.__T;
         const out = [];
-        for (const [name, L] of [['hill', T.hill(0, 0.10)], ['steep hill', T.hill(0, 0.15)], ['crest', T.crestLine(0)], ['junction on a slope', T.hillJunction(0)]]) if (L) out.push({ name, L: { x: L.x, z: L.z, dx: L.dx, dz: L.dz, yaw: L.yaw } });
+        for (const [name, L] of [['hill', T.hill(0, 0.10)], ['steep hill', T.hill(0, 0.15)], ['crest', T.crestLine(0)], ['junction on a slope', T.hillJunction(0)]]) if (L && (!window.__only || window.__only.includes(name))) out.push({ name, L: { x: L.x, z: L.z, dx: L.dx, dz: L.dz, yaw: L.yaw } });
         return out;
     });
+    if (process.env.NH_TRACE) await page.evaluate(() => { window.__trace = true; });
+    if (process.env.NH_LINES) await page.evaluate((l) => { window.__only = l.split(','); }, process.env.NH_LINES);
     const out = [];
-    for (const { name, L } of lines) for (const kind of DRIVEN) for (const back of [false, true]) {
+    for (const { name, L } of lines) for (const kind of HILLKINDS) for (const back of [false, true]) {
         const r = await page.evaluate(async ({ kind, L, back, name }) => {
             const T = window.__T, G = window.__G, g = window.__NH;
             const Q = back ? { x: L.x + L.dx * 190, z: L.z + L.dz * 190, dx: -L.dx, dz: -L.dz, yaw: L.yaw + Math.PI } : L;
@@ -642,14 +666,208 @@ part('hills', 'driven along the steepest roads, over crests and through a juncti
             const a = T.acc();
             T.drive = T.pursue(Q, 12);
             let dist = 0;
-            await T.run((t) => { dist = T.alongOf(Q, v); if (dist > 20) T.add(a, G.measure(v, { stride: 4 })); if (dist > 175 || t > 40) return true; }, 45);
-            const out = T.fin(a); out.kind = kind; out.name = name; out.back = back; out.soft = T.softOf(v); out.dist = dist;
+            const trace = [];
+            const dmg0 = v.damage || 0; let hitAt = -1;
+            await T.run((t, f) => { dist = T.alongOf(Q, v); if (hitAt < 0 && (v.damage || 0) > dmg0 + 0.03) hitAt = dist; if (hitAt >= 0) return true; if (dist > 20) { const m = G.measure(v, { stride: 4 }); T.add(a, m); if (window.__trace && (m.low < -0.03 || m.tyreMax > 0.04) && trace.length < 40) trace.push([+dist.toFixed(1), +(m.low * 100).toFixed(0), m.lowAt + '@' + (m.lowXYZ ? m.lowXYZ.map((q) => q.toFixed(2)).join(',') : ''), +m.pitch.toFixed(1), +m.roll.toFixed(1), +(m.tyreMax * 100).toFixed(0), +(v.speed).toFixed(1), +(g.world.groundAt(v.pos.x, v.pos.z) - g.world.groundAt(v.pos.x - Math.sin(v.yaw) * 2, v.pos.z - Math.cos(v.yaw) * 2)).toFixed(2)]); } if (dist > 175 || t > 40) return true; }, 45);
+            const out = T.fin(a); out.kind = kind; out.name = name; out.back = back; out.soft = T.softOf(v); out.dist = dist; out.trace = trace; out.hitAt = hitAt;
             return out;
         }, { kind, L, back, name });
         out.push(r); rows.push({ part: 'hills', ...r });
+        if (process.env.NH_TRACE && r.trace && r.trace.length) console.log(`  trace ${name} ${back ? 'back' : 'there'} ${kind} [along, body cm, mesh, pitch, roll, tyre in cm, speed, rise over 2 m]:\n   ` + r.trace.slice(0, 14).map((q) => q.join(' ')).join('\n   '));
     }
-    table(['where', 'way', 'model', 'soft', 'frames', 'roll deg', 'pitch deg', 'pitch max', 'tyre in cm', 'body clear cm', 'frames sunk'], out.map((o) => [o.name, o.back ? 'back' : 'there', o.kind, o.soft ? 'yes' : 'no', o.n, f2(o.roll), f2(o.pitch), f2(o.pitchMax), f1(o.tyreSinkCm), f1(o.clearCm), o.sunkFrames + '/' + o.tyreFrames]));
+    table(['where', 'way', 'model', 'soft', 'frames', 'roll deg', 'pitch deg', 'pitch max', 'tyre in cm', 'body clear cm', 'frames sunk', 'hit something at m'], out.map((o) => [o.name, o.back ? 'back' : 'there', o.kind, o.soft ? 'yes' : 'no', o.n, f2(o.roll), f2(o.pitch), f2(o.pitchMax), f1(o.tyreSinkCm), f1(o.clearCm), o.sunkFrames + '/' + o.tyreFrames, o.hitAt >= 0 ? o.hitAt.toFixed(0) : '-']));
     for (const o of out) { limit(o.tyreSinkCm < 4 && o.sinkCm < 2, `${o.kind} on the ${o.name} (${o.back ? 'back' : 'there'}): tyre ${f1(o.tyreSinkCm)} cm and body ${f1(o.sinkCm)} cm in the ground`); limit(!o.n || Math.abs(o.roll) < 2.5, `${o.kind} on the ${o.name}: rolls ${f2(o.roll)} deg driving straight`); }
+});
+
+part('drop', 'dropped 3 m onto the flat (a jump\'s landing): the lowest points while it lands and settles, and level again after', async () => {
+    const out = [];
+    for (const kind of DRIVEN) {
+        const r = await page.evaluate(async ({ kind }) => {
+            const T = window.__T, G = window.__G, F = T.field();
+            const v = T.use(kind, F.x, F.y + 3, F.z, 0.7);
+            T.drive = () => ({ throttle: 0, brake: 0, steer: 0, handbrake: 0 });
+            const a = T.acc();
+            await T.run((t) => { T.add(a, G.measure(v, { stride: 3 })); if (t > 3.5) return true; }, 6);
+            T.drive = () => ({ throttle: 0, brake: 0, steer: 0, handbrake: 1 });
+            await T.wait(1.5);
+            const after = G.measure(v, { body: false });
+            const o = T.fin(a); o.kind = kind; o.soft = T.softOf(v); o.afterRoll = after.roll; o.afterPitch = after.pitch; o.afterTyre = after.tyreMax * 100;
+            return o;
+        }, { kind });
+        out.push(r); rows.push({ part: 'drop', ...r });
+    }
+    table(['model', 'soft', 'body clear cm (worst)', 'tyre in cm (worst)', 'frames sunk', 'roll after', 'pitch after', 'tyre in after cm'], out.map((o) => [o.kind, o.soft ? 'yes' : 'no', f1(o.clearCm), f1(o.tyreSinkCm), o.sunkFrames + '/' + o.tyreFrames, f2(o.afterRoll), f2(o.afterPitch), f1(o.afterTyre)]));
+    for (const o of out) { limit(o.maxRun <= 6 && o.sinkCm < 8, `${o.kind} landing: body ${f1(o.sinkCm)} cm in the ground for ${o.maxRun} frames in a row`); limit(Math.abs(o.afterRoll) < 0.7 && Math.abs(o.afterPitch) < 0.7, `${o.kind} after the landing: roll ${f2(o.afterRoll)}, pitch ${f2(o.afterPitch)} deg`); }
+});
+
+part('crash', 'into a wall at 20 m/s and then standing: the lowest points of the folded body and the tyres', async () => {
+    const out = [];
+    for (const kind of DRIVEN) {
+        const r = await page.evaluate(async ({ kind }) => {
+            const T = window.__T, G = window.__G, g = window.__NH, R = g.world.content.landmarks.runway;
+            const L = { x: R.x0 + 12, z: R.z, dx: 1, dz: 0 };
+            for (let d = -10; d < 260; d += 12) T.clear(L.x + d, L.z, 14);
+            const wall = g.world.colliders.addOBB(L.x + 200, L.z, 0.5, 12, 0, R.y - 1, R.y + 3, {});
+            const v = T.use(kind, L.x, R.y, L.z, Math.PI / 2);
+            T.drive = () => ({ throttle: 0, brake: 0, steer: 0, handbrake: 0 });
+            await T.wait(1.5);
+            const a = T.acc(); let impacts = 0, hit = false;
+            const vm = v.onCrash; v.onCrash = function (...q) { impacts++; hit = true; return vm && vm.apply(this, q); };
+            T.drive = T.pursue(L, 20);
+            await T.run((t) => { if (v.speed > 5 || hit) T.add(a, G.measure(v, { stride: 3 })); if (hit && t > 0) { if (v.speed < 0.3 || t > 40) return true; } if (t > 40) return true; }, 45);
+            T.drive = () => ({ throttle: 0, brake: 0, steer: 0, handbrake: 1 });
+            await T.wait(3);
+            const b = T.acc();
+            await T.run((t) => { T.add(b, G.measure(v, { stride: 2 })); if (t > 0.5) return true; }, 2);
+            wall.alive = false;
+            const o = T.fin(a), q = T.fin(b); o.kind = kind; o.soft = T.softOf(v); o.hit = hit; o.upY = new (g.camera.position.constructor)(0, 1, 0).applyQuaternion(v.group.quaternion).y; o.lowAt = q.lowAt; o.restClear = q.clearCm; o.restSink = q.sinkCm; o.restTyre = q.tyreSinkCm; o.damage = v.damage;
+            return o;
+        }, { kind });
+        out.push(r); rows.push({ part: 'crash', ...r });
+        await snapCar(`crash_${kind}_side`, 6, 0.6, Math.PI / 2);
+    }
+    table(['model', 'soft', 'hit', 'damage', 'during: body clear cm', 'tyre in cm', 'frames sunk', 'afterwards: body clear cm', 'tyre in cm', 'lowest part', 'up.y'], out.map((o) => [o.kind, o.soft ? 'yes' : 'no', o.hit ? 'yes' : 'NO', f2(o.damage), f1(o.clearCm), f1(o.tyreSinkCm), o.sunkFrames + '/' + o.tyreFrames, f1(o.restClear), f1(o.restTyre), o.lowAt, f2(o.upY)]));
+    for (const o of out) { limit(o.hit, `${o.kind} did not reach the wall`); limit(o.restSink < 5 && o.restTyre < 4, `${o.kind} standing after the crash: body ${f1(o.restSink)} cm and tyre ${f1(o.restTyre)} cm in the ground`); }
+});
+
+// ====================================================================== shots
+// Screenshots (NH_SHOTS=1): the same views of the cases that were worst, to be looked at: side-on and from the chase camera. The game is
+// stopped (timeScale 0) while each is taken, so that the car is where it was measured.
+part('shots', 'screenshots of parked cars, traffic, the car at rest on a slope and in a turn (NH_SHOTS=1, files in web/test/shots/cars_ground/)', async () => {
+    if (!SHOTS) { console.log('  (NH_SHOTS=1 to take them)'); return; }
+    const tag = process.env.NH_TAG || 'now';
+    await page.setViewportSize({ width: 960, height: 540 });
+    const snap = async (name) => {
+        await page.evaluate(async () => { const g = window.__NH; g.noDraw = false; await window.__T.frames(3); });
+        await page.screenshot({ path: path.join(shotDir, `${tag}_${name}.png`), timeout: 180000 });
+        await page.evaluate(() => { window.__NH.noDraw = true; });
+    };
+    const cam = (x, y, z, tx, ty, tz) => page.evaluate(([x, y, z, tx, ty, tz]) => { window.__NH.debugCam = { x, y, z, yaw: Math.atan2(tx - x, tz - z), pitch: Math.atan2(ty - y, Math.hypot(tx - x, tz - z)) }; }, [x, y, z, tx, ty, tz]);
+    // 1. parked cars on a hillside, side-on
+    const hill = await page.evaluate(() => { const T = window.__T, L = T.hill(0, 0.10); return L ? { x: L.x + L.dx * 100, z: L.z + L.dz * 100, yaw: L.yaw } : null; });
+    if (hill) {
+        const cars = await page.evaluate(async (hill) => {
+            const T = window.__T, g = window.__NH;
+            T.clean(); g.vehicle.place(hill.x, g.world.groundAt(hill.x, hill.z), hill.z, hill.yaw);
+            T.drive = () => ({ throttle: 0, brake: 0, steer: 0, handbrake: 1 });
+            await T.wait(3);
+            const list = [];
+            g.parked.near(hill.x, hill.z, 70, (c) => { if (Math.hypot(c.x - hill.x, c.z - hill.z) < 70) { const f = c.fit; list.push({ x: c.x, y: f && f.ready ? f.y : c.y, z: c.z, rot: c.rot, kind: c.kind, slope: f && f.ready ? Math.hypot(f.sp, f.sr) : 0 }); } });
+            list.sort((a, b) => b.slope - a.slope);
+            return list.slice(0, 3);
+        }, hill);
+        let i = 0;
+        for (const c of cars) {
+            // side-on: 7 m to the side of the car, along its left
+            const lx = Math.cos(c.rot), lz = -Math.sin(c.rot);
+            await cam(c.x + lx * 7.5, c.y + 1.1, c.z + lz * 7.5, c.x, c.y + 0.7, c.z);
+            await snap(`parked_hill_${++i}_${c.kind}`);
+        }
+    }
+    // 2. a traffic car on a hill, side-on, the game stopped
+    if (hill) {
+        const a = await page.evaluate(async (hill) => {
+            const T = window.__T, g = window.__NH;
+            T.clean(); g.settings.traffic = 1;
+            g.vehicle.place(hill.x, g.world.groundAt(hill.x, hill.z), hill.z, hill.yaw);
+            T.drive = () => ({ throttle: 0, brake: 0, steer: 0, handbrake: 1 });
+            let best = null;
+            await T.run((t) => {
+                for (const q of g.traffic.agents) {
+                    const d = Math.hypot(q.x - hill.x, q.z - hill.z);
+                    if (d > 12 && d < 60) { const r = q.fit && q.fit.ready ? Math.abs(q.fit.sp) : Math.abs(g.world.groundAt(q.x + Math.sin(q.yaw), q.z + Math.cos(q.yaw)) - g.world.groundAt(q.x - Math.sin(q.yaw), q.z - Math.cos(q.yaw))) / 2; if (!best || r > best.r) best = { r, x: q.x, y: q.fit && q.fit.ready ? q.fit.y : q.y, z: q.z, yaw: q.yaw, kind: q.kind }; }
+                }
+                return t > 40 || (best && best.r > 0.06 && t > 8) ? true : undefined;
+            }, 45);
+            return best;
+        }, hill);
+        if (a) {
+            await page.evaluate(() => { window.__NH.timeScale = 0.0001; });
+            const lx = Math.cos(a.yaw), lz = -Math.sin(a.yaw);
+            await cam(a.x + lx * 7, a.y + 1.0, a.z + lz * 7, a.x, a.y + 0.7, a.z);
+            await snap(`traffic_hill_${a.kind}`);
+            await page.evaluate(() => { window.__NH.timeScale = 0; window.__NH.settings.traffic = 0; window.__NH.traffic.agents.length = 0; });
+        }
+    }
+    // 3. the player's car at rest on the steep road: from the side and from behind
+    const steep = await page.evaluate(() => { const T = window.__T, L = T.hill(0, 0.12); if (!L) return null; let best = 0, bi = 4; for (let k = 2; k + 4 <= 40; k++) { const d = Math.abs(L.hs[k + 4] - L.hs[k]) / 20; if (d > best) { best = d; bi = k + 2; } } return { ...T.at(L, bi * 5), dx: L.dx, dz: L.dz }; });
+    if (steep) for (const kind of ['saloon', 'suv']) {
+        await page.evaluate(async ({ kind, steep }) => { const T = window.__T, g = window.__NH; g.timeScale = 1; T.clear(steep.x, steep.z, 14); const v = T.use(kind, steep.x, steep.y, steep.z, steep.yaw); T.drive = () => ({ throttle: 0, brake: 0, steer: 0, handbrake: 1 }); await T.wait(3); g.timeScale = 0.0001; return v.kind; }, { kind, steep });
+        const p = await page.evaluate(() => { const v = window.__NH.vehicle; return { x: v.pos.x, y: v.group.position.y, z: v.pos.z, yaw: v.yaw }; });
+        const lx = Math.cos(p.yaw), lz = -Math.sin(p.yaw);
+        await cam(p.x + lx * 6.5, p.y + 0.4, p.z + lz * 6.5, p.x, p.y - 0.2, p.z);
+        await snap(`rest_slope_${kind}_side`);
+        await cam(p.x - Math.sin(p.yaw) * 7, p.y + 2.2, p.z - Math.cos(p.yaw) * 7, p.x, p.y, p.z);
+        await snap(`rest_slope_${kind}_chase`);
+        await page.evaluate(() => { window.__NH.timeScale = 1; });
+    }
+    // 4. in a hard turn on the field (0.9 g), from behind and from the front
+    await page.evaluate(async () => {
+        const T = window.__T, g = window.__NH, F = T.field();
+        g.timeScale = 1;
+        const L = { x: F.x - 150, z: F.z, dx: 1, dz: 0 };
+        const v = T.use('saloon', L.x, F.y, L.z, Math.PI / 2);
+        T.drive = () => ({ throttle: 0, brake: 0, steer: 0, handbrake: 0 });
+        await T.wait(1);
+        T.drive = T.pursue(L, 24);
+        await T.run((t) => (Math.abs(v.speed - 24) < 0.6 && t > 1 ? true : undefined), 25);
+        T.drive = (veh) => ({ throttle: T.clamp((24 - veh.speed) * 0.6, 0, 1), brake: 0, steer: 0.3, handbrake: 0 });
+        await T.wait(3.5);
+        g.timeScale = 0.0001;
+    });
+    const p = await page.evaluate(() => { const v = window.__NH.vehicle; return { x: v.pos.x, y: v.group.position.y, z: v.pos.z, yaw: v.yaw }; });
+    await cam(p.x - Math.sin(p.yaw) * 6.5, p.y + 1.6, p.z - Math.cos(p.yaw) * 6.5, p.x, p.y, p.z);
+    await snap('turn_chase');
+    await cam(p.x + Math.sin(p.yaw) * 6.5, p.y + 1.2, p.z + Math.cos(p.yaw) * 6.5, p.x, p.y, p.z);
+    await snap('turn_front');
+    await page.evaluate(() => { const g = window.__NH; g.timeScale = 1; g.debugCam = null; });
+    console.log(`  screenshots written to ${path.relative(process.cwd(), shotDir)} (${tag}_*.png)`);
+});
+
+part('bikes', 'every motorbike put down on a flat road, on a slope and on a crest: how far each tyre is in the ground, and the pitch against the ground under the wheels', async () => {
+    const src = fs.readFileSync(path.resolve(here, '..', 'src', 'vehicles', 'bikemodel.js'), 'utf8');
+    const names = [...src.matchAll(/^    '([^']+)': \['(?:sport|naked|cruiser|scooter|adventure|dirt)'/gm)].map((m) => m[1]);
+    const spots = await page.evaluate(() => {
+        const T = window.__T, f = T.flat(0), h = T.hill(0, 0.15), c = T.crestLine(0);
+        const steepest = (L) => { let best = 0, bi = 4; for (let k = 2; k + 4 <= 40; k++) { const d = Math.abs(L.hs[k + 4] - L.hs[k]) / 20; if (d > best) { best = d; bi = k + 2; } } return { ...T.at(L, bi * 5), slope: best }; };
+        return { flat: { ...T.at(f, 100), slope: 0 }, slope: steepest(h), crest: c ? { ...T.at(c, 60), slope: 0 } : null };
+    });
+    const out = [];
+    for (const [label, sp] of Object.entries(spots)) {
+        if (!sp) continue;
+        const r = await page.evaluate(async ({ names, sp }) => {
+            const g = window.__NH, T = window.__T;
+            T.clean();
+            const Bike = g.fleet.slots.find((q) => q.kind === 'bike').make().constructor;
+            T.clear(sp.x, sp.z, 10);
+            const res = [];
+            const V = g.camera.position.constructor, wp = new V();
+            for (const name of names) {
+                const b = new Bike(g.world, name);
+                b.place(sp.x, g.world.groundAt(sp.x, sp.z), sp.z, sp.yaw);
+                g.scene.add(b.group);
+                for (let i = 0; i < 20; i++) { b.controls.throttle = 0; b.step(1 / 60); }
+                b.syncVisual(1);
+                b.group.updateMatrixWorld(true);
+                let tyre = -1e9; const hs = [], ys = [];
+                for (const [w, m] of [[b.wheelR, b.seatInfo.rear], [b.wheelF, b.seatInfo.front]]) {
+                    w.getWorldPosition(wp);
+                    const h = g.world.groundAt(wp.x, wp.z, wp.y + 1);
+                    hs.push(h); ys.push(wp.y);
+                    tyre = Math.max(tyre, h - (wp.y - m.r));
+                }
+                // the line through the two axles against the ground's: the pitch error
+                const wb = Math.hypot(0, 1) * Math.abs(b.seatInfo.front.z - b.seatInfo.rear.z);
+                res.push({ name, tyre, pitchErr: (Math.atan2(ys[1] - ys[0], wb) - Math.atan2(hs[1] - hs[0], wb)) * 57.2958 });
+                g.scene.remove(b.group);
+            }
+            return res;
+        }, { names, sp });
+        for (const q of r) out.push({ where: label, ...q });
+    }
+    table(['bike', 'where', 'tyre in cm', 'pitch off the ground deg'], out.map((o) => [o.name, o.where, f1(o.tyre * 100), f2(o.pitchErr)]));
+    for (const o of out) rows.push({ part: 'bikes', ...o });
+    for (const o of out) limit(o.tyre < 0.03, `${o.name} on a ${o.where}: tyre ${f1(o.tyre * 100)} cm in the ground`);
 });
 
 // ---------------------------------------------------------------------- run

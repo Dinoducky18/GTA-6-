@@ -3,7 +3,7 @@
 // apart so that other tests can use the same probe. It defines window.__G:
 //
 //   G.measure(v)     one vehicle now: roll and pitch against the ground plane under its wheels (degrees,
-//                    roll + = left side lower, pitch + = nose up), the lowest point of the body above the
+//                    roll + = the right side lower, pitch + = nose up), the lowest point of the body above the
 //                    ground (m, negative = under it), how deep each tyre's lowest point is under the ground
 //                    (m, + = in it), and the same for the surface the player sees (G.seen, a ray cast on the
 //                    road and terrain meshes) where `visible` is asked for
@@ -62,7 +62,7 @@
                 const l1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, l2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, l3 = 1 - l1 - l2;
                 if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue;
                 const h = l1 * ay + l2 * by + l3 * cy;
-                if (h <= top && (best !== best || h > best)) best = h;
+                if (h <= top && (best !== best || h > best)) { best = h; G.lastMesh = m; }
             }
         }
         return best;
@@ -121,7 +121,8 @@
         const ll = Math.hypot(lx, ly, lz) || 1, ul = Math.hypot(ux, uy, uz) || 1, fl = Math.hypot(fx, fy, fz) || 1;
         // the wheels: where each one's centre is and how far the tyre's lowest point is under the ground
         const wheels = v.wheelMeshes || [];
-        const out = { roll: 0, pitch: 0, low: 1e9, lowAt: '', tyre: [], tyreMax: -1e9, wheelsOn: 0, hs: [], y: grp.position.y };
+        let lw = 0; for (const w of wheels) if (w.lift > lw) lw = w.lift;
+        const out = { liftBody: v._gbLift || 0, liftWheel: lw, roll: 0, pitch: 0, low: 1e9, lowAt: '', tyre: [], tyreMax: -1e9, wheelsOn: 0, hs: [], y: grp.position.y };
         const wp = [];
         for (let i = 0; i < wheels.length; i++) {
             wheels[i].pivot.getWorldPosition(_v3);
@@ -158,7 +159,7 @@
                     const wx = me[0] * X + me[4] * Y + me[8] * Z + me[12], wz = me[2] * X + me[6] * Y + me[10] * Z + me[14];
                     const h = G.ground(wx, wz, wy + 1.2);
                     const over = wy - h;
-                    if (over < out.low) { out.low = over; out.lowAt = mesh.name || (mesh === v.body ? 'body' : 'part'); }
+                    if (over < out.low) { out.low = over; out.lowAt = mesh === v.body ? 'body' : (mesh.parent && mesh.parent.name) || mesh.name || 'part'; out.lowXYZ = [X, Y, Z]; out.lowW = [wx, wy, wz]; }
                 }
             }
         }

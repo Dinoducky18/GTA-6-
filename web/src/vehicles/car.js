@@ -193,7 +193,7 @@ export class Car {
         let hl = 1.4, hw = 0.8;
         if (W && W.length >= 4) { hl = Math.abs(W[2].z - W[0].z) / 2; hw = Math.abs(W[0].x); }
         if (this.world.groundAt && hl > 0.3) {
-            fitGround(this.world, hl, hw, x, z, yaw, y, pose);
+            fitGround(this.world, hl, hw, x, z, yaw, y, pose, 1, Math.max(0.12, this.spec.bottom * 0.75));
             if (Math.abs(pose.y - y) < 0.75) return pose;
         }
         pose.y = y; pose.sp = 0; pose.sr = 0;
@@ -209,6 +209,8 @@ export class Car {
         this.vel.set(0, 0, 0); this.angVel.set(0, 0, 0);
         this.prevPos.copy(this.pos); this.prevQuat.copy(this.quat);
         for (const w of this.wheels) { w.comp = this.restComp; w.prevComp = this.restComp; }
+        for (const wm of this.wheelMeshes) wm.lift = undefined;      // (the lifts of the wheels and the body onto the surface start again, Car.groundWheels, groundBody)
+        this._gbLift = undefined; this._gbStamp = undefined;
         this.gear = 1;
         this.syncVisual(1);
     }
@@ -600,6 +602,7 @@ export class Car {
             const ox = pos[i] - base[i], oy = pos[i + 1] - base[i + 1], oz = pos[i + 2] - base[i + 2];
             const ol = Math.hypot(ox, oy, oz);
             if (ol > was) { const k = was / ol; pos[i] = base[i] + ox * k; pos[i + 1] = base[i + 1] + oy * k; pos[i + 2] = base[i + 2] + oz * k; }
+            if (pos[i + 1] < 0.012) pos[i + 1] = 0.012;      // (a dent never takes metal under the wheel line, the ground of the model: groundfit.js floorCar)
         }
         this.bodyGeo.attributes.position.needsUpdate = true;
         // (the normals once a frame, not once a dent: a crash is several contacts in a frame, at 120
@@ -699,12 +702,105 @@ export class Car {
         return out;
     }
 
+    // The lowest points of the body as built, one for each of fifteen cells of its footprint (three across, five along): where
+    // the underside, the sills, the bumpers and the arches come nearest the ground. Made once for a model (the body's own
+    // vertices, in the model's frame: x to the left, y up from the ground between the axles, z forwards).
+    probePoints() {
+        const m = this.model;
+        if (m._probes) return m._probes;
+        const NX = 3, NZ = 5, hw = this.hw * 1.02, hl = this.hl * 1.02;
+        const P = new Float32Array(NX * NZ * 3).fill(1e9);
+        // (the body, and the panels that are separate meshes: bumpers, doors, bonnet and boot; all in the model's frame)
+        const sources = [m.geometry];
+        for (const k in m.parts || {}) if (m.parts[k].geometry) sources.push(m.parts[k].geometry);
+        for (const geo of sources) {
+            const a = geo.attributes.position.array, n = a.length / 3;
+            for (let i = 0; i < n; i++) {
+                const x = a[i * 3], y = a[i * 3 + 1], z = a[i * 3 + 2];
+                const cx = Math.min(NX - 1, Math.max(0, Math.floor((x + hw) / (2 * hw) * NX))), cz = Math.min(NZ - 1, Math.max(0, Math.floor((z + hl) / (2 * hl) * NZ)));
+                const o = (cz * NX + cx) * 3;
+                if (y < P[o + 1]) { P[o] = x; P[o + 1] = y; P[o + 2] = z; }
+            }
+        }
+        m._probes = P;
+        return P;
+    }
+
+    // The picture of the body never goes under the ground: the lowest point of each cell of the body (probePoints) is read against the
+    // ground under it, and when one is under it the whole picture is lifted by that much. The lift is not a snap: it rises by a quarter
+    // of what is missing (at least 3 mm, at most 6 cm) a frame and goes back by 3 mm a frame, so that a ridge, a kerb or a hill's
+    // foot is climbed over instead of cut through. This is the picture only (the physics has its own contact: bodyGround for the cheap
+    // model, the nodes of the solver), the last word on what the player sees. Fifteen reads of the ground, only for a car that has
+    // moved since the last frame, and nothing in the air. (A body folded by a crash is held above the wheel line by floorCar.)
+    groundBody() {
+        const world = this.world, g = this.group;
+        if (!world.groundAt) return;
+        const p = g.position, q = g.quaternion;
+        const stamp = p.x + p.y * 3.1 + p.z * 5.3 + q.x * 7.1 + q.y * 11.3 + q.z * 13.7 + q.w * 17.9;
+        if (stamp !== this._gbStamp || this._gbLift !== this._gbWant) {
+            this._gbStamp = stamp;
+            const P = this.probePoints(), cg = this.cg;
+            let need = 0;
+            for (let k = 0; k < P.length; k += 3) {
+                if (P[k + 1] > 1e8) continue;
+                _v2.set(P[k], P[k + 1] - cg, P[k + 2]).applyQuaternion(q).add(p);
+                const d = world.groundAt(_v2.x, _v2.z, _v2.y + 1.2) - _v2.y;
+                if (d > need) need = d;
+            }
+            this._gbWant = Math.min(0.5, need);
+            let lift = this._gbLift === undefined ? this._gbWant : this._gbLift;
+            const gap = this._gbWant - lift;
+            if (gap > 0) lift += Math.min(gap, clamp(gap / 4, 0.003, 0.06));
+            else lift += Math.max(gap, -0.003);
+            if (lift - this._gbWant < 0.0005 && lift - this._gbWant > -0.0005) lift = this._gbWant;
+            this._gbLift = lift;
+        }
+        if (this._gbLift > 0.0005) p.y += this._gbLift;
+    }
+
+    // The picture of the wheels never goes under the ground: a tyre is drawn at its full radius, the soft body squashes it by 2 to 4 cm
+    // (and any model's wheel can be taken lower than the surface by a kerb, a crest or the end of its travel), so each wheel mesh is
+    // lifted until its lowest point is on the surface, a few millimetres a frame (a sudden step does not pop). Only for wheels, only
+    // while the car moves; groundAt is read at the four wheels (no objects made).
+    groundWheels() {
+        const world = this.world, g = this.group;
+        if (!world.groundAt) return;
+        const p = g.position, q = g.quaternion;
+        const stamp = p.x + p.y * 3.1 + p.z * 5.3 + q.x * 7.1 + q.y * 11.3 + q.z * 13.7 + q.w * 17.9;
+        const moved = stamp !== this._gwStamp;
+        this._gwStamp = stamp;
+        const W = this.model.wheels;
+        _up.set(0, 1, 0).applyQuaternion(q);
+        const uy = Math.max(0.5, _up.y);
+        for (let i = 0; i < 4; i++) {
+            const wm = this.wheelMeshes[i];
+            if (!wm) continue;
+            const wr = W[i].r;
+            let lift = wm.lift || 0;
+            const first = wm.lift === undefined;
+            if (moved || first || lift !== wm.liftWant) {
+                _v1.copy(wm.pivot.position).applyQuaternion(q).add(p);
+                // (the pivot as the physics gave it: the lift is put on top of it below)
+                const wy = _v1.y;
+                const h = world.groundAt(_v1.x, _v1.z, wy + 1);
+                const want = Math.min(0.15, Math.max(0, h + wr - wy)) / uy;
+                wm.liftWant = want;
+                if (first) lift = want;      // (a car just put down: no ramp)
+                else lift += clamp(want - lift, -0.004, 0.008);
+                if (want - lift < 0.0005 && want - lift > -0.0005) lift = want;
+                wm.lift = lift;
+            }
+            if (lift > 0) { wm.pivot.position.y += lift; if (wm.sus) wm.sus.position.y += lift; }
+        }
+    }
+
     // ------------------------------------------------------------------ picture
     syncVisual(alpha, dt = 1 / 60) {
         if (this._dented && !pumped) flushDents();
         const g = this.group;
         g.position.lerpVectors(this.prevPos, this.pos, alpha);
         g.quaternion.slerpQuaternions(this.prevQuat, this.quat, alpha);
+        this.groundBody();
         const S = this.spec;
         for (let i = 0; i < 4; i++) {
             const w = this.wheels[i], wm = this.wheelMeshes[i];
@@ -721,6 +817,7 @@ export class Car {
                 wm.sus.rotation.z = (w.left ? -1 : 1) * Math.atan2(travel, 0.42);
             }
         }
+        this.groundWheels();
         for (const wm of this.extraWheelMeshes) {
             const d = wm.def, like = this.wheelMeshes[d.like], lw = this.wheels[d.like];
             wm.pivot.position.set(d.x, like.pivot.position.y, d.z);

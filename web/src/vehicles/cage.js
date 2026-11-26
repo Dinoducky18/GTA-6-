@@ -26,6 +26,7 @@
 // where each is fixed. detachPart(vehicle, name) (carparts.js) takes one off.
 
 import * as THREE from 'three';
+import { floorCar } from './groundfit.js';
 
 const _m = new THREE.Matrix4(), _inv = new THREE.Matrix4(), _v = new THREE.Vector3(), _n3 = new THREE.Matrix3();
 
@@ -407,7 +408,7 @@ function skinStep(car, verts) {
         if (sb.parts && verts <= 0) return verts;
         if (sb.parts && car.smoothParts) { car.smoothParts(); verts = Math.min(verts, 0); }
         sb.parts = false; sb.at = -1;
-        if (sb.anyTouched) keepPanesOut(car);
+        if (sb.anyTouched) { floorCar(car); keepPanesOut(car); }       // (no metal left in the road: groundfit.js)
         sb.lastVerts = sb.count;
         queue.shift(); lastDone = car;
         if (sb.again) queue.push(car); else sb.queued = false;

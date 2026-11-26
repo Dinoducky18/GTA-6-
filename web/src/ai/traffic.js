@@ -644,7 +644,7 @@ export class Traffic {
             if (d2 < FIT_D2) {
                 fit = a.fit;
                 if (!fit) { fit = a.fit = newFit(); a.fp = footprintOf(a.kind); }
-                if (Math.abs(a.x - fit.x) + Math.abs(a.z - fit.z) + Math.abs(a.yaw - fit.yaw) > 0.003 || !fit.ready) fitGround(this.world, a.fp.hl, a.fp.hw, a.x, a.z, a.yaw, a.y, fit, fit.ready ? fitK : 1);
+                if (Math.abs(a.x - fit.x) + Math.abs(a.z - fit.z) + Math.abs(a.yaw - fit.yaw) > 0.003 || !fit.ready) fitGround(this.world, a.fp.hl, a.fp.hw, a.x, a.z, a.yaw, a.y, fit, fit.ready ? fitK : 1, a.fp.clear);
             }
             let ay = a.y;
             if (fit && fit.ready) { _fq.set(fit.qx, fit.qy, fit.qz, fit.qw); ay = fit.y; }
