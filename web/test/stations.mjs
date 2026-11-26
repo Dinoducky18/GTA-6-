@@ -198,7 +198,7 @@ try {
         check(`${sc.name}: RMS`, `${f1(lv.rmsDb)} dBFS`, '-27 to -19 dBFS', lv.rmsDb >= -27 && lv.rmsDb <= -19);
         check(`${sc.name}: DC offset`, `${Math.abs(lv.dc).toExponential(1)}`, 'under 0.002', Math.abs(lv.dc) < 0.002);
         if (!sc.low) check(`${sc.name}: tempo from the onsets`, `${f1(found)} bpm`, `${bpm} within 3 %`, Math.abs(found / bpm - 1) < 0.03);
-        if (r.cost) check(`${sc.name}: script time of one sequencer step (mean / worst)`, `${(r.cost.ms / r.cost.n).toFixed(2)} / ${r.cost.max.toFixed(2)} ms`, 'at most 2 steps over 2 ms (a first call is compiled), none over 8 ms', r.cost.slow <= 2 && r.cost.max < 8);
+        if (r.cost) check(`${sc.name}: script time of one sequencer step (mean / worst)`, `${(r.cost.ms / r.cost.n).toFixed(2)} / ${r.cost.max.toFixed(2)} ms`, 'at most 1 % of the steps over 2 ms (first calls are compiled, garbage is collected), none over 8 ms', r.cost.slow <= Math.max(3, 0.01 * r.cost.n) && r.cost.max < 8);
 
         // ---- stations: the drums, the sections
         if (sc.st && sc.st.song && sc.song === 0) {

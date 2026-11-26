@@ -599,8 +599,8 @@ function gIndie(st, S, B, i, t, spb, v, step) {
     if (drums) {
         const kp = chorus ? 'x.....x.x.x.....' : verse ? 'x.......x.x.....' : 'x.....x.........';
         if (kp[i] !== '.') { this.hit('kickSoft', t, 0.85 * v * lvl, this.drum); this.duck(t, 0.6, 0.12, false); }
-        if (i === 4 || i === 12) { this.hit(chorus ? 'snarePop' : 'rim', t, (chorus ? 0.4 : 0.8) * v, this.drum, chorus ? 0.95 : 1); if (!chorus) this.hit('snarePop', t, 0.22 * v, this.drum, 1.1); }
-        if (i === 12 && chorus) this.hit('clap', t, 0.28 * v, this.drum);
+        if (i === 4 || i === 12) { this.hit(chorus ? 'snarePop' : 'rim', t, (chorus ? 1 : 1.8) * v, this.drum, chorus ? 0.95 : 1); this.hit('snarePop', t, (chorus ? 0.45 : 0.7) * v, this.drum, 1.1); }
+        if (i === 4 || i === 12) if (chorus) this.hit('clap', t, 0.4 * v, this.drum);
         if (i % 2 === 0) this.hit('hatSoft', t, (i % 4 === 2 ? 0.16 : 0.1) * v * lvl, this.drum);
         if (chorus && i % 2 === 1) this.hit('shaker', t, 0.08 * v, this.drum);
     }
@@ -610,7 +610,7 @@ function gIndie(st, S, B, i, t, spb, v, step) {
     const order = [0, 2, 1, 3, 2, 1, 3, 2];
     if (!bridge || B.b >= 0) {
         if (verse || intro || bridge) {
-            if (i % 2 === 0) { const nt = B.vo[order[i / 2] % B.vo.length]; this.rhodes(t, nt, spb * 3.2, (i === 0 ? 0.1 : 0.07) * v, this.chordIn); }
+            if (i % 2 === 0) { const nt = B.vo[order[i / 2] % B.vo.length]; this.rhodes(t, nt, spb * 3.2, (i === 0 ? 0.08 : 0.07) * v, this.chordIn); }
         } else if (i === 0 || i === 6 || i === 8 || i === 14) {
             B.vo.forEach((n, j) => this.rhodes(t + j * 0.012, n, spb * (i === 0 ? 5.5 : 2.4), (i === 0 ? 0.075 : 0.06) * v, this.chordIn));
         }

@@ -267,7 +267,7 @@ const checks = {
         note(name, 'broadband: spread of third-octave bands 100 Hz - 6 kHz', `${f1(bandSpread(spec(m, sr, 3.0, 3.9, 2048), 100, 6000))} dB`, '< 35 dB', bandSpread(spec(m, sr, 3.0, 3.9, 2048), 100, 6000) < 35);
     },
     radio(name, m, sr) {
-        const bpm = { radio_harbor: 104, radio_lounge: 88, radio_rust: 126 }[name];
+        const bpm = { radio_neon: 124, radio_lounge: 88, radio_rust: 126 }[name];
         const env = envelope(m, sr, 0.005);
         // onsets: how much the level rises from one frame to the next
         const flux = new Float64Array(env.length);
