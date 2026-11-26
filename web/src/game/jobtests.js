@@ -14,7 +14,8 @@ const boxOf = (v) => { const f = fwd(v), p = v.group.position; return { x: p.x, 
 export async function jobSelfTest(J, kind, T) {
     const g = J.game, act = J.act, map = J.map, world = J.world, E = J.encounters, JOBS = J.JOBS;
     const until = (fn, ms = 20000) => new Promise((res) => { const t0 = performance.now(); const tick = () => { let ok = false; try { ok = !!fn(); } catch (e) { ok = false; } if (ok) res(true); else if (performance.now() - t0 > ms) res(false); else setTimeout(tick, 15); }; tick(); });
-    const put = (v, x, z, yaw = 0) => { v.place(x, world.groundAt(x, z), z, yaw); v.vel.set(0, 0, 0); };
+    // (parked cars where the vehicle is put are taken away first: with crash damage in the game, standing inside one is a crash, and an engine fire that burns the driver)
+    const put = (v, x, z, yaw = 0) => { if (g.parked && g.parked.clearAround) g.parked.clearAround(x, z, 7); v.place(x, world.groundAt(x, z), z, yaw); v.vel.set(0, 0, 0); };
     const walkTo = async (x, z) => { await T.toFoot(); g.player.place(x, world.groundAt(x, z, 1e9), z, 0); map.nearT = 0; await T.frames(3); };
     const money = () => g.money;
     const hint = () => g.ui.hintText || '';
