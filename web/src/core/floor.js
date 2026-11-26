@@ -139,6 +139,7 @@ export class FloorGovernor {
         this.ceiling = LEVELS;                          // the level reached at most (some hardware cannot hold 30 at any)
         this.log = [];                                  // [t, level, why] (the test and the report read it)
         this.wait = HOLD;
+        this.boost = 1;                                 // the share the picture is drawn larger by, from spare speed (set by the game; 1: none)
     }
 
     // The screen's refresh in ms (from render/pacing.js): the late limit follows it.
@@ -232,6 +233,16 @@ export class FloorGovernor {
             if (f2 >= 60 && l2 >= Math.max(3, Math.floor(f2 * 0.01) + 1)) { late = l2; frames = f2; K = Math.max(3, Math.floor(f2 * 0.01) + 1); win = LONG; }
         }
         this.threat = late;
+        if (late >= K && this.boost > 1.001 && this.hooks.dropBoost) {
+            // the picture is drawn larger than the settings say, from spare speed (game.js boostStep): that goes first,
+            // before any step of the ladder, and the frames before it are forgotten as after a step
+            this.quiet = 0;
+            this.hooks.dropBoost(late);
+            this.boost = 1;
+            this.settleUntil = this.t + SETTLE; this.n = 0; this.at = 0; this.sinceEval = 0;
+            if (this.log.length < 200) this.log.push([Math.round(this.t * 10) / 10, this.level, 'boost off']);
+            return;
+        }
         if (late >= K) {
             this.quiet = 0;
             if (this.sinceStep < STEP_GAP && this.level > 0) return;

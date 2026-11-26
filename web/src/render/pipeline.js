@@ -264,7 +264,7 @@ export class Pipeline {
         if (on.exposure && this.grade.meter) { const p = this._begin('exposure'); this.grade.expose(S, f.dt, f.night, f.flash || 0); this._end(p); } else this.grade.expose(S, 0, 0);
         {
             const p = this._begin('composite');
-            this.grade.setLook(f.look);
+            this.grade.setLook(f.look, f.dt, f.wet || 0);
             const ldr = this.grade.ldr;
             if (ldr) ldr.use(w, h);
             this.grade.fxaaOn = on.fxaa && !!ldr;
@@ -320,7 +320,7 @@ export class Pipeline {
             for (const [o, k, v] of empty) o[k] = v;
             Object.assign(this.on, saveOn);
             if (this.gpuT) this.gpuT.reset();
-            this.grade.snap = true;
+            this.grade.snap = true; this.grade.lookSnap = true;
             if (this.culler) this.culler.warming = false;
         }
         return (r.info.programs ? r.info.programs.length : 0) - before;

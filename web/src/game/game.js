@@ -81,6 +81,7 @@ export class Game {
         this.perf = new Perf();          // where the time of a frame goes (core/perf.js); the pause menu shows its report
         if (this.world) this.world.perf = this.perf;
         this.autoResTimer = 0;
+        this.boost = 1;                  // the picture drawn larger than the settings say while the device has room to spare (measure(): boost, main.js: resize)
         this.vehicles = [];          // every vehicle that has its own physics
         this.mode = 'foot';
         this.vehicle = null;
@@ -1380,6 +1381,40 @@ export class Game {
         return o;
     }
 
+    // A sharper picture where there is room for it (the other half of automatic resolution): when the picture is
+    // already drawn at the size the settings and the quality level ask for, the frame holds its rate with the 1 %
+    // low well above the floor, the floor has taken nothing away, and (where the browser measures it) the graphics
+    // chip's own time is well inside the frame, the scene is drawn up to 50 % larger in each direction, a step of
+    // 5 % at a time, never beyond the picture's own size. The first thing given back when the frame rate is
+    // threatened, before the 30 fps floor takes anything (core/floor.js dropBoost); a rise that had to be taken
+    // back lowers the ceiling and doubles the wait before the next try. A device that only just holds its
+    // frame rate (the weak laptop this game is tuned on) never gets here: the cost there is unchanged.
+    boostStep(fps, goal) {
+        const B = this.boostState || (this.boostState = { goodFor: 0, hold: 40, ceiling: 1.5, raisedAt: -1e9, drops: 0, rises: 0, max: 1 });
+        const fl = this.tuner && this.tuner.floor, budget = 1000 / Math.max(10, goal);
+        const gt = this.post && this.post.pipeline && this.post.pipeline.gpuT, gs = gt && gt.ok && gt.n >= 40 ? gt.stats() : null;
+        const rs = this.post && this.post.fx ? this.post.fx.renderScale || 1 : 1;
+        const atTop = this.resScale >= this.eff.resScale - 0.001;
+        const maxB = Math.min(B.ceiling, 1 / Math.max(0.2, this.resScale * rs));
+        const steady = this.floorLevel === 0 && atTop && this.settings.autoRes && this.state === 'playing' && fps > goal * 0.95 && (!fl || fl.low <= 0 || fl.low >= Math.min(goal, 60) * 0.92) && (!gs || gs.p95 <= budget * 0.6);
+        if (this.boost > 1.001 && (!this.settings.autoRes || this.floorLevel > 0 || !atTop || fps < goal * 0.9 || (gs && gs.p95 > budget * 0.9))) {
+            this.setBoost(Math.max(1, this.boost - 0.1), 'lowered');
+            if (this.realTime - B.raisedAt < 90) { B.ceiling = Math.max(1, this.boost); B.hold = Math.min(900, B.hold * 2); B.drops++; }
+            B.goodFor = 0;
+        } else if (steady) {
+            B.goodFor += 3;
+            // (with the chip's time known, the next step must also fit: its cost grows with the pixels)
+            const next = this.boost + 0.05, fits = !gs || gs.p95 * (next / this.boost) ** 2 <= budget * 0.7;
+            if (B.goodFor >= (gs ? B.hold * 0.5 : B.hold * 2) && this.boost < maxB - 0.001 && fits) { this.setBoost(next, 'raised'); B.goodFor = 0; B.raisedAt = this.realTime; B.rises++; B.max = Math.max(B.max, next); }
+        } else B.goodFor = 0;
+    }
+    setBoost(v, why) {
+        this.boost = Math.round(v * 100) / 100;
+        if (this.post && this.post.pipeline && this.post.pipeline.gpuT) this.post.pipeline.gpuT.reset();    // (the figures before the change are not the new picture's)
+        this.pendingResize = true;
+        if (this.tuner && this.tuner.floor) this.tuner.floor.boost = this.boost;
+    }
+
     measure(dt, cpuMs) {
         const s = this.stats;
         s.frames++;
@@ -1422,6 +1457,7 @@ export class Game {
                 // applied at the top of the next frame: resizing now would clear the
                 // drawing buffer after this frame was drawn and flash an empty canvas
                 if (Math.abs(ns - this.resScale) > 0.001) { this.resScale = ns; this.pendingResize = true; }
+                this.boostStep(fps, goal);
             }
         }
         // automatic settings: the start-up measurement, and one quality level down if

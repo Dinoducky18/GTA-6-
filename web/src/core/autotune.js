@@ -101,7 +101,7 @@ export class AutoTune {
         this.busy = new Float32Array(600); this.busyN = 0; this.lastBusy = 0;
         this.goodT = 0; this.hold = HOLD; this.sinceUp = 1e9;
         // the fast half: the 30 fps floor (core/floor.js), watching the last 2.5 s of frames
-        this.floor = new FloorGovernor({ apply: (level, knobs, why) => this.onFloor(level, knobs, why) });
+        this.floor = new FloorGovernor({ apply: (level, knobs, why) => this.onFloor(level, knobs, why), dropBoost: () => { const g = this.game; if (g && g.setBoost) { g.setBoost(1, 'floor'); const B = g.boostState; if (B) { if (g.realTime - B.raisedAt < 90) { B.ceiling = Math.max(1, B.max - 0.05); B.hold = Math.min(900, B.hold * 2); B.drops++; } B.goodFor = 0; } } } });
         this.floorOn = true;           // (a test that wants the tuner on and the floor off sets this false)
         this.floorRun = false; this.floorT = 0; this.floorFrames = 0;
         this.toldLowered = false;
