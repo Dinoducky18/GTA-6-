@@ -58,12 +58,23 @@ export function populate(plan, seed, opts = {}) {
     // Every building has an id that is the same each time the map is built: the lot it
     // stands on (a lattice cell; -1 for one-off structures) and its number on that lot.
     let curLot = -1, lotN = 0, looseN = 0;
-    const setLot = (lot) => { curLot = lot; lotN = 0; };
+    let curCell = null;         // the lot being built (the facade's front door looks towards the street that lot has)
+    const setLot = (lot) => { curLot = lot; lotN = 0; if (lot < 0) curCell = null; };
+    // The side of a building that is nearest the street on its lot: 0 to 3 as world/interiors/layout.js FACE_N (north is -z), -1 where the lot has no street.
+    // (Kept on the record as `_ff`: the facade paints its front door there and the interior cuts its door there, frontFace() in layout.js; worked out
+    // here, while the lot is built, because asking the road network for every building of a chunk in one frame cost up to 12 ms.)
+    const faceToStreet = (b, r) => {
+        let best = -1, bd = 1e9;
+        const d0 = r.N ? b.z - b.d / 2 - r.z0 : 1e9, d1 = r.E ? r.x1 - (b.x + b.w / 2) : 1e9, d2 = r.S ? r.z1 - (b.z + b.d / 2) : 1e9, d3 = r.W ? b.x - b.w / 2 - r.x0 : 1e9;
+        if (d0 < bd) { bd = d0; best = 0; } if (d1 < bd) { bd = d1; best = 1; } if (d2 < bd) { bd = d2; best = 2; } if (d3 < bd) { bd = d3; best = 3; }
+        return best;
+    };
     const nextId = () => (curLot >= 0 ? curLot * 64 + Math.min(63, lotN++) : 0x4000000 + looseN++);
     const box = (x, z, w, d, g, h, style, flags = 0, opt = {}) => {
         const bury = opt.bury ?? 3;
         const b = { id: nextId(), lot: curLot, x, z, w, d, y0: g - bury, h: h + bury, bury, style, flags, seed: rng.next(), tint: opt.tint ?? rng.float(0.82, 1.08) };
         C.boxes.push(b);
+        if (curCell) { const f = faceToStreet(b, curCell); if (f >= 0) b._ff = f; }
         if (opt.collide !== false) C.cols.push({ t: 'box', x, z, hx: w / 2, hz: d / 2, y0: g - bury, y1: g + h });
         mark(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 2);
         return b;
@@ -333,6 +344,7 @@ export function populate(plan, seed, opts = {}) {
         // a cell always draws the same random numbers, whatever was built before it
         rng.next = mulberry32((Math.imul(r.i + 1, 73856093) ^ Math.imul(r.j + 1, 19349663) ^ Math.imul(seed + 7, 83492791)) >>> 0);
         setLot(r.lot);
+        curCell = r;
         const ds = DISTRICTS[r.d0];
         if (dist.claim(r, ds)) return;
         if (!cellLand(r)) { coastCell(r, ds.kind); return; }

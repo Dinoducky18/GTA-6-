@@ -237,7 +237,7 @@ export function pbrFacadeMaterial(P) {
                 vec3 frameC = fd.rgb;
                 float bSeed = fract(seed * 91.7);
                 bool homeStyle = st == 10 || st == 19 || st == 20 || st == 21;
-                if (D > 0.5 && !shop && fa.y < 0.5 && fb.x > 0.01) {
+                if (D > 0.5 && !shop && (fa.y < 0.5 || fa.y > 3.5) && fb.x > 0.01) {
                     // the corners are darker where two walls meet; a plinth of stone at the foot
                     float ex = min(x, W - x);
                     fCol *= 1.0 - 0.15 * smoothstep(0.6, 0.0, ex);
@@ -248,13 +248,23 @@ export function pbrFacadeMaterial(P) {
                         fRough = 0.85; fNt = vec3(0.0, 0.0, 1.0);
                     }
                 }
-                if (D > 0.5 && fa.y < 1.5 && mod(floor(fa.w / 2.0), 2.0) < 0.5) {
+                if (D > 1.5 && fa.y > 1.5 && fa.y < 3.5) {
+                    // a shed or a hangar: a concrete kerb along the foot, a stripe in the firm's colour under the eaves, darker corners
+                    fCol *= 1.0 - 0.14 * smoothstep(0.7, 0.0, min(x, W - x));
+                    if (y < 0.65) { fCol = mix(fCol, vec3(0.5, 0.49, 0.46) * (0.7 + 0.5 * s.ao), 0.85); fRough = 0.85; fMetal = 0.0; fNt = vec3(0.0, 0.0, 1.0); }
+                    else if (Hh > 5.0 && y > Hh - 1.45 && y < Hh - 0.95) {
+                        float sk = fract(seed * 17.3);
+                        fCol = sk < 0.3 ? vec3(0.05, 0.16, 0.4) : sk < 0.55 ? vec3(0.45, 0.05, 0.04) : sk < 0.8 ? vec3(0.05, 0.28, 0.12) : vec3(0.5, 0.36, 0.04);
+                        fRough = 0.5; fMetal = 0.2;
+                    }
+                }
+                if (D > 0.5 && (fa.y < 0.5 || (fa.y > 1.5 && fa.y < 4.5)) && mod(floor(fa.w / 2.0), 2.0) < 0.5) {
                     // every building its own wall colour: warm, cool, dark or as the style has it (glass towers choose their glass below)
                     float cv = fract(seed * 23.17);
                     vec3 vr = cv < 0.22 ? vec3(1.1, 0.97, 0.86) : cv < 0.44 ? vec3(0.9, 0.95, 1.04) : cv < 0.62 ? vec3(0.84, 0.82, 0.8) : cv < 0.74 ? vec3(1.08, 1.06, 0.92) : vec3(1.0);
                     fCol *= fa.y > 0.5 ? vec3(1.0) : vr;
                 }
-                if (D > 1.5 && fa.y < 0.5) {
+                if (D > 1.5 && (fa.y < 0.5 || fa.y > 3.5)) {
                     // frames: white, dark, brown or cream, by building
                     float fk = fract(seed * 47.3);
                     frameC = fk < 0.42 ? fd.rgb : fk < 0.62 ? vec3(0.11, 0.12, 0.13) : fk < 0.8 ? vec3(0.3, 0.2, 0.13) : vec3(0.88, 0.84, 0.72);
@@ -493,7 +503,7 @@ export function pbrFacadeMaterial(P) {
                         fRough = mix(fRough, 0.5, mask); fMetal = mix(fMetal, 0.6, mask);
                     }
                 }
-                if (D > 1.5 && fa.y < 1.5 && fb.x > 0.01 && W > 5.0 && bSeed > 0.3 && !(shop && y < SHOP_H)) {
+                if (D > 1.5 && (fa.y < 1.5 || fa.y > 3.5) && fb.x > 0.01 && W > 5.0 && bSeed > 0.3 && !(shop && y < SHOP_H)) {
                     // a downpipe down one corner, with its brackets
                     float px = bSeed < 0.65 ? 0.14 : W - 0.14;
                     float dd = abs(x - px);

@@ -312,6 +312,7 @@ async function runQuality(quality) {
         const info = await page.evaluate(async () => {
             const g = window.__NH, L = window.__NH_look;
             const p = L.street('midtown', 0); if (!p) return null;
+            if (g.mode === 'drive') { g.vehicle.vel.set(0, 0, 0); g.vehicle.speed = 0; g.exitVehicle(); }
             g.player.place(p.x, g.world.groundAt(p.x, p.z), p.z, p.yaw); g.player.setVisible(true);
             return p;
         });
@@ -342,6 +343,7 @@ async function runQuality(quality) {
                 if (!best) return null;
                 const d = best.doors[0], x = d.x - d.nx * 1.8, z = d.z - d.nz * 1.8;
                 g.debugCam = null;
+                if (g.mode === 'drive') { g.vehicle.vel.set(0, 0, 0); g.vehicle.speed = 0; g.exitVehicle(); }
                 g.player.place(x, best.ground + 0.05, z, Math.atan2(-d.nx, -d.nz)); g.player.setVisible(true);
                 g.rig.yaw = Math.atan2(-d.nx, -d.nz); g.rig.pitch = -0.1;
                 return { id: best.id };
