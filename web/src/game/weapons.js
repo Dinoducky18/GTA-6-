@@ -261,7 +261,8 @@ export class Weapons {
         if (this.down) { this.downT -= real; if (this.downT <= 0) this.wake(); }
         const armed = this.armed();
         const it = this.item();
-        this.cool = Math.max(0, this.cool - dt);
+        // (a fast gun keeps what is left of the cool-down while the trigger is held, so that its rate does not depend on the frame rate)
+        this.cool = Math.max(armed && st.auto && st.rpm >= 600 && this.trigger && s.fire > 0.5 ? -0.25 : 0, this.cool - dt);
         this.switchT = Math.max(0, this.switchT - dt);
         this.bloom = Math.max(0, this.bloom - dt * (2.5 + this.bloom * 3));
         this.raiseHold = Math.max(0, this.raiseHold - dt);
@@ -299,6 +300,8 @@ export class Weapons {
                     if (st.burst && this.burstLeft <= 0 && this.queued) this.burstLeft = st.burst;
                     this.queued = false;
                     this.fire();
+                    // a slow frame holds more than one round of a fast gun
+                    for (let n = 1; n < 5 && st.auto && st.rpm >= 600 && this.cool <= 0.0001 && this.reloadT <= 0 && this.item() && this.item().mag > 0; n++) this.fire();
                     if (st.burst && this.burstLeft > 0 && --this.burstLeft === 0) this.cool += 0.16;
                 }
                 if (!fire && this.cool > 0.12) this.queued = false;
@@ -436,7 +439,7 @@ export class Weapons {
             return;
         }
         it.mag--;
-        this.cool = 60 / st.rpm;
+        this.cool = Math.min(0, this.cool) + 60 / st.rpm;
         this.raiseHold = 1.6;
         if (this.raise < 0.6) { this.raise = 0.6; this.posePitch = -0.9 + (g.rig.pitch + 0.9) * this.raise; this.place(true); }
         const cam = g.camera;

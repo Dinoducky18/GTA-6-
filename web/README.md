@@ -2917,6 +2917,37 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | `web/test/straight.test.mjs` | (node, no browser: `node --import ./web/test/lib/three-node.mjs web/test/straight.test.mjs`) six models driven 200 m straight as soft bodies and on the rigid model: roll under 0.5 deg and under 0.3 m to the side; pulling away on a 0.07 deg crossfall, the driven wheels together |
 | `web/test/perf.mjs` | triangles, draw calls and frame time in a busy street |
 
+## The minigun (`data/guns.js`, `game/weapons.js`)
+
+Every character has the General Electric M134 Minigun from the start (new games and old saves alike: the
+catalogue is given out whole, `loadout.giveAll`). It is a machine gun in the `lmg` class with its own
+ammunition, "7.62x51 mm belt": **100,000 rounds in the gun and 100,000 behind it**, so it never needs
+loading in a play session. It fires **1000 rounds a minute** (16.7 a second), automatic, 45 damage a round,
+about 6 degrees of spread from the hip, a light as its only attachment. Its mesh has six barrels round one
+axis (`rot` in the mesh parameters, `gunmesh.js`).
+
+A fast gun keeps its rate whatever the frame rate: while the trigger is held, what is left of the
+cool-down carries over to the next frame (up to a quarter of a second) and a slow frame fires as many
+rounds as it holds (up to five), so 1000 a minute holds at 5 frames a second as at 50 (guns of 600 rounds
+a minute and more; slower guns keep their old behaviour exactly). `node web/test/minigun.mjs` (a real
+mouse button held, the rounds counted against the game's clock at about 5 and about 50 frames a second,
+the HUD's count of six digits): 1009 and 1010 rounds a minute.
+
+## When something goes wrong (`game/game.js` `run`, `main.js`, `web/test/resilience.mjs`)
+
+* **One frame that throws does not end the game.** The error is written to the console and to `game.errorLog`
+  (the last twenty, with their stack), a small message says "Something small went wrong and the game carried on"
+  (at most once in fifteen seconds), and the next frame runs. Only errors that keep coming (more than ten in five
+  seconds) stop the game, with the "stopped" screen and the last three stacks printed on it, so a screenshot of
+  it says what failed. (Before, the first error stopped the game for good.)
+* **A graphics reset does not need a reload.** When the browser or the driver takes the 3D context away
+  (`webglcontextlost`, which happens on weak graphics cards under load), the game saves, shows "getting the picture
+  back" and waits: if the context comes back within six seconds (`webglcontextrestored`) the loop starts again
+  where it stopped (`game.resumeLoop()`; three.js sends programs and textures to the card again as they are drawn). Only
+  if it does not come back is the reload message shown.
+* `node web/test/resilience.mjs` plays all three cases (one bad frame, endless bad frames, a context lost and given
+  back with `WEBGL_lose_context`, and a context not given back).
+
 ## Adding a gun
 
 One entry in `web/src/data/guns.js`, for example:

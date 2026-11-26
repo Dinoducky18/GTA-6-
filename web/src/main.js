@@ -60,12 +60,22 @@ async function main() {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.setClearColor(0x0b1d4d);
+    let lostTimer = 0;
     canvas.addEventListener('webglcontextlost', (e) => {
         e.preventDefault();
         const saved = game ? game.contextLost() : false;
-        window.__NH_fatal('The graphics context was lost',
-            'The browser or the graphics driver reset the 3D drawing. Reload the page to continue. ' +
-            (saved ? 'Your game was saved just now.' : 'Progress up to your last save is kept in this browser.'), '');
+        // (the browser usually gives the context back within a second or two: the player is told to reload only if it does not)
+        clearTimeout(lostTimer);
+        lostTimer = setTimeout(() => window.__NH_fatal('The graphics context was lost',
+            'The browser or the graphics driver reset the 3D drawing and did not give it back. Reload the page to continue. ' +
+            (saved ? 'Your game was saved just now.' : 'Progress up to your last save is kept in this browser.'), ''), 6000);
+        try { if (game && game.ui) game.ui.message('The graphics card was reset: getting the picture back...', 5); } catch (x) { /* only a message */ }
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+        clearTimeout(lostTimer);
+        const box = document.getElementById('fatal');
+        if (box) box.className = 'hidden';
+        try { if (game && game.resumeLoop()) game.ui.message('The picture is back.', 3); } catch (x) { /* only a message */ }
     });
 
     await loadPeoplePack();     // the human meshes, clothes and skins, if the build embedded them (game/humanpack.js)

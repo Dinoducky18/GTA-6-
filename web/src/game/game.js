@@ -889,6 +889,8 @@ export class Game {
     run() {
         const gl = this.renderer.getContext();
         this.pacing = new Pacing();
+        this.errorLog = [];      // what went wrong in a frame (the last twenty), for whoever reports it
+        const errTimes = [];
         const loop = (stamp) => {
             // a lost context can be noticed here before its event arrives: drawing with
             // it would only throw
@@ -898,12 +900,35 @@ export class Game {
             try {
                 this.frame(stamp || performance.now());
             } catch (e) {
-                this.stopped = true;
+                // One frame that throws does not end the game: it is written down and the next frame runs. Only errors that
+                // keep coming (more than ten in five seconds: the game is not getting anywhere) stop it, with the cause on the screen.
                 console.error(e);
-                window.__NH_fatal('SBS - Sandbox Simulator stopped', 'Something went wrong in the game. Reload the page to continue from your last save (the game saves every minute and when you save from the pause menu).', String(e && e.stack || e));
+                const now = performance.now();
+                this.errorLog.push({ at: Math.round(this.realTime), text: String(e && e.stack || e).slice(0, 700) });
+                if (this.errorLog.length > 20) this.errorLog.shift();
+                errTimes.push(now);
+                while (errTimes.length && now - errTimes[0] > 5000) errTimes.shift();
+                if (errTimes.length > 10) {
+                    this.stopped = true;
+                    window.__NH_fatal('SBS - Sandbox Simulator stopped', 'Something keeps going wrong in the game. Reload the page to continue from your last save (the game saves every minute and when you save from the pause menu). If you report this, include the lines below.', this.errorLog.slice(-3).map((x) => x.text).join('\n---\n'));
+                } else if (now - (this.errToastAt || -1e9) > 15000) {
+                    this.errToastAt = now;
+                    try { this.ui.message('Something small went wrong and the game carried on.', 3); } catch (e2) { /* the message is not essential */ }
+                }
             }
         };
+        this.loop = loop;
         requestAnimationFrame(loop);
+    }
+
+    // The graphics context came back after a reset (main.js): the loop starts again where it stopped. three.js builds its own
+    // state again; programs and textures go to the card again as they are drawn.
+    resumeLoop() {
+        if (!this.stopped || !this.lostHandled || !this.loop) return false;
+        this.lostHandled = false; this.stopped = false;
+        this.clock.getDelta();
+        requestAnimationFrame(this.loop);
+        return true;
     }
 
     // Compile every shader the scene needs now, so that none is compiled in the middle of

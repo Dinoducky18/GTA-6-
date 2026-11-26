@@ -369,6 +369,13 @@ function longGun(g, m, a, out) {
     } else if (hs === 'f') b(rw, hh * 0.8, hl, 0, by - hh * 0.5, hz, hcol, hmat);
     else if (hs === 'h') { b(rw, hh * 0.6, hl, 0, by - hh * 0.36, hz, hcol, hmat); b(0.03, 0.012, hl, 0, by + 0.022, hz, mc, mm); }
     const bEnd = z1 + hl + bl;
+    if (m.rot) {
+        // a rotary gun: barrels round one axis, held by a clamp at the muzzle and one half way
+        const n = m.rot, R = br * 2.6, bc = mc === BLK ? 0x2a2c30 : mc;
+        for (let i = 0; i < n; i++) { const an = i / n * Math.PI * 2; g.cz(br * 0.62, hl + bl, Math.cos(an) * R, by + Math.sin(an) * R, z1 + (hl + bl) / 2, bc, mm); }
+        g.cz(R + br * 1.1, 0.014, 0, by, z1 + hl + bl - 0.006, mc, mm); g.cz(R + br * 1.1, 0.012, 0, by, z1 + hl + bl * 0.45, mc, mm);
+        g.cz(br * 1.1, hl + bl, 0, by, z1 + (hl + bl) / 2, mc, mm);
+    } else
     g.cz(br, hl + bl, 0, by, z1 + (hl + bl) / 2, mc === BLK ? 0x2a2c30 : mc, mm);
     if (m.flute) for (let i = 0; i < 4; i++) g.cz(br * 1.2, 0.012, 0, by, z1 + hl + bl * (0.15 + i * 0.2), BLK);
     if (m.gas) { const gy = m.gasY ?? 0.026; g.cz(0.0075, m.gas, 0, by + gy, z1 + m.gas / 2, mc, mm); b(0.014, Math.abs(gy) + 0.012, 0.018, 0, by + gy / 2, z1 + m.gas, mc, mm); }
