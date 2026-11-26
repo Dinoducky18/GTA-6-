@@ -268,8 +268,8 @@ export class Pipeline {
             const ldr = this.grade.ldr;
             if (ldr) ldr.use(w, h);
             this.grade.fxaaOn = on.fxaa && !!ldr;
-            this.grade.sharpen = this.scale < 0.999 ? f.sharpen ?? 0.18 : (f.sharpen ?? 0.18) * 0.4;
-            this.grade.cubic = this.scale < 0.999;
+            // (drawn smaller than the canvas: a stronger contrast-adaptive sharpen stands in for the 5-tap Catmull-Rom upscale, 5 taps fewer at every canvas pixel)
+            this.grade.sharpen = this.scale < 0.999 ? f.sharpen ?? 0.30 : (f.sharpen ?? 0.30) * 0.25;
             this.grade.composite(S, ao, glow, camera, f);
             this._end(p);
             if (this.grade.fxaaOn) { P.fxaa.ran = true; P.fxaa.calls = 1; P.fxaa.triangles = 1; p.calls -= 1; p.triangles -= 1; }

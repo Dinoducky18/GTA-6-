@@ -177,26 +177,13 @@ void main() {
 // to both ends, and blend across it by how near the closer end is.
 const FXAA_FRAG = /* glsl */`
 uniform sampler2D tSrc; uniform vec4 uA; uniform vec2 uTexel;      // one source texel in vUv units
-uniform float uSharp; uniform float uCubic; uniform float uMode;      // uMode 1: no edge smoothing, one tap (Very low, or the filter switched off)
+uniform float uSharp; uniform float uMode;      // uMode 1: no edge smoothing, one tap (Very low, or the filter switched off)
 // the last step of the picture before the canvas's 8 bits: a triangular dither of 0.6 of a step at the canvas's own pixels
 // (the composite's dither is at the scene's size, which a larger canvas then stretches)
 float ign2(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 vec3 fin(vec3 c) { return clamp(c + (ign2(gl_FragCoord.xy) + ign2(gl_FragCoord.yx + vec2(41.0, 17.0)) - 1.0) * (0.6 / 255.0), 0.0, 1.0); }
 vec4 src(vec2 uv) { return texture(tSrc, min(uv * uA.xy, uA.zw)); }
 vec3 at(vec2 t) { return texture(tSrc, min(t, uA.zw)).rgb; }
-// Catmull-Rom from five bilinear taps (the four corner taps of the 4 x 4 weigh almost
-// nothing and are left out): a sharper upscale than one bilinear tap, when the scene was
-// drawn smaller than the screen
-vec3 cubic(vec2 uv) {
-    vec2 ts = uTexel * uA.xy;
-    vec2 sp = uv * uA.xy / ts, tc = floor(sp - 0.5) + 0.5, f = sp - tc;
-    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
-    vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
-    vec2 w12 = w1 + w2, t12 = (tc + w2 / w12) * ts, t0 = (tc - 1.0) * ts, t3 = (tc + 2.0) * ts;
-    float a = w12.x * w0.y, b = w0.x * w12.y, c = w12.x * w12.y, d = w3.x * w12.y, e = w12.x * w3.y;
-    vec3 s = at(vec2(t12.x, t0.y)) * a + at(vec2(t0.x, t12.y)) * b + at(t12) * c + at(vec2(t3.x, t12.y)) * d + at(vec2(t12.x, t3.y)) * e;
-    return s / (a + b + c + d + e);
-}
 void main() {
     if (uMode > 0.5) { o = vec4(fin(src(vUv).rgb), 1.0); return; }
     vec4 cm = src(vUv);
@@ -209,7 +196,7 @@ void main() {
         // no edge here: sharpen instead (the picture may have been drawn smaller than the screen);
         // the result stays between the darkest and the brightest neighbour, so nothing rings
         vec3 mn = min(cm.rgb, min(min(tN.rgb, tS.rgb), min(tE.rgb, tW.rgb))), mx = max(cm.rgb, max(max(tN.rgb, tS.rgb), max(tE.rgb, tW.rgb)));
-        vec3 cc = uCubic > 0.5 ? cubic(vUv) : cm.rgb;
+        vec3 cc = cm.rgb;
         // contrast-adaptive: strongest where the local contrast is moderate, weaker where the pixel is
         // already near black or white (no halos on bright edges, no hardening of soft gradients)
         vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, 1e-3), 0.0, 1.0));
@@ -283,10 +270,10 @@ export class Grade {
             uLift: { value: new THREE.Vector3() }, uGamma: v3(), uGain: v3(), uLook: { value: new THREE.Vector4(1, 0, 0, 0) },
             uLens: { value: new THREE.Vector4(0.16, 0, 0, 0) }, uTime: { value: 0 }, uAspect: { value: 1.78 },
         });
-        this.mFxaa = fs.material('fxaa', FXAA_FRAG, { tSrc: { value: null }, uA: { value: null }, uTexel: { value: new THREE.Vector2() }, uSharp: { value: 0 }, uCubic: { value: 0 }, uMode: { value: 0 } });
+        this.mFxaa = fs.material('fxaa', FXAA_FRAG, { tSrc: { value: null }, uA: { value: null }, uTexel: { value: new THREE.Vector2() }, uSharp: { value: 0 }, uMode: { value: 0 } });
         this.sharpen = 0;
         this.plain = false;                 // the last pass is one tap, no edge smoothing (Very low: the grade runs at the scene's size, not the canvas's)
-        this.cubic = false;                 // Catmull-Rom upscale (set while the scene is drawn smaller than the canvas)
+
         this.mMeter = fs.material('exposure meter', METER_FRAG, { tScene: { value: null }, uS: { value: null } });
         this.mAdapt = fs.material('exposure adapt', ADAPT_FRAG, { tMeter: { value: null }, tPrev: { value: null }, uK: { value: new THREE.Vector4(1, 0.42, 0.7, 1.6) } });
         this.snap = true;
@@ -374,7 +361,7 @@ export class Grade {
         this.fs.draw(this.mComposite, out);
         if (out) {
             const m = this.mFxaa.uniforms;
-            m.tSrc.value = this.ldr.texture; m.uA.value = this.ldr.st; m.uTexel.value.set(1 / this.ldr.w, 1 / this.ldr.h); m.uSharp.value = this.sharpen; m.uCubic.value = this.cubic ? 1 : 0; m.uMode.value = this.plain ? 1 : 0;
+            m.tSrc.value = this.ldr.texture; m.uA.value = this.ldr.st; m.uTexel.value.set(1 / this.ldr.w, 1 / this.ldr.h); m.uSharp.value = this.sharpen; m.uMode.value = this.plain ? 1 : 0;
             this.fs.draw(this.mFxaa, null);
         }
     }
