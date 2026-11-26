@@ -1397,6 +1397,40 @@ merge with the renderer's work none are compiled after the title at Low or High.
 - The longest a traffic car stood at the busy junction after the change was 92 s (one car
   in two minutes, against 60 s before): a case left to find.
 
+### The 30 fps floor (`core/floor.js`, `test/floor30.test.mjs`)
+
+The owner's goal: the **1 % low** (the frame rate of the slowest 1 % of frames) at 30 a
+second or better, whatever the device. The tuner's old rule needed three missed 5 s windows
+(15 s or more) before each step; the floor is its fast half and runs beside it.
+
+| What | How |
+| --- | --- |
+| Measured | every frame's length goes into a ring; twice a second the last 2.5 s are looked at. A frame is late over 33.3 ms plus half a refresh (41.7 ms on 60 Hz: two refreshes is on time, three is late) |
+| Emergency | two late frames in 2.5 s (more than 1 % of a longer window), or more than 1 % late over the last 8 s: step down at once. Several steps at once when the frames are far too long (`AFTER`: the estimated saving of each step, at most four), one more each time steps follow within 8 s; spikes (a few very slow frames among good ones) one step at a time. Then every 1.5 s until a look finds no threat. One slow frame is not a threat |
+| Way back | after 60 s without a threat, one step back, and only if the main thread's own 95th percentile is under 60 % of 33 ms. A threat within 40 s of a step up undoes it (exactly one step) and doubles the wait before that step is tried again (60, 120, 240 ... 900 s). Never two steps up within 60 s of any step |
+| What it changes | not the player's settings: `game.eff` is `Object.create(settings)` with only the floor's changes over it (`floorSettings`), so a setting chosen by hand is kept and comes back whole at level 0. Saved in `settings.device.floor` (level, failures); a damaged value loads as nothing; "Detect my device" clears it |
+| Frame rate | on Automatic the first step also takes the pace to an even 30 (the slow path may take it back to 60 with room); a 60 or 45 chosen by hand stays, the floor still holds 30, and the setting's help line says so |
+| Shown | the frame counter's second line: `floor 30: 34 held` / `at risk`, and `quality step n/18`; the toast "Keeping the frame rate steady: picture quality lowered" once a session |
+
+The ladder, in the order it is given up (each step keeps the earlier ones; `LADDER`):
+shadows off; picture 85 %, 70 %; draw distance and far detail x0.7; trees, grass and
+street furniture x0.6; no planar reflections or post effects; picture 55 %; effects x0.5;
+soft bodies on the player's car only (Crash detail Simple); no hair simulation (the people
+pool takes the Low figures); no soft bodies (the simple crumple model); people and traffic
+x0.6; plainer interiors; rain x0.5; picture 45 %; draw distance x0.45 and trees x0.25; people
+and traffic x0.3; the big simulations (traffic, street people, animals) every second frame
+with the time of both, and the picture at 0.4 of the window (never lower). The camera, the
+player's car and the input stay at full rate. `test/floorgame.mjs` applies every step in
+the lite build: no shader program is compiled, a step costs 1.5 to 5.7 ms in its frame, the
+player's settings are untouched, and with the tuner on a software-drawn game (1 a second)
+is lowered within 17 s.
+
+`test/floor30.test.mjs` drives the real tuner with a model machine (see its head): from 0.25x
+to 5x an HD 620. Not measured: the graphics chip's time, so the savings of the steps are
+estimates and the first guess of a step's size can be off; the next look corrects it.
+`NH_TUNER=1` (or `startGame({ tuner: true })` in `test/lib/play.mjs`) leaves the tuner and the
+floor on in a browser test; the tests that stop it with `g.tuner.tick = () => {}` still do.
+
 ### Long frames: the five-minute session (`node web/test/session.mjs`)
 
 The stutter that was left after the earlier rounds was not the average frame but the long
@@ -2953,6 +2987,8 @@ worker between frames, and a car the test places somewhere has to be there at on
 | `web/test/session.mjs` | a scripted five-minute session at Very low, Low, Medium and High, every frame recorded: where the long frames come from (see "Performance: the game's own work in a frame") |
 | `web/test/stutter.mjs` | the frame-time distribution of four legs against the budgets of each quality level, the known causes of long frames each with a check of its own, the busy junction |
 | `web/test/budget.mjs` | draw calls and triangles per view against the budgets; `--script 1` the game's own work in a frame as well |
+| `web/test/floor30.test.mjs` | no browser: the real tuner and floor against a model machine from 0.25x to 5x an HD 620: 1 % low 30 within 20 s, no oscillation, margin, spikes, hand-made settings, saved state, failed tries |
+| `web/test/floorgame.mjs` | the ladder applied in the lite build: no program compiled, settings untouched, the tuner lowers a slow game |
 | `web/test/pacing.test.mjs` | no browser: the pace of frames on screens of 50 to 240 Hz, the measurement of the screen, the tuner's steps down and back up |
 | `web/test/cpuprof.mjs`, `web/test/allocprof.mjs` | which functions fill the long stretches of work, and which make the garbage (V8's sampling profilers) |
 
