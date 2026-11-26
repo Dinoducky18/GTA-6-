@@ -350,6 +350,9 @@ export class Game {
         sky.shadowRange = q.shadowRange;
         Q.shadowSize = q.shadowSize;
         Q.fx = q.fx;
+        // wall and roof detail of the buildings (world/pbr/facade.js): Very low 1, Low 2, Medium and High 3; the frame floor takes it away
+        // with the trees and street furniture (its 'veg' step), the cheapest thing on the ladder that the picture shows least
+        Q.detail = this.floorK.veg < 1 ? 0 : q.level === 'verylow' ? 1 : q.name === 'low' ? 2 : 3;
         if (this.post && this.post.csm) {
             // the frame pipeline switches its passes and cascades; nothing is compiled in play
             // (on the title screen what needs new programs is applied too and compiled at once,

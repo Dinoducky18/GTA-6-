@@ -7,7 +7,7 @@
 // lattice points) with its own primitives in G; nothing here names a coordinate except
 // the few one-off places, which are found from the district seeds.
 
-import { hash2, clamp } from '../core/rng.js';
+import { hash2, hash3, clamp } from '../core/rng.js';
 import { DISTRICTS, ROAD, QUARRY, HARLOW_LAKE } from './plan.js';
 import { FAC } from './styles.js';
 
@@ -98,7 +98,12 @@ export function countyGenerators(G) {
         if (rng.chance(0.4)) lplain(F, ud, setb - 0.75, 2.8, 1.5, g + 2.5, 0.16, 0xf0ece2);
         lplain(F, ud, setb - 0.04, 1.0, 0.1, g + 0.2, 2.05, rng.pick([0x6a2f25, 0x2f4a66, 0x3a3a3a, 0xf2f0ea, 0x4a6a3f]));
         lpad(F, ud, (setb - 1.4) / 2, 1.3, setb - 1.4, 'walk');
-        if (rng.chance(0.3)) lplain(F, uh + side * hw * 0.25, vh, 0.8, 0.8, g + hgt + 0.6, 2.0, 0x8a5a48);
+        if (rng.chance(0.3)) { lplain(F, uh + side * hw * 0.25, vh, 0.8, 0.8, g + hgt + 0.6, 2.0, 0x8a5a48); lplain(F, uh + side * hw * 0.25, vh, 1.05, 1.05, g + hgt + 2.6, 0.14, 0x6f6a62); }
+        else if (style !== FAC.MODERN && hash3(Math.round(wx(F, uh, vh)), Math.round(wz(F, uh, vh)), 7, 7171) < 0.34) {
+            // a chimney on a third more of the houses, by the house's own numbers (not the lot's random stream)
+            const cu = uh - side * hw * 0.22;
+            lplain(F, cu, vh, 0.8, 0.8, g + hgt + 0.6, 2.0, 0x8a5a48); lplain(F, cu, vh, 1.05, 1.05, g + hgt + 2.6, 0.14, 0x6f6a62);
+        }
         // garage, its door and the drive
         let vf = setb;
         if (gw > 0) {

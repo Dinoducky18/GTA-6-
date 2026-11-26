@@ -8,7 +8,7 @@
 // A building's id is the index of its ground box in `content.boxes`.
 
 import { COL_BOX } from '../collision.js';
-import { partStoreys, faceCells, facePoint, faceWidth, classify, tenantOf, styleGeom, WALL_T, FACE_N, FACE_T, WALL_MAT } from './layout.js';
+import { partStoreys, faceCells, facePoint, faceWidth, classify, tenantOf, styleGeom, WALL_T, FACE_N, FACE_T, WALL_MAT, frontFace } from './layout.js';
 
 const CELL = 48;
 
@@ -271,7 +271,7 @@ export class Registry {
             const order = [0, 1, 2, 3].map((f) => {
                 const o = facePoint(b, f, faceWidth(b, f) / 2, 2);
                 const nr = this.plan.nearestRoad(o.x, o.z, 200);
-                return { f, d: (nr ? nr.dist : 500) + (this.clearOutside(o.x, o.z, B.id) ? 0 : 1000) };
+                return { f, d: (nr ? nr.dist : 500) + (this.clearOutside(o.x, o.z, B.id) ? 0 : 1000) - (f === frontFace(this.plan, b) ? 600 : 0) };
             }).sort((x, y) => x.d - y.d);
             for (const { f } of order) {
                 const cells = B.faceCells0[f], Wf = faceWidth(b, f);

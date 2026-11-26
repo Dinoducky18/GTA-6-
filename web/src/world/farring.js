@@ -99,12 +99,12 @@ export class FarRing {
         this.count = items.length;
         if (!items.length) return;
         const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0);
-        const mesh = new THREE.InstancedMesh(geo, farMaterial({ instanced: true, dither: true }), items.length);
+        const mesh = new THREE.InstancedMesh(geo, farMaterial({ instanced: true, dither: true, windows: true }), items.length);
         const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
         const GLASS = new Set([FAC.GLASS_BLUE, FAC.GLASS_TEAL, FAC.DARK_GOLD]);
         items.forEach((b, i) => {
             mesh.setMatrixAt(i, m.compose(p.set(b.x, b.y0, b.z), q, s.set(b.w, b.h, b.d)));
-            mesh.setColorAt(i, GLASS.has(b.style) ? c.setRGB(0.26, 0.36, 0.46) : b.style === FAC.HOTEL || b.style === FAC.STUCCO ? c.setRGB(0.78, 0.66, 0.6) : c.setRGB(0.55, 0.55, 0.53));
+            mesh.setColorAt(i, (GLASS.has(b.style) ? c.setRGB(0.26, 0.36, 0.46) : b.style === FAC.HOTEL || b.style === FAC.STUCCO ? c.setRGB(0.78, 0.66, 0.6) : c.setRGB(0.55, 0.55, 0.53)).multiplyScalar(0.86 + 0.28 * ((b.seed * 7.3) % 1)));
         });
         mesh.frustumCulled = false;
         mesh.matrixAutoUpdate = false;
@@ -119,5 +119,6 @@ export class FarRing {
         FAR.near.value[0] = PBR.ready ? near - 60 : near + 100;
         FAR.near.value[1] = PBR.ready ? near + 60 : near + 160;
         if (this.sky) this.sky.material.emissive.setScalar(0.05 * (sky ? sky.dusk : 0));
+        FAR.night.value = sky ? sky.dusk : 0;
     }
 }

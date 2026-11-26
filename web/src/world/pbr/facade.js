@@ -24,6 +24,9 @@ export function pbrFacadeMaterial(P) {
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0.0 });
     mat.userData.uNight = { value: 0 };
     mat.userData.uLit = { value: 0.5 };
+    // how much wall detail is worked out per pixel: 0 as before (the frame floor's setting), 1 Very low, 2 Low, 3 Medium and High
+    // (city.js setQuality; a uniform, so the same program serves every level and nothing is compiled when it changes)
+    mat.userData.uDetail = { value: 2 };
     const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
     // type: 0 windows in a wall (none when the window is given no width), 1 curtain wall, 2 shed,
     // 3 hangar, 4 factory windows, 5 barn
@@ -75,7 +78,7 @@ export function pbrFacadeMaterial(P) {
         defines: { ...surfDefines(P), L_ROOF: L.roofing, L_CONC: L.concrete, L_CORR: L.corrugated, L_RUST: L.rust, SHOP_H: SHOP_H.toFixed(2) },
         uniforms: {
             ...surfUniforms(P), uFA: { value: fa }, uFB: { value: fb }, uFC: { value: fc }, uFD: { value: fd }, uFE: { value: fe }, uPal: { value: pal },
-            uNight: mat.userData.uNight, uLit: mat.userData.uLit,
+            uNight: mat.userData.uNight, uLit: mat.userData.uLit, uDetail: mat.userData.uDetail,
         },
         vertDecl: /* glsl */`
             attribute vec4 aBox; attribute float aTint;
@@ -90,7 +93,7 @@ export function pbrFacadeMaterial(P) {
             vBox = aBox; vTint = aTint;`,
         fragDecl: /* glsl */`
             uniform vec4 uFA[${FAC_LAYERS}]; uniform vec4 uFB[${FAC_LAYERS}]; uniform vec4 uFC[${FAC_LAYERS}]; uniform vec4 uFD[${FAC_LAYERS}]; uniform vec4 uFE[${FAC_LAYERS}];
-            uniform vec3 uPal[8]; uniform float uNight; uniform float uLit;
+            uniform vec3 uPal[8]; uniform float uNight; uniform float uLit; uniform float uDetail;
             varying vec3 vFac; flat varying vec4 vBox; flat varying float vTint; varying vec2 vFace; flat varying float vFaceId;
             // integer hash: the same answer for every pixel of a window
             float hh1(vec3 p) {
@@ -137,12 +140,12 @@ export function pbrFacadeMaterial(P) {
                 if (shop > 0.5) lamp = vec3(1.0, 0.86, 0.66);
                 float b = (0.35 + 0.65 * fract(h * 7.31)) * bright * depthK;
                 // blinds or curtains across part of some windows
-                float blind = step(0.55, fract(h * 5.13)) * (1.0 - shop);
+                float blind = step(uDetail > 1.5 && glassMetal > 0.85 ? 0.8 : 0.55, fract(h * 5.13)) * (1.0 - shop);
                 float cover = blind * step(1.0 - 0.9 * fract(h * 3.7), (o.y + box.y) / (2.0 * box.y));
                 vec3 seen = mix(rc, vec3(0.8, 0.78, 0.72), cover);
                 float day = 1.0 - uNight;
                 fEmis = seen * (lamp * lit * uNight * b * mix(1.5, 1.0, cover) * (1.0 - 0.45 * shop) + day * (0.03 + 0.07 * depthK) * (1.0 - glassMetal * 0.7) + day * cover * 0.1);
-                fCol = tintG * 0.35;
+                fCol = tintG * (uDetail > 1.5 ? 0.8 : 0.35);      // (what a metal's reflection is tinted with: a darker glass mirrors the sky less)
                 fRough = 0.07; fMetal = glassMetal; fAO = 1.0;
                 // no two panes are quite flat or quite parallel
                 fNt = vec3((hh1(id + 11.0) - 0.5) * 0.035, (hh1(id + 23.0) - 0.5) * 0.035, 1.0);
@@ -169,6 +172,38 @@ export function pbrFacadeMaterial(P) {
                 rc *= 0.55 + 0.45 * smoothstep(0.3, 2.2, e);
                 rc *= 1.0 - 0.3 * smoothstep(0.5, 0.8, texture2D(uPN, vFac.xy / 23.0 + seed).r);
                 rc = mix(rc, vec3(0.5, 0.49, 0.46) * (0.8 + 0.4 * r.ao), step(e, 0.32));
+                if (uDetail > 1.5 && e > 0.6) {
+                    // what stands on a flat roof, painted: seams of the felt, skylights, air-conditioning units on their pads,
+                    // vents and a hatch, one thing to a 7 m square at most; far off or from a helicopter a roof is not blank
+                    vec2 rp = vFac.xy + vFace * 0.5;
+                    if (rl == L_ROOF) rc *= 1.0 - 0.1 * smoothstep(0.44, 0.5, abs(fract(rp.x / 1.1 + seed * 9.0) - 0.5));
+                    vec2 rcell = floor(rp / 7.0), cf = (fract(rp / 7.0) - 0.5) * 7.0;
+                    float hc = hh1(vec3(rcell, floor(seed * 997.0) + 5.0));
+                    vec2 jit = (vec2(fract(hc * 71.3), fract(hc * 37.7)) - 0.5) * 2.0;
+                    vec2 cq = cf - jit;
+                    if (e > 3.0 && vFace.x > 8.0 && vFace.y > 8.0) {
+                        if (hc < 0.16) {
+                            vec2 d = abs(cq) - vec2(1.15, 0.7);
+                            float dm = max(d.x, d.y);
+                            if (dm < 0.0) rc = dm > -0.1 ? vec3(0.62, 0.64, 0.66) : mix(vec3(0.16, 0.24, 0.3), vec3(0.5, 0.6, 0.66), step(0.5, fract(cq.x * 1.7))) * 0.9;
+                            else if (dm < 0.35) rc *= 0.7;
+                        } else if (hc < 0.34) {
+                            vec2 d = abs(cq) - vec2(1.25, 0.85);
+                            float dm = max(d.x, d.y);
+                            if (dm < 0.0) rc = mix(vec3(0.72, 0.74, 0.76), vec3(0.4, 0.42, 0.44), step(0.5, fract(cq.x * 2.4))) * (0.75 + 0.4 * step(0.0, cq.y));
+                            else if (dm < 0.5) rc *= 0.62;
+                        } else if (hc < 0.42) {
+                            float dd = length(cq);
+                            if (dd < 0.45) rc = vec3(0.55, 0.57, 0.58) * (0.6 + 0.6 * smoothstep(0.35, 0.0, dd));
+                            else if (dd < 0.75) rc *= 0.7;
+                        } else if (hc < 0.47) {
+                            vec2 d = abs(cq) - vec2(0.55);
+                            float dm = max(d.x, d.y);
+                            if (dm < 0.0) rc = dm > -0.07 ? vec3(0.7) : vec3(0.3, 0.32, 0.31);
+                            else if (dm < 0.25) rc *= 0.75;
+                        }
+                    }
+                }
                 diffuseColor.rgb *= rc;
                 pbrRough = r.r; pbrAO = mix(1.0, r.ao, 0.7) * (0.75 + 0.25 * smoothstep(0.3, 1.5, e));
                 pbrN = surfWorld(r.n, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0), N, 1.0);
@@ -198,6 +233,37 @@ export function pbrFacadeMaterial(P) {
                 fCol *= 1.0 - grime;
                 fCol *= 0.9 + 0.2 * slow.a;
                 fCol *= mix(0.6, 1.0, smoothstep(-0.2, 1.6 + slow.r, y));
+                float D = uDetail;
+                vec3 frameC = fd.rgb;
+                float bSeed = fract(seed * 91.7);
+                bool homeStyle = st == 10 || st == 19 || st == 20 || st == 21;
+                if (D > 0.5 && !shop && fa.y < 0.5 && fb.x > 0.01) {
+                    // the corners are darker where two walls meet; a plinth of stone at the foot
+                    float ex = min(x, W - x);
+                    fCol *= 1.0 - 0.15 * smoothstep(0.6, 0.0, ex);
+                    float pl = homeStyle ? 0.42 : 0.85;
+                    if (y < pl) {
+                        float edge = step(pl - 0.07, y);
+                        fCol = mix(fCol, vec3(0.43, 0.41, 0.38) * (0.65 + 0.5 * s.ao) * (1.0 + 0.4 * edge), 0.8);
+                        fRough = 0.85; fNt = vec3(0.0, 0.0, 1.0);
+                    }
+                }
+                if (D > 0.5 && fa.y < 1.5 && mod(floor(fa.w / 2.0), 2.0) < 0.5) {
+                    // every building its own wall colour: warm, cool, dark or as the style has it (glass towers choose their glass below)
+                    float cv = fract(seed * 23.17);
+                    vec3 vr = cv < 0.22 ? vec3(1.1, 0.97, 0.86) : cv < 0.44 ? vec3(0.9, 0.95, 1.04) : cv < 0.62 ? vec3(0.84, 0.82, 0.8) : cv < 0.74 ? vec3(1.08, 1.06, 0.92) : vec3(1.0);
+                    fCol *= fa.y > 0.5 ? vec3(1.0) : vr;
+                }
+                if (D > 1.5 && fa.y < 0.5) {
+                    // frames: white, dark, brown or cream, by building
+                    float fk = fract(seed * 47.3);
+                    frameC = fk < 0.42 ? fd.rgb : fk < 0.62 ? vec3(0.11, 0.12, 0.13) : fk < 0.8 ? vec3(0.3, 0.2, 0.13) : vec3(0.88, 0.84, 0.72);
+                }
+                if (D > 1.5 && fa.y > 0.5 && fa.y < 1.5) {
+                    // a glass tower: blue, green, grey or bronze glass by building
+                    float gk = fract(seed * 29.9);
+                    fe.rgb *= gk < 0.3 ? vec3(1.0) : gk < 0.55 ? vec3(0.8, 1.2, 1.0) : gk < 0.8 ? vec3(1.1, 1.1, 1.1) : vec3(1.35, 1.05, 0.8);
+                }
                 if (industrial > 0.5 && fa.y > 1.5) {
                     // rust creeping up corrugated sheets
                     float rk = smoothstep(0.45, 0.75, texture2D(uPN, vec2(x, y) / 9.0 + seed).r + (1.0 - smoothstep(0.0, 3.0, y)) * 0.35) * 0.8;
@@ -215,7 +281,16 @@ export function pbrFacadeMaterial(P) {
                     if (fract(h * 17.0) > 0.8) trim = vec3(0.7, 0.66, 0.58);
                     float pil = 0.28;
                     if (sx > pil && sx < bw - pil) {
-                        if (y > 3.45) { fCol = trim; fRough = 0.45; fAO = 0.9 + 0.1 * step(y, 4.5); fNt = vec3(0.0, 0.0, 1.0); }
+                        if (y > 3.45) {
+                            fCol = trim; fRough = 0.45; fAO = 0.9 + 0.1 * step(y, 4.5); fNt = vec3(0.0, 0.0, 1.0);
+                            if (D > 1.5 && y > 3.62 && y < 4.4 && sx > 0.7 && sx < bw - 0.7) {
+                                // the shop's name: lettering as light blocks in a row (the sign boards over it carry the real names)
+                                float lt = hh1(vec3(floor(sx / 0.46), floor(y / 0.38), sid.z));
+                                float ink = step(0.36, lt) * step(0.12, abs(fract(sx / 0.46) - 0.5)) * step(0.06, abs(fract(y / 0.38) - 0.5));
+                                fCol = mix(fCol, vec3(0.93, 0.9, 0.8) * (0.9 + 0.1 * fract(h * 7.0)), ink * step(0.55, fract(h * 53.0 + 0.3)));
+                            }
+                            if (D > 1.5 && y < 3.62) fCol *= 0.65;
+                        }
                         else if (y < 0.42) { fCol = vec3(0.045, 0.045, 0.05) + 0.03 * s.c; fRough = 0.35; fNt = vec3(0.0, 0.0, 1.0); }
                         else {
                             float awn = step(0.45, fract(h * 29.0));
@@ -237,9 +312,9 @@ export function pbrFacadeMaterial(P) {
                                 if (mull * (1.0 - inDoor) + dfr + top + handle > 0.5) { fCol = mix(trim * 0.6 + 0.02, vec3(0.6), handle); fRough = 0.4; fMetal = 0.5 * handle; fNt = vec3(0.0, 0.0, 1.0); }
                                 else {
                                     vec3 o = vec3(sx - bw * 0.5, y - SHOP_H * 0.5, 0.0);
-                                    room(o, vd, vec3(bw * 0.5, SHOP_H * 0.5, 6.0), sid, step(h * 0.999, 0.72), 1.0, vec3(0.2, 0.25, 0.28), 0.3);
+                                    room(o, vd, vec3(bw * 0.5, SHOP_H * 0.5, 6.0), sid, step(h * 0.999, 0.72), 1.0, vec3(0.2, 0.25, 0.28), D > 1.5 ? 0.6 : 0.3);
                                     // at street level a window mirrors the other side of the street, not the sky
-                                    fAO = 0.18; fEmis *= 1.0 + 2.5 * (1.0 - uNight);
+                                    fAO = 0.18; fEmis *= D > 1.5 ? 1.0 + 1.3 * (1.0 - uNight) : 1.0 + 2.5 * (1.0 - uNight);
                                 }
                             }
                         }
@@ -250,6 +325,13 @@ export function pbrFacadeMaterial(P) {
                     float bay = floor(x / cw), px = x - (bay + 0.5) * cw;
                     float h = hh1(vec3(bay, 3.0, floor(seed * 9973.0) + vFaceId * 17.0));
                     fCol *= 0.9 + 0.1 * step(0.14, fract(x / 0.32));
+                    if (D > 0.5) {
+                        // painted boards: the planks' grain, not the pale weathered patches of the photograph
+                        float lum = dot(s.c, vec3(0.3, 0.59, 0.11));
+                        fCol = tint * (0.3 + 1.1 * lum) * (0.92 + 0.16 * step(0.5, fract(x / 0.32 + 0.3)));
+                        fCol *= 1.0 - 0.25 * smoothstep(0.5, 0.85, streak);
+                        fCol *= mix(0.6, 1.0, smoothstep(-0.2, 1.6, y));
+                    }
                     if (h < 0.55 && abs(px) < 1.75 && y < 3.5) {
                         float fr = step(1.58, abs(px)) + step(3.33, y);
                         float d1 = abs(px / 1.58 - (y / 3.33 * 2.0 - 1.0)), d2 = abs(px / 1.58 + (y / 3.33 * 2.0 - 1.0));
@@ -278,7 +360,34 @@ export function pbrFacadeMaterial(P) {
                     vec3 wid = vec3(id, floor(seed * 9973.0) + vFaceId * 17.0);
                     float wh = hh1(wid);
                     float lintel = mod(fa.w, 2.0);
-                    if (max(dq.x, dq.y) < 0.0) {
+                    // the front door: on the face nearest a street, in the bay nearest the middle (the doorway the interior cuts, registry.js placeDoors)
+                    float frontF = floor(flags / 4.0) - 1.0;
+                    bool doorBay = D > 1.5 && !homeStyle && !shop && id.y < 0.5 && abs(vFaceId - frontF) < 0.5 && id.x == floor((nb - 1.0) * 0.5) && hw > 0.5;
+                    float dHead = bottom + 2.0 * hh;
+                    if (doorBay && abs(pm.x) < hw + 0.28 && pm.y < dHead + 0.55) {
+                        float dx = abs(pm.x);
+                        float dfw = 0.08;
+                        vec3 dcol = mix(vec3(0.16, 0.12, 0.1), frameC, step(0.5, fract(bSeed * 7.0)));
+                        if (pm.y > dHead + 0.12 && pm.y < dHead + 0.3 && dx < hw + 0.28) {
+                            // the canopy over the door, and its shadow
+                            fCol = mix(frameC, vec3(0.55, 0.54, 0.5), 0.5) * 0.9; fRough = 0.6; fNt = vec3(0.0, -0.4, 0.9);
+                        } else if (pm.y >= dHead + 0.3) { fCol *= 0.7; }
+                        else if (dx > hw || pm.y > dHead) { fCol *= pm.y > dHead ? 0.55 : 0.85; }
+                        else if (pm.y < 0.14) { fCol = vec3(0.6, 0.58, 0.54) * (0.8 + 0.3 * s.ao); fRough = 0.8; fNt = vec3(0.0, 0.0, 1.0); }
+                        else if (dx > hw - dfw || pm.y > dHead - dfw) { fCol = dcol * 0.8; fRough = 0.45; fNt = vec3(0.0, 0.0, 1.0); }
+                        else if (pm.y < dHead * 0.62 && dx > 0.04) {
+                            // the leaf: panels, a handle on the lock side
+                            float pan = step(0.05, abs(fract((pm.y - 0.2) / 0.7) - 0.5) * 0.7) * step(0.06, hw - dfw - dx - 0.06);
+                            fCol = dcol * (0.7 + 0.35 * pan); fRough = 0.5; fNt = vec3(0.0, 0.0, 1.0);
+                            float handle = step(abs(pm.x - (hw - 0.25)), 0.035) * step(abs(pm.y - 0.95), 0.12);
+                            if (handle > 0.5) { fCol = vec3(0.75, 0.7, 0.55); fMetal = 0.9; fRough = 0.3; }
+                        } else if (dx <= 0.04 && pm.y < dHead * 0.62) { fCol = dcol * 0.55; }
+                        else {
+                            vec3 o = vec3(pm.x, pm.y - cs.y * 0.5, 0.0);
+                            room(o, vd, vec3(cs.x * 0.5, cs.y * 0.5, 4.2), wid, step(wh, uLit + 0.2), 0.0, fe.rgb, fc.a);
+                            fAO = 0.6;
+                        }
+                    } else if (max(dq.x, dq.y) < 0.0) {
                         vec2 q2 = q + vd.xy / vd.z * rec;
                         vec2 e2 = vec2(hw, hh) - abs(q2);
                         if (min(e2.x, e2.y) < 0.0) {
@@ -289,9 +398,18 @@ export function pbrFacadeMaterial(P) {
                             float bars;
                             if (fa.y > 3.5) { vec2 g = abs(fract(q2 / vec2(0.58, 0.62) + 0.5) - 0.5) * vec2(0.58, 0.62); bars = step(min(g.x, g.y), 0.022); }
                             else if (curtain) bars = 0.0;
-                            else bars = step(abs(q2.x), fw * 0.35) * step(0.8, hw) + step(abs(q2.y - hh * 0.3), fw * 0.35) * step(hh, 1.15) * step(0.75, hh);
+                            else {
+                                bars = step(abs(q2.x), fw * 0.35) * step(0.8, hw) + step(abs(q2.y - hh * 0.3), fw * 0.35) * step(hh, 1.15) * step(0.75, hh);
+                                if (D > 1.5) {
+                                    // the glazing: as the style has it, one pane, three lights, or a grid (by building)
+                                    float bv = fract(seed * 61.3);
+                                    if (bv > 0.7) bars = 0.0;
+                                    else if (bv > 0.5) bars = step(abs(abs(q2.x) - hw * 0.34), fw * 0.3) + step(abs(q2.y - hh * 0.3), fw * 0.3) * step(0.75, hh);
+                                    else if (bv > 0.35) bars = step(abs(q2.x), fw * 0.35) + step(abs(q2.y), fw * 0.3) + step(abs(abs(q2.y) - hh * 0.55), fw * 0.25) * step(1.0, hh);
+                                }
+                            }
                             if (min(e2.x, e2.y) < fw || bars > 0.5) {
-                                fCol = fd.rgb * (0.75 + 0.25 * smoothstep(0.0, fw, min(e2.x, e2.y))); fRough = 0.45; fMetal = curtain ? 0.7 : 0.0; fAO = 0.9; fNt = vec3(0.0, 0.0, 1.0);
+                                fCol = frameC * (0.75 + 0.25 * smoothstep(0.0, fw, min(e2.x, e2.y))); fRough = 0.45; fMetal = curtain ? 0.7 : 0.0; fAO = 0.9; fNt = vec3(0.0, 0.0, 1.0);
                             } else {
                                 float share = uLit * (1.0 - 0.75 * industrial) * mix(0.55, 1.25, smoothstep(5.0, 30.0, vFace.y));      // (more lit in tall city blocks, fewer in the country)
                                 vec3 o = vec3(q2.x, q2.y + bottom + hh - cs.y * 0.5, 0.0);
@@ -317,6 +435,20 @@ export function pbrFacadeMaterial(P) {
                         if (lintel > 0.5 && inX > 0.5 && q.y > hh && q.y < hh + 0.24) { fCol = vec3(0.62, 0.59, 0.52) * (0.7 + 0.5 * s.ao); fRough = 0.8; fNt = vec3(0.0, 0.0, 1.0); }
                         else if (inX > 0.5 && q.y < -hh && q.y > -hh - 0.11) { fCol = mix(fd.rgb, vec3(0.66, 0.63, 0.56), lintel) * (0.8 + 0.3 * s.ao); fRough = 0.75; fNt = vec3(0.0, 0.25, 0.97); }
                         else if (inX > 0.5 && q.y < -hh - 0.11) fCol *= 1.0 - 0.38 * smoothstep(0.75, 0.0, -hh - 0.11 - q.y) * (0.5 + 0.5 * smoothstep(0.3, 0.7, streak));
+                        if (D > 1.5 && !homeStyle && hw > 0.5 && wh > 0.74 && abs(q.x) < 0.4 && q.y < -hh - 0.14 && q.y > -hh - 0.62 && fa.y < 0.5) {
+                            // an air-conditioning unit under the window: a grey case, a fan grille, its shadow below
+                            float gl = step(0.5, fract(q.x * 14.0)) * step(abs(q.y + hh + 0.38), 0.16);
+                            fCol = mix(vec3(0.74, 0.76, 0.78), vec3(0.3, 0.32, 0.34), gl) * (0.8 + 0.3 * s.ao); fRough = 0.5; fMetal = 0.3; fNt = vec3(0.0, 0.0, 1.0);
+                        } else if (D > 1.5 && !homeStyle && hw > 0.5 && wh > 0.74 && abs(q.x) < 0.5 && q.y <= -hh - 0.62 && q.y > -hh - 0.95) fCol *= 0.8;
+                        if (D > 2.5 && lintel < 0.5 && fa.y < 0.5 && !homeStyle && id.y > 0.5 && hw > 0.6 && fract(seed * 83.1) > 0.55 && abs(q.x) < hw + 0.25) {
+                            // a balcony under the window: its slab (lit edge, shadow beneath), its rail
+                            if (q.y < -hh - 0.02 && q.y > -hh - 0.16) { fCol = vec3(0.7, 0.68, 0.64) * (0.8 + 0.3 * s.ao); fRough = 0.8; fNt = vec3(0.0, 0.5, 0.86); }
+                            else if (q.y <= -hh - 0.16 && q.y > -hh - 0.7) fCol *= 0.62;
+                        }
+                        if (D > 1.5 && lintel < 0.5 && fa.y < 0.5 && !homeStyle && id.y > 0.5 && pm.y < 0.11 && bSeed > 0.4) {
+                            // a string course at every floor
+                            fCol = mix(fCol, mix(vec3(0.82, 0.8, 0.74), vec3(0.28, 0.28, 0.3), step(0.7, bSeed)), 0.75); fNt = vec3(0.0, 0.2, 0.98);
+                        }
                         // shutters either side
                         if (mod(floor(fa.w / 8.0), 2.0) > 0.5 && fract(seed * 3.9 + id.x * 0.37) > 0.35 && abs(q.y) < hh + 0.03 && dq.x > 0.02 && dq.x < hw * 0.62) {
                             vec3 sc2 = mix(mix(vec3(0.05, 0.14, 0.08), vec3(0.04, 0.1, 0.2), step(0.33, fract(seed * 7.7))), vec3(0.2, 0.07, 0.04), step(0.66, fract(seed * 7.7)));
@@ -346,6 +478,29 @@ export function pbrFacadeMaterial(P) {
                         float pane = fract(x / 1.6);
                         if (pane > 0.08 && pane < 0.92) { fCol = fe.rgb * 0.3; fRough = 0.08; fMetal = 0.6; fNt = vec3(0.0, 0.0, 1.0); fEmis = vec3(1.0, 0.9, 0.7) * uNight * 0.3 * step(hh1(vec3(floor(x / 1.6), 5.0, floor(seed * 99.0))), uLit); }
                     }
+                }
+                if (D > 2.5 && (st == 4 || st == 5) && bSeed > 0.5 && W > 8.0 && abs(vFaceId - (floor(flags / 4.0) - 1.0)) > 0.5 && y > 2.2 && y < Hh - 0.3) {
+                    // a fire escape down the middle of a side wall of brick flats: landings at every floor, a rail, the stairs between them, a shadow on the wall
+                    float fh = fe.w, fx = W * (0.35 + 0.3 * fract(seed * 13.1)), dxe = x - fx;
+                    float fyy = mod(y - 0.4, fh);
+                    float onP = step(abs(dxe), 1.1);
+                    if (onP > 0.5) {
+                        float land = step(fyy, 0.14) * step(abs(dxe), 1.1);
+                        float rail = step(0.0, fyy - 0.95) * step(fyy, 1.0) + step(abs(abs(dxe) - 1.08), 0.03) * step(fyy, 1.0);
+                        float stairs = step(abs(dxe - (fyy / fh * 2.0 - 1.0) * 0.95 + 0.0), 0.2) * step(0.14, fyy);
+                        float mask = clamp(land + rail * 0.9 + stairs * 0.7, 0.0, 1.0);
+                        fCol = mix(fCol * 0.72, vec3(0.045, 0.05, 0.055), mask);
+                        fRough = mix(fRough, 0.5, mask); fMetal = mix(fMetal, 0.6, mask);
+                    }
+                }
+                if (D > 1.5 && fa.y < 1.5 && fb.x > 0.01 && W > 5.0 && bSeed > 0.3 && !(shop && y < SHOP_H)) {
+                    // a downpipe down one corner, with its brackets
+                    float px = bSeed < 0.65 ? 0.14 : W - 0.14;
+                    float dd = abs(x - px);
+                    if (dd < 0.05 && y > 0.04 && y < Hh - 0.35) {
+                        fCol = vec3(0.34, 0.35, 0.36) * (0.5 + 1.1 * smoothstep(0.05, 0.0, dd)) * (1.0 + 0.5 * step(fract(y / 1.7), 0.035));
+                        fRough = 0.45; fMetal = 0.6; fNt = vec3(0.0, 0.0, 1.0);
+                    } else if (dd < 0.11 && y > 0.04 && y < Hh - 0.35) fCol *= 0.8;
                 }
                 diffuseColor.rgb *= fCol;
                 pbrRough = fRough; pbrMetal = fMetal; pbrAO = mix(1.0, fAO, 0.8) * mix(0.72, 1.0, smoothstep(0.0, 1.2, y)); pbrEmis = fEmis;

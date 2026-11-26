@@ -1,0 +1,92 @@
+{
+ "low": {
+  "loadS": 28.496,
+  "errors": [],
+  "views": {
+   "blk_5m": {
+    "calls": 98,
+    "tris": 223209,
+    "programs": 128,
+    "textures": 188,
+    "geometries": 1497
+   },
+   "blk_30m": {
+    "calls": 98,
+    "tris": 241354,
+    "programs": 128,
+    "textures": 188,
+    "geometries": 1502
+   },
+   "blk_100m": {
+    "calls": 67,
+    "tris": 232195,
+    "programs": 128,
+    "textures": 188,
+    "geometries": 1524
+   },
+   "blk_300m": {
+    "calls": 147,
+    "tris": 374447,
+    "programs": 128,
+    "textures": 189,
+    "geometries": 1549
+   },
+   "blk_1000m": {
+    "calls": 132,
+    "tris": 275145,
+    "programs": 128,
+    "textures": 191,
+    "geometries": 1539
+   },
+   "t_shopfront": {
+    "calls": 126,
+    "tris": 312777,
+    "programs": 128,
+    "textures": 191,
+    "geometries": 1539
+   },
+   "t_house": {
+    "calls": 85,
+    "tris": 327924,
+    "programs": 128,
+    "textures": 193,
+    "geometries": 1554
+   },
+   "t_petrol": {
+    "calls": 123,
+    "tris": 384143,
+    "programs": 128,
+    "textures": 193,
+    "geometries": 1572
+   },
+   "t_barn": {
+    "calls": 61,
+    "tris": 239946,
+    "programs": 128,
+    "textures": 193,
+    "geometries": 1565
+   },
+   "t_church": {
+    "calls": 70,
+    "tris": 252197,
+    "programs": 128,
+    "textures": 193,
+    "geometries": 1570
+   },
+   "tower_base_up": {
+    "calls": 59,
+    "tris": 181114,
+    "programs": 128,
+    "textures": 193,
+    "geometries": 1545
+   },
+   "tower_whole": {
+    "calls": 166,
+    "tris": 366007,
+    "programs": 128,
+    "textures": 193,
+    "geometries": 1565
+   }
+  }
+ }
+}

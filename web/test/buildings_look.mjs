@@ -166,12 +166,60 @@ async function runQuality(quality) {
             g.debugCam = { x: cx, y: camY, z: cz, yaw: Math.atan2(b.x - cx, b.z - cz), pitch: Math.atan2(ty - camY, dh) };
             return { x: cx, z: cz };
         };
+        // the numbers: what is in view round the camera (a 300 m disc, in front of it), from the chunks the world holds
+        L.numbers = () => {
+            const FACI = window.__NH_FACI, C = g.camera, cam = g.debugCam || { x: C.position.x, z: C.position.z };
+            const live = g.world.city.live, boxes = [], plains = [];
+            const fx = -Math.sin(g.debugCam ? g.debugCam.yaw : 0), fz = -Math.cos(g.debugCam ? g.debugCam.yaw : 0);
+            const near = (o, R) => { const dx = o.x - cam.x, dz = o.z - cam.z; return dx * dx + dz * dz < R * R; };
+            const gables = [];
+            for (const ch of live.values()) {
+                for (const b of ch.boxes) if (near(b, 300)) boxes.push(b);
+                for (const p of ch.plain) if (near(p, 300)) plains.push(p);
+                for (const p of ch.cyl) if (near(p, 300)) plains.push({ x: p.x, z: p.z, y: p.y });
+                for (const p of ch.gables) if (near(p, 300)) gables.push(p);
+            }
+            for (const b of g.world.content.boxes) if (near(b, 300) && !boxes.includes(b)) boxes.push(b);
+            const tall = boxes.filter((b) => b.h - b.bury >= 5);
+            const key = (b, full) => {
+                const f = (v) => v - Math.floor(v);
+                const base = b.style + ':' + Math.round(b.tint * 8);
+                if (!full) return base;
+                return base + ':' + Math.floor(f(b.seed * 23.17) * 5) + ':' + Math.floor(f(b.seed * 47.3) * 4) + ':' + Math.floor(f(b.seed * 61.3) * 4) + ':' + Math.floor(f(b.seed * 29.9) * 4) + ':' + (b.flags & 1);
+            };
+            const before = new Set(tall.map((b) => key(b, false))), after = new Set(tall.map((b) => key(b, true)));
+            // roof props: a plain box that stands on a building's roof, or a gable, a tank, an antenna
+            let withProp = 0, flat = 0, withShape = 0;
+            for (const b of tall) {
+                const top = b.y0 + b.h, x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2;
+                let has = false;
+                for (const p of plains) if (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y > top - 1.2 && p.y < top + 0.6) { has = true; break; }
+                let shape = has;
+                if (!shape) for (const p of gables) if (Math.abs(p.x - b.x) < b.w * 0.6 && Math.abs(p.z - b.z) < b.d * 0.6 && p.y > top - 1.5 && p.y < top + 1.5) { shape = true; break; }
+                flat++; if (has) withProp++; if (shape) withShape++;
+            }
+            const win = [];
+            for (const b of tall) {
+                const inf = FACI[b.style]; if (!inf || (b.flags & 1)) continue;
+                const nbW = Math.max(1, Math.round(b.w / inf.bayW)), nbD = Math.max(1, Math.round(b.d / inf.bayW)), nf = Math.max(1, Math.round((b.h - b.bury) / inf.floorH));
+                win.push(nbW * nf, nbD * nf);
+            }
+            win.sort((a, c) => a - c);
+            const i = g.renderer.info;
+            return {
+                buildingsInDisc: boxes.length, tall: tall.length, variantsBefore: before.size, variantsAfter: after.size,
+                roofPropShare: flat ? +(withProp / flat).toFixed(3) : 0, roofFeatureShare: flat ? +(withShape / flat).toFixed(3) : 0, windowsPerFacade: win.length ? { median: win[win.length >> 1], mean: +(win.reduce((a, c) => a + c, 0) / win.length).toFixed(1), max: win[win.length - 1] } : null,
+                plainInDisc: plains.length,
+                textureMB: window.__NH_PBR ? +(window.__NH_PBR.stats.bytes / 1048576).toFixed(1) : null, gpuTextures: i.memory.textures, geometries: i.memory.geometries,
+                detail: g.quality.detail ?? null,
+            };
+        };
         L.stats = () => {
             const i = g.renderer.info, fs = window.__NH_frameStats;
             return { calls: fs ? fs.calls : i.render.calls, tris: fs ? fs.triangles : i.render.triangles, programs: i.programs ? i.programs.length : -1, textures: i.memory.textures, geometries: i.memory.geometries };
         };
     });
-    await page.evaluate((F) => { window.__NH_FAC = F; }, FAC);
+    await page.evaluate(([F, I]) => { window.__NH_FAC = F; window.__NH_FACI = I; }, [FAC, FAC_INFO]);
 
     const shot = async (name, hour, weather = 'clear', wait = 3) => {
         if (only && !only.split(',').includes(name)) return;
@@ -282,11 +330,42 @@ async function runQuality(quality) {
                 return { id: best.id, h: best.h };
             });
             if (r) { await waitFrames(80); await shot('state_wrecked', 12, 'clear', 40); } else log(`${quality}: no building to wreck`);
+            // one entered: the player inside the first building with a door that is not the wrecked one, the game's own camera
+            const ent = await page.evaluate(() => {
+                const g = window.__NH, P = g.playerPos();
+                let best = null, bd = 1e9;
+                for (const [id, e] of g.interiors.reg.byId) {
+                    const b = e.b; if (window.__NH_wreck && b === window.__NH_wreck) continue;
+                    const d = Math.hypot(b.x - P.x, b.z - P.z);
+                    if (d < bd && b.h > 6 && b.w > 8) { const inf = g.interiors.info(id); if (inf && inf.doors && inf.doors.length) { bd = d; best = inf; } }
+                }
+                if (!best) return null;
+                const d = best.doors[0], x = d.x - d.nx * 1.8, z = d.z - d.nz * 1.8;
+                g.debugCam = null;
+                g.player.place(x, best.ground + 0.05, z, Math.atan2(-d.nx, -d.nz)); g.player.setVisible(true);
+                g.rig.yaw = Math.atan2(-d.nx, -d.nz); g.rig.pitch = -0.1;
+                return { id: best.id };
+            });
+            if (ent) { await waitFrames(60); await shot('state_entered', 12, 'clear', 20); } else log(`${quality}: no building to enter`);
         }
     }
     if (groups.has('numbers')) {
-        const N = await page.evaluate(() => window.__NH_look.numbers ? window.__NH_look.numbers() : null);
-        if (N) { R.numbers = N; log(`${quality} numbers: ${JSON.stringify(N)}`); }
+        for (const [name, x, z] of [['core', 2, 625], ['suburb', 'suburb', 0], ['town', 'town', 0], ['industrial', 977, 475]]) {
+            await page.evaluate(([x, z]) => window.__NH_look.street(x, z), [x, z]);
+            await waitFrames(2); await settle(); await waitFrames(4);
+            const N = await page.evaluate(() => window.__NH_look.numbers());
+            const st = await page.evaluate(() => window.__NH_look.stats());
+            (R.numbers = R.numbers || {})[name] = { ...N, ...st };
+            log(`${quality} numbers ${name}: ${JSON.stringify({ ...N, calls: st.calls, tris: st.tris })}`);
+        }
+        // script time per frame of the game's own work with nothing drawn, and the time the buildings took to build at load
+        const sc = await page.evaluate(async () => {
+            const g = window.__NH; let n = 0; const t0 = performance.now();
+            const rr = g.renderer.render.bind(g.renderer); g.renderer.render = () => {}; if (g.post && g.post.render) g.post.render = () => {};
+            const f0 = g.stats.frames; while (g.stats.frames < f0 + 40) await new Promise((r) => setTimeout(r, 20));
+            return { msPerFrame: +((performance.now() - t0) / 40).toFixed(1), buildLog: g.world.buildLog };
+        });
+        R.script = sc; log(`${quality} build log: ${(sc.buildLog || []).join(', ')}`);
     }
     check(errors.length === 0, `${quality}: page errors: ${errors.slice(0, 3).join(' | ')}`);
     await page.close();
