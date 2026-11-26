@@ -210,12 +210,18 @@ function pageLib(BAR) {
     SC.swim = { secs: 5, stop: 0, drive(p, t, dt) { p.clip = 'swim'; p.arg = {}; p.fig.pos.y = -0.35; p.fig.pos.z += 0.9 * dt; p.fig.wet = 1; p.fig.hairWet = 1; } };
     // (further from the camera than the strands' full rate: the hair there is simulated one step a frame at most)
     SC.far = { secs: 5, stop: 3.5, camScale: 2.6, drive(p, t, dt) { if (t < 3.5) { p.walk = 2.4; rate(p, 2.4, dt); } else { p.walk = 0; p.clip = 'stand'; } } };
+    // (the same at the frame rates of a weak laptop)
+    SC.walk30 = { ...walkAt(1.5), dt: 1 / 30 };
+    SC.run30 = { ...walkAt(4.2), dt: 1 / 30 };
+    SC.run17 = { ...walkAt(4.2), dt: 0.059 };
+    SC.sprint17 = { ...walkAt(7), dt: 0.059 };
+    SC.headturn17 = { ...SC.headturn, dt: 0.059 };
     SC.hats = { secs: 5, stop: 3.5, drive(p, t, dt) { if (t < 3.5) { p.walk = 2.4; rate(p, 2.4, dt); } else { p.walk = 0; p.clip = 'stand'; } } };
     HL.scenes = Object.keys(SC);
     HL.sc = SC;
     // ------------------------------------------------------------------------------------ running one
     HL.run = (name, o = {}) => {
-        const sc = SC[name], dt = o.dt || 1 / 60, ps = HL.ps, h0 = S.pool.hair;
+        const sc = SC[name], dt = o.dt || sc.dt || 1 / 60, ps = HL.ps, h0 = S.pool.hair;
         HL.camScale = sc.camScale || 1;
         for (const p of ps) { p.t = 0; p.walk = 0; p.clip = 'stand'; p.arg = {}; p.after = null; p.before = null; p.falling = false; p.getUp = undefined; p.fig.pos.set(p.x0, 0, p.z0); p.fig.yaw = HL.layout === 'x' ? 0 : Math.PI / 2; p.fig.pose.fill(0); p.fig.wet = 0; p.fig.hairShelter = 0; p.fig.hairSeat = 0; p.fig.hairWet = 0; p.fig.parent = null; p.zz = 0; }
         S.wind(0, 0, 0); h0.rain = 0;
@@ -308,7 +314,7 @@ function pageLib(BAR) {
         for (let k = 0; k < 30; k++) { follow(); S.step(dt); acc(false); }
         return { out, spec: HL.spec.map((x) => x.join('+')) };
     };
-    HL.snapT = { stand: 3, walk: 2.2, run: 2.2, sprint: 2.2, headturn: 0.55, bodyturn: 0.6, jump: 0.98, fall: 1.2, hit: 0.75, wind: 3.5, gale: 3.5, rain: 25, carShut: 3.2, carOpen: 3.2, bike: 3.2, swim: 3, hats: 2.2, far: 2.2 };
+    HL.snapT = { stand: 3, walk: 2.2, run: 2.2, sprint: 2.2, headturn: 0.55, bodyturn: 0.6, jump: 0.98, fall: 1.2, hit: 0.75, wind: 3.5, gale: 3.5, rain: 25, carShut: 3.2, carOpen: 3.2, bike: 3.2, swim: 3, hats: 2.2, far: 2.2, walk30: 2.2, run30: 2.2, run17: 2.2, sprint17: 2.2, headturn17: 0.55 };
     // ------------------------------------------------------------------------------------ cameras
     HL.cam = (kind = 'back') => {
         const ps = HL.ps; let cx = 0, cz = 0;
@@ -397,7 +403,7 @@ try {
     if (!only || only.includes('cost')) {
         await ev(() => window.HL.setup('hang', 'x'));
         for (const [name, dt] of [['60 fps', 1 / 60], ['30 fps', 1 / 30], ['17 fps', 0.059]]) {
-            const c = await ev((dt) => window.HL.perf(dt), dt);
+            const c = await ev((dt) => window.HL.perf(dt, 8), dt);
             console.log(`cost at ${name}: ${c.heads} strand heads, hair.update ${c.frameMs.toFixed(3)} ms a frame (median ${c.medianMs.toFixed(3)}), ${c.headMs.toFixed(3)} ms a head`);
             costs[name] = c;
         }
