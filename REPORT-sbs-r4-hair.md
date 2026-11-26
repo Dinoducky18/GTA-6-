@@ -8,7 +8,7 @@ not the owner's laptop's.
 
 | 1.1 | The owner's words were "the hair physics is not correct". I did not know what they meant, so I put four people at a time in front of a camera, tried every cut in every situation on the list, looked at the pictures and measured. |
 | --- | --- |
-| 1.2 | **Seven things were physically wrong** (section 2.0) and are fixed. The most visible: hair running forward over the face instead of streaming back, hair that did not feel a gale, strands that went through the shoulders and neck, strands whose length changed by up to 150 %, and hair that did not move at all on the weak-laptop quality level. |
+| 1.2 | **Eight things were physically wrong** (section 2.0) and are fixed. The most visible: hair running forward over the face instead of streaming back, hair that did not feel a gale, strands that went through the shoulders and neck, strands whose length changed by up to 150 %, and hair that did not move at all on the weak-laptop quality level. |
 | 1.3 | **Probably the biggest cause for this owner (Needs Discussion): on an Intel HD 620 the game picks quality "Low", and at Low there were no hair strands, only fixed cards that turn rigidly with the head: no gravity, no swing, no wind.** I made the nearest head's cards move at Low too (about 0.15 ms). I cannot see their settings, so please ask which quality they run. |
 | 1.4 | The new checks all hold on the final commit: deepest strand point inside the body 0.0 mm (bar 5), biggest change of a strand's length 0.8 % (bar 3), hair calm 1.5 s after a stop (0.03 m/s, bar 0.05), nothing invalid after a teleport, a 0.5 s frame or a change of character. Before: 99.8 mm, 96.5 %, and up to 100 mm and 75 % after those events. |
 | 1.5 | Cost: the hair script time of a head is about **a quarter lower** (0.15 to 0.23 ms against 0.22 to 0.32 ms), at 60, 30 and 17 frames a second. No allocation in the frame, no shader programs added during play. |
@@ -41,8 +41,8 @@ build is `hair.js` as it was on `main`, plus only the test hooks).
 | `web/README.md` | The People table (hair row, Low quality), a "Hair physics" section, the test row, the "Not done" paragraph |
 
 The new simulation, in plain words: every strand is ten points from its root on the scalp. Each frame the
-time is cut into steps of the frame's length (one step at 60, 30 and 17 frames a second, two beyond; never
-under 12 ms, never over 66 ms). A point keeps its speed, slowed by damping, is pulled by gravity and by the
+time is one step of the frame's length (60, 30 and 17 frames a second each take one step; two beyond 70 ms; a
+frame shorter than 12 ms waits for the next, a longer one is cut to 66 ms). A point keeps its speed, slowed by damping, is pulled by gravity and by the
 air blowing past it, then is drawn towards its shape: stiff hair towards its place in the head's frame, limp
 hair towards the bend it has against the segment before. Then it is put at its exact rest length from the
 point before, pushed out of the head, neck, shoulders, back and seat (deepest shape first; a pushed point
