@@ -207,6 +207,24 @@ class Ribbons {
     }
 }
 
+// The shapes of the body that hair rests on and keeps out of, taken from the skeleton as posed
+// this frame: capsules (ax ay az bx by bz r) for the neck, the shoulders, the upper back and
+// the lower back. (The head is an ellipsoid of its own, in the head's frame.) Radii follow the
+// width of the shoulders. `out` holds NSHAPE * 7 numbers; the sizes were fitted to the body mesh.
+export const NSHAPE = 4;
+export function bodyShapes(F, out) {
+    const cq = F.chest.q, cp = F.chest.p, L = F.uaL.p, R = F.uaR.p;
+    const ux = 2 * (cq.x * cq.y - cq.w * cq.z), uy = 1 - 2 * (cq.x * cq.x + cq.z * cq.z), uz = 2 * (cq.y * cq.z + cq.w * cq.x);      // the chest's up
+    const fx = 2 * (cq.x * cq.z + cq.w * cq.y), fy = 2 * (cq.y * cq.z - cq.w * cq.x), fz = 1 - 2 * (cq.x * cq.x + cq.y * cq.y);      // and forward
+    const sw = Math.hypot(L.x - R.x, L.y - R.y, L.z - R.z), sc = Math.min(1.3, Math.max(0.85, sw / 0.334));
+    const put = (k, ax, ay, az, bx, by, bz, r) => { const o = k * 7; out[o] = ax; out[o + 1] = ay; out[o + 2] = az; out[o + 3] = bx; out[o + 4] = by; out[o + 5] = bz; out[o + 6] = r; };
+    put(0, F.neck.p.x, F.neck.p.y, F.neck.p.z, F.head.p.x, F.head.p.y, F.head.p.z, 0.052 * sc);
+    put(1, L.x, L.y, L.z, R.x, R.y, R.z, 0.082 * sc);
+    put(2, cp.x + ux * 0.11 + fx * 0.03, cp.y + uy * 0.11 + fy * 0.03, cp.z + uz * 0.11 + fz * 0.03, cp.x + ux * 0.27 + fx * 0.03, cp.y + uy * 0.27 + fy * 0.03, cp.z + uz * 0.27 + fz * 0.03, 0.088 * sc);
+    put(3, cp.x - ux * 0.1 + fx * 0.04, cp.y - uy * 0.1 + fy * 0.04, cp.z - uz * 0.1 + fz * 0.04, cp.x + ux * 0.1 + fx * 0.04, cp.y + uy * 0.1 + fy * 0.04, cp.z + uz * 0.1 + fz * 0.04, 0.086 * sc);
+    return out;
+}
+
 export class Hair {
     constructor(scene, humans, pack) {
         this.humans = humans; this.pack = pack; this.scene = scene;
@@ -463,6 +481,11 @@ export class Hair {
         return true;
     }
 
+    // For tests: what is simulated for a figure (its slot's points in the world, the guides' data), or null
+    inspect(fig) {
+        const st = this.state.find((s) => s.fig === fig);
+        return st ? { pos: st.pos, prev: st.prev, st, inf: this.info[fig.h.shape.index], rest: this.rest, r0: fig.h.shape.index * ROWS * GW * 4 } : null;
+    }
     // -------------------------------------------------------------- every frame
     update(list, cam, time) {
         const H = this.humans, q = H.q, t0 = performance.now();
