@@ -128,7 +128,15 @@
             wheels[i].pivot.getWorldPosition(_v3);
             const r = (v.model && v.model.wheels && v.model.wheels[i] ? v.model.wheels[i].r : (v.spec ? v.spec.wr : 0.33));
             const h = G.ground(_v3.x, _v3.z, _v3.y + 1);
-            const sink = h - (_v3.y - r);
+            // how far the tyre's round lower half is in the ground: the circle in the vertical plane along the car, seven points
+            // from 45 degrees behind the bottom to 45 degrees ahead, each against the ground under it
+            let sink = -1e9;
+            for (let a = -45; a <= 45; a += 15) {
+                const sa = Math.sin(a / D), ca = Math.cos(a / D);
+                const hf = Math.hypot(fx, fz) || 1, px = _v3.x + fx / hf * sa * r, pz = _v3.z + fz / hf * sa * r, py = _v3.y - ca * r;
+                const gh = G.ground(px, pz, py + 1);
+                if (gh - py > sink) sink = gh - py;
+            }
             out.tyre.push(sink); out.hs.push(h);
             if (sink > out.tyreMax) out.tyreMax = sink;
             wp.push([_v3.x, h, _v3.z]);

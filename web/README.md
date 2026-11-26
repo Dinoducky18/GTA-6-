@@ -2915,6 +2915,7 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | `web/test/glass.mjs` | glass that cracks and breaks: a car's side window (a star, then cubes on the seat and the road, a hole a bullet flies through), the windscreen (crazed, then sagging), a repair, a shop front (two bullets, a blow), a bus shelter; `shots` takes a picture |
 | `web/test/moves.mjs` | deaths by cause, the player's reload for each class of gun (both hands checked against the gun's parts), holstering and drawing, people taking cover from a shot, the player killed; with the full build and `shots`, picture sequences `web/test/shots/move_*.png` |
 | `web/test/straight.test.mjs` | (node, no browser: `node --import ./web/test/lib/three-node.mjs web/test/straight.test.mjs`) six models driven 200 m straight as soft bodies and on the rigid model: roll under 0.5 deg and under 0.3 m to the side; pulling away on a 0.07 deg crossfall, the driven wheels together |
+| `web/test/cars_ground.mjs` | Chromium, the lite build: how every kind of vehicle stands on the ground in the real world, parked cars and traffic as drawn, spawn and teleport, steady driving, turns, braking, hills, crests, a drop and a crash; roll, pitch, the lowest point of the body and of each tyre, printed as tables; screenshots with `NH_SHOTS=1` (see "Cars on the ground") |
 | `web/test/perf.mjs` | triangles, draw calls and frame time in a busy street |
 
 ## Adding a gun
@@ -5461,6 +5462,63 @@ and Volvo FH (trucks without their sleeper cabs' real shapes), the AEC Routemast
 decks now, but no half cab). Known faults: the intake pattern on some front bumpers shows
 the body through it at the corners where the bumper turns sharply; the Cybertruck's glass
 roof makes its cabin look open from above.
+
+## Cars on the ground (`vehicles/groundfit.js`, `node web/test/cars_ground.mjs`)
+
+Two complaints: "the cars are leaning" and "the cars clip into the ground". `test/cars_ground.mjs`
+measures both in the game itself (Chromium, the lite build, the real world, soft bodies on or
+off, Very low, Low and High): for every kind of vehicle it reads the ground under the wheels
+and under the body each frame (`world.groundAt`, and for the picture a ray through the road
+and terrain meshes that are drawn) and records roll and pitch against the plane the wheels
+stand on, the lowest point of the body, how deep each tyre is in the road and for how many
+frames. What it found, and what was done:
+
+| What was wrong | Where | What was done |
+| --- | --- | --- |
+| Parked cars were drawn level at one height (the height at their middle). On a slope the lower wheels were in the road and the upper ones in the air: they looked as if they leaned. | `ai/parked.js` | Each parked car is fitted once, the first time it is shown: the ground is read under its four wheels, it is tilted to that plane and set where no tyre is in the road (`fit` on the car's record). |
+| Traffic cars the same, and at a hill junction the front wheels were in the road. | `ai/traffic.js` | Cars within 140 m are fitted every frame they move (smoothed over about 0.1 s so a crest is not a jerk); the instance gets the car's orientation, not only its yaw. |
+| A car put down by spawn or teleport was level: on a slope the nose or tail started in the road (a van on a 22 % road: 1.3 m) and the soft body pushed itself out over the next frames. | `Car.place`, `softbody_game.js` | `Car.groundPose`: the fit above, also for the soft body's pose; a car put well above the ground (dropped) is left level. A traffic car that becomes a physics car is put with `place`, not at one height. |
+| The soft body squashes a tyre 2 to 6 cm (22 mm at rest, more under load or on a big wheel) and the picture draws the whole tyre: it was in the road all the time. | `Car.groundWheels` | Each wheel mesh is lifted until its lowest point is on the surface (at most 15 cm, a few millimetres a frame; at once for a car just put down). |
+| Bumpers, sills and the underside came under the road at a crest, the foot of a hill and on a kerb. | `Car.groundBody`, `Car.probePoints` | The lowest point of each of 15 cells of the body is read against the ground; the whole picture is lifted by what is missing (a third of the gap a frame, 3 mm to 8 cm; back by 3 mm a frame). |
+| A crash folded the nose and sills below the wheel line (15 to 22 cm in the road after a 20 m/s wall). | `floorCar` (`groundfit.js`), `Car.dent`, `crumple.js`, `cage.js` | After the shape of a car changes, no vertex of its body and closed panels is lower than 12 mm above the plane the tyres stand on. |
+| Motorbikes stayed level on a slope. | `bike.js` | The pitch follows the ground under the two axles (smoothed); the lean in turns is untouched. |
+| The strips of a sloping road were 9 m long and cut across a crest or a dip by up to 8 cm. | `world/roads.js` | 4 m, the spacing of the height map. |
+
+What was not wrong: the lean in turns. At rest, straight, after a turn and under braking every
+vehicle was level to a fraction of a degree. In a constant turn the soft body rolls about
+4 to 5 degrees for each g of lateral acceleration (saloon 4.0, SUV 4.5 to 5, bus 4.8), the cheap
+model 2.7 to 4: 1.2 to 3 degrees at 0.3 to 0.6 g, braking pitch 1 to 2.4 degrees. So "leaning" was
+the cars that are not driven by the player, and the player's own car going over a crest or a
+slope with the body in the road, not the suspension. The numbers are in the report of this
+piece (`REPORT-sbs-r4-cars.md`) and printed by the test.
+
+### The test
+
+```
+node web/build.mjs --lite && node web/test/cars_ground.mjs [part ...]
+NH_Q=verylow|low|high NH_SOFT=0|1 NH_KINDS=saloon,suv NH_SHOTS=1 NH_JSON=rows.json node web/test/cars_ground.mjs rest turns
+```
+
+Parts: `rest` (every type on flat road and on the steepest road), `cruise` (12 and 24 m/s along
+the runway, then full brake), `turns` (constant turns on the flat plateau at 0.4 to 1.3 g),
+`spawn` (put down on a 16 % slope and a 44 % crest), `hills` (driven along steep roads, over
+crests, through junctions on a slope), `drop` (3 m onto the flat), `crash` (20 m/s into a
+wall), `parked` and `traffic` (every car in view: how far each tyre is from the ground under it
+as drawn), `fidelity` (the ground the cars use against the meshes that are drawn), `bikes`,
+`shots` (screenshots, `NH_SHOTS=1`, in `test/shots/cars_ground/`). The page side
+(`test/lib/ground_probe.js`) can be used by other tests: `G.measure(vehicle)`.
+Exit code 1 when a limit is broken: roll and pitch under 0.5 degrees at rest, under 1 degree
+driving straight, 1 to 4 degrees in a turn of 0.3 to 0.6 g, pitch up to 3 degrees braking,
+level again within 0.7 degrees after a turn or a stop; no tyre more than 2 cm in the ground
+(3 cm for traffic), no body more than 2 cm for more than 3 frames (5 cm after a crash).
+
+### Cost
+
+No allocation per frame (`newFit` once per car; the groundfit functions write into the object
+they are given). Parked cars: four height reads once for each car. Traffic: five height reads for
+each car within 140 m that has moved, each frame. A driven or placed car: nine reads of the
+ground for the wheels and the body per frame while it moves (nothing for one that stands still),
+15 cells of probes made once for each model. The cost in script time per frame is in the report.
 
 ## What the cars cost (`node web/test/carperf.mjs`)
 

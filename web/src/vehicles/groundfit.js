@@ -70,6 +70,7 @@ export function fitGround(world, hl, hw, x, z, yaw, yHint, out, smooth = 1, clea
 // crash, a pass of the soft body's skin that moved something), never in an ordinary frame.
 const FLOOR = 0.012;
 const _meshes = [];
+const PX = 3, PZ = 5;
 export function floorCar(car) {
     const g = car.group;
     if (!g) return 0;
@@ -83,22 +84,63 @@ export function floorCar(car) {
         for (let i = 0; i < o.children.length; i++) walk(o.children[i]);
     };
     walk(g);
-    const lim0 = -car.cg + FLOOR;
+    const cg = car.cg, lim0 = -cg + FLOOR;
+    // ... and while every vertex is at hand: the lowest one of each cell of the footprint (three across, five along), in the car's frame
+    // as the body stands now: where the picture comes nearest the ground (car.groundBody reads these instead of the body as built)
+    const P = car._probeNow || (car._probeNow = new Float32Array(PX * PZ * 3));
+    P.fill(1e9);
+    const hw = car.hw * 1.02, hl = car.hl * 1.02;
     let moved = 0;
     for (let m = 0; m < _meshes.length; m++) {
         const mesh = _meshes[m];
         // where the mesh's own origin is, in the group's frame: only for a mesh that is not turned (a closed panel)
-        let off = 0, ok = true;
+        let ox = 0, oy = 0, oz = 0, ok = true;
         for (let n = mesh; n && n !== g; n = n.parent) {
             if (n.quaternion.w < 0.9995 || n.scale.y !== 1) { ok = false; break; }
-            off += n.position.y;
+            ox += n.position.x; oy += n.position.y; oz += n.position.z;
         }
         if (!ok) continue;
-        const attr = mesh.geometry.attributes.position, a = attr.array, lim = lim0 - off;
+        const attr = mesh.geometry.attributes.position, a = attr.array, lim = lim0 - oy;
         let any = false;
-        for (let i = 1; i < a.length; i += 3) if (a[i] < lim) { a[i] = lim; any = true; moved++; }
+        for (let i = 0; i < a.length; i += 3) {
+            if (a[i + 1] < lim) { a[i + 1] = lim; any = true; moved++; }
+            const cx = Math.floor((a[i] + ox + hw) / (2 * hw) * PX), cz = Math.floor((a[i + 2] + oz + hl) / (2 * hl) * PZ);
+            const o = ((cz < 0 ? 0 : cz >= PZ ? PZ - 1 : cz) * PX + (cx < 0 ? 0 : cx >= PX ? PX - 1 : cx)) * 3;
+            const y = a[i + 1] + oy + cg;       // (in the model's frame: up from the ground between the axles)
+            if (y < P[o + 1]) { P[o] = a[i] + ox; P[o + 1] = y; P[o + 2] = a[i + 2] + oz; }
+        }
         if (any) attr.needsUpdate = true;
     }
     _meshes.length = 0;
     return moved;
+}
+
+// ---------------------------------------------------------------- a panel that hangs or lies in the road
+// A bumper held by one mount, a door on its strap, a bonnet that has come loose: the solver moves them as it moves their own few
+// nodes, and the mesh round those nodes can hang below the ground (a bumper 15 to 55 cm in the road after a crash). Each loose panel
+// is lifted by as much as its lowest corner is under the ground (the eight corners of its box, read once from its vertices as built).
+// Called after the panel's pose was set for the frame (cage.js applySoftState); loose panels only, so a car that has lost none pays
+// nothing.
+const _c = new THREE.Vector3(), _qi = new THREE.Quaternion(), _up = new THREE.Vector3();
+export function liftPanel(car, p) {
+    const world = car.world;
+    if (!world.groundAt || !p.mesh) return;
+    let bb = p.liftBox;
+    if (!bb) {
+        const a = (p.base || p.mesh.geometry.attributes.position.array);
+        bb = p.liftBox = new Float32Array([1e9, 1e9, 1e9, -1e9, -1e9, -1e9]);
+        for (let i = 0; i < a.length; i += 3) for (let k = 0; k < 3; k++) { const v = a[i + k]; if (v < bb[k]) bb[k] = v; if (v > bb[k + 3]) bb[k + 3] = v; }
+    }
+    p.mesh.updateWorldMatrix(true, false);
+    let pen = 0;
+    for (let k = 0; k < 8; k++) {
+        _c.set(k & 1 ? bb[3] : bb[0], k & 2 ? bb[4] : bb[1], k & 4 ? bb[5] : bb[2]).applyMatrix4(p.mesh.matrixWorld);
+        const d = world.groundAt(_c.x, _c.z, _c.y + 1.2) - _c.y;
+        if (d > pen) pen = d;
+    }
+    if (pen < 0.004) return;
+    // up, in the frame the panel's pivot is placed in (the body's, under the car's group)
+    _qi.copy(car.group.quaternion).invert();
+    _up.set(0, Math.min(pen, 0.6), 0).applyQuaternion(_qi);
+    p.pivot.position.add(_up);
 }

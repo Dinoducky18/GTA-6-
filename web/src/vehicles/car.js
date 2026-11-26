@@ -667,6 +667,7 @@ export class Car {
         this.bodyGeo.attributes.position.needsUpdate = true;
         this.smoothNormals();
         this.damage = 0;
+        this._probeNow = null; this._gbStamp = undefined;      // (the body is as built again: Car.probePoints)
         clearHits(this.material);
         repairParts(this);
         repairCrumple(this);
@@ -727,8 +728,8 @@ export class Car {
     }
 
     // The picture of the body never goes under the ground: the lowest point of each cell of the body (probePoints) is read against the
-    // ground under it, and when one is under it the whole picture is lifted by that much. The lift is not a snap: it rises by a quarter
-    // of what is missing (at least 3 mm, at most 6 cm) a frame and goes back by 3 mm a frame, so that a ridge, a kerb or a hill's
+    // ground under it, and when one is under it the whole picture is lifted by that much. The lift is not a snap: it rises by a third
+    // of what is missing (at least 3 mm, at most 8 cm) a frame and goes back by 3 mm a frame, so that a ridge, a kerb or a hill's
     // foot is climbed over instead of cut through. This is the picture only (the physics has its own contact: bodyGround for the cheap
     // model, the nodes of the solver), the last word on what the player sees. Fifteen reads of the ground, only for a car that has
     // moved since the last frame, and nothing in the air. (A body folded by a crash is held above the wheel line by floorCar.)
@@ -739,7 +740,7 @@ export class Car {
         const stamp = p.x + p.y * 3.1 + p.z * 5.3 + q.x * 7.1 + q.y * 11.3 + q.z * 13.7 + q.w * 17.9;
         if (stamp !== this._gbStamp || this._gbLift !== this._gbWant) {
             this._gbStamp = stamp;
-            const P = this.probePoints(), cg = this.cg;
+            const P = this._probeNow || this.probePoints(), cg = this.cg;      // (the body as it stands now once a crash or the soft skin has changed it: floorCar)
             let need = 0;
             for (let k = 0; k < P.length; k += 3) {
                 if (P[k + 1] > 1e8) continue;
@@ -747,10 +748,10 @@ export class Car {
                 const d = world.groundAt(_v2.x, _v2.z, _v2.y + 1.2) - _v2.y;
                 if (d > need) need = d;
             }
-            this._gbWant = Math.min(0.5, need);
+            this._gbWant = Math.min(0.6, need);
             let lift = this._gbLift === undefined ? this._gbWant : this._gbLift;
             const gap = this._gbWant - lift;
-            if (gap > 0) lift += Math.min(gap, clamp(gap / 4, 0.003, 0.06));
+            if (gap > 0) lift += Math.min(gap, clamp(gap / 3, 0.003, 0.08));
             else lift += Math.max(gap, -0.003);
             if (lift - this._gbWant < 0.0005 && lift - this._gbWant > -0.0005) lift = this._gbWant;
             this._gbLift = lift;
@@ -760,7 +761,7 @@ export class Car {
 
     // The picture of the wheels never goes under the ground: a tyre is drawn at its full radius, the soft body squashes it by 2 to 4 cm
     // (and any model's wheel can be taken lower than the surface by a kerb, a crest or the end of its travel), so each wheel mesh is
-    // lifted until its lowest point is on the surface, a few millimetres a frame (a sudden step does not pop). Only for wheels, only
+    // lifted until its lowest point is on the surface, up to 16 mm a frame up and 4 mm down (a sudden step does not pop). Only for wheels, only
     // while the car moves; groundAt is read at the four wheels (no objects made).
     groundWheels() {
         const world = this.world, g = this.group;
@@ -783,10 +784,13 @@ export class Car {
                 // (the pivot as the physics gave it: the lift is put on top of it below)
                 const wy = _v1.y;
                 const h = world.groundAt(_v1.x, _v1.z, wy + 1);
-                const want = Math.min(0.15, Math.max(0, h + wr - wy)) / uy;
+                // (on a slope the round tyre touches the road beside the point under its middle: the lift is to the tangent, by the
+                // slope read round the wheel: wr * sqrt(1 + slope^2) instead of wr)
+                const hx = world.groundAt(_v1.x + 0.35, _v1.z, wy + 1) - world.groundAt(_v1.x - 0.35, _v1.z, wy + 1), hz = world.groundAt(_v1.x, _v1.z + 0.35, wy + 1) - world.groundAt(_v1.x, _v1.z - 0.35, wy + 1);
+                const want = Math.min(0.15, Math.max(0, h + wr * Math.sqrt(1 + (hx * hx + hz * hz) / 0.49) - wy)) / uy;
                 wm.liftWant = want;
                 if (first) lift = want;      // (a car just put down: no ramp)
-                else lift += clamp(want - lift, -0.004, 0.008);
+                else lift += clamp(want - lift, -0.004, 0.016);
                 if (want - lift < 0.0005 && want - lift > -0.0005) lift = want;
                 wm.lift = lift;
             }
