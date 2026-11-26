@@ -453,7 +453,7 @@ try {
             out.afterRain = look();
             // a teleport, then a change of character
             const P = g.player.pos, gy = g.world.groundAt(P.x + 900, P.z, 500) + 0.05;
-            g.player.place(P.x + 900, gy, P.z, 0); g.camera.position.set(P.x + 898, gy + 2.2, P.z + 3); g.camera.lookAt(P.x + 900, gy + 1.5, P.z); g.camera.updateMatrixWorld(true); ff(0.15); out.teleport = look();
+            g.player.place(P.x + 900, gy, P.z, 0); g.camera.position.set(P.x + 898, gy + 2.2, P.z + 3); g.camera.lookAt(P.x + 900, gy + 1.5, P.z); g.camera.updateMatrixWorld(true); ff(0.3); out.teleport = look();
             const g2 = g.world.groundAt(P.x - 700, P.z + 300, 500) + 0.05; g.player.place(P.x - 700, g2, P.z + 300, 1); g.camera.position.set(P.x - 702, g2 + 2.2, P.z + 303); g.camera.lookAt(P.x - 700, g2 + 1.5, P.z + 300); g.camera.updateMatrixWorld(true); ff(0.3); out.teleport2 = look();
             out.switched = g.switchCharacter(1); ff(0.6); out.switch = look(); out.who = g.who;
             ff(1); out.afterSwitch = look();

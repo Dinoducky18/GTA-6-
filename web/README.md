@@ -5346,6 +5346,31 @@ directly, repeated, on a loaded machine). The people's shape and bone textures t
 about 58 MB of video memory for the 115 shapes (100 people and the wardrobe), built at
 load in about a second here.
 
+**Hair physics** (`hair.js`, looked at and measured by `node web/test/hair_look.mjs`). The nearest heads
+in view (by quality: none, 1, 2 or 4) have their 256 guide strands simulated on the CPU; the rest keep the
+shape they were grown in (cards, shells, painted scalp).
+
+| What | How it is done |
+| --- | --- |
+| Time | fixed steps of 1/60 s however long the frame was: one at 60 frames a second, two at 30, three at most (a longer frame is not made up). A frame of 0.12 s or more, a jump of the head (more than 0.35 m + 70 m/s of the frame) or a new slot starts the hair again at rest, with one step at once. A frame of no length (a paused picture) leaves the hair where it is. Heads further than 6 m get one step a frame at most |
+| Strands | a chain of ten points from its root on the scalp; every segment keeps exactly its rest length (the length of the drawn rest shape, not a nominal one), the point before gets back the pull (follow the leader), so a whipped tip does not gain speed |
+| Shape | stiff points (stiffness over 0.55 of the style's) are drawn to their place in the head's frame, limp points to the bend their rest shape has against the segment before: a long strand hangs under gravity from a root that follows the head. Gravity falls with stiffness (1 - k squared) |
+| Air | the wind of the weather (`people.update` sets `hair.wind` from `windX/windZ x windSpeed`, with gusts that never turn it round), the air the head moves through (running, riding), in a closed car the car's own air (`fig.hairShelter`, from the roof and the windows, set in `seated`); drag is linear plus quadratic in the relative speed |
+| Damping | 2 to 8 a second by stiffness: a ponytail swings like a damped pendulum and is still in about a second |
+| Body | collision with the head (an ellipsoid; a hat above the brim pushes hair under it), the neck (below the skull), the shoulders, the upper and the lower back (capsules that follow the skeleton, `bodyShapes`), and a car seat's back (`seatPlane`, `fig.hairSeat`); deepest shape first, a point pushed out slides along the surface to the place at its own length, so hair lies on the shoulders and back at its own length. Strands are laid over the same shapes when they are grown (`drape`), long hair no longer starts inside the shoulders |
+| Wet | in rain (`hair.rain`) outside a car and an umbrella, `fig.hairWet` rises to 1 in about 20 s and falls in 2.5 min (swimming sets it at once): heavier (gravity x 1.35), less stiff, less caught by the wind, darker and clumped |
+| Cost | no allocation in the frame; per head about 0.17 ms at 60 frames a second, 0.3 at 30 and 0.4 at 17 (the old 0.5 to 0.8) |
+
+The test puts four people a time (all sixteen cuts, beards, hats, masks) through standing, walking, running,
+sprinting, a quick turn of head and body, a jump, a fall, a blow, a car shut and open, a motorbike, swimming,
+wind, gale, rain and a long way from the camera, and prints per scene how deep a strand sits in the body (bar
+5 mm), how far a strand's length changes (3 %), how long the hair keeps moving after a stop (0.05 m/s 1.5 s
+later, the pose held), what a teleport, a frame of 0.1, 0.3 and 0.5 s and a change of character leave, and the
+script time a head. The bars skip the 0.3 s after a scripted change of pose in one frame or a car stopped
+dead (the worst single frame is printed too). Pictures of every scene go to `web/test/shots/hair/` (or the
+folder given). `NH_ONLY=game` runs the real game for the weather's wind and rain, wet hair, a teleport and
+a switch of character.
+
 **Dying** (`web/src/game/deaths.js`). Someone killed plays a death by what killed them,
 readable from the third-person camera, and close to the camera (with the people pack)
 the active ragdoll takes the body over in the pose the clip has reached, thrown the way
@@ -5410,8 +5435,10 @@ length from `fig.actLen`). Every older clip is as it was. Pictures:
 `web/test/shots/move_death_*`, `move_reload_*`, `move_switch_*`, `move_cover_*`,
 `move_player_down_*` (`node web/test/moves.mjs shots` with the full build).
 
-**Not done, or short of the bar.** No cloth simulation; long loose hair (style `long`)
-sometimes lets strands lie in front of the neck; the moustache of a man in a cap can be
+**Not done, or short of the bar.** No cloth simulation; hair does not collide with other hair or with
+upper arms, there are no hoods (nothing in the shops has one), the head rest of a car is not modelled (the
+seat's back stops at the shoulders), cards and shells of a head that has lost its strands are the rest shape,
+up to a few centimetres from where the strands hung; the moustache of a man in a cap can be
 lost under the stubble; no swimming strokes beyond the crawl; no crouch control for the
 player (crouching is for townsfolk taking cover); the magazine in a reload is a plain
 box beside the one modelled into the gun (the gun's own magazine is part of its mesh and
