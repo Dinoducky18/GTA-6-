@@ -42,7 +42,7 @@ void main() {
 // The passes of a quality level when nothing else is given (settings.js: PASSES holds
 // one such set per level and the player's choices go over it).
 export const PASS_PRESETS = {
-    high: { msaa: 0, fxaa: true, ssao: 8, bloom: 5, exposure: true, cascades: 3, shadowFar: 170, shadowSize: [2048, 2048, 1024], farEvery: 2, reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true },
+    high: { msaa: 0, fxaa: true, upscale: true, ssao: 8, bloom: 5, exposure: true, cascades: 3, shadowFar: 170, shadowSize: [2048, 2048, 1024], farEvery: 2, reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true },
 };
 
 const NAMES = ['shadows', 'reflection', 'scene', 'refraction', 'half', 'ssao', 'bloom', 'exposure', 'composite', 'fxaa'];
@@ -98,7 +98,7 @@ export class Pipeline {
         this.fx = { ...this.fx, ...fx };
         const f = this.fx;
         this.ssao.samples = f.ssao || 8;
-        this.on.ssao = f.ssao > 0; this.on.bloom = f.bloom > 0; this.on.exposure = !!f.exposure; this.on.fxaa = !!f.fxaa;
+        this.on.ssao = f.ssao > 0; this.on.bloom = f.bloom > 0; this.on.exposure = !!f.exposure; this.on.fxaa = !!(f.fxaa || f.upscale); this.grade.plain = !f.fxaa;
         this.on.reflection = f.reflections === 'planar';
         this.on.half = this.on.bloom;
         this.on.refraction = !!f.refraction;
@@ -125,7 +125,7 @@ export class Pipeline {
     allocate(force = false) {
         if (!this.ok || !this.W) return;
         const f = this.fx;
-        const want = { W: this.W, H: this.H, msaa: f.msaa | 0, ssao: f.ssao > 0, bloom: f.bloom | 0, half: f.bloom > 0, copy: !!f.refraction, fxaa: !!f.fxaa, exposure: !!f.exposure };
+        const want = { W: this.W, H: this.H, msaa: f.msaa | 0, ssao: f.ssao > 0, bloom: f.bloom | 0, half: f.bloom > 0, copy: !!f.refraction, fxaa: !!(f.fxaa || f.upscale), exposure: !!f.exposure };
         const b = this.built;
         // more than is needed may stay allocated (a pass switched off in play costs nothing); less may not
         const enough = b && b.W === want.W && b.H === want.H && b.msaa === want.msaa && (b.ssao || !want.ssao) && b.bloom >= want.bloom && (b.half || !want.half) && (b.copy || !want.copy) && (b.fxaa || !want.fxaa) && (b.exposure || !want.exposure);

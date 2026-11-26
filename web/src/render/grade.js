@@ -177,7 +177,11 @@ void main() {
 // to both ends, and blend across it by how near the closer end is.
 const FXAA_FRAG = /* glsl */`
 uniform sampler2D tSrc; uniform vec4 uA; uniform vec2 uTexel;      // one source texel in vUv units
-uniform float uSharp; uniform float uCubic;
+uniform float uSharp; uniform float uCubic; uniform float uMode;      // uMode 1: no edge smoothing, one tap (Very low, or the filter switched off)
+// the last step of the picture before the canvas's 8 bits: a triangular dither of 0.6 of a step at the canvas's own pixels
+// (the composite's dither is at the scene's size, which a larger canvas then stretches)
+float ign2(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+vec3 fin(vec3 c) { return clamp(c + (ign2(gl_FragCoord.xy) + ign2(gl_FragCoord.yx + vec2(41.0, 17.0)) - 1.0) * (0.6 / 255.0), 0.0, 1.0); }
 vec4 src(vec2 uv) { return texture(tSrc, min(uv * uA.xy, uA.zw)); }
 vec3 at(vec2 t) { return texture(tSrc, min(t, uA.zw)).rgb; }
 // Catmull-Rom from five bilinear taps (the four corner taps of the 4 x 4 weigh almost
@@ -194,6 +198,7 @@ vec3 cubic(vec2 uv) {
     return s / (a + b + c + d + e);
 }
 void main() {
+    if (uMode > 0.5) { o = vec4(fin(src(vUv).rgb), 1.0); return; }
     vec4 cm = src(vUv);
     float lM = cm.a;
     vec4 tN = src(vUv + vec2(0.0, uTexel.y)), tS = src(vUv - vec2(0.0, uTexel.y)), tE = src(vUv + vec2(uTexel.x, 0.0)), tW = src(vUv - vec2(uTexel.x, 0.0));
@@ -209,7 +214,7 @@ void main() {
         // already near black or white (no halos on bright edges, no hardening of soft gradients)
         vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, 1e-3), 0.0, 1.0));
         vec3 c = cc + (cm.rgb * 4.0 - tN.rgb - tS.rgb - tE.rgb - tW.rgb) * (uSharp * 1.8) * amp;
-        o = vec4(clamp(c, mn, mx), 1.0); return;
+        o = vec4(fin(clamp(c, mn, mx)), 1.0); return;
     }
     float lNE = src(vUv + uTexel).a, lSW = src(vUv - uTexel).a;
     float lNW = src(vUv + vec2(-uTexel.x, uTexel.y)).a, lSE = src(vUv + vec2(uTexel.x, -uTexel.y)).a;
@@ -246,7 +251,7 @@ void main() {
     off = max(off, sub * sub * 0.6);
     vec2 uvF = vUv;
     if (horz) uvF.y += off * stepLen; else uvF.x += off * stepLen;
-    o = vec4(src(uvF).rgb, 1.0);
+    o = vec4(fin(src(uvF).rgb), 1.0);
 }`;
 
 // Looks: lift, gamma, gain, saturation, contrast. A warm coast by day, gold at sunset,
@@ -278,8 +283,9 @@ export class Grade {
             uLift: { value: new THREE.Vector3() }, uGamma: v3(), uGain: v3(), uLook: { value: new THREE.Vector4(1, 0, 0, 0) },
             uLens: { value: new THREE.Vector4(0.16, 0, 0, 0) }, uTime: { value: 0 }, uAspect: { value: 1.78 },
         });
-        this.mFxaa = fs.material('fxaa', FXAA_FRAG, { tSrc: { value: null }, uA: { value: null }, uTexel: { value: new THREE.Vector2() }, uSharp: { value: 0 }, uCubic: { value: 0 } });
+        this.mFxaa = fs.material('fxaa', FXAA_FRAG, { tSrc: { value: null }, uA: { value: null }, uTexel: { value: new THREE.Vector2() }, uSharp: { value: 0 }, uCubic: { value: 0 }, uMode: { value: 0 } });
         this.sharpen = 0;
+        this.plain = false;                 // the last pass is one tap, no edge smoothing (Very low: the grade runs at the scene's size, not the canvas's)
         this.cubic = false;                 // Catmull-Rom upscale (set while the scene is drawn smaller than the canvas)
         this.mMeter = fs.material('exposure meter', METER_FRAG, { tScene: { value: null }, uS: { value: null } });
         this.mAdapt = fs.material('exposure adapt', ADAPT_FRAG, { tMeter: { value: null }, tPrev: { value: null }, uK: { value: new THREE.Vector4(1, 0.42, 0.7, 1.6) } });
@@ -368,7 +374,7 @@ export class Grade {
         this.fs.draw(this.mComposite, out);
         if (out) {
             const m = this.mFxaa.uniforms;
-            m.tSrc.value = this.ldr.texture; m.uA.value = this.ldr.st; m.uTexel.value.set(1 / this.ldr.w, 1 / this.ldr.h); m.uSharp.value = this.sharpen; m.uCubic.value = this.cubic ? 1 : 0;
+            m.tSrc.value = this.ldr.texture; m.uA.value = this.ldr.st; m.uTexel.value.set(1 / this.ldr.w, 1 / this.ldr.h); m.uSharp.value = this.sharpen; m.uCubic.value = this.cubic ? 1 : 0; m.uMode.value = this.plain ? 1 : 0;
             this.fs.draw(this.mFxaa, null);
         }
     }
