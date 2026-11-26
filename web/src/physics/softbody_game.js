@@ -232,7 +232,7 @@ function promote(game, car, priority) {
         g.quaternion.set(h.quat[0], h.quat[1], h.quat[2], h.quat[3]);
         const u = _e.set(0, 1, 0).applyQuaternion(g.quaternion);
         g.position.set(h.pos[0] + u.x * cg, h.pos[1] + u.y * cg, h.pos[2] + u.z * cg);
-        this.groundBody();          // (the picture of the body is never under the ground: Car.groundBody)
+        this.groundBody(dt);          // (the picture of the body is never under the ground: Car.groundBody)
         if (h.ready) {
             if (!st.wmap) st.wmap = this.wheels.map((w) => { for (let i = 0; i < h.nw; i++) if (h.wheelFront[i] === !!w.front && h.wheelLeft[i] === !!w.left) return i; return 0; });
             const WS = SOFTVEHICLE.WS;
@@ -250,7 +250,7 @@ function promote(game, car, priority) {
                 if (h.wheels[o + 13] > 1.5) { st.flats[i] = true; if (!w.flat) { if (this.burstTyre) this.burstTyre(i); w.flat = true; } }
                 else if (w.flat && !st.flats[i]) { st.flats[i] = true; S.host.burstTyre(h, st.wmap[i]); }
             }
-            this.groundWheels();        // (the tyre is squashed 2 to 4 cm by the solver and drawn whole: lifted onto the surface, Car.groundWheels)
+            this.groundWheels(dt);        // (the tyre is squashed 2 to 4 cm by the solver and drawn whole: lifted onto the surface, Car.groundWheels)
             // the body: only when the shape has changed, and not more than 30 times a second (moving 31,000
             // vertices takes 2 to 4 ms)
             // (with "Crash detail: Simple", the default at Low and Very low, ten times a second: on a laptop's

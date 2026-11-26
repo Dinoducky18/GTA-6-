@@ -733,7 +733,7 @@ export class Car {
     // foot is climbed over instead of cut through. This is the picture only (the physics has its own contact: bodyGround for the cheap
     // model, the nodes of the solver), the last word on what the player sees. Fifteen reads of the ground, only for a car that has
     // moved since the last frame, and nothing in the air. (A body folded by a crash is held above the wheel line by floorCar.)
-    groundBody() {
+    groundBody(dt = 1 / 60) {
         const world = this.world, g = this.group;
         if (!world.groundAt) return;
         const p = g.position, q = g.quaternion;
@@ -751,8 +751,10 @@ export class Car {
             this._gbWant = Math.min(0.6, need);
             let lift = this._gbLift === undefined ? this._gbWant : this._gbLift;
             const gap = this._gbWant - lift;
-            if (gap > 0) lift += Math.min(gap, clamp(gap / 3, 0.003, 0.08));
-            else lift += Math.max(gap, -0.003);
+            // (rates in metres a second, so that a slow machine's long frames lift as fast as a fast one's: 3 mm to 8 cm a frame at 60 a second)
+            const k = Math.min(0.1, Math.max(1 / 240, dt));
+            if (gap > 0) lift += Math.min(gap, clamp(gap * (1 - Math.exp(-k * 20)), 0.18 * k, 4.8 * k));
+            else lift += Math.max(gap, -0.18 * k);
             if (lift - this._gbWant < 0.0005 && lift - this._gbWant > -0.0005) lift = this._gbWant;
             this._gbLift = lift;
         }
@@ -763,7 +765,7 @@ export class Car {
     // (and any model's wheel can be taken lower than the surface by a kerb, a crest or the end of its travel), so each wheel mesh is
     // lifted until its lowest point is on the surface, up to 16 mm a frame up and 4 mm down (a sudden step does not pop). Only for wheels, only
     // while the car moves; groundAt is read at the four wheels (no objects made).
-    groundWheels() {
+    groundWheels(dt = 1 / 60) {
         const world = this.world, g = this.group;
         if (!world.groundAt) return;
         const p = g.position, q = g.quaternion;
@@ -790,7 +792,7 @@ export class Car {
                 const want = Math.min(0.15, Math.max(0, h + wr * Math.sqrt(1 + (hx * hx + hz * hz) / 0.49) - wy)) / uy;
                 wm.liftWant = want;
                 if (first) lift = want;      // (a car just put down: no ramp)
-                else lift += clamp(want - lift, -0.004, 0.016);
+                else { const k = Math.min(0.1, Math.max(1 / 240, dt)); lift += clamp(want - lift, -0.24 * k, 0.96 * k); }
                 if (want - lift < 0.0005 && want - lift > -0.0005) lift = want;
                 wm.lift = lift;
             }
@@ -804,7 +806,7 @@ export class Car {
         const g = this.group;
         g.position.lerpVectors(this.prevPos, this.pos, alpha);
         g.quaternion.slerpQuaternions(this.prevQuat, this.quat, alpha);
-        this.groundBody();
+        this.groundBody(dt);
         const S = this.spec;
         for (let i = 0; i < 4; i++) {
             const w = this.wheels[i], wm = this.wheelMeshes[i];
@@ -821,7 +823,7 @@ export class Car {
                 wm.sus.rotation.z = (w.left ? -1 : 1) * Math.atan2(travel, 0.42);
             }
         }
-        this.groundWheels();
+        this.groundWheels(dt);
         for (const wm of this.extraWheelMeshes) {
             const d = wm.def, like = this.wheelMeshes[d.like], lw = this.wheels[d.like];
             wm.pivot.position.set(d.x, like.pivot.position.y, d.z);

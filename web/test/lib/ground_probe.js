@@ -34,7 +34,8 @@
         const take = (o) => {
             if (!o || seen.has(o)) return;
             seen.add(o);
-            o.traverse((m) => { if (m.isMesh && !m.isInstancedMesh && m.geometry && m.geometry.attributes.position) targets.push(m); });
+            // (only what is drawn: a mesh, and every group above it, that is visible; the terrain keeps coarse versions of its chunks that are hidden)
+            o.traverse((m) => { if (!m.isMesh || m.isInstancedMesh || !m.geometry || !m.geometry.attributes.position) return; for (let q = m; q; q = q.parent) if (q.visible === false) return; targets.push(m); });
         };
         if (city && city.live) for (const ch of city.live.values()) for (const k of Object.keys(ch)) { const o = ch[k]; if (o && o.isObject3D) take(o); else if (Array.isArray(o)) o.forEach((q) => q && q.isObject3D && take(q)); }
         if (city && city.terrain) { for (const k of Object.keys(city.terrain)) { const o = city.terrain[k]; if (o && o.isObject3D) take(o); } }
