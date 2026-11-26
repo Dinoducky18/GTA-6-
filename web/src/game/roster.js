@@ -36,6 +36,7 @@ import { OUTFITS } from '../crime/record.js';
 import { prebuild } from '../vehicles/carprebuild.js';
 import { saveLook, restoreDamage } from '../vehicles/crumple.js';
 import { pinBody, isBuilt } from '../vehicles/carbody.js';
+import { pairOf } from './dialogue.js';
 
 // look: what the figure is made from; face: a few words for whoever fits a detailed face later
 export const CAST = [
@@ -611,8 +612,18 @@ export class Roster {
         this.greetT = g.realTime;
         c.waveT = 1.8;
         if (pe && pe.playerAnim) pe.playerAnim.playUpperBody('wave', 1.6);
-        const k = Math.floor(Math.random() * GREET.length);
-        g.ui.message(`${this.cur.def.short}: ${GREET[k][0]}   ${c.def.short}: ${GREET[k][1]}`, 4.5);
+        // what they say to each other (dialogue_phone.js: a pair, no pair again soon), aloud and on screen
+        const D = g.dialogue, pair = D ? pairOf(D.line('phone.greet', { f: [c.def.id] }, 'greet')) : null;
+        let a, b;
+        if (pair && pair[0] && pair[1]) { a = pair[0]; b = pair[1]; }
+        else { const k = Math.floor(Math.random() * GREET.length); a = GREET[k][0].replace(/"/g, ''); b = GREET[k][1].replace(/"/g, ''); }
+        g.ui.message(`${this.cur.def.short}: "${a}"   ${c.def.short}: "${b}"`, 4.5);
+        const sp = g.audio && g.audio.ok ? g.audio.speech : null;
+        if (sp) {
+            const me = this.cur;
+            sp.say(a, { kind: 'char', cls: 1, sub: true, who: me.def.short, female: !!(me.def.look && me.def.look.female), name: me.def.short, delay: 0.1 });
+            sp.say(b, { kind: 'char', cls: 1, sub: true, who: c.def.short, female: !!(c.def.look && c.def.look.female), name: c.def.short, delay: 0.2 });
+        }
         this.greeted = (this.greeted || 0) + 1;
     }
     give(c, sum) {

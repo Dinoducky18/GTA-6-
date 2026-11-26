@@ -28,6 +28,7 @@
 import * as THREE from 'three';
 import { ROAD_BY_ID, COUNTIES } from '../world/plan.js';
 import { Rng, clamp, wrapAngle } from '../core/rng.js';
+import { momentOf } from './dialogue_ctx.js';
 import { PROFILES } from '../vehicles/carprofiles.js';
 import { liveryOf } from '../vehicles/carinst.js';
 import { prebuild } from '../vehicles/carprebuild.js';
@@ -326,13 +327,23 @@ export class Jobs {
         if (ph && ph.notify) { try { ph.notify({ from: 'Dispatch', text }); return true; } catch (e) { /* not there */ } }
         return false;
     }
-    // Someone says a line: heard (audio/speech.js) and shown.
+    // Someone says a line: heard (audio/speech.js) and shown (the subtitle lasts as long as the voice does).
+    // o: { who, female, pitch, at, actor, emo, chat (chatter: gives way to a reaction), name, secs, show }
     say(text, o = {}) {
         const g = this.game, A = g.audio, sp = A && A.ok ? A.speech : null;
         this.lines++;
-        if (sp && sp.say) { try { sp.say(text, { kind: 'ped', who: o.who || 'job', female: !!o.female, pitch: o.pitch, at: o.at || null, actor: o.actor || null, delay: o.delay || 0.1 }); } catch (e) { /* no voice */ } }
+        let line = null;
+        if (sp && sp.say) { try { line = sp.say(text, { kind: 'ped', who: o.who || 'job', female: !!o.female, pitch: o.pitch, at: o.at || null, actor: o.actor || null, delay: o.delay || 0.1, emo: o.emo, cls: o.chat ? 1 : undefined, age: o.age, name: o.name || '', sub: o.show !== false }); } catch (e) { /* no voice */ } }
         if (o.actor && g.people && g.people.speak) g.people.speak(o.actor, 2.2, o.mood || 'talk');
-        if (o.show !== false) { if (g.ui.subtitle) g.ui.subtitle(text, o.secs || 3.5, o.name || ''); else g.ui.message(`"${text}"`, o.secs || 3.5); }
+        if (!line && o.show !== false) { if (g.ui.subtitle) g.ui.subtitle(text, o.secs || 3.5, o.name || ''); else g.ui.message(`"${text}"`, o.secs || 3.5); }
+    }
+    // A line of a situation of the dialogue (game.dialogue: no line again soon, by weather, hour and place)
+    sayDeck(deck, o = {}, vars) {
+        const D = this.game.dialogue;
+        if (!D) return;
+        const at = o.at || this.game.playerPos();
+        const text = D.line(deck, momentOf(this.game, { x: at.x, z: at.z, p: o.p }), o.who || deck, vars);
+        if (text) this.say((o.prefix || '') + text, o);
     }
 
     // ------------------------------------------------------------------ starting
@@ -614,7 +625,7 @@ class TowRun extends Run {
                 if (g.input.consume('start')) {
                     setPartOpen(bd, 'bonnet', 0);
                     H.attach(truck, bd, end);
-                    if (this.owner) { this.owner.mission = false; this.owner.wave = 0; this.owner.idle = 2; J.say('Thanks. Look after it, will you?', { actor: this.owner, at: this.owner, female: this.owner.look && this.owner.look.female }); this.owner = null; }
+                    if (this.owner) { this.owner.mission = false; this.owner.wave = 0; this.owner.idle = 2; J.sayDeck('job.strandedThanks', { actor: this.owner, at: this.owner, female: this.owner.look && this.owner.look.female, who: 'owner', name: 'Driver' }); this.owner = null; }
                     const yard = c.site || c.home;
                     this.stage = 'tow'; this.from = { x: tp.x, z: tp.z };
                     c.target = yard; c.label = c.site ? c.site.name : 'The yard'; c.what = 'tow job: bring the car to the yard';
@@ -751,6 +762,8 @@ class AmbulanceRun extends Run {
                 J.act.placeFare(to);
                 v.siren = true;
                 g.ui.message(`Patient aboard. To ${c.label}: drive fast but gently, every knock hurts him.`, 4);
+                this.groanT = 6;
+                J.sayDeck('job.patient', { who: 'patient', at: vp, name: 'Patient', emo: 'hurt', female: J.rng.next() < 0.5 });
             }
         } else {
             this.dist = dist2(vp, c.target);
@@ -765,11 +778,15 @@ class AmbulanceRun extends Run {
                 this.jolt = (this.jolt || 0) * 0.8 + acc * 0.2;
                 if (this.jolt > 11) { this.health -= (this.jolt - 11) * 0.5 * dt; this.rough = 1; }
             }
+            // a knock: the patient cries out (not at every one)
+            this.groanT = (this.groanT || 0) - dt;
+            if (this.rough > 0.5 && this.groanT <= 0) { this.groanT = 9; J.sayDeck('job.patient', { who: 'patient', at: vp, name: 'Patient', emo: 'hurt' }); }
             this.rough = Math.max(0, this.rough - dt);
             if (this.health <= 0) { v.siren = false; J.over(c, 'The patient did not make it'); return; }
             if (stoppedBy(v, c.target, 12) && g.vehicle === v) {
                 v.siren = false;
                 const pay = (130 + this.rideDist * 0.1) * (0.4 + this.health / 100 * 0.6) + this.left() * 1.5;
+                J.sayDeck('job.patientThanks', { who: 'patient', at: vp, name: 'Patient', emo: 'tired' });
                 J.levelDone(c, pay, `Patient delivered at ${Math.round(this.health)}% health`);
                 this.next();
             }
@@ -948,9 +965,7 @@ class FireRun extends Run {
 }
 
 // ---------------------------------------------------------------------------------- taxi
-const TAXI_SAY = ['and step on it', 'no rush, just keep it smooth', 'I am late already', 'mind the bumps, please', 'the quick way, if you know it'];
-const TAXI_THANKS = ['Smooth ride. Keep the change.', 'Thanks, driver.', 'That was quick. Here you go.', 'Cheers. Have a good one.'];
-const TAXI_ROUGH = ['Where did you learn to drive?', 'I want to get out. Now.', 'Never again.'];
+// (what the fare says: the dialogue's 'job.taxi*' decks, dialogue_npc.js)
 class TaxiRun extends Run {
     next() {
         const c = this.c, J = this.J, g = this.g;
@@ -993,7 +1008,8 @@ class TaxiRun extends Run {
                 c.time = 0; c.limit = Math.round((30 + to.dist / 10) * J.tight(c.level));
                 this.par = c.limit;
                 J.act.placeFare(to);
-                J.say(`${this.where(to)}, ${TAXI_SAY[Math.floor(J.rng.next() * TAXI_SAY.length)]}.`, { female: this.female, pitch: this.pitch, who: 'fare', at: vp, name: 'Fare' });
+                J.sayDeck('job.taxiAsk', { female: this.female, pitch: this.pitch, who: 'fare', at: vp, name: 'Fare', prefix: `${this.where(to)}, ` }, { nocap: true });
+                this.chatT = 12 + J.rng.next() * 10; this.chatN = 0;
             }
         } else {
             // a smooth ride: knocks and hard braking or cornering spoil it
@@ -1007,7 +1023,10 @@ class TaxiRun extends Run {
                 if (this.jolt > 9) this.smooth -= (this.jolt - 9) * 1.6 * dt;
             }
             this.smooth = Math.max(0, this.smooth);
-            if (this.smooth <= 0 && !this.fed) { this.fed = true; J.say(TAXI_ROUGH[Math.floor(J.rng.next() * TAXI_ROUGH.length)], { female: this.female, pitch: this.pitch, who: 'fare', at: vp, name: 'Fare' }); }
+            if (this.smooth <= 0 && !this.fed) { this.fed = true; J.sayDeck('job.taxiRough', { female: this.female, pitch: this.pitch, who: 'fare', at: vp, name: 'Fare', emo: 'angry' }); }
+            // the fare talks on the way, now and then, when the ride is smooth enough to talk through
+            this.chatT -= dt;
+            if (this.chatT <= 0 && this.smooth > 40 && this.chatN < 2) { this.chatN++; this.chatT = 20 + J.rng.next() * 15; J.sayDeck('taxi.chat', { female: this.female, pitch: this.pitch, who: 'fare', at: vp, name: 'Fare', chat: true }); }
             if (stoppedBy(v, c.target, 8, 2) && g.vehicle === v) {
                 if (sq) sq.fare(v, false);
                 const fare = (25 + this.rideDist * 0.05) * (v.kind === 'taxi' ? 1.25 : 1);
@@ -1016,7 +1035,7 @@ class TaxiRun extends Run {
                 if (J.perk('taxi')) tip *= 2;
                 tip = Math.round(tip);
                 this.fed = false;
-                J.say(this.smooth > 35 ? TAXI_THANKS[Math.floor(J.rng.next() * TAXI_THANKS.length)] : 'Here. No tip.', { female: this.female, pitch: this.pitch, who: 'fare', at: vp, name: 'Fare', secs: 2.5 });
+                J.sayDeck(this.smooth > 35 ? 'job.taxiThanks' : 'job.taxiNoTip', { female: this.female, pitch: this.pitch, who: 'fare', at: vp, name: 'Fare', secs: 2.5 });
                 J.levelDone(c, fare + tip, `Fare $${Math.round(fare)}${tip ? ` and a tip of $${tip}` : ', no tip'}`);
                 this.next();
             }
@@ -1167,6 +1186,7 @@ class BusRun extends Run {
             const off = Math.min(this.aboard, this.idx === this.stops.length - 1 ? 3 : Math.floor(J.rng.next() * 3));
             for (let k = 0; k < off; k++) { const p = peds.free.length ? peds.spawnAt(s.edge, 1, s.t * s.edge.len + (k - 1) * 1.5, k % 2 ? 1 : -1) : null; if (p) this.aboard--; }
             g.ui.message(c.time <= s.due ? 'On time. Doors open.' : 'Late. Doors open.', 2);
+            if (this.boarding.length) J.sayDeck(c.time <= s.due ? 'job.busBoard' : 'job.busLate', { who: 'rider' + this.idx, at: s, name: 'Passenger', female: this.idx % 2 === 0, chat: true });
         }
     }
     hud() {
@@ -1228,7 +1248,7 @@ class PoliceRun extends Run {
         this.dist = pur.dist || 0;
         if (st === 'stopped') {
             const p = pur.bail(false);
-            if (p) J.say('All right, all right! I give up!', { actor: p, at: p, female: p.look && p.look.female, who: 'offender' });
+            if (p) J.sayDeck('job.surrender', { actor: p, at: p, female: p.look && p.look.female, who: 'offender', emo: 'scared' });
             this.patrols.release();
             c.car.siren = false;
             J.levelDone(c, 300 + this.left() * 2, { rammed: 'Rammed off the road', boxed: 'Boxed in', tyres: 'Tyres shot out', wrecked: 'Wrecked' }[pur.how] || 'Stopped');

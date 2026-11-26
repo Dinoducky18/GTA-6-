@@ -25,10 +25,10 @@ export const MISSIONS = [
         blurb: 'Someone who rammed Mara\'s old taxi is back in town, in the same car. Odile wants a word with him, and so does Mara.',
         reward: { money: 1500, rep: 10 },
         steps: [
-            sc([['odile', 'You remember the black coupe that put your cab into the harbour wall?'], [0, 'Every night.'], ['odile', 'It is parked outside a club two streets from here. He owes me as well. Bring him to a stop. Gently, or not.']]),
+            sc([['odile', 'Black coupe. The one that put your cab through the harbour wall.'], [0, 'Every night. Mostly the noise.'], ['odile', 'It is parked outside a club two streets from here. He owes me too. Bring him to a stop. Gently, or not.']]),
             go({ district: 'downtown', zone: 'centre', from: 'start', dist: [250, 450] }, 'Drive to the club', { car: true, r: 18, checkpoint: true }),
             { type: 'chase', at: { same: 'prev' }, car: 'muscle', paint: 0x0d0d10, speed: 21, hp: 0.9, text: 'Stop the black coupe', label: 'Black coupe' },
-            sc([[0, 'That is for the cab.'], ['odile', 'Leave him. The message is delivered.']]),
+            sc([[0, 'That is for the cab. The tip was bad, too.'], ['odile', 'Leave him. He has read the message.']]),
             { type: 'escape', dist: 220, text: 'Get clear before anyone looks too closely' },
         ],
     },
@@ -38,7 +38,7 @@ export const MISSIONS = [
         blurb: 'A tractor unit that is not on the manifest is parked at the quay. Ines wants it driven out before the morning count.',
         reward: { money: 2200, rep: 10 },
         steps: [
-            sc([['ines', 'Same quay, same night shift, Dez. You know the gates.'], [1, 'Last time I knew the gates I lost my job.'], ['ines', 'This time you get paid. The truck by the stacks. Out to the yard in the Rustbelt.']]),
+            sc([['ines', 'Same quay, same night shift, Dez. You still know which gate sticks.'], [1, 'Last time I knew the gates, I lost the job.'], ['ines', 'This time you get paid. The truck by the stacks, out to the yard in the Rustbelt. Nobody counts it until morning.']]),
             { type: 'steal', at: { district: 'docks', zone: 'industrial', from: 'start', dist: [120, 300] }, car: 'cascadia', paint: 0x8a1c1c, text: 'Take the truck by the container stacks', checkpoint: true },
             { type: 'deliver', at: { district: 'industry', zone: 'industrial' }, what: 'car', leave: true, maxDamage: 1.6, text: 'Drive it to the yard in the Rustbelt', label: 'The yard' },
         ],
@@ -49,11 +49,11 @@ export const MISSIONS = [
         blurb: 'A stakeout in the Old Quarter: Hester needs a clear picture of who meets Councillor Marsh, and where they go afterwards.',
         reward: { money: 1800, rep: 12 },
         steps: [
-            sc([['hester', 'Marsh meets someone at the square every Thursday. I need a face.'], [2, 'From how far?'], ['hester', 'Far enough that he never knows.']]),
+            sc([['hester', 'Marsh meets someone in the square every Thursday. I have the time and the place. I need the face.'], [2, 'How far?'], ['hester', 'Far enough that he never knows you were there.'], [2, 'That is my favourite distance.']]),
             { type: 'photo', at: { district: 'old', zone: 'old town', from: 'start', dist: [150, 300] }, person: 'gideon', person2: 'abel', range: 70, near: 12, text: 'Photograph the councillor and his visitor (do not get close)', label: 'The meeting', checkpoint: true, keepPeople: false },
             { type: 'follow', at: { same: 'prev' }, to: { district: 'industry', zone: 'industrial' }, car: 'saloon', paint: 0x3a3f46, speed: 12, near: 14, lose: 150, text: 'Follow the visitor\'s car without being seen', label: 'Grey saloon' },
             { type: 'photo', at: { same: 'prev' }, range: 60, near: 8, text: 'Photograph the warehouse he goes into', label: 'The warehouse' },
-            sc([['hester', 'That is a shell company\'s address. Lovely work.']]),
+            sc([['hester', 'A shell company with a nice postbox. Lovely work. Now I only need one more thing.']]),
         ],
     },
     {
@@ -62,7 +62,7 @@ export const MISSIONS = [
         blurb: 'An accountant in Midtown keeps two sets of books. Odile wants the second one out of his office safe, and nobody the wiser.',
         reward: { money: 2600, rep: 12 },
         steps: [
-            sc([['odile', 'Third floor, the corner office. The safe is old, which is your favourite kind.'], [3, 'Old safes and new alarms. Nobody spends on both.']]),
+            sc([['odile', 'Third floor, the corner office. The safe is old, Tomas, which I understand is your favourite kind.'], [3, 'Old safes and new alarms. Nobody ever pays for both. Somebody is going to be disappointed.']]),
             { type: 'enter', at: { district: 'midtown', zone: 'centre', from: 'start', dist: [120, 260] }, text: 'Get into the office building', label: 'The office', checkpoint: true },
             { type: 'crack', at: { same: 'prev' }, secs: 9, text: 'Find the safe and crack it', verb: 'crack the safe' },
             { type: 'escape', dist: 160, text: 'Walk away calmly' },
@@ -76,7 +76,7 @@ export const MISSIONS = [
         blurb: 'Bram has a buyer for an old car, the older the better. No immobiliser, no tracker, no fuss.',
         reward: { money: 1600, rep: 6 },
         steps: [
-            sc([['bram', 'Something from before the nineties. The ones you open with a strip of metal and a bit of patience.'], ['me', 'And if it has an alarm?'], ['bram', 'Then you are holding it wrong.']]),
+            sc([['bram', 'Something from before the nineties. The kind you open with a strip of metal and a little patience.'], ['me', 'And if it has an alarm?'], ['bram', 'Then you are holding it wrong. And do not scratch the paint. Collectors notice.']]),
             { type: 'steal', tier: 'Classic', at: { district: ['old', 'villas'], zone: 'old town' }, text: 'Steal a classic car (a parked one: shim the door, cross the wires)', label: 'Where the old cars park', checkpoint: true },
             { type: 'deliver', at: { crime: 'chop', or: { same: 'start' } }, what: 'car', clean: true, leave: true, maxDamage: 1.2, text: 'Bring it to Bram\'s chop shop, without the police behind you', label: 'Chop shop' },
         ],
@@ -87,7 +87,7 @@ export const MISSIONS = [
         blurb: 'Now Bram wants a modern car with keyless start: copy the owner\'s key or programme one under the wheel.',
         reward: { money: 3200, rep: 8, tool: 'cloner' },
         steps: [
-            sc([['bram', 'This one wants a car with a start button. Luxury, sports, something with a badge.'], ['bram', 'Have a signal cloner on me. Stand by the owner, hold steady, and it opens like a fridge.']]),
+            sc([['bram', 'The buyer wants a car with a start button. Luxury, sports, something with a badge on the nose.'], ['bram', 'Take this signal cloner. Stand near the owner, hold steady, and it opens like a fridge. Do not hum.']]),
             { type: 'steal', tier: ['Luxury', 'Supercar'], minSec: 3, at: { district: ['downtown', 'midtown', 'villas'], zone: 'centre' }, text: 'Steal a keyless luxury or sports car', label: 'Where the money parks', checkpoint: true },
             { type: 'deliver', at: { crime: 'chop', or: { same: 'start' } }, what: 'car', clean: true, leave: true, maxDamage: 1.0, text: 'Bring it to Bram, clean and unscratched', label: 'Chop shop' },
         ],
@@ -98,7 +98,7 @@ export const MISSIONS = [
         blurb: 'A package goes over the side of a freighter off the beach. Mara takes a boat out from the pier and brings it to the quay.',
         reward: { money: 2000, rep: 8 },
         steps: [
-            sc([['ro', 'They drop it at eleven. Orange float, you cannot miss it.'], [0, 'I drive cars, Ro.'], ['ro', 'A boat is a car that forgives you less. Take one from the pier.']]),
+            sc([['ro', 'They drop it over the side at eleven. Orange float. You cannot miss it, and neither can the gulls.'], [0, 'I drive cars, Ro. They stay on the road.'], ['ro', 'A boat is a car that forgives you less. Take one from the pier.']]),
             go({ spot: 'boats', from: 'start', dist: [0, 50] }, 'Take a boat from the pier', { boat: true, r: 60, checkpoint: true, label: 'Boats' }),
             { type: 'pickup', at: { water: true, landmark: 'pier' }, item: 'parcel', text: 'Pick up the floating package', label: 'Orange float' },
             { type: 'deliver', at: { district: 'docks', water: true }, what: 'boat', r: 30, text: 'Bring it round to the Harborside quay', label: 'Quay' },
@@ -110,7 +110,7 @@ export const MISSIONS = [
         blurb: 'Tomas has to get a drive out of an office that is being watched from the street. The way out is up. Lena covers the roofs.',
         reward: { money: 3000, rep: 14 },
         steps: [
-            sc([['hester', 'They are watching the doors. Not the roof.'], [3, 'I will need someone on the roof across the street.'], ['hester', 'Lena is already there.']]),
+            sc([['hester', 'They are watching the doors. Nobody is watching the roof.'], [3, 'Then I will need somebody on the roof across the street. Somebody who does not miss.'], ['hester', 'Lena is already there. She says it is a good view.']]),
             { type: 'enter', at: { district: 'downtown', zone: 'centre', from: 'start', dist: [80, 200] }, text: 'Get into the building', label: 'The office', checkpoint: true },
             { type: 'pickup', at: { same: 'prev' }, item: 'case', text: 'Take the drive from the desk' },
             { type: 'enter', at: { same: 'prev' }, roof: true, text: 'Get up to the roof (the stairs go all the way)', onStart: [['wanted', 2, 'Security saw the drive go']] },
@@ -126,7 +126,7 @@ export const MISSIONS = [
         blurb: 'An armoured car with an escort carries Pell\'s seized guns to the evidence store. Dez stops it on the highway; Lena keeps the escort off him.',
         reward: { money: 5200, rep: 18 },
         steps: [
-            sc([['pell', 'Armoured truck, one escort. They take Route 9 at the top of the hour.'], [1, 'And they shoot back.'], ['pell', 'That is why Lena is coming.']]),
+            sc([['pell', 'Armoured truck, one escort. They take Route 9 at the top of the hour. Never late. Never early.'], [1, 'And they shoot back.'], ['pell', 'That is why Lena is coming. You stand next to her and look heavy.']]),
             go({ district: ['blocks', 'midtown'], zone: 'old town', from: 'start', dist: [500, 900] }, 'Get to the highway', { car: true, r: 25, checkpoint: true, label: 'Route 9' }),
             { type: 'chase', at: { same: 'prev' }, car: 'swat', paint: 0x1d2024, speed: 17, hp: 0.7, armoured: true, shooters: true, text: 'Ram the armoured car until it stops', label: 'Armoured car' },
             { type: 'switch', to: 2, at: { from: 'prev', dist: [40, 70] }, text: 'Switch to Lena (hold Z): the guards are getting out' },
@@ -142,7 +142,7 @@ export const MISSIONS = [
         blurb: 'The Tidewater crew shot up the union office. Dez drives past their corner in Northgate and answers.',
         reward: { money: 2400, rep: 10 },
         steps: [
-            sc([['ines', 'They put six rounds through our window with people inside.'], [1, 'Where do they stand?'], ['ines', 'The corner by the water tower. Every night.']]),
+            sc([['ines', 'Six rounds through the union office window. People were inside. Nobody was hurt, which is luck, not manners.'], [1, 'Where do they stand?'], ['ines', 'The corner by the water tower. Every night, like a shift.']]),
             go({ district: 'blocks', zone: 'old town' }, 'Drive to Northgate', { car: true, r: 40, checkpoint: true, label: 'Northgate' }),
             { type: 'kill', at: { same: 'prev' }, n: 4, accuracy: 0.18, spread: 5, fromCar: true, text: 'Drive past and take out the crew on the corner', label: 'Tidewater corner' },
             { type: 'lose', stars: 2, why: 'Shots fired from a car', gun: true, text: 'Lose the police' },
@@ -154,9 +154,9 @@ export const MISSIONS = [
         blurb: 'A student who saw too much is hiding in College Park. Lena holds the street until the car comes for him.',
         reward: { money: 2100, rep: 10 },
         steps: [
-            sc([['noor', 'He is in the flat above the launderette. They know where he is.'], [2, 'How long?'], ['noor', 'A minute. Maybe a bit more.']]),
+            sc([['noor', 'He is in the flat above the launderette. They know where he is, and they are not delivering flowers.'], [2, 'How long do I have?'], ['noor', 'A minute. Maybe two, if the stairs are slow.']]),
             { type: 'defend', at: { district: 'blocks', zone: 'old town', from: 'start', dist: [150, 350] }, secs: 70, waves: 3, per: 3, text: 'Hold the street until the car comes', label: 'The flat', checkpoint: true },
-            sc([['noor', 'He is out. Thank you, Lena.']]),
+            sc([['noor', 'He is out. Thank you, Lena. I will say you were a nurse.'], [2, 'Please do not.']]),
         ],
     },
     {
@@ -165,7 +165,7 @@ export const MISSIONS = [
         blurb: 'A car with something in the boot has to be across Foundry Row and into Ironworks in a hurry, and in one piece.',
         reward: { money: 1900, rep: 6 },
         steps: [
-            sc([['bram', 'Do not open the boot. Do not dent the car. Do not be late.'], [0, 'Anything else?'], ['bram', 'Do not ask.']]),
+            sc([['bram', 'Do not open the boot. Do not dent the car. Do not be late.'], [0, 'Anything else?'], ['bram', 'Do not ask. That is the whole list.']]),
             { type: 'steal', at: { district: 'foundry', zone: 'industrial', from: 'start', dist: [40, 120] }, car: 'saloon', paint: 0x223a5e, text: 'Get into the blue saloon', checkpoint: true },
             { type: 'deliver', at: { district: 'foundry', zone: 'industrial', from: 'start', dist: [900, 1400] }, what: 'car', secs: 150, maxDamage: 0.9, leave: true, text: 'Deliver it before the time runs out, without damage', label: 'Drop-off' },
         ],
@@ -179,9 +179,9 @@ export const MISSIONS = [
         reward: { money: 1800, rep: 10, unlock: 'driver' },
         hours: [19, 5],
         steps: [
-            sc([['sunny', 'You are the taxi driver? Taxis are slow.'], [0, 'Taxis are on time.'], ['sunny', 'Then be on time through every gate.']]),
+            sc([['sunny', 'You are the taxi driver? Taxis are slow. And yellow. And slow.'], [0, 'Taxis are on time. That is the point of a taxi.'], ['sunny', 'Then be on time through every gate. I will be watching your mirrors.']]),
             { type: 'race', at: { same: 'start' }, legs: 3, pace: 17, rivals: 2, text: 'Go through every gate before the time runs out', checkpoint: true },
-            sc([['sunny', 'Fine. The Gulls will drive for you when you need it.']]),
+            sc([['sunny', 'Fine. Fine! The Gulls will drive for you when you need it. Do not tell anyone I said that.']]),
         ],
     },
     {
@@ -190,7 +190,7 @@ export const MISSIONS = [
         blurb: 'A jewellery box in a house in Oakmont, while the owners are at their own party out the back.',
         reward: { money: 2400, rep: 8 },
         steps: [
-            sc([['odile', 'They will be in the garden with a band and forty guests.'], [3, 'So nobody is listening for a door.']]),
+            sc([['odile', 'They will be in the garden, with a band and forty guests. Everyone will be looking at the cake.'], [3, 'So nobody is listening for a door. How considerate of them.']]),
             { type: 'enter', at: { district: 'suburb', county: 1, zone: 'suburb', from: 'start', dist: [150, 350] }, text: 'Get into the house', label: 'The house', checkpoint: true },
             { type: 'pickup', at: { same: 'prev' }, item: 'case', text: 'Find the jewellery box' },
             { type: 'escape', dist: 120, text: 'Leave without being seen' },
@@ -203,7 +203,7 @@ export const MISSIONS = [
         blurb: 'Councillor Marsh takes his envelopes on the golf course. Hester wants the picture; the club\'s security will want the camera.',
         reward: { money: 2600, rep: 12 },
         steps: [
-            sc([['hester', 'The fourteenth hole. He always loses a ball there, and finds an envelope.'], [2, 'And the security?'], ['hester', 'Golf carts. You will outrun them.']]),
+            sc([['hester', 'The fourteenth hole. He always loses a ball there, and finds an envelope.'], [2, 'And security?'], ['hester', 'Golf carts. Even you will outrun them.']]),
             { type: 'photo', at: { district: 'golf', county: 1, from: 'start', dist: [100, 260] }, person: 'gideon', person2: 'abel', range: 80, near: 10, text: 'Photograph the councillor taking the envelope', label: 'Fourteenth hole', checkpoint: true },
             { type: 'escape', dist: 350, chasers: 2, car: 'suv', text: 'Get away from the club\'s security', onStart: [['wanted', 1, 'Trespassing on the course']] },
         ],
@@ -214,7 +214,7 @@ export const MISSIONS = [
         blurb: 'A parcel waits at the Northshore lighthouse; a courier got there first and ran. Catch him, take it back, deliver it.',
         reward: { money: 2200, rep: 8 },
         steps: [
-            sc([['ro', 'Abel was meant to wait for you. He has decided to sell it himself.'], [0, 'Where is he?'], ['ro', 'Northshore. He drives like he is guilty.']]),
+            sc([['ro', 'Abel was meant to wait for you. He has decided to sell it himself, which is a very Abel thing to do.'], [0, 'Where is he?'], ['ro', 'Northshore. He drives like a man who is guilty, which helps.']]),
             go({ district: 'suburb', county: 1, from: 'start', dist: [700, 1300] }, 'Drive towards Northshore', { car: true, r: 30, checkpoint: true, label: 'Northshore' }),
             { type: 'chase', at: { same: 'prev' }, car: 'hatch', paint: 0xd0d0d0, speed: 18, hp: 0.8, text: 'Stop the courier\'s hatchback', label: 'Courier' },
             { type: 'pickup', at: { from: 'player', dist: [3, 6] }, item: 'parcel', text: 'Take the parcel from his car' },
@@ -227,7 +227,7 @@ export const MISSIONS = [
         blurb: 'The creek is over its banks in Willow Creek and the roads are closing. A neighbour who will not leave needs fetching to the medical center.',
         reward: { money: 1500, rep: 15 },
         steps: [
-            sc([['noor', 'The creek is coming up fast. Mrs. Abernathy will not leave her cat.'], ['me', 'I will bring them both.'], ['noor', 'Brightwater Medical. Hurry.']]),
+            sc([['noor', 'The creek is coming up fast. Mrs. Abernathy will not leave without her cat.'], ['me', 'Then I will bring them both.'], ['noor', 'Brightwater Medical. And hurry. The cat is a Persian and it knows.']]),
             { type: 'pickup', at: { district: 'suburb', county: 1, from: 'start', dist: [250, 500] }, person: 'noor', text: 'Get to the neighbour before the water does', label: 'Neighbour', checkpoint: true, onStart: [['disaster', 'flood']] },
             { type: 'deliver', at: { spot: 'hospitals', from: 'prev' }, what: 'car', secs: 240, text: 'Get her to the medical center', label: 'Medical center' },
         ],
@@ -238,7 +238,7 @@ export const MISSIONS = [
         blurb: 'Someone at the Fairview strip mall is selling Pell\'s stock. Put a tracker on his van and see where it goes.',
         reward: { money: 2000, rep: 8 },
         steps: [
-            sc([['pell', 'White van, behind the mall. Tracker under the back bumper.'], [1, 'And then?'], ['pell', 'Then you follow it, and you do not get seen.']]),
+            sc([['pell', 'White van behind the mall. The tracker goes under the back bumper. Do not let him see your face.'], [1, 'And then?'], ['pell', 'Then you follow it, and you do not get seen. Which, Dez, is going to be the hard part.']]),
             { type: 'plant', at: { district: 'suburb', county: 1, from: 'start', dist: [150, 300] }, secs: 4, verb: 'fit the tracker', bar: 'Fitting the tracker', text: 'Fit the tracker to the van behind the mall', label: 'White van', checkpoint: true },
             { type: 'follow', at: { same: 'prev' }, to: { district: 'suburb', county: 1, from: 'prev', dist: [700, 1200] }, car: 'van', paint: 0xf2f2f0, speed: 12, text: 'Follow the van', label: 'White van' },
             { type: 'kill', at: { same: 'prev' }, n: 2, accuracy: 0.2, text: 'Deal with the sellers', label: 'Sellers' },
@@ -252,7 +252,7 @@ export const MISSIONS = [
         blurb: 'A new tractor stands in a shed at Amber Fields. A buyer two farms over will pay well and not ask whose it was.',
         reward: { money: 2600, rep: 8 },
         steps: [
-            sc([['cass', 'Green one, big wheels, still has the plastic on the seat.'], [1, 'How fast does it go?'], ['cass', 'Fast enough if nobody chases it.']]),
+            sc([['cass', 'The green one. Big wheels, still has the plastic on the seat. Somebody loves it.'], [1, 'How fast does it go?'], ['cass', 'Fast enough, if nobody chases it. Nobody chases a tractor. That is its charm.']]),
             { type: 'steal', at: { district: 'farm', county: 2, from: 'start', dist: [200, 500] }, car: 'tractor', text: 'Take the tractor from the farm', label: 'The tractor', checkpoint: true },
             { type: 'deliver', at: { district: 'farm', county: 2, from: 'prev', dist: [900, 1500] }, what: 'car', leave: true, text: 'Drive it to the buyer\'s barn', label: 'Buyer\'s barn' },
         ],
@@ -263,7 +263,7 @@ export const MISSIONS = [
         blurb: 'The grain elevator\'s office keeps the books that tie Marsh to a land deal. Tomas copies them; somebody else wants them gone.',
         reward: { money: 3000, rep: 14 },
         steps: [
-            sc([['hester', 'The office at the elevator. Copy the files and get out.'], [3, 'Computers. I miss locks.']]),
+            sc([['hester', 'The office at the elevator. Copy the files and get out. Do not read them there.'], [3, 'Computers. I miss locks. Locks never needed updating.']]),
             { type: 'hack', at: { district: 'town', county: 2, from: 'start', dist: [60, 220] }, len: 6, secs: 15, text: 'Get into the office computer', label: 'Elevator office', checkpoint: true },
             { type: 'defend', at: { same: 'prev' }, secs: 50, waves: 2, per: 3, text: 'They have come to burn the office: survive', label: 'Elevator office' },
             { type: 'deliver', at: { district: 'town', county: 2, from: 'prev', dist: [500, 900] }, what: 'foot', text: 'Get the copies to Hester\'s contact', label: 'Contact' },
@@ -275,7 +275,7 @@ export const MISSIONS = [
         blurb: 'The Tidewater crew have moved into Pell\'s store at the Stonecut quarry. Lena clears them out and brings back the charges.',
         reward: { money: 2800, rep: 10 },
         steps: [
-            sc([['pell', 'They are in the pit with my charges. Five of them, maybe six.'], [2, 'Five.']]),
+            sc([['pell', 'They are in the pit with my charges. Five of them. Six, if one is hiding.'], [2, 'Five. I will count the sixth.']]),
             { type: 'kill', at: { district: 'quarry', county: 2, from: 'start', dist: [80, 220] }, n: 5, accuracy: 0.2, spread: 9, text: 'Clear the quarry', label: 'The pit', checkpoint: true },
             { type: 'pickup', at: { same: 'prev' }, item: 'gear', text: 'Take the box of charges' },
             { type: 'escape', dist: 400, chasers: 1, car: 'pickup', text: 'Get away from the quarry', onStart: [['wanted', 2, 'Gunfire at the quarry']] },
@@ -287,7 +287,7 @@ export const MISSIONS = [
         blurb: 'Mara collects an envelope at the Millbrook sawmill, and two cars collect her on the way out.',
         reward: { money: 2100, rep: 8 },
         steps: [
-            sc([['cass', 'Pick up the money at the mill. Do not stop for anybody.'], [0, 'Who would stop me?'], ['cass', 'People who know it is money.']]),
+            sc([['cass', 'Pick up the money at the mill. Do not stop for anybody. Not even for pie.'], [0, 'Who would stop me?'], ['cass', 'People who know it is money. They will be very polite about it.']]),
             { type: 'pickup', at: { district: 'woods', county: 2, from: 'start', dist: [150, 350] }, item: 'bag', text: 'Collect the envelope at the sawmill', label: 'Sawmill', checkpoint: true },
             { type: 'escape', dist: 500, chasers: 2, car: 'pickup', text: 'Lose the cars that followed you out' },
             { type: 'deliver', at: { same: 'start' }, what: 'foot', text: 'Bring the money to Cass', label: 'Cass' },
@@ -299,7 +299,7 @@ export const MISSIONS = [
         blurb: 'A stakeout at the North Hollow bridge: Lena watches for the car that pays Marsh, then Tomas puts a tracker on it.',
         reward: { money: 3400, rep: 14 },
         steps: [
-            sc([['odile', 'The bridge, after dark. A car stops, someone takes a bag. Picture first.'], [2, 'And then Tomas.'], ['odile', 'And then Tomas.']]),
+            sc([['odile', 'The bridge, after dark. A car stops and someone takes a bag. Picture first, questions after.'], [2, 'And then Tomas.'], [2, 'And then Tomas.']]),
             { type: 'wait', secs: 8, show: true, text: 'Wait for the car to come', checkpoint: true },
             { type: 'photo', at: { district: 'woods', county: 2, from: 'start', dist: [80, 180] }, person: 'abel', range: 90, near: 12, text: 'Photograph the man at the car', label: 'The bridge', keepPeople: true },
             { type: 'switch', to: 3, at: { from: 'prev', dist: [25, 40] }, text: 'Switch to Tomas (hold Z)' },
@@ -313,7 +313,7 @@ export const MISSIONS = [
         blurb: 'A poacher shot one of Cass\'s dogs and is running for the county line in his pickup through the forest.',
         reward: { money: 1700, rep: 8 },
         steps: [
-            sc([['cass', 'Red pickup, heading north through Blackpine.'], [1, 'I will bring it back. Him too, if he behaves.']]),
+            sc([['cass', 'Red pickup, heading north through Blackpine. He thinks he is being clever.'], [1, 'I will bring it back. Him too, if he behaves.']]),
             { type: 'chase', at: { district: 'forest', county: 2, from: 'start', dist: [150, 300] }, car: 'pickup', paint: 0xa01818, speed: 18, hp: 0.9, text: 'Catch the poacher\'s red pickup', label: 'Red pickup', checkpoint: true },
             { type: 'escape', dist: 150, text: 'Leave him for the sheriff' },
         ],
@@ -324,7 +324,7 @@ export const MISSIONS = [
         blurb: 'A crate of very old whisky from a Cedar Fork cellar to a restaurant in Ironworks: fast, and without breaking a bottle.',
         reward: { money: 2300, rep: 8 },
         steps: [
-            sc([['cass', 'Forty bottles. Every one worth more than your car.'], ['me', 'Then why are you giving it to me?'], ['cass', 'Because you will be careful.']]),
+            sc([['cass', 'Forty bottles. Every one worth more than your car.'], ['me', 'Then why are you giving it to me?'], ['cass', 'Because you will be careful. People who are not careful have already been, and gone.']]),
             { type: 'steal', at: { district: 'town', county: 2, from: 'start', dist: [30, 100] }, car: 'van', paint: 0x6b3a2a, text: 'Get into the delivery van', checkpoint: true },
             { type: 'deliver', at: { district: 'foundry', zone: 'industrial', county: 0 }, what: 'car', secs: 420, maxDamage: 1.0, leave: true, text: 'Deliver the crate to Ironworks in time, gently', label: 'Restaurant' },
         ],

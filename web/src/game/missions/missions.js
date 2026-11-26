@@ -282,7 +282,9 @@ export class Missions {
         if (who === 'me') name = PLAYERS[g.who] ? (g.roster ? g.roster.chars[g.who].name : PLAYERS[g.who]) : '';
         else if (typeof who === 'number') name = g.roster && g.roster.chars[who] ? g.roster.chars[who].name : PLAYERS[who];
         else name = CAST[who] ? CAST[who].name : String(who);
-        g.ui.subtitle(text, secs, name);
+        // (the subtitle is shown by the speech when there is one: it appears with the voice and goes with it; else here)
+        const sp0 = g.audio && g.audio.ok ? g.audio.speech : null;
+        if (!sp0) g.ui.subtitle(text, secs, name);
         // the one speaking talks with their hands and face; the player's figure too
         const m = this.current, ge = m && m.giverExtra;
         if (ge) ge.talking = who === m.def.giver ? secs : 0;
@@ -297,7 +299,8 @@ export class Missions {
             const pi = who === 'me' ? g.who : typeof who === 'number' ? who : -1;
             if (pi >= 0) { key = PLAYERS[pi] || key; const c = g.roster && g.roster.chars[pi]; female = c && c.def && c.def.look ? !!c.def.look.female : undefined; }
             else if (CAST[who]) { const look = rosterLook(CAST[who].roster); female = look.female; pitch = look.voice; }
-            this.line = sp.say(text, { kind: 'story', who: key, female, pitch, name });
+            this.line = sp.say(text, { kind: 'story', who: key, female, pitch, name, sub: true });
+            if (!this.line) g.ui.subtitle(text, secs, name);
         }
         // the camera frames whoever speaks (cinemaCam), the other one in the near shoulder
         if (this.cine) this.cine.speaker = mine ? 'player' : ge && who === m.def.giver && !ge.gone ? ge : null;
