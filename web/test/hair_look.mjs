@@ -246,7 +246,7 @@ function pageLib(BAR) {
                 const r = res[i]; r.slot++;
                 const tt = k * dt, edge = [0, sc.stop || 0, ...(sc.edges || [])].some((e) => tt >= e - 0.02 && tt < e + 0.3);      // (the first 0.3 s after a pose is changed in one frame, or the car stops dead: counted in the worst frame, not in the bars)
                 if (!edge) { r.penS = Math.max(r.penS || 0, s.pen); r.lenS = Math.max(r.lenS || 0, s.len); }
-                if (s.pen > r.pen) { r.pen = s.pen; const ss = hair0.inspect(p.fig).st; r.where = `${s.where} at ${(k * dt).toFixed(2)} s (steps ${ss.steps}, jumped ${ss.jumped}, head speed ${ss.hv.length().toFixed(1)} m/s)`; }
+                if (s.pen > r.pen) { r.pen = s.pen; const ss = hair0.inspect(p.fig).st; r.where = `${s.where} at ${(k * dt).toFixed(2)} s (steps ${ss.steps}, jumped ${ss.jumped}, head speed ${ss.hv ? ss.hv.length().toFixed(1) : '-'} m/s)`; }
                 if (s.len > r.len) { r.len = s.len; r.segWhere = `${s.segWhere} at ${(k * dt).toFixed(2)} s`; }
                 r.bad += s.bad;
                 if (s.psnap && !r.psnap) { r.psnap = s.psnap; r.psnap.t = +(k * dt).toFixed(2); }
