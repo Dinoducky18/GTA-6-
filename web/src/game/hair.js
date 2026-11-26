@@ -220,7 +220,8 @@ export function bodyShapes(F, out) {
     const fx = 2 * (cq.x * cq.z + cq.w * cq.y), fy = 2 * (cq.y * cq.z - cq.w * cq.x), fz = 1 - 2 * (cq.x * cq.x + cq.y * cq.y);      // and forward
     const sw = Math.hypot(L.x - R.x, L.y - R.y, L.z - R.z), sc = Math.min(1.3, Math.max(0.85, sw / 0.334));
     const put = (k, ax, ay, az, bx, by, bz, r) => { const o = k * 7; out[o] = ax; out[o + 1] = ay; out[o + 2] = az; out[o + 3] = bx; out[o + 4] = by; out[o + 5] = bz; out[o + 6] = r; };
-    put(0, F.neck.p.x, F.neck.p.y, F.neck.p.z, F.head.p.x, F.head.p.y, F.head.p.z, 0.052 * sc);
+    // (the neck stops short of the head joint: with the head bent right forward the back of the skull would be inside it)
+    put(0, F.neck.p.x, F.neck.p.y, F.neck.p.z, F.neck.p.x + (F.head.p.x - F.neck.p.x) * 0.55, F.neck.p.y + (F.head.p.y - F.neck.p.y) * 0.55, F.neck.p.z + (F.head.p.z - F.neck.p.z) * 0.55, 0.052 * sc);
     put(1, L.x, L.y, L.z, R.x, R.y, R.z, 0.082 * sc);
     put(2, cp.x + ux * 0.11 + fx * 0.03, cp.y + uy * 0.11 + fy * 0.03, cp.z + uz * 0.11 + fz * 0.03, cp.x + ux * 0.27 + fx * 0.03, cp.y + uy * 0.27 + fy * 0.03, cp.z + uz * 0.27 + fz * 0.03, 0.088 * sc);
     put(3, cp.x - ux * 0.1 + fx * 0.04, cp.y - uy * 0.1 + fy * 0.04, cp.z - uz * 0.1 + fz * 0.04, cp.x + ux * 0.1 + fx * 0.04, cp.y + uy * 0.1 + fy * 0.04, cp.z + uz * 0.1 + fz * 0.04, 0.086 * sc);
@@ -699,7 +700,7 @@ export class Hair {
                     for (let i = 0; i < NP; i++) { pos[o + i * 3] += ddx; pos[o + i * 3 + 1] += ddy; pos[o + i * 3 + 2] += ddz; }
                 }
             } else {
-                const h = HSTEP, wet = f.hairWet || 0, kw = 1 - 0.4 * wet, grav = GRAV * this.gravK * (1 + 0.35 * wet), dragK = 1 - 0.35 * wet, shelter = f.parent ? f.hairShelter || 0 : 0;
+                const h = HSTEP, total = n, wet = f.hairWet || 0, kw = 1 - 0.4 * wet, grav = GRAV * this.gravK * (1 + 0.35 * wet), dragK = 1 - 0.35 * wet, shelter = f.parent ? f.hairShelter || 0 : 0;
                 // the air: the wind (steady, with gusts) outdoors, the vehicle's own air in a closed car
                 const t = this.last, seed = f.h.seed * 9;
                 const gust = 1 + 0.35 * Math.sin(t * 1.7 + seed) * Math.sin(t * 0.53) + 0.2 * Math.sin(t * 5.1 + seed * 2);
@@ -708,16 +709,16 @@ export class Hair {
                 const shp = st.shp, cap = this.cap || (this.cap = new Float32Array(NSHAPE * 12));
                 bodyShapes(f.f, shp);
                 for (let k = 0; k < NSHAPE; k++) {
-                    const o = k * 7, c = k * 12, bx = shp[o + 3] - shp[o], by = shp[o + 4] - shp[o + 1], bz = shp[o + 5] - shp[o + 2], l2 = bx * bx + by * by + bz * bz, rr = Math.sqrt(l2) / 2 + shp[o + 6];
-                    cap[c] = shp[o]; cap[c + 1] = shp[o + 1]; cap[c + 2] = shp[o + 2]; cap[c + 3] = bx; cap[c + 4] = by; cap[c + 5] = bz; cap[c + 6] = 1 / (l2 || 1); cap[c + 7] = shp[o + 6];
+                    const o = k * 7, c = k * 12, bx = shp[o + 3] - shp[o], by = shp[o + 4] - shp[o + 1], bz = shp[o + 5] - shp[o + 2], l2 = bx * bx + by * by + bz * bz, rr = Math.sqrt(l2) / 2 + shp[o + 6] + 0.004;
+                    cap[c] = shp[o]; cap[c + 1] = shp[o + 1]; cap[c + 2] = shp[o + 2]; cap[c + 3] = bx; cap[c + 4] = by; cap[c + 5] = bz; cap[c + 6] = 1 / (l2 || 1); cap[c + 7] = shp[o + 6] + 0.004;      // (4 mm of skin: what is left unsolved in a corner is inside it)
                     cap[c + 8] = shp[o] + bx / 2; cap[c + 9] = shp[o + 1] + by / 2; cap[c + 10] = shp[o + 2] + bz / 2; cap[c + 11] = rr * rr;
                 }
                 const seat = f.parent && f.hairSeat ? seatPlane(f.f, shp, st.pl) : null, spx = seat ? seat[0] : 0, spy = seat ? seat[1] : 0, spz = seat ? seat[2] : 0, snx = seat ? seat[3] : 0, sny = seat ? seat[4] : 0, snz = seat ? seat[5] : 0, sLow = f.f.chest.p.y - 0.15, sw0 = f.f.neck.p.y - 0.12;      // (the seat's back holds the hair from the shoulders down: higher up it leaves room for the head rest behind the head, 14 cm of it by the neck's height)
-                const C = inf.C, Rr = inf.R, RM = (Rr.x + Rr.y + Rr.z) / 3, iRx = 1 / Rr.x, iRy = 1 / Rr.y, iRz = 1 / Rr.z, ox = rx - C.x, oy = ry - C.y, oz = rz - C.z, hatK = inf.hatK;
+                const C = inf.C, Rr = inf.R, RM = (Rr.x + Rr.y + Rr.z) / 3, skullY = -1.0 * Rr.y, iRx = 1 / Rr.x, iRy = 1 / Rr.y, iRz = 1 / Rr.z, ox = rx - C.x, oy = ry - C.y, oz = rz - C.z, hatK = inf.hatK;
                 // a ball round the head and hair, outside which only the shoulders and back are asked
                 const er = inf.er;
-                for (let s = 0; s < n; s++) {
-                    const fa = (s + 1) / n, fb = 1 - fa;
+                for (let s = 0; s < total; s++) {
+                    const fa = (s + 1) / total, fb = 1 - fa;
                     for (let gi = 0; gi < na; gi++) {
                         const g = gi < inf.nG ? gi : NGH + (gi - inf.nG), go = g * NP * 3, pinned = pin[g] === 1;
                         // the root is where the scalp is
@@ -763,7 +764,7 @@ export class Hair {
                             // 4. out of the head, neck, shoulders and back. A point pushed out of a surface slides along it
                             // to the place at its true length from the point before, so a strand lies on the body at its own length
                             let nx = 0, ny = 0, nz = 0;
-                            for (let it = 0; it < 6; it++) {
+                            for (let it = 0; it < 10; it++) {
                                 // the deepest of the shapes the point is in is dealt with first (in a corner between two, going by turns does not end)
                                 let pen = 1e-5, kind = 0, kc = 0, qa = 0, qb = 0, qc = 0, qd = 0, qe = 0;
                                 dx = x - hp.x; dy = y - hp.y; dz = z - hp.z;
@@ -775,7 +776,9 @@ export class Hair {
                                     const pe = (lim - el) * RM;
                                     if (pe > pen) { pen = pe; kind = 1; qa = ex; qb = ey; qc = ez; qd = el; qe = lim; }
                                 }
+                                const lyN = m01 * (x - hp.x) + m11 * (y - hp.y) + m21 * (z - hp.z) + oy;      // (height in the head's frame, from its centre: the neck counts only below the skull)
                                 for (let c = 0; c < NSHAPE; c++) {
+                                    if (c === 0 && lyN > skullY) continue;
                                     const o2 = c * 12, mx = x - cap[o2 + 8], my = y - cap[o2 + 9], mz = z - cap[o2 + 10];
                                     if (mx * mx + my * my + mz * mz > cap[o2 + 11]) continue;
                                     const ax2 = x - cap[o2], ay2 = y - cap[o2 + 1], az2 = z - cap[o2 + 2];
@@ -796,7 +799,7 @@ export class Hair {
                                 } else {
                                     x += snx * pen; y += sny * pen; z += snz * pen; nx = snx; ny = sny; nz = snz;
                                 }
-                                if (it < 5) {
+                                if (it < 9) {
                                     // slide: the plane through the point, facing out; where on it the strand's length from the point before is right
                                     const hh = (px - x) * nx + (py - y) * ny + (pz - z) * nz;
                                     dx = x - px + nx * hh; dy = y - py + ny * hh; dz = z - pz + nz * hh;
