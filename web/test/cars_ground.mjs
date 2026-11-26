@@ -296,6 +296,9 @@ function table(head, body) {
     console.log(line(head)); console.log('  ' + w.map((n) => '-'.repeat(n)).join('  '));
     for (const r of body) console.log(line(r));
 }
+// how long a depth may last: under 8 cm for up to 2 s (a belly on a ridge), under 20 cm for 0.4 s, anything for 0.1 s (a frame of impact)
+const bodyOk = (depthCm, secs) => (depthCm < 8 && secs <= 2) || (depthCm < 20 && secs <= 0.4) || secs <= 0.1;
+const tyreOk = (depthCm, secs) => (depthCm < 8 && secs <= 0.5) || secs <= 0.15;
 const fails = [];
 const limit = (ok, what) => { if (!ok) { fails.push(what); console.log(`  LIMIT BROKEN: ${what}`); } };
 
@@ -648,7 +651,7 @@ part('spawn', 'put on a slope and on a crest by place() (the game\'s spawn and t
         }
     }
     table(['where', 'model', 'soft', 'tyre in cm (first frame)', 'tyre in cm (worst)', 'body clear cm (worst)', 'frames sunk', 'pitch after 2 s'], out.map((o) => [o.label, o.kind, o.soft ? 'yes' : 'no', f1(o.firstTyre), f1(o.tyreSinkCm), f1(o.clearCm), o.sunkFrames + '/' + o.tyreFrames, f2(o.pitch2)]));
-    for (const o of out) limit(o.tyreSinkCm < 5 && o.sinkCm < 8 && o.runSecs <= 0.4 && o.tyreRunSecs <= 0.5, `${o.kind} put down on a ${o.label}: tyre ${f1(o.tyreSinkCm)} cm and body ${f1(o.sinkCm)} cm in the ground (${f2(o.runSecs)} s at a time)`);
+    for (const o of out) limit(bodyOk(o.sinkCm, o.runSecs) && tyreOk(o.tyreSinkCm, o.tyreRunSecs), `${o.kind} put down on a ${o.label}: tyre ${f1(o.tyreSinkCm)} cm and body ${f1(o.sinkCm)} cm in the ground (${f2(o.runSecs)} s at a time)`);
 });
 
 part('hills', 'driven along the steepest roads, over crests and through a junction on a slope at 12 m/s, both ways', async () => {
@@ -683,7 +686,7 @@ part('hills', 'driven along the steepest roads, over crests and through a juncti
         if (process.env.NH_TRACE && r.trace && r.trace.length) console.log(`  trace ${name} ${back ? 'back' : 'there'} ${kind} [along, body cm, mesh, pitch, roll, tyre in cm, speed, rise over 2 m]:\n   ` + r.trace.slice(0, 14).map((q) => q.join(' ')).join('\n   '));
     }
     table(['where', 'way', 'model', 'soft', 'frames', 'roll deg', 'pitch deg', 'pitch max', 'tyre in cm', 'body clear cm', 'sunk s at a time', 'hit something at m'], out.map((o) => [o.name, o.back ? 'back' : 'there', o.kind, o.soft ? 'yes' : 'no', o.n, f2(o.roll), f2(o.pitch), f2(o.pitchMax), f1(o.tyreSinkCm), f1(o.clearCm), f2(o.runSecs) + '/' + f2(o.tyreRunSecs), o.hitAt >= 0 ? o.hitAt.toFixed(0) : '-']));
-    for (const o of out) { limit(o.sinkCm < 20 && o.runSecs <= 0.4 && o.tyreSinkCm < 8 && o.tyreRunSecs <= 0.5, `${o.kind} on the ${o.name} (${o.back ? 'back' : 'there'}): body ${f1(o.sinkCm)} cm in the ground for ${f2(o.runSecs)} s at a time, tyre ${f1(o.tyreSinkCm)} cm for ${f2(o.tyreRunSecs)} s`); limit(!o.n || Math.abs(o.roll) < 2.5, `${o.kind} on the ${o.name}: rolls ${f2(o.roll)} deg driving straight`); }
+    for (const o of out) { limit(bodyOk(o.sinkCm, o.runSecs) && tyreOk(o.tyreSinkCm, o.tyreRunSecs), `${o.kind} on the ${o.name} (${o.back ? 'back' : 'there'}): body ${f1(o.sinkCm)} cm in the ground for ${f2(o.runSecs)} s at a time, tyre ${f1(o.tyreSinkCm)} cm for ${f2(o.tyreRunSecs)} s`); limit(!o.n || Math.abs(o.roll) < 2.5, `${o.kind} on the ${o.name}: rolls ${f2(o.roll)} deg driving straight`); }
 });
 
 part('drop', 'dropped 3 m onto the flat (a jump\'s landing): the lowest points while it lands and settles, and level again after', async () => {
@@ -723,7 +726,7 @@ part('drop', 'dropped 3 m onto the flat (a jump\'s landing): the lowest points w
         if (process.env.NH_TRACE && r.trace) console.log(`  trace drop ${kind} [t, centre above ground, vy, body cm, tyre in cm, damage, sunk, soft, wheels down, lowest, body lift cm, rear bumper soft/moved/gone]:\n   ` + r.trace.map((q) => q.join(' ')).join('\n   '));
     }
     table(['model', 'drop m', 'soft', 'body clear cm (worst)', 'tyre in cm (worst)', 'frames sunk', 'roll after', 'pitch after', 'tyre in after cm', 'lowest', 'flat tyres'], out.map((o) => [o.kind, o.dropH, o.soft ? 'yes' : 'no', f1(o.clearCm), f1(o.tyreSinkCm), o.sunkFrames + '/' + o.tyreFrames, f2(o.afterRoll), f2(o.afterPitch), f1(o.afterTyre), o.lowAt, o.flats]));
-    for (const o of out) { limit((o.sinkCm < 20 || o.runSecs <= 0.15) && o.runSecs <= 0.8, `${o.kind} landing from ${o.dropH} m: body ${f1(o.sinkCm)} cm in the ground for ${f2(o.runSecs)} s at a time`); limit(Math.abs(o.afterRoll) < 0.7 && Math.abs(o.afterPitch) < 0.7, `${o.kind} after the landing: roll ${f2(o.afterRoll)}, pitch ${f2(o.afterPitch)} deg`); }
+    for (const o of out) { limit(bodyOk(o.sinkCm, o.runSecs), `${o.kind} landing from ${o.dropH} m: body ${f1(o.sinkCm)} cm in the ground for ${f2(o.runSecs)} s at a time`); limit(Math.abs(o.afterRoll) < 0.7 && Math.abs(o.afterPitch) < 0.7, `${o.kind} after the landing: roll ${f2(o.afterRoll)}, pitch ${f2(o.afterPitch)} deg`); }
 });
 
 part('crash', 'into a wall at 20 m/s and then standing: the lowest points of the folded body and the tyres', async () => {

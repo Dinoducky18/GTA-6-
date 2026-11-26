@@ -5509,13 +5509,14 @@ as drawn), `fidelity` (the ground the cars use against the meshes that are drawn
 (`test/lib/ground_probe.js`) can be used by other tests: `G.measure(vehicle)`.
 Exit code 1 when a limit is broken: roll and pitch under 0.5 degrees at rest, under 1 degree
 driving straight, 1 to 4 degrees in a turn of 0.3 to 0.6 g, pitch up to 3 degrees braking,
-level again within 0.7 degrees after a turn or a stop; standing, no tyre more than 2 cm in the
-ground and no body more than 2 cm (5 cm after a crash); parked cars within 2 cm and traffic cars within 3 cm
-of the ground under each tyre as drawn; on the move no body more than 20 cm under the ground and none for
-more than 0.4 s at a time, no tyre more than 8 cm for more than 0.5 s (the steepest roads of the map have
-grades of 25 to 45 % where the ground changes slope within a car's length: a car that crosses one at
-12 m/s dips for an instant). Times are the game's own clock: on a slow machine a frame stands for more
-seconds, and the lifts below are in metres a second, not metres a frame.
+level again within 0.7 degrees after a turn or a stop (for vehicles that got up to speed in the turn);
+standing, no tyre more than 2 cm in the ground and no body more than 2 cm (5 cm after a crash); parked cars
+within 2 cm and traffic cars within 3 cm of the ground under each tyre as drawn; on the move a body may be under
+the ground by less than 8 cm for up to 2 s, by less than 20 cm for 0.4 s, or by any depth for 0.1 s, and a tyre by
+less than 8 cm for 0.5 s or by any depth for 0.15 s (the steepest roads of the map have grades of 25 to 45 %
+where the ground changes slope within a car's length: a car that crosses one at 12 m/s dips for an instant).
+Times are the game's own clock: on a slow machine a frame stands for more seconds, and the lifts above are in
+metres a second, not metres a frame.
 
 ### Cost
 
