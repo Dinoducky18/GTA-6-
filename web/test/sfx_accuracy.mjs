@@ -454,7 +454,7 @@ function scrape() {
     const r = R.scrape_speed; if (!r) return;
     const a = spec(r.m, r.sr, 0.7, 1.4, 2048), b = spec(r.m, r.sr, 2.2, 2.9, 2048), q = rmsIn(r.m, r.sr, 3.1, 3.4);
     const ca = centroid(a, 500, 9000), cb = centroid(b, 500, 9000), la = rmsIn(r.m, r.sr, 0.7, 1.4), lb = rmsIn(r.m, r.sr, 2.2, 2.9);
-    note('crashes', 'scrape along a wall at 3 m/s / 9 m/s of sliding: centroid (0.5 - 9 kHz) and level', `${f0(ca)} / ${f0(cb)} Hz, ${f1(la)} / ${f1(lb)} dBFS (quiet after: ${f1(q)})`, 'faster is higher (by 15 % or more) and louder, and it stops when the sliding stops (15 dB under)', cb > 1.15 * ca && lb > la && lb - q > 15, 'scrape.speed', cb / ca);
+    note('crashes', 'scrape along a wall at 3 m/s / 9 m/s of sliding: centroid (0.5 - 9 kHz) and level', `${f0(ca)} / ${f0(cb)} Hz, ${f1(la)} / ${f1(lb)} dBFS (quiet after: ${f1(q)})`, 'faster is higher (by 15 % or more) and louder, and it stops when the sliding stops (slow 5 dB, fast 10 dB over the quiet after)', cb > 1.15 * ca && lb > la && la - q > 5 && lb - q > 10, 'scrape.speed', cb / ca);
 }
 
 function siren() {

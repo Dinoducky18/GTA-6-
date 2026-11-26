@@ -289,8 +289,8 @@ export class VehicleSound {
         // ---- scrape
         const scr = v.scraping || 0;
         if (v.scraping !== undefined) v.scraping = 0;
-        this.scrape = Math.max(this.scrape * Math.exp(-dt / 0.12), Math.min(1, scr / 10));
-        A.set(this.scrapeG.gain, this.scrape * 0.2, 0.04);
+        this.scrape = Math.max(this.scrape * Math.exp(-dt / 0.12), Math.min(1, scr / 6));
+        A.set(this.scrapeG.gain, this.scrape * 0.4, 0.04);
         // (the faster it slides, the higher it screams: the bands follow the sliding speed)
         for (const f of this.scrapeF) A.set(f.frequency, Math.round(f.nhBase * (0.65 + 0.7 * this.scrape) / 10) * 10, 0.05);
         // ---- wind
