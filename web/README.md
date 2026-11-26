@@ -1414,7 +1414,7 @@ second or better, whatever the device. The tuner's old rule needed three missed 
 
 The ladder, in the order it is given up (each step keeps the earlier ones; `LADDER`):
 shadows off; picture 85 %, 70 %; draw distance and far detail x0.7; trees, grass and
-street furniture x0.6; no planar reflections or post effects; picture 55 %; effects x0.5;
+street furniture x0.6, and the buildings' wall and roof detail off (`uDetail` 0); no planar reflections or post effects; picture 55 %; effects x0.5;
 soft bodies on the player's car only (Crash detail Simple); no hair simulation (the people
 pool takes the Low figures); no soft bodies (the simple crumple model); people and traffic
 x0.6; plainer interiors; rain x0.5; picture 45 %; draw distance x0.45 and trees x0.25; people
@@ -2801,7 +2801,55 @@ frame rate (there is none here).
 gun, window, car, collapse, misc; `NH_SHOTS=1` for pictures at 960 x 540 without the
 HUD), also run by the smoke test after the crime checks; `bperf.mjs` (above);
 `bprograms.mjs` (programs compiled in play: exit code 1 if any); `bsteps.mjs` (the steps
-by kind for ten buildings, a dealer and a collapse).
+by kind for ten buildings, a dealer and a collapse); `buildings_look.mjs` (the look of the walls and roofs, above).
+
+### The buildings' walls, roofs and skyline: detail by quality (`world/pbr/facade.js`, `test/buildings_look.mjs`)
+
+The owner's report was "the buildings aren't detailed". The audit (the pictures of `buildings_look.mjs`,
+`web/test/shots/base_low_*.jpg` before and `after_*` after) found the facade shader already rich in the full
+build (windows set back with a reveal, sill and lintel, a room behind every pane, shop fronts, coping), and
+four causes of the flat look: a building's walls were all the style's one colour (a single brightness figure
+varied: 19 distinct looks in a 300 m disc of Downtown); glass was drawn too dark to catch the sky (its albedo,
+which is what a metal's reflection is tinted with, was 0.35 of the tint); the details that make a wall read
+as a building (a plinth, string courses, an entrance, air-conditioning units, downpipes, balconies, fire
+escapes) were not there, and sheds, towers' roofs and the far skyline were plain; and the lowest quality
+level drew the biggest textures (below). All of it is worked out per pixel from the building's own numbers
+(`seed`, `style`, `flags`, size): no new texture, no new draw call, no new shader program.
+
+| What | Where | Level |
+| --- | --- | --- |
+| Wall colour by building (warm, cool, dark, as the style has it), dark corners, a stone plinth | `facade.js` | Very low and up |
+| Frame colour by building (white, dark, brown, cream), glazing by building (as before, one pane, three lights, a grid), a string course at every floor, an air-conditioning unit under one window in four, a downpipe with brackets, glass towers in blue, green, grey or bronze glass with fewer blinds | `facade.js` | Low and up |
+| An entrance door (leaf with panels and a handle, transom, step, canopy and its shadow) on the face a street is nearest, in the bay nearest the middle, on every building that has no shop front or house door of its own: the same place the interior cuts its real door (`layout.js frontFace`, used by `registry.js placeDoors`) | `facade.js`, `aBox.z` bits 2 and up | Low and up |
+| Shop fronts: the shop's name as lettering on the fascia, a shadow under it, glass that mirrors the sky; awnings as real slabs over the pavement in the bays where the shader paints one (`lots.js awnings`, one box each, the same hash as the shader) | `facade.js`, `lots.js` | Low and up (the slabs are built at every level) |
+| Roofs painted: felt seams, skylights, air-conditioning units on pads, vents, a hatch, one thing to a 7 m square | `facade.js` roof | Low and up |
+| Balconies under some windows of flats, fire escapes on the side walls of brick flats | `facade.js` | Medium and High |
+| Barns painted red (the planks' grain, not the pale patches of the photograph) | `facade.js` | Very low and up |
+| Real roof props, built at every level and drawn in the plain field: a fan cowl on an air-conditioning unit, a vent stack on 55 % of flat roofs, a door on the stair house, a ridge vent and two ventilators on sheds, a chimney on a third more houses | `lots.js`, `lots_county.js` | all |
+| The far skyline (the towers beyond the draw distance) has a grid of window panes, a third of them lit at night, and each tower its own brightness | `pbr/far.js`, `farring.js` | Low and up (Very low draws no skyline) |
+
+`uDetail` (0 to 3) is a uniform of the facade material: `qualityOf` gives 1 to Very low, 2 to Low and 3 above, `game.applySettings`
+sets `quality.detail` to 0 when the frame floor has taken its `veg` step (the fifth: "fewer trees, grass, street
+furniture and plainer building walls"), `city.setQuality` writes it, and the shader branches on it (a uniform branch:
+the same program serves every level, nothing is compiled when it changes; `test/floorgame.mjs` checks it).
+Nothing the floor does changes the real props, which are static geometry already in the plain field.
+
+**A bug found on the way: Very low drew Medium's and High's textures and more.** `textureTier(settings)` had no entry
+for `verylow` and fell through to tier 2 (1024 and 512 pixel maps with normal and roughness maps): 214 MB of
+textures against Low's 37 MB (`buildings_look.mjs` prints `textureMB`). It is now Low's tier 0, whose brick and road
+set is 512 pixels (it was 256; +3 MB). (Needs Discussion: on the owner's machine if Very low is what runs, the walls
+get softer and the picture cheaper in memory and bandwidth; it was not measured on a graphics chip.)
+
+**Measured** (full build, software rendering, 800 x 450; `node web/test/buildings_look.mjs`): see the table in
+`REPORT-sbs-r4-buildings.md` for the before and after of draw calls, triangles, texture memory, programs and script time.
+
+**Tests.** `node web/test/buildings_look.mjs [--q verylow,low,medium,high] [--groups districts,distance,types,time,tower,state,numbers]
+[--html ...] [--prefix look]` takes the pictures (street level in thirteen kinds of place, one block from 5, 30, 100,
+300 and 1000 m, a shop front, house, warehouse, petrol station, barn, church, a tower from its foot and whole, noon, dusk, night,
+rain, the skyline at night, a wrecked building, an entered building) into `web/test/shots/`, and prints, per place: the
+distinct facade looks in a 300 m disc (before and after), the share of buildings with a roof prop and with a roof
+feature (gable included), windows per facade, texture memory, draw calls, triangles and the buildings' build time.
+It needs the full build; look at every picture.
 
 ## Building
 

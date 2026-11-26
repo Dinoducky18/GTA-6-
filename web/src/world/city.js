@@ -129,6 +129,8 @@ export class City {
             this.buildings = mesh;
             this.materials.night.push(mat);
             this.facadeMat = mat;
+            if (mat.userData.uDetail) mat.userData.uDetail.value = q.detail ?? 2;
+            FAR.win.value = (q.detail ?? 2) > 0 ? 1 : 0;
             F.boxes = field('boxes', mesh, {
                 radiusFn: (qq) => Math.min(contentRadius(qq), qq.drawDistance + 150),
                 extra: [

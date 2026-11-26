@@ -26,7 +26,7 @@ for (let L = 0; L <= 18; L++) {
         const t0 = performance.now();
         F.set(L, 'test');
         const ms = performance.now() - t0;
-        return { L, ms, programs: progs() - p0, res: g.resScale, shadows: g.quality.shadows, dd: g.quality.drawDistance, ssao: g.quality.fx && g.quality.fx.ssao, refl: g.quality.fx && g.quality.fx.reflections, soft: g.eff.softBody, simple: g.eff.crashDetail, traffic: g.eff.traffic, people: g.eff.people, half: !!g.halfSys, rain: g.world.rain.count, own: Object.keys(g.eff).length };
+        return { L, ms, programs: progs() - p0, res: g.resScale, shadows: g.quality.shadows, dd: g.quality.drawDistance, ssao: g.quality.fx && g.quality.fx.ssao, refl: g.quality.fx && g.quality.fx.reflections, soft: g.eff.softBody, simple: g.eff.crashDetail, traffic: g.eff.traffic, people: g.eff.people, half: !!g.halfSys, rain: g.world.rain.count, detail: g.quality.detail, wall: g.world.city.facadeMat.userData.uDetail ? g.world.city.facadeMat.userData.uDetail.value : null, own: Object.keys(g.eff).length };
     }, L);
     await wait(4);
     const after = await page.evaluate(() => ({ progs: (window.__NH.renderer.info.programs || []).length, ms: window.__NH.lastScript }));
@@ -35,20 +35,21 @@ for (let L = 0; L <= 18; L++) {
     rows.push(r);
 }
 const settingsAfter = await page.evaluate(() => { const s = window.__NH.settings; return JSON.stringify({ q: s.quality, r: s.resScale, sh: s.shadows, d: s.drawDistance, t: s.traffic, p: s.people, sb: s.softBody, e: s.effects }); });
-console.log('| level | step ms | picture | shadows | draw m | ssao | reflections | soft | crash | traffic | people | half | rain | new programs |');
-console.log('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
-for (const r of rows) console.log(`| ${r.L} | ${r.ms.toFixed(1)} | ${r.res.toFixed(2)} | ${r.shadows ? 'on' : 'off'} | ${Math.round(r.dd)} | ${r.ssao} | ${r.refl} | ${r.soft} | ${r.simple || '-'} | ${r.traffic} | ${r.people} | ${r.half} | ${r.rain} | ${r.drawProgs} |`);
+console.log('| level | step ms | picture | shadows | draw m | ssao | reflections | soft | crash | traffic | people | half | rain | wall detail | new programs |');
+console.log('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
+for (const r of rows) console.log(`| ${r.L} | ${r.ms.toFixed(1)} | ${r.res.toFixed(2)} | ${r.shadows ? 'on' : 'off'} | ${Math.round(r.dd)} | ${r.ssao} | ${r.refl} | ${r.soft} | ${r.simple || '-'} | ${r.traffic} | ${r.people} | ${r.half} | ${r.rain} | ${r.detail} | ${r.drawProgs} |`);
 check(settingsAfter === mine, `the player's settings changed: ${mine} -> ${settingsAfter}`);
 check(rows.every((r) => r.drawProgs === 0), 'a step compiled a shader program in play');
-check(rows[0].own === 0 || true, '');
+// the buildings' wall and roof detail (world/pbr/facade.js uDetail): as the quality says at level 0, none from the 'veg' step (level 5) on, and back at level 0
+check(rows[0].detail >= 2 && rows.slice(5).every((r) => r.detail === 0) && rows.slice(0, 5).every((r) => r.detail === rows[0].detail), `the buildings' detail does not follow the ladder: ${rows.map((r) => r.detail).join(',')}`);
 check(rows[18].res <= 0.41 && !rows[18].shadows && rows[18].half, 'the last level is not the emptiest picture');
 check(rows.every((r, i) => i === 0 || r.res <= rows[i - 1].res + 1e-6), 'resolution went up on the way down');
 check(rows.every((r, i) => i === 0 || r.dd <= rows[i - 1].dd + 1e-6), 'draw distance went up on the way down');
 // back to the player's own
 await page.evaluate(() => window.__NH.tuner.floor.set(0, 'room'));
 await wait(3);
-const back = await page.evaluate(() => { const g = window.__NH; return { own: Object.keys(g.eff).length, half: !!g.halfSys, res: g.resScale, shadows: g.quality.shadows, soft: g.eff.softBody }; });
-check(back.own === 0 && !back.half && back.shadows === true && back.soft === true, `level 0 is not the player's own settings: ${JSON.stringify(back)}`);
+const back = await page.evaluate(() => { const g = window.__NH; return { own: Object.keys(g.eff).length, detail: g.quality.detail, half: !!g.halfSys, res: g.resScale, shadows: g.quality.shadows, soft: g.eff.softBody }; });
+check(back.own === 0 && back.detail === rows[0].detail && !back.half && back.shadows === true && back.soft === true, `level 0 is not the player's own settings: ${JSON.stringify(back)}`);
 const wide = await page.evaluate(() => Math.max(...[...document.querySelectorAll('#fpsmeter')].map((e) => e.textContent.length)));
 console.log(`frame counter text: ${await page.evaluate(() => document.getElementById('fpsmeter').textContent.replace(/\s+/g, ' '))}`);
 

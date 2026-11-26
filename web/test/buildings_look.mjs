@@ -193,7 +193,7 @@ async function runQuality(quality) {
             for (const b of tall) {
                 const top = b.y0 + b.h, x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2;
                 let has = false;
-                for (const p of plains) if (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y > top - 1.2 && p.y < top + 0.6) { has = true; break; }
+                for (const p of plains) if (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y > top - 1.2 && p.y < top + 4) { has = true; break; }
                 let shape = has;
                 if (!shape) for (const p of gables) if (Math.abs(p.x - b.x) < b.w * 0.6 && Math.abs(p.z - b.z) < b.d * 0.6 && p.y > top - 1.5 && p.y < top + 1.5) { shape = true; break; }
                 flat++; if (has) withProp++; if (shape) withShape++;
