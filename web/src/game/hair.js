@@ -714,7 +714,7 @@ export class Hair {
                     cap[c + 8] = shp[o] + bx / 2; cap[c + 9] = shp[o + 1] + by / 2; cap[c + 10] = shp[o + 2] + bz / 2; cap[c + 11] = rr * rr;
                 }
                 const seat = f.parent && f.hairSeat ? seatPlane(f.f, shp, st.pl) : null, spx = seat ? seat[0] : 0, spy = seat ? seat[1] : 0, spz = seat ? seat[2] : 0, snx = seat ? seat[3] : 0, sny = seat ? seat[4] : 0, snz = seat ? seat[5] : 0, sLow = f.f.chest.p.y - 0.15, sw0 = f.f.neck.p.y - 0.12;      // (the seat's back holds the hair from the shoulders down: higher up it leaves room for the head rest behind the head, 14 cm of it by the neck's height)
-                const C = inf.C, Rr = inf.R, RM = (Rr.x + Rr.y + Rr.z) / 3, skullY = -1.0 * Rr.y, iRx = 1 / Rr.x, iRy = 1 / Rr.y, iRz = 1 / Rr.z, ox = rx - C.x, oy = ry - C.y, oz = rz - C.z, hatK = inf.hatK;
+                const C = inf.C, Rr = inf.R, RM = (Rr.x + Rr.y + Rr.z) / 3, skullY = -1.12 * Rr.y, iRx = 1 / Rr.x, iRy = 1 / Rr.y, iRz = 1 / Rr.z, ox = rx - C.x, oy = ry - C.y, oz = rz - C.z, hatK = inf.hatK;
                 // a ball round the head and hair, outside which only the shoulders and back are asked
                 const er = inf.er;
                 for (let s = 0; s < total; s++) {
@@ -772,9 +772,10 @@ export class Hair {
                                     const lx = m00 * dx + m10 * dy + m20 * dz + ox, ly = m01 * dx + m11 * dy + m21 * dz + oy, lz = m02 * dx + m12 * dy + m22 * dz + oz;
                                     const ex = lx * iRx, ey = ly * iRy, ez = lz * iRz, el = Math.sqrt(ex * ex + ey * ey + ez * ez);
                                     let lim = er[ki] * 0.985; if (lim > 1.03) lim = 1.03;
-                                    if (hatK && ey > -0.15 && lim < hatK) lim = hatK;
                                     const pe = (lim - el) * RM;
                                     if (pe > pen) { pen = pe; kind = 1; qa = ex; qb = ey; qc = ez; qd = el; qe = lim; }
+                                    // a hat is on the head above the brim: hair in the band under its shell is pushed in, to lie on the head
+                                    else if (hatK && ey > -0.15 && el > 1.03 && el < hatK && (el - 1.03) * RM > pen) { pen = (el - 1.03) * RM; kind = 4; qa = ex; qb = ey; qc = ez; qd = el; qe = 1.03; }
                                 }
                                 const lyN = m01 * (x - hp.x) + m11 * (y - hp.y) + m21 * (z - hp.z) + oy;      // (height in the head's frame, from its centre: the neck counts only below the skull)
                                 for (let c = 0; c < NSHAPE; c++) {
@@ -788,7 +789,7 @@ export class Hair {
                                 }
                                 if (seat && y > sLow) { const sw = (y - sw0) * 5, dd = (x - spx) * snx + (y - spy) * sny + (z - spz) * snz + (sw < 0 ? 0 : sw > 1 ? 0.14 : sw * 0.14); if (-dd > pen) { pen = -dd; kind = 3; } }
                                 if (kind === 0) break;
-                                if (kind === 1) {
+                                if (kind === 1 || kind === 4) {
                                     const m = qe / (qd || 1e-6), qx4 = qa * m * Rr.x - ox, qy4 = qb * m * Rr.y - oy, qz4 = qc * m * Rr.z - oz;
                                     x = hp.x + m00 * qx4 + m01 * qy4 + m02 * qz4; y = hp.y + m10 * qx4 + m11 * qy4 + m12 * qz4; z = hp.z + m20 * qx4 + m21 * qy4 + m22 * qz4;
                                     const gx = qa * iRx, gy = qb * iRy, gz = qc * iRz, gl2 = 1 / (Math.sqrt(gx * gx + gy * gy + gz * gz) || 1e-6);
@@ -799,7 +800,8 @@ export class Hair {
                                 } else {
                                     x += snx * pen; y += sny * pen; z += snz * pen; nx = snx; ny = sny; nz = snz;
                                 }
-                                if (it < 9) {
+                                if (kind === 4) { dx = x - px; dy = y - py; dz = z - pz; l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6; sc = seg / l; x = px + dx * sc; y = py + dy * sc; z = pz + dz * sc; }
+                                else if (it < 9) {
                                     // slide: the plane through the point, facing out; where on it the strand's length from the point before is right
                                     const hh = (px - x) * nx + (py - y) * ny + (pz - z) * nz;
                                     dx = x - px + nx * hh; dy = y - py + ny * hh; dz = z - pz + nz * hh;
