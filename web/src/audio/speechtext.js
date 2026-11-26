@@ -176,7 +176,7 @@ export function scoreVoice(v, female, accent) {
 // people towards two different voices when the device has enough of them.
 export function chooseVoice(voices, key, female, accent, used) {
     if (!voices.length) return null;
-    const scored = voices.map((v, i) => ({ v, s: scoreVoice(v, female, accent) - (used ? (used.get(v) || 0) * 6 : 0), i }));
+    const scored = voices.map((v, i) => ({ v, s: scoreVoice(v, female, accent) - (used ? (used.get(v) || 0) * 14 : 0), i }));
     let top = -1e9;
     for (const o of scored) if (o.s > top) top = o.s;
     const best = scored.filter((o) => o.s >= top - 3).sort((a, b) => a.i - b.i);

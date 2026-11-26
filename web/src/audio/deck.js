@@ -38,7 +38,7 @@ export function fits(line, ctx) {
 export function windowFor(lines) {
     let n = 0;
     for (const l of lines) if (!tagged(l)) n++;
-    return Math.max(1, Math.min(8, Math.floor(n * 0.6)));
+    return Math.max(1, Math.min(10, Math.floor(n * 0.7)));
 }
 
 export class Deck {
