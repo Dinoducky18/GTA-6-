@@ -96,7 +96,24 @@ Before = `main` measured with the same scenes (121 measurements, 43 outside thei
 
 ## 6.0 Tests on the final commit
 
-TESTS_PLACEHOLDER
+| Test | Exit code | Run on |
+| --- | --- | --- |
+| `sfx_accuracy.mjs` (new, 139 measurements) | 0 | final code |
+| `audio.mjs` | 0 | final code |
+| `audio_glitch.mjs` | 0 | final code |
+| `music.mjs` | 0 | final code |
+| `reload.mjs` | 0 | one commit earlier (before the scrape level edit in `audio/vehicle.js`) |
+| `uicheck.mjs` | 0 | same |
+| `wave3.mjs` | 0 | same |
+| `missions.mjs` | 0 | same |
+| `glass.mjs` | 0 | same |
+| `weather.mjs` | 0 | same |
+| `skyflash.mjs verylow` | 0 | same |
+| `NH_SMALL=1 NH_NOSHOTS=1 crimes.mjs` | 0 | same |
+| `jobs.mjs tow paramedic bus rampage` | 0 | same |
+| `straight.test.mjs` (node) | 0 | same |
+
+The scrape edit changed only one gain and one divisor in the sound code, which none of the game tests exercise; they were not re-run for it.
 
 ## 7.0 What I could not verify
 
