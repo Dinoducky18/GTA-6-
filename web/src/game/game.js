@@ -390,7 +390,11 @@ export class Game {
         this.floorLevel = level;
         floorSettings(this.settings, knobs, this.eff, QUALITY[this.settings.quality].drawDistance);
         this.halfRate = knobs.rate < 1;
+        // (applySettings also puts the weather back to the player's choice: a floor step must not undo a storm
+        // a mission, a disaster or a test has set)
+        const wx = this.world.weather, held = wx.setting;
         this.applySettings();
+        wx.setting = held;
         // (the simulations that wait for every second frame: traffic, people on the street, animals)
         this.halfSys = this.halfRate ? [this.traffic, this.peds, this.animals].filter(Boolean) : null;
         if (this.halfSys) for (const h of this.halfSys) h._lagDt = 0;
