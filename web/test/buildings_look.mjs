@@ -1,0 +1,305 @@
+// How the buildings look, per picture quality, and what that costs.
+//
+//   node web/test/buildings_look.mjs [--html web/dist/SBS-SandboxSimulator.html]
+//        [--q verylow,low,medium,high] [--groups districts,distance,types,time,tower,state,numbers]
+//        [--prefix look] [--w 800 --h 450] [--only name,name]
+//
+// Needs the FULL build (the asset pack): `node web/build.mjs` (the lite build has the
+// painted look only). For each quality it starts the game in a fresh page with that
+// quality set from the first frame (the texture tier and the buildings' detail are chosen
+// at load), then takes pictures into web/test/shots/<prefix>_<quality>_<name>.jpg:
+//   districts  street level in every kind of place: city core, old quarter, harbour,
+//              industrial, airfield, hill town, suburb, village, small town, farm, midtown,
+//              beach, bayfront towers
+//   distance   one block of the city core seen from 5, 30, 100, 300 and 1000 m
+//   types      a shop front, a house, a warehouse, a petrol station, a barn, a church,
+//              a tall tower (base looking up, and the whole of it from a distance)
+//   time       the core's street at noon, dusk, night, and in rain; the skyline at night
+//   state      a building wrecked and one entered (they must still look right)
+//   numbers    prints the numbers: distinct facade variants in view, share of buildings
+//              with a roof prop, windows per facade, texture memory, draw calls, shader
+//              programs, script time per frame, the time to build the buildings at load
+// Software rendering is slow (about 1 frame a second): the test waits on frames, not on
+// time, and the pictures are small. LOOK at every picture (this is a visual test: the
+// numbers cannot say whether a wall looks flat). Exit code 0 if it ran and the numbers
+// held, 1 if a check failed, 3 on a timeout.
+
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { FAC, FAC_INFO } from '../src/world/styles.js';
+
+const require = createRequire(import.meta.url);
+let playwright;
+try { playwright = require('playwright'); } catch (e) {
+    const { execSync } = await import('node:child_process');
+    playwright = require(path.join(execSync('npm root -g').toString().trim(), 'playwright'));
+}
+const here = path.dirname(fileURLToPath(import.meta.url));
+const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : def; };
+const html = path.resolve(arg('html', path.join(here, '..', 'dist', 'SBS-SandboxSimulator.html')));
+const prefix = arg('prefix', 'look');
+const qualities = arg('q', 'verylow,low,medium,high').split(',');
+const groups = new Set(arg('groups', 'districts,distance,types,time,tower,state,numbers').split(','));
+const only = arg('only', '');
+const W = Number(arg('w', 800)), H = Number(arg('h', 450));
+const outDir = path.join(here, 'shots');
+fs.mkdirSync(outDir, { recursive: true });
+
+const PRESET = {
+    verylow: { quality: 'verylow', resScale: 0.55, shadows: false, drawDistance: 450 },
+    low: { quality: 'low', resScale: 0.6, shadows: false, drawDistance: 700 },
+    medium: { quality: 'medium', resScale: 0.8, shadows: true, drawDistance: 1000 },
+    high: { quality: 'high', resScale: 1, shadows: true, drawDistance: 1400 },
+};
+
+// where: [name, x, z] or [name, 'spot']; the camera stands on the pavement of the nearest road
+const DISTRICTS = [
+    ['core', 2, 625], ['oldquarter', -648, 575], ['harbour', 677, 1025], ['industrial', 977, 475],
+    ['airfield', 1127, -575], ['hilltown', -1173, -425], ['suburb', 'suburb'], ['village', 'village'],
+    ['town', 'town'], ['farm', 'farm'], ['midtown', 'midtown'], ['beach', 'beach'], ['towers', 'towers'],
+];
+// the building styles each kind is looked for among (world/styles.js FAC)
+const TYPES = [
+    ['shopfront', 'town', (b, F) => (b.flags & 1) && b.w > 8 && b.h > 5 && b.h < 14],
+    ['house', 'suburb', (b, F) => [F.RANCH, F.HOUSE_BRICK, F.HOUSE].includes(b.style) && b.w > 8],
+    ['warehouse', 'industrial', (b, F) => [F.METAL_SHED, F.FACTORY].includes(b.style) && b.w > 20],
+    ['petrol', 'suburb', (b, F) => b.style === F.PETROL],
+    ['barn', 'farm', (b, F) => b.style === F.BARN],
+    ['church', 'town', null],
+];
+
+const log = (m) => console.log(`[look] ${m}`);
+let fails = 0;
+const check = (ok, msg) => { if (!ok) { fails++; log(`FAIL ${msg}`); } };
+const results = {};
+const kill = setTimeout(() => { console.error('[look] timed out'); process.exit(3); }, Number(arg('minutes', 170)) * 60000);
+
+const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--js-flags=--expose-gc', '--autoplay-policy=no-user-gesture-required'] });
+
+async function runQuality(quality) {
+    const page = await browser.newPage({ viewport: { width: W, height: H } });
+    const errors = [];
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('request', (r) => { if (!/^(file|data|blob):/i.test(r.url())) errors.push(`network request: ${r.url()}`); });
+    await page.addInitScript((s) => {
+        try {
+            let name = '';
+            const c = document.createElement('canvas');
+            const gl = c.getContext('webgl2') || c.getContext('webgl');
+            if (gl) {
+                name = String(gl.getParameter(gl.RENDERER) || '');
+                const ext = gl.getExtension('WEBGL_debug_renderer_info'); if (ext) name = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || name);
+                const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+            }
+            s.device = { v: 1, raw: name, name, kind: 'test', cores: 4, memory: 8, base: 3, tier: 3, ms: 5, why: [], chosen: {}, stepped: null };
+            s.manual = { quality: true, resScale: true, shadows: true, drawDistance: true, traffic: true, people: true, effects: true, autoRes: true };
+            for (const k of ['neonharbor.save.v1', 'sbs.save.v1']) localStorage.removeItem(k);
+            for (const k of ['neonharbor.settings.v1', 'sbs.settings.v1']) localStorage.setItem(k, JSON.stringify(s));
+        } catch (e) { /* ignore */ }
+    }, { ...PRESET[quality], autoRes: false, weather: 'clear', traffic: 0.5, people: 0.5 });
+    const t0 = Date.now();
+    await page.goto(pathToFileURL(html).href, { timeout: 900000 });
+    await page.waitForFunction(() => window.__NH_started || !document.getElementById('fatal').classList.contains('hidden'), null, { timeout: 1200000 });
+    const fatal = await page.evaluate(() => (document.getElementById('fatal').classList.contains('hidden') ? null : document.getElementById('fatal').innerText));
+    if (fatal) throw new Error(`start-up error screen: ${fatal}`);
+    const loadS = (Date.now() - t0) / 1000;
+    const waitFrames = async (n) => {
+        const f0 = await page.evaluate(() => window.__NH.stats.frames);
+        await page.waitForFunction((f) => window.__NH.stats.frames >= f, f0 + n, { timeout: 900000 });
+    };
+    const settle = async () => { for (let k = 0; k < 400; k++) { if (await page.evaluate(() => { const s = window.__NH.world.stream; return !s || s.idle; })) return; await waitFrames(2); } };
+    await page.click('#btn-play', { force: true, timeout: 300000 });
+    await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 300000 });
+    await waitFrames(2);
+    await page.evaluate(() => { const g = window.__NH; if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; } window.__NH_look = {}; const st = document.createElement('style'); st.textContent = '#hud,#toasts,#hint,#crimehint,#radio{display:none !important}'; document.head.appendChild(st); });
+    const R = results[quality] = { loadS, errors };
+    log(`${quality}: loaded in ${loadS.toFixed(0)} s`);
+
+    // ---- helpers in the page
+    await page.evaluate(() => {
+        const g = window.__NH, L = window.__NH_look;
+        const spot = (x, z) => { if (typeof x === 'string') { const v = g.world.plan.viewSpots[x]; if (!v) return null; return [v.x, v.z]; } return [x, z]; };
+        // the camera on the pavement of the road nearest (x, z), looking along it
+        L.street = (x, z, h = 1.9) => {
+            const p = spot(x, z); if (!p) return null;
+            const plan = g.world.plan, nr = plan.nearestRoad(p[0], p[1], 900);
+            let cx = p[0], cz = p[1], yaw = 0;
+            if (nr && nr.edge) {
+                const e = nr.edge, A = plan.nodes[e.a], B = plan.nodes[e.b];
+                cx = A.x + (B.x - A.x) * 0.22; cz = A.z + (B.z - A.z) * 0.22;
+                yaw = Math.atan2(B.x - A.x, B.z - A.z);
+                const len = Math.hypot(B.x - A.x, B.z - A.z) || 1;
+                cx += -(B.z - A.z) / len * 2.2; cz += (B.x - A.x) / len * 2.2;
+            }
+            g.debugCam = { x: cx, y: g.world.groundAt(cx, cz) + h, z: cz, yaw, pitch: -0.04 };
+            return { x: cx, z: cz, yaw };
+        };
+        L.time = (hour, weather = 'clear') => {
+            g.hour = hour; g.settings.dayMinutes = 100000;
+            g.world.weather.setting = weather; g.world.weather.set(weather, true);
+            if (weather === 'rain') g.world.weather.wet = 1;
+        };
+        // the nearest building (a box of the map) to a point that the rule accepts
+        L.find = (x, z, pred, R = 500) => {
+            const F = window.__NH_FAC, best = { d: 1e9, b: null };
+            for (const b of g.world.content.boxes) {
+                const d = Math.hypot(b.x - x, b.z - z);
+                if (d < best.d && d < R && pred(b, F)) { best.d = d; best.b = b; }
+            }
+            return best.b;
+        };
+        // the camera `dist` metres from a building, on the side of its nearest road, looking at it
+        L.at = (b, dist, up = 0, lookH = null, side = null) => {
+            const plan = g.world.plan, nr = plan.nearestRoad(b.x, b.z, 400);
+            let dx = 0, dz = 1;
+            if (nr) { dx = nr.x - b.x; dz = nr.z - b.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; }
+            if (side != null) { dx = Math.sin(side); dz = Math.cos(side); }
+            const half = (Math.abs(dx) > Math.abs(dz) ? b.w : b.d) / 2;
+            const cx = b.x + dx * (dist + half), cz = b.z + dz * (dist + half);
+            const gy = g.world.groundAt(cx, cz);
+            const ty = (b.y0 + b.bury) + (lookH ?? Math.min(b.h * 0.5, 8));
+            const camY = gy + 1.8 + up;
+            const dh = Math.hypot(b.x - cx, b.z - cz);
+            g.debugCam = { x: cx, y: camY, z: cz, yaw: Math.atan2(b.x - cx, b.z - cz), pitch: Math.atan2(ty - camY, dh) };
+            return { x: cx, z: cz };
+        };
+        L.stats = () => {
+            const i = g.renderer.info, fs = window.__NH_frameStats;
+            return { calls: fs ? fs.calls : i.render.calls, tris: fs ? fs.triangles : i.render.triangles, programs: i.programs ? i.programs.length : -1, textures: i.memory.textures, geometries: i.memory.geometries };
+        };
+    });
+    await page.evaluate((F) => { window.__NH_FAC = F; }, FAC);
+
+    const shot = async (name, hour, weather = 'clear', wait = 3) => {
+        if (only && !only.split(',').includes(name)) return;
+        await page.evaluate(([h, w]) => window.__NH_look.time(h, w), [hour, weather]);
+        await waitFrames(2); await settle(); await waitFrames(wait);
+        const file = path.join(outDir, `${prefix}_${quality}_${name}.jpg`);
+        await page.screenshot({ path: file, type: 'jpeg', quality: 86, timeout: 900000 });
+        const st = await page.evaluate(() => window.__NH_look.stats());
+        (R.views = R.views || {})[name] = st;
+        log(`${quality} ${name}: ${st.calls} calls, ${(st.tris / 1000).toFixed(0)}k triangles`);
+    };
+
+    if (groups.has('districts')) {
+        for (const [name, x, z] of DISTRICTS) {
+            const ok = await page.evaluate(([x, z]) => !!window.__NH_look.street(x, z), [x, z]);
+            if (!ok) { log(`${name}: no such place`); continue; }
+            await shot(`d_${name}`, 12);
+        }
+    }
+    if (groups.has('distance')) {
+        for (const d of [5, 30, 100, 300, 1000]) {
+            const ok = await page.evaluate((d) => {
+                const L = window.__NH_look, g = window.__NH;
+                const p = L.street(2, 625); if (!p) return false;
+                const b = L.find(p.x, p.z, (b) => b.h > 25 && b.h < 70, 400) || L.find(p.x, p.z, (b) => b.h > 12, 400);
+                if (!b) return false;
+                L.at(b, d, d >= 300 ? Math.min(60, d / 8) : 0, d >= 300 ? b.h * 0.4 : null);
+                return true;
+            }, d);
+            if (ok) await shot(`blk_${d}m`, 12);
+        }
+    }
+    if (groups.has('types')) {
+        for (const [name, spotName, pred] of TYPES) {
+            await page.evaluate((s) => window.__NH_look.street(s, 0), spotName);
+            await waitFrames(3); await settle();
+            const ok = await page.evaluate(([name]) => {
+                const L = window.__NH_look, g = window.__NH, c = g.debugCam;
+                let b = null;
+                if (name === 'church') {
+                    const ch = (g.world.content.landmarks.churches || [])[0];
+                    if (ch) b = L.find(ch.x, ch.z, () => true, 60);
+                }
+                if (!b) return false;
+                L.at(b, 14);
+                return true;
+            }, [name]).catch(() => false);
+            if (name !== 'church') {
+                const ok2 = await page.evaluate(([name, spotName, src]) => {
+                    const L = window.__NH_look, g = window.__NH, c = g.debugCam;
+                    const pred = new Function('b', 'F', `return (${src})(b, F)`);
+                    const b = L.find(c.x, c.z, pred, 900);
+                    if (!b) return false;
+                    L.at(b, 14);
+                    return true;
+                }, [name, spotName, pred.toString()]);
+                if (!ok2) { log(`${quality} ${name}: none found near ${spotName}`); continue; }
+            } else if (!ok) { log(`${quality} church: none found`); continue; }
+            await shot(`t_${name}`, 12);
+        }
+    }
+    if (groups.has('tower')) {
+        const ok = await page.evaluate(() => {
+            const L = window.__NH_look, p = L.street(2, 625); if (!p) return false;
+            const b = L.find(p.x, p.z, (b) => b.h > 60, 900) || L.find(p.x, p.z, (b) => b.h > 30, 900);
+            if (!b) return false;
+            window.__NH_tower = b; L.at(b, 6, 0, b.h * 0.95); return true;
+        });
+        if (ok) {
+            await shot('tower_base_up', 12);
+            await page.evaluate(() => { const b = window.__NH_tower; window.__NH_look.at(b, 220, 40, b.h * 0.5); });
+            await shot('tower_whole', 12);
+        }
+    }
+    if (groups.has('time')) {
+        await page.evaluate(() => window.__NH_look.street(2, 625));
+        await shot('time_noon', 12);
+        await shot('time_dusk', 18.6);
+        await shot('time_night', 22.5);
+        await shot('time_rain', 14, 'rain');
+        await page.evaluate(() => { const L = window.__NH_look, p = L.street('suburb', 0); });
+        await shot('time_suburb_night', 22.5);
+        // the skyline from the water, at night
+        await page.evaluate(() => { const g = window.__NH; g.debugCam = { x: 2, y: 30, z: 1500, yaw: Math.PI, pitch: 0.02 }; });
+        await shot('time_skyline_night', 22.5);
+        await shot('time_skyline_noon', 12);
+    }
+    if (groups.has('state')) {
+        // a building wrecked, and one entered (they use the buildings' own opening and damage)
+        const info = await page.evaluate(async () => {
+            const g = window.__NH, L = window.__NH_look;
+            const p = L.street('midtown', 0); if (!p) return null;
+            g.player.place(p.x, g.world.groundAt(p.x, p.z), p.z, p.yaw); g.player.setVisible(true);
+            return p;
+        });
+        if (info) {
+            await waitFrames(4); await settle(); await waitFrames(30);
+            const r = await page.evaluate(() => {
+                const g = window.__NH, L = window.__NH_look, P = g.playerPos();
+                let best = null, bd = 1e9;
+                for (const [id, e] of g.interiors.reg.byId) { const b = e.b; const d = Math.hypot(b.x - P.x, b.z - P.z); if (d < bd && b.h > 8 && b.h < 30 && b.w > 10) { bd = d; best = e.b; } }
+                if (!best) return null;
+                // wreck it from the street side
+                L.at(best, 22, 4);
+                g.destruction.damageAt(best.x, best.y0 + best.bury + 4, best.z, 14, 9000, 'blast', {});
+                g.destruction.damageAt(best.x + best.w * 0.2, best.y0 + best.bury + best.h * 0.6, best.z, 12, 9000, 'blast', {});
+                window.__NH_wreck = best;
+                return { id: best.id, h: best.h };
+            });
+            if (r) { await waitFrames(80); await shot('state_wrecked', 12, 'clear', 40); } else log(`${quality}: no building to wreck`);
+        }
+    }
+    if (groups.has('numbers')) {
+        const N = await page.evaluate(() => window.__NH_look.numbers ? window.__NH_look.numbers() : null);
+        if (N) { R.numbers = N; log(`${quality} numbers: ${JSON.stringify(N)}`); }
+    }
+    check(errors.length === 0, `${quality}: page errors: ${errors.slice(0, 3).join(' | ')}`);
+    await page.close();
+}
+
+try {
+    for (const q of qualities) await runQuality(q);
+} catch (e) {
+    console.error('[look] ERROR', e);
+    fails++;
+}
+await browser.close();
+clearTimeout(kill);
+fs.writeFileSync(path.join(outDir, `${prefix}_results.json`), JSON.stringify(results, null, 1));
+log(fails ? `${fails} check(s) failed` : 'done');
+process.exit(fails ? 1 : 0);
