@@ -320,7 +320,9 @@ try {
     st = await ev(async (id) => {
         const g = window.__NH, P = g.property, apps = [], notes = [];
         const realPhone = g.phone; P.phoneDone = false;   // (with the real phone in the game, the stand-in takes its place for this check)
-        g.phone = { addApp: (a) => apps.push(a), notify: (n) => notes.push(n) };
+        // (everything else the game asks of its phone, each frame and at every save, goes to the real one)
+        const mine = { addApp: (a) => apps.push(a), notify: (n) => notes.push(n) };
+        g.phone = realPhone ? new Proxy(realPhone, { get: (t, k) => (k in mine ? mine[k] : typeof t[k] === 'function' ? t[k].bind(t) : t[k]) }) : mine;
         await new Promise((r) => { const w = () => (apps.length ? r() : setTimeout(w, 100)); w(); setTimeout(r, 60000); });
         if (!apps.length) { if (realPhone) g.phone = realPhone; else delete g.phone; return { apps: 0 }; }
         const el = document.createElement('div');
