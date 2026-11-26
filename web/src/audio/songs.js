@@ -83,7 +83,7 @@ export const SONG_STATIONS = [
         ident: { notes: [0, 3, 7, 10], vowel: 'o' },
     },
     {
-        id: 'trap', name: 'Night Shift 808', label: 'Trap', genre: 'trap', style: 'song', bpm: 140, swing: 0, seed: 3303, level: 1.4, mode: 'minor', root: 6, ext: 0, halfTime: true,
+        id: 'trap', name: 'Night Shift 808', label: 'Trap', genre: 'trap', style: 'song', bpm: 140, swing: 0, seed: 3303, level: 1.15, mode: 'minor', root: 6, ext: 0, halfTime: true,
         keys: [0, 2, -2, 5], rhythms: RH_BELL, melLo: 66, melHi: 84, flows: FLOW_TRAP, rapBase: 49, bassLo: 30,
         forms: [
             [['intro', 4], ['verse', 8], ['hook', 8], ['verse', 8], ['hook', 8], ['bridge', 4], ['hook', 8], ['outro', 4]],
@@ -599,7 +599,7 @@ function gIndie(st, S, B, i, t, spb, v, step) {
     if (drums) {
         const kp = chorus ? 'x.....x.x.x.....' : verse ? 'x.......x.x.....' : 'x.....x.........';
         if (kp[i] !== '.') { this.hit('kickSoft', t, 0.85 * v * lvl, this.drum); this.duck(t, 0.6, 0.12, false); }
-        if (i === 4 || i === 12) this.hit(chorus ? 'snarePop' : 'rim', t, (chorus ? 0.2 : 0.4) * v, this.drum, chorus ? 0.95 : 1);
+        if (i === 4 || i === 12) { this.hit(chorus ? 'snarePop' : 'rim', t, (chorus ? 0.4 : 0.8) * v, this.drum, chorus ? 0.95 : 1); if (!chorus) this.hit('snarePop', t, 0.22 * v, this.drum, 1.1); }
         if (i === 12 && chorus) this.hit('clap', t, 0.28 * v, this.drum);
         if (i % 2 === 0) this.hit('hatSoft', t, (i % 4 === 2 ? 0.16 : 0.1) * v * lvl, this.drum);
         if (chorus && i % 2 === 1) this.hit('shaker', t, 0.08 * v, this.drum);

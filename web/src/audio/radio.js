@@ -51,7 +51,7 @@ export const STATIONS = [
         leadB: [[[0, 72, 8], [8, 76, 8]], [[0, 74, 8], [8, 78, 8]], [[0, 79, 12], [12, 76, 4]], [[0, 71, 6], [6, 67, 2], [8, 64, 8]]],
     },
     {
-        name: 'Low Tide', label: 'Chill electronics', titles: ['Salt on the Dashboard', 'Warm Rain, Long Road', 'Lighthouse Lullaby'], bpm: 76, style: 'chill', swing: 0.18, seed: 404, level: 1.9, pitch: 0.95, keys: [0, -2, 3],
+        name: 'Low Tide', label: 'Chill electronics', titles: ['Salt on the Dashboard', 'Warm Rain, Long Road', 'Lighthouse Lullaby'], bpm: 76, style: 'chill', swing: 0.18, seed: 404, level: 2.9, pitch: 0.95, keys: [0, -2, 3],
         dj: ['Low Tide. Easy listening for the long way home.', 'You found Low Tide. Breathe out, the road will keep.', 'Low Tide, slow and warm, all through the night.'],
         form: ['intro', 'a', 'al', 'b', 'al', 'break'], loopFrom: 1,
         progA: [chord('F', 'F', 'A', 'C', 'E'), chord('E', 'E', 'G', 'B', 'D'), chord('D', 'D', 'F', 'A', 'C'), chord('C', 'C', 'E', 'G', 'B')],
