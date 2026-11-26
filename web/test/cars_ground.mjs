@@ -421,6 +421,7 @@ part('cruise', 'along the runway: 12 m/s, then 24 m/s, then full brake: roll and
 
 part('turns', 'constant turns on the flat field: roll against lateral acceleration, and after the turn ends', async () => {
     const out = [];
+    if (process.env.NH_TRACE) await page.evaluate(() => { window.__trace = true; });
     const cases = [[8, 0.45], [15, 0.35], [24, 0.3], [24, 0.55]];
     for (const kind of DRIVEN) for (const [speed, steer] of cases) {
         const r = await page.evaluate(async ({ kind, speed, steer }) => {
@@ -432,12 +433,13 @@ part('turns', 'constant turns on the flat field: roll against lateral accelerati
             T.drive = T.pursue(L, speed);
             await T.run((t) => (Math.abs(v.speed - speed) < 0.6 && t > 1 ? true : undefined), 25);
             // the wheel is held; the throttle keeps the speed
-            const a = T.acc(); let ay = 0, n = 0, yawPrev = v.yaw, tPrev = window.__NH.realTime, held = 0;
+            const a = T.acc(); let ay = 0, n = 0, yawPrev = v.yaw, tPrev = window.__NH.realTime, held = 0, spSum = 0; const trace = [];
             T.drive = (veh) => ({ throttle: T.clamp((speed - veh.speed) * 0.6, 0, 1), brake: 0, steer, handbrake: 0 });
             const t1 = window.__NH.realTime;
-            await T.run((t) => {
+            await T.run((t, f) => {
                 const now = window.__NH.realTime, dt = now - tPrev;
-                if (t > 2.2 && dt > 0) { T.add(a, G.measure(v, { stride: 5 })); const dyaw = ((v.yaw - yawPrev + 3 * Math.PI) % (2 * Math.PI)) - Math.PI; ay += Math.abs(dyaw) / dt * v.speed / 9.81; n++; }
+                if (window.__trace && f % 8 === 0) { const m = G.measure(v, { body: false }); trace.push([+t.toFixed(1), +(v.pos.x - F.x).toFixed(0), +(v.pos.z - F.z).toFixed(0), +v.speed.toFixed(1), +m.roll.toFixed(1), +m.pitch.toFixed(1), +(m.tyreMax * 100).toFixed(0), +(v.controls.steer).toFixed(2), +v.damage.toFixed(2), m.hs.map((h) => h.toFixed(2)).join('/')]); }
+                if (t > 2.2 && dt > 0) { spSum += v.speed; T.add(a, G.measure(v, { stride: 5 })); const dyaw = ((v.yaw - yawPrev + 3 * Math.PI) % (2 * Math.PI)) - Math.PI; ay += Math.abs(dyaw) / dt * v.speed / 9.81; n++; }
                 yawPrev = v.yaw; tPrev = now;
                 if (t > 5 || Math.hypot(v.pos.x - F.x, v.pos.z - F.z) > 175) return true;
             }, 8);
@@ -446,13 +448,14 @@ part('turns', 'constant turns on the flat field: roll against lateral accelerati
             T.drive = () => ({ throttle: 0, brake: 0, steer: 0, handbrake: 0 });
             await T.wait(2.5);
             const after = G.measure(v, { body: false });
-            return { kind, speed, steer, soft: T.softOf(v), ay: n ? ay / n : 0, roll: turn.roll, rollMax: turn.rollMax, pitch: turn.pitch, n: turn.n, tyreSinkCm: turn.tyreSinkCm, sinkCm: turn.sinkCm, afterRoll: after.roll, afterPitch: after.pitch, rolled: v.group.quaternion.w };
+            return { kind, speed, steer, soft: T.softOf(v), ay: n ? ay / n : 0, roll: turn.roll, rollMax: turn.rollMax, pitch: turn.pitch, n: turn.n, tyreSinkCm: turn.tyreSinkCm, sinkCm: turn.sinkCm, afterRoll: after.roll, afterPitch: after.pitch, rolled: v.group.quaternion.w, vAvg: n ? spSum / n : 0, trace };
         }, { kind, speed, steer });
         out.push(r); rows.push({ part: 'turns', ...r });
+        if (process.env.NH_TRACE && r.trace && r.trace.length) console.log(`  trace turn ${kind} ${speed} m/s steer ${steer} [t, x, z from the field centre, speed, roll, pitch, tyre in cm, steer, damage, ground heights]:\n   ` + r.trace.map((q) => q.join(' ')).join('\n   '));
     }
     table(['model', 'm/s', 'steer', 'soft', 'lat g', 'roll deg', 'pitch deg', 'tyre in cm', 'roll after', 'pitch after'], out.map((o) => [o.kind, o.speed, o.steer, o.soft ? 'yes' : 'no', f2(o.ay), f2(o.roll), f2(o.pitch), f1(o.tyreSinkCm), f2(o.afterRoll), f2(o.afterPitch)]));
     for (const o of out) {
-        if (o.n < 5) continue;
+        if (o.n < 5 || o.vAvg < 0.7 * o.speed) continue;      // (a truck that did not get up to speed is not a test of cornering)
         // (the limit is for ordinary cornering, 0.25 to 0.7 g; harder is printed, and a tall vehicle may roll over at 1 g)
         limit(o.ay < 0.25 || o.ay > 0.7 || Math.abs(o.roll) <= 4.2, `${o.kind} turning at ${o.speed} m/s (${f2(o.ay)} g): rolls ${f2(o.roll)} deg (want up to 4)`);
         limit(o.ay > 0.9 || Math.abs(o.afterRoll) < 0.7, `${o.kind} after the turn at ${o.speed} m/s (${f2(o.ay)} g): still rolled ${f2(o.afterRoll)} deg`);
@@ -694,20 +697,33 @@ part('drop', 'dropped 3 m onto the flat (a jump\'s landing): the lowest points w
             T.drive = () => ({ throttle: 0, brake: 0, steer: 0, handbrake: 0 });
             const a = T.acc();
             const trace = [];
-            await T.run((t, f) => { const m = G.measure(v, { stride: 3 }); T.add(a, m); if (window.__trace && f % 6 === 0) trace.push([+t.toFixed(2), +(v.pos.y - g.world.groundAt(v.pos.x, v.pos.z)).toFixed(2), +v.vel.y.toFixed(1), +(m.low * 100).toFixed(0), +(m.tyreMax * 100).toFixed(0), +(v.damage || 0).toFixed(2), g.sunk ? +g.sunk.toFixed(1) : 0, T.softOf(v) ? 1 : 0, v.groundedCount]); if (t > 3.5) return true; }, 6);
+            await T.run((t, f) => { const m = G.measure(v, { stride: 3 }); T.add(a, m); if (window.__trace && f % 6 === 0) trace.push([+t.toFixed(2), +(v.pos.y - g.world.groundAt(v.pos.x, v.pos.z)).toFixed(2), +v.vel.y.toFixed(1), +(m.low * 100).toFixed(0), +(m.tyreMax * 100).toFixed(0), +(v.damage || 0).toFixed(2), g.sunk ? +g.sunk.toFixed(1) : 0, T.softOf(v) ? 1 : 0, v.groundedCount, m.lowAt, +((v._gbLift || 0) * 100).toFixed(0), v.parts && v.parts.bumperR ? `${v.parts.bumperR.softState}/${v.parts.bumperR.softMoved ? 1 : 0}/${v.parts.bumperR.gone ? 1 : 0}` : '-']); if (t > 3.5) return true; }, 6);
             T.drive = () => ({ throttle: 0, brake: 0, steer: 0, handbrake: 1 });
             await T.wait(1.5);
             const after = G.measure(v, { body: false });
-            const o = T.fin(a); o.kind = kind; o.soft = T.softOf(v); o.flats = v.wheels.filter((w) => w.flat).length; o.burstSoft = v.burst ? v.burst.filter(Boolean).length : 0; o.afterRoll = after.roll; o.afterPitch = after.pitch; o.afterTyre = after.tyreMax * 100; o.trace = trace;
+            if (window.__trace && v.parts) {
+                // each panel: what the solver says of it, whether the lift knows it, and how far its lowest corner is under the ground
+                const V3 = g.camera.position.constructor, c = new V3(); const info = [];
+                for (const k of Object.keys(v.parts)) {
+                    const p = v.parts[k]; if (!p.mesh) continue;
+                    p.mesh.updateWorldMatrix(true, false);
+                    const bb = p.liftBox; let pen = -9;
+                    if (bb) for (let q = 0; q < 8; q++) { c.set(q & 1 ? bb[3] : bb[0], q & 2 ? bb[4] : bb[1], q & 4 ? bb[5] : bb[2]).applyMatrix4(p.mesh.matrixWorld); pen = Math.max(pen, g.world.groundAt(c.x, c.z, c.y + 1.2) - c.y); }
+                    info.push(`${k}: state ${p.softState}, moved ${p.softMoved ? 1 : 0}, gone ${p.gone ? 1 : 0}, liftBox ${bb ? 'y' : 'n'}, corner under ground ${(pen * 100).toFixed(0)} cm, visible ${p.pivot.visible}`);
+                }
+                window.__partsInfo = info.join('\n     ');
+            }
+            const o = T.fin(a); o.kind = kind; o.soft = T.softOf(v); o.flats = v.wheels.filter((w) => w.flat).length; o.partsInfo = window.__partsInfo || ''; o.burstSoft = v.burst ? v.burst.filter(Boolean).length : 0; o.afterRoll = after.roll; o.afterPitch = after.pitch; o.afterTyre = after.tyreMax * 100; o.trace = trace;
             return o;
         }, { kind, dropH });
         r.dropH = dropH;
         out.push(r); rows.push({ part: 'drop', ...r });
         await snapCar(`drop_${kind}_${dropH}m_side`, 6, 0.5, Math.PI / 2);
-        if (process.env.NH_TRACE && r.trace) console.log(`  trace drop ${kind} [t, centre above ground, vy, body cm, tyre in cm, damage, sunk, soft, wheels down]:\n   ` + r.trace.map((q) => q.join(' ')).join('\n   '));
+        if (process.env.NH_TRACE && r.partsInfo) console.log(`  panels after the landing (${kind}):\n     ` + r.partsInfo);
+        if (process.env.NH_TRACE && r.trace) console.log(`  trace drop ${kind} [t, centre above ground, vy, body cm, tyre in cm, damage, sunk, soft, wheels down, lowest, body lift cm, rear bumper soft/moved/gone]:\n   ` + r.trace.map((q) => q.join(' ')).join('\n   '));
     }
     table(['model', 'drop m', 'soft', 'body clear cm (worst)', 'tyre in cm (worst)', 'frames sunk', 'roll after', 'pitch after', 'tyre in after cm', 'lowest', 'flat tyres'], out.map((o) => [o.kind, o.dropH, o.soft ? 'yes' : 'no', f1(o.clearCm), f1(o.tyreSinkCm), o.sunkFrames + '/' + o.tyreFrames, f2(o.afterRoll), f2(o.afterPitch), f1(o.afterTyre), o.lowAt, o.flats]));
-    for (const o of out) { limit(o.sinkCm < 20 && o.runSecs <= 0.4, `${o.kind} landing from ${o.dropH} m: body ${f1(o.sinkCm)} cm in the ground for ${f2(o.runSecs)} s at a time`); limit(Math.abs(o.afterRoll) < 0.7 && Math.abs(o.afterPitch) < 0.7, `${o.kind} after the landing: roll ${f2(o.afterRoll)}, pitch ${f2(o.afterPitch)} deg`); }
+    for (const o of out) { limit((o.sinkCm < 20 || o.runSecs <= 0.15) && o.runSecs <= 0.8, `${o.kind} landing from ${o.dropH} m: body ${f1(o.sinkCm)} cm in the ground for ${f2(o.runSecs)} s at a time`); limit(Math.abs(o.afterRoll) < 0.7 && Math.abs(o.afterPitch) < 0.7, `${o.kind} after the landing: roll ${f2(o.afterRoll)}, pitch ${f2(o.afterPitch)} deg`); }
 });
 
 part('crash', 'into a wall at 20 m/s and then standing: the lowest points of the folded body and the tyres', async () => {

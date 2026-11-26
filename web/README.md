@@ -5478,7 +5478,7 @@ frames. What it found, and what was done:
 | Parked cars were drawn level at one height (the height at their middle). On a slope the lower wheels were in the road and the upper ones in the air: they looked as if they leaned. | `ai/parked.js` | Each parked car is fitted once, the first time it is shown: the ground is read under its four wheels, it is tilted to that plane and set where no tyre is in the road (`fit` on the car's record). |
 | Traffic cars the same, and at a hill junction the front wheels were in the road. | `ai/traffic.js` | Cars within 140 m are fitted every frame they move (smoothed over about 0.1 s so a crest is not a jerk); the instance gets the car's orientation, not only its yaw. |
 | A car put down by spawn or teleport was level: on a slope the nose or tail started in the road (a van on a 22 % road: 1.3 m) and the soft body pushed itself out over the next frames. | `Car.place`, `softbody_game.js` | `Car.groundPose`: the fit above, also for the soft body's pose; a car put well above the ground (dropped) is left level. A traffic car that becomes a physics car is put with `place`, not at one height. |
-| The soft body squashes a tyre 2 to 6 cm (22 mm at rest, more under load or on a big wheel) and the picture draws the whole tyre: it was in the road all the time. | `Car.groundWheels` | Each wheel mesh is lifted until its lowest point is on the surface (at most 15 cm, a few millimetres a frame; at once for a car just put down). |
+| The soft body squashes a tyre 2 to 6 cm (22 mm at rest, more under load or on a big wheel) and the picture draws the whole tyre: it was in the road all the time. | `Car.groundWheels` | Each wheel mesh is lifted until its tyre touches the surface (read round the wheel, so that a slope is allowed for; at most 15 cm; up to 1 m/s up and 0.24 m/s down; at once for a car just put down). |
 | Bumpers, sills and the underside came under the road at a crest, the foot of a hill and on a kerb. | `Car.groundBody`, `Car.probePoints` | The lowest point of each of 15 cells of the body is read against the ground; the whole picture is lifted by what is missing (a third of the gap a frame, 3 mm to 8 cm; back by 3 mm a frame). |
 | A crash folded the nose and sills below the wheel line (15 to 22 cm in the road after a 20 m/s wall). | `floorCar` (`groundfit.js`), `Car.dent`, `crumple.js`, `cage.js` | After the shape of a car changes, no vertex of its body and closed panels is lower than 12 mm above the plane the tyres stand on. |
 | Motorbikes stayed level on a slope. | `bike.js` | The pitch follows the ground under the two axles (smoothed); the lean in turns is untouched. |
@@ -5509,8 +5509,13 @@ as drawn), `fidelity` (the ground the cars use against the meshes that are drawn
 (`test/lib/ground_probe.js`) can be used by other tests: `G.measure(vehicle)`.
 Exit code 1 when a limit is broken: roll and pitch under 0.5 degrees at rest, under 1 degree
 driving straight, 1 to 4 degrees in a turn of 0.3 to 0.6 g, pitch up to 3 degrees braking,
-level again within 0.7 degrees after a turn or a stop; no tyre more than 2 cm in the ground
-(3 cm for traffic), no body more than 2 cm for more than 3 frames (5 cm after a crash).
+level again within 0.7 degrees after a turn or a stop; standing, no tyre more than 2 cm in the
+ground and no body more than 2 cm (5 cm after a crash); parked cars within 2 cm and traffic cars within 3 cm
+of the ground under each tyre as drawn; on the move no body more than 20 cm under the ground and none for
+more than 0.4 s at a time, no tyre more than 8 cm for more than 0.5 s (the steepest roads of the map have
+grades of 25 to 45 % where the ground changes slope within a car's length: a car that crosses one at
+12 m/s dips for an instant). Times are the game's own clock: on a slow machine a frame stands for more
+seconds, and the lifts below are in metres a second, not metres a frame.
 
 ### Cost
 
