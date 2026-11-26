@@ -39,7 +39,7 @@ const EXPR_MIX = [
 // how many people get which level, and to what distance, by quality
 export const LOD = {
     verylow: { n0: 0, d0: 0, n1: 2, d1: 8, skin: 512, cloth: 512, strands: 0, strandN: 0 },      // (Very low: the painted level for two at most, blocks beyond)
-    low: { n0: 1, d0: 5, n1: 4, d1: 12, skin: 512, cloth: 512, strands: 0, strandN: 0 },
+    low: { n0: 1, d0: 5, n1: 4, d1: 12, skin: 512, cloth: 512, strands: 1, strandN: 0 },      // (Low: no strands, but the nearest head's cards are simulated: its hair hangs and swings)
     medium: { n0: 2, d0: 7, n1: 10, d1: 18, skin: 1024, cloth: 512, strands: 1, strandN: 2500 },
     high: { n0: 4, d0: 9, n1: 20, d1: 28, skin: 1024, cloth: 1024, strands: 2, strandN: 5000 },
     ultra: { n0: 6, d0: 11, n1: 30, d1: 36, skin: 1024, cloth: 1024, strands: 4, strandN: 5000 },

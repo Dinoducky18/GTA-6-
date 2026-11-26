@@ -9,12 +9,7 @@ import { ICON } from './kit.js';
 
 const TIP_FIRST = 150, TIP_EVERY = 260;      // seconds of play before the first tip, and between tips
 const JOB_EVERY = 24;                        // seconds between two missions announcing themselves
-const TIPS = [
-    (s, d) => `${s.name} is ${d} from you. Worth a look.`,
-    (s, d) => `Nothing on? ${s.name}, ${d} away.`,
-    (s, d) => `Near you today: ${s.name} (${d}).`,
-    (s, d) => `People are talking about ${s.name}. It is ${d} from where you are.`,
-];
+// (the tips and the leads of the job texts: the dialogue's 'msg.tip' and 'msg.lead.*' decks, dialogue_phone.js)
 
 export function messagesApp(game, phone) {
     const open = (s) => {
@@ -82,9 +77,11 @@ export class Feed {
         try { info = M.info(best.id); at = M.startOf(best); } catch (e) { info = null; }
         if (!info) return false;
         const who = Array.isArray(info.who) && g.roster ? info.who.map((i) => g.roster.chars[i] && g.roster.chars[i].def.short).filter(Boolean) : [];
-        const what = best.kind === 'heist' ? 'The big one is ready when you are' : best.group === 'setup' ? 'Groundwork for the job' : 'I have work';
+        const D = g.dialogue, who1 = String(info.giver || '').split(/\s+/)[0].toLowerCase();
+        const lead = D ? D.line(D.count(`msg.lead.${who1}`) && best.kind !== 'heist' && best.group !== 'setup' ? `msg.lead.${who1}` : `msg.lead.${best.kind === 'heist' ? 'heist' : best.group === 'setup' ? 'setup' : 'job'}`, null, `msg:${who1}`) : '';
+        const what = lead || (best.kind === 'heist' ? 'The big one is ready when you are.' : best.group === 'setup' ? 'Groundwork for the job.' : 'I have work.');
         const blurb = info.blurb ? ` ${info.blurb}` : '';
-        const text = `${what}: ${info.name}.${blurb}${who.length ? ` (${who.join(' or ')} only.)` : ''}${info.countyName ? ` ${info.countyName}.` : ''}`;
+        const text = `${what} Job: ${info.name}.${blurb}${who.length ? ` (${who.join(' or ')} only.)` : ''}${info.countyName ? ` ${info.countyName}.` : ''}`;
         ph.notify({ from: info.giver || 'Unknown number', text, kind: 'job', wp: at ? { x: at.x, z: at.z, label: info.name } : null });
         return true;
     }
@@ -106,7 +103,9 @@ export class Feed {
         }
         if (!best) return false;
         this.lastTip = best.id;
-        const text = TIPS[Math.abs(this.tipN++) % TIPS.length](best, dist(Math.sqrt(bd)));
+        const D = g.dialogue, d = dist(Math.sqrt(bd));
+        const moment = { w: g.world && g.world.weather && /rain|storm|drizzle/.test(g.world.weather.kind) ? 'rain' : g.world && g.world.weather && g.world.weather.kind === 'snow' ? 'snow' : 'clear', h: g.hour >= 22 || g.hour < 4.5 ? 'night' : g.hour < 11.5 ? 'morning' : g.hour < 18 ? 'day' : 'evening' };
+        const text = D ? D.line('msg.tip', moment, 'tip', { what: best.name, d }) : `${best.name} is ${d} from you. Worth a look.`;
         ph.notify({ from: 'Meridian Life', text, kind: 'tip', wp: { x: best.x, z: best.z, label: best.name } });
         return true;
     }

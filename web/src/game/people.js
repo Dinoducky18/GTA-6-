@@ -229,6 +229,9 @@ export class People {
         this.heat = sun * sun * (1 - (w.rain || 0)) * (1 - (w.overcast || 0) * 0.6) * (1 - (sky.dusk || 0));
         const cam = game.camera;
         cam.getWorldDirection(_cf);
+        // the hair blows the way the weather does (the wind in m/s, the way it blows) and gets wet in the rain
+        const hr = this.pool.hair;
+        if (hr) { const ws = w.windSpeed !== undefined ? w.windSpeed : (w.wind || 0) * 8; hr.wind.set((w.windX !== undefined ? w.windX : 1) * ws, 0, (w.windZ !== undefined ? w.windZ : 0) * ws); hr.rain = w.rain || 0; }
         this.pool.begin(this.time);
         this.updatePlayer(dt, game);
         this.updatePeds(dt, game);
@@ -313,7 +316,7 @@ export class People {
         } else {
             if (pr.rag) this.ragEnd(pr, fig);
             this.knockMax = 0;
-            if (pl.swimming) { an.play('swim', {}, 0.3); effort = 0.5; }
+            if (pl.swimming) { an.play('swim', {}, 0.3); effort = 0.5; fig.hairWet = 1; }
             else if (pl.sitting) an.play('sit', pl.sitting, 0.25);          // on a chair, a sofa, a bar stool (world/interiors)
             else if (pl.lying) an.play('down', { k: 1, spin: 0 }, 0.3);     // asleep in a bed
             else if (!pl.onGround) an.play(pl.vel.y < -7.5 ? 'fallFlail' : 'air', { vy: pl.vel.y }, 0.12);
@@ -357,6 +360,10 @@ export class People {
     // Pose a figure at the wheel (or the bars) of a vehicle whose body frame is M.
     seated(fig, an, v, M, info, dt, player) {
         fig.parent = M;
+        // the air in the cabin: a roofed car shuts the wind out, less so with a window down or a pane broken (the hair feels the rest)
+        let shut = 0;
+        if (v.type === 'car' && !(v.spec && v.spec.open) && !v.convertible) { let broken = 0; if (v.paneState) for (const k in v.paneState) if (v.paneState[k] >= 2) broken++; shut = 1 - Math.min(1, (v.windowsDown ? 0.7 : 0) + broken * 0.3); }
+        fig.hairShelter = shut; fig.hairSeat = v.type === 'car' ? 1 : 0;      // (the seat's back holds the hair)
         const s = info.seat;
         fig.pos.set(s.x, s.y, s.z); fig.yaw = 0;
         const steer = v.steerAngle !== undefined ? v.steerAngle : (v.steer || 0);     // left is positive
@@ -572,6 +579,7 @@ export class People {
             } else {
                 an.move(p.cur || 0, dt);
                 // (an umbrella is held up like a phone: game/weather/wxpeople.js draws it)
+                fig.hairCover = p.umbrella ? 1 : 0;
                 if (this.time > e.lookAt) an.playUpperBody(p.umbrella ? 'phone' : e.habit > 0.93 ? 'text' : e.habit > 0.88 ? 'phone' : null);
                 effort = (p.cur || 0) > 2.5 ? 0.6 : 0.05;
             }

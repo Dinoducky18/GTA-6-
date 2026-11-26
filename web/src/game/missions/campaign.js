@@ -45,7 +45,7 @@ export const STORY_MISSIONS = [
         blurb: 'A note under the wiper of Mara\'s car: an address in the Old Quarter and a time. Three other people got the same note.',
         reward: { money: 500, rep: 5 },
         steps: [
-            sc([['odile', 'Thank you for coming. All four of you, which I did not expect.'], [1, 'Your note said you knew about the container.'], [2, 'Mine said you knew about the last target.'], [3, 'Mine was about a lock I fitted in ninety-eight.'], [0, 'Mine just had my plate number on it.'], ['odile', 'I know a little about everyone. That is my trade. Yours is about to change.']]),
+            sc([['odile', 'Thank you for coming. All four of you, which I did not expect. I had a bet with myself.'], [1, 'Your note said you knew about the container.'], [2, 'Mine said you knew about the last target.'], [3, 'Mine was about a lock I fitted in ninety-eight. A very good lock.'], [0, 'Mine just had my plate number on it. That is how I knew you were serious.'], ['odile', 'I know a little about everyone. That is my trade. Yours is about to change.']]),
             { type: 'goto', at: { district: 'old', zone: 'old town', from: 'start', dist: [200, 400] }, text: 'Follow Odile\'s directions to the lock-up', car: true, r: 16, checkpoint: true, label: 'The lock-up' },
             sc([['odile', 'This is where we keep the things we have not stolen yet.'], [0, 'And what do you need me for?'], ['odile', 'You drive. The others will hear from me. Start with the man who wrecked your taxi.']]),
         ],
@@ -56,18 +56,18 @@ export const STORY_MISSIONS = [
         blurb: 'Odile calls everyone to the container port for the last split. Somebody else has been told to be there too.',
         reward: { money: 10000, rep: 40 },
         steps: [
-            sc([['hester', 'Before you go to the port. Marsh has been buying people this week. Somebody close to you.'], ['me', 'Odile.'], ['hester', 'I did not say that.']], undefined),
+            sc([['hester', 'Before you go to the port. Marsh has been buying people all week. Somebody close to you.'], ['me', 'Odile.'], ['hester', 'I did not say that. I would never say that. Out loud.']], undefined),
             { type: 'goto', at: { district: 'docks', zone: 'industrial', from: 'start', dist: [250, 450] }, text: 'Go to the container port for the split', car: true, r: 22, checkpoint: true, label: 'The split' },
-            { ...sc([['odile', 'I am sorry. Marsh offered me the whole county, and you were the price.'], ['me', 'Where is Tomas?'], ['odile', 'In a container on the quay, with two of Marsh\'s men. The money is in my car. You will not have time for both.']]) },
+            { ...sc([['odile', 'I am sorry. Marsh offered me the whole county, and you were the price. It is a very good county.'], ['me', 'Where is Tomas?'], ['odile', 'In a container on the quay, with two of Marsh\'s men. The money is in my car. You will not have time for both.']]) },
             { type: 'choice', key: 'tomas', text: 'Choose', prompt: 'Odile\'s men have Tomas on the quay. The money is driving away.', options: [{ v: 'save', label: 'Go back for Tomas' }, { v: 'run', label: 'Take the money and run' }] },
             { type: 'kill', if: { tomas: 'save' }, at: { from: 'prev', dist: [60, 120] }, n: 4, accuracy: 0.2, spread: 6, text: 'Get Tomas out: take down Marsh\'s men on the quay', label: 'The quay', checkpoint: true },
             { type: 'chase', if: { tomas: 'run' }, at: { from: 'prev', dist: [40, 80] }, car: 'escalade', paint: 0x0d0d10, speed: 20, hp: 0.9, text: 'Catch Odile\'s car and the money', label: 'Odile\'s car', checkpoint: true },
             { type: 'lose', stars: 3, why: 'Shooting at the container port', gun: true, text: 'Lose the police' },
         ],
         outro: [
-            { if: { tomas: 'save' }, lines: [[3, 'You came back. Nobody comes back.'], ['me', 'We are not nobody.']] },
-            { if: { tomas: 'run' }, lines: [['me', 'Tomas...'], ['hester', 'I am sorry. I heard on the scanner.']] },
-            { if: { trust: 'hester' }, lines: [['hester', 'The files went out this morning. Marsh is finished.']] },
+            { if: { tomas: 'save' }, lines: [[3, 'You came back. Nobody ever comes back.'], ['me', 'We are not nobody.']] },
+            { if: { tomas: 'run' }, lines: [['me', 'Tomas...'], ['hester', 'I am sorry. I heard it on the scanner. I wish I had not.']] },
+            { if: { trust: 'hester' }, lines: [['hester', 'The files went out this morning. Marsh is finished. He does not know yet. That is the best part.']] },
             { if: { trust: 'odile' }, lines: [['me', 'Odile is gone. Her people are ours now, whether we like it or not.']] },
         ],
     },
@@ -76,15 +76,15 @@ export const STORY_MISSIONS = [
 // Short scenes after a mission is passed (before the end screen), some of them only for
 // the choices made. { lines, if }.
 export const OUTROS = {
-    fare_game: [{ lines: [['odile', 'You did not kill him. Good. Dead men pay nobody.'], [0, 'What next?'], ['odile', 'Next, you meet the others properly.']] }],
-    crane_shift: [{ lines: [['ines', 'They will look for that truck for a week.'], [1, 'Let them look.']] }],
+    fare_game: [{ lines: [['odile', 'You did not kill him. Good. Dead men pay nobody.'], [0, 'What next?'], ['odile', 'Next, you meet the others properly. Wear something you can run in.']] }],
+    crane_shift: [{ lines: [['ines', 'They will look for that truck for a week. They will not look in the right place.'], [1, 'Let them look. It is good for them.']] }],
     long_shot: [{ lines: [['hester', 'His visitor is a courier, Abel Strand. And the warehouse belongs to a company Marsh\'s brother runs.'], [2, 'You are going to print it?'], ['hester', 'Not yet. I need the money, not just the faces.']] }],
-    ledger: [{ lines: [['odile', 'Two sets of books, and Marsh\'s name in both. Hester would kill for this.'], [3, 'Then do not give it to her.'], ['odile', 'I did not say I would.']] }],
-    greens_fees: [{ lines: [['hester', 'An envelope on the fourteenth hole. It is a start.']] }],
+    ledger: [{ lines: [['odile', 'Two sets of books, and Marsh\'s name in both. Hester would kill for this.'], [3, 'Then do not give it to her.'], ['odile', 'I did not say I would. I never say I would.']] }],
+    greens_fees: [{ lines: [['hester', 'An envelope on the fourteenth hole. It is a start. It is never the end.']] }],
     hard_shoulder: [{ lines: [['pell', 'You got my guns back from the police. Marsh will not like that. He sold them to me.']] }],
-    covered_bridge: [{ lines: [['odile', 'The tracker leads to every place Marsh keeps his cash. A bank, a jeweller\'s, a van, a port.'], ['me', 'All four?'], ['odile', 'One at a time.']] }],
-    glasshouse: [{ if: { approach: 'quiet' }, lines: [['odile', 'Not a shot fired. They will not even know until Monday.']] }, { if: { approach: 'loud' }, lines: [['odile', 'Every channel in the county is showing that bank. Lie low.']] }],
-    counting: [{ lines: [['ines', 'The Tidewater crew counted it for a week. We took it in ten minutes.']] }],
+    covered_bridge: [{ lines: [['odile', 'The tracker leads to every place Marsh keeps his cash. A bank, a jeweller\'s, a van, a port.'], ['me', 'All four?'], ['odile', 'One at a time. We are not animals.']] }],
+    glasshouse: [{ if: { approach: 'quiet' }, lines: [['odile', 'Not a shot fired. They will not even know until Monday. Take Monday off.']] }, { if: { approach: 'loud' }, lines: [['odile', 'Every channel in the county is showing that bank. Lie low. And stay off the balcony.']] }],
+    counting: [{ lines: [['ines', 'The Tidewater crew counted it for a week. We took it in ten minutes. Less, if they had stayed home.']] }],
 };
 
 // The choice at the end of Act 2.

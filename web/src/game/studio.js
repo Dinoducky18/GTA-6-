@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { Car } from '../vehicles/car.js';
 import { SPECS, modelName } from '../vehicles/carmodels.js';
 import { FigurePool } from './figure.js';
+import { bodyShapes, seatPlane, NSHAPE } from './hair.js';
 import { Bike, BIKE_NAMES } from '../vehicles/bike.js';
 import { Animator, ANIM_EVENTS } from './poses.js';
 import { ROSTER } from './humanroster.js';
@@ -55,7 +56,7 @@ export function runStudio(renderer, canvas) {
     scene.environment = pm.fromScene(envScene, 0, 0.1, 500).texture;
     const world = { groundAt: () => 0, normalAt: (x, z, n) => n.set(0, 1, 0), waterLevelAt: () => -100, colliders: { query: () => [] }, plan: { heightAt: () => 10 }, weather: { wet: 0 } };
     const st = {
-        scene, camera, renderer, world, cars: [], sun, hemi, sky, ground, updaters: [], time: 0,
+        THREE, bodyShapes, seatPlane, NSHAPE, scene, camera, renderer, world, cars: [], sun, hemi, sky, ground, updaters: [], time: 0,
         clear() { for (const c of st.cars) { scene.remove(c.group); if (c.dispose) c.dispose(); } st.cars = []; for (const p of st.people) p.fig.free(); st.people = []; st.need = 4; },
         people: [],
         // a figure doing something: clip and upper are names from poses.js; phase freezes a stride
@@ -220,7 +221,7 @@ export function runStudio(renderer, canvas) {
         prebuild.tick(6);
         if (!st.paused) st.step(st.fixedDt || dt);
         else if (st.need <= 0) return;      // nothing changed: do not draw the same picture again
-        else if (st.pool) st.step(0);
+        else if (st.pool && !st.hold) st.step(0);
         st.need--;
         if (st.orbit) { const a = st.time * 0.4; st.view(Math.sin(a) * 8, 2.4, Math.cos(a) * 8, 0, 0.7, 0); }
         renderer.render(scene, camera);

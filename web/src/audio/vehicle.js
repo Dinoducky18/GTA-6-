@@ -5,11 +5,15 @@
 // are moved every frame; nothing is created per frame.
 
 import { EngineSynth } from './engine.js';
-import { ENGINES, engineFor, makeGravel } from './dsp.js';
+import { ENGINES, engineOf, makeGravel } from './dsp.js';
 
 // a horn's reed: plenty of upper harmonics, which is where its bite is
 const HORN_PARTIALS = [0, 1, 0.92, 0.78, 0.82, 0.62, 0.5, 0.42, 0.3, 0.22, 0.15, 0.1, 0.07];
 const HORNS = { car: [420, 516], bike: [520, 655], boat: [300, 372], truck: [338, 418] };
+
+// the engine against the rest: guns, explosions and crashes are louder than an engine at full revs
+const ENGINE_LEVEL = 0.7;
+const onGroundNow = (v) => Math.min(1, (v.groundedCount === undefined ? 4 : v.groundedCount) / 3);
 
 export class VehicleSound {
     constructor(A) {
@@ -22,6 +26,7 @@ export class VehicleSound {
         this.spool = 0; this.prevLoad = 0; this.blowT = 0;
         this.surfT = 0; this.offroad = 0; this.sand = 0;
         this.skidOn = false; this.scrape = 0;
+        this.airT = 0; this.prevVy = 0; this.bumpT = 0; this.rollWet = 0;
         this.indT = 0; this.indOff = 0; this.indOn = false; this.blink = 0; this.hornOn = false;
 
         // ---- engine
@@ -77,8 +82,9 @@ export class VehicleSound {
         // scrape: metal dragged along a wall
         this.scrapeG = ctx.createGain(); this.scrapeG.gain.value = 0; this.scrapeG.connect(A.sfx);
         const sc = A.loop(A.noiseBuf);
+        this.scrapeF = [];
         for (const [fq, q, g] of [[1250, 5, 1], [2900, 6, 0.7], [5200, 4, 0.4]]) {
-            const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = fq; f.Q.value = q;
+            const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = fq; f.Q.value = q; f.nhBase = fq; this.scrapeF.push(f);
             const gg = ctx.createGain(); gg.gain.value = g;
             sc.connect(f).connect(gg).connect(this.scrapeG);
             A.drift(f.detune, 900, 0.3);
@@ -149,7 +155,7 @@ export class VehicleSound {
             if (v) {
                 const jet = v.type === 'plane' && v.T && v.T.kind === 'jet';
                 if (!jet) {
-                    const base = ENGINES[engineFor(v.type, v.kind)];
+                    const base = ENGINES[engineOf(v)];
                     this.cfg = { ...base, idle: (v.spec && v.spec.idle) || base.idle, redline: (v.spec && v.spec.redline) || base.redline };
                     this.engine.setType(this.cfg);
                 }
@@ -184,7 +190,7 @@ export class VehicleSound {
             A.set(e.rpm, Math.round(rpm), 0.025);
             A.set(e.load, Math.round(load * 100) / 100, 0.03);
         }
-        A.set(this.out.gain, jet ? 0 : (bonnet ? 1.15 : 1.0) * this.engineMix, 0.08);
+        A.set(this.out.gain, jet ? 0 : (bonnet ? 1.15 : 1.0) * ENGINE_LEVEL * this.engineMix, 0.08);
         A.set(this.tone.frequency, bonnet ? 12000 : 6500, 0.2);
         // ---- turbo and supercharger
         const turbo = v.turboWhine || 0, blower = v.superWhine || 0;
@@ -240,14 +246,28 @@ export class VehicleSound {
         }
         const onGround = !wheels ? 0 : type === 'car' ? Math.min(1, (v.groundedCount === undefined ? 4 : v.groundedCount) / 3) : type === 'plane' ? 1 : (v.airTime > 0.1 ? 0 : 1);
         const wet = game.world.weather.wet || 0;
+        // ---- the suspension: a thump when a jolt goes through the wheels, a heavier one on landing
+        if (wheels && v.vel && type === 'car') {
+            const vy = v.vel.y || 0, dvy = vy - this.prevVy;
+            this.bumpT -= dt;
+            if (onGroundNow(v) < 0.4) this.airT += dt;
+            else {
+                if (this.airT > 0.15 && speed > 1) A.shots.thump(Math.min(1, this.airT * 0.9 + speed / 70));
+                else if (dvy > 1.6 && speed > 3 && this.bumpT <= 0) { this.bumpT = 0.25; A.shots.thump(Math.min(0.7, dvy / 7)); }
+                this.airT = 0;
+            }
+            this.prevVy = vy;
+        }
         const sk = Math.pow(Math.min(1, speed / 40), 1.5) * onGround;
         const hard = 1 - this.offroad;
-        A.set(this.roll.g.gain, sk * (0.3 * hard + 0.12 * this.offroad), 0.1);
-        A.set(this.roll.f.frequency, Math.round(520 + speed * 14), 0.1);
+        A.set(this.roll.g.gain, sk * (0.3 * hard * (1 + 0.35 * wet) + 0.12 * this.offroad), 0.1);
+        // (a wet road: the tyres hiss, brighter and a little louder, and the spray behind them)
+        A.set(this.roll.f.frequency, Math.round(520 + speed * 14 + 320 * wet * hard), 0.1);
         A.set(this.rumble.g.gain, Math.pow(Math.min(1, speed / 35), 1.3) * onGround * (0.15 + 0.25 * this.offroad), 0.1);
         A.set(this.spray.g.gain, wet * sk * hard * 0.16, 0.2);
-        A.set(this.gravelG.gain, this.offroad * onGround * Math.min(1, speed / 9) * (this.sand ? 0.22 : 0.4), 0.08);
-        A.set(this.gravelF.frequency, this.sand ? 1800 : 9000, 0.1);
+        // (off the road: sand is a soft hiss, grass and earth a duller crackle, loose stones the full one)
+        A.set(this.gravelG.gain, this.offroad * onGround * Math.min(1, speed / 9) * (this.sand ? 0.22 : 0.34), 0.08);
+        A.set(this.gravelF.frequency, this.sand ? 1800 : 4600, 0.1);
         if (this.gravelSrc) A.set(this.gravelSrc.playbackRate, Math.round((0.55 + speed / 28) * 50) / 50, 0.1);
         // ---- squeal: only rubber on a hard dry-ish road sings
         const skid = v.skidAmount || 0;
@@ -269,13 +289,18 @@ export class VehicleSound {
         // ---- scrape
         const scr = v.scraping || 0;
         if (v.scraping !== undefined) v.scraping = 0;
-        this.scrape = Math.max(this.scrape * Math.exp(-dt / 0.12), Math.min(1, scr / 10));
-        A.set(this.scrapeG.gain, this.scrape * 0.2, 0.04);
+        this.scrape = Math.max(this.scrape * Math.exp(-dt / 0.12), Math.min(1, scr / 6));
+        A.set(this.scrapeG.gain, this.scrape * 0.4, 0.04);
+        // (the faster it slides, the higher it screams: the bands follow the sliding speed)
+        for (const f of this.scrapeF) A.set(f.frequency, Math.round(f.nhBase * (0.65 + 0.7 * this.scrape) / 10) * 10, 0.05);
         // ---- wind
         const wk = Math.min(1, speed / (type === 'plane' ? 110 : 60));
-        A.set(this.wind.g.gain, wk * wk * (type === 'plane' ? 0.7 : 0.5) + 0.01, 0.15);
-        A.set(this.wind.f.frequency, Math.round(300 + speed * (type === 'plane' ? 6 : 13)), 0.15);
-        A.set(this.buffet.g.gain, wk * wk * wk * 0.35, 0.2);
+        // (a shut cabin keeps most of the wind out, and what gets in is the low part; an open
+        // window lets it all in, and at speed it throbs below; a bike, a boat or an open car has all of it)
+        const st = A.spaces.state, inCab = type === 'car' && st.inCar, wm = inCab ? 0.25 + 2.6 * st.open : 1, cab = inCab ? 1 - st.open : 0;
+        A.set(this.wind.g.gain, wk * wk * (type === 'plane' ? 0.7 : 0.5) * wm + 0.01, 0.15);
+        A.set(this.wind.f.frequency, Math.round((300 + speed * (type === 'plane' ? 6 : 13)) * (1 - 0.35 * cab)), 0.15);
+        A.set(this.buffet.g.gain, wk * wk * wk * 0.35 * (inCab ? 0.3 + 1.7 * st.open : 1), 0.2);
         // ---- water
         const boat = type === 'boat';
         A.set(this.water.g.gain, boat ? 0.05 + Math.min(0.3, speed / 45) : 0, 0.2);

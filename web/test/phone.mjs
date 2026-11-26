@@ -241,7 +241,7 @@ try {
         await frames(4);
         const call = await ev(() => { const g = window.__NH, ph = g.phone, sp = g.audio && g.audio.speech; return { said: ph.said, sub: document.getElementById('subs') ? document.getElementById('subs').textContent : '', calls: ph.calls.slice(0, 2), callT: ph.callT, talking: sp ? !!(sp.talking || sp.q.length) : null, upper: g.people.playerAnim.upper ? g.people.playerAnim.upper.name : null, held: g.people.playerFig.held === ph.mesh, vis: ph.mesh.visible }; });
         log(`a call to Dez: ${JSON.stringify(call)}`);
-        check(call.said && /Dez|crane|heavy|kettle/.test(call.said) && call.calls[0] && /Dez/.test(call.calls[0].name) && call.callT > 1, `calling Dez said nothing or was not logged (${JSON.stringify(call)})`);
+        check(call.said && call.said.length > 8 && call.sub.includes(call.said.slice(0, 12)) && call.calls[0] && /Dez/.test(call.calls[0].name) && call.callT > 1, `calling Dez said nothing or was not logged (${JSON.stringify(call)})`);
         check(call.sub.includes(call.said.slice(0, 20)), `the call has no subtitle ("${call.sub}")`);
         check(call.upper === 'phone' && call.held, `on foot the phone is not at the ear during a call (${call.upper}, held ${call.held})`);
         await pic('31_call');

@@ -78,7 +78,7 @@ export class Weapons {
         this.game = game;
         this.world = game.world;
         this.fx = new GunFx(game.scene);
-        this.fx.density = game.settings.effects === 'reduced' ? 0.5 : 1;
+        this.fx.density = game.eff.effects === 'reduced' ? Math.min(0.5, game.floorK ? game.floorK.fx : 1) : 1;
         this.surf = new Surfaces(game.world);       // what a bullet has hit, and what that looks like
         this.lastSurf = '';                         // the surface of the last impact (the tests read it)
         this.sound = new GunAudio(game.audio);

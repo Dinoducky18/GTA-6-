@@ -671,6 +671,7 @@ export class Style {
             this.apply();
             g.ui.toast(total > 0 ? `${this.mode === 'clothes' ? 'Bought and on' : this.mode === 'barber' ? 'Done' : 'Inked'}: ${cash(total)}` : 'Changed', { kind: 'good', key: 'style', secs: 2.5 });
             if (this.site && total >= 400) this.remark(this.site, total);
+            else if (g.charVoice && total > 0) g.charVoice.say('shop');
             this.render();
             if (g.autosaveSoon) g.autosaveSoon('shop');
         }
@@ -690,16 +691,25 @@ export class Style {
         if (last !== undefined && g.realTime - last < 90) return;
         this.greeted.set(site.id, g.realTime);
         const pick = (a) => a[Math.floor(Math.random() * a.length) % a.length];
-        const worth = this.worth(), W = this.cur.worn;
+        const worth = this.worth(), W = this.cur.worn, D = g.dialogue;
         let text;
-        if (W.mask) text = pick(GREET.mask);
-        else if (worth >= 2000) text = pick(site.kind === 'clothes' && site.band === 2 ? GREET.richDesigner : GREET.rich);
-        else text = site.kind === 'clothes' ? pick(GREET.clothes[site.band === 2 ? 1 : 0]).replace('%s', site.brand || site.name) : pick(GREET[site.kind]);
+        if (D) {
+            // the dialogue (dialogue_npc.js): no line again soon, by the shop and by who is shopping
+            const deck = W.mask ? 'shop.mask' : worth >= 2000 ? 'shop.rich' : `shop.${site.kind}`;
+            text = D.line(deck, { p: site.band === 2 ? 'designer' : 'budget', h: undefined }, `keeper:${site.id}`, { shop: site.brand || site.name });
+        }
+        if (!text) {
+            if (W.mask) text = pick(GREET.mask);
+            else if (worth >= 2000) text = pick(site.kind === 'clothes' && site.band === 2 ? GREET.richDesigner : GREET.rich);
+            else text = site.kind === 'clothes' ? pick(GREET.clothes[site.band === 2 ? 1 : 0]).replace('%s', site.brand || site.name) : pick(GREET[site.kind]);
+        }
         this.say(site, text);
     }
     remark(site, total) {
+        const D = this.game.dialogue;
         const pick = (a) => a[Math.floor(Math.random() * a.length) % a.length];
-        this.say(site, total >= 2000 ? pick(['A pleasure. Do come again.', 'Excellent taste, if I may say.']) : pick(['Suits you.', 'Good choice. Wear it well.']));
+        const text = D ? D.line('shop.thanks', { f: total >= 2000 ? ['big'] : [] }, `keeper:${site.id}`) : '';
+        this.say(site, text || (total >= 2000 ? pick(['A pleasure. Do come again.', 'Excellent taste, if I may say.']) : pick(['Suits you.', 'Good choice. Wear it well.'])));
     }
 
     // ------------------------------------------------------------------ the camera, while the screen is open

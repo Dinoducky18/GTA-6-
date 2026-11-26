@@ -176,7 +176,7 @@ try {
     await goTo('s.kind === "clothes" && s.band === 0');
     await pressE();
     const remark = await page.evaluate(() => window.__NH.style.lastLine);
-    check(/outfit|shopping|dress/.test(remark), `a keeper remarks on an expensive outfit ("${remark}")`);
+    check(/outfit|shopping|dress|fitting|suit|wear|look|taste|style/i.test(remark), `a keeper remarks on an expensive outfit ("${remark}")`);
     await leave();
 
     // ---------------------------------------------------------------- the barber

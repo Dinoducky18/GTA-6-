@@ -85,6 +85,7 @@ class Voice {
         this.hrtf = false;
         this.x = 0; this.y = 0; this.z = 0; this.k = KINDS.impact;
         this.occ = 0; this.occT = 0; this.started = 0;
+        this.delay = 0;           // a one-shot's travel time: distance / 343 m/s
     }
 }
 
@@ -266,7 +267,9 @@ export class Spatial {
             v = worst;
         }
         this.newThisFrame++; this.startsThisFrame++;
-        v.owner = 'shot'; v.k = k; v.score = score; v.until = now + 0.3; v.started = now;
+        // (sound takes time: three seconds a kilometre, up to 3 s for the farthest that is heard)
+        v.delay = Math.min(3, d / SOUND_SPEED);
+        v.owner = 'shot'; v.k = k; v.score = score; v.until = now + 0.3 + v.delay; v.started = now;
         v.x = x; v.y = y; v.z = z;
         v.occ = this.occlusion(x, y, z); v.occT = OCC_EVERY;
         this.place(v, x, y, z, d, g, now, true);
@@ -377,7 +380,7 @@ export class Spatial {
                 v = worst;
             }
             if (v.pendingInput) { this.cut(v.pendingInput, v.input); v.pendingInput = null; }
-            v.owner = em; em.voice = v; v.score = em.score; v.k = em.k;
+            v.owner = em; em.voice = v; v.score = em.score; v.k = em.k; v.delay = 0;
             em.input.connect(v.input);
             if (em.faded) { em.faded = false; em.input.gain.cancelScheduledValues(now); em.input.gain.setTargetAtTime(1, now, 0.02); }
             v.occ = em.occ = this.occlusion(em.x, em.y, em.z); v.occT = OCC_EVERY * Math.random();

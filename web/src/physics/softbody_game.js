@@ -368,14 +368,14 @@ function demote(game, car, fresh) {
 // before play begins. Made in the first frame of play it was one long frame (300 ms on a
 // laptop: the worker's source is put together from the modules' text, then parsed).
 export function softbodyWarm(game) {
-    if (game.soft || !game.settings.softBody) return;
+    if (game.soft || !game.eff.softBody) return;
     game.soft = { host: makeHost(game), cars: [], timer: 0, clock: 0 };
 }
 
 // Once per frame, before the game's own physics steps.
 export function softbodyFrame(game, dt) {
     let S = game.soft;
-    if (!game.settings.softBody) {
+    if (!game.eff.softBody) {
         if (S && S.cars.length) { for (const car of S.cars.slice()) demote(game, car); }
         return;
     }
@@ -383,7 +383,7 @@ export function softbodyFrame(game, dt) {
     if (!S) S = game.soft = { host: makeHost(game), cars: [], timer: 0, clock: 0 };
     if (S.host.quality !== game.settings.quality) { S.host.setQuality(game.settings.quality); S.simple = undefined; }
     // ("Crash detail: Simple": two soft bodies at most, the player's car and one that was hit)
-    const simple = crashDetailOf(game.settings) === 'simple';
+    const simple = crashDetailOf(game.eff) === 'simple';
     if (simple !== S.simple) { S.simple = simple; S.host.setQuality(game.settings.quality); if (simple && !game.softAll) S.host.cap = Math.min(2, S.host.cap); }
     // who should be a soft body: the player's car first, then the physics cars nearest to it
     S.timer -= dt; S.clock += dt;
