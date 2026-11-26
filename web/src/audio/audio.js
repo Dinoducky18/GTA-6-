@@ -1,6 +1,6 @@
 // All sound is synthesized with WebAudio: no audio files. Engines follow rpm and load,
 // tyres squeal with slip, wind rises with speed, rain and thunder follow the weather,
-// the city hums, crashes thump, horns and sirens sound, and three radio stations play
+// the city hums, crashes thump, horns and sirens sound, and nine radio stations play
 // music made up by a little sequencer as you drive.
 //
 // This file is the mixing desk: the context, the buses, the reverb, the limiter, the
@@ -10,7 +10,7 @@
 //   vehicle.js   the player's vehicle: engine, turbo, jet, tyres and road, wind, horn
 //   ambience.js  rain, thunder, the city, the sea, sirens, traffic going by
 //   oneshots.js  crashes, knocks, doors, the indicator, menu and race sounds
-//   radio.js     the three stations, the DJ, other cars' radios
+//   radio.js     the nine stations (songs.js makes the pop and hip-hop ones), the DJ, other cars' radios
 //   spatial.js   sounds with a place: a pool of voices with HRTF panning, distance, air,
 //                Doppler, buildings in the way, and a budget
 //   spaces.js    the reverb of the place (city canyon, suburb, country, underpass, rooms)
@@ -319,7 +319,15 @@ export class GameAudio {
         const tune = inCar && !(game.weapons && game.weapons.wheelOpen);
         if (tune && game.input.consume('radioNext')) { this.station = this.station >= STATIONS.length - 1 ? -1 : this.station + 1; this.radioText = ''; }
         if (tune && game.input.consume('radioPrev')) { this.station = this.station <= -1 ? STATIONS.length - 1 : this.station - 1; this.radioText = ''; }
-        if (!this.radioText) this.radioText = this.station >= 0 ? `Radio: ${STATIONS[this.station].name}` : 'Radio off';
+        // the HUD: the station, its kind of music, and the song on air (rebuilt only when one of them changes)
+        if (this.station >= 0) {
+            const tt = this.radio.nowTitle(this.station);
+            if (!this.radioText || tt !== this.nowTitle || this.shownStation !== this.station) {
+                const rs = STATIONS[this.station];
+                this.nowTitle = tt; this.shownStation = this.station;
+                this.radioText = `Radio: ${rs.name} (${rs.label})` + (tt ? `\n\u266A ${tt}` : '');
+            }
+        } else if (!this.radioText || this.shownStation !== -1) { this.shownStation = -1; this.radioText = 'Radio off'; }
         game.ui.setRadio(inCar ? this.radioText : '');
         // (the radio goes down under the chase music as it rises, and under speech)
         const sc = this.score.level, chase = sc > 0.25 ? Math.min(1, (sc - 0.25) / 0.5) : 0;

@@ -281,7 +281,7 @@ input[type=range]:focus-visible { outline: none; }
 #stars .on.new { animation: starpop 0.7s var(--ease) both; }
 #stars.blink .on { animation: starblink 0.5s steps(2) infinite; }
 #cards { margin-top: 0.1rem; }
-#radio { color: var(--aqua); font-weight: 700; margin-top: 0.15rem; min-height: 1.2em; }
+#radio { color: var(--aqua); font-weight: 700; margin-top: 0.15rem; min-height: 1.2em; white-space: pre-line; max-width: 19rem; line-height: 1.25; overflow-wrap: anywhere; }
 
 /* notifications: slide in from the right and stack */
 #toasts { display: flex; flex-direction: column; align-items: flex-end; gap: 0.4rem; margin-top: 0.6rem; }

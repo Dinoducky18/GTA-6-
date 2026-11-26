@@ -1,15 +1,17 @@
-// The car radio: three stations, each a small band that plays a tune in a key, written
-// out as patterns and played by a sequencer on a grid of sixteenth notes. Still
+// The car radio: nine stations. Three are small bands that play a tune in a key, written
+// out as patterns and played by a sequencer on a grid of sixteenth notes (below); six are
+// pop and hip-hop stations whose songs are made by the code as it plays (songs.js: dance-pop,
+// boom-bap, trap, cloud rap and R&B, bedroom pop, synth-pop; their drums are one-shot buffers
+// from kit.js). Still
 // synthesized (no audio files), but as instruments rather than beeps: every note has an
 // attack and a decay, filters open and close with the note, drums are noise and falling
 // sines, the timing swings and is never exactly on the grid, and the band sits in a
 // little room reverb.
-//   Harbor FM    synth pop in A minor, 104 bpm: octave bass, pad, an echoing arpeggio, a lead
 //   Pier Lounge  jazz lounge in D major, 88 bpm, swung: walking bass, electric piano, vibraphone, brushes
 //   Rust Radio   rock in E minor, 126 bpm: overdriven power chords, eighth-note bass, a pentatonic lead
-//
 //   Low Tide     chill in F, 76 bpm: soft kick, shaker, held electric piano, upright bass, vibraphone
-//   Circuit 9    house in G minor, 122 bpm: four on the floor, off-beat bass and open hats, chord stabs
+// (the dial: Neon Daydream FM, Pier Lounge, Rust Radio, Low Tide, Dusty Crates 91.7, Night Shift 808,
+// Velvet Haze, Cherry Pillow Radio, Laser Lagoon FM)
 // Each station plays its arrangement in a few keys, one song after another (STATIONS[].keys).
 //
 // It is heard from the car's speakers: small door speakers (no deep bass, a forward
@@ -21,6 +23,7 @@
 // into a loop (makeLoops) that a nearby car plays through its own glass (ambience.js).
 
 import { makeImpulse, makeNoise, rng32 } from './dsp.js';
+import { Band, SONG_STATIONS } from './songs.js';
 
 const LOOKAHEAD = 0.8;        // seconds of the song scheduled ahead of the clock (see sequence)
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
@@ -28,19 +31,9 @@ const PC = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A
 const chord = (root, ...tones) => ({ root: PC[root], tones: tones.map((t) => PC[t]) });
 
 export const STATIONS = [
+    SONG_STATIONS[0],
     {
-        name: 'Harbor FM', bpm: 104, style: 'synth', swing: 0.1, seed: 101, level: 1.7, pitch: 1.05,
-        dj: ['Harbor FM. Synth pop for the coast road, all night long.', 'You are locked to Harbor FM. Keep it between the lines out there.', 'Harbor FM. Downtown is jammed, so take the long way round and turn this up.'],
-        // sections of eight bars: which chords, who plays
-        form: ['intro', 'a', 'al', 'bl', 'al', 'break'], loopFrom: 1,
-        progA: [chord('A', 'A', 'C', 'E'), chord('F', 'F', 'A', 'C'), chord('C', 'C', 'E', 'G'), chord('G', 'G', 'B', 'D')],
-        progB: [chord('F', 'F', 'A', 'C'), chord('G', 'G', 'B', 'D'), chord('A', 'A', 'C', 'E'), chord('E', 'E', 'G', 'B')],
-        // melodies: for each bar, notes as [step, midi note, length in steps]
-        leadA: [[[0, 76, 6], [6, 74, 2], [8, 72, 4], [12, 69, 4]], [[0, 72, 6], [6, 69, 2], [8, 65, 4], [12, 69, 4]], [[0, 67, 4], [4, 72, 4], [8, 76, 6], [14, 74, 2]], [[0, 74, 6], [6, 71, 2], [8, 67, 4], [12, 71, 2], [14, 74, 2]]],
-        leadB: [[[0, 77, 4], [4, 76, 4], [8, 72, 8]], [[0, 79, 4], [4, 76, 4], [8, 74, 8]], [[0, 81, 6], [6, 79, 2], [8, 76, 4], [12, 72, 4]], [[0, 71, 6], [6, 72, 2], [8, 71, 4], [12, 64, 4]]],
-    },
-    {
-        name: 'Pier Lounge', bpm: 88, style: 'lounge', swing: 0.62, seed: 202, level: 1.7, pitch: 0.85,
+        name: 'Pier Lounge', label: 'Jazz lounge', titles: ['Blue Hour at the Pier'], bpm: 88, style: 'lounge', swing: 0.62, seed: 202, level: 1.7, pitch: 0.85,
         dj: ['Pier Lounge. Slow tunes for slow traffic.', 'This is Pier Lounge, where the bass walks so you do not have to.', 'Pier Lounge. Sit back. The bridge will wait.'],
         form: ['a', 'a', 'b', 'a'], loopFrom: 0,
         progA: [chord('E', 'E', 'G', 'B', 'D'), chord('A', 'A', 'C#', 'E', 'G'), chord('D', 'D', 'F#', 'A', 'C#'), chord('B', 'B', 'D', 'F#', 'A')],
@@ -49,7 +42,7 @@ export const STATIONS = [
         leadB: [[[0, 79, 4], [6, 78, 2], [8, 74, 6]], [[0, 73, 4], [6, 76, 2], [8, 69, 6]], [[2, 67, 2], [6, 71, 2], [8, 74, 2], [10, 76, 4]], [[0, 73, 6], [8, 69, 4], [12, 71, 2], [14, 73, 2]]],
     },
     {
-        name: 'Rust Radio', bpm: 126, style: 'drive', swing: 0, seed: 303, level: 1, pitch: 0.75,
+        name: 'Rust Radio', label: 'Rock', titles: ['Gravel in the Gearbox'], bpm: 126, style: 'drive', swing: 0, seed: 303, level: 1, pitch: 0.75,
         dj: ['Rust Radio! Loud guitars, no brakes.', 'Rust Radio. If the police are behind you, they are probably fans.', 'This is Rust Radio. Floor it.'],
         form: ['a', 'al', 'bl', 'al'], loopFrom: 0,
         progA: [chord('E', 'E', 'G', 'B'), chord('G', 'G', 'B', 'D'), chord('D', 'D', 'F#', 'A'), chord('A', 'A', 'C#', 'E')],
@@ -58,7 +51,7 @@ export const STATIONS = [
         leadB: [[[0, 72, 8], [8, 76, 8]], [[0, 74, 8], [8, 78, 8]], [[0, 79, 12], [12, 76, 4]], [[0, 71, 6], [6, 67, 2], [8, 64, 8]]],
     },
     {
-        name: 'Low Tide', bpm: 76, style: 'chill', swing: 0.18, seed: 404, level: 1.9, pitch: 0.95, keys: [0, -2, 3],
+        name: 'Low Tide', label: 'Chill electronics', titles: ['Salt on the Dashboard', 'Warm Rain, Long Road', 'Lighthouse Lullaby'], bpm: 76, style: 'chill', swing: 0.18, seed: 404, level: 1.9, pitch: 0.95, keys: [0, -2, 3],
         dj: ['Low Tide. Easy listening for the long way home.', 'You found Low Tide. Breathe out, the road will keep.', 'Low Tide, slow and warm, all through the night.'],
         form: ['intro', 'a', 'al', 'b', 'al', 'break'], loopFrom: 1,
         progA: [chord('F', 'F', 'A', 'C', 'E'), chord('E', 'E', 'G', 'B', 'D'), chord('D', 'D', 'F', 'A', 'C'), chord('C', 'C', 'E', 'G', 'B')],
@@ -66,19 +59,12 @@ export const STATIONS = [
         leadA: [[[0, 72, 6], [8, 76, 4], [12, 74, 4]], [[2, 71, 6], [10, 67, 6]], [[0, 69, 4], [4, 72, 4], [8, 77, 8]], [[0, 76, 6], [8, 72, 8]]],
         leadB: [[[0, 74, 8], [8, 77, 8]], [[0, 76, 4], [6, 72, 2], [8, 69, 8]], [[0, 70, 6], [8, 74, 4], [12, 77, 4]], [[0, 76, 12], [12, 72, 4]]],
     },
-    {
-        name: 'Circuit 9', bpm: 122, style: 'house', swing: 0.06, seed: 505, level: 1.5, pitch: 1.0, keys: [0, 5, -3],
-        dj: ['Circuit 9. Four on the floor, all over the county.', 'This is Circuit 9. The bass is the speed limit.', 'Circuit 9, wired for the night shift.'],
-        form: ['intro', 'a', 'al', 'break', 'bl', 'al'], loopFrom: 1,
-        progA: [chord('G', 'G', 'A#', 'D'), chord('G', 'G', 'A#', 'D'), chord('D#', 'D#', 'G', 'A#'), chord('F', 'F', 'A', 'C')],
-        progB: [chord('C', 'C', 'D#', 'G'), chord('D#', 'D#', 'G', 'A#'), chord('F', 'F', 'A', 'C'), chord('D', 'D', 'F#', 'A')],
-        leadA: [[[0, 79, 2], [3, 79, 2], [6, 77, 2], [8, 74, 4], [14, 74, 2]], [[0, 77, 2], [3, 74, 2], [6, 70, 4], [12, 74, 4]], [[0, 75, 4], [6, 79, 2], [8, 82, 4], [12, 79, 4]], [[0, 77, 6], [8, 72, 2], [10, 74, 6]]],
-        leadB: [[[0, 72, 4], [4, 75, 4], [8, 79, 8]], [[0, 79, 4], [4, 82, 4], [8, 79, 8]], [[0, 77, 4], [4, 81, 4], [8, 84, 8]], [[0, 81, 6], [6, 78, 2], [8, 74, 8]]],
-    },
+    SONG_STATIONS[1], SONG_STATIONS[2], SONG_STATIONS[3], SONG_STATIONS[4], SONG_STATIONS[5],
 ];
 // a station's songs: the same arrangement in other keys (keys: semitones from the first),
 // one song after another, so that a station does not play one tune for ever
 for (const st of STATIONS) {
+    if (st.song) continue;
     const keys = st.keys || [0];
     const tc = (c, k) => ({ root: (c.root + k + 12) % 12, tones: c.tones.map((t) => (t + k + 12) % 12) });
     const tl = (bars, k) => bars.map((bar) => bar.map(([a, n, l]) => [a, n + k, l]));
@@ -133,6 +119,8 @@ export class Radio {
         const cabMid = ctx.createBiquadFilter(); cabMid.type = 'peaking'; cabMid.frequency.value = 1700; cabMid.Q.value = 1; cabMid.gain.value = 5;
         const ampOut = ctx.createGain(); ampOut.gain.value = 0.26;
         this.amp.connect(drive).connect(cabHp).connect(cabMid).connect(cabLp).connect(ampOut).connect(this.bus);
+        // the pop and hip-hop stations' band (songs.js): wired to the bus only while one of them plays
+        this.band = new Band(this);
     }
 
     // Called every frame while the radio plays: schedule the steps that are due soon.
@@ -145,6 +133,7 @@ export class Radio {
             this.r = rng32(st.seed);
             this.echo.delayTime.setTargetAtTime(spb * 3, now, 0.05);     // a dotted eighth
             this.bus.gain.setTargetAtTime(st.level, now, 0.05);          // the stations are about equally loud
+            if (st.song) this.band.switchTo(st);
         }
         if (A.nextBeat <= 0) {
             // tuning in
@@ -191,6 +180,7 @@ export class Radio {
 
     // One sixteenth-note step of a station's arrangement.
     playStep(st, step, t0, spb) {
+        if (st.song) { this.band.step(st, step, t0, spb); return; }
         const r = this.r;
         const i = step % 16, bar = Math.floor(step / 16), b4 = bar % 4, sec = Math.floor(bar / 8);
         const form = st.form, n = form.length;
@@ -292,6 +282,7 @@ export class Radio {
     // Every frame: station is the station playing in the player's car (-1: none).
     update(dt, game, station) {
         const A = this.A;
+        if (this.band.on && !(this.cur && this.cur.song)) this.band.off(A.now());
         if (station !== this.lastSt) {
             this.hush();
             // a new station says who it is
@@ -313,7 +304,7 @@ export class Radio {
         if (!A.offline && sp && sp.hasVoice()) {          // (a file rendered offline cannot hold speech)
             this.talking = true;
             const line = sp.say(st.dj[this.lines[k]++ % st.dj.length], {
-                kind: 'dj', who: `dj${k}`, female: k === 1,
+                kind: 'dj', who: `dj${k}`, female: st.female !== undefined ? st.female : k === 1,
                 onStart: () => this.duck(true),
                 onEnd: () => { if (this.djLine === line) { this.djLine = null; this.talking = false; this.duck(false); } },
             });
@@ -333,8 +324,16 @@ export class Radio {
     // The station's sting: its first chord climbing in three notes, a sweep of noise up to
     // it, and the chord held; the band ducks for it.
     jingle(k, t) {
-        const A = this.A, ctx = A.ctx, st = STATIONS[k], ch = st.progA[0];
+        const A = this.A, ctx = A.ctx, st = STATIONS[k];
         this.duck(true);
+        if (st.song) {
+            // the pop and hip-hop stations' own sting (songs.js), then the band comes back
+            this.band.ident(st, t);
+            const end = t + 2.2, g = this.out.gain;
+            g.setTargetAtTime(1, end, 0.4); g.nhValue = 1;
+            return;
+        }
+        const ch = st.progA[0];
         const out = A.music;
         const sw = ctx.createBufferSource(); sw.buffer = A.noiseBuf;
         const sf = ctx.createBiquadFilter(); sf.type = 'bandpass'; sf.Q.value = 2;
@@ -355,6 +354,20 @@ export class Radio {
     }
 
     loopCount() { return STATIONS.length; }
+
+    // The title of the song on air (the ear is a look-ahead behind the scheduling).
+    nowTitle(k) {
+        const st = STATIONS[k], A = this.A;
+        if (!st) return '';
+        const spb = 60 / st.bpm / 4, step = Math.max(0, A.beat - Math.round(LOOKAHEAD / spb)), bar = Math.floor(step / 16);
+        // (once a bar: nothing is made every frame)
+        if (k === this.tK && bar === this.tBar) return this.tTitle;
+        this.tK = k; this.tBar = bar;
+        if (st.song) return (this.tTitle = this.band.titleAt(st, step));
+        const sec = Math.floor(bar / 8), n = st.form.length;
+        const idx = sec < n ? 0 : (1 + Math.floor((sec - n) / (n - st.loopFrom))) % st.songs.length;
+        return (this.tTitle = st.titles[idx % st.titles.length]);
+    }
 
     // Four bars of each station, rendered once into a loop for other cars' radios. Off
     // the main thread (an OfflineAudioContext), one station after the other.
@@ -563,7 +576,9 @@ async function renderLoop(A, k, OAC) {
     R.r = rng32(st.seed);
     R.bus.gain.value = st.level;
     R.echo.delayTime.value = spb * 3;
-    for (let s = 0; s < steps; s++) R.playStep(st, 128 + s, 0.01 + s * spb, spb);
+    let from = 128;
+    if (st.song) { R.band.switchTo(st); from = R.band.loopStep(st); }
+    for (let s = 0; s < steps; s++) R.playStep(st, from + s, 0.01 + s * spb, spb);
     const r = (await c.startRendering()).getChannelData(0);
     const out = A.ctx.createBuffer(1, n, sr), d = out.getChannelData(0);
     d.set(r.subarray(0, n));
