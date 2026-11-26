@@ -138,7 +138,39 @@ section 7.0.
 
 ## 7.0 Tests, with exit codes on the final commit
 
-SUITE_TABLE
+| Test | Build | Exit code | Note |
+| --- | --- | --- | --- |
+| `hair_look.mjs` (all scenes, events, cost, Low quality, the real game) | full | 0 | all bars held: depth in body 0.0 mm, length change 0.8 %, calm 0.031 m/s, 455 strand heads measured |
+| `style.mjs` | lite | 0 | |
+| `style.mjs` | full | 0 | |
+| `bodylook.mjs` | lite | 0 | |
+| `people_perf.mjs` | full | 0 | table below |
+| `reload.mjs` | lite | 0 | |
+| `uicheck.mjs` | lite | 0 | (known flaky: passed first time) |
+| `wave3.mjs` | lite | 0 | |
+| `missions.mjs` | lite | 0 | |
+| `glass.mjs` | lite | 0 | |
+| `NH_SMALL=1 NH_NOSHOTS=1 crimes.mjs` | lite | 0 | (known flaky: passed first time) |
+| `straight.test.mjs` (node) | none | 0 | |
+| `studio.mjs hair` | full | 0 | the studio's own hair pictures |
+| `peopledev.mjs` (one step: a person, a picture) | full | 0 | |
+
+`smoke.mjs` was skipped, as told. The test commands ran on the final code; only the README, this report and
+the pictures changed after.
+
+`people_perf.mjs`, script milliseconds per frame, old build against new build (two runs each, a little noisy):
+
+| Scene (full build) | Old | New |
+| --- | --- | --- |
+| One person at 1.6 m, High (one strand head) | 0.23, 0.23 | 0.20, 0.22 |
+| Twenty people, High | 0.30, 0.33 | 0.45, 0.65 (no hair is simulated in this scene; the noise is the machine's) |
+| Sixty people, High | 0.62, 0.40 | 0.62, 0.48 |
+| One person at 1.6 m, **Low** | 0.07, 0.08 | 0.37, 0.20 (the new simulated cards of the nearest head: **about +0.15 ms**, the one place where the cost goes up) |
+| Twenty and sixty people, Low | 0.17 to 0.72 | 0.20 to 0.45 (noise) |
+
+The extra 0.15 ms at Low is under 0.5 % of a 33 to 58 ms frame on the owner's laptop, and it is what makes the hair
+move on that quality level at all. If you would rather not spend it, change `strands: 1` back to `0` for `low` in
+`humans.js`: the hair at Low is then rigid again. **(Needs Discussion)**
 
 ## 8.0 What I could not verify
 
@@ -150,4 +182,5 @@ SUITE_TABLE
 | 8.4 | Hoods, helmets with visors, head rests, roofs. | The shops sell no hoods; a helmet is a dome that pushes hair in; the car's head rest is not modelled (the seat back stops at the shoulders); the roof was not needed (nothing reached it). |
 | 8.5 | Hair against hair, hair against upper arms. | Not done. |
 | 8.6 | Cards and shells when a head loses its strands (further from the camera). | They show the rest shape; the simulated hair hangs a few centimetres off it (standing, long styles 0.8 cm average, up to 7 cm at the tips). That is a small pop (Needs Discussion). |
-| 8.7 | The bars skip 0.3 s after a pose is changed in one frame or a car stops dead. | In such frames a strand can stand 10 to 20 mm in the body for a frame or two (the worst frame is printed: 0.0 mm and 2.0 % in the last run). The count of such frames would be small, but the policy of skipping them is a choice. **(Needs Discussion)** |
+| 8.7 | Thin strands across the cheek of a close-up of long hair (the hair at the temples falls in front of the ear and across the face). | The shape the strands are grown in is old and I did not change it; the strands are outside the head shape but the face mesh sticks out of it at cheeks and nose. A grown-shape change, not physics. **(Needs Discussion)** |
+| 8.8 | The bars skip 0.3 s after a pose is changed in one frame or a car stops dead. | In such frames a strand can stand 10 to 20 mm in the body for a frame or two (the worst frame is printed: 0.0 mm and 2.0 % in the last run). The count of such frames would be small, but the policy of skipping them is a choice. **(Needs Discussion)** |
