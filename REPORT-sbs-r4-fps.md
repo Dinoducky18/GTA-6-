@@ -99,7 +99,7 @@ Remaining causes (by time over the limit, this branch): streaming 194 ms, vehicl
 | floorgame.mjs (new), reload.mjs, uicheck.mjs, wave3.mjs, missions.mjs, glass.mjs | 0, 0, 0, 0, 0, 0 |
 | audio.mjs, music.mjs, activitymap.mjs --strict 1, skyflash.mjs verylow, NH_SMALL=1 NH_NOSHOTS=1 crimes.mjs | 0, 0, 0, 0, 0 |
 | stutter.mjs --only causes, budget.mjs --script 1 --views none | 0, 0 |
-| weather.mjs | WEATHER_RESULT |
+| weather.mjs | 1 on the first commit (a floor step reset a forced snowstorm to the player's weather setting, because the test leaves the tuner on and software drawing is slow); fixed (`applyFloor` keeps the weather), then 0. reload.mjs and floorgame.mjs were run again after that fix: 0, 0. The other browser tests ran before the fix, which touches only `applyFloor` |
 
 Changed in existing tests: `test/lib/play.mjs` leaves the tuner on with `NH_TUNER=1` (the other tests' own stop code still works). `pacing.test.mjs` needed no change (the floor runs beside `govern`, not inside it).
 
