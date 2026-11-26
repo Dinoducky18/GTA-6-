@@ -604,7 +604,7 @@ encounter.
 | Car chase | A real car is put on the road ahead and flees: its driver follows the roads, takes at each junction the road that leads away from the player, swerves round walls and cars, backs off when stuck. One or two patrol cars are put behind it and driven by the police AI's own `driveUnit` with the fleeing car as its quarry, sirens on. Stop it (ram it until its damage is past 1.1, hold it still beside you for three seconds, or shoot two tyres): the driver gets out with his hands up, the police pay $500 and more. Ram a patrol car and they are after you instead |
 | Drunk driver | A car weaving slowly along the road (the same driver, drunk: slow, steering in and out). Get in front of it or nudge it to a stop |
 | Robbery | The keeper stands at the shop's door shouting "Stop! Thief!"; the robber runs. Run into him, knock him down or shoot him (no crime: he is fair game) and he drops the bag. Walk over the bag, then either take it back to the keeper (a reward: $150 and a quarter of the takings) or walk 130 m off with it: the takings are yours, with a star and "Handling stolen goods" on the record |
-| A lift | Someone waves at the kerb. Stop: they walk up and get in, say where, and talk on the way (four lines, heard and in the subtitles; four different passengers). Drop them off 0.5 to 1.4 km away for a fare |
+| A lift | Someone waves at the kerb. Stop: they walk up and get in, say where, and talk on the way (four lines, heard and in the subtitles; eight different conversations: see Dialogue). Drop them off 0.5 to 1.4 km away for a fare |
 | Breakdown | A stranded car, bonnet up, its driver waving. Pull up: the driver asks for a push to the lay-by fifty metres on (push the car with yours; its handbrake comes off), or, if you came in a tow truck, hook it and take it to the nearest tow yard |
 | Street fight | Two people trade blows on the pavement. Walk up, **E: break it up**: half the time they stop (a small reward from a shopkeeper), half the time one of them turns on you: knock him down. Left alone for forty seconds, one goes down and the other runs |
 | Lost dog | A dog with a collar, by itself. **E: call it**, and it keeps to your heel while you walk (not in a car) to its owner 110 to 220 m away, who is on the map |
@@ -1759,6 +1759,54 @@ a murmur: a buzz at the voice's pitch through vowel formants, a syllable at a ti
 where the speaker stands (one long-lived voice of the spatial pool), with the subtitle if
 the line matters.
 
+**Dialogue (`game/dialogue*.js`, `audio/deck.js`, `audio/speechtext.js`, `game/charvoice.js`).**
+Every line the game can say is in one table of situations (`dialogue.js`; the writing is in
+`dialogue_chars.js` for the four, `dialogue_npc.js` for townsfolk, drivers, the police, shops,
+going-out places and jobs, `dialogue_phone.js` for texts, calls, meetings and receipts; the
+mission scenes stay in `missions/data.js` and `campaign.js`). A line is chosen from a deck
+(`audio/deck.js`), not at random: the cards just played go to the back, the last few plays of
+a situation (its window, 60 to 70 % of its plain lines, at most ten) are never drawn again, and
+a speaker does not repeat what they said lately. A line can carry tags (`p` persona, `d` district
+kind, `w` weather, `h` part of the day, `f` what the player is doing: a car at speed, a gun in hand,
+the police, a taxi, a mask) and is then preferred when the moment fits; plain lines fill the rest.
+What the game looks at is in `dialogue_ctx.js` (looked at when someone is about to speak, never per frame).
+
+| Who | Situations (each with at least four lines, most five to ten) |
+| --- | --- |
+| Mara, Dez, Lena, Tomas (`charvoice.js`, each with a voice of their own: Mara quick and dry, a taxi driver's eye for routes; Dez slow and large, weighing everything in tonnes and lunches; Lena clipped, counting breaths and metres; Tomas courteous and wry, seeing doors and latches) | hurt, kill, near miss, crash, being chased, losing the police, arrested, shopping, low health, night, rain, a good shot, a funny moment (a fall, the water), a landmark, meeting another of the four (and what each says to each of the others), idle remarks, a bar, a job done, the wanted level rising |
+| Townsfolk (`voicelines.js`) | a greeting by hour, weather, district and persona (suit, worker, student, elder, tourist, jogger, tough); bumped; knocked over; gunfire; hurt; a car taken; a car going too fast past them; a gun pointed at them; the police after the player; a taxi; a mask; the weather |
+| Drivers | their car hit; cut across |
+| Police | the stars rise (from the car, by what the player does), officers on foot, the chase, "lost him", the dispatch radio, busted |
+| Shopkeepers, barber, tattooist, gun shop, dealer; bar, club, gym, bowling, arcade, cinema | a greeting (the clothes shop by its band, a mask, a rich player), thanks after a good sale, the keeper as the player walks into a room |
+| Jobs and encounters | the taxi fare names the place, talks on the way, the rough ride, thanks or no tip; the paramedic's patient (aboard, at a knock, thanks); the bus (people boarding, late); tow and the stranded driver; the robbery's keeper; the offender who gives up; the drunk; the fighters; the bounty; the lost dog's owner; eight conversations of four lines for a lift |
+| Phone | each giver's own lead in a job text (Odile, Bram, Ines, Sunny, Hester, Pell, Ro, Cass, Noor), the tips by weather and hour, six greetings each when the four ring each other, sixteen exchanges when they meet, the receipts' closing lines |
+
+**Delivery (`audio/speech.js`, `audio/speechtext.js`).** The text is made fit for a voice first
+(`speakable`): "$250" is "two hundred fifty dollars", "km/h" "kilometres an hour", "Mr" "Mister",
+"10:30" "ten thirty", "14th" "fourteenth", "1998" "nineteen ninety-eight", "&" "and", markup and symbols
+dropped. A line over 80 characters is cut at the ends of sentences and, if a sentence is still
+over 110, at a comma, each piece said as its own utterance with a pause (0.14 s a comma, 0.34 s
+a full stop) between; a short line stays one piece. A mood changes rate, pitch and volume (calm,
+angry, scared, hurt, joking, whisper, shout, tired), so does the speaker's age and kind (elder, young;
+radio, cop). The voice: each named person is given the best of the device's local voices (the sex the
+device names, the accent they prefer, a natural kind over a robotic one) in a fixed order, a different one
+for each while there are voices enough, and the same one every time. Subtitles come with the voice (the missions'
+too, through the speech) piece by piece and go when it ends; a subtitle someone else put up is not wiped.
+Priorities: story over reactions (the police, the played character's own remarks, a townsperson's cry) over
+chatter (greetings, idle remarks, the radio's DJ); a higher class cuts a lower one that is being said unless
+that is more than 70 % said, a lower one never cuts a higher; one line at a time, one queued line a
+speaker, the same words not twice in twenty seconds. A voice that never says it has ended is cancelled after
+1.8 times the estimate and the line goes on to the next piece; a paused browser is resumed; a piece that has
+gone on over 8 s gets a pause and resume (browsers stop at about 15 s); a stale utterance is cleared before a new
+line; a finished utterance's handlers are let go and there is one listener (`dispose()` takes it off). The game
+music and the radio go down under any line that is not the DJ's, as before. Voices volume times the sound
+volume times the mood times the distance sets the loudness; Voices at 0 says nothing aloud and still shows the subtitle.
+
+**Not verified (dialogue).** Nobody has listened: the build machine has no audio device, and the tests use a
+stand-in for the browser's speech that keeps time like a voice. Which voices a device offers, how the mood
+multipliers sound on them (a whisper is only quiet, low and slow), whether the pauses between pieces feel natural,
+and how long a real voice takes over a line were not heard.
+
 **Acting.** The one who speaks acts it: a townsperson turns to the player, talks with
 hands and head (angry arms for a complaint) and the mouth opens and shuts with the
 syllables (`game.people.speak(ped, secs, mood)`, the poses' `talk` and `angry` actions and
@@ -2909,6 +2957,7 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | `web/test/audio_drive.mjs` | the sound's node budget over a busy drive in the real game (`[seconds=300] [quality=high]`; see Sound) |
 | `web/test/audio_glitch.mjs` | why the sound glitched: the real game with the radio on and the main thread slowed on purpose (normal, 45 ms more a frame, stalls of 0.25-0.9 s), the sound's own work counted; and offline, how much of the level moves in steps at 17 frames a second (`[secs=30]`, `NH_STRICT=1` fails on late notes or radio restarts; writes `audio/glitch.json`) |
 | `web/test/music.mjs` | the score and the spoken lines in the real game, speech stubbed: the menu theme, the settings rows, the score rising and falling with the wanted level, no nodes or connections per frame, a stall that skips the radio ahead, lines that never overlap, the Voices volume, a voice per character, the speaker acting, the murmur without voices, a mission scene spoken, and no pile-up over a busy few minutes (`[leakSeconds=180]`; writes `audio/music.json`) |
+| `web/test/dialogue.mjs` | every line the game can say and how it is chosen and delivered: the audit by source, at least 15 situations of 4 variants for each of the four, no line over 90 characters, no duplicate inside a situation, 10,000 draws per list that never repeat inside the window, numbers and symbols spelt out, long lines cut at clauses, the priority and interruption rules, subtitles in step with the voice, a stuck, paused or silent voice recovered, no listener or handler left behind, a 30-minute scripted session (repeats inside five minutes before and after); `node web/test/dialogue.mjs` (stand-in speech, no browser) and with `NH_HTML=...` also the lines in the real game (writes `audio/dialogue.json`) |
 | `web/test/phone.mjs` | the phone, worked with real key presses, clicks, the wheel and a stand-in gamepad: every screen (with a picture of each), waypoints from Map and Jobs, messages (badge, toast, buzz, the first mission's text, a tip), a call, the mechanic, the ambulance, the cab from the kerb to the receipt, the camera and a real download, the radio on foot, how it goes away and where it is refused, the saved state and old saves, and what it costs (see "The phone") |
 | `web/test/studio.mjs` | pictures from the studio: every vehicle in line-ups, close-ups, lamps at night, a damaged car, people and their poses, bikes; with the people pack also `roster` (all hundred people), `faces` (eight close-ups and the expressions), `hair` (styles swinging as the head turns and in wind), `skin` (dry and sweating), `gait` (walk, run and turn from the side), `ground` (feet on steps and a kerb) |
 | `web/test/anim.mjs` | frame sequences in the game: getting out, getting in, stealing a car, on foot, traffic by day and night |

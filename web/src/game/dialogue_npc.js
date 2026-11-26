@@ -10,8 +10,10 @@
 export const PED = {
     // the player walks up to someone, calm and unarmed
     greet: [
-        "Hey.", "Hi there.", "How's it going?", "Evening, if you can call it that.", "Mind how you go.",
-        "You lost? You look a bit lost.", "Don't mind me. Just standing.", "Morning. Or is it?",
+        "Hey.", "Hi there.", "How's it going?", "Mind how you go.",
+        "You lost? You look a bit lost.", "Don't mind me. Just standing.",
+        { t: "Morning. Or is it?", h: "morning" },
+        { t: "Evening, if you can call it that.", h: ["evening", "night"] },
         { t: "Morning. Coffee first, then talk.", h: "morning" },
         { t: "Early start, huh?", h: "morning" },
         { t: "Good morning. Don't step on the cat.", h: "morning" },
@@ -20,7 +22,7 @@ export const PED = {
         { t: "Afternoon.", h: "day" },
         { t: "Lunch hour. Everyone's in a mood.", h: "day" },
         { t: "Nice day to be somewhere else.", h: "day" },
-        { t: "Don't stand in the sun. Take it from me.", h: "day" },
+        { t: "Don't stand in the sun. Take it from me.", h: "day", w: ["clear", "hazy"] },
         { t: "Evening. Mind how you go.", h: "evening" },
         { t: "Heading home? Lucky you.", h: "evening" },
         { t: "Getting late, friend.", h: "evening" },

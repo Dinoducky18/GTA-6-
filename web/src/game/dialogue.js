@@ -44,7 +44,12 @@ export function partOfDay(h) { return h >= 4 && h < 11.5 ? 'morning' : h >= 11.5
 
 // {x} in a line, filled; and the first letter a capital
 export function fill(text, vars) {
-    let s = vars ? text.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? vars[k] : m)) : text;
+    // (a name that starts a sentence is capitalised: "Look at that. the tower" -> "The tower")
+    let s = vars ? text.replace(/\{(\w+)\}/g, (m, k, off, all) => {
+        if (vars[k] === undefined) return m;
+        const v = String(vars[k]);
+        return off === 0 || /[.!?]\s$/.test(all.slice(0, off)) ? v.charAt(0).toUpperCase() + v.slice(1) : v;
+    }) : text;
     if (s && !(vars && vars.nocap) && /^[a-z]/.test(s)) s = s[0].toUpperCase() + s.slice(1);
     return s;
 }
