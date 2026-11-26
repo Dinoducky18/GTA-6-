@@ -489,12 +489,13 @@ if (html) {
                 g.settings.voices = 0.9;
                 // the played character is hurt: their own remark, with their own name on the subtitle
                 if (g.mode === 'drive') g.exitVehicle && g.exitVehicle(true);
-                await sleep(1500);
+                await sleep(6000);
+                sp.stop('test', true); sp.kindUntil = {}; sp.gapUntil = 0;
                 const subs = []; const sub = g.ui.subtitle.bind(g.ui); g.ui.subtitle = (t, s, w) => { subs.push({ t, w }); return sub(t, s, w); };
                 S.said.length = 0; g.charVoice.last = {}; g.charVoice.prev.hp = 100;
                 g.weapons.health = 70; g.weapons.lastHurt = g.realTime;
                 for (let k = 0; k < 40 && !S.said.length; k++) await sleep(250);
-                o.hurt = { said: S.said.map((s) => s.text), sub: subs.filter((s) => s.w).map((s) => `${s.w}: ${s.t}`), who: ['Mara', 'Dez', 'Lena', 'Tomas'][g.who] };
+                o.hurt = { said: S.said.map((s) => s.text), sub: subs.filter((s) => s.w).map((s) => `${s.w}: ${s.t}`), who: ['Mara', 'Dez', 'Lena', 'Tomas'][g.who], dbg: { last: g.charVoice.last, hp: g.weapons.health, prev: g.charVoice.prev.hp, stats: sp.stats, q: sp.q.map((l) => l.text), talking: sp.talking && sp.talking.text, mode: g.mode, state: g.state, ct: g.charVoice.t } };
                 // the same remark does not come twice, the character is the same
                 o.mara = S.said.length ? S.said[0].voice : null;
                 // a keeper's line through the dialogue, a witness, a driver, the police
