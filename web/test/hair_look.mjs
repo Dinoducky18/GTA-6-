@@ -241,7 +241,7 @@ function pageLib(BAR) {
                 const s = HL.sample(p, dt);
                 if (!s) return;
                 const r = res[i]; r.slot++;
-                if (s.pen > r.pen) { r.pen = s.pen; const ss = hair0.inspect(p).st; r.where = `${s.where} at ${(k * dt).toFixed(2)} s (steps ${ss.steps}, jumped ${ss.jumped}, head speed ${ss.hv.length().toFixed(1)} m/s)`; }
+                if (s.pen > r.pen) { r.pen = s.pen; const ss = hair0.inspect(p.fig).st; r.where = `${s.where} at ${(k * dt).toFixed(2)} s (steps ${ss.steps}, jumped ${ss.jumped}, head speed ${ss.hv.length().toFixed(1)} m/s)`; }
                 if (s.len > r.len) { r.len = s.len; r.segWhere = `${s.segWhere} at ${(k * dt).toFixed(2)} s`; }
                 r.bad += s.bad;
                 if (s.snap && !r.snap) { r.snap = s.snap; r.snap.t = +(k * dt).toFixed(2); }
