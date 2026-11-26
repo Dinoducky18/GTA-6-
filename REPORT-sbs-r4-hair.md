@@ -113,7 +113,7 @@ with braids.
 | `before_hair_run_hang_side` / `after_hair_run_hang_side` | Before: the bob blown forward over the face, long hair a cloud. After: hair streams back, the ponytail trails behind and up, the braids swing back; the afro, mohawk and short styles keep their shape (`after_hair_run_stiff_side`). |
 | `before_hair_gale_hang` / `after_hair_gale_hang` | Before: hair hangs as in still air in a 14 m/s gale. After: long hair streams sideways, the ponytail flies. |
 | `before_hair_carOpen_hang` / `after_hair_carOpen_hang` | Open car at 22 m/s, the camera behind: before, the hair stayed put or fluffed up in place; after, the ponytail and braids stream flat back towards the camera and the long hair blows out behind the head. With the roof up the air moves with the car (`after_hair_carShut_hang`: the hair only lags the speed changes). |
-| `before_hair_low_run_hang_side` / `after_hair_low_run_hang_side` | Low quality: before, rigid cards; after, the nearest head (the ponytail) swings back. The others are further than 5 m of the quality's detail: still rigid (only one head is simulated at Low). |
+| `before_hair_low_run_hang_side` / `after_hair_low_run_hang_side` | Low quality: before, rigid cards; after, the nearest head (the ponytail) swings back. The others stay rigid: only one head is simulated at Low. |
 | `after_hair_walk_hang_side`, `after_hair_headturn_hang_side` | A ponytail swings behind a walker like a damped pendulum; a quick head turn lags and then follows. |
 | `after_hair_jump_hang_side`, `after_hair_fall_hang`, `after_hair_bike_hang`, `after_hair_swim_hang` | Hair floats up with a jump and settles after the landing; lies where it falls on the ground; streams back on a bike; hangs from the head swimming face down. |
 | `after_hair_rain_hang` | After 25 s of rain: darker, clumped, hanging flatter. |
@@ -131,7 +131,7 @@ builds, one after the other (three runs each, this machine, a little noisy):
 | 30 a second | 0.22 to 0.32 | 0.16 to 0.21 |
 | 17 a second | 0.22 to 0.24 | 0.15 to 0.23 |
 
-At Low quality one head costs the same again. The simulated head count is unchanged (Medium 1, High 2,
+At Low quality, which had no simulation, the nearest head now costs about the same per head (section 7.0). The simulated head count is unchanged (Medium 1, High 2,
 Ultra 4; Low now 1). Nothing is allocated in the frame by the new code. No shader program is added (the
 simulated cards at Low use the cards' own program with a second set of data). `people_perf.mjs` is in
 section 7.0.
@@ -181,6 +181,6 @@ move on that quality level at all. If you would rather not spend it, change `str
 | 8.3 | Cars and bikes in the real game with hair. | Cars and bikes are tested with a moving frame and the seat plane in the studio, and the game check covers the shelter of a shut car, wetness, the weather, a teleport and a switch; I did not drive a car in the game with the camera on the hair. |
 | 8.4 | Hoods, helmets with visors, head rests, roofs. | The shops sell no hoods; a helmet is a dome that pushes hair in; the car's head rest is not modelled (the seat back stops at the shoulders); the roof was not needed (nothing reached it). |
 | 8.5 | Hair against hair, hair against upper arms. | Not done. |
-| 8.6 | Cards and shells when a head loses its strands (further from the camera). | They show the rest shape; the simulated hair hangs a few centimetres off it (standing, long styles 0.8 cm average, up to 7 cm at the tips). That is a small pop (Needs Discussion). |
+| 8.6 | Cards and shells when a head loses its strands (further from the camera). | They show the rest shape; the simulated hair hangs a little off it (standing, soft styles: 0.8 cm on average and up to 7.4 cm at the tips; the old build 0.3 cm and up to 6.5 cm, so on average this is slightly worse). That is a small pop when a head changes level of detail. **(Needs Discussion)** |
 | 8.7 | Thin strands across the cheek of a close-up of long hair (the hair at the temples falls in front of the ear and across the face). | The shape the strands are grown in is old and I did not change it; the strands are outside the head shape but the face mesh sticks out of it at cheeks and nose. A grown-shape change, not physics. **(Needs Discussion)** |
-| 8.8 | The bars skip 0.3 s after a pose is changed in one frame or a car stops dead. | In such frames a strand can stand 10 to 20 mm in the body for a frame or two (the worst frame is printed: 0.0 mm and 2.0 % in the last run). The count of such frames would be small, but the policy of skipping them is a choice. **(Needs Discussion)** |
+| 8.8 | The bars skip 0.3 s after a pose is changed in one frame or a car stops dead. | In earlier versions of the work such frames showed a strand up to 20 mm in the body for a frame or two (a hair swung into the corner between head, neck and shoulders by a sudden stop); the cause was a neck shape that overlapped the skull, now fixed, and in the final run the worst single frame is 0.0 mm and 2.0 % (printed by the test). Skipping those frames in the bars is still a choice. **(Needs Discussion)** |
