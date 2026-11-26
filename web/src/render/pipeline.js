@@ -24,6 +24,7 @@ import { Ssao } from './ssao.js';
 import { Bloom } from './bloom.js';
 import { Grade } from './grade.js';
 import { FRAME } from './frame.js';
+import { GpuTimer } from './gputime.js';
 
 const HALF_FRAG = /* glsl */`
 uniform sampler2D tSrc; uniform vec4 uA; uniform vec2 uTexel;
@@ -73,7 +74,9 @@ export class Pipeline {
         this.frames = 0;
         this.allocations = 0;               // how often targets were (re)allocated: a test watches it
         this.ok = !!(renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'));
-        this.gpu = null;                    // timer queries, when asked for and available
+        this.gpu = null;                    // timer queries per pass, when asked for and available (tests)
+        this.gpuT = null;                   // the whole frame's graphics time (gputime.js), where the browser has the timer query
+        try { const t = new GpuTimer(renderer.getContext()); if (t.ok) this.gpuT = t; } catch (e) { /* none: nothing is shown */ }
         renderer.info.autoReset = false;
         this._shadowWrap();
     }
@@ -200,6 +203,8 @@ export class Pipeline {
     render(scene, camera, f) {
         const r = this.renderer, on = this.on, P = this.pass;
         r.info.reset();
+        const gt = this.gpuT && !this.gpu && this.gpuT.enabled ? this.gpuT : null;
+        if (gt) gt.begin();
         for (const n of NAMES) { const p = P[n]; p.ran = false; p.calls = 0; p.triangles = 0; p.last = 0; }
         this.setSize();
         const w = Math.max(8, Math.round(this.W * this.scale)), h = Math.max(8, Math.round(this.H * this.scale));
@@ -272,6 +277,7 @@ export class Pipeline {
         r.setRenderTarget(null);
         for (const n of NAMES) { const p = P[n]; p.ms = p.ran ? p.ms * 0.9 + p.last * 0.1 : p.ms * 0.9; }
         if (this.gpu) this.gpu.frame(P);
+        if (gt) gt.end();
         if (r.gpuMem) r.gpuMem.endFrame();
         this.frames++;
     }
@@ -313,6 +319,7 @@ export class Pipeline {
             for (const o of culled) o.frustumCulled = true;
             for (const [o, k, v] of empty) o[k] = v;
             Object.assign(this.on, saveOn);
+            if (this.gpuT) this.gpuT.reset();
             this.grade.snap = true;
             if (this.culler) this.culler.warming = false;
         }
@@ -358,6 +365,7 @@ export class Pipeline {
         if (this.copy) this.copy.dispose();
         this.ssao.release(); this.bloom.release(); this.grade.release();
         this.fs.dispose();
+        if (this.gpuT) this.gpuT.dispose();
         this.white.dispose();
         this.built = null;
     }

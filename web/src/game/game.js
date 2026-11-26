@@ -3,7 +3,7 @@
 // that make Port Meridian live.
 
 import * as THREE from 'three';
-import { qualityOf, saveGame, loadGame, hasSave, storageErrorText, QUALITY, listSaves, importSave } from '../core/settings.js';
+import { qualityOf, saveSettings, saveGame, loadGame, hasSave, storageErrorText, QUALITY, listSaves, importSave } from '../core/settings.js';
 import { SavesScreen } from '../ui/saves.js';
 import { clamp, wrapAngle } from '../core/rng.js';
 import { ROAD_BY_ID } from '../world/plan.js';
@@ -1124,11 +1124,27 @@ export class Game {
         this.measure(dt, performance.now() - t0);
     }
 
+    // The graphics chip's time, kept with the device (settings.device.gpu) so that a report from a machine says what a
+    // frame really costs there: the figure, the slowest 5 %, and what was being drawn. Written to the saved settings at most every 30 s.
+    recordGpu(gs) {
+        const s = this.settings, now = this.realTime || 0;
+        if (!s.device || typeof s.device !== 'object') return;
+        const r = this.post && this.post.pipeline ? this.post.pipeline.report() : null;
+        const rec = { ms: Math.round(gs.mean * 10) / 10, p95: Math.round(gs.p95 * 10) / 10, max: Math.round(gs.max * 10) / 10, n: gs.n, quality: this.quality.level || this.quality.name, drawn: r ? `${r.usedWidth}x${r.usedHeight}` : '', canvas: r ? `${r.width}x${r.height}` : '', step: this.floorLevel | 0 };
+        s.device.gpu = rec;
+        if (now - (this._gpuSaved || -1e9) < 30) return;
+        this._gpuSaved = now;
+        saveSettings(s);
+    }
+
     // The frame counter in the corner (Settings: Frame counter): frames a second over the
     // last few seconds and the slowest 1 % of frames, written twice a second.
     fpsMeter(ms, playing) {
         const el = this._fpsEl || (this._fpsEl = document.getElementById('fpsmeter'));
         if (!el) return;
+        // (the graphics chip's own time of the frame, where the browser can measure it: render/gputime.js; asked for only while the counter is shown)
+        const gt = this.post && this.post.pipeline && this.post.pipeline.gpuT;
+        if (gt) gt.enabled = this.settings.showFps !== false;
         if (!playing || this.settings.showFps === false) { if (!el.classList.contains('hidden')) el.classList.add('hidden'); return; }
         const F = this._fps || (this._fps = { buf: new Float32Array(240), i: 0, n: 0, t: 0 });
         if (!(ms > 0) || ms > 2000) return;
@@ -1141,7 +1157,9 @@ export class Game {
         // (the second line, while driving a car: "body: 180 nodes, 1,260 beams, 14 bent, 3 broken", crashfx.js)
         // (the second line: the floor's 1 % low of the last ten seconds and how much has been given up for it)
         const fl = this.tuner && this.tuner.floor, held = fl && fl.low > 0 ? fl.low >= 29.5 : true;
-        el.innerHTML = `<b>${Math.round(fps)}</b> FPS &middot; 1% low ${Math.round(low)}` + (fl ? `<br><i>floor 30: ${fl.low > 0 ? Math.round(fl.low) : '-'} ${held ? 'held' : 'at risk'}${this.floorLevel ? ` &middot; quality step ${this.floorLevel}/${FLOOR_LEVELS}` : ''}</i>` : '') + (this.crashFx ? this.crashFx.meterLine() : '');
+        const gs = gt && gt.ok && gt.n >= 8 ? gt.stats() : null;
+        if (gs) this.recordGpu(gs);
+        el.innerHTML = `<b>${Math.round(fps)}</b> FPS &middot; 1% low ${Math.round(low)}` + (fl ? `<br><i>floor 30: ${fl.low > 0 ? Math.round(fl.low) : '-'} ${held ? 'held' : 'at risk'}${this.floorLevel ? ` &middot; quality step ${this.floorLevel}/${FLOOR_LEVELS}` : ''}${gs ? ` &middot; gpu ${gs.mean.toFixed(1)} ms` : ''}</i>` : (gs ? `<br><i>gpu ${gs.mean.toFixed(1)} ms</i>` : '')) + (this.crashFx ? this.crashFx.meterLine() : '');
         el.className = fps < 25 ? 'bad' : fps < 45 ? 'ok' : '';
     }
 
