@@ -123,7 +123,7 @@ export class Traffic {
         // busy in the city, moderate in the suburbs, sparse in the country
         const P = this.game.playerPos();
         this.busy = this.busy === undefined ? this.world.busy(P.x, P.z) : this.busy + (this.world.busy(P.x, P.z) - this.busy) * 0.02;
-        return Math.round(this.max * this.game.settings.traffic * rush * this.busy * (this.weatherK ?? 1));      // (less of it in bad weather)
+        return Math.round(this.max * this.game.eff.traffic * rush * this.busy * (this.weatherK ?? 1));      // (less of it in bad weather)
     }
 
     // A new agent of `kind` on edge e, direction dir, lane, at s metres along the edge.

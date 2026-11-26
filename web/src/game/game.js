@@ -24,6 +24,7 @@ import { Fleet } from './fleet.js';
 import { GameAudio } from '../audio/audio.js';
 import { Perf } from '../core/perf.js';
 import { Pacing } from '../render/pacing.js';
+import { knobsAt, floorSettings, LEVELS as FLOOR_LEVELS } from '../core/floor.js';
 import { softbodyFrame, softbodyWarm } from '../physics/softbody_game.js';   // SOFT-BODY HOOK (optional)
 import { installCrashFx } from './crashfx.js';        // what a crash shows and how it feels
 import { installPeople } from './people.js';
@@ -66,6 +67,11 @@ export class Game {
         this.hour = 15.5;
         this.money = 500;
         this.resScale = this.settings.resScale;
+        // what the 30 fps floor has taken away (core/floor.js): `eff` is the settings with its changes over them
+        // (everything it does not change is read live from the player's settings behind it)
+        this.eff = Object.create(this.settings);
+        this.floorK = knobsAt(0);
+        this.floorLevel = 0;
         this.fpsShown = false;
         this.clock = new THREE.Clock();
         this.acc = 0;
@@ -326,7 +332,7 @@ export class Game {
     // furniture are drawn (up to what was built). Texture detail, edge smoothing and the
     // number of trees and props built need a restart (the menu offers one).
     applySettings() {
-        const s = this.settings;
+        const s = this.eff;          // (the player's settings, with the floor's changes over them)
         const q = qualityOf(s);
         const Q = this.quality, B = this.builtQuality || Q;
         Q.name = q.name;
@@ -335,8 +341,8 @@ export class Game {
         Q.drawDistance = q.drawDistance;
         Q.shadows = q.shadows;
         Q.shadowRange = q.shadowRange;
-        Q.treeNear = Math.min(q.treeNear, B.treeNear);
-        Q.propRadius = Math.min(q.propRadius, B.propRadius);
+        Q.treeNear = Math.min(q.treeNear, B.treeNear) * Math.max(0.25, this.floorK.veg);
+        Q.propRadius = Math.min(q.propRadius, B.propRadius) * Math.max(0.25, this.floorK.veg);
         this.resScale = s.resScale;
         this.camera.far = Math.max(q.drawDistance * 1.6, 16000);      // (the far ring is always in sight)
         this.camera.updateProjectionMatrix();
@@ -375,6 +381,23 @@ export class Game {
         this.ui.setRestartNeeded(this.needsRestart());
         this.pauseDraw = 3;
         this.resize();
+    }
+
+    // The 30 fps floor took something away or gave it back (core/floor.js, driven by core/autotune.js):
+    // the settings the game draws with are worked out again and applied the way a change in the menu is.
+    applyFloor(knobs, level) {
+        this.floorK = knobs;
+        this.floorLevel = level;
+        floorSettings(this.settings, knobs, this.eff, QUALITY[this.settings.quality].drawDistance);
+        this.halfRate = knobs.rate < 1;
+        this.applySettings();
+        // (the simulations that wait for every second frame: traffic, people on the street, animals)
+        this.halfSys = this.halfRate ? [this.traffic, this.peds, this.animals].filter(Boolean) : null;
+        if (this.halfSys) for (const h of this.halfSys) h._lagDt = 0;
+        const hairOff = knobs.hair < 1;
+        if (this.people && this.people.pool && this.people.pool.setQuality) this.people.pool.setQuality(hairOff ? 'low' : this.quality.level || this.quality.name);
+        if (this.interiors) this.interiors.setQuality(knobs.interiors < 1 || this.quality.level === 'verylow' ? 'verylow' : this.quality.name);
+        this.floorGlass = knobs.glass;
     }
 
     // What each system draws at this level (also at the start: Very low is Low to their
@@ -1087,7 +1110,9 @@ export class Game {
         let sum = 0; for (const v of a) sum += v;
         const fps = 1000 / (sum / a.length), low = 1000 / a[Math.min(a.length - 1, Math.floor(a.length * 0.01))];
         // (the second line, while driving a car: "body: 180 nodes, 1,260 beams, 14 bent, 3 broken", crashfx.js)
-        el.innerHTML = `<b>${Math.round(fps)}</b> FPS &middot; 1% low ${Math.round(low)}${this.crashFx ? this.crashFx.meterLine() : ''}`;
+        // (the second line: the floor's 1 % low of the last ten seconds and how much has been given up for it)
+        const fl = this.tuner && this.tuner.floor, held = fl && fl.low > 0 ? fl.low >= 29.5 : true;
+        el.innerHTML = `<b>${Math.round(fps)}</b> FPS &middot; 1% low ${Math.round(low)}` + (fl ? `<br><i>floor 30: ${fl.low > 0 ? Math.round(fl.low) : '-'} ${held ? 'held' : 'at risk'}${this.floorLevel ? ` &middot; quality step ${this.floorLevel}/${FLOOR_LEVELS}` : ''}</i>` : '') + (this.crashFx ? this.crashFx.meterLine() : '');
         el.className = fps < 25 ? 'bad' : fps < 45 ? 'ok' : '';
     }
 
@@ -1171,7 +1196,13 @@ export class Game {
             this.ui.hint(hint);
         } else this.ui.hint('');
         pt = P.lap('player', pt);
-        for (const sys of this.systems) if (sys.update) { sys.update(dt, this); pt = P.lap(sys.perfName || sys.constructor.name, pt); }
+        const half = this.halfSys, odd = this.stats.frames & 1;
+        for (const sys of this.systems) if (sys.update) {
+            // (the last step of the floor: the big simulations take every second frame, with the time of both)
+            if (half && half.indexOf(sys) >= 0) { if (odd) { sys._lagDt = (sys._lagDt || 0) + dt; continue; } sys.update(dt + (sys._lagDt || 0), this); sys._lagDt = 0; }
+            else sys.update(dt, this);
+            pt = P.lap(sys.perfName || sys.constructor.name, pt);
+        }
         this.checkSunk(dt);
         this.debris.update(dt, this.camera.position);
         pt = P.lap('debris', pt);
@@ -1319,16 +1350,16 @@ export class Game {
         // under 42 fps, and up a small step only after a long spell at the screen's full
         // rate; a rise that had to be taken back sets a ceiling and doubles the wait.
         if (this.settings.autoRes && this.state === 'playing') {
-            const A = this.autoRes || (this.autoRes = { win: new Float32Array(360), n: 0, t: 0, goodFor: 0, hold: 30, raisedAt: -1e9, ceiling: 9, setting: this.settings.resScale });
-            if (A.setting !== this.settings.resScale) { A.setting = this.settings.resScale; A.ceiling = 9; A.hold = 30; A.goodFor = 0; }
+            const A = this.autoRes || (this.autoRes = { win: new Float32Array(360), n: 0, t: 0, goodFor: 0, hold: 30, raisedAt: -1e9, ceiling: 9, setting: this.eff.resScale });
+            if (A.setting !== this.eff.resScale) { A.setting = this.eff.resScale; A.ceiling = 9; A.hold = 30; A.goodFor = 0; }
             if (A.n < A.win.length) A.win[A.n++] = raw * 1000;
             A.t += raw;
             if (A.t > 3 && A.n >= 20) {
                 const ms = Array.from(A.win.subarray(0, A.n)).sort((x, y) => x - y)[A.n >> 1];
                 const fps = 1000 / Math.max(1, ms);
                 A.t = 0; A.n = 0;
-                const top = Math.min(this.settings.resScale, A.ceiling);
-                const minScale = Math.min(this.settings.resScale, Math.max(0.45, this.settings.resScale * 0.5));
+                const top = Math.min(this.eff.resScale, A.ceiling);
+                const minScale = Math.min(this.eff.resScale, Math.max(0.45, this.eff.resScale * 0.5));
                 let ns = this.resScale;
                 // (measured against the frame-rate limit: at 30 a second, 30 is the goal, not a shortfall)
                 const goal = this.tuner ? Math.min(60, this.tuner.goalFps(this)) : this.settings.fpsCap > 0 ? Math.min(60, this.settings.fpsCap) : 60;
