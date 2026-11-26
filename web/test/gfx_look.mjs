@@ -122,9 +122,12 @@ for (const level of LEVELS) {
                     g.debugCam = { x: p.x + Math.sin(a) * d, y: p.y + 1.45, z: p.z + Math.cos(a) * d, yaw: a + Math.PI, pitch: -0.06 }; set(13, 'clear');
                 } else if (scene === 'interior') {
                     let id = null, b = null;
-                    for (const i of g.interiors.reg.near(city[0], city[1], 160)) {
-                        const inf = g.interiors.info(i);
-                        if (inf && inf.doors.length && inf.storeys >= 1 && inf.w > 8 && inf.d > 8) { id = i; b = inf; break; }
+                    for (const strict of [true, false]) {
+                        for (const i of g.interiors.reg.near(city[0], city[1], 200)) {
+                            if (id !== null) break;
+                            const inf = g.interiors.info(i);
+                            if (inf && inf.doors.length && !inf.special && inf.storeys >= 1 && inf.w > 9 && inf.d > 9 && inf.w < 36 && inf.d < 36 && (!strict || /shop|store|cafe|diner|bar|restaurant|market|office|lobby|bank|pharm/i.test(String(inf.use || '')))) { id = i; b = inf; }
+                        }
                     }
                     if (id !== null) { const d = b.doors[0]; g.player.place(d.x + d.nx * 2, g.world.groundAt(d.x, d.z), d.z + d.nz * 2, 0); T.door = { id, x: d.x, z: d.z, nx: d.nx, nz: d.nz, ground: b.ground }; }
                     g.__look = T; set(13, 'clear');

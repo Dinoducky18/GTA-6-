@@ -1397,6 +1397,27 @@ merge with the renderer's work none are compiled after the title at Low or High.
 - The longest a traffic car stood at the busy junction after the change was 92 s (one car
   in two minutes, against 60 s before): a case left to find.
 
+### Graphics round 4: more picture for the same frame time (`test/gfx_look.mjs`, `REPORT-sbs-r4-gfx.md`)
+
+The rule: nothing may cost frame time at the same level. What was done, and what each costs
+(the report has the before / after numbers and the pictures):
+
+| Change | Where | Cost at the same level |
+| --- | --- | --- |
+| GPU time of the frame, read from `EXT_disjoint_timer_query_webgl2` | `render/gputime.js`, `Pipeline.render`, `game.fpsMeter` | one query a frame, results read 3 frames late and never waited for; shown as `gpu 11.2 ms` on the counter's second line and kept in `settings.device.gpu` (ms, p95, level, drawn size); nothing where the browser has no timer query |
+| Split toning by time of day and weather, highlight shoulder, vignette | `render/grade.js` composite | a few multiply-adds in a pass that already exists; the numbers ease over about a second (`setLook`) so the picture never steps; the grain's hash is no longer computed while grain is off |
+| Dither at the canvas's own pixels (triangular, 0.6 of a step) | `render/grade.js` final pass | two interleaved-gradient-noise values a pixel; breaks the bands the stretched scene-size dither left in skies and fog |
+| Contrast-adaptive sharpen (replaces the fixed unsharp mask) | `render/grade.js` final pass | the same taps; a square root and a division |
+| Very low: the grade at the scene's size, then a one-tap upscale | `render/pipeline.js` (`upscale`), `grade.js` (`plain`) | the composite used to run over every canvas pixel at Very low; it now runs over the scene's (0.4 megapixels instead of 1 on a 1366 x 768 screen) and a one-tap pass follows |
+| Very low takes Low's textures (tier 0) | `assets/textures.js` `textureTier` | Very low had no entry in the table and loaded tier 2 (1024 px and normal maps, 350 MB more texture memory) |
+| Sea: each wave fades with distance by its own length; the per-pixel waves, normal-map layers and foam are not computed where they cannot show | `world/water.js` | fewer instructions on every distant sea pixel; the rings that crawled on the sea beyond 100 m are gone |
+| Sharper picture where there is room (`boost`) | `game.boostStep`, `main.js` resize, `core/floor.js` `dropBoost` | none on a device that only just holds its rate: the scene is drawn up to 1.5 x larger (steps of 5 %, never beyond the picture's size) only while the picture is at the size the settings ask for, the floor has taken nothing, the 1 % low is 8 % above the rate aimed at, and (with the GPU timer) the chip's 95th percentile is under 60 % of the frame; the first thing given back when the rate is threatened, before any step of the ladder; a rise that had to be taken back lowers the ceiling and doubles the wait |
+
+Tests: `node web/test/gfx_look.mjs` (the ten scenes at four levels: pictures and per-scene
+draw calls, triangles, programs, texture memory, drawn size, script ms and a pixel-cost
+model), `node web/test/gputime.test.mjs` (the timer against a fake context),
+`node web/test/boost.test.mjs` (the boost goes before the floor's ladder).
+
 ### The 30 fps floor (`core/floor.js`, `test/floor30.test.mjs`)
 
 The owner's goal: the **1 % low** (the frame rate of the slowest 1 % of frames) at 30 a
@@ -3124,6 +3145,8 @@ worker between frames, and a car the test places somewhere has to be there at on
 | `web/test/crumple.test.mjs` | plain node: the fold of the cheap model by speed and body type, the repair, and that the look a save keeps comes back to the millimetre (for a soft body: the solver's packed state) |
 | `web/test/session.mjs` | a scripted five-minute session at Very low, Low, Medium and High, every frame recorded: where the long frames come from (see "Performance: the game's own work in a frame") |
 | `web/test/stutter.mjs` | the frame-time distribution of four legs against the budgets of each quality level, the known causes of long frames each with a check of its own, the busy junction |
+| `web/test/gfx_look.mjs` | the graphics audit: ten scenes at four levels, a picture and the cost of each (draw calls, triangles, programs, texture memory, drawn size, script ms, pixel-cost model) |
+| `web/test/gputime.test.mjs`, `web/test/boost.test.mjs` | no browser: the GPU timer against a fake context; the picture boost goes back before the floor's ladder |
 | `web/test/budget.mjs` | draw calls and triangles per view against the budgets; `--script 1` the game's own work in a frame as well |
 | `web/test/floor30.test.mjs` | no browser: the real tuner and floor against a model machine from 0.25x to 5x an HD 620: 1 % low 30 within 20 s, no oscillation, margin, spikes, hand-made settings, saved state, failed tries |
 | `web/test/floorgame.mjs` | the ladder applied in the lite build: no program compiled, settings untouched, the tuner lowers a slow game |
