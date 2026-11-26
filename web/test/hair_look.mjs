@@ -1,7 +1,8 @@
 // Hair, looked at and measured (full build; the studio's bare stage, fixed time steps).
 //
 //   NH_HTML=web/dist/SBS-SandboxSimulator.html node web/test/hair_look.mjs [folder for pictures]
-//   NH_ONLY=walk,run node ...       only those scenes        NH_NOSHOTS=1   numbers only
+//   NH_ONLY=walk,run node ...       only those scenes (also: events, cost)     NH_GROUPS=hang   only those groups of four
+//   NH_NOSHOTS=1   numbers only
 //   NH_W=960 NH_H=540               size of the pictures
 //   NH_SHOTS=web/test/shots/hair    where the pictures go (default)
 //
@@ -36,6 +37,7 @@ const noShots = !!process.env.NH_NOSHOTS;
 if (!noShots) fs.mkdirSync(outDir, { recursive: true });
 const W = +(process.env.NH_W || 960), H = +(process.env.NH_H || 540);
 const only = process.env.NH_ONLY ? process.env.NH_ONLY.split(',') : null;
+const onlyGroups = process.env.NH_GROUPS ? process.env.NH_GROUPS.split(',') : null;      // e.g. hang,hatsA
 const BAR = { pen: 5, len: 3, restLen: 1, calm: 0.05 };
 
 // ---------------------------------------------------------------------------------------- the page side
@@ -125,7 +127,7 @@ function pageLib(BAR) {
                     const ex = (v1.x + rx - Cc.x) / Rr.x, ey = (v1.y + ry - Cc.y) / Rr.y, ez = (v1.z + rz - Cc.z) / Rr.z, el = Math.hypot(ex, ey, ez);
                     const lim = Math.min(1.03, inf.er[g * NP + i] * 0.985);
                     if (el < lim) { const pn = (lim - el) * Rm * 1000; if (pn > out.pen) { out.pen = pn; out.where = `head guide ${g} point ${i}`; } }
-                    if (seat && !inf.pin[g] && y > F.chest.p.y - 0.15 && y < F.neck.p.y) { const dd = (x - spl[0]) * spl[3] + (y - spl[1]) * spl[4] + (z - spl[2]) * spl[5]; if (dd < 0 && -dd * 1000 > out.pen) { out.pen = -dd * 1000; out.where = `seat guide ${g} point ${i}`; } }
+                    if (seat && !inf.pin[g] && y > F.chest.p.y - 0.15) { const sw = (y - (F.neck.p.y - 0.12)) * 5, dd = (x - spl[0]) * spl[3] + (y - spl[1]) * spl[4] + (z - spl[2]) * spl[5] + (sw < 0 ? 0 : sw > 1 ? 0.14 : sw * 0.14); if (dd < 0 && -dd * 1000 > out.pen) { out.pen = -dd * 1000; out.where = `seat guide ${g} point ${i}`; } }
                     if (shapes && !inf.pin[g]) {
                         for (let s = 0; s < shapes.n; s++) {
                             const so = s * 7, ax = shp[so], ay = shp[so + 1], az = shp[so + 2], bx = shp[so + 3] - ax, by = shp[so + 4] - ay, bz = shp[so + 5] - az;
@@ -144,6 +146,7 @@ function pageLib(BAR) {
                     }
                 }
             }
+            if (window.__dbg && (L - c.Lr[k]) / Math.max(c.Lr[k], 0.03) > 0.1 && !out.snap) { out.snap = { g, pts: Array.from(pos.slice(o0, o0 + NP * 3), (v) => +v.toFixed(3)), vel: ins.prev ? Array.from(ins.prev.slice(o0, o0 + NP * 3), (v) => +v.toFixed(2)) : null, shapes: shapes ? Array.from(shp.slice(0, 29), (v) => +v.toFixed(3)) : null, plane: Array.from(spl, (v) => +v.toFixed(3)), head: [F.head.p.x, F.head.p.y, F.head.p.z].map((v) => +v.toFixed(3)), chest: [F.chest.p.x, F.chest.p.y, F.chest.p.z].map((v) => +v.toFixed(3)), seat: !!seat }; }
             const d = (L - c.Lr[k]) / Math.max(c.Lr[k], 0.03);      // (a strand under 3 cm is judged against 3 cm: 3 % of a 4 mm hair is a tenth of a millimetre)
             out.len = Math.max(out.len, Math.abs(d) * 100); out.restLen = Math.max(out.restLen, d * 100);
             if (bad || !(L > 0)) out.bad++;
@@ -203,12 +206,15 @@ function pageLib(BAR) {
     SC.carOpen = ride('drive', 0, 22, 1);
     SC.bike = ride('ride', 0, 25, 0);
     SC.swim = { secs: 5, stop: 0, drive(p, t, dt) { p.clip = 'swim'; p.arg = {}; p.fig.pos.y = -0.35; p.fig.pos.z += 0.9 * dt; p.fig.wet = 1; p.fig.hairWet = 1; } };
+    // (further from the camera than the strands' full rate: the hair there is simulated one step a frame at most)
+    SC.far = { secs: 5, stop: 3.5, camScale: 2.6, drive(p, t, dt) { if (t < 3.5) { p.walk = 2.4; rate(p, 2.4, dt); } else { p.walk = 0; p.clip = 'stand'; } } };
     SC.hats = { secs: 5, stop: 3.5, drive(p, t, dt) { if (t < 3.5) { p.walk = 2.4; rate(p, 2.4, dt); } else { p.walk = 0; p.clip = 'stand'; } } };
     HL.scenes = Object.keys(SC);
     HL.sc = SC;
     // ------------------------------------------------------------------------------------ running one
     HL.run = (name, o = {}) => {
         const sc = SC[name], dt = o.dt || 1 / 60, ps = HL.ps, h0 = S.pool.hair;
+        HL.camScale = sc.camScale || 1;
         for (const p of ps) { p.t = 0; p.walk = 0; p.clip = 'stand'; p.arg = {}; p.after = null; p.before = null; p.falling = false; p.getUp = undefined; p.fig.pos.set(p.x0, 0, p.z0); p.fig.yaw = HL.layout === 'x' ? 0 : Math.PI / 2; p.fig.pose.fill(0); p.fig.wet = 0; p.fig.hairShelter = 0; p.fig.hairSeat = 0; p.fig.hairWet = 0; p.fig.parent = null; p.zz = 0; }
         S.wind(0, 0, 0); h0.rain = 0;
         for (const s of h0.state) s.fresh = true;
@@ -221,8 +227,9 @@ function pageLib(BAR) {
         if (sc.setup) sc.setup();
         for (const p of ps) p.fig.hairWet = 0;
         const res = ps.map(() => ({ pen: 0, len: 0, restLen: 0, bad: 0, calm: null, calm0: 0, speeds: [], slot: 0 }));
-        const secs = Math.max(sc.secs || 5, (sc.stop || 0) + 2.1), steps = Math.round((o.until !== undefined ? o.until : secs) / dt), stopStep = Math.round((sc.stop || 0) / dt);
+        const secs = Math.max(sc.secs || 5, (sc.stop || 0) + 2.3), steps = Math.round((o.until !== undefined ? o.until : secs) / dt), stopStep = Math.round((sc.stop || 0) / dt);
         let ms = 0, msN = 0;
+        const hair0 = S.pool.hair;
         for (let k = 0; k < steps; k++) {
             follow();      // (the camera goes along: the people stay at the level of detail with strands)
             const t0 = performance.now();
@@ -234,9 +241,10 @@ function pageLib(BAR) {
                 const s = HL.sample(p, dt);
                 if (!s) return;
                 const r = res[i]; r.slot++;
-                if (s.pen > r.pen) { r.pen = s.pen; r.where = s.where; }
-                if (s.len > r.len) { r.len = s.len; r.segWhere = s.segWhere; }
+                if (s.pen > r.pen) { r.pen = s.pen; const ss = hair0.inspect(p).st; r.where = `${s.where} at ${(k * dt).toFixed(2)} s (steps ${ss.steps}, jumped ${ss.jumped}, head speed ${ss.hv.length().toFixed(1)} m/s)`; }
+                if (s.len > r.len) { r.len = s.len; r.segWhere = `${s.segWhere} at ${(k * dt).toFixed(2)} s`; }
                 r.bad += s.bad;
+                if (s.snap && !r.snap) { r.snap = s.snap; r.snap.t = +(k * dt).toFixed(2); }
                 r.speeds.push(s.speed);
             });
         }
@@ -244,7 +252,8 @@ function pageLib(BAR) {
         ps.forEach((p, i) => {
             const r = res[i], sp = r.speeds;
             const w = (t0, t1) => { const a = sp.slice(Math.round(t0 / dt), Math.round(t1 / dt)); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0; };
-            r.calm = w((sc.stop || 0) + 1.5, (sc.stop || 0) + 1.75);
+            // (the middle of three quarter-second windows from 1.5 s after the stop: a glance of the head's own in one of them is not jelly)
+            r.calm = [w((sc.stop || 0) + 1.5, (sc.stop || 0) + 1.75), w((sc.stop || 0) + 1.75, (sc.stop || 0) + 2), w((sc.stop || 0) + 2, (sc.stop || 0) + 2.25)].sort((a, b) => a - b)[1];
             r.peak = Math.max(...sp.slice(0, Math.round(((sc.stop || secs) + 0.5) / dt)).concat([0]));
             let settled = null;
             for (let t = sc.stop || 0; t + 0.25 <= secs; t += 0.05) if (w(t, t + 0.25) < BAR.calm) { settled = +(t - (sc.stop || 0)).toFixed(2); break; }
@@ -257,26 +266,51 @@ function pageLib(BAR) {
     // script time of hair.update for the heads on the stage, walking, at a frame length dt (s): ms a head and a frame
     HL.perf = (dt, secs = 3) => {
         const h = S.pool.hair, u = h.update;
+        HL.camScale = 1;
         let tot = 0, n = 0, calls = [];
         h.update = function (...a) { const t0 = performance.now(); u.apply(this, a); const e = performance.now() - t0; tot += e; n++; calls.push(e); };
         for (const p of HL.ps) { p.t = 0; p.before = (q, d) => { q.t += d; q.walk = 1.4; rate(q, 1.4, d); }; }
         for (const s of h.state) s.fresh = true;
         const steps = Math.round(secs / dt);
-        for (let k = 0; k < steps; k++) S.step(dt);
+        HL.cam('back');
+        for (let k = 0; k < 20; k++) { HL.cam('back'); S.step(dt); }
+        calls.length = 0;
+        for (let k = 0; k < steps; k++) { HL.cam('back'); S.step(dt); }
         h.update = u;
         calls = calls.slice(Math.round(calls.length * 0.3)).sort((x, y) => x - y);
         const heads = h.state.filter((s) => s.fig).length || 1;
         return { frameMs: calls.reduce((x, y) => x + y, 0) / calls.length, medianMs: calls[calls.length >> 1], heads, headMs: calls.reduce((x, y) => x + y, 0) / calls.length / heads };
     };
-    HL.snapT = { stand: 3, walk: 2.2, run: 2.2, sprint: 2.2, headturn: 0.95, bodyturn: 0.6, jump: 0.98, fall: 1.2, hit: 0.75, wind: 3.5, gale: 3.5, rain: 25, carShut: 3.2, carOpen: 3.2, bike: 3.2, swim: 3, hats: 2.2 };
+    // an event in the middle of a walk: a teleport, a long frame (0.1, 0.3 and 0.5 s) or a change of character (the hair grown again);
+    // what the strands look like in the frame after it and the half second after that
+    HL.event = (kind, specs) => {
+        const dt = 1 / 60, ps = HL.ps, h0 = S.pool.hair;
+        HL.camScale = 1;
+        for (const p of ps) { p.t = 0; p.walk = 0; p.clip = 'stand'; p.after = null; p.falling = false; p.fig.pos.set(p.x0, 0, p.z0); p.fig.yaw = 0; p.fig.pose.fill(0); p.fig.parent = null; p.fig.hairWet = 0; p.before = (q, d) => { q.t += d; q.walk = 1.5; rate(q, 1.5, d); }; }
+        S.wind(0, 0, 0); h0.rain = 0;
+        for (const s of h0.state) s.fresh = true;
+        const follow = () => HL.cam('back');
+        follow();
+        for (let k = 0; k < 100; k++) { follow(); S.step(dt); }
+        for (const p of ps) HL.sample(p, dt);
+        const out = ps.map(() => ({ bad: 0, len: 0, pen: 0, far: 0, first: null, slot: 0 }));
+        const acc = (first) => ps.forEach((p, i) => { const s = HL.sample(p, first ? 0 : dt); if (!s) return; const o = out[i]; o.slot++; o.bad += s.bad; o.len = Math.max(o.len, s.len); o.pen = Math.max(o.pen, s.pen); if (first) o.first = { bad: s.bad, len: s.len, pen: s.pen }; });
+        if (kind === 'teleport') { for (const p of ps) { p.fig.pos.x += 90; p.fig.pos.z += 35; } follow(); S.step(dt); }
+        else if (kind.startsWith('hitch')) { follow(); S.step(+kind.slice(5)); }
+        else if (kind === 'switch') { HL.restyle(specs); follow(); S.step(dt); }
+        acc(true);
+        for (let k = 0; k < 30; k++) { follow(); S.step(dt); acc(false); }
+        return { out, spec: HL.spec.map((x) => x.join('+')) };
+    };
+    HL.snapT = { stand: 3, walk: 2.2, run: 2.2, sprint: 2.2, headturn: 0.95, bodyturn: 0.6, jump: 0.98, fall: 1.2, hit: 0.75, wind: 3.5, gale: 3.5, rain: 25, carShut: 3.2, carOpen: 3.2, bike: 3.2, swim: 3, hats: 2.2, far: 2.2 };
     // ------------------------------------------------------------------------------------ cameras
     HL.cam = (kind = 'back') => {
         const ps = HL.ps; let cx = 0, cz = 0;
-        for (const p of ps) { const w = p.fig.f.pelvis.p; cx += w.x / ps.length; cz += w.z / ps.length; }
-        const x = HL.layout === 'x';
-        if (kind === 'back') { x ? S.view(cx - 2.2, 1.7, cz - 3.0, cx, 1.35, cz, 34) : S.view(cx - 3.0, 1.7, cz - 2.2, cx, 1.35, cz, 34); }
-        else if (kind === 'side') S.view(cx, 1.55, cz + 3.4, cx, 1.35, cz, 34);
-        else if (kind === 'head') { const w = ps[0].fig.f.pelvis.p; S.view(w.x - 0.7, 1.62, w.z - 1.0, w.x, 1.5, w.z, 30); }
+        for (const p of ps) { const w = p.fig.parent ? p.fig.f.pelvis.p : p.fig.pos; cx += w.x / ps.length; cz += w.z / ps.length; }
+        const x = HL.layout === 'x', k = HL.camScale || 1;
+        if (kind === 'back') { x ? S.view(cx - 2.2 * k, 1.7, cz - 3.0 * k, cx, 1.35, cz, 34) : S.view(cx - 3.0 * k, 1.7, cz - 2.2 * k, cx, 1.35, cz, 34); }
+        else if (kind === 'side') S.view(cx, 1.55, cz + 3.4 * k, cx, 1.35, cz, 34);
+        else if (kind === 'head') { const w = ps[0].fig.parent ? ps[0].fig.f.pelvis.p : ps[0].fig.pos; S.view(w.x - 0.7, 1.62, w.z - 1.0, w.x, 1.5, w.z, 30); }
         S.need = 4;
     };
     HL.frames = () => S.frames;
@@ -288,7 +322,7 @@ const problems = [], fails = [];
 const check = (ok, what) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) fails.push(what); };
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const deadline = setTimeout(() => { console.error('[hair_look] timed out'); process.exit(3); }, 100 * 60 * 1000);
-const rows = [], costs = {};
+const rows = [], costs = {}, events = [];
 try {
     const page = await browser.newPage({ viewport: { width: W, height: H } });
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console error: ${m.text()}`); });
@@ -304,7 +338,7 @@ try {
     const settle = async (n = 2) => { const f0 = await ev(() => window.HL.frames()); await ev((n) => { window.__NH_STUDIO.need = n + 1; }, n); await page.waitForFunction((f) => window.HL.frames() >= f, f0 + n, { timeout: 300000 }); };
     const shot = async (name) => { if (noShots) return; await settle(2); await page.screenshot({ path: path.join(outDir, `${name}.png`), timeout: 300000 }); };
     const fmt = (x, d = 1) => (x === null || x === undefined ? '  -  ' : x.toFixed(d).padStart(5));
-    const scenes = (await ev(() => window.HL.scenes)).filter((x) => x !== 'cost');
+    const scenes = (await ev(() => window.HL.scenes)).filter((x) => x !== 'cost' && x !== 'events');
     const hasShapes = await ev(async () => { try { return !!window.HL; } catch (e) { return false; } });
     void hasShapes;
     const LAYOUT = { walk: ['x', 'z'], run: ['x', 'z'], sprint: ['x', 'z'], headturn: ['x', 'z'], jump: ['x', 'z'], wind: ['x', 'z'] };
@@ -313,7 +347,7 @@ try {
     for (const sc of scenes) {
         if (only && !only.includes(sc)) continue;
         const gs = sc === 'hats' ? GROUPS.hats : GROUPS.default;
-        for (const g of gs) for (const lay of (LAYOUT[sc] || ['x'])) plan.push([sc, g, lay]);
+        for (const g of gs) if (!onlyGroups || onlyGroups.includes(g)) for (const lay of (LAYOUT[sc] || ['x'])) plan.push([sc, g, lay]);
     }
     console.log(`[hair_look] ${plan.length} runs; BAR ${JSON.stringify(BAR)}`);
     let cur = null;
@@ -332,9 +366,23 @@ try {
             console.log(`    ${r.spec[i].padEnd(16)} ${fmt(x.pen)}  ${fmt(x.len)}   ${fmt(x.restLen)}    ${fmt(x.peak, 2)}     ${fmt(x.calm, 3)}    ${fmt(x.settled, 2)}    ${String(x.bad).padStart(3)}    ${x.rd ? fmt(x.rd.rms) + ' / ' + fmt(x.rd.max) : ''}`);
             rows.push({ sc, g, lay, style: r.spec[i], ...x });
             if (process.env.NH_DBG && x.segWhere) console.log(`      worst segment: ${x.segWhere}`);
+            if (process.env.NH_DBG && x.snap) console.log(`      first stretched strand: ${JSON.stringify(x.snap)}`);
             if (process.env.NH_TRACE) console.log(`      speed by 0.25 s: ${x.trace.join(' ')}`);
             if (process.env.NH_WHERE && x.pen > BAR.pen) console.log(`      deepest: ${x.where}`);
         });
+    }
+    // ---------------------------------------------------------------------------------------- events
+    if (!only || only.includes('events')) {
+        await ev(() => window.HL.setup('hang', 'x'));
+        for (const kind of ['teleport', 'hitch0.1', 'hitch0.3', 'hitch0.5', 'switch']) {
+            const specs = [['afro'], ['long', 'fullbeard'], ['mohawk'], ['bob', 'goatee']];
+            await ev(() => window.HL.setup('hang', 'x'));
+            const r = await ev(([k, sp]) => window.HL.event(k, sp), [kind, specs]);
+            r.out.forEach((o, i) => {
+                console.log(`event ${kind.padEnd(9)} ${r.spec[i].padEnd(18)} next frame: bad ${o.first ? o.first.bad : '-'}, len ${o.first ? o.first.len.toFixed(1) : '-'} %, pen ${o.first ? o.first.pen.toFixed(1) : '-'} mm; next half second: bad ${o.bad}, len ${o.len.toFixed(1)} %, pen ${o.pen.toFixed(1)} mm`);
+                if (o.slot) events.push({ kind, ...o });
+            });
+        }
     }
     // ---------------------------------------------------------------------------------------- the cost
     if (!only || only.includes('cost')) {
@@ -344,6 +392,66 @@ try {
             console.log(`cost at ${name}: ${c.heads} strand heads, hair.update ${c.frameMs.toFixed(3)} ms a frame (median ${c.medianMs.toFixed(3)}), ${c.headMs.toFixed(3)} ms a head`);
             costs[name] = c;
         }
+    }
+    // ---------------------------------------------------------------------------------------- the real game
+    if (!only || only.includes('game')) {
+        await page.close();
+        const gp = await browser.newPage({ viewport: { width: 640, height: 360 } });
+        gp.on('console', (m) => { if (m.type() === 'error') problems.push(`game console error: ${m.text().slice(0, 200)}`); });
+        gp.on('pageerror', (e) => problems.push(`game page error: ${e.message}`));
+        await gp.goto(pathToFileURL(html).href, { timeout: 300000 });
+        await gp.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { polling: 300, timeout: 900000 });
+        await gp.evaluate(() => { const g = window.__NH; Object.assign(g.settings, { quality: 'high', resScale: 0.4, shadows: false, autoRes: false, traffic: 0.1, people: 0.2 }); g.applySettings(); });
+        await gp.click('#btn-play', { force: true, timeout: 120000, noWaitAfter: true });
+        await gp.waitForFunction(() => window.__NH.state === 'playing', null, { polling: 300, timeout: 900000 });
+        const G = await gp.evaluate(() => {
+            const g = window.__NH, T = {};
+            g.input.wantLock = false; g.input.releasing = true; if (document.exitPointerLock) document.exitPointerLock(); g.input.clearButtons(); g.hour = 13;
+            const ff = (secs, step = 0.05) => { for (let t = 0; t < secs - 1e-6; t += step) { g.frameDt = step; g.updatePlay(step); } };
+            // (the strands of the player's head: all numbers, none stretched, none far from its head)
+            const look = () => {
+                const fig = g.people.playerFig, hair = g.people.pool.hair, ins = hair.inspect(fig);
+                if (!ins) return { slot: false };
+                const inf = ins.inf, pos = ins.pos, NP = 10, hp = fig.f.head.p;
+                let bad = 0, len = 0, far = 0;
+                for (let g2 = 0; g2 < 256; g2++) {
+                    if (g2 >= inf.nG && g2 < 192) { g2 = 191; continue; }
+                    if (g2 >= 192 + inf.nB) break;
+                    let L = 0, R = 0;
+                    for (let i = 0; i < NP; i++) { const o = (g2 * NP + i) * 3; if (!(Math.abs(pos[o]) < 1e6 && Math.abs(pos[o + 1]) < 1e6 && Math.abs(pos[o + 2]) < 1e6)) { bad++; continue; } if (i) { L += Math.hypot(pos[o] - pos[o - 3], pos[o + 1] - pos[o - 2], pos[o + 2] - pos[o - 1]); R += inf.segs[g2 * NP + i]; } far = Math.max(far, Math.hypot(pos[o] - hp.x, pos[o + 1] - hp.y, pos[o + 2] - hp.z)); }
+                    if (R > 0.03) len = Math.max(len, Math.abs(L / R - 1) * 100);
+                }
+                return { slot: true, bad, len: +len.toFixed(2), far: +far.toFixed(2) };
+            };
+            const out = {};
+            const w = g.world.weather, hair = g.people.pool.hair;
+            ff(1);
+            out.calm = { wetBefore: g.people.playerFig.hairWet || 0 };
+            w.set('rain', true); ff(8);
+            out.weather = { windSpeed: w.windSpeed, windX: w.windX, windZ: w.windZ, rain: w.rain, hairWind: [hair.wind.x, hair.wind.z], hairRain: hair.rain, expect: [w.windX * w.windSpeed, w.windZ * w.windSpeed] };
+            out.stand = look();
+            ff(70);
+            out.wet = g.people.playerFig.hairWet || 0;
+            out.afterRain = look();
+            // a teleport, then a change of character
+            const P = g.player.pos, gy = g.world.groundAt(P.x + 900, P.z, 500) + 0.05;
+            g.player.place(P.x + 900, gy, P.z, 0); ff(0.05); out.teleport = look();
+            g.player.place(P.x - 700, g.world.groundAt(P.x - 700, P.z + 300, 500) + 0.05, P.z + 300, 1); ff(0.3); out.teleport2 = look();
+            out.switched = g.switchCharacter(1); ff(0.6); out.switch = look(); out.who = g.who;
+            ff(1); out.afterSwitch = look();
+            return out;
+        });
+        console.log(`game: ${JSON.stringify(G)}`);
+        check(G.stand && G.stand.slot, 'in the game the player has a head of simulated strands');
+        const e = G.weather;
+        check(Math.abs(e.hairWind[0] - e.expect[0]) < 1e-3 && Math.abs(e.hairWind[1] - e.expect[1]) < 1e-3, `the hair's wind is the weather's wind: (${e.hairWind.map((v) => v.toFixed(2))}) against (${e.expect.map((v) => v.toFixed(2))}) m/s`);
+        check(e.hairRain > 0.05 && Math.abs(e.hairRain - e.rain) < 1e-3, `the hair knows the rain: ${e.hairRain.toFixed(2)} (the weather's ${e.rain.toFixed(2)})`);
+        check(G.wet > 0.4, `the player's hair is wet after a minute of rain out of doors (${G.wet.toFixed(2)})`);
+        for (const k of ['stand', 'afterRain', 'teleport', 'teleport2', 'switch', 'afterSwitch']) {
+            const v = G[k];
+            check(v && v.slot && v.bad === 0 && v.len < BAR.len && v.far < 1.2, `the player's strands are sound after "${k}": ${JSON.stringify(v)}`);
+        }
+        await gp.close();
     }
     // ---------------------------------------------------------------------------------------- the bars
     const live = rows.filter((r) => r.slot > 0);
@@ -356,9 +464,14 @@ try {
     check(worst('restLen', (r) => stillScenes.includes(r.sc)) < BAR.restLen, `at rest no strand is longer than its rest length by more than ${BAR.restLen} % (${worst('restLen', (r) => stillScenes.includes(r.sc)).toFixed(2)})`);
     const calmRows = live.filter((r) => r.sc !== 'wind' && r.sc !== 'gale' && r.sc !== 'rain' && r.sc !== 'swim' && r.sc !== 'stand');
     const calmWorst = calmRows.reduce((a, r) => Math.max(a, r.calm || 0), 0);
-    check(calmWorst < BAR.calm, `1.5 s after the head and body stop the hair moves at ${calmWorst.toFixed(3)} m/s (bar ${BAR.calm})`);
+    check(calmWorst < BAR.calm, `1.5 to 2.25 s after the head and body stop the hair moves at ${calmWorst.toFixed(3)} m/s (bar ${BAR.calm}; the middle of three windows, the worst of all runs)`);
+    if (events.length) {
+        const evBad = events.reduce((a, e) => a + e.bad + (e.first ? e.first.bad : 0), 0), evLen = events.reduce((a, e) => Math.max(a, e.len, e.first ? e.first.len : 0), 0), evPen = events.reduce((a, e) => Math.max(a, e.pen, e.first ? e.first.pen : 0), 0);
+        check(evBad === 0, `after a teleport, long frames (0.1, 0.3, 0.5 s) and a change of character no strand is invalid in the next frame or the half second after (${evBad})`);
+        check(evLen < BAR.len && evPen < BAR.pen, `and none changes length by more than ${BAR.len} % (${evLen.toFixed(1)}) or goes more than ${BAR.pen} mm into the body (${evPen.toFixed(1)})`);
+    }
     check(problems.length === 0, `no console or page errors, no network (${problems.length}${problems[0] ? ': ' + problems[0] : ''})`);
-    if (process.env.NH_JSON) fs.writeFileSync(process.env.NH_JSON, JSON.stringify({ rows, costs }));
+    if (process.env.NH_JSON) fs.writeFileSync(process.env.NH_JSON, JSON.stringify({ rows, costs, events }));
 } catch (e) {
     console.error('[hair_look] failed:', e);
     fails.push(String(e && e.message));

@@ -23,6 +23,7 @@ import * as THREE from 'three';
 
 const NP = 10, NG = 256, NGH = 192, GW = 1024;      // points a guide, guides a head (192 hair + 64 beard), texture width (64 guides a row)
 const ROWS = NG / 64, SETS = 128;
+const FAR = 6;      // metres from the camera past which a head's hair is simulated one step a frame at most
 const HSTEP = 1 / 60, MAXSTEPS = 3, JUMP_DT = 0.12, GRAV = 9.8, FTL = 0.6;      // the fixed step (s), the most steps a frame, the frame length (s) after which the hair starts again, gravity, how much of a pull the point before gives back
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _c = new THREE.Color();
 const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -271,7 +272,7 @@ export class Hair {
         this.state = [];
         // (a slot: the guides' points in the world and their velocities, where each rests this frame and the one before, and the unit
         // direction of each rest segment; the time not yet simulated; the head's place and speed last frame)
-        for (let i = 0; i < this.maxSlots; i++) this.state.push({ pos: new Float32Array(NG * NP * 3), vel: new Float32Array(NG * NP * 3), tg: new Float32Array(NG * NP * 3), tgp: new Float32Array(NG * NP * 3), rd: new Float32Array(NG * NP * 3), fig: null, fresh: true, acc: 0, away: 0, hp: new THREE.Vector3(), hv: new THREE.Vector3(), shp: new Float32Array(NSHAPE * 7 + 1), pl: new Float32Array(6) });
+        for (let i = 0; i < this.maxSlots; i++) this.state.push({ pos: new Float32Array(NG * NP * 3), vel: new Float32Array(NG * NP * 3), tg: new Float32Array(NG * NP * 3), tgp: new Float32Array(NG * NP * 3), rd: new Float32Array(NG * NP * 3), fig: null, fresh: true, acc: 0, hp: new THREE.Vector3(), hv: new THREE.Vector3(), shp: new Float32Array(NSHAPE * 7 + 1), pl: new Float32Array(6) });
         this.rain = 0;      // 0..1, set by the game from the weather
         this.gravK = 1;
         this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.mi = new THREE.Matrix4(); this.sph = new THREE.Sphere();
@@ -279,6 +280,13 @@ export class Hair {
     }
     tex(data, w, h) { const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; }
     setQuality() { /* the counts are read from humans.q every frame */ }
+    // is the head of f (a ball of radius r round it) in the picture? (fr: the camera's frustum, or null: everyone is)
+    seen(f, r, fr) {
+        if (!fr) return true;
+        const hd = f.f.head.p, sph = this.sph;
+        sph.center.set(hd.x, hd.y - 0.25, hd.z); sph.radius = r;
+        return fr.intersectsSphere(sph);
+    }
     // Hair gets wet in rain (the more rain, the quicker; not in a closed car or under cover: f.hairShelter 0..1)
     // and dries slowly; f.hairWet is 0..1 (also set by whatever puts a head in the water).
     wetten(f, dt) {
@@ -561,9 +569,8 @@ export class Hair {
         // who keeps or gets a strand slot: the nearest figures at level 0 that are in view (one that has a slot keeps it a little outside the picture)
         let fr = null;
         if (cam && cam.isPerspectiveCamera) { this.pm.multiplyMatrices(cam.projectionMatrix, this.mi.copy(cam.matrixWorld).invert()); this.fr.setFromProjectionMatrix(this.pm); fr = this.fr; }
-        const sph = this.sph, inView = (f, r) => { if (!fr) return true; const hd = f.f.head.p; sph.center.set(hd.x, hd.y - 0.25, hd.z); sph.radius = r; return fr.intersectsSphere(sph); };
         const want = [];
-        for (const f of list) { if (want.length >= Math.min(q.strands, this.maxSlots)) break; if (f.lod === 0 && !f.ghost && this.info[f.h.shape.index].nG + this.info[f.h.shape.index].nB > 0 && inView(f, f.hairSlot ? 3 : 1.4)) want.push(f); }
+        for (const f of list) { if (want.length >= Math.min(q.strands, this.maxSlots)) break; if (f.lod === 0 && !f.ghost && this.info[f.h.shape.index].nG + this.info[f.h.shape.index].nB > 0 && this.seen(f, f.hairSlot ? 3 : 1.4, fr)) want.push(f); }
         for (const st of this.state) if (st.fig && !want.includes(st.fig)) { st.fig.hairSlot = 0; st.fig = null; }
         for (const f of want) if (!this.state.some((s) => s.fig === f)) { const st = this.state.find((s) => !s.fig); if (st) { st.fig = f; st.fresh = true; f.hairSlot = this.state.indexOf(st) + 1; } }
         let simmed = false;
@@ -588,8 +595,8 @@ export class Hair {
             const row = f.h.shape.index * ROWS;
             if (slot && q.strandN > 0) {
                 // simulated strands: fewer and wider with distance
-                this.simulate(slot, f, inf, dt);
-                simmed = true;
+                // (a head far from the camera is given one step a frame at most: at 30 or 17 frames a second that is half or a third of the work, and the hair there is a few pixels)
+                this.simulate(slot, f, inf, dt, d > FAR ? 1 : MAXSTEPS); simmed = true;
                 const k = c01(1.15 - d / (q.d0 * 1.15)), srow = (f.hairSlot - 1) * ROWS;
                 const head = f.f.head.p;
                 if (inf.nG) {
@@ -648,7 +655,7 @@ export class Hair {
     //   3. is put at its true rest length from the point before (and the point before loses the
     //      momentum that this took from the one behind it: follow the leader), then
     //   4. is pushed out of the head, neck, shoulders and back, and the length is kept again
-    simulate(st, f, inf, dtRaw) {
+    simulate(st, f, inf, dtRaw, maxN) {
         const rest = this.rest, r0 = f.h.shape.index * ROWS * GW * 4, sim = this.sim, s0 = (f.hairSlot - 1) * ROWS * GW * 4;
         const hq = f.f.head.q, hp = f.f.head.p, Rst = f.h.shape.rest, hb = this.humans.bone.head * 7;
         const rx = Rst[hb], ry = Rst[hb + 1], rz = Rst[hb + 2];
@@ -678,10 +685,13 @@ export class Hair {
         let bad = false;
         if (jumped) {
             for (let gi = 0; gi < na; gi++) { const g = gi < inf.nG ? gi : NGH + (gi - inf.nG), o = g * NP * 3; for (let j = 0; j < NP * 3; j++) { pos[o + j] = tg[o + j]; tgp[o + j] = tg[o + j]; vel[o + j] = 0; } }
-        } else {
-            st.acc = Math.min(st.acc + dtRaw, MAXSTEPS * HSTEP + 1e-4);
-            const n = Math.floor(st.acc / HSTEP + 1e-6);
-            st.acc -= n * HSTEP;
+        }
+        {
+            // (a start from rest takes one step at once: the rest shape of a head in a seat, say, is in the body until the shapes have pushed it out)
+            let n;
+            if (jumped) n = 1;
+            else { st.acc = Math.min(st.acc + dtRaw, maxN * HSTEP + 1e-4); n = Math.floor(st.acc / HSTEP + 1e-6); st.acc -= n * HSTEP; }
+            st.steps = n; st.jumped = jumped;      // (for the tests)
             if (n === 0) {
                 // (no step this frame: the strands go along with their roots)
                 for (let gi = 0; gi < na; gi++) {
@@ -702,8 +712,8 @@ export class Hair {
                     cap[c] = shp[o]; cap[c + 1] = shp[o + 1]; cap[c + 2] = shp[o + 2]; cap[c + 3] = bx; cap[c + 4] = by; cap[c + 5] = bz; cap[c + 6] = 1 / (l2 || 1); cap[c + 7] = shp[o + 6];
                     cap[c + 8] = shp[o] + bx / 2; cap[c + 9] = shp[o + 1] + by / 2; cap[c + 10] = shp[o + 2] + bz / 2; cap[c + 11] = rr * rr;
                 }
-                const seat = f.parent && f.hairSeat ? seatPlane(f.f, shp, st.pl) : null, spx = seat ? seat[0] : 0, spy = seat ? seat[1] : 0, spz = seat ? seat[2] : 0, snx = seat ? seat[3] : 0, sny = seat ? seat[4] : 0, snz = seat ? seat[5] : 0, sLow = f.f.chest.p.y - 0.15, sHigh = f.f.neck.p.y;      // (the seat's back holds the hair from the shoulders down; the head rest is not modelled)
-                const C = inf.C, Rr = inf.R, iRx = 1 / Rr.x, iRy = 1 / Rr.y, iRz = 1 / Rr.z, ox = rx - C.x, oy = ry - C.y, oz = rz - C.z, hatK = inf.hatK;
+                const seat = f.parent && f.hairSeat ? seatPlane(f.f, shp, st.pl) : null, spx = seat ? seat[0] : 0, spy = seat ? seat[1] : 0, spz = seat ? seat[2] : 0, snx = seat ? seat[3] : 0, sny = seat ? seat[4] : 0, snz = seat ? seat[5] : 0, sLow = f.f.chest.p.y - 0.15, sw0 = f.f.neck.p.y - 0.12;      // (the seat's back holds the hair from the shoulders down: higher up it leaves room for the head rest behind the head, 14 cm of it by the neck's height)
+                const C = inf.C, Rr = inf.R, RM = (Rr.x + Rr.y + Rr.z) / 3, iRx = 1 / Rr.x, iRy = 1 / Rr.y, iRz = 1 / Rr.z, ox = rx - C.x, oy = ry - C.y, oz = rz - C.z, hatK = inf.hatK;
                 // a ball round the head and hair, outside which only the shoulders and back are asked
                 const er = inf.er;
                 for (let s = 0; s < n; s++) {
@@ -753,32 +763,40 @@ export class Hair {
                             // 4. out of the head, neck, shoulders and back. A point pushed out of a surface slides along it
                             // to the place at its true length from the point before, so a strand lies on the body at its own length
                             let nx = 0, ny = 0, nz = 0;
-                            for (let it = 0; it < 4; it++) {
-                                let hit = false;
+                            for (let it = 0; it < 6; it++) {
+                                // the deepest of the shapes the point is in is dealt with first (in a corner between two, going by turns does not end)
+                                let pen = 1e-5, kind = 0, kc = 0, qa = 0, qb = 0, qc = 0, qd = 0, qe = 0;
                                 dx = x - hp.x; dy = y - hp.y; dz = z - hp.z;
                                 if (dx * dx + dy * dy + dz * dz < 0.09) {
                                     const lx = m00 * dx + m10 * dy + m20 * dz + ox, ly = m01 * dx + m11 * dy + m21 * dz + oy, lz = m02 * dx + m12 * dy + m22 * dz + oz;
                                     const ex = lx * iRx, ey = ly * iRy, ez = lz * iRz, el = Math.sqrt(ex * ex + ey * ey + ez * ez);
                                     let lim = er[ki] * 0.985; if (lim > 1.03) lim = 1.03;
                                     if (hatK && ey > -0.15 && lim < hatK) lim = hatK;
-                                    if (el < lim) {
-                                        const m = lim / (el || 1e-6), qx4 = ex * m * Rr.x - ox, qy4 = ey * m * Rr.y - oy, qz4 = ez * m * Rr.z - oz;
-                                        x = hp.x + m00 * qx4 + m01 * qy4 + m02 * qz4; y = hp.y + m10 * qx4 + m11 * qy4 + m12 * qz4; z = hp.z + m20 * qx4 + m21 * qy4 + m22 * qz4; hit = true;
-                                        const gx = ex * iRx, gy = ey * iRy, gz = ez * iRz, gl2 = 1 / (Math.sqrt(gx * gx + gy * gy + gz * gz) || 1e-6);
-                                        nx = (m00 * gx + m01 * gy + m02 * gz) * gl2; ny = (m10 * gx + m11 * gy + m12 * gz) * gl2; nz = (m20 * gx + m21 * gy + m22 * gz) * gl2;
-                                    }
+                                    const pe = (lim - el) * RM;
+                                    if (pe > pen) { pen = pe; kind = 1; qa = ex; qb = ey; qc = ez; qd = el; qe = lim; }
                                 }
                                 for (let c = 0; c < NSHAPE; c++) {
                                     const o2 = c * 12, mx = x - cap[o2 + 8], my = y - cap[o2 + 9], mz = z - cap[o2 + 10];
                                     if (mx * mx + my * my + mz * mz > cap[o2 + 11]) continue;
                                     const ax2 = x - cap[o2], ay2 = y - cap[o2 + 1], az2 = z - cap[o2 + 2];
                                     let u = (ax2 * cap[o2 + 3] + ay2 * cap[o2 + 4] + az2 * cap[o2 + 5]) * cap[o2 + 6]; u = u < 0 ? 0 : u > 1 ? 1 : u;
-                                    const qx3 = x - (cap[o2] + cap[o2 + 3] * u), qy3 = y - (cap[o2 + 1] + cap[o2 + 4] * u), qz3 = z - (cap[o2 + 2] + cap[o2 + 5] * u), r = cap[o2 + 7], d2 = qx3 * qx3 + qy3 * qy3 + qz3 * qz3;
-                                    if (d2 < r * r) { const d = Math.sqrt(d2) || 1e-6, kf = r / d; x = cap[o2] + cap[o2 + 3] * u + qx3 * kf; y = cap[o2 + 1] + cap[o2 + 4] * u + qy3 * kf; z = cap[o2 + 2] + cap[o2 + 5] * u + qz3 * kf; hit = true; nx = qx3 / d; ny = qy3 / d; nz = qz3 / d; }
+                                    const qx3 = x - (cap[o2] + cap[o2 + 3] * u), qy3 = y - (cap[o2 + 1] + cap[o2 + 4] * u), qz3 = z - (cap[o2 + 2] + cap[o2 + 5] * u), d = Math.sqrt(qx3 * qx3 + qy3 * qy3 + qz3 * qz3) || 1e-6;
+                                    if (cap[o2 + 7] - d > pen) { pen = cap[o2 + 7] - d; kind = 2; kc = c; qa = qx3 / d; qb = qy3 / d; qc = qz3 / d; qd = u; }
                                 }
-                                if (seat && y > sLow && y < sHigh) { const dd = (x - spx) * snx + (y - spy) * sny + (z - spz) * snz; if (dd < 0) { x -= snx * dd; y -= sny * dd; z -= snz * dd; hit = true; nx = snx; ny = sny; nz = snz; } }
-                                if (!hit) break;
-                                if (it < 3) {
+                                if (seat && y > sLow) { const sw = (y - sw0) * 5, dd = (x - spx) * snx + (y - spy) * sny + (z - spz) * snz + (sw < 0 ? 0 : sw > 1 ? 0.14 : sw * 0.14); if (-dd > pen) { pen = -dd; kind = 3; } }
+                                if (kind === 0) break;
+                                if (kind === 1) {
+                                    const m = qe / (qd || 1e-6), qx4 = qa * m * Rr.x - ox, qy4 = qb * m * Rr.y - oy, qz4 = qc * m * Rr.z - oz;
+                                    x = hp.x + m00 * qx4 + m01 * qy4 + m02 * qz4; y = hp.y + m10 * qx4 + m11 * qy4 + m12 * qz4; z = hp.z + m20 * qx4 + m21 * qy4 + m22 * qz4;
+                                    const gx = qa * iRx, gy = qb * iRy, gz = qc * iRz, gl2 = 1 / (Math.sqrt(gx * gx + gy * gy + gz * gz) || 1e-6);
+                                    nx = (m00 * gx + m01 * gy + m02 * gz) * gl2; ny = (m10 * gx + m11 * gy + m12 * gz) * gl2; nz = (m20 * gx + m21 * gy + m22 * gz) * gl2;
+                                } else if (kind === 2) {
+                                    const o2 = kc * 12, r = cap[o2 + 7];
+                                    x = cap[o2] + cap[o2 + 3] * qd + qa * r; y = cap[o2 + 1] + cap[o2 + 4] * qd + qb * r; z = cap[o2 + 2] + cap[o2 + 5] * qd + qc * r; nx = qa; ny = qb; nz = qc;
+                                } else {
+                                    x += snx * pen; y += sny * pen; z += snz * pen; nx = snx; ny = sny; nz = snz;
+                                }
+                                if (it < 5) {
                                     // slide: the plane through the point, facing out; where on it the strand's length from the point before is right
                                     const hh = (px - x) * nx + (py - y) * ny + (pz - z) * nz;
                                     dx = x - px + nx * hh; dy = y - py + ny * hh; dz = z - pz + nz * hh;
