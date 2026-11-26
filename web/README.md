@@ -119,7 +119,7 @@ thing on offer (G), and both sticks pressed together put the hands up.
 | Boats | Sea-Doo RXP-X and Boston Whaler 280 Outrage at the Boardwalk pier and the Harborside quay: they ride the shader's waves, plane, run aground |
 | Aircraft | Cessna 172 Skyhawk, Lockheed Martin F-22 Raptor, Sukhoi Su-57 and Mikoyan MiG-31 on the Airfield apron: lift, drag and stall, take-off and landing on wheels, afterburner, a crash returns the aircraft to the apron |
 | The phone | T (gamepad: hold the d-pad up), on foot and in a car: an overlay that slides up in the corner while the world runs at half speed and the character holds a handset. Nine apps through a registry other pieces add to (`game.phone.addApp`): Map (the nearest of each kind of place, sets the waypoint), Contacts (calls to the other three characters with a spoken line; Harbor Cabs, a taxi that drives up, takes a destination from a list or a click on the big map and charges by the distance, or more to skip the ride; Kerbside Recovery, which brings your own car to the kerb; Meridian Ambulance), Messages (missions and heists announce themselves with the way there, tips about things to do near by, receipts; a badge, a toast and a buzz), Jobs (the nearest activity of each kind with your best), Weather (three counties, now and six hours), Bank (the last twenty sums in and out), Camera (zoom, selfie, a gallery of twelve with Download), Radio (the five stations through earphones on foot), Stats and "Save now". Saved under `phone`. See "The phone" |
-| Sound | Made by the page as it plays, no audio files (see Sound): engines as trains of firing pulses in an AudioWorklet (inline four, turbo four, diesel, V6, cross-plane V8, V12, motorbike, outboard, flat four), each with starter, idle, overrun pops and its own exhaust; turbo, supercharger, jets with afterburner; tyres by speed and surface, squeal that follows the slip, gravel, a scrape along walls; wind; rain with single drops; thunder that arrives late; a city that drifts with far cars, horns and sirens; the sea, wind in trees, crickets; crashes with a thump, ringing metal and glass; a two-reed horn; police sirens that wail and yelp; traffic going by in stereo with distance and Doppler; door, indicator relay, menu and race sounds; one reverb that grows between tall buildings; a limiter; three radio stations in three styles; a sound test screen |
+| Sound | Made by the page as it plays, no audio files (see Sound): engines as trains of firing pulses in an AudioWorklet (inline four, turbo four, diesel, V6, cross-plane V8, V12, motorbike, outboard, flat four), each with starter, idle, overrun pops and its own exhaust; turbo, supercharger, jets with afterburner; tyres by speed and surface, squeal that follows the slip, gravel, a scrape along walls; wind; rain with single drops; thunder that arrives late; a city that drifts with far cars, horns and sirens; the sea, wind in trees, crickets; crashes with a thump, ringing metal and glass; a two-reed horn; police sirens that wail and yelp; traffic going by in stereo with distance and Doppler; door, indicator relay, menu and race sounds; one reverb that grows between tall buildings; a limiter; nine radio stations (pop, hip-hop, rock, jazz, chill); a sound test screen |
 | Performance | The land is built and released in 200 m chunks within a time budget per frame; instancing everywhere (one draw call per kind of thing), near-field instance lists refreshed round the camera, a far ring that is always in sight, two levels of detail for terrain and trees, three for cars (see "Levels of detail"), every person in the game in one draw call, frustum culling, fixed 120 Hz physics with interpolation, no allocations in the hot loops, automatic resolution, frames paced evenly on whole refreshes of the screen, a tuner that holds the frame rate by its 1 % low (see "Performance: the game's own work in a frame") |
 
 ## The map: three counties
@@ -744,7 +744,7 @@ street outside stands still as it does while a shop's window is open):
 | --- | --- | --- | --- |
 | Darts, 301 down ($5) | the bar's dartboard or its line | The mouse (or WASD) moves the aim over the board; the hand sways all the time (more after a drink); click, E or Space throws. Three darts a turn, twelve turns. Twenty sectors with doubles and trebles, bull 50, outer bull 25. Going below nothing is a bust: the turn's darts do not count. | $80 in 12 darts or fewer, $50 in 18, $30 in 27, else $15. Fewest darts per place (`d`). |
 | Pool ($5) | the bar's table | The mouse (or A, D) turns the cue; hold the mouse button or Space and the power rises and falls; let go to shoot. Seven balls as circles on the cloth: friction, cushions, ball against ball, six pockets. Pot all six colours; the white in a pocket costs a shot. Thirty shots at most. | $60 in 7 shots or fewer, $35 in 10, $20 in 14, else $10. Fewest shots (`p`). |
-| Dancing | the club's floor | Notes fall in four lanes (A, W, S, D or the arrows) and meet the line on the beats of the tune that is playing (the radio's own clock: Circuit 9, 122 beats a minute); 28 notes. In time within 0.085 s: perfect, $6; within 0.17 s: good, $3. | The tips; an hour passes, as before. Best tips (`b`, the old record). |
+| Dancing | the club's floor | Notes fall in four lanes (A, W, S, D or the arrows) and meet the line on the beats of the tune that is playing (the radio's own clock: Neon Daydream FM, 124 beats a minute); 28 notes. In time within 0.085 s: perfect, $6; within 0.17 s: good, $3. | The tips; an hour passes, as before. Best tips (`b`, the old record). |
 | Bench press, treadmill, punch bag ($10 each) | the gym | The same falling notes: Space for each of twelve reps, ever quicker; A and D in turn for forty steps; A, W, D for 24 punches. Each hit costs breath, each miss more; breath comes back slowly; out of breath ends the set. | Health; a clean set (three quarters in time, not out of breath) gives one point of strength, at most two a game day per character, ten in all. Strength gives more breath (55 + 4.5 a point). Most reps (`b`, the old record), steps (`r`), hits (`h`). |
 | Bowling, ten frames ($8) | a lane | A, D move along the foul line, the mouse sets the line (drawn on the lane), hold the mouse button or Space for power and let go; while the ball rolls A and D give it spin, which bends its path more the further it has gone. The ball and the ten pins are discs that knock each other on; a pin that is hit hard enough goes over and sweeps the others. A ball in the gutter stays there. Scored by the rules: strikes, spares, three balls in the tenth. | $1.50 for every point over 70. Best score (`b`, the old record). |
 | Dockside Dash, Star Courier ($2) | the arcade's two free cabinets | Drawn on the cabinet's own screen. Dockside Dash: steer down a quay road among cars that come ever faster (W, S for speed), take the crates; three cars. Star Courier: move and fire at waves of drones that weave down the screen; three ships. | Tickets swapped for money ($1 for 50 points, $40 at most). Five high scores a game (in the save), best score per place (`b`). |
@@ -762,7 +762,7 @@ at the marker; good until the morning), and its doorman lets in nobody the polic
 looking for. A player who is inside is never locked in. Kicking a locked door in is
 burglary, as anywhere.
 
-**The club's tune.** The club plays one of the radio's stations (Circuit 9). On foot
+**The club's tune.** The club plays one of the radio's stations (Neon Daydream FM). On foot
 within 45 m of an open club it is heard low and muffled (the radio's own lowpass shut
 to 240 Hz), inside it is loud; the reverb is the room's (`audio/spaces.js`, set by the
 interiors as for every room). The car radio comes first when the player is in a car.
@@ -1656,25 +1656,50 @@ files (the file has to work offline), but the sounds are no longer bare oscillat
   turbo or supercharger a crack from the exhaust as the throttle comes back; the turbo
   whistles as it spools and blows off when the throttle is lifted; engines pop and
   crackle on the overrun (more on the sporty ones).
-- **Radio**: five bands that play written tunes in a key on a grid of sixteenth
-  notes, with swing, timing that is never exactly on the grid, envelopes on every note
-  and a little room: Harbor FM (synth pop, A minor, 104 bpm), Pier Lounge (swung jazz,
-  D major, 88 bpm: walking bass, electric piano, vibraphone, brushes), Rust Radio (rock,
-  E minor, 126 bpm: overdriven power chords), Low Tide (chill, F, 76 bpm: soft kick,
-  shaker, held electric piano, upright bass, vibraphone) and Circuit 9 (house, G minor,
-  122 bpm: four on the floor, off-beat bass and open hats, chord stabs in an echo). Each
-  has a form (intro, verses with and without the lead, a B part with other chords, a
-  break, fills on the eighth bar) and plays it in two or three keys, one song after
-  another. A station is a broadcast: its song runs on a clock of its own, so getting out
-  of the car and back in finds it further on. Comma and full stop (or the d-pad) change
-  station while driving. It is heard from the car's speakers (small door speakers: no
-  deep bass, a forward middle). Tuning in, and every two to four minutes after, the
-  station speaks: one of three original lines of its DJ (through the spoken-lines queue
-  below, so a DJ never talks over a person), else the station's jingle (a sweep and its
-  chord as a sting); the band ducks under both, and under the chase music.
+- **Radio**: nine stations (`audio/radio.js`, `audio/songs.js`, `audio/kit.js`). See "The
+  stations" below. Comma and full stop (or the d-pad) change station while driving. A
+  station is a broadcast: its song runs on a clock of its own, so getting out of the car
+  and back in finds it further on. It is heard from the car's speakers (small door
+  speakers: no deep bass, a forward middle). Tuning in, and every two to four minutes
+  after, the station speaks: one of three or four original lines of its DJ (through the
+  spoken-lines queue below, so a DJ never talks over a person), else the station's ident
+  (a sung chord and a sparkle for the pop stations, a scratch, an 808 and a "hey" for the
+  rap stations); the band ducks under both, and under the chase music. The HUD shows the
+  station, its kind of music and the song on air (a made-up title; it changes with the song).
   Other cars play the radio too: about a third of the traffic has a station on, heard
-  faintly through their glass (four bars of each station are rendered once into a loop,
+  faintly through their glass (four bars of each station, from a chorus, are rendered once into a loop,
   off the main thread, in an OfflineAudioContext).
+
+**The stations.** Nine, in dial order. Every tune is made up by the code; no sample, recording,
+lyric, name or melody of anyone else's is used. The six new ones are made by `audio/songs.js`
+from a seeded plan of five songs each (a key, chord loops for each section, a two-bar tune
+carried over the chords, and for the rap stations a flow), with drums as one-shot buffers made
+once at start-up (`audio/kit.js`, a few at a time) and voices made of a saw wave through three
+formant filters (words are never sung: "ooh", "ah", "hey" and syllables that follow a rhythm).
+
+| # | Station | Kind | bpm | Key | What to listen for |
+|---|---|---|---|---|---|
+| 0 | Neon Daydream FM | dance-pop | 124 | A-flat major | four on the floor, the chords and bass pumping with the kick, plucked 3-3-2 stabs, a pre-chorus with a snare roll and a riser and a breath before the chorus drops, supersaw lead, "ooh/ah" choir and chopped "ah" |
+| 1 | Pier Lounge | swung jazz | 88 | D major | walking bass, electric piano, vibraphone, brushes (kept) |
+| 2 | Rust Radio | rock | 126 | E minor | overdriven power chords (kept) |
+| 3 | Low Tide | chill | 76 | F | soft kick, held electric piano, vibraphone (kept) |
+| 4 | Dusty Crates 91.7 | boom-bap hip-hop | 91 | F minor | swung hats, a dusty kick and snare, Rhodes-like seventh chords, a walking bass, vinyl crackle, a rhymed flow of syllables in the verses, chopped vocals in the hook |
+| 5 | Night Shift 808 | trap | 140 (half time) | F-sharp minor | the clap on the third beat, 808 bass with slides, hat rolls and triplet bursts, bells, dark pads, ad-libs, a riser into the hook |
+| 6 | Velvet Haze | cloud rap and R&B | 74 | E-flat minor | wide detuned chords, a soft 808, a sung hook with long notes, echo and hall reverb |
+| 7 | Cherry Pillow Radio | bedroom pop | 100 | D major | a soft drum machine, fingerpicked Rhodes chords, a hummed tune doubled by a glock in the chorus |
+| 8 | Laser Lagoon FM | synth-pop | 110 | E minor | a sixteenth-note arpeggio in an echo, a gated-reverb snare, a detuned square lead, a robotic "ah" choir |
+
+Each song has a form of intro, verse, pre-chorus (the pop stations), chorus or hook, bridge and
+outro; every bar's chord is voiced close to the last, drums and bass change between sections
+(a fill at the end of every fourth bar), timing and velocity are humanised, and the sidechain
+is a dip on the chords and bass scheduled with every kick. The club (`venues.js`) plays
+Neon Daydream FM. Songs are kept in `st.cache`, built one at a time after start-up (a job each,
+`Radio.later`); the loops for other cars' radios are rendered once from a chorus.
+
+The score (`audio/music.js`) is moved the same way: the menu is a lo-fi hip-hop beat (82 bpm,
+A minor: dusty kick and snare, swung hats, crackle, Rhodes-like keys, a walking sub), the play
+cue is a trap beat (140 bpm half time, E minor: an 808 that slides, hats with rolls, a clap on the
+third beat, a bell arpeggio, stabs and a lead) whose layers still rise with the wanted level.
 
 **Places (`audio/spatial.js`).** Whatever happens somewhere is heard from there: other
 cars' engines, tyres and radios, horns, police sirens, gunshots and what bullets hit,
@@ -2908,6 +2933,7 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | `web/test/audio/` | the rendered scenes as WAV, `report.md` and `report.json`; `drive.json` from the busy drive |
 | `web/test/audio_drive.mjs` | the sound's node budget over a busy drive in the real game (`[seconds=300] [quality=high]`; see Sound) |
 | `web/test/audio_glitch.mjs` | why the sound glitched: the real game with the radio on and the main thread slowed on purpose (normal, 45 ms more a frame, stalls of 0.25-0.9 s), the sound's own work counted; and offline, how much of the level moves in steps at 17 frames a second (`[secs=30]`, `NH_STRICT=1` fails on late notes or radio restarts; writes `audio/glitch.json`) |
+| `web/test/stations.mjs` | every station (and the second song of the new ones), the menu theme and the play theme rendered for 60 s in the sound test's offline path and measured: no NaN, true peak under -1 dBFS, RMS in a band and the stations within 2 dB of each other, tempo from the onsets within 3 %, snare/clap on 2 and 4 (on 3 for trap), a kick on the one, four on the floor for dance-pop, sub bass and brightness, a chorus unlike its verse, a second song unlike the first, the script time of every sequencer step; prints a table and writes `audio/stations.md` and `stations.json` (`NH_ONLY=4,5` for some stations; about 15 minutes) |
 | `web/test/music.mjs` | the score and the spoken lines in the real game, speech stubbed: the menu theme, the settings rows, the score rising and falling with the wanted level, no nodes or connections per frame, a stall that skips the radio ahead, lines that never overlap, the Voices volume, a voice per character, the speaker acting, the murmur without voices, a mission scene spoken, and no pile-up over a busy few minutes (`[leakSeconds=180]`; writes `audio/music.json`) |
 | `web/test/phone.mjs` | the phone, worked with real key presses, clicks, the wheel and a stand-in gamepad: every screen (with a picture of each), waypoints from Map and Jobs, messages (badge, toast, buzz, the first mission's text, a tip), a call, the mechanic, the ambulance, the cab from the kerb to the receipt, the camera and a real download, the radio on foot, how it goes away and where it is refused, the saved state and old saves, and what it costs (see "The phone") |
 | `web/test/studio.mjs` | pictures from the studio: every vehicle in line-ups, close-ups, lamps at night, a damaged car, people and their poses, bikes; with the people pack also `roster` (all hundred people), `faces` (eight close-ups and the expressions), `hair` (styles swinging as the head turns and in wind), `skin` (dry and sweating), `gait` (walk, run and turn from the side), `ground` (feet on steps and a kerb) |
@@ -3329,7 +3355,7 @@ Each is a small module in `web/src/game/phone/` added through the registry.
 | Weather (`weather.js`) | now (picture, words, temperature, wind) and the next six hours for Meridian, Brightwater and Cedar Fork counties | |
 | Bank (`bank.js`) | the character's money and the last twenty sums in and out with the hour and what they were for; with the properties piece (`game.property`), each property owned with its income and what is waiting | Collect (`game.property.collect(id)`) |
 | Camera (`camera.js`) | Take a photo, Take a selfie, the gallery | the viewfinder (below); a photograph: the picture, **Download** (`SBS-photo-N.jpg`), Delete |
-| Radio (`radio.js`) | the five stations and Off | the station plays through earphones wherever the character is (`audio.radioAnywhere`); in a car it is the car radio's station |
+| Radio (`radio.js`) | the nine stations and Off | the station plays through earphones wherever the character is (`audio.radioAnywhere`); in a car it is the car radio's station |
 | Stats (`stats.js`) | **Save now**; progress (time played, the act, missions done, postcards, stunt jumps, packages, places tried); each of the four characters' money, wanted level and record | Save now writes the autosave slot (`game.save('auto')`) and says "Game saved", or why not (never in the air, sinking, half way into a car, down or being arrested: `game.safeToSave()`) |
 
 **Messages that arrive by themselves.** A mission or heist that has opened and has not
