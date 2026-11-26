@@ -450,6 +450,7 @@ export function pbrFacadeMaterial(P) {
                             float gl = step(0.5, fract(q.x * 14.0)) * step(abs(q.y + hh + 0.38), 0.16);
                             fCol = mix(vec3(0.74, 0.76, 0.78), vec3(0.3, 0.32, 0.34), gl) * (0.8 + 0.3 * s.ao); fRough = 0.5; fMetal = 0.3; fNt = vec3(0.0, 0.0, 1.0);
                         } else if (D > 1.5 && !homeStyle && hw > 0.5 && wh > 0.74 && abs(q.x) < 0.5 && q.y <= -hh - 0.62 && q.y > -hh - 0.95) fCol *= 0.8;
+                        if (D > 1.5 && homeStyle && inX > 0.5 && q.y > hh && q.y < hh + 0.17) { fCol = mix(vec3(0.92, 0.9, 0.85), frameC, 0.35) * (0.8 + 0.25 * s.ao); fRough = 0.7; fNt = vec3(0.0, 0.0, 1.0); }
                         if (D > 2.5 && lintel < 0.5 && fa.y < 0.5 && !homeStyle && id.y > 0.5 && hw > 0.6 && fract(seed * 83.1) > 0.55 && abs(q.x) < hw + 0.25) {
                             // a balcony under the window: its slab (lit edge, shadow beneath), its rail
                             if (q.y < -hh - 0.02 && q.y > -hh - 0.16) { fCol = vec3(0.7, 0.68, 0.64) * (0.8 + 0.3 * s.ao); fRough = 0.8; fNt = vec3(0.0, 0.5, 0.86); }
@@ -502,6 +503,12 @@ export function pbrFacadeMaterial(P) {
                         fCol = mix(fCol * 0.72, vec3(0.045, 0.05, 0.055), mask);
                         fRough = mix(fRough, 0.5, mask); fMetal = mix(fMetal, 0.6, mask);
                     }
+                }
+                if (D > 1.5 && homeStyle && fb.x > 0.01) {
+                    // a house: corner boards, a fascia board under the eaves and the shade below it
+                    if (min(x, W - x) < 0.13) { fCol = mix(fCol, vec3(0.9, 0.88, 0.82), 0.8); fRough = 0.7; }
+                    if (y > Hh - 0.22) { fCol = mix(vec3(0.9, 0.88, 0.82), frameC, 0.3) * 0.95; fRough = 0.6; fNt = vec3(0.0, 0.0, 1.0); }
+                    else if (y > Hh - 0.75) fCol *= 0.9;
                 }
                 if (D > 1.5 && (fa.y < 1.5 || fa.y > 3.5) && fb.x > 0.01 && W > 5.0 && bSeed > 0.3 && !(shop && y < SHOP_H)) {
                     // a downpipe down one corner, with its brackets
