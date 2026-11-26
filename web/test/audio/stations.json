@@ -1,0 +1,553 @@
+{
+ "rows": [
+  [
+   "station_0_0: no NaN or Infinity, not silent",
+   "ok",
+   "finite, rms above -60 dBFS",
+   true
+  ],
+  [
+   "station_0_0: true peak",
+   "-12.5 dBFS",
+   "under -1 dBFS",
+   true
+  ],
+  [
+   "station_0_0: RMS",
+   "-26.5 dBFS",
+   "-27 to -19 dBFS",
+   true
+  ],
+  [
+   "station_0_0: DC offset",
+   "1.4e-6",
+   "under 0.002",
+   true
+  ],
+  [
+   "station_0_0: tempo from the onsets",
+   "123.8 bpm",
+   "124 within 3 %",
+   true
+  ],
+  [
+   "station_0_0: script time of one sequencer step (mean / worst)",
+   "0.12 / 2.10 ms",
+   "worst under 2 ms",
+   false
+  ],
+  [
+   "station_0_0: snare/clap onsets on beats 2 and 4 against 1 and 3",
+   "5.84 times (over 19 bars)",
+   "1.4 times or more",
+   true
+  ],
+  [
+   "station_0_0: kick onsets on beat 1 against the mean of the other beats",
+   "1.17 times",
+   "1.0 times or more",
+   true
+  ],
+  [
+   "station_0_0: four on the floor (the weakest beat's kick against the strongest)",
+   "0.83",
+   "0.4 or more",
+   true
+  ],
+  [
+   "station_0_0: sub bass (20-100 Hz) share of the power",
+   "74 %",
+   "20 % or more",
+   true
+  ],
+  [
+   "station_0_0: the chorus against the verse (level change / spectrum difference)",
+   "+1.2 dB / 4.6 dB",
+   "level 0.5 dB or more apart, or spectra 1.5 dB or more apart",
+   true
+  ],
+  [
+   "station_0_0: DJ lines / titles / name and genre",
+   "4 / 5 / Neon Daydream FM, Dance-pop",
+   "at least 3 / at least 3 / both present",
+   true
+  ],
+  [
+   "station_0_1: no NaN or Infinity, not silent",
+   "ok",
+   "finite, rms above -60 dBFS",
+   true
+  ],
+  [
+   "station_0_1: true peak",
+   "-11.4 dBFS",
+   "under -1 dBFS",
+   true
+  ],
+  [
+   "station_0_1: RMS",
+   "-26.6 dBFS",
+   "-27 to -19 dBFS",
+   true
+  ],
+  [
+   "station_0_1: DC offset",
+   "9.5e-8",
+   "under 0.002",
+   true
+  ],
+  [
+   "station_0_1: tempo from the onsets",
+   "123.8 bpm",
+   "124 within 3 %",
+   true
+  ],
+  [
+   "station_0_1: script time of one sequencer step (mean / worst)",
+   "0.19 / 5.60 ms",
+   "worst under 2 ms",
+   false
+  ],
+  [
+   "station_4_0: no NaN or Infinity, not silent",
+   "ok",
+   "finite, rms above -60 dBFS",
+   true
+  ],
+  [
+   "station_4_0: true peak",
+   "-10.1 dBFS",
+   "under -1 dBFS",
+   true
+  ],
+  [
+   "station_4_0: RMS",
+   "-25.9 dBFS",
+   "-27 to -19 dBFS",
+   true
+  ],
+  [
+   "station_4_0: DC offset",
+   "2.8e-6",
+   "under 0.002",
+   true
+  ],
+  [
+   "station_4_0: tempo from the onsets",
+   "91.0 bpm",
+   "91 within 3 %",
+   true
+  ],
+  [
+   "station_4_0: script time of one sequencer step (mean / worst)",
+   "0.25 / 2.70 ms",
+   "worst under 2 ms",
+   false
+  ],
+  [
+   "station_4_0: snare/clap onsets on beats 2 and 4 against 1 and 3",
+   "4.49 times (over 17 bars)",
+   "1.4 times or more",
+   true
+  ],
+  [
+   "station_4_0: kick onsets on beat 1 against the mean of the other beats",
+   "2.78 times",
+   "1.0 times or more",
+   true
+  ],
+  [
+   "station_4_0: sub bass (20-100 Hz) share of the power",
+   "74 %",
+   "20 % or more",
+   true
+  ],
+  [
+   "station_4_0: the hook against the verse (level change / spectrum difference)",
+   "+0.7 dB / 1.8 dB",
+   "level 0.5 dB or more apart, or spectra 1.5 dB or more apart",
+   true
+  ],
+  [
+   "station_4_0: DJ lines / titles / name and genre",
+   "4 / 5 / Dusty Crates 91.7, Boom-bap hip-hop",
+   "at least 3 / at least 3 / both present",
+   true
+  ],
+  [
+   "station_4_1: no NaN or Infinity, not silent",
+   "ok",
+   "finite, rms above -60 dBFS",
+   true
+  ],
+  [
+   "station_4_1: true peak",
+   "-9.6 dBFS",
+   "under -1 dBFS",
+   true
+  ],
+  [
+   "station_4_1: RMS",
+   "-25.8 dBFS",
+   "-27 to -19 dBFS",
+   true
+  ],
+  [
+   "station_4_1: DC offset",
+   "2.4e-6",
+   "under 0.002",
+   true
+  ],
+  [
+   "station_4_1: tempo from the onsets",
+   "91.0 bpm",
+   "91 within 3 %",
+   true
+  ],
+  [
+   "station_4_1: script time of one sequencer step (mean / worst)",
+   "0.16 / 0.90 ms",
+   "worst under 2 ms",
+   true
+  ],
+  [
+   "Neon Daydream FM: song 1 against song 2 (spectrum / pitch classes / titles)",
+   "0.9 dB / 0.249 / \"Glitter Parking Lot\" and \"Confetti Elevator\"",
+   "spectra 0.7 dB or more apart or pitch classes 0.03 apart, and titles differ",
+   true
+  ],
+  [
+   "Dusty Crates 91.7: song 1 against song 2 (spectrum / pitch classes / titles)",
+   "0.6 dB / 0.138 / \"Cracked Coffee Cup\" and \"Corner Store Philosophy\"",
+   "spectra 0.7 dB or more apart or pitch classes 0.03 apart, and titles differ",
+   true
+  ],
+  [
+   "all stations: RMS spread",
+   "-26.5 to -25.9 dBFS (mean -26.2)",
+   "within 2 dB of the mean",
+   true
+  ]
+ ],
+ "scenes": [
+  {
+   "name": "station_0_0",
+   "label": "Neon Daydream FM",
+   "title": "Glitter Parking Lot",
+   "bpm": 124,
+   "found": 123.75,
+   "rms": -26.468084103232393,
+   "tp": -12.501456142394346,
+   "finite": true,
+   "sub": 0.7416969790612327,
+   "hi": 0.013781678468798055,
+   "cen": 282.5016364081026,
+   "ms": 41554,
+   "cost": {
+    "n": 498,
+    "ms": 58.999999998137355,
+    "max": 2.1000000000931323
+   },
+   "info": {
+    "title": "Glitter Parking Lot",
+    "sections": [
+     {
+      "kind": "intro",
+      "start": 0,
+      "bars": 4
+     },
+     {
+      "kind": "verse",
+      "start": 4,
+      "bars": 8
+     },
+     {
+      "kind": "pre",
+      "start": 12,
+      "bars": 4
+     },
+     {
+      "kind": "chorus",
+      "start": 16,
+      "bars": 8
+     },
+     {
+      "kind": "verse",
+      "start": 24,
+      "bars": 8
+     },
+     {
+      "kind": "pre",
+      "start": 32,
+      "bars": 4
+     },
+     {
+      "kind": "chorus",
+      "start": 36,
+      "bars": 8
+     },
+     {
+      "kind": "bridge",
+      "start": 44,
+      "bars": 4
+     },
+     {
+      "kind": "chorus",
+      "start": 48,
+      "bars": 8
+     },
+     {
+      "kind": "outro",
+      "start": 56,
+      "bars": 4
+     }
+    ]
+   },
+   "profile": {
+    "sub": [
+     24.68251905620817,
+     20.405285382204706,
+     22.263406010282097,
+     20.51296384137536
+    ],
+    "mid": [
+     0.4827505712750248,
+     3.370176734362364,
+     0.6117472510667058,
+     3.0252543750562952
+    ],
+    "hi": [
+     0.0646424860578481,
+     0.48980161929303684,
+     0,
+     0.5253295004099217
+    ]
+   },
+   "section": {
+    "dr": 1.1920764597900586,
+    "ds": 4.583565685349981
+   }
+  },
+  {
+   "name": "station_0_1",
+   "label": "Neon Daydream FM",
+   "title": "Confetti Elevator",
+   "bpm": 124,
+   "found": 123.75,
+   "rms": -26.645807031177164,
+   "tp": -11.395431091958397,
+   "finite": true,
+   "sub": 0.6950039331964085,
+   "hi": 0.015385784785869222,
+   "cen": 334.7096979555942,
+   "ms": 45913,
+   "cost": {
+    "n": 498,
+    "ms": 95.10000000125729,
+    "max": 5.600000000093132
+   },
+   "info": {
+    "title": "Confetti Elevator",
+    "sections": [
+     {
+      "kind": "intro",
+      "start": 0,
+      "bars": 4
+     },
+     {
+      "kind": "chorus",
+      "start": 4,
+      "bars": 4
+     },
+     {
+      "kind": "verse",
+      "start": 8,
+      "bars": 8
+     },
+     {
+      "kind": "pre",
+      "start": 16,
+      "bars": 4
+     },
+     {
+      "kind": "chorus",
+      "start": 20,
+      "bars": 8
+     },
+     {
+      "kind": "bridge",
+      "start": 28,
+      "bars": 8
+     },
+     {
+      "kind": "pre",
+      "start": 36,
+      "bars": 2
+     },
+     {
+      "kind": "chorus",
+      "start": 38,
+      "bars": 8
+     },
+     {
+      "kind": "outro",
+      "start": 46,
+      "bars": 4
+     }
+    ]
+   }
+  },
+  {
+   "name": "station_4_0",
+   "label": "Dusty Crates 91.7",
+   "title": "Cracked Coffee Cup",
+   "bpm": 91,
+   "found": 91,
+   "rms": -25.946309936197697,
+   "tp": -10.108169678435623,
+   "finite": true,
+   "sub": 0.7365188092719382,
+   "hi": 0.0038466222187963596,
+   "cen": 174.90594824608044,
+   "ms": 46778,
+   "cost": {
+    "n": 366,
+    "ms": 91.79999999841675,
+    "max": 2.699999999953434
+   },
+   "info": {
+    "title": "Cracked Coffee Cup",
+    "sections": [
+     {
+      "kind": "intro",
+      "start": 0,
+      "bars": 2
+     },
+     {
+      "kind": "verse",
+      "start": 2,
+      "bars": 8
+     },
+     {
+      "kind": "hook",
+      "start": 10,
+      "bars": 4
+     },
+     {
+      "kind": "verse",
+      "start": 14,
+      "bars": 8
+     },
+     {
+      "kind": "hook",
+      "start": 22,
+      "bars": 4
+     },
+     {
+      "kind": "bridge",
+      "start": 26,
+      "bars": 4
+     },
+     {
+      "kind": "hook",
+      "start": 30,
+      "bars": 4
+     },
+     {
+      "kind": "outro",
+      "start": 34,
+      "bars": 2
+     }
+    ]
+   },
+   "profile": {
+    "sub": [
+     18.657403537095234,
+     3.087406272013456,
+     11.323748473013907,
+     5.727109987940794
+    ],
+    "mid": [
+     0.29963656126034555,
+     2.3240834304852256,
+     0.7563137082989659,
+     2.4179798142945206
+    ],
+    "hi": [
+     0.03678161637908681,
+     1.324524624250193,
+     0.07949192452775763,
+     1.4818367334184517
+    ]
+   },
+   "section": {
+    "dr": 0.7444827447756914,
+    "ds": 1.8332293592073605
+   }
+  },
+  {
+   "name": "station_4_1",
+   "label": "Dusty Crates 91.7",
+   "title": "Corner Store Philosophy",
+   "bpm": 91,
+   "found": 91,
+   "rms": -25.79716380655132,
+   "tp": -9.565846168454277,
+   "finite": true,
+   "sub": 0.7172773940854269,
+   "hi": 0.0036885417717407655,
+   "cen": 177.0615988326811,
+   "ms": 48342,
+   "cost": {
+    "n": 366,
+    "ms": 58.0999999998603,
+    "max": 0.9000000001396984
+   },
+   "info": {
+    "title": "Corner Store Philosophy",
+    "sections": [
+     {
+      "kind": "intro",
+      "start": 0,
+      "bars": 2
+     },
+     {
+      "kind": "hook",
+      "start": 2,
+      "bars": 4
+     },
+     {
+      "kind": "verse",
+      "start": 6,
+      "bars": 8
+     },
+     {
+      "kind": "hook",
+      "start": 14,
+      "bars": 4
+     },
+     {
+      "kind": "verse",
+      "start": 18,
+      "bars": 8
+     },
+     {
+      "kind": "bridge",
+      "start": 26,
+      "bars": 4
+     },
+     {
+      "kind": "hook",
+      "start": 30,
+      "bars": 8
+     },
+     {
+      "kind": "outro",
+      "start": 38,
+      "bars": 2
+     }
+    ]
+   }
+  }
+ ]
+}
