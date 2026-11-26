@@ -65,7 +65,7 @@ export class MissionScreens {
         const missions = list.filter((d) => d.kind === 'story' || d.kind === 'side');
         const heists = list.filter((d) => d.kind === 'heist');
         const chip = (l, v, c = '') => `<span class="chip ${c}">${l} <b>${v}</b></span>`;
-        const act = ACTS[M.act() - 1];
+        const act = ACTS[M.currentAct() - 1];
         const ending = st.ending ? ENDINGS[st.ending] : null;
         let h = `<div class="chips">${chip('Story', ending ? `ended: ${ending.name}` : `Act ${act.n}, ${act.name}`)}${chip('Missions', `${missions.filter((d) => d.done).length}/${missions.length}`)}${chip('Heists', `${heists.filter((d) => d.done).length}/${heists.length}`)}${chip('Reputation', st.rep)}</div>`;
         h += `<p class="note">${esc(ending ? ending.text : act.blurb)}</p>`;

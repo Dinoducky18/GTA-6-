@@ -19,7 +19,7 @@ export function bankApp(game, phone) {
                 head(s, 'Property income');
                 for (const p of list) {
                     const cash = Math.round(p.cash || 0);
-                    row(s, { title: p.name || 'Property', sub: `${money(p.income || 0)} a day${cash > 0 ? `, ${money(cash)} waiting` : ''}`, right: cash > 0 ? 'Collect' : '', off: !(cash > 0) || typeof P.collect !== 'function', pick: () => { try { P.collect(p.id); } catch (e) { console.warn(e); } phone.render(); } });
+                    row(s, { title: p.name || 'Property', sub: `${money(p.income || 0)} a day${cash > 0 ? `, ${money(cash)} waiting` : ''}`, right: cash > 0 && p.mine ? 'Collect' : '', off: !(cash > 0 && p.mine) || typeof P.collect !== 'function', pick: () => { try { const r = P.collect(p.id); if (r !== true && typeof r === 'string') game.ui.message(r, 3); } catch (e) { console.warn(e); } phone.render(); } });
                 }
             }
         }

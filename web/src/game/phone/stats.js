@@ -26,7 +26,7 @@ export function statsApp(game, phone) {
             let list = [];
             try { list = Mi.list(); } catch (e) { list = []; }
             const done = list.filter((m) => m.done).length;
-            pair(b, 'Story', `Act ${Mi.act()}`);
+            pair(b, 'Story', `Act ${Mi.currentAct()}`);
             pair(b, 'Missions and heists done', `${done}/${list.length}`);
         }
         pair(b, 'Postcards', `${(pr.postcards || []).length}/${game.totalCards()}`);

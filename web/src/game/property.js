@@ -36,6 +36,7 @@ import { SPECS, modelName } from '../vehicles/carmodels.js';
 import { GUNS, CALIBRES } from '../data/guns.js';
 import { COUNTIES, WORLD } from '../world/plan.js';
 import { DEFAULT_TUNE } from '../vehicles/car.js';
+import { saveLook, restoreDamage } from '../vehicles/crumple.js';      // what a crash looks like, kept with the car
 import { ICONS as MAP_ICONS } from '../ui/maps.js';
 
 const money = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
@@ -621,6 +622,8 @@ export class Property {
         };
         if (!cfg && v.look) { try { r.look = JSON.parse(JSON.stringify(v.look)); } catch (e) { /* without it */ } }
         r.dmg = Math.round((v.damage || 0) * 100) / 100;
+        // (the folds, panels, glass and lamps of a crash: the garage keeps them as a save does)
+        if (r.dmg > 0.05) { try { const k = saveLook(v); if (k) r.crash = k; } catch (e) { /* the number alone */ } }
         return r;
     }
     // The car another of the four left parked (the roster puts it back for them: it is not this one's to keep).
@@ -671,9 +674,9 @@ export class Property {
             if (free) { kx = x; kz = z; break; }
         }
         if (g.parked) g.parked.clearAround(kx, kz, 4);
-        const { dmg, bought, ...cfg } = rec;
+        const { dmg, bought, crash, ...cfg } = rec;
         const car = g.spawnCar(cfg.kind, kx, kz, s.kyaw, { ...cfg, owned, physical: g.quality.name !== 'low', wear: g.quality.name !== 'low' });
-        if (dmg > 0.05) { if (car.applySavedDamage) car.applySavedDamage(dmg); else car.damage = dmg; }
+        if (dmg > 0.05) restoreDamage(car, dmg, crash || null, g.settings.softBody);
         return car;
     }
     takeCar(s, o, i) {
@@ -696,7 +699,7 @@ export class Property {
             const car = this.spawnFrom(rec, s);
             if (mine) {
                 // the car taken out is the player's own car from now on
-                const { dmg, bought, ...cfg } = rec;
+                const { dmg, bought, crash, ...cfg } = rec;
                 g.ownCar = car; g.carConfig = cfg;
                 if (g.roster && g.roster.stash) g.roster.stash();
             } else { car.propHome = s.id; this.spares.push(car); }
@@ -1052,6 +1055,7 @@ function cleanCar(c) {
     if (c.tune && typeof c.tune === 'object') for (const k in DEFAULT_TUNE) r.tune[k] = Math.max(0, Math.min(k === 'super' || k === 'brakes' || k === 'tyres' ? 2 : 3, Math.round(n(c.tune[k], 0))));
     if (c.bought === true) r.bought = true;
     if (c.look && typeof c.look === 'object') r.look = c.look;
+    if (c.crash && typeof c.crash === 'object') r.crash = c.crash;
     return r;
 }
 
