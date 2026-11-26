@@ -5300,7 +5300,7 @@ and skin follow the descriptions written for them in `roster.js`.
 
 | Quality | Full mesh (27,000 triangles, fingers, expressions, eyes, teeth) | Mid mesh (1,600 polygons, simple clothes) | Strand heads, strands a head | Beyond |
 | --- | --- | --- | --- | --- |
-| Low | 1, to 5 m | 4, to 12 m | none (cards) | 741-polygon stand-in with painted clothes |
+| Low | 1, to 5 m | 4, to 12 m | none (cards; the nearest head's cards are simulated) | 741-polygon stand-in with painted clothes |
 | Medium | 2, to 7 m | 10, to 18 m | 1, 2,500 | the same |
 | High | 4, to 9 m | 20, to 28 m | 2, 5,000 | the same |
 | Ultra | 6, to 11 m | 30, to 36 m | 4, 5,000 | the same |
@@ -5359,11 +5359,12 @@ shape they were grown in (cards, shells, painted scalp).
 | Damping | 2 to 8 a second by stiffness: a ponytail swings like a damped pendulum and is still in about a second |
 | Body | collision with the head (an ellipsoid; a hat above the brim pushes hair under it), the neck (below the skull), the shoulders, the upper and the lower back (capsules that follow the skeleton, `bodyShapes`), and a car seat's back (`seatPlane`, `fig.hairSeat`); deepest shape first, a point pushed out slides along the surface to the place at its own length, so hair lies on the shoulders and back at its own length. Strands are laid over the same shapes when they are grown (`drape`), long hair no longer starts inside the shoulders |
 | Wet | in rain (`hair.rain`) outside a car and an umbrella, `fig.hairWet` rises to 1 in about 20 s and falls in 2.5 min (swimming sets it at once): heavier (gravity x 1.35), less stiff, less caught by the wind, darker and clumped |
+| Low quality | an Intel HD 620 is tier 1, quality Low, which has no strands: the hair is cards. Those of the nearest head with long hair or a beard are simulated like the strands (`cardsSimM`, drawn from the same guides) so that even there it hangs and swings; the others turn rigidly with the head. One head, about 0.15 ms |
 | Cost | no allocation in the frame; per head about 0.17 ms at 60 frames a second, 0.3 at 30 and 0.4 at 17 (the old 0.5 to 0.8) |
 
 The test puts four people a time (all sixteen cuts, beards, hats, masks) through standing, walking, running,
 sprinting, a quick turn of head and body, a jump, a fall, a blow, a car shut and open, a motorbike, swimming,
-wind, gale, rain and a long way from the camera, and prints per scene how deep a strand sits in the body (bar
+wind, gale, rain, a long way from the camera and at 30 and 17 frames a second, and prints per scene how deep a strand sits in the body (bar
 5 mm), how far a strand's length changes (3 %), how long the hair keeps moving after a stop (0.05 m/s 1.5 s
 later, the pose held), what a teleport, a frame of 0.1, 0.3 and 0.5 s and a change of character leave, and the
 script time a head. The bars skip the 0.3 s after a scripted change of pose in one frame or a car stopped

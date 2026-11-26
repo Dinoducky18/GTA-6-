@@ -399,6 +399,23 @@ try {
             });
         }
     }
+    // ---------------------------------------------------------------------------------------- Low quality: no strands, the nearest head's cards simulated
+    const lowRes = [];
+    if (!only || only.includes('low')) {
+        await ev(() => { const HL = window.HL; HL.setup('hang', 'x'); window.__NH_STUDIO.pool.setQuality('low'); window.__NH_STUDIO.quality = 'low'; });
+        if (!noShots) {
+            await ev(() => { const HL = window.HL; HL.run('run', { until: 2.2 }); HL.cam('back'); });
+            await shot('hair_low_run_hang');
+            await ev(() => { const HL = window.HL; HL.setup('hang', 'z'); window.__NH_STUDIO.pool.setQuality('low'); HL.run('run', { until: 2.2 }); HL.cam('side'); });
+            await shot('hair_low_run_hang_side');
+            await ev(() => { window.HL.setup('hang', 'x'); window.__NH_STUDIO.pool.setQuality('low'); });
+        }
+        const r = await ev(() => { const HL = window.HL, out = HL.run('walk'), h = window.__NH_STUDIO.pool.hair; return { out, cards: h.cardsSimM ? h.cardsSimM.n : 0, strands: h.strandsM.n }; });
+        const slotted = r.out.res.filter((x) => x.slot > 0);
+        console.log(`low quality: ${slotted.length} head(s) simulated, ${r.cards} head(s) of simulated cards, ${r.strands} of strands; pen ${Math.max(0, ...slotted.map((x) => x.penS || 0)).toFixed(1)} mm, length ${Math.max(0, ...slotted.map((x) => x.lenS || 0)).toFixed(1)} %, hair moved ${Math.max(0, ...slotted.map((x) => x.peak)).toFixed(2)} m/s against the head`);
+        lowRes.push({ n: slotted.length, cards: r.cards, strands: r.strands, bad: slotted.reduce((a, x) => a + x.bad, 0), pen: Math.max(0, ...slotted.map((x) => x.penS || 0)), len: Math.max(0, ...slotted.map((x) => x.lenS || 0)), peak: Math.max(0, ...slotted.map((x) => x.peak)) });
+        await ev(() => { window.__NH_STUDIO.pool.setQuality('ultra'); window.__NH_STUDIO.quality = 'ultra'; });
+    }
     // ---------------------------------------------------------------------------------------- the cost
     if (!only || only.includes('cost')) {
         await ev(() => window.HL.setup('hang', 'x'));
@@ -497,6 +514,7 @@ try {
         check(evBad === 0, `after a teleport, long frames (0.1, 0.3, 0.5 s) and a change of character no strand is invalid in the next frame or the half second after (${evBad})`);
         check(evLen < BAR.len && evPen < BAR.pen, `and none changes length by more than ${BAR.len} % (${evLen.toFixed(1)}) or goes more than ${BAR.pen} mm into the body (${evPen.toFixed(1)})`);
     }
+    if (lowRes.length) { const L = lowRes[0]; check(L.n === 1 && L.cards === 1 && L.strands === 0 && L.bad === 0 && L.pen < BAR.pen && L.len < BAR.len && L.peak > 0.3, `at Low quality the nearest head's cards are simulated and move (${JSON.stringify(L)})`); }
     check(problems.length === 0, `no console or page errors, no network (${problems.length}${problems[0] ? ': ' + problems[0] : ''})`);
     if (process.env.NH_JSON) fs.writeFileSync(process.env.NH_JSON, JSON.stringify({ rows, costs, events }));
 } catch (e) {

@@ -267,6 +267,7 @@ export class Hair {
         const uSim = { uGuides: { value: this.simTex }, uBones: { value: humans.boneTex }, uNbr: { value: this.nbrTex }, uPix: this.uPix };
         this.strandsM = new Ribbons(scene, 5000, NP, this.maxSlots * 2, uSim, { direct: true, mode: 'strands', head });
         this.cardsM = new Ribbons(scene, 600, 5, 96, uRest, { mode: 'cards', head, shadow: true });
+        this.cardsSimM = new Ribbons(scene, 600, 5, this.maxSlots, uSim, { mode: 'cards', head, shadow: true });      // (the cards of a head whose guides are simulated: the nearest at Low, where there are no strands)
         this.shellM = new Ribbons(scene, 64, 3, 320, uRest, { mode: 'shell', head, shadow: true });
         this.shadowM = new Ribbons(scene, 64, 3, this.maxSlots, uRest, { mode: 'shell', head, shadow: true, shadowOnly: true });      // the shadow of a strand head
         this.slots = new Array(this.maxSlots).fill(null);
@@ -281,6 +282,8 @@ export class Hair {
     }
     tex(data, w, h) { const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; }
     setQuality() { /* the counts are read from humans.q every frame */ }
+    // (at Low a head is simulated only if it has hair drawn as cards: long hair or a beard of some length)
+    cardsShown(inf) { return (inf.nG > 0 && (inf.style.len > 0.02 || inf.style.vol)) || (inf.nB > 0 && inf.beard.len > 0.015); }
     // is the head of f (a ball of radius r round it) in the picture? (fr: the camera's frustum, or null: everyone is)
     seen(f, r, fr) {
         if (!fr) return true;
@@ -568,12 +571,12 @@ export class Hair {
         const dt = Math.max(0, time - this.last); this.last = time;      // (simulate takes at most three steps of it, and starts again after a long one)
         this.frame++;
         if (cam && cam.isPerspectiveCamera) this.uPix.value = 2 * Math.tan(cam.fov * Math.PI / 360) / Math.max(200, (cam.userData.viewH || (typeof window !== 'undefined' ? window.innerHeight : 720)));
-        for (const m of [this.strandsM, this.cardsM, this.shellM, this.shadowM]) m.begin();
+        for (const m of [this.strandsM, this.cardsM, this.cardsSimM, this.shellM, this.shadowM]) m.begin();
         // who keeps or gets a strand slot: the nearest figures at level 0 that are in view (one that has a slot keeps it a little outside the picture)
         let fr = null;
         if (cam && cam.isPerspectiveCamera) { this.pm.multiplyMatrices(cam.projectionMatrix, this.mi.copy(cam.matrixWorld).invert()); this.fr.setFromProjectionMatrix(this.pm); fr = this.fr; }
         const want = [];
-        for (const f of list) { if (want.length >= Math.min(q.strands, this.maxSlots)) break; if (f.lod === 0 && !f.ghost && this.info[f.h.shape.index].nG + this.info[f.h.shape.index].nB > 0 && this.seen(f, f.hairSlot ? 3 : 1.4, fr)) want.push(f); }
+        for (const f of list) { if (want.length >= Math.min(q.strands, this.maxSlots)) break; if (f.lod === 0 && !f.ghost && this.info[f.h.shape.index].nG + this.info[f.h.shape.index].nB > 0 && (q.strandN > 0 || this.cardsShown(this.info[f.h.shape.index])) && this.seen(f, f.hairSlot ? 3 : 1.4, fr)) want.push(f); }
         for (const st of this.state) if (st.fig && !want.includes(st.fig)) { st.fig.hairSlot = 0; st.fig = null; }
         for (const f of want) if (!this.state.some((s) => s.fig === f)) { const st = this.state.find((s) => !s.fig); if (st) { st.fig = f; st.fresh = true; f.hairSlot = this.state.indexOf(st) + 1; } }
         let simmed = false;
@@ -615,6 +618,17 @@ export class Hair {
                 if (inf.nG && st.vol) { const o = this.shadowM.add(64); if (o >= 0) common(this.shadowM.inst, o, row, f.row, 64, 0.065 * inf.hs, inf.styleRow, inf.nG, 0, st.clump, [0, 0], 0, inf.seg[0]); }
                 continue;
             }
+            if (slot) {
+                // Low quality (no strands): the guides of the nearest head are simulated and its cards are drawn from them
+                this.simulate(slot, f, inf, dt, d > FAR ? 1 : 2); simmed = true;
+                const head = f.f.head.p, srow = (f.hairSlot - 1) * ROWS;
+                if (inf.nG && (st.len > 0.02 || st.vol)) {
+                    const nC = Math.round(600 * (0.4 + 0.6 * st.n)), o = this.cardsSimM.add(nC);
+                    if (o >= 0) { const a = this.cardsSimM.inst; common(a, o, srow, -1, nC, (st.clump > 0.8 ? 0.012 : 0.02) * inf.hs * Math.sqrt(700 / nC), inf.styleRow, inf.nG, 0, st.clump, st.curl, st.frizz, inf.seg[0]); a[o + 16] = head.x; a[o + 17] = head.y; a[o + 18] = head.z; this.local(a, o, inf, f); }
+                }
+                if (inf.nB && inf.beard.len > 0.015) { const o = this.cardsSimM.add(140); if (o >= 0) { const a = this.cardsSimM.inst; common(a, o, srow, -1, 140, 0.012 * inf.hs, inf.beardRow, inf.nB, NGH, inf.beard.clump, inf.beard.curl, 0.002, inf.seg[NGH]); a[o + 16] = head.x; a[o + 17] = head.y; a[o + 18] = head.z; this.local(a, o, inf, f); } }
+                continue;
+            }
             const longish = st.len > 0.02 || st.vol;
             if (f.lod <= 1) {
                 if (inf.nG && longish) {
@@ -633,8 +647,8 @@ export class Hair {
         }
         if (simmed) this.simTex.needsUpdate = true;
         const s = this.stats;
-        s.strands = this.strandsM.n; s.cards = this.cardsM.n; s.shell = this.shellM.n;
-        s.tris = this.strandsM.end(this.frame) + this.cardsM.end(this.frame) + this.shellM.end(this.frame); this.shadowM.end(this.frame);
+        s.strands = this.strandsM.n; s.cards = this.cardsM.n + this.cardsSimM.n; s.shell = this.shellM.n;
+        s.tris = this.strandsM.end(this.frame) + this.cardsM.end(this.frame) + this.cardsSimM.end(this.frame) + this.shellM.end(this.frame); this.shadowM.end(this.frame);
         s.simMs += ((performance.now() - t0) - s.simMs) * 0.1;
     }
     // (simulated guides are stored relative to the head joint: the instance carries where that is; the
