@@ -64,7 +64,7 @@ export function makeSfxScenes(H) {
                 this.maxBusy = Math.max(this.maxBusy, a.space.census().shots);
             },
             reset() { this.next = 0.2; this.n = 0; this.maxBusy = 0; },
-            info(a) { return { fired: this.n, maxBusy: this.maxBusy, dropped: a.space.stats.dropped, nodes: this.gun.stats.nodes, peakPlaying: a.stats.peakPlaying }; },
+            info(a) { return { fired: this.n, maxBusy: this.maxBusy, dropped: a.space.stats.dropped, nodes: this.gun.stats ? this.gun.stats.nodes : 0, peakPlaying: a.stats.peakPlaying }; },
         };
     }
     // ---- what a bullet hits, 6 m away
@@ -110,7 +110,7 @@ export function makeSfxScenes(H) {
         frame(t, dt, g, a) {
             if (!g.vehicle) standInVehicle(g, 'saloon');
             if (t >= 1.0 && !this.a) { this.a = true; a.at(8, 1, 0).explosion(1.5); }
-            if (t > 0.5) this.minDuck = Math.min(this.minDuck, a.duckSet);
+            if (t > 0.5) this.minDuck = Math.min(this.minDuck, a.duckSet === undefined ? 1 : a.duckSet);
         },
         reset() { this.a = false; this.minDuck = 1; },
         info(a) { return { minDuck: this.minDuck }; },
@@ -160,6 +160,14 @@ export function makeSfxScenes(H) {
             v.speed = 20; v.vel.y = 0; v.groundedCount = 4;
             if (t > 0.9 && t < 0.95) v.vel.y = 2.6;            // a jolt
             if (t > 2.0 && t < 2.5) { v.groundedCount = 0; v.vel.y = -3; }
+        },
+    };
+    // ---- a car scraping along a wall: slowly, then fast
+    S.scrape_speed = {
+        title: 'A car scraping along a wall: at 3 m/s, then at 9 m/s of sliding', seconds: 3.4, setup: quietEngine,
+        frame(t, dt, g) {
+            const v = g.vehicle || standInVehicle(g, 'saloon');
+            v.speed = 6; v.scraping = t > 0.4 && t < 1.5 ? 3 : t > 1.9 && t < 3.0 ? 9 : 0;
         },
     };
     // ---- the siren of a car going by at 30 m/s

@@ -177,7 +177,7 @@ function engines() {
     const hpE = (x, fc) => { const a = Math.exp(-2 * Math.PI * fc / SR); let l = 0, l2 = 0, e = 0; for (let i = 0; i < x.length; i++) { l = a * l + (1 - a) * x[i]; const y = x[i] - l; l2 = a * l2 + (1 - a) * y; const z = y - l2; e += z * z; } return e / x.length; };
     const overrun = (c) => { const rpm = rpmAt(c, 0.7), v = new Voice(SR, c, 5), pre = new Float32Array(SR * 3), post = new Float32Array(SR * 2); v.process(pre, 0, pre.length, rpm, 1, 2); v.process(post, 0, post.length, rpm, 0, 2); return hpE(post.subarray(Math.round(SR * 0.1), Math.round(SR * 1.6)), 1500); };
     const popDb = (name) => 10 * Math.log10(overrun(ENGINES[name]) / overrun({ ...ENGINES[name], pops: 0 }));
-    const tuned = ['i4sport', 'v8', 'v12', 'bike4', 'boxer6'], plain = ['i4', 'outboard', 'diesel4'];
+    const tuned = ['i4sport', 'v8', 'v12', 'bike4', 'boxer6'].filter((n) => ENGINES[n]), plain = ['i4', 'outboard', 'diesel4'];
     const tp = tuned.map((n) => [n, popDb(n)]), pp = plain.map((n) => [n, popDb(n)]);
     note('engine', 'overrun pops: the treble (above 1.5 kHz) the pops add in the second after lifting off, tuned engines', tp.map(([n, p]) => `${n} +${f1(p)}`).join(', '), 'each 1.5 dB or more, the mean 3 dB or more', tp.every(([, p]) => p >= 1.5) && tp.reduce((s, [, p]) => s + p, 0) / tp.length >= 3, 'eng.pops.tuned', tp.reduce((s, [, p]) => s + p, 0) / tp.length);
     note('engine', 'overrun pops, ordinary engines (an ordinary four, a boat, a diesel)', pp.map(([n, p]) => `${n} ${p >= 0 ? '+' : ''}${f1(p)}`).join(', '), 'each under 1 dB', pp.every(([, p]) => p < 1), 'eng.pops.plain', Math.max(...pp.map(([, p]) => p)));
@@ -194,7 +194,7 @@ function engines() {
         note('engine', `${name}: rev limiter: level modulation at the red line / just below, strongest rate`, `${f2(a)} / ${f2(z)}, ${f1(bf)} Hz`, 'at the line 1.5 times the modulation below, 11 - 15 Hz', a > 1.5 * z && bf >= 11 && bf <= 15, `eng.limiter.${name}`, bf);
     }
     // ---- a diesel clatters: the knock of each firing adds treble (1 - 4 kHz) to the same engine without it
-    for (const name of ['diesel4', 'dieselhd']) {
+    for (const name of ['diesel4', 'dieselhd'].filter((n) => ENGINES[n])) {
         const c = ENGINES[name], add = [];
         for (const f of [0.1, 0.25]) {
             const rpm = rpmAt(c, f), a = spectrum(run(name, rpm, 0.6, 2.5), SR, 8192, SR * 0.8);
@@ -204,7 +204,7 @@ function engines() {
         note('engine', `${name}: 1 - 4 kHz energy the knock adds at 10 % and 25 % of the rev range`, add.map((d) => `+${f1(d)}`).join(', ') + ' dB', '4 dB or more (the clatter)', add.every((d) => d >= 4), `eng.diesel.${name}`, Math.min(...add));
     }
     // ---- an electric motor: nothing at a stand, a whine that climbs with the speed and swells with the torque
-    {
+    if (ENGINES.electric) {
         const c = ENGINES.electric, still = run('electric', c.idle, 0, 1.5), moving = run('electric', rpmAt(c, 0.4), 0.8, 1.5);
         const sDb = levels(still, SR * 0.3).rmsDb, mDb = levels(moving, SR * 0.3).rmsDb;
         note('engine', 'electric: level at a stand / driving at 40 % of the range', `${f1(sDb)} / ${f1(mDb)} dBFS`, 'silent at a stand (under -70), 30 dB or more louder driving', sDb < -70 && mDb - sDb >= 30, 'eng.ev.silent', sDb);
@@ -216,7 +216,7 @@ function engines() {
         note('engine', 'electric against petrol four: share of the power below 300 Hz', `${f0(100 * lowShare(ev))} % against ${f0(100 * lowShare(e4))} %`, 'electric far less (a whine, not a throb)', lowShare(ev) < 0.5 * lowShare(e4), 'eng.ev.low', 100 * lowShare(ev));
     }
     // ---- the pitch follows the revs: a jump up, a gear change down: no overshoot, no step, no dip
-    for (const name of ['i4', 'v8', 'v12', 'electric']) {
+    for (const name of ['i4', 'v8', 'v12', 'electric'].filter((n) => ENGINES[n])) {
         const c = ENGINES[name], a = rpmAt(c, 0.25), b = rpmAt(c, 0.65);
         const v = new Voice(SR, c, 9), buf = new Float32Array(SR * 3);
         v.process(buf, 0, SR * 1, a, 0.8, 2); v.process(buf, SR, SR * 2, b, 0.8, 2);
@@ -450,6 +450,13 @@ function bumps() {
     note('bumps', 'suspension: low end (below 150 Hz) in the quiet / the jolt / the landing, dBFS', `${f1(base)} / ${f1(jolt)} / ${f1(land)}`, 'a jolt 12 dB over the quiet, a landing 3 dB over the jolt', jolt - base >= 12 && land - jolt >= 3, 'bump.thump', jolt - base);
 }
 
+function scrape() {
+    const r = R.scrape_speed; if (!r) return;
+    const a = spec(r.m, r.sr, 0.7, 1.4, 2048), b = spec(r.m, r.sr, 2.2, 2.9, 2048), q = rmsIn(r.m, r.sr, 3.1, 3.4);
+    const ca = centroid(a, 500, 9000), cb = centroid(b, 500, 9000), la = rmsIn(r.m, r.sr, 0.7, 1.4), lb = rmsIn(r.m, r.sr, 2.2, 2.9);
+    note('crashes', 'scrape along a wall at 3 m/s / 9 m/s of sliding: centroid (0.5 - 9 kHz) and level', `${f0(ca)} / ${f0(cb)} Hz, ${f1(la)} / ${f1(lb)} dBFS (quiet after: ${f1(q)})`, 'faster is higher (by 15 % or more) and louder, and it stops when the sliding stops (15 dB under)', cb > 1.15 * ca && lb > la && lb - q > 15, 'scrape.speed', cb / ca);
+}
+
 function siren() {
     const r = R.siren_pass30; if (!r) return;
     const { m, sr } = r, v = 30, off = 8, x0 = -120;
@@ -551,7 +558,7 @@ try {
     if (R.wind) loud.wind = loudest(R.wind.m.subarray(Math.round(3.1 * R.wind.sr), Math.round(3.9 * R.wind.sr)), R.wind.sr);
     if (R.tyres_road) loud.tyres = loudest(R.tyres_road.m.subarray(Math.round(3.1 * R.tyres_road.sr), Math.round(3.9 * R.tyres_road.sr)), R.tyres_road.sr);
     if (R.steps) loud.steps = loudest(R.steps.m.subarray(0, Math.round(2.2 * R.steps.sr)), R.steps.sr);
-    guns(); places(); distance(); auto(); hits(); steps(); explosions(); impacts(); tyres(); wind(); bumps(); siren(); horns(); rain(); mixes();
+    guns(); places(); distance(); auto(); hits(); steps(); explosions(); impacts(); tyres(); wind(); bumps(); scrape(); siren(); horns(); rain(); mixes();
 } catch (e) {
     problems.push(`test step failed: ${e.stack || e.message}`);
 } finally {

@@ -344,16 +344,28 @@ export function engineFor(type, kind) {
 }
 export function firingHz(rpm, engine, idle) { const c = ENGINES[engine]; return c.ev ? Math.max(0, rpm - (idle || c.idle) * 1.05) / 60 * c.orders : (rpm / 120) * c.cyl; }
 
+// What the well-known models have under the bonnet, where power and class alone would say
+// something else (a small flat four, a straight six, a V10 or W12, a mid-engined V8).
+const CAR_ENGINE = {
+    gr86: 'boxer4', wrx: 'boxer4', evo: 'i4sport', rx7: 'i4sport', s2000: 'i4sport', elise: 'i4sport', mx5: 'i4sport',
+    skyline: 'v6', supra: 'v6', z370: 'v6', sl300: 'v6', typer: 'v6', etype: 'v6', db5: 'v6', m3: 'v6', giulia: 'v6', gtr: 'v6', nsx: 'v6', fordgt: 'v6', delorean: 'v6',
+    corvette: 'v8', f40: 'v8', f488: 'v8', mclaren: 'v8', p918: 'v8', belair: 'v8', impala67: 'v8', eldorado: 'v8', limo: 'v8',
+    countach: 'v12', diablo: 'v12', contgt: 'v12', phantom: 'v12', viper: 'v12', r8: 'v12', huracan: 'v12',
+    hummer: 'v8truck', crownvic: 'v8truck', vwbus: 'boxer4', smart: 'i3', series3: 'i4',
+};
+
 // The engine of a vehicle as the game builds it: its own profile and driving spec say what it
 // is (the base kinds as before; electric cars, lorries, small three-cylinders, rear-engined
 // flat fours and sixes, sixes, eights and twelves by power and class). v: a Car, Bike, Boat or Plane.
 export function engineOf(v) {
     const base = engineFor(v.type, v.kind);
     if (v.type !== 'car') return base;
+    if (CAR_ENGINE[v.kind]) return CAR_ENGINE[v.kind];
     const P = v.profile, S = v.spec || {};
     if (!P) return base;
     const kW = (S.power || 150000) / 1000, mass = S.mass || 1500, cls = P.cls || v.kind;
     if (P.ev) return 'electric';
+    if (v.kind === 'police' || P.police || S.police) return 'v8police';
     if (P.tractor || mass > 3500) return 'dieselhd';
     if (cls === 'van' && kW < 220) return 'diesel4';
     if (P.engine === 'rear' && cls !== 'super') return kW < 130 ? 'boxer4' : 'boxer6';
