@@ -306,8 +306,8 @@ export async function renderScene(name, opts = {}) {
     await audio.ready;
     if (opts.profile) {
         // script time of every step of the radio's sequencer (web/test/stations.mjs reports it)
-        const R = audio.radio, f = R.playStep.bind(R), c = renderScene.cost = { n: 0, ms: 0, max: 0 };
-        R.playStep = (...a) => { const t0 = performance.now(); f(...a); const d = performance.now() - t0; c.n++; c.ms += d; if (d > c.max) c.max = d; };
+        const R = audio.radio, f = R.playStep.bind(R), c = renderScene.cost = { n: 0, ms: 0, max: 0, slow: 0 };
+        R.playStep = (...a) => { const t0 = performance.now(); f(...a); const d = performance.now() - t0; c.n++; c.ms += d; if (d > 2) c.slow++; if (d > c.max) c.max = d; };
     }
     audio.t = 0;
     audio.setMuted(false);

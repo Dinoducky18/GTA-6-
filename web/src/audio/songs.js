@@ -59,7 +59,7 @@ const FLOW_HAZE = [[[0, 3], [3, 2], [6, 2], [8, 3], [11, 2], [13, 3]], [[2, 2], 
 
 export const SONG_STATIONS = [
     {
-        id: 'pop', name: 'Neon Daydream FM', label: 'Dance-pop', genre: 'pop', style: 'song', bpm: 124, swing: 0.03, seed: 1101, level: 1, mode: 'major', root: 8, ext: 0, female: true,
+        id: 'pop', name: 'Neon Daydream FM', label: 'Dance-pop', genre: 'pop', style: 'song', bpm: 124, swing: 0.03, seed: 1101, level: 1.4, mode: 'major', root: 8, ext: 0, female: true,
         keys: [0, 2, -3, 3, -1], rhythms: RH_POP, melLo: 64, melHi: 80,
         forms: [
             [['intro', 4], ['verse', 8], ['pre', 4], ['chorus', 8], ['verse', 8], ['pre', 4], ['chorus', 8], ['bridge', 4], ['chorus', 8], ['outro', 4]],
@@ -71,7 +71,7 @@ export const SONG_STATIONS = [
         ident: { notes: [0, 4, 7, 12, 16], vowel: 'a' },
     },
     {
-        id: 'boom', name: 'Dusty Crates 91.7', label: 'Boom-bap hip-hop', genre: 'boom', style: 'song', bpm: 91, swing: 0.24, seed: 2202, level: 1, mode: 'minor', root: 5, ext: 1,
+        id: 'boom', name: 'Dusty Crates 91.7', label: 'Boom-bap hip-hop', genre: 'boom', style: 'song', bpm: 91, swing: 0.24, seed: 2202, level: 1.4, mode: 'minor', root: 5, ext: 1,
         keys: [0, -2, 3, 5], rhythms: RH_BOOM, melLo: 60, melHi: 76, flows: FLOW_BOOM, rapBase: 47, bassLo: 29,
         forms: [
             [['intro', 2], ['verse', 8], ['hook', 4], ['verse', 8], ['hook', 4], ['bridge', 4], ['hook', 4], ['outro', 2]],
@@ -83,7 +83,7 @@ export const SONG_STATIONS = [
         ident: { notes: [0, 3, 7, 10], vowel: 'o' },
     },
     {
-        id: 'trap', name: 'Night Shift 808', label: 'Trap', genre: 'trap', style: 'song', bpm: 140, swing: 0, seed: 3303, level: 1, mode: 'minor', root: 6, ext: 0, halfTime: true,
+        id: 'trap', name: 'Night Shift 808', label: 'Trap', genre: 'trap', style: 'song', bpm: 140, swing: 0, seed: 3303, level: 1.4, mode: 'minor', root: 6, ext: 0, halfTime: true,
         keys: [0, 2, -2, 5], rhythms: RH_BELL, melLo: 66, melHi: 84, flows: FLOW_TRAP, rapBase: 49, bassLo: 30,
         forms: [
             [['intro', 4], ['verse', 8], ['hook', 8], ['verse', 8], ['hook', 8], ['bridge', 4], ['hook', 8], ['outro', 4]],
@@ -95,7 +95,7 @@ export const SONG_STATIONS = [
         ident: { notes: [0, 7, 12], vowel: 'ae' },
     },
     {
-        id: 'cloud', name: 'Velvet Haze', label: 'Cloud rap and R&B', genre: 'cloud', style: 'song', bpm: 74, swing: 0.06, seed: 4404, level: 1, mode: 'minor', root: 3, ext: 2, female: true,
+        id: 'cloud', name: 'Velvet Haze', label: 'Cloud rap and R&B', genre: 'cloud', style: 'song', bpm: 74, swing: 0.06, seed: 4404, level: 1.4, mode: 'minor', root: 3, ext: 2, female: true,
         keys: [0, 3, -2, 5], rhythms: RH_HAZE, melLo: 62, melHi: 80, flows: FLOW_HAZE, rapBase: 55, bassLo: 28,
         forms: [
             [['intro', 2], ['verse', 4], ['hook', 4], ['verse', 4], ['hook', 4], ['bridge', 4], ['hook', 4], ['outro', 2]],
@@ -107,7 +107,7 @@ export const SONG_STATIONS = [
         ident: { notes: [0, 3, 7, 10, 14], vowel: 'u' },
     },
     {
-        id: 'indie', name: 'Cherry Pillow Radio', label: 'Bedroom pop', genre: 'indie', style: 'song', bpm: 100, swing: 0.08, seed: 5505, level: 1, mode: 'major', root: 2, ext: 0, female: true,
+        id: 'indie', name: 'Cherry Pillow Radio', label: 'Bedroom pop', genre: 'indie', style: 'song', bpm: 100, swing: 0.08, seed: 5505, level: 1.4, mode: 'major', root: 2, ext: 0, female: true,
         keys: [0, 5, -2, 3], rhythms: RH_SOFT, melLo: 62, melHi: 78,
         forms: [
             [['intro', 4], ['verse', 8], ['chorus', 8], ['verse', 8], ['chorus', 8], ['bridge', 4], ['chorus', 8], ['outro', 4]],
@@ -119,7 +119,7 @@ export const SONG_STATIONS = [
         ident: { notes: [0, 4, 7, 11, 14], vowel: 'u' },
     },
     {
-        id: 'synth', name: 'Laser Lagoon FM', label: 'Synth-pop', genre: 'synth', style: 'song', bpm: 110, swing: 0, seed: 6606, level: 1, mode: 'minor', root: 4, ext: 0, female: true,
+        id: 'synth', name: 'Laser Lagoon FM', label: 'Synth-pop', genre: 'synth', style: 'song', bpm: 110, swing: 0, seed: 6606, level: 1.4, mode: 'minor', root: 4, ext: 0, female: true,
         keys: [0, 3, -2, 5], rhythms: RH_ARP, melLo: 64, melHi: 82,
         forms: [
             [['intro', 4], ['verse', 8], ['pre', 4], ['chorus', 8], ['verse', 8], ['pre', 4], ['chorus', 8], ['bridge', 4], ['chorus', 8], ['outro', 4]],
