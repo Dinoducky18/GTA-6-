@@ -27,6 +27,7 @@ import { SPECS } from '../vehicles/carmodels.js';
 import { CarInstancer, liveryOf } from '../vehicles/carinst.js';
 import { prebuild } from '../vehicles/carprebuild.js';
 import { VARIANTS, SERVICE } from '../vehicles/carprofiles.js';
+import { fitGround, newFit, footprintOf } from '../vehicles/groundfit.js';
 import { ROAD_BY_ID, D, DISTRICTS } from '../world/plan.js';
 import { clamp, wrapAngle } from '../core/rng.js';
 import { BrainClient } from './worker/client.js';
@@ -58,6 +59,10 @@ const KIND_MIX = {
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 const _y = new THREE.Vector3(0, 1, 0), _camFwd = new THREE.Vector3();
+const _fq = new THREE.Quaternion();
+// cars nearer than this (squared, metres) stand on the ground under their four wheels (ai/traffic.js draw): tilted to
+// the slope and at the height where no tyre is in the road; further off they are small and stay level
+const FIT_D2 = 140 * 140;
 const tmpPt = { x: 0, y: 0, z: 0, yaw: 0 };
 const NO_NODE = { id: -1 };        // (the 'junction' of a turn made in the middle of a street)
 // what probe() found (one object, filled again each call)
@@ -610,6 +615,7 @@ export class Traffic {
         inst.setWet(wx.wet || 0);
         inst.dirt = 0.12 + 0.5 * (wx.wet || 0);
         const parr = this.pools.instanceMatrix.array;
+        const fitK = 1 - Math.exp(-Math.min(0.1, game.frameDt || 1 / 60) / 0.1);
         for (const a of this.agents) {
             if (night && pn < this.cap) {
                 _q.setFromAxisAngle(_y, a.yaw);
@@ -632,8 +638,18 @@ export class Traffic {
             const ind = a.indicator ? (a.next && a.next.turn === 1 ? 2 : 1) : 0;      // 1 left, 2 right
             const siren = a.kind === 'police' && a.siren ? 1 : 0;
             const steer = a.state === 'turn' ? a.steer : 0;
+            // the car on the ground under its four wheels, not level at one height: the slope is followed (smoothed over about
+            // a tenth of a second, so that a crest is not a jerk), and only for cars that are near and have moved
+            let fit = null;
+            if (d2 < FIT_D2) {
+                fit = a.fit;
+                if (!fit) { fit = a.fit = newFit(); a.fp = footprintOf(a.kind); }
+                if (Math.abs(a.x - fit.x) + Math.abs(a.z - fit.z) + Math.abs(a.yaw - fit.yaw) > 0.003 || !fit.ready) fitGround(this.world, a.fp.hl, a.fp.hw, a.x, a.z, a.yaw, a.y, fit, fit.ready ? fitK : 1);
+            }
+            let ay = a.y;
+            if (fit && fit.ready) { _fq.set(fit.qx, fit.qy, fit.qz, fit.qw); ay = fit.y; }
             // a level that is not ready (or is full) falls to the next one down
-            while (!inst.add(a.kind, lod, a.x, a.y, a.z, a.yaw, a.color, night ? 1 : 0, a.brake || (a.reversing ? 1 : 0), siren, ind, a.spin, steer) && lod < 3) lod++;
+            while (!inst.add(a.kind, lod, a.x, ay, a.z, a.yaw, a.color, night ? 1 : 0, a.brake || (a.reversing ? 1 : 0), siren, ind, a.spin, steer, fit && fit.ready ? _fq : null) && lod < 3) lod++;
             a.lod = lod;
         }
         inst.end(game.realTime, game.world.sky.dusk);
@@ -657,8 +673,7 @@ export class Traffic {
     toPhysics(a, game) {
         this.remove(a);
         const car = game.spawnCar(a.kind === 'police' ? 'police' : a.kind, a.x, a.z, a.yaw, { paint: a.color, finish: 'metallic', tint: 0.3 });
-        car.pos.y = this.world.groundAt(a.x, a.z, a.y + 1) + car.cg;
-        car.prevPos.copy(car.pos);
+        car.place(a.x, this.world.groundAt(a.x, a.z, a.y + 1), a.z, a.yaw);      // (on the ground under its four wheels, tilted to it: Car.place)
         const v = Math.max(0, a.v);
         car.vel.set(Math.sin(a.yaw) * v, 0, Math.cos(a.yaw) * v);
         car.npc = true;

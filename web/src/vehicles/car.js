@@ -14,6 +14,7 @@ import { clamp } from '../core/rng.js';
 import { attachParts, updateParts, dentParts, repairParts } from './carparts.js';
 import { metaOf } from './vehiclemeta.js';
 import { crumple, repairCrumple } from './crumple.js';
+import { fitGround, newFit } from './groundfit.js';
 
 const G = 9.81;
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
@@ -181,9 +182,30 @@ export class Car {
         }
     }
 
+    // Where a car put down at (x, z) goes: on the ground as it is under the four wheels, tilted to it (groundfit.js), not level
+    // at one height (on a slope that put the downhill tyres in the road and the uphill ones in the air). y is the height the
+    // caller knows the ground to be (a spawn on a pier or in a garage gives its own); a y well above the ground under the car
+    // (dropped from the air) is kept, and the car is level. Fills this.pose { y, qx, qy, qz, qw } (the origin of the car on
+    // the ground midway between the axles, its orientation).
+    groundPose(x, y, z, yaw) {
+        const pose = this.pose || (this.pose = newFit());
+        const W = this.model.wheels;
+        let hl = 1.4, hw = 0.8;
+        if (W && W.length >= 4) { hl = Math.abs(W[2].z - W[0].z) / 2; hw = Math.abs(W[0].x); }
+        if (this.world.groundAt && hl > 0.3) {
+            fitGround(this.world, hl, hw, x, z, yaw, y, pose);
+            if (Math.abs(pose.y - y) < 0.75) return pose;
+        }
+        pose.y = y; pose.sp = 0; pose.sr = 0;
+        const h = yaw / 2; pose.qx = 0; pose.qy = Math.sin(h); pose.qz = 0; pose.qw = Math.cos(h);
+        return pose;
+    }
+
     place(x, y, z, yaw) {
-        this.pos.set(x, y + this.cg + 0.05, z);
-        this.quat.setFromAxisAngle(_v1.set(0, 1, 0), yaw);
+        const P = this.groundPose(x, y, z, yaw);
+        this.quat.set(P.qx, P.qy, P.qz, P.qw);
+        _up.set(0, 1, 0).applyQuaternion(this.quat);
+        this.pos.set(x + _up.x * (this.cg + 0.05), P.y + _up.y * (this.cg + 0.05), z + _up.z * (this.cg + 0.05));
         this.vel.set(0, 0, 0); this.angVel.set(0, 0, 0);
         this.prevPos.copy(this.pos); this.prevQuat.copy(this.quat);
         for (const w of this.wheels) { w.comp = this.restComp; w.prevComp = this.restComp; }

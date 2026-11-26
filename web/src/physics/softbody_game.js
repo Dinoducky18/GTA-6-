@@ -300,7 +300,9 @@ function promote(game, car, priority) {
     // A reset onto the road, the garage: the soft body goes there, and the host's copy of it with it, so that a
     // repair (a demotion) or a step in the same frame does not put the car back where it was.
     car.place = function (x, y, z, yaw) {
-        S.host.setPose(handle, [x, y + (handle.originY || 0), z], [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], [0, 0, 0], [0, 0, 0]);
+        // (down on the ground under its four wheels, tilted to it: Car.groundPose; the frame's origin is on the ground midway between the axles)
+        const P = this.groundPose(x, y, z, yaw);
+        S.host.setPose(handle, [x, P.y + (handle.originY || 0), z], [P.qx, P.qy, P.qz, P.qw], [0, 0, 0], [0, 0, 0]);
         st.place.call(this, x, y, z, yaw);       // (the rigid car's fields; its syncVisual shows the new place)
         st.vel.set(0, 0, 0); st.ang.set(0, 0, 0); st.pend.length = 0;
     };
