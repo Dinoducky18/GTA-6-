@@ -97,10 +97,10 @@ export class Places {
         if (!inf) return null;
         const d = inf.doors[0];
         const p = { kind, name, id, x: d.x + d.nx * 1.4, z: d.z + d.nz * 1.4, door: d, ...extra };
-        if (kind === 'gunstore' || kind === 'dealer') {
-            // lettering over the door
-            const text = name.toUpperCase();
-            const tex = makeTextTexture(text, { w: 1024, h: 128, bg: kind === 'gunstore' ? '#051A53' : '#F4F8FF', color: kind === 'gunstore' ? '#FFC837' : '#051A53', size: text.length > 18 ? 62 : 78 });
+        if (kind === 'gunstore' || kind === 'dealer' || extra.sign) {
+            // lettering over the door (extra.sign: { text, bg, color } for the shops of other systems)
+            const sg = extra.sign || {}, text = (sg.text || name).toUpperCase();
+            const tex = makeTextTexture(text, { w: 1024, h: 128, bg: sg.bg || (kind === 'gunstore' ? '#051A53' : '#F4F8FF'), color: sg.color || (kind === 'gunstore' ? '#FFC837' : '#051A53'), size: text.length > 18 ? 62 : 78 });
             const w = Math.min(9, 0.42 * text.length + 1.2);
             const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 8), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
             m.position.set(d.x + d.nx * 0.22, inf.ground + 3.05, d.z + d.nz * 0.22);

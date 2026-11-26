@@ -13,6 +13,7 @@ import { obbVs } from '../world/collision.js';
 import { clamp } from '../core/rng.js';
 import { attachParts, updateParts, dentParts, repairParts } from './carparts.js';
 import { metaOf } from './vehiclemeta.js';
+import { crumple, repairCrumple } from './crumple.js';
 
 const G = 9.81;
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
@@ -27,6 +28,21 @@ function tyreCurve(slip, B = 12) { return Math.sin(1.3 * Math.atan(B * slip)); }
 export function carGeometry(kind, lod = 0) { return buildCarGeometry(kind, lod); }
 
 export const DEFAULT_TUNE = { engine: 0, turbo: 0, super: 0, armour: 0, brakes: 0, tyres: 0, suspension: 0 };
+
+// Cars dented since their normals were last smoothed (Car.dent): done once a frame, by the
+// game's frame or the car's own syncVisual, whichever comes first.
+// `most`: how many cars a call does (the game's frame: two, the car the player is in first, so a
+// pile-up's normals are spread over a few frames; a car's own syncVisual, where no game
+// calls this: all of them).
+const dented = [];
+let pumped = false;
+export function flushDents(most = Infinity, first = null) {
+    if (most !== Infinity) pumped = true;
+    if (first && first._dented && dented[0] !== first) { const i = dented.indexOf(first); if (i > 0) { dented.splice(i, 1); dented.unshift(first); } }
+    let n = 0;
+    while (dented.length && n < most) { const c = dented.shift(); c._dented = false; c.smoothNormals(); n++; }
+    return n;
+}
 
 export class Car {
     // opts: { paint, finish, rim, rimColor, tint, tune, physical, owned }
@@ -249,7 +265,7 @@ export class Car {
             T.x += ry * fz - rz * fy; T.y += rz * fx - rx * fz; T.z += rx * fy - ry * fx;
             // tyre frame on the ground plane
             const n = world.normalAt(P.x, P.z, _n, P.y);
-            const st = w.front ? this.steerAngle : 0;
+            const st = (w.front ? this.steerAngle : 0) + (w.toe || 0);       // (toe: a wheel knocked out of line by a crash, crumple.js)
             const cs = Math.cos(st), sn = Math.sin(st);
             let tfx = fw.x * cs + rt.x * sn, tfy = fw.y * cs + rt.y * sn, tfz = fw.z * cs + rt.z * sn;
             const dn = tfx * n.x + tfy * n.y + tfz * n.z;
@@ -434,8 +450,11 @@ export class Car {
             if (pen > 0.02) {
                 deepest = Math.max(deepest, pen);
                 // impulse at the corner: stop sinking, add friction
+                const wx = p.x, wy = p.y, wz = p.z;
                 const r = p.sub(this.pos);
                 const vp = _v4.copy(this.angVel).cross(r).add(this.vel);
+                // landing on the roof or the belly is a crash too: the metal there is pushed away from the ground
+                if (vp.y < -3 && this.collisionCooldown <= 0) { this.collisionCooldown = 0.12; this.crash(wx, wy, wz, 0, 0, -vp.y, 1); }
                 if (vp.y < 0) {
                     this.vel.y -= vp.y * 0.25;
                     this.vel.x *= 0.985; this.vel.z *= 0.985;
@@ -523,7 +542,8 @@ export class Car {
     }
 
     // Damage at a world point, pushed along the world direction (dx, dz).
-    crash(px, py, pz, dx, dz, impact) {
+    // (dy: for a blow from below or above, a landing on the roof)
+    crash(px, py, pz, dx, dz, impact, dy = 0) {
         this.lastImpact = impact;
         if (this.onCrash) this.onCrash(this, impact, px, py, pz);
         const amount = Math.min(0.35, (impact - 2) * 0.022) / this.armour;
@@ -531,8 +551,10 @@ export class Car {
         const inv = _q.copy(this.quat).invert();
         const lp = _v4.set(px - this.pos.x, py - this.pos.y, pz - this.pos.z).applyQuaternion(inv);
         lp.y += this.cg;
-        const ld = new THREE.Vector3(dx, 0, dz).applyQuaternion(inv).normalize();
+        const ld = new THREE.Vector3(dx, dy, dz).applyQuaternion(inv).normalize();
         this.dent(lp, ld, amount);
+        // at speed the end, the side or the roof that was hit folds as well (crumple.js)
+        if (impact > 5) crumple(this, lp, ld, impact, { dent: amount });
     }
 
     // radius: a small sharp dent (a bullet) instead of the wide one a crash leaves
@@ -549,17 +571,21 @@ export class Car {
             if (d2 > R2) continue;
             const f = 1 - Math.sqrt(d2) / R;
             const push = amount * f * f * (0.8 + 0.4 * Math.sin(base[i] * 37 + base[i + 2] * 23));
+            // (how far it already is from where it started: a fold from an earlier crash is not taken back)
+            const was = Math.max(maxIn, Math.hypot(pos[i] - base[i], pos[i + 1] - base[i + 1], pos[i + 2] - base[i + 2]));
             pos[i] += ld.x * push; pos[i + 1] += (ld.y - 0.25) * push * 0.4; pos[i + 2] += ld.z * push;
             // limit how far a point can move from where it started
             const ox = pos[i] - base[i], oy = pos[i + 1] - base[i + 1], oz = pos[i + 2] - base[i + 2];
             const ol = Math.hypot(ox, oy, oz);
-            if (ol > maxIn) { const k = maxIn / ol; pos[i] = base[i] + ox * k; pos[i + 1] = base[i + 1] + oy * k; pos[i + 2] = base[i + 2] + oz * k; }
+            if (ol > was) { const k = was / ol; pos[i] = base[i] + ox * k; pos[i + 1] = base[i + 1] + oy * k; pos[i + 2] = base[i + 2] + oz * k; }
         }
         this.bodyGeo.attributes.position.needsUpdate = true;
-        this.smoothNormals();
+        // (the normals once a frame, not once a dent: a crash is several contacts in a frame, at 120
+        // physics steps a second, and smoothing 30,000 to 60,000 normals each time was 5 to 20 ms)
+        if (!this._dented) { this._dented = true; dented.push(this); }
         // the paint is scratched and chipped where the blow fell (the shader's damage mask)
         if (amount > 0.02 || radius) { addHit(this.material, lp.x, lp.y, lp.z, radius ? Math.max(0.06, radius * 0.6) : 0.25 + amount * 2.2); }
-        dentParts(this, lp, ld, amount);
+        dentParts(this, lp, ld, amount, !!this.replaying);        // (replaying: a kept crash put back on a loaded car, crumple.js)
     }
 
     // Smooth normals over the swept body only (welded by original position), so a dent
@@ -567,15 +593,23 @@ export class Car {
     smoothNormals() {
         const n = this.model.bodyVerts;
         if (!this.weld) {
-            const map = new Map();
-            this.weld = new Int32Array(n);
-            for (let i = 0; i < n; i++) {
-                const key = `${Math.round(this.basePos[i * 3] * 1000)},${Math.round(this.basePos[i * 3 + 1] * 1000)},${Math.round(this.basePos[i * 3 + 2] * 1000)}`;
-                let id = map.get(key);
-                if (id === undefined) { id = map.size; map.set(key, id); }
-                this.weld[i] = id;
+            // (which vertices are one point: the same for every car of a model, so it is worked out once per
+            // model; the key is the position in millimetres as one number, three 16-bit fields. It used to be a
+            // string per vertex and per car: 20 to 30 ms in the frame of a car's first crash)
+            let w = this.model.bodyWeld;
+            if (!w || w.length !== n) {
+                const map = new Map(), bp = this.basePos;
+                w = new Int32Array(n);
+                for (let i = 0; i < n; i++) {
+                    const key = ((Math.round(bp[i * 3] * 1000) + 32768) * 65536 + (Math.round(bp[i * 3 + 1] * 1000) + 32768)) * 65536 + (Math.round(bp[i * 3 + 2] * 1000) + 32768);
+                    let id = map.get(key);
+                    if (id === undefined) { id = map.size; map.set(key, id); }
+                    w[i] = id;
+                }
+                this.model.bodyWeld = w; this.model.bodyWeldCount = map.size;
             }
-            this.weldN = new Float32Array(map.size * 3);
+            this.weld = w;
+            this.weldN = new Float32Array(this.model.bodyWeldCount * 3);
         }
         const pos = this.bodyGeo.attributes.position.array, nor = this.bodyGeo.attributes.normal.array, acc = this.weldN;
         acc.fill(0);
@@ -610,6 +644,7 @@ export class Car {
         this.damage = 0;
         clearHits(this.material);
         repairParts(this);
+        repairCrumple(this);
     }
 
     // Where a point of model.points is in the world (or any point given in the car's own frame).
@@ -644,6 +679,7 @@ export class Car {
 
     // ------------------------------------------------------------------ picture
     syncVisual(alpha, dt = 1 / 60) {
+        if (this._dented && !pumped) flushDents();
         const g = this.group;
         g.position.lerpVectors(this.prevPos, this.pos, alpha);
         g.quaternion.slerpQuaternions(this.prevQuat, this.quat, alpha);

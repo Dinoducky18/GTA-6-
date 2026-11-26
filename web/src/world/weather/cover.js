@@ -114,9 +114,13 @@ export class Cover {
                         #endif
                         vWxP = (modelMatrix * wxp).xyz;
                     }`);
+            // (a surface lit by the game's own lighting, render/pbr.glsl.js, has that in place of three's
+            // include: the cover goes in front of its first line, which reads the same three values.
+            // Without this the photographic roads, pavements and ground never took snow, ash or mud)
+            const at = m.userData.pbr && !sh.fragmentShader.includes('#include <lights_physical_fragment>') ? 'PhysicalMaterial material;' : '#include <lights_physical_fragment>';
             sh.fragmentShader = sh.fragmentShader
                 .replace('#include <common>', '#include <common>\n' + DECL)
-                .replace('#include <lights_physical_fragment>', MAIN + '\n#include <lights_physical_fragment>');
+                .replace(at, MAIN + '\n' + at);
         };
         m.needsUpdate = true;
         this.patched++;

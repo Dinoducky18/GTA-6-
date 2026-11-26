@@ -108,6 +108,37 @@ function boxMaterial(uTime) {
     return mat;
 }
 
+// The sixteen cuts of hair as blocks on the head ([x, y, z, wide, high, deep] in parts of
+// the figure's height, six numbers a block), and the hats ([..., which colour]: 0 the
+// hat's first, 1 its second, 2 black).
+const TOPB = [0, 0.225, -0.005, 0.205, 0.07, 0.225], BACKB = [0, 0.15, -0.085, 0.2, 0.15, 0.06];
+const HAIR_BLOCKS = {
+    short: [...TOPB, ...BACKB],
+    cropped: [0, 0.232, -0.005, 0.2, 0.04, 0.22, 0, 0.16, -0.09, 0.196, 0.13, 0.04],
+    buzz: [0, 0.236, -0.005, 0.196, 0.022, 0.216, 0, 0.165, -0.098, 0.194, 0.12, 0.02],
+    bald: [],
+    receding: [0, 0.225, -0.03, 0.2, 0.06, 0.17, ...BACKB],
+    afro: [0, 0.25, -0.01, 0.29, 0.17, 0.3, 0, 0.14, -0.09, 0.27, 0.16, 0.1],
+    curls: [0, 0.235, -0.005, 0.24, 0.1, 0.25, 0, 0.12, -0.09, 0.23, 0.2, 0.09, 0.105, 0.13, -0.01, 0.03, 0.16, 0.14, -0.105, 0.13, -0.01, 0.03, 0.16, 0.14],
+    long: [...TOPB, ...BACKB, 0, 0, -0.095, 0.21, 0.3, 0.07, 0.1, 0.08, -0.03, 0.025, 0.22, 0.1, -0.1, 0.08, -0.03, 0.025, 0.22, 0.1],
+    bob: [...TOPB, ...BACKB, 0, 0.07, -0.09, 0.215, 0.14, 0.07, 0.102, 0.1, 0, 0.028, 0.16, 0.16, -0.102, 0.1, 0, 0.028, 0.16, 0.16],
+    fringe: [...TOPB, ...BACKB, 0, 0.192, 0.1, 0.19, 0.035, 0.03],
+    ponytail: [...TOPB, ...BACKB, 0, 0.1, -0.15, 0.06, 0.2, 0.06],
+    bun: [...TOPB, ...BACKB, 0, 0.24, -0.12, 0.09, 0.09, 0.09],
+    braids: [...TOPB, ...BACKB, 0.07, 0.02, -0.11, 0.04, 0.26, 0.04, -0.07, 0.02, -0.11, 0.04, 0.26, 0.04],
+    dreads: [...TOPB, ...BACKB, -0.08, 0.02, -0.105, 0.03, 0.26, 0.035, -0.04, 0.01, -0.11, 0.03, 0.28, 0.035, 0, 0.02, -0.112, 0.03, 0.26, 0.035, 0.04, 0.01, -0.11, 0.03, 0.28, 0.035, 0.08, 0.02, -0.105, 0.03, 0.26, 0.035],
+    mohawk: [0, 0.26, -0.02, 0.045, 0.11, 0.2],
+    undercut: [0, 0.235, 0, 0.19, 0.07, 0.21, 0, 0.16, -0.095, 0.192, 0.1, 0.02],
+};
+const HAT_BLOCKS = {
+    cap: [0, 0.232, -0.005, 0.212, 0.075, 0.232, 0, 0, 0.2, 0.14, 0.17, 0.016, 0.1, 1],
+    beanie: [0, 0.215, -0.005, 0.214, 0.11, 0.234, 0, 0, 0.17, -0.005, 0.218, 0.03, 0.238, 1],
+    fedora: [0, 0.25, -0.005, 0.19, 0.09, 0.2, 0, 0, 0.205, -0.005, 0.33, 0.014, 0.34, 0, 0, 0.217, -0.005, 0.194, 0.02, 0.204, 2],
+    hardhat: [0, 0.24, -0.005, 0.22, 0.085, 0.24, 0, 0, 0.2, 0.02, 0.25, 0.014, 0.29, 0, 0, 0.287, -0.005, 0.04, 0.014, 0.2, 0],
+    helmet: [0, 0.2, -0.02, 0.235, 0.17, 0.25, 0, 0, 0.165, 0.11, 0.2, 0.012, 0.04, 1],
+    peaked: [0, 0.2, -0.005, 0.21, 0.04, 0.23, 1, 0, 0.245, 0, 0.25, 0.05, 0.27, 0, 0, 0.185, 0.13, 0.17, 0.014, 0.09, 2],
+};
+
 // ------------------------------------------------------------------ looks
 const SKINS = [0xf1c8a8, 0xe0ac86, 0xc68c64, 0x9a6a46, 0x6e4a32, 0x4a3022, 0xf6d6bc];
 const SHIRTS = [0xd8d8d8, 0x2a4a8a, 0xb02a2a, 0x2a7a4a, 0xe0b030, 0x222222, 0x7a3a8a, 0xf08a3a, 0x5a8ab0, 0xe8e0d0, 0x00abeb, 0xffc837, 0xf2f2f2, 0x8a2a4a];
@@ -256,8 +287,10 @@ export class Figure {
     setLook(look) {
         const pool = this.pool;
         if (pool.humans) {
-            const { entry, over } = resolveLook(look || {});
+            const { entry, over, style } = resolveLook(look || {});
             this.entry = entry;
+            // (one of the four who can be played: what they have on now, style.js)
+            if (style && entry.playable) pool.humans.dress(entry, style, pool.hair);
             // the old fields other code reads (height, width, female, gait ...) describe the person shown
             this.look = fullLook({ ...(look || {}), female: entry.female, height: entry.height, gait: (look && look.gait) || entry.gait });
             this.h = pool.humans.look(entry, over);
@@ -491,8 +524,127 @@ export class Figure {
         this.blocks();
     }
 
+    // The figure as rounded blocks when its look has a style (the four who can be played,
+    // game/style.js): the same blocks, and on them what the style says is worn: sleeves
+    // of three lengths, an open jacket, a suit, overalls, shorts, a skirt, boots, hats,
+    // glasses, bags, masks, gloves, sixteen cuts of hair, beards, patches of ink.
+    styledBlocks(K) {
+        const pl = this.pool, f = this.f, L = this.look, h = L.height, w = L.width * L.build, a = this.pose;
+        const g = this.ghost ? 1 : 0;
+        const wet = Math.min(1, this.wet), soak = -Math.min(1, Math.max(0, this.wet - 0.25) * 1.3);
+        const skin = L.skin, shirt = L.shirt, pants = L.pants, fem = L.female, bare = K.bare;
+        const tw = (fem ? 0.34 : 0.38) * h * w, td = 0.2 * h * L.build * L.belly;
+        // trunk
+        pl.box(f.pelvis.q, f.pelvis.p, 0, 0.03 * h, 0, (fem ? 0.33 : 0.31) * h * w, 0.2 * h, 0.19 * h * L.build * L.belly, K.bib ? shirt : pants, 0, g);
+        pl.box(f.chest.q, f.chest.p, 0, 0.21 * h, 0.005, tw, 0.46 * h, td, bare ? skin : K.bib ? K.under : shirt, bare ? wet : soak, g);
+        pl.box(f.chest.q, f.chest.p, 0, 0.47 * h, 0, 0.1 * h, 0.08 * h, 0.1 * h, skin, wet, g);
+        if (!bare) {
+            if (K.bib) {
+                pl.box(f.chest.q, f.chest.p, 0, 0.15 * h, td * 0.5, tw * 0.62, 0.3 * h, 0.014, shirt, 0, g);
+                for (let s = 1; s >= -1; s -= 2) pl.box(f.chest.q, f.chest.p, s * tw * 0.22, 0.36 * h, td * 0.5, 0.03 * h, 0.14 * h, 0.014, shirt, 0, g);
+            }
+            if (K.jacket) {
+                // open at the front over what is under it; it hangs over the hips
+                pl.box(f.chest.q, f.chest.p, 0, 0.2 * h, td * 0.5, tw * 0.2, 0.42 * h, 0.012, K.under, 0, g);
+                pl.box(f.pelvis.q, f.pelvis.p, 0, 0.09 * h, 0, (fem ? 0.34 : 0.32) * h * w, 0.1 * h, 0.2 * h * L.build * L.belly, shirt, 0, g);
+                if (K.jacket === 2) pl.box(f.chest.q, f.chest.p, 0, 0.26 * h, td * 0.5 + 0.006, 0.022 * h, 0.26 * h, 0.01, K.tie, 0, g);
+            }
+            if (K.collar) pl.box(f.chest.q, f.chest.p, 0, 0.44 * h, 0.012, 0.15 * h, 0.03 * h, 0.14 * h, K.jacket ? K.under : shirt, 0, g);
+            if (K.stripes) for (let s = -1; s <= 1; s++) pl.box(f.chest.q, f.chest.p, s * tw * 0.3, 0.2 * h, td * 0.5, 0.02 * h, 0.4 * h, 0.012, K.dark, 0, g);
+        }
+        // head: skull, hair, hat, face
+        const hq = f.head.q, hp = f.head.p, hs = h, hat = K.hat, mask = K.mask, hood = mask && mask.kind === 'balaclava';
+        pl.box(hq, hp, 0, 0.12 * hs, 0.01 * hs, 0.19 * hs, 0.235 * hs, 0.21 * hs, skin, wet, g);
+        if (hood) {
+            pl.box(hq, hp, 0, 0.205 * hs, 0.008 * hs, 0.202 * hs, 0.075 * hs, 0.224 * hs, mask.a, 0, g);
+            pl.box(hq, hp, 0, 0.058 * hs, 0.008 * hs, 0.202 * hs, 0.125 * hs, 0.224 * hs, mask.a, 0, g);
+        } else {
+            const line = !hat ? 9 : hat.kind === 'beanie' || hat.kind === 'helmet' ? 0.13 : 0.19, list = HAIR_BLOCKS[K.hair] || HAIR_BLOCKS.short;
+            for (let i = 0; i < list.length; i += 6) { if (list[i + 1] >= line) continue; pl.box(hq, hp, list[i] * hs, list[i + 1] * hs, list[i + 2] * hs, list[i + 3] * hs, list[i + 4] * hs, list[i + 5] * hs, K.hairC, 0, g); }
+            if (hat) { const hb = HAT_BLOCKS[hat.kind] || HAT_BLOCKS.cap; for (let i = 0; i < hb.length; i += 7) pl.box(hq, hp, hb[i] * hs, hb[i + 1] * hs, hb[i + 2] * hs, hb[i + 3] * hs, hb[i + 4] * hs, hb[i + 5] * hs, hb[i + 6] === 0 ? hat.a : hb[i + 6] === 1 ? hat.b : 0x101012, 0, g); }
+        }
+        if (this.detail > 0) {
+            const brow = a[P.BROW], mouth = Math.max(0, a[P.MOUTH]), gl = K.glasses;
+            for (let s = 1; s >= -1; s -= 2) {
+                pl.box(hq, hp, s * 0.045 * hs, 0.14 * hs, 0.116 * hs, 0.032 * hs, 0.026 * hs + Math.max(0, brow) * 0.008, 0.01, 0x101014, 0, g);
+                _q2.copy(hq).multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), s * (brow < 0 ? brow * 0.5 : brow * -0.18)));
+                if (!hood) pl.box(_q2, hp, s * 0.045 * hs, (0.168 + brow * 0.014) * hs, 0.118 * hs, 0.05 * hs, (K.brow === 3 ? 0.018 : K.brow === 2 ? 0.008 : 0.012) * hs, 0.012, K.hair === 'bald' ? 0x2a1a10 : K.hairC, 0, g);
+                if (gl) pl.box(hq, hp, s * 0.045 * hs, 0.14 * hs, 0.124 * hs, 0.062 * hs, (gl.kind === 'shades' ? 0.04 : 0.008) * hs, 0.008, gl.a, 0, g);
+            }
+            if (gl) { pl.box(hq, hp, 0, 0.162 * hs, 0.124 * hs, 0.17 * hs, 0.008 * hs, 0.008, gl.a, 0, g); if (gl.kind !== 'shades') pl.box(hq, hp, 0, 0.118 * hs, 0.124 * hs, 0.17 * hs, 0.006 * hs, 0.008, gl.a, 0, g); }
+            if (!mask) {
+                pl.box(hq, hp, 0, 0.105 * hs, 0.125 * hs, 0.028 * hs, 0.045 * hs, 0.03 * hs, skin, wet, g);
+                pl.box(hq, hp, 0, (0.058 - mouth * 0.012) * hs, 0.117 * hs, (0.07 - mouth * 0.02) * hs, (0.012 + mouth * 0.04) * hs, 0.01, mouth > 0.3 ? 0x3a1010 : 0x7a3a34, 0, g);
+                // stubble, a moustache, a beard
+                const bd = K.beard;
+                if (K.stubble > 0.1) pl.box(hq, hp, 0, 0.03 * hs, 0.012 * hs, 0.194 * hs, 0.058 * hs, 0.214 * hs, K.stubbleC, wet, g);
+                if (bd === 'moustache' || bd === 'goatee' || bd === 'shortbeard' || bd === 'fullbeard') pl.box(hq, hp, 0, 0.08 * hs, 0.121 * hs, 0.078 * hs, 0.016 * hs, 0.014, K.hairC, 0, g);
+                if (bd === 'goatee') pl.box(hq, hp, 0, 0.022 * hs, 0.112 * hs, 0.05 * hs, 0.04 * hs, 0.02 * hs, K.hairC, 0, g);
+                if (bd === 'shortbeard' || bd === 'fullbeard') {
+                    const deep = bd === 'fullbeard' ? 0.1 : 0.05;
+                    pl.box(hq, hp, 0, (0.035 - deep * 0.5) * hs, 0.014 * hs, 0.2 * hs, deep * hs, 0.216 * hs, K.hairC, 0, g);
+                    for (let s = 1; s >= -1; s -= 2) pl.box(hq, hp, s * 0.097 * hs, 0.085 * hs, 0.03 * hs, 0.012 * hs, 0.09 * hs, 0.11 * hs, K.hairC, 0, g);
+                }
+            } else if (!hood) {
+                // cloth over nose and mouth: a bandana hangs to a point, a mask is small and has loops to the ears
+                if (mask.kind === 'bandana') { pl.box(hq, hp, 0, 0.07 * hs, 0.014 * hs, 0.2 * hs, 0.085 * hs, 0.226 * hs, mask.a, 0, g); pl.box(hq, hp, 0, 0.012 * hs, 0.112 * hs, 0.13 * hs, 0.05 * hs, 0.022 * hs, mask.a, 0, g); }
+                else { pl.box(hq, hp, 0, 0.075 * hs, 0.118 * hs, 0.135 * hs, 0.085 * hs, 0.026 * hs, mask.a, 0, g); pl.box(hq, hp, 0, 0.085 * hs, 0.012 * hs, 0.196 * hs, 0.01 * hs, 0.216 * hs, mask.b, 0, g); }
+            } else pl.box(hq, hp, 0, 0.105 * hs, 0.127 * hs, 0.03 * hs, 0.045 * hs, 0.03 * hs, mask.a, 0, g);
+        }
+        // arms: sleeves long, short or none; gloves; ink
+        const aw = 0.092 * h * L.build, fw = 0.078 * h * L.build, sl = bare ? -1 : K.sleeves;
+        for (let k = 0; k < 2; k++) {
+            const ua = k ? f.uaR : f.uaL, fa = k ? f.faR : f.faL, hd = k ? f.hR : f.hL, U = B.upper * h, F = B.fore * h, out = k ? -1 : 1;
+            // (under a bib the sleeves are the T-shirt's)
+            const armC = K.bib ? K.under : shirt;
+            if (sl === 0) { pl.box(ua.q, ua.p, 0, -U * 0.27, 0, aw * 1.06, U * 0.54 + 0.04, aw * 1.06, armC, soak * 0.6, g); pl.box(ua.q, ua.p, 0, -U * 0.76, 0, aw * 0.94, U * 0.5, aw * 0.94, skin, wet, g); }
+            else pl.box(ua.q, ua.p, 0, -U * 0.5, 0, aw, U + 0.04, aw, sl > 0 ? armC : skin, sl > 0 ? soak * 0.6 : wet, g);
+            pl.box(fa.q, fa.p, 0, -F * 0.5, 0, fw, F + 0.03, fw, sl > 0 ? armC : skin, sl > 0 ? 0 : wet, g);
+            if (this.detail > 0) pl.box(hd.q, hd.p, 0, -0.045 * h, 0.005, 0.045 * h, 0.1 * h, 0.085 * h, K.gloves !== null ? K.gloves : skin, K.gloves !== null ? 0 : wet, g);
+            if (K.gloves !== null && sl <= 0) pl.box(fa.q, fa.p, 0, -F * 0.93, 0, fw * 1.08, F * 0.14, fw * 1.08, K.gloves, 0, g);
+            for (let t = 0; t < K.tats.length; t++) {
+                const T = K.tats[t], onU = T[0] === (k ? 'uaR' : 'uaL'), onF = T[0] === (k ? 'faR' : 'faL');
+                if (!(onU && (sl < 0 || (sl === 0 && T[1] > 0.55))) && !(onF && sl <= 0)) continue;
+                const q = onU ? ua : fa, len = onU ? U : F, wd = (onU ? aw : fw) * (onU && sl === 0 ? 0.94 : 1), at = onU && sl === 0 ? 0.76 : T[1];
+                if (T[2] === 'band') pl.box(q.q, q.p, 0, -len * at, 0, wd * 1.05, 0.04 * h, wd * 1.05, T[3], 0, g);
+                else if (T[2] === 'sleeve') pl.box(q.q, q.p, 0, -len * (onU && sl === 0 ? 0.76 : 0.5), 0, wd * 1.04, len * (onU && sl === 0 ? 0.42 : 0.8), wd * 1.04, T[3], 0, g);
+                else pl.box(q.q, q.p, out * wd * 0.5, -len * at, 0, 0.012, 0.085 * h, wd * 0.72, T[3], 0, g);
+            }
+        }
+        // ink on the chest, the back and the neck
+        for (let t = 0; t < K.tats.length; t++) {
+            const T = K.tats[t];
+            if (T[0] === 'chest' && bare) pl.box(f.chest.q, f.chest.p, 0, 0.29 * h, T[1] * td * 0.5, tw * (T[1] > 0 ? 0.5 : 0.62), (T[1] > 0 ? 0.15 : 0.22) * h, 0.012, T[3], 0, g);
+            else if (T[0] === 'neck' && !hood) { if (T[2] === 'band') pl.box(f.chest.q, f.chest.p, 0, 0.475 * h, 0, 0.104 * h, 0.022 * h, 0.104 * h, T[3], 0, g); else pl.box(f.chest.q, f.chest.p, 0.05 * h, 0.475 * h, 0, 0.012, 0.045 * h, 0.06 * h, T[3], 0, g); }
+        }
+        // a bag: on the back, or at the hip
+        if (K.bag) {
+            if (K.bag.kind === 'backpack') { pl.box(f.chest.q, f.chest.p, 0, 0.2 * h, -td * 0.5 - 0.055 * h, 0.27 * h * w, 0.34 * h, 0.11 * h, K.bag.a, 0, g); pl.box(f.chest.q, f.chest.p, 0, 0.12 * h, -td * 0.5 - 0.12 * h, 0.19 * h * w, 0.13 * h, 0.03 * h, K.bag.b, 0, g); for (let s = 1; s >= -1; s -= 2) pl.box(f.chest.q, f.chest.p, s * tw * 0.3, 0.3 * h, td * 0.5, 0.03 * h, 0.26 * h, 0.012, K.bag.b, 0, g); }
+            else { pl.box(f.pelvis.q, f.pelvis.p, (fem ? 0.2 : 0.19) * h * w, -0.02 * h, 0, 0.07 * h, 0.19 * h, 0.25 * h, K.bag.a, 0, g); pl.box(f.chest.q, f.chest.p, 0, 0.22 * h, td * 0.5, tw * 0.9, 0.025 * h, 0.012, K.bag.b, 0, g); }
+        }
+        // legs: trousers, shorts of two lengths, a skirt; boots
+        const lw = 0.125 * h * L.build, sw = 0.1 * h * L.build, lg = K.legs, legC = K.bib ? shirt : pants;
+        if (lg === 'skirt') pl.box(f.pelvis.q, f.pelvis.p, 0, -0.13 * h, 0, (fem ? 0.36 : 0.34) * h * w, 0.3 * h, 0.23 * h * L.build, pants, 0, g);
+        for (let k = 0; k < 2; k++) {
+            const th = k ? f.thR : f.thL, sh = k ? f.shR : f.shL, ft = k ? f.ftR : f.ftL, Tl = B.thigh * h, Sl = B.shin * h, out = k ? -1 : 1;
+            if (lg === 'hot') { pl.box(th.q, th.p, 0, -Tl * 0.2, 0, lw * 1.04, Tl * 0.4 + 0.05, lw * 1.04, pants, 0, g); pl.box(th.q, th.p, 0, -Tl * 0.7, 0, lw * 0.95, Tl * 0.62, lw * 0.95, skin, wet, g); }
+            else pl.box(th.q, th.p, 0, -Tl * 0.5, 0, lw, Tl + 0.05, lw, lg === 'skirt' ? skin : legC, 0, g);
+            pl.box(sh.q, sh.p, 0, -Sl * 0.5, 0, sw, Sl + 0.03, sw, lg === 'long' ? legC : skin, lg === 'long' ? 0 : wet, g);
+            pl.box(ft.q, ft.p, 0, -0.025 * h, 0.055 * h, 0.095 * h, 0.07 * h, 0.25 * h, L.shoes, 0, g);
+            if (K.boots) pl.box(sh.q, sh.p, 0, -Sl + 0.05 * h, 0, sw * 1.14, 0.13 * h, sw * 1.16, L.shoes, 0, g);
+            if (lg !== 'long') for (let t = 0; t < K.tats.length; t++) {
+                const T = K.tats[t];
+                if (T[0] !== (k ? 'shR' : 'shL')) continue;
+                if (T[2] === 'band') pl.box(sh.q, sh.p, 0, -Sl * 0.5, 0, sw * 1.05, 0.045 * h, sw * 1.05, T[3], 0, g);
+                else if (T[2] === 'sleeve') pl.box(sh.q, sh.p, 0, -Sl * 0.45, 0, sw * 1.04, Sl * 0.7, sw * 1.04, T[3], 0, g);
+                else pl.box(sh.q, sh.p, out * sw * 0.5, -Sl * T[1], 0, 0.012, 0.1 * h, sw * 0.74, T[3], 0, g);
+            }
+        }
+    }
+
     // The figure as rounded blocks (the lite build).
     blocks() {
+        if (this.look.style && this.look.style.blk) { this.styledBlocks(this.look.style.blk); return; }
         const pl = this.pool, f = this.f, L = this.look, h = L.height, w = L.width * L.build, a = this.pose;
         const g = this.ghost ? 1 : 0;
         const wet = Math.min(1, this.wet), soak = -Math.min(1, Math.max(0, this.wet - 0.25) * 1.3);

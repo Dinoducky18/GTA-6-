@@ -34,6 +34,7 @@ import { PROP } from '../world/lots.js';
 import { CharWheel } from './charwheel.js';
 import { OUTFITS } from '../crime/record.js';
 import { prebuild } from '../vehicles/carprebuild.js';
+import { saveLook, restoreDamage } from '../vehicles/crumple.js';
 import { pinBody, isBuilt } from '../vehicles/carbody.js';
 
 // look: what the figure is made from; face: a few words for whoever fits a detailed face later
@@ -142,6 +143,9 @@ export class Roster {
     lookOf(c) {
         const l = { ...c.def.look };
         const o = OUTFITS.find((x) => x.id === c.outfit);
+        // (what they own and have on, their hair and tattoos: style.js; an outfit of the old clothes shops goes over it)
+        const st = this.game.style;
+        if (st) st.dress(c.i, l, o || null);
         if (o) { l.shirt = o.shirt; l.pants = o.pants; l.sleeves = o.sleeves; l.shorts = o.shorts; l.outfit = o.id; }      // (id: their own face and body, humanroster.js; outfit: the cut of the clothes)
         return l;
     }
@@ -155,6 +159,7 @@ export class Roster {
         if (id !== 'own' && !c.wardrobe.includes(id)) return false;
         if (c.outfit === id) return true;
         c.outfit = id;
+        if (this.game.style) this.game.style.changed();
         this.applyLook();
         return true;
     }
@@ -163,7 +168,7 @@ export class Roster {
     atHome(i) {
         const g = this.game;
         if (i !== g.who) { const a = this.chars[i].away; g.ui.message(`${this.chars[i].name} lives here${a && a.pose === 'inside' ? ', and is in' : ''}`, 2.5); return; }
-        g.crimes.screen.open('wardrobe', null);
+        if (g.style) g.style.openWardrobe(); else g.crimes.screen.open('wardrobe', null);
     }
 
     // ------------------------------------------------------------------ anchors: the places of a character's day
@@ -314,7 +319,7 @@ export class Roster {
         for (const c of this.chars) {
             if (c.actor) { g.people.release(c.actor); c.actor = null; }
             c.carObj = null; c.shown = null;
-            c.money = c.def.money; c.car = { ...c.def.car }; c.carDamage = 0; c.wanted = 0; c.desc = null; c.wardrobe = []; c.outfit = 'own'; c.away = null;
+            c.money = c.def.money; c.car = { ...c.def.car }; c.carDamage = 0; c.carLook = null; c.wanted = 0; c.desc = null; c.wardrobe = []; c.outfit = 'own'; c.away = null;
             const d = s && Array.isArray(s.chars) ? s.chars[c.i] : null;
             if (d && typeof d === 'object') {
                 if (num(d.money)) c.money = d.money;
@@ -325,6 +330,7 @@ export class Roster {
                 // (what the police know of how they look, while they are wanted: as response.load reads it)
                 if (c.wanted > 0 && d.desc && typeof d.desc === 'object') c.desc = { shirt: d.desc.shirt | 0, pants: d.desc.pants | 0, car: d.desc.car || null, name: String(d.desc.name || ''), paint: d.desc.paint | 0, plate: String(d.desc.plate || ''), who: d.desc.who | 0 };
                 if (num(d.carDamage)) c.carDamage = d.carDamage;
+                if (d.carLook && typeof d.carLook === 'object') c.carLook = d.carLook;      // (how the damage looks: vehicles/crumple.js)
                 // (anchors are plain coordinates: a save made where the world was loaded serves where it is not)
                 if (d.anchors && typeof d.anchors === 'object') for (const k of ['home', 'bench', 'haunt', 'evening']) { const p = spot(d.anchors[k]); if (p && !c.anchors[k]) c.anchors[k] = { ...d.anchors[k], ...p }; }
                 const a = d.away && spot(d.away);
@@ -344,7 +350,7 @@ export class Roster {
         c.car = g.carConfig || c.car;
         c.carObj = g.ownCar;
         // (the car the save held, as damaged as it was: a new body is spawned for it)
-        if (c.carDamage > 0.05 && g.ownCar) { if (g.ownCar.applySavedDamage) g.ownCar.applySavedDamage(c.carDamage); else g.ownCar.damage = c.carDamage; }
+        if (c.carDamage > 0.05 && g.ownCar) restoreDamage(g.ownCar, c.carDamage, c.carLook, g.settings.softBody);
         c.away = null;
         this.applyLook();
         this.tickT = 0; this.nearT = 0;
@@ -359,7 +365,7 @@ export class Roster {
             chars: this.chars.map((c) => {
                 const a = c.away;
                 return {
-                    money: Math.round(c.money), wardrobe: c.wardrobe, outfit: c.outfit, wanted: c.wanted, desc: c.wanted > 0 ? c.desc : null, car: c.car, carDamage: +(c.carObj ? c.carObj.damage || 0 : c.carDamage).toFixed(2), anchors: c.anchors,
+                    money: Math.round(c.money), wardrobe: c.wardrobe, outfit: c.outfit, wanted: c.wanted, desc: c.wanted > 0 ? c.desc : null, car: c.car, carDamage: +(c.carObj ? c.carObj.damage || 0 : c.carDamage).toFixed(2), carLook: (c.carObj ? saveLook(c.carObj) : c.carLook) || undefined, anchors: c.anchors,
                     away: c.i === g.who || !a ? null : { x: Math.round(a.x * 10) / 10, z: Math.round(a.z * 10) / 10, yaw: +(a.yaw || 0).toFixed(2), pose: a.pose, doing: a.doing, onWay: a.onWay, drove: a.drove, parked: !!a.parked, veh: a.veh ? { x: Math.round(a.veh.x * 10) / 10, z: Math.round(a.veh.z * 10) / 10, yaw: +(a.veh.yaw || 0).toFixed(2) } : null },
                 };
             }),
@@ -386,7 +392,7 @@ export class Roster {
         const v = g.vehicle;
         if (g.mode === 'drive' && v && (v.type === 'plane' ? v.group.position.y - this.world.groundAt(v.group.position.x, v.group.position.z, 1e9) > 3 : v.airTime > 0.4)) return 'Not in the air';
         if (g.mode === 'foot' && !g.player.onGround && !g.player.swimming) return 'Not in the air';
-        if (g.activities && g.activities.current) return g.activities.current.kind === 'race' ? 'Not during a race' : 'Not during a taxi shift (E ends it)';
+        if (g.activities && g.activities.current) { const k = g.activities.current.kind; return k === 'race' ? 'Not during a race' : k === 'propjob' ? 'Not during a job (E gives it up)' : k === 'proptrouble' ? 'Not while your business is in trouble' : 'Not during a taxi shift (E ends it)'; }
         if (g.range && g.range.active) return 'Not on the shooting range';
         if (g.people && g.people.seq.active) return 'Not while getting in or out of a car';
         const C = g.crimes;
@@ -420,7 +426,7 @@ export class Roster {
         this.leave(from, P.x, P.z, g.mode === 'drive' && v ? v.yaw : g.player.yaw, own ? { x: own.group.position.x, z: own.group.position.z, yaw: own.yaw } : null, drove);
         from.wanted = pol ? Math.min(2, pol.wanted) : 0;
         from.desc = C ? C.response.desc : null;
-        if (own) from.carDamage = own.damage || 0;
+        if (own) { from.carDamage = own.damage || 0; from.carLook = saveLook(own); }
         if (g.mode === 'drive' && v) {
             // out of the seat (the car stays where it is)
             v.controls.throttle = 0; v.controls.brake = 1; v.controls.handbrake = 1; v.controls.steer = 0;
@@ -453,7 +459,7 @@ export class Roster {
         if (!car) {
             if (g.parked) g.parked.clearAround(cs.x, cs.z, 6);
             car = g.spawnCar(to.car.kind, cs.x, cs.z, cs.yaw, { ...to.car, owned: true, physical: g.quality.name !== 'low' });
-            if (to.carDamage > 0.05) { if (car.applySavedDamage) car.applySavedDamage(to.carDamage); else car.damage = to.carDamage; }
+            if (to.carDamage > 0.05) restoreDamage(car, to.carDamage, to.carLook, g.settings.softBody);
         } else if (w.inCar) car.place(cs.x, this.world.groundAt(cs.x, cs.z), cs.z, cs.yaw);
         car.friend = undefined;
         to.carObj = car;
@@ -537,14 +543,14 @@ export class Roster {
                     if (game.parked) game.parked.clearAround(cs.x, cs.z, 5);
                     c.carObj = game.spawnCar(c.car.kind, cs.x, cs.z, cs.yaw, { ...c.car, owned: true, physical: false });
                     c.carObj.controls.handbrake = 1; c.carObj.friend = c.i;
-                    if (c.carDamage > 0.05) { if (c.carObj.applySavedDamage) c.carObj.applySavedDamage(c.carDamage); else c.carObj.damage = c.carDamage; }
+                    if (c.carDamage > 0.05) restoreDamage(c.carObj, c.carDamage, c.carLook, game.settings.softBody);
                     a.veh = { x: cs.x, z: cs.z, yaw: cs.yaw, kerbed: true };
                 } else if (c.carObj && c.carObj !== game.vehicle) {
                     const cp = c.carObj.group.position, far = cp.distanceTo(P) > 260;
                     // out of sight, or the routine has driven it off: data again
                     if (far || (a.drove && vp && Math.hypot(vp.x - cp.x, vp.z - cp.z) > 40)) {
                         if (!a.drove) a.veh = { x: cp.x, z: cp.z, yaw: c.carObj.yaw, kerbed: true };
-                        c.carDamage = c.carObj.damage || 0;
+                        c.carDamage = c.carObj.damage || 0; c.carLook = saveLook(c.carObj);
                         game.removeVehicle(c.carObj); c.carObj = null;
                     }
                 }

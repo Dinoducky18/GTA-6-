@@ -60,6 +60,17 @@ export function adoptBody(id, lod, model, whole) {
     if (lod === 0) trim(cache, unpinnedFull, KEEP_FULL);
     if (whole) { wholeCache.set(id + ':' + lod, { geometry: whole.geometry, glass: whole.glass, model }); trim(wholeCache, unpinnedFull, KEEP_WHOLE); }
 }
+// Still wanted (a car of this kind is near): its full body counts as just used, so that the
+// bodies trimmed are those of kinds no longer about. (Without this the cache dropped bodies
+// in the order they were made: with more kinds near than it keeps, a car that woke into a
+// physics car now and then found its body gone and grew it in that frame, 80 to 110 ms.)
+export function touchBody(id) {
+    const k = id + ':0';
+    const m = cache.get(k);
+    if (m) { cache.delete(k); cache.set(k, m); }
+    const w = wholeCache.get(k);
+    if (w) { wholeCache.delete(k); wholeCache.set(k, w); }
+}
 export function dropBody(id, lod) { cache.delete(id + ':' + lod); wholeCache.delete(id + ':' + lod); }
 export function hasWhole(id, lod) { return lod === 0 ? wholeCache.has(id + ':0') : cache.has(id + ':' + lod); }
 

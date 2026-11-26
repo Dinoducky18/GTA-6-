@@ -321,7 +321,13 @@ export class Missions {
         if (on) {
             this.cine = { focus, a: Math.atan2(g.playerPos().x - focus.x, g.playerPos().z - focus.z) };
             if (g.crimes) g.crimes.freeze = true;
+            // the player's car stands through the scene: its controls are the scene's until it
+            // ends (the brake cinemaCam sets was overwritten by the keys the next frame, so a car
+            // still rolling, or W still held, drove on while the camera was on the speakers)
+            const v = g.mode === 'drive' ? g.vehicle : null;
+            if (v && v.controls && !v.setControls) { v.setControls = () => { const c = v.controls; c.throttle = 0; c.brake = 0; c.steer = 0; c.handbrake = 1; }; this.cineCar = v; }
         } else {
+            if (this.cineCar) { delete this.cineCar.setControls; this.cineCar = null; }
             if (this.cine && g.crimes) g.crimes.freeze = false;
             this.cine = null;
             if (!this.autoCam) g.debugCam = null;

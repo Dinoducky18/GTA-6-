@@ -22,7 +22,7 @@
 import * as THREE from 'three';
 
 const NP = 10, NG = 256, NGH = 192, GW = 1024;      // points a guide, guides a head (192 hair + 64 beard), texture width (64 guides a row)
-const ROWS = NG / 64, SETS = 64;
+const ROWS = NG / 64, SETS = 128;
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _c = new THREE.Color();
 const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const hash = (n) => { const x = Math.sin(n * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };
@@ -304,7 +304,8 @@ export class Hair {
     // -------------------------------------------------------------- growing the guides of one shape
     grow(sh) {
         const H = this.humans, e = sh.entry, body = H.pieces.get('body0'), data = body.data, o0 = body.slotOf.get(sh.index) * 1024 * 4;
-        const st = STYLES[e.hairStyle] || STYLES.short, bd = BEARDS[e.beard] || null;
+        // (covered: a mask over the mouth leaves no beard to be seen, one over the whole head no hair either)
+        const st = e.covered === 2 ? STYLES.bald : STYLES[e.hairStyle] || STYLES.short, bd = e.covered ? null : BEARDS[e.beard] || null;
         const pos = (i, out) => out.set(data[o0 + i * 4], data[o0 + i * 4 + 1], data[o0 + i * 4 + 2]);
         const A = new THREE.Vector3(), Bv = new THREE.Vector3(), Cv = new THREE.Vector3(), n = new THREE.Vector3(), p = new THREE.Vector3(), d = new THREE.Vector3(), comb = new THREE.Vector3(), tg = new THREE.Vector3();
         const root = (c) => { pos(c.ia, A); pos(c.ib, Bv); pos(c.ic, Cv); n.crossVectors(_v.subVectors(Bv, A), _v2.subVectors(Cv, A)).normalize(); p.copy(A).multiplyScalar(1 - c.u - c.v).addScaledVector(Bv, c.u).addScaledVector(Cv, c.v); };
@@ -328,7 +329,7 @@ export class Hair {
         // head hair
         const use = [];
         // (under a hat only the hair below its brim is grown)
-        const hatLine = !e.hat ? 9 : e.hat === 'beanie' || e.hat === 'helmet' ? 0.22 : 0.5, key = `${e.hairStyle}:${hatLine}`;
+        const hatLine = !e.hat ? 9 : e.hat === 'beanie' || e.hat === 'helmet' ? 0.22 : 0.5, key = `${e.covered === 2 ? 'bald' : e.hairStyle}:${hatLine}`;
         for (const c of this.scalpPts) { const len = c.sy > hatLine ? 0 : this.lengthAt(st, c); if (len > 0) use.push([c, len]); if (use.length >= NGH - (st.tail ? st.tail.n * st.gather.length : 0)) break; }
         const gathers = (st.gather || []).map((gv) => new THREE.Vector3(gv[0], gv[1], gv[2]).normalize().multiply(R).multiplyScalar(1.03).add(C));
         let g = 0;
@@ -444,7 +445,22 @@ export class Hair {
         info.c0 = [_c.r * 0.82, _c.g * 0.8, _c.b * 0.8]; info.c1 = [Math.min(1, _c.r * 1.25 + 0.012), Math.min(1, _c.g * 1.2 + 0.01), Math.min(1, _c.b * 1.12 + 0.008)];
         info.styleRow = sRow; info.beardRow = bRow;
         info.hat = !!e.hat;
+        info.key = this.keyOf(e);
         return info;
+    }
+    keyOf(e) { return `${e.hairStyle}|${e.beard}|${e.hat || ''}|${e.covered || 0}`; }
+    // The hair of a shape is grown again (a barber, a hat put on or taken off). Only for the
+    // four who can be played; its four rows of guides go to the card on their own.
+    restyle(sh) {
+        const e = sh.entry, old = this.info[sh.index];
+        if (old && old.key === this.keyOf(e)) return false;
+        const sets = this.rows.size;
+        this.rest.fill(0, sh.index * ROWS * GW * 4, (sh.index + 1) * ROWS * GW * 4);
+        this.info[sh.index] = this.grow(sh);
+        this.humans.pending.push(this.restTex, sh.index * ROWS, ROWS);
+        if (this.rows.size !== sets) this.nbrTex.needsUpdate = true;
+        for (const st of this.state) if (st.fig && st.fig.h && st.fig.h.shape === sh) st.fresh = true;
+        return true;
     }
 
     // -------------------------------------------------------------- every frame

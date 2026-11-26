@@ -327,7 +327,9 @@ export class People {
         }
         this.gunHands(dt, game, pl, fig, an);
         // the head follows where the player looks (the camera), a little
-        game.camera.getWorldDirection(this.lookPt).multiplyScalar(12).add(game.camera.position);
+        // (a screen that shows the player, a shop's mirror, says where he looks: game.modal.lookAt)
+        if (game.state === 'modal' && game.modal && game.modal.lookAt) this.lookPt.copy(game.modal.lookAt);
+        else game.camera.getWorldDirection(this.lookPt).multiplyScalar(12).add(game.camera.position);
         an.lookAt(game.rig && game.rig.mode === 1 ? null : this.lookPt, 0.7);
         if (this.handsHook) this.handsHook(fig, an);
         an.update(dt);
@@ -413,6 +415,8 @@ export class People {
         // a lock picked, a door forced, a car's wires: the crime's own clip ('pick', 'push')
         // plays and nothing is held up or aimed (weapons.armed() puts the gun away too)
         if (game.crimes && game.crimes.freeze) { this.gunUp = false; this.toolUp = false; fig.held = null; return; }
+        // (a screen that shows the player trying things on: nothing in the hands, the arms at rest)
+        if (game.state === 'modal' && game.modal && game.modal.handsFree) { if (this.gunUp || this.toolUp) an.playUpperBody(null); this.gunUp = false; this.toolUp = false; fig.held = null; return; }
         const armed = !!(w && w.armed() && !w.stats.melee && pl.knock <= 0 && !pl.swimming);
         if (!armed) {
             if (this.gunUp) { this.gunUp = false; an.playUpperBody(null); }

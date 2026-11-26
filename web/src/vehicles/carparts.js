@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { buildWheel, buildCaliper } from './wheels.js';
 import { applyGlb } from './carglb.js';
-import { applySoftCage, bindSoftCage } from './cage.js';
+import { applySoftCage, bindSoftCage, setSmoothSkin } from './cage.js';
 
 const _v = new THREE.Vector3();
 
@@ -129,7 +129,7 @@ export function attachParts(car) {
     car.lampOut = new Set();
     car.burst = [false, false, false, false];
     // for the soft-body solver's hook (cage.js): the whole body follows its cage
-    car.setCage = (cage, handle) => applySoftCage(car, cage, handle);
+    car.setCage = (cage, handle, normals) => applySoftCage(car, cage, handle, normals);
     car.bindCage = (handle, count) => bindSoftCage(car, handle, count);       // the binding for it, a few hundred vertices at a time
     car.burstTyre = (i) => burstTyre(car, i);
     addCalipers(car);
@@ -241,10 +241,11 @@ function dentGeometry(geo, base, lp, ld, amount) {
         hit = true;
         const f = 1 - Math.sqrt(d2) / R;
         const push = amount * f * f * (0.8 + 0.4 * Math.sin(base[i] * 37 + base[i + 2] * 23));
+        const was = Math.max(maxIn, Math.hypot(pos[i] - base[i], pos[i + 1] - base[i + 1], pos[i + 2] - base[i + 2]));      // (a fold from an earlier crash is not taken back)
         pos[i] += ld.x * push; pos[i + 1] += (ld.y - 0.25) * push * 0.4; pos[i + 2] += ld.z * push;
         const ox = pos[i] - base[i], oy = pos[i + 1] - base[i + 1], oz = pos[i + 2] - base[i + 2];
         const ol = Math.hypot(ox, oy, oz);
-        if (ol > maxIn) { const k = maxIn / ol; pos[i] = base[i] + ox * k; pos[i + 1] = base[i + 1] + oy * k; pos[i + 2] = base[i + 2] + oz * k; }
+        if (ol > was) { const k = was / ol; pos[i] = base[i] + ox * k; pos[i + 1] = base[i + 1] + oy * k; pos[i + 2] = base[i + 2] + oz * k; }
     }
     if (hit) { geo.attributes.position.needsUpdate = true; smoothSkin(geo, base); }
     return hit;
@@ -259,7 +260,8 @@ export function smoothSkin(geo, base) {
         const map = new Map();
         w = geo.userData.weld = new Int32Array(n);
         for (let i = 0; i < n; i++) {
-            const key = `${Math.round(base[i * 3] * 1000)},${Math.round(base[i * 3 + 1] * 1000)},${Math.round(base[i * 3 + 2] * 1000)}`;
+            // (the position in millimetres as one number, three 16-bit fields: no string per vertex)
+            const key = ((Math.round(base[i * 3] * 1000) + 32768) * 65536 + (Math.round(base[i * 3 + 1] * 1000) + 32768)) * 65536 + (Math.round(base[i * 3 + 2] * 1000) + 32768);
             let id = map.get(key);
             if (id === undefined) { id = map.size; map.set(key, id); }
             w[i] = id;
@@ -282,11 +284,14 @@ export function smoothSkin(geo, base) {
     geo.attributes.normal.needsUpdate = true;
 }
 
+setSmoothSkin(smoothSkin);
+
 const dist = (c, lp) => Math.hypot(c[0] - lp.x, c[1] - lp.y, c[2] - lp.z);
 
 // A crash at lp (body coordinates), pushed along ld, of strength `amount` (0.01 a tap,
 // 0.1 a hard hit, 0.35 the most one impact gives).
-export function dentParts(car, lp, ld, amount) {
+// (shapeOnly: the panels are dented and nothing else is asked of them: a kept crash put back on a loaded car)
+export function dentParts(car, lp, ld, amount, shapeOnly = false) {
     if (!car.parts || !car.model.profile || car.model.lod !== 0) return;
     if (car.glb) { if (car.dentGlb) car.dentGlb(lp, ld, amount); return; }
     const fx = car.fx;
@@ -297,6 +302,7 @@ export function dentParts(car, lp, ld, amount) {
         const reach = p.name.startsWith('bumper') ? 1.3 : p.name.startsWith('mirror') ? 0.7 : 1.5;
         if (near > reach + amount * 2) continue;
         dentGeometry(p.mesh.geometry, p.base, lp, ld, amount);
+        if (shapeOnly) continue;
         p.hp -= amount * (p.def.loose ? 2.6 : 1.4) * (1.2 - Math.min(1, near / reach));
         if (p.def.loose) {
             if (p.hp < 0 || (p.name.startsWith('mirror') && amount > 0.05 && rnd() < 0.7)) detachPart(car, p.name, ld);
@@ -306,6 +312,7 @@ export function dentParts(car, lp, ld, amount) {
             else if (!p.jammed) { p.latched = false; p.vel = 2 + amount * 20; if (fx && fx.onPartPop) fx.onPartPop(car, p); }
         }
     }
+    if (shapeOnly) return;
     // glass: crack first, then break
     for (const [name, pane] of Object.entries(car.model.panes || {})) {
         const st = car.paneState[name] || 0;

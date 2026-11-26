@@ -4,6 +4,10 @@
 //
 //   node web/test/budget.mjs [--html web/dist/NeonHarbor-lite.html] [--quality low,medium,high,ultra]
 //        [--w 480 --h 270] [--frames 4] [--out web/test/shots/budget_report.json]
+//        [--script 1 [--scriptframes 1500] [--views none]]   the frame-time budget as well, or alone:
+//        the game's own work in a frame (script time, frames over 8 ms, the worst frame, garbage)
+//        with nothing drawn, against BUDGET[level].scriptMs, over8, worstMs and allocKB. Times
+//        depend on the machine: the budgets are for the build machine and have room in them.
 //
 // Views (all by day, clear, from a fixed camera): 'street' (a Downtown street at eye
 // height, the view of web/test/render.mjs), 'chase' (behind and above the player's car)
@@ -24,6 +28,7 @@ try { playwright = require('playwright'); } catch (e) {
     playwright = require(path.join(execSync('npm root -g').toString().trim(), 'playwright'));
 }
 const here = path.dirname(fileURLToPath(import.meta.url));
+const { RECORD, AUTOPILOT, analyse } = await import(pathToFileURL(path.join(here, 'lib', 'frames.mjs')).href);
 const { BUDGET } = await import(pathToFileURL(path.join(here, '..', 'src', 'core', 'settings.js')).href);
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : def; };
 fs.mkdirSync(path.join(here, 'shots'), { recursive: true });
@@ -31,9 +36,11 @@ const html = path.resolve(arg('html', path.join(here, '..', 'dist', 'NeonHarbor-
 if (!fs.existsSync(html)) { console.error(`${html} is missing: run node web/build.mjs --lite first`); process.exit(2); }
 const levels = arg('quality', 'verylow,low,medium,high,ultra').split(',');
 const W = Number(arg('w', 480)), H = Number(arg('h', 270)), FRAMES = Number(arg('frames', 4));
-const VIEWS = arg('views', 'street,chase,high').split(',');
+const VIEWS = arg('views', 'street,chase,high').split(',').filter((v) => v && v !== 'none');
+// --script 1: also the frame-time budget (the game's own work, nothing drawn); --views none for that alone
+const doScript = arg('script', '0') === '1', SCRIPT_FRAMES = Number(arg('scriptframes', 1500));
 
-const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info'] });
 const kill = setTimeout(() => { console.error('[budget] timed out'); process.exit(3); }, Number(arg('minutes', 40)) * 60000);
 const report = { html: path.basename(html), width: W, height: H, levels: {} };
 let over = 0;
@@ -53,6 +60,7 @@ try {
                     const l = gl.getExtension('WEBGL_lose_context'); if (l) l.loseContext();
                 }
                 s.device = { v: 1, raw: name, ms: 5, tier: 4, base: 4, chosen: {}, stepped: null };
+                try { Element.prototype.requestPointerLock = function () { return Promise.reject(new Error('no pointer lock in this test')); }; } catch (e) { /* as it is */ }
                 for (const k of ['neonharbor.save.v1', 'sbs.save.v1']) localStorage.removeItem(k);
                 for (const k of ['neonharbor.settings.v1', 'sbs.settings.v1']) localStorage.setItem(k, JSON.stringify(s));
             } catch (e) { /* the game copes */ }
@@ -260,6 +268,22 @@ try {
             });
             console.log(`[budget] ${level} new programs are used by: ${who}`);
             console.log(`[budget] ${level} stepped down: ${before.size} -> ${after.length} programs; new: ${fresh.map(diff).join(' || ')}`);
+        }
+        if (doScript) {
+            // the game's own work in a frame, nothing drawn, the player's car driving itself through
+            // the city: script time, long frames and garbage against BUDGET[level]
+            await page.evaluate(RECORD, { drawEvery: 0 });
+            await page.evaluate(AUTOPILOT);
+            await page.evaluate(() => { const g = window.__NH; g.debugCam = null; g.noDraw = true; g.settings.dayMinutes = 12; if (g.mode !== 'drive') g.enterVehicle(g.ownCar, true); });
+            await waitFrames(90);
+            await page.evaluate(() => window.__R.begin('city, driving'));
+            await waitFrames(SCRIPT_FRAMES);
+            const sc = analyse(await page.evaluate(() => window.__R.take()))[0];
+            const B = BUDGET[level] || {};
+            out.script = { frames: sc.frames, median: sc.median, p99: sc.p99, worst: sc.worst, over8PerMin: sc.over8PerMin, allocKB: sc.allocKB };
+            console.log(`[budget] ${level} script: ${sc.frames} frames, median ${sc.median.toFixed(2)} ms (budget ${B.scriptMs}), 99 % ${sc.p99.toFixed(1)} ms, frames over 8 ms ${sc.over8PerMin.toFixed(1)} a minute (budget ${B.over8}), worst ${sc.worst.toFixed(1)} ms (budget ${B.worstMs}), ${sc.allocKB.toFixed(0)} KB allocated a frame (budget ${B.allocKB})`);
+            for (const l of sc.long.slice().sort((a, b) => b.script - a.script).slice(0, 5)) console.log(`[budget]   ${l.script.toFixed(1)} ms: ${l.parts.slice(0, 4).map((p) => `${p[0]} ${p[1]}`).join(', ')}${l.note ? ' | ' + l.note : ''}`);
+            if (B.scriptMs && (sc.median > B.scriptMs || sc.over8PerMin > B.over8 || sc.worst > B.worstMs || sc.allocKB > B.allocKB)) { over++; console.log(`[budget] ${level}: the game's own work in a frame is over its budget`); }
         }
         const pr = await page.evaluate(() => { const g = window.__NH; return g.post && g.post.report ? g.post.report() : null; });
         if (pr) out.passes = pr.passes.filter((p) => p.ran).map((p) => `${p.name} ${p.calls}/${Math.round(p.triangles / 1000)}k`).join(', ');

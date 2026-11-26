@@ -105,6 +105,7 @@ export class Radio {
         const mid = ctx.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 2200; mid.Q.value = 0.8; mid.gain.value = 1.5;
         const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 11000;
         this.bus.connect(hp).connect(mid).connect(lp).connect(this.out);
+        this.lp = lp;                 // (shut for a tune heard through a wall: game/venues.js)
         this.room = ctx.createGain(); this.room.gain.value = 0.2;
         this.bus.connect(this.room);
         A.later(() => {

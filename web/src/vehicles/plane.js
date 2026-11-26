@@ -152,7 +152,10 @@ export class Plane {
             return;
         }
         // throttle lever
-        this.throttle = clamp(this.throttle + (c.throttle - c.brake * (this.onGround ? 0 : 1)) * dt * 0.6, 0, 1);
+        // (S pulls the lever back on the ground too, and quickly: it was left where it stood
+        // there, and the wheel brakes below only bite with the lever closed, so an aircraft
+        // that landed or taxied with any power on could not be stopped)
+        this.throttle = clamp(this.throttle + (c.throttle - c.brake * (this.onGround ? 3 : 1)) * dt * 0.6, 0, 1);
         const f = _f.set(0, 0, 1).applyQuaternion(this.quat);
         const u = _u.set(0, 1, 0).applyQuaternion(this.quat);
         const r = _r.set(1, 0, 0).applyQuaternion(this.quat);   // left wing

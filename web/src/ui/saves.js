@@ -15,7 +15,7 @@ export function saveLine(s) {
     const d = new Date(s.savedAt || 0);
     const when = s.savedAt ? `${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}, ${d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : '';
     const sm = s.summary;
-    return `${sm.who} · ${sm.place} · $${Math.round(sm.money).toLocaleString('en-US')} · ${playTimeText(sm.playTime)}${when ? ` · ${when}` : ''}`;
+    return `${sm.who}${sm.wearing ? ` (${sm.wearing})` : ''} · ${sm.place} · $${Math.round(sm.money).toLocaleString('en-US')} · ${playTimeText(sm.playTime)}${when ? ` · ${when}` : ''}`;
 }
 
 export class SavesScreen {

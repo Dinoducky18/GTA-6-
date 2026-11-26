@@ -33,9 +33,11 @@ import { planSites, FOOT } from './actsites.js';
 // (minutes:seconds.hundredths, as activities.js shows times; not imported from there: no import cycles)
 function fmt(t) { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(2)}`; }
 import { ICONS as MAP_ICONS } from '../ui/maps.js';
+import { ENC_FOOT } from './encounters.js';
+import { SITE_JOB } from './jobs.js';
 
 // kind -> what the maps say: legend category, icon, colour, name, what it is
-export const TEST_KINDS = ['card', 'package', 'stunt', 'gym', 'hoops', 'golf', 'tennis', 'bowling', 'arcade', 'bar', 'club', 'fishing', 'cinema', 'hunt', 'bounty', 'robbery', 'rampage', 'sprint', 'circuit', 'trial', 'drag', 'offroad', 'dirtbike', 'boatrace', 'airrace', 'flight', 'tow', 'ambulance', 'fire', 'meet', 'lift', 'chase'];
+export const TEST_KINDS = ['card', 'package', 'stunt', 'gym', 'hoops', 'golf', 'tennis', 'bowling', 'arcade', 'bar', 'club', 'fishing', 'cinema', 'hunt', 'bounty', 'robbery', 'rampage', 'sprint', 'circuit', 'trial', 'drag', 'offroad', 'dirtbike', 'boatrace', 'airrace', 'flight', 'tow', 'ambulance', 'fire', 'meet', 'lift', 'chase', 'taxi', 'rubbish', 'bus', 'police', 'breakdown', 'drunk', 'fight', 'lostdog', 'loose'];
 export const MAPKIND = {
     sprint: ['race', 'flag', '#ff8a3c', 'Street race', 'activity: street race through checkpoints (a car or a motorbike)'],
     circuit: ['race', 'flag', '#ff9a52', 'Circuit race', 'activity: circuit race, back to the start (a car or a motorbike)'],
@@ -48,25 +50,32 @@ export const MAPKIND = {
     flight: ['air', 'plane', '#a8c8ff', 'Flight school', 'activity: four flying lessons (an aircraft)'],
     taxi: ['taxi', 'taxi', '#ffc23a', 'Taxi rank', 'activity: taxi job'],
     delivery: ['job', 'car', '#c8ff6a', 'Delivery depot', 'job: deliveries across the counties'],
-    tow: ['job', 'wrench', '#ffa94d', 'Tow yard', 'job: recover broken-down cars against the clock'],
-    ambulance: ['job', 'cross', '#ff6b6b', 'Paramedic callouts', 'job: drive patients to hospital'],
-    fire: ['job', 'flame', '#ff7b29', 'Fire callouts', 'job: drive to fires and put them out'],
-    bounty: ['hit', 'target', '#ff3d3d', 'Bounty', 'bounty: find the wanted man and bring him down'],
-    rampage: ['hit', 'skull', '#d01c1c', 'Rampage', 'rampage: sixty seconds, a gun, a target to beat (on foot)'],
+    tow: ['job', 'wrench', '#ffa94d', 'Tow yard', 'job: hook broken-down cars with the tow truck and bring them in'],
+    ambulance: ['job', 'cross', '#ff6b6b', 'Paramedic callouts', 'job: drive patients to hospital in the ambulance'],
+    fire: ['job', 'flame', '#ff7b29', 'Fire callouts', 'job: put fires out with the fire engine\'s cannon'],
+    rubbish: ['job', 'box', '#b0ff6a', 'Refuse depot', 'job: a rubbish round in the refuse truck'],
+    bus: ['job', 'car', '#6ad1ff', 'Bus depot', 'job: drive a bus route'],
+    bounty: ['hit', 'target', '#ff3d3d', 'Bounty', 'bounty: find the wanted man and bring him down (he runs, drives off or fights back)'],
+    rampage: ['hit', 'skull', '#d01c1c', 'Rampage', 'rampage: a gang comes at you; only the gang counts (on foot)'],
     lift: ['encounter', 'question', '#9ef0ff', 'Someone needs a lift', 'encounter: starts as you drive past'],
-    robbery: ['encounter', 'question', '#9ef0ff', 'Robbery in progress', 'encounter: stop the robber (starts as you pass)'],
-    chase: ['encounter', 'question', '#9ef0ff', 'Car chase', 'encounter: box in the getaway car (starts as you drive past)'],
+    robbery: ['encounter', 'question', '#9ef0ff', 'Robbery in progress', 'encounter: stop the robber, return the bag or keep it (starts as you walk past)'],
+    chase: ['encounter', 'question', '#9ef0ff', 'Car chase', 'encounter: stop the getaway car (starts as you drive past)'],
+    breakdown: ['encounter', 'question', '#9ef0ff', 'Someone has broken down', 'encounter: push the car or tow it (starts as you drive past)'],
+    drunk: ['encounter', 'question', '#9ef0ff', 'Drunk driver', 'encounter: stop the car (starts as you drive past)'],
+    fight: ['encounter', 'question', '#9ef0ff', 'Street fight', 'encounter: break it up (starts as you walk past)'],
+    lostdog: ['encounter', 'question', '#9ef0ff', 'Lost dog', 'encounter: lead it back to its owner (starts as you walk past)'],
+    loose: ['encounter', 'question', '#9ef0ff', 'Loose farm animal', 'encounter: shoo it back to its field (starts as you walk past)'],
     meet: ['meet', 'car', '#ff6ad5', 'Car meet', 'car meet: the judges rate the car you bring'],
     range: ['sport', 'target', '#b98cff', 'Shooting range', 'sport: sixty seconds on the range (on foot)'],
-    gym: ['sport', 'dumbbell', '#9bd1ff', 'Gym', 'sport: work out (health back, fitness kept)'],
+    gym: ['sport', 'dumbbell', '#9bd1ff', 'Gym', 'sport: weights, treadmill, punch bag (walk in)'],
     hoops: ['sport', 'ball', '#ff9f43', 'Basketball court', 'sport: ten free throws'],
     golf: ['sport', 'flag', '#9aff9a', 'Pitch and putt', 'sport: six shots at the pin'],
     tennis: ['sport', 'ball', '#d4ff4a', 'Tennis courts', 'sport: keep the rally going'],
-    bowling: ['sport', 'pin', '#ffd1f0', 'Bowling alley', 'sport: five frames of bowling'],
-    arcade: ['sport', 'star', '#7dfcff', 'Arcade', 'sport: beat the high score ($2 a game)'],
-    bar: ['night', 'glass', '#ffb3e6', 'Bar', 'nightlife: a drink and a game of darts'],
-    club: ['night', 'note', '#e07bff', 'Night club', 'nightlife: dance for tips'],
-    cinema: ['night', 'film', '#ffe9a8', 'Cinema', 'nightlife: see a film (two hours pass)'],
+    bowling: ['sport', 'pin', '#ffd1f0', 'Bowling alley', 'sport: ten frames of bowling (walk in)'],
+    arcade: ['sport', 'star', '#7dfcff', 'Arcade', 'sport: two cabinets to play, $2 a game (walk in)'],
+    bar: ['night', 'glass', '#ffb3e6', 'Bar', 'nightlife: drinks, darts and pool (walk in)'],
+    club: ['night', 'note', '#e07bff', 'Night club', 'nightlife: the dance floor (walk in; $15 at the door at night)'],
+    cinema: ['night', 'film', '#ffe9a8', 'Cinema', 'nightlife: three short films (walk in; two hours pass)'],
     fishing: ['outdoors', 'fish', '#6fd3ff', 'Fishing spot', 'outdoors: cast and reel (on foot)'],
     hunt: ['hunting', 'antlers', '#d9a35b', 'Hunting stand', 'hunting stand: rifle hunts, sell what you bag here'],
 };
@@ -75,7 +84,7 @@ const CATS = {
     boatrace: { name: 'Boat races', kind: 'activity: boat race', color: '#2ad8c8', icon: 'boat' },
     air: { name: 'Flying', kind: 'flight school or air race', color: '#c8dcff', icon: 'plane' },
     stunt: { name: 'Stunt jumps', kind: 'stunt jump', color: '#ffd23a', icon: 'ramp' },
-    job: { name: 'Jobs', kind: 'job: deliveries, towing, paramedic, fire', color: '#c8ff6a', icon: 'wrench' },
+    job: { name: 'Jobs', kind: 'job: deliveries, towing, paramedic, fire, rubbish, bus', color: '#c8ff6a', icon: 'wrench' },
     hit: { name: 'Bounties and rampages', kind: 'bounty or rampage', color: '#ff3d3d', icon: 'target' },
     encounter: { name: 'Encounters', kind: 'encounter: starts as you pass', color: '#9ef0ff', icon: 'question' },
     meet: { name: 'Car meets', kind: 'car meet', color: '#ff6ad5', icon: 'car' },
@@ -226,7 +235,7 @@ export class MapActivities {
                 _m.makeScale(s.r * 0.55, 1, s.r * 0.55); _m.setPosition(s.x, s.y, s.z);
                 beam.setMatrixAt(nb, _m); beam.setColorAt(nb, _c.setHex(s.hex)); nb++;
             }
-            if (d2 < RING_R * RING_R && nr < MAXRING) {
+            if (d2 < RING_R * RING_R && nr < MAXRING && !s.venue) {       // (a place with a door has no ring: game/venues.js)
                 _m.makeScale(s.r, s.r, s.r); _m.setPosition(s.x, s.y + 0.15, s.z);
                 ring.setMatrixAt(nr, _m); ring.setColorAt(nr, _c.setHex(s.hex)); nr++;
             }
@@ -286,10 +295,10 @@ export class MapActivities {
         this.goingMode = g.mode;
         if (!this.act.current && g.state === 'playing' && this.goingT > 3 && !(M && M.current) && !(g.range && g.range.active) && !(g.police && g.police.wanted > 0) && !(C && (C.busy() || C.freeze))) {
             const driving = g.mode === 'drive', walking = g.mode === 'foot';
-            for (const s of this.near) {
+            if (!g.encounters || g.encounters.ready()) for (const s of this.near) {
                 if (!s.encounter || (s.cool && s.cool > t)) continue;
                 const d = Math.hypot(s.x - P.x, s.z - P.z);
-                if (d < 45 && (s.kind === 'robbery' ? walking : driving)) { this.startEncounter(s); break; }
+                if (d < 45 && (ENC_FOOT.has(s.kind) ? walking : driving)) { this.startEncounter(s); break; }
             }
         }
         (this.lastP || (this.lastP = new THREE.Vector3())).copy(P);
@@ -304,6 +313,13 @@ export class MapActivities {
         this.inSite = inS;
         if (!inS) return false;
         const foot = game.mode === 'foot';
+        // (a bar, club, gym, bowling alley, arcade or cinema that has its building: its door says what it is)
+        if (inS.venue && game.venues) {
+            if (game.interiors && game.interiors.inside) return false;      // (just inside the door: E belongs to what is in the room)
+            game.ui.hint(foot ? game.venues.doorHint(inS) : `${inS.name}: get out and walk in`);
+            if (foot && game.venues.feeDue(inS) && game.input.consume('start')) game.venues.doorKey(inS);
+            return true;
+        }
         const C = game.crimes, crimeWants = !!(C && (C.busy() || C.freeze || (C.burglary && C.burglary.at)));
         if (inS.foot && !foot) { game.ui.hint(inS.kind === 'bounty' ? this.hintFor(inS) : 'Get out to play'); if (inS.kind !== 'bounty') return true; }
         if (!inS.foot && foot && !['hunt'].includes(inS.kind)) { game.ui.hint(this.needText(inS)); return true; }
@@ -315,6 +331,7 @@ export class MapActivities {
     needText(s) {
         if (s.kind === 'boatrace') return 'Bring a boat or a jet ski here';
         if (s.kind === 'airrace' || s.kind === 'flight') return 'Bring an aircraft here (they stand on the apron)';
+        if (s.kind === 'tow' || s.kind === 'ambulance' || s.kind === 'fire' || s.kind === 'rubbish' || s.kind === 'bus') return `Get into the ${{ tow: 'tow truck', ambulance: 'ambulance', fire: 'fire engine', rubbish: 'refuse truck', bus: 'bus' }[s.kind]} parked here (F), then press E`;
         return 'Bring a car here';
     }
     hintFor(s) {
@@ -325,11 +342,8 @@ export class MapActivities {
             case 'sprint': case 'circuit': case 'trial': case 'offroad': case 'dirtbike': case 'drag': case 'boatrace': return `E: ${s.name}${time(this.game.progress.races['m' + s.id])}`;
             case 'airrace': return `E: ${s.name}${time(b)}`;
             case 'flight': return `E: ${s.name}: lesson ${Math.min(4, this.lessonsDone(s) + 1)} of 4`;
-            case 'taxi': return 'E: start a taxi shift';
+            case 'taxi': case 'tow': case 'ambulance': case 'fire': case 'rubbish': case 'bus': return this.game.jobs ? this.game.jobs.hintFor(s) : `E: ${s.name}`;
             case 'delivery': return `E: ${s.name}: deliveries`;
-            case 'tow': return `E: ${s.name}: tow jobs`;
-            case 'ambulance': return 'E: paramedic shift';
-            case 'fire': return 'E: fire callouts';
             case 'bounty': return `E: take the contract (${s.name.replace('Bounty: ', '')})`;
             case 'rampage': return `E: rampage${score(b, ' down')}`;
             case 'meet': return `E: show your car to the judges${score(b, ' points')}`;
@@ -408,11 +422,11 @@ export class MapActivities {
                 return;
             }
             case 'airrace': case 'flight': if (need(['plane'], 'This needs an aircraft (they stand on the apron)')) this.startAir(s); return;
-            case 'taxi': this.act.startTaxi(); return;
+            case 'taxi': if (g.jobs) { if (need(['car'], 'Taxi shifts need a car')) g.jobs.startAt(s); } else this.act.startTaxi(); return;
             case 'delivery': if (this.act.county) this.act.county.startDelivery(s.name); return;
-            case 'tow': case 'ambulance': case 'fire': if (need(['car'], 'This job needs a car, a van or a truck')) this.startCallouts(s); return;
-            case 'bounty': this.startBounty(s); return;
-            case 'rampage': this.startRampage(s); return;
+            case 'tow': case 'ambulance': case 'fire': case 'rubbish': case 'bus': if (g.jobs) g.jobs.startAt(s); return;
+            case 'bounty': if (g.encounters) g.encounters.startBounty(s); return;
+            case 'rampage': if (g.encounters) g.encounters.startRampage(s); return;
             case 'meet': if (need(['car', 'bike'], 'Bring a car or a motorbike to the meet')) this.carMeet(s); return;
             case 'range': if (g.range && g.mode === 'foot') g.range.start({ x: s.x, z: s.z, name: s.name }); return;
             case 'cinema': this.cinema(s); return;
@@ -585,9 +599,10 @@ export class MapActivities {
     }
 
     // ------------------------------------------------------------------ callouts
-    // Towing, paramedic and fire: a call 250 to 900 m away; drive there and stop; then
-    // (tow, paramedic) take it to the yard or the nearest hospital; (fire) hold still by
-    // it for six seconds. One after another until E, or a call is missed.
+    // Towing, paramedic, fire, taxi, rubbish and bus shifts are played by jobs.js (the
+    // service vehicle at the base, levels through a shift), the encounters, bounties and
+    // rampages by encounters.js. Here: a kerb somewhere near for a call, a person put
+    // down at a kerb, and the start of an encounter as the player passes.
     callSpot(from, rMin = 250, rMax = 900) {
         for (let k = 0; k < 30; k++) {
             const a = this.rng.float(0, Math.PI * 2), r = this.rng.float(rMin, rMax);
@@ -595,67 +610,6 @@ export class MapActivities {
             if (sp && this.world.onLand(sp.x, sp.z)) return { ...sp, dist: Math.hypot(sp.x - from.x, sp.z - from.z) };
         }
         return null;
-    }
-    startCallouts(s) {
-        const g = this.game, self = this;
-        const c = { kind: s.kind, site: s, car: g.vehicle, calls: 0, earned: 0, stage: 'go', time: 0, limit: 0, hold: 0, target: null,
-            update(dt) { self.updateCallouts(this, dt); },
-            blips(out) { if (!this.target) return; const b = this.blip || (this.blip = { size: 6, edge: true, cat: 'objective', color: '#ffc23a' }); b.x = this.target.x; b.z = this.target.z; b.label = this.label; b.kind = this.what; out.push(b); } };
-        this.act.current = c;
-        this.act.setMarkersVisible(false);
-        g.ui.big({ tow: 'TOW TRUCK', ambulance: 'PARAMEDIC', fire: 'FIREFIGHTER' }[s.kind], 2);
-        this.nextCall(c);
-    }
-    nextCall(c) {
-        const g = this.game, P = g.playerPos(), sp = this.callSpot(P);
-        if (!sp) { this.act.endActivity('No calls right now'); return; }
-        c.stage = 'go'; c.target = sp; c.time = 0; c.hold = 0; c.limit = Math.round(25 + sp.dist / 9);
-        const where = this.world.districtName(sp.x, sp.z);
-        c.label = { tow: 'Breakdown', ambulance: 'Patient', fire: 'Fire' }[c.kind];
-        c.what = { tow: 'tow job: hook up the broken-down car here', ambulance: 'paramedic: pick up the patient here', fire: 'fire: stop by it and put it out' }[c.kind];
-        this.act.placeFare(sp);
-        g.ui.message({ tow: `A breakdown in ${where}. ${c.limit} s.`, ambulance: `A patient in ${where} needs a hospital. ${c.limit} s.`, fire: `A fire in ${where}! ${c.limit} s.` }[c.kind], 3.5);
-    }
-    updateCallouts(c, dt) {
-        const g = this.game, a = this.act, v = g.vehicle;
-        const over = (msg) => a.endActivity(`${msg}: ${c.calls} call${c.calls === 1 ? '' : 's'}, $${c.earned}`);
-        if (!v || v !== c.car) { over('Shift over'); return; }
-        c.time += dt;
-        const p = v.group.position, tg = c.target, d = Math.hypot(p.x - tg.x, p.z - tg.z), left = c.limit - c.time;
-        a.gpsTarget = tg; a.gpsLabel = c.label;
-        if (left < 0 && c.stage !== 'hold') { over({ tow: 'Too late: someone else got the tow', ambulance: 'Too late for the patient', fire: 'Too late: the fire took hold' }[c.kind] || 'Too late'); return; }
-        const stopped = v.speed < 2.5;
-        if (c.stage === 'go' && d < (c.kind === 'fire' ? 12 : 8) && stopped) {
-            if (c.kind === 'fire') { c.stage = 'hold'; c.hold = 0; g.ui.message('Hold still: hosing it down...', 2); }
-            else {
-                // on to the yard (tow) or the nearest hospital (paramedic)
-                let to = null;
-                if (c.kind === 'tow') to = { x: c.site.x, z: c.site.z };
-                else { let bd = 1e9; for (const h of this.world.content.spots.hospitals || []) { const dd = Math.hypot(h.x - p.x, h.z - p.z); if (dd < bd) { bd = dd; to = h; } } }
-                if (!to) { over('Nowhere to take it'); return; }
-                const dist = Math.hypot(to.x - p.x, to.z - p.z);
-                c.stage = 'back'; c.target = { x: to.x, z: to.z, dist }; c.time = 0; c.limit = Math.round(30 + dist / 10);
-                c.label = c.kind === 'tow' ? c.site.name : to.name || 'Hospital'; c.what = c.kind === 'tow' ? 'tow job: drop the car at the yard' : 'paramedic: the hospital';
-                a.placeFare(c.target);
-                g.ui.message(c.kind === 'tow' ? `Hooked up. To the yard: ${c.limit} s.` : `Patient aboard. To ${c.label}: ${c.limit} s.`, 3);
-            }
-        } else if (c.stage === 'hold') {
-            if (d > 16) { c.stage = 'go'; } else if (stopped) c.hold += dt;
-            if (c.hold > 6) this.callPaid(c, Math.round(220 + Math.max(0, left) * 4));
-        } else if (c.stage === 'back' && d < 9 && stopped) {
-            const dmg = v.damage ? Math.min(0.5, v.damage * 0.3) : 0;
-            this.callPaid(c, Math.round((140 + tg.dist * 0.1 + Math.max(0, left) * 3) * (1 - dmg)));
-        }
-        g.ui.mission(`${({ tow: 'TOW TRUCK', ambulance: 'PARAMEDIC', fire: 'FIREFIGHTER' })[c.kind]} &middot; ${c.label}<br><span style="font-size:26px">${c.stage === 'hold' ? `${Math.max(0, 6 - c.hold).toFixed(1)} s` : `${Math.round(d)} m`}</span> &middot; ${Math.max(0, Math.ceil(left))} s<br><span style="font-size:14px">calls ${c.calls} &middot; $${c.earned} &middot; E to end the shift</span>`);
-        if (g.input.consume('start')) over('Shift over');
-    }
-    callPaid(c, n) {
-        const g = this.game;
-        n = this.pay(n, c.kind);
-        c.calls++; c.earned += n;
-        this.record(c.site, c.calls);
-        g.ui.message({ tow: `Delivered to the yard: +$${n}`, ambulance: `Patient delivered: +$${n}`, fire: `Fire out: +$${n}` }[c.kind], 3);
-        this.nextCall(c);
     }
 
     // ------------------------------------------------------------------ the street
@@ -679,170 +633,13 @@ export class MapActivities {
     }
     alive(p) { return !!p && this.game.peds.list.includes(p); }
     down(p) { return p.mode === 'dead' || p.mode === 'down' || (p.hp !== undefined && p.hp <= 0); }
-    startBounty(s) {
-        const g = this.game, P = g.playerPos(), self = this;
-        const sp = this.callSpot(P, 160, 420);
-        const p = sp && this.person(sp.x, sp.z);
-        if (!p) { g.ui.message('No word on the target right now. Try later.', 3); return; }
-        p.mode = 'idle'; p.idle = 9999; p.hp = 90;
-        const c = { kind: 'bounty', site: s, p, time: 0, limit: 150, seen: false, onEnd() { p.mission = false; },
-            update(dt) { self.updateHunted(this, dt, 'bounty'); },
-            blips(out) { const b = this.blip || (this.blip = { size: 6, edge: true, cat: 'objective', color: '#ff3d3d', label: s.name.replace('Bounty: ', ''), kind: 'bounty: bring him down' }); b.x = this.p.x; b.z = this.p.z; out.push(b); } };
-        this.act.current = c;
-        this.act.setMarkersVisible(false);
-        g.ui.big('BOUNTY', 2);
-        g.ui.message(`${s.name.replace('Bounty: ', '')} was seen in ${this.world.districtName(sp.x, sp.z)}. Bring him down: ${c.limit} s.`, 4);
-    }
-    updateHunted(c, dt, what) {
-        const g = this.game, a = this.act, p = c.p, P = g.playerPos();
-        c.time += dt;
-        if (!this.alive(p)) { a.endActivity(what === 'bounty' ? 'The target got away' : 'The robber got away'); this.cooldown(c.site); return; }
-        const d = Math.hypot(p.x - P.x, p.z - P.z), left = c.limit - c.time;
-        a.gpsTarget = p; a.gpsLabel = what === 'bounty' ? 'Target' : 'Robber';
-        if (this.down(p)) {
-            const pay = what === 'bounty' ? 600 + (c.site.id % 5) * 100 : 300;
-            this.pay(pay, what);
-            this.record(c.site, c.time, false);
-            g.ui.big(what === 'bounty' ? 'BOUNTY COLLECTED' : 'ROBBER STOPPED', 2.5);
-            a.endActivity(what === 'bounty' ? `Bounty paid: +$${pay}` : `The shopkeeper's reward: +$${pay}`);
-            if (what !== 'bounty') this.cooldown(c.site);
-            return;
-        }
-        // seen: he runs (and keeps running)
-        if (d < 30 || c.seen) {
-            if (!c.seen) { c.seen = true; g.ui.message(what === 'bounty' ? 'He has seen you: he runs!' : 'After him!', 2); }
-            if (p.mode !== 'flee' && p.mode !== 'stagger' && g.peds) g.peds.flee(p, P.x, P.z, 12);
-        }
-        if (left < 0 || d > 700) { a.endActivity(what === 'bounty' ? 'The target got away' : 'The robber got away'); this.cooldown(c.site); return; }
-        g.ui.mission(`${what === 'bounty' ? 'BOUNTY' : 'ROBBERY'} &middot; ${what === 'bounty' ? c.site.name.replace('Bounty: ', '') : 'stop the robber'}<br><span style="font-size:26px">${Math.round(d)} m</span> &middot; ${Math.ceil(left)} s<br><span style="font-size:14px">bring him down &middot; E gives up</span>`);
-        if (g.input.consume('start')) a.endActivity('Given up');
-    }
-    startRampage(s) {
-        const g = this.game, self = this;
-        if (g.mode !== 'foot') { g.ui.message('Rampages are on foot', 2); return; }
-        if (g.weapons) g.weapons.equip('mp5', true);
-        const dead = new Set();
-        for (const p of g.peds ? g.peds.list : []) if (this.down(p)) dead.add(p);
-        const want = s.county === 0 ? 8 : 6;
-        const c = { kind: 'rampage', site: s, time: 0, limit: 60, n: 0, want, dead,
-            update(dt) { self.updateRampage(this, dt); }, blips() {} };
-        this.act.current = c;
-        this.act.setMarkersVisible(false);
-        g.ui.big('RAMPAGE', 2);
-        g.ui.message(`Sixty seconds: take down ${want}.`, 3);
-    }
-    updateRampage(c, dt) {
-        const g = this.game, a = this.act;
-        c.time += dt;
-        for (const p of g.peds ? g.peds.list : []) if (!c.dead.has(p) && p.mode === 'dead') { c.dead.add(p); c.n++; }
-        const left = c.limit - c.time;
-        if (c.n >= c.want || left <= 0) {
-            const won = c.n >= c.want, pay = won ? 800 + Math.round(left) * 10 : c.n * 40;
-            this.pay(pay, 'rampage');
-            const rec = this.record(c.site, c.n);
-            g.ui.big(won ? 'RAMPAGE COMPLETE' : 'RAMPAGE OVER', 2.5);
-            a.endActivity(`${c.n} down  +$${pay}${rec ? ' (best)' : ''}`);
-            return;
-        }
-        g.ui.mission(`RAMPAGE<br><span style="font-size:28px">${c.n} / ${c.want}</span><br><span style="font-size:14px">${Math.ceil(left)} s left &middot; E gives up</span>`);
-        if (g.input.consume('start')) a.endActivity(`Rampage given up: ${c.n} down`);
-    }
     cooldown(s) { if (s) { s.cool = this.game.realTime + 240; this.nearT = 0; } }
     startEncounter(s) {
-        const g = this.game, self = this, a = this.act;
-        if (s.kind === 'robbery') {
-            const p = this.person(s.x, s.z, 30);
-            if (!p) { this.cooldown(s); return; }
-            p.hp = 60;
-            g.peds.flee(p, s.x + Math.sin(s.yaw || 0), s.z + Math.cos(s.yaw || 0), 12);
-            const c = { kind: 'robbery', site: s, p, time: 0, limit: 60, seen: true, onEnd() { p.mission = false; },
-                update(dt) { self.updateHunted(this, dt, 'robbery'); },
-                blips(out) { const b = this.blip || (this.blip = { size: 6, edge: true, cat: 'objective', color: '#9ef0ff', label: 'Robber', kind: 'robbery: stop him' }); b.x = this.p.x; b.z = this.p.z; out.push(b); } };
-            a.current = c; a.setMarkersVisible(false);
-            g.ui.big('ROBBERY IN PROGRESS', 2);
-            g.ui.message('Stop thief! Bring the robber down before he gets away.', 3.5);
-            return;
-        }
-        if (s.kind === 'lift') {
-            const p = this.person(s.x, s.z, 30);
-            if (!p) { this.cooldown(s); return; }
-            p.mode = 'idle'; p.idle = 9999; p.wave = 1;
-            const pv = g.peds.pave(this.plan.edges[s.edge] || this.plan.nearestRoad(s.x, s.z, 40).edge, 1, (s.t || 0.5) * (this.plan.edges[s.edge] ? this.plan.edges[s.edge].len : 20), {}); p.x = pv.x; p.z = pv.z;
-            const c = { kind: 'lift', site: s, passenger: p, stage: 'pickup', time: 0, limit: 40, pick: { x: p.x, z: p.z }, car: g.vehicle,
-                update(dt) { self.updateLift(this, dt); },
-                blips(out) { const t = this.stage === 'pickup' ? this.pick : this.drop; if (!t) return; const b = this.blip || (this.blip = { size: 6, edge: true, cat: 'objective', color: '#9ef0ff' }); b.x = t.x; b.z = t.z; b.label = this.stage === 'pickup' ? 'Hitch-hiker' : 'Drop-off'; b.kind = 'encounter: someone needs a lift'; out.push(b); } };
-            a.current = c; a.setMarkersVisible(false);
-            a.placeFare(c.pick);
-            g.ui.message('Someone is waving for a lift. Stop beside them.', 3.5);
-            return;
-        }
-        if (s.kind === 'chase') {
-            const T = g.traffic, P = g.playerPos();
-            let best = null, bd = 220 * 220;
-            if (T) for (const ag of T.agents) { const d = (ag.x - P.x) ** 2 + (ag.z - P.z) ** 2; if (d > 400 && d < bd) { bd = d; best = ag; } }
-            if (!best) { s.cool = g.realTime + 30; return; }
-            const c = { kind: 'chase', site: s, ag: best, time: 0, limit: 80, close: 0, car: g.vehicle,
-                update(dt) { self.updateChase(this, dt); },
-                blips(out) { const b = this.blip || (this.blip = { size: 6, edge: true, cat: 'objective', color: '#ff3d3d', label: 'Getaway car', kind: 'car chase: stay right on it' }); b.x = this.ag.x; b.z = this.ag.z; out.push(b); } };
-            a.current = c; a.setMarkersVisible(false);
-            g.ui.big('CAR CHASE', 2);
-            g.ui.message('A getaway car! Stay right on its tail (within 12 m) for five seconds.', 4);
-        }
-    }
-    updateLift(c, dt) {
-        const g = this.game, a = this.act, v = g.vehicle;
-        if (!v || v !== c.car) { a.endActivity('The hitch-hiker gave up on you'); this.cooldown(c.site); return; }
-        c.time += dt;
-        const p = v.group.position, tg = c.stage === 'pickup' ? c.pick : c.drop, d = Math.hypot(p.x - tg.x, p.z - tg.z), left = c.limit - c.time;
-        a.gpsTarget = tg; a.gpsLabel = c.stage === 'pickup' ? 'Hitch-hiker' : 'Drop-off';
-        if (left < 0) { a.endActivity(c.stage === 'pickup' ? 'The hitch-hiker got another lift' : 'Your passenger got out, fed up'); this.cooldown(c.site); return; }
-        if (d < 7 && v.speed < 2.5) {
-            if (c.stage === 'pickup') {
-                if (g.people && c.passenger) g.people.seq.fare(v, true, c.passenger, c.passenger.look);
-                if (c.passenger && g.peds) { const i = g.peds.list.indexOf(c.passenger); if (i >= 0) g.peds.remove(i); c.passenger = null; }
-                const sp = this.callSpot(p, 600, 1600);
-                if (!sp) { a.endActivity('Never mind'); return; }
-                c.drop = sp; c.stage = 'drop'; c.time = 0; c.limit = Math.round(35 + sp.dist / 9); c.dist = sp.dist;
-                a.placeFare(sp);
-                g.ui.message(`"${this.world.districtName(sp.x, sp.z)}, if you're going that way." ${c.limit} s.`, 3.5);
-            } else {
-                if (g.people) g.people.seq.fare(v, false);
-                const pay = this.pay(40 + c.dist * 0.06 + Math.max(0, left) * 2, 'lift');
-                this.record(c.site);
-                a.endActivity(`"Thanks for the lift!" +$${pay}`);
-                this.cooldown(c.site);
-                return;
-            }
-        }
-        g.ui.mission(`A LIFT &middot; ${c.stage === 'pickup' ? 'pick up' : 'drop off'}<br><span style="font-size:26px">${Math.round(d)} m</span> &middot; ${Math.ceil(left)} s<br><span style="font-size:14px">E gives up</span>`);
-        if (g.input.consume('start')) { a.endActivity('Given up'); this.cooldown(c.site); }
-    }
-    updateChase(c, dt) {
-        const g = this.game, a = this.act, v = g.vehicle, T = g.traffic;
-        if (!v || v !== c.car) { a.endActivity('The getaway car is gone'); this.cooldown(c.site); return; }
-        c.time += dt;
-        const p = v.group.position, ag = c.ag, gone = !T || !T.agents.includes(ag);
-        const d = Math.hypot(p.x - ag.x, p.z - ag.z), left = c.limit - c.time;
-        if (gone) {
-            // rammed (it became a car of its own) or lost
-            if (d < 40) this.chaseWon(c); else { a.endActivity('You lost them'); this.cooldown(c.site); }
-            return;
-        }
-        a.gpsTarget = ag; a.gpsLabel = 'Getaway car';
-        // it drives off quicker than the traffic round it
-        ag.vmax = Math.max(ag.vmax || 0, 24);
-        if (d < 12) c.close += dt;
-        if (c.close >= 5) { this.chaseWon(c); return; }
-        if (left < 0 || d > 600) { a.endActivity('They got away'); this.cooldown(c.site); return; }
-        g.ui.mission(`CAR CHASE<br><span style="font-size:26px">${Math.round(d)} m</span> &middot; ${Math.ceil(left)} s<br><span style="font-size:14px">on its tail ${c.close.toFixed(1)} / 5 s &middot; E gives up</span>`);
-        if (g.input.consume('start')) { a.endActivity('Given up'); this.cooldown(c.site); }
-    }
-    chaseWon(c) {
-        const pay = this.pay(500 + Math.max(0, c.limit - c.time) * 5, 'chase');
-        this.record(c.site, c.time, false);
-        this.game.ui.big('STOPPED THEM', 2);
-        this.act.endActivity(`The police thank you: +$${pay}`);
-        this.cooldown(c.site);
+        const E = this.game.encounters;
+        // (not every time a place is passed: two times in five it stays quiet for a minute and a half)
+        if (E && this.rng.next() > 0.6) { s.cool = this.game.realTime + 90; this.nearT = 0; return false; }
+        if (!E || !E.start(s)) { if (!s.cool || s.cool < this.game.realTime + 30) { s.cool = this.game.realTime + 30; this.nearT = 0; } return false; }
+        return true;
     }
 
     // ------------------------------------------------------------------ car meets
@@ -947,6 +744,8 @@ export class MapActivities {
         const money = () => g.money;
         const meter = ['gym', 'hoops', 'golf', 'tennis', 'bowling', 'arcade', 'bar', 'club', 'fishing'];
         const run = async () => {
+            // (the going-out places are rooms: game/venues.js plays one of the kind; none with a building near: the marker's game below)
+            if (g.venues && g.venues.sites.some((q) => q.kind === kind)) { const r = await g.venues.selfTest(kind, frames); if (r) return r; }
             if (meter.includes(kind)) {
                 const s = near(kind); if (!s) return { ok: true, note: 'none on the map' };
                 g.money += 100;
@@ -969,19 +768,10 @@ export class MapActivities {
                 const best = g.progress.races[c.race.id];
                 return { ok: !a.current && best > 0 && money() > m0, note: `${s.name}: ${c.race.checkpoints.length} gates, ${Math.round(c.race.length)} m, best ${best}, par ${c.race.par}` };
             }
-            if (['tow', 'ambulance', 'fire'].includes(kind)) {
-                const s = near(kind); if (!s) return { ok: true, note: 'none on the map' };
-                await goto(s.x, s.z, false);
-                await press();
-                const c = a.current;
-                if (!c || c.kind !== kind) return { ok: false, note: `did not start (hint "${g.ui.hintText}")` };
-                for (let k = 0; k < 6 && a.current === c && c.calls < 1; k++) {
-                    const t = c.target; g.vehicle.place(t.x, this.world.groundAt(t.x, t.z), t.z, 0); g.vehicle.vel.set(0, 0, 0);
-                    await frames(kind === 'fire' ? 420 : 8);
-                }
-                const calls = c.calls;
-                a.endActivity();
-                return { ok: calls >= 1, note: `${s.name}: ${calls} call(s), $${c.earned}` };
+            if (SITE_JOB[kind] || ['police', 'bounty', 'robbery', 'rampage', 'lift', 'chase', 'breakdown', 'drunk', 'fight', 'lostdog', 'loose'].includes(kind)) {
+                // (played through their real steps by jobtests.js)
+                if (!g.jobs) return { ok: false, note: 'the jobs system is not there' };
+                return g.jobs.selfTest(kind, { frames, press, near, goto, toFoot, car, money, O });
             }
             if (kind === 'meet') { const s = near('meet'); if (!s) return { ok: true, note: 'none' }; await goto(s.x, s.z, false); const m0 = money(); await press(); return { ok: money() > m0, note: `${s.name}: ${this.best(s)} points` }; }
             if (kind === 'cinema') { const s = near('cinema'); if (!s) return { ok: true, note: 'none' }; g.money += 20; await goto(s.x, s.z, true); const h0 = g.hour; await press(); await frames(80); return { ok: ((g.hour - h0 + 24) % 24) > 1.9 && ((g.hour - h0 + 24) % 24) < 3.5, note: `${s.name}: ${h0.toFixed(1)} h -> ${g.hour.toFixed(1)} h` }; }
@@ -1006,50 +796,6 @@ export class MapActivities {
                 if (g.vehicle === plane) { g.exitVehicle(); await frames(20); if (g.people && g.people.seq && g.people.seq.player) g.people.seq.player.finish(true); }
                 const why = c ? '' : ` (hint "${g.ui.hintText}", in ${this.inSite ? this.inSite.name : 'none'}, act marker ${a.inMarker ? a.inMarker.type : 'none'}, mode ${g.mode}, vehicle ${g.vehicle && g.vehicle.type}, dy ${(g.playerPos().y - s.y).toFixed(1)}, d ${Math.hypot(g.playerPos().x - s.x, g.playerPos().z - s.z).toFixed(1)})`;
                 return { ok: refused && !!c && rings > 0 && rings <= c.rings.length + 1 && this.lessonsDone(s) > 0, note: `a car is refused${why}; in the ${plane.name || 'aircraft'} a lesson of ${c ? c.rings.length : 0} rings, ${rings} flown through, lessons passed ${this.lessonsDone(s)}` };
-            }
-            if (kind === 'bounty' || kind === 'robbery') {
-                const s = near(kind); if (!s) return { ok: true, note: 'none' };
-                await goto(s.x, s.z, true);
-                if (kind === 'bounty') await press(); else this.startEncounter(s);
-                const c = a.current; if (!c || c.kind !== kind) { const C = g.crimes, P = g.playerPos(); return { ok: false, note: `did not start (hint "${g.ui.hintText}", in ${this.inSite ? this.inSite.name : 'none'}, near ${this.near.includes(s)}, ${Math.hypot(P.x - s.x, P.z - s.z).toFixed(1)} m, dy ${(P.y - s.y).toFixed(1)}, crime busy ${!!(C && C.busy())} freeze ${!!(C && C.freeze)}, act marker ${a.inMarker ? a.inMarker.type : 'none'}, mode ${g.mode})` }; }
-                const m0 = money();
-                g.peds.shot(c.p, 500, 1, 0, true); await frames(4);
-                return { ok: !a.current && money() > m0, note: `${s.name}: brought down, +$${money() - m0}` };
-            }
-            if (kind === 'rampage') {
-                const s = near(kind); if (!s) return { ok: true, note: 'none' };
-                await goto(s.x, s.z, true); await press();
-                const c = a.current; if (!c || c.kind !== 'rampage') return { ok: false, note: `did not start (hint "${g.ui.hintText}")` };
-                await frames(30);
-                let n = 0;
-                for (const p of g.peds.list.slice()) if (p.mode !== 'dead' && n < c.want) { g.peds.shot(p, 500, 1, 0, true); n++; }
-                await frames(4);
-                const done = !a.current;
-                return { ok: done || n < c.want, note: `${s.name}: ${n} people near, ${done ? 'complete' : 'not enough people here to finish'}` };
-            }
-            if (kind === 'lift') {
-                const s = near(kind); if (!s) return { ok: true, note: 'none' };
-                await goto(s.x + 30, s.z, false);
-                this.startEncounter(s);
-                const c = a.current; if (!c || c.kind !== 'lift') return { ok: false, note: 'did not start' };
-                const m0 = money();
-                g.vehicle.place(c.pick.x, this.world.groundAt(c.pick.x, c.pick.z), c.pick.z, 0); g.vehicle.vel.set(0, 0, 0);
-                await frames(6);
-                if (c.stage !== 'drop') return { ok: false, note: `not picked up (stage ${c.stage})` };
-                await frames(240);
-                g.vehicle.place(c.drop.x, this.world.groundAt(c.drop.x, c.drop.z), c.drop.z, 0); g.vehicle.vel.set(0, 0, 0);
-                await frames(240);
-                return { ok: !a.current && money() > m0, note: `${s.name}: driven ${Math.round(c.dist)} m, +$${money() - m0}` };
-            }
-            if (kind === 'chase') {
-                const s = near(kind); if (!s) return { ok: true, note: 'none' };
-                await goto(s.x + 20, s.z, false);
-                await frames(60);
-                this.startEncounter(s);
-                const c = a.current; if (!c || c.kind !== 'chase') return { ok: true, note: 'no traffic near to chase (it starts when there is)' };
-                const m0 = money();
-                for (let k = 0; k < 400 && a.current === c; k++) { const ag = c.ag; g.vehicle.place(ag.x - Math.sin(ag.yaw) * 8, this.world.groundAt(ag.x, ag.z), ag.z - Math.cos(ag.yaw) * 8, ag.yaw); g.vehicle.vel.set(0, 0, 0); await frames(1); }
-                return { ok: !a.current && money() > m0, note: `${s.name}: on its tail ${c.close.toFixed(1)} s, +$${money() - m0}` };
             }
             if (kind === 'hunt') {
                 const s = near(kind); if (!s) return { ok: true, note: 'none' };

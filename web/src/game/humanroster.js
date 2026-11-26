@@ -168,25 +168,29 @@ function build() {
     return list;
 }
 export const ROSTER = build();
-// What the playable characters can change into (the wardrobe of crime/record.js OUTFITS):
-// the same person in another cut of clothes, an entry of its own ('mara~suit') built with
-// the rest while the game loads. The look's colours dye it.
+// What the playable characters can change into. Each of the four is one shape that has a
+// row in every outfit, shoe, hat, pair of glasses, bag and mask it may wear (humans.js
+// builds them while the game loads); what is worn is said by the look's `style`
+// (game/style.js) and can change in play without anything being built. An old look names
+// an outfit of crime/record.js OUTFITS instead: its cut is one of the meshes below.
 const WEAR_KIND = { hoodie: 'jacket', track: 'jacket', parka: 'jacket', suit: 'suit', hivis: 'work', overalls: 'work', chinos: 'tee', beach: 'shorts' };
 const WEAR_MESH = { jacket: () => 'male_casualsuit05', suit: () => 'male_elegantsuit01', work: () => 'male_worksuit01', tee: (f) => (f ? 'female_casualsuit01' : 'male_casualsuit06'), shorts: (f) => (f ? 'female_casualsuit02' : 'male_casualsuit06') };
-export const WARDROBE = [];
+export const OUTFIT_MESHES = ['male_casualsuit01', 'male_casualsuit02', 'male_casualsuit03', 'male_casualsuit04', 'male_casualsuit05', 'male_casualsuit06', 'male_elegantsuit01', 'male_worksuit01'];
+export const OUTFIT_MESHES_F = ['female_casualsuit01', 'female_casualsuit02', 'female_elegantsuit01', 'female_sportsuit01'];
+export const SHOE_MESHES = ['shoes01', 'shoes02', 'shoes03', 'shoes04', 'shoes05', 'shoes06'];
+// (hats, glasses, bags and masks of props.js a playable character can put on; the fedora is a mesh of the pack)
+export const WEAR_PROPS = ['cap', 'beanie', 'hardhat', 'helmet', 'peaked', 'glasses', 'shades', 'backpack', 'shoulder', 'bandana', 'facemask', 'balaclava'];
+export const WARDROBE = [];      // (kept for older code: there are no copies of the four any more)
 for (const e of ROSTER) {
     if (!e.playable) continue;
-    e.wear = {};
-    for (const kind of Object.keys(WEAR_MESH)) {
-        const outfit = WEAR_MESH[kind](e.female);
-        if (outfit === e.outfit) continue;
-        const had = WARDROBE.find((w) => w.variantOf === e.id && w.outfit === outfit);
-        if (had) { e.wear[kind] = had.id; continue; }
-        WARDROBE.push({ ...e, id: `${e.id}~${kind}`, outfit, variantOf: e.id, props: e.props.slice(), wear: null });
-        e.wear[kind] = `${e.id}~${kind}`;
-    }
+    e.wearable = e.female ? OUTFIT_MESHES.concat(OUTFIT_MESHES_F) : OUTFIT_MESHES.slice();
+    e.shoesAll = SHOE_MESHES.slice();
+    e.propsAll = WEAR_PROPS.slice();
+    e.own = { outfit: e.outfit, shoes: e.shoes, top: e.top, bottom: e.bottom, shoeColor: e.shoeColor, hat: e.hat, props: e.props.slice(), hairStyle: e.hairStyle, hairColor: e.hairColor, browColor: e.browColor, brow: e.brow, beard: e.beard, stubble: e.stubble };
 }
-// every shape the people's meshes are built for (the hundred, then the wardrobe)
+// The mesh an old outfit id is cut from, for a playable character (null: their own).
+export function legacyMesh(entry, outfit) { const kind = WEAR_KIND[outfit]; return kind && entry ? WEAR_MESH[kind](entry.female) : null; }
+// every shape the people's meshes are built for
 export const SHAPES = ROSTER.concat(WARDROBE);
 const BY_ID = new Map(SHAPES.map((e) => [e.id, e]));
 export function rosterEntry(id) { return BY_ID.get(id) || null; }
@@ -246,14 +250,15 @@ const SKIN_LUM = [0.86, 0.86, 0.86, 0.86, 0.8, 0.8, 0.36, 0.36, 0.84, 0.84, 0.36
 export function resolveLook(look = {}) {
     const id = look.id || look.roster;
     if (id && BY_ID.has(id)) {
-        // a playable character: the cut of what they have on (look.outfit, an OUTFITS id) and
-        // its colours (shirt, pants, shoes); hair, face and skin are their own
-        let e = BY_ID.get(id);
-        const kind = WEAR_KIND[look.outfit];
-        if (e.wear && kind && e.wear[kind]) e = BY_ID.get(e.wear[kind]);
+        // a playable character: what they have on is in look.style (game/style.js); an older
+        // look says the cut (look.outfit, an OUTFITS id) and its colours (shirt, pants, shoes).
+        // Hair, face and skin are their own.
+        const e = BY_ID.get(id);
         const over = {};
-        if (e.playable) for (const k of ['shirt', 'pants', 'shoes']) if (typeof look[k] === 'number') over[k] = look[k];
-        return { entry: e, over };
+        if (!e.playable) return { entry: e, over };
+        if (look.style && typeof look.style === 'object') return { entry: e, over, style: look.style };
+        for (const k of ['shirt', 'pants', 'shoes']) if (typeof look[k] === 'number') over[k] = look[k];
+        return { entry: e, over, style: { mesh: legacyMesh(e, look.outfit) || e.own.outfit, plain: true, leg: look.shorts ? 0.42 : 0 } };
     }
     const over = {};
     for (const k of ['shirt', 'pants', 'hair', 'shoes']) if (typeof look[k] === 'number') over[k] = look[k];

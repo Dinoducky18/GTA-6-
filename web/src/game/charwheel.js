@@ -127,6 +127,20 @@ export class CharWheel {
         r(-9 * wide, 16, 8 * wide, 22, hex(look.pants)); r(1 * wide, 16, 8 * wide, 22, hex(look.pants));
         r(-7, -24, 14, 15, hex(look.skin));                              // head
         if (look.hairStyle !== 2) { r(-8, -27, 16, 6, hex(look.hairStyle >= 3 ? look.hat : look.hair)); if (look.hairStyle === 1) { r(-9, -24, 3, 14, hex(look.hair)); r(6, -24, 3, 14, hex(look.hair)); } if (look.hairStyle >= 3) r(-8, -22, 20, 2, '#0a0a0c'); }
+        // (what style.js says they have on: no shirt, an open jacket, bare shins, glasses, a mask, gloves)
+        const K = look.style && look.style.blk;
+        if (!K) return;
+        if (K.bare) { r(-9 * wide, -8, 18 * wide, 24, hex(look.skin)); r(-14 * wide, -8, 5, 20, hex(look.skin)); r(9 * wide, -8, 5, 20, hex(look.skin)); }
+        else if (K.sleeves < 0) { r(-14 * wide, -8, 5, 20, hex(look.skin)); r(9 * wide, -8, 5, 20, hex(look.skin)); }
+        if (K.jacket && !K.bare) { r(-2 * wide, -8, 4 * wide, 24, hex(K.under)); if (K.jacket === 2) r(-0.7, -6, 1.4, 14, hex(K.tie)); }
+        if (K.bib && !K.bare) { r(-9 * wide, -8, 18 * wide, 8, hex(K.under)); r(-6 * wide, -8, 2, 8, hex(look.shirt)); r(4 * wide, -8, 2, 8, hex(look.shirt)); }
+        if (K.legs !== 'long') { r(-9 * wide, K.legs === 'hot' ? 22 : 28, 8 * wide, K.legs === 'hot' ? 16 : 10, hex(look.skin)); r(1 * wide, K.legs === 'hot' ? 22 : 28, 8 * wide, K.legs === 'hot' ? 16 : 10, hex(look.skin)); if (K.legs === 'skirt') r(-10 * wide, 16, 20 * wide, 12, hex(look.pants)); }
+        r(-9 * wide, 36, 8 * wide, 3, hex(look.shoes)); r(1 * wide, 36, 8 * wide, 3, hex(look.shoes));
+        if (K.gloves !== null) { r(-14 * wide, 9, 5, 4, hex(K.gloves)); r(9 * wide, 9, 5, 4, hex(K.gloves)); }
+        if (K.glasses) r(-6, -19, 12, K.glasses.kind === 'shades' ? 3 : 1.4, hex(K.glasses.a));
+        if (K.mask) { if (K.mask.kind === 'balaclava') { r(-8, -27, 16, 7, hex(K.mask.a)); r(-7, -16, 14, 7, hex(K.mask.a)); } else r(-7, -15, 14, 6, hex(K.mask.a)); }
+        else if (K.beard !== 'none' && K.beard !== 'stubble') r(-5, K.beard === 'moustache' ? -15 : -13, 10, K.beard === 'moustache' ? 1.6 : 4, hex(K.hairC));
+        if (K.hat && K.hat.kind === 'fedora') r(-12, -23, 24, 2, hex(K.hat.a));
     }
 
     // ------------------------------------------------------------------ the flight
