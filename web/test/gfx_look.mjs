@@ -133,7 +133,9 @@ for (const level of LEVELS) {
                     g.__look = T; set(13, 'clear');
                 } else if (scene === 'sunset_sky') {
                     const c = road(country[0], country[1], 0.35, 2.4, 1.9);
-                    g.debugCam = { ...c, pitch: 0.22 }; set(18.6, 'clear');
+                    g.hour = 17.9; set(17.9, 'clear');
+                    const sd = g.world.sky.sunDir;
+                    g.debugCam = { ...c, yaw: sd ? Math.atan2(sd.x, sd.z) : c.yaw, pitch: 0.1 };
                 }
                 // the first chunks round the camera must be in: the same wait at every level
             }, scene);

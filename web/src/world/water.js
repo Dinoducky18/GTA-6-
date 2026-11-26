@@ -231,12 +231,15 @@ void main() {
     vec2 uv1 = vWP.xz / 23.0 + vec2(uTimeW * 0.021, uTimeW * 0.013);
     vec2 uv2 = vWP.xz / 9.0 - vec2(uTimeW * 0.017, -uTimeW * 0.027);
     vec2 g1x = dFdx(uv1), g1y = dFdy(uv1), g2x = dFdx(uv2), g2y = dFdy(uv2);
+    // (a wave shorter than two pixels of the screen only shows as rings that crawl, a moire: each of the four goes
+    // out as the ground under one pixel grows towards its length)
+    float fp = length(fwidth(vWP.xz));
     if (near > 0.003) {
         for (int i = 0; i < 4; i++) {
             float fi = float(i);
             vec2 d = normalize(vec2(0.86, 0.5) + vec2(sin(fi * 2.4 + 0.7), cos(fi * 1.7)) * 0.9);
             float L = 4.6 / (1.0 + fi * 0.75), k = 6.2831853 / L, c = sqrt(9.81 / k);
-            slope += d * (0.016 * L * uChop * k * cos(k * dot(d, vWP.xz) - k * c * uTimeW));
+            slope += d * (0.016 * L * uChop * k * cos(k * dot(d, vWP.xz) - k * c * uTimeW)) * (1.0 - smoothstep(0.12 * L, 0.45 * L, fp));
         }
         n1 = textureGrad(uNormals, uv1, g1x, g1y).xyz * 2.0 - 1.0;
         n2 = textureGrad(uNormals, uv2, g2x, g2y).xyz * 2.0 - 1.0;
