@@ -224,7 +224,7 @@ export class FloorGovernor {
         this.low = this.oneLow();
         if (this.t < this.settleUntil) return;
         let late = this.count(WINDOW, this.late), frames = this.frames, win = WINDOW;
-        if (frames < 8) return;                         // (a window of a few frames says nothing)
+        if (frames < 2) return;                         // (two frames at least: on a device at 2 a second that is all a window holds)
         let K = Math.max(2, Math.round(frames * 0.01));
         // the slower look: over the last LONG seconds more than 1 % of the frames late is the 1 % low itself under 30
         if (late < K) {
