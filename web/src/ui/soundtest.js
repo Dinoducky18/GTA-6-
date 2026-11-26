@@ -11,7 +11,8 @@ import { GameAudio } from '../audio/audio.js';
 import { EngineSynth } from '../audio/engine.js';
 import { ENGINES, engineFor } from '../audio/dsp.js';
 import { STATIONS } from '../audio/radio.js';
-import { GunAudio } from '../audio/gun_audio.js';
+import { GunAudio, SHOT_KINDS } from '../audio/gun_audio.js';
+import { makeSfxScenes } from './soundtest_sfx.js';
 
 const SPEC = { saloon: [800, 6600], taxi: [800, 6600], hatch: [850, 6800], suv: [750, 6400], pickup: [700, 6000], van: [750, 4800], muscle: [750, 6500], super: [1000, 8500], police: [800, 6500] };
 const CAR_NAMES = { saloon: 'Toyota Camry (inline four)', hatch: 'Volkswagen Golf (turbo four)', suv: 'Jeep Grand Cherokee (V6)', pickup: 'Ford F-150 (V8)', van: 'Ford Transit (diesel)', muscle: 'Chevrolet Camaro (V8)', super: 'Lamborghini Aventador (V12)', police: 'Police Interceptor (V8)', bike: 'Motorbike (inline four)', boat: 'Boat (outboard V6)', plane: 'Cessna (flat four)', jet: 'Jet fighter' };
@@ -242,6 +243,9 @@ export const SCENES = {
     },
 };
 
+// The scenes of the sound-effects accuracy test (web/test/sfx_accuracy.mjs), in a file of their own.
+export const SFX_SCENES = makeSfxScenes({ standInVehicle, calm, ramp, quietEngine, GunAudio, SHOT_KINDS });
+
 // A stand-in for the city's colliders: boxes, and the ray test the spatial pool asks.
 function boxWorld(boxes) {
     return {
@@ -268,7 +272,7 @@ function boxWorld(boxes) {
 // Render a scene to samples with the game's own audio graph. Resolves with
 // { sampleRate, channels: [left, right], engine: 'worklet' | 'script' | 'none' }.
 export async function renderScene(name, opts = {}) {
-    const sc = SCENES[name];
+    const sc = SCENES[name] || SFX_SCENES[name];
     if (!sc) throw new Error(`no scene called ${name}`);
     const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     const sr = opts.sampleRate || 44100;
@@ -295,7 +299,7 @@ export async function renderScene(name, opts = {}) {
     await audio.vehicle.engine.sync();
     renderScene.last = audio;          // (for a test that wants to look inside: its counters, its voices)
     const buf = await ctx.startRendering();
-    return { sampleRate: sr, channels: [buf.getChannelData(0), buf.getChannelData(1)], engine: audio.vehicle.engine.mode, stereo: !!sc.stereo };
+    return { sampleRate: sr, channels: [buf.getChannelData(0), buf.getChannelData(1)], engine: audio.vehicle.engine.mode, stereo: !!sc.stereo, info: sc.info ? sc.info.call(sc, audio, game) : null };
 }
 
 function wavBlob(channels, sampleRate) {
@@ -320,7 +324,8 @@ async function renderBase64(name, opts) {
         for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
         return btoa(s);
     };
-    return { sampleRate: r.sampleRate, engine: r.engine, stereo: r.stereo, seconds: SCENES[name].seconds, title: SCENES[name].title, rpm: SCENES[name].rpm || 0, left: enc(r.channels[0]), right: enc(r.channels[1]) };
+    const sc = SCENES[name] || SFX_SCENES[name];
+    return { sampleRate: r.sampleRate, engine: r.engine, stereo: r.stereo, info: r.info, seconds: sc.seconds, title: sc.title, rpm: sc.rpm || 0, left: enc(r.channels[0]), right: enc(r.channels[1]) };
 }
 
 // ---------------------------------------------------------------------- the screen
@@ -341,7 +346,7 @@ export class SoundTest {
             row('Sounds', b);
         };
         ui.buildSettings();
-        window.__NH_audio = { scenes: Object.keys(SCENES), render: renderBase64, last: () => renderScene.last };
+        window.__NH_audio = { scenes: Object.keys(SCENES), sfxScenes: Object.keys(SFX_SCENES), render: renderBase64, last: () => renderScene.last };
         window.__NH_soundtest = this;
     }
 

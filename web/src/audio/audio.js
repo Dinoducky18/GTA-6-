@@ -64,6 +64,7 @@ export class GameAudio {
         this.radioText = '';
         this.seed = 1;
         this.tcMin = 0;           // the shortest time constant set() uses (half a frame)
+        this.duckK = 0; this.duckT = 0; this.duckSet = 1;      // a near explosion lowers the engine and the radio for a moment (duck())
     }
 
     resume() {
@@ -298,6 +299,14 @@ export class GameAudio {
         this.tcMin = this.adaptiveTc === false ? 0 : Math.min(0.08, Math.max(0, dt) * 0.45);
         this.score.update(dt, game);
         this.speech.update(dt, game);
+        // (a near blast: the engine and the radio go down at once and come back over about two seconds)
+        if (this.ducks && this.ducks.length) {
+            const q = this.ducks, now = this.now();
+            for (let i = 0; i < q.length; i += 3) if (q[i] <= now) { this.duck(q[i + 1], q[i + 2]); q.splice(i, 3); i -= 3; }
+        }
+        if (this.duckT > 0) this.duckT -= dt; else if (this.duckK > 0.001) this.duckK *= Math.exp(-dt / 0.8); else this.duckK = 0;
+        const dk = Math.round((1 - 0.85 * Math.min(1, this.duckK)) * 100) / 100;
+        if (dk !== this.duckSet) { this.duckSet = dk; this.veh.gain.setTargetAtTime(dk, this.now(), dk < 0.99 && this.duckT > 0 ? 0.015 : 0.6); }
         if (game.state !== 'playing' && !(game.venues && game.venues.cur)) {      // (a game in a bar or a club: the room goes on sounding)
             this.vehicle.quiet();
             this.ambience.quiet();
@@ -326,7 +335,7 @@ export class GameAudio {
         const talk = this.speech.talking && this.speech.talking.kind !== 'dj' ? 0.6 : 1;
         // (a night club's own tune on foot: loud in the room, low and shut in through its walls: game/venues.js)
         const ven = !inCar && game.venues && game.venues.music.level > 0 ? game.venues.music : null;
-        this.set(this.music.gain, inCar && this.station >= 0 ? Math.round(this.settings.music * 0.55 * (1 - 0.7 * chase) * talk * 1000) / 1000 : ven ? Math.round(this.settings.music * 0.8 * ven.level * talk * 1000) / 1000 : 0, 0.3);
+        this.set(this.music.gain, inCar && this.station >= 0 ? Math.round(this.settings.music * 0.55 * (1 - 0.7 * chase) * talk * this.duckSet * 1000) / 1000 : ven ? Math.round(this.settings.music * 0.8 * ven.level * talk * 1000) / 1000 : 0, 0.3);
         if (this.radio.lp) this.set(this.radio.lp.frequency, ven && ven.muffle > 0.5 ? 240 : 11000, 0.15);
         if (inCar && this.station >= 0) this.sequence(STATIONS[this.station]);
         else if (ven) this.sequence(STATIONS[ven.station]);
@@ -349,10 +358,24 @@ export class GameAudio {
     }
 
     // ------------------------------------------------------------------ one-shots
+    // Sound takes time: a sound placed at a distance (a voice of the spatial pool) starts
+    // that distance / 343 m/s late. The delay is the voice's (spatial.js), set when it was taken.
+    dly(dest) { const v = dest && dest.nhVoice; return v && v.delay ? v.delay : 0; }
+    // A near explosion: the engine and the radio duck, then come back over a second or two.
+    duck(k, hold = 0.35) {
+        if (k > this.duckK) this.duckK = k;
+        if (hold > this.duckT) this.duckT = hold;
+    }
+    // The same at a time (the pressure wave of a blast reaches the ears when the sound does).
+    duckAt(t, k, hold) {
+        const q = this.ducks || (this.ducks = []);
+        if (q.length < 6) q.push(t, k, hold);
+    }
     // A burst of filtered noise.
     burst(gain, freq, decay, type = 'lowpass', q = 0.7, dest = null, at = 0) {
         if (!this.ok) return;
-        const ctx = this.ctx, t = at || this.now();
+        const out0 = dest || this.sfx;
+        const ctx = this.ctx, t = (at || this.now()) + this.dly(out0);
         const s = ctx.createBufferSource(); s.buffer = this.noiseBuf;
         const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
         const g = ctx.createGain();
@@ -365,7 +388,7 @@ export class GameAudio {
     // A note: an oscillator with a short attack and an exponential fall.
     tone(freq, gain, dur, type = 'sine', slide = 0, dest = null, at = 0) {
         if (!this.ok) return;
-        const ctx = this.ctx, t = (at || this.now());
+        const ctx = this.ctx, t = (at || this.now()) + this.dly(dest || this.sfx);
         const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq, t);
         if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * slide), t + dur);
         const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -374,7 +397,11 @@ export class GameAudio {
         o.start(t); o.stop(t + dur + 0.05);
         this.track(o, g, out, t + dur + 0.05);
     }
-    impact(strength, own) { if (this.ok) this.shots.impact(strength, own); }
+    // mat: what it hit ('car' by default; 'wall', 'prop', 'water' ...)
+    impact(strength, own, mat) { if (this.ok) this.shots.impact(strength, own, undefined, mat); }
+    // An explosion at a place (energy: the game's units, about 500 for a car): the blast from there,
+    // late by distance, and for a close one the ears ring and everything else ducks.
+    explosion(x, y, z, k = 1) { if (this.ok) this.at(x, y, z).explosion(k); }
     knock(mass) { if (this.ok) this.shots.knock(mass); }
     // breaking glass (game/glass.js): kind 'tempered' | 'laminated' | 'plate', k 0..1, near 0..1
     shatter(kind, k = 1, near = 1) { if (this.ok && near > 0) this.shots.shatter(this.now() + 0.001, kind, k, near, this.sfx); }
@@ -401,20 +428,28 @@ class Here {
     out(kind, level) { const A = this.A; return A.ok ? A.space.shot(this.x, this.y, this.z, kind, level) : null; }
     burst(gain, freq, decay, type, q, delay = 0, kind = 'small') { const d = this.out(kind, gain); if (d) this.A.burst(gain, freq, decay, type, q, d, delay ? this.A.now() + delay : 0); return this; }
     tone(freq, gain, dur, type, slide, kind = 'small') { const d = this.out(kind, gain); if (d) this.A.tone(freq, gain, dur, type, slide, d); return this; }
-    impact(strength, own) { const d = this.out('impact', Math.min(1, strength / 18)); if (d) this.A.shots.impact(strength, own, d); return this; }
+    impact(strength, own, mat) { const d = this.out('impact', Math.min(1, strength / 18)); if (d) this.A.shots.impact(strength, own, d, mat); return this; }
     knock(mass) { const d = this.out('impact', 0.5); if (d) this.A.shots.knock(mass, d); return this; }
     thud() { const d = this.out('impact', 0.4); if (d) this.A.shots.thud(d); return this; }
     glass(k = 1) { const d = this.out('glass', k); if (d) this.A.shots.glass(this.A.now() + 0.001, k, d); return this; }
     toot(k = 1) { const d = this.out('horn', k); if (d) this.A.shots.toot(k, 0, d); return this; }
-    explosion(k = 1) { const d = this.out('blast', 2 * k); if (d) this.A.shots.explosion(k, d); return this; }
+    explosion(k = 1) {
+        const A = this.A, L = A.space.L, dist = Math.hypot(this.x - L.x, this.y - L.y, this.z - L.z);
+        const d = this.out('blast', 2 * k);
+        if (d) A.shots.explosion(k, d, dist);
+        // the pressure wave reaches the ears at 343 m/s: the ducking and the ringing start then
+        if (dist < 90 * Math.sqrt(k)) A.shots.shock(k, dist);
+        return this;
+    }
     sparks(k = 1) { const d = this.out('small', k); if (d) this.A.shots.sparks(k, d); return this; }
     shout(kind = 'shout') { if (this.A.ok) this.A.life.voice(kind, this.x, this.y, this.z); return this; }
     footstep(surface = 'asphalt', k = 1) { if (this.A.ok) this.A.life.step(this.x, this.y, this.z, surface, k); return this; }
 }
 
-// Straight up to 0.7, then bending over so that nothing leaves above 0.92 of full scale.
+// Straight up to 0.66, then bending over so that nothing leaves above 0.84 of full scale
+// (-1.5 dBFS: the true peak, between the samples, stays under -1 dBFS).
 function softClipCurve() {
-    const n = 4097, c = new Float32Array(n), knee = 0.7, room = 0.27;
+    const n = 4097, c = new Float32Array(n), knee = 0.66, room = 0.18;
     for (let i = 0; i < n; i++) {
         const x = (i / (n - 1)) * 2 - 1, a = Math.abs(x);
         const y = a <= knee ? a : knee + room * Math.tanh((a - knee) / room);

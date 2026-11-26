@@ -80,7 +80,7 @@ export function engineDSP() {
             }
             for (let i = 0; i < this.nRes; i++) this.rg[i] = c.res[i][2];
             this.D = Math.max(2, Math.min(8000, Math.round(c.pipeMs * 0.001 * this.sr)));
-            this.bp(this.kc, 0, 1750, 5); this.bp(this.kc, 3, 3300, 4);
+            this.bp(this.kc, 0, 1750, 2.6); this.bp(this.kc, 3, 3300, 2.2);
             this.bp(this.sc, 0, 1300, 1.6);
         }
 
@@ -103,7 +103,45 @@ export function engineDSP() {
             }
         }
 
+        // An electric motor: no firing at all. What is heard is the gear train and the motor's
+        // windings, a whine at orders of the shaft speed (c.orders times rpm / 60 Hz, with its
+        // second and third harmonic), a faint switching hiss of the inverter, and, at a stand,
+        // nothing. Everything glides: the pitch is the smoothed shaft speed, never a step.
+        blockEV(out, off, n, rpmIn, loadIn, on) {
+            const c = this.c, sr = this.sr, dt = 1 / sr;
+            const spdT = on ? Math.max(0, rpmIn - c.idle * 1.05) : 0, loadT = loadIn < 0 ? 0 : loadIn > 1 ? 1 : loadIn;
+            const kS = 1 - Math.exp(-dt / 0.03), kL = 1 - Math.exp(-dt / 0.06), kDC = 1 - Math.exp(-TAU * 12 * dt);
+            let spd = this.evSpd || 0, load = this.load, ph = this.evPh || 0, ph2 = this.evPh2 || 0, hp = this.hp, noise = this.noise, dcx = this.dcx, dcy = this.dcy;
+            const gain = c.gain * (on ? 1 : this.run);
+            if (!on) this.run *= Math.exp(-n * dt / 0.15);
+            for (let i = 0; i < n; i++) {
+                spd += (spdT - spd) * kS; load += (loadT - load) * kL;
+                const f = spd / 60 * c.orders;
+                ph += f * dt; ph -= Math.floor(ph);
+                ph2 += (0.5 * f) * dt; ph2 -= Math.floor(ph2);
+                const a = TAU * ph, a2 = TAU * ph2;
+                // the whine swells with torque and stays (a little) when the motor is braking the car
+                const lvl = Math.min(1, spd / 250) * (0.3 + 0.7 * load);
+                let o = (Math.sin(a) + 0.45 * Math.sin(2 * a + 0.4) + 0.2 * Math.sin(3 * a + 1.1)) * lvl;
+                o += 0.25 * Math.sin(a2) * lvl;                       // the motor's own order, an octave down
+                noise = (noise * 1664525 + 1013904223) >>> 0;
+                const w = noise / 2147483648 - 1;
+                hp += 0.35 * (w - hp);
+                o += (w - hp) * 0.06 * lvl * load;                    // inverter hiss
+                const y0 = o - dcx + 0.9985 * dcy; dcx = o; dcy = y0;
+                out[off + i] = y0 * gain;
+            }
+            this.evSpd = spd; this.evPh = ph; this.evPh2 = ph2; this.load = load; this.hp = hp; this.noise = noise; this.dcx = dcx; this.dcy = dcy;
+            this.rpm = spd + c.idle * 1.05;
+            if (!on && this.run < 0.002) { this.rpm = 0; this.evSpd = 0; }
+        }
+
         block(out, off, n, rpmIn, loadIn, on) {
+            if (this.c.ev) {
+                if (!on && this.run < 0.002) { for (let i = 0; i < n; i++) out[off + i] = 0; this.rpm = 0; return; }
+                this.blockEV(out, off, n, rpmIn, loadIn, on);
+                return;
+            }
             const c = this.c, sr = this.sr, dt = 1 / sr, nF = this.nFire;
             if (!on && this.run < 0.002) {
                 for (let i = 0; i < n; i++) out[off + i] = 0;
@@ -236,6 +274,8 @@ export function engineDSP() {
                 hp += aH * (w - hp);
                 fireEnv *= fireDec; mechEnv *= mechDec;
                 let o = m2 + yi * intakeAmp * (0.35 + 0.65 * fireEnv) + (w - hp) * mechEnv * mechAmp;
+                // a pop on the overrun is a sharp crack: its crackle is not softened by the silencer
+                if (crackle > 0.01) o += crackle * (w - hp) * c.popNoise * 3.2;
                 if (knockAmp > 0) {
                     const kx = kImp * 9;
                     const y1 = kc[0] * kx + ks[0]; ks[0] = ks[1] - kc[1] * y1; ks[1] = -kc[0] * kx - kc[2] * y1;
@@ -279,14 +319,19 @@ const BASE = {
 export const ENGINES = {
     i4: { ...BASE, label: 'Inline four (saloon, taxi)', cyl: 4, fire: even(4), res: [[105, 2.5, 0.8], [230, 3, 0.8], [520, 3.5, 0.6], [1150, 3, 0.35], [2300, 2.5, 0.15]], pulse: [450, 2400], lp: [800, 4500], dry: 0.9, pops: 1.5, gain: 0.19 },
     i4sport: { ...BASE, label: 'Inline four turbo (hot hatch)', cyl: 4, fire: even(4), res: [[125, 3, 1.0], [290, 3.5, 0.8], [640, 4, 0.5], [1500, 3, 0.2]], pulse: [550, 3200], lp: [1000, 6000], pipeMs: 7.5, intake: 2.4, intakeHz: 520, pops: 7, drive: 0.7, flow: 1.0, gain: 0.21 },
-    diesel4: { ...BASE, label: 'Diesel four (van)', cyl: 4, fire: even(4), res: [[80, 2.5, 1.0], [180, 3, 0.8], [400, 3, 0.5], [900, 3, 0.25]], pulse: [300, 1400], lp: [650, 3000], pipeMs: 12, intake: 0.9, mech: 0.06, knock: 0.9, pops: 0, flow: 0.6, wobble: 0.016, crank: 0.75, gain: 0.23 },
+    diesel4: { ...BASE, label: 'Diesel four (van)', cyl: 4, fire: even(4), res: [[80, 2.5, 1.0], [180, 3, 0.8], [400, 3, 0.5], [900, 3, 0.25]], pulse: [300, 1400], lp: [650, 3000], pipeMs: 12, intake: 0.9, mech: 0.06, knock: 1.6, pops: 0, flow: 0.6, wobble: 0.016, crank: 0.75, gain: 0.2 },
     v6: { ...BASE, label: 'V6 (SUV)', cyl: 6, fire: even(6), bank: [0, 1, 0, 1, 0, 1], bankShift: 0.08, res: [[90, 3, 1.0], [200, 3, 0.75], [430, 3.5, 0.4], [980, 3, 0.12]], pulse: [450, 2400], lp: [750, 4200], pipeMs: 11, pops: 2, gain: 0.22 },
     v8: { ...BASE, label: 'V8 cross-plane (muscle car)', cyl: 8, fire: even(8), bank: [0, 1, 1, 0, 1, 0, 0, 1], bankDetune: 1.09, bankShift: 0.24, bankGain: 0.85, res: [[72, 3.5, 1.1], [150, 3.5, 0.9], [330, 4, 0.5], [720, 3.5, 0.22]], pulse: [450, 2800], lp: [850, 5200], pipeMs: 13, pipeFb: 0.36, cylVar: 0.1, lope: 0.5, wobble: 0.02, drive: 0.9, intake: 2.1, intakeHz: 380, pops: 12, flow: 1.0, gain: 0.3 },
     v8truck: { ...BASE, label: 'V8 (pickup)', cyl: 8, fire: even(8), bank: [0, 1, 1, 0, 1, 0, 0, 1], bankDetune: 1.07, bankShift: 0.2, bankGain: 0.88, res: [[62, 3, 1.1], [128, 3, 0.8], [280, 3.5, 0.4], [600, 3, 0.15]], pulse: [350, 1900], lp: [600, 3400], pipeMs: 15, pipeFb: 0.33, lope: 0.25, wobble: 0.015, drive: 0.6, intakeHz: 340, pops: 2, gain: 0.28 },
     v8police: { ...BASE, label: 'V8 (police interceptor)', cyl: 8, fire: even(8), bank: [0, 1, 1, 0, 1, 0, 0, 1], bankDetune: 1.08, bankShift: 0.22, bankGain: 0.86, res: [[68, 3, 1.0], [142, 3.5, 0.85], [310, 4, 0.45], [680, 3.5, 0.18]], pulse: [420, 2400], lp: [750, 4400], pipeMs: 14, pipeFb: 0.34, lope: 0.3, wobble: 0.015, drive: 0.75, intake: 1.8, intakeHz: 360, pops: 4, gain: 0.28 },
-    v12: { ...BASE, label: 'V12 (supercar)', cyl: 12, fire: even(12), bank: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], bankDetune: 1.02, bankShift: 0.02, res: [[160, 3, 0.8], [390, 4, 0.9], [880, 4.5, 0.7], [1900, 4, 0.4], [3400, 3, 0.2]], pulse: [800, 5000], lp: [1500, 9500], pipeMs: 5.5, pipeFb: 0.28, cylVar: 0.04, lope: 0, wobble: 0.006, jitter: 0.05, drive: 1.1, intake: 3.0, intakeHz: 700, pops: 16, flow: 1.1, gain: 0.27 },
+    v12: { ...BASE, label: 'V12 (supercar)', cyl: 12, fire: even(12), bank: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], bankDetune: 1.02, bankShift: 0.02, res: [[160, 3, 0.8], [390, 4, 0.9], [880, 4.5, 0.7], [1900, 4, 0.4], [3400, 3, 0.2]], pulse: [800, 5000], lp: [1500, 9500], pipeMs: 5.5, pipeFb: 0.28, cylVar: 0.04, lope: 0, wobble: 0.006, jitter: 0.05, drive: 1.1, intake: 3.6, intakeHz: 700, pops: 16, flow: 1.1, gain: 0.27 },
     bike4: { ...BASE, label: 'Inline four (superbike)', cyl: 4, fire: even(4), res: [[210, 3, 0.8], [520, 4, 0.9], [1300, 4.5, 0.7], [2900, 4, 0.4]], pulse: [900, 6000], lp: [2000, 11000], pipeMs: 4, pipeFb: 0.25, cylVar: 0.05, lope: 0, wobble: 0.008, drive: 1.0, intake: 3.3, intakeHz: 900, mech: 0.05, pops: 14, flow: 1.1, crank: 0.4, idle: 1500, redline: 12000, gain: 0.23 },
     outboard: { ...BASE, label: 'V6 outboard (boats)', cyl: 6, fire: even(6), bank: [0, 1, 0, 1, 0, 1], bankShift: 0.1, res: [[85, 3, 1.0], [190, 3, 0.7], [420, 3, 0.3]], pulse: [300, 1500], lp: [550, 2600], pipeMs: 16, pipeFb: 0.4, jitter: 0.12, wobble: 0.03, intake: 1.2, pops: 0, flow: 1.2, idle: 1000, redline: 8000, gain: 0.25 },
+    i3: { ...BASE, label: 'Inline three (small car)', cyl: 3, fire: even(3), res: [[110, 2.5, 0.8], [260, 3, 0.7], [560, 3.5, 0.5], [1200, 3, 0.3]], pulse: [450, 2200], lp: [800, 4200], lope: 0.35, wobble: 0.022, jitter: 0.1, dry: 0.9, pops: 1, gain: 0.2, idle: 900, redline: 6200 },
+    boxer4: { ...BASE, label: 'Air-cooled flat four (old rear-engined car)', cyl: 4, fire: even(4), bank: [0, 1, 0, 1], bankShift: 0.15, bankDetune: 1.05, res: [[95, 2.5, 0.8], [210, 3, 0.8], [470, 3.5, 0.6], [1000, 3, 0.4]], pulse: [500, 2200], lp: [900, 4000], pipeMs: 8, lope: 0.3, wobble: 0.02, mech: 0.1, pops: 2, gain: 0.2, idle: 800, redline: 4800 },
+    boxer6: { ...BASE, label: 'Flat six (rear-engined sports car)', cyl: 6, fire: even(6), bank: [0, 1, 0, 1, 0, 1], bankShift: 0.03, bankDetune: 1.03, res: [[130, 3, 0.9], [300, 3.5, 0.9], [700, 4, 0.7], [1500, 4, 0.45], [3000, 3, 0.2]], pulse: [700, 4500], lp: [1300, 8000], pipeMs: 6, cylVar: 0.05, lope: 0.05, wobble: 0.008, drive: 0.9, intake: 2.4, intakeHz: 600, mech: 0.04, pops: 6, flow: 1.0, gain: 0.24, idle: 900, redline: 7500 },
+    dieselhd: { ...BASE, label: 'Diesel six (lorry, bus, tractor)', cyl: 6, fire: even(6), res: [[55, 2.5, 1.1], [120, 3, 0.9], [260, 3, 0.6], [560, 3, 0.3]], pulse: [250, 1100], lp: [500, 2400], pipeMs: 18, pipeFb: 0.3, intake: 0.7, mech: 0.05, knock: 1.4, pops: 0, flow: 0.5, wobble: 0.02, jitter: 0.1, crank: 0.9, idle: 600, redline: 3200, gain: 0.24 },
+    electric: { ...BASE, label: 'Electric motor (whine of the gears and windings)', ev: true, orders: 12, cyl: 0, fire: [0], res: [], pulse: [450, 2400], lp: [800, 4500], crank: 0, idle: 800, redline: 9000, gain: 0.16 },
     flat4: { ...BASE, label: 'Flat four with propeller (light aircraft)', cyl: 4, fire: even(4), res: [[80, 3, 1.2], [165, 3.5, 0.9], [330, 3, 0.5], [700, 3, 0.2]], pulse: [400, 2000], lp: [900, 4500], pipeMs: 6, pipeFb: 0.2, intake: 2.7, intakeHz: 300, mech: 0.05, pops: 0, flow: 0.9, idle: 900, redline: 2900, gain: 0.19 },
 };
 
@@ -297,7 +342,31 @@ export function engineFor(type, kind) {
     if (type === 'plane') return 'flat4';
     return { saloon: 'i4', taxi: 'i4', hatch: 'i4sport', suv: 'v6', pickup: 'v8truck', van: 'diesel4', muscle: 'v8', super: 'v12', police: 'v8police' }[kind] || 'i4';
 }
-export function firingHz(rpm, engine) { return (rpm / 120) * ENGINES[engine].cyl; }
+export function firingHz(rpm, engine, idle) { const c = ENGINES[engine]; return c.ev ? Math.max(0, rpm - (idle || c.idle) * 1.05) / 60 * c.orders : (rpm / 120) * c.cyl; }
+
+// The engine of a vehicle as the game builds it: its own profile and driving spec say what it
+// is (the base kinds as before; electric cars, lorries, small three-cylinders, rear-engined
+// flat fours and sixes, sixes, eights and twelves by power and class). v: a Car, Bike, Boat or Plane.
+export function engineOf(v) {
+    const base = engineFor(v.type, v.kind);
+    if (v.type !== 'car') return base;
+    const P = v.profile, S = v.spec || {};
+    if (!P) return base;
+    const kW = (S.power || 150000) / 1000, mass = S.mass || 1500, cls = P.cls || v.kind;
+    if (P.ev) return 'electric';
+    if (P.tractor || mass > 3500) return 'dieselhd';
+    if (cls === 'van' && kW < 220) return 'diesel4';
+    if (P.engine === 'rear' && cls !== 'super') return kW < 130 ? 'boxer4' : 'boxer6';
+    if (P.engine === 'rear') return kW > 400 ? 'v12' : 'boxer6';
+    if (cls === 'police') return 'v8police';
+    if (cls === 'super') return kW > 450 ? 'v12' : kW > 300 ? 'v8' : 'v6';
+    if (cls === 'muscle' || kW >= 300) return cls === 'pickup' || cls === 'suv' || cls === 'van' ? 'v8truck' : 'v8';
+    if (cls === 'pickup') return kW >= 200 ? 'v8truck' : 'v6';
+    if (kW >= 185) return 'v6';
+    if (kW < 55) return 'i3';
+    if (cls === 'hatch' && kW >= 110) return 'i4sport';
+    return 'i4';
+}
 
 // ---------------------------------------------------------------------------- buffers
 export function rng32(seed) {
