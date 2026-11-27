@@ -21,6 +21,7 @@ import { addFaces } from './carface.js';
 import { addFittings } from './carfit.js';
 import { addCabin, addUnderside } from './carcabin.js';
 import { indexed } from './carpack.js';
+import { applyAo } from './carao.js';
 
 export { LAMPK, carShape };
 const RW = NK * 2 - 2;
@@ -45,7 +46,7 @@ export function buildBody(id, lod = 0) {
     let m = cache.get(key);
     // (a full body trimmed from this cache may still be held whole: taken back from there, not grown again)
     if (!m && lod === 0 && wholeCache.has(key)) { m = wholeCache.get(key).model; cache.set(key, m); trim(cache, unpinnedFull, KEEP_FULL); }
-    if (!m) { m = lod >= 2 ? buildFarBody(id) : build(id, lod); cache.set(key, m); if (lod === 0) trim(cache, unpinnedFull, KEEP_FULL); }
+    if (!m) { m = lod >= 2 ? buildFarBody(id) : build(id, lod); applyAo(id, lod, m); cache.set(key, m); if (lod === 0) trim(cache, unpinnedFull, KEEP_FULL); }
     else if (lod === 0) { cache.delete(key); cache.set(key, m); }      // most recently used last
     return m;
 }

@@ -6,6 +6,7 @@
 import { buildBody, wholeBody, dropBody } from './carbody.js';
 import { packModel } from './carpack.js';
 import { buildKit, packKit } from './bodykit.js';
+import { setCarAo } from './carao.js';
 
 export function answer(msg) {
     if (msg.kit) return packKit(buildKit(msg.id, msg.kit, msg.panels));      // a body kit (bodykit.js)
@@ -18,6 +19,7 @@ export function answer(msg) {
 
 if (typeof self !== 'undefined' && self.__NH_CAR_WORKER) {
     self.onmessage = (e) => {
+        if (e.data && e.data.aoTable) { setCarAo(e.data.aoTable); return; }      // the baked shading (carao.js), sent once before any body
         try {
             const t0 = Date.now();
             const { data, transfer } = answer(e.data);

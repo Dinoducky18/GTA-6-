@@ -14,6 +14,8 @@ import { SoundTest } from './ui/soundtest.js';
 import { runStudio } from './game/studio.js';
 import { loadPeoplePack } from './game/humanpack.js';
 import { loadCarModels } from './vehicles/carglb.js';
+import { loadCarAo } from './vehicles/carao.js';
+import { loadVehicleModels } from './vehicles/vehglb.js';
 import { prebuild } from './vehicles/carprebuild.js';
 import { loadPbr } from './world/pbr/pbr.js';
 import { Post } from './world/pbr/post.js';
@@ -79,6 +81,8 @@ async function main() {
     });
 
     await loadPeoplePack();     // the human meshes, clothes and skins, if the build embedded them (game/humanpack.js)
+    loadCarAo();                // shading baked in Blender for the generated cars (vehicles/carao.js)
+    await loadVehicleModels();  // the helicopter, aircraft and boat modelled in Blender (vehicles/vehglb.js)
     await loadCarModels();      // car models from files, if the build embedded any (vehicles/carglb.js)
     // #studio: a bare stage for looking at the vehicles and people (game/studio.js)
     if (/^#studio/.test(window.location.hash)) { runStudio(renderer, canvas); return; }

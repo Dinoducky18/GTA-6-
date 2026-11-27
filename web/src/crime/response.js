@@ -17,6 +17,8 @@ import { wrapAngle } from '../core/rng.js';
 import { CRIME } from './law.js';
 import { prebuild } from '../vehicles/carprebuild.js';
 import { isBuilt } from '../vehicles/carbody.js';
+import { carMaterial, setFinish } from '../vehicles/carmaterial.js';
+import { vehLod } from '../vehicles/vehglb.js';
 
 const $ = (id) => document.getElementById(id);
 const HELI_HP = 1500;          // what the police helicopter takes: about 35 rifle hits or 15 from a heavy gun; a blast nearby does a lot at once
@@ -242,6 +244,10 @@ export class Response {
     // ------------------------------------------------------------------ the helicopter
     buildHeli() {
         const g = new THREE.Group();
+        // the helicopter modelled in Blender (vehicles/vehglb.js), drawn by the car material: three
+        // pieces (body, rotor, tail rotor) at three levels of detail. Without the model file
+        // (a build without web/models), the boxes below.
+        if (this.buildHeliModel(g)) return this.finishHeli(g);
         const body = new THREE.MeshStandardMaterial({ color: 0x16224a, roughness: 0.5, metalness: 0.4 }), white = new THREE.MeshStandardMaterial({ color: 0xe8ecf2, roughness: 0.5 }), dark = new THREE.MeshStandardMaterial({ color: 0x0c0e12, roughness: 0.4 });
         const add = (geo, mat, x, y, z, rx = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); g.add(m); return m; };
         add(new THREE.SphereGeometry(1.25, 12, 8).scale(1, 1, 1.5), body, 0, 0, 0.4);
@@ -255,11 +261,30 @@ export class Response {
         this.rotor = add(new THREE.BoxGeometry(9.6, 0.05, 0.34), dark, 0, 1.6, 0.2);
         this.rotor2 = add(new THREE.BoxGeometry(0.34, 0.05, 9.6), dark, 0, 1.6, 0.2);
         this.tail = add(new THREE.BoxGeometry(0.05, 1.7, 0.16), dark, 0.2, 0.6, -5.3);
+        this.heliMats = [body, white, dark];      // (charred when it is shot down)
+        return this.finishHeli(g);
+    }
+    buildHeliModel(g) {
+        const mat = carMaterial({});
+        setFinish(mat, 'gloss', 0x16224a);
+        const body = vehLod('heli', 'body', mat, [90, 260], false);
+        if (!body) return false;
+        g.add(body);
+        this.rotor = vehLod('heli', 'rotor', mat, [90, 260], false);
+        this.tail = vehLod('heli', 'tailrotor', mat, [40, 120], false);
+        g.add(this.rotor); g.add(this.tail);
+        this.rotor2 = new THREE.Object3D();       // (the boxes' second blade: nothing to turn here)
+        mat.userData.uState.value.set(1, 0, 1, 0);       // lamps on, the police lamps flash
+        mat.userData.uNight.value = 1;
+        this.heliMats = [mat];
+        this.heliMat = mat;
+        return true;
+    }
+    finishHeli(g) {
         g.visible = false;
         g.traverse((m) => { m.castShadow = false; });
         this.game.scene.add(g);
         this.heliMesh = g;
-        this.heliMats = [body, white, dark];      // (charred when it is shot down)
         this.heliColors = this.heliMats.map((m) => m.color.getHex());
         this.heliWait = 0;                        // seconds before another one comes after one is shot down
         // the searchlight: a cone of light down to a bright patch on the ground
@@ -310,6 +335,7 @@ export class Response {
         m.rotation.set(Math.min(0.3, sp * 0.006), h.yaw, hurt > 0.75 ? Math.sin(h.t * 3) * 0.25 * (hurt - 0.7) : 0, 'YXZ');
         if (hurt > 0.45) this.heliSmoke(dt, game, h, hurt);
         this.rotor.rotation.y += dt * 38; this.rotor2.rotation.y += dt * 38; this.tail.rotation.x += dt * 50;
+        if (this.heliMat) this.heliMat.userData.uTime.value = h.t;
         // the light follows the player, a little behind
         const k = Math.min(1, dt * (h.leave ? 0.5 : 2.2));
         h.sx += (P.x - h.sx) * k; h.sz += (P.z - h.sz) * k;

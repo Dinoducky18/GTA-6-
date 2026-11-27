@@ -190,6 +190,26 @@ function carModels() {
     return { js: count ? `window.__NH_CAR_GLB=${JSON.stringify(out)};\n` : '', count };
 }
 
+// The vehicles' own models (round 5, web/models/cars/): the ambient occlusion baked in
+// Blender for every generated car body (ao/<id>.ao -> window.__NH_CAR_AO, read by
+// src/vehicles/carao.js) and the modelled aircraft, boats and the police helicopter
+// (<name>.glb -> window.__NH_VEH_GLB, read by src/vehicles/vehglb.js). Tracked in git, so
+// the lite build has them too. --no-vehicle-models leaves them out.
+function vehicleModels() {
+    const dir = path.join(WEB, 'models', 'cars');
+    if (process.argv.includes('--no-vehicle-models') || !fs.existsSync(dir)) return { js: '', bytes: 0, ao: 0, glb: 0 };
+    const ao = {}, glb = {};
+    let bytes = 0;
+    const aoDir = path.join(dir, 'ao');
+    if (fs.existsSync(aoDir)) for (const f of fs.readdirSync(aoDir).sort()) if (f.endsWith('.ao')) { const b = fs.readFileSync(path.join(aoDir, f)); bytes += b.length; ao[f.slice(0, -3)] = b.toString('base64'); }
+    for (const f of fs.readdirSync(dir).sort()) if (f.endsWith('.glb')) { const b = fs.readFileSync(path.join(dir, f)); bytes += b.length; glb[f.slice(0, -4)] = b.toString('base64'); }
+    const na = Object.keys(ao).length, ng = Object.keys(glb).length;
+    let js = '';
+    if (na) js += `window.__NH_CAR_AO=${JSON.stringify(ao)};\n`;
+    if (ng) js += `window.__NH_VEH_GLB=${JSON.stringify(glb)};\n`;
+    return { js, bytes, ao: na, glb: ng };
+}
+
 // The embedded assets: an index (JSON) and one inert block per file. Small scripts in
 // between move the loading bar while the browser is still reading the file.
 function assetBlocks(lite, size) {
@@ -288,7 +308,9 @@ async function main() {
     html = html.replace('/*__BOOT__*/', () => safeForScriptTag(boot));
     const cars = carModels();
     if (cars.count) console.log(`embedding ${cars.count} car model(s) from assets/cars`);
-    html = html.replace('/*__GAME__*/', () => safeForScriptTag(`window.__NH_BUILD=${JSON.stringify(stamp)};\n` + cars.js + js));
+    const veh = vehicleModels();
+    if (veh.ao || veh.glb) console.log(`embedding vehicle models: shading for ${veh.ao} car bodies, ${veh.glb} model file(s) (${(veh.bytes / 1048576).toFixed(2)} MB before base64)`);
+    html = html.replace('/*__GAME__*/', () => safeForScriptTag(`window.__NH_BUILD=${JSON.stringify(stamp)};\n` + cars.js + veh.js + js));
     if (html.includes('/*__')) throw new Error('index.html: placeholder left unreplaced');
     const lite = process.argv.includes('--lite');
     const si = process.argv.indexOf('--size');
