@@ -213,6 +213,7 @@ try {
                 const v = g.vehicle, nav = g.nav, pts = nav.path, s = inp.state;
                 if (!v || pts.length < 2) { s.throttle = 0; s.brake = 1; return; }
                 const R = window.__pilot(v.pos, v.speed, v.yaw, pts, nav.index);
+                (T.hist || (T.hist = [])).push([+g.realTime.toFixed(1), Math.round(v.pos.x), Math.round(v.pos.z), +(v.speed * 3.6).toFixed(0), +R.err.toFixed(2), +R.steer.toFixed(2), R.throttle, +R.brake.toFixed(2), nav.index, pts.length, g.nav.searching ? 1 : 0]); if (T.hist.length > 400) T.hist.splice(0, 200);
                 s.steer = R.steer; s.throttle = R.throttle; s.brake = R.brake; s.handbrake = 0;
             };
             g.nav.setWaypoint(bx, bz, 'Ocean Drive');
@@ -244,7 +245,8 @@ try {
                 const left = g.nav.target ? Math.hypot(g.nav.target.x - p.x, g.nav.target.z - p.z) : 0;
                 // (a car that has not moved 2 m in 8 s of game time is put back on the road, as the game's reset key does)
                 if (!T.lastP || g.realTime - T.lastP.t > 10) {
-                    if (T.lastP && Math.hypot(p.x - T.lastP.x, p.z - T.lastP.z) < 8) { T.stuckAt = (T.stuckAt || []).concat([[Math.round(p.x), Math.round(p.z), g.nav.streetAt(p.x, p.z), (g.traffic ? g.traffic.agents : []).filter((a) => Math.hypot(a.x - p.x, a.z - p.z) < 12).length]]);
+                    if (T.lastP && Math.hypot(p.x - T.lastP.x, p.z - T.lastP.z) < 8) { if (!T.firstHist) T.firstHist = T.hist.filter((_, i) => i % 15 === 0).slice(-20);
+                        T.stuckAt = (T.stuckAt || []).concat([[Math.round(p.x), Math.round(p.z), g.nav.streetAt(p.x, p.z), (g.traffic ? g.traffic.agents : []).filter((a) => Math.hypot(a.x - p.x, a.z - p.z) < 12).length]]);
                         // put back on the route 15 m further on (a reset where it stands would leave it against the same thing)
                         const pts = g.nav.path; let i = Math.max(0, g.nav.index), need = 15, ax = p.x, az = p.z, done = false;
                         for (; i < pts.length - 1 && !done; i++) { const b = pts[i + 1], l = Math.hypot(b.x - ax, b.z - az); if (l >= need && l > 0.1) { const x = ax + (b.x - ax) * need / l, z = az + (b.z - az) * need / l; g.vehicle.place(x, g.world.groundAt(x, z), z, Math.atan2(b.x - ax, b.z - az)); done = true; } else { need -= l; ax = b.x; az = b.z; } }
@@ -255,12 +257,13 @@ try {
                 return { left, x: p.x, z: p.z, kmh: v.speed * 3.6, t: g.realTime - T.t0, mode: g.mode, resets: T.resets || 0, st };
             });
             if (k % 10 === 0) log(`  ${s.t.toFixed(0)} s game time: ${Math.round(s.left)} m to go (straight line), ${s.kmh.toFixed(0)} km/h on ${s.st || '?'} (${Math.round(s.x)}, ${Math.round(s.z)}), resets ${s.resets}`);
-            if (s.left < 40 || (Date.now() - tDrive) > 30 * 60000) break;
+            if (s.left < 40 || (Date.now() - tDrive) > Number(arg('drivemin', 30)) * 60000) break;
         }
-        const d = await page.evaluate(() => { const g = window.__NH, T = window.__drive, p = g.vehicle.pos; T.on = false; g.noDraw = false; return { left: g.nav.target ? Math.hypot(g.nav.target.x - p.x, g.nav.target.z - p.z) : 0, names: T.names, districts: T.districts, causeway: T.causeway, t: g.realTime - T.t0, maxOff: T.maxOff, resets: T.resets || 0, stuckAt: T.stuckAt || [] }; });
+        const d = await page.evaluate(() => { const g = window.__NH, T = window.__drive, p = g.vehicle.pos; T.on = false; g.noDraw = false; return { left: g.nav.target ? Math.hypot(g.nav.target.x - p.x, g.nav.target.z - p.z) : 0, names: T.names, districts: T.districts, causeway: T.causeway, t: g.realTime - T.t0, maxOff: T.maxOff, resets: T.resets || 0, stuckAt: T.stuckAt || [], firstHist: T.firstHist || [] }; });
         log(`drive: ${d.t.toFixed(0)} s of game time, ${Math.round(d.left)} m from Ocean Drive at the end, resets ${d.resets}, furthest off the route ${d.maxOff.toFixed(0)} m`);
         log(`  districts passed: ${d.districts.join(' > ')}`);
         log(`  streets passed: ${d.names.join(' > ')}`);
+        if (d.firstHist.length) log(`  before the first stop [t, x, z, km/h, err, steer, throttle, brake, index, points, searching]: ${JSON.stringify(d.firstHist)}`);
         if (d.stuckAt.length) log(`  stuck and put back on the road at: ${d.stuckAt.map((q) => `(${q[0]}, ${q[1]}) ${q[2]}, ${q[3]} cars near`).join('; ')}`);
         check(d.left < 60, `the car did not get to Ocean Drive (${Math.round(d.left)} m left)`);
         check(d.causeway > 0, 'the car did not drive over the MacArthur Causeway');
