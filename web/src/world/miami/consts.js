@@ -62,3 +62,10 @@ export function signAspect(text, look) {
     return Math.max(2.2, Math.min(8, 0.5 * n + 1.2));
 }
 
+
+// Markers moved out of districts the quarter replaced, as { what, from: [x, z], to: [x, z] }:
+// none. The quarter lies south of the old map in sea that was empty, joined to it by two
+// causeways; no district was replaced, so every mission, activity, safehouse, shop and
+// property marker of the map is where it was (game/actsites.js, game/stylesites.js and
+// game/bodyshop.js plan the old map first, exactly as before, and the quarter after it).
+export const MOVED_MARKERS = [];
