@@ -228,7 +228,7 @@ function appendAll(a, b) { for (const k of Object.keys(a)) a[k].push(...b[k]); r
 // extras, see web/tools/blender/world/trees.py), as many cards in all as CARDS says for
 // the level of detail (the detailed level a little more than the old crowns, the light one
 // the same), the lower and inner clumps a little darker.
-const CARDS = [{ [TREE.BROAD]: 100, [TREE.PINE]: 90, [TREE.CYPRESS]: 52 }, { [TREE.BROAD]: 78, [TREE.PINE]: 72, [TREE.CYPRESS]: 44 }];
+const CARDS = [{ [TREE.BROAD]: 92, [TREE.PINE]: 90, [TREE.CYPRESS]: 52 }, { [TREE.BROAD]: 78, [TREE.PINE]: 72, [TREE.CYPRESS]: 44 }];
 function crownFromClusters(type, cl) {
     const lod = worldLod(), rng = new Rng(100 + type);
     const n = cl.length / 9;

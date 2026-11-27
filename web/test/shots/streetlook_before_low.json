@@ -1,0 +1,440 @@
+{
+ "html": "full.html",
+ "level": "low",
+ "views": {
+  "city_5_day": {
+   "calls": 154,
+   "tris": 314888,
+   "programs": 128,
+   "props": 630,
+   "trees": 823,
+   "tex": 185,
+   "geos": 1401
+  },
+  "city_5_night": {
+   "calls": 111,
+   "tris": 279714,
+   "programs": 128,
+   "props": 630,
+   "trees": 823,
+   "tex": 185,
+   "geos": 1402
+  },
+  "city_30_day": {
+   "calls": 117,
+   "tris": 274008,
+   "programs": 128,
+   "props": 617,
+   "trees": 836,
+   "tex": 185,
+   "geos": 1403
+  },
+  "city_30_night": {
+   "calls": 119,
+   "tris": 277746,
+   "programs": 128,
+   "props": 617,
+   "trees": 836,
+   "tex": 185,
+   "geos": 1403
+  },
+  "city_100_day": {
+   "calls": 115,
+   "tris": 289642,
+   "programs": 128,
+   "props": 625,
+   "trees": 841,
+   "tex": 185,
+   "geos": 1411
+  },
+  "city_100_night": {
+   "calls": 118,
+   "tris": 293354,
+   "programs": 128,
+   "props": 625,
+   "trees": 841,
+   "tex": 185,
+   "geos": 1411
+  },
+  "suburb_5_day": {
+   "calls": 86,
+   "tris": 303079,
+   "programs": 128,
+   "props": 102,
+   "trees": 626,
+   "tex": 185,
+   "geos": 1404
+  },
+  "suburb_5_night": {
+   "calls": 88,
+   "tris": 303965,
+   "programs": 128,
+   "props": 102,
+   "trees": 626,
+   "tex": 185,
+   "geos": 1404
+  },
+  "suburb_30_day": {
+   "calls": 83,
+   "tris": 305789,
+   "programs": 128,
+   "props": 111,
+   "trees": 618,
+   "tex": 185,
+   "geos": 1405
+  },
+  "suburb_30_night": {
+   "calls": 85,
+   "tris": 306749,
+   "programs": 128,
+   "props": 111,
+   "trees": 618,
+   "tex": 185,
+   "geos": 1405
+  },
+  "suburb_100_day": {
+   "calls": 79,
+   "tris": 295197,
+   "programs": 128,
+   "props": 124,
+   "trees": 633,
+   "tex": 185,
+   "geos": 1407
+  },
+  "suburb_100_night": {
+   "calls": 81,
+   "tris": 296177,
+   "programs": 128,
+   "props": 124,
+   "trees": 633,
+   "tex": 185,
+   "geos": 1407
+  },
+  "village_5_day": {
+   "calls": 75,
+   "tris": 244123,
+   "programs": 128,
+   "props": 190,
+   "trees": 415,
+   "tex": 185,
+   "geos": 1412
+  },
+  "village_5_night": {
+   "calls": 77,
+   "tris": 245287,
+   "programs": 128,
+   "props": 190,
+   "trees": 415,
+   "tex": 185,
+   "geos": 1412
+  },
+  "village_30_day": {
+   "calls": 78,
+   "tris": 235901,
+   "programs": 128,
+   "props": 197,
+   "trees": 417,
+   "tex": 185,
+   "geos": 1414
+  },
+  "village_30_night": {
+   "calls": 80,
+   "tris": 237047,
+   "programs": 128,
+   "props": 197,
+   "trees": 417,
+   "tex": 185,
+   "geos": 1414
+  },
+  "village_100_day": {
+   "calls": 80,
+   "tris": 250156,
+   "programs": 128,
+   "props": 187,
+   "trees": 395,
+   "tex": 185,
+   "geos": 1420
+  },
+  "village_100_night": {
+   "calls": 82,
+   "tris": 251226,
+   "programs": 128,
+   "props": 187,
+   "trees": 395,
+   "tex": 185,
+   "geos": 1420
+  },
+  "farm_5_day": {
+   "calls": 41,
+   "tris": 175471,
+   "programs": 128,
+   "props": 2,
+   "trees": 352,
+   "tex": 185,
+   "geos": 1425
+  },
+  "farm_5_night": {
+   "calls": 43,
+   "tris": 183079,
+   "programs": 128,
+   "props": 2,
+   "trees": 352,
+   "tex": 185,
+   "geos": 1425
+  },
+  "farm_30_day": {
+   "calls": 41,
+   "tris": 203545,
+   "programs": 128,
+   "props": 0,
+   "trees": 348,
+   "tex": 185,
+   "geos": 1426
+  },
+  "farm_30_night": {
+   "calls": 42,
+   "tris": 203665,
+   "programs": 128,
+   "props": 0,
+   "trees": 348,
+   "tex": 185,
+   "geos": 1426
+  },
+  "farm_100_day": {
+   "calls": 40,
+   "tris": 209351,
+   "programs": 128,
+   "props": 9,
+   "trees": 330,
+   "tex": 185,
+   "geos": 1428
+  },
+  "farm_100_night": {
+   "calls": 41,
+   "tris": 209519,
+   "programs": 128,
+   "props": 9,
+   "trees": 330,
+   "tex": 185,
+   "geos": 1428
+  },
+  "forest_5_day": {
+   "calls": 44,
+   "tris": 201518,
+   "programs": 128,
+   "props": 117,
+   "trees": 1670,
+   "tex": 185,
+   "geos": 1423
+  },
+  "forest_5_night": {
+   "calls": 44,
+   "tris": 202988,
+   "programs": 128,
+   "props": 117,
+   "trees": 1670,
+   "tex": 185,
+   "geos": 1423
+  },
+  "forest_30_day": {
+   "calls": 46,
+   "tris": 214608,
+   "programs": 128,
+   "props": 113,
+   "trees": 1661,
+   "tex": 185,
+   "geos": 1424
+  },
+  "forest_30_night": {
+   "calls": 47,
+   "tris": 217192,
+   "programs": 128,
+   "props": 113,
+   "trees": 1661,
+   "tex": 185,
+   "geos": 1424
+  },
+  "forest_100_day": {
+   "calls": 42,
+   "tris": 179469,
+   "programs": 128,
+   "props": 109,
+   "trees": 1641,
+   "tex": 185,
+   "geos": 1428
+  },
+  "forest_100_night": {
+   "calls": 43,
+   "tris": 179613,
+   "programs": 128,
+   "props": 109,
+   "trees": 1641,
+   "tex": 185,
+   "geos": 1428
+  },
+  "beach_5_day": {
+   "calls": 115,
+   "tris": 358423,
+   "programs": 128,
+   "props": 636,
+   "trees": 1431,
+   "tex": 185,
+   "geos": 1431
+  },
+  "beach_5_night": {
+   "calls": 118,
+   "tris": 362103,
+   "programs": 128,
+   "props": 636,
+   "trees": 1431,
+   "tex": 185,
+   "geos": 1431
+  },
+  "beach_30_day": {
+   "calls": 120,
+   "tris": 372105,
+   "programs": 128,
+   "props": 622,
+   "trees": 1451,
+   "tex": 185,
+   "geos": 1434
+  },
+  "beach_30_night": {
+   "calls": 123,
+   "tris": 375759,
+   "programs": 128,
+   "props": 622,
+   "trees": 1451,
+   "tex": 185,
+   "geos": 1434
+  },
+  "beach_100_day": {
+   "calls": 128,
+   "tris": 399019,
+   "programs": 128,
+   "props": 634,
+   "trees": 1493,
+   "tex": 185,
+   "geos": 1443
+  },
+  "beach_100_night": {
+   "calls": 124,
+   "tris": 390363,
+   "programs": 128,
+   "props": 634,
+   "trees": 1493,
+   "tex": 185,
+   "geos": 1443
+  },
+  "park_5_day": {
+   "calls": 97,
+   "tris": 336385,
+   "programs": 128,
+   "props": 539,
+   "trees": 820,
+   "tex": 187,
+   "geos": 1449
+  },
+  "park_5_night": {
+   "calls": 100,
+   "tris": 340345,
+   "programs": 128,
+   "props": 539,
+   "trees": 820,
+   "tex": 187,
+   "geos": 1449
+  },
+  "park_30_day": {
+   "calls": 116,
+   "tris": 350795,
+   "programs": 128,
+   "props": 550,
+   "trees": 802,
+   "tex": 187,
+   "geos": 1449
+  },
+  "park_30_night": {
+   "calls": 119,
+   "tris": 354851,
+   "programs": 128,
+   "props": 550,
+   "trees": 802,
+   "tex": 187,
+   "geos": 1449
+  },
+  "park_100_day": {
+   "calls": 122,
+   "tris": 372007,
+   "programs": 128,
+   "props": 649,
+   "trees": 698,
+   "tex": 187,
+   "geos": 1455
+  },
+  "park_100_night": {
+   "calls": 118,
+   "tris": 367963,
+   "programs": 128,
+   "props": 649,
+   "trees": 698,
+   "tex": 187,
+   "geos": 1455
+  },
+  "airfield_5_day": {
+   "calls": 43,
+   "tris": 223754,
+   "programs": 128,
+   "props": 32,
+   "trees": 607,
+   "tex": 187,
+   "geos": 1452
+  },
+  "airfield_5_night": {
+   "calls": 45,
+   "tris": 224160,
+   "programs": 128,
+   "props": 32,
+   "trees": 607,
+   "tex": 187,
+   "geos": 1452
+  },
+  "airfield_30_day": {
+   "calls": 40,
+   "tris": 221565,
+   "programs": 128,
+   "props": 28,
+   "trees": 647,
+   "tex": 187,
+   "geos": 1452
+  },
+  "airfield_30_night": {
+   "calls": 43,
+   "tris": 221985,
+   "programs": 128,
+   "props": 28,
+   "trees": 647,
+   "tex": 187,
+   "geos": 1452
+  },
+  "airfield_100_day": {
+   "calls": 45,
+   "tris": 214473,
+   "programs": 128,
+   "props": 26,
+   "trees": 697,
+   "tex": 187,
+   "geos": 1458
+  },
+  "airfield_100_night": {
+   "calls": 48,
+   "tris": 214851,
+   "programs": 128,
+   "props": 26,
+   "trees": 697,
+   "tex": 187,
+   "geos": 1458
+  }
+ },
+ "programs0": 128,
+ "programs1": 128
+}

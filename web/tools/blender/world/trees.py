@@ -69,7 +69,7 @@ def broad(m, lod):
         m.tube(pts, taper(0.15 * k, 0.04, len(pts) - 1), 5 if lod == 0 else 4, 'bark', caps=False)
         clusters += [tip[0], tip[1] + 0.2, tip[2], 1.45 * k, 1.1 * k, 1.45 * k, 2.0, 20 * k, 0.0]
         # side branches off each limb, each with its clump
-        for j in range(2 if lod == 0 else 1):
+        for j in range(1):
             p = pts[1 if lod == 0 else 1]
             b = a + (0.9 if j == 0 else -0.9) + rng.uniform(-0.2, 0.2)
             end = (p[0] + math.cos(b) * 1.2, p[1] + 0.5 + rng.uniform(-0.2, 0.3), p[2] + math.sin(b) * 1.2)
@@ -84,9 +84,8 @@ def pine(m, lod):
     rng = random.Random(23)
     s = 6 if lod == 0 else 5
     n = 5 if lod == 0 else 3
-    stem = curve((0, -0.15, 0), (0.05, 12.6, -0.04), (0.1, 0, 0.05), n)
+    stem = curve((0, -0.15, 0), (0.05, 12.15, -0.04), (0.1, 0, 0.05), n)
     m.tube(stem, taper(0.32, 0.06, n, flare=0.12 if lod == 0 else 0.06), s, 'barkPine', caps=False)
-    m.sphere(0.06, (0.05, 12.6, -0.04), 'barkPine', seg=5, rings=2)
     clusters = []
     whorls = 6
     for t in range(whorls):

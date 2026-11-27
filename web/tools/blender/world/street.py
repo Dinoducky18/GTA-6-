@@ -19,7 +19,7 @@ import lib  # noqa: E402
 from lib import Model, Palette  # noqa: E402
 
 pal = Palette()
-pal.add('pole', 0x3b4144, 0.45, 0.75)          # painted steel, dark grey-green
+pal.add('pole', 0x56606a, 0.45, 0.7)          # painted steel, dark grey-green
 pal.add('poleDark', 0x26292b, 0.5, 0.7)
 pal.add('galv', 0x9aa0a4, 0.4, 0.85)           # galvanised steel
 pal.add('lamp', 0xfff1c8, 0.3, 0.0, 1.0)       # lit lamp glass (glows at night)

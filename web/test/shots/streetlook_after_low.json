@@ -1,0 +1,152 @@
+{
+ "html": "SBS-SandboxSimulator.html",
+ "level": "low",
+ "views": {
+  "city_5_day": {
+   "calls": 154,
+   "tris": 326362,
+   "programs": 129,
+   "props": 630,
+   "trees": 823,
+   "tex": 186,
+   "geos": 1417
+  },
+  "city_5_night": {
+   "calls": 111,
+   "tris": 295348,
+   "programs": 129,
+   "props": 630,
+   "trees": 823,
+   "tex": 186,
+   "geos": 1419
+  },
+  "city_100_day": {
+   "calls": 118,
+   "tris": 311652,
+   "programs": 129,
+   "props": 625,
+   "trees": 841,
+   "tex": 186,
+   "geos": 1424
+  },
+  "city_100_night": {
+   "calls": 122,
+   "tris": 317092,
+   "programs": 129,
+   "props": 625,
+   "trees": 841,
+   "tex": 186,
+   "geos": 1425
+  },
+  "forest_5_day": {
+   "calls": 45,
+   "tris": 193858,
+   "programs": 129,
+   "props": 117,
+   "trees": 1671,
+   "tex": 186,
+   "geos": 1411
+  },
+  "forest_5_night": {
+   "calls": 45,
+   "tris": 195338,
+   "programs": 129,
+   "props": 117,
+   "trees": 1671,
+   "tex": 186,
+   "geos": 1411
+  },
+  "forest_100_day": {
+   "calls": 43,
+   "tris": 172313,
+   "programs": 129,
+   "props": 109,
+   "trees": 1641,
+   "tex": 186,
+   "geos": 1416
+  },
+  "forest_100_night": {
+   "calls": 44,
+   "tris": 171575,
+   "programs": 129,
+   "props": 109,
+   "trees": 1641,
+   "tex": 186,
+   "geos": 1416
+  },
+  "park_5_day": {
+   "calls": 99,
+   "tris": 347741,
+   "programs": 129,
+   "props": 539,
+   "trees": 820,
+   "tex": 188,
+   "geos": 1416
+  },
+  "park_5_night": {
+   "calls": 102,
+   "tris": 351751,
+   "programs": 129,
+   "props": 539,
+   "trees": 820,
+   "tex": 188,
+   "geos": 1416
+  },
+  "park_100_day": {
+   "calls": 125,
+   "tris": 386303,
+   "programs": 129,
+   "props": 649,
+   "trees": 698,
+   "tex": 188,
+   "geos": 1425
+  },
+  "park_100_night": {
+   "calls": 118,
+   "tris": 381123,
+   "programs": 129,
+   "props": 649,
+   "trees": 698,
+   "tex": 188,
+   "geos": 1425
+  },
+  "airfield_5_day": {
+   "calls": 42,
+   "tris": 229210,
+   "programs": 129,
+   "props": 43,
+   "trees": 607,
+   "tex": 188,
+   "geos": 1422
+  },
+  "airfield_5_night": {
+   "calls": 44,
+   "tris": 229614,
+   "programs": 129,
+   "props": 43,
+   "trees": 607,
+   "tex": 188,
+   "geos": 1422
+  },
+  "airfield_100_day": {
+   "calls": 47,
+   "tris": 217793,
+   "programs": 129,
+   "props": 34,
+   "trees": 705,
+   "tex": 188,
+   "geos": 1428
+  },
+  "airfield_100_night": {
+   "calls": 50,
+   "tris": 218169,
+   "programs": 129,
+   "props": 34,
+   "trees": 705,
+   "tex": 188,
+   "geos": 1428
+  }
+ },
+ "programs0": 129,
+ "programs1": 129
+}
