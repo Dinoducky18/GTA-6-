@@ -2847,8 +2847,9 @@ get softer and the picture cheaper in memory and bandwidth; it was not measured 
 [--html ...] [--prefix look]` takes the pictures (street level in thirteen kinds of place, one block from 5, 30, 100,
 300 and 1000 m, a shop front, house, warehouse, petrol station, barn, church, a tower from its foot and whole, noon, dusk, night,
 rain, the skyline at night, a wrecked building, an entered building) into `web/test/shots/`, and prints, per place: the
-distinct facade looks in a 300 m disc (before and after), the share of buildings with a roof prop and with a roof
-feature (gable included), windows per facade, texture memory, draw calls, triangles and the buildings' build time.
+distinct facade looks in a 300 m disc (before and after), windows per facade, texture memory, draw calls, triangles, what the wall
+detail costs (the same view at `uDetail` 0 to 3) and the buildings' build time; the `gen` group (node only) prints, for nine places, the share of
+buildings with a roof prop and with a roof feature (gable included) and the distinct looks, for this checkout or another (`NH_SRC=<its web/src>`).
 It needs the full build; look at every picture.
 
 ## Building

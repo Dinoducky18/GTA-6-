@@ -1,7 +1,7 @@
 // How the buildings look, per picture quality, and what that costs.
 //
 //   node web/test/buildings_look.mjs [--html web/dist/SBS-SandboxSimulator.html]
-//        [--q verylow,low,medium,high] [--groups districts,distance,types,time,tower,state,numbers]
+//        [--q verylow,low,medium,high] [--groups gen,districts,distance,types,time,tower,state,numbers]
 //        [--prefix look] [--w 800 --h 450] [--only name,name]
 //
 // Needs the FULL build (the asset pack): `node web/build.mjs` (the lite build has the
@@ -16,9 +16,10 @@
 //              a tall tower (base looking up, and the whole of it from a distance)
 //   time       the core's street at noon, dusk, night, and in rain; the skyline at night
 //   state      a building wrecked and one entered (they must still look right)
-//   numbers    prints the numbers: distinct facade variants in view, share of buildings
-//              with a roof prop, windows per facade, texture memory, draw calls, shader
-//              programs, script time per frame, the time to build the buildings at load
+//   gen        (node only, no browser) what the generator builds round nine places: the share of buildings
+//              with something on the roof, the distinct facade looks, windows per facade; NH_SRC=<other web/src> measures another checkout
+//   numbers    prints the numbers: distinct facade variants in view, windows per facade, texture memory, draw calls,
+//              shader programs, what the wall detail costs (the same view at detail 0 to 3), script time per frame, the time to build the buildings at load
 // Software rendering is slow (about 1 frame a second): the test waits on frames, not on
 // time, and the pictures are small. LOOK at every picture (this is a visual test: the
 // numbers cannot say whether a wall looks flat). Exit code 0 if it ran and the numbers
@@ -41,7 +42,7 @@ const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return
 const html = path.resolve(arg('html', path.join(here, '..', 'dist', 'SBS-SandboxSimulator.html')));
 const prefix = arg('prefix', 'look');
 const qualities = arg('q', 'verylow,low,medium,high').split(',');
-const groups = new Set(arg('groups', 'districts,distance,types,time,tower,state,numbers').split(','));
+const groups = new Set(arg('groups', 'gen,districts,distance,types,time,tower,state,numbers').split(','));
 const only = arg('only', '');
 const W = Number(arg('w', 800)), H = Number(arg('h', 450));
 const outDir = path.join(here, 'shots');
@@ -72,8 +73,49 @@ const TYPES = [
 
 const log = (m) => console.log(`[look] ${m}`);
 let fails = 0;
-const check = (ok, msg) => { if (!ok) { fails++; log(`FAIL ${msg}`); } };
 const results = {};
+
+// ---- gen: what the generator builds, in node (no browser, no picture): the share of buildings with something on the roof, the facade
+// looks, the windows to a facade, for five 200 m chunks round each place. NH_SRC=<path of another checkout's web/src> measures that one (the numbers
+// before a change). Printed first because it is quick and exact: what the browser's numbers below count is only the land in full detail round the camera.
+if (groups.has('gen')) {
+    await import('./lib/three-node.mjs');
+    const SRC = process.env.NH_SRC ? path.resolve(process.env.NH_SRC) : path.join(here, '..', 'src');
+    const imp = (f) => import(pathToFileURL(path.join(SRC, f)).href);
+    const { Plan } = await imp('world/plan.js'), { populate } = await imp('world/lots.js'), { FAC: F2, FAC_INFO: FI } = await imp('world/styles.js');
+    const plan = new Plan(1); plan.build();
+    const C = populate(plan, 1, {});
+    const places = { core: { x: 2, z: 625 }, oldquarter: { x: -648, z: 575 }, industrial: { x: 977, z: 475 }, suburb: plan.viewSpots.suburb, village: plan.viewSpots.village, town: plan.viewSpots.town, farm: plan.viewSpots.farm, towers: plan.viewSpots.towers, beach: plan.viewSpots.beach };
+    results.gen = {};
+    for (const [name, p] of Object.entries(places)) {
+        const boxes = [], plains = [], gables = [];
+        for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
+            const x = p.x + di * 200, z = p.z + dj * 200, ci = Math.floor(x / 200), cj = Math.floor(z / 200);
+            if (!C.chunkHasLand(ci, cj)) continue;
+            const ch = C.newChunk(ci, cj); while (!C.stepChunk(ch)); C.plantChunk(ch);
+            boxes.push(...ch.boxes); plains.push(...ch.plain, ...ch.cyl.map((c) => ({ x: c.x, z: c.z, y: c.y }))); gables.push(...ch.gables);
+        }
+        const tall = boxes.filter((b) => b.h - b.bury >= 5);
+        const f = (v) => v - Math.floor(v);
+        const key = (b, full) => b.style + ':' + Math.round(b.tint * 8) + (full ? ':' + Math.floor(f(b.seed * 23.17) * 5) + ':' + Math.floor(f(b.seed * 47.3) * 4) + ':' + Math.floor(f(b.seed * 61.3) * 4) + ':' + Math.floor(f(b.seed * 29.9) * 4) + ':' + (b.flags & 1) : '');
+        let prop = 0, feat = 0;
+        const win = [];
+        for (const b of tall) {
+            const top = b.y0 + b.h, on = (q) => q.x > b.x - b.w / 2 && q.x < b.x + b.w / 2 && q.z > b.z - b.d / 2 && q.z < b.z + b.d / 2;
+            const hasP = plains.some((q) => on(q) && q.y > top - 1.2 && q.y < top + 4);
+            const hasG = gables.some((q) => Math.abs(q.x - b.x) < b.w * 0.6 && Math.abs(q.z - b.z) < b.d * 0.6 && q.y > top - 1.5 && q.y < top + 1.5);
+            if (hasP) prop++; if (hasP || hasG) feat++;
+            const inf = FI[b.style];
+            if (inf && !(b.flags & 1)) { const nf = Math.max(1, Math.round((b.h - b.bury) / inf.floorH)); win.push(Math.max(1, Math.round(b.w / inf.bayW)) * nf, Math.max(1, Math.round(b.d / inf.bayW)) * nf); }
+        }
+        win.sort((a, c) => a - c);
+        const r = { buildings: tall.length, looksBefore: new Set(tall.map((b) => key(b, false))).size, looksAfter: new Set(tall.map((b) => key(b, true))).size, roofProp: tall.length ? +(prop / tall.length).toFixed(2) : 0, roofFeature: tall.length ? +(feat / tall.length).toFixed(2) : 0, plainOnRoofsAndGrounds: plains.length, windowsPerFacadeMedian: win.length ? win[win.length >> 1] : 0 };
+        results.gen[name] = r;
+        log(`gen ${name}: ${JSON.stringify(r)}`);
+    }
+}
+if (groups.size === 1 && groups.has('gen')) { fs.writeFileSync(path.join(outDir, `${prefix}_results.json`), JSON.stringify(results, null, 1)); process.exit(0); }
+const check = (ok, msg) => { if (!ok) { fails++; log(`FAIL ${msg}`); } };
 const kill = setTimeout(() => { console.error('[look] timed out'); process.exit(3); }, Number(arg('minutes', 170)) * 60000);
 
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--js-flags=--expose-gc', '--autoplay-policy=no-user-gesture-required'] });
@@ -179,7 +221,7 @@ async function runQuality(quality) {
                 for (const p of ch.cyl) if (near(p, 300)) plains.push({ x: p.x, z: p.z, y: p.y });
                 for (const p of ch.gables) if (near(p, 300)) gables.push(p);
             }
-            for (const b of g.world.content.boxes) if (near(b, 300) && !boxes.includes(b)) boxes.push(b);
+            // (only the land in full detail: a building further out has no roof props built yet)
             const tall = boxes.filter((b) => b.h - b.bury >= 5);
             const key = (b, full) => {
                 const f = (v) => v - Math.floor(v);
@@ -208,7 +250,7 @@ async function runQuality(quality) {
             const i = g.renderer.info;
             return {
                 buildingsInDisc: boxes.length, tall: tall.length, variantsBefore: before.size, variantsAfter: after.size,
-                roofPropShare: flat ? +(withProp / flat).toFixed(3) : 0, roofFeatureShare: flat ? +(withShape / flat).toFixed(3) : 0, windowsPerFacade: win.length ? { median: win[win.length >> 1], mean: +(win.reduce((a, c) => a + c, 0) / win.length).toFixed(1), max: win[win.length - 1] } : null,
+                windowsPerFacade: win.length ? { median: win[win.length >> 1], mean: +(win.reduce((a, c) => a + c, 0) / win.length).toFixed(1), max: win[win.length - 1] } : null,
                 plainInDisc: plains.length,
                 textureMB: window.__NH_PBR ? +(window.__NH_PBR.stats.bytes / 1048576).toFixed(1) : null, gpuTextures: i.memory.textures, geometries: i.memory.geometries,
                 detail: g.quality.detail ?? null,
@@ -359,6 +401,25 @@ async function runQuality(quality) {
             const st = await page.evaluate(() => window.__NH_look.stats());
             (R.numbers = R.numbers || {})[name] = { ...N, ...st };
             log(`${quality} numbers ${name}: ${JSON.stringify({ ...N, calls: st.calls, tris: st.tris })}`);
+        }
+        // what the wall detail costs where a software renderer shows it (its time follows the shader's work, as a graphics chip's does, only far slower):
+        // the same view drawn with the detail at 0 (the frame floor's setting), 1, 2 and 3, milliseconds a frame over 6 frames, the best of two rounds
+        for (const [name, x, z] of [['core', 2, 625], ['suburb', 'suburb', 0]]) {
+            await page.evaluate(([x, z]) => window.__NH_look.street(x, z), [x, z]);
+            await waitFrames(2); await settle();
+            const cost = {};
+            for (const round of [0, 1]) for (const d of [0, 1, 2, 3, 0]) {
+                await page.evaluate((d) => { window.__NH.world.city.facadeMat.userData.uDetail.value = d; }, d);
+                await waitFrames(2);
+                const t0 = Date.now(), f0 = await page.evaluate(() => window.__NH.stats.frames);
+                await waitFrames(6);
+                const f1 = await page.evaluate(() => window.__NH.stats.frames);
+                const ms = (Date.now() - t0) / (f1 - f0);
+                cost[d] = Math.min(cost[d] ?? 1e9, ms);
+            }
+            await page.evaluate((d) => { window.__NH.world.city.facadeMat.userData.uDetail.value = d; }, (await page.evaluate(() => window.__NH.quality.detail)));
+            (R.detailCostMs = R.detailCostMs || {})[name] = Object.fromEntries(Object.entries(cost).map(([k, v]) => [k, Math.round(v)]));
+            log(`${quality} detail cost ${name}, ms a frame at detail 0/1/2/3: ${JSON.stringify(R.detailCostMs[name])}`);
         }
         // script time per frame of the game's own work with nothing drawn, and the time the buildings took to build at load
         const sc = await page.evaluate(async () => {
