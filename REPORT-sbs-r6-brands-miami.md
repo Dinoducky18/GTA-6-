@@ -1,6 +1,6 @@
 # Report: real stores, real clothing brands and Miami (branch `sbs-r6-brands-miami`)
 
-Final commit tested: `f494c2b` (plus this report). Builds: lite 6.57 MB, full 46.89 MB.
+Final commit tested: `f494c2b` (later commits add only this report). Builds: lite 6.57 MB, full 46.89 MB.
 
 ## 1.0 Summary
 
@@ -90,7 +90,7 @@ All internal ids are unchanged, so old saves load (the reload test passes).
 | Test | Exit | Notes |
 |---|---|---|
 | `stores.mjs` (new) | 0 | Walk into Walmart, Target, Nike; buy from each; counter; logos; names; no shader compiled |
-| `style.mjs` lite | 0 | Run before the last one-line sign change; rerun on the final build (`style_lite3`) is listed in 4.1 |
+| `style.mjs` lite | 0 | Rerun on the final build, see 4.1 |
 | `style.mjs` full build | 0 | Ran before the last two small fixes (save-line capitals, board size) |
 | `property.mjs` | 0 | |
 | `NH_SMALL=1 NH_NOSHOTS=1 crimes.mjs` | 0 | Robbery still works |
@@ -104,28 +104,27 @@ All internal ids are unchanged, so old saves load (the reload test passes).
 | `wave3.mjs` | 0 | |
 | `floorgame.mjs` | 0 | The 30 fps floor holds |
 | `bprograms.mjs low` | 0 | No shader program compiled in play |
-| `budget.mjs --quality low` | 1 | Worst single frames 156 to 157 draw calls against a budget of 120. The unchanged `main` build has the same spikes (161 and 155): see 5.0 and 4.1 |
+| `budget.mjs --quality low` | 1 | Worst single frames 156 to 157 draw calls against a budget of 120. Unchanged `main` also exits 1 (163 and 156): see 4.1 and 5.0 |
 | `miami_look.mjs` (new) | 0 | Miami names at each place; no shaders compiled over a day and night |
 | `districts.mjs` (node) | 0 | |
 | `straight.test.mjs` (node) | 0 | |
 | `floor30.test.mjs` (node) | 0 | |
 
-### 4.1 Still running when this report was written
+### 4.1 Reruns on the final build
 
-| Run | Purpose |
-|---|---|
-| `style.mjs` lite on `f494c2b` | Confirms the last board-size change |
-| `budget.mjs` on `main` with `--judge` | Confirms whether `main` also fails the budget (its numbers above say it would) |
-
-The results of these two follow in the message to the parent session.
+| Run | Exit | Result |
+|---|---|---|
+| `stores.mjs` on `f494c2b` | 0 | All checks pass; pictures as in 3.0 |
+| `style.mjs` lite on `f494c2b` | 0 | Confirms the last board-size change |
+| `budget.mjs --quality low` on unchanged `main`, judged | 1 | `main` fails the same way: worst frames 163 (street) and 156 (chase) against 120. The spikes are not caused by this branch |
 
 ## 5.0 Frame cost (quality Low, lite build, software rendering, `budget.mjs`)
 
 | View | `main` mean draws / triangles | This branch mean draws / triangles | `main` worst frame | This branch worst frame |
 |---|---|---|---|---|
-| Street | 109 / 275k | 110-111 / 283-285k | 161 | 156 |
-| Chase | 119 / 295k | 120-121 / 299-304k | 155 | 156-157 |
-| High view | 64 / 248k | 63-65 / 256-257k | 65 | 63-66 |
+| Street | 109-112 / 275k | 110-111 / 283-285k | 161-163 | 156 |
+| Chase | 119-123 / 293-295k | 120-121 / 299-304k | 155-156 | 156-157 |
+| High view | 64 / 248k | 63-65 / 256-257k | 64-65 | 63-66 |
 
 | Item | Cost |
 |---|---|
