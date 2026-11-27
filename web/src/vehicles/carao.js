@@ -132,6 +132,18 @@ const STRENGTH = 0.82;
 const curve = new Float32Array(256);
 for (let i = 0; i < 256; i++) { const a = Math.pow(i / 255, 0.85); curve[i] = 1 - STRENGTH * (1 - a); }
 
+// The factor a baked value darkened a colour by (to see the colour as it was grown).
+export function aoFactor(b) { return curve[b]; }
+// One array of baked values for geometries merged in this order, or null if one has none.
+export function aoOfMerged(geos) {
+    let n = 0;
+    for (const g of geos) { if (!g.userData.ao) return null; n += g.userData.ao.length; }
+    const out = new Uint8Array(n);
+    let o = 0;
+    for (const g of geos) { out.set(g.userData.ao, o); o += g.userData.ao.length; }
+    return out;
+}
+
 // Darken a freshly grown body's vertex colours (carbody.js buildBody). Returns true if applied.
 export function applyAo(id, lod, m) {
     const all = lodsOf(id), lv = all && all[Math.min(2, lod)];
@@ -146,6 +158,7 @@ export function applyAo(id, lod, m) {
         const c = col.array;
         for (let v = 0; v < ao.length; v++) { const k = curve[ao[v]]; c[v * 3] *= k; c[v * 3 + 1] *= k; c[v * 3 + 2] *= k; }
         col.needsUpdate = true;
+        geos[i].userData.ao = ao;        // (the traffic body is cut by the colours as they were: carbody.js trafficCut)
     }
     aoStats.applied++;
     return true;

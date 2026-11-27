@@ -267,11 +267,11 @@ export class Response {
     buildHeliModel(g) {
         const mat = carMaterial({});
         setFinish(mat, 'gloss', 0x16224a);
-        const body = vehLod('heli', 'body', mat, [90, 260], false);
+        const body = vehLod('heli', 'body', mat, [45, 140], false);
         if (!body) return false;
         g.add(body);
-        this.rotor = vehLod('heli', 'rotor', mat, [90, 260], false);
-        this.tail = vehLod('heli', 'tailrotor', mat, [40, 120], false);
+        this.rotor = vehLod('heli', 'rotor', mat, [45, 140], false);
+        this.tail = vehLod('heli', 'tailrotor', mat, [30, 90], false);
         g.add(this.rotor); g.add(this.tail);
         this.rotor2 = new THREE.Object3D();       // (the boxes' second blade: nothing to turn here)
         mat.userData.uState.value.set(1, 0, 1, 0);       // lamps on, the police lamps flash

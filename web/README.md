@@ -3195,6 +3195,8 @@ worker between frames, and a car the test places somewhere has to be there at on
 | `web/test/shots.mjs` | screenshots from fixed cameras (before / after), with draw calls, triangles and texture memory per view |
 | `web/test/crashlook.mjs` | what a crash looks like: each body type into a wall, a car, onto its roof, at Very low, Low and High, soft bodies on and off; how far the drawn body has moved, panels, glass, lamps, wheels, the engine, the damage over a save, the cost frame by frame (see "Crash damage that shows") |
 | `web/test/crumple.test.mjs` | plain node: the fold of the cheap model by speed and body type, the repair, and that the look a save keeps comes back to the millimetre (for a soft body: the solver's packed state) |
+| `web/test/carao.test.mjs` | plain node: the shading baked in Blender fits every body of the catalogue at every level, and the modelled vehicles have their parts and levels (see "Vehicles modelled in Blender") |
+| `web/test/vehlook.mjs` | pictures of the modelled helicopter, aircraft and boat in the studio near, at each level of detail and at night, and a row of cars with the baked shading; triangles of every level |
 | `web/test/session.mjs` | a scripted five-minute session at Very low, Low, Medium and High, every frame recorded: where the long frames come from (see "Performance: the game's own work in a frame") |
 | `web/test/stutter.mjs` | the frame-time distribution of four legs against the budgets of each quality level, the known causes of long frames each with a check of its own, the busy junction |
 | `web/test/gfx_look.mjs` | the graphics audit: ten scenes at four levels, a picture and the cost of each (draw calls, triangles, programs, texture memory, drawn size, script ms, pixel-cost model) |
@@ -5414,6 +5416,71 @@ keep a model to 1-2 MB); nothing is embedded if the folder is empty or missing.
 
 This path has been run only against a small test model made by a script, not against a
 real downloaded or generated car.
+
+## Vehicles modelled in Blender (round 5)
+
+Blender's Python module (`bpy` 5.0, headless, installed with
+`uv venv -p 3.11 /tmp/bpyenv && uv pip install --python /tmp/bpyenv/bin/python bpy`) does two
+jobs for the vehicles. The scripts are in `web/tools/blender/cars/` and are the source of
+what is in `web/models/cars/` (tracked in git; the build embeds it, lite build included;
+`--no-vehicle-models` leaves it out).
+
+**1. Shading baked into every generated car body** (`ao/<id>.ao`, `src/vehicles/carao.js`).
+The 144 bodies of the catalogue stay as the generator grows them (their doors, panels,
+glass, lamps, interiors and wheels, and everything that works on them: paint, body shop,
+both crash models, breaking glass, loose panels). Blender's Cycles renderer bakes ambient
+occlusion (how much of the sky each point sees, with the road under the car and the
+wheels in place, the glass left out so that light reaches the cabin) for every vertex of
+every piece of the full, mid and far bodies; the game multiplies the vertex colour by it
+when a body is grown, so the paint (colour times paint) darkens too: wheel arches, panel
+gaps, grille openings, the lower doors and sills, under the bumpers, the underside and
+the cabin. Lamps keep their colour. Cost while playing: nothing drawn more (no triangles,
+no textures, no shader); a few milliseconds to open a model's table the first time one of
+its bodies is grown (in the worker that grows bodies, which the page hands the tables).
+
+    node --import ./web/test/lib/three-node.mjs web/tools/blender/cars/dump_bodies.mjs /tmp/bodies all
+    /tmp/bpyenv/bin/python web/tools/blender/cars/bake_ao.py /tmp/bodies web/models/cars/ao all [samples]
+
+`dump_bodies.mjs` writes each model's pieces as triangle lists in the order the game grows
+them; `bake_ao.py` bakes them (128 samples, 1.1 m reach), averages the corners of
+neighbouring triangles at one point (no noise, no seams), keeps 32 steps and deflates the
+file (about 15-20 KB a model, 2.3 MB for all 144). A table that no longer fits a body (the
+generator was changed after the bake) is ignored for that level, and
+`web/test/carao.test.mjs` fails: re-run the two lines above. The traffic body
+(`wholeBody`, `trafficCut`) still recognises the hidden triangles by their colours as
+grown, so the near traffic level keeps exactly its triangles.
+
+**2. Modelled vehicles** (`<name>.glb`, `src/vehicles/vehglb.js`), made by
+`build_vehicles.py` (original designs, no real makes or logos):
+
+| Model | Used for | Parts | Triangles, full / mid / far | Detail switches at |
+| --- | --- | --- | --- | --- |
+| `heli` | the police helicopter (`crime/response.js`) | body, rotor (four twisted blades on a hub), tail rotor; canopy and door windows, skids with cross tubes and steps, searchlight housing with a lit lens, camera turret, engine cowling with intakes and exhausts, fin, stabiliser with end plates, red/green/white lamps, red beacons and police-blue lamps that flash, seats and panel inside | body 5,608 / 1,570 / 306, rotor 476 / 132 / 118, tail rotor 132 / 36 / 32 | 45 m, 140 m |
+| `lightplane` | the light aircraft (`vehicles/plane.js`, type 0) | body, propeller; high tapered wing on struts, windscreen and side windows, stripe, tail with fin and stabiliser, wheels in spats, nose leg, spinner, cowl louvres and exhaust, lamps, seats and panel inside | body 7,472 / 2,240 / 513, propeller 184 / 54 / 46 | 70 m, 200 m |
+| `boat` | the centre-console boat (`vehicles/boat.js`, type 1) | body: V hull with chines, raked bow, boot stripe and bottom paint, deck with gunwale caps, console with screen, T-top on four posts, leaning post and cushions, bow seat, bow rail, twin outboards, cleats, lamps | 1,753 / 521 / 114 | 60 m, 180 m |
+
+Each file has nodes `LOD0_<part>`, `LOD1_<part>`, `LOD2_<part>` (the mid and far levels are
+Blender's decimation of the full one, made after the bake so they keep its shading); a
+turning part's origin is its hub. `vehglb.js` turns every mesh into the vertex format of
+the one car material (position, normal, colour, aMat): the material's name says what the
+surface is (`PAINT` takes the vehicle's paint; `GLASS`; `GLOW_R`, `GLOW_G`, `GLOW_W` always
+lit; `SIREN_R`, `SIREN_B` flash with the siren; `LAMP_HEAD`; any other name is a plain
+surface with that material's colour, roughness and metalness), and the vertex colour is the
+baked shading. So these vehicles are drawn by the shader that already draws every car: no
+new shader program, one draw call per part (`THREE.LOD` picks the level). The helicopter
+went from 16 draw calls (boxes, spheres and cylinders in three materials) to 3. It is
+charred when shot down as before (the material's colour), and the ray test against it
+(`heliTest`: two spheres round the body and the tail boom) is unchanged: the model has
+the old one's size and place (body round the origin, boom to z = -5.6, rotor hub at
+(0, 1.64, 0.2)). Without the files (a build with `--no-vehicle-models`) the old shapes
+are used.
+
+    /tmp/bpyenv/bin/python web/tools/blender/cars/build_vehicles.py web/models/cars heli,lightplane,boat
+    /tmp/bpyenv/bin/python web/tools/blender/cars/preview.py web/models/cars/heli.glb /tmp/heli   (Cycles pictures of each level)
+    node web/build.mjs --lite && node web/test/vehlook.mjs     (the models in the game's renderer, near, mid, far, day and night)
+
+Not done (see `REPORT-sbs-r5-cars.md`): new bodies for the cars themselves, the jets, the
+jet ski and the motorbikes.
 
 ## Deforming a vehicle with a cage (for the soft-body solver)
 
