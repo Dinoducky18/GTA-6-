@@ -3199,6 +3199,7 @@ worker between frames, and a car the test places somewhere has to be there at on
 | `web/test/stutter.mjs` | the frame-time distribution of four legs against the budgets of each quality level, the known causes of long frames each with a check of its own, the busy junction |
 | `web/test/gfx_look.mjs` | the graphics audit: ten scenes at four levels, a picture and the cost of each (draw calls, triangles, programs, texture memory, drawn size, script ms, pixel-cost model) |
 | `web/test/gputime.test.mjs`, `web/test/boost.test.mjs` | no browser: the GPU timer against a fake context; the picture boost goes back before the floor's ladder |
+| `web/test/social.mjs` | social media (parts crash, replay, photo, fame, news, save, cost): a car driven into another in front of pedestrians is filmed (the clip, the handset, facing it) and a clip with a replay record appears with likes that climb; the clip opened from the Feed app with keys plays in the phone frame with the game held and Backspace puts everything back; a camera photo is posted; three clips bring the first fame level and a sponsor; an explosion brings the BREAKING post, the news helicopter (arrives, circles, can be shot down), the van and the TV report; the feed is saved, an old save and rubbish load; the rolling record's cost. Pictures `web/test/shots/social_*.png` |
 | `web/test/budget.mjs` | draw calls and triangles per view against the budgets; `--script 1` the game's own work in a frame as well |
 | `web/test/floor30.test.mjs` | no browser: the real tuner and floor against a model machine from 0.25x to 5x an HD 620: 1 % low 30 within 20 s, no oscillation, margin, spikes, hand-made settings, saved state, failed tries |
 | `web/test/floorgame.mjs` | the ladder applied in the lite build: no program compiled, settings untouched, the tuner lowers a slow game |
@@ -3754,6 +3755,151 @@ and saves without a phone or with rubbish in it; and the cost.
   skinned hand has not been seen.
 - Nobody has listened to the calls or the buzz; the spoken line was checked as queued
   with its subtitle.
+## Social media, viral clips, the news and fame (`game.social`, `web/src/game/social/`)
+
+**People film what you do.** When the player does something wild where townsfolk can
+see it, one to three people 6 to 50 m away (with nothing in the way) stop, turn to it and
+hold a phone up (the upper-body clip `film`, a handset in the right hand), and the first
+of them says something in their own voice (`audio/speech.js`; the lines are in
+`social/text.js`). A few seconds later what they filmed is a **clip** in the feed.
+
+| What happens | How it is noticed | Kind |
+| --- | --- | --- |
+| The player's car hits another hard | `game.onCarHit`, impact over 9 | crash |
+| The player's car stops dead against something | its speed drops by more than 9 m/s in a frame from over 14 m/s | crash |
+| A jump | the player's car or bike off the ground for more than a second at over 12 m/s | stunt |
+| An explosion | `destruction.blast` with 300 kJ or more (grenades, pumps, cars going up, the helicopter's wreck) | explosion |
+| Gunfire | `police.crime` 'shots', 'shootped', 'shootcop' | shootout |
+| A police chase going past | two stars or more, over 14 m/s, a patrol car within 70 m | chase |
+| A fight | `crimes.report('assault')` (and a killing with a victim) | fight |
+| A car set alight | `crimes.fire.igniteCar` | carfire |
+| A helicopter brought down | `crimes.response.heliDown` | helidown |
+
+The same kind makes a clip at most every 12 s, and any clip at most every 5 s. Other
+pieces can call `game.social.incident(kind, pos, { weight })`.
+
+**The rolling record and the replay** (`social/replay.js`). Ten times a second the last
+twelve seconds are kept in one preallocated ring: the camera, the player (where, which
+way, on foot or which car), the eight nearest vehicles (position and rotation) and the
+sixteen nearest townsfolk (position, heading, how far down, speed, what they are doing).
+No video is captured during play. A clip is a copy of the ring (about 90 KB, the newest six
+clips keep theirs). Opening a clip holds the game (state `modal`) and plays the record
+back in the game's own renderer: every frame the vehicles' visuals, the townsfolk and the
+player are put where the record says (interpolated), the camera stands at a phone's height
+in front of the filmer, follows what happened with a hand's shake and zooms with the
+distance, and an HTML phone frame (9:16, the rest of the screen darkened) shows the
+filmer's `@username`, the caption, the likes climbing, the views, the comments coming in
+and a progress bar. **Space** pauses, **Left/Right** seek two seconds, **R** starts again,
+**Backspace**, **Enter** or **Esc** go back (to the Feed app, if that is where it was
+opened). On closing, everything is put back. The first time a clip is watched, the frame
+just after the moment is taken as its picture (108 x 192 JPEG, about 4 to 7 KB). A clip
+from a saved game has no record: the viewer shows its still picture and says so.
+
+**The feed** (the phone's **Feed** app, `social/feedapp.js`; added only when the phone has
+no app with the id `instagram`, which then reads `game.social` instead). At the top: the
+fame level, followers, how many to the next level and a bar; **Post a photo** (one of the
+camera app's photographs, with one of three captions). Under it the posts, newest first,
+each with its picture or a mark of its kind, `@user`, a badge (CLIP, LIVE, BREAKING, YOU),
+the caption and the likes (written again twice a second). Enter on a clip plays it; on
+anything else it shows the picture, the text, likes, views, the time, the place and the
+comments.
+
+| Post | From | When |
+| --- | --- | --- |
+| Clip | the filmer's username (made from who they are, the same each time) | a filmed moment |
+| Photo | the player (`@mara.mia` and so on, by character) | Post a photo |
+| Town | a townsperson | every 25 to 55 s: the weather as it is (clear, cloud, rain, storm, fog), food spots, traffic, events, nightlife (after dark) |
+| LIVE | a streamer | while one is streaming |
+| BREAKING | channel9news | a news report |
+| Fan, milestone | a fan, the player | a selfie; a new fame level |
+
+**Likes, followers, fame.** A clip's likes are set by its kind and how big it was (and the
+fame already had); they climb over two to three minutes (most in the first), the views
+with them, and bring the clip's followers as they come (a crash about 200, an explosion
+about 380, a helicopter down about 600). A mission done brings 250 or more and a post about
+it. Followers make the level:
+
+| Level | Followers | What changes |
+| --- | --- | --- |
+| 0 Nobody | 0 | |
+| 1 Local face | 500 | a sponsor sends $500 |
+| 2 Known around town | 2,500 | townsfolk recognise the player now and then (every 18 to 40 s on foot): they stop and film; $2,000 |
+| 3 City celebrity | 10,000 | some walk over and ask for a selfie (**E**: a post by the fan, followers); club doormen let the player in free; $6,000 |
+| 4 Viral star | 40,000 | a patrol car within 55 m knows the player whatever they wear; a chase takes a third longer to shake off; $15,000 |
+| 5 Household name | 150,000 | $40,000 |
+
+The sponsors are the game's own local businesses (`data/brands.js` LOCAL), each writing a
+text through `game.phone.notify` with the money.
+
+**Streamers.** Every 70 to 140 s, if none is live, a townsperson 15 to 55 m away stops and
+streams: a phone on a stick held out (the clip `stream`), a LIVE post with a title and a
+viewer count that grows, lines to the chat every 7 to 12 s while the player is within
+28 m (and to the player when they are near and known). Something wild within 45 m: they
+react ("Clip it!"), the viewers jump, and their view is a clip too. The stream ends after
+90 to 150 s or when they are disturbed; the post then says "(was live)".
+
+**The news** (`social/news.js`). A big enough event (an explosion, a helicopter down, a
+chase of three stars, a shoot-out with someone hit, a crash of weight 2.4, a car fire of
+2.2) makes a Channel 9 report 16 to 24 s later (at most one every 100 s):
+
+| What | How |
+| --- | --- |
+| BREAKING post | "BREAKING: EXPLOSION ROCKS ..." with the clip's picture when there is one, a notification |
+| Television | for five minutes the television nearest the player in the building they are in (homes, hotel rooms, and now a set on a wall of every bar: `floorplan.js` vbar) shows it: the frozen frame (or a studio picture), LIVE, the channel's mark, a red BREAKING band, the headline and a yellow ticker that scrolls. One plane with a 512 x 278 canvas over the set's screen, redrawn eight times a second only while it is there |
+| News helicopter | for an explosion, a helicopter down, a chase or a shoot-out: the police helicopter's own model and code (`crime/response.js` `buildHeli`, `heliTest`, `heliSmoke`, `updateHeliWreck` on an object of its own), white and red, no searchlight. It flies in from 330 m, circles the scene 48 m out and 58 m up (over the player during a chase) for 80 to 130 s and leaves. Bullets and blasts reach it through the police helicopter's own tests (wrapped: the nearer of the two is hit); 900 hit points; shot down it smokes, falls, burns ("News helicopter down!") and is a crime |
+| News van | for an explosion, a helicopter down, a car fire or a big crash: a white van driven along the roads by the missions' driver (`missions/actors.js` MissionCars) parks at the kerb near the scene and leaves after a while |
+
+**Saved** as the top-level key `social`: `{ v, followers, peak, nextId, posts, news }`:
+the last 50 posts (kind, user, text, likes, views, comments up to eight, place, time,
+the picture as a small JPEG data URL while all of them stay under 260 KB), followers, the
+highest level reached (the sponsors come once a level) and the report the televisions are
+showing. A save without it loads with an empty feed; rubbish in it is skipped.
+
+**For other pieces:**
+
+```js
+game.social.feed()                       // the posts, newest first: { id, kind, user, text, likes, views, comments, pic, mine, live, hasReplay, ago() }
+game.social.post({ text, pic, user, kind })   // a post (the player's own when no user)
+game.social.open(postOrId)               // play a clip in the viewer (or show a post's picture)
+game.social.on('post' | 'fame' | 'like' | 'news' | 'changed', fn)   game.social.off(name, fn)
+game.social.fame                         // 0 to 5;  .followers, .levelName, .handle
+game.social.incident(kind, pos, { weight })   // something wild happened here (kinds in social/text.js KINDS)
+```
+
+An Instagram app of the phone's piece is given `app.social = game.social` (and
+`app.useSocial(game.social)` is called if it has one); the Feed app is then not added.
+
+**What it costs.**
+
+| What | Cost |
+| --- | --- |
+| The rolling record | COSTSAMPLE |
+| Filmers, likes, the town, fans, streamers | timers twice a second, a few people at most; no allocation per frame |
+| Handsets | up to four small meshes in the guns' material and one stick, drawn only in a hand: no new shader program |
+| News helicopter, television plane | made while the game loads (compiled in the warm-up frame), drawn only while there |
+| A clip | about 90 KB of memory while its record is kept (six at most) |
+| The replay | the game is held: a normal frame's drawing, the posing of up to 24 things |
+
+**Test.** `node web/test/social.mjs [crash replay photo fame news save cost]`: see the table in "The test".
+
+**Not done, simplified, not verified.**
+- The replay shows what the record holds: vehicles near the player, the townsfolk, the
+  player and the camera. Traffic cars that never woke, fire, smoke, debris, the
+  explosion's flash and the sound are not replayed (the fire and smoke show as they are now).
+- The player at the wheel is seen in the replay only when they are still in the same car;
+  on foot now and driving then, the figure is hidden (they were inside the car).
+- A clip's picture is taken the first time it is watched (rendering one during play would
+  cost a frame); until then the feed shows a mark of its kind. (Needs Discussion)
+- The televisions show the news only in the building the player is in, on the furniture
+  sets of the interiors; the sets of buildings that are not open are not drawn at all.
+- A fan who comes over for a selfie glides at walking pace to the player (the pavement
+  walker cannot walk anywhere else); the selfie is a post without a picture.
+- Nobody has listened to the lines; they were checked as queued like the other townsfolk's.
+- The full build (skinned humans) was not built: how the handset and the stick sit in a
+  skinned hand has not been seen.
+- The Instagram app of the phone's piece is being made at the same time; how it shows
+  clips (and whether it calls `game.social.open()` for the replay) is up to it. (Needs Discussion)
+
 ## Clothes, barbers and tattoos (`web/src/game/style.js`)
 
 Clothes shops in four price bands, barbers and tattoo parlours in all three counties for
@@ -5708,7 +5854,7 @@ spray, give, handsup, jab, pick. Whole-body clips (`CLIPS`): stand, gait, air, l
 down, getUp, sit, drive, ride, cower, swim. Added by deaths.js and reloads.js: whole-body death (arg { cause,
 side }), crouch, crouchRun, fallFlail, landHard, wade, vault; upper-body duck, reloadHold,
 reload_pistol, reload_revolver, reload_rifle, reload_shotgun, reload_bolt, reload_mg, draw,
-holster. `game.deaths.shotsFired(x, z, loudness)` sends the townsfolk near a point to cover. Face clips (`FACE_CLIPS`): neutral, smile,
+holster. Added by social/social.js: upper-body film (a phone held up in both hands, at the eyes) and stream (a phone on a stick held out, talking to it). `game.deaths.shotsFired(x, z, loudness)` sends the townsfolk near a point to cover. Face clips (`FACE_CLIPS`): neutral, smile,
 anger, fear, pain, talk. One-shots (fire, reload, shrug, push, swing, stab, throw, give,
 jab) return to what they interrupted.
 

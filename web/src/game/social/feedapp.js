@@ -16,7 +16,7 @@ const CSS = `
 .ph-row.sf-post .sf-pic{flex:none;width:2.4rem;height:4.2rem;border-radius:.3rem;object-fit:cover;display:block;background:#0b1530}
 .ph-row.sf-post .sf-pic.wide{width:4.2rem;height:2.4rem}
 .ph-row.sf-post .sf-ph{flex:none;width:2.4rem;height:4.2rem;border-radius:.3rem;display:flex;align-items:center;justify-content:center;font-size:1.1rem;background:linear-gradient(160deg,#051a53,#0a3a7a);color:#ffc837}
-.ph-row.sf-post .ph-what span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ph-row.sf-post .ph-what>span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .sf-badge{display:inline-block;font-size:.6rem;font-weight:800;border-radius:.2rem;padding:0 .25rem;margin-left:.3rem;vertical-align:middle}
 .sf-live{background:#e8283c;color:#fff}.sf-news{background:#ffc837;color:#051a53}.sf-clip{background:#00abeb;color:#051a53}.sf-mine{background:#9a4dff;color:#fff}
 .sf-com{font-size:.75rem;line-height:1.35;margin:.15rem 0}.sf-com b{margin-right:.3rem}

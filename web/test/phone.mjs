@@ -92,7 +92,7 @@ try {
     drawing = true; await draw(false);
     const start = await ev(() => { const g = window.__NH; return { phone: !!g.phone, apps: g.phone.apps.map((a) => a.id), programs: g.renderer.info.programs.length, mode: g.mode, calls: g.renderer.info.render.calls, hidden: document.getElementById('phone').classList.contains('hidden') }; });
     log(`started: ${JSON.stringify(start)}`);
-    check(start.phone && /^map,contacts,messages,jobs,weather,bank,camera,radio,stats(,property)?(,wardrobe|,style)?$/.test(start.apps.join()), `the nine apps are not there (${start.apps})`);
+    check(start.phone && /^map,contacts,messages,jobs,weather,bank,camera,radio,stats(,property)?(,wardrobe|,style)?$/.test(start.apps.filter((a) => a !== 'feed' && a !== 'instagram').join())   // (the feed of social/, or another piece's Instagram), `the nine apps are not there (${start.apps})`);
     check(start.hidden, 'the phone is on screen before T is pressed');
 
     // ------------------------------------------------------------------ every screen, in a car
@@ -104,7 +104,7 @@ try {
         let s = await state();
         const car = await ev(() => { const g = window.__NH, ph = g.phone; return { k: ph.k, held: g.people.playerFig.held === ph.mesh, vis: ph.mesh.visible, lock: !!document.pointerLockElement, state: g.state }; });
         log(`T in the car: ${JSON.stringify(s)} ${JSON.stringify(car)}`);
-        check(s.open && !s.hidden && s.depth === 1 && s.items >= 9 && s.items <= 11, `T did not show the home screen with nine apps (${JSON.stringify(s)})`);
+        check(s.open && !s.hidden && s.depth === 1 && s.items >= 9 && s.items <= 13, `T did not show the home screen with nine apps (${JSON.stringify(s)})`);
         check(car.k > 0.3 && car.state === 'playing', `the world is not running slower under the phone (k ${car.k}, ${car.state})`);
         check(car.held && car.vis, `the driver is not holding the phone (held ${car.held}, drawn ${car.vis})`);
         await pic('01_home_car');

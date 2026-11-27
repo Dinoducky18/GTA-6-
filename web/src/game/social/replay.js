@@ -27,6 +27,8 @@ const H = 15, VS = 8, PS = 7;                 // header numbers, numbers per veh
 export const STRIDE = H + NV * VS + NP * PS;
 const MODES = ['walk', 'flee', 'down', 'dead', 'idle', 'stagger', 'cross', 'wait', 'return'];
 const MODE_OF = Object.fromEntries(MODES.map((m, i) => [m, i]));
+// the kinds of clip that are about a place (the camera holds on it) rather than the player
+const PLACE_KINDS = { explosion: 1, carfire: 1, helidown: 1, shootout: 1, fight: 1 };
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _t = new THREE.Vector3(), _e = new THREE.Vector3();
 
 export class Recorder {
@@ -188,7 +190,8 @@ export class ClipViewer {
         const q = (s) => root.querySelector(s);
         this.e = { frame: q('.sc-frame'), still: q('.sc-still'), user: q('.sc-user'), when: q('.sc-when'), cap: q('.sc-cap'), likes: q('.sc-likes'), com: q('.sc-com'), bar: q('.sc-bar i') };
         window.addEventListener('keydown', (e) => {
-            if (!this.active) return;
+            // (the key that opened it, still going round its listeners, is not a key for the viewer)
+            if (!this.active || performance.now() - this.openT < 250 || e.repeat) return;
             const c = e.code;
             if (c === 'Space') { this.paused = !this.paused; root.classList.toggle('paused', this.paused); }
             else if (c === 'ArrowLeft') this.seek(-2);
@@ -208,6 +211,7 @@ export class ClipViewer {
         const g = this.game;
         if (this.active || !post || g.state !== 'playing') return false;
         this.post = post;
+        this.openT = performance.now();
         this.clip = post.clip || null;
         const rec = this.clip && this.clip.rec;
         this.active = true;
@@ -231,7 +235,7 @@ export class ClipViewer {
         this.t = this.start();
         this.thumbWant = rec && !post.pic;
         this.shake = 0;
-        this.look = null;
+        this.look = null; this.lastT = null;
         this.opened = (this.opened || 0) + 1;
         this.tick(0);
         return true;
@@ -333,16 +337,21 @@ export class ClipViewer {
         let fx = f.x, fy = f.y, fz = f.z;
         const rec = c.rec, j = Math.floor(oa / STRIDE);
         if (c.filmer) for (let s = 0; s < NP; s++) if (rec.pref[j * NP + s] === c.filmer) { const q = oa + H + NV * VS + s * PS; fx = b[q]; fy = b[q + 1]; fz = b[q + 2]; break; }
-        // what to look at: the incident around its moment, the player otherwise
-        const px = lerp(b[oa + 8], b[ob + 8], k), py = lerp(b[oa + 9], b[ob + 9], k), pz = lerp(b[oa + 10], b[ob + 10], k);
+        // what to look at: the player (their car, if they were driving: it is the first of the
+        // record's vehicles), and for a blast or a fire the place itself around its moment
+        let px = lerp(b[oa + 8], b[ob + 8], k), py = lerp(b[oa + 9], b[ob + 9], k), pz = lerp(b[oa + 10], b[ob + 10], k);
+        if (rec.car[j] && rec.vref[j * NV] === rec.car[j]) { const qa = oa + H, qb = rec.vref[(j + 1) * NV] === rec.car[j] ? ob + H : qa; px = lerp(b[qa], b[qb], k); py = lerp(b[qa + 1], b[qb + 1], k) - 0.3; pz = lerp(b[qa + 2], b[qb + 2], k); }
         const dk = t - (c.tKey || t);
-        const w = dk < -1.5 ? 0.3 : dk < 2.5 ? 1 : Math.max(0.15, 1 - (dk - 2.5) / 2);
+        const place = PLACE_KINDS[c.kind] ? 1 : 0.15;
+        const w = place * (dk < -1.5 ? 0.3 : dk < 2.5 ? 1 : Math.max(0.15, 1 - (dk - 2.5) / 2));
         _t.set(lerp(px, c.at.x, w), lerp(py + 0.8, (c.at.y || py) + 0.8, w), lerp(pz, c.at.z, w));
-        if (!this.look) this.look = _t.clone(); else this.look.lerp(_t, Math.min(1, dt * 3.5));
+        // (a seek, or the first frame: straight there)
+        if (!this.look || Math.abs(t - (this.lastT ?? -1e9)) > 0.6) this.look = (this.look || new THREE.Vector3()).copy(_t); else this.look.lerp(_t, Math.min(1, dt * 3.5));
+        this.lastT = t;
         // the lens a little in front of the eyes, towards what is filmed
         _v.set(this.look.x - fx, 0, this.look.z - fz);
         const dist = Math.max(0.5, _v.length());
-        _v.multiplyScalar(0.35 / dist);
+        _v.multiplyScalar(0.6 / dist);
         cam.position.set(fx + _v.x, fy + 1.52, fz + _v.z);
         // a hand's shake: more at the moment, a little always
         const sh = (Math.abs(dk) < 1.2 ? 0.05 : 0.012) + this.shake;
@@ -351,7 +360,7 @@ export class ClipViewer {
         cam.up.set(Math.sin(tt * 1.3) * 0.03, 1, 0).normalize();
         cam.lookAt(this.look.x + _e.x, this.look.y + _e.y, this.look.z + _e.z);
         // zoom with the distance, as people do
-        const fov = Math.max(26, Math.min(62, 62 - (dist - 15) * 0.45));
+        const fov = Math.max(42, Math.min(66, 66 - (dist - 12) * 0.5));
         if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); }
     }
 

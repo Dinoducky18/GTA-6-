@@ -51,8 +51,8 @@ const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return
 const sin = Math.sin;
 UPPER_CLIPS.film = (o, t, f) => {
     const s = sin(t * 1.7 + f.seed) * 0.02;
-    o[J.RSP] = 1.32 + s; o[J.RE] = 0.95; o[J.RSR] = -0.18; o[J.RST] = -0.45;
-    o[J.LSP] = 1.25 - s; o[J.LE] = 1.05; o[J.LSR] = -0.45; o[J.LST] = 0.3;
+    o[J.RSP] = 1.05 + s; o[J.RE] = 1.5; o[J.RSR] = -0.15; o[J.RST] = -0.4;
+    o[J.LSP] = 1.0 - s; o[J.LE] = 1.55; o[J.LSR] = -0.35; o[J.LST] = 0.3;
     o[J.HP] = 0.06; o[J.SP] = 0.04; o[J.RGRIP] = 0.8; o[J.LGRIP] = 0.5; o[J.BROW] = 0.4;
     o[J.MOUTH] = 0.1 + 0.25 * Math.max(0, sin(t * 6 + f.seed));
 };
@@ -302,6 +302,19 @@ export class Social {
         this.stats.filmed++;
         if (i === 0) this.say(p, T.pick(T.FILM_LINES[kind] || T.FILM_LINES.crash), kind === 'explosion' || kind === 'shootout' || kind === 'helidown' ? 'scared' : 'joking', 0.5);
     }
+    // a vehicle coming fast at someone
+    danger(p) {
+        for (const v of this.game.vehicles) {
+            const sp = v.speed;
+            if (!(sp > 6)) continue;
+            const c = v.group.position, dx = p.x - c.x, dz = p.z - c.z;
+            if (dx * dx + dz * dz > 400) continue;
+            // (coming at them, as the pavement walker judges it: peds.js step)
+            const vx = v.vel.x / sp, vz = v.vel.z / sp, ahead = dx * vx + dz * vz, lat = Math.abs(-dx * vz + dz * vx);
+            if (ahead > -2 && ahead < sp * 1.6 && lat < 3.2) return true;
+        }
+        return false;
+    }
     stopFilming(f) {
         const p = f.p, people = this.game.people;
         p.filming = false;
@@ -373,8 +386,10 @@ export class Social {
         // the people holding a phone up keep facing it, and stop when their time is up or they are disturbed
         for (let i = this.filmers.length - 1; i >= 0; i--) {
             const f = this.filmers[i], p = f.p;
+            // (startled by the noise, they run a step, then film again: unless a car is still coming at them)
+            if (p.mode === 'flee' && this.rec.time < f.until - 1 && !this.danger(p)) { p.mode = 'idle'; p.idle = f.until - this.rec.time; p.vx = 0; p.vz = 0; p.wave = 0; p.yaw = Math.atan2(f.at.x - p.x, f.at.z - p.z); g.people.gesture(p, 'film', p.idle); }
             const gone = !g.peds.list.includes(p) || p.mode !== 'idle' || this.rec.time > f.until;
-            if (gone) { this.stopFilming(f); this.filmers.splice(i, 1); continue; }
+            if (gone) { this.lastStop = { mode: p.mode, gone: !g.peds.list.includes(p), late: this.rec.time > f.until, danger: this.danger(p), left: Math.round((f.until - this.rec.time) * 10) / 10 }; this.stopFilming(f); this.filmers.splice(i, 1); continue; }
             f.hand.mesh.visible = !!this.game.people.carry(p, f.hand.mesh);
         }
         for (let i = this.pending.length - 1; i >= 0; i--) if (this.rec.time >= this.pending[i].due) { const c = this.pending.splice(i, 1)[0]; this.makeClip(c); }
