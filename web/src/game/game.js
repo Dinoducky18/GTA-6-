@@ -49,6 +49,7 @@ import { installHunting } from './hunting.js';
 import { installMissions } from './missions/missions.js';
 import { installVoiceLines } from './voicelines.js';
 import { installPhone } from './phone.js';
+import { installHeists } from './heists/index.js';
 import { installProperty } from './property.js';
 import { installJobs } from './jobs.js';
 import { installStyle } from './style.js';       // clothes shops, barbers, tattoo parlours; what the four own and wear
@@ -298,6 +299,7 @@ export class Game {
         installPhone(this);       // the phone: T (phone.js, phone/)
         installProperty(this);    // homes and businesses to buy (property.js)
         installJobs(this);        // the service jobs and the street encounters (jobs.js, encounters.js)
+        installHeists(this);      // the crew heists on top of the missions (heists/)
         this.applyLevel();
     }
 

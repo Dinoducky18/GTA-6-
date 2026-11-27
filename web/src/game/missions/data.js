@@ -14,6 +14,8 @@
 // To add a mission: add an entry to MISSIONS (a new id), give it a start rule and steps;
 // it turns up on the maps and in the mission list. web/README.md says more.
 
+import { CREW_HEISTS } from '../heists/data.js';
+
 const sc = (lines, at) => ({ type: 'scene', lines, at });
 const go = (at, text, o = {}) => ({ type: 'goto', at, text, ...o });
 
@@ -510,3 +512,6 @@ export const HEISTS = [
         ],
     },
 ];
+
+// The crew heists (heists/data.js: Cyrus Bellwether's seven jobs) are heists of the same kind.
+HEISTS.push(...CREW_HEISTS);
