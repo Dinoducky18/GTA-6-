@@ -31,7 +31,7 @@ import { DESIGNS, DESIGN, PLACES, PLACE, REMOVAL, fits, designCanvas, bakeInk } 
 import { planStyleSites } from './stylesites.js';
 import { rosterEntry, legacyMesh, HAIR_STYLES } from './humanroster.js';
 import { OUTFITS } from '../crime/record.js';
-import { applyBrands, brandSites } from '../data/clothing_brands.js';
+import { applyBrands, brandSites, BRANDS } from '../data/clothing_brands.js';
 import { logoDataURL, logoCanvas } from '../data/logos.js';
 
 const $ = (id) => document.getElementById(id);
@@ -246,7 +246,10 @@ export class Style {
         if (c && c.outfit && c.outfit !== 'own') { const o = OUTFITS.find((x) => x.id === c.outfit); if (o) return o.name.toLowerCase(); }
         const top = ITEM.get(W.top), legs = ITEM.get(W.legs), hat = ITEM.get(W.hat), mask = ITEM.get(W.mask);
         const parts = [top ? top.name : 'no shirt', top && top.cut === 'overalls' ? null : legs ? legs.name : null, hat ? hat.name : null, mask ? mask.name : null].filter(Boolean);
-        return parts.join(', ').toLowerCase();
+        // (lower case, but a brand keeps its capitals: "Gucci tailored jacket (midnight)")
+        let line = parts.join(', ').toLowerCase();
+        for (const b of BRANDS) line = line.split(b.toLowerCase()).join(b);
+        return line;
     }
 
     // ------------------------------------------------------------------ the shops in the world

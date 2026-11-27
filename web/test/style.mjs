@@ -288,9 +288,9 @@ try {
 
     // ---------------------------------------------------------------- saved, the page reloaded, continued
     const saved = await page.evaluate(() => { const g = window.__NH; g.save('auto', true); let raw = null; try { raw = JSON.parse(localStorage.getItem('sbs.save.v1')); } catch (e) { raw = null; } return { ok: g.saveOk, style: raw && raw.style && raw.style.chars && raw.style.chars.length, wearing: raw && raw.summary && raw.summary.wearing, worn: raw && raw.style && raw.style.chars[0].worn.top }; });
-    check(saved.ok && saved.style === 4 && saved.worn === 'tailor_midnight' && /midnight tailored jacket/.test(saved.wearing || ''), `saved under the key style; the slot's line says what is worn ("${saved.wearing}")`);
+    check(saved.ok && saved.style === 4 && saved.worn === 'tailor_midnight' && /tailored jacket \(midnight\)/i.test(saved.wearing || ''), `saved under the key style; the slot's line says what is worn ("${saved.wearing}")`);
     const line = await page.evaluate(async () => { const ui = window.__NH.ui; window.__NH.pause(); ui.handlers.saves(); const t = document.querySelector('#saveslist .item .what span'); const s = t ? t.textContent : ''; return s; });
-    check(/midnight tailored jacket/.test(line), `the save screen shows it ("${line.slice(0, 80)}")`);
+    check(/tailored jacket \(midnight\)/i.test(line), `the save screen shows it ("${line.slice(0, 80)}")`);
     await page.reload();
     await start(true);
     const back = await page.evaluate(() => { const g = window.__NH, c = g.style.cur, f = g.people.playerFig; return { who: g.who, worn: c.worn, owned: c.owned.size, hair: c.hair, tats: c.tats, sets: c.sets.map((s) => s.name), shirt: f.look.shirt, fhair: f.look.style.hairStyle, dez: g.style.chars[1].worn.top }; });
