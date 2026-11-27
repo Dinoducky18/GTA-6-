@@ -13,6 +13,7 @@ import { Rain } from './rain.js';
 import { FarCull } from './farcull.js';
 import { pbrSky } from './pbr/hooks.js';
 import { DynamicWeather } from './weather/weather.js';
+import { MIAMI_SEA } from './miami/consts.js';
 
 const yieldFrame = () => new Promise((r) => setTimeout(r, 0));
 
@@ -123,7 +124,7 @@ export class World {
     }
     districtName(x, z) {
         const d = this.plan.districtNear(x, z);
-        if (d === D.SEA) return 'Port Meridian Bay';
+        if (d === D.SEA) return this.plan.miami && z > 1300 ? MIAMI_SEA : 'Port Meridian Bay';
         return DISTRICTS[d].name;
     }
     // What the game's other systems read as `world.content.boxes`, `.trees` and `.props`

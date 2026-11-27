@@ -1,0 +1,42 @@
+// The Miami map data (web/models/miami/miami.bin.gz, made by web/tools/miami/convert.mjs
+// from OpenStreetMap; map data (c) OpenStreetMap contributors, ODbL).
+//
+// In the browser the file is embedded in the page by web/build.mjs as a block of base64
+// (<script type="application/octet-stream" id="nh-miami">) and unpacked once before the
+// world is made (preloadMiami, called by main.js). In node.js (the tests) it is read from
+// disk when first asked for. miamiBytes() returns the unpacked bytes, or null when there
+// are none (the region is then left out and the map is as it was).
+
+let bytes = null, tried = false;
+
+export async function preloadMiami() {
+    if (bytes || typeof document === 'undefined') return;
+    const el = document.getElementById('nh-miami');
+    if (!el) { tried = true; return; }
+    try {
+        const bin = atob(el.textContent.trim());
+        const u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        const ds = new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'));
+        bytes = new Uint8Array(await new Response(ds).arrayBuffer());
+    } catch (e) { console.warn('Miami data could not be read:', e); }
+    tried = true;
+}
+
+export function miamiBytes() {
+    if (bytes || tried) return bytes;
+    tried = true;
+    try {
+        const gp = typeof process !== 'undefined' && process.getBuiltinModule;
+        if (gp) {
+            const fs = gp('node:fs'), zlib = gp('node:zlib'), path = gp('node:path');
+            // (from the repository or web/, or beside the script that runs: web/test/*.mjs, web/tools/...)
+            const rel = path.join('models', 'miami', 'miami.bin.gz');
+            const tries = [path.join(process.cwd(), 'web', rel), path.join(process.cwd(), rel)];
+            if (process.argv[1]) for (let d = path.dirname(path.resolve(process.argv[1])), k = 0; k < 4; k++, d = path.dirname(d)) tries.push(path.join(d, rel), path.join(d, 'web', rel));
+            const file = tries.find((f) => fs.existsSync(f));
+            if (file) bytes = new Uint8Array(zlib.gunzipSync(fs.readFileSync(file)));
+        }
+    } catch (e) { bytes = null; }
+    return bytes;
+}

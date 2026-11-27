@@ -18,6 +18,8 @@ import { SHOPS, LOCAL, HOTELS, FIRMS, ROADSIDE, PLACE_SIGNS } from '../data/bran
 import { countyGenerators, cropOf } from './lots_county.js';
 import { districtGenerators } from './districts/index.js';
 
+import { miamiChunk } from './miami/build.js';
+import { LC as MLC } from './miami/region.js';
 export const SIGN_NAMES = [...SHOPS, ...LOCAL, ...HOTELS, ...FIRMS, ...ROADSIDE, ...PLACE_SIGNS];
 const SIGN_SHOP0 = 0, SIGN_SHOPN = SHOPS.length + LOCAL.length;
 const SIGN_HOTEL0 = SIGN_SHOPN, SIGN_FIRM0 = SIGN_HOTEL0 + HOTELS.length;
@@ -195,7 +197,7 @@ export function populate(plan, seed, opts = {}) {
         const a = j * nx + i;
         const mx = (lx[a] + lx[a + 1] + lx[a + nx] + lx[a + nx + 1]) / 4, mz = (lz[a] + lz[a + 1] + lz[a + nx] + lz[a + nx + 1]) / 4;
         const d0 = plan.district(mx, mz);
-        if (d0 === D.SEA) return null;
+        if (d0 === D.SEA || DISTRICTS[d0].miami) return null;        // (the Miami quarter has no lots: world/miami/build.js)
         const N = plan.edgeAt(i, j, true), S = plan.edgeAt(i, j + 1, true), W = plan.edgeAt(i, j, false), E = plan.edgeAt(i + 1, j, false);
         // (where the lattice sways, a road is a little wider across the cell than its width)
         const skew = Math.abs(lx[a] - lx[a + nx]) + Math.abs(lz[a] - lz[a + 1]) > 0.01 ? 0.5 : 0;
@@ -413,7 +415,10 @@ export function populate(plan, seed, opts = {}) {
                 if (inside(n.x, n.z)) ch.nodes.push(n);
             }
         }
+        // the Miami quarter's streets, junctions and buildings (world/miami/region.js)
+        if (plan.miami && plan.miami.chunks) plan.miami.survey(plan, ch, isBulb);
     };
+    const MCTX = { crane: (x, z, g, out) => dist.M.crane(x, z, g, out), containerYard: (x0, z0, x1, z1, g) => containerYard(x0, z0, x1, z1, g), portId: DISTRICTS.findIndex((d) => d.miami && d.kind === 'port') };
     // One piece of stage 1; true when the stage is done.
     const stepChunk = (ch) => {
         C = ch;
@@ -422,6 +427,8 @@ export function populate(plan, seed, opts = {}) {
         if (ch.k < ch.cells.length) {
             const end = Math.min(ch.cells.length, ch.k + 6);
             for (; ch.k < end; ch.k++) buildCell(ch.cells[ch.k]);
+        } else if (ch.miami && !ch.miamiDone) {
+            ch.miamiDone = miamiChunk(G, plan.miami, ch, MCTX);
         } else {
             for (const e of ch.edges) street(e);
             for (const n of ch.nodes) { if (n.signal) signals(n); if (n.edges.length === 1) barriers(n); }
@@ -1234,6 +1241,7 @@ export function populate(plan, seed, opts = {}) {
         const ramps = [];
         const runs = [];
         for (const e of plan.edges) {
+            if (e.miami) continue;        // (the ramps stay where they were before the Miami quarter)
             if (e.cls !== ROAD.AVENUE.id && e.cls !== ROAD.RURAL.id && e.cls !== ROAD.STREET.id) continue;
             const A = plan.nodes[e.a];
             if (A.junction) continue;
@@ -1320,6 +1328,24 @@ export function populate(plan, seed, opts = {}) {
             allGrounds = [];
             for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const g = cellGround(i, j); if (g) allGrounds.push(g); }
             for (const g of C0.ground) allGrounds.push(g);
+            // the Miami quarter's ground, from the map's land use: runs of 8 m cells
+            const M = plan.miami;
+            if (M) {
+                const T = { [MLC.PARK]: 'grass', [MLC.SPORT]: 'grass', [MLC.CEMETERY]: 'lawn', [MLC.GOLF]: 'fairway', [MLC.BEACH]: 'sand', [MLC.PORT]: 'concrete', [MLC.PAVED]: 'apron', [MLC.WOOD]: 'forest' };
+                const DENSE = new Set(['towers', 'midtown', 'deco', 'port']);
+                for (let j = 0; j < M.H; j++) {
+                    let i = 0;
+                    while (i < M.W) {
+                        const k = j * M.W + i, v = M.lab[k];
+                        let type = T[v];
+                        if (v === MLC.LAND) { const d = M.dist[k]; type = d !== 255 && DENSE.has(DISTRICTS[d].kind) ? 'plaza' : 'lawn'; }
+                        let n = 1;
+                        while (i + n < M.W && M.lab[k + n] === v && (v !== MLC.LAND || M.dist[k + n] === M.dist[k])) n++;
+                        if (type) allGrounds.push({ x0: M.x0 + i * M.cell, z0: M.z0 + j * M.cell, x1: M.x0 + (i + n) * M.cell, z1: M.z0 + (j + 1) * M.cell, type });
+                        i += n;
+                    }
+                }
+            }
         }
         return allGrounds;
     };

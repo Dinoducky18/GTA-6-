@@ -23,6 +23,8 @@
 // is made region by region as the player comes near (world/stream.js, world/lots.js).
 
 import { fbm2, noise2, hash2, smoothstep, clamp, lerp, Rng } from '../core/rng.js';
+import { MIAMI, MIAMI_DISTRICTS, MIAMI_D0, toGame } from './miami/consts.js';
+import { loadMiami } from './miami/region.js';
 
 export const D = {
     DOWNTOWN: 0, HARBORSIDE: 1, BOARDWALK: 2, OLD_QUARTER: 3, SUNSET_HILLS: 4, RUSTBELT: 5, AIRFIELD: 6, PINE_RIDGE: 7,
@@ -84,12 +86,20 @@ export const DISTRICTS = [
     { id: 34, name: 'Meridian International', seed: [2450, -1050], w: 1.0, color: '#d4c6a0', landmark: 'the terminal', county: 0, kind: 'airport' },
     { id: 35, name: 'Founders Park', seed: [-150, -1750], w: 0.85, color: '#78b46e', landmark: 'the stadium', county: 0, kind: 'civic' },
 ];
+// The Miami quarter south of the old island, built from the real map (world/miami/): its
+// neighbourhoods are districts 36 and up, of the kinds they are most like.
+for (const [k, m] of MIAMI_DISTRICTS.entries()) {
+    const [x, z] = toGame(m.lat, m.lon);
+    DISTRICTS.push({ id: MIAMI_D0 + k, name: m.name, seed: [Math.round(x), Math.round(z)], w: 1, color: m.color, landmark: m.landmark, county: 0, kind: m.kind, miami: true });
+}
 // The districts the old island is made of (its own districts and the city's first ring);
 // the newer ones never take a piece of the island (districtRaw).
 const ISLAND_DISTRICTS = 30;
 
 
-export const WORLD = { x0: -6800, z0: -10480, x1: 6800, z1: 1600, cell: 4 };
+// (z1 reaches past the Miami quarter: it was 1600 when the old island was the south coast)
+export const WORLD = { x0: -6800, z0: -10480, x1: 6800, z1: 9300, cell: 4 };
+const OLD_Z1 = 1600;
 export const HM_NX = Math.round((WORLD.x1 - WORLD.x0) / WORLD.cell) + 1;
 export const HM_NZ = Math.round((WORLD.z1 - WORLD.z0) / WORLD.cell) + 1;
 
@@ -220,6 +230,7 @@ export class Plan {
         this.nodes = [];
         this.edges = [];
         this._sp = new Float64Array(2);     // [the peninsula's own value, both]
+        this.miami = loadMiami();           // (null without the map data: the land is then as it was)
     }
 
     // ---------------------------------------------------------------- shape
@@ -402,7 +413,7 @@ export class Plan {
         // (the old island keeps the districts it always had)
         const island = io > 0;
         for (const d of DISTRICTS) {
-            if (d.county !== county || (island && d.id >= ISLAND_DISTRICTS)) continue;
+            if (d.county !== county || d.miami || (island && d.id >= ISLAND_DISTRICTS)) continue;
             const dx = wx - d.seed[0], dz = wz - d.seed[1];
             const dist = Math.sqrt(dx * dx + dz * dz) / d.w;
             if (dist < bd) { bd = dist; best = d.id; }
@@ -439,6 +450,9 @@ export class Plan {
             const z = WORLD.z0 + j * C;
             for (let i = 0; i < cx; i++) {
                 const x = WORLD.x0 + i * C;
+                const k0 = j * cx + i;
+                // (south of where the map used to end: open sea, and the Miami quarter laid in below)
+                if (z > OLD_Z1 + C) { coarse[k0] = -30; this.smap[k0] = -2000; this.dmap[k0] = D.SEA; continue; }
                 this.shoreParts(x, z, sp);
                 const h = this.lakeCarve(x, z, this.naturalHeight(x, z, sp));
                 const k = j * cx + i;
@@ -518,6 +532,8 @@ export class Plan {
                 if (m > 0) hm[k] = lerp(hm[k], top, m);
             }
         }
+        // The Miami quarter and the shallow bay round it.
+        if (this.miami) this.miami.applyTerrain(this, WORLD, HM_NX, HM_NZ, D);
         // Where the lattice points are: square in the city, swaying outside it.
         const { nx, nz } = GRID;
         this.lx = new Float32Array(nx * nz); this.lz = new Float32Array(nx * nz);
@@ -606,6 +622,14 @@ export class Plan {
             airport: { x: AIRPORT.x, z: AIRPORT.z - 120 },
             stadium: { x: DISTRICTS[D.FOUNDERS_PARK].seed[0], z: DISTRICTS[D.FOUNDERS_PARK].seed[1] },
         };
+        // the Miami quarter (real places)
+        if (this.miami) {
+            const at = (lat, lon) => { const [x, z] = toGame(lat, lon); return { x: Math.round(x), z: Math.round(z) }; };
+            Object.assign(this.viewSpots, {
+                oceanDrive: at(25.7790, -80.1310), brickell: at(25.7640, -80.1915), downtownMiami: at(25.7745, -80.1890),
+                littleHavana: at(25.7655, -80.2165), wynwood: at(25.8010, -80.1990), macarthur: at(25.7845, -80.1650), portMiami: at(25.7740, -80.1640),
+            });
+        }
     }
 
     district(x, z) {
@@ -722,7 +746,7 @@ export class Plan {
             if (wet && !cause) return -1;
             if (d === D.SEA && !cause) return -1;
             const ds = DISTRICTS[d === D.SEA ? this.districtNear(mx, mz) : d];
-            if (!ds) return -1;
+            if (!ds || ds.miami) return -1;        // (the Miami quarter has its own streets: appendRoads below)
             const kind = ds.kind;
             if (!hwy) {
                 if (!lineAllowed(kind, idx, eastWest, ds.id % 2 === 1)) return -1;
@@ -846,6 +870,9 @@ export class Plan {
             const A = nodes[e.a];
             if (e.ew) this.edgeH[A.gj * nx + A.gi] = e.id; else this.edgeV[A.gj * nx + A.gi] = e.id;
         }
+        // The Miami quarter's streets join the same network (nodes and edges after the
+        // lattice's, so that every id above stays as it was), with the causeways to the island.
+        if (this.miami) this.miami.appendRoads(this, ROAD, ROAD_BY_ID, D, DISTRICTS);
     }
 
     edgeAt(i, j, eastWest) {
@@ -915,6 +942,18 @@ export class Plan {
 
     // Nearest point on the network: returns {edge, x, z, t, dist}.
     nearestRoad(x, z, maxDist = 400) {
+        const M = this.miami;
+        if (!M || !M.grid) return this.nearestLattice(x, z, maxDist);
+        // (deep in the Miami quarter there are no lattice streets to look through)
+        const deep = x > MIAMI.x0 + 300 && x < MIAMI.x0 + MIAMI.w + 2000 && z > MIAMI.z0 + 700;
+        let best = deep ? null : this.nearestLattice(x, z, maxDist);
+        if (x > MIAMI.x0 - maxDist - 900 && x < MIAMI.x0 + MIAMI.w + maxDist + 900 && z > MIAMI.z0 - maxDist - 900 && z < MIAMI.z0 + MIAMI.h + maxDist + 900) {
+            const m = M.nearestEdge(this, x, z, best ? best.dist : maxDist);
+            if (m) best = m;
+        }
+        return best;
+    }
+    nearestLattice(x, z, maxDist = 400) {
         const P = GRID.pitch;
         const i = Math.round((x - GRID.x0) / P), j = Math.round((z - GRID.z0) / P);
         let best = null, bd = maxDist;

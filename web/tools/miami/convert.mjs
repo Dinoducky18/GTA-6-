@@ -29,8 +29,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, '..', '..', 'models', 'miami', 'miami.bin.gz');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 
-export const AREA = { w: -80.232, e: -80.118, s: 25.748, n: 25.815 };
-export const KX = 100303.4, KZ = 110784.4;          // metres per degree of longitude and latitude at 25.78 N
+import { AREA, KX, KZ } from '../../src/world/miami/consts.js';
 const W = (AREA.e - AREA.w) * KX, H = (AREA.n - AREA.s) * KZ;
 const CELL = 8, RW = Math.ceil(W / CELL), RH = Math.ceil(H / CELL);
 const LC = { SEA: 0, LAND: 1, PARK: 2, BEACH: 3, PORT: 4, WATER: 5, WOOD: 6, PAVED: 7, GOLF: 8, CEMETERY: 9, SPORT: 10 };
@@ -85,6 +84,12 @@ const lab = new Uint8Array(RW * RH).fill(255);
         lab[c] = s > l ? LC.SEA : LC.LAND;
     }
 }
+// The area's west, north and south edges cut through the city: there the land ends in a
+// ragged shore 30 to 140 m in from the edge, so that the quarter is an island of its own
+// in the game (joined to the old map by causeways); the east edge is the open sea.
+const cutDepth = (t) => 72 + 42 * Math.sin(t / 310 + 1.3) + 22 * Math.sin(t / 97 + 0.4);
+export const cutAt = (x, z) => x < cutDepth(z + 500) || z < cutDepth(x) || H - z < cutDepth(x + 1700);
+for (let j = 0; j < RH; j++) for (let i = 0; i < RW; i++) if (cutAt((i + 0.5) * CELL, (j + 0.5) * CELL)) lab[j * RW + i] = LC.SEA;
 // thin lines of land left along the coastline in the water (one cell wide): water
 for (let pass = 0; pass < 2; pass++) for (let j = 1; j < RH - 1; j++) for (let i = 1; i < RW - 1; i++) {
     const c = j * RW + i; if (lab[c] !== LC.LAND) continue;
@@ -192,8 +197,8 @@ const dist = new Uint8Array(RW * RH).fill(255);
     });
     // islands cut by the area's edge (Virginia Key in the south) are left out: sea
     const edge = new Uint8Array(sizes.length);
-    for (let i = 0; i < RW; i++) { for (const j of [0, RH - 1]) { const k = comp[j * RW + i]; if (k >= 0) edge[k] = 1; } }
-    for (let j = 0; j < RH; j++) { for (const i of [0, RW - 1]) { const k = comp[j * RW + i]; if (k >= 0) edge[k] = 1; } }
+    const m = Math.round(600 / CELL);
+    for (let c = 0; c < comp.length; c++) { const k = comp[c]; if (k < 0) continue; const i = c % RW, j = (c - i) / RW; if (i < m || j < m || j >= RH - m) edge[k] = 1; }
     for (let c = 0; c < comp.length; c++) { const k = comp[c]; if (k >= 0 && k !== mainC && k !== beachC && edge[k]) { lab[c] = LC.SEA; comp[c] = -1; } }
     const mainSeeds = seeds.filter((s) => s.k === 'm'), beachSeeds = seeds.filter((s) => s.k === 'b');
     for (let c = 0; c < comp.length; c++) {
@@ -223,15 +228,20 @@ let roads = [];
         if (!HW_KEEP[hw] || t.area === 'yes' || t.tunnel === 'yes' || t.tunnel === 'building_passage' || t.access === 'private' && hw === 'residential' && false) continue;
         const causeway = /Causeway/.test(t.name || '');
         if ((hw === 'motorway' || hw === 'motorway_link' || hw === 'trunk_link') && !causeway) continue;
-        const { pts, ids } = wayPts(w);
+        const wp = wayPts(w);
+        if (wp.ids.length < 2) continue;
+        // (the pieces of it on the land that is left: none of it in the cut along the area's edges)
+        const runs = []; let run = null;
+        wp.ids.forEach((id, k) => { const p = wp.pts[k]; if (!inArea(p) || cutAt(p[0], p[1])) { run = null; return; } if (!run) runs.push(run = []); run.push(id); });
+        for (const ids of runs) {
         if (ids.length < 2) continue;
-        if (!pts.some((p) => inArea(p, -20))) continue;
         let oneway = t.oneway === 'yes' || t.oneway === '1' || t.oneway === 'true' ? 1 : t.oneway === '-1' ? -1 : 0;
         if (!t.oneway && (hw === 'motorway' || t.junction === 'roundabout')) oneway = 1;
         if (oneway === -1) { ids.reverse(); oneway = 1; }
         for (const id of ids) if (!pos.has(id)) pos.set(id, P(id));
         const lanes = parseInt(t.lanes) || 0;
         roads.push({ id: w.id, hw, rank: RANK[hw], ids, oneway, lanes, name: t.name || t.ref || '', bridge: t.bridge && t.bridge !== 'no', causeway, gone: false });
+        }
     }
     log(`streets: ${roads.length} ways kept`);
 }
@@ -433,8 +443,8 @@ for (let pass = 0; pass < 12; pass++) {
 const armDir = (n, e) => { const o = N[e.a === n ? e.b : e.a], dx = o.x - N[n].x, dz = o.z - N[n].z; return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz < 0 ? 0 : 2); };
 {
     let dropped = 0, swapped = 0;
-    for (let pass = 0; pass < 4; pass++) {
-        for (const e of E) e.armA = armDir(e.a, e);
+    for (let pass = 0; pass < 10; pass++) {
+        for (const e of E) if (e.keepArm === undefined) e.armA = armDir(e.a, e);
         let changed = false;
         for (let ni = 0; ni < N.length; ni++) {
             const n = N[ni]; if (n.dead || n.edges.length < 2) continue;
@@ -554,7 +564,7 @@ const blds = [];
         if (!t.building || t.building === 'roof' || t.building === 'no' || t.building === 'construction' && false) continue;
         const ring = p.outer[0]; if (!ring || ring.length < 4) continue;
         const c0 = G.centroid(ring);
-        if (!inArea(c0, -10) || !landAt(c0[0], c0[1]) && p.area < 3000) continue;
+        if (!inArea(c0, -10) || cutAt(c0[0], c0[1]) || !landAt(c0[0], c0[1]) && p.area < 3000) continue;
         if (p.area < 14) continue;
         let poly = ring.slice(0, -1);
         if (G.ringArea(poly) < 0) poly.reverse();
@@ -595,7 +605,7 @@ const pois = [];
     blds.forEach((b, i) => { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const p of b.ring) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); } for (let a = Math.floor(x0 / GS); a <= Math.floor(x1 / GS); a++) for (let c = Math.floor(z0 / GS); c <= Math.floor(z1 / GS); c++) { const k = a * 100000 + c; (bgrid.get(k) || bgrid.set(k, []).get(k)).push(i); } });
     const bldAt = (x, z) => { for (const i of bgrid.get(Math.floor(x / GS) * 100000 + Math.floor(z / GS)) || []) if (G.pointInRing(x, z, blds[i].ring)) return i; return -1; };
     const add = (t, x, z) => {
-        if (!t.name || !inArea([x, z], -5)) return;
+        if (!t.name || !inArea([x, z], -5) || cutAt(x, z)) return;
         let key = POI_KEYS.find((k) => t[k]); if (!key) return;
         const val = t[key];
         if (key === 'amenity' && !AMENITY_OK.has(val)) return;
@@ -646,9 +656,13 @@ section('RNOD', (b) => { b.u32(ND.length); for (const n of ND) { b.u16(n.x * Q);
 section('REDG', (b) => {
     b.u32(ED.length);
     for (const e of ED) {
-        b.vu(e.a); b.vu(e.b); b.u8(e.cls);
-        const lanes = Math.min(15, e.r.lanes || 0);
-        b.u8(lanes | ((e.oneway ? 1 : 0) << 4) | ((e.r.bridge ? 1 : 0) << 5) | ((e.r.causeway ? 1 : 0) << 6));
+        // (each road leaves its first node to the east or the south, as the game's lattice
+        // streets do: arm 1 or 2 there, 3 or 0 at the other end; one way: 1 from the first
+        // node to the second, 2 the other way)
+        let a = e.a, b2 = e.b, arm = e.armA, ow = e.oneway ? 1 : 0;
+        if (arm === 0 || arm === 3) { a = e.b; b2 = e.a; arm = (arm + 2) % 4; ow = ow ? 2 : 0; }
+        b.vu(a); b.vu(b2); b.u8(e.cls); b.u8(Math.min(15, e.r.lanes || 0));
+        b.u8(ow | ((e.r.bridge ? 1 : 0) << 2) | ((e.r.causeway ? 1 : 0) << 3) | ((arm === 1 ? 1 : 0) << 4));
         b.u16(str(e.r.name));
     }
 });

@@ -495,6 +495,7 @@ export class Nav {
         const e = nr.edge, A = this.plan.nodes[e.a];
         if (e === this._se) return this._sn;
         this._se = e;
+        if (e.miami) return (this._sn = e.name || '');        // (the Miami quarter's streets have their real names)
         if (e.ew) { const n = A.gj + 1, t = n % 100, o = t > 10 && t < 14 ? 'th' : ['th', 'st', 'nd', 'rd', 'th', 'th', 'th', 'th', 'th', 'th'][n % 10]; this._sn = `${n}${o} Street`; }
         else this._sn = `${STREET_A[A.gi % STREET_A.length]} ${STREET_B[Math.floor(A.gi / STREET_A.length) % STREET_B.length]}`;
         return this._sn;

@@ -389,7 +389,7 @@ export class Interiors {
             geo.setAttribute('aBox', new THREE.InstancedBufferAttribute(new Float32Array([b.style, b.seed, (b.flags & 1) | (industrial ? 2 : 0), b.bury]), 4));
             geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array([b.tint * (D && D.scorch ? 1 - 0.55 * D.scorch : 1)]), 1));
             const mesh = new THREE.InstancedMesh(geo, this.facadeMat, 1);
-            mesh.setMatrixAt(0, _m.compose(_p.set(b.x, b.y0, b.z), _q.identity(), _s.set(b.w, b.h, b.d)));
+            mesh.setMatrixAt(0, _m.compose(_p.set(b.x, b.y0, b.z), b.rot ? _q.setFromAxisAngle(_up, b.rot) : _q.identity(), _s.set(b.w, b.h, b.d)));
             mesh.castShadow = q.shadows; mesh.receiveShadow = true;
             mesh.frustumCulled = false;
             mesh.name = 'interior:shell';

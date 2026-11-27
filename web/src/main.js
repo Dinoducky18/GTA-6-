@@ -8,6 +8,7 @@ import { AutoTune } from './core/autotune.js';
 import { Input } from './core/input.js';
 import { UI } from './ui/ui.js';
 import { World } from './world/world.js';
+import { preloadMiami } from './world/miami/data.js';
 import { Game } from './game/game.js';
 import { GameAudio } from './audio/audio.js';
 import { SoundTest } from './ui/soundtest.js';
@@ -128,6 +129,7 @@ async function main() {
     window.addEventListener('resize', resize);
     resize();
 
+    await preloadMiami();       // (the Miami quarter's map data, unpacked before the plan of the land is made)
     const world = new World(renderer, scene, quality, 1);
     // the embedded textures and props first (nothing to do in a lite build)
     const pbr = await loadPbr(renderer, settings, (f, t) => ui.progress(0.3 + f * 0.2, t));

@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { NearField, RingField, makeInstanced, chunkData } from './nearfield.js';
 import { buildBuildings } from './buildings.js';
 import { frontFace } from './interiors/layout.js';
+import { SignAtlas, miamiSignMaterial } from './miami/signs.js';
 import { FAR } from './pbr/far.js';
 import { regionGround, groundMaterial, GroundSlab } from './roads.js';
 import { Terrain, paintAlbedo, terrainMaterial } from './terrain.js';
@@ -166,6 +167,17 @@ export class City {
             F.signs = field('signs', makeInstanced(new THREE.PlaneGeometry(1, 1), mat, 5000, false, [{ name: 'aUvRect', size: 4 }]), {
                 radiusFn: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance),
                 extra: [{ name: 'aUvRect', size: 4, fill: (b, a, o) => { const i = b.idx % (rows * cols); a[o] = (i % cols) / cols; a[o + 1] = 1 - (Math.floor(i / cols) + 1) / rows; a[o + 2] = 1 / cols; a[o + 3] = 1 / rows; } }],
+            }, false);
+        }
+        if (this.plan.miami) {
+            // the real names of the Miami quarter's places and streets (world/miami/signs.js): a shared atlas of slots
+            this.mAtlas = new SignAtlas();
+            const mat = miamiSignMaterial(this.mAtlas.tex);
+            this.materials.night.push(mat);
+            const A = this.mAtlas;
+            F.msigns = field('msigns', makeInstanced(new THREE.PlaneGeometry(1, 1), mat, 1500, false, [{ name: 'aUvRect', size: 4 }]), {
+                radiusFn: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance),
+                extra: [{ name: 'aUvRect', size: 4, fill: (b, a, o) => A.uv(b.slot, b.aspect, a, o) }],
             }, false);
         }
         {
@@ -444,7 +456,7 @@ export class City {
         const step = SIL_STEPS[ch.silStep || 0];
         ch.silStep = (ch.silStep || 0) + 1;
         if (step === 'boxes') {
-            F.boxes.add(key, chunkData(C.boxes, (b, m) => m.compose(_p.set(b.x, b.y0, b.z), _q.identity(), _s.set(b.w, b.h, b.d)), null, cx, cz, rad));
+            F.boxes.add(key, chunkData(C.boxes, (b, m) => m.compose(_p.set(b.x, b.y0, b.z), b.rot ? _q.setFromAxisAngle(UP, b.rot) : _q.identity(), _s.set(b.w, b.h, b.d)), null, cx, cz, rad));
             F.gables.add(key, chunkData(C.gables, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(b.w, b.h, b.d)), (b, c) => c.setHex(b.color), cx, cz, rad));
         } else if (step === 'tall') {
             F.cyl.add(key, chunkData(C.cyl, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.identity(), _s.set(b.r, b.h, b.r)), (b, c) => c.setHex(b.color), cx, cz, rad));
@@ -487,6 +499,12 @@ export class City {
             F.plain.add(key, chunkData(C.plain, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(b.w, b.h, b.d)), (b, c) => c.setHex(b.color), cx, cz, rad));
         } else if (step === 'small') {
             F.signs.add(key, chunkData(C.signs, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(b.w, b.h, 1)), null, cx, cz, rad));
+            if (C.msigns && C.msigns.length && F.msigns) {
+                const A = this.mAtlas, items = [];
+                for (const s of C.msigns) { s.slot = A.ref(s.text, s.look); if (s.slot >= 0) { s.aspect = A.slots.get(A.key(s.text, s.look)).aspect; items.push(s); } }
+                ch.msignItems = items;
+                F.msigns.add(key, chunkData(items, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(b.w, b.h, 1)), null, cx, cz, rad));
+            }
             F.pools.add(key, chunkData(C.pools, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.identity(), _s.set(b.round ? b.w * 0.9 : b.w, 1, b.round ? b.d * 0.9 : b.d)), null, cx, cz, rad));
             F.tlights.add(key, chunkData(C.tlights, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.yaw), _s.set(1, 1, 1)), null, cx, cz, rad));
             const neon = neonSigns(ch, this.plan);
@@ -531,6 +549,7 @@ export class City {
         const key = ch.key, F = this.F;
         if (this.live.delete(key)) for (const l of this.listeners) l.remove(ch);
         F.plain.remove(key); F.signs.remove(key); F.pools.remove(key); F.tlights.remove(key); F.neon.remove(key);
+        if (ch.msignItems) { F.msigns.remove(key); for (const s of ch.msignItems) this.mAtlas.unref(s.text, s.look); ch.msignItems = null; }
         for (const type of TREE_TYPES) for (const f of this.treeFields[type]) f.remove(key);
         for (const k of ch.propKeys || []) { const f = this.propFields.get(k); if (f.swap) f.swap.detach(key); else f.remove(key); }
         ch.propKeys = null;
@@ -639,6 +658,7 @@ export class City {
         if (P) pt = P.lap('streaming', pt);
         FADE.value[0] = silRadius(this.quality) - 60; FADE.value[1] = silRadius(this.quality) + 60;
         this.refreshFields(fp.x, fp.z);
+        if (this.mAtlas) this.mAtlas.flush(this.renderer, 6);
         if (P) pt = P.lap('instances', pt);
         this.terrain.update(camPos, this.quality.drawDistance);
         if (P) pt = P.lap('terrain', pt);

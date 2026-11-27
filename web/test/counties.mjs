@@ -86,6 +86,17 @@ const SETS = {
         ['town_night', 'town', 0, 'street', 22],
         ['urban_street', 2, 625, 'street', 13],
     ],
+    // the Miami quarter from the map data (world/miami/; web/test/miami.mjs drives through it)
+    miami: [
+        ['miami_oceandrive', 'oceanDrive', 0, 'street', 13],
+        ['miami_brickell', 'brickell', 0, 'street', 13],
+        ['miami_downtown', 'downtownMiami', 0, 'aerial', 13],
+        ['miami_littlehavana', 'littleHavana', 0, 'street', 13],
+        ['miami_wynwood', 'wynwood', 0, 'street', 13],
+        ['miami_causeway', 'macarthur', 0, 'aerial', 13],
+        ['miami_oceandrive_night', 'oceanDrive', 0, 'street', 22],
+        ['urban_street', 2, 625, 'street', 13],
+    ],
 };
 // The drives (x, z of the camera's way; it rides 3 m above the ground).
 const ROUTES = {
