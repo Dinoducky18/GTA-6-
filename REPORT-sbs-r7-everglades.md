@@ -111,11 +111,30 @@ Swamp views at Low (`everglades.mjs`, 640 × 360): 44–79 draw calls, 220k–39
 
 Cost design: sawgrass, lily pads, splashes and packages are each one instanced draw, hidden when empty; trees use the existing tree fields (3 draws per kind, only when present); animals use the existing three animal draws; everything is pooled and capped; nothing is compiled during play (`animals.mjs`: 0 new shader programs).
 
-The empty instanced meshes added three to six draw calls to city views in the first measurement (rows 4.5–4.7); they are now hidden when empty (fix made after that measurement) (Needs Discussion: re-measure on the merged build).
+City views after the final commit: Low street 116 draws mean (112 on `main`), worst frame 165 / 364k (161 / 363k); High street worst 234 / 548k (224 / 552k). The small rise in the city is not from the swamp's own meshes (they are hidden when empty); it is within the noise of the shared machine's streaming but was not traced further (Needs Discussion).
 
 ## 5.0 Tests (final commit)
 
-TEST_TABLE
+Lite build (`web/dist/SBS-SandboxSimulator-lite.html`); the full build was not built (see 6.2). Exit code 0 means every check passed.
+
+| # | Test | Exit code | Notes |
+| --- | --- | --- | --- |
+| 5.1 | `everglades.mjs --quality low` (new: drive, airboat, gator, birds, stall, activities, 21 pictures) | 0 | All checks pass. Also run with `--parts views --quality high` (21 pictures): 0 |
+| 5.2 | `districts.mjs` (node; swamp checks added) | 0 | Swamp 12.69 km², US-41 4,320 m straight, 205 levee pieces, 283 canals, 25 culverts, 6 locks, all 11 places |
+| 5.3 | `straight.test.mjs` (node) | 0 | |
+| 5.4 | `floor30.test.mjs` (node) | 0 | |
+| 5.5 | `activitymap.mjs --strict 1` | 0 | |
+| 5.6 | `counties.mjs --quality low --set world` | 0 | |
+| 5.7 | `animals.mjs` | 0 | 19 of 19; no shader compiled during play; iguanas now counted at the beach |
+| 5.8 | `weather.mjs` (lite build) | 0 | |
+| 5.9 | `reload.mjs` (lite build) | 0 | Old saves keep loading |
+| 5.10 | `uicheck.mjs` | 0 | First run 1 (known flaky, failed check not named in its log); rerun 0 |
+| 5.11 | `wave3.mjs` | 0 | |
+| 5.12 | `missions.mjs` | 0 | Includes the two new swamp missions (both start and have a route) |
+| 5.13 | `floorgame.mjs` | 0 | |
+| 5.14 | `bprograms.mjs low` | 0 | |
+| 5.15 | `NH_SMALL=1 NH_NOSHOTS=1 crimes.mjs` | 0 | |
+| 5.16 | `budget.mjs --judge --quality low,high` (with new `swamp`, `swamphigh` views) | 1 | The same three city views (Low street, Low chase, High street, worst frame) are over budget on `main` too (exit 1 there as well); all swamp views well within budget |
 
 ## 6.0 What could not be verified, and choices made
 

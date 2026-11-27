@@ -2575,7 +2575,26 @@ snook and tarpon. Hunting or feeding animals for fun is not a goal: only the pyt
 
 **Test.** `node web/test/everglades.mjs` (see "The test").
 
-MEASURED_EVERGLADES
+**Measured** (lite build, software rendering on the build machine; `node web/test/budget.mjs
+--views swamp,swamphigh`, 480 x 270; "before" is the build this work started from, where the
+same spot (5000, -2700) was Amber Fields' farmland): Low at eye height 35 draws / 149k
+triangles before, 35 / 158k after; 40 m up 35 / 149k before, 32 / 157k after; High at eye
+height 38 / 174k before, 43 / 236k after, 40 m up 38 / 174k and 41 / 235k. The swamp's own
+views (`everglades.mjs`, 640 x 360) at Low: 44 to 79 draws, 220k to 390k triangles (the
+mangrove coast 341k: its tree was made lighter, it was 513k); at High 70 to 160 draws, 610k
+to 990k triangles, all within the budgets (Low 120 / 400k, High 200 / 1000k). The sawgrass,
+lily pads, splashes and packages are one instanced draw each and are hidden when empty;
+the new trees draw in the shared tree fields only where they stand; the animals in the
+same three animal draws; nothing is compiled during play (`animals.mjs`: no new shader
+program). Building a swamp chunk, warm, in node.js: the longest step 0.8 ms (dock, glades,
+Big Cypress) to 1.3 ms (the mangroves) (`districts.mjs`).
+
+**Not done, or not verified.** Frame rates on real graphics hardware; the photographic
+build (its terrain takes the swamp's colours by the same rule, not looked at); a US-1 stub
+for the Florida Keys (the southern shore is left clear for that piece); police airboats
+chase and bust but do not shoot, and officers on foot do not follow into the water; the
+gators' bite pulls a swimmer but there is no death roll; iguanas sit on top of walls, not
+on their faces; at night the game's sky stays a moonlit blue (its own, not this piece's).
 
 ## The four characters
 
