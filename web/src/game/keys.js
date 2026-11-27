@@ -486,7 +486,7 @@ export class KeysActivities {
         if (which === 'lighthouse' && !this.charge(5)) return;
         const y0 = Math.max(this.world.groundAt(x, z), 0) + h;
         // the sunset: time runs on to it
-        const target = 19.3, dur = which === 'sunset' ? 12 : 14;
+        const target = 18.25, dur = which === 'sunset' ? 12 : 14;      // (the sun is down at about 18.5 on this map's clock)
         const c = {
             kind: 'view', t: 0,
             update(dt) {

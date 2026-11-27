@@ -49,6 +49,13 @@ export function paintAlbedo(plan, content, scale = 1) {
             const kind = dist === D.SEA ? 'sea' : DISTRICTS[dist].kind;
             let col = KIND_GROUND[kind] || KIND_GROUND.sea;
             let r = col[0], g = col[1], b = col[2];
+            // (the deep sea floor, under 8 m of water or more, is barely seen: one colour, no
+            // noise worked out for it; most of the map is sea, and the Keys made it larger)
+            if (h < -8 && dist === D.SEA) {
+                const t = smoothstep(-3, -20, h), k = (j * W + i) * 4;
+                d[k] = (r * 0.7) * (1 - t) + 120 * t; d[k + 1] = (g * 0.72) * (1 - t) + 128 * t; d[k + 2] = (b * 0.78) * (1 - t) + 110 * t; d[k + 3] = 255;
+                continue;
+            }
             const n = fbm2(x / 60, z / 60, 3, 5);
             const n2 = fbm2(x / 14, z / 14, 2, 6);
             // dry and lush patches

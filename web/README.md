@@ -483,6 +483,25 @@ with lots.js's primitives (kinds `key` and `keytown`) and puts the places' posit
 
 Progress is saved in `progress.keys` (best fish, runs, viewpoints seen, the seaplane race's best).
 
+**Measured** (lite build, software rendering, `budget.mjs` at 480 x 270; "before" is the build
+this work started from):
+
+| View | Quality | Before (draws / tris) | After |
+| --- | --- | --- | --- |
+| Downtown street | Low | 112 / 276k (108 / 274k in a second run) | 119 / 283k |
+| Downtown street | High | 147 / 401k | 155 / 408k |
+| 40 m over Downtown | Low / High | 67 / 251k, 99 / 331k | 67 / 257k, 98 / 334k |
+| Seven Mile Bridge's deck (`--views bridge`) | Very low / Low / Medium / High | | 35 / 104k, 47 / 158k, 53 / 171k, 59 / 184k |
+| 40 m over the bridge (`--views bridgehigh`) | Very low / Low / Medium / High | | 27 / 97k, 34 / 152k, 34 / 155k, 41 / 169k |
+
+The Downtown street's few draws more are the sea floor's terrain south of the old island (the
+map did not reach there before) and run-to-run spread; every view is within its budget. The
+bridges are a handful of merged meshes and one far mesh, nothing on the islands is a new kind
+of draw, and nothing is compiled during play (`bprograms.mjs` passes). Start-up: the plan
+takes about 0.4 s more in node.js (the height map is 36 % taller) and the JS heap after start
+is about 40 MB larger at Low (307 to 347 MB); the deep sea floor is no longer given noise when
+the ground's map is painted, to win some of that back.
+
 **Test.** `node web/test/keys.mjs [--quality low|high] [--only views,drive,jetski,activities]`
 (below). Pictures: `web/test/shots/keys_<quality>_*.jpg`.
 

@@ -3,121 +3,21 @@
  "width": 480,
  "height": 270,
  "levels": {
-  "verylow": {
-   "views": {
-    "street": {
-     "mean": {
-      "frames": 8,
-      "calls": 82,
-      "triangles": 195547,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 3
-     },
-     "worst": {
-      "frames": 4,
-      "calls": 99,
-      "triangles": 224278,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 3
-     },
-     "programs": 111
-    },
-    "chase": {
-     "mean": {
-      "frames": 7,
-      "calls": 92,
-      "triangles": 198766,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 3
-     },
-     "worst": {
-      "frames": 4,
-      "calls": 123,
-      "triangles": 246664,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 3
-     },
-     "programs": 111
-    },
-    "high": {
-     "mean": {
-      "frames": 8,
-      "calls": 44,
-      "triangles": 172260,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 3
-     },
-     "worst": {
-      "frames": 4,
-      "calls": 44,
-      "triangles": 172260,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 3
-     },
-     "programs": 111
-    }
-   },
-   "passes": "scene 42/172k, composite 1/0k, fxaa 1/0k"
-  },
   "low": {
    "views": {
     "street": {
      "mean": {
       "frames": 6,
-      "calls": 112,
-      "triangles": 275863,
+      "calls": 108,
+      "triangles": 274204,
       "shadowCalls": 0,
       "shadowTriangles": 0,
       "renders": 5
      },
      "worst": {
       "frames": 4,
-      "calls": 162,
-      "triangles": 364663,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 5
-     },
-     "programs": 113
-    },
-    "chase": {
-     "mean": {
-      "frames": 7,
-      "calls": 122,
-      "triangles": 291798,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 5
-     },
-     "worst": {
-      "frames": 4,
-      "calls": 156,
-      "triangles": 351367,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 5
-     },
-     "programs": 113
-    },
-    "high": {
-     "mean": {
-      "frames": 7,
-      "calls": 67,
-      "triangles": 250856,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 5
-     },
-     "worst": {
-      "frames": 4,
-      "calls": 67,
-      "triangles": 250276,
+      "calls": 158,
+      "triangles": 362131,
       "shadowCalls": 0,
       "shadowTriangles": 0,
       "renders": 5
@@ -125,193 +25,236 @@
      "programs": 113
     }
    },
-   "passes": "scene 63/251k, exposure 2/0k, composite 1/0k, fxaa 1/0k"
-  },
-  "medium": {
-   "views": {
-    "street": {
-     "mean": {
-      "frames": 7,
-      "calls": 124,
-      "triangles": 324693,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 5
+   "detail": {
+    "main": {
+     "?|Mesh|ShaderMaterial|<10kv": {
+      "calls": 12,
+      "tris": 42048
      },
-     "worst": {
-      "frames": 4,
-      "calls": 184,
-      "triangles": 436426,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 9
+     "?@top1(10 children)|Mesh|MeshLambertMaterial|10k+v": {
+      "calls": 24,
+      "tris": 153180
      },
-     "programs": 131
+     "?@top0(45 children)|Mesh|MeshStandardMaterial|<10kv": {
+      "calls": 30,
+      "tris": 276480
+     },
+     "?@top0(45 children)|Mesh|MeshStandardMaterial|<1kv": {
+      "calls": 12,
+      "tris": 9216
+     },
+     "?@top1(10 children)|inst|MeshLambertMaterial|24v": {
+      "calls": 6,
+      "tris": 293904
+     },
+     "?@top2(1 children)|Mesh|MeshStandardMaterial|10k+v": {
+      "calls": 6,
+      "tris": 146256
+     },
+     "interior:shell|inst|MeshStandardMaterial|<1kv": {
+      "calls": 18,
+      "tris": 5328
+     },
+     "instances (view)|inst|MeshStandardMaterial|24v": {
+      "calls": 12,
+      "tris": 68472
+     },
+     "instances (view)|inst|MeshStandardMaterial|<1kv": {
+      "calls": 54,
+      "tris": 90108
+     },
+     "instances (view)|inst|MeshStandardMaterial|4v": {
+      "calls": 12,
+      "tris": 2364
+     },
+     "instances (view)|inst|MeshStandardMaterial|96v": {
+      "calls": 6,
+      "tris": 19584
+     },
+     "?|inst|MeshBasicMaterial|77v": {
+      "calls": 6,
+      "tris": 204000
+     },
+     "?@top50(68 children)|Mesh|MeshStandardMaterial|<1kv": {
+      "calls": 6,
+      "tris": 1200
+     },
+     "?|inst|MeshStandardMaterial|<1kv": {
+      "calls": 30,
+      "tris": 107064
+     },
+     "?|inst|MeshStandardMaterial|<10kv": {
+      "calls": 42,
+      "tris": 54756
+     },
+     "?|inst|MeshStandardMaterial|10k+v": {
+      "calls": 6,
+      "tris": 74502
+     },
+     "?@top269(363 children)|Mesh|MeshStandardMaterial|4v": {
+      "calls": 18,
+      "tris": 36
+     },
+     "?|Mesh|MeshStandardMaterial|24v": {
+      "calls": 18,
+      "tris": 216
+     },
+     "?|Mesh|MeshStandardMaterial|64v": {
+      "calls": 6,
+      "tris": 240
+     },
+     "?|Mesh|MeshStandardMaterial|52v": {
+      "calls": 6,
+      "tris": 192
+     },
+     "?@top302(2 children)|Mesh|MeshStandardMaterial|24v": {
+      "calls": 36,
+      "tris": 432
+     },
+     "?@top302(2 children)|Mesh|MeshStandardMaterial|52v": {
+      "calls": 6,
+      "tris": 192
+     },
+     "interior:extras|Mesh|MeshBasicMaterial|<1kv": {
+      "calls": 6,
+      "tris": 528
+     },
+     "interior:crates|inst|MeshBasicMaterial|<1kv": {
+      "calls": 6,
+      "tris": 432
+     },
+     "interior:lamp|inst|MeshBasicMaterial|72v": {
+      "calls": 6,
+      "tris": 288
+     },
+     "interior:safe|inst|MeshBasicMaterial|<1kv": {
+      "calls": 6,
+      "tris": 576
+     },
+     "interior:liftdoor|inst|MeshBasicMaterial|<1kv": {
+      "calls": 6,
+      "tris": 1008
+     },
+     "interior:gondola|inst|MeshBasicMaterial|<1kv": {
+      "calls": 6,
+      "tris": 25200
+     },
+     "interior:striplamp|inst|MeshBasicMaterial|72v": {
+      "calls": 6,
+      "tris": 864
+     },
+     "interior:drinks|inst|MeshBasicMaterial|<1kv": {
+      "calls": 6,
+      "tris": 432
+     },
+     "interior:shelf|inst|MeshBasicMaterial|<1kv": {
+      "calls": 6,
+      "tris": 8064
+     },
+     "interior:till|inst|MeshBasicMaterial|<1kv": {
+      "calls": 6,
+      "tris": 288
+     },
+     "interior:shopcounter|inst|MeshBasicMaterial|<1kv": {
+      "calls": 6,
+      "tris": 216
+     },
+     "interior:switch|inst|MeshBasicMaterial|72v": {
+      "calls": 6,
+      "tris": 288
+     },
+     "interior:vending|inst|MeshBasicMaterial|<1kv": {
+      "calls": 6,
+      "tris": 288
+     },
+     "destruction:chunks|inst|MeshStandardMaterial|24v": {
+      "calls": 6,
+      "tris": 0
+     },
+     "explosives:pumps|inst|MeshStandardMaterial|<1kv": {
+      "calls": 6,
+      "tris": 9072
+     },
+     "?|inst|MeshStandardMaterial|40v": {
+      "calls": 6,
+      "tris": 6912
+     },
+     "?|inst|ShaderMaterial|55v": {
+      "calls": 6,
+      "tris": 23040
+     },
+     "animals quad 0|Mesh|MeshStandardMaterial|<10kv": {
+      "calls": 6,
+      "tris": 0
+     },
+     "animals quad 1|Mesh|MeshStandardMaterial|<1kv": {
+      "calls": 6,
+      "tris": 0
+     },
+     "animals bird 0|Mesh|MeshStandardMaterial|<10kv": {
+      "calls": 6,
+      "tris": 0
+     },
+     "animals bird 1|Mesh|MeshStandardMaterial|<1kv": {
+      "calls": 6,
+      "tris": 0
+     },
+     "animals fish 0|Mesh|MeshStandardMaterial|<1kv": {
+      "calls": 6,
+      "tris": 0
+     },
+     "animals fish 1|Mesh|MeshStandardMaterial|<1kv": {
+      "calls": 6,
+      "tris": 0
+     },
+     "property: signs@top445(3 children)|Mesh|MeshBasicMaterial|54v": {
+      "calls": 6,
+      "tris": 108
+     },
+     "places:signs@top346(4 children)|Mesh|MeshBasicMaterial|4v": {
+      "calls": 12,
+      "tris": 24
+     },
+     "?@top269(363 children)|Mesh|MeshBasicMaterial|<1kv": {
+      "calls": 30,
+      "tris": 14400
+     },
+     "?@top269(363 children)|Mesh|ShaderMaterial|42v": {
+      "calls": 36,
+      "tris": 1440
+     },
+     "?|inst|MeshStandardMaterial|3v": {
+      "calls": 6,
+      "tris": 0
+     },
+     "?|inst|MeshStandardMaterial|30v": {
+      "calls": 6,
+      "tris": 0
+     },
+     "activities: map markers@top270(5 children)|inst|ShaderMaterial|42v": {
+      "calls": 6,
+      "tris": 2400
+     },
+     "style: shop markers|inst|ShaderMaterial|42v": {
+      "calls": 6,
+      "tris": 480
+     },
+     "?|inst|ShaderMaterial|4v": {
+      "calls": 6,
+      "tris": 0
+     },
+     "glass cubes|inst|MeshStandardMaterial|24v": {
+      "calls": 6,
+      "tris": 72
+     },
+     "instances (view)|inst|ShaderMaterial|4v": {
+      "calls": 6,
+      "tris": 180
+     }
     },
-    "chase": {
-     "mean": {
-      "frames": 7,
-      "calls": 134,
-      "triangles": 370228,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 5
-     },
-     "worst": {
-      "frames": 4,
-      "calls": 171,
-      "triangles": 426397,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 5
-     },
-     "programs": 131
-    },
-    "high": {
-     "mean": {
-      "frames": 7,
-      "calls": 70,
-      "triangles": 274988,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 5
-     },
-     "worst": {
-      "frames": 4,
-      "calls": 71,
-      "triangles": 275172,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 5
-     },
-     "programs": 131
-    }
+    "shadow": {}
    },
-   "passes": "scene 66/275k, refraction 1/0k, exposure 2/0k, composite 1/0k, fxaa 1/0k"
-  },
-  "high": {
-   "views": {
-    "street": {
-     "mean": {
-      "frames": 7,
-      "calls": 147,
-      "triangles": 400524,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 5
-     },
-     "worst": {
-      "frames": 4,
-      "calls": 229,
-      "triangles": 548908,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 11.25
-     },
-     "programs": 133
-    },
-    "chase": {
-     "mean": {
-      "frames": 7,
-      "calls": 152,
-      "triangles": 406966,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 5
-     },
-     "worst": {
-      "frames": 4,
-      "calls": 186,
-      "triangles": 460343,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 5
-     },
-     "programs": 133
-    },
-    "high": {
-     "mean": {
-      "frames": 6,
-      "calls": 99,
-      "triangles": 330693,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 5
-     },
-     "worst": {
-      "frames": 4,
-      "calls": 97,
-      "triangles": 323556,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 5
-     },
-     "programs": 133
-    }
-   },
-   "passes": "scene 96/333k, refraction 1/0k, exposure 2/0k, composite 1/0k, fxaa 1/0k"
-  },
-  "ultra": {
-   "views": {
-    "street": {
-     "mean": {
-      "frames": 7,
-      "calls": 170,
-      "triangles": 455981,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 5
-     },
-     "worst": {
-      "frames": 4,
-      "calls": 280,
-      "triangles": 673220,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 11.25
-     },
-     "programs": 133
-    },
-    "chase": {
-     "mean": {
-      "frames": 6,
-      "calls": 170,
-      "triangles": 477800,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 5
-     },
-     "worst": {
-      "frames": 4,
-      "calls": 209,
-      "triangles": 541779,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 5
-     },
-     "programs": 133
-    },
-    "high": {
-     "mean": {
-      "frames": 6,
-      "calls": 115,
-      "triangles": 365404,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 5
-     },
-     "worst": {
-      "frames": 4,
-      "calls": 116,
-      "triangles": 365820,
-      "shadowCalls": 0,
-      "shadowTriangles": 0,
-      "renders": 5
-     },
-     "programs": 133
-    }
-   },
-   "passes": "scene 111/365k, refraction 1/0k, exposure 2/0k, composite 1/0k, fxaa 1/0k"
+   "passes": "scene 97/277k, exposure 2/0k, composite 1/0k, fxaa 1/0k"
   }
  }
 }

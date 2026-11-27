@@ -95,7 +95,7 @@ try {
             ['duval_night', 'duvalst', 0, 1.8, 0, -0.02, 22],
             ['reef', 3915 + 760, 1600, 6, Math.PI / 2, -0.55, 12],
             ['lighthouse_view', 'lighthouse', 0, 'top', -Math.PI / 2, -0.15, 15],
-            ['sunset_pier', 'sunset', 0, 3.4, -Math.PI / 2 - 0.3, 0.02, 19.2],
+            ['sunset_pier', 'sunset', 0, 3.4, -Math.PI / 2 - 0.3, 0.02, 18.2],
             ['keylargo_street', 3915, 1200, 'street', Math.PI, -0.03, 10],
         ];
         for (const [name, x0, z0, h0, yaw, pitch, hour] of VIEWS) {
@@ -126,7 +126,11 @@ try {
             if (!where) { log(`${name}: no such place`); continue; }
             await waitFrames(3); await settle(); await waitFrames(6);
             // (the sky eases into the night and the dusk over a few seconds)
-            await draw(true); await waitFrames(hour >= 19 || hour < 6 ? 90 : 3);
+            // (the sky's light table is redrawn when the sun moves: with nothing drawn while the
+            // land streamed in it was not, so the sun is moved a little now that drawing is on)
+            await draw(true);
+            await page.evaluate((h) => { window.__NH.hour = h + 0.03; }, hour);
+            await waitFrames(hour >= 19 || hour < 6 ? 60 : 4);
             await page.screenshot({ path: path.join(outDir, `keys_${quality}_${name}.jpg`), type: 'jpeg', quality: 88, timeout: 600000 });
             const st = await page.evaluate(() => { const g = window.__NH, fs = window.__NH_frameStats, i = g.renderer.info; return { calls: fs ? fs.calls : i.render.calls, tris: fs ? fs.triangles : i.render.triangles, ms: Math.round(g.stats.avgMs) }; });
             await draw(false);
@@ -174,13 +178,13 @@ try {
         const vp = await page.evaluate(async () => {
             const g = window.__NH, k = g.activities.keys;
             if (g.mode === 'drive') { g.vehicle.vel.set(0, 0, 0); g.exitVehicle(); }
-            g.hour = 17.5;
+            g.hour = 16.5;
             k.startView('sunset', -6100, 4050, 2.2, Math.PI, 0.02);
             return g.activities.current ? g.activities.current.kind : 'none';
         });
         await waitFrames(60);
         const vp2 = await page.evaluate(() => ({ hour: window.__NH.hour, cam: !!window.__NH.debugCam, seen: (window.__NH.progress.keys || {}).sunset || 0 }));
-        check(vp === 'view' && vp2.hour > 17.6 && (vp2.cam || vp2.seen > 0), `the sunset viewpoint runs (hour ${vp2.hour.toFixed(2)})`);
+        check(vp === 'view' && vp2.hour > 16.6 && (vp2.cam || vp2.seen > 0), `the sunset viewpoint runs (hour ${vp2.hour.toFixed(2)})`);
         await page.evaluate(() => window.__NH.activities.endActivity());
     }
 
