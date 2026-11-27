@@ -13,4 +13,4 @@ web/assets/*
 !web/assets/MANIFEST.json
 web/dist/
 web/tools/__pycache__/
-web/test/shots/wip*
+web/test/shots/
