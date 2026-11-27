@@ -437,7 +437,7 @@ export class KeysActivities {
         this.buoys = [];
         for (let k = 0; k < 3; k++) {
             const z = p.z + (k - 1) * 220;
-            for (let x = centreX(z) + 600; x < centreX(z) + 920; x += 10) if (this.H(x, z) > -1.6 && this.H(x, z) < -0.5) { this.buoys.push({ x, z }); break; }
+            for (let x = centreX(z) + 600; x < centreX(z) + 920; x += 10) if (this.H(x, z) > -2.3 && this.H(x, z) < -1.2) { this.buoys.push({ x, z }); break; }
         }
         if (this.buoys.length < 2) return;
         this.footMarker('snorkel', s.x - 4, s.z, 'Reef trip', 'E: snorkel the reef (swim or take a boat out to the buoys)', () => this.startSnorkel());

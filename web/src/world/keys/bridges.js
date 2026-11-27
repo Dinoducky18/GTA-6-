@@ -122,7 +122,16 @@ export class KeysBridges {
         }
     }
 
-    update(night) { this.mat.userData.uNight.value = night; }
+    // camPos, reach (m): the far mesh is left out when the camera is further than reach from
+    // every bridge (the city's views pay nothing for it)
+    update(night, camPos, reach) {
+        this.mat.userData.uNight.value = night;
+        if (this.far && camPos) {
+            let near = false;
+            for (const m of this.group.children) { const c = m.geometry.boundingSphere; if (c && (c.center.x - camPos.x) ** 2 + (c.center.z - camPos.z) ** 2 < (reach + c.radius) ** 2) { near = true; break; } }
+            this.far.visible = near;
+        }
+    }
 }
 
 // (for the tests: the lattice row of the east-west leg)

@@ -209,7 +209,7 @@ export class World {
         this.city.update(dt, camPos, this.sky, this.weather);     // (laps of its own: streaming, instances, terrain...)
         if (P) pt = P.now();
         this.landmarks.update(dt, this.time, hour, this.sky.dusk);
-        if (this.keysBridges) this.keysBridges.update(this.sky.night);
+        if (this.keysBridges) this.keysBridges.update(this.sky.night, camPos, Math.max(2500, quality.drawDistance * 4));
         this.farCull.update(camPos, quality.drawDistance * 1.6, this.farKeep);
         this.lastCam.copy(camPos);
         this.rain.update(dt, this.time, camPos, this.weather, 1 - this.sky.night * 0.8);

@@ -203,7 +203,7 @@ export function keysSeabed(x, z, out) {
         // the ocean side: a gentle slope out to the reef, the reef itself, then deep water
         h -= 2.2 * smoothstep(250, 650, L.d);
         const reef = reefAt(x, z, L);
-        if (reef > 0) h = lerp(h, -0.9 - 0.7 * fbm2(x / 12, z / 12, 2, SEED + 13), reef);
+        if (reef > 0) h = lerp(h, -1.75 - 0.6 * fbm2(x / 12, z / 12, 2, SEED + 13), reef);     // (below the depth the sea's foam bands reach)
         h = lerp(h, -26, smoothstep(880, 1250, L.d));
     } else {
         h -= 0.8 * smoothstep(500, 1400, L.d);
@@ -290,7 +290,7 @@ export function keysSeabedColor(x, z) {
     const reef = reefAt(x, z, L);
     if (reef > 0) {
         const m = noise2(x / 9, z / 9, SEED + 22);
-        const cr = m > 0.25 ? [150, 70, 78] : m > -0.2 ? [128, 96, 52] : [62, 96, 70];
+        const cr = m > 0.25 ? [120, 40, 60] : m > -0.2 ? [110, 72, 30] : [40, 70, 48];
         r = lerp(r, cr[0], reef); g = lerp(g, cr[1], reef); b = lerp(b, cr[2], reef);
     }
     return [r, g, b, w];

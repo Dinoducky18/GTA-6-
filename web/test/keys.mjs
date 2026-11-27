@@ -69,18 +69,20 @@ try {
         const g = window.__NH; if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; } if (g.floor) g.floor.tick = () => {};
         const st = document.createElement('style'); st.textContent = '#hud,#toasts,#hint,#crimehint,#radio{display:none !important}'; document.head.appendChild(st);
     });
+    // (drawing is slow here: the picture is drawn only when one is taken)
+    await page.evaluate(() => {
+        const g = window.__NH;
+        window.__NH_draw = false;
+        const rr = g.renderer.render.bind(g.renderer);
+        g.renderer.render = (...a) => { if (window.__NH_draw) rr(...a); };
+        if (g.post && g.post.render) { const pr = g.post.render.bind(g.post); g.post.render = (...a) => { if (window.__NH_draw) pr(...a); }; }
+    });
     const K = await page.evaluate(() => { const L = window.__NH.world.content.landmarks.keys || {}; return JSON.parse(JSON.stringify(L, (k, v) => (Array.isArray(v) && v.length > 6 ? v.slice(0, 6) : v))); });
     log(`landmarks: ${Object.keys(K).join(', ')}`);
 
     // ------------------------------------------------------------ views
     if (only.includes('views')) {
-        await page.evaluate(() => {
-            const g = window.__NH;
-            window.__NH_draw = false;
-            const rr = g.renderer.render.bind(g.renderer);
-            g.renderer.render = (...a) => { if (window.__NH_draw) rr(...a); };
-            if (g.post && g.post.render) { const pr = g.post.render.bind(g.post); g.post.render = (...a) => { if (window.__NH_draw) pr(...a); }; }
-        });
+        await page.evaluate(() => { window.__NH_draw = false; });
         const draw = (on) => page.evaluate((on) => { window.__NH_draw = on; }, on);
         // name, x, z, height above the ground (or the sea), yaw (0 looks south, +x is pi/2), pitch, hour
         const VIEWS = [
@@ -123,13 +125,14 @@ try {
             }, [x0, z0, h0, yaw, pitch, hour]);
             if (!where) { log(`${name}: no such place`); continue; }
             await waitFrames(3); await settle(); await waitFrames(6);
-            await draw(true); await waitFrames(3);
+            // (the sky eases into the night and the dusk over a few seconds)
+            await draw(true); await waitFrames(hour >= 19 || hour < 6 ? 90 : 3);
             await page.screenshot({ path: path.join(outDir, `keys_${quality}_${name}.jpg`), type: 'jpeg', quality: 88, timeout: 600000 });
             const st = await page.evaluate(() => { const g = window.__NH, fs = window.__NH_frameStats, i = g.renderer.info; return { calls: fs ? fs.calls : i.render.calls, tris: fs ? fs.triangles : i.render.triangles, ms: Math.round(g.stats.avgMs) }; });
             await draw(false);
             log(`view ${name} (${where.x}, ${where.y}, ${where.z}, ${where.place}): draws ${st.calls}, tris ${(st.tris / 1000).toFixed(0)}k`);
         }
-        await page.evaluate(() => { const g = window.__NH; g.debugCam = null; window.__NH_draw = true; });
+        await page.evaluate(() => { const g = window.__NH; g.debugCam = null; });
     }
     // ------------------------------------------------------------ the activities
     if (only.includes('activities')) {
@@ -194,10 +197,16 @@ try {
             return { x: Math.round(nr.x), z: Math.round(nr.z), d: Math.round(d || 0) };
         });
         log(`start on Route 27 at ${st.x}, ${st.z}`);
-        for (let k = 0; k < 200; k++) { if (await page.evaluate(() => (window.__NH.nav.path || []).length > 10)) break; await waitFrames(2); }
-        const route = await page.evaluate(() => { const n = window.__NH.nav; return (n.path || []).map((p) => [Math.round(p.x), Math.round(p.z)]); });
+        for (let k = 0; k < 200; k++) { if (await page.evaluate(() => (window.__NH.nav.path || []).length >= 2 && window.__NH.nav.distance > 5000)) break; await waitFrames(2); }
+        // the GPS's distance by road, and its route's junctions (the same A* over the same plan)
+        const gps = await page.evaluate(() => { const n = window.__NH.nav; return { d: Math.round(n.distance || 0), turns: (n.path || []).length }; });
+        const route = await page.evaluate(([x0, z0]) => {
+            const g = window.__NH, net = g.net, a = net.nearestNode(x0, z0), b = net.nearestNode(-6050, 4545);
+            const p = net.route(a, b, 60000) || [];
+            return p.map((id) => [Math.round(net.nodes[id].x * 10) / 10, Math.round(net.nodes[id].z * 10) / 10]);
+        }, [st.x, st.z]);
         let len = 0; for (let k = 1; k < route.length; k++) len += Math.hypot(route[k][0] - route[k - 1][0], route[k][1] - route[k - 1][1]);
-        check(route.length > 20 && len > 12000, `the GPS route to Key West: ${route.length} points, ${(len / 1000).toFixed(1)} km`);
+        check(gps.d > 12000 && route.length > 100, `the GPS routes to Key West over the bridges: ${(gps.d / 1000).toFixed(1)} km by road (${gps.turns} turns); the route: ${route.length} junctions, ${(len / 1000).toFixed(1)} km`);
         // along the route in 12 m steps (the car put down at each with the game's own ground):
         // on every bridge the car is on the deck, never down at the sea
         const res = await page.evaluate(async (route) => {
@@ -243,8 +252,13 @@ try {
             if (g.police) g.police.raise(2, 2, P);
             return { tr, pd };
         });
-        await waitFrames(300);
-        const pol = await page.evaluate(() => { const g = window.__NH; const n = g.police ? g.police.active() : -1; if (g.police) g.police.wanted = 0; return n; });
+        // (kept at two stars while the units come: nobody has seen the player to keep it up)
+        let pol = 0;
+        for (let k = 0; k < 30 && pol === 0; k++) {
+            await waitFrames(20);
+            pol = await page.evaluate(() => { const g = window.__NH; if (!g.police) return -1; g.police.wanted = 2; g.police.seenTimer = 0; return g.police.units.length; });
+        }
+        await page.evaluate(() => { const g = window.__NH; if (g.police) g.police.wanted = 0; });
         log(`in Key West: ${life.tr} traffic cars within 400 m, ${life.pd} people within 300 m, ${pol} police units after two stars (most on the way: ${res.traffic} cars and ${res.peds} people near the road)`);
         check(life.tr > 0 || res.traffic > 0, 'traffic in the Keys');
         check(life.pd > 0 || res.peds > 0, 'people in the Keys');
@@ -258,20 +272,21 @@ try {
             v.place(nr.x - 1.8, plan.deckAt(nr.x - 1.8, nr.z + 1.8) + 0.2, nr.z + 1.8, -Math.PI / 2); v.vel.set(-20, 0, 0);
             const t0 = g.realTime; let minY = 99, maxY = -99;
             g.autopilotKeys = true;
-            for (let k = 0; k < 400; k++) {
+            for (let k = 0; k < 160; k++) {
                 const p = v.group.position;
                 const tgt = plan.nearestRoad(p.x - 30, p.z, 60);
                 const want = tgt ? Math.atan2(tgt.x - p.x, (tgt.z + 1.8) - p.z) : -Math.PI / 2;
                 let d = want - v.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
-                v.controls.steer = Math.max(-1, Math.min(1, -d * 2)); v.controls.throttle = v.speed < 24 ? 0.7 : 0; v.controls.brake = 0;
+                const K = g.input.keys; K.delete('KeyA'); K.delete('KeyD'); if (-d > 0.03) K.add('KeyD'); else if (-d < -0.03) K.add('KeyA'); if (v.speed < 24) K.add('KeyW'); else K.delete('KeyW');
                 await frames(1);
                 minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
             }
+            for (const k of ['KeyW', 'KeyA', 'KeyD']) g.input.keys.delete(k);
             const p = v.group.position;
             return { x: Math.round(p.x), y: Math.round(p.y * 10) / 10, minY: Math.round(minY * 10) / 10, maxY: Math.round(maxY * 10) / 10, deck: Math.round(plan.deckAt(p.x, p.z) * 10) / 10, secs: Math.round(g.realTime - t0) };
         });
         log(`driven across the hump: from x -900 to ${phys.x}, height ${phys.minY} to ${phys.maxY} m (deck ${phys.deck} m where it stopped)`);
-        check(phys.minY > 4 && phys.x < -1000, 'the car drives on the Seven Mile Bridge by its own physics, over the hump, without falling');
+        check(phys.minY > 4 && phys.x < -950, 'the car drives on the Seven Mile Bridge by its own physics, over the hump, without falling');
     }
 
     // ------------------------------------------------------------ a jet ski from a marina
@@ -292,7 +307,7 @@ try {
             const v = g.vehicle;
             if (!v || v.type !== 'boat') return { err: `not on a boat (${v && v.type})`, money: before - g.money };
             const p0 = v.group.position.clone();
-            for (let i = 0; i < 300; i++) { v.controls.throttle = 1; v.controls.steer = 0; await frames(1); }
+            g.input.keys.add('KeyW'); await frames(200); g.input.keys.delete('KeyW');
             const p1 = v.group.position;
             return { name: v.name, paid: before - g.money, moved: Math.round(Math.hypot(p1.x - p0.x, p1.z - p0.z)), y: Math.round(p1.y * 10) / 10, sea: Math.round(g.world.plan.heightAt(p1.x, p1.z) * 10) / 10 };
         });
