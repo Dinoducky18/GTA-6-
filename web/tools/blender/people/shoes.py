@@ -73,11 +73,11 @@ def loft_left(d):
     yb = y0 + sole * 0.55      # (the upper's bottom, inside the sole)
     zs = [p[2] for p in left if p[1] < ANKLE[1] + 0.3]
     z0, z1 = min(zs) - pad, max(p[2] for p in left if p[1] < SOLE_Y + 0.6) + d['toe']
-    N = 12
+    N = 11
     collar = SOLE_Y + d['collar']
     rings = []
     sole_rings = []
-    secs = 14
+    secs = 12
     # measured per cross section, then smoothed along the foot (a shoe's last is a smooth shape,
     # the toes under it are not)
     M = []

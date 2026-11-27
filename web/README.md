@@ -5553,6 +5553,39 @@ and skin follow the descriptions written for them in `roster.js`.
 | High | 4, to 9 m | 20, to 28 m | 2, 5,000 | the same |
 | Ultra | 6, to 11 m | 30, to 36 m | 4, 5,000 | the same |
 
+**Round 5: detail made in Blender, at the same cost.** The generators are in
+`web/tools/blender/people/` (Blender's Python module, `bpy` 5.0; they read the MakeHuman sources
+that `fetch_assets.mjs` downloads) and what they make is committed in `web/models/people/`.
+`build.mjs` (`peopleModels`) puts those files into the people pack's own index, so the lite build
+has none of them; `humanpack.js` and `peoplemodels.js` read them.
+
+| File (web/models/people/) | Made by | What it is | How the game uses it | Cost in play |
+| --- | --- | --- | --- | --- |
+| `detail_skin_ao.webp` (32 KB) | `skin_ao.py` | ambient occlusion of the base mesh in the skin layout: ears, nostrils, eye sockets, the line of the lips, between the fingers and toes, armpits | multiplied into each of the 16 skin textures once while loading (a little warmer in the creases) | none (same textures) |
+| `detail_outfit_<outfit>.webp` (12, 15 to 27 KB) | `outfit_detail.py` | each outfit hung on the body, a folded copy (bunched at elbows, knees, waist, armpits and over the shoes), its occlusion and fold shading baked onto the plain cloth, seam lines and stitches along the borders of the texture's pieces | multiplied into the outfit's texture once; folds survive any dye (tints follow brightness) | none |
+| `detail_far_shade.webp` (16 KB) | `far_detail.py` | a long-sleeved shirt, trousers and running shoes, folded, their shading baked into the BODY's layout: collar, belt line, folds at elbows and knees, toe and heel of the shoe | kept in the skin textures' alpha (unused before); the far level shades its painted clothes by it | none |
+| `shoes.glb` (730 KB) | `shoes.py`, `quantize_glb.mjs` | six original shoes: loafers, running shoes, work boots, laced leather shoes, trainers, canvas shoes; a loft of cross sections measured from the foot and smoothed, a separate wider sole, laces, toe caps, seams, stitches and tread painted and baked with their occlusion into a 256 px texture each; a mid level by decimation | replace the pack's `shoes01` .. `shoes06` under the same names (every shop item and townsperson keeps its shoes); fitted to the foot by five anchors heel to toe (they stretch and bend at the ball with the foot, keep their smooth shape on every body) | fewer triangles than before (below) |
+
+The far level (everyone past the nearest few; at Low, past 4 people or 12 m) used to paint its
+clothes by numbers per vertex of a 741-polygon body, so every collar, sleeve and hem zigzagged
+across its triangles and the clothes looked like body paint. Now where clothes reach is read from
+a small texture made while loading (`farCoverage`, 256 x 256, 256 KB, no mipmaps) from the
+13,000-vertex base mesh: the edges are smooth curves a pixel soft, a hem or collar is a thin
+darker line, a belt line sits at the waist, and the cloth is shaded by `detail_far_shade`. The
+same 741 polygons and the same draw calls.
+
+| Shoe | Triangles before (near / mid) | After (near / mid) |
+| --- | --- | --- |
+| shoes01, shoes04 | 3,320 / 995 | 2,896 / 868 |
+| shoes02, shoes05, shoes06 | 3,064 / 918 | 2,896 / 868 |
+| shoes03 (boots) | 4,128 / 1,237 | 3,424 / 1,026 |
+
+To make them again (after `node web/tools/fetch_assets.mjs`):
+
+    uv venv -p 3.11 /tmp/bpyenv && uv pip install --python /tmp/bpyenv/bin/python bpy
+    for s in skin_ao outfit_detail far_detail shoes; do /tmp/bpyenv/bin/python web/tools/blender/people/$s.py; done
+    python3 -I web/tools/blender/people/to_webp.py
+
 Hair goes from strands to cards (a few hundred wide ribbons from the same guides) to a
 shell (under a hundred, to 55 m) to the hair painted on the scalp; the count shrinks and
 the width grows with distance so the outline does not change from one to the next.

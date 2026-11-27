@@ -676,7 +676,8 @@ export class Humans {
             if (!f) throw new Error(`people: no clothes called ${name}`);
             const g0 = this.clothZones(this.fittedGeo(f), f.kind, name === 'male_worksuit01');
             this.zoneLum(g0, this.clothLayer[name], this.q.cloth);
-            mk(`${name}0`, g0, cap0, cnt, 'cloth', { full: true });
+            // (the round 5 shoes carry the near and the mid level's vertices: each piece keeps its own)
+            mk(`${name}0`, f.r5 ? this.compact(g0, f) : g0, cap0, cnt, 'cloth', { full: true });
             mk(`${name}1`, this.compact({ ...g0, idx: f.idx1 || f.idx }, f), cap1, cnt, 'cloth');
         }
         // hats, glasses, bags
