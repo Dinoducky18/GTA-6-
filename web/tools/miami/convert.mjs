@@ -620,6 +620,8 @@ const blds = [];
             case 'Design District': case 'Wynwood': if (area > 3000) return lv(4, 12); if (area > 600) return lv(1, 3); return lv(1, 2);
             case 'Star Island': case 'Palm Island': case 'Hibiscus Island': case 'Venetian Islands': case 'Fisher Island': return area > 1500 ? lv(3, 8) : 2;
             case 'PortMiami': case 'Watson Island': return area > 2000 ? 3 : 1;
+            // Calle Ocho and the streets round it: one and two storeys, a few walk-ups and blocks of flats
+            case 'Little Havana': case 'Shenandoah': case 'The Roads': if (area > 3000) return lv(3, 8); if (area > 900) return lv(2, 3); return area > 200 ? lv(1, 2) : 1;
             default: if (area > 3000) return lv(4, 10); if (area > 600) return lv(2, 4); return area > 180 ? lv(1, 2) : 1;
         }
     };
