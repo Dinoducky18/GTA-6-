@@ -170,6 +170,11 @@ export function installEverglades(game) {
                 v.dryT = under < 0 ? (v.dryT || 0) + dt : 0;
                 if (v.dryT > 6 || !game.vehicles.includes(v)) { EV.stalled.delete(v); if (v.swampSpec) { v.spec.torque = v.swampSpec.torque; v.spec.power = v.swampSpec.power; } v.stalledInSwamp = false; if (v === game.vehicle) game.ui.message('It starts again.', 2); }
             }
+            // in deep water a car floats (air in the cabin): pushed up until a little of it shows
+            if (swampy && under > 0.6 && v.vel && W.waterLevelAt(p.x, p.z) - plan.heightAt(p.x, p.z) > 1.4) {
+                v.vel.y += dt * 9.8 * Math.min(1.2, (under - 0.6) * 1.5);
+                v.vel.y *= 1 - Math.min(1, dt * 2);
+            }
             // mud pulls: off the road in the swamp, a car (not the buggy) slows
             if (swampy && !buggy && plan.heightAt(p.x, p.z) < 0.5 && v.vel) {
                 const k = Math.min(1, dt * (under > -0.2 ? 0.9 : 0.4));

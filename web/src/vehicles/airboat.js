@@ -159,16 +159,17 @@ export class Airboat {
         // (on dry ground only a little way, and only slowly)
         if (surf === 'dry' && Math.abs(vf) > 3.5) aF -= Math.sign(vf) * 6;
         // sideways: it slides, more on open water, less in the grass, hardly on land
-        const side = surf === 'water' ? 0.7 : surf === 'grass' ? 1.2 : surf === 'mud' ? 2.4 : 6;
+        const side = surf === 'water' ? 1.5 : surf === 'grass' ? 2.3 : surf === 'mud' ? 3.5 : 7;
         let nvf = vf + aF * dt, nvs = vs - vs * Math.min(1, side * dt);
         // steering: the rudders in the propeller's wash and in the air going by
         const wash = 0.75 * thr + 0.35 * clamp(Math.abs(vf) / 10, 0, 1);
         const wantRate = -c.steer * 1.25 * wash * (surf === 'dry' ? 0.4 : 1);
         this.yawRate += (wantRate - this.yawRate) * Math.min(1, dt * 2.6);
         this.yaw = wrapAngle(this.yaw + this.yawRate * dt);
+        // (back to the world in the old heading: the hull turns, its momentum does not at once, so it slides)
+        this.vel.x = fx * nvf + fz * nvs;
+        this.vel.z = fz * nvf - fx * nvs;
         const nfx = Math.sin(this.yaw), nfz = Math.cos(this.yaw);
-        this.vel.x = nfx * nvf + nfz * nvs;
-        this.vel.z = nfz * nvf - nfx * nvs;
         // the bank: climbing a steep one stops it
         const nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.z * dt;
         const g0 = world.plan.heightAt(this.pos.x, this.pos.z), g1 = world.plan.heightAt(nx, nz);

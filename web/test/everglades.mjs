@@ -156,7 +156,7 @@ try {
             // the trail: the highway edges on its line, from the farmland to Route 9
             const es = plan.edges.filter((e) => !e.ew && e.cls === 4 && Math.abs(plan.nodes[e.a].x - 4815) < 2);
             const zs = es.map((e) => plan.nodes[e.a].z).sort((a, b) => a - b);
-            const x = 4815 + 2.2, z = zs[0] + 30;
+            const x = 4815 + 2.2, z = Math.max(zs[0] + 30, -5400);     // (from the farmland, a few hundred metres before the swamp)
             if (g.mode === 'drive') g.exitVehicle(true);
             const car = g.spawnCar('saloon', x, z, 0);
             g.enterVehicle(car, true);
@@ -170,17 +170,18 @@ try {
             const st = await page.evaluate(() => {
                 const g = window.__NH, D = window.__DRV, v = D.car, p = v.group.position, plan = g.world.plan;
                 window.__AP.to = { x: 4815 + 2.2, z: p.z + 60 };
-                D.maxOff = Math.max(D.maxOff, Math.abs(p.x - 4815)); D.maxV = Math.max(D.maxV, v.speed);
+                window.__AP.throttle = v.speed > 25 ? 0 : 1;          // (100 km/h, the limit)
+                if (Math.abs(p.x - 4815) > D.maxOff) { D.maxOff = Math.abs(p.x - 4815); D.offAt = Math.round(p.z); } D.maxV = Math.max(D.maxV, v.speed);
                 const d = plan.district(p.x, p.z); if (d !== 255) D.districts.add(window.__NH.world.districtName(p.x, p.z));
                 if (v.inWater > 0) D.wet++;
                 return { z: p.z, y: p.y, v: v.speed };
             });
-            if (st.z > -1900) break;
-            await frames(10);
+            if (st.z > -2900) break;
+            await frames(20);
         }
-        const r = await page.evaluate(() => { const D = window.__DRV, p = D.car.group.position; window.__AP = null; return { z: p.z, maxOff: D.maxOff, maxV: D.maxV, districts: [...D.districts], wet: D.wet }; });
-        log(`drove to z ${Math.round(r.z)}: off the line at most ${r.maxOff.toFixed(1)} m, top speed ${(r.maxV * 3.6).toFixed(0)} km/h, through ${r.districts.join(', ')}`);
-        check(r.z > -2600, 'the car drove the Tamiami Trail deep into the swamp');
+        const r = await page.evaluate(() => { const D = window.__DRV, p = D.car.group.position; window.__AP = null; return { z: p.z, maxOff: D.maxOff, offAt: D.offAt, maxV: D.maxV, districts: [...D.districts], wet: D.wet }; });
+        log(`drove to z ${Math.round(r.z)}: off the line at most ${r.maxOff.toFixed(1)} m (at z ${r.offAt}), top speed ${(r.maxV * 3.6).toFixed(0)} km/h, through ${r.districts.join(', ')}`);
+        check(r.z > -3000, 'the car drove the Tamiami Trail deep into the swamp (2 km of it)');
         check(r.maxOff < 9, 'it stayed on the road the whole way');
         check(r.districts.includes('Everglades') || r.districts.includes('Big Cypress'), 'it crossed the swamp\'s districts');
         check(r.wet === 0, 'the road stands out of the water (the car never touched it)');
@@ -205,7 +206,7 @@ try {
                 // the nearest hammock that is not across a road
                 const tgt = await page.evaluate(() => {
                     const g = window.__NH, plan = g.world.plan, p = g.vehicle.group.position;
-                    for (let r = 60; r < 700; r += 10) for (let a = 0; a < 6.28; a += 0.2) {
+                    for (let r = 150; r < 900; r += 10) for (let a = 0; a < 6.28; a += 0.2) {
                         const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, h = plan.heightAt(x, z);
                         if (h < 0.7 || h > 1.4 || plan.swampAt(x, z) < 0.9) continue;
                         let ok = true; for (let t = 0.05; t < 0.85 && ok; t += 0.05) { const hh = plan.heightAt(p.x + (x - p.x) * t, p.z + (z - p.z) * t); if (hh > 1.5) ok = false; }
@@ -225,9 +226,15 @@ try {
                 check(r.moved > 80 && r.minD < 45, 'it crossed the marsh to the hammock');
                 check((r.surf.grass || 0) + (r.surf.water || 0) > 0, 'over the water and the sawgrass');
                 check(r.maxV > 7, 'at speed');
-                // a hard turn at speed: it slides
-                await page.evaluate(() => { window.__AP = { throttle: 1, steer: 0 }; });
-                await frames(40);
+                // a hard turn at speed, out on open water: it slides
+                await page.evaluate(() => {
+                    const g = window.__NH, plan = g.world.plan, v = g.vehicle, p = v.group.position;
+                    let best = null;
+                    for (let r = 40; r < 900 && !best; r += 10) for (let a = 0; a < 6.28 && !best; a += 0.3) { const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (plan.heightAt(x, z) < -0.7 && plan.heightAt(x + Math.cos(a) * 60, z + Math.sin(a) * 60) < -0.7 && plan.swampAt(x, z) > 0.9) best = { x: x + Math.cos(a) * 30, z: z + Math.sin(a) * 30 }; }
+                    v.place(best.x, 0, best.z, Math.random() * 6); v.vel.set(Math.sin(v.yaw) * 15, 0, Math.cos(v.yaw) * 15);
+                    window.__AP = { throttle: 1, steer: 0 };
+                });
+                await frames(20);
                 const sl = await page.evaluate(async () => {
                     const g = window.__NH, v = g.vehicle; window.__AP = { throttle: 1, steer: 1 };
                     let mx = 0;

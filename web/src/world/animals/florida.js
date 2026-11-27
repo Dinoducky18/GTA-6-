@@ -348,7 +348,7 @@ export class Florida {
                 const d = this.go(a, o.x, o.z, 8, dt, 6);
                 a.y = Math.max(W.groundAt(a.x, a.z), W.waterLevelAt(a.x, a.z) - 0.3 * a.scale);
                 if (d < 1.2 + a.len * 0.3) {
-                    if (!o.dead) A.kill(o, 'animal', null, false);
+                    if (!o.dead) A.kill(o, null, { x: a.x, y: a.y, z: a.z }, false);      // (taken by a gator: nobody's crime)
                     this.kills++;
                     a.state = 'grab'; a.t = 7; A.call(a, 'splash', 1);
                     const E = game.everglades; if (E && E.splash) E.splash(a.x, W.waterLevelAt(a.x, a.z), a.z, 16, 1.3);

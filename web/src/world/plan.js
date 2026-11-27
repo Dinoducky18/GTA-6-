@@ -480,7 +480,8 @@ export class Plan {
                 if (x > 3000 && z > -7300 && z < 600) {
                     sw = swampMask(x, z, this.cityDepth(x, z, sp[0]));
                     // (the flats offshore only off the swamp's own coast, not off the seaport)
-                    if (sp[1] < 0) sw *= smoothstep(4500, 4900, x);
+                    // (and not off its south shore: the southern edge of the map is the Florida Keys' piece)
+                    if (sp[1] < 0) sw *= smoothstep(4500, 4900, x) * smoothstep(-1500, -1900, z);
                     // (and out over the sea's flats off the mangrove coast, to 400 m)
                     const m = sw * smoothstep(-440, -330, sp[1]);
                     if (m > 0) h = lerp(h, marshHeight(x, z, sp[1], smoothstep(1500, 300, Math.hypot(x - BC[0], z - BC[1]))), m);

@@ -9,7 +9,8 @@
 //        with nothing drawn, against BUDGET[level].scriptMs, over8, worstMs and allocKB. Times
 //        depend on the machine: the budgets are for the build machine and have room in them.
 //
-// Views (all by day, clear, from a fixed camera): 'street' (a Downtown street at eye
+// Views (all by day, clear, from a fixed camera; 'swamp' and 'swamphigh': the Everglades at
+// (5000, -2700), eye height and 40 m up): 'street' (a Downtown street at eye
 // height, the view of web/test/render.mjs), 'chase' (behind and above the player's car)
 // and 'high' (40 m over Downtown, looking along it: the worst case for draw distance).
 // Every renderer.render() of a frame is counted, shadow maps (and the wet-road mirror
@@ -92,6 +93,16 @@ try {
         const waitFrames = async (n) => { const f0 = await page.evaluate(() => window.__NH.stats.frames); await page.waitForFunction((f) => window.__NH.stats.frames >= f, f0 + n, { timeout: 1800000, polling: 200 }); };
         const view = (kind) => page.evaluate((kind) => {
             const g = window.__NH, plan = g.world.plan;
+            // (the Everglades: a fixed spot in the south of Cedar Fork, the same coordinates as the
+            // farmland that was there, at eye height and from 40 m, looking south-east over it)
+            if (kind === 'swamp' || kind === 'swamphigh') {
+                const x = 5000, z = -2700, gy = Math.max(0, g.world.groundAt(x, z));
+                g.debugCam = { x, y: gy + (kind === 'swamp' ? 1.9 : 40), z, yaw: 2.4, pitch: kind === 'swamp' ? -0.04 : -0.22 };
+                const hud = document.getElementById('hud'); if (hud) hud.style.visibility = 'hidden';
+                g.hour = 13; g.settings.dayMinutes = 100000;
+                g.world.weather.setting = 'clear'; g.world.weather.set('clear', true); g.world.weather.wet = 0;
+                return;
+            }
             const nr = plan.nearestRoad(2, 625, 900), e = nr.edge, A = plan.nodes[e.a], B = plan.nodes[e.b];
             const len = Math.hypot(B.x - A.x, B.z - A.z) || 1, yaw = Math.atan2(B.x - A.x, B.z - A.z);
             if (kind === 'chase') {

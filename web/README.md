@@ -131,7 +131,7 @@ The game's land is one piece of about 120 km² in three counties of about 40 km�
 | --- | --- |
 | Meridian County (urban) | The city of Port Meridian. Its peninsula in the south is the island the game used to be, at the same coordinates (Downtown, the Old Quarter, the Boardwalk, Harborside, the Rustbelt, the Airfield, Pine Ridge, Sunset Hills: saved games and the forty postcards are where they were). North of the ridge the city has grown: Midtown and Uptown (lower towers, shops, parking garages), Northgate and College Park (brick tenements round yards, slabs of flats, a water tower), Foundry Row and Ironworks (industry). Palms line the avenues; hotels and rendered houses take pastel colours (the photographic build) |
 | Brightwater County (suburban) | West of the Cedar River. Detached houses in weatherboard and brick with garages, drives, garden paths, fences, hedges, sheds and pools; streets that curve, about four in ten ending in a cul-de-sac with a turning circle; collector streets; schools with a bus, parks with a gazebo, strip malls with car parks, petrol stations (EXXON, TEXACO, BP, SHELL, CHEVRON and GAS & GO as lettering only); the village of Brightwater on Route 3; the golf course Brightwater Greens with greens, flags and bunkers and a clubhouse; leafier districts (Willow Creek, Northshore, Elmwood) where every other lot is left as woods; a lighthouse |
-| Cedar Fork County (rural) | East of the river. Fields several lots large (wheat, maize, soya, hay with bales, plough, pasture with board fences), farmsteads with a farmhouse, a red barn, silos, a machine shed, a tractor and a windbreak; farm tracks of earth; the small town of Cedar Fork with a main street of shops, a church, a school, a grain elevator; Harlow Lake with a boat house; Blackpine Forest and its hills; the Stonecut quarry (a pit with terraces, the crusher, heaps); the Millbrook sawmill; cabins in the woods |
+| Cedar Fork County (rural) | East of the river. In the south and east the Everglades (below, "The Everglades"). Fields several lots large (wheat, maize, soya, hay with bales, plough, pasture with board fences), farmsteads with a farmhouse, a red barn, silos, a machine shed, a tractor and a windbreak; farm tracks of earth; the small town of Cedar Fork with a main street of shops, a church, a school, a grain elevator; Harlow Lake with a boat house; Blackpine Forest and its hills; the Stonecut quarry (a pit with terraces, the crusher, heaps); the Millbrook sawmill; cabins in the woods |
 
 ### The whole map filled (`world/districts/`)
 
@@ -2508,6 +2508,71 @@ measured here (tens of milliseconds) fell in trivial functions (drawing the lead
 pigeon's step) and are pauses of the shared machine, not work; the numbers to compare are
 the medians and the 99th percentiles.
 
+## The Everglades
+
+Code: `web/src/world/everglades/` (`swamp.js` the shape of the swamp, its ground and its
+roads, `content.js` what stands on it, `flora.js` the sawgrass and lily pads),
+`web/src/game/everglades/` (`index.js` the swamp in play, `activities.js` the things to do),
+`web/src/vehicles/airboat.js`, `web/src/world/animals/species_florida.js` and `florida.js`
+(the animals). Hooked in by one line in `game.js` (`installEverglades`), a few lines in
+`plan.js`, `lots.js`, `animals.js` and `water.js`, and the new tree types.
+
+| Part | What is there |
+| --- | --- |
+| The swamp | The south and east of Cedar Fork County where Amber Fields' farmland ran down to the sea (Amber Fields moved north, beside Cedar Fork): **12.7 km²**, water and all (`plan.swampArea`). Three districts: **Everglades** (sawgrass prairie), **Big Cypress** (cypress domes and strands) and **Mangrove Coast** (by distance from the sea). Sawgrass prairie a hand deep under the water, sloughs and lakes, hardwood hammocks (islands of trees a metre up), cypress domes (round hollows, the tallest trees in the middle), mud banks along the sloughs, red mangroves on the coast and on keys out on the flats off the east coast. The southern shore is left clear (the Florida Keys piece) |
+| Roads | **US-41 / Tamiami Trail**: a dead straight highway of 4.3 km from the farmland south across the marsh to Route 9, on an embankment 2 m above the water, its canal along the west side; **levee roads** (dirt, on embankments) east-west and north-south with a canal beside each; culverts where a road crosses a canal, locks along the Trail's canal |
+| Trees | New tree types in the shared tree fields (near and far versions, instanced): red mangrove on arching stilt roots, bald cypress with a flared base, knees round it and Spanish moss, cabbage palm, live oak with grey moss hanging from its limbs |
+| Sawgrass, lily pads | `SwampFlora`: tufts of sawgrass round the camera (olive to straw gold, swaying), a far field of bigger clumps to 200 to 360 m, lily pads with a few white flowers on the open water; three instanced draws, both builds, every quality; beyond them the terrain's own sawgrass gold |
+| Water | The swamp's water is the sea's level. In the marsh it is still (waves damped, no surf), tea coloured; the shallows fade under the grass with distance |
+| Places | On fill pads beside the Trail: the visitor centre and ranger station, the gator park (a fenced pen), the airboat tour dock with its cafe and "AIRBOAT RIDES" lettering and a long dock, a craft village of thatched stalls (generic crafts and food), the shell of a closed theme park ("SWAMP KINGDOM"). By the levees: the old trading post, the cypress boardwalk trail (a raised plank walk to an overlook), two fish camps with stilt shacks. Away from every road: a drug lab on a hammock, a smugglers' airstrip, about 30 stilt shacks out on the water. On the map as "Everglades" |
+
+**Vehicles.** The **airboat** (`Airboat`, type `'boat'`): flat hull, the driver high in front
+of a caged propeller (it turns), rudders in the wash, the light aircraft's engine sound. It
+needs no depth: it glides on water, slower on sawgrass, slower still on mud, and grinds
+over short dry stretches; it turns at a standstill on the throttle, slides in fast turns,
+has no reverse (the brake only checks it); knocks wear its hull down and at nothing left
+the engine dies. Four rentals at the dock, one at each fish camp, one at the drug lab
+(somebody's: taking it is theft). The **swamp buggy** (`swampbuggy` in the catalogue): an
+open frame on four huge tyres, slow, through mud and shallow water; rentals at the dock and
+the visitor centre, and now and then in traffic in the swamp. **Police airboats**: wanted
+on the swamp's water, the police come in airboats (up to two), keep the chase going while
+they see the player and bust him if he stops beside them.
+
+**The water in play.** On foot the player wades (slower with the depth, splashes at each
+step) and swims in deep water. A car off the road in the swamp loses grip and is pulled
+back by the mud; with water over its floor the engine stalls (it starts again after a
+while on dry ground); in deep water it floats and drifts, and only after half a minute
+stuck is it taken back to the road. Splashes: one pooled instanced draw.
+
+**Things to do** (on the map, by rule from the places): the **airboat tour** (a loop of
+markers from the dock with the guide's lines, paid by the passengers), three **airboat
+races** through the channels (Shark Slough Run, Cypress Channels, Glades Dash), the
+**airboat time trial**, the **swamp buggy race** (a buggy is brought round), **fishing**
+at the dock and the fish camps (cast, wait, strike, reel: largemouth bass, gar and bluegill
+inland, snook and tarpon at the coast), the **python hunt** (the removal programme pays
+per Burmese python taken out of the swamp: shoot it or catch it, E), **twelve hidden
+packages** (stilt shacks, the drug lab, the theme park, the boardwalk, the airstrip, the
+keys). Best times under `progress.races['ev-...']`, the rest in `progress.everglades`
+(old saves load: it is made when first needed).
+
+**Animals** (`species_florida.js`, `florida.js`; the same three body plans and draws as
+every animal, placed by rule from the swamp's water, banks, shallows, hammocks and coast):
+American alligators (bask on banks lying flat, float with only the eyes and nostrils out,
+slide into the water when someone comes near on foot, lunge and bite if he comes closer
+or swims near, take an animal at the water's edge and drag it under; they can be shot and
+can kill the player), American crocodiles at the coast, Burmese pythons, Florida panthers
+(rare, at dusk), white-tailed deer, wild hogs, raccoons, armadillos, river otters in the
+canals, turtles on the banks; roseate spoonbills and American flamingos in flocks in the
+shallows (all up at a shot), great egrets, great blue herons, white ibis, anhingas with
+their wings out to dry, ospreys and turkey vultures circling; manatees in the canals and
+off the coast, nurse sharks and bull sharks (which bite a swimmer); green iguanas on low
+walls and at the foot of palms in the warm coastal districts and on the hammocks; gar,
+snook and tarpon. Hunting or feeding animals for fun is not a goal: only the python job.
+
+**Test.** `node web/test/everglades.mjs` (see "The test").
+
+MEASURED_EVERGLADES
+
 ## The four characters
 
 | | Home (by rule) | Car | Money | Carries | Driving, shooting, stealth, strength |
@@ -3200,6 +3265,7 @@ worker between frames, and a car the test places somewhere has to be there at on
 | `web/test/gfx_look.mjs` | the graphics audit: ten scenes at four levels, a picture and the cost of each (draw calls, triangles, programs, texture memory, drawn size, script ms, pixel-cost model) |
 | `web/test/gputime.test.mjs`, `web/test/boost.test.mjs` | no browser: the GPU timer against a fake context; the picture boost goes back before the floor's ladder |
 | `web/test/budget.mjs` | draw calls and triangles per view against the budgets; `--script 1` the game's own work in a frame as well |
+| `web/test/everglades.mjs` | the Everglades: the Tamiami Trail driven into the swamp, an airboat from the dock to a hammock (slides, no reverse), an alligator that slides away and then bites, spoonbills up at a shot, a car that stalls in a slough and floats in a canal; pictures of the marsh, mangroves, a cypress dome, a gator, flamingos, the airboat and the dock by day, dusk and night (`--quality low|high`) |
 | `web/test/floor30.test.mjs` | no browser: the real tuner and floor against a model machine from 0.25x to 5x an HD 620: 1 % low 30 within 20 s, no oscillation, margin, spikes, hand-made settings, saved state, failed tries |
 | `web/test/floorgame.mjs` | the ladder applied in the lite build: no program compiled, settings untouched, the tuner lowers a slow game |
 | `web/test/pacing.test.mjs` | no browser: the pace of frames on screens of 50 to 240 Hz, the measurement of the screen, the tuner's steps down and back up |
