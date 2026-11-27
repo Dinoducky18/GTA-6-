@@ -330,9 +330,10 @@ try {
         const down = await ev(() => {
             const g = window.__NH, N = g.social.news, h = N.heli, W = g.weapons;
             if (!h) return { none: true };
-            // (straight above the player's camera, in the open sky: nothing between)
-            const c = g.camera.position;
-            h.x = c.x; h.y = c.y + 35; h.z = c.z; N.H.heliMesh.position.set(h.x, h.y, h.z); N.H.heliMesh.updateMatrixWorld(true);
+            // (high above the player, in the open sky)
+            // (the ray starts 12 m under it: whatever the camera stands under is not in the way)
+            const c0 = g.camera.position, c = { x: c0.x, y: Math.max(c0.y, g.world.groundAt(c0.x, c0.z, 1e9)) + 60, z: c0.z };
+            h.x = c.x; h.y = c.y + 12; h.z = c.z; N.H.heliMesh.position.set(h.x, h.y, h.z); N.H.heliMesh.updateMatrixWorld(true);
             const dx = 0, dy = 1, dz = 0;
             let hits = 0, kinds = '';
             for (let i = 0; i < 40 && !h.dead; i++) { const H = { kind: null }; W.cast(c.x, c.y, c.z, dx, dy, dz, 600, H); kinds = H.kind; if (H.kind === 'heli') { hits++; W.impact(H, dx, dy, dz, 45, true); } N.H.heliMesh.position.set(h.x, h.y, h.z); N.H.heliMesh.updateMatrixWorld(true); }
