@@ -92,8 +92,9 @@ const FENCE_VERT = /* glsl */`
 const FENCE_GLSL = /* glsl */`
     if (vFence.x > 0.5) {
         float kind = floor(vFence.x + 0.5), u = vFence.y, h = vFence.z, Hh = vFence.w;
-        float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
         float pw = fwidth(u) + fwidth(h);
+        // a clean cut near the camera, an even thinning (dithered) where the bars get finer than a pixel
+        float dither = mix(0.5, fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), smoothstep(0.015, 0.06, pw));
         // a band of half-width w round the nearest multiple of p, antialiased to a coverage
         #define BAND(x, p, w) (1.0 - smoothstep((w) - pw, (w) + pw, abs(fract((x) / (p) + 0.5) - 0.5) * (p)))
         float top = Hh - 0.2;       // (the boxes stand 0.2 m in the ground)
