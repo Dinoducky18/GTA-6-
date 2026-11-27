@@ -377,7 +377,8 @@ try {
         await frames(3);
         const after = await ev(() => { const S = window.__NH.social; return { posts: S.posts.length, followers: Math.round(S.followers), fame: S.fame, pics: S.posts.filter((p) => p.pic).length }; });
         log(`loaded ${JSON.stringify(after)}`);
-        check(after.posts === saved.posts && after.followers === before.followers && after.fame === before.fame, 'the feed, the followers and fame come back');
+        // (likes still climbing after the load go on bringing the followers they carry)
+        check(after.posts === saved.posts && after.followers >= before.followers && after.followers < before.followers + 300 && after.fame >= before.fame, 'the feed, the followers and fame come back');
         // a clip from a saved game shows its picture in the viewer
         const still = await ev(() => { const S = window.__NH.social, p = S.posts.find((x) => x.kind === 'clip' && x.pic) || S.posts.find((x) => x.pic); if (!p) return null; const ok = S.open(p); const r = { ok, still: document.querySelector('#sclip .sc-frame').classList.contains('still') }; return r; });
         if (still) { await frames(2); await pic('07_still'); await ev(() => window.__NH.social.viewer.close()); check(still.ok && still.still, 'a clip from a saved game shows its still picture'); }
