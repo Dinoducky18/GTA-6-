@@ -63,8 +63,9 @@ const putAway = async () => { if (!(await isOpen())) return; await key('KeyT'); 
 // from the home screen (highlight on the first app) to app number i with the arrows, then Enter
 const openApp = async (id) => {
     await putAway(); await takeOut();
-    const i = await ev((x) => window.__NH.phone.apps.findIndex((a) => a.id === x), id);
-    await key('ArrowDown', Math.floor(i / 3)); await key('ArrowRight', i % 3);
+    // (the home screen's own order: four across, the grid then the dock; phone/icons.js)
+    const i = await ev((x) => window.__NH.phone.items.findIndex((t) => t.dataset.app === x), id);
+    await key('ArrowDown', Math.floor(i / 4)); await key('ArrowRight', i % 4);
     await key('Enter');
     await until((x) => { const ph = window.__NH.phone; return ph.view && ph.view.app === x && ph.stack.length === 2; }, id, 20000);
 };
@@ -92,7 +93,7 @@ try {
     drawing = true; await draw(false);
     const start = await ev(() => { const g = window.__NH; return { phone: !!g.phone, apps: g.phone.apps.map((a) => a.id), programs: g.renderer.info.programs.length, mode: g.mode, calls: g.renderer.info.render.calls, hidden: document.getElementById('phone').classList.contains('hidden') }; });
     log(`started: ${JSON.stringify(start)}`);
-    check(start.phone && /^map,contacts,messages,jobs,weather,bank,camera,radio,stats(,property)?(,wardrobe|,style)?$/.test(start.apps.join()), `the nine apps are not there (${start.apps})`);
+    check(start.phone && /^map,contacts,messages,jobs,weather,bank,camera,radio,stats,uber,ubereats,instagram,photos,zillow,carvana,findmy,clock,settings(,property)?(,wardrobe|,style)?$/.test(start.apps.join()), `the eighteen apps are not there (${start.apps})`);
     check(start.hidden, 'the phone is on screen before T is pressed');
 
     // ------------------------------------------------------------------ every screen, in a car
@@ -104,19 +105,20 @@ try {
         let s = await state();
         const car = await ev(() => { const g = window.__NH, ph = g.phone; return { k: ph.k, held: g.people.playerFig.held === ph.mesh, vis: ph.mesh.visible, lock: !!document.pointerLockElement, state: g.state }; });
         log(`T in the car: ${JSON.stringify(s)} ${JSON.stringify(car)}`);
-        check(s.open && !s.hidden && s.depth === 1 && s.items >= 9 && s.items <= 11, `T did not show the home screen with nine apps (${JSON.stringify(s)})`);
+        check(s.open && !s.hidden && s.depth === 1 && s.items >= 18 && s.items <= 21, `T did not show the home screen with eighteen apps (${JSON.stringify(s)})`);
         check(car.k > 0.3 && car.state === 'playing', `the world is not running slower under the phone (k ${car.k}, ${car.state})`);
         check(car.held && car.vis, `the driver is not holding the phone (held ${car.held}, drawn ${car.vis})`);
         await pic('01_home_car');
         // the arrows and WASD move the highlight over the grid
         await key('ArrowRight'); await key('ArrowDown'); s = await state();
-        check(s.sel === 4, `Right and Down did not move the highlight to the fifth app (${s.sel})`);
+        check(s.sel === 5, `Right and Down did not move the highlight to the sixth app (${s.sel})`);
         await key('KeyA'); await key('KeyW'); s = await state();
         check(s.sel === 0, `A and W did not move it back (${s.sel})`);
         // every app opens with Enter and shows something; Backspace goes back
-        const names = { map: 'Map', contacts: 'Contacts', messages: 'Messages', jobs: 'Jobs', weather: 'Weather', bank: 'Bank', camera: 'Camera', radio: 'Radio', stats: 'Stats' };
+        const names = { map: 'Maps', contacts: 'Phone', messages: 'Messages', jobs: 'Jobs', weather: 'Weather', bank: 'Cash App', camera: 'Camera', radio: 'Spotify', stats: 'Stats', uber: 'Uber', ubereats: 'Uber Eats', instagram: 'Instagram', photos: 'Photos', zillow: 'Zillow', carvana: 'Carvana', findmy: 'Find My', clock: 'Clock', settings: 'Settings' };
         let n = 2;
         for (const id of start.apps) {
+            if (id === 'property' || id === 'wardrobe' || id === 'style') continue;      // (Zillow covers the properties piece's app; the wardrobe is another piece's screen)
             await openApp(id);
             await frames(2);
             s = await state();
@@ -462,14 +464,17 @@ try {
     if (run('radio')) {
         await onFoot();
         await openApp('radio');
-        await key('ArrowDown', 3); await key('Enter');      // the fourth station
+        // the fourth station's playlist row (under the player's controls)
+        const at = await ev(() => window.__NH.phone.items.findIndex((t) => t.dataset.station === '3'));
+        await ev((i) => window.__NH.phone.focus(i, true), at); await key('Enter');
         await frames(6);
-        const rd = await ev(() => { const g = window.__NH, A = g.audio; return { ear: g.phone.earphones, any: A.radioAnywhere, station: A.station, hud: document.getElementById('radio').textContent, gain: A.music ? A.music.gain.value : null, row: window.__NH.phone.items[3].rEl.textContent, mode: g.mode }; });
+        const rd = await ev(() => { const g = window.__NH, A = g.audio; return { ear: g.phone.earphones, any: A.radioAnywhere, station: A.station, hud: document.getElementById('radio').textContent, gain: A.music ? A.music.gain.value : null, row: window.__NH.phone.items.find((t) => t.dataset.station === '3').rEl.textContent, mode: g.mode }; });
         log(`radio on foot: ${JSON.stringify(rd)}`);
         check(rd.mode === 'foot' && rd.ear && rd.any && rd.station === 3 && /Low Tide/.test(rd.hud) && rd.row === 'playing', `the radio does not play through earphones on foot (${JSON.stringify(rd)})`);
         await pic('70_radio');
-        const rows = await ev(() => window.__NH.phone.items.length);
-        await key('ArrowDown', rows - 1 - 3); await key('Enter');      // Off (the last row: as many stations as the radio has)
+        // Pause (the big button of the player): the earphones come out
+        const pz = await ev(() => window.__NH.phone.items.findIndex((t) => t.dataset.ctl === 'pause'));
+        await ev((i) => window.__NH.phone.focus(i, true), pz); await key('Enter');
         await frames(4);
         const off = await ev(() => { const g = window.__NH, A = g.audio; return { ear: g.phone.earphones, any: A.radioAnywhere, station: A.station, hud: document.getElementById('radio').textContent }; });
         check(!off.ear && !off.any && off.station === -1 && !off.hud, `Off did not take the earphones out (${JSON.stringify(off)})`);

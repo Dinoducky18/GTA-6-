@@ -55,6 +55,18 @@ const com = vc('ARTIST=Flac Person', 'title=Lossless Tune');
 const flac = bytes('fLaC', [0, 0, 0, 34], new Array(34).fill(0), [0x84, (com.length >> 16) & 255, (com.length >> 8) & 255, com.length & 255], com);
 t = readTags(flac, 'w.flac');
 check(t.title === 'Lossless Tune' && t.artist === 'Flac Person' && t.from === 'vorbis', `FLAC: ${JSON.stringify(t)}`);
+// WAV: LIST INFO, and an "id3 " chunk
+const le16 = (v) => [v & 255, (v >> 8) & 255];
+const sub = (id, str) => { const e = [...enc8(str), 0]; if (e.length & 1) e.push(0); return [...bytes(id), ...le(e.length), ...e]; };
+const info = [...bytes('INFO'), ...sub('INAM', 'Wave Title'), ...sub('IART', 'Wave Artist')];
+const fmt = [...bytes('fmt '), ...le(16), ...le16(1), ...le16(1), ...le(8000), ...le(16000), ...le16(2), ...le16(16)];
+const dat = [...bytes('data'), ...le(100), ...new Array(100).fill(0)];
+const riffOf = (...chunks) => { const body = [...bytes('WAVE'), ...[].concat(...chunks)]; return Uint8Array.from([...bytes('RIFF'), ...le(body.length), ...body]); };
+t = readTags(riffOf(fmt, dat, [...bytes('LIST'), ...le(info.length), ...info]), 'w.wav');
+check(t.title === 'Wave Title' && t.artist === 'Wave Artist' && t.from === 'riff', `WAV LIST INFO: ${JSON.stringify(t)}`);
+const tag = Array.from(id3(3, [['TIT2', [0, ...bytes('Chunk Title')]], ['TPE1', [0, ...bytes('Chunk Artist')]]]).slice(0, 80));
+t = readTags(riffOf(fmt, dat, [...bytes('id3 '), ...le(tag.length), ...tag]), 'w.wav');
+check(t.title === 'Chunk Title' && t.artist === 'Chunk Artist', `WAV "id3 " chunk: ${JSON.stringify(t)}`);
 // no tags: the name
 t = readTags(new Uint8Array(1000), '03 - Artist Name - Song Name.wav');
 check(t.title === 'Song Name' && t.artist === 'Artist Name' && t.from === 'name', `no tags, "03 - Artist Name - Song Name.wav": ${JSON.stringify(t)}`);

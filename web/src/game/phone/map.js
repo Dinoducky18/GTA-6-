@@ -3,7 +3,8 @@
 // system's places with their kind), and the hospitals.
 
 import { CATS } from '../../ui/maps.js';
-import { row, line, dist, ICON } from './kit.js';
+import { row, line, head, el, dist, ICON } from './kit.js';
+import { miniMap } from './minimap.js';
 
 const SKIP = { waypoint: 1, objective: 1, police: 1, card: 1, package: 1, encounter: 1, cast: 1 };
 const NAMES = { 'free to take': 'Free vehicles', dealer: 'Motorbike dealers', outdoors: 'Fishing spots', sport: 'Sports and games', job: 'Jobs', nightlife: 'Bars and clubs', 'your home': 'Your home', 'your car': 'Your car' };
@@ -31,10 +32,30 @@ export function nearestPlaces(game) {
     return [...by.values()].sort((a, b) => a.d - b.d);
 }
 
+// (the next turn of the route, in words: game.nav's turn and how far it is)
+function turnText(nav) {
+    if (!nav || !nav.target) return 'No route set. Choose a place below.';
+    const t = nav.turn, d = nav.distance;
+    return `${t && t.text ? `${t.text}. ` : ''}${Number.isFinite(d) && d > 0 ? `${dist(d)} to ${nav.target.label || 'the waypoint'}` : nav.target.label || ''}`;
+}
+
 export function mapApp(game, phone) {
+    // Directions: the route on a bigger piece of the map, the next turn, the distance
+    const directions = () => phone.push('Directions', (s) => {
+        const nav = game.nav, t = nav && nav.target;
+        const mm = miniMap(s, game, { span: 900, fit: t ? [t] : null });
+        const c = el('div', 'ph-card', null, s);
+        const big = el('div', 'ph-big', t ? t.label || 'Waypoint' : 'No route', c);
+        const sub = el('div', 'ph-note', turnText(nav), c);
+        if (t) row(s, { title: 'End the route', sub: 'Clears the waypoint', icon: ICON.map, pick: () => { nav.clear('player'); phone.back(); } }).dataset.act = 'clear';
+        let n = 0;
+        return { tick: () => { if (++n % 2) return; mm.draw(); sub.textContent = turnText(nav); big.textContent = nav.target ? nav.target.label || 'Waypoint' : 'No route'; } };
+    });
     const open = (s) => {
         const list = nearestPlaces(game);
+        const mm = miniMap(s, game, { span: 650 });
         if (!list.length) { line(s, 'No places known yet.'); return null; }
+        head(s, 'Nearby');
         const rows = new Map();
         let set = null;
         for (const e of list) {
@@ -48,10 +69,12 @@ export function mapApp(game, phone) {
             r.dataset.key = e.key;
             rows.set(e.key, { r, e });
         }
+        row(s, { title: 'Directions', sub: game.nav && game.nav.target ? turnText(game.nav) : 'The route to the waypoint', icon: ICON.map, pick: directions }).dataset.act = 'directions';
         let n = 0;
         // the distances, once a second while the list shows (the rows stay where they are)
         const tick = () => {
             if (++n % 2) return;
+            mm.draw();
             for (const e of nearestPlaces(game)) {
                 const o = rows.get(e.key);
                 if (!o) continue;
@@ -63,5 +86,5 @@ export function mapApp(game, phone) {
         };
         return { tick };
     };
-    return { id: 'map', name: 'Map', icon: ICON.map, open };
+    return { id: 'map', name: 'Maps', icon: ICON.map, open };
 }

@@ -38,9 +38,16 @@ import { jobsApp } from './phone/jobs.js';
 import { weatherApp } from './phone/weather.js';
 import { bankApp } from './phone/bank.js';
 import { cameraApp } from './phone/camera.js';
-import { radioApp } from './phone/radio.js';
 import { statsApp } from './phone/stats.js';
 import { Services } from './phone/services.js';
+import { Look } from './phone/look.js';
+import { appName, appIcon, DOCK, ORDER, HIDDEN } from './phone/icons.js';
+import { uberApp, eatsApp, Eats } from './phone/rides.js';
+import { instagramApp, photosApp, Insta } from './phone/social.js';
+import { spotifyApp } from './phone/spotify.js';
+import { zillowApp, carvanaApp, carvanaTick, findMyApp } from './phone/homes.js';
+import { clockApp, settingsApp, Alarms } from './phone/tools.js';
+import { STATIONS } from '../audio/radio.js';
 
 const $ = (id) => document.getElementById(id);
 const SLOW = 0.5;                 // how much of its speed the world loses while the phone is out
@@ -76,13 +83,20 @@ export class Phone {
         this.lastMoney = null; this.lastWho = -1;
         this.cam = null;               // the camera app's state while it frames a photo
         this.padPrev = 0; this.padT = 0;
-        this.e = { root: $('phone'), body: $('ph-body'), clock: $('ph-clock'), title: $('ph-title'), screen: $('ph-screen'), keys: $('ph-keys'), badge: $('phonebadge') };
+        this.e = { root: $('phone'), body: $('ph-body'), bar: $('ph-bar'), clock: $('ph-clock'), title: $('ph-title'), screen: $('ph-screen'), keys: $('ph-keys'), badge: $('phonebadge') };
         this.svc = new Services(game, this);
         this.feed = new Feed(game, this);
+        this.eats = new Eats(game, this);
+        this.insta = new Insta(game, this);
+        this.alarms = new Alarms(game, this);
+        this.carvanaJob = null;
+        this.dir = 0;                  // which way the next screen slides in (1: deeper, -1: back)
         this.makeMesh();
+        this.look = new Look(this);    // the handset's look: iPhone or Samsung Galaxy (phone/look.js)
         this.hook();
-        // the apps (each a module in phone/)
-        for (const a of [mapApp, contactsApp, messagesApp, jobsApp, weatherApp, bankApp, cameraApp, radioApp, statsApp]) this.addApp(a(game, this));
+        // the apps (each a module in phone/; the internal ids stay, the lettering is phone/icons.js')
+        for (const a of [mapApp, contactsApp, messagesApp, jobsApp, weatherApp, bankApp, cameraApp, spotifyApp, statsApp,
+            uberApp, eatsApp, instagramApp, photosApp, zillowApp, carvanaApp, findMyApp, clockApp, settingsApp]) this.addApp(a(game, this));
         this.badge();
     }
 
@@ -91,6 +105,7 @@ export class Phone {
         if (!app || !app.id || typeof app.open !== 'function') return null;
         const i = this.apps.findIndex((a) => a.id === app.id);
         const a = { name: app.id, icon: ICON.app, ...app };
+        a.name = appName(a);           // (the home screen's lettering: "Phone", "Maps", "Cash App" ...)
         if (i >= 0) this.apps[i] = a; else this.apps.push(a);
         if (this.isOpen && this.stack.length === 1) this.render();
         return a;
@@ -112,7 +127,9 @@ export class Phone {
         this.badge();
         if (!m.quiet) {
             const t = msg.text.length > 64 ? `${msg.text.slice(0, 62)}...` : msg.text;
-            if (g.ui && g.ui.toast) g.ui.toast(`*${msg.from}*: ${t}`, { kind: 'info', icon: 'info', key: 'phone', secs: 5 });
+            // (out: a banner drops from the top of the phone; away: the HUD's notification)
+            if (this.isOpen && this.look) this.look.notify(msg.from, t, 'messages');
+            else if (g.ui && g.ui.toast) g.ui.toast(`*${msg.from}*: ${t}`, { kind: 'info', icon: 'info', key: 'phone', secs: 5 });
             this.buzz();
         }
         // (the inbox, if it is the screen showing, shows it at once)
@@ -132,7 +149,8 @@ export class Phone {
     buzz() {
         const g = this.game, A = g.audio;
         try {
-            if (A && A.ok && A.tone) { A.tone(155, 0.16, 0.11, 'square'); A.tone(155, 0.16, 0.11, 'square', 0, null, 0.19); }
+            if (this.look) this.look.ring();
+            else if (A && A.ok && A.tone) { A.tone(155, 0.16, 0.11, 'square'); A.tone(155, 0.16, 0.11, 'square', 0, null, 0.19); }
             const gp = g.input.gp, va = gp && gp.vibrationActuator;
             if (va && va.playEffect) va.playEffect('dual-rumble', { duration: 220, strongMagnitude: 0.5, weakMagnitude: 0.7 }).catch(() => {});
         } catch (e) { /* no sound, no rumble */ }
@@ -285,7 +303,7 @@ export class Phone {
         const g = this.game;
         if (this.isOpen || g.state !== 'playing') return false;
         this.isOpen = true;
-        this.stack = [{ title: '', render: (s) => this.home(s), cols: 3, sel: 0 }];
+        this.stack = [{ title: '', render: (s) => this.home(s), cols: 4, sel: 0 }];
         clearTimeout(this.hideTimer);
         this.e.root.classList.remove('hidden', 'down');
         g.input.holdLock = true;
@@ -295,7 +313,9 @@ export class Phone {
         this.tickT = 0;
         this.padPrev = -1; this.padT = 0.5;      // (what is held on the gamepad now is not a press)
         this.shown = (this.shown || 0) + 1;
+        this.dir = 0;
         if (app) this.openApp(app); else this.render();
+        if (this.look) this.look.shown();
         this.sound();
         return true;
     }
@@ -305,6 +325,7 @@ export class Phone {
         this.isOpen = false;
         while (this.stack.length) this.leave(this.stack.pop());
         this.items = [];
+        if (this.look) this.look.hidden();
         this.e.root.classList.add('down');
         clearTimeout(this.hideTimer);
         this.hideTimer = setTimeout(() => { if (!this.isOpen) { this.e.root.classList.add('hidden'); this.e.screen.textContent = ''; } }, 170);
@@ -320,18 +341,20 @@ export class Phone {
         const cur = this.view;
         if (cur) this.leave(cur);
         this.stack.push({ title, render, sel: 0, cols: opts.cols || 1, app: opts.app || (cur && cur.app) || null });
+        this.dir = 1;
         this.render();
     }
     openApp(id) {
         const a = this.apps.find((x) => x.id === id);
         if (!a) return false;
         if (this.stack.length > 1) { while (this.stack.length > 1) this.leave(this.stack.pop()); }
-        this.push(a.name, (s) => a.open(s, this), { app: a.id });
+        this.push(appName(a), (s) => a.open(s, this), { app: a.id });
         return true;
     }
     back() {
         if (this.stack.length <= 1) { this.hide(); return; }
         this.leave(this.stack.pop());
+        this.dir = -1;
         this.render();
     }
     // Draw the screen on top again (an app calls this when what it shows has changed).
@@ -345,35 +368,56 @@ export class Phone {
         try { r = v.render(s); } catch (e) { console.warn('phone screen', e); el('div', 'ph-note', 'This app could not be opened.', s); }
         if (typeof r === 'function') v.close = r;
         else if (r && typeof r === 'object') { v.close = r.close || null; v.tick = r.tick || null; v.key = r.key || null; v.frame = r.frame || null; if (r.cols) v.cols = r.cols; }
-        this.e.title.textContent = v.title || 'Tideline';
+        if (this.look) this.look.screen(this.stack.length, v.title || '', this.dir); else this.e.title.textContent = v.title || 'Tideline';
+        this.dir = 0;
         this.e.keys.textContent = v.keys || (this.stack.length > 1 ? 'Enter: choose   Backspace: back' : 'Enter: open   T: put away');
         this.items = Array.from(s.querySelectorAll('.ph-item, button')).filter((x) => !x.disabled);
         this.focus(Math.min(v.sel || 0, this.items.length - 1), true);
         this.e.clock.textContent = clock(this.game.hour);
         this.renders = (this.renders || 0) + 1;
     }
+    // The home screen: a widget (the time and the date), the grid of apps (four across, in
+    // phone/icons.js' order, then any other piece's), page dots, and the dock of four.
     home(s) {
+        const g = this.game, galaxy = this.look && this.look.id === 'galaxy';
+        const w = el('div', 'ph-widget', null, s);
+        const wt = el('b', null, clock(g.hour), w);
+        let place = '';
+        try { const p = g.playerPos(); place = g.world.districtName(p.x, p.z) || ''; } catch (e) { place = ''; }
+        el('span', null, place || 'Meridian', w);
+        if (galaxy) el('div', 'ph-search', 'Search', s);
         const grid = el('div', 'ph-grid', null, s);
-        for (const a of this.apps) {
-            const t = el('div', 'ph-item ph-tile', null, grid);
+        const tile = (a, parent) => {
+            const t = el('div', 'ph-item ph-tile', null, parent);
             t.dataset.app = a.id;
-            setIcon(el('span', 'ph-ico', null, t), a.icon);
+            t.appendChild(this.iconOf(a));
             el('span', 'ph-name', a.name, t);
             let n = 0;
             try { n = a.badge ? a.badge() | 0 : 0; } catch (e) { n = 0; }
+            if (a.id === 'messages') n = Math.max(n, this.unread());
             if (n > 0) el('i', 'ph-badge', String(n), t);
             t._pick = () => this.openApp(a.id);
-        }
+            return t;
+        };
+        const shown = this.apps.filter((a) => !(HIDDEN[a.id] && this.apps.some((b) => b.id === HIDDEN[a.id])));
+        const docked = DOCK.map((id) => shown.find((a) => a.id === id)).filter(Boolean);
+        const rest = shown.filter((a) => !docked.includes(a)).sort((a, b) => {
+            const ia = ORDER.indexOf(a.id), ib = ORDER.indexOf(b.id);
+            return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+        });
+        for (const a of rest) tile(a, grid);
         // the clothing piece's wardrobe, if that piece is in the game and has no app of its own
-        const st = this.game.style;
+        const st = g.style;
         if (st && typeof st.openWardrobe === 'function' && !this.apps.some((a) => a.id === 'wardrobe' || a.id === 'style')) {
-            const t = el('div', 'ph-item ph-tile', null, grid);
-            t.dataset.app = 'wardrobe';
-            setIcon(el('span', 'ph-ico', null, t), 'W');
-            el('span', 'ph-name', 'Wardrobe', t);
+            const t = tile({ id: 'wardrobe', name: 'Wardrobe', icon: 'W' }, grid);
             t._pick = () => { this.hide(); try { st.openWardrobe(); } catch (e) { console.warn(e); } };
         }
+        const dots = el('div', 'ph-dots', null, s); el('i', null, null, dots); el('i', null, null, dots);
+        const dock = el('div', 'ph-dock', null, s);
+        for (const a of docked) tile(a, dock);
+        return { cols: 4, tick: () => { const c = clock(g.hour); if (wt.textContent !== c) wt.textContent = c; } };
     }
+    iconOf(a) { return appIcon(a, setIcon); }
     focus(i, quiet) {
         const v = this.view;
         if (!v) return;
@@ -452,6 +496,7 @@ export class Phone {
                 this.tickT = 0.5;
                 const c = clock(g.hour);
                 if (c !== this.clockText) { this.clockText = c; this.e.clock.textContent = c; }
+                if (this.look) this.look.status(false);
                 if (this.view && this.view.tick) { try { this.view.tick(); } catch (e) { console.warn(e); } }
             }
         }
@@ -502,6 +547,9 @@ export class Phone {
         if (this.callT > 0) this.callT -= dt;
         this.feed.update(dt);
         if (this.svc.active) this.svc.update(dt);
+        if (this.eats.order) this.eats.update(dt);
+        if (this.carvanaJob) carvanaTick(this.game, this, dt);
+        this.alarms.update(dt);
         void game;
     }
     // After the camera is placed (game.updatePlay): the camera app's lens.
@@ -520,6 +568,8 @@ export class Phone {
         let size = 0;
         for (const p of this.photos) { const s = p.small || ''; if (!s || size + s.length > 200000) break; size += s.length; ph.push(s); }
         if (ph.length) out.photos = ph;
+        out.insta = this.insta.serialize();
+        if (this.alarms.list.length) out.alarms = this.alarms.serialize();
         return out;
     }
     // d: what serialize() gave, or nothing (a new game, a save from before there was a phone).
@@ -540,8 +590,10 @@ export class Phone {
             this.msgId = Math.max(num(d.id, 1), ...this.messages.map((m) => m.id + 1), 1);
         }
         this.feed.load(d && typeof d === 'object' ? d.tips : null);
+        this.insta.load(d && typeof d === 'object' ? d.insta : null);
+        this.alarms.load(d && typeof d === 'object' ? d.alarms : null);
         const A = this.game.audio;
-        if (A) { A.radioAnywhere = this.earphones; if (this.earphones && d && Number.isInteger(d.st) && d.st >= 0 && d.st < 5) { A.station = d.st; A.radioText = ''; } }
+        if (A) { A.radioAnywhere = this.earphones; if (this.earphones && d && Number.isInteger(d.st) && d.st >= 0 && d.st < STATIONS.length) { A.station = d.st; A.radioText = ''; } }
         this.badgeN = -1;
         this.badge();
     }
@@ -551,6 +603,8 @@ export class Phone {
         this.e.root.classList.add('hidden');
         this.k = 0; this.cam = null;
         this.svc.reset();
+        this.eats.reset();
+        this.carvanaJob = null;
         this.feed.started();
     }
 }

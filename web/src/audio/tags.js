@@ -1,10 +1,10 @@
 // The title and artist written inside a music file, read by a small parser of our own
 // (no library): ID3v2.2, 2.3 and 2.4 (MP3), ID3v1 (the last 128 bytes of an old MP3),
 // MP4 / M4A atoms (moov > udta > meta > ilst: the "nam" and "ART" items), FLAC and Ogg
-// Vorbis comments (TITLE=, ARTIST=). Whatever is not found comes from the file's name:
+// Vorbis comments (TITLE=, ARTIST=), WAV (RIFF LIST INFO: INAM, IART; or an "id3 " chunk). Whatever is not found comes from the file's name:
 // "Artist - Title.mp3", else the name itself as the title.
 //
-//   readTags(bytes: Uint8Array, fileName) -> { title, artist, from: 'id3v2' | 'id3v1' | 'mp4' | 'vorbis' | 'name' }
+//   readTags(bytes: Uint8Array, fileName) -> { title, artist, from: 'id3v2' | 'id3v1' | 'mp4' | 'vorbis' | 'riff' | 'name' }
 //
 // Only the beginning and the end of a file are needed (mymusic.js hands over at most the
 // first and last few megabytes); nothing here touches the network or the page.
@@ -147,6 +147,31 @@ function readVorbis(b) {
     return null;
 }
 
+// WAV: RIFF chunks; LIST/INFO holds INAM (title) and IART (artist), an "id3 " chunk an ID3v2 tag.
+function readRiff(b) {
+    if (b.length < 12 || latin1(b, 0, 4) !== 'RIFF' || latin1(b, 8, 12) !== 'WAVE') return null;
+    const le = (i) => b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | ((b[i + 3] << 24) >>> 0);
+    const out = {};
+    let p = 12;
+    for (let guard = 0; p + 8 <= b.length && guard < 1000; guard++) {
+        const id = latin1(b, p, p + 4), len = le(p + 4), s = p + 8, e = Math.min(b.length, s + len);
+        if (id === 'LIST' && latin1(b, s, s + 4) === 'INFO') {
+            let q = s + 4;
+            while (q + 8 <= e) {
+                const sid = latin1(b, q, q + 4), sl = le(q + 4), v = clean(utf8(b, q + 8, Math.min(e, q + 8 + sl)));
+                if (sid === 'INAM' && !out.title) out.title = v;
+                if (sid === 'IART' && !out.artist) out.artist = v;
+                q += 8 + sl + (sl & 1);
+            }
+        } else if (id === 'id3 ' || id === 'ID3 ') {
+            const t = readId3v2(b.subarray(s, e));
+            if (t) { if (t.title) out.title = t.title; if (t.artist) out.artist = t.artist; }
+        }
+        p = s + len + (len & 1);
+    }
+    return out.title || out.artist ? out : null;
+}
+
 // "Artist - Title.mp3" -> both; "01 Title.mp3" -> the title without the track number.
 export function fromName(name) {
     let s = String(name || '').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/_/g, ' ').trim();
@@ -163,6 +188,7 @@ export function readTags(bytes, fileName) {
         if ((t = readId3v2(b))) from = 'id3v2';
         else if ((t = readMp4(b))) from = 'mp4';
         else if ((t = readVorbis(b))) from = 'vorbis';
+        else if ((t = readRiff(b))) from = 'riff';
         else if ((t = readId3v1(b))) from = 'id3v1';
     } catch (e) { t = null; from = 'name'; }
     const n = fromName(fileName);
