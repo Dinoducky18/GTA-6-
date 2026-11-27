@@ -229,7 +229,7 @@ export class Heists {
         };
         // what a mission's end leaves behind
         const cleanup = M.cleanup.bind(M);
-        M.cleanup = (silent) => { cleanup(silent); this.props.hideAll(); this.unweigh(); };
+        M.cleanup = (silent) => { cleanup(silent); this.props.hideAll(); this.unweigh(); this.unhold(); };
         // the places: a crime place (a bank) is taken only within `reach` of its district
         // (else the nearest bank anywhere would do, however far)
         const W = M.where, resolve = W.resolve.bind(W);
@@ -348,6 +348,11 @@ export class Heists {
         // a race or a shift is not started half way through a crew job (its marker takes E too)
         const A = g.activities;
         if (m && A && A.current && this.isCrew(m.def) && typeof A.endActivity === 'function') { try { A.endActivity('Not now: you are on a job'); } catch (e) { /* their code */ } }
+        // the target bank's own hold-up (crime/robbery.js: a gun or a blade at the teller) is
+        // off while a crew job is on it: the job is the robbery (place.manual, put back after)
+        const tp = m && this.isCrew(m.def) && m.points.target && m.points.target.place;
+        if (tp && this.held !== tp) { this.unhold(); this.held = tp; this.heldWas = !!tp.manual; tp.manual = true; }
+        else if (!tp && this.held) this.unhold();
         // the bags' weight
         if (m && m.bags > 0 && !m.dropped && this.isCrew(m.def)) this.weigh(m);
         else if (this.weighted || this.slowed) this.unweigh();
@@ -371,6 +376,7 @@ export class Heists {
             this.weighted = v;
         }
     }
+    unhold() { if (this.held) { this.held.manual = this.heldWas; this.held = null; } }
     unweighCar() { const v = this.weighted; if (v && v.heistWeight) { delete v.setControls; delete v.heistWeight; } this.weighted = null; }
     unweigh() {
         this.unweighCar();

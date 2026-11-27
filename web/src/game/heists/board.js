@@ -118,8 +118,17 @@ function mapSvg(game, M, H, h, p) {
     const path = h.paths.find((x) => x.id === p.path) || h.paths[0];
     const leg = (a, b) => (path.heat ? `L${X(b.x)} ${Y(b.z)}` : `L${X(a.x)} ${Y(b.z)} L${X(b.x)} ${Y(b.z)}`);
     if (tgt && plant) s += `<path d="M${X(tgt.x)} ${Y(tgt.z)} ${leg(tgt, plant)}${drop ? ` ${leg(plant, drop)}` : ''}" fill="none" stroke="#b3261e" stroke-width="2.5" stroke-dasharray="${path.heat ? '0' : '6 4'}"/>`;
-    let nl = 0;
-    const dot = (q, col, r, lab) => `<circle cx="${X(q.x)}" cy="${Y(q.z)}" r="${r}" fill="${col}" stroke="#1b1b1b" stroke-width="1"/>${lab ? `<text x="${+X(q.x) + r + 2}" y="${+Y(q.z) + (nl++ % 2 ? 12 : -5)}" font-size="9" font-weight="700" fill="#1b1b1b">${esc(lab)}</text>` : ''}`;
+    // (a label is left out where another is already written within a few pixels)
+    const labs = [];
+    const dot = (q, col, r, lab) => {
+        const x = +X(q.x), y = +Y(q.z);
+        let t = '';
+        if (lab) {
+            const ly = labs.some((l) => Math.abs(l.x - x) < 60 && Math.abs(l.y - (y - 5)) < 10) ? y + 12 : y - 5;
+            if (!labs.some((l) => Math.abs(l.x - x) < 60 && Math.abs(l.y - ly) < 10)) { labs.push({ x, y: ly }); t = `<text x="${x + r + 2}" y="${ly}" font-size="9" font-weight="700" fill="#1b1b1b">${esc(lab)}</text>`; }
+        }
+        return `<circle cx="${x}" cy="${y}" r="${r}" fill="${col}" stroke="#1b1b1b" stroke-width="1"/>${t}`;
+    };
     for (const q of pts) {
         if (q.k === 'target') s += dot(q, '#051a53', 6, h.name);
         else if (q.k === 'plant') s += dot(q, '#00abeb', 5, 'switch car');
