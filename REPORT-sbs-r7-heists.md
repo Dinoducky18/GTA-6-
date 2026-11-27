@@ -9,7 +9,7 @@
 | Where the code is | New folder `web/src/game/heists/` (6 files); two small hooks: one line in `missions/data.js`, one in `game.js` |
 | New test | `web/test/heists.mjs`: 8 checks, all passing on the final commit |
 | Required tests | Exit codes for every required test on the final commit are in 5.0 |
-| Frame cost | No change in draw calls or triangles at any quality level (4.0) |
+| Frame cost | No change in draw calls or triangles at any quality level (4.0); the budget test's own over-budget views are on `main` too |
 | Old saves | Load unchanged; everything new is stored inside the existing missions save |
 
 ## 2.0 What was added
@@ -76,9 +76,9 @@ All heist places are in one table, `web/src/game/heists/sites.js`. Each heist ha
 
 | View | `main` before: mean draw calls / triangles | This branch after | Change |
 | --- | --- | --- | --- |
-| Low, street | 112 / 276k | 114 / 279k | within run-to-run noise |
-| Low, chase | 121 / 295k | 118 / 292k | within noise |
-| Low, high view | 70 / 263k | 63 / 249k | within noise |
+| Low, street | 112 / 276k | 115 / 276k | within run-to-run noise |
+| Low, chase | 121 / 295k | 120 / 296k | within noise |
+| Low, high view | 70 / 263k | 65 / 249k | within noise |
 | Very low, street | 84 / 198k | 81 / 197k | within noise |
 | High, street | 148 / 405k | 144 / 402k | within noise |
 
@@ -92,21 +92,21 @@ All heist places are in one table, `web/src/game/heists/sites.js`. Each heist ha
 
 | Test | Exit code | Notes |
 | --- | --- | --- |
-| `heists.mjs` (new) | FILL | Every heist and set-up starts; board; set-ups with a save and load after each; quiet job; loud job; resume after a load; pictures; final heist |
+| `heists.mjs` (new) | 0 | Every heist and set-up starts; board; set-ups with a save and load after each; quiet job; loud job; resume after a load; pictures; final heist |
 | `heists.mjs all` (all 7 heists, both ways) | 0 (run before the last two small fixes) | 14 of 14 passed |
-| `missions.mjs` | FILL | |
-| `reload.mjs` (lite build) | FILL | Defaults to the full build, which needs the 620 MB asset pack; run with `NH_HTML` set to the lite build, as its own header shows |
-| `NH_SMALL=1 NH_NOSHOTS=1 crimes.mjs` (lite build) | FILL | Same full-build default; run on the lite build |
+| `missions.mjs` | 0 | |
+| `reload.mjs` (lite build) | 0 | Defaults to the full build, which needs the 620 MB asset pack; run with `NH_HTML` set to the lite build, as its own header shows |
+| `NH_SMALL=1 NH_NOSHOTS=1 crimes.mjs` (lite build) | 0 | Same full-build default; run on the lite build |
 | `uicheck.mjs` | 0 | Failed twice before the ray fix in 6.2, passed twice in a row after it; it also passed on `main` |
-| `wave3.mjs` | FILL | |
-| `floorgame.mjs` | FILL | |
-| `bprograms.mjs low` | FILL | |
-| `budget.mjs` | FILL | See 4.0: `main` is over budget in more views (8) than this branch (7) |
-| `activitymap.mjs --strict 1` | FILL | |
-| `property.mjs` | FILL | |
-| `districts.mjs` (node) | FILL | |
-| `straight.test.mjs` (node) | FILL | |
-| `floor30.test.mjs` (node) | FILL | |
+| `wave3.mjs` | 0 | |
+| `floorgame.mjs` | 0 | |
+| `bprograms.mjs low` | 0 | |
+| `budget.mjs` | 1 | See 4.0: `main` is over budget in more views (8) than this branch (7) |
+| `activitymap.mjs --strict 1` | 0 | |
+| `property.mjs` | 0 | |
+| `districts.mjs` (node) | 0 | |
+| `straight.test.mjs` (node) | 0 | |
+| `floor30.test.mjs` (node) | 0 | |
 
 ## 6.0 Decisions taken without asking
 
