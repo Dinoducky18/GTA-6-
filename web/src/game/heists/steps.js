@@ -254,7 +254,7 @@ export const HEIST_STEPS = {
             if (!o.hand) return;
             const forced = M.autoMistake && o.def.role in M.autoMistake ? M.autoMistake[o.def.role] : null;
             const tier = (defOf(M, m) || {}).tier || 1;
-            const risk = (1 - o.hand.skill) * (0.5 + 0.05 * tier);
+            const risk = (1 - o.hand.skill) * (0.35 + 0.04 * tier);
             o.bad = forced !== null ? !!forced : hash(`${m.def.id}:${o.def.role}:${m.stats.retries}:${Math.floor(M.game.playTime)}`) < risk;
             M.say(o.hand.id, (HAND_LINES[o.hand.id] || {}).go || 'Ready.', 3);
             M.game.nav.clear('objective');
@@ -361,13 +361,17 @@ export const HEIST_STEPS = {
             if (!o.car || g.vehicle !== o.car) return;
             m.car = o.car;
             const h = defOf(M, m) || {}, p = planOf(M, m) || {};
+            const approach = m.approach;
+            // a quiet job is done being quiet: the police on the way out do not make it "go loud"
+            // (missions.js turns a quiet heist loud at two stars; the escape is not the job)
+            if (m.approach === 'quiet') { m.quietOut = true; m.approach = 'escape'; }
             const path = (h.paths || []).find((x) => x.id === p.path) || (h.paths || [])[0] || { heat: 0 };
             const carHeat = (GETAWAY_CARS[o.kind] || {}).heat || 0;
-            const stars = Math.max(1, Math.min(5, ((h.stars || {})[m.approach] || 2) + (path.heat || 0) + carHeat));
+            const stars = Math.max(1, Math.min(5, ((h.stars || {})[approach] || 2) + (path.heat || 0) + carHeat));
             const C = g.crimes;
             if (C) {
-                C.setWanted(Math.max(stars, g.police ? g.police.wanted : 0), o.def.why || 'A robbery', { desc: true, gun: m.approach === 'loud' });
-                if (C.response) { if (stars >= 3 || m.approach === 'loud') C.response.setRoadBlocks('on'); if (stars >= 4) C.response.setHelicopter('on'); }
+                C.setWanted(Math.max(stars, g.police ? g.police.wanted : 0), o.def.why || 'A robbery', { desc: true, gun: approach === 'loud' });
+                if (C.response) { if (stars >= 3 || approach === 'loud') C.response.setRoadBlocks('on'); if (stars >= 4) C.response.setHelicopter('on'); }
             }
             return 'done';
         },

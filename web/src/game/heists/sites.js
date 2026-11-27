@@ -22,7 +22,8 @@
 export const HEIST_SITES = {
     cr_halcyon: {
         at: { district: 'old', zone: 'old town', pick: 14 },
-        target: { district: 'downtown', zone: 'centre', pick: 5, or: { district: 'downtown', pick: 2 } },
+        // a bank of the crime system (a building with a strongroom and its vault door), the one nearest the middle of Downtown Core
+        target: { crime: 'bank', district: 'downtown', reach: 900, or: { district: 'downtown', zone: 'centre', pick: 5 } },
         plant: { district: 'old', zone: 'old town', pick: 20 },
         drop: { district: 'industry', zone: 'industrial', pick: 9 },
         gear: { crime: 'hardware', or: { district: 'old', pick: 3 } },
@@ -65,7 +66,8 @@ export const HEIST_SITES = {
     },
     cr_reserve: {
         at: { district: 'marina', pick: 3, or: { district: 'beach', pick: 1 } },
-        target: { district: 'towers', pick: 2, or: { district: 'downtown', zone: 'centre', pick: 0 } },
+        // the bank building nearest the middle of Bayfront (its strongroom is the reserve's vault)
+        target: { crime: 'bank', district: 'towers', reach: 900, or: { district: 'towers', pick: 2 } },
         plant: { district: 'civic', pick: 9, or: { district: 'midtown', pick: 4 } },
         drop: { district: 'ridge', pick: 3, or: { district: 'industry', pick: 11 } },
         gear: { spot: 'gunshops' },
@@ -76,7 +78,9 @@ export const HEIST_SITES = {
 const FALLBACK = { district: 'downtown', pick: 1 };
 
 // The rule for one part of one heist (game.heistSites first, then the table), with the
-// fallback chained on as `or` so that where.js always has something to find.
+// fallback chained on as `or` so that where.js always has something to find. (A crime
+// place, such as a bank, is only known once its building has streamed in: until then the
+// job uses the `or` and moves to the bank when it is found, as the missions' own heists do.)
 export function siteRule(game, id, part) {
     const over = game && game.heistSites && game.heistSites[id] && game.heistSites[id][part];
     const base = HEIST_SITES[id] && HEIST_SITES[id][part];

@@ -166,6 +166,9 @@ export class Heists {
             } else {
                 m.bags = 0; m.mistakes = [];
                 const p = this.plan(id);
+                // the two on the job have lain low for it: no stars carried into it
+                const R = g.roster;
+                if (R) for (const i of new Set(Object.values(m.roles || {}))) if (i !== g.who && R.chars[i]) { R.chars[i].wanted = 0; R.chars[i].desc = null; }
                 // picked up where the crew left off (a checkpoint of an earlier try, with the same approach)
                 if (p.stage && p.stage.approach === m.approach && p.stage.i > 0 && !opts.fresh) {
                     const st = p.stage;
@@ -173,6 +176,7 @@ export class Heists {
                     m.o = null;
                     if (m.giverExtra) m.giverExtra.gone = true;
                     m.bags = st.bags || 0; m.loot = st.loot || 0;
+                    if (st.out && m.approach === 'quiet') { m.quietOut = true; m.approach = 'escape'; }
                     if (!m.points.target) { const t = M.place(def.target, m, { i: 'target' }, true); if (t) m.points.target = t; }
                     g.ui.toast('Picked up from the last checkpoint', { kind: 'mission', key: 'mission', secs: 3 });
                     M.beginStep(Math.min(st.i, M.stepsOf(m).length - 1));
@@ -187,6 +191,7 @@ export class Heists {
             const m = M.current;
             if (!m || !m.o || !this.isCrew(m.def)) return;
             const d = m.o.def;
+            this.nightlife(m);
             if (d.free && m.roles) {
                 const pair = [m.roles.inside, m.roles.wheel];
                 m.freeSwitch = pair;
@@ -198,7 +203,7 @@ export class Heists {
                 if (other !== undefined && at) M.placeChar(other, at);
             } else m.freeSwitch = null;
             if (d.checkpoint) {
-                if (m.def.kind === 'heist') { const p = this.plan(m.def.id); p.stage = { i, approach: m.approach, bags: m.bags || 0, loot: Math.round(m.loot || 0) }; }
+                if (m.def.kind === 'heist') { const p = this.plan(m.def.id); p.stage = { i, approach: m.quietOut ? 'quiet' : m.approach, out: !!m.quietOut, bags: m.bags || 0, loot: Math.round(m.loot || 0) }; }
                 g.autosaveSoon('heist');
             }
         };
@@ -215,17 +220,49 @@ export class Heists {
                 return ref(i, phone);
             };
         }
+        // a retry from a checkpoint before the getaway is quiet again
+        const retry = M.retry.bind(M);
+        M.retry = () => {
+            const m = M.current;
+            if (m && m.quietOut && m.cp && m.cp.i <= M.stepsOf(m).findIndex((x) => x.type === 'getaway')) { m.quietOut = false; m.approach = 'quiet'; }
+            return retry();
+        };
         // what a mission's end leaves behind
         const cleanup = M.cleanup.bind(M);
         M.cleanup = (silent) => { cleanup(silent); this.props.hideAll(); this.unweigh(); };
-        // the places
+        // the places: a crime place (a bank) is taken only within `reach` of its district
+        // (else the nearest bank anywhere would do, however far)
+        const W = M.where, resolve = W.resolve.bind(W);
+        W.resolve = (rule, ctx, key) => {
+            const p = resolve(rule, ctx, key);
+            if (p && rule && rule.crime && rule.reach && rule.district) {
+                const d = W.districts(rule)[0];
+                if (d && Math.hypot(p.x - d.seed[0], p.z - d.seed[1]) > rule.reach) return null;
+            }
+            return p;
+        };
         applySites(g, M);
+    }
+
+    // A job whose target is a club (the Sirocco): once the strip's buildings are in, the
+    // target moves to the door of the nearest club or bar there (lots tagged as nightlife).
+    nightlife(m) {
+        const g = this.game, t = m.points.target;
+        if (m.def.id !== 'cr_sirocco' || m.nl || !t || t.provisional || !g.world.nightlifeNear) return;
+        const P = g.playerPos();
+        if (Math.hypot(P.x - t.x, P.z - t.z) > 400) return;
+        m.nl = true;
+        const list = g.world.nightlifeNear(t.x, t.z, 260, []).filter((n) => n.kind === 'club' || n.kind === 'bar' || !n.kind);
+        if (!list.length) return;
+        list.sort((a, b) => (a.x - t.x) ** 2 + (a.z - t.z) ** 2 - ((b.x - t.x) ** 2 + (b.z - t.z) ** 2));
+        const k = this.M.where.kerb(list[0].x, list[0].z, 'kerb', 120);
+        if (k) { Object.assign(t, { x: k.x, z: k.z, y: k.y, yaw: k.yaw, edge: k.edge, t: k.t }); delete t.lot; delete t.lotX; delete t.lotZ; }
     }
 
     // ------------------------------------------------------------------ the money
     payout(m) {
         const g = this.game, M = this.M, h = m.heist.def, plan = this.plan(h.id);
-        const approach = m.approach;
+        const approach = m.quietOut ? 'quiet' : m.approach;
         const base = (h.base[approach] || h.base.quiet) * (m.wentLoud ? 0.85 : 1);
         const total = m.bagsTotal || (h.bags ? h.bags.n : 1);
         const carried = Math.min(total, m.bags || 0);
@@ -308,6 +345,9 @@ export class Heists {
     // ------------------------------------------------------------------ every frame
     update(dt) {
         const g = this.game, M = this.M, m = M.current;
+        // a race or a shift is not started half way through a crew job (its marker takes E too)
+        const A = g.activities;
+        if (m && A && A.current && this.isCrew(m.def) && typeof A.endActivity === 'function') { try { A.endActivity('Not now: you are on a job'); } catch (e) { /* their code */ } }
         // the bags' weight
         if (m && m.bags > 0 && !m.dropped && this.isCrew(m.def)) this.weigh(m);
         else if (this.weighted || this.slowed) this.unweigh();

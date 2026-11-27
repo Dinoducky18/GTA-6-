@@ -33,8 +33,7 @@ const escape = () => [
 ];
 const overwatch = (n, text) => [
     { type: 'switch', role: 'wheel', at: near(45, 70), free: true, only: 'loud', text: 'Switch to overwatch with the rifle (hold Z)' },
-    { type: 'kill', at: T, n, accuracy: 0.16, spread: 9, hp: 60, free: true, only: 'loud', text: text || 'From overwatch: drop the guards coming for the inside', label: 'Guards' },
-    { type: 'switch', role: 'inside', at: T, free: true, only: 'loud', text: 'Back inside (hold Z)' },
+    { type: 'kill', at: T, n, accuracy: 0.16, spread: 9, hp: 60, free: true, only: 'loud', text: text || 'From overwatch: drop the guards coming for the inside (Z: back to the inside)', label: 'Guards' },
 ];
 
 // the set-ups every heist has in some form
@@ -230,11 +229,12 @@ export const CREW_HEISTS = [
             sc([['cyrus', 'Two guards, a tracker and a driver who reads the news. Do not make the news.']]),
             arrive('the ambush point', 'Get into position by the highway'),
             inside('Switch to the one who stops the truck (hold Z)'),
-            { type: 'plant', only: 'quiet', at: T, secs: 3, verb: 'lay the stinger', bar: 'Laying the stinger', text: 'Lay the stinger across the lane', label: 'The lane' },
+            { type: 'plant', only: 'quiet', at: near(3, 8), secs: 3, verb: 'lay the stinger', bar: 'Laying the stinger', text: 'Lay the stinger across the lane (from the kerb, mind the traffic)', label: 'The lane' },
             hackerBeat('Your hacker kills the truck\'s tracker'),
             { type: 'chase', at: T, car: 'swat', paint: 0x2e3a34, speed: 16, hp: 0.6, armoured: true, shooters: true, text: 'Stop the armoured truck', label: 'Armoured truck', checkpoint: true },
             { type: 'switch', role: 'wheel', at: { from: 'prev', dist: [40, 70] }, free: true, text: 'Switch to overwatch (hold Z)' },
-            { type: 'kill', at: { same: 'prev' }, n: 2, accuracy: 0.18, hp: 70, free: true, text: 'Take out the guards', label: 'Guards', onStart: [['wanted', 2, 'An armoured truck was stopped']] },
+            { type: 'kill', only: 'loud', at: { same: 'prev' }, n: 2, accuracy: 0.18, hp: 70, free: true, text: 'Take out the guards', label: 'Guards', onStart: [['wanted', 2, 'An armoured truck was stopped']] },
+            { type: 'plant', only: 'quiet', at: { same: 'prev' }, secs: 3, free: true, verb: 'tie up the dazed guards', bar: 'Tying up the guards', text: 'From overwatch the guards are covered: tie them up (Z: back to the truck)', label: 'Guards' },
             { type: 'switch', role: 'inside', at: { same: 'prev' }, free: true, text: 'Back to the truck (hold Z)' },
             { type: 'blow', at: { same: 'prev' }, secs: 5, verb: 'burn the rear doors open', bar: 'Thermite on the doors', text: 'Open the rear doors' },
             { type: 'bags', at: { same: 'prev' }, text: 'Take the cash boxes', checkpoint: true },

@@ -38,7 +38,7 @@ function style() {
     s.textContent = `
 .cboard{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:.9rem;align-items:start}
 @media (max-width:760px){.cboard{grid-template-columns:1fr}}
-.cwall{background:#8a6a44 radial-gradient(circle at 20% 30%,rgba(255,255,255,.06) 0 2px,transparent 3px) 0 0/11px 11px,linear-gradient(135deg,#a07c50,#7c5c38);border:6px solid #4a3220;border-radius:6px;padding:.6rem;box-shadow:inset 0 0 18px rgba(0,0,0,.45);position:relative;min-height:16rem}
+.cwall{background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.07) 0 1.5px,transparent 2.5px) 0 0/9px 9px,radial-gradient(circle at 70% 60%,rgba(0,0,0,.08) 0 1.5px,transparent 2.5px) 0 0/13px 13px,linear-gradient(135deg,#a8845a,#7c5c38) #8a6a44;border:6px solid #4a3220;border-radius:6px;padding:.6rem;box-shadow:inset 0 0 18px rgba(0,0,0,.45);position:relative;min-height:16rem}
 .cwall h4{margin:.1rem 0 .4rem;color:#fff7e0;font-size:.85rem;letter-spacing:.06em;text-transform:uppercase;text-shadow:0 1px 2px #000}
 .cphotos{display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:.5rem}
 .cphoto{background:#f4f1ea;color:#222;padding:.25rem .25rem .3rem;width:6.4rem;box-shadow:0 3px 6px rgba(0,0,0,.45);font-size:.68rem;line-height:1.15;text-align:center;position:relative}
@@ -53,6 +53,7 @@ function style() {
 .cnote{background:#ffc837;color:#1b1b1b;padding:.35rem .45rem;font-size:.72rem;width:9.2rem;box-shadow:0 3px 5px rgba(0,0,0,.35);transform:rotate(1.4deg);font-family:inherit}
 .cnote:nth-child(2n){background:#9fe3ff;transform:rotate(-1.8deg)}.cnote:nth-child(3n){background:#ffd1e0}
 .cnote b{display:block;font-size:.75rem;margin-bottom:.15rem}
+.cside{min-width:0}.cside .list{min-width:0;gap:.35rem}.cside .list .item{padding:.4rem .55rem;gap:.5rem}.cside .list .item .what b{font-size:.88rem}.cside .list .item .what span{font-size:.74rem}
 .cside .hlabel{min-width:8.5rem}
 .cside .btn.small{margin:.1rem}
 .ccar .what span{font-size:.75rem}
@@ -106,9 +107,9 @@ function mapSvg(game, M, H, h, p) {
     if (!pts.length) return '';
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const q of pts) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }
-    const W = 320, Hh = 170, pad = 22, span = Math.max(x1 - x0, (z1 - z0) * W / Hh, 120);
-    const k = (W - pad * 2) / span, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    const X = (x) => (W / 2 + (x - cx) * k).toFixed(1), Y = (z) => (Hh / 2 + (z - cz) * k).toFixed(1);
+    const W = 320, Hh = 170, pad = 30, span = Math.max(x1 - x0, (z1 - z0) * W / Hh, 120);
+    const k = (W - pad * 2 - 50) / span, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    const X = (x) => (W / 2 - 25 + (x - cx) * k).toFixed(1), Y = (z) => (Hh / 2 + (z - cz) * k).toFixed(1);
     let s = `<svg viewBox="0 0 ${W} ${Hh}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Map of the job">`;
     // a grid like a street plan
     for (let i = 1; i < 8; i++) s += `<line x1="${i * W / 8}" y1="0" x2="${i * W / 8}" y2="${Hh}" stroke="#cfc5ab" stroke-width="1"/>`;
@@ -117,7 +118,8 @@ function mapSvg(game, M, H, h, p) {
     const path = h.paths.find((x) => x.id === p.path) || h.paths[0];
     const leg = (a, b) => (path.heat ? `L${X(b.x)} ${Y(b.z)}` : `L${X(a.x)} ${Y(b.z)} L${X(b.x)} ${Y(b.z)}`);
     if (tgt && plant) s += `<path d="M${X(tgt.x)} ${Y(tgt.z)} ${leg(tgt, plant)}${drop ? ` ${leg(plant, drop)}` : ''}" fill="none" stroke="#b3261e" stroke-width="2.5" stroke-dasharray="${path.heat ? '0' : '6 4'}"/>`;
-    const dot = (q, col, r, lab) => `<circle cx="${X(q.x)}" cy="${Y(q.z)}" r="${r}" fill="${col}" stroke="#1b1b1b" stroke-width="1"/>${lab ? `<text x="${+X(q.x) + r + 2}" y="${+Y(q.z) + 3}" font-size="9" fill="#1b1b1b">${esc(lab)}</text>` : ''}`;
+    let nl = 0;
+    const dot = (q, col, r, lab) => `<circle cx="${X(q.x)}" cy="${Y(q.z)}" r="${r}" fill="${col}" stroke="#1b1b1b" stroke-width="1"/>${lab ? `<text x="${+X(q.x) + r + 2}" y="${+Y(q.z) + (nl++ % 2 ? 12 : -5)}" font-size="9" font-weight="700" fill="#1b1b1b">${esc(lab)}</text>` : ''}`;
     for (const q of pts) {
         if (q.k === 'target') s += dot(q, '#051a53', 6, h.name);
         else if (q.k === 'plant') s += dot(q, '#00abeb', 5, 'switch car');
