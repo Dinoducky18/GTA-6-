@@ -43,15 +43,13 @@ const log = (s) => console.log(`[social] ${s}`);
 
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage({ viewport: { width: 800, height: 450 } });
-// NH_SLOW=4: the page's processor slowed four times (a slower machine than this one)
-if (Number(process.env.NH_SLOW) > 1) { const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.NH_SLOW) }); }
 page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
 page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|pointer lock|PointerLock/i.test(m.text())) console.log(`  console error: ${m.text().slice(0, 200)}`); });
 const ev = (fn, arg) => page.evaluate(fn, arg);
 const until = (fn, arg, timeout = 240000) => page.waitForFunction(fn, arg, { timeout, polling: 50 });
 const frames = async (n = 2) => { const f0 = await ev(() => window.__NH.stats.frames); await until((f) => window.__NH.stats.frames >= f, f0 + n); };
 const draw = (on) => ev((v) => { window.__NH.noDraw = !v; }, on);
-const pic = async (name) => { await draw(true); await frames(3); await page.screenshot({ path: path.join(shotDir, `social_${name}.png`) }); await draw(false); };
+const pic = async (name) => { await draw(true); await frames(3); await page.screenshot({ path: path.join(shotDir, `social_${name}.png`), timeout: 600000 }); await draw(false); };
 const key = async (code, n = 1) => { for (let i = 0; i < n; i++) await page.keyboard.press(code); };
 
 // A stretch of straight road near the player, cleared, with pedestrians standing on its pavement
@@ -106,6 +104,8 @@ try {
     await ev(() => { const g = window.__NH; if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; } g.settings.autosave = 0; if (g.police) g.police.wanted = 0; g.hour = 13; g.world.weather.set && g.world.weather.set('clear', true); });
     await frames(3);
     await draw(false);
+    // NH_SLOW=4: from here on the page's processor is slowed four times (a slower machine than this one; the load itself at full speed)
+    if (Number(process.env.NH_SLOW) > 1) { const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.NH_SLOW) }); }
     const st0 = await ev(() => { const g = window.__NH, S = g.social; return { ok: !!S, app: g.phone.apps.some((a) => a.id === 'feed' || a.id === 'instagram'), fame: S.fame, followers: S.followers, posts: S.posts.length, programs: g.renderer.info.programs.length }; });
     log(`start ${JSON.stringify(st0)}`);
     check(st0.ok && st0.app, 'game.social is there and the phone has its feed');
