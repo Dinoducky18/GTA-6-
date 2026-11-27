@@ -276,7 +276,7 @@ export function pbrFacadeMaterial(P) {
                 }
                 if (industrial > 0.5 && fa.y > 1.5) {
                     // rust creeping up corrugated sheets
-                    float rk = smoothstep(0.45, 0.75, texture2D(uPN, vec2(x, y) / 9.0 + seed).r + (1.0 - smoothstep(0.0, 3.0, y)) * 0.35) * 0.8;
+                    float rk = smoothstep(0.45, 0.75, texture2D(uPN, vec2(x, y) / 9.0 + seed).r + (1.0 - smoothstep(0.0, 3.0, y)) * 0.35) * (D > 1.5 ? 0.42 : 0.8);      // (streaks of rust at the foot and the seams, not a camouflage over the whole sheet)
                     vec3 rust = surfCol(L_RUST, fxy / 2.0, dFdx(fxy) / 2.0, dFdy(fxy) / 2.0);
                     fCol = mix(fCol, rust * 0.9, rk); fRough = mix(fRough, 0.9, rk); fMetal *= 1.0 - rk;
                 }
