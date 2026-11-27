@@ -636,6 +636,7 @@ const V = {
         for (let i = 0; i < 2; i++) if (F.opt(0.9)) F.wall(r, 'booth', { tint: 0x6a2a2a, use: 'sit', clear: 0.3 });
         for (let i = 0; i < 3; i++) F.wall(r, 'neon', { tint: NEONS[i + 3], ghost: true, force: true, gap: 0.0, solid: false });
         F.lamp(r);
+        F.wall(r, 'tv', { use: 'tv', clear: 0.5 });        // (the news on it: game/social/news.js)
     },
     vclub(F, r, B) {
         const f = frameOf(r, B), hw = f.hw, D = f.D;

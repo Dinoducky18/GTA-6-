@@ -52,6 +52,7 @@ import { installPhone } from './phone.js';
 import { installProperty } from './property.js';
 import { installJobs } from './jobs.js';
 import { installStyle } from './style.js';       // clothes shops, barbers, tattoo parlours; what the four own and wear
+import { installSocial } from './social/social.js';     // viral clips, the feed, fame, the news
 import { CATS } from '../ui/maps.js';
 import { flushSoftCages } from '../vehicles/cage.js';
 
@@ -298,6 +299,7 @@ export class Game {
         installPhone(this);       // the phone: T (phone.js, phone/)
         installProperty(this);    // homes and businesses to buy (property.js)
         installJobs(this);        // the service jobs and the street encounters (jobs.js, encounters.js)
+        installSocial(this);      // people film what the player does: clips, the feed, fame, the news (social/)
         this.applyLevel();
     }
 
@@ -550,6 +552,7 @@ export class Game {
         }
         if (save && save.nav && this.nav && Number.isFinite(save.nav.x) && Number.isFinite(save.nav.z)) this.nav.setWaypoint(save.nav.x, save.nav.z, typeof save.nav.label === 'string' ? save.nav.label : 'Waypoint', { quiet: true });
         if (this.phone) this.phone.load(save ? save.phone : null);      // (a save from before the phone: an empty one)
+        if (this.social) this.social.load(save ? save.social : null);   // (a save from before the feed: no posts, no followers)
         if (this.onStart) this.onStart(cont);
     }
 
@@ -881,6 +884,7 @@ export class Game {
         const wp = this.nav && this.nav.waypoint;
         if (wp) more.nav = { x: Math.round(wp.x), z: Math.round(wp.z), label: wp.label };
         if (this.phone) more.phone = this.phone.serialize();      // (messages, read marks, the call log: phone.js)
+        if (this.social) more.social = this.social.serialize();   // (the feed's last 50 posts, followers, fame: social/social.js)
         this.saveOk = saveGame({ money: this.money, hour, pos, progress: this.progress, car: this.carConfig, playTime: this.playTime, characters: this.loadouts.map((l) => l.serialize()), character: this.who, summary, wrecked: this.destruction ? this.destruction.serialize() : [], ...more }, slot);
         this.autosave = 0;
         if (!quiet && this.state === 'playing') this.ui.saving(this.saveOk, this.saveOk ? '' : `The game could not be saved. ${storageErrorText()}`);
