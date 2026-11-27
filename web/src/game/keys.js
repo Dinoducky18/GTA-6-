@@ -476,7 +476,7 @@ export class KeysActivities {
         const kw = this.places.kw_sunset;
         if (kw) {
             const s = this.shore(kw.x, kw.z, [0, -1], 160);
-            if (s) this.footMarker('view', s.x, s.z + 4, 'Sunset pier', 'E: watch the sunset from the pier', () => this.startView('sunset', s.x, s.z - 50, 2.2, Math.PI * 1.06, 0.02));
+            if (s) this.footMarker('view', s.x, s.z + 4, 'Sunset pier', 'E: watch the sunset from the pier', () => this.startView('sunset', s.x, s.z - 55, 3.4, -Math.PI / 2 - 0.3, 0.02));
         }
         const lh = this.places.kw_lighthouse;
         if (lh) this.footMarker('view', lh.x + 4.5, lh.z, 'Key West lighthouse', 'E: climb the lighthouse ($5)', () => this.startView('lighthouse', lh.x, lh.z, 26, 0, -0.18));

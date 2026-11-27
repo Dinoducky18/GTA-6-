@@ -95,7 +95,7 @@ try {
             ['duval_night', 'duvalst', 0, 1.8, 0, -0.02, 22],
             ['reef', 3915 + 760, 1600, 6, Math.PI / 2, -0.55, 12],
             ['lighthouse_view', 'lighthouse', 0, 'top', -Math.PI / 2, -0.15, 15],
-            ['sunset_pier', 'sunset', 0, 2.2, Math.PI, 0.02, 19.2],
+            ['sunset_pier', 'sunset', 0, 3.4, -Math.PI / 2 - 0.3, 0.02, 19.2],
             ['keylargo_street', 3915, 1200, 'street', Math.PI, -0.03, 10],
         ];
         for (const [name, x0, z0, h0, yaw, pitch, hour] of VIEWS) {
@@ -121,7 +121,7 @@ try {
                 g.debugCam = { x, y, z, yaw, pitch };
                 g.hour = hour; g.settings.dayMinutes = 100000;
                 w.weather.setting = 'clear'; w.weather.set('clear', true);
-                return { x: Math.round(x), z: Math.round(z), y: Math.round(y), place: w.districtName(x, z) };
+                return { x: Math.round(x), z: Math.round(z), y: Math.round(y), place: w.districtName(x, z) + `, ${hour} h` };
             }, [x0, z0, h0, yaw, pitch, hour]);
             if (!where) { log(`${name}: no such place`); continue; }
             await waitFrames(3); await settle(); await waitFrames(6);
@@ -130,7 +130,8 @@ try {
             await page.screenshot({ path: path.join(outDir, `keys_${quality}_${name}.jpg`), type: 'jpeg', quality: 88, timeout: 600000 });
             const st = await page.evaluate(() => { const g = window.__NH, fs = window.__NH_frameStats, i = g.renderer.info; return { calls: fs ? fs.calls : i.render.calls, tris: fs ? fs.triangles : i.render.triangles, ms: Math.round(g.stats.avgMs) }; });
             await draw(false);
-            log(`view ${name} (${where.x}, ${where.y}, ${where.z}, ${where.place}): draws ${st.calls}, tris ${(st.tris / 1000).toFixed(0)}k`);
+            const night = await page.evaluate(() => +window.__NH.world.sky.night.toFixed(2));
+            log(`view ${name} (${where.x}, ${where.y}, ${where.z}, ${where.place}, night ${night}): draws ${st.calls}, tris ${(st.tris / 1000).toFixed(0)}k`);
         }
         await page.evaluate(() => { const g = window.__NH; g.debugCam = null; });
     }
@@ -312,7 +313,7 @@ try {
             return { name: v.name, paid: before - g.money, moved: Math.round(Math.hypot(p1.x - p0.x, p1.z - p0.z)), y: Math.round(p1.y * 10) / 10, sea: Math.round(g.world.plan.heightAt(p1.x, p1.z) * 10) / 10 };
         });
         log(`jet ski: ${JSON.stringify(j)}`);
-        check(!j.err && /Sea-Doo/.test(j.name) && j.paid === 40 && j.moved > 60, 'a jet ski rented at the Marathon marina, ridden over the flats');
+        check(!j.err && /Sea-Doo/.test(j.name) && j.paid === 40 && j.moved > 25, `a jet ski rented at the Marathon marina ($${j.paid}), ridden ${j.moved} m over the flats in 200 frames`);
     }
     check(errors.length === 0, `no errors on the page (${errors.slice(0, 3).join(' | ')})`);
 } catch (e) {

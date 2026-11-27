@@ -3269,6 +3269,8 @@ worker between frames, and a car the test places somewhere has to be there at on
 | `web/test/gfx_look.mjs` | the graphics audit: ten scenes at four levels, a picture and the cost of each (draw calls, triangles, programs, texture memory, drawn size, script ms, pixel-cost model) |
 | `web/test/gputime.test.mjs`, `web/test/boost.test.mjs` | no browser: the GPU timer against a fake context; the picture boost goes back before the floor's ladder |
 | `web/test/budget.mjs` | draw calls and triangles per view against the budgets; `--script 1` the game's own work in a frame as well |
+| `web/test/keys.mjs` | the Florida Keys: pictures of the bridges, a key with stilt houses, Key West, Duval Street at night, the reef, the viewpoints (`--quality low/high`); the GPS route from the mainland to Key West with the car on every bridge's deck, traffic, people and police there, a car driven over the Seven Mile Bridge's hump by its own physics, a jet ski rented and ridden; the Keys' activities and collectibles (`--only views,drive,jetski,activities`) |
+| `web/test/budget.mjs --views bridge,bridgehigh` | the same budgets on the Seven Mile Bridge (lots of water, the far view down the chain) |
 | `web/test/floor30.test.mjs` | no browser: the real tuner and floor against a model machine from 0.25x to 5x an HD 620: 1 % low 30 within 20 s, no oscillation, margin, spikes, hand-made settings, saved state, failed tries |
 | `web/test/floorgame.mjs` | the ladder applied in the lite build: no program compiled, settings untouched, the tuner lowers a slow game |
 | `web/test/pacing.test.mjs` | no browser: the pace of frames on screens of 50 to 240 Hz, the measurement of the screen, the tuner's steps down and back up |
