@@ -157,12 +157,32 @@ is as large as the noise (a run to run difference of about 8 %), and does not ri
 | Windows to a facade (median; Downtown / Old Quarter / Rustbelt / suburb / town) | 15 / 9 / 21 / 6 / 6 | the same (window positions are the interiors' and are not changed) |
 | Texture memory added | - | 3 MB at Low (brick, roads), none for the detail; Very low -173 MB |
 | Draw calls added per quality | - | 0 at Very low, Low, Medium and High (4.1) |
-| A wrecked building looks right | - | `after_*_state_wrecked.jpg`: broken panes, cracked and open wall sections, the walls and roof of the rest unchanged |
-| An entered building looks right | - | `after_*_state_entered.jpg`: the player inside a supermarket after walking through the door the facade painted; `buildings.mjs` (doors, walk, dealer, gun, window, collapse) passes |
+| A wrecked building looks right | - | `final_low_state_wrecked.jpg`, `after_verylow_` and `after_medium_state_wrecked.jpg`: after two blasts the building is opened (its own real door and window openings), panes are broken and wall sections cracked; the rest of the walls keep their paint |
+| An entered building looks right | - | `final_low_state_entered.jpg`, `after_verylow_` and `after_medium_state_entered.jpg`: the player inside a supermarket (floor, shelves, ceiling lights, the street through the glass); `buildings.mjs` (doors, walk, dealer, gun, window, collapse) passes |
 
 ## 6.0 Tests on the final commit
 
-TESTS_TABLE
+The source of the game has not changed since commit `Buildings: rust on sheds as streaks` (the lite and full builds used below were built from it); later commits are the test, the README, the pictures and this report.
+
+| No. | Test | Build | Exit code | Result |
+| --- | --- | --- | --- | --- |
+| 6.1 | `buildings.mjs` | lite | 0 | all checks passed (walk, doors, portal, memory, dealer, gun, window, car, collapse, till and safe) |
+| 6.2 | `bprograms.mjs low` | lite / full | 0 / 0 | 113 / 128 programs at the start, +0 in a shop at night, a dealer, the gun store, a window, a wall, a fire, a grenade |
+| 6.3 | `districts.mjs` | none (node) | 0 | all checks passed |
+| 6.4 | `counties.mjs --quality low` | lite / full | 0 / 0 | the ten views drawn; full build numbers in 4.1 |
+| 6.5 | `budget.mjs` (every level, three views) | lite | 0 | every view within its budget; on the full build (4 levels, one commit earlier, shader only changed since): 0 |
+| 6.6 | `budget.mjs --script 1` (the game's own time in a frame, full build) | before / after | 1 / 1 | over budget before the work (2 views: Low and High) and after (1 view); the numbers are in 4.4 and are on a machine that was busy with other work: no regression, a failure that was there before |
+| 6.7 | `reload.mjs` | lite | 0 | passed |
+| 6.8 | `wave3.mjs` | lite | 0 | 26 of 26 checks |
+| 6.9 | `uicheck.mjs` | lite | 0 | passed |
+| 6.10 | `style.mjs` | lite | 1 | one check failed, "a keeper remarks on an expensive outfit": the keeper's greeting is picked at random from five lines and only one of them contains a word the check looks for. The build before the work: passed once, failed twice; after: failed four times, always that one check. A flaky check, not the buildings (Needs Discussion: the check should look for any of the keeper's lines) |
+| 6.11 | `floorgame.mjs` | lite | 0 | all checks pass; the new "wall detail" column goes 3 (levels 0 to 4), 0 (5 and up), and back to 3 at level 0 |
+| 6.12 | `floor30.test.mjs` | none (node) | 0 | all checks pass |
+| 6.13 | `device.test.mjs` | none (node) | 0 | passed |
+| 6.14 | `stutter.mjs --quality low,high` | lite | 1 | first run: "low, on foot (city): the longest frame 62.3 ms (45)"; second run: "soft cars' bodies: the longest frame 9.1 ms (8 allowed)"; both known flaky (README: occasionally over 8 ms). The build before the work crashes in the same place on the `high` leg: "TypeError: Cannot read properties of null (reading 'place')" (stutter.mjs moveTo). `stutter.mjs --quality low` on the final build: exit 0 and 0 (1 % low 18.6 and 21.0 ms, no shader program compiled in play); before: 1 (soft cars 8.4 ms, then the same TypeError) |
+| 6.15 | `buildings_look.mjs` (the new test) | full | 0 | the pictures and numbers of this report |
+| 6.16 | `smoke.mjs`, `crimes.mjs`, `phone.mjs` | - | not run | the brief says to skip them |
+
 
 ## 7.0 What could not be verified, and open questions
 
