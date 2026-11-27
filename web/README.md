@@ -2557,6 +2557,8 @@ Code: `web/src/game/missions/` (`missions.js` runs them and says at its head wha
 other files do: `steps.js` the kinds of objective, `data.js` the missions and heists,
 `campaign.js` the story, `where.js` places by rule, `actors.js` what a mission puts in the
 world, `cast.js` its people, `screens.js` its screens). Test: `node web/test/missions.mjs`.
+The seven crew heists brought by Cyrus Bellwether are heists of this system too: see
+"Crew heists" below.
 
 **Playing.** Pink stars on the maps are missions, pink-white ones heist set-ups, gold
 ones heists (hover for the name, who gives it and who can take it). Stand in the marker
@@ -2703,6 +2705,103 @@ uses the mission's own safe. Routes into Brightwater and Cedar Fork were very lo
 measured (tens of km by road from Downtown): the nav's county road costs were being fixed
 in another piece. The playthroughs are by script (`missions.auto()` moves the player and
 presses E), not by hand.
+
+### Crew heists (`game/heists/`)
+
+Code: `web/src/game/heists/` (`index.js` installs them on top of `game.missions` and says at
+its head what the other files do: `data.js` the seven heists, `steps.js` their kinds of
+objective, `sites.js` where they happen, `crew.js` the fixer, the rival and the hired
+hands' lines, `board.js` the planning board). Test: `node web/test/heists.mjs`. Hooks
+elsewhere: `missions/data.js` adds them to `HEISTS`; `game.js` calls `installHeists`.
+
+**The story.** Cyrus Bellwether, who rents out charter boats at the Palm Isles marina,
+brings seven jobs, one after another, from the end of the prologue ("Four Strangers"). Each
+opens with a phone message from him (with a waypoint to the board) once the one before is
+done; each set-up done sends another ("2 more before ..."); each job ends with the evening
+news on the phone (and in `game.social` when that piece is there). In the last one Silas
+Mott's Brackwater crew takes two bags out of the switch car and has to be run down. The
+chain is apart from the story's acts: it does not open Act 4 (Last Light still waits for
+two of the story's own four heists).
+
+| # | Heist | Where (sites.js) | Take quiet / loud | Bags | Stars quiet / loud | The quiet way | The loud way |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | The Halcyon Trust | the bank of `crime/places.js` nearest the middle of Downtown Core | $180,000 / $150,000 | 3 x 18 kg | 2 / 4 | cameras looped, past 2 guards and 2 cameras, keycard hack, vault cracked | the lobby, a drill on the vault, holding the doors, overwatch |
+| 2 | Seaglass & Pearl | Coral Beach front | $240,000 / $200,000 | 2 x 9 kg | 2 / 4 | engineer's overalls, the alarm panel hacked | masks and hammers, the beach watching |
+| 3 | The Sirocco Back Office | the club strip of Coral Beach (moves to the nearest club door once the strip has streamed in) | $300,000 / $260,000 | 3 x 15 kg | 2 / 4 | down the kitchen corridor, staff pass | through the bouncers, a drill |
+| 4 | The Ironside Run | the highway past Meridian International | $360,000 / $330,000 | 3 x 20 kg | 3 / 4 | a stinger, the tracker killed, the guards tied up | rammed, the guards shot, thermite |
+| 5 | Villa Brisa | Palm Isles, during a party (20:00 to 02:00) | $440,000 / $380,000 | 2 x 8 kg | 2 / 5 | an invitation, mingling past 4 bodyguards | over the wall, the safe blown |
+| 6 | The Kestrel Dawn | Seaport, a container of gold | $520,000 / $460,000 | 4 x 25 kg | 3 / 5 | customs papers, the seal cut | through the gate, the container blown |
+| 7 | The Central Reserve | the bank nearest the middle of Bayfront | $1,600,000 / $1,400,000 | 6 x 22 kg | 3 / 5 | two hacks, 5 guards and 4 cameras, the vault cracked | the lobby, charges on the vault, three waves at the doors; the rival crew at the end |
+
+**The planning board** (E at a heist's gold marker, or Board in the mission list): a wall
+of cork with the scouting photos (the photograph itself when it was taken in this session;
+after a reload a drawing of what it shows, with the hour), a map of the job (the target,
+what was photographed, the switch car, the drop, the route: dashed for the quiet road,
+straight for the fast one) and notes; beside it the approach, the two of the four on the
+job (choosing someone already in the other part swaps the two), the hired driver, hacker
+and gunman (twelve: the nine of `missions/cast.js` and Tessa Marlowe, Arjun Datta, Ollie
+Brandvold; skill and cut), the getaway car (each heist offers three: a grey saloon or a
+hatchback takes a star off the escape, a supercar adds one) and the route out (the fast
+one adds a star), the set-ups, the take and each one's share.
+
+**Set-ups** (three per heist; two for either approach and one for the approach chosen):
+scout it (photograph the guards, cameras and the way in: aim and E, or the phone's Camera
+app pointed at it; each photo goes on the board; stand within 3 m of a guard for 2.5 s and
+it fails), the switch car (steal one and leave it at the switch point: kept in the plan),
+and for the quiet way a keycard, uniform, pass, invitation, papers or code tablet (follow a
+car and lift it, or take it from a van), for the loud way the gear (masks, drills,
+thermite, hammers, armour; breaching charges only where `game.explosives` exists; paid
+through `game.phone.pay`).
+
+**The job.** Two of the four at once: one inside, one at the wheel or on overwatch with the
+rifle. The job switches between them at set moments (switch steps), and at the steps marked
+`free` (overwatch) either can be switched to at will (hold Z) while the other two are
+refused ("Only Tomas and Mara are on this job"). A hired hand has a moment at set points
+(their own voice lines, `crew.js` `HAND_LINES`, spoken by `audio/speech.js`): the chance of a
+mistake is (1 - skill) x (0.35 + 0.04 x tier) (a hacker trips the alarm, a gunman starts
+shooting, a driver is seen), each mistake costs 5 % of the take and makes a hand likelier to
+be caught on the way out. The quiet way: guards and cameras that look round with a fan on the
+ground showing what they see (white, reddening while they notice); seen for long enough
+the alarm goes and the job goes loud (a quiet job loses 15 % when it goes loud). The loud
+way: the fight, the drill or the charges (a small blast for the eye and ear where
+`game.destruction` is there), holding the doors against the police, more stars. The bags:
+each one taken slows whoever carries it on foot (down to 45 % of the pace) and the car
+(down to 60 % of the throttle) until the drop; walking away leaves the rest (the take is
+25 % plus 75 % times the share of bags carried). The escape: the getaway car chosen on the
+board, the stars of the approach with road blocks and the helicopter, the switch car (two
+stars fewer: "They are looking for the other car"), lose the rest, the drop.
+
+**The take**: the base for the approach, times the bags, less 5 % a mistake, plus any safe's
+cash; a hand may be caught on the way out (more likely loud, the poorer they are, the more
+damage taken and the more mistakes made: their bag is lost, 12 %); each remaining hand's cut;
+the rest in two equal shares to the two characters (the one not played gets theirs in
+`roster.js`). Measured in the test: the Halcyon Trust quiet with the best crew pays each of
+the two about $60,000; the Central Reserve loud with the cheapest crew about $600,000 each.
+
+**Saving.** Everything is in the plan (`progress.missions.heists[id]`: approach, roles,
+crew, getaway, path, photos, planted car, gear, stage, last split), saved with the rest of
+the missions (no change to the save format). Every set-up and every checkpoint of a job
+asks for an autosave; a job given up or failed at a checkpoint starts there next time
+("Carry on with the job" on the board). Old saves load with no crew progress.
+
+**Places** (`sites.js` `HEIST_SITES`): for each heist the board's marker, the target, the
+switch point, the drop and the gear shop, as rules of `missions/where.js` (district kinds
+`downtown`, `deco`, `marina`, `port`, `towers`, `airport`, `old`, `industry`) with a
+fallback. Another map moves them by editing the table or with
+`game.heistSites = { cr_halcyon: { target: { x, z } } }` before the game starts.
+
+**Frame cost.** Eight camera props and twelve sight fans, made once while the game loads
+and kept hidden (their programs compiled then), lent to the steps and hidden again; a job
+uses at most five guards (the figures the missions already use), six bags and four cars.
+Nothing is drawn or updated when no crew job runs (a timer every 3 s for the messages).
+
+**Not done or not verified.** Played by script (`missions.auto()`), not by hand: how hard
+the sneaking is in the hands of a player was not tried. The guards of the quiet way stand
+and look round (they do not walk patrols) and are the missions' figures with no weapons.
+The board's photos from the scouting are kept only for the session (not in the saved game:
+size). The Sirocco's club is the nearest door tagged as nightlife, which another layout may
+not have (the district rule is used). A race or a shift marker reached during a crew job is
+closed at once; during the other missions it is not (another piece's code).
 
 ## Buildings: inside, the shops, destruction
 
@@ -3109,6 +3208,7 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | `web/src/audio/` | synthesized sound and radio; `gun_audio.js` (gun sounds, a module of its own that only borrows the audio context) |
 | `web/test/smoke.mjs` | the smoke test |
 | `web/test/reload.mjs` | saved progress across several reloads (see "Saved progress and reloads") |
+| `web/test/heists.mjs` | the crew heists (lite build, 960 x 540, nothing drawn but the pictures): every crew heist and set-up starts with a place and a route, the fixer's first message; the planning board's choices kept over a save; the Halcyon Trust's set-ups by script with a save and a load after each; the job the quiet way and the loud way through the escape, the split against the cuts, the save at every checkpoint; a job resumed at its checkpoint after a load; the bags' weight; free switching; the final heist and the rival crew; the news to the phone and `game.social`; pictures `shots/heists/board.png`, `vault.png`, `getaway.png` (`NH_NOSHOTS=1` none; `all` plays all seven both ways; see "Crew heists") |
 | `web/test/venues.mjs` | walks into a bar, a club, a gym, a bowling alley, an arcade and a cinema and plays every game in them to the end with the real keyboard and mouse; the drink, the fee, the doorman, the hours, the save; what each room costs (see "The going-out places as rooms") |
 | `web/test/playthrough.mjs`, `web/test/lib/playthrough_legs.mjs`, `web/test/playthrough.md` | the play-through: the built game played with real key presses, mouse moves and clicks only (nothing set in the game by the test), a picture at every step; `--list` names the legs, `--build lite`, `--quality medium`, `--size 1920x1080`, `--legs title,foot`; what it found is in `playthrough.md` (see "The play-through") |
 | `web/test/activitymap.mjs` | things to do per square kilometre of the whole map by county, as the big map shows them (`--strict 1`: no empty land square, each county at its target); `--play 1` plays one of each kind of the map's activities through; `--cost 1` the new markers' draw calls and script time (see "Things to do everywhere") |
