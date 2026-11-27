@@ -87,6 +87,13 @@ export class SignAtlas {
             ctx.fillText(text, x0 + w / 2, y0 + h / 2 + 1);
         } else {
             ctx.fillStyle = bg; ctx.fillRect(x0 + 1, y0 + 1, w - 2, h - 2);
+            // a chain's logo where another piece provides them (globalThis.SBS_LOGOS.logoFor(name) giving
+            // something drawable, none drawn here): at the left of the panel, the name beside it
+            const L = typeof globalThis !== 'undefined' && globalThis.SBS_LOGOS && typeof globalThis.SBS_LOGOS.logoFor === 'function' ? globalThis.SBS_LOGOS.logoFor(text) : null;
+            const img = L && (L.image || L.canvas || L);
+            if (img && img.width > 0 && typeof img.height === 'number') {
+                try { ctx.drawImage(img, x0 + 3, y0 + 3, h - 6, h - 6); ctx.fillStyle = fg; ctx.fillText(text, x0 + h / 2 + w / 2, y0 + h / 2 + 1); return; } catch (e) { /* lettering */ }
+            }
             ctx.fillStyle = fg; ctx.fillText(text, x0 + w / 2, y0 + h / 2 + 1);
         }
     }

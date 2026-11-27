@@ -19,6 +19,8 @@ export const toGame = (lat, lon) => [MIAMI.x0 + (lon - AREA.w) * KX, MIAMI.z0 + 
 export const inMiami = (x, z, m = 0) => x > MIAMI.x0 - m && x < MIAMI.x0 + MIAMI.w + m && z > MIAMI.z0 - m && z < MIAMI.z0 + MIAMI.h + m;
 
 // The neighbourhoods as the game's districts (ids 36 and up, after the coastal ring).
+// (Midtown Miami and Allapattah are names the rest of the map uses: their blocks here are
+// counted as Wynwood, Santa Clara and Grapeland Heights.)
 // `kind` is one of the game's district kinds, so that every rule that asks for one (the
 // things to do, nightlife, traffic lights, the ground's colours) treats the real place
 // like the made-up one it is most like; `miami` marks them as built from the map data
@@ -29,11 +31,12 @@ export const MIAMI_DISTRICTS = [
     { name: 'Arts & Entertainment District', lat: 25.7885, lon: -80.1885, kind: 'towers', color: '#5a6fc0', landmark: 'the performing arts centre' },
     { name: 'Edgewater', lat: 25.8005, lon: -80.1875, kind: 'towers', color: '#5f86c4', landmark: 'the bayfront condos' },
     { name: 'Wynwood', lat: 25.8010, lon: -80.1990, kind: 'midtown', color: '#c86f9c', landmark: 'the warehouses' },
-    { name: 'Midtown', lat: 25.8080, lon: -80.1935, kind: 'midtown', color: '#7f86b0', landmark: 'the shops' },
+
     { name: 'Design District', lat: 25.8130, lon: -80.1920, kind: 'midtown', color: '#9a7fb8', landmark: 'the showrooms' },
     { name: 'Overtown', lat: 25.7855, lon: -80.2005, kind: 'blocks', color: '#a8705a', landmark: 'the Lyric Theater' },
     { name: 'Health District', lat: 25.7900, lon: -80.2125, kind: 'blocks', color: '#7aa0a8', landmark: 'the hospitals' },
-    { name: 'Allapattah', lat: 25.8030, lon: -80.2170, kind: 'blocks', color: '#b08a60', landmark: 'the produce market' },
+    { name: 'Santa Clara', lat: 25.8030, lon: -80.2120, kind: 'blocks', color: '#b08a60', landmark: 'the Metrorail station' },
+    { name: 'Grapeland Heights', lat: 25.8050, lon: -80.2260, kind: 'blocks', color: '#a8906a', landmark: 'the produce market' },
     { name: 'Little Havana', lat: 25.7690, lon: -80.2140, kind: 'old', color: '#d4805a', landmark: 'Calle Ocho' },
     { name: 'The Roads', lat: 25.7575, lon: -80.2070, kind: 'villas', color: '#8fb878', landmark: 'the tree-lined roads' },
     { name: 'Shenandoah', lat: 25.7570, lon: -80.2220, kind: 'villas', color: '#9cc083', landmark: 'the bungalows' },

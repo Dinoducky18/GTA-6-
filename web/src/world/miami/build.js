@@ -110,6 +110,9 @@ export function miamiChunk(G, M, ch, ctx) {
         const tint = style === FAC.DECO ? 0.92 + 0.16 * hsh(i, 5) : 0.84 + 0.22 * hsh(i, 5);
         const b = { id: MIAMI_ID0 + i, lot: -1, x, z, w, d, y0: g - bury, h: h + bury, bury, style, flags: shop ? 1 : 0, seed: hsh(i, 2), tint, rot: -rot };
         if (first && B.name[i]) b.name = strs[B.name[i]];
+        // the shop in it, for the stores piece: its name as the map has it, its brand, and a lower-case
+        // guess at the chain (reg.rec(id) is this record: a `chain` or `brand` opens that chain's counter)
+        if (shopNames && shopNames.length) { const p = D.pois[shopNames[0]]; b.shopName = p.name; b.brand = p.chain || p.name; b.chain = (p.chain || p.name).toLowerCase(); b.shopKind = p.kind; }
         // the front: the side of the box nearest a street (faces as world/interiors/layout.js, in the box's own frame)
         const nr = plan.nearestRoad(x, z, 90);
         if (nr) {
