@@ -84,6 +84,12 @@ export class RoadNet {
             opts.push({ edge: ne, dir: ne.a === E.id ? 1 : -1 });
         }
         if (!opts.length) return { edge: e, dir: -dir };
+        // one-way streets (the Miami quarter's: oneway 1 only from a to b, -1 only from b to a)
+        // are not entered against their way, unless there is no other way out
+        if (opts.some((o) => o.edge.oneway)) {
+            const ok = opts.filter((o) => !o.edge.oneway || (o.edge.oneway > 0) === (o.dir > 0));
+            if (ok.length) opts.length = 0, opts.push(...ok);
+        }
         // prefer going straight on a little
         const arrive = this.armOf(E, e.id);
         let pick = opts[Math.floor(rnd * opts.length) % opts.length];

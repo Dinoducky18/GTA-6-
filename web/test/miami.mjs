@@ -187,6 +187,22 @@ try {
             g.vehicle.place(x, plan.roadHeightOnEdge(e, x, z), z, Math.atan2(dx, dz));
             g.hour = 11; g.settings.dayMinutes = 100000;
             // the autopilot: a point ahead on the GPS route, steering and pedals as keys would give them
+            window.__pilot = (p, sp, yaw, pts, index) => {
+                const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+                // the point to steer for: 6 m + 0.6 s ahead along the route
+                let i = index, need = 6 + sp * 0.6, ax0 = p.x, az0 = p.z, tx = pts[pts.length - 1].x, tz = pts[pts.length - 1].z;
+                for (; i < pts.length - 1; i++) { const b = pts[i + 1], l = Math.hypot(b.x - ax0, b.z - az0); if (l >= need) { tx = ax0 + (b.x - ax0) * need / l; tz = az0 + (b.z - az0) * need / l; break; } need -= l; ax0 = b.x; az0 = b.z; }
+                const err = wrap(Math.atan2(tx - p.x, tz - p.z) - yaw);
+                // the sharpest turn coming up within 15 m + 2.4 s: slow for it in time
+                let turn = 0, dist = 0, L = 15 + sp * 2.4, qx = p.x, qz = p.z;
+                for (let k = index; k < pts.length - 1 && dist < L; k++) {
+                    const b = pts[k + 1], l = Math.hypot(b.x - qx, b.z - qz);
+                    if (l > 0.5) turn = Math.max(turn, Math.abs(wrap(Math.atan2(b.x - qx, b.z - qz) - yaw)) * (dist < 4 ? 0.6 : 1));
+                    dist += l; qx = b.x; qz = b.z;
+                }
+                const want = turn > 1.0 ? 4.5 : turn > 0.6 ? 6.5 : turn > 0.3 ? 9 : 13;
+                return { steer: Math.max(-1, Math.min(1, -err * 2.0)), throttle: sp < want ? 0.7 : 0, brake: sp > want + 1.2 ? Math.min(1, (sp - want) / 4) : 0, err };
+            };
             const T = window.__drive = { log: [], names: [], districts: [], causeway: 0, arrived: false, maxOff: 0, t0: g.realTime, stuck: 0, lastP: null };
             const inp = g.input, poll = inp.poll.bind(inp);
             inp.poll = () => {
@@ -194,15 +210,8 @@ try {
                 if (!T.on) return;
                 const v = g.vehicle, nav = g.nav, pts = nav.path, s = inp.state;
                 if (!v || pts.length < 2) { s.throttle = 0; s.brake = 1; return; }
-                const p = v.pos, sp = v.speed;
-                // the point 9 m + speed ahead along the path
-                let i = nav.index, need = 9 + sp * 0.9, ax0 = p.x, az0 = p.z, tx = pts[pts.length - 1].x, tz = pts[pts.length - 1].z;
-                for (; i < pts.length - 1; i++) { const b = pts[i + 1], l = Math.hypot(b.x - ax0, b.z - az0); if (l >= need) { tx = ax0 + (b.x - ax0) * need / l; tz = az0 + (b.z - az0) * need / l; break; } need -= l; ax0 = b.x; az0 = b.z; }
-                let err = Math.atan2(tx - p.x, tz - p.z) - v.yaw;
-                while (err > Math.PI) err -= 2 * Math.PI; while (err < -Math.PI) err += 2 * Math.PI;
-                s.steer = Math.max(-1, Math.min(1, -err * 2.2));
-                const want = Math.abs(err) > 0.5 ? 6 : Math.abs(err) > 0.25 ? 10 : 15;
-                s.throttle = sp < want ? 0.75 : 0; s.brake = sp > want + 3 ? 0.6 : 0; s.handbrake = 0;
+                const R = window.__pilot(v.pos, v.speed, v.yaw, pts, nav.index);
+                s.steer = R.steer; s.throttle = R.throttle; s.brake = R.brake; s.handbrake = 0;
             };
             g.nav.setWaypoint(bx, bz, 'Ocean Drive');
             return { x: Math.round(x), z: Math.round(z), street: g.nav.streetAt(x, z) };
@@ -221,21 +230,25 @@ try {
         for (let k = 0; k < 2400; k++) {
             await page.waitForTimeout(500);
             const s = await page.evaluate(() => {
-                const g = window.__NH, T = window.__drive, v = g.vehicle, p = v.pos;
+                const g = window.__NH, T = window.__drive;
+                // (thrown out of the car in a crash: back in, back on the road)
+                if (g.mode !== 'drive' || !g.vehicle) { g.enterVehicle(g.ownCar, true); if (g.resetVehicle) g.resetVehicle(); T.resets = (T.resets || 0) + 1; }
+                const v = g.vehicle, p = v.pos;
                 const st = g.nav.streetAt(p.x, p.z), dn = g.world.districtName(p.x, p.z);
                 if (st && T.names[T.names.length - 1] !== st) T.names.push(st);
                 if (dn && T.districts[T.districts.length - 1] !== dn) T.districts.push(dn);
                 if (st === 'MacArthur Causeway') T.causeway++;
                 T.maxOff = Math.max(T.maxOff, g.nav.offDist || 0);
                 const left = g.nav.target ? Math.hypot(g.nav.target.x - p.x, g.nav.target.z - p.z) : 0;
-                if (T.lastP && Math.hypot(p.x - T.lastP.x, p.z - T.lastP.z) < 0.3) T.stuck++; else T.stuck = 0;
-                T.lastP = { x: p.x, z: p.z };
-                // (a car that is stuck against something is put back on the road, as the game's reset key does)
-                if (T.stuck > 12) { g.resetVehicle(); T.resets = (T.resets || 0) + 1; T.stuck = 0; }
+                // (a car that has not moved 2 m in 8 s of game time is put back on the road, as the game's reset key does)
+                if (!T.lastP || g.realTime - T.lastP.t > 8) {
+                    if (T.lastP && Math.hypot(p.x - T.lastP.x, p.z - T.lastP.z) < 2) { g.resetVehicle(); T.resets = (T.resets || 0) + 1; }
+                    T.lastP = { x: p.x, z: p.z, t: g.realTime };
+                }
                 return { left, x: p.x, z: p.z, kmh: v.speed * 3.6, t: g.realTime - T.t0, mode: g.mode, resets: T.resets || 0 };
             });
-            if (k % 20 === 0) log(`  ${s.t.toFixed(0)} s game time: ${Math.round(s.left)} m to go, ${s.kmh.toFixed(0)} km/h, resets ${s.resets}`);
-            if (s.left < 40 || s.mode !== 'drive' || (Date.now() - tDrive) > 25 * 60000) break;
+            if (k % 10 === 0) log(`  ${s.t.toFixed(0)} s game time: ${Math.round(s.left)} m to go, ${s.kmh.toFixed(0)} km/h, resets ${s.resets}`);
+            if (s.left < 40 || (Date.now() - tDrive) > 30 * 60000) break;
         }
         const d = await page.evaluate(() => { const g = window.__NH, T = window.__drive, p = g.vehicle.pos; T.on = false; g.noDraw = false; return { left: g.nav.target ? Math.hypot(g.nav.target.x - p.x, g.nav.target.z - p.z) : 0, names: T.names, districts: T.districts, causeway: T.causeway, t: g.realTime - T.t0, maxOff: T.maxOff, resets: T.resets || 0 }; });
         log(`drive: ${d.t.toFixed(0)} s of game time, ${Math.round(d.left)} m from Ocean Drive at the end, resets ${d.resets}, furthest off the route ${d.maxOff.toFixed(0)} m`);

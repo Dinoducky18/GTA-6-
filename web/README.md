@@ -5,7 +5,8 @@ browser (it was called Neon Harbor - Browser Edition until this version; the cit
 still Port Meridian). The whole game in **one file**: `web/dist/SBS-SandboxSimulator.html` (about 26 MB). Download it,
 double-click it, and it opens in the browser. Nothing is installed and nothing is
 downloaded while you play: the photographic textures, the 3D props and the trees are
-inside the file (CC0 assets from Poly Haven and ambientCG, listed below), and the land
+inside the file (CC0 assets from Poly Haven and ambientCG, listed below; the Miami quarter's
+map from OpenStreetMap: **map data © OpenStreetMap contributors, ODbL**), and the land
 (three counties, about 120 km², built round you as you go), the cars and the sound are
 made by the page itself. There is also a
 **lite build**, `web/dist/SBS-SandboxSimulator-lite.html` (2.5 MB), with no assets inside: it
@@ -416,6 +417,97 @@ grew.
   than they were; car parks, drives and forecourts are part of the road mesh and sharp.
 - Frame rates could again only be judged by draw calls and triangles: there is no
   graphics card on the build machine. The 60 frames a second target has not been measured.
+
+### The Miami quarter: the real map (`world/miami/`, `tools/miami/`, `test/miami.mjs`)
+
+South of the old island, across a strait of about 500 m, lies a quarter of the real city
+of Miami, laid out from OpenStreetMap at 1:1 (one game metre is one real metre): from
+Little Havana and Allapattah in the west to the Atlantic beach of Miami Beach in the east,
+from the Design District in the north to the south end of Brickell (longitude -80.232 to
+-80.118, latitude 25.748 to 25.815; 11.4 by 7.4 km, of which 43 km² is land and the rest
+Biscayne Bay). Its streets are the real streets with their names, its coast, islands,
+causeways, river and canals the real ones, its buildings stand on their real footprints,
+and its shops, restaurants, bars and hotels carry their real names as lettering (never a
+logo). **Map data © OpenStreetMap contributors, ODbL** (openstreetmap.org/copyright); the
+title screen and the map say so too.
+
+It could not take the place of the coastal ring round the old island (Coral Beach, Palm
+Isles, Bayfront, Seaport, Meridian International, Founders Park): the real quarter is
+wider than all of Meridian County, and it has the ocean to the east, the bay and its
+islands in the middle and the mainland to the west, which the ring round an island cannot
+be. So it is a region of its own, joined to the island by two causeways from the
+Boardwalk (the **Boardwalk Causeway** to Biscayne Boulevard's north end at Edgewater, 608 m,
+and the **Harbor Causeway** to Wynwood, 723 m). The rest of the map is as it was: the
+island, Brightwater and Cedar Fork, every mission, activity, shop and safehouse in its
+place. The map's edges are cut through the city on the west, north and south sides in a
+ragged shore 30 to 140 m in, so that the quarter is an island too; Virginia Key, cut by the
+south edge, is left out.
+
+| Part | What it is |
+| --- | --- |
+| Neighbourhoods (districts 36 to 58) | Downtown, Brickell, Brickell Key, the Arts & Entertainment District, Edgewater, Wynwood, Midtown, the Design District, Overtown, the Health District, Allapattah, Little Havana, The Roads, Shenandoah; South Beach and Mid-Beach; Star Island, Palm Island, Hibiscus Island, the Venetian Islands, Watson Island, PortMiami, Fisher Island. Each is of the game's district kind it is most like (Downtown and Brickell `towers`, South Beach `deco`, Little Havana `old`, Wynwood `midtown`, the islands `marina`, PortMiami `port`), so every rule that asks for a kind treats it right; the HUD and the map show the names. The water round it is Biscayne Bay |
+| Streets | 9,870 junctions and bends, 11,514 roads: 1,854 avenues, 4,148 streets, 5,290 residential streets, 222 pieces of causeway highway; 2,853 one way; traffic lights at 410 junctions (where the map has them, and where two main roads cross). The MacArthur, Venetian and Julia Tuttle causeways are roads over the bay; Port Boulevard crosses to PortMiami. The elevated expressways over the city (I-95, I-395, the Dolphin Expressway and their ramps) and the PortMiami tunnel are left out: the game has no bridges that pass over a street. Real names on the HUD, on green street-name blades at the junctions with lights, and on the map when zoomed in |
+| Buildings | 25,918 footprints as 27,014 boxes (an L-shaped or long footprint as two to four), each turned to its footprint, cut back where a road and its pavement run. Heights from the map where it has them (height, storeys), else guessed from the neighbourhood and the footprint: towers in Downtown, Brickell and Edgewater, two to four storeys of Art Deco on Ocean Drive and Collins Avenue, newer towers behind them, one and two storey stucco houses in Little Havana and Shenandoah (some with a pitched roof), warehouses in Wynwood, sheds and terminals at PortMiami, villas on the islands. Styles by rule: glass towers, Art Deco pastel, stucco, brick, concrete parking garages, metal sheds |
+| Named places | 2,660 shops, restaurants, cafés, bars, clubs, hotels, banks, pharmacies, cinemas, theatres, petrol stations with their real names (and brand where the map has one, as `chain`, and their kind, e.g. `shop:supermarket`, `restaurant`, `hotel`, for the stores piece); 2,238 stand in a building and carry their name over its door (a hotel's name in big letters across its front) |
+| Land | the coastline, the Miami River and the canals, lakes, beaches, parks, golf courses, cemeteries, sports grounds, the port and industrial land, car parks, from the map on a raster of 8 m; land two to three metres above the sea behind seawalls, beaches sloping into the water, the bay two to four metres deep, the ocean deeper |
+| Trees, port | the map's own 3,694 trees (palms mostly), palms in the parks and along the beach, the port's 14 cranes from the map as gantry cranes over the water, container stacks on its open ground |
+
+**How it is made.** `node web/tools/miami/fetch_osm.mjs` fetches the area from the
+OpenStreetMap API (`api.openstreetmap.org/api/0.6/map`) in 84 tiles of 0.01 degrees, one at
+a time with a pause between, under the user agent `sbs-mapgen/0.1`, and keeps them in
+`web/tools/miami/cache/` (180 MB, not committed; nothing is fetched twice; a tile refused
+for its size is split in four, any other refusal stops it). `node web/tools/miami/convert.mjs
+[--png map.png]` turns the tiles into `web/models/miami/miami.bin.gz` (0.46 MB; 0.74 MB
+unpacked; committed): the land raster (land and water from the coastline by a flood from
+both sides of it, then the water and land-use areas), the neighbourhoods (by nearest
+label, each island by its own), the streets (the two carriageways of a divided road joined
+into one down their middle, crossings without a junction given one, junctions closer than
+a road's width joined, at most one road to each side of a junction, the largest connected
+network kept, a causeway that came down from a left-out expressway taken down to the
+nearest main road), the buildings and the named places. The user names, ids and editing
+history in the tiles are never read. `--png` draws the result as a map to look at.
+
+**In the game.** `world/miami/data.js` unpacks the file (embedded in both builds as one
+block of base64; node.js reads it from disk); `region.js` lays it into the plan:
+`applyTerrain` after the natural terrain (heights, districts, metres inland), `appendRoads`
+after the lattice streets (nodes and edges after the lattice's, so every old id stays; the
+same records and junction rules, plus `name`, `lanes`, `oneway` (1 from a to b, -1 the other
+way), `bridge`, `causeway`, `miami`), `nearestEdge` for `plan.nearestRoad`, and `survey` for
+the chunks. `build.js` builds a chunk's buildings, signs, trees and port with the
+primitives of `lots.js` (40 buildings a step), so the quarter streams in the same 200 m
+chunks and draws in the same instanced fields as the rest; the street furniture, parked
+cars, lamps and traffic lights come from `lots.js`'s own `street()` and `signals()`.
+`signs.js` draws the names: one atlas of 256 slots of 256 x 32 pixels, written when a chunk
+with a name comes into full detail (six slots a frame, each copied into the texture on the
+graphics card on its own) and given back when no chunk needs it; one instanced field
+draws them (one draw call). The far skyline (`farring.js`) takes every box of 20 m and more
+straight from the data (5,660 boxes with the rest of the skyline). The world's box (`WORLD`)
+reaches to z 9,300 now (it was 1,600); everything south of the old edge is sea until the
+quarter is laid in.
+
+**For other code.**
+- Building records are the game's (`{ id, lot, x, z, w, d, y0, h, bury, style, flags, seed,
+  tint }`) with `rot` (the turn about the vertical, three.js yaw; the city's box field, the
+  far skyline and the interiors' single-building mesh honour it; a record without it is not
+  turned) and `name` (a named building's); `lot` is -1, `id` is `0x6000000` plus the box's
+  number in the data (the same every time), `_ff` the face towards the nearest street. The
+  kit that other pieces add to buildings reads the same records and lands on these too
+  (`x, z, w, d` describe the box in its own turned frame).
+- `plan.miami` (null without the data): `data.pois` `[{ x, z, name, kind, chain, box }]`
+  (quarter metres from its corner: add `MIAMI.x0`, `MIAMI.z0`), `classAt(x, z)`,
+  `districtAt(x, z)`, `links` (the causeways). `world/miami/consts.js` `toGame(lat, lon)`
+  turns a real place into game x, z.
+- Edges of the quarter carry `name`; `nav.streetAt` returns it. AI traffic does not enter a
+  one-way street against its way (`ai/roadnet.js` nextEdge, and cars are made facing its
+  way); the GPS for a car respects it, on foot not (as before).
+- `game/actsites.js` plans the squares of the map as it was first, exactly as before (the
+  same places and ids, which saved games keep), then the quarter's squares with its own
+  streets: 230 more things to do, 23 stunt ramps, 66 postcards, 67 hidden packages.
+
+**Saved games.** Nothing of the old map moved, so an old saved game loads where it was;
+the activities, postcards, packages, ramps and places of the old map keep their ids and
+places (checked against the build before the quarter: 415 activities, 39 ramps, 134
+postcards, 138 packages, all identical).
 
 ### Things to do everywhere (`game/actsites.js`, `game/activities_map.js`)
 
@@ -2895,6 +2987,8 @@ node web/test/uishots.mjs 1920 1080         # pictures of every screen and of th
 node web/test/uiperf.mjs                    # script time of the HUD per frame and of gunfire per shot
 node web/test/shots.mjs --prefix after      # fixed cameras in every district, by day, at night, in rain
 node web/test/counties.mjs --quality low    # the three counties: load time, heap, draw calls per view; --drive tour, --dd 300,1000,6000
+node web/test/miami.mjs --quality low       # the Miami quarter: checks in node.js, the GPS drive Brickell -> Ocean Drive, pictures; --node 1 for the checks alone
+node web/tools/miami/convert.mjs            # the Miami map data again from the cached OpenStreetMap tiles (fetch_osm.mjs fetches them)
 node web/test/animals.mjs                   # the animals on the lite build: where they are, how they behave, what they cost; --shots 1 for pictures
 xvfb-run -a node web/test/smoke.mjs firefox # Firefox (needs a display for WebGL), shots/firefox/
 ```
@@ -3199,7 +3293,8 @@ worker between frames, and a car the test places somewhere has to be there at on
 | `web/test/stutter.mjs` | the frame-time distribution of four legs against the budgets of each quality level, the known causes of long frames each with a check of its own, the busy junction |
 | `web/test/gfx_look.mjs` | the graphics audit: ten scenes at four levels, a picture and the cost of each (draw calls, triangles, programs, texture memory, drawn size, script ms, pixel-cost model) |
 | `web/test/gputime.test.mjs`, `web/test/boost.test.mjs` | no browser: the GPU timer against a fake context; the picture boost goes back before the floor's ladder |
-| `web/test/budget.mjs` | draw calls and triangles per view against the budgets; `--script 1` the game's own work in a frame as well |
+| `web/test/budget.mjs` | draw calls and triangles per view against the budgets; `--script 1` the game's own work in a frame as well; `--at brickell` (any of the plan's view spots, or x,z) the same views at another place |
+| `web/test/miami.mjs` | the Miami quarter: in node.js its network, arms, real street names at real places, neighbourhood names, a car's route from Brickell to Ocean Drive over the MacArthur Causeway, chunk contents and steps (`--node 1` alone); in the game a drive with the GPS from Brickell to Ocean Drive (an autopilot on the car's own physics), then pictures of Ocean Drive, Brickell, Downtown from the bay, Little Havana, Wynwood and the causeway by day and night with their draw calls |
 | `web/test/floor30.test.mjs` | no browser: the real tuner and floor against a model machine from 0.25x to 5x an HD 620: 1 % low 30 within 20 s, no oscillation, margin, spikes, hand-made settings, saved state, failed tries |
 | `web/test/floorgame.mjs` | the ladder applied in the lite build: no program compiled, settings untouched, the tuner lowers a slow game |
 | `web/test/pacing.test.mjs` | no browser: the pace of frames on screens of 50 to 240 Hz, the measurement of the screen, the tuner's steps down and back up |

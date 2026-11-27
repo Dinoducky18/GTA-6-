@@ -77,7 +77,7 @@ export function miamiChunk(G, M, ch, ctx) {
         for (const n of ch.nodes) if (n.miami && n.signal) streetSigns(n);
         for (const fi of ch.miami.feats) {
             const f = D.feats[fi], x = M.x0 + f.x, z = M.z0 + f.z;
-            if (f.t === 2) { if (!G.isOcc(x, z)) G.tree(x, z, hsh(fi, 3) < 0.65 ? G.TREE.PALM : G.TREE.BROAD, 0.8 + 0.5 * hsh(fi, 4)); }
+            if (f.t === 2) { if (!G.isOcc(x, z) && offRoad(x, z, 0.8)) G.tree(x, z, hsh(fi, 3) < 0.65 ? G.TREE.PALM : G.TREE.BROAD, 0.8 + 0.5 * hsh(fi, 4)); }
             else if (f.t === 1 && ctx.crane) {
                 // a gantry crane on the quay: its boom out over the nearest water
                 let best = null;
@@ -146,6 +146,12 @@ export function miamiChunk(G, M, ch, ctx) {
             });
         }
     }
+    // not on a street (the trees of the map stand in the medians of divided roads, which the game draws as one road)
+    function offRoad(x, z, m) {
+        const nr = plan.nearestRoad(x, z, 30);
+        if (!nr) return true;
+        return nr.dist > [18.4, 11.6, 6, 8, 17, 6, 8.4][nr.edge.cls] / 2 + m;
+    }
     // a point just outside face f of a turned box, `along` metres from its middle; and the
     // yaw of a plane facing out from it
     function facePoint(x, z, w, d, rot, f, along, out) {
@@ -185,7 +191,7 @@ export function miamiChunk(G, M, ch, ctx) {
             const cl = M.classAt(xx, zz);
             const hk = hsh(Math.round(xx * 7 + 99991), Math.round(zz * 3));
             const jx = xx + (hsh(Math.round(xx), Math.round(zz) + 5) - 0.5) * step * 0.8, jz = zz + (hsh(Math.round(xx) + 3, Math.round(zz)) - 0.5) * step * 0.8;
-            if (G.isOcc(jx, jz)) continue;
+            if (G.isOcc(jx, jz) || !offRoad(jx, jz, 1.5)) continue;
             if (cl === LC.PARK || cl === LC.SPORT || cl === LC.CEMETERY) { if (hk < (cl === LC.PARK ? 0.22 : 0.06)) G.tree(jx, jz, hk < 0.15 ? G.TREE.PALM : G.TREE.BROAD, 0.85 + hk * 2); }
             else if (cl === LC.WOOD) { if (hk < 0.4) G.tree(jx, jz, hk < 0.1 ? G.TREE.PALM : G.TREE.BROAD, 0.7 + hk); }
             else if (cl === LC.BEACH) { if (hk < 0.05 && H(jx, jz) > 1.4) G.tree(jx, jz, G.TREE.PALM, 1 + hk * 4); }
@@ -196,7 +202,7 @@ export function miamiChunk(G, M, ch, ctx) {
             const [a, b] = k.split(',').map(Number);
             const bx0 = x0 + a * 56 + 4, bz0 = z0 + b * 56 + 4, bx1 = bx0 + 48, bz1 = bz0 + 48;
             let ok = true;
-            for (let q = 0; q <= 4 && ok; q++) for (let p = 0; p <= 4 && ok; p++) { const px = bx0 + p * 12, pz = bz0 + q * 12; if (G.isOcc(px, pz) || M.classAt(px, pz) !== LC.PORT || H(px, pz) < 1.5) ok = false; }
+            for (let q = 0; q <= 4 && ok; q++) for (let p = 0; p <= 4 && ok; p++) { const px = bx0 + p * 12, pz = bz0 + q * 12; if (G.isOcc(px, pz) || M.classAt(px, pz) !== LC.PORT || H(px, pz) < 1.5 || !offRoad(px, pz, 4)) ok = false; }
             if (ok && hsh(a + ch.ci * 13, b + ch.cj * 7) < 0.7) ctx.containerYard(bx0, bz0, bx1, bz1, H(bx0 + 24, bz0 + 24));
         }
     }

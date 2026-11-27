@@ -303,6 +303,25 @@ export class Maps {
                 ctx.lineWidth = Math.max(1.5, (pass ? 13 : 7) * s);
                 ctx.stroke();
             }
+            // close up, the real street names of the Miami quarter along its streets (one label for a name every 250 m or so)
+            if (this.view.k >= 4.5) {
+                ctx.font = `600 ${Math.max(9, Math.round(10 * u))}px sans-serif`;
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                const placed = new Map();
+                for (const e of this.plan.edges) {
+                    if (!e.miami || !e.name || e.len < 40 || e.cls === 2) continue;
+                    const A = this.plan.nodes[e.a], B = this.plan.nodes[e.b];
+                    const mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2;
+                    if (mx < x0 || mx > x1 || mz < z0 || mz > z1) continue;
+                    const prev = placed.get(e.name);
+                    if (prev && prev.some((p) => Math.abs(p[0] - mx) + Math.abs(p[1] - mz) < 250)) continue;
+                    (prev || placed.set(e.name, []).get(e.name)).push([mx, mz]);
+                    let ang = Math.atan2(B.z - A.z, B.x - A.x); if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI;
+                    ctx.save(); ctx.translate((mx - this.view.cx) * s + W / 2, (mz - this.view.cz) * s + H / 2); ctx.rotate(ang);
+                    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,250,240,0.85)'; ctx.strokeText(e.name, 0, 0);
+                    ctx.fillStyle = '#2a2a3a'; ctx.fillText(e.name, 0, 0); ctx.restore();
+                }
+            }
         }
         // county names (big, faint), then district names
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

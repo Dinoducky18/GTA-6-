@@ -156,7 +156,8 @@ export class Traffic {
             const nr = this.world.plan.nearestRoad(x, z, 50);
             if (!nr) continue;
             const e = nr.edge;
-            const dir = this.rnd() < 0.5 ? 1 : -1;
+            let dir = this.rnd() < 0.5 ? 1 : -1;
+            if (e.oneway) dir = e.oneway > 0 ? 1 : -1;      // (a one-way street: its own way)
             const cls = ROAD_BY_ID[e.cls];
             const lane = cls.lanes > 1 && this.rnd() < 0.5 ? 1 : 0;
             const s0 = this.net.spanStart(e, dir), s1 = this.net.spanEnd(e, dir);
