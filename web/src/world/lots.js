@@ -153,6 +153,8 @@ export function populate(plan, seed, opts = {}) {
         }
         if (tall) {
             cyl(x + w * 0.2, top, z - d * 0.15, 0.25, rng.float(8, 18), 0xd0d0d0, { collide: false, kind: 3 });
+            // near the player, a mast with cross arms, a dish and guy wires in its place (world/kit/)
+            { const m = C.cyl[C.cyl.length - 1]; kit({ p: KP.antenna, x: m.x, y: top, z: m.z, sx: 1, sy: m.h / 5, sz: 1, hideC: [m] }); }
             C.lights.push({ x: x + w * 0.2, y: top + 14, z: z - d * 0.15, kind: 'beacon' });
         }
     };
