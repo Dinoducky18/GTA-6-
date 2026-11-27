@@ -1,0 +1,484 @@
+{
+ "html": "full.html",
+ "level": "low",
+ "views": {
+  "city_5_day": {
+   "calls": 154,
+   "tris": 315356,
+   "programs": 128,
+   "props": 630,
+   "trees": 823,
+   "tex": 185,
+   "geos": 1398,
+   "gpuMB": 327.4,
+   "texMB": 225.4,
+   "kinds": {
+    "lamp": [
+     182,
+     15288
+    ],
+    "busstop": [
+     4,
+     336
+    ],
+    "mailbox": [
+     10,
+     840
+    ],
+    "billboard": [
+     1,
+     48
+    ],
+    "tlight": [
+     299,
+     26312
+    ],
+    "tree broad trunk": [
+     14,
+     1120
+    ],
+    "tree broad leaves": [
+     14,
+     2184
+    ],
+    "tree broad far": [
+     590,
+     18880
+    ],
+    "tree palm trunk": [
+     11,
+     2464
+    ],
+    "tree palm leaves": [
+     11,
+     484
+    ],
+    "tree palm far": [
+     170,
+     18360
+    ],
+    "tree cypress far": [
+     13,
+     416
+    ],
+    "model painted_wooden_bench lod1": [
+     3,
+     564
+    ],
+    "model painted_wooden_bench lod2": [
+     17,
+     714
+    ],
+    "model metal_trash_can lod1": [
+     6,
+     3528
+    ],
+    "model metal_trash_can lod2": [
+     23,
+     2576
+    ],
+    "model fire_hydrant lod1": [
+     7,
+     4781
+    ],
+    "model fire_hydrant lod2": [
+     30,
+     5610
+    ],
+    "model street_lamp_01 lod1": [
+     1,
+     844
+    ],
+    "model outdoor_table_chair_set_01 lod1": [
+     1,
+     751
+    ],
+    "model outdoor_table_chair_set_01 lod2": [
+     3,
+     522
+    ],
+    "model planter_box_01 lod2": [
+     2,
+     170
+    ],
+    "model planter_box_02 lod1": [
+     1,
+     331
+    ],
+    "model planter_box_02 lod2": [
+     2,
+     192
+    ],
+    "model potted_plant_01 lod1": [
+     1,
+     949
+    ],
+    "model potted_plant_01 lod2": [
+     1,
+     286
+    ],
+    "model WetFloorSign_01 lod2": [
+     1,
+     16
+    ],
+    "model exterior_aircon_unit lod1": [
+     16,
+     8624
+    ],
+    "model exterior_aircon_unit lod2": [
+     19,
+     3002
+    ]
+   },
+   "propTris": 76284,
+   "treeTris": 43908
+  },
+  "city_5_night": {
+   "calls": 112,
+   "tris": 278778,
+   "programs": 128,
+   "props": 630,
+   "trees": 823,
+   "tex": 185,
+   "geos": 1399,
+   "gpuMB": 327.7,
+   "texMB": 225.4,
+   "kinds": {
+    "lamp": [
+     182,
+     15288
+    ],
+    "busstop": [
+     4,
+     336
+    ],
+    "mailbox": [
+     10,
+     840
+    ],
+    "billboard": [
+     1,
+     48
+    ],
+    "tlight": [
+     299,
+     26312
+    ],
+    "tree broad trunk": [
+     14,
+     1120
+    ],
+    "tree broad leaves": [
+     14,
+     2184
+    ],
+    "tree broad far": [
+     590,
+     18880
+    ],
+    "tree palm trunk": [
+     11,
+     2464
+    ],
+    "tree palm leaves": [
+     11,
+     484
+    ],
+    "tree palm far": [
+     170,
+     18360
+    ],
+    "tree cypress far": [
+     13,
+     416
+    ],
+    "model painted_wooden_bench lod1": [
+     3,
+     564
+    ],
+    "model painted_wooden_bench lod2": [
+     17,
+     714
+    ],
+    "model metal_trash_can lod1": [
+     6,
+     3528
+    ],
+    "model metal_trash_can lod2": [
+     23,
+     2576
+    ],
+    "model fire_hydrant lod1": [
+     7,
+     4781
+    ],
+    "model fire_hydrant lod2": [
+     30,
+     5610
+    ],
+    "model street_lamp_01 lod1": [
+     1,
+     844
+    ],
+    "model outdoor_table_chair_set_01 lod1": [
+     1,
+     751
+    ],
+    "model outdoor_table_chair_set_01 lod2": [
+     3,
+     522
+    ],
+    "model planter_box_01 lod2": [
+     2,
+     170
+    ],
+    "model planter_box_02 lod1": [
+     1,
+     331
+    ],
+    "model planter_box_02 lod2": [
+     2,
+     192
+    ],
+    "model potted_plant_01 lod1": [
+     1,
+     949
+    ],
+    "model potted_plant_01 lod2": [
+     1,
+     286
+    ],
+    "model WetFloorSign_01 lod2": [
+     1,
+     16
+    ],
+    "model exterior_aircon_unit lod1": [
+     16,
+     8624
+    ],
+    "model exterior_aircon_unit lod2": [
+     19,
+     3002
+    ]
+   },
+   "propTris": 76284,
+   "treeTris": 43908
+  },
+  "forest_5_day": {
+   "calls": 44,
+   "tris": 201518,
+   "programs": 128,
+   "props": 117,
+   "trees": 1670,
+   "tex": 185,
+   "geos": 1385,
+   "gpuMB": 327.1,
+   "texMB": 225.4,
+   "kinds": {
+    "tree pine trunk": [
+     68,
+     2176
+    ],
+    "tree pine leaves": [
+     66,
+     9504
+    ],
+    "tree pine far": [
+     1536,
+     36864
+    ],
+    "model boulder_01 lod1": [
+     2,
+     978
+    ],
+    "model namaqualand_boulder_03 lod1": [
+     1,
+     539
+    ],
+    "model namaqualand_boulder_03 lod2": [
+     1,
+     143
+    ],
+    "model rock_moss_set_01:rock_moss_set_01_rock01 lod2": [
+     1,
+     95
+    ],
+    "model rock_moss_set_01:rock_moss_set_01_rock02 lod2": [
+     1,
+     91
+    ],
+    "model rock_moss_set_01:rock_moss_set_01_rock03 lod1": [
+     1,
+     360
+    ],
+    "model rock_moss_set_01:rock_moss_set_01_rock03 lod2": [
+     1,
+     96
+    ],
+    "model rock_moss_set_01:rock_moss_set_01_rock04 lod1": [
+     3,
+     1080
+    ],
+    "model rock_moss_set_01:rock_moss_set_01_rock04 lod2": [
+     1,
+     96
+    ],
+    "model rock_moss_set_01:rock_moss_set_01_rock05 lod1": [
+     1,
+     360
+    ],
+    "model rock_moss_set_01:rock_moss_set_01_rock05 lod2": [
+     1,
+     96
+    ],
+    "model rock_moss_set_01:rock_moss_set_01_rock06 lod1": [
+     3,
+     1080
+    ],
+    "model rock_moss_set_01:rock_moss_set_01_rock06 lod2": [
+     1,
+     96
+    ],
+    "model tree_stump_01 lod1": [
+     1,
+     538
+    ],
+    "model tree_stump_01 lod2": [
+     13,
+     1846
+    ],
+    "model dead_tree_trunk lod1": [
+     12,
+     5364
+    ],
+    "model dead_tree_trunk lod2": [
+     9,
+     1080
+    ],
+    "model fern_02 lod0": [
+     5,
+     8720
+    ],
+    "model fern_02 lod1": [
+     26,
+     12896
+    ],
+    "model fern_02 lod2": [
+     33,
+     3168
+    ]
+   },
+   "propTris": 38722,
+   "treeTris": 48544
+  },
+  "forest_5_night": {
+   "calls": 44,
+   "tris": 203282,
+   "programs": 128,
+   "props": 117,
+   "trees": 1670,
+   "tex": 185,
+   "geos": 1385,
+   "gpuMB": 327.1,
+   "texMB": 225.4,
+   "kinds": {
+    "tree pine trunk": [
+     68,
+     2176
+    ],
+    "tree pine leaves": [
+     66,
+     9504
+    ],
+    "tree pine far": [
+     1536,
+     36864
+    ],
+    "model boulder_01 lod1": [
+     2,
+     978
+    ],
+    "model namaqualand_boulder_03 lod1": [
+     1,
+     539
+    ],
+    "model namaqualand_boulder_03 lod2": [
+     1,
+     143
+    ],
+    "model rock_moss_set_01:rock_moss_set_01_rock01 lod2": [
+     1,
+     95
+    ],
+    "model rock_moss_set_01:rock_moss_set_01_rock02 lod2": [
+     1,
+     91
+    ],
+    "model rock_moss_set_01:rock_moss_set_01_rock03 lod1": [
+     1,
+     360
+    ],
+    "model rock_moss_set_01:rock_moss_set_01_rock03 lod2": [
+     1,
+     96
+    ],
+    "model rock_moss_set_01:rock_moss_set_01_rock04 lod1": [
+     3,
+     1080
+    ],
+    "model rock_moss_set_01:rock_moss_set_01_rock04 lod2": [
+     1,
+     96
+    ],
+    "model rock_moss_set_01:rock_moss_set_01_rock05 lod1": [
+     1,
+     360
+    ],
+    "model rock_moss_set_01:rock_moss_set_01_rock05 lod2": [
+     1,
+     96
+    ],
+    "model rock_moss_set_01:rock_moss_set_01_rock06 lod1": [
+     3,
+     1080
+    ],
+    "model rock_moss_set_01:rock_moss_set_01_rock06 lod2": [
+     1,
+     96
+    ],
+    "model tree_stump_01 lod1": [
+     1,
+     538
+    ],
+    "model tree_stump_01 lod2": [
+     13,
+     1846
+    ],
+    "model dead_tree_trunk lod1": [
+     12,
+     5364
+    ],
+    "model dead_tree_trunk lod2": [
+     9,
+     1080
+    ],
+    "model fern_02 lod0": [
+     5,
+     8720
+    ],
+    "model fern_02 lod1": [
+     26,
+     12896
+    ],
+    "model fern_02 lod2": [
+     33,
+     3168
+    ]
+   },
+   "propTris": 38722,
+   "treeTris": 48544
+  }
+ },
+ "programs0": 128,
+ "programs1": 128
+}

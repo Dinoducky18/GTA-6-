@@ -94,13 +94,14 @@ export async function loadWorldModels(source = (typeof window !== 'undefined' &&
     return MODELS.size;
 }
 
-// Low and Very low get the lighter level of every model; Medium the lighter level of the
-// kinds that are drawn a long way off (street lamps, billboards: a hundred or more in view in
-// a city street), the detailed level of the rest; High and Ultra the detailed level. (The
-// traffic lights' model is drawn only near the camera, world/city.js TLIGHT_NEAR.)
+// Low and Very low get the lighter level of every model; Medium and High the lighter level
+// of the kinds that are drawn a long way off (street lamps out to 380-420 m, billboards: a
+// hundred or more in view in a city street), the detailed level of the rest; Ultra the
+// detailed level of all. (The traffic lights' model is drawn only near the camera,
+// world/city.js TLIGHT_NEAR.)
 const FAR_REACH = new Set(['lamp', 'billboard']);
 let MEDIUM = false;
-export function setWorldLod(q) { LOD = q && (q.level === 'low' || q.level === 'verylow' || q.name === 'low') ? 1 : 0; MEDIUM = !!q && q.name === 'medium'; }
+export function setWorldLod(q) { LOD = q && (q.level === 'low' || q.level === 'verylow' || q.name === 'low') ? 1 : 0; MEDIUM = !!q && (q.name === 'medium' || q.name === 'high'); }
 export function worldLod() { return LOD; }
 export function hasWorldModel(name) { return MODELS.has(name); }
 export function worldGeometry(name, lod = MEDIUM && FAR_REACH.has(name) ? 1 : LOD) {

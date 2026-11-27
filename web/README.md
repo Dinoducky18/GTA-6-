@@ -2888,8 +2888,10 @@ scripts (original designs; the scripts are the source, the exported files are co
 `uv venv -p 3.11 /tmp/bpyenv && /tmp/bpyenv/bin/python -m pip install bpy`; then
 `web/tools/blender/world/pack.mjs` stores positions as 16-bit numbers, normals and colours as
 8-bit, no textures). Every model is made twice: `<name>_l0`, the detailed level (Medium and
-up) and `<name>_l1`, a lighter one (Low and Very low; `setWorldLod` in `world/worldmodels.js`
-picks it from the quality the land is built at).
+up) and `<name>_l1`, a lighter one (Low and Very low, and at Medium and High also for the
+street lamps and billboards, which are drawn 300 to 600 m out: a city street has 150 lamps in
+view; `setWorldLod` in `world/worldmodels.js` picks it from the quality the land is built at;
+a change of quality takes effect at the restart the settings already ask for).
 
 Triangles per model (one copy; trees: trunk + leaf cards, and the far version):
 
@@ -2951,10 +2953,30 @@ geometry, same draw call, same program; the colliders stay the boxes'.
 Meridian International), and windsocks stand by the runways and on the grass airstrips (the
 old orange box is gone). Nothing natural is placed on the airfields (`KEEP_CLEAR`).
 
-**Measured** (full build, software rendering, `node web/test/streetlook.mjs`; draw calls /
-triangles of the whole frame; before = the previous commit):
+**Measured** (full build, software rendering; draw calls and triangles of the whole frame;
+before = the commit this work started from):
 
-TABLE
+| Quality | View | Draw calls before / after | Triangles before / after |
+| --- | --- | --- | --- |
+| verylow | street / chase / high | 112 / 116, 121 / 118, 70 / 69 | 222k / 222k, 271k / 259k, 187k / 184k |
+| low | street / chase / high | 153 / 152, 158 / 156, 99 / 98 | 305k / 295k, 372k / 357k, 268k / 262k |
+| medium | street / chase / high | 157 / 149, 166 / 164, 101 / 100 | 352k / 345k, 434k / 429k, 297k / 288k |
+| high | street / chase / high | 202 / 198, 199 / 201, 137 / 141 | 466k / 461k, 500k / 526k, 361k / 380k |
+| ultra | street / chase / high | 234 / 234, 229 / 233, 163 / 165 | 509k / 547k, 610k / 650k, 408k / 440k |
+
+(`node web/test/budget.mjs --html web/dist/SBS-SandboxSimulator.html`, 480 x 270; draw calls
+move by a few between runs with the people and animals about.) Fewer triangles at Low and Very
+low than before (the far trees' cards save more than the models add), about the same at Medium,
+5 to 8 % more at High and Ultra. No draw call and one shader program more (the far trees' cards,
+compiled at start-up). The single HTML file grows by 0.57 MB (46.80 to 47.37 MB: the two model files, 423 KB
+before base64, and the code). The far trees' atlas is 0.7 MB of texture memory at Low and Very low, 2.8 MB above.
+
+**Traffic lights** are drawn with their model out to 70 m (Low), 90 m (Medium), 120 m (High) or
+160 m (Ultra); further off, out to where the plain boxes go, each post stands as five of the
+plain boxes (post, arm, the head over the road and its backplate, the head on the post: 60
+triangles, in the plain boxes' draw call), each a little smaller than the model's part so that
+it stays hidden inside it near the camera. Before, the box shapes (88 triangles) were drawn out
+to 500 m: a city street had 300 of them in view.
 
 **Checked by** `node web/test/streetlook.mjs [--html <build>] [--quality low|high]
 [--places city,suburb,village,farm,forest,beach,park,airfield] [--dist 5,30,100]

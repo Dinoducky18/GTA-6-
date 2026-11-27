@@ -42,6 +42,8 @@ const WHERE = {
     beach: { at: 'beach', look: 'tree:2' },
     park: { at: [-198, 370], look: 'small' },
     airfield: { at: [700, -500], look: 'prop:15' },
+    fence: { at: 'suburb', look: 'fence' },
+    farmfence: { at: 'rural', look: 'fence' },
 };
 
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
@@ -84,6 +86,7 @@ try {
             for (const ch of city.live.values()) {
                 if (look === 'tlight') for (const t of ch.tlights || []) consider(t, 4);
                 else if (look === 'lamp' || look === 'small') for (const p of ch.props || []) { if (p.type === 0 && !!p.small === (look === 'small')) consider(p, look === 'small' ? 3 : 5); }
+                else if (look === 'fence') { for (const p of ch.plain || []) if ((p.w < 0.2 || p.d < 0.2) && Math.max(p.w, p.d) > 3 && p.h > 0.9 && p.h < 2.3) consider(p, 1.5); }
                 else if (look.startsWith('prop:')) { for (const p of ch.props || []) if (p.type === Number(look.slice(5))) consider(p, 6.5); }
                 else for (const t of ch.trees || []) if (look === 'tree' || t.type === Number(look.split(':')[1])) consider(t, 5 * (t.s || 1));
             }
@@ -109,6 +112,7 @@ try {
                 const s = await page.evaluate(() => {
                     const g = window.__NH, city = g.world.city, info = g.renderer.info;
                     const out = { calls: info.render.calls, tris: info.render.triangles, programs: info.programs.length, props: 0, trees: 0, tex: info.memory.textures, geos: info.memory.geometries };
+                    try { const r = g.gpuMem && g.gpuMem.report(); if (r) { out.gpuMB = +(r.total / 1048576).toFixed(1); const t = Object.entries(r.categories || {}).filter(([k]) => /texture/i.test(k)).reduce((a, [, v]) => a + v.bytes, 0); out.texMB = +(t / 1048576).toFixed(1); } } catch (e) { /* no ledger */ }
                     for (const f of city.propFields.values()) if (f.mesh.visible) out.props += f.mesh.count;
                     if (city.F.tlights.mesh.visible) out.props += city.F.tlights.mesh.count;
                     for (const lf of (city.pbrFields || new Map()).values()) for (const m of new Set(lf.meshes)) if (m.visible) out.props += m.count;
@@ -131,7 +135,7 @@ try {
                 });
                 const key = `${place}_${dist}_${h}`;
                 report.views[key] = s;
-                console.log(`[streetlook] ${level} ${key}: ${s.calls} draws, ${(s.tris / 1000).toFixed(0)}k tris, ${s.programs} programs; props drawn ${s.props} (${(s.propTris / 1000).toFixed(0)}k tris), tree instances ${s.trees} (${(s.treeTris / 1000).toFixed(0)}k tris)`);
+                console.log(`[streetlook] ${level} ${key}: ${s.calls} draws, ${(s.tris / 1000).toFixed(0)}k tris, ${s.programs} programs, GPU ${s.gpuMB} MB (textures ${s.texMB} MB); props drawn ${s.props} (${(s.propTris / 1000).toFixed(0)}k tris), tree instances ${s.trees} (${(s.treeTris / 1000).toFixed(0)}k tris)`);
                 if (process.argv.includes('--kinds')) console.log('    ' + Object.entries(s.kinds).sort((a, b) => b[1][1] - a[1][1]).slice(0, 14).map(([n, v]) => `${n} ${v[0]}x=${(v[1] / 1000).toFixed(1)}k`).join(', '));
                 await page.screenshot({ path: path.join(outDir, `street_${tag}_${level}_${key}.jpg`), type: 'jpeg', quality: 85, timeout: 900000 });
             }
