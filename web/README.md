@@ -1775,6 +1775,27 @@ remove a song. The radio's HUD reads "Radio: My Music / Now playing: <title> - <
 talks over it, and other cars never play it. Cost: nothing per frame unless it is the station
 heard; then one check of a number a frame. Decoding is the browser's, streamed.
 
+Also (round 6, asked for later): **drop** music files or a whole folder on the game's window at
+any time (playing, paused or in a menu: `phone/mymusic_ui.js`; folders are read through); every
+file is first tried by the browser's media pipeline (its metadata loaded in a spare element), and
+the ones that cannot be read are named with the reason (a toast, the Spotify app and the settings);
+the settings (and so the pause menu's Settings) have a **My Music** section: Add songs, Add a
+folder, every song by artist with a Remove button, **Every car plays My Music** (getting into any
+car puts the radio on My Music while it has songs) and **Outside music** (the game's own radio is
+silent everywhere, so music from another tab or app is heard; engines, guns and voices stay; also
+a row in Spotify). Spotify has an **Artists** view (from the tags) with an artist's own shuffle.
+
+**Spotify links (`phone/embed.js`).** In the Spotify app, "Paste a Spotify link" takes an
+open.spotify.com playlist, album, artist, track, show or episode link (up to ten are kept in
+localStorage, `sbs.spotify.links`) and shows Spotify's own embed player for it
+(`https://open.spotify.com/embed/<type>/<id>` in an iframe; play and skip are inside it; Spotify
+decides between whole tracks and previews by the browser's login). No Web API, sign-in or SDK. The
+iframe is made the first time and kept out of sight while the phone is put away, so the music goes
+on, until "Stop the Spotify player". The car radio effect cannot apply to it (the screen says so).
+Opened as a local file (`file://`) in headless Chromium with a network, the embed loaded (2177
+characters of the player's text inside the frame, `web/test/mymusic.mjs`); without a network the
+screen says it did not load and offers "Open this link in your browser".
+
 Each song has a form of intro, verse, pre-chorus (the pop stations), chorus or hook, bridge and
 outro; every bar's chord is voiced close to the last, drums and bass change between sections
 (a fill at the end of every fourth bar), timing and velocity are humanised, and the sidechain
@@ -3771,7 +3792,7 @@ Measured by `web/test/phone.mjs cost` in the lite build with software rendering
 | --- | --- | --- | --- | --- |
 | Put away | 0.2 to 0.4 microseconds (`frame`, `update` and the hands' hook together, the mean of 20,000 calls) | none | none | nothing, except the HUD's "new messages" mark when the number changes |
 | Out, on the home screen | 0.5 to 0.8 microseconds | one for the handset where the figure is drawn; on foot with a gun in hand it takes the gun's place, so the total does not change (98 and 98 measured) | none: the handset uses the guns' material. 109 programs on the title screen, at the start of play and after the whole test | the screen once when it opens; the clock when the minute changes |
-| Out, on Map | 2.6 to 3.1 microseconds (the nearest of each kind is worked out again once a second) | the same | none | the distances that changed, once a second |
+| Out, on Map | 4.3 microseconds since round 6 (2.6 to 3.1 before: the drawn map is redrawn once a second as well as the nearest of each kind) | the same | none | the distances that changed and the small map, once a second |
 | Out, on Messages | 0.2 to 0.5 microseconds | the same | none | the list again when a message arrives |
 | Weather's screen | 2.7 to 5.2 ms when it opens and every thirty seconds while it shows (one run of the simulation ahead for three counties, 21 small pictures); the HUD's own line is 0.06 to 0.12 ms every four seconds | | | the whole screen each time |
 | A photograph | the frame is drawn once more and two JPEGs are made: about one frame's time, once (not measured on a real graphics card) | | | |
@@ -3789,7 +3810,7 @@ the Bank's balance); nothing is written while the phone is away except the HUD's
 ### Test
 
 `NH_HTML=web/dist/SBS-SandboxSimulator-lite.html node web/test/phone.mjs [part ...]`
-(parts: screens, messages, contacts, services, cab, camera, radio, close, pad, save,
+(parts: screens, messages, contacts, services, cab, camera, radio, apps, close, pad, save,
 cost; all of them when none is named; about five minutes: the game runs without drawing between the pictures). It works the phone with
 real key presses, real mouse moves, clicks and wheel steps and a stand-in gamepad, and
 writes a picture of every screen to `web/test/shots/wip_phone_*.png`. It checks: T in
@@ -3804,7 +3825,21 @@ not blank, the gallery, a real download); the radio on foot; Backspace, Esc, bei
 hurt, a mission scene and two refusals; the gamepad; Save now, a reload of the save,
 and saves without a phone or with rubbish in it; and the cost.
 
+Round 6 measured again (`phone.mjs cost`): put away 0.23 microseconds a frame, out on the home
+screen 0.70, on Messages 0.46, 71 draw calls put away and out, 111 shader programs before and
+after (the looks are CSS; the handset's geometry is swapped, its material is the guns'). The
+`apps` part works Uber Eats (order, courier, health, receipt), Cash App (sending $100), Zillow
+(buying), Carvana (the car at the kerb), Find My, Instagram (a post, followers), an alarm and
+the look from Settings.
+
 ### Not done, simplified, not verified
+
+- Round 6: the lock screen does not ask for anything (it slides away by itself, like a face
+  unlock). The Uber Eats courier is the missions' simple driver; one that cannot get through
+  hands the food over after 75 s all the same. In the test the kitchen's wait and the drive
+  were shortened. "Add a folder" works where the browser offers folder picking; on a gamepad the
+  file picker cannot open (browsers open it only on a key press or a click). My Music plays what
+  the browser can decode (MP3, M4A/AAC, WAV, Ogg, Opus, FLAC in Chromium; Safari has no Ogg).
 
 - The cab is driven by the missions' simple route follower with a little care added
   (it holds back behind traffic and steers round a standing car). It does not read
