@@ -100,6 +100,7 @@ export function streetName(plan, e, DISTRICTS, HIGHWAYS, ROAD) {
         if (kind === 'deco') return gj % 23 === 7 ? 'Lincoln Road' : `${ord(1 + (gj % 23) * 2)} Street`;
         if (kind === 'downtown' && gj % 23 === 5) return 'Flagler Street';
         if (kind === 'villas' && gj % 23 === 11) return 'Coral Way';
+        if (kind === 'towers') return `SE ${ord(1 + gj % 32)} Street`;      // (Brickell's streets are south-east of the river)
         const n = 1 + Math.abs(gj - 60) % 79;
         if (ds && ds.county === 1) return `${north ? 'NW' : 'SW'} ${ord(40 + (gj % 80) * 2)} Street`;
         if (ds && ds.county === 2) return gj % 29 === 4 ? 'Mowry Drive' : `SW ${ord(200 + (gj % 60) * 4)} Street`;
