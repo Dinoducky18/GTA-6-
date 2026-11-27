@@ -314,7 +314,9 @@ export class City {
         const scene = this.scene;
         const mesh = makeInstanced(propGeometry(PROP.TLIGHT), this.propMat, 1200);
         mesh.castShadow = true;
-        this.F.tlights = new NearField(mesh, { radius: 500 });
+        // the model near the camera; further off each post stands as four of the plain boxes
+        // (tlightBoxes below: inside the model where both are drawn, no draw call of its own)
+        this.F.tlights = new NearField(mesh, { radiusFn: (qq) => TLIGHT_NEAR[qq.name] || 90, quality: this.quality });
         this.fields.push(this.F.tlights);
         scene.add(mesh);
         // lamps: two per post (over the road and on the post), coloured by the phase
@@ -510,6 +512,7 @@ export class City {
             F.signs.add(key, chunkData(C.signs, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(b.w, b.h, 1)), null, cx, cz, rad));
             F.pools.add(key, chunkData(C.pools, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.identity(), _s.set(b.round ? b.w * 0.9 : b.w, 1, b.round ? b.d * 0.9 : b.d)), null, cx, cz, rad));
             F.tlights.add(key, chunkData(C.tlights, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.yaw), _s.set(1, 1, 1)), null, cx, cz, rad));
+            if (C.tlights.length) F.plain.add(`${key}:tl`, chunkData(tlightBoxes(C.tlights), (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(b.w, b.h, b.d)), (b, c) => c.setHex(b.color), cx, cz, rad));
             const neon = neonSigns(ch, this.plan);
             if (neon.length) { F.neon.add(key, chunkData(neon, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(b.w, b.h, 1)), null, cx, cz, rad)); this.glowDirty = true; }
         } else if (step === 'trees') {
@@ -551,7 +554,7 @@ export class City {
     detachFull(ch) {
         const key = ch.key, F = this.F;
         if (this.live.delete(key)) for (const l of this.listeners) l.remove(ch);
-        F.plain.remove(key); F.signs.remove(key); F.pools.remove(key); F.tlights.remove(key); F.neon.remove(key);
+        F.plain.remove(key); F.plain.remove(`${key}:tl`); F.signs.remove(key); F.pools.remove(key); F.tlights.remove(key); F.neon.remove(key);
         for (const type of TREE_TYPES) for (const f of this.treeFields[type]) f.remove(key);
         for (const k of ch.propKeys || []) { const f = this.propFields.get(k); if (f.swap) f.swap.detach(key); else f.remove(key); }
         ch.propKeys = null;
@@ -684,6 +687,29 @@ export class City {
         pbrUpdate(this, dt, camPos, weather);
         if (P) P.lap('city other', pt);
     }
+}
+
+// How far the traffic lights are drawn with their model, by quality; beyond, out to where
+// the plain boxes go, as boxes: the post, the arm, the head over the road with its
+// backplate and the head on the post, each a little smaller than the model's part so that
+// it stays hidden inside it near the camera (the box shapes before: 88 triangles out to
+// 500 m; now the model near, 48 triangles further off).
+const TLIGHT_NEAR = { low: 70, medium: 90, high: 120, ultra: 160 };
+const TL_BOXES = [
+    // x, y (foot), z, w, h, d, colour
+    [0, 0.05, 0, 0.11, 6.2, 0.11, 0x56606a],
+    [0, 5.87, 2.1, 0.06, 0.06, 4.0, 0x56606a],
+    [0, 4.91, 4.0, 0.32, 0.98, 0.27, 0x1c1d1f],
+    [0, 4.82, 3.83, 0.53, 1.15, 0.016, 0xffc837],
+    [0, 2.46, 0.22, 0.29, 0.88, 0.24, 0x1c1d1f],
+];
+function tlightBoxes(list) {
+    const out = [];
+    for (const t of list) {
+        const c = Math.cos(t.yaw), s = Math.sin(t.yaw);
+        for (const [x, y, z, w, h, d, color] of TL_BOXES) out.push({ x: t.x + x * c + z * s, y: t.y + y, z: t.z - x * s + z * c, w, h, d, rot: t.yaw, color });
+    }
+    return out;
 }
 
 function mergeFar(a, b) {

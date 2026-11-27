@@ -68,13 +68,13 @@ def street_lamp(m, lod):
     if lod:
         arm = [arm[0], arm[2], arm[4]]
     m.tube(arm, 0.045, seg(lod, 6, 4), 'pole')
-    m.sphere(0.07, (0, 7.31, 0), 'pole', seg=s, rings=3)
+    m.sphere(0.07, (0, 7.31, 0), 'pole', seg=seg(lod, 8, 6), rings=2)
     if lod == 0:
         m.tube([(0, 6.7, 0.05), (0, 7.1, 0.45), (0, 7.55, 0.95)], 0.022, 4, 'pole')
     # the head: a long shallow shell with the lit glass underneath
-    m.sphere(1.0, (0, 7.5, 1.95), 'pole', seg=seg(lod, 12, 8), rings=seg(lod, 4, 2), scale=(0.22, 0.12, 0.45), half=True)
-    m.lathe([(0.0, 0.0), (1.0, 0.0), (0.9, -0.35)], seg(lod, 12, 8), 'lamp', at=(0, 7.5, 1.95), scale=(0.2, 0.12, 0.41), cap_top=False, cap_bottom=False)
-    m.lathe([(0.9, -0.35), (0.0, -0.4)], seg(lod, 12, 8), 'lamp', at=(0, 7.5, 1.95), scale=(0.2, 0.12, 0.41), cap_top=False, cap_bottom=False)
+    m.sphere(1.0, (0, 7.5, 1.95), 'pole', seg=seg(lod, 10, 8), rings=seg(lod, 3, 2), scale=(0.22, 0.12, 0.45), half=True)
+    m.lathe([(0.0, 0.0), (1.0, 0.0), (0.9, -0.35)], seg(lod, 10, 8), 'lamp', at=(0, 7.5, 1.95), scale=(0.2, 0.12, 0.41), cap_top=False, cap_bottom=False)
+    m.lathe([(0.9, -0.35), (0.0, -0.4)], seg(lod, 10, 8), 'lamp', at=(0, 7.5, 1.95), scale=(0.2, 0.12, 0.41), cap_top=False, cap_bottom=False)
 
 
 # --------------------------------------------------------------------- park lamp (small)
@@ -99,7 +99,7 @@ def park_lamp(m, lod):
 # pole 6.2 m; the mast arm out to 4.2 m at 5.9 m; the head over the road at (0, 5.4, 4.0)
 # (1.0 m tall, the bulbs 0.3 m apart at z 4.17) and the one on the post at (0, 2.9, 0.22)
 def signal_head(m, lod, x, y, z, w, h, d, plate=None):
-    m.box(w, h, d, (x, y, z), 'housing', bevel=seg(lod, 0.03, 0))
+    m.box(w, h, d, (x, y, z), 'housing', bevel=seg(lod, 0.025, 0))
     if plate:
         pw, ph = plate
         m.box(pw, ph, 0.03, (x, y, z - d / 2 - 0.02), 'yellow', bevel=seg(lod, 0.012, 0))
@@ -113,10 +113,11 @@ def signal_head(m, lod, x, y, z, w, h, d, plate=None):
             m.quad([(x - 0.1, cy - 0.1, fz + 0.002), (x + 0.1, cy - 0.1, fz + 0.002), (x + 0.1, cy + 0.1, fz + 0.002), (x - 0.1, cy + 0.1, fz + 0.002)], 'lens')
             m.box(0.24, 0.015, 0.17, (x, cy + 0.12, fz + 0.08), 'housing', rot=(0.25, 0, 0))
             continue
-        m.cyl(0.105, 0.105, 0.012, 10, (x, cy, fz), 'lens', rot=(math.pi / 2, 0, 0))
+        m.cyl(0.105, 0.105, 0.012, 8, (x, cy, fz), 'lens', rot=(math.pi / 2, 0, 0), caps=False)
+        m.quad([(x - 0.1, cy - 0.1, fz + 0.004), (x + 0.1, cy - 0.1, fz + 0.004), (x + 0.1, cy + 0.1, fz + 0.004), (x - 0.1, cy + 0.1, fz + 0.004)], 'lens')
         # the visor: an open hood over the top half of each lens
         hood = []
-        n = seg(lod, 6, 3)
+        n = 4
         for i in range(n + 1):
             a = math.pi * i / n
             hood.append((math.cos(a) * 0.13, math.sin(a) * 0.13))
@@ -151,9 +152,8 @@ def traffic_light(m, lod):
         m.tube([(0, 5.1, 0.08), (0, 5.88, 2.4)], 0.02, 4, 'pole')
         m.box(0.25, 0.16, 0.2, (0, 5.9, 0.06), 'pole', bevel=0.02)            # the clamp on the pole
         # a street-name blade on the arm
-        m.box(0.02, 0.24, 1.3, (0, 6.12, 1.6), 'green', bevel=0.006)
-        m.box(0.025, 0.2, 1.24, (0, 6.12, 1.6), 'white')
-        m.box(0.03, 0.17, 1.2, (0, 6.12, 1.6), 'green')
+        m.box(0.02, 0.24, 1.3, (0, 6.12, 1.6), 'white')
+        m.box(0.03, 0.19, 1.25, (0, 6.12, 1.6), 'green')
         m.box(0.04, 0.03, 0.04, (0, 5.96, 1.1), 'pole')
         m.box(0.04, 0.03, 0.04, (0, 5.96, 2.1), 'pole')
     # the head over the road, hung from the arm

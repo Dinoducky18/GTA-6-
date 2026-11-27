@@ -1,0 +1,31 @@
+{
+ "html": "SBS-SandboxSimulator-lite.html",
+ "width": 480,
+ "height": 270,
+ "levels": {
+  "low": {
+   "views": {
+    "high": {
+     "mean": {
+      "frames": 6,
+      "calls": 107,
+      "triangles": 305273,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "worst": {
+      "frames": 4,
+      "calls": 159,
+      "triangles": 367653,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "programs": 114
+    }
+   },
+   "passes": "scene 94/287k, exposure 2/0k, composite 1/0k, fxaa 1/0k"
+  }
+ }
+}

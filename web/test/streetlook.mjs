@@ -113,11 +113,26 @@ try {
                     if (city.F.tlights.mesh.visible) out.props += city.F.tlights.mesh.count;
                     for (const lf of (city.pbrFields || new Map()).values()) for (const m of new Set(lf.meshes)) if (m.visible) out.props += m.count;
                     for (const tf of Object.values(city.treeFields)) { for (const f of tf) if (f.mesh.visible) out.trees += f.mesh.count; if (tf.ring && tf.ring.mesh.visible) out.trees += tf.ring.mesh.count; }
+                    // the street props' and trees' own share: instances x triangles per kind (the frame's whole count includes shadows and everything else)
+                    const names = new Map();
+                    const PN = ['lamp', 'bench', 'bin', 'hydrant', 'busstop', 'mailbox', 'umbrella', 'lifeguard', 'bollard', 'cone', 'barrier', 'tlight', 'billboard', 'phone', 'turbine', 'windsock', 'rlight'];
+                    for (const [k, f] of city.propFields) names.set(f.mesh, (k & 1 ? 'parklamp' : PN[k >> 1] || 'prop' + (k >> 1)));
+                    names.set(city.F.tlights.mesh, 'tlight');
+                    const TN = ['broad', 'pine', 'palm', 'cypress', 'cactus'];
+                    for (const [t, tf] of Object.entries(city.treeFields)) { tf.forEach((f, i) => names.set(f.mesh, `tree ${TN[t]} ${i ? 'leaves' : 'trunk'}`)); if (tf.ring) names.set(tf.ring.mesh, `tree ${TN[t]} far`); }
+                    for (const [id, lf] of (city.pbrFields || new Map())) lf.meshes.forEach((m, l) => { if (!names.has(m)) names.set(m, `model ${id} lod${l}`); });
+                    const tri = (m) => (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3;
+                    const kinds = {};
+                    for (const [m, n] of names) if (m.visible && m.count > 0) { const k = kinds[n] || (kinds[n] = [0, 0]); k[0] += m.count; k[1] += m.count * tri(m); }
+                    out.kinds = kinds;
+                    out.propTris = Object.entries(kinds).filter(([n]) => !n.startsWith('tree')).reduce((a, [, v]) => a + v[1], 0);
+                    out.treeTris = Object.entries(kinds).filter(([n]) => n.startsWith('tree')).reduce((a, [, v]) => a + v[1], 0);
                     return out;
                 });
                 const key = `${place}_${dist}_${h}`;
                 report.views[key] = s;
-                console.log(`[streetlook] ${level} ${key}: ${s.calls} draws, ${(s.tris / 1000).toFixed(0)}k tris, ${s.programs} programs; props drawn ${s.props}, tree instances ${s.trees}`);
+                console.log(`[streetlook] ${level} ${key}: ${s.calls} draws, ${(s.tris / 1000).toFixed(0)}k tris, ${s.programs} programs; props drawn ${s.props} (${(s.propTris / 1000).toFixed(0)}k tris), tree instances ${s.trees} (${(s.treeTris / 1000).toFixed(0)}k tris)`);
+                if (process.argv.includes('--kinds')) console.log('    ' + Object.entries(s.kinds).sort((a, b) => b[1][1] - a[1][1]).slice(0, 14).map(([n, v]) => `${n} ${v[0]}x=${(v[1] / 1000).toFixed(1)}k`).join(', '));
                 await page.screenshot({ path: path.join(outDir, `street_${tag}_${level}_${key}.jpg`), type: 'jpeg', quality: 85, timeout: 900000 });
             }
         }
