@@ -51,6 +51,8 @@ import { installVoiceLines } from './voicelines.js';
 import { installPhone } from './phone.js';
 import { installProperty } from './property.js';
 import { installJobs } from './jobs.js';
+import { installSkills } from './skills.js';         // skills that grow with use (skills.js)
+import { installSideLife } from './sidelife.js';     // beach, street life, odd jobs, off-road park, raceway (sidelife.js)
 import { installStyle } from './style.js';       // clothes shops, barbers, tattoo parlours; what the four own and wear
 import { CATS } from '../ui/maps.js';
 import { flushSoftCages } from '../vehicles/cage.js';
@@ -298,6 +300,8 @@ export class Game {
         installPhone(this);       // the phone: T (phone.js, phone/)
         installProperty(this);    // homes and businesses to buy (property.js)
         installJobs(this);        // the service jobs and the street encounters (jobs.js, encounters.js)
+        installSkills(this);      // skills that grow with use (skills.js)
+        installSideLife(this);    // more things to do: the beach, street life, odd jobs, off-road park, raceway (sidelife.js)
         this.applyLevel();
     }
 
@@ -497,6 +501,8 @@ export class Game {
         if (this.crimes) { this.crimes.reset(); if (save) this.crimes.load(save.crimes); }
         if (this.property) this.property.load(save ? save.property : null);      // (a save without it: nothing owned)
         if (this.venues) this.venues.load(save ? save.venues : null);
+        if (this.skills) this.skills.load(save ? save.skills : null);          // (a save without it: nothing earned yet)
+        if (this.sidelife) this.sidelife.load(save ? save.sidelife : null);
         if (save && Array.isArray(save.characters)) {
             save.characters.forEach((c, i) => { if (!this.loadouts[i]) this.loadouts[i] = new Loadout(); this.loadouts[i].load(c); });
             this.who = Math.max(0, Math.min(this.loadouts.length - 1, save.character | 0));
@@ -835,6 +841,7 @@ export class Game {
         const A = this.activities, M = A && A.map, done = M ? Object.keys(this.progress.acts || {}).length : 0;
         const extra = M ? `<span class="chip">Hidden packages <b>${(this.progress.packages || []).length}/${M.packages.length}</b></span><span class="chip">Places tried <b>${done}/${M.sites.length}</b></span>` : '';
         document.getElementById('pausestats').innerHTML = `<span class="chip money">Money <b>$${Math.round(this.money).toLocaleString('en-US')}</b></span><span class="chip">Postcards <b>${cards}/${this.totalCards()}</b></span><span class="chip">Stunt jumps <b>${this.progress.stunts.length}/${A ? A.ramps.length : 10}</b></span>${extra}${this.property ? this.property.chip() : ''}<span class="chip">Played <b>${m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`}</b></span>`;
+        if (this.skills) this.skills.pauseShow();
         this.pauseDraw = 3;
     }
 
@@ -877,6 +884,8 @@ export class Game {
         if (this.police) more.police = { wanted: this.police.wanted, gunCrime: !!this.police.gunCrime };
         if (this.property) more.property = this.property.serialize();
         if (this.venues) more.venues = this.venues.serialize();
+        if (this.skills) more.skills = this.skills.serialize();
+        if (this.sidelife) more.sidelife = this.sidelife.serialize();
         // (the player's own waypoint; an objective's is set again by whatever set it)
         const wp = this.nav && this.nav.waypoint;
         if (wp) more.nav = { x: Math.round(wp.x), z: Math.round(wp.z), label: wp.label };

@@ -49,6 +49,7 @@ export function statsApp(game, phone) {
             pair(d, 'Cars taken', st.cars || 0);
             pair(d, 'Robberies', st.robberies || 0);
             pair(d, 'Burglaries', st.burglaries || 0);
+            if (game.skills) game.skills.phoneRows((k, v) => pair(d, k, v), c.i);       // (skills that grow with use: skills.js)
         }
         return null;
     };

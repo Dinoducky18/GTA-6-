@@ -714,3 +714,10 @@ input[type=range]:focus-visible { outline: none; }
 .sthint { position: absolute; left: 1.2rem; bottom: 1rem; font-size: 0.8rem; color: var(--ink-dim); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); pointer-events: none; }
 /* (the saving mark has the same corner: while the counter is shown it sits under it) */
 #fpsmeter:not(.hidden) ~ #savemark { top: 1.85rem; }
+
+/* skills that grow with use (game/skills.js): the pause menu's panel */
+#pauseskills { margin: 8px 0 4px; padding: 8px 10px; border-radius: 8px; background: rgba(5, 26, 83, 0.55); }
+#pauseskills > b { display: block; margin-bottom: 4px; color: #ffc837; }
+#pauseskills .skillrow { display: grid; grid-template-columns: 7.5em 1fr 2.2em; gap: 6px; align-items: center; line-height: 1.5; }
+#pauseskills .skillrow i { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #00abeb var(--v), rgba(255, 255, 255, 0.15) var(--v)); }
+#pauseskills .skillrow b { text-align: right; font-weight: 600; }
