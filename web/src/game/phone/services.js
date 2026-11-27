@@ -15,7 +15,7 @@ import { MissionCars } from '../missions/actors.js';
 import { nearestPlaces } from './map.js';
 import { row, line, dist, money, ICON } from './kit.js';
 
-const CAB = 'Harbor Cabs', MECH = 'Kerbside Recovery', AMB = 'Meridian Ambulance';
+const CAB = 'Harbor Cabs', MECH = 'Kerbside Recovery', AMB = 'Miami-Dade Fire Rescue';
 const FLAG = 10, PER_M = 0.03, SKIP_K = 1.5;      // a cab: $10 and $3 for every 100 m of road; skipping the ride costs half as much again
 const MECH_FEE = 90, AMB_FEE = 150;
 const CAB_SPEED = 17;

@@ -14,7 +14,7 @@ import { D, DISTRICTS, GRID, ROAD_BY_ID, ROAD, PARK, LAKE, RUNWAY, AIRFIELD_PAD,
 import { FAC } from './styles.js';
 import { hh1, seedKey, facePoint } from './interiors/layout.js';
 import { hash3 } from '../core/rng.js';
-import { SHOPS, LOCAL, HOTELS, FIRMS, ROADSIDE, PLACE_SIGNS } from '../data/brands.js';
+import { SHOPS, LOCAL, HOTELS, FIRMS, ROADSIDE, PLACE_SIGNS, SPANISH } from '../data/brands.js';
 import { countyGenerators, cropOf } from './lots_county.js';
 import { districtGenerators } from './districts/index.js';
 
@@ -108,7 +108,9 @@ export function populate(plan, seed, opts = {}) {
         C.pads.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), layer, alongX });
         mark(x0, z0, x1, z1, 2);
     };
-    const shopSign = () => SIGN_SHOP0 + rng.int(0, SIGN_SHOPN - 1);
+    // (in Little Havana one sign in two is in Spanish: a window cafe, a bakery, a pharmacy; the same one number of the lot's stream as before)
+    const SPAN = SPANISH.map((n) => SIGN_NAMES.indexOf(n));
+    const shopSign = (x, z) => { const i = rng.int(0, SIGN_SHOPN - 1); if (x !== undefined && (i & 1) && DISTRICTS[plan.district(x, z)] && DISTRICTS[plan.district(x, z)].kind === 'old') return SPAN[(i >> 1) % SPAN.length]; return SIGN_SHOP0 + i; };
 
     // Flat-roof clutter: AC units, stair houses, water tanks, antennae.
     const roofStuff = (x, z, w, d, top, tall, kind = 0) => {
@@ -176,10 +178,10 @@ export function populate(plan, seed, opts = {}) {
                 const along = (-len / 2) + (s + 0.5) * (len / n);
                 const sw = Math.min(len / n * 0.75, rng.float(4, 7.5)), sh = 0.9;
                 const y = g + 3.85;
-                if (f === 0) sign(b.x + along, y, b.z - b.d / 2 - 0.12, Math.PI, sw, sh, shopSign());
-                else if (f === 2) sign(b.x - along, y, b.z + b.d / 2 + 0.12, 0, sw, sh, shopSign());
-                else if (f === 1) sign(b.x + b.w / 2 + 0.12, y, b.z + along, Math.PI / 2, sw, sh, shopSign());
-                else sign(b.x - b.w / 2 - 0.12, y, b.z - along, -Math.PI / 2, sw, sh, shopSign());
+                if (f === 0) sign(b.x + along, y, b.z - b.d / 2 - 0.12, Math.PI, sw, sh, shopSign(b.x, b.z));
+                else if (f === 2) sign(b.x - along, y, b.z + b.d / 2 + 0.12, 0, sw, sh, shopSign(b.x, b.z));
+                else if (f === 1) sign(b.x + b.w / 2 + 0.12, y, b.z + along, Math.PI / 2, sw, sh, shopSign(b.x, b.z));
+                else sign(b.x - b.w / 2 - 0.12, y, b.z - along, -Math.PI / 2, sw, sh, shopSign(b.x, b.z));
             }
         }
     };

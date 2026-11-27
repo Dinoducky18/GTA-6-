@@ -3,6 +3,7 @@
 // that make Port Meridian live.
 
 import * as THREE from 'three';
+import { installMiami } from '../data/miami_apply.js';     // the city is Miami: the names in every text (data/miami.js); first, before the texts are read
 import { qualityOf, saveSettings, saveGame, loadGame, hasSave, storageErrorText, QUALITY, listSaves, importSave } from '../core/settings.js';
 import { SavesScreen } from '../ui/saves.js';
 import { clamp, wrapAngle } from '../core/rng.js';
@@ -52,6 +53,7 @@ import { installPhone } from './phone.js';
 import { installProperty } from './property.js';
 import { installJobs } from './jobs.js';
 import { installStyle } from './style.js';       // clothes shops, barbers, tattoo parlours; what the four own and wear
+import { installStores } from './stores.js';     // the real stores: Walmart, Target, Publix, Best Buy ... (stores.js, data/chains.js)
 import { CATS } from '../ui/maps.js';
 import { flushSoftCages } from '../vehicles/cage.js';
 
@@ -288,6 +290,7 @@ export class Game {
         installCrimes(this);      // crimes, witnesses, fire, the record (crime/crimes.js)
         installRoster(this);      // the four playable characters (roster.js)
         installStyle(this);       // their clothes, hair and tattoos, and the shops that sell them (style.js)
+        installStores(this);      // the real stores and their catalogues (stores.js)
         installGlass(this);       // windows that crack and shatter (glass.js)
         installDeaths(this);      // dying by cause, taking cover from gunfire (deaths.js)
         installReloads(this);     // reloads, drawing and holstering, recoil, limping, falls (reloads.js)
@@ -298,6 +301,7 @@ export class Game {
         installPhone(this);       // the phone: T (phone.js, phone/)
         installProperty(this);    // homes and businesses to buy (property.js)
         installJobs(this);        // the service jobs and the street encounters (jobs.js, encounters.js)
+        installMiami(this);       // the Miami names on the places other systems named (data/miami_apply.js)
         this.applyLevel();
     }
 

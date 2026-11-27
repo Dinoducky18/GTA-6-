@@ -166,7 +166,7 @@ export class VoiceLines {
         if (w > this.wanted && w > 0) { this.copShout(game, 90); if (this.wanted === 0) this.dispatchSays(); }
         else if (w > 0 && this.t - this.lastCopLine > 9 && game.officers && game.officers.list && game.officers.list.some((o) => o.mode === 'out')) this.copShout(game, 60, true);
         else if (w > 0 && this.t - this.lastCopLine > 13) this.copSays('chase', 60, false);
-        if (w === 0 && this.wanted > 0) sp.say(this.D.line('cop.lost', null, 'dispatch'), { kind: 'police', who: 'dispatch', female: true, name: 'Police radio', type: 'radio', emo: 'calm' });
+        if (w === 0 && this.wanted > 0) sp.say(this.D.line('cop.lost', null, 'dispatch'), { kind: 'police', who: 'dispatch', female: true, name: 'Miami-Dade Police radio', type: 'radio', emo: 'calm' });
         this.wanted = w;
         // gunfire from the player: someone near cries out
         if (W && W.lastShot > game.realTime - 0.5 && game.mode === 'foot') { const P = game.playerPos(); this.gunfire(P.x, P.z, null); }
@@ -231,13 +231,13 @@ export class VoiceLines {
         ctx.f = flags || ctx.f;
         const text = this.D.line(`cop.${list}`, ctx, 'cop');
         if (!text) return;
-        sp.say(text, { kind: 'police', who: 'cop' + (Math.random() < 0.5 ? 'A' : 'B'), female: false, name: 'Police', at, emo: 'shout', type: 'cop', delay });
+        sp.say(text, { kind: 'police', who: 'cop' + (Math.random() < 0.5 ? 'A' : 'B'), female: false, name: 'Miami-Dade Police', at, emo: 'shout', type: 'cop', delay });
     }
     // the radio: a word from dispatch as the chase begins
     dispatchSays() {
         const sp = this.speech;
         if (!sp) return;
         const text = this.D.line('cop.dispatch', null, 'dispatch');
-        if (text) sp.say(text, { kind: 'police', who: 'dispatch', female: true, name: 'Police radio', type: 'radio', emo: 'calm', delay: 2.2 });
+        if (text) sp.say(text, { kind: 'police', who: 'dispatch', female: true, name: 'Miami-Dade Police radio', type: 'radio', emo: 'calm', delay: 2.2 });
     }
 }

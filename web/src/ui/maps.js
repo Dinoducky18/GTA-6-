@@ -29,7 +29,7 @@ export const CATS = {
     shop: { name: 'Shops', kind: 'shop', color: '#7fd0ff', icon: 'bag' },
     property: { name: 'Your property', kind: 'your property', color: '#6dffb0', icon: 'house' },
     card: { name: 'Postcards nearby', kind: 'collectible', color: '#ffe066', icon: 'card' },
-    police: { name: 'Police', kind: 'police', color: '#4d8dff', icon: 'shield' },
+    police: { name: 'Miami-Dade Police', kind: 'police', color: '#4d8dff', icon: 'shield' },
     other: { name: 'Other', kind: 'place', color: '#ffffff', icon: 'dot' },
 };
 

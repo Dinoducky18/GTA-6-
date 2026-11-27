@@ -26,6 +26,7 @@ import { gunOf, gunName } from './weapondata.js';
 import { CLASSES } from '../data/guns.js';
 import { gunMaterial } from './gunmesh.js';
 import { gunMatFor, finishPage, finishBuy, finWith, isFactory } from './gunfinish.js';
+import { PLATE } from '../data/miami.js';
 
 const $ = (id) => document.getElementById(id);
 const cash = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
@@ -94,11 +95,11 @@ let plateCanvas = null, plateTex = null;
 function drawPlate(g, x, y, text) {
     g.fillStyle = '#f4f4ef'; g.fillRect(x, y, 256, 64);
     g.strokeStyle = '#1a1a1a'; g.lineWidth = 3; g.strokeRect(x + 3.5, y + 3.5, 249, 57);
-    g.fillStyle = '#1d3f9a'; g.fillRect(x + 6, y + 6, 244, 11);
-    g.fillStyle = '#ffffff'; g.font = 'bold 9px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('PORT MERIDIAN', x + 128, y + 12);
-    g.fillStyle = '#14161a'; g.font = 'bold 40px Arial, Helvetica, sans-serif';
-    g.fillText(text, x + 128, y + 40, 232);
+    g.fillStyle = PLATE.text; g.font = 'bold 11px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(PLATE.top, x + 128, y + 12);
+    g.font = 'bold 40px Arial, Helvetica, sans-serif';
+    g.fillText(text, x + 128, y + 38, 232);
+    g.font = 'bold 8px Arial, Helvetica, sans-serif'; g.fillText(PLATE.foot, x + 128, y + 55);
 }
 export function plateIndex(text, renderer) {
     let i = plateSlots.indexOf(text);

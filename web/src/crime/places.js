@@ -45,8 +45,9 @@ const isWorks = (b) => zoneOfBox(b) === ZONE.INDUSTRIAL && b.style !== FAC.HANGA
 const CELL = 48;
 const hash = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
 
-const STORE_NAMES = ['Corner Market', 'Night Owl Grocery', 'Harbor Liquor', 'Quay Convenience', 'Sunny Mart', 'Pier Pharmacy', 'Lucky Seven', 'Meridian News', 'Dockside Deli', 'Golden Gull', 'Tide Electronics', 'Anchor Jewellers', 'Bay Tobacco', 'Seaview Market'];
-const BANK_NAMES = ['Meridian Savings', 'Harbor Trust Bank', 'First Island Bank'];
+// (the shops to rob are the town's real corner shops and pharmacies: data/chains.js, lettering only)
+const STORE_NAMES = ['7-Eleven', 'Wawa', 'CVS Pharmacy', 'Walgreens', '7-Eleven', 'Wawa', 'Walgreens', 'CVS Pharmacy', '7-Eleven', 'Wawa', 'CVS Pharmacy', 'Walgreens', '7-Eleven', 'Wawa'];
+const BANK_NAMES = ['Bayside Savings', 'Biscayne Trust Bank', 'First Brickell Bank'];
 const HARDWARE_NAMES = ['Dockside Hardware and Fuel', 'Old Town Ironmongers and Fuel', 'Hillside Fuel and Tools', 'Rustbelt Tool and Fuel'];
 const CLOTHES_NAMES = ['Threadbare', 'Pier Outfitters', 'Second Skin'];
 

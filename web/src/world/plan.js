@@ -23,6 +23,7 @@
 // is made region by region as the player comes near (world/stream.js, world/lots.js).
 
 import { fbm2, noise2, hash2, smoothstep, clamp, lerp, Rng } from '../core/rng.js';
+import { DISTRICT_NAMES, LANDMARKS, COUNTY_NAMES } from '../data/miami.js';
 
 export const D = {
     DOWNTOWN: 0, HARBORSIDE: 1, BOARDWALK: 2, OLD_QUARTER: 3, SUNSET_HILLS: 4, RUSTBELT: 5, AIRFIELD: 6, PINE_RIDGE: 7,
@@ -87,6 +88,10 @@ export const DISTRICTS = [
 // The districts the old island is made of (its own districts and the city's first ring);
 // the newer ones never take a piece of the island (districtRaw).
 const ISLAND_DISTRICTS = 30;
+// The names as the player reads them: the city is Miami (data/miami.js). Ids, kinds and
+// layout are as they were; the old name stays as `old`.
+for (const d of DISTRICTS) { d.old = d.name; d.name = DISTRICT_NAMES[d.id] || d.name; if (LANDMARKS[d.id]) d.landmark = LANDMARKS[d.id]; }
+for (const c of COUNTIES) { c.old = c.name; c.name = COUNTY_NAMES[c.id] || c.name; }
 
 
 export const WORLD = { x0: -6800, z0: -10480, x1: 6800, z1: 1600, cell: 4 };

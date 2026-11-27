@@ -10,6 +10,8 @@
 import { hash2, hash3, clamp } from '../core/rng.js';
 import { DISTRICTS, ROAD, QUARRY, HARLOW_LAKE } from './plan.js';
 import { FAC } from './styles.js';
+import { FUEL } from '../data/brands.js';
+import { CHAINS } from '../data/chains.js';
 
 const ROOFS = [0x6b4a36, 0x5d5f63, 0x8c3b2b, 0x3f4a55, 0x4a3a2c, 0x7a5a44, 0x55606a, 0x2f3a3a];
 const SIDING = [0.86, 0.92, 0.98, 1.04, 1.1];
@@ -262,7 +264,9 @@ export function countyGenerators(G) {
         lpad(F, 0, (F.Dp - 9) / 2, F.L - 2, F.Dp - 10, 'asphalt');
         const cv = Math.min(13, F.Dp * 0.36), ca = Math.min(F.L - 10, 18), g = gAt(F, 0, cv, ca, 8);
         lplain(F, 0, cv, ca, 8, g + 4.7, 0.7, 0xf2f0ea);
-        lplain(F, 0, cv, ca + 0.1, 8.1, g + 4.9, 0.3, rng.pick([0xc1121f, 0x0d3b66, 0x2a9d8f, 0xf4a261]));
+        // the brand's colour band round the canopy (data/chains.js: plain paint, no logo)
+        const fuel = name || rng.pick(FUEL); if (name) rng.next();
+        lplain(F, 0, cv, ca + 0.1, 8.1, g + 4.9, 0.3, (CHAINS[fuel.toLowerCase()] || CHAINS.shell).band);
         for (const su of [-1, 1]) for (const sv of [-1, 1]) cyl(wx(F, su * (ca / 2 - 1.2), cv + sv * 2.6), g, wz(F, su * (ca / 2 - 1.2), cv + sv * 2.6), 0.2, 4.7, 0xd8d8d8, { kind: 3 });
         for (const su of [-0.5, 0.5]) for (const sv of [-1, 1]) {
             lplain(F, su * (ca - 6), cv + sv * 2.6, 1.6, 0.7, g, 1.5, 0xe8e6e0, { collide: true });
@@ -275,7 +279,7 @@ export function countyGenerators(G) {
             const m = lbox(F, 0, v, Math.min(14, F.L - 6), b, sg, 4.8, FAC.PETROL, 1, { tint: 1.0 });
             plain(m.x, sg + 4.7, m.z, m.w + 0.4, 0.4, m.d + 0.4, 0xe9e6de);
         }
-        const nm = signOf(name || rng.pick(['EXXON', 'TEXACO', 'BP', 'GAS & GO', 'SHELL', 'CHEVRON']));
+        const nm = signOf(fuel); if (!name) rng.next();
         sign(wx(F, 0, cv - 4.06), g + 5.05, wz(F, 0, cv - 4.06), yawOut(F), 5.5, 0.9, nm);
         const px = wx(F, -F.L / 2 + 2.5, 1.8), pz = wz(F, -F.L / 2 + 2.5, 1.8), pg = H(px, pz);
         cyl(px, pg, pz, 0.18, 8.5, 0x5a5e62, { kind: 3 });

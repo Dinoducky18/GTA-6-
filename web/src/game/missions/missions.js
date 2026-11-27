@@ -25,9 +25,10 @@ import { VEHICLE_META } from '../../vehicles/vehiclemeta.js';
 import { MissionScreens } from './screens.js';
 import { ACTS, ENDINGS, STORY_MISSIONS, OUTROS, TRUST_CHOICE } from './campaign.js';
 import { rosterLook } from '../humanroster.js';
+import { COUNTY_NAMES } from '../../data/miami.js';
 
 const _v = new THREE.Vector3();
-const COUNTY = ['Meridian County', 'Brightwater County', 'Cedar Fork County'];
+const COUNTY = COUNTY_NAMES;      // (Miami-Dade, West Dade, South Dade: data/miami.js)
 const DEFAULT_FAILS = ['dead', 'arrested'];
 
 export class Missions {

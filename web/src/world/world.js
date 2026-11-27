@@ -123,7 +123,7 @@ export class World {
     }
     districtName(x, z) {
         const d = this.plan.districtNear(x, z);
-        if (d === D.SEA) return 'Port Meridian Bay';
+        if (d === D.SEA) return 'Biscayne Bay';
         return DISTRICTS[d].name;
     }
     // What the game's other systems read as `world.content.boxes`, `.trees` and `.props`

@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { Rng } from '../core/rng.js';
 import { FAC, FAC_INFO, FAC_LAYERS } from './styles.js';
 import { SIGN_NAMES } from './lots.js';
-import { HOTELS, FIRMS } from '../data/brands.js';
+import { HOTELS, FIRMS, signText } from '../data/brands.js';
+import { chainColors } from '../data/chains.js';
 
 function canvas(w, h) {
     const c = document.createElement('canvas');
@@ -386,9 +387,10 @@ export function makeFacadeArray(size, renderer) {
 }
 
 // --------------------------------------------------------------------- signs
-export const SIGN_COLS = 4, SIGN_ROWS = 30;
+// (36 rows of 85 px: the same 2048 x 3060 texture as 30 rows of 102 px, room for 144 signs)
+export const SIGN_COLS = 4, SIGN_ROWS = 36;
 export function makeSignAtlas(scale = 1) {
-    const W = 2048 * scale, CH = Math.floor(102 * scale), H = CH * SIGN_ROWS, CW = W / SIGN_COLS;
+    const W = 2048 * scale, CH = Math.floor(85 * scale), H = CH * SIGN_ROWS, CW = W / SIGN_COLS;
     const c = canvas(W, H);
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, W, H);
@@ -402,8 +404,11 @@ export function makeSignAtlas(scale = 1) {
         if (i >= SIGN_COLS * SIGN_ROWS) return;
         const cx = (i % SIGN_COLS) * CW, cy = Math.floor(i / SIGN_COLS) * CH;
         let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-        const [bg, fg] = palettes[h % palettes.length];
-        const letters = hotelSet.has(name);
+        // (a real store in its own colours, the same everywhere: data/chains.js; plain paint, no logo)
+        const [bg, fg] = chainColors(name) || palettes[h % palettes.length];
+        const shown = name;
+        name = signText(name);
+        const letters = hotelSet.has(shown);
         const pad = 6 * scale;
         if (!letters) {
             ctx.fillStyle = bg;
@@ -425,7 +430,7 @@ export function makeSignAtlas(scale = 1) {
         } else {
             ctx.fillStyle = fg;
             ctx.fillText(name, cx + CW / 2, cy + CH / 2 + 2);
-            if (firmSet.has(name)) { ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(cx + pad, cy + pad, CW - pad * 2, (CH - pad * 2) * 0.4); }
+            if (firmSet.has(shown)) { ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(cx + pad, cy + pad, CW - pad * 2, (CH - pad * 2) * 0.4); }
         }
     });
     const tex = new THREE.CanvasTexture(c);

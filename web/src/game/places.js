@@ -131,7 +131,7 @@ export class Places {
             }
         };
         each(spots.gunshops, 'gunstore', 70, 2200, 260, 'Harbor Arms');
-        each(spots.police, 'police', 120, 4000, 500, 'Police station');
+        each(spots.police, 'police', 120, 4000, 500, 'Miami-Dade Police station');
         each(spots.hospitals, 'hospital', 200, 6000, 900, 'Hospital');
         // (a map built as the player goes: three dealer spots chosen by rule from its lots, which
         // are known before their buildings are; the building is picked when they arrive)
