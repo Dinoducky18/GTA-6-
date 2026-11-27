@@ -23,6 +23,7 @@
 // is made region by region as the player comes near (world/stream.js, world/lots.js).
 
 import { fbm2, noise2, hash2, smoothstep, clamp, lerp, Rng } from '../core/rng.js';
+import { swampMask, marshHeight, US41, isLevee, CANAL } from './everglades/swamp.js';
 
 export const D = {
     DOWNTOWN: 0, HARBORSIDE: 1, BOARDWALK: 2, OLD_QUARTER: 3, SUNSET_HILLS: 4, RUSTBELT: 5, AIRFIELD: 6, PINE_RIDGE: 7,
@@ -31,6 +32,7 @@ export const D = {
     CEDAR_FORK: 17, AMBER_FIELDS: 18, HARLOW: 19, BLACKPINE: 20, STONECUT: 21, MILLBROOK: 22,
     UPTOWN: 23, COLLEGE_PARK: 24, IRONWORKS: 25, OAKMONT: 26, ELMWOOD: 27, GOLDEN_PLAINS: 28, NORTH_HOLLOW: 29,
     CORAL_BEACH: 30, PALM_ISLES: 31, BAYFRONT: 32, SEAPORT: 33, INTERNATIONAL: 34, FOUNDERS_PARK: 35,
+    EVERGLADES: 36, BIG_CYPRESS: 37, MANGROVE_COAST: 38,
     SEA: 255,
 };
 
@@ -62,7 +64,7 @@ export const DISTRICTS = [
     { id: 15, name: 'Brightwater Greens', seed: [-2300, -7100], w: 0.55, color: '#6fb46a', landmark: 'the clubhouse', county: 1, kind: 'golf' },
     { id: 16, name: 'Northshore', seed: [-3900, -8500], w: 1.0, color: '#a4c48c', landmark: 'the lighthouse', county: 1, kind: 'suburb', dens: 0.5 },
     { id: 17, name: 'Cedar Fork', seed: [3915, -5320], w: 0.3, color: '#b88a6a', landmark: 'the grain elevator', county: 2, kind: 'town' },
-    { id: 18, name: 'Amber Fields', seed: [5100, -2700], w: 1.2, color: '#c9b05c', landmark: 'the red barn', county: 2, kind: 'farm' },
+    { id: 18, name: 'Amber Fields', seed: [5050, -5750], w: 0.95, color: '#c9b05c', landmark: 'the red barn', county: 2, kind: 'farm' },
     { id: 19, name: 'Harlow Lake', seed: [1900, -5700], w: 1.0, color: '#a8b66a', landmark: 'the boat house', county: 2, kind: 'farm' },
     { id: 20, name: 'Blackpine Forest', seed: [4500, -7900], w: 1.3, color: '#3f6f45', landmark: 'the ranger station', county: 2, kind: 'forest' },
     { id: 21, name: 'Stonecut Quarry', seed: [5500, -4500], w: 0.4, color: '#9a968c', landmark: 'the quarry', county: 2, kind: 'quarry' },
@@ -83,6 +85,12 @@ export const DISTRICTS = [
     { id: 33, name: 'Seaport', seed: [2550, -250], w: 0.9, color: '#7c8a96', landmark: 'the container cranes', county: 0, kind: 'port' },
     { id: 34, name: 'Meridian International', seed: [2450, -1050], w: 1.0, color: '#d4c6a0', landmark: 'the terminal', county: 0, kind: 'airport' },
     { id: 35, name: 'Founders Park', seed: [-150, -1750], w: 0.85, color: '#78b46e', landmark: 'the stadium', county: 0, kind: 'civic' },
+    // the Everglades (world/everglades/): the swamp in the south and east of Cedar Fork County,
+    // where the farmland ran down to the sea. They take only the land swampMask() gives them
+    // (districtRaw), the mangrove coast by its distance from the sea
+    { id: 36, name: 'Everglades', seed: [5000, -2500], w: 1.3, color: '#a8a060', landmark: 'the airboat dock', county: 2, kind: 'glades', swamp: true },
+    { id: 37, name: 'Big Cypress', seed: [4250, -3800], w: 0.9, color: '#5f7a4a', landmark: 'the cypress boardwalk', county: 2, kind: 'cypress', swamp: true },
+    { id: 38, name: 'Mangrove Coast', seed: [5900, -2400], w: 1.0, color: '#4f7a5a', landmark: 'the fish camp', county: 2, kind: 'mangrove', swamp: true },
 ];
 // The districts the old island is made of (its own districts and the city's first ring);
 // the newer ones never take a piece of the island (districtRaw).
@@ -153,9 +161,16 @@ export const HIGHWAYS = [
     { name: 'Route 40', ew: true, idx: 76 },
     { name: 'Route 3', ew: false, idx: 60 },
     { name: 'Route 27', ew: false, idx: 236 },
+    // the Tamiami Trail: straight across the marsh from the farmland down to Route 9 (only
+    // between lattice rows j0 and j1; world/everglades/swamp.js)
+    US41,
 ];
+// (a highway that runs only part of its line: US-41)
+const hwyOn = (h, along) => h.j0 === undefined || (along >= h.j0 && along < h.j1);
 const HWY_EW = new Set(HIGHWAYS.filter((h) => h.ew).map((h) => h.idx));
-const HWY_NS = new Set(HIGHWAYS.filter((h) => !h.ew).map((h) => h.idx));
+const HWY_NS = new Set(HIGHWAYS.filter((h) => !h.ew && h.j0 === undefined).map((h) => h.idx));
+const isHwy = (eastWest, idx, along) => (eastWest ? HWY_EW.has(idx) : HWY_NS.has(idx) || (idx === US41.idx && hwyOn(US41, along)));
+export const SWAMP_KINDS = new Set(['glades', 'cypress', 'mangrove']);
 
 // Which lattice lines carry a road in a district of each kind. (ew: the line runs east-west.)
 function lineAllowed(kind, idx, eastWest, flip) {
@@ -180,6 +195,8 @@ function lineAllowed(kind, idx, eastWest, flip) {
         // the runway lies between the main east-west roads; nothing crosses it
         // (and the roads that come up to its terminal and its cargo sheds)
         case 'airport': return idx % 16 === 4;
+        // the swamp: only the levees (their own lines, world/everglades/swamp.js)
+        case 'glades': case 'cypress': case 'mangrove': return isLevee(eastWest, idx);
         default: return idx % 8 === 4;      // ridge, forest, woods
     }
 }
@@ -197,6 +214,7 @@ function lineClass(kind, idx) {
         case 'quarry': return ROAD.DIRT;
         case 'marina': return major ? ROAD.STREET : ROAD.RESID;
         case 'airport': case 'port': return ROAD.AVENUE;
+        case 'glades': case 'cypress': case 'mangrove': return ROAD.DIRT;
         case 'civic': return major ? ROAD.AVENUE : ROAD.STREET;
         case 'deco': case 'towers': return major ? ROAD.AVENUE : ROAD.STREET;
         default: return major ? ROAD.AVENUE : idx % 2 === 0 ? ROAD.STREET : ROAD.LANE;
@@ -393,16 +411,27 @@ export class Plan {
         const wx = x + 60 * fbm2(x / 500, z / 500, 2, this.seed + 73);
         return wx < this.riverX(z) ? COUNTY.SUBURBAN : COUNTY.RURAL;
     }
-    districtRaw(x, z, io = this.shoreParts(x, z, this._sp)[0]) {
+    districtRaw(x, z, io = this.shoreParts(x, z, this._sp)[0], swamp = -1) {
         const s = this.seed;
         const county = this.countyRaw(x, z, io);
+        // the swamp: the mangrove coast by its distance from the sea, the rest the nearer of
+        // the Everglades and Big Cypress
+        if (county === COUNTY.RURAL) {
+            const m = swamp >= 0 ? swamp : swampMask(x, z, this.cityDepth(x, z, io));
+            if (m > 0.5) {
+                if (this.shoreNew(x, z) < 330 + 60 * fbm2(x / 300, z / 300, 2, s + 503)) return D.MANGROVE_COAST;
+                const wx = x + 140 * fbm2(x / 500, z / 500, 2, s + 504), wz = z + 140 * fbm2(x / 500 + 2.1, z / 500 - 5.3, 2, s + 505);
+                const a = DISTRICTS[D.EVERGLADES], b = DISTRICTS[D.BIG_CYPRESS];
+                return Math.hypot(wx - a.seed[0], wz - a.seed[1]) / a.w < Math.hypot(wx - b.seed[0], wz - b.seed[1]) / b.w ? D.EVERGLADES : D.BIG_CYPRESS;
+            }
+        }
         const wx = x + 90 * fbm2(x / 400, z / 400, 2, s + 51);
         const wz = z + 90 * fbm2(x / 400 + 3.3, z / 400 - 8.1, 2, s + 52);
         let best = 0, bd = 1e9;
         // (the old island keeps the districts it always had)
         const island = io > 0;
         for (const d of DISTRICTS) {
-            if (d.county !== county || (island && d.id >= ISLAND_DISTRICTS)) continue;
+            if (d.county !== county || (island && d.id >= ISLAND_DISTRICTS) || d.swamp) continue;
             const dx = wx - d.seed[0], dz = wz - d.seed[1];
             const dist = Math.sqrt(dx * dx + dz * dz) / d.w;
             if (dist < bd) { bd = dist; best = d.id; }
@@ -417,6 +446,7 @@ export class Plan {
         this.buildRoads();
         progress && progress('streets');
         this.carveRoads();
+        this.carveSwampCanals();
         this.measure();
         return this;
     }
@@ -432,7 +462,10 @@ export class Plan {
         this.smap = new Float32Array(cx * cz);
         this.dW = cx; this.dH = cz;
         this.dmap = new Uint8Array(cx * cz);
+        // how much each 16 m cell is swamp (0..255; world/everglades/swamp.js)
+        this.swmap = new Uint8Array(cx * cz);
         const sp = new Float64Array(2);
+        const BC = DISTRICTS[D.BIG_CYPRESS].seed;
         // LAKE.level: a little below the ground round the lake.
         LAKE.level = this.naturalHeight(LAKE.x, LAKE.z + LAKE.r + 30) - 2.5;
         for (let j = 0; j < cz; j++) {
@@ -440,11 +473,23 @@ export class Plan {
             for (let i = 0; i < cx; i++) {
                 const x = WORLD.x0 + i * C;
                 this.shoreParts(x, z, sp);
-                const h = this.lakeCarve(x, z, this.naturalHeight(x, z, sp));
+                let h = this.lakeCarve(x, z, this.naturalHeight(x, z, sp));
                 const k = j * cx + i;
+                // the swamp: the marsh's own ground, blended in over its soft edge (on the land only)
+                let sw = 0;
+                if (x > 3000 && z > -7300 && z < 600) {
+                    sw = swampMask(x, z, this.cityDepth(x, z, sp[0]));
+                    // (the flats offshore only off the swamp's own coast, not off the seaport)
+                    if (sp[1] < 0) sw *= smoothstep(4500, 4900, x);
+                    // (and out over the sea's flats off the mangrove coast, to 400 m)
+                    const m = sw * smoothstep(-440, -330, sp[1]);
+                    if (m > 0) h = lerp(h, marshHeight(x, z, sp[1], smoothstep(1500, 300, Math.hypot(x - BC[0], z - BC[1]))), m);
+                }
+                this.swmap[k] = Math.round(sw * 255);
                 coarse[k] = h;
                 this.smap[k] = sp[1];
-                this.dmap[k] = sp[1] < -24 || h < -1 ? D.SEA : this.districtRaw(x + C / 2, z + C / 2, sp[0]);
+                // (the swamp's deep sloughs and lakes are still its districts' water)
+                this.dmap[k] = sw < 0.5 ? (sp[1] < -24 || h < -1 ? D.SEA : this.districtRaw(x + C / 2, z + C / 2, sp[0], sw)) : sp[1] < -400 ? D.SEA : this.districtRaw(x + C / 2, z + C / 2, sp[0], sw);
             }
         }
         // 16 m to 4 m: Catmull-Rom, so slopes have no creases
@@ -527,7 +572,10 @@ export class Plan {
             let wx = 0, wz = 0;
             const far = x < -2500 || x > 2500 || z < -2100;
             const io = far ? -1000 : this.shoreOld(x, z);
-            const m = smoothstep(-70, -420, this.cityDepth(x, z, io));
+            const cdv = this.cityDepth(x, z, io);
+            // (straight across the swamp: the Tamiami Trail and the levees are ruled lines)
+            let m = smoothstep(-70, -420, cdv) * (1 - smoothstep(0.05, 0.35, swampMask(x, z, cdv)));
+            if (i === US41.idx && j >= US41.j0 - 2 && j <= US41.j1 + 2) m = 0;
             if (m > 0) {
                 wx = m * (46 * fbm2(x / 1350, z / 1350, 2, s + 81) + 15 * noise2(x / 410, z / 410, s + 83));
                 wz = m * (46 * fbm2(x / 1350 + 4.7, z / 1350 - 3.3, 2, s + 82) + 15 * noise2(x / 410 - 6.1, z / 410 + 1.9, s + 84));
@@ -577,6 +625,56 @@ export class Plan {
         }
     }
 
+    // How much a spot is swamp, 0..1 (from the map made with the terrain).
+    swampAt(x, z) {
+        if (!this.swmap) return swampMask(x, z, this.cityDepth(x, z, -1000));
+        const i = Math.floor((x - WORLD.x0) / 16), j = Math.floor((z - WORLD.z0) / 16);
+        if (i < 0 || j < 0 || i >= this.sW || j >= this.sH) return 0;
+        return this.swmap[j * this.sW + i] / 255;
+    }
+    // The canals of the swamp: along the west side of the Tamiami Trail and beside every
+    // levee (north of an east-west one, west of a north-south one), 18 m wide and 2.6 m
+    // deep, dug where the road crosses the marsh; where another road crosses a canal it goes
+    // under it through a culvert (the canal stops short of the road and a culvert stands
+    // there), and every few pieces a lock. Lists: plan.swampCanals, .culverts, .locks.
+    carveSwampCanals() {
+        const hm = this.hm, cell = WORLD.cell, HW = CANAL.hw;
+        this.swampCanals = []; this.culverts = []; this.locks = [];
+        for (const e of this.edges) {
+            const A = this.nodes[e.a], B = this.nodes[e.b];
+            const idx = e.ew ? A.gj : A.gi;
+            const isTrail = !e.ew && idx === US41.idx && e.cls === ROAD.HIGHWAY.id;
+            if (!isTrail && !(e.cls === ROAD.DIRT.id && isLevee(e.ew, idx))) continue;
+            const mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2;
+            if (this.swampAt(mx, mz) < 0.6) continue;
+            const ox = e.ew ? 0 : CANAL.off, oz = e.ew ? CANAL.off : 0;
+            // where a road crosses the canal's line at either end: a culvert, and the canal stops short
+            const crossed = (n) => (e.ew ? n.arms[0] >= 0 || n.arms[2] >= 0 : n.arms[1] >= 0 || n.arms[3] >= 0);
+            const cutA = crossed(A) ? 30 : 0, cutB = crossed(B) ? 30 : 0;
+            const ax = A.x + ox, az = A.z + oz, bx = B.x + ox, bz = B.z + oz;
+            const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
+            const c = { x0: ax + ux * cutA, z0: az + uz * cutA, x1: bx - ux * cutB, z1: bz - uz * cutB, edge: e.id, ew: e.ew, trail: isTrail };
+            this.swampCanals.push(c);
+            if (cutA) this.culverts.push({ x: ax, z: az, yaw: e.ew ? Math.PI / 2 : 0, edge: e.id });
+            if (cutB) this.culverts.push({ x: bx, z: bz, yaw: e.ew ? Math.PI / 2 : 0, edge: e.id });
+            if (isTrail && A.gj % 12 === 6) this.locks.push({ x: (c.x0 + c.x1) / 2, z: (c.z0 + c.z1) / 2, yaw: 0 });
+            const r = HW + 5;
+            const i0 = Math.max(0, Math.floor((Math.min(c.x0, c.x1) - r - WORLD.x0) / cell)), i1 = Math.min(HM_NX - 1, Math.ceil((Math.max(c.x0, c.x1) + r - WORLD.x0) / cell));
+            const j0 = Math.max(0, Math.floor((Math.min(c.z0, c.z1) - r - WORLD.z0) / cell)), j1 = Math.min(HM_NZ - 1, Math.ceil((Math.max(c.z0, c.z1) + r - WORLD.z0) / cell));
+            const dx = c.x1 - c.x0, dz = c.z1 - c.z0, l2 = dx * dx + dz * dz || 1;
+            for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+                const x = WORLD.x0 + i * cell, z = WORLD.z0 + j * cell;
+                const tt = ((x - c.x0) * dx + (z - c.z0) * dz) / l2;
+                const t = clamp(tt, 0, 1);
+                let d = Math.hypot(x - c.x0 - dx * t, z - c.z0 - dz * t);
+                if (d >= r) continue;
+                const k = j * HM_NX + i;
+                const bed = d < HW - 3 ? CANAL.bed : lerp(CANAL.bed, 0.25, smoothstep(HW - 3, HW + 4, d));
+                if (bed < hm[k]) hm[k] = bed;
+            }
+        }
+    }
+
     // Measured land (above the sea, the mountain lake left out) per county, in km2.
     measure() {
         const a = [0, 0, 0];
@@ -590,6 +688,10 @@ export class Plan {
             a[DISTRICTS[d].county] += C * C;
         }
         this.countyAreas = a.map((v) => Math.round(v / 1e4) / 100);
+        // the swamp, water and all (world/everglades/): cells more than half swamp
+        let sw = 0;
+        for (let k = 0; k < this.swmap.length; k++) if (this.swmap[k] > 127 && this.dmap[k] !== D.SEA && SWAMP_KINDS.has(DISTRICTS[this.dmap[k]].kind)) sw += C * C;
+        this.swampArea = Math.round(sw / 1e4) / 100;
         this.viewSpots = {
             suburb: { x: DISTRICTS[D.MAPLE_GLEN].seed[0], z: DISTRICTS[D.MAPLE_GLEN].seed[1] },
             village: { x: DISTRICTS[D.BRIGHTWATER].seed[0], z: DISTRICTS[D.BRIGHTWATER].seed[1] },
@@ -605,6 +707,10 @@ export class Plan {
             port: { x: DISTRICTS[D.SEAPORT].seed[0], z: DISTRICTS[D.SEAPORT].seed[1] },
             airport: { x: AIRPORT.x, z: AIRPORT.z - 120 },
             stadium: { x: DISTRICTS[D.FOUNDERS_PARK].seed[0], z: DISTRICTS[D.FOUNDERS_PARK].seed[1] },
+            // the swamp
+            glades: { x: DISTRICTS[D.EVERGLADES].seed[0], z: DISTRICTS[D.EVERGLADES].seed[1] },
+            cypress: { x: DISTRICTS[D.BIG_CYPRESS].seed[0], z: DISTRICTS[D.BIG_CYPRESS].seed[1] },
+            mangrove: { x: DISTRICTS[D.MANGROVE_COAST].seed[0], z: DISTRICTS[D.MANGROVE_COAST].seed[1] },
         };
     }
 
@@ -707,20 +813,22 @@ export class Plan {
         const inAirport = (x, z) => Math.abs(x - AIRPORT.x) < AIRPORT.len / 2 + 120 && Math.abs(z - AIRPORT.z) < AIRPORT.b - 20;
         const inPark = (x, z) => (x - PARK.x) ** 2 + (z - PARK.z) ** 2 < (PARK.r - 10) ** 2;
         const inQuarry = (x, z) => (x - QUARRY.x) ** 2 + (z - QUARRY.z) ** 2 < (QUARRY.r + 30) ** 2;
-        const onHwy = (i, j) => HWY_EW.has(j) || HWY_NS.has(i);
+        const onHwy = (i, j) => HWY_EW.has(j) || HWY_NS.has(i) || (i === US41.idx && j >= US41.j0 && j <= US41.j1);
         const tryEdge = (i0, j0, i1, j1, eastWest) => {
             const a = j0 * nx + i0, b = j1 * nx + i1;
             const x0 = lx[a], z0 = lz[a], x1 = lx[b], z1 = lz[b];
             const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
             const d = this.district(mx, mz);
             const idx = eastWest ? j0 : i0;
-            const hwy = eastWest ? HWY_EW.has(idx) : HWY_NS.has(idx);
+            const hwy = isHwy(eastWest, idx, eastWest ? i0 : j0);
+            // across the swamp the highways and the levees stand on embankments over the water
+            const swampRoad = (hwy || isLevee(eastWest, idx)) && this.swampAt(mx, mz) > 0.2 && this.inland(mx, mz) > 40 && this.inland(x0, z0) > 20 && this.inland(x1, z1) > 20;
             // Route 40 and two country roads cross the river on causeways; nothing else
             // goes into the water
             const wet = !land[a] || !land[b];
             const cause = eastWest && (hwy || idx % 16 === 4) && mz < -5300 && Math.abs(mx) < 1400 && this.inland(mx, mz) > -90 && this.inland(x0, z0) > -90 && this.inland(x1, z1) > -90;
-            if (wet && !cause) return -1;
-            if (d === D.SEA && !cause) return -1;
+            if (wet && !cause && !swampRoad) return -1;
+            if (d === D.SEA && !cause && !swampRoad) return -1;
             const ds = DISTRICTS[d === D.SEA ? this.districtNear(mx, mz) : d];
             if (!ds) return -1;
             const kind = ds.kind;
@@ -746,7 +854,7 @@ export class Plan {
             if (inRunway(mx, mz) || inRunway(x0, z0) || inRunway(x1, z1)) return -1;
             if (!hwy && (inAirport(mx, mz) || inAirport(x0, z0) || inAirport(x1, z1))) return -1;
             if (inPark(mx, mz)) return -1;
-            if (!cause) for (let t = 0.25; t < 1; t += 0.25) if (!this.landOK(lerp(x0, x1, t), lerp(z0, z1, t))) return -1;
+            if (!cause && !swampRoad) for (let t = 0.25; t < 1; t += 0.25) if (!this.landOK(lerp(x0, x1, t), lerp(z0, z1, t))) return -1;
             const len = Math.hypot(x1 - x0, z1 - z0);
             const slope = Math.abs(nh[b] - nh[a]) / len;
             if (slope > (hwy ? 0.24 : 0.17)) return -1;

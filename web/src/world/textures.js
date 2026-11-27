@@ -386,7 +386,7 @@ export function makeFacadeArray(size, renderer) {
 }
 
 // --------------------------------------------------------------------- signs
-export const SIGN_COLS = 4, SIGN_ROWS = 30;
+export const SIGN_COLS = 4, SIGN_ROWS = 33;
 export function makeSignAtlas(scale = 1) {
     const W = 2048 * scale, CH = Math.floor(102 * scale), H = CH * SIGN_ROWS, CW = W / SIGN_COLS;
     const c = canvas(W, H);

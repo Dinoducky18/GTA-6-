@@ -33,7 +33,7 @@ import { PBR, pbrTerrain, pbrGround, pbrFacade, pbrPlain, pbrCyl, pbrContainer, 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler();
 const UP = new THREE.Vector3(0, 1, 0);
 const _geos = [];
-const TREE_TYPES = [TREE.BROAD, TREE.PINE, TREE.PALM, TREE.CYPRESS, TREE.CACTUS];
+const TREE_TYPES = [TREE.BROAD, TREE.PINE, TREE.PALM, TREE.CYPRESS, TREE.CACTUS, TREE.MANGROVE, TREE.BALDCYPRESS, TREE.SABAL, TREE.LIVEOAK];
 const POOL_GLOW = [0.25, 0.85, 1.0];
 // the pools' water lit from below at night (a uniform: nothing is compiled)
 const F_POOL_GLOW = (m, night) => { m.emissiveIntensity = 0.6 + 3.4 * night; };        // the light of a lit swimming pool on what is round it
@@ -238,8 +238,10 @@ export class City {
         };
         const trunkMat = pbrTrunk(this) || hintedMaterial();
         const farMat = hintedMaterial();
-        const crownTex = { [TREE.BROAD]: this.tex.leafBroad, [TREE.CYPRESS]: this.tex.leafBroad, [TREE.PINE]: this.tex.leafPine, [TREE.PALM]: this.tex.leafPalm };
-        const crownTint = { [TREE.BROAD]: 0xffffff, [TREE.CYPRESS]: 0x9fbf8f, [TREE.PINE]: 0xffffff, [TREE.PALM]: 0xffffff };
+        const crownTex = { [TREE.BROAD]: this.tex.leafBroad, [TREE.CYPRESS]: this.tex.leafBroad, [TREE.PINE]: this.tex.leafPine, [TREE.PALM]: this.tex.leafPalm,
+            [TREE.MANGROVE]: this.tex.leafBroad, [TREE.BALDCYPRESS]: this.tex.leafPine, [TREE.SABAL]: this.tex.leafPalm, [TREE.LIVEOAK]: this.tex.leafBroad };
+        const crownTint = { [TREE.BROAD]: 0xffffff, [TREE.CYPRESS]: 0x9fbf8f, [TREE.PINE]: 0xffffff, [TREE.PALM]: 0xffffff,
+            [TREE.MANGROVE]: 0x8fb07a, [TREE.BALDCYPRESS]: 0xc8d890, [TREE.SABAL]: 0xd8e0b0, [TREE.LIVEOAK]: 0x93a878 };
         this.crownFields = [];
         this.treeFields = {};
         for (const type of TREE_TYPES) {
@@ -261,7 +263,7 @@ export class City {
                 scene.add(crown);
             }
             // far: a ring beyond the near radius, out to where the land is built
-            const farGeo = type === TREE.PALM || type === TREE.CACTUS ? treeTrunk(type, true) : mergeFar(treeTrunk(type, true), treeCrownFar(type));
+            const farGeo = type === TREE.PALM || type === TREE.CACTUS || type === TREE.SABAL ? treeTrunk(type, true) : mergeFar(treeTrunk(type, true), treeCrownFar(type));
             const far = makeInstanced(farGeo, farMat, q.treeFarCap);
             far.castShadow = false; far.receiveShadow = false;
             const ring = new RingField(far, { radiusFn: (qq) => Math.min(qq.drawDistance * 0.85, silRadius(qq)), innerFn: (qq) => qq.treeNear, quality: q });

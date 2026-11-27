@@ -28,7 +28,25 @@ export const KIND_GROUND = {
     suburb: [104, 150, 76], village: [110, 146, 80], golf: [96, 156, 76], town: [112, 144, 78],
     farm: [126, 150, 80], forest: [72, 94, 56], woods: [82, 106, 60], quarry: [128, 124, 110],
     deco: [176, 166, 120], marina: [108, 150, 74], towers: [112, 140, 78], port: [128, 128, 118], airport: [140, 150, 96], civic: [104, 150, 72],
+    // the Everglades: sawgrass prairie, cypress, mangrove mud (and swampColor below, by the ground)
+    glades: [150, 138, 78], cypress: [118, 120, 70], mangrove: [84, 86, 56],
 };
+// The swamp's ground by its height above the water (world/everglades/): sawgrass gold over
+// the shallows with green and brown in it, dark peat under the sloughs, grey mud on the
+// banks, the dark floor of the hammocks, pale limestone fill.
+export function swampColor(h, n, n2, kind, out) {
+    let r, g, b;
+    if (h < -0.5) { const t = smoothstep(-0.5, -1.6, h); r = 92 - 40 * t; g = 92 - 36 * t; b = 58 - 22 * t; }
+    else if (h < 0.06) { r = 156 + 30 * n - 22 * n2; g = 144 + 22 * n; b = 80 + 8 * n; if (n2 > 0.25) { r -= 40; g -= 14; b -= 18; } }
+    else if (h < 0.5) { r = 112 + 10 * n; g = 104 + 8 * n; b = 78; }
+    else if (h < 1.2) { r = 72 + 10 * n; g = 86 + 10 * n; b = 50; }
+    else { r = 112 + 12 * n; g = 122 + 10 * n; b = 70; }          // (the grass on the embankments of the roads)
+    if (kind === 'mangrove' && h > -0.9 && h < 0.5) { r = 78 + 10 * n; g = 80 + 8 * n; b = 54; }
+    if (kind === 'cypress' && h >= -0.5 && h < 0.06) { r -= 16; g -= 4; b -= 8; }
+    out[0] = r; out[1] = g; out[2] = b;
+    return out;
+}
+const _sc = [0, 0, 0];
 
 export function paintAlbedo(plan, content, scale = 1) {
     const W = Math.round(2048 * scale), H = Math.round(W * (WORLD.z1 - WORLD.z0) / (WORLD.x1 - WORLD.x0));
@@ -52,6 +70,16 @@ export function paintAlbedo(plan, content, scale = 1) {
             // dry and lush patches
             r += n * 18 + n2 * 8; g += n * 14 + n2 * 8; b += n * 6;
             if (kind === 'villas' && n > 0.25) { r += 30; g += 10; b -= 5; }
+            // the swamp: its own colours by the ground (blended in over its edge)
+            const sw = plan.swampAt ? plan.swampAt(x, z) : 0;
+            if (sw > 0.05 && h > -4) {
+                const m = smoothstep(0.05, 0.5, sw);
+                swampColor(h, n, n2, kind, _sc);
+                r += (_sc[0] - r) * m; g += (_sc[1] - g) * m; b += (_sc[2] - b) * m;
+                const k = (j * W + i) * 4;
+                d[k] = clamp(r, 0, 255); d[k + 1] = clamp(g, 0, 255); d[k + 2] = clamp(b, 0, 255); d[k + 3] = 255;
+                continue;
+            }
             // beach sand near the water line, wet sand below it
             if (h < 3.6 && kind !== 'docks') {
                 const t = smoothstep(3.6, 2.2, h);

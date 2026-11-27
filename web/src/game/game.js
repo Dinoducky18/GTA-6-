@@ -51,6 +51,7 @@ import { installVoiceLines } from './voicelines.js';
 import { installPhone } from './phone.js';
 import { installProperty } from './property.js';
 import { installJobs } from './jobs.js';
+import { installEverglades } from './everglades/index.js';     // the swamp in play: airboats, wading, its animals and things to do
 import { installStyle } from './style.js';       // clothes shops, barbers, tattoo parlours; what the four own and wear
 import { CATS } from '../ui/maps.js';
 import { flushSoftCages } from '../vehicles/cage.js';
@@ -298,6 +299,7 @@ export class Game {
         installPhone(this);       // the phone: T (phone.js, phone/)
         installProperty(this);    // homes and businesses to buy (property.js)
         installJobs(this);        // the service jobs and the street encounters (jobs.js, encounters.js)
+        installEverglades(this);  // the Everglades: sawgrass, airboats, the swamp buggy, gators, tours and races (everglades/)
         this.applyLevel();
     }
 

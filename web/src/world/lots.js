@@ -17,12 +17,16 @@ import { hash3 } from '../core/rng.js';
 import { SHOPS, LOCAL, HOTELS, FIRMS, ROADSIDE, PLACE_SIGNS } from '../data/brands.js';
 import { countyGenerators, cropOf } from './lots_county.js';
 import { districtGenerators } from './districts/index.js';
+import { swampGenerators } from './everglades/content.js';
+import { SWAMP_KINDS } from './plan.js';
 
 export const SIGN_NAMES = [...SHOPS, ...LOCAL, ...HOTELS, ...FIRMS, ...ROADSIDE, ...PLACE_SIGNS];
 const SIGN_SHOP0 = 0, SIGN_SHOPN = SHOPS.length + LOCAL.length;
 const SIGN_HOTEL0 = SIGN_SHOPN, SIGN_FIRM0 = SIGN_HOTEL0 + HOTELS.length;
 
-export const TREE = { BROAD: 0, PINE: 1, PALM: 2, CYPRESS: 3, CACTUS: 4 };
+export const TREE = { BROAD: 0, PINE: 1, PALM: 2, CYPRESS: 3, CACTUS: 4, MANGROVE: 5, BALDCYPRESS: 6, SABAL: 7, LIVEOAK: 8 };
+// trees that stand in the water (the swamp's): they grow where the ground is under it
+export const WET_TREES = new Set([TREE.MANGROVE, TREE.BALDCYPRESS]);
 export const PROP = { LAMP: 0, BENCH: 1, BIN: 2, HYDRANT: 3, BUSSTOP: 4, MAILBOX: 5, UMBRELLA: 6, LIFEGUARD: 7, BOLLARD: 8, CONE: 9, BARRIER: 10, TLIGHT: 11, BILLBOARD: 12, PHONE: 13, TURBINE: 14 };
 export const CAR_KINDS = ['saloon', 'hatch', 'suv', 'pickup', 'van', 'muscle', 'super'];
 
@@ -90,7 +94,7 @@ export function populate(plan, seed, opts = {}) {
     const gable = (x, z, w, d, y, h, rot, color) => { C.gables.push({ x, z, w, d, y, h, rot, color }); };
     const tree = (x, z, type, s = 1, collide = true) => {
         const y = H(x, z);
-        if (y < 0.8) return;
+        if (y < (WET_TREES.has(type) ? -1.6 : 0.8)) return;
         C.trees.push({ x, z, y, type, s, rot: rng.float(0, Math.PI * 2) });
         if (collide) C.cols.push({ t: 'circle', x, z, r: 0.3 * s + 0.05, y0: y, y1: y + 6 * s, tree: true });
     };
@@ -315,11 +319,14 @@ export function populate(plan, seed, opts = {}) {
         plan, get C() { return C; }, rng, H, minH, maxH, box, plain, cyl, gable, tree, prop, ground, sign, pad, roofStuff, cornice, shopSigns, shopSign, roadFaces, mark, isOcc,
         parkedCar: (x, z, rot, kind) => parkedCar(x, z, rot, kind), oldQuarter: (r, o) => oldQuarter(r, o),
         signOf: (name) => Math.max(0, SIGN_NAMES.indexOf(name)), TREE, PROP, seed, special, bulbs: [], farmCellAt: (i, j) => farmCellAt(i, j),
-        downtown: (r, o) => downtown(r, o), containerYard: (x0, z0, x1, z1, g) => containerYard(x0, z0, x1, z1, g), cellAt: (i, j) => cellAt(i, j), cellLand: (r) => cellLand(r),
+        places, downtown: (r, o) => downtown(r, o), containerYard: (x0, z0, x1, z1, g) => containerYard(x0, z0, x1, z1, g), cellAt: (i, j) => cellAt(i, j), cellLand: (r) => cellLand(r),
     };
     const county = countyGenerators(G);
     dist = districtGenerators(G);
     dist.places(place);
+    // the Everglades (world/everglades/content.js): its places, and its lots built by its own rule
+    const swamp = swampGenerators(G);
+    swamp.places();
 
     const DT = { x: DISTRICTS[0].seed[0], z: DISTRICTS[0].seed[1], rad: 420, k: 1, tall: 1 };
     const OQ = { floors: [2, 5], shop: 0.65, ground: 'cobble', unit: [6, 10] };
@@ -347,6 +354,7 @@ export function populate(plan, seed, opts = {}) {
         curCell = r;
         const ds = DISTRICTS[r.d0];
         if (dist.claim(r, ds)) return;
+        if (SWAMP_KINDS.has(ds.kind)) { swamp.cell(r, ds); return; }
         if (!cellLand(r)) { coastCell(r, ds.kind); return; }
         if (!special.has(r.lot)) { const cs = cornerSpecial(r); if (cs) special.set(r.lot, cs); }
         switch (ds.kind) {
@@ -900,6 +908,8 @@ export function populate(plan, seed, opts = {}) {
         deco: { lamp: 30, tree: 11, palm: true, furn: 0.8, park: 0.4 }, towers: { lamp: 28, tree: 12, furn: 1, park: 0.4, palmAve: true },
         marina: { lamp: 36, tree: 12, palm: true, furn: 0.3, park: 0.15, noMail: true }, port: { lamp: 30, tree: 0, furn: 0.6, park: 0.25, vans: true },
         airport: { lamp: 30, tree: 18, palm: true, furn: 0.3, park: 0.1 }, civic: { lamp: 30, tree: 10, palmAve: true, furn: 0.8, park: 0.35 },
+        // the Everglades: nothing along the trail and the levees but the marsh
+        glades: { lamp: 0, tree: 0, furn: 0, park: 0 }, cypress: { lamp: 0, tree: 0, furn: 0, park: 0 }, mangrove: { lamp: 0, tree: 0, furn: 0, park: 0 },
     };
     function street(e) {
         const A = plan.nodes[e.a], B = plan.nodes[e.b];
@@ -1149,6 +1159,7 @@ export function populate(plan, seed, opts = {}) {
             downtown: 0.02, docks: 0.01, beach: 0.05, old: 0.03, villas: 0.3, industry: 0.04, airfield: 0.015, ridge: 0.62, midtown: 0.02, blocks: 0.03, foundry: 0.03,
             suburb: 0.03, village: 0.03, golf: 0.035, town: 0.05, farm: 0.006, forest: 0.5, woods: 0.4, quarry: 0.1,
             deco: 0.04, marina: 0.06, towers: 0.02, port: 0.005, airport: 0.01, civic: 0.06,
+            glades: 0, cypress: 0, mangrove: 0,
         };
         const treeScale = opts.treeDensity ?? 1;
         const a0 = Math.ceil((ch.x0 - gx0) / step), a1 = Math.ceil((ch.x0 + ch.size - gx0) / step);

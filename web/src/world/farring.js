@@ -44,11 +44,12 @@ export class FarRing {
             const d = plan.district(x, z), kind = d === D.SEA ? 'sea' : DISTRICTS[d].kind;
             let c = KIND_GROUND[kind] || KIND_GROUND.sea;
             if (kind === 'farm') { const g = C.cellGround(Math.floor((x - GRID.x0) / GRID.pitch), Math.floor((z - GRID.z0) / GRID.pitch)); if (g && GROUND_COLORS[g.type]) c = GROUND_COLORS[g.type]; }
-            if (h < 3 && kind !== 'docks') c = GROUND_COLORS.sand;
+            const swamp = kind === 'glades' || kind === 'cypress' || kind === 'mangrove';
+            if (h < 3 && kind !== 'docks' && !swamp) c = GROUND_COLORS.sand;
             const sh = h > 90 ? 0.9 : 1;
             // (the colours are sRGB bytes; the material wants linear)
             col[k * 3] = Math.pow(c[0] / 255 * sh, 2.2); col[k * 3 + 1] = Math.pow(c[1] / 255 * sh, 2.2); col[k * 3 + 2] = Math.pow(c[2] / 255 * sh, 2.2);
-            can[k] = WOODS.has(kind) && h > 3 ? 1 : 0;
+            can[k] = WOODS.has(kind) && h > 3 ? 1 : kind === 'mangrove' && h > -1.5 && h < 1 ? 0.7 : 0;
         }
         // normals over the whole grid, once
         const all = new THREE.BufferGeometry();

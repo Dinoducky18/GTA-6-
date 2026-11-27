@@ -23,6 +23,8 @@
 // rabbits, foxes, coyotes, bears), dog, cat, squirrel, rat, chicken, flock (pigeons,
 // gulls, songbirds), duck, raptor, owl, bat, pelican, fish, dolphin.
 
+import { FLORIDA_SPECIES } from './species_florida.js';
+
 // (colours are given as sRGB hex and kept linear, as the renderer works)
 const lin = (v) => Math.pow(v / 255, 2.2);
 const C = (hex) => [lin((hex >> 16) & 255), lin((hex >> 8) & 255), lin(hex & 255)];
@@ -205,6 +207,9 @@ export const SPECIES = {
         active: always,
     },
 };
+
+// the Everglades' animals and the iguanas of the warm parts (species_florida.js)
+Object.assign(SPECIES, FLORIDA_SPECIES);
 
 // The rows of the shape texture: one per species, by plan (each plan has its own texture).
 export const PLANS = { quad: [], bird: [], fish: [] };

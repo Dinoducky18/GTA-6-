@@ -358,6 +358,7 @@ const CAR_ENGINE = {
 // is (the base kinds as before; electric cars, lorries, small three-cylinders, rear-engined
 // flat fours and sixes, sixes, eights and twelves by power and class). v: a Car, Bike, Boat or Plane.
 export function engineOf(v) {
+    if (v.engine && ENGINES[v.engine]) return v.engine;        // (a vehicle that says what it has: the airboat's aircraft engine)
     const base = engineFor(v.type, v.kind);
     if (v.type !== 'car') return base;
     if (CAR_ENGINE[v.kind]) return CAR_ENGINE[v.kind];
