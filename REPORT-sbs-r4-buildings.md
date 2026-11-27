@@ -10,13 +10,13 @@ them is `node web/test/buildings_look.mjs` (full build needed).
 | --- | --- |
 | Cause of the complaint | The walls are drawn well, but every building of a style looked the same (19 distinct looks in 300 m of Downtown), glass was drawn too dark to catch the sky, and the small things that make a wall read as a building were missing: entrances, plinths, trim, air-conditioning units, downpipes, balconies, shop names, painted roofs. Far towers were plain boxes with no windows, dark at night. The lowest quality level also loaded the biggest textures by mistake (a bug, section 2.3) |
 | What was done | Detail worked out in the shader per pixel from each building's own numbers (nothing is stored, no new texture, no new draw call, no new shader program), switched by quality (Very low 1, Low 2, Medium and High 3) and taken away by the frame floor; real awnings and roof props as a few more instances in an existing field; windows and night lights on the far skyline; the Very low texture bug fixed |
-| Facade looks in a 300 m disc of Downtown | 19 before, 214 after (the old island's streets: 33 to 41 before, 578 to 2003 after, section 5.0) |
+| Facade looks in a 300 m disc of Downtown | 19 before, 214 after (over five 200 m chunks round Downtown and the Old Quarter: 41 and 33 before, 578 and 2003 after, section 5.0) |
 | Draw calls | Unchanged: 121.8 before, 119.4 after (mean of 34 views at Low, 800 x 450); the budget test, 4 qualities x 3 views, differs by at most 11 in either direction (traffic and people coming and going), none from the buildings |
 | Triangles | +0.6 % (mean of the same 34 views at Low); Downtown +3.3 %, a suburb street +0.4 %, the small town +1.7 %, the Rustbelt -1.2 %; the budget test is within -4 % and +2 % |
 | Shader programs | 128 before and after (full build); none compiled in play (`bprograms.mjs`, exit code 0) |
 | Texture memory | Very low 214 MB -> 40 MB (bug fixed), Low 37 -> 40 MB (+3 MB: brick and the roads at 512 px), Medium 131 MB and High 215 MB unchanged |
 | Cost of the wall detail itself | In software rendering the same view at detail 0, 1, 2 and 3 differs by less than the noise of the measurement (section 4.4). Not measurable on a real graphics chip here (section 7.0) |
-| Tests | All the named tests pass on the final commit except two flaky ones, which are shown with their exit codes in section 6.0 |
+| Tests | Every named test passes on the final commit except `style.mjs` and `stutter.mjs`, which fail on one random check each (the build before the work fails the same way), and the script-time budget, which was over before and is over after; exit codes in section 6.0 |
 
 ## 2.0 Audit
 
@@ -29,7 +29,7 @@ quality set from the first frame and pictures were taken (street level in thirte
 noon, dusk, night, rain, a wrecked building, an entered building). Every picture was looked at. The "before"
 pictures are `web/test/shots/base_low_*.jpg` (Low, the owner's most likely level; the first audit pass,
 `audit_low_*.jpg`, is the same code); the "after" pictures are `final_low_*.jpg` (Low), `after_verylow_*.jpg`,
-`after_medium_*.jpg`, `after_high_*.jpg`. Before pictures at the other three qualities were not taken: the walls are the
+`after_medium_*.jpg`, `after_high_*.jpg` (High: three views at 640 x 360, software rendering at High took five minutes a picture). Before pictures at the other three qualities were not taken: the walls are the
 same shader at every quality, and what differs (texture size, shadows, resolution, draw distance, skyline) is listed in the table.
 
 ### 2.2 What was missing or wrong, and at which quality
@@ -45,7 +45,7 @@ same shader at every quality, and what differs (texture size, shadows, resolutio
 | 2.2.5 | Flat roofs: coping and felt only from above; sheds, hangars and factories have no roof props at all (a share of 20 % of buildings had a prop in the Rustbelt, 4 % on the farm land) | Y | Y | Y | Y | `base_low_blk_1000m`, `tower_whole` | Yes (painted roofs: Low and up; real props: every level) |
 | 2.2.6 | Far towers (the skyline, drawn beyond the draw distance) are plain flat boxes: no windows, no lit windows at night | no skyline is drawn at all (`farLite`) | Y | Y | Y | `base_low_time_skyline_night` | Yes (Low and up) |
 | 2.2.7 | Barns show pale yellow patches like rust (the photograph's weathered planks under a red tint); sheds look camouflaged by orange rust over blue-grey metal | Y | Y | Y | Y | `audit_low_t_barn`, `base_low_d_industrial` | Yes |
-| 2.2.8 | Walls repeat at one scale and look soft: Low's textures are colour only at 256 px, no normal maps (Medium 512 px with normal maps, High 1024) | Y | Y | less | no | `base_low_blk_100m` | Partly: the brick and road set is 512 px at Low and Very low (+3 MB); the rest of the wall sets stay at 256 px (a cost in memory and in samples per pixel that Low cannot afford) (Needs Discussion) |
+| 2.2.8 | Walls repeat at one scale and look soft: Low's textures are colour only at 256 px, no normal maps (Medium 512 px with normal maps, High 1024) | Y | Y | less (512 px colour, normal maps 256) | no (1024 px for the most-seen sets, normal maps 512) | `base_low_blk_100m` | Partly: the brick and road set is 512 px at Low and Very low (+3 MB); the rest of the wall sets stay at 256 px (a cost in memory and in samples per pixel that Low cannot afford) (Needs Discussion) |
 | 2.2.9 | The lowest level draws the biggest textures: Very low fell through the texture table to tier 2 (214 MB of textures against Low's 37 MB; the same normal and roughness maps as High's) | Y | - | - | - | numbers in 4.3 | Yes, a bug (section 2.3) |
 | 2.2.10 | Houses are simple boxes: three windows, no trim | Y | Y | Y | Y | `base_low_t_house` | Partly: corner boards, fascia board, window headers, chimneys on a third more houses (Low and up); no real porches or dormers beyond what the generator already had |
 | 2.2.11 | A building turns into a plain box too near | not found | not found | not found | not found | `base_low_blk_5m` to `blk_1000m` | Nothing to fix: near buildings keep windows, sills and reveals to the end of the draw distance; the plain box stage is the far skyline (2.2.6), now with windows |
@@ -141,7 +141,7 @@ No texture was added for the detail (all of it is worked out in the shader); the
 | Title screen, full build, Low (s) | 28.3 | 24.9 |
 | Script time of the game's own work in a frame, Low (budget.mjs --script 1, full build, 1500 frames, nothing drawn): median / 99 % / frames over 8 ms a minute / worst | 2.9 ms / 12.9 ms / 114 / 58.5 ms | 2.4 ms / 11.4 ms / 76 / 56.0 ms |
 | The same, High | 3.2 ms / 15.8 ms / 172 / 49.1 ms | 3.6 ms / 12.8 ms / 127 / 54.5 ms |
-| Draw-distance streaming: front face of a building | (new) | set while the lot is built; the first version asked the road network once per building at chunk add (up to 12 ms for a chunk): replaced |
+| The side of a building the street is nearest (the door's side) | (new) | set while the lot is built (a few comparisons a building); the first version asked the road network once per building at chunk add, up to 12 ms for a chunk, and was replaced |
 
 In software rendering the shader's work is the frame's time, so the first rows are the best available measure of what the detail costs; the spread between the four levels
 is as large as the noise (a run to run difference of about 8 %), and does not rise with the level: no cost could be shown. What the HD 620 does with it is not measured (section 7.0).
