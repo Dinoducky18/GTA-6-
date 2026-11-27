@@ -38,6 +38,8 @@ const R = { AVENUE: 0, STREET: 1, LANE: 2, HIGHWAY: 4, RESID: 6 };
 const RW_HALF = { 0: 18.4 / 2 + 3.5, 1: 11.6 / 2 + 3.5, 2: 3 + 2, 4: 8.5, 6: 4.2 + 1.8 };
 
 const t0 = Date.now();
+const DBG = process.env.MIAMI_DEBUG || '';
+const dbg = (stage, list) => { if (!DBG) return; const xs = list.filter((e) => (e.r || e).name === DBG); console.log(`  [debug ${DBG}] ${stage}: ${xs.length} min x ${Math.round(Math.min(...xs.map((e) => e.ids ? Math.min(...e.ids.map((i) => pos.get(i)[0])) : Math.min(N[e.a].x, N[e.b].x))))}`, xs.slice(0, 40).map((e) => e.ids ? `${e.ids.length}n x${Math.round(pos.get(e.ids[0])[0])}-${Math.round(pos.get(e.ids[e.ids.length - 1])[0])} ${e.hw}${e.gone ? ' gone' : ''}` : `${Math.round(N[e.a].x)}..${Math.round(N[e.b].x)}${e.dead ? ' dead' : ''}`).join(' | ')); };
 const log = (m) => console.log(`[miami ${((Date.now() - t0) / 1000).toFixed(1)}s] ${m}`);
 const S = loadStore(path.join(HERE, 'cache'));
 log(`read ${S.nodes.size} nodes, ${S.ways.size} ways, ${S.rels.size} relations`);
@@ -244,6 +246,7 @@ let roads = [];
         }
     }
     log(`streets: ${roads.length} ways kept`);
+    dbg('kept', roads);
 }
 // ---- divided roads: the two carriageways (one way each, the same name, side by side and
 // running opposite ways) become one road down their middle
@@ -315,8 +318,43 @@ let roads = [];
     }
     for (const r of roads) if (!r.gone) r.ids = r.ids.map((id) => remap.get(id) ?? id).filter((id, k, a) => k === 0 || id !== a[k - 1]);
     for (const [a, b] of remap) if (signalsAt.has(a)) signalsAt.add(b);
+    dbg('merge', roads);
     roads = roads.filter((r) => !r.gone && r.ids.length >= 2);
     log(`divided roads joined: ${merged}, nodes moved onto them ${remap.size}`);
+}
+// ---- gaps: where a divided road's kept carriageway changes side at a bend, or a causeway
+// came down from an expressway that is left out, a road ends close to another one; joined
+{
+    const ends = () => { const u = new Map(); for (const r of roads) r.ids.forEach((id, k) => u.set(id, (u.get(id) || 0) + (k === 0 || k === r.ids.length - 1 ? 1 : 2))); return u; };
+    let use = ends(), joined = 0, linked = 0;
+    const snapTo = (o, s) => {
+        const line = o.ids.map((i) => pos.get(i));
+        for (const k of [s.seg, s.seg + 1]) if (Math.hypot(line[k][0] - s.x, line[k][1] - s.z) < 9) return o.ids[k];
+        const id = -(1e6 + pos.size); pos.set(id, [s.x, s.z]); o.ids.splice(s.seg + 1, 0, id); return id;
+    };
+    const near = (id, pred, maxD) => {
+        const p = pos.get(id); let best = null;
+        for (const o of roads) {
+            if (!pred(o)) continue;
+            const line = o.ids.map((i) => pos.get(i));
+            let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const q of line) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+            if (p[0] < x0 - maxD || p[0] > x1 + maxD || p[1] < z0 - maxD || p[1] > z1 + maxD) continue;
+            const s = G.nearestOnLine(p[0], p[1], line);
+            if (s && s.d < maxD && s.d > 0.5 && (!best || s.d < best.s.d)) best = { o, s };
+        }
+        return best;
+    };
+    for (const r of roads) {
+        if (!r.divided && !r.causeway) continue;
+        for (const end of [0, 1]) {
+            const id = end ? r.ids[r.ids.length - 1] : r.ids[0];
+            if (use.get(id) !== 1) continue;
+            // the same road's other carriageway or piece, close by
+            let b = near(id, (o) => o !== r && o.name === r.name && !o.ids.includes(id), 48);
+            if (b) { const t = snapTo(b.o, b.s); if (end) r.ids.push(t); else r.ids.unshift(t); joined++; use = ends(); continue; }
+        }
+    }
+    log(`gaps joined: ${joined} along divided roads`);
 }
 // ---- the game's class of each road
 const gameClass = (r, x, z) => {
@@ -364,6 +402,7 @@ let N = [], E = [];
         }
     }
     log(`network: ${N.length} nodes, ${E.length} pieces`);
+    dbg('network', E);
 }
 // Clean the network for the game: crossings without a junction get one, junctions closer
 // than a road's width are joined, at most one road to each side of a junction.
@@ -407,6 +446,44 @@ relink();
     }
     relink();
     log(`crossings given a junction: ${nx}`);
+    dbg('crossings', E);
+}
+// A causeway that came down from an expressway left out of the game (I-395 at the
+// MacArthur's west end) ends short of the streets: taken down to the nearest main road,
+// over land most of the way (never a made-up bridge across open water).
+{
+    let linked = 0;
+    const deg = new Int32Array(N.length); for (const e of E) { deg[e.a]++; deg[e.b]++; }
+    for (const e of E.slice()) {
+        if (!e.r.causeway) continue;
+        for (const v of [e.a, e.b]) {
+            if (deg[v] !== 1) continue;
+            const p = N[v];
+            let best = null;
+            for (const f of E) {
+                if (f.r.causeway || f.r.rank < 5 || f.dead) continue;
+                const A = N[f.a], B = N[f.b];
+                const q = G.distToSeg(p.x, p.z, A.x, A.z, B.x, B.z);
+                if (q.d < 420 && (!best || q.d < best.q.d)) best = { f, q };
+            }
+            if (!best) continue;
+            let dry = 0; for (let k = 1; k <= 10; k++) if (landAt(p.x + (best.q.x - p.x) * k / 10, p.z + (best.q.z - p.z) * k / 10)) dry++;
+            if (dry < 6) continue;
+            // the main road split where the link meets it
+            const f = best.f, m = N.length; N.push({ x: best.q.x, z: best.q.z, signal: true, edges: [] });
+            E.push({ a: f.a, b: m, r: f.r, oneway: f.oneway }, { a: m, b: f.b, r: f.r, oneway: f.oneway }); f.dead = true;
+            const l = Math.hypot(best.q.x - p.x, best.q.z - p.z), pieces = Math.max(1, Math.ceil(l / 70));
+            let prev = v;
+            for (let s2 = 1; s2 <= pieces; s2++) {
+                let nk = m;
+                if (s2 < pieces) { nk = N.length; N.push({ x: p.x + (best.q.x - p.x) * s2 / pieces, z: p.z + (best.q.z - p.z) * s2 / pieces, signal: false, edges: [] }); }
+                E.push({ a: prev, b: nk, r: e.r, oneway: 0 }); prev = nk;
+            }
+            deg[v] = 2; linked++;
+        }
+    }
+    relink();
+    log(`causeway ends taken down to a main road: ${linked}`);
 }
 const minLen = (e) => {
     const a = N[e.a], b = N[e.b];
@@ -469,6 +546,7 @@ const armDir = (n, e) => { const o = N[e.a === n ? e.b : e.a], dx = o.x - N[n].x
         for (const e of E) if (e.keepArm !== undefined) e.armA = e.keepArm;
         if (!changed) break;
     }
+    dbg('arms', E);
     log(`arms: ${swapped} roads turned to a free side, ${dropped} roads dropped at crowded junctions`);
 }
 // shape points that are left with one road on each side and nothing else: keep (they bend
