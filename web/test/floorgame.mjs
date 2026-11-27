@@ -26,7 +26,7 @@ for (let L = 0; L <= 18; L++) {
         const t0 = performance.now();
         F.set(L, 'test');
         const ms = performance.now() - t0;
-        return { L, ms, programs: progs() - p0, res: g.resScale, shadows: g.quality.shadows, dd: g.quality.drawDistance, ssao: g.quality.fx && g.quality.fx.ssao, refl: g.quality.fx && g.quality.fx.reflections, soft: g.eff.softBody, simple: g.eff.crashDetail, traffic: g.eff.traffic, people: g.eff.people, half: !!g.halfSys, rain: g.world.rain.count, detail: g.quality.detail, wall: g.world.city.facadeMat.userData.uDetail ? g.world.city.facadeMat.userData.uDetail.value : null, own: Object.keys(g.eff).length };
+        return { L, ms, programs: progs() - p0, res: g.resScale, shadows: g.quality.shadows, dd: g.quality.drawDistance, ssao: g.quality.fx && g.quality.fx.ssao, refl: g.quality.fx && g.quality.fx.reflections, soft: g.eff.softBody, simple: g.eff.crashDetail, traffic: g.eff.traffic, people: g.eff.people, half: !!g.halfSys, rain: g.world.rain.count, detail: g.quality.detail, wall: g.world.city.facadeMat.userData.uDetail ? g.world.city.facadeMat.userData.uDetail.value : null, kit: g.world.city.kit ? g.world.city.kit.on : null, own: Object.keys(g.eff).length };
     }, L);
     await wait(4);
     const after = await page.evaluate(() => ({ progs: (window.__NH.renderer.info.programs || []).length, ms: window.__NH.lastScript }));
@@ -42,6 +42,8 @@ check(settingsAfter === mine, `the player's settings changed: ${mine} -> ${setti
 check(rows.every((r) => r.drawProgs === 0), 'a step compiled a shader program in play');
 // the buildings' wall and roof detail (world/pbr/facade.js uDetail): as the quality says at level 0, none from the 'veg' step (level 5) on, and back at level 0
 check(rows[0].detail >= 2 && rows.slice(5).every((r) => r.detail === 0) && rows.slice(0, 5).every((r) => r.detail === rows[0].detail), `the buildings' detail does not follow the ladder: ${rows.map((r) => r.detail).join(',')}`);
+// the building kit (world/kit/: sills, cornices, balconies ... near the player) goes with it: on while the detail is there, off from the 'veg' step on
+if (rows[0].kit !== null) check(rows.slice(0, 5).every((r) => r.kit === true) && rows.slice(5).every((r) => r.kit === false), `the building kit does not follow the ladder: ${rows.map((r) => r.kit).join(',')}`);
 check(rows[18].res <= 0.41 && !rows[18].shadows && rows[18].half, 'the last level is not the emptiest picture');
 check(rows.every((r, i) => i === 0 || r.res <= rows[i - 1].res + 1e-6), 'resolution went up on the way down');
 check(rows.every((r, i) => i === 0 || r.dd <= rows[i - 1].dd + 1e-6), 'draw distance went up on the way down');

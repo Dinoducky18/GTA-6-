@@ -44,6 +44,27 @@ export function installBuildings(game) {
         game.explosives, game.dealers, game.places,
     );
     game.scene.add(warmGroup(game));
+    // the building kit (world/kit/) draws only what still stands of a damaged building
+    const kit = game.world.city && game.world.city.kit, D = game.destruction;
+    if (kit) {
+        kit.stateOf = (b) => {
+            if (!D.states.size) return null;
+            const id = I.reg.at(b.x, b.z, 0);
+            if (id < 0 || !D.states.has(id)) return null;
+            const st = D.stateOf(id);
+            if (st.ruin) return { ruin: true };
+            if (st.standing >= st.storeys) return null;
+            const B = I.reg.cache.get(id), fl = B && B.storeys[st.standing];
+            if (!fl) return null;
+            const height = fl.floor - (b.y0 + b.bury);
+            return height < 2.5 ? { ruin: true } : { height };
+        };
+        D.onDamage.push((ev) => {
+            if (!ev.collapsed && !ev.ruin) return;
+            const B = I.reg.cache.get(ev.id);
+            if (B && B.parts) for (const p of B.parts) kit.invalidate(p.b); else kit.invalidate(ev.id);
+        });
+    }
     return I;
 }
 

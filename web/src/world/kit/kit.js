@@ -1,0 +1,410 @@
+// The building kit near the player: real sills, window heads, cornices, parapets,
+// balconies, fire escapes, bay windows, air-conditioning units, shop-front frames, blade
+// signs, entrance canopies, rooftop plant, the petrol station's canopy, pumps and glass
+// front, barn doors, steeples, porticoes, hangar gantries (pieces.js, rules.js).
+//
+// All of it is ONE mesh: every building's pieces are copied, already placed, into a range
+// of one shared buffer, the way the roads share theirs (roads.js GroundSlab). One draw call
+// for the lot, whatever the number of pieces; the facade shader keeps doing the far look.
+// The mesh uses the props' material (core/geom.js hintedMaterial, the same program as the
+// street props: nothing new is compiled). Buildings are filled nearest first: the detailed
+// pieces close by, the simple ones further out, until the triangle budget of the quality
+// is spent. The boxes a piece stands in for (a rooftop unit, a stair house, a petrol
+// canopy) are left out of their own fields while it is there (NearField.drop).
+//
+// Quality (KIT_Q): off at Very low and when the frame floor has taken the walls' detail
+// away (quality.detail 0); radii and budgets per level. Destruction: a building that
+// loses storeys keeps the pieces of what still stands; a ruin has none.
+
+import * as THREE from 'three';
+import { KIT } from './pieces.js';
+import { MITRE, P } from './names.js';
+import { buildingKit } from './rules.js';
+
+// per quality: the distance out to which pieces are detailed (L0), out to which they are drawn at all (L1), and the triangle budget
+export const KIT_Q = {
+    verylow: { r0: 0, r1: 0, tris: 0 },
+    low: { r0: 16, r1: 75, tris: 40000 },
+    medium: { r0: 30, r1: 115, tris: 75000 },
+    high: { r0: 48, r1: 165, tris: 125000 },
+    ultra: { r0: 70, r1: 230, tris: 190000 },
+};
+const NEAR_ONLY = 0.62;         // pieces marked near are drawn out to this share of r1 only
+const L0_H = 12;                // at the detailed level, pieces higher than this over the building's foot are drawn simple all the same
+const STEP_MS = 1.6;            // building and taking down in a frame, at most
+const _cos = Math.cos, _sin = Math.sin;
+
+class Slab {
+    constructor(cap) {
+        this.cap = cap;
+        const geo = new THREE.BufferGeometry();
+        this.pos = new THREE.BufferAttribute(new Float32Array(cap * 3), 3);
+        this.nrm = new THREE.BufferAttribute(new Int8Array(cap * 3), 3, true);
+        this.col = new THREE.BufferAttribute(new Uint16Array(cap * 3), 3, true);
+        this.mat = new THREE.BufferAttribute(new Uint8Array(cap * 4), 4, true);
+        for (const a of [this.pos, this.nrm, this.col, this.mat]) a.setUsage(THREE.DynamicDrawUsage);
+        geo.setAttribute('position', this.pos); geo.setAttribute('normal', this.nrm); geo.setAttribute('color', this.col); geo.setAttribute('aMat', this.mat);
+        geo.setDrawRange(0, 0);
+        geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
+        this.geo = geo;
+        this.free = [[0, cap]];         // [start, count] in vertices, sorted
+        this.top = 0;                   // the end of the last range in use
+        this.used = 0;
+    }
+    alloc(n) {
+        for (let i = 0; i < this.free.length; i++) {
+            const f = this.free[i];
+            if (f[1] >= n) {
+                const s = f[0];
+                f[0] += n; f[1] -= n;
+                if (f[1] === 0) this.free.splice(i, 1);
+                this.top = Math.max(this.top, s + n);
+                this.used += n;
+                return s;
+            }
+        }
+        return -1;
+    }
+    release(s, n) {
+        // the range drawn as nothing (all its corners at one point)
+        this.pos.array.fill(0, s * 3, (s + n) * 3);
+        this.mark(s, n);
+        this.used -= n;
+        const fr = this.free;
+        let i = 0;
+        while (i < fr.length && fr[i][0] < s) i++;
+        fr.splice(i, 0, [s, n]);
+        // merge with the neighbours
+        if (i + 1 < fr.length && fr[i][0] + fr[i][1] === fr[i + 1][0]) { fr[i][1] += fr[i + 1][1]; fr.splice(i + 1, 1); }
+        if (i > 0 && fr[i - 1][0] + fr[i - 1][1] === fr[i][0]) { fr[i - 1][1] += fr[i][1]; fr.splice(i, 1); }
+        const last = fr[fr.length - 1];
+        if (last && last[0] + last[1] === this.cap) this.top = Math.min(this.top, last[0]);
+    }
+    mark(s, n) {
+        this.pos.addUpdateRange(s * 3, n * 3); this.pos.needsUpdate = true;
+        this.nrm.addUpdateRange(s * 3, n * 3); this.nrm.needsUpdate = true;
+        this.col.addUpdateRange(s * 3, n * 3); this.col.needsUpdate = true;
+        this.mat.addUpdateRange(s * 4, n * 4); this.mat.needsUpdate = true;
+    }
+}
+
+export class BuildingKit {
+    // city: the City (its fields, material, scene); opts: { styles: the facade's style table, windows: the photographic facade is there, frontOf(b) }
+    constructor(city, opts = {}) {
+        this.city = city;
+        this.styles = opts.styles || null;
+        this.windows = !!opts.windows;
+        this.frontOf = opts.frontOf || (() => 2);
+        this.farRadius = opts.farRadius || (() => 400);         // (q) -> how far the far units are drawn (the garden pools: where the old pools field drew them)
+        this.farR = 400;
+        this.q = KIT_Q.low;
+        this.on = false;
+        const cap = Math.ceil(KIT_Q.ultra.tris * 3 * 1.15);
+        this.slab = new Slab(cap);
+        // (an instanced mesh of one: the very program of the street props' fields)
+        this.mesh = new THREE.InstancedMesh(this.slab.geo, city.propMat, 1);
+        this.mesh.setMatrixAt(0, new THREE.Matrix4());
+        this.mesh.count = 1;
+        this.mesh.name = 'building kit';
+        this.mesh.frustumCulled = true;
+        this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
+        this.mesh.castShadow = true; this.mesh.receiveShadow = true;
+        this.mesh.visible = true;               // (seen at the warm-up: its program is the props' one anyway)
+        city.scene.add(this.mesh);
+        this.units = new Map();         // key -> unit (a building box, or a record of a generator)
+        this.byChunk = new Map();       // chunk key -> [unit]
+        this.byId = new Map();          // building id -> unit
+        this.queue = [];
+        this.lastX = 1e9; this.lastZ = 1e9; this.wait = 0;
+        this.stateOf = null;            // (box) -> null (whole), { height } (metres still standing) or { ruin: true }: the destruction code's (game/buildings.js)
+        this.perf = { baked: 0, tris: 0, units: 0, ms: 0, max: 0 };
+        city.listeners.push({ add: (ch) => this.attach(ch), remove: (ch) => this.detach(ch) });
+    }
+
+    get ready() { return !!KIT.pieces; }
+
+    setQuality(q) {
+        const k = KIT_Q[q.name] || KIT_Q.low;
+        // (Very low has detail 1 and the name 'low': off there, and when the frame floor has taken the detail away, 0)
+        const on = this.ready && k.tris > 0 && (q.detail ?? 2) >= 2;
+        this.q = k;
+        this.farR = this.farRadius(q);
+        if (!on && this.on) this.clear(true);
+        this.on = on;
+        this.lastX = 1e9;
+    }
+
+    // ---------------------------------------------------------------- chunks
+    attach(ch) {
+        if (!this.ready) return;
+        const list = [];
+        const grid = new Map();
+        const cell = (x, z) => ((Math.floor(z / 24) + 4096) << 13) + Math.floor(x / 24) + 4096;
+        for (const b of ch.boxes) {
+            if (b.h - b.bury < 2.5) continue;
+            const u = { key: b, b, ch, x: b.x, z: b.z, r: Math.hypot(b.w, b.d) / 2, recs: [], list: null, lod: -1, want: -1, range: null, n: 0, dead: false };
+            list.push(u);
+            this.units.set(b, u);
+            if (b.id !== undefined) this.byId.set(b.id, u);
+            // (boxes by the 24 m cells they cover, for the records that stand on them)
+            for (let gz = Math.floor((b.z - b.d / 2) / 24); gz <= Math.floor((b.z + b.d / 2) / 24); gz++) {
+                for (let gx = Math.floor((b.x - b.w / 2) / 24); gx <= Math.floor((b.x + b.w / 2) / 24); gx++) {
+                    const k = ((gz + 4096) << 13) + gx + 4096;
+                    let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(u);
+                }
+            }
+        }
+        for (const r of ch.kit || []) {
+            // a generator's record goes with the building it stands on (a rooftop unit falls with its roof), or on its own
+            let host = null;
+            if (r.on !== false) {
+                const a = grid.get(cell(r.x, r.z));
+                if (a) for (const u of a) { const b = u.b; if (Math.abs(r.x - b.x) <= b.w / 2 + 0.6 && Math.abs(r.z - b.z) <= b.d / 2 + 0.6 && Math.abs(r.y - (b.y0 + b.h)) < 1.5) { host = u; break; } }
+            }
+            if (r.top && host) host.skipTop = true;
+            if (!host && r.group) {
+                // records that go together (a stadium's girders, a pier's rails): one unit
+                host = this.units.get(r.group);
+                if (!host) { host = { key: r.group, b: null, ch, x: r.group.x, z: r.group.z, r: r.group.rad || 20, recs: [], list: null, lod: -1, want: -1, range: null, n: 0, dead: false }; list.push(host); this.units.set(r.group, host); }
+            }
+            if (host) host.recs.push(r);
+            else {
+                const u = { key: r, b: null, ch, x: r.x, z: r.z, r: r.rad || 6, recs: [r], list: null, lod: -1, want: -1, range: null, n: 0, dead: false };
+                list.push(u);
+                this.units.set(r, u);
+            }
+        }
+        // the chunk's garden pools: one unit, drawn as far out as the old pools field drew them, at every quality
+        if (ch.pools && ch.pools.length) {
+            const recs = ch.pools.map((b) => ({ p: P.poolWater, x: b.x, y: b.y, z: b.z, yaw: 0, sx: b.round ? b.w * 0.9 : b.w, sy: 1, sz: b.round ? b.d * 0.9 : b.d, tint: null, w: 0, near: false }));
+            const u = { key: ch.pools, b: null, ch, x: ch.cx, z: ch.cz, r: ch.rad, recs, list: null, lod: -1, want: -1, range: null, n: 0, dead: false, far: true };
+            list.push(u);
+            this.units.set(ch.pools, u);
+        }
+        this.byChunk.set(ch.key, list);
+        this.lastX = 1e9;
+    }
+
+    detach(ch) {
+        const list = this.byChunk.get(ch.key);
+        if (!list) return;
+        for (const u of list) {
+            this.unbake(u);
+            this.units.delete(u.key);
+            if (u.b && u.b.id !== undefined && this.byId.get(u.b.id) === u) this.byId.delete(u.b.id);
+        }
+        this.byChunk.delete(ch.key);
+        this.queue = this.queue.filter((u) => this.units.has(u.key));
+    }
+
+    // A building box was damaged: its pieces are worked out again from what stands (or taken away).
+    invalidate(b) {
+        const u = this.units.get(b) || (typeof b === 'number' ? this.byId.get(b) : null);
+        if (!u) return;
+        u.list = null; u.dead = false;
+        if (u.lod >= 0) this.unbake(u);
+        this.lastX = 1e9;
+    }
+
+    // Everything taken down (near: only the building pieces; the far units, the pools, stay at every quality).
+    clear(near = false) {
+        for (const u of this.units.values()) if (!near || !u.far) this.unbake(u);
+        this.queue.length = 0;
+    }
+
+    // ---------------------------------------------------------------- every frame
+    update(cx, cz) {
+        if (!this.ready) return;
+        const t0 = performance.now();
+        const dx = cx - this.lastX, dz = cz - this.lastZ;
+        if (dx * dx + dz * dz > 36 || ++this.wait > 30) this.plan(cx, cz);
+        let n = 0;
+        while (this.queue.length && performance.now() - t0 < STEP_MS) {
+            const u = this.queue.shift();
+            if (!this.units.has(u.key) || u.want === u.lod) continue;
+            this.unbake(u);
+            if (u.want >= 0) this.bake(u, u.want);
+            n++;
+        }
+        this.mesh.boundingSphere.center.set(cx, 30, cz);
+        this.mesh.boundingSphere.radius = Math.max(this.on ? this.q.r1 : 0, this.farR) + 140;
+        const ms = performance.now() - t0;
+        this.perf.ms = ms; this.perf.max = Math.max(this.perf.max * 0.98, ms);
+        return n;
+    }
+
+    // Which level each unit near the camera wants, nearest first, until the budget is spent.
+    plan(cx, cz) {
+        this.lastX = cx; this.lastZ = cz; this.wait = 0;
+        const q = this.q, R1 = q.r1, near = [], change = [];
+        for (const list of this.byChunk.values()) {
+            for (const u of list) {
+                const d = Math.max(0, Math.hypot(u.x - cx, u.z - cz) - u.r);
+                u.lastD = d;
+                if (u.far) {
+                    // (the pools: the simple level, out to their own distance, whatever the budget)
+                    if (!u.list) this.place(u);
+                    u.want = d <= this.farR ? 1 : -1;
+                    if (u.want !== u.lod) change.push(u);
+                    continue;
+                }
+                if (!this.on || d > R1 || u.dead) { u.want = -1; if (u.lod >= 0) change.push(u); } else near.push(u);
+            }
+        }
+        near.sort((a, b) => a.lastD - b.lastD);
+        let budget = q.tris;
+        for (const u of near) {
+            if (!u.list) this.place(u);
+            if (u.dead || !u.list.length) { u.want = -1; continue; }
+            // 0 detailed, 1 simple, 2 simple without the small pieces (a unit at an edge keeps its level a little longer)
+            let lod = u.lastD <= q.r0 || (u.lod === 0 && u.lastD < q.r0 + 4) ? 0 : u.lastD <= R1 * NEAR_ONLY || (u.lod === 1 && u.lastD < R1 * NEAR_ONLY + 6) ? 1 : 2;
+            let c = lod === 0 ? u.c0 : lod === 1 ? u.c1 : u.c2;
+            if (c > budget && lod === 0) { lod = 1; c = u.c1; }
+            if (c > budget && lod === 1) { lod = 2; c = u.c2; }
+            if (c > budget) lod = -1; else budget -= c;
+            u.want = lod;
+            if (u.want !== u.lod) change.push(u);
+        }
+        // the nearest first
+        change.sort((a, b) => a.lastD - b.lastD);
+        this.queue = change;
+    }
+
+    // The placements of a unit (worked out once; again after damage).
+    place(u) {
+        const list = [];
+        if (u.b) {
+            let height = null;
+            if (this.stateOf) {
+                const s = this.stateOf(u.b);
+                if (s && s.ruin) { u.dead = true; u.list = []; u.c0 = u.c1 = u.c2 = 0; return; }
+                if (s && s.height != null) height = s.height;
+            }
+            buildingKit(u.b, this.frontOf(u.b), this.styles, { windows: this.windows, skipTop: !!u.skipTop, height }, list);
+            if (height != null && height < u.b.h - u.b.bury - 0.01) { u.list = list; u.dropRecs = true; } else u.dropRecs = false;
+        }
+        if (!u.dropRecs) for (const r of u.recs) list.push(r);
+        u.list = list;
+        const tris = KIT.tris;
+        u.y0lim = u.b ? u.b.y0 + u.b.bury + L0_H : 1e9;
+        let c0 = 0, c1 = 0, c2 = 0;
+        for (const o of list) { const t = tris[o.p]; if (!t) continue; c0 += t[o.y <= u.y0lim ? 0 : 1]; c1 += t[1]; if (!o.near) c2 += t[1]; }
+        u.c0 = c0; u.c1 = c1; u.c2 = c2;
+    }
+
+    bake(u, lod) {
+        const list = u.list;
+        const pieces = KIT.pieces;
+        const far = lod === 2, gi = lod === 0 ? 0 : 1;
+        let n = 0;
+        const lim = u.y0lim ?? 1e9;
+        for (const o of list) {
+            const pc = pieces[o.p];
+            if (!pc) continue;
+            if (far && o.near) continue;
+            n += pc[gi === 0 && o.y > lim ? 1 : gi].n;
+        }
+        if (!n) { u.lod = lod; return; }
+        const s = this.slab.alloc(n);
+        if (s < 0) { u.want = -1; return; }      // full (the budget keeps this from happening)
+        writePieces(list, gi, far, this.slab.pos.array, this.slab.nrm.array, this.slab.col.array, this.slab.mat.array, s, 127, 65535, 255, lim);
+        this.slab.mark(s, n);
+        u.range = [s, n];
+        u.lod = lod;
+        this.slab.geo.setDrawRange(0, this.slab.top);
+        // the boxes these pieces stand in for, out of their fields while they are there
+        this.hideFor(u, true);
+        this.perf.baked++;
+    }
+
+    unbake(u) {
+        if (u.range) {
+            this.slab.release(u.range[0], u.range[1]);
+            this.slab.geo.setDrawRange(0, this.slab.top);
+            u.range = null;
+        }
+        if (u.lod >= 0) this.hideFor(u, false);
+        u.lod = -1;
+    }
+
+    hideFor(u, hide) {
+        const F = this.city.F;
+        for (const r of (u.dropRecs ? [] : u.recs)) {
+            if (r.hide) for (const it of r.hide) hide ? F.plain.drop(it) : F.plain.undrop(it);
+            if (r.hideG) for (const it of r.hideG) hide ? F.gables.drop(it) : F.gables.undrop(it);
+            if (r.hideC) for (const it of r.hideC) hide ? F.cyl.drop(it) : F.cyl.undrop(it);
+        }
+    }
+
+    // what is drawn: pieces, triangles, buildings with pieces, vertices in use and the buffer's size
+    stats() {
+        let units = 0, pieces = 0, l0 = 0;
+        for (const u of this.units.values()) if (u.lod >= 0) { units++; pieces += u.list ? u.list.length : 0; if (u.lod === 0) l0++; }
+        return { on: this.on, units, l0, pieces, tris: Math.round(this.slab.top / 3), used: Math.round(this.slab.used / 3), cap: Math.round(this.slab.cap / 3), queue: this.queue.length, ms: +this.perf.ms.toFixed(2), maxMs: +this.perf.max.toFixed(2) };
+    }
+}
+
+// Copies the pieces of a list of placements, placed, into the arrays from vertex v (gi: the level of detail; skipNear: leave
+// out the pieces marked near). Normals, colours and material numbers are scaled by ns, cs, ms (the integer formats).
+export function writePieces(list, gi, skipNear, pa, na, ca, ma, v, ns, cs, ms, lim = 1e9) {
+    const pieces = KIT.pieces;
+    const round = ns > 1 ? Math.round : (x) => x;
+    for (const o of list) {
+        const pc = pieces[o.p];
+        if (!pc) continue;
+        if (skipNear && o.near) continue;
+        const g = pc[gi === 0 && o.y > lim ? 1 : gi];
+        const cy = _cos(o.yaw), sy = _sin(o.yaw);
+        const sx = o.sx, syy = o.sy, sz = o.sz, mitre = o.w > 0 && MITRE.has(o.p), W2 = o.w / 2;
+        const t = o.tint, tr = t ? t[0] : 1, tg = t ? t[1] : 1, tb = t ? t[2] : 1;
+        const ix = 1 / sx, iy = 1 / syy, iz = 1 / sz;
+        const gp = g.pos, gn = g.nrm, gc = g.col, gm = g.mat;
+        for (let k = 0; k < g.n; k++) {
+            const k3 = k * 3, k4 = k * 4;
+            let lx = gp[k3];
+            const ly = gp[k3 + 1] * syy, lz = gp[k3 + 2] * sz;
+            if (mitre) lx = (lx < 0 ? -1 : 1) * Math.max(0.01, W2 + gp[k3 + 2]);
+            else lx *= sx;
+            // turned about y: +z of the piece to the face's normal
+            pa[v * 3] = o.x + lx * cy + lz * sy;
+            pa[v * 3 + 1] = o.y + ly;
+            pa[v * 3 + 2] = o.z - lx * sy + lz * cy;
+            let nx = gn[k3] * ix, ny = gn[k3 + 1] * iy, nz = gn[k3 + 2] * iz;
+            const l = ns / (Math.hypot(nx, ny, nz) || 1);
+            nx *= l; ny *= l; nz *= l;
+            na[v * 3] = round(nx * cy + nz * sy);
+            na[v * 3 + 1] = round(ny);
+            na[v * 3 + 2] = round(-nx * sy + nz * cy);
+            const m = gm[k4 + 3];
+            ca[v * 3] = Math.min(cs, gc[k3] * (1 + (tr - 1) * m) * cs);
+            ca[v * 3 + 1] = Math.min(cs, gc[k3 + 1] * (1 + (tg - 1) * m) * cs);
+            ca[v * 3 + 2] = Math.min(cs, gc[k3 + 2] * (1 + (tb - 1) * m) * cs);
+            ma[v * 4] = 0;
+            ma[v * 4 + 1] = gm[k4] * ms;
+            ma[v * 4 + 2] = gm[k4 + 1] * ms;
+            ma[v * 4 + 3] = gm[k4 + 2] * ms;
+            v++;
+        }
+    }
+    return v;
+}
+
+// One geometry of a list of placements (float attributes, as core/geom.js merge() makes them): the landmarks' own meshes.
+export function kitGeometry(list, gi = 0) {
+    if (!KIT.pieces) return null;
+    let n = 0;
+    for (const o of list) { const pc = KIT.pieces[o.p]; if (pc) n += pc[gi].n; }
+    if (!n) return null;
+    const pa = new Float32Array(n * 3), na = new Float32Array(n * 3), ca = new Float32Array(n * 3), ma = new Float32Array(n * 4);
+    writePieces(list, gi, false, pa, na, ca, ma, 0, 1, 1, 1);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pa, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(na, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(ca, 3));
+    geo.setAttribute('aMat', new THREE.BufferAttribute(ma, 4));
+    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+    geo.computeBoundingSphere();
+    return geo;
+}
+
+export { P };

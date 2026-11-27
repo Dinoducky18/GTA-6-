@@ -272,6 +272,15 @@ function peopleBlocks(lite) {
     return { html: `<script type="application/json" id="nh-people">${JSON.stringify({ files })}</script>\n${parts.join('\n')}\n`, count: files.length, bytes };
 }
 
+// The building kit (web/models/buildings/kit.glb, made by web/tools/blender/buildings/make_kit.py): one inert block,
+// read by src/world/kit/pieces.js. In every build, the lite one too (it is small); --no-bkit leaves it out.
+function buildingKit() {
+    const file = path.join(WEB, 'models', 'buildings', 'kit.glb');
+    if (process.argv.includes('--no-bkit') || !fs.existsSync(file)) return { html: '', bytes: 0 };
+    const buf = fs.readFileSync(file);
+    return { html: `<script type="application/octet-stream" id="nh-bkit">${buf.toString('base64')}</script>\n`, bytes: buf.length };
+}
+
 function safeForScriptTag(js) {
     return js.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 }
@@ -309,7 +318,9 @@ async function main() {
     const codecs = lite ? { html: '', bytes: 0, names: [] } : codecBlocks(path.join(WEB, 'assets', size, 'index.json'), process.argv.includes('--codecs'));
     if (codecs.names.length) console.log(`embedding decoders: ${codecs.names.join(', ')} (${(codecs.bytes / 1024).toFixed(0)} KB before base64)`);
     const people = peopleBlocks(lite);
-    fs.writeSync(fd, head); fs.writeSync(fd, codecs.html); fs.writeSync(fd, assets.html); fs.writeSync(fd, people.html); fs.writeSync(fd, tail);
+    const bkit = buildingKit();
+    if (bkit.bytes) console.log(`embedding the building kit (${(bkit.bytes / 1024).toFixed(0)} KB)`);
+    fs.writeSync(fd, head); fs.writeSync(fd, codecs.html); fs.writeSync(fd, assets.html); fs.writeSync(fd, people.html); fs.writeSync(fd, bkit.html); fs.writeSync(fd, tail);
     fs.closeSync(fd);
     fs.copyFileSync(outFile, oldFile);
     const mb = (fs.statSync(outFile).size / 1048576).toFixed(2);

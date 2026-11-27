@@ -378,6 +378,8 @@ export function meridianGenerators(G) {
         if (Math.abs(r.cx - A.x) < 330 && r.cz < A.z - 230 && r.cz > A.z - 300) {
             const z1 = r.z1, w = r.w + 1.2, gg = minH(r.x0, r.z0, r.x1, r.z1);
             const b = box(r.cx, z1 - 14, w, 24, gg, 16, FAC.GLASS_TEAL, 1, { tint: 1.02 });
+            // sun fins in front of the glass on the land side (world/kit/)
+            G.kitFace(b, 0, w / 2, gg + 4.6, 0, { p: G.KP.terminalFins, sx: w, sy: 11.4, on: false, rad: w / 2 + 2 });
             plain(r.cx, gg + 16, z1 - 14, w, 0.8, 26, 0xe8e8e8);
             plain(r.cx, gg + 5, z1 + 4, w, 0.5, 8, 0xd8d8d8);       // the canopy over the kerb... and the jet bridges
             if (hash(r) < 0.55) plain(r.cx, gg + 4, z1 + 12, 3, 3, 16, 0xc8ccd2);
@@ -487,6 +489,7 @@ export function meridianGenerators(G) {
         plain(cx, gp + 0.1, cz, 0.3, 0.02, az * 0.88, 0xf4f4f0);
         plain(cx, gp + 0.1, cz, ax * 1.0, 0.02, 0.3, 0xf4f4f0);
         const N = 36;
+        let stadiumGrp = null;
         for (let k = 0; k < N; k++) {
             const a = (k + 0.5) / N * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
             // (each tier's pieces as long as its own ring is round, a little more: no gaps)
@@ -497,7 +500,12 @@ export function meridianGenerators(G) {
                 const x = cx + ca * ax * rr, z = cz + sa * az * rr;
                 plain(x, g, z, ring * rr * 1.25 + 1.5, 3 + t * 6, 7.5, t === 2 ? 0xd8d8dc : pick(rng, [0x2e6fb0, 0x2e6fb0, 0xc1121f, 0xd8d8dc]), { rot: -a + Math.PI / 2, collide: t === 2 });
             }
-            if (k % 2 === 0) plain(cx + ca * ax * 1.0, g + 17, cz + sa * az * 1.0, seg * 2.3, 0.6, 9, 0xf0f0f0, { rot: -a + Math.PI / 2 });
+            if (k % 2 === 0) {
+                plain(cx + ca * ax * 1.0, g + 17, cz + sa * az * 1.0, seg * 2.3, 0.6, 9, 0xf0f0f0, { rot: -a + Math.PI / 2 });
+                // a lattice girder under each piece of the roof ring (world/kit/), all one group
+                const grp = stadiumGrp || (stadiumGrp = { x: cx, z: cz, rad: Math.max(ax, az) + 10 });
+                for (const off of [-3, 3]) G.kit({ p: G.KP.stadiumTruss, x: cx + ca * (ax + off * 0.5), y: g + 17 - 2.25, z: cz + sa * (az + off * 0.5), yaw: -a + Math.PI / 2, sx: seg * 2.3 / 11, on: false, group: grp });
+            }
         }
         for (const [sx2, sz2] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
             const x = cx + sx2 * ax * 0.95, z = cz + sz2 * az * 0.95;

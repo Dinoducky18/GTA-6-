@@ -70,6 +70,9 @@ export function suburbanGenerators(G) {
         const g = gAt(F, 0, v, a, b);
         const m = lbox(F, 0, v, a, b, g, hgt, style, 0, { tint: 1.02 });
         cornice(m.x, m.z, m.w, m.d, g + hgt, 0xd8d0c0);
+        // a portico on round columns over the entrance (world/kit/)
+        const pf = [[0, -1], [1, 0], [0, 1], [-1, 0]].findIndex((n) => Math.abs(n[0] + F.vx) < 0.01 && Math.abs(n[1] + F.vz) < 0.01);
+        if (pf >= 0) { const Wf = pf === 0 || pf === 2 ? m.w : m.d; G.kitFace(m, pf, Wf / 2, g, 0, { p: G.KP.portico, sx: Math.min(12, Wf * 0.45), on: false, rad: 7 }); }
         roofStuff(m.x, m.z, m.w, m.d, g + hgt, false);
         sign(wx(F, 0, v - b / 2 - 0.15), g + Math.min(hgt - 1.5, 7), wz(F, 0, v - b / 2 - 0.15), yawOut(F), Math.min(12, a * 0.5), 1.5, signOf(name));
         lpad(F, 0, 6, F.L - 4, 10, 'parking');
@@ -124,6 +127,8 @@ export function suburbanGenerators(G) {
         const tg = gAt(F, 0, 7, 4.4, 4.4);
         lbox(F, 0, 7, 4.4, 4.4, tg, 15, FAC.RANCH, 0, { tint: 1.1 });
         lgable(F, 0, 7, 5, 5, tg + 15, 7, 0x3f4a55, true); lgable(F, 0, 7, 5, 5, tg + 15, 7, 0x3f4a55, false);
+        // near the player the tower's two crossed gables give way to a belfry and a spire (world/kit/)
+        G.kit({ p: G.KP.steeple, x: wx(F, 0, 7), y: tg + 15, z: wz(F, 0, 7), yaw: Math.atan2(-F.uz, F.ux), hideG: G.C.gables.slice(-2), on: false, rad: 4 });
         sign(wx(F, a / 2 + 4, 1.6), tg + 1.4, wz(F, a / 2 + 4, 1.6), yawOut(F), 3.2, 0.8, signOf('CHURCH'));
         if (F.L > 34) { lpad(F, -F.L / 4 - 3, F.Dp / 2, F.L / 2 - 10, F.Dp - 6, 'parking'); for (let k = 0; k < 6; k++) if (rng.chance(0.5)) parkedCar(wx(F, -F.L / 4 - 3, 6 + k * 3), wz(F, -F.L / 4 - 3, 6 + k * 3), yawAlong(F), undefined); }
         for (let k = 0; k < 3; k++) ltree(F, rng.float(a / 2 + 3, F.L / 2 - 2), rng.float(6, F.Dp - 3), TREE.BROAD, rng.float(0.9, 1.3));

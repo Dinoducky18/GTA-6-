@@ -25,6 +25,8 @@ import { Colliders } from './collision.js';
 import { WORLD } from './plan.js';
 import { Stream, FULL_CHUNKS, SIL_CHUNKS } from './stream.js';
 import { FarRing } from './farring.js';
+import { BuildingKit } from './kit/kit.js';
+import { KIT } from './kit/pieces.js';
 import { FADE } from './pbr/inject.js';
 import { lampColour } from '../render/nightlights.js';
 import { makeNeonAtlas, neonMaterial, neonSigns } from '../render/neon.js';
@@ -179,7 +181,8 @@ export class City {
             F.neon.mesh.receiveShadow = false;
             F.neon.mesh.renderOrder = 6;
         }
-        {
+        if (!KIT.pieces) {
+            // (the garden pools' water: with the building kit there, its pieces (world/kit/kit.js), in the kit's one mesh)
             const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
             const mat = new THREE.MeshStandardMaterial({ color: 0x3fb8d8, roughness: 0.04, metalness: 0.2, emissive: 0x0a3a4a, emissiveIntensity: 0.6 });
             F.pools = field('pools', makeInstanced(geo, mat, 1200, false), { radiusFn: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance) }, false);
@@ -198,6 +201,9 @@ export class City {
         this.buildGlows();
         // scattered props, decals and grass (the photographic build)
         pbrDress(this);
+        // the building kit near the player: sills, cornices, balconies, fire escapes, shop fronts, rooftop plant ... as one mesh (world/kit/)
+        this.kit = new BuildingKit(this, { styles: this.facadeMat.userData.styleTable || null, windows: !!(PBR.ready && this.facadeMat.userData.styleTable), frontOf: (b) => frontFace(this.plan, b), farRadius: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance) });
+        this.kit.setQuality(q);
         progress && progress('streets');
         // ------------------------------------------------ the land itself, region by region
         this.stream = new Stream(this);
@@ -487,7 +493,7 @@ export class City {
             F.plain.add(key, chunkData(C.plain, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(b.w, b.h, b.d)), (b, c) => c.setHex(b.color), cx, cz, rad));
         } else if (step === 'small') {
             F.signs.add(key, chunkData(C.signs, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(b.w, b.h, 1)), null, cx, cz, rad));
-            F.pools.add(key, chunkData(C.pools, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.identity(), _s.set(b.round ? b.w * 0.9 : b.w, 1, b.round ? b.d * 0.9 : b.d)), null, cx, cz, rad));
+            if (F.pools) F.pools.add(key, chunkData(C.pools, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.identity(), _s.set(b.round ? b.w * 0.9 : b.w, 1, b.round ? b.d * 0.9 : b.d)), null, cx, cz, rad));
             F.tlights.add(key, chunkData(C.tlights, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.yaw), _s.set(1, 1, 1)), null, cx, cz, rad));
             const neon = neonSigns(ch, this.plan);
             if (neon.length) { F.neon.add(key, chunkData(neon, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(b.w, b.h, 1)), null, cx, cz, rad)); this.glowDirty = true; }
@@ -530,7 +536,7 @@ export class City {
     detachFull(ch) {
         const key = ch.key, F = this.F;
         if (this.live.delete(key)) for (const l of this.listeners) l.remove(ch);
-        F.plain.remove(key); F.signs.remove(key); F.pools.remove(key); F.tlights.remove(key); F.neon.remove(key);
+        F.plain.remove(key); F.signs.remove(key); if (F.pools) F.pools.remove(key); F.tlights.remove(key); F.neon.remove(key);
         for (const type of TREE_TYPES) for (const f of this.treeFields[type]) f.remove(key);
         for (const k of ch.propKeys || []) { const f = this.propFields.get(k); if (f.swap) f.swap.detach(key); else f.remove(key); }
         ch.propKeys = null;
@@ -561,6 +567,7 @@ export class City {
         // how much the walls and roofs work out (pbr/facade.js uDetail; a uniform, nothing is compiled): 0 when the frame floor has taken it away
         if (this.facadeMat && this.facadeMat.userData.uDetail) this.facadeMat.userData.uDetail.value = q.detail ?? 2;
         FAR.win.value = (q.detail ?? 2) > 0 ? 1 : 0;
+        if (this.kit) this.kit.setQuality(q);
         // (a longer draw distance: the roads' buffer grows now, in the menu, not on the road)
         if (this.slab && slabSize(q) > this.slab.cap) { this.slab.grown++; this.slab.alloc(Math.ceil(slabSize(q) / 3) * 3, this.slab.mesh.geometry); }
         for (const f of this.fields) {
@@ -640,6 +647,7 @@ export class City {
         FADE.value[0] = silRadius(this.quality) - 60; FADE.value[1] = silRadius(this.quality) + 60;
         this.refreshFields(fp.x, fp.z);
         if (P) pt = P.lap('instances', pt);
+        if (this.kit) { this.kit.update(fp.x, fp.z); if (P) pt = P.lap('building kit', pt); }
         this.terrain.update(camPos, this.quality.drawDistance);
         if (P) pt = P.lap('terrain', pt);
         this.far.update(camPos, silRadius(this.quality), sky);
@@ -657,7 +665,7 @@ export class City {
         this.glowMesh.visible = night > 0.02;
         this.poolMesh.visible = night > 0.02;
         this.neonMat.uniforms.uNight.value = night;
-        F_POOL_GLOW(this.F.pools.mesh.material, night);
+        if (this.F.pools) F_POOL_GLOW(this.F.pools.mesh.material, night);
         this.neonMat.uniforms.uTime.value = this.time;
         this.refreshGlows(camPos);
         pbrUpdate(this, dt, camPos, weather);

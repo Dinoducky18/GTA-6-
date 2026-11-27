@@ -9,6 +9,7 @@
 // and every street draws its own random numbers, so a region comes out the same each
 // time it is built, whatever was built before it.
 
+import { P as KP } from './kit/names.js';
 import { Rng, mulberry32, hash2, fbm2, clamp, lerp } from '../core/rng.js';
 import { D, DISTRICTS, GRID, ROAD_BY_ID, ROAD, PARK, LAKE, RUNWAY, AIRFIELD_PAD, WORLD, HM_NX, HM_NZ, QUARRY, HARLOW_LAKE } from './plan.js';
 import { FAC } from './styles.js';
@@ -33,7 +34,7 @@ export function populate(plan, seed, opts = {}) {
     const C0 = {
         boxes: [], plain: [], gables: [], cyl: [], trees: [], props: [], parked: [], signs: [], pools: [],
         ground: [], cols: [], lights: [], tlights: [], landmarks: {}, spots: { garages: [], taxi: [], bikes: [], boats: [], planes: [], ramps: [], hospitals: [], police: [], gunshops: [] },
-        cranes: [], containers: [], pads: [], bulbs: [], platforms: [],
+        cranes: [], containers: [], pads: [], bulbs: [], platforms: [], kit: [],
     };
     // where the primitives below put things: the static content, or the chunk being built
     let C = C0;
@@ -88,6 +89,11 @@ export function populate(plan, seed, opts = {}) {
         if (opt.collide !== false) C.cols.push({ t: 'circle', x, z, r, y0: y, y1: y + h });
     };
     const gable = (x, z, w, d, y, h, rot, color) => { C.gables.push({ x, z, w, d, y, h, rot, color }); };
+    // A piece of the building kit (world/kit/): drawn near the player in place of the boxes in `hide` (plain), `hideG`
+    // (gables), `hideC` (cylinders). { p, x, y, z, yaw, sx, sy, sz, tint, w, near, hide, hideG, hideC }; no random number is drawn.
+    const lastPlain = () => C.plain[C.plain.length - 1];
+    const kit = (r) => { const o = { yaw: 0, sx: 1, sy: 1, sz: 1, tint: null, w: 0, near: false, ...r }; C.kit.push(o); return o; };
+    const kitFace = (b, f, a, y, out, r) => { const p = facePoint(b, f, a, out, {}); return kit({ ...r, x: p.x, y, z: p.z, yaw: [Math.PI, Math.PI / 2, 0, -Math.PI / 2][f] }); };
     const tree = (x, z, type, s = 1, collide = true) => {
         const y = H(x, z);
         if (y < 0.8) return;
@@ -118,23 +124,32 @@ export function populate(plan, seed, opts = {}) {
             const sw = rng.float(1.2, 3.2), sd = rng.float(1.2, 3.2), sh = rng.float(0.8, 2.2);
             const px = x + rng.float(-w / 2 + sw, w / 2 - sw), pz = z + rng.float(-d / 2 + sd, d / 2 - sd);
             plain(px, top, pz, sw, sh, sd, rng.pick([0x9aa0a6, 0xb5b8bb, 0x7d8388, 0xc9c5bc]));
+            const unit = lastPlain();
             // a fan cowl on the first unit (no random number for it: the lots keep the layout they had)
             if (k === 0) plain(px, top + sh, pz, sw * 0.7, 0.22, sd * 0.7, 0x474c52);
+            kit({ p: KP.roofAc, x: px, y: top, z: pz, sx: sw, sy: sh, sz: sd, hide: k === 0 ? [unit, lastPlain()] : [unit] });
         }
         // a vent stack on some roofs, by the roof's own numbers (not the lot's random stream: the instance count of the plain field is what a roof costs)
         const hs = (i) => hash3(Math.round(x * 4), Math.round(z * 4), i, 5151);
-        if (hs(1) < 0.55) plain(x + (hs(10) - 0.5) * (w - 3), top, z + (hs(20) - 0.5) * (d - 3), 0.55, 1.0 + hs(30) * 0.8, 0.55, 0x7d8388);
+        if (hs(1) < 0.55) {
+            const vx = x + (hs(10) - 0.5) * (w - 3), vz = z + (hs(20) - 0.5) * (d - 3), vh = 1.0 + hs(30) * 0.8;
+            plain(vx, top, vz, 0.55, vh, 0.55, 0x7d8388);
+            kit({ p: KP.vent, x: vx, y: top, z: vz, sx: 0.8, sy: vh / 1.1, sz: 0.8, near: true, hide: [lastPlain()] });
+        }
         if (rng.chance(0.6)) {
             const sx = x + rng.float(-w / 4, w / 4), sz = z + rng.float(-d / 4, d / 4);
             plain(sx, top, sz, 3.2, 3.0, 3.6, 0x8d8a84);
+            const house = lastPlain();
             // the stair house's door
             plain(sx, top, sz + 1.8 + 0.03, 1.0, 2.0, 0.08, 0x2a2d31);
+            kit({ p: KP.stairhouse, x: sx, y: top, z: sz, sx: 3.2, sy: 3.0, sz: 3.6, hide: [house, lastPlain()] });
         }
         if (kind === 1 && rng.chance(0.55)) {
             // Old-style water tank on legs.
             const tx = x + rng.float(-w / 3, w / 3), tz = z + rng.float(-d / 3, d / 3);
             plain(tx, top, tz, 2.6, 2.4, 2.6, 0x5a4a3c);
             cyl(tx, top + 2.4, tz, 1.7, 3.2, 0x7a5a3e, { collide: false, kind: 2 });
+            kit({ p: KP.waterTank, x: tx, y: top, z: tz, hide: [lastPlain()], hideC: [C.cyl[C.cyl.length - 1]] });
         }
         if (tall) {
             cyl(x + w * 0.2, top, z - d * 0.15, 0.25, rng.float(8, 18), 0xd0d0d0, { collide: false, kind: 3 });
@@ -142,12 +157,21 @@ export function populate(plan, seed, opts = {}) {
         }
     };
     const cornice = (x, z, w, d, top, color) => {
+        const n0 = C.plain.length;
         plain(x, top - 0.6, z, w + 0.7, 0.6, d + 0.7, color);
         // parapet lip
         plain(x, top, z - d / 2 + 0.15, w, 0.9, 0.3, color);
         plain(x, top, z + d / 2 - 0.15, w, 0.9, 0.3, color);
         plain(x - w / 2 + 0.15, top, z, 0.3, 0.9, d - 0.6, color);
         plain(x + w / 2 - 0.15, top, z, 0.3, 0.9, d - 0.6, color);
+        // near the player: a moulded cornice and a parapet with its coping on every side, mitred at the corners (world/kit/)
+        const tint = [((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255].map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) / 0.83);
+        const fb = { x, z, w, d };
+        for (let f = 0; f < 4; f++) {
+            const W = f === 0 || f === 2 ? w : d;
+            kitFace(fb, f, W / 2, top - 0.75, 0, { p: KP.cornice, w: W, tint, top: f === 0, hide: f === 0 ? C.plain.slice(n0, n0 + 5) : null });
+            kitFace(fb, f, W / 2, top, 0, { p: KP.coping, w: W, tint });
+        }
     };
     // The shop fronts' awnings as real slabs over the pavement, in the bays where the facade shader paints one (the same
     // hash, world/interiors/layout.js hh1), so a near shop front has depth: a canopy with a valance, its colour the stripes'.
@@ -163,6 +187,8 @@ export function populate(plan, seed, opts = {}) {
             const col = fr(h * 41) < 0.5 ? 0xa31c14 : 0x185a34;
             facePoint(b, f, mid, 0.66, p);
             plain(p.x, g + 2.6, p.z, along ? wd : 1.32, 0.42, along ? 1.32 : wd, col);      // one box: the canopy and its valance
+            const tint = col === 0xa31c14 ? [0.44, 0.012, 0.008] : [0.009, 0.12, 0.04];
+            kitFace(b, f, mid, g + 2.55, 0, { p: KP.awning, sx: wd, tint: tint.map((v) => v / 0.8), hide: [lastPlain()], on: false });
         }
     };
     // Signs over shopfronts on every side of a box that faces a road.
@@ -312,7 +338,7 @@ export function populate(plan, seed, opts = {}) {
         return out;
     };
     const G = {
-        plan, get C() { return C; }, rng, H, minH, maxH, box, plain, cyl, gable, tree, prop, ground, sign, pad, roofStuff, cornice, shopSigns, shopSign, roadFaces, mark, isOcc,
+        plan, get C() { return C; }, rng, H, minH, maxH, box, plain, cyl, gable, kit, kitFace, lastPlain, KP, tree, prop, ground, sign, pad, roofStuff, cornice, shopSigns, shopSign, roadFaces, mark, isOcc,
         parkedCar: (x, z, rot, kind) => parkedCar(x, z, rot, kind), oldQuarter: (r, o) => oldQuarter(r, o),
         signOf: (name) => Math.max(0, SIGN_NAMES.indexOf(name)), TREE, PROP, seed, special, bulbs: [], farmCellAt: (i, j) => farmCellAt(i, j),
         downtown: (r, o) => downtown(r, o), containerYard: (x0, z0, x1, z1, g) => containerYard(x0, z0, x1, z1, g), cellAt: (i, j) => cellAt(i, j), cellLand: (r) => cellLand(r),
@@ -384,7 +410,7 @@ export function populate(plan, seed, opts = {}) {
     const newChunk = (ci, cj) => ({
         ci, cj, key: (cj + 512) * 1024 + ci + 512, k: 0, stage: 0,
         x0: ci * CHUNK, z0: cj * CHUNK, size: CHUNK, cx: (ci + 0.5) * CHUNK, cz: (cj + 0.5) * CHUNK, rad: CHUNK * 0.71 + 34,
-        boxes: [], plain: [], gables: [], cyl: [], trees: [], props: [], parked: [], signs: [], pools: [], ground: [], cols: [], lights: [], tlights: [], containers: [], pads: [], bulbs: [],
+        boxes: [], plain: [], gables: [], cyl: [], trees: [], props: [], parked: [], signs: [], pools: [], ground: [], cols: [], lights: [], tlights: [], containers: [], pads: [], bulbs: [], kit: [],
         landmarks: C0.landmarks, spots: C0.spots, cranes: C0.cranes, platforms: C0.platforms, occ,
     });
     // Is there anything to build in a chunk (land)?
