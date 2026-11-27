@@ -27,6 +27,7 @@ import { setPartOpen } from '../vehicles/carparts.js';
 import { Patrols, Pursuit } from './jobkit.js';
 
 const _v = new THREE.Vector3(), _d = new THREE.Vector3();
+import { LIFT_SETS } from './dialogue_phone.js';
 const dist2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const FAST = ['muscle', 'mustang', 'challenger', 'charger', 'wrx', 'evo', 'm3', 'supra'];
 const PLAIN = ['saloon', 'hatch', 'suv', 'civic', 'corolla', 'accord', 'volvo240', 'pickup', 'crownvic'];
@@ -34,12 +35,7 @@ const PAINTS = [0x8a1c1c, 0x1c3a6a, 0xd8d8d2, 0x2a2a2e, 0x3a6a3a, 0xc8a020, 0x6a
 const TITLE = { chase: 'CAR CHASE', robbery: 'ROBBERY', lift: 'A LIFT', breakdown: 'BREAKDOWN', drunk: 'DRUNK DRIVER', fight: 'STREET FIGHT', lostdog: 'LOST DOG', loose: 'LOOSE ANIMAL', bounty: 'BOUNTY', rampage: 'RAMPAGE' };
 // (encounter kinds that start for someone on foot; the others for someone driving)
 export const ENC_FOOT = new Set(['robbery', 'fight', 'lostdog', 'loose']);
-const LIFT_TALK = [
-    ['Thanks for stopping. My car gave up on the ring road.', 'You drive this way every day?', 'My brother says the fish are biting off the old pier.', 'Along here will do fine.'],
-    ['You are a lifesaver. The bus never came.', 'I work nights at the cannery. The smell never leaves you.', 'They say it will rain by the weekend.', 'Just up here is good.'],
-    ['I missed the last ferry, would you believe it.', 'Nice car. Is it yours?', 'My cousin runs a tow yard. Says business is booming.', 'Anywhere along here.'],
-    ['Thank you! Nobody stops any more.', 'I am going to see my mother. She worries.', 'Did you hear about the fire up in the hills?', 'This is me, right here.'],
-];
+const LIFT_TALK = LIFT_SETS;                                // (dialogue_phone.js: eight short conversations of four lines)
 const DOG_NAMES = ['Biscuit', 'Pepper', 'Mango', 'Scout', 'Waffles', 'Juniper', 'Rusty', 'Olive'];
 const LOOSE = ['cow', 'sheep', 'goat', 'pig'];
 
@@ -183,7 +179,7 @@ class Chase extends Enc {
         this.dist = pur.dist || 0;
         if (st === 'stopped') {
             const p = pur.bail(false);
-            if (p) this.J.say('Do not shoot! I am done!', { ...this.lookOf(p), who: 'getaway' });
+            if (p) this.J.sayDeck('job.surrender', { ...this.lookOf(p), who: 'getaway', emo: 'scared' });
             this.released = true;
             this.patrols.release();
             this.done('The police thank you', 500 + this.left() * 4, 'STOPPED THEM');
@@ -211,7 +207,7 @@ class Drunk extends Enc {
         this.dist = pur.dist || 0;
         if (st === 'stopped') {
             const p = pur.bail(false);
-            if (p) { p.cower = false; this.J.say('I am fine, officer. Only had the two.', { ...this.lookOf(p), who: 'drunk' }); }
+            if (p) { p.cower = false; this.J.sayDeck('job.drunk', { ...this.lookOf(p), who: 'drunk' }); }
             this.released = true;
             this.done('The keys are off him. The police send their thanks', 220 + this.left() * 2, 'STOPPED');
         } else if (st === 'lost' || this.time > this.limit) this.fail('The drunk driver is gone');
@@ -246,7 +242,7 @@ class Robbery extends Enc {
         if (this.alive(k) && this.state !== 'done') {
             k.mode = k.mode === 'down' || k.mode === 'dead' ? k.mode : 'idle'; k.idle = 1e9;
             this.shoutT -= dt;
-            if (this.shoutT <= 0 && this.state === 'robber') { this.shoutT = 6; J.say(['Stop! Thief!', 'He took the till! Somebody stop him!', 'After him!'][Math.floor(this.time / 6) % 3], { ...this.lookOf(k), who: 'keeper', mood: 'angry', name: 'Shopkeeper', show: this.time < 1 }); }
+            if (this.shoutT <= 0 && this.state === 'robber') { this.shoutT = 6; J.sayDeck('job.keeperShout', { ...this.lookOf(k), who: 'keeper', mood: 'angry', name: 'Shopkeeper', show: this.time < 1 }); }
         }
         if (this.state === 'robber') {
             if (!this.alive(r)) { this.fail('The robber got away'); return; }
@@ -278,7 +274,7 @@ class Robbery extends Enc {
             this.dist = dist2(P, home);
             if (this.dist < 3.2 && foot) {
                 this.state = 'done';
-                if (this.alive(k)) J.say('Bless you! Here, take this for your trouble.', { ...this.lookOf(k), who: 'keeper', name: 'Shopkeeper' });
+                if (this.alive(k)) J.sayDeck('job.keeperThanks', { ...this.lookOf(k), who: 'keeper', name: 'Shopkeeper' });
                 this.done('The shopkeeper\'s reward', 150 + this.cash * 0.25, 'BAG RETURNED');
                 return;
             }
@@ -402,7 +398,7 @@ class Breakdown extends Enc {
                 this.target = this.goal; this.label = 'Lay-by';
                 this.act.placeFare(this.goal);
                 const o = this.owner;
-                if (o) { o.wave = 0; J.say(tow ? 'A tow truck! Could you take it to the yard for me?' : 'It just died on me. Could you push it to the lay-by up ahead?', { ...this.lookOf(o), who: 'stranded', name: 'Driver' }); }
+                if (o) { o.wave = 0; J.sayDeck(tow ? 'job.strandedTow' : 'job.stranded', { ...this.lookOf(o), who: 'stranded', name: 'Driver' }); }
                 g.ui.message(tow ? 'Back up to it and hook it (E), then take it to the tow yard.' : 'Push the car with yours to the lay-by ahead (the yellow ring). Gently.', 5);
             }
         } else if (this.stage === 'push') {
@@ -411,7 +407,7 @@ class Breakdown extends Enc {
             this.dist = d;
             if (d < 8) {
                 bd.controls.handbrake = 1;
-                if (this.owner) J.say('That will do. Thank you, you are a star.', { ...this.lookOf(this.owner), who: 'stranded', name: 'Driver' });
+                if (this.owner) J.sayDeck('job.strandedThanks', { ...this.lookOf(this.owner), who: 'stranded', name: 'Driver' });
                 this.done('Pushed to the lay-by', 90 + this.left() * 0.6, 'THANKS');
                 return;
             }
@@ -495,12 +491,12 @@ class Fight extends Enc {
                 this.wantsE = true; g.ui.hint('E: break it up');
                 if (g.input.consume('start')) {
                     if (J.rng.next() < 0.5) {
-                        J.say('All right, all right. It is over.', { ...this.lookOf(a), who: 'fighter' });
+                        J.sayDeck('job.fighterDone', { ...this.lookOf(a), who: 'fighter' });
                         peds.flee(b, a.x, a.z, 8);
                         this.state = 'over';
                         this.done('You broke it up. A shopkeeper who watched presses a note into your hand', 80, 'PEACE');
                     } else {
-                        J.say('Who asked you? Come on, then!', { ...this.lookOf(a), who: 'fighter', mood: 'angry' });
+                        J.sayDeck('job.fighter', { ...this.lookOf(a), who: 'fighter', mood: 'angry', emo: 'angry' });
                         J.hostiles.add(a, 'fist');
                         b.fighting = false; b.mission = false; peds.flee(b, a.x, a.z, 10);
                         this.state = 'turned'; this.time = 0; this.limit = 60; this.target = a; this.label = 'He has turned on you';
@@ -562,7 +558,7 @@ class LostDog extends Enc {
             if (dist2(dog, o) < 6 || (this.dist < 4 && dP < 12)) {
                 if (home) { home.x = o.x; home.z = o.z; home.r = 3; }
                 dog.state = 'sit'; dog.t = 20;
-                J.say(`${this.name}! There you are! Thank you, thank you.`, { ...this.lookOf(o), who: 'owner', name: 'Owner' });
+                J.sayDeck('job.owner', { ...this.lookOf(o), who: 'owner', name: 'Owner' }, { name: this.name });
                 this.done(`${this.name} is home`, 180 + this.left() * 0.5, 'REUNITED');
             }
         }
@@ -690,7 +686,7 @@ class Bounty extends Enc {
                 g.ui.message('He has seen you, and so have his friends!', 2.5);
                 J.hostiles.add(p, this.site.county === 2 ? 'gun' : 'bat');
                 for (const f of this.friends) J.hostiles.add(f, 'fist');
-                J.say('You picked the wrong street.', { ...this.lookOf(p), who: 'bounty', mood: 'angry' });
+                J.sayDeck('job.bounty', { ...this.lookOf(p), who: 'bounty', mood: 'angry', emo: 'angry' });
             } else if (this.way === 'drives' && this.getaway && g.vehicles.includes(this.getaway) && dist2(this.getaway.group.position, p) < 14) {
                 g.ui.message('He has seen you: he is in his car and off!', 2.5);
                 const i = peds.list.indexOf(p); if (i >= 0) peds.remove(i);

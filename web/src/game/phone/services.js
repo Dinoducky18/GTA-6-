@@ -22,6 +22,8 @@ const CAB_SPEED = 17;
 export const SERVICE_NAMES = { CAB, MECH, AMB };
 
 export class Services {
+    // a closing line for a receipt (the dialogue's 'receipt.*' decks)
+    closer(deck, fallback) { const D = this.game && this.game.dialogue; return (D && D.line(deck, null, 'receipt')) || fallback; }
     constructor(game, phone) {
         this.game = game; this.phone = phone;
         this.cab = null;
@@ -264,7 +266,7 @@ export class Services {
         if (pay && cab.dest) {
             const sum = Math.min(cab.fare, Math.max(0, Math.round(g.money)));
             this.phone.pay(sum, CAB);
-            this.phone.notify({ from: CAB, kind: 'receipt', text: `Receipt: ${cab.part ? 'part of the way to' : 'to'} ${cab.dest.label}, ${dist(cab.total)} by road. ${money(sum)} paid. Thank you for riding with us.` });
+            this.phone.notify({ from: CAB, kind: 'receipt', text: `Receipt: ${cab.part ? 'part of the way to' : 'to'} ${cab.dest.label}, ${dist(cab.total)} by road. ${money(sum)} paid. ${this.closer('receipt.cab', 'Thank you for riding with us.')}` });
             if (g.autosaveSoon) g.autosaveSoon('cab');
         }
         cab.stage = 'leave'; cab.t = 0; cab.gone = false;
@@ -326,7 +328,7 @@ export class Services {
         car.controls.throttle = 0; car.controls.brake = 0; car.controls.handbrake = 1;
         car.awake = true;
         this.phone.pay(Math.min(MECH_FEE, Math.max(0, Math.round(g.money))), MECH);
-        this.phone.notify({ from: MECH, kind: 'receipt', text: `Your ${car.name || 'car'} is at the kerb near you. ${money(MECH_FEE)} paid.` });
+        this.phone.notify({ from: MECH, kind: 'receipt', text: `Your ${car.name || 'car'} is at the kerb near you. ${money(MECH_FEE)} paid. ${this.closer('receipt.mech', '')}` });
         this.brought = (this.brought || 0) + 1;
         if (g.autosaveSoon) g.autosaveSoon('mechanic');
     }
@@ -341,7 +343,7 @@ export class Services {
             if (W.down || (g.police && g.police.wanted > 0)) { g.ui.toast(`${AMB}: the crew turned back. No charge`, { kind: 'bad', key: 'svc' }); return; }
             W.health = 100; W.vitKey = '';
             this.phone.pay(Math.min(AMB_FEE, Math.max(0, Math.round(g.money))), AMB);
-            this.phone.notify({ from: AMB, kind: 'receipt', text: `Treated at the scene and good to go. ${money(AMB_FEE)} paid.` });
+            this.phone.notify({ from: AMB, kind: 'receipt', text: `Treated at the scene and good to go. ${money(AMB_FEE)} paid. ${this.closer('receipt.amb', '')}` });
             this.healed = (this.healed || 0) + 1;
         } });
         return null;

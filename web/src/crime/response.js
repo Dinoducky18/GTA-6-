@@ -19,6 +19,9 @@ import { prebuild } from '../vehicles/carprebuild.js';
 import { isBuilt } from '../vehicles/carbody.js';
 
 const $ = (id) => document.getElementById(id);
+const HELI_HP = 1500;          // what the police helicopter takes: about 35 rifle hits or 15 from a heavy gun; a blast nearby does a lot at once
+const _hs = new THREE.Vector3();
+const game_ = (g) => g;
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 const COLOURS = [[0xffffff, 'white'], [0x111111, 'black'], [0x808890, 'grey'], [0xc8102e, 'red'], [0x16335f, 'navy'], [0x00abeb, 'sky-blue'], [0x2a7a4a, 'green'], [0xe0b030, 'yellow'], [0xf08a3a, 'orange'], [0x7a3a8a, 'purple'], [0x8a5a3a, 'brown'], [0xf2a0c0, 'pink'], [0xc8ccd2, 'silver'], [0xe8d9b0, 'cream']];
 const _c = new THREE.Color(), _c2 = new THREE.Color();
@@ -256,6 +259,9 @@ export class Response {
         g.traverse((m) => { m.castShadow = false; });
         this.game.scene.add(g);
         this.heliMesh = g;
+        this.heliMats = [body, white, dark];      // (charred when it is shot down)
+        this.heliColors = this.heliMats.map((m) => m.color.getHex());
+        this.heliWait = 0;                        // seconds before another one comes after one is shot down
         // the searchlight: a cone of light down to a bright patch on the ground
         const cone = new THREE.CylinderGeometry(0.25, 1, 1, 20, 1, true).translate(0, -0.5, 0);
         this.beam = new THREE.Mesh(cone, new THREE.ShaderMaterial({
@@ -276,11 +282,14 @@ export class Response {
     updateHeli(dt, game, P) {
         const pol = game.police, want = this.heliMode !== 'off' && (pol.wanted >= 5 || this.heliMode === 'on') && !(game.weapons && game.weapons.down);
         let h = this.heli;
+        if (this.heliWait > 0) this.heliWait -= dt;
+        if (h && h.dead) { this.updateHeliWreck(dt, game, h); return; }
         if (!h) {
-            if (!want) return;
+            if (!want || this.heliWait > 0) return;
             // it comes in from far off
             const a = Math.random() * Math.PI * 2;
-            h = this.heli = { x: P.x + Math.cos(a) * 320, y: P.y + 90, z: P.z + Math.sin(a) * 320, yaw: 0, a: a + Math.PI, sx: P.x, sz: P.z, sees: false, leave: false, t: 0, thump: 0 };
+            h = this.heli = { x: P.x + Math.cos(a) * 320, y: P.y + 90, z: P.z + Math.sin(a) * 320, yaw: 0, a: a + Math.PI, sx: P.x, sz: P.z, sees: false, leave: false, t: 0, thump: 0, hp: HELI_HP, dead: false, smokeT: 0 };
+            this.heliMats.forEach((m, i) => m.color.setHex(this.heliColors[i]));
             this.heliMesh.visible = true; this.beam.visible = true; this.spot.visible = true;
             game.ui.message('A police helicopter is on its way', 3);
         }
@@ -293,11 +302,13 @@ export class Response {
         const sp = Math.min(d * 0.9, h.leave ? 42 : 58);
         if (d > 0.01) { h.x += dx / d * sp * dt; h.z += dz / d * sp * dt; h.yaw += wrapAngle(Math.atan2(dx, dz) - h.yaw) * Math.min(1, dt * 2.5); }
         const ground = game.world.groundAt(h.x, h.z, 500);
-        const ty = Math.max(P.y, ground) + (h.leave ? 110 : 46);
+        const hurt = 1 - Math.max(0, h.hp) / HELI_HP;
+        const ty = Math.max(P.y, ground) + (h.leave ? 110 : 46) - (hurt > 0.75 ? (hurt - 0.75) * 120 : 0);
         h.y += (ty - h.y) * Math.min(1, dt * 0.8);
         const m = this.heliMesh;
         m.position.set(h.x, h.y, h.z);
-        m.rotation.set(Math.min(0.3, sp * 0.006), h.yaw, 0, 'YXZ');
+        m.rotation.set(Math.min(0.3, sp * 0.006), h.yaw, hurt > 0.75 ? Math.sin(h.t * 3) * 0.25 * (hurt - 0.7) : 0, 'YXZ');
+        if (hurt > 0.45) this.heliSmoke(dt, game, h, hurt);
         this.rotor.rotation.y += dt * 38; this.rotor2.rotation.y += dt * 38; this.tail.rotation.x += dt * 50;
         // the light follows the player, a little behind
         const k = Math.min(1, dt * (h.leave ? 0.5 : 2.2));
@@ -318,6 +329,98 @@ export class Response {
         if (h.thump <= 0 && dc < 600 && game.audio && game.audio.ok) { h.thump = 0.09; game.audio.at(m.position).burst(0.5, 95, 0.05, 'lowpass', 1.2, 0, 'heli'); }
         if (h.leave && (h.t > 600 || Math.hypot(h.x - P.x, h.z - P.z) > 420)) { this.heli = null; m.visible = false; this.beam.visible = false; this.spot.visible = false; }
         else if (h.leave && want) h.leave = false;
+    }
+
+    // ------------------------------------------------------------------ shooting the helicopter down
+    // The ray of a bullet against the helicopter: its body and its tail boom as two balls. Returns the distance, or -1.
+    heliTest(ox, oy, oz, dx, dy, dz, best) {
+        const h = this.heli;
+        if (!h || !this.heliMesh.visible || h.gone) return -1;
+        const m = this.heliMesh.matrixWorld;
+        let t = -1;
+        for (let k = 0; k < 2; k++) {
+            if (k === 0) _hs.set(0, 0.1, 0.2).applyMatrix4(m); else _hs.set(0, 0.15, -3.4).applyMatrix4(m);
+            const r = k === 0 ? 2.1 : 1.2;
+            const px = _hs.x - ox, py = _hs.y - oy, pz = _hs.z - oz, along = px * dx + py * dy + pz * dz;
+            if (along < -r || along > best + r) continue;
+            const d2 = px * px + py * py + pz * pz - along * along;
+            if (d2 > r * r) continue;
+            const tt = along - Math.sqrt(r * r - d2);
+            if (tt >= 0 && tt < best && (t < 0 || tt < t)) { t = tt; this.heliPart = k; }
+        }
+        return t;
+    }
+    // A bullet struck it. Metal sparks, and its health goes down: below half it smokes, at the end it falls.
+    heliHit(H, dmg, mine) {
+        const g = this.game, h = this.heli;
+        if (!h || h.dead) return;
+        const fx = g.weapons && g.weapons.fx;
+        if (fx) { fx.spark(H.x, H.y, H.z, H.nx || 0, H.ny || 1, H.nz || 0, 5, 9, 0.28); fx.glow(H.x, H.y, H.z, H.nx || 0, H.ny || 1, H.nz || 0, 0xfff0b0, 0.9, 0.06, 0.5); }
+        h.hp -= dmg * (this.heliPart === 1 ? 1.4 : 1);
+        if (mine && g.police && g.police.wanted < 5) g.police.crime('shootcop', g.playerPos());
+        if (h.hp <= 0) this.heliDown(game_(g), h, mine);
+    }
+    // A blast near it (grenades, petrol pumps, cars going up): the nearer, the worse.
+    heliBlast(x, y, z, radius, energy, mine) {
+        const h = this.heli;
+        if (!h || h.dead || !this.heliMesh.visible) return;
+        const d = Math.hypot(h.x - x, h.y - y, h.z - z);
+        if (d > radius + 5) return;
+        h.hp -= energy * 1.6 * (1 - d / (radius + 5));
+        if (h.hp <= 0) this.heliDown(this.game, h, mine);
+    }
+    // Smoke from the tail while it is hurt, black and with flames when it is nearly done.
+    heliSmoke(dt, game, h, hurt) {
+        h.smokeT -= dt;
+        if (h.smokeT > 0) return;
+        h.smokeT = hurt > 0.75 ? 0.05 : 0.11;
+        const dark = hurt > 0.75;
+        _hs.set(0, 0.3, -2.6).applyMatrix4(this.heliMesh.matrixWorld);
+        if (game.carFx && game.carFx.puff) game.carFx.puff(_hs.x, _hs.y, _hs.z, (Math.random() - 0.5) * 2, 1.5 + Math.random(), (Math.random() - 0.5) * 2, dark, dark ? 2.6 : 1.8);
+        else if (game.weapons && game.weapons.fx) game.weapons.fx.puff(_hs.x, _hs.y, _hs.z, dark ? 0x222222 : 0x888888, 1.6, 1.4, 0.6, 3, 0.8);
+        if (dark && game.weapons && game.weapons.fx) game.weapons.fx.glow(_hs.x, _hs.y, _hs.z, 0, 1, 0, 0xff7a1a, 2.2, 0.1, 0.9);
+    }
+    // It is shot down: a blast in the air, the searchlight goes out, and it falls turning, burning.
+    heliDown(game, h, mine) {
+        if (h.dead) return;
+        h.dead = true; h.hp = 0; h.leave = false;
+        h.vy = 0; h.vx = Math.sin(h.yaw) * 14; h.vz = Math.cos(h.yaw) * 14;
+        h.spin = (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 3);
+        h.deadT = 0; h.boom = 0;
+        this.beam.visible = false; this.spot.visible = false;
+        this.heliMats.forEach((m) => m.color.setHex(0x1b1b1b));
+        if (game.destruction) game.destruction.blast(h.x, h.y, h.z, 700, 10, { byPlayer: !!mine, noFire: true });
+        game.ui.message('Police helicopter down!', 3);
+        this.heliWait = 110;                                     // another one is sent after this many seconds, if the player is still at five stars
+    }
+    updateHeliWreck(dt, game, h) {
+        const m = this.heliMesh;
+        h.deadT += dt;
+        if (!h.landed) {
+            h.vy -= 22 * dt;
+            h.x += h.vx * dt; h.z += h.vz * dt; h.y += h.vy * dt;
+            h.yaw += h.spin * dt;
+            m.rotation.set(Math.min(1.2, h.deadT * 0.5), h.yaw, h.spin * 0.12 * Math.min(2, h.deadT), 'YXZ');
+            m.position.set(h.x, h.y, h.z);
+            this.rotor.rotation.y += dt * 14; this.rotor2.rotation.y += dt * 14;
+            this.heliSmoke(dt, game, h, 1);
+            // bursts of flame as it falls
+            h.boom -= dt;
+            if (h.boom <= 0 && game.weapons && game.weapons.fx) { h.boom = 0.35; game.weapons.fx.glow(h.x, h.y, h.z, 0, 1, 0, 0xff6a10, 4, 0.25, 1); }
+            const ground = game.world.groundAt(h.x, h.z, h.y + 5);
+            if (h.y <= ground + 1.1) {
+                h.landed = true; h.y = ground + 1.1;
+                m.position.set(h.x, h.y, h.z);
+                m.rotation.set(0.35, h.yaw, 0.6, 'YXZ');
+                if (game.destruction) { game.destruction.blast(h.x, h.y, h.z, 1600, 18, { byPlayer: false }); game.destruction.ignite(h.x, h.y, h.z); }
+                this.rotor.visible = this.rotor2.visible = this.tail.visible = false;
+            }
+        } else {
+            // the wreck smoulders for a while, then is gone
+            h.smokeT -= dt;
+            if (h.smokeT <= 0) { h.smokeT = 0.25; this.heliSmoke(0.3, game, h, 1); }
+            if (h.deadT > 70) { m.visible = false; this.rotor.visible = this.rotor2.visible = this.tail.visible = true; this.heli = null; }
+        }
     }
 
     // ------------------------------------------------------------------ frame
@@ -406,7 +509,8 @@ export class Response {
     reset() {
         this.desc = null; this.line = ''; this.el.textContent = ''; this.handsUp = false; this.fits = true; this.lineT = 0; this.blockMode = 'auto'; this.heliMode = 'auto';
         this.clearBlocks();
-        if (this.heli) { this.heli = null; this.heliMesh.visible = false; this.beam.visible = false; this.spot.visible = false; }
+        if (this.heli) { this.heli = null; this.heliMesh.visible = false; this.beam.visible = false; this.spot.visible = false; this.rotor.visible = this.rotor2.visible = this.tail.visible = true; }
+        this.heliWait = 0;
     }
     serialize() { return { desc: this.desc }; }
     load(s) { if (s && s.desc && typeof s.desc === 'object') this.desc = { shirt: s.desc.shirt | 0, pants: s.desc.pants | 0, car: s.desc.car || null, name: String(s.desc.name || ''), paint: s.desc.paint | 0, plate: String(s.desc.plate || ''), who: s.desc.who | 0 }; }

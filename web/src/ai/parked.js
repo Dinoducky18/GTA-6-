@@ -6,6 +6,10 @@
 import { CarInstancer } from '../vehicles/carinst.js';
 import { VARIANTS, SERVICE, PROFILES } from '../vehicles/carprofiles.js';
 import { prebuild } from '../vehicles/carprebuild.js';
+import * as THREE from 'three';
+import { fitGround, newFit, footprintOf } from '../vehicles/groundfit.js';
+
+const _fq = new THREE.Quaternion();
 
 const BUCKET = 48;
 const WANT_WHOLE = { whole: true, urgent: false }, WANT_URGENT = { whole: true, urgent: true };
@@ -126,7 +130,12 @@ export class Parked {
                 // a long frame)
                 if (d2 < 3600) prebuild.want(c.kind, 0, d2 < 625 ? WANT_URGENT : WANT_WHOLE);
                 const want = lod;
-                while (!inst.add(c.kind, lod, c.x, c.y, c.z, c.rot, c.color, 0, 0, 0, 0) && lod < 3) lod++;
+                // standing on the ground as it is under the four wheels (once for each car, the first time it is shown: a
+                // parked car does not move): tilted to the slope and at the height where no tyre is in the road
+                let fit = c.fit;
+                if (!fit) { const f = footprintOf(c.kind); fit = c.fit = newFit(); fitGround(game.world, f.hl, f.hw, c.x, c.z, c.rot, c.y, fit, 1, f.clear); }
+                _fq.set(fit.qx, fit.qy, fit.qz, fit.qw);
+                while (!inst.add(c.kind, lod, c.x, fit.y, c.z, c.rot, c.color, 0, 0, 0, 0, 0, 0, _fq) && lod < 3) lod++;
                 if (lod !== want) this.waiting++;
             }
         }

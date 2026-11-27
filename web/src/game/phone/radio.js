@@ -1,10 +1,9 @@
-// Radio: the five stations through earphones, so they play on foot as well as in a car
+// Radio: the nine stations through earphones, so they play on foot as well as in a car
 // (audio/radio.js; the same station as the car radio's , and . keys choose).
 
 import { STATIONS } from '../../audio/radio.js';
 import { row, line, ICON } from './kit.js';
 
-const STYLE = { synth: 'synth pop', lounge: 'lounge jazz', drive: 'rock', chill: 'slow electronics', house: 'house' };
 
 export function radioApp(game, phone) {
     const set = (k) => {
@@ -21,7 +20,7 @@ export function radioApp(game, phone) {
         const on = phone.earphones || (game.mode === 'drive' && A.station >= 0);
         line(s, phone.earphones ? 'Earphones in: the radio plays wherever you are.' : 'Choose a station to listen through earphones.');
         STATIONS.forEach((st, k) => {
-            const r = row(s, { title: st.name, sub: STYLE[st.style] || st.style, right: on && A.station === k ? 'playing' : '', cls: on && A.station === k ? 'done' : '', pick: () => set(k) });
+            const r = row(s, { title: st.name, sub: st.label || st.style, right: on && A.station === k ? 'playing' : '', cls: on && A.station === k ? 'done' : '', pick: () => set(k) });
             r.dataset.station = k;
         });
         row(s, { title: 'Off', sub: 'Earphones out', right: !on ? 'off' : '', pick: () => set(-1) }).dataset.station = -1;

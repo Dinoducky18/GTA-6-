@@ -137,6 +137,7 @@ export class Hitch {
         car.pos.copy(_p); car.quat.copy(_q); car.prevPos.copy(_p); car.prevQuat.copy(_q);
         car.vel.copy(tr.vel); car.angVel.set(0, 0, 0);
         car.group.position.copy(_p); car.group.quaternion.copy(_q);
+        if (car.groundBody) car.groundBody();       // (the hanging car is never lower than the ground it passes over: Car.groundBody)
         // (how far the hook is from where the car's lifted axle is: the tests read it)
         _v.set(0, wr - (car.cg || 0.5), this.axUp).applyQuaternion(_q).add(_p);
         if (k >= 1) this.maxGapErr = Math.max(this.maxGapErr, Math.hypot(_v.x - hx, _v.z - hz));

@@ -7,12 +7,9 @@ import { PLAYERS } from '../missions/cast.js';
 import { SERVICE_NAMES } from './services.js';
 import { row, line, head, dist, clock, ICON } from './kit.js';
 
-// What each of the four says on answering (their own words, then what they are doing).
+// (what each of the four says on answering: the dialogue's 'phone.hello.*' decks, dialogue_phone.js)
 const HELLO = {
-    mara: ['Mara. If it has wheels I can be there in ten.', 'Still got the meter running in my head, so talk fast.', 'You again. Go on, where to?'],
-    dez: ['Dez. Speak up, there is a crane over my head.', 'If it is heavy, I am your man. If it is paperwork, lose my number.', 'Dez here. Make it quick, the kettle is on.'],
-    lena: ['Lena. I was in the middle of a breath. Go on.', 'One shot, one call. What is it?', 'I am listening. Do not waste the light.'],
-    tomas: ['Tomas speaking. Is it locked? Then it is only a matter of time.', 'I am listening. Quietly, as always.', 'Ah. I wondered when you would ring.'],
+    mara: ['Mara.'], dez: ['Dez.'], lena: ['Lena.'], tomas: ['Tomas.'],
 };
 
 export function contactsApp(game, phone) {
@@ -22,7 +19,7 @@ export function contactsApp(game, phone) {
         const secs = Math.min(8, 2 + text.length * 0.06);
         game.ui.subtitle(text, secs, c.name);
         const sp = game.audio && game.audio.ok ? game.audio.speech : null;
-        if (sp) sp.say(text, { kind: 'mission', who: PLAYERS[c.i] || c.def.id, female: !!(c.def.look && c.def.look.female), name: c.name });
+        if (sp) sp.say(text, { kind: 'mission', who: PLAYERS[c.i] || c.def.id, female: !!(c.def.look && c.def.look.female), name: c.name, sub: false });
         phone.said = text;
         return secs;
     };
@@ -31,10 +28,10 @@ export function contactsApp(game, phone) {
         try { lost = game.missions && game.missions.state.lost; } catch (e) { lost = null; }
         phone.ring(c.name, 4);
         if (lost && lost.includes(c.i)) { game.ui.subtitle('The number you have called is no longer in service.', 4, 'Tideline'); return; }
-        const list = HELLO[c.def.id] || ['Yes?'];
+        const D = game.dialogue, list = D ? [D.line(`phone.hello.${c.def.id}`, null, `call:${c.def.id}`)] : HELLO[c.def.id] || ['Yes?'];
         const a = c.away;
         const doing = !a ? '' : a.onWay ? ' I am on the road right now.' : a.doing ? ` I am ${a.doing}.` : '';
-        phone.callT = say(c, `${list[(phone.calls.length + c.i) % list.length]}${doing}`);
+        phone.callT = say(c, `${list[0] || HELLO[c.def.id][0]}${doing}`);
     };
     const charScreen = (c) => phone.push(c.def.short, (s) => {
         line(s, c.def.story, 'ph-text');

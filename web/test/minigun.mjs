@@ -1,5 +1,5 @@
 // The minigun: in the catalogue, in every character's hands from the start (also from an old save),
-// 100,000 rounds in it, and it fires 1000 rounds a minute whatever the frame rate: the trigger is a
+// 100,000 rounds in it, and it fires 10,000 rounds a minute whatever the frame rate: the trigger is a
 // real mouse button held down; the rounds are counted against the game's own clock.
 //
 //   node web/build.mjs --lite && node web/test/minigun.mjs        (NH_SHOTS=dir for pictures)
@@ -44,7 +44,7 @@ try {
     });
     log(JSON.stringify(info));
     check(info.L.every((l) => l.has && l.mag === 100000), 'every character has the minigun with 100,000 rounds in it');
-    check(info.rpm === 1000 && info.auto && info.mag === 100000 && info.cur === 'minigun', `1000 rpm, automatic, 100000 in the magazine (${info.rpm}, ${info.mag})`);
+    check(info.rpm === 10000 && info.auto && info.mag === 100000 && info.cur === 'minigun', `10000 rpm, automatic, 100000 in the magazine (${info.rpm}, ${info.mag})`);
     check(info.reserve >= 100000, `and a reserve behind it (${info.reserve})`);
 
     // hold the trigger for a few seconds of game time and count
@@ -67,9 +67,9 @@ try {
         await page.mouse.up();
         const dt = r1.t - r0.t, n = r1.shots - r0.shots, rpm = n / dt * 60, fps = (r1.f - r0.f) / dt;
         log(`held ${dt.toFixed(2)} s of game time at ${fps.toFixed(1)} frames a second: ${n} rounds, ${rpm.toFixed(0)} a minute, ${r0.mag - r1.mag} out of the magazine`);
-        check(rpm > 940 && rpm < 1060, `about 1000 rounds a minute at ${fps.toFixed(1)} frames a second (${rpm.toFixed(0)})`);
+        check(rpm > 9400 && rpm < 10600, `about 10,000 rounds a minute at ${fps.toFixed(1)} frames a second (${rpm.toFixed(0)})`);
         check(r0.mag - r1.mag === n, 'the magazine goes down by the rounds fired');
-        check(r1.mag > 99000 && r1.mag < 100000, 'never reloads');
+        check(r1.mag > 90000 && r1.mag < 100000, 'never reloads');
         if (shots && slow === 1) { await page.mouse.down(); await ev(() => new Promise((r) => setTimeout(r, 1500))); await page.screenshot({ path: path.join(shots, 'minigun_firing.png') }); await page.mouse.up(); }
     }
     await ev(() => { window.__NH.timeScale = 0; });

@@ -93,6 +93,7 @@ export class Bike {
         this.angVel = new THREE.Vector3();
         this.quat = new THREE.Quaternion(); this.prevQuat = new THREE.Quaternion();
         this.yaw = 0; this.lean = 0; this.pitch = 0; this.speedF = 0; this.vy = 0;
+        this.gp = 0;            // the ground's slope under the two wheels, as a pitch (a bike on a hill is not level)
         this.steer = 0;
         this.controls = { throttle: 0, brake: 0, steer: 0, handbrake: 0 };
         this.hl = 1.05; this.hw = 0.4; this.cg = 0.0;
@@ -109,6 +110,7 @@ export class Bike {
     place(x, y, z, yaw) {
         this.pos.set(x, y, z);
         this.yaw = yaw; this.speedF = 0; this.vy = 0; this.lean = 0; this.pitch = 0;
+        this.gp = this.groundPitch();
         this.vel.set(0, 0, 0);
         this.prevPos.copy(this.pos);
         this.updateQuat(); this.prevQuat.copy(this.quat);
@@ -117,7 +119,14 @@ export class Bike {
     get speed() { return Math.hypot(this.speedF, this.vy); }
     forwardSpeed() { return this.speedF; }
     gearLabel() { return String(this.gear); }
-    updateQuat() { _e.set(this.pitch, this.yaw, -this.lean); this.quat.setFromEuler(_e); }
+    // the pitch that puts both wheels on the ground (under the front and the rear axle of this model)
+    groundPitch() {
+        const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), w = this.world, m = this.seatInfo;
+        const zf = m && m.front ? m.front.z : 0.72, zr = m && m.rear ? m.rear.z : -0.68;
+        const hf = w.groundAt(this.pos.x + fx * zf, this.pos.z + fz * zf, this.pos.y + 0.8), hr = w.groundAt(this.pos.x + fx * zr, this.pos.z + fz * zr, this.pos.y + 0.8);
+        return clamp(-Math.atan((hf - hr) / (zf - zr)), -0.7, 0.7);
+    }
+    updateQuat() { _e.set(this.pitch + this.gp, this.yaw, -this.lean); this.quat.setFromEuler(_e); }
 
     step(dt) {
         const c = this.controls, B = this.B, world = this.world;
@@ -200,6 +209,7 @@ export class Bike {
         if (this.pos.y < wl - 0.4) { this.speedF *= 0.9; this.pos.y = Math.max(this.pos.y, wl - 0.9); }
         this.vel.set(fx * this.speedF, this.vy, fz * this.speedF);
         this.angVel.set(0, yawRate, 0);
+        if (this.groundedCount) this.gp += (this.groundPitch() - this.gp) * Math.min(1, dt * 12);
         this.updateQuat();
         // engine note
         const ratio = [2.6, 1.9, 1.5, 1.25, 1.08, 0.96][this.gear - 1];

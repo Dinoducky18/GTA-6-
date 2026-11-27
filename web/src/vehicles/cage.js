@@ -26,6 +26,7 @@
 // where each is fixed. detachPart(vehicle, name) (carparts.js) takes one off.
 
 import * as THREE from 'three';
+import { floorCar, liftPanel } from './groundfit.js';
 
 const _m = new THREE.Matrix4(), _inv = new THREE.Matrix4(), _v = new THREE.Vector3(), _n3 = new THREE.Matrix3();
 
@@ -407,7 +408,7 @@ function skinStep(car, verts) {
         if (sb.parts && verts <= 0) return verts;
         if (sb.parts && car.smoothParts) { car.smoothParts(); verts = Math.min(verts, 0); }
         sb.parts = false; sb.at = -1;
-        if (sb.anyTouched) keepPanesOut(car);
+        if (sb.anyTouched) { floorCar(car); keepPanesOut(car); }       // (no metal left in the road: groundfit.js)
         sb.lastVerts = sb.count;
         queue.shift(); lastDone = car;
         if (sb.again) queue.push(car); else sb.queued = false;
@@ -464,6 +465,7 @@ export function applySoftState(car, dt = 1 / 60) {
             (p.softC0 || (p.softC0 = new THREE.Vector3())).copy(_c);
             (p.softQ0 || (p.softQ0 = new THREE.Quaternion())).copy(_pq);
             if (p.softMoved) { p.softMoved = false; p.swing = 0; p.swingV = 0; p.pivot.quaternion.identity(); p.pivot.position.set(hp[0], hp[1], hp[2]); }
+            p.liftStamp = undefined; p.liftPen = 0;
             continue;
         }
         if (!p.softC0) { p.softC0 = new THREE.Vector3(...(p.def.centre || hp)); p.softQ0 = new THREE.Quaternion(); }
@@ -487,6 +489,7 @@ export function applySoftState(car, dt = 1 / 60) {
             if (p.swing > p.def.max) { p.swing = p.def.max; p.swingV = -Math.abs(p.swingV) * 0.3; }
             if (p.swing > 1e-4) p.pivot.quaternion.multiply(_q0.setFromAxisAngle(p.def.axis[0] ? _ax.set(1, 0, 0) : _ax.set(0, 1, 0), p.swing * p.def.sign));
         }
+        liftPanel(car, p);       // (a panel that hangs or lies in the road is lifted out of it: groundfit.js)
         p.softMoved = true; p.latched = true; p.target = 0; p.angle = 0;
         p.pivot.visible = true;
     }

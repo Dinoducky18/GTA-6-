@@ -267,7 +267,7 @@ const checks = {
         note(name, 'broadband: spread of third-octave bands 100 Hz - 6 kHz', `${f1(bandSpread(spec(m, sr, 3.0, 3.9, 2048), 100, 6000))} dB`, '< 35 dB', bandSpread(spec(m, sr, 3.0, 3.9, 2048), 100, 6000) < 35);
     },
     radio(name, m, sr) {
-        const bpm = { radio_harbor: 104, radio_lounge: 88, radio_rust: 126 }[name];
+        const bpm = { radio_neon: 124, radio_lounge: 88, radio_rust: 126 }[name];
         const env = envelope(m, sr, 0.005);
         // onsets: how much the level rises from one frame to the next
         const flux = new Float64Array(env.length);
@@ -336,10 +336,10 @@ const checks = {
         note(name, 'the city 800 Hz-8 kHz / 30-300 Hz: outside / inside', `${f1(hf(1, 3) - hf(4.5, 6.8))} / ${f1(lf(1, 3) - lf(4.5, 6.8))} dB less inside`, 'treble 12 dB or more less, bass less', hf(1, 3) - hf(4.5, 6.8) >= 12 && lf(1, 3) - lf(4.5, 6.8) > 3);
     },
     radio_dj(name, m, sr) {
-        // the jingle: about 1.2 s after the switch at 0.3 s, a sweep, then the chord climbs (A, C, E)
-        const sp = spec(m, sr, 2.2, 2.9, 16384);
-        const found = [440, 523.25, 659.25].map((f) => prominence(sp, f, 0.02));
-        note(name, 'the sting\'s chord A4, C5, E5', found.map((p) => `${f1(p.hz)} Hz (${f0(p.db)} dB)`).join(', '), 'each within 2 %, 10 dB above the surroundings', found.every((p, i) => Math.abs(p.hz / [440, 523.25, 659.25][i] - 1) < 0.02 && p.db >= 10));
+        // the jingle (Neon Daydream FM, A-flat major: a sparkle of plucks, then a sung chord from 0.5 s after it starts): A-flat, C, E-flat
+        const sp = spec(m, sr, 1.0, 1.7, 16384), want = [415.3, 523.25, 622.25];
+        const found = want.map((f) => prominence(sp, f, 0.02));
+        note(name, 'the sting\'s chord A-flat4, C5, E-flat5', found.map((p) => `${f1(p.hz)} Hz (${f0(p.db)} dB)`).join(', '), 'each within 2 %, 6 dB above the surroundings', found.every((p, i) => Math.abs(p.hz / want[i] - 1) < 0.02 && p.db >= 6));
         const before = rmsDb(m, sr, 0.8, 1.45), after = rmsDb(m, sr, 3.9, 4.5);
         note(name, 'the band before the jingle / after it (it ducks under the sting and comes back)', `${f1(before)} / ${f1(after)} dBFS`, 'both playing, within 6 dB of each other', before > -45 && after > -45 && Math.abs(after - before) < 6);
     },

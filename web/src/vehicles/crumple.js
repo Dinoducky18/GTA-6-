@@ -26,6 +26,7 @@
 import * as THREE from 'three';
 import { crackPane, breakLamp, detachPart, burstTyre, smoothSkin } from './carparts.js';
 import { keepPanesOut } from './cage.js';
+import { floorCar } from './groundfit.js';
 import { addHit } from './carmaterial.js';
 
 const MAX_OFF = 1.05;          // no vertex ends further than this from where it was built
@@ -148,6 +149,7 @@ export function crumple(car, lp, ld, impact, o) {
         if (p.glass && p.def.glass) { const g = p.glass.geometry.attributes.position; if (fold(g.array, glassBase(car, p.glass, p.def.glass))) g.needsUpdate = true; }
     }
     keepPanesOut(car);
+    floorCar(car);       // (no metal left in the road: groundfit.js)
     const t3 = now();
     CRUMPLE_STATS.shell = t1 - t0; CRUMPLE_STATS.normals = t2 - t1; CRUMPLE_STATS.panels = t3 - t2; CRUMPLE_STATS.rest = 0; CRUMPLE_STATS.folds++;
     // the wheels in the zone: pushed back with the metal, leaning, steering wrong

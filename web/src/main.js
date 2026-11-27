@@ -104,7 +104,9 @@ async function main() {
             // and never more pixels than the level's budget (fx.pixels): a high-density
             // laptop screen is not drawn at four times the cost of a 1080p one
             const px = w * h * dpr * dpr, cap = post.fx.pixels ? Math.sqrt(post.fx.pixels / Math.max(1, px)) : 1;
-            post.setScale(Math.min(game.resScale * (post.fx.renderScale || 1), cap));
+            // (game.boost: room to spare, game.js boostStep: more pixels, never more than the picture's own size, and the level's pixel budget moves with it)
+            const bo = game.boost || 1;
+            post.setScale(Math.min(game.resScale * (post.fx.renderScale || 1) * bo, cap * bo));
         }
         // (setting a canvas's size, even to what it is, throws its picture away: only when it changed)
         let changed = false;

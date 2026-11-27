@@ -162,7 +162,7 @@ export const GUNS = [
     // ---------------------------------------------------------------- machine guns
     { id: 'm249', maker: 'FN', model: 'M249 SAW', cls: 'lmg', cal: '556', dmg: 32, rpm: 850, modes: ['auto'], mag: [100, 200], rec: 1.0, hip: 4.6, aim: 0.7, rng: 330, rl: 5.2, wt: 7.5, $: 6200, slots: 'OGLF',
         mesh: { z0: -0.09, z1: 0.24, rh: 0.075, rw: 0.05, hg: [0.2, 'h', 0.06], bl: 0.26, br: 0.011, tp: 'lmg', fs: 'p', rs: 'p', st: ['skel', 0.24], mg: ['belt', 0.11, 0.15], mz: 'h', bp: 0.4, hd: 0.18, c: 'kp' } },
-    { id: 'minigun', maker: 'General Electric', model: 'M134 Minigun', cls: 'lmg', cal: 'belt', dmg: 45, rpm: 1000, modes: ['auto'], mag: [100000], rec: 0.45, hip: 5.5, aim: 2.2, rng: 600, rl: 6.0, wt: 8, $: 0, slots: 'F',
+    { id: 'minigun', maker: 'General Electric', model: 'M134 Minigun', cls: 'lmg', cal: 'belt', dmg: 45, rpm: 10000, modes: ['auto'], mag: [100000], rec: 0.05, hip: 5.5, aim: 2.2, rng: 600, rl: 6.0, wt: 8, $: 0, slots: 'F',
         mesh: { z0: -0.12, z1: 0.1, rh: 0.09, rw: 0.08, by: 0.03, hg: [0.1, 'b', 0.07], bl: 0.42, br: 0.011, rot: 6, tp: 'none', fs: 'n', rs: 'n', st: ['fixed', 0.2], gp: 'p', mg: ['belt', 0.1, 0.14], mz: 'n', hd: 0.1, c: 'kp' } },
     { id: 'm240', maker: 'FN', model: 'M240B', cls: 'lmg', cal: '762', dmg: 50, rpm: 650, modes: ['auto'], mag: [100], rec: 1.5, hip: 5.2, aim: 0.65, rng: 450, rl: 6.0, wt: 12.5, $: 7800, slots: 'OLF',
         mesh: { z0: -0.1, z1: 0.3, rh: 0.085, rw: 0.054, by: 0.05, hg: [0.22, 'h', 0.062], bl: 0.36, br: 0.013, gas: 0.4, gasY: -0.03, tp: 'lmg', fs: 'p', rs: 'p', st: ['fixed', 0.26], mg: ['belt', 0.12, 0.17], mz: 'c', bp: 0.5, hd: 0.26, c: 'kp' } },

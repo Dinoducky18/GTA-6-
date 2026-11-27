@@ -197,6 +197,10 @@ export function runDeviceTests(log = () => {}) {
     eq(touchOnly({ coarse: false, anyFine: true, maxTouchPoints: 10, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }), false, 'a touch-screen laptop');
     eq(touchOnly({ coarse: true, anyFine: false, maxTouchPoints: 5, userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari' }), true, 'an iPad that says Macintosh');
     eq(touchOnly({ coarse: false, anyFine: true, maxTouchPoints: 0, userAgent: 'Mozilla/5.0 (X11; Linux x86_64)' }), false, 'a desktop');
+    // the graphics chip's own time, where the browser measured it (render/gputime.js), is part of the device line
+    const base = { name: 'Test chip', kind: 'integrated', approx: false, ms: 9, chosen: { quality: 'low', resScale: 0.6, shadows: false, drawDistance: 700, traffic: 1, people: 1, effects: 'reduced' } };
+    eq(/Graphics chip: 11\.2 ms a frame \(slowest 5 %: 14\.0 ms\) at Low, scene drawn at 600x340\./.test(describeDevice({ ...base, gpu: { ms: 11.24, p95: 14.02, quality: 'low', drawn: '600x340' } })), true, 'the graphics chip time in the device line');
+    eq(/Graphics chip/.test(describeDevice(base)), false, 'no graphics chip time where the browser cannot measure it');
     return { count: RENDERERS.length, fails };
 }
 

@@ -113,10 +113,21 @@ export class Life {
         } else if (surface === 'wood') {
             A.shots.ping(t, 150 + 40 * A.rnd(), 0.3 * g, 0.08, d, 0.8);
             A.burst(0.16 * g, 1100, 0.04, 'bandpass', 1, d, t);
+        } else if (surface === 'gravel') {
+            // loose stones: a crunch of small knocks that spreads over the footfall
+            for (let i = 0; i < 5; i++) A.burst(0.07 * g, 1800 + 1800 * A.rnd(), 0.012 + 0.01 * A.rnd(), 'bandpass', 2, d, t + 0.05 * A.rnd());
+            A.burst(0.1 * g, 700, 0.06, 'lowpass', 0.7, d, t);
+        } else if (surface === 'metal') {
+            A.shots.ping(t, 380 + 60 * A.rnd(), 0.2 * g, 0.12, d, 0.95); A.shots.ping(t, 1150 + 200 * A.rnd(), 0.08 * g, 0.07, d);
+            A.burst(0.16 * g, 2400, 0.03, 'bandpass', 1.5, d, t);
         } else {
-            A.shots.ping(t, 100 + 30 * A.rnd(), 0.28 * g, 0.05, d, 0.7);
-            A.burst(0.2 * g, 2000 + 800 * A.rnd(), 0.035, 'bandpass', 1.2, d, t);
-            A.burst(0.06 * g, 5200, 0.05, 'highpass', 0.7, d, t + 0.045);          // the toe's scuff
+            // a hard street: a walker's heel lands first (a thump, a tick) and the toe scuffs after it;
+            // a runner lands on the ball of the foot, harder, brighter and shorter, with no scuff
+            const run = k > 0.9;
+            A.shots.ping(t, (run ? 118 : 100) + 30 * A.rnd(), 0.28 * g, run ? 0.04 : 0.05, d, 0.7);
+            A.burst(0.2 * g, 2000 + 800 * A.rnd() + (run ? 700 : 0), run ? 0.028 : 0.035, 'bandpass', 1.2, d, t);
+            if (run) A.burst(0.08 * g, 3400, 0.03, 'highpass', 0.7, d, t + 0.012);
+            else A.burst(0.06 * g, 5200, 0.05, 'highpass', 0.7, d, t + 0.045);          // the toe's scuff
         }
         if (wet > 0.3 && surface !== 'wood') A.burst(0.1 * g * wet, 3800, 0.12, 'bandpass', 0.5, d, t + 0.01);
     }

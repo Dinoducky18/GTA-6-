@@ -502,7 +502,7 @@ export class Destruction {
         D.mine = D.mine || car === g.vehicle; D.t = this.t;
         this.settle(B, D);
         if (car.crash) car.crash(p.x + f.x * (car.hl || 2), p.y, p.z + f.z * (car.hl || 2), -f.x, -f.z, Math.min(16, 4 + speed * 0.6));
-        else if (g.audio) g.audio.impact(speed, car === g.vehicle);
+        else if (g.audio) g.audio.impact(speed, car === g.vehicle, 'wall');
         if (g.peds) g.peds.scare(p, 25);
         const ev = { id: B.id, kind: 'impact', x: p.x, y: p.y, z: p.z, sections: col.door ? 0 : 1, panes: 0, collapsed: false, ruin: false, byPlayer: car === g.vehicle };
         for (const fn of this.onDamage) fn(ev);
@@ -586,7 +586,7 @@ export class Destruction {
             fx.dust(b.x, base + 4, b.z, Math.max(w, d) * 1.3, 6);
         }
         const dist = Math.hypot(b.x - P.x, b.z - P.z);
-        if (g.audio) { g.audio.thunder(Math.max(40, dist * 0.8)); if (dist < 120) g.audio.impact(30 * (1 - dist / 140), false); }
+        if (g.audio && g.audio.explosion) g.audio.explosion(b.x, base + 2, b.z, 0.9);        // (a collapse: the thump, the rumble and the debris, from where it stands and late by the distance)
         if (dist < 160 && g.rig) g.rig.addShake(Math.min(1.4, 60 / Math.max(20, dist)));
         if (g.peds) g.peds.scare({ x: b.x, y: base, z: b.z }, 90);
         // whoever is inside is not unhurt
@@ -674,7 +674,7 @@ export class Destruction {
         const g = this.game, fx = this.fx;
         const cam = g.camera.position, dist = Math.hypot(x - cam.x, y - cam.y, z - cam.z);
         if (dist < 400) fx.fireball(x, y, z, Math.min(9, radius * 0.6));
-        if (!opts.quiet && g.audio) { g.audio.thunder(Math.max(30, dist)); if (dist < 90) g.audio.impact(34 * (1 - dist / 100), dist < 12); }
+        if (!opts.quiet && g.audio && g.audio.explosion) g.audio.explosion(x, y, z, Math.max(0.5, Math.min(2.2, Math.sqrt(energy / 500))));        // (the blast itself, from there: audio/oneshots.js)
         if (dist < 70 && g.rig) g.rig.addShake(Math.min(1.5, 14 / Math.max(4, dist)));
         const res = this.damageAt(x, y, z, radius, energy, 'blast', opts);
         // people, the player, vehicles
@@ -698,6 +698,7 @@ export class Destruction {
             if (v.angVel) { v.angVel.x += (Math.random() - 0.5) * 4 * k; v.angVel.z += (Math.random() - 0.5) * 4 * k; }
             if (v.crash) v.crash(x, y, z, (vp.x - x) / (d || 1), (vp.z - z) / (d || 1), 8 + 18 * k);
         }
+        { const R = g.crimes && g.crimes.response; if (R && R.heliBlast) R.heliBlast(x, y, z, radius, energy, !!opts.byPlayer); }
         if (g.police && opts.byPlayer) g.police.crime('shootped', P);
         // fire catches where the blast was
         if (!opts.noFire && energy >= 300) { this.ignite(x, y, z); if (energy > 1200) for (let i = 0; i < 3; i++) this.ignite(x + (Math.random() - 0.5) * radius, y, z + (Math.random() - 0.5) * radius); }

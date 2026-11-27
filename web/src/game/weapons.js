@@ -78,7 +78,7 @@ export class Weapons {
         this.game = game;
         this.world = game.world;
         this.fx = new GunFx(game.scene);
-        this.fx.density = game.settings.effects === 'reduced' ? 0.5 : 1;
+        this.fx.density = game.eff.effects === 'reduced' ? Math.min(0.5, game.floorK ? game.floorK.fx : 1) : 1;
         this.surf = new Surfaces(game.world);       // what a bullet has hit, and what that looks like
         this.lastSurf = '';                         // the surface of the last impact (the tests read it)
         this.sound = new GunAudio(game.audio);
@@ -301,7 +301,9 @@ export class Weapons {
                     this.queued = false;
                     this.fire();
                     // a slow frame holds more than one round of a fast gun
-                    for (let n = 1; n < 5 && st.auto && st.rpm >= 600 && this.cool <= 0.0001 && this.reloadT <= 0 && this.item() && this.item().mag > 0; n++) this.fire();
+                    this.bulk = true;
+                    for (let n = 1; n < 40 && st.auto && st.rpm >= 600 && this.cool <= 0.0001 && this.reloadT <= 0 && this.item() && this.item().mag > 0; n++) this.fire();
+                    this.bulk = false;      // (the rounds after the first in a frame count and hit, but make no flash, light or sound of their own: 10,000 a minute is 330 in a slow frame)
                     if (st.burst && this.burstLeft > 0 && --this.burstLeft === 0) this.cool += 0.16;
                 }
                 if (!fire && this.cool > 0.12) this.queued = false;
@@ -325,7 +327,7 @@ export class Weapons {
                 g.camera.getWorldDirection(_f);
                 this.rayStart(_o, _f);
                 const H = this.cast(_o.x, _o.y, _o.z, _f.x, _f.y, _f.z, Math.min(st.range, 150), this.hitO);
-                over = H.kind === 'ped' || H.kind === 'officer' ? 1 : H.kind === 'vehicle' || H.kind === 'agent' || (H.kind === 'static' && H.ref && H.ref.parked) ? 2 : 0;
+                over = H.kind === 'ped' || H.kind === 'officer' ? 1 : H.kind === 'vehicle' || H.kind === 'heli' || H.kind === 'agent' || (H.kind === 'static' && H.ref && H.ref.parked) ? 2 : 0;
             }
             this.over = over;
         }
@@ -459,7 +461,7 @@ export class Weapons {
             const H = this.cast(_o.x, _o.y, _o.z, _d.x, _d.y, _d.z, st.range, this.hit);
             this.live = false;
             const far = H.kind ? H.t : Math.min(st.range, 160);
-            if (i < 4) this.fx.tracer(_muz.x, _muz.y, _muz.z, _o.x + _d.x * far, _o.y + _d.y * far, _o.z + _d.z * far, heavy ? 0.06 : 0.035, heavy ? 0.14 : 0.07);
+            if (i < 4 && !(this.bulk && (this.shots & 7))) this.fx.tracer(_muz.x, _muz.y, _muz.z, _o.x + _d.x * far, _o.y + _d.y * far, _o.z + _d.z * far, heavy ? 0.06 : 0.035, heavy ? 0.14 : 0.07);
             if (H.kind) { if (this.impact(H, _d.x, _d.y, _d.z, st.dmg, true)) any = true; }
         }
         this.shots++;
@@ -471,13 +473,13 @@ export class Weapons {
             if (g.settings.hitSound !== false) this.sound.marker(k);
         }
         // flash, sound, kick
-        if (!st.quiet) {
+        if (!st.quiet && !this.bulk) {
             this.fx.flash(_muz.x, _muz.y, _muz.z, _f.x, _f.y, _f.z, heavy ? 0.7 : small ? 0.28 : st.cls === 'shotgun' ? 0.5 : 0.42);
             const L1 = g.headLights[1];
             L1.position.copy(_muz); L1.target.position.copy(_muz).addScaledVector(_f, 10); L1.target.updateMatrixWorld();
             L1.angle = 1.25; L1.distance = 30; this.flashT = 0.07;
         }
-        this.sound.shot(voiceOf(this.gunDef), st.quiet);
+        if (!this.bulk || g.realTime - (this.lastShotSound || -1) > 0.045) { this.lastShotSound = g.realTime; this.sound.shot(voiceOf(this.gunDef), st.quiet); }
         const kick = st.recoil * RAD * (0.7 + 0.3 * (1 - this.aim)) * (g.roster ? g.roster.skillMul('shooting', 0.3) : 1);
         g.rig.kick(kick, (Math.random() - 0.5) * kick * 0.7);
         if (st.recoil > 3) g.rig.addShake(Math.min(0.5, st.recoil * 0.07));
@@ -611,6 +613,8 @@ export class Weapons {
                 H.nx = _ln.x; H.ny = _ln.y; H.nz = _ln.z;
             }
         }
+        // the police helicopter (crime/response.js)
+        { const R = g.crimes && g.crimes.response; if (R && R.heliTest) { const th = R.heliTest(ox, oy, oz, dx, dy, dz, best); if (th >= 0 && th < best) { best = th; H.kind = 'heli'; H.ref = R; H.nx = -dx; H.ny = -dy; H.nz = -dz; } } }
         // traffic (cars on rails: a box 4.7 by 1.9 by 1.45 m)
         if (g.traffic) {
             for (const a of g.traffic.agents) {
@@ -704,6 +708,7 @@ export class Weapons {
             return false;
         }
         if (H.kind === 'vehicle') { this.vehicleHit(H.ref, H, dx, dy, dz, dmg, mine); return true; }
+        if (H.kind === 'heli') { H.ref.heliHit(H, dmg, mine); return true; }
         if (H.kind === 'agent') {
             const a = H.ref;
             const car = g.traffic.toPhysics(a, g);

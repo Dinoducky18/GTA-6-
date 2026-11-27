@@ -119,7 +119,7 @@ thing on offer (G), and both sticks pressed together put the hands up.
 | Boats | Sea-Doo RXP-X and Boston Whaler 280 Outrage at the Boardwalk pier and the Harborside quay: they ride the shader's waves, plane, run aground |
 | Aircraft | Cessna 172 Skyhawk, Lockheed Martin F-22 Raptor, Sukhoi Su-57 and Mikoyan MiG-31 on the Airfield apron: lift, drag and stall, take-off and landing on wheels, afterburner, a crash returns the aircraft to the apron |
 | The phone | T (gamepad: hold the d-pad up), on foot and in a car: an overlay that slides up in the corner while the world runs at half speed and the character holds a handset. Nine apps through a registry other pieces add to (`game.phone.addApp`): Map (the nearest of each kind of place, sets the waypoint), Contacts (calls to the other three characters with a spoken line; Harbor Cabs, a taxi that drives up, takes a destination from a list or a click on the big map and charges by the distance, or more to skip the ride; Kerbside Recovery, which brings your own car to the kerb; Meridian Ambulance), Messages (missions and heists announce themselves with the way there, tips about things to do near by, receipts; a badge, a toast and a buzz), Jobs (the nearest activity of each kind with your best), Weather (three counties, now and six hours), Bank (the last twenty sums in and out), Camera (zoom, selfie, a gallery of twelve with Download), Radio (the five stations through earphones on foot), Stats and "Save now". Saved under `phone`. See "The phone" |
-| Sound | Made by the page as it plays, no audio files (see Sound): engines as trains of firing pulses in an AudioWorklet (inline four, turbo four, diesel, V6, cross-plane V8, V12, motorbike, outboard, flat four), each with starter, idle, overrun pops and its own exhaust; turbo, supercharger, jets with afterburner; tyres by speed and surface, squeal that follows the slip, gravel, a scrape along walls; wind; rain with single drops; thunder that arrives late; a city that drifts with far cars, horns and sirens; the sea, wind in trees, crickets; crashes with a thump, ringing metal and glass; a two-reed horn; police sirens that wail and yelp; traffic going by in stereo with distance and Doppler; door, indicator relay, menu and race sounds; one reverb that grows between tall buildings; a limiter; three radio stations in three styles; a sound test screen |
+| Sound | Made by the page as it plays, no audio files (see Sound): engines as trains of firing pulses in an AudioWorklet (inline four, turbo four, diesel, V6, cross-plane V8, V12, motorbike, outboard, flat four), each with starter, idle, overrun pops and its own exhaust; turbo, supercharger, jets with afterburner; tyres by speed and surface, squeal that follows the slip, gravel, a scrape along walls; wind; rain with single drops; thunder that arrives late; a city that drifts with far cars, horns and sirens; the sea, wind in trees, crickets; crashes with a thump, ringing metal and glass; a two-reed horn; police sirens that wail and yelp; traffic going by in stereo with distance and Doppler; door, indicator relay, menu and race sounds; one reverb that grows between tall buildings; a limiter; nine radio stations (pop, hip-hop, rock, jazz, chill); a sound test screen |
 | Performance | The land is built and released in 200 m chunks within a time budget per frame; instancing everywhere (one draw call per kind of thing), near-field instance lists refreshed round the camera, a far ring that is always in sight, two levels of detail for terrain and trees, three for cars (see "Levels of detail"), every person in the game in one draw call, frustum culling, fixed 120 Hz physics with interpolation, no allocations in the hot loops, automatic resolution, frames paced evenly on whole refreshes of the screen, a tuner that holds the frame rate by its 1 % low (see "Performance: the game's own work in a frame") |
 
 ## The map: three counties
@@ -604,7 +604,7 @@ encounter.
 | Car chase | A real car is put on the road ahead and flees: its driver follows the roads, takes at each junction the road that leads away from the player, swerves round walls and cars, backs off when stuck. One or two patrol cars are put behind it and driven by the police AI's own `driveUnit` with the fleeing car as its quarry, sirens on. Stop it (ram it until its damage is past 1.1, hold it still beside you for three seconds, or shoot two tyres): the driver gets out with his hands up, the police pay $500 and more. Ram a patrol car and they are after you instead |
 | Drunk driver | A car weaving slowly along the road (the same driver, drunk: slow, steering in and out). Get in front of it or nudge it to a stop |
 | Robbery | The keeper stands at the shop's door shouting "Stop! Thief!"; the robber runs. Run into him, knock him down or shoot him (no crime: he is fair game) and he drops the bag. Walk over the bag, then either take it back to the keeper (a reward: $150 and a quarter of the takings) or walk 130 m off with it: the takings are yours, with a star and "Handling stolen goods" on the record |
-| A lift | Someone waves at the kerb. Stop: they walk up and get in, say where, and talk on the way (four lines, heard and in the subtitles; four different passengers). Drop them off 0.5 to 1.4 km away for a fare |
+| A lift | Someone waves at the kerb. Stop: they walk up and get in, say where, and talk on the way (four lines, heard and in the subtitles; eight different conversations: see Dialogue). Drop them off 0.5 to 1.4 km away for a fare |
 | Breakdown | A stranded car, bonnet up, its driver waving. Pull up: the driver asks for a push to the lay-by fifty metres on (push the car with yours; its handbrake comes off), or, if you came in a tow truck, hook it and take it to the nearest tow yard |
 | Street fight | Two people trade blows on the pavement. Walk up, **E: break it up**: half the time they stop (a small reward from a shopkeeper), half the time one of them turns on you: knock him down. Left alone for forty seconds, one goes down and the other runs |
 | Lost dog | A dog with a collar, by itself. **E: call it**, and it keeps to your heel while you walk (not in a car) to its owner 110 to 220 m away, who is on the map |
@@ -744,7 +744,7 @@ street outside stands still as it does while a shop's window is open):
 | --- | --- | --- | --- |
 | Darts, 301 down ($5) | the bar's dartboard or its line | The mouse (or WASD) moves the aim over the board; the hand sways all the time (more after a drink); click, E or Space throws. Three darts a turn, twelve turns. Twenty sectors with doubles and trebles, bull 50, outer bull 25. Going below nothing is a bust: the turn's darts do not count. | $80 in 12 darts or fewer, $50 in 18, $30 in 27, else $15. Fewest darts per place (`d`). |
 | Pool ($5) | the bar's table | The mouse (or A, D) turns the cue; hold the mouse button or Space and the power rises and falls; let go to shoot. Seven balls as circles on the cloth: friction, cushions, ball against ball, six pockets. Pot all six colours; the white in a pocket costs a shot. Thirty shots at most. | $60 in 7 shots or fewer, $35 in 10, $20 in 14, else $10. Fewest shots (`p`). |
-| Dancing | the club's floor | Notes fall in four lanes (A, W, S, D or the arrows) and meet the line on the beats of the tune that is playing (the radio's own clock: Circuit 9, 122 beats a minute); 28 notes. In time within 0.085 s: perfect, $6; within 0.17 s: good, $3. | The tips; an hour passes, as before. Best tips (`b`, the old record). |
+| Dancing | the club's floor | Notes fall in four lanes (A, W, S, D or the arrows) and meet the line on the beats of the tune that is playing (the radio's own clock: Neon Daydream FM, 124 beats a minute); 28 notes. In time within 0.085 s: perfect, $6; within 0.17 s: good, $3. | The tips; an hour passes, as before. Best tips (`b`, the old record). |
 | Bench press, treadmill, punch bag ($10 each) | the gym | The same falling notes: Space for each of twelve reps, ever quicker; A and D in turn for forty steps; A, W, D for 24 punches. Each hit costs breath, each miss more; breath comes back slowly; out of breath ends the set. | Health; a clean set (three quarters in time, not out of breath) gives one point of strength, at most two a game day per character, ten in all. Strength gives more breath (55 + 4.5 a point). Most reps (`b`, the old record), steps (`r`), hits (`h`). |
 | Bowling, ten frames ($8) | a lane | A, D move along the foul line, the mouse sets the line (drawn on the lane), hold the mouse button or Space for power and let go; while the ball rolls A and D give it spin, which bends its path more the further it has gone. The ball and the ten pins are discs that knock each other on; a pin that is hit hard enough goes over and sweeps the others. A ball in the gutter stays there. Scored by the rules: strikes, spares, three balls in the tenth. | $1.50 for every point over 70. Best score (`b`, the old record). |
 | Dockside Dash, Star Courier ($2) | the arcade's two free cabinets | Drawn on the cabinet's own screen. Dockside Dash: steer down a quay road among cars that come ever faster (W, S for speed), take the crates; three cars. Star Courier: move and fire at waves of drones that weave down the screen; three ships. | Tickets swapped for money ($1 for 50 points, $40 at most). Five high scores a game (in the save), best score per place (`b`). |
@@ -762,7 +762,7 @@ at the marker; good until the morning), and its doorman lets in nobody the polic
 looking for. A player who is inside is never locked in. Kicking a locked door in is
 burglary, as anywhere.
 
-**The club's tune.** The club plays one of the radio's stations (Circuit 9). On foot
+**The club's tune.** The club plays one of the radio's stations (Neon Daydream FM). On foot
 within 45 m of an open club it is heard low and muffled (the radio's own lowpass shut
 to 240 Hz), inside it is loud; the reverb is the room's (`audio/spaces.js`, set by the
 interiors as for every room). The car radio comes first when the player is in a car.
@@ -1156,9 +1156,10 @@ the owner's reports). It is Low to every system that keys its tables by the leve
 - traffic at 60 % and people at 50 % of Low's caps; traffic and parked cars are boxes
   beyond 40 and 35 m and never in full detail (`ai/traffic.js` NEAR, `ai/parked.js`
   PARKED_NEAR); the people's simplest figures;
-- no post-processing but the composite (ACES and the grade straight to the canvas): no
-  FXAA, exposure pass, bloom or occlusion; the scene at 80 % of the picture, at most 0.4
-  megapixels;
+- no post-processing but the composite (ACES and the grade, at the scene's size into an 8-bit
+  target, then a one-tap upscale to the canvas with the final dither: before round 4 the
+  composite ran over every canvas pixel): no FXAA, exposure pass, bloom or occlusion; the scene
+  at 80 % of the picture, at most 0.4 megapixels; Low's textures (tier 0);
 - a sky of fixed cost (`uSimple`: no clouds, no stars), a reflection probe of 64 texels
   drawn once at load (`envFrozen`, also on Low and Medium: the refresh cost 80-90 ms on the
   HD 620; its light follows the hour by strength alone);
@@ -1396,6 +1397,61 @@ merge with the renderer's work none are compiled after the title at Low or High.
   at once); the soft-body seam test was not run.
 - The longest a traffic car stood at the busy junction after the change was 92 s (one car
   in two minutes, against 60 s before): a case left to find.
+
+### Graphics round 4: more picture for the same frame time (`test/gfx_look.mjs`, `REPORT-sbs-r4-gfx.md`)
+
+The rule: nothing may cost frame time at the same level. What was done, and what each costs
+(the report has the before / after numbers and the pictures):
+
+| Change | Where | Cost at the same level |
+| --- | --- | --- |
+| GPU time of the frame, read from `EXT_disjoint_timer_query_webgl2` | `render/gputime.js`, `Pipeline.render`, `game.fpsMeter` | one query a frame, results read 3 frames late and never waited for; shown as `gpu 11.2 ms` on the counter's second line and kept in `settings.device.gpu` (ms, p95, level, drawn size; the Settings device line says it: "Graphics chip: 11.2 ms a frame ..."); nothing where the browser has no timer query |
+| Split toning by time of day and weather, highlight shoulder, vignette | `render/grade.js` composite | a few multiply-adds in a pass that already exists; the numbers ease over about a second (`setLook`) so the picture never steps; the grain's hash is no longer computed while grain is off |
+| Dither at the canvas's own pixels (triangular, 0.6 of a step) | `render/grade.js` final pass | two interleaved-gradient-noise values a pixel; breaks the bands the stretched scene-size dither left in skies and fog |
+| Contrast-adaptive sharpen (replaces the fixed unsharp mask and the 5-tap Catmull-Rom upscale) | `render/grade.js` final pass | 5 taps fewer at every canvas pixel (the old no-edge path took 10, now 5); a square root and a division; stronger when the scene is drawn smaller than the canvas (0.30, else 0.075) |
+| Very low: the grade at the scene's size, then a one-tap upscale | `render/pipeline.js` (`upscale`), `grade.js` (`plain`) | the composite used to run over every canvas pixel at Very low; it now runs over the scene's (0.4 megapixels instead of 1 on a 1366 x 768 screen) and a one-tap pass follows |
+| Very low takes Low's textures (tier 0) | `assets/textures.js` `textureTier` | Very low had no entry in the table and loaded tier 2 (1024 px and normal maps, 350 MB more texture memory) |
+| Sea: each wave fades with distance by its own length; each per-pixel wave goes out as the ground under one pixel nears its length (`fwidth`); the normal-map layers and foam are not computed where they cannot show | `world/water.js` | fewer instructions on every distant sea pixel; the rings (a moire of sub-pixel waves) that crawled on the sea beyond 100 m are gone |
+| Sharper picture where there is room (`boost`) | `game.boostStep`, `main.js` resize, `core/floor.js` `dropBoost` | none on a device that only just holds its rate: the scene is drawn up to 1.5 x larger (steps of 5 %, never beyond the picture's size) only while the picture is at the size the settings ask for, the floor has taken nothing, the 1 % low is 8 % above the rate aimed at, and (with the GPU timer) the chip's 95th percentile is under 60 % of the frame; the first thing given back when the rate is threatened, before any step of the ladder; a rise that had to be taken back lowers the ceiling and doubles the wait |
+
+Tests: `node web/test/gfx_look.mjs` (the ten scenes at four levels: pictures and per-scene
+draw calls, triangles, programs, texture memory, drawn size, script ms and a pixel-cost
+model), `node web/test/gputime.test.mjs` (the timer against a fake context),
+`node web/test/boost.test.mjs` (the boost goes before the floor's ladder), `node web/test/boostgame.mjs` (the boost in the lite build: it rises, nothing is built or allocated, it is given back).
+
+### The 30 fps floor (`core/floor.js`, `test/floor30.test.mjs`)
+
+The owner's goal: the **1 % low** (the frame rate of the slowest 1 % of frames) at 30 a
+second or better, whatever the device. The tuner's old rule needed three missed 5 s windows
+(15 s or more) before each step; the floor is its fast half and runs beside it.
+
+| What | How |
+| --- | --- |
+| Measured | every frame's length goes into a ring; twice a second the last 2.5 s are looked at. A frame is late over 33.3 ms plus half a refresh (41.7 ms on 60 Hz: two refreshes is on time, three is late) |
+| Emergency | two late frames in 2.5 s (more than 1 % of a longer window), or more than 1 % late over the last 8 s: step down at once. Several steps at once when the frames are far too long (`AFTER`: the estimated saving of each step, at most four), one more each time steps follow within 8 s; spikes (a few very slow frames among good ones) one step at a time. Then every 1.5 s until a look finds no threat. One slow frame is not a threat |
+| Way back | after 60 s without a threat, one step back, and only if the main thread's own 95th percentile is under 60 % of 33 ms. A threat within 40 s of a step up undoes it (exactly one step) and doubles the wait before that step is tried again (60, 120, 240 ... 900 s). Never two steps up within 60 s of any step |
+| What it changes | not the player's settings: `game.eff` is `Object.create(settings)` with only the floor's changes over it (`floorSettings`), so a setting chosen by hand is kept and comes back whole at level 0. Saved in `settings.device.floor` (level, failures); a damaged value loads as nothing; "Detect my device" clears it |
+| Frame rate | on Automatic the first step also takes the pace to an even 30 (the slow path may take it back to 60 with room); a 60 or 45 chosen by hand stays, the floor still holds 30, and the setting's help line says so |
+| Shown | the frame counter's second line: `floor 30: 34 held` / `at risk`, and `quality step n/18`; the toast "Keeping the frame rate steady: picture quality lowered" once a session |
+
+The ladder, in the order it is given up (each step keeps the earlier ones; `LADDER`):
+shadows off; picture 85 %, 70 %; draw distance and far detail x0.7; trees, grass and
+street furniture x0.6; no planar reflections or post effects; picture 55 %; effects x0.5;
+soft bodies on the player's car only (Crash detail Simple); no hair simulation (the people
+pool takes the Low figures); no soft bodies (the simple crumple model); people and traffic
+x0.6; plainer interiors; rain x0.5; picture 45 %; draw distance x0.45 and trees x0.25; people
+and traffic x0.3; the big simulations (traffic, street people, animals) every second frame
+with the time of both, and the picture at 0.4 of the window (never lower). The camera, the
+player's car and the input stay at full rate. `test/floorgame.mjs` applies every step in
+the lite build: no shader program is compiled, a step costs 1.5 to 5.7 ms in its frame, the
+player's settings are untouched, and with the tuner on a software-drawn game (1 a second)
+is lowered within 17 s.
+
+`test/floor30.test.mjs` drives the real tuner with a model machine (see its head): from 0.25x
+to 5x an HD 620. Not measured: the graphics chip's time, so the savings of the steps are
+estimates and the first guess of a step's size can be off; the next look corrects it.
+`NH_TUNER=1` (or `startGame({ tuner: true })` in `test/lib/play.mjs`) leaves the tuner and the
+floor on in a browser test; the tests that stop it with `g.tuner.tick = () => {}` still do.
 
 ### Long frames: the five-minute session (`node web/test/session.mjs`)
 
@@ -1656,25 +1712,50 @@ files (the file has to work offline), but the sounds are no longer bare oscillat
   turbo or supercharger a crack from the exhaust as the throttle comes back; the turbo
   whistles as it spools and blows off when the throttle is lifted; engines pop and
   crackle on the overrun (more on the sporty ones).
-- **Radio**: five bands that play written tunes in a key on a grid of sixteenth
-  notes, with swing, timing that is never exactly on the grid, envelopes on every note
-  and a little room: Harbor FM (synth pop, A minor, 104 bpm), Pier Lounge (swung jazz,
-  D major, 88 bpm: walking bass, electric piano, vibraphone, brushes), Rust Radio (rock,
-  E minor, 126 bpm: overdriven power chords), Low Tide (chill, F, 76 bpm: soft kick,
-  shaker, held electric piano, upright bass, vibraphone) and Circuit 9 (house, G minor,
-  122 bpm: four on the floor, off-beat bass and open hats, chord stabs in an echo). Each
-  has a form (intro, verses with and without the lead, a B part with other chords, a
-  break, fills on the eighth bar) and plays it in two or three keys, one song after
-  another. A station is a broadcast: its song runs on a clock of its own, so getting out
-  of the car and back in finds it further on. Comma and full stop (or the d-pad) change
-  station while driving. It is heard from the car's speakers (small door speakers: no
-  deep bass, a forward middle). Tuning in, and every two to four minutes after, the
-  station speaks: one of three original lines of its DJ (through the spoken-lines queue
-  below, so a DJ never talks over a person), else the station's jingle (a sweep and its
-  chord as a sting); the band ducks under both, and under the chase music.
+- **Radio**: nine stations (`audio/radio.js`, `audio/songs.js`, `audio/kit.js`). See "The
+  stations" below. Comma and full stop (or the d-pad) change station while driving. A
+  station is a broadcast: its song runs on a clock of its own, so getting out of the car
+  and back in finds it further on. It is heard from the car's speakers (small door
+  speakers: no deep bass, a forward middle). Tuning in, and every two to four minutes
+  after, the station speaks: one of three or four original lines of its DJ (through the
+  spoken-lines queue below, so a DJ never talks over a person), else the station's ident
+  (a sung chord and a sparkle for the pop stations, a scratch, an 808 and a "hey" for the
+  rap stations); the band ducks under both, and under the chase music. The HUD shows the
+  station, its kind of music and the song on air (a made-up title; it changes with the song).
   Other cars play the radio too: about a third of the traffic has a station on, heard
-  faintly through their glass (four bars of each station are rendered once into a loop,
+  faintly through their glass (four bars of each station, from a chorus, are rendered once into a loop,
   off the main thread, in an OfflineAudioContext).
+
+**The stations.** Nine, in dial order. Every tune is made up by the code; no sample, recording,
+lyric, name or melody of anyone else's is used. The six new ones are made by `audio/songs.js`
+from a seeded plan of five songs each (a key, chord loops for each section, a two-bar tune
+carried over the chords, and for the rap stations a flow), with drums as one-shot buffers made
+once at start-up (`audio/kit.js`, a few at a time) and voices made of a saw wave through three
+formant filters (words are never sung: "ooh", "ah", "hey" and syllables that follow a rhythm).
+
+| # | Station | Kind | bpm | Key | What to listen for |
+|---|---|---|---|---|---|
+| 0 | Neon Daydream FM | dance-pop | 124 | A-flat major | four on the floor, the chords and bass pumping with the kick, plucked 3-3-2 stabs, a pre-chorus with a snare roll and a riser and a breath before the chorus drops, supersaw lead, "ooh/ah" choir and chopped "ah" |
+| 1 | Pier Lounge | swung jazz | 88 | D major | walking bass, electric piano, vibraphone, brushes (kept) |
+| 2 | Rust Radio | rock | 126 | E minor | overdriven power chords (kept) |
+| 3 | Low Tide | chill | 76 | F | soft kick, held electric piano, vibraphone (kept) |
+| 4 | Dusty Crates 91.7 | boom-bap hip-hop | 91 | F minor | swung hats, a dusty kick and snare, Rhodes-like seventh chords, a walking bass, vinyl crackle, a rhymed flow of syllables in the verses, chopped vocals in the hook |
+| 5 | Night Shift 808 | trap | 140 (half time) | F-sharp minor | the clap on the third beat, 808 bass with slides, hat rolls and triplet bursts, bells, dark pads, ad-libs, a riser into the hook |
+| 6 | Velvet Haze | cloud rap and R&B | 74 | E-flat minor | wide detuned chords, a soft 808, a sung hook with long notes, echo and hall reverb |
+| 7 | Cherry Pillow Radio | bedroom pop | 100 | D major | a soft drum machine, fingerpicked Rhodes chords, a hummed tune doubled by a glock in the chorus |
+| 8 | Laser Lagoon FM | synth-pop | 110 | E minor | a sixteenth-note arpeggio in an echo, a gated-reverb snare, a detuned square lead, a robotic "ah" choir |
+
+Each song has a form of intro, verse, pre-chorus (the pop stations), chorus or hook, bridge and
+outro; every bar's chord is voiced close to the last, drums and bass change between sections
+(a fill at the end of every fourth bar), timing and velocity are humanised, and the sidechain
+is a dip on the chords and bass scheduled with every kick. The club (`venues.js`) plays
+Neon Daydream FM. Songs are kept in `st.cache`, built one at a time after start-up (a job each,
+`Radio.later`); the loops for other cars' radios are rendered once from a chorus.
+
+The score (`audio/music.js`) is moved the same way: the menu is a lo-fi hip-hop beat (82 bpm,
+A minor: dusty kick and snare, swung hats, crackle, Rhodes-like keys, a walking sub), the play
+cue is a trap beat (140 bpm half time, E minor: an 808 that slides, hats with rolls, a clap on the
+third beat, a bell arpeggio, stabs and a lead) whose layers still rise with the wanted level.
 
 **Places (`audio/spatial.js`).** Whatever happens somewhere is heard from there: other
 cars' engines, tyres and radios, horns, police sirens, gunshots and what bullets hit,
@@ -1758,6 +1839,54 @@ townsperson is not heard. Where the device has no voice (or speech is missing) t
 a murmur: a buzz at the voice's pitch through vowel formants, a syllable at a time, from
 where the speaker stands (one long-lived voice of the spatial pool), with the subtitle if
 the line matters.
+
+**Dialogue (`game/dialogue*.js`, `audio/deck.js`, `audio/speechtext.js`, `game/charvoice.js`).**
+Every line the game can say is in one table of situations (`dialogue.js`; the writing is in
+`dialogue_chars.js` for the four, `dialogue_npc.js` for townsfolk, drivers, the police, shops,
+going-out places and jobs, `dialogue_phone.js` for texts, calls, meetings and receipts; the
+mission scenes stay in `missions/data.js` and `campaign.js`). A line is chosen from a deck
+(`audio/deck.js`), not at random: the cards just played go to the back, the last few plays of
+a situation (its window, 60 to 70 % of its plain lines, at most ten) are never drawn again, and
+a speaker does not repeat what they said lately. A line can carry tags (`p` persona, `d` district
+kind, `w` weather, `h` part of the day, `f` what the player is doing: a car at speed, a gun in hand,
+the police, a taxi, a mask) and is then preferred when the moment fits; plain lines fill the rest.
+What the game looks at is in `dialogue_ctx.js` (looked at when someone is about to speak, never per frame).
+
+| Who | Situations (each with at least four lines, most five to ten) |
+| --- | --- |
+| Mara, Dez, Lena, Tomas (`charvoice.js`, each with a voice of their own: Mara quick and dry, a taxi driver's eye for routes; Dez slow and large, weighing everything in tonnes and lunches; Lena clipped, counting breaths and metres; Tomas courteous and wry, seeing doors and latches) | hurt, kill, near miss, crash, being chased, losing the police, arrested, shopping, low health, night, rain, a good shot, a funny moment (a fall, the water), a landmark, meeting another of the four (and what each says to each of the others), idle remarks, a bar, a job done, the wanted level rising |
+| Townsfolk (`voicelines.js`) | a greeting by hour, weather, district and persona (suit, worker, student, elder, tourist, jogger, tough); bumped; knocked over; gunfire; hurt; a car taken; a car going too fast past them; a gun pointed at them; the police after the player; a taxi; a mask; the weather |
+| Drivers | their car hit; cut across |
+| Police | the stars rise (from the car, by what the player does), officers on foot, the chase, "lost him", the dispatch radio, busted |
+| Shopkeepers, barber, tattooist, gun shop, dealer; bar, club, gym, bowling, arcade, cinema | a greeting (the clothes shop by its band, a mask, a rich player), thanks after a good sale, the keeper as the player walks into a room |
+| Jobs and encounters | the taxi fare names the place, talks on the way, the rough ride, thanks or no tip; the paramedic's patient (aboard, at a knock, thanks); the bus (people boarding, late); tow and the stranded driver; the robbery's keeper; the offender who gives up; the drunk; the fighters; the bounty; the lost dog's owner; eight conversations of four lines for a lift |
+| Phone | each giver's own lead in a job text (Odile, Bram, Ines, Sunny, Hester, Pell, Ro, Cass, Noor), the tips by weather and hour, six greetings each when the four ring each other, sixteen exchanges when they meet, the receipts' closing lines |
+
+**Delivery (`audio/speech.js`, `audio/speechtext.js`).** The text is made fit for a voice first
+(`speakable`): "$250" is "two hundred fifty dollars", "km/h" "kilometres an hour", "Mr" "Mister",
+"10:30" "ten thirty", "14th" "fourteenth", "1998" "nineteen ninety-eight", "&" "and", markup and symbols
+dropped. A line over 80 characters is cut at the ends of sentences and, if a sentence is still
+over 110, at a comma, each piece said as its own utterance with a pause (0.14 s a comma, 0.34 s
+a full stop) between; a short line stays one piece. A mood changes rate, pitch and volume (calm,
+angry, scared, hurt, joking, whisper, shout, tired), so does the speaker's age and kind (elder, young;
+radio, cop). The voice: each named person is given the best of the device's local voices (the sex the
+device names, the accent they prefer, a natural kind over a robotic one) in a fixed order, a different one
+for each while there are voices enough, and the same one every time. Subtitles come with the voice (the missions'
+too, through the speech) piece by piece and go when it ends; a subtitle someone else put up is not wiped.
+Priorities: story over reactions (the police, the played character's own remarks, a townsperson's cry) over
+chatter (greetings, idle remarks, the radio's DJ); a higher class cuts a lower one that is being said unless
+that is more than 70 % said, a lower one never cuts a higher; one line at a time, one queued line a
+speaker, the same words not twice in twenty seconds. A voice that never says it has ended is cancelled after
+1.8 times the estimate and the line goes on to the next piece; a paused browser is resumed; a piece that has
+gone on over 8 s gets a pause and resume (browsers stop at about 15 s); a stale utterance is cleared before a new
+line; a finished utterance's handlers are let go and there is one listener (`dispose()` takes it off). The game
+music and the radio go down under any line that is not the DJ's, as before. Voices volume times the sound
+volume times the mood times the distance sets the loudness; Voices at 0 says nothing aloud and still shows the subtitle.
+
+**Not verified (dialogue).** Nobody has listened: the build machine has no audio device, and the tests use a
+stand-in for the browser's speech that keeps time like a voice. Which voices a device offers, how the mood
+multipliers sound on them (a whisper is only quiet, low and slow), whether the pauses between pieces feel natural,
+and how long a real voice takes over a line were not heard.
 
 **Acting.** The one who speaks acts it: a townsperson turns to the player, talks with
 hands and head (angry arms for a complaint) and the mouth opens and shuts with the
@@ -1850,6 +1979,36 @@ that the levels suit real loudspeakers, or that it sounds "natural": that needs 
 and the WAV files and the sound test are there for that. Nor does a file rendered
 offline hold the DJ's speech (it is the browser's, outside the audio graph), so that
 was not heard or measured either; the jingle was.
+
+**Sound effects, accuracy pass (`web/test/sfx_accuracy.mjs`).** "The sound does not sound accurate" was taken as a
+list of things that can be measured. The code is in the files of the sound effects only; each class below says what
+the sound now follows.
+
+| Class | What it follows now |
+| --- | --- |
+| Engines (`audio/dsp.js`) | The engine of a car comes from its own model, not from five classes: `engineOf(vehicle)` takes the profile and driving spec (power, mass, class, rear engine, electric) and a short table of well-known models, so 144 models have 13 voices instead of one: inline three (small cars), inline four, turbo four, V6, V8 (muscle, truck, police), V12, air-cooled flat four, flat six, diesel four (vans), diesel six (lorries, buses, tractors) and an electric motor. Every firing frequency is rpm x cylinders / 120 (at the engine's own idle and red line, from the car's spec). An electric motor has no firing: a whine at 12 x shaft speed (and its 2nd and 3rd harmonic), silent at a stand, swelling with torque. A diesel's knock is stronger at low revs; pops and crackles on the overrun are sharp cracks (not softened by the silencer) on tuned engines only. |
+| Guns (`audio/gun_audio.js`) | A shot is a crack (a very short bright click of the bullet's shock wave, none for a shotgun's subsonic round and a suppressor), a bark (the muzzle gas), a boom (a low thump sliding down in pitch: 190 Hz pistol, 125 rifle, 70 sniper, 52 cannon), a rumble, the mechanism (slide, bolt carrier) 30 to 100 ms later, the case on the ground 0.2 to 0.36 s later (brass rings three times, a shotgun hull thuds), and what the place sends back: none in a room (the reverb is the room), one faint far slap in open country (0.42 s), two among houses, four quick slaps between tall buildings, seven ringing ones in a tunnel. Full auto: each shot differs in pitch and level, and the extras thin out as the rate rises (full under 110 ms apart: about 40 nodes; lite under 50 ms: 8; rapid: 5), so that a minigun is a stream of separate shots at 5 nodes each. Bullets meeting metal, glass, concrete, wood, earth, a body or water each have their own sound; a bullet passing is a snap and a whip. |
+| Distance (`audio/spatial.js`, `audio/audio.js`) | A sound at a place starts late by distance / 343 m/s (a one-shot's voice has a `delay`; `burst`, `tone`, `ping`, the horn and the gun's helpers add it), up to 3 s. The air's lowpass was there already. |
+| Explosions (`audio/oneshots.js`, `game/destruction.js`) | A blast is the crack, a sub-bass thump (58 Hz sliding to 26 Hz), a body, a rolling rumble in three darker lumps, and debris (the heavy pieces thud, the light ones tick) for about 2.5 s; from where it happens and late by distance. When the pressure wave reaches the listener (343 m/s) a near one ducks the engine and the radio (to 0.15, back over about two seconds) and a close big one rings the ears (4.1 kHz, fading over four seconds). Before, `destruction.js` played a blast as a thunder clap and a car crash at the listener; it now calls `audio.explosion(x, y, z, k)`. |
+| Crashes (`audio/oneshots.js`) | The level follows the energy (speed to the power 1.2); the higher modes of the panel ring only when it is hit hard; a wall (`impact(v, own, 'wall')`) thumps lower and rubble falls; water splashes. A 22 m/s crash peaks 6.6 dB lower than before (`CRASH_LEVEL`), so that guns and explosions are the loudest things. A scrape's three bands follow the sliding speed. |
+| Tyres, wind, suspension (`audio/vehicle.js`) | The squeal band follows the slip, not the speed (it was already). A wet road hisses brighter and louder; grass and earth are a duller crackle than gravel. In a car with the windows up the wind is a quarter of what it is outside and lower in pitch; with a window open it is about 2.6 times louder and the low throb of the buffet grows. A jolt through the wheels (a change of vertical speed of 1.6 m/s in a frame) and a landing after 0.15 s in the air thump through the car (front axle, then the rear one). |
+| Footsteps (`audio/life.js`) | A walker's heel lands first and the toe scuffs after it; a runner lands on the ball of the foot, harder, brighter and shorter. Gravel and metal join asphalt, grass, sand and wood. |
+| Mix (`audio/audio.js`) | The master's soft clip now ends at 0.84 of full scale (-1.5 dBFS, before 0.97) so that the true peak between the samples stays under -1 dBFS. Order of loudness (the loudest 46 ms): explosion, shotgun and rifle, crash, engine at the red line (engine 3 dB down), siren, horn, city, rain, footsteps. |
+
+**Measured** (`node web/test/sfx_accuracy.mjs`; 139 measurements; `web/test/audio/sfx_accuracy.md` has every number):
+every engine type's firing frequency at five revs within 3 % (worst 0.4 %); the revs jumping 25 % to 65 % of the range:
+no overshoot, no dip; a gear change from 80 % to 50 % of the range: the pitch follows the revs asked for within 3 %;
+idle 8 dB or more under load with the level moving less than 0.5; an electric motor under -70 dBFS at a stand; tuned
+engines add 1.8 to 7.7 dB of treble in the second after lifting off, ordinary ones none; the rev limiter's
+modulation at 13 Hz; every weapon class has a crack above 2 kHz and a boom below 300 Hz (a rifle's crack 14 dB sharper
+against its boom than a shotgun's) and no two classes closer than 1.5 dB in the third-octave spectrum; a suppressed
+pistol 24 dB down; the shot's delay at 20, 120 and 480 m within 30 ms of distance / 343; a rifle shot indoors 0.42 s
+long, between buildings 0.91 s, in a tunnel 1.41 s; fired on full auto at 750, 1,100 and 3,000 rounds a minute, every
+shot counted separately in the audio, one voice of the pool busy, none dropped; seven materials, six surfaces and
+four road surfaces all 2 dB or more apart in the spectrum; a siren's Doppler shift at 30 m/s within 5 % of theory; the
+worst-case mix of everything at once: true peak (four times oversampled) under -1 dBFS in both ears.
+**Not verified:** nobody has listened. The numbers say that each sound behaves the way its physics says, not that it
+is pleasant, and the levels were set against each other by measurement, not on a real loudspeaker.
 
 **The node budget** (`node web/test/audio_drive.mjs 300 high`): the real game drives
 itself for five minutes with the police after it, traffic about, and every two seconds
@@ -2907,14 +3066,19 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | `web/test/audio.mjs`, `web/test/lib/audiotools.mjs` | the sound measurements: WAV writer, levels, spectra, pitch |
 | `web/test/audio/` | the rendered scenes as WAV, `report.md` and `report.json`; `drive.json` from the busy drive |
 | `web/test/audio_drive.mjs` | the sound's node budget over a busy drive in the real game (`[seconds=300] [quality=high]`; see Sound) |
+| `web/test/sfx_accuracy.mjs` | do the sound effects behave like the real thing: every engine type's pitch against rpm x cylinders / 120 at five revs, jumps and gear changes, idle, intake roar, pops, limiter, diesel clatter, electric silence (node); in Chromium the 45 scenes of `ui/soundtest_sfx.js`: weapon classes, places, distance and delay, full auto, bullet materials, footsteps, explosions, crashes, tyres, squeal by slip, wind and windows, bumps, scrape, siren Doppler at 30 m/s, horns, a worst-case mix's true peak (`SFX_REPORT_ONLY=1`, `SFX_ONLY=regex`, `SFX_WAV=1`; writes `audio/sfx_accuracy.md` and `.json`) |
 | `web/test/audio_glitch.mjs` | why the sound glitched: the real game with the radio on and the main thread slowed on purpose (normal, 45 ms more a frame, stalls of 0.25-0.9 s), the sound's own work counted; and offline, how much of the level moves in steps at 17 frames a second (`[secs=30]`, `NH_STRICT=1` fails on late notes or radio restarts; writes `audio/glitch.json`) |
+| `web/test/stations.mjs` | every station (and the second song of the new ones), the menu theme and the play theme rendered for 60 s in the sound test's offline path and measured: no NaN, true peak under -1 dBFS, RMS in a band and the stations within 2 dB of each other, tempo from the onsets within 3 %, snare/clap on 2 and 4 (on 3 for trap), a kick on the one, four on the floor for dance-pop, sub bass and brightness, a chorus unlike its verse, a second song unlike the first, the script time of every sequencer step; prints a table and writes `audio/stations.md` and `stations.json` (`NH_ONLY=4,5` for some stations; about 15 minutes) |
 | `web/test/music.mjs` | the score and the spoken lines in the real game, speech stubbed: the menu theme, the settings rows, the score rising and falling with the wanted level, no nodes or connections per frame, a stall that skips the radio ahead, lines that never overlap, the Voices volume, a voice per character, the speaker acting, the murmur without voices, a mission scene spoken, and no pile-up over a busy few minutes (`[leakSeconds=180]`; writes `audio/music.json`) |
+| `web/test/dialogue.mjs` | every line the game can say and how it is chosen and delivered: the audit by source, at least 15 situations of 4 variants for each of the four, no line over 90 characters, no duplicate inside a situation, 10,000 draws per list that never repeat inside the window, numbers and symbols spelt out, long lines cut at clauses, the priority and interruption rules, subtitles in step with the voice, a stuck, paused or silent voice recovered, no listener or handler left behind, a 30-minute scripted session (repeats inside five minutes before and after); `node web/test/dialogue.mjs` (stand-in speech, no browser) and with `NH_HTML=...` also the lines in the real game (writes `audio/dialogue.json`) |
 | `web/test/phone.mjs` | the phone, worked with real key presses, clicks, the wheel and a stand-in gamepad: every screen (with a picture of each), waypoints from Map and Jobs, messages (badge, toast, buzz, the first mission's text, a tip), a call, the mechanic, the ambulance, the cab from the kerb to the receipt, the camera and a real download, the radio on foot, how it goes away and where it is refused, the saved state and old saves, and what it costs (see "The phone") |
 | `web/test/studio.mjs` | pictures from the studio: every vehicle in line-ups, close-ups, lamps at night, a damaged car, people and their poses, bikes; with the people pack also `roster` (all hundred people), `faces` (eight close-ups and the expressions), `hair` (styles swinging as the head turns and in wind), `skin` (dry and sweating), `gait` (walk, run and turn from the side), `ground` (feet on steps and a kerb) |
+| `web/test/hair_look.mjs` | hair, looked at and measured (full build, the studio's stage, fixed time steps): four people at a time, each a different cut, put through standing, walking, running, sprinting, turning head and body, jumping, falling, being hit, a car shut and open, a motorbike, swimming, wind, gale, rain, hats and masks, a long way from the camera; numbers for the deepest a strand sits in the body (bar 5 mm), the change of a strand's length (3 %), the hair moving 1.5 s after a stop (0.05 m/s), invalid strands, the frame after a teleport, long frames (0.1, 0.3, 0.5 s) and a change of character, script time a head at 60, 30 and 17 frames a second; a picture of each scene (`<folder>/hair_<scene>_<group>.png`); then the real game: wind and rain from the weather, wet hair, a teleport and a switch (`NH_ONLY=game`). Exit code 1 if a bar is missed |
 | `web/test/anim.mjs` | frame sequences in the game: getting out, getting in, stealing a car, on foot, traffic by day and night |
 | `web/test/glass.mjs` | glass that cracks and breaks: a car's side window (a star, then cubes on the seat and the road, a hole a bullet flies through), the windscreen (crazed, then sagging), a repair, a shop front (two bullets, a blow), a bus shelter; `shots` takes a picture |
 | `web/test/moves.mjs` | deaths by cause, the player's reload for each class of gun (both hands checked against the gun's parts), holstering and drawing, people taking cover from a shot, the player killed; with the full build and `shots`, picture sequences `web/test/shots/move_*.png` |
 | `web/test/straight.test.mjs` | (node, no browser: `node --import ./web/test/lib/three-node.mjs web/test/straight.test.mjs`) six models driven 200 m straight as soft bodies and on the rigid model: roll under 0.5 deg and under 0.3 m to the side; pulling away on a 0.07 deg crossfall, the driven wheels together |
+| `web/test/cars_ground.mjs` | Chromium, the lite build: how every kind of vehicle stands on the ground in the real world, parked cars and traffic as drawn, spawn and teleport, steady driving, turns, braking, hills, crests, a drop and a crash; roll, pitch, the lowest point of the body and of each tyre, printed as tables; screenshots with `NH_SHOTS=1` (see "Cars on the ground") |
 | `web/test/perf.mjs` | triangles, draw calls and frame time in a busy street |
 
 ## The minigun (`data/guns.js`, `game/weapons.js`)
@@ -2983,7 +3147,11 @@ worker between frames, and a car the test places somewhere has to be there at on
 | `web/test/crumple.test.mjs` | plain node: the fold of the cheap model by speed and body type, the repair, and that the look a save keeps comes back to the millimetre (for a soft body: the solver's packed state) |
 | `web/test/session.mjs` | a scripted five-minute session at Very low, Low, Medium and High, every frame recorded: where the long frames come from (see "Performance: the game's own work in a frame") |
 | `web/test/stutter.mjs` | the frame-time distribution of four legs against the budgets of each quality level, the known causes of long frames each with a check of its own, the busy junction |
+| `web/test/gfx_look.mjs` | the graphics audit: ten scenes at four levels, a picture and the cost of each (draw calls, triangles, programs, texture memory, drawn size, script ms, pixel-cost model) |
+| `web/test/gputime.test.mjs`, `web/test/boost.test.mjs` | no browser: the GPU timer against a fake context; the picture boost goes back before the floor's ladder |
 | `web/test/budget.mjs` | draw calls and triangles per view against the budgets; `--script 1` the game's own work in a frame as well |
+| `web/test/floor30.test.mjs` | no browser: the real tuner and floor against a model machine from 0.25x to 5x an HD 620: 1 % low 30 within 20 s, no oscillation, margin, spikes, hand-made settings, saved state, failed tries |
+| `web/test/floorgame.mjs` | the ladder applied in the lite build: no program compiled, settings untouched, the tuner lowers a slow game |
 | `web/test/pacing.test.mjs` | no browser: the pace of frames on screens of 50 to 240 Hz, the measurement of the screen, the tuner's steps down and back up |
 | `web/test/cpuprof.mjs`, `web/test/allocprof.mjs` | which functions fill the long stretches of work, and which make the garbage (V8's sampling profilers) |
 
@@ -3360,7 +3528,7 @@ Each is a small module in `web/src/game/phone/` added through the registry.
 | Weather (`weather.js`) | now (picture, words, temperature, wind) and the next six hours for Meridian, Brightwater and Cedar Fork counties | |
 | Bank (`bank.js`) | the character's money and the last twenty sums in and out with the hour and what they were for; with the properties piece (`game.property`), each property owned with its income and what is waiting | Collect (`game.property.collect(id)`) |
 | Camera (`camera.js`) | Take a photo, Take a selfie, the gallery | the viewfinder (below); a photograph: the picture, **Download** (`SBS-photo-N.jpg`), Delete |
-| Radio (`radio.js`) | the five stations and Off | the station plays through earphones wherever the character is (`audio.radioAnywhere`); in a car it is the car radio's station |
+| Radio (`radio.js`) | the nine stations and Off | the station plays through earphones wherever the character is (`audio.radioAnywhere`); in a car it is the car radio's station |
 | Stats (`stats.js`) | **Save now**; progress (time played, the act, missions done, postcards, stunt jumps, packages, places tried); each of the four characters' money, wanted level and record | Save now writes the autosave slot (`game.save('auto')`) and says "Game saved", or why not (never in the air, sinking, half way into a car, down or being arrested: `game.safeToSave()`) |
 
 **Messages that arrive by themselves.** A mission or heist that has opened and has not
@@ -5295,7 +5463,7 @@ older figures of blocks with the same public surface.
 | --- | --- |
 | `humanpack.js` | reads the pack from the page (base mesh, shape and expression targets, skeleton and weights, fitted clothes, textures) |
 | `humans.js` | builds every person's shape while the game loads and draws them: one instanced mesh per piece (body at three levels, each outfit, shoes, hats, glasses, bags, face parts), shapes and bones in float textures read by the vertex shader, skin, cloth and eye shading in marked blocks |
-| `hair.js` | 256 guide strands a head grown by style and simulated for the nearest heads (gravity, the head's movement, wind, stiffness, collision with head, neck, shoulders and chest); strands, cards and shells drawn from them |
+| `hair.js` | 256 guide strands a head grown by style (laid over the shoulders and back, not through them) and simulated for the nearest heads in view (fixed 1/60 s steps, true rest lengths, the head's movement, wind from the weather, rain, stiffness by style, collision with the head, neck, shoulders, back and a car's seat back); strands, cards and shells drawn from them (see Hair physics) |
 | `humanroster.js` | the hundred people, the four playable characters' entries and their wardrobe; who is picked by role and place |
 | `figure.js` | the skeleton, two-bone IK for hands and feet, the public surface (`FigurePool.make(look)`, `fig.setIK`, `handPos/handQuat`, `held`, `wet`, `exertion` ...) |
 | `poses.js` | clips and the animator (layers, cross-fades, the gait, feet planted on the ground, look-at, events) |
@@ -5330,7 +5498,7 @@ and skin follow the descriptions written for them in `roster.js`.
 
 | Quality | Full mesh (27,000 triangles, fingers, expressions, eyes, teeth) | Mid mesh (1,600 polygons, simple clothes) | Strand heads, strands a head | Beyond |
 | --- | --- | --- | --- | --- |
-| Low | 1, to 5 m | 4, to 12 m | none (cards) | 741-polygon stand-in with painted clothes |
+| Low | 1, to 5 m | 4, to 12 m | none (cards; the nearest head's cards are simulated) | 741-polygon stand-in with painted clothes |
 | Medium | 2, to 7 m | 10, to 18 m | 1, 2,500 | the same |
 | High | 4, to 9 m | 20, to 28 m | 2, 5,000 | the same |
 | Ultra | 6, to 11 m | 30, to 36 m | 4, 5,000 | the same |
@@ -5375,6 +5543,32 @@ Script time per frame stayed under 2 ms in every case (0.2 to 0.6 ms for blocks,
 directly, repeated, on a loaded machine). The people's shape and bone textures take
 about 58 MB of video memory for the 115 shapes (100 people and the wardrobe), built at
 load in about a second here.
+
+**Hair physics** (`hair.js`, looked at and measured by `node web/test/hair_look.mjs`). The nearest heads
+in view (by quality: none, 1, 2 or 4) have their 256 guide strands simulated on the CPU; the rest keep the
+shape they were grown in (cards, shells, painted scalp).
+
+| What | How it is done |
+| --- | --- |
+| Time | one step the length of the frame (12 to 66 ms: 60, 30 and 17 frames a second each take one step; a faster frame waits for the next, a longer one is cut to 66 ms and its time is not made up; two steps beyond 70 ms). Dynamics use that length (damping, gravity, the pull towards the shape), so the hair looks the same at any frame rate. A frame of 0.12 s or more, a jump of the head (more than 0.35 m + 70 m/s of the frame) or a new slot starts the hair again at rest, with one step at once. A frame of no length (a paused picture) leaves the hair where it is. Heads further than 6 m get one step a frame at most |
+| Strands | a chain of ten points from its root on the scalp; every segment keeps exactly its rest length (the length of the drawn rest shape, not a nominal one), the point before gets back the pull (follow the leader), so a whipped tip does not gain speed |
+| Shape | stiff points (stiffness over 0.55 of the style's) are drawn to their place in the head's frame, limp points to the bend their rest shape has against the segment before: a long strand hangs under gravity from a root that follows the head. Gravity falls with stiffness (1 - k squared) |
+| Air | the wind of the weather (`people.update` sets `hair.wind` from `windX/windZ x windSpeed`, with gusts that never turn it round), the air the head moves through (running, riding), in a closed car the car's own air (`fig.hairShelter`, from the roof and the windows, set in `seated`); drag is linear plus quadratic in the relative speed |
+| Damping | 2 to 8 a second by stiffness: a ponytail swings like a damped pendulum and is still in about a second |
+| Body | collision with the head (an ellipsoid; a hat above the brim pushes hair under it), the neck (below the skull), the shoulders, the upper and the lower back (capsules that follow the skeleton, `bodyShapes`), and a car seat's back (`seatPlane`, `fig.hairSeat`); deepest shape first, a point pushed out slides along the surface to the place at its own length, so hair lies on the shoulders and back at its own length. Strands are laid over the same shapes when they are grown (`drape`), long hair no longer starts inside the shoulders |
+| Wet | in rain (`hair.rain`) outside a car and an umbrella, `fig.hairWet` rises to 1 in about 20 s and falls in 2.5 min (swimming sets it at once): heavier (gravity x 1.35), less stiff, less caught by the wind, darker and clumped |
+| Low quality | an Intel HD 620 is tier 1, quality Low, which has no strands: the hair is cards. Those of the nearest head with long hair or a beard are simulated like the strands (`cardsSimM`, drawn from the same guides) so that even there it hangs and swings; the others turn rigidly with the head. One head, about 0.15 ms |
+| Cost | no allocation in the frame; per head about 0.15 to 0.2 ms at 60, 30 and 17 frames a second (the old build 0.22 to 0.3, measured by `hair_look.mjs` on the build machine) |
+
+The test puts four people a time (all sixteen cuts, beards, hats, masks) through standing, walking, running,
+sprinting, a quick turn of head and body, a jump, a fall, a blow, a car shut and open, a motorbike, swimming,
+wind, gale, rain, a long way from the camera and at 30 and 17 frames a second, and prints per scene how deep a strand sits in the body (bar
+5 mm), how far a strand's length changes (3 %), how long the hair keeps moving after a stop (0.05 m/s 1.5 s
+later, the pose held), what a teleport, a frame of 0.1, 0.3 and 0.5 s and a change of character leave, and the
+script time a head. The bars skip the 0.3 s after a scripted change of pose in one frame or a car stopped
+dead (the worst single frame is printed too). Pictures of every scene go to `web/test/shots/hair/` (or the
+folder given). `NH_ONLY=game` runs the real game for the weather's wind and rain, wet hair, a teleport and
+a switch of character.
 
 **Dying** (`web/src/game/deaths.js`). Someone killed plays a death by what killed them,
 readable from the third-person camera, and close to the camera (with the people pack)
@@ -5440,8 +5634,10 @@ length from `fig.actLen`). Every older clip is as it was. Pictures:
 `web/test/shots/move_death_*`, `move_reload_*`, `move_switch_*`, `move_cover_*`,
 `move_player_down_*` (`node web/test/moves.mjs shots` with the full build).
 
-**Not done, or short of the bar.** No cloth simulation; long loose hair (style `long`)
-sometimes lets strands lie in front of the neck; the moustache of a man in a cap can be
+**Not done, or short of the bar.** No cloth simulation; hair does not collide with other hair or with
+upper arms, there are no hoods (nothing in the shops has one), the head rest of a car is not modelled (the
+seat's back stops at the shoulders), cards and shells of a head that has lost its strands are the rest shape,
+up to a few centimetres from where the strands hung; the moustache of a man in a cap can be
 lost under the stubble; no swimming strokes beyond the crawl; no crouch control for the
 player (crouching is for townsfolk taking cover); the magazine in a reload is a plain
 box beside the one modelled into the gun (the gun's own magazine is part of its mesh and
@@ -5492,6 +5688,70 @@ and Volvo FH (trucks without their sleeper cabs' real shapes), the AEC Routemast
 decks now, but no half cab). Known faults: the intake pattern on some front bumpers shows
 the body through it at the corners where the bumper turns sharply; the Cybertruck's glass
 roof makes its cabin look open from above.
+
+## Cars on the ground (`vehicles/groundfit.js`, `node web/test/cars_ground.mjs`)
+
+Two complaints: "the cars are leaning" and "the cars clip into the ground". `test/cars_ground.mjs`
+measures both in the game itself (Chromium, the lite build, the real world, soft bodies on or
+off, Very low, Low and High): for every kind of vehicle it reads the ground under the wheels
+and under the body each frame (`world.groundAt`, and for the picture a ray through the road
+and terrain meshes that are drawn) and records roll and pitch against the plane the wheels
+stand on, the lowest point of the body, how deep each tyre is in the road and for how many
+frames. What it found, and what was done:
+
+| What was wrong | Where | What was done |
+| --- | --- | --- |
+| Parked cars were drawn level at one height (the height at their middle). On a slope the lower wheels were in the road and the upper ones in the air: they looked as if they leaned. | `ai/parked.js` | Each parked car is fitted once, the first time it is shown: the ground is read under its four wheels, it is tilted to that plane and set where no tyre is in the road (`fit` on the car's record). |
+| Traffic cars the same, and at a hill junction the front wheels were in the road. | `ai/traffic.js` | Cars within 140 m are fitted every frame they move (smoothed over about 0.1 s so a crest is not a jerk); the instance gets the car's orientation, not only its yaw. |
+| A car put down by spawn or teleport was level: on a slope the nose or tail started in the road (a van on a 22 % road: 1.3 m) and the soft body pushed itself out over the next frames. | `Car.place`, `softbody_game.js` | `Car.groundPose`: the fit above, also for the soft body's pose; a car put well above the ground (dropped) is left level. A traffic car that becomes a physics car is put with `place`, not at one height. |
+| The soft body squashes a tyre 2 to 6 cm (22 mm at rest, more under load or on a big wheel) and the picture draws the whole tyre: it was in the road all the time. | `Car.groundWheels` | Each wheel mesh is lifted until its tyre touches the surface (seven points of the tyre's lower half against the ground under each, so a slope, a dip or the foot of a rise ahead all count; at most 15 cm; up to 1 m/s up and 0.24 m/s down; at once for a car just put down). |
+| Bumpers, sills and the underside came under the road at a crest, the foot of a hill and on a kerb. | `Car.groundBody`, `Car.probePoints` | The lowest point of each of 45 cells of the body (five across, nine along) is read against the ground; the whole picture is lifted by what is missing (a third of the gap a frame, 3 mm to 8 cm; back by 3 mm a frame). |
+| A crash folded the nose and sills below the wheel line (15 to 22 cm in the road after a 20 m/s wall). | `floorCar` (`groundfit.js`), `Car.dent`, `crumple.js`, `cage.js` | After the shape of a car changes, no vertex of its body and closed panels is lower than 12 mm above the plane the tyres stand on. |
+| Motorbikes stayed level on a slope. | `bike.js` | The pitch follows the ground under the two axles (smoothed); the lean in turns is untouched. |
+| The strips of a sloping road were 9 m long and cut across a crest or a dip by up to 8 cm. | `world/roads.js` | 4 m, the spacing of the height map. |
+
+What was not wrong: the lean in turns. At rest, straight, after a turn and under braking every
+vehicle was level to a fraction of a degree. In a constant turn the soft body rolls about
+4 to 5 degrees for each g of lateral acceleration (saloon 4.0, SUV 4.5 to 5, bus 4.8), the cheap
+model 2.7 to 4: 1.2 to 3 degrees at 0.3 to 0.6 g, braking pitch 1 to 2.4 degrees. So "leaning" was
+the cars that are not driven by the player, and the player's own car going over a crest or a
+slope with the body in the road, not the suspension. The numbers are in the report of this
+piece (`REPORT-sbs-r4-cars.md`) and printed by the test.
+
+### The test
+
+```
+node web/build.mjs --lite && node web/test/cars_ground.mjs [part ...]
+NH_Q=verylow|low|high NH_SOFT=0|1 NH_KINDS=saloon,suv NH_SHOTS=1 NH_JSON=rows.json node web/test/cars_ground.mjs rest turns
+```
+
+Parts: `rest` (every type on flat road and on the steepest road), `cruise` (12 and 24 m/s along
+the runway, then full brake), `turns` (constant turns on the flat plateau at 0.4 to 1.3 g),
+`spawn` (put down on a 16 % slope and a 44 % crest), `hills` (driven along steep roads, over
+crests, through junctions on a slope), `drop` (3 m onto the flat), `crash` (20 m/s into a
+wall), `parked` and `traffic` (every car in view: how far each tyre is from the ground under it
+as drawn), `fidelity` (the ground the cars use against the meshes that are drawn), `bikes`,
+`shots` (screenshots, `NH_SHOTS=1`, in `test/shots/cars_ground/`). The page side
+(`test/lib/ground_probe.js`) can be used by other tests: `G.measure(vehicle)`.
+Exit code 1 when a limit is broken: roll and pitch under 0.5 degrees at rest, under 1 degree
+driving straight, 1 to 4 degrees in a turn of 0.3 to 0.6 g, pitch up to 3 degrees braking,
+level again within 0.7 degrees after a turn (1 degree after a stop or a landing; for vehicles that got up to speed in the turn);
+standing, no tyre more than 2 cm in the ground and no body more than 2 cm (6 cm after a crash); parked cars
+within 2 cm and traffic cars within 3 cm of the ground under each tyre as drawn; on the move a body may be under
+the ground by less than 8 cm for up to 2 s, by less than 20 cm for 0.4 s, or by any depth for 0.1 s, and a tyre by
+less than 8 cm for 0.5 s or by any depth for 0.15 s (the steepest roads of the map have grades of 25 to 45 %
+where the ground changes slope within a car's length: a car that crosses one at 12 m/s dips for an instant).
+Two items are listed as KNOWN OPEN and do not fail the run: a 3 m landing can leave a loose bumper in the road for about 2 s, and a bus on one steep road keeps a tyre 6 to 11 cm in the road for seconds.
+Times are the game's own clock: on a slow machine a frame stands for more seconds, and the lifts above are in
+metres a second, not metres a frame.
+
+### Cost
+
+No allocation per frame (`newFit` once per car; the groundfit functions write into the object
+they are given). Parked cars: four height reads once for each car. Traffic: five height reads for
+each car within 140 m that has moved, each frame. A driven or placed car: 28 reads of the
+ground for the four tyres and 45 for the body per frame while it moves (nothing for one that stands still),
+the 45 probes made once for each model. The cost in script time per frame is in the report.
 
 ## What the cars cost (`node web/test/carperf.mjs`)
 

@@ -406,6 +406,7 @@ async function saved(q, soft) {
     const a = await page.evaluate(() => { const g = window.__NH, T = window.__T; const o = T.look(T.car); g.save('auto'); o.saveOk = g.saveOk; sessionStorage.setItem('crashlook.keep', '1'); return o; });
     await page.reload({ timeout: LONG });
     await page.waitForFunction(() => window.__NH_started || !document.getElementById('fatal').classList.contains('hidden'), null, { timeout: LONG });
+    await page.evaluate(() => { const g = window.__NH; if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; } });      // (the tuner and the 30 fps floor do not change the quality being looked at)
     await page.click('#btn-continue', { force: true, timeout: LONG });
     await waitFor(() => window.__NH.state === 'playing');
     await page.evaluate(() => { sessionStorage.removeItem('crashlook.keep'); window.__NH.hour = 13; });
@@ -483,6 +484,7 @@ try {
         page.on('pageerror', (e) => problems.push(`${q}: page error: ${e.message}`));
         await page.goto(pathToFileURL(html).href);
         await page.waitForFunction(() => window.__NH_started || !document.getElementById('fatal').classList.contains('hidden'), null, { timeout: LONG });
+    await page.evaluate(() => { const g = window.__NH; if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; } });      // (the tuner and the 30 fps floor do not change the quality being looked at)
         await page.click('#titlemenu button[data-act="play"]', { force: true, timeout: LONG });
         await waitFor(() => window.__NH.state === 'playing');
         const got = await page.evaluate(() => ({ q: window.__NH.settings.quality, name: window.__NH.quality.name, hour: window.__NH.hour }));

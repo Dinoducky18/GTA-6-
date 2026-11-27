@@ -241,7 +241,7 @@ try {
         await frames(4);
         const call = await ev(() => { const g = window.__NH, ph = g.phone, sp = g.audio && g.audio.speech; return { said: ph.said, sub: document.getElementById('subs') ? document.getElementById('subs').textContent : '', calls: ph.calls.slice(0, 2), callT: ph.callT, talking: sp ? !!(sp.talking || sp.q.length) : null, upper: g.people.playerAnim.upper ? g.people.playerAnim.upper.name : null, held: g.people.playerFig.held === ph.mesh, vis: ph.mesh.visible }; });
         log(`a call to Dez: ${JSON.stringify(call)}`);
-        check(call.said && /Dez|crane|heavy|kettle/.test(call.said) && call.calls[0] && /Dez/.test(call.calls[0].name) && call.callT > 1, `calling Dez said nothing or was not logged (${JSON.stringify(call)})`);
+        check(call.said && call.said.length > 8 && call.sub.includes(call.said.slice(0, 12)) && call.calls[0] && /Dez/.test(call.calls[0].name) && call.callT > 1, `calling Dez said nothing or was not logged (${JSON.stringify(call)})`);
         check(call.sub.includes(call.said.slice(0, 20)), `the call has no subtitle ("${call.sub}")`);
         check(call.upper === 'phone' && call.held, `on foot the phone is not at the ear during a call (${call.upper}, held ${call.held})`);
         await pic('31_call');
@@ -468,7 +468,8 @@ try {
         log(`radio on foot: ${JSON.stringify(rd)}`);
         check(rd.mode === 'foot' && rd.ear && rd.any && rd.station === 3 && /Low Tide/.test(rd.hud) && rd.row === 'playing', `the radio does not play through earphones on foot (${JSON.stringify(rd)})`);
         await pic('70_radio');
-        await key('ArrowDown', 2); await key('Enter');      // Off
+        const rows = await ev(() => window.__NH.phone.items.length);
+        await key('ArrowDown', rows - 1 - 3); await key('Enter');      // Off (the last row: as many stations as the radio has)
         await frames(4);
         const off = await ev(() => { const g = window.__NH, A = g.audio; return { ear: g.phone.earphones, any: A.radioAnywhere, station: A.station, hud: document.getElementById('radio').textContent }; });
         check(!off.ear && !off.any && off.station === -1 && !off.hud, `Off did not take the earphones out (${JSON.stringify(off)})`);

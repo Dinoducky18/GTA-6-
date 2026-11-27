@@ -256,6 +256,8 @@ export function describeDevice(d) {
     if (d.ms > 0) s += `, measured ${d.ms < 10 ? d.ms.toFixed(1) : Math.round(d.ms)} ms a frame`;
     else s += ', not measured yet';
     s += `. Chosen: ${describeChoice(d.chosen)}.`;
+    // what the graphics chip really spent on a frame, where the browser can measure it (render/gputime.js; written by the game while the frame counter is shown)
+    if (d.gpu && d.gpu.ms > 0) s += ` Graphics chip: ${d.gpu.ms.toFixed(1)} ms a frame (slowest 5 %: ${d.gpu.p95.toFixed(1)} ms) at ${QUALITY_WORD[d.gpu.quality] || d.gpu.quality}${d.gpu.drawn ? `, scene drawn at ${d.gpu.drawn}` : ''}.`;
     return s;
 }
 

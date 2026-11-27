@@ -11,6 +11,7 @@
 
 import { baseTier, refineTier, settingsForTier, describeDevice, touchOnly, DEVICE_VERSION, TUNED_KEYS, QUALITY_ORDER } from './device.js';
 import { QUALITY, saveSettings, qualityOf } from './settings.js';
+import { FloorGovernor, LADDER, LEVELS, FLOOR_FPS } from './floor.js';
 
 const TUNING_TEXT = 'Tuning the game for your device...';
 const RAIN_COUNT = { verylow: 1500, low: 2500, medium: 5000, high: 8000, ultra: 12000 };
@@ -99,6 +100,11 @@ export class AutoTune {
         this.win = new Float32Array(600); this.winN = 0; this.winT = 0; this.misses = 0; this.lastP99 = 0;
         this.busy = new Float32Array(600); this.busyN = 0; this.lastBusy = 0;
         this.goodT = 0; this.hold = HOLD; this.sinceUp = 1e9;
+        // the fast half: the 30 fps floor (core/floor.js), watching the last 2.5 s of frames
+        this.floor = new FloorGovernor({ apply: (level, knobs, why) => this.onFloor(level, knobs, why), dropBoost: () => { const g = this.game; if (g && g.setBoost) { g.setBoost(1, 'floor'); const B = g.boostState; if (B) { if (g.realTime - B.raisedAt < 90) { B.ceiling = Math.max(1, B.max - 0.05); B.hold = Math.min(900, B.hold * 2); B.drops++; } B.goodFor = 0; } } } });
+        this.floorOn = true;           // (a test that wants the tuner on and the floor off sets this false)
+        this.floorRun = false; this.floorT = 0; this.floorFrames = 0;
+        this.toldLowered = false;
         this.game = null; this.ui = null;
         this.said = [];             // what the title screen was told (the test reads it)
         // the battery answers late; a low battery counts at the next detection
@@ -142,6 +148,9 @@ export class AutoTune {
         this.game = game; this.ui = ui;
         game.tuner = this;
         ui.extras = this;
+        // the floor's state from the last session, on the same device only (a new device starts from nothing)
+        const d = this.settings.device;
+        if (d && d.floor && !this.firstRun && !this.changedDevice && this.floor.load(d.floor)) game.applyFloor(this.floor.knobs, this.floor.level);
         this.applyEffects(game);
         ui.buildSettings();
         if (this.info.touchOnly) this.touchNote();
@@ -168,6 +177,8 @@ export class AutoTune {
     async detect() {
         if (this.bench || !this.game) return;
         this.settings.manual = {};
+        this.floor.load({ level: 0 });
+        if (this.game) this.game.applyFloor(this.floor.knobs, 0);
         const battery = this.info.batterySaver;
         this.info = probe();
         this.info.batterySaver = battery;
@@ -238,7 +249,37 @@ export class AutoTune {
             }
             return;
         }
+        if (this.floorOn) this.floorTick(game, dt, cpuMs);
         this.govern(game, dt, cpuMs);
+    }
+
+    // The floor sees every frame of play (and none of a pause, a shop or the title screen: the first
+    // 2 s after each are not looked at, they settle). Nothing here allocates.
+    floorTick(game, dt, cpuMs) {
+        const F = this.floor;
+        if (game.state !== 'playing') { this.floorRun = false; return; }
+        if (!this.floorRun) { this.floorRun = true; this.floorT = 0; F.reset(); }
+        this.floorT += dt;
+        if (this.floorT < 1.5) return;
+        const P = game.pacing;
+        if (P && P.measured && (this.floorFrames++ & 63) === 0) F.setPeriod(P.period);
+        F.push(Math.min(2, game.rawDt || dt) * 1000, cpuMs);
+    }
+
+    // The floor moved: tell the game, keep it with the settings, say so once.
+    onFloor(level, knobs, why) {
+        const game = this.game, s = this.settings;
+        if (!game) return;
+        game.applyFloor(knobs, level);
+        if (s.device) s.device.floor = this.floor.save();
+        saveSettings(s);
+        // (on Automatic the frame rate goes to an even 30 with the first step: a slow frame then
+        // takes its two refreshes and the picture is not drawn at two paces)
+        if (level > 0 && s.fpsCap === 'auto' && s.device && !(s.device.rung > 0)) { const pc = this.pace(game); if (pc.ladder.length > 1) { s.device.rung = 1; saveSettings(s); } }
+        if (this.ui) this.ui.buildSettings();
+        if (game.ui && why !== 'room') {
+            if (!this.toldLowered) { this.toldLowered = true; game.ui.message('Keeping the frame rate steady: picture quality lowered', 6); }
+        } else if (game.ui && level === 0) game.ui.message('Room to spare: picture quality back to what the settings say.', 5);
     }
 
     // The frame rate aimed at now: { cap: what the pacing is asked for (0: every refresh),
@@ -258,6 +299,11 @@ export class AutoTune {
 
     // What the settings say under "Frame rate": the screen, and what the choice comes to on it.
     paceText(game) {
+        const P = game && game.pacing;
+        const floor = ` The slowest 1 % of the frames is kept at ${FLOOR_FPS} a second or better whatever is chosen here: if it falls under, picture quality is lowered step by step until it holds (and given back when there is room).`;
+        return this.paceBase(game) + floor;
+    }
+    paceBase(game) {
         const P = game && game.pacing;
         if (!P || !P.measured) return 'Automatic takes the highest even rate this device holds (60, 45 or 30 a second, as the screen allows) and goes back up when there is room.';
         const hz = Math.round(P.refreshHz), s = this.settings, pc = this.pace(game);
@@ -427,9 +473,9 @@ export class AutoTune {
 
     // "Effects": full, or reduced (half the rain streaks, hardly any camera shake).
     applyEffects(game) {
-        const reduced = game.settings.effects === 'reduced';
-        const base = RAIN_COUNT[game.quality.name] || 6000;
-        if (game.world && game.world.rain) game.world.rain.count = reduced ? Math.round(base * 0.5) : base;
+        const reduced = (game.eff || game.settings).effects === 'reduced';
+        const base = (RAIN_COUNT[game.quality.name] || 6000) * (game.floorK ? game.floorK.weather : 1);
+        if (game.world && game.world.rain) game.world.rain.count = reduced ? Math.round(base * 0.5) : Math.round(base);
         if (game.rig) game.rig.shakeScale = reduced ? 0.3 : 1;
     }
 
@@ -471,6 +517,7 @@ export class AutoTune {
         const by = TUNED_KEYS.filter((k) => s.manual[k]);
         if (by.length) t += ` Changed by hand since and left alone: ${by.map((k) => HAND[k] || k).join(', ')}.`;
         if (d.stepped) t += ` Lowered during play from ${d.stepped.quality} to ${d.stepped.to} because the slowest 1 % of the frames stayed under the frame rate chosen; it goes back up by itself when there is room.`;
+        if (this.floor && this.floor.level > 0) t += ` To keep the slowest 1 % of frames at ${FLOOR_FPS} a second the game has given up ${this.floor.level} of ${LEVELS} quality steps (the last: ${LADDER[this.floor.level - 1].text}); they come back one at a time when there is room.`;
         if (s.fpsCap === 'auto' && d.rung > 0 && this.game) { const pc = this.pace(this.game); t += ` Frame rate held at an even ${Math.round(pc.fps)} a second because ${Math.round(pc.ladder[0].rate)} could not be kept.`; }
         return t;
     }

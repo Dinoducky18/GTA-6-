@@ -37,7 +37,7 @@ const NEED = { bar: [7.5, 8.5, 120], club: [10, 10.5, 190], gym: [8.5, 9.5, 150]
 // opening hours [from, to) by the game's clock
 export const HOURS = { bar: [11, 2], club: [16, 5], gym: [6, 22], bowling: [10, 24], arcade: [10, 24], cinema: [11, 24] };
 const WHAT = { bar: 'bar: drinks, darts, pool', club: 'night club: the dance floor', gym: 'gym: weights, treadmill, punch bag', bowling: 'bowling alley', arcade: 'arcade: two games to play', cinema: 'cinema: three films' };
-const CLUB_FEE = 15, CLUB_STATION = 4;        // (Circuit 9: house, 122 beats a minute)
+const CLUB_FEE = 15, CLUB_STATION = 0;        // (Neon Daydream FM: dance-pop, 124 beats a minute)
 const DRINKS = [['Beer', 6, 1], ['Whisky', 9, 2], ['Rum and cola', 8, 1.5], ['Lemonade', 3, 0], ['Coffee', 3, -1]];
 const hh = (h) => `${String(Math.floor(h) % 24).padStart(2, '0')}:00`;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _up = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3(), _e = new THREE.Euler();

@@ -76,7 +76,7 @@ export class Peds {
         // many people in the city, some in the suburbs, hardly anyone in the country
         const P = this.game.playerPos();
         this.busy = this.busy === undefined ? this.world.busy(P.x, P.z, 'people') : this.busy + (this.world.busy(P.x, P.z, 'people') - this.busy) * 0.02;
-        return Math.round(this.max * this.game.settings.people * k * this.busy * (this.weatherK ?? 1));      // (fewer in bad weather)
+        return Math.round(this.max * this.game.eff.people * k * this.busy * (this.weatherK ?? 1));      // (fewer in bad weather)
     }
 
     spawnAt(e, side, t, dir) {

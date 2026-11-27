@@ -500,6 +500,7 @@ export class UI {
     // A line of speech at the bottom: ui.subtitle('We go at dawn.', 4, 'Marta').
     subtitle(text, secs = 4, who = '') {
         const el = this.e.subs;
+        this.subCur = text;                                    // (what is up: speech.js clears only its own)
         if (!text) { el.classList.remove('show'); this.subTimer = 0; return; }
         el.innerHTML = `${who ? `<b>${esc(who)}</b>` : ''}${esc(text)}`;
         el.classList.add('show');

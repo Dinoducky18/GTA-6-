@@ -15,7 +15,7 @@
 //   farmland   barrels, crates, tyres and carts against barns and sheds and in the yards
 // Returns { modelId: [items] }; items are { x, y, z, rot, s }.
 
-import { ROAD_BY_ID, WORLD } from '../plan.js';
+import { ROAD_BY_ID, WORLD, inKeepClear } from '../plan.js';
 import { Rng } from '../../core/rng.js';
 import { FAC } from '../styles.js';
 import { ZONE } from './zones.js';
@@ -30,6 +30,7 @@ export const MODEL_FIT = {
     planter_box_02: { s: 1.3 }, potted_plant_01: { s: 0.9 }, quiver_tree_02: { s: 3.0 }, garden_gnome: { s: 1.0 }, wild_rooibos_bush: { s: 1.0 },
 };
 
+const NATURAL = /boulder|rock|stump|shrub|fern|rooibos|quiver|dead_tree/;
 const GABLED = new Set([FAC.HOUSE, FAC.WOOD, FAC.STUCCO, FAC.BRICK_RED, FAC.BRICK_BROWN]);
 const INDUSTRIAL = new Set([FAC.METAL_SHED, FAC.FACTORY, FAC.HANGAR, FAC.BARN, FAC.FARM_SHED]);
 const HOMES = new Set([FAC.HOUSE, FAC.MODERN, FAC.WOOD, FAC.RANCH, FAC.HOUSE_BRICK]);
@@ -57,6 +58,7 @@ export function dress(plan, C, zones, have, density = 1, masks) {
     const rock = () => (ROCKS.length ? rng.pick(ROCKS) : 'boulder_01');
     const dryRock = () => (DRYROCKS.length ? rng.pick(DRYROCKS) : 'namaqualand_boulder_02');
     const put = (id, x, z, rot, opt = {}) => {
+        if (inKeepClear(x, z) && NATURAL.test(Array.isArray(id) ? id[0] : id)) return false;      // (the airfields stay clear of boulders, stumps and scrub: none on a runway or an apron; benches and the like stay)
         if (Array.isArray(id)) id = rng.pick(id.filter((k) => have[k]).length ? id.filter((k) => have[k]) : id);
         if (!have[id]) return false;
         if (density < 1 && rng.next() > density) return false;

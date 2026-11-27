@@ -114,6 +114,13 @@ export const PARK = { x: -198, z: 370, r: 105 };
 export const LAKE = { x: 277, z: -325, r: 150, level: 0 };
 export const RUNWAY = { x0: 640, x1: 1660, z: -560, w: 46 };
 export const AIRFIELD_PAD = { x0: 560, x1: 1740, z0: -760, z1: -420 };
+// Where nothing is scattered by the dressing rules (boulders, stumps, shrubs): the airfields. Rectangles; the airstrips of the counties are added as they are built (districts/rural.js).
+export const KEEP_CLEAR = [
+    { x0: AIRFIELD_PAD.x0 - 25, x1: AIRFIELD_PAD.x1 + 25, z0: AIRFIELD_PAD.z0 - 25, z1: AIRFIELD_PAD.z1 + 25 },
+    // Meridian International: the whole levelled field, its runway, taxiway, apron and the land round them
+    { x0: AIRPORT.x - AIRPORT.len / 2 - 160, x1: AIRPORT.x + AIRPORT.len / 2 + 160, z0: AIRPORT.z - AIRPORT.b, z1: AIRPORT.z + AIRPORT.b },
+];
+export const inKeepClear = (x, z) => { for (let i = 0; i < KEEP_CLEAR.length; i++) { const r = KEEP_CLEAR[i]; if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return true; } return false; };
 // The Cedar River (at sea level, from the north coast) and the lake at its head.
 export const RIVER = { pts: [[450, -10600], [330, -9000], [-90, -7800], [-460, -6600], [-170, -5700], [420, -5200], [1250, -4950]], w: 40 };
 export const HARLOW_LAKE = { x: 1650, z: -4900, r: 420 };

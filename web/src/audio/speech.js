@@ -7,9 +7,15 @@
 //   name, with a pitch and a rate of their own (a woman's line prefers a voice whose name
 //   says so where the device names them, and a higher pitch).
 // - One line at a time. Lines wait in a short queue by priority (the story first, then
-//   the police, then the townsfolk); a line that has waited too long for its moment is
-//   dropped, a townsperson does not repeat himself, and each kind has a pause after it,
-//   so they never overlap and never chatter. A story line cuts in over a lesser one.
+//   the police and the played character, then the townsfolk); a line that has waited too
+//   long for its moment is dropped, a townsperson does not repeat himself, and each kind has
+//   a pause after it, so they never overlap and never chatter. A line cuts the one being
+//   said only when it matters more (story over reaction over chatter), and not when that
+//   one is nearly said.
+// - How it is said (audio/speechtext.js): numbers, money and symbols spelt out, long lines
+//   cut into pieces with a pause between, the mood (calm, angry, scared, hurt, joking, whisper,
+//   shout), the speaker's age and kind changing rate, pitch and volume; a voice that stops
+//   answering is cancelled and the line goes on; a paused browser is resumed.
 // - Volume: the Voices volume setting times the sound volume; a line from someone far
 //   off is quieter, and beyond 35 m it is not said at all.
 // - Subtitles for the lines that matter (the police, and whatever asks for them; the
@@ -22,54 +28,66 @@
 //   player, talks with their hands and head, and moves the mouth (game/people.js); the
 //   missions do the same for their speakers (missions/missions.js say()).
 
-// what the townsfolk and the police say (all written for this game)
-export const LINES = {
-    greet: {
-        morning: ['Morning.', 'Good morning.', 'Early start, huh?', 'Morning. Coffee first, then talk.'],
-        day: ['Afternoon.', 'Hey there.', 'Nice day for it.', 'How is it going?', 'Hot one today.'],
-        evening: ['Evening.', 'Getting late, friend.', 'Have a good night.', 'Evening. Mind how you go.'],
-    },
-    bumped: ['Hey, watch it!', 'Excuse you!', 'Do you mind?', 'Look where you are going!', 'Ow! What is your problem?', 'Easy, pal!'],
-    hit: ['Are you out of your mind?', 'You nearly killed me!', 'Learn to drive!', 'Somebody get his plate!', 'My leg! My leg!'],
-    gunfire: ['He has a gun!', 'Run!', 'Get down, get down!', 'Somebody call the police!', 'No, no, no!', 'Go, go, go!'],
-    hurt: ['I am hit!', 'Help me!', 'Ah, my arm!', 'Why would you do that?'],
-    carjack: ['Hey! That is my car!', 'Stop! Thief!', 'Get out of my car!', 'Somebody stop him!', 'I just paid that off!'],
-    police: ['Police! Stop right there!', 'Pull over, now!', 'Hands where I can see them!', 'Suspect is on the move!', 'Drop the weapon!', 'You are under arrest!', 'Requesting backup, suspect is armed!', 'Stay down!', 'Stop the vehicle!'],
-    policeLost: ['Lost visual on the suspect.', 'All units, suspect is gone. Stand down.', 'We lost him. Back to patrol.'],
-};
+import { Deck } from './deck.js';
+import { speakable, chunks, estimate, EMOTIONS, AGES, TYPES, moodOf, chooseVoice, ACCENT, hashStr } from './speechtext.js';
 
+// The named people who are given their voice first, in this order, so that two of them get two
+// different voices where the device has enough, and the same ones every time: the four who are
+// played (a female voice for the two women), then the cast of the missions, the police radio.
+const CASTING = [['Mara', true], ['Dez', false], ['Lena', true], ['Tomas', false], ['odile', true], ['hester', true], ['ines', true], ['bram', false], ['sunny', false], ['pell', false], ['ro', false], ['cass', true], ['gideon', false], ['noor', true], ['dispatch', true], ['copA', false], ['copB', false]];
+const CASTING_SEX = new Map(CASTING.map(([k, f]) => [k.toLowerCase(), f]));
+
+// What each kind of line is. cls is how much it matters: a line of a higher class cuts a
+// lower one that is being said (the story over a reaction over chatter), never the other
+// way, and a line of the same class waits its turn.
 const KINDS = {
-    //            priority, longest wait in the queue (s), pause after (s), subtitle
-    story: { pri: 4, wait: 1e9, gap: 0.15, sub: false },
-    mission: { pri: 3, wait: 1e9, gap: 0.15, sub: false },
-    police: { pri: 2, wait: 2.5, gap: 3.5, sub: true },
-    ped: { pri: 1, wait: 1.6, gap: 1.4, sub: false },
-    greet: { pri: 0.5, wait: 1.2, gap: 5, sub: false },
-    dj: { pri: 0.4, wait: 4, gap: 0.5, sub: false },
+    //            priority, class, longest wait in the queue (s), pause after (s), subtitle
+    story: { pri: 4, cls: 3, wait: 1e9, gap: 0.15, sub: false },
+    mission: { pri: 3, cls: 3, wait: 1e9, gap: 0.15, sub: false },
+    police: { pri: 2, cls: 2, wait: 2.5, gap: 3.5, sub: true },
+    char: { pri: 1.6, cls: 2, wait: 2.2, gap: 2.2, sub: true },       // the played character's own remarks (class: 1 for the idle ones)
+    ped: { pri: 1, cls: 2, wait: 1.6, gap: 1.4, sub: false },
+    greet: { pri: 0.5, cls: 1, wait: 1.2, gap: 5, sub: false },
+    dj: { pri: 0.4, cls: 0, wait: 4, gap: 0.5, sub: false },
 };
 const MAX_QUEUE = 4;
 const HEAR = 35;                   // metres: further away a line is not said
-const FEMALE = /female|woman|zira|samantha|victoria|karen|moira|tessa|fiona|susan|hazel|libby|sonia|aria|jenny|catherine|serena|kate|allison|ava|joanna|salli|kimberly|amy|emma|natasha|clara/i;
-const MALE = /\bmale|david|mark|daniel|alex\b|fred|george|ryan|guy|james|thomas|oliver|arthur|aaron|rishi|lee|tom\b|matthew|brian|eric|christopher/i;
-
-const hashStr = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const CUT_BEFORE = 0.7;            // a line more than this far through is left to finish, not cut
+const STUCK = 8;                   // a voice that has said one piece this long gets a kick (browsers stop after about 15 s)
 
 export class Speech {
-    constructor(A) {
+    // A: the audio system ({ settings, space, ctx, muted, ok, now(), set() }). o.synth, o.Utterance, o.wall:
+    // stand-ins for the browser's (the tests give them).
+    constructor(A, o = {}) {
         this.A = A;
         this.q = [];
-        this.talking = null;          // the line being said: { text, kind, who, end, ... }
+        this.talking = null;          // the line being said: { text, kind, who, parts, ... }
         this.gapUntil = 0;
         this.kindUntil = {};          // kind -> no line of that kind before this time
         this.voices = [];
         this.recent = new Map();      // speaker -> time of their last line (no repeats)
         this.lastPick = {};           // list name -> last index (no line twice in a row)
-        this.stats = { said: 0, spoken: 0, murmured: 0, dropped: 0, overlaps: 0, cut: 0 };
+        this.decks = {};              // list name -> a Deck (no line again within its window)
+        this.said = new Map();        // text -> time it was last said (no line twice in a few seconds)
+        this.profiles = new Map();    // speaker -> their voice, rate and pitch (the same every time)
+        this.stats = { said: 0, spoken: 0, murmured: 0, dropped: 0, overlaps: 0, cut: 0, stalls: 0, kicks: 0, resumed: 0, parts: 0, held: 0 };
         this.clock = 0;               // seconds, the game's real time (frames), for queue waits
-        this.synth = typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined' ? speechSynthesis : null;
+        this.synth = o.synth !== undefined ? o.synth : typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined' ? speechSynthesis : null;
+        this.Utterance = o.Utterance || (typeof SpeechSynthesisUtterance !== 'undefined' ? SpeechSynthesisUtterance : null);
+        this.wallNow = o.wall || (() => (typeof performance !== 'undefined' ? performance.now() / 1000 : 0));
+        this.g = null;                // the game, from the first update (subtitles)
+        this.subLine = null;
+        this.onVoices = () => this.loadVoices();
         this.loadVoices();
-        if (this.synth && this.synth.addEventListener) { try { this.synth.addEventListener('voiceschanged', () => this.loadVoices()); } catch (e) { /* old browser */ } }
+        if (this.synth && this.synth.addEventListener) { try { this.synth.addEventListener('voiceschanged', this.onVoices); this.listening = true; } catch (e) { /* old browser */ } }
         this.murmurVoice = null;
+    }
+
+    // Let go of the one listener (the page is going away, or a test is done).
+    dispose() {
+        if (this.synth && this.listening && this.synth.removeEventListener) { try { this.synth.removeEventListener('voiceschanged', this.onVoices); } catch (e) { /* none */ } }
+        this.listening = false;
+        this.stop('dispose', true);
     }
 
     // The device's own English voices (the list arrives late in some browsers).
@@ -78,69 +96,100 @@ export class Speech {
         try { list = this.synth ? this.synth.getVoices() || [] : []; } catch (e) { list = []; }
         this.voices = list.filter((v) => v.localService && /^en/i.test(v.lang));
         if (!this.voices.length) this.voices = list.filter((v) => v.localService);
+        // the named cast each get a voice of their own (the best that suits, a different one for each
+        // while the device has enough), in a fixed order: the same person has the same voice every time
+        this.profiles.clear();
+        this.used = new Map();
+        for (const [key, female] of CASTING) this.profile(key, female);
     }
     hasVoice() { return !!(this.synth && this.voices.length); }
 
     // A character's voice: who is a name (a cast id, a player's name, 'cop', 'dj0' ...) or
-    // a townsperson's number; female for a woman's voice.
+    // a townsperson's number; female for a woman's voice. Cached: the same every time.
     profile(who, female) {
         const key = String(who), h = hashStr(key), r = (k) => ((h >>> (k * 5)) & 1023) / 1023;
-        const fem = female === undefined ? (h & 1) === 1 : !!female;
-        let pool = this.voices;
-        if (pool.length > 1) {
-            const pref = pool.filter((v) => (fem ? FEMALE : MALE).test(v.name));
-            if (pref.length) pool = pref;
-        }
-        const voice = pool.length ? pool[h % pool.length] : null;
-        return {
+        const lc = key.toLowerCase();
+        const fem = female === undefined ? (CASTING_SEX.has(lc) ? CASTING_SEX.get(lc) : (h & 1) === 1) : !!female;
+        const ck = key + (fem ? ':f' : ':m');
+        let p = this.profiles.get(ck);
+        if (p) return p;
+        const voice = this.voices.length ? chooseVoice(this.voices, key, fem, ACCENT[lc] || null, CASTING_SEX.has(lc) ? this.used : null) : null;
+        if (voice && CASTING_SEX.has(lc)) this.used.set(voice, (this.used.get(voice) || 0) + 1);
+        p = {
             key, voice, female: fem,
             pitch: fem ? 1.08 + 0.32 * r(1) : 0.72 + 0.3 * r(1),
             rate: 0.92 + 0.2 * r(2),
             hz: fem ? 190 + 50 * r(3) : 105 + 35 * r(3),         // the murmur's pitch
         };
+        if (this.profiles.size > 300) this.profiles.clear();
+        this.profiles.set(ck, p);
+        return p;
     }
 
-    // A line from a list (no line twice in a row).
+    // A line from a list: a deck, so no line comes again within a few plays.
     pick(list, name) {
         if (!list || !list.length) return '';
-        let i = Math.floor(Math.random() * list.length);
-        if (list.length > 1 && i === this.lastPick[name]) i = (i + 1) % list.length;
-        this.lastPick[name] = i;
-        return list[i];
+        let d = this.decks[name];
+        if (!d || d.lines !== list) d = this.decks[name] = new Deck(list);
+        return d.draw(null, null);
     }
 
-    // Say a line. o: { kind: 'story' | 'mission' | 'police' | 'ped' | 'greet' | 'dj',
+    // Say a line. o: { kind: 'story' | 'mission' | 'police' | 'char' | 'ped' | 'greet' | 'dj',
     // who, female, name (for the subtitle), at: {x, y, z} (where the speaker is, for the
     // volume and the murmur), sub (show a subtitle), onStart(), onEnd(), actor (game.people
-    // speaks for it) }. Returns the queued line, or null when it was dropped.
+    // speaks for it), emo ('calm' | 'angry' | 'scared' | 'hurt' | 'joking' | 'whisper' | 'shout' | 'tired'),
+    // age ('young' | 'adult' | 'elder'), type ('radio' | 'cop'), cls (0..3: how much it matters) }.
+    // Returns the queued line, or null when it was dropped.
     say(text, o = {}) {
         if (!text) return null;
         const kind = KINDS[o.kind] ? o.kind : 'ped', K = KINDS[kind];
-        const line = { text, kind, pri: K.pri, who: o.who ?? kind, female: o.female, name: o.name || '', at: o.at || null, sub: o.sub ?? K.sub, onStart: o.onStart, onEnd: o.onEnd, actor: o.actor || null, mood: o.mood || null, pitch: o.pitch || 0, t: this.clock + (o.delay || 0), spoken: false };
+        const cls = o.cls ?? K.cls;
+        const line = { text, kind, pri: K.pri, cls, who: o.who ?? kind, female: o.female, name: o.name || '', at: o.at || null, sub: o.sub ?? K.sub, onStart: o.onStart, onEnd: o.onEnd, actor: o.actor || null, mood: o.mood || null, emo: o.emo || null, age: o.age || null, type: o.type || null, pitch: o.pitch || 0, t: this.clock + (o.delay || 0), spoken: false };
         // the same townsperson does not speak again so soon
         if (kind === 'ped' || kind === 'greet') {
             const last = this.recent.get(line.who);
             if (last !== undefined && this.clock - last < 8) { this.stats.dropped++; return null; }
         }
-        if (line.at && this.A.space && kind !== 'story' && kind !== 'mission') {
+        // the same words are not said twice in a few seconds (a story line is said whenever it comes)
+        if (cls < 3) {
+            const before = this.said.get(text);
+            if (before !== undefined && this.clock - before < 20) { this.stats.dropped++; return null; }
+        }
+        if (line.at && this.A.space && cls < 3) {
             const L = this.A.space.L;
             if (Math.hypot(line.at.x - L.x, line.at.z - L.z) > HEAR) { this.stats.dropped++; return null; }
         }
-        // a story line cuts in over anything lesser
-        if (this.talking && line.pri >= 3 && this.talking.pri < 3) this.stop('cut');
+        // one voice at a time for one speaker: a second line from the same speaker waits behind the first
+        // (or, when it matters more, takes its place in the queue)
+        if (cls < 3) {
+            const dup = this.q.findIndex((l) => l.who === line.who);
+            if (dup >= 0) {
+                if (this.q[dup].cls >= line.cls) { this.stats.dropped++; return null; }
+                const gone = this.q.splice(dup, 1)[0]; this.stats.dropped++; if (gone.onEnd) gone.onEnd(false);
+            }
+        }
+        // a line that matters more cuts what is being said, unless that is nearly said already
+        const cur = this.talking;
+        if (cur && line.cls > cur.cls) {
+            if (this.progress(cur) < CUT_BEFORE || line.cls >= 3) this.stop('cut');
+            else this.stats.held++;
+        }
         // the queue: by priority, then in order; the least is let go when it is full
         const q = this.q;
         if (q.length >= MAX_QUEUE) {
             let worst = 0;
             for (let i = 1; i < q.length; i++) if (q[i].pri <= q[worst].pri) worst = i;
             if (q[worst].pri >= line.pri) { this.stats.dropped++; return null; }
-            q.splice(worst, 1); this.stats.dropped++;
+            const gone = q.splice(worst, 1)[0]; this.stats.dropped++; if (gone.onEnd) gone.onEnd(false);
         }
         let at = q.length;
         while (at > 0 && q[at - 1].pri < line.pri) at--;
         q.splice(at, 0, line);
         return line;
     }
+
+    // How far through its time a line is being said (0..1)
+    progress(l) { return l && l.est ? Math.max(0, Math.min(1, (this.clock - l.started) / l.est)) : 0; }
 
     // Is this line (or any, with no argument) still being said or waiting?
     busy(line) { return line ? this.talking === line || this.q.includes(line) : !!this.talking || this.q.length > 0; }
@@ -150,6 +199,7 @@ export class Speech {
         const cur = this.talking;
         if (cur) {
             this.talking = null;
+            this.detach(cur);
             if (cur.spoken && this.synth) { try { this.synth.cancel(); } catch (e) { /* none */ } }
             if (cur.murmur) this.hush();
             if (why === 'cut') this.stats.cut++;
@@ -160,22 +210,48 @@ export class Speech {
     finish(cur) {
         this.gapUntil = this.clock + KINDS[cur.kind].gap * 0.25 + 0.12;
         this.kindUntil[cur.kind] = this.clock + KINDS[cur.kind].gap;
+        this.clearSub(cur);
         if (cur.onEnd) { try { cur.onEnd(true); } catch (e) { /* the caller's */ } }
+    }
+    // Let go of the utterance's handlers (a finished one must not keep the line alive or fire late)
+    detach(line) {
+        const u = line.u;
+        if (u) { u.onend = u.onerror = u.onstart = u.onboundary = null; line.u = null; }
+    }
+
+    // ---------------------------------------------------------------- subtitles
+    // A subtitle lasts as long as the line is said: it appears when the voice starts (each
+    // piece of a long line with its own words) and goes when the voice ends.
+    showSub(line, text, secs) {
+        const ui = this.g && this.g.ui;
+        if (!ui || !ui.subtitle) return;
+        // (a story or mission subtitle that is up is not overwritten by a reaction or chatter: the voice still speaks)
+        if (ui.subTimer > 0 && ui.subCur && ui.subCur !== this.subText && (KINDS[line.kind] ? KINDS[line.kind].pri : 0) < 3) return;
+        ui.subtitle(text, secs, line.name);
+        this.subLine = line; this.subText = text;
+    }
+    clearSub(line) {
+        if (this.subLine !== line) return;
+        this.subLine = null;
+        const ui = this.g && this.g.ui;
+        // (only if nobody else has put up a subtitle since)
+        if (ui && ui.subtitle && (ui.subCur === undefined || ui.subCur === this.subText)) ui.subtitle('');
     }
 
     // Every frame (the game's real time; paused: everything stops).
     update(dt, game) {
+        if (game) this.g = game;
         // (wall-clock seconds: the queue's waits and the guards are real time, however slow the frames)
-        const wall = typeof performance !== 'undefined' ? performance.now() / 1000 : 0;
+        const wall = this.wallNow();
         this.clock += this.wall ? Math.max(0, Math.min(1, wall - this.wall)) : dt;
         this.wall = wall;
         const now = this.clock;
         if (game && game.state === 'paused' && (this.talking || this.q.length)) { this.stop('pause', true); return; }
         const cur = this.talking;
         if (cur) {
-            // the speech's own end, or the guard time (some browsers never say it has ended)
-            if (cur.done || now > cur.guard) { this.talking = null; if (!cur.done && cur.spoken && this.synth) { try { this.synth.cancel(); } catch (e) { /* none */ } } if (cur.murmur) this.hush(); this.finish(cur); }
-            else return;
+            if (!this.advance(cur, now)) return;
+            this.talking = null;
+            this.finish(cur);
         }
         // waited too long: dropped (the wait counts from the first frame that saw the line: a
         // frame that took seconds does not drop everything that was said meanwhile)
@@ -193,12 +269,59 @@ export class Speech {
         this.begin(line, game);
     }
 
+    // Carry the line on: its piece ended, a pause between pieces is over, the voice has stopped
+    // answering. True when the line is over.
+    advance(cur, now) {
+        const synth = this.synth;
+        if (cur.timed) {                                    // (a murmur, or no sound: it takes its time)
+            if (now > cur.guard) { if (cur.murmur) this.hush(); return true; }
+            return false;
+        }
+        if (cur.phase === 'gap') {
+            if (now >= cur.gapEnd) this.speakPart(cur, cur.pi + 1);
+            return false;
+        }
+        // the voice is speaking a piece
+        if (cur.partEnd) { cur.partEnd = false; this.detach(cur); return this.nextPart(cur, now); }
+        if (now > cur.guard) {
+            // the voice never said it had ended (browsers do this): stop it and go on
+            this.stats.stalls++;
+            this.detach(cur);
+            if (synth) { try { synth.cancel(); } catch (e) { /* none */ } }
+            return this.nextPart(cur, now);
+        }
+        if (synth && cur.spoken) {
+            // paused by the browser (a tab in the background, a stuck state): let it speak
+            let paused = false;
+            try { paused = !!synth.paused; } catch (e) { paused = false; }
+            if (paused && now - cur.partT > 0.8 && now - (cur.resumeT || 0) > 1) { cur.resumeT = now; this.stats.resumed++; try { synth.resume(); } catch (e) { /* none */ } }
+            // one piece said for too long: the pause and resume that keeps Chrome's voice from stopping at 15 s
+            else if (now - cur.partT > STUCK && now - (cur.kickT || cur.partT) > STUCK) { cur.kickT = now; this.stats.kicks++; try { synth.pause(); synth.resume(); } catch (e) { /* none */ } }
+        }
+        return false;
+    }
+    nextPart(cur, now) {
+        if (cur.pi < cur.parts.length - 1) {
+            cur.phase = 'gap'; cur.gapEnd = now + (cur.parts[cur.pi].pause || 0.1); cur.guard = cur.gapEnd + 5;
+            return false;
+        }
+        return true;
+    }
+
     begin(line, game) {
         const A = this.A, s = A.settings || {};
         const p = line.prof || (line.prof = this.profile(line.who, line.female));
-        if (line.pitch) p.pitch = Math.max(0.6, Math.min(1.6, line.pitch * (p.female ? 1.05 : 1.0)));
-        const words = line.text.split(/\s+/).length;
-        const est = 0.35 + words / (2.7 * p.rate) + (line.text.match(/[,.!?]/g) || []).length * 0.12;
+        // how it is said: the speaker's own voice, then the mood, the age and the kind of speaker
+        const emo = EMOTIONS[line.emo || line.mood && EMOTIONS[line.mood] && line.mood || moodOf(line.text)] || EMOTIONS.calm;
+        const age = AGES[line.age] || AGES.adult, typ = TYPES[line.type] || TYPES.person;
+        let pitch = line.pitch ? Math.max(0.6, Math.min(1.6, line.pitch * (p.female ? 1.05 : 1.0))) : p.pitch;
+        pitch = Math.max(0.3, Math.min(1.9, pitch * emo.pitch * age.pitch * typ.pitch));
+        const rate = Math.max(0.5, Math.min(1.6, p.rate * emo.rate * age.rate * typ.rate));
+        line.rate = rate;
+        // the line cut into pieces a voice can say in one go, with the pauses between
+        line.parts = chunks(line.text).map((c) => ({ text: c.text, say: speakable(c.text), pause: c.pause }));
+        let est = 0;
+        for (const c of line.parts) est += estimate(c.say, rate) + c.pause;
         line.est = est;
         line.started = this.clock;
         line.guard = this.clock + est * 1.8 + 1.5;
@@ -206,31 +329,58 @@ export class Speech {
         let near = 1;
         if (line.at && A.space) { const L = A.space.L, d = Math.hypot(line.at.x - L.x, line.at.z - L.z); near = d <= 4 ? 1 : Math.max(0, 4 / d - 0.08); }
         const chan = line.kind === 'dj' ? Math.min(1, (s.music ?? 0.5) * 1.6) : (s.voices ?? 0.9);       // (the DJ is the radio: the Music volume)
-        const vol = Math.max(0, Math.min(1, (A.muted ? 0 : (s.volume ?? 0.8)) * chan * near * 1.15));
-        line.vol = vol;
+        const vol = Math.max(0, Math.min(1, (A.muted ? 0 : (s.volume ?? 0.8)) * chan * near * 1.15 * emo.vol));
+        line.vol = vol; line.pitchUsed = pitch;
         if (this.talking) this.stats.overlaps++;
         this.talking = line;
         this.stats.said++;
+        this.said.set(line.text, this.clock);
+        if (this.said.size > 300) this.said.clear();
         if (line.who !== undefined && (line.kind === 'ped' || line.kind === 'greet')) this.recent.set(line.who, this.clock);
         if (this.recent.size > 200) this.recent.clear();
-        if (line.sub && game && game.ui && game.ui.subtitle) game.ui.subtitle(line.text, Math.max(2, est + 0.6), line.name);
         if (line.actor && game && game.people && game.people.speak) game.people.speak(line.actor, est + 0.3, line.mood || (line.kind === 'ped' ? 'angry' : 'talk'));
         if (line.onStart) { try { line.onStart(line); } catch (e) { /* the caller's */ } }
-        if (vol <= 0.001) { line.guard = this.clock + est; return; }          // silent: the line still takes its time (and its subtitle)
-        if (this.hasVoice() && p.voice && s.speech !== false) {
-            try {
-                const u = new SpeechSynthesisUtterance(line.text);
-                u.voice = p.voice; u.lang = p.voice.lang; u.pitch = p.pitch; u.rate = p.rate; u.volume = vol;
-                u.onend = u.onerror = () => { line.done = true; };
-                line.spoken = true;
-                this.stats.spoken++;
-                this.synth.speak(u);
-                return;
-            } catch (e) { line.spoken = false; }
+        if (vol <= 0.001) { this.timed(line, est, true); return; }          // silent: the line still takes its time (and its subtitle)
+        if (this.hasVoice() && p.voice && s.speech !== false && this.Utterance) {
+            line.spoken = true;
+            line.voice = p.voice; line.pitchU = pitch; line.rateU = rate;
+            this.stats.spoken++;
+            if (this.speakPart(line, 0)) return;
+            line.spoken = false;
         }
         // no voice on the device: a murmur from where the speaker is
-        this.murmur(line, p, words, vol);
+        this.murmur(line, p, line.text.split(/\s+/).length, vol);
+        this.timed(line, est, line.sub);
+    }
+    // a line that is not said by a voice: it takes its estimated time, with its subtitle
+    timed(line, est, sub) {
+        line.timed = true;
         line.guard = this.clock + est;
+        if (sub) this.showSub(line, line.text, Math.max(2, est + 0.6));
+    }
+
+    // Say piece i of the line. False when the voice would not take it.
+    speakPart(line, i) {
+        const synth = this.synth, part = line.parts[i];
+        line.pi = i; line.phase = 'speak'; line.partEnd = false; line.partT = this.clock; line.kickT = 0;
+        this.stats.parts++;
+        const secs = estimate(part.say, line.rateU);
+        line.guard = this.clock + secs * 1.8 + 1.5;
+        // (what the subtitle says: the whole line, or when it is a long one the piece being said)
+        if (line.sub) this.showSub(line, line.parts.length > 1 ? part.text : line.text, Math.max(1.6, secs + 0.5));
+        try {
+            // a browser that is paused, or still has an old utterance, says nothing new
+            let paused = false, busy = false;
+            try { paused = !!synth.paused; busy = !!(synth.speaking || synth.pending); } catch (e) { /* none */ }
+            if (busy && i === 0) synth.cancel();
+            if (paused) synth.resume();
+            const u = new this.Utterance(part.say);
+            u.voice = line.voice; u.lang = line.voice.lang; u.pitch = line.pitchU; u.rate = line.rateU; u.volume = line.vol;
+            u.onend = u.onerror = () => { if (line.u === u) line.partEnd = true; };
+            line.u = u;
+            synth.speak(u);
+            return true;
+        } catch (e) { line.u = null; return false; }
     }
 
     // ---------------------------------------------------------------- the murmur
