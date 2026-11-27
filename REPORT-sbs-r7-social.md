@@ -9,7 +9,7 @@
 | 1.3 New test | `web/test/social.mjs` (9 parts, 30+ checks, 9 pictures) |
 | 1.4 Frame cost | The rolling 12-second record costs about 0.001 ms per frame (bar: 0.2 ms); the whole system under 0.02 ms per frame on average. Draw calls unchanged (nothing of it is drawn unless it is on screen) |
 | 1.5 Saves | Old saves load (checked); the feed adds about 7 KB to a save, at most about 270 KB with 50 pictured posts |
-| 1.6 Open points | 5 items marked (Needs Discussion) in section 6.0 |
+| 1.6 Open points | 7 items marked (Needs Discussion) in sections 4.0 and 6.0 |
 
 ## 2.0 What was added, and how to find it in the game
 
