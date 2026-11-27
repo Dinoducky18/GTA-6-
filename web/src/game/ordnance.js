@@ -574,7 +574,7 @@ export class Ordnance {
         if (D && D.fx && dist < 200) {
             const n = this.low ? 3 : 6 + Math.round(R * 0.4);
             for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, s = 4 + Math.random() * R; D.fx.chunk(x, y + 0.3, z, 0.08 + Math.random() * 0.14, 0.06 + Math.random() * 0.1, 0.08 + Math.random() * 0.14, 0x3a3632, Math.cos(a) * s, 3 + Math.random() * R * 0.8, Math.sin(a) * s, 6 + Math.random() * 6); }
-            D.fx.dust(x, y + 0.5, z, R * 0.5, this.low ? 2 : 4, 0.4);
+            D.fx.dust(x, y + 0.8, z, R * 0.35, this.low ? 2 : 3, 0.95);      // (dark: the fireball's own flames stay orange in front of it)
         }
         // a big one shakes the camera more, by distance
         if (g.rig && dist < 140 && E > 900) g.rig.addShake(Math.min(1.2, (E / 1500) * 10 / Math.max(6, dist)));
@@ -710,7 +710,7 @@ export class Ordnance {
             c.x += wx * drift * dt; c.z += wz * drift * dt;
             if (c.t < 6 && Math.random() < dt * 6) game.weapons.fx.puff(c.x, c.y + 0.2, c.z, c.kind === 'gas' ? 0xe8e8c8 : 0xd0d0d0, 0.3, 1.8, 0.6, 4, 1.2);
             const fade = Math.min(1, c.t / 0.8) * Math.min(1, (c.life - c.t) / 4);
-            const col = c.kind === 'gas' ? [0.86, 0.87, 0.74] : [0.78, 0.78, 0.8];
+            const col = c.kind === 'gas' ? [0.8, 0.82, 0.66] : [0.68, 0.68, 0.7];
             for (const k of c.cards) {
                 if (n >= C.cap) break;
                 const sway = Math.sin(c.t * 0.3 + k.ph) * 0.3;

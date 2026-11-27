@@ -51,7 +51,8 @@ try {
     }, dist);
     const hour = (h) => ev((h) => { const g = window.__NH; g.hour = h; }, h);
     const shoot = async (name, fire, wait) => {
-        await ev(() => { window.__NH.timeScale = 1; });
+        // (slow time: the picture is a few hundredths of a second after the blast, whatever the frame rate)
+        await ev((w) => { window.__NH.timeScale = w > 2 ? 1 : 0.03; }, wait);
         await ev(fire);
         await frames(wait);
         await ev(() => { window.__NH.timeScale = 0; });

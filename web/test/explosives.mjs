@@ -331,8 +331,9 @@ try {
     // (held still where the sights are at the shot: the kick lifts the view after it, and the helicopter would fly on)
     await ev(() => { const g = window.__NH, O = g.ordnance; window.__rk = []; window.__rkT = setInterval(() => { const it = O.pool.find((i) => i.live && i.kind === 'rocket'); if (it && window.__rk.length < 40) window.__rk.push([+it.pos.x.toFixed(1), +it.pos.y.toFixed(1), +it.pos.z.toFixed(1)]); }, 50); });
     await ev(() => { window.__NH.ordnance.copOdds = 0; });
-    await page.mouse.down(); await secs(0.15); await page.mouse.up();
-    await ev(() => { window.__steady = false; });      // (the kick lifts the view after the shot)
+    // the shot: the weapon code's own fire(), the camera pointed at the helicopter in the same moment (the real mouse
+    // button fires the homing launcher above; here the view must not drift between aim and shot at two frames a second)
+    await ev(() => { const g = window.__NH, R = g.crimes.response, h = R.heli, c = g.camera; window.__steady = false; c.lookAt(h.x, h.y, h.z); c.updateMatrixWorld(true); g.weapons.raise = 1; g.weapons.place(true); g.weapons.fire(); });
     await page.waitForFunction(() => { const h = window.__NH.crimes.response.heli; return !h || h.dead; }, null, { timeout: 200000 }).catch(() => {});
     await ev(() => { clearInterval(window.__hold); window.__unfly(); const g = window.__NH; g.weapons.damagePlayer = window.__dp; g.police.bust = window.__bust; });      // (the player was kept from harm and arrest at five stars while the shot was set up)
     log('rocket path', JSON.stringify(await ev(() => { clearInterval(window.__rkT); const h = window.__NH.crimes.response.heli, c = window.__NH.camera.position; return { path: window.__rk.slice(0, 12), heli: h && [h.x, h.y, h.z].map((v) => +v.toFixed(1)), cam: [c.x, c.y, c.z].map((v) => +v.toFixed(1)) }; })));
