@@ -5884,6 +5884,8 @@ cars alone:
 | Car park of 80, low | 193,576 tris, 90 calls | 159,677 tris, 90 calls |
 | Car park of 80, high | 305,510 tris, 103 calls | 284,451 tris, 105 calls |
 
+The test also counts a busy street of 40 cars (round 5): 59,690 triangles in 30 draw calls at Low, 142,860 in 59 at High, the same with the shading baked in Blender (see "Vehicles modelled in Blender") as without.
+
 Script time of each frame (nothing drawn: `NH_NODRAW=1`) for 150-175 frames from the
 start of play, driving down the street while traffic and parked cars come into view, one
 run each on a machine that other work was loading heavily (so a single long frame can be
