@@ -61,6 +61,8 @@ class HeistProps {
             f.visible = false; f.renderOrder = 2; f.userData.kind = 'fan';
             this.group.add(f); this.fans.push(f);
         }
+        // (never hit by a ray: three.js tests hidden meshes too, and the aim and the bullets cast rays into the scene)
+        this.group.traverse((o) => { if (o.isMesh) o.raycast = () => {}; });
         this.thumbs = new Map();      // `${heist}:${k}` -> a small JPEG of the photo (not saved: the board draws an icon after a reload)
         // the programs these use, compiled now and not when the first job shows them
         try { for (const o of [...this.cams, ...this.fans]) o.visible = true; game.renderer.compile(this.group, game.camera); } catch (e) { /* compiled when first drawn */ }
