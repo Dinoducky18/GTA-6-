@@ -167,7 +167,11 @@ export class Social {
         if (D && D.blast) {
             const blast = D.blast.bind(D);
             D.blast = (x, y, z, energy = 500, radius = 7, opts = {}) => {
-                const r = blast(x, y, z, energy, radius, opts);
+                // (what the blast sets off on its way, the gunfire the police hear in it, is part of the explosion)
+                const was = this.inBlast;
+                this.inBlast = true;
+                let r;
+                try { r = blast(x, y, z, energy, radius, opts); } finally { this.inBlast = was; }
                 if (energy >= 300 && !opts.quiet) this.incident('explosion', { x, y, z }, { weight: Math.min(3, 1 + energy / 900), radius });
                 return r;
             };
@@ -177,7 +181,7 @@ export class Social {
             const crime = pol.crime.bind(pol);
             pol.crime = (type, pos, ...rest) => {
                 const r = crime(type, pos, ...rest);
-                if ((type === 'shots' || type === 'shootped' || type === 'shootcop') && pos) this.incident('shootout', pos, { weight: type === 'shots' ? 1.2 : 1.8 });
+                if ((type === 'shots' || type === 'shootped' || type === 'shootcop') && pos && !this.inBlast) this.incident('shootout', pos, { weight: type === 'shots' ? 1.2 : 1.8 });
                 return r;
             };
         }

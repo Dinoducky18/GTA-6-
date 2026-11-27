@@ -14,6 +14,7 @@
 //   fame    three clips bring the first fame level and a sponsor's message with money
 //   news    an explosion brings a BREAKING post, the news helicopter (it arrives and
 //           circles) and the van; the TV of a room shows the report; the helicopter can be shot down
+//   tv      in a bar (the set on its wall): the report on the television, seen from in front of it
 //   save    the feed, the followers and fame are saved and come back; an old save and rubbish load
 //   cost    the rolling record's time per frame (bar: well under 0.2 ms)
 import { createRequire } from 'node:module';
@@ -28,7 +29,7 @@ const html = process.env.NH_HTML ? path.resolve(process.env.NH_HTML) : path.reso
 if (!fs.existsSync(html)) { console.error(`${html} is missing: run node web/build.mjs --lite first`); process.exit(2); }
 const shotDir = path.resolve(here, 'shots');
 fs.mkdirSync(shotDir, { recursive: true });
-const ALL = ['crash', 'replay', 'photo', 'fame', 'news', 'save', 'cost'];
+const ALL = ['crash', 'replay', 'photo', 'fame', 'news', 'tv', 'save', 'cost'];
 const parts = process.argv.slice(2).filter((a) => ALL.includes(a));
 const run = (p) => !parts.length || parts.includes(p);
 
@@ -242,39 +243,70 @@ try {
         log(`news ${JSON.stringify({ ...h1, news: h1.news && h1.news.text })}`);
         check(h1.arrived && h1.d < 120 && h1.alt > 25, `the news helicopter arrives and circles the scene (${h1.d} m away, ${h1.alt} m up)`);
         check(!!h1.news && /BREAKING/.test(h1.news.text), 'a BREAKING post is in the feed');
-        // a picture of the helicopter over the scene
-        await ev(() => { const g = window.__NH, h = g.social.news.heli; if (!h) return; const P = g.playerPos(); g.debugCam = { x: P.x - 30, y: g.world.groundAt(P.x - 30, P.z) + 4, z: P.z - 30, yaw: Math.atan2(h.x - (P.x - 30), h.z - (P.z - 30)), pitch: Math.atan2(h.y - (g.world.groundAt(P.x - 30, P.z) + 4), Math.hypot(h.x - P.x + 30, h.z - P.z + 30)) }; });
+        // a picture of the helicopter over the scene (in daylight)
+        await ev(() => { const g = window.__NH, h = g.social.news.heli; g.hour = 13; if (!h) return; const cx = h.x - 28, cz = h.z - 28, cy = h.y - 14; g.debugCam = { x: cx, y: cy, z: cz, yaw: Math.atan2(h.x - cx, h.z - cz), pitch: Math.atan2(h.y - cy, Math.hypot(h.x - cx, h.z - cz)) }; g.ui.showHud(false); });
         await ev(() => { window.__NH.timeScale = 1; });
         await pic('05_news_heli');
-        await ev(() => { window.__NH.debugCam = null; });
-        // the TV of a room: the news screen placed on a television in front of the camera
-        const tv = await ev(() => {
-            const g = window.__NH, N = g.social.news, P = g.playerPos();
-            const it = { t: 'tv', x: P.x + 3, y: g.world.groundAt(P.x + 3, P.z), z: P.z, rot: -Math.PI / 2 };
-            N.placeTv = () => {};
-            const m = N.tv.mesh; m.position.set(it.x + Math.sin(it.rot) * 0.042, it.y + 0.89, it.z + Math.cos(it.rot) * 0.042); m.rotation.set(0, it.rot, 0); m.visible = true;
-            g.debugCam = { x: P.x + 1.6, y: it.y + 0.95, z: P.z, yaw: Math.PI / 2, pitch: -0.02 };
-            N.drawTv(0.2);
-            return { drawn: N.drawn || 0 };
-        });
-        await frames(4);
-        await pic('06_news_tv');
+        await ev(() => { window.__NH.debugCam = null; window.__NH.ui.showHud(true); });
+        // the television's picture, as drawn (the set in a room is seen by the 'tv' part)
+        await ev(() => window.__NH.social.news.drawTv(0.2));
         fs.writeFileSync(path.join(shotDir, 'social_06b_tv_canvas.jpg'), Buffer.from((await ev(() => window.__NH.social.news.tvPicture())).split(',')[1], 'base64'));
-        check(tv.drawn > 0, 'the television shows the report (frozen frame, BREAKING, headline, ticker)');
-        await ev(() => { window.__NH.debugCam = null; window.__NH.social.news.tv.mesh.visible = false; });
+        check((await ev(() => window.__NH.social.news.drawn || 0)) > 0, 'the report is drawn for the televisions (frozen frame, BREAKING, headline, ticker)');
         // shooting the news helicopter down (the weapon code's own ray and impact)
         const down = await ev(() => {
             const g = window.__NH, N = g.social.news, h = N.heli, W = g.weapons;
             if (!h) return { none: true };
-            const c = g.camera.position, f = g.camera.getWorldDirection(new c.constructor());
-            h.x = c.x + f.x * 40; h.y = c.y + f.y * 40 + 2; h.z = c.z + f.z * 40; N.H.heliMesh.position.set(h.x, h.y, h.z); N.H.heliMesh.updateMatrixWorld(true);
-            const dx = h.x - c.x, dy = h.y - c.y, dz = h.z - c.z, d = Math.hypot(dx, dy, dz);
-            let hits = 0;
-            for (let i = 0; i < 40 && !h.dead; i++) { const H = { kind: null }; W.cast(c.x, c.y, c.z, dx / d, dy / d, dz / d, 600, H); if (H.kind === 'heli') { hits++; W.impact(H, dx / d, dy / d, dz / d, 45, true); } }
+            // (straight above the player's camera, in the open sky: nothing between)
+            const c = g.camera.position;
+            h.x = c.x; h.y = c.y + 35; h.z = c.z; N.H.heliMesh.position.set(h.x, h.y, h.z); N.H.heliMesh.updateMatrixWorld(true);
+            const dx = 0, dy = 1, dz = 0;
+            let hits = 0, kinds = '';
+            for (let i = 0; i < 40 && !h.dead; i++) { const H = { kind: null }; W.cast(c.x, c.y, c.z, dx, dy, dz, 600, H); kinds = H.kind; if (H.kind === 'heli') { hits++; W.impact(H, dx, dy, dz, 45, true); } N.H.heliMesh.position.set(h.x, h.y, h.z); N.H.heliMesh.updateMatrixWorld(true); }
+            if (!hits) return { hits, dead: h.dead, hp: h.hp, kinds };
             return { hits, dead: h.dead, hp: h.hp };
         });
         log(`shot at ${JSON.stringify(down)}`);
         check(down.hits > 0 && down.dead, 'the news helicopter can be shot down');
+    }
+
+    // ------------------------------------------------------------------ tv
+    if (run('tv')) {
+        // into the nearest bar that gets a building (the venues' own test does the same: venues.mjs goTo)
+        await ev(() => { const g = window.__NH; if (g.mode === 'drive' && g.vehicle) { g.vehicle.vel.set(0, 0, 0); g.exitVehicle(true); } g.hour = 14; if (g.police) g.police.wanted = 0; });
+        await frames(20);
+        await ev(() => { const g = window.__NH, sq = g.people && g.people.seq; if (sq && sq.player && sq.player.finish) sq.player.finish(true); });
+        const O = await ev(() => { const P = window.__NH.playerPos(); return { x: P.x, z: P.z }; });
+        let room = null;
+        for (let i = 0; i < 6 && !room; i++) {
+            await ev(([j, O]) => { const g = window.__NH, s = g.venues.sites.filter((q) => q.kind === 'bar').sort((a, b) => ((a.x - O.x) ** 2 + (a.z - O.z) ** 2) - ((b.x - O.x) ** 2 + (b.z - O.z) ** 2))[j]; g.player.place(s.x, g.world.groundAt(s.x, s.z, 1e9), s.z, 0); g.venues.timer = 0; window.__bar = s; }, [i, O]);
+            const got = await until(() => !!window.__bar.venue, null, 45000).then(() => true).catch(() => false);
+            if (!got) continue;
+            await ev(() => { const g = window.__NH, s = window.__bar; g.player.place(s.x, g.world.groundAt(s.x, s.z, 1e9), s.z, 0); });
+            const open = await until(() => { const g = window.__NH, id = window.__bar.venue.id, o = g.interiors.open.get(id); return !!(o && o.floors.has(0) && !o.job && g.venues.rooms.has(id)); }, null, 120000).then(() => true).catch(() => false);
+            if (!open) continue;
+            room = await ev(() => {
+                const g = window.__NH, id = window.__bar.venue.id, R = g.venues.rooms.get(id), it = R.F.items.find((x) => x.t === 'tv');
+                if (!it) return { none: true, name: window.__bar.name };
+                const fx = Math.sin(it.rot), fz = Math.cos(it.rot);
+                g.player.place(it.x + fx * 2.2, it.y + 0.02, it.z + fz * 2.2, it.rot + Math.PI); g.rig.yaw = it.rot + Math.PI; g.rig.pitch = 0;
+                return { name: window.__bar.name, tv: [Math.round(it.x), Math.round(it.z)] };
+            });
+            log(`bar ${JSON.stringify(room)}`);
+            if (room.none) room = null;
+        }
+        check(!!room, 'a bar has a television on its wall');
+        if (room) {
+            // a report on the air (the explosion's, made now)
+            await ev(() => { const g = window.__NH, N = g.social.news, P = g.playerPos(); N.lastAt = -1e9; N.pending = { kind: 'explosion', pos: { x: P.x + 40, y: P.y, z: P.z }, place: g.social.place(), due: 0 }; });
+            await until(() => { const N = window.__NH.social.news; return N.story && N.tv.mesh.visible; }, null, 60000).catch(() => {});
+            const t = await ev(() => { const g = window.__NH, N = g.social.news, m = N.tv.mesh, it = N.tv.item; return { vis: m.visible, inside: !!g.interiors.inside, d: it ? Math.round(Math.hypot(m.position.x - it.x, m.position.z - it.z) * 100) / 100 : -1, headline: N.story && N.story.headline }; });
+            log(`tv ${JSON.stringify(t)}`);
+            check(t.vis && t.inside, 'the bar\'s television shows the news report');
+            // from in front of the set, the HUD off
+            await ev(() => { const g = window.__NH, it = g.social.news.tv.item, fx = Math.sin(it.rot), fz = Math.cos(it.rot); g.debugCam = { x: it.x + fx * 1.9, y: it.y + 1.25, z: it.z + fz * 1.9, yaw: it.rot + Math.PI, pitch: -0.12 }; g.ui.showHud(false); });
+            await pic('06_news_tv');
+            await ev(() => { window.__NH.debugCam = null; window.__NH.ui.showHud(true); });
+        }
     }
 
     // ------------------------------------------------------------------ save

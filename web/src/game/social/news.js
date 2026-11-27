@@ -40,6 +40,8 @@ export class News {
     consider(kind, pos, w) {
         const K = T.KINDS[kind], g = this.game;
         if (!K || w < K.news) return;
+        // (a bigger thing while a report is being made takes its place)
+        if (this.pending && T.KINDS[this.pending.kind].weight < K.weight) { this.pending.kind = kind; this.pending.pos = { x: pos.x, y: pos.y || 0, z: pos.z }; }
         if (!this.pending && g.playTime - this.lastAt > 100) this.pending = { kind, pos: { x: pos.x, y: pos.y || 0, z: pos.z }, place: this.S.place(), due: g.playTime + 16 + hash(g.playTime) * 8 };
         if (kind === 'explosion' || kind === 'helidown' || kind === 'chase' || (kind === 'shootout' && w >= 1.8)) this.summonHeli(pos, kind === 'chase');
         if (kind === 'explosion' || kind === 'helidown' || kind === 'carfire' || kind === 'crash') this.summonVan(pos);
@@ -53,7 +55,9 @@ export class News {
         // the clip of it, if one was posted
         const clip = this.S.posts.find((p) => p.kind === 'clip' && p.clip && p.clip.kind === s.kind && g.playTime - p.at < 90);
         const lines = [headline, ...[...T.NEWS_TICKER].sort(() => hash(g.playTime + 1) - 0.5).slice(0, 4)];
-        const st = this.story = { kind: s.kind, headline, lines, clip: clip || null, pic: clip && clip.pic ? clip.pic : null, img: null, at: g.playTime, until: g.playTime + 300, scroll: 0 };
+        // the frozen frame: the clip's picture, or one taken from the news helicopter as the report goes out
+        const pic = clip && clip.pic ? clip.pic : this.heliShot(s.pos);
+        const st = this.story = { kind: s.kind, headline, lines, clip: clip || null, pic, img: null, at: g.playTime, until: g.playTime + 300, scroll: 0 };
         this.loadImg(st);
         this.post = this.S.post({ user: 'channel9news', kind: 'news', ckind: s.kind, text: `BREAKING: ${headline}`, pic: st.pic, likes: 800 + Math.round(this.S.followers * 0.1) });
         if (clip) this.post.link = clip.id;
@@ -61,6 +65,28 @@ export class News {
         if (g.ui && g.ui.toast) g.ui.toast(`*${T.CHANNEL}*: BREAKING: ${headline}`, { kind: 'bad', icon: 'info', key: 'news', secs: 5 });
         this.S.emit('news', { headline, kind: s.kind, post: this.post });
         this.S.gain(150);
+    }
+    // The scene seen from the news helicopter, as a small JPEG: the frame is drawn once more from
+    // there (the phone camera's way: phone/camera.js), then the game's own frame draws over it.
+    heliShot(pos) {
+        const g = this.game, h = this.heli, cam = g.camera;
+        if (!h || h.dead || !pos || g.noDraw) return null;
+        const p0 = cam.position.clone(), q0 = cam.quaternion.clone(), f0 = cam.fov, u0 = cam.up.clone();
+        try {
+            cam.position.set(h.x, h.y - 2.2, h.z);
+            cam.up.set(0, 1, 0);
+            cam.lookAt(pos.x, (pos.y || g.world.groundAt(pos.x, pos.z, h.y)) + 1, pos.z);
+            cam.fov = 40; cam.updateProjectionMatrix();
+            if (g.post && !g.post.failed) g.post.render(g.scene, cam, g.world.sky.night); else g.renderer.render(g.scene, cam);
+            const cv = g.canvas || g.renderer.domElement, c = document.createElement('canvas');
+            c.width = 256; c.height = 144;
+            const sh = Math.min(cv.height, cv.width * 9 / 16), sw = sh * 16 / 9;
+            c.getContext('2d').drawImage(cv, (cv.width - sw) / 2, (cv.height - sh) / 2, sw, sh, 0, 0, 256, 144);
+            this.stats.heliShots = (this.stats.heliShots || 0) + 1;
+            return c.toDataURL('image/jpeg', 0.6);
+        } catch (e) { console.warn('news picture', e); return null; } finally {
+            cam.position.copy(p0); cam.quaternion.copy(q0); cam.up.copy(u0); cam.fov = f0; cam.updateProjectionMatrix();
+        }
     }
     loadImg(st) {
         if (!st.pic || typeof Image === 'undefined') { st.img = null; return; }
@@ -145,8 +171,9 @@ export class News {
         x.fillStyle = '#051a53'; x.font = 'bold 22px sans-serif'; x.textAlign = 'center'; x.fillText('9', W - 30, 36); x.textAlign = 'left';
         x.fillStyle = '#e8283c'; x.fillRect(12, 14, 50, 22); x.fillStyle = '#fff'; x.font = 'bold 15px sans-serif'; x.fillText('LIVE', 19, 31);
         // the lower third: BREAKING, the headline
-        x.fillStyle = '#e8283c'; x.fillRect(0, Hh - 104, 150, 30);
-        x.fillStyle = '#fff'; x.font = 'bold 18px sans-serif'; x.fillText('BREAKING NEWS', 10, Hh - 82);
+        x.font = 'bold 18px sans-serif';
+        x.fillStyle = '#e8283c'; x.fillRect(0, Hh - 104, x.measureText('BREAKING NEWS').width + 22, 30);
+        x.fillStyle = '#fff'; x.fillText('BREAKING NEWS', 10, Hh - 82);
         x.fillStyle = 'rgba(5,26,83,0.94)'; x.fillRect(0, Hh - 74, W, 44);
         x.fillStyle = '#fff'; x.font = 'bold 19px sans-serif';
         fitText(x, st.headline, 10, Hh - 45, W - 20);
