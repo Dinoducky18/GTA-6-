@@ -332,7 +332,7 @@ export class Style {
             if (score < bs) { bs = score; best = id; }
         }
         if (best < 0) { s.tries = (s.tries || 0) + 1; if (s.tries > 12) s.noPlace = true; return; }
-        const p = P.set(best, s.kind, s.name, { site: s.id, band: s.band, sign: s.sign ? { ...s.sign, scale: 1.4, logo: g.settings.logos !== false ? logoCanvas(s.store || s.brand, 128) : null } : { text: s.brand || s.name, ...SIGN[s.kind] } });
+        const p = P.set(best, s.kind, s.name, { site: s.id, band: s.band, sign: s.sign ? { ...s.sign, scale: 1.9, logo: g.settings.logos !== false ? logoCanvas(s.store || s.brand, 128) : null } : { text: s.brand || s.name, ...SIGN[s.kind] } });
         if (!p) { s.noPlace = true; return; }
         s.place = p;
         s.x = p.x; s.z = p.z; s.y = g.world.groundAt(s.x, s.z) + 0.1;

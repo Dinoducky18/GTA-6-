@@ -203,7 +203,7 @@ try {
             if (shell) { await page.evaluate((sg) => { const g = window.__NH; g.player.place(sg.x, g.world.groundAt(sg.x, sg.z, 500) + 0.05, sg.z + 20, 0); }, shell); await waitFrames(20); break; }
         }
         if (shell) {
-            await page.evaluate((sg) => { const g = window.__NH, fx = Math.sin(sg.rot), fz = Math.cos(sg.rot), cx = sg.x + fx * 16, cz = sg.z + fz * 16; g.debugCam = { x: cx, y: g.world.groundAt(cx, cz) + 2.5, z: cz, yaw: Math.atan2(-fx, -fz), pitch: 0.08 }; const hud = document.getElementById('hud'); if (hud) hud.style.visibility = 'hidden'; }, shell);
+            await page.evaluate((sg) => { const g = window.__NH, fx = Math.sin(sg.rot), fz = Math.cos(sg.rot), cx = sg.x - fx * 13, cz = sg.z - fz * 13; g.debugCam = { x: cx, y: Math.max(g.world.groundAt(cx, cz) + 2.5, sg.y - 2), z: cz, yaw: Math.atan2(fx, fz), pitch: 0.12 }; const hud = document.getElementById('hud'); if (hud) hud.style.visibility = 'hidden'; }, shell);
             await waitFrames(10);
             await shot('stores_shell_station');
             await page.evaluate(() => { const g = window.__NH; g.debugCam = null; const hud = document.getElementById('hud'); if (hud) hud.style.visibility = ''; });
