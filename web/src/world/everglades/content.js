@@ -131,6 +131,10 @@ export function swampGenerators(G) {
         }
         // where each place's things are (the same numbers its builder uses), known from the start
         for (const [name, p] of Object.entries(EV.places)) { const r = cellAt(p.i, p.j); if (r) Object.assign(p, info(name, r, p)); }
+        // (and as landmarks and spots, for the missions' rules: where.js)
+        const L = C0.landmarks || (C0.landmarks = {});
+        for (const [k, name] of [['dock', 'swampdock'], ['druglab', 'druglab'], ['smugstrip', 'swampstrip'], ['tradingpost', 'tradingpost'], ['fishcamp', 'fishcamp'], ['visitor', 'swampvisitor']]) { const p = EV.places[k]; if (p && Number.isFinite(p.x)) L[name] = { x: p.x, z: p.z, y: p.y }; }
+        if (C0.spots) C0.spots.airboats = EV.airboats.map((b) => ({ x: b.x, z: b.z, yaw: b.yaw, name: 'Airboat' }));
         // the canals' culverts and locks, by the lot they stand in
         EV.culverts = plan.culverts || []; EV.locks = plan.locks || [];
     }

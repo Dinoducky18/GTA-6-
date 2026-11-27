@@ -101,7 +101,7 @@ export class SwampFlora {
         const mk = (geo, mat, cap) => {
             const mesh = new THREE.InstancedMesh(geo, mat, cap);
             mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-            mesh.count = 0; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false;
+            mesh.count = 0; mesh.visible = false; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false;
             scene.add(mesh);
             return mesh;
         };
@@ -146,7 +146,7 @@ export class SwampFlora {
         const plan = this.plan;
         // nothing to do far from the swamp
         const near = plan.swampAt(cam.x, cam.z) > 0 || plan.swampAt(cam.x + 300, cam.z) > 0 || plan.swampAt(cam.x - 300, cam.z) > 0 || plan.swampAt(cam.x, cam.z + 300) > 0 || plan.swampAt(cam.x, cam.z - 300) > 0;
-        if (!near) { this.near.count = this.far.count = this.lily.count = 0; this.lastN.x = this.lastF.x = this.lastL.x = 1e9; return; }
+        if (!near) { this.near.count = this.far.count = this.lily.count = 0; this.near.visible = this.far.visible = this.lily.visible = false; this.lastN.x = this.lastF.x = this.lastL.x = 1e9; return; }
         const q = this.q;
         const moved = (l, d) => (cam.x - l.x) ** 2 + (cam.z - l.z) ** 2 > d * d;
         if (moved(this.lastN, q.r * 0.08)) { this.fillNear(cam); this.lastN = { x: cam.x, z: cam.z }; }
@@ -174,7 +174,7 @@ export class SwampFlora {
             const s = 0.9 + 0.7 * hash2(i, j, 664);
             this.put(this.near, n++, x, h - 0.05, z, s, 1.05 + 0.6 * hash2(i, j, 665), h1 * 6.283);
         }
-        this.near.count = n; this.near.instanceMatrix.needsUpdate = true;
+        this.near.count = n; this.near.visible = n > 0; this.near.instanceMatrix.needsUpdate = true;
         this.stats.near = n;
         this.near.instanceMatrix.clearUpdateRanges && this.near.instanceMatrix.clearUpdateRanges();
     }
@@ -192,7 +192,7 @@ export class SwampFlora {
             const s = 2.4 + 1.6 * hash2(i, j, 674);
             this.put(this.far, n++, x, h - 0.05, z, s, 1.1 + 0.5 * hash2(i, j, 675), h1 * 6.283);
         }
-        this.far.count = n; this.far.instanceMatrix.needsUpdate = true;
+        this.far.count = n; this.far.visible = n > 0; this.far.instanceMatrix.needsUpdate = true;
         this.stats.far = n;
     }
     fillLily(cam) {
@@ -213,7 +213,7 @@ export class SwampFlora {
             const s = 0.5 + 0.9 * hash2(i, j, 684), flower = hash2(i, j, 686) < 0.12 ? 1 : -1;
             this.put(this.lily, n++, x, 0.015, z, s, flower, h1 * 12.6);
         }
-        this.lily.count = n; this.lily.instanceMatrix.needsUpdate = true;
+        this.lily.count = n; this.lily.visible = n > 0; this.lily.instanceMatrix.needsUpdate = true;
         this.stats.lily = n;
     }
 }

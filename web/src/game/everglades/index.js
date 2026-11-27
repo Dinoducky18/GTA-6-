@@ -58,7 +58,7 @@ class Splashes {
             _m.compose(_v.set(d.x, d.y, d.z), _q.identity(), _s.set(s, s * 1.4, s));
             _m.toArray(arr, n * 16); n++;
         }
-        this.mesh.count = n;
+        this.mesh.count = n; this.mesh.visible = n > 0;
         if (n) this.mesh.instanceMatrix.needsUpdate = true;
     }
 }

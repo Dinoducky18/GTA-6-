@@ -257,6 +257,34 @@ export const MISSIONS = [
             { type: 'deliver', at: { district: 'farm', county: 2, from: 'prev', dist: [900, 1500] }, what: 'car', leave: true, text: 'Drive it to the buyer\'s barn', label: 'Buyer\'s barn' },
         ],
     },
+    // the Everglades (world/everglades/): the drug lab on its hammock, the smugglers' airstrip
+    {
+        id: 'glades_cookout', name: 'Glades Cookout', county: 2, who: null, kind: 'side', giver: 'cass',
+        at: { landmark: 'swampdock' },
+        blurb: 'Somebody is cooking on a hammock out in Big Cypress, and selling it in Cedar Fork. Cass wants their cash box before the sheriff finds the place.',
+        reward: { money: 3500, rep: 10 },
+        steps: [
+            sc([['cass', 'There is no road out there. Take an airboat. Loud, but nobody hears anything in the swamp anyway.'], ['me', 'And the gators?'], ['cass', 'They have eaten better people than you. They are not interested.']]),
+            go({ spot: 'airboats', from: 'start', dist: [0, 120] }, 'Take an airboat from the dock', { boat: true, r: 30, checkpoint: true, label: 'Airboats' }),
+            go({ landmark: 'druglab', road: 'none' }, 'Find the lab on its hammock', { r: 22, label: 'The lab' }),
+            { type: 'pickup', at: { same: 'prev' }, item: 'case', text: 'Take the cash box from the shack', onDone: [['wanted', 2, 'Drug lab raided']] },
+            { type: 'lose', text: 'Lose the police in the swamp' },
+            { type: 'deliver', at: { landmark: 'tradingpost' }, what: 'any', r: 14, clean: true, text: 'Bring it to the old trading post', label: 'Trading post' },
+        ],
+    },
+    {
+        id: 'night_drop', name: 'Night Drop', county: 2, who: null, kind: 'side', giver: 'cass', hours: [20, 5],
+        at: { landmark: 'swampvisitor' },
+        blurb: 'A light aircraft lands on a strip of fill out in the sawgrass, unloads and is gone in four minutes. Somebody has to be there to collect.',
+        reward: { money: 3000, rep: 9 },
+        steps: [
+            sc([['cass', 'The strip is in the glades, south of the trail. No lights. You will hear the plane before you see it.'], ['me', 'Who is flying?'], ['cass', 'Nobody you will ever meet. That is the arrangement.']]),
+            go({ landmark: 'swampstrip', road: 'none' }, 'Get to the airstrip in the sawgrass', { r: 40, checkpoint: true, label: 'Airstrip' }),
+            { type: 'pickup', at: { same: 'prev' }, item: 'gear', text: 'Load the crates from the shed', onDone: [['wanted', 1, 'Smuggling']] },
+            { type: 'lose', text: 'Get clear of the police' },
+            { type: 'deliver', at: { landmark: 'fishcamp' }, what: 'any', r: 16, clean: true, text: 'Take the crates to the fish camp', label: 'Fish camp' },
+        ],
+    },
     {
         id: 'grain_truth', name: 'Grain of Truth', county: 2, who: [3], kind: 'story', giver: 'hester', needs: ['greens_fees'],
         at: { district: 'town', county: 2 },

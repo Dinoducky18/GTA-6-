@@ -2552,7 +2552,11 @@ at the dock and the fish camps (cast, wait, strike, reel: largemouth bass, gar a
 inland, snook and tarpon at the coast), the **python hunt** (the removal programme pays
 per Burmese python taken out of the swamp: shoot it or catch it, E), **twelve hidden
 packages** (stilt shacks, the drug lab, the theme park, the boardwalk, the airstrip, the
-keys). Best times under `progress.races['ev-...']`, the rest in `progress.everglades`
+keys), and two crime side missions for Cass (`game/missions/data.js`): **Glades Cookout**
+(an airboat out to the drug lab, its cash box, lose the police, the trading post) and
+**Night Drop** (by night, the crates from the smugglers' airstrip to the fish camp); the
+swamp's places are landmarks for the missions' rules (`swampdock`, `druglab`,
+`swampstrip`, `tradingpost`, `fishcamp`, `swampvisitor`; spot list `airboats`). Best times under `progress.races['ev-...']`, the rest in `progress.everglades`
 (old saves load: it is made when first needed).
 
 **Animals** (`species_florida.js`, `florida.js`; the same three body plans and draws as

@@ -318,7 +318,7 @@ export function installSwampActivities(game, EV) {
             _m.compose(_p.set(q.x, q.y + 0.25 + 0.08 * Math.sin(game.realTime * 2 + q.id), q.z), _q.setFromEuler(_e.set(0, game.realTime + q.id, 0)), _s);
             S.pkMesh.setMatrixAt(n++, _m);
         }
-        S.pkMesh.count = n;
+        S.pkMesh.count = n; S.pkMesh.visible = n > 0;
         if (n) S.pkMesh.instanceMatrix.needsUpdate = true;
     };
     game.systems.push({ update: (dt) => S.update(dt), perfName: 'everglades packages' });
