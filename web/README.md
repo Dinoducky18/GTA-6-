@@ -3957,8 +3957,9 @@ of the page where there is one. Frame rates on a real graphics card were not mea
 ## Real stores, real clothing brands and Miami (`game/stores.js`, `data/chains.js`, `data/clothing_brands.js`, `data/miami.js`)
 
 The owner asked for real places (Walmart, Target ...), real clothes and Miami. Real names are
-plain lettering and text only, as everywhere else in the game: never a logo, a mark, a mascot
-or copied artwork; a store's colours are plain paint on its sign box and colour band.
+lettering; a store's colours are plain paint on its sign box and colour band. Later in the round
+the owner approved brand marks for this private build: `data/logos.js` draws 37 of them in code
+(below); nothing is copied artwork and no image file is downloaded.
 
 | File | What it does |
 | --- | --- |
@@ -4003,6 +4004,23 @@ Buy, Publix or The Home Depot; the old town's (Little Haiti's) shop fronts have 
 LAVANDERIA and CAFECITO; some signs say something else (`brands.js SIGN_TEXT`:
 Miami-Dade Police; the invented burger, taco and chicken places as McDonald's, Taco Bell and
 Chick-fil-A).
+
+**Brand marks** (`data/logos.js`, the "Brand logos" setting, on by default). Each mark is a
+few flat canvas shapes in the brand's colours, drawn in code: the store chains (Walmart, Target,
+Best Buy, The Home Depot, CVS, Walgreens, 7-Eleven, Wawa, Publix, AutoZone, Apple, Starbucks,
+McDonald's, Chick-fil-A, Taco Bell, Burger King, KFC, Subway, Dunkin'), the petrol brands (Shell,
+Chevron, Exxon, BP, Texaco) and the clothes (Nike, Jordan, Adidas, Puma, New Balance, Converse,
+Vans, The North Face, Supreme, Champion, Ralph Lauren, Gucci, Louis Vuitton). `logoFor(name)`
+(any spelling) gives `{ id, name, draw(ctx, x, y, size) }` or null; `logoCanvas`,
+`logoDataURL` and `drawLogo` for other code (the phone's icons, the real quarter's shops).
+Where they show: on a white badge beside the name in the sign atlas (every shop front, the
+malls' anchors, the petrol canopies and their pole signs; drawn once at load into the same
+texture: no draw call, no texture more), at both ends of a store's board over its door, in the
+store menu's header, beside a brand store's name and beside every branded item in the clothes
+screen, and as the blip of every store and brand clothes shop on the maps and the phone's map.
+Off: lettering only (the sign atlas at the next start, the rest at once). Not done: marks
+printed on the clothes the people wear (there is no print or texture path on the clothes: they
+are plain colours; adding one is the people models' work).
 
 **The hook for the building pieces.** A building a store takes gets `chain` (the chain's id)
 and `chainBand` (its colour) on its record (`interiors.reg.rec(id)`, the `world.content.boxes`
