@@ -55,7 +55,7 @@ export const LADDER = [
     { id: 'res85', text: 'picture 85 % of its size', set: { res: 0.85 } },
     { id: 'res70', text: 'picture 70 % of its size', set: { res: 0.7 } },
     { id: 'draw', text: 'shorter draw distance and far detail', set: { draw: 0.7 } },
-    { id: 'veg', text: 'fewer trees, grass and street furniture', set: { veg: 0.6 } },
+    { id: 'veg', text: 'fewer trees, grass, street furniture and plainer building walls', set: { veg: 0.6 } },
     { id: 'post', text: 'no reflections or post effects', set: { refl: 0, post: 0 } },
     { id: 'res55', text: 'picture 55 % of its size', set: { res: 0.55 } },
     { id: 'fx', text: 'fewer particles and effects', set: { fx: 0.5 } },

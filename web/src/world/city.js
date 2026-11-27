@@ -12,6 +12,8 @@
 import * as THREE from 'three';
 import { NearField, RingField, makeInstanced, chunkData } from './nearfield.js';
 import { buildBuildings } from './buildings.js';
+import { frontFace } from './interiors/layout.js';
+import { FAR } from './pbr/far.js';
 import { regionGround, groundMaterial, GroundSlab } from './roads.js';
 import { Terrain, paintAlbedo, terrainMaterial } from './terrain.js';
 import { makeFacadeArray, makeSignAtlas, makeRoadArray, makeDetailTexture, makeLeafTexture, makeGlowTexture, SIGN_COLS, SIGN_ROWS } from './textures.js';
@@ -127,10 +129,12 @@ export class City {
             this.buildings = mesh;
             this.materials.night.push(mat);
             this.facadeMat = mat;
+            if (mat.userData.uDetail) mat.userData.uDetail.value = q.detail ?? 2;
+            FAR.win.value = (q.detail ?? 2) > 0 ? 1 : 0;
             F.boxes = field('boxes', mesh, {
                 radiusFn: (qq) => Math.min(contentRadius(qq), qq.drawDistance + 150),
                 extra: [
-                    { name: 'aBox', size: 4, fill: (b, a, o) => { a[o] = b.style; a[o + 1] = b.seed; a[o + 2] = (b.flags & 1) | (INDUSTRIAL.has(b.style) ? 2 : 0); a[o + 3] = b.bury; } },
+                    { name: 'aBox', size: 4, fill: (b, a, o) => { a[o] = b.style; a[o + 1] = b.seed; a[o + 2] = (b.flags & 1) | (INDUSTRIAL.has(b.style) ? 2 : 0) | ((frontFace(this.plan, b) + 1) << 2); a[o + 3] = b.bury; } },
                     { name: 'aTint', size: 1, fill: (b, a, o) => { a[o] = b.tint; } },
                 ],
             });
@@ -554,6 +558,9 @@ export class City {
     // Quality changed during play: how far each kind of thing is drawn.
     setQuality(q) {
         this.quality = q;
+        // how much the walls and roofs work out (pbr/facade.js uDetail; a uniform, nothing is compiled): 0 when the frame floor has taken it away
+        if (this.facadeMat && this.facadeMat.userData.uDetail) this.facadeMat.userData.uDetail.value = q.detail ?? 2;
+        FAR.win.value = (q.detail ?? 2) > 0 ? 1 : 0;
         // (a longer draw distance: the roads' buffer grows now, in the menu, not on the road)
         if (this.slab && slabSize(q) > this.slab.cap) { this.slab.grown++; this.slab.alloc(Math.ceil(slabSize(q) / 3) * 3, this.slab.mesh.geometry); }
         for (const f of this.fields) {

@@ -14,6 +14,20 @@ export const WALL_T = 0.26;                     // thickness of an outer wall
 export const FACE_N = [[0, -1], [1, 0], [0, 1], [-1, 0]];      // outward normal (x, z)
 export const FACE_T = [[1, 0], [0, 1], [-1, 0], [0, -1]];      // direction of growing a
 
+// The face of a building that a street is nearest to (0 to 3, as FACE_N), set on the record while its lot is built (lots.js faceToStreet), or
+// worked out here once from the road beside it (a building of the static content, a lot with no street): the facade draws its front door there (world/pbr/facade.js) and the registry cuts the real one
+// in the same place. A building with no road within 120 m gets the face towards the south.
+export function frontFace(plan, b) {
+    if (b._ff !== undefined && b._ff >= 0) return b._ff;
+    const nr = plan.nearestRoad(b.x, b.z, 120);
+    let f = 2;
+    if (nr) {
+        const dx = (nr.x - b.x) / (b.w / 2 + 0.5), dz = (nr.z - b.z) / (b.d / 2 + 0.5);
+        f = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 2 : 0);
+    }
+    return (b._ff = f);
+}
+
 // The shader's integer hash (hh1): the same number for the same three integers.
 export function hh1(x, y, z) {
     const qx = (Math.floor(x + 0.5) + 4096) >>> 0, qy = (Math.floor(y + 0.5) + 4096) >>> 0, qz = (Math.floor(z + 0.5) + 4096) >>> 0;

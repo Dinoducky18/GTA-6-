@@ -244,6 +244,8 @@ export function qualityOf(settings) {
     // traffic, the people, the rain, the interiors; what differs is in q.level and q.fx)
     q.level = settings.quality;
     q.name = settings.quality === 'verylow' ? 'low' : settings.quality;
+    // how much wall and roof detail the buildings are drawn with (world/pbr/facade.js uDetail): 1 Very low, 2 Low, 3 Medium and above; game.applySettings takes it to 0 when the frame floor has to
+    q.detail = settings.quality === 'verylow' ? 1 : settings.quality === 'low' ? 2 : 3;
     q.resScale = settings.resScale;
     q.shadows = settings.shadows;
     // (a level's own draw distance is its ceiling unless the player moved the slider)

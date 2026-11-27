@@ -12,6 +12,8 @@
 import { Rng, mulberry32, hash2, fbm2, clamp, lerp } from '../core/rng.js';
 import { D, DISTRICTS, GRID, ROAD_BY_ID, ROAD, PARK, LAKE, RUNWAY, AIRFIELD_PAD, WORLD, HM_NX, HM_NZ, QUARRY, HARLOW_LAKE } from './plan.js';
 import { FAC } from './styles.js';
+import { hh1, seedKey, facePoint } from './interiors/layout.js';
+import { hash3 } from '../core/rng.js';
 import { SHOPS, LOCAL, HOTELS, FIRMS, ROADSIDE, PLACE_SIGNS } from '../data/brands.js';
 import { countyGenerators, cropOf } from './lots_county.js';
 import { districtGenerators } from './districts/index.js';
@@ -56,12 +58,23 @@ export function populate(plan, seed, opts = {}) {
     // Every building has an id that is the same each time the map is built: the lot it
     // stands on (a lattice cell; -1 for one-off structures) and its number on that lot.
     let curLot = -1, lotN = 0, looseN = 0;
-    const setLot = (lot) => { curLot = lot; lotN = 0; };
+    let curCell = null;         // the lot being built (the facade's front door looks towards the street that lot has)
+    const setLot = (lot) => { curLot = lot; lotN = 0; if (lot < 0) curCell = null; };
+    // The side of a building that is nearest the street on its lot: 0 to 3 as world/interiors/layout.js FACE_N (north is -z), -1 where the lot has no street.
+    // (Kept on the record as `_ff`: the facade paints its front door there and the interior cuts its door there, frontFace() in layout.js; worked out
+    // here, while the lot is built, because asking the road network for every building of a chunk in one frame cost up to 12 ms.)
+    const faceToStreet = (b, r) => {
+        let best = -1, bd = 1e9;
+        const d0 = r.N ? b.z - b.d / 2 - r.z0 : 1e9, d1 = r.E ? r.x1 - (b.x + b.w / 2) : 1e9, d2 = r.S ? r.z1 - (b.z + b.d / 2) : 1e9, d3 = r.W ? b.x - b.w / 2 - r.x0 : 1e9;
+        if (d0 < bd) { bd = d0; best = 0; } if (d1 < bd) { bd = d1; best = 1; } if (d2 < bd) { bd = d2; best = 2; } if (d3 < bd) { bd = d3; best = 3; }
+        return best;
+    };
     const nextId = () => (curLot >= 0 ? curLot * 64 + Math.min(63, lotN++) : 0x4000000 + looseN++);
     const box = (x, z, w, d, g, h, style, flags = 0, opt = {}) => {
         const bury = opt.bury ?? 3;
         const b = { id: nextId(), lot: curLot, x, z, w, d, y0: g - bury, h: h + bury, bury, style, flags, seed: rng.next(), tint: opt.tint ?? rng.float(0.82, 1.08) };
         C.boxes.push(b);
+        if (curCell) { const f = faceToStreet(b, curCell); if (f >= 0) b._ff = f; }
         if (opt.collide !== false) C.cols.push({ t: 'box', x, z, hx: w / 2, hz: d / 2, y0: g - bury, y1: g + h });
         mark(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 2);
         return b;
@@ -105,8 +118,18 @@ export function populate(plan, seed, opts = {}) {
             const sw = rng.float(1.2, 3.2), sd = rng.float(1.2, 3.2), sh = rng.float(0.8, 2.2);
             const px = x + rng.float(-w / 2 + sw, w / 2 - sw), pz = z + rng.float(-d / 2 + sd, d / 2 - sd);
             plain(px, top, pz, sw, sh, sd, rng.pick([0x9aa0a6, 0xb5b8bb, 0x7d8388, 0xc9c5bc]));
+            // a fan cowl on the first unit (no random number for it: the lots keep the layout they had)
+            if (k === 0) plain(px, top + sh, pz, sw * 0.7, 0.22, sd * 0.7, 0x474c52);
         }
-        if (rng.chance(0.6)) plain(x + rng.float(-w / 4, w / 4), top, z + rng.float(-d / 4, d / 4), 3.2, 3.0, 3.6, 0x8d8a84);
+        // a vent stack on some roofs, by the roof's own numbers (not the lot's random stream: the instance count of the plain field is what a roof costs)
+        const hs = (i) => hash3(Math.round(x * 4), Math.round(z * 4), i, 5151);
+        if (hs(1) < 0.55) plain(x + (hs(10) - 0.5) * (w - 3), top, z + (hs(20) - 0.5) * (d - 3), 0.55, 1.0 + hs(30) * 0.8, 0.55, 0x7d8388);
+        if (rng.chance(0.6)) {
+            const sx = x + rng.float(-w / 4, w / 4), sz = z + rng.float(-d / 4, d / 4);
+            plain(sx, top, sz, 3.2, 3.0, 3.6, 0x8d8a84);
+            // the stair house's door
+            plain(sx, top, sz + 1.8 + 0.03, 1.0, 2.0, 0.08, 0x2a2d31);
+        }
         if (kind === 1 && rng.chance(0.55)) {
             // Old-style water tank on legs.
             const tx = x + rng.float(-w / 3, w / 3), tz = z + rng.float(-d / 3, d / 3);
@@ -126,8 +149,25 @@ export function populate(plan, seed, opts = {}) {
         plain(x - w / 2 + 0.15, top, z, 0.3, 0.9, d - 0.6, color);
         plain(x + w / 2 - 0.15, top, z, 0.3, 0.9, d - 0.6, color);
     };
+    // The shop fronts' awnings as real slabs over the pavement, in the bays where the facade shader paints one (the same
+    // hash, world/interiors/layout.js hh1), so a near shop front has depth: a canopy with a valance, its colour the stripes'.
+    const awnings = (b, g, f) => {
+        const along = f === 0 || f === 2, Wf = along ? b.w : b.d, nS = Math.max(1, Math.floor(Wf / 9 + 0.5)), bw = Wf / nS, key = seedKey(b.seed) + f * 17;
+        if (b.h - b.bury < 6) return;
+        const p = {};
+        for (let i = 0; i < nS; i++) {
+            const h = hh1(i, -7, key);
+            const fr = (v) => v - Math.floor(v);
+            if (fr(h * 29) < 0.45) continue;
+            const a0 = i * bw + 0.28, a1 = (i + 1) * bw - 0.28, mid = (a0 + a1) / 2, wd = a1 - a0;
+            const col = fr(h * 41) < 0.5 ? 0xa31c14 : 0x185a34;
+            facePoint(b, f, mid, 0.66, p);
+            plain(p.x, g + 2.6, p.z, along ? wd : 1.32, 0.42, along ? 1.32 : wd, col);      // one box: the canopy and its valance
+        }
+    };
     // Signs over shopfronts on every side of a box that faces a road.
     const shopSigns = (b, g, faces) => {
+        if (b.flags & 1) for (const f of faces) awnings(b, g, f);
         for (const f of faces) {
             const len = f === 0 || f === 2 ? b.w : b.d;
             const n = Math.max(1, Math.round(len / 10));
@@ -304,6 +344,7 @@ export function populate(plan, seed, opts = {}) {
         // a cell always draws the same random numbers, whatever was built before it
         rng.next = mulberry32((Math.imul(r.i + 1, 73856093) ^ Math.imul(r.j + 1, 19349663) ^ Math.imul(seed + 7, 83492791)) >>> 0);
         setLot(r.lot);
+        curCell = r;
         const ds = DISTRICTS[r.d0];
         if (dist.claim(r, ds)) return;
         if (!cellLand(r)) { coastCell(r, ds.kind); return; }
@@ -607,7 +648,13 @@ export function populate(plan, seed, opts = {}) {
         const style = rng.pick([FAC.METAL_SHED, FAC.METAL_SHED, FAC.FACTORY, FAC.BRICK_BROWN, FAC.CONCRETE]);
         const hgt = style === FAC.BRICK_BROWN ? 3.6 * rng.int(2, 5) : rng.float(9, 16);
         const b = box(r.cx, r.cz, w, dd, g, hgt, style, 0, { tint: rng.float(0.75, 1.1) });
-        if (style === FAC.METAL_SHED) gable(r.cx, r.cz, w + 0.3, dd + 0.3, g + hgt, Math.min(w, dd) * 0.12, w > dd ? 0 : Math.PI / 2, rng.pick([0x7c858c, 0x5e6e78, 0x8a8d84]));
+        if (style === FAC.METAL_SHED) {
+            gable(r.cx, r.cz, w + 0.3, dd + 0.3, g + hgt, Math.min(w, dd) * 0.12, w > dd ? 0 : Math.PI / 2, rng.pick([0x7c858c, 0x5e6e78, 0x8a8d84]));
+            // a ridge vent along the roof and two ventilator housings on it, by the shed's own numbers (not the lot's random stream)
+            const ry = g + hgt + Math.min(w, dd) * 0.12 - 0.15, along = w > dd, len = (along ? w : dd) * 0.6;
+            plain(r.cx, ry, r.cz, along ? len : 0.7, 0.6, along ? 0.7 : len, 0x6a7178);
+            for (let k = 0; k < 2; k++) { const t = (hash3(Math.round(r.cx), Math.round(r.cz), k, 6161) - 0.5) * len * 0.8; plain(r.cx + (along ? t : 0), ry + 0.6, r.cz + (along ? 0 : t), 1.0, 0.7, 1.0, 0x8a9096); }
+        }
         else { cornice(r.cx, r.cz, w, dd, g + hgt, 0x8a8278); roofStuff(r.cx, r.cz, w, dd, g + hgt, false, 1); }
         if (rng.chance(0.55)) {
             const faces = roadFaces(r); if (faces.length) {
