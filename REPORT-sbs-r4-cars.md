@@ -264,5 +264,5 @@ built from that commit, one browser at a time. Exit code 0 = passed.
 | `cars_ground.mjs` Very low (saloon, bus) | 0 | |
 | `cars_ground.mjs` High (saloon, bus) | 1 | Bus on a crest (7.12). |
 
-The failures of `cars_ground.mjs` are its own limits being met by the open items in 7.0; none of them is a
-regression against the numbers in 2.0.
+The failures of `cars_ground.mjs` are its own limits being met by the open items in 7.0. Against the numbers in 2.0
+they are all better than before except possibly 7.11 (hard turns above 1 g), which is not shown to be mine but not ruled out.
