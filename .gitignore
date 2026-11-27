@@ -15,3 +15,5 @@ web/dist/
 web/tools/__pycache__/
 web/test/shots/wip*
 web/test/shots/heists/
+web/test/shots/budget_report.json
+web/test/shots/buildings/
