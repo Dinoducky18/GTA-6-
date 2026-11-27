@@ -263,6 +263,7 @@ function peopleBlocks(lite) {
     const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
     const parts = [], files = [];
     let bytes = 0;
+    index.files.push(...peopleModels());
     index.files.forEach((f, i) => {
         const buf = fs.readFileSync(path.join(WEB, f.file));
         files.push({ name: f.name, id: `nhp${i}`, bytes: buf.length });
@@ -270,6 +271,17 @@ function peopleBlocks(lite) {
         bytes += buf.length;
     });
     return { html: `<script type="application/json" id="nh-people">${JSON.stringify({ files })}</script>\n${parts.join('\n')}\n`, count: files.length, bytes };
+}
+
+// Round 5 people models (web/models/people/, committed; made by the Blender scripts in
+// web/tools/blender/people/): baked folds, seams and shadows for the outfits, the skin and the
+// far level, and the shoes. They ride in the people pack's own index (humanpack.js reads
+// every .webp into its images and every .glb into its models), so a build without the pack
+// (lite) has none of them either.
+function peopleModels() {
+    const dir = path.join(WEB, 'models', 'people');
+    if (!fs.existsSync(dir)) return [];
+    return fs.readdirSync(dir).filter((n) => /\.(webp|glb)$/.test(n)).sort().map((n) => ({ name: n, file: path.relative(WEB, path.join(dir, n)).split(path.sep).join('/') }));
 }
 
 function safeForScriptTag(js) {
