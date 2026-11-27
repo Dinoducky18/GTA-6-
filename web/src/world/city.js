@@ -17,6 +17,7 @@ import { FAR } from './pbr/far.js';
 import { regionGround, groundMaterial, GroundSlab } from './roads.js';
 import { Terrain, paintAlbedo, terrainMaterial } from './terrain.js';
 import { makeFacadeArray, makeSignAtlas, makeRoadArray, makeDetailTexture, makeLeafTexture, makeGlowTexture, SIGN_COLS, SIGN_ROWS } from './textures.js';
+import { setWorldLod } from './worldmodels.js';
 import { propGeometry, smallLampGeometry, treeCrownNear, treeCrownFar, treeTrunk, containerGeometry, PROP_PHYS } from './props.js';
 import { hintedMaterial } from '../core/geom.js';
 import { PROP, TREE } from './lots.js';
@@ -74,6 +75,7 @@ export class City {
         const q = this.quality;
         const C = this.C, scene = this.scene;
         const texSize = q.textureSize;
+        setWorldLod(q);         // which level of the Blender models the street furniture and trees are built with
         // ------------------------------------------------ textures
         this.tex = {
             facade: PBR.ready ? null : makeFacadeArray(texSize, this.renderer),

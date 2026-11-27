@@ -14,6 +14,7 @@ import { SoundTest } from './ui/soundtest.js';
 import { runStudio } from './game/studio.js';
 import { loadPeoplePack } from './game/humanpack.js';
 import { loadCarModels } from './vehicles/carglb.js';
+import { loadWorldModels } from './world/worldmodels.js';
 import { prebuild } from './vehicles/carprebuild.js';
 import { loadPbr } from './world/pbr/pbr.js';
 import { Post } from './world/pbr/post.js';
@@ -80,6 +81,7 @@ async function main() {
 
     await loadPeoplePack();     // the human meshes, clothes and skins, if the build embedded them (game/humanpack.js)
     await loadCarModels();      // car models from files, if the build embedded any (vehicles/carglb.js)
+    await loadWorldModels();    // street furniture and trees made in Blender, if the build embedded them (world/worldmodels.js)
     // #studio: a bare stage for looking at the vehicles and people (game/studio.js)
     if (/^#studio/.test(window.location.hash)) { runStudio(renderer, canvas); return; }
 

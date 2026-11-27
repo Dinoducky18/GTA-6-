@@ -190,6 +190,19 @@ function carModels() {
     return { js: count ? `window.__NH_CAR_GLB=${JSON.stringify(out)};\n` : '', count };
 }
 
+// Street furniture and trees made in Blender (web/tools/blender/world/): every
+// web/models/world/<name>.glb is embedded (base64) in both builds, read by
+// src/world/worldmodels.js. A few hundred KB in all.
+function worldModels() {
+    const dir = path.join(WEB, 'models', 'world');
+    if (!fs.existsSync(dir)) return { js: '', count: 0, bytes: 0 };
+    const out = {};
+    let bytes = 0;
+    for (const f of fs.readdirSync(dir).sort()) if (f.toLowerCase().endsWith('.glb')) { const b = fs.readFileSync(path.join(dir, f)); bytes += b.length; out[f.slice(0, -4)] = b.toString('base64'); }
+    const count = Object.keys(out).length;
+    return { js: count ? `window.__NH_WORLD_GLB=${JSON.stringify(out)};\n` : '', count, bytes };
+}
+
 // The embedded assets: an index (JSON) and one inert block per file. Small scripts in
 // between move the loading bar while the browser is still reading the file.
 function assetBlocks(lite, size) {
@@ -288,7 +301,9 @@ async function main() {
     html = html.replace('/*__BOOT__*/', () => safeForScriptTag(boot));
     const cars = carModels();
     if (cars.count) console.log(`embedding ${cars.count} car model(s) from assets/cars`);
-    html = html.replace('/*__GAME__*/', () => safeForScriptTag(`window.__NH_BUILD=${JSON.stringify(stamp)};\n` + cars.js + js));
+    const world = worldModels();
+    if (world.count) console.log(`embedding ${world.count} world model file(s) from models/world (${(world.bytes / 1024).toFixed(0)} KB)`);
+    html = html.replace('/*__GAME__*/', () => safeForScriptTag(`window.__NH_BUILD=${JSON.stringify(stamp)};\n` + cars.js + world.js + js));
     if (html.includes('/*__')) throw new Error('index.html: placeholder left unreplaced');
     const lite = process.argv.includes('--lite');
     const si = process.argv.indexOf('--size');

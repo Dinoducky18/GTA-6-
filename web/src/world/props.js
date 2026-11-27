@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { part, merge, box, cyl, BOX } from '../core/geom.js';
 import { PROP, TREE } from './lots.js';
 import { Rng } from '../core/rng.js';
+import { worldGeometry } from './worldmodels.js';
 
 const MET = [0, 0.45, 0.8, 0];
 const PAINTED = [0, 0.5, 0.3, 0];
@@ -11,7 +12,17 @@ const ROUGH = [0, 0.9, 0, 0];
 const GLOW = [0, 0.4, 0, 1.0];
 const TINT = [1, 0.7, 0, 0];
 
+// The kinds of street furniture that have a model made in Blender (world/worldmodels.js);
+// without the models (a build that has none, the node tests) the box shapes below stay.
+const MODEL_OF = {
+    [PROP.LAMP]: 'lamp', [PROP.TLIGHT]: 'tlight', [PROP.BUSSTOP]: 'busstop', [PROP.PHONE]: 'phone', [PROP.BOLLARD]: 'bollard',
+    [PROP.CONE]: 'cone', [PROP.BARRIER]: 'barrier', [PROP.MAILBOX]: 'mailbox', [PROP.HYDRANT]: 'hydrant', [PROP.BIN]: 'bin',
+    [PROP.BENCH]: 'bench', [PROP.BILLBOARD]: 'billboard',
+};
+
 export function propGeometry(type) {
+    const model = MODEL_OF[type] && worldGeometry(MODEL_OF[type]);
+    if (model) return model;
     const p = [];
     switch (type) {
         case PROP.LAMP: {
@@ -121,7 +132,12 @@ export function propGeometry(type) {
     return merge(p);
 }
 
+// A bus shelter whose glass has gone (game/glass.js), or null without the models.
+export function shelterBareGeometry() { return worldGeometry('busstop_bare'); }
+
 export function smallLampGeometry() {
+    const model = worldGeometry('parklamp');
+    if (model) return model;
     return merge([
         cyl(0.07, 4.0, 0x2a2c2e, 0, 2.0, 0, MET, 8),
         part(new THREE.SphereGeometry(0.28, 12, 8), 0xfff4d6, 0, 4.2, 0, 0, 0, 0, GLOW),
