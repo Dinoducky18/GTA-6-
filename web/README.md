@@ -82,7 +82,7 @@ thing on offer (G), and both sticks pressed together put the hands up.
 | Car dealers | Showrooms to walk round, of three kinds, stocked from the vehicle catalogue by its tier and style: everyday cars (Meridian Motors: the Economy models and the cheaper classics), premium and sports cars (Prestige Auto Gallery: Luxury and Supercar models and the dearer classics), trucks, vans, pickups and motorbikes (Harbor Trucks & Bikes); car icons on the maps, lettering over the door. Walk up to a car: its maker, model year, tier and security level (what it has against theft), power, torque, weight, 0-100 and top speed, twelve colours, a seat behind the wheel (the view from the driver's eye of `car.model.points`, once the full body is on the floor), a two-minute test drive, and buying it. A car that is bought is the player's (saved), stands at the kerb outside, and every car the player owns can be fetched at any tuning garage; the sales desk orders any model of the dealer's range and buys cars back at 55 % |
 | Destruction | Every building can be damaged and brought down: bullets break panes and chip walls, a car goes through a shop front (and the shelves behind it), a hard crash knocks a section out of a wall, blasts take out wall sections, floors and roofs, fire spreads from floor cell to floor cell and upwards, breaks the glass, blackens the walls and brings timber buildings down. Sections with nothing left under them fall; a storey that has lost most of its walls brings down everything above it; a ground floor that has lost them leaves a heap of rubble that can be walked and driven over. Lumps of wall, splinters of glass, dust, smoke and flames come from fixed pools. Hand grenades (N), fuel pumps beside the tuning garages, gas bottles in workshops and the tanks of the tank farms explode. The buildings the player wrecked stay wrecked in the saved game |
 | Materials | 37 photographed texture sets (colour, normal map, roughness and occlusion), chosen by the kind of surface and the kind of place, never by district name: asphalt (new and old, mixed so that no street repeats, with tar patches and worn paint), pavement slabs, pavers, brick paving and cobbles by zone, lawn, dry grass, forest floor, sand, gravel, dirt, desert ground and rock on the terrain, bark on trunks, rust on tanks and containers. Rain darkens them, makes them shine and fills puddles |
-| Props and plants | 46 models with three levels of detail each, instanced: hydrants, bins, benches, street lamps, planters, cafe tables, utility boxes, barriers, barrels, crates, tyres, rubbish bags, generators, air-conditioning units on roofs, cars under covers, boulders, stumps, logs, shrubs, ferns, quiver trees, buoys; tree crowns from photographed leaves and bark on the trunks; grass tufts on every lawn; manhole covers, road damage, fallen leaves and tags on walls as decals. All placed by rule (zone class from the buildings around, surface type of a lot, what grows nearby) |
+| Props and plants | Street lamps, park lamps, traffic lights, bus shelters, phone boxes, bollards, cones, barriers, post boxes, hydrants, bins, benches, billboards, windsocks and runway lights made in Blender, and trees with real limbs and leaf clumps on them, pictures of themselves far away (see "Street props and nature made in Blender"); 46 models with three levels of detail each, instanced: hydrants, bins, benches, street lamps, planters, cafe tables, utility boxes, barriers, barrels, crates, tyres, rubbish bags, generators, air-conditioning units on roofs, cars under covers, boulders, stumps, logs, shrubs, ferns, quiver trees, buoys; tree crowns from photographed leaves and bark on the trunks; grass tufts on every lawn; manhole covers, road damage, fallen leaves and tags on walls as decals. All placed by rule (zone class from the buildings around, surface type of a lot, what grows nearby) |
 | Light | Reflections from the sky probe with a photographed sky's clouds in it, ACES tone mapping, soft shadows; by quality: bloom, ambient occlusion from the depth buffer, a colour grade |
 | Sky and weather | Day and night (12 minutes a day by default), sun and moon on their paths, stars, drifting clouds, fog, reflections of the sky, shadows fitted round the camera. The weather is simulated (see Weather and disasters): temperature, humidity, pressure, wind, cloud, rain, snow and visibility that change over the hours and from place to place, with fronts, showers and storm cells that cross the map; clear, hazy heat, partly cloudy, overcast, drizzle, rain, thunderstorm, fog, mist, strong wind, hail, snow, sleet, dust storm; puddles, wet and icy grip, snow that settles and melts, spray, wind on vehicles, umbrellas and coats, a forecast and a weather radio; or one kind held by a setting |
 | Disasters | Tornado, hurricane, earthquake, flood, wildfire, blizzard: rare, each announced by a warning, each with a beginning, a peak and an aftermath with closed roads and emergency vehicles, each dangerous; a setting for how often (off, rare, often) and buttons to start one |
@@ -2874,6 +2874,98 @@ detail costs (the same view at `uDetail` 0 to 3) and the buildings' build time; 
 buildings with a roof prop and with a roof feature (gable included) and the distinct looks, for this checkout or another (`NH_SRC=<its web/src>`).
 It needs the full build; look at every picture.
 
+### Street props and nature made in Blender (`world/worldmodels.js`, `world/impostor.js`, `web/tools/blender/world/`)
+
+The street furniture the land had as boxes, and the trees, are models made in Blender from
+scripts (original designs; the scripts are the source, the exported files are committed):
+
+| File | Made by | What is in it |
+| --- | --- | --- |
+| `web/models/world/street.glb` | `web/tools/blender/world/street.py` | street lamp (a cast base, a tapered pole, a swept arm with a brace, a shallow head with the lit glass under it), park lamp (a lantern with corner posts and a hat), traffic light (a mast arm with a tie-rod and a street-name blade, housings with three lenses under visors, a backplate with its border, the head on the post, a push-button box), bus shelter (sloping roof with a fascia and a light strip, glass back and side wing in frames, a lit poster in a frame, a slatted bench) and the same shelter without its glass (game/glass.js shows it when the glass has gone), phone box, bollard, cone, road barrier (striped boards on A-frame legs), post box, hydrant, bin, bench, billboard (I-section posts, a framed board with stiffeners, a catwalk with its rail, three lamps), windsock, runway edge light |
+| `web/models/world/trees.glb` | `web/tools/blender/world/trees.py` | a trunk with its limbs for each kind of tree (broadleaf: a flared foot, buttress roots, three or four limbs with side branches; pine: a tapering stem with whorls of branches; cypress: limbs inside the column; palm: a ringed stem and the crown shaft; cactus: a ribbed column with two arms), and where the leaves grow on each (`clusters` in the node's extras) |
+
+`sh web/tools/blender/world/build.sh` makes both again (Blender's `bpy` module from PyPI,
+`uv venv -p 3.11 /tmp/bpyenv && /tmp/bpyenv/bin/python -m pip install bpy`; then
+`web/tools/blender/world/pack.mjs` stores positions as 16-bit numbers, normals and colours as
+8-bit, no textures). Every model is made twice: `<name>_l0`, the detailed level (Medium and
+up) and `<name>_l1`, a lighter one (Low and Very low; `setWorldLod` in `world/worldmodels.js`
+picks it from the quality the land is built at).
+
+Triangles per model (one copy; trees: trunk + leaf cards, and the far version):
+
+| Model | Before (boxes) | Detailed level (Medium+) | Light level (Low, Very low) |
+| --- | --- | --- | --- |
+| LAMP | 84 | 454 | 182 |
+| TLIGHT | 88 | 1022 | 414 |
+| BUSSTOP | 84 | 600 | 212 |
+| PHONE | 36 | 536 | 228 |
+| BOLLARD | 36 | 110 | 66 |
+| CONE | 32 | 128 | 68 |
+| BARRIER | 48 | 236 | 132 |
+| MAILBOX | 84 | 160 | 100 |
+| HYDRANT | 262 | 398 | 286 |
+| BIN | 96 | 330 | 174 |
+| BENCH | 108 | 388 | 144 |
+| BILLBOARD | 48 | 664 | 288 |
+| WINDSOCK | 32 | 440 | 206 |
+| RLIGHT | 56 | 108 | 66 |
+| PARK LAMP | 200 | 328 | 186 |
+| broadleaf (trunk + leaves) | 80 + 156 (far 32) | 240 + 184 | 96 + 156 (far 6) |
+| pine | 32 + 144 (far 24) | 150 + 180 | 66 + 144 (far 6) |
+| palm | 224 + 44 (far 108) | 240 + 44 | 60 + 44 (far 6) |
+| cypress | 32 + 88 (far 32) | 132 + 104 | 72 + 88 (far 6) |
+| cactus | 278 + 0 (far 278) | 400 + 0 | 258 + 0 (far 278) |
+
+**Same cost, more shape.** A model's materials carry five numbers (colour, roughness,
+metalness, glow, paint mask) and its vertices the ambient occlusion baked in Blender (rays cast
+against the model and the ground: the foot of a post, the underside of a roof, the inside of a
+visor come out darker). `world/worldmodels.js` turns them into the per-vertex colour and
+material hints the box shapes had (`core/geom.js`), so every model draws with the one prop
+material, the same shader program and the same one instanced draw call per kind of thing as
+before; sizes and the places other code uses (the lamp's head for the glow, the traffic lights'
+lenses for the bulbs, the shelter's glass for game/glass.js, the billboard's face for its
+poster) are those of the boxes they replace, and so are the colliders and how they break.
+The lit glass of lamps, the poster and the runway lights glow at night through the material's
+glow hint (nothing is compiled for it).
+
+**Trees.** The near trees are the Blender trunk and limbs (the bark texture of the full build
+is laid on them as before) and the leaf cards, now in clumps at the ends of the limbs instead
+of on one ball, the lower and inner clumps a little darker (`treeCrownNear` in
+`world/props.js`; 100 cards for a broadleaf, 90 for a pine at the detailed level, 78 and 72 at
+Low, as many as before). The far trees (`world/impostor.js`) are pictures of the near ones:
+at start-up each kind with a crown is drawn once into a small atlas (two views from the side,
+one from above; 64 px a view at Low and Very low, 128 above), read back into an ordinary
+texture (a lost graphics context cannot empty it) and shown on three crossed cards: 6
+triangles a tree instead of 24 to 108, with the same leaves, colours and outline as the tree
+the camera comes up to, swaying with the same wind. One material for all four kinds (one
+shader program, compiled behind the loading screen with the rest).
+
+**Fences by type** (`pbrPlainMaterial` in `world/pbr/misc.js`, full build): the thin boxes
+the land uses as fences are drawn by kind, from their colour: chain-link (a diamond mesh with
+the holes cut out, finer than a pixel it thins out evenly, posts every 3 m, top and bottom
+rails), wire on posts (three wires), ranch rails (three rails on posts), pickets (boards with
+gaps and pointed tops) and close boards (boards with their joints and a capping rail). Same
+geometry, same draw call, same program; the colliders stay the boxes'.
+
+**Airfields.** Runway edge lights have a fitting under their glow (old island strip and
+Meridian International), and windsocks stand by the runways and on the grass airstrips (the
+old orange box is gone). Nothing natural is placed on the airfields (`KEEP_CLEAR`).
+
+**Measured** (full build, software rendering, `node web/test/streetlook.mjs`; draw calls /
+triangles of the whole frame; before = the previous commit):
+
+TABLE
+
+**Checked by** `node web/test/streetlook.mjs [--html <build>] [--quality low|high]
+[--places city,suburb,village,farm,forest,beach,park,airfield] [--dist 5,30,100]
+[--hours day,night] [--tag before|after]`: pictures of each place from 5, 30 and 100 m by day and
+night (`web/test/shots/street_<tag>_<level>_<place>_<dist>_<hour>.jpg`), and per view the draw
+calls, triangles, shader programs, street props and tree instances drawn; the programs must
+not grow during the run. Look at the pictures.
+
+**Not verified**: frame times on a real graphics chip (only counts are measured here); how the
+cards' alpha looks with a real GPU's multisampling.
+
 ## Building
 
 ```
@@ -3130,6 +3222,7 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | `web/test/straight.test.mjs` | (node, no browser: `node --import ./web/test/lib/three-node.mjs web/test/straight.test.mjs`) six models driven 200 m straight as soft bodies and on the rigid model: roll under 0.5 deg and under 0.3 m to the side; pulling away on a 0.07 deg crossfall, the driven wheels together |
 | `web/test/cars_ground.mjs` | Chromium, the lite build: how every kind of vehicle stands on the ground in the real world, parked cars and traffic as drawn, spawn and teleport, steady driving, turns, braking, hills, crests, a drop and a crash; roll, pitch, the lowest point of the body and of each tyre, printed as tables; screenshots with `NH_SHOTS=1` (see "Cars on the ground") |
 | `web/test/perf.mjs` | triangles, draw calls and frame time in a busy street |
+| `web/test/streetlook.mjs` | street props and nature looked at: eight places from 5, 30 and 100 m by day and night, draw calls, triangles, programs, props and trees drawn per view (see "Street props and nature made in Blender") |
 
 ## The minigun (`data/guns.js`, `game/weapons.js`)
 

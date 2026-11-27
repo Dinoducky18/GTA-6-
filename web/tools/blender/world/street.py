@@ -55,7 +55,10 @@ def seg(lod, hi, lo):
 def street_lamp(m, lod):
     s = seg(lod, 10, 6)
     m.no_ao.add('lamp')
-    m.lathe([(0.21, 0), (0.21, 0.06), (0.17, 0.1), (0.15, 0.45), (0.12, 0.52), (0.1, 0.62)], s, 'pole', cap_top=False)
+    if lod == 0:
+        m.lathe([(0.21, 0), (0.21, 0.06), (0.17, 0.1), (0.15, 0.45), (0.12, 0.52), (0.1, 0.62)], s, 'pole', cap_top=False)
+    else:
+        m.lathe([(0.19, 0), (0.14, 0.12), (0.1, 0.62)], s, 'pole', cap_top=False, cap_bottom=False)
     m.cyl(0.1, 0.066, 6.75, seg(lod, 8, 6), (0, 0.6, 0), 'pole', caps=False)
     if lod == 0:
         m.cyl(0.115, 0.115, 0.08, 8, (0, 2.6, 0), 'pole')                  # a collar
@@ -105,7 +108,12 @@ def signal_head(m, lod, x, y, z, w, h, d, plate=None):
     for k in (-1, 0, 1):
         cy = y + k * 0.3
         fz = z + d / 2
-        m.cyl(0.105, 0.105, 0.012, seg(lod, 10, 6), (x, cy, fz), 'lens', rot=(math.pi / 2, 0, 0))
+        if lod:
+            # the light level: a flat lens and a flat visor tilted over it
+            m.quad([(x - 0.1, cy - 0.1, fz + 0.002), (x + 0.1, cy - 0.1, fz + 0.002), (x + 0.1, cy + 0.1, fz + 0.002), (x - 0.1, cy + 0.1, fz + 0.002)], 'lens')
+            m.box(0.24, 0.015, 0.17, (x, cy + 0.12, fz + 0.08), 'housing', rot=(0.25, 0, 0))
+            continue
+        m.cyl(0.105, 0.105, 0.012, 10, (x, cy, fz), 'lens', rot=(math.pi / 2, 0, 0))
         # the visor: an open hood over the top half of each lens
         hood = []
         n = seg(lod, 6, 3)
@@ -131,7 +139,10 @@ def signal_head(m, lod, x, y, z, w, h, d, plate=None):
 
 def traffic_light(m, lod):
     s = seg(lod, 10, 6)
-    m.lathe([(0.2, 0), (0.2, 0.05), (0.16, 0.1), (0.14, 0.4), (0.12, 0.48)], s, 'pole', cap_top=False)
+    if lod == 0:
+        m.lathe([(0.2, 0), (0.2, 0.05), (0.16, 0.1), (0.14, 0.4), (0.12, 0.48)], s, 'pole', cap_top=False)
+    else:
+        m.lathe([(0.18, 0), (0.13, 0.12), (0.12, 0.48)], s, 'pole', cap_top=False, cap_bottom=False)
     m.cyl(0.12, 0.1, 5.9, s, (0, 0.48, 0), 'pole', caps=False)
     m.lathe([(0.1, 6.38), (0.12, 6.4), (0.06, 6.48), (0.0, 6.5)], s, 'pole', cap_bottom=False)
     # the mast arm, tapering, with a diagonal tie-rod
