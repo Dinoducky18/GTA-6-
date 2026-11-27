@@ -145,6 +145,9 @@ const EXPECT = {
     cloud: { drums: 'backbeat', subMin: 0.2 },
     indie: { drums: 'backbeat', subMin: 0.1 },
     synth: { drums: 'backbeat', subMin: 0.15 },
+    rage: { drums: 'half', subMin: 0.25 },
+    melo: { drums: 'half', subMin: 0.3 },
+    plugg: { drums: 'half', subMin: 0.2 },
 };
 
 const browser = await playwright.chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -164,7 +167,7 @@ try {
 
     const scenes = [];
     stations.forEach((st, k) => {
-        if (!want(k)) return;
+        if (!want(k) || st.mine) return;          // (My Music plays the player's own files: nothing to render here)
         scenes.push({ name: `station_${k}_0`, k, st, song: 0 });
         if (st.song) scenes.push({ name: `station_${k}_1`, k, st, song: 1 });
     });
@@ -251,8 +254,16 @@ try {
     }
     // ---- stations against each other
     const get = (id) => R[`station_${id}_0`];
+    const byGenre = (g) => { const k = stations.findIndex((s) => s.genre === g); return k >= 0 ? get(k) : null; };
+    // ---- the new stations (round 6): rage is the loudest-bassed and the brightest of the hip-hop ones, plugg the softest bass of the three
+    if (byGenre('rage') && byGenre('melo') && byGenre('plugg')) {
+        const r = byGenre('rage'), m = byGenre('melo'), p = byGenre('plugg');
+        check('rage: treble share against melodic trap and plugg (the fuzzed lead)', `${(100 * r.hi).toFixed(2)} % against ${(100 * m.hi).toFixed(2)} % and ${(100 * p.hi).toFixed(2)} %`, 'rage brighter than melodic trap', r.hi > m.hi);
+        check('rage, melodic trap, plugg: three different spectra', `${f1(diffDb(r.thirds, m.thirds))} / ${f1(diffDb(r.thirds, p.thirds))} / ${f1(diffDb(m.thirds, p.thirds))} dB`, 'each pair 1.5 dB or more apart', diffDb(r.thirds, m.thirds) >= 1.5 && diffDb(r.thirds, p.thirds) >= 1.5 && diffDb(m.thirds, p.thirds) >= 1.5);
+    }
     if (get(0) && get(5)) check('brightness: dance-pop treble share against trap', `${(100 * get(0).hi).toFixed(2)} % against ${(100 * get(5).hi).toFixed(2)} %`, 'pop brighter', get(0).hi > get(5).hi);
-    if (get(5)) { const others = Object.values(R).filter((x) => /^station_\d+_0$/.test(x.name) && x.name !== 'station_5_0').map((x) => x.sub); check('trap: sub bass share against every other station', `${(100 * get(5).sub).toFixed(0)} % against at most ${(100 * Math.max(...others)).toFixed(0)} %`, 'the most of all', others.every((v) => get(5).sub > v)); }
+    // (the 808 stations: trap, rage, melodic trap and plugg; trap must beat every station without an 808)
+    if (get(5)) { const eight = stations.map((s, k) => (['trap', 'rage', 'melo', 'plugg'].includes(s.genre) ? `station_${k}_0` : null)).filter(Boolean); const others = Object.values(R).filter((x) => /^station_\d+_0$/.test(x.name) && !eight.includes(x.name)).map((x) => x.sub); check('trap: sub bass share against every station without an 808', `${(100 * get(5).sub).toFixed(0)} % against at most ${(100 * Math.max(...others)).toFixed(0)} %`, 'the most of them', others.every((v) => get(5).sub > v)); }
     // ---- the themes
     if (R.theme_menu) {
         const x = R.theme_menu, A = x.A;

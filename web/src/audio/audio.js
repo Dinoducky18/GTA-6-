@@ -334,7 +334,8 @@ export class GameAudio {
             if (!this.radioText || tt !== this.nowTitle || this.shownStation !== this.station) {
                 const rs = STATIONS[this.station];
                 this.nowTitle = tt; this.shownStation = this.station;
-                this.radioText = `Radio: ${rs.name} (${rs.label})` + (tt ? `\n\u266A ${tt}` : '');
+                this.radioText = rs.mine ? `Radio: My Music\n${tt ? `Now playing: ${tt}` : this.radio.mine && this.radio.mine.songs.length ? 'Paused' : 'No songs yet: add them in the phone (Spotify)'}`
+                    : `Radio: ${rs.name} (${rs.label})` + (tt ? `\n\u266A ${tt}` : '');
             }
         } else if (!this.radioText || this.shownStation !== -1) { this.shownStation = -1; this.radioText = 'Radio off'; }
         game.ui.setRadio(inCar ? this.radioText : '');

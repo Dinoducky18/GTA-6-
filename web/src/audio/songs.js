@@ -25,6 +25,7 @@
 
 import { makeImpulse, rng32 } from './dsp.js';
 import { KIT_ORDER, makeSound, BASE808 } from './kit.js';
+import { NEW_STATIONS, NEW_MIX, NEW_GEN, NEW_KICK } from './songs_new.js';
 
 const hz = (n) => 440 * Math.pow(2, (n - 69) / 12);
 const hashf = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -131,6 +132,8 @@ export const SONG_STATIONS = [
         ident: { notes: [0, 7, 12, 19], vowel: 'a' },
     },
 ];
+// rage, melodic trap and plugg (songs_new.js): stations 9, 10 and 11 on the dial
+SONG_STATIONS.push(...NEW_STATIONS);
 for (const st of SONG_STATIONS) {
     st.song = true; st.songCount = st.titles.length;
     // the first chord of the first loop, for the station's jingle and for anything that wants a key
@@ -251,7 +254,9 @@ const MIX = {
     cloud: { chord: 0.47, bass: 0.23, lead: 0.9, vox: 0.68, drum: 0.51, hallC: 0.35, hallL: 0.4, hallV: 0.55, echoL: 0.3, echoV: 0.35, chordCut: 5200, trim: 1.0, crackle: 0.012 },
 };
 
-const KICK_OF = { pop: 'kickPop', indie: 'kickSoft', synth: 'kickPop', boom: 'kickBoom', trap: 'kickTrap', cloud: 'kickSoft' };
+Object.assign(MIX, NEW_MIX);
+
+const KICK_OF = { pop: 'kickPop', indie: 'kickSoft', synth: 'kickPop', boom: 'kickBoom', trap: 'kickTrap', cloud: 'kickSoft', ...NEW_KICK };
 const pv = (c) => (c === 'x' ? 1 : c === 'X' ? 1.2 : c === 'o' ? 0.6 : c === 'g' ? 0.3 : 0);
 
 export class Band {
@@ -584,9 +589,19 @@ function gPop(st, S, B, i, t, spb, v, step) {
     // voices: ooh and ah behind the chorus, chopped "ah" on the off-beats, a "hey" at the turn
     if (chorus) {
         if (i === 0 || i === 8) this.choir(t, B.vo.slice(1, 4), spb * 7.5, i === 0 ? 'a' : 'o', 0.05 * v, { fs: 1.15 });
-        if ((i === 3 || i === 7 || i === 10 || i === 13) && H > 0.25) this.sing(t, B.vo[(i + step) % B.vo.length] + 12, spb * 1.4, 'a', 0.06 * v, this.vox, { from: 0.95, hard: true, fs: 1.15, rel: 0.03 });
+        // vocal chops: a high voice (formants raised as a woman's are) cut into sixteenths that follow the tune,
+        // each a quick scoop up to its note; a stutter of the same syllable on the bar's last beat
+        const CH = 'x..x..x.x.x..x..', vow = ['a', 'i', 'e', 'a', 'o'];
+        if (CH[i] !== '.' && H > 0.15) {
+            let nt = B.vo[(i + B.b) % B.vo.length] + 12;
+            for (const [s0, n] of B.mel) if (s0 <= i) nt = n + 12;
+            while (nt > 86) nt -= 12;
+            this.sing(t, nt, spb * (i === 6 || i === 13 ? 1.8 : 1.1), vow[(i + B.b) % vow.length], 0.065 * v, this.vox, { from: 0.93, glide: 0.02, hard: i % 4 === 0, fs: 1.28, rel: 0.025, atk: 0.006, vib: i === 6 ? 20 : 0 });
+        }
+        if (B.b % 4 === 3 && i >= 12) this.sing(t, B.vo[2] + 24 > 88 ? B.vo[2] + 12 : B.vo[2] + 24, spb * 0.55, 'a', (0.03 + 0.012 * (i - 12)) * v, this.vox, { fs: 1.3, rel: 0.015, atk: 0.003, hard: true });
         if (B.last && i === 14) this.shout(t, B.vo[2] + 12, 0.07, 'hey', 1.15);
-    } else if (verse && i === 14 && B.b % 2 === 1) this.sing(t, B.vo[2] + 12, spb * 2, 'o', 0.05 * v, this.vox, { from: 0.94, fs: 1.15, vib: 12, atk: 0.02 });
+    } else if (verse && i === 14 && B.b % 2 === 1) this.sing(t, B.vo[2] + 12, spb * 2, 'o', 0.05 * v, this.vox, { from: 0.94, fs: 1.28, vib: 14, atk: 0.02 });
+    else if (verse && B.b % 4 === 1 && (i === 10 || i === 11)) this.sing(t, B.vo[1] + 12 + (i === 11 ? 2 : 0), spb * 0.9, 'i', 0.04 * v, this.vox, { from: 0.95, fs: 1.28, rel: 0.02, hard: true });
     else if (bridge && i === 0) this.choir(t, B.vo.slice(0, 3).map((n) => n + 12), bar16 * 0.95, 'a', 0.05 * v, { fs: 1.15 });
 }
 
@@ -828,4 +843,4 @@ function gCloud(st, S, B, i, t, spb, v, step) {
     if (intro || (bridge && B.b < 1)) if (i % 8 === 0) this.bell(t, B.vo[(i / 8 + B.b) % 3 + 1] + 12, 1.2, 0.05, this.lead);
 }
 
-const GEN = { pop: gPop, indie: gIndie, synth: gSynth, boom: gBoom, trap: gTrap, cloud: gCloud };
+const GEN = { pop: gPop, indie: gIndie, synth: gSynth, boom: gBoom, trap: gTrap, cloud: gCloud, ...NEW_GEN };
