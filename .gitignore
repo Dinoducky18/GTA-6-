@@ -15,3 +15,4 @@ web/dist/
 web/tools/__pycache__/
 web/test/shots/wip*
 web/tools/miami/cache/
+web/test/shots/
