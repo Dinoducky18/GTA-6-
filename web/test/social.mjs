@@ -12,6 +12,8 @@
 //           record says), Backspace puts everything back and returns to the feed
 //   photo   a photograph from the phone's camera is posted to the feed (real keys)
 //   fame    three clips bring the first fame level and a sponsor's message with money
+//   street  a livestreamer (LIVE post, the stick, a reaction and their clip); a fan who asks for
+//           a selfie at fame 3 (E) and posts it
 //   news    an explosion brings a BREAKING post, the news helicopter (it arrives and
 //           circles) and the van; the TV of a room shows the report; the helicopter can be shot down
 //   tv      in a bar (the set on its wall): the report on the television, seen from in front of it
@@ -29,7 +31,7 @@ const html = process.env.NH_HTML ? path.resolve(process.env.NH_HTML) : path.reso
 if (!fs.existsSync(html)) { console.error(`${html} is missing: run node web/build.mjs --lite first`); process.exit(2); }
 const shotDir = path.resolve(here, 'shots');
 fs.mkdirSync(shotDir, { recursive: true });
-const ALL = ['crash', 'replay', 'photo', 'fame', 'news', 'tv', 'save', 'cost'];
+const ALL = ['crash', 'replay', 'photo', 'fame', 'street', 'news', 'tv', 'save', 'cost'];
 const parts = process.argv.slice(2).filter((a) => ALL.includes(a));
 const run = (p) => !parts.length || parts.includes(p);
 
@@ -224,6 +226,60 @@ try {
         check(f1.clips >= 3, `three clips in the feed (${f1.clips})`);
         check(f1.fame > f0.fame, `fame goes up after three clips (${f0.fame} -> ${f1.fame}, ${f1.followers} followers)`);
         check(!!f1.sponsor && f1.money > f0.money, 'a sponsor writes and pays at the new level');
+    }
+
+    // ------------------------------------------------------------------ street: a streamer, a fan
+    if (run('street')) {
+        // on foot, people about on the pavement round the player
+        await ev(() => { const g = window.__NH; if (g.mode === 'drive' && g.vehicle) { g.vehicle.vel.set(0, 0, 0); g.exitVehicle(true); } if (g.police) g.police.wanted = 0; g.hour = 13; });
+        await frames(20);
+        await ev(() => { const g = window.__NH, sq = g.people && g.people.seq; if (sq && sq.player && sq.player.finish) sq.player.finish(true); });
+        const people = () => ev(() => {
+            const g = window.__NH, P = g.player.pos, plan = g.world.plan, nr = plan.nearestRoad(P.x, P.z, 60), peds = g.peds;
+            if (!nr) return 0;
+            let n = 0;
+            for (let i = 0; i < 6; i++) { const e = nr.edge, t = Math.max(peds.inset0(e) + 0.5, Math.min(peds.inset1(e) - 0.5, nr.t * e.len + (i - 2.5) * 6)); const p = peds.spawnAt(e, i % 2 ? 1 : -1, t, 1); if (p) n++; }
+            return n;
+        });
+        log(`people about: ${await people()}`);
+        await frames(5);
+        // a streamer: the timer run down; one 15 to 55 m away goes live
+        await ev(() => { const g = window.__NH, S = g.social, P = g.player.pos; for (const p of g.peds.list) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < 15) { p.x += (p.x - P.x) / (d || 1) * (18 - d); p.z += (p.z - P.z) / (d || 1) * (18 - d); } } S.streamT = 0; });
+        await until(() => !!window.__NH.social.streamer, null, 60000).catch(() => {});
+        const st = await ev(() => { const g = window.__NH, S = g.social, s = S.streamer; if (!s) return null; const post = S.posts.find((p) => p.kind === 'live'); return { live: !!post && post.live, user: s.user, gesture: g.people.gestureOf(s.p), stick: g.people.pedFigs.get(s.p) ? g.people.pedFigs.get(s.p).fig.held === S.stick : null, title: post && post.text }; });
+        log(`streamer ${JSON.stringify(st)}`);
+        check(st && st.live && st.gesture === 'stream', `a townsperson livestreams in the street, a LIVE post in the feed (${st && st.title})`);
+        if (st) {
+            await ev(() => { const g = window.__NH, p = g.social.streamer.p; const cx = p.x + Math.sin(p.yaw) * 2.6 + Math.cos(p.yaw) * 1.2, cz = p.z + Math.cos(p.yaw) * 2.6 - Math.sin(p.yaw) * 1.2; g.debugCam = { x: cx, y: (p.y || 0) + 1.6, z: cz, yaw: Math.atan2(p.x - cx, p.z - cz), pitch: -0.05 }; g.ui.showHud(false); });
+            await pic('08_streamer');
+            await ev(() => { window.__NH.debugCam = null; window.__NH.ui.showHud(true); });
+            // something wild beside them: they react, and their view is a clip
+            const r = await ev(() => { const g = window.__NH, S = g.social, p = S.streamer.p, v0 = S.streamer.viewers; S.lastKind = {}; S.lastClip = -1e9; S.incident('fight', { x: p.x + 8, y: p.y, z: p.z + 3 }, { weight: 1 }); return { v0, v1: S.streamer.viewers, pending: S.pending.filter((c) => c.user === S.streamer.user).length }; });
+            check(r.v1 > r.v0 && r.pending === 1, `the streamer reacts to something wild near them (viewers ${r.v0} -> ${r.v1}) and films it`);
+        }
+        // a fan, at fame 3: comes over and asks for a selfie, E takes it
+        await ev(() => { const g = window.__NH, S = g.social; if (S.streamer) S.endStream(); S.followers = 12000; S.peak = 5; S.fanT = 0; for (const p of g.peds.list) { p.filming = false; p.streamer = false; if (p.mode === 'idle') p.mode = 'walk'; } });
+        await people();
+        let fan = null;
+        for (let k = 0; k < 8 && !fan; k++) {
+            await ev(() => { const g = window.__NH, S = g.social; S.fanT = 0; });
+            await frames(6);
+            fan = await ev(() => { const S = window.__NH.social; return S.fan ? { asked: S.fan.asked } : null; });
+        }
+        check(!!fan, 'at fame 3 a townsperson recognises the player and comes over');
+        if (fan) {
+            await until(() => { const g = window.__NH, f = g.social.fan; return !f || (f.asked && Math.hypot(f.p.x - g.player.pos.x, f.p.z - g.player.pos.z) < 3.5); }, null, 120000).catch(() => {});
+            await frames(3);
+            const hint = await ev(() => document.getElementById('crimehint').textContent);
+            const n0 = await ev(() => window.__NH.social.stats.selfies);
+            await ev(() => { if (document.pointerLockElement) { window.__NH.input.releasing = true; document.exitPointerLock(); } });
+            await page.keyboard.down('KeyE'); await frames(2); await page.keyboard.up('KeyE');
+            await frames(3);
+            const n1 = await ev(() => ({ selfies: window.__NH.social.stats.selfies, post: (window.__NH.social.posts.find((p) => p.kind === 'fan') || {}).text }));
+            log(`fan: hint "${hint}", ${JSON.stringify(n1)}`);
+            check(/selfie/i.test(hint) && n1.selfies === n0 + 1 && !!n1.post, 'the fan asks for a selfie (E) and posts it');
+        }
+        await ev(() => { const S = window.__NH.social; S.followers = 0; S.peak = 0; });
     }
 
     // ------------------------------------------------------------------ news
