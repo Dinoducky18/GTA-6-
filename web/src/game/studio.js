@@ -18,6 +18,8 @@ import { prebuild } from '../vehicles/carprebuild.js';
 import { NEAR } from '../ai/traffic.js';
 import { PARKED_NEAR } from '../ai/parked.js';
 import { VARIANTS } from '../vehicles/carprofiles.js';
+import { vehLod, vehStats } from '../vehicles/vehglb.js';
+import { carMaterial, setFinish } from '../vehicles/carmaterial.js';
 
 export function runStudio(renderer, canvas) {
     document.querySelectorAll('.screen, #hud, #loading').forEach((e) => e.classList.add('hidden'));
@@ -102,6 +104,17 @@ export function runStudio(renderer, canvas) {
         setQuality(q) { st.quality = q; if (st.pool) st.pool.setQuality(q); st.need = 4; },
         wind(x, z, gust = 1) { if (st.pool && st.pool.hair) { st.pool.hair.wind.set(x, 0, z); st.pool.hair.gust = gust; } },
         groundAt: () => 0,
+        // a vehicle modelled in Blender (vehicles/vehglb.js: heli, lightplane, boat) with every part, at y
+        addModel(name, x = 0, z = 0, yaw = 0, { paint = 0x16224a, y = 0, night = false } = {}) {
+            const mat = carMaterial({}), g = new THREE.Group();
+            setFinish(mat, 'gloss', paint);
+            mat.userData.uState.value.set(1, 0, 1, 0); mat.userData.uNight.value = night ? 1 : 0;
+            for (const part of ['body', 'rotor', 'tailrotor', 'prop']) { const l = vehLod(name, part, mat); if (l) g.add(l); }
+            g.position.set(x, y, z); g.rotation.y = yaw;
+            scene.add(g); st.cars.push({ group: g }); st.need = 4;
+            return g.children.length;
+        },
+        modelStats: () => vehStats(),
         // a flight of steps and a kerb to walk over (the ground the feet are planted on)
         steps(x0 = 0, n = 5, rise = 0.17, run = 0.3, width = 4) {
             const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0x8a8d92, roughness: 0.9 });

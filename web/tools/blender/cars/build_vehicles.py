@@ -120,11 +120,13 @@ def loft(part, rings, pick, cap0=True, cap1=True):
     vs = [[bm.verts.new(g(*p)) for p in r] for r in rings]
     n = len(rings[0])
     faces = []
+    around = {}
     for i in range(len(vs) - 1):
         for k in range(n):
             k2 = (k + 1) % n
             f = bm.faces.new((vs[i][k], vs[i][k2], vs[i + 1][k2], vs[i + 1][k]))
             faces.append(f)
+            around[f] = 360.0 * (k + 0.5) / n
     if cap0:
         faces.append(bm.faces.new(list(reversed(vs[0]))))
     if cap1:
@@ -133,8 +135,13 @@ def loft(part, rings, pick, cap0=True, cap1=True):
     for f in faces:
         c = f.calc_center_median()
         gc = (c.x, c.z, -c.y)
+        # ANGLE: where the face is round the section (0 the left side, 90 the top, 180 the right,
+        # 270 the bottom), so that windows and stripes can follow the grid instead of stepping across it
+        ANGLE[0] = around.get(f, -1.0)
         f.material_index = part.mat(pick(gc, f.normal))
     return faces
+
+ANGLE = [0.0]
 
 def tube(part, path, r, matname, seg=8, caps=True):
     rings = []
@@ -376,18 +383,20 @@ def heli():
 
     def pick(c, n):
         x, y, z = c
+        a = ANGLE[0]
+        up = a if a <= 90 else 180 - a if a <= 180 else a - 360    # -90 (belly) .. 90 (top), either side
         # windscreen, chin windows, the windows of the front and rear doors
-        if z > 1.62 and y > -0.3:
+        if z > 1.62 and up > -12:
             return 'GLASS'
-        if z > 1.95 and -0.66 < y <= -0.3 and abs(x) > 0.12:
+        if z > 1.95 and -40 < up <= -12 and 200 < a < 340 and not 262 < a < 278:
             return 'GLASS'
-        if 1.0 < z < 1.55 and -0.12 < y < 0.86 and abs(x) > 0.5:
+        if 1.0 < z < 1.55 and -6 < up < 48:
             return 'GLASS'
-        if -0.62 < z < 0.88 and 0.2 < y < 0.86 and abs(x) > 0.55:
+        if -0.62 < z < 0.88 and 10 < up < 46:
             return 'GLASS'
-        if y < -0.55 and z > -1.0:
+        if up < -58 and z > -1.0:
             return 'TRIM'                              # the belly
-        if -0.42 < y < -0.18 and z > -2.2:
+        if -34 < up < -16 and z > -2.2:
             return 'WHITE'                             # the band along the side
         return 'PAINT'
     loft(B, rings, pick)
@@ -504,17 +513,20 @@ def lightplane():
     S = [(4.25, 1.45, 0.3, 0.3, 2.0), (4.05, 1.45, 0.86, 0.82, 2.4), (3.4, 1.5, 1.08, 1.0, 2.8), (2.75, 1.6, 1.12, 1.18, 3.0),
          (2.2, 1.7, 1.16, 1.36, 3.2), (1.0, 1.7, 1.18, 1.38, 3.4), (0.0, 1.72, 1.1, 1.3, 3.2), (-1.0, 1.8, 0.8, 0.98, 2.8),
          (-2.4, 1.9, 0.5, 0.66, 2.4), (-3.8, 1.98, 0.28, 0.44, 2.2), (-4.45, 2.0, 0.14, 0.3, 2.0)]
-    rings = [ring(0, cy, z, w, h, e, 36) for z, cy, w, h, e in refine(S, 2)]
+    rings = [ring(0, cy, z, w, h, e, 56) for z, cy, w, h, e in refine(S, 4)]
 
     def pick(c, n):
         x, y, z = c
-        if 2.25 < z < 2.95 and y > 1.95:
+        a = ANGLE[0]
+        side = min(abs(a - 0), abs(a - 360), abs(a - 180))         # degrees above (+) the side line, either side
+        up = a if a <= 90 else 180 - a if a <= 180 else -1
+        if 2.25 < z < 2.95 and 52 < up <= 90:
             return 'GLASS'                                         # windscreen
-        if -0.4 < z < 2.2 and 1.78 < y < 2.28 and abs(x) > 0.42:
+        if -0.35 < z < 2.15 and 14 < up < 44:
             return 'GLASS'                                         # side windows
-        if -0.9 < z < -0.3 and 1.86 < y < 2.2 and abs(x) > 0.28:
+        if -0.95 < z < -0.45 and 16 < up < 40:
             return 'GLASS'                                         # rear windows
-        if 1.12 < y < 1.38:
+        if 190 < a < 350 and (a < 214 or a > 326):
             return 'ACCENT'                                        # the stripe
         return 'PAINT'
     loft(B, rings, pick)
@@ -596,7 +608,9 @@ def boat():
         deck = 0.9 + 0.38 * t * t
         chine = keel * 0.32 + 0.12 * t
         half = [(0, keel), (w * 0.45, keel * 0.65 + 0.05 * t), (w * 0.86, chine), (w * 0.9, chine + 0.04), (w * 1.0, 0.25), (w * 1.02, deck * 0.7), (w * 1.0, deck)]
-        pts = [(x, y, z) for x, y in half] + [(-x, y, z) for x, y in reversed(half[1:])]
+        # the stem rakes forward: the higher a point, the further forward at the bow
+        rk = lambda y: z + 0.5 * t ** 4 * max(0.0, min(1.0, (y - keel) / 1.6))
+        pts = [(x, y, rk(y)) for x, y in half] + [(-x, y, rk(y)) for x, y in reversed(half[1:])]
         rings.append(pts)
     # (the last ring is the bow point: shrink it)
     def pick(c, n):
@@ -609,12 +623,13 @@ def boat():
     loft(B, rings, pick, cap0=True, cap1=False)
     # deck: the cockpit floor and the gunwale caps (inner walls a little inside the hull)
     inner = []
-    for i in range(1, N):
+    for i in range(1, N + 1):
         t = i / N
         z = -L / 2 + t * L
         w = (W / 2 - 0.12) * (1 if t < 0.55 else math.cos((t - 0.55) / 0.45 * math.pi / 2) ** 0.75)
         deck = 0.9 + 0.38 * t * t
-        inner.append((max(w, 0.02), deck, z))
+        keel = -0.56 + 0.22 * t + 0.35 * max(0, t - 0.75) ** 2 * 8
+        inner.append((max(w, 0.02), deck, z + 0.5 * t ** 4 * max(0.0, min(1.0, (deck - keel) / 1.6)) - 0.05 * t))
     bm = B.bm
     fl = B.mat('DECK'); cap = B.mat('WHITE')
     for a, b in zip(inner[:-1], inner[1:]):
