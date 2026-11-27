@@ -484,6 +484,7 @@ export class Style {
     differs() { const d = this.draft, b = this.base; return !!d && (JSON.stringify(d.worn) !== JSON.stringify(b.worn) || JSON.stringify(d.hair) !== JSON.stringify(b.hair) || JSON.stringify(d.tats) !== JSON.stringify(b.tats)); }
 
     // (what a shop sells: a brand store its brands (data/clothing_brands.js), otherwise its band)
+    priceOf(id) { const it = ITEM.get(id); return it ? it.price : 0; }
     sells(site, it) { return site.sells ? site.sells(it) : it.band === site.band; }
     catsOf(site) { const f = this.isFemale(this.who); return CATS.map((c) => c[0]).filter((cat) => ITEMS.some((it) => this.sells(site, it) && it.cat === cat && (it.for !== 'f' || f))); }
     // What would be paid now: [label, price]

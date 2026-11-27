@@ -101,7 +101,7 @@ export class Places {
             // lettering over the door (extra.sign: { text, bg, color } for the shops of other systems)
             const sg = extra.sign || {}, text = (sg.text || name).toUpperCase();
             const tex = makeTextTexture(text, { w: 1024, h: 128, bg: sg.bg || (kind === 'gunstore' ? '#051A53' : '#F4F8FF'), color: sg.color || (kind === 'gunstore' ? '#FFC837' : '#051A53'), size: text.length > 18 ? 62 : 78 });
-            const w = Math.min(9, 0.42 * text.length + 1.2);
+            const w = Math.min(9, (0.42 * text.length + 1.2) * (sg.scale || 1));      // (sg.scale: the big stores' signs are bigger, game/stores.js)
             const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 8), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
             m.position.set(d.x + d.nx * 0.22, inf.ground + 3.05, d.z + d.nz * 0.22);
             m.rotation.y = Math.atan2(d.nx, d.nz);

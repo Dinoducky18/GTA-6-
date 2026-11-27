@@ -165,11 +165,13 @@ export class WeatherSim {
     updateSyn() {
         const s = this.syn, t = this.t, sd = this.seed;
         s.doy = this.dayOfYear();
-        s.tmean = 15 + 10 * Math.cos(TAU * (s.doy - 200) / 365);
+        // (the game's own calendar is Miami's: warm all year, drier skies; a season asked for by name keeps the old temperate one)
+        const miami = this.season === 'auto';
+        s.tmean = miami ? 25 + 4 * Math.cos(TAU * (s.doy - 200) / 365) : 15 + 10 * Math.cos(TAU * (s.doy - 200) / 365);
         const P = 1013 + 11 * n1(t / 56 + 3.1, sd + 1) + 5 * n1(t / 17 + 9.7, sd + 2);
         s.dP = P - s.P; s.P = P;
         s.unsettled = clamp((1017 - P) / 15, 0, 1);
-        s.H = clamp(0.52 + 0.24 * n1(t / 38 + 1.3, sd + 3) + 0.2 * (s.unsettled - 0.35), 0.12, 0.98);
+        s.H = clamp((miami ? 0.45 : 0.52) + 0.24 * n1(t / 38 + 1.3, sd + 3) + 0.2 * (s.unsettled - 0.35), 0.12, 0.98);
         s.Ta = 5 * n1(t / 84 + 5.5, sd + 4);
         s.dir = 0.7 + 2.4 * n1(t / 64 + 2.2, sd + 5) + 0.5 * n1(t / 15, sd + 6);
         s.wx = Math.sin(s.dir); s.wz = Math.cos(s.dir);

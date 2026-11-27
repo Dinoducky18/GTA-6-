@@ -40,12 +40,12 @@ const CELLS = [
     ['diner', 'DINER', ''], ['diner', 'EAT', 'arrow'], ['diner', 'OPEN 24H', ''], ['diner', 'BURGERS', ''],
     ['motel', 'MOTEL', 'arrow'], ['motel', 'VACANCY', ''], ['motel', 'STARLITE', 'star'], ['pharmacy', 'PHARMACY', 'cross'],
     ['pharmacy', '+', 'cross'], ['shop', 'OPEN', ''], ['shop', 'PIZZA', ''], ['shop', 'TATTOO', 'heart'],
-    ['shop', 'LAUNDRY', ''], ['shop', 'LIQUOR', ''], ['shop', 'NAILS', 'heart'], ['shop', 'ARCADE', 'star'],
+    ['shop', 'LAVANDERIA', ''], ['shop', 'CAFECITO', ''], ['shop', 'NAILS', 'heart'], ['shop', 'ARCADE', 'star'],
 ];
 const BY_KIND = {};
 CELLS.forEach((c, i) => { (BY_KIND[c[0]] || (BY_KIND[c[0]] = [])).push(i); });
 BY_KIND.neon = BY_KIND.club;
-const KIND_COLOURS = { club: [1, 0, 5, 0], bar: [2, 1, 0, 4], hotel: [0, 6, 1], diner: [4, 0, 2], motel: [4, 1, 2], pharmacy: [3], shop: [4, 0, 2, 1, 3] };
+const KIND_COLOURS = { club: [1, 0, 5, 0], bar: [2, 1, 0, 4], hotel: [1, 0, 5, 1], diner: [4, 0, 2], motel: [4, 1, 2], pharmacy: [3], shop: [4, 0, 2, 1, 3] };
 const BUSY = new Set(['downtown', 'old', 'midtown', 'blocks', 'beach', 'deco', 'towers', 'town', 'village']);
 
 const hash = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };

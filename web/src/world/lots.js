@@ -888,7 +888,7 @@ export function populate(plan, seed, opts = {}) {
     // metres (0: none, but avenues are always lit), street trees, how much furniture
     // stands on the pavement, how full the parking lanes are.
     const STREETS = {
-        downtown: { lamp: 30, tree: 13, furn: 1, park: 0.5, palmAve: true }, midtown: { lamp: 30, tree: 13, furn: 0.8, park: 0.32, palmAve: true },
+        downtown: { lamp: 30, tree: 13, palm: true, furn: 1, park: 0.5 }, midtown: { lamp: 30, tree: 13, furn: 0.8, park: 0.32, palmAve: true },
         beach: { lamp: 30, tree: 12, palm: true, furn: 1, park: 0.45 }, old: { lamp: 30, tree: 0, furn: 1, park: 0.55 },
         blocks: { lamp: 30, tree: 16, furn: 0.8, park: 0.36, palmAve: true }, villas: { lamp: 30, tree: 14, furn: 1, park: 0.22, noMail: true, palmAve: true },
         docks: { lamp: 30, tree: 0, furn: 1, park: 0.3, vans: true }, industry: { lamp: 30, tree: 0, furn: 1, park: 0.3, vans: true },
@@ -899,7 +899,7 @@ export function populate(plan, seed, opts = {}) {
         farm: { lamp: 0, tree: 0, furn: 0, park: 0, posts: 0.1 }, forest: { lamp: 0, tree: 0, furn: 0, park: 0, posts: 0.25 },
         woods: { lamp: 0, tree: 0, furn: 0, park: 0, posts: 0.25 }, quarry: { lamp: 0, tree: 0, furn: 0, park: 0 },
         // the coastal city (world/districts/)
-        deco: { lamp: 30, tree: 11, palm: true, furn: 0.8, park: 0.4 }, towers: { lamp: 28, tree: 12, furn: 1, park: 0.4, palmAve: true },
+        deco: { lamp: 30, tree: 11, palm: true, furn: 0.8, park: 0.4 }, towers: { lamp: 28, tree: 12, palm: true, furn: 1, park: 0.4 },
         marina: { lamp: 36, tree: 12, palm: true, furn: 0.3, park: 0.15, noMail: true }, port: { lamp: 30, tree: 0, furn: 0.6, park: 0.25, vans: true },
         airport: { lamp: 30, tree: 18, palm: true, furn: 0.3, park: 0.1 }, civic: { lamp: 30, tree: 10, palmAve: true, furn: 0.8, park: 0.35 },
     };

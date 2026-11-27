@@ -3954,6 +3954,103 @@ bold designs read, fine ones blur; at the far level of detail (the painted stand
 ink and gloves are not drawn. The keepers' lines are spoken by the speech synthesiser
 of the page where there is one. Frame rates on a real graphics card were not measured.
 
+## Real stores, real clothing brands and Miami (`game/stores.js`, `data/chains.js`, `data/clothing_brands.js`, `data/miami.js`)
+
+The owner asked for real places (Walmart, Target ...), real clothes and Miami. Real names are
+plain lettering and text only, as everywhere else in the game: never a logo, a mark, a mascot
+or copied artwork; a store's colours are plain paint on its sign box and colour band.
+
+| File | What it does |
+| --- | --- |
+| `data/chains.js` | the 18 chains: Walmart, Target, Publix, Best Buy, Apple, The Home Depot, AutoZone, CVS, Walgreens, 7-Eleven, Wawa, McDonald's, Chick-fil-A, Taco Bell, Starbucks, and the petrol stations' shops Shell, Chevron, Exxon. Each: name, sign colours, colour band, what the building is inside (shop, restaurant, petrol station shop), map kind, catalogue in dollars. The phones a store sells. The sign colours of the other real names of the sign atlas. Plain data |
+| `game/storesites.js` | where the 59 stores are, by rule from the plan (county, kind of district, class of road; big boxes on avenues, at least one of every chain), like the clothes shops. Plain data |
+| `game/stores.js` | `game.stores`: the rings at the doors, the blips, binding a store to a building (`game.places.set`: the chain's name over the door in its colours, the room inside), the menu, what a thing bought does, the phone's look |
+| `data/clothing_brands.js` | real brands over the clothes catalogue (`styledata.js` is not rewritten): brand, model and price for 96 item ids, 20 new items (Nike Air Force 1 in black, Jordan 4 and 1, Adidas Samba and Yeezy Slide, New Balance 550, Vans Sk8-Hi, Puma Suede, Supreme and Essentials hoodies, Gallery Dept, Chrome Hearts, Off-White, Balenciaga, a Moncler puffer, a Canada Goose bomber, a Louis Vuitton backpack ...), and the brand stores the 18 clothes shops become |
+| `data/miami.js` | the Miami names: districts, counties, landmarks, the sea, the police, the main roads (`streetName`), Florida plates, and `miamify(text)` for the old names in any text |
+| `data/miami_apply.js` | imported first by `game.js`: puts the Miami names into the missions, the story, the cast, people's and the phone's lines and the DJs' lines (strings only, never a key or an id); `installMiami(game)` does the places named while the map is built |
+
+**What a store sells and what it does.** E at the ring at the door, or at the counter in its
+room, opens the menu (the small panel, `game.panel`), by aisle. Food and drink give health back
+(a Big Mac meal +45, a Publix chicken tender sub +40, a Slurpee +8, a first aid kit full health);
+clothes go to the wardrobe (`game.style`); a phone (prepaid flip, Samsung Galaxy S24, Google Pixel 9,
+iPhone 16 in three colours) changes the phone's case and frame (`progress.phoneModel`, saved);
+tools are the crime system's (crowbar, knife, petrol can, grill lighter, spray paint, a baseball
+bat); AutoZone repairs the car you came in or washes it; Walmart's and Target's clothing aisle
+opens the clothes screen with Target's clothes. Prices are in dollars.
+
+| | Miami | West Dade | South Dade |
+| --- | --- | --- | --- |
+| Walmart / Target / Publix | 1 / 2 / 3 | 2 / 2 / 3 | 1 / 0 / 1 |
+| Best Buy / Apple / The Home Depot / AutoZone | 1 / 1 / 1 / 2 | 1 / 0 / 1 / 1 | 0 / 0 / 0 / 1 |
+| CVS / Walgreens / 7-Eleven / Wawa | 2 / 2 / 3 / 2 | 1 / 2 / 1 / 2 | 0 / 1 / 0 / 1 |
+| McDonald's / Chick-fil-A / Taco Bell / Starbucks | 3 / 2 / 2 / 3 | 2 / 2 / 1 / 2 | 1 / 0 / 0 / 0 |
+
+(asked for; what fits on the map is placed: 59 on the standard map, `stores.mjs` prints them.)
+On the maps: three kinds for the legend (Stores; Pharmacies and convenience stores; Food and
+coffee), each blip with the store's real name, so the phone's Maps list shows them too. Every
+other building with an ordinary shop, cafe or petrol station shop downstairs opens as a chain
+as well: the robbery shop's name where the crimes chose it (they are 7-Eleven, Wawa, CVS and
+Walgreens now), else the chain whose sign stands on its front, else one by its id. Robbing a
+store works as before (`crime/robbery.js` reads the tills and keepers of the room).
+
+**Signs.** Each chain looks the same everywhere: the sign atlas (`world/textures.js`) paints a
+chain's name in its own colours (Walmart blue and yellow, Target red, Publix green ...), the
+same 2048 x 3060 texture as before cut into 36 rows instead of 30, so 144 signs fit (there were
+121 names for 120 places: the last one showed the first). The petrol canopies carry Shell,
+Chevron or Exxon and the chain's colour band; the malls' two anchors are Walmart, Target, Best
+Buy, Publix or The Home Depot; Little Havana's shop fronts have one sign in two in Spanish
+(Cafe Cubano, Ventanita, Farmacia, Panaderia, Bodega, Lavanderia); the neon atlas has
+LAVANDERIA and CAFECITO; some places carry their Miami names (`brands.js SIGN_TEXT`: Hard Rock
+Stadium, Miami Intl (MIA), PortMiami, Bayside Marina, Perez Art Museum, Miami-Dade Police, the
+Ocean Drive hotels The Carlyle, Colony, Breakwater, The Tides, Cardozo, Clevelander, Avalon,
+The Leslie).
+
+**The hook for the building pieces.** A building a store takes gets `chain` (the chain's id)
+and `chainBand` (its colour) on its record (`interiors.reg.rec(id)`, the `world.content.boxes`
+entry), and `interiors.reg.special.get(id).chain`. `game.stores.chainAt(x, z)` gives the chain
+of the store nearest a point. Building geometry is not changed by this piece.
+
+**Clothes.** The clothes keep their ids (saves load); the name is now brand and model
+("Nike Air Force 1 '07 (white)", "Jordan 4 Retro (fire red)", "Gucci Tailored Jacket
+(midnight)"), and the brand sets the price: luxury is dear (Gucci, Louis Vuitton, Balenciaga,
+Chrome Hearts, Off-White, Moncler, Canada Goose: $390 to $4,800). The clothes shops are brand
+stores: Target and Foot Locker (the discount band), Nike, Supreme, Foot Locker and Ralph Lauren
+(the high street), Gucci and Louis Vuitton (designer, Miami only), Carhartt (work wear, South
+Dade only). Each sells its brands (Nike: Nike and Jordan; Foot Locker: the trainer brands;
+Supreme: Supreme, Stussy, Essentials, Gallery Dept; Gucci and Louis Vuitton: the luxury houses)
+and, where it has them, the plain things of its band (`style.js sells`).
+
+**Miami.** The city is Miami, the counties Miami-Dade, West Dade (Kendall, Doral, Hialeah)
+and South Dade (Homestead and the Everglades edge). The districts: Coral Beach is South Beach,
+Palm Isles Star Island, Bayfront Brickell, Seaport PortMiami, Meridian International Miami
+International (MIA), Founders Park the Stadium District, Downtown Core Downtown Miami, the Old
+Quarter Little Havana, Northgate Wynwood, the Rustbelt Allapattah, Sunset Hills Coral Gables,
+Pine Ridge Coconut Grove, Midtown Midtown Miami, Uptown Edgewater; Brightwater is Kendall, Maple
+Glen Doral, Fairview Hialeah; Cedar Fork Homestead, Amber Fields Redland, Blackpine Forest the
+Everglades (all in `miami.js DISTRICT_NAMES`; `DISTRICTS[i].old` keeps the old name). Streets:
+I-95, the Dolphin Expressway, Florida's Turnpike, US-1 and US-27 on the five highways; Ocean
+Drive, Collins and Washington Avenue on South Beach; Brickell Avenue; Biscayne Boulevard and
+Flagler Street downtown; Calle Ocho (SW 8th Street) in Little Havana; the MacArthur, Venetian
+and Rickenbacker Causeways over the water; elsewhere Miami's grid (NW 36th Street, SW 137th
+Avenue ...). The sea is Biscayne Bay, the police Miami-Dade Police, the ambulance Miami-Dade
+Fire Rescue, the loading screen and the save line say Miami, the cars wear Florida plates. The
+look, at the same counts: all street trees in Brickell and Downtown are palms (they were palms
+on avenues only), hotel neon is pink, cyan and violet, the game's own calendar is warm all year
+with clearer skies (a season named by hand keeps the old temperate one: the weather test).
+
+**Cost.** Nothing per frame grows: the stores' near list and rings are worked out twice a
+second (one instanced mesh, the clothes shops' ring material, one draw call when a ring is in
+sight); the menu is HTML made only while open; no new shader program (`stores.mjs` counts
+them). The sign atlas is the same size. Placing the stores: under 5 ms at load.
+
+**Tests.** `node web/test/stores.mjs [folder]`: counts the stores and the chains, the blips,
+the robbery shops' names, the brand stores and prices; walks into a Walmart (a chicken: health;
+a Samsung Galaxy: the phone's look), the counter of its room, a Target (a cap to the wardrobe,
+the clothing aisle), a Nike store (Jordan 4 bought and worn); the HUD's names; no program
+compiled. `node web/test/miami_look.mjs [--quality low]`: pictures of South Beach, Brickell and
+Little Havana by day and by night (`web/test/shots/miami_*.jpg`) and the district and street
+names at each.
+
 ## Waypoints and directions (`game.nav`, `web/src/game/nav.js`)
 
 On the big map a click sets a waypoint (a click on a place sets it there and takes its

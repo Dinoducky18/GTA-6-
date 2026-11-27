@@ -117,7 +117,7 @@ export class Stores {
             if (score < bs) { bs = score; best = id; }
         }
         if (best < 0) { s.tries = (s.tries || 0) + 1; if (s.tries > 12) s.noPlace = true; return; }
-        const p = P.set(best, C.use, C.name, { store: s.id, chain: C.id, sign: { text: C.name, bg: C.bg, color: C.fg } });
+        const p = P.set(best, C.use, C.name, { store: s.id, chain: C.id, sign: { text: C.name, bg: C.bg, color: C.fg, scale: s.big ? 1.9 : 1.4 } });
         if (!p) { s.noPlace = true; return; }
         // (the hook for the building pieces: the chain on the building's record)
         const b = reg.rec(best);
@@ -267,7 +267,7 @@ export class Stores {
             say(`${it.name}: in your hands (tools: key -, melee: key 0)`, 3);
         } else if (it.wear) {
             if (g.style) { g.style.cur.owned.add(it.wear); g.style.changed(); }
-            say(`${it.name.replace(/ \(to the wardrobe\)/, '')}: it hangs in your wardrobe now`, 3);
+            say(`${it.name}: it hangs in your wardrobe now`, 3);
         } else if (it.phone) {
             g.progress.phoneModel = it.phone;
             this.applyPhone();
