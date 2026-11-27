@@ -127,6 +127,16 @@ export class Maps {
             }
             ctx.stroke();
         }
+        // US-1 over the Keys (two lanes, but the way there): drawn as the highways are
+        ctx.strokeStyle = style[4]; ctx.lineWidth = 3.4;
+        ctx.beginPath();
+        for (const e of plan.edges) {
+            if (!e.us1) continue;
+            const A = plan.nodes[e.a], B = plan.nodes[e.b];
+            const [x0, y0] = P(A.x, A.z), [x1, y1] = P(B.x, B.z);
+            ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+        }
+        ctx.stroke();
         if (content.landmarks.runway) {
             const r = content.landmarks.runway;
             const [x0, y0] = P(r.x0, r.z - r.w / 2), [x1, y1] = P(r.x1, r.z + r.w / 2);

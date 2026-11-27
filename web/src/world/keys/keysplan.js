@@ -192,16 +192,18 @@ export function keysWeight(x, z) {
 export function keysSeabed(x, z, out) {
     const L = keysLateral(x, z);
     const near = clamp(out, 0, 2000);
-    let h = -0.7 - 2.6 * smoothstep(15, 520, near);
+    // (the flats a metre and a half to three deep: shallower and the sea's foam bands, which
+    // follow the depth, would cover them)
+    let h = lerp(-0.3, -1.7, smoothstep(0, 45, near)) - 1.5 * smoothstep(45, 520, near);
     // sandbars and tidal ripples in the flats
     const bar = 1 - Math.abs(fbm2(x / 260, z / 260, 3, SEED + 11));
-    h += 1.6 * smoothstep(0.72, 0.95, bar) * smoothstep(40, 200, near);
+    h += 1.0 * smoothstep(0.72, 0.95, bar) * smoothstep(60, 220, near);
     h += 0.25 * noise2(x / 40, z / 40, SEED + 12);
     if (L.side > 0) {
         // the ocean side: a gentle slope out to the reef, the reef itself, then deep water
         h -= 2.2 * smoothstep(250, 650, L.d);
         const reef = reefAt(x, z, L);
-        if (reef > 0) h = lerp(h, -1.1 - 0.6 * fbm2(x / 12, z / 12, 2, SEED + 13), reef);
+        if (reef > 0) h = lerp(h, -0.9 - 0.7 * fbm2(x / 12, z / 12, 2, SEED + 13), reef);
         h = lerp(h, -26, smoothstep(880, 1250, L.d));
     } else {
         h -= 0.8 * smoothstep(500, 1400, L.d);
@@ -288,7 +290,7 @@ export function keysSeabedColor(x, z) {
     const reef = reefAt(x, z, L);
     if (reef > 0) {
         const m = noise2(x / 9, z / 9, SEED + 22);
-        const cr = m > 0.25 ? [196, 118, 104] : m > -0.2 ? [168, 142, 96] : [104, 132, 112];
+        const cr = m > 0.25 ? [150, 70, 78] : m > -0.2 ? [128, 96, 52] : [62, 96, 70];
         r = lerp(r, cr[0], reef); g = lerp(g, cr[1], reef); b = lerp(b, cr[2], reef);
     }
     return [r, g, b, w];

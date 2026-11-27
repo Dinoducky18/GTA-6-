@@ -417,6 +417,75 @@ grew.
 - Frame rates could again only be judged by draw calls and triangles: there is no
   graphics card on the build machine. The 60 frames a second target has not been measured.
 
+### The Florida Keys (`world/keys/`, `world/districts/keys.js`, `game/keys.js`)
+
+South of the map, a chain of low islands over turquoise shallows joined by long two-lane
+bridges on piers that carry US-1, the Overseas Highway. A fourth county, **Monroe County**
+(`COUNTIES[3]`, `COUNTY.KEYS`; traffic 45 %, people 40 %). The map grew south for it:
+`WORLD.z1` 1600 to 6000, `GRID.nz` 263 to 363 (the height map and everything painted over
+the whole map grow with it; the land of the three counties is unchanged: 39.53, 40.68,
+39.74 km², the Keys 5.02 km²).
+
+**Scale.** The real road from the mainland to Key West is about 180 km; here US-1 is
+15.6 km (about one tenth), 5.8 km of it on bridges, and the islands' own streets bring the
+Keys' roads to 34.7 km. The order and the character of the real chain are kept:
+
+| Piece | Where (x, z) | What |
+| --- | --- | --- |
+| US-1 from the mainland | Route 27's line (x 3915) south from Cedar Fork's coast | the Jewfish Creek Bridge (560 m) |
+| Key Largo | x 3915, z 220 to 2470 | motels, dive shops, the state park on the ocean side, the reef 600-900 m offshore |
+| Snake Creek Bridge | z 2460 to 2710 | |
+| Islamorada | z 2700 to 4760, the turn west at z 4545 | the sport fishing piers (charters), stilt houses out in the bay's flats, tiki bars on stilts |
+| Long Key Bridge | x 3250 to 2320 | |
+| Marathon | x 2330 to 230 | marinas, motels, the seaplane base, hospital and police |
+| Seven Mile Bridge | x 240 to -3090 (3.3 km) | a 9.5 m hump over the navigation channel; the old bridge 78 m to the north, two spans gone in the middle, Pigeon Key under it |
+| Big Pine Key | x -3080 to -4320 | the widest key: pine woods, the deer refuge's ranger post |
+| Bahia Honda and Cow Key bridges, Little Torch Key | x -4890 to -4310 | |
+| Key West | x -6480 to -4880 | the old town grid (streets 90 m apart north-south, 180 m east-west): Duval Street (lattice line 14: bars with their names in neon, shops, balconies on posts over the pavement), Whitehead Street (line 12) with the lighthouse; wooden conch houses with porches, picket fences and tin roofs; the harbour's marinas and the sunset pier on the north shore, the southernmost-point buoy on the south shore, Key West International (a paved runway for small planes) in New Town; US-1 is Key West's avenue |
+
+**How it is built.** `world/keys/keysplan.js` is shape and rule only: the islands lie along
+the two legs of US-1 (their width either side of the road given at points along it), a few
+small keys and mangrove islets, the sea floor (flats 1.5-3 m deep of white sand, sandbars,
+sea grass on the bay side, deep channels under every bridge, the reef in patches on the
+ocean side, then deep water), the colour of the sea floor for the painted ground, the deck
+height of the bridges. `plan.js` asks it in a few hooks: the islands are a third coast
+(`shoreParts`), the Keys' heights replace the sea's only on their own land and in their own
+water (not within 250 m of the mainland's or the old island's coast), their districts come
+after all others (`KEYS_D0`, `D.KEY_LARGO` ... `D.KEY_WEST`, ids given at load time), the
+lattice takes a gentle curve along US-1 only off the mainland, US-1's edges over the water
+are bridges (`e.bridge`, `e.us1`, class `rural`: two lanes; `node.bridge`; the sea floor is
+not raised under them), and **the Keys' roads and junctions are numbered after every road the
+map had**, so nothing of the old map changed number. `plan.deckAt(x, z)` gives a bridge's deck
+(64 m buckets) and `world.groundAt` counts it like a platform (a boat passes under);
+`plan.bridgeInChunk` makes a chunk of open water with a bridge in it build its road.
+`world/keys/bridges.js` makes the bridges once at start-up: near pieces of about 450 m (deck,
+beam, parapets, two columns and a cap every 22 m) judged by the far cull, and one far mesh of
+the decks alone for the whole chain (one draw call); static colliders for the parapets (a car
+stays on the deck) and every pier (a boat hits it). `world/districts/keys.js` builds the lots
+with lots.js's primitives (kinds `key` and `keytown`) and puts the places' positions in
+`C.landmarks.keys`; 16 sign names were added to the atlas (`SIGN_ROWS` 30 to 34).
+
+**Things to do** (`game/keys.js`, made by activities.js as `activities.keys`):
+
+| What | Where | How |
+| --- | --- | --- |
+| Overseas Highway Time Trial | Key Largo's north end | 14.0 km of US-1 to Key West, 32 gates, gold 562 s (race id 700) |
+| Seven Mile Bridge Sprint | Marathon's west end | 3.7 km over the bridge and its hump, gold 141 s (701) |
+| Island Hop Jet-Ski Race | Marathon's bay | 16 gates beside the Seven Mile Bridge out to Pigeon Key and back (702) |
+| Reef Run | Key Largo's ocean side | a speedboat race inside the reef (703) |
+| Jet ski and speedboat rental | marinas on Key Largo, Islamorada, Marathon, Key West | on foot, E: a jet ski ($40), E twice: a speedboat ($90), waiting off the dock |
+| Deep-sea fishing charter | Islamorada's piers | $200: the boat to the deep water past the reef, then the fight on the line (E in the green); mahi-mahi kept, tarpon and blue marlin tagged and let go |
+| Seaplane hop and Seaplane Race | Marathon's seaplane base | a light aircraft on floats (its ground is never below the sea's surface): the hop to Key West's harbour ($150, +$400 on landing), or E twice: gates over the chain, finish on the water |
+| Night run | Key West harbour, after 8 pm | two bales off the reef to a mangrove cove on Big Pine Key; two stars from the first bale; $2,500 |
+| Reef trip | the state park's beach | three buoys on the reef; at each the view looks down through the clear water at the coral (there is no camera under the surface) |
+| Sunset at the pier, the lighthouse climb | Key West | viewpoints: time runs on to the sunset with the view west; the view round the old town from the lighthouse's gallery ($5) |
+| The map's own | every Key | actsites.js deals the Keys' squares last (the old places, ramps, postcards and packages keep their ids and places exactly): 40 places to do things, 15 hidden packages, 4 more postcards |
+
+Progress is saved in `progress.keys` (best fish, runs, viewpoints seen, the seaplane race's best).
+
+**Test.** `node web/test/keys.mjs [--quality low|high] [--only views,drive,jetski,activities]`
+(below). Pictures: `web/test/shots/keys_<quality>_*.jpg`.
+
 ### Things to do everywhere (`game/actsites.js`, `game/activities_map.js`)
 
 Something to do every few hundred metres in all three counties, each on the big map and

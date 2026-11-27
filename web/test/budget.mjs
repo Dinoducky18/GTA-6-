@@ -11,7 +11,9 @@
 //
 // Views (all by day, clear, from a fixed camera): 'street' (a Downtown street at eye
 // height, the view of web/test/render.mjs), 'chase' (behind and above the player's car)
-// and 'high' (40 m over Downtown, looking along it: the worst case for draw distance).
+// and 'high' (40 m over Downtown, looking along it: the worst case for draw distance);
+// with --views also 'bridge' and 'bridgehigh' (the Florida Keys: on the Seven Mile Bridge's
+// deck looking west down the chain, and 40 m over it).
 // Every renderer.render() of a frame is counted, shadow maps (and the wet-road mirror
 // when it runs) included, so the same script also measures builds without the
 // frame pipeline (an older build: the 'before' figures).
@@ -94,7 +96,13 @@ try {
             const g = window.__NH, plan = g.world.plan;
             const nr = plan.nearestRoad(2, 625, 900), e = nr.edge, A = plan.nodes[e.a], B = plan.nodes[e.b];
             const len = Math.hypot(B.x - A.x, B.z - A.z) || 1, yaw = Math.atan2(B.x - A.x, B.z - A.z);
-            if (kind === 'chase') {
+            if (kind === 'bridge' || kind === 'bridgehigh') {
+                // the Florida Keys: on the Seven Mile Bridge's deck looking west along it (lots of
+                // water, the far view down the chain), or 40 m over it
+                const z = plan.nodes[plan.gridNode[332 * 299 + 140]].z, x = -400;
+                const y = kind === 'bridge' ? plan.deckAt(x, z) + 1.9 : plan.deckAt(x, z) + 40;
+                g.debugCam = { x, y, z: z + 1.8, yaw: -Math.PI / 2, pitch: kind === 'bridge' ? -0.03 : -0.2 };
+            } else if (kind === 'chase') {
                 const v = g.vehicle || g.ownCar, p = v.pos || v.group.position;
                 const f = v.forward ? v.forward(new p.constructor()) : { x: 0, z: 1 };
                 const a = Math.atan2(f.x, f.z);

@@ -323,8 +323,9 @@ export function keysGenerators(G, { M, R, S, blocks }) {
         // Key Largo: the state park on the ocean side (a block), Islamorada's sport fishing
         // piers on the bay, Marathon's seaplane base, the ranger post on Big Pine Key
         takeBlock(place('kl_park', X + 170, 1500, (r) => inD(KD.KEY_LARGO)(r) && ocean(r.cx, r.cz)), 'kl_park', 2, 2, 2);
-        place('isl_charters', X - 120, 3300, (r) => inD(KD.ISLAMORADA)(r) && !ocean(r.cx, r.cz));
-        place('mar_seaplane', 900, Z - 170, (r) => inD(KD.MARATHON)(r) && !ocean(r.cx, r.cz));
+        const shoreLot = (r) => [[0, -1], [1, 0], [0, 1], [-1, 0]].some(([ox, oz]) => H(r.cx + ox * 55, r.cz + oz * 55) < 0.4);
+        place('isl_charters', X - 120, 3300, (r) => inD(KD.ISLAMORADA)(r) && !ocean(r.cx, r.cz) && shoreLot(r));
+        place('mar_seaplane', 900, Z - 170, (r) => inD(KD.MARATHON)(r) && !ocean(r.cx, r.cz) && shoreLot(r));
         place('mar_hospital', 1500, Z + 60, inD(KD.MARATHON));
         place('mar_police', 600, Z - 60, inD(KD.MARATHON));
         place('bp_refuge', -3700, Z - 300, inD(KD.BIG_PINE));
@@ -487,7 +488,7 @@ export function keysGenerators(G, { M, R, S, blocks }) {
         const water = (x, z, dx, dz) => { for (let k = 0; k < 200; k++) { if (H(x, z) < -1.6) return [x, z]; x += dx * 6; z += dz * 6; } return null; };
         const X = KEYS.X_NS, Z = KEYS.Z_EW;
         const boatAt = [[X, 1300, -1, 0, 1], [X, 3500, -1, 0, 0], [X, 1100, 1, 0, 2], [1300, Z, 0, -1, 1], [900, Z, 0, 1, 2], [-3700, Z, 0, 1, 0], [-5900, Z, 0, -1, 1], [-5600, Z, 0, -1, 2], [-6200, Z, 0, 1, 2]];
-        for (const [x, z, dx, dz, kind] of boatAt) { const p = water(x, z, dx, dz); if (p) C.spots.boats.push({ x: p[0] + dx * 12, z: p[1] + dz * 12, kind: Math.min(kind, 1), keys: true, jetski: kind === 2 }); }
+        for (const [x, z, dx, dz, kind] of boatAt) { const p = water(x, z, dx, dz); if (p) C.spots.boats.push({ x: p[0] + dx * 12, z: p[1] + dz * 12, kind: kind === 2 ? 0 : 1, keys: true }); }
         // light aircraft at Key West International and at the seaplane base
         for (const [lot, q] of blocks) {
             if (special.get(lot) !== 'kw_airport') continue;
