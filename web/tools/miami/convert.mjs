@@ -154,8 +154,9 @@ const DISTRICT_SEEDS = [
     // [name, lat, lon, where: m mainland, b Miami Beach, i an island]
     ['Downtown', 25.7745, -80.1925, 'm'], ['Brickell', 25.7615, -80.1935, 'm'], ['Brickell', 25.7525, -80.2010, 'm'],
     ['Arts & Entertainment District', 25.7885, -80.1885, 'm'], ['Edgewater', 25.8005, -80.1875, 'm'], ['Wynwood', 25.8010, -80.1990, 'm'],
-    ['Midtown', 25.8080, -80.1935, 'm'], ['Design District', 25.8130, -80.1920, 'm'], ['Overtown', 25.7855, -80.2005, 'm'],
-    ['Health District', 25.7900, -80.2125, 'm'], ['Allapattah', 25.8030, -80.2170, 'm'], ['Allapattah', 25.8050, -80.2280, 'm'],
+    // (the names the rest of the map uses are kept for it: Midtown Miami's blocks count as Wynwood here, Allapattah's as Santa Clara and Grapeland Heights)
+    ['Wynwood', 25.8080, -80.1935, 'm'], ['Design District', 25.8130, -80.1920, 'm'], ['Overtown', 25.7855, -80.2005, 'm'],
+    ['Health District', 25.7900, -80.2125, 'm'], ['Santa Clara', 25.8030, -80.2120, 'm'], ['Grapeland Heights', 25.8050, -80.2260, 'm'],
     ['Little Havana', 25.7690, -80.2140, 'm'], ['Little Havana', 25.7720, -80.2260, 'm'], ['Little Havana', 25.7760, -80.2050, 'm'],
     ['The Roads', 25.7575, -80.2070, 'm'], ['Shenandoah', 25.7570, -80.2220, 'm'],
     ['South Beach', 25.7780, -80.1335, 'b'], ['South Beach', 25.7900, -80.1345, 'b'], ['Mid-Beach', 25.8090, -80.1250, 'b'],
@@ -215,7 +216,7 @@ const dist = new Uint8Array(RW * RH).fill(255);
 }
 const distAt = (x, z) => { const i = Math.max(0, Math.min(RW - 1, Math.floor(x / CELL))), j = Math.max(0, Math.min(RH - 1, Math.floor(z / CELL))); return dist[j * RW + i]; };
 const DN = (n) => DNAMES.indexOf(n);
-const DENSE = new Set(['Downtown', 'Brickell', 'Arts & Entertainment District', 'Edgewater', 'South Beach', 'Wynwood', 'Midtown', 'Design District', 'Brickell Key'].map(DN));
+const DENSE = new Set(['Downtown', 'Brickell', 'Arts & Entertainment District', 'Edgewater', 'South Beach', 'Wynwood', 'Design District', 'Brickell Key'].map(DN));
 
 // ------------------------------------------------------------------ streets
 const HW_KEEP = { motorway: 1, trunk: 1, primary: 1, secondary: 1, tertiary: 1, unclassified: 1, residential: 1, living_street: 1, primary_link: 1, secondary_link: 1, tertiary_link: 1, trunk_link: 1, motorway_link: 1 };
@@ -616,7 +617,7 @@ const blds = [];
                 if (area > 2500) return lv(18, 48); if (area > 1000) return lv(6, 22); if (area > 300) return lv(3, 8); return lv(2, 3);
             case 'South Beach': if (area > 2500) return lv(8, 18); if (area > 700) return lv(3, 6); return lv(2, 3);
             case 'Mid-Beach': if (area > 2000) return lv(12, 24); if (area > 600) return lv(3, 6); return lv(1, 2);
-            case 'Midtown': case 'Design District': case 'Wynwood': if (area > 3000) return lv(4, 12); if (area > 600) return lv(1, 3); return lv(1, 2);
+            case 'Design District': case 'Wynwood': if (area > 3000) return lv(4, 12); if (area > 600) return lv(1, 3); return lv(1, 2);
             case 'Star Island': case 'Palm Island': case 'Hibiscus Island': case 'Venetian Islands': case 'Fisher Island': return area > 1500 ? lv(3, 8) : 2;
             case 'PortMiami': case 'Watson Island': return area > 2000 ? 3 : 1;
             default: if (area > 3000) return lv(4, 10); if (area > 600) return lv(2, 4); return area > 180 ? lv(1, 2) : 1;

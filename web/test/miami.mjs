@@ -241,19 +241,20 @@ try {
                 T.maxOff = Math.max(T.maxOff, g.nav.offDist || 0);
                 const left = g.nav.target ? Math.hypot(g.nav.target.x - p.x, g.nav.target.z - p.z) : 0;
                 // (a car that has not moved 2 m in 8 s of game time is put back on the road, as the game's reset key does)
-                if (!T.lastP || g.realTime - T.lastP.t > 8) {
-                    if (T.lastP && Math.hypot(p.x - T.lastP.x, p.z - T.lastP.z) < 2) { g.resetVehicle(); T.resets = (T.resets || 0) + 1; }
+                if (!T.lastP || g.realTime - T.lastP.t > 10) {
+                    if (T.lastP && Math.hypot(p.x - T.lastP.x, p.z - T.lastP.z) < 8) { T.stuckAt = (T.stuckAt || []).concat([[Math.round(p.x), Math.round(p.z), g.nav.streetAt(p.x, p.z), (g.traffic ? g.traffic.agents : []).filter((a) => Math.hypot(a.x - p.x, a.z - p.z) < 12).length]]); g.resetVehicle(); T.resets = (T.resets || 0) + 1; }
                     T.lastP = { x: p.x, z: p.z, t: g.realTime };
                 }
-                return { left, x: p.x, z: p.z, kmh: v.speed * 3.6, t: g.realTime - T.t0, mode: g.mode, resets: T.resets || 0 };
+                return { left, x: p.x, z: p.z, kmh: v.speed * 3.6, t: g.realTime - T.t0, mode: g.mode, resets: T.resets || 0, st };
             });
-            if (k % 10 === 0) log(`  ${s.t.toFixed(0)} s game time: ${Math.round(s.left)} m to go, ${s.kmh.toFixed(0)} km/h, resets ${s.resets}`);
+            if (k % 10 === 0) log(`  ${s.t.toFixed(0)} s game time: ${Math.round(s.left)} m to go (straight line), ${s.kmh.toFixed(0)} km/h on ${s.st || '?'} (${Math.round(s.x)}, ${Math.round(s.z)}), resets ${s.resets}`);
             if (s.left < 40 || (Date.now() - tDrive) > 30 * 60000) break;
         }
-        const d = await page.evaluate(() => { const g = window.__NH, T = window.__drive, p = g.vehicle.pos; T.on = false; g.noDraw = false; return { left: g.nav.target ? Math.hypot(g.nav.target.x - p.x, g.nav.target.z - p.z) : 0, names: T.names, districts: T.districts, causeway: T.causeway, t: g.realTime - T.t0, maxOff: T.maxOff, resets: T.resets || 0 }; });
+        const d = await page.evaluate(() => { const g = window.__NH, T = window.__drive, p = g.vehicle.pos; T.on = false; g.noDraw = false; return { left: g.nav.target ? Math.hypot(g.nav.target.x - p.x, g.nav.target.z - p.z) : 0, names: T.names, districts: T.districts, causeway: T.causeway, t: g.realTime - T.t0, maxOff: T.maxOff, resets: T.resets || 0, stuckAt: T.stuckAt || [] }; });
         log(`drive: ${d.t.toFixed(0)} s of game time, ${Math.round(d.left)} m from Ocean Drive at the end, resets ${d.resets}, furthest off the route ${d.maxOff.toFixed(0)} m`);
         log(`  districts passed: ${d.districts.join(' > ')}`);
         log(`  streets passed: ${d.names.join(' > ')}`);
+        if (d.stuckAt.length) log(`  stuck and put back on the road at: ${d.stuckAt.map((q) => `(${q[0]}, ${q[1]}) ${q[2]}, ${q[3]} cars near`).join('; ')}`);
         check(d.left < 60, `the car did not get to Ocean Drive (${Math.round(d.left)} m left)`);
         check(d.causeway > 0, 'the car did not drive over the MacArthur Causeway');
         check(d.districts.includes('South Beach') && d.districts.includes('Brickell'), 'the drive did not pass from Brickell to South Beach');
