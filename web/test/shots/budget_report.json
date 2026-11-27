@@ -1,0 +1,67 @@
+{
+ "html": "NeonHarbor-lite.html",
+ "width": 480,
+ "height": 270,
+ "levels": {
+  "verylow": {
+   "views": {},
+   "script": {
+    "frames": 1508,
+    "median": 1.6,
+    "p99": 8.4,
+    "worst": 56.1,
+    "over8PerMin": 37.974683544303794,
+    "allocKB": 231.43166659740692
+   },
+   "passes": "scene 107/236k, composite 1/0k, fxaa 1/0k"
+  },
+  "low": {
+   "views": {},
+   "script": {
+    "frames": 1505,
+    "median": 1.8,
+    "p99": 9.2,
+    "worst": 28,
+    "over8PerMin": 55.02699512731971,
+    "allocKB": 274.64697720142124
+   },
+   "passes": "scene 182/404k, exposure 2/0k, composite 1/0k, fxaa 1/0k"
+  },
+  "medium": {
+   "views": {},
+   "script": {
+    "frames": 1504,
+    "median": 2.1,
+    "p99": 10.6,
+    "worst": 58.4,
+    "over8PerMin": 56.89158597148308,
+    "allocKB": 357.1324188822035
+   },
+   "passes": "shadows 29/48k, scene 210/453k, refraction 1/0k, half 1/0k, bloom 7/0k, exposure 2/0k, composite 1/0k, fxaa 1/0k"
+  },
+  "high": {
+   "views": {},
+   "script": {
+    "frames": 1503,
+    "median": 3,
+    "p99": 15.7,
+    "worst": 51.5,
+    "over8PerMin": 151.78465551998104,
+    "allocKB": 482.13344220317725
+   },
+   "passes": "shadows 39/60k, scene 248/545k, refraction 1/0k, half 1/0k, ssao 3/0k, bloom 7/0k, exposure 2/0k, composite 1/0k, fxaa 1/0k"
+  },
+  "ultra": {
+   "views": {},
+   "script": {
+    "frames": 1505,
+    "median": 3.2,
+    "p99": 12.1,
+    "worst": 37.9,
+    "over8PerMin": 133.88961279602154,
+    "allocKB": 524.6059157726214
+   },
+   "passes": "shadows 45/100k, scene 277/619k, refraction 1/0k, half 1/0k, ssao 3/0k, bloom 7/0k, exposure 2/0k, composite 1/0k, fxaa 1/0k"
+  }
+ }
+}

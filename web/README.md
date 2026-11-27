@@ -1156,9 +1156,10 @@ the owner's reports). It is Low to every system that keys its tables by the leve
 - traffic at 60 % and people at 50 % of Low's caps; traffic and parked cars are boxes
   beyond 40 and 35 m and never in full detail (`ai/traffic.js` NEAR, `ai/parked.js`
   PARKED_NEAR); the people's simplest figures;
-- no post-processing but the composite (ACES and the grade straight to the canvas): no
-  FXAA, exposure pass, bloom or occlusion; the scene at 80 % of the picture, at most 0.4
-  megapixels;
+- no post-processing but the composite (ACES and the grade, at the scene's size into an 8-bit
+  target, then a one-tap upscale to the canvas with the final dither: before round 4 the
+  composite ran over every canvas pixel): no FXAA, exposure pass, bloom or occlusion; the scene
+  at 80 % of the picture, at most 0.4 megapixels; Low's textures (tier 0);
 - a sky of fixed cost (`uSimple`: no clouds, no stars), a reflection probe of 64 texels
   drawn once at load (`envFrozen`, also on Low and Medium: the refresh cost 80-90 ms on the
   HD 620; its light follows the hour by strength alone);
@@ -1404,19 +1405,19 @@ The rule: nothing may cost frame time at the same level. What was done, and what
 
 | Change | Where | Cost at the same level |
 | --- | --- | --- |
-| GPU time of the frame, read from `EXT_disjoint_timer_query_webgl2` | `render/gputime.js`, `Pipeline.render`, `game.fpsMeter` | one query a frame, results read 3 frames late and never waited for; shown as `gpu 11.2 ms` on the counter's second line and kept in `settings.device.gpu` (ms, p95, level, drawn size); nothing where the browser has no timer query |
+| GPU time of the frame, read from `EXT_disjoint_timer_query_webgl2` | `render/gputime.js`, `Pipeline.render`, `game.fpsMeter` | one query a frame, results read 3 frames late and never waited for; shown as `gpu 11.2 ms` on the counter's second line and kept in `settings.device.gpu` (ms, p95, level, drawn size; the Settings device line says it: "Graphics chip: 11.2 ms a frame ..."); nothing where the browser has no timer query |
 | Split toning by time of day and weather, highlight shoulder, vignette | `render/grade.js` composite | a few multiply-adds in a pass that already exists; the numbers ease over about a second (`setLook`) so the picture never steps; the grain's hash is no longer computed while grain is off |
 | Dither at the canvas's own pixels (triangular, 0.6 of a step) | `render/grade.js` final pass | two interleaved-gradient-noise values a pixel; breaks the bands the stretched scene-size dither left in skies and fog |
-| Contrast-adaptive sharpen (replaces the fixed unsharp mask) | `render/grade.js` final pass | the same taps; a square root and a division |
+| Contrast-adaptive sharpen (replaces the fixed unsharp mask and the 5-tap Catmull-Rom upscale) | `render/grade.js` final pass | 5 taps fewer at every canvas pixel (the old no-edge path took 11, now 5); a square root and a division; stronger when the scene is drawn smaller than the canvas (0.30, else 0.075) |
 | Very low: the grade at the scene's size, then a one-tap upscale | `render/pipeline.js` (`upscale`), `grade.js` (`plain`) | the composite used to run over every canvas pixel at Very low; it now runs over the scene's (0.4 megapixels instead of 1 on a 1366 x 768 screen) and a one-tap pass follows |
 | Very low takes Low's textures (tier 0) | `assets/textures.js` `textureTier` | Very low had no entry in the table and loaded tier 2 (1024 px and normal maps, 350 MB more texture memory) |
-| Sea: each wave fades with distance by its own length; the per-pixel waves, normal-map layers and foam are not computed where they cannot show | `world/water.js` | fewer instructions on every distant sea pixel; the rings that crawled on the sea beyond 100 m are gone |
+| Sea: each wave fades with distance by its own length; each per-pixel wave goes out as the ground under one pixel nears its length (`fwidth`); the normal-map layers and foam are not computed where they cannot show | `world/water.js` | fewer instructions on every distant sea pixel; the rings (a moire of sub-pixel waves) that crawled on the sea beyond 100 m are gone |
 | Sharper picture where there is room (`boost`) | `game.boostStep`, `main.js` resize, `core/floor.js` `dropBoost` | none on a device that only just holds its rate: the scene is drawn up to 1.5 x larger (steps of 5 %, never beyond the picture's size) only while the picture is at the size the settings ask for, the floor has taken nothing, the 1 % low is 8 % above the rate aimed at, and (with the GPU timer) the chip's 95th percentile is under 60 % of the frame; the first thing given back when the rate is threatened, before any step of the ladder; a rise that had to be taken back lowers the ceiling and doubles the wait |
 
 Tests: `node web/test/gfx_look.mjs` (the ten scenes at four levels: pictures and per-scene
 draw calls, triangles, programs, texture memory, drawn size, script ms and a pixel-cost
 model), `node web/test/gputime.test.mjs` (the timer against a fake context),
-`node web/test/boost.test.mjs` (the boost goes before the floor's ladder).
+`node web/test/boost.test.mjs` (the boost goes before the floor's ladder), `node web/test/boostgame.mjs` (the boost in the lite build: it rises, nothing is built or allocated, it is given back).
 
 ### The 30 fps floor (`core/floor.js`, `test/floor30.test.mjs`)
 
