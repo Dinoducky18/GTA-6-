@@ -23,6 +23,7 @@
 // is made region by region as the player comes near (world/stream.js, world/lots.js).
 
 import { fbm2, noise2, hash2, smoothstep, clamp, lerp, Rng } from '../core/rng.js';
+import * as KP from './keys/keysplan.js';
 
 export const D = {
     DOWNTOWN: 0, HARBORSIDE: 1, BOARDWALK: 2, OLD_QUARTER: 3, SUNSET_HILLS: 4, RUSTBELT: 5, AIRFIELD: 6, PINE_RIDGE: 7,
@@ -34,11 +35,13 @@ export const D = {
     SEA: 255,
 };
 
-export const COUNTY = { URBAN: 0, SUBURBAN: 1, RURAL: 2 };
+export const COUNTY = { URBAN: 0, SUBURBAN: 1, RURAL: 2, KEYS: 3 };
 export const COUNTIES = [
     { id: 0, name: 'Meridian County', kind: 'urban', color: '#4f6fb0', traffic: 1.0, people: 1.0 },
     { id: 1, name: 'Brightwater County', kind: 'suburban', color: '#7fae6a', traffic: 0.65, people: 0.5 },
     { id: 2, name: 'Cedar Fork County', kind: 'rural', color: '#b9a25e', traffic: 0.3, people: 0.18 },
+    // the Florida Keys, south of the map (world/keys/keysplan.js)
+    { id: 3, name: 'Monroe County', kind: 'keys', color: '#46b8b0', traffic: 0.45, people: 0.4 },
 ];
 
 // kind says how a district is laid out and built (lots.js); the first eight are the city
@@ -87,15 +90,24 @@ export const DISTRICTS = [
 // The districts the old island is made of (its own districts and the city's first ring);
 // the newer ones never take a piece of the island (districtRaw).
 const ISLAND_DISTRICTS = 30;
+// The Florida Keys' districts (world/keys/keysplan.js), added at the end of the list
+// whatever comes before them: D.KEY_LARGO ... D.KEY_WEST, KEYS_D0 the first.
+export const KEYS_D0 = DISTRICTS.length;
+KP.KEY_DISTRICTS.forEach((k, n) => {
+    DISTRICTS.push({ id: KEYS_D0 + n, name: k.name, seed: k.seed, w: 1, color: k.color, landmark: k.landmark, county: 3, kind: k.kind, keys: true });
+});
+D.KEY_LARGO = KEYS_D0 + KP.KD.KEY_LARGO; D.ISLAMORADA = KEYS_D0 + KP.KD.ISLAMORADA; D.MARATHON = KEYS_D0 + KP.KD.MARATHON;
+D.BIG_PINE = KEYS_D0 + KP.KD.BIG_PINE; D.KEY_WEST = KEYS_D0 + KP.KD.KEY_WEST;
 
 
-export const WORLD = { x0: -6800, z0: -10480, x1: 6800, z1: 1600, cell: 4 };
+// (z1 was 1600 before the Florida Keys were added south of the old island)
+export const WORLD = { x0: -6800, z0: -10480, x1: 6800, z1: 6000, cell: 4 };
 export const HM_NX = Math.round((WORLD.x1 - WORLD.x0) / WORLD.cell) + 1;
 export const HM_NZ = Math.round((WORLD.z1 - WORLD.z0) / WORLD.cell) + 1;
 
 // The lattice. (104, 200) is the lattice point that was (0, 0) when the city was the whole
 // map; both are multiples of 8, so every line of the city keeps its class.
-export const GRID = { x0: -6705, z0: -10395, pitch: 45, nx: 299, nz: 263 };
+export const GRID = { x0: -6705, z0: -10395, pitch: 45, nx: 299, nz: 363 };
 // Meridian International: a levelled field round its district's seed; the runway runs
 // east-west along the lattice row midway between the two main roads (every 16th line)
 // either side of the seed, and nothing crosses it (lineAllowed).
@@ -153,6 +165,9 @@ export const HIGHWAYS = [
     { name: 'Route 40', ew: true, idx: 76 },
     { name: 'Route 3', ew: false, idx: 60 },
     { name: 'Route 27', ew: false, idx: 236 },
+    // US-1, the Overseas Highway, west along the Keys (and south along Route 27's line from
+    // the mainland: world/keys/keysplan.js); two lanes, mostly on bridges
+    { name: 'US-1 Overseas Highway', ew: true, idx: KP.KEYS.J_EW },
 ];
 const HWY_EW = new Set(HIGHWAYS.filter((h) => h.ew).map((h) => h.idx));
 const HWY_NS = new Set(HIGHWAYS.filter((h) => !h.ew).map((h) => h.idx));
@@ -180,6 +195,10 @@ function lineAllowed(kind, idx, eastWest, flip) {
         // the runway lies between the main east-west roads; nothing crosses it
         // (and the roads that come up to its terminal and its cargo sheds)
         case 'airport': return idx % 16 === 4;
+        // the Keys: side streets off US-1 on the islands, Key West's old town grid
+        case 'key': return idx % 8 === 4;
+        // (the old town in the west: streets 90 m apart north-south and 180 m east-west; New Town towards the airport: 360 m)
+        case 'keytown': return flip ? (eastWest ? idx % 4 === 0 : idx % 2 === 0) : idx % 8 === 4;
         default: return idx % 8 === 4;      // ridge, forest, woods
     }
 }
@@ -199,6 +218,8 @@ function lineClass(kind, idx) {
         case 'airport': case 'port': return ROAD.AVENUE;
         case 'civic': return major ? ROAD.AVENUE : ROAD.STREET;
         case 'deco': case 'towers': return major ? ROAD.AVENUE : ROAD.STREET;
+        case 'key': return major ? ROAD.STREET : ROAD.RESID;
+        case 'keytown': return major ? ROAD.STREET : ROAD.RESID;
         default: return major ? ROAD.AVENUE : idx % 2 === 0 ? ROAD.STREET : ROAD.LANE;
     }
 }
@@ -279,6 +300,8 @@ export class Plan {
         const io = near ? this.shoreOld(x, z) : -1000;
         const inw = this.shoreNew(x, z);
         let inland = Math.max(io, inw);
+        // the Florida Keys
+        if (z > KP.KEYS.zone.z0 && KP.inKeysZone(x, z)) inland = Math.max(inland, KP.keysInland(x, z));
         if (z > 600) {
             const bx = (x - BAY.x) * 0.78, bz = z - BAY.z;
             const bay = Math.sqrt(bx * bx + bz * bz) - BAY.r + 30 * fbm2(x / 150, z / 150, 3, s + 7);
@@ -360,6 +383,15 @@ export class Plan {
                 }
             }
         }
+        // ---- the Florida Keys: low flat islands, a metre or two of water round them
+        if (z > KP.KEYS.zone.z0) {
+            const wk = KP.keysWeight(x, z);
+            if (wk > 0) {
+                const t = inlandM < 0 ? KP.keysSeabed(x, z, -inlandM)
+                    : 2.1 * smoothstep(0, 9, inlandM) + 1.6 * smoothstep(9, 70, inlandM) + 0.5 * smoothstep(120, 300, inlandM) + 0.35 * fbm2(x / 150, z / 150, 2, s + 305);
+                h = lerp(h, t, wk);
+            }
+        }
         return h;
     }
 
@@ -395,6 +427,8 @@ export class Plan {
     }
     districtRaw(x, z, io = this.shoreParts(x, z, this._sp)[0]) {
         const s = this.seed;
+        // the Keys: the nearest island's district
+        if (z > KP.KEYS.zone.z0 + 400 && KP.inKeysZone(x, z)) { const o = this._kd || (this._kd = [0, 0]); if (KP.keysInland(x, z, o) > -400 && o[0] >= 0) return KEYS_D0 + o[0]; }
         const county = this.countyRaw(x, z, io);
         const wx = x + 90 * fbm2(x / 400, z / 400, 2, s + 51);
         const wz = z + 90 * fbm2(x / 400 + 3.3, z / 400 - 8.1, 2, s + 52);
@@ -532,6 +566,9 @@ export class Plan {
                 wx = m * (46 * fbm2(x / 1350, z / 1350, 2, s + 81) + 15 * noise2(x / 410, z / 410, s + 83));
                 wz = m * (46 * fbm2(x / 1350 + 4.7, z / 1350 - 3.3, 2, s + 82) + 15 * noise2(x / 410 - 6.1, z / 410 + 1.9, s + 84));
             }
+            // (the Keys' own gentle curve along US-1, and Key West's square grid)
+            const kw = KP.keysSwayWeight(x, z);
+            if (kw > 0) { const ks = KP.keysSway(x, z); if (ks) { wx = lerp(wx, ks[0], kw * ks[2]); wz = lerp(wz, ks[1], kw * ks[2]); } }
             this.lx[k] = x + wx; this.lz[k] = z + wz;
         }
         this.carveCanals();
@@ -579,7 +616,7 @@ export class Plan {
 
     // Measured land (above the sea, the mountain lake left out) per county, in km2.
     measure() {
-        const a = [0, 0, 0];
+        const a = [0, 0, 0, 0];
         const C = 16;
         for (let j = 0; j < this.dH; j++) for (let i = 0; i < this.dW; i++) {
             const d = this.dmap[j * this.dW + i];
@@ -699,6 +736,8 @@ export class Plan {
                 for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { sum += this.heightRaw(x + a * 14, z + b * 14); n++; }
                 nh[k] = Math.max(sum / n, 2.0);
                 land[k] = this.landOK(x, z) ? 1 : 0;
+                // a lattice point of US-1 out over the water in the Keys: the bridge's deck
+                if (!land[k] && KP.onUS1Node(i, j)) nh[k] = KP.deckY(x, z);
             }
         }
         const edges = [];
@@ -719,13 +758,17 @@ export class Plan {
             // goes into the water
             const wet = !land[a] || !land[b];
             const cause = eastWest && (hwy || idx % 16 === 4) && mz < -5300 && Math.abs(mx) < 1400 && this.inland(mx, mz) > -90 && this.inland(x0, z0) > -90 && this.inland(x1, z1) > -90;
-            if (wet && !cause) return -1;
-            if (d === D.SEA && !cause) return -1;
-            const ds = DISTRICTS[d === D.SEA ? this.districtNear(mx, mz) : d];
+            // US-1 in the Keys crosses the water on bridges (world/keys/)
+            const us1 = KP.onUS1(i0, j0, i1, j1, eastWest);
+            let bridge = false;
+            if (us1) { bridge = wet; for (let t = 0.25; t < 1 && !bridge; t += 0.25) if (!this.landOK(lerp(x0, x1, t), lerp(z0, z1, t))) bridge = true; }
+            if (wet && !cause && !bridge) return -1;
+            if (d === D.SEA && !cause && !bridge) return -1;
+            const ds = DISTRICTS[d === D.SEA ? (bridge ? KEYS_D0 + KP.districtAlong(mx, mz) : this.districtNear(mx, mz)) : d];
             if (!ds) return -1;
             const kind = ds.kind;
             if (!hwy) {
-                if (!lineAllowed(kind, idx, eastWest, ds.id % 2 === 1)) return -1;
+                if (!lineAllowed(kind, idx, eastWest, kind === 'keytown' ? mx < -5750 : ds.id % 2 === 1)) return -1;
                 // side roads join a highway only on the main lines (in a town it is the main street)
                 if (idx % 8 !== 4 && kind !== 'village' && kind !== 'town' && (onHwy(i0, j0) || onHwy(i1, j1))) return -1;
                 if (inQuarry(mx, mz)) return -1;
@@ -746,14 +789,18 @@ export class Plan {
             if (inRunway(mx, mz) || inRunway(x0, z0) || inRunway(x1, z1)) return -1;
             if (!hwy && (inAirport(mx, mz) || inAirport(x0, z0) || inAirport(x1, z1))) return -1;
             if (inPark(mx, mz)) return -1;
-            if (!cause) for (let t = 0.25; t < 1; t += 0.25) if (!this.landOK(lerp(x0, x1, t), lerp(z0, z1, t))) return -1;
+            if (!cause && !bridge) for (let t = 0.25; t < 1; t += 0.25) if (!this.landOK(lerp(x0, x1, t), lerp(z0, z1, t))) return -1;
             const len = Math.hypot(x1 - x0, z1 - z0);
             const slope = Math.abs(nh[b] - nh[a]) / len;
             if (slope > (hwy ? 0.24 : 0.17)) return -1;
             let cls = hwy ? ROAD.HIGHWAY : lineClass(kind, idx);
             // through Cedar Fork and Brightwater the highway is the main street
             if (hwy && (kind === 'town' || kind === 'village')) cls = ROAD.AVENUE;
+            // the Overseas Highway: two lanes (Key West's main street: an avenue)
+            if (us1) cls = kind === 'keytown' && !bridge ? ROAD.AVENUE : ROAD.RURAL;
             const e = { id: edges.length, a, b, cls: cls.id, ew: eastWest, len, district: ds.id };
+            if (us1) e.us1 = true;
+            if (bridge) e.bridge = true;
             edges.push(e);
             return e.id;
         };
@@ -801,6 +848,8 @@ export class Plan {
         for (const e of keep) {
             const a = getNode(e.a), b = getNode(e.b);
             const ne = { id: finalEdges.length, a, b, cls: e.cls, ew: e.ew, len: e.len, district: e.district };
+            if (e.us1) ne.us1 = true;
+            if (e.bridge) { ne.bridge = true; if (!land[e.a]) nodes[a].bridge = true; if (!land[e.b]) nodes[b].bridge = true; }
             finalEdges.push(ne);
             nodes[a].edges.push(ne.id); nodes[b].edges.push(ne.id);
             // arms: 0 north (-z), 1 east (+x), 2 south (+z), 3 west (-x)
@@ -846,7 +895,50 @@ export class Plan {
             const A = nodes[e.a];
             if (e.ew) this.edgeH[A.gj * nx + A.gi] = e.id; else this.edgeV[A.gj * nx + A.gi] = e.id;
         }
+        this.indexBridges();
     }
+
+    // ---------------------------------------------------------------- the Keys' bridges
+    // The bridge edges of US-1 in 64 m buckets (for deckAt) and the 200 m chunks they cross
+    // (a chunk of open water with a bridge in it is built like land: world/lots.js).
+    indexBridges() {
+        const B = 64, idx = new Map(), chunks = new Set();
+        this.bridgeEdges = this.edges.filter((e) => e.bridge);
+        for (const e of this.bridgeEdges) {
+            const A = this.nodes[e.a], Bn = this.nodes[e.b];
+            for (let t = 0; t <= e.len + 1; t += 16) {
+                const u = Math.min(1, t / e.len), x = lerp(A.x, Bn.x, u), z = lerp(A.z, Bn.z, u);
+                for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+                    const k = (Math.floor(z / B) + dz + 4096) * 8192 + Math.floor(x / B) + dx + 4096;
+                    let l = idx.get(k); if (!l) idx.set(k, l = []);
+                    if (l[l.length - 1] !== e) l.push(e);
+                }
+                chunks.add((Math.floor(z / 200) + 512) * 1024 + Math.floor(x / 200) + 512);
+            }
+        }
+        this.bridgeIdx = idx; this.bridgeChunks = chunks;
+    }
+    // The deck of a bridge under (x, z): its height, or -Infinity where there is none.
+    deckAt(x, z) {
+        if (z < KP.KEYS.zone.z0 || !this.bridgeIdx) return -Infinity;
+        const l = this.bridgeIdx.get((Math.floor(z / 64) + 4096) * 8192 + Math.floor(x / 64) + 4096);
+        if (!l) return -Infinity;
+        let y = -Infinity;
+        for (let k = 0; k < l.length; k++) {
+            const e = l[k], A = this.nodes[e.a], Bn = this.nodes[e.b];
+            const ex = Bn.x - A.x, ez = Bn.z - A.z;
+            const t = ((x - A.x) * ex + (z - A.z) * ez) / (ex * ex + ez * ez);
+            if (t < -0.02 || t > 1.02) continue;
+            const ox = x - A.x - ex * t, oz = z - A.z - ez * t;
+            // the deck is 11 m wide (the two lanes, the shoulders and the parapets)
+            if (ox * ox + oz * oz > 5.6 * 5.6) continue;
+            const h = this.edgeHeight(e, clamp(t, 0, 1));
+            if (h > y) y = h;
+        }
+        return y;
+    }
+    // Is there a bridge in the 200 m chunk (ci, cj)?
+    bridgeInChunk(ci, cj) { return !!this.bridgeChunks && this.bridgeChunks.has((cj + 512) * 1024 + ci + 512); }
 
     edgeAt(i, j, eastWest) {
         if (i < 0 || j < 0 || i >= GRID.nx || j >= GRID.nz) return null;
@@ -885,12 +977,16 @@ export class Plan {
                     if (across >= r) continue;
                     const w = 1 - smoothstep(core, r, across);
                     const k = j * HM_NX + i;
+                    // (a bridge is not a causeway: the sea floor under it is left as it is; only
+                    // the ends on land are raised to meet it)
+                    if (e.bridge && hm[k] < 0.8) continue;
                     hm[k] = lerp(hm[k], this.edgeHeight(e, t) - 0.06, w);
                 }
             }
         }
         // Junction squares are level.
         for (const n of this.nodes) {
+            if (n.bridge) continue;
             const r = Math.max(n.hx, n.hz, 4) + 5;
             const i0 = Math.max(0, Math.floor((n.x - r - WORLD.x0) / cell)), i1 = Math.min(HM_NX - 1, Math.ceil((n.x + r - WORLD.x0) / cell));
             const j0 = Math.max(0, Math.floor((n.z - r - WORLD.z0) / cell)), j1 = Math.min(HM_NZ - 1, Math.ceil((n.z + r - WORLD.z0) / cell));

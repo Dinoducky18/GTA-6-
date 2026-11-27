@@ -390,7 +390,8 @@ export function populate(plan, seed, opts = {}) {
     // Is there anything to build in a chunk (land)?
     const chunkHasLand = (ci, cj) => {
         for (let b = 0; b <= 2; b++) for (let a = 0; a <= 2; a++) if (plan.district((ci + a / 2) * CHUNK, (cj + b / 2) * CHUNK) !== D.SEA) return true;
-        return false;
+        // (open water with one of the Keys' bridges in it: its road is drawn with the chunk)
+        return plan.bridgeInChunk(ci, cj);
     };
     // What of the lattice belongs to a chunk: cells, streets and junctions by where their middle is.
     const survey = (ch) => {

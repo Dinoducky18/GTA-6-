@@ -13,6 +13,7 @@ import { Rain } from './rain.js';
 import { FarCull } from './farcull.js';
 import { pbrSky } from './pbr/hooks.js';
 import { DynamicWeather } from './weather/weather.js';
+import { waterName } from './keys/keysplan.js';
 
 const yieldFrame = () => new Promise((r) => setTimeout(r, 0));
 
@@ -96,6 +97,9 @@ export class World {
             const ph = p.y0 + (p.y1 - p.y0) * t;
             if (ph > h && ph < y + 1.2) h = ph;
         }
+        // the Keys' bridges (world/keys/: a deck counts when it is not far above y, so a boat
+        // passes under one)
+        if (z > -800) { const dk = this.plan.deckAt(x, z); if (dk > h && dk < y + 1.2) h = dk; }
         // inside an open building: its floors and stairs (world/interiors)
         if (this.interiors && this.interiors.list.length) h = this.interiors.groundAt(x, z, y, h);
         return h;
@@ -123,7 +127,7 @@ export class World {
     }
     districtName(x, z) {
         const d = this.plan.districtNear(x, z);
-        if (d === D.SEA) return 'Port Meridian Bay';
+        if (d === D.SEA) return waterName(x, z) || 'Port Meridian Bay';
         return DISTRICTS[d].name;
     }
     // What the game's other systems read as `world.content.boxes`, `.trees` and `.props`
