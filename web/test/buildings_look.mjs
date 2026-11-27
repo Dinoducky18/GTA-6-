@@ -89,10 +89,13 @@ if (groups.has('gen')) {
     results.gen = {};
     for (const [name, p] of Object.entries(places)) {
         const boxes = [], plains = [], gables = [];
+        let buildMs = 0, nChunks = 0;
         for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
             const x = p.x + di * 200, z = p.z + dj * 200, ci = Math.floor(x / 200), cj = Math.floor(z / 200);
             if (!C.chunkHasLand(ci, cj)) continue;
+            const t0 = performance.now();
             const ch = C.newChunk(ci, cj); while (!C.stepChunk(ch)); C.plantChunk(ch);
+            buildMs += performance.now() - t0; nChunks++;
             boxes.push(...ch.boxes); plains.push(...ch.plain, ...ch.cyl.map((c) => ({ x: c.x, z: c.z, y: c.y }))); gables.push(...ch.gables);
         }
         const tall = boxes.filter((b) => b.h - b.bury >= 5);
@@ -109,7 +112,7 @@ if (groups.has('gen')) {
             if (inf && !(b.flags & 1)) { const nf = Math.max(1, Math.round((b.h - b.bury) / inf.floorH)); win.push(Math.max(1, Math.round(b.w / inf.bayW)) * nf, Math.max(1, Math.round(b.d / inf.bayW)) * nf); }
         }
         win.sort((a, c) => a - c);
-        const r = { buildings: tall.length, looksBefore: new Set(tall.map((b) => key(b, false))).size, looksAfter: new Set(tall.map((b) => key(b, true))).size, roofProp: tall.length ? +(prop / tall.length).toFixed(2) : 0, roofFeature: tall.length ? +(feat / tall.length).toFixed(2) : 0, plainOnRoofsAndGrounds: plains.length, windowsPerFacadeMedian: win.length ? win[win.length >> 1] : 0 };
+        const r = { buildings: tall.length, looksBefore: new Set(tall.map((b) => key(b, false))).size, looksAfter: new Set(tall.map((b) => key(b, true))).size, roofProp: tall.length ? +(prop / tall.length).toFixed(2) : 0, roofFeature: tall.length ? +(feat / tall.length).toFixed(2) : 0, plainOnRoofsAndGrounds: plains.length, windowsPerFacadeMedian: win.length ? win[win.length >> 1] : 0, chunkBuildMs: nChunks ? +(buildMs / nChunks).toFixed(2) : 0 };
         results.gen[name] = r;
         log(`gen ${name}: ${JSON.stringify(r)}`);
     }
