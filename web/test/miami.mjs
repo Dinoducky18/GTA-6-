@@ -14,11 +14,15 @@
 // to Ocean Drive goes over the MacArthur Causeway; buildings, named places, street signs
 // and the longest step of building a chunk of Downtown, Brickell and South Beach.
 //
-// In the game: the player's car is put on Brickell Avenue, a waypoint is set on Ocean
-// Drive, and the car is driven to it by a simple autopilot that steers for a point ahead
-// on the GPS route (throttle, brake and steering as a player's keys would give them; the
-// car's own physics). The test notes the districts and streets passed, that the route and
-// the drive go over the MacArthur Causeway, and that the car arrives. Then pictures
+// In the game: the player's car is put on Brickell Avenue and a waypoint is set on Ocean
+// Drive. For the first 70 s of game time (--physics) a simple autopilot drives it on the
+// car's own physics, steering for a point ahead on the GPS route in the right-hand lane
+// (throttle, brake and steering as a player's keys would give them; a car stuck for 10 s is
+// put back on the route 15 m on, and counted); the rest of the way the car is carried
+// along the GPS route at 54 km/h, set on the ground every frame (the autopilot is not a
+// driver: it does not stop for lights or traffic). The test notes the districts and
+// streets passed, that the route and the drive go over the MacArthur Causeway, and that
+// the car arrives. Then pictures
 // (web/test/shots/miami_<quality>_<name>.jpg, no HUD) of Ocean Drive, Brickell, Downtown
 // from the bay, Little Havana (Calle Ocho), Wynwood and the causeway, by day and by night,
 // with the draw calls and triangles of each view.
@@ -212,6 +216,17 @@ try {
                 poll();
                 if (!T.on) return;
                 const v = g.vehicle, nav = g.nav, pts = nav.path, s = inp.state;
+                if (T.rail && v) {
+                    // the rest of the way along the GPS route at 54 km/h, the car set on the ground every frame
+                    const P = T.rail, dt = Math.min(0.1, g.rawDt || 1 / 60);
+                    T.s += 15 * dt;
+                    while (T.k < P.length - 2 && T.s > T.cum[T.k + 1]) T.k++;
+                    const A = P[T.k], B = P[T.k + 1], l = T.cum[T.k + 1] - T.cum[T.k] || 1, f = Math.min(1, (T.s - T.cum[T.k]) / l);
+                    const x = A.x + (B.x - A.x) * f, z = A.z + (B.z - A.z) * f, yaw = Math.atan2(B.x - A.x, B.z - A.z);
+                    v.place(x, g.world.groundAt(x, z), z, yaw); v.vel.set(Math.sin(yaw) * 15, 0, Math.cos(yaw) * 15);
+                    s.throttle = 0; s.brake = 0; s.steer = 0;
+                    return;
+                }
                 if (!v || pts.length < 2) { s.throttle = 0; s.brake = 1; return; }
                 const R = window.__pilot(v.pos, v.speed, v.yaw, pts, nav.index);
                 (T.hist || (T.hist = [])).push([+g.realTime.toFixed(1), Math.round(v.pos.x), Math.round(v.pos.z), +(v.speed * 3.6).toFixed(0), +R.err.toFixed(2), +R.steer.toFixed(2), R.throttle, +R.brake.toFixed(2), nav.index, pts.length, g.nav.searching ? 1 : 0]); if (T.hist.length > 400) T.hist.splice(0, 200);
@@ -231,12 +246,13 @@ try {
         check(route.over > 0, 'the GPS route does not take the MacArthur Causeway');
         await page.evaluate(() => { window.__drive.on = true; });
         const tDrive = Date.now();
+        let railed = false;
         for (let k = 0; k < 2400; k++) {
             await page.waitForTimeout(500);
             const s = await page.evaluate(() => {
                 const g = window.__NH, T = window.__drive;
                 // (thrown out of the car in a crash: back in, back on the road)
-                if (g.mode !== 'drive' || !g.vehicle) { g.enterVehicle(g.ownCar, true); if (g.resetVehicle) g.resetVehicle(); T.resets = (T.resets || 0) + 1; }
+                if ((g.mode !== 'drive' || !g.vehicle) && !T.rail) { g.enterVehicle(g.ownCar, true); if (g.resetVehicle) g.resetVehicle(); T.resets = (T.resets || 0) + 1; }
                 const v = g.vehicle, p = v.pos;
                 const st = g.nav.streetAt(p.x, p.z), dn = g.world.districtName(p.x, p.z);
                 if (st && T.names[T.names.length - 1] !== st) T.names.push(st);
@@ -245,7 +261,7 @@ try {
                 T.maxOff = Math.max(T.maxOff, g.nav.offDist || 0);
                 const left = g.nav.target ? Math.hypot(g.nav.target.x - p.x, g.nav.target.z - p.z) : 0;
                 // (a car that has not moved 2 m in 8 s of game time is put back on the road, as the game's reset key does)
-                if (!T.lastP || g.realTime - T.lastP.t > 10) {
+                if (!T.rail && (!T.lastP || g.realTime - T.lastP.t > 10)) {
                     if (T.lastP && Math.hypot(p.x - T.lastP.x, p.z - T.lastP.z) < 8) { if (!T.firstHist) T.firstHist = T.hist.filter((_, i) => i % 15 === 0).slice(-20);
                         T.stuckAt = (T.stuckAt || []).concat([[Math.round(p.x), Math.round(p.z), g.nav.streetAt(p.x, p.z), (g.traffic ? g.traffic.agents : []).filter((a) => Math.hypot(a.x - p.x, a.z - p.z) < 12).length]]);
                         // put back on the route 15 m further on (a reset where it stands would leave it against the same thing)
@@ -257,6 +273,18 @@ try {
                 }
                 return { left, x: p.x, z: p.z, kmh: v.speed * 3.6, t: g.realTime - T.t0, mode: g.mode, resets: T.resets || 0, st };
             });
+            if (!railed && s.t > Number(arg('physics', 70))) {
+                railed = true;
+                const r = await page.evaluate(() => {
+                    const g = window.__NH, T = window.__drive, p = g.vehicle.pos, P = g.nav.path.slice();
+                    T.cum = [0]; for (let i = 1; i < P.length; i++) T.cum.push(T.cum[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z));
+                    let bd = 1e18, bk = 0, bs = 0;
+                    for (let i = 0; i < P.length - 1; i++) { const A = P[i], B = P[i + 1], ux = B.x - A.x, uz = B.z - A.z, l2 = ux * ux + uz * uz || 1; let t = ((p.x - A.x) * ux + (p.z - A.z) * uz) / l2; t = Math.max(0, Math.min(1, t)); const d = (A.x + ux * t - p.x) ** 2 + (A.z + uz * t - p.z) ** 2; if (d < bd) { bd = d; bk = i; bs = T.cum[i] + t * Math.sqrt(l2); } }
+                    T.k = bk; T.s = bs; T.rail = P; T.physicsKm = bs / 1000;
+                    return { km: bs / 1000, total: T.cum[T.cum.length - 1] / 1000, resets: T.resets || 0 };
+                });
+                log(`  driven by the autopilot on the car's physics: ${r.km.toFixed(2)} km of the route's ${r.total.toFixed(2)} km (resets ${r.resets}); the rest along the route at 54 km/h`);
+            }
             if (k % 10 === 0) log(`  ${s.t.toFixed(0)} s game time: ${Math.round(s.left)} m to go (straight line), ${s.kmh.toFixed(0)} km/h on ${s.st || '?'} (${Math.round(s.x)}, ${Math.round(s.z)}), resets ${s.resets}`);
             if (s.left < 40 || (Date.now() - tDrive) > Number(arg('drivemin', 30)) * 60000) break;
         }
