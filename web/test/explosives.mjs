@@ -32,7 +32,7 @@ try {
     page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
     await page.goto(pathToFileURL(html).href);
     await page.waitForFunction(() => window.__NH_started || !document.getElementById('fatal').classList.contains('hidden'), null, { timeout: 400000 });
-    await page.evaluate((q) => { const g = window.__NH; if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; } if (q && g.settings) { g.settings.quality = q; if (g.applySettings) try { g.applySettings(); } catch (e) { /* the default stands */ } } }, quality);
+    await page.evaluate((q) => { const g = window.__NH; if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; } if (q && g.settings) { Object.assign(g.settings, { quality: q, shadows: q !== 'low', autoRes: false }); g.ui.changed('all'); } }, quality);
     await page.evaluate(() => document.getElementById('btn-play').click());
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 400000 });
     const ev = (fn, a) => page.evaluate(fn, a);
@@ -47,7 +47,7 @@ try {
         await ev(() => { window.__script.length = 0; });
         await secs(1.2);
         const base = await ev(() => window.__script.slice());
-        await ev(() => { window.__script.length = 0; });
+        await ev(() => { window.__script.length = 0; window.__NH.perf.reset(); });
         const out = await ev(fn, a);
         await secs(settle);
         const during = await ev(() => window.__script.slice());
@@ -90,7 +90,7 @@ try {
     const car1 = await ev(() => {
         const g = window.__NH, O = g.ordnance, P = g.player.pos, yaw = g.rig.yaw;
         const x = P.x + Math.sin(yaw) * 12, z = P.z + Math.cos(yaw) * 12;
-        const car = g.spawnCar('sedan', x, z, yaw + Math.PI / 2, {});
+        const car = g.spawnCar('saloon', x, z, yaw + Math.PI / 2, {});
         car.place(x, g.world.groundAt(x, z, P.y + 2), z, yaw + Math.PI / 2);
         window.__car = car;
         const H = { kind: null }; const top = car.group.position;
@@ -122,7 +122,7 @@ try {
         for (let k = 0; k < 16; k++) {
             const a = k / 16 * Math.PI * 2, dx = Math.sin(a), dz = Math.cos(a);
             g.weapons.cast(P.x, P.y + 1.2, P.z, dx, 0, dz, 40, H);
-            if (H.kind === 'static' && !H.ref.parked && !H.ref.prop && Math.abs(H.ny) < 0.3 && g.interiors.buildingAt(H.x - H.nx * 0.5, H.z - H.nz * 0.5) && (!best || H.t < best.t)) best = { ...H };
+            if (H.kind === 'static' && !H.ref.parked && !H.ref.prop && Math.abs(H.ny) < 0.3 && g.interiors.buildingAt(H.x - H.nx * 0.5, H.z - H.nz * 0.5) >= 0 && (!best || H.t < best.t)) best = { ...H };
         }
         if (!best) return { none: true };
         g.player.place(best.x + best.nx * 3, g.world.groundAt(best.x + best.nx * 3, best.z + best.nz * 3, P.y + 2), best.z + best.nz * 3, 0);
@@ -155,24 +155,30 @@ try {
         const dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len, t = Math.min(e.len - 20, Math.max(20, nr.t * e.len));
         const x = A.x + dx * t, z = A.z + dz * t, y = g.weapons.surfaceY(x, z, g.world.groundAt(x, z, 1e9) + 1);
         g.player.place(x + dz * 9, g.world.groundAt(x + dz * 9, z - dx * 9, 1e9), z - dx * 9, 0);
-        const it = O.placeAt('proxmine', { kind: 'ground', ref: null, x, y, z, nx: 0, ny: 1, nz: 0 });
+        // (only the test's car may set it off: the traffic and the people near are cleared, and kept away)
+        window.__clear = () => { if (g.traffic) for (const a of g.traffic.agents.slice()) if (Math.hypot(a.x - x, a.z - z) < 60) g.traffic.remove(a); if (g.peds) for (let i = g.peds.list.length - 1; i >= 0; i--) { const p = g.peds.list[i]; if (Math.hypot(p.x - x, p.z - z) < 12) g.peds.remove(i); } for (const v of g.vehicles) if (v !== g.vehicle && v !== window.__car2 && Math.hypot(v.group.position.x - x, v.group.position.z - z) < 8) v.group.position.x += 30; };
+        window.__clear(); window.__clearT = setInterval(window.__clear, 50);
+        const it = O.placeAt('mine', { kind: 'ground', ref: null, x, y, z, nx: 0, ny: 1, nz: 0 });
         window.__mine = { x, z, dx, dz };
         return { placed: !!it, x, z };
     });
     check(mine.placed, 'a mine is put down');
     await secs(2.4);
-    const armed = await ev(() => { const O = window.__NH.ordnance, it = O.pool.find((i) => i.live && i.ex === 'proxmine'); return { armed: !!(it && it.armed), booms: O.stats.booms }; });
+    const armed = await ev(() => { const O = window.__NH.ordnance, it = O.pool.find((i) => i.live && i.ex === 'mine'); return { armed: !!(it && it.armed) && O.stats.armed > 0, booms: O.stats.booms }; });
     check(armed.armed, 'it arms after two seconds');
     await pic('mine_armed');
     await ev(() => {
         const g = window.__NH, m = window.__mine, yaw = Math.atan2(m.dx, m.dz);
-        const car = g.spawnCar('sedan', m.x - m.dx * 22, m.z - m.dz * 22, yaw, {});
+        const car = g.spawnCar('saloon', m.x - m.dx * 22, m.z - m.dz * 22, yaw, {});
         car.place(m.x - m.dx * 22, g.world.groundAt(m.x - m.dx * 22, m.z - m.dz * 22, 1e9), m.z - m.dz * 22, yaw);
         car.awake = true; car.npc = true; car.vel.set(m.dx * 12, 0, m.dz * 12);
         car.controls.throttle = 0.6; car.controls.brake = 0; car.controls.steer = 0;
         window.__car2 = car;
+        clearInterval(window.__clearT);
+        window.__clearT = setInterval(() => { if (g.traffic) for (const a of g.traffic.agents.slice()) if (Math.hypot(a.x - m.x, a.z - m.z) < 30) g.traffic.remove(a); }, 50);
     });
     await page.waitForFunction((b) => window.__NH.ordnance.stats.booms > b, armed.booms, { timeout: 200000 }).catch(() => {});
+    await ev(() => clearInterval(window.__clearT));
     const mine2 = await ev(() => { const g = window.__NH, O = g.ordnance, c = window.__car2; return { booms: O.stats.booms, left: O.placed('mine'), d: Math.hypot(c.group.position.x - window.__mine.x, c.group.position.z - window.__mine.z), wreck: !!c.wreck }; });
     log(JSON.stringify(mine2));
     check(mine2.booms > armed.booms && mine2.left === 0, 'a passing car sets the mine off');
@@ -250,6 +256,7 @@ try {
         return { n, peds: g.peds.list.length, cars: g.vehicles.length + (g.traffic ? g.traffic.agents.length : 0) };
     }, null, 3);
     log('five C-4 at once:', JSON.stringify(five));
+    log('heaviest frames:', JSON.stringify(await ev(() => window.__NH.perf.summary().heavy.slice(0, 3).map((h) => ({ script: +h.script.toFixed(1), parts: h.parts.map((p) => `${p[0]} ${p[1].toFixed(1)}`) })))), JSON.stringify(await ev(() => window.__NH.ordnance.stats)));
     check(five.out.n === 5, 'five charges go off with one press');
     await pic('five_c4');
     await ev(() => { const g = window.__NH; if (g.weapons.down) g.weapons.wake(); g.weapons.health = 100; });
@@ -263,7 +270,7 @@ try {
         const dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len, t = Math.min(e.len - 10, Math.max(10, nr.t * e.len));
         const x = A.x + dx * t, z = A.z + dz * t;
         g.player.place(x - dx * 32, g.world.groundAt(x - dx * 32, z - dz * 32, 1e9), z - dz * 32, Math.atan2(dx, dz));
-        const car = g.spawnCar('sedan', x, z, Math.atan2(dz, -dx), {});
+        const car = g.spawnCar('saloon', x, z, Math.atan2(dz, -dx), {});
         car.place(x, g.world.groundAt(x, z, 1e9), z, Math.atan2(dz, -dx));
         window.__car3 = car;
         g.weapons.equip('homing', true);
@@ -305,8 +312,8 @@ try {
     await secs(0.6);
     await pic('rpg_aim');
     const heli = await cost(() => new Promise((r) => { const g = window.__NH; r({ hp: g.crimes.response.heli.hp }); }), null, 0.1);
+    await ev(() => { clearInterval(window.__hold); window.__place(); window.__NH.ordnance.copOdds = 0; });      // (held where the sights are at the shot: the kick lifts the view after it)
     await page.mouse.down(); await secs(0.15); await page.mouse.up();
-    await ev(() => { clearInterval(window.__hold); });
     await page.waitForFunction(() => { const h = window.__NH.crimes.response.heli; return !h || h.dead; }, null, { timeout: 200000 }).catch(() => {});
     await ev(() => { window.__script.length = 0; });
     await secs(2);
@@ -314,6 +321,7 @@ try {
     const heli2 = await ev(() => { const g = window.__NH, R = g.crimes.response, h = R.heli; return { dead: !!(h && h.dead), launched: g.ordnance.stats.launched, kind: g.ordnance.lastBoom && g.ordnance.lastBoom.kind }; });
     await page.mouse.up({ button: 'right' });
     log(JSON.stringify({ heli, heli2, heliCost }));
+    log('heaviest frames:', JSON.stringify(await ev(() => window.__NH.perf.summary().heavy.slice(0, 3).map((h) => ({ script: +h.script.toFixed(1), parts: h.parts.map((p) => `${p[0]} ${p[1].toFixed(1)}`) })))));
     check(heli2.dead && heli2.kind === 'rocket', 'one RPG-7 rocket brings the helicopter down');
     await pic('rpg_heli');
 

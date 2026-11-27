@@ -238,6 +238,7 @@ export class Ordnance {
 
     // Put one down where a ray met something (H: what weapons.cast() returns).
     placeAt(ex, H, byPlayer = true) {
+        if (!EX[ex] || !this.geos[ex]) return null;
         const it = this.alloc();
         if (!it) return null;
         it.ex = ex; it.kind = ex; it.t = 0; it.byPlayer = byPlayer; it.seen = false; it.stuck = null;
@@ -364,6 +365,8 @@ export class Ordnance {
             else game.ui.message('No grenades: Harbor Arms sells them', 2);
         }
         if (this.cook && this.cook.src === 'key' && !(input.down && input.down('KeyN'))) this.release();
+        // (the button let go, or another weapon taken, while the explosive in hand was held: it is thrown)
+        if (this.cook && this.cook.src === 'mouse' && (input.state.fire <= 0.5 || W.stats.ex !== this.cook.ex)) this.release();
         // the fuse in the hand
         if (this.cook) {
             const c = this.cook, d = EX[c.ex];
@@ -373,7 +376,11 @@ export class Ordnance {
                 const left = c.fuse - c.t;
                 c.beep -= dt;
                 if (c.beep <= 0 && game.audio && game.audio.ok) { c.beep = left < 1.2 ? 0.25 : 1; game.audio.at(P.pos).tone(left < 1.2 ? 2200 : 1500, 0.05, 0.05, 'square'); }
-                if ((game.realTime * 10 | 0) !== this.fuseTick) { this.fuseTick = game.realTime * 10 | 0; W.hudKey = ''; }
+                if ((game.realTime * 10 | 0) !== this.fuseTick) {
+                    this.fuseTick = game.realTime * 10 | 0; W.hudKey = '';
+                    // (a grenade from the pocket with a gun in hand: the fuse on the message line)
+                    if (W.stats.ex !== c.ex && this.fuseTick % 3 === 0) game.ui.message(`${d.name}: ${Math.max(0, left).toFixed(1)} s`, 0.5);
+                }
                 if (left <= 0) {
                     // held too long
                     this.cook = null;
@@ -387,7 +394,9 @@ export class Ordnance {
         }
         this.drawArc(onFoot && W.stats.ex && !EX[W.stats.ex].place && (this.cook || (input.state.aim > 0.5 && !EX[W.stats.ex].remote)));
         this.updateLock(dt, game, onFoot);
-        // things in flight, lying armed, stuck
+        // things in flight, lying armed, stuck (at most one charge set off by the remote, a mine or a timer goes off a frame:
+        // five at once are five frames' work, whatever the frame rate)
+        this.frameBooms = 0;
         for (const it of this.pool) if (it.live) this.step(it, dt, game);
         this.updateFlares(dt, game);
         this.updateClouds(dt, game);
@@ -480,7 +489,7 @@ export class Ordnance {
         this.settle(it);
         if (it.state === 'go') {
             it.fuse -= dt;
-            if (it.fuse <= 0) this.goOff(it, game);
+            if (it.fuse <= 0 && this.frameBooms < 1) { this.frameBooms++; this.goOff(it, game); }
             return;
         }
         if (it.ex === 'mine') {
@@ -489,7 +498,7 @@ export class Ordnance {
             const dp = Math.hypot(P.x - it.pos.x, P.z - it.pos.z);
             if (dp > 4) it.left = true;
             if (it.armT >= EX.mine.arm) {
-                if (!it.armed) { it.armed = true; this.beep(it.pos, 1900, 0.06); this.beep(it.pos, 2500, 0.05, 0.09); }
+                if (!it.armed) { it.armed = true; this.stats.armed = (this.stats.armed || 0) + 1; this.beep(it.pos, 1900, 0.06); this.beep(it.pos, 2500, 0.05, 0.09); }
                 it.blinkT -= dt;
                 if (it.blinkT <= 0) { it.blinkT = 0.8; W.fx.glow(it.pos.x, it.pos.y + 0.04, it.pos.z, 0, 1, 0, 0xff2a1a, 0.22, 0.14, 1.0); }
                 if (this.triggered(it, game, it.left && dp < 2.0)) { it.state = 'go'; it.fuse = 0.18; this.beep(it.pos, 2900, 0.08); }

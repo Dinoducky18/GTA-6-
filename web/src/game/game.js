@@ -495,6 +495,7 @@ export class Game {
         for (const l of this.loadouts) l.reset();
         if (this.roster) this.roster.kits();       // (each character's own starting kit)
         if (this.crimes) { this.crimes.reset(); if (save) this.crimes.load(save.crimes); }
+        if (this.ordnance) this.ordnance.reset();      // (nothing thrown or placed carries over: game/ordnance.js)
         if (this.property) this.property.load(save ? save.property : null);      // (a save without it: nothing owned)
         if (this.venues) this.venues.load(save ? save.venues : null);
         if (save && Array.isArray(save.characters)) {

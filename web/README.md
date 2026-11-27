@@ -37,7 +37,8 @@ when it tries to save.
 | F | get out (stop first) | get into the nearest vehicle: your own, a parked one, one in traffic (a crime unless it is yours), or a rental bike, boat or aircraft |
 | E | start what a marker offers (race, taxi shift, garage, body shop) | indoors: use what is in front of you (sit down, sleep, open a fridge or a cupboard, switch the lights, buy at a counter, call the lift, look at a car in a showroom, a rack or the counter in the gun store); pick the lock of a locked door; hold E to crack a safe; use a body shop's gun bench; leave the shooting range; at a hunting cabin start a hunt or sell what was shot |
 | G | | the second thing a prompt offers: kick a door in, demand a wallet, siphon petrol, leave |
-| N | | throw a hand grenade (Harbor Arms sells them) |
+| N | | throw: the explosive in hand, or else an M67 grenade from the pocket; hold to cook a grenade, let go to throw (see "Explosives and launchers") |
+| I | the remote: every C-4 charge and sticky bomb goes off (from a car too) | the same; Shift+I sets off the next sticky bomb only |
 | U | | hands up: give yourself up to the police |
 | Z (hold) | character wheel: point the mouse at one of the four, let go to become them | the same |
 | J | the criminal record (also in the pause menu) | the same |
@@ -58,7 +59,7 @@ A gamepad works too (standard mapping): RT / LT accelerate and brake, left stick
 and walks, right stick looks, A or RB handbrake and jump, Y in and out, X starts a marker,
 B camera, Start pauses, Back map, the d-pad changes the radio, lights and reset (up, held: the phone). On foot
 LT aims and RT fires, LB holds the weapon wheel and the right stick points at a class, the
-d-pad's left and right change the gun, down reloads and up changes the fire mode. In the
+d-pad's left and right change the gun, down reloads (held: the remote for C-4 and sticky bombs) and up changes the fire mode. In the
 menus the d-pad or the left stick moves between buttons and settings, A chooses, B goes
 back, LB and RB switch tabs; on the map the left stick moves a pointer, A sets or clears
 the waypoint, LT and RT zoom. With a keyboard: arrows or Tab, Enter or Space, Esc.
@@ -2153,8 +2154,8 @@ What each sound is (141 measurements in all, 0 outside their range):
 ## What is not in it (compared with the full C++ game)
 
 - The story (twelve chapters, scenes and choices), phone calls and dialogue.
-- Launchers and explosives other than the hand grenade and the petrol bomb, cover and
-  crouching, firing from vehicles. Guns are for the player on foot.
+- Cover and crouching, firing from vehicles (launchers and explosives: see "Explosives
+  and launchers"). Guns are for the player on foot.
 - Kidnapping and hostages; a fire service (fires burn out by themselves, except that
   the fire engines standing by at a wildfire put out the flames near them); a burglary
   is a search with a bar while the player is out of sight, not a walk through the
@@ -3130,6 +3131,7 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | `web/test/straight.test.mjs` | (node, no browser: `node --import ./web/test/lib/three-node.mjs web/test/straight.test.mjs`) six models driven 200 m straight as soft bodies and on the rigid model: roll under 0.5 deg and under 0.3 m to the side; pulling away on a 0.07 deg crossfall, the driven wheels together |
 | `web/test/cars_ground.mjs` | Chromium, the lite build: how every kind of vehicle stands on the ground in the real world, parked cars and traffic as drawn, spawn and teleport, steady driving, turns, braking, hills, crests, a drop and a crash; roll, pitch, the lowest point of the body and of each tyre, printed as tables; screenshots with `NH_SHOTS=1` (see "Cars on the ground") |
 | `web/test/perf.mjs` | triangles, draw calls and frame time in a busy street |
+| `web/test/explosives.mjs` | explosives and launchers: every item bought at Harbor Arms, C-4 on a car (it rides with it) and on a wall set off with I, a mine set off by a passing car, a grenade cooked until it goes off in the hand (N held), a thrown grenade, smoke blocking a line of sight, the homing lock on a car and the rocket that follows, an RPG-7 rocket bringing the helicopter down, a stun grenade whiting the screen out; the script time per frame of smoke in a crowd, five C-4 at once and the rocket into the helicopter (`NH_SHOTS=dir`, `NH_QUALITY=low`) |
 
 ## The minigun (`data/guns.js`, `game/weapons.js`)
 
@@ -3146,6 +3148,60 @@ rounds as it holds (up to five), so 1000 a minute holds at 5 frames a second as 
 a minute and more; slower guns keep their old behaviour exactly). `node web/test/minigun.mjs` (a real
 mouse button held, the rounds counted against the game's clock at about 5 and about 50 frames a second,
 the HUD's count of six digits): 1009 and 1010 rounds a minute.
+
+## Explosives and launchers (`game/ordnance.js`, `data/guns.js`)
+
+Twelve things that go off, sold at Harbor Arms (Guns, the Launchers and Explosives pages; grenades also on the
+Ammunition page). The launchers come with the catalogue like every gun (two rounds each); what is thrown and placed
+is bought one at a time. Every blast goes through `game.destruction.blast()` (buildings, glass, people thrown, cars
+pushed, fire, the helicopter), with its own energy and radius; `ordnance.js` adds cars blown up into burning wrecks
+(`crimes.fire.explode`), officers on foot hurt, a scorch on the ground or the wall it was stuck to (the bullet-hole
+pool), lumps and dust from the destruction pools, more camera shake for a big one, and the crime: an explosion the
+police hear about is a three-star, armed matter.
+
+| Item | Price | Carried | Key | What it does |
+| --- | --- | --- | --- | --- |
+| M67 grenade | $150 | 12 | left mouse in hand, or N from the pocket with anything in hand | hold to cook: the 4 s fuse runs in the hand, beeps each second and faster in the last; held too long it goes off in the hand. A dotted arc shows while it is held (or with right mouse). V: overhand (far) or underhand (a short lob). Bounces off walls, cars and people and rolls. 560 kJ, 8 m |
+| Pipe bomb | $60 | 10 | the same | lit when pressed: a random fuse of 1.6 to 3.4 s; 380 kJ, 6 m, and twelve bits of pipe flying (real bullets of the weapon code) |
+| M18 smoke | $80 | 8 | the same | after 1.5 s a thick cloud 7.5 m across that lasts 25 s and drifts with the wind; nobody sees through it (see below) |
+| M84 stun grenade | $120 | 8 | the same | a white flash and a bang: looked at from near, the screen goes white for up to 5.5 s, the sound is muffled and the ears ring; people who see it stagger with their hands up for 3 to 4.5 s, officers stop shooting for 4 to 5 s |
+| CS tear gas | $100 | 8 | the same | a pale cloud for 18 s: people in it cough, stagger and run out; officers stop at its edge; the player in it coughs, sees a yellow haze and loses a little health |
+| C-4 | $500 | 10 | left mouse or N: on the surface looked at within 2.6 m, else tossed; I sets them off | sticks to the ground, walls, cars (it rides with the car; a traffic car is made a real one) and people; up to 5 out at once. 1900 kJ, 11.5 m: cars within half the radius blow up |
+| Sticky bomb | $300 | 10 | the same; Shift+I sets off the next one in the order they were put down | smaller: 900 kJ, 8 m; up to 5 out |
+| Proximity mine | $400 | 6 | left mouse or N: on the ground in front | arms after 2 s with a two-tone beep, then blinks red; a car, a traffic car or a person within 2 m sets it off (the player only after walking more than 4 m away and coming back). 1200 kJ, 8.5 m; up to 6 down |
+| Satchel charge | $800 | 4 | left mouse or N: on the ground in front | a 10 s timer, beeping each second and four times a second in the last three, a blinking light; 2700 kJ, 13.5 m; up to 3 down |
+| Bazalt RPG-7 | $6,500 (rockets $900, 10 carried) | | left mouse | one rocket at 72 m/s with a smoke trail, a back blast behind the player, a kick; goes off on what it meets: 2500 kJ, 9.5 m; a car hit is a wreck, one rocket brings the police helicopter down |
+| Homing launcher | $12,000 (rockets $1,500, 8 carried) | | right mouse held on a vehicle or the helicopter for 1 s: locked (a ticking tone, then a steady one; the HUD says "LOCKED on ..."); left mouse | the rocket turns towards the target (2.6 rad/s); the helicopter answers a rocket coming for it with flares, which take the rocket half the time |
+| Milkor M32 MGL | $7,500 (40 mm grenades $600 for six, 36 carried) | | left mouse | six rounds in an arc (52 m/s), each goes off where it lands: 650 kJ, 6.5 m |
+
+**The HUD.** The weapon panel shows the item, how many are carried, and on the line under it what the keys do, the
+fuse counting down while a grenade is cooked, how many charges are out, and the homing lock. A grenade thrown with N
+while a gun is in hand shows its fuse on the message line. The wheel has two new sectors, Launchers and Explosives
+(no number key; 1 to 9, 0 and - are as before).
+
+**Smoke and gas are cover.** `game.ordnance.blocks(a, b)` is true when a cloud is between two points; the police
+cars' "can they see him" check (`ai/police.js`), the officers' check before they fire (`ai/officers.js`) and the
+witnesses' and the helicopter's line of sight (`crimes.los`) all ask it. Police cars and vans stop when a cloud is
+6 m ahead of them; the helicopter circles at 70 m instead of 34 while there is a cloud over the player.
+
+**The police and people.** People near a thrown or placed explosive run from it; a blast scares a wide ring. At five
+stars an officer on foot with a clear line, 9 to 28 m away, now and then lobs a grenade back (a 3 % chance a second
+per officer, at most one in the air, then 20 s before the next).
+
+**Keys.** N throws (as before; hold to cook). I is the remote (a free key); Shift+I one sticky bomb. V (the fire
+mode key) switches overhand / underhand. Gamepad: RT throws or places the explosive in hand, d-pad up (the fire mode)
+switches the throw, d-pad down held for half a second is the remote (a tap still reloads).
+
+**Saved.** How many of each are carried is the character's ammunition (`loadout.js`): saved and loaded with it; a
+save from before has none, and hand grenades kept the old way (`progress.grenades`, and missions that hand them out)
+are moved into the pocket. What is lying armed in the world is not saved (a new or loaded game starts with none).
+
+**What it costs.** One pool of 24 meshes for everything in flight or lying armed (the guns' shared material: no new
+program); the clouds are one instanced mesh of camera-facing cards with the destruction smoke's shader (at most 3
+clouds of 5 cards at Low, 4 of 9 at High); the arc is one instanced mesh of 26 dots; blinking lights, the rocket's
+flame and trail, flares and sparks come from the gun effects' pools; no light of its own (the destruction's one
+borrowed lamp, as every blast). Five charges set off together go off 0.06 s apart, so their work is spread over
+frames. Measured numbers are in `REPORT-sbs-r6-explosives.md` and `node web/test/explosives.mjs`.
 
 ## When something goes wrong (`game/game.js` `run`, `main.js`, `web/test/resilience.mjs`)
 
