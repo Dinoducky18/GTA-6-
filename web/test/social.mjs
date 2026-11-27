@@ -408,10 +408,14 @@ try {
             const t1 = performance.now();
             for (let i = 0; i < 2000; i++) g.social.update(1 / 60, g);
             const frame = (performance.now() - t1) / 2000;
-            return { sample: per, perFrame60: per * 10 / 60, update: frame, peds: g.peds.list.length, vehicles: g.vehicles.length, programs: g.renderer.info.programs.length };
+            // and what the game's own frame timer saw for the system over the whole run (core/perf.js)
+            const P = g.perf, k = P.index.get('social');
+            const inGame = k === undefined ? null : { mean: P.sum[k] / Math.max(1, P.frames), max: P.max[k], frames: P.frames };
+            return { sample: per, perFrame60: per * 10 / 60, update: frame, inGame, recMean: R.cost.ms, recMax: R.cost.max, peds: g.peds.list.length, vehicles: g.vehicles.length, programs: g.renderer.info.programs.length };
         });
         log(`cost ${JSON.stringify(c)}`);
-        check(c.sample < 0.2 && c.update < 0.05, `the rolling record costs well under 0.2 ms a frame (a sample ${c.sample.toFixed(4)} ms, ${c.perFrame60.toFixed(4)} ms a frame at 60 fps; the whole update ${c.update.toFixed(4)} ms)`);
+        if (c.inGame) log(`in play (the game's frame timer, ${c.inGame.frames} frames): social ${c.inGame.mean.toFixed(4)} ms a frame on average, ${c.inGame.max.toFixed(2)} ms at most (that frame includes making a clip or the news picture)`);
+        check(c.sample < 0.2 && c.update < 0.05 && (!c.inGame || c.inGame.mean < 0.05), `the rolling record costs well under 0.2 ms a frame (a sample ${c.sample.toFixed(4)} ms, ${c.perFrame60.toFixed(4)} ms a frame at 60 fps; the whole update ${c.update.toFixed(4)} ms)`);
         log(`shader programs: title ${base}, now ${c.programs}`);
     }
 } catch (e) {

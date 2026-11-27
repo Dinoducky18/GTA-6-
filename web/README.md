@@ -3873,7 +3873,7 @@ An Instagram app of the phone's piece is given `app.social = game.social` (and
 
 | What | Cost |
 | --- | --- |
-| The rolling record | COSTSAMPLE |
+| The rolling record | a sample (24 things, the camera, the player) 0.005 ms on the build machine, ten a second: under 0.001 ms a frame at 60 fps; the whole system's update 0.001 ms a frame (`social.mjs cost`, 2,000 calls each); a laptop several times slower is still far under the 0.2 ms bar |
 | Filmers, likes, the town, fans, streamers | timers twice a second, a few people at most; no allocation per frame |
 | Handsets | up to four small meshes in the guns' material and one stick, drawn only in a hand: no new shader program |
 | News helicopter, television plane | made while the game loads (compiled in the warm-up frame), drawn only while there |
