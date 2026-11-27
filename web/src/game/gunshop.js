@@ -16,6 +16,18 @@ const money = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
 const ARMOUR_PRICE = 5;      // a point
 export const GRENADE_PRICE = 150, GRENADE_MAX = 12;
 const _f = new THREE.Vector3(), _r = new THREE.Vector3();
+// What each explosive does, in a line (the shop's page; game/ordnance.js does it)
+const EX_TEXT = {
+    frag: 'Hold to cook it (it beeps; held too long it goes off in your hand), let go to throw. V: overhand or a short underhand lob. N throws one from the pocket.',
+    pipe: 'Cheap. Lit when the button goes down: a short fuse of a second and a half to three and a half, a smaller blast and flying bits of pipe.',
+    smoke: 'A thick cloud for 25 seconds. The police and anyone watching cannot see through it; the helicopter and the cars keep back.',
+    flash: 'A white flash and a bang: people and officers who see it are stunned and cover their eyes; look away yourself.',
+    gas: 'A cloud for 18 seconds: people cough, stagger and run out of it; officers stop at its edge.',
+    c4: 'Throw it or put it on a wall, the ground, a car (it goes where the car goes) or a person. Up to five out at once; I sets them all off.',
+    sticky: 'Smaller than C-4. Up to five out; I sets them all off, Shift+I one at a time in the order they were put down.',
+    mine: 'Put it down; it arms after two seconds with a beep and blinks. A car or a person within two metres sets it off (you too, once you have left it).',
+    satchel: 'A big charge, put down only. Its timer gives you ten seconds, beeping faster at the end.',
+};
 
 export class GunShop {
     constructor(game) {
@@ -245,31 +257,42 @@ export class GunShop {
         if (gun) {
             const own = L.has(gun.id), it = L.inv[gun.id];
             h += `<div class="detail"><h3>${gunName(gun)} <small>${className(gun)} &middot; ${CALIBRES[gun.cal].name}</small></h3>${this.facts(gun, own ? it.att : null)}${this.bars(gun, own ? it.att : null, null)}<div class="opts">`;
-            if (own) h += `${this.btn('equip', gun.id, L.current === gun.id ? 'In your hands' : 'Take it in hand', 0, L.current === gun.id)}${gun.melee ? '' : this.btn('tosmith', gun.id, 'To the gunsmith', 0) + this.btn('ammo', `${gun.cal}|1`, `${CALIBRES[gun.cal].name}: box of ${CALIBRES[gun.cal].pack}`, CALIBRES[gun.cal].price)}`;
+            if (gun.ex) h += this.exButtons(gun);      // (explosives: one at a time, up to what can be carried)
+            else if (own) h += `${this.btn('equip', gun.id, L.current === gun.id ? 'In your hands' : 'Take it in hand', 0, L.current === gun.id)}${gun.melee ? '' : this.btn('tosmith', gun.id, 'To the gunsmith', 0) + this.btn('ammo', `${gun.cal}|1`, `${CALIBRES[gun.cal].name}: ${CALIBRES[gun.cal].pack > 1 ? `box of ${CALIBRES[gun.cal].pack}` : 'one'}`, CALIBRES[gun.cal].price)}`;
             else h += this.btn('buy', gun.id, gun.melee ? `Buy the ${gun.model.toLowerCase()}` : `Buy the ${gun.model} with two boxes of ${CALIBRES[gun.cal].name}`, gun.$);
             h += '</div></div>';
         }
         return h;
     }
 
+    // An explosive (game/ordnance.js): how many are carried, buy one or fill up, take it in hand.
+    exButtons(gun) {
+        const L = this.L, c = CALIBRES[gun.cal], have = L.ammo[gun.cal] || 0, room = c.cap - have;
+        let h = `<span class="have">${have} / ${c.cap}</span> `;
+        h += room > 0 ? this.btn('exbuy', `${gun.id}|1`, 'Buy one', c.price) + (room > 1 ? this.btn('exbuy', `${gun.id}|0`, `Fill up (${room})`, room * c.price) : '') : '<span class="small">all you can carry</span>';
+        if (L.has(gun.id)) h += this.btn('equip', gun.id, L.current === gun.id ? 'In your hands' : 'Take it in hand', 0, L.current === gun.id);
+        return h + `<div class="small">${EX_TEXT[gun.ex] || ''}</div>`;
+    }
+
     pageAmmo() {
         const L = this.L, g = this.game;
         const cals = [];
-        for (const x of GUNS) if (L.has(x.id) && !x.melee && !cals.includes(x.cal)) cals.push(x.cal);
+        for (const x of GUNS) if (L.has(x.id) && (!x.melee || x.ex) && !cals.includes(x.cal)) cals.push(x.cal);
         let h = '<div class="rows">';
         for (const cal of cals) {
             const c = CALIBRES[cal], have = L.ammo[cal] || 0, room = c.cap - have;
             const fill = Math.ceil(room / c.pack) * c.price;
             const users = GUNS.filter((x) => x.cal === cal && L.has(x.id)).map((x) => x.model).join(', ');
-            h += `<div class="row"><div><b>${c.name}</b> <span class="small">${users}</span><br><span class="have">${have} / ${c.cap}</span></div><div class="opts">${room > 0 ? this.btn('ammo', `${cal}|1`, `Box of ${c.pack}`, c.price) + this.btn('ammo', `${cal}|0`, 'Fill up', fill) : '<span class="small">all you can carry</span>'}</div></div>`;
+            h += `<div class="row"><div><b>${c.name}</b> <span class="small">${users}</span><br><span class="have">${have} / ${c.cap}</span></div><div class="opts">${room > 0 ? this.btn('ammo', `${cal}|1`, c.pack > 1 ? `Box of ${c.pack}` : 'One', c.price) + this.btn('ammo', `${cal}|0`, 'Fill up', fill) : '<span class="small">all you can carry</span>'}</div></div>`;
         }
         const need = Math.ceil(100 - L.armour);
         h += `<div class="row"><div><b>Body armour</b> <span class="small">takes most of a hit while it lasts</span><br><span class="have">${Math.round(L.armour)} / 100</span></div><div class="opts">${need > 0 ? this.btn('armour', 1, 'Body armour', need * ARMOUR_PRICE) : '<span class="small">as new</span>'}</div></div>`;
         const heal = Math.ceil(100 - L.health);
         h += `<div class="row"><div><b>First aid</b> <span class="small">health also comes back by itself out of trouble</span><br><span class="have">${Math.round(L.health)} / 100</span></div><div class="opts">${heal > 0 ? this.btn('heal', 1, 'First aid kit', heal * 2) : '<span class="small">in good health</span>'}</div></div>`;
-        // hand grenades (thrown with N: game/explosives.js)
-        const have = g.progress.grenades || 0;
-        h += `<div class="row"><div><b>M67 hand grenade</b> <span class="small">N throws it; it goes off after a moment and brings walls down</span><br><span class="have">${have} / ${GRENADE_MAX}</span></div><div class="opts">${have < GRENADE_MAX ? this.btn('grenade', 1, 'One grenade', GRENADE_PRICE) + this.btn('grenade', 4, 'Box of four', GRENADE_PRICE * 4) : '<span class="small">all you can carry</span>'}</div></div>`;
+        // hand grenades (N throws them: game/ordnance.js); the other explosives are under Guns, Explosives
+        const have = L.ammo.frag || 0;
+        h += `<div class="row"><div><b>M67 hand grenade</b> <span class="small">N throws it (hold to cook); it brings walls down. More explosives under Guns, Explosives</span><br><span class="have">${have} / ${GRENADE_MAX}</span></div><div class="opts">${have < GRENADE_MAX ? this.btn('grenade', 1, 'One grenade', GRENADE_PRICE) + this.btn('grenade', 4, 'Box of four', GRENADE_PRICE * 4) : '<span class="small">all you can carry</span>'}</div></div>`;
+        void g;
         return h + '</div>';
     }
 
@@ -388,9 +411,21 @@ export class GunShop {
             if (need <= 0 || !this.pay(need * 2)) return;
             L.health = 100;
         } else if (what === 'grenade') {
-            const n = Math.min(Number(v), GRENADE_MAX - (g.progress.grenades || 0));
+            if (g.ordnance) g.ordnance.migrate();
+            const n = Math.min(Number(v), GRENADE_MAX - (L.ammo.frag || 0));
             if (n <= 0 || !this.pay(n * GRENADE_PRICE)) return;
-            g.progress.grenades = (g.progress.grenades || 0) + n;
+            if (!L.has('m67')) L.give('m67', 0);
+            L.addAmmo('frag', n);
+        } else if (what === 'exbuy') {
+            // an explosive: one, or as many as can be carried (game/ordnance.js)
+            const [id, k] = v.split('|'), gun = gunOf(id);
+            if (!gun || !gun.ex) return;
+            const c = CALIBRES[gun.cal], room = c.cap - (L.ammo[gun.cal] || 0);
+            const n = k === '0' ? room : Math.min(1, room);
+            if (n <= 0 || !this.pay(n * c.price)) return;
+            if (!L.has(id)) L.give(id, 0);
+            L.addAmmo(gun.cal, n);
+            g.ui.message(`${gun.model}: ${L.ammo[gun.cal]} carried`, 2);
         } else if (what === 'part') {
             const gun = gunOf(this.sel), it = L.inv[this.sel];
             if (!gun || !it || it.att[d.slot] === d.part) return;

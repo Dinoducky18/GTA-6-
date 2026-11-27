@@ -1194,7 +1194,7 @@ export class Game {
         if (input.consume('map')) { this.pause(); return; }
         // N: the minimap shows 550 m across, 1.2 km, or 3.5 km (for the long roads of the counties)
         // (on foot with a grenade in the pocket N throws it, game/explosives.js: the key does not do both)
-        if (input.down('KeyN') && !this._zoomHeld && !(this.mode === 'foot' && this.progress && this.progress.grenades > 0)) { this.mapZoom = this.mapZoom === 1 ? 0.45 : this.mapZoom === 0.45 ? 0.16 : 1; }
+        if (input.down('KeyN') && !this._zoomHeld && !(this.mode === 'foot' && ((this.progress && this.progress.grenades > 0) || (this.ordnance && this.ordnance.canThrow())))) { this.mapZoom = this.mapZoom === 1 ? 0.45 : this.mapZoom === 0.45 ? 0.16 : 1; }
         this._zoomHeld = input.down('KeyN');
         // (with a gamepad B also gives up a crime's mini-game: crime/minigame.js reads it then)
         if (!(this.crimes && this.crimes.burglary.mini.active) && input.consume('camera')) this.rig.mode = (this.rig.mode + 1) % 2;

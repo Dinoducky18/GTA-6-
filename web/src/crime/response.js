@@ -297,7 +297,7 @@ export class Response {
         if (!want) h.leave = true;
         // circle the player (or fly off)
         let tx, tz;
-        if (h.leave) { tx = h.x + Math.sin(h.yaw) * 80; tz = h.z + Math.cos(h.yaw) * 80; } else { h.a += dt * 0.32; tx = P.x + Math.cos(h.a) * 34; tz = P.z + Math.sin(h.a) * 34; }
+        if (h.leave) { tx = h.x + Math.sin(h.yaw) * 80; tz = h.z + Math.cos(h.yaw) * 80; } else { h.a += dt * 0.32; const rr = game.ordnance && game.ordnance.cloudAt(P.x, P.z, 6) ? 70 : 34; tx = P.x + Math.cos(h.a) * rr; tz = P.z + Math.sin(h.a) * rr; }      // (it keeps away from smoke: game/ordnance.js)
         const dx = tx - h.x, dz = tz - h.z, d = Math.hypot(dx, dz);
         const sp = Math.min(d * 0.9, h.leave ? 42 : 58);
         if (d > 0.01) { h.x += dx / d * sp * dt; h.z += dz / d * sp * dt; h.yaw += wrapAngle(Math.atan2(dx, dz) - h.yaw) * Math.min(1, dt * 2.5); }

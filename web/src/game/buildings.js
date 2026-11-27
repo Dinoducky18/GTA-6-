@@ -8,6 +8,7 @@
 //   game.interiors     open buildings, floors, tills and safes (world/interiors/interiors.js)
 //   game.destruction   damageAt, ignite, stateOf, blast, onDamage (destruction.js)
 //   game.explosives    throwGrenade(), pumps (explosives.js)
+//   game.ordnance      thrown and placed explosives, launchers, smoke (ordnance.js)
 //   game.places        list of { kind, name, id, x, z }; home() (places.js)
 //   game.dealers       list, buy, sell, owned (dealer.js)
 //   game.gunstore      stores (gunstore.js)
@@ -17,6 +18,7 @@ import { Interiors } from '../world/interiors/interiors.js';
 import { Interact } from '../world/interiors/interact.js';
 import { Destruction } from './destruction.js';
 import { Explosives } from './explosives.js';
+import { Ordnance } from './ordnance.js';
 import { Places } from './places.js';
 import { Dealers } from './dealer.js';
 import { GunStore } from './gunstore.js';
@@ -34,6 +36,7 @@ export function installBuildings(game) {
     game.dealers = new Dealers(game, game.places);
     game.gunstore = new GunStore(game, game.places);
     game.explosives = new Explosives(game);
+    game.ordnance = new Ordnance(game);       // grenades, charges, mines, launchers
     // fire, a blast or a room's lamp borrows the idle headlight lamp (destructfx.js lend())
     game.lendLamp = (l) => game.destruction.fx.lend(l);
     // (the showroom's cars go on arriving while a car's page is open)
@@ -41,7 +44,7 @@ export function installBuildings(game) {
     // after everything else has moved: the player's place decides what is open
     game.systems.push(
         { perfName: 'buildings', update: (dt, g) => { I.update(dt, g); g.destruction.update(dt); }, modal: true },
-        game.explosives, game.dealers, game.places,
+        game.explosives, game.ordnance, game.dealers, game.places,
     );
     game.scene.add(warmGroup(game));
     return I;

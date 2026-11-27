@@ -181,7 +181,8 @@ export class Crimes {
         if (this.game.officers) for (const o of this.game.officers.list) if (o.mode !== 'dead' && (o.x - pos.x) ** 2 + (o.z - pos.z) ** 2 < 50 * 50) return true;
         return false;
     }
-    los(ax, ay, az, bx, by, bz) { return this.world.colliders.raycast(ax, ay, az, bx, by, bz, 2.5) >= 1; }
+    // (smoke and tear gas are cover: game/ordnance.js)
+    los(ax, ay, az, bx, by, bz) { const O = this.game.ordnance; if (O && O.clouds.length && O.blocks(ax, ay, az, bx, by, bz)) return false; return this.world.colliders.raycast(ax, ay, az, bx, by, bz, 2.5) >= 1; }
 
     // How far a crime can be seen: less at night, less for someone who knows how not to be noticed.
     sightRange(base = 28) {

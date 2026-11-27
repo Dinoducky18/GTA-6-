@@ -156,7 +156,8 @@ export class Police {
             const d = c.distanceTo(P);
             u.sees = false;
             if (d < 170) {
-                const blocked = this.world.colliders.raycast(c.x, c.y + 1.2, c.z, P.x, P.y + 1.0, P.z, 2.5) < 1;
+                const O = game.ordnance;      // (smoke and tear gas hide the player: game/ordnance.js)
+                const blocked = this.world.colliders.raycast(c.x, c.y + 1.2, c.z, P.x, P.y + 1.0, P.z, 2.5) < 1 || !!(O && O.clouds.length && O.blocks(c.x, c.y + 1.2, c.z, P.x, P.y + 1.0, P.z));
                 // (do they know it is him? what they were told to look for is in crime/response.js)
                 u.sees = !blocked && (!game.crimes || game.crimes.response.recognise(u, d));
                 if (u.sees) this.seen = true;
@@ -298,6 +299,9 @@ export class Police {
         if (dist < 20 && u.sees) vDes = Math.max(8, Math.hypot(pv.x, pv.z) + 6);
         // a gunfight: pull up at a distance instead of ramming, so the officers can get out
         if (this.gunCrime && this.wanted >= 3 && u.sees && dist < 38 && Math.hypot(pv.x, pv.z) < 9) vDes = 0;
+        // smoke and tear gas ahead (game/ordnance.js): the cars and the van stop at its edge
+        const O = this.game.ordnance;
+        if (O && O.clouds.length) { const cp = car.group.position; if (O.cloudAt(cp.x + Math.sin(car.yaw || 0) * 6, cp.z + Math.cos(car.yaw || 0) * 6, 3)) vDes = 0; }
         const v = car.forwardSpeed();
         ctl.throttle = v < vDes ? 1 : 0;
         ctl.brake = v > vDes + 3 ? clamp((v - vDes) / 6, 0, 1) : 0;

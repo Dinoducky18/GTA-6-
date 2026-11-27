@@ -143,6 +143,9 @@ export function statsOf(gun, att, mode = 0) {
         o.melee = true; o.two = false; o.zoom = 1; o.reticle = 'none'; o.move = 1; o.auto = false;
         o.tool = gun.tool || null; o.swing = gun.swing || null; o.cut = !!gun.cut; o.pry = !!gun.pry; o.count = gun.count || null; o.reach = gun.rng;
     }
+    // thrown and placed explosives, launchers (game/ordnance.js)
+    if (gun.ex) o.ex = gun.ex;
+    if (gun.launch) { o.launch = gun.launch; o.reticle = 'ring'; }
     return o;
 }
 
