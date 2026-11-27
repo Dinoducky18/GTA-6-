@@ -74,6 +74,8 @@ export class MyMusic {
         this.listeners = new Set();
         this.ready = this.load();
         this.errors = 0;
+        this.failed = [];             // [{ name, why }] files of the last add that could not be read
+        this.only = null;             // an artist: next, previous and shuffle stay within their songs
     }
 
     // ------------------------------------------------------------------ storage
@@ -99,8 +101,17 @@ export class MyMusic {
     // Add files (a FileList or an array of File). Resolves with how many were added.
     async add(files) {
         await this.ready;
-        const list = Array.from(files || []).filter((f) => f && (/^audio\//.test(f.type || '') || AUDIO_EXT.test(f.name || '')));
-        if (!list.length) return 0;
+        const all = Array.from(files || []).filter(Boolean);
+        this.failed = [];
+        const list = [];
+        for (const f of all) {
+            if (!(/^audio\//.test(f.type || '') || AUDIO_EXT.test(f.name || ''))) { if (!/^\./.test(f.name || '') && !/\.(jpe?g|png|gif|txt|nfo|m3u8?|cue|log|ini|db)$/i.test(f.name || '')) this.failed.push({ name: f.name, why: 'not an audio file' }); continue; }
+            // (can this browser play it? a quick look at its first bytes by the media pipeline)
+            const ok = await this.probe(f);
+            if (ok !== true) { this.failed.push({ name: f.name, why: ok }); continue; }
+            list.push(f);
+        }
+        if (!list.length) { this.changed(); return 0; }
         if (this.db && navigator.storage && navigator.storage.persist && !this.askedPersist) { this.askedPersist = true; navigator.storage.persist().catch(() => {}); }
         let n = 0;
         for (const f of list) {
@@ -123,6 +134,58 @@ export class MyMusic {
         this.changed();
         return n;
     }
+    // Whether this browser can decode a file: its metadata loaded in a spare element (a few
+    // milliseconds; 6 s at most). Resolves true or the reason.
+    probe(f) {
+        if (typeof Audio === 'undefined' || typeof URL === 'undefined') return Promise.resolve(true);
+        return new Promise((resolve) => {
+            const a = new Audio(), u = URL.createObjectURL(f);
+            let done = false;
+            const end = (v) => { if (done) return; done = true; clearTimeout(t); a.removeAttribute('src'); try { a.load(); } catch (e) { /* */ } URL.revokeObjectURL(u); resolve(v); };
+            const t = setTimeout(() => end('this browser took too long to read it'), 6000);
+            a.preload = 'metadata';
+            a.addEventListener('loadedmetadata', () => end(true), { once: true });
+            a.addEventListener('error', () => end('this browser cannot play this kind of file, or it is damaged'), { once: true });
+            a.src = u;
+        });
+    }
+    // Files and folders dropped on the game's window (a DataTransfer): every audio file inside, folders read through.
+    async fromDrop(dt) {
+        const out = [], entries = [];
+        if (dt.items) for (const it of dt.items) { const e = it.webkitGetAsEntry ? it.webkitGetAsEntry() : null; if (e) entries.push(e); else if (it.kind === 'file') { const f = it.getAsFile(); if (f) out.push(f); } }
+        else for (const f of dt.files || []) out.push(f);
+        const walk = async (e, depth) => {
+            if (depth > 6 || out.length > 2000) return;
+            if (e.isFile) { await new Promise((res) => e.file((f) => { out.push(f); res(); }, () => res())); return; }
+            if (e.isDirectory) {
+                const r = e.createReader();
+                for (;;) {
+                    const batch = await new Promise((res) => r.readEntries(res, () => res([])));
+                    if (!batch.length) break;
+                    for (const c of batch) await walk(c, depth + 1);
+                }
+            }
+        };
+        for (const e of entries) await walk(e, 0);
+        return this.add(out);
+    }
+    // the artists (from the tags), with their songs' indices, A to Z
+    artists() {
+        const m = new Map();
+        this.songs.forEach((s, i) => { const a = s.artist || 'Unknown artist'; if (!m.has(a)) m.set(a, []); m.get(a).push(i); });
+        return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([name, idx]) => ({ name, idx }));
+    }
+    // play only one artist, shuffled (null: every song again)
+    async playArtist(name) {
+        this.only = name; this.shuffle = true; this.order = [];
+        const pool = this.pool();
+        if (!pool.length) { this.only = null; return; }
+        this.wantPlay = true;
+        await this.loadSong(this.shuffled()[0]);
+        if (this.heard()) this.resume();
+        this.changed();
+    }
+    pool() { const out = []; this.songs.forEach((s, i) => { if (!this.only || (s.artist || 'Unknown artist') === this.only) out.push(i); }); return out; }
     async remove(id) {
         const i = this.songs.findIndex((s) => s.id === id);
         if (i < 0) return false;
@@ -192,15 +255,17 @@ export class MyMusic {
         if (p && p.then) p.then(() => { this.busy = false; this.blocked = false; }, (e) => { this.busy = false; this.blocked = String(e && e.name); this.wantPlay = this.blocked !== 'NotAllowedError' ? this.wantPlay : false; this.changed(); });
         else this.busy = false;
     }
-    first() { if (!this.shuffle) return 0; this.order = this.shuffled(); return this.order[0]; }
-    shuffled() { const a = this.songs.map((_, i) => i); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+    first() { if (!this.shuffle) return this.pool()[0] ?? 0; this.order = this.shuffled(); return this.order[0]; }
+    shuffled() { const a = this.pool(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
     nextIndex(step) {
         const n = this.songs.length;
         if (!n) return -1;
-        if (!this.shuffle) return ((this.cur < 0 ? -step : this.cur) + step + n) % n;
-        if (this.order.length !== n) this.order = this.shuffled();
+        const pool = this.pool(), m = pool.length;
+        if (!m) return -1;
+        if (!this.shuffle) { const k = pool.indexOf(this.cur); return pool[((k < 0 ? (step > 0 ? -1 : 0) : k) + step + m) % m]; }
+        if (this.order.length !== m) this.order = this.shuffled();
         const k = this.order.indexOf(this.cur);
-        return this.order[((k < 0 ? 0 : k + step) + n) % n];
+        return this.order[((k < 0 ? 0 : k + step) + m) % m];
     }
     // The player's buttons
     async play(i) { this.wantPlay = true; if (i === undefined || i === this.cur) { if (this.cur < 0) await this.loadSong(this.first()); if (this.heard()) this.resume(); } else { await this.loadSong(i); if (this.heard()) this.resume(); } this.changed(); }
@@ -208,7 +273,7 @@ export class MyMusic {
     toggle() { if (this.playing) this.pause(); else this.play(); }
     async next(auto) { const i = this.nextIndex(1); if (i < 0) return; if (!auto) this.wantPlay = true; await this.loadSong(i); if (this.heard() && this.wantPlay) this.resume(); }
     async prev() { if (this.el && this.el.currentTime > 4) { this.el.currentTime = 0; return; } const i = this.nextIndex(-1); if (i < 0) return; this.wantPlay = true; await this.loadSong(i); if (this.heard()) this.resume(); }
-    setShuffle(v) { this.shuffle = !!v; this.order = []; this.changed(); }
+    setShuffle(v) { this.shuffle = !!v; if (!v) this.only = null; this.order = []; this.changed(); }
     heard() { return this.A.now() - this.heardAt < 0.5; }
 
     get playing() { return !!this.el && !this.el.paused && !this.el.ended; }

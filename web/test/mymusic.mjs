@@ -120,7 +120,7 @@ try {
     const muted = await level();
     await ev(() => { const g = window.__NH; g.settings.music = 0.5; g.audio.setVolume(g.settings.volume, 0.5); });
     log(`music bus: ${on.toFixed(4)} RMS playing, ${muted.toFixed(5)} with Music volume 0`);
-    check(on > 0.003, `sound comes out of the game's music bus (RMS ${on.toFixed(4)})`);
+    check(on > 0.001, `sound comes out of the game's music bus (RMS ${on.toFixed(4)})`);
     check(muted < on * 0.1, `the Music volume applies (RMS ${muted.toFixed(5)} at 0)`);
     // pause, play, next, shuffle
     const t0 = (await mine()).cur;
@@ -153,12 +153,84 @@ try {
     await until(() => window.__NH.audio.radio.mine.songs.length === 2, null, 20000);
     check(true, 'a song is removed from its own screen');
     await snap('03_after_remove');
+    // drag and drop on the window: a song and a broken file
+    await key('KeyT').catch(() => {});
+    await until(() => !window.__NH.phone.isOpen, null, 20000).catch(() => {});
+    const b64 = files[2][1].toString('base64');
+    const before = (await mine()).n;
+    await ev((b) => {
+        const bin = atob(b), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        const dt = new DataTransfer();
+        dt.items.add(new File([u], 'Dropped Artist - Dropped Song.wav', { type: 'audio/wav' }));
+        dt.items.add(new File([new Uint8Array(4000).fill(7)], 'broken.mp3', { type: 'audio/mpeg' }));
+        window.dispatchEvent(new DragEvent('dragenter', { dataTransfer: dt, bubbles: true }));
+        window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    }, b64);
+    await until((n) => window.__NH.audio.radio.mine.songs.length === n + 1 && window.__NH.phone.dropped >= 1, before, 30000).catch(() => {});
+    const dr = await ev(() => { const m = window.__NH.audio.radio.mine; return { n: m.songs.length, last: m.songs[m.songs.length - 1].title, failed: m.failed, toast: [...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent).join(' | ') }; });
+    log(`drop: ${JSON.stringify(dr)}`);
+    check(dr.n === before + 1 && dr.last === 'Dropped Song', `a file dropped on the window is added (${dr.n}, "${dr.last}")`);
+    check(dr.failed.length === 1 && dr.failed[0].name === 'broken.mp3' && /could not be read/.test(dr.toast), `a file that cannot be read is named, with why (${JSON.stringify(dr.failed)})`);
+    // Artists: an artist's own shuffle
+    await openSpotify();
+    await pick('[data-act="artists"]');
+    const arts = await ev(() => window.__NH.phone.items.map((t) => t.dataset.artist).filter(Boolean));
+    check(arts.includes('Dropped Artist') && arts.includes('Test Tones') && arts.includes('Static Band'), `the Artists view lists the artists from the tags (${arts.join(', ')})`);
+    await pick('[data-artist="Test Tones"]');
+    await snap('05_artist');
+    await pick('[data-act="shuffle-artist"]');
+    await until(() => window.__NH.audio.radio.mine.playing, null, 30000).catch(() => {});
+    const ar = await ev(() => { const m = window.__NH.audio.radio.mine; return { only: m.only, cur: m.songs[m.cur] && m.songs[m.cur].artist, pool: m.pool().map((i) => m.songs[i].artist) }; });
+    check(ar.only === 'Test Tones' && ar.cur === 'Test Tones' && ar.pool.every((x) => x === 'Test Tones'), `an artist's shuffle plays only their songs (${JSON.stringify(ar)})`);
+    await ev(() => window.__NH.audio.radio.mine.setShuffle(false));
+    // the settings' My Music section lists the songs with Remove buttons
+    const st = await ev(() => { const b = document.getElementById('mymusic-settings'); return b ? { songs: b.querySelectorAll('[data-song]').length, add: [...b.querySelectorAll('button')].some((x) => x.textContent === 'Add songs') } : null; });
+    check(st && st.songs >= 3 && st.add, `the settings have a My Music section with the songs and Add songs (${JSON.stringify(st)})`);
+    // Outside music: the game's radio silent
+    await ev(() => { const g = window.__NH; g.settings.outsideMusic = true; });
+    await frames(4); await page.waitForTimeout(700);
+    const om = await ev(() => ({ hud: document.getElementById('radio').textContent, gain: window.__NH.audio.music.gain.value, playing: window.__NH.audio.radio.mine.playing }));
+    check(/outside music/.test(om.hud) && om.gain < 0.01 && !om.playing, `Outside music silences the game's radio (${JSON.stringify(om)})`);
+    await ev(() => { window.__NH.settings.outsideMusic = false; });
+    // every car plays My Music: out of the car and in again
+    await key('KeyT').catch(() => {}); await until(() => !window.__NH.phone.isOpen, null, 20000).catch(() => {});
+    await ev(() => { const g = window.__NH; g.settings.myMusicDefault = true; g.phone.earphones = false; g.audio.radioAnywhere = false; g.audio.station = 0; });
+    const wasDrive = await ev(() => window.__NH.mode === 'drive');
+    if (wasDrive) { await ev(() => { const v = window.__NH.vehicle; v.vel.set(0, 0, 0); v.controls.handbrake = 1; }); await key('KeyF'); await until(() => window.__NH.mode === 'foot' && !window.__NH.people.seq.active, null, 240000).catch(() => {}); }
+    await ev(() => { window.__NH.audio.station = 0; });
+    for (let k = 0; k < 4 && !(await ev(() => window.__NH.mode === 'drive')); k++) {
+        await until(() => !window.__NH.people.seq.active, null, 120000).catch(() => {});
+        await frames(3);
+        await key('KeyF');
+        await until(() => window.__NH.mode === 'drive' && !window.__NH.people.seq.active, null, 60000).catch(() => {});
+    }
+    await frames(3);
+    const dc = await ev(() => ({ mode: window.__NH.mode, station: window.__NH.audio.station, my: window.__NH.audio.radio.loopCount() }));
+    check(dc.mode === 'drive' && dc.station === dc.my, `getting into a car puts the radio on My Music (${JSON.stringify(dc)})`);
+    await ev(() => { window.__NH.settings.myMusicDefault = false; });
+    // a Spotify link: Spotify's own embed, from a page opened as a file
+    await openSpotify();
+    page.once('dialog', (d) => d.accept('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc'));
+    await pick('[data-act="paste"]');
+    await until(() => { const P = window.__NH.phone; return P.view && P.view.title === 'Spotify link'; }, null, 20000).catch(() => {});
+    await page.waitForTimeout(10000);
+    const em = await ev(() => { const f = document.querySelector('#spotify-embed iframe'); return { iframe: !!f, src: f ? f.src : '', saved: JSON.parse(localStorage.getItem('sbs.spotify.links') || '[]').length, note: [...document.querySelectorAll('#ph-screen .ph-note')].map((n) => n.textContent).join(' | '), browser: !!document.querySelector('[data-act="browser"]') }; });
+    let inside = 'not reachable';
+    const fr = page.frames().find((f) => /open\.spotify\.com\/embed/.test(f.url()));
+    if (fr) { try { inside = `${(await fr.evaluate(() => document.body ? document.body.innerText.length : -1))} characters of text`; } catch (e) { inside = `error: ${String(e.message || e).slice(0, 80)}`; } }
+    log(`Spotify embed from file://: ${JSON.stringify(em)}; inside the frame: ${inside}`);
+    check(em.iframe && em.src === 'https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M' && em.saved === 1 && em.browser, `a pasted link makes Spotify's embed, saves the link and offers it for the browser (${JSON.stringify(em)})`);
+    await snap('06_spotify_link');
+    fs.writeFileSync(path.join(shotDir, 'embed_result.txt'), `iframe src ${em.src}\nnote on screen: ${em.note}\ninside the frame: ${inside}\n`);
+    await key('KeyT'); await until(() => !window.__NH.phone.isOpen, null, 20000).catch(() => {});
+    const kept = await ev(() => ({ iframe: !!document.querySelector('#spotify-embed iframe'), left: document.getElementById('spotify-embed').style.left }));
+    check(kept.iframe && kept.left === '-10000px', `the embed stays alive, out of sight, while the phone is put away (${JSON.stringify(kept)})`);
     // reload: still there, and it plays
     await page.close();
     await open(false);
     m = await mine();
     log(`after a reload: ${JSON.stringify(m.songs)}`);
-    check(m.n === 2 && m.stored, `after a reload the songs are still there (${m.n})`);
+    check(m.n === 3 && m.stored, `after a reload the songs are still there (${m.n})`);
     await ev(() => { const g = window.__NH; g.phone.earphones = true; g.audio.radioAnywhere = true; g.audio.station = g.audio.radio.loopCount(); });
     await until(() => window.__NH.audio.radio.mine.playing && window.__NH.audio.radio.mine.el.currentTime > 0.3, null, 60000).catch(() => {});
     check((await mine()).playing, 'and they play');

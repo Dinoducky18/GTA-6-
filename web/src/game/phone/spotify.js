@@ -13,6 +13,7 @@
 import { STATIONS, MY_STATION } from '../../audio/radio.js';
 import { row, line, head, el, ICON } from './kit.js';
 import { GLYPH } from './icons.js';
+import { parseLink, savedLinks, saveLink, forgetLink, Player } from './embed.js';
 
 const STYLE = { synth: 'synth pop', lounge: 'lounge jazz', drive: 'rock', chill: 'slow electronics', house: 'house' };
 const ART = ['#ff5f6d,#ffc371', '#4e54c8,#8f94fb', '#11998e,#38ef7d', '#fc4a1a,#f7b733', '#6a3093,#a044ff', '#141e30,#243b55', '#ee0979,#ff6a00', '#00b09b,#96c93d', '#8e2de2,#4a00e0', '#ff416c,#ff4b2b', '#1f4037,#99f2c8', '#f953c6,#b91d73', '#232526,#414345'];
@@ -21,7 +22,7 @@ const IC = { prev: svg('<path d="M6 5h2v14H6zM20 5v14L9 12z"/>'), next: svg('<pa
 
 // One input for picking files, one for folders (made once, kept out of sight).
 let pickers = null;
-function picker(mine, folder, done) {
+export function pickMusic(mine, folder, done) {
     if (!pickers) {
         pickers = {};
         for (const k of ['files', 'folder']) {
@@ -68,6 +69,46 @@ export function spotifyApp(game, phone) {
         row(s, { title: 'Remove from My Music', sub: 'Deletes it from this browser (the file on your computer stays)', pick: async () => { await m.remove(s0.id); phone.back(); } }).dataset.act = 'remove';
         return null;
     });
+    // My Music by artist (from the tags): an artist's songs, shuffled on their own
+    const artists = (m) => phone.push('Artists', (s) => {
+        const list = m.artists();
+        if (!list.length) line(s, 'No songs yet.');
+        for (const ar of list) row(s, { title: ar.name, sub: `${ar.idx.length} song${ar.idx.length === 1 ? '' : 's'}`, icon: ar.name.charAt(0), pick: () => phone.push(ar.name, (q) => {
+            row(q, { title: `Shuffle ${ar.name}`, sub: 'Only this artist, in any order', icon: GLYPH.music, pick: () => { set(MY_STATION); m.playArtist(ar.name); phone.back(); } }).dataset.act = 'shuffle-artist';
+            for (const i of ar.idx) { const sg = m.songs[i]; row(q, { title: sg.title, sub: sg.artist || 'Unknown artist', pick: () => songScreen(m, sg) }).dataset.song = i; }
+            return null;
+        }) }).dataset.artist = ar.name;
+        return null;
+    });
+    // a Spotify link: Spotify's own player in the phone (embed.js)
+    const linkScreen = (l) => phone.push('Spotify link', (s) => {
+        Player.play(l);
+        line(s, `Spotify's own player for this ${l.type}. The car radio effect cannot apply to it.`);
+        const ph = el('div', 'ph-embed', null, s);
+        ph.style.cssText = 'height: 352px; border-radius: 12px; background: #121212; margin-bottom: 0.5rem;';
+        const note = line(s, '');
+        const a = el('a', 'ph-item ph-row', null, s);
+        a.href = l.url; a.target = '_blank'; a.rel = 'noopener'; a.dataset.act = 'browser';
+        el('span', 'ph-what', 'Open this link in your browser', a);
+        row(s, { title: 'Stop the Spotify player', sub: 'It goes on playing while the phone is put away until then', pick: () => { Player.stop(); phone.back(); } }).dataset.act = 'stop';
+        row(s, { title: 'Forget this link', pick: () => { forgetLink(l); Player.stop(); phone.back(); } }).dataset.act = 'forget';
+        const sc = document.getElementById('ph-screen'), place = () => Player.place(ph);
+        sc.addEventListener('scroll', place);
+        requestAnimationFrame(place);
+        return {
+            close: () => { sc.removeEventListener('scroll', place); Player.place(null); },
+            tick: () => { place(); const t = Player.failed ? 'The player did not load here (no network, or it is blocked). Open this link in your browser instead.' : Player.loaded ? '' : 'Loading Spotify...'; if (note.textContent !== t) note.textContent = t; },
+        };
+    });
+    const pasteLink = () => {
+        let text = '';
+        try { text = window.prompt('Paste an open.spotify.com link (a playlist, album, artist or track):', '') || ''; } catch (e) { text = ''; }
+        if (!text) return;
+        const l = parseLink(text);
+        if (!l) { game.ui.message('That is not a Spotify link', 3); phone.badLink = text; return; }
+        saveLink(l);
+        linkScreen(l);
+    };
     const open = (s) => {
         const a = A();
         if (!a) { line(s, 'No sound on this device.'); return null; }
@@ -109,17 +150,27 @@ export function spotifyApp(game, phone) {
         mr.dataset.station = MY_STATION;
         if (m) {
             const added = (n, tried) => { phone.added = n; game.ui.toast(n ? `My Music: ${n} song${n === 1 ? '' : 's'} added` : tried ? 'My Music: those were not audio files' : 'My Music: nothing added', { kind: n ? 'good' : 'info', key: 'mymusic', secs: 3 }); phone.render(); };
-            row(s, { title: 'Add songs', sub: 'Pick music files on this computer', icon: '+', pick: () => picker(m, false, added) }).dataset.act = 'add';
-            if (folderPicking()) row(s, { title: 'Add a folder', sub: 'Every song in a folder', icon: '+', pick: () => picker(m, true, added) }).dataset.act = 'folder';
+            row(s, { title: 'Add songs', sub: 'Pick music files on this computer', icon: '+', pick: () => pickMusic(m, false, added) }).dataset.act = 'add';
+            if (folderPicking()) row(s, { title: 'Add a folder', sub: 'Every song in a folder', icon: '+', pick: () => pickMusic(m, true, added) }).dataset.act = 'folder';
             if (m.note) line(s, m.note);
             else line(s, 'Kept in this browser, never in the game\'s file or the repository. Nothing leaves this computer.');
             if (m.skipNote) { line(s, m.skipNote); m.skipNote = ''; }
+            if (m.failed.length) line(s, `Could not be read: ${m.failed.map((f) => `${f.name} (${f.why})`).join('; ')}`);
+            if (m.songs.length) row(s, { title: 'Artists', sub: `${m.artists().length} from your songs' tags`, icon: GLYPH.music, pick: () => artists(m) }).dataset.act = 'artists';
+            line(s, 'Tip: drop music files or a folder on the game window at any time to add them.');
             m.songs.forEach((sg, i) => {
                 const cur = i === m.cur && here;
                 const r = row(s, { title: sg.title, sub: sg.artist || 'Unknown artist', right: cur ? (m.playing ? 'playing' : 'paused') : '', cls: cur ? 'done' : '', pick: () => songScreen(m, sg) });
                 r.dataset.song = i;
             });
         }
+        // Spotify links and outside music
+        head(s, 'Spotify link');
+        line(s, 'Your own Spotify: paste a link and Spotify\'s player plays it here.');
+        row(s, { title: 'Paste a Spotify link', sub: 'A playlist, album, artist or track', icon: '+', pick: pasteLink }).dataset.act = 'paste';
+        for (const l of savedLinks()) row(s, { title: `${l.type.charAt(0).toUpperCase()}${l.type.slice(1)}`, sub: l.url.replace('https://', ''), right: Player.link && Player.link.url === l.url ? 'playing' : '', icon: '\u266A', pick: () => linkScreen(l) }).dataset.link = l.url;
+        const out = !!game.settings.outsideMusic;
+        row(s, { title: 'Outside music', sub: out ? 'On: the game\'s radio is silent everywhere' : 'Off: turn on to hear music from another tab or app', right: out ? 'On' : 'Off', cls: out ? 'done' : '', pick: () => { game.settings.outsideMusic = !out; if (game.ui && game.ui.changed) game.ui.changed('outsideMusic'); phone.render(); } }).dataset.act = 'outside';
         const off = m ? m.onChange(() => { if (phone.view && phone.view.app === 'radio' && phone.stack.length === 2 && !phone.rerender) { phone.rerender = true; setTimeout(() => { phone.rerender = false; if (phone.isOpen && phone.view && phone.view.app === 'radio' && phone.stack.length === 2) phone.render(); }, 30); } }) : null;
         let last = '';
         return {

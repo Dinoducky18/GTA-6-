@@ -48,6 +48,7 @@ import { spotifyApp } from './phone/spotify.js';
 import { zillowApp, carvanaApp, carvanaTick, findMyApp } from './phone/homes.js';
 import { clockApp, settingsApp, Alarms } from './phone/tools.js';
 import { STATIONS } from '../audio/radio.js';
+import { installMyMusicUI } from './phone/mymusic_ui.js';
 
 const $ = (id) => document.getElementById(id);
 const SLOW = 0.5;                 // how much of its speed the world loses while the phone is out
@@ -98,6 +99,8 @@ export class Phone {
         for (const a of [mapApp, contactsApp, messagesApp, jobsApp, weatherApp, bankApp, cameraApp, spotifyApp, statsApp,
             uberApp, eatsApp, instagramApp, photosApp, zillowApp, carvanaApp, findMyApp, clockApp, settingsApp]) this.addApp(a(game, this));
         this.badge();
+        // My Music outside the phone: drops on the window, the settings' section, every car plays it
+        this.musicTick = installMyMusicUI(game, this);
     }
 
     // ------------------------------------------------------------------ for other pieces
@@ -550,6 +553,7 @@ export class Phone {
         if (this.eats.order) this.eats.update(dt);
         if (this.carvanaJob) carvanaTick(this.game, this, dt);
         this.alarms.update(dt);
+        this.musicTick();
         void game;
     }
     // After the camera is placed (game.updatePlay): the camera app's lens.

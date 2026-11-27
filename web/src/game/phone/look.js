@@ -131,6 +131,8 @@ const CSS = `
 #phone.ph2 .ph-led { border-color: var(--ph-sep); }
 #phone.ph2 .ph-led.in b { color: #30d158; }
 #phone.ph2 button { color: var(--ph-accent); }
+#phone.ph2 a.ph-row { text-decoration: none; color: var(--ph-accent); font-weight: 600; }
+#phone.ph2 a.ph-row .ph-what { color: var(--ph-accent); }
 /* lock screen and banners */
 #phone.ph2 #ph-lock { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; padding-top: 3.4rem; background: var(--ph-wall); color: #fff; pointer-events: none; border-radius: inherit; }
 #phone.ph2 #ph-lock .d { font: 600 0.85rem -apple-system, 'Segoe UI', Roboto, sans-serif; opacity: 0.9; }

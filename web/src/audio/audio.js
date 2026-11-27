@@ -328,8 +328,12 @@ export class GameAudio {
         const tune = inCar && !(game.weapons && game.weapons.wheelOpen);
         if (tune && game.input.consume('radioNext')) { this.station = this.station >= STATIONS.length - 1 ? -1 : this.station + 1; this.radioText = ''; }
         if (tune && game.input.consume('radioPrev')) { this.station = this.station <= -1 ? STATIONS.length - 1 : this.station - 1; this.radioText = ''; }
+        // "Outside music" (Settings, Sound; the phone's Spotify): the player's own radio stays silent
+        // everywhere, so that music from another tab or app is not covered up (engines, guns and speech stay)
+        const outside = !!this.settings.outsideMusic;
         // the HUD: the station, its kind of music, and the song on air (rebuilt only when one of them changes)
-        if (this.station >= 0) {
+        if (outside) { if (this.shownStation !== -2) { this.shownStation = -2; this.radioText = 'Radio off: outside music'; } }
+        else if (this.station >= 0) {
             const tt = this.radio.nowTitle(this.station);
             if (!this.radioText || tt !== this.nowTitle || this.shownStation !== this.station) {
                 const rs = STATIONS[this.station];
@@ -344,12 +348,12 @@ export class GameAudio {
         const talk = this.speech.talking && this.speech.talking.kind !== 'dj' ? 0.6 : 1;
         // (a night club's own tune on foot: loud in the room, low and shut in through its walls: game/venues.js)
         const ven = !inCar && game.venues && game.venues.music.level > 0 ? game.venues.music : null;
-        this.set(this.music.gain, inCar && this.station >= 0 ? Math.round(this.settings.music * 0.55 * (1 - 0.7 * chase) * talk * this.duckSet * 1000) / 1000 : ven ? Math.round(this.settings.music * 0.8 * ven.level * talk * 1000) / 1000 : 0, 0.3);
+        this.set(this.music.gain, inCar && this.station >= 0 && !outside ? Math.round(this.settings.music * 0.55 * (1 - 0.7 * chase) * talk * this.duckSet * 1000) / 1000 : ven ? Math.round(this.settings.music * 0.8 * ven.level * talk * 1000) / 1000 : 0, 0.3);
         if (this.radio.lp) this.set(this.radio.lp.frequency, ven && ven.muffle > 0.5 ? 240 : 11000, 0.15);
-        if (inCar && this.station >= 0) this.sequence(STATIONS[this.station]);
+        if (inCar && this.station >= 0 && !outside) this.sequence(STATIONS[this.station]);
         else if (ven) this.sequence(STATIONS[ven.station]);
         else if (this.nextBeat) { this.nextBeat = 0; this.radio.cancelPending(); this.radio.cur = null; }
-        this.radio.update(dt, game, inCar ? this.station : -1, v);
+        this.radio.update(dt, game, inCar && !outside ? this.station : -1, v);
     }
 
     // The listener is the camera; its velocity (for the Doppler shift) is the vehicle's
