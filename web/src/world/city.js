@@ -18,6 +18,7 @@ import { regionGround, groundMaterial, GroundSlab } from './roads.js';
 import { Terrain, paintAlbedo, terrainMaterial } from './terrain.js';
 import { makeFacadeArray, makeSignAtlas, makeRoadArray, makeDetailTexture, makeLeafTexture, makeGlowTexture, SIGN_COLS, SIGN_ROWS } from './textures.js';
 import { setWorldLod } from './worldmodels.js';
+import { bakeImpostors, impostorGeometry, impostorMaterial } from './impostor.js';
 import { propGeometry, smallLampGeometry, treeCrownNear, treeCrownFar, treeTrunk, containerGeometry, PROP_PHYS } from './props.js';
 import { hintedMaterial } from '../core/geom.js';
 import { PROP, TREE } from './lots.js';
@@ -262,9 +263,27 @@ export class City {
                 this.crownFields.push({ field: cf, box: crownGeo.boundingBox.clone() });
                 scene.add(crown);
             }
-            // far: a ring beyond the near radius, out to where the land is built
-            const farGeo = type === TREE.PALM || type === TREE.CACTUS ? treeTrunk(type, true) : mergeFar(treeTrunk(type, true), treeCrownFar(type));
-            const far = makeInstanced(farGeo, farMat, q.treeFarCap);
+            tf.parts = [{ geometry: trunk.geometry }];
+            if (crownGeo) tf.parts.push({ geometry: crownGeo, map: crownTex[type], tint: crownTint[type] });
+        }
+        // far: pictures of the near trees on crossed cards (world/impostor.js), baked now;
+        // the cactus keeps its few solid shapes. Without a renderer that can draw (the node
+        // tests) or if the bake fails, the old lumpy shapes stand in.
+        let imp = null;
+        const IMPOSTOR = [TREE.BROAD, TREE.PINE, TREE.CYPRESS, TREE.PALM];
+        if (this.renderer && this.renderer.readRenderTargetPixels && typeof document !== 'undefined') {
+            try {
+                imp = bakeImpostors(this.renderer, IMPOSTOR.map((type) => ({ type, parts: this.treeFields[type].parts })), q.level === 'verylow' || q.name === 'low' ? 64 : 128);
+                this.impostorMat = impostorMaterial(imp.texture, q, { uTime: { value: 0 }, uWindL: { value: new THREE.Vector3(1, 0.2, 0) } });
+                this.leafMats.push(this.impostorMat);
+            } catch (e) { console.warn('tree impostors:', e && e.message); imp = null; }
+        }
+        for (const type of TREE_TYPES) {
+            const tf = this.treeFields[type];
+            delete tf.parts;
+            const useImp = imp && imp.rects[type];
+            const farGeo = useImp ? impostorGeometry(imp.rects[type]) : type === TREE.PALM || type === TREE.CACTUS ? treeTrunk(type, true) : mergeFar(treeTrunk(type, true), treeCrownFar(type));
+            const far = makeInstanced(farGeo, useImp ? this.impostorMat : farMat, q.treeFarCap);
             far.castShadow = false; far.receiveShadow = false;
             const ring = new RingField(far, { radiusFn: (qq) => Math.min(qq.drawDistance * 0.85, silRadius(qq)), innerFn: (qq) => qq.treeNear, quality: q });
             this.fields.push(ring); tf.ring = ring;
@@ -280,7 +299,7 @@ export class City {
         const q = this.quality;
         const geoFn = small ? smallLampGeometry : () => propGeometry(type);
         const mesh = makeInstanced(geoFn(), this.propMat, q.propCap, type === PROP.UMBRELLA);
-        mesh.castShadow = (type === PROP.LAMP || type === PROP.BUSSTOP || type === PROP.BILLBOARD || type === PROP.LIFEGUARD || type === PROP.TURBINE);
+        mesh.castShadow = (type === PROP.LAMP || type === PROP.WINDSOCK || type === PROP.BUSSTOP || type === PROP.BILLBOARD || type === PROP.LIFEGUARD || type === PROP.TURBINE);
         mesh.receiveShadow = true;
         f = new NearField(mesh, { radiusFn: (qq) => (type === PROP.BILLBOARD ? Math.min(600, qq.drawDistance) : type === PROP.TURBINE ? Math.min(fullRadius(qq) + 60, qq.drawDistance) : type === PROP.LAMP ? Math.min(420, qq.drawDistance * 0.45) : qq.propRadius), quality: q });
         f.geoFn = geoFn;

@@ -24,7 +24,7 @@ const html = path.resolve(arg('html', path.join(here, '..', 'dist', 'SBS-Sandbox
 if (!fs.existsSync(html)) { console.error(`${html} is missing`); process.exit(2); }
 const level = arg('quality', 'low');
 const tag = arg('tag', 'now');
-const PLACES = arg('places', 'city,suburb,village,farm,forest,beach,park').split(',');
+const PLACES = arg('places', 'city,suburb,village,farm,forest,beach,park,airfield').split(',');
 const DISTS = arg('dist', '5,30,100').split(',').map(Number);
 const HOURS = { day: 13, night: 23 };
 const hours = arg('hours', 'day,night').split(',');
@@ -35,12 +35,13 @@ fs.mkdirSync(outDir, { recursive: true });
 // lamp), tree:<type> (TREE in world/lots.js: 0 broad, 1 pine, 2 palm, 3 cypress, 4 cactus), any tree
 const WHERE = {
     city: { at: [2, 625], look: 'tlight' },
-    suburb: { at: [-5150, -2300], look: 'lamp' },
-    village: { at: [5100, -2700], look: 'lamp' },
-    farm: { at: [5600, -3300], look: 'tree' },
-    forest: { at: [4300, -1500], look: 'tree:1' },
-    beach: { at: [-2650, -250], look: 'tree:2' },
+    suburb: { at: 'suburb', look: 'lamp' },
+    village: { at: 'town', look: 'lamp' },
+    farm: { at: 'farm', look: 'tree' },
+    forest: { at: 'forest', look: 'tree:1' },
+    beach: { at: 'beach', look: 'tree:2' },
     park: { at: [-198, 370], look: 'small' },
+    airfield: { at: [700, -500], look: 'prop:15' },
 };
 
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
@@ -73,7 +74,8 @@ try {
     for (const place of PLACES) {
         const W0 = WHERE[place];
         // go there and let the land stream in, then find what to look at
-        await page.evaluate(([x, z]) => { const g = window.__NH; g.debugCam = { x, y: g.world.groundAt(x, z) + 30, z, yaw: 0, pitch: -0.3 }; }, W0.at);
+        W0.xz = await page.evaluate((at) => { if (typeof at !== 'string') return at; const v = window.__NH.world.plan.viewSpots[at]; return [v.x, v.z]; }, W0.at);
+        await page.evaluate(([x, z]) => { const g = window.__NH; g.debugCam = { x, y: g.world.groundAt(x, z) + 30, z, yaw: 0, pitch: -0.3 }; }, W0.xz);
         await settle();
         const target = await page.evaluate(([x, z, look]) => {
             const g = window.__NH, city = g.world.city;
@@ -82,6 +84,7 @@ try {
             for (const ch of city.live.values()) {
                 if (look === 'tlight') for (const t of ch.tlights || []) consider(t, 4);
                 else if (look === 'lamp' || look === 'small') for (const p of ch.props || []) { if (p.type === 0 && !!p.small === (look === 'small')) consider(p, look === 'small' ? 3 : 5); }
+                else if (look.startsWith('prop:')) { for (const p of ch.props || []) if (p.type === Number(look.slice(5))) consider(p, 6.5); }
                 else for (const t of ch.trees || []) if (look === 'tree' || t.type === Number(look.split(':')[1])) consider(t, 5 * (t.s || 1));
             }
             if (!best) { const y = g.world.groundAt(x, z); best = { x, z, y, h: 2, yaw: 0 }; }
@@ -89,13 +92,13 @@ try {
             const nr = g.world.plan.nearestRoad(best.x, best.z, 200);
             if (nr && nr.edge) { const e = nr.edge, A = g.world.plan.nodes[e.a], B = g.world.plan.nodes[e.b]; best.along = Math.atan2(B.x - A.x, B.z - A.z); } else best.along = 0.6;
             return best;
-        }, [...W0.at, W0.look]);
+        }, [...W0.xz, W0.look]);
         for (const dist of DISTS) {
             await page.evaluate(([t, d]) => {
                 const g = window.__NH;
                 const a = t.along + 0.55;           // from along the street, a little to the side
                 const cx = t.x - Math.sin(a) * d, cz = t.z - Math.cos(a) * d;
-                const cy = Math.max(g.world.groundAt(cx, cz) + (d <= 5 ? 1.7 : d <= 30 ? 4 : 14), t.y + (d <= 5 ? 1.2 : 0));
+                const cy = Math.max(g.world.groundAt(cx, cz) + (d <= 5 ? 1.7 : d <= 30 ? 7 : 28), t.y + (d <= 5 ? 1.2 : 0));
                 const ty = t.y + t.h * 0.55;
                 g.debugCam = { x: cx, y: cy, z: cz, yaw: Math.atan2(t.x - cx, t.z - cz), pitch: Math.atan2(ty - cy, Math.hypot(t.x - cx, t.z - cz)) };
             }, [target, dist]);

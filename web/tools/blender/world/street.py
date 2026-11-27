@@ -105,10 +105,10 @@ def signal_head(m, lod, x, y, z, w, h, d, plate=None):
     for k in (-1, 0, 1):
         cy = y + k * 0.3
         fz = z + d / 2
-        m.cyl(0.105, 0.105, 0.012, seg(lod, 12, 8), (x, cy, fz), 'lens', rot=(math.pi / 2, 0, 0))
+        m.cyl(0.105, 0.105, 0.012, seg(lod, 10, 6), (x, cy, fz), 'lens', rot=(math.pi / 2, 0, 0))
         # the visor: an open hood over the top half of each lens
         hood = []
-        n = seg(lod, 7, 4)
+        n = seg(lod, 6, 3)
         for i in range(n + 1):
             a = math.pi * i / n
             hood.append((math.cos(a) * 0.13, math.sin(a) * 0.13))
@@ -353,11 +353,58 @@ def billboard(m, lod):
         m.box(0.42, 0.02, 0.16, (x, 5.86, 1.25), 'lamp', rot=(0.6 + math.pi, 0, 0))
 
 
+# --------------------------------------------------------------------- airfields
+# a windsock: a 6 m mast in red and white, the sock (orange and white bands) hanging out
+# along +x from a ring at the top, half full of wind
+def windsock(m, lod):
+    s = seg(lod, 8, 5)
+    m.box(0.5, 0.2, 0.5, (0, 0.1, 0), 'concrete', bevel=seg(lod, 0.02, 0))
+    for k in range(6 if lod == 0 else 1):
+        y0, y1 = (k, k + 1) if lod == 0 else (0, 6)
+        m.cyl(0.06, 0.06, y1 - y0, s, (0, 0.2 + y0 * 0.95, 0), 'red' if k % 2 == 0 else 'white', caps=False)
+    m.cyl(0.08, 0.08, 0.12, s, (0, 5.9, 0), 'galv')
+    m.tube([(0, 6.0, 0), (0.25, 6.0, 0)], 0.025, 4, 'galv')
+    n = 5
+    ring_n = seg(lod, 10, 6)
+    rings = []
+    for i in range(n + 1):
+        t = i / n
+        x = 0.3 + 2.4 * t
+        r = 0.32 - 0.16 * t
+        y = 6.0 - 0.55 * t * t        # it droops towards the tip
+        rings.append((x, y, r))
+    for i in range(n):
+        (x0, y0, r0), (x1, y1, r1) = rings[i], rings[i + 1]
+        mk = lambda x, y, r: [m.bm.verts.new((x, y + math.sin(2 * math.pi * k / ring_n) * r, math.cos(2 * math.pi * k / ring_n) * r)) for k in range(ring_n)]
+        a_ring, b_ring = mk(x0, y0, r0), mk(x1, y1, r1)
+        a_in, b_in = mk(x0, y0, r0 * 0.96), mk(x1, y1, r1 * 0.96)
+        for k in range(ring_n):
+            k2 = (k + 1) % ring_n
+            m.bm.faces.new((a_ring[k], b_ring[k], b_ring[k2], a_ring[k2]))         # outside
+            m.bm.faces.new((a_in[k2], b_in[k2], b_in[k], a_in[k]))                 # inside
+        verts = a_ring + b_ring + a_in + b_in
+        m._take(verts, 'orange' if i % 2 == 0 else 'white', True)
+    # the hoop that holds the mouth open
+    hoop = [(0.3, 6.0 + math.sin(2 * math.pi * k / ring_n) * 0.33, math.cos(2 * math.pi * k / ring_n) * 0.33) for k in range(ring_n + 1)]
+    m.tube(hoop, 0.015, 3, 'galv', caps=False)
+
+
+# a runway edge light: a frangible stem on a small base, a glass dome that glows
+def runway_light(m, lod):
+    m.no_ao.add('lamp')
+    s = seg(lod, 8, 6)
+    m.cyl(0.11, 0.1, 0.06, s, (0, 0, 0), 'boxGrey')
+    m.cyl(0.03, 0.03, 0.26, seg(lod, 6, 4), (0, 0.06, 0), 'yellow', caps=False)
+    m.cyl(0.06, 0.06, 0.05, s, (0, 0.32, 0), 'boxGrey')
+    m.sphere(0.06, (0, 0.37, 0), 'lamp', seg=s, rings=seg(lod, 3, 2), half=True, scale=(1, 1.3, 1))
+
+
 MODELS = {
     'lamp': street_lamp, 'parklamp': park_lamp, 'tlight': traffic_light,
     'busstop': bus_shelter, 'busstop_bare': lambda m, lod: bus_shelter(m, lod, glass=False),
     'phone': phone_box, 'bollard': bollard, 'cone': cone, 'barrier': barrier, 'mailbox': mailbox,
     'hydrant': hydrant, 'bin': bin_, 'bench': bench, 'billboard': billboard,
+    'windsock': windsock, 'rlight': runway_light,
 }
 
 

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { part, merge, box, cyl, BOX } from '../core/geom.js';
 import { PROP, TREE } from './lots.js';
 import { Rng } from '../core/rng.js';
-import { worldGeometry } from './worldmodels.js';
+import { worldGeometry, worldExtras, worldLod } from './worldmodels.js';
 
 const MET = [0, 0.45, 0.8, 0];
 const PAINTED = [0, 0.5, 0.3, 0];
@@ -17,7 +17,7 @@ const TINT = [1, 0.7, 0, 0];
 const MODEL_OF = {
     [PROP.LAMP]: 'lamp', [PROP.TLIGHT]: 'tlight', [PROP.BUSSTOP]: 'busstop', [PROP.PHONE]: 'phone', [PROP.BOLLARD]: 'bollard',
     [PROP.CONE]: 'cone', [PROP.BARRIER]: 'barrier', [PROP.MAILBOX]: 'mailbox', [PROP.HYDRANT]: 'hydrant', [PROP.BIN]: 'bin',
-    [PROP.BENCH]: 'bench', [PROP.BILLBOARD]: 'billboard',
+    [PROP.BENCH]: 'bench', [PROP.BILLBOARD]: 'billboard', [PROP.WINDSOCK]: 'windsock', [PROP.RLIGHT]: 'rlight',
 };
 
 export function propGeometry(type) {
@@ -122,6 +122,16 @@ export function propGeometry(type) {
             }
             break;
         }
+        case PROP.WINDSOCK: {
+            p.push(cyl(0.06, 6.0, 0xd8d8d8, 0, 3.0, 0, MET, 6));
+            p.push(part(new THREE.ConeGeometry(0.32, 2.6, 8, 1, true), 0xff6a1a, 1.6, 5.9, 0, 0, 0, Math.PI / 2, PAINTED));
+            break;
+        }
+        case PROP.RLIGHT: {
+            p.push(cyl(0.03, 0.32, 0x6a6e72, 0, 0.16, 0, MET, 5));
+            p.push(part(new THREE.SphereGeometry(0.07, 6, 4), 0xfff1c8, 0, 0.36, 0, 0, 0, 0, GLOW));
+            break;
+        }
         case PROP.PHONE: {
             p.push(box(0.9, 2.3, 0.9, 0x2a5aa0, 0, 1.15, 0, PAINTED));
             p.push(box(0.7, 1.6, 0.92, 0x9fc4d8, 0, 1.25, 0, [0, 0.05, 0.5, 0]));
@@ -160,6 +170,8 @@ export const PROP_PHYS = {
     [PROP.BILLBOARD]: { r: 0.4, h: 9.5, breakSpeed: 99, mass: 3000 },
     [PROP.PHONE]: { r: 0.5, h: 2.3, breakSpeed: 3, mass: 150 },
     [PROP.TURBINE]: { r: 0.01, h: 0.01, breakSpeed: 99, mass: 9000 },
+    [PROP.WINDSOCK]: { r: 0.12, h: 6.2, breakSpeed: 6, mass: 60 },
+    [PROP.RLIGHT]: { r: 0.12, h: 0.45, breakSpeed: 0.6, mass: 4 },
 };
 
 // ---------------------------------------------------------------------- trees
@@ -212,7 +224,34 @@ function toGeom({ pos, nor, uv, col }) {
 
 function appendAll(a, b) { for (const k of Object.keys(a)) a[k].push(...b[k]); return a; }
 
+// The leaf cards of a tree made in Blender: clumps at the ends of its limbs (the model's
+// extras, see web/tools/blender/world/trees.py), as many cards in all as CARDS says for
+// the level of detail (the detailed level a little more than the old crowns, the light one
+// the same), the lower and inner clumps a little darker.
+const CARDS = [{ [TREE.BROAD]: 100, [TREE.PINE]: 90, [TREE.CYPRESS]: 52 }, { [TREE.BROAD]: 78, [TREE.PINE]: 72, [TREE.CYPRESS]: 44 }];
+function crownFromClusters(type, cl) {
+    const lod = worldLod(), rng = new Rng(100 + type);
+    const n = cl.length / 9;
+    let weight = 0, y0 = 1e9, y1 = -1e9;
+    for (let i = 0; i < n; i++) { weight += cl[i * 9 + 7]; y0 = Math.min(y0, cl[i * 9 + 1]); y1 = Math.max(y1, cl[i * 9 + 1]); }
+    const total = CARDS[lod][type] || 80;
+    const all = { pos: [], nor: [], uv: [], col: [] };
+    let carry = 0;
+    for (let i = 0; i < n; i++) {
+        const c = cl.slice(i * 9, i * 9 + 9);
+        const want = c[7] / weight * total + carry, k = Math.max(1, Math.round(want));
+        carry = want - k;
+        const part = cardsOnEllipsoid(rng, k, c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[8]);
+        const dark = 0.82 + 0.18 * (y1 > y0 ? (c[1] - y0) / (y1 - y0) : 1);
+        for (let j = 0; j < part.col.length; j++) part.col[j] *= dark;
+        appendAll(all, part);
+    }
+    return toGeom(all);
+}
+
 export function treeCrownNear(type) {
+    const ex = worldExtras(`tree${type}`);
+    if (ex && ex.clusters && ex.clusters.length >= 9) return crownFromClusters(type, ex.clusters);
     const rng = new Rng(100 + type);
     if (type === TREE.BROAD) {
         const all = cardsOnEllipsoid(rng, 46, 0, 5.6, 0, 2.9, 2.4, 2.9, 2.3);
@@ -255,6 +294,7 @@ export function treeCrownNear(type) {
 }
 
 export function treeTrunk(type, far = false) {
+    if (!far) { const model = worldGeometry(`tree${type}`); if (model) return model; }
     const bark = 0x5a4632, seg = far ? 3 : 8;
     const p = [];
     if (type === TREE.BROAD) {

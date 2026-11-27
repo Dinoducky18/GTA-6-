@@ -23,7 +23,7 @@ const SIGN_SHOP0 = 0, SIGN_SHOPN = SHOPS.length + LOCAL.length;
 const SIGN_HOTEL0 = SIGN_SHOPN, SIGN_FIRM0 = SIGN_HOTEL0 + HOTELS.length;
 
 export const TREE = { BROAD: 0, PINE: 1, PALM: 2, CYPRESS: 3, CACTUS: 4 };
-export const PROP = { LAMP: 0, BENCH: 1, BIN: 2, HYDRANT: 3, BUSSTOP: 4, MAILBOX: 5, UMBRELLA: 6, LIFEGUARD: 7, BOLLARD: 8, CONE: 9, BARRIER: 10, TLIGHT: 11, BILLBOARD: 12, PHONE: 13, TURBINE: 14 };
+export const PROP = { LAMP: 0, BENCH: 1, BIN: 2, HYDRANT: 3, BUSSTOP: 4, MAILBOX: 5, UMBRELLA: 6, LIFEGUARD: 7, BOLLARD: 8, CONE: 9, BARRIER: 10, TLIGHT: 11, BILLBOARD: 12, PHONE: 13, TURBINE: 14, WINDSOCK: 15, RLIGHT: 16 };
 export const CAR_KINDS = ['saloon', 'hatch', 'suv', 'pickup', 'van', 'muscle', 'super'];
 
 const PAINTS = [0xc8ccd2, 0x1d1f24, 0xf2f2f0, 0x7a0e12, 0x16335f, 0x9aa3ad, 0x2c4a2f, 0xb8860b, 0x5a1d6b, 0xd65a1a, 0x0f6f8f, 0x3a3a40, 0xe8d9b0, 0x8b1a1a];
@@ -1057,6 +1057,9 @@ export function populate(plan, seed, opts = {}) {
         mark(RUNWAY.x0, zR - RUNWAY.w / 2, RUNWAY.x1, zR + RUNWAY.w / 2, 1);
         ground(AIRFIELD_PAD.x0, AIRFIELD_PAD.z0, AIRFIELD_PAD.x1, AIRFIELD_PAD.z1, 'desert');
         ground(RUNWAY.x0 + 80, zR - 95, RUNWAY.x1 - 300, zR - 40, 'apron');
+        // the edge lights' fittings (their glow: world/landmarks.js) and a windsock at each end
+        for (let x = RUNWAY.x0; x <= RUNWAY.x1; x += 30) for (const s of [-1, 1]) prop(PROP.RLIGHT, x, zR + s * (RUNWAY.w / 2 + 1), 0);
+        for (const wx of [RUNWAY.x0 + 60, RUNWAY.x1 - 60]) prop(PROP.WINDSOCK, wx, zR + RUNWAY.w / 2 + 30, 0.5);
         // Hangars along the north side.
         for (let k = 0; k < 5; k++) {
             const x = RUNWAY.x0 + 140 + k * 62, z = zR - 128;

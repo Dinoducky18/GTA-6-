@@ -120,7 +120,7 @@ export function ruralGenerators(G) {
         G.gable(hx, hz, 22.6, 16.6, hg + 7, 2.2, along ? 0 : Math.PI / 2, 0x8e979e);
         sign(hx, hg + 5.6, hz + (along ? -8.2 : 0), Math.PI, 6, 1.0, signOf('AIRSTRIP'));
         const wsx = cx + (along ? len / 2 - 10 : 18), wsz = cz + (along ? 18 : len / 2 - 10);
-        cyl(wsx, H(wsx, wsz), wsz, 0.08, 6, 0xd8d8d8, { collide: false, kind: 3 }); plain(wsx + 1.2, H(wsx, wsz) + 5.4, wsz, 2.4, 0.6, 0.6, 0xff6a1a);
+        prop(PROP.WINDSOCK, wsx, wsz, rng.float(-0.6, 0.6));      // (the sock points along +x of the prop, down the wind)
         parkedCar(hx + (along ? 16 : 0), hz + (along ? 0 : 16), along ? Math.PI / 2 : 0, 'pickup');
         KEEP_CLEAR.push(along ? { x0: cx - len / 2 - 30, x1: cx + len / 2 + 30, z0: cz - 45, z1: cz + 45 } : { x0: cx - 45, x1: cx + 45, z0: cz - len / 2 - 30, z1: cz + len / 2 + 30 });      // (no boulders on the strip)
         G.C.landmarks.airstrip = { x: cx, z: cz, y: g, along, len, x0: along ? cx - len / 2 : cx, x1: along ? cx + len / 2 : cx, z0: along ? cz : cz - len / 2, z1: along ? cz : cz + len / 2 };
