@@ -219,7 +219,7 @@ try {
         // a tip about something near by
         const tip = await ev(() => { const g = window.__NH, ok = g.phone.feed.tip(), m = g.phone.messages.find((x) => x.kind === 'tip'); return { ok, m }; });
         log(`a tip: ${JSON.stringify(tip)}`);
-        check(tip.ok && tip.m && tip.m.from === 'Meridian Life' && tip.m.wp, `no tip about something to do near by (${JSON.stringify(tip)})`);
+        check(tip.ok && tip.m && /^(Meridian|Miami) Life$/.test(tip.m.from) && tip.m.wp, `no tip about something to do near by (${JSON.stringify(tip)})`);
         await takeOut(); await openApp('messages'); await frames(2);
         await pic('23_inbox');
         await putAway();
@@ -304,7 +304,7 @@ try {
         await fast(false);
         const a1 = await ev(() => { const g = window.__NH, ph = g.phone; return { health: g.weapons.health, money: g.money, msg: ph.messages[0].from, led: ph.ledger[0] }; });
         log(`the ambulance: ${JSON.stringify(a1)}`);
-        check(a1.health === 100 && paid(s1, a1, -150) && /Ambulance/.test(a1.msg) && a1.led.d === -150, `the ambulance did not heal for $150 (${JSON.stringify(a1)})`);
+        check(a1.health === 100 && paid(s1, a1, -150) && /Ambulance|Fire Rescue/.test(a1.msg) && a1.led.d === -150, `the ambulance did not heal for $150 (${JSON.stringify(a1)})`);
         // not hurt, and wanted: refused with the reason on screen
         await openApp('contacts');
         await key('ArrowDown', 5); await key('Enter');

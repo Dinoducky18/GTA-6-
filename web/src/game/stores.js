@@ -67,7 +67,8 @@ export class Stores {
             const C = CHAINS[s.chain], cat = STORE_CATS[C.cat];
             s.r = 1.7; s.y = W.groundAt(s.x, s.z) + 0.1;
             s.hex = parseInt(C.bg === '#ffffff' || C.bg === '#f5f5f7' ? C.fg.slice(1) : C.bg.slice(1), 16);
-            s.blip = { x: s.x, z: s.z, color: cat.color, size: s.big ? 4.5 : 3.6, cat: 'store_' + C.cat, label: s.name, kind: C.what };
+            // (the kind is the map kind's, so the phone's Maps list keeps one row per kind: the nearest store, the nearest corner shop ...)
+            s.blip = { x: s.x, z: s.z, color: cat.color, size: s.big ? 4.5 : 3.6, cat: 'store_' + C.cat, label: s.name, kind: cat.kind };
             s.hint = `E: ${C.name} (${C.what})`;
             s.hintDrive = `${C.name}: get out and walk in`;
             if (g.parked) g.parked.clearAround(s.x, s.z, 3);
