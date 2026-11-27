@@ -184,5 +184,5 @@ The small differences either way come from traffic: cars are in different places
 | 7.3 | Motorbikes, jet ski, the three jets | Unchanged |
 | 7.4 | Real graphics chip | Everything was measured with software rendering. Draw calls, triangles and programs do not depend on the chip. Frame times on the owner's Intel HD 620 laptop were not measured **(Needs Discussion: a check on that laptop is recommended)**. |
 | 7.5 | Shading on paint reflections | The baked shading darkens colour but not the sky reflection on the clear coat, so very glossy dark cars show it less. |
-| 7.6 | Generator changes after this round | If anyone changes the car generator, the shading tables must be re-baked (two commands, README "Vehicles modelled in Blender"). Until then that model simply shows without shading, and `carao.test.mjs` fails to flag it. |
+| 7.6 | Generator changes after this round | If anyone changes the car generator, the shading tables must be re-baked (two commands, README "Vehicles modelled in Blender"). Until then that model simply shows without shading; `carao.test.mjs` fails, which flags it. |
 | 7.7 | `cars_ground.mjs` semi crash run | Fails before and after this round (see 6.0) **(Needs Discussion)** |
