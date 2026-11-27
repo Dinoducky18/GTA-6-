@@ -2865,6 +2865,7 @@ node web/test/smoke.mjs                     # Chromium test, screenshots in web/
 node web/test/buildings.mjs                 # only the buildings checks, on the lite build (shots/buildings/)
 node web/test/bperf.mjs low street          # draw calls, triangles, heap: street, shop, tower, collapse (one a run)
 node web/test/bprograms.mjs low             # shader programs the buildings compile during play (none)
+node web/test/buildings_look.mjs --q low    # the look of the walls, roofs and skyline per quality (full build): pictures, facade looks, roof props, cost; --groups gen for the generator's numbers in node
 node web/test/weather.test.mjs              # the weather simulation over many game days, no browser
 node web/test/weather.mjs                   # weather and disasters in Chromium (the smoke test runs the same checks); --gallery for pictures, --perf and --hitch for numbers
 NH_HTML=web/dist/SBS-SandboxSimulator-lite.html node web/test/smoke.mjs    # the same test on the lite build

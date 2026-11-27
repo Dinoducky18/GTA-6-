@@ -1,0 +1,88 @@
+{
+ "low": {
+  "loadS": 28.15,
+  "errors": [],
+  "numbers": {
+   "core": {
+    "buildingsInDisc": 424,
+    "tall": 424,
+    "variantsBefore": 19,
+    "variantsAfter": 214,
+    "windowsPerFacade": {
+     "median": 63,
+     "mean": 90.4,
+     "max": 351
+    },
+    "plainInDisc": 1545,
+    "textureMB": 37.2,
+    "gpuTextures": 189,
+    "geometries": 1494,
+    "detail": null,
+    "calls": 195,
+    "tris": 368838,
+    "programs": 128,
+    "textures": 189
+   },
+   "suburb": {
+    "buildingsInDisc": 714,
+    "tall": 120,
+    "variantsBefore": 7,
+    "variantsAfter": 60,
+    "windowsPerFacade": {
+     "median": 6,
+     "mean": 6.1,
+     "max": 20
+    },
+    "plainInDisc": 1912,
+    "textureMB": 37.2,
+    "gpuTextures": 190,
+    "geometries": 1483,
+    "detail": null,
+    "calls": 123,
+    "tris": 378337,
+    "programs": 128,
+    "textures": 190
+   },
+   "town": {
+    "buildingsInDisc": 596,
+    "tall": 240,
+    "variantsBefore": 23,
+    "variantsAfter": 120,
+    "windowsPerFacade": {
+     "median": 6,
+     "mean": 6.1,
+     "max": 18
+    },
+    "plainInDisc": 2047,
+    "textureMB": 37.2,
+    "gpuTextures": 190,
+    "geometries": 1490,
+    "detail": null,
+    "calls": 125,
+    "tris": 314356,
+    "programs": 128,
+    "textures": 190
+   },
+   "industrial": {
+    "buildingsInDisc": 192,
+    "tall": 182,
+    "variantsBefore": 11,
+    "variantsAfter": 88,
+    "windowsPerFacade": {
+     "median": 21,
+     "mean": 25,
+     "max": 60
+    },
+    "plainInDisc": 237,
+    "textureMB": 37.2,
+    "gpuTextures": 190,
+    "geometries": 1499,
+    "detail": null,
+    "calls": 107,
+    "tris": 237124,
+    "programs": 128,
+    "textures": 190
+   }
+  }
+ }
+}

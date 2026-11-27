@@ -1,0 +1,94 @@
+{
+ "gen": {
+  "core": {
+   "buildings": 606,
+   "looksBefore": 41,
+   "looksAfter": 578,
+   "roofProp": 0.81,
+   "roofFeature": 0.99,
+   "plainOnRoofsAndGrounds": 3809,
+   "windowsPerFacadeMedian": 15,
+   "chunkBuildMs": 1.47
+  },
+  "oldquarter": {
+   "buildings": 2615,
+   "looksBefore": 33,
+   "looksAfter": 2003,
+   "roofProp": 0.58,
+   "roofFeature": 1,
+   "plainOnRoofsAndGrounds": 5373,
+   "windowsPerFacadeMedian": 9,
+   "chunkBuildMs": 1.66
+  },
+  "industrial": {
+   "buildings": 307,
+   "looksBefore": 22,
+   "looksAfter": 292,
+   "roofProp": 0.2,
+   "roofFeature": 0.93,
+   "plainOnRoofsAndGrounds": 1357,
+   "windowsPerFacadeMedian": 21,
+   "chunkBuildMs": 0.3
+  },
+  "suburb": {
+   "buildings": 227,
+   "looksBefore": 13,
+   "looksAfter": 215,
+   "roofProp": 0.33,
+   "roofFeature": 1,
+   "plainOnRoofsAndGrounds": 6765,
+   "windowsPerFacadeMedian": 6,
+   "chunkBuildMs": 1.2
+  },
+  "village": {
+   "buildings": 501,
+   "looksBefore": 23,
+   "looksAfter": 475,
+   "roofProp": 0.87,
+   "roofFeature": 1,
+   "plainOnRoofsAndGrounds": 4826,
+   "windowsPerFacadeMedian": 6,
+   "chunkBuildMs": 1.4
+  },
+  "town": {
+   "buildings": 157,
+   "looksBefore": 27,
+   "looksAfter": 157,
+   "roofProp": 0.61,
+   "roofFeature": 0.99,
+   "plainOnRoofsAndGrounds": 3632,
+   "windowsPerFacadeMedian": 6,
+   "chunkBuildMs": 0.74
+  },
+  "farm": {
+   "buildings": 25,
+   "looksBefore": 6,
+   "looksAfter": 24,
+   "roofProp": 0.04,
+   "roofFeature": 1,
+   "plainOnRoofsAndGrounds": 1252,
+   "windowsPerFacadeMedian": 3,
+   "chunkBuildMs": 0.4
+  },
+  "towers": {
+   "buildings": 835,
+   "looksBefore": 24,
+   "looksAfter": 772,
+   "roofProp": 0.99,
+   "roofFeature": 0.99,
+   "plainOnRoofsAndGrounds": 7459,
+   "windowsPerFacadeMedian": 72,
+   "chunkBuildMs": 0.79
+  },
+  "beach": {
+   "buildings": 725,
+   "looksBefore": 25,
+   "looksAfter": 621,
+   "roofProp": 1,
+   "roofFeature": 1,
+   "plainOnRoofsAndGrounds": 5668,
+   "windowsPerFacadeMedian": 16,
+   "chunkBuildMs": 0.58
+  }
+ }
+}

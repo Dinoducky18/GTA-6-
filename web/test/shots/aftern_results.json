@@ -1,0 +1,236 @@
+{
+ "verylow": {
+  "loadS": 26.858,
+  "errors": [],
+  "numbers": {
+   "core": {
+    "buildingsInDisc": 424,
+    "tall": 424,
+    "variantsBefore": 19,
+    "variantsAfter": 214,
+    "roofPropShare": 0.976,
+    "roofFeatureShare": 0.976,
+    "windowsPerFacade": {
+     "median": 63,
+     "mean": 90.4,
+     "max": 351
+    },
+    "plainInDisc": 2320,
+    "textureMB": 40.2,
+    "gpuTextures": 181,
+    "geometries": 1321,
+    "detail": 1,
+    "calls": 119,
+    "tris": 233665,
+    "programs": 125,
+    "textures": 181
+   },
+   "suburb": {
+    "buildingsInDisc": 714,
+    "tall": 120,
+    "variantsBefore": 7,
+    "variantsAfter": 60,
+    "roofPropShare": 0.517,
+    "roofFeatureShare": 1,
+    "windowsPerFacade": {
+     "median": 6,
+     "mean": 6.1,
+     "max": 20
+    },
+    "plainInDisc": 2078,
+    "textureMB": 40.2,
+    "gpuTextures": 183,
+    "geometries": 1323,
+    "detail": 1,
+    "calls": 95,
+    "tris": 224100,
+    "programs": 125,
+    "textures": 183
+   },
+   "town": {
+    "buildingsInDisc": 596,
+    "tall": 240,
+    "variantsBefore": 23,
+    "variantsAfter": 120,
+    "roofPropShare": 0.783,
+    "roofFeatureShare": 0.992,
+    "windowsPerFacade": {
+     "median": 6,
+     "mean": 6.1,
+     "max": 18
+    },
+    "plainInDisc": 2156,
+    "textureMB": 40.2,
+    "gpuTextures": 183,
+    "geometries": 1326,
+    "detail": 1,
+    "calls": 84,
+    "tris": 186229,
+    "programs": 125,
+    "textures": 183
+   },
+   "industrial": {
+    "buildingsInDisc": 192,
+    "tall": 182,
+    "variantsBefore": 11,
+    "variantsAfter": 88,
+    "roofPropShare": 0,
+    "roofFeatureShare": 0.923,
+    "windowsPerFacade": {
+     "median": 21,
+     "mean": 25,
+     "max": 60
+    },
+    "plainInDisc": 237,
+    "textureMB": 40.2,
+    "gpuTextures": 184,
+    "geometries": 1329,
+    "detail": 1,
+    "calls": 64,
+    "tris": 123913,
+    "programs": 125,
+    "textures": 184
+   }
+  },
+  "detailCostMs": {
+   "core": {
+    "0": 1000,
+    "1": 1074,
+    "2": 1020,
+    "3": 1008
+   },
+   "suburb": {
+    "0": 743,
+    "1": 707,
+    "2": 740,
+    "3": 763
+   }
+  },
+  "script": {
+   "msPerFrame": 46.3,
+   "buildLog": [
+    "plan 1303ms",
+    "content 1322ms",
+    "city 2714ms",
+    "sky+water+landmarks 3060ms"
+   ]
+  }
+ },
+ "medium": {
+  "loadS": 44.444,
+  "errors": [],
+  "numbers": {
+   "core": {
+    "buildingsInDisc": 424,
+    "tall": 424,
+    "variantsBefore": 19,
+    "variantsAfter": 213,
+    "roofPropShare": 0.976,
+    "roofFeatureShare": 0.976,
+    "windowsPerFacade": {
+     "median": 63,
+     "mean": 90.4,
+     "max": 351
+    },
+    "plainInDisc": 2320,
+    "textureMB": 130.7,
+    "gpuTextures": 204,
+    "geometries": 1585,
+    "detail": 3,
+    "calls": 298,
+    "tris": 572365,
+    "programs": 154,
+    "textures": 204
+   },
+   "suburb": {
+    "buildingsInDisc": 714,
+    "tall": 120,
+    "variantsBefore": 7,
+    "variantsAfter": 60,
+    "roofPropShare": 0.517,
+    "roofFeatureShare": 1,
+    "windowsPerFacade": {
+     "median": 6,
+     "mean": 6.1,
+     "max": 20
+    },
+    "plainInDisc": 2078,
+    "textureMB": 130.7,
+    "gpuTextures": 205,
+    "geometries": 1543,
+    "detail": 3,
+    "calls": 163,
+    "tris": 596107,
+    "programs": 154,
+    "textures": 205
+   },
+   "town": {
+    "buildingsInDisc": 596,
+    "tall": 240,
+    "variantsBefore": 23,
+    "variantsAfter": 120,
+    "roofPropShare": 0.783,
+    "roofFeatureShare": 0.992,
+    "windowsPerFacade": {
+     "median": 6,
+     "mean": 6.1,
+     "max": 18
+    },
+    "plainInDisc": 2156,
+    "textureMB": 130.7,
+    "gpuTextures": 205,
+    "geometries": 1557,
+    "detail": 3,
+    "calls": 174,
+    "tris": 503943,
+    "programs": 154,
+    "textures": 205
+   },
+   "industrial": {
+    "buildingsInDisc": 192,
+    "tall": 182,
+    "variantsBefore": 11,
+    "variantsAfter": 88,
+    "roofPropShare": 0,
+    "roofFeatureShare": 0.923,
+    "windowsPerFacade": {
+     "median": 21,
+     "mean": 25,
+     "max": 60
+    },
+    "plainInDisc": 237,
+    "textureMB": 130.7,
+    "gpuTextures": 205,
+    "geometries": 1566,
+    "detail": 3,
+    "calls": 156,
+    "tris": 329164,
+    "programs": 154,
+    "textures": 205
+   }
+  },
+  "detailCostMs": {
+   "core": {
+    "0": 3366,
+    "1": 3400,
+    "2": 3278,
+    "3": 3200
+   },
+   "suburb": {
+    "0": 2474,
+    "1": 2525,
+    "2": 2463,
+    "3": 2392
+   }
+  },
+  "script": {
+   "msPerFrame": 165.1,
+   "buildLog": [
+    "plan 1195ms",
+    "content 1213ms",
+    "city 3004ms",
+    "sky+water+landmarks 3365ms"
+   ]
+  }
+ }
+}

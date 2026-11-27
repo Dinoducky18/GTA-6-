@@ -1,0 +1,22 @@
+{
+ "low": {
+  "loadS": 28.519,
+  "errors": [],
+  "views": {
+   "d_harbour": {
+    "calls": 104,
+    "tris": 208536,
+    "programs": 128,
+    "textures": 190,
+    "geometries": 1492
+   },
+   "d_industrial": {
+    "calls": 103,
+    "tris": 247598,
+    "programs": 128,
+    "textures": 191,
+    "geometries": 1509
+   }
+  }
+ }
+}
