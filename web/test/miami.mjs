@@ -192,8 +192,9 @@ try {
                 // (where the car is on the route, looked for over a stretch of it: the guidance's own index can lag after the car is put back)
                 { let bd = 1e18; for (let k = Math.max(0, index - 3); k < Math.min(pts.length - 1, index + 40); k++) { const A = pts[k], B = pts[k + 1], ux = B.x - A.x, uz = B.z - A.z, l2 = ux * ux + uz * uz || 1; let t = ((p.x - A.x) * ux + (p.z - A.z) * uz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t; const d = (A.x + ux * t - p.x) ** 2 + (A.z + uz * t - p.z) ** 2; if (d < bd) { bd = d; index = k; } } }
                 // the point to steer for: 6 m + 0.6 s ahead along the route
-                let i = index, need = 6 + sp * 0.6, ax0 = p.x, az0 = p.z, tx = pts[pts.length - 1].x, tz = pts[pts.length - 1].z;
-                for (; i < pts.length - 1; i++) { const b = pts[i + 1], l = Math.hypot(b.x - ax0, b.z - az0); if (l >= need) { tx = ax0 + (b.x - ax0) * need / l; tz = az0 + (b.z - az0) * need / l; break; } need -= l; ax0 = b.x; az0 = b.z; }
+                // (in the right-hand lane: 2 m right of the route's line, so that a turn does not cut the corner)
+                let i = index, need = 5 + sp * 0.5, ax0 = p.x, az0 = p.z, tx = pts[pts.length - 1].x, tz = pts[pts.length - 1].z;
+                for (; i < pts.length - 1; i++) { const a0 = pts[i], b = pts[i + 1], l = Math.hypot(b.x - ax0, b.z - az0); if (l >= need) { const sl = Math.hypot(b.x - a0.x, b.z - a0.z) || 1, ux = (b.x - a0.x) / sl, uz = (b.z - a0.z) / sl; tx = ax0 + (b.x - ax0) * need / l - uz * 2; tz = az0 + (b.z - az0) * need / l + ux * 2; break; } need -= l; ax0 = b.x; az0 = b.z; }
                 const err = wrap(Math.atan2(tx - p.x, tz - p.z) - yaw);
                 // the sharpest turn coming up within 15 m + 2.4 s: slow for it in time
                 let turn = 0, dist = 0, L = 15 + sp * 2.4, qx = p.x, qz = p.z;

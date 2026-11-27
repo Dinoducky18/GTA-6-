@@ -153,6 +153,8 @@ export function miamiChunk(G, M, ch, ctx) {
     function offRoad(x, z, m) {
         const nr = plan.nearestRoad(x, z, 30);
         if (!nr) return true;
+        // (nor on a junction's corners, where a turning car cuts across)
+        for (const id of [nr.edge.a, nr.edge.b]) { const n = plan.nodes[id]; if (n.junction && Math.hypot(n.x - x, n.z - z) < Math.max(n.hx, n.hz) + 4) return false; }
         return nr.dist > [18.4, 11.6, 6, 8, 17, 6, 8.4][nr.edge.cls] / 2 + m;
     }
     // a point just outside face f of a turned box, `along` metres from its middle; and the
