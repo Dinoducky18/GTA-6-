@@ -206,3 +206,15 @@ export const ROBBERY_CHAINS = ['seveneleven', 'wawa', 'cvs', 'walgreens', 'seven
 // (and no chain sign on it) takes one of these, by its id, so the corner shops and
 // the cafes of the town have real names too.
 export const CORNER = { shop: ['seveneleven', 'wawa', 'cvs', 'walgreens'], restaurant: ['mcdonalds', 'chickfila', 'tacobell', 'starbucks'], petrol: ['shell', 'chevron', 'exxon'] };
+
+// A chain from any spelling of its name ('walmart', 'Wal-Mart', '7-eleven', '7 Eleven',
+// "McDonald's", 'chick-fil-a', 'The Home Depot', 'cvs pharmacy' ...): for the shops of
+// other pieces of the map (a real point of interest's `chain` or `brand` field). Null
+// when it is not a store of this table (game/stores.js then tries the clothes stores).
+const norm = (n) => String(n || '').toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]/g, '');
+const ALIAS = { walmartsupercenter: 'walmart', walmartneighborhoodmarket: 'walmart', targetstore: 'target', homedepot: 'homedepot', cvspharmacy: 'cvs', cvs: 'cvs',
+    walgreenspharmacy: 'walgreens', '711': 'seveneleven', seveneleven: 'seveneleven', mcdonalds: 'mcdonalds', chickfila: 'chickfila', starbuckscoffee: 'starbucks',
+    applestore: 'apple', bestbuy: 'bestbuy', autozoneautoparts: 'autozone', publixsupermarket: 'publix', exxonmobil: 'exxon', mobil: 'exxon', shellgas: 'shell' };
+const BY_NORM = new Map();
+for (const c of Object.values(CHAINS)) { BY_NORM.set(norm(c.id), c); BY_NORM.set(norm(c.name), c); BY_NORM.set(norm(c.sign), c); }
+export function chainByName(name) { const k = norm(name); return k ? BY_NORM.get(k) || CHAINS[ALIAS[k]] || null : null; }

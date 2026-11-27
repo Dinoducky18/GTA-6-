@@ -496,7 +496,7 @@ export class Nav {
         const e = nr.edge, A = this.plan.nodes[e.a];
         if (e === this._se) return this._sn;
         this._se = e;
-        // (Miami's names: Ocean Drive, Collins Avenue, Brickell Avenue, Calle Ocho, I-95 ...: data/miami.js)
+        // (Miami's names: I-95, Florida's Turnpike, Miracle Mile, Miami's numbered grid ...: data/miami.js)
         try { this._sn = streetName(this.plan, e, DISTRICTS, HIGHWAYS, ROAD); } catch (err) { this._sn = ''; }
         if (!this._sn) {
             if (e.ew) { const n = A.gj + 1, t = n % 100, o = t > 10 && t < 14 ? 'th' : ['th', 'st', 'nd', 'rd', 'th', 'th', 'th', 'th', 'th', 'th'][n % 10]; this._sn = `${n}${o} Street`; }

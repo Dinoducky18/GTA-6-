@@ -3998,12 +3998,11 @@ chain's name in its own colours (Walmart blue and yellow, Target red, Publix gre
 same 2048 x 3060 texture as before cut into 36 rows instead of 30, so 144 signs fit (there were
 121 names for 120 places: the last one showed the first). The petrol canopies carry Shell,
 Chevron or Exxon and the chain's colour band; the malls' two anchors are Walmart, Target, Best
-Buy, Publix or The Home Depot; Little Havana's shop fronts have one sign in two in Spanish
+Buy, Publix or The Home Depot; the old town's (Little Haiti's) shop fronts have one sign in two in Spanish
 (Cafe Cubano, Ventanita, Farmacia, Panaderia, Bodega, Lavanderia); the neon atlas has
-LAVANDERIA and CAFECITO; some places carry their Miami names (`brands.js SIGN_TEXT`: Hard Rock
-Stadium, Miami Intl (MIA), PortMiami, Bayside Marina, Perez Art Museum, Miami-Dade Police, the
-Ocean Drive hotels The Carlyle, Colony, Breakwater, The Tides, Cardozo, Clevelander, Avalon,
-The Leslie).
+LAVANDERIA and CAFECITO; some signs say something else (`brands.js SIGN_TEXT`:
+Miami-Dade Police; the invented burger, taco and chicken places as McDonald's, Taco Bell and
+Chick-fil-A).
 
 **The hook for the building pieces.** A building a store takes gets `chain` (the chain's id)
 and `chainBand` (its colour) on its record (`interiors.reg.rec(id)`, the `world.content.boxes`
@@ -4021,22 +4020,34 @@ Supreme: Supreme, Stussy, Essentials, Gallery Dept; Gucci and Louis Vuitton: the
 and, where it has them, the plain things of its band (`style.js sells`).
 
 **Miami.** The city is Miami, the counties Miami-Dade, West Dade (Kendall, Doral, Hialeah)
-and South Dade (Homestead and the Everglades edge). The districts: Coral Beach is South Beach,
-Palm Isles Star Island, Bayfront Brickell, Seaport PortMiami, Meridian International Miami
-International (MIA), Founders Park the Stadium District, Downtown Core Downtown Miami, the Old
-Quarter Little Havana, Northgate Wynwood, the Rustbelt Allapattah, Sunset Hills Coral Gables,
-Pine Ridge Coconut Grove, Midtown Midtown Miami, Uptown Edgewater; Brightwater is Kendall, Maple
-Glen Doral, Fairview Hialeah; Cedar Fork Homestead, Amber Fields Redland, Blackpine Forest the
-Everglades (all in `miami.js DISTRICT_NAMES`; `DISTRICTS[i].old` keeps the old name). Streets:
-I-95, the Dolphin Expressway, Florida's Turnpike, US-1 and US-27 on the five highways; Ocean
-Drive, Collins and Washington Avenue on South Beach; Brickell Avenue; Biscayne Boulevard and
-Flagler Street downtown; Calle Ocho (SW 8th Street) in Little Havana; the MacArthur, Venetian
-and Rickenbacker Causeways over the water; elsewhere Miami's grid (NW 36th Street, SW 137th
-Avenue ...). The sea is Biscayne Bay, the police Miami-Dade Police, the ambulance Miami-Dade
-Fire Rescue, the loading screen and the save line say Miami, the cars wear Florida plates. The
-look, at the same counts: all street trees in Brickell and Downtown are palms (they were palms
-on avenues only), hotel neon is pink, cyan and violet, the game's own calendar is warm all year
-with clearer skies (a season named by hand keeps the old temperate one: the weather test).
+and South Dade (Homestead and the Everglades edge). The six coastal districts (Coral Beach,
+Palm Isles, Bayfront, Seaport, Meridian International, Founders Park) keep their names, signs,
+streets and look and get no stores: a real-layout Miami quarter from map data (South Beach,
+the causeways and islands, PortMiami, Downtown, Brickell, Wynwood, Little Havana) replaces them
+in another piece of work, which names them. The other districts take Miami-area names that do
+not clash with that quarter's: Downtown Core is Coral Gables, the Old Quarter Little Haiti, the
+Boardwalk Key Biscayne, Sunset Hills Pinecrest, Pine Ridge Coconut Grove, the Rustbelt Medley,
+the Airfield Tamiami Airfield, Northgate Allapattah, Foundry Row Opa-locka, Midtown Midtown
+Miami, Uptown North Miami, College Park University Park, Ironworks Little River; Brightwater is
+Kendall, Maple Glen Doral, Fairview Hialeah, Northshore Aventura; Cedar Fork Homestead, Amber
+Fields Redland, Blackpine Forest the Everglades (all in `miami.js DISTRICT_NAMES`;
+`DISTRICTS[i].old` keeps the old name). Streets: I-95, the Dolphin Expressway, Florida's
+Turnpike, US-1 and US-27 on the five highways; Miracle Mile and Ponce de Leon Boulevard in
+Coral Gables, NE 54th Street and NE 2nd Avenue in Little Haiti, Crandon Boulevard and the
+Rickenbacker Causeway at Key Biscayne, Old Cutler Road, Krome Avenue, Mowry Drive; elsewhere
+Miami's numbered grid (NW 36th Street, SW 137th Avenue ...). The sea is Biscayne Bay, the
+police Miami-Dade Police, the ambulance Miami-Dade Fire Rescue, the loading screen and the save
+line say Miami, the cars wear Florida plates. The look, at the same counts: the street trees of
+Coral Gables (the old downtown) are all palms, hotel neon is pink, cyan and violet, the old
+town's signs are half Spanish, the game's own calendar is warm all year with clearer skies (a
+season named by hand keeps the old temperate one: the weather test).
+
+**For the real quarter's shops.** `chainByName(name)` (`data/chains.js`) and
+`storeByName(name)` (`data/clothing_brands.js`) take any spelling ('walmart', 'Wal-Mart',
+'7-eleven', "McDonald's", 'The Home Depot', 'nike', 'Foot Locker'); `game.stores.openChain(name)`
+opens that catalogue (a clothes brand opens the clothes screen with its things); a building
+whose interiors record or `reg.special` entry has a `chain` or `brand` field opens that menu at
+its counter by itself.
 
 **Cost.** Nothing per frame grows: the stores' near list and rings are worked out twice a
 second (one instanced mesh, the clothes shops' ring material, one draw call when a ring is in
@@ -4047,9 +4058,8 @@ them). The sign atlas is the same size. Placing the stores: under 5 ms at load.
 the robbery shops' names, the brand stores and prices; walks into a Walmart (a chicken: health;
 a Samsung Galaxy: the phone's look), the counter of its room, a Target (a cap to the wardrobe,
 the clothing aisle), a Nike store (Jordan 4 bought and worn); the HUD's names; no program
-compiled. `node web/test/miami_look.mjs [--quality low]`: pictures of South Beach, Brickell and
-Little Havana by day and by night (`web/test/shots/miami_*.jpg`) and the district and street
-names at each.
+compiled. `node web/test/miami_look.mjs [--quality low] [--places gables,haiti,biscayne,kendall,sobe,brickell]`:
+pictures by day and by night (`web/test/shots/miami_*.jpg`) and the district and street names at each.
 
 ## Waypoints and directions (`game.nav`, `web/src/game/nav.js`)
 

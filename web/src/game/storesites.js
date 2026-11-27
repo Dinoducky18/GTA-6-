@@ -15,27 +15,28 @@ import { DISTRICTS, ROAD, ROAD_BY_ID } from '../world/plan.js';
 import { CHAINS } from '../data/chains.js';
 
 const R = ROAD;
-const CITY = ['downtown', 'midtown', 'towers', 'blocks', 'old', 'deco', 'beach', 'civic', 'docks', 'industry', 'foundry', 'villas'];
+// (not in the coastal ring, deco to civic: a real-layout quarter replaces it, with its own shops)
+const CITY = ['downtown', 'midtown', 'blocks', 'old', 'beach', 'docks', 'industry', 'foundry', 'villas'];
 const SUB = ['suburb', 'village', 'golf'];
 const TOWN = ['town', 'farm', 'woods', 'quarry', 'forest'];
 // [county, chain, how many, kinds of district (best first), metres apart]
 const WANT = [
     // Miami (the city)
     [0, 'walmart', 1, ['midtown', 'blocks', 'industry', 'foundry'], 2000],
-    [0, 'target', 2, ['midtown', 'towers', 'downtown', 'blocks'], 1800],
-    [0, 'publix', 3, ['villas', 'blocks', 'midtown', 'deco', 'old', 'beach'], 1400],
-    [0, 'bestbuy', 1, ['midtown', 'downtown', 'towers'], 2000],
-    [0, 'apple', 1, ['towers', 'deco', 'downtown'], 2000],
+    [0, 'target', 2, ['midtown', 'downtown', 'blocks'], 1800],
+    [0, 'publix', 3, ['villas', 'blocks', 'midtown', 'old', 'beach'], 1400],
+    [0, 'bestbuy', 1, ['midtown', 'downtown'], 2000],
+    [0, 'apple', 1, ['downtown', 'midtown'], 2000],
     [0, 'homedepot', 1, ['industry', 'foundry', 'docks'], 2000],
     [0, 'autozone', 2, ['industry', 'foundry', 'blocks', 'docks'], 1600],
-    [0, 'cvs', 2, ['downtown', 'old', 'deco', 'blocks', 'midtown'], 1200],
-    [0, 'walgreens', 2, ['beach', 'old', 'deco', 'blocks', 'downtown'], 1200],
+    [0, 'cvs', 2, ['downtown', 'old', 'blocks', 'midtown'], 1200],
+    [0, 'walgreens', 2, ['beach', 'old', 'blocks', 'downtown'], 1200],
     [0, 'seveneleven', 3, ['old', 'blocks', 'docks', 'beach', 'downtown', 'industry'], 1000],
     [0, 'wawa', 2, ['midtown', 'blocks', 'industry', 'foundry'], 1200],
     [0, 'mcdonalds', 3, CITY, 1100],
-    [0, 'chickfila', 2, ['midtown', 'blocks', 'downtown', 'civic'], 1300],
+    [0, 'chickfila', 2, ['midtown', 'blocks', 'downtown'], 1300],
     [0, 'tacobell', 2, ['beach', 'blocks', 'old', 'docks'], 1300],
-    [0, 'starbucks', 3, ['towers', 'downtown', 'deco', 'midtown', 'old'], 900],
+    [0, 'starbucks', 3, ['downtown', 'midtown', 'old', 'beach'], 900],
     // Kendall, Doral, Hialeah (the suburbs)
     [1, 'walmart', 2, SUB, 2600],
     [1, 'target', 2, SUB, 2600],

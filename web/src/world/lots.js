@@ -108,7 +108,7 @@ export function populate(plan, seed, opts = {}) {
         C.pads.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), layer, alongX });
         mark(x0, z0, x1, z1, 2);
     };
-    // (in Little Havana one sign in two is in Spanish: a window cafe, a bakery, a pharmacy; the same one number of the lot's stream as before)
+    // (in the old town (Little Haiti) one sign in two is in Spanish: a window cafe, a bakery, a pharmacy; the same one number of the lot's stream as before)
     const SPAN = SPANISH.map((n) => SIGN_NAMES.indexOf(n));
     const shopSign = (x, z) => { const i = rng.int(0, SIGN_SHOPN - 1); if (x !== undefined && (i & 1) && DISTRICTS[plan.district(x, z)] && DISTRICTS[plan.district(x, z)].kind === 'old') return SPAN[(i >> 1) % SPAN.length]; return SIGN_SHOP0 + i; };
 
@@ -899,7 +899,7 @@ export function populate(plan, seed, opts = {}) {
         farm: { lamp: 0, tree: 0, furn: 0, park: 0, posts: 0.1 }, forest: { lamp: 0, tree: 0, furn: 0, park: 0, posts: 0.25 },
         woods: { lamp: 0, tree: 0, furn: 0, park: 0, posts: 0.25 }, quarry: { lamp: 0, tree: 0, furn: 0, park: 0 },
         // the coastal city (world/districts/)
-        deco: { lamp: 30, tree: 11, palm: true, furn: 0.8, park: 0.4 }, towers: { lamp: 28, tree: 12, palm: true, furn: 1, park: 0.4 },
+        deco: { lamp: 30, tree: 11, palm: true, furn: 0.8, park: 0.4 }, towers: { lamp: 28, tree: 12, furn: 1, park: 0.4, palmAve: true },
         marina: { lamp: 36, tree: 12, palm: true, furn: 0.3, park: 0.15, noMail: true }, port: { lamp: 30, tree: 0, furn: 0.6, park: 0.25, vans: true },
         airport: { lamp: 30, tree: 18, palm: true, furn: 0.3, park: 0.1 }, civic: { lamp: 30, tree: 10, palmAve: true, furn: 0.8, park: 0.35 },
     };

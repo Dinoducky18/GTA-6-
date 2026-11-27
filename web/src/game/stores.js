@@ -10,6 +10,10 @@
 //   game.stores.chainOf(o)           the chain of an open building (or null)
 //   game.stores.chainAt(x, z)        the chain of the store nearest a point within 60 m
 //   game.stores.buy(chainId, itemId) buys one thing (what the menu's buttons do)
+//   game.stores.openChain(name, opts)  a chain's menu by any spelling of its name ('walmart',
+//                                    '7-eleven', 'Target', 'nike', 'Foot Locker' ...): for the shops of
+//                                    other pieces of the map (a point of interest's chain field); clothes
+//                                    brands open the clothes screen with that brand's things
 //
 // Each store is a ring at a door: E opens its menu. When the buildings round it are known
 // the nearest that suits becomes the store (game/places.js set: the chain's name over the
@@ -28,8 +32,8 @@
 // the clothes shops' rings); the menu is HTML, made only while it is open.
 
 import * as THREE from 'three';
-import { CHAINS, PHONES, STORE_CATS, CORNER, BY_SIGN } from '../data/chains.js';
-import { STORES as CLOTHES_STORES, sells } from '../data/clothing_brands.js';
+import { CHAINS, PHONES, STORE_CATS, CORNER, BY_SIGN, chainByName } from '../data/chains.js';
+import { STORES as CLOTHES_STORES, sells, storeByName } from '../data/clothing_brands.js';
 import { planStoreSites } from './storesites.js';
 import { btn } from './panel.js';
 import { SIGN_NAMES } from '../world/lots.js';
@@ -155,7 +159,11 @@ export class Stores {
     chainOf(o) {
         if (!o || !o.B) return null;
         const sp = o.B.special;
-        if (sp && sp.chain) return CHAINS[sp.chain] || null;
+        if (sp && sp.chain) return CHAINS[sp.chain] || chainByName(sp.chain);
+        // (a building another piece of the map named: its record's chain or brand field)
+        const rec = this.game.interiors && this.game.interiors.reg && this.game.interiors.reg.rec ? this.game.interiors.reg.rec(o.id) : null;
+        const named = rec && (rec.chain || rec.brand);
+        if (named) { const c = chainByName(named); if (c) return c; }
         if (sp && sp.kind !== 'shop' && sp.kind !== 'restaurant' && sp.kind !== 'petrol') return null;
         const use = o.B.tenant || (sp && sp.kind);
         const list = CORNER[use];
@@ -189,9 +197,22 @@ export class Stores {
     openCounter(o, kind) {
         if (kind === 'vending' || kind === 'drinks') return false;
         const C = this.chainOf(o);
-        if (!C) return false;
+        if (!C) {
+            const rec = this.game.interiors && this.game.interiors.reg && this.game.interiors.reg.rec ? this.game.interiors.reg.rec(o.id) : null;
+            const named = rec && (rec.chain || rec.brand);
+            return named ? this.openChain(named, { counter: true }) : false;
+        }
         const sp = o.B.special, site = sp && sp.store ? this.siteById(sp.store) : null;
         return this.open(site || { chain: C.id, name: C.name, counter: true });
+    }
+
+    // A chain's menu by its name; a clothes brand's store opens the clothes screen.
+    openChain(name, opts = {}) {
+        const C = chainByName(name);
+        if (C) return this.open({ chain: C.id, name: opts.name || C.name, counter: !!opts.counter, id: opts.id || null });
+        const st = storeByName(name), S = this.game.style;
+        if (!st || !S) return false;
+        return S.open({ id: opts.id || `brand_${st.id}`, kind: 'clothes', band: st.bands[0] || 1, name: opts.name || st.name, brand: st.name, store: st.id, blurb: st.blurb, sells: (x) => sells(st, x) });
     }
 
     // ------------------------------------------------------------------ the menu

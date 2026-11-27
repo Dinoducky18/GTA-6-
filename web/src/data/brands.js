@@ -21,7 +21,7 @@ export const FUEL = ['SHELL', 'CHEVRON', 'EXXON'];
 // The places of the three counties beyond the old island (world/districts/): the words
 // over their doors, the hotels of the beach and the clubs of its strips. These are the
 // internal names the district builders ask for; SIGN_TEXT below letters some of them
-// with their Miami names (the arena, the stadium, the airport, the Ocean Drive hotels).
+// otherwise (the police; the invented fast food as the real chains).
 export const PLACE_SIGNS = [
     'STADIUM', 'MERIDIAN INTL', 'TERMINAL', 'SEAPORT', 'MARINA', 'YACHT CLUB', 'HOSPITAL', 'POLICE', 'FIRE DEPT', 'MALL',
     'OFFICE PARK', 'MOTEL', 'GENERAL STORE', 'SHERIFF', 'TRUCK STOP', 'DRIVE-IN', 'CAMPGROUND', 'BAIT & TACKLE', 'DRIVING RANGE',
@@ -30,25 +30,22 @@ export const PLACE_SIGNS = [
     'NEON RHUMBA', 'SALSA ROOM', 'AIRSTRIP',
 ];
 
-// Miami's own small businesses: the Spanish words over the doors of Little Havana (a
+// Miami's own small businesses: the Spanish words over the doors of the old town (a
 // window cafe, a bakery, a laundry), mixed in with the town's invented names.
 export const LOCAL = [
     'BAYSIDE SAVINGS', 'HARBOR LIGHT DINER', 'NEON NOODLE', 'PIER 9 FISH', 'SALT & SAGE', 'RUST CITY TOOLS', 'CAFE CUBANO',
     'GULLWING CAFE', 'FARMACIA', 'BLUE TIDE BAR', 'VIC\'S GARAGE', 'VENTANITA', 'TIDEWATER DELI', 'CORAL CINEMA',
     'LUCKY ANCHOR', 'PANADERIA', 'BODEGA', 'DRIFTWOOD SURF', 'LAVANDERIA', 'NIGHT OWL MARKET',
 ];
-// The Spanish signs: on Little Havana's shop fronts one in two signs is one of these
+// The Spanish signs: on the old town's shop fronts (Little Haiti) one in two signs is one of these
 // (world/lots.js shopSign), elsewhere in the city they turn up among the rest.
 export const SPANISH = ['CAFE CUBANO', 'VENTANITA', 'FARMACIA', 'PANADERIA', 'BODEGA', 'LAVANDERIA'];
 
 // What a sign says when it is not its internal name: the places of the map with their
 // Miami names (lettering only).
 export const SIGN_TEXT = {
-    'STADIUM': 'HARD ROCK STADIUM', 'MERIDIAN INTL': 'MIAMI INTL (MIA)', 'SEAPORT': 'PORTMIAMI', 'MARINA': 'BAYSIDE MARINA',
-    'MUSEUM': 'PEREZ ART MUSEUM', 'CONVENTION CTR': 'CONVENTION CENTER', 'POLICE': 'MIAMI-DADE POLICE', 'SHERIFF': 'MIAMI-DADE POLICE',
-    // Ocean Drive's hotels by their own names
-    'CORAL PALMS': 'THE CARLYLE', 'THE AZURE': 'COLONY', 'SEABREEZE': 'BREAKWATER', 'BELLE MAR': 'THE TIDES', 'THE ORCHID': 'CARDOZO',
-    'SUNRAY HOTEL': 'CLEVELANDER', 'PELICAN': 'AVALON', 'MOONGLOW': 'THE LESLIE',
+    // (the coastal ring's places, its hotels, stadium, airport and port, keep their signs: the real quarter that replaces it letters its own)
+    'POLICE': 'MIAMI-DADE POLICE', 'SHERIFF': 'MIAMI-DADE POLICE',
     'BURGER BARN': "MCDONALD'S", 'TACO SHACK': 'TACO BELL', 'CHICKEN COOP': 'CHICK-FIL-A',
 };
 

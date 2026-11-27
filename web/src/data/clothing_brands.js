@@ -151,3 +151,7 @@ export function brandSites(sites) {
     }
     return sites;
 }
+
+// A brand store from any spelling of its name ('nike', 'Foot Locker', 'louis vuitton' ...).
+const normS = (n) => String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+export function storeByName(name) { const k = normS(name); if (!k) return null; for (const st of Object.values(STORES)) if (normS(st.id) === k || normS(st.name) === k) return st; return k === 'nikestore' || k === 'jordan' ? STORES.nike : null; }

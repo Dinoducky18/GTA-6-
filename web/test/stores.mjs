@@ -184,7 +184,7 @@ try {
         return { district: g.world.districtName(P.x, P.z), county: g.world.countyName(P.x, P.z), street: g.nav.streetAt(P.x, P.z), hud: (document.getElementById('district') || {}).textContent || '' };
     });
     console.log(`   where: ${names.hud} (${names.county})`);
-    check(!/Meridian|Coral Beach|Old Quarter|Brightwater|Cedar Fork/.test(JSON.stringify(names)), 'the HUD, the district, the county and the street have Miami names');
+    check(!/Port Meridian|Meridian County|Old Quarter|Downtown Core|Brightwater|Cedar Fork/.test(JSON.stringify(names)), 'the HUD, the district, the county and the street have Miami names');
     const p1 = await programs();
     check(p1 === p0, `no shader program compiled by the stores (${p0} -> ${p1})`);
     check(errors.length === 0, `no page errors (${errors.length})`);

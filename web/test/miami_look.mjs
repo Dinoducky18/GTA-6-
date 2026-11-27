@@ -1,8 +1,9 @@
-// Miami by day and by night: South Beach (Ocean Drive), Brickell and Little Havana
-// (Calle Ocho), the pictures to look at (data/miami.js, world/districts, render/neon.js).
+// Miami by day and by night: Coral Gables (the old downtown), Little Haiti (the old town)
+// and Key Biscayne (the beach with the big wheel), the pictures to look at (data/miami.js,
+// world/districts, render/neon.js); --places sobe,brickell for the coastal ring.
 // Made from night.mjs: the same camera on the nearest road, looking along it.
 //
-//   node web/test/miami_look.mjs [--quality low] [--places sobe,brickell,havana]
+//   node web/test/miami_look.mjs [--quality low] [--places gables,haiti,biscayne,kendall]
 //        [--hours day,night] [--w 640 --h 360] [--settle 14]
 //
 // Pictures: web/test/shots/miami_<level>_<place>_<hour>.jpg. Printed: the district and the
@@ -25,14 +26,15 @@ const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return
 const html = path.resolve(arg('html', path.join(here, '..', 'dist', 'NeonHarbor-lite.html')));
 if (!fs.existsSync(html)) { console.error(`${html} is missing: run node web/build.mjs --lite first`); process.exit(2); }
 const level = arg('quality', 'low');
-const PLACES = arg('places', 'sobe,brickell,havana').split(',');
+const PLACES = arg('places', 'gables,haiti,biscayne').split(',');
 const HOURS = { day: 13, dusk: 19.4, night: 23 };
 const hours = arg('hours', 'day,night').split(',');
 const W = Number(arg('w', 640)), H = Number(arg('h', 360)), SETTLE = Number(arg('settle', 14));
 const outDir = path.join(here, 'shots');
 fs.mkdirSync(outDir, { recursive: true });
 // where: a district's seed point (world/plan.js DISTRICTS), the camera on the nearest road looking along it
-const WHERE = { sobe: [-2650, -250], brickell: [-2700, -1250], havana: [-648, 575], downtown: [2, 625] };
+// (sobe, brickell: the coastal ring, kept as it was for the real-layout quarter that replaces it)
+const WHERE = { gables: [2, 625], haiti: [-648, 575], biscayne: [-798, 1025], kendall: [-4005, -4420], sobe: [-2650, -250], brickell: [-2700, -1250] };
 
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const kill = setTimeout(() => { console.error('[miami] timed out'); process.exit(3); }, Number(arg('minutes', 50)) * 60000);
@@ -79,7 +81,7 @@ try {
         }, [sx, sz, place]);
         await waitFrames(SETTLE);          // (the chunks round a new place stream in)
         const where = await page.evaluate(() => { const g = window.__NH, c = g.camera.position; return { d: g.world.districtName(c.x, c.z), c: g.world.countyName(c.x, c.z), s: g.nav.streetAt(c.x, c.z) }; });
-        const old = /Meridian|Coral Beach|Old Quarter|Bayfront|Palm Isles|Brightwater|Cedar Fork/.test(JSON.stringify(where));
+        const old = /Port Meridian|Meridian County|Old Quarter|Downtown Core|Brightwater|Cedar Fork/.test(JSON.stringify(where));
         if (old) fails++;
         console.log(`[miami] ${place}: ${old ? 'FAIL' : 'ok  '} ${where.s} · ${where.d} (${where.c})`);
         for (const h of hours) {
