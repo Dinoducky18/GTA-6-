@@ -10,7 +10,7 @@
 // time it is built, whatever was built before it.
 
 import { Rng, mulberry32, hash2, fbm2, clamp, lerp } from '../core/rng.js';
-import { D, DISTRICTS, GRID, ROAD_BY_ID, ROAD, PARK, LAKE, RUNWAY, AIRFIELD_PAD, WORLD, HM_NX, HM_NZ, QUARRY, HARLOW_LAKE } from './plan.js';
+import { D, DISTRICTS, GRID, ROAD_BY_ID, ROAD, PARK, LAKE, RUNWAY, AIRFIELD_PAD, WORLD, HM_NX, HM_NZ, QUARRY, HARLOW_LAKE, NO_TREES, inNoTrees } from './plan.js';
 import { FAC } from './styles.js';
 import { hh1, seedKey, facePoint } from './interiors/layout.js';
 import { hash3 } from '../core/rng.js';
@@ -90,7 +90,7 @@ export function populate(plan, seed, opts = {}) {
     const gable = (x, z, w, d, y, h, rot, color) => { C.gables.push({ x, z, w, d, y, h, rot, color }); };
     const tree = (x, z, type, s = 1, collide = true) => {
         const y = H(x, z);
-        if (y < 0.8) return;
+        if (y < 0.8 || (NO_TREES.length && inNoTrees(x, z))) return;      // (the off-road parks and the raceway: plan.js NO_TREES)
         C.trees.push({ x, z, y, type, s, rot: rng.float(0, Math.PI * 2) });
         if (collide) C.cols.push({ t: 'circle', x, z, r: 0.3 * s + 0.05, y0: y, y1: y + 6 * s, tree: true });
     };

@@ -326,6 +326,7 @@ export class MapActivities {
         if (inS.foot && !foot) { game.ui.hint(inS.kind === 'bounty' ? this.hintFor(inS) : 'Get out to play'); if (inS.kind !== 'bounty') return true; }
         if (!inS.foot && foot && !['hunt'].includes(inS.kind)) { game.ui.hint(this.needText(inS)); return true; }
         if (crimeWants && foot) return true;
+        if (inS.kind === 'meet' && game.sidelife && game.sidelife.meetIdle(inS)) return true;       // (G: a drag race at a meet at night: sidelife.js)
         game.ui.hint(this.hintFor(inS));
         if (game.input.consume('start')) this.start(inS);
         return true;
@@ -348,7 +349,7 @@ export class MapActivities {
             case 'delivery': return `E: ${s.name}: deliveries`;
             case 'bounty': return `E: take the contract (${s.name.replace('Bounty: ', '')})`;
             case 'rampage': return `E: rampage${score(b, ' down')}`;
-            case 'meet': return `E: show your car to the judges${score(b, ' points')}${this.game.sidelife && (this.game.hour >= 20 || this.game.hour < 5) ? '  G: drag race ($100)' : ''}`;
+            case 'meet': return `E: show your car to the judges${score(b, ' points')}${this.game.sidelife && (this.game.hour >= 20 || this.game.hour < 5) && this.game.sidelife.dragLine(s) ? '  G: drag race ($100)' : ''}`;
             case 'range': return 'E: shooting range (sixty seconds)';
             case 'gym': return `E: work out ($10)${score(b, ' reps')}`;
             case 'hoops': return `E: ten free throws${score(b, ' baskets')}`;

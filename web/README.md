@@ -844,6 +844,101 @@ films have no sound. The people in the rooms do not play against the player. Str
 gives more breath in the gym and nothing else. The other people's cabinets and the
 pins of the other lanes do not move.
 
+### More things to do: the beach, street life, odd jobs, the off-road park, the raceway (`game/sidelife.js`, `sidesites.js`, `sidescene.js`, `vehicles/atv.js`)
+
+About ninety more places, chosen by rule (`sidesites.js`, plain data that node.js runs as
+`actsites.js` is) and added to the map's own list after its places, with ids from 7000 (so
+every old id and saved best stays where it was). Each has the same start marker, the same
+blip on the big map, the minimap and the phone's Map, and its best score saved per place in
+`game.progress.acts` (`n` how often, `b` the best). Four new switches in the map's legend:
+The beach, Street life, Odd jobs, Off-road and raceway. What was there already is not
+made twice: the gym's games, the club's dance floor, darts and pool in bars, the two arcade
+games, the car meet's judges, basketball free throws, tow callouts (jobs.js), the
+barbers and tattoo parlours (style.js, on the map as before).
+
+**Where** (no coordinates are named; the same seed gives the same places):
+
+| Group | Where | How many (this map) |
+| --- | --- | --- |
+| Beaches | land 0.6 to 2.8 m above the sea with open sea in front (deep 160 m and 320 m out) and sand both ways, a road within 300 m; the beach and Art Deco districts first; 1.6 km apart | 4 beaches, five places each |
+| Off-road parks | the flattest open field of Cedar Fork (9 m of rise at most over 300 x 186 m), its road 100 to 410 m off | 2 parks, three places each |
+| Raceway | the flattest open field of Brightwater or Cedar Fork of 600 x 372 m (14 m of rise at most) | 1, two places |
+| Street life | food: every second square kilometre of the city, every third of the suburbs, 600 m apart; buskers in the centres; car washes by the roads of the suburbs and the city | 29 food stands, 5 buskers, 8 car washes |
+| Pick-up games | ten metres along from the basketball courts there are | 8 |
+| Odd jobs | pizzerias in the centres and suburbs, pool services by villas and suburbs, valet stands on the avenues of the hotel districts | 6, 3, 2 |
+
+The parks' and the raceway's fields are kept free of trees (`plan.js NO_TREES`, checked
+where `world/lots.js` plants a tree). Placing everything takes about 0.3 s at the start.
+
+**What, and how each plays** (E at the marker; X stops any of them; the money at the end):
+
+| Place | How it plays | Pays, and what is kept |
+| --- | --- | --- |
+| Surf break | On foot. The board waits 60 m out on the swell (A, D move along the shore); a wave comes in; E when it reaches you catches it. Riding: A, D carve (points grow with the carve), Space a trick (cutback, floater, snap, aerial, roundhouse, tube ride; one each 1.4 s). The wave carries you to the beach. Three waves | $1 for 8 points; best points. Stamina and lung capacity |
+| Parasailing ($60) | A boat runs a loop 280 m off the beach; you rise 36 m behind it under a canopy, A, D swing; E takes a photo of the view (six at most); after a minute you come down on the sand | $15 a photo; most photos |
+| Beach volleyball | a bar runs up and down, E on the green: a kill, a lucky drop, or into the net; first to seven | $60 for a win; best points. Stamina |
+| Sun loungers | two hours pass, health +30 | how often |
+| Lifeguard tower | a shift of three calls: a swimmer in trouble (a figure and a ring buoy) 55 to 100 m out; swim to them, they follow you back; on dry land within 60 m of the tower: saved. 75 s a call | $90 plus the seconds left; most saved. Stamina, lung capacity |
+| Food truck, hot dog stand ($8 / $5) | eat: health +55 / +35 | how often |
+| Car wash ($15) | drive in: the car is held, two brushes run along it, six seconds; the dirt and dust are gone (the paint's own wear values, `car.dirt`, `car.dust`) | how often |
+| Busker | E: a $5 tip (the performer waves; a little respect). G: take a turn yourself: ten notes to the beat, $4 a clean one (once a game hour a pitch) | best takings. Respect |
+| Pick-up basketball | first to seven against a local: your ball, E to shoot; his ball, E to block | $50 for a win; best points. Stamina, strength |
+| Fishing (every fishing spot) | a better game than the bar: cast (the power sets the distance and the size of fish), wait for the bite (pressing early scares them; three times and they are gone), strike when the float goes under (0.9 s), then reel: each tap brings in 2.2 m and tightens the line, the fish pulls back in surges (bigger fish harder); over the top the line snaps. Kinds and weights by the water: sea (snapper, tarpon, mahi-mahi, grouper), lake (bass, bluegill, catfish, crappie), river (catfish, gar, bass) | $25 a kilo; heaviest |
+| Pizzeria | on the scooter parked there (the fleet keeps a Vespa at each) or any motorbike: four drop-offs 220 to 650 m apart, stop at each door; one clock for the round | $20 a pizza plus a tip for time left; most delivered. Driving |
+| Pool service | three houses: drive to each, walk to the pool (drawn there), skim four clean strokes (a bar, E) before four misses | $70 a pool; most in a round |
+| Valet stand | three guests: their car (a smart one) stops at the stand, F to take it, park it in the bay between the cones (90 to 220 m off), walk back for the next | $20 plus a tip that dents take away; most parked |
+| Off-road park | on a dirt bike or an ATV (two of each stand by the gate): two minutes over the park's five jumps and its dirt loop; each landed jump scores its time in the air and its length | $1 for 10 points; best points. Driving |
+| Motocross | two laps of the park's loop, a gate every 45 m (the race code of activities.js: medals, best time) | the race pay; best time |
+| Mud pit | in a truck (a pickup waits by the pit): six gates through the mud. Mud holds back what drives in it (trucks a third as much) and leaves it dirty | the race pay; best time |
+| Speedway | your own car allowed: three laps of the oval (18 m of tarmac with white edges, grandstands on both sides). G: a track day: free laps, the best lap kept (`lap`) | the race pay; best time, best lap. Driving |
+| Road course | two laps of the twisty course in the oval's infield (red and white kerbs). G: a track day | as the speedway |
+| Car meet (at night, 20:00 to 05:00) | the meet nearest within 220 m fills up: four cars with their bonnets open and two people round each (talking, listening, on the phone). The judges as before, and respect (twice as much at night). G: a drag race against one of them ($100 a side) on the meet's road (400 m along the straightest way on, or 300 m straight on open ground; not where there is neither) | $200 for a win, respect; fastest win |
+| Night club door | a face the doorman knows (respect 40, or followers if the social piece is in the game) walks in free at night. G at the door: the VIP room, $150 (free with respect 120): two hours, a booth and a bottle, health full | VIP visits |
+
+The new vehicle: the **ATV** (`vehicles/atv.js`: Yamaha Grizzly 700, Honda FourTrax
+Rancher, Polaris Sportsman 570 as lettering), made from the motorbike's code (its engine,
+brakes, steering by turn radius and jumps) with four wheels on two axles, a wide stance and
+no lean into the turn (a little body roll out of it). Dirt bikes were in the catalogue
+already (KTM 450 EXC-F, Honda CRF450R).
+
+**Respect** (`game.sidelife.data.respect`) comes from car meets, drag races, buskers and the
+VIP room; it opens the club's door. Saved with `vip` in a new key of the save, `sidelife`
+(a save without it: none yet).
+
+**Cost.** Every prop (lifeguard tower, net and court lines, loungers, food truck, cart,
+car wash and its brushes, valet podium and cones, signs, tyre stacks, flags, gates, the
+board, the wave, the boat, the canopy, the buoy, the pool) is one instanced mesh drawn with
+the interiors' furniture material (already compiled: no new shader program; 111 programs at
+the start and at the end of `activities7.mjs`), filled with the places within 260 m four
+times a second and drawn only when something is in it. The jumps reuse the stunt ramps'
+geometry and materials (one draw call), and are ground for the cars through activities.js's
+ramp grid. The three tracks and three grandstands are made at the start (1,074 vertices
+for a park's loop, about 3,800 for the oval, 756 for a stand), one draw call each, drawn
+within 900 m. The car meet's four cars are made one a quarter second and removed when
+the player leaves; buskers' figures within 70 m. Measured: see the table below.
+
+**For other code.** `game.sidelife.sites`, `.data.respect`, `.fame()`, `.clubFree()`,
+`.dragLine(site)`, `.sea(x, z)` (the drawn sea's height), `.hold` (an activity holding the
+player), `.selfTest(kind, frames)`; `game.skills` (see "The four characters").
+
+**Test.** `node web/test/activities7.mjs` (`--kinds surf,food` for some; `NH_SHOTS=dir` for
+where the pictures go, `NH_NOSHOTS=1` for none): plays each new kind once by script, the
+improved fishing, a car meet at night with its drag race and the club's door; checks that
+skills rise, are saved through the game's own save and load back, that a save without them
+leaves every character as they started, that the pause menu shows seven skill rows; takes
+pictures of surfing, the off-road park, the raceway, a car meet at night, the gym and the
+club's dance floor.
+
+**Limits.** The races at the park and the raceway are against the clock, with no rival cars
+on the track (Needs Discussion). The VIP room is a scene passed in a fade, not a room
+furnished in the club (Needs Discussion). The drag race's rival is moved along its line,
+not driven by physics. The parasail ride follows a fixed loop. The pool is drawn at a kerb
+spot behind the road, not in a garden of the house. The dirt bikes and ATVs at the park are
+made by the fleet when the player is more than 220 m away (as every rental), so arriving by
+teleport finds none there. Trees are kept off the fields only when the
+land there is built after the game has started (always so unless a save puts the player
+beside a park).
+
 ## Automatic settings
 
 On the first start the game finds out what it is running on and chooses its own
@@ -2528,6 +2623,32 @@ quicker hot-wiring; shooting up to 35 % less spread and 30 % less recoil; stealt
 tolerance with locks, less risk in a burglary; strength up to 60 % more in a blow and
 25 % less damage taken.
 
+**Skills that grow with use** (`game/skills.js`). The numbers above are where each
+character starts; what they do raises them, up to 0.3 above that start and never past 1,
+and three more skills join them. They show in the pause menu (a bar each, for the one being
+played) and in the phone's Stats app (each character, with what has been earned in
+brackets).
+
+| Skill | Raised by | What it does (small, measured from where the character started) |
+| --- | --- | --- |
+| Stamina | sprinting, swimming, the treadmill, surfing, volleyball, pick-up games, lifeguard rescues | up to 6 % more speed on a sprint and 15 % in the water |
+| Strength | the gym's bench press and punch bag (a clean set more), blows with a bat, a knife or a crowbar, pick-up games | harder blows and less damage taken (as above); a muscle look: the figure's build up to 12 % thicker, its width 5 % (made again at each fifth of the way); `skills.carryMul()` (up to 1.3) for loot carried quicker (heists may use it) |
+| Shooting | hits | steadier aim and less kick (as above), a reload up to 15 % quicker |
+| Driving | ten seconds at a time of fast driving with no new damage, a jump of a second or more landed, races, deliveries, track days, car meets | grip and brakes (as above) |
+| Flying | every second in the air, a landing after eight seconds of flight | an aircraft answers the stick up to 12 % quicker (its rates of pitch, roll and yaw, set as it is boarded) |
+| Stealth | walking slowly near people with nobody looking for you | a crime noticed from nearer, pockets, locks (as above) |
+| Lung capacity | every second under water | Ctrl while swimming dives under (three metres down); breath lasts 12 s plus 40 s at the top of the skill, shown on screen; when it runs out the swimmer comes up by itself |
+
+Starting numbers for the new three (Mara, Dez, Lena, Tomas): stamina 0.5, 0.4, 0.85,
+0.35; flying 0.3, 0.15, 0.35, 0.25; lung 0.4, 0.3, 0.6, 0.35. A whole point gained (of
+100) shows a note for 2.5 s (at most every six seconds). About forty minutes of sprinting,
+half an hour of swimming, ten minutes under water, an hour of flying or eighty minutes of
+clean fast driving fills a skill. Saved in a new key of the save, `skills`:
+`{ v: 1, xp: [ { stamina: 0.21, ... } x 4 ] }` (0 to 1: the share of the 0.3 earned). A
+save without it loads with every character exactly where they started, so it plays as it
+did. Cost: four looks a second at what the player is doing (no objects made); the panels
+are drawn when opened.
+
 **Switching.** Hold Z (gamepad: hold Back): a wheel of the four, with what each is doing
 and what they have; point at one and let go. The camera lifts off the character, crosses
 the map from above and comes down on the other in about three seconds; any key or a
@@ -3112,6 +3233,7 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | `web/test/venues.mjs` | walks into a bar, a club, a gym, a bowling alley, an arcade and a cinema and plays every game in them to the end with the real keyboard and mouse; the drink, the fee, the doorman, the hours, the save; what each room costs (see "The going-out places as rooms") |
 | `web/test/playthrough.mjs`, `web/test/lib/playthrough_legs.mjs`, `web/test/playthrough.md` | the play-through: the built game played with real key presses, mouse moves and clicks only (nothing set in the game by the test), a picture at every step; `--list` names the legs, `--build lite`, `--quality medium`, `--size 1920x1080`, `--legs title,foot`; what it found is in `playthrough.md` (see "The play-through") |
 | `web/test/activitymap.mjs` | things to do per square kilometre of the whole map by county, as the big map shows them (`--strict 1`: no empty land square, each county at its target); `--play 1` plays one of each kind of the map's activities through; `--cost 1` the new markers' draw calls and script time (see "Things to do everywhere") |
+| `web/test/activities7.mjs` | plays each of the more things to do once by script (the beach, street life, odd jobs, the off-road park, the raceway, the better fishing, a car meet at night with its drag race, the club's door and VIP room); skills rise, are saved and load, a save without them is as before, the pause menu's skill rows; pictures of surfing, the park, the raceway, the meet, the gym, the club (see "More things to do") |
 | `web/test/device.test.mjs` | 110 renderer strings and the tier rules (run by the smoke test too) |
 | `web/test/audio.mjs`, `web/test/lib/audiotools.mjs` | the sound measurements: WAV writer, levels, spectra, pitch |
 | `web/test/audio/` | the rendered scenes as WAV, `report.md` and `report.json`; `drive.json` from the busy drive |

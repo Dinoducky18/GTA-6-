@@ -10,9 +10,9 @@
 //   strength  the gym's weights and punch bag, blows  harder blows (roster.js), carries loot faster (carryMul)
 //   shooting  hits                                    steadier aim, less kick (weapons.js), a quicker reload
 //   driving   clean fast driving, stunts, medals      better grip and brakes (roster.js tuneFor)
-//   flying    time in the air, landings               the aircraft answer the stick a little quicker
+//   flying    time in the air, landings               the aircraft answer the stick a little quicker (up to 12 %)
 //   stealth   walking quietly near people unseen      a crime noticed from nearer (crimes.js), pockets, locks
-//   lung      time under water (C dives while swimming)  breath under water: 12 s plus 40 s at the top
+//   lung      time under water (Ctrl dives while swimming)  breath under water: 12 s plus 40 s at the top
 //
 // Effects are small and are measured from where the character started, so a save from
 // before this piece plays exactly as it did: nothing has been earned yet (GROW x 0).
@@ -118,6 +118,10 @@ export class Skills {
                 self.dive(dt, input);
             };
         }
+        // flying: an aircraft answers the stick a little quicker (its own copy of its type's rates while flown)
+        const enter = g.onEnterVehicle, exit = g.onExitVehicle;
+        g.onEnterVehicle = (v) => { if (enter) enter(v); self.tunePlane(v, true); };
+        g.onExitVehicle = (v) => { if (exit) exit(v); self.tunePlane(v, false); };
         // a quicker reload with practice
         const W = g.weapons;
         if (W && W.startReload && !W._skillWrap) {
@@ -133,10 +137,16 @@ export class Skills {
             T.land = (blow) => { const r = land(blow); self.add('strength', 0.003); return r; };
         }
     }
-    // C while swimming dives under; up again by itself when the breath runs short or C is let go
+    tunePlane(v, on) {
+        if (!v || v.type !== 'plane' || !v.T || !Array.isArray(v.T.maxRate)) return;
+        if (v.skillT) { v.T = v.skillT; v.skillT = null; }
+        const k = this.k('flying');
+        if (on && k > 0) { v.skillT = v.T; v.T = { ...v.T, maxRate: v.T.maxRate.map((r) => r * (1 + 0.12 * k)) }; }
+    }
+    // Ctrl while swimming dives under; up again when Ctrl is let go, or by itself when the breath runs out
     dive(dt, input) {
         const g = this.game, P = g.player;
-        const want = P.swimming && input && input.down && input.down('KeyC');
+        const want = P.swimming && input && input.down && (input.down('ControlLeft') || input.down('ControlRight'));
         if (want && this.breath > 0.02) {
             this.diving = true;
             const wl = g.world.waterLevelAt(P.pos.x, P.pos.z), floor = g.world.groundAt(P.pos.x, P.pos.z, P.pos.y);
@@ -148,12 +158,13 @@ export class Skills {
             this.breath = Math.min(1, this.breath + dt / 4);
         }
         if (this.diving && this.breath <= 0.02) { const L = g.loadouts && g.loadouts[g.who]; if (L) L.health = Math.max(1, L.health - 8 * dt); }
-        if (this.diving && g.ui && g.ui.hint) g.ui.hint(`Under water: breath ${Math.round(this.breath * 100)} % (let go of C to come up)`);
     }
 
     // ------------------------------------------------------------------ the frame
     update(dt) {
         const g = this.game;
+        // (shown every frame: game.js writes the hint after the player's update)
+        if (this.diving && g.ui && g.ui.hint) g.ui.hint(`Under water: breath ${Math.round(this.breath * 100)} % (let go of Ctrl to come up)`);
         this.t += dt;
         if (this.t < 0.25) return;
         const t = this.t; this.t = 0;

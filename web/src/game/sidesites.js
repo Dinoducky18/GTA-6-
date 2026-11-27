@@ -19,7 +19,7 @@
 //               pick-up basketball by the courts there are
 //   odd jobs    pizza delivery, pool cleaning, valet parking outside the hotels
 
-import { DISTRICTS, ROAD, ROAD_BY_ID, WORLD } from '../world/plan.js';
+import { DISTRICTS, ROAD, ROAD_BY_ID, WORLD, NO_TREES } from '../world/plan.js';
 import { Rng } from '../core/rng.js';
 
 export const SIDE_FOOT = new Set(['surf', 'lifeguard', 'volley', 'sunbathe', 'parasail', 'food', 'busker', 'pickup', 'poolclean', 'valet']);
@@ -29,6 +29,14 @@ const FOODS = [['Lupe\'s Tacos', 'truck'], ['Bayside Dogs', 'cart'], ['Cafecito 
 const PIZZA = ['Slice of Bay Pizza', 'Nonna Rosa\'s', 'Crust & Co.', 'Pie Hole Pizza', 'Sunset Slice', 'Brick Oven Bros'];
 const POOLS = ['Crystal Blue Pools', 'Splash Pool Care', 'Clearwater Pool Co.', 'Lagoon Pool Service'];
 const BUSK = ['A guitar player', 'A steel drummer', 'A juggler', 'A breakdancer', 'A saxophone player', 'A living statue'];
+
+// a rectangle of a place's frame (across a, along b, half sizes) kept free of trees (its box on the map)
+function clearOf(cx, cz, yaw, ha, hb) {
+    const fx = Math.sin(yaw), fz = Math.cos(yaw), xs = [], zs = [];
+    for (const [a, b] of [[-ha, -hb], [ha, -hb], [-ha, hb], [ha, hb]]) { xs.push(cx + fz * a + fx * b); zs.push(cz - fx * a + fz * b); }
+    const r = { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+    if (!NO_TREES.some((q) => q.x0 === r.x0 && q.z0 === r.z0)) NO_TREES.push(r);
+}
 
 export function planSide(plan, C, existing = []) {
     const nodes = plan.nodes, rng = new Rng(707);
@@ -141,6 +149,7 @@ export function planSide(plan, C, existing = []) {
             const yaw = Math.atan2(ux, uz), park = { park: k, cx: f.x, cz: f.z, yaw, size: 150 };
             const gate = { x: gx + ux * 125, z: gz + uz * 125 };
             const ax = -uz, az = ux;
+            clearOf(f.x, f.z, yaw, 118, 82);
             add('mxpark', gate.x, gate.z, { ...park, name: `${name} Off-Road Park` });
             add('motocross', gate.x + ax * 16, gate.z + az * 16, { ...park, name: `${name} Motocross` });
             add('mudpit', gate.x - ax * 18, gate.z - az * 18, { ...park, name: `${name} Mud Pit` });
@@ -156,6 +165,7 @@ export function planSide(plan, C, existing = []) {
             // the oval's long way across the line to the road; the gate on that side
             const yaw = Math.atan2(-uz, ux), ray = { cx: f.x, cz: f.z, yaw, len: 420, wid: 190 };
             const gx = f.x + ux * 130, gz = f.z + uz * 130;
+            clearOf(f.x, f.z, yaw, ray.wid / 2 + 34, ray.len / 2 + 16);
             add('speedway', gx - uz * 12, gz + ux * 12, { ...ray, name: `${name} Speedway` });
             add('roadcourse', gx + uz * 12, gz - ux * 12, { ...ray, name: `${name} Road Course` });
         }

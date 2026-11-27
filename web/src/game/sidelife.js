@@ -30,6 +30,7 @@ import { Bike } from '../vehicles/bike.js';
 import { Atv, ATV_NAMES } from '../vehicles/atv.js';
 import { Car } from '../vehicles/car.js';
 import { setPartOpen } from '../vehicles/carparts.js';
+import { waveHeight } from '../world/water.js';
 
 function fmt(t) { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(2)}`; }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -262,7 +263,7 @@ export class SideLife {
         const upd = c.update;
         c.update = (dt) => { c.t += dt; if (g.input.consume('cancel')) { self.end(c, 'You stopped'); return; } upd.call(c, dt); };
         const on = c.onEnd;
-        c.onEnd = () => { if (on) try { on.call(c); } catch (e) { console.warn(e); } if (self.cur === c) self.cur = null; self.hold = null; if (self.game.skills) self.game.skills.hold = null; self.washing = null; };
+        c.onEnd = () => { if (on) try { on.call(c); } catch (e) { console.warn(e); } if (c.cleanup) try { c.cleanup(); } catch (e) { console.warn(e); } if (self.cur === c) self.cur = null; self.hold = null; if (self.game.skills) self.game.skills.hold = null; self.washing = null; };
         c.blips = c.blips || ((out) => { if (c.target) { const b = c.blip || (c.blip = { size: 6, edge: true, cat: 'objective', color: '#ffd23a', label: title, kind: title }); b.x = c.target.x; b.z = c.target.z; out.push(b); } });
         this.cur = c;
         this.act.current = c;
@@ -283,6 +284,8 @@ export class SideLife {
         if (P.updateMesh) P.updateMesh(0);
     }
     record(s, score, higher = true) { return this.map.record(s, score, higher); }
+    // the sea's surface as drawn: its level and the waves on it (as the boats float: world/water.js)
+    sea(x, z) { const W = this.world, amp = W.water && W.water.uniforms && W.water.uniforms.uAmp ? W.water.uniforms.uAmp.value : 1; return W.waterLevelAt(x, z) + waveHeight(x, z, W.time || 0, amp); }
     pay(n, why) { return this.map.pay(n, why || 'side'); }
 
     // ------------------------------------------------------------------ surfing
@@ -290,7 +293,7 @@ export class SideLife {
         const g = this.game, W = this.world, self = this;
         const wx = s.wx, wz = s.wz, ax = -wz, az = wx;
         const wave = { d: 120, sp: 6.5 };
-        const c = this.begin(s, { score: 0, waves: 0, phase: 'wait', along: 0, carve: 0, cool: 0, trick: '', ride: 0, bob: 0, update(dt) {
+        const c = this.begin(s, { wave, score: 0, waves: 0, phase: 'wait', along: 0, carve: 0, cool: 0, trick: '', ride: 0, bob: 0, update(dt) {
             // the wave comes in; the board waits 60 m out, the rider catches it with E
             wave.d -= wave.sp * dt * (this.phase === 'ride' ? 1.25 : 1);
             const boardD = this.phase === 'ride' ? wave.d + 2 : 60;
@@ -316,18 +319,18 @@ export class SideLife {
             if (this.waves >= 3 || this.t > 150) { self.surfDone(this); return; }
             // the board and the wave where they are
             const bx = s.x + wx * boardD + ax * this.along, bz = s.z + wz * boardD + az * this.along;
-            const wl = W.waterLevelAt(bx, bz), lift = this.phase === 'ride' ? 1.2 : Math.sin(this.t * 1.7) * 0.12;
+            const wl = self.sea(bx, bz), lift = this.phase === 'ride' ? 1.3 : 0.15;
             const yaw = this.phase === 'ride' ? Math.atan2(-wx, -wz) + clamp(this.carve * 0.09, -1.1, 1.1) : Math.atan2(-wx, -wz);
             this.board = { x: bx, y: wl + lift, z: bz, yaw };
             const cx = s.x + wx * wave.d + ax * this.along, cz = s.z + wz * wave.d + az * this.along;
-            self.scene.moving.push(['crest', cx, W.waterLevelAt(cx, cz) - 1.0, cz, Math.atan2(-wx, -wz), 0xffffff, 1]);
+            self.scene.moving.push(['crest', cx, self.sea(cx, cz) - 0.5, cz, Math.atan2(-wx, -wz), 0xffffff, 1]);
             self.scene.moving.push(['board', bx, wl + lift - 0.02, bz, yaw, 0xffc837, 1, 0, this.phase === 'ride' ? -this.carve * 0.03 : 0]);
             const gap = Math.round(wave.d - boardD);
             g.ui.mission(`Surfing: wave ${Math.min(3, this.waves + 1)} of 3<br><span style="font-size:28px">${Math.round(this.score)} points</span><br><span style="font-size:14px">${this.phase === 'wait' ? (Math.abs(gap) < 6 ? '<b>E: catch it now!</b>' : `the wave is ${gap} m away &middot; A, D: move along`) : 'A, D: carve &middot; Space: a trick'} &middot; ${this.trick} &middot; X stops</span>`);
         } }, 'Surfing');
         c.board = { x: s.x + wx * 60, y: W.waterLevelAt(s.x, s.z), z: s.z + wz * 60, yaw: Math.atan2(-wx, -wz) };
         this.holdPlayer(() => { const b = c.board; if (b) self.putPlayer(b.x, b.y + 0.08, b.z, b.yaw); return true; });
-        c.onEnd = () => { const P = g.player; P.place(s.x, W.groundAt(s.x, s.z, 1e9), s.z, s.yaw || 0); };
+        c.cleanup = () => { self.hold = null; if (g.skills) g.skills.hold = null; const P = g.player; P.place(s.x, W.groundAt(s.x, s.z, 1e9), s.z, s.yaw || 0); };
     }
     surfDone(c) {
         const s = c.site, sc = Math.round(c.score), rec = this.record(s, sc);
@@ -352,9 +355,9 @@ export class SideLife {
             const px = s.x + (hx - s.x) * clamp(T / 7, 0, 1), pz = s.z + (hz - s.z) * clamp(T / 7, 0, 1);
             const land = T > 54 ? clamp((T - 54) / 8, 0, 1) : 0;
             const X = px + (s.x - px) * land, Z = pz + (s.z - pz) * land;
-            const y = Math.max(W.groundAt(X, Z), W.waterLevelAt(X, Z)) + 0.3 + 36 * up;
+            const y = Math.max(W.groundAt(X, Z), self.sea(X, Z)) + 0.3 + 36 * up;
             this.hp = { x: X, y, z: Z, yaw: Math.atan2(fx, fz) };
-            self.scene.moving.push(['boat', bx, W.waterLevelAt(bx, bz) - 0.25, bz, Math.atan2(fx, fz), 0xff5a3a]);
+            self.scene.moving.push(['boat', bx, self.sea(bx, bz) - 0.2, bz, Math.atan2(fx, fz), 0xff5a3a]);
             self.scene.moving.push(['chute', X, y + 1.9, Z, Math.atan2(fx, fz), 0xffffff, 1, 0, -this.sway * 0.02]);
             this.cool -= dt;
             if (g.input.consume('start') && this.cool <= 0 && up > 0.6 && this.photos < 6) { this.photos++; this.cool = 3; g.ui.big('PHOTO', 0.6); if (g.audio && g.audio.beep) g.audio.beep(2); }
@@ -363,7 +366,7 @@ export class SideLife {
         } }, 'Parasailing');
         c.hp = { x: s.x, y: s.y, z: s.z, yaw: 0 };
         this.holdPlayer(() => { const h = c.hp; self.putPlayer(h.x, h.y, h.z, h.yaw); return true; });
-        c.onEnd = () => { g.player.place(s.x, W.groundAt(s.x, s.z, 1e9), s.z, s.yaw || 0); };
+        c.cleanup = () => { self.hold = null; if (g.skills) g.skills.hold = null; g.player.place(s.x, W.groundAt(s.x, s.z, 1e9), s.z, s.yaw || 0); };
     }
     sailDone(c) {
         const s = c.site, rec = this.record(s, c.photos), pay = this.pay(c.photos * 15, 'parasail');
@@ -449,7 +452,7 @@ export class SideLife {
             }
             if (this.left <= 0 && this.stage !== 'done') { g.ui.message('Too slow: the other lifeguard got there first', 2.5); this.next(); }
             if (this.k >= 3) { self.lifeDone(this); return; }
-            const y = W.waterLevelAt(sw.x, sw.z);
+            const y = self.sea(sw.x, sw.z);
             self.scene.moving.push(['buoy', sw.x, y - 0.1, sw.z, this.t, 0xff3a2a]);
             if (this.actor) { const f = this.actor.fig; f.pos.set(sw.x, y - 1.25, sw.z); f.yaw = Math.atan2(s.x - sw.x, s.z - sw.z); }
             g.ui.mission(`Lifeguard shift: call ${this.k + 1} of 3<br><span style="font-size:24px">${Math.max(0, Math.ceil(this.left))} s</span><br><span style="font-size:14px">${this.stage === 'out' ? 'A swimmer in trouble: swim out to them' : 'Bring them back to the beach'} &middot; ${this.saved} saved &middot; X stops</span>`);
@@ -458,7 +461,7 @@ export class SideLife {
             const a = c.actor = g.people.actor({ shirt: 0xff8a3a, pants: 0x1a3a6a, sleeves: 0, shorts: true });
             a.update = (dt, act) => act.anim.play('swim', {}, 0.3);
         }
-        c.onEnd = () => { if (c.actor) { g.people.release(c.actor); c.actor = null; } };
+        c.cleanup = () => { if (c.actor) { g.people.release(c.actor); c.actor = null; } };
     }
     lifeDone(c) {
         const rec = this.record(c.site, c.saved);
@@ -547,25 +550,35 @@ export class SideLife {
     meetIdle(s) {
         const g = this.game;
         if (!NIGHT(g.hour) || this.act.current) return false;
-        if (g.vehicle && (g.vehicle.type === 'car' || g.vehicle.type === 'bike') && g.input.consume('act2')) { this.drag(s); return true; }
+        if (g.vehicle && (g.vehicle.type === 'car' || g.vehicle.type === 'bike') && this.dragLine(s) && g.input.consume('act2')) { this.drag(s); return true; }
         return false;
     }
     // the straight road from the meet: 400 m of it, along the road the meet is on
     dragLine(s) {
+        if (s.dragLine === undefined) s.dragLine = this.findDragLine(s, 1) || this.findDragLine(s, -1) || this.openLine(s, 1) || this.openLine(s, -1);
+        return s.dragLine;
+    }
+    findDragLine(s, dir) {
         const plan = this.world.plan, nodes = plan.nodes, edges = plan.edges, e0 = edges[s.edge];
         if (!e0) return null;
-        let cur = e0.b, from = e0.a, pts = [{ x: s.x, z: s.z }], len = 0;
-        let ux = Math.sin(s.yaw || 0), uz = Math.cos(s.yaw || 0);
+        let cur = dir > 0 ? e0.b : e0.a, from = dir > 0 ? e0.a : e0.b, pts = [{ x: s.x, z: s.z }], len = 0;
+        let ux = Math.sin(s.yaw || 0) * dir, uz = Math.cos(s.yaw || 0) * dir;
         for (let k = 0; k < 30 && len < 420; k++) {
             const n = nodes[cur], p = pts[pts.length - 1], d = Math.hypot(n.x - p.x, n.z - p.z);
             pts.push({ x: n.x, z: n.z }); len += d;
-            let best = -1, bd = 0.9;
+            let best = -1, bd = 0.8;
             for (const ei of n.edges) { const f = edges[ei], o = f.a === cur ? f.b : f.a; if (o === from) continue; const O = nodes[o], l = Math.hypot(O.x - n.x, O.z - n.z) || 1, dot = ((O.x - n.x) * ux + (O.z - n.z) * uz) / l; if (dot > bd) { bd = dot; best = o; } }
             if (best < 0) break;
             const O = nodes[best], l = Math.hypot(O.x - n.x, O.z - n.z) || 1; ux = (O.x - n.x) / l; uz = (O.z - n.z) / l;
             from = cur; cur = best;
         }
-        return len >= 250 ? { pts, len: Math.min(400, len) } : null;
+        return len >= 220 ? { pts, len: Math.min(400, len) } : null;
+    }
+    // no long road: straight on from the meet along its road's line, where the ground is open and even
+    openLine(s, dir) {
+        const fx = Math.sin(s.yaw || 0) * dir, fz = Math.cos(s.yaw || 0) * dir, W = this.world, y0 = W.groundAt(s.x, s.z);
+        for (let d = 20; d <= 320; d += 20) { const x = s.x + fx * d, z = s.z + fz * d; if (Math.abs(W.groundAt(x, z) - y0) > 6 || !W.onLand(x, z) || W.colliders.query(x, z, 3).some((c) => c.y1 > y0 + 0.5 && c.y0 < y0 + 2)) return null; }
+        return { pts: [{ x: s.x, z: s.z }, { x: s.x + fx * 320, z: s.z + fz * 320 }], len: 300 };
     }
     drag(s) {
         const g = this.game, W = this.world, v = g.vehicle, self = this;
@@ -772,7 +785,7 @@ export class SideLife {
         const g = this.game, self = this;
         this.begin(s, { score: 0, jumps: 0, air: false, airT: 0, from: null, last: '', update(dt) {
             const v = g.vehicle;
-            if (!v || v.type !== 'bike') { self.end(this, 'Free ride over'); return; }
+            if (!v || v.type !== 'bike') { self.end(this, `Free ride over: ${this.score} points`); return; }
             const p = v.group.position, P = { x: p.x, z: p.z };
             const air = v.groundedCount === 0 && (v.airTime || 0) > 0.12;
             if (air && !this.air) { this.from = { x: p.x, z: p.z }; this.airT = 0; }
@@ -786,8 +799,8 @@ export class SideLife {
             if (Math.hypot(P.x - s.cx, P.z - s.cz) > 260) { self.end(this, 'You rode out of the park'); return; }
             const left = 120 - this.t;
             g.ui.mission(`${s.name}: free ride<br><span style="font-size:26px">${this.score} points</span><br><span style="font-size:14px">${this.jumps} jumps &middot; ${this.last || 'hit the jumps'} &middot; ${Math.max(0, Math.ceil(left))} s &middot; X stops</span>`);
-            if (left <= 0) { const rec = self.record(s, this.score), pay = self.pay(Math.round(this.score / 10), 'freeride'); self.end(this, `Free ride: ${this.score} points from ${this.jumps} jumps${pay ? `  +$${pay}` : ''}${rec ? '  (your best here)' : ''}`); }
-        } }, 'Free ride');
+            if (left <= 0) { const rec = self.record(s, this.score), pay = self.pay(Math.round(this.score / 10), 'freeride'); this.scored = true; self.end(this, `Free ride: ${this.score} points from ${this.jumps} jumps${pay ? `  +$${pay}` : ''}${rec ? '  (your best here)' : ''}`); }
+        }, onEnd() { if (!this.scored) { this.scored = true; self.record(s, this.score); if (this.score) self.pay(Math.round(this.score / 10), 'freeride'); } } }, 'Free ride');
     }
 
     // ------------------------------------------------------------------ the club's door and VIP room (venues.js asks)
@@ -921,6 +934,7 @@ export class SideLife {
             return { ok: free && due && this.data.vip > 0, note: `known: in free ${free}; unknown: fee ${due}; VIP visits ${this.data.vip}` };
         }
         if (kind === 'meet') {
+            { let bd2 = 1e18; for (const q of all) { const d = (q.x - O.x) ** 2 + (q.z - O.z) ** 2; if (d < bd2 && this.dragLine(q)) { bd2 = d; s = q; } } }
             const car = g.ownCar; await goto(s.x, s.z, car); const h0 = g.hour; g.hour = 22;
             for (let k = 0; k < 24 && this.meet.cars.length < 4; k++) await frames(4);
             const scene = this.meet.cars.length, crowd = this.meet.crowd.length;
@@ -952,7 +966,7 @@ export class SideLife {
             await goto(s.x, s.z); await press();
             const c = a.current; if (!c) return { ok: false, note: `did not start: ${g.ui.hintText}` };
             let rode = 0;
-            for (let k = 0; k < 400 && a.current === c; k++) { if (c.phase === 'wait') { c.update(0); } await frames(1); if (c.phase === 'wait' && c.t > 0) { g.input.edges.add('start'); } else { rode++; g.input.edges.add('space'); } }
+            for (let k = 0; k < 300 && a.current === c; k++) { if (c.phase === 'wait') { c.wave.d = 61; g.input.edges.add('start'); } else { rode++; if (k % 3 === 0) g.input.edges.add('space'); } await frames(1); }
             if (a.current === c) { c.waves = 3; await frames(3); }
             return done(` (rode ${rode} frames)`);
         }
@@ -991,8 +1005,8 @@ export class SideLife {
                 return { ...done(), ok: !a.current && best > 0, note: `${s.name}: ${c.race.checkpoints.length} gates, ${Math.round(c.race.length)} m, best ${best}, par ${c.race.par}` };
             }
             // free ride: a jump by script (lifted into the air, then down), then the time runs out
-            for (let k = 0; k < 2; k++) { const v = g.vehicle, p = v.pos; v.pos.y += 4; if (v.prevPos) v.prevPos.copy(v.pos); v.vy = 3; v.speedF = 12; await frames(25); void p; }
-            c.t = 119.5; await frames(6);
+            for (let k = 0; k < 2 && g.vehicle; k++) { const v = g.vehicle; v.pos.y += 1.2; if (v.prevPos) v.prevPos.copy(v.pos); v.vy = 4; v.speedF = 8; await frames(3); for (let i = 0; i < 400 && g.vehicle && g.vehicle.groundedCount === 0; i++) await frames(1); await frames(3); }
+            c.t = 121; await frames(6);
             return done(` (${c.jumps} jumps, ${c.score} points)`);
         }
         return { ok: false, note: 'no test for this kind' };

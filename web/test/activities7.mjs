@@ -33,7 +33,7 @@ const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshad
 let code = 0;
 try {
     const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
-    await page.addInitScript(() => { try { localStorage.removeItem('sbs.save.v1'); } catch (e) { /* none */ } });
+    await page.addInitScript(() => { try { localStorage.removeItem('sbs.save.v1'); localStorage.setItem('sbs.settings.v1', JSON.stringify({ weather: 'clear', disasters: 'off' })); } catch (e) { /* none */ } });
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console error: ${m.text()}`); });
     page.on('pageerror', (e) => problems.push(`page error: ${e.message}\n${e.stack || ''}`));
     await page.goto(pathToFileURL(html).href);
@@ -51,6 +51,8 @@ try {
         g.input.wantLock = false; g.settings.autosave = 0;
         if (document.pointerLockElement) { g.input.releasing = true; document.exitPointerLock(); }
         g.money = 5000;
+        window.__FOOT = async () => { if (g.mode === 'drive') { g.vehicle.vel.set(0, 0, 0); g.exitVehicle(); await window.__F(30); if (g.people && g.people.seq && g.people.seq.player) g.people.seq.player.finish(true); await window.__F(3); } };
+        window.__UNTIL = async (fn, ms) => { const t0 = performance.now(); while (performance.now() - t0 < ms) { if (fn()) return true; await window.__F(2); } return fn(); };
         window.__F = (n) => new Promise((r) => { const f0 = g.stats.frames, t0 = performance.now(); const t = () => (g.stats.frames >= f0 + n || performance.now() - t0 > 20000 ? r() : setTimeout(t, 10)); t(); });
     });
     const info = await ev(() => { const g = window.__NH, S = g.sidelife; const by = {}; for (const s of S.sites) by[s.kind] = (by[s.kind] || 0) + 1; return { n: S.sites.length, by, ms: S.planMs, programs: g.renderer.info.programs.length, kinds: S.kinds(), skills: !!g.skills }; });
@@ -103,14 +105,14 @@ try {
         const surf = await ev(async () => {
             const g = window.__NH, S = g.sidelife, s = S.sites.find((q) => q.kind === 'surf');
             if (!s) return null;
-            g.hour = 11; if (g.mode === 'drive') { g.exitVehicle(); await window.__F(30); }
+            g.hour = 11; await window.__FOOT();
             g.player.place(s.x, g.world.groundAt(s.x, s.z, 1e9), s.z, 0); await window.__F(4);
-            S.surf(s); const c = g.activities.current; c.phase = 'ride'; c.carve = 4; await window.__F(2);
-            const wd = 30; c.waves = 0;
-            // (the wave 30 m out: the rider on its face)
+            S.surf(s); const c = g.activities.current; c.phase = 'ride'; c.carve = 4; c.wave.d = 34; c.wave.sp = 0; await window.__F(2);
+            c.waves = 0;
             for (let k = 0; k < 3; k++) await window.__F(1);
-            const b = c.board; void wd;
-            g.debugCam = { x: b.x + s.wz * 9 - s.wx * 7, y: b.y + 3.2, z: b.z - s.wx * 9 - s.wz * 7, yaw: Math.atan2(b.x - (b.x + s.wz * 9 - s.wx * 7), b.z - (b.z - s.wx * 9 - s.wz * 7)), pitch: -0.22 };
+            const b = c.board, ax = -s.wz, az = s.wx;
+            const cx = b.x + s.wx * 4 + ax * 16, cz = b.z + s.wz * 4 + az * 16;
+            g.debugCam = { x: cx, y: b.y + 4.5, z: cz, yaw: Math.atan2(b.x - cx, b.z - cz), pitch: -0.2 };
             return s.name;
         });
         if (surf) { await waitFrames(6); await pic('surfing'); }
@@ -119,7 +121,7 @@ try {
         const park = await ev(async () => {
             const g = window.__NH, S = g.sidelife, s = S.sites.find((q) => q.kind === 'mxpark'), W = g.world;
             if (!s) return null;
-            g.hour = 15; g.player.place(s.x, W.groundAt(s.x, s.z, 1e9), s.z, 0);
+            g.hour = 15; await window.__FOOT(); g.player.place(s.x, W.groundAt(s.x, s.z, 1e9), s.z, 0);
             await window.__F(30);
             const j = s.jumps[1];
             g.debugCam = { x: s.cx + Math.sin(s.yaw) * 120, y: W.groundAt(s.cx, s.cz) + 45, z: s.cz + Math.cos(s.yaw) * 120, yaw: s.yaw + Math.PI, pitch: -0.36 };
@@ -132,8 +134,9 @@ try {
         const ray = await ev(async () => {
             const g = window.__NH, S = g.sidelife, s = S.sites.find((q) => q.kind === 'speedway'), W = g.world;
             if (!s) return null;
-            g.player.place(s.x, W.groundAt(s.x, s.z, 1e9), s.z, 0); await window.__F(30);
-            g.debugCam = { x: s.cx - Math.cos(s.yaw) * 30 + Math.sin(s.yaw) * 10, y: W.groundAt(s.cx, s.cz) + 70, z: s.cz + Math.sin(s.yaw) * 30 + Math.cos(s.yaw) * 10, yaw: s.yaw + Math.PI / 2, pitch: -0.45 };
+            await window.__FOOT(); g.player.place(s.x, W.groundAt(s.x, s.z, 1e9), s.z, 0); await window.__F(30);
+            // (from the infield, low, towards the main grandstand across the oval's straight)
+            { const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), a = -s.wid / 2 + 30, x = s.cx + fz * a + fx * 60, z = s.cz - fx * a + fz * 60; g.debugCam = { x, y: W.groundAt(x, z) + 9, z, yaw: Math.atan2(-fz, fx) , pitch: -0.08 }; }
             S.nearT = 0; await window.__F(6); return s.name;
         });
         if (ray) { await waitFrames(8); await pic('raceway'); }
@@ -143,7 +146,7 @@ try {
             const O = M.testFrom || g.playerPos();
             const list = M.sites.filter((q) => q.kind === 'meet').sort((a, b) => ((a.x - O.x) ** 2 + (a.z - O.z) ** 2) - ((b.x - O.x) ** 2 + (b.z - O.z) ** 2));
             const s = list[0]; if (!s) return null;
-            g.hour = 22.5; g.player.place(s.x, W.groundAt(s.x, s.z, 1e9), s.z, 0);
+            g.hour = 22.5; await window.__FOOT(); g.player.place(s.x, W.groundAt(s.x, s.z, 1e9), s.z, 0);
             M.nearT = 0; await window.__F(8);
             for (let k = 0; k < 30 && S.meet.cars.length < 4; k++) await window.__F(4);
             const fx = Math.sin(s.yaw || 0), fz = Math.cos(s.yaw || 0);
@@ -162,12 +165,12 @@ try {
                 const list = V.sites.filter((s) => s.kind === k).sort((a, b) => ((a.x - O.x) ** 2 + (a.z - O.z) ** 2) - ((b.x - O.x) ** 2 + (b.z - O.z) ** 2));
                 for (const s of list.slice(0, 5)) {
                     g.hour = hour; g.money = 5000;
-                    if (g.mode === 'drive') { g.exitVehicle(); await window.__F(30); }
+                    await window.__FOOT();
                     g.player.place(s.x, g.world.groundAt(s.x, s.z, 1e9), s.z, 0); V.timer = 0;
-                    for (let i = 0; i < 60 && !s.venue; i++) await window.__F(4);
-                    if (!s.venue) continue;
+                    if (!(await window.__UNTIL(() => !!s.venue, 45000))) continue;
+                    g.player.place(s.x, g.world.groundAt(s.x, s.z, 1e9), s.z, 0); V.timer = 0;
                     const id = s.venue.id;
-                    for (let i = 0; i < 200; i++) { const o = I.open.get(id); if (o && o.floors.has(0) && !o.job && V.rooms.has(id)) break; await window.__F(4); }
+                    await window.__UNTIL(() => { const o = I.open.get(id); return !!(o && o.floors.has(0) && !o.job && V.rooms.has(id)); }, 90000);
                     const R = V.rooms.get(id); if (!R) continue;
                     const o = R.o, d = s.venue.door, y = o.B.storeys[0].floor;
                     g.player.place(d.x - d.nx * 2.2, y + 0.02, d.z - d.nz * 2.2, 0);

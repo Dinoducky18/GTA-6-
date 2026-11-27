@@ -125,7 +125,7 @@ const SHAPES = {
         return merge(p);
     },
     buoy() { return merge([cyl(0.5, 0.25, 0xffffff, 0, 0.1, 0, T, 12), part(new THREE.SphereGeometry(0.2, 8, 6), 0xd89a6a, 0, 0.42, 0, 0, 0, 0, P), box(0.8, 0.05, 0.12, 0xd89a6a, 0, 0.3, 0, P)]); },
-    mud() { const g = new THREE.CircleGeometry(1, 20); g.rotateX(-Math.PI / 2); return merge([part(g, 0x3a2a1a, 0, 0.06, 0, 0, 0, 0, P), part(new THREE.CircleGeometry(0.7, 16).rotateX(-Math.PI / 2), 0x2a1e12, 0, 0.08, 0, 0, 0, 0, P)]); },
+    mud() { const g = new THREE.CircleGeometry(1, 20); g.rotateX(-Math.PI / 2); return merge([part(g, 0x6a4c30, 0, 0.06, 0, 0, 0, 0, P), part(new THREE.CircleGeometry(0.7, 16).rotateX(-Math.PI / 2), 0x5a3e26, 0, 0.08, 0, 0, 0, 0, P)]); },
     gate() { const p = []; for (const s of [1, -1]) p.push(cyl(0.12, 3.4, 0xffffff, s * 4.5, 1.7, 0, T, 6)); p.push(box(9.4, 0.7, 0.1, 0xffffff, 0, 3.2, 0, T), box(9.0, 0.5, 0.12, 0xffffff, 0, 3.2, 0, G)); return merge(p); },
     hat() { return merge([cyl(0.18, 0.12, 0x2a2a2a, 0, 0.06, 0, P, 10), cyl(0.3, 0.02, 0x2a2a2a, 0, 0.01, 0, P, 12)]); },
     pool() { const g = new THREE.CircleGeometry(1, 16); g.rotateX(-Math.PI / 2); return merge([part(g, 0x2ab8e8, 0, 0.05, 0, 0, 0, 0, M(0, 0.3), 3.5, 1, 2), box(7.4, 0.12, 0.3, 0xe8e2d0, 0, 0.06, 2.2, P), box(7.4, 0.12, 0.3, 0xe8e2d0, 0, 0.06, -2.2, P)]); },
@@ -179,7 +179,7 @@ function ribbon(world, pts, w, col, edge = 0, e = 0.4, lift = 0.14) {
         }
     }
     const s = across.length;
-    for (let i = 0; i < n; i++) for (let k = 0; k < s - 1; k++) { const a = i * s + k, b = a + 1, c = a + s, d = c + 1; idx.push(a, c, b, b, c, d); }
+    for (let i = 0; i < n; i++) for (let k = 0; k < s - 1; k++) { const a = i * s + k, b = a + 1, c = a + s, d = c + 1; idx.push(a, b, c, b, d, c); }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3));
@@ -304,7 +304,7 @@ export class SideScene {
                 case 'volley': { const [x, z] = at(0, -10); I.net.put(x, y, z, s.yaw, 0xffffff); break; }
                 case 'sunbathe': for (let k = 0; k < 3; k++) { const [x, z] = at(-3 + k * 2.4, -3); I.lounger.put(x, y, z, s.yaw + Math.PI, [0x00abeb, 0xffc837, 0xff6a8a][k]); } break;
                 case 'surf': for (let k = 0; k < 3; k++) { const [x, z] = at(2.4 + k * 0.7, -2); I.board.put(x, y + 1.0, z, s.yaw, [0xffc837, 0x00abeb, 0xff5a3a][k], 1, 1.35, 0); } break;
-                case 'parasail': { const [x, z] = at(0, 26); if (!(this.side.cur && this.side.cur.site === s)) I.boat.put(x, 0.15, z, s.yaw + Math.PI / 2, 0xff5a3a); const [sx, sz] = at(-2, -2); I.sign.put(sx, y, sz, s.yaw, 0xff5a3a, 1, 0, 0, lamp); break; }
+                case 'parasail': { const [x, z] = at(0, 26); if (!(this.side.cur && this.side.cur.site === s)) I.boat.put(x, this.side.sea(x, z) - 0.2, z, s.yaw + Math.PI / 2, 0xff5a3a); const [sx, sz] = at(-2, -2); I.sign.put(sx, y, sz, s.yaw, 0xff5a3a, 1, 0, 0, lamp); break; }
                 case 'food': if (s.cart) { const [x, z] = at(0, -0.6); I.cart.put(x, y, z, s.yaw + Math.PI / 2, s.hex); } else { const [x, z] = at(-0.5, -3.4); I.truck.put(x, y, z, s.yaw, s.hex, 1, 0, 0, lamp); } break;
                 case 'carwash': { const [x, z] = at(0, 0); I.wash.put(x, y, z, s.yaw, 0x2ad8ff, 1, 0, 0, lamp); const spin = this.side.washing === s ? this.game.realTime * 9 : 0; for (const k of [-1, 1]) { const [bx, bz] = at(k * 1.6, Math.sin(this.game.realTime * 0.8) * (this.side.washing === s ? 2.5 : 0)); I.brush.put(bx, y, bz, s.yaw + spin * k, 0x2a8af0); } break; }
                 case 'valet': { const [x, z] = at(0, -1); I.podium.put(x, y, z, s.yaw + Math.PI, 0xc9a227, 1, 0, 0, lamp); for (let k = 0; k < 4; k++) { const [cx, cz] = at(-4.5, -3 + k * 3); I.cone.put(cx, this.game.world.groundAt(cx, cz), cz, 0, 0xff6a10); } break; }
