@@ -1726,7 +1726,7 @@ files (the file has to work offline), but the sounds are no longer bare oscillat
   faintly through their glass (four bars of each station, from a chorus, are rendered once into a loop,
   off the main thread, in an OfflineAudioContext).
 
-**The stations.** Nine, in dial order. Every tune is made up by the code; no sample, recording,
+**The stations.** Thirteen, in dial order (round 6 added 9 to 11 and My Music, the last). Every tune is made up by the code; no sample, recording,
 lyric, name or melody of anyone else's is used. The six new ones are made by `audio/songs.js`
 from a seeded plan of five songs each (a key, chord loops for each section, a two-bar tune
 carried over the chords, and for the rap stations a flow), with drums as one-shot buffers made
@@ -1735,7 +1735,7 @@ formant filters (words are never sung: "ooh", "ah", "hey" and syllables that fol
 
 | # | Station | Kind | bpm | Key | What to listen for |
 |---|---|---|---|---|---|
-| 0 | Neon Daydream FM | dance-pop | 124 | A-flat major | four on the floor, the chords and bass pumping with the kick, plucked 3-3-2 stabs, a pre-chorus with a snare roll and a riser and a breath before the chorus drops, supersaw lead, "ooh/ah" choir and chopped "ah" |
+| 0 | Neon Daydream FM | dance-pop | 124 | A-flat major | four on the floor, the chords and bass pumping with the kick, plucked 3-3-2 stabs, a pre-chorus with a snare roll and a riser and a breath before the chorus drops, supersaw lead, "ooh/ah" choir; since round 6 female-sounding vocal chops (the voice's formants raised, cut into sixteenths that follow the tune, a scoop into each note, a stutter on the last beat of every fourth bar) |
 | 1 | Pier Lounge | swung jazz | 88 | D major | walking bass, electric piano, vibraphone, brushes (kept) |
 | 2 | Rust Radio | rock | 126 | E minor | overdriven power chords (kept) |
 | 3 | Low Tide | chill | 76 | F | soft kick, held electric piano, vibraphone (kept) |
@@ -1744,6 +1744,36 @@ formant filters (words are never sung: "ooh", "ah", "hey" and syllables that fol
 | 6 | Velvet Haze | cloud rap and R&B | 74 | E-flat minor | wide detuned chords, a soft 808, a sung hook with long notes, echo and hall reverb |
 | 7 | Cherry Pillow Radio | bedroom pop | 100 | D major | a soft drum machine, fingerpicked Rhodes chords, a hummed tune doubled by a glock in the chorus |
 | 8 | Laser Lagoon FM | synth-pop | 110 | E minor | a sixteenth-note arpeggio in an echo, a gated-reverb snare, a detuned square lead, a robotic "ah" choir |
+| 9 | Voltage Riot 157 | rage | 157 (half time) | C-sharp minor | a fuzzed saw lead riff in sixteenths (one wave shaper and a cabinet band for every note: `songs_new.js` fuzz), a fuzzed 808 (`kit.js` rage808) with slides and octave jumps, hard clipped kicks, fast hats with rolls and triplets, shouted wordless flow and "yeah/hey" ad-libs, a riser and an impact into the hook |
+| 10 | Blue Smoke Radio | melodic trap | 142 (half time) | A minor | dark held pads, long sliding 808s, half-time drums, a guitar-like pluck arpeggio ringing in the hall, a sung flow in the verses and a long sung hook with a second voice under it |
+| 11 | Sugarpop Plugg | plugg | 146 (half time) | F major | soft FM bell tunes in the echo, a bouncy 808 (short notes jumping the octave), airy triangle pads, a soft kick, clap and snap on three, triplet hats, a high "ooh" in the hook |
+| 12 | My Music | the player's own songs | - | - | see My Music below: files from the player's computer, kept in the browser |
+
+The three round-6 stations are in `audio/songs_new.js` (their definitions and arrangers; songs.js
+plays them like the others). Measured by `web/test/stations.mjs` (all checks pass): rage -22.9 dBFS
+RMS, true peak -8.6 dBFS, 157.0 bpm found, sub 48 %, treble 1.1 % (the fuzz: the brightest of the
+808 stations); melodic trap -21.9 dBFS, peak -9.3, 142.0 bpm, sub 79 %; plugg -23.2 dBFS, peak
+-10.6, 146.3 bpm, sub 82 %, treble 0.1 % (soft). Step cost: 0.08 to 0.13 ms mean, 3.1 ms worst
+(the first calls). No bass clips: the peaks stay 8 dB or more under full scale.
+
+**My Music (`audio/mymusic.js`, `audio/tags.js`).** The player's own music files, played on the
+last station. In the phone's Spotify app, **Add songs** opens the browser's file picker (audio
+files, several at once) and **Add a folder** picks a whole folder where the browser can (Chromium,
+Edge, Firefox). Each file's title and artist come from its tags, read by a small parser of our own
+(`tags.js`: ID3v2.2/2.3/2.4 and ID3v1 in MP3, the ilst atoms of MP4/M4A, FLAC and Ogg Vorbis
+comments, WAV LIST INFO and "id3 " chunks), else from its name ("Artist - Title.mp3"). The files
+are kept in this browser's IndexedDB (database `sbs-mymusic`), so they are there the next time the
+game is opened; **nothing of them is ever written into the game's file, the saved game or the
+repository**. Where the browser refuses to store them (a private window, storage switched off) the
+app says so and they play for the session only. Playing: one `<audio>` element whose sound is
+taken into the game's graph (`createMediaElementSource`) and fed into the radio's bus at -10 dB
+(records are mastered far louder than the stations made here): the car radio's speakers and room,
+the ducking under speech and the chase music, a venue's muffling and the Music volume all apply.
+It plays while the station is heard (in a car, or with earphones in) and pauses otherwise,
+picking up where it was in any car and with any character; play, pause, next, previous, shuffle,
+remove a song. The radio's HUD reads "Radio: My Music / Now playing: <title> - <artist>". No DJ
+talks over it, and other cars never play it. Cost: nothing per frame unless it is the station
+heard; then one check of a number a frame. Decoding is the browser's, streamed.
 
 Each song has a form of intro, verse, pre-chorus (the pop stations), chorus or hook, bridge and
 outro; every bar's chord is voiced close to the last, drums and bass change between sections
@@ -3122,6 +3152,9 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | `web/test/music.mjs` | the score and the spoken lines in the real game, speech stubbed: the menu theme, the settings rows, the score rising and falling with the wanted level, no nodes or connections per frame, a stall that skips the radio ahead, lines that never overlap, the Voices volume, a voice per character, the speaker acting, the murmur without voices, a mission scene spoken, and no pile-up over a busy few minutes (`[leakSeconds=180]`; writes `audio/music.json`) |
 | `web/test/dialogue.mjs` | every line the game can say and how it is chosen and delivered: the audit by source, at least 15 situations of 4 variants for each of the four, no line over 90 characters, no duplicate inside a situation, 10,000 draws per list that never repeat inside the window, numbers and symbols spelt out, long lines cut at clauses, the priority and interruption rules, subtitles in step with the voice, a stuck, paused or silent voice recovered, no listener or handler left behind, a 30-minute scripted session (repeats inside five minutes before and after); `node web/test/dialogue.mjs` (stand-in speech, no browser) and with `NH_HTML=...` also the lines in the real game (writes `audio/dialogue.json`) |
 | `web/test/phone.mjs` | the phone, worked with real key presses, clicks, the wheel and a stand-in gamepad: every screen (with a picture of each), waypoints from Map and Jobs, messages (badge, toast, buzz, the first mission's text, a tip), a call, the mechanic, the ambulance, the cab from the kerb to the receipt, the camera and a real download, the radio on foot, how it goes away and where it is refused, the saved state and old saves, and what it costs (see "The phone") |
+| `web/test/phone_look.mjs` | the phone's two looks: for iPhone and Galaxy a picture of the lock screen, the home screen and every app cut to the handset (`shots/phone_look/`), the grid four across and the dock of four, every icon an inline SVG of our own (no pictures), every app opening with its lettering, a banner while the phone is out; the look changed from the phone's Settings app and from the game's settings and kept in localStorage; the handset in the hand taking the Galaxy's shape; no new shader program, nothing left on the screen when put away (about 8 minutes) |
+| `web/test/mymusic.mjs` | My Music: three short WAV files made by the test (tones and noise; tags in a RIFF INFO list, in an "id3 " chunk, and only in the name) added through Spotify's Add songs and the file chooser; titles and artists; the song plays (the element's time, the HUD's "Now playing", sound on the music bus measured by an analyser, none at Music volume 0); pause, next, shuffle, in the car, after switching characters, removing a song; after a reload still there and playing; with IndexedDB refused, the session-only note and playing (about 4 minutes) |
+| `web/test/tags.test.mjs` | the tag reader on files built byte by byte: ID3v2.2/2.3/2.4 (Latin-1, UTF-8, UTF-16), ID3v1, MP4, FLAC, WAV INFO and id3 chunks, names, broken headers (node, instant) |
 | `web/test/studio.mjs` | pictures from the studio: every vehicle in line-ups, close-ups, lamps at night, a damaged car, people and their poses, bikes; with the people pack also `roster` (all hundred people), `faces` (eight close-ups and the expressions), `hair` (styles swinging as the head turns and in wind), `skin` (dry and sweating), `gait` (walk, run and turn from the side), `ground` (feet on steps and a kerb) |
 | `web/test/hair_look.mjs` | hair, looked at and measured (full build, the studio's stage, fixed time steps): four people at a time, each a different cut, put through standing, walking, running, sprinting, turning head and body, jumping, falling, being hit, a car shut and open, a motorbike, swimming, wind, gale, rain, hats and masks, a long way from the camera; numbers for the deepest a strand sits in the body (bar 5 mm), the change of a strand's length (3 %), the hair moving 1.5 s after a stop (0.05 m/s), invalid strands, the frame after a teleport, long frames (0.1, 0.3, 0.5 s) and a change of character, script time a head at 60, 30 and 17 frames a second; a picture of each scene (`<folder>/hair_<scene>_<group>.png`); then the real game: wind and rain from the weather, wet hair, a teleport and a switch (`NH_ONLY=game`). Exit code 1 if a bar is missed |
 | `web/test/anim.mjs` | frame sequences in the game: getting out, getting in, stealing a car, on foot, traffic by day and night |
@@ -3539,8 +3572,8 @@ in hand; it fails if a shader program is compiled on the way. `node web/test/bod
 
 **T** takes the phone out and puts it away, on foot and in a car (gamepad: **hold the
 d-pad up** for a third of a second; a tap is still the lights in a car and the fire
-mode on foot). It slides up in the bottom right corner as an HTML overlay in the
-game's look; the game keeps running at half speed (the weapon wheel slows it to 15 %),
+mode on foot). It slides up in the bottom right corner as an HTML overlay: a modern
+handset in the look the player picks (iPhone or Samsung Galaxy, below); the game keeps running at half speed (the weapon wheel slows it to 15 %),
 and the character holds a handset: both hands on it on foot, at the ear during a call,
 in the right hand in front of the chest at the wheel.
 
@@ -3565,21 +3598,57 @@ into a car, in the middle of a burglary or a mini-game, during a mission
 acts on release (lights, fire mode) so that holding it can mean the phone. No other
 key changed.
 
+### The looks: iPhone or Samsung Galaxy (`phone/look.js`, `phone/icons.js`)
+
+The player picks the handset in the phone's own **Settings** app or in the game's settings
+(Interface, "Phone"); it is kept with the settings (`phoneLook`, with `phoneWall`, `phoneRing`,
+`phoneVol`, `phoneDark`). Real names are plain lettering; every shape, icon and wallpaper is our
+own drawing (no logos).
+
+| | iPhone (lettered "iPhone 16 Pro") | Samsung Galaxy (lettered "Galaxy S25") |
+| --- | --- | --- |
+| Handset | rounded titanium-grey glass slab, thin black bezel, side buttons | navy frame, squarer corners, side buttons |
+| Camera | a pill at the top of the screen | a punch hole |
+| Status bar | the game's time, four signal bars (fewer far from the city), a battery that runs down with play | the same, with the battery's percentage |
+| Home screen | a clock-and-district widget, a grid of rounded icons four across with their names, page dots, a frosted dock of four (Phone, Messages, Maps, Spotify) | a large clock, a search bar, rounder icons, a dock of four, a three-button navigation bar |
+| App screens | "< Home" / "< Back" and a large bold title | One UI style: a back arrow and a big header that takes the top of the screen |
+
+Taking it out shows the lock screen (the wallpaper, the date and a large clock) that slides up
+and away in 0.7 s; keys work at once underneath. Screens slide in from the right (an app zooms
+in from the home screen) and back from the left (CSS animations). A message that arrives while
+the phone is out drops a banner from the top (the HUD's notification while it is away), with the
+chosen ringtone. Wallpapers: Coastal dusk, Deep water, Northern lights, Graphite, Citrus (CSS
+gradients). Ringtones: three, made by the game's tone generator. Dark mode (on by default) or
+light screens. The handset in the character's hand takes the look's shape and colour (its one
+mesh's geometry is swapped: the Galaxy is taller and has three lenses in a row; still the guns'
+material, so no new shader program). The style sheet is added once at start-up.
+
 ### The apps
 
-Each is a small module in `web/src/game/phone/` added through the registry.
+Each is a small module in `web/src/game/phone/` added through the registry. The internal ids are
+those of before (saves and tests use them); what the home screen letters comes from
+`phone/icons.js` APP_META.
 
-| App | What it shows | Choosing a row |
+| Lettering (id) | What it does | Choosing a row |
 | --- | --- | --- |
-| Map (`map.js`) | the nearest of each kind of place the maps know (`game.blips()`: gun shop, body shop, garage, car and motorbike dealers, shops, banks, fences, chop shops, races, taxi ranks, jobs, sports, bars and clubs, stunt jumps, missions, your home, your car ... about thirty kinds) and the nearest hospital, each with its name and distance, nearest first; the distances are written again once a second | sets the waypoint there (`game.nav.setWaypoint`) |
-| Contacts (`contacts.js`, `services.js`) | the other three characters with what they are doing; the three services; contacts other pieces add; the last eight calls | a character: their story, **Call** (a line in their own voice through `audio/speech.js` with a subtitle, then what they are doing; a murmur where the device has no voice) and the way to where they are. A service: see below |
-| Messages (`messages.js`) | the inbox, newest first, unread ones marked | opens it (and marks it read): the text, **Set the waypoint** if it names a place, Delete |
-| Jobs (`jobs.js`) | the nearest activity or job of each kind (street race, circuit, time trial, drag strip, taxi rank, delivery depot, tow yard, paramedic and fire callouts, bounty, rampage, gym, bowling, fishing ... thirty kinds) with its name, the distance and the player's best there (a time for races, a score otherwise, or how often it was done) | sets the waypoint there |
-| Weather (`weather.js`) | now (picture, words, temperature, wind) and the next six hours for Meridian, Brightwater and Cedar Fork counties | |
-| Bank (`bank.js`) | the character's money and the last twenty sums in and out with the hour and what they were for; with the properties piece (`game.property`), each property owned with its income and what is waiting | Collect (`game.property.collect(id)`) |
-| Camera (`camera.js`) | Take a photo, Take a selfie, the gallery | the viewfinder (below); a photograph: the picture, **Download** (`SBS-photo-N.jpg`), Delete |
-| Radio (`radio.js`) | the nine stations and Off | the station plays through earphones wherever the character is (`audio.radioAnywhere`); in a car it is the car radio's station |
-| Stats (`stats.js`) | **Save now**; progress (time played, the act, missions done, postcards, stunt jumps, packages, places tried); each of the four characters' money, wanted level and record | Save now writes the autosave slot (`game.save('auto')`) and says "Game saved", or why not (never in the air, sinking, half way into a car, down or being arrested: `game.safeToSave()`) |
+| Phone (`contacts`; `contacts.js`, `services.js`) | the other three characters with what they are doing; the three services; contacts other pieces add; recent calls | a character: their story, **Call** and the way to them. A service: see below |
+| Messages (`messages`) | the inbox, newest first, unread ones marked | opens it: the text, **Set the waypoint**, Delete |
+| Maps (`map`; `map.js`, `minimap.js`) | a drawn map round the player (a piece of the island's picture, the route of the waypoint as a blue line, the player's arrow, a scale), then the nearest place of each kind with its distance, then **Directions** | a place: the waypoint there. Directions: a bigger map with the route, the next turn in words and the distance; End the route |
+| Uber (`uber`; `rides.js`) | a small map with the cab coming, the price ($10 and $3 every 100 m), the driver's name and car, how far | **Request a ride**: the cab of services.js |
+| Uber Eats (`ubereats`; `rides.js`) | five dishes from made-up places with price and health; with an order, its state on a small map | an order: paid at once ($4 delivery); 22 s later a courier drives an orange hatchback from 60 to 200 m away to the kerb near the player and hands it over (or after 75 s at the latest): +30 to +75 health, a receipt. One order at a time; not during a mission |
+| Instagram (`instagram`; `social.js`) | the profile (posts, followers, following) and the feed of posts with likes and townsfolk's comments (original lines) | **New post**: a photo from the gallery. Followers grow with fame (stunt jumps, missions done, postcards, the wanted level, time played) and with every post; likes come in over the next minutes of play |
+| Camera (`camera`) | Take a photo, Take a selfie, the gallery | the viewfinder (below) |
+| Photos (`photos`; `social.js`) | the library of photographs | one: the picture, Share to Instagram, Download, Delete |
+| Spotify (`radio`; `spotify.js`) | now playing (title, artist or station, a progress bar), previous / play-pause / next / shuffle, the stations as playlists, My Music | a playlist plays through earphones wherever the character is and is the car radio's station; My Music: Add songs, Add a folder, a song's screen plays or removes it |
+| Cash App (`bank`; `bank.js`) | the money, property income to collect, **Send money** to each of the other three, the last twenty sums | Send: $50 to $5,000, at once (the other character has it when played) |
+| Zillow (`zillow`; `homes.js`) | owned places (a business's safe), the nearest 25 for sale with price and income | owned: Collect. For sale: details, **Buy it** (`property.buy`), Show the way. (The properties piece's own app is kept in the registry and hidden: Zillow covers it) |
+| Carvana (`carvana`; `homes.js`) | the dealers' stock in three lists (everyday, premium and sports, trucks and vans) with prices | a model: five colours to buy in; paid by the dealers' own `buy()` six seconds later, the car handed over at the kerb near the player instead of the showroom's |
+| Find My (`findmy`; `homes.js`) | a small map with the character's car and the other three, each with its distance | the waypoint there |
+| Weather (`weather`) | now and the next six hours for the three counties | |
+| Clock (`clock`; `tools.js`) | the game's time, large; alarms | Add an alarm (a game hour); an alarm on or off. An alarm rings (the ringtone, a banner or a toast) when the game's clock passes its hour, every day; saved with the phone |
+| Settings (`settings`; `tools.js`) | the model, the look, wallpaper, dark mode, ringtone, volume | each changes at once and is kept |
+| Jobs (`jobs`) | the nearest activity or job of each kind | the waypoint there |
+| Stats (`stats`) | **Save now**, progress, each character's numbers | Save now |
 
 **Messages that arrive by themselves.** A mission or heist that has opened and has not
 written yet sends a text from whoever gives it ("Odile Fairweather: I have work: Four
@@ -3687,7 +3756,8 @@ wheel: the public figure surface, so it is the same code for the lite build's bl
 figures and the full build's skinned humans.
 
 **Saved** as the top-level key `phone`: `{ v, id, ear, told, tips, msgs, calls,
-ledger, photos }` (messages with their read marks and waypoints, the call log, the
+ledger, photos, insta, alarms }` (insta: the follower boost and the last four posts' small
+pictures, under 80 KB; alarms: [hour, on]) (messages with their read marks and waypoints, the call log, the
 bank's list, which missions have written, the earphones, the small photographs). A
 save without it, or with rubbish in it, loads with an empty phone.
 

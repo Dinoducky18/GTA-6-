@@ -150,6 +150,7 @@ export class Eats {
         this.phone.notify({ from: 'Uber Eats', kind: 'receipt', quiet: true, text: `Delivered by ${o.courier}: ${o.item.what} from ${o.item.place}. ${money(o.item.price + FEE)} paid (with the ${money(FEE)} delivery fee).` });
         this.delivered = (this.delivered || 0) + 1;
         this.lastGain = gained;
+        this.byCar = !!(o.car && g.vehicles.includes(o.car));
         o.stage = 'leave'; o.leaveAt = o.t;
         const car = o.car;
         if (car && g.vehicles.includes(car)) {
