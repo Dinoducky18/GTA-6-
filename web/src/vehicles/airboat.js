@@ -54,7 +54,7 @@ function hullParts(T) {
         const a0 = k / 16 * Math.PI * 2, a1 = (k + 1) / 16 * Math.PI * 2;
         const x0 = Math.cos(a0) * R, y0 = Math.sin(a0) * R, x1 = Math.cos(a1) * R, y1 = Math.sin(a1) * R;
         const len = Math.hypot(x1 - x0, y1 - y0);
-        p.push(part(new THREE.CylinderGeometry(0.03, 0.03, 1, 5), 0xd8dade, (x0 + x1) / 2, cy + (y0 + y1) / 2, cz - 0.15, 0, 0, Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2, MET, 1, len, 1));
+        p.push(part(new THREE.CylinderGeometry(0.045, 0.045, 1, 5), 0xd8dade, (x0 + x1) / 2, cy + (y0 + y1) / 2, cz - 0.15, 0, 0, Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2, MET, 1, len, 1));
         p.push(part(new THREE.CylinderGeometry(0.012, 0.012, 1, 3), 0xb0b4b8, Math.cos(a0) * R / 2, cy + Math.sin(a0) * R / 2, cz - 0.35, 0, 0, a0 - Math.PI / 2, MET, 1, R, 1));
     }
     for (const s of [-1, 1]) p.push(cyl(0.035, 1.5, 0xd8dade, s * 0.9, 0.8, cz, MET, 5, 0, 0, s * 0.35));

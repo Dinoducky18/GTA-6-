@@ -14,6 +14,8 @@
 //             water), and bites when he comes closer still (health goes down)
 //   birds     a flock of roseate spoonbills in the shallows takes off at a gunshot
 //   stall     a car driven into a slough stalls (its engine dies) and floats in the canal
+//   acts      the tour, a race and the buggy race run gate to gate and paid, a fish caught, the
+//             python hunt paying for a python shot and one caught, a hidden package picked up
 //   views     pictures (web/test/shots/everglades_<quality>_<view>_<hour>.jpg) of the marsh,
 //             the mangroves, a cypress dome, a gator on a bank, flamingos, the airboat, the
 //             dock; by day, at dusk and at night; with draw calls and triangles
@@ -34,7 +36,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : def; };
 const html = path.resolve(arg('html', path.join(here, '..', 'dist', 'SBS-SandboxSimulator-lite.html')));
 const quality = arg('quality', 'low');
-const parts = arg('parts', 'drive,airboat,gator,birds,stall,views').split(',');
+const parts = arg('parts', 'drive,airboat,gator,birds,stall,acts,views').split(',');
 const shots = arg('shots', '1') === '1';
 const VIEWS = arg('views', 'marsh,mangrove,dome,gator,flamingo,airboat,dock').split(',');
 const HOURS = arg('hours', '13,19.3,23').split(',').map(Number);
@@ -361,10 +363,100 @@ try {
         }
     }
 
+    // ------------------------------------------------------------------ the things to do
+    if (parts.includes('acts')) {
+        const press = async () => { await page.keyboard.press('KeyE'); await frames(3); };
+        const info = await page.evaluate(() => { const S = window.__NH.everglades.activities; return { courses: S ? S.list.map((d) => `${d.name}: ${d.course.checkpoints.length} gates, ${Math.round(d.course.length)} m, par ${d.par} s`) : [], packages: S ? S.packages.length : 0 }; });
+        log(`courses: ${info.courses.join('; ')}; hidden packages ${info.packages}`);
+        check(info.courses.length >= 6, 'the tour, three races, the time trial and the buggy race are on the map');
+        check(info.packages === 12, 'twelve hidden packages');
+        // each course run by putting the vehicle through its gates (the tour, a race, the buggy race)
+        for (const id of ['ev-tour', 'ev-race1', 'ev-buggy']) {
+            const r = await page.evaluate(async (id) => {
+                const g = window.__NH, S = g.everglades.activities, d = S.courses[id], act = g.activities;
+                if (!d) return { ok: false, why: 'missing' };
+                if (g.mode === 'drive') g.exitVehicle(true);
+                if (d.kind !== 'buggy') {
+                    let b = g.vehicles.find((q) => q.airboat && !q.policeUnit);
+                    if (!b) { const sl = g.fleet.slots.find((q) => q.name === 'Airboat' && !q.vehicle); g.fleet.spawn(sl); b = sl.vehicle; }
+                    g.enterVehicle(b, true);
+                    b.place(d.start.x, 0, d.start.z, 0);
+                } else g.player.place(d.marker.x, g.world.groundAt(d.marker.x, d.marker.z, 50), d.marker.z, 0);
+                for (let k = 0; k < 4; k++) await new Promise((r) => requestAnimationFrame(r));
+                return { ok: true, money: g.money };
+            }, id);
+            if (!r.ok) { check(false, `${id}: ${r.why}`); continue; }
+            await press();
+            const st = await page.evaluate(() => { const c = window.__NH.activities.current; return c ? c.kind : null; });
+            const res = await page.evaluate(async () => {
+                const g = window.__NH, act = g.activities, c = act.current;
+                if (!c || c.kind !== 'swamp') return { started: false };
+                c.time = Math.max(c.time, 0.01);
+                const n = c.def.course.checkpoints.length;
+                for (let k = 0; k < n + 2 && act.current === c; k++) {
+                    const cp = c.def.course.checkpoints[c.idx]; if (!cp) break;
+                    const v = g.vehicle; v.place(cp.x, 0, cp.z, 0); if (v.vel) v.vel.set(0, 0, 0); c.time += 2;
+                    for (let f = 0; f < 3; f++) await new Promise((r) => requestAnimationFrame(r));
+                }
+                return { started: true, done: act.current !== c, best: g.progress.races[c.def.id], money: g.money, tours: (g.progress.everglades || {}).tours };
+            });
+            log(`${id}: started ${st}, finished ${res.done}, money ${r.money} -> ${res.money}${res.best ? `, best ${res.best} s` : ''}`);
+            check(res.started && res.done && res.money > r.money, `${id} can be started at its marker and run to the end, and pays`);
+        }
+        // fishing at the end of the dock
+        {
+            const m = await page.evaluate(() => { const g = window.__NH; if (g.mode === 'drive') g.exitVehicle(true); const S = g.activities.markers.find((q) => q.type === 'fish'); g.player.place(S.x, g.world.groundAt(S.x, S.z, 50), S.z, 0); return { money: g.money, fish: (g.progress.everglades || {}).fish || 0 }; });
+            await frames(4);
+            await press();
+            let caught = false;
+            for (let k = 0; k < 300; k++) {
+                const st = await page.evaluate(() => { const c = window.__NH.activities.current; return c ? c.stage : null; });
+                if (!st) { caught = true; break; }
+                if (st === 'bite' || st === 'reel') await press(); else await frames(4);
+            }
+            const r = await page.evaluate(() => ({ money: window.__NH.money, fish: (window.__NH.progress.everglades || {}).fish || 0 }));
+            log(`fishing: money ${m.money} -> ${r.money}, fish ${m.fish} -> ${r.fish}`);
+            check(caught && r.fish > m.fish && r.money > m.money, 'a fish caught off the dock (cast, bite, strike, reel)');
+        }
+        // the python hunt: started at the visitor centre, one python shot and one caught
+        {
+            const m = await page.evaluate(() => { const g = window.__NH, S = g.everglades.activities.pythonMarker; g.player.place(S.x, g.world.groundAt(S.x, S.z, 50), S.z, 0); return { money: g.money }; });
+            await frames(4);
+            await press();
+            const r = await page.evaluate(async () => {
+                const g = window.__NH, c = g.activities.current;
+                if (!c || c.kind !== 'python') return { started: false };
+                const n = c.list.length;
+                const a = c.list[0]; g.animals.kill(a, 'gun', { x: a.x, y: a.y, z: a.z });
+                for (let f = 0; f < 5; f++) await new Promise((r) => requestAnimationFrame(r));
+                const b = c.list[0]; g.player.place(b.x + 1, g.world.groundAt(b.x + 1, b.z, 50), b.z, 0);
+                for (let f = 0; f < 5; f++) await new Promise((r) => requestAnimationFrame(r));
+                return { started: true, n, taken0: c.taken };
+            });
+            await press();
+            const r2 = await page.evaluate(() => { const g = window.__NH, c = g.activities.current; const t = c && c.kind === 'python' ? c.taken : -1; if (c) g.activities.endActivity(); return { taken: t, money: g.money, pythons: (g.progress.everglades || {}).pythons }; });
+            log(`python hunt: ${r.n} reported, taken ${r2.taken}, money ${m.money} -> ${r2.money}`);
+            check(r.started && r.n >= 3 && r2.taken >= 2 && r2.money > m.money, 'the python hunt pays for a python shot and one caught');
+        }
+        // a hidden package
+        {
+            const r = await page.evaluate(async () => {
+                const g = window.__NH, S = g.everglades.activities, q = S.packages[0], n0 = (g.progress.everglades || { packages: [] }).packages.length;
+                g.player.place(q.x, q.y, q.z, 0);
+                for (let f = 0; f < 6; f++) await new Promise((r) => requestAnimationFrame(r));
+                return { n0, n: g.progress.everglades.packages.length };
+            });
+            check(r.n === r.n0 + 1, 'a hidden package is picked up');
+        }
+    }
+
     // ------------------------------------------------------------------ views
     if (parts.includes('views')) {
+        // (the player waits at the dock: rentals and animals are made round him)
+        const d = await page.evaluate(() => { const p = window.__NH.world.content.everglades.places.dock; return { x: p.x, z: p.z }; });
+        await tp(d.x, d.z);
         for (const hour of HOURS) for (const v of VIEWS) {
-            const ok = await page.evaluate(([v, hour]) => {
+            const setView = () => page.evaluate(([v, hour]) => {
                 const g = window.__NH, w = g.world, plan = w.plan, EVG = g.everglades, EV = w.content.everglades, P = EV.places;
                 g.hour = hour;
                 const cam = (x, z, y, tx, tz, ty) => { g.debugCam = { x, y, z, yaw: Math.atan2(tx - x, tz - z), pitch: Math.atan2(ty - y, Math.hypot(tx - x, tz - z)) }; return true; };
@@ -381,16 +473,19 @@ try {
                 }
                 if (v === 'mangrove') { const s = plan.viewSpots.mangrove; return cam(s.x - 120, s.z, 9, s.x + 100, s.z + 30, 2); }
                 if (v === 'dome') {
-                    // the nearest cypress dome to Big Cypress's middle, from its edge
-                    const s = plan.viewSpots.cypress;
-                    for (let r = 0; r < 900; r += 40) for (let a = 0; a < 6.28; a += 0.5) {
-                        const x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r;
-                        if (plan.district(x, z) === 255) continue;
-                        // a hollow ringed by tall cypress: the flora field's rule for domes
-                        const t = w.city.live; void t;
-                        if (plan.heightAt(x, z) < -0.3 && plan.heightAt(x, z) > -0.6 && plan.swampAt(x, z) > 0.9) { S.dome = { x, z }; return cam(x - 70, z - 40, 6, x, z, 5); }
+                    // the thickest stand of bald cypress near Big Cypress's middle (a dome), from 30 m off
+                    const s0 = plan.viewSpots.cypress;
+                    if (!S.domeAt) {
+                        g.debugCam = { x: s0.x, y: 30, z: s0.z, yaw: 0, pitch: -0.3 };
+                        S.domeAt = 1; return 'wait';
                     }
-                    return cam(s.x, s.z, 8, s.x + 100, s.z, 3);
+                    const cy = [];
+                    for (const ch of w.city.live.values()) for (const t of ch.trees || []) if (t.type === 6 && Math.hypot(t.x - s0.x, t.z - s0.z) < 500) cy.push(t);
+                    let best = null, bn = 0;
+                    for (const t of cy) { let n = 0; for (const u of cy) if ((u.x - t.x) ** 2 + (u.z - t.z) ** 2 < 625) n++; if (n > bn) { bn = n; best = t; } }
+                    if (!best) return cam(s0.x, s0.z, 8, s0.x + 100, s0.z, 3);
+                    let cx = best.x - 32, cz = best.z - 14;
+                    return cam(cx, cz, 2.6, best.x, best.z, 5);
                 }
                 if (v === 'gator' || v === 'flamingo') {
                     // a bank by deep water for the gator, open shallows for the flamingos, near the dock
@@ -409,17 +504,20 @@ try {
                     if (!a) return false;
                     if (v === 'gator') { a.state = 'bask'; a.t = 1e9; }
                     const d = v === 'gator' ? 5.5 : 11;
-                    return cam(a.x - d, a.z - d * 0.5, H(a.x, a.z) + (v === 'gator' ? 1.4 : 1.8), a.x, a.z, a.y + 0.25);
+                    return cam(a.x - d, a.z - d * 0.5, H(a.x, a.z) + (v === 'gator' ? 2.6 : 1.8), a.x, a.z, a.y + 0.25);
                 }
                 if (v === 'airboat') {
-                    const b = g.vehicles.find((q) => q.airboat);
+                    let b = g.vehicles.find((q) => q.airboat);
+                    if (!b) { const sl = g.fleet.slots.find((q) => q.name === 'Airboat' && !q.vehicle); if (sl) { g.fleet.spawn(sl); b = sl.vehicle; } }
                     if (!b) return false;
                     const p = b.group.position, f = b.yaw || 0;
-                    return cam(p.x + Math.sin(f + 2.3) * 9, p.z + Math.cos(f + 2.3) * 9, 3, p.x, p.z, 1);
+                    return cam(p.x + Math.sin(f + 2.3) * 8, p.z + Math.cos(f + 2.3) * 8, 4.2, p.x, p.z, 1);
                 }
                 if (v === 'dock') { const p = P.dock; return cam(p.front.x - 40, p.front.z - 50, 9, p.x + 10, p.z, 3); }
                 return false;
             }, [v, hour]);
+            let ok = await setView();
+            if (ok === 'wait') { await waitFrames(3); await settle(); await waitFrames(30); ok = await setView(); }
             if (!ok) { check(false, `view ${v}: nothing to look at`); continue; }
             await shoot(`${v}_${String(hour).replace('.', 'h')}`);
         }

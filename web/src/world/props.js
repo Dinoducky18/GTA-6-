@@ -207,8 +207,8 @@ export function treeCrownNear(type) {
     if (type === TREE.CYPRESS) return toGeom(cardsOnEllipsoid(rng, 44, 0, 5.2, 0, 1.15, 4.0, 1.15, 1.5));
     // the Everglades (world/everglades/)
     if (type === TREE.MANGROVE) {
-        const all = cardsOnEllipsoid(rng, 40, 0, 3.4, 0, 2.5, 1.35, 2.5, 1.7);
-        appendAll(all, cardsOnEllipsoid(rng, 14, 1.1, 3.0, -0.8, 1.4, 0.9, 1.4, 1.4));
+        const all = cardsOnEllipsoid(rng, 28, 0, 3.4, 0, 2.5, 1.35, 2.5, 2.0);
+        appendAll(all, cardsOnEllipsoid(rng, 8, 1.1, 3.0, -0.8, 1.4, 0.9, 1.4, 1.6));
         return toGeom(all);
     }
     if (type === TREE.BALDCYPRESS) {
@@ -309,17 +309,17 @@ export function treeTrunk(type, far = false) {
     } else if (type === TREE.MANGROVE) {
         // red mangrove: a short trunk standing on arching stilt roots
         p.push(cyl(0.16, 2.2, 0x4a3a2c, 0, 2.5, 0, ROUGH, seg, 0, 0, 0, 0.11));
-        const n = far ? 4 : 8;
+        const n = far ? 3 : 6;
         for (let k = 0; k < n; k++) {
             const a = k / n * Math.PI * 2 + 0.3, R = 1.5 + 0.5 * ((k * 7) % 3) / 2;
             const ca = Math.cos(a), sa = Math.sin(a);
             // up and out from the trunk, then down into the mud
             const x1 = ca * R * 0.55, z1 = sa * R * 0.55, y1 = 1.9, x2 = ca * R, z2 = sa * R;
             const l1 = Math.hypot(x1, 1.9 - 1.4, z1), l2 = Math.hypot(x2 - x1, y1 + 0.2, z2 - z1);
-            p.push(part(new THREE.CylinderGeometry(0.05, 0.06, 1, far ? 3 : 5), 0x5a4834, x1 / 2, (1.4 + y1) / 2, z1 / 2, 0, -a, -Math.atan2(R * 0.55, 0.5), ROUGH, 1, l1, 1));
-            p.push(part(new THREE.CylinderGeometry(0.06, 0.07, 1, far ? 3 : 5), 0x5a4834, (x1 + x2) / 2, (y1 - 0.2) / 2, (z1 + z2) / 2, 0, -a, Math.atan2(R * 0.45, y1 + 0.2), ROUGH, 1, l2, 1));
+            p.push(part(new THREE.CylinderGeometry(0.05, 0.06, 1, far ? 3 : 4, 1, true), 0x5a4834, x1 / 2, (1.4 + y1) / 2, z1 / 2, 0, -a, -Math.atan2(R * 0.55, 0.5), ROUGH, 1, l1, 1));
+            p.push(part(new THREE.CylinderGeometry(0.06, 0.07, 1, far ? 3 : 4, 1, true), 0x5a4834, (x1 + x2) / 2, (y1 - 0.2) / 2, (z1 + z2) / 2, 0, -a, Math.atan2(R * 0.45, y1 + 0.2), ROUGH, 1, l2, 1));
         }
-        if (!far) for (let k = 0; k < 3; k++) { const a = k * 2.1; p.push(cyl(0.06, 1.6, 0x4a3a2c, Math.cos(a) * 0.6, 3.3, Math.sin(a) * 0.6, ROUGH, 5, Math.sin(a) * 0.8, 0, -Math.cos(a) * 0.8)); }
+        if (!far) for (let k = 0; k < 2; k++) { const a = k * 3.1; p.push(cyl(0.06, 1.6, 0x4a3a2c, Math.cos(a) * 0.6, 3.3, Math.sin(a) * 0.6, ROUGH, 5, Math.sin(a) * 0.8, 0, -Math.cos(a) * 0.8)); }
     } else if (type === TREE.BALDCYPRESS) {
         // a flared, fluted base, a tall straight trunk, a few branches; knees round it in the water
         p.push(cyl(0.75, 2.2, 0x6a5a4a, 0, 1.1, 0, ROUGH, seg, 0, 0, 0, 0.32));

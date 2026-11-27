@@ -14,8 +14,8 @@ import { sloughAt } from './swamp.js';
 const Q = {
     low: { r: 44, cell: 1.25, R: 200, CELL: 4.2, lily: 50 },
     medium: { r: 56, cell: 1.1, R: 250, CELL: 3.8, lily: 60 },
-    high: { r: 68, cell: 1.0, R: 300, CELL: 3.4, lily: 70 },
-    ultra: { r: 84, cell: 0.9, R: 360, CELL: 3.0, lily: 80 },
+    high: { r: 68, cell: 1.15, R: 300, CELL: 3.8, lily: 70 },
+    ultra: { r: 84, cell: 1.0, R: 360, CELL: 3.4, lily: 80 },
 };
 
 // A tuft of sawgrass: blades from a base, curving out and up, olive at the foot and pale
@@ -76,6 +76,9 @@ export class SwampFlora {
         this.uTime = { value: 0 }; this.uCam = { value: new THREE.Vector3() }; this.uR = { value: new THREE.Vector4() };
         this.setQuality(quality);
         this.stats = { near: 0, far: 0, lily: 0, ms: 0 };
+        const P = (world.content.everglades || {}).places || {};
+        this.clear = [];
+        if (P.dock && P.dock.gate) this.clear.push({ x0: P.dock.gate.x - 6, x1: P.dock.end.x + 14, z0: P.dock.end.z - 20, z1: P.dock.end.z + 20 });
         const grassMat = (far) => {
             const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.92, metalness: 0 });
             m.onBeforeCompile = (sh) => {
@@ -106,8 +109,8 @@ export class SwampFlora {
         this.capNear = Math.ceil(Math.PI * Q.ultra.r * Q.ultra.r / (Q.ultra.cell ** 2) * 0.8);
         this.capFar = Math.ceil(Math.PI * Q.ultra.R * Q.ultra.R / (Q.ultra.CELL ** 2) * 0.6);
         this.capLily = 6000;
-        this.near = mk(tuftGeometry(12), grassMat(false), this.capNear); this.near.name = 'sawgrass';
-        this.far = mk(tuftGeometry(7), grassMat(true), this.capFar); this.far.name = 'sawgrass far';
+        this.near = mk(tuftGeometry(9), grassMat(false), this.capNear); this.near.name = 'sawgrass';
+        this.far = mk(tuftGeometry(5), grassMat(true), this.capFar); this.far.name = 'sawgrass far';
         this.lily = mk(padGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0, side: THREE.DoubleSide }), this.capLily); this.lily.name = 'lily pads';
         this.lastN = { x: 1e9, z: 1e9 }; this.lastF = { x: 1e9, z: 1e9 }; this.lastL = { x: 1e9, z: 1e9 };
         void q;
@@ -129,6 +132,8 @@ export class SwampFlora {
         const occ = this.world.content.occ;
         if (occ) { const i = Math.round((x + 6800) / 4), j = Math.round((z + 10480) / 4); if (occ[j * 3401 + i] >= 2) return 0; }
         if (plan.inland(x, z) < 240) return 0;              // (the mangrove coast)
+        // (open water kept clear round the dock, where the airboats come and go)
+        for (const r of this.clear) if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return 0;
         const sl = sloughAt(x, z);
         return (1 - smoothstep(0.15, 0.45, sl)) * smoothstep(0.45, 0.8, m) * (0.55 + 0.45 * smoothstep(-0.3, 0.3, fbm2(x / 40, z / 40, 2, 651)));
     }

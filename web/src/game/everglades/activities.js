@@ -89,7 +89,14 @@ export function installSwampActivities(game, EV) {
     }
     if (P0.gatorpark && P0.gatorpark.pen) { const s = waterStart(P0.gatorpark.pen.x + 40, P0.gatorpark.pen.z); if (s) defs.push({ kind: 'race', id: 'ev-race2', name: 'Cypress Channels', start: s, course: loop('ev-race2', s, 8, 200, 380, okBoat, true, 3), speedPar: 14 }); }
     { const fc = P0.fishcamp2 || P0.fishcamp; if (fc && fc.water) { const s = waterStart(fc.water.x, fc.water.z); if (s) defs.push({ kind: 'race', id: 'ev-race3', name: 'Glades Dash', start: s, course: loop('ev-race3', s, 8, 220, 420, okBoat, true, 4), speedPar: 15 }); } }
-    { const fc = P0.fishcamp || P0.fishcamp2; if (fc && fc.water) { const s = waterStart(fc.water.x - 30, fc.water.z + 40); if (s) defs.push({ kind: 'trial', id: 'ev-trial', name: 'Airboat Time Trial', start: s, course: loop('ev-trial', s, 12, 260, 600, okBoat, false, 5), speedPar: 16 }); } }
+    {
+        // (from the second fish camp's water, else out past the dock or the visitor centre)
+        const tries = [];
+        if (P0.fishcamp2 && P0.fishcamp2.water) tries.push([P0.fishcamp2.water.x - 120, P0.fishcamp2.water.z + 150]);
+        tries.push([dock.end.x + 150, dock.end.z + 250]);
+        if (P0.visitor) tries.push([P0.visitor.x + 200, P0.visitor.z + 100]);
+        for (const [x, z] of tries) { const s = waterStart(x, z); if (s) { defs.push({ kind: 'trial', id: 'ev-trial', name: 'Airboat Time Trial', start: s, course: loop('ev-trial', s, 12, 240, 600, okBoat, false, 5), speedPar: 16 }); break; } }
+    }
     if (P0.visitor) { const s = waterStart(P0.visitor.x + 70, P0.visitor.z + 40, okBuggy); if (s) defs.push({ kind: 'buggy', id: 'ev-buggy', name: 'Swamp Buggy Race', start: s, course: loop('ev-buggy', s, 8, 140, 260, okBuggy, false, 6), speedPar: 6.5, foot: { x: P0.visitor.x + 22, z: P0.visitor.z + 20 } }); }
     for (const d of defs) {
         d.par = d.speedPar ? Math.round(d.course.length / d.speedPar) : 0;

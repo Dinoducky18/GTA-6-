@@ -172,7 +172,7 @@ export function swampGenerators(G) {
                 const coast = plan.inland(jx, jz);
                 if (kind === 'mangrove' || coast < 260) {
                     // red mangroves: thick on the flats and the keys, none in the creeks
-                    const thick = coast < 0 ? 0.75 : 0.55 + 0.3 * fbm2(jx / 80, jz / 80, 2, 641);
+                    const thick = coast < 0 ? 0.6 : 0.45 + 0.25 * fbm2(jx / 80, jz / 80, 2, 641);
                     if (h > -0.9 && h < 0.5 && p < thick) tree(jx, jz, TREE.MANGROVE, 0.75 + 0.6 * s, s < 0.5);
                     else if (h >= 0.5 && p < 0.15) tree(jx, jz, TREE.SABAL, 0.85 + 0.35 * s);
                     continue;
