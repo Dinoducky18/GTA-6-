@@ -9,7 +9,7 @@ import { part, merge, box, cyl, hintedMaterial } from '../core/geom.js';
 import { makeTextTexture, makeClockFace, makeBandTexture } from './textures.js';
 import { RUNWAY } from './plan.js';
 import { P as KP } from './kit/names.js';
-import { kitGeometry } from './kit/kit.js';
+import { KIT } from './kit/pieces.js';
 
 const MET = [0, 0.4, 0.8, 0];
 const _mm = new THREE.Matrix4(), _mq = new THREE.Quaternion(), _me = new THREE.Euler(), _mv = new THREE.Vector3(), _ms = new THREE.Vector3(1, 1, 1);
@@ -67,6 +67,8 @@ export function prepareLandmarks(C, plan) {
         t.top = t.y + 220.8;
         t.signY = t.y + 207;
         t.wTop = w * 0.56;
+        // the crown of fins round the mast, made in Blender (world/kit/: drawn at every distance, in the kit's mesh)
+        if (C.kit) C.kit.push({ p: KP.towerCrown, x: t.x, y: t.top, z: t.z, yaw: 0, sx: t.wTop * 0.92, sy: 1, sz: t.wTop * 0.92, tint: null, w: 0, near: false, on: false, always: true });
     }
     if (L.clock) {
         const c = L.clock;
@@ -75,6 +77,8 @@ export function prepareLandmarks(C, plan) {
         pbox(c.x, c.y + 32.6, c.z, 8.4, 0.6, 8.4, 0xd8d0c0);
         pbox(c.x, c.y + 40, c.z, 8.6, 0.6, 8.6, 0xd8d0c0);
         C.cyl.push({ x: c.x, y: c.y + 46.5, z: c.z, r: 0.15, h: 4, color: 0x8a7a40 });
+        // the clock tower's top, made in Blender (world/kit/: drawn at every distance, in the kit's mesh)
+        if (C.kit) C.kit.push({ p: KP.clockTop, x: c.x, y: c.y + 40.6, z: c.z, yaw: 0, sx: 1, sy: 1, sz: 1, tint: null, w: 0, near: false, on: false, always: true });
     }
     if (L.pier) {
         const p = L.pier;
@@ -176,13 +180,9 @@ export class Landmarks {
         const handsMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.5, roughness: 0.4 }));
         this.group.add(handsMesh);
         this.clockHands = { mesh: handsMesh, hourG, minG, c, key: -1 };
-        // the top: a balustrade, a lantern of arches with its bell, a copper roof and a finial (world/kit/, made in Blender), drawn with
-        // Meridian Tower's crown as one mesh of the landmarks' material; without the kit (a build without it), a pyramid roof
-        const list = [{ p: KP.clockTop, x: c.x, y: c.y + 40.6, z: c.z, yaw: 0, sx: 1, sy: 1, sz: 1, tint: null, w: 0 }];
-        const t = this.C.landmarks.tower;
-        if (t && t.top) list.push({ p: KP.towerCrown, x: t.x, y: t.top, z: t.z, yaw: 0, sx: t.wTop * 0.92, sy: 1, sz: t.wTop * 0.92, tint: null, w: 0 });
-        const geo = kitGeometry(list, 0);
-        if (geo) { const m = this.add(geo); m.name = 'landmark tops'; this.kitTops = m; return; }
+        // the top: with the building kit there, a balustrade, a lantern of arches with its bell, a copper roof and a finial, drawn in
+        // the kit's own mesh with Meridian Tower's crown (prepareLandmarks adds them, world/kit/); without it, a pyramid roof
+        if (KIT.pieces) return;
         const roof = new THREE.Mesh(new THREE.ConeGeometry(6.2, 6.5, 4, 1), new THREE.MeshStandardMaterial({ color: 0x3f5a52, roughness: 0.5, metalness: 0.4 }));
         roof.rotation.y = Math.PI / 4;
         roof.position.set(c.x, c.y + 40.6 + 3.25, c.z);
@@ -297,7 +297,9 @@ export class Landmarks {
             }
             railGeo.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(off, true), 400, 0.14, 6, true));
         }
-        for (const gg of railGeo) this.group.add(new THREE.Mesh(gg, red));
+        // (the two rails as one mesh)
+        this.group.add(new THREE.Mesh(mergePlaced(railGeo.map((gg) => [gg, 0, 0, 0])), red));
+        for (const gg of railGeo) gg.dispose();
         const spine = new THREE.TubeGeometry(curve, 300, 0.3, 6, true);
         const spineMesh = new THREE.Mesh(spine, new THREE.MeshStandardMaterial({ color: 0xffc837, roughness: 0.4, metalness: 0.5 }));
         spineMesh.position.y = -0.45;
@@ -311,11 +313,16 @@ export class Landmarks {
         }
         this.group.add(new THREE.Mesh(merge(sup), this.mat));
         // the train
-        const train = new THREE.Group();
+        // (the four cars as one instanced mesh: one draw call)
         const carGeo = merge([box(1.8, 0.9, 2.4, 0x2a8fe0, 0, 0.45, 0, PAINT), box(1.6, 0.5, 0.3, 0x111111, 0, 1.0, -0.8, ROUGH), box(1.6, 0.5, 0.3, 0x111111, 0, 1.0, 0.4, ROUGH)]);
-        const cars = [];
-        for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(carGeo, this.mat); train.add(m); cars.push(m); }
+        const train = new THREE.InstancedMesh(carGeo, this.mat, 4);
+        train.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        // (its bounds: the whole track)
+        train.boundingSphere = new THREE.Sphere().setFromPoints(curve.getSpacedPoints(64));
+        train.boundingSphere.radius += 4;
         this.group.add(train);
+        const car = new THREE.Object3D();
+        const cars = [0, 1, 2, 3];
         let s = 0, v = 8;
         const len = curve.getLength();
         const maxY = Math.max(...pts.map((p) => p.y));
@@ -331,9 +338,12 @@ export class Landmarks {
                 curve.getPointAt(Math.min(1, u + 0.0005), tan);
                 if (u + 0.0005 > 1) { tan.copy(tmp); curve.getPointAt(u - 0.0005, tmp); tan.sub(tmp); curve.getPointAt(u, tmp); } else tan.sub(tmp);
                 tan.normalize();
-                cars[k].position.copy(tmp);
-                cars[k].lookAt(tmp.x + tan.x, tmp.y + tan.y, tmp.z + tan.z);
+                car.position.copy(tmp);
+                car.lookAt(tmp.x + tan.x, tmp.y + tan.y, tmp.z + tan.z);
+                car.updateMatrix();
+                train.setMatrixAt(k, car.matrix);
             }
+            train.instanceMatrix.needsUpdate = true;
         });
     }
 
@@ -364,16 +374,12 @@ export class Landmarks {
         band.wrapS = band.wrapT = THREE.RepeatWrapping;
         band.repeat.set(1, 3);
         const mat = new THREE.MeshStandardMaterial({ map: band, roughness: 0.7 });
-        for (const dx of [-9, 9]) {
-            const g = new THREE.CylinderGeometry(3.0, 4.2, 90, 24, 1, true);
-            g.translate(0, 45, 0);
-            const m = new THREE.Mesh(g, mat);
-            m.position.set(s.x + dx, s.y, s.z);
-            this.group.add(m);
-            const cap = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 3.3, 1.2, 24), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.9 }));
-            cap.position.set(s.x + dx, s.y + 90, s.z);
-            this.group.add(cap);
-        }
+        // the two stacks as one mesh and their two caps as another (two draw calls, not four)
+        const g = new THREE.CylinderGeometry(3.0, 4.2, 90, 24, 1, true); g.translate(0, 45, 0);
+        const cg = new THREE.CylinderGeometry(3.3, 3.3, 1.2, 24);
+        this.group.add(new THREE.Mesh(mergePlaced([[g, s.x - 9, s.y, s.z], [g, s.x + 9, s.y, s.z]]), mat));
+        this.group.add(new THREE.Mesh(mergePlaced([[cg, s.x - 9, s.y + 90, s.z], [cg, s.x + 9, s.y + 90, s.z]]), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.9 })));
+        g.dispose(); cg.dispose();
         // a factory hall at the foot
         const hall = merge([box(40, 14, 22, 0x7a4a3a, 0, 7, 0, ROUGH), box(41, 1, 23, 0x5a5a5a, 0, 14.5, 0, ROUGH)]);
         const h = this.add(hall);
@@ -391,6 +397,9 @@ export class Landmarks {
         const yaw = Math.atan2(dir.x, dir.y);
         const right = new THREE.Vector2(dir.y, -dir.x);
         const n = text.length, W = 9.5, Hh = 13;
+        // the letters as one mesh and their posts as another (two draw calls; there were one a letter and one a post)
+        const letters = [], posts = [];
+        const post = new THREE.BoxGeometry(0.25, Hh, 0.25);
         for (let i = 0; i < n; i++) {
             if (text[i] === ' ') continue;
             const off = (i - (n - 1) / 2) * W;
@@ -399,17 +408,13 @@ export class Landmarks {
             const uv = g.attributes.uv;
             const u0 = 0.03 + (i / n) * 0.94, u1 = 0.03 + ((i + 1) / n) * 0.94;
             for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) < 0.5 ? u0 : u1);
-            const m = new THREE.Mesh(g, mat);
-            m.position.set(x, plan.heightAt(x, z) + Hh / 2 + 0.5, z);
-            m.rotation.y = yaw;
-            this.group.add(m);
-            // posts
-            for (const px of [-2.5, 2.5]) {
-                const p = new THREE.Mesh(new THREE.BoxGeometry(0.25, Hh, 0.25), new THREE.MeshStandardMaterial({ color: 0x777777 }));
-                p.position.set(x + right.x * px - dir.x * 0.4, plan.heightAt(x, z) + Hh / 2, z + right.y * px - dir.y * 0.4);
-                this.group.add(p);
-            }
+            letters.push([g, x, plan.heightAt(x, z) + Hh / 2 + 0.5, z, 0, yaw, 0]);
+            for (const px of [-2.5, 2.5]) posts.push([post, x + right.x * px - dir.x * 0.4, plan.heightAt(x, z) + Hh / 2, z + right.y * px - dir.y * 0.4]);
         }
+        this.group.add(new THREE.Mesh(mergePlaced(letters), mat));
+        this.group.add(new THREE.Mesh(mergePlaced(posts), new THREE.MeshStandardMaterial({ color: 0x777777 })));
+        for (const l of letters) l[0].dispose();
+        post.dispose();
     }
 
     control(c) {

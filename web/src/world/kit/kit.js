@@ -113,6 +113,7 @@ export class BuildingKit {
         this.mesh.visible = true;               // (seen at the warm-up: its program is the props' one anyway)
         city.scene.add(this.mesh);
         this.units = new Map();         // key -> unit (a building box, or a record of a generator)
+        this.always = [];               // the units drawn at every distance (the landmarks' tops)
         this.byChunk = new Map();       // chunk key -> [unit]
         this.byId = new Map();          // building id -> unit
         this.queue = [];
@@ -163,6 +164,12 @@ export class BuildingKit {
                 if (a) for (const u of a) { const b = u.b; if (Math.abs(r.x - b.x) <= b.w / 2 + 0.6 && Math.abs(r.z - b.z) <= b.d / 2 + 0.6 && Math.abs(r.y - (b.y0 + b.h)) < 1.5) { host = u; break; } }
             }
             if (r.top && host) host.skipTop = true;
+            if (r.always) {
+                // (a landmark's top: drawn at every distance and quality, the detailed model)
+                const u = { key: r, b: null, ch, x: r.x, z: r.z, r: 30, recs: [r], list: null, lod: -1, want: -1, range: null, n: 0, dead: false, far: true, always: true };
+                list.push(u); this.units.set(r, u); this.always.push(u);
+                continue;
+            }
             if (!host && r.group) {
                 // records that go together (a stadium's girders, a pier's rails): one unit
                 host = this.units.get(r.group);
@@ -192,6 +199,7 @@ export class BuildingKit {
         for (const u of list) {
             this.unbake(u);
             this.units.delete(u.key);
+            if (u.always) this.always = this.always.filter((a) => a !== u);
             if (u.b && u.b.id !== undefined && this.byId.get(u.b.id) === u) this.byId.delete(u.b.id);
         }
         this.byChunk.delete(ch.key);
@@ -229,8 +237,17 @@ export class BuildingKit {
             if (u.want >= 0) this.bake(u, u.want); else this.unbake(u);
         }
         if (!this.filling && performance.now() < end) this.compact(end);
-        this.mesh.boundingSphere.center.set(cx, 30, cz);
-        this.mesh.boundingSphere.radius = Math.max(this.on ? this.q.r1 : 0, this.farR) + 140;
+        // the mesh's bounds: round the camera while anything near is drawn (it is in view then anyway); with only the
+        // landmarks' tops in it (Very low, open country), round those, so that it is not drawn when they are out of view
+        const bs = this.mesh.boundingSphere;
+        let near = false;
+        for (const u of this.units.values()) if (u.range && !u.always) { near = true; break; }
+        if (near || !this.always.length) { bs.center.set(cx, 30, cz); bs.radius = Math.max(this.on ? this.q.r1 : 0, this.farR) + 140; }
+        else {
+            let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+            for (const u of this.always) { x0 = Math.min(x0, u.x); x1 = Math.max(x1, u.x); z0 = Math.min(z0, u.z); z1 = Math.max(z1, u.z); }
+            bs.center.set((x0 + x1) / 2, 200, (z0 + z1) / 2); bs.radius = Math.hypot(x1 - x0, z1 - z0) / 2 + 120;
+        }
         const ms = performance.now() - t0;
         this.perf.ms = ms; this.perf.max = Math.max(this.perf.max * 0.98, ms);
         return n;
@@ -247,9 +264,9 @@ export class BuildingKit {
                 const d = Math.max(0, Math.hypot(u.x - cx, u.z - cz) - u.r);
                 u.lastD = d;
                 if (u.far) {
-                    // (the pools: the simple level, out to their own distance, whatever the budget)
+                    // (the pools: the simple level, out to their own distance, whatever the budget; a landmark's top: always, detailed)
                     if (!u.list) { if (performance.now() - t0 > PLAN_MS) { late = true; continue; } this.place(u); }
-                    u.want = d <= this.farR ? 1 : -1;
+                    u.want = u.always ? 0 : d <= this.farR ? 1 : -1;
                     if (u.want !== u.lod) change.push(u);
                     continue;
                 }
