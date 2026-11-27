@@ -170,7 +170,7 @@ The source of the game has not changed since commit `Buildings: rust on sheds as
 | 6.2 | `bprograms.mjs low` | lite / full | 0 / 0 | 113 / 128 programs at the start, +0 in a shop at night, a dealer, the gun store, a window, a wall, a fire, a grenade |
 | 6.3 | `districts.mjs` | none (node) | 0 | all checks passed |
 | 6.4 | `counties.mjs --quality low` | lite / full | 0 / 0 | the ten views drawn; full build numbers in 4.1 |
-| 6.5 | `budget.mjs` (every level, three views) | lite | 0 | every view within its budget; on the full build (4 levels, one commit earlier, shader only changed since): 0 |
+| 6.5 | `budget.mjs` (every level, three views) | lite | 0 | every view within its budget; on the full build (4 levels, built two small shader commits before the last one): 0 |
 | 6.6 | `budget.mjs --script 1` (the game's own time in a frame, full build) | before / after | 1 / 1 | over budget before the work (2 views: Low and High) and after (1 view); the numbers are in 4.4 and are on a machine that was busy with other work: no regression, a failure that was there before |
 | 6.7 | `reload.mjs` | lite | 0 | passed |
 | 6.8 | `wave3.mjs` | lite | 0 | 26 of 26 checks |
@@ -191,7 +191,7 @@ The source of the game has not changed since commit `Buildings: rust on sheds as
 | 7.1 | Real graphics hardware: nothing here runs on an Intel HD Graphics 620 or any graphics chip. Frame times above are software rendering. The shader adds per-pixel work (a few more branches and a handful of texture-free calculations on walls and roofs, a window grid on the far skyline); on a chip bound by fill rate or by texture reads it could cost a little, on one bound by draw calls (the HD 620's reported limit) it should cost nothing. The frame floor's fifth step takes it away. (Needs Discussion: have the owner check the frame counter at Low and Very low before and after) |
 | 7.2 | The Very low texture fix (2.3): the picture is softer, memory is 173 MB lower. Not measured on the owner's machine (Needs Discussion) |
 | 7.3 | The detail at Very low is deliberately small (wall colour, corners, plinth; barns painted); Very low draws no far skyline (existing `farLite`), so night lights on far towers start at Low |
-| 7.4 | Balconies and fire escapes are painted, not geometry, and only at Medium and High; a fire escape does not exist when a building is opened or wrecked (the real walls take over) |
+| 7.4 | Balconies and fire escapes are painted, not geometry, and only at Medium and High |
 | 7.5 | The painted entrance of an office or a block of flats is in the place the interior cuts its door (same function), but if that face is blocked (another building or a fence in front) the interior picks the next face and the painted door stays where it was (Needs Discussion: rare) |
 | 7.6 | The "before" pictures were taken at Low only; the "after" pictures at Very low, Medium and High were taken on the build before the last small changes (house trim, rust on sheds, front face set while the lot is built); no setting differed |
 | 7.7 | `style.mjs` and `stutter.mjs` results: see section 6.0 (flaky checks, compared with the build before) |
