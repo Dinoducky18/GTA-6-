@@ -303,29 +303,40 @@ try {
     // ---- pictures
     if (arg('shots', '1') === '1') {
         await page.evaluate(() => { const g = window.__NH; g.noDraw = false; const h = document.getElementById('hud'); if (h) h.style.visibility = 'hidden'; for (const id of ['minimap', 'toasts', 'messages']) { const e = document.getElementById(id); if (e) e.style.visibility = 'hidden'; } });
-        // name, lat, lon, height above ground, look towards lat, lon, pitch
+        // name, street to stand on (or '' for a fixed spot), lat, lon, height, look towards lat, lon (with a street: the way along it nearest that), pitch
         const VIEWS = [
-            ['oceandrive', 25.7772, -80.1308, 2.2, 25.7815, -80.1316, -0.02],
-            ['brickell', 25.7612, -80.1922, 2.2, 25.7680, -80.1905, 0.05],
-            ['downtown_bay', 25.7760, -80.1790, 28, 25.7745, -80.1920, -0.02],
-            ['littlehavana', 25.7655, -80.2180, 2.2, 25.7656, -80.2120, -0.02],
-            ['wynwood', 25.7985, -80.1993, 2.2, 25.8030, -80.1993, -0.02],
-            ['causeway', 25.7855, -80.1700, 45, 25.7840, -80.1450, -0.1],
+            ['oceandrive', 'Ocean Drive', 25.7790, -80.1310, 2.2, 25.7850, -80.1310, 0.0],
+            ['brickell', 'Brickell Avenue', 25.7612, -80.1922, 2.2, 25.7700, -80.1900, 0.06],
+            ['downtown_bay', '', 25.7885, -80.1825, 32, 25.7745, -80.1910, -0.04],
+            ['littlehavana', 'Southwest 8th Street', 25.7658, -80.2175, 2.2, 25.7658, -80.2100, 0.0],
+            ['wynwood', 'Northwest 2nd Avenue', 25.7990, -80.1993, 2.2, 25.8050, -80.1993, 0.0],
+            ['causeway', 'MacArthur Causeway', 25.7811, -80.1720, 9, 25.7760, -80.1450, -0.03],
         ];
         const only = arg('only', '');
-        for (const [name, lat, lon, hgt, tlat, tlon, pitch] of VIEWS) {
+        for (const [name, street, lat, lon, hgt, tlat, tlon, pitch] of VIEWS) {
             for (const hour of [13, 22]) {
                 const tag = `${name}_${hour === 13 ? 'day' : 'night'}`;
                 if (only && !only.split(',').some((o) => tag.startsWith(o))) continue;
                 const [x, z] = where(lat, lon), [tx, tz] = where(tlat, tlon);
-                const info = await page.evaluate(([x, z, tx, tz, hgt, pitch, hour]) => {
-                    const g = window.__NH;
-                    if (g.mode === 'drive' && g.vehicle) { g.vehicle.place(x + 40, g.world.groundAt(x + 40, z), z, 0); }
-                    g.debugCam = { x, y: Math.max(0, g.world.groundAt(x, z)) + hgt, z, yaw: Math.atan2(tx - x, tz - z), pitch };
+                const info = await page.evaluate(([x, z, tx, tz, hgt, pitch, hour, street]) => {
+                    const g = window.__NH, plan = g.world.plan;
+                    let cx = x, cz = z, yaw = Math.atan2(tx - x, tz - z);
+                    if (street) {
+                        // on that street (its nearest stretch), in the right-hand lane, looking along it the way of the target
+                        let best = null;
+                        for (const e of plan.edges) { if (!e.miami || e.name !== street) continue; const A = plan.nodes[e.a], B = plan.nodes[e.b]; const d = Math.hypot((A.x + B.x) / 2 - x, (A.z + B.z) / 2 - z); if (!best || d < best.d) best = { e, A, B, d }; }
+                        if (best) {
+                            let { A, B } = best; if ((B.x - A.x) * (tx - x) + (B.z - A.z) * (tz - z) < 0) [A, B] = [B, A];
+                            const l = Math.hypot(B.x - A.x, B.z - A.z), ux = (B.x - A.x) / l, uz = (B.z - A.z) / l;
+                            cx = A.x + ux * l * 0.2 - uz * 2.5; cz = A.z + uz * l * 0.2 + ux * 2.5; yaw = Math.atan2(ux, uz);
+                        }
+                    }
+                    if (g.mode === 'drive' && g.vehicle) { g.vehicle.place(cx + 60, g.world.groundAt(cx + 60, cz), cz, 0); }
+                    g.debugCam = { x: cx, y: Math.max(0, g.world.groundAt(cx, cz)) + hgt, z: cz, yaw, pitch };
                     g.hour = hour; g.settings.dayMinutes = 100000;
                     g.world.weather.setting = 'clear'; g.world.weather.set('clear', true);
-                    return { street: g.nav.streetAt(x, z), district: g.world.districtName(x, z) };
-                }, [x, z, tx, tz, hgt, pitch, hour]);
+                    return { street: g.nav.streetAt(cx, cz), district: g.world.districtName(cx, cz) };
+                }, [x, z, tx, tz, hgt, pitch, hour, street]);
                 await waitFrames(3); await settle(); await waitFrames(10);
                 const file = path.join(outDir, `miami_${quality}_${tag}.jpg`);
                 await page.screenshot({ path: file, type: 'jpeg', quality: 86, timeout: 600000 });
