@@ -26,7 +26,7 @@
 
 Also: a lock screen (wallpaper, date, big clock) that slides away when T is pressed; screens that slide in and out; notification banners from the top while the phone is out; five wallpapers, three ringtones, a volume and a dark mode. The handset in the character's hand changes shape and colour with the look. All icons are our own simple drawings with the app name under them.
 
-Pictures (files under `web/test/shots/phone_look/`, made by the test, not in the repository):
+Pictures (files under `web/test/shots/phone_look/` and `web/test/shots/mymusic/`, made by the tests and committed):
 
 | Picture | What it shows |
 | --- | --- |
@@ -37,7 +37,7 @@ Pictures (files under `web/test/shots/phone_look/`, made by the test, not in the
 | `galaxy_18_map.png` | Maps on the Galaxy: the big header, the drawn map, "Nearby" with distances |
 | `iphone_04_instagram.png` | Instagram: posts, followers, following, a posted sunset photo with likes and townsfolk comments |
 | `wip_phone_81_eats_coming.png` (in `web/test/shots/`) | the whole game screen on foot with the iPhone showing Uber Eats: the courier's orange dot on the map, "On the way, Abe is 120 m away in an orange hatchback" |
-| `mymusic/06_spotify_link.png` | the Spotify app showing Spotify's own player for a pasted playlist link |
+| `mymusic/06_spotify_link.png` (made by the test, deliberately not kept in the repository: it shows Spotify's own player and content) | the Spotify app showing Spotify's own player for a pasted playlist link |
 
 ### 2.2 The apps
 

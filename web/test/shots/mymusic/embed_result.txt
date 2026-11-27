@@ -1,0 +1,3 @@
+iframe src https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M
+note on screen: Spotify's own player for this playlist. The car radio effect cannot apply to it. | 
+inside the frame: 2177 characters of text
