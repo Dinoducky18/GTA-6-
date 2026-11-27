@@ -1,0 +1,1367 @@
+{
+ "rows": [
+  [
+   "station_0_0: no NaN or Infinity, not silent",
+   "ok",
+   "finite, rms above -60 dBFS",
+   true
+  ],
+  [
+   "station_0_0: true peak",
+   "-10.0 dBFS",
+   "under -1 dBFS",
+   true
+  ],
+  [
+   "station_0_0: RMS",
+   "-23.6 dBFS",
+   "-27 to -19 dBFS",
+   true
+  ],
+  [
+   "station_0_0: DC offset",
+   "2.1e-6",
+   "under 0.002",
+   true
+  ],
+  [
+   "station_0_0: tempo from the onsets",
+   "123.8 bpm",
+   "124 within 3 %",
+   true
+  ],
+  [
+   "station_0_0: script time of one sequencer step (mean / worst)",
+   "0.11 / 1.90 ms",
+   "at most 1 % of the steps over 2 ms (first calls are compiled, garbage is collected), none over 8 ms",
+   true
+  ],
+  [
+   "station_0_0: snare/clap onsets on beats 2 and 4 against 1 and 3",
+   "4.42 times (over 19 bars)",
+   "1.4 times or more",
+   true
+  ],
+  [
+   "station_0_0: kick onsets on beat 1 against the mean of the other beats",
+   "1.16 times",
+   "1.0 times or more",
+   true
+  ],
+  [
+   "station_0_0: four on the floor (the weakest beat's kick against the strongest)",
+   "0.83",
+   "0.4 or more",
+   true
+  ],
+  [
+   "station_0_0: sub bass (20-100 Hz) share of the power",
+   "74 %",
+   "20 % or more",
+   true
+  ],
+  [
+   "station_0_0: the chorus against the verse (level change / spectrum difference)",
+   "+1.2 dB / 4.7 dB",
+   "level 0.5 dB or more apart, or spectra 1.5 dB or more apart",
+   true
+  ],
+  [
+   "station_0_0: DJ lines / titles / name and genre",
+   "4 / 5 / Neon Daydream FM, Dance-pop",
+   "at least 3 / at least 3 / both present",
+   true
+  ],
+  [
+   "station_0_1: no NaN or Infinity, not silent",
+   "ok",
+   "finite, rms above -60 dBFS",
+   true
+  ],
+  [
+   "station_0_1: true peak",
+   "-9.5 dBFS",
+   "under -1 dBFS",
+   true
+  ],
+  [
+   "station_0_1: RMS",
+   "-23.7 dBFS",
+   "-27 to -19 dBFS",
+   true
+  ],
+  [
+   "station_0_1: DC offset",
+   "2.0e-7",
+   "under 0.002",
+   true
+  ],
+  [
+   "station_0_1: tempo from the onsets",
+   "123.8 bpm",
+   "124 within 3 %",
+   true
+  ],
+  [
+   "station_0_1: script time of one sequencer step (mean / worst)",
+   "0.13 / 4.70 ms",
+   "at most 1 % of the steps over 2 ms (first calls are compiled, garbage is collected), none over 8 ms",
+   true
+  ],
+  [
+   "station_5_0: no NaN or Infinity, not silent",
+   "ok",
+   "finite, rms above -60 dBFS",
+   true
+  ],
+  [
+   "station_5_0: true peak",
+   "-9.8 dBFS",
+   "under -1 dBFS",
+   true
+  ],
+  [
+   "station_5_0: RMS",
+   "-23.2 dBFS",
+   "-27 to -19 dBFS",
+   true
+  ],
+  [
+   "station_5_0: DC offset",
+   "3.1e-6",
+   "under 0.002",
+   true
+  ],
+  [
+   "station_5_0: tempo from the onsets",
+   "139.8 bpm",
+   "140 within 3 %",
+   true
+  ],
+  [
+   "station_5_0: script time of one sequencer step (mean / worst)",
+   "0.10 / 1.20 ms",
+   "at most 1 % of the steps over 2 ms (first calls are compiled, garbage is collected), none over 8 ms",
+   true
+  ],
+  [
+   "station_5_0: snare/clap onsets on beat 3 (half time) against 2 and 4",
+   "1.46 times (over 26 bars)",
+   "1.4 times or more",
+   true
+  ],
+  [
+   "station_5_0: kick onsets on beat 1 against the mean of the other beats",
+   "3.59 times",
+   "1.0 times or more",
+   true
+  ],
+  [
+   "station_5_0: sub bass (20-100 Hz) share of the power",
+   "74 %",
+   "35 % or more",
+   true
+  ],
+  [
+   "station_5_0: the hook against the verse (level change / spectrum difference)",
+   "+0.7 dB / 2.3 dB",
+   "level 0.5 dB or more apart, or spectra 1.5 dB or more apart",
+   true
+  ],
+  [
+   "station_5_0: DJ lines / titles / name and genre",
+   "4 / 5 / Night Shift 808, Trap",
+   "at least 3 / at least 3 / both present",
+   true
+  ],
+  [
+   "station_5_1: no NaN or Infinity, not silent",
+   "ok",
+   "finite, rms above -60 dBFS",
+   true
+  ],
+  [
+   "station_5_1: true peak",
+   "-10.3 dBFS",
+   "under -1 dBFS",
+   true
+  ],
+  [
+   "station_5_1: RMS",
+   "-22.5 dBFS",
+   "-27 to -19 dBFS",
+   true
+  ],
+  [
+   "station_5_1: DC offset",
+   "9.3e-7",
+   "under 0.002",
+   true
+  ],
+  [
+   "station_5_1: tempo from the onsets",
+   "139.8 bpm",
+   "140 within 3 %",
+   true
+  ],
+  [
+   "station_5_1: script time of one sequencer step (mean / worst)",
+   "0.09 / 0.80 ms",
+   "at most 1 % of the steps over 2 ms (first calls are compiled, garbage is collected), none over 8 ms",
+   true
+  ],
+  [
+   "station_9_0: no NaN or Infinity, not silent",
+   "ok",
+   "finite, rms above -60 dBFS",
+   true
+  ],
+  [
+   "station_9_0: true peak",
+   "-8.6 dBFS",
+   "under -1 dBFS",
+   true
+  ],
+  [
+   "station_9_0: RMS",
+   "-22.9 dBFS",
+   "-27 to -19 dBFS",
+   true
+  ],
+  [
+   "station_9_0: DC offset",
+   "6.5e-6",
+   "under 0.002",
+   true
+  ],
+  [
+   "station_9_0: tempo from the onsets",
+   "157.0 bpm",
+   "157 within 3 %",
+   true
+  ],
+  [
+   "station_9_0: script time of one sequencer step (mean / worst)",
+   "0.10 / 1.30 ms",
+   "at most 1 % of the steps over 2 ms (first calls are compiled, garbage is collected), none over 8 ms",
+   true
+  ],
+  [
+   "station_9_0: snare/clap onsets on beat 3 (half time) against 2 and 4",
+   "5.73 times (over 26 bars)",
+   "1.4 times or more",
+   true
+  ],
+  [
+   "station_9_0: kick onsets on beat 1 against the mean of the other beats",
+   "4.49 times",
+   "1.0 times or more",
+   true
+  ],
+  [
+   "station_9_0: sub bass (20-100 Hz) share of the power",
+   "48 %",
+   "25 % or more",
+   true
+  ],
+  [
+   "station_9_0: the hook against the verse (level change / spectrum difference)",
+   "+0.3 dB / 2.1 dB",
+   "level 0.5 dB or more apart, or spectra 1.5 dB or more apart",
+   true
+  ],
+  [
+   "station_9_0: DJ lines / titles / name and genre",
+   "4 / 5 / Voltage Riot 157, Rage",
+   "at least 3 / at least 3 / both present",
+   true
+  ],
+  [
+   "station_9_1: no NaN or Infinity, not silent",
+   "ok",
+   "finite, rms above -60 dBFS",
+   true
+  ],
+  [
+   "station_9_1: true peak",
+   "-8.5 dBFS",
+   "under -1 dBFS",
+   true
+  ],
+  [
+   "station_9_1: RMS",
+   "-22.7 dBFS",
+   "-27 to -19 dBFS",
+   true
+  ],
+  [
+   "station_9_1: DC offset",
+   "1.8e-7",
+   "under 0.002",
+   true
+  ],
+  [
+   "station_9_1: tempo from the onsets",
+   "157.0 bpm",
+   "157 within 3 %",
+   true
+  ],
+  [
+   "station_9_1: script time of one sequencer step (mean / worst)",
+   "0.13 / 1.20 ms",
+   "at most 1 % of the steps over 2 ms (first calls are compiled, garbage is collected), none over 8 ms",
+   true
+  ],
+  [
+   "station_10_0: no NaN or Infinity, not silent",
+   "ok",
+   "finite, rms above -60 dBFS",
+   true
+  ],
+  [
+   "station_10_0: true peak",
+   "-9.3 dBFS",
+   "under -1 dBFS",
+   true
+  ],
+  [
+   "station_10_0: RMS",
+   "-21.9 dBFS",
+   "-27 to -19 dBFS",
+   true
+  ],
+  [
+   "station_10_0: DC offset",
+   "5.8e-6",
+   "under 0.002",
+   true
+  ],
+  [
+   "station_10_0: tempo from the onsets",
+   "142.0 bpm",
+   "142 within 3 %",
+   true
+  ],
+  [
+   "station_10_0: script time of one sequencer step (mean / worst)",
+   "0.11 / 1.10 ms",
+   "at most 1 % of the steps over 2 ms (first calls are compiled, garbage is collected), none over 8 ms",
+   true
+  ],
+  [
+   "station_10_0: snare/clap onsets on beat 3 (half time) against 2 and 4",
+   "1.77 times (over 26 bars)",
+   "1.4 times or more",
+   true
+  ],
+  [
+   "station_10_0: kick onsets on beat 1 against the mean of the other beats",
+   "4.08 times",
+   "1.0 times or more",
+   true
+  ],
+  [
+   "station_10_0: sub bass (20-100 Hz) share of the power",
+   "79 %",
+   "30 % or more",
+   true
+  ],
+  [
+   "station_10_0: the hook against the verse (level change / spectrum difference)",
+   "-0.7 dB / 2.9 dB",
+   "level 0.5 dB or more apart, or spectra 1.5 dB or more apart",
+   true
+  ],
+  [
+   "station_10_0: DJ lines / titles / name and genre",
+   "4 / 5 / Blue Smoke Radio, Melodic trap",
+   "at least 3 / at least 3 / both present",
+   true
+  ],
+  [
+   "station_10_1: no NaN or Infinity, not silent",
+   "ok",
+   "finite, rms above -60 dBFS",
+   true
+  ],
+  [
+   "station_10_1: true peak",
+   "-9.7 dBFS",
+   "under -1 dBFS",
+   true
+  ],
+  [
+   "station_10_1: RMS",
+   "-22.2 dBFS",
+   "-27 to -19 dBFS",
+   true
+  ],
+  [
+   "station_10_1: DC offset",
+   "7.9e-6",
+   "under 0.002",
+   true
+  ],
+  [
+   "station_10_1: tempo from the onsets",
+   "142.0 bpm",
+   "142 within 3 %",
+   true
+  ],
+  [
+   "station_10_1: script time of one sequencer step (mean / worst)",
+   "0.11 / 1.60 ms",
+   "at most 1 % of the steps over 2 ms (first calls are compiled, garbage is collected), none over 8 ms",
+   true
+  ],
+  [
+   "station_11_0: no NaN or Infinity, not silent",
+   "ok",
+   "finite, rms above -60 dBFS",
+   true
+  ],
+  [
+   "station_11_0: true peak",
+   "-10.6 dBFS",
+   "under -1 dBFS",
+   true
+  ],
+  [
+   "station_11_0: RMS",
+   "-23.2 dBFS",
+   "-27 to -19 dBFS",
+   true
+  ],
+  [
+   "station_11_0: DC offset",
+   "2.3e-7",
+   "under 0.002",
+   true
+  ],
+  [
+   "station_11_0: tempo from the onsets",
+   "146.3 bpm",
+   "146 within 3 %",
+   true
+  ],
+  [
+   "station_11_0: script time of one sequencer step (mean / worst)",
+   "0.12 / 3.10 ms",
+   "at most 1 % of the steps over 2 ms (first calls are compiled, garbage is collected), none over 8 ms",
+   true
+  ],
+  [
+   "station_11_0: snare/clap onsets on beat 3 (half time) against 2 and 4",
+   "2.17 times (over 27 bars)",
+   "1.4 times or more",
+   true
+  ],
+  [
+   "station_11_0: kick onsets on beat 1 against the mean of the other beats",
+   "3.11 times",
+   "1.0 times or more",
+   true
+  ],
+  [
+   "station_11_0: sub bass (20-100 Hz) share of the power",
+   "82 %",
+   "20 % or more",
+   true
+  ],
+  [
+   "station_11_0: the hook against the verse (level change / spectrum difference)",
+   "+0.6 dB / 1.6 dB",
+   "level 0.5 dB or more apart, or spectra 1.5 dB or more apart",
+   true
+  ],
+  [
+   "station_11_0: DJ lines / titles / name and genre",
+   "4 / 5 / Sugarpop Plugg, Plugg",
+   "at least 3 / at least 3 / both present",
+   true
+  ],
+  [
+   "station_11_1: no NaN or Infinity, not silent",
+   "ok",
+   "finite, rms above -60 dBFS",
+   true
+  ],
+  [
+   "station_11_1: true peak",
+   "-10.5 dBFS",
+   "under -1 dBFS",
+   true
+  ],
+  [
+   "station_11_1: RMS",
+   "-22.9 dBFS",
+   "-27 to -19 dBFS",
+   true
+  ],
+  [
+   "station_11_1: DC offset",
+   "3.2e-6",
+   "under 0.002",
+   true
+  ],
+  [
+   "station_11_1: tempo from the onsets",
+   "146.3 bpm",
+   "146 within 3 %",
+   true
+  ],
+  [
+   "station_11_1: script time of one sequencer step (mean / worst)",
+   "0.08 / 0.90 ms",
+   "at most 1 % of the steps over 2 ms (first calls are compiled, garbage is collected), none over 8 ms",
+   true
+  ],
+  [
+   "Neon Daydream FM: song 1 against song 2 (spectrum / pitch classes / titles)",
+   "0.9 dB / 0.243 / \"Glitter Parking Lot\" and \"Confetti Elevator\"",
+   "spectra 0.7 dB or more apart or pitch classes 0.03 apart, and titles differ",
+   true
+  ],
+  [
+   "Night Shift 808: song 1 against song 2 (spectrum / pitch classes / titles)",
+   "1.3 dB / 0.089 / \"Parking Garage Palace\" and \"Neon Cheetah\"",
+   "spectra 0.7 dB or more apart or pitch classes 0.03 apart, and titles differ",
+   true
+  ],
+  [
+   "Voltage Riot 157: song 1 against song 2 (spectrum / pitch classes / titles)",
+   "0.7 dB / 0.150 / \"Static Shock Parade\" and \"Redline Mosh\"",
+   "spectra 0.7 dB or more apart or pitch classes 0.03 apart, and titles differ",
+   true
+  ],
+  [
+   "Blue Smoke Radio: song 1 against song 2 (spectrum / pitch classes / titles)",
+   "0.7 dB / 0.216 / \"Rain on the Overpass\" and \"Glass Hearts at Three\"",
+   "spectra 0.7 dB or more apart or pitch classes 0.03 apart, and titles differ",
+   true
+  ],
+  [
+   "Sugarpop Plugg: song 1 against song 2 (spectrum / pitch classes / titles)",
+   "1.0 dB / 0.235 / \"Bubblegum Pager\" and \"Jellybean Coupe\"",
+   "spectra 0.7 dB or more apart or pitch classes 0.03 apart, and titles differ",
+   true
+  ],
+  [
+   "all stations: RMS spread",
+   "-23.6 to -21.9 dBFS (mean -22.9)",
+   "within 2 dB of the mean",
+   true
+  ],
+  [
+   "rage: treble share against melodic trap and plugg (the fuzzed lead)",
+   "1.10 % against 0.28 % and 0.12 %",
+   "rage brighter than melodic trap",
+   true
+  ],
+  [
+   "rage, melodic trap, plugg: three different spectra",
+   "4.8 / 7.1 / 2.9 dB",
+   "each pair 1.5 dB or more apart",
+   true
+  ],
+  [
+   "brightness: dance-pop treble share against trap",
+   "1.38 % against 0.44 %",
+   "pop brighter",
+   true
+  ],
+  [
+   "trap: sub bass share against every station without an 808",
+   "74 % against at most 74 %",
+   "the most of them",
+   true
+  ]
+ ],
+ "scenes": [
+  {
+   "name": "station_0_0",
+   "label": "Neon Daydream FM",
+   "title": "Glitter Parking Lot",
+   "bpm": 124,
+   "found": 123.75,
+   "rms": -23.560343599614004,
+   "tp": -10.047092670729654,
+   "finite": true,
+   "sub": 0.7352267765370359,
+   "hi": 0.0138239211711641,
+   "cen": 290.9631124617588,
+   "ms": 41944,
+   "cost": {
+    "n": 498,
+    "ms": 54.30000000016298,
+    "max": 1.900000000023283,
+    "slow": 0
+   },
+   "info": {
+    "title": "Glitter Parking Lot",
+    "sections": [
+     {
+      "kind": "intro",
+      "start": 0,
+      "bars": 4
+     },
+     {
+      "kind": "verse",
+      "start": 4,
+      "bars": 8
+     },
+     {
+      "kind": "pre",
+      "start": 12,
+      "bars": 4
+     },
+     {
+      "kind": "chorus",
+      "start": 16,
+      "bars": 8
+     },
+     {
+      "kind": "verse",
+      "start": 24,
+      "bars": 8
+     },
+     {
+      "kind": "pre",
+      "start": 32,
+      "bars": 4
+     },
+     {
+      "kind": "chorus",
+      "start": 36,
+      "bars": 8
+     },
+     {
+      "kind": "bridge",
+      "start": 44,
+      "bars": 4
+     },
+     {
+      "kind": "chorus",
+      "start": 48,
+      "bars": 8
+     },
+     {
+      "kind": "outro",
+      "start": 56,
+      "bars": 4
+     }
+    ]
+   },
+   "profile": {
+    "sub": [
+     34.15435081135218,
+     28.51072255019914,
+     30.855120102496763,
+     28.601943900668903
+    ],
+    "mid": [
+     0.7452841072342408,
+     4.373438781463316,
+     1.1958625674883308,
+     4.207444413434699
+    ],
+    "hi": [
+     0.09052574250698632,
+     0.6732628544424809,
+     0,
+     0.746871671562699
+    ]
+   },
+   "section": {
+    "dr": 1.170686494235607,
+    "ds": 4.740168603456783
+   }
+  },
+  {
+   "name": "station_0_1",
+   "label": "Neon Daydream FM",
+   "title": "Confetti Elevator",
+   "bpm": 124,
+   "found": 123.75,
+   "rms": -23.73946918210397,
+   "tp": -9.454671210235066,
+   "finite": true,
+   "sub": 0.6866368172966585,
+   "hi": 0.015460239741756114,
+   "cen": 345.56783898928467,
+   "ms": 51661,
+   "cost": {
+    "n": 498,
+    "ms": 64.69999999983702,
+    "max": 4.700000000069849,
+    "slow": 1
+   },
+   "info": {
+    "title": "Confetti Elevator",
+    "sections": [
+     {
+      "kind": "intro",
+      "start": 0,
+      "bars": 4
+     },
+     {
+      "kind": "chorus",
+      "start": 4,
+      "bars": 4
+     },
+     {
+      "kind": "verse",
+      "start": 8,
+      "bars": 8
+     },
+     {
+      "kind": "pre",
+      "start": 16,
+      "bars": 4
+     },
+     {
+      "kind": "chorus",
+      "start": 20,
+      "bars": 8
+     },
+     {
+      "kind": "bridge",
+      "start": 28,
+      "bars": 8
+     },
+     {
+      "kind": "pre",
+      "start": 36,
+      "bars": 2
+     },
+     {
+      "kind": "chorus",
+      "start": 38,
+      "bars": 8
+     },
+     {
+      "kind": "outro",
+      "start": 46,
+      "bars": 4
+     }
+    ]
+   }
+  },
+  {
+   "name": "station_5_0",
+   "label": "Night Shift 808",
+   "title": "Parking Garage Palace",
+   "bpm": 140,
+   "found": 139.75,
+   "rms": -23.191712109474764,
+   "tp": -9.787308335458441,
+   "finite": true,
+   "sub": 0.7428531531235538,
+   "hi": 0.00435857823809289,
+   "cen": 204.8898002102855,
+   "ms": 51463,
+   "cost": {
+    "n": 562,
+    "ms": 58.39999999990687,
+    "max": 1.2000000000698492,
+    "slow": 0
+   },
+   "info": {
+    "title": "Parking Garage Palace",
+    "sections": [
+     {
+      "kind": "intro",
+      "start": 0,
+      "bars": 4
+     },
+     {
+      "kind": "verse",
+      "start": 4,
+      "bars": 8
+     },
+     {
+      "kind": "hook",
+      "start": 12,
+      "bars": 8
+     },
+     {
+      "kind": "verse",
+      "start": 20,
+      "bars": 8
+     },
+     {
+      "kind": "hook",
+      "start": 28,
+      "bars": 8
+     },
+     {
+      "kind": "bridge",
+      "start": 36,
+      "bars": 4
+     },
+     {
+      "kind": "hook",
+      "start": 40,
+      "bars": 8
+     },
+     {
+      "kind": "outro",
+      "start": 48,
+      "bars": 4
+     }
+    ]
+   },
+   "profile": {
+    "sub": [
+     17.83929843165483,
+     7.15427360515753,
+     2.735880505434441,
+     5.004447022623692
+    ],
+    "mid": [
+     1.1312256406425627,
+     2.4446621237825292,
+     3.351251891801753,
+     2.1389527006692397
+    ],
+    "hi": [
+     0.0003643823182150832,
+     0.1722257175245539,
+     1.7354377678519866,
+     0.23887815658139927
+    ]
+   },
+   "section": {
+    "dr": 0.6858155432327564,
+    "ds": 2.338234048061052
+   }
+  },
+  {
+   "name": "station_5_1",
+   "label": "Night Shift 808",
+   "title": "Neon Cheetah",
+   "bpm": 140,
+   "found": 139.75,
+   "rms": -22.538709174719266,
+   "tp": -10.338704217147177,
+   "finite": true,
+   "sub": 0.8129084057604921,
+   "hi": 0.0029825663160979823,
+   "cen": 162.07156993553204,
+   "ms": 48652,
+   "cost": {
+    "n": 562,
+    "ms": 49.59999999997672,
+    "max": 0.7999999999301508,
+    "slow": 0
+   },
+   "info": {
+    "title": "Neon Cheetah",
+    "sections": [
+     {
+      "kind": "intro",
+      "start": 0,
+      "bars": 4
+     },
+     {
+      "kind": "hook",
+      "start": 4,
+      "bars": 4
+     },
+     {
+      "kind": "verse",
+      "start": 8,
+      "bars": 8
+     },
+     {
+      "kind": "hook",
+      "start": 16,
+      "bars": 8
+     },
+     {
+      "kind": "bridge",
+      "start": 24,
+      "bars": 4
+     },
+     {
+      "kind": "verse",
+      "start": 28,
+      "bars": 8
+     },
+     {
+      "kind": "hook",
+      "start": 36,
+      "bars": 8
+     },
+     {
+      "kind": "outro",
+      "start": 44,
+      "bars": 4
+     }
+    ]
+   }
+  },
+  {
+   "name": "station_9_0",
+   "label": "Voltage Riot 157",
+   "title": "Static Shock Parade",
+   "bpm": 157,
+   "found": 157,
+   "rms": -22.860407520834492,
+   "tp": -8.64854775011114,
+   "finite": true,
+   "sub": 0.4818722305075143,
+   "hi": 0.011004202638444262,
+   "cen": 483.0556991846566,
+   "ms": 46959,
+   "cost": {
+    "n": 631,
+    "ms": 63.19999999983702,
+    "max": 1.3000000000465661,
+    "slow": 0
+   },
+   "info": {
+    "title": "Static Shock Parade",
+    "sections": [
+     {
+      "kind": "intro",
+      "start": 0,
+      "bars": 4
+     },
+     {
+      "kind": "hook",
+      "start": 4,
+      "bars": 8
+     },
+     {
+      "kind": "verse",
+      "start": 12,
+      "bars": 8
+     },
+     {
+      "kind": "hook",
+      "start": 20,
+      "bars": 8
+     },
+     {
+      "kind": "bridge",
+      "start": 28,
+      "bars": 4
+     },
+     {
+      "kind": "verse",
+      "start": 32,
+      "bars": 8
+     },
+     {
+      "kind": "hook",
+      "start": 40,
+      "bars": 8
+     },
+     {
+      "kind": "outro",
+      "start": 48,
+      "bars": 2
+     }
+    ]
+   },
+   "profile": {
+    "sub": [
+     22.575061858131416,
+     2.2561018947104023,
+     2.5571820881384153,
+     10.280613080237233
+    ],
+    "mid": [
+     5.093335301731019,
+     1.5720222657317127,
+     6.7757664689639645,
+     0.7945428619437609
+    ],
+    "hi": [
+     0.3276459975401469,
+     0.08896529038220384,
+     2.3163146065603777,
+     0.06368898211948977
+    ]
+   },
+   "section": {
+    "dr": 0.2778516330168159,
+    "ds": 2.0676292420799043
+   }
+  },
+  {
+   "name": "station_9_1",
+   "label": "Voltage Riot 157",
+   "title": "Redline Mosh",
+   "bpm": 157,
+   "found": 157,
+   "rms": -22.7130844183258,
+   "tp": -8.546069716839044,
+   "finite": true,
+   "sub": 0.4875341294100938,
+   "hi": 0.011022915294961484,
+   "cen": 487.80657242924906,
+   "ms": 60575,
+   "cost": {
+    "n": 631,
+    "ms": 80.80000000062864,
+    "max": 1.1999999999534339,
+    "slow": 0
+   },
+   "info": {
+    "title": "Redline Mosh",
+    "sections": [
+     {
+      "kind": "intro",
+      "start": 0,
+      "bars": 4
+     },
+     {
+      "kind": "verse",
+      "start": 4,
+      "bars": 8
+     },
+     {
+      "kind": "hook",
+      "start": 12,
+      "bars": 8
+     },
+     {
+      "kind": "verse",
+      "start": 20,
+      "bars": 8
+     },
+     {
+      "kind": "hook",
+      "start": 28,
+      "bars": 8
+     },
+     {
+      "kind": "bridge",
+      "start": 36,
+      "bars": 4
+     },
+     {
+      "kind": "hook",
+      "start": 40,
+      "bars": 8
+     },
+     {
+      "kind": "outro",
+      "start": 48,
+      "bars": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "station_10_0",
+   "label": "Blue Smoke Radio",
+   "title": "Rain on the Overpass",
+   "bpm": 142,
+   "found": 142,
+   "rms": -21.86615253020731,
+   "tp": -9.336360834362749,
+   "finite": true,
+   "sub": 0.7889455375881571,
+   "hi": 0.0027767688029676583,
+   "cen": 180.2477447176142,
+   "ms": 54793,
+   "cost": {
+    "n": 570,
+    "ms": 63.200000000419095,
+    "max": 1.099999999976717,
+    "slow": 0
+   },
+   "info": {
+    "title": "Rain on the Overpass",
+    "sections": [
+     {
+      "kind": "intro",
+      "start": 0,
+      "bars": 4
+     },
+     {
+      "kind": "hook",
+      "start": 4,
+      "bars": 8
+     },
+     {
+      "kind": "verse",
+      "start": 12,
+      "bars": 8
+     },
+     {
+      "kind": "hook",
+      "start": 20,
+      "bars": 8
+     },
+     {
+      "kind": "verse",
+      "start": 28,
+      "bars": 8
+     },
+     {
+      "kind": "bridge",
+      "start": 36,
+      "bars": 4
+     },
+     {
+      "kind": "hook",
+      "start": 40,
+      "bars": 8
+     },
+     {
+      "kind": "outro",
+      "start": 48,
+      "bars": 4
+     }
+    ]
+   },
+   "profile": {
+    "sub": [
+     21.55080115081727,
+     3.114819700762708,
+     8.178894267237503,
+     4.554625525232354
+    ],
+    "mid": [
+     0.8371297449996299,
+     1.2516611429922513,
+     2.0131506401840675,
+     1.0276780673172894
+    ],
+    "hi": [
+     0.06896603194594367,
+     0.19357446285493235,
+     1.714981152705991,
+     0.24044133445483917
+    ]
+   },
+   "section": {
+    "dr": -0.7316079317262663,
+    "ds": 2.9131523944217976
+   }
+  },
+  {
+   "name": "station_10_1",
+   "label": "Blue Smoke Radio",
+   "title": "Glass Hearts at Three",
+   "bpm": 142,
+   "found": 142,
+   "rms": -22.18464569186788,
+   "tp": -9.699945071702956,
+   "finite": true,
+   "sub": 0.7753997731039695,
+   "hi": 0.002866509866114592,
+   "cen": 179.61664719374772,
+   "ms": 48776,
+   "cost": {
+    "n": 570,
+    "ms": 60.20000000053551,
+    "max": 1.599999999976717,
+    "slow": 0
+   },
+   "info": {
+    "title": "Glass Hearts at Three",
+    "sections": [
+     {
+      "kind": "intro",
+      "start": 0,
+      "bars": 4
+     },
+     {
+      "kind": "verse",
+      "start": 4,
+      "bars": 8
+     },
+     {
+      "kind": "hook",
+      "start": 12,
+      "bars": 8
+     },
+     {
+      "kind": "verse",
+      "start": 20,
+      "bars": 8
+     },
+     {
+      "kind": "hook",
+      "start": 28,
+      "bars": 8
+     },
+     {
+      "kind": "bridge",
+      "start": 36,
+      "bars": 4
+     },
+     {
+      "kind": "hook",
+      "start": 40,
+      "bars": 4
+     },
+     {
+      "kind": "outro",
+      "start": 44,
+      "bars": 4
+     }
+    ]
+   }
+  },
+  {
+   "name": "station_11_0",
+   "label": "Sugarpop Plugg",
+   "title": "Bubblegum Pager",
+   "bpm": 146,
+   "found": 146.25,
+   "rms": -23.23349093135638,
+   "tp": -10.63424234169172,
+   "finite": true,
+   "sub": 0.8197292670948068,
+   "hi": 0.001176377242027664,
+   "cen": 156.3275970664769,
+   "ms": 57144,
+   "cost": {
+    "n": 587,
+    "ms": 68.5,
+    "max": 3.099999999976717,
+    "slow": 3
+   },
+   "info": {
+    "title": "Bubblegum Pager",
+    "sections": [
+     {
+      "kind": "intro",
+      "start": 0,
+      "bars": 4
+     },
+     {
+      "kind": "verse",
+      "start": 4,
+      "bars": 8
+     },
+     {
+      "kind": "hook",
+      "start": 12,
+      "bars": 8
+     },
+     {
+      "kind": "verse",
+      "start": 20,
+      "bars": 8
+     },
+     {
+      "kind": "hook",
+      "start": 28,
+      "bars": 8
+     },
+     {
+      "kind": "bridge",
+      "start": 36,
+      "bars": 4
+     },
+     {
+      "kind": "hook",
+      "start": 40,
+      "bars": 8
+     },
+     {
+      "kind": "outro",
+      "start": 48,
+      "bars": 4
+     }
+    ]
+   },
+   "profile": {
+    "sub": [
+     33.93503797722914,
+     7.753460443040152,
+     19.590541649081825,
+     5.370412648741912
+    ],
+    "mid": [
+     0.4993203496588631,
+     1.6193695342459573,
+     3.0470434249853864,
+     1.1832777036939763
+    ],
+    "hi": [
+     0.04557436973696764,
+     0.12724812204875569,
+     0.8730436605955096,
+     0.15941635398664994
+    ]
+   },
+   "section": {
+    "dr": 0.5946834992611763,
+    "ds": 1.5921268518434457
+   }
+  },
+  {
+   "name": "station_11_1",
+   "label": "Sugarpop Plugg",
+   "title": "Jellybean Coupe",
+   "bpm": 146,
+   "found": 146.25,
+   "rms": -22.93882556775804,
+   "tp": -10.45084422856726,
+   "finite": true,
+   "sub": 0.8002721970400671,
+   "hi": 0.0012503702177714068,
+   "cen": 166.5380465515129,
+   "ms": 56336,
+   "cost": {
+    "n": 587,
+    "ms": 49.10000000032596,
+    "max": 0.9000000000232831,
+    "slow": 0
+   },
+   "info": {
+    "title": "Jellybean Coupe",
+    "sections": [
+     {
+      "kind": "intro",
+      "start": 0,
+      "bars": 4
+     },
+     {
+      "kind": "hook",
+      "start": 4,
+      "bars": 8
+     },
+     {
+      "kind": "verse",
+      "start": 12,
+      "bars": 8
+     },
+     {
+      "kind": "hook",
+      "start": 20,
+      "bars": 8
+     },
+     {
+      "kind": "bridge",
+      "start": 28,
+      "bars": 4
+     },
+     {
+      "kind": "verse",
+      "start": 32,
+      "bars": 4
+     },
+     {
+      "kind": "hook",
+      "start": 36,
+      "bars": 8
+     },
+     {
+      "kind": "outro",
+      "start": 44,
+      "bars": 4
+     }
+    ]
+   }
+  }
+ ]
+}
