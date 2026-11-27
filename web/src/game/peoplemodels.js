@@ -127,3 +127,68 @@ export function farCoverage(pack, mask, size = 256) {
     tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
     return tex;
 }
+
+// ------------------------------------------------------------------ shoes (shoes.glb)
+// A glb as Blender wrote it and tools/blender/people/quantize_glb.mjs made it smaller: meshes by
+// name, each { attributes: { NAME: typed array (normalised integers made 0..1 or -1..1) }, index, extras },
+// and the images' bytes.
+export function parseGlb(bytes) {
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const jlen = dv.getUint32(12, true);
+    const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jlen)));
+    const binAt = 20 + jlen + 8;
+    const T = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
+    const N = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+    const view = (bvI) => { const bv = json.bufferViews[bvI]; return bytes.subarray(binAt + (bv.byteOffset || 0), binAt + (bv.byteOffset || 0) + bv.byteLength); };
+    const acc = (i) => {
+        const a = json.accessors[i], bv = json.bufferViews[a.bufferView], C = T[a.componentType], n = N[a.type];
+        const stride = bv.byteStride || n * C.BYTES_PER_ELEMENT, src = view(a.bufferView), out = new (a.normalized ? Float32Array : C)(a.count * n);
+        const sdv = new DataView(src.buffer, src.byteOffset + (a.byteOffset || 0));
+        const get = { 5120: (o) => sdv.getInt8(o), 5121: (o) => sdv.getUint8(o), 5122: (o) => sdv.getInt16(o, true), 5123: (o) => sdv.getUint16(o, true), 5125: (o) => sdv.getUint32(o, true), 5126: (o) => sdv.getFloat32(o, true) }[a.componentType];
+        const div = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 }[a.componentType];
+        for (let k = 0; k < a.count; k++) for (let c = 0; c < n; c++) { const v = get(k * stride + c * C.BYTES_PER_ELEMENT); out[k * n + c] = a.normalized ? Math.max(-1, v / div) : v; }
+        return out;
+    };
+    const meshes = {};
+    json.nodes.forEach((nd) => {
+        if (nd.mesh === undefined) return;
+        const m = json.meshes[nd.mesh], p = m.primitives[0], attributes = {};
+        for (const [k, i] of Object.entries(p.attributes)) attributes[k] = acc(i);
+        const mat = p.material !== undefined ? json.materials[p.material] : null;
+        const ti = mat && mat.pbrMetallicRoughness && mat.pbrMetallicRoughness.baseColorTexture ? json.textures[mat.pbrMetallicRoughness.baseColorTexture.index] : null;
+        const img = ti ? (ti.extensions && ti.extensions.EXT_texture_webp ? ti.extensions.EXT_texture_webp.source : ti.source) : null;
+        meshes[nd.name] = { attributes, index: acc(p.indices), extras: m.extras || {}, image: img };
+    });
+    const images = (json.images || []).map((im) => ({ bytes: view(im.bufferView), type: im.mimeType }));
+    return { meshes, images };
+}
+
+// The pack's shoes replaced by the ones in shoes.glb (same names, so the shops' items, the
+// roster and style.js are untouched). Each becomes a fitted mesh as the pack's own are: the
+// vertices of the near level and then those of the mid level, `idx` the near triangles and
+// `idx1` the mid ones; the base vertices the old shoe hid (del) and its scale references stay.
+export async function replaceShoes(P, bytes) {
+    const glb = parseGlb(bytes);
+    const done = [];
+    for (const name of Object.keys(glb.meshes)) {
+        if (name.endsWith('_lod1')) continue;
+        const old = P.fitted[name], m0 = glb.meshes[name], m1 = glb.meshes[`${name}_lod1`];
+        if (!old || old.kind !== 'shoes' || !m1) continue;
+        const n0 = m0.attributes._REFS.length / 3, n1 = m1.attributes._REFS.length / 3, nv = n0 + n1;
+        const refs = new Uint16Array(nv * 3), w = new Float32Array(nv * 3), off = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), map = new Uint16Array(nv);
+        [[m0, 0], [m1, n0]].forEach(([m, o]) => {
+            const A = m.attributes, os = m.extras.offScale || 1, n = A._REFS.length / 3;
+            for (let i = 0; i < n * 3; i++) { refs[o * 3 + i] = A._REFS[i]; w[o * 3 + i] = A._BARY[i]; off[o * 3 + i] = A._OFF[i] * os; }
+            for (let i = 0; i < n; i++) { uv[(o + i) * 2] = A.TEXCOORD_0[i * 2]; uv[(o + i) * 2 + 1] = 1 - A.TEXCOORD_0[i * 2 + 1]; map[o + i] = o + i; }
+        });
+        // (the weights of a vertex sum to one: 16-bit rounding is put back on the first)
+        for (let i = 0; i < nv; i++) w[i * 3] = 1 - w[i * 3 + 1] - w[i * 3 + 2];
+        const idx = Uint16Array.from(m0.index), idx1 = Uint16Array.from(m1.index, (v) => v + n0);
+        const tex = `r5_${name}.webp`;
+        const im = glb.images[m0.image];
+        if (im && typeof createImageBitmap === 'function') P.images.set(tex, await createImageBitmap(new Blob([im.bytes], { type: im.type }), { imageOrientation: 'flipY', premultiplyAlpha: 'none' }));
+        P.fitted[name] = { ...old, nv, refs, w, off, map, uv, idx, idx1, tex: P.images.has(tex) ? tex : old.tex, r5: true };
+        done.push(name);
+    }
+    return done;
+}
