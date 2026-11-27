@@ -32,6 +32,7 @@ import { planStyleSites } from './stylesites.js';
 import { rosterEntry, legacyMesh, HAIR_STYLES } from './humanroster.js';
 import { OUTFITS } from '../crime/record.js';
 import { applyBrands, brandSites } from '../data/clothing_brands.js';
+import { logoDataURL } from '../data/logos.js';
 
 const $ = (id) => document.getElementById(id);
 const cash = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
@@ -422,6 +423,8 @@ export class Style {
         else if (site.kind === 'barber') this.tab = 'hair';
         else this.tab = 'ink';
         $('sttitle').textContent = site.name;
+        // (the brand's mark beside the name: data/logos.js, the "Brand logos" setting)
+        { const url = site.brand && g.settings.logos !== false ? logoDataURL(site.store || site.brand, 64) : null; if (url) { const im = document.createElement('img'); im.src = url; im.alt = ''; im.style.cssText = 'height:1.3em;width:1.3em;vertical-align:-0.2em;margin-right:0.4em;background:#fff;border-radius:0.25em;padding:0.08em'; $('sttitle').prepend(im); } }
         $('stblurb').textContent = site.kind === 'clothes' ? site.blurb || BANDS[site.band].blurb : site.kind === 'barber' ? 'Cuts, colour, beards and eyebrows. Choose, look in the mirror, then pay.' : 'Choose where, then what. Nothing is inked until you pay. Removal is by laser, and costs.';
         this.show();
         this.greet(site);
@@ -557,7 +560,8 @@ export class Style {
             if (it.for === 'f' && !f) continue;
             const on = d.worn[it.slot] === it.id, have = d.owned.has(it.id), why = shop && !have ? this.locked(it) : null;
             const small = why ? `after you ${why}` : have ? (on ? 'wearing' : 'yours') : cash(it.price);
-            h += this.btn('item', it.id, `${this.dot(it.slot === 'hat' || it.slot === 'glasses' || it.slot === 'bag' || it.slot === 'mask' ? (it.slot === 'glasses' ? it.c[1] : it.c[0]) : it.color)}${esc(it.name)}`, on, small, !!why || (shop && !have && it.price > g.money && !on));
+            const mark = it.brand && g.settings.logos !== false ? logoDataURL(it.brand, 48) : null;
+            h += this.btn('item', it.id, `${mark ? `<img alt="" src="${mark}" style="height:1.1em;width:1.1em;vertical-align:-0.18em;margin-right:0.3em;background:#fff;border-radius:0.2em">` : ''}${this.dot(it.slot === 'hat' || it.slot === 'glasses' || it.slot === 'bag' || it.slot === 'mask' ? (it.slot === 'glasses' ? it.c[1] : it.c[0]) : it.color)}${esc(it.name)}`, on, small, !!why || (shop && !have && it.price > g.money && !on));
             if (on && it.note) notes = it.note;
             n++;
         }

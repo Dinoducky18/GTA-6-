@@ -7,6 +7,7 @@ import { FAC, FAC_INFO, FAC_LAYERS } from './styles.js';
 import { SIGN_NAMES } from './lots.js';
 import { HOTELS, FIRMS, signText } from '../data/brands.js';
 import { chainColors } from '../data/chains.js';
+import { logoFor, logosOn } from '../data/logos.js';
 
 function canvas(w, h) {
     const c = document.createElement('canvas');
@@ -399,7 +400,7 @@ export function makeSignAtlas(scale = 1) {
         ['#ffffff', '#c1121f'], ['#00509d', '#ffd500'], ['#3a5a40', '#f1faee'], ['#6a0572', '#ffffff'], ['#ffd166', '#222222'],
         ['#073b4c', '#06d6a0'], ['#ef476f', '#ffffff'], ['#222222', '#00abeb'], ['#e9edf2', '#0d3b66'],
     ];
-    const hotelSet = new Set(HOTELS), firmSet = new Set(FIRMS);
+    const hotelSet = new Set(HOTELS), firmSet = new Set(FIRMS), withLogos = logosOn();
     SIGN_NAMES.forEach((name, i) => {
         if (i >= SIGN_COLS * SIGN_ROWS) return;
         const cx = (i % SIGN_COLS) * CW, cy = Math.floor(i / SIGN_COLS) * CH;
@@ -416,10 +417,19 @@ export function makeSignAtlas(scale = 1) {
             ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 3 * scale;
             ctx.strokeRect(cx + pad + 4 * scale, cy + pad + 4 * scale, CW - pad * 2 - 8 * scale, CH - pad * 2 - 8 * scale);
         }
+        // (the brand's mark on a white badge at the left, the name beside it: data/logos.js, the "Brand logos" setting)
+        const logo = withLogos && !letters ? logoFor(shown) || logoFor(name) : null;
+        let ox = 0;
+        if (logo) {
+            const b = CH - pad * 2 - 10 * scale, bx = cx + pad + 8 * scale, by = cy + pad + 5 * scale;
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(bx, by, b, b);
+            logo.draw(ctx, bx + b * 0.08, by + b * 0.08, b * 0.84);
+            ox = (b + 10 * scale) / 2;
+        }
         let fs = CH * 0.56;
         ctx.font = `900 ${fs}px ${FONT}`;
         let tw = ctx.measureText(name).width;
-        const maxW = CW - pad * 2 - 24 * scale;
+        const maxW = CW - pad * 2 - 24 * scale - ox * 2;
         if (tw > maxW) { fs *= maxW / tw; ctx.font = `900 ${fs}px ${FONT}`; tw = ctx.measureText(name).width; }
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         if (letters) {
@@ -429,7 +439,7 @@ export function makeSignAtlas(scale = 1) {
             ctx.fillText(name, cx + CW / 2, cy + CH / 2 + 2);
         } else {
             ctx.fillStyle = fg;
-            ctx.fillText(name, cx + CW / 2, cy + CH / 2 + 2);
+            ctx.fillText(name, cx + CW / 2 + ox, cy + CH / 2 + 2);
             if (firmSet.has(shown)) { ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(cx + pad, cy + pad, CW - pad * 2, (CH - pad * 2) * 0.4); }
         }
     });

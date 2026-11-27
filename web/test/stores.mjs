@@ -121,6 +121,8 @@ try {
     const w0 = await state();
     check(w0.open && w0.title === 'Walmart', `E at the door of ${wm.name} opens Walmart's menu ("${w0.title}")`);
     await shot('stores_walmart_menu');
+    const mlogo = await page.evaluate(() => ({ on: window.__NH.settings.logos !== false, img: !!document.querySelector('#ipanelbody img.storelogo') }));
+    check(!mlogo.on || mlogo.img, `the store's mark in the menu's header (logos ${mlogo.on ? 'on' : 'off'})`);
     await click('#ipanelbody button[data-do="storebuy"][data-item="chicken"]');
     const w1 = await state();
     check(w1.health - w0.health >= 34.5 && w1.health - w0.health < 37 && w1.money === 5000 - 8,   // (+35; health also comes back by itself a little)
@@ -177,6 +179,35 @@ try {
     check(n1.owned && n1.worn === 'jordan4_red' && n0.money - n1.money === 210, `Jordan 4 Retro bought at Nike: owned and on ($${n0.money - n1.money})`);
     await click('#stfoot button[data-st="leave"]');
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { polling: 200, timeout: 60000 }).catch(() => {});
+
+    // ---------------------------------------------------------------- the brand marks (data/logos.js): a shirt on the shelf, a Shell station
+    const logos = await page.evaluate(() => ({ on: window.__NH.settings.logos !== false, menuLogo: !!document.querySelector('#ipanelbody img.storelogo') }));
+    if (logos.on && out) {
+        await goTo('style', 's.kind === "clothes" && s.store === "nike"');
+        await pressE('style');
+        await click('#sttabs button[data-v="tops"]');
+        await click('#stbody button[data-do="item"][data-v="tee_sky"]');
+        const marks = await page.evaluate(() => document.querySelectorAll('#stbody button[data-do="item"] img').length);
+        check(marks >= 2, `the brand's mark beside each Nike shirt on the shelf (${marks})`);
+        await shot('stores_nike_shirt');
+        await click('#stfoot button[data-st="leave"]');
+        await page.waitForFunction(() => window.__NH.state === 'playing', null, { polling: 200, timeout: 60000 }).catch(() => {});
+        // a petrol station with a Shell sign: the camera at the petrol lots in turn until one is lettered Shell
+        const lots = await page.evaluate(() => { const g = window.__NH, P = g.playerPos(); return g.world.lotsNear(P.x, P.z, 6000, (l) => l.place === 'petrol', 12).map((l) => ({ x: l.x, z: l.z })); });
+        let shell = null;
+        for (const l of lots) {
+            await page.evaluate((l) => { const g = window.__NH; g.player.place(l.x, g.world.groundAt(l.x, l.z, 500) + 0.05, l.z, 0); g.player.vel.set(0, 0, 0); }, l);
+            await page.waitForFunction((l) => window.__NH.stores.signsNear(l.x, l.z, 40).length > 0, l, { polling: 500, timeout: 120000 }).catch(() => {});
+            shell = await page.evaluate((l) => window.__NH.stores.signsNear(l.x, l.z, 40).find((s) => s.name === 'SHELL') || null, l);
+            if (shell) break;
+        }
+        if (shell) {
+            await page.evaluate((sg) => { const g = window.__NH, fx = Math.sin(sg.rot), fz = Math.cos(sg.rot), cx = sg.x + fx * 16, cz = sg.z + fz * 16; g.debugCam = { x: cx, y: g.world.groundAt(cx, cz) + 2.5, z: cz, yaw: Math.atan2(-fx, -fz), pitch: 0.08 }; const hud = document.getElementById('hud'); if (hud) hud.style.visibility = 'hidden'; }, shell);
+            await waitFrames(10);
+            await shot('stores_shell_station');
+            await page.evaluate(() => { const g = window.__NH; g.debugCam = null; const hud = document.getElementById('hud'); if (hud) hud.style.visibility = ''; });
+        } else console.log('   (no Shell station among the petrol lots tried)');
+    }
 
     // ---------------------------------------------------------------- the names: the map, the street, the phone
     const names = await page.evaluate(() => {

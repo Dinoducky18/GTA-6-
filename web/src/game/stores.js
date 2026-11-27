@@ -37,6 +37,8 @@ import { STORES as CLOTHES_STORES, sells, storeByName } from '../data/clothing_b
 import { planStoreSites } from './storesites.js';
 import { btn } from './panel.js';
 import { SIGN_NAMES } from '../world/lots.js';
+import { logoFor, logoCanvas, logoDataURL, logosOn } from '../data/logos.js';
+import { ICONS } from '../ui/maps.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const RING_R = 160, MAXR = 8;
@@ -71,6 +73,9 @@ export class Stores {
             if (g.parked) g.parked.clearAround(s.x, s.z, 3);
         }
         if (g.ui && g.ui.mapCategory) for (const [k, c] of Object.entries(STORE_CATS)) g.ui.mapCategory('store_' + k, { name: c.name, kind: c.kind, color: c.color, icon: c.icon });
+        this.logoBlips();
+        // the "Brand logos" setting (on by default; off: lettering only): signs change at the next start, menus and blips at once
+        if (g.ui && g.ui.addSettings) g.ui.addSettings(({ row, toggle }) => { if (g.settings.logos === undefined) g.settings.logos = true; row('Brand logos', toggle('logos'), 'The stores\' and brands\' marks on signs, menus, the maps and the clothes screen. Off: names in lettering only (signs change at the next start).'); });
         // rings at the doors near by: one instanced mesh (the clothes shops' ring and material kind)
         if (!act || !act.ringGeo) return;
         const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, opacity: 0.9 });
@@ -80,7 +85,16 @@ export class Stores {
         for (let i = 0; i < MAXR; i++) this.rings.setColorAt(i, _c.set(0xffffff));
         g.scene.add(this.rings);
     }
-    blips(out) { for (const s of this.sites) out.push(s.blip); }
+    blips(out) { if ((this.game.settings.logos !== false) !== this.logoState) this.logoBlips(); for (const s of this.sites) out.push(s.blip); }
+    // The brand's mark in the blips of the stores and the brand clothes shops (ui/maps.js ICONS: drawn in a box of -1 to 1).
+    logoBlips() {
+        const g = this.game, on = g.settings ? g.settings.logos !== false : true;
+        this.logoState = on;
+        globalThis.__SBS_LOGOS = on;
+        const reg = (name) => { const L = logoFor(name); if (!L || !ICONS) return null; const key = 'logo_' + L.id; if (!ICONS[key]) ICONS[key] = (c) => { c.save(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(0, 0, 1.25, 0, 7); c.fill(); L.draw(c, -0.95, -0.95, 1.9); c.restore(); }; return key; };
+        for (const s of this.sites) { const k = on ? reg(s.chain) : null; s.blip.icon = k || undefined; }
+        if (g.style) for (const s of g.style.sites) if (s.store && s.blip) { const k = on ? reg(s.store) : null; s.blip.icon = k || undefined; }
+    }
     siteById(id) { return this.sites.find((s) => s.id === id) || null; }
     counts() {
         const by = {};
@@ -121,7 +135,7 @@ export class Stores {
             if (score < bs) { bs = score; best = id; }
         }
         if (best < 0) { s.tries = (s.tries || 0) + 1; if (s.tries > 12) s.noPlace = true; return; }
-        const p = P.set(best, C.use, C.name, { store: s.id, chain: C.id, sign: { text: C.name, bg: C.bg, color: C.fg, scale: s.big ? 1.9 : 1.4 } });
+        const p = P.set(best, C.use, C.name, { store: s.id, chain: C.id, sign: { text: C.name, bg: C.bg, color: C.fg, scale: s.big ? 1.9 : 1.4, logo: logosOn() ? logoCanvas(C.id, 128) : null } });
         if (!p) { s.noPlace = true; return; }
         // (the hook for the building pieces: the chain on the building's record)
         const b = reg.rec(best);
@@ -188,6 +202,13 @@ export class Stores {
         }
         return null;
     }
+    // The signs within r metres of a point among the chunks in full detail: [{ name, x, y, z, rot }] (tests, other systems).
+    signsNear(x, z, r) {
+        const out = [], city = this.game.world && this.game.world.city;
+        if (!city || !city.live) return out;
+        for (const ch of city.live.values()) for (const sg of ch.signs || []) if (Math.abs(sg.x - x) < r && Math.abs(sg.z - z) < r) out.push({ name: SIGN_NAMES[sg.idx], x: sg.x, y: sg.y, z: sg.z, rot: sg.rot });
+        return out;
+    }
     chainAt(x, z) {
         let best = null, bd = 60 * 60;
         for (const s of this.sites) { const d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < bd) { bd = d; best = s; } }
@@ -227,7 +248,8 @@ export class Stores {
             wide: C.items.length > 9,
             render: () => {
                 const L = Lo();
-                let h = `<p class="small">${esc(C.blurb)}</p><p>Health <b>${Math.round(L.health)}</b> / 100${L.armour ? ` &nbsp; Armour <b>${Math.round(L.armour)}</b>` : ''}</p>`;
+                const url = g.settings.logos !== false ? logoDataURL(C.id, 96) : null;
+                let h = `${url ? `<img class="storelogo" alt="" src="${url}" style="float:right;width:3.2rem;height:3.2rem;background:#fff;border-radius:0.5rem;padding:0.2rem;margin:0 0 0.3rem 0.6rem">` : ''}<p class="small">${esc(C.blurb)}</p><p>Health <b>${Math.round(L.health)}</b> / 100${L.armour ? ` &nbsp; Armour <b>${Math.round(L.armour)}</b>` : ''}</p>`;
                 const aisles = [];
                 for (const it of C.items) if (!aisles.includes(it.aisle)) aisles.push(it.aisle);
                 for (const a of aisles) {
