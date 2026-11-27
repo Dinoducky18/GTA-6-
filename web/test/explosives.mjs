@@ -306,14 +306,23 @@ try {
     await ev(() => { const g = window.__NH; if (g.weapons.down) g.weapons.wake(); g.player.knock = 0; g.player.place(1150, g.world.groundAt(1150, -600, 1e9), -600, 0); g.rig.yaw = 0; });
     await frames(20);
     log('at the airfield', JSON.stringify(await ev(() => { const g = window.__NH, P = g.player.pos, c = g.camera.position; return { P: [P.x, P.z].map(Math.round), cam: [c.x, c.z].map(Math.round), mode: g.mode, down: g.weapons.down, live: g.ordnance.pool.filter((i) => i.live).map((i) => i.kind) }; })));
-    await ev(() => { const g = window.__NH; g.police.wanted = 5; g.crimes.response.setHelicopter('on'); if (!g.weapons.L.has('rpg7')) g.weapons.L.give('rpg7', 2); g.weapons.equip('rpg7', true); const it = g.weapons.item(); it.mag = 1; g.weapons.L.ammo.pg7 = 5; });
+    await ev(() => { const g = window.__NH; g.police.wanted = 5; g.crimes.response.setHelicopter('on'); window.__dp = g.weapons.damagePlayer; g.weapons.damagePlayer = () => {}; window.__bust = g.police.bust; g.police.bust = () => {}; if (!g.weapons.L.has('rpg7')) g.weapons.L.give('rpg7', 2); g.weapons.equip('rpg7', true); const it = g.weapons.item(); it.mag = 1; g.weapons.L.ammo.pg7 = 5; });
     await page.waitForFunction(() => !!window.__NH.crimes.response.heli, null, { timeout: 120000 });
     await frames(5);
+    // the helicopter held still 48 m ahead and 26 m up; the view turned onto it each moment (as a player's aim would be)
     await ev(() => {
-        const g = window.__NH, R = g.crimes.response;
-        window.__place = () => { const h = R.heli; if (!h || h.dead) return; const c = g.camera, f = c.getWorldDirection(new c.position.constructor()); h.x = c.position.x + f.x * 60; h.y = c.position.y + f.y * 60; h.z = c.position.z + f.z * 60; R.heliMesh.position.set(h.x, h.y, h.z); R.heliMesh.updateMatrixWorld(true); };
-        g.rig.pitch = 0.35;
-        window.__hold = setInterval(window.__place, 8);
+        const g = window.__NH, R = g.crimes.response, P = g.player.pos;
+        const at = { x: P.x + 8, y: P.y + 26, z: P.z + 48 };
+        window.__steady = true;
+        // (and the helicopter's own flying, each frame, puts it back there too)
+        const fly = R.updateHeli.bind(R);
+        R.updateHeli = (dt, game, Pp) => { fly(dt, game, Pp); const h = R.heli; if (h && !h.dead && window.__steady !== null) { h.x = at.x; h.y = at.y; h.z = at.z; R.heliMesh.position.set(h.x, h.y, h.z); R.heliMesh.updateMatrixWorld(true); } };
+        window.__unfly = () => { R.updateHeli = fly; };
+        window.__hold = setInterval(() => {
+            const h = R.heli; if (!h || h.dead) return;
+            h.x = at.x; h.y = at.y; h.z = at.z; R.heliMesh.position.set(h.x, h.y, h.z); R.heliMesh.updateMatrixWorld(true);
+            if (window.__steady) { const c = g.camera.position, tx = at.x - c.x, ty = at.y - c.y, tz = at.z - c.z; g.rig.yaw = Math.atan2(tx, tz); g.rig.pitch = Math.atan2(ty, Math.hypot(tx, tz)); }
+        }, 4);
     });
     await page.mouse.down({ button: 'right' });
     await secs(0.6);
@@ -321,10 +330,11 @@ try {
     const heli = await cost(() => new Promise((r) => { const g = window.__NH; r({ hp: g.crimes.response.heli.hp }); }), null, 0.1);
     // (held still where the sights are at the shot: the kick lifts the view after it, and the helicopter would fly on)
     await ev(() => { const g = window.__NH, O = g.ordnance; window.__rk = []; window.__rkT = setInterval(() => { const it = O.pool.find((i) => i.live && i.kind === 'rocket'); if (it && window.__rk.length < 40) window.__rk.push([+it.pos.x.toFixed(1), +it.pos.y.toFixed(1), +it.pos.z.toFixed(1)]); }, 50); });
-    await ev(() => { const g = window.__NH, R = g.crimes.response; clearInterval(window.__hold); window.__place(); g.ordnance.copOdds = 0; const h = R.heli, at = { x: h.x, y: h.y, z: h.z }; window.__hold = setInterval(() => { const h = R.heli; if (!h || h.dead) return; h.x = at.x; h.y = at.y; h.z = at.z; R.heliMesh.position.set(h.x, h.y, h.z); R.heliMesh.updateMatrixWorld(true); }, 4); });
+    await ev(() => { window.__NH.ordnance.copOdds = 0; });
     await page.mouse.down(); await secs(0.15); await page.mouse.up();
+    await ev(() => { window.__steady = false; });      // (the kick lifts the view after the shot)
     await page.waitForFunction(() => { const h = window.__NH.crimes.response.heli; return !h || h.dead; }, null, { timeout: 200000 }).catch(() => {});
-    await ev(() => clearInterval(window.__hold));
+    await ev(() => { clearInterval(window.__hold); window.__unfly(); const g = window.__NH; g.weapons.damagePlayer = window.__dp; g.police.bust = window.__bust; });      // (the player was kept from harm and arrest at five stars while the shot was set up)
     log('rocket path', JSON.stringify(await ev(() => { clearInterval(window.__rkT); const h = window.__NH.crimes.response.heli, c = window.__NH.camera.position; return { path: window.__rk.slice(0, 12), heli: h && [h.x, h.y, h.z].map((v) => +v.toFixed(1)), cam: [c.x, c.y, c.z].map((v) => +v.toFixed(1)) }; })));
     await ev(() => { window.__script.length = 0; });
     await secs(2);
