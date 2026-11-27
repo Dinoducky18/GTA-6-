@@ -124,12 +124,13 @@ def balcony_rail(lod):
             for x in (-0.49, 0.49):
                 bar(x, z - 0.009, x, z + 0.009)
     else:
-        # the rail as one dark panel front and sides, its top a bar
-        p.quad((-0.5, 0.0, D - 0.03), (0.5, 0.0, D - 0.03), (0.5, 1.0, D - 0.03), (-0.5, 1.0, D - 0.03), 'iron')
-        p.quad((0.5, 0.0, D - 0.03), (-0.5, 0.0, D - 0.03), (-0.5, 1.0, D - 0.03), (0.5, 1.0, D - 0.03), 'iron')
-        for x in (-0.49, 0.49):
-            p.quad((x, 0.0, 0.0), (x, 0.0, D - 0.03), (x, 1.0, D - 0.03), (x, 1.0, 0.0), 'iron')
-            p.quad((x, 0.0, D - 0.03), (x, 0.0, 0.0), (x, 1.0, 0.0), (x, 1.0, D - 0.03), 'iron')
+        # the rail as bars: a top rail and a bottom rail round the front and sides, a post at each corner and in the middle
+        y1 = 1.0
+        for (x0, z0, x1, z1) in [(-0.5, D - 0.03, 0.5, D - 0.03), (-0.49, 0.0, -0.49, D - 0.03), (0.49, 0.0, 0.49, D - 0.03)]:
+            p.beam((x0, y1, z0), (x1, y1, z1), 0.05, 'iron', sides=3)
+            p.beam((x0, 0.12, z0), (x1, 0.12, z1), 0.035, 'iron', sides=3)
+        for x in (-0.49, 0.0, 0.49):
+            p.beam((x, 0.0, D - 0.03), (x, y1, D - 0.03), 0.04, 'iron', sides=3)
     return add(p)
 
 
@@ -208,13 +209,15 @@ def fire_escape(lod):
         # the flight's hand rail
         p.beam((xa, 0.95, za + 0.32), (xb, H + 0.9, zb + 0.32), 0.035, 'iron')
     else:
-        # the rail as dark panels; the flight as one sloping slab
+        # the rails as bars, a post at each corner, the flight as two stringers and a sloping slab of treads
         for (x0, z0, x1, z1) in [(-W / 2, D, W / 2, D), (-W / 2, 0.02, -W / 2, D), (W / 2, 0.02, W / 2, D)]:
-            a, b, c, d = (x0, H, z0), (x1, H, z1), (x1, H + 0.95, z1), (x0, H + 0.95, z0)
-            p.quad(a, b, c, d, 'iron'); p.quad(b, a, d, c, 'iron')
+            p.beam((x0, H + 0.95, z0), (x1, H + 0.95, z1), 0.05, 'iron', sides=3)
+        for x in (-W / 2, W / 2):
+            p.beam((x, H - 0.08, D), (x, H + 0.95, D), 0.05, 'iron', sides=3)
         xa, xb = W / 2 - 0.25, -W / 2 + 0.75
-        a, b, c, d = (xa, 0.0, D * 0.2), (xa, 0.0, D * 0.8), (xb, H - 0.08, D * 0.8), (xb, H - 0.08, D * 0.2)
+        a, b, c, d = (xa, 0.0, D * 0.25), (xa, 0.0, D * 0.75), (xb, H - 0.08, D * 0.75), (xb, H - 0.08, D * 0.25)
         p.quad(a, b, c, d, 'iron'); p.quad(b, a, d, c, 'iron')
+        p.beam((xa, 0.95, D * 0.8), (xb, H + 0.9, D * 0.8), 0.04, 'iron', sides=3)
     return add(p)
 
 

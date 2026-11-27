@@ -24,14 +24,15 @@ import { buildingKit } from './rules.js';
 // per quality: the distance out to which pieces are detailed (L0), out to which they are drawn at all (L1), and the triangle budget
 export const KIT_Q = {
     verylow: { r0: 0, r1: 0, tris: 0 },
-    low: { r0: 16, r1: 75, tris: 40000 },
-    medium: { r0: 30, r1: 115, tris: 75000 },
-    high: { r0: 48, r1: 165, tris: 125000 },
-    ultra: { r0: 70, r1: 230, tris: 190000 },
+    low: { r0: 24, r1: 75, tris: 28000 },
+    medium: { r0: 32, r1: 115, tris: 60000 },
+    high: { r0: 48, r1: 165, tris: 100000 },
+    ultra: { r0: 70, r1: 230, tris: 160000 },
 };
 const NEAR_ONLY = 0.62;         // pieces marked near are drawn out to this share of r1 only
 const L0_H = 12;                // at the detailed level, pieces higher than this over the building's foot are drawn simple all the same
-const STEP_MS = 1.6;            // building and taking down in a frame, at most
+const STEP_MS = 1.2;            // building and taking down in a frame, at most
+const PLAN_MS = 1.0;            // working out placements in a frame, at most
 const _cos = Math.cos, _sin = Math.sin;
 
 class Slab {
@@ -117,7 +118,7 @@ export class BuildingKit {
         this.queue = [];
         this.lastX = 1e9; this.lastZ = 1e9; this.wait = 0;
         this.stateOf = null;            // (box) -> null (whole), { height } (metres still standing) or { ruin: true }: the destruction code's (game/buildings.js)
-        this.perf = { baked: 0, tris: 0, units: 0, ms: 0, max: 0 };
+        this.perf = { baked: 0, tris: 0, units: 0, ms: 0, max: 0, planMax: 0, placeMax: 0 };
         city.listeners.push({ add: (ch) => this.attach(ch), remove: (ch) => this.detach(ch) });
     }
 
@@ -217,15 +218,17 @@ export class BuildingKit {
         if (!this.ready) return;
         const t0 = performance.now();
         const dx = cx - this.lastX, dz = cz - this.lastZ;
-        if (dx * dx + dz * dz > 36 || ++this.wait > 30) this.plan(cx, cz);
+        if (dx * dx + dz * dz > 36 || ++this.wait > 30) { this.plan(cx, cz); const tp = performance.now() - t0; if (tp > this.perf.planMax) this.perf.planMax = tp; }
         let n = 0;
-        while (this.queue.length && performance.now() - t0 < STEP_MS) {
+        const end = t0 + STEP_MS;
+        while (performance.now() < end) {
+            if (this.filling) { if (!this.fill(end)) break; n++; continue; }
+            if (!this.queue.length) break;
             const u = this.queue.shift();
             if (!this.units.has(u.key) || u.want === u.lod) continue;
-            this.unbake(u);
-            if (u.want >= 0) this.bake(u, u.want);
-            n++;
+            if (u.want >= 0) this.bake(u, u.want); else this.unbake(u);
         }
+        if (!this.filling && performance.now() < end) this.compact(end);
         this.mesh.boundingSphere.center.set(cx, 30, cz);
         this.mesh.boundingSphere.radius = Math.max(this.on ? this.q.r1 : 0, this.farR) + 140;
         const ms = performance.now() - t0;
@@ -236,6 +239,8 @@ export class BuildingKit {
     // Which level each unit near the camera wants, nearest first, until the budget is spent.
     plan(cx, cz) {
         this.lastX = cx; this.lastZ = cz; this.wait = 0;
+        const t0 = performance.now();
+        let late = false;
         const q = this.q, R1 = q.r1, near = [], change = [];
         for (const list of this.byChunk.values()) {
             for (const u of list) {
@@ -243,7 +248,7 @@ export class BuildingKit {
                 u.lastD = d;
                 if (u.far) {
                     // (the pools: the simple level, out to their own distance, whatever the budget)
-                    if (!u.list) this.place(u);
+                    if (!u.list) { if (performance.now() - t0 > PLAN_MS) { late = true; continue; } this.place(u); }
                     u.want = d <= this.farR ? 1 : -1;
                     if (u.want !== u.lod) change.push(u);
                     continue;
@@ -254,7 +259,8 @@ export class BuildingKit {
         near.sort((a, b) => a.lastD - b.lastD);
         let budget = q.tris;
         for (const u of near) {
-            if (!u.list) this.place(u);
+            // (a big tower's placements take a few milliseconds to work out: what is left waits for the next frame)
+            if (!u.list) { if (performance.now() - t0 > PLAN_MS) { late = true; break; } this.place(u); }
             if (u.dead || !u.list.length) { u.want = -1; continue; }
             // 0 detailed, 1 simple, 2 simple without the small pieces (a unit at an edge keeps its level a little longer)
             let lod = u.lastD <= q.r0 || (u.lod === 0 && u.lastD < q.r0 + 4) ? 0 : u.lastD <= R1 * NEAR_ONLY || (u.lod === 1 && u.lastD < R1 * NEAR_ONLY + 6) ? 1 : 2;
@@ -268,10 +274,17 @@ export class BuildingKit {
         // the nearest first
         change.sort((a, b) => a.lastD - b.lastD);
         this.queue = change;
+        if (late) { this.lastX = 1e9; }        // (planned again next frame)
     }
 
     // The placements of a unit (worked out once; again after damage).
     place(u) {
+        const tq = performance.now();
+        this._place(u);
+        const d = performance.now() - tq;
+        if (d > this.perf.placeMax) this.perf.placeMax = d;
+    }
+    _place(u) {
         const list = [];
         if (u.b) {
             let height = null;
@@ -292,6 +305,8 @@ export class BuildingKit {
         u.c0 = c0; u.c1 = c1; u.c2 = c2;
     }
 
+    // Starts copying a unit's pieces at a level into a new range; fill() goes on with it, a few pieces at a time, over as
+    // many frames as it takes (the old range, if any, stays on screen until the new one is whole).
     bake(u, lod) {
         const list = u.list;
         const pieces = KIT.pieces;
@@ -304,20 +319,64 @@ export class BuildingKit {
             if (far && o.near) continue;
             n += pc[gi === 0 && o.y > lim ? 1 : gi].n;
         }
-        if (!n) { u.lod = lod; return; }
+        if (!n) { this.unbake(u); u.lod = lod; return; }
         const s = this.slab.alloc(n);
-        if (s < 0) { u.want = -1; return; }      // full (the budget keeps this from happening)
-        writePieces(list, gi, far, this.slab.pos.array, this.slab.nrm.array, this.slab.col.array, this.slab.mat.array, s, 127, 65535, 255, lim);
-        this.slab.mark(s, n);
-        u.range = [s, n];
-        u.lod = lod;
+        if (s < 0) { u.want = -1; this.unbake(u); return; }      // full (the budget keeps this from happening)
+        this.filling = { u, lod, gi, far, lim, s, n, i: 0, v: s };
+        this.slab.top = Math.max(this.slab.top, s + n);
+        this.slab.geo.setDrawRange(0, this.slab.top);
+    }
+
+    // Goes on copying the unit being filled until the time is up; true when it is done.
+    fill(end) {
+        const F = this.filling, u = F.u;
+        if (!this.units.has(u.key) || u.want !== F.lod || !u.list) {
+            // (the unit went or wants something else: the half-made range is given back)
+            this.slab.release(F.s, F.n);
+            this.filling = null;
+            return true;
+        }
+        const r = writePieces(u.list, F.gi, F.far, this.slab.pos.array, this.slab.nrm.array, this.slab.col.array, this.slab.mat.array, F.v, 127, 65535, 255, F.lim, F.i, end);
+        this.slab.mark(F.v, r.v - F.v);
+        F.v = r.v; F.i = r.i;
+        if (F.i < u.list.length) return false;
+        this.filling = null;
+        // the new range replaces the old one
+        if (u.range) this.slab.release(u.range[0], u.range[1]);
+        const had = u.lod >= 0;
+        u.range = [F.s, F.n];
+        u.lod = F.lod;
         this.slab.geo.setDrawRange(0, this.slab.top);
         // the boxes these pieces stand in for, out of their fields while they are there
-        this.hideFor(u, true);
+        if (!had) this.hideFor(u, true);
         this.perf.baked++;
+        return true;
+    }
+
+    // Closes the gaps the ranges given back leave (the buffer is drawn to its last range in use, gaps included): the
+    // range just after the first gap slides down into it, a range at a time, as long as the frame's time lasts.
+    compact(end) {
+        const S = this.slab;
+        let byStart = null;
+        while (S.top - S.used > Math.max(1500, S.used * 0.04) && performance.now() < end) {
+            const hole = S.free[0];
+            if (!hole || hole[0] >= S.top) return;
+            if (!byStart) { byStart = new Map(); for (const u of this.units.values()) if (u.range) byStart.set(u.range[0], u); }
+            const u = byStart.get(hole[0] + hole[1]);
+            if (!u) return;
+            const [s0, n] = u.range, h0 = hole[0], hn = hole[1];
+            for (const [a, k] of [[S.pos, 3], [S.nrm, 3], [S.col, 3], [S.mat, 4]]) a.array.copyWithin(h0 * k, s0 * k, (s0 + n) * k);
+            S.mark(h0, n);
+            byStart.delete(s0); u.range = [h0, n]; byStart.set(h0, u);
+            // the gap is now after it
+            S.free.shift(); S.used += hn;
+            S.release(h0 + n, hn);
+            S.geo.setDrawRange(0, S.top);
+        }
     }
 
     unbake(u) {
+        if (this.filling && this.filling.u === u) { this.slab.release(this.filling.s, this.filling.n); this.filling = null; }
         if (u.range) {
             this.slab.release(u.range[0], u.range[1]);
             this.slab.geo.setDrawRange(0, this.slab.top);
@@ -340,16 +399,19 @@ export class BuildingKit {
     stats() {
         let units = 0, pieces = 0, l0 = 0;
         for (const u of this.units.values()) if (u.lod >= 0) { units++; pieces += u.list ? u.list.length : 0; if (u.lod === 0) l0++; }
-        return { on: this.on, units, l0, pieces, tris: Math.round(this.slab.top / 3), used: Math.round(this.slab.used / 3), cap: Math.round(this.slab.cap / 3), queue: this.queue.length, ms: +this.perf.ms.toFixed(2), maxMs: +this.perf.max.toFixed(2) };
+        return { on: this.on, units, l0, pieces, tris: Math.round(this.slab.top / 3), used: Math.round(this.slab.used / 3), cap: Math.round(this.slab.cap / 3), queue: this.queue.length, ms: +this.perf.ms.toFixed(2), maxMs: +this.perf.max.toFixed(2), planMax: +this.perf.planMax.toFixed(2), placeMax: +this.perf.placeMax.toFixed(2) };
     }
 }
 
 // Copies the pieces of a list of placements, placed, into the arrays from vertex v (gi: the level of detail; skipNear: leave
 // out the pieces marked near). Normals, colours and material numbers are scaled by ns, cs, ms (the integer formats).
-export function writePieces(list, gi, skipNear, pa, na, ca, ma, v, ns, cs, ms, lim = 1e9) {
+export function writePieces(list, gi, skipNear, pa, na, ca, ma, v, ns, cs, ms, lim = 1e9, from = 0, end = Infinity) {
     const pieces = KIT.pieces;
     const round = ns > 1 ? Math.round : (x) => x;
-    for (const o of list) {
+    let i = from;
+    for (; i < list.length; i++) {
+        if ((i & 7) === 7 && end !== Infinity && performance.now() > end) break;
+        const o = list[i];
         const pc = pieces[o.p];
         if (!pc) continue;
         if (skipNear && o.near) continue;
@@ -386,7 +448,7 @@ export function writePieces(list, gi, skipNear, pa, na, ca, ma, v, ns, cs, ms, l
             v++;
         }
     }
-    return v;
+    return { v, i };
 }
 
 // One geometry of a list of placements (float attributes, as core/geom.js merge() makes them): the landmarks' own meshes.

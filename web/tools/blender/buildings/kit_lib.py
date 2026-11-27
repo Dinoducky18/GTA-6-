@@ -29,7 +29,7 @@ M = {
     'galv':    ((0.70, 0.72, 0.72), 0.45, 0.6, 0.0, 0.0),
     'case':    ((0.82, 0.83, 0.84), 0.50, 0.2, 0.0, 0.0),
     'grille':  ((0.20, 0.21, 0.22), 0.60, 0.4, 0.0, 0.0),
-    'glass':   ((0.10, 0.14, 0.18), 0.06, 0.85, 0.0, 0.0),
+    'glass':   ((0.36, 0.45, 0.52), 0.12, 0.35, 0.08, 0.0),      # (the props' material has no sky to mirror: a sky-tinted glass, faintly bright)
     'glassLit':((0.55, 0.52, 0.42), 0.10, 0.30, 0.6, 0.0),    # a shop window glowing at night
     'wood':    ((0.42, 0.30, 0.20), 0.80, 0.0, 0.0, 0.0),
     'woodPaint':((0.88, 0.86, 0.80), 0.70, 0.0, 0.0, 1.0),
@@ -207,6 +207,7 @@ def build_object(piece, wall=True, ao_rays=24, ao_dist=0.6, smooth_mats=()):
                 if occ: hit += d0.z
             ao = 1.0 - 0.75 * hit / sum(dd.z for dd in dirs)
             if m in ('lamp', 'glassLit', 'signLit', 'screen', 'clockFace', 'water'): ao = max(ao, 0.85)
+            if m == 'glass': ao = max(ao, 0.7)
             lin = [srgb_to_lin(c) * ao for c in base]
             loop[col] = (lin[0], lin[1], lin[2], 1.0)
             loop[mat] = (rough, metal, glow, tint)

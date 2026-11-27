@@ -2874,6 +2874,63 @@ detail costs (the same view at `uDetail` 0 to 3) and the buildings' build time; 
 buildings with a roof prop and with a roof feature (gable included) and the distinct looks, for this checkout or another (`NH_SRC=<its web/src>`).
 It needs the full build; look at every picture.
 
+### The building kit: real sills, cornices, balconies and rooftop plant near the player (`world/kit/`, `web/tools/blender/buildings/`)
+
+The facade shader paints every window, door and awning; seen up close and at a slant a painted wall is still flat. The kit
+adds real geometry where the shader paints those features, near the player only (the shader keeps doing the far look).
+
+| What | Where it goes (the rule) |
+| --- | --- |
+| Stone sill under every window, a hood over it on brick fronts | the shader's window grid (bays, storeys, sill height, half width per style; `rules.js` uses the same numbers and the same integer hash, `interiors/layout.js hh1`), lower storeys only (up to 26 m) |
+| Wall air-conditioning unit; balcony (iron rail, glass on modern blocks, rendered on Art Deco, hotels and stucco) | under the windows where the shader's hash puts its AC unit or balcony |
+| Fire escape (a landing and a flight a storey, a drop ladder) | the side wall of brick flats where the shader paints its landings |
+| Bay windows | on the front of some houses (ground floor) and brown-brick flats |
+| Entrance canopy and a wall lamp | over the door the shader paints and the interior cuts (`frontFace`) |
+| Shop fronts: the sign board's moulded cap and ledge (the painted shop name shows between), pilasters, stall risers, blade signs | every shop bay (`flags & 1`) |
+| Moulded cornice (old styles) or parapet with coping (flat modern styles), mitred at the corners | the roof line; where the generator built a plain cornice (`lots.js cornice`) it stands in for it |
+| Rooftop AC units with fans, stair houses with a door and lamp, turbine vents, water tanks on steel stands | in place of the plain boxes `lots.js roofStuff` builds (recorded with them, no random number drawn) |
+| Awnings with a valance and arms | in place of the awning slabs |
+| Petrol station canopy (brand colour band, lit soffit), pumps, the shop's glass front | `lots_county.js petrol` |
+| Church belfry and spire, barn ridge ventilator and barn doors, civic portico (hospitals, police and fire stations), hangar door gantry, terminal sun fins, stadium roof girders, the pier's balustrade | their generators |
+| Garden pools' water | in the kit's mesh at every quality, as far out as the old pools field drew them (that field is gone when the kit is there) |
+| The clock tower's top (balustrade, lantern of arches with a bell, copper roof, finial) and Meridian Tower's crown of fins | one mesh of the landmarks' material, in place of the old cone roof |
+
+**How it is drawn.** One mesh for the whole kit (`kit.js`): each building's pieces are copied, already placed, into a range
+of one shared buffer (as the roads share theirs), so the kit is one draw call however many pieces there are. It uses the
+street props' own material and program (`core/geom.js hintedMaterial`, an instanced mesh of one): no shader program is
+added. Buildings are filled nearest first within a triangle budget; close by the detailed models (level 0, the lower 12 m
+of a building), further out the simple ones (level 1), furthest the simple ones without the small pieces (sills, heads,
+AC units, vents, signs). Work a frame: at most 1 ms working out placements and 1.2 ms copying. The boxes a piece stands
+in for are left out of their own fields while it is there (`NearField.drop`). It casts no shadow (no extra shadow draw
+call; the pieces have their occlusion baked in). (Needs Discussion: shadows of balconies and cornices at Medium and up.)
+
+| Quality | detailed to | drawn to | triangle budget |
+| --- | --- | --- | --- |
+| Very low | off | off | 0 (pools only) |
+| Low | 16 m | 75 m | 40,000 |
+| Medium | 30 m | 115 m | 75,000 |
+| High | 48 m | 165 m | 125,000 |
+| Ultra | 70 m | 230 m | 190,000 |
+
+The frame floor takes the kit away with the walls' detail (its `veg` step sets `quality.detail` to 0: `city.setQuality`
+turns the kit off, the plain boxes come back). Damage: a building that loses storeys keeps the pieces of what still stands,
+a ruin has none (`game/buildings.js` gives the kit the destruction's state). The lite build carries the kit too (its painted
+facade has other windows: there only the pieces not tied to windows are placed).
+
+**The models** are made by `web/tools/blender/buildings/make_kit.py` (Blender's Python module, bpy 5.0, headless; every
+piece built from boxes, profiles and cylinders in the script, original designs) with the ambient occlusion baked into the
+vertex colours (rays against the piece and the wall it hangs on), then `pack_kit.mjs` makes the file small (16-bit
+positions, 8-bit normals and colours, `KHR_mesh_quantization`). `web/models/buildings/kit.glb` is committed; `build.mjs`
+embeds it (`buildingKit()`, the block `nh-bkit`, `--no-bkit` leaves it out) and `world/kit/pieces.js` reads it at start-up.
+`preview_kit.py` renders a contact sheet of the pieces. Names and order: `world/kit/names.js` (new pieces go at the end).
+
+**Tests.** `districts.mjs` (node) reads the model file and checks every piece, and checks the generators' records and the
+rules' placements in seven chunks (finite, near their building); `floorgame.mjs` checks the kit follows the floor's ladder;
+`buildings_look.mjs` prints the kit's numbers per view (`kit`: buildings, pieces, triangles) and has two new groups,
+`landmarks` (Meridian Tower, the clock tower, the terminal, the stadium, the pier from 30 and 300 m, day and night) and
+`special` (petrol station, barn, church, hangar, hospital, police from 5 and 30 m), and a list of each view's draw calls
+by mesh (`calls`).
+
 ## Building
 
 ```
