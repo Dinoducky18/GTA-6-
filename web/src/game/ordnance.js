@@ -553,6 +553,7 @@ export class Ordnance {
         this.stats.booms++;
         this.lastBoom = { x, y, z, kind, t: g.realTime };
         if (D) D.blast(x, y, z, E, R, { byPlayer: by });
+        const tBlast = performance.now();
         const cam = g.camera.position, dist = Math.hypot(x - cam.x, y - cam.y, z - cam.z);
         // the light and the flash: the destruction's one lamp (no new light), bright sprites
         if (W) {
@@ -599,6 +600,7 @@ export class Ordnance {
             // a small one: the traffic beside it stops (the cars become real and take the push next time)
             for (const a of g.traffic.agents.slice()) if (Math.hypot(a.x - x, a.z - z) < R * 0.4) { const car = g.traffic.toPhysics(a, g); car.controls.brake = 1; car.npcBrake = true; }
         }
+        const tCars = performance.now();
         // shrapnel: a pipe bomb throws bits of its casing
         if (d.shrapnel && W) {
             for (let k = 0; k < d.shrapnel; k++) {
@@ -614,7 +616,7 @@ export class Ordnance {
         // (once the police know, it is a three-star matter and an armed one, whoever told them)
         if (by && g.police && g.police.wanted > 0 && g.police.wanted < 3) g.police.raise(0, 3, g.playerPos(), true);
         const ms = performance.now() - t0;
-        if (ms > this.stats.maxBoomMs) this.stats.maxBoomMs = ms;
+        if (ms > this.stats.maxBoomMs) { this.stats.maxBoomMs = ms; this.stats.boomParts = { blast: +(tBlast - t0).toFixed(1), cars: +(tCars - tBlast).toFixed(1), kind }; }
     }
 
     // ------------------------------------------------------------------ stun grenade

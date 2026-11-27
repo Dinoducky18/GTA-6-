@@ -86,6 +86,8 @@ try {
     await ev(() => { const g = window.__NH; g.hour = 13; if (g.world.setHour) try { g.world.setHour(13); } catch (e) { /* the clock moves itself */ } });
     await frames(10);
 
+    let crowd = null, five = null;
+    if (process.env.NH_ONLY !== 'heli') {
     // 2. C-4 on a car: it rides with the car, the remote sets it off, the car is a burning wreck, three stars
     const car1 = await ev(() => {
         const g = window.__NH, O = g.ordnance, P = g.player.pos, yaw = g.rig.yaw;
@@ -154,7 +156,7 @@ try {
         const e = nr.edge, A = g.world.plan.nodes[e.a], B = g.world.plan.nodes[e.b];
         const dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len, t = Math.min(e.len - 20, Math.max(20, nr.t * e.len));
         const x = A.x + dx * t, z = A.z + dz * t, y = g.weapons.surfaceY(x, z, g.world.groundAt(x, z, 1e9) + 1);
-        g.player.place(x + dz * 9, g.world.groundAt(x + dz * 9, z - dx * 9, 1e9), z - dx * 9, 0);
+        g.player.place(x + dz * 22, g.world.groundAt(x + dz * 22, z - dx * 22, 1e9), z - dx * 22, 0);
         // (only the test's car may set it off: the traffic and the people near are cleared, and kept away)
         window.__clear = () => { if (g.traffic) for (const a of g.traffic.agents.slice()) if (Math.hypot(a.x - x, a.z - z) < 60) g.traffic.remove(a); if (g.peds) for (let i = g.peds.list.length - 1; i >= 0; i--) { const p = g.peds.list[i]; if (Math.hypot(p.x - x, p.z - z) < 12) g.peds.remove(i); } for (const v of g.vehicles) if (v !== g.vehicle && v !== window.__car2 && Math.hypot(v.group.position.x - x, v.group.position.z - z) < 8) v.group.position.x += 30; };
         window.__clear(); window.__clearT = setInterval(window.__clear, 50);
@@ -179,6 +181,7 @@ try {
     });
     await page.waitForFunction((b) => window.__NH.ordnance.stats.booms > b, armed.booms, { timeout: 200000 }).catch(() => {});
     await ev(() => clearInterval(window.__clearT));
+    log('after the mine: player', JSON.stringify(await ev(() => { const g = window.__NH; return { hp: g.weapons.health, down: g.weapons.down, state: g.state }; })));
     const mine2 = await ev(() => { const g = window.__NH, O = g.ordnance, c = window.__car2; return { booms: O.stats.booms, left: O.placed('mine'), d: Math.hypot(c.group.position.x - window.__mine.x, c.group.position.z - window.__mine.z), wreck: !!c.wreck }; });
     log(JSON.stringify(mine2));
     check(mine2.booms > armed.booms && mine2.left === 0, 'a passing car sets the mine off');
@@ -188,7 +191,7 @@ try {
     await clearWanted();
 
     // 5. a grenade cooked until it goes off in the hand (N held)
-    const cook0 = await ev(() => { const g = window.__NH; g.weapons.equip('m67', true); g.weapons.L.armour = 100; g.weapons.health = 100; return { n: g.ordnance.count('frag'), inHand: g.ordnance.stats.inHand, hp: g.weapons.health }; });
+    const cook0 = await ev(() => { const g = window.__NH, L = g.weapons.L; if (g.weapons.down) g.weapons.wake(); if (!L.has('m67')) L.give('m67', 0); L.ammo.frag = 12; g.weapons.equip('m67', true); g.weapons.L.armour = 100; g.weapons.health = 100; return { n: g.ordnance.count('frag'), inHand: g.ordnance.stats.inHand, hp: g.weapons.health }; });
     await page.mouse.move(400, 225);
     await page.keyboard.down('n');
     await secs(1.0);
@@ -239,13 +242,13 @@ try {
     check(nearSmoke.r > 5 && nearSmoke.life === 25, `it is thick and lasts 25 s (radius ${nearSmoke.r.toFixed(1)} m)`);
 
     // 8. the frame cost: smoke in a crowd, five C-4 charges at once in a busy street
-    const crowd = await cost(() => {
+    crowd = await cost(() => {
         const g = window.__NH, O = g.ordnance, P = g.player.pos;
         for (let k = 0; k < 3; k++) O.throwOne('smoke', 0.2, true, new P.constructor(P.x + 6 + k * 4, P.y + 1, P.z + 3), new P.constructor(0, 0, 0));
         return { peds: g.peds.list.length, cars: g.vehicles.length + (g.traffic ? g.traffic.agents.length : 0) };
     }, null, 4);
     log('smoke in a crowd:', JSON.stringify(crowd));
-    const five = await cost(() => {
+    five = await cost(() => {
         const g = window.__NH, O = g.ordnance, P = g.player.pos, yaw = g.rig.yaw;
         g.weapons.health = 100; g.weapons.L.armour = 100;
         for (let k = 0; k < 5; k++) {
@@ -273,6 +276,7 @@ try {
         const car = g.spawnCar('saloon', x, z, Math.atan2(dz, -dx), {});
         car.place(x, g.world.groundAt(x, z, 1e9), z, Math.atan2(dz, -dx));
         window.__car3 = car;
+        if (!g.weapons.L.has('homing')) g.weapons.L.give('homing', 2);
         g.weapons.equip('homing', true);
         const it = g.weapons.item(); it.mag = 1;
         window.__aim = setInterval(() => { const c = window.__car3, cam = g.camera; const tx = c.group.position.x - cam.position.x, ty = c.group.position.y + 0.6 - cam.position.y, tz = c.group.position.z - cam.position.z; g.rig.yaw = Math.atan2(tx, tz); g.rig.pitch = Math.atan2(ty, Math.hypot(tx, tz)); }, 8);
@@ -296,10 +300,13 @@ try {
     check(hom2.kind === 'homing' && hom2.d >= 0 && hom2.d < 5 && hom2.wreck, 'the rocket follows the car and blows it up');
     await clearWanted();
 
+    }
     // 10. a rocket brings the police helicopter down (the heli.mjs set-up: the open airfield)
-    await ev(() => { const g = window.__NH; g.player.place(1150, g.world.groundAt(1150, -600, 1e9), -600, 0); });
+    await foot();
+    await ev(() => { const g = window.__NH; if (g.weapons.down) g.weapons.wake(); g.player.knock = 0; g.player.place(1150, g.world.groundAt(1150, -600, 1e9), -600, 0); g.rig.yaw = 0; });
     await frames(20);
-    await ev(() => { const g = window.__NH; g.police.wanted = 5; g.crimes.response.setHelicopter('on'); g.weapons.equip('rpg7', true); const it = g.weapons.item(); it.mag = 1; g.weapons.L.ammo.pg7 = 5; });
+    log('at the airfield', JSON.stringify(await ev(() => { const g = window.__NH, P = g.player.pos, c = g.camera.position; return { P: [P.x, P.z].map(Math.round), cam: [c.x, c.z].map(Math.round), mode: g.mode, down: g.weapons.down, live: g.ordnance.pool.filter((i) => i.live).map((i) => i.kind) }; })));
+    await ev(() => { const g = window.__NH; g.police.wanted = 5; g.crimes.response.setHelicopter('on'); if (!g.weapons.L.has('rpg7')) g.weapons.L.give('rpg7', 2); g.weapons.equip('rpg7', true); const it = g.weapons.item(); it.mag = 1; g.weapons.L.ammo.pg7 = 5; });
     await page.waitForFunction(() => !!window.__NH.crimes.response.heli, null, { timeout: 120000 });
     await frames(5);
     await ev(() => {
@@ -312,13 +319,17 @@ try {
     await secs(0.6);
     await pic('rpg_aim');
     const heli = await cost(() => new Promise((r) => { const g = window.__NH; r({ hp: g.crimes.response.heli.hp }); }), null, 0.1);
-    await ev(() => { clearInterval(window.__hold); window.__place(); window.__NH.ordnance.copOdds = 0; });      // (held where the sights are at the shot: the kick lifts the view after it)
+    // (held still where the sights are at the shot: the kick lifts the view after it, and the helicopter would fly on)
+    await ev(() => { const g = window.__NH, O = g.ordnance; window.__rk = []; window.__rkT = setInterval(() => { const it = O.pool.find((i) => i.live && i.kind === 'rocket'); if (it && window.__rk.length < 40) window.__rk.push([+it.pos.x.toFixed(1), +it.pos.y.toFixed(1), +it.pos.z.toFixed(1)]); }, 50); });
+    await ev(() => { const g = window.__NH, R = g.crimes.response; clearInterval(window.__hold); window.__place(); g.ordnance.copOdds = 0; const h = R.heli, at = { x: h.x, y: h.y, z: h.z }; window.__hold = setInterval(() => { const h = R.heli; if (!h || h.dead) return; h.x = at.x; h.y = at.y; h.z = at.z; R.heliMesh.position.set(h.x, h.y, h.z); R.heliMesh.updateMatrixWorld(true); }, 4); });
     await page.mouse.down(); await secs(0.15); await page.mouse.up();
     await page.waitForFunction(() => { const h = window.__NH.crimes.response.heli; return !h || h.dead; }, null, { timeout: 200000 }).catch(() => {});
+    await ev(() => clearInterval(window.__hold));
+    log('rocket path', JSON.stringify(await ev(() => { clearInterval(window.__rkT); const h = window.__NH.crimes.response.heli, c = window.__NH.camera.position; return { path: window.__rk.slice(0, 12), heli: h && [h.x, h.y, h.z].map((v) => +v.toFixed(1)), cam: [c.x, c.y, c.z].map((v) => +v.toFixed(1)) }; })));
     await ev(() => { window.__script.length = 0; });
     await secs(2);
     const heliCost = await ev(() => { const s = window.__script.slice().sort((a, b) => a - b); return { n: s.length, p50: s[Math.floor(s.length / 2)], p99: s[Math.min(s.length - 1, Math.floor(s.length * 0.99))], max: s[s.length - 1] }; });
-    const heli2 = await ev(() => { const g = window.__NH, R = g.crimes.response, h = R.heli; return { dead: !!(h && h.dead), launched: g.ordnance.stats.launched, kind: g.ordnance.lastBoom && g.ordnance.lastBoom.kind }; });
+    const heli2 = await ev(() => { const g = window.__NH, R = g.crimes.response, h = R.heli, B = g.ordnance.lastBoom; return { dead: !!(h && h.dead), launched: g.ordnance.stats.launched, kind: B && B.kind, boomToHeli: h && B ? Math.hypot(B.x - h.x, B.y - h.y, B.z - h.z) : -1 }; });
     await page.mouse.up({ button: 'right' });
     log(JSON.stringify({ heli, heli2, heliCost }));
     log('heaviest frames:', JSON.stringify(await ev(() => window.__NH.perf.summary().heavy.slice(0, 3).map((h) => ({ script: +h.script.toFixed(1), parts: h.parts.map((p) => `${p[0]} ${p[1].toFixed(1)}`) })))));
