@@ -9,7 +9,7 @@
 | 1.3 | Light aircraft and boat | New Blender models: a high-wing four-seat aircraft (spinning propeller) and a centre-console boat (twin outboards, T-top, rails). 3 levels of detail each. |
 | 1.4 | Cost | Draw calls and triangles for traffic are the same as before at every quality level. No new textures and no new shader programs. The helicopter now costs 3 draw calls instead of 16. |
 | 1.5 | File size | Full game 46.80 MB → 51.02 MB (+4.22 MB, limit +15 MB). Lite 6.48 MB → 10.70 MB. |
-| 1.6 | Tests | All the requested tests pass on the final build (one known-flaky test passed when rerun). See section 6.0. |
+| 1.6 | Tests | All the requested tests pass on the final build, with two exceptions. `uicheck` (known flaky) passed when rerun. `cars_ground` fails one check (the semi does not reach the wall), and the starting build fails it the same way. See section 6.0. |
 | 1.7 | Not done | New body shapes for the cars themselves, the jets, the jet ski and the motorbikes. See section 7.0 and the decision in 2.3 **(Needs Discussion)**. |
 
 ## 2.0 What looked poor before (audit)
@@ -173,7 +173,7 @@ The small differences either way come from traffic: cars are in different places
 | `NH_SMALL=1 NH_NOSHOTS=1 crimes.mjs` | 0 | |
 | `carperf.mjs counts` | 0 | now also measures a street of 40 |
 | `vehlook.mjs` (new) | 0 | pictures of the new models near, mid, far, day and night |
-| `cars_ground.mjs` | CARS_GROUND_RESULT | |
+| `cars_ground.mjs` | 1 | One failure: "semi did not reach the wall" (crash part). The round's starting build fails the same way (`NH_KINDS=semi cars_ground.mjs crash`: exit 1 on both), so this round did not cause it **(Needs Discussion: the semi's crash run needs a longer run-up)**. Every other limit passes; the 4 "KNOWN OPEN" landing items are listed as before. |
 
 ## 7.0 Not done, or not verifiable here
 
@@ -184,4 +184,5 @@ The small differences either way come from traffic: cars are in different places
 | 7.3 | Motorbikes, jet ski, the three jets | Unchanged |
 | 7.4 | Real graphics chip | Everything was measured with software rendering. Draw calls, triangles and programs do not depend on the chip. Frame times on the owner's Intel HD 620 laptop were not measured **(Needs Discussion: a check on that laptop is recommended)**. |
 | 7.5 | Shading on paint reflections | The baked shading darkens colour but not the sky reflection on the clear coat, so very glossy dark cars show it less. |
-| 7.6 | Generator changes after this round | If anyone changes the car generator, the shading tables must be re-baked (two commands, README "Vehicles modelled in Blender"). Until then that model simply shows without shading, and `carao.test.mjs` fails to flag it. |
+| 7.6 | Generator changes after this round | If anyone changes the car generator, the shading tables must be re-baked (two commands, README "Vehicles modelled in Blender"). Until then that model simply shows without shading, and `carao.test.mjs` fails to flag it.
+| 7.7 | `cars_ground.mjs` semi crash run | Fails before and after this round (see 6.0) **(Needs Discussion)** | |
