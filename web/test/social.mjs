@@ -19,6 +19,8 @@
 //   tv      in a bar (the set on its wall): the report on the television, seen from in front of it
 //   save    the feed, the followers and fame are saved and come back; an old save and rubbish load
 //   cost    the rolling record's time per frame (bar: well under 0.2 ms)
+//
+// NH_SLOW=4 runs it with the page's processor slowed four times (it waits on the game, not the clock).
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -41,6 +43,8 @@ const log = (s) => console.log(`[social] ${s}`);
 
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage({ viewport: { width: 800, height: 450 } });
+// NH_SLOW=4: the page's processor slowed four times (a slower machine than this one)
+if (Number(process.env.NH_SLOW) > 1) { const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.NH_SLOW) }); }
 page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
 page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|pointer lock|PointerLock/i.test(m.text())) console.log(`  console error: ${m.text().slice(0, 200)}`); });
 const ev = (fn, arg) => page.evaluate(fn, arg);
@@ -113,11 +117,13 @@ try {
         await ready();
         await frames(20);      // (the record fills, the people stand)
         await launch();
-        for (let k = 0; k < 6; k++) {
-            await frames(15);
+        // (wait on the game, not the clock: up to 80 short steps, until someone films or the car has long stopped)
+        for (let k = 0, still = 0; k < 80; k++) {
+            await frames(5);
             const dbg = await ev(() => { const g = window.__NH, T = window.__T, c = T.car.group.position, S = g.social; return { inc: S.stats.incidents, filmers: S.filmers.length, filmed: S.stats.filmed, pend: S.pending.length, car: [Math.round(c.x - T.target.x), Math.round(c.z - T.target.z)], v: Math.round(Math.hypot(T.car.vel.x, T.car.vel.z)), peds: T.made.map((p) => p.mode + ':' + Math.round(Math.hypot(p.x - T.target.x, p.z - T.target.z))).join(' '), mode: g.mode, rt: Math.round(g.realTime), stop: S.lastStop }; });
-            log(`waiting ${JSON.stringify(dbg)}`);
+            if (k % 6 === 0) log(`waiting ${JSON.stringify(dbg)}`);
             if (dbg.filmers || dbg.filmed) break;
+            if (dbg.v < 1 && ++still > 12) break;
         }
         const f = await ev(() => { const g = window.__NH, S = g.social, F = S.filmers[0]; if (!F) return null; const p = F.p; return { n: S.filmers.length, gesture: g.people.gestureOf(p), held: g.people.pedFigs.get(p) ? g.people.pedFigs.get(p).fig.held === F.hand.mesh : null, mode: p.mode, facing: Math.abs(((Math.atan2(F.at.x - p.x, F.at.z - p.z) - p.yaw + 9 * Math.PI) % (2 * Math.PI)) - Math.PI) < 0.3, dist: Math.round(Math.hypot(F.at.x - p.x, F.at.z - p.z)), incidents: S.stats.incidents }; });
         log(`filmers ${JSON.stringify(f)}`);
@@ -133,7 +139,8 @@ try {
         log(`clip ${JSON.stringify(c1)}`);
         check(c1 && c1.replay && c1.n >= 40, 'a clip with its replay record appears in the feed');
         check(c1 && c1.comments >= 4 && c1.user && c1.text, 'the clip has a username, a caption and comments');
-        await frames(30);
+        await ev(() => { const p = window.__NH.social.posts.find((x) => x.kind === 'clip'); if (p) window.__l0 = p.likes; });
+        await until(() => { const p = window.__NH.social.posts.find((x) => x.kind === 'clip'); return p && p.likes > window.__l0; }, null, 120000).catch(() => {});
         const l2 = await ev(() => { const p = window.__NH.social.posts.find((x) => x.kind === 'clip'); return p ? p.likes : 0; });
         check(c1 && l2 > c1.likes, `its likes climb (${c1 && c1.likes} -> ${Math.round(l2)})`);
     }
@@ -141,9 +148,15 @@ try {
     // ------------------------------------------------------------------ replay
     if (run('replay')) {
         // out of the car, the phone out, the Feed app, the first clip: Enter
-        await ev(() => { const g = window.__NH, v = g.vehicle; if (v) { v.vel.set(0, 0, 0); } });
-        await key('KeyT');
-        await until(() => window.__NH.phone.isOpen);
+        // (still, and nothing that refuses the phone: a chase of three stars, the air)
+        await ev(() => { const g = window.__NH, v = g.vehicle; if (v) { v.vel.set(0, 0, 0); if (v.angVel) v.angVel.set(0, 0, 0); } if (g.police) g.police.wanted = 0; });
+        await frames(5);
+        for (let k = 0; k < 6 && !(await ev(() => window.__NH.phone.isOpen)); k++) {
+            await ev(() => { const g = window.__NH; if (g.police) g.police.wanted = 0; if (g.vehicle) g.vehicle.vel.set(0, 0, 0); });
+            await key('KeyT');
+            await frames(4);
+        }
+        await until(() => window.__NH.phone.isOpen, null, 60000);
         const i = await ev(() => window.__NH.phone.apps.findIndex((a) => a.id === 'feed'));
         await key('ArrowDown', Math.floor(i / 3)); await key('ArrowRight', i % 3); await key('Enter');
         await until(() => { const ph = window.__NH.phone; return ph.view && ph.view.app === 'feed'; }, null, 30000);
@@ -206,23 +219,28 @@ try {
 
     // ------------------------------------------------------------------ fame
     if (run('fame')) {
-        const f0 = await ev(() => ({ fame: window.__NH.social.fame, followers: window.__NH.social.followers, money: window.__NH.money, msgs: window.__NH.phone.messages.length }));
-        // two more crashes (three clips in all), each in front of people
-        for (let k = 0; k < 3; k++) {
-            const have = await ev(() => window.__NH.social.posts.filter((p) => p.kind === 'clip' && p.clip && p.clip.kind === 'crash').length);
-            if (have >= 3) break;
-            await ev(() => { const S = window.__NH.social; S.lastKind = {}; S.lastClip = -1e9; });
-            await setupCrash(26);
-            await ready();
-            await frames(20);
-            await launch();
-            await until((h) => window.__NH.social.posts.filter((p) => p.kind === 'clip' && p.clip && p.clip.kind === 'crash').length > h, have, 120000).catch(() => {});
+        const f0 = await ev(() => ({ fame: window.__NH.social.fame, followers: window.__NH.social.followers, money: window.__NH.money }));
+        // three clips in all: the first was a real crash; the others are crashes reported where people stand
+        // (the same filming path, without driving a car each time: slow machines take minutes for that)
+        const clipsOf = () => ev(() => window.__NH.social.posts.filter((p) => p.kind === 'clip').length);
+        for (let k = 0; k < 6 && (await clipsOf()) < 3; k++) {
+            const have = await clipsOf();
+            await ev(() => {
+                const g = window.__NH, S = g.social, T = window.__T, peds = g.peds;
+                S.lastKind = {}; S.lastClip = -1e9;
+                for (const f of S.filmers.slice()) S.stopFilming(f);
+                S.filmers.length = 0;
+                for (let i = 0; i < 4; i++) { const p = peds.spawnAt(T.e, i % 2 ? 1 : -1, Math.max(peds.inset0(T.e) + 0.5, Math.min(peds.inset1(T.e) - 0.5, T.t0 + 20 + i * 5)), 1); if (p) { p.mode = 'idle'; p.idle = 60; } }
+                S.incident('crash', { x: T.target.x, y: g.world.groundAt(T.target.x, T.target.z), z: T.target.z }, { weight: 1.2 });
+            });
+            await until((h) => window.__NH.social.posts.filter((p) => p.kind === 'clip').length > h, have, 120000).catch(() => {});
         }
-        // the likes run their course (and the followers with them)
+        // the likes run their course (and the followers they carry come with them)
         await ev(() => { for (const p of window.__NH.social.posts) p.likes = Math.max(p.likes, p.target - 1); });
-        await frames(10);
-        const f1 = await ev(() => { const S = window.__NH.social, g = window.__NH; return { fame: S.fame, name: S.levelName, followers: Math.round(S.followers), clips: S.posts.filter((p) => p.kind === 'clip').length, money: g.money, sponsor: g.phone.messages.find((m) => m.kind === 'sponsor') }; });
-        log(`fame ${JSON.stringify(f0)} -> ${JSON.stringify(f1)}`);
+        await until((f) => window.__NH.social.fame > f, f0.fame, 120000).catch(() => {});
+        await until(() => window.__NH.phone.messages.some((m) => m.kind === 'sponsor'), null, 30000).catch(() => {});
+        const f1 = await ev(() => { const S = window.__NH.social, g = window.__NH; return { fame: S.fame, name: S.levelName, followers: Math.round(S.followers), clips: S.posts.filter((p) => p.kind === 'clip').length, money: g.money, sponsor: g.phone.messages.find((m) => m.kind === 'sponsor') || null }; });
+        log(`fame ${JSON.stringify(f0)} -> ${JSON.stringify({ ...f1, sponsor: f1.sponsor && f1.sponsor.from })}`);
         check(f1.clips >= 3, `three clips in the feed (${f1.clips})`);
         check(f1.fame > f0.fame, `fame goes up after three clips (${f0.fame} -> ${f1.fame}, ${f1.followers} followers)`);
         check(!!f1.sponsor && f1.money > f0.money, 'a sponsor writes and pays at the new level');
@@ -250,12 +268,12 @@ try {
         log(`streamer ${JSON.stringify(st)}`);
         check(st && st.live && st.gesture === 'stream', `a townsperson livestreams in the street, a LIVE post in the feed (${st && st.title})`);
         if (st) {
-            await ev(() => { const g = window.__NH, p = g.social.streamer.p; const cx = p.x + Math.sin(p.yaw) * 2.6 + Math.cos(p.yaw) * 1.2, cz = p.z + Math.cos(p.yaw) * 2.6 - Math.sin(p.yaw) * 1.2; g.debugCam = { x: cx, y: (p.y || 0) + 1.6, z: cz, yaw: Math.atan2(p.x - cx, p.z - cz), pitch: -0.05 }; g.ui.showHud(false); });
+            await ev(() => { const g = window.__NH, s = g.social.streamer; if (!s) return; const p = s.p; const cx = p.x + Math.sin(p.yaw) * 2.6 + Math.cos(p.yaw) * 1.2, cz = p.z + Math.cos(p.yaw) * 2.6 - Math.sin(p.yaw) * 1.2; g.debugCam = { x: cx, y: (p.y || 0) + 1.6, z: cz, yaw: Math.atan2(p.x - cx, p.z - cz), pitch: -0.05 }; g.ui.showHud(false); });
             await pic('08_streamer');
             await ev(() => { window.__NH.debugCam = null; window.__NH.ui.showHud(true); });
             // something wild beside them: they react, and their view is a clip
-            const r = await ev(() => { const g = window.__NH, S = g.social, p = S.streamer.p, v0 = S.streamer.viewers; S.lastKind = {}; S.lastClip = -1e9; S.incident('fight', { x: p.x + 8, y: p.y, z: p.z + 3 }, { weight: 1 }); return { v0, v1: S.streamer.viewers, pending: S.pending.filter((c) => c.user === S.streamer.user).length }; });
-            check(r.v1 > r.v0 && r.pending === 1, `the streamer reacts to something wild near them (viewers ${r.v0} -> ${r.v1}) and films it`);
+            const r = await ev(() => { const g = window.__NH, S = g.social; if (!S.streamer) { S.streamT = 0; S.update(0.6, g); } if (!S.streamer) return { none: true }; const p = S.streamer.p, v0 = S.streamer.viewers; S.lastKind = {}; S.lastClip = -1e9; S.incident('fight', { x: p.x + 8, y: p.y, z: p.z + 3 }, { weight: 1 }); return { v0, v1: S.streamer.viewers, pending: S.pending.filter((c) => c.user === S.streamer.user).length }; });
+            check(!r.none && r.v1 > r.v0 && r.pending === 1, `the streamer reacts to something wild near them (viewers ${r.v0} -> ${r.v1}) and films it`);
         }
         // a fan, at fame 3: comes over and asks for a selfie, E takes it
         await ev(() => { const g = window.__NH, S = g.social; if (S.streamer) S.endStream(); S.followers = 12000; S.peak = 5; S.fanT = 0; for (const p of g.peds.list) { p.filming = false; p.streamer = false; if (p.mode === 'idle') p.mode = 'walk'; } });
@@ -268,7 +286,7 @@ try {
         }
         check(!!fan, 'at fame 3 a townsperson recognises the player and comes over');
         if (fan) {
-            await until(() => { const g = window.__NH, f = g.social.fan; return !f || (f.asked && Math.hypot(f.p.x - g.player.pos.x, f.p.z - g.player.pos.z) < 3.5); }, null, 120000).catch(() => {});
+            await until(() => { const g = window.__NH, f = g.social.fan; return !f || !f.p || (f.asked && Math.hypot(f.p.x - g.player.pos.x, f.p.z - g.player.pos.z) < 3.5); }, null, 120000).catch(() => {});
             await frames(3);
             const hint = await ev(() => document.getElementById('crimehint').textContent);
             const n0 = await ev(() => window.__NH.social.stats.selfies);

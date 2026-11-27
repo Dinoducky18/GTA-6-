@@ -395,6 +395,9 @@ export class Social {
             const gone = !g.peds.list.includes(p) || p.mode !== 'idle' || this.rec.time > f.until;
             if (gone) { this.lastStop = { mode: p.mode, gone: !g.peds.list.includes(p), late: this.rec.time > f.until, danger: this.danger(p), left: Math.round((f.until - this.rec.time) * 10) / 10 }; this.stopFilming(f); this.filmers.splice(i, 1); continue; }
             f.hand.mesh.visible = !!this.game.people.carry(p, f.hand.mesh);
+            // (another system's gesture, a shout or a shove, does not end the filming: back to it, facing the scene)
+            p.yaw = Math.atan2(f.at.x - p.x, f.at.z - p.z);
+            if (g.people.gestureOf(p) !== 'film' && f.until - this.rec.time > 0.3) g.people.gesture(p, 'film', f.until - this.rec.time);
         }
         for (let i = this.pending.length - 1; i >= 0; i--) if (this.rec.time >= this.pending[i].due) { const c = this.pending.splice(i, 1)[0]; this.makeClip(c); }
         this.timer += dt;

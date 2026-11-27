@@ -197,9 +197,10 @@ export class News {
         const H = this.H = Object.create(Object.getPrototypeOf(R));
         H.game = g; H.crimes = R.crimes; H.heli = null;
         H.buildHeli();
-        g.scene.remove(H.beam); g.scene.remove(H.spot);
-        H.heliMats[0].color.setHex(0xf0f2f5); H.heliMats[1].color.setHex(0xd42a34);
-        H.heliColors = H.heliMats.map((m) => m.color.getHex());
+        if (H.beam) g.scene.remove(H.beam);
+        if (H.spot) g.scene.remove(H.spot);
+        // white and red; a helicopter of one car material (a model from a file) takes the white as its paint
+        this.paint(false);
         H.heliMesh.name = 'news:heli';
         // a bullet's ray tests the news helicopter as well as the police one
         const test = R.heliTest.bind(R), hit = R.heliHit.bind(R), blast = R.heliBlast.bind(R);
@@ -222,6 +223,20 @@ export class News {
             if (h.hp <= 0) this.heliDown(mine);
         };
     }
+    // The livery, or charred (shot down). Several plain materials (the built model): body, trim, dark.
+    // One material (a car-material model): its paint and state uniforms.
+    paint(charred) {
+        const mats = (this.H && this.H.heliMats) || [];
+        if (mats.length > 1) {
+            mats.forEach((m, i) => { if (m && m.color) m.color.setHex(charred ? 0x1b1b1b : i === 0 ? 0xf0f2f5 : i === 1 ? 0xd42a34 : m.userData.newsDark ?? (m.userData.newsDark = m.color.getHex())); });
+            return;
+        }
+        const m = mats[0], u = m && m.userData;
+        if (u && u.uPaint && u.uPaint.value && u.uPaint.value.setHex) u.uPaint.value.setHex(charred ? 0x1b1b1b : 0xf0f2f5);
+        else if (u && u.uPaint) u.uPaint.value = charred ? 0x1b1b1b : 0xf0f2f5;
+        if (u && u.uState && u.uState.value && u.uState.value.set) u.uState.value.set(1, 0, 0, 0);
+        if (m && m.color && !(u && u.uPaint)) m.color.setHex(charred ? 0x1b1b1b : 0xf0f2f5);
+    }
     summonHeli(pos, follow) {
         const g = this.game, H = this.H;
         if (!H) return;
@@ -232,7 +247,7 @@ export class News {
         this.heliAt = g.playTime;
         const a = hash(g.playTime) * Math.PI * 2, P = g.playerPos();
         this.heli = H.heli = { x: pos.x + Math.cos(a) * 330, y: P.y + 110, z: pos.z + Math.sin(a) * 330, yaw: a + Math.PI, a: a + Math.PI, tx: pos.x, tz: pos.z, follow, t: 0, life: 80 + hash(a) * 50, thump: 0, hp: HELI_HP, dead: false, smokeT: 0, leave: false };
-        H.heliMats.forEach((m, i) => m.color.setHex(H.heliColors[i]));
+        this.paint(false);
         H.rotor.visible = H.rotor2.visible = H.tail.visible = true;
         H.heliMesh.visible = true;
         this.stats.heli++;
@@ -283,7 +298,7 @@ export class News {
         h.vy = 0; h.vx = Math.sin(h.yaw) * 12; h.vz = Math.cos(h.yaw) * 12;
         h.spin = (hash(g.playTime) < 0.5 ? -1 : 1) * (3 + hash(g.playTime + 3) * 3);
         h.deadT = 0; h.boom = 0;
-        H.heliMats.forEach((m) => m.color.setHex(0x1b1b1b));
+        this.paint(true);
         this.shotAt = false;
         this.stats.heliDown++;
         if (g.destruction) g.destruction.blast(h.x, h.y, h.z, 700, 10, { byPlayer: !!mine, noFire: true });
