@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { WORLD, HM_NX, HM_NZ, D, DISTRICTS } from './plan.js';
+import { keysSeabedColor } from './keys/keysplan.js';
 import { fbm2, clamp, smoothstep } from '../core/rng.js';
 
 const CHUNK = 64;   // cells of 4 m: 256 m chunks
@@ -28,6 +29,7 @@ export const KIND_GROUND = {
     suburb: [104, 150, 76], village: [110, 146, 80], golf: [96, 156, 76], town: [112, 144, 78],
     farm: [126, 150, 80], forest: [72, 94, 56], woods: [82, 106, 60], quarry: [128, 124, 110],
     deco: [176, 166, 120], marina: [108, 150, 74], towers: [112, 140, 78], port: [128, 128, 118], airport: [140, 150, 96], civic: [104, 150, 72],
+    key: [150, 158, 100], keytown: [140, 152, 96],
 };
 
 export function paintAlbedo(plan, content, scale = 1) {
@@ -57,6 +59,8 @@ export function paintAlbedo(plan, content, scale = 1) {
                 const t = smoothstep(3.6, 2.2, h);
                 r = r + (214 - r) * t; g = g + (196 - g) * t; b = b + (154 - b) * t;
             }
+            // the Keys' sea floor: white sand flats, sea grass, the reef (world/keys/)
+            if (dist === D.SEA && z > -800 && h < 1) { const kc = keysSeabedColor(x, z); if (kc) { const t = kc[3]; r += (kc[0] - r) * t; g += (kc[1] - g) * t; b += (kc[2] - b) * t; } }
             if (h < 0.6) { const t = smoothstep(0.6, -1.5, h); r *= 1 - 0.3 * t; g *= 1 - 0.28 * t; b *= 1 - 0.22 * t; }
             if (h < -3) { const t = smoothstep(-3, -20, h); r = r * (1 - t) + 120 * t; g = g * (1 - t) + 128 * t; b = b * (1 - t) + 110 * t; }
             // high ground: thinner grass, rock

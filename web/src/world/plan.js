@@ -240,7 +240,7 @@ export class Plan {
         this.dmap = null;   // district per 16 m cell
         this.nodes = [];
         this.edges = [];
-        this._sp = new Float64Array(2);     // [the peninsula's own value, both]
+        this._sp = new Float64Array(4);     // [the peninsula's own value, both, the land north's alone, the Keys' alone]
     }
 
     // ---------------------------------------------------------------- shape
@@ -301,13 +301,15 @@ export class Plan {
         const inw = this.shoreNew(x, z);
         let inland = Math.max(io, inw);
         // the Florida Keys
-        if (z > KP.KEYS.zone.z0 && KP.inKeysZone(x, z)) inland = Math.max(inland, KP.keysInland(x, z));
+        let ki = -1e4;
+        if (z > KP.KEYS.zone.z0 && KP.inKeysZone(x, z)) { ki = KP.keysInland(x, z); inland = Math.max(inland, ki); }
         if (z > 600) {
             const bx = (x - BAY.x) * 0.78, bz = z - BAY.z;
             const bay = Math.sqrt(bx * bx + bz * bz) - BAY.r + 30 * fbm2(x / 150, z / 150, 3, s + 7);
             inland = Math.min(inland, bay);
         }
         out[0] = io; out[1] = inland;
+        if (out.length > 2) { out[2] = inw; out[3] = ki; }
         return out;
     }
     shore(x, z) { return this.shoreParts(x, z, this._sp)[1]; }
@@ -384,8 +386,11 @@ export class Plan {
             }
         }
         // ---- the Florida Keys: low flat islands, a metre or two of water round them
-        if (z > KP.KEYS.zone.z0) {
-            const wk = KP.keysWeight(x, z);
+        // (only the Keys' own land, and the sea away from the other coasts: the mainland and
+        // the old island are left as they were)
+        if (z > KP.KEYS.zone.z0 && sp.length > 2) {
+            const other = Math.max(io, sp[2]);
+            let wk = inlandM < 0 ? KP.keysWeight(x, z) * smoothstep(0, -250, other) : sp[3] >= other ? KP.keysWeight(x, z) : 0;
             if (wk > 0) {
                 const t = inlandM < 0 ? KP.keysSeabed(x, z, -inlandM)
                     : 2.1 * smoothstep(0, 9, inlandM) + 1.6 * smoothstep(9, 70, inlandM) + 0.5 * smoothstep(120, 300, inlandM) + 0.35 * fbm2(x / 150, z / 150, 2, s + 305);
@@ -466,7 +471,7 @@ export class Plan {
         this.smap = new Float32Array(cx * cz);
         this.dW = cx; this.dH = cz;
         this.dmap = new Uint8Array(cx * cz);
-        const sp = new Float64Array(2);
+        const sp = new Float64Array(4);
         // LAKE.level: a little below the ground round the lake.
         LAKE.level = this.naturalHeight(LAKE.x, LAKE.z + LAKE.r + 30) - 2.5;
         for (let j = 0; j < cz; j++) {
@@ -567,8 +572,9 @@ export class Plan {
                 wz = m * (46 * fbm2(x / 1350 + 4.7, z / 1350 - 3.3, 2, s + 82) + 15 * noise2(x / 410 - 6.1, z / 410 + 1.9, s + 84));
             }
             // (the Keys' own gentle curve along US-1, and Key West's square grid)
+            // (not on the mainland's own land: its roads stay where they were)
             const kw = KP.keysSwayWeight(x, z);
-            if (kw > 0) { const ks = KP.keysSway(x, z); if (ks) { wx = lerp(wx, ks[0], kw * ks[2]); wz = lerp(wz, ks[1], kw * ks[2]); } }
+            if (kw > 0) { const ks = KP.keysSway(x, z); if (ks && this.shoreNew(x, z) < 0) { wx = lerp(wx, ks[0], kw * ks[2]); wz = lerp(wz, ks[1], kw * ks[2]); } }
             this.lx[k] = x + wx; this.lz[k] = z + wz;
         }
         this.carveCanals();
@@ -650,21 +656,22 @@ export class Plan {
         if (i < 0 || j < 0 || i >= this.dW || j >= this.dH) return D.SEA;
         return this.dmap[j * this.dW + i];
     }
-    // Nearest land district (for a spot in the sea, the coast's district).
-    districtNear(x, z) {
+    // Nearest land district (for a spot in the sea, the coast's district). noKeys: as if the
+    // Florida Keys were sea (what the map said before they were added).
+    districtNear(x, z, noKeys = false) {
         const d = this.district(x, z);
-        if (d !== D.SEA) return d;
+        if (d !== D.SEA && !(noKeys && d >= KEYS_D0)) return d;
         for (let r = 16; r < 400; r += 16) {
             for (let a = 0; a < 8; a++) {
                 const dd = this.district(x + Math.cos(a * 0.785) * r, z + Math.sin(a * 0.785) * r);
-                if (dd !== D.SEA) return dd;
+                if (dd !== D.SEA && !(noKeys && dd >= KEYS_D0)) return dd;
             }
         }
         return D.SEA;
     }
-    // The county of a spot: 0 urban, 1 suburban, 2 rural (-1 out at sea).
-    county(x, z) {
-        const d = this.districtNear(x, z);
+    // The county of a spot: 0 urban, 1 suburban, 2 rural, 3 the Keys (-1 out at sea).
+    county(x, z, noKeys = false) {
+        const d = this.districtNear(x, z, noKeys);
         return d === D.SEA ? -1 : DISTRICTS[d].county;
     }
     kind(x, z) {
@@ -759,9 +766,11 @@ export class Plan {
             const wet = !land[a] || !land[b];
             const cause = eastWest && (hwy || idx % 16 === 4) && mz < -5300 && Math.abs(mx) < 1400 && this.inland(mx, mz) > -90 && this.inland(x0, z0) > -90 && this.inland(x1, z1) > -90;
             // US-1 in the Keys crosses the water on bridges (world/keys/)
-            const us1 = KP.onUS1(i0, j0, i1, j1, eastWest);
+            let us1 = KP.onUS1(i0, j0, i1, j1, eastWest);
             let bridge = false;
             if (us1) { bridge = wet; for (let t = 0.25; t < 1 && !bridge; t += 0.25) if (!this.landOK(lerp(x0, x1, t), lerp(z0, z1, t))) bridge = true; }
+            // (Route 27 on the mainland's own land stays Route 27)
+            if (us1 && !bridge && !eastWest && this.shoreNew(mx, mz) > -5) us1 = false;
             if (wet && !cause && !bridge) return -1;
             if (d === D.SEA && !cause && !bridge) return -1;
             const ds = DISTRICTS[d === D.SEA ? (bridge ? KEYS_D0 + KP.districtAlong(mx, mz) : this.districtNear(mx, mz)) : d];
@@ -830,7 +839,12 @@ export class Plan {
             if (n > bestN) { bestN = n; bestC = c; }
             c++;
         }
-        const keep = edges.filter((e) => comp[e.a] === bestC);
+        const kept = edges.filter((e) => comp[e.a] === bestC);
+        // (the Keys' roads last: every road the map had before keeps its number, and so do its junctions)
+        const isKeys = (e) => e.us1 || DISTRICTS[e.district].keys;
+        const keep = kept.filter((e) => !isKeys(e));
+        this.keysEdge0 = keep.length;
+        for (const e of kept) if (isKeys(e)) keep.push(e);
         // Renumber nodes and edges.
         const nodeMap = new Int32Array(nx * nz).fill(-1);
         const nodes = [];

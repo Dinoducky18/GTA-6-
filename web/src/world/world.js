@@ -14,6 +14,7 @@ import { FarCull } from './farcull.js';
 import { pbrSky } from './pbr/hooks.js';
 import { DynamicWeather } from './weather/weather.js';
 import { waterName } from './keys/keysplan.js';
+import { KeysBridges } from './keys/bridges.js';
 
 const yieldFrame = () => new Promise((r) => setTimeout(r, 0));
 
@@ -66,6 +67,8 @@ export class World {
         this.farCull = new FarCull();
         this.farCull.watch(this.landmarks.group);
         this.farKeep = null;
+        // the Florida Keys' bridges (world/keys/bridges.js)
+        this.keysBridges = new KeysBridges(this.scene, this.plan, this.city.colliders, this.farCull);
         this.rain = new Rain(this.scene, { low: 2500, medium: 5000, high: 8000, ultra: 12000 }[this.quality.name] || 6000);
         this.lastCam = new THREE.Vector3();
         this.weather.onLightning = () => {
@@ -206,6 +209,7 @@ export class World {
         this.city.update(dt, camPos, this.sky, this.weather);     // (laps of its own: streaming, instances, terrain...)
         if (P) pt = P.now();
         this.landmarks.update(dt, this.time, hour, this.sky.dusk);
+        if (this.keysBridges) this.keysBridges.update(this.sky.night);
         this.farCull.update(camPos, quality.drawDistance * 1.6, this.farKeep);
         this.lastCam.copy(camPos);
         this.rain.update(dt, this.time, camPos, this.weather, 1 - this.sky.night * 0.8);

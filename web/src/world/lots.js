@@ -17,8 +17,9 @@ import { hash3 } from '../core/rng.js';
 import { SHOPS, LOCAL, HOTELS, FIRMS, ROADSIDE, PLACE_SIGNS } from '../data/brands.js';
 import { countyGenerators, cropOf } from './lots_county.js';
 import { districtGenerators } from './districts/index.js';
+import { KEYS_SIGNS } from './districts/keys.js';
 
-export const SIGN_NAMES = [...SHOPS, ...LOCAL, ...HOTELS, ...FIRMS, ...ROADSIDE, ...PLACE_SIGNS];
+export const SIGN_NAMES = [...SHOPS, ...LOCAL, ...HOTELS, ...FIRMS, ...ROADSIDE, ...PLACE_SIGNS, ...KEYS_SIGNS];
 const SIGN_SHOP0 = 0, SIGN_SHOPN = SHOPS.length + LOCAL.length;
 const SIGN_HOTEL0 = SIGN_SHOPN, SIGN_FIRM0 = SIGN_HOTEL0 + HOTELS.length;
 
@@ -424,7 +425,7 @@ export function populate(plan, seed, opts = {}) {
             const end = Math.min(ch.cells.length, ch.k + 6);
             for (; ch.k < end; ch.k++) buildCell(ch.cells[ch.k]);
         } else {
-            for (const e of ch.edges) street(e);
+            for (const e of ch.edges) { if (e.bridge) continue; street(e); }      // (a bridge of the Keys is built whole: world/keys/bridges.js)
             for (const n of ch.nodes) { if (n.signal) signals(n); if (n.edges.length === 1) barriers(n); }
             ch.stage = 1;
         }
@@ -464,6 +465,8 @@ export function populate(plan, seed, opts = {}) {
             case 'port': type = 'concrete'; break;
             case 'airport': type = dist && dist.M.inField(r.cx, r.cz) ? 'grass' : 'concrete'; break;
             case 'civic': type = 'park'; break;
+            case 'key': type = 'grass'; break;
+            case 'keytown': type = 'lawn'; break;
         }
         return type;
     };
@@ -901,6 +904,8 @@ export function populate(plan, seed, opts = {}) {
         deco: { lamp: 30, tree: 11, palm: true, furn: 0.8, park: 0.4 }, towers: { lamp: 28, tree: 12, furn: 1, park: 0.4, palmAve: true },
         marina: { lamp: 36, tree: 12, palm: true, furn: 0.3, park: 0.15, noMail: true }, port: { lamp: 30, tree: 0, furn: 0.6, park: 0.25, vans: true },
         airport: { lamp: 30, tree: 18, palm: true, furn: 0.3, park: 0.1 }, civic: { lamp: 30, tree: 10, palmAve: true, furn: 0.8, park: 0.35 },
+        // the Florida Keys (world/districts/keys.js)
+        key: { lamp: 45, tree: 16, palm: true, furn: 0.2, park: 0.1, noMail: true }, keytown: { lamp: 30, tree: 12, palm: true, furn: 0.7, park: 0.5 },
     };
     function street(e) {
         const A = plan.nodes[e.a], B = plan.nodes[e.b];
@@ -978,7 +983,7 @@ export function populate(plan, seed, opts = {}) {
                 const g = H(x, z);
                 prop(PROP.BILLBOARD, x, z, faceRoad);
                 const fx = Math.sin(faceRoad), fz = Math.cos(faceRoad);
-                sign(x + fx * 0.35, g + 7.5, z + fz * 0.35, faceRoad, 9, 3.2, rng.int(0, SIGN_NAMES.length - PLACE_SIGNS.length - 1));
+                sign(x + fx * 0.35, g + 7.5, z + fz * 0.35, faceRoad, 9, 3.2, rng.int(0, SIGN_NAMES.length - PLACE_SIGNS.length - KEYS_SIGNS.length - 1));
             }
         }
     }

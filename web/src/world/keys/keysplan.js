@@ -180,8 +180,9 @@ export function inKeysZone(x, z) {
 export function keysWeight(x, z) {
     if (!inKeysZone(x, z)) return 0;
     const L = keysLateral(x, z);
-    // (not over the old island's own sea: the chain is 2 km off its east coast at the nearest)
-    return smoothstep(2300, 1500, L.d) * smoothstep(-700, -100, z);
+    // (the ocean side out past the reef; the bay side less far: the old island's east coast
+    // is under 2 km from Key Largo's road, and its sea is left as it was)
+    return (L.side > 0 ? smoothstep(2000, 1400, L.d) : smoothstep(1300, 800, L.d)) * smoothstep(-700, -100, z);
 }
 
 // The sea floor in the Keys (metres, negative): white sand flats a metre or two deep round
@@ -273,6 +274,24 @@ export function districtAlong(x, z) {
     if (x > -3085) return KD.MARATHON;
     if (x > -4800) return KD.BIG_PINE;
     return KD.KEY_WEST;
+}
+// The colour of the sea floor in the Keys for the ground's painted map (world/terrain.js):
+// white sand in the flats, sea grass in patches on the bay side, the reef's corals; null
+// outside the Keys.
+export function keysSeabedColor(x, z) {
+    const w = keysWeight(x, z);
+    if (w <= 0) return null;
+    const L = keysLateral(x, z);
+    let r = 228, g = 222, b = 196;
+    const n = fbm2(x / 90, z / 90, 3, SEED + 21);
+    if (L.side < 0 && n > 0.12) { const t = smoothstep(0.12, 0.35, n); r = lerp(r, 112, t); g = lerp(g, 138, t); b = lerp(b, 92, t); }
+    const reef = reefAt(x, z, L);
+    if (reef > 0) {
+        const m = noise2(x / 9, z / 9, SEED + 22);
+        const cr = m > 0.25 ? [196, 118, 104] : m > -0.2 ? [168, 142, 96] : [104, 132, 112];
+        r = lerp(r, cr[0], reef); g = lerp(g, cr[1], reef); b = lerp(b, cr[2], reef);
+    }
+    return [r, g, b, w];
 }
 // Names of the water round the Keys (for the place name shown at sea).
 export function waterName(x, z) {
