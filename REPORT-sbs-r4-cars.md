@@ -146,9 +146,9 @@ Same tests, same machine, the final build (`final.html`, commit in 8.0).
 | 4.1.1 Where | Parked: cars | Parked: tilt not followed, median | Parked: tyre in the road, median / worst | Traffic: tilt not followed, median / p95 | Traffic: tyre in the road, median / worst |
 | --- | --- | --- | --- | --- | --- |
 | Downtown, flat | 18 | 0.0 | 0.0 / 0.0 cm | 0.0 / 0.1 | 0.0 / 0.0 cm |
-| A road on a hill | 16 | 0.1 | 0.0 / 0.2 | 0.3 / 1.6 | 0.0 / 1.4 |
-| The steepest road | 15 | 0.0 | 0.0 / 0.9 | 0.1 / 1.7 | 0.0 / 0.4 |
-| A crest | 2 | 0.5 | 0.2 / 0.2 | 0.5 / 3.0 | 0.0 / 1.9 |
+| Roads on hills (three) | 43 | 0.0 | 0.0 / 0.2 | 0.2 / 2.4 | 0.0 / 0.3 |
+| The steepest road | 15 | 0.0 | 0.0 / 0.9 | 1.0 / 4.0 | 0.0 / 2.4 (4 of 606 samples over 2 cm) |
+| A crest | 2 | 0.5 | 0.2 / 0.2 | 0.5 / 3.5 | 0.0 / 1.2 |
 | Suburb, village, town, midtown, beach, marina | 99 | 0.0 | 0.0 / 0.0 | not measured | not measured |
 
 ### 4.2 Put down on a slope
@@ -177,11 +177,11 @@ Same tests, same machine, the final build (`final.html`, commit in 8.0).
 
 | 4.4.1 Case | Before | After |
 | --- | --- | --- |
-| 10 % hill, tyre in the road | 4.1 to 9.2 cm for 1.0 to 3.9 s | 0.0 to 1.8 cm, none longer than 0.05 s |
-| Steep hill, tyre in the road | 7.4 to 14.8 cm for 1.2 to 4.2 s | 0.5 to 4.8 cm (bus back 6.8), for 0.1 s |
-| Crest, tyre in the road | 4.0 to 14.7 cm for 1.6 to 3.1 s | 0.0 to 0.9 cm |
-| Body in the road at the worst dip (hills) | up to 17.8 cm | up to 19.1 cm for 0.03 to 0.28 s (7.2) |
-| 3 m drop, body in the road, worst | saloon 74 cm for 79 frames; others 1 to 6 cm | saloon 5; hatch 6; SUV 4.5; pickup 1; van 0; bus 0.5; semi 0.6; muscle 25 for 0.9 s (bumper); box truck 74 cm for one frame; police 52 cm for one frame |
+| 10 % hill, tyre in the road | 4.1 to 9.2 cm for 1.0 to 3.9 s | 0.0 to 4.2 cm, none longer than 0.1 s |
+| Steep hill, tyre in the road | 7.4 to 14.8 cm for 1.2 to 4.2 s | 0.0 to 4.4 cm for 0.1 s or less; bus back 5.1 cm for 3.9 s (7.12) |
+| Crest, tyre in the road | 4.0 to 14.7 cm for 1.6 to 3.1 s | 0.0 to 2.0 cm |
+| Body in the road at the worst dip (hills) | up to 17.8 cm | up to 16.3 cm for 0.1 s or less (7.2) |
+| 3 m drop, body in the road, worst | saloon 74 cm for 79 frames; others 1 to 6 cm | saloon 29 for 1.4 s; hatch 10; SUV 17 for 2.1 s; pickup 5; van 8; bus 4; semi 3; muscle 38 for 1 s; box truck 82 for 0.17 s; police 51 (loose bumpers, 7.4) |
 | 3 m drop, tyre in the road once standing | 10.2 to 14.3 cm | 3.2 to 5.2 cm (four burst tyres, as before) |
 | Wall crash at 20 m/s, body in the road once standing | saloon 25.6, SUV 40.9, van 35.7 cm | all between -0.1 and 3.6 cm (0 to 6 cm clear) |
 | Motorbikes, tyre in the road on a 16 % slope / 44 % crest | 14 to 17 cm / 34 to 40 cm | none |
