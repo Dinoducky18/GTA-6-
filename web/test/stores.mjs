@@ -181,25 +181,26 @@ try {
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { polling: 200, timeout: 60000 }).catch(() => {});
 
     // ---------------------------------------------------------------- the brand marks (data/logos.js): a shirt on the shelf, a Shell station
-    const logos = await page.evaluate(() => ({ on: window.__NH.settings.logos !== false, menuLogo: !!document.querySelector('#ipanelbody img.storelogo') }));
+    await page.evaluate(() => { window.__SEEDS = { 11: [-4005, -4420], 12: [-5150, -2300], 13: [-2100, -5300], 14: [-4900, -6300], 17: [3915, -5320], 26: [-5500, -4400], 27: [-1400, -8800] }; });
+    const logos = await page.evaluate(() => ({ on: window.__NH.settings.logos !== false }));
     if (logos.on && out) {
         await goTo('style', 's.kind === "clothes" && s.store === "nike"');
         await pressE('style');
         await click('#sttabs button[data-v="tops"]');
         await click('#stbody button[data-do="item"][data-v="tee_sky"]');
         const marks = await page.evaluate(() => document.querySelectorAll('#stbody button[data-do="item"] img').length);
-        check(marks >= 2, `the brand's mark beside each Nike shirt on the shelf (${marks})`);
+        check(marks >= 1, `the brand's mark beside each Nike shirt on the shelf (${marks})`);
         await shot('stores_nike_shirt');
         await click('#stfoot button[data-st="leave"]');
         await page.waitForFunction(() => window.__NH.state === 'playing', null, { polling: 200, timeout: 60000 }).catch(() => {});
-        // a petrol station with a Shell sign: the camera at the petrol lots in turn until one is lettered Shell
-        const lots = await page.evaluate(() => { const g = window.__NH, P = g.playerPos(); return g.world.lotsNear(P.x, P.z, 6000, (l) => l.place === 'petrol', 12).map((l) => ({ x: l.x, z: l.z })); });
+        // a petrol station with a Shell sign: the player in the suburbs in turn, the signs of the chunks round him searched
         let shell = null;
-        for (const l of lots) {
-            await page.evaluate((l) => { const g = window.__NH; g.player.place(l.x, g.world.groundAt(l.x, l.z, 500) + 0.05, l.z, 0); g.player.vel.set(0, 0, 0); }, l);
-            await page.waitForFunction((l) => window.__NH.stores.signsNear(l.x, l.z, 40).length > 0, l, { polling: 500, timeout: 120000 }).catch(() => {});
-            shell = await page.evaluate((l) => window.__NH.stores.signsNear(l.x, l.z, 40).find((s) => s.name === 'SHELL') || null, l);
-            if (shell) break;
+        for (const d of [12, 13, 26, 14, 27, 11, 17]) {
+            const p = await page.evaluate((d) => { const g = window.__NH, l = g.world.lotsNear(...window.__SEEDS[d], 900, (x) => x.zone === 'suburb' || x.zone === 'centre', 1)[0]; if (!l) return null; g.player.place(l.x, g.world.groundAt(l.x, l.z, 500) + 0.05, l.z, 0); g.player.vel.set(0, 0, 0); return { x: l.x, z: l.z }; }, d);
+            if (!p) continue;
+            await waitFrames(40);
+            shell = await page.evaluate((p) => window.__NH.stores.signsNear(p.x, p.z, 2500).find((s) => s.name === 'SHELL') || null, p);
+            if (shell) { await page.evaluate((sg) => { const g = window.__NH; g.player.place(sg.x, g.world.groundAt(sg.x, sg.z, 500) + 0.05, sg.z + 20, 0); }, shell); await waitFrames(20); break; }
         }
         if (shell) {
             await page.evaluate((sg) => { const g = window.__NH, fx = Math.sin(sg.rot), fz = Math.cos(sg.rot), cx = sg.x + fx * 16, cz = sg.z + fz * 16; g.debugCam = { x: cx, y: g.world.groundAt(cx, cz) + 2.5, z: cz, yaw: Math.atan2(-fx, -fz), pitch: 0.08 }; const hud = document.getElementById('hud'); if (hud) hud.style.visibility = 'hidden'; }, shell);

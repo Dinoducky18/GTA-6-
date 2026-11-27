@@ -105,7 +105,7 @@ export class Places {
             if (sg.logo && tex.image && tex.image.getContext) { const c2 = tex.image.getContext('2d'); for (const x of [8, 1024 - 120]) { c2.fillStyle = '#ffffff'; c2.fillRect(x, 8, 112, 112); c2.drawImage(sg.logo, x + 8, 16, 96, 96); } tex.needsUpdate = true; }
             const w = Math.min(9, (0.42 * text.length + 1.2) * (sg.scale || 1));      // (sg.scale: the big stores' signs are bigger, game/stores.js)
             const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 8), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-            m.position.set(d.x + d.nx * 0.22, inf.ground + 3.05, d.z + d.nz * 0.22);
+            m.position.set(d.x + d.nx * 0.22, inf.ground + (sg.scale ? 3.75 : 3.05), d.z + d.nz * 0.22);      // (a bigger board above the awnings)
             m.rotation.y = Math.atan2(d.nx, d.nz);
             this.signs.add(m);
             p.sign = m;
