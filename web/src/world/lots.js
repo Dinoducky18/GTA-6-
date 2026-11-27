@@ -83,7 +83,9 @@ export function populate(plan, seed, opts = {}) {
     };
     const plain = (x, y, z, w, h, d, color, opt = {}) => {
         C.plain.push({ x, y, z, w, h, d, color, rot: opt.rot || 0 });
-        if (opt.collide) C.cols.push(opt.rot ? { t: 'obb', x, z, hx: w / 2, hz: d / 2, a: opt.rot, y0: y, y1: y + h } : { t: 'box', x, z, hx: w / 2, hz: d / 2, y0: y, y1: y + h });
+        // (the collider's angle runs from +x towards +z, the drawn box's yaw the other way: -rot, or a turned wall,
+        // such as a causeway's parapet over the bay, would stand across the road it lines)
+        if (opt.collide) C.cols.push(opt.rot ? { t: 'obb', x, z, hx: w / 2, hz: d / 2, a: -opt.rot, y0: y, y1: y + h } : { t: 'box', x, z, hx: w / 2, hz: d / 2, y0: y, y1: y + h });
     };
     const cyl = (x, y, z, r, h, color, opt = {}) => {
         C.cyl.push({ x, y, z, r, h, color, kind: opt.kind || 0 });

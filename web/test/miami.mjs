@@ -242,7 +242,12 @@ try {
                 const left = g.nav.target ? Math.hypot(g.nav.target.x - p.x, g.nav.target.z - p.z) : 0;
                 // (a car that has not moved 2 m in 8 s of game time is put back on the road, as the game's reset key does)
                 if (!T.lastP || g.realTime - T.lastP.t > 10) {
-                    if (T.lastP && Math.hypot(p.x - T.lastP.x, p.z - T.lastP.z) < 8) { T.stuckAt = (T.stuckAt || []).concat([[Math.round(p.x), Math.round(p.z), g.nav.streetAt(p.x, p.z), (g.traffic ? g.traffic.agents : []).filter((a) => Math.hypot(a.x - p.x, a.z - p.z) < 12).length]]); g.resetVehicle(); T.resets = (T.resets || 0) + 1; }
+                    if (T.lastP && Math.hypot(p.x - T.lastP.x, p.z - T.lastP.z) < 8) { T.stuckAt = (T.stuckAt || []).concat([[Math.round(p.x), Math.round(p.z), g.nav.streetAt(p.x, p.z), (g.traffic ? g.traffic.agents : []).filter((a) => Math.hypot(a.x - p.x, a.z - p.z) < 12).length]]);
+                        // put back on the route 15 m further on (a reset where it stands would leave it against the same thing)
+                        const pts = g.nav.path; let i = g.nav.index, need = 15, ax = p.x, az = p.z, done = false;
+                        for (; i < pts.length - 1 && !done; i++) { const b = pts[i + 1], l = Math.hypot(b.x - ax, b.z - az); if (l >= need && l > 0.1) { const x = ax + (b.x - ax) * need / l, z = az + (b.z - az) * need / l; g.vehicle.place(x, g.world.groundAt(x, z), z, Math.atan2(b.x - ax, b.z - az)); done = true; } else { need -= l; ax = b.x; az = b.z; } }
+                        if (!done) g.resetVehicle();
+                        T.resets = (T.resets || 0) + 1; }
                     T.lastP = { x: p.x, z: p.z, t: g.realTime };
                 }
                 return { left, x: p.x, z: p.z, kmh: v.speed * 3.6, t: g.realTime - T.t0, mode: g.mode, resets: T.resets || 0, st };
