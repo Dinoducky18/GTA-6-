@@ -14,7 +14,7 @@ import { clamp } from '../core/rng.js';
 import { attachParts, updateParts, dentParts, repairParts } from './carparts.js';
 import { metaOf } from './vehiclemeta.js';
 import { crumple, repairCrumple } from './crumple.js';
-import { fitGround, newFit } from './groundfit.js';
+import { fitGround, newFit, PROBE_NX, PROBE_NZ } from './groundfit.js';
 
 const G = 9.81;
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
@@ -703,13 +703,13 @@ export class Car {
         return out;
     }
 
-    // The lowest points of the body as built, one for each of fifteen cells of its footprint (three across, five along): where
+    // The lowest points of the body as built, one for each of 45 cells of its footprint (five across, nine along): where
     // the underside, the sills, the bumpers and the arches come nearest the ground. Made once for a model (the body's own
     // vertices, in the model's frame: x to the left, y up from the ground between the axles, z forwards).
     probePoints() {
         const m = this.model;
         if (m._probes) return m._probes;
-        const NX = 3, NZ = 5, hw = this.hw * 1.02, hl = this.hl * 1.02;
+        const NX = PROBE_NX, NZ = PROBE_NZ, hw = this.hw * 1.02, hl = this.hl * 1.02;
         const P = new Float32Array(NX * NZ * 3).fill(1e9);
         // (the body, and the panels that are separate meshes: bumpers, doors, bonnet and boot; all in the model's frame)
         const sources = [m.geometry];
@@ -731,7 +731,7 @@ export class Car {
     // ground under it, and when one is under it the whole picture is lifted by that much. The lift is not a snap: it rises by a third
     // of what is missing (at least 3 mm, at most 8 cm) a frame and goes back by 3 mm a frame, so that a ridge, a kerb or a hill's
     // foot is climbed over instead of cut through. This is the picture only (the physics has its own contact: bodyGround for the cheap
-    // model, the nodes of the solver), the last word on what the player sees. Fifteen reads of the ground, only for a car that has
+    // model, the nodes of the solver), the last word on what the player sees. 45 reads of the ground, only for a car that has
     // moved since the last frame, and nothing in the air. (A body folded by a crash is held above the wheel line by floorCar.)
     groundBody(dt = 1 / 60) {
         const world = this.world, g = this.group;
@@ -774,6 +774,7 @@ export class Car {
         this._gwStamp = stamp;
         const W = this.model.wheels;
         _up.set(0, 1, 0).applyQuaternion(q);
+        _fw.set(0, 0, 1).applyQuaternion(q);
         const uy = Math.max(0.5, _up.y);
         for (let i = 0; i < 4; i++) {
             const wm = this.wheelMeshes[i];
@@ -785,11 +786,16 @@ export class Car {
                 _v1.copy(wm.pivot.position).applyQuaternion(q).add(p);
                 // (the pivot as the physics gave it: the lift is put on top of it below)
                 const wy = _v1.y;
-                const h = world.groundAt(_v1.x, _v1.z, wy + 1);
-                // (on a slope the round tyre touches the road beside the point under its middle: the lift is to the tangent, by the
-                // slope read round the wheel: wr * sqrt(1 + slope^2) instead of wr)
-                const hx = world.groundAt(_v1.x + 0.35, _v1.z, wy + 1) - world.groundAt(_v1.x - 0.35, _v1.z, wy + 1), hz = world.groundAt(_v1.x, _v1.z + 0.35, wy + 1) - world.groundAt(_v1.x, _v1.z - 0.35, wy + 1);
-                const want = Math.min(0.15, Math.max(0, h + wr * Math.sqrt(1 + (hx * hx + hz * hz) / 0.49) - wy)) / uy;
+                // the round tyre against the ground along the car: seven points of its lower half, 45 degrees behind the bottom to 45
+                // ahead, each against the ground under it (a slope, a dip or the foot of a rise ahead of the wheel all count)
+                const fl = Math.hypot(_fw.x, _fw.z) || 1, fx = _fw.x / fl, fz = _fw.z / fl;
+                let need = 0;
+                for (let k = -3; k <= 3; k++) {
+                    const a = k * 0.2618, sa = Math.sin(a) * wr, ca = Math.cos(a) * wr;
+                    const d = world.groundAt(_v1.x + fx * sa, _v1.z + fz * sa, wy + 1) + ca - wy;
+                    if (d > need) need = d;
+                }
+                const want = Math.min(0.15, need) / uy;
                 wm.liftWant = want;
                 if (first) lift = want;      // (a car just put down: no ramp)
                 else { const k = Math.min(0.1, Math.max(1 / 240, dt)); lift += clamp(want - lift, -0.24 * k, 0.96 * k); }

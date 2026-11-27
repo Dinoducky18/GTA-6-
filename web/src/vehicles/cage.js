@@ -465,6 +465,7 @@ export function applySoftState(car, dt = 1 / 60) {
             (p.softC0 || (p.softC0 = new THREE.Vector3())).copy(_c);
             (p.softQ0 || (p.softQ0 = new THREE.Quaternion())).copy(_pq);
             if (p.softMoved) { p.softMoved = false; p.swing = 0; p.swingV = 0; p.pivot.quaternion.identity(); p.pivot.position.set(hp[0], hp[1], hp[2]); }
+            p.liftStamp = undefined; p.liftPen = 0;
             continue;
         }
         if (!p.softC0) { p.softC0 = new THREE.Vector3(...(p.def.centre || hp)); p.softQ0 = new THREE.Quaternion(); }
