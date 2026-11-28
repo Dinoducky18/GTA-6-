@@ -198,7 +198,9 @@ Numbers spots (fixed places, same tool): draw calls core 128 -> 127, suburb 119 
 | sp_petrol_30m_day | 229 | 237 | 1047 | 1083 | +3 % |
 | sp_church_30m_day | 156 | 231 | 690 | 1048 | +52 % |
 
-(The 30 m block view's call count swings with the cars in it in both builds.)
+(The 30 m block view's call count swings with the cars in it in both builds. The church row is not a fair comparison: the old build's
+High run was near its time limit there and its picture shows less of the town loaded; the same view at Low is +1 call and +1 %.
+(Needs Discussion: measure High again on a quieter machine.))
 
 ### 4.4 Other costs
 
