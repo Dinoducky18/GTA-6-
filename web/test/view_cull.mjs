@@ -87,6 +87,9 @@ try {
                 const prender = pl.render;
                 pl.render = function (...a) { const v = prender.apply(this, a); acc.scalls += pl.pass.shadows.calls; acc.stris += pl.pass.shadows.triangles; return v; };
             }
+            // the culler's own work before the camera's pass (render/instcull.js; the occlusion picture is drawn there too)
+            const cu = g.post && g.post.culler;
+            if (cu) { const bv = cu.beginView; acc.cullMs = 0; acc.cullN = 0; cu.beginView = function (...a) { const t = performance.now(); bv.apply(this, a); acc.cullMs += performance.now() - t; acc.cullN++; }; }
             const city = g.world.city, up = city.update;
             city.update = function (...a) { const t = performance.now(); const v = up.apply(this, a); acc.cityMs += performance.now() - t; acc.cityN++; return v; };
             // (the tuner and the frame floor are stopped: a software renderer's frames take seconds, and they would
@@ -125,7 +128,7 @@ try {
                 return { shadowsOn: !!(g.renderer.shadowMap.enabled && g.post && g.post.csm && g.post.csm.enabled), floor: g.floorLevel || 0, inst: c ? c.report().instances : null, full: st ? st.stats.full : 0, sil: st ? st.stats.sil : 0, vis: vis ? vis.report() : null, fields: Object.fromEntries(Object.entries(g.world.city.F || {}).map(([k, f]) => [k, `${f.mesh.count}/${f.capacity}`])), programs: g.renderer.info.programs.length, geometries: g.renderer.info.memory.geometries };
             });
             const vn = Math.max(1, (b.vn || 0) - (a.vn || 0));
-            return { calls: Math.round(((b.vcalls || 0) - (a.vcalls || 0)) / vn), tris: Math.round(((b.vtris || 0) - (a.vtris || 0)) / vn), allCalls: Math.round((b.calls - a.calls) / k), mirrorCalls: Math.round(((b.mcalls || 0) - (a.mcalls || 0)) / k), shadowCalls: Math.round((b.scalls - a.scalls) / k), shadowTris: Math.round((b.stris - a.stris) / k), cityMs: +((b.cityMs - a.cityMs) / Math.max(1, b.cityN - a.cityN)).toFixed(2), ...extra };
+            return { calls: Math.round(((b.vcalls || 0) - (a.vcalls || 0)) / vn), tris: Math.round(((b.vtris || 0) - (a.vtris || 0)) / vn), allCalls: Math.round((b.calls - a.calls) / k), mirrorCalls: Math.round(((b.mcalls || 0) - (a.mcalls || 0)) / k), shadowCalls: Math.round((b.scalls - a.scalls) / k), shadowTris: Math.round((b.stris - a.stris) / k), cityMs: +((b.cityMs - a.cityMs) / Math.max(1, b.cityN - a.cityN)).toFixed(2), cullMs: +(((b.cullMs || 0) - (a.cullMs || 0)) / Math.max(1, (b.cullN || 0) - (a.cullN || 0))).toFixed(2), ...extra };
         };
         const out = report.levels[level] = { views: {} };
         const list = [];
@@ -198,10 +201,16 @@ try {
                     return { mean: +(sum / n).toFixed(2), bigShare: +(big / n * 100).toFixed(2) };
                 }, [a.toString('base64'), b.toString('base64')]);
                 out.turn[v] = { ...diff, streamAtTurn: st0 };
+                // the culler's script time while moving: 12 frames walking 4 m a frame (an occlusion picture each frame or two)
+                const m0 = await page.evaluate(() => ({ ms: window.__acc.cullMs || 0, n: window.__acc.cullN || 0 }));
+                for (let k = 1; k <= 12; k++) { await setCam({ ...c, yaw: c.yaw + Math.PI, x: c.x - Math.sin(c.yaw) * 4 * k, z: c.z - Math.cos(c.yaw) * 4 * k }); await waitFrames(1); }
+                const m1 = await page.evaluate(() => ({ ms: window.__acc.cullMs || 0, n: window.__acc.cullN || 0, vis: window.__NH.world.city.vis ? window.__NH.world.city.vis.report() : null }));
+                diff.cullMsMoving = +((m1.ms - m0.ms) / Math.max(1, m1.n - m0.n)).toFixed(2);
+                diff.occlusionDrawMs = m1.vis ? m1.vis.meanDrawMs : null;
                 // holes would show as large areas of sky or ground where buildings stand: more than 2 % of the pixels far off
                 const ok = diff.bigShare < 2;
                 if (!ok) failed++;
-                console.log(`[view_cull] ${tag} ${level} turn ${v}: picture right after a 180-degree turn in 0.2 s against the settled one: mean difference ${diff.mean}/255, ${diff.bigShare}% of pixels far off (${ok ? 'ok' : 'HOLES?'}), stream at the turn ${JSON.stringify(st0)}`);
+                console.log(`[view_cull] ${tag} ${level} turn ${v}: picture right after a 180-degree turn in 0.2 s against the settled one: mean difference ${diff.mean}/255, ${diff.bigShare}% of pixels far off (${ok ? 'ok' : 'HOLES?'}), stream at the turn ${JSON.stringify(st0)}; culler script time while walking ${diff.cullMsMoving} ms a frame (occlusion picture ${diff.occlusionDrawMs} ms each)`);
             }
         }
         if (errors.length) { failed++; console.error(`[view_cull] page errors: ${errors.slice(0, 3).join(' | ')}`); }

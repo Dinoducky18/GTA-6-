@@ -53,13 +53,17 @@ class Entry {
         this.extras = [];
         for (const name of Object.keys(g0.attributes)) if (g0.attributes[name].isInstancedBufferAttribute) this.extras.push(name);
         this.views = [];
+        // [r9 view] a source that casts no shadow gets cascade views of one slot (they are never filled):
+        // the far trees, signs, neon, the swamp's grass hold no copy of their instances for each cascade
+        this.shadowViews = !!src.castShadow;
         for (let p = 0; p < PASSES; p++) {
+            const vcap = p >= 1 && p <= 3 && !this.shadowViews ? 1 : cap;
             const g = new THREE.BufferGeometry();
             g.setIndex(g0.index);
             for (const name of Object.keys(g0.attributes)) {
                 const a = g0.attributes[name];
                 if (a.isInstancedBufferAttribute) {
-                    const b = new THREE.InstancedBufferAttribute(new a.array.constructor(a.array.length), a.itemSize, a.normalized);
+                    const b = new THREE.InstancedBufferAttribute(new a.array.constructor(Math.max(1, vcap) * a.itemSize), a.itemSize, a.normalized);
                     b.setUsage(THREE.DynamicDrawUsage);
                     g.setAttribute(name, b);
                 } else g.setAttribute(name, a);     // shared: the same vertex buffer on the card
@@ -67,9 +71,9 @@ class Entry {
             for (const gr of g0.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
             g.drawRange.start = g0.drawRange.start; g.drawRange.count = g0.drawRange.count;
             g.boundingSphere = g0.boundingSphere.clone();
-            const v = new THREE.InstancedMesh(g, src.material, Math.max(1, cap));
+            const v = new THREE.InstancedMesh(g, src.material, Math.max(1, vcap));
             v.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-            if (src.instanceColor) { v.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, cap) * 3), 3); v.instanceColor.setUsage(THREE.DynamicDrawUsage); }
+            if (src.instanceColor) { v.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, vcap) * 3), 3); v.instanceColor.setUsage(THREE.DynamicDrawUsage); }
             v.count = 0;
             v.name = `${src.name || 'instances'} (${p === 4 ? 'mirror' : p ? `cascade ${p}` : 'view'})`;
             v.frustumCulled = false;
@@ -333,7 +337,7 @@ export class InstanceCuller {
         let n = 0;
         for (const e of this.entries) {
             e.measure();
-            const cast = e.wasVisible && e.src.castShadow;
+            const cast = e.wasVisible && e.src.castShadow && e.shadowViews;
             const v = e.views[i + 1];
             if (cast) { e.build(i + 1, planes, 0, minR); n += v.count; }
             v.visible = cast && v.count > 0;
