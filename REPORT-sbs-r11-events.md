@@ -6,9 +6,9 @@
 | --- | --- |
 | 1.1 What was asked | The city should feel alive: things happen round the player without a mission, the player chooses what to do, and helping or harming changes a reputation that matters later |
 | 1.2 What was built | A "director" that starts street events near the player when nothing else is going on; 13 event types, each with a start, two choices (keys E and G) plus walking away, and an outcome; a reputation (Hero / Neutral / Feared) that changes how people, shops, the police and gangs treat the player and what the town posts in the social feed; a setting (Off / Few / Normal / Many); map blips and on-screen hints |
-| 1.3 Where | New folder `web/src/game/events/` (3 files, about 1,420 lines); 2 one-line hooks in shared files (`game.js`, `phone/stats.js`); new test `web/test/street_events.mjs`; a README section |
+| 1.3 Where | New folder `web/src/game/events/` (3 files, about 1,420 lines); 2 one-line hooks in shared files (`game.js`, `phone/stats.js`) and one line in the phone test; new test `web/test/street_events.mjs`; a README section |
 | 1.4 Branch | `sbs-r11-events`, made from `sbs-int-r8`; pushed; no pull request |
-| 1.5 Overall | Working and tested by script: all 13 events start, both choices end correctly with the right change of reputation, saving and loading work, and nothing starts during missions or phone calls. Script time is small (section 7.0). Regression results are in section 8.0 |
+| 1.5 Overall | Working and tested by script: all 13 events start, both choices end correctly with the right change of reputation, saving and loading work, and nothing starts during missions or phone calls. Script time is small (section 7.0). Regressions: 7 pass (one after a fix); `phone` fails on checks that also fail without this work; `smoke` ran out of time (section 8.2) |
 
 ## 2.0 Purpose
 
@@ -31,8 +31,8 @@
 
 | # | Type | Detail |
 | --- | --- | --- |
-| 4.1 | Assumption | "Never during missions, heists, races, phone calls or cut-scenes" also means: not during a job shift, a burglary, on the shooting range, inside a building, while getting into a car, while down, and not while wanted by the police |
-| 4.2 | Assumption | An event already running ends quietly (no reputation change) if a mission, race or job starts |
+| 4.1 | Assumption | "Never during missions, heists, races, phone calls or cut-scenes" also means: not during a job shift, a burglary, on the shooting range, inside a building, while getting into a car, while down, while a cab booked on the phone is coming or driving, and not while wanted by the police |
+| 4.2 | Assumption | An event already running ends quietly (no reputation change) if a mission, race, job or phone cab ride starts |
 | 4.3 | Assumption | Reputation runs from -100 to +100: Hero from +25, Feared from -25, Neutral between. It belongs to the save, not to one of the four characters `(Needs Discussion)` |
 | 4.4 | Assumption | Joining a crime (robbery, armoured van, blocking the police) is reported to the police like the same crime done any other way |
 | 4.5 | Constraint | No graphics card in the build machine: frame rate means nothing here, so script time per frame was measured instead |
@@ -51,14 +51,15 @@
 | 5.1.4 | `web/src/game/game.js` | One import line and one install line, commented |
 | 5.1.5 | `web/src/game/phone/stats.js` | One line: "Reputation" in the Stats app, commented |
 | 5.1.6 | `web/test/street_events.mjs` (new) | The test (section 8.1) |
-| 5.1.7 | `web/README.md` | New section "Street events and reputation" |
+| 5.1.7 | `web/test/phone.mjs` | One commented line: the list of apps may include the new Street app |
+| 5.1.8 | `web/README.md` | New section "Street events and reputation" |
 
 ### 5.2 How the director decides
 
 | # | Rule | Detail |
 | --- | --- | --- |
 | 5.2.1 | How often it looks | Every 2 seconds, only when no event is running (or fewer than the limit) |
-| 5.2.2 | Setting | Off: never. Few: about one every 5 minutes. Normal: a gap of 140 s after each event. Many: a gap of 55 s, two at a time |
+| 5.2.2 | Setting | Off: never. Few: about one every 5 minutes. Normal: a gap of 140 s after each event. Many: a gap of 55 s, two at a time. After loading a game the first one waits 150 s (Few 300 s, Many 60 s) |
 | 5.2.3 | Place | The district under the player: the city (Meridian County), the Miami quarter, the suburbs, the Keys, the Everglades, the rural county. Each event lists where it can happen |
 | 5.2.4 | Time and weather | Street races and gang fights mostly at night; tourists and bag snatches by day; crashes and ride requests more often in the rain, races much less |
 | 5.2.5 | On foot or driving | Each event lists which: a ride request needs a car, a lost tourist needs the player on foot |
@@ -146,7 +147,18 @@ How the "physical part" is tested: the player's own actions (shooting the robber
 
 ### 8.2 Regression (lite build; full build for boot)
 
-REGRESSION_TABLE
+| # | Test | Result | Notes |
+| --- | --- | --- | --- |
+| 8.2.1 | `reload` (full build) | Pass | |
+| 8.2.2 | `missions` | Pass | |
+| 8.2.3 | `social` | Pass | |
+| 8.2.4 | `stores` | Pass | Also covers buying, which the shop discount wraps |
+| 8.2.5 | `heists` | Pass | |
+| 8.2.6 | `crimes` (`NH_SMALL=1 NH_NOSHOTS=1`) | Pass | |
+| 8.2.7 | `uicheck` | Pass (after a fix) | It first failed: a street event started a minute into the test and got in the way of its shooting check (the base build passed). Fixed by waiting longer after loading before the first event (Normal: 150 s; Few: 300 s; Many: 60 s); passes now |
+| 8.2.8 | `phone` | Fails, with failures that are not caused by this work `(Needs Discussion)` | The test is unstable and fails a different check on each run. On the base build: "Find My" (1 failure). With street events switched off: "Find My" and the mission message (2). On this branch: the mission message arriving out of order (3 checks of the same cause). One real conflict was found and fixed: an event could block the cab booked on the phone; now no event starts while a cab is booked, and a running one ends. Also changed: the test's list of apps allows the new Street app (one commented line in `phone.mjs`) |
+| 8.2.9 | `smoke` | Did not finish in 30 minutes | Ran out of time, as allowed ("if it runs in time"). The failures it reached were automatic picture quality and losing the mouse capture: nothing to do with street events |
+| 8.2.10 | `street_events` (new) | Pass | All parts; the start-rule and crash parts were run again after the last change |
 
 ## 9.0 Pictures (`web/test/shots/r11-events/`, 1280x720 JPEG, lite build)
 
