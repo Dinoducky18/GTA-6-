@@ -86,7 +86,7 @@ async function measure(file, tag, full) {
         });
         const waitFrames = async (n) => { const f0 = await page.evaluate(() => window.__NH.stats.frames); await page.waitForFunction((f) => window.__NH.stats.frames >= f, f0 + n, { timeout: 1800000, polling: 100 }); };
         // the streaming of round 10's props: watched frame by frame until it is done
-        if (full) {
+        if (full && Number(arg('streamwait', 600)) > 0) {
             const st = await page.evaluate(async (cap) => {
                 const g = window.__NH, P = window.__NH_PBR, S = P && P.stream;
                 if (!S) return null;
@@ -161,7 +161,7 @@ async function measure(file, tag, full) {
             if (!ok) { log(`${tag}: view ${v}: no place found`); continue; }
             await waitFrames(Number(arg('settle', 12)));
             // (the chunks round the view come into full detail; then the new props of round 10 are placed in them)
-            for (let k = 0; k < 15; k++) { const busy = await page.evaluate(() => { const S = window.__NH_PBR && window.__NH_PBR.stream; return !!(S && !S.redressed); }); if (!busy) break; await waitFrames(5); }
+            for (let k = 0; k < (Number(arg('streamwait', 600)) > 0 ? 15 : 0); k++) { const busy = await page.evaluate(() => { const S = window.__NH_PBR && window.__NH_PBR.stream; return !!(S && !S.redressed); }); if (!busy) break; await waitFrames(5); }
             await waitFrames(4);
             const s = await page.evaluate(() => { const i = window.__NH.renderer.info; return { calls: i.render.calls, triangles: i.render.triangles }; });
             out.views[v] = s;

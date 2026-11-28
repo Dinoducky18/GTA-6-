@@ -2,7 +2,8 @@
 // only in the full build, read after the game has started: world/pbr/stream.js). The same
 // way as world/pbr/dressing.js, by rule from what is at a spot, never from a coordinate:
 //   pavements   coffee carts and street seating in the centre, plants in pots at the
-//               shop fronts of the centre and the old town, bar stools at the cafe tables,
+//               shop fronts of the centre and the old town, bar stools at the cafe tables
+//               and display stands out front in the old town,
 //               barriers, barrels and crates in industry, plants at the kerb where people live
 //   walls       a security camera high on the corners of the centre's buildings
 //   parks       street seating, the second street lamp, shrubs; plants in pots on plazas
@@ -26,7 +27,7 @@ import { ZONE } from './zones.js';
 export const EXTRA_FIT = {
     modular_street_seating: { s: 1.0 }, street_lamp_02: { s: 1.0 }, concrete_road_barrier_02: { s: 1.1 }, CoffeeCart_01: { s: 1.0 },
     security_camera_01: { s: 1.4 }, life_jacket: { s: 1.0 }, lateral_sea_marker: { s: 0.8 }, wooden_barrels_01: { s: 1.0 }, barrel_03: { s: 1.0 },
-    plastic_crate_02: { s: 1.0 }, potted_plant_02: { s: 1.0 }, potted_plant_04: { s: 1.2 }, planter_box_03: { s: 1.3 }, planter_pot_clay: { s: 1.6 },
+    plastic_crate_02: { s: 1.0 }, wooden_display_shelves_01: { s: 1.0 }, potted_plant_02: { s: 1.0 }, potted_plant_04: { s: 1.2 }, planter_box_03: { s: 1.3 }, planter_pot_clay: { s: 1.6 },
     island_tree_01: { s: 1.0 }, island_tree_02: { s: 1.0 }, shrub_01: { s: 1.0 }, shrub_04: { s: 1.0 }, weed_plant_02: { s: 1.0 }, grass_medium_01: { s: 1.0 },
     root_cluster_01: { s: 1.0 }, dead_tree_trunk_02: { s: 1.0 }, tree_stump_02: { s: 1.0 }, bark_debris_01: { s: 1.0 },
     namaqualand_boulder_04: { s: 1.0 }, rock_09: { s: 1.0 }, rock_07: { s: 1.0 }, stone_01: { s: 1.0 }, bar_chair_round_01: { s: 1.0 },
@@ -88,6 +89,7 @@ export function dressExtra(plan, C, zones, have, density = 1, masks, placed = {}
                 } else if (zc === ZONE.OLD) {
                     if (r < 0.07) Bk(['potted_plant_04', 'planter_pot_clay', 'planter_box_03'], any());
                     else if (r < 0.09) Bk('bar_chair_round_01', any());
+                    else if (r < 0.11) Bk('wooden_display_shelves_01', face);      // (a grocer's or a junk shop's stand out front, facing the street)
                 } else if (zc === ZONE.INDUSTRIAL) {
                     if (r < 0.05) K('concrete_road_barrier_02', yaw);
                     else if (r < 0.09) Bk(['wooden_barrels_01', 'barrel_03', 'plastic_crate_02'], any());
