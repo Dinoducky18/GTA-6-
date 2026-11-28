@@ -3201,7 +3201,11 @@ program); the clouds are one instanced mesh of camera-facing cards with the dest
 clouds of 5 cards at Low, 4 of 9 at High); the arc is one instanced mesh of 26 dots; blinking lights, the rocket's
 flame and trail, flares and sparks come from the gun effects' pools; no light of its own (the destruction's one
 borrowed lamp, as every blast). Five charges set off together go off 0.06 s apart, so their work is spread over
-frames. Measured numbers are in `REPORT-sbs-r6-explosives.md` and `node web/test/explosives.mjs`.
+frames: at most one charge set off by the remote, a mine or a timer goes off in a frame. Measured with
+`node web/test/explosives.mjs` (script time a frame, software rendering, a busy street): three smoke grenades in a
+crowd 6.0 -> 7.9 ms typical; five C-4 together 7.4 -> 11.5 ms typical, 11.7 -> 17.6 ms for the slowest 1 % (61 ms in one
+frame before the one-a-frame rule); idle, nothing. The costliest single blast is a C-4 against a tall building: about
+60 ms, nearly all of it the building damage of `destruction.js`.
 
 ## When something goes wrong (`game/game.js` `run`, `main.js`, `web/test/resilience.mjs`)
 

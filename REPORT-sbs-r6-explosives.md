@@ -43,17 +43,61 @@ Notes:
 | 3.5 | Smoke ahead of police cars and vans | They stop at its edge; the helicopter circles at 70 m instead of 34 m |
 | 3.6 | Stun grenade / tear gas | Stunned or coughing people; throwing them at people goes on the record as assault |
 
-## 4.0 Tests (exit codes on the final commit)
+## 4.0 Tests (exit codes)
 
-FILL
+All browser tests ran with the lite build and software rendering (the only kind available here). "Main" = the untouched starting point, run the same way for comparison.
 
-## 5.0 Frame cost
+| # | Test | Exit code | Notes |
+| --- | --- | --- | --- |
+| 4.1 | `explosives.mjs` (new) | 0 | 29 checks: every item bought; C-4 sticks to a car, rides with it, I sets it off, burning wreck, 3 stars; C-4 on a wall damages the building (19 wall sections, 18 panes); mine arms after 2 s and a passing car sets it off; N held cooks a grenade, HUD counts the fuse, arc shows, it goes off in the hand; N tapped throws one; smoke blocks a line of sight, lasts 25 s; five C-4 with one press; homing lock on a car and the rocket blows it up; one RPG-7 rocket downs the helicopter; stun grenade whites out the screen; no game errors |
+| 4.2 | `heli.mjs` | 0 | |
+| 4.3 | `minigun.mjs` | 0 | |
+| 4.4 | `glass.mjs` | 0 | First run 1 (4 of 46 glass shards still moving after 3 s, a timing check); re-run 0; main 0 |
+| 4.5 | `crimes.mjs` (NH_SMALL=1 NH_NOSHOTS=1, lite build) | 0 | |
+| 4.6 | `buildings.mjs` | 0 | First run 1: its check read the old grenade counter; the check now counts grenades in the character's pocket |
+| 4.7 | `wave3.mjs` | 0 | |
+| 4.8 | `stutter.mjs` | 1 | Fails on "High, city": 615 KB allocated a frame vs a 600 KB budget. Main also fails (on "High, on foot", longest frame 55.7 ms), but its "High, city" was 496 KB. (Needs Discussion) — see 8.3 |
+| 4.9 | `budget.mjs` | 1 | 7 views over the draw-call budget; **main: 8 views over** — the overage predates this work; the new objects draw nothing while idle |
+| 4.10 | `reload.mjs` (lite build) | 0 | |
+| 4.11 | `uicheck.mjs` | 0 | |
+| 4.12 | `missions.mjs` | 0 | |
+| 4.13 | `floorgame.mjs` | 0 | |
+| 4.14 | `bprograms.mjs low` | 0 | No shader compiled during play at Low |
+| 4.15 | `floor30.test.mjs` (node) | 0 | |
+| 4.16 | `straight.test.mjs` (node) | 0 | |
+| 4.17 | `explosives_shots.mjs` (new, pictures) | 0 | Low (all items, day and night), High (C-4, rocket, smoke, gas) |
 
-FILL
+## 5.0 Frame cost before / after
 
-## 6.0 Pictures
+Measured as the game's own script time per frame (milliseconds of game code, not drawing), software rendering, busy city street, about 8 people and 30 cars near. "Before" = the second before the event; "during" = the seconds after.
 
-FILL
+| # | Scenario | Before: typical / slowest 1 % | During: typical / slowest 1 % | Comment |
+| --- | --- | --- | --- | --- |
+| 5.1 | Three smoke grenades in a crowd | 6.0 / 22.5 ms | 7.9 / 16.5 ms | No measurable extra cost |
+| 5.2 | Five C-4 charges set off together | 7.4 / 11.7 ms | 11.5 / 17.6 ms | One charge per frame (decision 7.3); before that change the same test had one 61 ms frame |
+| 5.3 | RPG-7 rocket into the helicopter | — | 4.8 / 41.5 ms | The slow frames are police car physics arriving at five stars, not the explosives code |
+| 5.4 | Worst single blast | — | 68 ms | A C-4 against a 23-storey building: 61 ms of it is the existing building-damage code, 7 ms the car wrecks (Needs Discussion, 8.2) |
+| 5.5 | Idle (nothing thrown) | — | about 0 ms | All new objects hidden; nothing allocated per frame |
+
+The owner's laptop target (slowest 1 % of frames at 30 fps, Intel HD 620, quality Low) could not be measured here: there is no graphics card in this environment, so drawing is done in software at 1–3 frames a second. The script-time numbers above are the part that does not depend on the graphics card.
+
+## 6.0 Pictures (described)
+
+Pictures were taken with `explosives_shots.mjs` (time slowed to a crawl at the blast) and by `explosives.mjs`. They are working files of this session and are not committed. What they show:
+
+| # | Picture | What is seen |
+| --- | --- | --- |
+| 6.1 | C-4 / rocket / grenade, near, day (Low and High) | A scorch mark on the road, dust and dark smoke, flying debris, burning car wrecks nearby, fires on the ground |
+| 6.2 | Same, near, night | Same; the blast dust of the existing destruction effect shows as a pale glowing cloud at night (see 8.4) |
+| 6.3 | Same, far (45 m) | The blast is small and faint at that distance; mostly a puff of dust (see 8.4) |
+| 6.4 | Smoke, near, day | Thick grey cloud filling the street; the player half hidden |
+| 6.5 | Smoke, near, night | A dark blue-grey haze (darkened at night after the first pictures showed it glowing) |
+| 6.6 | Smoke / gas, far | A cloud across the road at the end of the street |
+| 6.7 | Tear gas, near | A pale yellow-grey cloud |
+| 6.8 | Stun grenade seen from near | The whole screen white |
+| 6.9 | Homing launcher locked on | The launcher on the shoulder, a red ring on a car down the street, HUD "LOCKED on the Toyota Camry · fire" |
+| 6.10 | RPG-7 aimed at the helicopter | The launcher in hand, the helicopter in the sights, HUD "Bazalt RPG-7 1 / 5" |
+| 6.11 | Grenade being cooked | HUD "FUSE 0.4 s · let go to throw" |
 
 ## 7.0 Decisions made without asking
 
@@ -67,4 +111,14 @@ FILL
 
 ## 8.0 Not verified / open items
 
-FILL
+| # | Item | Status |
+| --- | --- | --- |
+| 8.1 | Frame rate on the owner's laptop (30 fps floor at Low) | Not measurable here (software rendering). Script time is reported in 5.0. (Needs Discussion: a check on the real laptop) |
+| 8.2 | A big blast against a tall building costs up to about 60 ms in the existing building-damage code in one frame | Not changed (another system). Options: smaller radius for buildings, or spreading building damage over frames. (Needs Discussion) |
+| 8.3 | `stutter.mjs` "High, city" allocation 615 KB vs 600 KB budget (main: 496 KB) | The new code allocates nothing per frame while idle as far as I could find; a second run to separate noise from cause was not done. (Needs Discussion) |
+| 8.4 | Blasts far away and at night | The fireball is small at 45 m, and the existing destruction dust glows at night. I added an own fireball and darker dust/smoke; it is better near, still weak far. (Needs Discussion) |
+| 8.5 | Sound | Every sound is made by the existing sound system (distance, delay and echo between buildings already in it); I could not listen to it here. Not verified by ear |
+| 8.6 | Gamepad | Code follows the existing pattern (d-pad down held = remote); no gamepad here to try it |
+| 8.7 | Cops throwing grenades back, helicopter flares, tear gas stopping officers | Built; covered by code review and short runs, not by an automatic check |
+| 8.8 | Full 46 MB build | Not built (needs the 620 MB asset pack); all tests used the lite build |
+| 8.9 | A police report that arrives later through a witness | Gives two stars as before; only an explosion the police hear straight away is raised to three. (Needs Discussion) |
