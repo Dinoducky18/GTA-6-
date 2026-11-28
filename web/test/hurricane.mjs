@@ -219,7 +219,7 @@ try {
         const n0 = p.queueTotal; p.queueStep(g);
         const made = p.queueTotal - n0, stopped = p.queues.filter((a) => a.vmax < 0.1).length;
         window.__queueAt = { x: fuel.x, z: fuel.z, back };
-        return { station: fuel.name, made, stopped };
+        return { station: fuel.name, made, stopped, why: p.queueWhy || '' };
     });
     log('petrol queue', JSON.stringify(q));
     check(!q.none && (q.made >= 3 && q.stopped >= 3), `build-up: a queue of cars at the petrol station (${JSON.stringify(q)})`);

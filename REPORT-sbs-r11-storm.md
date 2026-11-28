@@ -116,24 +116,25 @@ All in `web/test/shots/r11-storm/`, 1280x720 JPEG, taken by the test in the lite
 
 | # | File | What it shows |
 | --- | --- | --- |
-| 7.1 | `0_calm_street.jpg` | The test street in the Miami quarter on a calm day, before the storm |
-| 7.2 | `1_buildup_boarded.jpg` | Build-up: plywood with battens over the ground-floor windows |
-| 7.3 | `2_evacuation_traffic.jpg` | Build-up, evening: evacuation traffic nose to tail on an avenue out |
-| 7.4 | `2b_petrol_queue.jpg` | Build-up: a queue of cars at a petrol station |
-| 7.5 | `3_map_cone.jpg` | Pause map: the cone of the forecast track, the eye (red) and the landfall point (yellow), "landfall in 8 h" |
-| 7.6 | `4_landfall_flooded_street.jpg` | Landfall: the street under water, cars half under, trees bent, rain |
-| 7.7 | `5_landfall_car_in_flood.jpg` | Landfall: the test car stalled in the flood |
-| 7.8 | `6_surge_boat_on_street.jpg` | Landfall: a boat the surge left on the street |
-| 7.9 | `6b_tree_across_road.jpg` | Landfall: a tree down across the road |
-| 7.10 | `7_palms_bending.jpg` | Landfall: palms in the gale over a flooded street with floating debris |
-| 7.11 | `8_power_cut_night.jpg` | Landfall at night: the district without power (street lamps and windows out) |
-| 7.12 | `9_aftermath_debris.jpg` | Aftermath: sunshine again, a fallen tree still blocking the road and cars stopped at it |
+| 7.1 | `1_buildup_boarded.jpg` | Build-up, evening: plywood boards over windows on a building front (small at this distance) |
+| 7.2 | `2_evacuation_traffic.jpg` | Build-up, evening: evacuation traffic nose to tail on an avenue out of town |
+| 7.3 | `3_map_cone.jpg` | Pause map: the cone of the forecast track (yellow), the eye (red dot) and the landfall point (yellow triangle) |
+| 7.4 | `4_landfall_flooded_street.jpg` | Landfall: a Miami avenue under water, cars half under, trees bent, rain, towers in the murk |
+| 7.5 | `4b_landfall_flooded_street_2.jpg` | Landfall: another flooded street (second run) |
+| 7.6 | `5_landfall_car_in_flood.jpg` | Landfall: the test car stalled in the flood, spray round it |
+| 7.7 | `6_surge_boat_on_street.jpg` | Landfall: a boat the surge left on the street |
+| 7.8 | `6b_tree_across_road.jpg` | Landfall: a tree down across the road |
+| 7.9 | `7_palms_bending.jpg` | Landfall: the gale in a street of towers, debris and sheets in the air, trees bent |
+| 7.10 | `8_power_cut_night.jpg` | Landfall at night: one street's lamps lit, the districts round it dark |
+| 7.11 | `9_aftermath_debris.jpg` | Aftermath: sunshine again, a fallen palm still across the avenue, cars stopped at it |
 
 (Needs Discussion: the night picture is dark by nature; a picture of a lit generator building beside dark ones on a real graphics card would show the district cut better.)
 
 ## 8.0 Tests
 
 ### 8.1 The hurricane test (`node web/test/hurricane.mjs --quality low`, lite build, a low street of the Miami quarter 2.35 m above the sea)
+
+Three full runs (about 35 minutes each here). Run 1 found five faults, all fixed. Run 2 passed every check (the figures below are run 2's). Run 3, on a street nearer Downtown with the final pictures, passed 28 checks and failed one (8.1.8).
 
 | # | Check | Result | Pass |
 | --- | --- | --- | --- |
@@ -144,7 +145,7 @@ All in `web/test/shots/r11-storm/`, 1280x720 JPEG, taken by the test in the lite
 | 8.1.5 | Windows boarded up round the player | 41 boards (Low cap 48) | pass |
 | 8.1.6 | Shops' water selling out, then sold out | shelves 9 % full at 10 h; buying water refused "Sold out" | pass |
 | 8.1.7 | Evacuation traffic on the routes out | traffic x1.7, every car on a route crawling, a jam laid nose to tail | pass |
-| 8.1.8 | Queue at a petrol station | PETROL_RESULT | PETROL_PASS |
+| 8.1.8 | Queue at a petrol station | Run 2: no station was checked (the test only knew the shops' list, which has none). Run 3: a station was found but no car was placed (its road is more than 60 m from the plot's middle). Fixed after run 3 (wider road search, the whole stretch used); not yet re-run. (Needs Discussion) | fail in run 3 |
 | 8.1.9 | Storm surge up | 3.0 m (category 3) | pass |
 | 8.1.10 | Streets flooded round the player | 98 of 98 road points under water: 49 at 8-60 cm (drivable), 49 deeper, deepest 0.66 m | pass |
 | 8.1.11 | A car in 25-55 cm of water is slowed | 6.9 > 5.0 > 3.8 > 3.0 > 2.5 > 2.1 m/s over 3 s | pass |
