@@ -502,6 +502,10 @@ takes about 0.4 s more in node.js (the height map is 36 % taller) and the JS hea
 is about 40 MB larger at Low (307 to 347 MB); the deep sea floor is no longer given noise when
 the ground's map is painted, to win some of that back.
 
+**Tests changed for the larger map.** `activitymap.mjs` counts the Keys as a fourth county (map
+edge z 6000, target 2 places a km²); the crimes test's parked-car pick skips a job base's car
+(`c.jobSlot`), which is drawn as a parked car but cannot be broken into.
+
 **Test.** `node web/test/keys.mjs [--quality low|high] [--only views,drive,jetski,activities]`
 (below). Pictures: `web/test/shots/keys_<quality>_*.jpg`.
 

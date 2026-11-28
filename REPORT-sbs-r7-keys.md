@@ -10,7 +10,7 @@
 | Things to do | 4 races, jet ski and speedboat rental, a deep-sea fishing charter, a seaplane hop and a seaplane race, a smugglers' night run, a reef trip, two viewpoints, plus 40 of the map's everyday places to do things, 15 hidden packages and 4 postcards on the islands |
 | Old saves and old places | Old saves load (reload test passes). Every place to do things, stunt ramp, postcard and hidden package the map had before keeps its number and its position exactly (checked one by one: 415 places, 39 ramps, 134 postcards, 138 packages) |
 | Frame cost | Every view stays within its budget at every quality level. On a bridge the cost is well under a city street's (Low: 47 draw calls on the Seven Mile Bridge against 119 on a Downtown street) |
-| Tests | All required tests pass on the final code (table in 4.0) |
+| Tests | All required tests pass on the final code (table in 4.0); two existing tests needed small fixes for the larger map (`activitymap.mjs`, the crimes test's car pick) |
 
 ## 2.0 What was added, and how to find it
 
@@ -71,13 +71,15 @@
 
 ## 4.0 Tests (exit codes on the final code)
 
+All browser tests ran on the lite build with software rendering, one browser at a time.
+
 | Test | Exit code | Notes |
 | --- | --- | --- |
-| `keys.mjs --quality low` (new) | 0 | All checks: every bridge crossed on the deck (lowest 4.4 m over the sea, never below), Key West reached through all four keys, traffic, people and police there, a car driven over the hump by its own physics, a jet ski rented and ridden, every Keys marker present |
-| `keys.mjs --quality high --only views` | 0 | |
+| `keys.mjs --quality low` (new) | 0 | Every bridge crossed on the deck (lowest 4.4 m over the sea, never below 4 m), Key West reached through all four keys, the GPS distance 15.4 km by road, traffic (14 cars), people (18) and police in Key West, a car driven over the Seven Mile Bridge's hump by its own physics, a jet ski rented ($40) and ridden, every Keys marker present, the Seven Mile Sprint and the sunset viewpoint start |
+| `keys.mjs --quality high --only views` | 0 | Pictures at High |
 | `districts.mjs` (node) | 0 | |
 | `counties.mjs --quality low` (lite build) | 0 | |
-| `activitymap.mjs --strict 1` | RESULT_ACTIVITYMAP | The test assumed three counties and the old map edge; updated to count the Keys as a fourth county |
+| `activitymap.mjs --strict 1` | 0 | The test assumed three counties and the old map edge; it now counts the Keys as a fourth county (17.4 places a km² of land, no empty square) |
 | `budget.mjs` | 0 | Every view within budget |
 | `budget.mjs --views bridge,bridgehigh` (new views) | 0 | |
 | `weather.mjs` | 0 | |
@@ -87,7 +89,7 @@
 | `missions.mjs` | 0 | |
 | `floorgame.mjs` | 0 | |
 | `bprograms.mjs low` | 0 | No shader compiled during play |
-| `NH_SMALL=1 NH_NOSHOTS=1 crimes.mjs` | 0 | |
+| `NH_SMALL=1 NH_NOSHOTS=1 crimes.mjs` | 0 | Failed at first on the car break-in step: the test picked the nearest parked car, which was a taxi standing at a job base (the jobs system draws those as parked cars; they cannot be broken into). The test now skips job-base cars (one condition in `web/test/lib/crime_checks_b.mjs`); then it passes. The unchanged main build passed that step because its random earlier steps left the player elsewhere |
 | `straight.test.mjs` (node) | 0 | |
 | `floor30.test.mjs` (node) | 0 | |
 
@@ -102,12 +104,13 @@
 | Seven Mile Bridge deck (new) | Low / High | — | 47 / 158k, 59 / 184k | well under the street's |
 | 40 m over the bridge (new) | Low / High | — | 34 / 152k, 41 / 169k | |
 
-DETAIL_COST
+Where the few extra draws on the Downtown street come from: a second "before" run of the same view gave 108 draws instead of 112, so about half of the difference is the normal spread between runs; the rest is one more piece of sea-floor terrain south of the old island (the map did not reach there before) and two more instanced pieces. Every view is within its budget at every quality level.
 
 | Start-up | Before | After |
 | --- | --- | --- |
 | Shaping the land (node, same machine) | about 1.8 s | about 2.2 s (+0.4 s: the map is 36 % taller) |
-| JS memory after start (Low) | HEAP_BEFORE | 347 MB |
+| JS memory after start (Low) | 307 MB | 347 MB (+40 MB: the taller height map and the maps painted over it) |
+| Time to the title screen (browser, build machine, Low) | 17.7 s | 21.0 to 21.7 s (+3 to 4 s) (Needs Discussion: on the owner's slower laptop this will be longer; the deep sea floor is now painted without noise to win some back) |
 
 How the cost is kept flat: the bridges are built once (a handful of merged meshes, cut out beyond the far-cull distance like the landmarks; one far mesh of the decks only, left out entirely when the camera is far from every bridge); everything on the islands is made with the existing instanced pieces and streams with the chunks; rental boats and aircraft are made only when used and removed when left far away; no new materials are compiled during play (the seaplane's floats use the bridges' material, compiled at start).
 
@@ -118,7 +121,7 @@ How the cost is kept flat: the bridges are built once (a handful of merged meshe
 | 6.1 | The owner's laptop (Intel HD 620) | Not available; costs are counted draw calls and triangles in software rendering, which do not depend on the machine |
 | 6.2 | Snorkelling under water | The swim system has no underwater view, so the reef trip looks down at the reef from just above the surface (Needs Discussion) |
 | 6.3 | Seaplane, fishing charter, night run, reef trip, races played to the end | Each was started in the test or by hand in code; a full flight, a fish fight and a complete night run were not played through by a test (Needs Discussion) |
-| 6.4 | Night pictures | NIGHT_NOTE |
+| 6.4 | Night pictures | Duval Street at night shows the lamps lit under a starry sky; the bars' neon names are small at that distance. In the first test runs night pictures came out as day because the sky's light table is only redrawn when the sun moves; the test now nudges the clock after drawing is switched on (a test fix, not a game change) |
 | 6.5 | Connection to the Everglades work | US-1 starts where Route 27 meets Cedar Fork's south coast. The Everglades session works on the same coast at the same time; if it moves Route 27 or leaves a US-1 stub elsewhere, the join must be checked when the two are merged (Needs Discussion) |
 | 6.6 | Merging with other sessions | The Keys' districts are numbered after all others at load time and their roads after all old roads, so other pieces adding districts do not clash; `plan.js`, `lots.js`, `actsites.js` and `activities.js` have small hooks that may need a hand merge |
 | 6.7 | Coral colours | The reef shows as darker patches through the water; with the cheap water used at Low it cannot show bright coral colours |
