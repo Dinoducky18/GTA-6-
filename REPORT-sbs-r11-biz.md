@@ -165,15 +165,15 @@ All in `web/test/shots/r11-biz/` (1280x720 JPEG, taken by the test in software r
 | # | Test | Result | Notes |
 | --- | --- | --- | --- |
 | 8.1 | `business.mjs` (new) | Passed, 70 of 70 checks | Every kind bought; earnings over 3 game days; hour, weather, district, reputation; each upgrade's effect on income, safe and risk; manager paying in; gang raid won, robber chase won, raid missed, raid settled both ways, no raid during a mission, raids happen by themselves; every job finds its stops; promote and stolen-car missions played through; phone app numbers and chart; buying an upgrade from the phone; map legend; the board's panel; save and load in memory and after a page reload; old save without business data; cost |
-| 8.2 | `property.mjs` | See 8.10 | Updated: allows the 5 extra businesses and the fourth county (the Keys); turns off the time and weather swings so its exact sums still hold |
-| 8.3 | `reload.mjs` | See 8.10 | |
-| 8.4 | `phone.mjs` | See 8.10 | |
-| 8.5 | `stores.mjs` | See 8.10 | |
-| 8.6 | `missions.mjs` | See 8.10 | |
-| 8.7 | `social.mjs` | See 8.10 | |
-| 8.8 | `uicheck.mjs` | See 8.10 | |
-| 8.9 | `smoke.mjs` | See 8.10 | |
-| 8.10 | Regression results | REGRESSION_RESULTS | |
+| 8.2 | `property.mjs` | Passed | Updated: allows the 5 extra businesses and the fourth county (the Keys); turns off the time and weather swings so its exact sums still hold |
+| 8.3 | `reload.mjs` | Passed (lite build, and the full build for boot) | |
+| 8.4 | `phone.mjs` | Passed | It listed the phone's apps by hand; it now also accepts the new "Businesses" app (one-line change) |
+| 8.5 | `stores.mjs` | Passed | |
+| 8.6 | `missions.mjs` | Passed (6 of 6) | |
+| 8.7 | `social.mjs` | Passed on the second run | The first run failed in the Feed replay part, which has nothing to do with businesses. It passed on the untouched base build and again on this build: an unreliable test, not a fault |
+| 8.8 | `uicheck.mjs` | Passed | |
+| 8.9 | `smoke.mjs` | Did not finish in time (25-minute limit) | Its failures before the cut-off are all about the automatic picture-quality tuner and mouse capture, which don't work on this container's software graphics. Nothing about businesses. (Needs Discussion: run it on a machine with a real graphics card) |
+| 8.10 | Summary | 8 of 9 passed, plus the new test; smoke ran out of time | No regression from this work found |
 
 ## 9.0 Open questions
 
