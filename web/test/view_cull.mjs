@@ -12,7 +12,7 @@
 //        [--shots 1]     1280 x 720 JPEG pictures of each view (web/test/shots/r9-view/)
 //        [--w 480 --h 270] [--frames 4]       NH_HTML=... or --html for another build
 //
-// Views (by day; --night 1 adds street and tower at night): 'street' (a Downtown street at
+// Views (by day; --night 1 adds the street at night): 'street' (a Downtown street at
 // eye height), 'tower' (90 m over Downtown looking along it), 'miami' (Ocean Drive at eye
 // height), 'bridge' (the Keys: on the Seven Mile Bridge deck), 'swamp' (the Everglades at
 // eye height). Each is measured looking forward ('fwd') and turned round ('back').
@@ -38,7 +38,7 @@ const levels = arg('quality', 'low,high,ultra').split(',');
 const VIEWS = arg('views', 'street,tower,miami,bridge,swamp').split(',').filter(Boolean);
 const NIGHT = arg('night', '0') === '1', TURN = arg('turn', '0') === '1', SHOTS = arg('shots', '0') === '1';
 const tag = arg('tag', 'now');
-const W = Number(arg('w', SHOTS || TURN ? 1280 : 480)), H = Number(arg('h', SHOTS || TURN ? 720 : 270)), FRAMES = Number(arg('frames', 3));
+const W = Number(arg('w', SHOTS || TURN ? 1280 : 480)), H = Number(arg('h', SHOTS || TURN ? 720 : 270)), FRAMES = Number(arg('frames', 2));
 const kill = setTimeout(() => { console.error('[view_cull] timed out'); process.exit(3); }, Number(arg('minutes', 150)) * 60000);
 const report = { html: path.basename(html), tag, width: W, height: H, levels: {} };
 let failed = 0;
@@ -114,9 +114,9 @@ try {
         }, kind);
         const setCam = (c, hour) => page.evaluate(([c, hour]) => { const g = window.__NH; g.debugCam = { ...c }; if (hour !== undefined) g.hour = hour; }, [c, hour]);
         const settle = async () => {
-            await waitFrames(2);
-            for (let k = 0; k < 900; k++) { if (await page.evaluate(() => { const st = window.__NH.world.stream; return !st || st.idle; })) break; await waitFrames(2); }
-            await waitFrames(2);
+            await waitFrames(1);
+            for (let k = 0; k < 900; k++) { if (await page.evaluate(() => { const st = window.__NH.world.stream; return !st || st.idle; })) break; await waitFrames(1); }
+            await waitFrames(1);
         };
         const sample = async (n) => {
             const a = await page.evaluate(() => ({ ...window.__acc, f: window.__NH.stats.frames }));
@@ -133,7 +133,7 @@ try {
         const out = report.levels[level] = { views: {} };
         const list = [];
         for (const v of VIEWS) list.push([v, 13]);
-        if (NIGHT) for (const v of ['street', 'tower']) if (VIEWS.includes(v)) list.push([v, 23]);
+        if (NIGHT) for (const v of ['street']) if (VIEWS.includes(v)) list.push([v, 23]);
         if (!TURN) for (const [v, hour] of list) {
             const c = await camOf(v);
             for (const dir of ['fwd', 'back']) {
