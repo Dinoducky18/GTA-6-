@@ -98,7 +98,9 @@ export class FarRing {
             for (const b of ch.boxes) if (b.h - b.bury >= TALL || b.y0 + b.h - plan.heightAt(b.x, b.z) >= TALL * 2) items.push(b);
         }
         for (const b of C.boxes) if (b.h - b.bury >= TALL) items.push(b);       // the landmarks' own
-        for (const b of miamiSkyline(plan, TALL)) items.push(b);                 // the Miami quarter's, from the map data
+        // the Miami quarter's, from the map data: its towers (35 m and up; its many lower blocks would add
+        // triangles to every view of the old city, where the quarter is seen far off across the strait)
+        for (const b of miamiSkyline(plan, 35)) items.push(b);
         this.count = items.length;
         if (!items.length) return;
         const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0);
