@@ -88,6 +88,8 @@ export const DEFAULTS = {
     volume: 0.8,
     music: 0.5,            // Music volume: the radio and the score
     voices: 0.9,           // Voices volume: spoken lines (people, police, missions, the DJs)
+    sfxVolume: 1,          // (round 11) Effects volume: engines, guns, crashes, people (audio.js)
+    ambienceVolume: 1,     // (round 11) Ambience volume: the place's beds and the crowd's murmur
     sensitivity: 1.0,
     weather: 'auto',       // 'auto' is Dynamic (the simulation), or one kind held everywhere (world/weather/sim.js KIND_IDS)
     wxv: 2,                // (settings saved before the weather's version 2 are looked at once: loadSettings)
