@@ -917,6 +917,22 @@ for a park's loop, about 3,800 for the oval, 756 for a stand), one draw call eac
 within 900 m. The car meet's four cars are made one a quarter second and removed when
 the player leaves; buskers' figures within 70 m. Measured: see the table below.
 
+Measured at Low (lite build, software rendering on the shared build machine, 960 x 540;
+a camera 20 m from the place, six frames each with the props drawn and hidden; the side
+life's update timed over the frames that followed):
+
+| Place | frame draw calls with the props / without | side life's update, ms a frame (average, longest) | shader programs |
+| --- | --- | --- | --- |
+| a beach (lifeguard tower, net, loungers, boards, boat, a food truck) | 40 / 39 | 0.06, 0.6 | 111 |
+| the off-road park (loop, jumps, tyres, mud, gate) | 40 / 38 | 0.09, 2.4 (once) | 111 |
+| the raceway (oval, road course, two grandstands, gates) | 54 / 51 | 0.04, 0.2 | 111 |
+| a food stand in the city | 89 / 79 (the traffic moved between the two counts; 90 / 89 in an earlier run) | 0.05, 0.2 | 111 |
+
+The skills' update: under 0.01 ms a frame. Placing the places at the start: about 0.26 s.
+`budget.mjs`'s views (at the start, downtown) give the same draw calls as the same test on
+the build without this piece, within the run-to-run noise of about 10 draw calls; the seven
+views it marks over its worst-frame budget are over by the same amounts on that build too.
+
 **For other code.** `game.sidelife.sites`, `.data.respect`, `.fame()`, `.clubFree()`,
 `.dragLine(site)`, `.sea(x, z)` (the drawn sea's height), `.hold` (an activity holding the
 player), `.selfTest(kind, frames)`; `game.skills` (see "The four characters").
