@@ -812,6 +812,7 @@ export class Interiors {
         const cand = reg.near(P.x, P.z, T.radius + 4, this._cand || (this._cand = []));
         const scored = [];
         for (const id of cand) {
+            if (this.claimed && this.claimed.has(id)) continue;      // (a walk-in bank of banks.js draws this building itself)
             const B = reg.cache.get(id);
             const d = reg.dist(id, P.x, P.z);
             const b = reg.rec(id);

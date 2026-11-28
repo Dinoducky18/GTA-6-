@@ -215,7 +215,7 @@ export const FOUR_STEPS = {
             if (lead) S.say(lead === 'player' ? S.anyMate() : lead, 'breach', 3);
             // the room: hostages and tellers
             const n = (h.hostages || {})[loud ? 'loud' : 'quiet'] || 0;
-            if (n) F.crowd.begin({ x: site.L.x, y: site.L.y, z: site.L.z, counter: site.V, tx: site.tx, tz: site.tz }, Math.min(8, n), Math.min(2, Math.ceil(n / 3)), { tier: h.tier });
+            if (n) F.crowd.begin({ x: site.L.x, y: site.L.y, z: site.L.z, counter: site.counter || site.V, tx: site.tx, tz: site.tz }, Math.min(8, n), Math.min(2, Math.ceil(n / 3)), { tier: h.tier });
             F.crowd.onFail = (kind) => F.alarmed(m, kind === 'alarm' ? 'A teller pressed the alarm' : 'A hostage got out');
             // crowd control takes the room; the hacker and the lead go in
             const gm = S.holder('gunman');
@@ -226,7 +226,8 @@ export const FOUR_STEPS = {
             const ng = (h.guards || {})[loud ? 'loud' : 'quiet'] || 0;
             o.guards = [];
             for (let k = 0; k < ng; k++) {
-                const q = site.at((k % 2 ? 1 : -1) * (4.5 + k), 2.5 + k * 1.5), x = q.x, z = q.z;
+                // (in a walk-in bank the guards stand at their posts inside: site.guardAt, world/interiors/banks.js)
+                const q = site.guardAt ? site.guardAt(k) : site.at((k % 2 ? 1 : -1) * (4.5 + k), 2.5 + k * 1.5), x = q.x, z = q.z;
                 const f = F.foes.add('guard', x, z, { hold: !loud, yaw: Math.atan2(site.L.x - x, site.L.z - z) });
                 if (f) { f.passive = !loud; o.guards.push(f); }
             }
@@ -323,7 +324,7 @@ export const FOUR_STEPS = {
             m.bagsTotal = B.n; m.bagKg = B.kg; m.bags = m.bags || 0;
             S.bagKg = B.kg;
             o.items = [];
-            for (let k = 0; k < Math.min(3, B.n); k++) o.items.push(M.items.put('bag', o.V.x + site.nx * 0.8 + (k - 1) * 0.6 * site.tx, o.V.z + site.nz * 0.8 + (k - 1) * 0.6 * site.tz));
+            for (let k = 0; k < Math.min(3, B.n); k++) o.items.push(M.items.put('bag', o.V.x + site.nx * 0.8 + (k - 1) * 0.6 * site.tx, o.V.z + site.nz * 0.8 + (k - 1) * 0.6 * site.tz, site.bank ? o.V.y : undefined));      // (a bank's vault level: the bags lie down there)
             o.mine = 0;
             // the inside lead bags; whoever else is free (not on the crowd, not the driver) helps
             for (const r of ['inside', 'hacker']) { const x = S.holder(r); if (x && x !== 'player' && !x.out) x.task = { kind: 'bag', at: { x: o.V.x + site.nx * 0.9, z: o.V.z + site.nz * 0.9 } }; }

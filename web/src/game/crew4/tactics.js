@@ -139,8 +139,13 @@ export class CoverMap {
 // b: { x, y, z, yaw, vx, vz, stuckT, progT, lastX, lastZ } moved towards (gx, gz) at speed.
 export function walk(game, b, gx, gz, speed, dt, others) {
     const cols = game.world.colliders;
+    // (inside a walk-in bank the way goes through its doors and down its stairs: the next point on
+    // that way, from world/interiors/banks.js; the distance returned stays the one to the real goal)
+    const tgx = gx, tgz = gz;
+    const wp = game.banks && game.banks.on ? game.banks.waypoint(b, gx, gz) : null;
+    if (wp) { gx = wp.x; gz = wp.z; }
     let dx = gx - b.x, dz = gz - b.z;
-    const d = Math.hypot(dx, dz);
+    const d = wp ? Math.max(0.3, Math.hypot(dx, dz)) : Math.hypot(dx, dz);
     if (d < 0.25 || speed <= 0) { b.speed = 0; return d; }
     dx /= d; dz /= d;
     // probes ahead at knee and chest height: steer round what is in the way
@@ -168,7 +173,7 @@ export function walk(game, b, gx, gz, speed, dt, others) {
     b.y = game.world.groundAt(b.x, b.z, b.y + 1.2);
     b.yawMove = Math.atan2(dx, dz);
     b.speed = speed;
-    return d;
+    return wp ? Math.hypot(tgx - b.x, tgz - b.z) : d;
 }
 // Has b made progress towards its goal? Returns seconds without progress.
 export function stuck(b, dt, wantMove) {
