@@ -18,6 +18,9 @@ export function hitchCause(perf, ms) {
     if (!h || h.frame !== perf.frames) return 'outside the game\'s code (garbage collection, browser or driver)';
     if (h.newPrograms > 0) return 'shader compiled';
     if (h.note && /autosave/.test(h.note)) return 'autosave';
+    // (a part that names its own sub-part: traffic's note, ai/traffic.js)
+    const sub = h.note && /traffic: ([^,]+?) \d+ ms/.exec(h.note);
+    if (sub && h.parts && h.parts[0] && h.parts[0][0] === 'Traffic') return `traffic (${sub[1]})`;
     const top = h.parts && h.parts[0];
     if (!top || h.script < h.interval * 0.35 || top[1] < 5) return 'outside the game\'s code (garbage collection, browser or driver)';
     return NAMES[top[0]] || top[0];

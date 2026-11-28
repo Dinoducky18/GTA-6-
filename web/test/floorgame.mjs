@@ -66,18 +66,19 @@ const lowered = await page.evaluate(() => { const g = window.__NH; return { leve
 console.log(`tuner on, software drawing: level ${lowered.level} after ${((Date.now() - t0) / 1000).toFixed(0)} s; told: ${JSON.stringify(lowered.said.slice(0, 2))}; counter: ${lowered.text}`);
 check(lowered.level > 0, 'the floor did not lower the picture of a slow (software-drawn) game');
 check(lowered.said.filter((t) => /Keeping the frame rate steady/.test(t)).length === 1, 'the first-time message was not said exactly once');
-// 3. the chip's time: idle all along (above), then busy (180 ms a frame)
+// 3. the chip's time: idle all along (above), then busy (4 s a frame: more than the software main thread's)
 {
     await wait(40);
     const idle = await page.evaluate(() => { const g = window.__NH, F = g.tuner.floor; return { taken: F.taken.slice(), minRes: window.__minRes, log: F.log.slice(-12), hitches: F.hitches, causes: F.hitchCauses, line: document.getElementById('fpsmeter').textContent.replace(/\s+/g, ' ') }; });
     console.log(`chip idle (fake 4 ms): taken ${idle.taken.join(' ') || '-'}, least picture ${idle.minRes.toFixed(2)} of the setting, hitches ${idle.hitches} ${JSON.stringify(idle.causes)}; log ${JSON.stringify(idle.log)}`);
     check(idle.minRes >= 0.999, `the chip idle, the resolution was lowered (${idle.minRes})`);
     check(!idle.taken.some((id) => ['res85', 'res70', 'res55', 'res45', 'res40', 'shadows', 'post', 'veg', 'draw', 'near', 'walls'].includes(id)), `the chip idle, a chip step was taken (${idle.taken})`);
-    await page.evaluate(() => { const g = window.__NH; g.fakeGpuMs = 180; });
+    // (software drawing: the main thread's own time is about a second a frame; the fake chip time must be the larger)
+    await page.evaluate(() => { const g = window.__NH; g.fakeGpuMs = 4000; });
     const t1 = Date.now();
     await page.waitForFunction(() => window.__minRes < 0.999, null, { timeout: 180000 }).catch(() => {});
     const busy = await page.evaluate(() => { const g = window.__NH, F = g.tuner.floor; return { taken: F.taken.slice(), minRes: window.__minRes, res: g.resScale, chipLog: F.log.filter((l) => /gpu/.test(l[2])).length, line: document.getElementById('fpsmeter').textContent.replace(/\s+/g, ' ') }; });
-    console.log(`chip busy (fake 180 ms): after ${((Date.now() - t1) / 1000).toFixed(0)} s taken ${busy.taken.join(' ')}, least picture ${busy.minRes.toFixed(2)}; counter: ${busy.line}`);
+    console.log(`chip busy (fake 4000 ms): after ${((Date.now() - t1) / 1000).toFixed(0)} s taken ${busy.taken.join(' ')}, least picture ${busy.minRes.toFixed(2)}; counter: ${busy.line}`);
     check(busy.minRes < 0.999, 'the chip busy, the resolution was not lowered');
     // (the counter is read once, at 1 frame a second, possibly just after a step was given back: its floor line must be there;
     // the steps by side are in the floor's log)

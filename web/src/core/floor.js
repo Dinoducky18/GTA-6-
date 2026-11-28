@@ -168,7 +168,8 @@ export class FloorGovernor {
         this.settleUntil = 0;
         this.fails = {};                                // id -> times a step back of it failed
         this.noHelp = {};                               // id -> time until which it is not taken (gentle)
-        this.ratio = {};                                // id -> the chip's time without the step against with it, as measured when a step back failed
+        this.ratio = {};
+        this.uselessSide = {};                          // kind -> time until which its steps are taken only when the other side has none                                // id -> the chip's time without the step against with it, as measured when a step back failed
         this.upG = -1;
         this.upAt = null;                               // the id the last step up gave back (null: none pending)
         this.trial = null;                              // gentle: a step down being proven { ids, kind, t, late, ms, gpu, busy }
@@ -398,6 +399,8 @@ export class FloorGovernor {
             const sd = this.side();
             if (!sd) return;
             this.lastSide = sd.side;
+            // (a side whose steps were just shown not to help: the other side first, where it is not proven innocent)
+            if (sd.other && (this.uselessSide[sd.side] || 0) > this.t) { const o = sd.side === 'gpu' ? 'cpu' : 'gpu'; const s2 = sd.otherSure; sd.side = o; sd.sure = s2; sd.otherSure = true; }
             let id = this.nextOf(sd.side, sd.sure), sure = sd.sure;
             // (nothing left on the side that is slow: the other side only when it is not proven innocent)
             if (!id && sd.other) { id = this.nextOf(sd.side === 'gpu' ? 'cpu' : 'gpu', sd.otherSure); sure = sd.otherSure; }
@@ -481,6 +484,7 @@ export class FloorGovernor {
         if (helped) return false;
         // it did not help: back, and not tried again for a while
         for (const id of T.ids) this.noHelp[id] = this.t + NO_HELP;
+        this.uselessSide[T.kind] = this.t + NO_HELP / 3;
         this.unhelpful++;
         this.setTaken(this.taken.filter((id) => !T.ids.includes(id)), 'no help');
         return true;
