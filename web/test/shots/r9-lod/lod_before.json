@@ -1,0 +1,838 @@
+{
+ "html": "base-lite.html",
+ "tag": "before",
+ "size": [
+  480,
+  270
+ ],
+ "levels": {
+  "low": {
+   "views": {
+    "street_day_fwd": {
+     "calls": 147,
+     "tris": 345879,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 9270,
+     "cpuMs": 15.92,
+     "programs": 121,
+     "geometries": 653,
+     "textures": 60
+    },
+    "street_day_back": {
+     "calls": 170,
+     "tris": 359928,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 9364,
+     "cpuMs": 14.1,
+     "programs": 121,
+     "geometries": 663,
+     "textures": 61
+    },
+    "street_night_fwd": {
+     "calls": 151,
+     "tris": 351401,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 11135,
+     "cpuMs": 13.3,
+     "programs": 121,
+     "geometries": 663,
+     "textures": 61
+    },
+    "street_night_back": {
+     "calls": 93,
+     "tris": 321949,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 11149,
+     "cpuMs": 13.35,
+     "programs": 121,
+     "geometries": 666,
+     "textures": 61
+    },
+    "tall_day_fwd": {
+     "calls": 69,
+     "tris": 302440,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 9166,
+     "cpuMs": 10.52,
+     "programs": 121,
+     "geometries": 665,
+     "textures": 61
+    },
+    "tall_day_back": {
+     "calls": 71,
+     "tris": 309460,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 9215,
+     "cpuMs": 9.75,
+     "programs": 121,
+     "geometries": 669,
+     "textures": 61
+    },
+    "tall_night_fwd": {
+     "calls": 74,
+     "tris": 309244,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 11029,
+     "cpuMs": 8.93,
+     "programs": 121,
+     "geometries": 669,
+     "textures": 61
+    },
+    "tall_night_back": {
+     "calls": 70,
+     "tris": 307082,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 11072,
+     "cpuMs": 8.94,
+     "programs": 121,
+     "geometries": 670,
+     "textures": 61
+    },
+    "miami_day_fwd": {
+     "calls": 61,
+     "tris": 201455,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 6104,
+     "cpuMs": 14.75,
+     "programs": 121,
+     "geometries": 661,
+     "textures": 61
+    },
+    "miami_day_back": {
+     "calls": 53,
+     "tris": 196649,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 6268,
+     "cpuMs": 10.89,
+     "programs": 121,
+     "geometries": 670,
+     "textures": 61
+    },
+    "miami_night_fwd": {
+     "calls": 54,
+     "tris": 194087,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 6960,
+     "cpuMs": 7.91,
+     "programs": 121,
+     "geometries": 670,
+     "textures": 61
+    },
+    "miami_night_back": {
+     "calls": 55,
+     "tris": 198379,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 7133,
+     "cpuMs": 6.67,
+     "programs": 121,
+     "geometries": 670,
+     "textures": 61
+    },
+    "keys_day_fwd": {
+     "calls": 38,
+     "tris": 197614,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 5385,
+     "cpuMs": 5.89,
+     "programs": 121,
+     "geometries": 667,
+     "textures": 61
+    },
+    "keys_day_back": {
+     "calls": 38,
+     "tris": 191556,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 5405,
+     "cpuMs": 5.3,
+     "programs": 121,
+     "geometries": 676,
+     "textures": 61
+    },
+    "keys_night_fwd": {
+     "calls": 38,
+     "tris": 197614,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 5385,
+     "cpuMs": 5.28,
+     "programs": 121,
+     "geometries": 676,
+     "textures": 61
+    },
+    "keys_night_back": {
+     "calls": 38,
+     "tris": 191556,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 5405,
+     "cpuMs": 4.93,
+     "programs": 121,
+     "geometries": 676,
+     "textures": 61
+    },
+    "glades_day_fwd": {
+     "calls": 40,
+     "tris": 191486,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 6366,
+     "cpuMs": 6.14,
+     "programs": 121,
+     "geometries": 670,
+     "textures": 61
+    },
+    "glades_day_back": {
+     "calls": 86,
+     "tris": 296002,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 7131,
+     "cpuMs": 7.02,
+     "programs": 121,
+     "geometries": 676,
+     "textures": 61
+    },
+    "glades_night_fwd": {
+     "calls": 45,
+     "tris": 199335,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 6402,
+     "cpuMs": 6.98,
+     "programs": 121,
+     "geometries": 676,
+     "textures": 61
+    },
+    "glades_night_back": {
+     "calls": 88,
+     "tris": 295844,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 7142,
+     "cpuMs": 8.01,
+     "programs": 121,
+     "geometries": 676,
+     "textures": 61
+    }
+   },
+   "bands": {
+    "50m_day": {
+     "calls": 44,
+     "tris": 284076,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 6415,
+     "cpuMs": 10.06,
+     "programs": 121,
+     "geometries": 683,
+     "textures": 61
+    },
+    "50m_night": {
+     "calls": 46,
+     "tris": 287842,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 8298,
+     "cpuMs": 7.74,
+     "programs": 121,
+     "geometries": 683,
+     "textures": 61
+    },
+    "200m_day": {
+     "calls": 111,
+     "tris": 329842,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 9208,
+     "cpuMs": 10.7,
+     "programs": 121,
+     "geometries": 697,
+     "textures": 62
+    },
+    "200m_night": {
+     "calls": 114,
+     "tris": 333314,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 11040,
+     "cpuMs": 8.59,
+     "programs": 121,
+     "geometries": 697,
+     "textures": 62
+    },
+    "800m_day": {
+     "calls": 95,
+     "tris": 333736,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 9240,
+     "cpuMs": 8.94,
+     "programs": 121,
+     "geometries": 699,
+     "textures": 63
+    },
+    "800m_night": {
+     "calls": 98,
+     "tris": 334938,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 10125,
+     "cpuMs": 7.54,
+     "programs": 121,
+     "geometries": 698,
+     "textures": 63
+    },
+    "3000m_day": {
+     "calls": 66,
+     "tris": 182128,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 5734,
+     "cpuMs": 7.53,
+     "programs": 121,
+     "geometries": 695,
+     "textures": 63
+    },
+    "3000m_night": {
+     "calls": 65,
+     "tris": 177422,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 5740,
+     "cpuMs": 7.04,
+     "programs": 121,
+     "geometries": 695,
+     "textures": 63
+    }
+   },
+   "walk": {
+    "steps": 36,
+    "worst": [
+     {
+      "cell": 0,
+      "ratio": 2.65,
+      "max": 117.8,
+      "median": 44.5,
+      "step": 31
+     },
+     {
+      "cell": 7,
+      "ratio": 2.64,
+      "max": 133.4,
+      "median": 50.6,
+      "step": 17
+     },
+     {
+      "cell": 14,
+      "ratio": 2.62,
+      "max": 107.7,
+      "median": 41.1,
+      "step": 23
+     },
+     {
+      "cell": 11,
+      "ratio": 2.59,
+      "max": 115.9,
+      "median": 44.8,
+      "step": 27
+     },
+     {
+      "cell": 5,
+      "ratio": 2.54,
+      "max": 86.5,
+      "median": 34,
+      "step": 20
+     },
+     {
+      "cell": 4,
+      "ratio": 2.53,
+      "max": 92.7,
+      "median": 36.7,
+      "step": 27
+     }
+    ]
+   },
+   "turn": {
+    "street": 0.0017,
+    "tall": 0
+   },
+   "errors": []
+  },
+  "high": {
+   "views": {
+    "street_day_fwd": {
+     "calls": 254,
+     "tris": 603696,
+     "shadowCalls": 33,
+     "shadowTris": 106616,
+     "instances": 10225,
+     "cpuMs": 25.74,
+     "programs": 140,
+     "geometries": 712,
+     "textures": 75
+    },
+    "street_day_back": {
+     "calls": 281,
+     "tris": 619081,
+     "shadowCalls": 36,
+     "shadowTris": 114260,
+     "instances": 10069,
+     "cpuMs": 21.13,
+     "programs": 140,
+     "geometries": 721,
+     "textures": 76
+    },
+    "street_night_fwd": {
+     "calls": 259,
+     "tris": 624078,
+     "shadowCalls": 36,
+     "shadowTris": 116296,
+     "instances": 12092,
+     "cpuMs": 17.79,
+     "programs": 140,
+     "geometries": 720,
+     "textures": 76
+    },
+    "street_night_back": {
+     "calls": 158,
+     "tris": 492673,
+     "shadowCalls": 28,
+     "shadowTris": 91255,
+     "instances": 11716,
+     "cpuMs": 15.29,
+     "programs": 140,
+     "geometries": 723,
+     "textures": 76
+    },
+    "tall_day_fwd": {
+     "calls": 161,
+     "tris": 444352,
+     "shadowCalls": 22,
+     "shadowTris": 32974,
+     "instances": 9631,
+     "cpuMs": 15.05,
+     "programs": 140,
+     "geometries": 738,
+     "textures": 76
+    },
+    "tall_day_back": {
+     "calls": 141,
+     "tris": 417710,
+     "shadowCalls": 23,
+     "shadowTris": 43428,
+     "instances": 9525,
+     "cpuMs": 14.26,
+     "programs": 140,
+     "geometries": 743,
+     "textures": 76
+    },
+    "tall_night_fwd": {
+     "calls": 159,
+     "tris": 450862,
+     "shadowCalls": 20,
+     "shadowTris": 35664,
+     "instances": 11534,
+     "cpuMs": 13.34,
+     "programs": 140,
+     "geometries": 746,
+     "textures": 76
+    },
+    "tall_night_back": {
+     "calls": 126,
+     "tris": 389797,
+     "shadowCalls": 16,
+     "shadowTris": 23140,
+     "instances": 11425,
+     "cpuMs": 12.33,
+     "programs": 140,
+     "geometries": 748,
+     "textures": 76
+    },
+    "miami_day_fwd": {
+     "calls": 122,
+     "tris": 296345,
+     "shadowCalls": 28,
+     "shadowTris": 40021,
+     "instances": 6341,
+     "cpuMs": 18.06,
+     "programs": 140,
+     "geometries": 752,
+     "textures": 76
+    },
+    "miami_day_back": {
+     "calls": 102,
+     "tris": 280181,
+     "shadowCalls": 15,
+     "shadowTris": 26737,
+     "instances": 6580,
+     "cpuMs": 13.07,
+     "programs": 140,
+     "geometries": 761,
+     "textures": 76
+    },
+    "miami_night_fwd": {
+     "calls": 90,
+     "tris": 256342,
+     "shadowCalls": 13,
+     "shadowTris": 17444,
+     "instances": 7177,
+     "cpuMs": 10.86,
+     "programs": 140,
+     "geometries": 761,
+     "textures": 76
+    },
+    "miami_night_back": {
+     "calls": 105,
+     "tris": 285432,
+     "shadowCalls": 16,
+     "shadowTris": 30258,
+     "instances": 7506,
+     "cpuMs": 11.24,
+     "programs": 140,
+     "geometries": 761,
+     "textures": 76
+    },
+    "keys_day_fwd": {
+     "calls": 50,
+     "tris": 207722,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 5385,
+     "cpuMs": 10.24,
+     "programs": 140,
+     "geometries": 758,
+     "textures": 76
+    },
+    "keys_day_back": {
+     "calls": 49,
+     "tris": 201663,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 5405,
+     "cpuMs": 7.94,
+     "programs": 140,
+     "geometries": 767,
+     "textures": 76
+    },
+    "keys_night_fwd": {
+     "calls": 50,
+     "tris": 207722,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 5385,
+     "cpuMs": 7.45,
+     "programs": 140,
+     "geometries": 767,
+     "textures": 76
+    },
+    "keys_night_back": {
+     "calls": 49,
+     "tris": 201663,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 5405,
+     "cpuMs": 7.42,
+     "programs": 140,
+     "geometries": 767,
+     "textures": 76
+    },
+    "glades_day_fwd": {
+     "calls": 54,
+     "tris": 272972,
+     "shadowCalls": 1,
+     "shadowTris": 7028,
+     "instances": 10236,
+     "cpuMs": 9.63,
+     "programs": 140,
+     "geometries": 761,
+     "textures": 76
+    },
+    "glades_day_back": {
+     "calls": 118,
+     "tris": 483095,
+     "shadowCalls": 2,
+     "shadowTris": 17397,
+     "instances": 12078,
+     "cpuMs": 10.22,
+     "programs": 140,
+     "geometries": 781,
+     "textures": 76
+    },
+    "glades_night_fwd": {
+     "calls": 61,
+     "tris": 285205,
+     "shadowCalls": 2,
+     "shadowTris": 10374,
+     "instances": 10278,
+     "cpuMs": 9.4,
+     "programs": 140,
+     "geometries": 781,
+     "textures": 76
+    },
+    "glades_night_back": {
+     "calls": 119,
+     "tris": 479123,
+     "shadowCalls": 2,
+     "shadowTris": 17723,
+     "instances": 12024,
+     "cpuMs": 9.04,
+     "programs": 140,
+     "geometries": 781,
+     "textures": 76
+    }
+   },
+   "bands": {},
+   "walk": null,
+   "turn": {
+    "street": 0.0039,
+    "tall": 0.0002
+   },
+   "errors": []
+  },
+  "ultra": {
+   "views": {
+    "street_day_fwd": {
+     "calls": 369,
+     "tris": 950452,
+     "shadowCalls": 87,
+     "shadowTris": 286067,
+     "instances": 11814,
+     "cpuMs": 26.23,
+     "programs": 140,
+     "geometries": 810,
+     "textures": 75
+    },
+    "street_day_back": {
+     "calls": 376,
+     "tris": 940534,
+     "shadowCalls": 86,
+     "shadowTris": 284361,
+     "instances": 11026,
+     "cpuMs": 22.11,
+     "programs": 140,
+     "geometries": 820,
+     "textures": 76
+    },
+    "street_night_fwd": {
+     "calls": 367,
+     "tris": 988709,
+     "shadowCalls": 86,
+     "shadowTris": 297681,
+     "instances": 13117,
+     "cpuMs": 19.09,
+     "programs": 140,
+     "geometries": 823,
+     "textures": 76
+    },
+    "street_night_back": {
+     "calls": 193,
+     "tris": 688074,
+     "shadowCalls": 45,
+     "shadowTris": 194487,
+     "instances": 12411,
+     "cpuMs": 16.3,
+     "programs": 140,
+     "geometries": 824,
+     "textures": 76
+    },
+    "tall_day_fwd": {
+     "calls": 184,
+     "tris": 588235,
+     "shadowCalls": 32,
+     "shadowTris": 109901,
+     "instances": 9900,
+     "cpuMs": 14.63,
+     "programs": 140,
+     "geometries": 843,
+     "textures": 76
+    },
+    "tall_day_back": {
+     "calls": 170,
+     "tris": 546136,
+     "shadowCalls": 34,
+     "shadowTris": 111665,
+     "instances": 10049,
+     "cpuMs": 12.64,
+     "programs": 140,
+     "geometries": 847,
+     "textures": 76
+    },
+    "tall_night_fwd": {
+     "calls": 177,
+     "tris": 568684,
+     "shadowCalls": 26,
+     "shadowTris": 93372,
+     "instances": 11819,
+     "cpuMs": 12.65,
+     "programs": 140,
+     "geometries": 846,
+     "textures": 76
+    },
+    "tall_night_back": {
+     "calls": 158,
+     "tris": 539522,
+     "shadowCalls": 28,
+     "shadowTris": 100015,
+     "instances": 11909,
+     "cpuMs": 12,
+     "programs": 140,
+     "geometries": 849,
+     "textures": 76
+    },
+    "miami_day_fwd": {
+     "calls": 140,
+     "tris": 397811,
+     "shadowCalls": 38,
+     "shadowTris": 94149,
+     "instances": 6644,
+     "cpuMs": 14.67,
+     "programs": 140,
+     "geometries": 852,
+     "textures": 76
+    },
+    "miami_day_back": {
+     "calls": 122,
+     "tris": 376579,
+     "shadowCalls": 20,
+     "shadowTris": 70627,
+     "instances": 6880,
+     "cpuMs": 12.42,
+     "programs": 140,
+     "geometries": 861,
+     "textures": 76
+    },
+    "miami_night_fwd": {
+     "calls": 108,
+     "tris": 355465,
+     "shadowCalls": 26,
+     "shadowTris": 75007,
+     "instances": 7482,
+     "cpuMs": 10.79,
+     "programs": 140,
+     "geometries": 861,
+     "textures": 76
+    },
+    "miami_night_back": {
+     "calls": 128,
+     "tris": 384894,
+     "shadowCalls": 24,
+     "shadowTris": 77212,
+     "instances": 7723,
+     "cpuMs": 11.9,
+     "programs": 140,
+     "geometries": 861,
+     "textures": 76
+    },
+    "keys_day_fwd": {
+     "calls": 50,
+     "tris": 212412,
+     "shadowCalls": 0,
+     "shadowTris": 2,
+     "instances": 5385,
+     "cpuMs": 9.96,
+     "programs": 140,
+     "geometries": 858,
+     "textures": 76
+    },
+    "keys_day_back": {
+     "calls": 49,
+     "tris": 206351,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 5405,
+     "cpuMs": 7.64,
+     "programs": 140,
+     "geometries": 867,
+     "textures": 76
+    },
+    "keys_night_fwd": {
+     "calls": 50,
+     "tris": 212418,
+     "shadowCalls": 0,
+     "shadowTris": 8,
+     "instances": 5386,
+     "cpuMs": 6.8,
+     "programs": 140,
+     "geometries": 867,
+     "textures": 76
+    },
+    "keys_night_back": {
+     "calls": 49,
+     "tris": 206351,
+     "shadowCalls": 0,
+     "shadowTris": 0,
+     "instances": 5405,
+     "cpuMs": 6.93,
+     "programs": 140,
+     "geometries": 867,
+     "textures": 76
+    },
+    "glades_day_fwd": {
+     "calls": 55,
+     "tris": 375466,
+     "shadowCalls": 2,
+     "shadowTris": 16256,
+     "instances": 15112,
+     "cpuMs": 9.82,
+     "programs": 140,
+     "geometries": 861,
+     "textures": 76
+    },
+    "glades_day_back": {
+     "calls": 146,
+     "tris": 650984,
+     "shadowCalls": 5,
+     "shadowTris": 49300,
+     "instances": 17832,
+     "cpuMs": 11.34,
+     "programs": 140,
+     "geometries": 883,
+     "textures": 76
+    },
+    "glades_night_fwd": {
+     "calls": 63,
+     "tris": 397811,
+     "shadowCalls": 4,
+     "shadowTris": 29560,
+     "instances": 15190,
+     "cpuMs": 10.67,
+     "programs": 140,
+     "geometries": 883,
+     "textures": 76
+    },
+    "glades_night_back": {
+     "calls": 144,
+     "tris": 638248,
+     "shadowCalls": 2,
+     "shadowTris": 43264,
+     "instances": 17706,
+     "cpuMs": 10.72,
+     "programs": 140,
+     "geometries": 883,
+     "textures": 76
+    }
+   },
+   "bands": {},
+   "walk": null,
+   "turn": {
+    "street": 0.0007,
+    "tall": 0
+   },
+   "errors": []
+  }
+ }
+}
