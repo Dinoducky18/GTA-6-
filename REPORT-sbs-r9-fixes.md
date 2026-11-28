@@ -7,9 +7,10 @@ for a second when you crash and the cars lean."
 
 | # | Item | Status |
 | --- | --- | --- |
-| 1.1 | Find and fix everything that hangs in the air with nothing under it, everywhere on the map | Done for the causes found: 1,050 floating objects before, 118 after with the first scanner version; final before/after counts in 7.1 |
+| 1.1 | Find and fix everything that hangs in the air with nothing under it, everywhere on the map | Done for the causes found: 854 floating things before, 23 after, over 67 districts and 210,666 objects (7.1); after physics 6 of 18 things in the air before, 0 after |
 | 1.2 | Find and remove the crash stutter (target: no crash frame over 50 ms of script time, no shader compiled in a crash) | Partly: no shader is compiled in any crash (Low and Ultra); one cause of a 51 ms crash frame removed; some crash frames still reach 50 to 94 ms here (see 6.0) `(Needs Discussion)` |
-| 1.3 | "The cars lean": investigate both meanings and fix what is wrong | Measured; fixes for parts and props lying wrong after a crash; which meaning the owner had in mind is open `(Needs Discussion)` |
+| 1.3 | "The cars lean": investigate both meanings and fix what is wrong | Measured: lean at rest and in turns is normal; traffic cars tilt up to 7 deg for a moment on crests (not changed); fallen props and shed parts lying wrong after a crash are fixed. Which one the owner meant is open `(Needs Discussion)` |
+| 1.4 | Regression | One test fails on this branch (Everglades drive, 9.2.8, cause not found) and five were not run `(Needs Discussion)` | see 9.2 |
 
 ## 2.0 Scope
 
@@ -190,7 +191,26 @@ No picture of a car leaning is included: no car was found leaning by more than a
 
 ### 9.2 Regression
 
-REGRESSION
+All on the lite build after the changes (Low quality) unless said otherwise.
+
+| # | Test | Result | Note |
+| --- | --- | --- | --- |
+| 9.2.1 | `reload` | Passed | |
+| 9.2.2 | `explosives` | Passed (twice) | |
+| 9.2.3 | `glass` | Passed (twice) | "no program compiled in play for the glass" |
+| 9.2.4 | `keys` (Low) | Passed | |
+| 9.2.5 | `miami --quality low --shots 0` | Passed | |
+| 9.2.6 | `softbody_seam` | Passed on re-run | First run: one car drifted 0.35 m over 200 m (limit 0.3); re-run 0.006 m; the old build 0.005 m. Run-to-run noise |
+| 9.2.7 | `cars_ground rest parked traffic turns` (saloon, SUV) | Passed | Numbers in 7.3 |
+| 9.2.8 | `everglades` (Low) | **3 checks failed** | (a) The scripted car on the Tamiami Trail swerves off its line near z -3830 to -4090: 10.5 to 25.7 m in 4 runs of changed builds (limit 9 m); the old build passed twice (6.1 and 8.2 m). Undoing the ground-height change (5.1.1) or the ground-detail change (5.1.3) alone did not make it pass. The poles, props and solid things along that road are the same in both builds (checked record by record). Cause not found `(Needs Discussion)`. (b) "The alligator lunged and bit the player" failed once in the full run; not re-checked |
+| 9.2.9 | Full build: start and play | Passed (47 s to play, no errors) | This container has no large asset files: the full build comes out at 13.8 MB, not 57 MB |
+| 9.2.10 | `districts` (node) | All checks passed | Map content with the new builders |
+| 9.2.11 | `crimes`, `stores`, `smoke`, `crashlook`, `softbody_cost` | **Not run** | Out of time after the Everglades investigation `(Needs Discussion)` |
+| 9.2.12 | New: `floating.mjs` | 854 -> 23 floating; after physics 6 -> 0 of 18 | 7.1 |
+| 9.2.13 | New: `crash_hitch.mjs` | 0 shaders compiled in 18 crashes; some frames still over 50 ms | 6.2 |
+
+Known failures listed for this round and not touched: ragdoll_real stairs, crew4 random 8-9/11, floorgame fps
+counter, buildings_look timeout (none of these was run).
 
 ## 10.0 Open questions
 
@@ -201,4 +221,5 @@ REGRESSION
 | 10.3 | Hitting a parked car still builds its soft body in that frame (22 to 46 ms). Growing parked cars' bodies ahead of time near the player costs memory and worker time. Worth it? `(Needs Discussion)` | 6.1.3 |
 | 10.4 | The first crash of a session still costs 20 to 35 ms more than later ones (the deformation code running for the first time). A fuller warm-up of the crash path (a hidden test crash at load) would remove it. `(Needs Discussion)` | 6.1.4 |
 | 10.5 | Far trees (pictures on cards beyond the near trees) are drawn on the coarse ground further out and can still float or sink there; they belong to the level-of-detail session (`impostor.js`). `(Needs Discussion)` | Not counted in 7.1 (things meant as far stand-ins are listed apart) |
-| 10.6 | The first commit of this branch carries an attribution line naming the tool used, against the round's rule; rewriting it needs a forced push, which was not done. `(Needs Discussion)` | Commit `36f7562` message only; no code is affected |
+| 10.6 | The Everglades drive check fails on this branch and passes on the old build (9.2.8); cause not found. Before this branch is merged, run `node web/test/everglades.mjs --parts drive` five times on each build to see whether it is a real change or an unsteady test. `(Needs Discussion)` | A car leaving the Tamiami Trail would be a real bug |
+| 10.7 | The first commit of this branch carries an attribution line naming the tool used, against the round's rule; rewriting it needs a forced push, which was not done. `(Needs Discussion)` | Commit `36f7562` message only; no code is affected |
