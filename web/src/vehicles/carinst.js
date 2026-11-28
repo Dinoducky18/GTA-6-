@@ -96,15 +96,26 @@ export class CarInstancer {
             while (!this.add(kind, lod, x, y, z, yaw, color, lights, brake, siren, ind, spin, steer, quat) && lod < 3) lod++;
             return lod;
         }
-        // outgoing at its own level (code 0.05 + 0.4 p), incoming one level down (0.55 + 0.4 p); a level that is not ready
-        // or full: drawn solid one level down, as before
-        if (!this.add(kind, lod, x, y, z, yaw, color, lights, brake, siren, ind, spin, steer, quat, 0.05 + 0.4 * f.p)) {
+        // outgoing at its own level (code 0.05 + 0.4 p), incoming one level down (0.55 + 0.4 p). The incoming copy only on a
+        // level that is drawn anyway (this frame or the last): a fade never adds a draw call; without one the car stays solid
+        // at its own level until the band's end. A level that is not ready or is full: drawn solid one level down, as before.
+        const both = this.live(kind, lod + 1);
+        if (!this.add(kind, lod, x, y, z, yaw, color, lights, brake, siren, ind, spin, steer, quat, both ? 0.05 + 0.4 * f.p : 0)) {
             lod++;
             while (!this.add(kind, lod, x, y, z, yaw, color, lights, brake, siren, ind, spin, steer, quat) && lod < 3) lod++;
             return lod;
         }
-        this.add(kind, lod + 1, x, y, z, yaw, color, lights, brake, siren, ind, spin, steer, quat, 0.55 + 0.4 * f.p);
+        if (both && !this.add(kind, lod + 1, x, y, z, yaw, color, lights, brake, siren, ind, spin, steer, quat, 0.55 + 0.4 * f.p)) {
+            // (the level below was full: the car is made solid again at its own level, never half there)
+            const sl = this.slots.get(kind + ':' + lod), a = sl.mesh.geometry.attributes.aWear;
+            a.setW(sl.n - 1, Math.floor(a.getW(sl.n - 1) + 0.001));
+        }
         return lod;
+    }
+    live(kind, lod) {
+        if (lod >= 3) return this.imp.n > 0 || this.imp.was > 0;
+        const s = this.slots.get(kind + ':' + lod);
+        return !!s && (s.n > 0 || s.was > 0);
     }
 
     slot(kind, lod) {

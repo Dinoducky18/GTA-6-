@@ -3,7 +3,7 @@
 // island's generator names a kind of car for each space; here each becomes one of the
 // models of that kind (carprofiles.js), drawn at three levels of detail by distance.
 
-import { lodScale } from '../world/lod.js';
+import { lodScale, LOD } from '../world/lod.js';
 
 import { CarInstancer } from '../vehicles/carinst.js';
 import { VARIANTS, SERVICE, PROFILES } from '../vehicles/carprofiles.js';
@@ -126,7 +126,7 @@ export class Parked {
                 const d2 = (c.x - cx) ** 2 + (c.z - cz) ** 2;
                 if (d2 > r2) continue;
                 // (round 9: by the car's size on the screen, world/lod.js; cross-faded at each edge, carinst.js)
-                const lk = lodScale((PROFILES[c.kind] && PROFILES[c.kind].L) || 4.6, 4.6), lf = inst.lodFade(d2, r0 * lk, r1 * lk, near < max0, rFar * lk);
+                const lk = Math.min(LOD.k, lodScale((PROFILES[c.kind] && PROFILES[c.kind].L) || 4.6, 4.6)), lf = inst.lodFade(d2, r0 * lk, r1 * lk, near < max0, rFar * lk);
                 let lod = lf.lod;
                 if (lod === 0) near++;
                 // it may be taken, or hit and woken: have its full body ready (from 60 m: a car

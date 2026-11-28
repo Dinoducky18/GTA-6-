@@ -22,7 +22,7 @@
 //     when it stands in a lane, and is taken away out of sight when it does not.
 // Nothing is allocated per car per frame (the arrays and objects of the old code went).
 
-import { lodScale, lodCamera } from '../world/lod.js';
+import { lodScale, lodCamera, LOD } from '../world/lod.js';
 import * as THREE from 'three';
 import { SPECS } from '../vehicles/carmodels.js';
 import { CarInstancer, liveryOf } from '../vehicles/carinst.js';
@@ -641,7 +641,7 @@ export class Traffic {
             }
             const d2 = (a.x - cam.x) ** 2 + (a.z - cam.z) ** 2;
             // (round 9: the ranges by the car's size on the screen, world/lod.js; a cross-fade band at each edge, carinst.js)
-            const lk = lodScale(a.len, 4.6), lf = inst.lodFade(d2, r0 * lk, r1 * lk, near < max0, r2 * lk);
+            const lk = Math.min(LOD.k, lodScale(a.len, 4.6)), lf = inst.lodFade(d2, r0 * lk, r1 * lk, near < max0, r2 * lk);
             let lod = lf.lod;
             if (lod === 0) near++;
             // a car close enough to be hit or taken may become a physics car: have its full body ready

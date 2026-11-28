@@ -13,7 +13,7 @@ import { FAC_INFO, FAC_LAYERS, SHOP_H, FAC } from '../styles.js';
 // night: how dark it is (0 to 1); win: 1 draws the skyline's windows (a grid of panes on every wall, a share of them lit at night), 0 plain boxes
 // lit: the share of windows lit (as the near facade's uLit); haze: [start, end] metres of the extra aerial perspective (far colours
 // lose saturation and drift to the haze colour, still under the cap)
-export const FAR = { near: { value: [1e6, 1e6 + 1] }, cap: { value: 0.86 }, night: { value: 0 }, win: { value: 1 }, lit: { value: 0.3 }, haze: { value: [900, 7000] } };
+export const FAR = { near: { value: [1e6, 1e6 + 1] }, cap: { value: 0.8 }, night: { value: 0 }, win: { value: 1 }, lit: { value: 0.3 }, haze: { value: [900, 7000] } };
 
 // The aerial perspective of everything far (round 9): beyond haze.x the colour loses up to 40 % of its saturation and takes a
 // little of the haze colour, so distance reads as distance; then the capped fog of the far ring (never more than uFogCap).
@@ -172,15 +172,20 @@ export function farFacadeMaterial(tex) {
                     diffuseColor.rgb *= col;
                 }`)
             .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-                if (glassM > 0.4 && winId.x >= 0.0) {
+                if (winId.x >= 0.0) {
                     float h = hh1(vec3(winId, floor(vBox.y * 9973.0) + vFaceId * 17.0));
+                    // a window under a pixel: the mip has blurred its glass into the wall, so the lit share is drawn as its
+                    // average over the wall (the glass share of the style, uInfo-free: the layer's mean alpha)
+                    float sub = clamp(length(fwidth(winId + winFrac)) * 1.5 - 0.5, 0.0, 1.0);
+                    float gl = mix(smoothstep(0.5, 0.95, glassM) * step(0.4, glassM), clamp(glassM * 1.8, 0.0, 1.0), sub);
                     float industrial = step(1.5, mod(vBox.z, 4.0));
                     float share = isShop > 0.5 ? 0.7 : uFarLit * (1.0 - 0.75 * industrial) * mix(0.55, 1.25, smoothstep(5.0, 30.0, vFace.y));
                     vec3 wc = mix(vec3(1.0, 0.7, 0.38), vec3(0.75, 0.84, 1.0), step(0.75, fract(h * 13.7)));
                     wc = mix(wc, vec3(1.0, 0.82, 0.55), isShop);
                     // (the room's light averaged over the window: a far window is a pixel or two)
                     float b = (0.25 + 0.55 * fract(h * 7.31)) * (isShop > 0.5 ? 0.55 : 0.75) * 0.85;
-                    totalEmissiveRadiance += wc * step(h, share) * uFarNight * smoothstep(0.5, 0.95, glassM) * b * 1.25;
+                    float on = mix(step(h, share), share * 1.15, sub);
+                    totalEmissiveRadiance += mix(wc, vec3(1.0, 0.76, 0.48), sub) * on * uFarNight * gl * mix(b, 0.42, sub) * 1.5;
                 }`)
             .replace('#include <fog_fragment>', FAR_FOG);
     };
