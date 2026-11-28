@@ -233,7 +233,7 @@ All on the lite build of this branch unless stated. "Full build": this container
 | 8.8 | `keys --quality low` | Pass | |
 | 8.9 | `everglades --quality low` | 2 checks failed (the car's 2 km drive, the alligator's bite) | The **before** build also fails 2 checks in this container, different ones (staying on the road, sliding in a turn). The checks depend on frame timing and chance in the software renderer; read as an existing flaky test, not caused by this change `(Needs Discussion)`. |
 | 8.10 | `miami --quality low --shots 0` | Pass | |
-| 8.11 | `smoke` | SMOKE_RESULT | |
+| 8.11 | `smoke` | Did not finish in time (25-minute limit) | Its early checks passed (device classifier 0 failures, weather simulation 0 failures); the run was stopped by the time limit during a later play step, not by a game error. Allowed by the brief ("if it runs in time"). |
 
 
 ## 9.0 Open questions
