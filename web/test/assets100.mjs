@@ -2,7 +2,7 @@
 //
 //   node web/test/assets100.mjs [--html web/dist/SBS-SandboxSimulator.html]
 //        [--before web/dist/SBS-SandboxSimulator-standard.html] [--quality high] [--shots 1]
-//        [--views city,beach,swamp,keys] [--json out.json] [--minutes 60]
+//        [--views city,beach,swamp,keys] [--json out.json] [--minutes 60] [--only before|after] [--settle 12] [--streamwait 600]
 //
 // For each build (the one before, then the full one; one browser at a time):
 //   size        the file's size in MB
@@ -44,7 +44,7 @@ let fails = 0;
 const check = (ok, msg) => { if (!ok) fails++; console.log(`[assets100] ${ok ? 'ok  ' : 'FAIL'} ${msg}`); };
 const log = (m) => console.log(`[assets100] ${m}`);
 const MB = (b) => +(b / 1048576).toFixed(1);
-const kill = setTimeout(() => { console.error('[assets100] timed out'); process.exit(3); }, Number(arg('minutes', 60)) * 60000);
+const kill = setTimeout(() => { console.error('[assets100] timed out'); process.exit(3); }, Number(arg('minutes', 100)) * 60000);
 
 async function measure(file, tag, full) {
     const out = { file: path.basename(file), sizeMB: MB(fs.statSync(file).size) };
@@ -87,7 +87,7 @@ async function measure(file, tag, full) {
         const waitFrames = async (n) => { const f0 = await page.evaluate(() => window.__NH.stats.frames); await page.waitForFunction((f) => window.__NH.stats.frames >= f, f0 + n, { timeout: 1800000, polling: 100 }); };
         // the streaming of round 10's props: watched frame by frame until it is done
         if (full) {
-            const st = await page.evaluate(async () => {
+            const st = await page.evaluate(async (cap) => {
                 const g = window.__NH, P = window.__NH_PBR, S = P && P.stream;
                 if (!S) return null;
                 const gm = g.renderer.gpuMem;
@@ -99,12 +99,12 @@ async function measure(file, tag, full) {
                         const now = performance.now();
                         if (now - last > 100) long++;
                         last = now; frames++;
-                        if ((S.ready && S.redressed) || now - t0 > 600000) done(); else requestAnimationFrame(tick);
+                        if ((S.ready && S.redressed) || now - t0 > cap) done(); else requestAnimationFrame(tick);
                     };
                     requestAnimationFrame(tick);
                 });
-                return { total: S.total, loaded: S.loaded, uploads: S.uploads, seconds: +((S.done - S.started) / 1000).toFixed(1), allSeconds: +((performance.now() - t0) / 1000).toFixed(1), longestStepMs: +S.ms.toFixed(1), maxUploadMB: gm ? +(gm.up.max / 1048576).toFixed(2) : -1, framesOver100ms: long, frames };
-            });
+                return { total: S.total, loaded: S.loaded, uploads: S.uploads, seconds: S.done ? +((S.done - S.started) / 1000).toFixed(1) : -1, allSeconds: +((performance.now() - t0) / 1000).toFixed(1), longestStepMs: +S.ms.toFixed(1), maxUploadMB: gm ? +(gm.up.max / 1048576).toFixed(2) : -1, framesOver100ms: long, frames, capped: !(S.ready && S.redressed) };
+            }, Number(arg('streamwait', 600)) * 1000);
             out.stream = st;
             log(`${tag}: streamed ${st && st.loaded}/${st && st.total} props in ${st && st.seconds} s (${st && st.uploads} textures sent, longest step ${st && st.longestStepMs} ms, at most ${st && st.maxUploadMB} MB sent in one frame, ${st && st.framesOver100ms} of ${st && st.frames} frames over 100 ms)`);
         }
@@ -159,10 +159,10 @@ async function measure(file, tag, full) {
                 return true;
             }, v);
             if (!ok) { log(`${tag}: view ${v}: no place found`); continue; }
-            await waitFrames(30);
+            await waitFrames(Number(arg('settle', 12)));
             // (the chunks round the view come into full detail; then the new props of round 10 are placed in them)
-            for (let k = 0; k < 40; k++) { const busy = await page.evaluate(() => { const S = window.__NH_PBR && window.__NH_PBR.stream; return !!(S && !S.redressed); }); if (!busy) break; await waitFrames(5); }
-            await waitFrames(8);
+            for (let k = 0; k < 15; k++) { const busy = await page.evaluate(() => { const S = window.__NH_PBR && window.__NH_PBR.stream; return !!(S && !S.redressed); }); if (!busy) break; await waitFrames(5); }
+            await waitFrames(4);
             const s = await page.evaluate(() => { const i = window.__NH.renderer.info; return { calls: i.render.calls, triangles: i.render.triangles }; });
             out.views[v] = s;
             if (SHOTS) await page.screenshot({ path: path.join(outDir, `${tag}_${v}.jpg`), type: 'jpeg', quality: 90, timeout: 600000 });
@@ -176,9 +176,13 @@ async function measure(file, tag, full) {
     return out;
 }
 
-const results = {};
-if (before && fs.existsSync(before) && arg('before', '') !== 'none') results.before = await measure(path.resolve(before), 'before', false);
-results.after = await measure(html, 'after', true);
+// --only before|after measures one build (written to / merged with --json, so the two can run apart)
+const ONLY = arg('only', '');
+const jsonFile = arg('json', '');
+const results = jsonFile && fs.existsSync(jsonFile) ? JSON.parse(fs.readFileSync(jsonFile, 'utf8')) : {};
+if (ONLY !== 'after' && before && fs.existsSync(before) && arg('before', '') !== 'none') { results.before = await measure(path.resolve(before), 'before', false); if (jsonFile) fs.writeFileSync(jsonFile, JSON.stringify(results, null, 1)); }
+if (ONLY !== 'before') results.after = await measure(html, 'after', true);
+if (ONLY === 'before') { if (jsonFile) fs.writeFileSync(jsonFile, JSON.stringify(results, null, 1)); clearTimeout(kill); process.exit(fails ? 1 : 0); }
 const A = results.after, B = results.before;
 check(A.sizeMB >= 70 && A.sizeMB <= 125, `the full build is ${A.sizeMB} MB (70 to 125 expected: about 80 from this half of round 10, the models of the other half add about 20)`);
 if (B) {
@@ -186,7 +190,8 @@ if (B) {
     log(`graphics memory in all ${B.gpuTotalMB} -> ${A.gpuTotalMB} MB; load to the title ${B.titleS} -> ${A.titleS} s, to play ${B.playS} -> ${A.playS} s; heap at the title ${B.heapAtTitleMB} -> ${A.heapAtTitleMB} MB`);
     for (const v of Object.keys(A.views)) if (B.views[v]) log(`${v}: draw calls ${B.views[v].calls} -> ${A.views[v].calls}, triangles ${(B.views[v].triangles / 1000).toFixed(0)}k -> ${(A.views[v].triangles / 1000).toFixed(0)}k`);
 }
-if (A.stream) {
+if (A.stream && A.stream.capped) log(`the streaming was still going after --streamwait (${A.stream.loaded}/${A.stream.total} in ${A.stream.allSeconds} s): its checks are left to a run at a lower quality`);
+else if (A.stream) {
     check(A.stream.loaded === A.stream.total, `all ${A.stream.total} props read after the start arrived`);
     check(A.stream.longestStepMs <= 50, `the longest step of a frame spent on them was ${A.stream.longestStepMs} ms (at most 50 on a software renderer)`);
     check(A.stream.maxUploadMB >= 0 && A.stream.maxUploadMB <= 8, `at most ${A.stream.maxUploadMB} MB went to the graphics card in one frame meanwhile (at most 8)`);

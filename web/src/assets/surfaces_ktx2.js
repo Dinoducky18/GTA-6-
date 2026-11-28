@@ -56,6 +56,8 @@ export async function buildSurfacesHybrid(ix, T, renderer, step, stats, assetPix
     const colour = async (list, stored, want) => {
         const tex = await loadKtx2Array(list.map((s) => assetBytes(`${s.id}_col.ktx2`)), renderer, { skipLevels: skip(stored, want), anisotropy: aniso, step });
         if (stats) { stats.bytes += tex.userData.ktx2.bytes; stats.count++; }
+        // (the copy in memory goes once the card has it)
+        tex.onUpdate = () => { if (tex.isCompressedArrayTexture) tex.mipmaps = []; else if (tex.image) tex.image.data = null; };
         return tex;
     };
     const hero = await colour(sets.slice(0, heroCount), K.hero, T.hero);
