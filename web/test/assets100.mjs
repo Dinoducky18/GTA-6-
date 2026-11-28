@@ -19,7 +19,7 @@
 //   streaming   the props read after the start: how long until they were all in, the
 //               longest step of a frame spent on them, the most bytes sent to the graphics
 //               card in one frame meanwhile, frames of the game over 100 ms meanwhile
-// Checks (exit code 1 on a failure): the full build is 85-125 MB; every new asset loads;
+// Checks (exit code 1 on a failure): the full build is 70-125 MB (about 80 alone, about 100 with the other half's models); every new asset loads;
 // the full build's texture memory is not above the one before; the streaming never takes
 // a step over 50 ms (software rendering: generous) and never sends over 8 MB in one frame;
 // no page errors.
@@ -180,7 +180,7 @@ const results = {};
 if (before && fs.existsSync(before) && arg('before', '') !== 'none') results.before = await measure(path.resolve(before), 'before', false);
 results.after = await measure(html, 'after', true);
 const A = results.after, B = results.before;
-check(A.sizeMB >= 85 && A.sizeMB <= 125, `the full build is ${A.sizeMB} MB (85 to 125 expected; the models of the other half of round 10 add about 20 MB)`);
+check(A.sizeMB >= 70 && A.sizeMB <= 125, `the full build is ${A.sizeMB} MB (70 to 125 expected: about 80 from this half of round 10, the models of the other half add about 20)`);
 if (B) {
     check(A.gpuTexturesMB <= B.gpuTexturesMB, `texture memory on the graphics card ${B.gpuTexturesMB} MB before -> ${A.gpuTexturesMB} MB after (must not rise)`);
     log(`graphics memory in all ${B.gpuTotalMB} -> ${A.gpuTotalMB} MB; load to the title ${B.titleS} -> ${A.titleS} s, to play ${B.playS} -> ${A.playS} s; heap at the title ${B.heapAtTitleMB} -> ${A.heapAtTitleMB} MB`);

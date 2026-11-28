@@ -153,11 +153,11 @@ export const TEXTURES = [
 
 // Detail and variation masks (round 10, full build): one RGB picture the near-detail
 // shaders sample on top of any set: red, streaks where water ran down a wall (the
-// transparency of an ambientCG leak decal); green, grime and smudges (an ambientCG
+// height map of an ambientCG leak decal); green, grime and smudges (an ambientCG
 // surface-imperfection map); blue, cracks (the height map of a Poly Haven cracked
 // concrete, its deep lines). res: edge in pixels.
 export const DETAIL = { use: 'detail', id: 'detail_masks', res: 1024, x: 1, parts: [
-    { ch: 'r', src: 'acg', id: 'Leaking012A', map: 'Opacity' },
+    { ch: 'r', src: 'acg', id: 'Leaking012A', map: 'Displacement' },
     { ch: 'g', src: 'acg', id: 'SurfaceImperfections003', map: 'Roughness', alt: 'Color' },
     { ch: 'b', src: 'ph', id: 'cracked_concrete', map: 'Displacement', invert: true },
 ] };

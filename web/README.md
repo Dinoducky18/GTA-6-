@@ -3899,10 +3899,10 @@ generic user agent, checks every download against the SHA-256 recorded in
 - cut-out sheets (leaves, grass blades, manhole, road damage, tags) to WebP with
   transparency; a Poly Haven sky to a small panorama.
 
-**Sizes.** `web/tools/assets.config.mjs` has three profiles made from the same
+**Sizes.** `web/tools/assets.config.mjs` has four profiles made from the same
 downloads: `small` (hero sets at 1024 px, most at 512, props with half-size textures
-and fewer triangles), `standard` (the default) and `large` (six sets at 2048 px, none
-below 1024). They come to about 9 MB, 26 MB and 37 MB of HTML.
+and fewer triangles), `standard` (the default until round 10), `full` (the default since,
+below) and `large` (six sets at 2048 px, none below 1024). They come to about 9 MB, 26 MB and 37 MB of HTML.
 `node web/build.mjs --size <name>` builds any of them (it converts the
 profile first if that has not been done: `node web/tools/fetch_assets.mjs --profile
 <name>`). Nothing is ever padded: a build is exactly its code plus the listed assets.
@@ -3913,6 +3913,29 @@ runs. The game decodes a block to a Blob the first time it is needed and removes
 from the page; the loading bar shows the file being read, then the textures and props
 being unpacked, then the island being built. three.js's GLTFLoader is bundled
 (`web/vendor/addons/`, MIT); nothing is fetched at run time.
+
+**The full build (round 10).** `node web/build.mjs` now builds the profile `full`: every
+asset of `standard` plus the ones marked `x: 1` in `web/tools/assets.config.mjs` (38 more
+texture sets: worn and broken asphalt, older slabs, kerbs, brick pavers, hexagonal paving,
+Miami's rough stucco, painted render, yellow and weathered plaster, block, whitewashed and
+factory brick, coral stone, weathered siding, rusty corrugated iron, metal plate, barrel
+tiles, profiled metal and slate roofs, marina decking, dark planks, wet and coastal sand,
+mud, the swamp's mud and leaf floor, leafy grass, forest floor, coral ground and gravel,
+coastal and dark rock, terrazzo, polished concrete, large tiles, old boards, mosaic, square
+wall tiles; 36 more props; one picture of detail masks). The colour of every texture set
+is stored as KTX2 (Basis Universal ETC1S with all mip levels, `web/tools/ktx2enc.mjs`) and
+transcoded by the embedded Basis transcoder to what the graphics chip samples (BC7, ASTC,
+BC1, ETC2): a quarter of the memory of the plain RGBA it was before, or less. Normal maps
+and occlusion + roughness stay WebP (smaller to carry than KTX2) and are packed to BC5 in
+the page (`web/src/assets/bc5.js`, all mip levels), half the memory of RG8. So the build
+is larger but the graphics card holds less than before. The materials take the new sets by
+rule (`web/src/world/pbr/terrain.js`, `roadmat.js`, `facade.js`, `misc.js`,
+`interiors/material.js`; a build without them keeps its old choice), the new props are
+placed by `web/src/world/pbr/dressing_extra.js` and read after the game has started, one
+a frame (`web/src/world/pbr/stream.js`; one texture a frame to the card), and
+`interiors/props.js` draws sofas, armchairs, coffee tables, bookshelves, shelves, tills,
+stools and plants with the photographed models once they are in. `--size standard` is the
+earlier build (all WebP, no extras). `node web/test/assets100.mjs` compares the two.
 
 **Texture tiers.** `textureTier(settings)` in `web/src/assets/textures.js` returns 0 to 3
 and decides how much is loaded: 0 loads colour maps at 256 px and no normal, roughness
@@ -3941,51 +3964,91 @@ and of the embedded files are in `web/assets/MANIFEST.json`):
 <!-- assets:begin -->
 | Asset | Used as | Source | Licence | KB in the page | SHA-256 of the embedded files (first 12 digits) |
 | --- | --- | --- | --- | --- | --- |
-| Asphalt Track | texture set (asphalt) | https://polyhaven.com/a/asphalt_track | CC0 1.0 | 1159 | 8e967597a290 8cd618de23f4 b748151da251 |
-| Asphalt 02 | texture set (asphaltOld) | https://polyhaven.com/a/asphalt_02 | CC0 1.0 | 822 | ee4c33bcb15f e34a65e523c1 e6900cc1924e |
-| Concrete Pavement | texture set (pavement) | https://polyhaven.com/a/concrete_pavement | CC0 1.0 | 1485 | 14ae563846a7 f170d9664c14 32aadd774664 |
-| Cobblestone Floor 08 | texture set (cobble) | https://polyhaven.com/a/cobblestone_floor_08 | CC0 1.0 | 493 | c56cfd8fc1d4 20fd01b47e46 cd5b394451a4 |
-| Square Concrete Pavers | texture set (pavers) | https://polyhaven.com/a/square_concrete_pavers | CC0 1.0 | 335 | 3e19d9f05315 2ea8c7d7f281 bfb4f761385d |
-| Herringbone Pavement | texture set (paving) | https://polyhaven.com/a/herringbone_pavement | CC0 1.0 | 84 | 517969b7c067 b7b520e8ee61 6c0422586fbe |
-| Rectangular Paving | texture set (plazaStone) | https://polyhaven.com/a/rectangular_paving | CC0 1.0 | 82 | 4b973056238e e95a22d82766 108e571bdf21 |
-| Concrete Floor Worn 001 | texture set (concreteFloor) | https://polyhaven.com/a/concrete_floor_worn_001 | CC0 1.0 | 62 | 10dee3cb6123 658510ad6582 2354347057e6 |
-| Red Brick | texture set (brick) | https://polyhaven.com/a/red_brick | CC0 1.0 | 768 | 1194179204a3 3989b4e81cc0 dcf8ab21259a |
-| Brick Wall 001 | texture set (brickOld) | https://polyhaven.com/a/brick_wall_001 | CC0 1.0 | 385 | d631a6df91c7 5d082b8b030e 5df8d097e80c |
-| Brown Brick 02 | texture set (brickBrown) | https://polyhaven.com/a/brown_brick_02 | CC0 1.0 | 581 | 867649fd98bf e16ab503aef4 2aeb3596b6aa |
-| Yellow Brick | texture set (brickYellow) | https://polyhaven.com/a/yellow_brick | CC0 1.0 | 183 | a6d6b812be8d 155a71f9127f 2cbede4d7c45 |
-| Painted Brick | texture set (brickPainted) | https://polyhaven.com/a/painted_brick | CC0 1.0 | 408 | 561778edf257 de9fedb5eac8 f879fa42feb2 |
-| Plastered Wall 04 | texture set (plaster) | https://polyhaven.com/a/plastered_wall_04 | CC0 1.0 | 14 | 937e9926547c 01414b9406ff bc36ac84fdb3 |
-| White Stucco 02 | texture set (stucco) | https://polyhaven.com/a/white_stucco_02 | CC0 1.0 | 104 | a797935a7f92 5b285f98d358 72d60a7c27f0 |
-| Concrete Wall 008 | texture set (concrete) | https://polyhaven.com/a/concrete_wall_008 | CC0 1.0 | 89 | aa8b6d61a4f9 2927c1924004 5547262c4c6f |
-| Rectangular Facade Tiles | texture set (cladding) | https://polyhaven.com/a/rectangular_facade_tiles | CC0 1.0 | 40 | 082c6b02351f f69226d64a73 f9e7515b55f2 |
-| Corrugated Iron 02 | texture set (corrugated) | https://polyhaven.com/a/corrugated_iron_02 | CC0 1.0 | 109 | adc8c8c0cce0 75e52533b09c 9c6c6145fcb6 |
-| Blue Metal Plate | texture set (metal) | https://polyhaven.com/a/blue_metal_plate | CC0 1.0 | 25 | ecc1e74ec97e 592eb1c85f4f 1d462f6ce70a |
-| Container Side | texture set (container) | https://polyhaven.com/a/container_side | CC0 1.0 | 8 | 9e7598cbd152 4ec2cb60c163 a7539c93ed98 |
-| Rusty Metal 02 | texture set (rust) | https://polyhaven.com/a/rusty_metal_02 | CC0 1.0 | 62 | e4d9362ca045 14894e7d640b e7d48d6870e4 |
-| Weathered Brown Planks | texture set (wood) | https://polyhaven.com/a/weathered_brown_planks | CC0 1.0 | 408 | 06612e78c767 dbef31bd4b6c 53bffe0e4ade |
-| White Planks Clean | texture set (siding) | https://polyhaven.com/a/white_planks_clean | CC0 1.0 | 9 | 8d9b59837abd f8eef02bae2e 49ba27ed59de |
-| Clay Roof Tiles 02 | texture set (rooftile) | https://polyhaven.com/a/clay_roof_tiles_02 | CC0 1.0 | 462 | c9b365b67829 bc2c4937dde1 c4928d8aaf56 |
-| Grey Roof Tiles | texture set (slate) | https://polyhaven.com/a/grey_roof_tiles | CC0 1.0 | 124 | 45495ade2941 28521fc58f6a 60ff9a55791e |
-| Roof 09 | texture set (roofOld) | https://polyhaven.com/a/roof_09 | CC0 1.0 | 292 | 126bcd471428 b6cc31a33b12 adbe9e3e0041 |
-| Tarred Gravel | texture set (roofing) | https://polyhaven.com/a/tarred_gravel | CC0 1.0 | 68 | 2f74b04ef509 a18e0c25a25a d4b71eadbc91 |
-| Grass001 | texture set (grass) | https://ambientcg.com/a/Grass001 | CC0 1.0 | 725 | 55390c5a541c 9ae4ae9a75fe 32cbbb9efa35 |
-| Sparse Grass | texture set (dryGrass) | https://polyhaven.com/a/sparse_grass | CC0 1.0 | 723 | 5a58522dcbcb a267fd7cae9d fed6469bbe5e |
-| Forest Ground 01 | texture set (forest) | https://polyhaven.com/a/forrest_ground_01 | CC0 1.0 | 846 | 40283e4e4c81 3315a5a59780 80af67d2f82c |
-| Forest Leaves 02 | texture set (forestLeaves) | https://polyhaven.com/a/forest_leaves_02 | CC0 1.0 | 1026 | d3383a2bfa64 cf9a3f3e4254 3dbb18932fe1 |
-| Sand 01 | texture set (sand) | https://polyhaven.com/a/sand_01 | CC0 1.0 | 366 | 4c6a8c6e960a d22e57e1724b 10ab02780c2d |
-| Gravel Floor 02 | texture set (gravel) | https://polyhaven.com/a/gravel_floor_02 | CC0 1.0 | 266 | 28edf3b0f5f5 7739021d1e77 a0dee0bfc406 |
-| Brown Mud Dry | texture set (dirt) | https://polyhaven.com/a/brown_mud_dry | CC0 1.0 | 1029 | 00e3b8ee0491 75d444423710 d19227fdfcc3 |
-| Dry Ground Rocks | texture set (desert) | https://polyhaven.com/a/dry_ground_rocks | CC0 1.0 | 196 | 48c4a4f89525 114dd66649a1 f333cac147f8 |
-| Rock Face | texture set (rock) | https://polyhaven.com/a/rock_face | CC0 1.0 | 366 | b9cef047eeb0 a1c81895e5b0 d7636db4f9cf |
-| Bark Brown 02 | texture set (bark) | https://polyhaven.com/a/bark_brown_02 | CC0 1.0 | 728 | e4c8da175710 8705b8eb6c24 0f5f7207436c |
-| Laminate Floor 02 | texture set (floorWood) | https://polyhaven.com/a/laminate_floor_02 | CC0 1.0 | 155 | 7127a1287795 7b801f2cafcc a6c1ca2d53cc |
-| Herringbone Parquet | texture set (floorParquet) | https://polyhaven.com/a/herringbone_parquet | CC0 1.0 | 160 | f22908c73d66 8852dda3a740 0cde3db74b0c |
-| Floor Tiles 06 | texture set (floorTiles) | https://polyhaven.com/a/floor_tiles_06 | CC0 1.0 | 79 | 914ce645072f 01ee8c5467b5 937e5da52638 |
-| Marble 01 | texture set (floorMarble) | https://polyhaven.com/a/marble_01 | CC0 1.0 | 63 | 827913dc97ac b2cb41d56d43 4a298c5619a0 |
-| Rubber Tiles | texture set (floorRubber) | https://polyhaven.com/a/rubber_tiles | CC0 1.0 | 8 | c256026a67e7 859d6ff0e353 e55339faccb7 |
-| Dirty Carpet | texture set (carpet) | https://polyhaven.com/a/dirty_carpet | CC0 1.0 | 211 | b9c0b6b06d73 b54867b69438 d7776126d8c5 |
-| Beige Wall 001 | texture set (wallPaint) | https://polyhaven.com/a/beige_wall_001 | CC0 1.0 | 3 | 448afb2ab929 8f150084901a 38830d862c5d |
-| Long White Tiles | texture set (wallTiles) | https://polyhaven.com/a/long_white_tiles | CC0 1.0 | 47 | 5cc166f95900 9611578b441c 9d21421cdae7 |
+| Asphalt Track | texture set (asphalt) | https://polyhaven.com/a/asphalt_track | CC0 1.0 | 1040 | deffb400f8d1 8cd618de23f4 b748151da251 |
+| Asphalt 02 | texture set (asphaltOld) | https://polyhaven.com/a/asphalt_02 | CC0 1.0 | 642 | 2df58bccc6c7 e34a65e523c1 e6900cc1924e |
+| Concrete Pavement | texture set (pavement) | https://polyhaven.com/a/concrete_pavement | CC0 1.0 | 1410 | 8568e56d0fcf f170d9664c14 32aadd774664 |
+| Cobblestone Floor 08 | texture set (cobble) | https://polyhaven.com/a/cobblestone_floor_08 | CC0 1.0 | 535 | ba50196f4dbc 20fd01b47e46 cd5b394451a4 |
+| Square Concrete Pavers | texture set (pavers) | https://polyhaven.com/a/square_concrete_pavers | CC0 1.0 | 440 | 6aee9aead57a 2ea8c7d7f281 bfb4f761385d |
+| Herringbone Pavement | texture set (paving) | https://polyhaven.com/a/herringbone_pavement | CC0 1.0 | 307 | cb6c53afa10a b7b520e8ee61 6c0422586fbe |
+| Rectangular Paving | texture set (plazaStone) | https://polyhaven.com/a/rectangular_paving | CC0 1.0 | 258 | f9b3188048a8 e95a22d82766 108e571bdf21 |
+| Concrete Floor Worn 001 | texture set (concreteFloor) | https://polyhaven.com/a/concrete_floor_worn_001 | CC0 1.0 | 219 | e7f47ab2360f 658510ad6582 2354347057e6 |
+| Red Brick | texture set (brick) | https://polyhaven.com/a/red_brick | CC0 1.0 | 1286 | c237e5c88631 3989b4e81cc0 dcf8ab21259a |
+| Brick Wall 001 | texture set (brickOld) | https://polyhaven.com/a/brick_wall_001 | CC0 1.0 | 498 | 2d7d027554d1 5d082b8b030e 5df8d097e80c |
+| Brown Brick 02 | texture set (brickBrown) | https://polyhaven.com/a/brown_brick_02 | CC0 1.0 | 448 | eee69be0c09d e16ab503aef4 2aeb3596b6aa |
+| Yellow Brick | texture set (brickYellow) | https://polyhaven.com/a/yellow_brick | CC0 1.0 | 380 | 2b3ced6d2f04 155a71f9127f 2cbede4d7c45 |
+| Painted Brick | texture set (brickPainted) | https://polyhaven.com/a/painted_brick | CC0 1.0 | 551 | 48895c577c45 de9fedb5eac8 f879fa42feb2 |
+| Plastered Wall 04 | texture set (plaster) | https://polyhaven.com/a/plastered_wall_04 | CC0 1.0 | 75 | c9c70ab5c76d 01414b9406ff bc36ac84fdb3 |
+| White Stucco 02 | texture set (stucco) | https://polyhaven.com/a/white_stucco_02 | CC0 1.0 | 311 | 483b1d2a8f98 5b285f98d358 72d60a7c27f0 |
+| Concrete Wall 008 | texture set (concrete) | https://polyhaven.com/a/concrete_wall_008 | CC0 1.0 | 236 | 07c9a17642f8 2927c1924004 5547262c4c6f |
+| Rectangular Facade Tiles | texture set (cladding) | https://polyhaven.com/a/rectangular_facade_tiles | CC0 1.0 | 251 | ea150011e87c f69226d64a73 f9e7515b55f2 |
+| Corrugated Iron 02 | texture set (corrugated) | https://polyhaven.com/a/corrugated_iron_02 | CC0 1.0 | 267 | 5285153d3c27 75e52533b09c 9c6c6145fcb6 |
+| Blue Metal Plate | texture set (metal) | https://polyhaven.com/a/blue_metal_plate | CC0 1.0 | 255 | 65f553813ba0 592eb1c85f4f 1d462f6ce70a |
+| Container Side | texture set (container) | https://polyhaven.com/a/container_side | CC0 1.0 | 115 | d90ac41f4a8d 4ec2cb60c163 a7539c93ed98 |
+| Rusty Metal 02 | texture set (rust) | https://polyhaven.com/a/rusty_metal_02 | CC0 1.0 | 293 | b7b6b71553a2 14894e7d640b e7d48d6870e4 |
+| Weathered Brown Planks | texture set (wood) | https://polyhaven.com/a/weathered_brown_planks | CC0 1.0 | 435 | debba76b3353 dbef31bd4b6c 53bffe0e4ade |
+| White Planks Clean | texture set (siding) | https://polyhaven.com/a/white_planks_clean | CC0 1.0 | 134 | 72a610837fa9 f8eef02bae2e 49ba27ed59de |
+| Clay Roof Tiles 02 | texture set (rooftile) | https://polyhaven.com/a/clay_roof_tiles_02 | CC0 1.0 | 522 | 1be6b1f7b086 bc2c4937dde1 c4928d8aaf56 |
+| Grey Roof Tiles | texture set (slate) | https://polyhaven.com/a/grey_roof_tiles | CC0 1.0 | 355 | c936d5f34944 28521fc58f6a 60ff9a55791e |
+| Roof 09 | texture set (roofOld) | https://polyhaven.com/a/roof_09 | CC0 1.0 | 396 | 7bcc5489f33d b6cc31a33b12 adbe9e3e0041 |
+| Tarred Gravel | texture set (roofing) | https://polyhaven.com/a/tarred_gravel | CC0 1.0 | 284 | 948f1f1e8915 a18e0c25a25a d4b71eadbc91 |
+| Grass001 | texture set (grass) | https://ambientcg.com/a/Grass001 | CC0 1.0 | 765 | 5ff9a304868c 9ae4ae9a75fe 32cbbb9efa35 |
+| Sparse Grass | texture set (dryGrass) | https://polyhaven.com/a/sparse_grass | CC0 1.0 | 775 | 6bc43cd8e38a a267fd7cae9d fed6469bbe5e |
+| Forest Ground 01 | texture set (forest) | https://polyhaven.com/a/forrest_ground_01 | CC0 1.0 | 816 | 3fb15134588d 3315a5a59780 80af67d2f82c |
+| Forest Leaves 02 | texture set (forestLeaves) | https://polyhaven.com/a/forest_leaves_02 | CC0 1.0 | 905 | 1ab549ad9153 cf9a3f3e4254 3dbb18932fe1 |
+| Sand 01 | texture set (sand) | https://polyhaven.com/a/sand_01 | CC0 1.0 | 465 | 1d935e53b970 d22e57e1724b 10ab02780c2d |
+| Gravel Floor 02 | texture set (gravel) | https://polyhaven.com/a/gravel_floor_02 | CC0 1.0 | 420 | b88efd384954 7739021d1e77 a0dee0bfc406 |
+| Brown Mud Dry | texture set (dirt) | https://polyhaven.com/a/brown_mud_dry | CC0 1.0 | 833 | 0491f0655840 75d444423710 d19227fdfcc3 |
+| Dry Ground Rocks | texture set (desert) | https://polyhaven.com/a/dry_ground_rocks | CC0 1.0 | 386 | b53d4247ff7b 114dd66649a1 f333cac147f8 |
+| Rock Face | texture set (rock) | https://polyhaven.com/a/rock_face | CC0 1.0 | 518 | ed33132b9472 a1c81895e5b0 d7636db4f9cf |
+| Bark Brown 02 | texture set (bark) | https://polyhaven.com/a/bark_brown_02 | CC0 1.0 | 644 | f6a487905a5e 8705b8eb6c24 0f5f7207436c |
+| Laminate Floor 02 | texture set (floorWood) | https://polyhaven.com/a/laminate_floor_02 | CC0 1.0 | 253 | 1f7f1cc7e44b 7b801f2cafcc a6c1ca2d53cc |
+| Herringbone Parquet | texture set (floorParquet) | https://polyhaven.com/a/herringbone_parquet | CC0 1.0 | 263 | 4a5187e2920e 8852dda3a740 0cde3db74b0c |
+| Floor Tiles 06 | texture set (floorTiles) | https://polyhaven.com/a/floor_tiles_06 | CC0 1.0 | 253 | 2cc1da5a5fce 01ee8c5467b5 937e5da52638 |
+| Marble 01 | texture set (floorMarble) | https://polyhaven.com/a/marble_01 | CC0 1.0 | 228 | 8786778d85ab b2cb41d56d43 4a298c5619a0 |
+| Rubber Tiles | texture set (floorRubber) | https://polyhaven.com/a/rubber_tiles | CC0 1.0 | 161 | 98e233f7894e 859d6ff0e353 e55339faccb7 |
+| Dirty Carpet | texture set (carpet) | https://polyhaven.com/a/dirty_carpet | CC0 1.0 | 369 | 14b5159cd964 b54867b69438 d7776126d8c5 |
+| Beige Wall 001 | texture set (wallPaint) | https://polyhaven.com/a/beige_wall_001 | CC0 1.0 | 20 | 658716f103cc 8f150084901a 38830d862c5d |
+| Long White Tiles | texture set (wallTiles) | https://polyhaven.com/a/long_white_tiles | CC0 1.0 | 244 | 02c6f26a07a7 9611578b441c 9d21421cdae7 |
+| Worn Asphalt | texture set (asphaltWorn) | https://polyhaven.com/a/worn_asphalt | CC0 1.0 | 388 | be2bccdccb05 945c25aa4ac7 c489e4c1b0b5 |
+| Road Damaged | texture set (roadDamaged) | https://polyhaven.com/a/road_damaged | CC0 1.0 | 279 | dd65f16b21d3 a5d8120f79c4 d1807177d7f0 |
+| Concrete Pavement 02 | texture set (pavementOld) | https://polyhaven.com/a/concrete_pavement_02 | CC0 1.0 | 298 | e25498c52110 36b0ba1a6b2a 6acd7820e560 |
+| Rough Concrete | texture set (kerb) | https://polyhaven.com/a/rough_concrete | CC0 1.0 | 396 | c483f1a226d7 dac7edb6194e 48710ad88c38 |
+| Brick Pavement 02 | texture set (brickPavers) | https://polyhaven.com/a/brick_pavement_02 | CC0 1.0 | 306 | f145e2cfdb1e bc826385fd22 5ca78ab53369 |
+| Hexagonal Concrete Paving | texture set (hexPaving) | https://polyhaven.com/a/hexagonal_concrete_paving | CC0 1.0 | 281 | fc5ca8fb6428 79aa6fea0c90 de4d1482eacf |
+| White Rough Plaster | texture set (stuccoRough) | https://polyhaven.com/a/white_rough_plaster | CC0 1.0 | 315 | 6f5ef96115ad a8a8faa35b1e 1a5a63a1237d |
+| Painted Plaster Wall | texture set (renderPainted) | https://polyhaven.com/a/painted_plaster_wall | CC0 1.0 | 219 | 5a2bad5ecbae 421e027ce02a a40445e11ed6 |
+| Yellow Plaster | texture set (plasterYellow) | https://polyhaven.com/a/yellow_plaster | CC0 1.0 | 242 | 6924e6a32cf1 e5fb2ade0ac8 c4cd2c73af9e |
+| Blue Plaster Weathered | texture set (plasterWeathered) | https://polyhaven.com/a/blue_plaster_weathered | CC0 1.0 | 246 | e0a6e511513e 31b69da5ef4d 457a661a6573 |
+| Worn Cracked Plaster | texture set (plasterCracked) | https://polyhaven.com/a/worn_cracked_plaster | CC0 1.0 | 282 | 4fcbd742c0fd 07a79ff18e76 0169d8e758c5 |
+| Concrete Block Wall | texture set (concreteBlock) | https://polyhaven.com/a/concrete_block_wall | CC0 1.0 | 345 | de3cea1e3ade de1404cbafe2 51f51ae2959b |
+| Whitewashed Brick | texture set (brickWhite) | https://polyhaven.com/a/whitewashed_brick | CC0 1.0 | 319 | 0d92fa7afe9b 85abd7e0982a 0fac0cc4079f |
+| Factory Brick | texture set (brickFactory) | https://polyhaven.com/a/factory_brick | CC0 1.0 | 343 | 176d2c29e8c5 7e3b9e8f53b8 c04630dfdec0 |
+| Coral Stone Wall | texture set (coralStone) | https://polyhaven.com/a/coral_stone_wall | CC0 1.0 | 353 | d2e27888b197 533414998912 8d1f89406d21 |
+| Weathered Plank Siding | texture set (sidingWeathered) | https://polyhaven.com/a/weathered_plank_siding | CC0 1.0 | 278 | ea53bfae033b 6d48f2ba9b2b 3ff7eb8fad73 |
+| Rusty Corrugated Iron | texture set (corrugatedRust) | https://polyhaven.com/a/rusty_corrugated_iron | CC0 1.0 | 252 | 77521780dc96 214cd4fc671b 3ec41ceb593d |
+| Metal Plate | texture set (metalPlate) | https://polyhaven.com/a/metal_plate | CC0 1.0 | 372 | dc3a7da351ea b1ae1629fd13 2e9f764a1fe2 |
+| Clay Roof Tiles 03 | texture set (roofSpanish) | https://polyhaven.com/a/clay_roof_tiles_03 | CC0 1.0 | 354 | 3061799f7331 9345ee6de00d eb2105d5f48a |
+| Box Profile Metal Sheet | texture set (roofMetal) | https://polyhaven.com/a/box_profile_metal_sheet | CC0 1.0 | 247 | 3be7a445d7be 8999cabca5e1 8d8820c3a1a8 |
+| Roof Slates 02 | texture set (roofSlate2) | https://polyhaven.com/a/roof_slates_02 | CC0 1.0 | 351 | a7c055570973 a878b924a904 09f6c3efe284 |
+| Wood Floor Deck | texture set (deck) | https://polyhaven.com/a/wood_floor_deck | CC0 1.0 | 338 | 49b8219e57a1 5d6508c78c0b 84381b83284a |
+| Dark Wooden Planks | texture set (planksDark) | https://polyhaven.com/a/dark_wooden_planks | CC0 1.0 | 253 | 77e28e90ca91 a22d33235932 7bca1c0c05ca |
+| Damp Beach Sand | texture set (sandWet) | https://polyhaven.com/a/damp_beach_sand | CC0 1.0 | 235 | d3dc35de26ff f6c6edcbb7d9 eefb27ba1d88 |
+| Coast Sand 01 | texture set (sandCoast) | https://polyhaven.com/a/coast_sand_01 | CC0 1.0 | 333 | 4de9261aa1d5 2fa8e1f53db2 1d4cb207be9f |
+| Brown Mud 02 | texture set (mud) | https://polyhaven.com/a/brown_mud_02 | CC0 1.0 | 386 | 26661331fa99 9d68734eb386 f9d3d70f1e95 |
+| Mud Forest | texture set (swampMud) | https://polyhaven.com/a/mud_forest | CC0 1.0 | 391 | 0252f1c0e20a 505a2f5bc4d3 09fbff5d273b |
+| Brown Mud Leaves 01 | texture set (swampLeaves) | https://polyhaven.com/a/brown_mud_leaves_01 | CC0 1.0 | 435 | 50e4b7af5548 c9380cf3c69c f5b5f5250258 |
+| Leafy Grass | texture set (grassLeafy) | https://polyhaven.com/a/leafy_grass | CC0 1.0 | 427 | 68edac906314 587a7b2c0208 38aec54a8afa |
+| Forest Floor | texture set (forestFloor) | https://polyhaven.com/a/forest_floor | CC0 1.0 | 414 | 1e7ba089d36c e79319c40f06 8faf07a142e0 |
+| Coral Ground 02 | texture set (coralGround) | https://polyhaven.com/a/coral_ground_02 | CC0 1.0 | 439 | 9d4697a23509 69804ea6a04c 0aff7f285b21 |
+| Coral Gravel | texture set (coralGravel) | https://polyhaven.com/a/coral_gravel | CC0 1.0 | 375 | e9bf7b7e6d47 664825cc061a 31f85250f796 |
+| Coast Land Rocks 01 | texture set (rockCoast) | https://polyhaven.com/a/coast_land_rocks_01 | CC0 1.0 | 365 | fe79f53e545c 6951e05b3545 f7e68aad009e |
+| Dark Rock | texture set (rockDark) | https://polyhaven.com/a/dark_rock | CC0 1.0 | 275 | ad681553da30 3e27136ec1cc 25c541f42969 |
+| Terrazzo Tiles | texture set (floorTerrazzo) | https://polyhaven.com/a/terrazzo_tiles | CC0 1.0 | 272 | 480a88c78b58 720a79cdcc35 a9a4ad8fc9bd |
+| Smooth Concrete Floor | texture set (floorConcrete2) | https://polyhaven.com/a/smooth_concrete_floor | CC0 1.0 | 257 | 02eca8b98866 eba5f4ad620e bc3bbc56e67c |
+| Large Floor Tiles 02 | texture set (floorTilesLarge) | https://polyhaven.com/a/large_floor_tiles_02 | CC0 1.0 | 268 | cec8fb208ff2 afbc7683748e 187b602bbe62 |
+| Old Wood Floor | texture set (floorWoodOld) | https://polyhaven.com/a/old_wood_floor | CC0 1.0 | 268 | aef5970d2974 632b505fb3a8 56a4806efd88 |
+| Marble Mosaic Tiles | texture set (floorMosaic) | https://polyhaven.com/a/marble_mosaic_tiles | CC0 1.0 | 317 | 78a51d11aa8e f9ce502b58bb 0a0937c5ea0d |
+| Square Tiled Wall | texture set (wallTilesSq) | https://polyhaven.com/a/square_tiled_wall | CC0 1.0 | 277 | 3b8ad30d4802 40aa60eee0de fb29db6b87b8 |
 | Foliage001 | cut-out sheet (blades) | https://ambientcg.com/a/Foliage001 | CC0 1.0 | 109 | 95aedcd56697 |
 | LeafSet010 | cut-out sheet (leaves) | https://ambientcg.com/a/LeafSet010 | CC0 1.0 | 91 | 647708db9b25 |
 | PineNeedles001 | cut-out sheet (needles) | https://ambientcg.com/a/PineNeedles001 | CC0 1.0 | 41 | 0a567ebe09b6 |
@@ -4038,9 +4101,46 @@ and of the embedded files are in `web/assets/MANIFEST.json`):
 | Fern 02 | model | https://polyhaven.com/a/fern_02 | CC0 1.0 | 177 | 267e5318e72a |
 | Wild Rooibos Bush | model | https://polyhaven.com/a/wild_rooibos_bush | CC0 1.0 | 275 | b45cdad552b8 |
 | Quiver Tree 02 | model | https://polyhaven.com/a/quiver_tree_02 | CC0 1.0 | 583 | 92ffd4feb285 |
+| Modular Street Seating | model | https://polyhaven.com/a/modular_street_seating | CC0 1.0 | 218 | b662c1e1be32 |
+| Street Lamp 02 | model | https://polyhaven.com/a/street_lamp_02 | CC0 1.0 | 140 | 609cdfc9754a |
+| Concrete Road Barrier 02 | model | https://polyhaven.com/a/concrete_road_barrier_02 | CC0 1.0 | 129 | bf6f542772cf |
+| Coffee Cart 01 | model | https://polyhaven.com/a/CoffeeCart_01 | CC0 1.0 | 289 | 7469a682a6e2 |
+| Security Camera 01 | model | https://polyhaven.com/a/security_camera_01 | CC0 1.0 | 56 | 6d9634a93bcb |
+| Life Jacket | model | https://polyhaven.com/a/life_jacket | CC0 1.0 | 54 | 02a565998cbc |
+| Lateral Sea Marker | model | https://polyhaven.com/a/lateral_sea_marker | CC0 1.0 | 118 | 5ac575b636b2 |
+| Wooden Barrels 01 | model | https://polyhaven.com/a/wooden_barrels_01 | CC0 1.0 | 227 | 4b35984eb315 |
+| Barrel 03 | model | https://polyhaven.com/a/barrel_03 | CC0 1.0 | 88 | d7202b9e2da4 |
+| Plastic Crate 02 | model | https://polyhaven.com/a/plastic_crate_02 | CC0 1.0 | 49 | 854d6c3bd593 |
+| Sofa 01 | model | https://polyhaven.com/a/Sofa_01 | CC0 1.0 | 140 | 80c29d57a36a |
+| Arm Chair 01 | model | https://polyhaven.com/a/ArmChair_01 | CC0 1.0 | 146 | e35a08ca3669 |
+| Coffee Table 01 | model | https://polyhaven.com/a/CoffeeTable_01 | CC0 1.0 | 131 | 5c8ea3171842 |
+| Steel Frame Shelves 01 | model | https://polyhaven.com/a/steel_frame_shelves_01 | CC0 1.0 | 117 | db5cad36e2f9 |
+| Wooden Display Shelves 01 | model | https://polyhaven.com/a/wooden_display_shelves_01 | CC0 1.0 | 128 | 80e3f82cd3a3 |
+| Cash Register 01 | model | https://polyhaven.com/a/CashRegister_01 | CC0 1.0 | 83 | 76e1216ef979 |
+| Wooden Bookshelf Worn | model | https://polyhaven.com/a/wooden_bookshelf_worn | CC0 1.0 | 176 | 40926b882b9c |
+| Bar Chair Round 01 | model | https://polyhaven.com/a/bar_chair_round_01 | CC0 1.0 | 46 | f5228cbd0fa4 |
+| Potted Plant 02 | model | https://polyhaven.com/a/potted_plant_02 | CC0 1.0 | 324 | 42789c62a8b3 |
+| Potted Plant 04 | model | https://polyhaven.com/a/potted_plant_04 | CC0 1.0 | 200 | a70771fc9fee |
+| Planter Box 03 | model | https://polyhaven.com/a/planter_box_03 | CC0 1.0 | 145 | b5198f720b97 |
+| Planter Pot Clay | model | https://polyhaven.com/a/planter_pot_clay | CC0 1.0 | 48 | c379eba6ca66 |
+| Island Tree 01 | model | https://polyhaven.com/a/island_tree_01 | CC0 1.0 | 1277 | 9b6d311c7f09 |
+| Island Tree 02 | model | https://polyhaven.com/a/island_tree_02 | CC0 1.0 | 1198 | 843fc1213d9c |
+| Shrub 01 | model | https://polyhaven.com/a/shrub_01 | CC0 1.0 | 229 | 7611bdbbbd45 |
+| Shrub 04 | model | https://polyhaven.com/a/shrub_04 | CC0 1.0 | 182 | 99fcfb2672c6 |
+| Weed Plant 02 | model | https://polyhaven.com/a/weed_plant_02 | CC0 1.0 | 171 | 688f85f4bf75 |
+| Grass Medium 01 | model | https://polyhaven.com/a/grass_medium_01 | CC0 1.0 | 328 | dc9ebda79f82 |
+| Root Cluster 01 | model | https://polyhaven.com/a/root_cluster_01 | CC0 1.0 | 220 | ab445f7f76cf |
+| Dead Tree Trunk 02 | model | https://polyhaven.com/a/dead_tree_trunk_02 | CC0 1.0 | 241 | 1343466b1f76 |
+| Tree Stump 02 | model | https://polyhaven.com/a/tree_stump_02 | CC0 1.0 | 234 | 96a97436522a |
+| Bark Debris 01 | model | https://polyhaven.com/a/bark_debris_01 | CC0 1.0 | 204 | 1a3fa2d554c1 |
+| Namaqualand Boulder 04 | model | https://polyhaven.com/a/namaqualand_boulder_04 | CC0 1.0 | 475 | 29a4a8d69f03 |
+| Rock 09 | model | https://polyhaven.com/a/rock_09 | CC0 1.0 | 278 | 0e9b1c74a6c8 |
+| Rock 07 | model | https://polyhaven.com/a/rock_07 | CC0 1.0 | 296 | f9cd609e9b65 |
+| Stone 01 | model | https://polyhaven.com/a/stone_01 | CC0 1.0 | 139 | b2627dfab97d |
+| Detail masks (leaks, grime, cracks) | detail masks (detail) | https://ambientcg.com/a/Leaking012A https://ambientcg.com/a/SurfaceImperfections003 https://polyhaven.com/a/cracked_concrete | CC0 1.0 | 84 | aa05aef9c0e5 |
 | Kloofendal 48d Partly Cloudy (Pure Sky) | sky panorama | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | CC0 1.0 | 63 | 6b61596e617b |
 | Human base mesh, shape targets, skeleton, clothes, skin (MakeHuman) | people pack (people) | http://www.makehumancommunity.org | CC0 1.0 | 15883 | 665f48fdedec b1fe42830d4d 2dcef376d22a and 45 more |
-| **Total: 99 assets** | | | | **40.3 MB** | |
+| **Total: 176 assets** | | | | **65.7 MB** | |
 <!-- assets:end -->
 
 All of them are CC0 1.0 (public domain); no attribution is required, the list is here
