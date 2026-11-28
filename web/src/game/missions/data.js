@@ -15,6 +15,7 @@
 // it turns up on the maps and in the mission list. web/README.md says more.
 
 import { CREW_HEISTS } from '../heists/data.js';
+import { FOUR_HEISTS } from '../crew4/data.js';
 
 const sc = (lines, at) => ({ type: 'scene', lines, at });
 const go = (at, text, o = {}) => ({ type: 'goto', at, text, ...o });
@@ -543,3 +544,4 @@ export const HEISTS = [
 
 // The crew heists (heists/data.js: Cyrus Bellwether's seven jobs) are heists of the same kind.
 HEISTS.push(...CREW_HEISTS);
+HEISTS.push(...FOUR_HEISTS);      // "The Four": all four characters on one job (crew4/)

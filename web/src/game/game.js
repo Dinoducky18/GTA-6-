@@ -51,6 +51,7 @@ import { installMissions } from './missions/missions.js';
 import { installVoiceLines } from './voicelines.js';
 import { installPhone } from './phone.js';
 import { installHeists } from './heists/index.js';
+import { installFour } from './crew4/index.js';
 import { installProperty } from './property.js';
 import { installJobs } from './jobs.js';
 import { installEverglades } from './everglades/index.js';     // the swamp in play: airboats, wading, its animals and things to do
@@ -310,6 +311,7 @@ export class Game {
         installSocial(this);      // people film what the player does: clips, the feed, fame, the news (social/)
         installEverglades(this);  // the Everglades: sawgrass, airboats, the swamp buggy, gators, tours and races (everglades/)
         installHeists(this);      // the crew heists on top of the missions (heists/)
+        installFour(this);        // "The Four": bank jobs with all four characters and the AI crew (crew4/)
         installSkills(this);      // skills that grow with use (skills.js)
         installSideLife(this);    // more things to do: the beach, street life, odd jobs, off-road park, raceway (sidelife.js)
         this.applyLevel();
