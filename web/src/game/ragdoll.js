@@ -47,6 +47,8 @@ const STICKS = [
     [1, 2], [3, 4], [4, 5], [6, 7], [7, 8], [9, 10], [10, 11], [12, 13], [13, 14],
 ];
 const NS = STICKS.length;
+// the coordinates of the trunk's points (pelvis, neck, head, mid-spine): what "the body has stopped" is judged by
+const TRUNK3 = new Uint8Array(N * 3); for (const i of [0, 1, 2, 15]) TRUNK3[i * 3] = TRUNK3[i * 3 + 1] = TRUNK3[i * 3 + 2] = 1;
 const UPPER = [1, 3, 6, 2], LOWER = [0, 9, 12], SHOULDERS = [3, 6, 1], HIPS = [9, 12, 0];
 const SA = new Uint8Array(STICKS.map((s) => s[0])), SB = new Uint8Array(STICKS.map((s) => s[1]));
 // capsules whose middles are also kept out of things: thighs, shins, upper arms, forearms, the two halves of the trunk
@@ -131,7 +133,7 @@ export class Ragdoll {
     }
     begin(vx, vy, vz, tone, opts, baseY) {
         const p = this.p, o = this.o;
-        this.t = 0; this.still = 0; this.tone = tone; this.acc = 0; this.sleeping = false; this.calm = 0; this.settle = 0; this.skip = 0;
+        this.t = 0; this.still = 0; this.tone = tone; this.acc = 0; this.sleeping = false; this.calm = 0; this.settle = 0; this.skip = 0; this.trunkCalm = 0; this.slack = 0;
         this.gx.fill(1e9);
         this.cause = opts.cause || ''; this.alive = opts.alive !== undefined ? !!opts.alive : tone > 0.5;
         this.wound = opts.wound !== undefined ? opts.wound : -1;
@@ -213,7 +215,7 @@ export class Ragdoll {
         this.tone = Math.min(this.tone, 0.1);
         this.wake();
     }
-    wake() { this.pf.set(this.p); this.sleeping = false; this.calm = 0; this.settle = 0; this.still = 0; this.acc = 0; }
+    wake() { this.pf.set(this.p); this.sleeping = false; this.calm = 0; this.trunkCalm = 0; this.slack = 0; this.settle = 0; this.still = 0; this.acc = 0; }
     // the centre of mass (into out)
     com(out) {
         const p = this.p; let x = 0, y = 0, z = 0;
@@ -269,6 +271,11 @@ export class Ragdoll {
             this.damp(0.015 + 0.06 * this.tone);
             // slow for a while and nothing in it trying to move: it settles (the last creep and rocking go)
             if (this.settle > 0.3) { const k = Math.min(0.25, (this.settle - 0.3) * 0.2); for (let i = 0; i < N * 3; i++) o[i] += (p[i] - o[i]) * k; }
+            // lying slack (down, the muscles let go, the trunk no longer tumbling): flesh and clothes soak
+            // the motion up within a second or two. On uneven ground (stairs) the joints' limits pressing a
+            // limb against a step's edge, and a point caught by the next step's edge, kept feeding small
+            // kicks into a body lying slack, which then never came to rest; this takes them out
+            else if (this.slack > 0.4) { const k = Math.min(0.2, (this.slack - 0.4) * 0.15); for (let i = 0; i < N * 3; i++) o[i] += (p[i] - o[i]) * k; }
             // in the water up to the hips: floating, not standing or writhing
             this.inWater = !!water && p[1] < water(p[0], p[2]);
             if (this.brain && this.tone > 0.01) this.brain.act(this, h, ground);
@@ -277,7 +284,7 @@ export class Ragdoll {
                 this.sticks();
                 // (a limb jammed where a limit and a wall or the ground disagree: after a second of settling the
                 // limit gives way rather than fight the contact for ever)
-                this.joints((it === its - 1 ? 0.6 : 0.4) * (this.settle > 1 ? Math.max(0.1, 2 - this.settle) : 1));
+                this.joints((it === its - 1 ? 0.6 : 0.4) * (Math.max(this.settle, this.slack - 0.5) > 1 ? Math.max(0.1, 2 - Math.max(this.settle, this.slack - 0.5)) : 1));
                 if (!lod) this.self();
                 if (this.brain && this.tone > 0.01) this.brain.hold(this);
                 this.floor();
@@ -291,18 +298,27 @@ export class Ragdoll {
             // kept from a few millimetres away, which at a step's edge can be a step out)
             let lifted = false;
             for (let i = 0; i < N; i++) {
-                const a = i * 3, m = ground(p[a], p[a + 2], p[a + 1] + 0.5) + RADIUS[i];
+                const a = i * 3, m = this.under(ground, p[a], p[a + 2], p[a + 1], RADIUS[i]) + RADIUS[i];
                 this.gx[i] = p[a]; this.gz[i] = p[a + 2]; this.gyy[i] = p[a + 1]; this.gy[i] = m - RADIUS[i];
                 if (p[a + 1] < m) { if (m - p[a + 1] > 0.01) lifted = true; o[a + 1] += m - p[a + 1]; p[a + 1] = m; }
             }
-            // (lifted onto a step's edge: the bones it pulled are drawn after it)
-            if (lifted) { this.sticks(); this.floor(); this.sticks(); this.floor(); }
+            // (lifted onto a step's edge: the bones it pulled are drawn after it; and always a few rounds of
+            // bones and floor together: a point lifted onto a step's edge or pushed by a muscle pulls its
+            // bones out of length, and two rounds left up to 17 % stretch on stairs for a frame, six bring
+            // every limb back within about 2 %. These corrections move the points without giving them
+            // speed (the old positions move with them): fed back as speed, they threw a body lying across
+            // steps about at several metres a second, so that it never came to rest)
+            const q0 = this.q0 || (this.q0 = new Float32Array(N * 3));
+            q0.set(p);
+            for (let q = 0; q < (lifted ? 8 : 6); q++) { this.sticks(); this.floor(); }
+            for (let i = 0; i < N * 3; i++) o[i] += p[i] - q0[i];
             // (how far it really moved since the last frame: the steps' own velocities carry the passes'
             // small corrections, which are not motion anyone sees)
             let moved = 0;
             const pf = this.pf;
-            for (let i = 0; i < N * 3; i++) { moved = Math.max(moved, Math.abs(p[i] - pf[i])); pf[i] = p[i]; }
-            const sp = moved / Math.max(dt, h);
+            let movedT = 0;
+            for (let i = 0; i < N * 3; i++) { const d = Math.abs(p[i] - pf[i]); if (d > moved) moved = d; if (TRUNK3[i]) { if (d > movedT) movedT = d; } pf[i] = p[i]; }
+            const sp = moved / Math.max(dt, h), spT = movedT / Math.max(dt, h);
             this.still = sp < 0.25 ? this.still + dt : 0;
             // asleep once everything has been slow for half a second (and nothing in it is trying to move)
             const quiet = this.tone < 0.05 || !this.brain || this.brain.quiet(this);
@@ -310,7 +326,17 @@ export class Ragdoll {
             // (slow already for over a second: a creep this slow is let stop)
             // (and slow for three seconds, creeping down steps a step at a time: it stops there)
             this.calm = (sp < 0.1 || (sp < 0.3 && this.settle > 1) || this.settle > 3) && quiet ? this.calm + dt : 0;
-            if (this.calm > 0.5) { this.sleeping = true; for (let i = 0; i < N * 3; i++) o[i] = p[i]; }
+            // (lying slack for a second and a half, it is let rest where it lies, whatever small kicks the
+            // steps' edges still give it.)
+            // (the trunk itself still for over a second while nothing is trying to move: asleep, even if a hand
+            // or an ankle resting on a step's edge still flickers between the step and the one below; that
+            // flicker otherwise kept a body on stairs awake for ever)
+            this.trunkCalm = spT < 0.2 && quiet && this.t > 1 ? (this.trunkCalm || 0) + dt : 0;
+            // (slack: quiet, the hips within 35 cm of the ground under them, the trunk slower than 1.5 m/s;
+            // it builds while that holds and falls away twice as fast when not)
+            const down = p[1] - this.gy[0] < 0.35;
+            this.slack = quiet && down && spT < 1.5 && this.t > 1 ? (this.slack || 0) + dt : Math.max(0, (this.slack || 0) - dt * 2);
+            if (this.calm > 0.5 || this.trunkCalm > 1 || this.slack > 1.5) { this.sleeping = true; for (let i = 0; i < N * 3; i++) o[i] = p[i]; }
         }
     }
 
@@ -334,8 +360,24 @@ export class Ragdoll {
             if (k < N) { x = p[k * 3]; y = p[k * 3 + 1]; z = p[k * 3 + 2]; } else { const [a, b] = CAPS[k - N]; x = (p[a * 3] + p[b * 3]) / 2; y = (p[a * 3 + 1] + p[b * 3 + 1]) / 2; z = (p[a * 3 + 2] + p[b * 3 + 2]) / 2; }
             if (Math.abs(x - gx[k]) + Math.abs(z - gz[k]) < 0.004 && Math.abs(y - gyy[k]) < 0.1) continue;
             gx[k] = x; gz[k] = z; gyy[k] = y;
-            gy[k] = ground(x, z, y + 0.5);
+            gy[k] = this.under(ground, x, z, y, k < N ? RADIUS[k] : CAPS[k - N][2]);
         }
+    }
+    // The ground under a ball of radius r at (x, y, z), as the height its centre must keep above minus
+    // r: on flat ground the ground itself; by a step's edge the edge is a rounded corner the ball rests
+    // on. (Asked only at the ball's centre, the ground jumps a whole step as the centre crosses the
+    // edge by a millimetre: a hip or an ankle lying there was thrown up and dropped again every few
+    // frames, and a body across the steps never came to rest.) Balls well off the ground ask once.
+    under(ground, x, z, y, r) {
+        const g0 = ground(x, z, y + 0.5);
+        if (y - g0 > r + 0.3) return g0;
+        const d = r * 0.7, lift = r * 0.714 - r;          // (a corner 0.7 r away holds the centre sqrt(1 - 0.49) r above it)
+        let m = g0;
+        for (let q = 0; q < 4; q++) {
+            const gs = ground(x + (q === 0 ? d : q === 1 ? -d : 0), z + (q === 2 ? d : q === 3 ? -d : 0), y + 0.5) + lift;
+            if (gs > m) m = gs;
+        }
+        return m;
     }
     // keep everything above the ground during the passes (positions only; contacts() does velocities)
     floor() {
@@ -577,6 +619,10 @@ export class Ragdoll {
     contacts(ground, cars, cols, lod) {
         const p = this.p, o = this.o, gy = this.gy, h = H;
         this.touch.fill(0);
+        // (a riser counts as a wall only for a point moving at some speed: once the muscles have let go,
+        // only for one tumbling fast. A body lying slack across the steps otherwise had a hand or a foot
+        // at a riser's foot sent back and forth by it, every step, and it never came to rest)
+        const riser = this.tone < 0.1 && this.t > 1.5 ? 0.02 : 0.004;
         // the ground under each point and each bone's middle where they are now (the passes used the last step's)
         this.heights(ground);
         for (let i = 0; i < N; i++) {
@@ -586,11 +632,11 @@ export class Ragdoll {
                 // a step's riser or a kerb's face: came in from the side, below the new level -> a wall, not a ramp
                 // (a point creeping slowly onto a step's edge just rolls up onto it)
                 const sl = Math.abs(p[a] - o[a]) + Math.abs(p[a + 2] - o[a + 2]);
-                if (sl > 0.004 && m - r - o[a + 1] > 0.07 && Math.abs(ground(o[a], o[a + 2], o[a + 1] + 0.5) - (m - r)) > 0.07) {
+                if (sl > riser && m - r - o[a + 1] > 0.07 && Math.abs(this.under(ground, o[a], o[a + 2], o[a + 1], r) - (m - r)) > 0.07) {
                     const bx = o[a] - p[a], bz = o[a + 2] - p[a + 2], l = Math.hypot(bx, bz) || 1;
                     p[a] = o[a]; p[a + 2] = o[a + 2];
                     this.respond(i, bx / l, 0, bz / l, 0.4, bx, 0, bz);
-                    this.gx[i] = 1e9; m = ground(p[a], p[a + 2], p[a + 1] + 0.5) + r; gy[i] = m - r;
+                    this.gx[i] = 1e9; m = this.under(ground, p[a], p[a + 2], p[a + 1], r) + r; gy[i] = m - r;
                 }
                 if (p[a + 1] < m + 0.004) {
                     let by = 0;
