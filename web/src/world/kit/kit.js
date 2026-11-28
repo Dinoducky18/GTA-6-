@@ -109,7 +109,8 @@ export class BuildingKit {
         this.mesh.name = 'building kit';
         this.mesh.frustumCulled = true;
         this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
-        this.mesh.castShadow = true; this.mesh.receiveShadow = true;
+        // (no shadow of its own: that would be a second draw call in the shadow pass; the pieces carry their shading baked in)
+        this.mesh.castShadow = false; this.mesh.receiveShadow = true;
         this.mesh.visible = true;               // (seen at the warm-up: its program is the props' one anyway)
         city.scene.add(this.mesh);
         this.units = new Map();         // key -> unit (a building box, or a record of a generator)
