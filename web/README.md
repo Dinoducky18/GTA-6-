@@ -7085,7 +7085,7 @@ decimation fitted back to the base mesh.
 | --- | --- | --- | --- |
 | r10_beach_m | tank top and board shorts | beachgoers (new job `beach`) | 2,976 / 416 |
 | r10_swim_m | swim trunks | beachgoers | 920 / 127 |
-| r10_bikini_f | one-piece swimsuit | beachgoers | 460 / 64 |
+| r10_bikini_f | one-piece swimsuit | beachgoers | (see below) |
 | r10_tourist | tropical-print shirt and cargo shorts | tourists | 4,020 / 562 |
 | r10_hivis | hi-vis tee and work trousers with knee pads | builders | 4,920 / 687 |
 | r10_police | uniform with badge, patches, trouser stripe, duty belt | police | 4,964 / 693 |
