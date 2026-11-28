@@ -94,6 +94,10 @@ export class Post {
             for (const m of new Set(fl.meshes || [])) if (m.isInstancedMesh && m.instanceMatrix.count >= 8) this.culler.add(m);     // (world/pbr/lodfield.js: a mesh per level)
         }
         this.culler.scene = game.scene;
+        this.culler.occlusion = city.vis || null;      // [r9 view] what the nearest buildings hide (world/visibility.js)
+        // [r9 view] two instanced sets that were drawn whole in every pass (frustumCulled false): the traffic lights'
+        // lamps round the camera and the far skyline's towers; culled per instance like the fields
+        for (const m of [city.bulbs, city.far && city.far.sky]) if (m && m.isInstancedMesh) this.culler.add(m);
         this.culler.minPx = fx.cullPx ?? 2;
         this.pipeline.culler = this.culler;
         this.csm.culler = this.culler;

@@ -28,6 +28,7 @@ import { Colliders } from './collision.js';
 import { WORLD } from './plan.js';
 import { Stream, FULL_CHUNKS, SIL_CHUNKS } from './stream.js';
 import { FarRing } from './farring.js';
+import { Occlusion, viewWedge } from './visibility.js';
 import { BuildingKit } from './kit/kit.js';
 import { KIT } from './kit/pieces.js';
 import { FADE } from './pbr/inject.js';
@@ -46,6 +47,10 @@ const INDUSTRIAL = new Set([FAC.METAL_SHED, FAC.FACTORY, FAC.HANGAR, FAC.BARN, F
 // How far out a chunk is in full detail, and how far its silhouette stands (metres from
 // the camera to the chunk's middle); beyond that the far ring stands in (world/farring.js).
 export const fullRadius = (q) => Math.min((FULL_CHUNKS + 0.5) * 200, q.drawDistance + 100);
+// [r9 view] In front of the camera, on High and Ultra, full detail reaches a chunk further (world/stream.js);
+// the fields that only chunks in full detail fill (small boxes, signs, neon) reach as far. What is behind
+// the camera of these is not drawn (render/instcull.js) and not raised to full detail.
+export const fullFrontRadius = (q) => (q.name === 'high' || q.name === 'ultra' ? Math.min(fullRadius(q) + 200, q.drawDistance) : fullRadius(q));
 export const silRadius = (q) => Math.min((SIL_CHUNKS + 0.5) * 200, Math.max(fullRadius(q), q.drawDistance + 150));
 const contentRadius = (q) => silRadius(q) + 100;
 // Vertices of the roads' shared buffer for a quality (about 2600 a chunk kept on screen).
@@ -150,7 +155,7 @@ export class City {
         {
             const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0);
             const mat = pbrPlain(this) || new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.05 });
-            F.plain = field('plain', makeInstanced(geo, mat, Math.min(q.plainCap, 24000), true), { radiusFn: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance) });
+            F.plain = field('plain', makeInstanced(geo, mat, Math.min(q.plainCap, 24000), true), { radiusFn: (qq) => Math.min(fullFrontRadius(qq) + 60, qq.drawDistance) });
         }
         {
             const mat = pbrGable(this) || roofMaterial();
@@ -170,7 +175,7 @@ export class City {
             this.materials.night.push(mat);
             const rows = SIGN_ROWS, cols = SIGN_COLS;
             F.signs = field('signs', makeInstanced(new THREE.PlaneGeometry(1, 1), mat, 5000, false, [{ name: 'aUvRect', size: 4 }]), {
-                radiusFn: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance),
+                radiusFn: (qq) => Math.min(fullFrontRadius(qq) + 60, qq.drawDistance),
                 extra: [{ name: 'aUvRect', size: 4, fill: (b, a, o) => { const i = b.idx % (rows * cols); a[o] = (i % cols) / cols; a[o + 1] = 1 - (Math.floor(i / cols) + 1) / rows; a[o + 2] = 1 / cols; a[o + 3] = 1 / rows; } }],
             }, false);
         }
@@ -181,7 +186,7 @@ export class City {
             this.materials.night.push(mat);
             const A = this.mAtlas;
             F.msigns = field('msigns', makeInstanced(new THREE.PlaneGeometry(1, 1), mat, 1500, false, [{ name: 'aUvRect', size: 4 }]), {
-                radiusFn: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance),
+                radiusFn: (qq) => Math.min(fullFrontRadius(qq) + 60, qq.drawDistance),
                 extra: [{ name: 'aUvRect', size: 4, fill: (b, a, o) => A.uv(b.slot, b.aspect, a, o) }],
             }, false);
         }
@@ -190,7 +195,7 @@ export class City {
             this.tex.neon = makeNeonAtlas();
             this.neonMat = neonMaterial(this.tex.neon);
             F.neon = field('neon', makeInstanced(new THREE.PlaneGeometry(1, 1), this.neonMat, 1500, false, [{ name: 'aNeon', size: 4 }]), {
-                radiusFn: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance),
+                radiusFn: (qq) => Math.min(fullFrontRadius(qq) + 60, qq.drawDistance),
                 extra: [{ name: 'aNeon', size: 4, fill: (b, a, o) => { a[o] = b.cell; a[o + 1] = b.col; a[o + 2] = b.flick; a[o + 3] = b.seed; } }],
             }, false);
             F.neon.mesh.receiveShadow = false;
@@ -200,7 +205,7 @@ export class City {
             // (the garden pools' water: with the building kit there, its pieces (world/kit/kit.js), in the kit's one mesh)
             const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
             const mat = new THREE.MeshStandardMaterial({ color: 0x3fb8d8, roughness: 0.04, metalness: 0.2, emissive: 0x0a3a4a, emissiveIntensity: 0.6 });
-            F.pools = field('pools', makeInstanced(geo, mat, 1200, false), { radiusFn: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance) }, false);
+            F.pools = field('pools', makeInstanced(geo, mat, 1200, false), { radiusFn: (qq) => Math.min(fullFrontRadius(qq) + 60, qq.drawDistance) }, false);
         }
         progress && progress('details');
         this.buildTrees();
@@ -222,6 +227,8 @@ export class City {
         progress && progress('streets');
         // ------------------------------------------------ the land itself, region by region
         this.stream = new Stream(this);
+        // what the nearest big buildings hide (world/visibility.js; used by render/instcull.js in the camera's pass)
+        this.vis = new Occlusion(this);
         C.key = 'static'; C.cx = 0; C.cz = 0; C.rad = 1e6;
         while (!this.attachSil(C));
         while (!this.attachFull(C));
@@ -321,7 +328,7 @@ export class City {
         const mesh = makeInstanced(geoFn(), this.propMat, q.propCap, type === PROP.UMBRELLA);
         mesh.castShadow = (type === PROP.LAMP || type === PROP.WINDSOCK || type === PROP.BUSSTOP || type === PROP.BILLBOARD || type === PROP.LIFEGUARD || type === PROP.TURBINE);
         mesh.receiveShadow = true;
-        f = new NearField(mesh, { radiusFn: (qq) => (type === PROP.BILLBOARD ? Math.min(600, qq.drawDistance) : type === PROP.TURBINE ? Math.min(fullRadius(qq) + 60, qq.drawDistance) : type === PROP.LAMP ? Math.min(420, qq.drawDistance * 0.45) : qq.propRadius), quality: q });
+        f = new NearField(mesh, { radiusFn: (qq) => (type === PROP.BILLBOARD ? Math.min(600, qq.drawDistance) : type === PROP.TURBINE ? Math.min(fullFrontRadius(qq) + 60, qq.drawDistance) : type === PROP.LAMP ? Math.min(420, qq.drawDistance * 0.45) : qq.propRadius), quality: q });
         f.geoFn = geoFn;
         f.swap = !small && pbrSwapField(this, type);       // the photographic model of a hydrant, a bin, a bench
         this.fields.push(f);
@@ -687,7 +694,9 @@ export class City {
         // title screen round where the game will begin, game.js focus: built and drawn once at
         // load, so pressing Play finds it there and nothing new goes to the graphics card)
         const fp = this.focus || camPos;
-        this.stream.update(fp.x, fp.z, fullRadius(this.quality), silRadius(this.quality));
+        // (the way the camera looks, from its last frame: world/visibility.js; none on the title screen)
+        const view = this.focus ? null : (this.vis && this.vis.wedge) || null;
+        this.stream.update(fp.x, fp.z, fullRadius(this.quality), silRadius(this.quality), undefined, view, fullFrontRadius(this.quality));
         if (P) pt = P.lap('streaming', pt);
         FADE.value[0] = silRadius(this.quality) - 60; FADE.value[1] = silRadius(this.quality) + 60;
         this.refreshFields(fp.x, fp.z);

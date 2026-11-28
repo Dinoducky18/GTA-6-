@@ -25,6 +25,11 @@
 // Everything is allocated when a mesh is added (at load); a rebuild writes into the
 // view's arrays and uploads only the part in use.
 //
+// [r9 view] Occlusion (world/visibility.js): in the camera's pass only, an instance (or a
+// run of 64) wholly behind the nearest big buildings is left out too. Its answer is kept
+// per instance until the occlusion picture is redrawn (the eye moved a few metres) or the
+// source changed, so a view rebuilt because the camera turned costs no new tests.
+//
 // Small instanced sets that are not culled by three.js (frustumCulled false: the cars of
 // the traffic and the parked cars, one InstancedMesh per model and level of detail, most
 // holding one or two cars) are simply left out of a pass in which none of their
@@ -84,6 +89,8 @@ class Entry {
         this.runs = new Float32Array(Math.ceil(Math.max(1, cap) / RUN) * 4);
         this.seen = -1; this.seenCount = -1; this.seenColor = -1;
         this.built = new Int32Array(PASSES).fill(-1);       // the source version each view was built from
+        // [r9 view] occlusion answers per instance: stamp (picture and source version) and hidden or not
+        this.occStamp = new Int32Array(Math.max(1, cap)); this.occHid = new Uint8Array(Math.max(1, cap)); this.occNow = 0; this.occKey = '';
         this.wasVisible = true;
         this.attached = false;
     }
@@ -141,11 +148,14 @@ class Entry {
 
     // Fills view p with the instances inside the frustum's planes (moved out by pad
     // metres) whose radius is at least minR. Returns the number of instances.
-    build(p, planes, pad, minR) {
+    build(p, planes, pad, minR, occ = null) {
         const src = this.src, v = this.views[p], n = Math.min(src.count, this.cap);
         const S = this.sph, R = this.runs;
         const ex = this.extras, dg = v.geometry.attributes;
         this.count = 0;
+        // [r9 view] occlusion: the answers kept since the picture and the source last changed
+        let OS = null, OH = null, now = 0;
+        if (occ) { const key = occ.version + ':' + this.version; if (key !== this.occKey) { this.occKey = key; this.occNow++; } OS = this.occStamp; OH = this.occHid; now = this.occNow; }
         for (let r = 0; r * RUN < n; r++) {
             const rr = R[r * 4 + 3];
             if (rr < 0) continue;
@@ -157,8 +167,9 @@ class Entry {
                 if (d < rr) inside = false;
             }
             if (out) continue;
+            if (occ && occ.hidden(rx, ry, rz, rr)) continue;      // [r9 view] the whole run behind walls
             const e = Math.min(n, (r + 1) * RUN);
-            if (inside && minR <= 0) {
+            if (inside && minR <= 0 && !occ) {
                 // the whole run, empty slots and all (they draw nothing)
                 this.copy(p, r * RUN, e - r * RUN);
                 continue;
@@ -174,6 +185,7 @@ class Entry {
                         if (pl.normal.x * x + pl.normal.y * y + pl.normal.z * z + pl.constant + pad < -rad) { ok = false; break; }
                     }
                 }
+                if (ok && occ) { if (OS[i] !== now) { OS[i] = now; OH[i] = occ.hidden(S[i * 4], S[i * 4 + 1], S[i * 4 + 2], rad) ? 1 : 0; } if (OH[i]) ok = false; }      // [r9 view]
                 if (ok) { if (start < 0) start = i; }
                 else if (start >= 0) { this.copy(p, start, i - start); start = -1; }
             }
@@ -207,6 +219,7 @@ export class InstanceCuller {
         this.stats = { rebuilds: 0, instances: [0, 0, 0, 0, 0] };
         this.minR = [0, 1.5, 4];        // shadow casters smaller than this (m) are left out of cascade i
         this.mirrorMinR = 0.6;          // and things smaller than this out of the mirror
+        this.occlusion = null;          // [r9 view] world/visibility.js Occlusion, set by the game (null: none)
     }
 
     // src: an InstancedMesh filled by a NearField (or anything that keeps its instances in
@@ -228,7 +241,11 @@ export class InstanceCuller {
         const turned = 2 * Math.acos(Math.min(1, Math.abs(_q.dot(this.lastQuat)))) > this.margin * 0.6;
         const lens = camera.fov !== this.lastFov || camera.aspect !== this.lastAspect;
         let planes = null;
-        const all = moved || turned || lens;
+        // [r9 view] the occlusion picture, redrawn when the eye moved or the buildings drawn changed
+        const occ = this.occlusion && !this.warming ? this.occlusion : null;
+        const occNew = occ ? occ.prepare(camera, moved || lens) : false;
+        const useOcc = occ && occ.ready ? occ : null;
+        const all = moved || turned || lens || occNew;
         if (all) {
             this.lastPos.copy(camera.position); this.lastQuat.copy(_q); this.lastFov = camera.fov; this.lastAspect = camera.aspect;
         }
@@ -240,7 +257,7 @@ export class InstanceCuller {
             const v = e.views[0];
             if (all || changed || e.built[0] < 0) {
                 if (!planes) planes = this._viewPlanes(camera);
-                e.build(0, planes, this.pad, 0);
+                e.build(0, planes, this.pad, 0, useOcc);
                 e.built[0] = e.version;
                 this.stats.rebuilds++;
             }
@@ -252,11 +269,12 @@ export class InstanceCuller {
             this._warmView(v);
         }
         this.stats.instances[0] = n;
+        if (useOcc && all) useOcc.endBuild();
         this._gather();
         if (!this.warming) {
             _m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-            this._cullSets(_f2.setFromProjectionMatrix(_m).planes, 0, this.viewHidden, false);
-            this._cullSmall(camera, this.viewHidden);
+            this._cullSets(_f2.setFromProjectionMatrix(_m).planes, 0, this.viewHidden, false, useOcc);
+            this._cullSmall(camera, this.viewHidden, useOcc);
         }
         this.mode = 'view';
     }
@@ -372,8 +390,9 @@ export class InstanceCuller {
     }
     // hides (into list) the small meshes whose picture would be under minPx pixels across
     // (in a 1080-line picture), seen from the camera
-    _cullSmall(camera, list) {
+    _cullSmall(camera, list, occ = null) {
         if (!(this.minPx > 0)) return;
+        let oh = 0;
         const k = 540 / Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) / this.minPx;     // pixels per metre at 1 m, over the threshold
         const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
         for (const o of this.smalls) {
@@ -383,10 +402,12 @@ export class InstanceCuller {
             const r = g.boundingSphere.radius * Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]));
             const rk = 2 * r * k;
             if (x * x + y * y + z * z > rk * rk) { o.visible = false; list.push(o); }
+            else if (occ && occ.hidden(x + cx, y + cy, z + cz, r)) { o.visible = false; list.push(o); oh++; }     // [r9 view] behind walls
         }
+        if (occ) occ.stats.smallHidden = oh;
     }
     // hides (into list) the sets of which no instance of radius >= minR touches the planes
-    _cullSets(planes, minR, list, shadow) {
+    _cullSets(planes, minR, list, shadow, occ = null) {
         for (const o of this.sets) {
             if (!o.visible || !o.count || o.count > 256 || (shadow && !o.castShadow) || !o.parent) continue;
             const g = o.geometry;
@@ -401,10 +422,12 @@ export class InstanceCuller {
                 const x = m[k] * gx + m[k + 4] * gy + m[k + 8] * gz + m[k + 12], y = m[k + 1] * gx + m[k + 5] * gy + m[k + 9] * gz + m[k + 13], z = m[k + 2] * gx + m[k + 6] * gy + m[k + 10] * gz + m[k + 14];
                 seen = true;
                 for (let p = 0; p < 6; p++) { const pl = planes[p]; if (pl.normal.x * x + pl.normal.y * y + pl.normal.z * z + pl.constant < -r) { seen = false; break; } }
+                if (seen && occ && occ.hidden(x, y, z, r)) seen = false;     // [r9 view] behind walls
             }
             if (!seen) { o.visible = false; list.push(o); }
         }
         this.stats.setsHidden = list.length;
+        if (occ) occ.stats.setsHidden = list.length;
     }
     _restore(list) { for (const o of list) o.visible = true; list.length = 0; }
 
