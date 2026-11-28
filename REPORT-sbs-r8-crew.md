@@ -6,7 +6,7 @@
 | --- | --- |
 | 1.1 What was asked | A heist chain where all four playable characters meet, plan and rob banks together; the three not played are controlled by an AI that is as smart as possible |
 | 1.2 What was built | "The Four": a meeting scene, four jobs (three banks of rising size and an armoured truck), a planning board with four roles, an AI crew (squad tactics, cover, flanking, suppression, grenades and smoke, revives, crowd control, the vault, bags, callouts), enemy guards / police / SWAT with tactics of their own, an AI getaway driver with a police-aware route planner, an orders menu, seamless switching between the four, a four-way split, news, saves |
-| 1.3 Where | New folder `web/src/game/crew4/` (10 files, about 3,400 lines); small hooks in 3 shared files; new test `web/test/crew4.mjs`; README section "The Four" and two key-table rows |
+| 1.3 Where | New folder `web/src/game/crew4/` (11 files, about 3,400 lines); small hooks in 3 shared files; new test `web/test/crew4.mjs`; README section "The Four" and two key-table rows |
 | 1.4 Branch | `sbs-r8-crew`, made from `sbs-int-r7`; pushed; no pull request |
 | 1.5 Overall | Working and tested by script. Shortfalls: the AI driver alone does not reliably lose three stars, and because the fights are random `crew4.mjs` passes 8 or 9 of its 11 checks per run (exit code 1), with different checks failing in different runs (sections 6.0 and 7.12) `(Needs Discussion)` |
 
@@ -135,8 +135,8 @@ Every order is answered aloud by one of the crew in their own voice.
 | 6.3 | Driver figure | When the AI drives with the player aboard, the figure drawn at the wheel is the player's |
 | 6.4 | Played by script, not by hand | How the difficulty feels in a player's hands was not tried |
 | 6.5 | Random outcomes in `crew4.mjs` `(Needs Discussion)` | The fights, the hostages and the police are random; each check passed in at least one full run, but no full run passed all 11 (table 7.12). The quiet job at Corbel Savings sometimes leaves the inside lead stuck beside the car on the shallow pavement there; "follow" once left one member 12.6 m away |
-| 6.7 | Meeting picture | A parked car's roof crosses the camera in `meeting.png`; three of the four are clearly visible |
 | 6.6 | Frame floor on the HD 620 | Not measured on that laptop; the cost above is from software rendering in the build container |
+| 6.7 | Meeting picture | A parked car's roof crosses the camera in `meeting.png`; three of the four are clearly visible |
 
 ## 7.0 Tests and exit codes
 
