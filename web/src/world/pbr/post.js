@@ -165,8 +165,8 @@ export class Post {
         if (!on) k.w = 0;
         this.detailTarget = k.clone();
         if (this._detailSet) k.copy(k0); else this._detailSet = true;
-        // sharper shadows near the player: the first cascade covers less ground with the same map (no cost; eased in csm.js)
-        if (this.csm) this.csm.lambdaTarget = fx.extras ? 0.88 : 0.78;
+        // (tighter near shadows by the first cascade's split was tried and left out: it changed which cascade covers a
+        // wall and so lit it differently; the easing stays in csm.js for a later try: REPORT-sbs-r9-detail.md, Needs Discussion)
         // denser grass in the nearest ring (world/pbr/clutter.js)
         const grass = g.world.city && g.world.city.pbrGrass;
         if (grass && grass.ok) grass.setDense(!!fx.extras);

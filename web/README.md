@@ -1382,7 +1382,7 @@ screen" guess for what the camera follows, YCoCg neighbourhood clipping, Catmull
 No multisampling then (High's MSAA x2 goes). The HUD and text are the page's, at full size. The frame floor (gentle) tries
 the resolution steps (a lower upscaling level) before anything is taken from the world, and its new first step,
 `extras`, gives back what the saving was spent on: on High and Ultra contact occlusion in the SSAO pass, a sharper wet-road
-mirror every frame, tighter near shadows (the first cascade's split), twice the grass in the nearest ring, parallax
+mirror every frame, twice the grass in the nearest ring, parallax
 occlusion on paving within 18 / 26 m, and the near decals (cracks, stains, oil, puddles when wet, tyre marks, original
 posters and graffiti: one instanced draw call within 30 / 40 / 50 m at Medium / High / Ultra, faded with distance).
 Detail normals on roads, pavements, ground and walls fade out by 30-50 m (full build). Everything that changes fades.

@@ -173,8 +173,10 @@ async function compare(page, a, b) {
         x.drawImage(A, 0, 0); const da = x.getImageData(0, 0, A.width, A.height).data;
         x.drawImage(B, 0, 0); const db = x.getImageData(0, 0, A.width, A.height).data;
         let sum = 0, sq = 0;
-        for (let i = 0; i < da.length; i += 4) for (let k = 0; k < 3; k++) { const d = da[i + k] - db[i + k]; sum += Math.abs(d); sq += d * d; }
-        const n = (da.length / 4) * 3, mse = sq / n;
+        // (the upper 42 % of the picture only: buildings and sky, where the live traffic and people do not move between two pictures)
+        const end = Math.floor(A.height * 0.42) * A.width * 4;
+        for (let i = 0; i < end; i += 4) for (let k = 0; k < 3; k++) { const d = da[i + k] - db[i + k]; sum += Math.abs(d); sq += d * d; }
+        const n = (end / 4) * 3, mse = sq / n;
         return { mad: +(sum / n).toFixed(2), psnr: +(10 * Math.log10(255 * 255 / Math.max(mse, 1e-6))).toFixed(1) };
     }, [a.toString('base64'), b.toString('base64')]);
 }
