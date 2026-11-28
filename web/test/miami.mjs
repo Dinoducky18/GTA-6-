@@ -331,7 +331,8 @@ try {
                             cx = A.x + ux * l * 0.2 - uz * 2.5; cz = A.z + uz * l * 0.2 + ux * 2.5; yaw = Math.atan2(ux, uz);
                         }
                     }
-                    if (g.mode === 'drive' && g.vehicle) { g.vehicle.place(cx + 60, g.world.groundAt(cx + 60, cz), cz, 0); }
+                    // (the player's car 30 m behind the camera on the road: left in the bay, it would sink and the screen fade)
+                    if (g.mode === 'drive' && g.vehicle) { const bx = cx - Math.sin(yaw) * 30, bz = cz - Math.cos(yaw) * 30; g.vehicle.place(bx, g.world.groundAt(bx, bz), bz, yaw); }
                     g.debugCam = { x: cx, y: Math.max(0, g.world.groundAt(cx, cz)) + hgt, z: cz, yaw, pitch };
                     g.hour = hour; g.settings.dayMinutes = 100000;
                     g.world.weather.setting = 'clear'; g.world.weather.set('clear', true);
