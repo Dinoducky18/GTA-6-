@@ -111,7 +111,14 @@ try {
     }
     // ---- the main thread: what the game's audio update costs a frame, in the old city scene and in heavy traffic
     if (!only) {
-        R.updateCost = await page.evaluate(async () => {
+        // (a fresh page: after some forty renders the first one holds a lot of memory)
+        await page.close();
+        const p2 = await browser.newPage({ viewport: { width: 960, height: 540 } });
+        p2.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
+        await p2.goto(pathToFileURL(html).href + '#soundtest');
+        await p2.waitForFunction(() => window.__NH_audio, null, { timeout: 90000 });
+        await p2.evaluate(() => window.__NH_audio.render('horn'));
+        R.updateCost = await p2.evaluate(async () => {
             const A0 = window.__NH_audio.last(), GA = A0.constructor, orig = GA.prototype.update, out = {};
             for (const scene of ['city', 'r11_heavy', 'r11_place_miami_night']) {
                 const times = [];
