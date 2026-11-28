@@ -6,7 +6,7 @@
 | --- | --- |
 | What was asked | Build part of the real city of Miami (about a quarter of it, the famous part) from OpenStreetMap, with its real streets, coast, causeways, islands, parks and buildings, inside the game's world |
 | What was built | 11.4 x 7.4 km of real Miami at 1:1 (43 km² of land plus Biscayne Bay): Little Havana and Allapattah's blocks in the west to the Atlantic beach in the east, the Design District in the north to the south end of Brickell |
-| Where it is | South of the old island, across a strait of about 500 m, joined by two new causeways. It could not replace the coastal ring round the island (see 2.0) |
+| Where it is | South of the Florida Keys' zone (corner at x -5063, z 6600), across a strait of about 1.9 km, joined to the Keys by two new causeways (see 9.0). It could not replace the coastal ring round the island (see 2.0) |
 | Streets | 11,524 road pieces with their real names, 407 junctions with traffic lights, 2,851 one-way pieces; the MacArthur, Venetian and Julia Tuttle causeways |
 | Buildings | 27,015 building boxes on the real footprints, with real or estimated heights |
 | Named places | 2,660 real shops, restaurants, bars and hotels; 2,238 show their name on their building as lettering |
@@ -19,8 +19,8 @@
 
 | # | Decision | Reason |
 | --- | --- | --- |
-| 2.1 | A new region south of the old island, not in place of the coastal ring | The real quarter is wider than the whole urban county, and has the ocean east, the bay and islands in the middle, the mainland west. The ring wraps round an island, so the shapes cannot be made to fit |
-| 2.2 | Joined by two causeways from the island's Boardwalk: the Boardwalk Causeway (608 m, to Biscayne Boulevard's north end) and the Harbor Causeway (723 m, to Wynwood) | So the GPS, traffic, police and taxis can reach it from the rest of the map |
+| 2.1 | A new region south of the map (since the merge with the Keys: south of the Keys), not in place of the coastal ring | The real quarter is wider than the whole urban county, and has the ocean east, the bay and islands in the middle, the mainland west. The ring wraps round an island, so the shapes cannot be made to fit |
+| 2.2 | Joined by two causeways to the Keys: the Sandbar Causeway (Big Pine Key to Northwest 41st Street, 2.06 km) and the Coral Reach Causeway (Islamorada to Indian Creek Drive, 2.7 km). Before the merge: from the island's Boardwalk | So the GPS, traffic, police and taxis can reach it from the rest of the map |
 | 2.3 | The west, north and south edges of the area are cut in a ragged shoreline | The real city continues past them; the cut makes the quarter an island instead of ending in straight lines. Virginia Key, cut by the south edge, is left out |
 | 2.4 | Nothing on the old map was replaced | So no mission, activity, safehouse, shop or property had to move. The table of moved markers in the code (`world/miami/consts.js`, `MOVED_MARKERS`) is empty |
 | 2.5 | The coastal ring (Coral Beach, Palm Isles, Bayfront, Seaport, Meridian International, Founders Park) keeps its old names | The other session left them unnamed for me to replace. Since they are not replaced, I did not rename them (Needs Discussion) |

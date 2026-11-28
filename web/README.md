@@ -421,7 +421,7 @@ grew.
 
 ### The Miami quarter: the real map (`world/miami/`, `tools/miami/`, `test/miami.mjs`)
 
-South of the old island, across a strait of about 500 m, lies a quarter of the real city
+South of the Florida Keys, across a strait of about 1.9 km, lies a quarter of the real city
 of Miami, laid out from OpenStreetMap at 1:1 (one game metre is one real metre): from
 Little Havana and Allapattah in the west to the Atlantic beach of Miami Beach in the east,
 from the Design District in the north to the south end of Brickell (longitude -80.232 to
@@ -436,17 +436,22 @@ It could not take the place of the coastal ring round the old island (Coral Beac
 Isles, Bayfront, Seaport, Meridian International, Founders Park): the real quarter is
 wider than all of Meridian County, and it has the ocean to the east, the bay and its
 islands in the middle and the mainland to the west, which the ring round an island cannot
-be. So it is a region of its own, joined to the island by two causeways from the
-Boardwalk (the **Boardwalk Causeway** to Biscayne Boulevard's north end at Edgewater, 608 m,
-and the **Harbor Causeway** to Wynwood, 723 m). The rest of the map is as it was: the
-island, Brightwater and Cedar Fork, every mission, activity, shop and safehouse in its
-place. The map's edges are cut through the city on the west, north and south sides in a
+be. So it is a region of its own, south of the Keys' zone (its north-west corner at x
+-5063, z 6600; the Keys keep x -6900 to 6200, z -800 to 6200), joined to the Keys by two
+invented causeways on embankments: the **Sandbar Causeway** from Big Pine Key to Northwest
+41st Street in Santa Clara (2.06 km) and the **Coral Reach Causeway** from Islamorada's turn
+to Indian Creek Drive in Mid-Beach (2.7 km). South rather than east of the old island
+because the height map then grows only in z (about 28 MB more than with the Keys alone;
+east would have widened every row of it and of the maps per cell, about 40 MB, and put the
+quarter against the Keys' east leg). The rest of the map is as it was: the island,
+Brightwater, Cedar Fork, the Everglades and the Keys, every mission, activity, shop and
+safehouse in its place. The map's edges are cut through the city on the west, north and south sides in a
 ragged shore 30 to 140 m in, so that the quarter is an island too; Virginia Key, cut by the
 south edge, is left out.
 
 | Part | What it is |
 | --- | --- |
-| Neighbourhoods (districts 36 to 59) | Downtown, Brickell, Brickell Key, the Arts & Entertainment District, Edgewater, Wynwood (with Midtown's blocks), the Design District, Overtown, the Health District, Santa Clara and Grapeland Heights (the blocks the rest of the map's Allapattah names), Little Havana, The Roads, Shenandoah; South Beach and Mid-Beach; Star Island, Palm Island, Hibiscus Island, the Venetian Islands, Watson Island, PortMiami, Fisher Island. Each is of the game's district kind it is most like (Downtown and Brickell `towers`, South Beach `deco`, Little Havana `old`, Wynwood `midtown`, the islands `marina`, PortMiami `port`), so every rule that asks for a kind treats it right; the HUD and the map show the names. The water round it is Biscayne Bay |
+| Neighbourhoods (districts 44 to 66, after the Keys' 39 to 43) | Downtown, Brickell, Brickell Key, the Arts & Entertainment District, Edgewater, Wynwood (with Midtown's blocks), the Design District, Overtown, the Health District, Santa Clara and Grapeland Heights (the blocks the rest of the map's Allapattah names), Little Havana, The Roads, Shenandoah; South Beach and Mid-Beach; Star Island, Palm Island, Hibiscus Island, the Venetian Islands, Watson Island, PortMiami, Fisher Island. Each is of the game's district kind it is most like (Downtown and Brickell `towers`, South Beach `deco`, Little Havana `old`, Wynwood `midtown`, the islands `marina`, PortMiami `port`), so every rule that asks for a kind treats it right; the HUD and the map show the names. The water round it is Biscayne Bay |
 | Streets | 9,877 junctions and bends, 11,524 roads: 1,859 avenues, 4,083 streets, 5,356 residential streets, 226 pieces of causeway highway; 2,851 one way; traffic lights at 407 junctions (where the map has them, and where two main roads cross). The MacArthur, Venetian and Julia Tuttle causeways are roads over the bay; Port Boulevard crosses to PortMiami. The elevated expressways over the city (I-95, I-395, the Dolphin Expressway and their ramps) and the PortMiami tunnel are left out: the game has no bridges that pass over a street. Real names on the HUD, on green street-name blades at the junctions with lights, and on the map when zoomed in |
 | Buildings | about 25,900 footprints as 27,015 boxes (an L-shaped or long footprint as two to four), each turned to its footprint, cut back where a road and its pavement run. Heights from the map where it has them (height, storeys), else guessed from the neighbourhood and the footprint: towers in Downtown, Brickell and Edgewater, two to four storeys of Art Deco on Ocean Drive and Collins Avenue, newer towers behind them, one and two storey stucco houses in Little Havana and Shenandoah (some with a pitched roof), warehouses in Wynwood, sheds and terminals at PortMiami, villas on the islands. Styles by rule: glass towers, Art Deco pastel, stucco, brick, concrete parking garages, metal sheds |
 | Named places | 2,660 shops, restaurants, cafés, bars, clubs, hotels, banks, pharmacies, cinemas, theatres, petrol stations with their real names (and brand where the map has one, as `chain`, and their kind, e.g. `shop:supermarket`, `restaurant`, `hotel`, for the stores piece); 2,238 stand in a building and carry their name over its door (a hotel's name in big letters across its front) |
@@ -483,8 +488,8 @@ with a name comes into full detail (six slots a frame, each copied into the text
 graphics card on its own) and given back when no chunk needs it; one instanced field
 draws them (one draw call). The far skyline (`farring.js`) takes every box of 20 m and more
 straight from the data (its 900 towers of 35 m and more). The world's box (`WORLD`)
-reaches to z 9,300 now (it was 1,600); everything south of the old edge is sea until the
-quarter is laid in.
+reaches to z 14,200 now (1,600 before the Keys, 6,000 with them); the quarter writes its
+heights and its bay only south of z 6,200, so the Keys' sea floor is theirs.
 
 **For other code.**
 - Building records are the game's (`{ id, lot, x, z, w, d, y0, h, bury, style, flags, seed,
@@ -505,9 +510,12 @@ quarter is laid in.
   venues (bowling, cinemas, bars, `game/venues.js`) never take a Miami building (they stand
   wall to wall on their real footprints, and a room's door could open into the next one),
   so the quarter's venue markers have no room behind them (Needs Discussion).
-- `game/actsites.js` plans the squares of the map as it was first, exactly as before (the
-  same places and ids, which saved games keep), then the quarter's squares with its own
-  streets: 230 more things to do, 23 stunt ramps, 66 postcards, 67 hidden packages.
+- `game/actsites.js` plans in three passes: the map as it was, then the Keys (both exactly as
+  `sbs-int-r7` has them: the same places and ids, which saved games keep), then the quarter's
+  squares with its own streets and random numbers: about 230 more things to do, 27 stunt
+  ramps, 65 postcards, 70 hidden packages.
+- Shop signs: a chain's mark from `data/logos.js` (`logoFor`, while `logosOn()`) beside the
+  name; lettering alone when the setting is off or the name has no mark.
 
 **Measured** (software rendering on the build machine; "before" is the build this work
 started from, the same tools and views).
@@ -544,10 +552,10 @@ Low and High call budgets before the quarter too. The heap grew by about 60 MB (
 and the sea round it (the world's box is 1.6 times larger), plus the data itself.
 (Needs Discussion: whether that is acceptable on an 8 GB laptop.)
 
-**Saved games.** Nothing of the old map moved, so an old saved game loads where it was;
-the activities, postcards, packages, ramps and places of the old map keep their ids and
-places (checked against the build before the quarter: 415 activities, 39 ramps, 134
-postcards, 138 packages, all identical).
+**Saved games.** Nothing of the old map or the Keys moved, so an old saved game loads where
+it was; their activities, postcards, packages, ramps and places keep their ids and places
+(checked against `sbs-int-r7`: 447 activities, 39 ramps, 145 postcards, 150 packages, all
+identical, the quarter's after them).
 
 ### The Florida Keys (`world/keys/`, `world/districts/keys.js`, `game/keys.js`)
 
