@@ -8,6 +8,8 @@
 // weighted targets, hanging a fitted mesh (clothes, a proxy, an eye) on the shaped base,
 // normals. What is drawn with it is in humans.js.
 
+import { replaceShoes } from './peoplemodels.js';
+
 let PACK = null;
 export function peoplePack() { return PACK; }
 
@@ -56,6 +58,10 @@ export async function loadPeoplePack(progress = () => {}) {
         P.images.set(n, bmp);
         progress(++done / names.length);
     }));
+    // round 5: the shoes made in Blender (web/models/people/shoes.glb), if the build has them
+    if (index.files.some((f) => f.name === 'shoes.glb')) {
+        try { P.r5Shoes = await replaceShoes(P, bytes('shoes.glb')); } catch (e) { console.warn('people: shoes.glb not used:', e.message); }
+    }
     PACK = P;
     return P;
 }

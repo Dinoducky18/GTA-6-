@@ -1,5 +1,5 @@
 // The Miami quarter in the game's world: the real map (world/miami/data.js, made from
-// OpenStreetMap) laid into the plan of the land at 1:1, south of the old island
+// OpenStreetMap) laid into the plan of the land at 1:1, south of the Florida Keys
 // (world/miami/consts.js says where).
 //
 // The plan asks it, at the steps where it makes the rest of the land:
@@ -10,7 +10,7 @@
 //   appendRoads(plan)    after the lattice streets: the quarter's streets as more nodes
 //                        and edges of the same network (the same classes, junctions,
 //                        signals, arms to the four sides), and the two causeways across the
-//                        strait to the island's Boardwalk
+//                        strait to the Keys (Big Pine Key, Islamorada)
 //   nearestEdge(...)     the nearest of its streets to a point (plan.nearestRoad asks)
 //   survey(plan, ch)     what of it belongs to a chunk of 200 m: its streets, junctions,
 //                        buildings, named places, trees (world/lots.js builds them,
@@ -19,7 +19,7 @@
 
 import { parseMiami } from './format.js';
 import { miamiBytes } from './data.js';
-import { MIAMI, MIAMI_DISTRICTS, MIAMI_D0, inMiami } from './consts.js';
+import { MIAMI, MIAMI_DISTRICTS, MIAMI_D0, KEYS_Z1, inMiami } from './consts.js';
 
 // land classes of the data's raster (web/tools/miami/convert.mjs LC)
 export const LC = { SEA: 0, LAND: 1, PARK: 2, BEACH: 3, PORT: 4, WATER: 5, WOOD: 6, PAVED: 7, GOLF: 8, CEMETERY: 9, SPORT: 10 };
@@ -27,9 +27,9 @@ const isLand = (v) => v !== LC.SEA && v !== LC.WATER && v !== 255;
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const CH = 200;     // the chunk size of world/lots.js
 const ckey = (ci, cj) => (cj + 512) * 1024 + ci + 512;
-// the strait's causeways: from the island's southernmost street near x, to the quarter's
-// street nearest below it (world x of the island end)
-const CAUSEWAYS = [{ x: -810, name: 'Boardwalk Causeway' }, { x: -1305, name: 'Harbor Causeway' }];
+// the strait's causeways: from a Keys street near x (the southernmost on land with no road
+// to the south), to the quarter's street on its north shore nearest to qx (world x)
+const CAUSEWAYS = [{ x: -3700, qx: -3300, name: 'Sandbar Causeway' }, { x: 3900, qx: 5850, name: 'Coral Reach Causeway' }];
 
 let cached;
 export function loadMiami() {
@@ -128,21 +128,22 @@ export class MiamiRegion {
         const hm = plan.hm, cell = WORLD.cell;
         const X0 = this.x0, Z0 = this.z0, X1 = X0 + this.w, Z1 = Z0 + this.h;
         // the heights (4 m), with the sea between the island and the quarter made shallow
+        // (only south of the Keys' zone: their sea floor stays theirs; the bay comes up over 300 m)
         const i0 = Math.max(0, Math.floor((X0 - 2600 - WORLD.x0) / cell)), i1 = Math.min(HM_NX - 1, Math.ceil((X1 + 2600 - WORLD.x0) / cell));
-        const j0 = Math.max(0, Math.floor((1150 - WORLD.z0) / cell)), j1 = HM_NZ - 1;
+        const j0 = Math.max(0, Math.ceil((KEYS_Z1 - WORLD.z0) / cell)), j1 = HM_NZ - 1;
         for (let j = j0; j <= j1; j++) {
-            const z = WORLD.z0 + j * cell;
+            const z = WORLD.z0 + j * cell, f = sstep(KEYS_Z1, KEYS_Z1 + 300, z);
             for (let i = i0; i <= i1; i++) {
                 const x = WORLD.x0 + i * cell, k = j * HM_NX + i;
                 if (x > X0 && x < X1 && z > Z0 && z < Z1) hm[k] = this.heightAt(x, z);
-                else if (hm[k] < 0) hm[k] = Math.max(hm[k], this.bayDepth(x, z));
+                else if (hm[k] < 0) hm[k] = Math.max(hm[k], hm[k] + (this.bayDepth(x, z) - hm[k]) * f);
             }
         }
         // the districts and metres inland (16 m cells)
         const C = 16;
         for (let j = 0; j < plan.dH; j++) {
             const z = WORLD.z0 + j * C + C / 2;
-            if (z < Z0 - 600 || z > Z1 + 600) continue;
+            if (z < Math.max(Z0 - 600, KEYS_Z1) || z > Z1 + 600) continue;
             for (let i = 0; i < plan.dW; i++) {
                 const x = WORLD.x0 + i * C + C / 2;
                 if (x < X0 - 600 || x > X1 + 600) continue;
@@ -218,28 +219,32 @@ export class MiamiRegion {
         this.index(plan);
     }
 
-    // The causeways across the strait: an island street going south to the shore, a
-    // quarter street coming up to its north shore, joined by an avenue on an embankment.
+    // The causeways across the strait: a Keys street going south to the shore, a quarter
+    // street coming up to its north shore, joined by an avenue on an embankment.
     causeways(plan, ROAD, D) {
         this.links = [];
         const base = this.nodeBaseTmp ?? plan.nodes.length;
+        const keyLand = (n) => n.district >= D0K && n.district < MIAMI_D0 && !n.bridge && plan.heightRaw(n.x, n.z) > 0.6;
+        const D0K = MIAMI_D0 - 5;           // (the Keys' five districts come just before the quarter's)
         for (const c of CAUSEWAYS) {
-            // the island's end: its southernmost lattice node near x with no road to the south
+            // the Keys' end: the southernmost node on a key near x with no road to the south
             let isl = null;
             for (const n of plan.nodes) {
-                if (n.miami || Math.abs(n.x - c.x) > 120 || n.z < 600 || n.z > 1500 || n.arms[2] >= 0) continue;
-                if (!isl || n.z > isl.z) isl = n;
+                if (n.miami || Math.abs(n.x - c.x) > 450 || n.z > KEYS_Z1 || n.arms[2] >= 0 || !keyLand(n)) continue;
+                if (!isl || n.z - Math.abs(n.x - c.x) * 0.3 > isl.z - Math.abs(isl.x - c.x) * 0.3) isl = n;
             }
             if (!isl) continue;
-            // the quarter's end: a node near the north shore below it with no road to the north
+            // the quarter's end: a node on land near the north shore near qx with no road to the north
             let q = null, qs = -1e9;
             for (const n of plan.nodes) {
-                if (!n.miami || n.z > this.z0 + 420 || Math.abs(n.x - isl.x) > 380 || n.arms[0] >= 0 || n.edges.length > 3) continue;
+                if (!n.miami || n.causewayNode || n.z > this.z0 + 420 || Math.abs(n.x - c.qx) > 500 || n.arms[0] >= 0 || n.edges.length > 3 || this.districtAt(n.x, n.z) === 255) continue;
                 const cl = n.edges.length ? plan.edges[n.edges[0]].cls : 6;
-                const score = -Math.abs(n.x - isl.x) * 0.6 - (n.z - this.z0) + (cl === ROAD.AVENUE.id ? 120 : cl === ROAD.STREET.id ? 60 : 0);
+                const score = -Math.abs(n.x - c.qx) * 0.6 - (n.z - this.z0) + (cl === ROAD.AVENUE.id ? 120 : cl === ROAD.STREET.id ? 60 : 0);
                 if (score > qs) { qs = score; q = n; }
             }
             if (!q) continue;
+            // (a node at the very shore can stand in the sea's cell: its neighbourhood from the data's own map)
+            { const qd = this.districtAt(q.x, q.z); if (qd !== 255 && q.district === MIAMI_D0) q.district = qd; }
             const len = Math.hypot(q.x - isl.x, q.z - isl.z), pieces = Math.max(2, Math.ceil(len / 60));
             let prev = isl;
             for (let s = 1; s <= pieces; s++) {

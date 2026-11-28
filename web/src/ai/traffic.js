@@ -55,6 +55,8 @@ const KIND_MIX = {
     deco: ['super', 'muscle', 'taxi', 'taxi', 'saloon', 'hatch', 'suv'], towers: ['saloon', 'saloon', 'taxi', 'taxi', 'suv', 'super', 'van'],
     marina: ['suv', 'super', 'super', 'muscle', 'saloon'], port: ['van', 'van', 'pickup', 'pickup', 'saloon', 'suv'],
     airport: ['taxi', 'taxi', 'saloon', 'suv', 'van', 'hatch'], civic: ['saloon', 'hatch', 'taxi', 'suv', 'van'],
+    // the Everglades: pickups with boat trailers' worth of fishermen, tourists' cars, a swamp buggy now and then
+    glades: ['pickup', 'pickup', 'suv', 'saloon', 'van', 'pickup', 'swampbuggy'], cypress: ['pickup', 'pickup', 'suv', 'saloon', 'swampbuggy'], mangrove: ['pickup', 'suv', 'van'],
 };
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();

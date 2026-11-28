@@ -25,6 +25,9 @@
 import { fbm2, noise2, hash2, smoothstep, clamp, lerp, Rng } from '../core/rng.js';
 import { MIAMI, MIAMI_DISTRICTS, MIAMI_D0, toGame } from './miami/consts.js';
 import { loadMiami } from './miami/region.js';
+import { DISTRICT_NAMES, LANDMARKS, COUNTY_NAMES } from '../data/miami.js';
+import { swampMask, marshHeight, US41, isLevee, CANAL } from './everglades/swamp.js';
+import * as KP from './keys/keysplan.js';
 
 export const D = {
     DOWNTOWN: 0, HARBORSIDE: 1, BOARDWALK: 2, OLD_QUARTER: 3, SUNSET_HILLS: 4, RUSTBELT: 5, AIRFIELD: 6, PINE_RIDGE: 7,
@@ -33,14 +36,17 @@ export const D = {
     CEDAR_FORK: 17, AMBER_FIELDS: 18, HARLOW: 19, BLACKPINE: 20, STONECUT: 21, MILLBROOK: 22,
     UPTOWN: 23, COLLEGE_PARK: 24, IRONWORKS: 25, OAKMONT: 26, ELMWOOD: 27, GOLDEN_PLAINS: 28, NORTH_HOLLOW: 29,
     CORAL_BEACH: 30, PALM_ISLES: 31, BAYFRONT: 32, SEAPORT: 33, INTERNATIONAL: 34, FOUNDERS_PARK: 35,
+    EVERGLADES: 36, BIG_CYPRESS: 37, MANGROVE_COAST: 38,
     SEA: 255,
 };
 
-export const COUNTY = { URBAN: 0, SUBURBAN: 1, RURAL: 2 };
+export const COUNTY = { URBAN: 0, SUBURBAN: 1, RURAL: 2, KEYS: 3 };
 export const COUNTIES = [
     { id: 0, name: 'Meridian County', kind: 'urban', color: '#4f6fb0', traffic: 1.0, people: 1.0 },
     { id: 1, name: 'Brightwater County', kind: 'suburban', color: '#7fae6a', traffic: 0.65, people: 0.5 },
     { id: 2, name: 'Cedar Fork County', kind: 'rural', color: '#b9a25e', traffic: 0.3, people: 0.18 },
+    // the Florida Keys, south of the map (world/keys/keysplan.js)
+    { id: 3, name: 'Monroe County', kind: 'keys', color: '#46b8b0', traffic: 0.45, people: 0.4 },
 ];
 
 // kind says how a district is laid out and built (lots.js); the first eight are the city
@@ -64,7 +70,7 @@ export const DISTRICTS = [
     { id: 15, name: 'Brightwater Greens', seed: [-2300, -7100], w: 0.55, color: '#6fb46a', landmark: 'the clubhouse', county: 1, kind: 'golf' },
     { id: 16, name: 'Northshore', seed: [-3900, -8500], w: 1.0, color: '#a4c48c', landmark: 'the lighthouse', county: 1, kind: 'suburb', dens: 0.5 },
     { id: 17, name: 'Cedar Fork', seed: [3915, -5320], w: 0.3, color: '#b88a6a', landmark: 'the grain elevator', county: 2, kind: 'town' },
-    { id: 18, name: 'Amber Fields', seed: [5100, -2700], w: 1.2, color: '#c9b05c', landmark: 'the red barn', county: 2, kind: 'farm' },
+    { id: 18, name: 'Amber Fields', seed: [5050, -5750], w: 0.95, color: '#c9b05c', landmark: 'the red barn', county: 2, kind: 'farm' },
     { id: 19, name: 'Harlow Lake', seed: [1900, -5700], w: 1.0, color: '#a8b66a', landmark: 'the boat house', county: 2, kind: 'farm' },
     { id: 20, name: 'Blackpine Forest', seed: [4500, -7900], w: 1.3, color: '#3f6f45', landmark: 'the ranger station', county: 2, kind: 'forest' },
     { id: 21, name: 'Stonecut Quarry', seed: [5500, -4500], w: 0.4, color: '#9a968c', landmark: 'the quarry', county: 2, kind: 'quarry' },
@@ -85,27 +91,48 @@ export const DISTRICTS = [
     { id: 33, name: 'Seaport', seed: [2550, -250], w: 0.9, color: '#7c8a96', landmark: 'the container cranes', county: 0, kind: 'port' },
     { id: 34, name: 'Meridian International', seed: [2450, -1050], w: 1.0, color: '#d4c6a0', landmark: 'the terminal', county: 0, kind: 'airport' },
     { id: 35, name: 'Founders Park', seed: [-150, -1750], w: 0.85, color: '#78b46e', landmark: 'the stadium', county: 0, kind: 'civic' },
+    // the Everglades (world/everglades/): the swamp in the south and east of Cedar Fork County,
+    // where the farmland ran down to the sea. They take only the land swampMask() gives them
+    // (districtRaw), the mangrove coast by its distance from the sea
+    { id: 36, name: 'Everglades', seed: [5000, -2500], w: 1.3, color: '#a8a060', landmark: 'the airboat dock', county: 2, kind: 'glades', swamp: true },
+    { id: 37, name: 'Big Cypress', seed: [4250, -3800], w: 0.9, color: '#5f7a4a', landmark: 'the cypress boardwalk', county: 2, kind: 'cypress', swamp: true },
+    { id: 38, name: 'Mangrove Coast', seed: [5900, -2400], w: 1.0, color: '#4f7a5a', landmark: 'the fish camp', county: 2, kind: 'mangrove', swamp: true },
 ];
-// The Miami quarter south of the old island, built from the real map (world/miami/): its
-// neighbourhoods are districts 36 and up, of the kinds they are most like.
+// The districts the old island is made of (its own districts and the city's first ring);
+// the newer ones never take a piece of the island (districtRaw).
+const ISLAND_DISTRICTS = 30;
+// The names as the player reads them: the city is Miami (data/miami.js). Ids, kinds and
+// layout are as they were; the old name stays as `old`.
+for (const d of DISTRICTS) { d.old = d.name; d.name = DISTRICT_NAMES[d.id] || d.name; if (LANDMARKS[d.id]) d.landmark = LANDMARKS[d.id]; }
+for (const c of COUNTIES) { c.old = c.name; c.name = COUNTY_NAMES[c.id] || c.name; }
+// The Florida Keys' districts (world/keys/keysplan.js), added at the end of the list
+// whatever comes before them: D.KEY_LARGO ... D.KEY_WEST, KEYS_D0 the first.
+export const KEYS_D0 = DISTRICTS.length;
+KP.KEY_DISTRICTS.forEach((k, n) => {
+    DISTRICTS.push({ id: KEYS_D0 + n, name: k.name, seed: k.seed, w: 1, color: k.color, landmark: k.landmark, county: 3, kind: k.kind, keys: true });
+});
+D.KEY_LARGO = KEYS_D0 + KP.KD.KEY_LARGO; D.ISLAMORADA = KEYS_D0 + KP.KD.ISLAMORADA; D.MARATHON = KEYS_D0 + KP.KD.MARATHON;
+D.BIG_PINE = KEYS_D0 + KP.KD.BIG_PINE; D.KEY_WEST = KEYS_D0 + KP.KD.KEY_WEST;
+// The Miami quarter south of the Keys, built from the real map (world/miami/): its
+// neighbourhoods come after the Keys' (MIAMI_D0 and up, so every older id stays), of the
+// kinds they are most like.
+if (DISTRICTS.length !== MIAMI_D0) throw new Error(`plan: the Miami districts start at ${DISTRICTS.length}, not ${MIAMI_D0}`);
 for (const [k, m] of MIAMI_DISTRICTS.entries()) {
     const [x, z] = toGame(m.lat, m.lon);
     DISTRICTS.push({ id: MIAMI_D0 + k, name: m.name, seed: [Math.round(x), Math.round(z)], w: 1, color: m.color, landmark: m.landmark, county: 0, kind: m.kind, miami: true });
 }
-// The districts the old island is made of (its own districts and the city's first ring);
-// the newer ones never take a piece of the island (districtRaw).
-const ISLAND_DISTRICTS = 30;
 
 
-// (z1 reaches past the Miami quarter: it was 1600 when the old island was the south coast)
-export const WORLD = { x0: -6800, z0: -10480, x1: 6800, z1: 9300, cell: 4 };
-const OLD_Z1 = 1600;
+// (z1 was 1600 before the Florida Keys were added south of the old island, 6000 with them;
+// it reaches past the Miami quarter, south of the Keys, now)
+export const WORLD = { x0: -6800, z0: -10480, x1: 6800, z1: 14200, cell: 4 };
+const KEYS_Z1 = 6000;     // (where the Keys' sea ended: the coarse terrain is not worked out beyond it)
 export const HM_NX = Math.round((WORLD.x1 - WORLD.x0) / WORLD.cell) + 1;
 export const HM_NZ = Math.round((WORLD.z1 - WORLD.z0) / WORLD.cell) + 1;
 
 // The lattice. (104, 200) is the lattice point that was (0, 0) when the city was the whole
 // map; both are multiples of 8, so every line of the city keeps its class.
-export const GRID = { x0: -6705, z0: -10395, pitch: 45, nx: 299, nz: 263 };
+export const GRID = { x0: -6705, z0: -10395, pitch: 45, nx: 299, nz: 363 };
 // Meridian International: a levelled field round its district's seed; the runway runs
 // east-west along the lattice row midway between the two main roads (every 16th line)
 // either side of the seed, and nothing crosses it (lineAllowed).
@@ -130,6 +157,9 @@ export const KEEP_CLEAR = [
     // Meridian International: the whole levelled field, its runway, taxiway, apron and the land round them
     { x0: AIRPORT.x - AIRPORT.len / 2 - 160, x1: AIRPORT.x + AIRPORT.len / 2 + 160, z0: AIRPORT.z - AIRPORT.b, z1: AIRPORT.z + AIRPORT.b },
 ];
+// Where no tree is planted (rectangles): the off-road parks' and the raceway's fields (game/sidesites.js adds them before the land there is built).
+export const NO_TREES = [];
+export const inNoTrees = (x, z) => { for (let i = 0; i < NO_TREES.length; i++) { const r = NO_TREES[i]; if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return true; } return false; };
 export const inKeepClear = (x, z) => { for (let i = 0; i < KEEP_CLEAR.length; i++) { const r = KEEP_CLEAR[i]; if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return true; } return false; };
 // The Cedar River (at sea level, from the north coast) and the lake at its head.
 export const RIVER = { pts: [[450, -10600], [330, -9000], [-90, -7800], [-460, -6600], [-170, -5700], [420, -5200], [1250, -4950]], w: 40 };
@@ -163,9 +193,19 @@ export const HIGHWAYS = [
     { name: 'Route 40', ew: true, idx: 76 },
     { name: 'Route 3', ew: false, idx: 60 },
     { name: 'Route 27', ew: false, idx: 236 },
+    // the Tamiami Trail: straight across the marsh from the farmland down to Route 9 (only
+    // between lattice rows j0 and j1; world/everglades/swamp.js)
+    US41,
+    // US-1, the Overseas Highway, west along the Keys (and south along Route 27's line from
+    // the mainland: world/keys/keysplan.js); two lanes, mostly on bridges
+    { name: 'US-1 Overseas Highway', ew: true, idx: KP.KEYS.J_EW },
 ];
+// (a highway that runs only part of its line: US-41)
+const hwyOn = (h, along) => h.j0 === undefined || (along >= h.j0 && along < h.j1);
 const HWY_EW = new Set(HIGHWAYS.filter((h) => h.ew).map((h) => h.idx));
-const HWY_NS = new Set(HIGHWAYS.filter((h) => !h.ew).map((h) => h.idx));
+const HWY_NS = new Set(HIGHWAYS.filter((h) => !h.ew && h.j0 === undefined).map((h) => h.idx));
+const isHwy = (eastWest, idx, along) => (eastWest ? HWY_EW.has(idx) : HWY_NS.has(idx) || (idx === US41.idx && hwyOn(US41, along)));
+export const SWAMP_KINDS = new Set(['glades', 'cypress', 'mangrove']);
 
 // Which lattice lines carry a road in a district of each kind. (ew: the line runs east-west.)
 function lineAllowed(kind, idx, eastWest, flip) {
@@ -190,6 +230,12 @@ function lineAllowed(kind, idx, eastWest, flip) {
         // the runway lies between the main east-west roads; nothing crosses it
         // (and the roads that come up to its terminal and its cargo sheds)
         case 'airport': return idx % 16 === 4;
+        // the swamp: only the levees (their own lines, world/everglades/swamp.js)
+        case 'glades': case 'cypress': case 'mangrove': return isLevee(eastWest, idx);
+        // the Keys: side streets off US-1 on the islands, Key West's old town grid
+        case 'key': return idx % 8 === 4;
+        // (the old town in the west: streets 90 m apart north-south and 180 m east-west; New Town towards the airport: 360 m)
+        case 'keytown': return flip ? (eastWest ? idx % 4 === 0 : idx % 2 === 0) : idx % 8 === 4;
         default: return idx % 8 === 4;      // ridge, forest, woods
     }
 }
@@ -207,8 +253,11 @@ function lineClass(kind, idx) {
         case 'quarry': return ROAD.DIRT;
         case 'marina': return major ? ROAD.STREET : ROAD.RESID;
         case 'airport': case 'port': return ROAD.AVENUE;
+        case 'glades': case 'cypress': case 'mangrove': return ROAD.DIRT;
         case 'civic': return major ? ROAD.AVENUE : ROAD.STREET;
         case 'deco': case 'towers': return major ? ROAD.AVENUE : ROAD.STREET;
+        case 'key': return major ? ROAD.STREET : ROAD.RESID;
+        case 'keytown': return major ? ROAD.STREET : ROAD.RESID;
         default: return major ? ROAD.AVENUE : idx % 2 === 0 ? ROAD.STREET : ROAD.LANE;
     }
 }
@@ -229,7 +278,7 @@ export class Plan {
         this.dmap = null;   // district per 16 m cell
         this.nodes = [];
         this.edges = [];
-        this._sp = new Float64Array(2);     // [the peninsula's own value, both]
+        this._sp = new Float64Array(4);     // [the peninsula's own value, both, the land north's alone, the Keys' alone]
         this.miami = loadMiami();           // (null without the map data: the land is then as it was)
     }
 
@@ -290,12 +339,16 @@ export class Plan {
         const io = near ? this.shoreOld(x, z) : -1000;
         const inw = this.shoreNew(x, z);
         let inland = Math.max(io, inw);
+        // the Florida Keys
+        let ki = -1e4;
+        if (z > KP.KEYS.zone.z0 && KP.inKeysZone(x, z)) { ki = KP.keysInland(x, z); inland = Math.max(inland, ki); }
         if (z > 600) {
             const bx = (x - BAY.x) * 0.78, bz = z - BAY.z;
             const bay = Math.sqrt(bx * bx + bz * bz) - BAY.r + 30 * fbm2(x / 150, z / 150, 3, s + 7);
             inland = Math.min(inland, bay);
         }
         out[0] = io; out[1] = inland;
+        if (out.length > 2) { out[2] = inw; out[3] = ki; }
         return out;
     }
     shore(x, z) { return this.shoreParts(x, z, this._sp)[1]; }
@@ -371,6 +424,18 @@ export class Plan {
                 }
             }
         }
+        // ---- the Florida Keys: low flat islands, a metre or two of water round them
+        // (only the Keys' own land, and the sea away from the other coasts: the mainland and
+        // the old island are left as they were)
+        if (z > KP.KEYS.zone.z0 && sp.length > 2) {
+            const other = Math.max(io, sp[2]);
+            let wk = inlandM < 0 ? KP.keysWeight(x, z) * smoothstep(0, -250, other) : sp[3] >= other ? KP.keysWeight(x, z) : 0;
+            if (wk > 0) {
+                const t = inlandM < 0 ? KP.keysSeabed(x, z, -inlandM)
+                    : 2.1 * smoothstep(0, 9, inlandM) + 1.6 * smoothstep(9, 70, inlandM) + 0.5 * smoothstep(120, 300, inlandM) + 0.35 * fbm2(x / 150, z / 150, 2, s + 305);
+                h = lerp(h, t, wk);
+            }
+        }
         return h;
     }
 
@@ -404,16 +469,29 @@ export class Plan {
         const wx = x + 60 * fbm2(x / 500, z / 500, 2, this.seed + 73);
         return wx < this.riverX(z) ? COUNTY.SUBURBAN : COUNTY.RURAL;
     }
-    districtRaw(x, z, io = this.shoreParts(x, z, this._sp)[0]) {
+    districtRaw(x, z, io = this.shoreParts(x, z, this._sp)[0], swamp = -1) {
         const s = this.seed;
+        // the Keys: the nearest island's district
+        if (z > KP.KEYS.zone.z0 + 400 && KP.inKeysZone(x, z)) { const o = this._kd || (this._kd = [0, 0]); if (KP.keysInland(x, z, o) > -400 && o[0] >= 0) return KEYS_D0 + o[0]; }
         const county = this.countyRaw(x, z, io);
+        // the swamp: the mangrove coast by its distance from the sea, the rest the nearer of
+        // the Everglades and Big Cypress
+        if (county === COUNTY.RURAL) {
+            const m = swamp >= 0 ? swamp : swampMask(x, z, this.cityDepth(x, z, io));
+            if (m > 0.5) {
+                if (this.shoreNew(x, z) < 330 + 60 * fbm2(x / 300, z / 300, 2, s + 503)) return D.MANGROVE_COAST;
+                const wx = x + 140 * fbm2(x / 500, z / 500, 2, s + 504), wz = z + 140 * fbm2(x / 500 + 2.1, z / 500 - 5.3, 2, s + 505);
+                const a = DISTRICTS[D.EVERGLADES], b = DISTRICTS[D.BIG_CYPRESS];
+                return Math.hypot(wx - a.seed[0], wz - a.seed[1]) / a.w < Math.hypot(wx - b.seed[0], wz - b.seed[1]) / b.w ? D.EVERGLADES : D.BIG_CYPRESS;
+            }
+        }
         const wx = x + 90 * fbm2(x / 400, z / 400, 2, s + 51);
         const wz = z + 90 * fbm2(x / 400 + 3.3, z / 400 - 8.1, 2, s + 52);
         let best = 0, bd = 1e9;
         // (the old island keeps the districts it always had)
         const island = io > 0;
         for (const d of DISTRICTS) {
-            if (d.county !== county || d.miami || (island && d.id >= ISLAND_DISTRICTS)) continue;
+            if (d.county !== county || d.miami || (island && d.id >= ISLAND_DISTRICTS) || d.swamp) continue;
             const dx = wx - d.seed[0], dz = wz - d.seed[1];
             const dist = Math.sqrt(dx * dx + dz * dz) / d.w;
             if (dist < bd) { bd = dist; best = d.id; }
@@ -428,6 +506,7 @@ export class Plan {
         this.buildRoads();
         progress && progress('streets');
         this.carveRoads();
+        this.carveSwampCanals();
         this.measure();
         return this;
     }
@@ -443,7 +522,10 @@ export class Plan {
         this.smap = new Float32Array(cx * cz);
         this.dW = cx; this.dH = cz;
         this.dmap = new Uint8Array(cx * cz);
-        const sp = new Float64Array(2);
+        // how much each 16 m cell is swamp (0..255; world/everglades/swamp.js)
+        this.swmap = new Uint8Array(cx * cz);
+        const sp = new Float64Array(4);
+        const BC = DISTRICTS[D.BIG_CYPRESS].seed;
         // LAKE.level: a little below the ground round the lake.
         LAKE.level = this.naturalHeight(LAKE.x, LAKE.z + LAKE.r + 30) - 2.5;
         for (let j = 0; j < cz; j++) {
@@ -452,13 +534,26 @@ export class Plan {
                 const x = WORLD.x0 + i * C;
                 const k0 = j * cx + i;
                 // (south of where the map used to end: open sea, and the Miami quarter laid in below)
-                if (z > OLD_Z1 + C) { coarse[k0] = -30; this.smap[k0] = -2000; this.dmap[k0] = D.SEA; continue; }
+                if (z > KEYS_Z1 + C) { coarse[k0] = -30; this.smap[k0] = -2000; this.dmap[k0] = D.SEA; continue; }
                 this.shoreParts(x, z, sp);
-                const h = this.lakeCarve(x, z, this.naturalHeight(x, z, sp));
+                let h = this.lakeCarve(x, z, this.naturalHeight(x, z, sp));
                 const k = j * cx + i;
+                // the swamp: the marsh's own ground, blended in over its soft edge (on the land only)
+                let sw = 0;
+                if (x > 3000 && z > -7300 && z < 600) {
+                    sw = swampMask(x, z, this.cityDepth(x, z, sp[0]));
+                    // (the flats offshore only off the swamp's own coast, not off the seaport)
+                    // (and not off its south shore: the southern edge of the map is the Florida Keys' piece)
+                    if (sp[1] < 0) sw *= smoothstep(4500, 4900, x) * smoothstep(-1500, -1900, z);
+                    // (and out over the sea's flats off the mangrove coast, to 400 m)
+                    const m = sw * smoothstep(-440, -330, sp[1]);
+                    if (m > 0) h = lerp(h, marshHeight(x, z, sp[1], smoothstep(1500, 300, Math.hypot(x - BC[0], z - BC[1]))), m);
+                }
+                this.swmap[k] = Math.round(sw * 255);
                 coarse[k] = h;
                 this.smap[k] = sp[1];
-                this.dmap[k] = sp[1] < -24 || h < -1 ? D.SEA : this.districtRaw(x + C / 2, z + C / 2, sp[0]);
+                // (the swamp's deep sloughs and lakes are still its districts' water)
+                this.dmap[k] = sw < 0.5 ? (sp[1] < -24 || h < -1 ? D.SEA : this.districtRaw(x + C / 2, z + C / 2, sp[0], sw)) : sp[1] < -400 ? D.SEA : this.districtRaw(x + C / 2, z + C / 2, sp[0], sw);
             }
         }
         // 16 m to 4 m: Catmull-Rom, so slopes have no creases
@@ -543,11 +638,18 @@ export class Plan {
             let wx = 0, wz = 0;
             const far = x < -2500 || x > 2500 || z < -2100;
             const io = far ? -1000 : this.shoreOld(x, z);
-            const m = smoothstep(-70, -420, this.cityDepth(x, z, io));
+            const cdv = this.cityDepth(x, z, io);
+            // (straight across the swamp: the Tamiami Trail and the levees are ruled lines)
+            let m = smoothstep(-70, -420, cdv) * (1 - smoothstep(0.05, 0.35, swampMask(x, z, cdv)));
+            if (i === US41.idx && j >= US41.j0 - 2 && j <= US41.j1 + 2) m = 0;
             if (m > 0) {
                 wx = m * (46 * fbm2(x / 1350, z / 1350, 2, s + 81) + 15 * noise2(x / 410, z / 410, s + 83));
                 wz = m * (46 * fbm2(x / 1350 + 4.7, z / 1350 - 3.3, 2, s + 82) + 15 * noise2(x / 410 - 6.1, z / 410 + 1.9, s + 84));
             }
+            // (the Keys' own gentle curve along US-1, and Key West's square grid)
+            // (not on the mainland's own land: its roads stay where they were)
+            const kw = KP.keysSwayWeight(x, z);
+            if (kw > 0) { const ks = KP.keysSway(x, z); if (ks && this.shoreNew(x, z) < 0) { wx = lerp(wx, ks[0], kw * ks[2]); wz = lerp(wz, ks[1], kw * ks[2]); } }
             this.lx[k] = x + wx; this.lz[k] = z + wz;
         }
         this.carveCanals();
@@ -593,9 +695,59 @@ export class Plan {
         }
     }
 
+    // How much a spot is swamp, 0..1 (from the map made with the terrain).
+    swampAt(x, z) {
+        if (!this.swmap) return swampMask(x, z, this.cityDepth(x, z, -1000));
+        const i = Math.floor((x - WORLD.x0) / 16), j = Math.floor((z - WORLD.z0) / 16);
+        if (i < 0 || j < 0 || i >= this.sW || j >= this.sH) return 0;
+        return this.swmap[j * this.sW + i] / 255;
+    }
+    // The canals of the swamp: along the west side of the Tamiami Trail and beside every
+    // levee (north of an east-west one, west of a north-south one), 18 m wide and 2.6 m
+    // deep, dug where the road crosses the marsh; where another road crosses a canal it goes
+    // under it through a culvert (the canal stops short of the road and a culvert stands
+    // there), and every few pieces a lock. Lists: plan.swampCanals, .culverts, .locks.
+    carveSwampCanals() {
+        const hm = this.hm, cell = WORLD.cell, HW = CANAL.hw;
+        this.swampCanals = []; this.culverts = []; this.locks = [];
+        for (const e of this.edges) {
+            const A = this.nodes[e.a], B = this.nodes[e.b];
+            const idx = e.ew ? A.gj : A.gi;
+            const isTrail = !e.ew && idx === US41.idx && e.cls === ROAD.HIGHWAY.id;
+            if (!isTrail && !(e.cls === ROAD.DIRT.id && isLevee(e.ew, idx))) continue;
+            const mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2;
+            if (this.swampAt(mx, mz) < 0.6) continue;
+            const ox = e.ew ? 0 : CANAL.off, oz = e.ew ? CANAL.off : 0;
+            // where a road crosses the canal's line at either end: a culvert, and the canal stops short
+            const crossed = (n) => (e.ew ? n.arms[0] >= 0 || n.arms[2] >= 0 : n.arms[1] >= 0 || n.arms[3] >= 0);
+            const cutA = crossed(A) ? 30 : 0, cutB = crossed(B) ? 30 : 0;
+            const ax = A.x + ox, az = A.z + oz, bx = B.x + ox, bz = B.z + oz;
+            const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
+            const c = { x0: ax + ux * cutA, z0: az + uz * cutA, x1: bx - ux * cutB, z1: bz - uz * cutB, edge: e.id, ew: e.ew, trail: isTrail };
+            this.swampCanals.push(c);
+            if (cutA) this.culverts.push({ x: ax, z: az, yaw: e.ew ? Math.PI / 2 : 0, edge: e.id });
+            if (cutB) this.culverts.push({ x: bx, z: bz, yaw: e.ew ? Math.PI / 2 : 0, edge: e.id });
+            if (isTrail && A.gj % 12 === 6) this.locks.push({ x: (c.x0 + c.x1) / 2, z: (c.z0 + c.z1) / 2, yaw: 0 });
+            const r = HW + 5;
+            const i0 = Math.max(0, Math.floor((Math.min(c.x0, c.x1) - r - WORLD.x0) / cell)), i1 = Math.min(HM_NX - 1, Math.ceil((Math.max(c.x0, c.x1) + r - WORLD.x0) / cell));
+            const j0 = Math.max(0, Math.floor((Math.min(c.z0, c.z1) - r - WORLD.z0) / cell)), j1 = Math.min(HM_NZ - 1, Math.ceil((Math.max(c.z0, c.z1) + r - WORLD.z0) / cell));
+            const dx = c.x1 - c.x0, dz = c.z1 - c.z0, l2 = dx * dx + dz * dz || 1;
+            for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+                const x = WORLD.x0 + i * cell, z = WORLD.z0 + j * cell;
+                const tt = ((x - c.x0) * dx + (z - c.z0) * dz) / l2;
+                const t = clamp(tt, 0, 1);
+                let d = Math.hypot(x - c.x0 - dx * t, z - c.z0 - dz * t);
+                if (d >= r) continue;
+                const k = j * HM_NX + i;
+                const bed = d < HW - 3 ? CANAL.bed : lerp(CANAL.bed, 0.25, smoothstep(HW - 3, HW + 4, d));
+                if (bed < hm[k]) hm[k] = bed;
+            }
+        }
+    }
+
     // Measured land (above the sea, the mountain lake left out) per county, in km2.
     measure() {
-        const a = [0, 0, 0];
+        const a = [0, 0, 0, 0];
         const C = 16;
         for (let j = 0; j < this.dH; j++) for (let i = 0; i < this.dW; i++) {
             const d = this.dmap[j * this.dW + i];
@@ -606,6 +758,10 @@ export class Plan {
             a[DISTRICTS[d].county] += C * C;
         }
         this.countyAreas = a.map((v) => Math.round(v / 1e4) / 100);
+        // the swamp, water and all (world/everglades/): cells more than half swamp
+        let sw = 0;
+        for (let k = 0; k < this.swmap.length; k++) if (this.swmap[k] > 127 && this.dmap[k] !== D.SEA && SWAMP_KINDS.has(DISTRICTS[this.dmap[k]].kind)) sw += C * C;
+        this.swampArea = Math.round(sw / 1e4) / 100;
         this.viewSpots = {
             suburb: { x: DISTRICTS[D.MAPLE_GLEN].seed[0], z: DISTRICTS[D.MAPLE_GLEN].seed[1] },
             village: { x: DISTRICTS[D.BRIGHTWATER].seed[0], z: DISTRICTS[D.BRIGHTWATER].seed[1] },
@@ -621,6 +777,10 @@ export class Plan {
             port: { x: DISTRICTS[D.SEAPORT].seed[0], z: DISTRICTS[D.SEAPORT].seed[1] },
             airport: { x: AIRPORT.x, z: AIRPORT.z - 120 },
             stadium: { x: DISTRICTS[D.FOUNDERS_PARK].seed[0], z: DISTRICTS[D.FOUNDERS_PARK].seed[1] },
+            // the swamp
+            glades: { x: DISTRICTS[D.EVERGLADES].seed[0], z: DISTRICTS[D.EVERGLADES].seed[1] },
+            cypress: { x: DISTRICTS[D.BIG_CYPRESS].seed[0], z: DISTRICTS[D.BIG_CYPRESS].seed[1] },
+            mangrove: { x: DISTRICTS[D.MANGROVE_COAST].seed[0], z: DISTRICTS[D.MANGROVE_COAST].seed[1] },
         };
         // the Miami quarter (real places)
         if (this.miami) {
@@ -637,21 +797,22 @@ export class Plan {
         if (i < 0 || j < 0 || i >= this.dW || j >= this.dH) return D.SEA;
         return this.dmap[j * this.dW + i];
     }
-    // Nearest land district (for a spot in the sea, the coast's district).
-    districtNear(x, z) {
+    // Nearest land district (for a spot in the sea, the coast's district). noKeys: as if the
+    // Florida Keys were sea (what the map said before they were added).
+    districtNear(x, z, noKeys = false) {
         const d = this.district(x, z);
-        if (d !== D.SEA) return d;
+        if (d !== D.SEA && !(noKeys && d >= KEYS_D0)) return d;
         for (let r = 16; r < 400; r += 16) {
             for (let a = 0; a < 8; a++) {
                 const dd = this.district(x + Math.cos(a * 0.785) * r, z + Math.sin(a * 0.785) * r);
-                if (dd !== D.SEA) return dd;
+                if (dd !== D.SEA && !(noKeys && dd >= KEYS_D0)) return dd;
             }
         }
         return D.SEA;
     }
-    // The county of a spot: 0 urban, 1 suburban, 2 rural (-1 out at sea).
-    county(x, z) {
-        const d = this.districtNear(x, z);
+    // The county of a spot: 0 urban, 1 suburban, 2 rural, 3 the Keys (-1 out at sea).
+    county(x, z, noKeys = false) {
+        const d = this.districtNear(x, z, noKeys);
         return d === D.SEA ? -1 : DISTRICTS[d].county;
     }
     kind(x, z) {
@@ -723,6 +884,8 @@ export class Plan {
                 for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { sum += this.heightRaw(x + a * 14, z + b * 14); n++; }
                 nh[k] = Math.max(sum / n, 2.0);
                 land[k] = this.landOK(x, z) ? 1 : 0;
+                // a lattice point of US-1 out over the water in the Keys: the bridge's deck
+                if (!land[k] && KP.onUS1Node(i, j)) nh[k] = KP.deckY(x, z);
             }
         }
         const edges = [];
@@ -731,25 +894,33 @@ export class Plan {
         const inAirport = (x, z) => Math.abs(x - AIRPORT.x) < AIRPORT.len / 2 + 120 && Math.abs(z - AIRPORT.z) < AIRPORT.b - 20;
         const inPark = (x, z) => (x - PARK.x) ** 2 + (z - PARK.z) ** 2 < (PARK.r - 10) ** 2;
         const inQuarry = (x, z) => (x - QUARRY.x) ** 2 + (z - QUARRY.z) ** 2 < (QUARRY.r + 30) ** 2;
-        const onHwy = (i, j) => HWY_EW.has(j) || HWY_NS.has(i);
+        const onHwy = (i, j) => HWY_EW.has(j) || HWY_NS.has(i) || (i === US41.idx && j >= US41.j0 && j <= US41.j1);
         const tryEdge = (i0, j0, i1, j1, eastWest) => {
             const a = j0 * nx + i0, b = j1 * nx + i1;
             const x0 = lx[a], z0 = lz[a], x1 = lx[b], z1 = lz[b];
             const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
             const d = this.district(mx, mz);
             const idx = eastWest ? j0 : i0;
-            const hwy = eastWest ? HWY_EW.has(idx) : HWY_NS.has(idx);
+            const hwy = isHwy(eastWest, idx, eastWest ? i0 : j0);
+            // across the swamp the highways and the levees stand on embankments over the water
+            const swampRoad = (hwy || isLevee(eastWest, idx)) && this.swampAt(mx, mz) > 0.2 && this.inland(mx, mz) > 40 && this.inland(x0, z0) > 20 && this.inland(x1, z1) > 20;
             // Route 40 and two country roads cross the river on causeways; nothing else
             // goes into the water
             const wet = !land[a] || !land[b];
             const cause = eastWest && (hwy || idx % 16 === 4) && mz < -5300 && Math.abs(mx) < 1400 && this.inland(mx, mz) > -90 && this.inland(x0, z0) > -90 && this.inland(x1, z1) > -90;
-            if (wet && !cause) return -1;
-            if (d === D.SEA && !cause) return -1;
-            const ds = DISTRICTS[d === D.SEA ? this.districtNear(mx, mz) : d];
+            // US-1 in the Keys crosses the water on bridges (world/keys/)
+            let us1 = KP.onUS1(i0, j0, i1, j1, eastWest);
+            let bridge = false;
+            if (us1) { bridge = wet; for (let t = 0.25; t < 1 && !bridge; t += 0.25) if (!this.landOK(lerp(x0, x1, t), lerp(z0, z1, t))) bridge = true; }
+            // (Route 27 on the mainland's own land stays Route 27)
+            if (us1 && !bridge && !eastWest && this.shoreNew(mx, mz) > -5) us1 = false;
+            if (wet && !cause && !bridge && !swampRoad) return -1;
+            if (d === D.SEA && !cause && !bridge && !swampRoad) return -1;
+            const ds = DISTRICTS[d === D.SEA ? (bridge ? KEYS_D0 + KP.districtAlong(mx, mz) : this.districtNear(mx, mz)) : d];
             if (!ds || ds.miami) return -1;        // (the Miami quarter has its own streets: appendRoads below)
             const kind = ds.kind;
             if (!hwy) {
-                if (!lineAllowed(kind, idx, eastWest, ds.id % 2 === 1)) return -1;
+                if (!lineAllowed(kind, idx, eastWest, kind === 'keytown' ? mx < -5750 : ds.id % 2 === 1)) return -1;
                 // side roads join a highway only on the main lines (in a town it is the main street)
                 if (idx % 8 !== 4 && kind !== 'village' && kind !== 'town' && (onHwy(i0, j0) || onHwy(i1, j1))) return -1;
                 if (inQuarry(mx, mz)) return -1;
@@ -770,14 +941,18 @@ export class Plan {
             if (inRunway(mx, mz) || inRunway(x0, z0) || inRunway(x1, z1)) return -1;
             if (!hwy && (inAirport(mx, mz) || inAirport(x0, z0) || inAirport(x1, z1))) return -1;
             if (inPark(mx, mz)) return -1;
-            if (!cause) for (let t = 0.25; t < 1; t += 0.25) if (!this.landOK(lerp(x0, x1, t), lerp(z0, z1, t))) return -1;
+            if (!cause && !bridge && !swampRoad) for (let t = 0.25; t < 1; t += 0.25) if (!this.landOK(lerp(x0, x1, t), lerp(z0, z1, t))) return -1;
             const len = Math.hypot(x1 - x0, z1 - z0);
             const slope = Math.abs(nh[b] - nh[a]) / len;
             if (slope > (hwy ? 0.24 : 0.17)) return -1;
             let cls = hwy ? ROAD.HIGHWAY : lineClass(kind, idx);
             // through Cedar Fork and Brightwater the highway is the main street
             if (hwy && (kind === 'town' || kind === 'village')) cls = ROAD.AVENUE;
+            // the Overseas Highway: two lanes (Key West's main street: an avenue)
+            if (us1) cls = kind === 'keytown' && !bridge ? ROAD.AVENUE : ROAD.RURAL;
             const e = { id: edges.length, a, b, cls: cls.id, ew: eastWest, len, district: ds.id };
+            if (us1) e.us1 = true;
+            if (bridge) e.bridge = true;
             edges.push(e);
             return e.id;
         };
@@ -807,7 +982,12 @@ export class Plan {
             if (n > bestN) { bestN = n; bestC = c; }
             c++;
         }
-        const keep = edges.filter((e) => comp[e.a] === bestC);
+        const kept = edges.filter((e) => comp[e.a] === bestC);
+        // (the Keys' roads last: every road the map had before keeps its number, and so do its junctions)
+        const isKeys = (e) => e.us1 || DISTRICTS[e.district].keys;
+        const keep = kept.filter((e) => !isKeys(e));
+        this.keysEdge0 = keep.length;
+        for (const e of kept) if (isKeys(e)) keep.push(e);
         // Renumber nodes and edges.
         const nodeMap = new Int32Array(nx * nz).fill(-1);
         const nodes = [];
@@ -825,6 +1005,8 @@ export class Plan {
         for (const e of keep) {
             const a = getNode(e.a), b = getNode(e.b);
             const ne = { id: finalEdges.length, a, b, cls: e.cls, ew: e.ew, len: e.len, district: e.district };
+            if (e.us1) ne.us1 = true;
+            if (e.bridge) { ne.bridge = true; if (!land[e.a]) nodes[a].bridge = true; if (!land[e.b]) nodes[b].bridge = true; }
             finalEdges.push(ne);
             nodes[a].edges.push(ne.id); nodes[b].edges.push(ne.id);
             // arms: 0 north (-z), 1 east (+x), 2 south (+z), 3 west (-x)
@@ -870,10 +1052,53 @@ export class Plan {
             const A = nodes[e.a];
             if (e.ew) this.edgeH[A.gj * nx + A.gi] = e.id; else this.edgeV[A.gj * nx + A.gi] = e.id;
         }
+        this.indexBridges();
         // The Miami quarter's streets join the same network (nodes and edges after the
         // lattice's, so that every id above stays as it was), with the causeways to the island.
         if (this.miami) this.miami.appendRoads(this, ROAD, ROAD_BY_ID, D, DISTRICTS);
     }
+
+    // ---------------------------------------------------------------- the Keys' bridges
+    // The bridge edges of US-1 in 64 m buckets (for deckAt) and the 200 m chunks they cross
+    // (a chunk of open water with a bridge in it is built like land: world/lots.js).
+    indexBridges() {
+        const B = 64, idx = new Map(), chunks = new Set();
+        this.bridgeEdges = this.edges.filter((e) => e.bridge);
+        for (const e of this.bridgeEdges) {
+            const A = this.nodes[e.a], Bn = this.nodes[e.b];
+            for (let t = 0; t <= e.len + 1; t += 16) {
+                const u = Math.min(1, t / e.len), x = lerp(A.x, Bn.x, u), z = lerp(A.z, Bn.z, u);
+                for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+                    const k = (Math.floor(z / B) + dz + 4096) * 8192 + Math.floor(x / B) + dx + 4096;
+                    let l = idx.get(k); if (!l) idx.set(k, l = []);
+                    if (l[l.length - 1] !== e) l.push(e);
+                }
+                chunks.add((Math.floor(z / 200) + 512) * 1024 + Math.floor(x / 200) + 512);
+            }
+        }
+        this.bridgeIdx = idx; this.bridgeChunks = chunks;
+    }
+    // The deck of a bridge under (x, z): its height, or -Infinity where there is none.
+    deckAt(x, z) {
+        if (z < KP.KEYS.zone.z0 || !this.bridgeIdx) return -Infinity;
+        const l = this.bridgeIdx.get((Math.floor(z / 64) + 4096) * 8192 + Math.floor(x / 64) + 4096);
+        if (!l) return -Infinity;
+        let y = -Infinity;
+        for (let k = 0; k < l.length; k++) {
+            const e = l[k], A = this.nodes[e.a], Bn = this.nodes[e.b];
+            const ex = Bn.x - A.x, ez = Bn.z - A.z;
+            const t = ((x - A.x) * ex + (z - A.z) * ez) / (ex * ex + ez * ez);
+            if (t < -0.02 || t > 1.02) continue;
+            const ox = x - A.x - ex * t, oz = z - A.z - ez * t;
+            // the deck is 11 m wide (the two lanes, the shoulders and the parapets)
+            if (ox * ox + oz * oz > 5.6 * 5.6) continue;
+            const h = this.edgeHeight(e, clamp(t, 0, 1));
+            if (h > y) y = h;
+        }
+        return y;
+    }
+    // Is there a bridge in the 200 m chunk (ci, cj)?
+    bridgeInChunk(ci, cj) { return !!this.bridgeChunks && this.bridgeChunks.has((cj + 512) * 1024 + ci + 512); }
 
     edgeAt(i, j, eastWest) {
         if (i < 0 || j < 0 || i >= GRID.nx || j >= GRID.nz) return null;
@@ -912,12 +1137,16 @@ export class Plan {
                     if (across >= r) continue;
                     const w = 1 - smoothstep(core, r, across);
                     const k = j * HM_NX + i;
+                    // (a bridge is not a causeway: the sea floor under it is left as it is; only
+                    // the ends on land are raised to meet it)
+                    if (e.bridge && hm[k] < 0.8) continue;
                     hm[k] = lerp(hm[k], this.edgeHeight(e, t) - 0.06, w);
                 }
             }
         }
         // Junction squares are level.
         for (const n of this.nodes) {
+            if (n.bridge) continue;
             const r = Math.max(n.hx, n.hz, 4) + 5;
             const i0 = Math.max(0, Math.floor((n.x - r - WORLD.x0) / cell)), i1 = Math.min(HM_NX - 1, Math.ceil((n.x + r - WORLD.x0) / cell));
             const j0 = Math.max(0, Math.floor((n.z - r - WORLD.z0) / cell)), j1 = Math.min(HM_NZ - 1, Math.ceil((n.z + r - WORLD.z0) / cell));

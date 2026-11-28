@@ -67,7 +67,7 @@ export class Fleet {
         v.onCrash = (veh, impact, px, py, pz) => g.onCrash(veh, impact, px, py, pz);
         v.onProp = (col, speed, veh) => g.onProp(col, speed, veh);
         v.awake = false;
-        v.rental = true;
+        v.rental = sl.rental !== false;        // (a slot can hold somebody's boat: taking it is theft)
         v.slot = sl;
         g.scene.add(v.group);
         g.vehicles.push(v);
@@ -97,8 +97,8 @@ export class Fleet {
 
     blips(out) {
         for (const sl of this.slots) {
-            if (sl.kind === 'bike') continue;
-            out.push({ x: sl.x, z: sl.z, color: sl.kind === 'boat' ? '#2ad8c8' : '#f0f0ff', size: 3.5, cat: 'dealer', icon: sl.kind === 'boat' ? 'boat' : 'plane', label: sl.kind === 'boat' ? 'Boat' : 'Aircraft', kind: 'free to take' });
+            if (sl.kind === 'bike' || sl.hidden) continue;
+            out.push({ x: sl.x, z: sl.z, color: sl.kind === 'boat' ? '#2ad8c8' : '#f0f0ff', size: 3.5, cat: 'dealer', icon: sl.kind === 'boat' ? 'boat' : sl.kind === 'car' ? 'car' : 'plane', label: sl.label || (sl.kind === 'boat' ? 'Boat' : 'Aircraft'), kind: 'free to take' });
         }
     }
 }

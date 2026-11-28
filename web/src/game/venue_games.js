@@ -424,6 +424,7 @@ export class Rhythm {
             if (Lo) Lo.health = Math.min(100, Lo.health + (clean ? 100 : 25));
             V.map.prog.fitness = (V.map.prog.fitness || 0) + this.hits;
             const got = clean && V.gain();
+            if (g.skills) g.skills.gym(this.kind, this.hits / c.n, clean);      // (strength and stamina: skills.js)
             msg = `${c.title}: ${this.hits} of ${c.n} ${c.what}${spent ? ', then out of breath' : ''}.${clean ? ' Health restored.' : ''}${got ? ` Strength ${V.strength()} of 10.` : clean && V.strength() < 10 ? ' (No more strength to gain today.)' : ''}${rec ? '  (your best here)' : ''}`;
         }
         V.quit(msg);

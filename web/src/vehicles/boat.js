@@ -3,6 +3,7 @@
 // shallows. A Sea-Doo jet ski and a Boston Whaler centre-console.
 
 import * as THREE from 'three';
+import { vehLod } from './vehglb.js';
 import { merge, box, cyl, part } from '../core/geom.js';
 import { carMaterial, setFinish } from './carmaterial.js';
 import { waveHeight } from '../world/water.js';
@@ -89,7 +90,8 @@ export class Boat {
             parts.push(cyl(0.05, 0.3, 0x333333, 0, 0.8, 0.45, TR, 6));
             parts.push(box(0.8, 0.12, 0.6, 0x1a1a1a, 0, 0.62, 0.7, TR, 0.3));
         }
-        this.mesh = new THREE.Mesh(merge(parts), this.material);
+        // the centre-console boat modelled in Blender, when the build has it (vehglb.js)
+        this.mesh = (T.kind === 'boat' && vehLod('boat', 'body', this.material, [60, 180])) || new THREE.Mesh(merge(parts), this.material);
         this.mesh.castShadow = true;
         this.group.add(this.mesh);
         this.rider = makeCrowd(1);

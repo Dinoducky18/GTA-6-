@@ -14,6 +14,8 @@
 // To add a mission: add an entry to MISSIONS (a new id), give it a start rule and steps;
 // it turns up on the maps and in the mission list. web/README.md says more.
 
+import { CREW_HEISTS } from '../heists/data.js';
+
 const sc = (lines, at) => ({ type: 'scene', lines, at });
 const go = (at, text, o = {}) => ({ type: 'goto', at, text, ...o });
 
@@ -255,6 +257,34 @@ export const MISSIONS = [
             sc([['cass', 'The green one. Big wheels, still has the plastic on the seat. Somebody loves it.'], [1, 'How fast does it go?'], ['cass', 'Fast enough, if nobody chases it. Nobody chases a tractor. That is its charm.']]),
             { type: 'steal', at: { district: 'farm', county: 2, from: 'start', dist: [200, 500] }, car: 'tractor', text: 'Take the tractor from the farm', label: 'The tractor', checkpoint: true },
             { type: 'deliver', at: { district: 'farm', county: 2, from: 'prev', dist: [900, 1500] }, what: 'car', leave: true, text: 'Drive it to the buyer\'s barn', label: 'Buyer\'s barn' },
+        ],
+    },
+    // the Everglades (world/everglades/): the drug lab on its hammock, the smugglers' airstrip
+    {
+        id: 'glades_cookout', name: 'Glades Cookout', county: 2, who: null, kind: 'side', giver: 'cass',
+        at: { landmark: 'swampdock' },
+        blurb: 'Somebody is cooking on a hammock out in Big Cypress, and selling it in Cedar Fork. Cass wants their cash box before the sheriff finds the place.',
+        reward: { money: 3500, rep: 10 },
+        steps: [
+            sc([['cass', 'There is no road out there. Take an airboat. Loud, but nobody hears anything in the swamp anyway.'], ['me', 'And the gators?'], ['cass', 'They have eaten better people than you. They are not interested.']]),
+            go({ spot: 'airboats', from: 'start', dist: [0, 120] }, 'Take an airboat from the dock', { boat: true, r: 30, checkpoint: true, label: 'Airboats' }),
+            go({ landmark: 'druglab', road: 'none' }, 'Find the lab on its hammock', { r: 22, label: 'The lab' }),
+            { type: 'pickup', at: { same: 'prev' }, item: 'case', text: 'Take the cash box from the shack', onDone: [['wanted', 2, 'Drug lab raided']] },
+            { type: 'lose', text: 'Lose the police in the swamp' },
+            { type: 'deliver', at: { landmark: 'tradingpost' }, what: 'any', r: 14, clean: true, text: 'Bring it to the old trading post', label: 'Trading post' },
+        ],
+    },
+    {
+        id: 'night_drop', name: 'Night Drop', county: 2, who: null, kind: 'side', giver: 'cass', hours: [20, 5],
+        at: { landmark: 'swampvisitor' },
+        blurb: 'A light aircraft lands on a strip of fill out in the sawgrass, unloads and is gone in four minutes. Somebody has to be there to collect.',
+        reward: { money: 3000, rep: 9 },
+        steps: [
+            sc([['cass', 'The strip is in the glades, south of the trail. No lights. You will hear the plane before you see it.'], ['me', 'Who is flying?'], ['cass', 'Nobody you will ever meet. That is the arrangement.']]),
+            go({ landmark: 'swampstrip', road: 'none' }, 'Get to the airstrip in the sawgrass', { r: 40, checkpoint: true, label: 'Airstrip' }),
+            { type: 'pickup', at: { same: 'prev' }, item: 'gear', text: 'Load the crates from the shed', onDone: [['wanted', 1, 'Smuggling']] },
+            { type: 'lose', text: 'Get clear of the police' },
+            { type: 'deliver', at: { landmark: 'fishcamp' }, what: 'any', r: 16, clean: true, text: 'Take the crates to the fish camp', label: 'Fish camp' },
         ],
     },
     {
@@ -510,3 +540,6 @@ export const HEISTS = [
         ],
     },
 ];
+
+// The crew heists (heists/data.js: Cyrus Bellwether's seven jobs) are heists of the same kind.
+HEISTS.push(...CREW_HEISTS);

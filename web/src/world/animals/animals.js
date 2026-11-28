@@ -38,6 +38,7 @@ import { DISTRICTS, ROAD_BY_ID } from '../plan.js';
 import { hash3, wrapAngle, clamp } from '../../core/rng.js';
 import { circleVs } from '../collision.js';
 import { CRIME } from '../../crime/law.js';
+import { Florida } from './florida.js';
 
 // the offence (crime/law.js's table): one star, a small fine
 if (!CRIME.animal) CRIME.animal = { name: 'Harming an animal', stars: 1, fine: 250 };
@@ -97,6 +98,8 @@ export class Animals {
         this.warmLeft = true;
         this.warmFrames = 3;            // (and again for a few frames after the settings change: shadows may have come on)
         // chunks of the land in full detail: their animals come and go with them
+        // the Everglades' animals and the iguanas (florida.js: placement, thinking, steps)
+        this.florida = new Florida(this);
         const city = this.world.city;
         city.listeners.push({ add: (ch) => this.onChunk(ch), remove: (ch) => this.offChunk(ch) });
         for (const ch of city.live.values()) this.onChunk(ch);
@@ -130,7 +133,7 @@ export class Animals {
         const add = (key, sp, n, home, role, extra = {}) => out.push({ key, sp: SPECIES[sp], n: Math.max(1, n | 0), home, role, chunk: ch.key, group: null, thr: hash3(key, 7, 3, 99), ...extra });
         if (stage === 0) this.planLots(ch, add);
         else if (stage === 1) this.planBuildings(ch, add);
-        else this.planWater(ch, add);
+        else { this.planWater(ch, add); this.florida.plan_(ch, add); }
     }
     planLots(ch, add) {
         const W = this.world;
@@ -379,8 +382,8 @@ export class Animals {
         // land animals on land, water birds and fish on the water
         const wl = this.world.waterLevelAt(x, z), gy = this.world.groundAt(x, z);
         const water = gy < wl - 0.15;
-        const onWater = sp.plan === 'fish' || g.role === 'water' || g.role === 'sea';
-        if (onWater !== water && !(sp.plan === 'bird' && g.role === 'sea')) { if (q.tries === undefined) q.tries = 0; if (++q.tries < 5) { this.spawnQ.push(q); return; } return; }
+        const onWater = (sp.plan === 'fish' && !sp.landFish) || g.role === 'water' || g.role === 'sea';
+        if (onWater !== water && !(sp.plan === 'bird' && g.role === 'sea') && !sp.landFish && g.role !== 'shallows' && g.role !== 'perch') { if (q.tries === undefined) q.tries = 0; if (++q.tries < 5) { this.spawnQ.push(q); return; } return; }
         const a = this.make(sp, x, z, r, g);
         a.role = g.role;
         this.initRole(a, g, r);
@@ -416,6 +419,7 @@ export class Animals {
             if (sp.behave === 'herd' && (this.game.hour > 21 || this.game.hour < 5.5) && sp.key !== 'horse' && r() < 0.7) { a.state = 'lie'; a.crouch = 1; }
             if (sp.key === 'deer' && sp.active(this.game.hour, 0) < 0.6 && r() < 0.6) { a.state = 'rest'; a.crouch = 1; }
         }
+        this.florida.init(a, g, r);
     }
 
     // ------------------------------------------------------------------ for other code and tests
@@ -628,6 +632,7 @@ export class Animals {
         const m0 = g.members[0];
         // the group's own threat (one look for all of them)
         g.threat = this.threatTo(g, m0.x, m0.z);
+        if (this.florida.think(g, dt, game)) return;
         if (sp.behave === 'flock') this.flock(g, dt, game);
         else if (sp.behave === 'duck') this.ducks(g, dt);
         else if (sp.behave === 'herd' || (sp.behave === 'wild' && !sp.predator && !sp.bear)) {
@@ -760,6 +765,7 @@ export class Animals {
             case 'pelican': this.pelican(a, dt); break;
             case 'fish': this.fish(a, dt); break;
             case 'dolphin': this.dolphin(a, dt); break;
+            default: this.florida.step(a, dt, game);
         }
         if (sp.plan === 'quad') this.gaitAnim(a, dt);
         // calls now and then, when someone is near enough to hear
@@ -784,7 +790,7 @@ export class Animals {
         if (a.speed <= 0) return;
         const nx = a.x + Math.sin(a.yaw) * a.speed * dt, nz = a.z + Math.cos(a.yaw) * a.speed * dt;
         // not into the water (land animals)
-        if (a.sp.plan === 'quad' && this.world.groundAt(nx, nz) < this.world.waterLevelAt(nx, nz) + 0.15) { a.speed = 0; a.yaw += Math.PI * 0.5; return; }
+        if (a.sp.plan === 'quad' && !a.sp.aquatic && this.world.groundAt(nx, nz) < this.world.waterLevelAt(nx, nz) + (this.plan.swampAt && this.plan.swampAt(nx, nz) > 0.5 ? -0.25 : 0.15)) { a.speed = 0; a.yaw += Math.PI * 0.5; return; }
         a.x = nx; a.z = nz;
         const g = a.group;
         if (g && g.home.hx !== undefined) {

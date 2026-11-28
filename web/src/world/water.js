@@ -30,7 +30,10 @@ export const WAVES = [
     [0.95, -0.3, 7.5, 0.05, 0.4],
 ];
 
+// (the swamp's water is still: a spot's share of the swamp, set by Water; world/everglades/)
+export const WAVE_DAMP = { fn: null };
 export function waveHeight(x, z, t, amp = 1) {
+    if (WAVE_DAMP.fn) { const m = WAVE_DAMP.fn(x, z); if (m > 0) amp *= 1 - 0.96 * m; }
     let h = 0;
     for (const [dx, dz, L, A] of WAVES) {
         const k = (2 * Math.PI) / L, c = Math.sqrt(9.81 / k);
@@ -48,6 +51,19 @@ function heightTexture(plan) {
         data[j * w + i] = THREE.DataUtils.toHalfFloat(v);
     }
     const tex = new THREE.DataTexture(data, w, h, THREE.RedFormat, THREE.HalfFloatType);
+    tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter;
+    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.needsUpdate = true;
+    return tex;
+}
+
+// How much of each 16 m cell is swamp (plan.swmap), for the water's shader: still, tea
+// coloured water with no surf in the marsh.
+function marshTexture(plan) {
+    const w = plan.sW || 1, h = plan.sH || 1;
+    const data = new Uint8Array(w * h);
+    if (plan.swmap) data.set(plan.swmap);
+    const tex = new THREE.DataTexture(data, w, h, THREE.RedFormat, THREE.UnsignedByteType);
     tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter;
     tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
     tex.needsUpdate = true;
@@ -83,6 +99,8 @@ export class Water {
     constructor(plan, scene, skyUniforms, quality) {
         this.normals = makeWaterNormals(256);
         this.heightTex = heightTexture(plan);
+        this.marshTex = marshTexture(plan);
+        WAVE_DAMP.fn = plan.swampAt ? (x, z) => plan.swampAt(x, z) : null;
         const wavesU = WAVES.map(([dx, dz, L, A, Q]) => new THREE.Vector4(dx, dz, L, A * Q));
         const wavesA = WAVES.map(([, , , A]) => A);
         this.uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
@@ -93,6 +111,8 @@ export class Water {
             uChop: { value: 1 },
             uNormals: { value: this.normals },
             uHeight: { value: this.heightTex },
+            uMarsh: { value: this.marshTex },
+            uMarshW: { value: new THREE.Vector4(WORLD.x0, WORLD.z0, (plan.sW || 1) * 16, (plan.sH || 1) * 16) },
             uWorld: { value: new THREE.Vector4(WORLD.x0, WORLD.z0, WORLD.x1 - WORLD.x0, WORLD.z1 - WORLD.z0) },
             uWaterY: { value: 0 },
             uSunCol: { value: new THREE.Color(1, 1, 1) },
@@ -173,11 +193,17 @@ const BASE_WIND = Math.atan2(0.5, 0.86);
 
 const VERT = /* glsl */`
 uniform float uTimeW; uniform vec4 uWaves[4]; uniform float uWaveA[4]; uniform float uAmp; uniform float uChop; uniform float uWaterY;
-varying vec3 vWP; varying vec3 vN; varying float vDist; varying float vCrest;
+uniform sampler2D uMarsh; uniform vec4 uMarshW;
+varying vec3 vWP; varying vec3 vN; varying float vDist; varying float vCrest; varying float vMarsh;
 #include <fog_pars_vertex>
 void main() {
     vec4 wp = modelMatrix * vec4(position, 1.0);
     float dist = length(wp.xz - cameraPosition.xz);
+    // the swamp's water barely moves
+    vec2 mv = (wp.xz - uMarshW.xy) / uMarshW.zw;
+    float marsh = (mv.x < 0.0 || mv.y < 0.0 || mv.x > 1.0 || mv.y > 1.0) ? 0.0 : texture2D(uMarsh, mv).r;
+    vMarsh = marsh;
+    float still = 1.0 - 0.96 * marsh;
     vec3 p = wp.xyz;
     vec3 nrm = vec3(0.0, 1.0, 0.0);
     float y = 0.0, fold = 0.0;
@@ -189,8 +215,8 @@ void main() {
         // each wave goes with distance by its own length: the sea's mesh is coarse far away (its rings are 20 % of the
         // distance apart) and a short wave drawn on it shows as rings that crawl; a long one stays further out
         float fade = 1.0 - smoothstep(w.z * 4.0, w.z * 14.0, dist);
-        float a = uWaveA[i] * uAmp * fade;
-        float q = w.w * uAmp * uChop * fade;
+        float a = uWaveA[i] * uAmp * fade * still;
+        float q = w.w * uAmp * uChop * fade * still;
         p.x += w.x * q * cos(ph);
         p.z += w.y * q * cos(ph);
         y += a * sin(ph);
@@ -214,7 +240,7 @@ ${NH_BRDF_GLSL}
 uniform float uTimeW; uniform sampler2D uNormals; uniform sampler2D uHeight; uniform vec4 uWorld; uniform float uWaterY;
 uniform vec3 uSunCol; uniform vec3 uLightDir; uniform float uLightI; uniform vec3 uDeep; uniform vec3 uShallow; uniform float uDay; uniform float uAmp; uniform float uChop;
 uniform sampler2D nhEnv; uniform float nhEnvK; uniform sampler2D nhSceneCopy; uniform vec4 nhSceneSt; uniform float nhRefract;
-varying vec3 vWP; varying vec3 vN; varying float vDist; varying float vCrest;
+varying vec3 vWP; varying vec3 vN; varying float vDist; varying float vCrest; varying float vMarsh;
 /*ENV*/
 #include <fog_pars_fragment>
 void main() {
@@ -244,7 +270,7 @@ void main() {
         n1 = textureGrad(uNormals, uv1, g1x, g1y).xyz * 2.0 - 1.0;
         n2 = textureGrad(uNormals, uv2, g2x, g2y).xyz * 2.0 - 1.0;
     }
-    float rip = (0.35 + 0.25 * uAmp) * near;
+    float rip = (0.35 + 0.25 * uAmp) * near * (1.0 - 0.75 * vMarsh);
     vec3 N = normalize(vN + vec3(n1.x + n2.x, 0.0, n1.y + n2.y) * rip - vec3(slope.x, 0.0, slope.y) * near * smoothstep(0.3, 2.0, depth));
     vec3 V = normalize(cameraPosition - vWP);
     float NdV = max(dot(N, V), 0.0);
@@ -259,7 +285,8 @@ void main() {
     float shallow = 1.0 - smoothstep(0.5, 9.0, depth);
     float diff = max(dot(N, uLightDir), 0.0);
     float lightK = (0.12 + 0.88 * uDay) * (0.45 + 0.55 * clamp(uLightDir.y * 2.0 + 0.3, 0.0, 1.0));
-    vec3 body = mix(uDeep, uShallow, shallow) * lightK * (0.55 + 0.6 * diff);
+    // (the swamp's water is the colour of tea over peat)
+    vec3 body = mix(mix(uDeep, uShallow, shallow), mix(vec3(0.035, 0.04, 0.012), vec3(0.11, 0.12, 0.05), shallow), vMarsh) * lightK * (0.55 + 0.6 * diff);
     vec3 col; float alpha;
     float F2 = F;
     if (nhRefract > 0.5) {
@@ -268,7 +295,7 @@ void main() {
         float path = max(depth, 0.0) / max(V.y, 0.25);
         vec2 suv = gl_FragCoord.xy * nhSceneSt.xy + N.xz * (0.035 * clamp(depth, 0.0, 2.0) / (1.0 + vDist * 0.04));
         vec3 under = texture2D(nhSceneCopy, min(suv, nhSceneSt.zw)).rgb;
-        vec3 tr = exp(-path * vec3(0.46, 0.13, 0.085));
+        vec3 tr = exp(-path * mix(vec3(0.46, 0.13, 0.085), vec3(0.9, 1.1, 1.6), vMarsh));
         col = under * tr + body * (1.0 - tr.g);
         alpha = smoothstep(-0.3, 0.05, depth);
         F2 = F * smoothstep(-0.1, 0.4, depth);      // the wet sand at the very edge is not a mirror yet
@@ -276,7 +303,13 @@ void main() {
         col = body;
         alpha = clamp(smoothstep(-0.3, 2.2, depth) * 0.85 + F * 0.3, 0.0, 1.0);
         alpha = mix(alpha, 1.0, smoothstep(6.0, 14.0, depth));
+        // (the swamp's shallows are still water to look at: tea over the bottom)
+        alpha = mix(alpha, max(alpha, 0.5 * smoothstep(-0.05, 0.12, depth)), vMarsh);
     }
+    // in the marsh the sawgrass stands out of the shallow water: far off it hides it
+    float grass = vMarsh * (1.0 - smoothstep(0.15, 0.45, depth)) * smoothstep(25.0, 140.0, vDist);
+    F2 *= 1.0 - 0.85 * grass;
+    alpha *= 1.0 - 0.8 * grass;
     col = mix(col, refl, F2);
     // ---- the sun (or the moon) on the water: a GGX highlight, the glitter path
     vec3 spec = nhSpecularGGX(N, V, uLightDir, vec3(0.02), 1.0, max(rough, 0.07));
@@ -292,7 +325,7 @@ void main() {
         float band = 0.5 + 0.5 * sin(depth * 5.0 - uTimeW * 1.6 + fn * 3.0);
         foam = (1.0 - smoothstep(0.0, 1.4, depth)) * smoothstep(0.35, 0.75, band * (0.6 + 0.6 * fn));
         foam += smoothstep(0.55, 0.95, vCrest * (0.55 + 0.9 * fn)) * smoothstep(0.9, 1.7, uAmp) * step(0.5, depth);
-        foam = clamp(foam * (0.55 + 0.9 * fn2), 0.0, 1.0);
+        foam = clamp(foam * (0.55 + 0.9 * fn2), 0.0, 1.0) * (1.0 - vMarsh);
     }
     col = mix(col, vec3(0.9, 0.94, 0.96) * lightK * (0.75 + 0.5 * diff), foam * 0.85);
     alpha = clamp(alpha + foam * step(-0.05, depth), 0.0, 1.0);

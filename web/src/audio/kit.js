@@ -146,6 +146,21 @@ const MAKERS = {
         for (let i = 0; i < n; i++) x[i] += Math.sin(TAU * BASE808 * 2 * (i / sr)) * Math.exp(-i / sr / 0.25) * 0.08;
         return tail(norm(sat(x, 2.4)), 120, sr);
     },
+    // the rage 808: the same long sine, driven hard into a fuzz (odd and even harmonics up to a few kHz), so
+    // that the bass growls on small speakers; the top is rounded off so that it does not fizz
+    rage808(sr, r) {
+        const n = Math.round(sr * 2.0), x = thump(n, sr, BASE808 * 3, BASE808, 0.01, 0.9, 0.002);
+        for (let i = 0; i < n; i++) { const t = i / sr; x[i] += 0.35 * Math.sin(TAU * BASE808 * 2 * t + 0.4) * Math.exp(-t / 1.2); }
+        sat(x, 6);
+        for (let i = 0; i < n; i++) x[i] = x[i] >= 0 ? x[i] : x[i] * 0.82;        // (a little asymmetry: even harmonics)
+        return tail(norm(hp(lp(x, 2600, sr), 25, sr)), 120, sr);
+    },
+    // the rage kick: short and hard, clipped, with a click on top
+    kickRage(sr, r) {
+        const n = Math.round(sr * 0.26), x = thump(n, sr, 240, 50, 0.012, 0.06, 0.0008);
+        add(x, hp(noise(Math.round(sr * 0.005), r), 2500, sr), 0.6);
+        return tail(norm(sat(x, 3)), 12, sr);
+    },
     // a bass drum for the 808's attack: a click, so that the note is heard on a small speaker
     click(sr, r) { const n = Math.round(sr * 0.02), x = hp(noise(n, r), 800, sr); for (let i = 0; i < n; i++) x[i] *= Math.exp(-i / sr / 0.003); return norm(x); },
     // 4 s of noise that rises (the filter and the level together)

@@ -152,6 +152,8 @@ export class Officers {
                 o.y = this.world.groundAt(o.x, o.z, o.y + 1);
                 continue;
             }
+            // stunned (a stun grenade, tear gas: game/ordnance.js): hands over the eyes, no shooting
+            if (o.stun > 0) { o.stun -= dt; o.cur = 0; o.pitch += (0.9 - o.pitch) * Math.min(1, dt * 6); o.fire = Math.max(o.fire, 0.8); continue; }
             // out: face the player, bring the pistol up, fire when there is a line of sight
             o.cur = 0;
             o.yaw += wrapAngle(Math.atan2(dx, dz) - o.yaw) * Math.min(1, dt * 6);
@@ -160,7 +162,8 @@ export class Officers {
             o.fire -= dt;
             if (o.fire <= 0 && Math.abs(o.pitch - want) < 0.2) {
                 o.fire = 0.9 + Math.random() * 1.1;
-                const clear = this.world.colliders.raycast(o.x, o.y + 1.5, o.z, P.x, ty, P.z, 1.2) >= 1;
+                const O = game.ordnance;
+                const clear = this.world.colliders.raycast(o.x, o.y + 1.5, o.z, P.x, ty, P.z, 1.2) >= 1 && !(O && O.clouds.length && O.blocks(o.x, o.y + 1.5, o.z, P.x, ty, P.z));
                 if (clear && dist < 85 && W) this.fireAt(o, P, ty, dist, pSpeed, game);
             }
         }

@@ -53,16 +53,17 @@ const log = (m) => console.log(`[miami] ${m}`);
     check(!!M, 'no Miami map data (web/models/miami/miami.bin.gz)');
     if (!M) process.exit(1);
     const D = M.data;
-    log(`plan and content in ${((Date.now() - t0) / 1000).toFixed(1)} s; land km2 ${JSON.stringify(plan.countyAreas)} (the quarter adds ${(plan.countyAreas[0] - 39.64).toFixed(1)} to Meridian County's 39.64)`);
+    log(`plan and content in ${((Date.now() - t0) / 1000).toFixed(1)} s; land km2 ${JSON.stringify(plan.countyAreas)} (the quarter adds ${(plan.countyAreas[0] - 39.52).toFixed(1)} to Meridian County's 39.52)`);
     log(`the quarter: ${(MIAMI.w / 1000).toFixed(2)} x ${(MIAMI.h / 1000).toFixed(2)} km at (${MIAMI.x0}, ${MIAMI.z0}); streets: ${plan.nodes.length - M.nodeBase} junctions and bends, ${plan.edges.length - M.edgeBase} roads (lattice before it: ${M.nodeBase}, ${M.edgeBase}); buildings ${D.bld.n} boxes; named places ${D.pois.length}; trees ${D.feats.filter((f) => f.t === 2).length}, cranes ${D.feats.filter((f) => f.t === 1).length}`);
-    check(plan.countyAreas[1] === 40.68 && plan.countyAreas[2] === 39.74, `the suburban and rural counties changed: ${plan.countyAreas}`);
+    // (the other counties and the Keys as the build before the quarter has them)
+    check(plan.countyAreas[1] === 40.68 && plan.countyAreas[2] === 31.4 && plan.countyAreas[3] === 4.94, `the suburban and rural counties or the Keys changed: ${plan.countyAreas}`);
     // one network
     const seen = new Uint8Array(plan.nodes.length), st = [0]; seen[0] = 1;
     while (st.length) { const v = st.pop(); for (const ei of plan.nodes[v].edges) { const e = plan.edges[ei], w = e.a === v ? e.b : e.a; if (!seen[w]) { seen[w] = 1; st.push(w); } } }
     let mi = 0, reach = 0;
     for (let k = M.nodeBase; k < plan.nodes.length; k++) { mi++; if (seen[k]) reach++; }
     check(reach === mi, `${mi - reach} of the quarter's junctions cannot be reached from the island`);
-    log(`causeways to the island: ${M.links.map((l) => `${l.name} (${Math.round(Math.hypot(l.to.x - l.from.x, l.to.z - l.from.z))} m)`).join(', ')}`);
+    log(`causeways to the Keys: ${M.links.map((l) => `${l.name} (${Math.round(Math.hypot(l.to.x - l.from.x, l.to.z - l.from.z))} m)`).join(', ')}`);
     check(M.links.length === 2, 'the two causeways across the strait are not both there');
     // arms
     let badArm = 0, shortSpan = 0, signals = 0;
@@ -174,7 +175,7 @@ try {
     const frames = () => page.evaluate(() => window.__NH.stats.frames);
     const waitFrames = async (n) => { const f0 = await frames(); await page.waitForFunction((f) => window.__NH.stats.frames >= f, f0 + n, { timeout: 600000 }); };
     const settle = async () => { for (let k = 0; k < 600; k++) { if (await page.evaluate(() => { const s = window.__NH.world.stream; return !s || s.idle; })) return; await waitFrames(2); } };
-    const where = (lat, lon) => [-5063 + (lon + 80.232) * 100303.4, 1700 + (25.815 - lat) * 110784.4];
+    const where = (lat, lon) => [-5063 + (lon + 80.232) * 100303.4, 6600 + (25.815 - lat) * 110784.4];
 
     // ---- the drive
     if (arg('drive', '1') === '1') {

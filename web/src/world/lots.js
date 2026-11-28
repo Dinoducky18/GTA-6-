@@ -10,22 +10,27 @@
 // time it is built, whatever was built before it.
 
 import { Rng, mulberry32, hash2, fbm2, clamp, lerp } from '../core/rng.js';
-import { D, DISTRICTS, GRID, ROAD_BY_ID, ROAD, PARK, LAKE, RUNWAY, AIRFIELD_PAD, WORLD, HM_NX, HM_NZ, QUARRY, HARLOW_LAKE } from './plan.js';
+import { D, DISTRICTS, GRID, ROAD_BY_ID, ROAD, PARK, LAKE, RUNWAY, AIRFIELD_PAD, WORLD, HM_NX, HM_NZ, QUARRY, HARLOW_LAKE, NO_TREES, inNoTrees } from './plan.js';
 import { FAC } from './styles.js';
 import { hh1, seedKey, facePoint } from './interiors/layout.js';
 import { hash3 } from '../core/rng.js';
-import { SHOPS, LOCAL, HOTELS, FIRMS, ROADSIDE, PLACE_SIGNS } from '../data/brands.js';
+import { SHOPS, LOCAL, HOTELS, FIRMS, ROADSIDE, PLACE_SIGNS, SPANISH } from '../data/brands.js';
 import { countyGenerators, cropOf } from './lots_county.js';
 import { districtGenerators } from './districts/index.js';
+import { swampGenerators } from './everglades/content.js';
+import { SWAMP_KINDS } from './plan.js';
+import { KEYS_SIGNS } from './districts/keys.js';
 
 import { miamiChunk } from './miami/build.js';
 import { LC as MLC } from './miami/region.js';
-export const SIGN_NAMES = [...SHOPS, ...LOCAL, ...HOTELS, ...FIRMS, ...ROADSIDE, ...PLACE_SIGNS];
+export const SIGN_NAMES = [...SHOPS, ...LOCAL, ...HOTELS, ...FIRMS, ...ROADSIDE, ...PLACE_SIGNS, ...KEYS_SIGNS];
 const SIGN_SHOP0 = 0, SIGN_SHOPN = SHOPS.length + LOCAL.length;
 const SIGN_HOTEL0 = SIGN_SHOPN, SIGN_FIRM0 = SIGN_HOTEL0 + HOTELS.length;
 
-export const TREE = { BROAD: 0, PINE: 1, PALM: 2, CYPRESS: 3, CACTUS: 4 };
-export const PROP = { LAMP: 0, BENCH: 1, BIN: 2, HYDRANT: 3, BUSSTOP: 4, MAILBOX: 5, UMBRELLA: 6, LIFEGUARD: 7, BOLLARD: 8, CONE: 9, BARRIER: 10, TLIGHT: 11, BILLBOARD: 12, PHONE: 13, TURBINE: 14 };
+export const TREE = { BROAD: 0, PINE: 1, PALM: 2, CYPRESS: 3, CACTUS: 4, MANGROVE: 5, BALDCYPRESS: 6, SABAL: 7, LIVEOAK: 8 };
+// trees that stand in the water (the swamp's): they grow where the ground is under it
+export const WET_TREES = new Set([TREE.MANGROVE, TREE.BALDCYPRESS]);
+export const PROP = { LAMP: 0, BENCH: 1, BIN: 2, HYDRANT: 3, BUSSTOP: 4, MAILBOX: 5, UMBRELLA: 6, LIFEGUARD: 7, BOLLARD: 8, CONE: 9, BARRIER: 10, TLIGHT: 11, BILLBOARD: 12, PHONE: 13, TURBINE: 14, WINDSOCK: 15, RLIGHT: 16 };
 export const CAR_KINDS = ['saloon', 'hatch', 'suv', 'pickup', 'van', 'muscle', 'super'];
 
 const PAINTS = [0xc8ccd2, 0x1d1f24, 0xf2f2f0, 0x7a0e12, 0x16335f, 0x9aa3ad, 0x2c4a2f, 0xb8860b, 0x5a1d6b, 0xd65a1a, 0x0f6f8f, 0x3a3a40, 0xe8d9b0, 0x8b1a1a];
@@ -94,7 +99,7 @@ export function populate(plan, seed, opts = {}) {
     const gable = (x, z, w, d, y, h, rot, color) => { C.gables.push({ x, z, w, d, y, h, rot, color }); };
     const tree = (x, z, type, s = 1, collide = true) => {
         const y = H(x, z);
-        if (y < 0.8) return;
+        if (y < (WET_TREES.has(type) ? -1.6 : 0.8) || (NO_TREES.length && inNoTrees(x, z))) return;      // (swamp trees stand in the water; none on the off-road parks and the raceway: plan.js NO_TREES)
         C.trees.push({ x, z, y, type, s, rot: rng.float(0, Math.PI * 2) });
         if (collide) C.cols.push({ t: 'circle', x, z, r: 0.3 * s + 0.05, y0: y, y1: y + 6 * s, tree: true });
     };
@@ -112,7 +117,9 @@ export function populate(plan, seed, opts = {}) {
         C.pads.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), layer, alongX });
         mark(x0, z0, x1, z1, 2);
     };
-    const shopSign = () => SIGN_SHOP0 + rng.int(0, SIGN_SHOPN - 1);
+    // (in the old town (Little Haiti) one sign in two is in Spanish: a window cafe, a bakery, a pharmacy; the same one number of the lot's stream as before)
+    const SPAN = SPANISH.map((n) => SIGN_NAMES.indexOf(n));
+    const shopSign = (x, z) => { const i = rng.int(0, SIGN_SHOPN - 1); if (x !== undefined && (i & 1) && DISTRICTS[plan.district(x, z)] && DISTRICTS[plan.district(x, z)].kind === 'old') return SPAN[(i >> 1) % SPAN.length]; return SIGN_SHOP0 + i; };
 
     // Flat-roof clutter: AC units, stair houses, water tanks, antennae.
     const roofStuff = (x, z, w, d, top, tall, kind = 0) => {
@@ -180,10 +187,10 @@ export function populate(plan, seed, opts = {}) {
                 const along = (-len / 2) + (s + 0.5) * (len / n);
                 const sw = Math.min(len / n * 0.75, rng.float(4, 7.5)), sh = 0.9;
                 const y = g + 3.85;
-                if (f === 0) sign(b.x + along, y, b.z - b.d / 2 - 0.12, Math.PI, sw, sh, shopSign());
-                else if (f === 2) sign(b.x - along, y, b.z + b.d / 2 + 0.12, 0, sw, sh, shopSign());
-                else if (f === 1) sign(b.x + b.w / 2 + 0.12, y, b.z + along, Math.PI / 2, sw, sh, shopSign());
-                else sign(b.x - b.w / 2 - 0.12, y, b.z - along, -Math.PI / 2, sw, sh, shopSign());
+                if (f === 0) sign(b.x + along, y, b.z - b.d / 2 - 0.12, Math.PI, sw, sh, shopSign(b.x, b.z));
+                else if (f === 2) sign(b.x - along, y, b.z + b.d / 2 + 0.12, 0, sw, sh, shopSign(b.x, b.z));
+                else if (f === 1) sign(b.x + b.w / 2 + 0.12, y, b.z + along, Math.PI / 2, sw, sh, shopSign(b.x, b.z));
+                else sign(b.x - b.w / 2 - 0.12, y, b.z - along, -Math.PI / 2, sw, sh, shopSign(b.x, b.z));
             }
         }
     };
@@ -319,11 +326,14 @@ export function populate(plan, seed, opts = {}) {
         plan, get C() { return C; }, rng, H, minH, maxH, box, plain, cyl, gable, tree, prop, ground, sign, pad, roofStuff, cornice, shopSigns, shopSign, roadFaces, mark, isOcc,
         parkedCar: (x, z, rot, kind) => parkedCar(x, z, rot, kind), oldQuarter: (r, o) => oldQuarter(r, o),
         signOf: (name) => Math.max(0, SIGN_NAMES.indexOf(name)), TREE, PROP, seed, special, bulbs: [], farmCellAt: (i, j) => farmCellAt(i, j),
-        downtown: (r, o) => downtown(r, o), containerYard: (x0, z0, x1, z1, g) => containerYard(x0, z0, x1, z1, g), cellAt: (i, j) => cellAt(i, j), cellLand: (r) => cellLand(r),
+        places, downtown: (r, o) => downtown(r, o), containerYard: (x0, z0, x1, z1, g) => containerYard(x0, z0, x1, z1, g), cellAt: (i, j) => cellAt(i, j), cellLand: (r) => cellLand(r),
     };
     const county = countyGenerators(G);
     dist = districtGenerators(G);
     dist.places(place);
+    // the Everglades (world/everglades/content.js): its places, and its lots built by its own rule
+    const swamp = swampGenerators(G);
+    swamp.places();
 
     const DT = { x: DISTRICTS[0].seed[0], z: DISTRICTS[0].seed[1], rad: 420, k: 1, tall: 1 };
     const OQ = { floors: [2, 5], shop: 0.65, ground: 'cobble', unit: [6, 10] };
@@ -351,6 +361,7 @@ export function populate(plan, seed, opts = {}) {
         curCell = r;
         const ds = DISTRICTS[r.d0];
         if (dist.claim(r, ds)) return;
+        if (SWAMP_KINDS.has(ds.kind)) { swamp.cell(r, ds); return; }
         if (!cellLand(r)) { coastCell(r, ds.kind); return; }
         if (!special.has(r.lot)) { const cs = cornerSpecial(r); if (cs) special.set(r.lot, cs); }
         switch (ds.kind) {
@@ -394,7 +405,8 @@ export function populate(plan, seed, opts = {}) {
     // Is there anything to build in a chunk (land)?
     const chunkHasLand = (ci, cj) => {
         for (let b = 0; b <= 2; b++) for (let a = 0; a <= 2; a++) if (plan.district((ci + a / 2) * CHUNK, (cj + b / 2) * CHUNK) !== D.SEA) return true;
-        return false;
+        // (open water with one of the Keys' bridges in it: its road is drawn with the chunk)
+        return plan.bridgeInChunk(ci, cj);
     };
     // What of the lattice belongs to a chunk: cells, streets and junctions by where their middle is.
     const survey = (ch) => {
@@ -432,7 +444,7 @@ export function populate(plan, seed, opts = {}) {
         } else if (ch.miami && !ch.miamiDone) {
             ch.miamiDone = miamiChunk(G, plan.miami, ch, MCTX);
         } else {
-            for (const e of ch.edges) street(e);
+            for (const e of ch.edges) { if (e.bridge) continue; street(e); }      // (a bridge of the Keys is built whole: world/keys/bridges.js)
             for (const n of ch.nodes) { if (n.signal) signals(n); if (n.edges.length === 1) barriers(n); }
             ch.stage = 1;
         }
@@ -472,6 +484,8 @@ export function populate(plan, seed, opts = {}) {
             case 'port': type = 'concrete'; break;
             case 'airport': type = dist && dist.M.inField(r.cx, r.cz) ? 'grass' : 'concrete'; break;
             case 'civic': type = 'park'; break;
+            case 'key': type = 'grass'; break;
+            case 'keytown': type = 'lawn'; break;
         }
         return type;
     };
@@ -895,7 +909,7 @@ export function populate(plan, seed, opts = {}) {
     // metres (0: none, but avenues are always lit), street trees, how much furniture
     // stands on the pavement, how full the parking lanes are.
     const STREETS = {
-        downtown: { lamp: 30, tree: 13, furn: 1, park: 0.5, palmAve: true }, midtown: { lamp: 30, tree: 13, furn: 0.8, park: 0.32, palmAve: true },
+        downtown: { lamp: 30, tree: 13, palm: true, furn: 1, park: 0.5 }, midtown: { lamp: 30, tree: 13, furn: 0.8, park: 0.32, palmAve: true },
         beach: { lamp: 30, tree: 12, palm: true, furn: 1, park: 0.45 }, old: { lamp: 30, tree: 0, furn: 1, park: 0.55 },
         blocks: { lamp: 30, tree: 16, furn: 0.8, park: 0.36, palmAve: true }, villas: { lamp: 30, tree: 14, furn: 1, park: 0.22, noMail: true, palmAve: true },
         docks: { lamp: 30, tree: 0, furn: 1, park: 0.3, vans: true }, industry: { lamp: 30, tree: 0, furn: 1, park: 0.3, vans: true },
@@ -909,6 +923,10 @@ export function populate(plan, seed, opts = {}) {
         deco: { lamp: 30, tree: 11, palm: true, furn: 0.8, park: 0.4 }, towers: { lamp: 28, tree: 12, furn: 1, park: 0.4, palmAve: true },
         marina: { lamp: 36, tree: 12, palm: true, furn: 0.3, park: 0.15, noMail: true }, port: { lamp: 30, tree: 0, furn: 0.6, park: 0.25, vans: true },
         airport: { lamp: 30, tree: 18, palm: true, furn: 0.3, park: 0.1 }, civic: { lamp: 30, tree: 10, palmAve: true, furn: 0.8, park: 0.35 },
+        // the Everglades: nothing along the trail and the levees but the marsh
+        glades: { lamp: 0, tree: 0, furn: 0, park: 0 }, cypress: { lamp: 0, tree: 0, furn: 0, park: 0 }, mangrove: { lamp: 0, tree: 0, furn: 0, park: 0 },
+        // the Florida Keys (world/districts/keys.js)
+        key: { lamp: 45, tree: 16, palm: true, furn: 0.2, park: 0.1, noMail: true }, keytown: { lamp: 30, tree: 12, palm: true, furn: 0.7, park: 0.5 },
     };
     function street(e) {
         const A = plan.nodes[e.a], B = plan.nodes[e.b];
@@ -986,7 +1004,7 @@ export function populate(plan, seed, opts = {}) {
                 const g = H(x, z);
                 prop(PROP.BILLBOARD, x, z, faceRoad);
                 const fx = Math.sin(faceRoad), fz = Math.cos(faceRoad);
-                sign(x + fx * 0.35, g + 7.5, z + fz * 0.35, faceRoad, 9, 3.2, rng.int(0, SIGN_NAMES.length - PLACE_SIGNS.length - 1));
+                sign(x + fx * 0.35, g + 7.5, z + fz * 0.35, faceRoad, 9, 3.2, rng.int(0, SIGN_NAMES.length - PLACE_SIGNS.length - KEYS_SIGNS.length - 1));
             }
         }
     }
@@ -1066,6 +1084,9 @@ export function populate(plan, seed, opts = {}) {
         mark(RUNWAY.x0, zR - RUNWAY.w / 2, RUNWAY.x1, zR + RUNWAY.w / 2, 1);
         ground(AIRFIELD_PAD.x0, AIRFIELD_PAD.z0, AIRFIELD_PAD.x1, AIRFIELD_PAD.z1, 'desert');
         ground(RUNWAY.x0 + 80, zR - 95, RUNWAY.x1 - 300, zR - 40, 'apron');
+        // the edge lights' fittings (their glow: world/landmarks.js) and a windsock at each end
+        for (let x = RUNWAY.x0; x <= RUNWAY.x1; x += 30) for (const s of [-1, 1]) prop(PROP.RLIGHT, x, zR + s * (RUNWAY.w / 2 + 1), 0);
+        for (const wx of [RUNWAY.x0 + 60, RUNWAY.x1 - 60]) prop(PROP.WINDSOCK, wx, zR + RUNWAY.w / 2 + 30, 0.5);
         // Hangars along the north side.
         for (let k = 0; k < 5; k++) {
             const x = RUNWAY.x0 + 140 + k * 62, z = zR - 128;
@@ -1158,6 +1179,7 @@ export function populate(plan, seed, opts = {}) {
             downtown: 0.02, docks: 0.01, beach: 0.05, old: 0.03, villas: 0.3, industry: 0.04, airfield: 0.015, ridge: 0.62, midtown: 0.02, blocks: 0.03, foundry: 0.03,
             suburb: 0.03, village: 0.03, golf: 0.035, town: 0.05, farm: 0.006, forest: 0.5, woods: 0.4, quarry: 0.1,
             deco: 0.04, marina: 0.06, towers: 0.02, port: 0.005, airport: 0.01, civic: 0.06,
+            glades: 0, cypress: 0, mangrove: 0,
         };
         const treeScale = opts.treeDensity ?? 1;
         const a0 = Math.ceil((ch.x0 - gx0) / step), a1 = Math.ceil((ch.x0 + ch.size - gx0) / step);

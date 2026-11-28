@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { WORLD, HM_NX, HM_NZ, D, DISTRICTS } from './plan.js';
+import { keysSeabedColor } from './keys/keysplan.js';
 import { fbm2, clamp, smoothstep } from '../core/rng.js';
 
 const CHUNK = 64;   // cells of 4 m: 256 m chunks
@@ -28,7 +29,26 @@ export const KIND_GROUND = {
     suburb: [104, 150, 76], village: [110, 146, 80], golf: [96, 156, 76], town: [112, 144, 78],
     farm: [126, 150, 80], forest: [72, 94, 56], woods: [82, 106, 60], quarry: [128, 124, 110],
     deco: [176, 166, 120], marina: [108, 150, 74], towers: [112, 140, 78], port: [128, 128, 118], airport: [140, 150, 96], civic: [104, 150, 72],
+    // the Everglades: sawgrass prairie, cypress, mangrove mud (and swampColor below, by the ground)
+    glades: [150, 138, 78], cypress: [118, 120, 70], mangrove: [84, 86, 56],
+    key: [150, 158, 100], keytown: [140, 152, 96],
 };
+// The swamp's ground by its height above the water (world/everglades/): sawgrass gold over
+// the shallows with green and brown in it, dark peat under the sloughs, grey mud on the
+// banks, the dark floor of the hammocks, pale limestone fill.
+export function swampColor(h, n, n2, kind, out) {
+    let r, g, b;
+    if (h < -0.5) { const t = smoothstep(-0.5, -1.6, h); r = 92 - 40 * t; g = 92 - 36 * t; b = 58 - 22 * t; }
+    else if (h < 0.06) { r = 156 + 30 * n - 22 * n2; g = 144 + 22 * n; b = 80 + 8 * n; if (n2 > 0.25) { r -= 40; g -= 14; b -= 18; } }
+    else if (h < 0.5) { r = 112 + 10 * n; g = 104 + 8 * n; b = 78; }
+    else if (h < 1.2) { r = 72 + 10 * n; g = 86 + 10 * n; b = 50; }
+    else { r = 112 + 12 * n; g = 122 + 10 * n; b = 70; }          // (the grass on the embankments of the roads)
+    if (kind === 'mangrove' && h > -0.9 && h < 0.5) { r = 78 + 10 * n; g = 80 + 8 * n; b = 54; }
+    if (kind === 'cypress' && h >= -0.5 && h < 0.06) { r -= 16; g -= 4; b -= 8; }
+    out[0] = r; out[1] = g; out[2] = b;
+    return out;
+}
+const _sc = [0, 0, 0];
 
 export function paintAlbedo(plan, content, scale = 1) {
     const W = Math.round(2048 * scale), H = Math.round(W * (WORLD.z1 - WORLD.z0) / (WORLD.x1 - WORLD.x0));
@@ -47,16 +67,35 @@ export function paintAlbedo(plan, content, scale = 1) {
             const kind = dist === D.SEA ? 'sea' : DISTRICTS[dist].kind;
             let col = KIND_GROUND[kind] || KIND_GROUND.sea;
             let r = col[0], g = col[1], b = col[2];
+            // (the deep sea floor, under 8 m of water or more, is barely seen: one colour, no
+            // noise worked out for it; most of the map is sea, and the Keys made it larger)
+            if (h < -8 && dist === D.SEA) {
+                const t = smoothstep(-3, -20, h), k = (j * W + i) * 4;
+                d[k] = (r * 0.7) * (1 - t) + 120 * t; d[k + 1] = (g * 0.72) * (1 - t) + 128 * t; d[k + 2] = (b * 0.78) * (1 - t) + 110 * t; d[k + 3] = 255;
+                continue;
+            }
             const n = fbm2(x / 60, z / 60, 3, 5);
             const n2 = fbm2(x / 14, z / 14, 2, 6);
             // dry and lush patches
             r += n * 18 + n2 * 8; g += n * 14 + n2 * 8; b += n * 6;
             if (kind === 'villas' && n > 0.25) { r += 30; g += 10; b -= 5; }
+            // the swamp: its own colours by the ground (blended in over its edge)
+            const sw = plan.swampAt ? plan.swampAt(x, z) : 0;
+            if (sw > 0.05 && h > -4) {
+                const m = smoothstep(0.05, 0.5, sw);
+                swampColor(h, n, n2, kind, _sc);
+                r += (_sc[0] - r) * m; g += (_sc[1] - g) * m; b += (_sc[2] - b) * m;
+                const k = (j * W + i) * 4;
+                d[k] = clamp(r, 0, 255); d[k + 1] = clamp(g, 0, 255); d[k + 2] = clamp(b, 0, 255); d[k + 3] = 255;
+                continue;
+            }
             // beach sand near the water line, wet sand below it
             if (h < 3.6 && kind !== 'docks') {
                 const t = smoothstep(3.6, 2.2, h);
                 r = r + (214 - r) * t; g = g + (196 - g) * t; b = b + (154 - b) * t;
             }
+            // the Keys' sea floor: white sand flats, sea grass, the reef (world/keys/)
+            if (dist === D.SEA && z > -800 && h < 1) { const kc = keysSeabedColor(x, z); if (kc) { const t = kc[3]; r += (kc[0] - r) * t; g += (kc[1] - g) * t; b += (kc[2] - b) * t; } }
             if (h < 0.6) { const t = smoothstep(0.6, -1.5, h); r *= 1 - 0.3 * t; g *= 1 - 0.28 * t; b *= 1 - 0.22 * t; }
             if (h < -3) { const t = smoothstep(-3, -20, h); r = r * (1 - t) + 120 * t; g = g * (1 - t) + 128 * t; b = b * (1 - t) + 110 * t; }
             // high ground: thinner grass, rock

@@ -53,9 +53,96 @@ export function pbrPlainMaterial(P) {
             diffuseColor.rgb *= min(c, vec3(2.2));
             pbrRough = layer == L_CONC ? mix(s.r, 0.6, 0.3) : s.r;
             pbrAO = mix(1.0, s.ao, layer == L_GRASS ? 1.0 : 0.6);
-            pbrN = surfWorld(s.n, T, U, N, bump);`,
+            pbrN = surfWorld(s.n, T, U, N, bump);
+            ${FENCE_GLSL}`,
+        vertDecl: 'varying vec4 vFence;',
+        vertCode: FENCE_VERT,
+        fragDecl: 'varying vec4 vFence;',
     });
 }
+
+// Fences by type, drawn into the thin boxes the land already has (no new geometry, no new
+// draw call, the same program): a thin upright box of one of the fence colours of
+// world/lots.js and lots_county.js becomes chain-link (diamond mesh, posts and rails; the
+// holes are cut out, finer than a pixel they thin out evenly), a wire fence (posts and
+// three wires), a ranch fence (three rails on posts), a picket fence (boards with gaps
+// and pointed tops) or a close-boarded fence (boards, their joints and a capping rail).
+// The collision stays the box's. vFence: x the kind (0 none), y metres along the fence,
+// z height above its foot, w its height.
+const FENCE_VERT = /* glsl */`
+    vFence = vec4(0.0);
+    #ifdef USE_INSTANCING
+    {
+        float sx = length(instanceMatrix[0].xyz), sy = length(instanceMatrix[1].xyz), sz = length(instanceMatrix[2].xyz);
+        if (min(sx, sz) < 0.2 && max(sx, sz) > 1.2 && sy > 0.6 && sy < 2.8) {
+            vec3 c = vec3(1.0);
+            #ifdef USE_INSTANCING_COLOR
+                c = instanceColor.rgb;
+            #endif
+            float kind = 0.0;
+            if (distance(c, vec3(0.254, 0.279, 0.305)) < 0.03) kind = 1.0;                 // chain-link
+            else if (distance(c, vec3(0.323, 0.254, 0.168)) < 0.03) kind = 2.0;            // wire on posts
+            else if (distance(c, vec3(0.807, 0.776, 0.701)) < 0.03 || distance(c, vec3(0.693, 0.645, 0.539)) < 0.03) kind = sy < 1.45 ? 3.0 : 4.0;   // ranch rails / pickets
+            else if (distance(c, vec3(0.254, 0.145, 0.069)) < 0.03 || distance(c, vec3(0.195, 0.102, 0.045)) < 0.03) kind = 5.0;   // close boards
+            if (kind > 0.0) vFence = vec4(kind, sx > sz ? transformed.x * sx : transformed.z * sz, transformed.y * sy, sy);
+        }
+    }
+    #endif
+`;
+const FENCE_GLSL = /* glsl */`
+    if (vFence.x > 0.5) {
+        float kind = floor(vFence.x + 0.5), u = vFence.y, h = vFence.z, Hh = vFence.w;
+        float pw = fwidth(u) + fwidth(h);
+        // a clean cut near the camera, an even thinning (dithered) where the bars get finer than a pixel
+        float dither = mix(0.5, fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), smoothstep(0.015, 0.06, pw));
+        // a band of half-width w round the nearest multiple of p, antialiased to a coverage
+        #define BAND(x, p, w) (1.0 - smoothstep((w) - pw, (w) + pw, abs(fract((x) / (p) + 0.5) - 0.5) * (p)))
+        float top = Hh - 0.2;       // (the boxes stand 0.2 m in the ground)
+        float hh = h - 0.2;
+        if (kind == 1.0 || kind == 2.0) {
+            float post = BAND(u, kind == 1.0 ? 3.0 : 3.5, kind == 1.0 ? 0.03 : 0.045);
+            float cover;
+            if (kind == 1.0) {
+                float rail = max(1.0 - smoothstep(0.03 - pw, 0.03 + pw, abs(h - Hh + 0.04)), 1.0 - smoothstep(0.02 - pw, 0.02 + pw, abs(hh - 0.04)));
+                vec2 q = vec2(u + h, u - h) / 0.065;
+                vec2 fw = fwidth(q);
+                vec2 d = abs(fract(q) - 0.5);
+                vec2 l = 1.0 - smoothstep(vec2(0.42) - fw, vec2(0.42) + fw, vec2(0.5) - d);
+                float mesh = mix(max(l.x, l.y), 0.3, smoothstep(0.25, 0.7, max(fw.x, fw.y)));
+                cover = max(max(post, rail), mesh);
+                diffuseColor.rgb *= mix(0.75, 1.15, mesh) * (1.0 - 0.25 * post);
+                pbrRough = 0.45;
+            } else {
+                float wires = 0.0;
+                for (int k = 0; k < 3; k++) wires = max(wires, 1.0 - smoothstep(0.01 - pw, 0.01 + pw, abs(hh - (0.25 + 0.3 * float(k)))));
+                cover = max(post, wires * 0.9);
+                diffuseColor.rgb = mix(diffuseColor.rgb * 0.7, vec3(0.45, 0.45, 0.47), wires * (1.0 - post));
+            }
+            if (cover < 0.98 && dither >= cover) discard;
+        } else if (kind == 3.0) {
+            float post = BAND(u, 2.4, 0.06);
+            float rails = 0.0;
+            for (int k = 0; k < 3; k++) rails = max(rails, 1.0 - smoothstep(0.07 - pw, 0.07 + pw, abs(hh - (0.25 + 0.33 * float(k)))));
+            float cover = max(post, rails);
+            if (h > Hh - 0.04 && post < 0.5) cover = 0.0;
+            if (cover < 0.98 && dither >= cover) discard;
+            diffuseColor.rgb *= 0.92 + 0.08 * post;
+        } else if (kind == 4.0) {
+            float b = abs(fract(u / 0.11 + 0.5) - 0.5) * 0.11;      // distance to the middle of a board
+            float gap = smoothstep(0.035 - pw, 0.035 + pw, b);
+            float point = hh - (top - 0.1) + b * 2.2;              // the pointed tops
+            if (point > 0.1 || gap > 0.5 && dither < gap) discard;
+            float rail = max(1.0 - smoothstep(0.035, 0.045, abs(hh - 0.3)), 1.0 - smoothstep(0.035, 0.045, abs(hh - top + 0.35)));
+            diffuseColor.rgb *= 1.0 - 0.12 * rail;
+        } else {
+            float b = abs(fract(u / 0.15 + 0.5) - 0.5) * 0.15;
+            float joint = 1.0 - smoothstep(0.004, 0.004 + pw, b);
+            float cap = smoothstep(top - 0.06, top - 0.05, hh);
+            diffuseColor.rgb *= (1.0 - 0.45 * joint * (1.0 - cap)) * (0.94 + 0.12 * fract(sin(floor(u / 0.15) * 12.9898) * 43758.5));
+            diffuseColor.rgb *= 1.0 + 0.1 * cap;
+        }
+        #undef BAND
+    }`;
 
 // Cylinders: tanks, silos, chimneys, columns, masts.
 export function pbrCylinderMaterial(P) {

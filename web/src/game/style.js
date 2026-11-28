@@ -31,6 +31,8 @@ import { DESIGNS, DESIGN, PLACES, PLACE, REMOVAL, fits, designCanvas, bakeInk } 
 import { planStyleSites } from './stylesites.js';
 import { rosterEntry, legacyMesh, HAIR_STYLES } from './humanroster.js';
 import { OUTFITS } from '../crime/record.js';
+import { applyBrands, brandSites, BRANDS } from '../data/clothing_brands.js';
+import { logoDataURL, logoCanvas } from '../data/logos.js';
 
 const $ = (id) => document.getElementById(id);
 const cash = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
@@ -80,6 +82,7 @@ export class Style {
         this.handsFree = true;                  // (people.js: nothing held while it is open)
         this.reset();
         this.sites = [];
+        applyBrands(ITEMS, ITEM);           // real brand names on the clothes, a few new ones (data/clothing_brands.js)
         try { this.placeShops(); } catch (e) { console.warn('style: the shops could not be placed', e); }
         this.buildScreen();
         this.hookInteriors();
@@ -243,7 +246,10 @@ export class Style {
         if (c && c.outfit && c.outfit !== 'own') { const o = OUTFITS.find((x) => x.id === c.outfit); if (o) return o.name.toLowerCase(); }
         const top = ITEM.get(W.top), legs = ITEM.get(W.legs), hat = ITEM.get(W.hat), mask = ITEM.get(W.mask);
         const parts = [top ? top.name : 'no shirt', top && top.cut === 'overalls' ? null : legs ? legs.name : null, hat ? hat.name : null, mask ? mask.name : null].filter(Boolean);
-        return parts.join(', ').toLowerCase();
+        // (lower case, but a brand keeps its capitals: "Gucci tailored jacket (midnight)")
+        let line = parts.join(', ').toLowerCase();
+        for (const b of BRANDS) line = line.split(b.toLowerCase()).join(b);
+        return line;
     }
 
     // ------------------------------------------------------------------ the shops in the world
@@ -252,11 +258,11 @@ export class Style {
         const existing = [];
         if (act) { for (const m of act.markers) existing.push(m); if (act.map) for (const s of act.map.sites) existing.push(s); }
         if (g.bodyshop) for (const s of g.bodyshop.shops) existing.push(s);
-        this.sites = planStyleSites(W.plan, { existing });
+        this.sites = brandSites(planStyleSites(W.plan, { existing }));      // (the clothes shops as brand stores)
         for (const s of this.sites) {
             s.r = 1.9; s.y = W.groundAt(s.x, s.z) + 0.1;
             s.hex = parseInt(COLOR[s.kind].slice(1), 16);
-            s.what = s.kind === 'clothes' ? BANDS[s.band].kind : KIND[s.kind];
+            s.what = s.kind === 'clothes' ? (s.store ? `clothes shop: ${s.brand}` : BANDS[s.band].kind) : KIND[s.kind];
             s.blip = { x: s.x, z: s.z, color: COLOR[s.kind], size: 4.5, cat: s.kind === 'clothes' ? 'styleshop' : s.kind, label: s.name, kind: s.what };
             // (the prompts, made once: nothing is put together per frame while standing at a door)
             s.hint = `E: ${s.name} (${s.kind === 'clothes' ? 'clothes: try them on, buy them, wear them' : s.kind === 'barber' ? 'hair, beards, eyebrows' : 'tattoos'})`;
@@ -326,7 +332,7 @@ export class Style {
             if (score < bs) { bs = score; best = id; }
         }
         if (best < 0) { s.tries = (s.tries || 0) + 1; if (s.tries > 12) s.noPlace = true; return; }
-        const p = P.set(best, s.kind, s.name, { site: s.id, band: s.band, sign: { text: s.brand || s.name, ...SIGN[s.kind] } });
+        const p = P.set(best, s.kind, s.name, { site: s.id, band: s.band, sign: s.sign ? { ...s.sign, scale: 1.9, logo: g.settings.logos !== false ? logoCanvas(s.store || s.brand, 128) : null } : { text: s.brand || s.name, ...SIGN[s.kind] } });
         if (!p) { s.noPlace = true; return; }
         s.place = p;
         s.x = p.x; s.z = p.z; s.y = g.world.groundAt(s.x, s.z) + 0.1;
@@ -416,11 +422,13 @@ export class Style {
         if (g.police && g.police.seen && g.police.wanted > 0) { g.ui.message('Not with the police on your heels', 2.5); return false; }
         this.site = site;
         this.begin(site.kind);
-        if (site.kind === 'clothes') { const cats = this.catsOf(site.band); this.tab = tab && cats.includes(tab) ? tab : cats.includes(this.tab) ? this.tab : cats[0]; }
+        if (site.kind === 'clothes') { const cats = this.catsOf(site); this.tab = tab && cats.includes(tab) ? tab : cats.includes(this.tab) ? this.tab : cats[0]; }
         else if (site.kind === 'barber') this.tab = 'hair';
         else this.tab = 'ink';
         $('sttitle').textContent = site.name;
-        $('stblurb').textContent = site.kind === 'clothes' ? BANDS[site.band].blurb : site.kind === 'barber' ? 'Cuts, colour, beards and eyebrows. Choose, look in the mirror, then pay.' : 'Choose where, then what. Nothing is inked until you pay. Removal is by laser, and costs.';
+        // (the brand's mark beside the name: data/logos.js, the "Brand logos" setting)
+        { const url = site.brand && g.settings.logos !== false ? logoDataURL(site.store || site.brand, 64) : null; if (url) { const im = document.createElement('img'); im.src = url; im.alt = ''; im.style.cssText = 'height:1.3em;width:1.3em;vertical-align:-0.2em;margin-right:0.4em;background:#fff;border-radius:0.25em;padding:0.08em'; $('sttitle').prepend(im); } }
+        $('stblurb').textContent = site.kind === 'clothes' ? site.blurb || BANDS[site.band].blurb : site.kind === 'barber' ? 'Cuts, colour, beards and eyebrows. Choose, look in the mirror, then pay.' : 'Choose where, then what. Nothing is inked until you pay. Removal is by laser, and costs.';
         this.show();
         this.greet(site);
         return true;
@@ -481,7 +489,10 @@ export class Style {
     }
     differs() { const d = this.draft, b = this.base; return !!d && (JSON.stringify(d.worn) !== JSON.stringify(b.worn) || JSON.stringify(d.hair) !== JSON.stringify(b.hair) || JSON.stringify(d.tats) !== JSON.stringify(b.tats)); }
 
-    catsOf(band) { const f = this.isFemale(this.who); return CATS.map((c) => c[0]).filter((cat) => ITEMS.some((it) => it.band === band && it.cat === cat && (it.for !== 'f' || f))); }
+    // (what a shop sells: a brand store its brands (data/clothing_brands.js), otherwise its band)
+    priceOf(id) { const it = ITEM.get(id); return it ? it.price : 0; }
+    sells(site, it) { return site.sells ? site.sells(it) : it.band === site.band; }
+    catsOf(site) { const f = this.isFemale(this.who); return CATS.map((c) => c[0]).filter((cat) => ITEMS.some((it) => this.sells(site, it) && it.cat === cat && (it.for !== 'f' || f))); }
     // What would be paid now: [label, price]
     cart() {
         const d = this.draft, b = this.base, out = [];
@@ -507,14 +518,14 @@ export class Style {
     render() {
         const g = this.game, d = this.draft;
         if (!d) return;
-        const tabs = this.mode === 'clothes' ? this.catsOf(this.site.band).map((c) => [c, CATS.find((x) => x[0] === c)[1]])
+        const tabs = this.mode === 'clothes' ? this.catsOf(this.site).map((c) => [c, CATS.find((x) => x[0] === c)[1]])
             : this.mode === 'barber' ? [['hair', 'Hair'], ['colour', 'Colour'], ...(this.isFemale(this.who) ? [] : [['beard', 'Beard']]), ['brows', 'Eyebrows']]
                 : this.mode === 'tattoo' ? [['ink', 'Tattoos']] : [['wearing', 'Wearing'], ...CATS.filter((c) => [...d.owned].some((id) => ITEM.get(id) && ITEM.get(id).cat === c[0])), ['sets', 'Outfits']];
         if (!tabs.some((t) => t[0] === this.tab)) this.tab = tabs[0][0];
         this.tabsEl.innerHTML = tabs.map(([id, n]) => `<button data-do="tab" data-v="${id}" class="${this.tab === id ? 'on' : ''}">${n}</button>`).join('');
         this.tabsEl.classList.toggle('hidden', tabs.length < 2);
         let h = '';
-        if (this.mode === 'clothes') h = this.pageItems(ITEMS.filter((it) => it.band === this.site.band && it.cat === this.tab), true);
+        if (this.mode === 'clothes') h = this.pageItems(ITEMS.filter((it) => this.sells(this.site, it) && it.cat === this.tab), true);
         else if (this.mode === 'barber') h = this.pageBarber();
         else if (this.mode === 'tattoo') h = this.pageTattoo();
         else if (this.tab === 'wearing') h = this.pageWearing();
@@ -552,7 +563,8 @@ export class Style {
             if (it.for === 'f' && !f) continue;
             const on = d.worn[it.slot] === it.id, have = d.owned.has(it.id), why = shop && !have ? this.locked(it) : null;
             const small = why ? `after you ${why}` : have ? (on ? 'wearing' : 'yours') : cash(it.price);
-            h += this.btn('item', it.id, `${this.dot(it.slot === 'hat' || it.slot === 'glasses' || it.slot === 'bag' || it.slot === 'mask' ? (it.slot === 'glasses' ? it.c[1] : it.c[0]) : it.color)}${esc(it.name)}`, on, small, !!why || (shop && !have && it.price > g.money && !on));
+            const mark = it.brand && g.settings.logos !== false ? logoDataURL(it.brand, 48) : null;
+            h += this.btn('item', it.id, `${mark ? `<img alt="" src="${mark}" style="height:1.1em;width:1.1em;vertical-align:-0.18em;margin-right:0.3em;background:#fff;border-radius:0.2em">` : ''}${this.dot(it.slot === 'hat' || it.slot === 'glasses' || it.slot === 'bag' || it.slot === 'mask' ? (it.slot === 'glasses' ? it.c[1] : it.c[0]) : it.color)}${esc(it.name)}`, on, small, !!why || (shop && !have && it.price > g.money && !on));
             if (on && it.note) notes = it.note;
             n++;
         }

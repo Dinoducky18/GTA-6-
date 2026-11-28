@@ -27,7 +27,8 @@
 // is respected while driving and ignored on foot.
 
 import * as THREE from 'three';
-import { ROAD_BY_ID } from '../world/plan.js';
+import { ROAD_BY_ID, DISTRICTS, HIGHWAYS, ROAD } from '../world/plan.js';
+import { streetName } from '../data/miami.js';
 
 const BUDGET = 500;                 // nodes expanded per frame while a route is searched
 // Cost per metre by road class (ROAD_BY_ID order: avenue street lane rural highway dirt
@@ -496,8 +497,12 @@ export class Nav {
         if (e === this._se) return this._sn;
         this._se = e;
         if (e.miami) return (this._sn = e.name || '');        // (the Miami quarter's streets have their real names)
-        if (e.ew) { const n = A.gj + 1, t = n % 100, o = t > 10 && t < 14 ? 'th' : ['th', 'st', 'nd', 'rd', 'th', 'th', 'th', 'th', 'th', 'th'][n % 10]; this._sn = `${n}${o} Street`; }
-        else this._sn = `${STREET_A[A.gi % STREET_A.length]} ${STREET_B[Math.floor(A.gi / STREET_A.length) % STREET_B.length]}`;
+        // (Miami's names: I-95, Florida's Turnpike, Miracle Mile, Miami's numbered grid ...: data/miami.js)
+        try { this._sn = streetName(this.plan, e, DISTRICTS, HIGHWAYS, ROAD); } catch (err) { this._sn = ''; }
+        if (!this._sn) {
+            if (e.ew) { const n = A.gj + 1, t = n % 100, o = t > 10 && t < 14 ? 'th' : ['th', 'st', 'nd', 'rd', 'th', 'th', 'th', 'th', 'th', 'th'][n % 10]; this._sn = `${n}${o} Street`; }
+            else this._sn = `${STREET_A[A.gi % STREET_A.length]} ${STREET_B[Math.floor(A.gi / STREET_A.length) % STREET_B.length]}`;
+        }
         return this._sn;
     }
 

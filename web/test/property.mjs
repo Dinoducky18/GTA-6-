@@ -57,7 +57,7 @@ async function planOnly() {
     check(close === 0, `${close} pairs of places closer than 30 m`);
     const withB = homes.filter((p) => p.building >= 0).length;
     log(`${withB} of ${homes.length} homes belong to a building; prices ${Math.min(...homes.map((p) => p.price))} to ${Math.max(...homes.map((p) => p.price))}`);
-    for (const p of P) log(`  ${p.id.padEnd(13)} ${['Meridian', 'Brightwater', 'Cedar Fork'][p.county].padEnd(12)} ${String(p.price).padStart(7)}  ${p.name}`);
+    for (const p of P) log(`  ${p.id.padEnd(13)} ${['Miami-Dade', 'West Dade', 'South Dade'][p.county].padEnd(12)} ${String(p.price).padStart(7)}  ${p.name}`);
 }
 
 if (arg('plan')) {
@@ -217,7 +217,7 @@ try {
         out.tune = P.own[id].cars[0].tune; out.flag = P.own[id].cars[0].bought;
         P.load(JSON.parse(JSON.stringify(keep)));
         let bad = 0;
-        for (const b of ['b:hangar', 'b:airstrip']) { const q = P.byId.get(b); for (let k = 0; q && k < 300; k++) { const L = P.legsFor(q, q.job); if (!L || !(L[0].x > -6800 && L[0].x < 6800 && L[0].z > -10480 && L[0].z < 9300)) bad++; } }
+        for (const b of ['b:hangar', 'b:airstrip']) { const q = P.byId.get(b); for (let k = 0; q && k < 300; k++) { const L = P.legsFor(q, q.job); if (!L || !(L[0].x > -6800 && L[0].x < 6800 && L[0].z > -10480 && L[0].z < 14200)) bad++; } }
         out.bad = bad;
         return out;
     }, home);

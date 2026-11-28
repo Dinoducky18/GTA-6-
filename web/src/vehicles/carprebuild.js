@@ -14,6 +14,7 @@ import { buildBody, wholeBody, isBuilt, hasWhole, adoptBody, touchBody } from '.
 import { unpackModel } from './carpack.js';
 import { buildKit, unpackKit } from './bodykit.js';
 import './carworker.js';
+import { carAoTable } from './carao.js';
 
 const ENTRY = 'vehicles/carworker.js';
 
@@ -50,6 +51,8 @@ class Prebuild {
             this.url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
             const w = new Worker(this.url);
             w.onmessage = (e) => this.onMessage(e.data);
+            const ao = carAoTable();
+            if (ao) w.postMessage({ aoTable: ao });      // the baked shading, before any body is asked for
             w.onerror = (e) => { if (e && e.preventDefault) e.preventDefault(); this.fail('worker error: ' + (e && e.message)); };
             this.worker = w;
         } catch (e) { this.fail(String(e)); }

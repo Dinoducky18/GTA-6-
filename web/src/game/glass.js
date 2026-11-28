@@ -34,6 +34,7 @@
 import * as THREE from 'three';
 import { FAC, FAC_INFO } from '../world/styles.js';
 import { PROP } from '../world/lots.js';
+import { shelterBareGeometry } from '../world/props.js';
 import { box, merge } from '../core/geom.js';
 import { crackPane } from '../vehicles/carparts.js';
 
@@ -262,7 +263,7 @@ export class Glass {
             p.push(box(2.0, 0.06, 0.4, 0x6a6e72, -0.4, 0.5, -0.4, MET));
             p.push(box(0.6, 0.06, 0.06, 0xffc837, -1.5, 2.6, 0.7, PAINTED));
             p.push(box(3.2, 0.06, 0.05, 0x3a3d40, 0, 0.42, -0.65, MET));         // the bottom rail the glass stood in
-            this.shelter = new THREE.InstancedMesh(merge(p), this.shelterMat, SHELTERS);
+            this.shelter = new THREE.InstancedMesh(shelterBareGeometry() || merge(p), this.shelterMat, SHELTERS);     // (the Blender model without its glass, world/worldmodels.js)
             this.shelter.castShadow = true; this.shelter.receiveShadow = true; this.shelter.frustumCulled = false; this.shelter.count = 1;
             for (let i = 0; i < SHELTERS; i++) this.shelter.setMatrixAt(i, ZERO);
             scene.add(this.shelter);

@@ -292,7 +292,7 @@ export function listSaves() {
         if (!valid(g)) return { slot, name: SLOT_NAMES[slot], empty: true };
         const sm = g.summary || {};
         return { slot, name: SLOT_NAMES[slot], empty: false, savedAt: g.savedAt || 0,
-            summary: { who: sm.who || 'Player', place: sm.place || 'Port Meridian', money: sm.money ?? g.money ?? 0, playTime: sm.playTime ?? g.playTime ?? 0, wearing: typeof sm.wearing === 'string' ? sm.wearing.slice(0, 80) : '' } };
+            summary: { who: sm.who || 'Player', place: sm.place || 'Miami', money: sm.money ?? g.money ?? 0, playTime: sm.playTime ?? g.playTime ?? 0, wearing: typeof sm.wearing === 'string' ? sm.wearing.slice(0, 80) : '' } };
     });
 }
 

@@ -24,6 +24,7 @@
 
 import { makeImpulse, makeNoise, rng32 } from './dsp.js';
 import { Band, SONG_STATIONS } from './songs.js';
+import { MyMusic } from './mymusic.js';
 
 const LOOKAHEAD = 0.8;        // seconds of the song scheduled ahead of the clock (see sequence)
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
@@ -60,11 +61,16 @@ export const STATIONS = [
         leadB: [[[0, 74, 8], [8, 77, 8]], [[0, 76, 4], [6, 72, 2], [8, 69, 8]], [[0, 70, 6], [8, 74, 4], [12, 77, 4]], [[0, 76, 12], [12, 72, 4]]],
     },
     SONG_STATIONS[1], SONG_STATIONS[2], SONG_STATIONS[3], SONG_STATIONS[4], SONG_STATIONS[5],
+    ...SONG_STATIONS.slice(6),
+    // the player's own songs (mymusic.js): always the last station on the dial
+    { id: 'mine', name: 'My Music', label: 'Your own songs', mine: true, bpm: 120, seed: 1, level: 1, dj: [], titles: [] },
 ];
+// the station of the player's own songs (its index is STATIONS.length - 1)
+export const MY_STATION = STATIONS.length - 1;
 // a station's songs: the same arrangement in other keys (keys: semitones from the first),
 // one song after another, so that a station does not play one tune for ever
 for (const st of STATIONS) {
-    if (st.song) continue;
+    if (st.song || st.mine) continue;
     const keys = st.keys || [0];
     const tc = (c, k) => ({ root: (c.root + k + 12) % 12, tones: c.tones.map((t) => (t + k + 12) % 12) });
     const tl = (bars, k) => bars.map((bar) => bar.map(([a, n, l]) => [a, n + k, l]));
@@ -121,6 +127,11 @@ export class Radio {
         this.amp.connect(drive).connect(cabHp).connect(cabMid).connect(cabLp).connect(ampOut).connect(this.bus);
         // the pop and hip-hop stations' band (songs.js): wired to the bus only while one of them plays
         this.band = new Band(this);
+        // My Music: the player's own files come in here (an <audio> element: mymusic.js). Records
+        // are mastered far louder than the stations made here: brought down to sit with them
+        this.mineIn = ctx.createGain(); this.mineIn.gain.value = 0.3;
+        this.mineIn.connect(this.bus);
+        this.mine = A.offline || A.stub ? null : new MyMusic(A, this);
     }
 
     // Called every frame while the radio plays: schedule the steps that are due soon.
@@ -134,7 +145,10 @@ export class Radio {
             this.echo.delayTime.setTargetAtTime(spb * 3, now, 0.05);     // a dotted eighth
             this.bus.gain.setTargetAtTime(st.level, now, 0.05);          // the stations are about equally loud
             if (st.song) this.band.switchTo(st);
+            if (this.mine && !st.mine) this.mine.quiet();
         }
+        // the player's own songs: no sequencer, the <audio> element plays (nextBeat marks it as on)
+        if (st.mine) { A.nextBeat = 1; if (this.mine) this.mine.frame(); return; }
         if (A.nextBeat <= 0) {
             // tuning in
             if (A.offline || this.skipIntro) { A.nextBeat = now + 0.06; A.beat = this.skipIntro ? 128 : 0; }
@@ -269,7 +283,7 @@ export class Radio {
     }
 
     // ---------------------------------------------------------------- the DJ, the jingles
-    quiet() { this.hush(); }
+    quiet() { this.hush(); if (this.mine) this.mine.quiet(); }
     hush() {
         const sp = this.A.speech, l = this.djLine;
         if (l && sp && sp.busy(l)) { if (sp.talking === l) sp.stop('radio'); else { const i = sp.q.indexOf(l); if (i >= 0) sp.q.splice(i, 1); } }
@@ -283,6 +297,8 @@ export class Radio {
     update(dt, game, station) {
         const A = this.A;
         if (this.band.on && !(this.cur && this.cur.song)) this.band.off(A.now());
+        // My Music pauses the moment its station is not heard (another station, out of the car)
+        if (this.mine && this.mine.playing && !(this.cur && this.cur.mine && this.mine.heard())) this.mine.quiet();
         if (station !== this.lastSt) {
             this.hush();
             // a new station says who it is
@@ -290,6 +306,7 @@ export class Radio {
             this.lastSt = station;
         }
         if (station < 0 || (A.offline && !this.announceOffline)) return;
+        if (STATIONS[station] && STATIONS[station].mine) return;          // (no DJ over the player's own songs)
         this.talkT -= dt;
         if (this.talkT <= 0 && !this.talking) {
             this.talkT = 120 + 120 * A.rnd();
@@ -353,12 +370,14 @@ export class Radio {
         g.setTargetAtTime(1, end, 0.4); g.nhValue = 1;
     }
 
-    loopCount() { return STATIONS.length; }
+    // (other cars play every station but My Music, the last)
+    loopCount() { return MY_STATION; }
 
     // The title of the song on air (the ear is a look-ahead behind the scheduling).
     nowTitle(k) {
         const st = STATIONS[k], A = this.A;
         if (!st) return '';
+        if (st.mine) { const m = this.mine, t = m ? m.nowText() : ''; return t && !m.wantPlay ? `${t} (paused)` : t; }
         const spb = 60 / st.bpm / 4, step = Math.max(0, A.beat - Math.round(LOOKAHEAD / spb)), bar = Math.floor(step / 16);
         // (once a bar: nothing is made every frame)
         if (k === this.tK && bar === this.tBar) return this.tTitle;
@@ -376,7 +395,7 @@ export class Radio {
         if (!OAC || this.loops) return this.loops;
         const out = [];
         try {
-            for (let k = 0; k < STATIONS.length; k++) out.push(await renderLoop(this.A, k, OAC));
+            for (let k = 0; k < this.loopCount(); k++) out.push(await renderLoop(this.A, k, OAC));
             this.loops = out;
         } catch (e) { this.loops = null; }
         return this.loops;

@@ -4,14 +4,14 @@
 // The data covers longitude -80.232 to -80.118 and latitude 25.748 to 25.815 (Little
 // Havana and Allapattah in the west to the Atlantic beach of Miami Beach in the east,
 // the Design District in the north to the south end of Brickell). It is projected flat
-// (1 game metre = 1 real metre, x east, z south) and put south of the old island, across a
-// strait of about 500 m: the island's Boardwalk faces Wynwood and Edgewater, joined to them
-// by two causeways (world/miami/region.js).
+// (1 game metre = 1 real metre, x east, z south) and put south of the Florida Keys' east-west
+// row (world/keys/), beyond their zone (z 6200), across a strait: two causeways join it to
+// Big Pine Key and to Islamorada (world/miami/region.js).
 
 export const AREA = { w: -80.232, e: -80.118, s: 25.748, n: 25.815 };
 export const KX = 100303.4, KZ = 110784.4;          // metres per degree of longitude and latitude at 25.78 N
 export const MIAMI = {
-    x0: -5063, z0: 1700,                            // the area's north-west corner in the game
+    x0: -5063, z0: 6600,                            // the area's north-west corner in the game
     w: (AREA.e - AREA.w) * KX, h: (AREA.n - AREA.s) * KZ,
 };
 // game position of a real place
@@ -51,7 +51,7 @@ export const MIAMI_DISTRICTS = [
     { name: 'Fisher Island', lat: 25.7605, lon: -80.1430, kind: 'marina', color: '#8ad8c8', landmark: 'the island club' },
     { name: 'Brickell Key', lat: 25.7685, lon: -80.1855, kind: 'towers', color: '#4a7fc0', landmark: 'the island towers' },
 ];
-export const MIAMI_D0 = 36;          // the id of the first
+export const MIAMI_D0 = 44;          // the id of the first
 export const MIAMI_SEA = 'Biscayne Bay';
 
 // How wide a sign is for its height (the builder sizes signs by it; the slot is drawn to it).
@@ -64,8 +64,11 @@ export function signAspect(text, look) {
 
 
 // Markers moved out of districts the quarter replaced, as { what, from: [x, z], to: [x, z] }:
-// none. The quarter lies south of the old map in sea that was empty, joined to it by two
+// none. The quarter lies south of the Keys in sea that was empty, joined to them by two
 // causeways; no district was replaced, so every mission, activity, safehouse, shop and
 // property marker of the map is where it was (game/actsites.js, game/stylesites.js and
-// game/bodyshop.js plan the old map first, exactly as before, and the quarter after it).
+// game/bodyshop.js plan the old map first, exactly as before, then the Keys, and the quarter
+// after them).
+// (the Keys' zone ends here: nothing of the quarter, its bay or its strait is written north of it)
+export const KEYS_Z1 = 6200;
 export const MOVED_MARKERS = [];

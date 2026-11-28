@@ -467,7 +467,7 @@ leg('car', 'drive, steer, brake, reverse, handbrake, horn, radio, lights, the ca
 });
 
 // The classes of the weapon wheel, in the order of its sectors (data/guns.js CLASSES).
-const WHEEL = ['hands', 'pistol', 'revolver', 'smg', 'shotgun', 'rifle', 'battle', 'lmg', 'sniper', 'melee', 'tool'];
+const WHEEL = ['hands', 'pistol', 'revolver', 'smg', 'shotgun', 'rifle', 'battle', 'lmg', 'sniper', 'melee', 'tool', 'launcher', 'explosive'];      // (the sectors of the wheel, in order: data/guns.js CLASSES)
 const wheelState = (ctx) => ctx.read(() => { const g = window.__NH, w = g.weapons.wheel, L = g.weapons.L; return { open: w.open, shown: !document.getElementById('wheel').classList.contains('hidden'), hot: w.hot, cls: Object.keys(w.sel)[w.hot], stage: w.stage, sel: { ...w.sel }, current: L.current, slow: +w.k.toFixed(2), help: document.getElementById('wheelhelp').textContent, taken: w.taken }; });
 // Point the mouse at a sector of the wheel (from the middle, as a hand does).
 async function pointAt(ctx, cls) {

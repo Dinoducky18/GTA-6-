@@ -344,9 +344,11 @@ export async function buildingChecks(page, h) {
         const g = window.__NH;
         g.gunshop.act({ do: 'tab', v: 'ammo' });
         const b = document.querySelector('#shopbody button[data-do="grenade"]');
-        const m0 = g.money, n0 = g.progress.grenades || 0;
+        // (hand grenades are the character's own ammunition now, game/ordnance.js; the old counter is moved into it)
+        const count = () => (g.progress.grenades || 0) + ((g.loadouts[g.who].ammo || {}).frag || 0);
+        const m0 = g.money, n0 = count();
         if (b) b.click();
-        const out = { button: !!b, grenades: (g.progress.grenades || 0) - n0, spent: m0 - g.money };
+        const out = { button: !!b, grenades: count() - n0, spent: m0 - g.money };
         g.gunshop.close();
         return { ...out, state: g.state, visible: g.player.visible };
     });

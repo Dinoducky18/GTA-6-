@@ -32,6 +32,9 @@ export const CLASSES = [
     // (not guns: what is swung, poured, thrown and sprayed. Keys 0 and -.)
     { id: 'melee', name: 'Melee', one: 'Melee weapon' },
     { id: 'tool', name: 'Tools', one: 'Tool', store: 'hardware' },
+    // (no number key: the wheel and the mouse wheel reach them; N throws, I sets off: game/ordnance.js)
+    { id: 'launcher', name: 'Launchers', one: 'Launcher' },
+    { id: 'explosive', name: 'Explosives', one: 'Explosive' },
 ];
 
 // name, rounds in a box, price of a box, the most that can be carried, how far a shot is heard (m)
@@ -61,6 +64,20 @@ export const CALIBRES = {
     paint: { name: 'paint', pack: 0, price: 0, cap: 0, noise: 1 },
     bottle: { name: 'petrol bombs', pack: 1, price: 45, cap: 5, noise: 1 },
     pick: { name: 'lock picks', pack: 0, price: 0, cap: 0, noise: 1 },
+    // launchers' rounds (game/ordnance.js)
+    pg7: { name: 'PG-7V rocket', pack: 1, price: 900, cap: 10, noise: 200 },
+    hrocket: { name: 'homing rocket', pack: 1, price: 1500, cap: 8, noise: 200 },
+    '40mm': { name: '40x46 mm grenade', pack: 6, price: 600, cap: 36, noise: 120 },
+    // what is thrown and placed: one at a time, the count is all in the pocket (game/ordnance.js)
+    frag: { name: 'M67 grenades', pack: 1, price: 150, cap: 12, noise: 1 },
+    pipe: { name: 'pipe bombs', pack: 1, price: 60, cap: 10, noise: 1 },
+    smoke: { name: 'smoke grenades', pack: 1, price: 80, cap: 8, noise: 1 },
+    stun: { name: 'stun grenades', pack: 1, price: 120, cap: 8, noise: 1 },
+    gas: { name: 'tear gas grenades', pack: 1, price: 100, cap: 8, noise: 1 },
+    c4: { name: 'C-4 charges', pack: 1, price: 500, cap: 10, noise: 1 },
+    sticky: { name: 'sticky bombs', pack: 1, price: 300, cap: 10, noise: 1 },
+    mine: { name: 'proximity mines', pack: 1, price: 400, cap: 6, noise: 1 },
+    satchel: { name: 'satchel charges', pack: 1, price: 800, cap: 4, noise: 1 },
 };
 
 export const GUNS = [
@@ -203,6 +220,37 @@ export const GUNS = [
         mesh: { t: 'spray' } },
     { id: 'lockpick', maker: '', model: 'Lock picks', cls: 'tool', melee: true, tool: 'pick', count: 'mag', cal: 'pick', dmg: 1, rpm: 60, modes: ['semi'], mag: [5], rec: 0.1, hip: 1, aim: 1, rng: 1.5, rl: 1, wt: 0.1, $: 80, slots: '',
         mesh: { t: 'picks' } },
+    // ---------------------------------------------------------------- launchers
+    //   launch: what leaves the tube (game/ordnance.js flies it and sets it off): 'rocket',
+    //   'homing' (locks on to a vehicle or the helicopter held in the sights for a second),
+    //   'grenade' (an arc, goes off where it lands)
+    { id: 'rpg7', maker: 'Bazalt', model: 'RPG-7', cls: 'launcher', kind: 'Rocket launcher', launch: 'rocket', cal: 'pg7', dmg: 0, rpm: 30, modes: ['semi'], mag: [1], rec: 7, hip: 2.4, aim: 0.5, rng: 450, rl: 3.0, wt: 7, $: 6500, slots: '',
+        mesh: { t: 'rpg' } },
+    { id: 'homing', maker: '', model: 'Homing launcher', cls: 'launcher', kind: 'Homing launcher', launch: 'homing', cal: 'hrocket', dmg: 0, rpm: 30, modes: ['semi'], mag: [1], rec: 6, hip: 2.4, aim: 0.5, rng: 500, rl: 3.4, wt: 9, $: 12000, slots: '',
+        mesh: { t: 'homing' } },
+    { id: 'm32', maker: 'Milkor', model: 'M32 MGL', cls: 'launcher', kind: 'Grenade launcher', launch: 'grenade', cal: '40mm', dmg: 0, rpm: 140, modes: ['semi'], mag: [6], rec: 4.5, hip: 2.6, aim: 0.8, rng: 300, rl: 4.2, wt: 5.3, $: 7500, slots: '',
+        mesh: { t: 'mgl' } },
+    // ---------------------------------------------------------------- explosives
+    //   ex: what it is (game/ordnance.js); thrown or placed with left mouse or N, one at a
+    //   time; the count is the calibre's (all in the pocket). Bought one at a time.
+    { id: 'm67', maker: '', model: 'M67 grenade', cls: 'explosive', melee: true, ex: 'frag', count: 'ex', cal: 'frag', dmg: 0, rpm: 60, modes: ['semi'], mag: [1], rec: 0.1, hip: 1, aim: 1, rng: 40, rl: 1, wt: 0.4, $: 150, slots: '',
+        mesh: { t: 'frag' } },
+    { id: 'pipebomb', maker: '', model: 'Pipe bomb', cls: 'explosive', melee: true, ex: 'pipe', count: 'ex', cal: 'pipe', dmg: 0, rpm: 60, modes: ['semi'], mag: [1], rec: 0.1, hip: 1, aim: 1, rng: 35, rl: 1, wt: 0.6, $: 60, slots: '',
+        mesh: { t: 'pipe' } },
+    { id: 'm18', maker: '', model: 'M18 smoke', cls: 'explosive', melee: true, ex: 'smoke', count: 'ex', cal: 'smoke', dmg: 0, rpm: 60, modes: ['semi'], mag: [1], rec: 0.1, hip: 1, aim: 1, rng: 40, rl: 1, wt: 0.5, $: 80, slots: '',
+        mesh: { t: 'can18' } },
+    { id: 'm84', maker: '', model: 'M84 stun grenade', cls: 'explosive', melee: true, ex: 'flash', count: 'ex', cal: 'stun', dmg: 0, rpm: 60, modes: ['semi'], mag: [1], rec: 0.1, hip: 1, aim: 1, rng: 40, rl: 1, wt: 0.4, $: 120, slots: '',
+        mesh: { t: 'stun' } },
+    { id: 'teargas', maker: '', model: 'CS tear gas', cls: 'explosive', melee: true, ex: 'gas', count: 'ex', cal: 'gas', dmg: 0, rpm: 60, modes: ['semi'], mag: [1], rec: 0.1, hip: 1, aim: 1, rng: 40, rl: 1, wt: 0.5, $: 100, slots: '',
+        mesh: { t: 'gascan' } },
+    { id: 'c4', maker: '', model: 'C-4', cls: 'explosive', melee: true, ex: 'c4', count: 'ex', cal: 'c4', dmg: 0, rpm: 60, modes: ['semi'], mag: [1], rec: 0.1, hip: 1, aim: 1, rng: 20, rl: 1, wt: 0.6, $: 500, slots: '',
+        mesh: { t: 'c4' } },
+    { id: 'sticky', maker: '', model: 'Sticky bomb', cls: 'explosive', melee: true, ex: 'sticky', count: 'ex', cal: 'sticky', dmg: 0, rpm: 60, modes: ['semi'], mag: [1], rec: 0.1, hip: 1, aim: 1, rng: 20, rl: 1, wt: 0.4, $: 300, slots: '',
+        mesh: { t: 'sticky' } },
+    { id: 'proxmine', maker: '', model: 'Proximity mine', cls: 'explosive', melee: true, ex: 'mine', count: 'ex', cal: 'mine', dmg: 0, rpm: 60, modes: ['semi'], mag: [1], rec: 0.1, hip: 1, aim: 1, rng: 3, rl: 1, wt: 1.2, $: 400, slots: '',
+        mesh: { t: 'mine' } },
+    { id: 'satchel', maker: '', model: 'Satchel charge', cls: 'explosive', melee: true, ex: 'satchel', count: 'ex', cal: 'satchel', dmg: 0, rpm: 60, modes: ['semi'], mag: [1], rec: 0.1, hip: 1, aim: 1, rng: 3, rl: 1, wt: 4, $: 800, slots: '',
+        mesh: { t: 'satchel' } },
 ];
 
 export const GUN_BY_ID = Object.create(null);
