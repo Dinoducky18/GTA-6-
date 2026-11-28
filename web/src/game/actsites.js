@@ -434,7 +434,9 @@ export function planSites(plan, C, opts = {}) {
                 const x = WORLD.x0 + i * KM + rng.float(80, 920), z = WORLD.z0 + j * KM + rng.float(80, 920);
                 if (!isLand(x, z)) continue;
                 const d = C.describe(x, z);
-                if (OPEN_USE.has(d.landUse) && d.county >= 0 && free(x, z, 25)) spot = { x, z };
+                // (in the Miami quarter the land has no lots to say what it is: any land off the streets will do,
+                // so that an island without streets, Fisher Island, has its package too)
+                if ((OPEN_USE.has(d.landUse) || (pass === 1 && d.landUse !== 'road' && d.landUse !== 'water')) && d.county >= 0 && free(x, z, 25)) spot = { x, z };
             }
             if (!spot) {
                 const all = [];
