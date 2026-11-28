@@ -3,6 +3,8 @@
 // island's generator names a kind of car for each space; here each becomes one of the
 // models of that kind (carprofiles.js), drawn at three levels of detail by distance.
 
+import { lodScale } from '../world/lod.js';
+
 import { CarInstancer } from '../vehicles/carinst.js';
 import { VARIANTS, SERVICE, PROFILES } from '../vehicles/carprofiles.js';
 import { prebuild } from '../vehicles/carprebuild.js';
@@ -123,7 +125,9 @@ export class Parked {
                 if (c.taken) continue;
                 const d2 = (c.x - cx) ** 2 + (c.z - cz) ** 2;
                 if (d2 > r2) continue;
-                let lod = inst.lodFor(d2, r0, r1, near < max0, rFar);
+                // (round 9: by the car's size on the screen, world/lod.js; cross-faded at each edge, carinst.js)
+                const lk = lodScale((PROFILES[c.kind] && PROFILES[c.kind].L) || 4.6, 4.6), lf = inst.lodFade(d2, r0 * lk, r1 * lk, near < max0, rFar * lk);
+                let lod = lf.lod;
                 if (lod === 0) near++;
                 // it may be taken, or hit and woken: have its full body ready (from 60 m: a car
                 // driven into it at speed is there in two seconds; grown when it wakes, it is
@@ -135,7 +139,7 @@ export class Parked {
                 let fit = c.fit;
                 if (!fit) { const f = footprintOf(c.kind); fit = c.fit = newFit(); fitGround(game.world, f.hl, f.hw, c.x, c.z, c.rot, c.y, fit, 1, f.clear); }
                 _fq.set(fit.qx, fit.qy, fit.qz, fit.qw);
-                while (!inst.add(c.kind, lod, c.x, fit.y, c.z, c.rot, c.color, 0, 0, 0, 0, 0, 0, _fq) && lod < 3) lod++;
+                lod = inst.addFaded(lf, c.kind, c.x, fit.y, c.z, c.rot, c.color, 0, 0, 0, 0, 0, 0, _fq);
                 if (lod !== want) this.waiting++;
             }
         }

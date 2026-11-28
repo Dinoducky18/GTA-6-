@@ -22,6 +22,7 @@
 //     when it stands in a lane, and is taken away out of sight when it does not.
 // Nothing is allocated per car per frame (the arrays and objects of the old code went).
 
+import { lodScale, lodCamera } from '../world/lod.js';
 import * as THREE from 'three';
 import { SPECS } from '../vehicles/carmodels.js';
 import { CarInstancer, liveryOf } from '../vehicles/carinst.js';
@@ -622,6 +623,7 @@ export class Traffic {
         const cam = game.camera.position;
         const nearQ = NEAR[game.quality.level] || NEAR[game.quality.name] || NEAR.high;
         const r0 = nearQ[0], r1 = nearQ[1], max0 = nearQ[2], r2 = nearQ[3];
+        lodCamera(game.camera);
         let near = 0, pn = 0;
         prebuild.tick(2, game.frameSlack !== false);       // (only where there is no worker to grow the bodies)
         const wx = game.world.weather;
@@ -638,7 +640,9 @@ export class Traffic {
                 pn++;
             }
             const d2 = (a.x - cam.x) ** 2 + (a.z - cam.z) ** 2;
-            let lod = inst.lodFor(d2, r0, r1, near < max0, r2);
+            // (round 9: the ranges by the car's size on the screen, world/lod.js; a cross-fade band at each edge, carinst.js)
+            const lk = lodScale(a.len, 4.6), lf = inst.lodFade(d2, r0 * lk, r1 * lk, near < max0, r2 * lk);
+            let lod = lf.lod;
             if (lod === 0) near++;
             // a car close enough to be hit or taken may become a physics car: have its full body ready
             // (120 m: at 30 m/s the player covers 60 m in two seconds, and a body grown on the
@@ -662,7 +666,7 @@ export class Traffic {
             let ay = a.y;
             if (fit && fit.ready) { _fq.set(fit.qx, fit.qy, fit.qz, fit.qw); ay = fit.y; }
             // a level that is not ready (or is full) falls to the next one down
-            while (!inst.add(a.kind, lod, a.x, ay, a.z, a.yaw, a.color, night ? 1 : 0, a.brake || (a.reversing ? 1 : 0), siren, ind, a.spin, steer, fit && fit.ready ? _fq : null) && lod < 3) lod++;
+            lod = inst.addFaded(lf, a.kind, a.x, ay, a.z, a.yaw, a.color, night ? 1 : 0, a.brake || (a.reversing ? 1 : 0), siren, ind, a.spin, steer, fit && fit.ready ? _fq : null);
             a.lod = lod;
         }
         inst.end(game.realTime, game.world.sky.dusk);

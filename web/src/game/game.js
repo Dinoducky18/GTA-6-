@@ -26,6 +26,7 @@ import { GameAudio } from '../audio/audio.js';
 import { Perf } from '../core/perf.js';
 import { Pacing } from '../render/pacing.js';
 import { knobsAt, floorSettings } from '../core/floor.js';
+import { setLodQuality } from '../world/lod.js';      // round 9 (sbs-r9-lod)
 import { hitchCause, floorLine } from '../core/hitchcause.js';
 import { softbodyFrame, softbodyWarm } from '../physics/softbody_game.js';   // SOFT-BODY HOOK (optional)
 import { installCrashFx } from './crashfx.js';        // what a crash shows and how it feels
@@ -392,6 +393,9 @@ export class Game {
         this.applyLevel(q);
         if (this.destruction) this.destruction.fx.setQuality(q.name);     // how much debris, smoke and flame
         this.world.rain.count = { low: 2500, medium: 5000, high: 8000, ultra: 12000 }[q.name] || 6000;
+        // --- round 9 (sbs-r9-lod): the level-of-detail policy follows the quality and the frame floor (world/lod.js)
+        setLodQuality(Q, this.floorK);
+        // --- end round 9 (sbs-r9-lod)
         this.world.city.setQuality(Q, B);
         if (this.tuner) this.tuner.applyEffects(this);
         if (this.weapons) this.weapons.fx.density = s.effects === 'reduced' ? 0.5 : 1;      // half the particles of an impact

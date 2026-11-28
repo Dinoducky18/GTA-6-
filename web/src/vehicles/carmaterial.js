@@ -120,6 +120,15 @@ ${LOOK_FUNCS}
                 vec3 carEmissive; float carKind; float carDesign;`)
             .replace('#include <color_fragment>', `
                 #include <color_fragment>
+                ${instanced ? `{
+                    // (round 9) the cross-fade between two levels of detail (carinst.js lodFade): the fraction of aWear.w
+                    float lf = fract(vWear.w + 0.001) - 0.001;
+                    if (lf > 0.02) {
+                        float lp = lf < 0.5 ? (lf - 0.05) / 0.4 : (lf - 0.55) / 0.4;
+                        float hd = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+                        if (lf < 0.5 ? hd < lp : hd >= lp) discard;
+                    }
+                }` : ''}
                 {
                     float codeW = floor(vMat.w + 0.5);
                     carDesign = floor(codeW / 32.0); carKind = codeW - carDesign * 32.0;
@@ -211,7 +220,7 @@ ${LOOK_FUNCS}
                     }
                     else if (carKind == 22.0) { vec2 q = floor(vFlake.xz * 220.0 + vFlake.y * 220.0); col *= 0.8 + 0.25 * mod(q.x + q.y, 2.0); }
                     else if (carKind == 30.0) {
-                        vec2 st = uv + vec2(mod(vWear.w, ${PLATE_COLS}.0) * ${PLATE_STEP[0].toFixed(6)}, -floor(vWear.w / ${PLATE_COLS}.0) * ${PLATE_STEP[1].toFixed(6)});
+                        vec2 st = uv + vec2(mod(floor(vWear.w + 0.001), ${PLATE_COLS}.0) * ${PLATE_STEP[0].toFixed(6)}, -floor(floor(vWear.w + 0.001) / ${PLATE_COLS}.0) * ${PLATE_STEP[1].toFixed(6)});
                         col = texture2D(uDecal, st).rgb;
                     }
                     else if (carKind == 31.0) {

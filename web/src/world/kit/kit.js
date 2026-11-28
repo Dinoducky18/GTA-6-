@@ -20,6 +20,7 @@ import * as THREE from 'three';
 import { KIT } from './pieces.js';
 import { MITRE, P } from './names.js';
 import { buildingKit } from './rules.js';
+import { lodK, LOD } from '../lod.js';
 
 // per quality: the distance out to which pieces are detailed (L0), out to which they are drawn at all (L1), and the triangle budget
 export const KIT_Q = {
@@ -29,11 +30,42 @@ export const KIT_Q = {
     high: { r0: 48, r1: 165, tris: 100000 },
     ultra: { r0: 70, r1: 230, tris: 160000 },
 };
+const FADE = 0.12;              // (round 9) share of a ring's radius over which its pieces dissolve (kitMaterial), 6 m at least
 const NEAR_ONLY = 0.62;         // pieces marked near are drawn out to this share of r1 only
 const L0_H = 12;                // at the detailed level, pieces higher than this over the building's foot are drawn simple all the same
 const STEP_MS = 1.2;            // building and taking down in a frame, at most
 const PLAN_MS = 1.0;            // working out placements in a frame, at most
 const _cos = Math.cos, _sin = Math.sin;
+
+// (round 9) The kit's material: the props' program (core/geom.js hintedMaterial, same inputs) plus a dither fade at the
+// edges of the kit's rings, measured per pixel, so pieces never pop: everything dissolves over the last FADE of r1
+// (where a building's pieces are taken down), and the pieces marked near (aMat.x = 1, written by writePieces) over the
+// last FADE of r1 * NEAR_ONLY (where the building is baked again without them). One more program than before, compiled
+// at the warm-up; no draw call more. uKitBand: [r1 start, r1 end, near start, near end] in metres.
+export const KIT_BAND = { value: new THREE.Vector4(1e6, 1e6 + 1, 1e6, 1e6 + 1) };
+function kitMaterial(city) {
+    const base = city.propMat;
+    const mat = base.clone();
+    mat.userData = base.userData;          // (the night and emission uniforms are the props': the city sets them once)
+    const inner = base.onBeforeCompile;
+    mat.onBeforeCompile = (sh, r) => {
+        inner(sh, r);
+        sh.uniforms.uKitBand = KIT_BAND;
+        sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying vec3 vKitW;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKitW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = sh.fragmentShader
+            .replace('#include <common>', '#include <common>\nvarying vec3 vKitW; uniform vec4 uKitBand;')
+            .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+                {
+                    float kd = distance(cameraPosition.xz, vKitW.xz);
+                    float kk = max(smoothstep(uKitBand.x, uKitBand.y, kd), vMat.x > 0.5 ? smoothstep(uKitBand.z, uKitBand.w, kd) : 0.0);
+                    if (kk > 0.001 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < kk) discard;
+                }`);
+    };
+    mat.customProgramCacheKey = () => 'nh-kit-fade';
+    return mat;
+}
 
 // vertices for a quality's budget, with room for the far units (pools, landmark tops) and the gaps before they are closed
 const slabCap = (k) => Math.ceil((k.tris + 9000) * 3 * 1.15);
@@ -107,7 +139,7 @@ export class BuildingKit {
         // only if a higher quality is chosen in the menu)
         this.slab = new Slab(slabCap(KIT_Q[city.quality.name] || KIT_Q.low));
         // (an instanced mesh of one: the very program of the street props' fields)
-        this.mesh = new THREE.InstancedMesh(this.slab.geo, city.propMat, 1);
+        this.mesh = new THREE.InstancedMesh(this.slab.geo, kitMaterial(city), 1);
         this.mesh.setMatrixAt(0, new THREE.Matrix4());
         this.mesh.count = 1;
         this.mesh.name = 'building kit';
@@ -256,7 +288,7 @@ export class BuildingKit {
         const bs = this.mesh.boundingSphere;
         let near = false;
         for (const u of this.units.values()) if (u.range && !u.always) { near = true; break; }
-        if (near || !this.always.length) { bs.center.set(cx, 30, cz); bs.radius = Math.max(this.on ? this.q.r1 : 0, this.farR) + 140; }
+        if (near || !this.always.length) { bs.center.set(cx, 30, cz); bs.radius = Math.max(this.on ? (this.R1 || this.q.r1) : 0, this.farR) + 140; }
         else {
             let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
             for (const u of this.always) { x0 = Math.min(x0, u.x); x1 = Math.max(x1, u.x); z0 = Math.min(z0, u.z); z1 = Math.max(z1, u.z); }
@@ -272,7 +304,11 @@ export class BuildingKit {
         this.lastX = cx; this.lastZ = cz; this.wait = 0;
         const t0 = performance.now();
         let late = false;
-        const q = this.q, R1 = q.r1, near = [], change = [];
+        // (round 9) the rings by the size the pieces have on the screen and the frame floor (world/lod.js)
+        const q = this.q, S = lodK() * LOD.veg, R0 = q.r0 * S, R1 = q.r1 * S, near = [], change = [];
+        this.R1 = R1;
+        const w1 = Math.max(6, R1 * FADE), wn = Math.max(6, R1 * NEAR_ONLY * FADE);
+        KIT_BAND.value.set(R1 - w1, R1, R1 * NEAR_ONLY - wn, R1 * NEAR_ONLY);
         for (const list of this.byChunk.values()) {
             for (const u of list) {
                 const d = Math.max(0, Math.hypot(u.x - cx, u.z - cz) - u.r);
@@ -294,7 +330,7 @@ export class BuildingKit {
             if (!u.list) { if (performance.now() - t0 > PLAN_MS) { late = true; break; } this.place(u); }
             if (u.dead || !u.list.length) { u.want = -1; continue; }
             // 0 detailed, 1 simple, 2 simple without the small pieces (a unit at an edge keeps its level a little longer)
-            let lod = u.lastD <= q.r0 || (u.lod === 0 && u.lastD < q.r0 + 4) ? 0 : u.lastD <= R1 * NEAR_ONLY || (u.lod === 1 && u.lastD < R1 * NEAR_ONLY + 6) ? 1 : 2;
+            let lod = u.lastD <= R0 || (u.lod === 0 && u.lastD < R0 + 4) ? 0 : u.lastD <= R1 * NEAR_ONLY || (u.lod === 1 && u.lastD < R1 * NEAR_ONLY + 6) ? 1 : 2;
             let c = lod === 0 ? u.c0 : lod === 1 ? u.c1 : u.c2;
             if (c > budget && lod === 0) { lod = 1; c = u.c1; }
             if (c > budget && lod === 1) { lod = 2; c = u.c2; }
@@ -367,7 +403,7 @@ export class BuildingKit {
             this.filling = null;
             return true;
         }
-        const r = writePieces(u.list, F.gi, F.far, this.slab.pos.array, this.slab.nrm.array, this.slab.col.array, this.slab.mat.array, F.v, 127, 65535, 255, F.lim, F.i, end);
+        const r = writePieces(u.list, F.gi, F.far, this.slab.pos.array, this.slab.nrm.array, this.slab.col.array, this.slab.mat.array, F.v, 127, 65535, 255, F.lim, F.i, end, true);
         this.slab.mark(F.v, r.v - F.v);
         F.v = r.v; F.i = r.i;
         if (F.i < u.list.length) return false;
@@ -436,7 +472,8 @@ export class BuildingKit {
 
 // Copies the pieces of a list of placements, placed, into the arrays from vertex v (gi: the level of detail; skipNear: leave
 // out the pieces marked near). Normals, colours and material numbers are scaled by ns, cs, ms (the integer formats).
-export function writePieces(list, gi, skipNear, pa, na, ca, ma, v, ns, cs, ms, lim = 1e9, from = 0, end = Infinity) {
+// tagNear (round 9): aMat.x = 1 on the pieces marked near (the kit's fade, kitMaterial); 0 otherwise, as before
+export function writePieces(list, gi, skipNear, pa, na, ca, ma, v, ns, cs, ms, lim = 1e9, from = 0, end = Infinity, tagNear = false) {
     const pieces = KIT.pieces;
     const round = ns > 1 ? Math.round : (x) => x;
     let i = from;
@@ -451,6 +488,7 @@ export function writePieces(list, gi, skipNear, pa, na, ca, ma, v, ns, cs, ms, l
         const sx = o.sx, syy = o.sy, sz = o.sz, mitre = o.w > 0 && MITRE.has(o.p), W2 = o.w / 2;
         const t = o.tint, tr = t ? t[0] : 1, tg = t ? t[1] : 1, tb = t ? t[2] : 1;
         const ix = 1 / sx, iy = 1 / syy, iz = 1 / sz;
+        const tag = tagNear && o.near ? ms : 0;
         const gp = g.pos, gn = g.nrm, gc = g.col, gm = g.mat;
         for (let k = 0; k < g.n; k++) {
             const k3 = k * 3, k4 = k * 4;
@@ -472,7 +510,7 @@ export function writePieces(list, gi, skipNear, pa, na, ca, ma, v, ns, cs, ms, l
             ca[v * 3] = Math.min(cs, gc[k3] * (1 + (tr - 1) * m) * cs);
             ca[v * 3 + 1] = Math.min(cs, gc[k3 + 1] * (1 + (tg - 1) * m) * cs);
             ca[v * 3 + 2] = Math.min(cs, gc[k3 + 2] * (1 + (tb - 1) * m) * cs);
-            ma[v * 4] = 0;
+            ma[v * 4] = tag;
             ma[v * 4 + 1] = gm[k4] * ms;
             ma[v * 4 + 2] = gm[k4 + 1] * ms;
             ma[v * 4 + 3] = gm[k4 + 2] * ms;
