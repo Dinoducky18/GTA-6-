@@ -111,6 +111,7 @@ export class Squad {
         let k = 0;
         for (let i = 0; i < 4; i++) {
             if (i === g.who) continue;
+            if (this.absent && this.absent.has(i)) continue;      // CREW HEIST CALLS: not on this job (game/crewcall.js)
             const a = (k++ / 3) * Math.PI * 2 + 0.6;
             const m = this.makeMate(i, P.x + Math.cos(a) * 2.2, P.z + Math.sin(a) * 2.2);
             this.mates.push(m);

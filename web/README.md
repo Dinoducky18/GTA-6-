@@ -43,6 +43,8 @@ when it tries to save.
 | U | | hands up: give yourself up to the police |
 | Z (hold) | character wheel: point the mouse at one of the four, let go to become them (on a job of "The Four": at once, where they stand; the AI takes the one left) | the same |
 | ` (back-tick, hold) | | on a job of "The Four": the crew's orders menu: point the mouse at an order (or press 1 to 7) and let go (see "The Four") |
+| middle mouse button (hold, while aiming) | | focus: the world slows to 40 % while the focus meter lasts (5 s, fills again in 15 s; see "Slow-motion moments") |
+| any key but the steering keys | during a slow-motion moment: ends it early | the same |
 | J | the criminal record (also in the pause menu) | the same |
 | K | | say hello to another of your characters standing near (E does it too) |
 | C | camera: chase / bonnet | over the shoulder / eyes |
@@ -3475,6 +3477,40 @@ see `REPORT-sbs-r8-crew.md` for the numbers of the run reported):
 | revive | a downed member up in about 3 s; the downed player up in about 5 s |
 | frame cost, 12 police | the job's script time 0.7 to 1.2 ms a frame on average, 1.9 to 2.2 ms at the 95th percentile (the crew 0.5 to 0.9, the foes 0.2 to 0.3); nothing compiled |
 
+**Crew heists: the label and calling people in** (`game/crewcall.js`, round 9). The jobs of
+"The Four" are **crew heists**, labelled apart from every other **heist** (the story's and
+Cyrus Bellwether's): sky blue (#00ABEB) with an icon of three people on the map and the
+minimap, a legend entry and a map category of their own ("Crew heists"), a "Crew heists" tab
+and a "Crew heist" tag in the mission list (O), a sky-blue marker whose prompt starts "E: Crew
+heist ·", notifications that start "Crew heist ·", and a "Crew heists" section at the top of
+the phone's Jobs app (heists stay gold with a cash icon and say "Heist").
+
+Calling people in: the phone's **Crew** app (T, then Crew) or a character's page in Contacts
+("Ask to join the crew heist"). The calls are for the crew heist whose board is open, else the
+next one not done. Anyone of the other three and any of the twelve hired hands
+(`missions/cast.js` `SPECIALISTS`) can be rung; each answers in a line of their own:
+
+| Answer | When |
+| --- | --- |
+| yes | a part (a hand's own; a character's best free one by skill) and an ETA (15 s plus the drive from where they are to the board, 20 s to 2.5 min of game time); at zero they wait at the board |
+| busy | the hour: Mara 06-08, Dez 13-15, Lena 19-21, Tomas 01-03; each hand two hours of their own |
+| hurt | went down and out on the last crew heist: ten minutes of play |
+| wanted | the character has stars of their own |
+| already in | they said yes before |
+| full / part taken | three already coming (four with the player); a hand whose part someone has |
+
+A crew heist runs with 2, 3 or 4 people: the player and those already at the board when it
+starts (anyone still on the way is left out, with a message). With two, the one who came
+drives and the player does the other three parts; with three, an AI drives and the player
+takes the part nobody has. A hired hand takes the place of a character who is not coming:
+the AI is the same, with the hand's name, skill and look; the player cannot switch to a hand
+or to someone not on the job. The take is split by the number of people (a hand leaves with
+their share). Nobody called: the usual four, as before. The crew list is in the job's plan
+(`progress.missions.heists[id].call`: no change to the save format) and is spent when the
+job is done; the board shows it ("Your crew: n of 4") and the shares. One line in
+`squad.js` (`squad.absent`) leaves out whoever is not on the job; the AI is unchanged.
+Test: `node web/test/crewcall.mjs`.
+
 **Not done or not verified.** The banks have no rooms: the job happens on the pavement in
 front of the door, where the planters make a forecourt (as the crew heists, which also play
 at the kerb). The AI driver, alone, did not lose three stars in the test: it covers about a
@@ -3486,6 +3522,47 @@ player's (the AI driver is not drawn there). One frame of 110 to 170 ms was seen
 crew's update in each long fight, not in its thinking: probably a garbage collection, not
 proven. Played by script (`missions.auto()` for the steps the player would do, the AI for
 the rest), not by hand.
+
+## Slow-motion moments (`game/slowmo.js`, round 9)
+
+When something big happens near the player and on screen, the world slows to 22 to 30 % of
+its speed for 1.6 to 2.6 seconds and eases back. Everything that runs on the game's clock
+(physics, ragdolls, debris, particles, the AI, timers, the police) slows together: `game.frame()`
+multiplies its frame time by `game.slowmo.tick()` (one line, beside the tests' `timeScale`).
+Input is read every frame as always.
+
+| Moment | How it is noticed |
+| --- | --- |
+| a car blown up | `crime/fire.js` `explode()`: by the player, or within 25 m |
+| a blast with several things in it | `game/destruction.js` `blast()`: grenades, C-4, rockets, gas bottles, pumps, with 2 or more people, cars or the job's police in its radius (1 on Often) |
+| a big crash | the player's car loses more than 14 m/s within 0.3 s from above 22 m/s (about 80 km/h) |
+| a jump | the player's car off the ground for 0.45 s at over 14 m/s, 1.4 m above the ground |
+| the last enemy down | the crew heists' police and guards, or a mission's hostiles (three or more), go to none |
+| a long fall | the player on foot falling faster than 13 m/s (about 8 m) |
+| the vault | the vault door blown on a loud heist (`heists/steps.js`), the vault opened on a loud crew heist (`crew4/steps.js`) |
+| a road block | the player's car through a police road block (`crime/response.js` blocks) at over 15 m/s |
+
+The moment's camera: round the place, or beside a moving car (the side nearer the camera,
+a little ahead), turning 0.4 to 0.85 radians the way that stays clear; pulled in so that the
+line from the action to it is clear of buildings, held above the ground and never inside a
+wall (checked against the colliders each frame); blended in and out of the normal camera, a
+12 % zoom. The look: a stronger vignette, colour fringes, grain and a paler grade with warm
+highlights (numbers of the frame pipeline, `world/pbr/post.js`: no new shader), a motion-blur
+trail (a half-size copy of the last frames over the picture; not on Very low), black bars,
+the HUD dimmed. The sound: a low-pass on everything (down to 650 Hz), new one-shot sounds a
+little lower (detune), a thump going in and a breath of air coming out.
+
+Rules: a cool-down (Rare 45 s, Normal 20 s, Often 12 s); never in a menu, with the phone out
+or on a call, in a cut-scene or briefing, at a race's last two gates; only when the place is
+within 45 m (the player's own car and fall always) and on screen. Any key but the steering
+keys ends it early. Settings, Game: "Slow-motion moments" Off / Rare (the car blown up, the
+last enemy, the vault, the road block, a blast with four or more) / Normal (default) / Often.
+Focus (the player's own): hold the middle mouse button while aiming on foot, 40 % speed while
+the meter lasts (5 s, refills in 15 s), shown under the crosshair while aiming.
+
+Cost: nothing is added to the scene; idle it is a few comparisons a frame (0.3 µs measured).
+During a moment: the trail's copy of the frame (half size) and a few ray casts for the camera.
+Test: `node web/test/slowmo.mjs`.
 
 ## Buildings: inside, the shops, destruction
 

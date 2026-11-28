@@ -308,6 +308,7 @@ export const FOUR_STEPS = {
             if (o.prog >= 1) {
                 if (hk && hk !== 'player') S.say(hk, 'hackDone', 3);
                 F.props.vaultOpen();
+                if (m.approach === 'loud' && g.slowmo && o.V) g.slowmo.event('vault', { x: o.V.x, y: g.world.groundAt(o.V.x, o.V.z, 500), z: o.V.z }, {});      // SLOW-MOTION MOMENTS: the vault door swings in (game/slowmo.js)
                 return 'done';
             }
         },

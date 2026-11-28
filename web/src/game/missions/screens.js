@@ -70,14 +70,17 @@ export class MissionScreens {
         const ending = st.ending ? ENDINGS[st.ending] : null;
         let h = `<div class="chips">${chip('Story', ending ? `ended: ${ending.name}` : `Act ${act.n}, ${act.name}`)}${chip('Missions', `${missions.filter((d) => d.done).length}/${missions.length}`)}${chip('Heists', `${heists.filter((d) => d.done).length}/${heists.length}`)}${chip('Reputation', st.rep)}</div>`;
         h += `<p class="note">${esc(ending ? ending.text : act.blurb)}</p>`;
-        h += `<div class="tabs mtabs">${['all', 'open', 'done', 'heists'].map((f) => `<button data-do="filter" data-v="${f}" class="${this.filter === f ? 'on' : ''}">${{ all: 'All', open: 'To do', done: 'Done', heists: 'Heists' }[f]}</button>`).join('')}</div>`;
-        const show = (d) => this.filter === 'all' || (this.filter === 'open' && !d.done && d.kind !== 'setup') || (this.filter === 'done' && d.done) || (this.filter === 'heists' && (d.kind === 'heist' || d.kind === 'setup'));
+        // CREW HEIST LABELS (game/crewcall.js): the crew heists have a tab and a name of their own
+        const tagOf = (d) => (M.heistTag ? M.heistTag(M.defs.get(d.id)) : null);
+        h += `<div class="tabs mtabs">${['all', 'open', 'done', 'heists', 'crew'].map((f) => `<button data-do="filter" data-v="${f}" class="${this.filter === f ? 'on' : ''}">${{ all: 'All', open: 'To do', done: 'Done', heists: 'Heists', crew: 'Crew heists' }[f]}</button>`).join('')}</div>`;
+        const show = (d) => this.filter === 'all' || (this.filter === 'open' && !d.done && d.kind !== 'setup') || (this.filter === 'done' && d.done) || (this.filter === 'heists' && (d.kind === 'heist' || d.kind === 'setup') && !(tagOf(d) || {}).crew) || (this.filter === 'crew' && !!(tagOf(d) || {}).crew);
         for (let c = 0; c < 3; c++) {
             const rows = list.filter((d) => d.county === c && show(d));
             if (!rows.length) continue;
             h += `<h3 class="mcounty">${esc(COUNTY_LONG[c])}</h3><div class="list">`;
             for (const d of rows) {
-                const kind = d.kind === 'heist' ? 'Heist' : d.kind === 'setup' ? 'Heist set-up' : d.kind === 'story' ? 'Story' : 'Side job';
+                const tg = tagOf(d);
+                const kind = tg ? `<b class="crewtag${tg.crew ? '' : ' solo'}">${tg.kind}</b>` : d.kind === 'heist' ? 'Heist' : d.kind === 'setup' ? 'Heist set-up' : d.kind === 'story' ? 'Story' : 'Side job';
                 const who = d.who ? `for ${d.who.map((i) => PLAYERS[i]).join(' or ')}` : 'anyone of the four';
                 const state = d.done ? `done${d.best ? `, best ${fmtT(d.best)}` : ''}` : d.locked ? 'locked' : 'open';
                 const acts = [];

@@ -213,6 +213,7 @@ export class Post {
         f.aberration = 0.0065 * f.speed;
         f.drops = this.fx.drops && s.lensDrops !== false && !reduced && g.state === 'playing' ? sstep(0.55, 0.95, w.rain) * 0.9 : 0;
         f.grain = s.grain ? 0.035 : 0;
+        if (g.slowmo && g.slowmo.w > 0) g.slowmo.grade(f);      // SLOW-MOTION MOMENTS: vignette, fringes, grain, a paler grade (game/slowmo.js)
         // bloom: lamps and windows glow more at night, the sun's glare by day
         f.threshold = 4.0 - 2.6 * night;
         f.knee = f.threshold * 0.5;

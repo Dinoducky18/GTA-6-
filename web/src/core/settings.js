@@ -122,6 +122,7 @@ export const DEFAULTS = {
     crossColor: 'white',   // white, aqua, gold, pink, green
     crossSize: 1,          // 0.7 to 1.6
     hitSound: true,        // a short tick when a shot lands on something that counts
+    slowmo: 'normal',      // slow-motion moments (game/slowmo.js): 'off' | 'rare' | 'normal' | 'often'
 };
 
 // Storage keys. The game was called Neon Harbor before it was SBS - Sandbox Simulator:

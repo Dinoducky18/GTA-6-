@@ -336,6 +336,7 @@ export const HEIST_STEPS = {
                     const x = o.p.x + 2.5, z = o.p.z + 2.5, y = g.world.groundAt(x, z, P.y + 3) + 1;
                     try { D.fx.fireball(x, y, z, 2.5); if (g.audio && g.audio.explosion) g.audio.explosion(x, y, z, 1.2); if (g.rig) g.rig.addShake(0.8); } catch (e) { /* the effects are someone else's */ }
                 }
+                if (o.charges && m.approach === 'loud' && g.slowmo) g.slowmo.event('vault', { x: o.p.x, y: g.world.groundAt(o.p.x, o.p.z, P.y + 3), z: o.p.z }, {});      // SLOW-MOTION MOMENTS: the vault door blows (game/slowmo.js)
                 if (g.crimes && m.approach === 'loud') g.crimes.setWanted(Math.max((h.stars || {}).loud || 4, g.police ? g.police.wanted : 0), o.charges ? 'A vault was blown' : 'A vault was drilled', { desc: true, gun: true });
             }
             return r;

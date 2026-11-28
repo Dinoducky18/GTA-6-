@@ -394,7 +394,7 @@ export class Heists {
             if (M.locked(def)) continue;
             st.flags[k] = 1;
             const wp = this.boardAt(h);
-            if (g.phone && g.phone.notify) g.phone.notify({ from: 'Cyrus Bellwether', text: FIXER_TEXTS[h.id] || h.blurb, wp });
+            if (g.phone && g.phone.notify) g.phone.notify({ from: 'Cyrus Bellwether', text: `Heist · ${FIXER_TEXTS[h.id] || h.blurb}`, wp });      // (the kind of job in front: game/crewcall.js labels)
             else g.ui.toast(`Cyrus Bellwether: *${h.name}*`, { kind: 'mission', key: 'offer', secs: 4 });
             if (!st.offered[h.id]) st.offered[h.id] = 'Cyrus Bellwether';
             break;      // one at a time

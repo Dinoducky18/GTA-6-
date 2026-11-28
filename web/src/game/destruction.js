@@ -699,6 +699,14 @@ export class Destruction {
             if (v.crash) v.crash(x, y, z, (vp.x - x) / (d || 1), (vp.z - z) / (d || 1), 8 + 18 * k);
         }
         { const R = g.crimes && g.crimes.response; if (R && R.heliBlast) R.heliBlast(x, y, z, radius, energy, !!opts.byPlayer); }
+        // SLOW-MOTION MOMENTS (game/slowmo.js): a blast that catches several things (people, cars, the job's police)
+        if (g.slowmo && !opts.quiet) {
+            let caught = 0;
+            if (g.peds) g.peds.forNear(x, z, radius, () => { caught++; });
+            for (const v of g.vehicles) { const vp = v.pos || v.group.position; if (Math.hypot(vp.x - x, vp.z - z) < radius + 2) caught++; }
+            if (g.four && g.four.foes) for (const f of g.four.foes.list) if (f.alive && Math.hypot(f.x - x, f.z - z) < radius) caught++;
+            g.slowmo.event('blast', { x, y, z }, { byPlayer: !!opts.byPlayer, caught });
+        }
         if (g.police && opts.byPlayer) g.police.crime('shootped', P);
         // fire catches where the blast was
         if (!opts.noFire && energy >= 300) { this.ignite(x, y, z); if (energy > 1200) for (let i = 0; i < 3; i++) this.ignite(x + (Math.random() - 0.5) * radius, y, z + (Math.random() - 0.5) * radius); }

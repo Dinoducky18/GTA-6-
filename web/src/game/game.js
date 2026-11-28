@@ -64,6 +64,8 @@ import { installStores } from './stores.js';     // the real stores: Walmart, Ta
 import { installSocial } from './social/social.js';     // viral clips, the feed, fame, the news
 import { CATS } from '../ui/maps.js';
 import { flushSoftCages } from '../vehicles/cage.js';
+import { installSlowMo } from './slowmo.js';     // SLOW-MOTION MOMENTS (round 9)
+import { installCrewCall } from './crewcall.js'; // CREW HEIST CALLS and labels (round 9)
 
 const WAKE_WANT = { whole: false, urgent: true };
 const FIXED = 1 / 120;
@@ -317,6 +319,8 @@ export class Game {
         installFour(this);        // "The Four": bank jobs with all four characters and the AI crew (crew4/)
         installSkills(this);      // skills that grow with use (skills.js)
         installSideLife(this);    // more things to do: the beach, street life, odd jobs, off-road park, raceway (sidelife.js)
+        installSlowMo(this);      // SLOW-MOTION MOMENTS: big moments slow the world (slowmo.js)
+        installCrewCall(this);    // CREW HEIST CALLS: call people in for a crew heist, its labels (crewcall.js)
         this.applyLevel();
     }
 
@@ -1069,6 +1073,8 @@ export class Game {
         this.rawDt = dt;
         if (dt > 0.2) dt = 0.2;
         if (this.timeScale) dt *= this.timeScale;      // slow motion, for the tests' frame sequences
+        // SLOW-MOTION MOMENTS (game/slowmo.js): the world's time slows for a big moment (1 when none)
+        if (this.slowmo) dt *= this.slowmo.tick(this.rawDt);
         this.realTime += dt;
         const input = this.input;
         input.poll();
@@ -1155,6 +1161,7 @@ export class Game {
         else if (still) { /* the picture on screen is still right */ }
         else if (this.post) this.post.render(this.scene, this.camera, this.world.sky.night);
         else this.renderer.render(this.scene, this.camera);
+        if (this.slowmo && this.slowmo.on) this.slowmo.afterDraw();      // SLOW-MOTION MOMENTS: the motion-blur trail (slowmo.js)
         pt = P.lap('draw', pt);
         input.endFrame();
         P.frame(interval, script, this.renderer, playing);
@@ -1296,6 +1303,7 @@ export class Game {
         else this.rig.foot(this.player, dt, input, this.weapons.aimView());
         if (this.interiors) this.interiors.fixCamera(this.camera, this.rig);      // indoors the camera stays in the room
         if (this.venues) this.venues.afterCamera(this.camera, dt);                // the sway of a drink (venues.js)
+        if (this.slowmo && this.slowmo.on) this.slowmo.camera(this.camera);       // SLOW-MOTION MOMENTS: the moment's camera (slowmo.js)
         if (this.debugCam) {
             // a fixed viewpoint for screenshots and tests: { x, y, z, yaw, pitch }
             const d = this.debugCam;

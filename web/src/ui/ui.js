@@ -245,6 +245,9 @@ export class UI {
         row('Chevrons on the road', toggle('navChevrons'), 'A line of arrows on the road ahead while a route is set and you are driving.');
         row('Blood', select('blood', [true, false], ['On', 'Off']));
         row('Aim when firing', select('autoAim', [true, false], ['On', 'Off']));
+        // SLOW-MOTION MOMENTS (game/slowmo.js)
+        row('Slow-motion moments', select('slowmo', ['off', 'rare', 'normal', 'often'], ['Off', 'Rare: only the biggest moments', 'Normal', 'Often']),
+            'A car blown up, a big crash, a jump, the last enemy down: the world slows for two or three seconds with a camera of its own. Any key (but steering) ends it early. At most one every 20 s on Normal (45 s Rare, 12 s Often).');
         row('Frame counter', toggle('showFps'), 'Frames a second in the top-left corner, with the slowest 1 % of frames.');
 
         section('Sound');

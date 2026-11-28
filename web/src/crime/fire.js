@@ -516,6 +516,7 @@ export class Fire {
         if (d && d.damageAt) { try { d.damageAt(P.x, P.y, P.z, 8, 1500, 'blast'); } catch (e) { /* the other system's business */ } }      // (kilojoules: as a fuel pump, game/destruction.js)
         this.blast(P.x, P.y, P.z, 8.5, 95, by, car, gen + 1);
         if (this.crimes) this.crimes.loud(P, 170, 'explosion', by === 'player');
+        if (g.slowmo) g.slowmo.event('carBlast', P, { byPlayer: by === 'player' });      // SLOW-MOTION MOMENTS: a car goes up (game/slowmo.js)
     }
 
     // Everything within r of a blast.
