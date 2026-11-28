@@ -10,7 +10,7 @@
 | Streets | 11,524 road pieces with their real names, 407 junctions with traffic lights, 2,851 one-way pieces; the MacArthur, Venetian and Julia Tuttle causeways |
 | Buildings | 27,015 building boxes on the real footprints, with real or estimated heights |
 | Named places | 2,660 real shops, restaurants, bars and hotels; 2,238 show their name on their building as lettering |
-| Driving | GPS route from Brickell over the MacArthur Causeway to Ocean Drive works and is tested (with one honest limit: see 4.0) |
+| Driving | GPS route from Brickell over the MacArthur Causeway to Ocean Drive works and is tested (with one limit: see 7.2) |
 | Old saves and old places | Nothing on the old map moved. Every old activity, postcard, package, stunt ramp, shop and property keeps its place and its id (checked against the build before this work) |
 | Frame cost | The Miami streets cost fewer draw calls than today's Downtown Core at every level measured; memory at start-up is about 60 MB (lite) to 100 MB (full) higher (Needs Discussion) |
 | Credit | "Map data © OpenStreetMap contributors, ODbL" is on the title screen, on the map in the pause menu and in the README |
