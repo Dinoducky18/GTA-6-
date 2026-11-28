@@ -1,0 +1,209 @@
+// Temporal upscaling (round 9). The scene is drawn smaller than the canvas, each frame from a camera moved by
+// a different fraction of a pixel (jitter), and a full-size picture is rebuilt from the last several frames:
+//
+//   jitter     a Halton (2, 3) sequence of sub-pixel offsets, more phases the smaller the scene is drawn
+//              (8 / share^2: 14 at Quality, 18 at Balanced, 32 at Performance), put into the projection for
+//              the scene pass (and the occlusion pass that reads its depth) and taken out again after
+//   resolve    one pass at the canvas's size: for every canvas pixel
+//                - the current frame's samples round it (3 x 3 of the small picture), each weighed by how near
+//                  its jittered position falls to this pixel: the new colour and how much it is worth
+//                - where this pixel was last frame, from the depth: the camera's motion (reprojection), and
+//                  a second guess that it did not move on screen at all (what the camera follows: the player's
+//                  car); the history's own depth says which guess is right, or that neither is (something that
+//                  moves by itself, or was hidden last frame: then mostly the new frame is taken)
+//                - the history there (a 5-tap Catmull-Rom filter: sharp, no blur building up over frames),
+//                  clipped into the colour range of the current samples round it (neighbourhood clamping in
+//                  YCoCg, mean +- a deviation: what was not there a moment ago cannot stay: no ghost trails)
+//                - blended, 5 to 25 % new per frame by the sample's weight, less flicker on bright pixels
+//              The result (colour, and the depth in alpha for the next frame's check) is the next history.
+//   present    the history to the canvas with a light contrast-adaptive sharpen and the last dither
+//              (grade.js, the edge-smoothing pass's sharpen branch: no new program)
+// The picture enters after the composite (tone-mapped, graded): bloom, occlusion and the grade still run at the
+// small size; the HUD and text are the page's, at full size. Two history targets of the canvas's size (16-bit
+// float, 8 bytes a pixel each) are the memory it costs.
+
+import * as THREE from 'three';
+import { Target } from './fsq.js';
+
+// Settings, Picture, Upscaling: the share of the canvas's width and height the scene is drawn at.
+export const UPSCALE = { off: 0, quality: 0.77, balanced: 0.67, performance: 0.5 };
+export const UPSCALE_NAMES = { off: 'Off', quality: 'Quality (about 77 %)', balanced: 'Balanced (about 67 %)', performance: 'Performance (50 %)' };
+
+const RESOLVE_FRAG = /* glsl */`
+uniform sampler2D tCur; uniform vec2 uCurSize;          // the composited small picture, its used size in texels
+uniform highp sampler2D tDepth;                         // the scene's depth, same texels
+uniform sampler2D tHist; uniform vec4 uH;               // the history (canvas size): st (used / allocated, last texel)
+uniform vec2 uOut;                                      // the canvas size
+uniform vec2 uJit;                                      // minus this frame's jitter, in small-picture texels
+uniform mat4 uInvProj; uniform mat4 uToPrev;            // clip -> view (this frame), view -> last frame's clip
+uniform vec4 uProj;                                     // near, far, reset (1: no history), clamp width
+float linZ(float d) { float n = uProj.x, f = uProj.y; return (2.0 * n * f) / (f + n - (d * 2.0 - 1.0) * (f - n)); }
+vec3 toYCoCg(vec3 c) { return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25))); }
+vec3 fromYCoCg(vec3 c) { return vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
+vec4 hist(vec2 uv) { return texture(tHist, clamp(uv, vec2(0.0), vec2(1.0)) * uH.xy); }
+// Catmull-Rom from 5 bilinear taps (the four corner taps of the 9 are left out: their weights are tiny)
+vec3 histSharp(vec2 uv) {
+    vec2 sz = uOut, p = uv * sz, c = floor(p - 0.5) + 0.5, f = p - c;
+    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+    vec2 w12 = w1 + w2, t12 = (c + w2 / w12) / sz, t0 = (c - 1.0) / sz, t3 = (c + 2.0) / sz;
+    vec3 r = hist(vec2(t12.x, t0.y)).rgb * (w12.x * w0.y) + hist(vec2(t0.x, t12.y)).rgb * (w0.x * w12.y) + hist(t12).rgb * (w12.x * w12.y)
+           + hist(vec2(t3.x, t12.y)).rgb * (w3.x * w12.y) + hist(vec2(t12.x, t3.y)).rgb * (w12.x * w3.y);
+    float ws = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
+    return max(r / ws, vec3(0.0));
+}
+// how far off the history's depth is from what a guess says it should be (relative; the best of the 2 x 2 texels round it)
+float depthErr(vec2 uv, float want) {
+    vec2 p = uv * uOut - 0.5; ivec2 i = ivec2(floor(p)), mx = ivec2(uOut) - 1;
+    float e = 1e9;
+    for (int k = 0; k < 4; k++) { float d = texelFetch(tHist, clamp(i + ivec2(k & 1, k >> 1), ivec2(0), mx), 0).a; e = min(e, abs(d - want)); }
+    return e / max(want, 0.5);
+}
+void main() {
+    ivec2 mxc = ivec2(uCurSize) - 1;
+    // this canvas pixel in the small picture's texels, the jitter taken out
+    vec2 q = vUv * uCurSize + uJit;
+    ivec2 k0 = ivec2(floor(q));
+    vec2 f = q - floor(q) - 0.5;
+    // ---- the current samples round it: the new colour, its worth, the colour range
+    vec3 sum = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), mn = vec3(1e5), mx = vec3(-1e5);
+    float wsum = 0.0, wnear = 0.0, dmin = 1.0;
+    float outPx = uOut.x / uCurSize.x;          // canvas pixels per small-picture texel
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+        ivec2 t = clamp(k0 + ivec2(i, j), ivec2(0), mxc);
+        vec3 c = texelFetch(tCur, t, 0).rgb;
+        vec2 d = f - vec2(float(i), float(j));
+        float w = exp(-2.29 * dot(d, d));
+        sum += c * w; wsum += w;
+        // (the nearest sample's distance in canvas pixels: a sample right on this pixel is worth most)
+        wnear = max(wnear, exp(-2.29 * dot(d * outPx, d * outPx)));
+        vec3 y = toYCoCg(c);
+        m1 += y; m2 += y * y; mn = min(mn, y); mx = max(mx, y);
+        if ((i == 0 || j == 0)) dmin = min(dmin, texelFetch(tDepth, t, 0).x);
+    }
+    vec3 cur = sum / wsum;
+    float dc = texelFetch(tDepth, k0, 0).x;
+    float zc = linZ(dc);
+    // ---- where it was: the camera's motion, from the nearest depth round it (edges follow what is in front)
+    vec4 ndc = vec4(vUv * 2.0 - 1.0, dmin * 2.0 - 1.0, 1.0);
+    vec4 vh = uInvProj * ndc; vec3 vp = vh.xyz / vh.w;
+    vec4 pc = uToPrev * vec4(vp, 1.0);
+    vec2 uvA = pc.xy / pc.w * 0.5 + 0.5;
+    float zA = pc.w, zN = -vp.z;
+    bool inA = all(greaterThan(uvA, vec2(0.0))) && all(lessThan(uvA, vec2(1.0))) && pc.w > 0.0;
+    float eA = inA ? depthErr(uvA, zA) : 1e9;
+    float eB = depthErr(vUv, zN);
+    // the camera's motion first; staying put on screen (what the camera follows) when that does not fit
+    float tol = 0.03 + 0.02 * smoothstep(200.0, 2000.0, zN);
+    vec2 uvH = vUv; float valid = 0.0;
+    if (eA < tol) { uvH = uvA; valid = 1.0; } else if (eB < tol * 0.7) { uvH = vUv; valid = 1.0; } else if (inA) { uvH = uvA; }
+    if (uProj.z > 0.5) { o = vec4(cur, zc); return; }
+    // ---- the history there, clipped into the range of what is here now
+    vec3 h = toYCoCg(histSharp(uvH));
+    vec3 mean = m1 / 9.0, sd = sqrt(max(m2 / 9.0 - mean * mean, vec3(0.0)));
+    float motion = length((uvH - vUv) * uOut);
+    float g = uProj.w * mix(1.0, 0.75, smoothstep(2.0, 24.0, motion)) * mix(0.8, 1.0, valid);
+    vec3 bmn = max(mn, mean - g * sd), bmx = min(mx, mean + g * sd);
+    vec3 cc = 0.5 * (bmx + bmn), ext = 0.5 * (bmx - bmn) + 1e-4, dv = h - cc;
+    vec3 a3 = abs(dv / ext);
+    float sc = max(a3.x, max(a3.y, a3.z));
+    if (sc > 1.0) h = cc + dv / sc;
+    vec3 hc = fromYCoCg(h);
+    // ---- blend: the new sample's share by how near it fell; where the history did not fit, mostly new
+    float a = mix(0.05, 0.25, wnear);
+    a = mix(0.55, a, valid);
+    // (less flicker: bright pixels count less, Karis' weighting)
+    float wc = a / (1.0 + max(cur.r, max(cur.g, cur.b))), wh = (1.0 - a) / (1.0 + max(hc.r, max(hc.g, hc.b)));
+    vec3 res = (cur * wc + hc * wh) / (wc + wh);
+    if (any(isnan(res)) || any(isinf(res))) res = cur;
+    o = vec4(res, zc);
+}`;
+
+const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
+
+export class Taa {
+    constructor(fs) {
+        this.fs = fs;
+        this.hist = [null, null]; this.flip = 0;
+        this.mResolve = fs.material('taa resolve', RESOLVE_FRAG, {
+            tCur: { value: null }, uCurSize: { value: new THREE.Vector2(1, 1) }, tDepth: { value: null },
+            tHist: { value: null }, uH: { value: new THREE.Vector4(1, 1, 1, 1) }, uOut: { value: new THREE.Vector2(1, 1) },
+            uJit: { value: new THREE.Vector2() }, uInvProj: { value: new THREE.Matrix4() }, uToPrev: { value: new THREE.Matrix4() },
+            uProj: { value: new THREE.Vector4(0.3, 16000, 1, 1.15) },
+        });
+        this.share = 0;                    // the share of the canvas the scene is drawn at (0: off)
+        this.index = 0;                    // the jitter phase
+        this.jit = new THREE.Vector2();    // this frame's jitter, small-picture texels
+        this.saved = new THREE.Matrix4();
+        this.jittered = false;
+        this.prevVP = new THREE.Matrix4();
+        this.prevPos = new THREE.Vector3(); this.prevDir = new THREE.Vector3();
+        this.reset = true;
+        this.resets = 0;
+        this._m = new THREE.Matrix4(); this._v = new THREE.Vector3(); this._d = new THREE.Vector3();
+    }
+
+    allocate(W, H) {
+        this.release();
+        this.hist = [new Target('upscaling history a', W, H, { filter: THREE.LinearFilter }), new Target('upscaling history b', W, H, { filter: THREE.LinearFilter })];
+        this.reset = true;
+    }
+    release() { for (const t of this.hist) if (t) t.dispose(); this.hist = [null, null]; }
+    get targets() { return this.hist[0] ? [this.hist[0], this.hist[1]] : []; }
+    get ready() { return !!this.hist[0]; }
+
+    // Sub-pixel offset of the projection for the scene pass. w, h: the size the scene is drawn at.
+    jitter(camera, w, h) {
+        const n = Math.max(8, Math.min(32, Math.round(8 / Math.max(0.25, this.share * this.share))));
+        this.index = (this.index % n) + 1;
+        this.jit.set(halton(this.index, 2) - 0.5, halton(this.index, 3) - 0.5);
+        const e = camera.projectionMatrix.elements;
+        this.saved.copy(camera.projectionMatrix);
+        // (the picture moves by -jit texels: the rendered texel k then holds what is at k + 0.5 + jit unjittered)
+        e[8] += this.jit.x * 2 / w; e[9] += this.jit.y * 2 / h;
+        camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+        this.jittered = true;
+    }
+    unjitter(camera) {
+        if (!this.jittered) return;
+        camera.projectionMatrix.copy(this.saved);
+        camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+        this.jittered = false;
+    }
+
+    // A camera cut (a teleport, a change of view): the history is dropped.
+    cut(camera) {
+        const p = camera.getWorldPosition(this._v), d = camera.getWorldDirection(this._d);
+        const jump = p.distanceTo(this.prevPos) > 30 || d.dot(this.prevDir) < 0.5;
+        this.prevPos.copy(p); this.prevDir.copy(d);
+        return jump;
+    }
+
+    // cur: the composited picture (Target, used w x h), depth: the scene's depth texture. Returns the new history.
+    resolve(cur, depth, camera) {
+        const u = this.mResolve.uniforms, prev = this.hist[this.flip], next = this.hist[1 - this.flip];
+        const reset = this.reset || this.cut(camera);
+        if (reset) this.resets++;
+        u.tCur.value = cur.texture; u.uCurSize.value.set(cur.w, cur.h); u.tDepth.value = depth;
+        u.tHist.value = prev.texture; u.uH.value.copy(prev.st); u.uOut.value.set(next.w, next.h);
+        u.uJit.value.copy(this.jit).negate();
+        // (the projection without the jitter: the matrices are this frame's, worked out in double precision here)
+        u.uInvProj.value.copy(camera.projectionMatrixInverse);
+        u.uToPrev.value.multiplyMatrices(this.prevVP, camera.matrixWorld);
+        u.uProj.value.set(camera.near, camera.far, reset ? 1 : 0, 1.15);
+        this.fs.draw(this.mResolve, next);
+        this.prevVP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+        this.flip = 1 - this.flip;
+        this.reset = false;
+        return next;
+    }
+
+    // The program before play (behind the loading screen) when no history is allocated yet.
+    warm(cur, depth, camera) {
+        if (this.ready) return;
+        const t = new Target('upscaling warm', 4, 4);
+        const u = this.mResolve.uniforms;
+        u.tCur.value = cur.texture; u.tDepth.value = depth; u.tHist.value = cur.texture;
+        this.fs.draw(this.mResolve, t);
+        t.dispose();
+    }
+}

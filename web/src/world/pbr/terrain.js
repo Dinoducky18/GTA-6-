@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { WORLD } from '../plan.js';
 import { fbm2, smoothstep } from '../../core/rng.js';
 import { pbrInject, surfUniforms, surfDefines } from './inject.js';
+import { detailUniforms, DETAIL_GLSL } from './detail.js';     // (round 9: near detail)
 import { ZONE } from './zones.js';
 import { noteTexture } from '../../assets/textures.js';
 
@@ -120,7 +121,7 @@ export function pbrTerrainMaterial(P, albedo, splat) {
         key: 'terrain', fade: false,
         defines: { ...surfDefines(P), L_GRASS: L.grass, L_FOREST: L.forest, L_SAND: L.sand, L_GRAVEL: L.gravel, L_DIRT: L.dirt, L_ROCK: L.rock, L_CONC: L.concreteFloor, L_PAVE: L.plazaStone, L_COBBLE: L.cobble, L_LEAVES: L.forestLeaves, L_DRY: L.dryGrass, L_DESERT: L.desert },
         uniforms: {
-            ...surfUniforms(P), uAlbedo: { value: albedo },
+            ...surfUniforms(P), ...detailUniforms(), uAlbedo: { value: albedo },
             uSplatA: { value: splat[0] }, uSplatB: { value: splat[1] }, uSplatC: { value: splat[2] },
             uWet: mat.userData.uWet,
             uWorld: { value: new THREE.Vector4(WORLD.x0, WORLD.z0, WORLD.x1 - WORLD.x0, WORLD.z1 - WORLD.z0) },
@@ -128,6 +129,7 @@ export function pbrTerrainMaterial(P, albedo, splat) {
         fragDecl: /* glsl */`
             uniform sampler2D uAlbedo; uniform sampler2D uSplatA; uniform sampler2D uSplatB; uniform sampler2D uSplatC;
             uniform float uWet; uniform vec4 uWorld;
+            ${DETAIL_GLSL}
             vec3 tC; vec3 tN; float tR; float tA; float tSum;
             void tAdd(int layer, float w, vec3 tint, vec2 p, vec2 dx, vec2 dy) {
                 if (w < 0.02) return;
@@ -184,6 +186,8 @@ export function pbrTerrainMaterial(P, albedo, splat) {
             diffuseColor.rgb *= base;
             pbrRough = mix(tR / tSum, tR / tSum * 0.55, uWet * (0.5 + 0.5 * min(1.0, paved)));
             pbrAO = mix(1.0, tA / tSum, 0.75);
+            // (round 9) soil and pebbles, or the pores of paved yards, near the camera
+            { float detCav = 1.0; tN = nhDetailN(normalize(tN), vPW.xz / 0.8, min(1.0, paved) > 0.5 ? 1.0 : 3.0, 0.8, nhDetW(vPW) * (1.0 - wRock * 0.5), vPW, detCav); pbrAO *= detCav; }
             pbrN = surfWorld(normalize(tN), vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0), N, 0.9);`,
     });
 }

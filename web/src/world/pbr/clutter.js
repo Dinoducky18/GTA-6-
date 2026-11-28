@@ -191,6 +191,11 @@ export class Grass {
         if (!this.ok) return;
         this.plan = city.plan; this.masks = P.masks; this.q = q;
         this.cap = Math.ceil(Math.PI * q.r * q.r / (q.cell * q.cell) * 0.75);
+        // (round 9) room for the denser nearest ring (setDense): a second tuft per cell within 40 % of the radius
+        this.dense = false; this.layDense = false;
+        this.uDense = { value: 0 }; this.uSplit = { value: 1e9 };
+        this.exBuf = new Float32Array(Math.ceil(Math.PI * (q.r * 0.4) ** 2 / (q.cell * q.cell) * 0.75) * 8);
+        this.cap += Math.ceil(Math.PI * (q.r * 0.4) ** 2 / (q.cell * q.cell) * 0.75);
         // three crossed cards of blades; the normal points up, so a tuft is lit like the lawn
         const pos = [], uv = [], nor = [], idx = [];
         for (let k = 0; k < 3; k++) {
@@ -208,15 +213,16 @@ export class Grass {
         const mat = new THREE.MeshStandardMaterial({ map: pixelTexture(at.data, at.size, at.size, { aniso: 2 }), alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.9, metalness: 0, alphaToCoverage: !!city.quality.antialias });
         this.uTime = { value: 0 }; this.uCam = { value: new THREE.Vector3() };
         mat.onBeforeCompile = (sh) => {
-            sh.uniforms.uTime = this.uTime; sh.uniforms.uCam = this.uCam; sh.uniforms.uR = { value: q.r };
+            sh.uniforms.uTime = this.uTime; sh.uniforms.uCam = this.uCam; sh.uniforms.uR = { value: q.r }; sh.uniforms.uDense = this.uDense; sh.uniforms.uSplit = this.uSplit;
             sh.vertexShader = sh.vertexShader
-                .replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uCam; uniform float uR;')
+                .replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uCam; uniform float uR; uniform float uDense; uniform float uSplit;')
                 .replace('#include <begin_vertex>', `#include <begin_vertex>
                     {
                         vec3 ip = instanceMatrix[3].xyz;
                         float d = distance(ip.xz, uCam.xz);
                         // tufts shrink into the ground towards the edge of the patch: nothing pops
                         transformed.y *= smoothstep(uR, uR * 0.6, d);
+                        if (float(gl_InstanceID) >= uSplit) transformed.y *= uDense;      // (round 9: the denser nearest ring)
                         float w = sin(uTime * 1.7 + ip.x * 0.7 + ip.z * 0.5) + 0.5 * sin(uTime * 3.1 + ip.z * 1.3);
                         transformed.x += w * 0.07 * position.y; transformed.z += w * 0.04 * position.y;
                     }`);
@@ -230,9 +236,16 @@ export class Grass {
         this.lastX = 1e9; this.lastZ = 1e9;
     }
 
+    // (round 9) twice the tufts in the nearest ring, where the frame has room for it (world/pbr/post.js: High and Ultra
+    // with temporal upscaling; the frame floor's first step takes it back). The patch is laid again at once.
+    setDense(on) { if (!this.ok || this.dense === on) return; this.dense = on; if (on) { this.layDense = true; this.lastX = 1e9; } }
+
     update(dt, cam, wind) {
         if (!this.ok) return;
         this.uTime.value += dt * (0.6 + wind);
+        // (round 9) the nearest ring's extra tufts grow in or shrink away over about a second; gone: laid no more
+        const dv = this.uDense.value, dt2 = this.dense ? 1 : 0;
+        if (dv !== dt2) { this.uDense.value = dt2 > dv ? Math.min(1, dv + dt) : Math.max(0, dv - dt); if (!this.dense && this.uDense.value === 0 && this.layDense) { this.layDense = false; this.lastX = 1e9; } }
         this.uCam.value.copy(cam);
         const dx = cam.x - this.lastX, dz = cam.z - this.lastZ;
         if (dx * dx + dz * dz < 25) return;
@@ -240,7 +253,7 @@ export class Grass {
         const { r, cell } = this.q, M = this.masks, plan = this.plan;
         const arr = this.mesh.instanceMatrix.array, col = this.mesh.instanceColor.array;
         const i0 = Math.floor((cam.x - r) / cell), i1 = Math.ceil((cam.x + r) / cell), j0 = Math.floor((cam.z - r) / cell), j1 = Math.ceil((cam.z + r) / cell);
-        let n = 0;
+        let n = 0, ne = 0;
         const cap = this.cap, r2 = r * r;
         for (let j = j0; j <= j1 && n < cap; j++) for (let i = i0; i <= i1 && n < cap; i++) {
             const h1 = hash2(i, j, 77);
@@ -262,6 +275,23 @@ export class Grass {
             if (t === 3) { col[n * 3] = 1.9 * g; col[n * 3 + 1] = 1.5 * g; col[n * 3 + 2] = 0.55 * g; }
             else { col[n * 3] = 0.85 * g + (t === 1 ? 0.25 : 0); col[n * 3 + 1] = (t === 4 ? 1.2 : 1.05) * g; col[n * 3 + 2] = 0.6 * g; }
             n++;
+            // (round 9) the nearest ring: a second, smaller tuft in the same cell, its own place and turn; laid after the
+            // others (index >= uSplit) so that the shader can grow them in and out (uDense): nothing pops
+            if (this.layDense && ddx * ddx + ddz * ddz < r2 * 0.16 && ne < this.exBuf.length / 8) {
+                const h3 = hash2(i, j, 81), x2 = (i + ((h1 + 0.5) % 1)) * cell, z2 = (j + hash2(i, j, 82)) * cell, E = this.exBuf, q8 = ne * 8;
+                E[q8] = x2; E[q8 + 1] = z2; E[q8 + 2] = h3 * 6.283; E[q8 + 3] = w * 0.8; E[q8 + 4] = hgt * (0.8 + 0.3 * h3);
+                E[q8 + 5] = col[(n - 1) * 3] * 0.95; E[q8 + 6] = col[(n - 1) * 3 + 1]; E[q8 + 7] = col[(n - 1) * 3 + 2] * 0.95;
+                ne++;
+            }
+        }
+        this.uSplit.value = n;
+        for (let e = 0; e < ne && n < cap; e++, n++) {
+            const E = this.exBuf, q8 = e * 8, c2 = Math.cos(E[q8 + 2]) * E[q8 + 3], s2 = Math.sin(E[q8 + 2]) * E[q8 + 3], o2 = n * 16;
+            arr[o2] = c2; arr[o2 + 1] = 0; arr[o2 + 2] = -s2; arr[o2 + 3] = 0;
+            arr[o2 + 4] = 0; arr[o2 + 5] = E[q8 + 4]; arr[o2 + 6] = 0; arr[o2 + 7] = 0;
+            arr[o2 + 8] = s2; arr[o2 + 9] = 0; arr[o2 + 10] = c2; arr[o2 + 11] = 0;
+            arr[o2 + 12] = E[q8]; arr[o2 + 13] = plan.heightAt(E[q8], E[q8 + 1]) - 0.02; arr[o2 + 14] = E[q8 + 1]; arr[o2 + 15] = 1;
+            col[n * 3] = E[q8 + 5]; col[n * 3 + 1] = E[q8 + 6]; col[n * 3 + 2] = E[q8 + 7];
         }
         this.mesh.count = n;
         this.mesh.instanceMatrix.needsUpdate = true;

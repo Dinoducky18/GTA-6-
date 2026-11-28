@@ -9,7 +9,8 @@
 //   bloom        threshold, Kawase mip chain down and up        (bloom.js)
 //   exposure     a 32 x 18 luminance map and a 1 x 1 exposure that follows it   (grade.js)
 //   composite    occlusion, bloom, exposure, ACES, grade, vignette, aberration, drops, grain
-//   fxaa         edge smoothing and the upscale to the canvas
+//   taa          temporal upscaling: the small picture rebuilt at the canvas's size from several jittered frames (taa.js)
+//   fxaa         edge smoothing and the upscale to the canvas (with temporal upscaling: a light sharpen only)
 //
 // Every pass can be switched off (set(name, false)) and reports what it costs
 // (report()). Nothing is compiled or allocated when a pass is switched: the shaders are
@@ -25,6 +26,7 @@ import { Bloom } from './bloom.js';
 import { Grade } from './grade.js';
 import { FRAME } from './frame.js';
 import { GpuTimer } from './gputime.js';
+import { Taa } from './taa.js';
 
 const HALF_FRAG = /* glsl */`
 uniform sampler2D tSrc; uniform vec4 uA; uniform vec2 uTexel;
@@ -45,7 +47,7 @@ export const PASS_PRESETS = {
     high: { msaa: 0, fxaa: true, upscale: true, ssao: 8, bloom: 5, exposure: true, cascades: 3, shadowFar: 170, shadowSize: [2048, 2048, 1024], farEvery: 2, reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true },
 };
 
-const NAMES = ['shadows', 'reflection', 'scene', 'refraction', 'half', 'ssao', 'bloom', 'exposure', 'composite', 'fxaa'];
+const NAMES = ['shadows', 'reflection', 'scene', 'refraction', 'half', 'ssao', 'bloom', 'exposure', 'composite', 'taa', 'fxaa'];
 
 export class Pipeline {
     constructor(renderer) {
@@ -57,13 +59,14 @@ export class Pipeline {
         this.ssao = new Ssao(this.fs);
         this.bloom = new Bloom(this.fs);
         this.grade = new Grade(this.fs, this.white);
+        this.taa = new Taa(this.fs);
         this.mHalf = this.fs.material('half', HALF_FRAG, { tSrc: { value: null }, uA: { value: null }, uTexel: { value: new THREE.Vector2() } });
         this.scene = null; this.half = null; this.copy = null;
         FRAME.copyScene = () => this.copyScene();
         this.W = 0; this.H = 0; this.scale = 1; this.w = 0; this.h = 0;
         this.fx = { ...PASS_PRESETS.high };
         this.built = null;                  // what the targets were allocated for
-        this.on = { shadows: true, reflection: true, scene: true, refraction: true, half: true, ssao: true, bloom: true, exposure: true, composite: true, fxaa: true };
+        this.on = { shadows: true, reflection: true, scene: true, refraction: true, half: true, ssao: true, bloom: true, exposure: true, composite: true, taa: true, fxaa: true };
         this.pass = {};
         for (const n of NAMES) this.pass[n] = { name: n, ms: 0, last: 0, calls: 0, triangles: 0, ran: false, gpuMs: -1 };
         this.csm = null;                    // csm.js, set by the game
@@ -98,10 +101,14 @@ export class Pipeline {
         this.fx = { ...this.fx, ...fx };
         const f = this.fx;
         this.ssao.samples = f.ssao || 8;
+        this.ssao.near = f.contact | 0;      // (round 9) contact occlusion near the camera
         this.on.ssao = f.ssao > 0; this.on.bloom = f.bloom > 0; this.on.exposure = !!f.exposure; this.on.fxaa = !!(f.fxaa || f.upscale); this.grade.plain = !f.fxaa;
         this.on.reflection = f.reflections === 'planar';
         this.on.half = this.on.bloom;
         this.on.refraction = !!f.refraction;
+        // temporal upscaling (taa.js): f.taa is the share of the canvas the scene is drawn at, 0 off
+        this.on.taa = f.taa > 0; this.taa.share = f.taa || 0;
+        if (this.on.taa) this.on.fxaa = true;
         this.allocate();
     }
 
@@ -125,12 +132,12 @@ export class Pipeline {
     allocate(force = false) {
         if (!this.ok || !this.W) return;
         const f = this.fx;
-        const want = { W: this.W, H: this.H, msaa: f.msaa | 0, ssao: f.ssao > 0, bloom: f.bloom | 0, half: f.bloom > 0, copy: !!f.refraction, fxaa: !!(f.fxaa || f.upscale), exposure: !!f.exposure };
+        const want = { W: this.W, H: this.H, msaa: f.msaa | 0, ssao: f.ssao > 0, bloom: f.bloom | 0, half: f.bloom > 0, copy: !!f.refraction, fxaa: !!(f.fxaa || f.upscale || f.taa > 0), exposure: !!f.exposure, taa: f.taa > 0 };
         const b = this.built;
         // more than is needed may stay allocated (a pass switched off in play costs nothing); less may not
-        const enough = b && b.W === want.W && b.H === want.H && b.msaa === want.msaa && (b.ssao || !want.ssao) && b.bloom >= want.bloom && (b.half || !want.half) && (b.copy || !want.copy) && (b.fxaa || !want.fxaa) && (b.exposure || !want.exposure);
+        const enough = b && b.W === want.W && b.H === want.H && b.msaa === want.msaa && (b.ssao || !want.ssao) && b.bloom >= want.bloom && (b.half || !want.half) && (b.copy || !want.copy) && (b.fxaa || !want.fxaa) && (b.exposure || !want.exposure) && (b.taa || !want.taa);
         if (enough && !force) return;
-        if (b && !force) { want.ssao = want.ssao || b.ssao; want.bloom = Math.max(want.bloom, b.bloom); want.half = want.half || b.half; want.copy = want.copy || b.copy; want.fxaa = want.fxaa || b.fxaa; want.exposure = want.exposure || b.exposure; }
+        if (b && !force) { want.ssao = want.ssao || b.ssao; want.bloom = Math.max(want.bloom, b.bloom); want.half = want.half || b.half; want.copy = want.copy || b.copy; want.fxaa = want.fxaa || b.fxaa; want.exposure = want.exposure || b.exposure; want.taa = want.taa || b.taa; }
         if (this.scene) this.scene.dispose();
         if (this.half) { this.half.dispose(); this.half = null; }
         if (this.copy) { this.copy.dispose(); this.copy = null; FRAME.uniforms.nhSceneCopy.value = null; }
@@ -147,6 +154,7 @@ export class Pipeline {
         if (want.ssao) this.ssao.allocate(W, H); else this.ssao.release();
         if (want.bloom) this.bloom.allocate(W, H, want.bloom); else this.bloom.release();
         this.grade.allocate(W, H, want.fxaa, want.exposure);
+        if (want.taa) this.taa.allocate(W, H); else this.taa.release();
         this.built = want;
         this.allocations++;
     }
@@ -156,7 +164,7 @@ export class Pipeline {
         if (this.scene) t.push(this.scene);
         if (this.half) t.push(this.half);
         if (this.copy) t.push(this.copy);
-        t.push(...this.ssao.targets, ...this.bloom.targets, ...this.grade.targets);
+        t.push(...this.ssao.targets, ...this.bloom.targets, ...this.grade.targets, ...this.taa.targets);
         if (this.planar) t.push(...this.planar.targets);
         return t;
     }
@@ -231,7 +239,10 @@ export class Pipeline {
             }
             this.planar.setActive(want);
         }
-        // ---- the scene
+        // ---- the scene (temporal upscaling: from a camera moved by a fraction of a pixel, taken out after the occlusion pass)
+        const taa = on.taa && this.taa.ready && this.fx.taa > 0 && !!this.grade.ldr;
+        if (taa) this.taa.jitter(camera, w, h); else this.taa.reset = true;
+        this.ssao.spin = taa;
         {
             const p = this._begin('scene');
             this._sc0 = sh.calls; this._st0 = sh.triangles; this._sl0 = sh.last;
@@ -246,6 +257,7 @@ export class Pipeline {
         }
         let ao = null, glow = null;
         if (on.ssao && this.ssao.a) { const p = this._begin('ssao'); ao = this.ssao.render(S, camera, w, h); this._end(p); }
+        if (taa) this.taa.unjitter(camera);
         if (on.half && this.half) {
             const p = this._begin('half');
             this.half.use(Math.ceil(w / 2), Math.ceil(h / 2));
@@ -268,11 +280,21 @@ export class Pipeline {
             const ldr = this.grade.ldr;
             if (ldr) ldr.use(w, h);
             this.grade.fxaaOn = on.fxaa && !!ldr;
+            this.grade.taaOn = taa;
             // (drawn smaller than the canvas: a stronger contrast-adaptive sharpen stands in for the 5-tap Catmull-Rom upscale, 5 taps fewer at every canvas pixel)
             this.grade.sharpen = this.scale < 0.999 ? f.sharpen ?? 0.30 : (f.sharpen ?? 0.30) * 0.25;
             this.grade.composite(S, ao, glow, camera, f);
             this._end(p);
-            if (this.grade.fxaaOn) { P.fxaa.ran = true; P.fxaa.calls = 1; P.fxaa.triangles = 1; p.calls -= 1; p.triangles -= 1; }
+            if (this.grade.fxaaOn && !taa) { P.fxaa.ran = true; P.fxaa.calls = 1; P.fxaa.triangles = 1; p.calls -= 1; p.triangles -= 1; }
+        }
+        if (taa) {
+            let p = this._begin('taa');
+            const hist = this.taa.resolve(this.grade.ldr, S.depth, camera);
+            this._end(p);
+            p = this._begin('fxaa');
+            // a light sharpen: more where more was rebuilt
+            this.grade.present(hist, (f.sharpen ?? 0.22) + 0.3 * (1 - Math.min(1, this.fx.taa)));
+            this._end(p);
         }
         r.setRenderTarget(null);
         for (const n of NAMES) { const p = P[n]; p.ms = p.ran ? p.ms * 0.9 + p.last * 0.1 : p.ms * 0.9; }
@@ -310,6 +332,8 @@ export class Pipeline {
         try {
             if (this.planar) this.planar.frame = 0;
             this.render(scene, camera, f);
+            // temporal upscaling's resolve, also when this level does not use it (switched on in play: no compile)
+            if (this.grade.ldr) this.taa.warm(this.grade.ldr, this.scene.depth, camera);
             // the passes that write to the canvas when FXAA is off
             this.on.fxaa = false;
             this.grade.composite(this.scene, null, null, camera, f);
@@ -321,6 +345,7 @@ export class Pipeline {
             Object.assign(this.on, saveOn);
             if (this.gpuT) this.gpuT.reset();
             this.grade.snap = true; this.grade.lookSnap = true;
+            this.taa.reset = true;
             if (this.culler) this.culler.warming = false;
         }
         return (r.info.programs ? r.info.programs.length : 0) - before;
@@ -363,7 +388,7 @@ export class Pipeline {
         if (this.scene) this.scene.dispose();
         if (this.half) this.half.dispose();
         if (this.copy) this.copy.dispose();
-        this.ssao.release(); this.bloom.release(); this.grade.release();
+        this.ssao.release(); this.bloom.release(); this.grade.release(); this.taa.release();
         this.fs.dispose();
         if (this.gpuT) this.gpuT.dispose();
         this.white.dispose();

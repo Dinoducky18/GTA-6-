@@ -13,6 +13,9 @@ import { PlanarReflection } from '../../render/wetroad.js';
 import { InstanceCuller } from '../../render/instcull.js';
 import { PBR_UNIFORMS } from '../../render/pbr.glsl.js';
 import { NightLights } from '../../render/nightlights.js';
+import { QUALITY } from '../../core/settings.js';
+import { Decals, DECAL_RING } from '../decals.js';
+import { setDetailQuality, DETAIL } from './detail.js';
 
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -70,7 +73,29 @@ export class Post {
     get dynamicResolution() { return !this.failed; }
     setScale(s) { this.pipeline.setScale(s); }
 
-    fxOf(q) { return { ...PASS_PRESETS.high, ...(q.fx || {}) }; }
+    fxOf(q) {
+        const fx = { ...PASS_PRESETS.high, ...(q.fx || {}) };
+        // round 9, temporal upscaling (render/taa.js): the scene at the upscaling share of the canvas (the resolution
+        // slider, automatic resolution and the frame floor's resolution steps still scale it, relative to the level's
+        // own default), no multisampling (the temporal resolve smooths the edges), no FXAA (a light sharpen instead)
+        if (fx.taa > 0) {
+            const base = (QUALITY[q.level] || QUALITY[q.name] || { resScale: 1 }).resScale || 1;
+            fx.renderScale = fx.taa / base;
+            fx.msaa = 0;
+        }
+        // round 9, what the saving is spent on near the camera (High and Ultra with upscaling on; the frame floor's
+        // first step, 'extras', takes it all back): contact occlusion, a sharper wet-road mirror drawn every frame,
+        // (applyWorld) tighter near shadows, denser grass in the nearest ring, parallax on the paving, the decals
+        const lvl = q.level || q.name;
+        fx.extras = fx.taa > 0 && (lvl === 'high' || lvl === 'ultra') && this.extrasOn();
+        if (fx.extras) {
+            fx.contact = lvl === 'ultra' ? 6 : 4;
+            if (fx.reflections === 'planar') { fx.reflScale = Math.min(0.5, (fx.reflScale || 0.25) + 0.09); fx.reflEvery = 1; }
+        }
+        return fx;
+    }
+    // (round 9) the frame floor has not taken the near extras away (core/floor.js 'extras'; in the strict ladder its first step)
+    extrasOn() { const k = this.game && this.game.floorK; return !k || ((k.extras ?? 1) >= 1 && (k.shadows ?? 1) >= 1 && (k.res ?? 1) >= 1); }
 
     // Once the world and the game exist: shadows, the wet-road mirror, what the mirror leaves out.
     attach(game) {
@@ -118,6 +143,37 @@ export class Post {
         const far = g.world.city && g.world.city.far;
         if (far && far.sky) far.sky.visible = !fx.farLite;
         if (g.nightLights) g.nightLights.setQuality(fx);
+        this.applyNear();
+    }
+
+    // ---- round 9: the near detail and the extras (world/decals.js, world/pbr/detail.js), by level and frame floor
+    applyNear() {
+        const g = this.game, fx = this.fx, lvl = this.quality.level || this.quality.name, on = this.extrasOn();
+        if (!g || !g.world) return;
+        // (the frame floor tries a lower upscaling level before it takes anything from the world: core/floor.js)
+        if (g.tuner && g.tuner.floor) { g.tuner.floor.upscaled = fx.taa > 0; g.tuner.floor.extrasLive = !!fx.extras || (DECAL_RING[lvl] || 0) > 0 || (g.tuner.floor.taken || []).includes('extras'); }
+        if (!this.decals && g.world.city && g.world.plan && !this.failed) this.decals = new Decals(g.world.city, g.world.plan, g.scene);
+        // the decals: Medium and up; the floor's first step takes them (with the extras)
+        if (this.decals) {
+            this.decals.setRing(on ? DECAL_RING[lvl] || 0 : 0);
+            if (this.planar) this.planar.exclude(this.decals.mesh);
+        }
+        // detail normals by level (the floor's 'walls' step, plainer walls, takes them too); parallax only with the extras on
+        // (the uniforms ease towards these in render(): nothing changes at once)
+        const k = DETAIL.uniforms.uDetK.value, k0 = k.clone();
+        setDetailQuality(lvl, (g.floorK ? g.floorK.walls ?? 1 : 1) >= 1);
+        if (!on) k.w = 0;
+        this.detailTarget = k.clone();
+        if (this._detailSet) k.copy(k0); else this._detailSet = true;
+        // sharper shadows near the player: the first cascade covers less ground with the same map (no cost; eased in csm.js)
+        if (this.csm) this.csm.lambdaTarget = fx.extras ? 0.88 : 0.78;
+        // denser grass in the nearest ring (world/pbr/clutter.js)
+        const grass = g.world.city && g.world.city.pbrGrass;
+        if (grass && grass.ok) grass.setDense(!!fx.extras);
+    }
+    get detail() {
+        const d = this.decals, k = DETAIL.uniforms.uDetK.value;
+        return { stats: () => ({ ...(d ? d.stats() : { decals: 0, placed: 0, chunks: 0, ring: 0 }), on: !!(k.z > 0), detailRange: k.y, pom: k.w, extras: !!this.fx.extras, contact: this.fx.contact | 0 }) };
     }
 
     allocatePlanar() {
@@ -241,6 +297,13 @@ export class Post {
         // night nothing is drawn into them (no program changes: render/csm.js)
         this.pipeline.noShadows = !!(this.game && this.game.world.sky.useMoon && !this.fx.moonShadows);
         if (this.game && this.game.nightLights) this.game.nightLights.update(f.dt, this.game.world.sky.dusk);
+        if (this.decals) this.decals.update(camera.position, f.wet, f.dt);       // (round 9: the near decals follow the camera)
+        if (this.detailTarget) {
+            // (round 9) the near detail's strength and ranges ease to what the level and the floor ask (about a second)
+            const k = DETAIL.uniforms.uDetK.value, T = this.detailTarget, e = Math.min(1, f.dt * 2);
+            k.x += (T.x - k.x) * e; k.y += (T.y - k.y) * e; k.z += (T.z - k.z) * e; k.w += (T.w - k.w) * e;
+            if (Math.abs(k.z - T.z) < 0.002 && Math.abs(k.w - T.w) < 0.05) k.copy(T);
+        }
         // Very low: of the activity markers' columns of light (a draw call each) only the
         // nearest few are drawn
         const hid = this.fx.beams > 0 ? this.limitBeams(camera, this.fx.beams) : null;

@@ -188,6 +188,8 @@ export class Csm {
         _dir.copy(sun.position).sub(sun.target.position).normalize();
         _x.crossVectors(UP, _dir).normalize();
         _y.crossVectors(_dir, _x);
+        // (round 9) the split's weighting eases to what the level asks (world/pbr/post.js: tighter near shadows)
+        if (this.lambdaTarget !== undefined && this.lambda !== this.lambdaTarget) { this.lambda += (this.lambdaTarget - this.lambda) * 0.04; if (Math.abs(this.lambda - this.lambdaTarget) < 0.002) this.lambda = this.lambdaTarget; }
         const near = Math.max(camera.near, 0.3), far = Math.min(this.far, camera.far);
         const tanY = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) / (camera.zoom || 1), tanX = tanY * camera.aspect;
         const k2 = tanX * tanX + tanY * tanY;

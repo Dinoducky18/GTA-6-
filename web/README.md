@@ -1372,6 +1372,22 @@ parked cars are one InstancedMesh per model at the near and mid levels. Merging 
 car's static parts and sharing the mid level across models (vehicles piece) is what is left
 to meet the call budgets there.
 
+### Round 9: temporal upscaling and near detail (`render/taa.js`, `world/decals.js`, `world/pbr/detail.js`, `test/upscale.mjs`)
+
+Settings, Picture, **Upscaling**: By quality / Off / Quality (77 %) / Balanced (67 %) / Performance (50 %); by quality
+Medium is Balanced, High and Ultra are Quality, Very low and Low are Off (the old spatial upscale and FXAA). With it on,
+the scene is drawn at that share of the canvas from a camera jittered by a fraction of a pixel (Halton 2, 3), and the
+`taa` pass rebuilds a full-size picture from the frames before (reprojection by depth with a second "did not move on
+screen" guess for what the camera follows, YCoCg neighbourhood clipping, Catmull-Rom history), then a light sharpen.
+No multisampling then (High's MSAA x2 goes). The HUD and text are the page's, at full size. The frame floor (gentle) tries
+the resolution steps (a lower upscaling level) before anything is taken from the world, and its new first step,
+`extras`, gives back what the saving was spent on: on High and Ultra contact occlusion in the SSAO pass, a sharper wet-road
+mirror every frame, tighter near shadows (the first cascade's split), twice the grass in the nearest ring, parallax
+occlusion on paving within 18 / 26 m, and the near decals (cracks, stains, oil, puddles when wet, tyre marks, original
+posters and graffiti: one instanced draw call within 30 / 40 / 50 m at Medium / High / Ultra, faded with distance).
+Detail normals on roads, pavements, ground and walls fade out by 30-50 m (full build). Everything that changes fades.
+`node web/test/upscale.mjs --mode measure|look` measures and photographs it (`web/test/shots/r9-detail/`).
+
 ### Materials: the shared lighting chunk
 
 `render/pbr.glsl.js`: Cook-Torrance (GGX, height-correlated Smith, Schlick), metal /
