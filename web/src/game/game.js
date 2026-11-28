@@ -25,7 +25,8 @@ import { Fleet } from './fleet.js';
 import { GameAudio } from '../audio/audio.js';
 import { Perf } from '../core/perf.js';
 import { Pacing } from '../render/pacing.js';
-import { knobsAt, floorSettings, LEVELS as FLOOR_LEVELS } from '../core/floor.js';
+import { knobsAt, floorSettings } from '../core/floor.js';
+import { hitchCause, floorLine } from '../core/hitchcause.js';
 import { softbodyFrame, softbodyWarm } from '../physics/softbody_game.js';   // SOFT-BODY HOOK (optional)
 import { installCrashFx } from './crashfx.js';        // what a crash shows and how it feels
 import { installPeople } from './people.js';
@@ -367,7 +368,7 @@ export class Game {
         Q.fx = q.fx;
         // wall and roof detail of the buildings (world/pbr/facade.js): Very low 1, Low 2, Medium and High 3; the frame floor takes it away
         // with the trees and street furniture (its 'veg' step), the cheapest thing on the ladder that the picture shows least
-        Q.detail = this.floorK.veg < 1 ? 0 : q.detail;
+        Q.detail = (this.floorK.walls ?? 1) < 1 ? 0 : q.detail;
         if (this.post && this.post.csm) {
             // the frame pipeline switches its passes and cascades; nothing is compiled in play
             // (on the title screen what needs new programs is applied too and compiled at once,
@@ -420,7 +421,14 @@ export class Game {
         if (this.people && this.people.pool && this.people.pool.setQuality) this.people.pool.setQuality(hairOff ? 'low' : this.quality.level || this.quality.name);
         if (this.interiors) this.interiors.setQuality(knobs.interiors < 1 || this.quality.level === 'verylow' ? 'verylow' : this.quality.name);
         this.floorGlass = knobs.glass;
+        // the world chunks built per frame (world/stream.js: 2.5 ms; the floor's 'stream' step halves it)
+        const st = this.world && this.world.city && this.world.city.stream;
+        if (st) { if (st.baseBudget === undefined) st.baseBudget = st.budget; st.budget = st.baseBudget * (knobs.stream ?? 1); }
     }
+
+    // What made the frame just measured long (the frame floor logs it as a hitch, core/floor.js): the largest part
+    // of the game's own work in it (core/perf.js), a shader compiled, a note (an autosave), or nothing of the game's.
+    hitchCause(ms) { return hitchCause(this.perf, ms); }
 
     // What each system draws at this level (also at the start: Very low is Low to their
     // tables, then fewer cars, people and open buildings, and the simplest figures).
@@ -1182,10 +1190,10 @@ export class Game {
         const fps = 1000 / (sum / a.length), low = 1000 / a[Math.min(a.length - 1, Math.floor(a.length * 0.01))];
         // (the second line, while driving a car: "body: 180 nodes, 1,260 beams, 14 bent, 3 broken", crashfx.js)
         // (the second line: the floor's 1 % low of the last ten seconds and how much has been given up for it)
-        const fl = this.tuner && this.tuner.floor, held = fl && fl.low > 0 ? fl.low >= 29.5 : true;
+        const fl = this.tuner && this.tuner.floor;
         const gs = gt && gt.ok && gt.n >= 8 ? gt.stats() : null;
         if (gs) this.recordGpu(gs);
-        el.innerHTML = `<b>${Math.round(fps)}</b> FPS &middot; 1% low ${Math.round(low)}` + (fl ? `<br><i>floor 30: ${fl.low > 0 ? Math.round(fl.low) : '-'} ${held ? 'held' : 'at risk'}${this.floorLevel ? ` &middot; quality step ${this.floorLevel}/${FLOOR_LEVELS}` : ''}${gs ? ` &middot; gpu ${gs.mean.toFixed(1)} ms` : ''}</i>` : (gs ? `<br><i>gpu ${gs.mean.toFixed(1)} ms</i>` : '')) + (this.crashFx ? this.crashFx.meterLine() : '');
+        el.innerHTML = `<b>${Math.round(fps)}</b> FPS &middot; 1% low ${Math.round(low)}` + (fl ? floorLine(fl, gs) : (gs ? `<br><i>gpu ${gs.mean.toFixed(1)} ms</i>` : '')) + (this.crashFx ? this.crashFx.meterLine() : '');
         el.className = fps < 25 ? 'bad' : fps < 45 ? 'ok' : '';
     }
 
@@ -1466,8 +1474,17 @@ export class Game {
                 const fps = 1000 / Math.max(1, ms);
                 A.t = 0; A.n = 0;
                 const top = Math.min(this.eff.resScale, A.ceiling);
-                const minScale = Math.min(this.eff.resScale, Math.max(0.45, this.eff.resScale * 0.5));
+                let minScale = Math.min(this.eff.resScale, Math.max(0.45, this.eff.resScale * 0.5));
                 let ns = this.resScale;
+                // (the graphics chip's time, where it is measured: frames late on the main thread are not helped by fewer
+                // pixels, and at High and Ultra the picture stays at 70 % or more unless the chip is the one that is slow;
+                // the frame floor's Strict keeps the old rule)
+                const gt = this.post && this.post.pipeline && this.post.pipeline.gpuT, gs = gt && gt.ok && gt.n >= 20 ? gt.stats() : null;
+                const gpu95 = typeof this.fakeGpuMs === 'number' && this.fakeGpuMs >= 0 ? this.fakeGpuMs : gs ? gs.p95 : -1;
+                const strict = this.settings.frameFloor === 'strict', hi = this.settings.quality === 'high' || this.settings.quality === 'ultra';
+                const chipBusy = gpu95 > (1000 / Math.max(10, this.tuner ? this.tuner.goalFps(this) : 60)) * 0.85, chipIdle = gpu95 >= 0 && !chipBusy && gpu95 < (1000 / Math.max(10, this.tuner ? this.tuner.goalFps(this) : 60)) * 0.6;
+                if (!strict && hi && !chipBusy) minScale = Math.max(minScale, Math.min(this.eff.resScale, 0.7));
+                if (!strict && chipIdle) minScale = Math.max(minScale, this.resScale);
                 // (measured against the frame-rate limit: at 30 a second, 30 is the goal, not a shortfall)
                 const goal = this.tuner ? Math.min(60, this.tuner.goalFps(this)) : this.settings.fpsCap > 0 ? Math.min(60, this.settings.fpsCap) : 60;
                 if (fps < goal * 0.7) {
