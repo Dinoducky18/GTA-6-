@@ -80,6 +80,9 @@ export class Registry {
 
     take(b, idx) {
         if (b._bid !== undefined && this.byId.has(b._bid)) return;
+        // (a building turned off the axes, as many of the Miami quarter's are, gets no inside: rooms, doors and
+        // stairs are laid out along the axes; one within a degree of them is taken as it is)
+        if (b.rot && Math.abs(b.rot) > 0.0175) return;
         const g = b.y0 + b.bury;
         // a box that starts well above the land stands on another one
         if (g - this.plan.heightAt(b.x, b.z) > 2.2) { if (!this.stack(b, idx)) this.pending.push({ b, idx }); return; }
