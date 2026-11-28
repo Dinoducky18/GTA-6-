@@ -156,6 +156,8 @@ try {
         await waitFrames(4);
         const label = await ev(() => { const g = window.__NH, b = g.interiors.interact.best; return b ? b.label : ''; });
         await page.keyboard.press('KeyE');
+        // (darts, pool and bowling first ask: on your own, or against somebody)
+        if (['darts', 'pool', 'bowl'].includes(what)) { if (await until(() => !!document.querySelector('#ipanelbody button[data-do="go"]') && !document.getElementById('ipanel').classList.contains('hidden'), null, 20000)) await page.click('#ipanelbody button[data-do="go"][data-v="0"]'); }
         const on = await until((nm) => { const c = window.__NH.venues.cur; return !!c && (c.name === nm || nm === '*'); }, name, 30000);
         check(`${name}: E starts it`, on, `prompt "${label}"`);
         return on;

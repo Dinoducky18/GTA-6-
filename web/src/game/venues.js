@@ -709,7 +709,7 @@ export class Venues {
             const rhythm = async () => { for (let k = 0; k < 20000 && this.cur && this.cur.nt; k++) { const c = this.cur, now = c.now(); for (let i = c.done; i < c.next; i++) if (c.ns[i] === 1 && Math.abs(c.nt[i] - now) < 0.11) c.press(c.nk[i], now); await frames(1); } };
             if (kind === 'bar') {
                 const it = item('darts'); if (!it) continue;
-                H.darts.use(it, o);
+                if (this.pay(5)) this.play(new Darts(this, R, R.board));       // (on its own: the window that asks is for a person)
                 // trebles of twenty, then the number that is left
                 for (let k = 0; k < 400 && this.cur; k++) {
                     const c = this.cur;
@@ -729,7 +729,7 @@ export class Venues {
             }
             if (kind === 'bowling') {
                 const it = item('bowl'); if (!it) continue;
-                H.bowl.use(it, o);
+                if (this.pay(8)) this.play(new Bowling(this, R, it));
                 for (let k = 0; k < 4000 && this.cur; k++) { const c = this.cur; if (c.state === 'aim') { keys.add('Space'); await frames(6); keys.delete('Space'); } await frames(2); }
                 keys.delete('Space');
                 await done();
