@@ -66,6 +66,16 @@ export function weatherApp(game, phone) {
             try { data = countyForecast(game); } catch (e) { console.warn('phone weather', e); }
             phone.wxRuns = (phone.wxRuns || 0) + 1;
             s.textContent = '';
+            // (a hurricane on the way or under way: its advisory first, sbs-r11-storm)
+            const hu = game.disasters && game.disasters.find('hurricane');
+            if (hu && hu.line) {
+                const b = el('div', 'ph-item ph-wx ph-hurricane', null, s);
+                b.style.borderLeft = '4px solid #e8322a';
+                el('div', 'ph-head', `Hurricane ${hu.name}, category ${hu.cat}`, b);
+                el('div', null, hu.line(), b);
+                if (hu.phase === 'warning' && hu.prep) el('div', 'ph-note', `Landfall near ${hu.place} ${hu.prep.when()}. Winds ${hu.kmh} km/h, surge up to ${hu.rise.toFixed(1)} m. The cone of the track is on the map (pause menu).`, b);
+                if (hu.alerts && hu.alerts.length) el('div', 'ph-note', hu.alerts[hu.alerts.length - 1].text, b);
+            }
             if (!data || !data.length) { el('div', 'ph-note', 'No forecast today.', s); return; }
             for (const c of data) {
                 const b = el('div', 'ph-item ph-wx', null, s);

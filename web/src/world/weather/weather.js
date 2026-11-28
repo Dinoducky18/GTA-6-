@@ -257,9 +257,19 @@ export class DynamicWeather {
         const water = world.water;
         water.uniforms.uAmp.value = Math.min(1.8, 0.55 + this.windSpeed * 0.06 + this.thunder * 0.3);
         water.uniforms.uWaterY.value = this.seaRise;
+        // (a surge over the land: its waves die down over the ground, and it is the colour of mud: world/water.js)
+        if (water.uniforms.uSurge) {
+            water.uniforms.uSurge.value = this.seaRise > 0.15 ? 1 : 0;
+            if (!this.seaCols) this.seaCols = { deep: water.uniforms.uDeep.value.clone(), shallow: water.uniforms.uShallow.value.clone() };
+            const mk = clamp(this.seaRise / 1.5, 0, 1) * 0.75;
+            water.uniforms.uDeep.value.copy(this.seaCols.deep).lerp(_c.setRGB(0.16, 0.15, 0.1), mk);
+            water.uniforms.uShallow.value.copy(this.seaCols.shallow).lerp(_c.setRGB(0.42, 0.38, 0.27), mk);
+        }
         if (water.lakeMat) water.lakeMat.uniforms.uWaterY.value = (world.lakeLevel || 0) + this.seaRise * 0.6;
-        // street lamps are out where the power is (the windows are darkened by cover.js)
-        if (this.powerCut > 0 && world.city) {
+        // street lamps are out where the power is (the windows are darkened by cover.js); with
+        // the lamps' shaders patched (patchLamps, below) each lamp reads the areas itself
+        if (world.city && !this.lampsPatched) this.patchLamps(world.city);
+        if (this.powerCut > 0 && world.city && !this.lampsPatched) {
             const c = world.city, k = 1 - this.powerCut;
             if (c.glowMat) c.glowMat.uniforms.uNight.value *= k;
             if (c.poolMat) c.poolMat.uniforms.uNight.value *= k;
@@ -271,6 +281,22 @@ export class DynamicWeather {
             const s = clamp(this.windSpeed / 20, 0, 2);
             for (const m of city.leafMats) { m.userData.uTime.value = this.leafT; if (m.userData.uWindL) m.userData.uWindL.value.set(this.windX, s, this.windZ); }
         }
+    }
+
+    // The street lamps' halos and pools go out area by area where the power is cut (the
+    // outage areas of cover.js, read in their vertex shaders: nothing when there is none).
+    patchLamps(city) {
+        this.lampsPatched = true;
+        const U = this.cover.uniforms.uWxOut;
+        const add = (m, v) => {
+            if (!m || !m.vertexShader || m.vertexShader.includes('uWxOut')) return;
+            m.uniforms.uWxOut = U;
+            m.vertexShader = m.vertexShader.replace('void main() {', 'uniform vec4 uWxOut[8];\nvoid main() {')
+                .replace(/\}\s*$/, `    for (int i = 0; i < 8; i++) { vec4 o = uWxOut[i]; if (o.w > 0.0) ${v} *= 1.0 - o.w * smoothstep(o.z, o.z * 0.85, distance(aOff.xz, o.xy)); }\n}`);
+            m.needsUpdate = true;
+        };
+        try { add(city.glowMat, 'vA'); add(city.poolMat, 'vFade'); } catch (e) { this.lampsPatched = false; }
+        if (!city.glowMat || !city.poolMat || !city.glowMat.vertexShader.includes('uWxOut')) this.lampsPatched = false;
     }
 
     // ------------------------------------------------------------ for the game

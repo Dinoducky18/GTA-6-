@@ -95,6 +95,7 @@ export const DEFAULTS = {
     wxv: 2,                // (settings saved before the weather's version 2 are looked at once: loadSettings)
     season: 'auto',        // auto (the calendar), spring, summer, autumn, winter
     disasters: 'rare',     // off, rare, often
+    hurricanes: 'season',  // off, rare, season, often: how often a hurricane comes by itself (game/disasters, sbs-r11-storm)
     dayMinutes: 12,
     invertY: false,
     autoRes: true,
