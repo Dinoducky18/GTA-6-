@@ -940,8 +940,10 @@ were not changed. Frame rates on a real graphics card were not measured.
 Things happen round the player without a mission. Every two seconds the director
 (`events/index.js`, `game.street`) may start one, if the setting allows it (**Settings, Game,
 Street events: Off / Few / Normal / Many**), nothing else is going on (no mission, heist, race,
-job, phone call, cut-scene, burglary, stars, building interior) and the gap since the last one
-has passed (Few 300 s, Normal 140 s, Many 55 s; one at a time, two on Many). It picks a kind
+job, phone call, cab booked on the phone, cut-scene, burglary, stars, building interior) and the
+gap since the last one has passed (Few 300 s, Normal 140 s, Many 55 s; one at a time, two on Many;
+after loading a game the first waits 300, 150 or 60 s). A mission, race, job or cab ride
+starting ends a running one. It picks a kind
 that fits the place (the city, the Miami quarter, the suburbs, the Keys, the Everglades, the
 rural county), the hour, the weather and whether the player walks or drives, and puts it 25 to
 110 m away: a line on screen, a notification, an orange blip ("Street events" on the map) and an
