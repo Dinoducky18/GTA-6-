@@ -6665,6 +6665,18 @@ start button on the dash (3-4), and a lock under the driver's handle (1-2).
 | Classic (27) | Volkswagen Beetle 1967, Volkswagen Golf GTI 1983, Volvo 240 Estate 1988, Mazda RX-7 1993, Toyota Sprinter Trueno AE86 1985, Jaguar E-Type 1965, Aston Martin DB5 1964, Mercedes-Benz 300 SL 1955, Ford Mustang 1965, Chevrolet Camaro 1969, Dodge Charger 1969, Pontiac GTO 1967, Chevrolet Impala 1967, Chevrolet Bel Air 1957, Cadillac Eldorado 1959, Chevrolet Corvette Sting Ray 1963, Shelby Cobra 427 1966, Pontiac Firebird Trans Am 1977, DeLorean DMC-12 1981, Citroen 2CV 1970, Citroen DS 21 1968, Austin Mini 1965, Lamborghini Countach LP400 1974, Land Rover Series III 1975, Lada Niva 1980, Chevrolet C10 1972, Volkswagen Type 2 Microbus 1966 |
 
 With the fourteen motorbikes, the two boats and the four aircraft that is 164 vehicles.
+
+**Round 10: fifteen more** (`REPORT-sbs-r10-models.md`, all grown by the same generator, so each has the four levels
+of detail, opening doors, glass, cabin, lamps, panel damage and the soft-body cage, and shading baked in Blender):
+Honda Fit 2019 (compact), Nissan Altima 2020 (saloon), Volvo V90 Estate 2019, Chevrolet Tahoe 2021 (SUV), Chevrolet
+Tahoe Police Pursuit 2021 (patrol job and disaster response, not random traffic), Ford F-250 Super Duty 2020, Honda
+Odyssey 2019 (minivan), Chevrolet Express Cutaway Box Truck 2019, BMW M2 Competition 2020, Ferrari 812 Superfast 2018,
+Chevrolet Chevelle SS 1970, Ford Thunderbird Convertible 1955 (open), BMW Z4 M40i Roadster 2020 (open), Ford Crown
+Victoria Taxi 2008 (yellow; the taxi kind now varies, `VARIANTS.taxi`) and Ford E-450 Shuttle Bus 2019. They are in the
+traffic and parked lists (`VARIANTS`, `SERVICE`) and, with a price, in the dealers. The car lettering texture
+(`cardecals.js`) had 208 name cells and 220 names before this round (twelve, among them SCHOOL BUS and TRANSIT, were
+silently not written); 24 cells were added in the free corner of the texture, and a warning is printed if it overflows.
+
 The fire engine (Pierce Pumper) carries a water cannon on its roof.
 `node --import ./web/test/lib/three-node.mjs web/test/carbody.test.mjs all` grows every
 body (full, mid and far) and checks it (see below).
@@ -6821,6 +6833,12 @@ grown, so the near traffic level keeps exactly its triangles.
 | `heli` | the police helicopter (`crime/response.js`) | body, rotor (four twisted blades on a hub), tail rotor; canopy and door windows, skids with cross tubes and steps, searchlight housing with a lit lens, camera turret, engine cowling with intakes and exhausts, fin, stabiliser with end plates, red/green/white lamps, red beacons and police-blue lamps that flash, seats and panel inside | body 5,608 / 1,570 / 306, rotor 476 / 132 / 118, tail rotor 132 / 36 / 32 | 45 m, 140 m |
 | `lightplane` | the light aircraft (`vehicles/plane.js`, type 0) | body, propeller; high tapered wing on struts, windscreen and side windows, stripe, tail with fin and stabiliser, wheels in spats, nose leg, spinner, cowl louvres and exhaust, lamps, seats and panel inside | body 7,472 / 2,240 / 513, propeller 184 / 54 / 46 | 70 m, 200 m |
 | `boat` | the centre-console boat (`vehicles/boat.js`, type 1) | body: V hull with chines, raked bow, boot stripe and bottom paint, deck with gunwale caps, console with screen, T-top on four posts, leaning post and cushions, bow seat, bow rail, twin outboards, cleats, lamps | 1,753 / 521 / 114 | 60 m, 180 m |
+| `jetski` | the jet ski (`vehicles/boat.js`, type 0; round 10) | body: chined hull with bottom paint and a dark band, footwells with mats, engine cover and hood with a dark top and side bands, long saddle with a strap, grab handle, handlebar with grips on its column, gauge pod, mirrors, pump nozzle and steering cone, ride plate, sponsons, boarding step, lamps | 2,213 / 660 / 162 | 35 m, 110 m |
+| `pontoon` | the party pontoon (type 2; round 10) | body: two aluminium tubes with rising noses and strakes, brackets and cross members, motor pod, deck with a rounded bow and a rubbing strake, fence panels in the paint between posts with a rail and kick strip (gates aft and at the bow), a U of couches at the bow, bench and cooler aft, table on a post, helm console with screen, windscreen, wheel and throttle, captain's chair, bimini on two bows with straps, outboard, cleats, lamps | 3,276 / 962 / 227 | 60 m, 180 m |
+| `sportfish` | the sport-fishing yacht (type 3; round 10) | body: deep-V hull with chines, flare, sheer band and side ports, teak cockpit, bulwarks with caps, saloon with raked windscreen, side windows and sliding doors, flybridge (console, wheel, two helm chairs, bench, rail) reached by a ladder, tuna tower with two rings, a platform, rail, helm, top and radar, outriggers with spreaders, fighting chair with gimbal and footrest, mezzanine seat, livewell, rod holders, swim platform, transom door, exhausts, twin shafts with struts, propellers and rudders, bow rail, anchor pulpit, hatch, cleats, lamps | 5,293 / 1,580 / 252 | 80 m, 240 m |
+| `sailboat` | the sloop (type 4; round 10) | body: round-bilged hull with a sheer stripe, deck and cockpit well with teak seats, toe rails, cabin trunk with ports, companionway, hatch, handrails and winches, fin keel with a bulb, rudder, mast with spreaders, boom with the mainsail in its cover, furled jib on the forestay, backstay, shrouds and lowers, mainsheet, pulpit, pushpit, stanchions with two lifelines, wheel on a pedestal, cockpit table, cleats, lamps | 4,215 / 1,255 / 249 | 70 m, 220 m |
+| `skiff` | the flats skiff (type 5; round 10) | body: low hull with a shallow V, casting deck with a hatch, low cockpit, stern deck, small console with screen, wheel and grab rail, cooler seat, poling platform on four legs with a step, push pole in clips with a forked foot, rods in holders, trim tabs, small outboard, trolling motor, cleats, lamps | 2,323 / 690 / 132 | 45 m, 140 m |
+| `cruiser` | the motor yacht (type 6; round 10) | body: deep-V hull with a dark window band, teak aft deck with bulwarks, saloon with long side windows and doors aft, flybridge (helm, two chairs, an L of seats, table, hardtop on posts with radar and mast, rail) reached by a ladder, transom bench and table, swim platform with steps, exhausts, twin shafts with struts, propellers and rudders, sunpad on the foredeck, hatch, bow rail, anchor, cleats, lamps | 4,661 / 1,396 / 234 | 80 m, 240 m |
 
 Each file has nodes `LOD0_<part>`, `LOD1_<part>`, `LOD2_<part>` (the mid and far levels are
 Blender's decimation of the full one, made after the bake so they keep its shading); a
@@ -6839,11 +6857,34 @@ the old one's size and place (body round the origin, boom to z = -5.6, rotor hub
 are used.
 
     /tmp/bpyenv/bin/python web/tools/blender/cars/build_vehicles.py web/models/cars heli,lightplane,boat
+    /tmp/bpyenv/bin/python web/tools/blender/cars/build_vehicles.py web/models/cars jetski,pontoon,sportfish,sailboat,skiff,cruiser
     /tmp/bpyenv/bin/python web/tools/blender/cars/preview.py web/models/cars/heli.glb /tmp/heli   (Cycles pictures of each level)
     node web/build.mjs --lite && node web/test/vehlook.mjs     (the models in the game's renderer, near, mid, far, day and night)
 
-Not done (see `REPORT-sbs-r5-cars.md`): new bodies for the cars themselves, the jets, the
-jet ski and the motorbikes.
+**The boats of round 10** (pictures: `web/test/shots/r10-models/boat_<name>.jpg`). The hulls
+are lofted open (no lid over the cockpit) with extra points on every section at the boot
+stripe and the bands, so the colours follow the faces; decks, cockpit wells and their walls
+are built inside them (`hull`, `deck`); new plain materials `TEAK`, `CANVAS`, `ALU`. Each is a
+boat type in `vehicles/boat.js` (`BOAT_TYPES`: the model, its detail switches, how deep it
+sits, the most thrust per kg, where the driver stands, the cameras; length and beam are the
+size the waves are read over and the piers are hit with):
+
+| Type | Name | Mass | Top speed | Turn | Where |
+| --- | --- | --- | --- | --- | --- |
+| 0 | jet ski (now drawn from `jetski`) | 380 kg | as before | as before | as before (rentals, docks) |
+| 2 | Seagrape 24 Party Pontoon | 1.8 t | about 22 kn | 0.7 | Marathon (bay side), Harlow Lake; the Marathon rental's second boat |
+| 3 | Marlinhawk 40 Sportfisher | 14 t | about 36 kn | 0.45 | Islamorada (bay side), Key West (ocean side), the Harborside quay; the Islamorada fishing charter |
+| 4 | Tradewind 30 Sloop (under its engine) | 4.2 t | about 8 kn | 0.55 | Big Pine (ocean side), Key West; off district 30 |
+| 5 | Backcountry 17 Flats Skiff | 650 kg | about 30 kn | 1.05 | Key Largo and Marathon bay sides, Harlow Lake; the Islamorada rental's second boat |
+| 6 | Bayfront 50 Flybridge | 24 t | about 26 kn | 0.36 | Key West bight, the Harborside quay, the seaport |
+
+(The speeds are what `Boat.step` reaches on flat deep water at full throttle.) The sloop's
+keel is drawn 1.7 m deep but it runs aground like every boat (the hull's 0.25 m), so that
+it can leave the docks it is found at. Vehicle meta (`vehiclemeta.js`) has each one.
+
+Not done (see `REPORT-sbs-r5-cars.md`): new bodies for the cars themselves, the jets and the
+motorbikes; the moored boats that decorate the Keys' docks (`world/districts/keys.js`) are
+still the old simple shapes.
 
 ## Deforming a vehicle with a cage (for the soft-body solver)
 
@@ -7010,6 +7051,35 @@ same 741 polygons and the same draw calls.
 | shoes02, shoes05, shoes06 | 3,064 / 918 | 2,896 / 868 |
 | shoes03 (boots) | 4,128 / 1,237 | 3,424 / 1,026 |
 
+**Round 10 outfits** (`web/models/people/outfits_r10.glb`, 1.3 MB, made by `web/tools/blender/people/outfits_r10.py`):
+eleven garments cut from the base mesh's own surface (each vertex on a base vertex plus an offset, so they follow
+every body shape, pose and the skinning), with hems, folds, cargo pockets and a duty belt made by moving the surface
+out, prints and fabric painted from body-position maps baked in Blender, and ambient occlusion against the body baked
+with Cycles. `peoplemodels.js addOutfits` adds them to the pack under their own names; the mid level is Blender's
+decimation fitted back to the base mesh.
+
+| Outfit | What | Worn by | Near / mid triangles |
+| --- | --- | --- | --- |
+| r10_beach_m | tank top and board shorts | beachgoers (new job `beach`) | 2,976 / 416 |
+| r10_swim_m | swim trunks | beachgoers | 920 / 127 |
+| r10_bikini_f | sports bikini | beachgoers | 460 / 64 |
+| r10_tourist | tropical-print shirt and cargo shorts | tourists | 4,020 / 562 |
+| r10_hivis | hi-vis tee and work trousers with knee pads | builders | 4,920 / 687 |
+| r10_police | uniform with badge, patches, trouser stripe, duty belt | police | 4,964 / 693 |
+| r10_paramedic | polo with reflective bands and cargo trousers | medics | 4,888 / 684 |
+| r10_street | oversized tee and baggy jeans | street, nightlife | 5,208 / 729 |
+| r10_track | tracksuit with stripes | street | 6,124 / 856 |
+| r10_club_f | sequin top and leather shorts | nightlife (new job) | 2,256 / 315 |
+| r10_club_m | patterned shirt and slim trousers | nightlife | 4,888 / 684 |
+
+They keep their own colours (no dye). The shops sell them as sets (`styledata.js` `set_*`, the legs item is kept but
+hidden while a set is worn, as with overalls; the two uniforms unlock after three missions). A build whose people pack
+has no `outfits_r10.glb` wears the nearest pack outfit instead (`R10_FALLBACK` in `humans.js`). Cost: each adds a
+layer to the cloth texture array (1024 px at High and Ultra: about 5.6 MB of video memory each with mipmaps, 62 MB
+for the eleven; 1.4 MB each at 512 px at Low and Medium).
+
+    /tmp/bpyenv/bin/python web/tools/blender/people/outfits_r10.py all      (needs pillow in that venv)
+
 To make them again (after `node web/tools/fetch_assets.mjs`):
 
     uv venv -p 3.11 /tmp/bpyenv && uv pip install --python /tmp/bpyenv/bin/python bpy
@@ -7032,6 +7102,34 @@ fade, { dir, limp, drunk })` also strafes and backs up. `anim.playFace('neutral'
 (head and eyes; the player looks where the camera does), `anim.addMotion(fn, secs)`,
 `anim.on('footstep', cb)` and `ANIM_EVENTS.on(type, cb)` for every figure.
 `playUpperBody(null)` and `playFace(null)` fade out at any frame rate.
+
+**More animations (round 10, `poses.js`).** Each new clip loops exactly over its length
+(`CLIP_INFO`: length, loop, layer), so it plays for minutes without a jump; a one-shot starts
+and ends on the pose it is played from. Who plays what (`people.js`):
+
+| clip | layer | length | where it is used |
+| --- | --- | --- | --- |
+| idleShift, idleFold, idlePockets, idleWatch, idleStretch | body | 6, 8, 7, 7, 8 s loops | townsfolk standing about (`IDLE_VARIANTS`): most take one, a different one every 20 s or so; idleStretch also for a sitter who gets up |
+| phoneTalk, phoneText | upper | 6, 5 s loops | a call with the free hand talking and the head nodding; texting with glances up: some of those standing, walking and sitting |
+| benchSit, benchSitDown, benchStandUp | body | 10 s loop, 1.15 s, 1.0 s | sitters with nothing in their hands: sit a while, get up, one stretch in front of the bench, sit down again (`People.benchLife`; the clips meet exactly, so the changes are cut) |
+| leanWall, leanRail | body | 9 s loops | back to a wall with a foot up on it; forearms on a railing. Nothing in the game marks walls or railings for the townsfolk yet: ready for whoever adds them (`anim.play('leanWall')`, the figure a quarter metre out from the wall) |
+| danceStep, danceArms, danceSway | body | 4 s loops (8 beats at 120 a minute) | at night (21:00 to 04:00) on the nightlife streets (downtown, the beach) some of those standing about dance (`DANCES`); the club interiors' own dancers (world/interiors) still play their old step |
+| carryBags, carryBox | upper | 1.2, 4 s loops | some walkers near a store (`stores.chainAt`) carry a shopping bag in each hand, a few in the industrial and harbour streets a box (the arms only: no bag or box is drawn) |
+| breaststroke, tread | body | 1.5, 2 s loops | the player in the water: treading it when still, breaststroke when slow, the crawl (`swim`) faster |
+| cowerTremble, cowerKneel | body | 3, 2.4 s loops | `ped.cower` (after shots): a third each of these and the old `cower` (`COWERS`) |
+| fleeFlail, fleeLook | body (the gait with arms and head of their own) | 2 and 4 strides | fleeing townsfolk: a fifth with the arms flung about, a fifth looking back over the shoulder (`FLEES`); played by `anim.move(speed, dt, fear, fade, { clip })` |
+| fightStance, guard | body, upper | 1.6 s loops | street fights and anyone fighting back (`ped.fighting`: encounters.js, crime/street.js, jobkit.js): the stance with the guard up |
+| leadJab, cross, hook, block | upper | 0.35, 0.45, 0.55, 0.6 s one-shots | a fighter's punch (`people.gesture(ped, 'jab')`) is one of jab, leadJab, cross, hook, kick (`FIGHT_STRIKES`); the one it is thrown at blocks it or takes it. The player's unarmed punches go leadJab, cross, hook in turn (they were a push) |
+| kick, hitReact | body | 0.8, 0.7 s one-shots | the kick among the strikes; hitReact when a blow lands on a fighter |
+
+Getting in and out of cars: `CAR_MOVES.inLow / outLow / inHigh / outHigh(pose, u, side, k)` are
+laid over carseq.js's own ducking in its sit-down and stand-up steps: a sports car's low roof
+(the door's `duck` over 1) takes the person down deeper, head turned in under it, and out head
+first; a tall sill (over 0.42 m: SUVs, trucks) puts the outer hand on a grab handle on the door
+pillar while the foot takes the sill, in and out. `node --import ./web/test/lib/three-node.mjs
+web/test/poses_r10.test.mjs` samples every new clip through its length (finite, within what a
+body can do, no pop from one frame to the next, loops closed, one-shots back where they began,
+the bench cycle's seams) and plays them through the animator.
 
 **Cars.** Getting in and out reads `car.model.points` (vehicles/carbody.js, carcabin.js):
 each door's handle, hinge and sill (`points.doors.fl/fr/rl/rr`), the seats (rear ones for
@@ -7261,12 +7359,21 @@ for one body shape).
     game.people.playerFig.held = object3D     // carried in the right hand: placed there every frame
     game.people.playerFig.handPos('R', v)     // the hand itself (and handQuat), after the frame's update
     ped.cower = true                          // a townsperson crouches with his arms over his head
+    anim.move(speed, dt, fear, fade, { clip: 'fleeFlail' })   // a clip run with the gait's arguments (round 10)
+    people.gesture(ped, 'jab')                // a fighter (ped.fighting): one of the strikes, answered by the other
     game.people.actor(look)                   // a figure of your own: { fig, anim, update }; release(actor)
 
 Upper-body actions (`UPPER_CLIPS` in `poses.js`): talk, listen, phone, text, wave, panic,
 angry, shrug, reach, push, drag, aim, fire, reload, hold, swing, stab, throw, pour,
 spray, give, handsup, jab, pick. Whole-body clips (`CLIPS`): stand, gait, air, land,
-down, getUp, sit, drive, ride, cower, swim. Added by deaths.js and reloads.js: whole-body death (arg { cause,
+down, getUp, sit, drive, ride, cower, swim. Added in round 10 (see "More animations" above): upper-body phoneTalk,
+phoneText, carryBags, carryBox, guard, leadJab, cross, hook, block; whole-body idleShift,
+idleFold, idlePockets, idleWatch, idleStretch, benchSit, benchSitDown, benchStandUp (arg
+{ seatH }), leanWall, leanRail, danceStep, danceArms, danceSway, breaststroke, tread,
+cowerTremble, cowerKneel, fleeFlail and fleeLook (run with `anim.move(.., { clip })`),
+fightStance, kick, hitReact (arg { side }); `CAR_MOVES` for low and tall vehicles;
+`CLIP_INFO` (length, loop, layer of each), and the choices `IDLE_VARIANTS`, `DANCES`,
+`COWERS`, `FLEES`, `FIGHT_STRIKES`. Added by deaths.js and reloads.js: whole-body death (arg { cause,
 side }), crouch, crouchRun, fallFlail, landHard, wade, vault; upper-body duck, reloadHold,
 reload_pistol, reload_revolver, reload_rifle, reload_shotgun, reload_bolt, reload_mg, draw,
 holster. Added by ragdolls.js: whole-body getUpFront (from face down; `getUp` plays it itself when `fig.lieFront`, which `placeForGetUp` sets by how the body lies). Ragdolls from other code: `game.people.ragStart(record, fig, vx, vy, vz, tone, { cause, alive, wound })`, `game.people.rags.blast(x, y, z, energy, radius, records)`, a ragdoll's `hit(x, y, z, dx, dy, dz, impulse)`. Added by social/social.js: upper-body film (a phone held up in both hands, at the eyes) and stream (a phone on a stick held out, talking to it). `game.deaths.shotsFired(x, z, loudness)` sends the townsfolk near a point to cover. Face clips (`FACE_CLIPS`): neutral, smile,
