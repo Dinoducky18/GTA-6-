@@ -305,22 +305,23 @@ export class FloorGovernor {
         return 1000 / a[n - m];
     }
 
-    busy95() {
+    busy95(min = 20) {
         const n = this.busyN;
-        if (n < 20) return -1;
+        if (n < min) return -1;
         const tmp = this._tb || (this._tb = new Float32Array(256));
-        for (let k = 0; k < n; k++) tmp[k] = this.busyRing[k];
+        // (the last n results, newest first: after a reset the ring still holds older ones)
+        for (let k = 0, i = (this.busyAt - 1) & 255; k < n; k++, i = (i - 1) & 255) tmp[k] = this.busyRing[i];
         const a = tmp.subarray(0, n);
         a.sort();
         return a[Math.floor(n * 0.95)];
     }
 
     // the chip's time: the 90th percentile of its last results since the last change (-1: not enough)
-    gpu90() {
+    gpu90(min = 12) {
         const n = this.gpuN;
-        if (n < 12) return -1;
+        if (n < min) return -1;
         const tmp = this._tg || (this._tg = new Float32Array(128));
-        for (let k = 0; k < n; k++) tmp[k] = this.gpuRing[k];
+        for (let k = 0, i = (this.gpuAt - 1) & 127; k < n; k++, i = (i - 1) & 127) tmp[k] = this.gpuRing[i];
         const a = tmp.subarray(0, n);
         a.sort();
         return a[Math.floor(n * 0.9)];
@@ -477,7 +478,8 @@ export class FloorGovernor {
         const secs = Math.max(1, this.t - this.settleUntil);
         const late = this.count(Math.min(secs, LONG), this.late), frames = Math.max(1, this.frames);
         const share = late / frames, ms = this.sum / frames;
-        const g = this.gpu90(), b = this.busy95();
+        // (a slow device has few frames in the proof's seconds: three results are enough to judge by)
+        const g = this.gpu90(3), b = this.busy95(3);
         const helped = share < T.late * 0.7 || ms < T.ms * 0.96
             || (T.kind === 'gpu' && T.gpu > 0 && g >= 0 && g < T.gpu * 0.92)
             || (T.kind === 'cpu' && T.busy > 0 && b >= 0 && b < T.busy * 0.92);

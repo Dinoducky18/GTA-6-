@@ -74,7 +74,8 @@ check(lowered.said.filter((t) => /Keeping the frame rate steady/.test(t)).length
     check(idle.minRes >= 0.999, `the chip idle, the resolution was lowered (${idle.minRes})`);
     check(!idle.taken.some((id) => ['res85', 'res70', 'res55', 'res45', 'res40', 'shadows', 'post', 'veg', 'draw', 'near', 'walls'].includes(id)), `the chip idle, a chip step was taken (${idle.taken})`);
     // (software drawing: the main thread's own time is about a second a frame; the fake chip time must be the larger)
-    await page.evaluate(() => { const g = window.__NH; g.fakeGpuMs = 4000; });
+    // (and it follows the picture's size as a chip's would: fewer pixels, less time)
+    await page.evaluate(() => { const g = window.__NH; const f = () => { if (window.__fakeBusy) { g.fakeGpuMs = 4000 * (g.eff.resScale / g.settings.resScale) ** 2 * (g.eff.ssao === 'off' ? 0.8 : 1); requestAnimationFrame(f); } }; window.__fakeBusy = true; f(); });
     const t1 = Date.now();
     await page.waitForFunction(() => window.__minRes < 0.999, null, { timeout: 180000 }).catch(() => {});
     const busy = await page.evaluate(() => { const g = window.__NH, F = g.tuner.floor; return { taken: F.taken.slice(), minRes: window.__minRes, res: g.resScale, chipLog: F.log.filter((l) => /gpu/.test(l[2])).length, line: document.getElementById('fpsmeter').textContent.replace(/\s+/g, ' ') }; });
@@ -84,11 +85,11 @@ check(lowered.said.filter((t) => /Keeping the frame rate steady/.test(t)).length
     // the steps by side are in the floor's log)
     check(/floor 30/.test(busy.line) && busy.chipLog > 0, `the counter or the floor's log does not show the chip steps: ${busy.line}`);
     // the frame floor Off gives everything back
-    await page.evaluate(() => { const g = window.__NH; g.settings.frameFloor = 'off'; });
+    await page.evaluate(() => { const g = window.__NH; window.__fakeBusy = false; g.fakeGpuMs = -1; g.settings.frameFloor = 'off'; });
     await wait(6);
     const off = await page.evaluate(() => { const g = window.__NH; return { level: g.floorLevel, own: Object.keys(g.eff).length }; });
     check(off.level === 0 && off.own === 0, `Off did not give everything back (${JSON.stringify(off)})`);
-    await page.evaluate(() => { const g = window.__NH; g.settings.frameFloor = 'gentle'; g.fakeGpuMs = -1; });
+    await page.evaluate(() => { const g = window.__NH; window.__fakeBusy = false; g.settings.frameFloor = 'gentle'; g.fakeGpuMs = -1; });
 }
 if (problems.length) { for (const p of problems.slice(0, 8)) console.error(p); failed++; }
 await T.browser.close();
