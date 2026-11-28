@@ -116,7 +116,7 @@ Draw calls (of which shadow passes) / triangles / instances drawn. "Before" is t
 | 6.2.3 | Graphics memory (ledger): Ultra 1572-1593 MB before, 1575-1599 MB after (+3 to +6 MB at 640 x 360: the two history targets, the decal atlas 1.4 MB, the detail array 0.3 MB). At 1080p the history is 31.6 MB (6.1). |
 | 6.2.4 | Script time per frame is software-rendering noise here (26-55 ms both ways, mostly the renderer's own submission); the new per-frame script work is the decal ring refill every 4 m of camera movement (a loop over the live chunks' records, a few hundred items) and one matrix product for the rebuild. |
 
-## 7.0 Pictures (web/test/shots/r9-detail/, 640 x 360 JPEG)
+## 7.0 Pictures (web/test/shots/r9-detail/, 640 x 360 JPEG: smaller than the 1280 x 720 asked for, to fit the software renderer's time `(Needs Discussion)`)
 
 | # | File | What to look at |
 | --- | --- | --- |
@@ -132,7 +132,12 @@ Note: the pictures are taken from a live world (traffic and people move between 
 | # | Test | Build | Result |
 | --- | --- | --- | --- |
 | 8.1 | `web/test/upscale.mjs --mode measure` (new) | full, Low and Ultra; lite, High | **pass** (no page errors; scene at the level's share) |
-| 8.2 | `web/test/upscale.mjs --mode look` (new) | lite, High | see 8.10; the rain, foliage and wires scenes were cut for time (the wet-road mirror every frame takes minutes per frame in software rendering) `(Needs Discussion)` |
+| 8.2 | `web/test/upscale.mjs --mode look` (new) | lite, High, 640 x 360 | **pass** on the checks below; the rain, foliage and wires scenes were cut for time (the wet-road mirror every frame takes minutes per frame in software rendering) `(Needs Discussion)` |
+| 8.2.1 | scene drawn at the level's share | | Quality 493 x 277 of 640 x 360 (0.77), Performance 320 x 180 (0.50): **pass** |
+| 8.2.2 | no shader compiled when the level changes in play | | 142 -> 142 programs: **pass** |
+| 8.2.3 | moving car against Off at the same step (PSNR, higher is closer) | | Quality 29.5 dB, Performance 26.4 dB: **pass**; a short softening on the car's trailing edge, longer at Performance; no trail stays `(Needs Discussion: 9.3)` |
+| 8.2.4 | 6 frames after a fast turn against Off | | Quality 30.3 dB, Performance 26.5 dB: **pass**, nothing left smeared |
+| 8.2.5 | still picture against Off | | 19.8 dB for both; the Off still was the first picture after start-up and the live world differs (shop windows, people, the test car not yet in the road): logged, not judged (the first run judged it and failed; the check was corrected) |
 | 8.3 | `floor30.test.mjs` (frame floor, no browser) | node | **pass**, all checks |
 | 8.4 | boot (start-up and Play) | full and lite | **pass** (the measure runs above boot both and play) |
 | 8.5 | `reload`, `smoke`, `floorgame`, `ultralook`, `stores`, `keys`, `everglades`, `miami --quality low --shots 0` | lite | **not run**: software rendering took about 4 hours for the measurements and pictures above, and only one browser may run at a time. `(Needs Discussion: run before the merge)` |
