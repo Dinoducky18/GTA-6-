@@ -65,7 +65,7 @@ async function shot(name, cam, frames = 4) {
 const camIn = (a, b) => ev(([a, b]) => {
     const o = window.__NH.banks.open[0], p = o.toW(a[0], a[1]), q = o.toW(b[0], b[1]);
     const y = o.floorY + a[2], y2 = o.floorY + b[2];
-    return { x: p.x, y, z: p.z, yaw: Math.atan2(q.x - p.x, q.z - p.z) + Math.PI, pitch: Math.atan2(y2 - y, Math.hypot(q.x - p.x, q.z - p.z)) };
+    return { x: p.x, y, z: p.z, yaw: Math.atan2(q.x - p.x, q.z - p.z), pitch: Math.atan2(y2 - y, Math.hypot(q.x - p.x, q.z - p.z)) };
 }, [a, b]);
 
 const until = (cond, n = 600) => ev(([cond, n]) => {
@@ -173,7 +173,15 @@ check('layouts', 'each layout opens at a bank: parts, colliders, doors, draw cal
         log(`  ${kind}: ${r.W} x ${r.D.toFixed(1)} m, ${r.parts} parts, ${r.walls} walls, ${r.cols} colliders, ${r.doors} doors, ${r.meshes} draw calls, ${r.tris} triangles, ${r.people} people, built in ${r.ms} ms; floor: lobby ${r.lobby}, half way down the stairs ${r.stairMid}, vault ${r.vault} (from above ${r.vaultFromAbove})`);
         out.push(r);
         if (kind === 'central' || kind === 'branch') {
-            await shot(`${kind}-lobby`, await camIn([0, 0.6, 2.3], [0, 6, 1.0]));
+            const L0 = await ev(() => { const L = window.__NH.banks.open[0].L; return { ud: L.ud, uO: L.uO, uR: L.uR, uL: L.uL, vC: L.vC, vB: L.vB, vR: L.vR, D: L.D, s: L.stair }; });
+            await shot(`${kind}-lobby`, await camIn([L0.uR - 0.6, 0.5, 2.4], [L0.uO + 1, L0.vC + 1, 1.0]));
+            await shot(`${kind}-street-door`, await camIn([L0.ud + 1.5, L0.vC - 1.5, 1.7], [L0.ud, 0, 1.2]));
+            if (kind === 'central') {
+                await shot('central-tellers', await camIn([L0.uO + 0.5, L0.vB - 0.4, 1.8], [L0.uR - 2, L0.vC - 1.5, 1.0]));
+                await shot('central-security', await camIn([L0.uL + 1.0, L0.vR + 0.6, 1.8], [L0.uL + 4, L0.D - 0.6, 1.1]));
+                await shot('central-stairs', await camIn([L0.uR - 0.5, L0.vR + 0.4, 2.2], [L0.s.u1, (L0.s.v0 + L0.s.v1) / 2, -2.5]));
+                await shot('central-vault-door-shut', await ev(() => { const L = window.__NH.banks.open[0].L, a = L.hall; return [[a.u1 - 0.5, a.v0 + 0.5, -3.6 + 1.9], [a.u0, L.spots.vault[1], -3.6 + 1.2]]; }).then(([a, c]) => camIn(a, c)));
+            }
         }
         if (kind !== 'mid') {
             await shot(`${kind}-vault`, await ev(() => { const o = window.__NH.banks.open[0], L = o.L; o.vaultWant = 1; o.doors.find((d) => d.vault).open = 1; for (let i = 0; i < 3; i++) window.__NH.frame(); const a = L.hall, v = L.vaultRoom; return [[a.u1 - 0.6, a.v0 + 0.6, -3.6 + 1.9], [v.u0 + 1, v.v1 - 1, -3.6 + 0.6]]; }).then(([a, c]) => camIn(a, c)));
