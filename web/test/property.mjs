@@ -84,6 +84,7 @@ try {
         const g = window.__NH, T = window.T;
         g.input.wantLock = false; g.hour = 12; g.settings.autosave = 0;
         if (g.police) g.police.crime = () => {};          // (the test's teleports are not crimes)
+        if (g.business) { g.business.freeze = true; g.business.nextRaid = 1e9; }      // (the business empire's district, hour, weather and raids would move the exact sums: web/test/business.mjs tests them)
         // on foot in front of a place's sign, facing it; the camera fixed on it
         T.atSign = (id, dist = 2.2) => {
             const s = g.property.byId.get(id);
@@ -104,7 +105,7 @@ try {
     log(`${info.homes} homes and ${info.biz} businesses; cheapest home ${info.cheapHome.name} $${info.cheapHome.price}; cheapest business ${info.cheapBiz.name} $${info.cheapBiz.price}`);
     check(info.homes >= 20 && info.biz >= 20, `too few places: ${info.homes} homes, ${info.biz} businesses`);
     for (const k of ['id', 'name', 'kind', 'county', 'x', 'z', 'price', 'owned', 'income', 'cash']) check(info.keys.includes(k), `list() has no "${k}"`);
-    check(info.counties.length === 3, `places in ${info.counties.length} counties`);
+    check(info.counties.length >= 3, `places in ${info.counties.length} counties`);     // (four with the Keys' boat rental)
     const kinds = await ev(() => window.__NH.property.sites.filter((s) => s.type === 'biz').map((s) => s.kind));
     for (const k of ['carwash', 'store', 'diner', 'campsite', 'boathouse', 'taxi', 'bar', 'petrol', 'bodyshop', 'scrapyard', 'arcade', 'gym', 'farm', 'bowling', 'sawmill', 'motel', 'drivein', 'warehouse', 'cinema', 'vineyard', 'clubhouse', 'airstrip', 'club', 'marina', 'hangar']) check(kinds.includes(k), `no ${k} for sale in the game`);
     check(typeof info.badBuy === 'string' && typeof info.badCollect === 'string', 'buy() and collect() of an unknown id do not give a reason');
