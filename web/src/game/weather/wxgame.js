@@ -72,7 +72,8 @@ export class WeatherGame {
         row('Hurricanes', select('hurricanes', ['off', 'rare', 'season', 'often'], ['Off', 'Rare', 'In the season (summer and autumn)', 'Often']),
             'A hurricane is forecast a game day and more ahead: alerts on the phone, the cone of its track on the map, people boarding up, empty shelves, evacuation traffic, then landfall (flooded streets, power cuts, trees down) and a clean-up. Follows the Disasters setting: off there means none.');
         const hw = document.createElement('div');
-        hw.className = 'wxtriggers';
+        hw.className = 'wxhurricane';           // (its own name: the weather test counts the disaster buttons; the same look as .wxtriggers)
+        hw.style.cssText = 'display:flex;flex-wrap:wrap;gap:0.4rem';
         const hbtn = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = label; b.addEventListener('click', fn); hw.appendChild(b); };
         const startH = (buildup) => { if (!d) return; d.finish(d.find('hurricane')); const h = d.trigger('hurricane', { buildup, cat: 3 }); this.game.ui.pauseNote(h ? `Hurricane ${h.name}: ${buildup ? `landfall in ${buildup} game hours` : 'landfall in 30 seconds'}` : 'Could not start a hurricane'); };
         hbtn('Full storm (30 h of build-up)', () => startH(30));
