@@ -2897,8 +2897,8 @@ Triangles per model (one copy; trees: trunk + leaf cards, and the far version):
 
 | Model | Before (boxes) | Detailed level (Medium+) | Light level (Low, Very low) |
 | --- | --- | --- | --- |
-| LAMP | 84 | 454 | 182 |
-| TLIGHT | 88 | 1022 | 414 |
+| LAMP | 84 | 386 | 130 |
+| TLIGHT | 88 | 798 | 242 |
 | BUSSTOP | 84 | 600 | 212 |
 | PHONE | 36 | 536 | 228 |
 | BOLLARD | 36 | 110 | 66 |
@@ -2958,16 +2958,16 @@ before = the commit this work started from):
 
 | Quality | View | Draw calls before / after | Triangles before / after |
 | --- | --- | --- | --- |
-| verylow | street / chase / high | 112 / 116, 121 / 118, 70 / 69 | 222k / 222k, 271k / 259k, 187k / 184k |
-| low | street / chase / high | 153 / 152, 158 / 156, 99 / 98 | 305k / 295k, 372k / 357k, 268k / 262k |
-| medium | street / chase / high | 157 / 149, 166 / 164, 101 / 100 | 352k / 345k, 434k / 429k, 297k / 288k |
-| high | street / chase / high | 202 / 198, 199 / 201, 137 / 141 | 466k / 461k, 500k / 526k, 361k / 380k |
-| ultra | street / chase / high | 234 / 234, 229 / 233, 163 / 165 | 509k / 547k, 610k / 650k, 408k / 440k |
+| verylow | street / chase / high | 112 / 111, 121 / 118, 70 / 69 | 222k / 223k, 271k / 256k, 187k / 181k |
+| low | street / chase / high | 153 / 155, 158 / 157, 99 / 100 | 305k / 301k, 372k / 363k, 268k / 262k |
+| medium | street / chase / high | 157 / 162, 166 / 169, 101 / 102 | 352k / 361k, 434k / 416k, 297k / 290k |
+| high | street / chase / high | 202 / 201, 199 / 202, 137 / 138 | 466k / 449k, 500k / 510k, 361k / 358k |
+| ultra | street / chase / high | 234 / 233, 229 / 230, 163 / 165 | 509k / 542k, 610k / 670k, 408k / 445k |
 
 (`node web/test/budget.mjs --html web/dist/SBS-SandboxSimulator.html`, 480 x 270; draw calls
-move by a few between runs with the people and animals about.) Fewer triangles at Low and Very
-low than before (the far trees' cards save more than the models add), about the same at Medium,
-5 to 8 % more at High and Ultra. No draw call and one shader program more (the far trees' cards,
+move by a few between runs with the people, cars and animals about.) Fewer or as many
+triangles at Very low, Low, Medium and High as before (the far trees' cards and the far traffic
+lights save more than the models add), 6 to 10 % more at Ultra. No draw call and one shader program more (the far trees' cards,
 compiled at start-up). The single HTML file grows by 0.57 MB (46.80 to 47.37 MB: the two model files, 423 KB
 before base64, and the code). The far trees' atlas is 0.7 MB of texture memory at Low and Very low, 2.8 MB above.
 
