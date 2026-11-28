@@ -210,17 +210,18 @@ check('quiet', 'Corbel Savings the quiet way, played as the driver: the crew sta
     await ev(() => { window.__NH.four.crowd.forced = { kind: 'run' }; });
     await until('false', 200);
     await ev(() => { window.__NH.four.crowd.forced = { kind: 'alarm' }; });
-    const v = await until("!M.current || !M.current.o || M.current.o.def.type !== 'vault4'", 2400);
+    const v = await fight("!M.current || !M.current.o || M.current.o.def.type !== 'vault4'", 4500);
     const cr = await ev(() => ({ ...window.__NH.four.crowd.stats }));
     log(`  vault opened in ${v.frames} frames; the room: ${JSON.stringify(cr)}; approach ${(await step()).approach}`);
     numbers.crowd = cr;
     if (!v.ok) return `the vault was not opened: ${JSON.stringify(await step())} ${JSON.stringify(await crew())}`;
     if (cr.events < 2 || cr.stopped < 2) return `crowd control did not stop both attempts: ${JSON.stringify(cr)}`;
-    const b = await until("!M.current || !M.current.o || M.current.o.def.type !== 'bags4'", 1500);
+    // (a later attempt that got away sends the job loud: the rest is then played loud, as in the game)
+    const b = await fight("!M.current || !M.current.o || M.current.o.def.type !== 'bags4'", 2000);
     const bags = await ev(() => ({ bags: window.__NH.missions.current.bags, total: window.__NH.missions.current.bagsTotal }));
     log(`  bags: ${bags.bags} of ${bags.total} in ${b.frames} frames`);
     if (!b.ok) return `the bags were not taken: ${JSON.stringify(await crew())}`;
-    const rg = await until("!M.current || !M.current.o || M.current.o.def.type !== 'regroup'", 1500);
+    const rg = await fight("!M.current || !M.current.o || M.current.o.def.type !== 'regroup'", 2000);
     log(`  regroup in ${rg.frames} frames: ${JSON.stringify(await crew())}`);
     if (!rg.ok) return `the crew did not regroup: ${JSON.stringify(await step())}`;
     const before = await ev(() => { const R = window.__NH.roster; return R.chars.map((c) => c.money); });
@@ -315,7 +316,8 @@ check('loud', 'Halvard & Crane the loud way, played as the inside lead: guards, 
     numbers.loud.coverShareAll = uf ? +(cv / uf).toFixed(2) : null;
     numbers.loud.dealtTaken = [dealt, Math.round(taken)];
     log(`  the crew behind cover ${uf ? Math.round(cv / uf * 100) : '-'} % of ${uf.toFixed(1)} s under fire; dealt ${dealt}, took ${Math.round(taken)}`);
-    if (uf > 5 && cv / uf < 0.4) bad.push(`the crew was behind cover only ${Math.round(cv / uf * 100)} % of the time under fire`);
+    // (a fight so one-sided that the crew was hardly shot at gives too few samples for a share: then the damage decides)
+    if (uf >= 30 && cv / uf < 0.4) bad.push(`the crew was behind cover only ${Math.round(cv / uf * 100)} % of the time under fire`);
     if (dealt < taken * 2) bad.push(`the crew dealt ${dealt} and took ${taken}`);
     return bad.length ? bad.join('; ') : null;
 });

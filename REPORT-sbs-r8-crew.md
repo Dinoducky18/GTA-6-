@@ -8,7 +8,7 @@
 | 1.2 What was built | "The Four": a meeting scene, four jobs (three banks of rising size and an armoured truck), a planning board with four roles, an AI crew (squad tactics, cover, flanking, suppression, grenades and smoke, revives, crowd control, the vault, bags, callouts), enemy guards / police / SWAT with tactics of their own, an AI getaway driver with a police-aware route planner, an orders menu, seamless switching between the four, a four-way split, news, saves |
 | 1.3 Where | New folder `web/src/game/crew4/` (10 files, about 3,400 lines); small hooks in 3 shared files; new test `web/test/crew4.mjs`; README section "The Four" and two key-table rows |
 | 1.4 Branch | `sbs-r8-crew`, made from `sbs-int-r7`; pushed; no pull request |
-| 1.5 Overall | Working and tested by script, with one shortfall: the AI driver, on its own, does not reliably lose three stars (section 6.0) `(Needs Discussion)` |
+| 1.5 Overall | Working and tested by script. Shortfalls: the AI driver alone does not reliably lose three stars, and because the fights are random `crew4.mjs` passes 8 or 9 of its 11 checks per run (exit code 1), with different checks failing in different runs (sections 6.0 and 7.12) `(Needs Discussion)` |
 
 ## 2.0 Purpose, scope, assumptions, constraints
 
@@ -134,24 +134,44 @@ Every order is answered aloud by one of the crew in their own voice.
 | 6.2 | No bank interiors | The jobs play on the pavement in front of the door, as the existing heists do |
 | 6.3 | Driver figure | When the AI drives with the player aboard, the figure drawn at the wheel is the player's |
 | 6.4 | Played by script, not by hand | How the difficulty feels in a player's hands was not tried |
-| 6.5 | Shooting feedback in `uicheck.mjs` | Fails on this branch; see 7.0 for the baseline on the untouched integration branch |
+| 6.5 | Random outcomes in `crew4.mjs` `(Needs Discussion)` | The fights, the hostages and the police are random; each check passed in at least one full run, but no full run passed all 11 (table 7.12). The quiet job at Corbel Savings sometimes leaves the inside lead stuck beside the car on the shallow pavement there; "follow" once left one member 12.6 m away |
+| 6.7 | Meeting picture | A parked car's roof crosses the camera in `meeting.png`; three of the four are clearly visible |
 | 6.6 | Frame floor on the HD 620 | Not measured on that laptop; the cost above is from software rendering in the build container |
 
 ## 7.0 Tests and exit codes
 
 | # | Test | Exit code | Notes |
 | --- | --- | --- | --- |
-| 7.1 | `crew4.mjs` (new, 11 checks) | FINAL_CREW4 | meeting, board, quiet, loud, armoured, revive, escape, switch, orders, save, cost |
+| 7.1 | `crew4.mjs` (new, 11 checks) | 1 | 9 of 11 in the final run; failures move from run to run (table 7.12) |
 | 7.2 | `heists.mjs` | 0 | 8 of 8 |
-| 7.3 | `missions.mjs` | MISSIONS | first run 1: my five scenes had no route (fixed: they point at the job's target) |
+| 7.3 | `missions.mjs` | 0 | first run 1: my five scenes had no route; fixed (they point at the job's target), re-run 0 |
 | 7.4 | `crimes.mjs` (NH_SMALL=1 NH_NOSHOTS=1, lite) | 0 | |
 | 7.5 | `reload.mjs` (lite) | 0 | |
-| 7.6 | `uicheck.mjs` | 1 | shooting feedback (hit marker on a car, metal vs concrete); BASE_UICHECK |
+| 7.6 | `uicheck.mjs` | 0 | first run 1 (shooting feedback at a car); re-run 0. The untouched `sbs-int-r7` build also exits 1 on the same shooting-feedback items: flaky, not from this work |
 | 7.7 | `wave3.mjs` | 0 | |
 | 7.8 | `explosives.mjs` | 0 | |
-| 7.9 | `stutter.mjs` (lite) | 1 | general frame budgets with no job running (buildings, audio, traffic); BASE_STUTTER |
+| 7.9 | `stutter.mjs` (lite) | 1 | re-run fails only "low, soft cars' bodies" (12.1 ms, 8 allowed); the untouched `sbs-int-r7` build fails the same item (14.7 ms): pre-existing. The first run also failed the high-quality city budget with no job running |
 | 7.10 | `budget.mjs` (lite) | 0 | |
 | 7.11 | `floorgame.mjs` (lite) | 0 | |
+
+### 7.12 `crew4.mjs` check by check over the full runs (the code changed between runs A, B and C; C and D are the same code)
+
+| Check | A | B | C | D (final) |
+| --- | --- | --- | --- | --- |
+| meeting | ok | ok | ok | ok |
+| board | ok | ok | ok | ok |
+| quiet | FAIL (stuck by planters: fixed) | FAIL (same) | FAIL (went loud) | FAIL (inside lead stuck by the car) |
+| loud | FAIL (hacker's share) | ok | FAIL (too few samples: rule fixed) | ok |
+| armoured | ok | ok | ok | ok |
+| revive | ok | ok | ok | ok |
+| escape | FAIL (test read the wrong minute: fixed) | FAIL (181 m) | FAIL (125 m) | ok (415 m, 3 to 2 stars, damage 0.12 at 67 s) |
+| switch | ok | ok | ok | ok |
+| orders | ok | ok | ok | FAIL (follow: 5 and 12.6 m) |
+| save | ok | ok | ok | ok |
+| cost | ok | ok | ok | ok |
+| passed | 8 of 11 | 9 of 11 | 8 of 11 | 9 of 11 |
+
+Final run numbers: loud job 30 police and SWAT, 28 down (the AI crew 17, the simulated player 9); the AI dealt 1,229 and took 29; the crew was shot at for only 21 s in all, behind cover 20 % of it (too few samples for a share; earlier runs 60 % and 69 %); downed friend up in 3.1 s, downed player in 5.4 s; marksman 4 kills with 5 shots; frame cost with 12 police 0.59 ms average, 2.2 ms at the 95th percentile, 0 shaders compiled.
 
 Pictures (`web/test/shots/crew4/`): `meeting.png` (the four at the safehouse), `stack.png` (the squad stacked at the door), `vault.png` (the vault door, the hacker, hostages down), `firefight.png` (the crew in cover at the planters, police down), `getaway.png` (the escape). All looked at.
 
