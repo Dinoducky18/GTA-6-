@@ -166,40 +166,40 @@ async function outfits(page) {
         const P = H.pack, out = { loaded: P.r10Outfits || [], pieces: {}, layers: {}, worn: {} };
         for (const n of names) { out.pieces[n] = [!!H.pieces.get(`${n}0`), !!H.pieces.get(`${n}1`)]; out.layers[n] = H.clothLayer[n]; }
         // who wears them (the roster is fixed)
-        const R = H.roster || [];
+        const R = window.__NH_MODS.f['game/humanroster.js']().ROSTER;
         for (const e of R) if (names.includes(e.outfit)) out.worn[e.outfit] = (out.worn[e.outfit] || 0) + 1;
         return out;
     }, NEW_OUTFITS);
     if (r.none) { console.log('  (no people pack in this build: the outfits ride in the full build only)'); return; }
     check(r.loaded.length === NEW_OUTFITS.length, `outfits_r10.glb loaded ${r.loaded.length} of ${NEW_OUTFITS.length}`);
-    for (const n of NEW_OUTFITS) check(r.pieces[n][0] && r.pieces[n][1] && r.layers[n] >= 0, `${n}: near and mid pieces, cloth layer ${r.layers[n]}, worn by ${r.worn[n] || 0} of the hundred (+ the four's wardrobes)`);
-    // a line-up: one person per outfit, on the runway, photographed
-    const lineup = await page.evaluate(async (names) => {
-        const g = window.__NH, T = window.__T, pool = g.people.pool, H = pool.humans;
-        const { rosterLook } = window.__NH_rosterApi || {};
-        const R = g.world.content.landmarks.runway, x0 = R.x0 + 300, z0 = R.z, y = R.y;
-        g.settings.traffic = 0; g.settings.people = 0;
-        g.hour = 12; g.settings.dayMinutes = 100000;
-        const figs = [];
+    for (const n of NEW_OUTFITS) check(r.pieces[n][0] && r.pieces[n][1] && r.layers[n] >= 0 && (r.worn[n] || 0) > 0, `${n}: near and mid pieces, cloth layer ${r.layers[n]}, worn by ${r.worn[n] || 0} of the hundred (+ the four's wardrobes)`);
+    // a line-up on the studio's bare stage (the game's own tool for pictures of people): one townsperson per outfit
+    const p2 = await page.context().browser().newPage({ viewport: { width: 1280, height: 720 } });
+    await p2.goto(page.url().split('#')[0] + '#studio-manual', { timeout: 600000 });
+    await p2.waitForFunction(() => window.__NH_STUDIO, null, { timeout: 600000 });
+    const ids = await p2.evaluate((names) => {
+        const s = window.__NH_STUDIO, RO = window.__NH_MODS.f['game/humanroster.js']().ROSTER;
+        s.quality = 'ultra';
+        const out = [];
         names.forEach((n, i) => {
-            const e = H.roster.find((q) => q.outfit === n && !q.playable);
+            const e = RO.find((q) => q.outfit === n && !q.playable);
             if (!e) return;
-            const f = pool.make({ id: e.id });
-            f.setPos ? f.setPos(x0 + (i - names.length / 2) * 1.1, y, z0) : f.group.position.set(x0 + (i - names.length / 2) * 1.1, y, z0);
-            if (f.group) f.group.rotation.y = 0;
-            figs.push([n, e.id, f]);
+            s.person((i - (names.length - 1) / 2) * 0.95, 0, 0, 'stand', {}, null, { id: e.id });
+            out.push(`${n}:${e.id}`);
         });
-        g.debugCam = { x: x0, y: y + 1.2, z: z0 + 7.5, yaw: Math.PI, pitch: -0.04 };
-        window.__lineup = figs;
-        await T.frames(8);
-        return figs.map(([n, id]) => `${n}:${id}`);
-    }, NEW_OUTFITS).catch((e) => ({ err: e.message }));
-    console.log(`  line-up: ${JSON.stringify(lineup)}`);
-    await shot(page, 'outfits_lineup');
-    await page.evaluate(() => { const g = window.__NH, R = g.world.content.landmarks.runway; g.debugCam = { x: R.x0 + 300, y: R.y + 1.3, z: R.z - 7.5, yaw: 0, pitch: -0.04 }; });
-    await page.evaluate(() => window.__T.frames(6));
-    await shot(page, 'outfits_lineup_back');
-    await page.evaluate(() => { for (const [, , f] of window.__lineup || []) if (f.free) f.free(); window.__NH.debugCam = null; window.__NH.settings.traffic = 1; window.__NH.settings.people = 1; });
+        s.view(0, 1.25, 9.5, 0, 0.95, 0, 42);
+        return out;
+    }, NEW_OUTFITS);
+    console.log(`  line-up: ${ids.join(' ')}`);
+    await p2.waitForTimeout(8000);
+    await p2.screenshot({ path: path.join(shots, 'outfits_lineup.jpg'), type: 'jpeg', quality: 88, timeout: 600000 });
+    await p2.evaluate(() => window.__NH_STUDIO.view(0, 1.25, -9.5, 0, 0.95, 0, 42));
+    await p2.waitForTimeout(5000);
+    await p2.screenshot({ path: path.join(shots, 'outfits_lineup_back.jpg'), type: 'jpeg', quality: 88, timeout: 600000 });
+    await p2.evaluate(() => window.__NH_STUDIO.view(-1.6, 1.4, 2.6, -1.6, 1.0, 0, 38));
+    await p2.waitForTimeout(5000);
+    await p2.screenshot({ path: path.join(shots, 'outfits_close.jpg'), type: 'jpeg', quality: 88, timeout: 600000 });
+    await p2.close();
 }
 
 // ---------------------------------------------------------------------- measure

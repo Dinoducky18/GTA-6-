@@ -112,7 +112,10 @@ def coverage(spec):
         t = spec['top']
         arms = (wa > 0.35)
         on_arm = arms & (ARM <= t['sleeve']) if t['sleeve'] > 0 else np.zeros(NB, bool)
-        trunk = (~arms | ((wa < 0.6) & (ARM < 0.06) & (t['sleeve'] > 0))) & (TORSO >= t['hem']) & (TORSO <= 0.975) & (LEG < 0.05)
+        # the trunk up over the shoulders to a round neckline (a hole round the neck, not a cut at one height)
+        nk = J['neck']
+        neckhole = (V[:NB, 1] > nk[1] - 0.55) & (np.hypot(V[:NB, 0] / 1.15, (V[:NB, 2] - nk[2]) * 1.0) < 0.95)
+        trunk = (~arms | ((wa < 0.7) & (ARM < 0.12) & (t['sleeve'] > 0))) & (TORSO >= t['hem']) & (HEADN < 0.45) & ~neckhole & (LEG < 0.05)
         if t['sleeve'] == 0:
             trunk &= ~((np.abs(V[:NB, 0]) > abs(J['l-shoulder'][0]) * 0.72) & (V[:NB, 1] > SHOULDER_Y - 0.9))      # (a tank top's armholes)
         top = body & (on_arm | trunk)

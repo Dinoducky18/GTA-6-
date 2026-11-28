@@ -1068,10 +1068,10 @@ export class Humans {
         return {
             shape: sh, seed: (entry.seed ?? entry.shape * 0.137) % 1, skinLayer: entry.skin, skinTint: entry.tone || [1, 1, 1], age: entry.body.age,
             hair: lin(over.hair ?? entry.hairColor), stubble: entry.stubble || 0, scalp: entry.scalp ?? hairCap(entry.hairStyle), freckles: entry.freckles || 0,
-            top: entry.bare ? bareC : lin(top ?? of.top ?? 0x808080), topA: top !== undefined && top !== null ? 1 : 0, bottom: lin(bottom ?? of.bottom ?? 0x404040), bottomA: bottom !== undefined && bottom !== null ? 1 : 0,
+            top: entry.bare || of.bare ? bareC : lin(top ?? of.top ?? 0x808080), topA: top !== undefined && top !== null ? 1 : 0, bottom: lin(bottom ?? of.bottom ?? 0x404040), bottomA: bottom !== undefined && bottom !== null ? 1 : 0,
             shoe: shoeC, shoeA: shoe !== undefined && shoe !== null ? 1 : 0, shoeLum: (shoeC[0] + shoeC[1] + shoeC[2]) / 3,
             brow: lin(entry.browColor ?? entry.hairColor), eye: entry.eye || 0, browStyle: entry.brow || 0, scar: entry.scar ? 1 : 0, tattoo: entry.ink !== undefined ? 2 + entry.ink : entry.tattoo ? 1 : 0,
-            sleeve: entry.sleeve || 0, leg: entry.leg || 0, bare: entry.bare ? 1 : 0, hatC: typeof entry.hatColor === 'number' ? lin(entry.hatColor) : null,
+            sleeve: entry.sleeve || 0, leg: entry.leg || 0, bare: entry.bare || of.bare ? 1 : 0, hatC: typeof entry.hatColor === 'number' ? lin(entry.hatColor) : null,
             props: (entry.props || []).map((p) => ({ kind: p.kind, c: [lin(p.c[0]), lin(p.c[1] ?? p.c[0]), lin(p.c[2] ?? p.c[1] ?? p.c[0])] })),
         };
     }
