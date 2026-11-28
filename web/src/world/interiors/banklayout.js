@@ -68,7 +68,7 @@ export function makeLayout(kind, ud, F) {
     const walls = [], parts = [], doors = [];
     const P = (u, v, y, w, h, d, color, mat, o = {}) => { parts.push({ u, v, y, w, h, d, color, mat: mat || [0, 0.75, 0, 0], ...o }); };
     const solid = (u, v, y, w, h, d, color, mat, o = {}) => P(u, v, y, w, h, d, color, mat, { collide: true, ...o });
-    ud = Math.max(uO + 1.3, Math.min(uR - 1.3, ud));
+    ud = Math.max(uO + 1.0, Math.min(uR - 1.0, ud));
 
     // ---------------------------------------------------------------- the ground floor
     // outer walls (the lining inside the building's own walls), the street door at ud
@@ -91,10 +91,10 @@ export function makeLayout(kind, ud, F) {
     wallU(walls, vB, uO, uR, [[uCd - 0.5, uCd + 0.5]], 0, CEIL);
     wallU(walls, vB, uL, uO, [], 0, CEIL);
     const uSec = uL + 1.4;
-    wallU(walls, vR, uL, uR, [[uSec - 0.5, uSec + 0.5], [sTop - 0.1, uR - 0.2]], 0, CEIL);
+    wallU(walls, vR, uL, uR, [[uSec - 0.5, uSec + 0.5], [sTop - 0.5, uR - 0.1]], 0, CEIL);
     wallV(walls, uS, vR, D, [], 0, CEIL);
     // a rail round the stairs' opening (the drop to the lower level)
-    walls.push({ u0: sBot - 0.05, u1: sTop + 0.1, v0: sv0 - 0.08, v1: sv0 - 0.02, y0: 0, y1: 1.0, kind: 'rail' });
+    walls.push({ u0: sBot - 0.05, u1: sTop - 0.4, v0: sv0 - 0.08, v1: sv0 - 0.02, y0: 0, y1: 1.0, kind: 'rail' });
     walls.push({ u0: sBot - 0.4, u1: sBot - 0.3, v0: sv0, v1: sv1 + 0.2, y0: 0, y1: 1.0, kind: 'rail' });
     // doors (leaves): the street door, the offices, the gate, the corridor, the security room
     doors.push({ id: 'street', u: ud, v: 0, along: 'u', w: 1.9, double: true, glass: true, lock: 'none', lvl: 0 });
@@ -252,21 +252,22 @@ export function makeLayout(kind, ud, F) {
         { id: 'vault', u0: vu0, u1: uVw, v0: vv0, v1: D, lvl: -1 },
     ];
     const nav = [
-        { a: 'out', b: 'lobby', pts: [[ud, -1.3, 0], [ud, 1.0, 0]], door: 'street' },
+        { a: 'out', b: 'lobby', pts: [[ud, -2.6, 0], [ud, -1.3, 0], [ud, 1.0, 0]], door: 'street' },
         { a: 'lobby', b: 'loans', pts: [[uO + 0.8, vOf, 0], [uO - 0.8, vOf, 0]], door: 'loans' },
         { a: 'lobby', b: 'tellers', pts: [[(gate0 + gate1) / 2, vC - 0.9, 0], [(gate0 + gate1) / 2, vC + 0.9, 0]], door: 'gate' },
         { a: 'tellers', b: 'manager', pts: [[uO + 0.8, vC + 1.5, 0], [uO - 0.8, vC + 1.5, 0]], door: 'manager' },
         { a: 'tellers', b: 'corridor', pts: [[uCd, vB - 0.8, 0], [uCd, vB + 0.8, 0]], door: 'corridor' },
         { a: 'corridor', b: 'security', pts: [[uSec, vR - 0.7, 0], [uSec, vR + 0.8, 0]], door: 'security' },
-        { a: 'corridor', b: 'stairs', pts: [[(sTop + uR) / 2, vR - 0.7, 0], [(sTop + uR) / 2, sv0 - 0.4, 0], [sTop + 0.3, (sv0 + sv1) / 2, 0]] },
-        { a: 'stairs', b: 'hall', pts: [[sTop - 0.2, (sv0 + sv1) / 2, 0], [sBot - 0.5, (sv0 + sv1) / 2, LOW], [sBot - 0.6, sv0 - 1.0, LOW]] },
+        { a: 'corridor', b: 'stairs', pts: [[(sTop + uR) / 2, vR - 0.7, 0], [(sTop + uR) / 2, (sv0 + sv1) / 2, 0]] },
+        { a: 'stairs', b: 'hall', pts: [[sTop + 0.3, (sv0 + sv1) / 2, 0], [sTop - 0.4, (sv0 + sv1) / 2, -0.3], [sBot - 0.5, (sv0 + sv1) / 2, LOW], [sBot - 0.6, sv0 - 1.0, LOW]] },
         { a: 'hall', b: 'vault', pts: [[uH + 0.9, vDoor, LOW], [uVw - 0.9, vDoor, LOW]], door: 'vault' },
     ];
+    const gs = ud + 2.4 < uR - 0.4 ? 1 : -1;             // (the guard stands on the side of the door with room for him)
     const spots = {
         lobby: [(uO + uR) / 2 + 0.6, vC * 0.45, 0],
         counter: [(uO + gate0) / 2, vC + 0.9, 0],
-        guard: [ud + 1.6, 1.2, 0],
-        guards: [[ud + 2.2, 1.4, 0], [uR - 1.0, vC - 1.2, 0], [uO + 1.0, vC + 1.6, 0], [uR - 1.2, vB - 0.6, 0], [uR - 1.0, hv0 + 0.8, LOW]],
+        guard: [ud + gs * 1.6, 1.2, 0],
+        guards: [[ud + gs * 2.2, 1.4, 0], [uR - 1.0, vC - 1.2, 0], [uO + 1.6, vC - 1.0, 0], [(gate0 + gate1) / 2, vC + 1.3, 0], [uR - 1.0, hv0 + 0.8, LOW]],          // (in the open lobby and just behind the gate: never behind the glass)
         vault: [uH + 1.2, vDoor, LOW],            // the hacker's place before the round door
         bags: [uH + 1.9, vDoor + 0.2, LOW],       // where the bags are filled (the cash is carried out to the hall)
         manager: [mU - 0.95, mV, 0], keycard, monitors, desks, tellers, boxes, cages, gold,

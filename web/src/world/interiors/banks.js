@@ -67,6 +67,8 @@ export class Banks {
             this.scan();
             const P = g.playerPos();
             for (const b of this.list) {
+                // (a job that adopted the bank and is no longer running lets it go)
+                if (b.open && b.open.job && (!g.missions || g.missions.current !== b.open.job)) this.release(b.open);
                 const d = Math.hypot(b.place.x - P.x, b.place.z - P.z);
                 if (!b.open && d < NEAR) this.openBank(b);
                 else if (b.open && d > FAR && !b.open.job) this.closeBank(b);
@@ -193,6 +195,18 @@ export class Banks {
             if (!p.skip && p.w > 0) solid.push(part(BOX, p.color, p.u, p.y, p.v, 0, 0, p.rotZ || 0, p.mat, p.w, p.h, p.d));
             if (p.collide) addCol(p.u - p.w / 2, p.u + p.w / 2, p.v - p.d / 2, p.v + p.d / 2, p.y - p.h / 2, p.y + p.h / 2, 'prop');
         }
+        // the building's own outer walls, as colliders, wherever the bank's rooms do not take their place
+        // (its one solid collider is switched off: without these the empty rest of a big building could be
+        // walked into from the street)
+        {
+            const bx = o.b.place.box, X0 = bx.x - bx.w / 2, X1 = bx.x + bx.w / 2, Z0 = bx.z - bx.d / 2, Z1 = bx.z + bx.d / 2;
+            const a = o.toW(L.uL - 0.1, -0.4), b = o.toW(L.uR + 0.1, L.D + 0.1);
+            const rx0 = Math.min(a.x, b.x), rx1 = Math.max(a.x, b.x), rz0 = Math.min(a.z, b.z), rz1 = Math.max(a.z, b.z);
+            const y0 = Y + LOW - 0.2, y1 = Y + Math.max(4, (bx.h || 6) - 0.5);
+            const cut = (lo, hi, c0, c1) => (c1 <= lo || c0 >= hi ? [[lo, hi]] : [[lo, c0], [c1, hi]].filter(([p, q]) => q - p > 0.2));
+            for (const X of [X0, X1]) for (const [p, q] of (X >= rx0 && X <= rx1 ? cut(Z0, Z1, rz0, rz1) : [[Z0, Z1]])) o.cols.push(C.addBox(X, (p + q) / 2, 0.15, (q - p) / 2, y0, y1, { kind: 'wall', bank: true }));
+            for (const Z of [Z0, Z1]) for (const [p, q] of (Z >= rz0 && Z <= rz1 ? cut(X0, X1, rx0, rx1) : [[X0, X1]])) o.cols.push(C.addBox((p + q) / 2, Z, (q - p) / 2, 0.15, y0, y1, { kind: 'wall', bank: true }));
+        }
         const m = new THREE.Mesh(merge(solid), this.mat);
         m.name = 'bank:fixed'; m.receiveShadow = false; m.castShadow = false;
         grp.add(m);
@@ -291,6 +305,14 @@ export class Banks {
         }
         return null;
     }
+    // May someone be put at (x, y, z) near the player (the crew's unstuck move)? Not outside a bank's walls
+    // while the player is inside it, nor on the other level.
+    sameSide(x, z, y, P) {
+        const rp = this.roomAt(P.x, P.z, P.y), rc = this.roomAt(x, z, y);
+        const inP = rp && rp.room !== 'out', inC = rc && rc.room !== 'out';
+        if (!inP && !inC) return true;
+        return !!(inP && inC && rp.o === rc.o && (P.y < rp.o.floorY - 1.6) === (y < rc.o.floorY - 1.6));
+    }
     // Is the player inside an open bank?
     playerIn() {
         const P = this.game.playerPos();
@@ -340,8 +362,9 @@ export class Banks {
             const d = Math.hypot(au + du * tc - q.u, av + dv * tc - q.v);
             if (d <= bd + 0.05) { bd = Math.min(bd, d); k = i + 1; bt = t; }          // (a tie at a corner: the later stretch)
         }
-        if (k === 1 && bt < 0 && Math.hypot(pts[0][0] - q.u, pts[0][1] - q.v) > 0.3) k = 0;
-        if (k < pts.length - 1 && Math.hypot(pts[k][0] - q.u, pts[k][1] - q.v) < 0.35) k++;
+        // (off the stretch's line, or not yet at its start: to its start first, never across a corner)
+        if ((bd > 0.4 || bt <= 0.02) && Math.hypot(pts[k - 1][0] - q.u, pts[k - 1][1] - q.v) > 0.3) k = k - 1;
+        if (k < pts.length - 1 && Math.hypot(pts[k][0] - q.u, pts[k][1] - q.v) < 0.2) k++;
         const w = og.toW(pts[k][0], pts[k][1]);
         // (a door on the way that is shut opens for them)
         if (link.e.door) { const d = og.doors.find((x) => x.id === link.e.door); if (d && Math.hypot(d.x - b.x, d.z - b.z) < 2.6 && (d.id !== 'vault')) { d.want = 1; d.nearT = 2.5; } }

@@ -111,6 +111,8 @@ const fresh = () => ev(() => {
 const startJob = (o) => ev((o) => {
     const g = window.__NH, M = g.missions, F = g.four;
     const d = M.defs.get(o.id);
+    // (the job at the bank of the crime system nearest the player: on this map a job's own rule may find no bank)
+    if (o.bank) { const pl = g.crimes.places.banks[o.bank - 1]; g.player.place(pl.x + pl.out.x * 30, g.world.groundAt(pl.x + pl.out.x * 30, pl.z + pl.out.z * 30, 500), pl.z + pl.out.z * 30, 0); for (let i = 0; i < 20; i++) g.frame(); d.target = { crime: 'bank' }; }
     for (const n of d.needs || []) M.state.done[n] = { n: 1, best: 1 };
     for (const s of d.setups) M.state.done[s.id] = { n: 1, best: 1 };
     const p = F.planOf({ def: d });
@@ -289,9 +291,9 @@ check('people', 'staff and customers: a gun drawn inside, and they put their han
     return null;
 });
 
-async function job(id, approach, kindWant, play) {
+async function job(id, approach, kindWant, play, bank) {
     await fresh();
-    const st = await startJob({ id, approach, play, roles: { inside: 1, hacker: 3, gunman: 2, driver: 0 } });
+    const st = await startJob({ id, approach, play, bank, roles: { inside: 1, hacker: 3, gunman: 2, driver: 0 } });
     if (!st.ok) return 'did not start';
     await autoUntil('crewup'); await until('F.getaway.car', 300);
     await autoUntil('stack');
@@ -302,10 +304,12 @@ async function job(id, approach, kindWant, play) {
     log(`  the job is inside the ${site.kind} bank: the room to hold in the ${site.lroom}, the vault work in the ${site.vroom}`);
     if (site.kind !== kindWant) return `the ${site.kind} layout, ${kindWant} expected`;
     if (!noShots) await shot(`${id}-${approach}-breach`, await camIn([3.5, 0.5, 2.6], [0, 5, 0.8]), 2);
+    if (process.env.NH_TRACE) for (let k = 0; k < 8; k++) { await fight('false', 120); log('   trace', JSON.stringify(await ev(() => { const g = window.__NH, F = g.four, B = g.banks, o = F.siteOf(g.missions.current).bank; const f = (m) => { const q = o.toL(m.x, m.z), r = B.roomAt(m.x, m.z, m.y); return `${r && r.room} u${q.u.toFixed(1)} v${q.v.toFixed(1)}`; }; return [g.missions.current.o.def.type, ...F.squad.mates.filter((m) => !m.car).map((m) => `${m.role}:${m.task && m.task.kind}/${m.action} ${f(m)} tgt ${m.target ? 1 : 0} st${(m.stuckT || 0).toFixed(1)}`), ...F.foes.list.map((x) => `foe ${x.kind} ${x.alive ? 'alive' : 'down'} ${f(x)} ${x.mode || ''}`), 'player ' + f(g.playerPos())]; }))); }
     const br = await fight("!M.current || !M.current.o || M.current.o.def.type !== 'breach'", 1800);
     if (!br.ok) return `the room was not taken: ${JSON.stringify(await step())}`;
     // the player waits in the lobby; the hacker goes down to the vault
     await ev(() => { const g = window.__NH, F = g.four, st = F.siteOf(g.missions.current); g.player.place(st.L.x, st.L.y, st.L.z, 0); });
+    if (process.env.NH_TRACE) for (let k = 0; k < 12; k++) { await fight('false', 100); log('   trace', JSON.stringify(await ev(() => { const g = window.__NH, F = g.four, B = g.banks, o = F.siteOf(g.missions.current).bank; return [g.missions.current.o.def.type, ...F.squad.mates.filter((m) => !m.car).map((m) => { const q = o.toL(m.x, m.z), r = B.roomAt(m.x, m.z, m.y); const gl = m.goal ? o.toL(m.goal.x, m.goal.z) : null; return `${m.role}:${m.task && m.task.kind}/${m.action} ${r && r.room} u${q.u.toFixed(1)} v${q.v.toFixed(1)} y${(m.y - o.floorY).toFixed(1)} goal ${gl ? gl.u.toFixed(1) + ',' + gl.v.toFixed(1) : '-'} st${(m.stuckT || 0).toFixed(1)}`; })]; }))); }
     const hk = await fight("S.mates.some((m) => m.task && m.task.kind === 'hack' && Math.hypot(m.x - m.task.x, m.z - m.task.z) < 1.5 && m.y < F.siteOf(M.current).bank.floorY - 3)", 2400);
     const hpos = await ev(() => { const F = window.__NH.four, S = F.squad, m = S.mates.find((q) => q.task && q.task.kind === 'hack') || S.holder('hacker'); const o = F.siteOf(window.__NH.missions.current).bank; return m && m.x !== undefined ? { room: window.__NH.banks.roomAt(m.x, m.z, m.y)?.room, y: +(m.y - o.floorY).toFixed(2), stuck: +(m.stuckT || 0).toFixed(1), tp: S.stats.teleports } : null; });
     log(`  the hacker at the vault door in ${hk.frames} frames: ${JSON.stringify(hpos)}`);
@@ -320,7 +324,7 @@ async function job(id, approach, kindWant, play) {
     const b = await fight("!M.current || !M.current.o || M.current.o.def.type !== 'bags4'", 3000);
     const bags = await ev(() => ({ bags: window.__NH.missions.current && window.__NH.missions.current.bags, total: window.__NH.missions.current && window.__NH.missions.current.bagsTotal }));
     log(`  bags: ${bags.bags} of ${bags.total} in ${b.frames} frames`);
-    if (!b.ok) return `the bags were not taken: ${JSON.stringify(await ev(() => window.__NH.four.squad.mates.map((m) => ({ n: m.name, t: m.task && m.task.kind, x: m.x, z: m.z, y: m.y, st: m.stuckT }))))}`;
+    if (!b.ok) return `the bags were not taken: ${JSON.stringify(await ev(() => (() => { const g = window.__NH, F = g.four, o = F.siteOf(g.missions.current).bank; return F.squad.mates.map((m) => { const q = o.toL(m.x, m.z), r = g.banks.roomAt(m.x, m.z, m.y); const a = m.task && m.task.at ? o.toL(m.task.at.x, m.task.at.z) : null; return { n: m.name, t: m.task && m.task.kind, room: r && r.room, u: +q.u.toFixed(1), v: +q.v.toFixed(1), y: +(m.y - o.floorY).toFixed(1), at: a && [+a.u.toFixed(1), +a.v.toFixed(1)], st: m.stuckT, car: !!m.car }; }); })()))}`;
     if (approach === 'loud') { const h = await fight("!M.current || !M.current.o || M.current.o.def.type !== 'hold4'", 4500); log(`  doors held: ${h.ok} in ${h.frames} frames`); }
     const rg = await fight("!M.current || !M.current.o || M.current.o.def.type !== 'regroup'", 2400);
     log(`  regroup: ${rg.ok} in ${rg.frames} frames`);
@@ -333,7 +337,7 @@ async function job(id, approach, kindWant, play) {
     return null;
 }
 check('quiet', 'Corbel Savings the quiet way inside the branch bank', () => job('f4_branch', 'quiet', 'branch', 0));
-check('loud', 'Halvard & Crane the loud way inside the mid-size bank', () => job('f4_vault', 'loud', 'mid', 1));
+check('loud', 'Halvard & Crane the loud way inside the mid-size bank', () => job('f4_vault', 'loud', 'mid', 1, 1));
 
 check('cost', 'far from every bank: nothing open, nothing drawn, no collider, the ground query not asked; near: the update\'s script ms', async () => {
     await fresh();
