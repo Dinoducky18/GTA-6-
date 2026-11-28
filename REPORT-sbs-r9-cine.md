@@ -140,7 +140,7 @@ Only people already at the board start the job; if nobody has arrived yet the bo
 | 8.1.3 | `slowmo.mjs` cooldown | Pass | Normal 19 s refused / 21 s allowed; Often 11/13; Rare 44/46 |
 | 8.1.4 | `slowmo.mjs` setting | Pass | Off refuses all; Rare refuses crash and jump, allows car blast and vault; settings menu has the row |
 | 8.1.5 | `slowmo.mjs` camera | Pass | 18 moments at 6 spots next to buildings, 11,799 camera frames: inside a wall 0; action hidden 15 frames (0.1 %) |
-| 8.1.6 | `slowmo.mjs` skip | Pass | W kept the moment; E ended it in 9 frames; refused with the phone out and in a menu |
+| 8.1.6 | `slowmo.mjs` skip | Pass | W kept the moment; E ended it in 9 frames; a jump of the player across the map ended it; refused with the phone out and in a menu |
 | 8.1.7 | `slowmo.mjs` focus | Pass | 40 % speed; meter drains and refills; no flicker on an empty meter |
 | 8.1.8 | `crewcall.mjs` labels | Pass | Map: crew #00abeb "crew" icon vs heist #ffc23a "cash"; legend, list tabs, marker prompts ("E: Crew heist · ..." / "E: Heist · ..."), marker colours, notifications, phone Jobs sections all differ |
 | 8.1.9 | `crewcall.mjs` calls | Pass | Dez, Lena, Tomas all said yes with three different parts and ETAs; a 5th refused ("full"); all arrived; hired hacker joined as hacker |
@@ -158,11 +158,12 @@ Only people already at the board start the job; if nobody has arrived yet the bo
 | 8.2.4 | `missions.mjs` | 0 | |
 | 8.2.5 | `stores.mjs` | 0 | |
 | 8.2.6 | `uicheck.mjs` | 0 | |
-| 8.2.7 | `phone.mjs` | REG_PHONE | First run 1: two failures caused by this work (the new Crew app was not in the test's app list; the new Contacts row moved "Set the waypoint" down one). Fixed (row moved below, app list updated) and re-run |
-| 8.2.8 | `reload.mjs` | REG_RELOAD | |
-| 8.2.9 | `crimes.mjs` (NH_SMALL=1 NH_NOSHOTS=1) | REG_CRIMES | |
-| 8.2.10 | `smoke.mjs` | REG_SMOKE | |
-| 8.2.11 | Full build boot | REG_FULL | |
+| 8.2.6a | `slowmo.mjs`, `crewcall.mjs` (final code) | 0 / 0 | 8 of 8 and 6 of 6 |
+| 8.2.7 | `phone.mjs` | 1 | First run: two failures caused by this work (the new Crew app was not in the test's list of apps; the new Contacts row pushed "Set the waypoint" down one place). Both fixed. The 3 failures left (the taxi ride: "cab not driving", "no prompt", "fare") also fail on the unmodified `sbs-int-r8` build, which fails a 4th (Find My) too: not from this work `(Needs Discussion: pre-existing taxi-ride failures)` |
+| 8.2.8 | `reload.mjs` | 0 | Lite build, and again on the full build (section 8.2.11) |
+| 8.2.9 | `crimes.mjs` (NH_SMALL=1 NH_NOSHOTS=1) | 0 | First run 1, caused by this work: a slow-motion moment from the test's car fire was still running when the test moved the player into a shop, and the moment's camera spoiled the aim at the shop keeper. Fixed: a moment now ends at once when the player jumps more than 25 m in a frame (a character switch, a door, a mission skip); new check in `slowmo.mjs`. Re-run: 0 |
+| 8.2.10 | `smoke.mjs` | 1 | 26 failed items; every one of them also fails on the unmodified `sbs-int-r8` build (which fails 30). None new `(Needs Discussion: pre-existing smoke failures: quality auto-step, launcher damage in the catalogue, bullet marks, the gun shop key)` |
+| 8.2.11 | Full build (`node web/build.mjs`) and boot | 0 / 0 | Built (14.6 MB in this checkout) and `reload.mjs` passed on it: boots, saves, continues twice |
 
 ## 9.0 Frame cost
 
