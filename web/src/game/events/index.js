@@ -192,7 +192,7 @@ export class StreetEvents {
         const ev = new K(this, kind, DEFS[kind], sit);
         let ok = false;
         try { ok = ev.begin(); } catch (e) { console.warn('street event', kind, e); ok = false; }
-        if (!ok) { try { ev.cleanup(); } catch (e) { /* nothing made */ } return null; }
+        if (!ok) { this.lastWhy = `${kind}: ${ev.why || 'no room here'}`; try { ev.cleanup(); } catch (e) { /* nothing made */ } return null; }
         this.active.push(ev);
         this.coolKind[kind] = this.game.realTime + 240;
         const g = this.game;

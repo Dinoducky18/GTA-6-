@@ -105,7 +105,7 @@ try {
 
     if (run('kinds')) {
         log('every event type, both choices');
-        const kinds = Object.keys(EXPECT);
+        const kinds = process.env.NH_KINDS ? process.env.NH_KINDS.split(',') : Object.keys(EXPECT);   // (NH_KINDS=robbery,crash: only those)
         for (const kind of kinds) {
             for (const n of [1, 2]) {
                 await ev(() => window.__st.quiet());
@@ -118,12 +118,12 @@ try {
                     const g = window.__NH, S = g.street, r0 = S.rep;
                     let e = null;
                     for (let k = 0; k < 6 && !e; k++) e = S.force(kind);
-                    if (!e) return { ok: false };
+                    if (!e) return { ok: false, why: S.lastWhy };
                     window.__ev = e;
                     const blip = g.blips().some((b) => b.cat === 'street');
                     return { ok: true, r0, blip, peds: e.peds.length, cars: e.cars.length, state: e.state, x: e.x, z: e.z, intro: e.intro };
                 }, kind);
-                if (!check(st.ok, `${kind} (choice ${n}): starts`)) continue;
+                if (!check(st.ok, `${kind} (choice ${n}): starts${st.why ? ` (${st.why})` : ''}`)) continue;
                 if (n === 1) check(st.blip, `${kind}: a blip on the map while it runs`);
                 // the boat is out on the water: the walk out to it is what solve() stands for
                 await frames(4);

@@ -759,9 +759,13 @@ class HitRun extends StreetEvent {
 // ---------------------------------------------------------------------------------- an armoured van robbed by others
 class Armored extends StreetEvent {
     begin() {
-        const g = this.g, s = this.kerbAhead(35, 80);
-        if (!s) return false;
-        for (const o of g.vehicles) if (dist2(o.group.position, s) < 10) return false;
+        const g = this.g;
+        let s = null;
+        for (let k = 0; k < 5 && !s; k++) {
+            s = this.kerbAhead(30, 80);
+            if (s) for (const o of g.vehicles) if (dist2(o.group.position, s) < 7) { s = null; break; }
+        }
+        if (!s) { this.why = 'no clear kerb'; return false; }
         const van = this.carAt('boxtruck', s.x, s.z, s.yaw, 0x8e949a);
         van.awake = true; van.controls.handbrake = 1; van.lightsOn = true;
         this.van = van;
@@ -769,7 +773,7 @@ class Armored extends StreetEvent {
         const bx = s.x - fx * back, bz = s.z - fz * back;
         const guard = this.person(s.x + lx * 2.2, s.z + lz * 2.2);
         const r1 = guard && this.person(bx + lx * 0.9, bz + lz * 0.9), r2 = r1 && this.person(bx - lx * 0.9, bz - lz * 0.9);
-        if (!r2) return false;
+        if (!r2) { this.why = 'no people'; return false; }
         this.injure(guard);
         for (const r of [r1, r2]) { r.fair = true; r.hp = 60; this.face(r, s); }
         this.guard = guard; this.robbers = [r1, r2];
