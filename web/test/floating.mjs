@@ -129,9 +129,13 @@ if (SHOTS) {
             const g = window.__NH;
             window.T.foot(w.x + 9, w.z + 9, 0);
             g.world.focus(w.x, w.z); g.world.focus(null);
-            const yaw = Number.isFinite(w.yaw) ? w.yaw : Math.atan2(7, 7), cx = w.x - Math.sin(yaw) * 9.9, cz = w.z - Math.cos(yaw) * 9.9;
-            const y = (w.supL !== null ? Math.max(w.supL, w.supD) : g.world.groundAt(w.x, w.z)) + 1.7;
-            g.debugCam = { x: cx, y: Math.max(y, g.world.groundAt(cx, cz) + 1.6) + 0.6, z: cz, yaw, pitch: -0.1 };
+            // (from the road nearest to it, 10 to 14 m away, a little above head height, looking at it)
+            const plan = g.world.plan, gy = g.world.groundAt(w.x, w.z, 1e9);
+            let cx = w.x - 10, cz = w.z - 10;
+            for (let k = 0; k < 16; k++) { const a = (Number.isFinite(w.yaw) ? w.yaw : 0) + k * 0.39, px = w.x - Math.sin(a) * 12, pz = w.z - Math.cos(a) * 12, nr = plan.nearestRoad(px, pz, 8); if (nr && nr.dist < 5) { cx = px; cz = pz; break; } }
+            const cy = g.world.groundAt(cx, cz, 1e9) + 3.2, d = Math.hypot(w.x - cx, w.z - cz);
+            g.debugCam = { x: cx, y: cy, z: cz, yaw: Math.atan2(w.x - cx, w.z - cz), pitch: Math.atan2(gy + 1.0 - cy, d) };
+            window.T.foot(cx + 2, cz + 2, 0);
         }, w);
         await wait(8);
         const file = path.join(shotDir, `${process.env.NH_SHOT_TAG || 'float'}-${i + 1}.jpg`);

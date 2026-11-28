@@ -7364,6 +7364,30 @@ each car within 140 m that has moved, each frame. A driven or placed car: 28 rea
 ground for the four tyres and 45 for the body per frame while it moves (nothing for one that stands still),
 the 45 probes made once for each model. The cost in script time per frame is in the report.
 
+## Things that float, and the crash stutter (round 9: `test/floating.mjs`, `test/crash_hitch.mjs`)
+
+`node web/test/floating.mjs [--after] [--shots] [stops]` teleports to every district (67 stops), builds the land
+and measures every drawn thing (each field of the city item by item, and every other mesh) against what is under
+it: the ground the game uses, the terrain as drawn, bridge decks, platforms, the tops of solid things and the other
+parts of the city (`test/lib/float_probe.js`). A thing floats when its base is more than 0.3 m above all of that and
+nothing it touches holds it (a pole, a wall, an arm above it). Things that float on purpose are listed apart
+(postcards, gondolas, flags, wires, traffic-light heads, signs, neon). `--after` knocks lamps down on a slope, tears
+panels off a car and sets off a blast, then checks what comes to rest. 854 floating things before round 9, 23 after.
+
+What was changed so that things stand on the ground:
+- `plan.heightAt` is the height of the drawn triangle (terrain.js cuts each 4 m cell along the diagonal from
+  (i + 1, j) to (i, j + 1)); the bilinear blend (`heightRaw`) was up to 0.8 m off it on a steep bank.
+- `lots.js` `plain()` and `cyl()`: a piece whose foot is on the ground reaches down to the lowest ground under its
+  corners; one longer than 8 m on a slope is laid as steps of about 4 m.
+- `terrain.js`: a ground piece is detailed when any part of it is within 330 m (or its centre within 420 m).
+- Knocked-down props take their height from their shape and, once stopped, lie along the ground between their two
+  ends (`game/debris.js`); shed car parts meet the ground with their lowest corner and lie flat (`game/carfx.js`).
+
+`node web/test/crash_hitch.mjs [low] [ultra]` drives a saloon into a wall (60 and 120 km/h), a parked car, a traffic
+car and a lamp post, drawn small but drawn, and lists per frame the script time, the parts of the frame, the shader
+programs compiled and how the car stands afterwards. No shader is compiled in a crash. A crash next to a building
+works out the building's plan one step a frame (`destruction.js` `crashStep`; it was 51 ms in one frame).
+
 ## What the cars cost (`node web/test/carperf.mjs`)
 
 Counted in the studio at 480 x 270 with software rendering, this build against `web-full`
