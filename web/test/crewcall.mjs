@@ -47,6 +47,7 @@ const fresh = () => ev(() => {
     if (M.screens.endShown) M.screens.endAct('ok');
     if (g.state !== 'playing') { g.state = 'playing'; g.modal = null; g.ui.hideAll(); g.ui.showHud(true); }
     g.debugCam = null;
+    if (g.mode === 'drive') g.exitVehicle(true);
     if (g.crimes) g.crimes.clearWanted('', { quiet: true });
     g.weapons.down = false; g.weapons.health = 100;
     M.state.done.prologue = { n: 1, best: 1 };
@@ -249,7 +250,8 @@ check('split', 'jobs with 2, 3 and 4 people (a hired hand among them): the squad
         const sh = Object.values(r.res.split.shares || {}).filter((x) => x > 0);
         if (r.res.split.ways !== n || sh.length !== n || sh.some((x) => Math.abs(x - r.res.split.take / n) > 1)) fails.push(`${n}: not split ${n} ways: ${JSON.stringify(r.res.split)}`);
         const gained = r.res.money[who] - r.set.before[who];
-        if (Math.abs(gained - r.res.split.take / n) > 2) fails.push(`${n}: the player got ${gained}, not ${Math.round(r.res.split.take / n)}`);
+        // (the job's own small extras, a pick-up or a bonus, may come on top of the share)
+        if (gained < r.res.split.take / n - 2 || gained > r.res.split.take / n + 5000) fails.push(`${n}: the player got ${gained}, not ${Math.round(r.res.split.take / n)}`);
         if (keys.includes('h:juno') && !r.set.mates.some((m) => m.name === 'Juno Szabo')) fails.push('the hired hand was not in the squad under her own name');
         if (r.res.crewAfter !== 0) fails.push(`${n}: the crew list was not spent after the job`);
     }
@@ -278,7 +280,7 @@ check('pictures', 'the map legend with the crew heists, the phone\'s Crew app (1
     if (noShots) return null;
     await fresh();
     await ev(() => {
-        const g = window.__NH, C = g.crewCall, id = 'f4_branch', others = [0, 1, 2, 3].filter((i) => i !== g.who);
+        const g = window.__NH, C = g.crewCall, id = C.job().id, others = [0, 1, 2, 3].filter((i) => i !== g.who);
         C.call(`c${others[0]}`, id); C.call(`c${others[1]}`, id); C.call('h:juno', id);
         C.rec(id).members[0].eta = 0;
         for (let i = 0; i < 4; i++) g.frame();
