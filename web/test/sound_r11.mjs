@@ -109,7 +109,25 @@ try {
         note('clean', `${name}: peak, NaN`, `${f1(db(pk * pk))} dBFS, ${l.some((v) => Number.isNaN(v)) ? 'NaN' : 'none'}`, 'below -1 dBFS, none', pk < 0.891 && !l.some((v) => Number.isNaN(v)));
         log(`${name}: ${r.seconds} s in ${ms} ms`);
     }
+    // ---- the main thread: what the game's audio update costs a frame, in the old city scene and in heavy traffic
+    if (!only) {
+        R.updateCost = await page.evaluate(async () => {
+            const A0 = window.__NH_audio.last(), GA = A0.constructor, orig = GA.prototype.update, out = {};
+            for (const scene of ['city', 'r11_heavy', 'r11_place_miami_night']) {
+                const times = [];
+                GA.prototype.update = function (dt, game) { const t0 = performance.now(); orig.call(this, dt, game); times.push(performance.now() - t0); };
+                await window.__NH_audio.render(scene);
+                GA.prototype.update = orig;
+                const tail = times.slice(30).sort((a, b) => a - b);
+                out[scene] = { frames: times.length, median: tail[tail.length >> 1], p99: tail[Math.floor(tail.length * 0.99)], max: tail[tail.length - 1] };
+            }
+            return out;
+        });
+    }
 } finally { clearTimeout(deadline); await browser.close(); }
+if (R.updateCost) for (const [scene, c] of Object.entries(R.updateCost)) {
+    note('cost', `main thread: the audio update a frame in ${scene} (median / 99th percentile / worst)`, `${c.median.toFixed(3)} / ${c.p99.toFixed(3)} / ${c.max.toFixed(2)} ms over ${c.frames} frames`, 'median under 0.5 ms, 99 % under 2 ms', c.median < 0.5 && c.p99 < 2);
+}
 
 const has = (n) => !!R[n];
 // ---- engines in the game: all sound, and the game's render of each keeps its own spectrum

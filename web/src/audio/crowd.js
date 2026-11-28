@@ -12,6 +12,7 @@
 // a call is on air.
 
 import { makeBabble } from './dsp.js';
+import { Sleeper } from './ambience.js';
 
 const VOWELS = [[780, 1200, 2600], [400, 2200, 2950], [520, 900, 2500], [700, 1700, 2600], [300, 870, 2240]];
 const RADIO_KIND = { ref: 2.5, roll: 1, max: 45, pri: 1 };
@@ -37,6 +38,8 @@ export class Crowd {
         this.radioG = ctx.createGain(); this.radioG.gain.value = 0.7;
         this.radioHp.connect(this.radioLp).connect(this.radioSh).connect(this.radioG).connect(this.radio.input);
         this.onAir = 0; this.radioCar = null;
+        // (an empty street's murmur is taken out of the graph: ambience.js Sleeper)
+        this.sleepers = [new Sleeper(A, this.few, A.sfx), new Sleeper(A, this.many, lp)];
         this.stats = { calls: 0, screams: 0, reacts: 0 };
     }
 
@@ -75,6 +78,7 @@ export class Crowd {
         const calm = 1 - 0.85 * this.panic, indoor = A.spaces.indoor ? 1.3 : 1;
         A.set(this.few.gain, Math.round(Math.min(1, talkers / 4) * 0.16 * calm * indoor * 1000) / 1000, 0.8);
         A.set(this.many.gain, Math.round(Math.max(0, Math.min(1, (talkers - 3) / 15)) * 0.22 * calm * indoor * 1000) / 1000, 1.2);
+        for (const z of this.sleepers) z.update(dt);
         // ---- screams while people flee: from where the runners are
         this.screamT -= dt;
         if (this.panic > 0.15 && this.screamT <= 0 && peds) {

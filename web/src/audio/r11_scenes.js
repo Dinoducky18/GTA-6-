@@ -169,13 +169,12 @@ export function r11Scenes({ standIn, standInVehicle }) {
     // the same street with no line spoken: the reference the ducking is measured against
     S.r11_duck_ref = { ...S.r11_duck, title: 'Round 11: the same busy street with no line spoken', frame(t, dt, g, a) { a.speech.talking = null; } };
     S.r11_fader = {
-        title: 'Round 11: the faders: a crowd and an idling car; ambience to zero at 2 s, effects to zero at 4 s', seconds: 6,
+        title: 'Round 11: the faders: on foot in a crowd, a soft tap every quarter second; ambience to zero at 2 s, effects to zero at 4 s', seconds: 6,
         setup(g, a) { quiet(g, a); g.world.plan.district = () => 7; g.hour = 3; peds(g, 12, false); },
         frame(t, dt, g, a) {
-            if (!g.vehicle) { car(g, 'v8'); a.vehicle.engineMix = 0.08; }
-            const v = g.vehicle; v.load = 0.2; v.rpm = 1500; v.speed = 0;
             const amb = t < 2 ? 1 : 0, fx = t < 4 ? 1 : 0;
             if (a.settings.ambienceVolume !== amb || a.settings.sfxVolume !== fx) { a.settings.ambienceVolume = amb; a.settings.sfxVolume = fx; a.setVolume(0.8, 0.5); }
+            if (Math.floor(t * 4) !== Math.floor((t - dt) * 4)) a.burst(0.04, 1800, 0.05, 'bandpass', 1);
         },
     };
     S.r11_slowmo = {

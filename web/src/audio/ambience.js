@@ -113,6 +113,11 @@ export class Ambience {
         this.farTraffic.g.disconnect(); this.farTraffic.g.connect(ft).connect(A.sfx);
         A.drift(ft.gain, 0.8, 0.04);
         this.farCount = 0;
+        // (layers that stay silent for a few seconds are taken out of the graph, so the audio
+        // thread does not compute them: frogs in the city, the docks' hum on the beach. They come
+        // back the moment the place asks for them: Sleeper)
+        const bed = A.sfx;
+        this.sleepers = [[this.insects, bed], [this.frogs, bed], [this.birds, bed], [this.lap.g, lapM], [this.openWind.g, ow], [this.hum.g, bed], [this.humHi.g, bed], [this.farTraffic.g, ft]].map(([g, d]) => new Sleeper(A, g, d));
         // the bars: each an emitter playing one of the radio's loops, heard through the wall (its low end)
         this.bars = [];
         for (let i = 0; i < BARS; i++) {
@@ -486,6 +491,7 @@ export class Ambience {
                 A.at(L.x + Math.cos(a) * r, L.y + 2, L.z + Math.sin(a) * r).impact(4 + 8 * A.rnd(), false, 'prop');
             }
         }
+        for (const z of this.sleepers) z.update(dt);
         this.barMusic(dt, game, L, mix.music);
         this.boats(dt, L, mix.boats);
     }
@@ -528,7 +534,7 @@ export class Ambience {
             const d = Math.hypot(b.x - L.x, b.z - L.z);
             A.set(b.wall.frequency, d < 14 ? 2600 : d < 30 ? 900 : 380, 0.4);
             // (music from the bars goes down under dialogue, like the radio)
-            A.set(b.g.gain, Math.round(Math.min(1, level * 1.4) * 0.5 * (A.talkDuck === 1 || !A.talkDuck ? 1 : 0.4) * 100) / 100, A.talkDuck < 1 ? 0.15 : 0.8);
+            A.set(b.g.gain, Math.round(Math.min(1, level * 1.4) * 0.3 * (A.talkDuck === 1 || !A.talkDuck ? 1 : 0.4) * 100) / 100, A.talkDuck < 1 ? 0.15 : 0.8);
             b.em.set(b.x, (L.y || 0) + 1.5, b.z, 1);
         }
     }
@@ -630,4 +636,21 @@ export class Ambience {
 }
 const _cops = [];
 const _cand = [];
+// A layer that sleeps: out of the graph while its level has been nothing for four seconds,
+// back in as soon as its level rises (it is at nothing then, so the change cannot click). Not
+// when rendering to a file, where the whole timeline is laid down before a sample is made.
+export class Sleeper {
+    constructor(A, g, dest) {
+        this.A = A; this.g = g; this.idle = 0; this.on = true;
+        this.dest = dest;
+    }
+    update(dt) {
+        const A = this.A, g = this.g, want = g.gain.nhValue || 0;
+        if (A.offline) return;
+        if (want > 0) {
+            this.idle = 0;
+            if (!this.on) { this.on = true; g.connect(this.dest); }
+        } else if (this.on && (this.idle += dt) > 4 && this.dest) { this.on = false; try { g.disconnect(this.dest); } catch (e) { /* gone */ } }
+    }
+}
 function hash(x, z) { let h = (x * 374761393 + z * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return (h ^ (h >>> 16)) >>> 0; }

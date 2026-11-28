@@ -323,6 +323,7 @@ export class GameAudio {
             dropped: S.stats.dropped, stolen: S.stats.stolen, cars: amb.voices.filter((v) => v.agent).length, farCars: Math.round(amb.farCount),
             playing: this.playing, nodes: this.stats.created, place: amb.place, space: this.spaces.name, people: this.crowd ? this.crowd.count : 0,
             panic: this.crowd ? Math.round(this.crowd.panic * 100) / 100 : 0,
+            asleep: amb.sleepers.filter((z) => !z.on).length + (this.crowd ? this.crowd.sleepers.filter((z) => !z.on).length : 0),
         };
     }
 
