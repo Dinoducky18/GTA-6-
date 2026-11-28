@@ -174,8 +174,8 @@ export function farFacadeMaterial(tex) {
             .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
                 if (winId.x >= 0.0) {
                     float h = hh1(vec3(winId, floor(vBox.y * 9973.0) + vFaceId * 17.0));
-                    // a window under a pixel: the mip has blurred its glass into the wall, so the lit share is drawn as its
-                    // average over the wall (the glass share of the style, uInfo-free: the layer's mean alpha)
+                    // a window under a pixel: the mip has blurred its glass into the wall, so the glass test is replaced by
+                    // the layer's mean glass share (its mean alpha)
                     float sub = clamp(length(fwidth(winId + winFrac)) * 1.5 - 0.5, 0.0, 1.0);
                     float gl = mix(smoothstep(0.5, 0.95, glassM) * step(0.4, glassM), clamp(glassM * 1.8, 0.0, 1.0), sub);
                     float industrial = step(1.5, mod(vBox.z, 4.0));
@@ -184,8 +184,8 @@ export function farFacadeMaterial(tex) {
                     wc = mix(wc, vec3(1.0, 0.82, 0.55), isShop);
                     // (the room's light averaged over the window: a far window is a pixel or two)
                     float b = (0.25 + 0.55 * fract(h * 7.31)) * (isShop > 0.5 ? 0.55 : 0.75) * 0.85;
-                    float on = mix(step(h, share), share * 1.15, sub);
-                    totalEmissiveRadiance += mix(wc, vec3(1.0, 0.76, 0.48), sub) * on * uFarNight * gl * mix(b, 0.42, sub) * 1.5;
+                    // (still window by window: far off a lit window is a point of light, the city a field of them)
+                    totalEmissiveRadiance += wc * step(h, share) * uFarNight * gl * mix(b, 0.7, sub) * 1.5;
                 }`)
             .replace('#include <fog_fragment>', FAR_FOG);
     };
