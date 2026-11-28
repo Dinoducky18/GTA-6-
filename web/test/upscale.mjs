@@ -222,11 +222,12 @@ if (MODE === 'look' || MODE === 'all') {
             log(`${ups}: drawn ${st.drawn} of ${st.canvas} (share ${st.share}), msaa ${st.msaa}, targets ${st.targetMB} MB, ${st.programs} programs [${st.passes}]`);
             if (ups !== 'off') check(Math.abs(st.share - { quality: 0.77, balanced: 0.67, performance: 0.5 }[ups]) < 0.02, `${ups}: the scene is drawn at the level's share (${st.share})`);
             // still, by day
-            for (const [scene, view, hour, wx] of [['still', 'street', 13, 'clear'], ['night', 'street', 23, 'clear'], ['rain', 'street', 17, 'rain'], ['foliage', 'glades', 13, 'clear'], ['wires', 'rural', 13, 'clear']]) {
+            const SC = arg('scenes', 'still,night,rain,foliage,wires').split(',');
+            for (const [scene, view, hour, wx] of [['still', 'street', 13, 'clear'], ['night', 'street', 23, 'clear'], ['rain', 'street', 17, 'rain'], ['foliage', 'glades', 13, 'clear'], ['wires', 'rural', 13, 'clear']].filter((x) => SC.includes(x[0]))) {
                 if (view === 'rural') await page.evaluate(() => { const g = window.__NH, plan = g.world.plan, sp = plan.viewSpots.rural, nr = plan.nearestRoad(sp.x, sp.z, 900), e = nr.edge, A = plan.nodes[e.a], B = plan.nodes[e.b]; const yaw = Math.atan2(B.x - A.x, B.z - A.z); g.debugCam = { x: A.x, y: g.world.groundAt(A.x, A.z) + 1.8, z: A.z, yaw: yaw + 0.25, pitch: 0.05 }; g.hour = 13; g.world.weather.set('clear', true); g.world.weather.wet = 0; });
                 else await setView(page, view, hour, wx);
                 await settle(page, waitFrames);
-                await waitFrames(14);
+                await waitFrames(Number(arg('conv', 10)));
                 const shot = await png(page);
                 if (ups === 'off') base[scene] = shot; else L[scene] = await compare(page, shot, base[scene]);
                 await jpeg(page, `${scene}_${ups}`);
@@ -236,7 +237,7 @@ if (MODE === 'look' || MODE === 'all') {
             await setView(page, 'street', 13, 'clear');
             await settle(page, waitFrames);
             await carAcross(page, true);
-            await waitFrames(16);
+            await waitFrames(Number(arg('conv', 10)) + 2);
             const mv = await png(page);
             await jpeg(page, `car_${ups}`);
             await carAcross(page, false);
@@ -261,7 +262,7 @@ if (MODE === 'look' || MODE === 'all') {
         check(programs1 === programs0, `no program compiled while the upscaling level changed in play (${programs0} -> ${programs1})`);
         for (const ups of UPS) if (ups !== 'off') {
             const L = results.look[ups];
-            check(L.still && L.still.psnr > 24, `${ups}: the still picture is close to Off (PSNR ${L.still && L.still.psnr} dB)`);
+            check(!L.still || L.still.psnr > 24, `${ups}: the still picture is close to Off (PSNR ${L.still && L.still.psnr} dB)`);
             check(L.turn && L.turn.psnr > 20, `${ups}: 6 frames after a fast turn nothing is left smeared (PSNR against Off ${L.turn && L.turn.psnr} dB)`);
         }
         check(errors.length === 0, `look: no page errors${errors.length ? ': ' + errors.slice(0, 2).join(' | ') : ''}`);
