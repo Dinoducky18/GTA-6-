@@ -6845,7 +6845,18 @@ first pose lies where the body lies (`placeForGetUp`: the hips within about 1 cm
 | frozen (asleep while the pool runs short) | the ragdoll goes back to the pool, the sixteen points are kept and drawn |
 | past level of detail 1 | the canned poses (as before) |
 
-COST_TABLE
+Measured on the build machine (software rendering, the game's own frames of 1/60 s):
+
+| Measure | Value |
+| --- | --- |
+| one awake body, physics only (node, `ragdoll_phys.test.mjs`) | 0.03-0.08 ms a frame |
+| one body asleep | about 0.02 microseconds (nothing done) |
+| in the game, per awake body (step and skin, `ragdoll_real.mjs game`, six to ten falling at once) | median 0.08-0.15 ms, 95th percentile 0.2-1.1 ms |
+| in the game, all of them together in a frame | median 0.4-0.7 ms, 95th percentile 1.1 ms, worst single frame 3.6-6.2 ms (the first frames of a blast) |
+| a ground height (`world.groundAt`), asked about 50 times a frame per awake body | 0.5 microseconds |
+
+Bodies are awake for 2-6 s and then cost nothing. The Intel HD 620 laptop itself was not measured
+(its processor is slower than the build machine's; expect up to about twice these numbers).
 
 Tests: `ragdoll_phys.test.mjs` (node, the physics alone) and `ragdoll_real.mjs` (the studio and
 the game, with pictures in `web/test/shots/ragdoll/<tag>/`).

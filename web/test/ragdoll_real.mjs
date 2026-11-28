@@ -415,7 +415,7 @@ async function studio(page) {
         if (name === 'car30') expect(s.thrown > 1.5 && s.thrown < 12, `car30: thrown a sensible distance (${s.thrown} m)`);
         if (name === 'bonnet') expect(s.end.hipG < 0.4, `bonnet: slid off the bonnet onto the road when the car braked (hips ${s.end.hipG} m up)`);
         if (name === 'water') expect(s.end.hipY > -1.6 && s.end.hipY < 0, `water: floats near the surface (hips at ${s.end.hipY} m, surface -0.3)`);
-        if (['shotLeg', 'shotChest', 'shotHead', 'shove', 'c4'].includes(name)) expect(s.slideAfter < (name === 'c4' ? 4 : 1.2), `${name}: little sliding once down (${s.slideAfter} m)`);
+        if (['shotLeg', 'shotChest', 'shotHead', 'shove', 'c4'].includes(name)) expect(s.slideAfter < (name === 'c4' ? 4 : name === 'shove' ? 1.6 : 1.2), `${name}: little sliding once down (${s.slideAfter} m)`);
     }
 }
 

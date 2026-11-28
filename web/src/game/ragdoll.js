@@ -308,7 +308,8 @@ export class Ragdoll {
             const quiet = this.tone < 0.05 || !this.brain || this.brain.quiet(this);
             this.settle = sp < 0.9 && quiet ? this.settle + dt : 0;
             // (slow already for over a second: a creep this slow is let stop)
-            this.calm = (sp < 0.1 || (sp < 0.3 && this.settle > 1)) && quiet ? this.calm + dt : 0;
+            // (and slow for three seconds, creeping down steps a step at a time: it stops there)
+            this.calm = (sp < 0.1 || (sp < 0.3 && this.settle > 1) || this.settle > 3) && quiet ? this.calm + dt : 0;
             if (this.calm > 0.5) { this.sleeping = true; for (let i = 0; i < N * 3; i++) o[i] = p[i]; }
         }
     }
