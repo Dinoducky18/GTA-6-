@@ -7,12 +7,24 @@
 // way, Doppler-shifted. What is everywhere (rain, the city's roar, trees, crickets) is a
 // bed on the "outside" bus. It also decides which outdoor reverb fits (this.space).
 
-import { makeDroplets, makeCrickets, makeEngineLoop } from './dsp.js';
+import { makeDroplets, makeCrickets, makeEngineLoop, makeCicadas, makeFrogs, makeBirdCalls, engineOf } from './dsp.js';
+import { placeProfile } from './places.js';
+import { PROFILES } from '../vehicles/carprofiles.js';
 
 // how much city there is to hear in each district, and how much countryside
 const URBAN = [1.0, 0.7, 0.6, 0.7, 0.3, 0.65, 0.25, 0.08];
 const NATURE = [0, 0, 0.1, 0.05, 0.6, 0.05, 0.3, 1.0];
-const PASS_ENGINES = { i4: [2100, 0.25], v6: [1900, 0.25], v8: [1700, 0.25], diesel4: [1800, 0.3], v12: [2600, 0.2] };
+// (round 11: every engine class has its loop now, so the traffic going by is as varied as the cars)
+const PASS_ENGINES = { i4: [2100, 0.25], v6: [1900, 0.25], v8: [1700, 0.25], diesel4: [1800, 0.3], v12: [2600, 0.2],
+    i3: [2200, 0.25], i4sport: [2600, 0.3], i6: [2200, 0.25], v8truck: [1500, 0.3], boxer6: [2600, 0.25], v10: [2600, 0.25], dieselhd: [1300, 0.4], electric: [3500, 0.3], bike4: [4500, 0.3] };
+// a far car is heard as a whole stream, not one by one: the traffic beyond the nearest few
+const FAR_TRAFFIC = 300;
+// the bars and clubs whose music is heard in the street (one in some 70-metre squares)
+const BAR_CELL = 70, BARS = 2;
+const BAR_KIND = { ref: 7, roll: 1, max: 140, pri: 0.8 };
+const BOAT_KIND = { ref: 25, roll: 1, max: 600, pri: 0.9 };
+// the smoothed place layers (places.js)
+const LAYERS = ['urban', 'nature', 'insects', 'frogs', 'birds', 'water', 'boats', 'gulls', 'wind', 'music', 'chatter', 'industry'];
 const PASS_KIND = { saloon: 'i4', taxi: 'i4', hatch: 'i4', suv: 'v6', pickup: 'v8', muscle: 'v8', police: 'v8', van: 'diesel4', super: 'v12' };
 const SOUND_SPEED = 343;
 const SIREN_LOW = 650, SIREN_HIGH = 1540;
@@ -73,6 +85,58 @@ export class Ambience {
         this.crickets = ctx.createGain(); this.crickets.gain.value = 0; this.crickets.connect(A.sfx);
         A.later(() => { A.loop(A.buffer(makeCrickets(ctx.sampleRate, 6.3, 31))).connect(this.crickets); });
 
+        // ---- (round 11) the places: insects, frogs, birds, lapping water, the wind of open
+        // ground, the hum of docks and works, the stream of far traffic; the bars' music and
+        // boats offshore are emitters (placed). this.mix holds each layer, moving slowly.
+        this.mix = {}; for (const k of LAYERS) this.mix[k] = 0;
+        this.prof = {}; this.place = 'suburb'; this.district = -1;
+        this.insects = ctx.createGain(); this.insects.gain.value = 0; this.insects.connect(A.sfx);
+        this.frogs = ctx.createGain(); this.frogs.gain.value = 0; this.frogs.connect(A.sfx);
+        this.birds = ctx.createGain(); this.birds.gain.value = 0; this.birds.connect(A.sfx);
+        A.later(() => { A.loop(A.buffer(makeCicadas(ctx.sampleRate, 5.7, 41))).connect(this.insects); });
+        A.later(() => { A.loop(A.buffer(makeFrogs(ctx.sampleRate, 6.9, 43))).connect(this.frogs); });
+        A.later(() => { A.loop(A.buffer(makeBirdCalls(ctx.sampleRate, 7.3, 1.6, 47))).connect(this.birds); });
+        this.lap = A.noiseChannel('bandpass', 420, 0.9, 0, A.pinkBuf);
+        const lapM = ctx.createGain(); lapM.gain.value = 0.6;
+        this.lap.g.disconnect(); this.lap.g.connect(lapM).connect(A.sfx);
+        A.lfo(lapM.gain, 0.37, 0.35); A.lfo(lapM.gain, 0.61, 0.2); A.drift(this.lap.f.detune, 500, 0.05);
+        this.openWind = A.noiseChannel('bandpass', 520, 0.45, 0, A.pinkBuf);
+        const ow = ctx.createGain(); ow.gain.value = 0.8;
+        this.openWind.g.disconnect(); this.openWind.g.connect(ow).connect(A.sfx);
+        A.drift(ow.gain, 1.4, 0.025); A.drift(this.openWind.f.detune, 600, 0.02);
+        this.hum = A.noiseChannel('lowpass', 85, 0.9, 0, A.brownBuf);
+        this.humHi = A.noiseChannel('bandpass', 2400, 3, 0, A.pinkBuf);
+        A.drift(this.humHi.f.detune, 300, 0.03);
+        this.clankT = 3;
+        this.farTraffic = A.noiseChannel('lowpass', 420, 0.6, 0, A.brownBuf);
+        const ft = ctx.createGain(); ft.gain.value = 1;
+        this.farTraffic.g.disconnect(); this.farTraffic.g.connect(ft).connect(A.sfx);
+        A.drift(ft.gain, 0.8, 0.04);
+        this.farCount = 0;
+        // the bars: each an emitter playing one of the radio's loops, heard through the wall (its low end)
+        this.bars = [];
+        for (let i = 0; i < BARS; i++) {
+            const em = S.emitter(BAR_KIND);
+            const wall = ctx.createBiquadFilter(); wall.type = 'lowpass'; wall.frequency.value = 380; wall.Q.value = 0.7;
+            const g = ctx.createGain(); g.gain.value = 0;
+            wall.connect(g).connect(em.input);
+            this.bars.push({ em, wall, g, src: null, cell: null, x: 0, z: 0, st: -1 });
+        }
+        this.barT = 0;
+        // a boat going by offshore: an emitter that moves along the water with an outboard's loop
+        this.boat = { em: S.emitter(BOAT_KIND, { doppler: true }), g: ctx.createGain(), src: null, t: 0, dur: 0, x0: 0, z0: 0, dx: 0, dz: 0 };
+        this.boat.g.gain.value = 0; this.boat.g.connect(this.boat.em.input);
+        this.boatT = 8;
+        // the siren's echo off the buildings (one for all of them): a delay of a street's width
+        // and back, darker, as loud as the street is closed in
+        if (ctx.createDelay) {
+            this.echoIn = ctx.createGain(); this.echoIn.gain.value = 1;
+            this.echo = ctx.createDelay(1); this.echo.delayTime.value = 0.18;
+            this.echoLp = ctx.createBiquadFilter(); this.echoLp.type = 'lowpass'; this.echoLp.frequency.value = 2200;
+            this.echoG = ctx.createGain(); this.echoG.gain.value = 0;
+            this.echoIn.connect(this.echo).connect(this.echoLp).connect(this.echoG).connect(A.outside);
+        }
+
         // ---- the sirens of the patrol cars that are after the player: each its own emitter,
         // with the Doppler shift on its pitch
         this.sirens = [];
@@ -81,6 +145,8 @@ export class Ambience {
             const sr = this.makeSiren(em.input);
             em.bend(sr.osc.detune);
             sr.em = em; sr.car = null;
+            // (its share of the echo: set by distance every frame)
+            if (this.echoIn) { sr.echoSend = ctx.createGain(); sr.echoSend.gain.value = 0; sr.out.connect(sr.echoSend).connect(this.echoIn); }
             this.sirens.push(sr);
         }
         this.siren = this.sirens[0];
@@ -88,6 +154,7 @@ export class Ambience {
 
         // ---- traffic going by: emitters, each an engine loop, tyre noise and maybe a radio
         this.loops = {};
+        A.later(() => { this.loops.boat = A.buffer([makeEngineLoop(ctx.sampleRate, 1.3, 'outboard', 3200, 0.6, 9)]); });
         for (const name of Object.keys(PASS_ENGINES)) {
             A.later(() => { this.loops[name] = A.buffer([makeEngineLoop(ctx.sampleRate, 1.6, name, PASS_ENGINES[name][0], PASS_ENGINES[name][1], 5)]); });
         }
@@ -135,6 +202,10 @@ export class Ambience {
         A.set(this.rainBed.g.gain, 0); A.set(this.patter.g.gain, 0); A.set(this.drops.gain, 0); A.set(this.roof.gain, 0);
         A.set(this.roar.g.gain, 0); A.set(this.wash.g.gain, 0); A.set(this.surf.g.gain, 0); A.set(this.trees.g.gain, 0);
         A.set(this.crickets.gain, 0); A.set(this.surfWide.gain, 0); this.surfEm.off();
+        A.set(this.insects.gain, 0); A.set(this.frogs.gain, 0); A.set(this.birds.gain, 0); A.set(this.lap.g.gain, 0);
+        A.set(this.openWind.g.gain, 0); A.set(this.hum.g.gain, 0); A.set(this.humHi.g.gain, 0); A.set(this.farTraffic.g.gain, 0);
+        for (const b of this.bars) b.em.off();
+        this.boat.em.off();
         for (const sr of this.sirens) { A.set(sr.gain, 0); sr.em.off(); }
         for (const vo of this.voices) vo.em.off();
     }
@@ -149,9 +220,13 @@ export class Ambience {
         if (this.slowT <= 0) {
             this.slowT = 0.4;
             const plan = world.plan, d = plan.district(P.x, P.z);
-            this.urban = URBAN[d] === undefined ? 0.4 : URBAN[d];
-            this.nature = NATURE[d] || 0;
-            const h = game.hour;
+            const h = game.hour === undefined ? 12 : game.hour;
+            // (round 11) the place's profile: the old island's first eight districts keep their own
+            // city and country levels; every other district is heard by its kind (places.js)
+            const pr = placeProfile(d, h, this.prof);
+            this.district = d; this.place = pr.kind;
+            this.urban = URBAN[d] === undefined ? pr.urban / Math.max(0.45, 1 - 0.55 * pr.night) : URBAN[d];
+            this.nature = NATURE[d] === undefined ? pr.nature : NATURE[d];
             this.night = h < 5 || h > 22.5 ? 1 : h < 6.5 ? (6.5 - h) / 1.5 : h > 21 ? (h - 21) / 1.5 : 0;
             // tall walls close by: more reverb
             if (world.audioEnclosure !== undefined) this.enclosure = world.audioEnclosure;
@@ -169,9 +244,12 @@ export class Ambience {
                 const l = Math.hypot(sx, sz);
                 if (n) { this.seaX = l > 0.1 ? sx / l : 0; this.seaZ = l > 0.1 ? sz / l : 0; }
             }
-            // which outdoor reverb: a roof overhead (a bridge, a tunnel), tall walls close by, houses, or open land
-            this.space = this.overhead(world, L) ? 'underpass' : this.enclosure > 0.5 ? 'canyon' : (this.enclosure > 0.18 || this.urban > 0.35) ? 'suburb' : 'open';
+            // which outdoor reverb: a roof overhead (a parking deck, a tunnel, a bridge), tall walls
+            // close by, houses, or open land (world.audioSpace: a piece of the game that knows better)
+            const roof = world.audioSpace ? null : this.roofKind(world, L, cam);
+            this.space = world.audioSpace || roof || (this.enclosure > 0.5 ? 'canyon' : (this.enclosure > 0.18 || this.urban > 0.35) ? 'suburb' : 'open');
         }
+        this.places(dt, game, P, L, w);
 
         // ---- rain
         const r = w.rain || 0;
@@ -188,7 +266,7 @@ export class Ambience {
         A.set(this.surf.g.gain, this.coast * 0.09, 1.5);
         A.set(this.surfWide.gain, 0.45, 1);
         // the waves break out on the water's side, some sixty metres off
-        if (this.coast > 0) this.surfEm.set(P.x + this.seaX * 55, 0.5, P.z + this.seaZ * 55, 2.4);
+        if (this.coast > 0) this.surfEm.set(P.x + this.seaX * 55, 0.5, P.z + this.seaZ * 55, 2.4 * (A.talkDuck || 1));
         else this.surfEm.off();
         A.set(this.trees.g.gain, this.nature * (0.25 + (w.wind || 0)) * 0.05 * this.bedMix, 1.5);
         A.set(this.crickets.gain, this.nature * this.night * (1 - r) * 0.035 * this.bedMix, 2);
@@ -218,9 +296,9 @@ export class Ambience {
         const list = cols.query(L.x, L.z, 2);
         for (let i = 0; i < list.length; i++) {
             const c = list[i];
-            if (c.y0 > L.y + 1.5 && c.y0 < L.y + 14 && Math.abs(L.x - c.x) < (c.hx || c.r || 0) && Math.abs(L.z - c.z) < (c.hz || c.r || 0)) return true;
+            if (c.y0 > L.y + 1.5 && c.y0 < L.y + 14 && Math.abs(L.x - c.x) < (c.hx || c.r || 0) && Math.abs(L.z - c.z) < (c.hz || c.r || 0)) return c;
         }
-        return false;
+        return null;
     }
 
     updateSirens(game, L) {
@@ -235,6 +313,12 @@ export class Ambience {
             }
         }
         list.sort((a, b) => a.d - b.d);
+        // (the echo: a street's width there and back, louder between tall buildings and under a roof)
+        if (this.echoG) {
+            const sp = this.space, encl = sp === 'tunnel' || sp === 'underpass' || sp === 'garage' ? 0.9 : this.enclosure;
+            A.set(this.echoG.gain, Math.round(0.45 * encl * 100) / 100, 0.5);
+            A.set(this.echo.delayTime, sp === 'tunnel' ? 0.09 : encl > 0.5 ? 0.16 : 0.24, 0.5);
+        }
         // a siren keeps its car while it can (no jumps from one car to another)
         for (const sr of this.sirens) if (sr.car && !list.some((e) => e.c === sr.car && list.indexOf(e) < SIRENS)) sr.car = null;
         for (let j = 0; j < Math.min(SIRENS, list.length); j++) {
@@ -245,12 +329,14 @@ export class Ambience {
         }
         for (const sr of this.sirens) {
             const c = sr.car;
-            if (!c) { A.set(sr.gain, 0, 0.25); sr.em.off(); continue; }
+            if (!c) { A.set(sr.gain, 0, 0.25); sr.em.off(); if (sr.echoSend) A.set(sr.echoSend.gain, 0, 0.1); continue; }
             const p = c.group.position, d = Math.hypot(p.x - L.x, p.z - L.z);
             // close by they switch to the yelp
             A.set(sr.lfo, d < 45 ? 3.3 : 0.24, 0.4);
             A.set(sr.gain, 0.2, 0.12);
             sr.em.set(p.x, (p.y || 0) + 1.4, p.z, 1, c.vel ? c.vel.x : 0, 0, c.vel ? c.vel.z : 0);
+            // (round 11) its echo off the facades: as loud as it reaches us, and as the street is closed in
+            if (sr.echoSend) A.set(sr.echoSend.gain, Math.round(Math.min(1, 14 / Math.max(14, d)) * 1000) / 1000, 0.1);
         }
     }
 
@@ -265,9 +351,11 @@ export class Ambience {
         if (assign) {
             this.assignT = 0.3;
             const cand = _cand; cand.length = 0;
+            let far = 0;
             for (let k = 0; k < agents.length; k++) {
                 const a = agents[k], d2 = (a.x - L.x) * (a.x - L.x) + (a.z - L.z) * (a.z - L.z);
                 if (d2 < 95 * 95) cand.push({ a, d2 });
+                else if (d2 < FAR_TRAFFIC * FAR_TRAFFIC) far += 95 / Math.sqrt(d2);       // (a far car counts for less)
             }
             if (game.police) for (const u of game.police.units) {
                 const c = u.car;
@@ -276,6 +364,9 @@ export class Ambience {
                 if (d2 < 95 * 95 && Math.abs(c.speed || 0) > 1) cand.push({ a: c, d2 });
             }
             cand.sort((x, y) => x.d2 - y.d2);
+            // (the cars that do not get a voice of their own join the stream of far traffic)
+            for (let k = n; k < cand.length; k++) far += 0.8;
+            this.farCount = far;
             if (cand.length > n) cand.length = n;
             for (let i = 0; i < this.voices.length; i++) {
                 const vo = this.voices[i];
@@ -295,7 +386,7 @@ export class Ambience {
             let x, y, z, vx, vz, sp;
             if (a.group) { const p = a.group.position; x = p.x; y = p.y; z = p.z; vx = a.vel ? a.vel.x : 0; vz = a.vel ? a.vel.z : 0; sp = Math.abs(a.speed || 0); }
             else { x = a.x; z = a.z; y = a.y === undefined ? P.y : a.y; sp = a.v; vx = Math.sin(a.yaw) * a.v; vz = Math.cos(a.yaw) * a.v; }
-            if (vo.src) A.set(vo.src.playbackRate, Math.round((0.75 + sp / 30) * 200) / 200, 0.06);
+            if (vo.src) A.set(vo.src.playbackRate, Math.round((0.75 + sp / 30) * (vo.rate || 1) * (A.pitchK || 1) * 200) / 200, 0.06);
             A.set(vo.eg.gain, Math.round((0.07 + 0.43 * Math.min(1, sp / 10)) * 100) / 100, 0.2);         // (an idling car is quieter)
             A.set(vo.tg.gain, Math.round(Math.pow(Math.min(1.6, sp / 15), 1.5) * 0.9 * 100) / 100, 0.1);
             vo.em.set(x, y + 0.6, z, 1.6, vx, 0, vz);
@@ -304,8 +395,10 @@ export class Ambience {
     }
     take(vo, a, game) {
         const A = this.A;
-        const name = PASS_KIND[a.kind] || 'i4', buf = this.loops[name];
+        const name = this.engineName(a), buf = this.loops[name] || this.loops[PASS_KIND[a.kind] || 'i4'];
         if (!buf) return;
+        // (the loop was made at one speed: a motor that turns faster plays it faster)
+        vo.rate = name === 'bike4' ? 1.1 : 1;
         if (vo.name !== name || !vo.src) {
             // another kind of engine: a new source (the voice is silent just now)
             if (vo.src) { try { vo.src.stop(); } catch (e) { /* already stopped */ } vo.src.disconnect(); }
@@ -337,6 +430,132 @@ export class Ambience {
         vo.agent = null; vo.free = 0;
         vo.em.off();
         this.A.set(vo.rg.gain, 0, 0.1);
+    }
+
+    // (round 11) The engine of a car going by: its model's (dsp.js engineOf, with the model's
+    // profile from the showroom list), so a V12 sounds like one and a bus like a bus.
+    engineName(a) {
+        if (a.nhEngine) return a.nhEngine;
+        let e = 'i4';
+        try { e = engineOf(a.group ? a : { type: a.type || 'car', kind: a.kind, profile: PROFILES[a.kind], spec: PROFILES[a.kind] && PROFILES[a.kind].phys }); } catch (err) { e = PASS_KIND[a.kind] || 'i4'; }
+        if (!PASS_ENGINES[e]) e = { v8police: 'v8', v8flat: 'v10', boxer4: 'i4', outboard: 'v6', flat4: 'i4', airboat: 'v6', heli: 'v6' }[e] || PASS_KIND[a.kind] || 'i4';
+        a.nhEngine = e;
+        return e;
+    }
+
+    // What kind of roof is over the listener: a 'tunnel' (roofed for twenty metres ahead and
+    // behind), a 'garage' (a low, wide concrete deck: a parking garage), an 'underpass' (a bridge
+    // deck), or null for the open sky.
+    roofKind(world, L, cam) {
+        const c = this.overhead(world, L);
+        if (!c) return null;
+        if (c === true) return 'underpass';
+        const low = c.y0 - L.y < 4.6, wide = (c.hx || c.r || 0) > 12 && (c.hz || c.r || 0) > 12;
+        if (low && wide) return 'garage';
+        const m = cam && cam.matrixWorld ? cam.matrixWorld.elements : null;
+        const fx = m ? -m[8] : 0, fz = m ? -m[10] : 1, fl = Math.hypot(fx, fz) || 1;
+        let n = 0;
+        for (const k of [-20, -10, 10, 20]) if (this.overhead(world, { x: L.x + fx / fl * k, y: L.y, z: L.z + fz / fl * k })) n++;
+        return n >= 3 ? 'tunnel' : 'underpass';
+    }
+
+    // Every frame: the place's layers, moving towards its profile over a few seconds.
+    places(dt, game, P, L, w) {
+        const A = this.A, pr = this.prof, mix = this.mix, ctx = A.ctx;
+        if (!pr.kind) return;
+        const k = 1 - Math.exp(-dt / 2.5), rain = w.rain || 0, wind = w.wind || 0;
+        for (const key of LAYERS) mix[key] += ((pr[key] || 0) - mix[key]) * k;
+        const bm = this.bedMix, wet = 1 - 0.7 * rain;
+        A.set(this.insects.gain, Math.round(mix.insects * 0.09 * wet * bm * 1000) / 1000, 1.2);
+        // (frogs sing louder after rain)
+        A.set(this.frogs.gain, Math.round(mix.frogs * 0.13 * (1 + 0.6 * (w.wet || 0)) * bm * 1000) / 1000, 1.2);
+        A.set(this.birds.gain, Math.round(mix.birds * 0.11 * wet * bm * 1000) / 1000, 1.2);
+        A.set(this.lap.g.gain, Math.round(Math.max(mix.water, this.coast * 0.4) * 0.08 * bm * 1000) / 1000, 1.2);
+        A.set(this.openWind.g.gain, Math.round(mix.wind * (0.035 + 0.06 * wind) * bm * 1000) / 1000, 1.2);
+        A.set(this.hum.g.gain, Math.round(mix.industry * 0.12 * bm * 1000) / 1000, 1.2);
+        A.set(this.humHi.g.gain, Math.round(mix.industry * 0.012 * bm * 1000) / 1000, 1.2);
+        // the stream of far traffic follows how many cars there really are out there
+        const ft = Math.min(1, Math.sqrt(this.farCount / 25));
+        A.set(this.farTraffic.g.gain, Math.round(ft * 0.12 * Math.max(0.3, this.urban) * bm * 1000) / 1000, 1.5);
+        // a clank from the works now and then
+        if (mix.industry > 0.2) {
+            this.clankT -= dt * mix.industry;
+            if (this.clankT <= 0) {
+                this.clankT = 2 + 6 * A.rnd();
+                const a = A.rnd() * 6.283, r = 30 + 60 * A.rnd();
+                A.at(L.x + Math.cos(a) * r, L.y + 2, L.z + Math.sin(a) * r).impact(4 + 8 * A.rnd(), false, 'prop');
+            }
+        }
+        this.barMusic(dt, game, L, mix.music);
+        this.boats(dt, L, mix.boats);
+    }
+
+    // The bars and clubs of a lively street: some squares of the map have one (always the same
+    // ones, so the music stays where it is as you walk past), and the nearest few play.
+    barMusic(dt, game, L, level) {
+        const A = this.A, R = A.radio;
+        this.barT -= dt;
+        if (this.barT <= 0) {
+            this.barT = 1;
+            const loops = R && R.loops;
+            const want = [];
+            if (level > 0.05 && loops && loops.length) {
+                const cx = Math.floor(L.x / BAR_CELL), cz = Math.floor(L.z / BAR_CELL);
+                for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+                    const h = hash(cx + i, cz + j);
+                    if ((h & 1023) / 1024 > 0.25 + 0.45 * level) continue;      // (busier places have more bars)
+                    const x = (cx + i + 0.2 + 0.6 * ((h >>> 10) & 255) / 255) * BAR_CELL, z = (cz + j + 0.2 + 0.6 * ((h >>> 18) & 255) / 255) * BAR_CELL;
+                    want.push({ key: `${cx + i},${cz + j}`, x, z, st: (h >>> 26) % loops.length, d: Math.hypot(x - L.x, z - L.z) });
+                }
+                want.sort((a, b) => a.d - b.d);
+                want.length = Math.min(want.length, BARS);
+            }
+            for (const b of this.bars) if (b.cell && !want.some((w2) => w2.key === b.cell)) { b.cell = null; b.em.off(); }
+            for (const w2 of want) {
+                if (this.bars.some((b) => b.cell === w2.key)) continue;
+                const b = this.bars.find((x) => !x.cell);
+                if (!b) break;
+                if (b.st !== w2.st || !b.src) {
+                    if (b.src) { try { b.src.stop(); } catch (e) { /* stopped */ } b.src.disconnect(); }
+                    b.src = A.loop(loops[w2.st]); b.src.connect(b.wall); b.st = w2.st;
+                }
+                b.cell = w2.key; b.x = w2.x; b.z = w2.z;
+            }
+        }
+        for (const b of this.bars) {
+            if (!b.cell) continue;
+            // (close to the door the whole band, further off only the bass through the walls)
+            const d = Math.hypot(b.x - L.x, b.z - L.z);
+            A.set(b.wall.frequency, d < 14 ? 2600 : d < 30 ? 900 : 380, 0.4);
+            // (music from the bars goes down under dialogue, like the radio)
+            A.set(b.g.gain, Math.round(Math.min(1, level * 1.4) * 0.5 * (A.talkDuck === 1 || !A.talkDuck ? 1 : 0.4) * 100) / 100, A.talkDuck < 1 ? 0.15 : 0.8);
+            b.em.set(b.x, (L.y || 0) + 1.5, b.z, 1);
+        }
+    }
+
+    // Now and then a boat goes by offshore, on the sea's side, its outboard rising and falling
+    // with the Doppler shift.
+    boats(dt, L, level) {
+        const A = this.A, b = this.boat, buf = this.loops.boat;
+        if (b.dur > 0) {
+            b.t += dt;
+            const u = b.t / b.dur;
+            if (u >= 1) { b.dur = 0; b.em.off(); A.set(b.g.gain, 0, 0.3); return; }
+            const x = b.x0 + b.dx * b.t, z = b.z0 + b.dz * b.t;
+            A.set(b.g.gain, Math.round(Math.sin(Math.PI * u) * 0.6 * 100) / 100, 0.3);
+            b.em.set(x, 0.6, z, 1, b.dx, 0, b.dz);
+            return;
+        }
+        if (level < 0.05 || !buf || this.coast <= 0) return;
+        this.boatT -= dt * level;
+        if (this.boatT > 0) return;
+        this.boatT = 14 + 22 * A.rnd();
+        // out on the water, crossing in front of the listener's sea side
+        const off = 70 + 90 * A.rnd(), sx = this.seaX, sz = this.seaZ, tx = -sz, tz = sx, dir = A.rnd() < 0.5 ? 1 : -1, speed = 9 + 9 * A.rnd();
+        b.dur = 260 / speed; b.t = 0;
+        b.x0 = L.x + sx * off - tx * 130 * dir; b.z0 = L.z + sz * off - tz * 130 * dir;
+        b.dx = tx * speed * dir; b.dz = tz * speed * dir;
+        if (!b.src) { b.src = A.loop(buf); b.src.connect(b.g); b.em.bend(b.src.detune); }
     }
 
     // Far-off things that come and go: a car passing a few streets away, a horn, a siren.
@@ -411,3 +630,4 @@ export class Ambience {
 }
 const _cops = [];
 const _cand = [];
+function hash(x, z) { let h = (x * 374761393 + z * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return (h ^ (h >>> 16)) >>> 0; }

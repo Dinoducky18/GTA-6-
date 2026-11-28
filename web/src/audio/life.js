@@ -54,7 +54,7 @@ export class Life {
             const L = A.space.L, near = this.walkers; near.length = 0;
             for (let i = 0; i < peds.length; i++) {
                 const p = peds[i], d2 = (p.x - L.x) ** 2 + (p.z - L.z) ** 2;
-                if (d2 < 16 * 16 && (p.mode === 'walk' || p.mode === 'flee') && (p.cur || p.speed) > 0.3) near.push(p);
+                if (d2 < (p.mode === 'flee' ? 28 * 28 : 16 * 16) && (p.mode === 'walk' || p.mode === 'flee') && (p.cur || p.speed) > 0.3) near.push(p);
                 // a scream or a shout as someone starts to run
                 const was = this.fled.get(p);
                 if (p.mode !== was) {
@@ -66,7 +66,10 @@ export class Life {
                 }
             }
             near.sort((a, b) => ((a.x - L.x) ** 2 + (a.z - L.z) ** 2) - ((b.x - L.x) ** 2 + (b.z - L.z) ** 2));
-            if (near.length > 3) near.length = 3;
+            // (round 11: when people run, more of their feet are heard: up to six, the runners first)
+            const runners = near.reduce((n, p) => n + (p.mode === 'flee' ? 1 : 0), 0);
+            if (runners) near.sort((a, b) => (b.mode === 'flee') - (a.mode === 'flee'));
+            if (near.length > (runners ? 6 : 3)) near.length = runners ? 6 : 3;
         }
         this.voiceT -= dt;
         for (const p of this.walkers) {
@@ -84,7 +87,7 @@ export class Life {
                 const [x, y, z] = this.around(14, 45, 5 + 6 * A.rnd());
                 this.animal(day > 0.5 ? 'bird' : 'owl', x, y, z);
             }
-            this.gullT -= dt * amb.coast * day;
+            this.gullT -= dt * Math.max(amb.coast * day, (amb.mix ? amb.mix.gulls : 0) * 1.5);      // (round 11: the place's gulls too: the beach, the Keys, the docks)
             if (this.gullT <= 0) {
                 this.gullT = 4 + 9 * A.rnd();
                 const [x, y, z] = this.around(25, 70, 12 + 10 * A.rnd());

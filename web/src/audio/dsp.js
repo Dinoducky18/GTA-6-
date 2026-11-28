@@ -112,6 +112,7 @@ export function engineDSP() {
             const spdT = on ? Math.max(0, rpmIn - c.idle * 1.05) : 0, loadT = loadIn < 0 ? 0 : loadIn > 1 ? 1 : loadIn;
             const kS = 1 - Math.exp(-dt / 0.03), kL = 1 - Math.exp(-dt / 0.06), kDC = 1 - Math.exp(-TAU * 12 * dt);
             let spd = this.evSpd || 0, load = this.load, ph = this.evPh || 0, ph2 = this.evPh2 || 0, hp = this.hp, noise = this.noise, dcx = this.dcx, dcy = this.dcy;
+            let cph = this.cph || 0, aph = this.aph || 0;
             const gain = c.gain * (on ? 1 : this.run);
             if (!on) this.run *= Math.exp(-n * dt / 0.15);
             for (let i = 0; i < n; i++) {
@@ -128,15 +129,75 @@ export function engineDSP() {
                 const w = noise / 2147483648 - 1;
                 hp += 0.35 * (w - hp);
                 o += (w - hp) * 0.06 * lvl * load;                    // inverter hiss
+                // (round 11) the inverter's switching tone: a carrier that steps up in pitch as
+                // the motor speeds up (fixed carriers at low speed, then locked to the motor), the
+                // sound that tells an electric car from anything else; and below about 30 km/h the
+                // soft two-note warning hum electric cars play for people on foot
+                const cf = spd < 900 ? 1150 : spd < 2200 ? 1720 : f * 9;
+                cph += cf * dt; cph -= Math.floor(cph);
+                const ca = TAU * cph;
+                o += (Math.sin(ca + 2.2 * Math.sin(a)) * 0.22) * (0.15 + 0.85 * load) * Math.min(1, spd / 120) * (c.inverter || 0);
+                if (spd < 1700 && on) {
+                    aph += 330 * dt; aph -= Math.floor(aph);
+                    o += (Math.sin(TAU * aph) + 0.6 * Math.sin(TAU * aph * 1.5)) * 0.05 * (1 - spd / 1700) * (c.avas || 0);
+                }
                 const y0 = o - dcx + 0.9985 * dcy; dcx = o; dcy = y0;
                 out[off + i] = y0 * gain;
             }
+            this.cph = cph; this.aph = aph;
             this.evSpd = spd; this.evPh = ph; this.evPh2 = ph2; this.load = load; this.hp = hp; this.noise = noise; this.dcx = dcx; this.dcy = dcy;
             this.rpm = spd + c.idle * 1.05;
             if (!on && this.run < 0.002) { this.rpm = 0; this.evSpd = 0; }
         }
 
+        // (round 11) A helicopter: a gas turbine, no firing. rpmIn from idle to redline is how
+        // far the turbine has spooled up; the main rotor turns with it (c.rotorRpm at full),
+        // each blade passing is a thump (c.blades of them a turn), harder and sharper with load
+        // (the collective: the blades bite and slap); the tail rotor buzzes c.tailRatio faster;
+        // over it the turbine's whine and the rush of its exhaust.
+        blockRotor(out, off, n, rpmIn, loadIn, on) {
+            const c = this.c, sr = this.sr, dt = 1 / sr;
+            const spT = on ? Math.max(0, Math.min(1.05, (rpmIn - c.idle * 0.5) / (c.redline - c.idle * 0.5))) : 0;
+            const loadT = loadIn < 0 ? 0 : loadIn > 1 ? 1 : loadIn;
+            const kS = 1 - Math.exp(-dt / 0.6), kL = 1 - Math.exp(-dt / 0.15);
+            let sp = this.rSp || 0, load = this.load, rp = this.rPh || 0, tp = this.tPh || 0, wp = this.wPh || 0;
+            let e1 = this.rE1 || 0, e2 = this.rE2 || 0, t1 = this.rT1 || 0, cr = this.rCr || 0, hp = this.hp, noise = this.noise, dcx = this.dcx, dcy = this.dcy;
+            const gain = c.gain;
+            for (let i = 0; i < n; i++) {
+                sp += (spT - sp) * kS; load += (loadT - load) * kL;
+                const rotHz = sp * c.rotorRpm / 60;
+                rp += rotHz * c.blades * dt;
+                noise = (noise * 1664525 + 1013904223) >>> 0;
+                const w = noise / 2147483648 - 1;
+                if (rp >= 1) { rp -= 1; e1 += (0.35 + 0.9 * load) * sp * (0.9 + 0.2 * w); }
+                // the blade pass: a fast attack, a decay a fraction of the pass long
+                const dec = Math.exp(-dt * (25 + 70 * load) * Math.max(0.3, sp));
+                e1 *= dec; e2 += (e1 - e2) * (1 - Math.exp(-dt * 900));
+                tp += rotHz * c.tailRatio * 2 * dt; tp -= Math.floor(tp);
+                const tail = (tp < 0.5 ? 1 : -1) * 0.08 * sp;
+                t1 += (tail - t1) * 0.08;
+                wp += (900 + 5400 * sp) * dt; wp -= Math.floor(wp);
+                hp += 0.3 * (w - hp);
+                // (the crack of air is noise darkened to a couple of kHz)
+                cr += 0.25 * (e1 * w - cr);
+                const whine = Math.sin(TAU * wp) * 0.012 * sp + Math.sin(TAU * wp * 1.51) * 0.005 * sp;
+                // the slap: low thump plus a crack of air (noise gated by the blade pass)
+                let o = e2 * 1.6 + cr * (0.3 + 1.1 * load) + t1 + whine + (w - hp) * 0.006 * sp;
+                const y0 = o - dcx + 0.998 * dcy; dcx = o; dcy = y0;
+                out[off + i] = y0 * gain * (on ? 1 : Math.max(0, sp / 0.3));
+            }
+            this.rSp = sp; this.load = load; this.rPh = rp; this.tPh = tp; this.wPh = wp; this.rE1 = e1; this.rE2 = e2; this.rT1 = t1; this.rCr = cr;
+            this.hp = hp; this.noise = noise; this.dcx = dcx; this.dcy = dcy;
+            this.rpm = on ? rpmIn : sp * c.redline;
+            if (!on && sp < 0.01) this.run = 0;
+        }
+
         block(out, off, n, rpmIn, loadIn, on) {
+            if (this.c.rotor) {
+                if (!on && this.run < 0.002 && !(this.rSp > 0.01)) { for (let i = 0; i < n; i++) out[off + i] = 0; this.rpm = 0; return; }
+                this.blockRotor(out, off, n, rpmIn, loadIn, on);
+                return;
+            }
             if (this.c.ev) {
                 if (!on && this.run < 0.002) { for (let i = 0; i < n; i++) out[off + i] = 0; this.rpm = 0; return; }
                 this.blockEV(out, off, n, rpmIn, loadIn, on);
@@ -208,6 +269,11 @@ export function engineDSP() {
             let dw = this.dw, dlp = this.dlp, m1 = this.m1, m2 = this.m2, dcx = this.dcx, dcy = this.dcy;
             let wob = this.wob, wobT = this.wobT, wobN = this.wobN, fireEnv = this.fireEnv, mechEnv = this.mechEnv, crackle = this.crackle;
             let i1 = this.i1, i2 = this.i2, hp = this.hp, noise = this.noise, sph = this.sph, s1 = this.s1, s2 = this.s2;
+            // (round 11) a propeller on the crankshaft (an airboat's fan, a light aircraft's prop):
+            // every blade passing the frame is a thump of air, harder at full throttle and high revs
+            const prop = c.prop || 0, pBl = c.propBlades || 2, pAmp = prop * (0.25 + 0.75 * load0) * rn * rn;
+            const pDec = Math.exp(-dt * 140), pLp = 1 - Math.exp(-TAU * (500 + 900 * rn) * dt);
+            let pp = this.pp || 0, pe = this.pe || 0, pl = this.pl || 0;
             for (let i = 0; i < n; i++) {
                 rpm += (rpmT - rpm) * kR; load += (loadT - load) * kL; heat += (load - heat) * kH;
                 if (--wobN <= 0) { wobN = ((0.08 + 0.2 * this.rnd()) * sr) | 0; wobT = this.rnd() * 2 - 1; }
@@ -291,10 +357,18 @@ export function engineDSP() {
                     const ys = sc[0] * v + s1; s1 = s2 - sc[1] * ys; s2 = -sc[0] * v - sc[2] * ys;
                     o += ys * 0.16 * starter * sag;
                 }
+                if (prop > 0) {
+                    pp += rpm / 60 * pBl * dt;
+                    if (pp >= 1) { pp -= 1; pe = 1; }
+                    pe *= pDec;
+                    pl += pLp * (pe * (0.6 + 0.8 * w) - pl);
+                    o += pl * pAmp + pe * (w - hp) * pAmp * 0.35;
+                }
                 const y0 = o - dcx + 0.9985 * dcy;
                 dcx = o; dcy = y0;
                 out[off + i] = y0 * gain;
             }
+            this.pp = pp; this.pe = pe; this.pl = pl;
             this.rpm = rpm; this.load = load; this.heat = heat; this.ph = ph; this.k = k; this.nextAt = nextAt;
             this.cA = cA; this.cB = cB; this.pA1 = pA1; this.pA2 = pA2; this.pB1 = pB1; this.pB2 = pB2; this.xm = xm;
             this.dw = dw; this.dlp = dlp; this.m1 = m1; this.m2 = m2; this.dcx = dcx; this.dcy = dcy;
@@ -318,8 +392,8 @@ const BASE = {
 };
 export const ENGINES = {
     i4: { ...BASE, label: 'Inline four (saloon, taxi)', cyl: 4, fire: even(4), res: [[105, 2.5, 0.8], [230, 3, 0.8], [520, 3.5, 0.6], [1150, 3, 0.35], [2300, 2.5, 0.15]], pulse: [450, 2400], lp: [800, 4500], dry: 0.9, pops: 1.5, gain: 0.19 },
-    i4sport: { ...BASE, label: 'Inline four turbo (hot hatch)', cyl: 4, fire: even(4), res: [[125, 3, 1.0], [290, 3.5, 0.8], [640, 4, 0.5], [1500, 3, 0.2]], pulse: [550, 3200], lp: [1000, 6000], pipeMs: 7.5, intake: 2.4, intakeHz: 520, pops: 7, drive: 0.7, flow: 1.0, gain: 0.21 },
-    diesel4: { ...BASE, label: 'Diesel four (van)', cyl: 4, fire: even(4), res: [[80, 2.5, 1.0], [180, 3, 0.8], [400, 3, 0.5], [900, 3, 0.25]], pulse: [300, 1400], lp: [650, 3000], pipeMs: 12, intake: 0.9, mech: 0.06, knock: 1.6, pops: 0, flow: 0.6, wobble: 0.016, crank: 0.75, gain: 0.2 },
+    i4sport: { ...BASE, label: 'Inline four turbo (hot hatch)', cyl: 4, fire: even(4), res: [[125, 3, 1.0], [290, 3.5, 0.8], [640, 4, 0.5], [1500, 3, 0.2]], pulse: [550, 3200], lp: [1000, 6000], pipeMs: 7.5, intake: 2.4, intakeHz: 520, pops: 7, drive: 0.7, flow: 1.0, gain: 0.21, turbo: 1.4 },
+    diesel4: { ...BASE, label: 'Diesel four (van)', cyl: 4, fire: even(4), res: [[80, 2.5, 1.0], [180, 3, 0.8], [400, 3, 0.5], [900, 3, 0.25]], pulse: [300, 1400], lp: [650, 3000], pipeMs: 12, intake: 0.9, mech: 0.06, knock: 1.6, pops: 0, flow: 0.6, wobble: 0.016, crank: 0.75, gain: 0.2, turbo: 0.5 },
     v6: { ...BASE, label: 'V6 (SUV)', cyl: 6, fire: even(6), bank: [0, 1, 0, 1, 0, 1], bankShift: 0.08, res: [[90, 3, 1.0], [200, 3, 0.75], [430, 3.5, 0.4], [980, 3, 0.12]], pulse: [450, 2400], lp: [750, 4200], pipeMs: 11, pops: 2, gain: 0.22 },
     v8: { ...BASE, label: 'V8 cross-plane (muscle car)', cyl: 8, fire: even(8), bank: [0, 1, 1, 0, 1, 0, 0, 1], bankDetune: 1.09, bankShift: 0.24, bankGain: 0.85, res: [[72, 3.5, 1.1], [150, 3.5, 0.9], [330, 4, 0.5], [720, 3.5, 0.22]], pulse: [450, 2800], lp: [850, 5200], pipeMs: 13, pipeFb: 0.36, cylVar: 0.1, lope: 0.5, wobble: 0.02, drive: 0.9, intake: 2.1, intakeHz: 380, pops: 12, flow: 1.0, gain: 0.3 },
     v8truck: { ...BASE, label: 'V8 (pickup)', cyl: 8, fire: even(8), bank: [0, 1, 1, 0, 1, 0, 0, 1], bankDetune: 1.07, bankShift: 0.2, bankGain: 0.88, res: [[62, 3, 1.1], [128, 3, 0.8], [280, 3.5, 0.4], [600, 3, 0.15]], pulse: [350, 1900], lp: [600, 3400], pipeMs: 15, pipeFb: 0.33, lope: 0.25, wobble: 0.015, drive: 0.6, intakeHz: 340, pops: 2, gain: 0.28 },
@@ -329,10 +403,19 @@ export const ENGINES = {
     outboard: { ...BASE, label: 'V6 outboard (boats)', cyl: 6, fire: even(6), bank: [0, 1, 0, 1, 0, 1], bankShift: 0.1, res: [[85, 3, 1.0], [190, 3, 0.7], [420, 3, 0.3]], pulse: [300, 1500], lp: [550, 2600], pipeMs: 16, pipeFb: 0.4, jitter: 0.12, wobble: 0.03, intake: 1.2, pops: 0, flow: 1.2, idle: 1000, redline: 8000, gain: 0.25 },
     i3: { ...BASE, label: 'Inline three (small car)', cyl: 3, fire: even(3), res: [[110, 2.5, 0.8], [260, 3, 0.7], [560, 3.5, 0.5], [1200, 3, 0.3]], pulse: [450, 2200], lp: [800, 4200], lope: 0.35, wobble: 0.022, jitter: 0.1, dry: 0.9, pops: 1, gain: 0.2, idle: 900, redline: 6200 },
     boxer4: { ...BASE, label: 'Air-cooled flat four (old rear-engined car)', cyl: 4, fire: even(4), bank: [0, 1, 0, 1], bankShift: 0.15, bankDetune: 1.05, res: [[95, 2.5, 0.8], [210, 3, 0.8], [470, 3.5, 0.6], [1000, 3, 0.4]], pulse: [500, 2200], lp: [900, 4000], pipeMs: 8, lope: 0.3, wobble: 0.02, mech: 0.1, pops: 2, gain: 0.2, idle: 800, redline: 4800 },
-    boxer6: { ...BASE, label: 'Flat six (rear-engined sports car)', cyl: 6, fire: even(6), bank: [0, 1, 0, 1, 0, 1], bankShift: 0.03, bankDetune: 1.03, res: [[130, 3, 0.9], [300, 3.5, 0.9], [700, 4, 0.7], [1500, 4, 0.45], [3000, 3, 0.2]], pulse: [700, 4500], lp: [1300, 8000], pipeMs: 6, cylVar: 0.05, lope: 0.05, wobble: 0.008, drive: 0.9, intake: 2.4, intakeHz: 600, mech: 0.04, pops: 6, flow: 1.0, gain: 0.24, idle: 900, redline: 7500 },
-    dieselhd: { ...BASE, label: 'Diesel six (lorry, bus, tractor)', cyl: 6, fire: even(6), res: [[55, 2.5, 1.1], [120, 3, 0.9], [260, 3, 0.6], [560, 3, 0.3]], pulse: [250, 1100], lp: [500, 2400], pipeMs: 18, pipeFb: 0.3, intake: 0.7, mech: 0.05, knock: 1.4, pops: 0, flow: 0.5, wobble: 0.02, jitter: 0.1, crank: 0.9, idle: 600, redline: 3200, gain: 0.24 },
-    electric: { ...BASE, label: 'Electric motor (whine of the gears and windings)', ev: true, orders: 12, cyl: 0, fire: [0], res: [], pulse: [450, 2400], lp: [800, 4500], crank: 0, idle: 800, redline: 9000, gain: 0.16 },
-    flat4: { ...BASE, label: 'Flat four with propeller (light aircraft)', cyl: 4, fire: even(4), res: [[80, 3, 1.2], [165, 3.5, 0.9], [330, 3, 0.5], [700, 3, 0.2]], pulse: [400, 2000], lp: [900, 4500], pipeMs: 6, pipeFb: 0.2, intake: 2.7, intakeHz: 300, mech: 0.05, pops: 0, flow: 0.9, idle: 900, redline: 2900, gain: 0.19 },
+    boxer6: { ...BASE, label: 'Flat six (rear-engined sports car)', cyl: 6, fire: even(6), bank: [0, 1, 0, 1, 0, 1], bankShift: 0.03, bankDetune: 1.03, res: [[130, 3, 0.9], [300, 3.5, 0.9], [700, 4, 0.7], [1500, 4, 0.45], [3000, 3, 0.2]], pulse: [700, 4500], lp: [1300, 8000], pipeMs: 6, cylVar: 0.05, lope: 0.05, wobble: 0.008, drive: 0.9, intake: 2.4, intakeHz: 600, mech: 0.04, pops: 6, flow: 1.0, gain: 0.24, idle: 900, redline: 7500, turbo: 0.6 },
+    dieselhd: { ...BASE, label: 'Diesel six (lorry, bus, tractor)', cyl: 6, fire: even(6), res: [[55, 2.5, 1.1], [120, 3, 0.9], [260, 3, 0.6], [560, 3, 0.3]], pulse: [250, 1100], lp: [500, 2400], pipeMs: 18, pipeFb: 0.3, intake: 0.7, mech: 0.05, knock: 1.4, pops: 0, flow: 0.5, wobble: 0.02, jitter: 0.1, crank: 0.9, idle: 600, redline: 3200, gain: 0.24, turbo: 0.8 },
+    electric: { ...BASE, label: 'Electric motor (whine of the gears and windings)', ev: true, orders: 12, inverter: 1, avas: 1, cyl: 0, fire: [0], res: [], pulse: [450, 2400], lp: [800, 4500], crank: 0, idle: 800, redline: 9000, gain: 0.16 },
+    // (round 11) more characters: a straight six (smooth, silky, a howl at the top), a flat-plane
+    // V8 (even firing, alternate banks: a scream, not a burble), a V10 (between the two), an
+    // airboat (a big unsilenced aircraft six and a two-blade fan right behind the driver), a
+    // helicopter (turbine and rotor, blockRotor), and an electric car with its inverter tone
+    i6: { ...BASE, label: 'Straight six (German saloon, Japanese coupe)', cyl: 6, fire: even(6), res: [[115, 3, 0.9], [270, 3.5, 0.9], [610, 4, 0.6], [1350, 3.5, 0.35], [2700, 3, 0.15]], pulse: [600, 3600], lp: [1100, 7000], pipeMs: 8, cylVar: 0.04, lope: 0.03, wobble: 0.008, jitter: 0.06, drive: 0.8, intake: 2.6, intakeHz: 560, pops: 4, flow: 0.95, gain: 0.23, turbo: 0, idle: 750, redline: 7000 },
+    v8flat: { ...BASE, label: 'Flat-plane V8 (mid-engined supercar)', cyl: 8, fire: even(8), bank: [0, 1, 0, 1, 0, 1, 0, 1], bankDetune: 1.03, bankShift: 0.03, res: [[145, 3, 0.9], [340, 4, 0.9], [760, 4.5, 0.7], [1700, 4, 0.4], [3200, 3, 0.18]], pulse: [750, 4800], lp: [1400, 9000], pipeMs: 6, pipeFb: 0.3, cylVar: 0.05, lope: 0.02, wobble: 0.007, jitter: 0.05, drive: 1.05, intake: 3.2, intakeHz: 640, pops: 14, flow: 1.05, gain: 0.26, idle: 1000, redline: 8500 },
+    v10: { ...BASE, label: 'V10 (supercar, sports car)', cyl: 10, fire: even(10), bank: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1], bankDetune: 1.04, bankShift: 0.06, res: [[130, 3, 0.9], [310, 3.5, 0.9], [700, 4, 0.7], [1550, 4, 0.4], [3000, 3, 0.18]], pulse: [700, 4600], lp: [1300, 8800], pipeMs: 7, pipeFb: 0.3, cylVar: 0.06, lope: 0.08, wobble: 0.009, jitter: 0.06, drive: 1.0, intake: 3.0, intakeHz: 600, pops: 13, flow: 1.05, gain: 0.26, idle: 1000, redline: 8500 },
+    airboat: { ...BASE, label: 'Airboat (aircraft flat six and a two-blade fan)', cyl: 6, fire: even(6), bank: [0, 1, 0, 1, 0, 1], bankShift: 0.05, res: [[70, 2.5, 1.2], [150, 3, 1.0], [320, 3, 0.6], [700, 3, 0.3]], pulse: [450, 2600], lp: [1000, 5200], pipeMs: 5, pipeFb: 0.2, drive: 0.9, intake: 2.4, intakeHz: 320, mech: 0.08, pops: 0, flow: 1.1, prop: 1.6, propBlades: 2, crank: 0.7, idle: 900, redline: 2800, gain: 0.24 },
+    heli: { ...BASE, label: 'Helicopter (turbine and rotor)', rotor: true, cyl: 0, fire: [0], res: [], blades: 4, rotorRpm: 390, tailRatio: 5.2, pulse: [450, 2400], lp: [800, 4500], crank: 0, idle: 1000, redline: 6000, gain: 0.55 },
+    flat4: { ...BASE, label: 'Flat four with propeller (light aircraft)', cyl: 4, fire: even(4), res: [[80, 3, 1.2], [165, 3.5, 0.9], [330, 3, 0.5], [700, 3, 0.2]], pulse: [400, 2000], lp: [900, 4500], pipeMs: 6, pipeFb: 0.2, intake: 2.7, intakeHz: 300, mech: 0.05, pops: 0, flow: 0.9, prop: 0.8, propBlades: 2, idle: 900, redline: 2900, gain: 0.19 },
 };
 
 // Which engine a vehicle has.
@@ -340,6 +423,7 @@ export function engineFor(type, kind) {
     if (type === 'bike') return 'bike4';
     if (type === 'boat') return 'outboard';
     if (type === 'plane') return 'flat4';
+    if (type === 'heli') return 'heli';
     return { saloon: 'i4', taxi: 'i4', hatch: 'i4sport', suv: 'v6', pickup: 'v8truck', van: 'diesel4', muscle: 'v8', super: 'v12', police: 'v8police' }[kind] || 'i4';
 }
 export function firingHz(rpm, engine, idle) { const c = ENGINES[engine]; return c.ev ? Math.max(0, rpm - (idle || c.idle) * 1.05) / 60 * c.orders : (rpm / 120) * c.cyl; }
@@ -348,9 +432,14 @@ export function firingHz(rpm, engine, idle) { const c = ENGINES[engine]; return 
 // something else (a small flat four, a straight six, a V10 or W12, a mid-engined V8).
 const CAR_ENGINE = {
     gr86: 'boxer4', wrx: 'boxer4', evo: 'i4sport', rx7: 'i4sport', s2000: 'i4sport', elise: 'i4sport', mx5: 'i4sport',
-    skyline: 'v6', supra: 'v6', z370: 'v6', sl300: 'v6', typer: 'v6', etype: 'v6', db5: 'v6', m3: 'v6', giulia: 'v6', gtr: 'v6', nsx: 'v6', fordgt: 'v6', delorean: 'v6',
-    corvette: 'v8', f40: 'v8', f488: 'v8', mclaren: 'v8', p918: 'v8', belair: 'v8', impala67: 'v8', eldorado: 'v8', limo: 'v8',
-    countach: 'v12', diablo: 'v12', contgt: 'v12', phantom: 'v12', viper: 'v12', r8: 'v12', huracan: 'v12',
+    z370: 'v6', typer: 'i4sport', giulia: 'v6', gtr: 'v6', nsx: 'v6', fordgt: 'v6', delorean: 'v6',
+    // (round 11: straight sixes, flat-plane eights and tens where the real car has one)
+    skyline: 'i6', supra: 'i6', sl300: 'i6', etype: 'i6', db5: 'i6', m3: 'i6', bmw5: 'i6', ae86: 'i4sport',
+    corvette: 'v8', belair: 'v8', impala67: 'v8', eldorado: 'v8', limo: 'v8', mustang: 'v8', challenger: 'v8', charger69: 'v8', camaro69: 'v8', mustang65: 'v8', gto: 'v8', transam: 'v8', cobra: 'v8', corvette63: 'v8',
+    f40: 'v8flat', f488: 'v8flat', mclaren: 'v8flat', p918: 'v8flat', amggt: 'v8',
+    r8: 'v10', huracan: 'v10', viper: 'v10',
+    countach: 'v12', diablo: 'v12', contgt: 'v12', phantom: 'v12', huayra: 'v12', mclarenf1: 'v12', chiron: 'v12',
+    p911: 'boxer6', cayman: 'boxer6', beetle: 'boxer4', c2cv: 'i3', fiat500: 'i3', mini65: 'i4',
     hummer: 'v8truck', crownvic: 'v8truck', vwbus: 'boxer4', smart: 'i3', series3: 'i4',
 };
 
@@ -358,6 +447,8 @@ const CAR_ENGINE = {
 // is (the base kinds as before; electric cars, lorries, small three-cylinders, rear-engined
 // flat fours and sixes, sixes, eights and twelves by power and class). v: a Car, Bike, Boat or Plane.
 export function engineOf(v) {
+    if (v.airboat) return 'airboat';                                // (round 11: the fan has its own voice)
+    if (v.type === 'heli') return 'heli';
     if (v.engine && ENGINES[v.engine]) return v.engine;        // (a vehicle that says what it has: the airboat's aircraft engine)
     const base = engineFor(v.type, v.kind);
     if (v.type !== 'car') return base;
@@ -527,5 +618,142 @@ export function makeCrickets(sr, seconds, seed) {
             }
         }
     }
+    return out;
+}
+
+// ---------------------------------------------------------------------- round 11: places and crowds
+// Each loops seamlessly (events wrap round the end) and returns [left, right]. They are made
+// once at start-up, one job at a time (GameAudio.later), each a few milliseconds of work.
+
+// a two-pole resonator's coefficients for f Hz with bandwidth bw Hz (peak gain about 1)
+function reson(sr, f, bw) {
+    const r = Math.exp(-Math.PI * bw / sr), c = 2 * r * Math.cos(6.2832 * f / sr);
+    return [c, -r * r, (1 - r * r) * 0.5];
+}
+
+// Cicadas and grasshoppers of a hot afternoon: each insect a buzz (a fast train of clicks
+// through its own resonance, 4 to 7 kHz) that swells, holds and dies over a few seconds,
+// some near, most far. The whole bed shimmers.
+export function makeCicadas(sr, seconds, seed) {
+    const n = Math.round(sr * seconds), r = rng32(seed), out = [new Float32Array(n), new Float32Array(n)];
+    for (let c = 0; c < 7; c++) {
+        const f = 4200 + 2800 * r(), rate = 120 + 260 * r(), amp = (c < 2 ? 0.5 : 0.18) * (0.6 + 0.4 * r());
+        const pan = r(), gl = Math.cos(pan * Math.PI / 2), gr = Math.sin(pan * Math.PI / 2);
+        const [a1, a2, b0] = reson(sr, f, 350 + 500 * r());
+        const swell = 1.5 + 3 * r(), start = r() * seconds, len = Math.min(n, Math.round((swell * (1.2 + r())) * sr));
+        let y1 = 0, y2 = 0, ph = 0, env = 0;
+        const at = Math.round(start * sr), inc = rate / sr;
+        for (let i = 0; i < len; i++) {
+            if ((i & 63) === 0) env = Math.pow(Math.sin(Math.PI * i / len), 0.6) * amp;
+            ph += inc;
+            let x = 0;
+            if (ph >= 1) { ph -= 1; x = b0 * 8; }
+            const y = x + a1 * y1 + a2 * y2; y2 = y1; y1 = y;
+            const v = y * env;
+            let j = at + i; if (j >= n) j -= n;
+            out[0][j] += v * gl; out[1][j] += v * gr;
+        }
+    }
+    return out;
+}
+
+// Frogs after dark: a chorus of croakers (a low "rrr-ibbit": pulses of a 250-650 Hz tone in
+// short trains), a few bullfrogs (a deep 'jug' near 120 Hz) and tree frogs peeping at
+// 2-3 kHz, each calling at its own pace from its own place.
+export function makeFrogs(sr, seconds, seed) {
+    const n = Math.round(sr * seconds), r = rng32(seed), out = [new Float32Array(n), new Float32Array(n)];
+    const add = (at, len, fn, gl, gr) => { for (let i = 0; i < len; i++) { const v = fn(i), j = (at + i) % n; out[0][j] += v * gl; out[1][j] += v * gr; } };
+    for (let k = 0; k < 9; k++) {
+        const kind = k < 5 ? 'croak' : k < 7 ? 'bull' : 'peep';
+        const pan = r(), gl = Math.cos(pan * Math.PI / 2), gr = Math.sin(pan * Math.PI / 2), amp = 0.12 + 0.25 * r();
+        const f = kind === 'croak' ? 250 + 400 * r() : kind === 'bull' ? 105 + 40 * r() : 2100 + 900 * r();
+        const period = kind === 'peep' ? 0.35 + 0.4 * r() : kind === 'bull' ? 2.5 + 2 * r() : 0.9 + 1.4 * r();
+        for (let t = r() * period; t < seconds; t += period * (0.8 + 0.4 * r())) {
+            const at = Math.round(t * sr), w = 6.2832 * f / sr;
+            if (kind === 'croak') {
+                const pulses = 2 + Math.floor(r() * 4), pl = Math.round(0.018 * sr), gap = Math.round((0.03 + 0.02 * r()) * sr);
+                for (let p = 0; p < pulses; p++) add(at + p * gap, pl, (i) => Math.sin(w * i + 1.5 * Math.sin(w * 0.5 * i)) * Math.sin(Math.PI * i / pl) * amp, gl, gr);
+            } else if (kind === 'bull') {
+                const len = Math.round(0.35 * sr);
+                add(at, len, (i) => (Math.sin(w * i) + 0.5 * Math.sin(2 * w * i) + 0.3 * Math.sin(3 * w * i)) * Math.sin(Math.PI * i / len) * (0.7 + 0.3 * Math.sin(6.2832 * 18 * i / sr)) * amp * 1.2, gl, gr);
+            } else {
+                const len = Math.round(0.06 * sr);
+                add(at, len, (i) => Math.sin(w * i * (1 + 0.15 * i / len)) * Math.sin(Math.PI * i / len) * amp * 0.5, gl, gr);
+            }
+        }
+    }
+    return out;
+}
+
+// Birds of the swamp and the shore: whistles that glide (a gliding sine with a little
+// warble), chirps in quick runs, and now and then a harsh squawk (a heron, a grackle).
+export function makeBirdCalls(sr, seconds, perSecond, seed) {
+    const n = Math.round(sr * seconds), r = rng32(seed), out = [new Float32Array(n), new Float32Array(n)];
+    const count = Math.round(seconds * perSecond);
+    for (let k = 0; k < count; k++) {
+        const at = Math.floor(r() * n), kind = r(), pan = r(), gl = Math.cos(pan * Math.PI / 2), gr = Math.sin(pan * Math.PI / 2);
+        const amp = 0.05 + 0.2 * Math.pow(r(), 2);
+        if (kind < 0.45) {                    // a gliding whistle
+            const f0 = 1800 + 2600 * r(), f1 = f0 * (0.6 + 0.9 * r()), len = Math.round((0.15 + 0.4 * r()) * sr);
+            let ph = 0;
+            for (let i = 0; i < len; i++) {
+                const u = i / len; ph += 6.2832 * (f0 + (f1 - f0) * u) * (1 + 0.02 * Math.sin(6.2832 * 30 * i / sr)) / sr;
+                const v = Math.sin(ph) * Math.sin(Math.PI * u) * amp, j = (at + i) % n; out[0][j] += v * gl; out[1][j] += v * gr;
+            }
+        } else if (kind < 0.85) {             // a run of chirps
+            const f = 2500 + 3500 * r(), m = 3 + Math.floor(r() * 6), cl = Math.round(0.03 * sr), gap = Math.round((0.05 + 0.05 * r()) * sr);
+            for (let c = 0; c < m; c++) {
+                let ph = 0;
+                for (let i = 0; i < cl; i++) { ph += 6.2832 * f * (1.2 - 0.4 * i / cl) / sr; const v = Math.sin(ph) * Math.sin(Math.PI * i / cl) * amp, j = (at + c * gap + i) % n; out[0][j] += v * gl; out[1][j] += v * gr; }
+            }
+        } else {                              // a squawk: a buzzy low call
+            const f = 450 + 500 * r(), len = Math.round((0.18 + 0.2 * r()) * sr), w = 6.2832 * f / sr;
+            for (let i = 0; i < len; i++) {
+                const u = i / len, s = Math.sin(w * i), v = Math.sign(s) * Math.pow(Math.abs(s), 0.4) * Math.sin(Math.PI * u) * amp * 0.7 * (1 - 0.3 * u);
+                const j = (at + i) % n; out[0][j] += v * gl; out[1][j] += v * gr;
+            }
+        }
+    }
+    return out;
+}
+
+// People talking, none of it words: each talker a buzz at the pitch of a voice (with a
+// rising and falling contour) through two formants that change every syllable, in phrases
+// with pauses between. talkers: how many at once; far: 0 near .. 1 a room's length away
+// (the highs go first). This is the murmur of a crowd, a café terrace, a street.
+export function makeBabble(sr, seconds, talkers, seed, far = 0.5) {
+    const n = Math.round(sr * seconds), r = rng32(seed), out = [new Float32Array(n), new Float32Array(n)];
+    const F1 = [300, 400, 550, 700, 800, 500], F2 = [2300, 2000, 1700, 1200, 900, 1500];
+    for (let k = 0; k < talkers; k++) {
+        const pan = 0.15 + 0.7 * r(), gl = Math.cos(pan * Math.PI / 2), gr = Math.sin(pan * Math.PI / 2);
+        const f0base = r() < 0.5 ? 105 + 30 * r() : 190 + 50 * r(), amp = 0.25 + 0.3 * r();
+        let i = Math.floor(r() * n * 0.3), ph = 0;
+        let a1 = 0, a2 = 0, b0 = 0, c1 = 0, c2 = 0, d0 = 0, y1 = 0, y2 = 0, z1 = 0, z2 = 0, lp = 0;
+        const total = i + n;
+        while (i < total) {
+            const syl = 2 + Math.floor(r() * 7);                      // syllables in a phrase
+            for (let s = 0; s < syl && i < total; s++) {
+                const len = Math.round((0.09 + 0.14 * r()) * sr), v = Math.floor(r() * F1.length);
+                [a1, a2, b0] = reson(sr, F1[v] * (0.9 + 0.2 * r()), 90);
+                [c1, c2, d0] = reson(sr, F2[v] * (0.9 + 0.2 * r()), 140);
+                const rise = (r() - 0.4) * 0.25, f0 = f0base * (1 + 0.1 * (r() - 0.5));
+                for (let q = 0; q < len && i < total; q++, i++) {
+                    const u = q / len;
+                    ph += f0 * (1 + rise * u) / sr;
+                    const x = ph >= 1 ? (ph -= 1, 1) : 0;
+                    const y = b0 * x * 6 + a1 * y1 + a2 * y2; y2 = y1; y1 = y;
+                    const z = d0 * x * 4 + c1 * z1 + c2 * z2; z2 = z1; z1 = z;
+                    const e = Math.min(1, u * 8) * Math.min(1, (1 - u) * 5);
+                    lp += (1 - 0.55 * far) * ((y + z * (1 - 0.6 * far)) - lp);
+                    const val = lp * e * amp, j = i % n;
+                    out[0][j] += val * gl; out[1][j] += val * gr;
+                }
+            }
+            i += Math.round((0.2 + 0.9 * r()) * sr);                   // a pause between phrases
+        }
+    }
+    // a little lower for every talker added, so that the level is the crowd's, not the sum's
+    const k = 1 / Math.sqrt(Math.max(1, talkers));
+    for (const d of out) for (let i = 0; i < n; i++) d[i] *= k;
     return out;
 }

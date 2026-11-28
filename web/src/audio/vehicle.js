@@ -33,7 +33,12 @@ export class VehicleSound {
         this.engine = new EngineSynth(ctx, this.cfg, 7);
         this.tone = ctx.createBiquadFilter(); this.tone.type = 'lowpass'; this.tone.frequency.value = 7000; this.tone.Q.value = 0.5;
         this.out = ctx.createGain(); this.out.gain.value = 0;
-        this.engine.out.connect(this.tone).connect(this.out).connect(A.sfx);
+        // (round 11) the perspective: from outside the exhaust's low end carries; from the seat
+        // the intake and the valve gear come forward and the highs are kept out by the cabin
+        this.exhaust = ctx.createBiquadFilter(); this.exhaust.type = 'lowshelf'; this.exhaust.frequency.value = 180; this.exhaust.gain.value = 0;
+        this.cabinMid = ctx.createBiquadFilter(); this.cabinMid.type = 'peaking'; this.cabinMid.frequency.value = 1400; this.cabinMid.Q.value = 0.8; this.cabinMid.gain.value = 0;
+        this.engine.out.connect(this.exhaust).connect(this.cabinMid).connect(this.tone).connect(this.out).connect(A.sfx);
+        this.popT = 0; this.liftT = 0; this.view = 'outside';
 
         // ---- turbo (a whistle and a hiss that lag behind the throttle), supercharger
         this.turbo = ctx.createOscillator(); this.turbo.frequency.value = 3000;
@@ -123,6 +128,23 @@ export class VehicleSound {
         hp.connect(body).connect(this.hornGain).connect(A.sfx);
     }
 
+    // (round 11) Pops and crackle from the exhaust after a lift: a few sharp cracks over half a
+    // second, each a short burst of bright noise and a low knock, getting further apart.
+    crackle(k) {
+        const A = this.A;
+        if (!(k > 0.05)) return;
+        let t = A.now() + 0.04;
+        const n = 2 + Math.floor(A.rnd() * 4);
+        for (let i = 0; i < n; i++) {
+            const g = k * (0.5 + 0.5 * A.rnd()) * (1 - i * 0.12);
+            A.burst(0.6 * g, 1400 + 2200 * A.rnd(), 0.02 + 0.02 * A.rnd(), 'bandpass', 0.9, A.veh, t);
+            A.burst(0.35 * g, 4500, 0.012, 'highpass', 0.7, A.veh, t);
+            A.shots.ping(t, 60 + 40 * A.rnd(), 0.3 * g, 0.05, A.veh, 0.6);
+            t += 0.05 + 0.11 * A.rnd() * (1 + i * 0.4);
+        }
+        this.pops = (this.pops || 0) + n;
+    }
+
     // Everything down (the game is paused or on the title screen).
     quiet(keepWind) {
         const A = this.A;
@@ -187,13 +209,21 @@ export class VehicleSound {
         const rn = Math.min(1, rpm / red);
         // ---- engine
         if (e && !jet) {
-            A.set(e.rpm, Math.round(rpm), 0.025);
+            // (round 11: in slow motion the engine drops in pitch with the game's clock: audio.setTimeScale)
+            A.set(e.rpm, Math.round(rpm * (A.pitchK || 1)), 0.025);
             A.set(e.load, Math.round(load * 100) / 100, 0.03);
         }
+        // (round 11) inside or outside: from the seat of a car with a roof the cabin keeps the
+        // highs out and the intake roar and valve gear come forward; outside, behind it, the
+        // exhaust's low end. A bike, a boat or an open car is "inside" with nothing in between.
+        const shutIn = bonnet && type === 'car' && !(v.spec && v.spec.open) && !v.convertible;
+        this.view = bonnet ? (shutIn ? 'cabin' : 'seat') : 'outside';
         A.set(this.out.gain, jet ? 0 : (bonnet ? 1.15 : 1.0) * ENGINE_LEVEL * this.engineMix, 0.08);
-        A.set(this.tone.frequency, bonnet ? 12000 : 6500, 0.2);
-        // ---- turbo and supercharger
-        const turbo = v.turboWhine || 0, blower = v.superWhine || 0;
+        A.set(this.tone.frequency, shutIn ? 4800 : bonnet ? 12000 : 7000, 0.2);
+        A.set(this.exhaust.gain, 0, 0.3);
+        A.set(this.cabinMid.gain, shutIn ? 3.5 : bonnet ? 1.5 : 0, 0.3);
+        // ---- turbo and supercharger (a factory turbo where the engine has one: cfg.turbo)
+        const turbo = Math.max(v.turboWhine || 0, this.cfg.turbo || 0), blower = v.superWhine || 0;
         const want = load * Math.max(0, Math.min(1, (rn - 0.2) / 0.45));
         this.spool += (want - this.spool) * (1 - Math.exp(-dt / (want > this.spool ? 0.45 : 0.18)));
         if (turbo) {
@@ -209,6 +239,12 @@ export class VehicleSound {
             A.set(this.blowerF.frequency, Math.round(Math.min(6000, f * 3)), 0.04);
             A.set(this.blowerG.gain, Math.min(0.05, 0.02 * blower) * (0.25 + 0.75 * load) * this.engineMix, 0.05);
         } else A.set(this.blowerG.gain, 0);
+        // ---- (round 11) lift off at high revs: a sporty exhaust pops and crackles for a moment
+        this.popT -= dt;
+        if (type !== 'plane' && (this.cfg.pops || 0) >= 6 && this.prevLoad > 0.7 && load < 0.15 && rn > 0.55 && this.popT <= 0) {
+            this.popT = 1.2;
+            this.crackle(Math.min(1, this.cfg.pops / 14) * rn * this.engineMix * (bonnet ? 0.7 : 1));
+        }
         this.prevLoad = load;
         // ---- a gear change: the clunk, and on a tuned car a crack from the exhaust
         if (type === 'car' && v.gear !== undefined) {
