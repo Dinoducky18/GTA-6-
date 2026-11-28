@@ -7337,7 +7337,10 @@ NH_Q=verylow|low|high NH_SOFT=0|1 NH_KINDS=saloon,suv NH_SHOTS=1 NH_JSON=rows.js
 ```
 
 Parts: `rest` (every type on flat road and on the steepest road), `cruise` (12 and 24 m/s along
-the runway, then full brake), `turns` (constant turns on the flat plateau at 0.4 to 1.3 g),
+the runway, then full brake), `straight` (the player's car held at 50, 100 and 150 km/h by the throttle alone, the
+steering keys released or tapped once: roll of the body, of the drawn car and of the camera, each under 0.5 degrees;
+round 9 found the soft body's tie rods bending for good under ordinary steering, which left the car turning and
+leaning with the wheel let go), `turns` (constant turns on the flat plateau at 0.4 to 1.3 g),
 `spawn` (put down on a 16 % slope and a 44 % crest), `hills` (driven along steep roads, over
 crests, through junctions on a slope), `drop` (3 m onto the flat), `crash` (20 m/s into a
 wall), `parked` and `traffic` (every car in view: how far each tyre is from the ground under it

@@ -338,7 +338,12 @@ export function softbodyVehicleLib(core) {
                 for (const n of tw) attach(n, 4, susOpt);
                 // steering: the front wheels' tie rods end on rack nodes that slide; the rear ones on fixed nodes
                 const q = b.nodes[S];
-                const steerOpt = { f: 1, yieldForce: 14000 * ms, breakStrain: 0.3, group: 'steering' };
+                // (the tie rods bent for good under the forces of ordinary steering at speed (yield at 14,000 per tonne):
+                // after one quick steer the front wheels kept a toe, the car went on turning with the wheel let go and
+                // leaned into that turn, "as I am driving straight, it leans" (test/cars_ground.mjs straight). They
+                // do not bend for good now (four times the old limit still left a toe after a tap at 50 km/h); they still
+                // break in a crash, and the suspension arms they hang on still bend.)
+                const steerOpt = { f: 1, breakStrain: 0.3, group: 'steering' };
                 const rackNodes = [];
                 if (!single) {
                     if (ax === 0) {

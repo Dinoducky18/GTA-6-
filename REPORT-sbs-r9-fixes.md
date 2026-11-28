@@ -9,7 +9,7 @@ for a second when you crash and the cars lean."
 | --- | --- | --- |
 | 1.1 | Find and fix everything that hangs in the air with nothing under it, everywhere on the map | Done for the causes found: 854 floating things before, 23 after, over 67 districts and 210,666 objects (7.1); after physics 6 of 18 things in the air before, 0 after |
 | 1.2 | Find and remove the crash stutter (target: no crash frame over 50 ms of script time, no shader compiled in a crash) | Partly: no shader is compiled in any crash (Low and Ultra); one cause of a 51 ms crash frame removed; some crash frames still reach 50 to 94 ms here (see 6.0) `(Needs Discussion)` |
-| 1.3 | "The cars lean": investigate both meanings and fix what is wrong | Measured: lean at rest and in turns is normal; traffic cars tilt up to 7 deg for a moment on crests (not changed); fallen props and shed parts lying wrong after a crash are fixed. Which one the owner meant is open `(Needs Discussion)` |
+| 1.3 | "The cars lean" (the owner: "as I am driving straight, it leans") | Fixed: the soft-body car's tie rods bent for good under ordinary steering, so after one steer it kept turning and leaning with the wheel let go; now under 0.5 deg at 50 and 100 km/h for six models (7.3). 150 km/h is unsteady on this machine `(Needs Discussion)` |
 | 1.4 | Regression | One test fails on this branch (Everglades drive, 9.2.8, cause not found) and five were not run `(Needs Discussion)` | see 9.2 |
 
 ## 2.0 Scope
@@ -159,13 +159,31 @@ order: the ground and decks, the tops of solid things, other parts under it, and
 
 ### 7.3 "The cars lean": what was measured
 
+The owner's answer: "as I am driving straight, it leans": the player's own car, on a straight road, with no crash
+and no turning. Measured with `node web/test/cars_ground.mjs straight`: six models (saloon, hatch, SUV, muscle, van,
+pickup) on the runway, held at 50, 100 and 150 km/h by the throttle only, the real keyboard's steering either never
+touched or tapped once (0.15 s) and let go; 10 s of: roll of the body against the ground (physics), roll of the car as
+drawn, roll of the camera, the front wheels' angle, sideways drift.
+
+| # | Finding | Before | After |
+| --- | --- | --- | --- |
+| 7.3.0.1 | Cause: in the soft-body car (the default), the tie rods (the links from the steering rack to the front wheels) were allowed to bend for good at a low force, which ordinary steering at speed reached. After one quick steer the front wheels kept a toe: with the wheel let go the car went on turning in a wide circle (about 90 m across at 50 km/h) and leaned into it, about 1 deg. The cheap car model never did this (tested: roll 0.0 deg after a tap). | | Tie rods no longer bend for good (they still break in a crash; the suspension arms still bend) - `physics/softbody_vehicle.js` |
+| 7.3.0.2 | Cases over 0.5 deg of average roll at 50 and 100 km/h (6 models x 2 speeds x released / tapped = 24) | 9 (body roll up to 1.31 deg, drawn car up to 1.45 deg) | 0 (largest 0.38 deg) |
+| 7.3.0.3 | Keys never touched, 50 and 100 km/h | roll -0.12 to +0.31 deg (one muscle run 1.31 deg) | -0.12 to +0.23 deg |
+| 7.3.0.4 | Camera roll | 0.00 deg in every case (the chase camera keeps its up straight) | 0.00 deg |
+| 7.3.0.5 | Keyboard steering left over after release | none: the keyboard gives exactly 0 when the key is up | - |
+| 7.3.0.6 | 150 km/h | Unsteady before and after: some runs spin or roll over on this machine (frames of a second here make large physics steps), others hold within 0.2 deg. Not a lean but the soft body's stability at top speed on a slow machine `(Needs Discussion)`: please check at 150 km/h on the laptop. | |
+
+Older measurements (crash, turns, parked and traffic cars) follow.
+
+
 | # | Reading | Measured | Verdict |
 | --- | --- | --- | --- |
 | 7.3.1 | (a) Cars stay tilted after a crash | After 18 test crashes, at rest: roll -0.95 to +0.26 deg, pitch -0.93 to +1.1 deg; one traffic crash before the changes rested at roll -1.2 deg, pitch -3.5 deg (against the other car); a front crash leaves the nose about 1 deg up (the folded front). No wheel was left leaning. | Small; a nose-up of 1 deg after a hard front crash is what the folded front gives. Shed parts and fallen props lying wrong are fixed (5.3). |
 | 7.3.2 | (b) Too much body roll in turns | `cars_ground.mjs turns`: saloon 1.8 / 3.2 / 3.7 deg at 0.37 / 0.67 / 0.79 g; SUV 2.3 / 4.0 / 4.6 deg at 0.39 / 0.71 / 0.78 g; level again within 0.2 deg after the turn; at rest on flat and on a 17 % road: roll 0.0 deg | Normal (a real car rolls 2 to 5 deg at these speeds); nothing changed |
 | 7.3.3 | (b) Parked cars on sloped kerbs, cars at the edge of a pavement | 149 parked cars in 11 places: every tyre within 1 cm of the drawn ground; on the steepest hills the ground under the wheels is tilted up to 2.5 deg more than the car follows (95 % of cars: 1.8 deg or less) | Small; nothing changed |
 | 7.3.4 | (b) Traffic cars tilting oddly while driving | 2,955 samples on hills and crests: tyres within 2 cm of the ground; the car's tilt against the ground under it: median 0.1 to 0.4 deg, 95 % under 3.0 deg, but up to 7.6 deg for a moment on a hill and 6.9 deg on a crest | The most likely visible "lean": a traffic car going over a crest tilts for a moment more than the road. The smoothing of their tilt (`ai/traffic.js`, owned by no session this round) was not changed `(Needs Discussion)` |
-| 7.3.5 | Which one the owner meant | - | `(Needs Discussion)`: please send a screenshot of a car that leans (and say whether it was after a crash, in a turn, or a parked or traffic car). |
+| 7.3.5 | Which one the owner meant | The owner answered: driving straight (7.3.0) | Settled |
 
 ## 8.0 Pictures (`web/test/shots/r9-fixes/`, 1280 x 720 JPEG)
 
@@ -202,6 +220,8 @@ All on the lite build after the changes (Low quality) unless said otherwise.
 | 9.2.5 | `miami --quality low --shots 0` | Passed | |
 | 9.2.6 | `softbody_seam` | Passed on re-run | First run: one car drifted 0.35 m over 200 m (limit 0.3); re-run 0.006 m; the old build 0.005 m. Run-to-run noise |
 | 9.2.7 | `cars_ground rest parked traffic turns` (saloon, SUV) | Passed | Numbers in 7.3 |
+| 9.2.7a | New part `cars_ground straight` (six models) | Passes at 50 and 100 km/h; 150 km/h fails (unsteady, 7.3.0.6) | |
+| 9.2.7b | `softbody.test.mjs` (node), after the tie-rod change | Passed (0 failed checks) | |
 | 9.2.8 | `everglades` (Low) | **3 checks failed** | (a) The scripted car on the Tamiami Trail swerves off its line near z -3830 to -4090: 10.5 to 25.7 m in 4 runs of changed builds (limit 9 m); the old build passed twice (6.1 and 8.2 m). Undoing the ground-height change (5.1.1) or the ground-detail change (5.1.3) alone did not make it pass. The poles, props and solid things along that road are the same in both builds (checked record by record). Cause not found `(Needs Discussion)`. (b) "The alligator lunged and bit the player" failed once in the full run; not re-checked |
 | 9.2.9 | Full build: start and play | Passed (47 s to play, no errors) | This container has no large asset files: the full build comes out at 13.8 MB, not 57 MB |
 | 9.2.10 | `districts` (node) | All checks passed | Map content with the new builders |
@@ -216,7 +236,7 @@ counter, buildings_look timeout (none of these was run).
 
 | # | Question | Why it matters |
 | --- | --- | --- |
-| 10.1 | Which "lean" did the owner see? A screenshot would settle it. `(Needs Discussion)` | The lean is small at rest and in turns; traffic cars on crests tilt up to 7 deg for a moment (7.3.4) |
+| 10.1 | Does the fix (7.3.0.1) match what the owner sees? A short drive straight after a quick steer, on the laptop, would confirm it. `(Needs Discussion)` | Measured here only |
 | 10.2 | The one-second crash stutter was not reproduced as script time here (longest crash frame 94 ms). Can it be reproduced on the owner's laptop with the pause menu's "Performance report" copied right after a crash? `(Needs Discussion)` | The report lists the long frames and what they were made of, including shader programs and textures created in that frame |
 | 10.3 | Hitting a parked car still builds its soft body in that frame (22 to 46 ms). Growing parked cars' bodies ahead of time near the player costs memory and worker time. Worth it? `(Needs Discussion)` | 6.1.3 |
 | 10.4 | The first crash of a session still costs 20 to 35 ms more than later ones (the deformation code running for the first time). A fuller warm-up of the crash path (a hidden test crash at load) would remove it. `(Needs Discussion)` | 6.1.4 |
