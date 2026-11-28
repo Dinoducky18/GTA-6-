@@ -160,7 +160,24 @@ All in `web/test/shots/r9-lod/` (1280 x 720 JPEG, Low quality, lite build):
 
 ## 8.0 Tests
 
-RESULTS_PLACEHOLDER
+Run one at a time on the lite build of this branch. The full build was built (exit 0) and booted.
+
+| # | Test | Result | Notes |
+| --- | --- | --- | --- |
+| 8.1 | Build, lite (`node web/build.mjs --lite`) | Pass | |
+| 8.2 | Build, full (`node web/build.mjs`) | Pass | |
+| 8.3 | Boot + `reload`, full build | Pass | Boot of the 57 MB build and a page reload. |
+| 8.4 | `reload` (lite) | Pass | Includes boot. |
+| 8.5 | `floorgame` | Pass | |
+| 8.6 | `stores` | Pass | |
+| 8.7 | `keys` | Pass | |
+| 8.8 | `miami --quality low --shots 0` | Pass | |
+| 8.9 | `lod_look` (new): measure, shots, walk, turn at Low / High / Ultra | Pass | No page errors. All turn tests are under the 3 % hole threshold. |
+| 8.10 | `everglades` | Fail (pre-existing) | "Stayed on the road" (the autopilot car drifts 9-22 m) and, on some runs, "the alligator lunged". The unchanged baseline build fails the same two checks in this container. |
+| 8.11 | `ultralook --levels high --sizes 1280x720` | Fail (pre-existing) | The browser tab crashes ("Target crashed") on the software renderer. The unchanged baseline build crashes the same way. |
+| 8.12 | `smoke` | Fail (not checked against baseline) | Failed at the gun-shop step: no "rifle" class button in the shop menu. That is shop-menu code this branch does not touch, but the baseline was not re-run for lack of time. `(Needs Discussion)` |
+
+**Walk-in pop check (8.9).** Camera moves from 1.6 km to 40 m in 60 steps, with time held still (no traffic movement). The largest local change, at steps 29-30 (about 270 m), is a building passing between camera and tower. The unchanged build shows it in the same place (×10.8 before, ×10.6 after), so it is not level-of-detail popping. A smaller spike at step 51 (about 60 m) is the same in both builds (×3.9). This measure cannot tell blocking from popping on its own. The pictures and the dither design are the main evidence. `(Needs Discussion: a scripted check with all other objects hidden)`
 
 ## 9.0 Open Questions
 
