@@ -88,6 +88,8 @@ export class Business {
             if (typeof R === 'number') v = R;
             else if (R && typeof R.level === 'function') v = R.level();
             else if (R) v = R.value ?? R.score ?? R.points ?? null;
+            // (integration r11a) the street events keep it as game.street.rep, -100..100
+            if (v == null && g.street && Number.isFinite(g.street.rep)) v = g.street.rep;
         } catch (e) { v = null; }
         if (typeof v === 'number' && Number.isFinite(v)) return clamp(v / 100, -1, 1);
         const m = g.missions && g.missions.state;
