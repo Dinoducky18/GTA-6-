@@ -152,7 +152,7 @@ Saved in `web/test/shots/ragdoll/after/` and `.../before/` (not committed; regen
 | 9.4 | Water, real game | Tested on the studio stage and in node; not placed in the real sea by the test |
 | 9.5 | Interaction with the bank-heist session's AI teammates | Not tested together (other branch); they would use the same `ragStart` path (Needs Discussion) |
 | 9.6 | Pre-existing failures (6.10, 6.11, 6.14) | Left alone: outside the ragdoll area |
-| 9.7 | Rare single frames | On a violent stair impact a thigh can stretch about 2 cm for one frame; within the 5 % bar |
+| 9.7 | Rare single frames | On a violent stair impact a limb can stretch for one frame: about 2 cm in the node test (within the 5 % bar), up to 6.8 % (about 3 cm) for one body shape in the studio, which fails that bar (6.2) |
 | 9.8 | Car models from files (GLB) | Use the old two-box shape (no side profile available) |
 | 9.9 | Test bars set by me | The studio test's sliding bar for the forward-falling shove is 1.6 m (others 1.2 m); limbs 5 %, trunk 4.5 cm; the stairs and wall cases were given longer windows (writhing, then legs sliding a step). These are judgement calls (Needs Discussion) |
 | 9.10 | Twitch at step edges | On stairs, a hand or ankle resting exactly on a step's edge can twitch every second or so after the body has stopped, which keeps it awake (it costs a little and is visible close up); the body itself stays put. A fix was tried and made things worse, so it was reverted. Open (Needs Discussion) |
