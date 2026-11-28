@@ -130,7 +130,32 @@ Views over budget on the old build stay over: Downtown street worst frame at Low
 
 ## 6.0 Tests (final commit; exit codes)
 
-FINAL_TEST_TABLE
+Run on commit `1106d8c` (all Miami work, README) and, after the last small change (`978c769`: the causeway parapets alone take the corrected collision angle), the node checks and `uicheck.mjs` again. Software rendering, one browser at a time.
+
+| # | Test | Exit code | Notes |
+| --- | --- | --- | --- |
+| 6.1 | `node web/test/districts.mjs` | 0 | also on `978c769` |
+| 6.2 | `node web/test/miami.mjs --node 1` (new) | 0 | real streets at real places, one network, arms, route over the MacArthur; also on `978c769` |
+| 6.3 | `node web/test/miami.mjs --quality low` (drive) | 0 | ends 37 m from Ocean Drive via Brickell, Downtown, Watson Island, Star Island, South Beach (see 7.2) |
+| 6.4 | `node web/test/miami.mjs` pictures, full build, Low and High | 0 | 24 pictures (causeway retaken after the camera fix) |
+| 6.5 | `straight.test.mjs` | 0 | |
+| 6.6 | `floor30.test.mjs` | 0 | |
+| 6.7 | `reload.mjs` | 0 | |
+| 6.8 | `uicheck.mjs` | 0 | failed 3 times in a row with different shooting-feedback checks, then passed twice on `978c769`; on the known-flaky list (the old build passed once in one try) |
+| 6.9 | `wave3.mjs` | 0 | |
+| 6.10 | `missions.mjs` | 0 | |
+| 6.11 | `phone.mjs` | 0 | |
+| 6.12 | `property.mjs` | 0 | test updated for the larger map |
+| 6.13 | `style.mjs` | 0 | |
+| 6.14 | `floorgame.mjs` | 0 | the frame floor still lowers a slow game |
+| 6.15 | `bprograms.mjs low` | 0 | |
+| 6.16 | `NH_SMALL=1 NH_NOSHOTS=1 crimes.mjs` | 0 | |
+| 6.17 | `venues.mjs` | 0 | 49 of 49, after two fixes (turned buildings, Miami buildings not used as venues) |
+| 6.18 | `activitymap.mjs --strict 1` | 0 | test now counts the Miami squares: Meridian County 109 land squares, no square empty |
+| 6.19 | `counties.mjs --quality low`, lite | 0 | |
+| 6.20 | `counties.mjs --quality low`, full | 0 | |
+| 6.21 | `budget.mjs --quality low,high` | 1 | 3 views over budget; the build before this work is also 3 over (Downtown street worst frames at Low and High, and the chase view) |
+| 6.22 | `smoke.mjs` | not run | skipped as instructed |
 
 ## 7.0 What could not be verified, and open points
 
@@ -150,7 +175,7 @@ FINAL_TEST_TABLE
 
 | Fix | Why |
 | --- | --- |
-| Turned walls' collision now follows the drawn wall (`world/lots.js`) | Causeway side walls stood across the diagonal MacArthur Causeway |
+| A causeway's side walls now collide where they are drawn (`world/lots.js`) | They stood across the diagonal MacArthur Causeway. Other turned boxes keep their old collision, so nothing on the old map changes |
 | A tree catching fire when no flame slot is free no longer throws an error (`crime/fire.js`) | Found during the drive test |
 | Tests updated for the larger map: `property.mjs` (flight drops), `activitymap.mjs` (counts Miami squares) | They hard-coded the old map edge |
 | New test `web/test/miami.mjs`; `budget.mjs --at <place>`; `counties.mjs --set miami` | To measure and check the quarter |
