@@ -83,9 +83,9 @@ export function populate(plan, seed, opts = {}) {
     };
     const plain = (x, y, z, w, h, d, color, opt = {}) => {
         C.plain.push({ x, y, z, w, h, d, color, rot: opt.rot || 0 });
-        // (the collider's angle runs from +x towards +z, the drawn box's yaw the other way: -rot, or a turned wall,
-        // such as a causeway's parapet over the bay, would stand across the road it lines)
-        if (opt.collide) C.cols.push(opt.rot ? { t: 'obb', x, z, hx: w / 2, hz: d / 2, a: -opt.rot, y0: y, y1: y + h } : { t: 'box', x, z, hx: w / 2, hz: d / 2, y0: y, y1: y + h });
+        // (opt.a: the collider's own angle, which runs from +x towards +z while the drawn box's yaw runs the other
+        // way; a causeway's parapet over the bay passes -rot, or it would stand across the diagonal road it lines)
+        if (opt.collide) C.cols.push(opt.rot ? { t: 'obb', x, z, hx: w / 2, hz: d / 2, a: opt.a ?? opt.rot, y0: y, y1: y + h } : { t: 'box', x, z, hx: w / 2, hz: d / 2, y0: y, y1: y + h });
     };
     const cyl = (x, y, z, r, h, color, opt = {}) => {
         C.cyl.push({ x, y, z, r, h, color, kind: opt.kind || 0 });
@@ -972,7 +972,7 @@ export function populate(plan, seed, opts = {}) {
             // A causeway over the river has a low wall on either side.
             if (plan.inland((A.x + B.x) / 2, (A.z + B.z) / 2) < 14 && cls.walk === 0) {
                 const [x, z] = at(e.len / 2, side * (cls.width / 2 + 0.6));
-                plain(x, plan.edgeHeight(e, 0.5) - 0.4, z, e.len + 0.4, 1.3, 0.35, 0xb9b5aa, { rot: Math.atan2(-dz, dx), collide: true });
+                plain(x, plan.edgeHeight(e, 0.5) - 0.4, z, e.len + 0.4, 1.3, 0.35, 0xb9b5aa, { rot: Math.atan2(-dz, dx), a: Math.atan2(dz, dx), collide: true });
             }
         }
         // Billboards along avenues in the busy districts, and now and then beside a highway.
