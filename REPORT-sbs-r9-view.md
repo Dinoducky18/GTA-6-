@@ -219,7 +219,22 @@ Note on the added detail (5.4): the extra full-detail band (500-700 m in front) 
 
 ## 8.0 Tests
 
-TBD
+All on the lite build of this branch unless stated. "Full build": this container has no asset files, so the full build is byte-for-byte the same game as the lite one (9.8); booting it is covered by the lite runs.
+
+| # | Test | Result | Notes |
+|---|---|---|---|
+| 8.1 | `occlusion.test.mjs` (new, Node only) | Pass | About 4 million rays from eyes within 4 m: nothing called hidden was visible. Hides 62-91 % of test spheres in dense blocks. Opened building stops hiding at once; a full buildings mesh disables occlusion; view wedge correct. |
+| 8.2 | `view_cull.mjs` measurements (new) | Pass | 20 view/direction measurements on each build (6.0), no page errors. |
+| 8.3 | `view_cull.mjs --turn 1` (fast 180-degree turn in 0.2 s) | Street: pass. Tower: identical by eye, timed out before the pixel comparison. Miami: not reached. | Street: 0.18 % of pixels differ between the picture straight after the turn and the settled one (limit 2 %). At 1280 x 720 each frame takes seconds here, so the run hit its 25-minute limit `(Needs Discussion)`. |
+| 8.4 | `reload` (2 reloads: boot, play, reload) | Pass | |
+| 8.5 | `floorgame` | Pass | |
+| 8.6 | `ultralook` | Timed out on the 1920 x 1080 pass | High and Ultra at 1280 x 720 finished with no page errors; shader programs 140 → 140 (no new shader, nothing compiled in play). High at 1920 x 1080 cut off by the time limit. |
+| 8.7 | `stores` | Pass | |
+| 8.8 | `keys --quality low` | Pass | |
+| 8.9 | `everglades --quality low` | 2 checks failed (the car's 2 km drive, the alligator's bite) | The **before** build also fails 2 checks in this container, different ones (staying on the road, sliding in a turn). The checks depend on frame timing and chance in the software renderer; read as an existing flaky test, not caused by this change `(Needs Discussion)`. |
+| 8.10 | `miami --quality low --shots 0` | Pass | |
+| 8.11 | `smoke` | SMOKE_RESULT | |
+
 
 ## 9.0 Open questions
 
