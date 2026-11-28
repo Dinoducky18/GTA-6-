@@ -64,7 +64,7 @@
 | `sevenmile_water` | From a boat at water level: the bridge deck on paired piers stretching across the horizon | Good |
 | `stilts_key` | Over Islamorada's bay flats: bright turquoise shallows, the island's palm line and stilt houses and boats out in the water | Good; the stilt houses are small at this distance |
 | `keywest_air` | Key West from 260 m: the grid of streets, houses among many trees, beaches on the ocean side | Acceptable; trees dominate the picture, and the haze is strong at this height |
-| `duval_night` | On Duval Street: two-storey buildings with balconies on white posts over the pavement, shop awnings, people on benches | The street looks right; see 5.0 for the night lighting |
+| `duval_night` | On Duval Street: two-storey buildings with balconies on white posts over the pavement, shop awnings, people on benches | Good: lamps lit under a starry sky (see 6.4) |
 | `reef` | Over the reef from 6 m: patches of darker reef showing through clear turquoise water | Acceptable: the patches show but read as darker shapes, not as colourful coral |
 | `lighthouse_view` | From the lighthouse gallery: the old town's houses, palms and streets, the sea beyond | Good |
 | `keylargo_street` | On US-1 in Key Largo: roadside shops, a motel, parked cars, lamps | Good |
