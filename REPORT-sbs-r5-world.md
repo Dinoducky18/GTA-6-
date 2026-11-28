@@ -131,7 +131,7 @@ Views: "street" = Downtown at eye height, "chase" = behind the player's car, "hi
 
 ## 5.0 Tests on the final commit
 
-Run on commit 838dc5e (the commits after it change only the README and this report).
+Run on commit 838dc5e (the commits after it change only the README, this report and remove test pictures from the branch).
 
 | # | Test | Exit code | Note |
 | --- | --- | --- | --- |
@@ -187,5 +187,7 @@ Known flaky tests (`uicheck`, `crimes`) passed first time. `smoke.mjs` skipped a
 | 8.7 | `web/src/world/districts/rural.js`, `meridian.js`, `web/src/game/glass.js` | Small hooks: windsocks and runway light fittings placed; the broken bus shelter uses the new model without glass |
 | 8.8 | `web/test/streetlook.mjs` (new) | The before/after picture and cost test |
 | 8.9 | `web/README.md` | New section "Street props and nature made in Blender", the "Props and plants" row and a test row |
+
+| 8.10 | Branch history | Test pictures (about 7.7 MB) were committed by mistake in the middle of the branch and removed again in its last commits; a squash merge keeps them out of `main` (Needs Discussion) |
 
 Old saves keep loading (nothing saved refers to props or trees; the reload, uicheck and crimes old-save checks pass).
