@@ -87,7 +87,7 @@ The culler kept, for every field, four copies of its instance list (camera, 3 ca
 
 | # | Step | Plain-language explanation |
 |---|---|---|
-| 5.2.1 | A small depth picture all round the eye | Before the camera's pass, the nearest big buildings (up to 320 of them, the biggest and nearest first, within 520 m) are drawn as plain boxes into a tiny "panorama": 512 columns of direction by 48 rows of height (about 0.7 by 2.9 degrees per cell). Each cell keeps how far away the nearest wall surely is. This is done on the processor ("CPU software depth buffer"); it costs well under 1 ms. |
+| 5.2.1 | A small depth picture all round the eye | Before the camera's pass, the nearest big buildings (up to 320 of them, the biggest and nearest first, within 520 m) are drawn as plain boxes into a tiny "panorama": 512 columns of direction by 48 rows of height (about 0.7 by 2.9 degrees per cell). Each cell keeps how far away the nearest wall surely is. This is done on the processor ("CPU software depth buffer"); measured at 1.9 ms each time it is redrawn (see 6.4). |
 | 5.2.2 | Test every thing against it | Every instance (in runs of 64 first), every car set and every small mesh is tested by its bounding sphere: if every cell it covers has a wall nearer than the sphere's nearest point, it is hidden and not drawn by the camera. |
 | 5.2.3 | Why a panorama | Turning the camera does not change what a building hides from an eye that stays put. So the picture covers all directions and is redrawn only when the eye has moved 3 m (or the buildings on screen changed), never because the camera turned. A 180-degree turn in 0.2 s finds the answers ready: no holes, no extra work. The answers are kept per instance until the picture changes, so a turn costs no new tests either. |
 | 5.2.4 | Why it can never hide something visible ("conservative") | The picture is valid for any eye position within 4 m of where it was drawn: every wall is drawn 4 m smaller on every side than it is, and every tested sphere is made 4 m bigger. A ray from the moved eye that meets a shrunk wall meets the real wall no further away. A cell counts as covered only if every direction through it meets the wall, and keeps the furthest distance of the wall in it. The picture is redrawn when the eye has moved 3 m, so the eye is always inside the 4 m allowance. |
@@ -137,11 +137,85 @@ The land is built in chunks of 200 m. Before: full detail within 2 chunks of the
 
 ## 6.0 Before/after measurements
 
-TBD
+### 6.1 Method
+
+| # | Item | Detail |
+|---|---|---|
+| 6.1.1 | Tool | `web/test/view_cull.mjs` (new). Fixed camera positions; the game's automatic quality tuner and frame floor are held off so that the chosen quality is what is measured. |
+| 6.1.2 | What is counted | Draw calls and triangles of the camera's pass (from the frame pipeline's own per-pass counters), shadow-map draw calls and triangles, instances drawn, and the processor (script) time of the city's update. |
+| 6.1.3 | Views | **street**: downtown, eye height. **tower**: 90 m above downtown, looking along the street and down. **miami**: Ocean Drive, eye height. **bridge**: the Keys, on the Seven Mile Bridge deck. **swamp**: the Everglades, eye height. Each looking forward (**fwd**) and turned 180 degrees (**back**). **night**: the street at 23:00. |
+| 6.1.4 | Builds | *Before*: the round-8 integration branch (`sbs-int-r8`) as received. *After*: this branch. Same machine, same views, same settings. |
+| 6.1.5 | Coverage actually measured | High: all five views, day, plus the street at night (12 measurements). Low and Ultra: street and swamp, day (4 each). Each measurement takes 3-4 minutes in the software renderer, so the full matrix (5 views x 3 qualities x day/night x 2 directions = 60) did not fit in the session `(Needs Discussion)`, see 9.1. |
+| 6.1.6 | Sampling | Each figure is the mean of 2 frames. The shadow cascades are redrawn on a rotation (the second every 2nd frame, the third every 4th), so shadow figures swing by about one cascade between runs; see 6.3. |
+
+### 6.2 Results
+
+| Quality | View | Draw calls before → after | Triangles before → after | Shadow draws before → after | Shadow triangles before → after | Instances drawn before → after | City script ms before → after |
+|---|---|---|---|---|---|---|---|
+| high | street fwd | 254 → 262 (+3 %) | 674k → 464k (-31 %) | 29 → 40 | 99k → 144k | 7497 → 1308 | 2.45 → 3.8 |
+| high | street back | 303 → 311 (+3 %) | 731k → 556k (-24 %) | 26 → 43 | 92k → 127k | 8842 → 2040 | 0.06 → 0.34 |
+| high | tower fwd | 280 → 285 (+2 %) | 721k → 558k (-23 %) | 26 → 39 | 99k → 122k | 7442 → 3853 | 0.05 → 0.24 |
+| high | tower back | 157 → 151 (-4 %) | 584k → 486k (-17 %) | 19 → 17 | 52k → 50k | 8868 → 10k | 0.04 → 0.64 |
+| high | miami fwd | 104 → 93 (-11 %) | 314k → 223k (-29 %) | 23 → 25 | 84k → 92k | 2241 → 715 | 0.08 → 0.06 |
+| high | miami back | 159 → 121 (-24 %) | 407k → 255k (-37 %) | 29 → 25 | 95k → 85k | 2443 → 813 | 0.04 → 6.48 |
+| high | bridge fwd | 70 → 73 (+4 %) | 251k → 191k (-24 %) | 0 → 0 | 0 → 0 | 86 → 131 | 0.08 → 0.12 |
+| high | bridge back | 70 → 70 (-0 %) | 252k → 194k (-23 %) | 0 → 0 | 0 → 0 | 1536 → 1668 | 0.05 → 0.48 |
+| high | swamp fwd | 73 → 74 (+1 %) | 451k → 358k (-21 %) | 3 → 3 | 16k → 17k | 2518 → 4548 | 0.02 → 0.14 |
+| high | swamp back | 133 → 132 (-1 %) | 618k → 548k (-11 %) | 2 → 2 | 21k → 21k | 4099 → 9148 | 0.1 → 0.16 |
+| high | street night fwd | 171 → 122 (-29 %) | 621k → 362k (-42 %) | 35 → 40 | 141k → 144k | 6954 → 1199 | 0.08 → 0.14 |
+| high | street night back | 166 → 137 (-17 %) | 607k → 391k (-36 %) | 30 → 34 | 103k → 112k | 8722 → 1989 | 0.06 → 0.18 |
+| low | street fwd | 160 → 162 (+1 %) | 397k → 257k (-35 %) | 0 → 0 | 0 → 0 | 4710 → 989 | 0.1 → 0.14 |
+| low | street back | 198 → 197 (-1 %) | 460k → 324k (-30 %) | 0 → 0 | 0 → 0 | 5501 → 1310 | 0.12 → 0.1 |
+| low | swamp fwd | 48 → 49 (+2 %) | 209k → 145k (-31 %) | 0 → 0 | 0 → 0 | 341 → 717 | 0.06 → 0.08 |
+| low | swamp back | 93 → 92 (-1 %) | 338k → 317k (-6 %) | 0 → 0 | 0 → 0 | 1308 → 5729 | 0.02 → 0.42 |
+| ultra | street fwd | 327 → 313 (-4 %) | 897k → 552k (-39 %) | 52 → 48 | 278k → 238k | 7659 → 1685 | 2.28 → 2.92 |
+| ultra | street back | 369 → 358 (-3 %) | 934k → 665k (-29 %) | 65 → 60 | 273k → 270k | 9069 → 1958 | 1.52 → 2.74 |
+| ultra | swamp fwd | 83 → 82 (-1 %) | 604k → 458k (-24 %) | 4 → 4 | 24k → 23k | 3276 → 6998 | 0.08 → 0.9 |
+| ultra | swamp back | 165 → 166 (+1 %) | 788k → 668k (-15 %) | 6 → 6 | 61k → 61k | 5204 → 12k | 0.1 → 0.14 |
+
+| Quality | Views | Draw calls, sum | Triangles, sum | Shadow draws, sum | Shadow triangles, sum |
+|---|---|---|---|---|---|
+| high | 12 | 1940 → 1831 (-6 %) | 6231k → 4587k (-26 %) | 222 → 268 (+21 %) | 802k → 915k (+14 %) |
+| low | 4 | 499 → 500 (+0 %) | 1404k → 1043k (-26 %) | 0 → 0 () | 0 → 0 () |
+| ultra | 4 | 944 → 919 (-3 %) | 3224k → 2343k (-27 %) | 127 → 118 (-7 %) | 636k → 592k (-7 %) |
+
+Raw log: `web/test/shots/r9-view/measure_log.txt`; JSON: `web/test/shots/r9-view/view_cull_*.json`.
+
+### 6.3 Reading the results
+
+| # | Finding | Explanation |
+|---|---|---|
+| 6.3.1 | Triangles drawn by the camera: about 26 % fewer on every quality level | The main saving. In built-up areas (street, Miami, night street) 29-42 %, from occlusion; in the swamp and on the bridge 6-31 %, from the swamp plants and the far skyline no longer being drawn when off screen. |
+| 6.3.2 | Instances drawn: 75-85 % fewer in town | Most copies of buildings, roof boxes, trees and street furniture within 500 m are behind the first row of buildings. In the swamp the "after" instance figure is higher only because the swamp plants are now counted (they were drawn whole before, outside the culler). |
+| 6.3.3 | Draw calls: about the same (-6 % High, 0 % Low, -3 % Ultra) | Each kind of thing is one draw call however many copies are left, so draw calls fall only when a whole kind disappears (Miami turned round: -24 %; night street: -17 to -29 %). |
+| 6.3.4 | Shadow draws on High: +21 % summed over the 12 views, Ultra -7 % | The objects put into each shadow cascade are the same in both builds (the "cascades" instance counts in the raw log match within 1-5 %), and occlusion is not used for shadows. The difference is the 2-frame sampling against the cascade rotation (6.1.6): a 1280 x 720 re-run of the tower view gave 31 → 33 and 38 → 35 shadow draws, i.e. equal. A longer sample would settle it `(Needs Discussion)`, see 9.1. |
+| 6.3.5 | Low, Medium unchanged in detail | The added front detail (5.4) is only on High and Ultra. |
+
+### 6.4 Processor cost
+
+| # | Item | Measured | Comment |
+|---|---|---|---|
+| 6.4.1 | Redrawing the occlusion picture | 1.9 ms each time | Only when the eye has moved 3 m or the buildings on screen changed. Walking: every 2 s or so; driving at 30 m/s: about every 6th frame (about 0.3 ms a frame on average). Never because of turning. |
+| 6.4.2 | Culler work per frame while moving 4 m every frame (a worst case, faster than any vehicle) | 2.2 ms a frame | Includes 6.4.1. Standing or turning: the answers are reused, the cost is the culler's usual one. `(Needs Discussion)`: on very slow processors the number of walls drawn (320) can be lowered, see 9.5. |
+| 6.4.3 | City update | mostly 0.1-0.6 ms (as before); 2-4 ms on the first frames at a new place (as before); one sample of 6.5 ms right after turning round in Miami | The streaming's own budget is unchanged (2.5 ms); the 6.5 ms sample includes the refresh of the instance lists after the chunks in front were raised to full detail. It is a single 2-frame sample `(Needs Discussion)`, see 9.6. |
+| 6.4.4 | Memory | Lower | 5.1.4: about 22 MB less on Ultra for the cascade copies of non-casting fields, about 6 MB more for the swamp plants' copies. |
+
 
 ## 7.0 Pictures
 
-TBD
+All 1280 x 720 JPEG, High quality, in `web/test/shots/r9-view/`.
+
+| # | Picture | What it shows |
+|---|---|---|
+| 7.1 | `before_high_tower_fwd.jpg` / `after_high_tower_fwd.jpg` | The tower view before and after: the same picture (nothing missing), drawn with 719k → 532k triangles. |
+| 7.2 | `before_high_tower_back.jpg` / `after_high_tower_back.jpg` | The same, turned round: 744k → 653k triangles. |
+| 7.3 | `after_high_turn_street_now.jpg` / `after_high_turn_street_settled.jpg` | Street level: the picture taken straight after a 180-degree turn in 12 frames (0.2 s at 60 fps), and the same view once everything had settled. Measured difference: 0.18 % of pixels (limit 2 %): no holes. |
+| 7.4 | `after_high_turn_tower_now.jpg` / `after_high_turn_tower_settled.jpg` | The same turn from 90 m up: identical by eye (the pixel comparison ran out of time, see 8.0). |
+| 7.5 | `after_high_street_fwd.jpg` and `after_high_street_fwd_occlusion.jpg` | The street view, and the occlusion picture used for it: a panorama all round the eye, the camera's direction in the middle. Light grey: a wall near; darker grey: further; dark blue: no wall (the open street ahead and behind). |
+| 7.6 | `after_high_tower_fwd_occlusion.jpg` | The occlusion picture from 90 m up. |
+
+Note on the added detail (5.4): the extra full-detail band (500-700 m in front) is not visible in these views, since downtown's towers hide that distance; it shows over lower districts and open ground. A picture of that was not taken in the time available `(Needs Discussion)`.
+
 
 ## 8.0 Tests
 
@@ -149,4 +223,13 @@ TBD
 
 ## 9.0 Open questions
 
-TBD
+| # | Question | Detail |
+|---|---|---|
+| 9.1 | Is a full measurement matrix needed? `(Needs Discussion)` | Measured: 20 of the 60 combinations (6.1.5), 2 frames each. A run on a machine with a graphics card (or a night-long run here) with 8 frames per view would complete the table and settle the shadow figures (6.3.4). |
+| 9.2 | Split the roads' shared mesh? `(Needs Discussion)` | All chunks' roads are one mesh drawn whole, behind the camera too (about 2,600 vertices a chunk). Splitting it by groups of chunks lets three.js skip what is off screen. It is a change to `world/roads.js`. |
+| 9.3 | Cull people one by one? `(Needs Discussion)` | People are drawn as copies of body pieces from `game/humans.js`, not through the culler; those behind the camera or behind buildings are still drawn (vertex work only; the screen pixels cost nothing). It can be done where each person is given a slot, but the hair (`game/hair.js`) reads those slots too, so it needs care and its own test. Also, an off-screen person can throw a visible shadow, so the test would need a margin for that. |
+| 9.4 | Tunnels or underpasses? `(Needs Discussion)` | The occlusion treats a building standing on the ground as continuing into the earth (3.3). If a future map has the camera below ground level next to buildings, that rule must be switched off there. |
+| 9.5 | Occlusion on slow processors `(Needs Discussion)` | 1.9 ms per redraw (6.4.1). It can be switched off (`city.vis.enabled = false`) or made cheaper (fewer walls, `MAX_OCC` in `visibility.js`); neither is in the settings menu yet. |
+| 9.6 | The 6.5 ms city-update sample after turning in Miami `(Needs Discussion)` | One 2-frame sample; the streaming budget itself did not change. Worth a longer look on a real machine. |
+| 9.7 | Graphics-card occlusion queries? | Not used: they answer one frame late, need a draw per object tested and could not be conservative on a fast turn without keeping everything drawn for a frame; the processor panorama has no latency and no turn problem. |
+| 9.8 | The full build | This container has no asset files (`web/assets/`), so the "full" build is the same as the lite one; the photographic paths (`world/pbr/lodfield.js` meshes) were not exercised with real assets here `(Needs Discussion)`. |

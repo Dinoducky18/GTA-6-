@@ -218,7 +218,7 @@ try {
     }
 } catch (e) { console.error('[view_cull] failed:', e.message); failed++; }
 clearTimeout(kill);
-const outFile = arg('out', path.join(OUT, `view_cull_${tag}${TURN ? '_turn' : ''}_${levels.join('-')}.json`));
+const outFile = arg('out', path.join(OUT, `view_cull_${tag}${TURN ? '_turn' : ''}_${levels.join('-')}_${VIEWS.join('-')}${SHOTS ? '_shots' : ''}.json`));
 fs.writeFileSync(outFile, JSON.stringify(report, null, 1));
 console.log(`[view_cull] wrote ${path.relative(process.cwd(), outFile)}${failed ? `, ${failed} problem(s)` : ''}`);
 await browser.close();
