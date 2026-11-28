@@ -3,6 +3,7 @@
 // that make Port Meridian live.
 
 import * as THREE from 'three';
+import { installMiami } from '../data/miami_apply.js';     // the city is Miami: the names in every text (data/miami.js); first, before the texts are read
 import { qualityOf, saveSettings, saveGame, loadGame, hasSave, storageErrorText, QUALITY, listSaves, importSave } from '../core/settings.js';
 import { SavesScreen } from '../ui/saves.js';
 import { clamp, wrapAngle } from '../core/rng.js';
@@ -49,9 +50,15 @@ import { installHunting } from './hunting.js';
 import { installMissions } from './missions/missions.js';
 import { installVoiceLines } from './voicelines.js';
 import { installPhone } from './phone.js';
+import { installHeists } from './heists/index.js';
 import { installProperty } from './property.js';
 import { installJobs } from './jobs.js';
+import { installEverglades } from './everglades/index.js';     // the swamp in play: airboats, wading, its animals and things to do
+import { installSkills } from './skills.js';         // skills that grow with use (skills.js)
+import { installSideLife } from './sidelife.js';     // beach, street life, odd jobs, off-road park, raceway (sidelife.js)
 import { installStyle } from './style.js';       // clothes shops, barbers, tattoo parlours; what the four own and wear
+import { installStores } from './stores.js';     // the real stores: Walmart, Target, Publix, Best Buy ... (stores.js, data/chains.js)
+import { installSocial } from './social/social.js';     // viral clips, the feed, fame, the news
 import { CATS } from '../ui/maps.js';
 import { flushSoftCages } from '../vehicles/cage.js';
 
@@ -288,6 +295,7 @@ export class Game {
         installCrimes(this);      // crimes, witnesses, fire, the record (crime/crimes.js)
         installRoster(this);      // the four playable characters (roster.js)
         installStyle(this);       // their clothes, hair and tattoos, and the shops that sell them (style.js)
+        installStores(this);      // the real stores and their catalogues (stores.js)
         installGlass(this);       // windows that crack and shatter (glass.js)
         installDeaths(this);      // dying by cause, taking cover from gunfire (deaths.js)
         installReloads(this);     // reloads, drawing and holstering, recoil, limping, falls (reloads.js)
@@ -298,6 +306,12 @@ export class Game {
         installPhone(this);       // the phone: T (phone.js, phone/)
         installProperty(this);    // homes and businesses to buy (property.js)
         installJobs(this);        // the service jobs and the street encounters (jobs.js, encounters.js)
+        installMiami(this);       // the Miami names on the places other systems named (data/miami_apply.js)
+        installSocial(this);      // people film what the player does: clips, the feed, fame, the news (social/)
+        installEverglades(this);  // the Everglades: sawgrass, airboats, the swamp buggy, gators, tours and races (everglades/)
+        installHeists(this);      // the crew heists on top of the missions (heists/)
+        installSkills(this);      // skills that grow with use (skills.js)
+        installSideLife(this);    // more things to do: the beach, street life, odd jobs, off-road park, raceway (sidelife.js)
         this.applyLevel();
     }
 
@@ -495,8 +509,11 @@ export class Game {
         for (const l of this.loadouts) l.reset();
         if (this.roster) this.roster.kits();       // (each character's own starting kit)
         if (this.crimes) { this.crimes.reset(); if (save) this.crimes.load(save.crimes); }
+        if (this.ordnance) this.ordnance.reset();      // (nothing thrown or placed carries over: game/ordnance.js)
         if (this.property) this.property.load(save ? save.property : null);      // (a save without it: nothing owned)
         if (this.venues) this.venues.load(save ? save.venues : null);
+        if (this.skills) this.skills.load(save ? save.skills : null);          // (a save without it: nothing earned yet)
+        if (this.sidelife) this.sidelife.load(save ? save.sidelife : null);
         if (save && Array.isArray(save.characters)) {
             save.characters.forEach((c, i) => { if (!this.loadouts[i]) this.loadouts[i] = new Loadout(); this.loadouts[i].load(c); });
             this.who = Math.max(0, Math.min(this.loadouts.length - 1, save.character | 0));
@@ -550,6 +567,7 @@ export class Game {
         }
         if (save && save.nav && this.nav && Number.isFinite(save.nav.x) && Number.isFinite(save.nav.z)) this.nav.setWaypoint(save.nav.x, save.nav.z, typeof save.nav.label === 'string' ? save.nav.label : 'Waypoint', { quiet: true });
         if (this.phone) this.phone.load(save ? save.phone : null);      // (a save from before the phone: an empty one)
+        if (this.social) this.social.load(save ? save.social : null);   // (a save from before the feed: no posts, no followers)
         if (this.onStart) this.onStart(cont);
     }
 
@@ -835,6 +853,7 @@ export class Game {
         const A = this.activities, M = A && A.map, done = M ? Object.keys(this.progress.acts || {}).length : 0;
         const extra = M ? `<span class="chip">Hidden packages <b>${(this.progress.packages || []).length}/${M.packages.length}</b></span><span class="chip">Places tried <b>${done}/${M.sites.length}</b></span>` : '';
         document.getElementById('pausestats').innerHTML = `<span class="chip money">Money <b>$${Math.round(this.money).toLocaleString('en-US')}</b></span><span class="chip">Postcards <b>${cards}/${this.totalCards()}</b></span><span class="chip">Stunt jumps <b>${this.progress.stunts.length}/${A ? A.ramps.length : 10}</b></span>${extra}${this.property ? this.property.chip() : ''}<span class="chip">Played <b>${m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`}</b></span>`;
+        if (this.skills) this.skills.pauseShow();
         this.pauseDraw = 3;
     }
 
@@ -877,10 +896,13 @@ export class Game {
         if (this.police) more.police = { wanted: this.police.wanted, gunCrime: !!this.police.gunCrime };
         if (this.property) more.property = this.property.serialize();
         if (this.venues) more.venues = this.venues.serialize();
+        if (this.skills) more.skills = this.skills.serialize();
+        if (this.sidelife) more.sidelife = this.sidelife.serialize();
         // (the player's own waypoint; an objective's is set again by whatever set it)
         const wp = this.nav && this.nav.waypoint;
         if (wp) more.nav = { x: Math.round(wp.x), z: Math.round(wp.z), label: wp.label };
         if (this.phone) more.phone = this.phone.serialize();      // (messages, read marks, the call log: phone.js)
+        if (this.social) more.social = this.social.serialize();   // (the feed's last 50 posts, followers, fame: social/social.js)
         this.saveOk = saveGame({ money: this.money, hour, pos, progress: this.progress, car: this.carConfig, playTime: this.playTime, characters: this.loadouts.map((l) => l.serialize()), character: this.who, summary, wrecked: this.destruction ? this.destruction.serialize() : [], ...more }, slot);
         this.autosave = 0;
         if (!quiet && this.state === 'playing') this.ui.saving(this.saveOk, this.saveOk ? '' : `The game could not be saved. ${storageErrorText()}`);
@@ -1194,7 +1216,7 @@ export class Game {
         if (input.consume('map')) { this.pause(); return; }
         // N: the minimap shows 550 m across, 1.2 km, or 3.5 km (for the long roads of the counties)
         // (on foot with a grenade in the pocket N throws it, game/explosives.js: the key does not do both)
-        if (input.down('KeyN') && !this._zoomHeld && !(this.mode === 'foot' && this.progress && this.progress.grenades > 0)) { this.mapZoom = this.mapZoom === 1 ? 0.45 : this.mapZoom === 0.45 ? 0.16 : 1; }
+        if (input.down('KeyN') && !this._zoomHeld && !(this.mode === 'foot' && ((this.progress && this.progress.grenades > 0) || (this.ordnance && this.ordnance.canThrow())))) { this.mapZoom = this.mapZoom === 1 ? 0.45 : this.mapZoom === 0.45 ? 0.16 : 1; }
         this._zoomHeld = input.down('KeyN');
         // (with a gamepad B also gives up a crime's mini-game: crime/minigame.js reads it then)
         if (!(this.crimes && this.crimes.burglary.mini.active) && input.consume('camera')) this.rig.mode = (this.rig.mode + 1) % 2;

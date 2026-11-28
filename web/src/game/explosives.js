@@ -100,6 +100,7 @@ export class Explosives {
     // Throw a grenade the way the player is looking.
     throwGrenade() {
         const g = this.game;
+        if (g.ordnance) { g.ordnance.migrate(); if (g.ordnance.count('frag') <= 0) { g.ui.message('No grenades: Harbor Arms sells them', 2); return false; } g.ordnance.take('frag'); return !!g.ordnance.throwOne('frag', 2.4, false); }
         if ((g.progress.grenades || 0) <= 0) { g.ui.message('No grenades: Harbor Arms sells them', 2); return false; }
         const gr = this.pool.find((x) => !x.live);
         if (!gr || this.cool > 0) return false;
@@ -118,7 +119,8 @@ export class Explosives {
 
     update(dt, game) {
         this.cool = Math.max(0, this.cool - dt);
-        if (game.state === 'playing' && game.mode === 'foot' && game.input.consume('throw') && !(game.range && game.range.active)) this.throwGrenade();
+        // (with the explosives of ordnance.js in the game N is theirs: cook, throw, the explosive in hand)
+        if (!game.ordnance && game.state === 'playing' && game.mode === 'foot' && game.input.consume('throw') && !(game.range && game.range.active)) this.throwGrenade();
         const cols = this.world.colliders;
         for (const gr of this.pool) {
             if (!gr.live) continue;

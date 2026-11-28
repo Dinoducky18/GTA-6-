@@ -7,30 +7,49 @@ export const SHOPS = [
     'HOME DEPOT', 'NIKE', 'ADIDAS', 'APPLE', 'SAMSUNG', "DUNKIN'", 'BURGER KING', 'KFC', 'TACO BELL',
     'PIZZA HUT', "DOMINO'S", "WENDY'S", 'COSTCO', 'IKEA', 'H&M', 'ZARA', 'GAP', 'FOOT LOCKER', 'GAMESTOP',
     'T-MOBILE', 'VERIZON', 'CHIPOTLE', 'SEPHORA',
+    // the stores that are places to go in (data/chains.js), and the brand shops of the clothes
+    'PUBLIX', 'WAWA', 'CHICK-FIL-A', 'AUTOZONE', 'SUPREME', 'GUCCI', 'LOUIS VUITTON', 'CARHARTT',
 ];
 export const HOTELS = ['HILTON', 'MARRIOTT', 'HYATT', 'SHERATON', 'HOLIDAY INN', 'RADISSON', 'WESTIN', 'FOUR SEASONS'];
-export const FIRMS = ['FEDEX', 'UPS', 'DHL', 'AMAZON', 'CATERPILLAR', 'JOHN DEERE', 'GENERAL ELECTRIC', 'SHELL', 'CHEVRON', 'GOODYEAR', 'MICHELIN'];
+export const FIRMS = ['FEDEX', 'UPS', 'DHL', 'AMAZON', 'CATERPILLAR', 'JOHN DEERE', 'GENERAL ELECTRIC', 'GOODYEAR', 'MICHELIN'];
 
 // Along the roads of the counties: petrol stations (lettering only) and the plain words on
 // a school, a feed store, a clubhouse and a sawmill.
-export const ROADSIDE = ['EXXON', 'TEXACO', 'BP', 'GAS & GO', 'SCHOOL', 'FEED & SEED', 'COUNTRY DINER', 'GOLF CLUB', 'MILLBROOK LUMBER'];
+export const ROADSIDE = ['EXXON', 'SHELL', 'CHEVRON', 'SCHOOL', 'FEED & SEED', 'COUNTRY DINER', 'GOLF CLUB', 'MILLBROOK LUMBER'];
+export const FUEL = ['SHELL', 'CHEVRON', 'EXXON'];
 
 // The places of the three counties beyond the old island (world/districts/): the words
-// over their doors, Coral Beach's hotels and the clubs of its strips (all invented).
+// over their doors, the hotels of the beach and the clubs of its strips. These are the
+// internal names the district builders ask for; SIGN_TEXT below letters some of them
+// otherwise (the police; the invented fast food as the real chains).
 export const PLACE_SIGNS = [
     'STADIUM', 'MERIDIAN INTL', 'TERMINAL', 'SEAPORT', 'MARINA', 'YACHT CLUB', 'HOSPITAL', 'POLICE', 'FIRE DEPT', 'MALL',
     'OFFICE PARK', 'MOTEL', 'GENERAL STORE', 'SHERIFF', 'TRUCK STOP', 'DRIVE-IN', 'CAMPGROUND', 'BAIT & TACKLE', 'DRIVING RANGE',
     'DRAG STRIP', 'MUSEUM', 'CONVENTION CTR', 'CHURCH', 'BURGER BARN', 'TACO SHACK', 'CHICKEN COOP', 'CORAL PALMS', 'THE AZURE',
     'SEABREEZE', 'BELLE MAR', 'THE ORCHID', 'SUNRAY HOTEL', 'PELICAN', 'MOONGLOW', 'CLUB NOVA', 'VELVET', 'LUNA LOUNGE',
     'NEON RHUMBA', 'SALSA ROOM', 'AIRSTRIP',
+    // the Everglades (world/everglades/)
+    'AIRBOAT RIDES', 'GATOR PARK', 'VISITOR CENTER', 'RANGER STATION', 'TRADING POST', 'FISH CAMP', 'CRAFTS', 'SWAMP KINGDOM', 'SWAMP CAFE', 'BOARDWALK',
 ];
 
-// Port Meridian's own businesses (invented for this game).
+// Miami's own small businesses: the Spanish words over the doors of the old town (a
+// window cafe, a bakery, a laundry), mixed in with the town's invented names.
 export const LOCAL = [
-    'MERIDIAN BANK', 'HARBOR LIGHT DINER', 'NEON NOODLE', 'PIER 9 FISH', 'SALT & SAGE', 'RUST CITY TOOLS', 'OLD QUARTER BOOKS',
-    'GULLWING CAFE', 'SUNSET PHARMACY', 'BLUE TIDE BAR', 'VIC\'S GARAGE', 'MERIDIAN POST', 'TIDEWATER DELI', 'CORAL CINEMA',
-    'LUCKY ANCHOR', 'PORT RADIO', 'HILLTOP BAKERY', 'DRIFTWOOD SURF', 'CLOCKWORK REPAIRS', 'NIGHT OWL MARKET',
+    'BAYSIDE SAVINGS', 'HARBOR LIGHT DINER', 'NEON NOODLE', 'PIER 9 FISH', 'SALT & SAGE', 'RUST CITY TOOLS', 'CAFE CUBANO',
+    'GULLWING CAFE', 'FARMACIA', 'BLUE TIDE BAR', 'VIC\'S GARAGE', 'VENTANITA', 'TIDEWATER DELI', 'CORAL CINEMA',
+    'LUCKY ANCHOR', 'PANADERIA', 'BODEGA', 'DRIFTWOOD SURF', 'LAVANDERIA', 'NIGHT OWL MARKET',
 ];
+// The Spanish signs: on the old town's shop fronts (Little Haiti) one in two signs is one of these
+// (world/lots.js shopSign), elsewhere in the city they turn up among the rest.
+export const SPANISH = ['CAFE CUBANO', 'VENTANITA', 'FARMACIA', 'PANADERIA', 'BODEGA', 'LAVANDERIA'];
+
+// What a sign says when it is not its internal name: the places of the map with their
+// Miami names (lettering only).
+export const SIGN_TEXT = {
+    // (the coastal ring's places, its hotels, stadium, airport and port, keep their signs: the real quarter that replaces it letters its own)
+    'POLICE': 'MIAMI-DADE POLICE', 'SHERIFF': 'MIAMI-DADE POLICE',
+    'BURGER BARN': "MCDONALD'S", 'TACO SHACK': 'TACO BELL', 'CHICKEN COOP': 'CHICK-FIL-A',
+};
 
 export const CAR_MODELS = {
     saloon: { make: 'Toyota', model: 'Camry' },
@@ -72,3 +91,4 @@ export const PARTS = {
 };
 
 export const ALL_SIGNS = [...SHOPS, ...LOCAL];
+export const signText = (name) => SIGN_TEXT[name] || name;

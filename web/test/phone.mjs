@@ -26,7 +26,7 @@ const html = process.env.NH_HTML ? path.resolve(process.env.NH_HTML) : path.reso
 if (!fs.existsSync(html)) { console.error(`${html} is missing: run node web/build.mjs --lite first`); process.exit(2); }
 const shotDir = path.resolve(here, 'shots');
 fs.mkdirSync(shotDir, { recursive: true });
-const ALL = ['screens', 'messages', 'contacts', 'services', 'cab', 'camera', 'radio', 'close', 'pad', 'save', 'cost'];
+const ALL = ['screens', 'messages', 'contacts', 'services', 'cab', 'camera', 'radio', 'apps', 'close', 'pad', 'save', 'cost'];
 const parts = process.argv.slice(2).filter((a) => ALL.includes(a));
 const run = (p) => !parts.length || parts.includes(p);
 
@@ -63,8 +63,9 @@ const putAway = async () => { if (!(await isOpen())) return; await key('KeyT'); 
 // from the home screen (highlight on the first app) to app number i with the arrows, then Enter
 const openApp = async (id) => {
     await putAway(); await takeOut();
-    const i = await ev((x) => window.__NH.phone.apps.findIndex((a) => a.id === x), id);
-    await key('ArrowDown', Math.floor(i / 3)); await key('ArrowRight', i % 3);
+    // (the home screen's own order: four across, the grid then the dock; phone/icons.js)
+    const i = await ev((x) => window.__NH.phone.items.findIndex((t) => t.dataset.app === x), id);
+    await key('ArrowDown', Math.floor(i / 4)); await key('ArrowRight', i % 4);
     await key('Enter');
     await until((x) => { const ph = window.__NH.phone; return ph.view && ph.view.app === x && ph.stack.length === 2; }, id, 20000);
 };
@@ -92,7 +93,7 @@ try {
     drawing = true; await draw(false);
     const start = await ev(() => { const g = window.__NH; return { phone: !!g.phone, apps: g.phone.apps.map((a) => a.id), programs: g.renderer.info.programs.length, mode: g.mode, calls: g.renderer.info.render.calls, hidden: document.getElementById('phone').classList.contains('hidden') }; });
     log(`started: ${JSON.stringify(start)}`);
-    check(start.phone && /^map,contacts,messages,jobs,weather,bank,camera,radio,stats(,property)?(,wardrobe|,style)?$/.test(start.apps.join()), `the nine apps are not there (${start.apps})`);
+    check(start.phone && /^map,contacts,messages,jobs,weather,bank,camera,radio,stats,uber,ubereats,instagram,photos,zillow,carvana,findmy,clock,settings(,property)?(,wardrobe|,style)?$/.test(start.apps.filter((a) => a !== 'feed').join()), `the eighteen apps are not there (${start.apps})`);
     check(start.hidden, 'the phone is on screen before T is pressed');
 
     // ------------------------------------------------------------------ every screen, in a car
@@ -104,19 +105,20 @@ try {
         let s = await state();
         const car = await ev(() => { const g = window.__NH, ph = g.phone; return { k: ph.k, held: g.people.playerFig.held === ph.mesh, vis: ph.mesh.visible, lock: !!document.pointerLockElement, state: g.state }; });
         log(`T in the car: ${JSON.stringify(s)} ${JSON.stringify(car)}`);
-        check(s.open && !s.hidden && s.depth === 1 && s.items >= 9 && s.items <= 11, `T did not show the home screen with nine apps (${JSON.stringify(s)})`);
+        check(s.open && !s.hidden && s.depth === 1 && s.items >= 18 && s.items <= 22, `T did not show the home screen with eighteen apps (${JSON.stringify(s)})`);
         check(car.k > 0.3 && car.state === 'playing', `the world is not running slower under the phone (k ${car.k}, ${car.state})`);
         check(car.held && car.vis, `the driver is not holding the phone (held ${car.held}, drawn ${car.vis})`);
         await pic('01_home_car');
         // the arrows and WASD move the highlight over the grid
         await key('ArrowRight'); await key('ArrowDown'); s = await state();
-        check(s.sel === 4, `Right and Down did not move the highlight to the fifth app (${s.sel})`);
+        check(s.sel === 5, `Right and Down did not move the highlight to the sixth app (${s.sel})`);
         await key('KeyA'); await key('KeyW'); s = await state();
         check(s.sel === 0, `A and W did not move it back (${s.sel})`);
         // every app opens with Enter and shows something; Backspace goes back
-        const names = { map: 'Map', contacts: 'Contacts', messages: 'Messages', jobs: 'Jobs', weather: 'Weather', bank: 'Bank', camera: 'Camera', radio: 'Radio', stats: 'Stats' };
+        const names = { map: 'Maps', contacts: 'Phone', messages: 'Messages', jobs: 'Jobs', weather: 'Weather', bank: 'Cash App', camera: 'Camera', radio: 'Spotify', stats: 'Stats', uber: 'Uber', ubereats: 'Uber Eats', instagram: 'Instagram', photos: 'Photos', zillow: 'Zillow', carvana: 'Carvana', findmy: 'Find My', clock: 'Clock', settings: 'Settings' };
         let n = 2;
         for (const id of start.apps) {
+            if (id === 'property' || id === 'wardrobe' || id === 'style') continue;      // (Zillow covers the properties piece's app; the wardrobe is another piece's screen)
             await openApp(id);
             await frames(2);
             s = await state();
@@ -219,7 +221,7 @@ try {
         // a tip about something near by
         const tip = await ev(() => { const g = window.__NH, ok = g.phone.feed.tip(), m = g.phone.messages.find((x) => x.kind === 'tip'); return { ok, m }; });
         log(`a tip: ${JSON.stringify(tip)}`);
-        check(tip.ok && tip.m && tip.m.from === 'Meridian Life' && tip.m.wp, `no tip about something to do near by (${JSON.stringify(tip)})`);
+        check(tip.ok && tip.m && /^(Meridian|Miami) Life$/.test(tip.m.from) && tip.m.wp, `no tip about something to do near by (${JSON.stringify(tip)})`);
         await takeOut(); await openApp('messages'); await frames(2);
         await pic('23_inbox');
         await putAway();
@@ -304,7 +306,7 @@ try {
         await fast(false);
         const a1 = await ev(() => { const g = window.__NH, ph = g.phone; return { health: g.weapons.health, money: g.money, msg: ph.messages[0].from, led: ph.ledger[0] }; });
         log(`the ambulance: ${JSON.stringify(a1)}`);
-        check(a1.health === 100 && paid(s1, a1, -150) && /Ambulance/.test(a1.msg) && a1.led.d === -150, `the ambulance did not heal for $150 (${JSON.stringify(a1)})`);
+        check(a1.health === 100 && paid(s1, a1, -150) && /Ambulance|Fire Rescue/.test(a1.msg) && a1.led.d === -150, `the ambulance did not heal for $150 (${JSON.stringify(a1)})`);
         // not hurt, and wanted: refused with the reason on screen
         await openApp('contacts');
         await key('ArrowDown', 5); await key('Enter');
@@ -462,14 +464,17 @@ try {
     if (run('radio')) {
         await onFoot();
         await openApp('radio');
-        await key('ArrowDown', 3); await key('Enter');      // the fourth station
+        // the fourth station's playlist row (under the player's controls)
+        const at = await ev(() => window.__NH.phone.items.findIndex((t) => t.dataset.station === '3'));
+        await ev((i) => window.__NH.phone.focus(i, true), at); await key('Enter');
         await frames(6);
-        const rd = await ev(() => { const g = window.__NH, A = g.audio; return { ear: g.phone.earphones, any: A.radioAnywhere, station: A.station, hud: document.getElementById('radio').textContent, gain: A.music ? A.music.gain.value : null, row: window.__NH.phone.items[3].rEl.textContent, mode: g.mode }; });
+        const rd = await ev(() => { const g = window.__NH, A = g.audio; return { ear: g.phone.earphones, any: A.radioAnywhere, station: A.station, hud: document.getElementById('radio').textContent, gain: A.music ? A.music.gain.value : null, row: window.__NH.phone.items.find((t) => t.dataset.station === '3').rEl.textContent, mode: g.mode }; });
         log(`radio on foot: ${JSON.stringify(rd)}`);
         check(rd.mode === 'foot' && rd.ear && rd.any && rd.station === 3 && /Low Tide/.test(rd.hud) && rd.row === 'playing', `the radio does not play through earphones on foot (${JSON.stringify(rd)})`);
         await pic('70_radio');
-        const rows = await ev(() => window.__NH.phone.items.length);
-        await key('ArrowDown', rows - 1 - 3); await key('Enter');      // Off (the last row: as many stations as the radio has)
+        // Pause (the big button of the player): the earphones come out
+        const pz = await ev(() => window.__NH.phone.items.findIndex((t) => t.dataset.ctl === 'pause'));
+        await ev((i) => window.__NH.phone.focus(i, true), pz); await key('Enter');
         await frames(4);
         const off = await ev(() => { const g = window.__NH, A = g.audio; return { ear: g.phone.earphones, any: A.radioAnywhere, station: A.station, hud: document.getElementById('radio').textContent }; });
         check(!off.ear && !off.any && off.station === -1 && !off.hud, `Off did not take the earphones out (${JSON.stringify(off)})`);
@@ -477,6 +482,91 @@ try {
     }
 
     // ------------------------------------------------------------------ how it goes away, and where it is refused
+    // ------------------------------------------------------------------ the round-6 apps: what each one does
+    if (run('apps')) {
+        await onFoot();
+        const pickRow = async (sel) => { await ev((x) => { const ph = window.__NH.phone; const i = ph.items.findIndex((t) => t.matches(x)); ph.focus(i, true); }, sel); await key('Enter'); };
+        // Uber Eats: an order, the courier, the health
+        await ev(() => { const g = window.__NH; g.money = 5000; g.weapons.health = 40; if (g.missions) g.missions.current = null; });
+        await openApp('ubereats');
+        const m0 = await ev(() => window.__NH.money);
+        await pickRow('[data-food="pizza"]');
+        const o1 = await ev(() => { const E = window.__NH.phone.eats; return { order: !!E.order, why: window.__NH.phone.refusedEats, money: window.__NH.money }; });
+        check(o1.order && m0 - o1.money === 26, `Uber Eats did not take the order and its $26 (${JSON.stringify(o1)})`);
+        await pic('80_eats_order');
+        // (the kitchen's 22 s, sped up: the courier then drives to the kerb)
+        await ev(() => { window.__NH.phone.eats.order.t = 21.5; });
+        await until(() => { const o = window.__NH.phone.eats.order; return !o || o.stage !== 'cook'; }, null, 60000);
+        const drv = await ev(() => { const o = window.__NH.phone.eats.order; return { stage: o && o.stage, car: !!(o && o.car) }; });
+        log(`Uber Eats courier: ${JSON.stringify(drv)}`);
+        await until(() => { const o = window.__NH.phone.eats.order; return !!(o && o.car) || !o || o.stage !== 'drive'; }, null, 120000).catch(() => {});
+        await pic('81_eats_coming');
+        // (at most 75 s more of game time: a courier that cannot get through arrives all the same)
+        await ev(() => { const o = window.__NH.phone.eats.order; if (o && o.stage === 'drive') o.t = Math.max(o.t, 90); });
+        await until(() => window.__NH.phone.eats.delivered >= 1, null, 240000).catch(() => {});
+        const o2 = await ev(() => { const g = window.__NH, E = g.phone.eats; return { delivered: E.delivered, health: g.weapons.health, gain: E.lastGain, byCar: E.byCar, receipt: g.phone.messages[0] && g.phone.messages[0].from }; });
+        log(`Uber Eats: ${JSON.stringify(o2)}`);
+        check(o2.delivered === 1 && o2.health >= 99 && o2.gain >= 20 && o2.receipt === 'Uber Eats', `the food was not delivered or did not heal (${JSON.stringify(o2)})`);
+        // Cash App: send $100 to the second character
+        await openApp('bank');
+        const c0 = await ev(() => { const g = window.__NH, c = g.roster.chars.find((x) => x.i !== g.who); return { id: c.def.id, money: c.money, mine: g.money }; });
+        await pickRow(`[data-send="${c0.id}"]`);
+        await pickRow('[data-amount="100"]');
+        const c1 = await ev((id) => { const g = window.__NH, c = g.roster.chars.find((x) => x.def.id === id); return { money: c.money, mine: g.money, led: g.phone.ledger[0] }; }, c0.id);
+        check(c1.money - c0.money === 100 && c0.mine - c1.mine === 100 && /Sent to/.test(c1.led.why), `Cash App did not send $100 (${JSON.stringify({ c0, c1 })})`);
+        // Zillow: buy the nearest place for sale
+        await ev(() => { window.__NH.money = 5000000; });
+        await openApp('zillow');
+        const z0 = await ev(() => { const it = window.__NH.phone.items.find((t) => t.dataset.sale); return it ? it.dataset.sale : null; });
+        if (z0) {
+            await pickRow(`[data-sale="${z0}"]`);
+            await pickRow('[data-act="buy"]');
+            const z1 = await ev((id) => { const P = window.__NH.property; return { own: !!P.own[id], why: window.__NH.phone.refusedBuy || null }; }, z0);
+            check(z1.own, `Zillow did not buy ${z0} (${JSON.stringify(z1)})`);
+        } else check(false, 'Zillow lists nothing for sale');
+        // Carvana: a car to the kerb
+        await openApp('carvana');
+        await pickRow('[data-cat="everyday"]');
+        const model = await ev(() => window.__NH.phone.items.find((t) => t.dataset.model).dataset.model);
+        await pickRow(`[data-model="${model}"]`);
+        await pickRow('[data-paint="Blue"]');
+        await ev(() => { const j = window.__NH.phone.carvanaJob; if (j) j.t = 0.05; });
+        await until(() => !window.__NH.phone.carvanaJob, null, 60000).catch(() => {});
+        await frames(3);
+        const cv = await ev(() => { const g = window.__NH, c = g.ownCar, p = g.playerPos(); return { kind: g.carConfig && g.carConfig.kind, d: c ? Math.hypot(c.group.position.x - p.x, c.group.position.z - p.z) : -1, n: g.phone.carsDelivered, why: g.phone.refusedCar || null }; });
+        log(`Carvana: ${model}: ${JSON.stringify(cv)}`);
+        check(cv.n === 1 && cv.kind === model && cv.d >= 0 && cv.d < 60, `Carvana did not bring the ${model} to the kerb (${JSON.stringify(cv)})`);
+        // Find My: the car, the waypoint
+        await openApp('findmy');
+        await pickRow('[data-find="car"]');
+        const fm = await ev(() => ({ found: window.__NH.phone.found, wp: window.__NH.nav.waypoint ? window.__NH.nav.waypoint.label : null }));
+        check(fm.found === 'car' && fm.wp === 'Your car', `Find My did not set the way to the car (${JSON.stringify(fm)})`);
+        await pic('82_findmy');
+        // Instagram: a post from a photograph, followers
+        await ev(() => { const ph = window.__NH.phone; if (!ph.photos.length) { const c = document.createElement('canvas'); c.width = 64; c.height = 36; const u = c.toDataURL('image/jpeg'); ph.photos.unshift({ big: u, small: u }); } });
+        await openApp('instagram');
+        const f0 = await ev(() => ({ f: window.__NH.phone.insta.followers(), n: window.__NH.phone.insta.posts.length }));
+        await pickRow('[data-act="post"]');
+        await pickRow('[data-photo="0"]');
+        const f1 = await ev(() => ({ f: window.__NH.phone.insta.followers(), n: window.__NH.phone.insta.posts.length }));
+        check(f1.n === f0.n + 1 && f1.f > f0.f, `Instagram did not post or gain followers (${JSON.stringify({ f0, f1 })})`);
+        // Clock: an alarm a quarter of an hour ahead rings when the clock passes it
+        await openApp('clock');
+        const al = await ev(() => { const g = window.__NH, h = (Math.floor(g.hour) + 1) % 24; g.phone.alarms.add(h); g.phone.alarms.rang = 0; g.hour = (h + 23.8) % 24; return h; });
+        await frames(3);
+        await ev((h) => { window.__NH.hour = h + 0.1; }, al);
+        await until(() => window.__NH.phone.alarms.rang >= 1, null, 60000).catch(() => {});
+        check(await ev(() => window.__NH.phone.alarms.rang >= 1), 'the alarm did not ring when the clock passed its hour');
+        // Settings: the look changes and the handset with it
+        await openApp('settings');
+        await pickRow('[data-look="galaxy"]');
+        check(await ev(() => document.getElementById('phone').classList.contains('look-galaxy') && window.__NH.settings.phoneLook === 'galaxy'), 'Settings did not change the look');
+        await pic('83_galaxy');
+        await pickRow('[data-look="iphone"]');
+        await putAway();
+        await ev(() => { window.__NH.money = 5000; });
+    }
+
     if (run('close')) {
         await putAway();
         // Backspace on the home screen
@@ -546,9 +636,9 @@ try {
         let s = await state();
         check(s.open && s.sel === 0, `holding the d-pad up did not take the phone out (${JSON.stringify(s)})`);
         await tap(15); await tap(13); s = await state();
-        check(s.sel === 4, `the d-pad did not move the highlight (${s.sel})`);
+        check(s.sel === 5, `the d-pad did not move the highlight (${s.sel})`);
         await tap(0); await frames(2); s = await state();
-        check(s.depth === 2 && s.title === 'Weather', `A did not open the app under the highlight (${JSON.stringify(s)})`);
+        check(s.depth === 2 && s.title === 'Cash App', `A did not open the app under the highlight (${JSON.stringify(s)})`);
         await pic('90_pad');
         await tap(1); s = await state();
         check(s.open && s.depth === 1, `B did not go back (${JSON.stringify(s)})`);

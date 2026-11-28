@@ -62,7 +62,7 @@ const RESTKINDS = process.env.NH_ALL === '1' || process.env.NH_KINDS ? ALL : TYP
 
 const problems = [];
 const rows = [];
-const deadline = setTimeout(() => { console.error('timed out'); process.exit(3); }, 100 * 60 * 1000);
+const deadline = setTimeout(() => { console.error('timed out'); process.exit(3); }, (+process.env.NH_TIMEOUT_MIN || 100) * 60 * 1000);
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const LONG = 900000;
 let page;

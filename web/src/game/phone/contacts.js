@@ -72,5 +72,5 @@ export function contactsApp(game, phone) {
         }
         return null;
     };
-    return { id: 'contacts', name: 'Contacts', icon: ICON.contacts, open };
+    return { id: 'contacts', name: 'Phone', icon: ICON.contacts, open };
 }

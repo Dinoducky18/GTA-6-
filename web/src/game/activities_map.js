@@ -305,6 +305,8 @@ export class MapActivities {
     }
     // Called by activities.js when the player is in none of its own markers and nothing runs.
     idle(game, P) {
+        // (a mission's scene is playing: E skips its lines, it does not start a place's activity)
+        if (game.missions && game.missions.cine) { this.inSite = null; return false; }
         let inS = null;
         for (const s of this.near) {
             if (s.encounter || (s.cool && s.cool > game.realTime)) continue;
@@ -313,17 +315,20 @@ export class MapActivities {
         this.inSite = inS;
         if (!inS) return false;
         const foot = game.mode === 'foot';
+        if (inS.side && game.sidelife) return game.sidelife.idle(inS, foot);       // (the beach, street life, odd jobs, the park and the raceway: sidelife.js)
         // (a bar, club, gym, bowling alley, arcade or cinema that has its building: its door says what it is)
         if (inS.venue && game.venues) {
             if (game.interiors && game.interiors.inside) return false;      // (just inside the door: E belongs to what is in the room)
             game.ui.hint(foot ? game.venues.doorHint(inS) : `${inS.name}: get out and walk in`);
             if (foot && game.venues.feeDue(inS) && game.input.consume('start')) game.venues.doorKey(inS);
+            if (foot && inS.kind === 'club' && game.sidelife && !game.venues.why(inS) && game.input.consume('act2')) game.sidelife.vip(inS);      // (the VIP room: sidelife.js)
             return true;
         }
         const C = game.crimes, crimeWants = !!(C && (C.busy() || C.freeze || (C.burglary && C.burglary.at)));
         if (inS.foot && !foot) { game.ui.hint(inS.kind === 'bounty' ? this.hintFor(inS) : 'Get out to play'); if (inS.kind !== 'bounty') return true; }
         if (!inS.foot && foot && !['hunt'].includes(inS.kind)) { game.ui.hint(this.needText(inS)); return true; }
         if (crimeWants && foot) return true;
+        if (inS.kind === 'meet' && game.sidelife && game.sidelife.meetIdle(inS)) return true;       // (G: a drag race at a meet at night: sidelife.js)
         game.ui.hint(this.hintFor(inS));
         if (game.input.consume('start')) this.start(inS);
         return true;
@@ -346,7 +351,7 @@ export class MapActivities {
             case 'delivery': return `E: ${s.name}: deliveries`;
             case 'bounty': return `E: take the contract (${s.name.replace('Bounty: ', '')})`;
             case 'rampage': return `E: rampage${score(b, ' down')}`;
-            case 'meet': return `E: show your car to the judges${score(b, ' points')}`;
+            case 'meet': return `E: show your car to the judges${score(b, ' points')}${this.game.sidelife && (this.game.hour >= 20 || this.game.hour < 5) && this.game.sidelife.dragLine(s) ? '  G: drag race ($100)' : ''}`;
             case 'range': return 'E: shooting range (sixty seconds)';
             case 'gym': return `E: work out ($10)${score(b, ' reps')}`;
             case 'hoops': return `E: ten free throws${score(b, ' baskets')}`;
@@ -427,7 +432,8 @@ export class MapActivities {
             case 'tow': case 'ambulance': case 'fire': case 'rubbish': case 'bus': if (g.jobs) g.jobs.startAt(s); return;
             case 'bounty': if (g.encounters) g.encounters.startBounty(s); return;
             case 'rampage': if (g.encounters) g.encounters.startRampage(s); return;
-            case 'meet': if (need(['car', 'bike'], 'Bring a car or a motorbike to the meet')) this.carMeet(s); return;
+            case 'meet': if (need(['car', 'bike'], 'Bring a car or a motorbike to the meet')) { if (g.sidelife) g.sidelife.carMeet(s); else this.carMeet(s); } return;
+            case 'fishing': if (g.sidelife && g.mode === 'foot') { g.sidelife.fish(s); return; } this.minigame(s); return;
             case 'range': if (g.range && g.mode === 'foot') g.range.start({ x: s.x, z: s.z, name: s.name }); return;
             case 'cinema': this.cinema(s); return;
             case 'hunt': this.huntStand(s); return;

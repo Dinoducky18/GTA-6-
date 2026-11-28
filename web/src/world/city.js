@@ -17,6 +17,8 @@ import { FAR } from './pbr/far.js';
 import { regionGround, groundMaterial, GroundSlab } from './roads.js';
 import { Terrain, paintAlbedo, terrainMaterial } from './terrain.js';
 import { makeFacadeArray, makeSignAtlas, makeRoadArray, makeDetailTexture, makeLeafTexture, makeGlowTexture, SIGN_COLS, SIGN_ROWS } from './textures.js';
+import { setWorldLod } from './worldmodels.js';
+import { bakeImpostors, impostorGeometry, impostorMaterial } from './impostor.js';
 import { propGeometry, smallLampGeometry, treeCrownNear, treeCrownFar, treeTrunk, containerGeometry, PROP_PHYS } from './props.js';
 import { hintedMaterial } from '../core/geom.js';
 import { PROP, TREE } from './lots.js';
@@ -33,7 +35,7 @@ import { PBR, pbrTerrain, pbrGround, pbrFacade, pbrPlain, pbrCyl, pbrContainer, 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler();
 const UP = new THREE.Vector3(0, 1, 0);
 const _geos = [];
-const TREE_TYPES = [TREE.BROAD, TREE.PINE, TREE.PALM, TREE.CYPRESS, TREE.CACTUS];
+const TREE_TYPES = [TREE.BROAD, TREE.PINE, TREE.PALM, TREE.CYPRESS, TREE.CACTUS, TREE.MANGROVE, TREE.BALDCYPRESS, TREE.SABAL, TREE.LIVEOAK];
 const POOL_GLOW = [0.25, 0.85, 1.0];
 // the pools' water lit from below at night (a uniform: nothing is compiled)
 const F_POOL_GLOW = (m, night) => { m.emissiveIntensity = 0.6 + 3.4 * night; };        // the light of a lit swimming pool on what is round it
@@ -74,6 +76,7 @@ export class City {
         const q = this.quality;
         const C = this.C, scene = this.scene;
         const texSize = q.textureSize;
+        setWorldLod(q);         // which level of the Blender models the street furniture and trees are built with
         // ------------------------------------------------ textures
         this.tex = {
             facade: PBR.ready ? null : makeFacadeArray(texSize, this.renderer),
@@ -238,8 +241,10 @@ export class City {
         };
         const trunkMat = pbrTrunk(this) || hintedMaterial();
         const farMat = hintedMaterial();
-        const crownTex = { [TREE.BROAD]: this.tex.leafBroad, [TREE.CYPRESS]: this.tex.leafBroad, [TREE.PINE]: this.tex.leafPine, [TREE.PALM]: this.tex.leafPalm };
-        const crownTint = { [TREE.BROAD]: 0xffffff, [TREE.CYPRESS]: 0x9fbf8f, [TREE.PINE]: 0xffffff, [TREE.PALM]: 0xffffff };
+        const crownTex = { [TREE.BROAD]: this.tex.leafBroad, [TREE.CYPRESS]: this.tex.leafBroad, [TREE.PINE]: this.tex.leafPine, [TREE.PALM]: this.tex.leafPalm,
+            [TREE.MANGROVE]: this.tex.leafBroad, [TREE.BALDCYPRESS]: this.tex.leafPine, [TREE.SABAL]: this.tex.leafPalm, [TREE.LIVEOAK]: this.tex.leafBroad };
+        const crownTint = { [TREE.BROAD]: 0xffffff, [TREE.CYPRESS]: 0x9fbf8f, [TREE.PINE]: 0xffffff, [TREE.PALM]: 0xffffff,
+            [TREE.MANGROVE]: 0x8fb07a, [TREE.BALDCYPRESS]: 0xc8d890, [TREE.SABAL]: 0xd8e0b0, [TREE.LIVEOAK]: 0x93a878 };
         this.crownFields = [];
         this.treeFields = {};
         for (const type of TREE_TYPES) {
@@ -260,9 +265,27 @@ export class City {
                 this.crownFields.push({ field: cf, box: crownGeo.boundingBox.clone() });
                 scene.add(crown);
             }
-            // far: a ring beyond the near radius, out to where the land is built
-            const farGeo = type === TREE.PALM || type === TREE.CACTUS ? treeTrunk(type, true) : mergeFar(treeTrunk(type, true), treeCrownFar(type));
-            const far = makeInstanced(farGeo, farMat, q.treeFarCap);
+            tf.parts = [{ geometry: trunk.geometry }];
+            if (crownGeo) tf.parts.push({ geometry: crownGeo, map: crownTex[type], tint: crownTint[type] });
+        }
+        // far: pictures of the near trees on crossed cards (world/impostor.js), baked now;
+        // the cactus keeps its few solid shapes. Without a renderer that can draw (the node
+        // tests) or if the bake fails, the old lumpy shapes stand in.
+        let imp = null;
+        const IMPOSTOR = [TREE.BROAD, TREE.PINE, TREE.CYPRESS, TREE.PALM];
+        if (this.renderer && this.renderer.readRenderTargetPixels && typeof document !== 'undefined') {
+            try {
+                imp = bakeImpostors(this.renderer, IMPOSTOR.map((type) => ({ type, parts: this.treeFields[type].parts })), q.level === 'verylow' || q.name === 'low' ? 64 : 128);
+                this.impostorMat = impostorMaterial(imp.texture, q, { uTime: { value: 0 }, uWindL: { value: new THREE.Vector3(1, 0.2, 0) } });
+                this.leafMats.push(this.impostorMat);
+            } catch (e) { console.warn('tree impostors:', e && e.message); imp = null; }
+        }
+        for (const type of TREE_TYPES) {
+            const tf = this.treeFields[type];
+            delete tf.parts;
+            const useImp = imp && imp.rects[type];
+            const farGeo = useImp ? impostorGeometry(imp.rects[type]) : type === TREE.PALM || type === TREE.CACTUS || type === TREE.SABAL ? treeTrunk(type, true) : mergeFar(treeTrunk(type, true), treeCrownFar(type));
+            const far = makeInstanced(farGeo, useImp ? this.impostorMat : farMat, q.treeFarCap);
             far.castShadow = false; far.receiveShadow = false;
             const ring = new RingField(far, { radiusFn: (qq) => Math.min(qq.drawDistance * 0.85, silRadius(qq)), innerFn: (qq) => qq.treeNear, quality: q });
             this.fields.push(ring); tf.ring = ring;
@@ -278,7 +301,7 @@ export class City {
         const q = this.quality;
         const geoFn = small ? smallLampGeometry : () => propGeometry(type);
         const mesh = makeInstanced(geoFn(), this.propMat, q.propCap, type === PROP.UMBRELLA);
-        mesh.castShadow = (type === PROP.LAMP || type === PROP.BUSSTOP || type === PROP.BILLBOARD || type === PROP.LIFEGUARD || type === PROP.TURBINE);
+        mesh.castShadow = (type === PROP.LAMP || type === PROP.WINDSOCK || type === PROP.BUSSTOP || type === PROP.BILLBOARD || type === PROP.LIFEGUARD || type === PROP.TURBINE);
         mesh.receiveShadow = true;
         f = new NearField(mesh, { radiusFn: (qq) => (type === PROP.BILLBOARD ? Math.min(600, qq.drawDistance) : type === PROP.TURBINE ? Math.min(fullRadius(qq) + 60, qq.drawDistance) : type === PROP.LAMP ? Math.min(420, qq.drawDistance * 0.45) : qq.propRadius), quality: q });
         f.geoFn = geoFn;
@@ -293,7 +316,9 @@ export class City {
         const scene = this.scene;
         const mesh = makeInstanced(propGeometry(PROP.TLIGHT), this.propMat, 1200);
         mesh.castShadow = true;
-        this.F.tlights = new NearField(mesh, { radius: 500 });
+        // the model near the camera; further off each post stands as four of the plain boxes
+        // (tlightBoxes below: inside the model where both are drawn, no draw call of its own)
+        this.F.tlights = new NearField(mesh, { radiusFn: (qq) => TLIGHT_NEAR[qq.name] || 90, quality: this.quality });
         this.fields.push(this.F.tlights);
         scene.add(mesh);
         // lamps: two per post (over the road and on the post), coloured by the phase
@@ -489,6 +514,7 @@ export class City {
             F.signs.add(key, chunkData(C.signs, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(b.w, b.h, 1)), null, cx, cz, rad));
             F.pools.add(key, chunkData(C.pools, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.identity(), _s.set(b.round ? b.w * 0.9 : b.w, 1, b.round ? b.d * 0.9 : b.d)), null, cx, cz, rad));
             F.tlights.add(key, chunkData(C.tlights, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.yaw), _s.set(1, 1, 1)), null, cx, cz, rad));
+            if (C.tlights.length) F.plain.add(`${key}:tl`, chunkData(tlightBoxes(C.tlights), (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(b.w, b.h, b.d)), (b, c) => c.setHex(b.color), cx, cz, rad));
             const neon = neonSigns(ch, this.plan);
             if (neon.length) { F.neon.add(key, chunkData(neon, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(b.w, b.h, 1)), null, cx, cz, rad)); this.glowDirty = true; }
         } else if (step === 'trees') {
@@ -530,7 +556,7 @@ export class City {
     detachFull(ch) {
         const key = ch.key, F = this.F;
         if (this.live.delete(key)) for (const l of this.listeners) l.remove(ch);
-        F.plain.remove(key); F.signs.remove(key); F.pools.remove(key); F.tlights.remove(key); F.neon.remove(key);
+        F.plain.remove(key); F.plain.remove(`${key}:tl`); F.signs.remove(key); F.pools.remove(key); F.tlights.remove(key); F.neon.remove(key);
         for (const type of TREE_TYPES) for (const f of this.treeFields[type]) f.remove(key);
         for (const k of ch.propKeys || []) { const f = this.propFields.get(k); if (f.swap) f.swap.detach(key); else f.remove(key); }
         ch.propKeys = null;
@@ -663,6 +689,29 @@ export class City {
         pbrUpdate(this, dt, camPos, weather);
         if (P) P.lap('city other', pt);
     }
+}
+
+// How far the traffic lights are drawn with their model, by quality; beyond, out to where
+// the plain boxes go, as boxes: the post, the arm, the head over the road with its
+// backplate and the head on the post, each a little smaller than the model's part so that
+// it stays hidden inside it near the camera (the box shapes before: 88 triangles out to
+// 500 m; now the model near, 48 triangles further off).
+const TLIGHT_NEAR = { low: 70, medium: 90, high: 120, ultra: 160 };
+const TL_BOXES = [
+    // x, y (foot), z, w, h, d, colour
+    [0, 0.05, 0, 0.11, 6.2, 0.11, 0x56606a],
+    [0, 5.87, 2.1, 0.06, 0.06, 4.0, 0x56606a],
+    [0, 4.91, 4.0, 0.32, 0.98, 0.27, 0x1c1d1f],
+    [0, 4.82, 3.83, 0.53, 1.15, 0.016, 0xffc837],
+    [0, 2.46, 0.22, 0.29, 0.88, 0.24, 0x1c1d1f],
+];
+function tlightBoxes(list) {
+    const out = [];
+    for (const t of list) {
+        const c = Math.cos(t.yaw), s = Math.sin(t.yaw);
+        for (const [x, y, z, w, h, d, color] of TL_BOXES) out.push({ x: t.x + x * c + z * s, y: t.y + y, z: t.z - x * s + z * c, w, h, d, rot: t.yaw, color });
+    }
+    return out;
 }
 
 function mergeFar(a, b) {

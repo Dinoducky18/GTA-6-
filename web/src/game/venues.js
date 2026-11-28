@@ -204,7 +204,7 @@ export class Venues {
 
     // ------------------------------------------------------------------ the door
     open(kind, hour = this.game.hour) { const [a, b] = HOURS[kind]; return a < b ? hour >= a && hour < b : hour >= a || hour < b; }
-    feeDue(s) { return s.kind === 'club' && (this.game.hour >= 20 || this.game.hour < 5) && !(s.paid > this.game.playTime) && !this.owned(s); }
+    feeDue(s) { return s.kind === 'club' && (this.game.hour >= 20 || this.game.hour < 5) && !(s.paid > this.game.playTime) && !this.owned(s) && !(this.game.sidelife && this.game.sidelife.clubFree()); }      // (a face the doorman knows gets in free: sidelife.js)
     // (a place the player owns lets him in free: the property piece, if it is in the game)
     owned(s) {
         const pr = this.game.property;
@@ -243,7 +243,9 @@ export class Venues {
     doorHint(s) {
         const w = this.why(s);
         if (w) return w;
-        return `${s.name}: ${WHAT[s.kind]}. Walk in.`;
+        const vip = s.kind === 'club' && this.game.sidelife ? `  G: the VIP room (${this.game.sidelife.fame() >= 120 ? 'free for you' : '$150'})` : '';
+        const known = s.kind === 'club' && this.game.sidelife && (this.game.hour >= 20 || this.game.hour < 5) && this.game.sidelife.clubFree() ? ' The doorman knows your face.' : '';
+        return `${s.name}: ${WHAT[s.kind]}. Walk in.${known}${vip}`;
     }
     doorKey(s) { if (this.feeDue(s) && this.open(s.kind) && !this.wanted()) this.payFee(s); }       // (E at a club's door at night)
 

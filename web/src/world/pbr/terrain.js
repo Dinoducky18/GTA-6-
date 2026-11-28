@@ -66,6 +66,14 @@ export function paintSplat(plan, content, zones, size = 2048) {
                 dry *= 1 - t; forest *= 1 - t; gravel *= 1 - t; dirt *= 1 - t; desert *= 1 - t; sand = Math.max(sand, t);
             }
             if (ht < 0.3) { const t = smoothstep(0.3, -1, ht); dry *= 1 - t; forest *= 1 - t; dirt *= 1 - t; desert *= 1 - t; sand = Math.max(sand, t * (1 - gravel)); }
+            // the swamp (world/everglades/): dry sawgrass over the shallow water, mud on the banks
+            // and under the sloughs, forest floor on the hammocks; no sand
+            const sw = plan.swampAt ? plan.swampAt(x, z) : 0;
+            if (sw > 0.05) {
+                const m = smoothstep(0.05, 0.5, sw), mud = smoothstep(0.02, 0.15, ht) * smoothstep(0.6, 0.35, ht), hm = smoothstep(0.5, 0.8, ht), deep = smoothstep(-0.35, -0.8, ht);
+                const t = { dry: (1 - hm) * (1 - deep) * (1 - mud * 0.7) * (0.75 + 0.25 * n), forest: hm * (1 - smoothstep(1.4, 1.8, ht)), sand: 0, gravel: smoothstep(1.4, 1.8, ht) * 0.6, dirt: Math.max(mud * 0.8, deep * 0.9), desert: 0 };
+                dry += (t.dry - dry) * m; forest += (t.forest - forest) * m; sand += (t.sand - sand) * m; gravel += (t.gravel - gravel) * m; dirt += (t.dirt - dirt) * m; desert += (t.desert - desert) * m;
+            }
             // high ground: scree
             if (ht > 80) { const t = smoothstep(80, 150, ht); forest *= 1 - t; dry *= 1 - t; gravel = Math.max(gravel, t); }
             const k = (j * w + i) * 4;

@@ -21,6 +21,7 @@ import * as THREE from 'three';
 import { morph, macroTargets, detailTargets, jointOf, fit, normalsOf } from './humanpack.js';
 import { hairCap } from './hair.js';
 import { propMesh } from './props.js';
+import { applyDetail, farCoverage } from './peoplemodels.js';
 
 const W = 1024, NB = 64;               // shape texture width; bone slots per person
 export const MAXFIG = 256;             // people drawn at once
@@ -107,7 +108,7 @@ const FRAG_DECL = /* glsl */`
 varying vec4 vHu; varying vec4 vMask; varying vec4 vMask2; varying vec4 vI1; varying vec4 vC0; varying vec4 vC1; varying vec4 vE0; varying vec4 vE1; varying vec4 vP;
 #define vHuv vHu.xy
 #define vHide vHu.zw
-uniform highp sampler2DArray uTexArr; uniform highp sampler2DArray uInk; uniform float uTime;
+uniform highp sampler2DArray uTexArr; uniform highp sampler2DArray uInk; uniform sampler2D uFar; uniform float uTime;
 float hH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float hN2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hH(i), hH(i + vec2(1.0, 0.0)), f.x), mix(hH(i + vec2(0.0, 1.0)), hH(i + vec2(1.0, 1.0)), f.x), f.y); }
 // cells: x distance to the nearest cell point, y that cell's random number
@@ -121,7 +122,8 @@ float hHeight = 0.0, hBumpK = 0.0, hRough = 0.6, hSss = 0.0, hThin = 0.0, hWetSp
 const SKIN_ALBEDO = /* glsl */`
     // PEOPLE-INPUT albedo
     if (vHide.x > 0.02) discard;
-    vec3 sk = texture(uTexArr, vec3(vHuv, vI1.y)).rgb * vC0.rgb;
+    vec4 skT = texture(uTexArr, vec3(vHuv, vI1.y));
+    vec3 sk = skT.rgb * vC0.rgb;
     float wet = vI1.x, seed = vI1.z;
     float armT = vMask.x, legT = vMask.y, headT = vMask.z, thin = vMask.w, torsoT = vMask2.x, scalp = vMask2.y, beard = vMask2.z;
     // colour variation: blotches, redness where the skin is thin, freckles and moles by the person's number
@@ -193,11 +195,27 @@ const SKIN_ALBEDO = /* glsl */`
     vec3 paint = sk; float cloth = 0.0;
     float trunk = step(armT, 0.02) * step(legT, 0.02) * step(headT, 0.02);
     if (vHide.y > 0.5) {
-        float top = max(step(armT, vP.x) * step(0.001, armT) * step(legT, 0.001), trunk * step(0.36, torsoT)) * step(headT, vP.y);
-        float bot = max(step(legT, vP.z) * step(0.001, legT), trunk * step(torsoT, 0.36));
-        float shoe = step(0.94, legT);
+        // (where the clothes reach comes from the coverage texture, made from the dense base mesh,
+        // so collars, sleeves and hems are smooth curves, not the zigzag of 741 polygons; edges are
+        // a pixel soft; a hem or collar is a thin darker line; the cloth is shaded by the folds and
+        // shadows baked in Blender, kept in the skin texture's alpha: peoplemodels.js)
+        vec4 fm = texture(uFar, vHuv);
+        float fA = fm.r, fL = fm.g, fH = fm.b, fT = fm.a;
+        float wA = max(fwidth(fA), 0.004), wL = max(fwidth(fL), 0.004), wH = max(fwidth(fH), 0.004), wT = max(fwidth(fT), 0.004);
+        float trunkF = step(fA, 0.02) * step(fL, 0.02) * step(fH, 0.02);
+        float neck = clamp((vP.y - fH) / wH + 0.5, 0.0, 1.0);
+        float sleeve = clamp((vP.x - fA) / wA + 0.5, 0.0, 1.0);
+        float trouser = clamp((vP.z - fL) / wL + 0.5, 0.0, 1.0);
+        float waist = clamp((fT - 0.36) / wT + 0.5, 0.0, 1.0);
+        float top = max(sleeve * step(0.001, fA) * step(fL, 0.001), trunkF * waist) * neck;
+        float bot = max(trouser * step(0.001, fL), trunkF * (1.0 - waist));
+        float shoe = smoothstep(0.94, 0.96, fL);
+        float hem = max(max(step(0.001, fA) * (1.0 - smoothstep(0.0, 1.8, (vP.x - fA) / wA)) * step(vP.x, 0.96), 1.0 - smoothstep(0.0, 1.8, (vP.y - fH) / wH)) * top,
+            step(0.001, fL) * (1.0 - smoothstep(0.0, 1.8, (vP.z - fL) / wL)) * step(vP.z, 0.93) * bot);
+        float belt = trunkF * (1.0 - smoothstep(0.0, 2.2, abs(fT - 0.36) / wT)) * step(0.5, top + bot) * step(vP.z, 0.93);
         paint = mix(paint, vE0.rgb, top); paint = mix(paint, vE1.rgb, bot * (1.0 - top)); paint = mix(paint, vec3(vE1.a), shoe);
         cloth = max(max(top, bot), shoe);
+        paint *= mix(1.0, (0.35 + 0.65 * skT.a) * (1.0 - 0.32 * max(hem, belt)), cloth);
         // eyes and brows as shadows at this distance
         paint = mix(paint, paint * 0.35, vMask2.w * (1.0 - cloth));
     } else {
@@ -382,7 +400,7 @@ export class Humans {
     setQuality(name) { if (LOD[name]) { this.q = LOD[name]; this.quality = name; } }
 
     // -------------------------------------------------------------- textures
-    array(names, size, alpha) {
+    array(names, size, alpha, details = null) {
         const cv = document.createElement('canvas'); cv.width = cv.height = size;
         const cx = cv.getContext('2d', { willReadFrequently: true });
         const data = new Uint8Array(size * size * 4 * names.length);
@@ -391,6 +409,7 @@ export class Humans {
             cx.clearRect(0, 0, size, size);
             if (bmp) { cx.globalCompositeOperation = 'copy'; cx.drawImage(bmp, 0, 0, size, size); }
             data.set(cx.getImageData(0, 0, size, size).data, k * size * size * 4);
+            if (details && details[k]) applyDetail(this.pack, details[k], data, k * size * size * 4, size);      // (baked folds and shadows, peoplemodels.js)
         });
         const t = new THREE.DataArrayTexture(data, size, size, names.length);
         t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.SRGBColorSpace;
@@ -401,12 +420,13 @@ export class Humans {
     }
     textures() {
         const P = this.pack, m = P.meta;
-        this.skinArr = this.array(m.textures.skins, this.q.skin);
+        this.skinArr = this.array(m.textures.skins, this.q.skin, false, m.textures.skins.map(() => ({ skin: true })));
+        this.farTex = farCoverage(P, this.mask);
         this.clothNames = [...m.outfits, ...m.shoes, 'fedora'];
         this.clothLayer = {};
         this.clothNames.forEach((n, i) => { this.clothLayer[n] = i; });
         // shoes are 512 in the pack: drawn into the same array as the outfits
-        this.clothArr = this.array(this.clothNames.map((n) => P.fitted[n].tex), this.q.cloth);
+        this.clothArr = this.array(this.clothNames.map((n) => P.fitted[n].tex), this.q.cloth, false, this.clothNames.map((n) => (P.fitted[n].kind === 'outfit' ? { outfit: n } : null)));
         // face parts: eye colours 0..3, teeth 4, tongue 5, lashes 6, brows 7..
         this.partArr = this.array([...m.textures.eyes, P.fitted.teeth.tex, P.fitted.tongue.tex, P.fitted.lashes.tex, ...m.brows.map((b) => P.fitted[b].tex)], 512);
         // the average brightness of every cloth texture's zones is found per piece (tinting keeps the folds)
@@ -618,7 +638,7 @@ export class Humans {
     // each gets .shape (an index). Called once while the game loads.
     build(roster, progress = () => {}) {
         const P = this.pack, q = this.q, n = roster.length;
-        const uni = (tex, p) => ({ uShape: { value: p.tex }, uBones: { value: this.boneTex }, uExpr: { value: p.tex }, uExprRows: { value: p.rows }, uTexArr: { value: tex }, uInk: { value: this.inkArr }, uTime: this.uTime });
+        const uni = (tex, p) => ({ uShape: { value: p.tex }, uBones: { value: this.boneTex }, uExpr: { value: p.tex }, uExprRows: { value: p.rows }, uTexArr: { value: tex }, uInk: { value: this.inkArr }, uFar: { value: this.farTex }, uTime: this.uTime });
         const TEX = { skin: this.skinArr, cloth: this.clothArr, part: this.partArr };
         // a piece: its geometry, its shape rows, a material and a depth material of its own
         // (uniforms differ per piece; pieces of one kind share a compiled program)
@@ -656,7 +676,8 @@ export class Humans {
             if (!f) throw new Error(`people: no clothes called ${name}`);
             const g0 = this.clothZones(this.fittedGeo(f), f.kind, name === 'male_worksuit01');
             this.zoneLum(g0, this.clothLayer[name], this.q.cloth);
-            mk(`${name}0`, g0, cap0, cnt, 'cloth', { full: true });
+            // (the round 5 shoes carry the near and the mid level's vertices: each piece keeps its own)
+            mk(`${name}0`, f.r5 ? this.compact(g0, f) : g0, cap0, cnt, 'cloth', { full: true });
             mk(`${name}1`, this.compact({ ...g0, idx: f.idx1 || f.idx }, f), cap1, cnt, 'cloth');
         }
         // hats, glasses, bags

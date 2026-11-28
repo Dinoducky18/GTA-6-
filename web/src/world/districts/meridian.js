@@ -367,7 +367,9 @@ export function meridianGenerators(G) {
             for (const s of [-1, 1]) if (Math.abs(A.z + s * (A.w / 2 - 1.2) - r.cz) < r.d / 2 + 1) plain((rx0 + rx1) / 2, H(r.cx, A.z) + 0.06, A.z + s * (A.w / 2 - 1.2), rx1 - rx0, 0.03, 0.6, 0xf4f4f0);
             for (const end of [A.x - A.len / 2 + 12, A.x + A.len / 2 - 12]) if (end > rx0 && end < rx1) for (let k = -5; k <= 5; k++) if (k) plain(end, H(end, A.z) + 0.06, A.z + k * 3.6, 24, 0.03, 1.6, 0xf4f4f0);
             // edge lights
-            for (let x = Math.ceil(rx0 / 60) * 60; x < rx1; x += 60) for (const s of [-1, 1]) G.C.lights.push({ x, y: H(x, A.z) + 0.6, z: A.z + s * (A.w / 2 + 1.5), kind: 'lamp', gy: H(x, A.z), small: true });
+            for (let x = Math.ceil(rx0 / 60) * 60; x < rx1; x += 60) for (const s of [-1, 1]) { G.C.lights.push({ x, y: H(x, A.z) + 0.6, z: A.z + s * (A.w / 2 + 1.5), kind: 'lamp', gy: H(x, A.z), small: true }); const lz = A.z + s * (A.w / 2 + 1.5); if (lz >= r.z0 - 0.6 && lz < r.z1 + 0.6) prop(PROP.RLIGHT, x, lz, 0); }
+            // a windsock beside each end of the runway
+            for (const wx of [A.x - A.len / 2 + 150, A.x + A.len / 2 - 150]) if (wx > rx0 && wx <= rx1 && Math.abs(A.z + A.w / 2 + 40 - r.cz) < r.d / 2) prop(PROP.WINDSOCK, wx, A.z + A.w / 2 + 40, 0.4);
         }
         // the taxiway north of it, with links across, and the apron before the terminal
         band(A.z - 95, 11, 'asphalt');

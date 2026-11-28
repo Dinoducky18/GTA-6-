@@ -104,7 +104,9 @@ try {
     const p0 = await programs();
 
     // ---------------------------------------------------------------- a clothes shop: try on, look round, buy, wear
-    const shop = await goTo('s.kind === "clothes" && s.band === 1 && s.county === 0');
+    // (the clothes shops are brand stores now, data/clothing_brands.js: Ralph Lauren sells the shirt, the suit, the chinos ...)
+    const shop = await goTo('s.kind === "clothes" && s.store === "ralphlauren"');
+    const P = await page.evaluate(() => { const out = {}; for (const id of ['shirt_blue', 'suit_navy', 'chinos_stone', 'oxfords_black', 'cap_navy', 'shades_aviator', 'bag_tan', 'bandana_navy', 'gloves_black', 'trainers_gold', 'tailor_midnight']) out[id] = window.__NH.style.priceOf(id); return out; });
     await shot('style_marker');
     const hint = await page.evaluate(() => (document.getElementById('hint') || {}).textContent || '');
     await pressE();
@@ -116,7 +118,7 @@ try {
     await tab('tops');
     await item('shirt_blue');
     const tried = await page.evaluate(() => { const g = window.__NH, f = g.people.playerFig; return { money: g.money, shirt: f.look.shirt, sleeves: f.look.sleeves, owned: g.style.cur.owned.size, worn: g.style.cur.worn.top, cart: g.style.cart(), total: g.style.total(), mesh: f.look.style.mesh, entry: f.entry ? f.entry.outfit : null }; });
-    check(tried.shirt === 0x9ab8d8 && tried.sleeves === 1 && tried.money === before.money && tried.owned === before.owned && tried.worn === 'tee_sky' && tried.total === 45, `a shirt tried on shows on the character and costs nothing yet (cart $${tried.total})`);
+    check(tried.shirt === 0x9ab8d8 && tried.sleeves === 1 && tried.money === before.money && tried.owned === before.owned && tried.worn === 'tee_sky' && tried.total === P.shirt_blue, `a shirt tried on shows on the character and costs nothing yet (cart $${tried.total})`);
     if (full) check(tried.mesh === 'male_casualsuit01' && tried.entry === 'male_casualsuit01', `the skinned figure wears the shirt's own mesh (${tried.entry})`);
     await shot('style_try_shirt');
     // the camera goes round the character: a drag on the picture, the wheel
@@ -134,19 +136,19 @@ try {
     await tab('jackets'); await item('suit_navy');
     await tab('trousers'); await item('chinos_stone');
     await tab('shoes'); await item('oxfords_black');
-    await tab('hats'); await item('cap_white');
+    await tab('hats'); await item('cap_navy');
     await tab('glasses'); await item('shades_aviator');
-    await tab('bags'); await item('pack_navy');
+    await tab('bags'); await item('bag_tan');
     await tab('masks'); await item('bandana_navy');
     await tab('gloves'); await item('gloves_black');
     await shot('style_try_all');
     const cart = await page.evaluate(() => ({ n: window.__NH.style.cart().length, total: window.__NH.style.total() }));
-    check(cart.n === 8 && cart.total === 160 + 48 + 90 + 20 + 75 + 55 + 14 + 45, `eight things tried on at once: $${cart.total}`);
+    check(cart.n === 8 && cart.total === P.suit_navy + P.chinos_stone + P.oxfords_black + P.cap_navy + P.shades_aviator + P.bag_tan + P.bandana_navy + P.gloves_black, `eight things tried on at once: $${cart.total}`);
     await buy();
     const bought = await page.evaluate(() => { const g = window.__NH, f = g.people.playerFig, c = g.style.cur, K = f.look.style.blk; return { money: g.money, worn: c.worn, owned: [...c.owned], shirt: f.look.shirt, pants: f.look.pants, shoes: f.look.shoes, jacket: K.jacket, hat: K.hat && K.hat.kind, glasses: K.glasses && K.glasses.kind, bag: K.bag && K.bag.kind, mask: K.mask && K.mask.kind, gloves: K.gloves, props: f.look.style.props.map((p) => p.kind).sort().join(','), line: g.style.lastLine }; });
     check(Math.abs(before.money - bought.money - cart.total) < 0.5, `Buy takes the money: $${before.money - bought.money}`);
-    check(['suit_navy', 'chinos_stone', 'oxfords_black', 'cap_white', 'shades_aviator', 'pack_navy', 'bandana_navy', 'gloves_black'].every((id) => bought.owned.includes(id)) && bought.worn.top === 'suit_navy' && bought.worn.mask === 'bandana_navy', 'what was bought is owned and on');
-    check(bought.shirt === 0x1d2a44 && bought.pants === 0xa09070 && bought.shoes === 0x141414 && bought.jacket === 2 && bought.hat === 'cap' && bought.glasses === 'shades' && bought.bag === 'backpack' && bought.mask === 'bandana' && bought.gloves === 0x141416 && bought.props === 'backpack,bandana,cap,shades', 'the figure shows jacket, trousers, shoes, hat, glasses, bag, mask and gloves');
+    check(['suit_navy', 'chinos_stone', 'oxfords_black', 'cap_navy', 'shades_aviator', 'bag_tan', 'bandana_navy', 'gloves_black'].every((id) => bought.owned.includes(id)) && bought.worn.top === 'suit_navy' && bought.worn.mask === 'bandana_navy', 'what was bought is owned and on');
+    check(bought.shirt === 0x1d2a44 && bought.pants === 0xa09070 && bought.shoes === 0x141414 && bought.jacket === 2 && bought.hat === 'cap' && bought.glasses === 'shades' && bought.bag === 'shoulder' && bought.mask === 'bandana' && bought.gloves === 0x141416 && bought.props === 'bandana,cap,shades,shoulder', 'the figure shows jacket, trousers, shoes, hat, glasses, bag, mask and gloves');
     await shot('style_bought');
     // something tried on and not bought goes back on the rail
     await tab('tops'); await item('jumper_red');
@@ -169,7 +171,7 @@ try {
     await tab('jackets'); await item('tailor_midnight');
     await buy();
     const rich = await page.evaluate(() => ({ worth: window.__NH.style.worth(), money: window.__NH.money, line: window.__NH.style.lastLine }));
-    check(rich.worth >= 2000 && rich.money === 9000 - 720 - 1400, `the designer's jacket and shoes bought ($${9000 - rich.money}); the outfit is worth $${rich.worth}`);
+    check(rich.worth >= 2000 && rich.money === 9000 - P.trainers_gold - P.tailor_midnight, `the designer's jacket and shoes bought ($${9000 - rich.money}); the outfit is worth $${rich.worth}`);
     await leave();
     // a keeper remarks on an expensive outfit
     await page.evaluate(() => { const st = window.__NH.style; st.cur.worn.mask = null; st.greeted.clear(); st.apply(); });
@@ -241,7 +243,7 @@ try {
     await tab('sets');
     await click('#stbody button[data-do="wearset"][data-v="0"]');
     const w2 = await page.evaluate(() => { const c = window.__NH.style.cur; return { top: c.worn.top, hat: c.worn.hat }; });
-    check(w2.top === 'tailor_midnight' && w2.hat === 'cap_white', 'the named outfit goes back on in one press');
+    check(w2.top === 'tailor_midnight' && w2.hat === 'cap_navy', 'the named outfit goes back on in one press');
     await shot('style_wardrobe');
     await leave();
     // the old clothes shops' outfits still go over it all, and come off again
@@ -286,9 +288,9 @@ try {
 
     // ---------------------------------------------------------------- saved, the page reloaded, continued
     const saved = await page.evaluate(() => { const g = window.__NH; g.save('auto', true); let raw = null; try { raw = JSON.parse(localStorage.getItem('sbs.save.v1')); } catch (e) { raw = null; } return { ok: g.saveOk, style: raw && raw.style && raw.style.chars && raw.style.chars.length, wearing: raw && raw.summary && raw.summary.wearing, worn: raw && raw.style && raw.style.chars[0].worn.top }; });
-    check(saved.ok && saved.style === 4 && saved.worn === 'tailor_midnight' && /midnight tailored jacket/.test(saved.wearing || ''), `saved under the key style; the slot's line says what is worn ("${saved.wearing}")`);
+    check(saved.ok && saved.style === 4 && saved.worn === 'tailor_midnight' && /tailored jacket \(midnight\)/i.test(saved.wearing || ''), `saved under the key style; the slot's line says what is worn ("${saved.wearing}")`);
     const line = await page.evaluate(async () => { const ui = window.__NH.ui; window.__NH.pause(); ui.handlers.saves(); const t = document.querySelector('#saveslist .item .what span'); const s = t ? t.textContent : ''; return s; });
-    check(/midnight tailored jacket/.test(line), `the save screen shows it ("${line.slice(0, 80)}")`);
+    check(/tailored jacket \(midnight\)/i.test(line), `the save screen shows it ("${line.slice(0, 80)}")`);
     await page.reload();
     await start(true);
     const back = await page.evaluate(() => { const g = window.__NH, c = g.style.cur, f = g.people.playerFig; return { who: g.who, worn: c.worn, owned: c.owned.size, hair: c.hair, tats: c.tats, sets: c.sets.map((s) => s.name), shirt: f.look.shirt, fhair: f.look.style.hairStyle, dez: g.style.chars[1].worn.top }; });

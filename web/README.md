@@ -37,7 +37,8 @@ when it tries to save.
 | F | get out (stop first) | get into the nearest vehicle: your own, a parked one, one in traffic (a crime unless it is yours), or a rental bike, boat or aircraft |
 | E | start what a marker offers (race, taxi shift, garage, body shop) | indoors: use what is in front of you (sit down, sleep, open a fridge or a cupboard, switch the lights, buy at a counter, call the lift, look at a car in a showroom, a rack or the counter in the gun store); pick the lock of a locked door; hold E to crack a safe; use a body shop's gun bench; leave the shooting range; at a hunting cabin start a hunt or sell what was shot |
 | G | | the second thing a prompt offers: kick a door in, demand a wallet, siphon petrol, leave |
-| N | | throw a hand grenade (Harbor Arms sells them) |
+| N | | throw: the explosive in hand, or else an M67 grenade from the pocket; hold to cook a grenade, let go to throw (see "Explosives and launchers") |
+| I | the remote: every C-4 charge and sticky bomb goes off (from a car too) | the same; Shift+I sets off the next sticky bomb only |
 | U | | hands up: give yourself up to the police |
 | Z (hold) | character wheel: point the mouse at one of the four, let go to become them | the same |
 | J | the criminal record (also in the pause menu) | the same |
@@ -58,7 +59,7 @@ A gamepad works too (standard mapping): RT / LT accelerate and brake, left stick
 and walks, right stick looks, A or RB handbrake and jump, Y in and out, X starts a marker,
 B camera, Start pauses, Back map, the d-pad changes the radio, lights and reset (up, held: the phone). On foot
 LT aims and RT fires, LB holds the weapon wheel and the right stick points at a class, the
-d-pad's left and right change the gun, down reloads and up changes the fire mode. In the
+d-pad's left and right change the gun, down reloads (held: the remote for C-4 and sticky bombs) and up changes the fire mode. In the
 menus the d-pad or the left stick moves between buttons and settings, A chooses, B goes
 back, LB and RB switch tabs; on the map the left stick moves a pointer, A sets or clears
 the waypoint, LT and RT zoom. With a keyboard: arrows or Tab, Enter or Space, Esc.
@@ -82,7 +83,7 @@ thing on offer (G), and both sticks pressed together put the hands up.
 | Car dealers | Showrooms to walk round, of three kinds, stocked from the vehicle catalogue by its tier and style: everyday cars (Meridian Motors: the Economy models and the cheaper classics), premium and sports cars (Prestige Auto Gallery: Luxury and Supercar models and the dearer classics), trucks, vans, pickups and motorbikes (Harbor Trucks & Bikes); car icons on the maps, lettering over the door. Walk up to a car: its maker, model year, tier and security level (what it has against theft), power, torque, weight, 0-100 and top speed, twelve colours, a seat behind the wheel (the view from the driver's eye of `car.model.points`, once the full body is on the floor), a two-minute test drive, and buying it. A car that is bought is the player's (saved), stands at the kerb outside, and every car the player owns can be fetched at any tuning garage; the sales desk orders any model of the dealer's range and buys cars back at 55 % |
 | Destruction | Every building can be damaged and brought down: bullets break panes and chip walls, a car goes through a shop front (and the shelves behind it), a hard crash knocks a section out of a wall, blasts take out wall sections, floors and roofs, fire spreads from floor cell to floor cell and upwards, breaks the glass, blackens the walls and brings timber buildings down. Sections with nothing left under them fall; a storey that has lost most of its walls brings down everything above it; a ground floor that has lost them leaves a heap of rubble that can be walked and driven over. Lumps of wall, splinters of glass, dust, smoke and flames come from fixed pools. Hand grenades (N), fuel pumps beside the tuning garages, gas bottles in workshops and the tanks of the tank farms explode. The buildings the player wrecked stay wrecked in the saved game |
 | Materials | 37 photographed texture sets (colour, normal map, roughness and occlusion), chosen by the kind of surface and the kind of place, never by district name: asphalt (new and old, mixed so that no street repeats, with tar patches and worn paint), pavement slabs, pavers, brick paving and cobbles by zone, lawn, dry grass, forest floor, sand, gravel, dirt, desert ground and rock on the terrain, bark on trunks, rust on tanks and containers. Rain darkens them, makes them shine and fills puddles |
-| Props and plants | 46 models with three levels of detail each, instanced: hydrants, bins, benches, street lamps, planters, cafe tables, utility boxes, barriers, barrels, crates, tyres, rubbish bags, generators, air-conditioning units on roofs, cars under covers, boulders, stumps, logs, shrubs, ferns, quiver trees, buoys; tree crowns from photographed leaves and bark on the trunks; grass tufts on every lawn; manhole covers, road damage, fallen leaves and tags on walls as decals. All placed by rule (zone class from the buildings around, surface type of a lot, what grows nearby) |
+| Props and plants | Street lamps, park lamps, traffic lights, bus shelters, phone boxes, bollards, cones, barriers, post boxes, hydrants, bins, benches, billboards, windsocks and runway lights made in Blender, and trees with real limbs and leaf clumps on them, pictures of themselves far away (see "Street props and nature made in Blender"); 46 models with three levels of detail each, instanced: hydrants, bins, benches, street lamps, planters, cafe tables, utility boxes, barriers, barrels, crates, tyres, rubbish bags, generators, air-conditioning units on roofs, cars under covers, boulders, stumps, logs, shrubs, ferns, quiver trees, buoys; tree crowns from photographed leaves and bark on the trunks; grass tufts on every lawn; manhole covers, road damage, fallen leaves and tags on walls as decals. All placed by rule (zone class from the buildings around, surface type of a lot, what grows nearby) |
 | Light | Reflections from the sky probe with a photographed sky's clouds in it, ACES tone mapping, soft shadows; by quality: bloom, ambient occlusion from the depth buffer, a colour grade |
 | Sky and weather | Day and night (12 minutes a day by default), sun and moon on their paths, stars, drifting clouds, fog, reflections of the sky, shadows fitted round the camera. The weather is simulated (see Weather and disasters): temperature, humidity, pressure, wind, cloud, rain, snow and visibility that change over the hours and from place to place, with fronts, showers and storm cells that cross the map; clear, hazy heat, partly cloudy, overcast, drizzle, rain, thunderstorm, fog, mist, strong wind, hail, snow, sleet, dust storm; puddles, wet and icy grip, snow that settles and melts, spray, wind on vehicles, umbrellas and coats, a forecast and a weather radio; or one kind held by a setting |
 | Disasters | Tornado, hurricane, earthquake, flood, wildfire, blizzard: rare, each announced by a warning, each with a beginning, a peak and an aftermath with closed roads and emergency vehicles, each dangerous; a setting for how often (off, rare, often) and buttons to start one |
@@ -131,7 +132,7 @@ The game's land is one piece of about 120 km² in three counties of about 40 km�
 | --- | --- |
 | Meridian County (urban) | The city of Port Meridian. Its peninsula in the south is the island the game used to be, at the same coordinates (Downtown, the Old Quarter, the Boardwalk, Harborside, the Rustbelt, the Airfield, Pine Ridge, Sunset Hills: saved games and the forty postcards are where they were). North of the ridge the city has grown: Midtown and Uptown (lower towers, shops, parking garages), Northgate and College Park (brick tenements round yards, slabs of flats, a water tower), Foundry Row and Ironworks (industry). Palms line the avenues; hotels and rendered houses take pastel colours (the photographic build) |
 | Brightwater County (suburban) | West of the Cedar River. Detached houses in weatherboard and brick with garages, drives, garden paths, fences, hedges, sheds and pools; streets that curve, about four in ten ending in a cul-de-sac with a turning circle; collector streets; schools with a bus, parks with a gazebo, strip malls with car parks, petrol stations (EXXON, TEXACO, BP, SHELL, CHEVRON and GAS & GO as lettering only); the village of Brightwater on Route 3; the golf course Brightwater Greens with greens, flags and bunkers and a clubhouse; leafier districts (Willow Creek, Northshore, Elmwood) where every other lot is left as woods; a lighthouse |
-| Cedar Fork County (rural) | East of the river. Fields several lots large (wheat, maize, soya, hay with bales, plough, pasture with board fences), farmsteads with a farmhouse, a red barn, silos, a machine shed, a tractor and a windbreak; farm tracks of earth; the small town of Cedar Fork with a main street of shops, a church, a school, a grain elevator; Harlow Lake with a boat house; Blackpine Forest and its hills; the Stonecut quarry (a pit with terraces, the crusher, heaps); the Millbrook sawmill; cabins in the woods |
+| Cedar Fork County (rural) | East of the river. In the south and east the Everglades (below, "The Everglades"). Fields several lots large (wheat, maize, soya, hay with bales, plough, pasture with board fences), farmsteads with a farmhouse, a red barn, silos, a machine shed, a tractor and a windbreak; farm tracks of earth; the small town of Cedar Fork with a main street of shops, a church, a school, a grain elevator; Harlow Lake with a boat house; Blackpine Forest and its hills; the Stonecut quarry (a pit with terraces, the crusher, heaps); the Millbrook sawmill; cabins in the woods |
 
 ### The whole map filled (`world/districts/`)
 
@@ -416,6 +417,98 @@ grew.
   than they were; car parks, drives and forecourts are part of the road mesh and sharp.
 - Frame rates could again only be judged by draw calls and triangles: there is no
   graphics card on the build machine. The 60 frames a second target has not been measured.
+
+### The Florida Keys (`world/keys/`, `world/districts/keys.js`, `game/keys.js`)
+
+South of the map, a chain of low islands over turquoise shallows joined by long two-lane
+bridges on piers that carry US-1, the Overseas Highway. A fourth county, **Monroe County**
+(`COUNTIES[3]`, `COUNTY.KEYS`; traffic 45 %, people 40 %). The map grew south for it:
+`WORLD.z1` 1600 to 6000, `GRID.nz` 263 to 363 (the height map and everything painted over
+the whole map grow with it; the land of the three counties is unchanged: 39.53, 40.68,
+39.74 km², the Keys 5.02 km²).
+
+**Scale.** The real road from the mainland to Key West is about 180 km; here US-1 is
+15.6 km (about one tenth), 5.8 km of it on bridges, and the islands' own streets bring the
+Keys' roads to 34.7 km. The order and the character of the real chain are kept:
+
+| Piece | Where (x, z) | What |
+| --- | --- | --- |
+| US-1 from the mainland | Route 27's line (x 3915) south from Cedar Fork's coast | the Jewfish Creek Bridge (560 m) |
+| Key Largo | x 3915, z 220 to 2470 | motels, dive shops, the state park on the ocean side, the reef 600-900 m offshore |
+| Snake Creek Bridge | z 2460 to 2710 | |
+| Islamorada | z 2700 to 4760, the turn west at z 4545 | the sport fishing piers (charters), stilt houses out in the bay's flats, tiki bars on stilts |
+| Long Key Bridge | x 3250 to 2320 | |
+| Marathon | x 2330 to 230 | marinas, motels, the seaplane base, hospital and police |
+| Seven Mile Bridge | x 240 to -3090 (3.3 km) | a 9.5 m hump over the navigation channel; the old bridge 78 m to the north, two spans gone in the middle, Pigeon Key under it |
+| Big Pine Key | x -3080 to -4320 | the widest key: pine woods, the deer refuge's ranger post |
+| Bahia Honda and Cow Key bridges, Little Torch Key | x -4890 to -4310 | |
+| Key West | x -6480 to -4880 | the old town grid (streets 90 m apart north-south, 180 m east-west): Duval Street (lattice line 14: bars with their names in neon, shops, balconies on posts over the pavement), Whitehead Street (line 12) with the lighthouse; wooden conch houses with porches, picket fences and tin roofs; the harbour's marinas and the sunset pier on the north shore, the southernmost-point buoy on the south shore, Key West International (a paved runway for small planes) in New Town; US-1 is Key West's avenue |
+
+**How it is built.** `world/keys/keysplan.js` is shape and rule only: the islands lie along
+the two legs of US-1 (their width either side of the road given at points along it), a few
+small keys and mangrove islets, the sea floor (flats 1.5-3 m deep of white sand, sandbars,
+sea grass on the bay side, deep channels under every bridge, the reef in patches on the
+ocean side, then deep water), the colour of the sea floor for the painted ground, the deck
+height of the bridges. `plan.js` asks it in a few hooks: the islands are a third coast
+(`shoreParts`), the Keys' heights replace the sea's only on their own land and in their own
+water (not within 250 m of the mainland's or the old island's coast), their districts come
+after all others (`KEYS_D0`, `D.KEY_LARGO` ... `D.KEY_WEST`, ids given at load time), the
+lattice takes a gentle curve along US-1 only off the mainland, US-1's edges over the water
+are bridges (`e.bridge`, `e.us1`, class `rural`: two lanes; `node.bridge`; the sea floor is
+not raised under them), and **the Keys' roads and junctions are numbered after every road the
+map had**, so nothing of the old map changed number. `plan.deckAt(x, z)` gives a bridge's deck
+(64 m buckets) and `world.groundAt` counts it like a platform (a boat passes under);
+`plan.bridgeInChunk` makes a chunk of open water with a bridge in it build its road.
+`world/keys/bridges.js` makes the bridges once at start-up: near pieces of about 450 m (deck,
+beam, parapets, two columns and a cap every 22 m) judged by the far cull, and one far mesh of
+the decks alone for the whole chain (one draw call); static colliders for the parapets (a car
+stays on the deck) and every pier (a boat hits it). `world/districts/keys.js` builds the lots
+with lots.js's primitives (kinds `key` and `keytown`) and puts the places' positions in
+`C.landmarks.keys`; 16 sign names were added to the atlas (`SIGN_ROWS` 30 to 34).
+
+**Things to do** (`game/keys.js`, made by activities.js as `activities.keys`):
+
+| What | Where | How |
+| --- | --- | --- |
+| Overseas Highway Time Trial | Key Largo's north end | 14.0 km of US-1 to Key West, 32 gates, gold 562 s (race id 700) |
+| Seven Mile Bridge Sprint | Marathon's west end | 3.7 km over the bridge and its hump, gold 141 s (701) |
+| Island Hop Jet-Ski Race | Marathon's bay | 16 gates beside the Seven Mile Bridge out to Pigeon Key and back (702) |
+| Reef Run | Key Largo's ocean side | a speedboat race inside the reef (703) |
+| Jet ski and speedboat rental | marinas on Key Largo, Islamorada, Marathon, Key West | on foot, E: a jet ski ($40), E twice: a speedboat ($90), waiting off the dock |
+| Deep-sea fishing charter | Islamorada's piers | $200: the boat to the deep water past the reef, then the fight on the line (E in the green); mahi-mahi kept, tarpon and blue marlin tagged and let go |
+| Seaplane hop and Seaplane Race | Marathon's seaplane base | a light aircraft on floats (its ground is never below the sea's surface): the hop to Key West's harbour ($150, +$400 on landing), or E twice: gates over the chain, finish on the water |
+| Night run | Key West harbour, after 8 pm | two bales off the reef to a mangrove cove on Big Pine Key; two stars from the first bale; $2,500 |
+| Reef trip | the state park's beach | three buoys on the reef; at each the view looks down through the clear water at the coral (there is no camera under the surface) |
+| Sunset at the pier, the lighthouse climb | Key West | viewpoints: time runs on to the sunset with the view west; the view round the old town from the lighthouse's gallery ($5) |
+| The map's own | every Key | actsites.js deals the Keys' squares last (the old places, ramps, postcards and packages keep their ids and places exactly): 40 places to do things, 15 hidden packages, 4 more postcards |
+
+Progress is saved in `progress.keys` (best fish, runs, viewpoints seen, the seaplane race's best).
+
+**Measured** (lite build, software rendering, `budget.mjs` at 480 x 270; "before" is the build
+this work started from):
+
+| View | Quality | Before (draws / tris) | After |
+| --- | --- | --- | --- |
+| Downtown street | Low | 112 / 276k (108 / 274k in a second run) | 119 / 283k |
+| Downtown street | High | 147 / 401k | 155 / 408k |
+| 40 m over Downtown | Low / High | 67 / 251k, 99 / 331k | 67 / 257k, 98 / 334k |
+| Seven Mile Bridge's deck (`--views bridge`) | Very low / Low / Medium / High | | 35 / 104k, 47 / 158k, 53 / 171k, 59 / 184k |
+| 40 m over the bridge (`--views bridgehigh`) | Very low / Low / Medium / High | | 27 / 97k, 34 / 152k, 34 / 155k, 41 / 169k |
+
+The Downtown street's few draws more are the sea floor's terrain south of the old island (the
+map did not reach there before) and run-to-run spread; every view is within its budget. The
+bridges are a handful of merged meshes and one far mesh, nothing on the islands is a new kind
+of draw, and nothing is compiled during play (`bprograms.mjs` passes). Start-up: the plan
+takes about 0.4 s more in node.js (the height map is 36 % taller) and the JS heap after start
+is about 40 MB larger at Low (307 to 347 MB); the deep sea floor is no longer given noise when
+the ground's map is painted, to win some of that back.
+
+**Tests changed for the larger map.** `activitymap.mjs` counts the Keys as a fourth county (map
+edge z 6000, target 2 places a km²); the crimes test's parked-car pick skips a job base's car
+(`c.jobSlot`), which is drawn as a parked car but cannot be broken into.
+
+**Test.** `node web/test/keys.mjs [--quality low|high] [--only views,drive,jetski,activities]`
+(below). Pictures: `web/test/shots/keys_<quality>_*.jpg`.
 
 ### Things to do everywhere (`game/actsites.js`, `game/activities_map.js`)
 
@@ -843,6 +936,117 @@ tumble: pins do not bounce off the side boards. The two arcade games are small. 
 films have no sound. The people in the rooms do not play against the player. Strength
 gives more breath in the gym and nothing else. The other people's cabinets and the
 pins of the other lanes do not move.
+
+### More things to do: the beach, street life, odd jobs, the off-road park, the raceway (`game/sidelife.js`, `sidesites.js`, `sidescene.js`, `vehicles/atv.js`)
+
+About ninety more places, chosen by rule (`sidesites.js`, plain data that node.js runs as
+`actsites.js` is) and added to the map's own list after its places, with ids from 7000 (so
+every old id and saved best stays where it was). Each has the same start marker, the same
+blip on the big map, the minimap and the phone's Map, and its best score saved per place in
+`game.progress.acts` (`n` how often, `b` the best). Four new switches in the map's legend:
+The beach, Street life, Odd jobs, Off-road and raceway. What was there already is not
+made twice: the gym's games, the club's dance floor, darts and pool in bars, the two arcade
+games, the car meet's judges, basketball free throws, tow callouts (jobs.js), the
+barbers and tattoo parlours (style.js, on the map as before).
+
+**Where** (no coordinates are named; the same seed gives the same places):
+
+| Group | Where | How many (this map) |
+| --- | --- | --- |
+| Beaches | land 0.6 to 2.8 m above the sea with open sea in front (deep 160 m and 320 m out) and sand both ways, a road within 300 m; the beach and Art Deco districts first; 1.6 km apart | 4 beaches, five places each |
+| Off-road parks | the flattest open field of Cedar Fork (9 m of rise at most over 300 x 186 m), its road 100 to 410 m off | 2 parks, three places each |
+| Raceway | the flattest open field of Brightwater or Cedar Fork of 600 x 372 m (14 m of rise at most) | 1, two places |
+| Street life | food: every second square kilometre of the city, every third of the suburbs, 600 m apart; buskers in the centres; car washes by the roads of the suburbs and the city | 29 food stands, 5 buskers, 8 car washes |
+| Pick-up games | ten metres along from the basketball courts there are | 8 |
+| Odd jobs | pizzerias in the centres and suburbs, pool services by villas and suburbs, valet stands on the avenues of the hotel districts | 6, 3, 2 |
+
+The parks' and the raceway's fields are kept free of trees (`plan.js NO_TREES`, checked
+where `world/lots.js` plants a tree). Placing everything takes about 0.3 s at the start.
+
+**What, and how each plays** (E at the marker; X stops any of them; the money at the end):
+
+| Place | How it plays | Pays, and what is kept |
+| --- | --- | --- |
+| Surf break | On foot. The board waits 60 m out on the swell (A, D move along the shore); a wave comes in; E when it reaches you catches it. Riding: A, D carve (points grow with the carve), Space a trick (cutback, floater, snap, aerial, roundhouse, tube ride; one each 1.4 s). The wave carries you to the beach. Three waves | $1 for 8 points; best points. Stamina and lung capacity |
+| Parasailing ($60) | A boat runs a loop 280 m off the beach; you rise 36 m behind it under a canopy, A, D swing; E takes a photo of the view (six at most); after a minute you come down on the sand | $15 a photo; most photos |
+| Beach volleyball | a bar runs up and down, E on the green: a kill, a lucky drop, or into the net; first to seven | $60 for a win; best points. Stamina |
+| Sun loungers | two hours pass, health +30 | how often |
+| Lifeguard tower | a shift of three calls: a swimmer in trouble (a figure and a ring buoy) 55 to 100 m out; swim to them, they follow you back; on dry land within 60 m of the tower: saved. 75 s a call | $90 plus the seconds left; most saved. Stamina, lung capacity |
+| Food truck, hot dog stand ($8 / $5) | eat: health +55 / +35 | how often |
+| Car wash ($15) | drive in: the car is held, two brushes run along it, six seconds; the dirt and dust are gone (the paint's own wear values, `car.dirt`, `car.dust`) | how often |
+| Busker | E: a $5 tip (the performer waves; a little respect). G: take a turn yourself: ten notes to the beat, $4 a clean one (once a game hour a pitch) | best takings. Respect |
+| Pick-up basketball | first to seven against a local: your ball, E to shoot; his ball, E to block | $50 for a win; best points. Stamina, strength |
+| Fishing (every fishing spot) | a better game than the bar: cast (the power sets the distance and the size of fish), wait for the bite (pressing early scares them; three times and they are gone), strike when the float goes under (0.9 s), then reel: each tap brings in 2.2 m and tightens the line, the fish pulls back in surges (bigger fish harder); over the top the line snaps. Kinds and weights by the water: sea (snapper, tarpon, mahi-mahi, grouper), lake (bass, bluegill, catfish, crappie), river (catfish, gar, bass) | $25 a kilo; heaviest |
+| Pizzeria | on the scooter parked there (the fleet keeps a Vespa at each) or any motorbike: four drop-offs 220 to 650 m apart, stop at each door; one clock for the round | $20 a pizza plus a tip for time left; most delivered. Driving |
+| Pool service | three houses: drive to each, walk to the pool (drawn there), skim four clean strokes (a bar, E) before four misses | $70 a pool; most in a round |
+| Valet stand | three guests: their car (a smart one) stops at the stand, F to take it, park it in the bay between the cones (90 to 220 m off), walk back for the next | $20 plus a tip that dents take away; most parked |
+| Off-road park | on a dirt bike or an ATV (two of each stand by the gate): two minutes over the park's five jumps and its dirt loop; each landed jump scores its time in the air and its length | $1 for 10 points; best points. Driving |
+| Motocross | two laps of the park's loop, a gate every 45 m (the race code of activities.js: medals, best time) | the race pay; best time |
+| Mud pit | in a truck (a pickup waits by the pit): six gates through the mud. Mud holds back what drives in it (trucks a third as much) and leaves it dirty | the race pay; best time |
+| Speedway | your own car allowed: three laps of the oval (18 m of tarmac with white edges, grandstands on both sides). G: a track day: free laps, the best lap kept (`lap`) | the race pay; best time, best lap. Driving |
+| Road course | two laps of the twisty course in the oval's infield (red and white kerbs). G: a track day | as the speedway |
+| Car meet (at night, 20:00 to 05:00) | the meet nearest within 220 m fills up: four cars with their bonnets open and two people round each (talking, listening, on the phone). The judges as before, and respect (twice as much at night). G: a drag race against one of them ($100 a side) on the meet's road (400 m along the straightest way on, or 300 m straight on open ground; not where there is neither) | $200 for a win, respect; fastest win |
+| Night club door | a face the doorman knows (respect 40, or followers if the social piece is in the game) walks in free at night. G at the door: the VIP room, $150 (free with respect 120): two hours, a booth and a bottle, health full | VIP visits |
+
+The new vehicle: the **ATV** (`vehicles/atv.js`: Yamaha Grizzly 700, Honda FourTrax
+Rancher, Polaris Sportsman 570 as lettering), made from the motorbike's code (its engine,
+brakes, steering by turn radius and jumps) with four wheels on two axles, a wide stance and
+no lean into the turn (a little body roll out of it). Dirt bikes were in the catalogue
+already (KTM 450 EXC-F, Honda CRF450R).
+
+**Respect** (`game.sidelife.data.respect`) comes from car meets, drag races, buskers and the
+VIP room; it opens the club's door. Saved with `vip` in a new key of the save, `sidelife`
+(a save without it: none yet).
+
+**Cost.** Every prop (lifeguard tower, net and court lines, loungers, food truck, cart,
+car wash and its brushes, valet podium and cones, signs, tyre stacks, flags, gates, the
+board, the wave, the boat, the canopy, the buoy, the pool) is one instanced mesh drawn with
+the interiors' furniture material (already compiled: no new shader program; 111 programs at
+the start and at the end of `activities7.mjs`), filled with the places within 260 m four
+times a second and drawn only when something is in it. The jumps reuse the stunt ramps'
+geometry and materials (one draw call), and are ground for the cars through activities.js's
+ramp grid. The three tracks and three grandstands are made at the start (1,074 vertices
+for a park's loop, about 3,800 for the oval, 756 for a stand), one draw call each, drawn
+within 900 m. The car meet's four cars are made one a quarter second and removed when
+the player leaves; buskers' figures within 70 m. Measured: see the table below.
+
+Measured at Low (lite build, software rendering on the shared build machine, 960 x 540;
+a camera 20 m from the place, six frames each with the props drawn and hidden; the side
+life's update timed over the frames that followed):
+
+| Place | frame draw calls with the props / without | side life's update, ms a frame (average, longest) | shader programs |
+| --- | --- | --- | --- |
+| a beach (lifeguard tower, net, loungers, boards, boat, a food truck) | 40 / 39 | 0.06, 0.6 | 111 |
+| the off-road park (loop, jumps, tyres, mud, gate) | 40 / 38 | 0.09, 2.4 (once) | 111 |
+| the raceway (oval, road course, two grandstands, gates) | 54 / 51 | 0.04, 0.2 | 111 |
+| a food stand in the city | 89 / 79 (the traffic moved between the two counts; 90 / 89 in an earlier run) | 0.05, 0.2 | 111 |
+
+The skills' update: under 0.01 ms a frame. Placing the places at the start: about 0.26 s.
+`budget.mjs`'s views (at the start, downtown) give the same draw calls as the same test on
+the build without this piece, within the run-to-run noise of about 10 draw calls; the seven
+views it marks over its worst-frame budget are over by the same amounts on that build too.
+
+**For other code.** `game.sidelife.sites`, `.data.respect`, `.fame()`, `.clubFree()`,
+`.dragLine(site)`, `.sea(x, z)` (the drawn sea's height), `.hold` (an activity holding the
+player), `.selfTest(kind, frames)`; `game.skills` (see "The four characters").
+
+**Test.** `node web/test/activities7.mjs` (`--kinds surf,food` for some; `NH_SHOTS=dir` for
+where the pictures go, `NH_NOSHOTS=1` for none): plays each new kind once by script, the
+improved fishing, a car meet at night with its drag race and the club's door; checks that
+skills rise, are saved through the game's own save and load back, that a save without them
+leaves every character as they started, that the pause menu shows seven skill rows; takes
+pictures of surfing, the off-road park, the raceway, a car meet at night, the gym and the
+club's dance floor.
+
+**Limits.** The races at the park and the raceway are against the clock, with no rival cars
+on the track (Needs Discussion). The VIP room is a scene passed in a fade, not a room
+furnished in the club (Needs Discussion). The drag race's rival is moved along its line,
+not driven by physics. The parasail ride follows a fixed loop. The pool is drawn at a kerb
+spot behind the road, not in a garden of the house. The dirt bikes and ATVs at the park are
+made by the fleet when the player is more than 220 m away (as every rental), so arriving by
+teleport finds none there. Trees are kept off the fields only when the
+land there is built after the game has started (always so unless a save puts the player
+beside a park).
 
 ## Automatic settings
 
@@ -1726,7 +1930,7 @@ files (the file has to work offline), but the sounds are no longer bare oscillat
   faintly through their glass (four bars of each station, from a chorus, are rendered once into a loop,
   off the main thread, in an OfflineAudioContext).
 
-**The stations.** Nine, in dial order. Every tune is made up by the code; no sample, recording,
+**The stations.** Thirteen, in dial order (round 6 added 9 to 11 and My Music, the last). Every tune is made up by the code; no sample, recording,
 lyric, name or melody of anyone else's is used. The six new ones are made by `audio/songs.js`
 from a seeded plan of five songs each (a key, chord loops for each section, a two-bar tune
 carried over the chords, and for the rap stations a flow), with drums as one-shot buffers made
@@ -1735,7 +1939,7 @@ formant filters (words are never sung: "ooh", "ah", "hey" and syllables that fol
 
 | # | Station | Kind | bpm | Key | What to listen for |
 |---|---|---|---|---|---|
-| 0 | Neon Daydream FM | dance-pop | 124 | A-flat major | four on the floor, the chords and bass pumping with the kick, plucked 3-3-2 stabs, a pre-chorus with a snare roll and a riser and a breath before the chorus drops, supersaw lead, "ooh/ah" choir and chopped "ah" |
+| 0 | Neon Daydream FM | dance-pop | 124 | A-flat major | four on the floor, the chords and bass pumping with the kick, plucked 3-3-2 stabs, a pre-chorus with a snare roll and a riser and a breath before the chorus drops, supersaw lead, "ooh/ah" choir; since round 6 female-sounding vocal chops (the voice's formants raised, cut into sixteenths that follow the tune, a scoop into each note, a stutter on the last beat of every fourth bar) |
 | 1 | Pier Lounge | swung jazz | 88 | D major | walking bass, electric piano, vibraphone, brushes (kept) |
 | 2 | Rust Radio | rock | 126 | E minor | overdriven power chords (kept) |
 | 3 | Low Tide | chill | 76 | F | soft kick, held electric piano, vibraphone (kept) |
@@ -1744,6 +1948,57 @@ formant filters (words are never sung: "ooh", "ah", "hey" and syllables that fol
 | 6 | Velvet Haze | cloud rap and R&B | 74 | E-flat minor | wide detuned chords, a soft 808, a sung hook with long notes, echo and hall reverb |
 | 7 | Cherry Pillow Radio | bedroom pop | 100 | D major | a soft drum machine, fingerpicked Rhodes chords, a hummed tune doubled by a glock in the chorus |
 | 8 | Laser Lagoon FM | synth-pop | 110 | E minor | a sixteenth-note arpeggio in an echo, a gated-reverb snare, a detuned square lead, a robotic "ah" choir |
+| 9 | Voltage Riot 157 | rage | 157 (half time) | C-sharp minor | a fuzzed saw lead riff in sixteenths (one wave shaper and a cabinet band for every note: `songs_new.js` fuzz), a fuzzed 808 (`kit.js` rage808) with slides and octave jumps, hard clipped kicks, fast hats with rolls and triplets, shouted wordless flow and "yeah/hey" ad-libs, a riser and an impact into the hook |
+| 10 | Blue Smoke Radio | melodic trap | 142 (half time) | A minor | dark held pads, long sliding 808s, half-time drums, a guitar-like pluck arpeggio ringing in the hall, a sung flow in the verses and a long sung hook with a second voice under it |
+| 11 | Sugarpop Plugg | plugg | 146 (half time) | F major | soft FM bell tunes in the echo, a bouncy 808 (short notes jumping the octave), airy triangle pads, a soft kick, clap and snap on three, triplet hats, a high "ooh" in the hook |
+| 12 | My Music | the player's own songs | - | - | see My Music below: files from the player's computer, kept in the browser |
+
+The three round-6 stations are in `audio/songs_new.js` (their definitions and arrangers; songs.js
+plays them like the others). Measured by `web/test/stations.mjs` (all checks pass): rage -22.9 dBFS
+RMS, true peak -8.6 dBFS, 157.0 bpm found, sub 48 %, treble 1.1 % (the fuzz: the brightest of the
+808 stations); melodic trap -21.9 dBFS, peak -9.3, 142.0 bpm, sub 79 %; plugg -23.2 dBFS, peak
+-10.6, 146.3 bpm, sub 82 %, treble 0.1 % (soft). Step cost: 0.08 to 0.13 ms mean, 3.1 ms worst
+(the first calls). No bass clips: the peaks stay 8 dB or more under full scale.
+
+**My Music (`audio/mymusic.js`, `audio/tags.js`).** The player's own music files, played on the
+last station. In the phone's Spotify app, **Add songs** opens the browser's file picker (audio
+files, several at once) and **Add a folder** picks a whole folder where the browser can (Chromium,
+Edge, Firefox). Each file's title and artist come from its tags, read by a small parser of our own
+(`tags.js`: ID3v2.2/2.3/2.4 and ID3v1 in MP3, the ilst atoms of MP4/M4A, FLAC and Ogg Vorbis
+comments, WAV LIST INFO and "id3 " chunks), else from its name ("Artist - Title.mp3"). The files
+are kept in this browser's IndexedDB (database `sbs-mymusic`), so they are there the next time the
+game is opened; **nothing of them is ever written into the game's file, the saved game or the
+repository**. Where the browser refuses to store them (a private window, storage switched off) the
+app says so and they play for the session only. Playing: one `<audio>` element whose sound is
+taken into the game's graph (`createMediaElementSource`) and fed into the radio's bus at -10 dB
+(records are mastered far louder than the stations made here): the car radio's speakers and room,
+the ducking under speech and the chase music, a venue's muffling and the Music volume all apply.
+It plays while the station is heard (in a car, or with earphones in) and pauses otherwise,
+picking up where it was in any car and with any character; play, pause, next, previous, shuffle,
+remove a song. The radio's HUD reads "Radio: My Music / Now playing: <title> - <artist>". No DJ
+talks over it, and other cars never play it. Cost: nothing per frame unless it is the station
+heard; then one check of a number a frame. Decoding is the browser's, streamed.
+
+Also (round 6, asked for later): **drop** music files or a whole folder on the game's window at
+any time (playing, paused or in a menu: `phone/mymusic_ui.js`; folders are read through); every
+file is first tried by the browser's media pipeline (its metadata loaded in a spare element), and
+the ones that cannot be read are named with the reason (a toast, the Spotify app and the settings);
+the settings (and so the pause menu's Settings) have a **My Music** section: Add songs, Add a
+folder, every song by artist with a Remove button, **Every car plays My Music** (getting into any
+car puts the radio on My Music while it has songs) and **Outside music** (the game's own radio is
+silent everywhere, so music from another tab or app is heard; engines, guns and voices stay; also
+a row in Spotify). Spotify has an **Artists** view (from the tags) with an artist's own shuffle.
+
+**Spotify links (`phone/embed.js`).** In the Spotify app, "Paste a Spotify link" takes an
+open.spotify.com playlist, album, artist, track, show or episode link (up to ten are kept in
+localStorage, `sbs.spotify.links`) and shows Spotify's own embed player for it
+(`https://open.spotify.com/embed/<type>/<id>` in an iframe; play and skip are inside it; Spotify
+decides between whole tracks and previews by the browser's login). No Web API, sign-in or SDK. The
+iframe is made the first time and kept out of sight while the phone is put away, so the music goes
+on, until "Stop the Spotify player". The car radio effect cannot apply to it (the screen says so).
+Opened as a local file (`file://`) in headless Chromium with a network, the embed loaded (2177
+characters of the player's text inside the frame, `web/test/mymusic.mjs`); without a network the
+screen says it did not load and offers "Open this link in your browser".
 
 Each song has a form of intro, verse, pre-chorus (the pop stations), chorus or hook, bridge and
 outro; every bar's chord is voiced close to the last, drums and bass change between sections
@@ -2153,8 +2408,8 @@ What each sound is (141 measurements in all, 0 outside their range):
 ## What is not in it (compared with the full C++ game)
 
 - The story (twelve chapters, scenes and choices), phone calls and dialogue.
-- Launchers and explosives other than the hand grenade and the petrol bomb, cover and
-  crouching, firing from vehicles. Guns are for the player on foot.
+- Cover and crouching, firing from vehicles (launchers and explosives: see "Explosives
+  and launchers"). Guns are for the player on foot.
 - Kidnapping and hostages; a fire service (fires burn out by themselves, except that
   the fire engines standing by at a wildfire put out the flames near them); a burglary
   is a search with a bar while the player is out of sight, not a walk through the
@@ -2508,6 +2763,94 @@ measured here (tens of milliseconds) fell in trivial functions (drawing the lead
 pigeon's step) and are pauses of the shared machine, not work; the numbers to compare are
 the medians and the 99th percentiles.
 
+## The Everglades
+
+Code: `web/src/world/everglades/` (`swamp.js` the shape of the swamp, its ground and its
+roads, `content.js` what stands on it, `flora.js` the sawgrass and lily pads),
+`web/src/game/everglades/` (`index.js` the swamp in play, `activities.js` the things to do),
+`web/src/vehicles/airboat.js`, `web/src/world/animals/species_florida.js` and `florida.js`
+(the animals). Hooked in by one line in `game.js` (`installEverglades`), a few lines in
+`plan.js`, `lots.js`, `animals.js` and `water.js`, and the new tree types.
+
+| Part | What is there |
+| --- | --- |
+| The swamp | The south and east of Cedar Fork County where Amber Fields' farmland ran down to the sea (Amber Fields moved north, beside Cedar Fork): **12.7 km²**, water and all (`plan.swampArea`). Three districts: **Everglades** (sawgrass prairie), **Big Cypress** (cypress domes and strands) and **Mangrove Coast** (by distance from the sea). Sawgrass prairie a hand deep under the water, sloughs and lakes, hardwood hammocks (islands of trees a metre up), cypress domes (round hollows, the tallest trees in the middle), mud banks along the sloughs, red mangroves on the coast and on keys out on the flats off the east coast. The southern shore is left clear (the Florida Keys piece) |
+| Roads | **US-41 / Tamiami Trail**: a dead straight highway of 4.3 km from the farmland south across the marsh to Route 9, on an embankment 2 m above the water, its canal along the west side; **levee roads** (dirt, on embankments) east-west and north-south with a canal beside each; culverts where a road crosses a canal, locks along the Trail's canal |
+| Trees | New tree types in the shared tree fields (near and far versions, instanced): red mangrove on arching stilt roots, bald cypress with a flared base, knees round it and Spanish moss, cabbage palm, live oak with grey moss hanging from its limbs |
+| Sawgrass, lily pads | `SwampFlora`: tufts of sawgrass round the camera (olive to straw gold, swaying), a far field of bigger clumps to 200 to 360 m, lily pads with a few white flowers on the open water; three instanced draws, both builds, every quality; beyond them the terrain's own sawgrass gold |
+| Water | The swamp's water is the sea's level. In the marsh it is still (waves damped, no surf), tea coloured; the shallows fade under the grass with distance |
+| Places | On fill pads beside the Trail: the visitor centre and ranger station, the gator park (a fenced pen), the airboat tour dock with its cafe and "AIRBOAT RIDES" lettering and a long dock, a craft village of thatched stalls (generic crafts and food), the shell of a closed theme park ("SWAMP KINGDOM"). By the levees: the old trading post, the cypress boardwalk trail (a raised plank walk to an overlook), two fish camps with stilt shacks. Away from every road: a drug lab on a hammock, a smugglers' airstrip, about 30 stilt shacks out on the water. On the map as "Everglades" |
+
+**Vehicles.** The **airboat** (`Airboat`, type `'boat'`): flat hull, the driver high in front
+of a caged propeller (it turns), rudders in the wash, the light aircraft's engine sound. It
+needs no depth: it glides on water, slower on sawgrass, slower still on mud, and grinds
+over short dry stretches; it turns at a standstill on the throttle, slides in fast turns,
+has no reverse (the brake only checks it); knocks wear its hull down and at nothing left
+the engine dies. Four rentals at the dock, one at each fish camp, one at the drug lab
+(somebody's: taking it is theft). The **swamp buggy** (`swampbuggy` in the catalogue): an
+open frame on four huge tyres, slow, through mud and shallow water; rentals at the dock and
+the visitor centre, and now and then in traffic in the swamp. **Police airboats**: wanted
+on the swamp's water, the police come in airboats (up to two), keep the chase going while
+they see the player and bust him if he stops beside them.
+
+**The water in play.** On foot the player wades (slower with the depth, splashes at each
+step) and swims in deep water. A car off the road in the swamp loses grip and is pulled
+back by the mud; with water over its floor the engine stalls (it starts again after a
+while on dry ground); in deep water it floats and drifts, and only after half a minute
+stuck is it taken back to the road. Splashes: one pooled instanced draw.
+
+**Things to do** (on the map, by rule from the places): the **airboat tour** (a loop of
+markers from the dock with the guide's lines, paid by the passengers), three **airboat
+races** through the channels (Shark Slough Run, Cypress Channels, Glades Dash), the
+**airboat time trial**, the **swamp buggy race** (a buggy is brought round), **fishing**
+at the dock and the fish camps (cast, wait, strike, reel: largemouth bass, gar and bluegill
+inland, snook and tarpon at the coast), the **python hunt** (the removal programme pays
+per Burmese python taken out of the swamp: shoot it or catch it, E), **twelve hidden
+packages** (stilt shacks, the drug lab, the theme park, the boardwalk, the airstrip, the
+keys), and two crime side missions for Cass (`game/missions/data.js`): **Glades Cookout**
+(an airboat out to the drug lab, its cash box, lose the police, the trading post) and
+**Night Drop** (by night, the crates from the smugglers' airstrip to the fish camp); the
+swamp's places are landmarks for the missions' rules (`swampdock`, `druglab`,
+`swampstrip`, `tradingpost`, `fishcamp`, `swampvisitor`; spot list `airboats`). Best times under `progress.races['ev-...']`, the rest in `progress.everglades`
+(old saves load: it is made when first needed).
+
+**Animals** (`species_florida.js`, `florida.js`; the same three body plans and draws as
+every animal, placed by rule from the swamp's water, banks, shallows, hammocks and coast):
+American alligators (bask on banks lying flat, float with only the eyes and nostrils out,
+slide into the water when someone comes near on foot, lunge and bite if he comes closer
+or swims near, take an animal at the water's edge and drag it under; they can be shot and
+can kill the player), American crocodiles at the coast, Burmese pythons, Florida panthers
+(rare, at dusk), white-tailed deer, wild hogs, raccoons, armadillos, river otters in the
+canals, turtles on the banks; roseate spoonbills and American flamingos in flocks in the
+shallows (all up at a shot), great egrets, great blue herons, white ibis, anhingas with
+their wings out to dry, ospreys and turkey vultures circling; manatees in the canals and
+off the coast, nurse sharks and bull sharks (which bite a swimmer); green iguanas on low
+walls and at the foot of palms in the warm coastal districts and on the hammocks; gar,
+snook and tarpon. Hunting or feeding animals for fun is not a goal: only the python job.
+
+**Test.** `node web/test/everglades.mjs` (see "The test").
+
+**Measured** (lite build, software rendering on the build machine; `node web/test/budget.mjs
+--views swamp,swamphigh`, 480 x 270; "before" is the build this work started from, where the
+same spot (5000, -2700) was Amber Fields' farmland): Low at eye height 35 draws / 149k
+triangles before, 35 / 158k after; 40 m up 35 / 149k before, 32 / 157k after; High at eye
+height 38 / 174k before, 43 / 236k after, 40 m up 38 / 174k and 41 / 235k. The swamp's own
+views (`everglades.mjs`, 640 x 360) at Low: 44 to 79 draws, 220k to 390k triangles (the
+mangrove coast 341k: its tree was made lighter, it was 513k); at High 70 to 160 draws, 610k
+to 990k triangles, all within the budgets (Low 120 / 400k, High 200 / 1000k). The sawgrass,
+lily pads, splashes and packages are one instanced draw each and are hidden when empty;
+the new trees draw in the shared tree fields only where they stand; the animals in the
+same three animal draws; nothing is compiled during play (`animals.mjs`: no new shader
+program). Building a swamp chunk, warm, in node.js: the longest step 0.8 ms (dock, glades,
+Big Cypress) to 1.3 ms (the mangroves) (`districts.mjs`).
+
+**Not done, or not verified.** Frame rates on real graphics hardware; the photographic
+build (its terrain takes the swamp's colours by the same rule, not looked at); a US-1 stub
+for the Florida Keys (the southern shore is left clear for that piece); police airboats
+chase and bust but do not shoot, and officers on foot do not follow into the water; the
+gators' bite pulls a swimmer but there is no death roll; iguanas sit on top of walls, not
+on their faces; at night the game's sky stays a moonlit blue (its own, not this piece's).
+
 ## The four characters
 
 | | Home (by rule) | Car | Money | Carries | Driving, shooting, stealth, strength |
@@ -2527,6 +2870,32 @@ quicker hot-wiring; shooting up to 35 % less spread and 30 % less recoil; stealt
 40 % less distance at which a crime is noticed, better odds with pockets, wider
 tolerance with locks, less risk in a burglary; strength up to 60 % more in a blow and
 25 % less damage taken.
+
+**Skills that grow with use** (`game/skills.js`). The numbers above are where each
+character starts; what they do raises them, up to 0.3 above that start and never past 1,
+and three more skills join them. They show in the pause menu (a bar each, for the one being
+played) and in the phone's Stats app (each character, with what has been earned in
+brackets).
+
+| Skill | Raised by | What it does (small, measured from where the character started) |
+| --- | --- | --- |
+| Stamina | sprinting, swimming, the treadmill, surfing, volleyball, pick-up games, lifeguard rescues | up to 6 % more speed on a sprint and 15 % in the water |
+| Strength | the gym's bench press and punch bag (a clean set more), blows with a bat, a knife or a crowbar, pick-up games | harder blows and less damage taken (as above); a muscle look: the figure's build up to 12 % thicker, its width 5 % (made again at each fifth of the way); `skills.carryMul()` (up to 1.3) for loot carried quicker (heists may use it) |
+| Shooting | hits | steadier aim and less kick (as above), a reload up to 15 % quicker |
+| Driving | ten seconds at a time of fast driving with no new damage, a jump of a second or more landed, races, deliveries, track days, car meets | grip and brakes (as above) |
+| Flying | every second in the air, a landing after eight seconds of flight | an aircraft answers the stick up to 12 % quicker (its rates of pitch, roll and yaw, set as it is boarded) |
+| Stealth | walking slowly near people with nobody looking for you | a crime noticed from nearer, pockets, locks (as above) |
+| Lung capacity | every second under water | Ctrl while swimming dives under (three metres down); breath lasts 12 s plus 40 s at the top of the skill, shown on screen; when it runs out the swimmer comes up by itself |
+
+Starting numbers for the new three (Mara, Dez, Lena, Tomas): stamina 0.5, 0.4, 0.85,
+0.35; flying 0.3, 0.15, 0.35, 0.25; lung 0.4, 0.3, 0.6, 0.35. A whole point gained (of
+100) shows a note for 2.5 s (at most every six seconds). About forty minutes of sprinting,
+half an hour of swimming, ten minutes under water, an hour of flying or eighty minutes of
+clean fast driving fills a skill. Saved in a new key of the save, `skills`:
+`{ v: 1, xp: [ { stamina: 0.21, ... } x 4 ] }` (0 to 1: the share of the 0.3 earned). A
+save without it loads with every character exactly where they started, so it plays as it
+did. Cost: four looks a second at what the player is doing (no objects made); the panels
+are drawn when opened.
 
 **Switching.** Hold Z (gamepad: hold Back): a wheel of the four, with what each is doing
 and what they have; point at one and let go. The camera lifts off the character, crosses
@@ -2557,6 +2926,8 @@ Code: `web/src/game/missions/` (`missions.js` runs them and says at its head wha
 other files do: `steps.js` the kinds of objective, `data.js` the missions and heists,
 `campaign.js` the story, `where.js` places by rule, `actors.js` what a mission puts in the
 world, `cast.js` its people, `screens.js` its screens). Test: `node web/test/missions.mjs`.
+The seven crew heists brought by Cyrus Bellwether are heists of this system too: see
+"Crew heists" below.
 
 **Playing.** Pink stars on the maps are missions, pink-white ones heist set-ups, gold
 ones heists (hover for the name, who gives it and who can take it). Stand in the marker
@@ -2703,6 +3074,103 @@ uses the mission's own safe. Routes into Brightwater and Cedar Fork were very lo
 measured (tens of km by road from Downtown): the nav's county road costs were being fixed
 in another piece. The playthroughs are by script (`missions.auto()` moves the player and
 presses E), not by hand.
+
+### Crew heists (`game/heists/`)
+
+Code: `web/src/game/heists/` (`index.js` installs them on top of `game.missions` and says at
+its head what the other files do: `data.js` the seven heists, `steps.js` their kinds of
+objective, `sites.js` where they happen, `crew.js` the fixer, the rival and the hired
+hands' lines, `board.js` the planning board). Test: `node web/test/heists.mjs`. Hooks
+elsewhere: `missions/data.js` adds them to `HEISTS`; `game.js` calls `installHeists`.
+
+**The story.** Cyrus Bellwether, who rents out charter boats at the Palm Isles marina,
+brings seven jobs, one after another, from the end of the prologue ("Four Strangers"). Each
+opens with a phone message from him (with a waypoint to the board) once the one before is
+done; each set-up done sends another ("2 more before ..."); each job ends with the evening
+news on the phone (and in `game.social` when that piece is there). In the last one Silas
+Mott's Brackwater crew takes two bags out of the switch car and has to be run down. The
+chain is apart from the story's acts: it does not open Act 4 (Last Light still waits for
+two of the story's own four heists).
+
+| # | Heist | Where (sites.js) | Take quiet / loud | Bags | Stars quiet / loud | The quiet way | The loud way |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | The Halcyon Trust | the bank of `crime/places.js` nearest the middle of Downtown Core | $180,000 / $150,000 | 3 x 18 kg | 2 / 4 | cameras looped, past 2 guards and 2 cameras, keycard hack, vault cracked | the lobby, a drill on the vault, holding the doors, overwatch |
+| 2 | Seaglass & Pearl | Coral Beach front | $240,000 / $200,000 | 2 x 9 kg | 2 / 4 | engineer's overalls, the alarm panel hacked | masks and hammers, the beach watching |
+| 3 | The Sirocco Back Office | the club strip of Coral Beach (moves to the nearest club door once the strip has streamed in) | $300,000 / $260,000 | 3 x 15 kg | 2 / 4 | down the kitchen corridor, staff pass | through the bouncers, a drill |
+| 4 | The Ironside Run | the highway past Meridian International | $360,000 / $330,000 | 3 x 20 kg | 3 / 4 | a stinger, the tracker killed, the guards tied up | rammed, the guards shot, thermite |
+| 5 | Villa Brisa | Palm Isles, during a party (20:00 to 02:00) | $440,000 / $380,000 | 2 x 8 kg | 2 / 5 | an invitation, mingling past 4 bodyguards | over the wall, the safe blown |
+| 6 | The Kestrel Dawn | Seaport, a container of gold | $520,000 / $460,000 | 4 x 25 kg | 3 / 5 | customs papers, the seal cut | through the gate, the container blown |
+| 7 | The Central Reserve | the bank nearest the middle of Bayfront | $1,600,000 / $1,400,000 | 6 x 22 kg | 3 / 5 | two hacks, 5 guards and 4 cameras, the vault cracked | the lobby, charges on the vault, three waves at the doors; the rival crew at the end |
+
+**The planning board** (E at a heist's gold marker, or Board in the mission list): a wall
+of cork with the scouting photos (the photograph itself when it was taken in this session;
+after a reload a drawing of what it shows, with the hour), a map of the job (the target,
+what was photographed, the switch car, the drop, the route: dashed for the quiet road,
+straight for the fast one) and notes; beside it the approach, the two of the four on the
+job (choosing someone already in the other part swaps the two), the hired driver, hacker
+and gunman (twelve: the nine of `missions/cast.js` and Tessa Marlowe, Arjun Datta, Ollie
+Brandvold; skill and cut), the getaway car (each heist offers three: a grey saloon or a
+hatchback takes a star off the escape, a supercar adds one) and the route out (the fast
+one adds a star), the set-ups, the take and each one's share.
+
+**Set-ups** (three per heist; two for either approach and one for the approach chosen):
+scout it (photograph the guards, cameras and the way in: aim and E, or the phone's Camera
+app pointed at it; each photo goes on the board; stand within 3 m of a guard for 2.5 s and
+it fails), the switch car (steal one and leave it at the switch point: kept in the plan),
+and for the quiet way a keycard, uniform, pass, invitation, papers or code tablet (follow a
+car and lift it, or take it from a van), for the loud way the gear (masks, drills,
+thermite, hammers, armour; breaching charges only where `game.explosives` exists; paid
+through `game.phone.pay`).
+
+**The job.** Two of the four at once: one inside, one at the wheel or on overwatch with the
+rifle. The job switches between them at set moments (switch steps), and at the steps marked
+`free` (overwatch) either can be switched to at will (hold Z) while the other two are
+refused ("Only Tomas and Mara are on this job"). A hired hand has a moment at set points
+(their own voice lines, `crew.js` `HAND_LINES`, spoken by `audio/speech.js`): the chance of a
+mistake is (1 - skill) x (0.35 + 0.04 x tier) (a hacker trips the alarm, a gunman starts
+shooting, a driver is seen), each mistake costs 5 % of the take and makes a hand likelier to
+be caught on the way out. The quiet way: guards and cameras that look round with a fan on the
+ground showing what they see (white, reddening while they notice); seen for long enough
+the alarm goes and the job goes loud (a quiet job loses 15 % when it goes loud). The loud
+way: the fight, the drill or the charges (a small blast for the eye and ear where
+`game.destruction` is there), holding the doors against the police, more stars. The bags:
+each one taken slows whoever carries it on foot (down to 45 % of the pace) and the car
+(down to 60 % of the throttle) until the drop; walking away leaves the rest (the take is
+25 % plus 75 % times the share of bags carried). The escape: the getaway car chosen on the
+board, the stars of the approach with road blocks and the helicopter, the switch car (two
+stars fewer: "They are looking for the other car"), lose the rest, the drop.
+
+**The take**: the base for the approach, times the bags, less 5 % a mistake, plus any safe's
+cash; a hand may be caught on the way out (more likely loud, the poorer they are, the more
+damage taken and the more mistakes made: their bag is lost, 12 %); each remaining hand's cut;
+the rest in two equal shares to the two characters (the one not played gets theirs in
+`roster.js`). Measured in the test: the Halcyon Trust quiet with the best crew pays each of
+the two about $60,000; the Central Reserve loud with the cheapest crew about $600,000 each.
+
+**Saving.** Everything is in the plan (`progress.missions.heists[id]`: approach, roles,
+crew, getaway, path, photos, planted car, gear, stage, last split), saved with the rest of
+the missions (no change to the save format). Every set-up and every checkpoint of a job
+asks for an autosave; a job given up or failed at a checkpoint starts there next time
+("Carry on with the job" on the board). Old saves load with no crew progress.
+
+**Places** (`sites.js` `HEIST_SITES`): for each heist the board's marker, the target, the
+switch point, the drop and the gear shop, as rules of `missions/where.js` (district kinds
+`downtown`, `deco`, `marina`, `port`, `towers`, `airport`, `old`, `industry`) with a
+fallback. Another map moves them by editing the table or with
+`game.heistSites = { cr_halcyon: { target: { x, z } } }` before the game starts.
+
+**Frame cost.** Eight camera props and twelve sight fans, made once while the game loads
+and kept hidden (their programs compiled then), lent to the steps and hidden again; a job
+uses at most five guards (the figures the missions already use), six bags and four cars.
+Nothing is drawn or updated when no crew job runs (a timer every 3 s for the messages).
+
+**Not done or not verified.** Played by script (`missions.auto()`), not by hand: how hard
+the sneaking is in the hands of a player was not tried. The guards of the quiet way stand
+and look round (they do not walk patrols) and are the missions' figures with no weapons.
+The board's photos from the scouting are kept only for the session (not in the saved game:
+size). The Sirocco's club is the nearest door tagged as nightlife, which another layout may
+not have (the district rule is used). A race or a shift marker reached during a crew job is
+closed at once; during the other missions it is not (another piece's code).
 
 ## Buildings: inside, the shops, destruction
 
@@ -2873,6 +3341,120 @@ distinct facade looks in a 300 m disc (before and after), windows per facade, te
 detail costs (the same view at `uDetail` 0 to 3) and the buildings' build time; the `gen` group (node only) prints, for nine places, the share of
 buildings with a roof prop and with a roof feature (gable included) and the distinct looks, for this checkout or another (`NH_SRC=<its web/src>`).
 It needs the full build; look at every picture.
+
+### Street props and nature made in Blender (`world/worldmodels.js`, `world/impostor.js`, `web/tools/blender/world/`)
+
+The street furniture the land had as boxes, and the trees, are models made in Blender from
+scripts (original designs; the scripts are the source, the exported files are committed):
+
+| File | Made by | What is in it |
+| --- | --- | --- |
+| `web/models/world/street.glb` | `web/tools/blender/world/street.py` | street lamp (a cast base, a tapered pole, a swept arm with a brace, a shallow head with the lit glass under it), park lamp (a lantern with corner posts and a hat), traffic light (a mast arm with a tie-rod and a street-name blade, housings with three lenses under visors, a backplate with its border, the head on the post, a push-button box), bus shelter (sloping roof with a fascia and a light strip, glass back and side wing in frames, a lit poster in a frame, a slatted bench) and the same shelter without its glass (game/glass.js shows it when the glass has gone), phone box, bollard, cone, road barrier (striped boards on A-frame legs), post box, hydrant, bin, bench, billboard (I-section posts, a framed board with stiffeners, a catwalk with its rail, three lamps), windsock, runway edge light |
+| `web/models/world/trees.glb` | `web/tools/blender/world/trees.py` | a trunk with its limbs for each kind of tree (broadleaf: a flared foot, buttress roots, three or four limbs with side branches; pine: a tapering stem with whorls of branches; cypress: limbs inside the column; palm: a ringed stem and the crown shaft; cactus: a ribbed column with two arms), and where the leaves grow on each (`clusters` in the node's extras) |
+
+`sh web/tools/blender/world/build.sh` makes both again (Blender's `bpy` module from PyPI,
+`uv venv -p 3.11 /tmp/bpyenv && /tmp/bpyenv/bin/python -m pip install bpy`; then
+`web/tools/blender/world/pack.mjs` stores positions as 16-bit numbers, normals and colours as
+8-bit, no textures). Every model is made twice: `<name>_l0`, the detailed level (Medium and
+up) and `<name>_l1`, a lighter one (Low and Very low, and at Medium and High also for the
+street lamps and billboards, which are drawn 300 to 600 m out: a city street has 150 lamps in
+view; `setWorldLod` in `world/worldmodels.js` picks it from the quality the land is built at;
+a change of quality takes effect at the restart the settings already ask for).
+
+Triangles per model (one copy; trees: trunk + leaf cards, and the far version):
+
+| Model | Before (boxes) | Detailed level (Medium+) | Light level (Low, Very low) |
+| --- | --- | --- | --- |
+| LAMP | 84 | 386 | 130 |
+| TLIGHT | 88 | 798 | 242 |
+| BUSSTOP | 84 | 600 | 212 |
+| PHONE | 36 | 536 | 228 |
+| BOLLARD | 36 | 110 | 66 |
+| CONE | 32 | 128 | 68 |
+| BARRIER | 48 | 236 | 132 |
+| MAILBOX | 84 | 160 | 100 |
+| HYDRANT | 262 | 398 | 286 |
+| BIN | 96 | 330 | 174 |
+| BENCH | 108 | 388 | 144 |
+| BILLBOARD | 48 | 664 | 288 |
+| WINDSOCK | 32 | 440 | 206 |
+| RLIGHT | 56 | 108 | 66 |
+| PARK LAMP | 200 | 328 | 186 |
+| broadleaf (trunk + leaves) | 80 + 156 (far 32) | 240 + 184 | 96 + 156 (far 6) |
+| pine | 32 + 144 (far 24) | 150 + 180 | 66 + 144 (far 6) |
+| palm | 224 + 44 (far 108) | 240 + 44 | 60 + 44 (far 6) |
+| cypress | 32 + 88 (far 32) | 132 + 104 | 72 + 88 (far 6) |
+| cactus | 278 + 0 (far 278) | 400 + 0 | 258 + 0 (far 278) |
+
+**Same cost, more shape.** A model's materials carry five numbers (colour, roughness,
+metalness, glow, paint mask) and its vertices the ambient occlusion baked in Blender (rays cast
+against the model and the ground: the foot of a post, the underside of a roof, the inside of a
+visor come out darker). `world/worldmodels.js` turns them into the per-vertex colour and
+material hints the box shapes had (`core/geom.js`), so every model draws with the one prop
+material, the same shader program and the same one instanced draw call per kind of thing as
+before; sizes and the places other code uses (the lamp's head for the glow, the traffic lights'
+lenses for the bulbs, the shelter's glass for game/glass.js, the billboard's face for its
+poster) are those of the boxes they replace, and so are the colliders and how they break.
+The lit glass of lamps, the poster and the runway lights glow at night through the material's
+glow hint (nothing is compiled for it).
+
+**Trees.** The near trees are the Blender trunk and limbs (the bark texture of the full build
+is laid on them as before) and the leaf cards, now in clumps at the ends of the limbs instead
+of on one ball, the lower and inner clumps a little darker (`treeCrownNear` in
+`world/props.js`; 100 cards for a broadleaf, 90 for a pine at the detailed level, 78 and 72 at
+Low, as many as before). The far trees (`world/impostor.js`) are pictures of the near ones:
+at start-up each kind with a crown is drawn once into a small atlas (two views from the side,
+one from above; 64 px a view at Low and Very low, 128 above), read back into an ordinary
+texture (a lost graphics context cannot empty it) and shown on three crossed cards: 6
+triangles a tree instead of 24 to 108, with the same leaves, colours and outline as the tree
+the camera comes up to, swaying with the same wind. One material for all four kinds (one
+shader program, compiled behind the loading screen with the rest).
+
+**Fences by type** (`pbrPlainMaterial` in `world/pbr/misc.js`, full build): the thin boxes
+the land uses as fences are drawn by kind, from their colour: chain-link (a diamond mesh with
+the holes cut out, finer than a pixel it thins out evenly, posts every 3 m, top and bottom
+rails), wire on posts (three wires), ranch rails (three rails on posts), pickets (boards with
+gaps and pointed tops) and close boards (boards with their joints and a capping rail). Same
+geometry, same draw call, same program; the colliders stay the boxes'.
+
+**Airfields.** Runway edge lights have a fitting under their glow (old island strip and
+Meridian International), and windsocks stand by the runways and on the grass airstrips (the
+old orange box is gone). Nothing natural is placed on the airfields (`KEEP_CLEAR`).
+
+**Measured** (full build, software rendering; draw calls and triangles of the whole frame;
+before = the commit this work started from):
+
+| Quality | View | Draw calls before / after | Triangles before / after |
+| --- | --- | --- | --- |
+| verylow | street / chase / high | 112 / 111, 121 / 118, 70 / 69 | 222k / 223k, 271k / 256k, 187k / 181k |
+| low | street / chase / high | 153 / 155, 158 / 157, 99 / 100 | 305k / 301k, 372k / 363k, 268k / 262k |
+| medium | street / chase / high | 157 / 162, 166 / 169, 101 / 102 | 352k / 361k, 434k / 416k, 297k / 290k |
+| high | street / chase / high | 202 / 201, 199 / 202, 137 / 138 | 466k / 449k, 500k / 510k, 361k / 358k |
+| ultra | street / chase / high | 234 / 233, 229 / 230, 163 / 165 | 509k / 542k, 610k / 670k, 408k / 445k |
+
+(`node web/test/budget.mjs --html web/dist/SBS-SandboxSimulator.html`, 480 x 270; draw calls
+move by a few between runs with the people, cars and animals about.) Fewer or as many
+triangles at Very low, Low, Medium and High as before (the far trees' cards and the far traffic
+lights save more than the models add), 6 to 10 % more at Ultra. No draw call and one shader program more (the far trees' cards,
+compiled at start-up). The single HTML file grows by 0.57 MB (46.80 to 47.37 MB: the two model files, 423 KB
+before base64, and the code). The far trees' atlas is 0.7 MB of texture memory at Low and Very low, 2.8 MB above.
+
+**Traffic lights** are drawn with their model out to 70 m (Low), 90 m (Medium), 120 m (High) or
+160 m (Ultra); further off, out to where the plain boxes go, each post stands as five of the
+plain boxes (post, arm, the head over the road and its backplate, the head on the post: 60
+triangles, in the plain boxes' draw call), each a little smaller than the model's part so that
+it stays hidden inside it near the camera. Before, the box shapes (88 triangles) were drawn out
+to 500 m: a city street had 300 of them in view.
+
+**Checked by** `node web/test/streetlook.mjs [--html <build>] [--quality low|high]
+[--places city,suburb,village,farm,forest,beach,park,airfield] [--dist 5,30,100]
+[--hours day,night] [--tag before|after]`: pictures of each place from 5, 30 and 100 m by day and
+night (`web/test/shots/street_<tag>_<level>_<place>_<dist>_<hour>.jpg`), and per view the draw
+calls, triangles, shader programs, street props and tree instances drawn; the programs must
+not grow during the run. Look at the pictures.
+
+**Not verified**: frame times on a real graphics chip (only counts are measured here); how the
+cards' alpha looks with a real GPU's multisampling.
 
 ## Building
 
@@ -3109,9 +3691,11 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | `web/src/audio/` | synthesized sound and radio; `gun_audio.js` (gun sounds, a module of its own that only borrows the audio context) |
 | `web/test/smoke.mjs` | the smoke test |
 | `web/test/reload.mjs` | saved progress across several reloads (see "Saved progress and reloads") |
+| `web/test/heists.mjs` | the crew heists (lite build, 960 x 540, nothing drawn but the pictures): every crew heist and set-up starts with a place and a route, the fixer's first message; the planning board's choices kept over a save; the Halcyon Trust's set-ups by script with a save and a load after each; the job the quiet way and the loud way through the escape, the split against the cuts, the save at every checkpoint; a job resumed at its checkpoint after a load; the bags' weight; free switching; the final heist and the rival crew; the news to the phone and `game.social`; pictures `shots/heists/board.png`, `vault.png`, `getaway.png` (`NH_NOSHOTS=1` none; `all` plays all seven both ways; see "Crew heists") |
 | `web/test/venues.mjs` | walks into a bar, a club, a gym, a bowling alley, an arcade and a cinema and plays every game in them to the end with the real keyboard and mouse; the drink, the fee, the doorman, the hours, the save; what each room costs (see "The going-out places as rooms") |
 | `web/test/playthrough.mjs`, `web/test/lib/playthrough_legs.mjs`, `web/test/playthrough.md` | the play-through: the built game played with real key presses, mouse moves and clicks only (nothing set in the game by the test), a picture at every step; `--list` names the legs, `--build lite`, `--quality medium`, `--size 1920x1080`, `--legs title,foot`; what it found is in `playthrough.md` (see "The play-through") |
 | `web/test/activitymap.mjs` | things to do per square kilometre of the whole map by county, as the big map shows them (`--strict 1`: no empty land square, each county at its target); `--play 1` plays one of each kind of the map's activities through; `--cost 1` the new markers' draw calls and script time (see "Things to do everywhere") |
+| `web/test/activities7.mjs` | plays each of the more things to do once by script (the beach, street life, odd jobs, the off-road park, the raceway, the better fishing, a car meet at night with its drag race, the club's door and VIP room); skills rise, are saved and load, a save without them is as before, the pause menu's skill rows; pictures of surfing, the park, the raceway, the meet, the gym, the club (see "More things to do") |
 | `web/test/device.test.mjs` | 110 renderer strings and the tier rules (run by the smoke test too) |
 | `web/test/audio.mjs`, `web/test/lib/audiotools.mjs` | the sound measurements: WAV writer, levels, spectra, pitch |
 | `web/test/audio/` | the rendered scenes as WAV, `report.md` and `report.json`; `drive.json` from the busy drive |
@@ -3122,6 +3706,9 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | `web/test/music.mjs` | the score and the spoken lines in the real game, speech stubbed: the menu theme, the settings rows, the score rising and falling with the wanted level, no nodes or connections per frame, a stall that skips the radio ahead, lines that never overlap, the Voices volume, a voice per character, the speaker acting, the murmur without voices, a mission scene spoken, and no pile-up over a busy few minutes (`[leakSeconds=180]`; writes `audio/music.json`) |
 | `web/test/dialogue.mjs` | every line the game can say and how it is chosen and delivered: the audit by source, at least 15 situations of 4 variants for each of the four, no line over 90 characters, no duplicate inside a situation, 10,000 draws per list that never repeat inside the window, numbers and symbols spelt out, long lines cut at clauses, the priority and interruption rules, subtitles in step with the voice, a stuck, paused or silent voice recovered, no listener or handler left behind, a 30-minute scripted session (repeats inside five minutes before and after); `node web/test/dialogue.mjs` (stand-in speech, no browser) and with `NH_HTML=...` also the lines in the real game (writes `audio/dialogue.json`) |
 | `web/test/phone.mjs` | the phone, worked with real key presses, clicks, the wheel and a stand-in gamepad: every screen (with a picture of each), waypoints from Map and Jobs, messages (badge, toast, buzz, the first mission's text, a tip), a call, the mechanic, the ambulance, the cab from the kerb to the receipt, the camera and a real download, the radio on foot, how it goes away and where it is refused, the saved state and old saves, and what it costs (see "The phone") |
+| `web/test/phone_look.mjs` | the phone's two looks: for iPhone and Galaxy a picture of the lock screen, the home screen and every app cut to the handset (`shots/phone_look/`), the grid four across and the dock of four, every icon an inline SVG of our own (no pictures), every app opening with its lettering, a banner while the phone is out; the look changed from the phone's Settings app and from the game's settings and kept in localStorage; the handset in the hand taking the Galaxy's shape; no new shader program, nothing left on the screen when put away (about 8 minutes) |
+| `web/test/mymusic.mjs` | My Music: three short WAV files made by the test (tones and noise; tags in a RIFF INFO list, in an "id3 " chunk, and only in the name) added through Spotify's Add songs and the file chooser; titles and artists; the song plays (the element's time, the HUD's "Now playing", sound on the music bus measured by an analyser, none at Music volume 0); pause, next, shuffle, in the car, after switching characters, removing a song; after a reload still there and playing; with IndexedDB refused, the session-only note and playing (about 4 minutes) |
+| `web/test/tags.test.mjs` | the tag reader on files built byte by byte: ID3v2.2/2.3/2.4 (Latin-1, UTF-8, UTF-16), ID3v1, MP4, FLAC, WAV INFO and id3 chunks, names, broken headers (node, instant) |
 | `web/test/studio.mjs` | pictures from the studio: every vehicle in line-ups, close-ups, lamps at night, a damaged car, people and their poses, bikes; with the people pack also `roster` (all hundred people), `faces` (eight close-ups and the expressions), `hair` (styles swinging as the head turns and in wind), `skin` (dry and sweating), `gait` (walk, run and turn from the side), `ground` (feet on steps and a kerb) |
 | `web/test/hair_look.mjs` | hair, looked at and measured (full build, the studio's stage, fixed time steps): four people at a time, each a different cut, put through standing, walking, running, sprinting, turning head and body, jumping, falling, being hit, a car shut and open, a motorbike, swimming, wind, gale, rain, hats and masks, a long way from the camera; numbers for the deepest a strand sits in the body (bar 5 mm), the change of a strand's length (3 %), the hair moving 1.5 s after a stop (0.05 m/s), invalid strands, the frame after a teleport, long frames (0.1, 0.3, 0.5 s) and a change of character, script time a head at 60, 30 and 17 frames a second; a picture of each scene (`<folder>/hair_<scene>_<group>.png`); then the real game: wind and rain from the weather, wet hair, a teleport and a switch (`NH_ONLY=game`). Exit code 1 if a bar is missed |
 | `web/test/anim.mjs` | frame sequences in the game: getting out, getting in, stealing a car, on foot, traffic by day and night |
@@ -3130,6 +3717,8 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | `web/test/straight.test.mjs` | (node, no browser: `node --import ./web/test/lib/three-node.mjs web/test/straight.test.mjs`) six models driven 200 m straight as soft bodies and on the rigid model: roll under 0.5 deg and under 0.3 m to the side; pulling away on a 0.07 deg crossfall, the driven wheels together |
 | `web/test/cars_ground.mjs` | Chromium, the lite build: how every kind of vehicle stands on the ground in the real world, parked cars and traffic as drawn, spawn and teleport, steady driving, turns, braking, hills, crests, a drop and a crash; roll, pitch, the lowest point of the body and of each tyre, printed as tables; screenshots with `NH_SHOTS=1` (see "Cars on the ground") |
 | `web/test/perf.mjs` | triangles, draw calls and frame time in a busy street |
+| `web/test/streetlook.mjs` | street props and nature looked at: eight places from 5, 30 and 100 m by day and night, draw calls, triangles, programs, props and trees drawn per view (see "Street props and nature made in Blender") |
+| `web/test/explosives.mjs` | explosives and launchers: every item bought at Harbor Arms, C-4 on a car (it rides with it) and on a wall set off with I, a mine set off by a passing car, a grenade cooked until it goes off in the hand (N held), a thrown grenade, smoke blocking a line of sight, the homing lock on a car and the rocket that follows, an RPG-7 rocket bringing the helicopter down, a stun grenade whiting the screen out; the script time per frame of smoke in a crowd, five C-4 at once and the rocket into the helicopter (`NH_SHOTS=dir`, `NH_QUALITY=low`) |
 
 ## The minigun (`data/guns.js`, `game/weapons.js`)
 
@@ -3146,6 +3735,64 @@ rounds as it holds (up to five), so 1000 a minute holds at 5 frames a second as 
 a minute and more; slower guns keep their old behaviour exactly). `node web/test/minigun.mjs` (a real
 mouse button held, the rounds counted against the game's clock at about 5 and about 50 frames a second,
 the HUD's count of six digits): 1009 and 1010 rounds a minute.
+
+## Explosives and launchers (`game/ordnance.js`, `data/guns.js`)
+
+Twelve things that go off, sold at Harbor Arms (Guns, the Launchers and Explosives pages; grenades also on the
+Ammunition page). The launchers come with the catalogue like every gun (two rounds each); what is thrown and placed
+is bought one at a time. Every blast goes through `game.destruction.blast()` (buildings, glass, people thrown, cars
+pushed, fire, the helicopter), with its own energy and radius; `ordnance.js` adds cars blown up into burning wrecks
+(`crimes.fire.explode`), officers on foot hurt, a scorch on the ground or the wall it was stuck to (the bullet-hole
+pool), lumps and dust from the destruction pools, more camera shake for a big one, and the crime: an explosion the
+police hear about is a three-star, armed matter.
+
+| Item | Price | Carried | Key | What it does |
+| --- | --- | --- | --- | --- |
+| M67 grenade | $150 | 12 | left mouse in hand, or N from the pocket with anything in hand | hold to cook: the 4 s fuse runs in the hand, beeps each second and faster in the last; held too long it goes off in the hand. A dotted arc shows while it is held (or with right mouse). V: overhand (far) or underhand (a short lob). Bounces off walls, cars and people and rolls. 560 kJ, 8 m |
+| Pipe bomb | $60 | 10 | the same | lit when pressed: a random fuse of 1.6 to 3.4 s; 380 kJ, 6 m, and twelve bits of pipe flying (real bullets of the weapon code) |
+| M18 smoke | $80 | 8 | the same | after 1.5 s a thick cloud 7.5 m across that lasts 25 s and drifts with the wind; nobody sees through it (see below) |
+| M84 stun grenade | $120 | 8 | the same | a white flash and a bang: looked at from near, the screen goes white for up to 5.5 s, the sound is muffled and the ears ring; people who see it stagger with their hands up for 3 to 4.5 s, officers stop shooting for 4 to 5 s |
+| CS tear gas | $100 | 8 | the same | a pale cloud for 18 s: people in it cough, stagger and run out; officers stop at its edge; the player in it coughs, sees a yellow haze and loses a little health |
+| C-4 | $500 | 10 | left mouse or N: on the surface looked at within 2.6 m, else tossed; I sets them off | sticks to the ground, walls, cars (it rides with the car; a traffic car is made a real one) and people; up to 5 out at once. 1900 kJ, 11.5 m: cars within half the radius blow up |
+| Sticky bomb | $300 | 10 | the same; Shift+I sets off the next one in the order they were put down | smaller: 900 kJ, 8 m; up to 5 out |
+| Proximity mine | $400 | 6 | left mouse or N: on the ground in front | arms after 2 s with a two-tone beep, then blinks red; a car, a traffic car or a person within 2 m sets it off (the player only after walking more than 4 m away and coming back). 1200 kJ, 8.5 m; up to 6 down |
+| Satchel charge | $800 | 4 | left mouse or N: on the ground in front | a 10 s timer, beeping each second and four times a second in the last three, a blinking light; 2700 kJ, 13.5 m; up to 3 down |
+| Bazalt RPG-7 | $6,500 (rockets $900, 10 carried) | | left mouse | one rocket at 72 m/s with a smoke trail, a back blast behind the player, a kick; goes off on what it meets: 2500 kJ, 9.5 m; a car hit is a wreck, one rocket brings the police helicopter down |
+| Homing launcher | $12,000 (rockets $1,500, 8 carried) | | right mouse held on a vehicle or the helicopter for 1 s: locked (a ticking tone, then a steady one; the HUD says "LOCKED on ..."); left mouse | the rocket turns towards the target (2.6 rad/s); the helicopter answers a rocket coming for it with flares, which take the rocket half the time |
+| Milkor M32 MGL | $7,500 (40 mm grenades $600 for six, 36 carried) | | left mouse | six rounds in an arc (52 m/s), each goes off where it lands: 650 kJ, 6.5 m |
+
+**The HUD.** The weapon panel shows the item, how many are carried, and on the line under it what the keys do, the
+fuse counting down while a grenade is cooked, how many charges are out, and the homing lock. A grenade thrown with N
+while a gun is in hand shows its fuse on the message line. The wheel has two new sectors, Launchers and Explosives
+(no number key; 1 to 9, 0 and - are as before).
+
+**Smoke and gas are cover.** `game.ordnance.blocks(a, b)` is true when a cloud is between two points; the police
+cars' "can they see him" check (`ai/police.js`), the officers' check before they fire (`ai/officers.js`) and the
+witnesses' and the helicopter's line of sight (`crimes.los`) all ask it. Police cars and vans stop when a cloud is
+6 m ahead of them; the helicopter circles at 70 m instead of 34 while there is a cloud over the player.
+
+**The police and people.** People near a thrown or placed explosive run from it; a blast scares a wide ring. At five
+stars an officer on foot with a clear line, 9 to 28 m away, now and then lobs a grenade back (a 3 % chance a second
+per officer, at most one in the air, then 20 s before the next).
+
+**Keys.** N throws (as before; hold to cook). I is the remote (a free key); Shift+I one sticky bomb. V (the fire
+mode key) switches overhand / underhand. Gamepad: RT throws or places the explosive in hand, d-pad up (the fire mode)
+switches the throw, d-pad down held for half a second is the remote (a tap still reloads).
+
+**Saved.** How many of each are carried is the character's ammunition (`loadout.js`): saved and loaded with it; a
+save from before has none, and hand grenades kept the old way (`progress.grenades`, and missions that hand them out)
+are moved into the pocket. What is lying armed in the world is not saved (a new or loaded game starts with none).
+
+**What it costs.** One pool of 24 meshes for everything in flight or lying armed (the guns' shared material: no new
+program); the clouds are one instanced mesh of camera-facing cards with the destruction smoke's shader (at most 3
+clouds of 5 cards at Low, 4 of 9 at High); the arc is one instanced mesh of 26 dots; blinking lights, the rocket's
+flame and trail, flares and sparks come from the gun effects' pools; no light of its own (the destruction's one
+borrowed lamp, as every blast). Five charges set off together go off 0.06 s apart, so their work is spread over
+frames: at most one charge set off by the remote, a mine or a timer goes off in a frame. Measured with
+`node web/test/explosives.mjs` (script time a frame, software rendering, a busy street): three smoke grenades in a
+crowd 6.0 -> 7.9 ms typical; five C-4 together 7.4 -> 11.5 ms typical, 11.7 -> 17.6 ms for the slowest 1 % (61 ms in one
+frame before the one-a-frame rule); idle, nothing. The costliest single blast is a C-4 against a tall building: about
+60 ms, nearly all of it the building damage of `destruction.js`.
 
 ## When something goes wrong (`game/game.js` `run`, `main.js`, `web/test/resilience.mjs`)
 
@@ -3195,11 +3842,17 @@ worker between frames, and a car the test places somewhere has to be there at on
 | `web/test/shots.mjs` | screenshots from fixed cameras (before / after), with draw calls, triangles and texture memory per view |
 | `web/test/crashlook.mjs` | what a crash looks like: each body type into a wall, a car, onto its roof, at Very low, Low and High, soft bodies on and off; how far the drawn body has moved, panels, glass, lamps, wheels, the engine, the damage over a save, the cost frame by frame (see "Crash damage that shows") |
 | `web/test/crumple.test.mjs` | plain node: the fold of the cheap model by speed and body type, the repair, and that the look a save keeps comes back to the millimetre (for a soft body: the solver's packed state) |
+| `web/test/carao.test.mjs` | plain node: the shading baked in Blender fits every body of the catalogue at every level, and the modelled vehicles have their parts and levels (see "Vehicles modelled in Blender") |
+| `web/test/vehlook.mjs` | pictures of the modelled helicopter, aircraft and boat in the studio near, at each level of detail and at night, and a row of cars with the baked shading; triangles of every level |
 | `web/test/session.mjs` | a scripted five-minute session at Very low, Low, Medium and High, every frame recorded: where the long frames come from (see "Performance: the game's own work in a frame") |
 | `web/test/stutter.mjs` | the frame-time distribution of four legs against the budgets of each quality level, the known causes of long frames each with a check of its own, the busy junction |
 | `web/test/gfx_look.mjs` | the graphics audit: ten scenes at four levels, a picture and the cost of each (draw calls, triangles, programs, texture memory, drawn size, script ms, pixel-cost model) |
 | `web/test/gputime.test.mjs`, `web/test/boost.test.mjs` | no browser: the GPU timer against a fake context; the picture boost goes back before the floor's ladder |
+| `web/test/social.mjs` | social media (parts crash, replay, photo, fame, news, save, cost): a car driven into another in front of pedestrians is filmed (the clip, the handset, facing it) and a clip with a replay record appears with likes that climb; the clip opened from the Feed app with keys plays in the phone frame with the game held and Backspace puts everything back; a camera photo is posted; three clips bring the first fame level and a sponsor; an explosion brings the BREAKING post, the news helicopter (arrives, circles, can be shot down), the van and the TV report; the feed is saved, an old save and rubbish load; the rolling record's cost. Pictures `web/test/shots/social_*.png` |
 | `web/test/budget.mjs` | draw calls and triangles per view against the budgets; `--script 1` the game's own work in a frame as well |
+| `web/test/everglades.mjs` | the Everglades: the Tamiami Trail driven into the swamp, an airboat from the dock to a hammock (slides, no reverse), an alligator that slides away and then bites, spoonbills up at a shot, a car that stalls in a slough and floats in a canal; pictures of the marsh, mangroves, a cypress dome, a gator, flamingos, the airboat and the dock by day, dusk and night (`--quality low|high`) |
+| `web/test/keys.mjs` | the Florida Keys: pictures of the bridges, a key with stilt houses, Key West, Duval Street at night, the reef, the viewpoints (`--quality low/high`); the GPS route from the mainland to Key West with the car on every bridge's deck, traffic, people and police there, a car driven over the Seven Mile Bridge's hump by its own physics, a jet ski rented and ridden; the Keys' activities and collectibles (`--only views,drive,jetski,activities`) |
+| `web/test/budget.mjs --views bridge,bridgehigh` | the same budgets on the Seven Mile Bridge (lots of water, the far view down the chain) |
 | `web/test/floor30.test.mjs` | no browser: the real tuner and floor against a model machine from 0.25x to 5x an HD 620: 1 % low 30 within 20 s, no oscillation, margin, spikes, hand-made settings, saved state, failed tries |
 | `web/test/floorgame.mjs` | the ladder applied in the lite build: no program compiled, settings untouched, the tuner lowers a slow game |
 | `web/test/pacing.test.mjs` | no browser: the pace of frames on screens of 50 to 240 Hz, the measurement of the screen, the tuner's steps down and back up |
@@ -3539,8 +4192,8 @@ in hand; it fails if a shader program is compiled on the way. `node web/test/bod
 
 **T** takes the phone out and puts it away, on foot and in a car (gamepad: **hold the
 d-pad up** for a third of a second; a tap is still the lights in a car and the fire
-mode on foot). It slides up in the bottom right corner as an HTML overlay in the
-game's look; the game keeps running at half speed (the weapon wheel slows it to 15 %),
+mode on foot). It slides up in the bottom right corner as an HTML overlay: a modern
+handset in the look the player picks (iPhone or Samsung Galaxy, below); the game keeps running at half speed (the weapon wheel slows it to 15 %),
 and the character holds a handset: both hands on it on foot, at the ear during a call,
 in the right hand in front of the chest at the wheel.
 
@@ -3565,21 +4218,57 @@ into a car, in the middle of a burglary or a mini-game, during a mission
 acts on release (lights, fire mode) so that holding it can mean the phone. No other
 key changed.
 
+### The looks: iPhone or Samsung Galaxy (`phone/look.js`, `phone/icons.js`)
+
+The player picks the handset in the phone's own **Settings** app or in the game's settings
+(Interface, "Phone"); it is kept with the settings (`phoneLook`, with `phoneWall`, `phoneRing`,
+`phoneVol`, `phoneDark`). Real names are plain lettering; every shape, icon and wallpaper is our
+own drawing (no logos).
+
+| | iPhone (lettered "iPhone 16 Pro") | Samsung Galaxy (lettered "Galaxy S25") |
+| --- | --- | --- |
+| Handset | rounded titanium-grey glass slab, thin black bezel, side buttons | navy frame, squarer corners, side buttons |
+| Camera | a pill at the top of the screen | a punch hole |
+| Status bar | the game's time, four signal bars (fewer far from the city), a battery that runs down with play | the same, with the battery's percentage |
+| Home screen | a clock-and-district widget, a grid of rounded icons four across with their names, page dots, a frosted dock of four (Phone, Messages, Maps, Spotify) | a large clock, a search bar, rounder icons, a dock of four, a three-button navigation bar |
+| App screens | "< Home" / "< Back" and a large bold title | One UI style: a back arrow and a big header that takes the top of the screen |
+
+Taking it out shows the lock screen (the wallpaper, the date and a large clock) that slides up
+and away in 0.7 s; keys work at once underneath. Screens slide in from the right (an app zooms
+in from the home screen) and back from the left (CSS animations). A message that arrives while
+the phone is out drops a banner from the top (the HUD's notification while it is away), with the
+chosen ringtone. Wallpapers: Coastal dusk, Deep water, Northern lights, Graphite, Citrus (CSS
+gradients). Ringtones: three, made by the game's tone generator. Dark mode (on by default) or
+light screens. The handset in the character's hand takes the look's shape and colour (its one
+mesh's geometry is swapped: the Galaxy is taller and has three lenses in a row; still the guns'
+material, so no new shader program). The style sheet is added once at start-up.
+
 ### The apps
 
-Each is a small module in `web/src/game/phone/` added through the registry.
+Each is a small module in `web/src/game/phone/` added through the registry. The internal ids are
+those of before (saves and tests use them); what the home screen letters comes from
+`phone/icons.js` APP_META.
 
-| App | What it shows | Choosing a row |
+| Lettering (id) | What it does | Choosing a row |
 | --- | --- | --- |
-| Map (`map.js`) | the nearest of each kind of place the maps know (`game.blips()`: gun shop, body shop, garage, car and motorbike dealers, shops, banks, fences, chop shops, races, taxi ranks, jobs, sports, bars and clubs, stunt jumps, missions, your home, your car ... about thirty kinds) and the nearest hospital, each with its name and distance, nearest first; the distances are written again once a second | sets the waypoint there (`game.nav.setWaypoint`) |
-| Contacts (`contacts.js`, `services.js`) | the other three characters with what they are doing; the three services; contacts other pieces add; the last eight calls | a character: their story, **Call** (a line in their own voice through `audio/speech.js` with a subtitle, then what they are doing; a murmur where the device has no voice) and the way to where they are. A service: see below |
-| Messages (`messages.js`) | the inbox, newest first, unread ones marked | opens it (and marks it read): the text, **Set the waypoint** if it names a place, Delete |
-| Jobs (`jobs.js`) | the nearest activity or job of each kind (street race, circuit, time trial, drag strip, taxi rank, delivery depot, tow yard, paramedic and fire callouts, bounty, rampage, gym, bowling, fishing ... thirty kinds) with its name, the distance and the player's best there (a time for races, a score otherwise, or how often it was done) | sets the waypoint there |
-| Weather (`weather.js`) | now (picture, words, temperature, wind) and the next six hours for Meridian, Brightwater and Cedar Fork counties | |
-| Bank (`bank.js`) | the character's money and the last twenty sums in and out with the hour and what they were for; with the properties piece (`game.property`), each property owned with its income and what is waiting | Collect (`game.property.collect(id)`) |
-| Camera (`camera.js`) | Take a photo, Take a selfie, the gallery | the viewfinder (below); a photograph: the picture, **Download** (`SBS-photo-N.jpg`), Delete |
-| Radio (`radio.js`) | the nine stations and Off | the station plays through earphones wherever the character is (`audio.radioAnywhere`); in a car it is the car radio's station |
-| Stats (`stats.js`) | **Save now**; progress (time played, the act, missions done, postcards, stunt jumps, packages, places tried); each of the four characters' money, wanted level and record | Save now writes the autosave slot (`game.save('auto')`) and says "Game saved", or why not (never in the air, sinking, half way into a car, down or being arrested: `game.safeToSave()`) |
+| Phone (`contacts`; `contacts.js`, `services.js`) | the other three characters with what they are doing; the three services; contacts other pieces add; recent calls | a character: their story, **Call** and the way to them. A service: see below |
+| Messages (`messages`) | the inbox, newest first, unread ones marked | opens it: the text, **Set the waypoint**, Delete |
+| Maps (`map`; `map.js`, `minimap.js`) | a drawn map round the player (a piece of the island's picture, the route of the waypoint as a blue line, the player's arrow, a scale), then the nearest place of each kind with its distance, then **Directions** | a place: the waypoint there. Directions: a bigger map with the route, the next turn in words and the distance; End the route |
+| Uber (`uber`; `rides.js`) | a small map with the cab coming, the price ($10 and $3 every 100 m), the driver's name and car, how far | **Request a ride**: the cab of services.js |
+| Uber Eats (`ubereats`; `rides.js`) | five dishes from made-up places with price and health; with an order, its state on a small map | an order: paid at once ($4 delivery); 22 s later a courier drives an orange hatchback from 60 to 200 m away to the kerb near the player and hands it over (or after 75 s at the latest): +30 to +75 health, a receipt. One order at a time; not during a mission |
+| Instagram (`instagram`; `social.js`) | the profile (posts, followers, following) and the feed of posts with likes and townsfolk's comments (original lines) | **New post**: a photo from the gallery. Followers grow with fame (stunt jumps, missions done, postcards, the wanted level, time played) and with every post; likes come in over the next minutes of play |
+| Camera (`camera`) | Take a photo, Take a selfie, the gallery | the viewfinder (below) |
+| Photos (`photos`; `social.js`) | the library of photographs | one: the picture, Share to Instagram, Download, Delete |
+| Spotify (`radio`; `spotify.js`) | now playing (title, artist or station, a progress bar), previous / play-pause / next / shuffle, the stations as playlists, My Music | a playlist plays through earphones wherever the character is and is the car radio's station; My Music: Add songs, Add a folder, a song's screen plays or removes it |
+| Cash App (`bank`; `bank.js`) | the money, property income to collect, **Send money** to each of the other three, the last twenty sums | Send: $50 to $5,000, at once (the other character has it when played) |
+| Zillow (`zillow`; `homes.js`) | owned places (a business's safe), the nearest 25 for sale with price and income | owned: Collect. For sale: details, **Buy it** (`property.buy`), Show the way. (The properties piece's own app is kept in the registry and hidden: Zillow covers it) |
+| Carvana (`carvana`; `homes.js`) | the dealers' stock in three lists (everyday, premium and sports, trucks and vans) with prices | a model: five colours to buy in; paid by the dealers' own `buy()` six seconds later, the car handed over at the kerb near the player instead of the showroom's |
+| Find My (`findmy`; `homes.js`) | a small map with the character's car and the other three, each with its distance | the waypoint there |
+| Weather (`weather`) | now and the next six hours for the three counties | |
+| Clock (`clock`; `tools.js`) | the game's time, large; alarms | Add an alarm (a game hour); an alarm on or off. An alarm rings (the ringtone, a banner or a toast) when the game's clock passes its hour, every day; saved with the phone |
+| Settings (`settings`; `tools.js`) | the model, the look, wallpaper, dark mode, ringtone, volume | each changes at once and is kept |
+| Jobs (`jobs`) | the nearest activity or job of each kind | the waypoint there |
+| Stats (`stats`) | **Save now**, progress, each character's numbers | Save now |
 
 **Messages that arrive by themselves.** A mission or heist that has opened and has not
 written yet sends a text from whoever gives it ("Odile Fairweather: I have work: Four
@@ -3687,7 +4376,8 @@ wheel: the public figure surface, so it is the same code for the lite build's bl
 figures and the full build's skinned humans.
 
 **Saved** as the top-level key `phone`: `{ v, id, ear, told, tips, msgs, calls,
-ledger, photos }` (messages with their read marks and waypoints, the call log, the
+ledger, photos, insta, alarms }` (insta: the follower boost and the last four posts' small
+pictures, under 80 KB; alarms: [hour, on]) (messages with their read marks and waypoints, the call log, the
 bank's list, which missions have written, the earphones, the small photographs). A
 save without it, or with rubbish in it, loads with an empty phone.
 
@@ -3701,7 +4391,7 @@ Measured by `web/test/phone.mjs cost` in the lite build with software rendering
 | --- | --- | --- | --- | --- |
 | Put away | 0.2 to 0.4 microseconds (`frame`, `update` and the hands' hook together, the mean of 20,000 calls) | none | none | nothing, except the HUD's "new messages" mark when the number changes |
 | Out, on the home screen | 0.5 to 0.8 microseconds | one for the handset where the figure is drawn; on foot with a gun in hand it takes the gun's place, so the total does not change (98 and 98 measured) | none: the handset uses the guns' material. 109 programs on the title screen, at the start of play and after the whole test | the screen once when it opens; the clock when the minute changes |
-| Out, on Map | 2.6 to 3.1 microseconds (the nearest of each kind is worked out again once a second) | the same | none | the distances that changed, once a second |
+| Out, on Map | 4.3 microseconds since round 6 (2.6 to 3.1 before: the drawn map is redrawn once a second as well as the nearest of each kind) | the same | none | the distances that changed and the small map, once a second |
 | Out, on Messages | 0.2 to 0.5 microseconds | the same | none | the list again when a message arrives |
 | Weather's screen | 2.7 to 5.2 ms when it opens and every thirty seconds while it shows (one run of the simulation ahead for three counties, 21 small pictures); the HUD's own line is 0.06 to 0.12 ms every four seconds | | | the whole screen each time |
 | A photograph | the frame is drawn once more and two JPEGs are made: about one frame's time, once (not measured on a real graphics card) | | | |
@@ -3719,7 +4409,7 @@ the Bank's balance); nothing is written while the phone is away except the HUD's
 ### Test
 
 `NH_HTML=web/dist/SBS-SandboxSimulator-lite.html node web/test/phone.mjs [part ...]`
-(parts: screens, messages, contacts, services, cab, camera, radio, close, pad, save,
+(parts: screens, messages, contacts, services, cab, camera, radio, apps, close, pad, save,
 cost; all of them when none is named; about five minutes: the game runs without drawing between the pictures). It works the phone with
 real key presses, real mouse moves, clicks and wheel steps and a stand-in gamepad, and
 writes a picture of every screen to `web/test/shots/wip_phone_*.png`. It checks: T in
@@ -3734,7 +4424,21 @@ not blank, the gallery, a real download); the radio on foot; Backspace, Esc, bei
 hurt, a mission scene and two refusals; the gamepad; Save now, a reload of the save,
 and saves without a phone or with rubbish in it; and the cost.
 
+Round 6 measured again (`phone.mjs cost`): put away 0.23 microseconds a frame, out on the home
+screen 0.70, on Messages 0.46, 71 draw calls put away and out, 111 shader programs before and
+after (the looks are CSS; the handset's geometry is swapped, its material is the guns'). The
+`apps` part works Uber Eats (order, courier, health, receipt), Cash App (sending $100), Zillow
+(buying), Carvana (the car at the kerb), Find My, Instagram (a post, followers), an alarm and
+the look from Settings.
+
 ### Not done, simplified, not verified
+
+- Round 6: the lock screen does not ask for anything (it slides away by itself, like a face
+  unlock). The Uber Eats courier is the missions' simple driver; one that cannot get through
+  hands the food over after 75 s all the same. In the test the kitchen's wait and the drive
+  were shortened. "Add a folder" works where the browser offers folder picking; on a gamepad the
+  file picker cannot open (browsers open it only on a key press or a click). My Music plays what
+  the browser can decode (MP3, M4A/AAC, WAV, Ogg, Opus, FLAC in Chromium; Safari has no Ogg).
 
 - The cab is driven by the missions' simple route follower with a little care added
   (it holds back behind traffic and steers round a standing car). It does not read
@@ -3754,6 +4458,151 @@ and saves without a phone or with rubbish in it; and the cost.
   skinned hand has not been seen.
 - Nobody has listened to the calls or the buzz; the spoken line was checked as queued
   with its subtitle.
+## Social media, viral clips, the news and fame (`game.social`, `web/src/game/social/`)
+
+**People film what you do.** When the player does something wild where townsfolk can
+see it, one to three people 6 to 50 m away (with nothing in the way) stop, turn to it and
+hold a phone up (the upper-body clip `film`, a handset in the right hand), and the first
+of them says something in their own voice (`audio/speech.js`; the lines are in
+`social/text.js`). A few seconds later what they filmed is a **clip** in the feed.
+
+| What happens | How it is noticed | Kind |
+| --- | --- | --- |
+| The player's car hits another hard | `game.onCarHit`, impact over 9 | crash |
+| The player's car stops dead against something | its speed drops by more than 9 m/s in a frame from over 14 m/s | crash |
+| A jump | the player's car or bike off the ground for more than a second at over 12 m/s | stunt |
+| An explosion | `destruction.blast` with 300 kJ or more (grenades, pumps, cars going up, the helicopter's wreck) | explosion |
+| Gunfire | `police.crime` 'shots', 'shootped', 'shootcop' | shootout |
+| A police chase going past | two stars or more, over 14 m/s, a patrol car within 70 m | chase |
+| A fight | `crimes.report('assault')` (and a killing with a victim) | fight |
+| A car set alight | `crimes.fire.igniteCar` | carfire |
+| A helicopter brought down | `crimes.response.heliDown` | helidown |
+
+The same kind makes a clip at most every 12 s, and any clip at most every 5 s. Other
+pieces can call `game.social.incident(kind, pos, { weight })`.
+
+**The rolling record and the replay** (`social/replay.js`). Ten times a second the last
+twelve seconds are kept in one preallocated ring: the camera, the player (where, which
+way, on foot or which car), the eight nearest vehicles (position and rotation) and the
+sixteen nearest townsfolk (position, heading, how far down, speed, what they are doing).
+No video is captured during play. A clip is a copy of the ring (about 90 KB, the newest six
+clips keep theirs). Opening a clip holds the game (state `modal`) and plays the record
+back in the game's own renderer: every frame the vehicles' visuals, the townsfolk and the
+player are put where the record says (interpolated), the camera stands at a phone's height
+in front of the filmer, follows what happened with a hand's shake and zooms with the
+distance, and an HTML phone frame (9:16, the rest of the screen darkened) shows the
+filmer's `@username`, the caption, the likes climbing, the views, the comments coming in
+and a progress bar. **Space** pauses, **Left/Right** seek two seconds, **R** starts again,
+**Backspace**, **Enter** or **Esc** go back (to the Feed app, if that is where it was
+opened). On closing, everything is put back. The first time a clip is watched, the frame
+just after the moment is taken as its picture (108 x 192 JPEG, about 4 to 7 KB). A clip
+from a saved game has no record: the viewer shows its still picture and says so.
+
+**The feed** (the phone's **Feed** app, `social/feedapp.js`; added only when the phone has
+no app with the id `instagram`, which then reads `game.social` instead). At the top: the
+fame level, followers, how many to the next level and a bar; **Post a photo** (one of the
+camera app's photographs, with one of three captions). Under it the posts, newest first,
+each with its picture or a mark of its kind, `@user`, a badge (CLIP, LIVE, BREAKING, YOU),
+the caption and the likes (written again twice a second). Enter on a clip plays it; on
+anything else it shows the picture, the text, likes, views, the time, the place and the
+comments.
+
+| Post | From | When |
+| --- | --- | --- |
+| Clip | the filmer's username (made from who they are, the same each time) | a filmed moment |
+| Photo | the player (`@mara.mia` and so on, by character) | Post a photo |
+| Town | a townsperson | every 25 to 55 s: the weather as it is (clear, cloud, rain, storm, fog), food spots, traffic, events, nightlife (after dark) |
+| LIVE | a streamer | while one is streaming |
+| BREAKING | channel9news | a news report |
+| Fan, milestone | a fan, the player | a selfie; a new fame level |
+
+**Likes, followers, fame.** A clip's likes are set by its kind and how big it was (and the
+fame already had); they climb over two to three minutes (most in the first), the views
+with them, and bring the clip's followers as they come (a crash about 200, an explosion
+about 380, a helicopter down about 600). A mission done brings 250 or more and a post about
+it. Followers make the level:
+
+| Level | Followers | What changes |
+| --- | --- | --- |
+| 0 Nobody | 0 | |
+| 1 Local face | 500 | a sponsor sends $500 |
+| 2 Known around town | 2,500 | townsfolk recognise the player now and then (every 18 to 40 s on foot): they stop and film; $2,000 |
+| 3 City celebrity | 10,000 | some walk over and ask for a selfie (**E**: a post by the fan, followers); club doormen let the player in free; $6,000 |
+| 4 Viral star | 40,000 | a patrol car within 55 m knows the player whatever they wear; a chase takes a third longer to shake off; $15,000 |
+| 5 Household name | 150,000 | $40,000 |
+
+The sponsors are the game's own local businesses (`data/brands.js` LOCAL), each writing a
+text through `game.phone.notify` with the money.
+
+**Streamers.** Every 70 to 140 s, if none is live, a townsperson 15 to 55 m away stops and
+streams: a phone on a stick held out (the clip `stream`), a LIVE post with a title and a
+viewer count that grows, lines to the chat every 7 to 12 s while the player is within
+28 m (and to the player when they are near and known). Something wild within 45 m: they
+react ("Clip it!"), the viewers jump, and their view is a clip too. The stream ends after
+90 to 150 s or when they are disturbed; the post then says "(was live)".
+
+**The news** (`social/news.js`). A big enough event (an explosion, a helicopter down, a
+chase of three stars, a shoot-out with someone hit, a crash of weight 2.4, a car fire of
+2.2) makes a Channel 9 report 16 to 24 s later (at most one every 100 s):
+
+| What | How |
+| --- | --- |
+| BREAKING post | "BREAKING: EXPLOSION ROCKS ..." with the clip's picture when there is one, a notification |
+| Television | for five minutes the television nearest the player in the building they are in (homes, hotel rooms, and now a set on a wall of every bar: `floorplan.js` vbar) shows it: the frozen frame (or a studio picture), LIVE, the channel's mark, a red BREAKING band, the headline and a yellow ticker that scrolls. One plane with a 512 x 278 canvas over the set's screen, redrawn eight times a second only while it is there |
+| News helicopter | for an explosion, a helicopter down, a chase or a shoot-out: the police helicopter's own model and code (`crime/response.js` `buildHeli`, `heliTest`, `heliSmoke`, `updateHeliWreck` on an object of its own), white and red, no searchlight. It flies in from 330 m, circles the scene 48 m out and 58 m up (over the player during a chase) for 80 to 130 s and leaves. Bullets and blasts reach it through the police helicopter's own tests (wrapped: the nearer of the two is hit); 900 hit points; shot down it smokes, falls, burns ("News helicopter down!") and is a crime |
+| News van | for an explosion, a helicopter down, a car fire or a big crash: a white van driven along the roads by the missions' driver (`missions/actors.js` MissionCars) parks at the kerb near the scene and leaves after a while |
+
+**Saved** as the top-level key `social`: `{ v, followers, peak, nextId, posts, news }`:
+the last 50 posts (kind, user, text, likes, views, comments up to eight, place, time,
+the picture as a small JPEG data URL while all of them stay under 260 KB), followers, the
+highest level reached (the sponsors come once a level) and the report the televisions are
+showing. A save without it loads with an empty feed; rubbish in it is skipped.
+
+**For other pieces:**
+
+```js
+game.social.feed()                       // the posts, newest first: { id, kind, user, text, likes, views, comments, pic, mine, live, hasReplay, ago() }
+game.social.post({ text, pic, user, kind })   // a post (the player's own when no user)
+game.social.open(postOrId)               // play a clip in the viewer (or show a post's picture)
+game.social.on('post' | 'fame' | 'like' | 'news' | 'changed', fn)   game.social.off(name, fn)
+game.social.fame                         // 0 to 5;  .followers, .levelName, .handle
+game.social.incident(kind, pos, { weight })   // something wild happened here (kinds in social/text.js KINDS)
+```
+
+An Instagram app of the phone's piece is given `app.social = game.social` (and
+`app.useSocial(game.social)` is called if it has one); the Feed app is then not added.
+
+**What it costs.**
+
+| What | Cost |
+| --- | --- |
+| The rolling record | a sample (24 things, the camera, the player) 0.005 ms on the build machine, ten a second: under 0.001 ms a frame at 60 fps; the whole system's update 0.001 ms a frame (`social.mjs cost`, 2,000 calls each); a laptop several times slower is still far under the 0.2 ms bar |
+| Filmers, likes, the town, fans, streamers | timers twice a second, a few people at most; no allocation per frame |
+| Handsets | up to four small meshes in the guns' material and one stick, drawn only in a hand: no new shader program |
+| News helicopter, television plane | made while the game loads (compiled in the warm-up frame), drawn only while there |
+| A clip | about 90 KB of memory while its record is kept (six at most) |
+| The replay | the game is held: a normal frame's drawing, the posing of up to 24 things |
+
+**Test.** `node web/test/social.mjs [crash replay photo fame news save cost]`: see the table in "The test".
+
+**Not done, simplified, not verified.**
+- The replay shows what the record holds: vehicles near the player, the townsfolk, the
+  player and the camera. Traffic cars that never woke, fire, smoke, debris, the
+  explosion's flash and the sound are not replayed (the fire and smoke show as they are now).
+- The player at the wheel is seen in the replay only when they are still in the same car;
+  on foot now and driving then, the figure is hidden (they were inside the car).
+- A clip's picture is taken the first time it is watched (rendering one during play would
+  cost a frame); until then the feed shows a mark of its kind. (Needs Discussion)
+- The televisions show the news only in the building the player is in, on the furniture
+  sets of the interiors; the sets of buildings that are not open are not drawn at all.
+- A fan who comes over for a selfie glides at walking pace to the player (the pavement
+  walker cannot walk anywhere else); the selfie is a post without a picture.
+- Nobody has listened to the lines; they were checked as queued like the other townsfolk's.
+- The full build (skinned humans) was not built: how the handset and the stick sit in a
+  skinned hand has not been seen.
+- The Instagram app of the phone's piece is being made at the same time; how it shows
+  clips (and whether it calls `game.social.open()` for the replay) is up to it. (Needs Discussion)
+
 ## Clothes, barbers and tattoos (`web/src/game/style.js`)
 
 Clothes shops in four price bands, barbers and tattoo parlours in all three counties for
@@ -3953,6 +4802,131 @@ were not shaped for. Ink is 512 pixels across the whole body on the lower qualit
 bold designs read, fine ones blur; at the far level of detail (the painted stand-in)
 ink and gloves are not drawn. The keepers' lines are spoken by the speech synthesiser
 of the page where there is one. Frame rates on a real graphics card were not measured.
+
+## Real stores, real clothing brands and Miami (`game/stores.js`, `data/chains.js`, `data/clothing_brands.js`, `data/miami.js`)
+
+The owner asked for real places (Walmart, Target ...), real clothes and Miami. Real names are
+lettering; a store's colours are plain paint on its sign box and colour band. Later in the round
+the owner approved brand marks for this private build: `data/logos.js` draws 37 of them in code
+(below); nothing is copied artwork and no image file is downloaded.
+
+| File | What it does |
+| --- | --- |
+| `data/chains.js` | the 18 chains: Walmart, Target, Publix, Best Buy, Apple, The Home Depot, AutoZone, CVS, Walgreens, 7-Eleven, Wawa, McDonald's, Chick-fil-A, Taco Bell, Starbucks, and the petrol stations' shops Shell, Chevron, Exxon. Each: name, sign colours, colour band, what the building is inside (shop, restaurant, petrol station shop), map kind, catalogue in dollars. The phones a store sells. The sign colours of the other real names of the sign atlas. Plain data |
+| `game/storesites.js` | where the 59 stores are, by rule from the plan (county, kind of district, class of road; big boxes on avenues, at least one of every chain), like the clothes shops. Plain data |
+| `game/stores.js` | `game.stores`: the rings at the doors, the blips, binding a store to a building (`game.places.set`: the chain's name over the door in its colours, the room inside), the menu, what a thing bought does, the phone's look |
+| `data/clothing_brands.js` | real brands over the clothes catalogue (`styledata.js` is not rewritten): brand, model and price for 96 item ids, 20 new items (Nike Air Force 1 in black, Jordan 4 and 1, Adidas Samba and Yeezy Slide, New Balance 550, Vans Sk8-Hi, Puma Suede, Supreme and Essentials hoodies, Gallery Dept, Chrome Hearts, Off-White, Balenciaga, a Moncler puffer, a Canada Goose bomber, a Louis Vuitton backpack ...), and the brand stores the 18 clothes shops become |
+| `data/miami.js` | the Miami names: districts, counties, landmarks, the sea, the police, the main roads (`streetName`), Florida plates, and `miamify(text)` for the old names in any text |
+| `data/miami_apply.js` | imported first by `game.js`: puts the Miami names into the missions, the story, the cast, people's and the phone's lines and the DJs' lines (strings only, never a key or an id); `installMiami(game)` does the places named while the map is built |
+
+**What a store sells and what it does.** E at the ring at the door, or at the counter in its
+room, opens the menu (the small panel, `game.panel`), by aisle. Food and drink give health back
+(a Big Mac meal +45, a Publix chicken tender sub +40, a Slurpee +8, a first aid kit full health);
+clothes go to the wardrobe (`game.style`); a phone (prepaid flip, Samsung Galaxy S24, Google Pixel 9,
+iPhone 16 in three colours) changes the phone's case and frame (`progress.phoneModel`, saved);
+tools are the crime system's (crowbar, knife, petrol can, grill lighter, spray paint, a baseball
+bat); AutoZone repairs the car you came in or washes it; Walmart's and Target's clothing aisle
+opens the clothes screen with Target's clothes. Prices are in dollars.
+
+| | Miami | West Dade | South Dade |
+| --- | --- | --- | --- |
+| Walmart / Target / Publix | 1 / 2 / 3 | 2 / 2 / 3 | 1 / 0 / 1 |
+| Best Buy / Apple / The Home Depot / AutoZone | 1 / 1 / 1 / 2 | 1 / 0 / 1 / 1 | 0 / 0 / 0 / 1 |
+| CVS / Walgreens / 7-Eleven / Wawa | 2 / 2 / 3 / 2 | 1 / 2 / 1 / 2 | 0 / 1 / 0 / 1 |
+| McDonald's / Chick-fil-A / Taco Bell / Starbucks | 3 / 2 / 2 / 3 | 2 / 2 / 1 / 2 | 1 / 0 / 0 / 0 |
+
+(asked for; what fits on the map is placed: 59 on the standard map, `stores.mjs` prints them.)
+On the maps: three kinds for the legend (Stores; Pharmacies and convenience stores; Food and
+coffee), each blip with the store's real name, so the phone's Maps list shows them too. Every
+other building with an ordinary shop, cafe or petrol station shop downstairs opens as a chain
+as well: the robbery shop's name where the crimes chose it (they are 7-Eleven, Wawa, CVS and
+Walgreens now), else the chain whose sign stands on its front, else one by its id. Robbing a
+store works as before (`crime/robbery.js` reads the tills and keepers of the room).
+
+**Signs.** Each chain looks the same everywhere: the sign atlas (`world/textures.js`) paints a
+chain's name in its own colours (Walmart blue and yellow, Target red, Publix green ...), the
+same 2048 x 3060 texture as before cut into 36 rows instead of 30, so 144 signs fit (there were
+121 names for 120 places: the last one showed the first). The petrol canopies carry Shell,
+Chevron or Exxon and the chain's colour band; the malls' two anchors are Walmart, Target, Best
+Buy, Publix or The Home Depot; the old town's (Little Haiti's) shop fronts have one sign in two in Spanish
+(Cafe Cubano, Ventanita, Farmacia, Panaderia, Bodega, Lavanderia); the neon atlas has
+LAVANDERIA and CAFECITO; some signs say something else (`brands.js SIGN_TEXT`:
+Miami-Dade Police; the invented burger, taco and chicken places as McDonald's, Taco Bell and
+Chick-fil-A).
+
+**Brand marks** (`data/logos.js`, the "Brand logos" setting, on by default). Each mark is a
+few flat canvas shapes in the brand's colours, drawn in code: the store chains (Walmart, Target,
+Best Buy, The Home Depot, CVS, Walgreens, 7-Eleven, Wawa, Publix, AutoZone, Apple, Starbucks,
+McDonald's, Chick-fil-A, Taco Bell, Burger King, KFC, Subway, Dunkin'), the petrol brands (Shell,
+Chevron, Exxon, BP, Texaco) and the clothes (Nike, Jordan, Adidas, Puma, New Balance, Converse,
+Vans, The North Face, Supreme, Champion, Ralph Lauren, Gucci, Louis Vuitton). `logoFor(name)`
+(any spelling) gives `{ id, name, draw(ctx, x, y, size) }` or null; `logoCanvas`,
+`logoDataURL` and `drawLogo` for other code (the phone's icons, the real quarter's shops).
+Where they show: on a white badge beside the name in the sign atlas (every shop front, the
+malls' anchors, the petrol canopies and their pole signs; drawn once at load into the same
+texture: no draw call, no texture more), at both ends of a store's board over its door, in the
+store menu's header, beside a brand store's name and beside every branded item in the clothes
+screen, and as the blip of every store and brand clothes shop on the maps and the phone's map.
+Off: lettering only (the sign atlas at the next start, the rest at once). Not done: marks
+printed on the clothes the people wear (there is no print or texture path on the clothes: they
+are plain colours; adding one is the people models' work).
+
+**The hook for the building pieces.** A building a store takes gets `chain` (the chain's id)
+and `chainBand` (its colour) on its record (`interiors.reg.rec(id)`, the `world.content.boxes`
+entry), and `interiors.reg.special.get(id).chain`. `game.stores.chainAt(x, z)` gives the chain
+of the store nearest a point. Building geometry is not changed by this piece.
+
+**Clothes.** The clothes keep their ids (saves load); the name is now brand and model
+("Nike Air Force 1 '07 (white)", "Jordan 4 Retro (fire red)", "Gucci Tailored Jacket
+(midnight)"), and the brand sets the price: luxury is dear (Gucci, Louis Vuitton, Balenciaga,
+Chrome Hearts, Off-White, Moncler, Canada Goose: $390 to $4,800). The clothes shops are brand
+stores: Target and Foot Locker (the discount band), Nike, Supreme, Foot Locker and Ralph Lauren
+(the high street), Gucci and Louis Vuitton (designer, Miami only), Carhartt (work wear, South
+Dade only). Each sells its brands (Nike: Nike and Jordan; Foot Locker: the trainer brands;
+Supreme: Supreme, Stussy, Essentials, Gallery Dept; Gucci and Louis Vuitton: the luxury houses)
+and, where it has them, the plain things of its band (`style.js sells`).
+
+**Miami.** The city is Miami, the counties Miami-Dade, West Dade (Kendall, Doral, Hialeah)
+and South Dade (Homestead and the Everglades edge). The six coastal districts (Coral Beach,
+Palm Isles, Bayfront, Seaport, Meridian International, Founders Park) keep their names, signs,
+streets and look and get no stores: a real-layout Miami quarter from map data (South Beach,
+the causeways and islands, PortMiami, Downtown, Brickell, Wynwood, Little Havana) replaces them
+in another piece of work, which names them. The other districts take Miami-area names that do
+not clash with that quarter's: Downtown Core is Coral Gables, the Old Quarter Little Haiti, the
+Boardwalk Key Biscayne, Sunset Hills Pinecrest, Pine Ridge Coconut Grove, the Rustbelt Medley,
+the Airfield Tamiami Airfield, Northgate Allapattah, Foundry Row Opa-locka, Midtown Midtown
+Miami, Uptown North Miami, College Park University Park, Ironworks Little River; Brightwater is
+Kendall, Maple Glen Doral, Fairview Hialeah, Northshore Aventura; Cedar Fork Homestead, Amber
+Fields Redland, Blackpine Forest the Everglades (all in `miami.js DISTRICT_NAMES`;
+`DISTRICTS[i].old` keeps the old name). Streets: I-95, the Dolphin Expressway, Florida's
+Turnpike, US-1 and US-27 on the five highways; Miracle Mile and Ponce de Leon Boulevard in
+Coral Gables, NE 54th Street and NE 2nd Avenue in Little Haiti, Crandon Boulevard and the
+Rickenbacker Causeway at Key Biscayne, Old Cutler Road, Krome Avenue, Mowry Drive; elsewhere
+Miami's numbered grid (NW 36th Street, SW 137th Avenue ...). The sea is Biscayne Bay, the
+police Miami-Dade Police, the ambulance Miami-Dade Fire Rescue, the loading screen and the save
+line say Miami, the cars wear Florida plates. The look, at the same counts: the street trees of
+Coral Gables (the old downtown) are all palms, hotel neon is pink, cyan and violet, the old
+town's signs are half Spanish, the game's own calendar is warm all year with clearer skies (a
+season named by hand keeps the old temperate one: the weather test).
+
+**For the real quarter's shops.** `chainByName(name)` (`data/chains.js`) and
+`storeByName(name)` (`data/clothing_brands.js`) take any spelling ('walmart', 'Wal-Mart',
+'7-eleven', "McDonald's", 'The Home Depot', 'nike', 'Foot Locker'); `game.stores.openChain(name)`
+opens that catalogue (a clothes brand opens the clothes screen with its things); a building
+whose interiors record or `reg.special` entry has a `chain` or `brand` field opens that menu at
+its counter by itself.
+
+**Cost.** Nothing per frame grows: the stores' near list and rings are worked out twice a
+second (one instanced mesh, the clothes shops' ring material, one draw call when a ring is in
+sight); the menu is HTML made only while open; no new shader program (`stores.mjs` counts
+them). The sign atlas is the same size. Placing the stores: under 5 ms at load.
+
+**Tests.** `node web/test/stores.mjs [folder]`: counts the stores and the chains, the blips,
+the robbery shops' names, the brand stores and prices; walks into a Walmart (a chicken: health;
+a Samsung Galaxy: the phone's look), the counter of its room, a Target (a cap to the wardrobe,
+the clothing aisle), a Nike store (Jordan 4 bought and worn); the HUD's names; no program
+compiled. `node web/test/miami_look.mjs [--quality low] [--places gables,haiti,biscayne,kendall,sobe,brickell]`:
+pictures by day and by night (`web/test/shots/miami_*.jpg`) and the district and street names at each.
 
 ## Waypoints and directions (`game.nav`, `web/src/game/nav.js`)
 
@@ -5415,6 +6389,71 @@ keep a model to 1-2 MB); nothing is embedded if the folder is empty or missing.
 This path has been run only against a small test model made by a script, not against a
 real downloaded or generated car.
 
+## Vehicles modelled in Blender (round 5)
+
+Blender's Python module (`bpy` 5.0, headless, installed with
+`uv venv -p 3.11 /tmp/bpyenv && uv pip install --python /tmp/bpyenv/bin/python bpy`) does two
+jobs for the vehicles. The scripts are in `web/tools/blender/cars/` and are the source of
+what is in `web/models/cars/` (tracked in git; the build embeds it, lite build included;
+`--no-vehicle-models` leaves it out).
+
+**1. Shading baked into every generated car body** (`ao/<id>.ao`, `src/vehicles/carao.js`).
+The 144 bodies of the catalogue stay as the generator grows them (their doors, panels,
+glass, lamps, interiors and wheels, and everything that works on them: paint, body shop,
+both crash models, breaking glass, loose panels). Blender's Cycles renderer bakes ambient
+occlusion (how much of the sky each point sees, with the road under the car and the
+wheels in place, the glass left out so that light reaches the cabin) for every vertex of
+every piece of the full, mid and far bodies; the game multiplies the vertex colour by it
+when a body is grown, so the paint (colour times paint) darkens too: wheel arches, panel
+gaps, grille openings, the lower doors and sills, under the bumpers, the underside and
+the cabin. Lamps keep their colour. Cost while playing: nothing drawn more (no triangles,
+no textures, no shader); a few milliseconds to open a model's table the first time one of
+its bodies is grown (in the worker that grows bodies, which the page hands the tables).
+
+    node --import ./web/test/lib/three-node.mjs web/tools/blender/cars/dump_bodies.mjs /tmp/bodies all
+    /tmp/bpyenv/bin/python web/tools/blender/cars/bake_ao.py /tmp/bodies web/models/cars/ao all [samples]
+
+`dump_bodies.mjs` writes each model's pieces as triangle lists in the order the game grows
+them; `bake_ao.py` bakes them (128 samples, 1.1 m reach), averages the corners of
+neighbouring triangles at one point (no noise, no seams), keeps 32 steps and deflates the
+file (about 15-20 KB a model, 2.3 MB for all 144). A table that no longer fits a body (the
+generator was changed after the bake) is ignored for that level, and
+`web/test/carao.test.mjs` fails: re-run the two lines above. The traffic body
+(`wholeBody`, `trafficCut`) still recognises the hidden triangles by their colours as
+grown, so the near traffic level keeps exactly its triangles.
+
+**2. Modelled vehicles** (`<name>.glb`, `src/vehicles/vehglb.js`), made by
+`build_vehicles.py` (original designs, no real makes or logos):
+
+| Model | Used for | Parts | Triangles, full / mid / far | Detail switches at |
+| --- | --- | --- | --- | --- |
+| `heli` | the police helicopter (`crime/response.js`) | body, rotor (four twisted blades on a hub), tail rotor; canopy and door windows, skids with cross tubes and steps, searchlight housing with a lit lens, camera turret, engine cowling with intakes and exhausts, fin, stabiliser with end plates, red/green/white lamps, red beacons and police-blue lamps that flash, seats and panel inside | body 5,608 / 1,570 / 306, rotor 476 / 132 / 118, tail rotor 132 / 36 / 32 | 45 m, 140 m |
+| `lightplane` | the light aircraft (`vehicles/plane.js`, type 0) | body, propeller; high tapered wing on struts, windscreen and side windows, stripe, tail with fin and stabiliser, wheels in spats, nose leg, spinner, cowl louvres and exhaust, lamps, seats and panel inside | body 7,472 / 2,240 / 513, propeller 184 / 54 / 46 | 70 m, 200 m |
+| `boat` | the centre-console boat (`vehicles/boat.js`, type 1) | body: V hull with chines, raked bow, boot stripe and bottom paint, deck with gunwale caps, console with screen, T-top on four posts, leaning post and cushions, bow seat, bow rail, twin outboards, cleats, lamps | 1,753 / 521 / 114 | 60 m, 180 m |
+
+Each file has nodes `LOD0_<part>`, `LOD1_<part>`, `LOD2_<part>` (the mid and far levels are
+Blender's decimation of the full one, made after the bake so they keep its shading); a
+turning part's origin is its hub. `vehglb.js` turns every mesh into the vertex format of
+the one car material (position, normal, colour, aMat): the material's name says what the
+surface is (`PAINT` takes the vehicle's paint; `GLASS`; `GLOW_R`, `GLOW_G`, `GLOW_W` always
+lit; `SIREN_R`, `SIREN_B` flash with the siren; `LAMP_HEAD`; any other name is a plain
+surface with that material's colour, roughness and metalness), and the vertex colour is the
+baked shading. So these vehicles are drawn by the shader that already draws every car: no
+new shader program, one draw call per part (`THREE.LOD` picks the level). The helicopter
+went from 16 draw calls (boxes, spheres and cylinders in three materials) to 3. It is
+charred when shot down as before (the material's colour), and the ray test against it
+(`heliTest`: two spheres round the body and the tail boom) is unchanged: the model has
+the old one's size and place (body round the origin, boom to z = -5.6, rotor hub at
+(0, 1.64, 0.2)). Without the files (a build with `--no-vehicle-models`) the old shapes
+are used.
+
+    /tmp/bpyenv/bin/python web/tools/blender/cars/build_vehicles.py web/models/cars heli,lightplane,boat
+    /tmp/bpyenv/bin/python web/tools/blender/cars/preview.py web/models/cars/heli.glb /tmp/heli   (Cycles pictures of each level)
+    node web/build.mjs --lite && node web/test/vehlook.mjs     (the models in the game's renderer, near, mid, far, day and night)
+
+Not done (see `REPORT-sbs-r5-cars.md`): new bodies for the cars themselves, the jets, the
+jet ski and the motorbikes.
+
 ## Deforming a vehicle with a cage (for the soft-body solver)
 
 `web/src/vehicles/cage.js` has two ways in.
@@ -5552,6 +6591,39 @@ and skin follow the descriptions written for them in `roster.js`.
 | Medium | 2, to 7 m | 10, to 18 m | 1, 2,500 | the same |
 | High | 4, to 9 m | 20, to 28 m | 2, 5,000 | the same |
 | Ultra | 6, to 11 m | 30, to 36 m | 4, 5,000 | the same |
+
+**Round 5: detail made in Blender, at the same cost.** The generators are in
+`web/tools/blender/people/` (Blender's Python module, `bpy` 5.0; they read the MakeHuman sources
+that `fetch_assets.mjs` downloads) and what they make is committed in `web/models/people/`.
+`build.mjs` (`peopleModels`) puts those files into the people pack's own index, so the lite build
+has none of them; `humanpack.js` and `peoplemodels.js` read them.
+
+| File (web/models/people/) | Made by | What it is | How the game uses it | Cost in play |
+| --- | --- | --- | --- | --- |
+| `detail_skin_ao.webp` (32 KB) | `skin_ao.py` | ambient occlusion of the base mesh in the skin layout: ears, nostrils, eye sockets, the line of the lips, between the fingers and toes, armpits | multiplied into each of the 16 skin textures once while loading (a little warmer in the creases) | none (same textures) |
+| `detail_outfit_<outfit>.webp` (12, 8 to 15 KB) | `outfit_detail.py` | each outfit hung on the body, a folded copy (bunched at elbows, knees, waist, armpits and over the shoes), its occlusion and fold shading baked onto the plain cloth, seam lines and stitches along the borders of the texture's pieces | multiplied into the outfit's texture once; folds survive any dye (tints follow brightness) | none |
+| `detail_far_shade.webp` (10 KB) | `far_detail.py` | a long-sleeved shirt, trousers and running shoes, folded, their shading baked into the BODY's layout: collar, belt line, folds at elbows and knees, toe and heel of the shoe | kept in the skin textures' alpha (unused before); the far level shades its painted clothes by it | none |
+| `shoes.glb` (745 KB) | `shoes.py`, `quantize_glb.mjs` | six original shoes: loafers, running shoes, work boots, laced leather shoes, trainers, canvas shoes; a loft of cross sections measured from the foot and smoothed, a separate wider sole, laces, toe caps, seams, stitches and tread painted and baked with their occlusion into a 256 px texture each; a mid level by decimation | replace the pack's `shoes01` .. `shoes06` under the same names (every shop item and townsperson keeps its shoes); fitted to the foot by five anchors heel to toe (they stretch and bend at the ball with the foot, keep their smooth shape on every body) | fewer triangles than before (below) |
+
+The far level (everyone past the nearest few; at Low, past 4 people or 12 m) used to paint its
+clothes by numbers per vertex of a 741-polygon body, so every collar, sleeve and hem zigzagged
+across its triangles and the clothes looked like body paint. Now where clothes reach is read from
+a small texture made while loading (`farCoverage`, 256 x 256, 256 KB, no mipmaps) from the
+13,000-vertex base mesh: the edges are smooth curves a pixel soft, a hem or collar is a thin
+darker line, a belt line sits at the waist, and the cloth is shaded by `detail_far_shade`. The
+same 741 polygons and the same draw calls.
+
+| Shoe | Triangles before (near / mid) | After (near / mid) |
+| --- | --- | --- |
+| shoes01, shoes04 | 3,320 / 995 | 2,896 / 868 |
+| shoes02, shoes05, shoes06 | 3,064 / 918 | 2,896 / 868 |
+| shoes03 (boots) | 4,128 / 1,237 | 3,424 / 1,026 |
+
+To make them again (after `node web/tools/fetch_assets.mjs`):
+
+    uv venv -p 3.11 /tmp/bpyenv && uv pip install --python /tmp/bpyenv/bin/python bpy
+    for s in skin_ao outfit_detail far_detail shoes; do /tmp/bpyenv/bin/python web/tools/blender/people/$s.py; done
+    python3 -I web/tools/blender/people/to_webp.py
 
 Hair goes from strands to cards (a few hundred wide ribbons from the same guides) to a
 shell (under a hundred, to 55 m) to the hair painted on the scalp; the count shrinks and
@@ -5708,7 +6780,7 @@ spray, give, handsup, jab, pick. Whole-body clips (`CLIPS`): stand, gait, air, l
 down, getUp, sit, drive, ride, cower, swim. Added by deaths.js and reloads.js: whole-body death (arg { cause,
 side }), crouch, crouchRun, fallFlail, landHard, wade, vault; upper-body duck, reloadHold,
 reload_pistol, reload_revolver, reload_rifle, reload_shotgun, reload_bolt, reload_mg, draw,
-holster. `game.deaths.shotsFired(x, z, loudness)` sends the townsfolk near a point to cover. Face clips (`FACE_CLIPS`): neutral, smile,
+holster. Added by social/social.js: upper-body film (a phone held up in both hands, at the eyes) and stream (a phone on a stick held out, talking to it). `game.deaths.shotsFired(x, z, loudness)` sends the townsfolk near a point to cover. Face clips (`FACE_CLIPS`): neutral, smile,
 anger, fear, pain, talk. One-shots (fire, reload, shrug, push, swing, stab, throw, give,
 jab) return to what they interrupted.
 
@@ -5816,6 +6888,8 @@ cars alone:
 | Street of 30, high | 141,082 tris, 48 calls | 138,748 tris, 49 calls |
 | Car park of 80, low | 193,576 tris, 90 calls | 159,677 tris, 90 calls |
 | Car park of 80, high | 305,510 tris, 103 calls | 284,451 tris, 105 calls |
+
+The test also counts a busy street of 40 cars (round 5): 59,690 triangles in 30 draw calls at Low, 142,860 in 59 at High, the same with the shading baked in Blender (see "Vehicles modelled in Blender") as without.
 
 Script time of each frame (nothing drawn: `NH_NODRAW=1`) for 150-175 frames from the
 start of play, driving down the street while traffic and parked cars come into view, one

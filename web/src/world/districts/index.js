@@ -21,18 +21,20 @@ import { hash2 } from '../../core/rng.js';
 import { meridianGenerators } from './meridian.js';
 import { suburbanGenerators } from './suburban.js';
 import { ruralGenerators } from './rural.js';
+import { keysGenerators } from './keys.js';
 
 import { FLAG } from './local.js';
 export { FLAG };
 
 const ROUTE12 = HIGHWAYS.find((h) => h.name === 'Route 12').idx;
-const NEW_KINDS = new Set(['deco', 'marina', 'towers', 'port', 'airport', 'civic']);
+const NEW_KINDS = new Set(['deco', 'marina', 'towers', 'port', 'airport', 'civic', 'key', 'keytown']);
 
 export function districtGenerators(G) {
     const { plan, rng, H, seed, special, cellAt, prop, plain, cyl, PROP } = G;
     G.lakeLevel = () => 0;
     const M = meridianGenerators(G), S = suburbanGenerators(G), R = ruralGenerators(G);
     const blocks = new Map();       // lot of the block's first lot -> { x0, z0, x1, z1, face, lots }
+    const K = keysGenerators(G, { M, S, R, blocks });       // the Florida Keys (keys.js)
 
     // ------------------------------------------------------------ blocks of lots
     // The lots joined to r by sides with no road, up to `max` of them in a rectangle of
@@ -112,6 +114,7 @@ export function districtGenerators(G) {
         place('hospital2', ...near(32, 300, 200), inD(32));
         place('police2', ...near(30, 200, -420), inD(30));
         place('fire', ...near(35, 400, 250), inD(35));
+        K.places(place, takeBlock);
     }
 
     // ------------------------------------------------------------ before a lot is built
@@ -119,6 +122,7 @@ export function districtGenerators(G) {
     const corner = (r) => (majorRoad(r.N) || majorRoad(r.S)) && (majorRoad(r.W) || majorRoad(r.E)) && r.w > 28 && r.d > 28;
     const onHighway = (r) => [r.N, r.S, r.E, r.W].some((e) => e && e.cls === ROAD.HIGHWAY.id);
     function claim(r, ds) {
+        if (ds.keys && K.claim(r, ds)) return true;
         // the airport's field, whatever the district (its edge may cross into the next)
         if (M.inField(r.cx, r.cz)) { M.airfield(r); return true; }
         const sp = special.get(r.lot);
@@ -170,9 +174,12 @@ export function districtGenerators(G) {
             case 'airport': return M.airportTown(r, ds);
             case 'civic': return M.civic(r, ds);
             case 'marina': return M.marina(r, ds);
+            case 'key': return K.key(r, ds);
+            case 'keytown': return K.keytown(r, ds);
         }
     }
     function coast(r, kind) {
+        if (kind === 'key' || kind === 'keytown') return K.coast(r);
         if (kind === 'deco' || kind === 'beach' && !isOldIsland(r)) { M.beach(r); return true; }
         if (kind === 'marina') { M.marinaShore(r); return true; }
         if (kind === 'port') { M.quay(r); return true; }
@@ -323,6 +330,7 @@ export function districtGenerators(G) {
             C.spots.planes.push({ x, z, y: H(x, z), yaw: along ? Math.PI / 2 : 0, kind: 0 });
             (C.spots.strips || (C.spots.strips = [])).push({ x0: along ? q.x0 + 10 : q.cx, z0: along ? q.cz : q.z0 + 10, x1: along ? q.x1 - 10 : q.cx, z1: along ? q.cz : q.z1 - 10 });
         }
+        K.spots(C, add);
         void GRID;
     }
 

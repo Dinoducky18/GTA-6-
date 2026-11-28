@@ -8,6 +8,7 @@ import { Rng, clamp } from '../core/rng.js';
 import { makeTextTexture } from '../world/textures.js';
 import { CountyActivities } from './activities_county.js';
 import { MapActivities } from './activities_map.js';
+import { KeysActivities } from './keys.js';
 
 const RACE_NAMES = ['Harbor Sprint', 'Old Town Dash', 'Hill Climb', 'Ridge Run', 'Rust Run', 'Island Grand Prix'];
 // What a marker is on the maps: the legend's kind, an icon, a colour, a name.
@@ -61,6 +62,8 @@ export class Activities {
         this.county = new CountyActivities(this);
         // and many more, over the whole map, placed by rule (actsites.js, activities_map.js)
         try { this.map = new MapActivities(this); } catch (e) { console.warn('map activities', e); this.map = null; }
+        // and the Florida Keys' own (keys.js)
+        try { this.keys = new KeysActivities(this); } catch (e) { console.warn('keys activities', e); this.keys = null; }
         // no parked car sits in a marker's ring
         if (game.parked) for (const m of this.markers) if (!m.hidden && m.type !== 'card') game.parked.clearAround(m.x, m.z, m.r + 1.5);
     }
@@ -550,6 +553,7 @@ export class Activities {
         this.updateCards(dt);
         if (this.county) this.county.update(dt);
         if (this.map) this.map.update(dt);
+        if (this.keys) this.keys.update(dt);
         this.updateStunts(dt);
         this.gpsTarget = null;
         if (this.current) {
@@ -643,6 +647,7 @@ export class Activities {
         for (const c of this.cards) if (Math.abs(c.x - P.x) < 300 && Math.abs(c.z - P.z) < 300 && !got.includes(c.id)) out.push({ x: c.x, z: c.z, color: '#ffe066', size: 2.5, cat: 'card', label: 'Postcard', kind: 'collectible: walk over it to collect' });
         if (this.county) this.county.blips(out);
         if (this.map) this.map.blips(out);
+        if (this.keys) this.keys.blips(out);
     }
 
     legend() {

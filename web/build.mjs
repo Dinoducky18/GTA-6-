@@ -190,6 +190,38 @@ function carModels() {
     return { js: count ? `window.__NH_CAR_GLB=${JSON.stringify(out)};\n` : '', count };
 }
 
+// The vehicles' own models (round 5, web/models/cars/): the ambient occlusion baked in
+// Blender for every generated car body (ao/<id>.ao -> window.__NH_CAR_AO, read by
+// src/vehicles/carao.js) and the modelled aircraft, boats and the police helicopter
+// (<name>.glb -> window.__NH_VEH_GLB, read by src/vehicles/vehglb.js). Tracked in git, so
+// the lite build has them too. --no-vehicle-models leaves them out.
+function vehicleModels() {
+    const dir = path.join(WEB, 'models', 'cars');
+    if (process.argv.includes('--no-vehicle-models') || !fs.existsSync(dir)) return { js: '', bytes: 0, ao: 0, glb: 0 };
+    const ao = {}, glb = {};
+    let bytes = 0;
+    const aoDir = path.join(dir, 'ao');
+    if (fs.existsSync(aoDir)) for (const f of fs.readdirSync(aoDir).sort()) if (f.endsWith('.ao')) { const b = fs.readFileSync(path.join(aoDir, f)); bytes += b.length; ao[f.slice(0, -3)] = b.toString('base64'); }
+    for (const f of fs.readdirSync(dir).sort()) if (f.endsWith('.glb')) { const b = fs.readFileSync(path.join(dir, f)); bytes += b.length; glb[f.slice(0, -4)] = b.toString('base64'); }
+    const na = Object.keys(ao).length, ng = Object.keys(glb).length;
+    let js = '';
+    if (na) js += `window.__NH_CAR_AO=${JSON.stringify(ao)};\n`;
+    if (ng) js += `window.__NH_VEH_GLB=${JSON.stringify(glb)};\n`;
+    return { js, bytes, ao: na, glb: ng };
+}
+// Street furniture and trees made in Blender (web/tools/blender/world/): every
+// web/models/world/<name>.glb is embedded (base64) in both builds, read by
+// src/world/worldmodels.js. A few hundred KB in all.
+function worldModels() {
+    const dir = path.join(WEB, 'models', 'world');
+    if (!fs.existsSync(dir)) return { js: '', count: 0, bytes: 0 };
+    const out = {};
+    let bytes = 0;
+    for (const f of fs.readdirSync(dir).sort()) if (f.toLowerCase().endsWith('.glb')) { const b = fs.readFileSync(path.join(dir, f)); bytes += b.length; out[f.slice(0, -4)] = b.toString('base64'); }
+    const count = Object.keys(out).length;
+    return { js: count ? `window.__NH_WORLD_GLB=${JSON.stringify(out)};\n` : '', count, bytes };
+}
+
 // The embedded assets: an index (JSON) and one inert block per file. Small scripts in
 // between move the loading bar while the browser is still reading the file.
 function assetBlocks(lite, size) {
@@ -263,6 +295,7 @@ function peopleBlocks(lite) {
     const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
     const parts = [], files = [];
     let bytes = 0;
+    index.files.push(...peopleModels());
     index.files.forEach((f, i) => {
         const buf = fs.readFileSync(path.join(WEB, f.file));
         files.push({ name: f.name, id: `nhp${i}`, bytes: buf.length });
@@ -270,6 +303,17 @@ function peopleBlocks(lite) {
         bytes += buf.length;
     });
     return { html: `<script type="application/json" id="nh-people">${JSON.stringify({ files })}</script>\n${parts.join('\n')}\n`, count: files.length, bytes };
+}
+
+// Round 5 people models (web/models/people/, committed; made by the Blender scripts in
+// web/tools/blender/people/): baked folds, seams and shadows for the outfits, the skin and the
+// far level, and the shoes. They ride in the people pack's own index (humanpack.js reads
+// every .webp into its images and every .glb into its models), so a build without the pack
+// (lite) has none of them either.
+function peopleModels() {
+    const dir = path.join(WEB, 'models', 'people');
+    if (!fs.existsSync(dir)) return [];
+    return fs.readdirSync(dir).filter((n) => /\.(webp|glb)$/.test(n)).sort().map((n) => ({ name: n, file: path.relative(WEB, path.join(dir, n)).split(path.sep).join('/') }));
 }
 
 function safeForScriptTag(js) {
@@ -288,7 +332,11 @@ async function main() {
     html = html.replace('/*__BOOT__*/', () => safeForScriptTag(boot));
     const cars = carModels();
     if (cars.count) console.log(`embedding ${cars.count} car model(s) from assets/cars`);
-    html = html.replace('/*__GAME__*/', () => safeForScriptTag(`window.__NH_BUILD=${JSON.stringify(stamp)};\n` + cars.js + js));
+    const veh = vehicleModels();
+    if (veh.ao || veh.glb) console.log(`embedding vehicle models: shading for ${veh.ao} car bodies, ${veh.glb} model file(s) (${(veh.bytes / 1048576).toFixed(2)} MB before base64)`);
+    const world = worldModels();
+    if (world.count) console.log(`embedding ${world.count} world model file(s) from models/world (${(world.bytes / 1024).toFixed(0)} KB)`);
+    html = html.replace('/*__GAME__*/', () => safeForScriptTag(`window.__NH_BUILD=${JSON.stringify(stamp)};\n` + cars.js + veh.js + world.js + js));
     if (html.includes('/*__')) throw new Error('index.html: placeholder left unreplaced');
     const lite = process.argv.includes('--lite');
     const si = process.argv.indexOf('--size');

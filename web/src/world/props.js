@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { part, merge, box, cyl, BOX } from '../core/geom.js';
 import { PROP, TREE } from './lots.js';
 import { Rng } from '../core/rng.js';
+import { worldGeometry, worldExtras, worldLod } from './worldmodels.js';
 
 const MET = [0, 0.45, 0.8, 0];
 const PAINTED = [0, 0.5, 0.3, 0];
@@ -11,7 +12,17 @@ const ROUGH = [0, 0.9, 0, 0];
 const GLOW = [0, 0.4, 0, 1.0];
 const TINT = [1, 0.7, 0, 0];
 
+// The kinds of street furniture that have a model made in Blender (world/worldmodels.js);
+// without the models (a build that has none, the node tests) the box shapes below stay.
+const MODEL_OF = {
+    [PROP.LAMP]: 'lamp', [PROP.TLIGHT]: 'tlight', [PROP.BUSSTOP]: 'busstop', [PROP.PHONE]: 'phone', [PROP.BOLLARD]: 'bollard',
+    [PROP.CONE]: 'cone', [PROP.BARRIER]: 'barrier', [PROP.MAILBOX]: 'mailbox', [PROP.HYDRANT]: 'hydrant', [PROP.BIN]: 'bin',
+    [PROP.BENCH]: 'bench', [PROP.BILLBOARD]: 'billboard', [PROP.WINDSOCK]: 'windsock', [PROP.RLIGHT]: 'rlight',
+};
+
 export function propGeometry(type) {
+    const model = MODEL_OF[type] && worldGeometry(MODEL_OF[type]);
+    if (model) return model;
     const p = [];
     switch (type) {
         case PROP.LAMP: {
@@ -111,6 +122,16 @@ export function propGeometry(type) {
             }
             break;
         }
+        case PROP.WINDSOCK: {
+            p.push(cyl(0.06, 6.0, 0xd8d8d8, 0, 3.0, 0, MET, 6));
+            p.push(part(new THREE.ConeGeometry(0.32, 2.6, 8, 1, true), 0xff6a1a, 1.6, 5.9, 0, 0, 0, Math.PI / 2, PAINTED));
+            break;
+        }
+        case PROP.RLIGHT: {
+            p.push(cyl(0.03, 0.32, 0x6a6e72, 0, 0.16, 0, MET, 5));
+            p.push(part(new THREE.SphereGeometry(0.07, 6, 4), 0xfff1c8, 0, 0.36, 0, 0, 0, 0, GLOW));
+            break;
+        }
         case PROP.PHONE: {
             p.push(box(0.9, 2.3, 0.9, 0x2a5aa0, 0, 1.15, 0, PAINTED));
             p.push(box(0.7, 1.6, 0.92, 0x9fc4d8, 0, 1.25, 0, [0, 0.05, 0.5, 0]));
@@ -121,7 +142,12 @@ export function propGeometry(type) {
     return merge(p);
 }
 
+// A bus shelter whose glass has gone (game/glass.js), or null without the models.
+export function shelterBareGeometry() { return worldGeometry('busstop_bare'); }
+
 export function smallLampGeometry() {
+    const model = worldGeometry('parklamp');
+    if (model) return model;
     return merge([
         cyl(0.07, 4.0, 0x2a2c2e, 0, 2.0, 0, MET, 8),
         part(new THREE.SphereGeometry(0.28, 12, 8), 0xfff4d6, 0, 4.2, 0, 0, 0, 0, GLOW),
@@ -144,6 +170,8 @@ export const PROP_PHYS = {
     [PROP.BILLBOARD]: { r: 0.4, h: 9.5, breakSpeed: 99, mass: 3000 },
     [PROP.PHONE]: { r: 0.5, h: 2.3, breakSpeed: 3, mass: 150 },
     [PROP.TURBINE]: { r: 0.01, h: 0.01, breakSpeed: 99, mass: 9000 },
+    [PROP.WINDSOCK]: { r: 0.12, h: 6.2, breakSpeed: 6, mass: 60 },
+    [PROP.RLIGHT]: { r: 0.12, h: 0.45, breakSpeed: 0.6, mass: 4 },
 };
 
 // ---------------------------------------------------------------------- trees
@@ -196,7 +224,34 @@ function toGeom({ pos, nor, uv, col }) {
 
 function appendAll(a, b) { for (const k of Object.keys(a)) a[k].push(...b[k]); return a; }
 
+// The leaf cards of a tree made in Blender: clumps at the ends of its limbs (the model's
+// extras, see web/tools/blender/world/trees.py), as many cards in all as CARDS says for
+// the level of detail (the detailed level a little more than the old crowns, the light one
+// the same), the lower and inner clumps a little darker.
+const CARDS = [{ [TREE.BROAD]: 92, [TREE.PINE]: 90, [TREE.CYPRESS]: 52 }, { [TREE.BROAD]: 78, [TREE.PINE]: 72, [TREE.CYPRESS]: 44 }];
+function crownFromClusters(type, cl) {
+    const lod = worldLod(), rng = new Rng(100 + type);
+    const n = cl.length / 9;
+    let weight = 0, y0 = 1e9, y1 = -1e9;
+    for (let i = 0; i < n; i++) { weight += cl[i * 9 + 7]; y0 = Math.min(y0, cl[i * 9 + 1]); y1 = Math.max(y1, cl[i * 9 + 1]); }
+    const total = CARDS[lod][type] || 80;
+    const all = { pos: [], nor: [], uv: [], col: [] };
+    let carry = 0;
+    for (let i = 0; i < n; i++) {
+        const c = cl.slice(i * 9, i * 9 + 9);
+        const want = c[7] / weight * total + carry, k = Math.max(1, Math.round(want));
+        carry = want - k;
+        const part = cardsOnEllipsoid(rng, k, c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[8]);
+        const dark = 0.82 + 0.18 * (y1 > y0 ? (c[1] - y0) / (y1 - y0) : 1);
+        for (let j = 0; j < part.col.length; j++) part.col[j] *= dark;
+        appendAll(all, part);
+    }
+    return toGeom(all);
+}
+
 export function treeCrownNear(type) {
+    const ex = worldExtras(`tree${type}`);
+    if (ex && ex.clusters && ex.clusters.length >= 9) return crownFromClusters(type, ex.clusters);
     const rng = new Rng(100 + type);
     if (type === TREE.BROAD) {
         const all = cardsOnEllipsoid(rng, 46, 0, 5.6, 0, 2.9, 2.4, 2.9, 2.3);
@@ -205,6 +260,27 @@ export function treeCrownNear(type) {
         return toGeom(all);
     }
     if (type === TREE.CYPRESS) return toGeom(cardsOnEllipsoid(rng, 44, 0, 5.2, 0, 1.15, 4.0, 1.15, 1.5));
+    // the Everglades (world/everglades/)
+    if (type === TREE.MANGROVE) {
+        const all = cardsOnEllipsoid(rng, 28, 0, 3.4, 0, 2.5, 1.35, 2.5, 2.0);
+        appendAll(all, cardsOnEllipsoid(rng, 8, 1.1, 3.0, -0.8, 1.4, 0.9, 1.4, 1.6));
+        return toGeom(all);
+    }
+    if (type === TREE.BALDCYPRESS) {
+        // feathery, open, in tiers up a tall trunk
+        const all = { pos: [], nor: [], uv: [], col: [] };
+        for (let t = 0; t < 5; t++) {
+            const y = 7.4 + t * 1.6, r = 2.3 - t * 0.28;
+            appendAll(all, cardsOnEllipsoid(rng, 10, rng.float(-0.4, 0.4), y, rng.float(-0.4, 0.4), r, 0.6, r, 1.5, 0.3));
+        }
+        return toGeom(all);
+    }
+    if (type === TREE.LIVEOAK) {
+        const all = cardsOnEllipsoid(rng, 56, 0, 5.4, 0, 5.2, 2.0, 4.8, 2.4);
+        appendAll(all, cardsOnEllipsoid(rng, 18, 2.6, 4.8, 1.2, 2.4, 1.3, 2.2, 2.0));
+        appendAll(all, cardsOnEllipsoid(rng, 18, -2.8, 5.0, -1.0, 2.4, 1.3, 2.2, 2.0));
+        return toGeom(all);
+    }
     if (type === TREE.PINE) {
         const all = { pos: [], nor: [], uv: [], col: [] };
         for (let t = 0; t < 6; t++) {
@@ -212,6 +288,25 @@ export function treeCrownNear(type) {
             appendAll(all, cardsOnEllipsoid(rng, 12, 0, y, 0, r, 0.55, r, 1.9 * (1 - t / 9), 0.6));
         }
         return toGeom(all);
+    }
+    if (type === TREE.SABAL) {
+        // a cabbage palm: a round head of short fan fronds every way, the lower ones hanging
+        const pos = [], nor = [], uv = [], col = [];
+        const top = new THREE.Vector3(0, 7.0, 0);
+        for (let f = 0; f < 18; f++) {
+            const a = f * 2.399 + rng.float(-0.2, 0.2), el = (f % 3 === 0 ? 0.9 : f % 3 === 1 ? 0.25 : -0.5) + rng.float(-0.2, 0.2);
+            const dir = new THREE.Vector3(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el));
+            const side = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(0.75);
+            const len = rng.float(1.8, 2.3);
+            const p0 = top, p1 = top.clone().addScaledVector(dir, len).add(new THREE.Vector3(0, -0.35, 0));
+            const quad = [[p0, -0.2, 0], [p0, 0.2, 0], [p1, 1, 1], [p1, -1, 1]];
+            for (const k of [0, 1, 2, 0, 2, 3]) {
+                const [p, sd, v] = quad[k];
+                const q = p.clone().addScaledVector(side, sd);
+                pos.push(q.x, q.y, q.z); nor.push(dir.x * 0.5, 0.8, dir.z * 0.5); uv.push(sd * 0.5 + 0.5, v); col.push(0.9, 0.95, 0.85);
+            }
+        }
+        return toGeom({ pos, nor, uv, col });
     }
     if (type === TREE.PALM) {
         // fronds: long drooping strips from the crown, made of two quads each
@@ -239,6 +334,7 @@ export function treeCrownNear(type) {
 }
 
 export function treeTrunk(type, far = false) {
+    if (!far) { const model = worldGeometry(`tree${type}`); if (model) return model; }
     const bark = 0x5a4632, seg = far ? 3 : 8;
     const p = [];
     if (type === TREE.BROAD) {
@@ -266,6 +362,40 @@ export function treeTrunk(type, far = false) {
                 p.push(box(3.4, 0.05, 0.9, 0x3f7a32, 0.6 + Math.cos(a) * 1.5, 7.9, Math.sin(a) * 1.5, ROUGH, 0, -a, -0.45));
             }
         }
+    } else if (type === TREE.MANGROVE) {
+        // red mangrove: a short trunk standing on arching stilt roots
+        p.push(cyl(0.16, 2.2, 0x4a3a2c, 0, 2.5, 0, ROUGH, seg, 0, 0, 0, 0.11));
+        const n = far ? 3 : 6;
+        for (let k = 0; k < n; k++) {
+            const a = k / n * Math.PI * 2 + 0.3, R = 1.5 + 0.5 * ((k * 7) % 3) / 2;
+            const ca = Math.cos(a), sa = Math.sin(a);
+            // up and out from the trunk, then down into the mud
+            const x1 = ca * R * 0.55, z1 = sa * R * 0.55, y1 = 1.9, x2 = ca * R, z2 = sa * R;
+            const l1 = Math.hypot(x1, 1.9 - 1.4, z1), l2 = Math.hypot(x2 - x1, y1 + 0.2, z2 - z1);
+            p.push(part(new THREE.CylinderGeometry(0.05, 0.06, 1, far ? 3 : 4, 1, true), 0x5a4834, x1 / 2, (1.4 + y1) / 2, z1 / 2, 0, -a, -Math.atan2(R * 0.55, 0.5), ROUGH, 1, l1, 1));
+            p.push(part(new THREE.CylinderGeometry(0.06, 0.07, 1, far ? 3 : 4, 1, true), 0x5a4834, (x1 + x2) / 2, (y1 - 0.2) / 2, (z1 + z2) / 2, 0, -a, Math.atan2(R * 0.45, y1 + 0.2), ROUGH, 1, l2, 1));
+        }
+        if (!far) for (let k = 0; k < 2; k++) { const a = k * 3.1; p.push(cyl(0.06, 1.6, 0x4a3a2c, Math.cos(a) * 0.6, 3.3, Math.sin(a) * 0.6, ROUGH, 5, Math.sin(a) * 0.8, 0, -Math.cos(a) * 0.8)); }
+    } else if (type === TREE.BALDCYPRESS) {
+        // a flared, fluted base, a tall straight trunk, a few branches; knees round it in the water
+        p.push(cyl(0.75, 2.2, 0x6a5a4a, 0, 1.1, 0, ROUGH, seg, 0, 0, 0, 0.32));
+        p.push(cyl(0.32, 12.5, 0x7a6a58, 0, 8.4, 0, ROUGH, seg, 0, 0, 0, 0.12));
+        if (!far) {
+            for (let k = 0; k < 5; k++) { const a = k * 1.3; p.push(cyl(0.07, 2.6, 0x6a5a4a, Math.cos(a) * 1.1, 8 + k * 1.4, Math.sin(a) * 1.1, ROUGH, 5, Math.sin(a) * 1.3, 0, -Math.cos(a) * 1.3)); }
+            for (let k = 0; k < 9; k++) { const a = k * 2.4 + 0.5, R = 1.4 + (k % 4) * 0.55, hk = 0.85 + (k % 3) * 0.25; p.push(cyl(0.13, hk, 0x7a6450, Math.cos(a) * R, hk / 2 - 0.4, Math.sin(a) * R, ROUGH, 6, 0, 0, 0, 0.04)); }
+            mossOn(p, [[1.3, 8.6, 0.4], [-1.0, 9.6, 0.9], [0.4, 10.6, -1.2], [-0.6, 8.0, -0.9], [1.0, 11.4, 1.0], [-1.4, 10.0, 0.2]], 1.6);
+        } else p.push(box(1.4, 3.5, 0.05, 0x8d957c, 0.6, 8.6, 0, ROUGH, 0, 0.5, 0));
+    } else if (type === TREE.SABAL) {
+        const n = far ? 3 : 7;
+        for (let i = 0; i < n; i++) p.push(cyl(0.2, 7.0 / n, i % 2 ? 0x7e6e58 : 0x6e604c, 0, 7.0 * (i + 0.5) / n, 0, ROUGH, seg));
+        if (far) for (let f = 0; f < 6; f++) { const a = f / 6 * Math.PI * 2; p.push(box(2.2, 0.05, 0.9, 0x4a7034, Math.cos(a) * 1.0, 7.0, Math.sin(a) * 1.0, ROUGH, 0, -a, f % 2 ? 0.4 : -0.3)); }
+    } else if (type === TREE.LIVEOAK) {
+        // a short thick trunk, great limbs out sideways, grey moss hanging from them
+        p.push(cyl(0.5, 3.2, 0x4e4234, 0, 1.6, 0, ROUGH, seg, 0, 0, 0, 0.42));
+        const limbs = far ? 2 : 5;
+        for (let k = 0; k < limbs; k++) { const a = k / limbs * Math.PI * 2 + 0.4; p.push(cyl(0.24, 4.4, 0x4e4234, Math.cos(a) * 1.8, 3.9, Math.sin(a) * 1.8, ROUGH, far ? 4 : 7, Math.sin(a) * 1.15, 0, -Math.cos(a) * 1.15, 0.12)); }
+        if (!far) mossOn(p, [[3.0, 4.6, 0.5], [-2.6, 4.8, 1.2], [1.0, 4.9, -2.8], [-1.5, 4.5, -2.2], [2.2, 4.4, 2.4], [-3.6, 4.3, -0.4], [0.2, 5.0, 3.2], [3.6, 4.2, -1.6]], 1.9);
+        else p.push(box(4, 2.5, 0.05, 0x8d957c, 0, 3.6, 0, ROUGH, 0, 0.7, 0));
     } else if (type === TREE.CACTUS) {
         const g = 0x4f7a3a;
         p.push(cyl(0.32, 4.2, g, 0, 2.1, 0, ROUGH, 10));
@@ -276,6 +406,19 @@ export function treeTrunk(type, far = false) {
         p.push(cyl(0.2, 1.2, g, -0.95, 3.2, 0, ROUGH, 8));
     }
     return merge(p);
+}
+
+// Spanish moss: grey-green strands hanging from branches (thin crossed strips that taper).
+function mossOn(p, spots, len) {
+    for (const [x, y, z] of spots) {
+        for (let k = 0; k < 3; k++) {
+            const ox = (k - 1) * 0.28, l = len * (0.7 + 0.25 * ((k + Math.abs(x * 10)) % 3));
+            const g = new THREE.PlaneGeometry(0.42, l, 1, 2);
+            const pos = g.attributes.position;
+            for (let i = 0; i < pos.count; i++) { const t = (pos.getY(i) + l / 2) / l; pos.setX(i, pos.getX(i) * (0.25 + 0.75 * t)); }
+            p.push(part(g, k === 1 ? 0x9aa086 : 0x868f74, x + ox, y - l / 2, z, 0, k * 1.05 + x, 0, ROUGH));
+        }
+    }
 }
 
 // Far version of the crown: a single lumpy low-poly solid with vertex colours.
@@ -293,6 +436,9 @@ export function treeCrownFar(type) {
     };
     if (type === TREE.BROAD) return merge([lump(3.0, 0, 5.6, 0, 1, 0.85, 1, 0x47702f)]);
     if (type === TREE.CYPRESS) return merge([lump(1.3, 0, 5.2, 0, 1, 3.4, 1, 0x2f5228)]);
+    if (type === TREE.MANGROVE) return merge([lump(2.4, 0, 3.4, 0, 1, 0.6, 1, 0x34582c)]);
+    if (type === TREE.BALDCYPRESS) return merge([lump(2.0, 0, 10.4, 0, 1, 1.7, 1, 0x56703a)]);
+    if (type === TREE.LIVEOAK) return merge([lump(4.6, 0, 5.4, 0, 1.1, 0.45, 1, 0x3c5a2c)]);
     if (type === TREE.PINE) {
         return merge([
             part(new THREE.ConeGeometry(2.7, 5.0, 6, 1, true), 0x2a4a2a, 0, 5.5, 0, 0, 0, 0, ROUGH),

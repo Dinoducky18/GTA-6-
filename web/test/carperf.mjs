@@ -47,7 +47,7 @@ try {
             return out;
         }, base);
         console.log('[carperf] one car close up (triangles, draw calls):', JSON.stringify(one));
-        for (const [layout, n] of [['street', 30], ['park', 80]]) for (const quality of ['low', 'high']) {
+        for (const [layout, n] of [['street', 30], ['street', 40], ['park', 80]]) for (const quality of ['low', 'high']) {
             let last = '', r = null, t = null;
             for (let i = 0; i < 40; i++) {
                 r = await page.evaluate(async ({ layout, n, quality }) => { const s = window.__NH_STUDIO; s.crowd(layout, n, quality); if (s.ready) await s.ready(); return s.crowd(layout, n, quality); }, { layout, n, quality });

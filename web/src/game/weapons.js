@@ -210,6 +210,7 @@ export class Weapons {
     }
     // Automatic, burst, single shots: the next of the gun's fire modes.
     nextMode() {
+        if (this.stats.ex && this.game.ordnance) { this.game.ordnance.toggleStyle(); return; }      // (an explosive: overhand or underhand)
         const it = this.item();
         if (!it || this.gunDef.modes.length < 2) return;
         it.mode = (it.mode + 1) % this.gunDef.modes.length;
@@ -288,7 +289,8 @@ export class Weapons {
             if (pressed) this.trigger = true; else if (!fire) this.trigger = false;
             if (st.melee) {
                 // fists and what is swung; a tool is poured, lit, thrown or sprayed (crime/tools.js)
-                if (st.tool && g.crimes) g.crimes.tools.use(this, st, fire, pressed, dt);
+                if (st.ex && g.ordnance) g.ordnance.use(this, st, fire, pressed, dt);      // grenades, charges, mines (ordnance.js)
+                else if (st.tool && g.crimes) g.crimes.tools.use(this, st, fire, pressed, dt);
                 else if (pressed) this.punch();
             } else {
                 if (pressed) this.queued = true;
@@ -454,7 +456,10 @@ export class Weapons {
         const heavy = st.dmg > 80, small = st.cls === 'pistol' || st.cls === 'revolver';
         let any = false;
         this.markNow = null;
-        for (let i = 0; i < st.pellets; i++) {
+        // a launcher: the round flies on its own (ordnance.js), no bullet is traced
+        const launch = st.launch && g.ordnance;
+        if (launch) g.ordnance.launch(this, st, _muz, _f);
+        for (let i = 0, np = launch ? 0 : st.pellets; i < np; i++) {
             const a = Math.random() * Math.PI * 2, r = Math.tan(spread * Math.sqrt(Math.random()));
             _d.copy(_f).addScaledVector(_r, Math.cos(a) * r).addScaledVector(_u, Math.sin(a) * r).normalize();
             this.live = true;
@@ -479,7 +484,7 @@ export class Weapons {
             L1.position.copy(_muz); L1.target.position.copy(_muz).addScaledVector(_f, 10); L1.target.updateMatrixWorld();
             L1.angle = 1.25; L1.distance = 30; this.flashT = 0.07;
         }
-        if (!this.bulk || g.realTime - (this.lastShotSound || -1) > 0.045) { this.lastShotSound = g.realTime; this.sound.shot(voiceOf(this.gunDef), st.quiet); }
+        if (!launch && (!this.bulk || g.realTime - (this.lastShotSound || -1) > 0.045)) { this.lastShotSound = g.realTime; this.sound.shot(voiceOf(this.gunDef), st.quiet); }
         const kick = st.recoil * RAD * (0.7 + 0.3 * (1 - this.aim)) * (g.roster ? g.roster.skillMul('shooting', 0.3) : 1);
         g.rig.kick(kick, (Math.random() - 0.5) * kick * 0.7);
         if (st.recoil > 3) g.rig.addShake(Math.min(0.5, st.recoil * 0.07));
@@ -902,10 +907,11 @@ export class Weapons {
             el.panel.classList.toggle('hidden', !foot);
             if (foot) {
                 el.name.textContent = st.name;
-                el.mag.textContent = st.melee && !st.count ? '' : String(mag);
-                el.res.textContent = st.melee && st.count !== 'both' ? '' : ` / ${res}`;
-                el.mag.classList.toggle('low', !st.melee && mag <= Math.max(1, Math.floor(st.mag * 0.2)));
-                el.sub.textContent = rel ? 'Reloading...' : st.melee ? (g.crimes && this.gunDef ? g.crimes.tools.hint(st) : 'Tab: weapon wheel') : this.subLine();
+                // (an explosive: how many are in the pocket, and what the keys do with it: ordnance.js)
+                el.mag.textContent = st.ex ? String(res) : st.melee && !st.count ? '' : String(mag);
+                el.res.textContent = st.ex || (st.melee && st.count !== 'both') ? '' : ` / ${res}`;
+                el.mag.classList.toggle('low', st.ex ? res <= 0 : !st.melee && mag <= Math.max(1, Math.floor(st.mag * 0.2)));
+                el.sub.textContent = rel ? 'Reloading...' : st.ex && g.ordnance ? g.ordnance.hint(st) : st.melee ? (g.crimes && this.gunDef ? g.crimes.tools.hint(st) : 'Tab: weapon wheel') : st.launch && g.ordnance ? g.ordnance.launcherLine(st) : this.subLine();
                 const ctx = el.icon.getContext('2d');
                 ctx.clearRect(0, 0, el.icon.width, el.icon.height);
                 if (!this.spec) drawFist(ctx, 130, 4, 86, 62); else drawGun(ctx, this.spec, st.melee ? 70 : 6, 4, el.icon.width - (st.melee ? 76 : 12), el.icon.height - 8);

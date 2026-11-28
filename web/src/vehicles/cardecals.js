@@ -5,6 +5,7 @@
 // body generator can run where there is none (a worker); the painting is paintDecals().
 
 import { PROFILES } from './carprofiles.js';
+import { PLATE } from '../data/miami.js';
 
 export const ATLAS_W = 2048;
 export const ATLAS_H = 1024;
@@ -56,15 +57,16 @@ export function paintDecals(canvas) {
         const x = (i % PLATE_COLS) * PLATE_W, y = Math.floor(i / PLATE_COLS) * PLATE_H;
         g.fillStyle = i % 7 === 3 ? '#f2d21c' : '#f4f4ef'; g.fillRect(x, y, PLATE_W, PLATE_H);
         g.strokeStyle = '#1a1a1a'; g.lineWidth = 3; g.strokeRect(x + 3.5, y + 3.5, PLATE_W - 7, PLATE_H - 7);
-        g.fillStyle = '#1d3f9a'; g.fillRect(x + 6, y + 6, PLATE_W - 12, 11);
-        g.fillStyle = '#ffffff'; g.font = 'bold 9px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText('PORT MERIDIAN', x + PLATE_W / 2, y + 12);
+        // (Florida plates: the state's name in green over the number, lettering only: data/miami.js PLATE)
+        g.fillStyle = PLATE.text; g.font = 'bold 11px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(PLATE.top, x + PLATE_W / 2, y + 12);
         let t = '';
         for (let k = 0; k < 3; k++) t += LET[Math.floor(rnd() * LET.length)];
         t += ' ';
         for (let k = 0; k < 4; k++) t += Math.floor(rnd() * 10);
-        g.fillStyle = '#14161a'; g.font = 'bold 40px Arial, Helvetica, sans-serif';
-        g.fillText(t, x + PLATE_W / 2, y + 40, PLATE_W - 24);
+        g.fillStyle = PLATE.text; g.font = 'bold 40px Arial, Helvetica, sans-serif';
+        g.fillText(t, x + PLATE_W / 2, y + 38, PLATE_W - 24);
+        g.font = 'bold 8px Arial, Helvetica, sans-serif'; g.fillText(PLATE.foot, x + PLATE_W / 2, y + PLATE_H - 9);
     }
     // names: white on nothing (the shader gives them their metal)
     g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';

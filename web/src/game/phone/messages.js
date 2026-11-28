@@ -106,7 +106,7 @@ export class Feed {
         const D = g.dialogue, d = dist(Math.sqrt(bd));
         const moment = { w: g.world && g.world.weather && /rain|storm|drizzle/.test(g.world.weather.kind) ? 'rain' : g.world && g.world.weather && g.world.weather.kind === 'snow' ? 'snow' : 'clear', h: g.hour >= 22 || g.hour < 4.5 ? 'night' : g.hour < 11.5 ? 'morning' : g.hour < 18 ? 'day' : 'evening' };
         const text = D ? D.line('msg.tip', moment, 'tip', { what: best.name, d }) : `${best.name} is ${d} from you. Worth a look.`;
-        ph.notify({ from: 'Meridian Life', text, kind: 'tip', wp: { x: best.x, z: best.z, label: best.name } });
+        ph.notify({ from: 'Miami Life', text, kind: 'tip', wp: { x: best.x, z: best.z, label: best.name } });
         return true;
     }
 }

@@ -13,6 +13,7 @@ const EDGE_KEYS = {
     KeyU: 'surrender', KeyJ: 'record', KeyK: 'greet',
     KeyN: 'throw',                         // a hand grenade (game/explosives.js)
     KeyO: 'missions',                      // the mission list (game/missions/screens.js)
+    KeyI: 'detonate',                      // the remote: C-4 and sticky bombs go off (game/ordnance.js)
 };
 
 export class Input {
@@ -225,6 +226,12 @@ export class Input {
             const up = bt(12) > 0.5, now = performance.now();
             if (up) { if (!this.upAt) this.upAt = now; if (!this.upLong && now - this.upAt > 350) { this.upLong = true; this.edges.add('phone'); this.lastDevice = 'gamepad'; } }
             else { if (this.upAt && !this.upLong) { this.edges.add('lights'); this.edges.add('fireMode'); this.lastDevice = 'gamepad'; } this.upAt = 0; this.upLong = false; }
+        }
+        // d-pad down held: the remote (C-4, sticky bombs: game/ordnance.js); a tap still reloads
+        {
+            const dn = bt(13) > 0.5, now = performance.now();
+            if (dn) { if (!this.dnAt) this.dnAt = now; if (!this.dnLong && now - this.dnAt > 450) { this.dnLong = true; this.edges.add('detonate'); this.lastDevice = 'gamepad'; } }
+            else { this.dnAt = 0; this.dnLong = false; }
         }
         const map = { 3: 'enter', 2: 'start', 1: 'camera', 9: 'pause', 15: 'radioNext', 14: 'radioPrev', 13: 'reset', 5: 'act2' };
         for (const [i, a] of Object.entries(map)) {

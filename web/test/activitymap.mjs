@@ -55,14 +55,14 @@ try {
 
     const res = await page.evaluate(() => {
         const g = window.__NH, plan = g.world.plan;
-        const W = { x0: -6800, z0: -10480, x1: 6800, z1: 1600 };
+        const W = { x0: -6800, z0: -10480, x1: 6800, z1: 6000 };      // (z1 was 1600 before the Florida Keys)
         g._blipT = -1;
         const blips = g.blips().slice();
         const skip = new Set(['waypoint', 'objective', 'mycar', 'cast', 'police', 'witness']);
         const nx = Math.ceil((W.x1 - W.x0) / 1000), nz = Math.ceil((W.z1 - W.z0) / 1000);
         const cells = [];
         for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-            const per = [0, 0, 0]; let land = 0, n = 0;
+            const per = [0, 0, 0, 0]; let land = 0, n = 0;
             for (let b = 0; b < 10; b++) for (let a = 0; a < 10; a++) {
                 const x = W.x0 + i * 1000 + 50 + a * 100, z = W.z0 + j * 1000 + 50 + b * 100;
                 n++;
@@ -85,7 +85,7 @@ try {
             c.kinds[b.cat] = (c.kinds[b.cat] || 0) + 1;
             cats[b.cat] = (cats[b.cat] || 0) + 1;
         }
-        const out = [0, 1, 2].map((k) => ({ county: k, cells: 0, area: 0, markers: 0, empty: 0, emptyList: [] }));
+        const out = [0, 1, 2, 3].map((k) => ({ county: k, cells: 0, area: 0, markers: 0, empty: 0, emptyList: [] }));
         for (const c of cells) {
             if (c.land < 0.2) continue;
             const o = out[c.county];
@@ -96,13 +96,13 @@ try {
         for (const o of out) {
             const mine = cells.filter((c) => c.land >= 0.2 && c.county === o.county);
             o.min = mine.length ? Math.min(...mine.map((c) => c.count)) : 0;
-            o.under = mine.filter((c) => c.count < [3, 2, 1][o.county] * Math.min(1, c.land + 0.2)).length;
+            o.under = mine.filter((c) => c.count < [3, 2, 1, 2][o.county] * Math.min(1, c.land + 0.2)).length;
         }
-        return { total: blips.length, counted, cats, counties: out, names: ['Meridian', 'Brightwater', 'Cedar Fork'] };
+        return { total: blips.length, counted, cats, counties: out, names: ['Meridian', 'Brightwater', 'Cedar Fork', 'the Keys'] };
     });
     log(`blips on the map: ${res.total}, counted ${res.counted}`);
     log(`by kind: ${Object.entries(res.cats).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
-    const target = [3, 2, 1];
+    const target = [3, 2, 1, 2];
     console.log('| County | land squares | markers | per km2 | empty squares | squares under target | fewest in a square |');
     console.log('| --- | --- | --- | --- | --- | --- | --- |');
     for (const o of res.counties) {
