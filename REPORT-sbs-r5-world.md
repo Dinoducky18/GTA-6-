@@ -12,7 +12,7 @@ Branch: `sbs-r5-world` · Area: everything outside buildings, people and vehicle
 | 1.4 | Triangles in view (full build) | Very low −6 % to 0 %, Low −2 % to −1 %, Medium −4 % to +3 %, High −4 % to +2 %, Ultra +6 % to +10 % |
 | 1.5 | Shader programs | +1, compiled behind the loading screen (far-tree cards); none during play |
 | 1.6 | Single HTML file | 46.80 MB → 47.37 MB (+0.57 MB) |
-| 1.7 | Texture memory | +0.7 MB at Low / Very low, +2.8 MB at Medium and up (far-tree picture atlas) |
+| 1.7 | Texture memory | +0.7 MB at Low / Very low, +2.6 MB at High (far-tree picture atlas) |
 | 1.8 | Tests | All 19 named tests exit 0 on the final code (section 5.0) |
 
 ## 2.0 What looked poor before (audit pictures)
@@ -179,7 +179,7 @@ Known flaky tests (`uicheck`, `crimes`) passed first time. `smoke.mjs` skipped a
 | # | File | Change |
 | --- | --- | --- |
 | 8.1 | `web/tools/blender/world/` (new) | `lib.py`, `street.py`, `trees.py` (the Blender generators — the source of the models), `pack.mjs` (makes the files small), `build.sh` (re-makes both) |
-| 8.2 | `web/models/world/street.glb`, `trees.glb` (new, committed) | The exported models, 366 KB + 48 KB |
+| 8.2 | `web/models/world/street.glb`, `trees.glb` (new, committed) | The exported models, 375 KB + 49 KB |
 | 8.3 | `web/build.mjs` | One new function, `worldModels()`, embeds `web/models/world/*.glb` in both builds (one line where the game script is assembled) |
 | 8.4 | `web/src/world/worldmodels.js`, `web/src/world/impostor.js` (new) | Loading the models into the game's shared prop format; the far-tree picture cards |
 | 8.5 | `web/src/main.js` | One line: load the world models at start-up |
@@ -187,7 +187,6 @@ Known flaky tests (`uicheck`, `crimes`) passed first time. `smoke.mjs` skipped a
 | 8.7 | `web/src/world/districts/rural.js`, `meridian.js`, `web/src/game/glass.js` | Small hooks: windsocks and runway light fittings placed; the broken bus shelter uses the new model without glass |
 | 8.8 | `web/test/streetlook.mjs` (new) | The before/after picture and cost test |
 | 8.9 | `web/README.md` | New section "Street props and nature made in Blender", the "Props and plants" row and a test row |
-
 | 8.10 | Branch history | Test pictures (about 7.7 MB) were committed by mistake in the middle of the branch and removed again in its last commits; a squash merge keeps them out of `main` (Needs Discussion) |
 
 Old saves keep loading (nothing saved refers to props or trees; the reload, uicheck and crimes old-save checks pass).
