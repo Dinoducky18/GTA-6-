@@ -77,7 +77,7 @@ try {
                 if (g.weapons) { g.weapons.health = 100; g.weapons.down = false; }
                 g.street.clear(); g.street.gapUntil = g.realTime + 1e6; g.street.coolKind = {};
             },
-            foot() { const g = window.__NH; if (g.mode === 'drive' && g.vehicle) { g.vehicle.vel.set(0, 0, 0); g.vehicle.speed = 0; g.exitVehicle(true); } },
+            foot() { const g = window.__NH; if (g.mode === 'drive' && g.vehicle) { g.vehicle.vel.set(0, 0, 0); g.exitVehicle(true); } },
             car() { const g = window.__NH; if (g.mode !== 'drive') { const c = g.ownCar; const P = g.player.pos; c.place(P.x + 3, g.world.groundAt(P.x + 3, P.z), P.z, c.group.rotation.y); g.enterVehicle(c, true); } if (g.vehicle) { g.vehicle.vel.set(0, 0, 0); } },
             home: null,
         };

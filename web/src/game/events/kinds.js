@@ -141,7 +141,7 @@ export class StreetEvent {
     // the player's car put somewhere (tests: solve())
     tp(x, z, yaw) {
         const g = this.g, v = g.mode === 'drive' ? g.vehicle : null;
-        if (v) { v.place(x, g.world.groundAt(x, z, v.group.position.y + 5), z, yaw ?? Math.atan2(_d.set(0, 0, 1).applyQuaternion(v.group.quaternion).x, _d.z)); if (v.vel) v.vel.set(0, 0, 0); if (v.angVel) v.angVel.set(0, 0, 0); v.speed = 0; }
+        if (v) { v.place(x, g.world.groundAt(x, z, v.group.position.y + 5), z, yaw ?? Math.atan2(_d.set(0, 0, 1).applyQuaternion(v.group.quaternion).x, _d.z)); if (v.vel) v.vel.set(0, 0, 0); if (v.angVel) v.angVel.set(0, 0, 0); }
         else { g.player.pos.x = x; g.player.pos.z = z; g.player.pos.y = g.world.groundAt(x, z, g.player.pos.y + 5); }
     }
     phoneCall(who, secs = 4) {
