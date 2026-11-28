@@ -559,6 +559,12 @@ export class Ordnance {
         if (W) {
             if (dist < 300) {
                 W.fx.flash(x, y + 0.3, z, 0, 1, 0, Math.min(6, R * 0.45), 0.09);
+                // the fireball of its own (the destruction's flames are a small pool that burning cars may already fill):
+                // a few hot orange puffs that swell and go dark, and black smoke rising after
+                const nb = this.low ? 4 : 6;
+                for (let k = 0; k < nb; k++) { const a = k / nb * 6.283, r = R * 0.12; W.fx.puff(x + Math.cos(a) * r, y + 0.4 + (k & 1) * R * 0.12, z + Math.sin(a) * r, k & 1 ? 0xffb347 : 0xff7a1e, R * 0.22, 0.45 + 0.1 * (k & 1), 0.95, 2.6, R * 0.3); }
+                W.fx.puff(x, y + 0.6, z, 0xfff0c0, R * 0.25, 0.22, 1.0, 2.2, 0.5);
+                for (let k = 0; k < 2; k++) W.fx.puff(x + (k - 0.5) * R * 0.2, y + R * 0.3, z, 0x26221e, R * 0.3, 2.4, 0.7, 2.4, 1.6);
                 W.fx.glow(x, W.surfaceY(x, z, y + 1) + 0.05, z, 0, 1, 0, 0xffc070, R * 0.9, 0.16, 1.0);
                 W.fx.glow(x, W.surfaceY(x, z, y + 1) + 0.05, z, 0, 1, 0, 0xfff0d0, R * 0.5, 0.35, 0.8, true, 3);      // the shock ring along the ground
                 W.fx.spark(x, y + 0.3, z, 0, 1, 0, this.low ? 8 : 16, 16, 0.6);

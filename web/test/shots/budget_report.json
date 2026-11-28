@@ -1,0 +1,317 @@
+{
+ "html": "NeonHarbor-lite.html",
+ "width": 480,
+ "height": 270,
+ "levels": {
+  "verylow": {
+   "views": {
+    "street": {
+     "mean": {
+      "frames": 6,
+      "calls": 81,
+      "triangles": 197486,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 3
+     },
+     "worst": {
+      "frames": 4,
+      "calls": 98,
+      "triangles": 224297,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 3
+     },
+     "programs": 111
+    },
+    "chase": {
+     "mean": {
+      "frames": 6,
+      "calls": 90,
+      "triangles": 205816,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 3
+     },
+     "worst": {
+      "frames": 4,
+      "calls": 122,
+      "triangles": 254184,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 3
+     },
+     "programs": 111
+    },
+    "high": {
+     "mean": {
+      "frames": 6,
+      "calls": 43,
+      "triangles": 172258,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 3
+     },
+     "worst": {
+      "frames": 4,
+      "calls": 43,
+      "triangles": 172258,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 3
+     },
+     "programs": 111
+    }
+   },
+   "passes": "scene 41/172k, composite 1/0k, fxaa 1/0k"
+  },
+  "low": {
+   "views": {
+    "street": {
+     "mean": {
+      "frames": 8,
+      "calls": 109,
+      "triangles": 281357,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "worst": {
+      "frames": 4,
+      "calls": 164,
+      "triangles": 368215,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "programs": 113
+    },
+    "chase": {
+     "mean": {
+      "frames": 7,
+      "calls": 120,
+      "triangles": 295689,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "worst": {
+      "frames": 3,
+      "calls": 154,
+      "triangles": 356063,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "programs": 113
+    },
+    "high": {
+     "mean": {
+      "frames": 6,
+      "calls": 65,
+      "triangles": 248468,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "worst": {
+      "frames": 4,
+      "calls": 66,
+      "triangles": 247828,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "programs": 113
+    }
+   },
+   "passes": "scene 61/249k, exposure 2/0k, composite 1/0k, fxaa 1/0k"
+  },
+  "medium": {
+   "views": {
+    "street": {
+     "mean": {
+      "frames": 7,
+      "calls": 118,
+      "triangles": 322774,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "worst": {
+      "frames": 4,
+      "calls": 181,
+      "triangles": 419714,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 9
+     },
+     "programs": 131
+    },
+    "chase": {
+     "mean": {
+      "frames": 7,
+      "calls": 133,
+      "triangles": 348629,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "worst": {
+      "frames": 4,
+      "calls": 164,
+      "triangles": 403848,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "programs": 131
+    },
+    "high": {
+     "mean": {
+      "frames": 7,
+      "calls": 71,
+      "triangles": 276394,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "worst": {
+      "frames": 4,
+      "calls": 71,
+      "triangles": 276394,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "programs": 131
+    }
+   },
+   "passes": "scene 67/276k, refraction 1/0k, exposure 2/0k, composite 1/0k, fxaa 1/0k"
+  },
+  "high": {
+   "views": {
+    "street": {
+     "mean": {
+      "frames": 5,
+      "calls": 146,
+      "triangles": 408321,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "worst": {
+      "frames": 4,
+      "calls": 224,
+      "triangles": 560577,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 8.75
+     },
+     "programs": 133
+    },
+    "chase": {
+     "mean": {
+      "frames": 7,
+      "calls": 154,
+      "triangles": 412243,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "worst": {
+      "frames": 4,
+      "calls": 190,
+      "triangles": 461556,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "programs": 133
+    },
+    "high": {
+     "mean": {
+      "frames": 6,
+      "calls": 101,
+      "triangles": 336879,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "worst": {
+      "frames": 4,
+      "calls": 99,
+      "triangles": 329373,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "programs": 133
+    }
+   },
+   "passes": "scene 97/338k, refraction 1/0k, exposure 2/0k, composite 1/0k, fxaa 1/0k"
+  },
+  "ultra": {
+   "views": {
+    "street": {
+     "mean": {
+      "frames": 6,
+      "calls": 171,
+      "triangles": 455655,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "worst": {
+      "frames": 4,
+      "calls": 275,
+      "triangles": 655911,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 11.25
+     },
+     "programs": 133
+    },
+    "chase": {
+     "mean": {
+      "frames": 7,
+      "calls": 172,
+      "triangles": 499157,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "worst": {
+      "frames": 4,
+      "calls": 205,
+      "triangles": 514181,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "programs": 133
+    },
+    "high": {
+     "mean": {
+      "frames": 6,
+      "calls": 119,
+      "triangles": 365024,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "worst": {
+      "frames": 4,
+      "calls": 119,
+      "triangles": 365024,
+      "shadowCalls": 0,
+      "shadowTriangles": 0,
+      "renders": 5
+     },
+     "programs": 133
+    }
+   },
+   "passes": "scene 115/365k, refraction 1/0k, exposure 2/0k, composite 1/0k, fxaa 1/0k"
+  }
+ }
+}
