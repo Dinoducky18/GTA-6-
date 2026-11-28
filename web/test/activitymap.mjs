@@ -55,7 +55,7 @@ try {
 
     const res = await page.evaluate(() => {
         const g = window.__NH, plan = g.world.plan;
-        const W = { x0: -6800, z0: -10480, x1: 6800, z1: 1600 };
+        const W = { x0: -6800, z0: -10480, x1: 6800, z1: 9300 };      // (the map reaches past the Miami quarter: world/plan.js WORLD)
         g._blipT = -1;
         const blips = g.blips().slice();
         const skip = new Set(['waypoint', 'objective', 'mycar', 'cast', 'police', 'witness']);
