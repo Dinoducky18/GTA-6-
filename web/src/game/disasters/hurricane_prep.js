@@ -191,15 +191,12 @@ export class HurricanePrep {
     }
 
     // ------------------------------------------------------------ evacuation traffic
-    // Is this road an evacuation route? The highways, and the Keys' and Miami's main roads.
+    // Is this road an evacuation route? The highways and avenues, and in the Keys US-1 (the Overseas Highway) and its streets.
     route(e) {
-        if (e.cls === 4) return true;
+        if (e.cls === 4 || e.cls === 0) return true;
         const plan = this.game.world.plan, A = plan.nodes[e.a];
         const D = DISTRICTS[plan.district(A.x, A.z)];
-        if (!D) return false;
-        if (D.keys) return e.cls === 0 || e.cls === 3 || e.cls === 1;
-        if (D.miami) return e.cls === 0;
-        return false;
+        return !!(D && D.keys && (e.cls === 3 || e.cls === 1));
     }
     jamStep(game) {
         const T = game.traffic;

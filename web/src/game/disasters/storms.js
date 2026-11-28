@@ -149,8 +149,10 @@ export class Hurricane {
         const mgr = this.mgr, w = game.world.weather, P = game.playerPos();
         const total = this.build + this.peak + this.decay;
         this.k = clamp(Math.min(this.t / this.build, (total - this.t) / this.decay), 0, 1);
-        // the surge follows the wind onto the shore
-        w.seaRise = Math.max(w.seaRise, 0) + (this.rise * this.k - w.seaRise) * Math.min(1, h * 0.4);
+        // the surge follows the wind onto the shore; once it is up, most of the water stays on the
+        // land as the wind drops (it drains in the aftermath, over hours)
+        const hold = this.t > this.build + this.peak ? 0.6 + 0.4 * this.k : this.k;
+        w.seaRise = Math.max(w.seaRise, 0) + (this.rise * hold - w.seaRise) * Math.min(1, h * 0.4);
         this.peakSea = Math.max(this.peakSea || 0, w.seaRise);
         if (this.t > this.build + this.peak && !this.released) { this.released = true; w.set(w.setting, mgr.rate > 4); }
         crush(this, h, game, mgr);
@@ -274,8 +276,12 @@ export class Hurricane {
             pts.push({ e: P(e.x, e.z), r });
         }
         ctx.save();
-        ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.5;
-        for (const q of pts) { ctx.beginPath(); ctx.arc(q.e[0], q.e[1], q.r, 0, 7); ctx.fill(); }
+        // (the circles' union is the cone: filled once as one path, so the overlaps do not darken it, then outlined)
+        ctx.beginPath();
+        for (const q of pts) { ctx.moveTo(q.e[0] + q.r, q.e[1]); ctx.arc(q.e[0], q.e[1], q.r, 0, 6.2832); }
+        ctx.fillStyle = 'rgba(255,200,55,0.24)'; ctx.fill('nonzero');
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1;
+        for (let i = 0; i < pts.length; i += 3) { const q = pts[i]; ctx.beginPath(); ctx.arc(q.e[0], q.e[1], q.r, 0, 6.2832); ctx.stroke(); }
         ctx.strokeStyle = '#ffc837'; ctx.lineWidth = 2.5; ctx.setLineDash([6, 4]);
         ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q.e[0], q.e[1]) : ctx.moveTo(q.e[0], q.e[1]))); ctx.stroke();
         ctx.setLineDash([]);

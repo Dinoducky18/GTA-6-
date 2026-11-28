@@ -29,10 +29,11 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 
 // How much of each there may be, by the quality preset.
 export const CAPS = {
-    low: { boards: 48, float: 14, boats: 2, sheets: 3, trees: 5, jam: 10, queue: 4 },
-    medium: { boards: 96, float: 26, boats: 4, sheets: 5, trees: 8, jam: 16, queue: 6 },
-    high: { boards: 160, float: 40, boats: 5, sheets: 7, trees: 12, jam: 22, queue: 8 },
-    ultra: { boards: 240, float: 56, boats: 6, sheets: 9, trees: 16, jam: 28, queue: 10 },
+    // (loose: street furniture and sheets flying or lying as separate meshes, game/debris.js: each one a draw call)
+    low: { boards: 48, float: 14, boats: 2, sheets: 2, trees: 5, jam: 10, queue: 4, loose: 5 },
+    medium: { boards: 96, float: 26, boats: 4, sheets: 4, trees: 8, jam: 16, queue: 6, loose: 12 },
+    high: { boards: 160, float: 40, boats: 5, sheets: 6, trees: 12, jam: 22, queue: 8, loose: 22 },
+    ultra: { boards: 240, float: 56, boats: 6, sheets: 8, trees: 16, jam: 28, queue: 10, loose: 32 },
 };
 export const capsOf = (game) => CAPS[game.quality && game.quality.name] || CAPS.medium;
 
@@ -95,7 +96,14 @@ function fallenGeo() {
 // light debris: a plank, a crate, a branch (one geometry, three pieces side by side would be wasteful:
 // a plank 1.8 m long that the instance scales into the others)
 function plankGeo() { return merge([cbox(0.32, 0.07, 1.8, 0, 0, 0, 0xffffff)]); }
-function boardGeo() { return merge([cbox(1.22, 1.05, 0.035, 0, 0, 0, 0xffffff)]); }
+// plywood over a window: the sheet, two battens across it and a sprayed mark (the instance colour tints all of it)
+function boardGeo() {
+    const p = [cbox(1.22, 1.05, 0.035, 0, 0, 0, 0xffffff)];
+    p.push(cbox(0.08, 1.35, 0.03, 0, 0, 0.03, 0x9a8a72, 0, 0)); p.push(cbox(1.3, 0.08, 0.03, 0, 0.32, 0.03, 0x9a8a72));
+    p.push(cbox(1.3, 0.08, 0.03, 0, -0.32, 0.03, 0x9a8a72));
+    for (let i = 0; i < 3; i++) p.push(cbox(0.012, 1.0, 0.004, -0.45 + i * 0.4, 0, 0.019, 0xcfc4b0));       // the grain of the sheets
+    return merge(p);
+}
 // a roof sheet or a sign torn off (game/debris.js flies it)
 export function sheetGeo() { return merge([cbox(2.2, 0.03, 1.1, 0, 0, 0, 0xffffff)]); }
 
@@ -357,9 +365,31 @@ export class HurricaneFx {
         }
     }
 
+    // The gale knocks a great deal of street furniture loose (wxgame.js, the falling trees): each piece is a
+    // mesh of its own (game/debris.js keeps 40). In a storm the oldest are put back beyond the quality's cap,
+    // those at rest and far from the camera first, so the draw calls stay within the preset's budget.
+    trimLoose(game) {
+        const D = game.debris;
+        if (!D || D.items.length <= this.caps.loose) return;
+        const cam = game.camera.position;
+        const order = D.items.map((it, i) => ({ it, i, s: (it.rest >= 1 ? 0 : 1e6) - it.mesh.position.distanceToSquared(cam) - it.age })).sort((a, b) => a.s - b.s);
+        let n = D.items.length - this.caps.loose;
+        for (const o of order) {
+            if (n <= 0) break;
+            const it = o.it, j = D.items.indexOf(it);
+            if (j < 0) continue;
+            D.scene.remove(it.mesh);
+            D.items.splice(j, 1);
+            if (it.prop && it.prop.field) { it.prop.broken = false; it.prop.field.show(it.prop.index); if (it.prop.col) it.prop.col.alive = true; }
+            n--;
+            this.trimmed = (this.trimmed || 0) + 1;
+        }
+    }
+
     // ------------------------------------------------------------ every frame (the light part)
     frame(dt, game, k) {
         const world = game.world;
+        this.trimLoose(game);
         if (this.water > 0.15 || this.floats.length) this.floaters(dt, game);
         this.drive(dt, game);
         if (k > 0.3) this.pushSheets(dt, game);

@@ -75,6 +75,26 @@ try {
         window.__dms = [];
         g.disasters.update = (dt, game) => { const a = performance.now(); du(dt, game); window.__dms.push(performance.now() - a); };
     });
+    // the camera on an open road near a point, looking at it (pictures taken from the street, never inside a wall)
+    await page.evaluate(() => {
+        window.__view = (tx, tz, back = 22, up = 3, pitch = -0.08, ty) => {
+            const g = window.__NH, w = g.world, plan = w.plan;
+            const nr = plan.nearestRoad(tx, tz, 80);
+            let cx = tx - back, cz = tz - back;
+            if (nr) {
+                const A = plan.nodes[nr.edge.a], B = plan.nodes[nr.edge.b];
+                let dx = B.x - A.x, dz = B.z - A.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+                // along the road from the target's nearest road point, the side with more road
+                const sgn = nr.t > 0.5 ? -1 : 1;
+                cx = nr.x + dx * back * sgn; cz = nr.z + dz * back * sgn;
+            }
+            const gy = w.groundAt(cx, cz), y = (ty ?? w.groundAt(tx, tz)) + 1;
+            const yaw = Math.atan2(tx - cx, tz - cz);
+            const d = Math.hypot(tx - cx, tz - cz);
+            g.debugCam = { x: cx, y: Math.max(gy, w.waterLevelAt(cx, cz)) + up, z: cz, yaw, pitch: pitch ?? Math.atan2(y - gy - up, d) };
+        };
+    });
+    const view = (tx, tz, back, up, pitch, ty) => page.evaluate(([a, b, c, d, e, f]) => window.__view(a, b, c, d, e, f), [tx, tz, back, up, pitch, ty]);
     const cost = async (label, n = 120) => {
         await page.evaluate(() => { window.__ms.length = 0; window.__dms.length = 0; window.__NH.noDraw = true; });
         const f0 = await page.evaluate(() => window.__NH.stats.frames);
@@ -135,12 +155,14 @@ try {
     const calm = await cost('calm before');
     const hidden = await page.evaluate(() => { const k = window.__NH.disasters.assets.hurricane; return [k.boards, k.debris, k.boats, k.trees].every((m) => !m.visible && m.count === 0); });
     check(hidden, 'calm: none of the storm\'s meshes is drawn');
-    if (doShots) { await cam(-30, 9, -30, Math.PI * 0.75, -0.18); await shot('0_calm_street'); await freeCam(); }
+    if (doShots) { await view(spot.x, spot.z, 35, 4, -0.1); await shot('0_calm_street'); await freeCam(); }
 
     // ------------------------------------------------------------ build-up
     const adv = await page.evaluate(() => {
         const g = window.__NH, D = g.disasters;
         D.testNoHurt = true;
+        // (the player is not to be knocked out and taken to a hospital on high ground in the middle of the checks)
+        if (g.weapons) g.weapons.damagePlayer = () => {};
         const inbox0 = g.phone && g.phone.feed ? (g.phone.feed.list || g.phone.feed.items || []).length : -1;
         const h = D.trigger('hurricane', { buildup: 24, cat: 3, name: 'Marisol' });
         window.__inbox0 = inbox0;
@@ -182,7 +204,27 @@ try {
     check(s2.shelf < 0.5, `build-up: the shops' water is selling out (shelves ${Math.round(s2.shelf * 100)} % full)`);
     check(s2.evac && s2.weatherK >= 1.7 && (s2.jam > 0 || s2.slow > 3), `build-up: evacuation traffic jams the routes out (${s2.jam} cars put in a jam, ${s2.slow} of ${s2.onRoutes} on the routes crawling, traffic x${s2.weatherK})`);
     log(`petrol station queues near here: ${s2.queue} cars (none when no station is within 380 m)`);
-    if (doShots) { await cam(-22, 6, -18, Math.PI * 0.8, -0.12); await shot('1_buildup_boarded'); await freeCam(); }
+    // a queue at the nearest petrol station (the player taken there for a moment)
+    const q = await page.evaluate(() => {
+        const g = window.__NH, p = g.disasters.find('hurricane').prep, P = g.playerPos(), S = g.stores;
+        const fuel = S.sites.filter((s) => ['shell', 'chevron', 'exxon'].includes(s.chain)).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
+        if (!fuel) return { none: true };
+        const back = { x: P.x, z: P.z };
+        g.player.place(fuel.x, g.world.groundAt(fuel.x, fuel.z), fuel.z, 0);
+        const n0 = p.queueTotal; p.queueStep(g);
+        const made = p.queueTotal - n0, stopped = p.queues.filter((a) => a.vmax < 0.1).length;
+        window.__queueAt = { x: fuel.x, z: fuel.z, back };
+        return { station: fuel.name, made, stopped };
+    });
+    log('petrol queue', JSON.stringify(q));
+    check(q.none || (q.made >= 3 && q.stopped >= 3), `build-up: a queue of cars at the petrol station (${JSON.stringify(q)})`);
+    if (doShots && !q.none) { await run(1.5); await page.evaluate(() => { const g = window.__NH, a = window.__queueAt; g.debugCam = { x: a.x - 25, y: g.world.groundAt(a.x, a.z) + 10, z: a.z - 25, yaw: Math.PI * 0.75, pitch: -0.3 }; }); await shot('2b_petrol_queue'); await freeCam(); }
+    if (!q.none) await page.evaluate(() => { const g = window.__NH, b = window.__queueAt.back; g.player.place(b.x, g.world.groundAt(b.x, b.z), b.z, 0); });
+    if (doShots) {
+        // from the street, a few metres out from a boarded window, looking back at it
+        await page.evaluate(() => { const g = window.__NH, p = g.disasters.find('hurricane').prep, P = g.playerPos(); const b = p.boards.slice(0, g.disasters.assets.hurricane.boards.count).sort((x, y) => Math.hypot(x.x - P.x, x.z - P.z) - Math.hypot(y.x - P.x, y.z - P.z))[0]; if (b) g.debugCam = { x: b.x + Math.sin(b.yaw) * 11 + Math.cos(b.yaw) * 5, y: b.y + 0.8, z: b.z + Math.cos(b.yaw) * 11 - Math.sin(b.yaw) * 5, yaw: b.yaw + Math.PI - 0.35, pitch: -0.05 }; });
+        await shot('1_buildup_boarded'); await freeCam();
+    }
     // the evacuation, from above
     if (doShots) {
         const jamAt = await page.evaluate(() => { const g = window.__NH, p = g.disasters.find('hurricane').prep; const a = p.jam.find((x) => g.traffic.agents.includes(x)) || p.queues[0]; return a ? { x: a.x, z: a.z, yaw: a.yaw } : null; });
@@ -217,6 +259,8 @@ try {
     await page.evaluate(() => { window.__NH.disasters.rate = 4; });
     await page.waitForFunction(() => { const h = window.__NH.disasters.find('hurricane'); return !h || (h.phase === 'active' && h.t > h.build + 25) || h.phase !== 'active'; }, null, { timeout: 300000 });
     await page.evaluate(() => { window.__NH.disasters.rate = 1; });
+    // (back on the spot, on foot, whatever the wind did)
+    await page.evaluate((sp) => { const g = window.__NH; if (g.mode === 'drive') g.exitVehicle(); g.player.place(sp.x + 3, g.world.groundAt(sp.x + 3, sp.z), sp.z, 0); }, spot);
     await run(6);
     const peak = await page.evaluate(() => {
         const g = window.__NH, h = g.disasters.find('hurricane'), w = g.world, plan = w.plan, P = g.playerPos();
@@ -233,7 +277,7 @@ try {
         const slots = cover.outages.filter((o) => o.w > 0).length;
         const fx = h.fx;
         return {
-            k: +h.k.toFixed(2), sea: +w.weather.seaRise.toFixed(2), wind: +w.weather.windSpeed.toFixed(1), points: depths.length, wet: wet.length, drivable: drivable.length, deep: deep.length,
+            at: [Math.round(P.x), Math.round(P.z)], mode: g.mode, k: +h.k.toFixed(2), sea: +w.weather.seaRise.toFixed(2), wind: +w.weather.windSpeed.toFixed(1), points: depths.length, wet: wet.length, drivable: drivable.length, deep: deep.length,
             maxDepth: +Math.max(0, ...depths).toFixed(2), power: h.power.map((p) => p.name), cuts: g.disasters.cuts.size, slots, powerCut: w.weather.powerCut,
             lampsPatched: !!w.weather.lampsPatched && w.city.glowMat.vertexShader.includes('uWxOut'),
             boats: fx.boats.length, trees: fx.trees.length, floats: fx.floats.length, lying: fx.lying.length, sheets: h.sheets || 0, strikes: h.strikes || 0, woken: fx.woken, uSurge: w.water.uniforms.uSurge.value,
@@ -292,16 +336,19 @@ try {
     // pictures of landfall: the flooded street, palms bending, at night the power cut
     if (doShots) {
         await page.evaluate(() => { const g = window.__NH; if (g.mode === 'drive') g.exitVehicle(); g.hour = 13; });
-        await cam(-16, 4.5, -16, Math.PI * 0.75, -0.16); await shot('4_landfall_flooded_street');
-        await cam(-8, 2.2, 10, Math.PI * 0.1, -0.05); await shot('5_landfall_car_in_flood');
+        await view(spot.x, spot.z, 35, 4, -0.1); await shot('4_landfall_flooded_street');
+        const car = await page.evaluate(() => { const c = window.__floodCar; return c ? { x: c.pos.x, z: c.pos.z } : null; });
+        if (car) { await view(car.x, car.z, 12, 2, -0.08); await shot('5_landfall_car_in_flood'); }
         // a fallen tree or a boat, if there is one in the view
         const obj = await page.evaluate(() => { const fx = window.__NH.disasters.find('hurricane').fx; const o = fx.boats[0] || fx.trees[0]; return o ? { x: o.x, y: o.y, z: o.z, boat: !!fx.boats[0] } : null; });
-        if (obj) { await page.evaluate((o) => { window.__NH.debugCam = { x: o.x - 14, y: o.y + 5, z: o.z - 14, yaw: Math.PI * 0.75, pitch: -0.2 }; }, obj); await shot(obj.boat ? '6_surge_boat_on_street' : '6_tree_across_road'); }
+        if (obj) { await view(obj.x, obj.z, 16, 3.5, -0.16); await shot(obj.boat ? '6_surge_boat_on_street' : '6_tree_across_road'); }
+        const tr = await page.evaluate(() => { const fx = window.__NH.disasters.find('hurricane').fx; const o = fx.boats[0] && fx.trees[0]; return o ? { x: o.x, z: o.z } : null; });
+        if (tr) { await view(tr.x, tr.z, 16, 3.5, -0.16); await shot('6b_tree_across_road'); }
         // palms bending: a tree near the player, from the side
         const tree = await page.evaluate(() => { const g = window.__NH, P = g.playerPos(); let best = null, bd = 1e9; for (const t of g.world.content.trees) { const d = Math.hypot(t.x - P.x, t.z - P.z); if (d < bd && d > 6 && !t._hid) { bd = d; best = t; } } return best ? { x: best.x, z: best.z, y: g.world.groundAt(best.x, best.z) } : null; });
-        if (tree) { await page.evaluate((t) => { const w = window.__NH.world.weather; const yaw = Math.atan2(-w.windZ, w.windX); window.__NH.debugCam = { x: t.x - Math.sin(yaw) * 22, y: t.y + 6, z: t.z - Math.cos(yaw) * 22, yaw, pitch: 0.05 }; }, tree); await shot('7_palms_bending'); }
+        if (tree) { await view(tree.x, tree.z, 20, 2.5, 0.12); await shot('7_palms_bending'); }
         await page.evaluate(() => { window.__NH.hour = 21.5; });
-        await cam(-40, 30, -40, Math.PI * 0.75, -0.38); await shot('8_power_cut_night');
+        await view(spot.x, spot.z, 60, 28, -0.32); await shot('8_power_cut_night');
         await page.evaluate(() => { window.__NH.hour = 13; });
         await freeCam();
     }
@@ -324,7 +371,7 @@ try {
     results.aftermath0 = af0;
     check(af0 && (af0.boatsWashed + af0.roadTrees) > 0, `landfall: the surge and the wind left boats or trees on the roads (${af0 && af0.boatsWashed} boats, ${af0 && af0.roadTrees} trees across roads)`);
     check(af0 && af0.sheets > 0, `landfall: roof sheets and signs torn off and flying (${af0 && af0.sheets})`);
-    if (doShots) { await cam(-20, 8, -20, Math.PI * 0.75, -0.22); await shot('9_aftermath_debris'); await freeCam(); }
+    if (doShots) { const o = await page.evaluate(() => { const h = window.__NH.disasters.find('hurricane'); const l = h && (h.fx.trees[0] || h.fx.boats[0] || h.fx.lying[0]); return l ? { x: l.x, z: l.z } : null; }); if (o) await view(o.x, o.z, 18, 4, -0.18); else await view(spot.x, spot.z, 30, 5, -0.15); await shot('9_aftermath_debris'); await freeCam(); }
 
     // ------------------------------------------------------------ aftermath: hours of draining
     const drain = [];

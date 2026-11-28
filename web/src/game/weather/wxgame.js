@@ -75,7 +75,7 @@ export class WeatherGame {
         hw.className = 'wxtriggers';
         const hbtn = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = label; b.addEventListener('click', fn); hw.appendChild(b); };
         const startH = (buildup) => { if (!d) return; d.finish(d.find('hurricane')); const h = d.trigger('hurricane', { buildup, cat: 3 }); this.game.ui.pauseNote(h ? `Hurricane ${h.name}: ${buildup ? `landfall in ${buildup} game hours` : 'landfall in 30 seconds'}` : 'Could not start a hurricane'); };
-        hbtn('Full storm (a day of build-up)', () => startH(24));
+        hbtn('Full storm (30 h of build-up)', () => startH(30));
         hbtn('Short build-up (6 h)', () => startH(6));
         hbtn('Landfall now', () => startH(0));
         hbtn('Skip 6 hours', () => { const h = d && d.find('hurricane'); const n = h && h.skip ? h.skip(6) : 0; this.game.ui.pauseNote(n ? `Skipped ${n.toFixed(1)} hours: ${h.line()}` : 'No hurricane build-up to skip'); });
