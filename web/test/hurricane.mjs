@@ -216,7 +216,7 @@ try {
         if (!fuel) return { none: true };
         const back = { x: P.x, z: P.z };
         g.player.place(fuel.x, g.world.groundAt(fuel.x, fuel.z), fuel.z, 0);
-        const n0 = p.queueTotal; p.queueStep(g);
+        const n0 = p.queueTotal; p.queueWhy = ''; p.queueAt(g, fuel);
         const made = p.queueTotal - n0, stopped = p.queues.filter((a) => a.vmax < 0.1).length;
         window.__queueAt = { x: fuel.x, z: fuel.z, back };
         return { station: fuel.name, made, stopped, why: p.queueWhy || '' };
