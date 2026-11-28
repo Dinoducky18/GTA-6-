@@ -45,7 +45,7 @@ Notes:
 
 ## 4.0 Tests (exit codes)
 
-All browser tests ran with the lite build and software rendering (the only kind available here). "Main" = the untouched starting point, run the same way for comparison.
+All browser tests ran with the lite build and software rendering (the only kind available here). "Main" = the untouched starting point, run the same way for comparison. `explosives.mjs`, `glass.mjs` (re-run) and `buildings.mjs` (re-run) ran on the final code. The others ran before the last two commits that change code, which only alter how a blast and a smoke cloud look inside `ordnance.js` (an extra fireball from the effects pool, clouds darker at night); they were not re-run after those.
 
 | # | Test | Exit code | Notes |
 | --- | --- | --- | --- |
