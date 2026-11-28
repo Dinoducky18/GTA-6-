@@ -85,7 +85,9 @@ try {
                 const A = plan.nodes[nr.edge.a], B = plan.nodes[nr.edge.b];
                 let dx = B.x - A.x, dz = B.z - A.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
                 // along the road from the target's nearest road point, the side with more road
-                const sgn = nr.t > 0.5 ? -1 : 1;
+                // (the camera on the side away from the middle of town, looking towards it: buildings behind the subject)
+                const T = window.__town || { x: tx, z: tz };
+                const sgn = Math.hypot(nr.x + dx * back - T.x, nr.z + dz * back - T.z) > Math.hypot(nr.x - dx * back - T.x, nr.z - dz * back - T.z) ? 1 : -1;
                 cx = nr.x + dx * back * sgn; cz = nr.z + dz * back * sgn;
             }
             const gy = w.groundAt(cx, cz), y = (ty ?? w.groundAt(tx, tz)) + 1;
@@ -128,15 +130,18 @@ try {
     // ------------------------------------------------------------ a low street in the Miami quarter
     const spot = await page.evaluate(() => {
         const g = window.__NH, plan = g.world.plan;
-        // a junction of avenues 2.0-2.4 m above the sea (the lowest streets of the quarter), in its middle
+        // a junction of avenues 2.0-2.4 m above the sea (the lowest streets of the quarter), nearest Downtown
+        const D = g.world.plan.constructor && window.__NH.disasters.districtTable().find((d) => /^Downtown$|Downtown Miami|Brickell/.test(d.name) && d.z > 6600);
+        const town = D ? { x: D.x, z: D.z } : { x: -2600, z: 8600 };
+        window.__town = town;
         let best = null;
         for (const e of plan.edges) {
             if (e.cls !== 0 && e.cls !== 1) continue;
             const A = plan.nodes[e.a];
-            if (!A || A.z < 7400 || A.z > 9800) continue;
+            if (!A || A.z < 6700) continue;
             const h = plan.heightAt(A.x, A.z);
             if (h < 2.0 || h > 2.35) continue;
-            const s = Math.abs(A.x - (-2600)) + Math.abs(A.z - 8600);
+            const s = Math.hypot(A.x - town.x, A.z - town.z);
             if (!best || s < best.s) best = { x: A.x, z: A.z, h, s };
         }
         if (!best) return null;
@@ -207,7 +212,7 @@ try {
     // a queue at the nearest petrol station (the player taken there for a moment)
     const q = await page.evaluate(() => {
         const g = window.__NH, p = g.disasters.find('hurricane').prep, P = g.playerPos(), S = g.stores;
-        const fuel = S.sites.filter((s) => ['shell', 'chevron', 'exxon'].includes(s.chain)).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
+        const fuel = p.stations(g).slice().sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
         if (!fuel) return { none: true };
         const back = { x: P.x, z: P.z };
         g.player.place(fuel.x, g.world.groundAt(fuel.x, fuel.z), fuel.z, 0);
@@ -217,7 +222,7 @@ try {
         return { station: fuel.name, made, stopped };
     });
     log('petrol queue', JSON.stringify(q));
-    check(q.none || (q.made >= 3 && q.stopped >= 3), `build-up: a queue of cars at the petrol station (${JSON.stringify(q)})`);
+    check(!q.none && (q.made >= 3 && q.stopped >= 3), `build-up: a queue of cars at the petrol station (${JSON.stringify(q)})`);
     if (doShots && !q.none) { await run(1.5); await page.evaluate(() => { const g = window.__NH, a = window.__queueAt; g.debugCam = { x: a.x - 25, y: g.world.groundAt(a.x, a.z) + 10, z: a.z - 25, yaw: Math.PI * 0.75, pitch: -0.3 }; }); await shot('2b_petrol_queue'); await freeCam(); }
     if (!q.none) await page.evaluate(() => { const g = window.__NH, b = window.__queueAt.back; g.player.place(b.x, g.world.groundAt(b.x, b.z), b.z, 0); });
     if (doShots) {

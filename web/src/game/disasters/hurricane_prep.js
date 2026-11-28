@@ -247,9 +247,8 @@ export class HurricanePrep {
         this.queues = this.queues.filter((a) => a.tick !== -1 && T.agents.includes(a));
         const P = game.playerPos(), plan = game.world.plan;
         this.queued = this.queued || new Set();
-        for (const site of S.sites) {
-            const C = CHAINS[site.chain];
-            if (!C || C.kind !== 'fuel' || this.queued.has(site.id)) continue;
+        for (const site of this.stations(game)) {
+            if (this.queued.has(site.id)) continue;
             if (Math.hypot(site.x - P.x, site.z - P.z) > 380) continue;
             const nr = plan.nearestRoad(site.x, site.z, 60);
             if (!nr) continue;
@@ -269,6 +268,17 @@ export class HurricanePrep {
             this.queueTotal += n;
             break;
         }
+    }
+    // The petrol stations: the stores' fuel chains and the map's petrol station plots (world/lots.js places).
+    stations(game) {
+        if (this._st) return this._st;
+        const out = [];
+        const S = game.stores;
+        if (S && S.sites) for (const s of S.sites) { const C = CHAINS[s.chain]; if (C && C.kind === 'fuel') out.push({ id: s.id, x: s.x, z: s.z, name: s.name }); }
+        const P = game.world.content && game.world.content.places;
+        if (P) P.forEach((p, i) => { if (p.name === 'petrol') out.push({ id: `petrol${i}`, x: p.x, z: p.z, name: 'petrol station' }); });
+        this._st = out;
+        return out;
     }
     // the cars drive on again
     release(list) {

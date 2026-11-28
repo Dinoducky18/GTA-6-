@@ -83,8 +83,8 @@ function boatGeo() {
 // a fallen palm or broadleaf: the trunk lying along +z, a mass of fronds at the far end (unit: 10 m)
 function fallenGeo() {
     const p = [];
-    const t = cyl(0.24, 0.17, 10, 0, 0x6e5a44, 7);
-    t.rotateX(Math.PI / 2); t.translate(0, 0.3, 5);
+    const t = cyl(0.42, 0.3, 10, 0, 0x6e5a44, 7);
+    t.rotateX(Math.PI / 2); t.translate(0, 0.42, 5);
     p.push(t);
     for (let i = 0; i < 9; i++) {
         const a = i / 9 * Math.PI * 2;

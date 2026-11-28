@@ -253,7 +253,7 @@ export class City {
                             transformed.x += (w + lean * ld.x) * k; transformed.z += (w * 0.6 + lean * ld.z) * k;
                             // (hurricane, sbs-r11-storm: above a gale the whole tree bends hard downwind in the gusts, the
                             // trunk with it (bendTrunk below); a uniform branch: nothing when the wind is under that)
-                            if (s > 1.2) { float storm = smoothstep(1.2, 2.0, s) * (0.72 + 0.28 * sin(uTime * 0.8 + ip.x * 0.05) * sin(uTime * 2.1 + ip.z * 0.04)); float hb = max(transformed.y, 0.0); float bb = storm * 0.014 * hb * hb; transformed.x += ld.x * bb; transformed.z += ld.z * bb; transformed.y -= 0.35 * bb * bb / max(hb, 1.0); }
+                            if (s > 1.2) { float storm = smoothstep(1.2, 2.0, s) * (0.72 + 0.28 * sin(uTime * 0.8 + ip.x * 0.05) * sin(uTime * 2.1 + ip.z * 0.04)); float hb = max(transformed.y, 0.0); float bb = storm * 0.024 * hb * hb; transformed.x += ld.x * bb; transformed.z += ld.z * bb; transformed.y -= 0.35 * bb * bb / max(hb, 1.0); }
                         }`);
             };
             this.leafMats = this.leafMats || [];
@@ -280,7 +280,7 @@ export class City {
                             vec3 ld = normalize(vec3(uWindL.x, 0.0, uWindL.z) * mat3(instanceMatrix) + vec3(1e-4, 0.0, 0.0));
                             // (hurricane, sbs-r11-storm: above a gale the whole tree bends hard downwind in the gusts, the
                             // trunk with it (bendTrunk below); a uniform branch: nothing when the wind is under that)
-                            if (s > 1.2) { float storm = smoothstep(1.2, 2.0, s) * (0.72 + 0.28 * sin(uTime * 0.8 + ip.x * 0.05) * sin(uTime * 2.1 + ip.z * 0.04)); float hb = max(transformed.y, 0.0); float bb = storm * 0.014 * hb * hb; transformed.x += ld.x * bb; transformed.z += ld.z * bb; transformed.y -= 0.35 * bb * bb / max(hb, 1.0); }
+                            if (s > 1.2) { float storm = smoothstep(1.2, 2.0, s) * (0.72 + 0.28 * sin(uTime * 0.8 + ip.x * 0.05) * sin(uTime * 2.1 + ip.z * 0.04)); float hb = max(transformed.y, 0.0); float bb = storm * 0.024 * hb * hb; transformed.x += ld.x * bb; transformed.z += ld.z * bb; transformed.y -= 0.35 * bb * bb / max(hb, 1.0); }
                         }
                         #endif`);
             };
