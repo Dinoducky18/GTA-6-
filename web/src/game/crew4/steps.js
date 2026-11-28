@@ -65,8 +65,10 @@ const scene = {
         M.cinema(true, { x: P.x, z: P.z });
         F.sceneOn = true;
         // (the scene's place, with a route to it: the missions' list and tests ask every first objective for one)
-        o.p = { x: P.x, z: P.z };
-        M.route(o.p, 'The safehouse', 4);
+        // (pointing at the job's target, the next place to go; else a little way off)
+        const t = m.points.target;
+        o.p = t ? { x: t.x, z: t.z } : { x: P.x + 12, z: P.z };
+        M.route(o.p, t ? (F.def(m).bank || 'The job') : 'The job', 6);
     },
     update(M, m, o, dt) {
         const g = M.game;

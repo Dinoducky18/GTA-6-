@@ -121,6 +121,8 @@ check('meeting', 'the four meet at the safehouse: every line spoken, all four th
         // at the safehouse's marker
         const sp = M.startOf(M.defs.get('f4b_meet'));
         if (g.mode === 'drive') M.out();
+        // (the player's own car moved off the marker: the picture's camera stood in it)
+        if (g.ownCar && sp) { const k = M.where.kerb(sp.x + 40, sp.z, 'kerb', 120); if (k) g.ownCar.place(k.x, g.world.groundAt(k.x, k.z), k.z, k.yaw || 0); }
         if (sp) { g.player.place(sp.x, g.world.groundAt(sp.x, sp.z, 500), sp.z, 0); for (let i = 0; i < 30; i++) g.frame(); }
         const ok = M.start('f4b_meet', { force: true });
         let extras = 0;

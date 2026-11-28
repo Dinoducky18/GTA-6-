@@ -262,10 +262,11 @@ export class Four {
         // (a shallow pavement: only the sides, which never close the way along the wall)
         const sides = [[-4.4, 1.4, 0, 1], [-4.4, 3.4, 0, 1], [4.4, 1.4, 0, 1], [4.4, 3.4, 0, 1]];
         const front = [[-2.1, 5.7, 1, 0], [2.1, 5.7, 1, 0]], corners = [[-3.75, 5.0, 0.83, -0.56], [3.75, 5.0, 0.83, 0.56]];
-        const spots = depth < 4.5 ? sides : depth < 5.5 ? [...sides, ...front] : [...sides, ...front, ...corners];
+        const row = [[-5.2, 0, 1, 0], [-2.4, 0, 1, 0], [2.4, 0, 1, 0], [5.2, 0, 1, 0]].map((q) => [q[0], Math.max(1.6, depth * 0.62), q[2], q[3]]);
+        const spots = depth < 4.5 ? row : depth < 5.5 ? [...sides, ...front] : [...sides, ...front, ...corners];
         const seeds = [];
         for (const [a, b0, ua, ub] of spots) {
-            const b = depth < 4.5 ? b0 * 0.75 : Math.max(0.9, b0 * kb);
+            const b = depth < 4.5 ? b0 : Math.max(0.9, b0 * kb);
             const q = at(a, b);
             const near = cols.query(q.x, q.z, 2);
             if (near.some((c) => inside(c, q.x, q.z, q.y, 1.0))) continue;
