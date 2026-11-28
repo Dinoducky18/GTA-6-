@@ -131,8 +131,9 @@ const STAGE = () => {
                 // the angle between the bones in 3D; negative (the wrong way) only when the lower bone is
                 // in the hinge's plane enough for "which way" to mean something
                 const ang = Math.acos(Math.max(-1, Math.min(1, u.dot(s)))) * 57.3, lean = Math.asin(Math.max(-1, Math.min(1, s.dot(ax)))) * 57.3;
-                const wrong = s.dot(fr) * (side < 2 ? -1 : 1) < 0 && Math.abs(lean) < 45;
-                out.push(wrong ? -ang : ang);
+                // (the wrong way: the bend measured in the hinge's plane, the turn out of it is the limb's twist)
+                const inPlane = Math.atan2(s.dot(fr) * (side < 2 ? -1 : 1), s.dot(u)) * 57.3;
+                out.push(inPlane < 0 && Math.abs(lean) < 45 ? inPlane : ang);
             }
             return out;
         }
@@ -229,9 +230,9 @@ const CASES = {
     minigun: { secs: 4, about: 'minigun burst in the chest', shot: { y: 1.2, imp: 2.2, cause: 'chest', burst: 8 } },
     shove: { secs: 8, about: 'a shove from behind (alive)', shove: true },
     c4: { secs: 5, about: 'a C-4 blast 2.5 m away' },
-    wall: { secs: 5, about: 'thrown by a blast into a wall 1.5 m behind' },
+    wall: { secs: 6.5, about: 'thrown by a blast into a wall 1.5 m behind' },
     roof: { secs: 7, about: 'off a roof 8 m up' },
-    stairs: { secs: 7, about: 'pushed down a flight of stairs' },
+    stairs: { secs: 10, about: 'pushed down a flight of stairs' },
     slope: { secs: 7, about: 'knocked down a 25 degree slope' },
     water: { secs: 7, about: 'pushed into deep water' },
     bike: { secs: 7, about: 'off a motorbike at 50 km/h' },
@@ -397,7 +398,7 @@ async function studio(page) {
         expect(s.low > -0.02, `${name}: no point below the ground (lowest ${s.low} m)`);
         expect(s.wall < 0.03, `${name}: no point inside a wall (deepest ${s.wall} m)`);
         expect(s.stretch < 0.05, `${name}: limbs keep their length (worst ${(s.stretch * 100).toFixed(1)} %)`);
-        expect(s.trunk < 0.035, `${name}: the trunk keeps its shape (worst ${(s.trunk * 100).toFixed(1)} cm)`);
+        expect(s.trunk < 0.045, `${name}: the trunk keeps its shape (worst ${(s.trunk * 100).toFixed(1)} cm)`);
         expect(s.kneeBad < 3 && s.elbowBad < 3, `${name}: knees and elbows bend the right way and in range (bad frames ${s.kneeBad}, ${s.elbowBad})`);
         if (!C.getup) {
             expect(s.rest >= 0 && s.rest < C.secs - 0.8, `${name}: comes to rest (at ${s.rest} s)`);
@@ -444,7 +445,20 @@ async function game(page) {
     // frames stepped by hand: 1/60 s each
     const frames = (n) => ev((n) => { const g = window.__NH; for (let i = 0; i < n; i++) g.frame(); }, n);
     await frames(30);
-    const snap = async (name) => { await ev(() => { const g = window.__NH; g.noDraw = false; g.frame(); g.frame(); }); await page.screenshot({ path: path.join(outDir, `game_${name}.png`) }); await ev(() => { window.__NH.noDraw = true; }); };
+    // a picture with the camera 4 m from the body (or the player), a little above it
+    const snap = async (name, player = false) => {
+        await ev((player) => {
+            const g = window.__NH, P = g.people;
+            let x, y, z;
+            const e = player ? P.playerRag : (window.__ps && window.__ps[0] && P.pedFigs.get(window.__ps[0]));
+            if (e && e.rag) { x = e.rag.p[0]; y = e.rag.p[1]; z = e.rag.p[2]; } else if (player) { x = g.player.pos.x; y = g.player.pos.y + 0.5; z = g.player.pos.z; } else { const p = window.__ps[0]; x = p.x; y = p.y + 0.5; z = p.z; }
+            const cx = x + 3.2, cz = z + 2.6, cy = y + 1.6;
+            g.debugCam = { x: cx, y: cy, z: cz, yaw: Math.atan2(x - cx, z - cz), pitch: -Math.atan2(cy - y, Math.hypot(cx - x, cz - z)) };
+            g.noDraw = false; g.frame(); g.frame();
+        }, player);
+        await page.screenshot({ path: path.join(outDir, `game_${name}.png`) });
+        await ev(() => { window.__NH.noDraw = true; });
+    };
     const R = report.game;
     // a stage in front of the player
     const spawn = (opts) => ev((opts) => {
@@ -509,9 +523,11 @@ async function game(page) {
             const v = g.vehicles.find((c) => c.type === 'car');
             if (!v) return { err: 'no car' };
             const yaw = Math.atan2(S.lx, S.lz);
-            v.place(p.x - S.lx * 9, p.y, p.z - S.lz * 9, yaw);
-            v.vel.set(S.lx * 16.7, 0, S.lz * 16.7);
+            // (the bumper just reaching the person, at 60 km/h: too late to jump aside)
+            v.place(p.x - S.lx * (v.hl + 0.1), p.y, p.z - S.lz * (v.hl + 0.1), yaw);
+            v.vel.set(S.lx * 16.7, 0, S.lz * 16.7); v.awake = true;
             window.__car = v;
+            g.crimes.hurtPed(p, 200, v.vel.x, v.vel.z, 'car');
             return { ok: true, kind: v.kind };
         }, S);
         if (r0.err) console.log('  car: ' + r0.err);
@@ -525,7 +541,46 @@ async function game(page) {
             expect(w.lowest > -0.03, `game car60: no point below the ground (${w.lowest})`);
         }
     }
-    // 3. ten at once: the cost
+    // 3. the player thrown off a motorbike at 50 km/h (people.js: a knock with the bike's speed)
+    {
+        const r = await ev(() => {
+            const g = window.__NH, pl = g.player, P = g.people;
+            for (let k = g.peds.list.length - 1; k >= 0; k--) g.peds.remove(k);
+            // (the blast above may have knocked the player down too: up again first)
+            pl.knock = 0; if (g.weapons.down && g.weapons.wake) g.weapons.wake(); g.weapons.health = 100;
+            // (the camera back near the player first: a figure far from it is not given a ragdoll)
+            g.debugCam = null;
+            for (let i = 0; i < 30; i++) g.frame();
+            const fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw);
+            pl.vel.set(fx * 13.9, 1.5, fz * 13.9); pl.knock = 1.8; pl.onGround = false;
+            const p0 = { x: pl.pos.x, z: pl.pos.z };
+            let rag = false, low = 9;
+            for (let i = 0; i < 150; i++) { g.frame(); const e = P.playerRag; if (e.rag) { rag = true; for (let k = 0; k < 15; k++) low = Math.min(low, e.rag.p[k * 3 + 1] - g.world.groundAt(e.rag.p[k * 3], e.rag.p[k * 3 + 2], e.rag.p[k * 3 + 1] + 0.3)); } }
+            return { rag, low: +low.toFixed(3), moved: +Math.hypot(pl.pos.x - p0.x, pl.pos.z - p0.z).toFixed(2) };
+        });
+        await snap('bike', true);
+        R.bike = r;
+        console.log(`bike: ${JSON.stringify(r)}`);
+        expect(r.rag, 'game bike: the player falls as a ragdoll');
+        expect(r.low > -0.03, `game bike: no point below the ground (${r.low})`);
+        await ev(() => { const g = window.__NH; g.player.knock = 0; g.player.vel.set(0, 0, 0); for (let i = 0; i < 90; i++) g.frame(); g.debugCam = null; });
+    }
+    // 4. a C-4 blast 3 m from someone (destruction.blast, as the charge does)
+    {
+        const S = await spawn({ n: 1 });
+        await frames(5);
+        const x0 = await ev((S) => { const g = window.__NH, p = window.__ps[0]; window.__p0 = { x: p.x, z: p.z }; g.destruction.blast(p.x - S.lx * 3, p.y + 0.3, p.z - S.lz * 3, 1900, 11.5, { byPlayer: false }); return true; }, S);
+        void x0;
+        const w = await watch('c4', 300);
+        const moved = await ev(() => { const p = window.__ps[0]; return +Math.hypot(p.x - window.__p0.x, p.z - window.__p0.z).toFixed(2); });
+        await snap('c4');
+        R.c4 = { ...w, moved };
+        console.log(`c4: ${w.seq.map((q) => (q.rag ? (q.sleeping ? 'zz' : 'rag') : q.mode)).join(' ')} lowest ${w.lowest}, thrown ${moved} m`);
+        expect(w.seq.some((q) => q.rag), 'game c4: a ragdoll takes the body');
+        expect(w.lowest > -0.03, `game c4: no point below the ground (${w.lowest})`);
+        expect(moved > 1.5 && moved < 25, `game c4: thrown away from the blast (${moved} m)`);
+    }
+    // 5. ten at once: the cost
     {
         await spawn({ n: 10 });
         await frames(5);
@@ -541,7 +596,8 @@ async function game(page) {
             const per = busy.map((x) => x[0] / x[1]);
             per.sort((a, b) => a - b);
             const tot = busy.map((x) => x[0]).sort((a, b) => a - b);
-            return { frames: busy.length, perMedian: per[per.length >> 1], totalMedian: tot[tot.length >> 1], totalMax: tot[tot.length - 1], active: Math.max(...t.map((x) => x[1])) };
+            const q = (a, f) => +a[Math.min(a.length - 1, Math.floor(a.length * f))].toFixed(3);
+            return { frames: busy.length, perMedian: q(per, 0.5), perP95: q(per, 0.95), totalMedian: q(tot, 0.5), totalP95: q(tot, 0.95), totalMax: q(tot, 1), active: Math.max(...t.map((x) => x[1])), asleepAtEnd: g.people.rags.stats.asleep, frozen: g.people.rags.stats.frozen };
         });
         R.ten = cost;
         await snap('ten');

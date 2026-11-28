@@ -92,7 +92,7 @@ thing on offer (G), and both sticks pressed together put the hands up.
 | Crash damage | A crash shows on every car and on both physics models (see "Crash damage that shows"): the body folds at the end that hit while the cabin holds, bonnet, boot and doors spring open, hang and come off, bumpers and mirrors fly, glass cracks and breaks where it was hit, lamps go out, wheels are knocked out of line and steer wrong, pieces scatter, the engine steams, smokes, cuts out and in the end burns; the crunch is as loud as the energy lost, the camera shakes and the driver is hurt by a stop from speed. The damage stays with each character's car over a save. With the frame counter on, a second line reads "body: 180 nodes, 1,260 beams, 14 bent, 3 broken"; Settings has "Crash detail" (Simple or Full) |
 | Cars | 82 cars, trucks and buses grown by one body generator from a catalogue of real models (list below): bodies lofted from cross-sections with wheel arches and flares, a glasshouse with real window openings and tinted glass, an interior (seats, dashboard, steering wheel), doors, bonnet and boot as hinged panels with shut lines, bumpers, grilles, lamps shaped per model (head, brake, reversing and indicator lamps work), mirrors, handles, plates, exhausts, wipers; wheels with a tyre section, seven rim designs, brake discs and calipers; clear-coat paint with metallic flake. Names as lettering only, no logos. A model file can replace any generated body (see "Car models from files") |
 | Traffic | Lanes on the road graph, intelligent-driver car following, red lights, giving way, indicators, horns; every model of the catalogue drives past, with buses, trucks, an ambulance or a fire engine now and then, and a driver you can see at the wheel of the cars near you; a car that is hit or taken becomes a full physics car |
-| People | In the full build, a hundred different people (`humanroster.js`) drawn as skinned human meshes made from a CC0 base mesh: modelled faces with eyes that blink, look about and shine wet, brows, lashes, teeth; porous skin with freckles, moles, stubble, scars and tattoos, sweat that builds with effort and heat; fitted clothes with weave and creases, hats, glasses and bags; strand hair (up to 5,000 strands a head from 256 simulated guide strands) and beards for the nearest, cards and shells further off. They walk the pavements each with a gait of their own (stride, sway, stoop by age, build and mood), turn corners, wait for the green man and cross at the zebras, stop to talk, phone, text, sit on benches, jump out of the way, flee, shake a fist when honked at, get knocked over (an active ragdoll near the camera) and get up again. The lite build keeps the older jointed figures of blocks (see People) |
+| People | In the full build, a hundred different people (`humanroster.js`) drawn as skinned human meshes made from a CC0 base mesh: modelled faces with eyes that blink, look about and shine wet, brows, lashes, teeth; porous skin with freckles, moles, stubble, scars and tattoos, sweat that builds with effort and heat; fitted clothes with weave and creases, hats, glasses and bags; strand hair (up to 5,000 strands a head from 256 simulated guide strands) and beards for the nearest, cards and shells further off. They walk the pavements each with a gait of their own (stride, sway, stoop by age, build and mood), turn corners, wait for the green man and cross at the zebras, stop to talk, phone, text, sit on benches, jump out of the way, flee, shake a fist when honked at, get knocked over (an active ragdoll near the camera: stumbling, hands out, thrown over a bonnet by a fast car, rolling to a stop, see Falling bodies) and get up again, from the back or the front. The lite build keeps the older jointed figures of blocks (see People) |
 | Animations | The player idles (breathing, shifting weight), walks, runs, jumps, lands, falls, gets up, swims; gets into a car (walks to the door, reaches for the handle, the door swings open, sits, pulls it shut) and out again; takes an occupied car (flings the door open, hauls the driver out, who lands in the road, gets up and shakes a fist or runs); breaks into a parked one (tries the handle, forces it). At the wheel the hands turn with the steering, the body leans in corners, the head looks into the bend; on a motorbike the rider leans forward on the bars and puts a foot down when stopped, swings a leg over to mount, and is thrown off in a crash. A taxi fare walks to the door and gets in, and out at the other end; an officer steps out of the patrol car when you are busted |
 | Police | Wanted level of one to five stars for crimes that are seen; patrol cars join in, more arrive; they drive physics cars along the streets or straight at you; ramming a patrol car is a crime (one star per incident), being rammed by one is not; lose them by breaking line of sight (search circle on the minimap); stop beside one and you are busted (a fine) |
 | Driving | Rigid body on four ray-cast springs, Pacejka-like tyre grip inside a load-dependent friction circle, weight transfer, anti-roll bars, automatic gearbox and torque curve, handbrake drifts, wet roads and sand cost grip; crashes dent the body mesh where they happen; props break off and tumble (hydrants gush); chase and bonnet cameras; speedometer, rev counter, gear and damage on the HUD |
@@ -3713,6 +3713,8 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | `web/test/hair_look.mjs` | hair, looked at and measured (full build, the studio's stage, fixed time steps): four people at a time, each a different cut, put through standing, walking, running, sprinting, turning head and body, jumping, falling, being hit, a car shut and open, a motorbike, swimming, wind, gale, rain, hats and masks, a long way from the camera; numbers for the deepest a strand sits in the body (bar 5 mm), the change of a strand's length (3 %), the hair moving 1.5 s after a stop (0.05 m/s), invalid strands, the frame after a teleport, long frames (0.1, 0.3, 0.5 s) and a change of character, script time a head at 60, 30 and 17 frames a second; a picture of each scene (`<folder>/hair_<scene>_<group>.png`); then the real game: wind and rain from the weather, wet hair, a teleport and a switch (`NH_ONLY=game`). Exit code 1 if a bar is missed |
 | `web/test/anim.mjs` | frame sequences in the game: getting out, getting in, stealing a car, on foot, traffic by day and night |
 | `web/test/glass.mjs` | glass that cracks and breaks: a car's side window (a star, then cubes on the seat and the road, a hole a bullet flies through), the windscreen (crazed, then sagging), a repair, a shop front (two bullets, a blow), a bus shelter; `shots` takes a picture |
+| `web/test/ragdoll_phys.test.mjs` | the ragdoll's physics alone (node, about 20 s): flat ground, stairs, a slope, a kerb, a wall and a thin fence, water, a saloon at 30 and 70 km/h and a van at 50 by their side profiles, a body on a bonnet when the car brakes, two bodies on each other, shoves and leg shots (a stagger first, sometimes), forty random throws that must not gain energy, the cost of one and ten bodies; exit code 1 on a failure |
+| `web/test/ragdoll_real.mjs` | ragdolls looked at and measured (full build): `studio` plays each case of the audit on the bare stage by fixed frames (cars at 30 and 70 km/h and a van at 50, scooped onto a bonnet, pistol in the leg, chest and head, a minigun burst, a shove, C-4, against a wall, off a roof, down stairs, down a slope, into water, off a motorbike, two bodies, getting up from the back and the front) with numbers every frame and 3 x 3 sheets near and at 15 m in `web/test/shots/ragdoll/<tag>/`; `game` the real game: shots by `personHit`, a real car, ten bodies at once and their cost. `NH_TAG=before NH_HTML=<old build>` measures another build without bars |
 | `web/test/moves.mjs` | deaths by cause, the player's reload for each class of gun (both hands checked against the gun's parts), holstering and drawing, people taking cover from a shot, the player killed; with the full build and `shots`, picture sequences `web/test/shots/move_*.png` |
 | `web/test/straight.test.mjs` | (node, no browser: `node --import ./web/test/lib/three-node.mjs web/test/straight.test.mjs`) six models driven 200 m straight as soft bodies and on the rigid model: roll under 0.5 deg and under 0.3 m to the side; pulling away on a 0.07 deg crossfall, the driven wheels together |
 | `web/test/cars_ground.mjs` | Chromium, the lite build: how every kind of vehicle stands on the ground in the real world, parked cars and traffic as drawn, spawn and teleport, steady driving, turns, braking, hills, crests, a drop and a crash; roll, pitch, the lowest point of the body and of each tyre, printed as tables; screenshots with `NH_SHOTS=1` (see "Cars on the ground") |
@@ -6556,7 +6558,7 @@ older figures of blocks with the same public surface.
 | `humanroster.js` | the hundred people, the four playable characters' entries and their wardrobe; who is picked by role and place |
 | `figure.js` | the skeleton, two-bone IK for hands and feet, the public surface (`FigurePool.make(look)`, `fig.setIK`, `handPos/handQuat`, `held`, `wet`, `exertion` ...) |
 | `poses.js` | clips and the animator (layers, cross-fades, the gait, feet planted on the ground, look-at, events) |
-| `ragdoll.js` | an active ragdoll (15 points, fixed 1/120 s steps) for people knocked down near the camera |
+| `ragdoll.js`, `ragbehave.js`, `ragdolls.js`, `ragdollhooks.js` | the active ragdoll for people knocked down near the camera: sixteen points with real masses, capsules, joint limits, friction, cars, walls, water, a behaviour layer, sleeping (see Falling bodies) |
 | `people.js`, `carseq.js` | who plays what; getting in and out of cars, stealing one, arrests |
 
 **The hundred.** `ROSTER` in `humanroster.js`: office workers, police, medics, builders,
@@ -6703,7 +6705,7 @@ clip itself ends lying down.
 | head | the head snaps back, the knees go at once: dropped where they stood | 0.22 s, limp |
 | chest | a jolt back, a hand pressed to the chest, two steps back, the knees give, over backwards | 0.75 s |
 | legs | the leg folds, down onto a knee with the hands out, then forwards onto the face | 0.95 s |
-| car | the legs swept away, thrown back and turned with the car's speed, arms everywhere | 0.06 s |
+| car | the legs swept away, thrown back and turned with the car's speed, arms everywhere | at once (the car's own shape throws it) |
 | explosion | lifted, spread out, turned over and thrown away from the blast | 0.1 s |
 | fall | the legs fold under the landing and the body goes over | 0.12 s |
 | fire, melee | arms up to the face, a stagger, then down; turned by the blow and down sideways | 1.9 s, 0.4 s |
@@ -6765,6 +6767,89 @@ player (crouching is for townsfolk taking cover); the magazine in a reload is a 
 box beside the one modelled into the gun (the gun's own magazine is part of its mesh and
 stays in it); NPCs other than officers do not carry guns, so only officers reload.
 
+## Falling bodies (ragdolls)
+
+Round 8 made the falling bodies more realistic. Someone knocked down, run over, shot,
+thrown by a blast or falling near the camera becomes an active ragdoll (full build, with
+the people pack); far away the canned poses are used as before.
+
+| File | What it does |
+| --- | --- |
+| `ragdoll.js` | the physics of one body: sixteen points (pelvis, mid-spine, neck, head, shoulders, elbows, hands, hips, knees, ankles) with the masses of a 75 kg body by the textbook fractions, rigid bones, fixed steps of 1/120 s; joint limits; collisions; `standPoints()` makes a standing body without a figure (the node test) |
+| `ragbehave.js` | what the muscles do while the body has tone: stagger and step, brace, protect, clutch, writhe, limp |
+| `ragdolls.js` | the game's bodies together: the pool of ten, sleeping and freezing, level of detail, bodies against each other, blasts, the get-up placement and the get-up clip from the front, `carBox()` |
+| `ragdollhooks.js` | bullets (`weapons.personHit`) and blasts (`destruction.blast`) push the bodies |
+
+**The body.** Each bone is a capsule for collisions (the middle of a thigh lying over a kerb's
+edge counts, not only its ends). The trunk is two rigid blocks (shoulders and neck; hips and
+pelvis) that meet at the mid-spine, so the back bends (`Figure.solvePoints` turns the pelvis with
+the lower spine and the chest with the upper when it is given sixteen points).
+
+| Joint | Limit |
+| --- | --- |
+| Knee | a hinge about the hips' axis: 0-150 deg backwards, the hip's turn +-35 deg; the calf meets the thigh |
+| Elbow | a hinge whose axis turns with the upper arm (followed step to step, within 70 deg of where the shoulder puts it): 0-150 deg forwards |
+| Hip | an elliptical cone: flexion 120, extension 20, out 45, in 20 deg |
+| Shoulder | a cone of 118 deg about out-and-forward (not behind the back, not into the chest) |
+| Spine (mid) | forward 55, back 25, sideways 30, twist 35 deg; the two blocks turn about the mid-spine by their inertia, their centre of mass kept |
+| Neck | forward 60, back 40, sideways 40 deg |
+
+Limits are soft (part of the excess per pass, at most 6 mm per pass) and damped where they hold;
+the joints have their own friction (more with tone). A limb jammed where a limit and a wall
+disagree lets the limit give after a second of settling rather than fight for ever.
+
+**What it touches.**
+
+| Surface | How |
+| --- | --- |
+| Ground (any shape) | heights under every point and every bone's middle; friction by Coulomb with the weight each point really carries (a slow slide stops, a fast one is slowed; no ice), little bounce (0.08); a step's riser or a kerb's face met from the side is a wall, not a ramp; the frame ends with every point above the ground as it really is there |
+| Walls, props, parked cars | the world colliders round the body (boxes, turned boxes, circles), points and bone middles; on top of a low one it lies on it; a thin wall crossed in one step is backed out of on the side it came from |
+| Cars | by the model's side profile (nine heights from the boot to the bumper: bonnet, windscreen, roof); the car's motion carries what lies on it by friction and pushes what is in front; a car striking a person sweeps what is below the bonnet at its speed and leaves the rest a moment longer, so the body turns over onto the bonnet (a saloon) or is thrown ahead (a van's tall front) |
+| Water | where the land is below the water: buoyancy by part (the lungs most), drag; sinks slowly and floats |
+| Other bodies | pushed apart point by point, their speeds along the contact shared (they pile up); one landing on a sleeping body wakes it |
+
+**Behaviour** (`ragbehave.js`, springs that pull a few points, each pushing back on the part it
+hangs from so a body cannot move itself along):
+
+| Mode | When | What |
+| --- | --- | --- |
+| stagger | shoved; shot in a leg (three times in four); a blow | the trunk held up, the body tips over the standing foot and steps with the other to the capture point, one to three steps; a wounded leg folds when it has to carry the body; then the knees go |
+| brace | a car striking | hands out towards its bonnet for 0.18 s |
+| protect | falling | hands towards the ground where the body is going, the head held |
+| clutch | hurt and alive (or dying with tone) | the nearer hand (the other hand for an arm) presses the wound |
+| writhe | alive, on the ground | knees drawn up and let down, a little rocking, 1.6-3.8 s, then still |
+| limp | dead | the tone runs out in about 0.4 s; a standing body's knees buckle first |
+
+**Pushes.** A bullet gives its momentum (N s, the game's scale) to the point it struck, shared by
+the two ends of the bone by where along it, a quarter through the joints to the whole body:
+pistol 25, SMG 22, rifle 38, machine gun and minigun 45 a bullet, sniper 70, shotgun 75 (all the
+pellets). A body killed by a shot starts with that push at the height it was struck. A blast
+pushes each point by 12 x sqrt(energy / 100) / distance^2 m/s (C-4 at 2.5 m: about 8 m/s; a
+grenade about 4.5), lighter parts more, with a lift; a quarter of it behind a wall
+(`colliders.raycast`). A frozen body hit by either is woken first.
+
+**Getting up.** When the townsperson or the player gets up, the body's facing decides the clip:
+face up the old `getUp`, face down the new `getUpFront` (up on the hands, a knee under, kneeling,
+standing; `CLIPS.getUp` reads `fig.lieFront`). The figure is turned and placed so that the clip's
+first pose lies where the body lies (`placeForGetUp`: the hips within about 1 cm, the head within
+8-12 cm in the test), and the ragdoll's bones fade out over 0.6 s.
+
+**Cost.** Ten ragdolls in a pool, made once; nothing allocated in the frame.
+
+| State | Work |
+| --- | --- |
+| awake, within 25 m | 4 passes a step, bone middles, the body against itself |
+| awake, 25-45 m (simplified; also past 10 m while more than five are awake) | 2 passes, no bone middles, no self-collision |
+| awake, past 45 m (time-sliced) | stepped every other frame |
+| asleep (still for half a second) | none; woken by a shot, a blast, a car close by or a body landing on it |
+| frozen (asleep while the pool runs short) | the ragdoll goes back to the pool, the sixteen points are kept and drawn |
+| past level of detail 1 | the canned poses (as before) |
+
+COST_TABLE
+
+Tests: `ragdoll_phys.test.mjs` (node, the physics alone) and `ragdoll_real.mjs` (the studio and
+the game, with pictures in `web/test/shots/ragdoll/<tag>/`).
+
 ## Animation hooks for other systems
 
     game.people.playerAnim.playUpperBody('aim' | 'fire' | 'reload' | null)   // over walking, running, standing
@@ -6780,7 +6865,7 @@ spray, give, handsup, jab, pick. Whole-body clips (`CLIPS`): stand, gait, air, l
 down, getUp, sit, drive, ride, cower, swim. Added by deaths.js and reloads.js: whole-body death (arg { cause,
 side }), crouch, crouchRun, fallFlail, landHard, wade, vault; upper-body duck, reloadHold,
 reload_pistol, reload_revolver, reload_rifle, reload_shotgun, reload_bolt, reload_mg, draw,
-holster. Added by social/social.js: upper-body film (a phone held up in both hands, at the eyes) and stream (a phone on a stick held out, talking to it). `game.deaths.shotsFired(x, z, loudness)` sends the townsfolk near a point to cover. Face clips (`FACE_CLIPS`): neutral, smile,
+holster. Added by ragdolls.js: whole-body getUpFront (from face down; `getUp` plays it itself when `fig.lieFront`, which `placeForGetUp` sets by how the body lies). Ragdolls from other code: `game.people.ragStart(record, fig, vx, vy, vz, tone, { cause, alive, wound })`, `game.people.rags.blast(x, y, z, energy, radius, records)`, a ragdoll's `hit(x, y, z, dx, dy, dz, impulse)`. Added by social/social.js: upper-body film (a phone held up in both hands, at the eyes) and stream (a phone on a stick held out, talking to it). `game.deaths.shotsFired(x, z, loudness)` sends the townsfolk near a point to cover. Face clips (`FACE_CLIPS`): neutral, smile,
 anger, fear, pain, talk. One-shots (fire, reload, shrug, push, swing, stab, throw, give,
 jab) return to what they interrupted.
 

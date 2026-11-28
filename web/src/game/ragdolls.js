@@ -79,7 +79,8 @@ export class Ragdolls {
         if (r.frozen) { fig.solvePoints(r.p); return r.p; }
         const g = this.game, cam = g.camera.position;
         const d2 = (r.p[0] - cam.x) ** 2 + (r.p[2] - cam.z) ** 2;
-        const lod = d2 > 45 * 45 ? 2 : d2 > 25 * 25 ? 1 : 0;
+        // (more than five awake at once, as after a blast: those past 10 m are simplified too)
+        const lod = d2 > 45 * 45 ? 2 : d2 > 25 * 25 || (this.busy > 5 && d2 > 100) ? 1 : 0;
         // a car near a body asleep wakes it (it may be about to be hit)
         if (r.sleeping && cars) for (const c of cars) if (c.vel && c.vel.lengthSq() > 1 && this.near(r, c)) { r.wake(); break; }
         if (!r.sleeping) {
@@ -144,6 +145,7 @@ export class Ragdolls {
         this.frame++;
         // bodies stepped last frame pushed out of each other (and the sleeping ones they land on woken)
         const A = this.awake;
+        this.busy = A.length;
         if (A.length) this.collide(A);
         A.length = 0;
         const s = this.stats; s.active = 0; s.asleep = 0; s.simplified = 0; s.sliced = 0;
@@ -188,7 +190,8 @@ export class Ragdolls {
         if (!st) return 25;
         const cls = st.cls || '';
         const base = cls === 'shotgun' ? 75 : cls === 'sniper' ? 70 : cls === 'lmg' || cls === 'minigun' || /mini/i.test(st.name || '') ? 45 : cls === 'rifle' ? 38 : cls === 'smg' ? 22 : 25;
-        return base;
+        // (a shotgun's figure is for the whole shot: each pellet arrives as its own hit)
+        return base / Math.max(1, st.pellets || 1);
     }
 }
 

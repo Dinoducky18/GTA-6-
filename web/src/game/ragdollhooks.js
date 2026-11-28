@@ -17,11 +17,16 @@ export function installRagdolls(game) {
             const out = ph(H, dx, dy, dz, ...rest);
             const e = recordOf(H.ref);
             if (e && e.fig) {
-                const imp = R.impulse(W.stats);
+                // (a minigun's stream is felt as a hard shove, not as a hundred rounds' worth: at most
+                // 120 N s a tenth of a second into one body)
+                const now = game.realTime || 0;
+                if (!(now - (e.impT || -1) < 0.1)) { e.impT = now; e.impSum = 0; }
+                const imp = Math.min(R.impulse(W.stats), Math.max(0, 120 - e.impSum));
+                e.impSum += imp;
                 const l = Math.hypot(dx, dz) || 1;
-                R.lastShot = { fig: e.fig, h: H.y - (H.ref.y || 0), dx: dx / l, dz: dz / l, imp, t: game.realTime || 0 };
+                R.lastShot = { fig: e.fig, h: H.y - (H.ref.y || 0), dx: dx / l, dz: dz / l, imp: R.impulse(W.stats), t: now };
                 // already a falling or lying body: the bullet pushes the point it struck
-                if (e.rag) { const r = R.wake(e); if (r) r.hit(H.x, H.y, H.z, dx, dy, dz, imp); }
+                if (e.rag && imp > 0) { const r = R.wake(e); if (r) r.hit(H.x, H.y, H.z, dx, dy, dz, imp); }
             }
             return out;
         };
@@ -29,7 +34,11 @@ export function installRagdolls(game) {
     if (D && D.blast) {
         const bl = D.blast.bind(D);
         D.blast = (x, y, z, energy = 500, radius = 7, opts = {}) => {
+            // (those the blast kills die of it: the death by blast, and the ragdoll thrown by it)
+            const was = [];
+            if (game.peds) for (const p of game.peds.list) if (p.mode !== 'dead' && (p.x - x) ** 2 + (p.z - z) ** 2 < radius * radius) was.push(p);
             const out = bl(x, y, z, energy, radius, opts);
+            for (const p of was) if (p.mode === 'dead' && p.death) p.death.cause = 'explosion';
             const list = [];
             if (pp.pedFigs) for (const e of pp.pedFigs.values()) list.push(e);
             if (pp.officerFigs) for (const e of pp.officerFigs.values()) list.push(e);

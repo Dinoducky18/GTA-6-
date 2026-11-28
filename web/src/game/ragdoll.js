@@ -424,7 +424,8 @@ export class Ragdoll {
         _d.crossVectors(_a, _b); const sl = _d.length();
         if (sl < 1e-6) return false;
         _d.divideScalar(sl);
-        const ang = Math.atan2(sl, _a.dot(_b)) * k;
+        // (at most 0.03 rad a pass: a large error is taken out over several, no jump against the ground)
+        const ang = Math.min(Math.atan2(sl, _a.dot(_b)) * k, 0.03);
         this.bend2(UPPER, LOWER, a, _d, ang * 0.31, -ang * 0.69);
         this.blockDamp(0.12);
         return true;
@@ -444,7 +445,7 @@ export class Ragdoll {
             _c.copy(_Lc).addScaledVector(_a, -_Lc.dot(_a)); _d.copy(_Lp).addScaledVector(_a, -_Lp.dot(_a));
             const tw = Math.atan2(_v.crossVectors(_d, _c).dot(_a), _d.dot(_c)), lim = 35 * DEG;
             if (Math.abs(tw) > lim) {
-                const ang = -(tw - Math.sign(tw) * lim) * k;
+                const ang = Math.max(-0.03, Math.min(0.03, -(tw - Math.sign(tw) * lim) * k));
                 // (about the spine the shoulders, being wider, turn the less)
                 this.bend2(SHOULDERS, HIPS, 15, _a, ang * 0.4, -ang * 0.6);
                 this.blockDamp(0.12);
@@ -545,7 +546,7 @@ export class Ragdoll {
             const cl = Math.cos(lean2);
             _v.copy(_a).multiplyScalar(Math.cos(bend2) * cl).addScaledVector(_c, Math.sin(bend2) * cl * dir).addScaledVector(axis, Math.sin(lean2));
             // (folded past its range: back quickly, there is no far side to flip to)
-            this.aim(b, c, _v.x, _v.y, _v.z, k, bend > (max + 8) * DEG || bend < -120 * DEG ? 0.025 : 0.006);
+            this.aim(b, c, _v.x, _v.y, _v.z, k, bend > (max + 8) * DEG || bend < -10 * DEG ? 0.025 : 0.006);
         }
         return bend2;
     }

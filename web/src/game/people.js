@@ -135,7 +135,10 @@ export class People {
         }
         const o = { ...opts };
         if (hitBy) { o.hitBy = hitBy; o.cause = o.cause === 'explosion' ? o.cause : 'car'; vx *= 0.1; vz *= 0.1; vy = 0; }
-        const B = R.lastBlast, blast = o.cause === 'explosion' && B && now - B.t < 0.6;
+        // (a blast just now, near enough: whatever the death was called, the blast throws the body)
+        const B = R.lastBlast, pp = fig.f.pelvis.p;
+        const blast = B && now - B.t < 0.6 && Math.hypot(pp.x - B.x, pp.z - B.z) < B.radius * 1.2;
+        if (blast) o.cause = 'explosion';
         if (blast) { vx = 0; vy = 0; vz = 0; }
         const S = R.lastShot, shot = S && S.fig === fig && now - S.t < 2.5 && !hitBy && !blast;
         e.rag = R.take(fig, vx, vy, vz, tone, o);
