@@ -134,7 +134,7 @@ export function runStudio(renderer, canvas) {
         // ragdolls stepped together as the game does (ragdolls.js): each, then pushed out of each other
         ragWorld(rags, dt, env, boxes) {
             for (const r of rags) { r.step(dt, env.ground, boxes, env); r.fig = r.fig || true; }
-            for (let i = 0; i < rags.length; i++) for (let j = i + 1; j < rags.length; j++) { const a = rags[i], b = rags[j]; if (Math.hypot(a.p[0] - b.p[0], a.p[2] - b.p[2]) < 2.2 && ragMod.pairOut(a, b) > 0.02 && b.sleeping) b.wake(); }
+            for (let i = 0; i < rags.length; i++) for (let j = i + 1; j < rags.length; j++) { const a = rags[i], b = rags[j]; if (Math.hypot(a.p[0] - b.p[0], a.p[2] - b.p[2]) < 2.2) { const d = ragMod.pairOut(a, b); if (d > 0.005) { a.sticks(); a.sticks(); a.floor(); if (!b.sleeping) { b.sticks(); b.sticks(); b.floor(); } } if (d > 0.02 && b.sleeping) b.wake(); } }
         },
         // run the stage for a while without drawing (hair settles, a walk gets going)
         run(seconds, dt = 1 / 60) { for (let t = 0; t < seconds; t += dt) st.step(dt); st.need = 4; },

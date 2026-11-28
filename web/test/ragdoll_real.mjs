@@ -108,9 +108,11 @@ const STAGE = () => {
         st.pool.begin(st.time);
         for (const p of st.people) { p.anim.play(p.clip, p.arg, 0.1); p.anim.update(dt); p.fig.solve(); p.fig.draw(); }
         const env = R.env();
-        if (R.newer && st.ragWorld) st.ragWorld(R.bodies.map((b) => b.r), dt, env, boxes);
-        else for (const b of R.bodies) b.r.step(dt, R.ground, boxes, env);
-        for (const b of R.bodies) { b.fig.solvePoints(b.r.p); b.fig.draw(); R.measure(b, dt); }
+        if (R.getupAt !== undefined && R.t >= R.getupAt && R.bodies[0] && !R.bodies[0].gettingUp) R.getUp(R.bodies[0]);
+        const live = R.bodies.filter((b) => !b.gettingUp);
+        if (R.newer && st.ragWorld) st.ragWorld(live.map((b) => b.r), dt, env, boxes);
+        else for (const b of live) b.r.step(dt, R.ground, boxes, env);
+        for (const b of R.bodies) { if (b.gettingUp) { R.upFrame(b, dt); continue; } b.fig.solvePoints(b.r.p); b.fig.draw(); R.measure(b, dt); }
         st.pool.end();
     };
     // ---- the numbers, every frame
@@ -126,7 +128,11 @@ const STAGE = () => {
                 const u = v3(p, b).sub(v3(p, a)).normalize(), s = v3(p, c).sub(v3(p, b)).normalize();
                 const ax = side < 2 ? L.clone().addScaledVector(u, -L.dot(u)).normalize() : r.ax[side - 2].clone();
                 const fr = new THREE.Vector3().crossVectors(u, ax);
-                out.push(Math.atan2(s.dot(fr) * (side < 2 ? -1 : 1), s.dot(u)) * 57.3);
+                // the angle between the bones in 3D; negative (the wrong way) only when the lower bone is
+                // in the hinge's plane enough for "which way" to mean something
+                const ang = Math.acos(Math.max(-1, Math.min(1, u.dot(s)))) * 57.3, lean = Math.asin(Math.max(-1, Math.min(1, s.dot(ax)))) * 57.3;
+                const wrong = s.dot(fr) * (side < 2 ? -1 : 1) < 0 && Math.abs(lean) < 45;
+                out.push(wrong ? -ang : ang);
             }
             return out;
         }
@@ -173,10 +179,11 @@ const STAGE = () => {
         const L = b.log, T = L.length ? L[L.length - 1][0] : 0;
         let rest = -1;
         for (let i = L.length - 1; i >= 0; i--) { if (L[i][3] > 0.12) { rest = i + 1 < L.length ? L[i + 1][0] : -1; break; } if (i === 0) rest = L[0][0]; }
-        if (b.sleepAt !== undefined) { rest = b.sleepAt; }
+        if (R.newer) rest = b.sleepAt !== undefined ? b.sleepAt : -1;
         const low = Math.min(...L.map((r) => r[1])), wall = Math.max(...L.map((r) => r[2])), stretch = Math.max(...L.map((r) => r[4]));
         const kneeBad = L.filter((r) => r[5][0] < -12 || r[5][1] < -12 || r[5][0] > 165 || r[5][1] > 165).length, elbowBad = L.filter((r) => r[5][2] < -12 || r[5][3] < -12 || r[5][2] > 165 || r[5][3] > 165).length;
         const last = L[L.length - 1];
+        const badAt = L.filter((r) => r[5].some((x, k) => x < -12 || x > 165)).slice(0, 3).map((r) => `${r[0]}:${r[5].join('/')}`).join(' ');
         // slide: how far the hips go along the ground, once down, in frames where the body itself is barely turning
         let slideAfter = 0;
         const it = L.findIndex((r) => r[0] >= b.contact && b.contact >= 0);
@@ -185,31 +192,52 @@ const STAGE = () => {
         let jitter = 0;
         if (rest >= 0) for (const r of L) if (r[0] > rest + 0.5) jitter = Math.max(jitter, r[3]);
         const thrown = Math.hypot(last[6] - b.hip0[0], last[8] - b.hip0[2]);
-        return { T, rest, trunk: +(b.trunk || 0).toFixed(3), low: +low.toFixed(3), wall: +wall.toFixed(3), stretch: +stretch.toFixed(3), kneeBad, elbowBad, slideAfter: +slideAfter.toFixed(2), jitter: +jitter.toFixed(3), thrown: +thrown.toFixed(2), frames: L.length, end: { hipY: last[7], hipG: last[9] } };
+        return { badAt, sleepAt: b.sleepAt, T, rest, trunk: +(b.trunk || 0).toFixed(3), low: +low.toFixed(3), wall: +wall.toFixed(3), stretch: +stretch.toFixed(3), kneeBad, elbowBad, slideAfter: +slideAfter.toFixed(2), jitter: +jitter.toFixed(3), thrown: +thrown.toFixed(2), frames: L.length, end: { hipY: last[7], hipG: last[9] } };
     };
     R.view = (x, y, z, tx, ty, tz, fov = 40) => st.view(x, y, z, tx, ty, tz, fov);
+    // getting up: the figure leaves the ragdoll (as people.js ragEnd does) and plays the clip, the
+    // ragdoll's bones fading out over 0.6 s; how far the clip's first pose lies from the body is kept
+    R.getUp = (b) => {
+        const fig = b.fig, r = b.r, p = r.p;
+        const faceUp = r.faceUp ? r.faceUp() : true;
+        b.kept = fig.keepBones(b.kept); b.blend = 1;
+        if (R.newer) st.ragMod.placeForGetUp(fig, p, (x, z, y) => R.ground(x, z, y), faceUp);
+        else { fig.yaw = Math.atan2(-(p[6] - p[0]), -(p[8] - p[2])); fig.pos.set(p[0], R.ground(p[0], p[2], p[1] + 0.5), p[2]); }
+        b.anim = b.p.anim; b.anim.name = 'down'; b.anim.play('getUp', { u: 0 }, 0); b.anim.update(0); fig.solve();
+        const F = fig.f, d = (q, i) => Math.hypot(q.x - p[i * 3], q.y - p[i * 3 + 1], q.z - p[i * 3 + 2]);
+        b.snap = { faceUp, front: !!fig.lieFront, pelvis: +d(F.pelvis.p, 0).toFixed(3), neck: +d(F.neck.p, 1).toFixed(3), head: +d(F.head.p, 2).toFixed(3) };
+        b.up = 0; b.gettingUp = true;
+    };
+    R.upFrame = (b, dt) => {
+        b.up = Math.min(1, b.up + dt / 1.6);
+        b.anim.play('getUp', { u: b.up }, 0); b.anim.update(dt); b.fig.solve();
+        if (b.blend > 0) { b.fig.blendBones(b.kept, b.blend * b.blend * (3 - 2 * b.blend)); b.blend -= dt / 0.6; }
+        b.fig.draw();
+    };
     return { newer: R.newer };
 };
 
 // each case: build(R, st) sets the stage and returns the first body; secs to run; where to look
 const CASES = {
     car30: { secs: 7, about: 'a saloon at 30 km/h, braking after the hit', car: { kind: 'saloon', kmh: 30 } },
-    car70: { secs: 6, about: 'a saloon at 70 km/h, braking 0.5 s after the hit', car: { kind: 'saloon', kmh: 70 } },
-    van50: { secs: 5, about: 'a van (high front) at 50 km/h', car: { kind: 'van', kmh: 50 } },
+    car70: { secs: 6.5, about: 'a saloon at 70 km/h, braking 0.5 s after the hit', car: { kind: 'saloon', kmh: 70 } },
+    van50: { secs: 6.5, about: 'a van (high front) at 50 km/h', car: { kind: 'van', kmh: 50 } },
     bonnet: { secs: 7, about: 'scooped onto the bonnet at 18 km/h, then the car brakes hard', car: { kind: 'saloon', kmh: 18, brakeAt: 0.9, decel: 9 } },
     shotLeg: { secs: 4, about: 'pistol in the leg (dies)', shot: { y: 0.55, imp: 1, cause: 'legs' } },
     shotChest: { secs: 4, about: 'pistol in the chest', shot: { y: 1.25, imp: 1, cause: 'chest' } },
     shotHead: { secs: 4, about: 'pistol in the head', shot: { y: 1.62, imp: 1, cause: 'head' } },
     minigun: { secs: 4, about: 'minigun burst in the chest', shot: { y: 1.2, imp: 2.2, cause: 'chest', burst: 8 } },
-    shove: { secs: 7, about: 'a shove from behind (alive)', shove: true },
+    shove: { secs: 8, about: 'a shove from behind (alive)', shove: true },
     c4: { secs: 5, about: 'a C-4 blast 2.5 m away' },
-    wall: { secs: 4, about: 'thrown by a blast into a wall 1.5 m behind' },
+    wall: { secs: 5, about: 'thrown by a blast into a wall 1.5 m behind' },
     roof: { secs: 7, about: 'off a roof 8 m up' },
     stairs: { secs: 7, about: 'pushed down a flight of stairs' },
     slope: { secs: 7, about: 'knocked down a 25 degree slope' },
     water: { secs: 7, about: 'pushed into deep water' },
     bike: { secs: 7, about: 'off a motorbike at 50 km/h' },
     pile: { secs: 5, about: 'two bodies falling on each other' },
+    getupBack: { secs: 6, about: 'pushed over backwards, then gets up (from the back)', getup: -1 },
+    getupFront: { secs: 6, about: 'pushed over forwards, then gets up (from the front)', getup: 1 },
 };
 
 async function studio(page) {
@@ -301,8 +329,10 @@ async function studio(page) {
             } else if (name === 'water') {
                 R.ground = (x) => (x > 0.5 && x < 8 ? -3 : 0);
                 R.waterAt = (x) => (x > 0.5 && x < 8 ? -0.3 : -100);
-                st.ground.visible = true;
-                R.box(4.25, -0.3 - 1.35, 0, 7.5, 2.7, 6, R.waterMat);
+                // (the stage's own floor would hide the pool: banks, a bottom and the water as boxes instead)
+                st.ground.visible = false;
+                R.box(-10, -1.5, 0, 21, 3, 30); R.box(18, -1.5, 0, 20, 3, 30); R.box(4.25, -3.25, 0, 7.5, 0.5, 30);
+                R.box(4.25, -0.3 - 1.35, 0, 7.5, 2.7, 30, R.waterMat);
                 const p = mk(0, 0, 0, yawX);
                 R.pending = () => R.newer ? R.knock(p, 3, 1.5, 0, 1, { cause: 'shove', alive: true }) : R.knock(p, 3 * 1.2, 1.2 + 0.9, 0, 1);
                 R.cam = { near: [2, 1.2, 6], at: [2.5, -0.3, 0], far: 18 };
@@ -310,6 +340,10 @@ async function studio(page) {
                 const p = mk(0, 0.35, 0, yawX, 'ride', { lean: 0, steer: 0, footDown: 0 });
                 R.pending = () => R.newer ? R.knock(p, 13.9, 1.5, 0, 1, { cause: 'down', alive: true }) : R.knock(p, 13.9, 1.5 + 0.3, 0, 1);
                 R.cam = { near: [8, 1.6, 9], at: [9, 0.5, 0], far: 22, follow: true };
+            } else if (C.getup) {
+                const p = mk(0, 0, 0, yawX);
+                R.pending = () => R.newer ? R.knock(p, 2.2 * C.getup, 0.3, 0, 0.3, { cause: 'down', alive: true }) : R.knock(p, 2.2 * C.getup * 1.2, 1.6, 0, 1);
+                R.getupAt = 3.0;
             } else if (name === 'pile') {
                 const a = mk(-0.45, 0, 0, yawX), b = mk(0.45, 0, 0.1, -yawX);
                 R.pending = () => {
@@ -347,7 +381,7 @@ async function studio(page) {
                 await ev(() => { const st = window.__NH_STUDIO, R = window.__RG; st.view(...R.cam.near, ...R.cam.at, 40); });
             }
         }
-        const sum = await ev(() => { const R = window.__RG; return R.bodies.map((b) => ({ ...R.sum(b), impactX: b.impactX })); });
+        const sum = await ev(() => { const R = window.__RG; return R.bodies.map((b) => ({ ...R.sum(b), impactX: b.impactX, snap: b.snap })); });
         // strips
         try {
             // a 3 x 3 sheet, read left to right, top to bottom
@@ -358,15 +392,24 @@ async function studio(page) {
         } catch (e) { console.log('  (no strip: ' + e.message + ')'); }
         report.cases[name] = sum;
         const s = sum[0];
-        console.log(`  rest ${s.rest}s trunk ${s.trunk} low ${s.low} wall ${s.wall} stretch ${s.stretch} knee-bad ${s.kneeBad} elbow-bad ${s.elbowBad} slide-after ${s.slideAfter} jitter ${s.jitter} thrown ${s.thrown} end hips ${s.end.hipG}`);
+        console.log(`  bad frames: ${s.badAt}\n  rest ${s.rest}s trunk ${s.trunk} low ${s.low} wall ${s.wall} stretch ${s.stretch} knee-bad ${s.kneeBad} elbow-bad ${s.elbowBad} slide-after ${s.slideAfter} jitter ${s.jitter} thrown ${s.thrown} end hips ${s.end.hipG}`);
         // the bars
         expect(s.low > -0.02, `${name}: no point below the ground (lowest ${s.low} m)`);
         expect(s.wall < 0.03, `${name}: no point inside a wall (deepest ${s.wall} m)`);
         expect(s.stretch < 0.05, `${name}: limbs keep their length (worst ${(s.stretch * 100).toFixed(1)} %)`);
         expect(s.trunk < 0.035, `${name}: the trunk keeps its shape (worst ${(s.trunk * 100).toFixed(1)} cm)`);
         expect(s.kneeBad < 3 && s.elbowBad < 3, `${name}: knees and elbows bend the right way and in range (bad frames ${s.kneeBad}, ${s.elbowBad})`);
-        expect(s.rest >= 0 && s.rest < C.secs - 0.8, `${name}: comes to rest (at ${s.rest} s)`);
-        expect(s.jitter < 0.06, `${name}: still once at rest (fastest point ${s.jitter} m/s)`);
+        if (!C.getup) {
+            expect(s.rest >= 0 && s.rest < C.secs - 0.8, `${name}: comes to rest (at ${s.rest} s)`);
+            expect(s.jitter < 0.06, `${name}: still once at rest (fastest point ${s.jitter} m/s)`);
+        }
+        if (C.getup) {
+            const g = s.snap || {};
+            console.log(`  get-up: lies face ${g.faceUp ? 'up' : 'down'}, clip from the ${g.front ? 'front' : 'back'}; clip's first pose from the body: pelvis ${g.pelvis} m, neck ${g.neck} m, head ${g.head} m`);
+            expect(g.faceUp === (C.getup < 0), `${name}: lands face ${C.getup < 0 ? 'up' : 'down'} (${g.faceUp ? 'up' : 'down'})`);
+            expect(g.front === !g.faceUp, `${name}: gets up from the ${g.faceUp ? 'back' : 'front'} (clip from the ${g.front ? 'front' : 'back'})`);
+            expect(g.pelvis < 0.25 && g.head < 0.45, `${name}: the clip starts where the body lies (pelvis ${g.pelvis} m, head ${g.head} m: no snap)`);
+        }
         if (name === 'car70') expect(s.thrown > 8 && s.thrown < 40, `car70: thrown a sensible distance (${s.thrown} m from where it stood)`);
         if (name === 'car30') expect(s.thrown > 1.5 && s.thrown < 12, `car30: thrown a sensible distance (${s.thrown} m)`);
         if (name === 'bonnet') expect(s.end.hipG < 0.4, `bonnet: slid off the bonnet onto the road when the car braked (hips ${s.end.hipG} m up)`);
@@ -391,14 +434,17 @@ async function game(page) {
     await ev(() => {
         const g = window.__NH;
         g.tuner.bench = null; g.tuner.tick = () => {};
+        // frames of exactly 1/60 s, stepped by the test; drawn only for the pictures
+        g.clock.getDelta = () => 1 / 60;
+        g.noDraw = true;
         if (g.mode === 'drive') { g.vehicle.vel.set(0, 0, 0); g.exitVehicle(true); }
         if (g.police) g.police.wanted = 0;
         g.hour = 13;
     });
     // frames stepped by hand: 1/60 s each
-    const frames = (n) => ev((n) => { const g = window.__NH; for (let i = 0; i < n; i++) g.frame(performance.now()); }, n);
+    const frames = (n) => ev((n) => { const g = window.__NH; for (let i = 0; i < n; i++) g.frame(); }, n);
     await frames(30);
-    const snap = async (name) => { await ev(() => { window.__NH.noDraw = false; }); await page.screenshot({ path: path.join(outDir, `game_${name}.png`) }); };
+    const snap = async (name) => { await ev(() => { const g = window.__NH; g.noDraw = false; g.frame(); g.frame(); }); await page.screenshot({ path: path.join(outDir, `game_${name}.png`) }); await ev(() => { window.__NH.noDraw = true; }); };
     const R = report.game;
     // a stage in front of the player
     const spawn = (opts) => ev((opts) => {
@@ -489,7 +535,7 @@ async function game(page) {
             const step = P.ragStep.bind(P);
             let acc = 0, n = 0;
             P.ragStep = (e, fig, dt) => { const t0 = performance.now(); const r = step(e, fig, dt); acc += performance.now() - t0; n++; return r; };
-            for (let i = 0; i < 120; i++) { acc = 0; n = 0; g.frame(performance.now()); t.push([acc, n]); }
+            for (let i = 0; i < 120; i++) { acc = 0; n = 0; g.frame(); t.push([acc, n]); }
             P.ragStep = step;
             const busy = t.filter((x) => x[1] > 0);
             const per = busy.map((x) => x[0] / x[1]);

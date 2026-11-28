@@ -52,7 +52,9 @@ const SA = new Uint8Array(STICKS.map((s) => s[0])), SB = new Uint8Array(STICKS.m
 // capsules whose middles are also kept out of things: thighs, shins, upper arms, forearms, the two halves of the trunk
 const CAPS = [[9, 10, 0.075], [10, 11, 0.055], [12, 13, 0.075], [13, 14, 0.055], [3, 4, 0.05], [4, 5, 0.045], [6, 7, 0.05], [7, 8, 0.045], [0, 15, 0.12], [15, 1, 0.11]];
 // pairs that must not pass through each other (the body itself): knees, ankles, hands against the trunk
-const SELF = [[10, 13, 0.13], [11, 14, 0.12], [10, 14, 0.11], [13, 11, 0.11], [5, 15, 0.16], [8, 15, 0.16], [5, 0, 0.15], [8, 0, 0.15], [5, 1, 0.14], [8, 1, 0.14], [4, 15, 0.16], [7, 15, 0.16], [2, 5, 0.13], [2, 8, 0.13]];
+const SELF = [[10, 13, 0.13], [11, 14, 0.12], [10, 14, 0.11], [13, 11, 0.11], [5, 15, 0.16], [8, 15, 0.16], [5, 0, 0.15], [8, 0, 0.15], [5, 1, 0.14], [8, 1, 0.14], [4, 15, 0.16], [7, 15, 0.16], [2, 5, 0.13], [2, 8, 0.13],
+    // (a knee or an elbow folds until the calf meets the thigh, the forearm the upper arm)
+    [11, 9, 0.2], [14, 12, 0.2], [5, 3, 0.11], [8, 6, 0.11]];
 // how much each point floats (the lungs most)
 const FLOAT = [1.0, 1.12, 0.95, 1.0, 0.9, 0.9, 1.0, 0.9, 0.9, 0.97, 0.93, 0.9, 0.97, 0.93, 0.9, 1.08];
 const DEG = Math.PI / 180;
@@ -92,7 +94,7 @@ export class Ragdoll {
     constructor() {
         this.p = new Float32Array(N * 3); this.o = new Float32Array(N * 3); this.len = new Float32Array(NS);
         this.gy = new Float32Array(N + CAPS.length); this.gx = new Float32Array(N + CAPS.length).fill(1e9); this.gz = new Float32Array(N + CAPS.length); this.gyy = new Float32Array(N + CAPS.length);
-        this.touch = new Uint8Array(N); this.push = new Float32Array(N);        // touching something this step (for the behaviour layer)
+        this.touch = new Uint8Array(N); this.push = new Float32Array(N); this.pf = new Float32Array(N * 3);        // touching something this step (for the behaviour layer)
         this.fig = null; this.t = 0; this.still = 0; this.fall = new THREE.Vector3(); this.tone = 1; this.acc = 0;
         this.sleeping = false; this.calm = 0; this.settle = 0; this.lod = 0; this.skip = 0;
         this.brain = null; this.wound = -1; this.alive = false; this.cause = ''; this.limb = new Float32Array(4);
@@ -156,6 +158,7 @@ export class Ragdoll {
         this.fall.set(p[0] - o[0], 0, p[2] - o[2]);
         if (this.fall.lengthSq() < 1e-8) { _a.set(p[27] - p[36], 0, p[29] - p[38]); this.fall.set(-_a.z, 0, _a.x); if (this.fall.lengthSq() < 1e-8) this.fall.set(0, 0, 1); }
         this.fall.normalize();
+        this.pf.set(p);
         if (this.brain) this.brain.start(this, opts);
         return this;
     }
@@ -210,7 +213,7 @@ export class Ragdoll {
         this.tone = Math.min(this.tone, 0.1);
         this.wake();
     }
-    wake() { this.sleeping = false; this.calm = 0; this.settle = 0; this.still = 0; this.acc = 0; }
+    wake() { this.pf.set(this.p); this.sleeping = false; this.calm = 0; this.settle = 0; this.still = 0; this.acc = 0; }
     // the centre of mass (into out)
     com(out) {
         const p = this.p; let x = 0, y = 0, z = 0;
@@ -254,8 +257,8 @@ export class Ragdoll {
                     if (p[a + 1] < wl + RADIUS[i]) {
                         const sub = c01((wl + RADIUS[i] - p[a + 1]) / (2 * RADIUS[i]));
                         gy += G * FLOAT[i] * 1.02 * sub;
-                        const k = 1 - sub * 3.5 * h;
-                        vx *= k; vy *= 1 - sub * 5 * h; vz *= k;
+                        const k = 1 - sub * 5 * h;
+                        vx *= k; vy *= 1 - sub * 9 * h; vz *= k;
                     }
                 }
                 const v = Math.hypot(vx, vy, vz);
@@ -265,7 +268,9 @@ export class Ragdoll {
             }
             this.damp(0.015 + 0.06 * this.tone);
             // slow for a while and nothing in it trying to move: it settles (the last creep and rocking go)
-            if (this.settle > 0.4) { const k = Math.min(0.2, (this.settle - 0.4) * 0.12); for (let i = 0; i < N * 3; i++) o[i] += (p[i] - o[i]) * k; }
+            if (this.settle > 0.3) { const k = Math.min(0.25, (this.settle - 0.3) * 0.2); for (let i = 0; i < N * 3; i++) o[i] += (p[i] - o[i]) * k; }
+            // in the water up to the hips: floating, not standing or writhing
+            this.inWater = !!water && p[1] < water(p[0], p[2]);
             if (this.brain && this.tone > 0.01) this.brain.act(this, h, ground);
             this.push.fill(0);
             for (let it = 0; it < its; it++) {
@@ -292,15 +297,18 @@ export class Ragdoll {
             }
             // (lifted onto a step's edge: the bones it pulled are drawn after it)
             if (lifted) { this.sticks(); this.floor(); this.sticks(); this.floor(); }
+            // (how far it really moved since the last frame: the steps' own velocities carry the passes'
+            // small corrections, which are not motion anyone sees)
             let moved = 0;
-            for (let i = 0; i < N * 3; i++) moved = Math.max(moved, Math.abs(p[i] - o[i]));
-            const sp = moved / h;
+            const pf = this.pf;
+            for (let i = 0; i < N * 3; i++) { moved = Math.max(moved, Math.abs(p[i] - pf[i])); pf[i] = p[i]; }
+            const sp = moved / Math.max(dt, h);
             this.still = sp < 0.25 ? this.still + dt : 0;
             // asleep once everything has been slow for half a second (and nothing in it is trying to move)
             const quiet = this.tone < 0.05 || !this.brain || this.brain.quiet(this);
             this.settle = sp < 0.9 && quiet ? this.settle + dt : 0;
             // (slow already for over a second: a creep this slow is let stop)
-            this.calm = (sp < 0.08 || (sp < 0.22 && this.settle > 1.2)) && quiet ? this.calm + dt : 0;
+            this.calm = (sp < 0.1 || (sp < 0.3 && this.settle > 1)) && quiet ? this.calm + dt : 0;
             if (this.calm > 0.5) { this.sleeping = true; for (let i = 0; i < N * 3; i++) o[i] = p[i]; }
         }
     }
@@ -342,6 +350,7 @@ export class Ragdoll {
         const p = this.p, len = this.len;
         // (the trunk's two blocks first, twice over: they are meant to be rigid; then all the bones)
         for (let k = 0; k < 12; k++) this.stick(k);
+        for (let k = 0; k < 12; k++) this.stick(k);
         for (let k = 0; k < NS; k++) this.stick(k);
     }
     stick(k) {
@@ -369,13 +378,13 @@ export class Ragdoll {
 
     // move point c so that the bone from point a points along unit vector (ux, uy, uz) (keeping its
     // length), k of the way; a gives way by its share of the masses; returns the move (for damping)
-    aim(a, c, ux, uy, uz, k) {
+    aim(a, c, ux, uy, uz, k, cap = 0.006) {
         const p = this.p, ia = a * 3, ic = c * 3;
         const dx = p[ic] - p[ia], dy = p[ic + 1] - p[ia + 1], dz = p[ic + 2] - p[ia + 2], l = Math.hypot(dx, dy, dz);
         let ex = (ux * l - dx) * k, ey = (uy * l - dy) * k, ez = (uz * l - dz) * k;
         // (a large error is taken out over several passes, not in one jump that would throw the limb)
         const e = Math.hypot(ex, ey, ez);
-        if (e > 0.006) { ex *= 0.006 / e; ey *= 0.006 / e; ez *= 0.006 / e; }
+        if (e > cap) { ex *= cap / e; ey *= cap / e; ez *= cap / e; }
         const wa = IM[a], wc = IM[c], sa = wa / (wa + wc), sc = 1 - sa;
         p[ic] += ex * sc; p[ic + 1] += ey * sc; p[ic + 2] += ez * sc;
         p[ia] -= ex * sa; p[ia + 1] -= ey * sa; p[ia + 2] -= ez * sa;
@@ -535,7 +544,8 @@ export class Ragdoll {
         if (bend2 !== bend || lean2 !== lean) {
             const cl = Math.cos(lean2);
             _v.copy(_a).multiplyScalar(Math.cos(bend2) * cl).addScaledVector(_c, Math.sin(bend2) * cl * dir).addScaledVector(axis, Math.sin(lean2));
-            this.aim(b, c, _v.x, _v.y, _v.z, k);
+            // (folded past its range: back quickly, there is no far side to flip to)
+            this.aim(b, c, _v.x, _v.y, _v.z, k, bend > (max + 8) * DEG || bend < -120 * DEG ? 0.025 : 0.006);
         }
         return bend2;
     }

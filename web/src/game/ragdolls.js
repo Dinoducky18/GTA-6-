@@ -86,7 +86,7 @@ export class Ragdolls {
             if (lod === 2 && (this.frame + (e.slice || (e.slice = 1 + (Math.random() * 2 | 0)))) % 2) { r.pendingDt = (r.pendingDt || 0) + dt; }
             else {
                 const env = this.env || (this.env = { cols: null, water: null, lod: 0 });
-                env.lod = lod; env.cols = this.collidersNear(r); env.water = this.water;
+                env.lod = lod; env.cols = this.collidersNear(r); env.water = this.waterFor(r, ground);
                 r.step(Math.min((r.pendingDt || 0) + dt, 0.1), ground, cars, env);
                 r.pendingDt = 0;
                 this.awake.push(r);
@@ -102,6 +102,15 @@ export class Ragdolls {
             this.stats.frozen++;
         }
         return e.rag.p;
+    }
+    // water under this body this frame (the sea level is everywhere, the sea only where the land is below it)
+    waterFor(r, ground) {
+        const w = this.game.world;
+        if (!w || !w.waterLevelAt) return null;
+        const wl = w.waterLevelAt(r.p[0], r.p[2]);
+        if (ground(r.p[0], r.p[2], r.p[1] + 0.5) > wl - 0.2) return null;
+        r.wl = wl;
+        return r.waterFn || (r.waterFn = () => r.wl);
     }
     near(r, c) {
         _v.set(r.p[0], r.p[1], r.p[2]).applyMatrix4(c.inv);
@@ -138,7 +147,6 @@ export class Ragdolls {
         if (A.length) this.collide(A);
         A.length = 0;
         const s = this.stats; s.active = 0; s.asleep = 0; s.simplified = 0; s.sliced = 0;
-        if (!this.water && this.game.world && this.game.world.waterLevelAt) { const w = this.game.world; this.water = (x, z) => w.waterLevelAt(x, z); }
     }
     collide(A) {
         const all = this.pool.all;
@@ -149,7 +157,9 @@ export class Ragdolls {
                 if (b === a || !b.fig || (A.indexOf(b) >= 0 && A.indexOf(b) < i)) continue;
                 const dx = a.p[0] - b.p[0], dz = a.p[2] - b.p[2];
                 if (dx * dx + dz * dz > 2.2 * 2.2 || Math.abs(a.p[1] - b.p[1]) > 2) continue;
-                if (pairOut(a, b) > 0.02 && b.sleeping) b.wake();
+                const d = pairOut(a, b);
+                if (d > 0.005) { a.sticks(); a.sticks(); a.floor(); if (!b.sleeping) { b.sticks(); b.sticks(); b.floor(); } }
+                if (d > 0.02 && b.sleeping) b.wake();
             }
         }
     }

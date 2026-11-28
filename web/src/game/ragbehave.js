@@ -103,6 +103,8 @@ export class RagBrain {
         const down = hcom < 0.42 && Math.abs(vy) < 0.8;
         if (down && !this.down) { this.down = true; this.downT = this.t; }
         if (this.mode === 'brace' && this.t > 0.18) this.mode = 'protect';
+        // in the water: it floats (no stepping, no writhing; arms and legs let go)
+        if (r.inWater && this.mode !== 'rest') { this.mode = 'rest'; r.tone = 0.04; return; }
         if (this.mode === 'stagger') {
             if (this.t > this.stagT + 0.5 || this.steps >= this.maxSteps || hcom < 0.62 || sp > 4.5) { this.why = `t${this.t.toFixed(2)} steps${this.steps}/${this.maxSteps} h${hcom.toFixed(2)} v${sp.toFixed(1)}`; this.mode = 'protect'; r.tone = r.alive ? 0.8 : 0.35; this.buckle(r, 1.2); }
             else this.stagger(r, h, ground, vx, vz, sp, hcom);
