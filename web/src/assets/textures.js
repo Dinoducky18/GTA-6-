@@ -28,7 +28,7 @@ export const TEXTURE_TIERS = [
     // (round 8: High and Ultra filter at glancing angles as sharply as the chip allows, up to 16; the road and
     // pavement seen along the street were a blur at 4)
     { name: '1024 and 512', col: 512, hero: 1024, nor: 512, ar: 256, aniso: 16, atlas: 512, model: 512, modelDiv: 2, modelMaps: true },
-    { name: '2048 and 1024', col: 1024, hero: 2048, nor: 1024, ar: 1024, aniso: 16, atlas: 1024, model: 1024, modelMaps: true },
+    { name: '2048 and 1024', col: 1024, hero: 2048, nor: 1024, ar: 512, aniso: 16, atlas: 1024, model: 1024, modelMaps: true },
 ];
 
 export function textureTier(settings) {

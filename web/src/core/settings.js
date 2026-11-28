@@ -15,9 +15,9 @@ export const QUALITY = {
     low: { resScale: 0.6, shadows: false, shadowSize: 1024, shadowRange: 70, drawDistance: 700, textureSize: 256, treeNear: 70, treeNearCap: 500, treeFarCap: 5000, propRadius: 110, propCap: 1500, plainCap: 16000, waterDetail: 64, antialias: false, dprCap: 1 },
     medium: { resScale: 0.8, shadows: true, shadowSize: 1024, shadowRange: 80, drawDistance: 850, textureSize: 512, treeNear: 85, treeNearCap: 700, treeFarCap: 5000, propRadius: 110, propCap: 1800, plainCap: 22000, waterDetail: 80, antialias: false, dprCap: 1 },
     // (round 8: High and Ultra draw further, with more near trees and street furniture, a multisampled scene
-    // (antialias: MSAA and alpha-to-coverage on leaves and fences) and, at Ultra, the facade canvases at 1024)
+    // (antialias: MSAA and alpha-to-coverage on leaves and fences))
     high: { resScale: 1.0, shadows: true, shadowSize: 2048, shadowRange: 130, drawDistance: 1300, textureSize: 512, treeNear: 145, treeNearCap: 1500, treeFarCap: 10000, propRadius: 185, propCap: 3400, plainCap: 44000, waterDetail: 112, antialias: true, dprCap: 1 },
-    ultra: { resScale: 1.0, shadows: true, shadowSize: 2048, shadowRange: 200, drawDistance: 1800, textureSize: 1024, treeNear: 210, treeNearCap: 2500, treeFarCap: 15000, propRadius: 250, propCap: 4800, plainCap: 56000, waterDetail: 128, antialias: true, dprCap: 1.5 },
+    ultra: { resScale: 1.0, shadows: true, shadowSize: 2048, shadowRange: 200, drawDistance: 1800, textureSize: 512, treeNear: 210, treeNearCap: 2500, treeFarCap: 15000, propRadius: 250, propCap: 4800, plainCap: 56000, waterDetail: 128, antialias: true, dprCap: 1.5 },
 };
 
 // What each quality level switches on in the frame pipeline (web/src/render/). One

@@ -52,7 +52,7 @@ for (const level of LEVELS) for (const [W, H] of SIZES) {
                 for (const k of ['neonharbor.save.v1', 'sbs.save.v1']) localStorage.removeItem(k);
                 for (const k of ['neonharbor.settings.v1', 'sbs.settings.v1']) localStorage.setItem(k, JSON.stringify(s));
             } catch (e) { /* the game copes */ }
-        }, { quality: level, shadows: true, autoRes: false, weather: 'clear', traffic: 1, people: 1, softBody: true, fpsCap: 0, frameFloor: 'off', showFps: false, manual: { quality: true, autoRes: true, shadows: true } });
+        }, { quality: level, resScale: 1, drawDistance: 3000, effects: 'full', shadows: true, autoRes: false, weather: 'clear', traffic: 1, people: 1, softBody: true, fpsCap: 0, frameFloor: 'off', showFps: false, manual: { quality: true, autoRes: true, shadows: true, resScale: true, traffic: true, people: true, effects: true } });
         await page.goto(pathToFileURL(html).href, { timeout: 900000 });
         await page.waitForFunction(() => window.__NH_started || !document.getElementById('fatal').classList.contains('hidden'), null, { timeout: 1800000, polling: 1000 });
         const fatal = await page.evaluate(() => (document.getElementById('fatal').classList.contains('hidden') ? null : document.getElementById('fatal').innerText));
@@ -63,6 +63,10 @@ for (const level of LEVELS) for (const [W, H] of SIZES) {
             const g = window.__NH;
             if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; }
             g.settings.autoRes = false; g.settings.dayMinutes = 100000; g.boost = 1;
+            // (the level's own draw distance and the full picture: device detection takes a software renderer for the weakest device)
+            Object.assign(g.settings, { resScale: 1, drawDistance: 3000, traffic: 1, people: 1, effects: 'full' });
+            if (g.settings.manual) g.settings.manual.drawDistance = false;
+            g.applySettings(); g.pendingResize = true;
             if (fl > 0 && g.tuner && g.tuner.floor) g.tuner.floor.set(fl, 'test');
             for (const id of ['hud', 'fpsmeter']) { const e = document.getElementById(id); if (e) e.style.visibility = 'hidden'; }
         }, Number(arg('floor', 0)));
@@ -110,11 +114,11 @@ for (const level of LEVELS) for (const [W, H] of SIZES) {
             await waitFrames(SETTLE + (scene === 'night' ? 6 : 0));
             const s = await page.evaluate(() => {
                 const g = window.__NH, r = g.post.report(), info = g.renderer.info;
-                return { calls: info.render.calls, triangles: info.render.triangles, programs: info.programs.length, drawn: `${r.usedWidth}x${r.usedHeight}`, canvas: `${r.width}x${r.height}`, passes: r.passes.filter((p) => p.ran).map((p) => p.name).join('+'), floor: g.floorLevel | 0, frameCpuMs: +g.stats.cpu.toFixed(1), msaa: g.post.fx.msaa | 0, aniso: g.renderer.capabilities.getMaxAnisotropy() };
+                return { calls: info.render.calls, triangles: info.render.triangles, programs: info.programs.length, drawn: `${r.usedWidth}x${r.usedHeight}`, canvas: `${r.width}x${r.height}`, passes: r.passes.filter((p) => p.ran).map((p) => p.name).join('+'), floor: g.floorLevel | 0, res: g.resScale, dd: g.quality.drawDistance, frameCpuMs: +g.stats.cpu.toFixed(1), msaa: g.post.fx.msaa | 0, aniso: g.renderer.capabilities.getMaxAnisotropy() };
             });
             results[key].scenes[scene] = s;
             await page.screenshot({ path: path.join(outDir, `ultra_${TAG}_${key}_${scene}.jpg`), type: 'jpeg', quality: 92, timeout: 900000 });
-            console.log(`[ultra] ${TAG} ${key} ${scene}: ${s.calls} draws, ${(s.triangles / 1000).toFixed(0)}k tris, ${s.programs} programs, drawn ${s.drawn} of ${s.canvas}, msaa ${s.msaa}, floor steps ${s.floor} [${s.passes}]`);
+            console.log(`[ultra] ${TAG} ${key} ${scene}: ${s.calls} draws, ${(s.triangles / 1000).toFixed(0)}k tris, ${s.programs} programs, drawn ${s.drawn} of ${s.canvas} (resolution ${s.res}, draw ${Math.round(s.dd)} m), msaa ${s.msaa}, floor steps ${s.floor} [${s.passes}]`);
         }
         const programs1 = await page.evaluate(() => window.__NH.renderer.info.programs.length);
         results[key].programsAtEnd = programs1;
