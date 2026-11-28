@@ -76,8 +76,9 @@ async function open(file, opts = {}) {
 const shot = (page, name) => page.screenshot({ path: path.join(shots, `${name}.jpg`), type: 'jpeg', quality: 86, timeout: 600000 });
 
 // ---------------------------------------------------------------------- cars
+const CARS = process.env.NH_CARS ? process.env.NH_CARS.split(',') : NEW_CARS;
 async function cars(page) {
-    console.log('[cars] the fifteen new models');
+    console.log(`[cars] the new models (${CARS.length})`);
     const r = await page.evaluate(async (ids) => {
         const g = window.__NH, T = window.__T, out = [];
         const SPECS = g.carSpecs || null;
@@ -103,9 +104,10 @@ async function cars(page) {
                 T.drive = () => ({ throttle: 1, brake: 0, steer: 0, handbrake: 0 });
                 await T.wait(3);
                 o.speed = +(c.speed * 3.6).toFixed(0); o.went = +Math.abs(c.pos.x - x0).toFixed(1);
-                T.drive = () => ({ throttle: 0, brake: 1, steer: 0, handbrake: 1 });
-                await T.wait(2);
-                o.stopped = Math.abs(c.speed) < 1.5;
+                T.drive = () => ({ throttle: 0, brake: 1, steer: 0, handbrake: 0 });
+                const xb = c.pos.x, tb = g.realTime;
+                while (Math.abs(c.speed) > 0.5 && g.realTime - tb < 6) await T.frames(1);
+                o.stopped = Math.abs(c.speed) < 1.5; o.brakeM = +Math.abs(c.pos.x - xb).toFixed(1); o.brakeS = +(g.realTime - tb).toFixed(1);
                 T.drive = null;
                 g.exitVehicle(true);
                 g.removeVehicle(c); T.spawned.length = 0;
@@ -114,9 +116,9 @@ async function cars(page) {
             out.push(o);
         }
         return out;
-    }, NEW_CARS);
+    }, CARS);
     for (const o of r) {
-        console.log(`  ${o.id.padEnd(12)} ${o.make.padEnd(42)} ${o.tris} tris near, ${o.doors} doors, ${o.seats} seats, ${o.parts} parts, ${o.mass} kg; 3 s full throttle: ${o.speed} km/h over ${o.went} m; stopped ${o.stopped}${o.err ? ' ERROR ' + o.err : ''}`);
+        console.log(`  ${o.id.padEnd(12)} ${o.make.padEnd(42)} ${o.tris} tris near, ${o.doors} doors, ${o.seats} seats, ${o.parts} parts, ${o.mass} kg; 3 s full throttle: ${o.speed} km/h over ${o.went} m; stopped ${o.stopped} in ${o.brakeS} s over ${o.brakeM} m${o.err ? ' ERROR ' + o.err : ''}`);
         check(!o.err && o.kind === o.id, `${o.id}: spawns as itself`);
         check(o.went > 5 && o.speed > 15, `${o.id}: drives (${o.speed} km/h after 3 s)`);
         check(o.stopped, `${o.id}: brakes to a stop`);
@@ -264,32 +266,80 @@ function size() {
 
 // ---------------------------------------------------------------------- the generic parts (filled from the source)
 async function anims(page) {
-    console.log('[anims] the new clips');
-    const src = fs.readFileSync(path.join(here, '..', 'src', 'game', 'poses.js'), 'utf8');
-    const names = [...new Set([...src.matchAll(/r10[_A-Za-z0-9]*/g)].map((m) => m[0]))];
+    console.log('[anims] every new clip plays on a townsperson');
     const r = await page.evaluate(async () => {
-        const g = window.__NH, P = window.__NH_MODS && window.__NH_MODS.f['game/poses.js'] ? null : null;
-        void P;
-        const pool = g.people && g.people.pool;
-        const fig = g.people && g.people.playerFig;
-        const anim = fig && (fig.anim || fig.animator);
-        const clips = anim && anim.constructor && anim.constructor.CLIPS ? anim.constructor.CLIPS : null;
-        return { hasFig: !!fig, hasAnim: !!anim, clips: clips ? Object.keys(clips).length : null, pool: !!pool };
+        const g = window.__NH, T = window.__T, M = window.__NH_MODS.f['game/poses.js']();
+        const info = M.CLIP_INFO, names = Object.keys(info);
+        const a = g.people.playerAnim;
+        const out = {}, errs = [];
+        for (const n of names) {
+            try {
+                if (info[n].layer === 'upper') a.playUpperBody(n, 1); else a.play(n);
+                await T.frames(4);
+                out[n] = true;
+            } catch (e) { errs.push(`${n}: ${e.message}`); }
+        }
+        a.playUpperBody(null); a.play('idle');
+        return { names, ok: Object.keys(out).length, errs };
     });
-    console.log(`  ${names.length} names marked r10 in poses.js; ${JSON.stringify(r)}`);
+    console.log(`  ${r.names.length} clips: ${r.names.join(', ')}`);
+    check(r.ok === r.names.length && !r.errs.length, `all ${r.names.length} new clips played (${r.errs.join('; ') || 'no errors'})`);
 }
 async function kit(page) {
-    console.log('[kit] new building-kit pieces in the city');
-    const r = await page.evaluate(() => {
-        const g = window.__NH, k = g.world && g.world.city && (g.world.city.kit || g.world.kit);
-        return k ? { stats: k.stats || null, pieces: k.pieces ? (k.pieces.names || Object.keys(k.pieces)).length : null } : null;
-    });
-    console.log(`  ${JSON.stringify(r)}`);
+    console.log('[kit] new building-kit pieces placed in the city near the player');
+    const places = [['Art Deco beach', -798, 1025], ['downtown', 2, 625], ['old quarter', -648, 575]];
+    const tot = {};
+    for (const [label, x, z] of places) {
+        const r = await page.evaluate(async ([x, z]) => {
+            const g = window.__NH, T = window.__T, N = window.__NH_MODS.f['world/kit/names.js']();
+            if (g.mode === 'drive') g.exitVehicle(true);
+            g.player.place(x, g.world.groundAt(x, z, 1e9), z, 0);
+            g.debugCam = { x, y: g.world.groundAt(x, z) + 30, z, yaw: 0, pitch: -0.5 };
+            await T.wait(8);
+            const kit = g.world.city.kit, cnt = {};
+            for (const u of kit.units.values()) if (u.lod >= 0 && u.list) for (const o of u.list) if (o.p >= N.KIT2_FIRST) { const n = N.PIECE_NAMES[o.p]; cnt[n] = (cnt[n] || 0) + 1; }
+            return { cnt, stats: kit.stats() };
+        }, [x, z]);
+        console.log(`  ${label}: ${r.stats.pieces} pieces, ${r.stats.tris} triangles in the kit mesh; new ones: ${JSON.stringify(r.cnt)}`);
+        for (const [k, v] of Object.entries(r.cnt)) tot[k] = (tot[k] || 0) + v;
+    }
+    await shot(page, 'kit_artdeco_air');
+    await page.evaluate(() => { window.__NH.debugCam = null; });
+    check(Object.keys(tot).length >= 5, `new kit pieces are drawn in the city (${Object.keys(tot).length} kinds near the three places)`);
 }
 async function boats(page) {
-    console.log('[boats] new boat types');
-    const r = await page.evaluate(() => { const g = window.__NH; return { glb: Object.keys(window.__NH_VEH_GLB || {}), mode: g.mode }; });
-    console.log(`  modelled vehicle files: ${r.glb.join(', ')}`);
+    console.log('[boats] every new boat type spawns on the water and moves');
+    const r = await page.evaluate(async () => {
+        const g = window.__NH, T = window.__T, B = window.__NH_MODS.f['vehicles/boat.js']();
+        const K = (g.activities && g.activities.keys) || (g.act && g.act.keys);
+        // open water: the first point on a ring round the harbour that is 3 m deep
+        let wx = 0, wz = 0, found = false;
+        for (let r = 60; r < 1500 && !found; r += 40) for (let a = 0; a < 6.28 && !found; a += 0.2) {
+            const x = 677 + Math.cos(a) * r, z = 1025 + Math.sin(a) * r;
+            if (g.world.waterLevelAt(x, z) - g.world.groundAt(x, z) > 3) { wx = x; wz = z; found = true; }
+        }
+        const out = [];
+        for (let t = 0; t < B.BOAT_TYPES.length; t++) {
+            const o = { type: t, name: B.BOAT_TYPES[t].name };
+            try {
+                const v = new B.Boat(g.world, t);
+                K.spawn(v, wx, wz, 0, g.world.waterLevelAt(wx, wz));
+                const x0 = v.pos.x, z0 = v.pos.z;
+                T.drive = () => ({ throttle: 1, brake: 0, steer: 0, handbrake: 0 });
+                await T.wait(4);
+                o.moved = +Math.hypot(v.pos.x - x0, v.pos.z - z0).toFixed(1); o.speed = +(Math.abs(v.speed || v.vel.length()) * 1.944).toFixed(1);
+                o.lod = v.group.children.some((c) => c.isLOD) || !!v.lod;
+                T.drive = null;
+                g.exitVehicle(true); g.removeVehicle ? g.removeVehicle(v) : g.scene.remove(v.group);
+            } catch (e) { o.err = e.message; T.drive = null; }
+            out.push(o);
+        }
+        return { found, out };
+    });
+    for (const o of r.out) {
+        console.log(`  ${o.type} ${o.name}: moved ${o.moved} m in 4 s (${o.speed} kn)${o.err ? ' ERROR ' + o.err : ''}`);
+        check(!o.err && o.moved > 3, `boat ${o.name} moves under throttle`);
+    }
 }
 
 // ---------------------------------------------------------------------- run
