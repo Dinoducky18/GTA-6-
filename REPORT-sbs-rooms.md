@@ -108,3 +108,26 @@ An independent reviewer ran the game against the diff and confirmed four defects
 | 6.12 Films | Three, 42 seconds each, no sound |
 | 6.13 Phone and property links | Phone: none. Property: a club the player owns is free to enter, untested (that piece is not on this branch) |
 | 6.14 Gamepad | The room games are keyboard and mouse only |
+
+## 7.0 Second round: people and money round the rooms
+
+Built on the round-8 integration (`origin/sbs-int-r8`, merged into this branch), in `web/src/game/venue_life.js` with hooks in the venues files.
+
+| Item | What was added | Status |
+| --- | --- | --- |
+| 7.1 Opponents | Darts, pool and bowling against a regular for $20 or $100, or against the friend who is along; their turns are worked out and shown on the panel | Tested |
+| 7.2 Friends | Four friends in a phone app; ask one out to a kind of place, meet in the room, friendship 0 to 100 in the save; from 50 they pay for games and invite the player; a present at 100 | Tested (the invitation timer and the present were not exercised) |
+| 7.3 Owning a place | Any of these places can be bought at its counter: free play, drinks and entry, takings of 5 % of the price a game day to collect | Tested |
+| 7.4 Blackjack and karaoke | A card table in clubs, a karaoke corner in bars (no new kinds of building or furniture) | Tested |
+| 7.5 Sound | A tune for each film, blips and a buzz on the cabinets | Not verified by ear (no audio device here) |
+| 7.6 Gamepad | Sticks, trigger and buttons in the room games | Not verified (no gamepad in the headless browser) |
+| 7.7 Already done by other rounds | The merge of all pieces; skills with effects (`skills.js`) | Not repeated |
+| 7.8 Not possible here | A performance pass on the real laptop | Needs the owner's machine |
+
+| Test (run alone, lite build) | Result |
+| --- | --- |
+| `venues.mjs --kinds none` (the 12 new checks) | exit 0, 12 of 12 |
+| `venues.mjs` (everything) | exit 1, 54 of 57: the three failures are the club part when it runs after the bar part, and fail the same way on the untouched round-8 base (the club part alone passes, 13 of 13) |
+| `activitymap.mjs --strict 1 --play 1` | exit 1: gym, bowling, arcade, bar, club and cinema pass; the failures are other pieces' kinds (bounty, tow, rubbish, breakdown and others) and are on the base too |
+| `buildings.mjs` | exit 1: one memory check (a texture more after the second round), the same on the base; `buildings.mjs memory` alone passes |
+| `crimes`, `reload`, `uicheck`, `wave3`, `missions`, `bprograms` | exit 0 each |
