@@ -282,6 +282,10 @@ check('skip', 'any key ends a moment early; the steering keys do not; never with
         let k = 0; for (; k < 60 && S.on; k++) g.frame();
         const skipped = { frames: k, on: S.on, scale: S.scale, t0, secs: KINDS_SECS() };
         function KINDS_SECS() { return 2.6; }
+        // a jump of the player across the map ends it at once
+        S.endedAt = -1e9; S.start('vault', a, {}); g.frame(); g.frame();
+        const P0 = g.playerPos(); g.player.place(P0.x + 200, g.world.groundAt(P0.x + 200, P0.z, 50), P0.z, 0); g.frame();
+        const teleported = S.on; g.player.place(P0.x, P0.y, P0.z, 0); g.frame();
         // the phone
         S.endedAt = -1e9;
         g.phone.show && g.phone.show();
@@ -290,12 +294,13 @@ check('skip', 'any key ends a moment early; the steering keys do not; never with
         g.phone.callT = 0;
         // a menu
         g.pause(); const menu = S.refusal('vault', a, {}); g.resume();
-        return { afterW, skipped, phone, menu, count: S.skipped };
+        return { afterW, skipped, phone, menu, count: S.skipped, teleported };
     });
     log(`  W kept it: ${r.afterW}; E ended it in ${r.skipped.frames} frames (at ${r.skipped.t0.toFixed(2)} s of 2.6 s); phone: ${r.phone}; menu: ${r.menu}`);
     if (!r.afterW) return 'W (steering) ended the moment';
     if (r.skipped.on || r.skipped.frames > 15) return `the key did not end it (${r.skipped.frames} frames)`;
     if (r.skipped.scale !== 1) return 'the time scale did not come back';
+    if (r.teleported) return 'a jump of the player across the map did not end the moment';
     if (r.phone !== 'phone') return `with the phone out: ${r.phone}`;
     if (r.menu !== 'menu') return `in a menu: ${r.menu}`;
     return null;

@@ -142,6 +142,7 @@ export class SlowMo {
         this.on = true; this.kind = kind; this.t = 0; this.secs = K.secs; this.K = K;
         this.fired[kind] = (this.fired[kind] || 0) + 1;
         this.planCamera(K, pos, o);
+        const P = g.playerPos(); this.lastP = { x: P.x, y: P.y, z: P.z };
         this.effects(true);
         void g;
     }
@@ -176,6 +177,12 @@ export class SlowMo {
             else this.effects(true);
             // (a menu or the phone in the middle of a moment ends it at once)
             if (this.on && g.phone && g.phone.isOpen) this.end();
+            // (and so does a jump of the player across the map: a switch of character, a door into a shop, a mission's skip)
+            if (this.on) {
+                const P = g.playerPos(), L = this.lastP;
+                if (L && Math.hypot(P.x - L.x, P.y - L.y, P.z - L.z) > 25) this.end();
+                else if (L) { L.x = P.x; L.y = P.y; L.z = P.z; }
+            }
         } else if (g.state === 'playing') this.look();
         // focus: the player's own, while aiming
         s = Math.min(s, this.focusTick(rdt));
