@@ -83,6 +83,12 @@ export const BIZ = {
     club: { price: 360000, income: 10500, vehicle: 'car', label: 'Night club' },
     marina: { price: 430000, income: 11500, vehicle: 'boat', label: 'Marina' },
     hangar: { price: 520000, income: 12500, vehicle: 'plane', label: 'Hangar' },
+    // (round 11, the business empire: placed after the homes, so every older place stays where it was)
+    foodtruck: { price: 9000, income: 900, vehicle: 'car', label: 'Food truck' },
+    laundromat: { price: 18000, income: 1550, vehicle: 'car', label: 'Laundromat' },
+    keysboat: { price: 42000, income: 3000, vehicle: 'boat', label: 'Boat rental' },
+    airboat: { price: 85000, income: 4600, vehicle: 'boat', label: 'Airboat tours' },
+    dealership: { price: 240000, income: 8400, vehicle: 'car', label: 'Car dealership' },
 };
 
 export function planProperty(plan, C, opts = {}) {
@@ -125,9 +131,9 @@ export function planProperty(plan, C, opts = {}) {
     const clsOf = (b) => { try { return classify(b, partStoreys(b).length); } catch (e) { return 'flats'; } };
     // The sign of a place: on the pavement (or the verge) of the nearest road, on the
     // place's side; the kerb beside it; which way is "in".
-    const signAt = (bx, bz, reach = 170) => {
+    const signAt = (bx, bz, reach = 170, highway = false) => {
         const nr = plan.nearestRoad(bx, bz, reach);
-        if (!nr || nr.edge.cls === R.HIGHWAY.id) return null;
+        if (!nr || (nr.edge.cls === R.HIGHWAY.id && !highway)) return null;
         const e = nr.edge, cls = ROAD_BY_ID[e.cls], A = nodes[e.a], B = nodes[e.b];
         const dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len;
         const t = Math.max(0.12, Math.min(0.88, nr.t));
@@ -327,6 +333,31 @@ export function planProperty(plan, C, opts = {}) {
         if (!s) return;
         add({ id: `h:${d}:0`, type: 'home', kind: 'home', label, name: `${label}, ${ds.name}`, price, slots, building: f ? f.b.id : -1, bx: f ? f.b.x : s.x, bz: f ? f.b.z : s.z, county: ds.county, district: ds.name }, s);
     });
+
+    // ---------------------------------------------------------------- round 11: more businesses
+    // (after the homes: nothing placed before moves; game/business/ runs them)
+    if (!atPlace('airboat', 'dock', 'Airboat Tours')) {
+        // (the airboat dock stands on the Tamiami Trail, a highway: the sign on its verge)
+        const p = places.find((q) => q.name === 'dock'), s0 = p && signAt(p.x, p.z, 260, true);
+        if (s0) for (const d of [0, 12, -12, 24, -24]) { const s = along(s0, d); if (isLand(s.x, s.z) && free(s.x, s.z, 45)) { biz('airboat', s, { name: nameIn(p.x, p.z, 'Airboat Tours'), bx: p.x, bz: p.z }); break; } }
+    }
+    {
+        // a boat rental at the first mooring of the Keys
+        const boats = ((C.spots && C.spots.boats) || []).filter((q) => q.keys);
+        for (const moor of boats) {
+            const s = signAt(moor.x, moor.z, 320);
+            if (!s || !isLand(s.x, s.z) || !free(s.x, s.z, 80)) continue;
+            const ds = DISTRICTS[plan.districtNear(moor.x, moor.z)];
+            biz('keysboat', s, { name: nameIn(moor.x, moor.z, 'Boat Rentals'), bx: moor.x, bz: moor.z, ...(ds ? { county: ds.county, district: ds.name } : {}) });
+            break;
+        }
+    }
+    inBuilding('laundromat', ['blocks', 'old'], () => true, 'Suds & Spin', 79, 'small');
+    inBuilding('dealership', ['midtown', 'suburb'], (b, c) => c === 'mall' || (b.flags & 1) === 1 || c === 'warehouse', 'Motors', 83, 'big');
+    {
+        // the food truck stands at a pitch by the beach (else in the old town)
+        for (const d of districtsOf('beach', 'deco', 'old')) { const s = roadside(d, 91, 200); if (s) { biz('foodtruck', s, { name: 'Taco Tide Food Truck' }); break; } }
+    }
     return out;
 }
 

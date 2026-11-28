@@ -94,7 +94,8 @@ try {
     const start = await ev(() => { const g = window.__NH; return { phone: !!g.phone, apps: g.phone.apps.map((a) => a.id), programs: g.renderer.info.programs.length, mode: g.mode, calls: g.renderer.info.render.calls, hidden: document.getElementById('phone').classList.contains('hidden') }; });
     log(`started: ${JSON.stringify(start)}`);
     // (street: the Street app of the street events, SBS r11)
-    check(start.phone && /^map,contacts,messages,jobs,weather,bank,camera,radio,stats,uber,ubereats,instagram,photos,zillow,carvana,findmy,clock,settings(,property|,street)*(,wardrobe|,style)?$/.test(start.apps.filter((a) => a !== 'feed').join()), `the eighteen apps are not there (${start.apps})`);
+    // (round 11: the business empire's own app, 'business', may come before or after 'property')
+    check(start.phone && /^map,contacts,messages,jobs,weather,bank,camera,radio,stats,uber,ubereats,instagram,photos,zillow,carvana,findmy,clock,settings(,business|,property|,street)*(,wardrobe|,style)?$/.test(start.apps.filter((a) => a !== 'feed').join()), `the eighteen apps are not there (${start.apps})`);
     check(start.hidden, 'the phone is on screen before T is pressed');
 
     // ------------------------------------------------------------------ every screen, in a car
