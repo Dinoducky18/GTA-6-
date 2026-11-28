@@ -327,7 +327,8 @@
             if (!geo.boundingBox) geo.computeBoundingBox();
             const bb = geo.boundingBox;
             if (!Number.isFinite(bb.min.y)) return;
-            const name = (m.isInstancedMesh ? '' : 'mesh ') + (label || FP.owner.get(m) || geo.name || (m.material && m.material.name) || 'unnamed');
+            const isCard = g.activities && g.activities.cards && g.activities.cards.some((c) => c.mesh === m);
+            const name = (m.isInstancedMesh ? '' : 'mesh ') + (isCard ? 'postcards' : label || FP.owner.get(m) || geo.name || (m.material && m.material.name) || 'unnamed');
             if (opts.skip && opts.skip(name)) return;
             if (m.isInstancedMesh) {
                 for (let i = 0; i < m.count; i++) {

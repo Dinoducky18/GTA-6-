@@ -201,13 +201,18 @@ async function afterPhysics() {
             if (bad) out.bad++;
             out.rows.push({ name, still, gap: +Math.min(gp.gapL, gp.gapD).toFixed(2), x: +o.cx.toFixed(1), z: +o.cz.toFixed(1) });
         };
+        const m0 = (it) => it.mesh;
         for (const it of g.debris.items) {
             // a long thing: its two ends against the ground under each (the foot and the top)
-            const m = it.mesh, u = new V3(0, 1, 0).applyQuaternion(m.quaternion), h = it.height;
+            // (its length from its shape, whatever the game took it for)
+            if (!m0(it).geometry.boundingBox) m0(it).geometry.computeBoundingBox();
+            const bbh = m0(it).geometry.boundingBox.max.y - Math.max(0, m0(it).geometry.boundingBox.min.y);
+            const m = it.mesh, u = new V3(0, 1, 0).applyQuaternion(m.quaternion), h = Math.max(it.height, bbh);
             const ends = [0, 0.5, 1].map((t) => { const p = m.position.clone().addScaledVector(u, h * t); return +(p.y - W.groundAt(p.x, p.z, p.y + 1)).toFixed(2); });
             check(`knocked-down prop (${it.prop.type})`, m, it.rest > 0);
             out.rows[out.rows.length - 1].ends = ends;
-            if (h > 1.5 && Math.abs(u.y) < 0.6 && Math.max(...ends) > 0.45) { out.rows[out.rows.length - 1].endInAir = true; out.bad++; }
+            // (lying or upside down with an end more than 0.45 m up: an end in the air)
+            if (h > 1.2 && u.y < 0.6 && Math.max(...ends) > 0.45) { out.rows[out.rows.length - 1].endInAir = true; out.bad++; }
         }
         for (const l of g.carFx.loose) check('car part', l.o, !!l.rest);
         // the blast's chunks and the crash pieces lying on the road (instanced: each live one)

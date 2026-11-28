@@ -46,7 +46,9 @@ export class Debris {
             mesh, prop,
             vel: new THREE.Vector3(vel.x * (light ? 1.1 : 0.7), Math.max(1.5, vel.length() * (light ? 0.35 : 0.15)), vel.z * (light ? 1.1 : 0.7)),
             ang: new THREE.Vector3((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 4),
-            age: 0, rest: 0, height: prop.phys ? prop.phys.h : 1,
+            // (its height from its shape: the props' records carry no size of their own, and every prop was taken for
+            // 1 m tall, so a lamp post neither fell over as a tall thing nor rested on its length)
+            age: 0, rest: 0, height: propHeight(prop, g),
         };
         // a tall pole falls over rather than flying
         if (!light) { it.ang.set(vel.z * 0.25, 0, -vel.x * 0.25); it.vel.y = 0.5; }
@@ -100,6 +102,8 @@ export class Debris {
                             m.position.y = g0 + 0.05;
                         }
                     }
+                    // (and it stays so: the contact above takes the ground under the foot for the ground under the top)
+                    it.rest = 1; it.vel.set(0, 0, 0); it.ang.set(0, 0, 0);
                 }
             }
             const d = m.position.distanceTo(camPos);
@@ -130,4 +134,13 @@ export class Debris {
         this.drops.count = n;
         this.drops.instanceMatrix.needsUpdate = true;
     }
+}
+
+// A prop's height: its collider's when it has one, else its shape's.
+function propHeight(prop, geo) {
+    const ph = (prop.phys && prop.phys.h) || (prop.col && prop.col.phys && prop.col.phys.h);
+    if (ph) return ph;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    const bb = geo.boundingBox;
+    return Math.max(0.2, bb.max.y - Math.max(0, bb.min.y));
 }
