@@ -119,6 +119,19 @@ export class StreetEvent {
         }
         return null;
     }
+    // a kerb spot as kerbAhead, with no car within r metres of it (cars left by an earlier event stand at the kerb for a while)
+    clearKerb(d0, d1, r = 8) {
+        const g = this.g;
+        for (let k = 0; k < 6; k++) {
+            const s = this.kerbAhead(d0, d1);
+            if (!s) continue;
+            let near = false;
+            for (const o of g.vehicles) if (dist2(o.group.position, s) < r) { near = true; break; }
+            if (!near) return s;
+        }
+        this.why = 'no clear kerb';
+        return null;
+    }
     // a lane spot d0 to d1 metres ahead of the player's car, facing away from it (encounters.js laneAhead)
     laneAhead(d0, d1) {
         const g = this.g, plan = g.world.plan, P = g.playerPos(), f = this.facing(), fx = f.x, fz = f.z;
@@ -229,9 +242,8 @@ class Robbery extends StreetEvent {
 // ---------------------------------------------------------------------------------- a crash with someone hurt
 class Crash extends StreetEvent {
     begin() {
-        const g = this.g, s = this.kerbAhead(25, 70);
+        const g = this.g, s = this.clearKerb(25, 70, 8);
         if (!s) return false;
-        for (const o of g.vehicles) if (dist2(o.group.position, s) < 8) return false;
         const car = this.carAt(PLAIN[Math.floor(Math.random() * PLAIN.length)], s.x, s.z, s.yaw + 0.5);
         car.awake = true; car.controls.handbrake = 1;
         try { setPartOpen(car, 'bonnet', 0.6); car.syncVisual(1, 0); } catch (e) { /* no bonnet */ }
@@ -552,9 +564,8 @@ class Breakdown extends StreetEvent {
     begin() {
         const g = this.g;
         if (g.mode !== 'drive' || !g.vehicle || g.vehicle.type !== 'car') return false;
-        const s = this.kerbAhead(40, 90);
+        const s = this.clearKerb(40, 90, 9);
         if (!s) return false;
-        for (const o of g.vehicles) if (dist2(o.group.position, s) < 9) return false;
         const car = this.carAt(PLAIN[Math.floor(Math.random() * PLAIN.length)], s.x, s.z, s.yaw);
         car.awake = true; car.controls.handbrake = 1;
         try { setPartOpen(car, 'bonnet', 0.85); car.syncVisual(1, 0); } catch (e) { /* no bonnet */ }
@@ -760,12 +771,8 @@ class HitRun extends StreetEvent {
 class Armored extends StreetEvent {
     begin() {
         const g = this.g;
-        let s = null;
-        for (let k = 0; k < 5 && !s; k++) {
-            s = this.kerbAhead(30, 80);
-            if (s) for (const o of g.vehicles) if (dist2(o.group.position, s) < 7) { s = null; break; }
-        }
-        if (!s) { this.why = 'no clear kerb'; return false; }
+        const s = this.clearKerb(30, 80, 8);
+        if (!s) return false;
         const van = this.carAt('boxtruck', s.x, s.z, s.yaw, 0x8e949a);
         van.awake = true; van.controls.handbrake = 1; van.lightsOn = true;
         this.van = van;

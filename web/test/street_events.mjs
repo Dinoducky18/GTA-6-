@@ -351,9 +351,11 @@ try {
                 if (!e) return false;
                 if (choose) e.choose(choose);
                 // the camera behind the player, looking at the event
+                // (9 m from the event, on the player's side, looking at it; the frame counter hidden)
                 const P = g.playerPos(), dx = e.x - P.x, dz = e.z - P.z, l = Math.hypot(dx, dz) || 1;
-                const cx = P.x - dx / l * 6, cz = P.z - dz / l * 6;
-                g.debugCam = { x: cx, y: g.world.groundAt(cx, cz) + 3.2, z: cz, yaw: Math.atan2(dx, dz), pitch: -0.12 };
+                const cx = e.x - dx / l * 9 + dz / l * 2, cz = e.z - dz / l * 9 - dx / l * 2;
+                g.debugCam = { x: cx, y: g.world.groundAt(cx, cz) + 2.6, z: cz, yaw: Math.atan2(e.x - cx, e.z - cz), pitch: -0.16 };
+                g.settings.showFps = false;
                 return true;
             }, { kind, choose });
             if (!ok) { console.log(`  (no picture of ${kind})`); return; }
