@@ -228,7 +228,8 @@ try {
             const g = window.__NH, S = g.street;
             const wait = (k) => new Promise((r) => { const f0 = g.stats.frames; const t = () => (g.stats.frames >= f0 + k ? r() : setTimeout(t, 5)); t(); });
             g.settings.streetEvents = 'normal'; S.coolKind = {};
-            const e = S.force('tourist') || S.force('crash');
+            let e = null;
+            for (const k of ['crash', 'ride', 'race', 'chase', 'hitrun', 'breakdown', 'crash', 'ride']) { e = S.force(k); if (e) break; }
             const kind = e && e.kind;
             if (e) S.finish(e, 'ignored', {});
             const gap = S.gapUntil - g.realTime;
