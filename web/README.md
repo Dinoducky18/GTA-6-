@@ -5580,6 +5580,28 @@ arcades and cinemas are owned as money and a job only (their rooms and games bel
 another piece). Other characters' businesses earn while they are not played, but have
 no trouble then.
 
+### The business empire (`game/business/`, round 11)
+
+Owned businesses are a game of their own: what one earns depends on where it is, when it
+is, the weather, the player's reputation, its upgrades and its stock; rivals raid it; a
+manager can run it; the phone's **Businesses** app has it all.
+
+| Piece | What it does |
+| --- | --- |
+| Five new kinds | Taco Tide Food Truck ($9,000), a laundromat ($18,000), a boat rental in the Keys ($42,000), Everglades Airboat Tours ($85,000), a car dealership ($240,000): 30 kinds in all, placed after the homes so no older place moved |
+| Takings | a day's base x premises level x upgrades x district trade (0.8 to 1.25) x weather (rain empties boats and car washes, fills taxis and cinemas) x reputation (0.75 to 1.25) x stock (60 % for a day after a lost raid) x manager (keeps 10 %); the hour of the day (club at night, car wash in working hours, diner at meal times; a day averages 1) decides what comes in each hour |
+| Upgrades | staff, security, equipment, decor, advertising, three levels each (`business/data.js` UPGRADES): more takings, a bigger safe (equipment), fewer raids and more time (security), more custom but more raids (advertising) |
+| Manager | hired once (12 % of the price, at least $2,500): empties the safe into the account each game hour, keeps a tenth, rings sooner in a raid |
+| Raids | about 5 to 7.5 % a business a game day (district crime, security, advertising), never closer than 16 game hours: vandals (small places), a robber (chase and stop the car) or a rival gang (2 to 4 armed men; the missions' Hostiles). Phone call, red marker, a time to get there. Won: a quarter of a day's takings. Lost: 60 % of the safe and the stock for a day. Nobody to answer (a mission, too far, the police after you): the guards may stop it (12 % plus 22 % a security level, 10 % more with a manager) |
+| Jobs | the kinds' jobs as before, plus a second job for twelve kinds (promote the club, find a stolen car for the garage, a sunset cruise ...): `promote`, `stolen` and `tour` modes in `property.js` legsFor |
+| Phone | **Businesses**: totals, Collect everything, each business (safe, a day, right now, the seven-day chart, manager, upgrades, jobs, the way), every business for sale, what happened lately |
+| Saving | inside the `property` record (`up`, `m`, `sl`, `hs`, `hd`, `rd`, `rl` per business; `biz` for the raid clock and the log); a save without them loads with none |
+| Cost | nothing per frame; a tick each property hour (30 s of play): 0.05 ms for 30 businesses. A raid's people and car only while the player answers it |
+
+Hooks: `game.business.damageAt(x, z, r, severity)` for storms; `game.reputation` (a number,
+or `{ value }` / `{ score }` / `level()`, on a 0 to 100 scale) is read when it exists, else
+the missions' standing. Test: `node web/test/business.mjs` (`--unit 1` for the tables alone).
+
 ## Saving
 
 The game saves by itself into the **autosave** slot: every minute (Settings, Game,
