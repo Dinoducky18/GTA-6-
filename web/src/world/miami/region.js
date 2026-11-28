@@ -185,7 +185,7 @@ export class MiamiRegion {
             const len = Math.hypot(B.x - A.x, B.z - A.z);
             const mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2, dd = plan.districtNear(mx, mz);
             const e = { id, a: A.id, b: B.id, cls: DE.cls[k], ew, len, district: dd === D.SEA ? A.district : dd, miami: true,
-                name: strs[DE.name[k]] || '', lanes: DE.lanes[k], oneway: (fl & 3) === 1 ? 1 : (fl & 3) === 2 ? -1 : 0, bridge: !!(fl & 4), causeway: !!(fl & 8) };
+                name: strs[DE.name[k]] || '', lanes: DE.lanes[k], oneway: (fl & 3) === 1 ? 1 : (fl & 3) === 2 ? -1 : 0, overWater: !!(fl & 4), causeway: !!(fl & 8) };      // (overWater, not bridge: e.bridge is a Keys bridge, built whole by world/keys/bridges.js)
             edges.push(e);
             A.edges.push(id); B.edges.push(id);
             A.arms[armA] = id; B.arms[armB] = id;
@@ -257,7 +257,7 @@ export class MiamiRegion {
                     plan.nodes.push(n);
                 }
                 const id = plan.edges.length;
-                const e = { id, a: prev.id, b: n.id, cls: ROAD.AVENUE.id, ew: false, len: Math.hypot(n.x - prev.x, n.z - prev.z), district: q.district, miami: true, name: c.name, lanes: 4, oneway: 0, bridge: false, causeway: true };
+                const e = { id, a: prev.id, b: n.id, cls: ROAD.AVENUE.id, ew: false, len: Math.hypot(n.x - prev.x, n.z - prev.z), district: q.district, miami: true, name: c.name, lanes: 4, oneway: 0, overWater: false, causeway: true };
                 plan.edges.push(e);
                 prev.edges.push(id); n.edges.push(id);
                 prev.arms[2] = id; n.arms[0] = id;

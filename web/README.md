@@ -478,7 +478,7 @@ block of base64; node.js reads it from disk); `region.js` lays it into the plan:
 `applyTerrain` after the natural terrain (heights, districts, metres inland), `appendRoads`
 after the lattice streets (nodes and edges after the lattice's, so every old id stays; the
 same records and junction rules, plus `name`, `lanes`, `oneway` (1 from a to b, -1 the other
-way), `bridge`, `causeway`, `miami`), `nearestEdge` for `plan.nearestRoad`, and `survey` for
+way), `overWater` (a bridge in the map data; `bridge` is a Keys bridge, built whole), `causeway`, `miami`), `nearestEdge` for `plan.nearestRoad`, and `survey` for
 the chunks. `build.js` builds a chunk's buildings, signs, trees and port with the
 primitives of `lots.js` (40 buildings a step), so the quarter streams in the same 200 m
 chunks and draws in the same instanced fields as the rest; the street furniture, parked

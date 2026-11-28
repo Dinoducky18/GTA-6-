@@ -253,7 +253,7 @@ try {
             const s = await page.evaluate(() => {
                 const g = window.__NH, T = window.__drive;
                 // (thrown out of the car in a crash: back in, back on the road)
-                if (g.mode !== 'drive' || !g.vehicle) { g.enterVehicle(g.ownCar, true); if (!T.rail && g.resetVehicle) g.resetVehicle(); T.resets = (T.resets || 0) + 1; T.out = (T.out || 0) + 1; }
+                if (g.mode !== 'drive' || !g.vehicle) { (T.outWhy || (T.outWhy = [])).push([+g.realTime.toFixed(1), g.mode, g.vehicle ? g.vehicle.type : null, g.ownCar ? Math.round(g.ownCar.pos.x) + ',' + Math.round(g.ownCar.pos.z) : null]); g.enterVehicle(g.ownCar, true); if (!T.rail && g.resetVehicle) g.resetVehicle(); T.resets = (T.resets || 0) + 1; T.out = (T.out || 0) + 1; }
                 if (!g.vehicle) return { left: 1e9, x: 0, z: 0, kmh: 0, t: g.realTime - T.t0, mode: g.mode, resets: T.resets || 0, st: '' };
                 const v = g.vehicle, p = v.pos;
                 const st = g.nav.streetAt(p.x, p.z), dn = g.world.districtName(p.x, p.z);
@@ -290,8 +290,8 @@ try {
             if (k % 10 === 0) log(`  ${s.t.toFixed(0)} s game time: ${Math.round(s.left)} m to go (straight line), ${s.kmh.toFixed(0)} km/h on ${s.st || '?'} (${Math.round(s.x)}, ${Math.round(s.z)}), resets ${s.resets}`);
             if (s.left < 40 || (Date.now() - tDrive) > Number(arg('drivemin', 30)) * 60000) break;
         }
-        const d = await page.evaluate(() => { const g = window.__NH, T = window.__drive, p = (g.vehicle || g.ownCar).pos; T.on = false; g.noDraw = false; return { left: g.nav.target ? Math.hypot(g.nav.target.x - p.x, g.nav.target.z - p.z) : 0, names: T.names, districts: T.districts, causeway: T.causeway, t: g.realTime - T.t0, maxOff: T.maxOff, resets: T.resets || 0, out: T.out || 0, stuckAt: T.stuckAt || [], firstHist: T.firstHist || [] }; });
-        log(`drive: ${d.t.toFixed(0)} s of game time, ${Math.round(d.left)} m from Ocean Drive at the end, resets ${d.resets} (out of the car ${d.out}), furthest off the route ${d.maxOff.toFixed(0)} m`);
+        const d = await page.evaluate(() => { const g = window.__NH, T = window.__drive, p = (g.vehicle || g.ownCar).pos; T.on = false; g.noDraw = false; return { left: g.nav.target ? Math.hypot(g.nav.target.x - p.x, g.nav.target.z - p.z) : 0, names: T.names, districts: T.districts, causeway: T.causeway, t: g.realTime - T.t0, maxOff: T.maxOff, resets: T.resets || 0, out: T.out || 0, outWhy: (T.outWhy || []).slice(0, 12), stuckAt: T.stuckAt || [], firstHist: T.firstHist || [] }; });
+        log(`drive: ${d.t.toFixed(0)} s of game time, ${Math.round(d.left)} m from Ocean Drive at the end, resets ${d.resets} (out of the car ${d.out}${d.out ? ': ' + JSON.stringify(d.outWhy) : ''}), furthest off the route ${d.maxOff.toFixed(0)} m`);
         log(`  districts passed: ${d.districts.join(' > ')}`);
         log(`  streets passed: ${d.names.join(' > ')}`);
         if (d.firstHist.length) log(`  before the first stop [t, x, z, km/h, err, steer, throttle, brake, index, points, searching]: ${JSON.stringify(d.firstHist)}`);
