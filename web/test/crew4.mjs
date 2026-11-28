@@ -307,7 +307,8 @@ check('loud', 'Halvard & Crane the loud way, played as the inside lead: guards, 
     let dealt = 0, taken = 0, uf = 0, cv = 0;
     for (const [n, m] of Object.entries(rep.ai.mates)) {
         dealt += m.dealt; taken += m.taken; uf += m.underFire; cv += m.covered;
-        if (m.underFire > 3 && m.coverShare !== null && m.coverShare < 0.2) bad.push(`${n} behind cover only ${Math.round(m.coverShare * 100)} % of ${m.underFire} s under fire`);
+        // (reported for each; the rule is on the crew as a whole: the hacker works an open vault panel by design)
+        log(`    ${n} (${m.role}): behind cover ${m.coverShare === null ? '-' : Math.round(m.coverShare * 100) + ' %'} of ${m.underFire} s under fire; dealt ${m.dealt}, took ${m.taken}; exposed: ${JSON.stringify(m.exposedBy)}`);
     }
     numbers.loud.coverShareAll = uf ? +(cv / uf).toFixed(2) : null;
     numbers.loud.dealtTaken = [dealt, Math.round(taken)];
@@ -380,18 +381,18 @@ check('escape', 'the AI driver\'s escape with three stars, measured for 100 s: d
         const now = await ev(() => { const g = window.__NH, F = g.four, M = g.missions, m = M.current; return { wanted: g.police.wanted, units: g.police.units.length, phase: m && m.o && m.o.phase, v: F.getaway.car ? Math.round(Math.abs(F.getaway.car.forwardSpeed())) : null, dist: Math.round(F.getaway.driver.stats.dist), replans: F.getaway.stats.replans, es: m && m.escapeStats && { dmg: +m.escapeStats.dmg.toFixed(3), t: Math.round(m.escapeStats.t), lostT: m.escapeStats.lostT } }; });
         log(`  ${(k + 1) * 500} frames: ${JSON.stringify(now)}`);
         if (now.es) minStars = Math.min(minStars, now.wanted);
-        if (k === 3 && now.es) at60 = now;
+        if (k === 1 && now.es) at60 = now;          // (1000 frames: about 67 s of game time)
         if (!shotTaken && !noShots && now.v > 10) { shotTaken = true; await shot('getaway', 3); }
         if (!now.phase) break;
     }
     const res = await ev(() => { const g = window.__NH, F = g.four, M = g.missions, m = M.current; return { es: m && m.escapeStats, swapped: m && m.swapped, wanted: g.police.wanted, driver: { ...F.getaway.driver.stats }, gw: { ...F.getaway.stats }, failed: !!(m && m.failed), why: M.lastResult && M.lastResult.why }; });
     log(`  ${JSON.stringify(res)}`);
-    numbers.escape = { secs: res.es ? Math.round(res.es.t) : null, lostSecs: res.es && res.es.lostT !== null ? +res.es.lostT.toFixed(1) : null, damage60: at60 && at60.es ? at60.es.dmg : null, damageEnd: res.es ? +res.es.dmg.toFixed(3) : null, starsEnd: res.wanted, minStars, swapped: res.swapped || null, maxSpeed: +res.driver.maxSpeed.toFixed(1), dist: Math.round(res.driver.dist), replans: res.gw.replans, blocksAvoided: res.gw.blocksAvoided || 0, kturns: res.driver.kturns || 0, overtakes: res.driver.overtakes || 0, failed: res.failed ? res.why : null };
+    numbers.escape = { secs: res.es ? Math.round(res.es.t) : null, lostSecs: res.es && res.es.lostT !== null ? +res.es.lostT.toFixed(1) : null, damage67s: at60 && at60.es ? at60.es.dmg : null, damageEnd: res.es ? +res.es.dmg.toFixed(3) : null, starsEnd: res.wanted, minStars, swapped: res.swapped || null, maxSpeed: +res.driver.maxSpeed.toFixed(1), dist: Math.round(res.driver.dist), replans: res.gw.replans, blocksAvoided: res.gw.blocksAvoided || 0, kturns: res.driver.kturns || 0, overtakes: res.driver.overtakes || 0, failed: res.failed ? res.why : null };
     await ev(() => { const M = window.__NH.missions; if (M.current) M.abort(); if (M.screens.endShown) M.screens.endAct('ok'); });
     if (!t0.ai || !t0.inCar) return `the AI was not driving with the player aboard: ${JSON.stringify(t0)}`;
     if (res.driver.dist < 400) return `the car covered only ${Math.round(res.driver.dist)} m`;
     if (res.gw.replans < 3) return 'the driver did not plan again round the police';
-    if (at60 && at60.es && at60.es.dmg > 0.35) return `more than light damage in the first minute: ${at60.es.dmg}`;
+    if (at60 && at60.es && at60.es.dmg > 0.35) return `more than light damage in the first 67 s: ${at60.es.dmg}`;
     return null;
 });
 

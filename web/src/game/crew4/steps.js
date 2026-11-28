@@ -64,6 +64,9 @@ const scene = {
         }
         M.cinema(true, { x: P.x, z: P.z });
         F.sceneOn = true;
+        // (the scene's place, with a route to it: the missions' list and tests ask every first objective for one)
+        o.p = { x: P.x, z: P.z };
+        M.route(o.p, 'The safehouse', 4);
     },
     update(M, m, o, dt) {
         const g = M.game;

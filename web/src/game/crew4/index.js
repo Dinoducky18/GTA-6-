@@ -259,10 +259,13 @@ export class Four {
         // (a U of planters round the forecourt: two along each side, two across the front with
         // a gap to walk through in the middle, two closing the front corners; the bank's wall is
         // the fourth side). Each is [along the wall, out from it, its long way in those terms].
-        const spots = [[-4.4, 1.4, 0, 1], [-4.4, 3.4, 0, 1], [4.4, 1.4, 0, 1], [4.4, 3.4, 0, 1], [-1.75, 5.7, 1, 0], [1.75, 5.7, 1, 0], [-3.55, 5.0, 0.83, -0.56], [3.55, 5.0, 0.83, 0.56]];
+        // (a shallow pavement: only the sides, which never close the way along the wall)
+        const sides = [[-4.4, 1.4, 0, 1], [-4.4, 3.4, 0, 1], [4.4, 1.4, 0, 1], [4.4, 3.4, 0, 1]];
+        const front = [[-2.1, 5.7, 1, 0], [2.1, 5.7, 1, 0]], corners = [[-3.75, 5.0, 0.83, -0.56], [3.75, 5.0, 0.83, 0.56]];
+        const spots = depth < 4.5 ? sides : depth < 5.5 ? [...sides, ...front] : [...sides, ...front, ...corners];
         const seeds = [];
         for (const [a, b0, ua, ub] of spots) {
-            const b = Math.max(0.9, b0 * kb);
+            const b = depth < 4.5 ? b0 * 0.75 : Math.max(0.9, b0 * kb);
             const q = at(a, b);
             const near = cols.query(q.x, q.z, 2);
             if (near.some((c) => inside(c, q.x, q.z, q.y, 1.0))) continue;
@@ -283,13 +286,19 @@ export class Four {
             if (nr && !site.entries.some((e) => dist(e, nr) < 25)) site.entries.push({ x: nr.x, z: nr.z, yaw: Math.atan2(L.x - nr.x, L.z - nr.z) });
         }
         if (!site.entries.length) site.entries.push({ x: L.x + nx * 50, z: L.z + nz * 50, yaw: 0 });
-        // a roof for the tactical team's marksmen: a point 20 to 45 m off that stands well above the street
+        // a roof for the tactical team's marksmen: a building (a big collider) 20 to 45 m off whose
+        // top is 5 to 40 m up, the marksman at its edge nearest the bank with a line to the door
         site.roofs = [];
-        for (let k = 0; k < 16 && site.roofs.length < 3; k++) {
-            const a = k / 16 * Math.PI * 2, r = 20 + (k % 3) * 10;
-            const rx = L.x + Math.sin(a) * r, rz = L.z + Math.cos(a) * r;
-            const top = g.world.groundAt(rx, rz, ty + 120), base = ty;
-            if (top > base + 5 && top < base + 40) site.roofs.push({ x: rx, z: rz, y: top });
+        for (const c of cols.query(L.x, L.z, 45).slice()) {
+            if (site.roofs.length >= 2) break;
+            if (!c.alive || c.type !== 0 || c.hx < 4 || c.hz < 4 || c.parked || c.prop || c.four) continue;
+            if (c.y1 < ty + 5 || c.y1 > ty + 40) continue;
+            const ex = Math.max(c.x - c.hx + 1, Math.min(c.x + c.hx - 1, L.x)), ez = Math.max(c.z - c.hz + 1, Math.min(c.z + c.hz - 1, L.z));
+            const d = Math.hypot(ex - L.x, ez - L.z);
+            if (d < 18 || d > 48) continue;
+            if (site.roofs.some((r) => Math.hypot(r.x - ex, r.z - ez) < 10)) continue;
+            if (cols.raycast(ex + (L.x - ex) / d * 0.8, c.y1 + 1.5, ez + (L.z - ez) / d * 0.8, L.x, L.y + 1.2, L.z, 0.5) < 1) continue;
+            site.roofs.push({ x: ex, z: ez, y: c.y1 });
         }
         m.site = site;
         return site;

@@ -40,7 +40,8 @@ when it tries to save.
 | N | | throw: the explosive in hand, or else an M67 grenade from the pocket; hold to cook a grenade, let go to throw (see "Explosives and launchers") |
 | I | the remote: every C-4 charge and sticky bomb goes off (from a car too) | the same; Shift+I sets off the next sticky bomb only |
 | U | | hands up: give yourself up to the police |
-| Z (hold) | character wheel: point the mouse at one of the four, let go to become them | the same |
+| Z (hold) | character wheel: point the mouse at one of the four, let go to become them (on a job of "The Four": at once, where they stand; the AI takes the one left) | the same |
+| ` (back-tick, hold) | | on a job of "The Four": the crew's orders menu: point the mouse at an order (or press 1 to 7) and let go (see "The Four") |
 | J | the criminal record (also in the pause menu) | the same |
 | K | | say hello to another of your characters standing near (E does it too) |
 | C | camera: chase / bonnet | over the shoulder / eyes |
@@ -64,7 +65,9 @@ menus the d-pad or the left stick moves between buttons and settings, A chooses,
 back, LB and RB switch tabs; on the map the left stick moves a pointer, A sets or clears
 the waypoint, LT and RT zoom. With a keyboard: arrows or Tab, Enter or Space, Esc.
 Back held opens the character wheel (a tap is still the map), RB on foot is the second
-thing on offer (G), and both sticks pressed together put the hands up.
+thing on offer (G), and both sticks pressed together put the hands up. On a job of "The
+Four", the right stick held in (R3, on foot) opens the crew's orders menu and the right
+stick points.
 
 ## What is in it
 
@@ -3171,6 +3174,124 @@ The board's photos from the scouting are kept only for the session (not in the s
 size). The Sirocco's club is the nearest door tagged as nightlife, which another layout may
 not have (the district rule is used). A race or a shift marker reached during a crew job is
 closed at once; during the other missions it is not (another piece's code).
+
+### The Four: bank jobs with all four characters and an AI crew (`game/crew4/`)
+
+Code: `web/src/game/crew4/` (`index.js` installs it on top of `game.missions` and says at its
+head what the other files do). Test: `node web/test/crew4.mjs`. Hooks elsewhere (small):
+`missions/data.js` adds `FOUR_HEISTS` to `HEISTS`; `game.js` calls `installFour`;
+`ai/officers.js` asks `game.copTarget(officer)` for one of the crew to shoot at (a new
+`atCrew` beside `fireAt`).
+
+**Starting.** After the prologue a phone message from Lena calls the four to a warehouse by
+the works (a gold marker, "The Four: Corbel Savings"). The first set-up there is **The
+Meeting**: all four stand round the table and plan in their own voices (`voice.js`
+`MEETING`). Each job opens when the one before is done, with a message from one of the four.
+
+| # | Job | Where | Take quiet / loud | Bags | Stars quiet / loud | What is special |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Corbel Savings | the bank of `crime/places.js` nearest the Old Quarter | $220,000 / $190,000 | 3 x 14 kg | 2 / 3 | a branch bank: two guards, tellers |
+| 2 | The Larkspur Transfer | a street in the industrial district | $380,000 / $340,000 | 4 x 20 kg | 3 / 4 | an armoured truck stopped at the lights; overwatch with the rifle |
+| 3 | Halvard & Crane | the bank nearest Midtown | $900,000 / $780,000 | 5 x 20 kg | 3 / 4 | a time-locked vault, SWAT, marksmen on a roof |
+| 4 | The Central Bank | the bank nearest the Civic district | $2,600,000 / $2,200,000 | 6 x 22 kg | 3 / 5 | four waves, SWAT, the helicopter |
+
+**The board** (`board.js`, the missions' own board screen drawn for four): quiet or loud;
+who of the four takes each of the four parts (inside lead, vault/hacker, crowd
+control/gunman, getaway driver; choosing someone already in another part swaps the two);
+**which of them the player plays**; on the armoured truck, the gunman on overwatch with the
+rifle or on the street; the getaway car and the route out (as the crew heists); the
+set-ups; the four shares. Default parts: Dez inside, Tomas on the vault, Lena on crowd
+control, Mara at the wheel.
+
+**The job** (`steps.js`). Every step is written for the four parts, not for the player: it
+waits on whoever has the part, the player or the AI, so a job can be played as any of the
+four, including the driver who waits outside while the AI does the bank.
+
+| Step | What happens |
+| --- | --- |
+| briefing | a short scene at the safehouse, all four there |
+| crew up, ride | the getaway car at the kerb, everyone aboard; the driver (the player, or the AI with the player aboard) takes them to the target |
+| stack | out of the car (the driver stays with the engine running); the crew stacks up against the wall either side of the door; E at the door (or by itself when the player is not one of the three) |
+| breach | loud: customers and tellers down, the guards shot; quiet: the night staff down, the night guard tied up by the inside lead |
+| vault | the hacker opens the vault: a timed task (40 to 70 s quiet, 30 to 55 loud, shorter with the hacker's stealth) that pauses while the hacker is exposed and shot at; loud: police in waves from the roads round the bank, the tactical team from the third job, two marksmen on a roof |
+| bags | the inside lead fills the bags (2.4 s each), whoever else is free helps; the player with E; Dez carries three, the others two; each bag slows its carrier (the crew heists' rule) |
+| hold the doors | (loud) the last waves |
+| regroup | the driver brings the car to the door, or to a new pick-up if police come close ("Patrol right by me, moving the car"); all aboard |
+| escape | stars by the approach, the car and the route; the AI driver (or the player) to the switch car (two stars fewer), loses the police, the drop |
+
+On the job the forecourt in front of the door is lined with concrete planters (eight, made
+once at load, with colliders while a job uses them): two along each side, two across the
+front with a gap to walk through, two closing the corners, the bank's wall the fourth side,
+scaled to the depth of the pavement so they stay off the road.
+
+**Switching.** Z (or the phone) on a job switches at once to any of the four where they
+stand, with no camera flight; the AI takes over the one the player leaves, in the same
+place and part (the driver back at the wheel). Refused only during a scene, while the
+player is down, while getting in or out of a car, and for someone who is out of the job.
+
+**The AI crew** (`squad.js`, `tactics.js`, `foes.js`, `driver.js`, `crowd.js`).
+
+| What | How |
+| --- | --- |
+| thinking | one member a frame (each about ten times a second); line-of-sight answers from a cache, at most 22 new ray casts a frame; the cover points found 36 a frame and never more than 0.6 ms |
+| what they know | every enemy anyone has seen in the last 3 s, shared |
+| target | by threat: shooting at the crew or the player, near the player, a flanker, SWAT, on a roof, hurt; seen; no more than two on one enemy; the player's "attack my target" first |
+| cover | points on a 2 m grid within 34 m of the door (and beside each planter), each with the directions it shelters from; the best few are checked with real rays against the three most dangerous enemies; a member keeps cover while a real ray says it still hides them from whoever is shooting (checked every 0.8 s, two failures to move), moves only to a spot that hides from more of them, only to spots it can walk to in a straight line; dropped if stuck on the way |
+| fire | bursts with pauses, up out of cover to fire and down between bursts, waits out incoming fire before coming up; accuracy from the gun and the character's shooting skill, worse moving, at range, against a target in cover (only the head shows), when suppressed; misses land on the wall behind |
+| suppress and flank | an enemy pinned in cover (suppressed) is called out; a healthy member who is not under fire and is a fair shot goes round to a reachable spot off to its side within 16 m that its cover does not shelter, while another keeps it down |
+| grenades and smoke | two frags and a smoke grenade each where the game has explosives; a frag at two or more enemies close together 10 to 30 m away and away from friends; smoke to cover a run to a downed friend |
+| reload, retreat | reload in cover when empty (or when calm and half empty); hurt and under fire: one safer place further back, held |
+| downed | a member at 0 health is down for 45 s; the nearest free friend goes (the driver leaves the car only when nobody else can); the player standing beside them helps them up too. The player down on a job is not knocked out: 30 s for a friend to come (the crew then helps them up with 45 health); out of time, or nobody left to come, it is the usual knock-out |
+| the player | a wedge behind the player, along the player's trail round corners when out of sight, out of the player's line of fire and doorways; ammunition shared when the player runs low and it is calm (two magazines' worth) |
+| crowd control | the gunman watches the hostages from cover near them; a hostage making a run for it or a teller reaching for the alarm is noticed when in front or close and in sight (85 % a check, less while fighting; another member close by 30 %); the player stops one by aiming at them or being within 4 m; one that gets away sends the job loud |
+| stuck | no progress for 2 s on the way to cover: another cover; 3 s: a detour; 8 s: moved next to the player where the camera cannot see it happen |
+| callouts | in their own voices (`voice.js` `LINES`): reloading, flanker left or right, SWAT, on the roof, hurt, down, grenade, smoke, suppressing, flanking, clear, vault open, bags, the car moved; one at a time, 1.6 s apart |
+| the enemies | guards, police on foot and SWAT (`foes.js`: figures of `people.js` and one instanced rifle for all): each picks the enemy it can see that is nearest and most dangerous, moves to cover that shelters it from that enemy, keeps down when fired at; SWAT move up cover to cover; the police on foot of the game (`ai/officers.js`) shoot at the crew member nearer than the player |
+| the driver | waits with the engine on; plans with the road graph's search with costs of its own (time at the road's limit, much more near a known patrol car or a road block, alleys cheaper when chased, never doubling back along the road just driven); plans again every 4 s, at once when a road block goes up on the route, at most every 3 s for a patrol car on it; aims at a point ahead on the right-hand side, slows for the corner by its angle, slows behind traffic and overtakes when held up, moves over for oncoming cars, steers round patrol cars, three-point turns, backs out when stuck; with police close and seeing it, zig-zags through the grid (a turn every 150 to 220 m away from them) to break their sight before the switch car, then drives calmly |
+
+**Orders** (`orders.js`): hold ` (back-tick, left of 1) or the right stick pressed in (R3)
+on foot; point at an order or press 1 to 7; let go. Each is answered aloud by one of the
+crew.
+
+| Key | Order | What the crew does |
+| --- | --- | --- |
+| 1 | Follow me | forms up behind the player and follows (round corners too); in a fight, from cover near the player |
+| 2 | Hold here | each stays where they are, in the best cover within 10 m |
+| 3 | Go loud | weapons free; a quiet job goes loud (two stars) |
+| 4 | Stay quiet | weapons tight: they fire only when fired on |
+| 5 | Take cover | everyone into the best cover near them, now |
+| 6 | Regroup at the car | everyone to the getaway car |
+| 7 | Attack my target | the enemy under the crosshair: everyone on it |
+
+**The split**: the take (by the approach, less 15 % if a quiet job went loud, times 25 % plus
+75 % of the share of bags carried) in four equal shares; the three not played get theirs in
+their own purse (`roster.js`); a member who bled out lost their share. The news goes to the
+phone and to `game.social`. **Saving**: every checkpoint saves the plan's stage and asks for
+an autosave; a job given up resumes there; the plan (parts, who is played, overwatch, car,
+route, the last split) is in `progress.missions.heists[id]` (no change to the save format);
+a save from before has none and starts with the defaults.
+
+**Measured** (`crew4.mjs`, lite build, software rendering, one run; the fights are random,
+see `REPORT-sbs-r8-crew.md` for the numbers of the run reported):
+
+| Check | Result |
+| --- | --- |
+| quiet job played as the driver | the crew stacked at the door in about 5 s, tied the guard, stopped both of two hostage attempts, opened the vault, bagged 3 of 3, regrouped; $220,000, four shares of $55,000 |
+| loud job (Halvard & Crane) played as the inside lead | about 27 police and SWAT; the crew behind cover 40 to 80 % of the time under fire (the gunman best, the hacker worst: the vault panel), damage dealt about four to eight times what was taken |
+| revive | a downed member up in about 3 s; the downed player up in about 5 s |
+| frame cost, 12 police | the job's script time 0.7 to 1.2 ms a frame on average, 1.9 to 2.2 ms at the 95th percentile (the crew 0.5 to 0.9, the foes 0.2 to 0.3); nothing compiled |
+
+**Not done or not verified.** The banks have no rooms: the job happens on the pavement in
+front of the door, where the planters make a forecourt (as the crew heists, which also play
+at the kerb). The AI driver, alone, did not lose three stars in the test: it covers about a
+kilometre in a muscle car with light damage for the first minute and a half, but six to ten
+patrol cars in the street grid keep it in sight (the police need 15 s out of sight for a
+star) and box it in after two or three minutes; the switch car takes two stars off as on
+the crew heists. When the AI drives with the player aboard, the figure at the wheel is the
+player's (the AI driver is not drawn there). One frame of 110 to 170 ms was seen in the
+crew's update in each long fight, not in its thinking: probably a garbage collection, not
+proven. Played by script (`missions.auto()` for the steps the player would do, the AI for
+the rest), not by hand.
 
 ## Buildings: inside, the shops, destruction
 
