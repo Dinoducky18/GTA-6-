@@ -4,6 +4,7 @@
 //
 //   node web/test/budget.mjs [--html web/dist/NeonHarbor-lite.html] [--quality low,medium,high,ultra]
 //        [--w 480 --h 270] [--frames 4] [--out web/test/shots/budget_report.json]
+//        [--at oceanDrive|brickell|downtownMiami|x,z]   the views at another place than Downtown Core
 //        [--script 1 [--scriptframes 1500] [--views none]]   the frame-time budget as well, or alone:
 //        the game's own work in a frame (script time, frames over 8 ms, the worst frame, garbage)
 //        with nothing drawn, against BUDGET[level].scriptMs, over8, worstMs and allocKB. Times
@@ -93,7 +94,7 @@ try {
             };
         });
         const waitFrames = async (n) => { const f0 = await page.evaluate(() => window.__NH.stats.frames); await page.waitForFunction((f) => window.__NH.stats.frames >= f, f0 + n, { timeout: 1800000, polling: 200 }); };
-        const view = (kind) => page.evaluate((kind) => {
+        const view = (kind) => page.evaluate(([kind, at]) => {
             const g = window.__NH, plan = g.world.plan;
             // (the Everglades: a fixed spot in the south of Cedar Fork, the same coordinates as the
             // farmland that was there, at eye height and from 40 m, looking south-east over it)
@@ -105,7 +106,9 @@ try {
                 g.world.weather.setting = 'clear'; g.world.weather.set('clear', true); g.world.weather.wet = 0;
                 return;
             }
-            const nr = plan.nearestRoad(2, 625, 900), e = nr.edge, A = plan.nodes[e.a], B = plan.nodes[e.b];
+            // (--at: another place than Downtown Core's street, by name of the plan's view spots or as x,z)
+            const sp = /^-?[\d.]+,-?[\d.]+$/.test(at) ? { x: +at.split(',')[0], z: +at.split(',')[1] } : (plan.viewSpots || {})[at];
+            const nr = plan.nearestRoad(sp ? sp.x : 2, sp ? sp.z : 625, 900), e = nr.edge, A = plan.nodes[e.a], B = plan.nodes[e.b];
             const len = Math.hypot(B.x - A.x, B.z - A.z) || 1, yaw = Math.atan2(B.x - A.x, B.z - A.z);
             if (kind === 'bridge' || kind === 'bridgehigh') {
                 // the Florida Keys: on the Seven Mile Bridge's deck looking west along it (lots of
@@ -125,7 +128,7 @@ try {
             const hud = document.getElementById('hud'); if (hud) hud.style.visibility = 'hidden';
             g.hour = 13; g.settings.dayMinutes = 100000;
             g.world.weather.setting = 'clear'; g.world.weather.set('clear', true); g.world.weather.wet = 0;
-        }, kind);
+        }, [kind, arg('at', '2,625')]);
         const sample = async (n) => {
             const a = await page.evaluate(() => ({ ...window.__acc, f: window.__NH.stats.frames }));
             await waitFrames(n);
@@ -138,6 +141,9 @@ try {
         const out = report.levels[level] = { views: {} };
         for (const v of VIEWS) {
             await view(v);
+            await waitFrames(3);
+            // (wait until the land round the camera has been built: a place far from the start)
+            for (let k = 0; k < 600; k++) { if (await page.evaluate(() => { const st = window.__NH.world.stream; return !st || st.idle; })) break; await waitFrames(2); }
             await waitFrames(3);
             // one frame at a time as well, to find the worst frame of the shadow rotation
             let worst = null;

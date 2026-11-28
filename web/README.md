@@ -5,7 +5,8 @@ browser (it was called Neon Harbor - Browser Edition until this version; the cit
 still Port Meridian). The whole game in **one file**: `web/dist/SBS-SandboxSimulator.html` (about 26 MB). Download it,
 double-click it, and it opens in the browser. Nothing is installed and nothing is
 downloaded while you play: the photographic textures, the 3D props and the trees are
-inside the file (CC0 assets from Poly Haven and ambientCG, listed below), and the land
+inside the file (CC0 assets from Poly Haven and ambientCG, listed below; the Miami quarter's
+map from OpenStreetMap: **map data © OpenStreetMap contributors, ODbL**), and the land
 (three counties, about 120 km², built round you as you go), the cars and the sound are
 made by the page itself. There is also a
 **lite build**, `web/dist/SBS-SandboxSimulator-lite.html` (2.5 MB), with no assets inside: it
@@ -40,7 +41,8 @@ when it tries to save.
 | N | | throw: the explosive in hand, or else an M67 grenade from the pocket; hold to cook a grenade, let go to throw (see "Explosives and launchers") |
 | I | the remote: every C-4 charge and sticky bomb goes off (from a car too) | the same; Shift+I sets off the next sticky bomb only |
 | U | | hands up: give yourself up to the police |
-| Z (hold) | character wheel: point the mouse at one of the four, let go to become them | the same |
+| Z (hold) | character wheel: point the mouse at one of the four, let go to become them (on a job of "The Four": at once, where they stand; the AI takes the one left) | the same |
+| ` (back-tick, hold) | | on a job of "The Four": the crew's orders menu: point the mouse at an order (or press 1 to 7) and let go (see "The Four") |
 | J | the criminal record (also in the pause menu) | the same |
 | K | | say hello to another of your characters standing near (E does it too) |
 | C | camera: chase / bonnet | over the shoulder / eyes |
@@ -64,7 +66,9 @@ menus the d-pad or the left stick moves between buttons and settings, A chooses,
 back, LB and RB switch tabs; on the map the left stick moves a pointer, A sets or clears
 the waypoint, LT and RT zoom. With a keyboard: arrows or Tab, Enter or Space, Esc.
 Back held opens the character wheel (a tap is still the map), RB on foot is the second
-thing on offer (G), and both sticks pressed together put the hands up.
+thing on offer (G), and both sticks pressed together put the hands up. On a job of "The
+Four", the right stick held in (R3, on foot) opens the crew's orders menu and the right
+stick points.
 
 ## What is in it
 
@@ -92,7 +96,7 @@ thing on offer (G), and both sticks pressed together put the hands up.
 | Crash damage | A crash shows on every car and on both physics models (see "Crash damage that shows"): the body folds at the end that hit while the cabin holds, bonnet, boot and doors spring open, hang and come off, bumpers and mirrors fly, glass cracks and breaks where it was hit, lamps go out, wheels are knocked out of line and steer wrong, pieces scatter, the engine steams, smokes, cuts out and in the end burns; the crunch is as loud as the energy lost, the camera shakes and the driver is hurt by a stop from speed. The damage stays with each character's car over a save. With the frame counter on, a second line reads "body: 180 nodes, 1,260 beams, 14 bent, 3 broken"; Settings has "Crash detail" (Simple or Full) |
 | Cars | 82 cars, trucks and buses grown by one body generator from a catalogue of real models (list below): bodies lofted from cross-sections with wheel arches and flares, a glasshouse with real window openings and tinted glass, an interior (seats, dashboard, steering wheel), doors, bonnet and boot as hinged panels with shut lines, bumpers, grilles, lamps shaped per model (head, brake, reversing and indicator lamps work), mirrors, handles, plates, exhausts, wipers; wheels with a tyre section, seven rim designs, brake discs and calipers; clear-coat paint with metallic flake. Names as lettering only, no logos. A model file can replace any generated body (see "Car models from files") |
 | Traffic | Lanes on the road graph, intelligent-driver car following, red lights, giving way, indicators, horns; every model of the catalogue drives past, with buses, trucks, an ambulance or a fire engine now and then, and a driver you can see at the wheel of the cars near you; a car that is hit or taken becomes a full physics car |
-| People | In the full build, a hundred different people (`humanroster.js`) drawn as skinned human meshes made from a CC0 base mesh: modelled faces with eyes that blink, look about and shine wet, brows, lashes, teeth; porous skin with freckles, moles, stubble, scars and tattoos, sweat that builds with effort and heat; fitted clothes with weave and creases, hats, glasses and bags; strand hair (up to 5,000 strands a head from 256 simulated guide strands) and beards for the nearest, cards and shells further off. They walk the pavements each with a gait of their own (stride, sway, stoop by age, build and mood), turn corners, wait for the green man and cross at the zebras, stop to talk, phone, text, sit on benches, jump out of the way, flee, shake a fist when honked at, get knocked over (an active ragdoll near the camera) and get up again. The lite build keeps the older jointed figures of blocks (see People) |
+| People | In the full build, a hundred different people (`humanroster.js`) drawn as skinned human meshes made from a CC0 base mesh: modelled faces with eyes that blink, look about and shine wet, brows, lashes, teeth; porous skin with freckles, moles, stubble, scars and tattoos, sweat that builds with effort and heat; fitted clothes with weave and creases, hats, glasses and bags; strand hair (up to 5,000 strands a head from 256 simulated guide strands) and beards for the nearest, cards and shells further off. They walk the pavements each with a gait of their own (stride, sway, stoop by age, build and mood), turn corners, wait for the green man and cross at the zebras, stop to talk, phone, text, sit on benches, jump out of the way, flee, shake a fist when honked at, get knocked over (an active ragdoll near the camera: stumbling, hands out, thrown over a bonnet by a fast car, rolling to a stop, see Falling bodies) and get up again, from the back or the front. The lite build keeps the older jointed figures of blocks (see People) |
 | Animations | The player idles (breathing, shifting weight), walks, runs, jumps, lands, falls, gets up, swims; gets into a car (walks to the door, reaches for the handle, the door swings open, sits, pulls it shut) and out again; takes an occupied car (flings the door open, hauls the driver out, who lands in the road, gets up and shakes a fist or runs); breaks into a parked one (tries the handle, forces it). At the wheel the hands turn with the steering, the body leans in corners, the head looks into the bend; on a motorbike the rider leans forward on the bars and puts a foot down when stopped, swings a leg over to mount, and is thrown off in a crash. A taxi fare walks to the door and gets in, and out at the other end; an officer steps out of the patrol car when you are busted |
 | Police | Wanted level of one to five stars for crimes that are seen; patrol cars join in, more arrive; they drive physics cars along the streets or straight at you; ramming a patrol car is a crime (one star per incident), being rammed by one is not; lose them by breaking line of sight (search circle on the minimap); stop beside one and you are busted (a fine) |
 | Driving | Rigid body on four ray-cast springs, Pacejka-like tyre grip inside a load-dependent friction circle, weight transfer, anti-roll bars, automatic gearbox and torque curve, handbrake drifts, wet roads and sand cost grip; crashes dent the body mesh where they happen; props break off and tumble (hydrants gush); chase and bonnet cameras; speedometer, rev counter, gear and damage on the HUD |
@@ -417,6 +421,144 @@ grew.
   than they were; car parks, drives and forecourts are part of the road mesh and sharp.
 - Frame rates could again only be judged by draw calls and triangles: there is no
   graphics card on the build machine. The 60 frames a second target has not been measured.
+
+### The Miami quarter: the real map (`world/miami/`, `tools/miami/`, `test/miami.mjs`)
+
+South of the Florida Keys, across a strait of about 1.9 km, lies a quarter of the real city
+of Miami, laid out from OpenStreetMap at 1:1 (one game metre is one real metre): from
+Little Havana and Allapattah in the west to the Atlantic beach of Miami Beach in the east,
+from the Design District in the north to the south end of Brickell (longitude -80.232 to
+-80.118, latitude 25.748 to 25.815; 11.4 by 7.4 km, of which 43 km² is land and the rest
+Biscayne Bay). Its streets are the real streets with their names, its coast, islands,
+causeways, river and canals the real ones, its buildings stand on their real footprints,
+and its shops, restaurants, bars and hotels carry their real names as lettering (never a
+logo). **Map data © OpenStreetMap contributors, ODbL** (openstreetmap.org/copyright); the
+title screen and the map say so too.
+
+It could not take the place of the coastal ring round the old island (Coral Beach, Palm
+Isles, Bayfront, Seaport, Meridian International, Founders Park): the real quarter is
+wider than all of Meridian County, and it has the ocean to the east, the bay and its
+islands in the middle and the mainland to the west, which the ring round an island cannot
+be. So it is a region of its own, south of the Keys' zone (its north-west corner at x
+-5063, z 6600; the Keys keep x -6900 to 6200, z -800 to 6200), joined to the Keys by two
+invented causeways on embankments: the **Sandbar Causeway** from Big Pine Key to Northwest
+41st Street in Santa Clara (2.06 km) and the **Coral Reach Causeway** from Islamorada's turn
+to Indian Creek Drive in Mid-Beach (2.7 km). South rather than east of the old island
+because the height map then grows only in z (about 28 MB more than with the Keys alone;
+east would have widened every row of it and of the maps per cell, about 40 MB, and put the
+quarter against the Keys' east leg). The rest of the map is as it was: the island,
+Brightwater, Cedar Fork, the Everglades and the Keys, every mission, activity, shop and
+safehouse in its place. The map's edges are cut through the city on the west, north and south sides in a
+ragged shore 30 to 140 m in, so that the quarter is an island too; Virginia Key, cut by the
+south edge, is left out.
+
+| Part | What it is |
+| --- | --- |
+| Neighbourhoods (districts 44 to 66, after the Keys' 39 to 43) | Downtown, Brickell, Brickell Key, the Arts & Entertainment District, Edgewater, Wynwood (with Midtown's blocks), the Design District, Overtown, the Health District, Santa Clara and Grapeland Heights (the blocks the rest of the map's Allapattah names), Little Havana, The Roads, Shenandoah; South Beach and Mid-Beach; Star Island, Palm Island, Hibiscus Island, the Venetian Islands, Watson Island, PortMiami, Fisher Island. Each is of the game's district kind it is most like (Downtown and Brickell `towers`, South Beach `deco`, Little Havana `old`, Wynwood `midtown`, the islands `marina`, PortMiami `port`), so every rule that asks for a kind treats it right; the HUD and the map show the names. The water round it is Biscayne Bay |
+| Streets | 9,877 junctions and bends, 11,524 roads: 1,859 avenues, 4,083 streets, 5,356 residential streets, 226 pieces of causeway highway; 2,851 one way; traffic lights at 407 junctions (where the map has them, and where two main roads cross). The MacArthur, Venetian and Julia Tuttle causeways are roads over the bay; Port Boulevard crosses to PortMiami. The elevated expressways over the city (I-95, I-395, the Dolphin Expressway and their ramps) and the PortMiami tunnel are left out: the game has no bridges that pass over a street. Real names on the HUD, on green street-name blades at the junctions with lights, and on the map when zoomed in |
+| Buildings | about 25,900 footprints as 27,015 boxes (an L-shaped or long footprint as two to four), each turned to its footprint, cut back where a road and its pavement run. Heights from the map where it has them (height, storeys), else guessed from the neighbourhood and the footprint: towers in Downtown, Brickell and Edgewater, two to four storeys of Art Deco on Ocean Drive and Collins Avenue, newer towers behind them, one and two storey stucco houses in Little Havana and Shenandoah (some with a pitched roof), warehouses in Wynwood, sheds and terminals at PortMiami, villas on the islands. Styles by rule: glass towers, Art Deco pastel, stucco, brick, concrete parking garages, metal sheds |
+| Named places | 2,660 shops, restaurants, cafés, bars, clubs, hotels, banks, pharmacies, cinemas, theatres, petrol stations with their real names (and brand where the map has one, as `chain`, and their kind, e.g. `shop:supermarket`, `restaurant`, `hotel`, for the stores piece); 2,238 stand in a building and carry their name over its door (a hotel's name in big letters across its front) |
+| Land | the coastline, the Miami River and the canals, lakes, beaches, parks, golf courses, cemeteries, sports grounds, the port and industrial land, car parks, from the map on a raster of 8 m; land two to three metres above the sea behind seawalls, beaches sloping into the water, the bay two to four metres deep, the ocean deeper |
+| Trees, port | the map's own 3,694 trees (palms mostly), palms in the parks and along the beach, the port's 14 cranes from the map as gantry cranes over the water, container stacks on its open ground |
+
+**How it is made.** `node web/tools/miami/fetch_osm.mjs` fetches the area from the
+OpenStreetMap API (`api.openstreetmap.org/api/0.6/map`) in 84 tiles of 0.01 degrees, one at
+a time with a pause between, under the user agent `sbs-mapgen/0.1`, and keeps them in
+`web/tools/miami/cache/` (180 MB, not committed; nothing is fetched twice; a tile refused
+for its size is split in four, any other refusal stops it). `node web/tools/miami/convert.mjs
+[--png map.png]` turns the tiles into `web/models/miami/miami.bin.gz` (0.46 MB; 0.74 MB
+unpacked; committed): the land raster (land and water from the coastline by a flood from
+both sides of it, then the water and land-use areas), the neighbourhoods (by nearest
+label, each island by its own), the streets (the two carriageways of a divided road joined
+into one down their middle, crossings without a junction given one, junctions closer than
+a road's width joined, at most one road to each side of a junction, the largest connected
+network kept, a causeway that came down from a left-out expressway taken down to the
+nearest main road), the buildings and the named places. The user names, ids and editing
+history in the tiles are never read. `--png` draws the result as a map to look at.
+
+**In the game.** `world/miami/data.js` unpacks the file (embedded in both builds as one
+block of base64; node.js reads it from disk); `region.js` lays it into the plan:
+`applyTerrain` after the natural terrain (heights, districts, metres inland), `appendRoads`
+after the lattice streets (nodes and edges after the lattice's, so every old id stays; the
+same records and junction rules, plus `name`, `lanes`, `oneway` (1 from a to b, -1 the other
+way), `overWater` (a bridge in the map data; `bridge` is a Keys bridge, built whole), `causeway`, `miami`), `nearestEdge` for `plan.nearestRoad`, and `survey` for
+the chunks. `build.js` builds a chunk's buildings, signs, trees and port with the
+primitives of `lots.js` (40 buildings a step), so the quarter streams in the same 200 m
+chunks and draws in the same instanced fields as the rest; the street furniture, parked
+cars, lamps and traffic lights come from `lots.js`'s own `street()` and `signals()`.
+`signs.js` draws the names: one atlas of 256 slots of 256 x 32 pixels, written when a chunk
+with a name comes into full detail (six slots a frame, each copied into the texture on the
+graphics card on its own) and given back when no chunk needs it; one instanced field
+draws them (one draw call). The far skyline (`farring.js`) takes every box of 20 m and more
+straight from the data (its 900 towers of 35 m and more). The world's box (`WORLD`)
+reaches to z 14,200 now (1,600 before the Keys, 6,000 with them); the quarter writes its
+heights and its bay only south of z 6,200, so the Keys' sea floor is theirs.
+
+**For other code.**
+- Building records are the game's (`{ id, lot, x, z, w, d, y0, h, bury, style, flags, seed,
+  tint }`) with `rot` (the turn about the vertical, three.js yaw; the city's box field, the
+  far skyline and the interiors' single-building mesh honour it; a record without it is not
+  turned) and `name` (a named building's); `lot` is -1, `id` is `0x6000000` plus the box's
+  number in the data (the same every time), `_ff` the face towards the nearest street. The
+  kit that other pieces add to buildings reads the same records and lands on these too
+  (`x, z, w, d` describe the box in its own turned frame).
+- `plan.miami` (null without the data): `data.pois` `[{ x, z, name, kind, chain, box }]`
+  (quarter metres from its corner: add `MIAMI.x0`, `MIAMI.z0`), `classAt(x, z)`,
+  `districtAt(x, z)`, `links` (the causeways). `world/miami/consts.js` `toGame(lat, lon)`
+  turns a real place into game x, z.
+- Edges of the quarter carry `name`; `nav.streetAt` returns it. AI traffic does not enter a
+  one-way street against its way (`ai/roadnet.js` nextEdge, and cars are made facing its
+  way); the GPS for a car respects it, on foot not (as before).
+- Insides (`world/interiors`) are made only for buildings within a degree of the axes; the
+  venues (bowling, cinemas, bars, `game/venues.js`) never take a Miami building (they stand
+  wall to wall on their real footprints, and a room's door could open into the next one),
+  so the quarter's venue markers have no room behind them (Needs Discussion).
+- `game/actsites.js` plans in three passes: the map as it was, then the Keys (both exactly as
+  `sbs-int-r7` has them: the same places and ids, which saved games keep), then the quarter's
+  squares with its own streets and random numbers: about 230 more things to do, 27 stunt
+  ramps, 65 postcards, 70 hidden packages.
+- Shop signs: a chain's mark from `data/logos.js` (`logoFor`, while `logosOn()`) beside the
+  name; lettering alone when the setting is off or the name has no mark.
+
+**Measured** (software rendering on the build machine; "before" is the build this work
+started from, the same tools and views).
+
+| | before | after |
+| --- | --- | --- |
+| File size, full / lite | 46.80 / 6.48 MB | 47.48 / 7.16 MB (the map data 0.46 MB, 0.61 MB as base64) |
+| Time to the title, lite low / full low | 15.0 / 26.3 s | 16.9 / 27.3 s |
+| World build log, lite (plan, content, city, sky) | 1.27, 1.30, 2.13, 2.42 s | 1.60, 1.62, 2.62, 3.13 s |
+| JS heap after a collection, lite low / full low | 307 / 497 MB | 368 / 595 MB |
+| On the graphics card at the title, lite low | 524 geometries, 55 textures | 533, 56 |
+| Downtown Core street, lite low (`counties.mjs`) | 139 draws / 336k triangles | 142 / 374k |
+
+`budget.mjs` (lite build, 480 x 270, mean draw calls / triangles of a frame; worst frame in
+brackets; budgets Low 120 / 400k, High 200 / 1000k):
+
+| View | Low | High |
+| --- | --- | --- |
+| Downtown Core street, before | 109 / 282k (157 / 349k) | 150 / 418k (212 / 516k) |
+| Downtown Core street, after | 109 / 317k (156 / 381k) | 142 / 431k (210 / 544k) |
+| Downtown Core from 40 m, before / after | 61 / 241k, 62 / 276k | 93 / 317k, 91 / 347k |
+| Little Havana street (Calle Ocho) | 44 / 172k (52 / 175k) | 42 / 190k (60 / 198k) |
+| Brickell street | 59 / 198k (68 / 201k) | 57 / 235k (73 / 251k) |
+| Ocean Drive | 55 / 217k (64 / 217k) | 64 / 270k (72 / 268k) |
+| Wynwood street | 50 / 205k (56 / 205k) | 56 / 242k (64 / 244k) |
+| Brickell / Little Havana / Ocean Drive / Wynwood from 40 m | 37 / 183k, 34 / 165k, 36 / 190k, 37 / 183k | 50 / 223k, 41 / 190k, 46 / 228k, 48 / 226k |
+
+In the full build at High, the same counter (`counties.mjs --set miami --why 1`): Downtown
+Core street 215 draws / 505k, Brickell 108 / 291k, Little Havana 103 / 250k. The quarter's
+streets cost less than Downtown Core: its buildings are boxes in the one instanced field,
+and the shop names one more field. The Downtown Core street's worst frame was over the
+Low and High call budgets before the quarter too. The heap grew by about 60 MB (lite) and
+100 MB (full): the height map and the maps the world keeps per cell now cover the quarter
+and the sea round it (the world's box is 1.6 times larger), plus the data itself.
+(Needs Discussion: whether that is acceptable on an 8 GB laptop.)
+
+**Saved games.** Nothing of the old map or the Keys moved, so an old saved game loads where
+it was; their activities, postcards, packages, ramps and places keep their ids and places
+(checked against `sbs-int-r7`: 447 activities, 39 ramps, 145 postcards, 150 packages, all
+identical, the quarter's after them).
 
 ### The Florida Keys (`world/keys/`, `world/districts/keys.js`, `game/keys.js`)
 
@@ -1602,6 +1744,27 @@ merge with the renderer's work none are compiled after the title at Low or High.
 - The longest a traffic car stood at the busy junction after the change was 92 s (one car
   in two minutes, against 60 s before): a case left to find.
 
+### Graphics round 8: High and Ultra (`test/ultralook.mjs`, `REPORT-sbs-r8-gfx.md`)
+
+Low and Very low are unchanged (every change below is in the High and Ultra presets or their texture tiers).
+
+| What | High before -> after | Ultra before -> after |
+| --- | --- | --- |
+| Scene drawn at (share of the window, PASSES renderScale; pixel cap) | 0.75; 1.25 Mpx -> 0.9; 1.8 Mpx | 0.85; 1.6 Mpx -> 1.0; 2.4 Mpx (1080p native) |
+| Edge smoothing | FXAA -> MSAA 2x + FXAA, alpha-to-coverage on leaves, fences and clutter (QUALITY antialias) | FXAA (unchanged: MSAA at Ultra took the software renderer past 8 GB and was left off; the scene is now drawn at the window's full size) |
+| Anisotropic filtering (texture tiers 2 and 3) | 4 -> the chip's maximum, up to 16 | 8 -> up to 16 |
+| Shadow cascades (maps; reach) | 2048/1024/1024; 130 m -> 2048/2048/1024; 140 m | 2048/2048/1024; 200 m -> 4096/2048/2048; 240 m |
+| Ambient occlusion samples | 6 -> 8 | 8 -> 12 |
+| Draw distance; near trees; street furniture radius | 1150; 120; 160 m -> 1300; 145; 185 m | 1500; 160; 200 m -> 1650; 190; 230 m |
+| Clear-day haze (world/sky.js) | the full haze -> 18 % lighter on a clear day (any fog, rain or overcast brings it back) | the same |
+| Day grade (render/grade.js) | saturation 1.10, contrast 0.09 -> 1.16, 0.12 (all levels with the grade) | the same |
+
+Which of these need a restart (they are built at start): MSAA and alpha-to-coverage (QUALITY antialias, High),
+the texture tier. The rest applies in play. The frame floor's steps work as before on
+top of them (`res85` of a 0.9 scene is 0.77 of the window). `node web/test/ultralook.mjs` takes the pictures
+(four scenes, High and Ultra, two window sizes, the floor off; `--floor 18` on the round 7 build gives the
+owner's picture); the report lists what each costs.
+
 ### Graphics round 4: more picture for the same frame time (`test/gfx_look.mjs`, `REPORT-sbs-r4-gfx.md`)
 
 The rule: nothing may cost frame time at the same level. What was done, and what each costs
@@ -1656,6 +1819,40 @@ to 5x an HD 620. Not measured: the graphics chip's time, so the savings of the s
 estimates and the first guess of a step's size can be off; the next look corrects it.
 `NH_TUNER=1` (or `startGame({ tuner: true })` in `test/lib/play.mjs`) leaves the tuner and the
 floor on in a browser test; the tests that stop it with `g.tuner.tick = () => {}` still do.
+
+### The frame floor, round 8: graphics chip or main thread, hitches apart (`core/floor.js`, `core/hitchcause.js`)
+
+What went wrong before: on the owner's machine at Ultra the floor had taken all 18 steps (shadows off,
+picture at 40 %, short draw distance, plain walls, no post effects, simple car body) although the graphics
+chip needed only 9.1 ms a frame and the average was 59 fps. The late frames that kept the 1 % low near 30
+were main-thread hitches (world chunks, garbage collection, physics spikes); taking pixels away cannot cure
+those, and the floor never gave anything back (60 s hold per step, longer after every failure).
+
+Settings, **Frame floor**: Gentle (the default), Strict (the floor of rounds 5 to 7, unchanged), Off (nothing
+is ever taken; the slow tuner then does not lower the quality level either). **Floor target**: 30 or 60.
+Saved as `settings.frameFloor` and `settings.floorTarget`; settings without them read as Gentle and 30.
+
+| What | Gentle |
+| --- | --- |
+| Two ladders | the chip's (`GPU_ORDER`): picture 85 %, post effects and planar reflections, trees and street furniture, picture 70 %, draw distance, shadows, then the deep steps (picture 55 %, minimum draw distance, plain walls, 45 %, 40 %). The main thread's (`CPU_ORDER`): particles, soft bodies on the player's car only, hair, people and traffic x0.6, world streaming budget halved (`stream`: `world/stream.js` 2.5 ms to 1.25 ms a frame), rain, interiors, people and traffic x0.3, half-rate simulations. The player's car keeps its soft body (no `soft0`) |
+| Which side | the chip's time (`render/gputime.js`; the 90th percentile of its results since the last change): under 60 % of the budget the chip is not the cause and only main-thread steps are taken; over 85 % it is; between, the larger of the chip's time and the main thread's 95th percentile. Both over: the larger first, the other once it has nothing left. No chip timer: the main thread when it fills most of the frame, otherwise the chip's first steps only |
+| Hitches | a few late frames while the usual frame has room (late share under 8 %, the 75th percentile within the budget, the chip's and the main thread's time under 60 % of the budget) are hitches: logged with their cause (`hitchCause`: the largest part of the frame's own work from `core/perf.js`, "shader compiled", "autosave", or "outside the game's code" for collections, driver and browser) and never a reason to take a step |
+| Proven to help | 3.5 s after a step down, the late share, the mean frame or the side's own time must have improved; if not, the step is given back and left alone for three minutes |
+| 70 % | at High and Ultra the picture is never drawn under 70 % unless the chip's time is over 85 % of the budget (the deep steps need that proof; automatic resolution keeps the same limit and does not lower pixels at all while the chip is idle) |
+| Way back | a chip step comes back 4 s after the last threat when the chip's time after it (by the step's estimate, or by what it cost when it last failed) fits 70 % of the budget; a threat or a chip over 92 % within 8 s undoes it, and that step waits 15, 30, 60 ... s. Main-thread steps come back after 12 s when the main thread's time fits half the budget. Without a chip timer: the old 60 s hold |
+| Shown | the frame counter's second line: `floor 30: 58 held · steps: chip 2 (res85, post), processor 1 (fx) · now: hitches only · hitches 14, mostly world chunk built · gpu 9.1 ms`. The device line in Settings says how many steps were taken for each side |
+| Saved | `settings.device.floor` = `{ v: 2, taken: [ids], why, fails, wait }`; a round 5 to 7 level is not restored in Gentle (it is what made the picture poor) and is in Strict |
+| The slow tuner | `core/autotune.js` lowers the quality level only in Strict, or in Gentle once the floor found nothing left that could help, and never while the chip's time is under 60 % of the frame |
+
+`node web/test/floor30.test.mjs` (no browser): sections 1 to 8 as before for Strict (the old behaviour) and
+Gentle (with the chip timer, and 1c without); 9 the owner's case (chip idle, main-thread hitches about every
+0.9 s: Strict takes all 19 steps and the picture to 40 %, Gentle takes none and logs every hitch with its
+cause); 10 chip-bound (only chip steps, the picture lowered); 11 main-thread-bound (only main-thread steps,
+the picture kept); 12 the chip's room comes back (all seven chip steps back within 35 s, the first after
+2.4 s); 13 Off and a target of 60; 14 a step that cannot help is given back. Gentle is judged by the 1 % low
+without the model's hitches (the raw one is printed beside it): it holds the frame's work at the target and
+leaves hitches to be cut at their cause. `game.fakeGpuMs` (a number) stands in for the chip's timer in a
+browser test; `web/test/floorgame.mjs` uses it.
 
 ### Long frames: the five-minute session (`node web/test/session.mjs`)
 
@@ -3172,6 +3369,124 @@ size). The Sirocco's club is the nearest door tagged as nightlife, which another
 not have (the district rule is used). A race or a shift marker reached during a crew job is
 closed at once; during the other missions it is not (another piece's code).
 
+### The Four: bank jobs with all four characters and an AI crew (`game/crew4/`)
+
+Code: `web/src/game/crew4/` (`index.js` installs it on top of `game.missions` and says at its
+head what the other files do). Test: `node web/test/crew4.mjs`. Hooks elsewhere (small):
+`missions/data.js` adds `FOUR_HEISTS` to `HEISTS`; `game.js` calls `installFour`;
+`ai/officers.js` asks `game.copTarget(officer)` for one of the crew to shoot at (a new
+`atCrew` beside `fireAt`).
+
+**Starting.** After the prologue a phone message from Lena calls the four to a warehouse by
+the works (a gold marker, "The Four: Corbel Savings"). The first set-up there is **The
+Meeting**: all four stand round the table and plan in their own voices (`voice.js`
+`MEETING`). Each job opens when the one before is done, with a message from one of the four.
+
+| # | Job | Where | Take quiet / loud | Bags | Stars quiet / loud | What is special |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Corbel Savings | the bank of `crime/places.js` nearest the Old Quarter | $220,000 / $190,000 | 3 x 14 kg | 2 / 3 | a branch bank: two guards, tellers |
+| 2 | The Larkspur Transfer | a street in the industrial district | $380,000 / $340,000 | 4 x 20 kg | 3 / 4 | an armoured truck stopped at the lights; overwatch with the rifle |
+| 3 | Halvard & Crane | the bank nearest Midtown | $900,000 / $780,000 | 5 x 20 kg | 3 / 4 | a time-locked vault, SWAT, marksmen on a roof |
+| 4 | The Central Bank | the bank nearest the Civic district | $2,600,000 / $2,200,000 | 6 x 22 kg | 3 / 5 | four waves, SWAT, the helicopter |
+
+**The board** (`board.js`, the missions' own board screen drawn for four): quiet or loud;
+who of the four takes each of the four parts (inside lead, vault/hacker, crowd
+control/gunman, getaway driver; choosing someone already in another part swaps the two);
+**which of them the player plays**; on the armoured truck, the gunman on overwatch with the
+rifle or on the street; the getaway car and the route out (as the crew heists); the
+set-ups; the four shares. Default parts: Dez inside, Tomas on the vault, Lena on crowd
+control, Mara at the wheel.
+
+**The job** (`steps.js`). Every step is written for the four parts, not for the player: it
+waits on whoever has the part, the player or the AI, so a job can be played as any of the
+four, including the driver who waits outside while the AI does the bank.
+
+| Step | What happens |
+| --- | --- |
+| briefing | a short scene at the safehouse, all four there |
+| crew up, ride | the getaway car at the kerb, everyone aboard; the driver (the player, or the AI with the player aboard) takes them to the target |
+| stack | out of the car (the driver stays with the engine running); the crew stacks up against the wall either side of the door; E at the door (or by itself when the player is not one of the three) |
+| breach | loud: customers and tellers down, the guards shot; quiet: the night staff down, the night guard tied up by the inside lead |
+| vault | the hacker opens the vault: a timed task (40 to 70 s quiet, 30 to 55 loud, shorter with the hacker's stealth) that pauses while the hacker is exposed and shot at; loud: police in waves from the roads round the bank, the tactical team from the third job, two marksmen on a roof |
+| bags | the inside lead fills the bags (2.4 s each), whoever else is free helps; the player with E; Dez carries three, the others two; each bag slows its carrier (the crew heists' rule) |
+| hold the doors | (loud) the last waves |
+| regroup | the driver brings the car to the door, or to a new pick-up if police come close ("Patrol right by me, moving the car"); all aboard |
+| escape | stars by the approach, the car and the route; the AI driver (or the player) to the switch car (two stars fewer), loses the police, the drop |
+
+On the job the forecourt in front of the door is lined with concrete planters (eight, made
+once at load, with colliders while a job uses them): two along each side, two across the
+front with a gap to walk through, two closing the corners, the bank's wall the fourth side,
+scaled to the depth of the pavement so they stay off the road.
+
+**Switching.** Z (or the phone) on a job switches at once to any of the four where they
+stand, with no camera flight; the AI takes over the one the player leaves, in the same
+place and part (the driver back at the wheel). Refused only during a scene, while the
+player is down, while getting in or out of a car, and for someone who is out of the job.
+
+**The AI crew** (`squad.js`, `tactics.js`, `foes.js`, `driver.js`, `crowd.js`).
+
+| What | How |
+| --- | --- |
+| thinking | one member a frame (each about ten times a second); line-of-sight answers from a cache, at most 22 new ray casts a frame; the cover points found 36 a frame and never more than 0.6 ms |
+| what they know | every enemy anyone has seen in the last 3 s, shared |
+| target | by threat: shooting at the crew or the player, near the player, a flanker, SWAT, on a roof, hurt; seen; no more than two on one enemy; the player's "attack my target" first |
+| cover | points on a 2 m grid within 34 m of the door (and beside each planter), each with the directions it shelters from; the best few are checked with real rays against the three most dangerous enemies; a member keeps cover while a real ray says it still hides them from whoever is shooting (checked every 0.8 s, two failures to move), moves only to a spot that hides from more of them, only to spots it can walk to in a straight line; dropped if stuck on the way |
+| fire | bursts with pauses, up out of cover to fire and down between bursts, waits out incoming fire before coming up; accuracy from the gun and the character's shooting skill, worse moving, at range, against a target in cover (only the head shows), when suppressed; misses land on the wall behind |
+| suppress and flank | an enemy pinned in cover (suppressed) is called out; a healthy member who is not under fire and is a fair shot goes round to a reachable spot off to its side within 16 m that its cover does not shelter, while another keeps it down |
+| grenades and smoke | two frags and a smoke grenade each where the game has explosives; a frag at two or more enemies close together 10 to 30 m away and away from friends; smoke to cover a run to a downed friend |
+| reload, retreat | reload in cover when empty (or when calm and half empty); hurt and under fire: one safer place further back, held |
+| downed | a member at 0 health is down for 45 s; the nearest free friend goes (the driver leaves the car only when nobody else can); the player standing beside them helps them up too. The player down on a job is not knocked out: 30 s for a friend to come (the crew then helps them up with 45 health); out of time, or nobody left to come, it is the usual knock-out |
+| the player | a wedge behind the player, along the player's trail round corners when out of sight, out of the player's line of fire and doorways; ammunition shared when the player runs low and it is calm (two magazines' worth) |
+| crowd control | the gunman watches the hostages from cover near them; a hostage making a run for it or a teller reaching for the alarm is noticed when in front or close and in sight (85 % a check, less while fighting; another member close by 30 %); the player stops one by aiming at them or being within 4 m; one that gets away sends the job loud |
+| stuck | no progress for 2 s on the way to cover: another cover; 3 s: a detour; 8 s: moved next to the player where the camera cannot see it happen |
+| callouts | in their own voices (`voice.js` `LINES`): reloading, flanker left or right, SWAT, on the roof, hurt, down, grenade, smoke, suppressing, flanking, clear, vault open, bags, the car moved; one at a time, 1.6 s apart |
+| the enemies | guards, police on foot and SWAT (`foes.js`: figures of `people.js` and one instanced rifle for all): each picks the enemy it can see that is nearest and most dangerous, moves to cover that shelters it from that enemy, keeps down when fired at; SWAT move up cover to cover; the police on foot of the game (`ai/officers.js`) shoot at the crew member nearer than the player |
+| the driver | waits with the engine on; plans with the road graph's search with costs of its own (time at the road's limit, much more near a known patrol car or a road block, alleys cheaper when chased, never doubling back along the road just driven); plans again every 4 s, at once when a road block goes up on the route, at most every 3 s for a patrol car on it; aims at a point ahead on the right-hand side, slows for the corner by its angle, slows behind traffic and overtakes when held up, moves over for oncoming cars, steers round patrol cars, three-point turns, backs out when stuck; with police close and seeing it, zig-zags through the grid (a turn every 150 to 220 m away from them) to break their sight before the switch car, then drives calmly |
+
+**Orders** (`orders.js`): hold ` (back-tick, left of 1) or the right stick pressed in (R3)
+on foot; point at an order or press 1 to 7; let go. Each is answered aloud by one of the
+crew.
+
+| Key | Order | What the crew does |
+| --- | --- | --- |
+| 1 | Follow me | forms up behind the player and follows (round corners too); in a fight, from cover near the player |
+| 2 | Hold here | each stays where they are, in the best cover within 10 m |
+| 3 | Go loud | weapons free; a quiet job goes loud (two stars) |
+| 4 | Stay quiet | weapons tight: they fire only when fired on |
+| 5 | Take cover | everyone into the best cover near them, now |
+| 6 | Regroup at the car | everyone to the getaway car |
+| 7 | Attack my target | the enemy under the crosshair: everyone on it |
+
+**The split**: the take (by the approach, less 15 % if a quiet job went loud, times 25 % plus
+75 % of the share of bags carried) in four equal shares; the three not played get theirs in
+their own purse (`roster.js`); a member who bled out lost their share. The news goes to the
+phone and to `game.social`. **Saving**: every checkpoint saves the plan's stage and asks for
+an autosave; a job given up resumes there; the plan (parts, who is played, overwatch, car,
+route, the last split) is in `progress.missions.heists[id]` (no change to the save format);
+a save from before has none and starts with the defaults.
+
+**Measured** (`crew4.mjs`, lite build, software rendering, one run; the fights are random,
+see `REPORT-sbs-r8-crew.md` for the numbers of the run reported):
+
+| Check | Result |
+| --- | --- |
+| quiet job played as the driver | the crew stacked at the door in about 5 s, tied the guard, stopped both of two hostage attempts, opened the vault, bagged 3 of 3, regrouped; $220,000, four shares of $55,000 |
+| loud job (Halvard & Crane) played as the inside lead | about 27 police and SWAT; the crew behind cover 40 to 80 % of the time under fire (the gunman best, the hacker worst: the vault panel), damage dealt about four to eight times what was taken |
+| revive | a downed member up in about 3 s; the downed player up in about 5 s |
+| frame cost, 12 police | the job's script time 0.7 to 1.2 ms a frame on average, 1.9 to 2.2 ms at the 95th percentile (the crew 0.5 to 0.9, the foes 0.2 to 0.3); nothing compiled |
+
+**Not done or not verified.** The banks have no rooms: the job happens on the pavement in
+front of the door, where the planters make a forecourt (as the crew heists, which also play
+at the kerb). The AI driver, alone, did not lose three stars in the test: it covers about a
+kilometre in a muscle car with light damage for the first minute and a half, but six to ten
+patrol cars in the street grid keep it in sight (the police need 15 s out of sight for a
+star) and box it in after two or three minutes; the switch car takes two stars off as on
+the crew heists. When the AI drives with the player aboard, the figure at the wheel is the
+player's (the AI driver is not drawn there). One frame of 110 to 170 ms was seen in the
+crew's update in each long fight, not in its thinking: probably a garbage collection, not
+proven. Played by script (`missions.auto()` for the steps the player would do, the AI for
+the rest), not by hand.
+
 ## Buildings: inside, the shops, destruction
 
 Code: `web/src/world/interiors/` (the registry of buildings, layouts, floor plans,
@@ -3456,6 +3771,76 @@ not grow during the run. Look at the pictures.
 **Not verified**: frame times on a real graphics chip (only counts are measured here); how the
 cards' alpha looks with a real GPU's multisampling.
 
+### The building kit: real sills, cornices, balconies and rooftop plant near the player (`world/kit/`, `web/tools/blender/buildings/`)
+
+The facade shader paints every window, door and awning; seen up close and at a slant a painted wall is still flat. The kit
+adds real geometry where the shader paints those features, near the player only (the shader keeps doing the far look).
+
+| What | Where it goes (the rule) |
+| --- | --- |
+| Stone sill under every window, a hood over it on brick fronts | the shader's window grid (bays, storeys, sill height, half width per style; `rules.js` uses the same numbers and the same integer hash, `interiors/layout.js hh1`), lower storeys only (up to 26 m) |
+| Wall air-conditioning unit; balcony (iron rail, glass on modern blocks, rendered on Art Deco, hotels and stucco) | under the windows where the shader's hash puts its AC unit or balcony |
+| Fire escape (a landing and a flight a storey, a drop ladder) | the side wall of brick flats where the shader paints its landings |
+| Bay windows | on the front of some houses (ground floor) and brown-brick flats |
+| Entrance canopy and a wall lamp | over the door the shader paints and the interior cuts (`frontFace`) |
+| Shop fronts: the sign board's moulded cap and ledge (the painted shop name shows between), pilasters, stall risers, blade signs | every shop bay (`flags & 1`) |
+| Moulded cornice (old styles) or parapet with coping (flat modern styles), mitred at the corners | the roof line; where the generator built a plain cornice (`lots.js cornice`) it stands in for it |
+| Rooftop AC units with fans, stair houses with a door and lamp, turbine vents, water tanks on steel stands | in place of the plain boxes `lots.js roofStuff` builds (recorded with them, no random number drawn) |
+| Awnings with a valance and arms | in place of the awning slabs |
+| Petrol station canopy (brand colour band, lit soffit), pumps, the shop's glass front | `lots_county.js petrol` |
+| Church belfry and spire, barn ridge ventilator and barn doors, civic portico (hospitals, police and fire stations), hangar door gantry, terminal sun fins, stadium roof girders, the pier's balustrade | their generators |
+| Garden pools' water | in the kit's mesh at every quality, as far out as the old pools field drew them (that field is gone when the kit is there) |
+| The clock tower's top (balustrade, lantern of arches with a bell, copper roof, finial) and Meridian Tower's crown of fins | in the kit's mesh at every distance, in place of the old cone roof (`prepareLandmarks`) |
+| Masts with cross arms, a dish and guy wires | in place of the plain poles on tall roofs |
+
+**How it is drawn.** One mesh for the whole kit (`kit.js`): each building's pieces are copied, already placed, into a range
+of one shared buffer (as the roads share theirs), so the kit is one draw call however many pieces there are. It uses the
+street props' own material and program (`core/geom.js hintedMaterial`, an instanced mesh of one): no shader program is
+added. Buildings are filled nearest first within a triangle budget; close by the detailed models (level 0, the lower 12 m
+of a building), further out the simple ones (level 1), furthest the simple ones without the small pieces (sills, heads,
+AC units, vents, signs). Work a frame: at most 1 ms working out placements and 1.2 ms copying. The boxes a piece stands
+in for are left out of their own fields while it is there (`NearField.drop`). It casts no shadow (no extra shadow draw
+call; the pieces have their occlusion baked in). (Needs Discussion: shadows of balconies and cornices at Medium and up.)
+The clock tower's top and Meridian Tower's crown are kit pieces drawn at every distance and quality; while nothing else of
+the kit is near, the mesh's bounds are those two, so it is not drawn when they are out of view.
+
+| Quality | detailed to | drawn to | triangle budget |
+| --- | --- | --- | --- |
+| Very low | off | off | 0 (pools and the two landmark tops only) |
+| Low | 24 m | 75 m | 28,000 |
+| Medium | 32 m | 115 m | 60,000 |
+| High | 48 m | 165 m | 100,000 |
+| Ultra | 70 m | 230 m | 160,000 |
+
+The frame floor takes the kit away with the walls' detail (its `veg` step sets `quality.detail` to 0: `city.setQuality`
+turns the kit off, the plain boxes come back). Damage: a building that loses storeys keeps the pieces of what still stands,
+a ruin has none (`game/buildings.js` gives the kit the destruction's state). The lite build carries the kit too (its painted
+facade has other windows: there only the pieces not tied to windows are placed).
+
+**The models** are made by `web/tools/blender/buildings/make_kit.py` (Blender's Python module, bpy 5.0, headless; every
+piece built from boxes, profiles and cylinders in the script, original designs) with the ambient occlusion baked into the
+vertex colours (rays against the piece and the wall it hangs on), then `pack_kit.mjs` makes the file small (16-bit
+positions, 8-bit normals and colours, `KHR_mesh_quantization`). `web/models/buildings/kit.glb` is committed; `build.mjs`
+embeds it (`buildingKit()`, the block `nh-bkit`, `--no-bkit` leaves it out) and `world/kit/pieces.js` reads it at start-up.
+`preview_kit.py` renders a contact sheet of the pieces. Names and order: `world/kit/names.js` (new pieces go at the end).
+
+**Measured** (full build, software rendering, 640 x 360, `buildings_look.mjs`; before: the build this round started from).
+Low: triangles in view +1 % to +15 % (the kit's 28,000 at most), draw calls within the traffic's run-to-run spread (a downtown
+street 197 -> 193, the old quarter 177 -> 173, the clock tower 87 -> 78), texture memory 40.2 MB both, GPU geometries 1,648 ->
+1,604. High: triangles -10 % to +25 %, draw calls equal or lower in most views. `budget.mjs` (lite): mean draw calls equal or
+lower at every quality within the same spread. The kit is one draw call; the landmarks drawn with fewer calls at the same time
+(`landmarks.js mergePlaced`: the hillside sign's 12 letters and 24 posts, the smokestacks and their caps, the clock's faces and
+hands, the big wheel's rims and hub, the turning sign's faces, the coaster's rails and cars) give back 2 to 34 calls where they
+are in view. File: +0.57 MB (`kit.glb`, 397 KB). Programs: unchanged, none compiled in play. The kit's buffer: sized for the
+quality's budget (about 3.2 MB at Low), made bigger only when a higher quality is chosen.
+
+**Tests.** `districts.mjs` (node) reads the model file and checks every piece, and checks the generators' records and the
+rules' placements in seven chunks (finite, near their building); `floorgame.mjs` checks the kit follows the floor's ladder;
+`buildings_look.mjs` (default groups now include `landmarks` and `special`) prints the kit's numbers per view (`kit`: buildings, pieces, triangles) and has two new groups,
+`landmarks` (Meridian Tower, the clock tower, the terminal, the stadium, the pier from 30 and 300 m, day and night) and
+`special` (petrol station, barn, church, hangar, hospital, police from 5 and 30 m), and a list of each view's draw calls
+by mesh (`calls`).
+
 ## Building
 
 ```
@@ -3470,6 +3855,7 @@ node web/test/buildings.mjs                 # only the buildings checks, on the 
 node web/test/bperf.mjs low street          # draw calls, triangles, heap: street, shop, tower, collapse (one a run)
 node web/test/bprograms.mjs low             # shader programs the buildings compile during play (none)
 node web/test/buildings_look.mjs --q low    # the look of the walls, roofs and skyline per quality (full build): pictures, facade looks, roof props, cost; --groups gen for the generator's numbers in node
+python web/tools/blender/buildings/make_kit.py && node web/tools/blender/buildings/pack_kit.mjs   # the building kit's models (Blender's bpy module), then made small: web/models/buildings/kit.glb
 node web/test/weather.test.mjs              # the weather simulation over many game days, no browser
 node web/test/weather.mjs                   # weather and disasters in Chromium (the smoke test runs the same checks); --gallery for pictures, --perf and --hitch for numbers
 NH_HTML=web/dist/SBS-SandboxSimulator-lite.html node web/test/smoke.mjs    # the same test on the lite build
@@ -3477,6 +3863,8 @@ node web/test/uishots.mjs 1920 1080         # pictures of every screen and of th
 node web/test/uiperf.mjs                    # script time of the HUD per frame and of gunfire per shot
 node web/test/shots.mjs --prefix after      # fixed cameras in every district, by day, at night, in rain
 node web/test/counties.mjs --quality low    # the three counties: load time, heap, draw calls per view; --drive tour, --dd 300,1000,6000
+node web/test/miami.mjs --quality low       # the Miami quarter: checks in node.js, the GPS drive Brickell -> Ocean Drive, pictures; --node 1 for the checks alone
+node web/tools/miami/convert.mjs            # the Miami map data again from the cached OpenStreetMap tiles (fetch_osm.mjs fetches them)
 node web/test/animals.mjs                   # the animals on the lite build: where they are, how they behave, what they cost; --shots 1 for pictures
 xvfb-run -a node web/test/smoke.mjs firefox # Firefox (needs a display for WebGL), shots/firefox/
 ```
@@ -3713,6 +4101,8 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | `web/test/hair_look.mjs` | hair, looked at and measured (full build, the studio's stage, fixed time steps): four people at a time, each a different cut, put through standing, walking, running, sprinting, turning head and body, jumping, falling, being hit, a car shut and open, a motorbike, swimming, wind, gale, rain, hats and masks, a long way from the camera; numbers for the deepest a strand sits in the body (bar 5 mm), the change of a strand's length (3 %), the hair moving 1.5 s after a stop (0.05 m/s), invalid strands, the frame after a teleport, long frames (0.1, 0.3, 0.5 s) and a change of character, script time a head at 60, 30 and 17 frames a second; a picture of each scene (`<folder>/hair_<scene>_<group>.png`); then the real game: wind and rain from the weather, wet hair, a teleport and a switch (`NH_ONLY=game`). Exit code 1 if a bar is missed |
 | `web/test/anim.mjs` | frame sequences in the game: getting out, getting in, stealing a car, on foot, traffic by day and night |
 | `web/test/glass.mjs` | glass that cracks and breaks: a car's side window (a star, then cubes on the seat and the road, a hole a bullet flies through), the windscreen (crazed, then sagging), a repair, a shop front (two bullets, a blow), a bus shelter; `shots` takes a picture |
+| `web/test/ragdoll_phys.test.mjs` | the ragdoll's physics alone (node, about 20 s): flat ground, stairs, a slope, a kerb, a wall and a thin fence, water, a saloon at 30 and 70 km/h and a van at 50 by their side profiles, a body on a bonnet when the car brakes, two bodies on each other, shoves and leg shots (a stagger first, sometimes), forty random throws that must not gain energy, the cost of one and ten bodies; exit code 1 on a failure |
+| `web/test/ragdoll_real.mjs` | ragdolls looked at and measured (full build): `studio` plays each case of the audit on the bare stage by fixed frames (cars at 30 and 70 km/h and a van at 50, scooped onto a bonnet, pistol in the leg, chest and head, a minigun burst, a shove, C-4, against a wall, off a roof, down stairs, down a slope, into water, off a motorbike, two bodies, getting up from the back and the front) with numbers every frame and 3 x 3 sheets near and at 15 m in `web/test/shots/ragdoll/<tag>/`; `game` the real game: shots by `personHit`, a real car, ten bodies at once and their cost. `NH_TAG=before NH_HTML=<old build>` measures another build without bars |
 | `web/test/moves.mjs` | deaths by cause, the player's reload for each class of gun (both hands checked against the gun's parts), holstering and drawing, people taking cover from a shot, the player killed; with the full build and `shots`, picture sequences `web/test/shots/move_*.png` |
 | `web/test/straight.test.mjs` | (node, no browser: `node --import ./web/test/lib/three-node.mjs web/test/straight.test.mjs`) six models driven 200 m straight as soft bodies and on the rigid model: roll under 0.5 deg and under 0.3 m to the side; pulling away on a 0.07 deg crossfall, the driven wheels together |
 | `web/test/cars_ground.mjs` | Chromium, the lite build: how every kind of vehicle stands on the ground in the real world, parked cars and traffic as drawn, spawn and teleport, steady driving, turns, braking, hills, crests, a drop and a crash; roll, pitch, the lowest point of the body and of each tyre, printed as tables; screenshots with `NH_SHOTS=1` (see "Cars on the ground") |
@@ -3849,10 +4239,11 @@ worker between frames, and a car the test places somewhere has to be there at on
 | `web/test/gfx_look.mjs` | the graphics audit: ten scenes at four levels, a picture and the cost of each (draw calls, triangles, programs, texture memory, drawn size, script ms, pixel-cost model) |
 | `web/test/gputime.test.mjs`, `web/test/boost.test.mjs` | no browser: the GPU timer against a fake context; the picture boost goes back before the floor's ladder |
 | `web/test/social.mjs` | social media (parts crash, replay, photo, fame, news, save, cost): a car driven into another in front of pedestrians is filmed (the clip, the handset, facing it) and a clip with a replay record appears with likes that climb; the clip opened from the Feed app with keys plays in the phone frame with the game held and Backspace puts everything back; a camera photo is posted; three clips bring the first fame level and a sponsor; an explosion brings the BREAKING post, the news helicopter (arrives, circles, can be shot down), the van and the TV report; the feed is saved, an old save and rubbish load; the rolling record's cost. Pictures `web/test/shots/social_*.png` |
-| `web/test/budget.mjs` | draw calls and triangles per view against the budgets; `--script 1` the game's own work in a frame as well |
+| `web/test/budget.mjs` | draw calls and triangles per view against the budgets; `--script 1` the game's own work in a frame as well; `--at brickell` (any of the plan's view spots, or x,z) the same views at another place |
 | `web/test/everglades.mjs` | the Everglades: the Tamiami Trail driven into the swamp, an airboat from the dock to a hammock (slides, no reverse), an alligator that slides away and then bites, spoonbills up at a shot, a car that stalls in a slough and floats in a canal; pictures of the marsh, mangroves, a cypress dome, a gator, flamingos, the airboat and the dock by day, dusk and night (`--quality low|high`) |
 | `web/test/keys.mjs` | the Florida Keys: pictures of the bridges, a key with stilt houses, Key West, Duval Street at night, the reef, the viewpoints (`--quality low/high`); the GPS route from the mainland to Key West with the car on every bridge's deck, traffic, people and police there, a car driven over the Seven Mile Bridge's hump by its own physics, a jet ski rented and ridden; the Keys' activities and collectibles (`--only views,drive,jetski,activities`) |
 | `web/test/budget.mjs --views bridge,bridgehigh` | the same budgets on the Seven Mile Bridge (lots of water, the far view down the chain) |
+| `web/test/miami.mjs` | the Miami quarter: in node.js its network, arms, real street names at real places, neighbourhood names, a car's route from Brickell to Ocean Drive over the MacArthur Causeway, chunk contents and steps (`--node 1` alone); in the game a drive with the GPS from Brickell to Ocean Drive (an autopilot on the car's own physics), then pictures of Ocean Drive, Brickell, Downtown from the bay, Little Havana, Wynwood and the causeway by day and night with their draw calls |
 | `web/test/floor30.test.mjs` | no browser: the real tuner and floor against a model machine from 0.25x to 5x an HD 620: 1 % low 30 within 20 s, no oscillation, margin, spikes, hand-made settings, saved state, failed tries |
 | `web/test/floorgame.mjs` | the ladder applied in the lite build: no program compiled, settings untouched, the tuner lowers a slow game |
 | `web/test/pacing.test.mjs` | no browser: the pace of frames on screens of 50 to 240 Hz, the measurement of the screen, the tuner's steps down and back up |
@@ -6556,7 +6947,7 @@ older figures of blocks with the same public surface.
 | `humanroster.js` | the hundred people, the four playable characters' entries and their wardrobe; who is picked by role and place |
 | `figure.js` | the skeleton, two-bone IK for hands and feet, the public surface (`FigurePool.make(look)`, `fig.setIK`, `handPos/handQuat`, `held`, `wet`, `exertion` ...) |
 | `poses.js` | clips and the animator (layers, cross-fades, the gait, feet planted on the ground, look-at, events) |
-| `ragdoll.js` | an active ragdoll (15 points, fixed 1/120 s steps) for people knocked down near the camera |
+| `ragdoll.js`, `ragbehave.js`, `ragdolls.js`, `ragdollhooks.js` | the active ragdoll for people knocked down near the camera: sixteen points with real masses, capsules, joint limits, friction, cars, walls, water, a behaviour layer, sleeping (see Falling bodies) |
 | `people.js`, `carseq.js` | who plays what; getting in and out of cars, stealing one, arrests |
 
 **The hundred.** `ROSTER` in `humanroster.js`: office workers, police, medics, builders,
@@ -6703,7 +7094,7 @@ clip itself ends lying down.
 | head | the head snaps back, the knees go at once: dropped where they stood | 0.22 s, limp |
 | chest | a jolt back, a hand pressed to the chest, two steps back, the knees give, over backwards | 0.75 s |
 | legs | the leg folds, down onto a knee with the hands out, then forwards onto the face | 0.95 s |
-| car | the legs swept away, thrown back and turned with the car's speed, arms everywhere | 0.06 s |
+| car | the legs swept away, thrown back and turned with the car's speed, arms everywhere | at once (the car's own shape throws it) |
 | explosion | lifted, spread out, turned over and thrown away from the blast | 0.1 s |
 | fall | the legs fold under the landing and the body goes over | 0.12 s |
 | fire, melee | arms up to the face, a stagger, then down; turned by the blow and down sideways | 1.9 s, 0.4 s |
@@ -6765,6 +7156,104 @@ player (crouching is for townsfolk taking cover); the magazine in a reload is a 
 box beside the one modelled into the gun (the gun's own magazine is part of its mesh and
 stays in it); NPCs other than officers do not carry guns, so only officers reload.
 
+## Falling bodies (ragdolls)
+
+Round 8 made the falling bodies more realistic. Someone knocked down, run over, shot,
+thrown by a blast or falling near the camera becomes an active ragdoll (full build, with
+the people pack); far away the canned poses are used as before.
+
+| File | What it does |
+| --- | --- |
+| `ragdoll.js` | the physics of one body: sixteen points (pelvis, mid-spine, neck, head, shoulders, elbows, hands, hips, knees, ankles) with the masses of a 75 kg body by the textbook fractions, rigid bones, fixed steps of 1/120 s; joint limits; collisions; `standPoints()` makes a standing body without a figure (the node test) |
+| `ragbehave.js` | what the muscles do while the body has tone: stagger and step, brace, protect, clutch, writhe, limp |
+| `ragdolls.js` | the game's bodies together: the pool of ten, sleeping and freezing, level of detail, bodies against each other, blasts, the get-up placement and the get-up clip from the front, `carBox()` |
+| `ragdollhooks.js` | bullets (`weapons.personHit`) and blasts (`destruction.blast`) push the bodies |
+
+**The body.** Each bone is a capsule for collisions (the middle of a thigh lying over a kerb's
+edge counts, not only its ends). The trunk is two rigid blocks (shoulders and neck; hips and
+pelvis) that meet at the mid-spine, so the back bends (`Figure.solvePoints` turns the pelvis with
+the lower spine and the chest with the upper when it is given sixteen points).
+
+| Joint | Limit |
+| --- | --- |
+| Knee | a hinge about the hips' axis: 0-150 deg backwards, the hip's turn +-35 deg; the calf meets the thigh |
+| Elbow | a hinge whose axis turns with the upper arm (followed step to step, within 70 deg of where the shoulder puts it): 0-150 deg forwards |
+| Hip | an elliptical cone: flexion 120, extension 20, out 45, in 20 deg |
+| Shoulder | a cone of 118 deg about out-and-forward (not behind the back, not into the chest) |
+| Spine (mid) | forward 55, back 25, sideways 30, twist 35 deg; the two blocks turn about the mid-spine by their inertia, their centre of mass kept |
+| Neck | forward 60, back 40, sideways 40 deg |
+
+Limits are soft (part of the excess per pass, at most 6 mm per pass) and damped where they hold;
+the joints have their own friction (more with tone). A limb jammed where a limit and a wall
+disagree lets the limit give after a second of settling rather than fight for ever.
+
+**What it touches.**
+
+| Surface | How |
+| --- | --- |
+| Ground (any shape) | heights under every point and every bone's middle; friction by Coulomb with the weight each point really carries (a slow slide stops, a fast one is slowed; no ice), little bounce (0.08); a step's riser or a kerb's face met from the side is a wall, not a ramp; the frame ends with every point above the ground as it really is there |
+| Walls, props, parked cars | the world colliders round the body (boxes, turned boxes, circles), points and bone middles; on top of a low one it lies on it; a thin wall crossed in one step is backed out of on the side it came from |
+| Cars | by the model's side profile (nine heights from the boot to the bumper: bonnet, windscreen, roof); the car's motion carries what lies on it by friction and pushes what is in front; a car striking a person sweeps what is below the bonnet at its speed and leaves the rest a moment longer, so the body turns over onto the bonnet (a saloon) or is thrown ahead (a van's tall front) |
+| Water | where the land is below the water: buoyancy by part (the lungs most), drag; sinks slowly and floats |
+| Other bodies | pushed apart point by point, their speeds along the contact shared (they pile up); one landing on a sleeping body wakes it |
+
+**Behaviour** (`ragbehave.js`, springs that pull a few points, each pushing back on the part it
+hangs from so a body cannot move itself along):
+
+| Mode | When | What |
+| --- | --- | --- |
+| stagger | shoved; shot in a leg (three times in four); a blow | the trunk held up, the body tips over the standing foot and steps with the other to the capture point, one to three steps; a wounded leg folds when it has to carry the body; then the knees go |
+| brace | a car striking | hands out towards its bonnet for 0.18 s |
+| protect | falling | hands towards the ground where the body is going, the head held |
+| clutch | hurt and alive (or dying with tone) | the nearer hand (the other hand for an arm) presses the wound |
+| writhe | alive, on the ground | knees drawn up and let down, a little rocking, 1.6-3.8 s, then still |
+| limp | dead | the tone runs out in about 0.4 s; a standing body's knees buckle first |
+
+**Pushes.** A bullet gives its momentum (N s, the game's scale) to the point it struck, shared by
+the two ends of the bone by where along it, a quarter through the joints to the whole body:
+pistol 25, SMG 22, rifle 38, machine gun and minigun 45 a bullet, sniper 70, shotgun 75 (all the
+pellets). A body killed by a shot starts with that push at the height it was struck. A blast
+pushes each point by 12 x sqrt(energy / 100) / distance^2 m/s (C-4 at 2.5 m: about 8 m/s; a
+grenade about 4.5), lighter parts more, with a lift; a quarter of it behind a wall
+(`colliders.raycast`). A frozen body hit by either is woken first.
+
+**Getting up.** When the townsperson or the player gets up, the body's facing decides the clip:
+face up the old `getUp`, face down the new `getUpFront` (up on the hands, a knee under, kneeling,
+standing; `CLIPS.getUp` reads `fig.lieFront`). The figure is turned and placed so that the clip's
+first pose lies where the body lies (`placeForGetUp`: the hips within about 1 cm, the head within
+8-12 cm in the test), and the ragdoll's bones fade out over 0.6 s.
+
+**Cost.** Ten ragdolls in a pool, made once; nothing allocated in the frame.
+
+| State | Work |
+| --- | --- |
+| awake, within 25 m | 4 passes a step, bone middles, the body against itself |
+| awake, 25-45 m (simplified; also past 10 m while more than five are awake) | 2 passes, no bone middles, no self-collision |
+| awake, past 45 m (time-sliced) | stepped every other frame |
+| asleep (still for half a second) | none; woken by a shot, a blast, a car close by or a body landing on it |
+| frozen (asleep while the pool runs short) | the ragdoll goes back to the pool, the sixteen points are kept and drawn |
+| past level of detail 1 | the canned poses (as before) |
+
+Measured on the build machine (software rendering, the game's own frames of 1/60 s):
+
+| Measure | Value |
+| --- | --- |
+| one awake body, physics only (node, `ragdoll_phys.test.mjs`) | 0.03-0.08 ms a frame |
+| one body asleep | about 0.02 microseconds (nothing done) |
+| in the game, per awake body (step and skin, `ragdoll_real.mjs game`, six to ten falling at once) | median 0.08-0.15 ms, 95th percentile 0.2-1.1 ms |
+| in the game, all of them together in a frame | median 0.4-0.7 ms, 95th percentile 1.1 ms, worst single frame 3.6-6.2 ms (the first frames of a blast) |
+| a ground height (`world.groundAt`), asked about 50 times a frame per awake body | 0.5 microseconds |
+
+Bodies are awake for 2-6 s and then cost nothing. The Intel HD 620 laptop itself was not measured
+(its processor is slower than the build machine's; expect up to about twice these numbers).
+
+Tests: `ragdoll_phys.test.mjs` (node, the physics alone) and `ragdoll_real.mjs` (the studio and
+the game, with pictures in `web/test/shots/ragdoll/<tag>/`).
+
+Known: on stairs a hand or ankle resting exactly on a step's edge can twitch now and then after the
+body has stopped, which keeps that body awake (in `ragdoll_real.mjs` the stairs case fails its rest bar
+for one body shape).
+
 ## Animation hooks for other systems
 
     game.people.playerAnim.playUpperBody('aim' | 'fire' | 'reload' | null)   // over walking, running, standing
@@ -6780,7 +7269,7 @@ spray, give, handsup, jab, pick. Whole-body clips (`CLIPS`): stand, gait, air, l
 down, getUp, sit, drive, ride, cower, swim. Added by deaths.js and reloads.js: whole-body death (arg { cause,
 side }), crouch, crouchRun, fallFlail, landHard, wade, vault; upper-body duck, reloadHold,
 reload_pistol, reload_revolver, reload_rifle, reload_shotgun, reload_bolt, reload_mg, draw,
-holster. Added by social/social.js: upper-body film (a phone held up in both hands, at the eyes) and stream (a phone on a stick held out, talking to it). `game.deaths.shotsFired(x, z, loudness)` sends the townsfolk near a point to cover. Face clips (`FACE_CLIPS`): neutral, smile,
+holster. Added by ragdolls.js: whole-body getUpFront (from face down; `getUp` plays it itself when `fig.lieFront`, which `placeForGetUp` sets by how the body lies). Ragdolls from other code: `game.people.ragStart(record, fig, vx, vy, vz, tone, { cause, alive, wound })`, `game.people.rags.blast(x, y, z, energy, radius, records)`, a ragdoll's `hit(x, y, z, dx, dy, dz, impulse)`. Added by social/social.js: upper-body film (a phone held up in both hands, at the eyes) and stream (a phone on a stick held out, talking to it). `game.deaths.shotsFired(x, z, loudness)` sends the townsfolk near a point to cover. Face clips (`FACE_CLIPS`): neutral, smile,
 anger, fear, pain, talk. One-shots (fire, reload, shrug, push, swing, stab, throw, give,
 jab) return to what they interrupted.
 

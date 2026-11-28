@@ -8,6 +8,7 @@ import { AutoTune } from './core/autotune.js';
 import { Input } from './core/input.js';
 import { UI } from './ui/ui.js';
 import { World } from './world/world.js';
+import { preloadMiami } from './world/miami/data.js';
 import { Game } from './game/game.js';
 import { GameAudio } from './audio/audio.js';
 import { SoundTest } from './ui/soundtest.js';
@@ -17,6 +18,7 @@ import { loadCarModels } from './vehicles/carglb.js';
 import { loadCarAo } from './vehicles/carao.js';
 import { loadVehicleModels } from './vehicles/vehglb.js';
 import { loadWorldModels } from './world/worldmodels.js';
+import { loadBuildingKit } from './world/kit/pieces.js';
 import { prebuild } from './vehicles/carprebuild.js';
 import { loadPbr } from './world/pbr/pbr.js';
 import { Post } from './world/pbr/post.js';
@@ -86,6 +88,7 @@ async function main() {
     await loadVehicleModels();  // the helicopter, aircraft and boat modelled in Blender (vehicles/vehglb.js)
     await loadCarModels();      // car models from files, if the build embedded any (vehicles/carglb.js)
     await loadWorldModels();    // street furniture and trees made in Blender, if the build embedded them (world/worldmodels.js)
+    await loadBuildingKit();    // the building kit's models (world/kit/pieces.js), if the build embedded them
     // #studio: a bare stage for looking at the vehicles and people (game/studio.js)
     if (/^#studio/.test(window.location.hash)) { runStudio(renderer, canvas); return; }
 
@@ -134,6 +137,7 @@ async function main() {
     window.addEventListener('resize', resize);
     resize();
 
+    await preloadMiami();       // (the Miami quarter's map data, unpacked before the plan of the land is made)
     const world = new World(renderer, scene, quality, 1);
     // the embedded textures and props first (nothing to do in a lite build)
     const pbr = await loadPbr(renderer, settings, (f, t) => ui.progress(0.3 + f * 0.2, t));

@@ -26,11 +26,15 @@
 
 import { DISTRICTS, ROAD, ROAD_BY_ID, WORLD, AIRPORT, RUNWAY, HARLOW_LAKE, LAKE, RIVER, D, KEYS_D0 } from '../world/plan.js';
 import { Rng } from '../core/rng.js';
+import { MIAMI, MIAMI_D0 } from '../world/miami/consts.js';
 
 const KM = 1000, Q = 500;
 export const NX = Math.ceil((WORLD.x1 - WORLD.x0) / KM), NZ = Math.ceil((WORLD.z1 - WORLD.z0) / KM);
 // (the rows of squares the map had before the Florida Keys were added south of it)
 const NZ_MAIN = Math.ceil((1600 - WORLD.z0) / KM);
+// (and those it had with the Keys, before the Miami quarter was laid in south of them: the
+// Keys' pass keeps to them, so that it draws the same random numbers as it did)
+const NZ_KEYS = Math.ceil((6000 - WORLD.z0) / KM);
 // things per square by county (scaled down for a square that is mostly sea)
 const QUOTA = [3, 2, 1, 2];
 const R = ROAD;
@@ -125,7 +129,7 @@ const OPEN_USE = new Set(['park', 'forest', 'field', 'pasture', 'golf', 'scrub']
 
 export function planSites(plan, C, opts = {}) {
     const nodes = plan.nodes, edges = plan.edges;
-    const rng = new Rng(77101);
+    let rng = new Rng(77101);
     const sites = [], ramps = [], cards = [], packages = [];
     // everything placed, and the markers there were, by square of 200 m
     const TG = 200, tgrid = new Map(), tkey = (i, j) => (i + 100) * 1000 + j + 100;
@@ -141,21 +145,27 @@ export function planSites(plan, C, opts = {}) {
     // (the Keys' roads apart: they are dealt with last, see the end)
     let quarters = new Array(QX * QZ);
     const keysQuarters = new Array(QX * QZ);
+    const miamiQuarters = new Array(QX * QZ);      // (and the Miami quarter's: dealt with after the Keys')
     for (const e of edges) {
         const A = nodes[e.a], B = nodes[e.b];
         const mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2;
         const qi = Math.floor((mx - WORLD.x0) / Q), qj = Math.floor((mz - WORLD.z0) / Q);
         if (qi < 0 || qj < 0 || qi >= QX || qj >= QZ) continue;
-        const Qs = e.id >= (plan.keysEdge0 ?? 1e9) ? keysQuarters : quarters;
+        const Qs = e.miami ? miamiQuarters : e.id >= (plan.keysEdge0 ?? 1e9) ? keysQuarters : quarters;
         (Qs[qj * QX + qi] || (Qs[qj * QX + qi] = [])).push(e);
     }
     // (the squares the map had before the Keys were added; the Keys' pass takes them all)
     let keysPass = false, NZ_PASS = NZ_MAIN;
+    // (the Miami quarter's pass: its rows of squares from J0, its own streets)
+    let miamiPass = false, J0 = 0;
     // the places of world/districts/ (parks, schools, malls...), for "is there a park near"
     const placeList = (C.places || []).map((p) => ({ name: p.name, x: p.x, z: p.z }));
     const nearPlaces = (x, z, r = 300) => { const s = new Set(); for (const p of placeList) if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) s.add(p.name); return s; };
-    const isLand = (x, z) => { if (plan.heightRaw(x, z) <= 0.4) return false; const d = plan.district(x, z); return keysPass ? d >= KEYS_D0 && d !== D.SEA : d === D.SEA || d < KEYS_D0; };
+    const isLand = (x, z) => { if (plan.heightRaw(x, z) <= 0.4) return false; if (miamiPass) return true; const d = plan.district(x, z); return keysPass ? d >= KEYS_D0 && d < MIAMI_D0 && d !== D.SEA : d === D.SEA || d < KEYS_D0; };
     const wet = (x, z, d = -1.5) => plan.heightRaw(x, z) < d;
+    // the nearest road of the pass: the lattice's (the old map's and the Keys') before the
+    // Miami quarter's pass, the quarter's own in it
+    const nearRoad = (x, z, r) => { if (!miamiPass) return plan.nearestLattice ? plan.nearestLattice(x, z, r) : plan.nearestRoad(x, z, r); const nr = plan.nearestRoad(x, z, r); return nr && nr.edge.miami ? nr : null; };
     // A spot beside an edge: at the kerb (in the parking lane, or the edge of the
     // carriageway) for what is driven to, on the pavement or the verge for what is walked to.
     const spotOn = (e, t, foot, side = 1) => {
@@ -190,7 +200,7 @@ export function planSites(plan, C, opts = {}) {
         taken.push(site);
         return site;
     };
-    const ctxAt = (x, z) => { const nr = plan.nearestRoad(x, z, 400); return nr ? ctxOf(nr.edge, x, z) : { county: plan.county(x, z), kind: 'sea', district: '', zone: 'open', cls: -1, walk: false, near: new Set() }; };
+    const ctxAt = (x, z) => { const nr = nearRoad(x, z, 400); return nr ? ctxOf(nr.edge, x, z) : { county: plan.county(x, z), kind: 'sea', district: '', zone: 'open', cls: -1, walk: false, near: new Set() }; };
 
     // A straight run of road from edge e (dir 1: from a towards b): its length, as long as
     // each next edge keeps within a few degrees of the first and a few metres of its line.
@@ -240,7 +250,7 @@ export function planSites(plan, C, opts = {}) {
     // and 1.1 km apart: fishing. Where the water is deep and open far out: boat races.
     const waterPass = () => {
         const shore = [];
-        for (let j = 0; j < NZ_PASS; j++) for (let i = 0; i < NX; i++) {
+        for (let j = J0; j < NZ_PASS; j++) for (let i = 0; i < NX; i++) {
             let best = null;
             for (let b = 0; b < 8 && !best; b++) for (let a = 0; a < 8 && !best; a++) {
                 const x = WORLD.x0 + i * KM + 60 + a * 125 + rng.float(-30, 30), z = WORLD.z0 + j * KM + 60 + b * 125 + rng.float(-30, 30);
@@ -248,7 +258,7 @@ export function planSites(plan, C, opts = {}) {
                 let wx = 0, wz = 0, n = 0;
                 for (let k = 0; k < 8; k++) { const ang = k * Math.PI / 4; if (wet(x + Math.cos(ang) * 30, z + Math.sin(ang) * 30)) { wx += Math.cos(ang); wz += Math.sin(ang); n++; } }
                 if (!n || n > 5) continue;
-                const nr = plan.nearestRoad(x, z, 150);
+                const nr = nearRoad(x, z, 150);
                 if (!nr) continue;
                 best = { x, z, wx: wx / n, wz: wz / n, nr };
             }
@@ -261,7 +271,7 @@ export function planSites(plan, C, opts = {}) {
             add('fishing', { x: s.x, z: s.z, edge: s.nr.edge.id, t: s.nr.t, yaw: Math.atan2(s.wx, s.wz) }, ctx, { name: `${ctx.district} fishing spot`.replace(/^(.)/, (m) => m.toUpperCase()), water: s.x > -200 && Math.hypot(s.x - HARLOW_LAKE.x, s.z - HARLOW_LAKE.z) < HARLOW_LAKE.r + 120 ? 'lake' : riverNear(s.x, s.z) ? 'river' : Math.hypot(s.x - LAKE.x, s.z - LAKE.z) < LAKE.r + 80 ? 'lake' : 'sea' });
         }
         // boat races: a loop of gates offshore of a shore spot that faces open water
-        let boats = 0;
+        let boats = miamiPass ? 5 : 0;      // (two in the Miami quarter)
         for (const s of shore) {
             if (boats >= 7) break;
             const l = Math.hypot(s.wx, s.wz) || 1, ux = s.wx / l, uz = s.wz / l;
@@ -278,11 +288,11 @@ export function planSites(plan, C, opts = {}) {
             const start = { x: s.x + ux * 60, z: s.z + uz * 60 };
             if (!wet(start.x, start.z, -1.2)) continue;
             const ctx = ctxOf(s.nr.edge, s.x, s.z);
-            add('boatrace', { x: start.x, z: start.z, edge: -1, t: 0, yaw: Math.atan2(ux, uz) }, ctx, { name: `${ctx.district} Boat Race`, gates, water: true });
+            add('boatrace', { x: start.x, z: start.z, edge: -1, t: 0, yaw: Math.atan2(ux, uz) }, ctx, { name: `${ctx.district || (miamiPass ? 'Biscayne Bay' : '')} Boat Race`.trim(), gates, water: true });
             boats++;
         }
         // Harlow Lake and the Cedar River
-        if (!keysPass) {
+        if (!keysPass && !miamiPass) {
             const L = HARLOW_LAKE, gates = [];
             for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; const gx = L.x + Math.cos(a) * L.r * 0.62, gz = L.z + Math.sin(a) * L.r * 0.62; if (wet(gx, gz, -1.5)) gates.push({ x: gx, z: gz }); }
             const sx = L.x + L.r * 0.62, sz = L.z - 60;
@@ -321,8 +331,12 @@ export function planSites(plan, C, opts = {}) {
             add('drag', s, ctx, { name: `${ctx.district} Drag Strip`, dir: [run.ux, run.uz], from: [run.x0, run.z0], len: 400 });
             drags++;
         }
-        // ramps: per two-by-two square block, the first straight run found
-        for (let j = 0; j < NZ_MAIN; j += 2) for (let i = 0; i < NX; i += 2) {
+        rampsPass(0, NZ_MAIN);
+    }
+    // ramps: per two-by-two square block, the first straight run found
+    function rampsPass(j0, j1) {
+        const anyFast = (c) => c !== R.LANE.id && c !== R.RESID.id;
+        for (let j = j0; j < j1; j += 2) for (let i = 0; i < NX; i += 2) {
             const cand = [];
             for (let dj = 0; dj < 4; dj++) for (let di = 0; di < 4; di++) { const q = quarters[(j * 2 + dj) * QX + i * 2 + di]; if (q) for (const e of q) if (anyFast(e.cls)) cand.push(e); }
             cand.sort((a, b) => hashE(a.id * 3 + 1) - hashE(b.id * 3 + 1));
@@ -367,7 +381,7 @@ export function planSites(plan, C, opts = {}) {
     const squaresPass = () => {
     const decks = [0, 0, 0, 0];
     const quadOrder = [[0, 0], [1, 1], [1, 0], [0, 1]];
-    for (let j = 0; j < NZ_PASS; j++) for (let i = 0; i < NX; i++) {
+    for (let j = J0; j < NZ_PASS; j++) for (let i = 0; i < NX; i++) {
         // how much of the square is land, and whose
         const per = [0, 0, 0, 0]; let land = 0;
         for (let b = 0; b < 6; b++) for (let a = 0; a < 6; a++) {
@@ -430,7 +444,9 @@ export function planSites(plan, C, opts = {}) {
                 const x = WORLD.x0 + i * KM + rng.float(80, 920), z = WORLD.z0 + j * KM + rng.float(80, 920);
                 if (!isLand(x, z)) continue;
                 const d = C.describe(x, z);
-                if (OPEN_USE.has(d.landUse) && d.county >= 0 && free(x, z, 25)) spot = { x, z };
+                // (in the Miami quarter the land has no lots to say what it is: any land off the streets will do,
+                // so that an island without streets, Fisher Island, has its package too)
+                if ((OPEN_USE.has(d.landUse) || (miamiPass && d.landUse !== 'road' && d.landUse !== 'water')) && d.county >= 0 && free(x, z, 25)) spot = { x, z };
             }
             if (!spot) {
                 const all = [];
@@ -445,7 +461,7 @@ export function planSites(plan, C, opts = {}) {
                 const a = rng.float(0, Math.PI * 2), r = rng.float(25, 70);
                 packages.push({ id: packages.length, x: spot.x, z: spot.z, hx: spot.x + Math.cos(a) * r, hz: spot.z + Math.sin(a) * r });
             }
-            const hasCard = (opts.cards || []).some((c) => Math.floor((c.x - WORLD.x0) / KM) === i && Math.floor((c.z - WORLD.z0) / KM) === j);
+            const hasCard = (opts.cards || []).some((c) => Math.floor((c.x - WORLD.x0) / KM) === i && Math.floor((c.z - WORLD.z0) / KM) === j) || (miamiPass && cards.some((c) => c.id === 300 + j * NX + i));
             if (!hasCard) {
                 const all = [];
                 for (let qb = 0; qb < 2; qb++) for (let qa = 0; qa < 2; qa++) { const q = quarters[(j * 2 + qb) * QX + i * 2 + qa]; if (q) for (const e of q) if (ROAD_BY_ID[e.cls].walk > 0 || county === 2) all.push(e); }
@@ -464,7 +480,7 @@ export function planSites(plan, C, opts = {}) {
     // ---------------------------------------------------------------- more jobs and encounters
     const morePass = () => {
         const turn = [0, 0, 0, 0];
-        for (let j = 0; j < NZ_PASS; j++) for (let i = 0; i < NX; i++) {
+        for (let j = J0; j < NZ_PASS; j++) for (let i = 0; i < NX; i++) {
             const cx = WORLD.x0 + i * KM + Q, cz = WORLD.z0 + j * KM + Q;
             // (the quarter of the square by its number: another one than most of the first round's)
             const order = [[1, 0], [0, 1], [1, 1], [0, 0]];
@@ -500,10 +516,23 @@ export function planSites(plan, C, opts = {}) {
     // ---------------------------------------------------------------- the Florida Keys
     // Everything above again for the Keys alone (their land, their roads, their squares),
     // after everything else: what the map had before keeps its ids and its places.
-    keysPass = true; quarters = keysQuarters; NZ_PASS = NZ;
+    keysPass = true; quarters = keysQuarters; NZ_PASS = NZ_KEYS;
     waterPass();
     squaresPass();
     morePass();
+    // ---------------------------------------------------------------- the Miami quarter
+    // And again for the Miami quarter south of the Keys (world/miami/): its rows of squares,
+    // its own streets and its own random numbers, so that nothing before it moves; its ramps
+    // too (the old map's are planned once, above).
+    if (plan.miami) {
+        keysPass = false; miamiPass = true; quarters = miamiQuarters;
+        J0 = Math.max(0, Math.floor((MIAMI.z0 - WORLD.z0) / KM)); NZ_PASS = NZ;
+        rng = new Rng(77102);
+        waterPass();
+        rampsPass(J0 - (J0 % 2), NZ);
+        squaresPass();
+        morePass();
+    }
     return { sites, ramps, cards, packages };
 }
 const ENC_NAME = { breakdown: 'Someone has broken down', drunk: 'Drunk driver', fight: 'Street fight', lostdog: 'Lost dog', loose: 'Loose farm animal' };

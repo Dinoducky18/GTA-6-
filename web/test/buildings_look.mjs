@@ -16,6 +16,9 @@
 //              a tall tower (base looking up, and the whole of it from a distance)
 //   time       the core's street at noon, dusk, night, and in rain; the skyline at night
 //   state      a building wrecked and one entered (they must still look right)
+//   landmarks  Meridian Tower, the clock tower, the airport terminal, the stadium and the pier from 30 m and 300 m
+//              (the tower also from 1 km), by day and at night
+//   special    a petrol station, a barn, a church, a hangar, a hospital and a police station from 5 m and 30 m, day and night
 //   gen        (node only, no browser) what the generator builds round nine places: the share of buildings
 //              with something on the roof, the distinct facade looks, windows per facade; NH_SRC=<other web/src> measures another checkout
 //   numbers    prints the numbers: distinct facade variants in view, windows per facade, texture memory, draw calls,
@@ -42,7 +45,7 @@ const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return
 const html = path.resolve(arg('html', path.join(here, '..', 'dist', 'SBS-SandboxSimulator.html')));
 const prefix = arg('prefix', 'look');
 const qualities = arg('q', 'verylow,low,medium,high').split(',');
-const groups = new Set(arg('groups', 'gen,districts,distance,types,time,tower,state,numbers').split(','));
+const groups = new Set(arg('groups', 'gen,districts,distance,types,time,tower,state,landmarks,special,numbers').split(','));
 const only = arg('only', '');
 const W = Number(arg('w', 800)), H = Number(arg('h', 450));
 const outDir = path.join(here, 'shots');
@@ -259,9 +262,26 @@ async function runQuality(quality) {
                 detail: g.quality.detail ?? null,
             };
         };
+        // what each draw call of one frame is (the city's fields by name, other meshes by their own name or kind)
+        L.calls = () => {
+            const names = new Map();
+            const c = g.world.city;
+            for (const f of c.fields) names.set(f.mesh, f.name);
+            if (c.propFields) for (const [k, f] of c.propFields) names.set(f.mesh, 'prop' + (k >> 1));
+            if (c.kit && c.kit.mesh) names.set(c.kit.mesh, 'kit');
+            const r = g.renderer, orig = r.renderBufferDirect, out = {};
+            r.renderBufferDirect = function (cam, scene, geo, mat, obj, group) {
+                let n = names.get(obj) || obj.name || '';
+                if (!n) { let p = obj.parent; while (p && !p.name) p = p.parent; n = (p ? p.name + '/' : '') + obj.type + (mat && mat.type ? ':' + mat.type.replace('Material', '') : ''); }
+                out[n] = (out[n] || 0) + 1;
+                return orig.apply(this, arguments);
+            };
+            return new Promise((res) => { const f0 = g.stats.frames; const t = setInterval(() => { if (g.stats.frames >= f0 + 2) { clearInterval(t); r.renderBufferDirect = orig; res(out); } }, 20); });
+        };
         L.stats = () => {
             const i = g.renderer.info, fs = window.__NH_frameStats;
-            return { calls: fs ? fs.calls : i.render.calls, tris: fs ? fs.triangles : i.render.triangles, programs: i.programs ? i.programs.length : -1, textures: i.memory.textures, geometries: i.memory.geometries };
+            const kit = g.world.city.kit;
+            return { calls: fs ? fs.calls : i.render.calls, tris: fs ? fs.triangles : i.render.triangles, programs: i.programs ? i.programs.length : -1, textures: i.memory.textures, geometries: i.memory.geometries, kit: kit ? kit.stats() : null };
         };
     });
     await page.evaluate(([F, I]) => { window.__NH_FAC = F; window.__NH_FACI = I; }, [FAC, FAC_INFO]);
@@ -396,13 +416,43 @@ async function runQuality(quality) {
             if (ent) { await waitFrames(60); await shot('state_entered', 12, 'clear', 20); } else log(`${quality}: no building to enter`);
         }
     }
+    // a landmark or a special building seen from a distance: dist metres out on the side of its nearest road (or `side`), up metres higher
+    const view = async (name, findSrc, dists, times, spot) => {
+        if (spot) { await page.evaluate((s) => window.__NH_look.street(s[0], s[1]), spot); await waitFrames(3); await settle(); }
+        const found = await page.evaluate((src) => { const fn = new Function('g', 'L', 'F', src); const g = window.__NH; const b = fn(g, window.__NH_look, window.__NH_FAC); window.__NH_target = b || null; return b ? { x: b.x, z: b.z, h: b.h } : null; }, findSrc);
+        if (!found) { log(`${quality} ${name}: not found`); return; }
+        for (const [d, up, lookH] of dists) {
+            await page.evaluate(([d, up, lookH]) => { const b = window.__NH_target; window.__NH_look.at(b, d, up, lookH == null ? null : lookH * (b.h || 10)); }, [d, up, lookH]);
+            for (const [tn, hour] of times) await shot(`${name}_${d}m_${tn}`, hour);
+        }
+    };
+    const DAYNIGHT = [['day', 12], ['night', 22.5]];
+    if (groups.has('landmarks')) {
+        const bx = (o, w, h, d) => `return { x: ${o}.x, z: ${o}.z, w: ${w}, d: ${d}, y0: ${o}.y, h: ${h}, bury: 0 };`;
+        await view('lm_tower', `const t = g.world.content.landmarks.tower; if (!t) return null; ${bx('t', 't.w + 6', 230, 't.w + 6')}`, [[30, 0, 0.12], [300, 30, 0.45], [1000, 80, 0.45]], DAYNIGHT);
+        await view('lm_clock', `const t = g.world.content.landmarks.clock; if (!t) return null; ${bx('t', 7, 47, 7)}`, [[30, 0, 0.75], [300, 30, 0.5]], DAYNIGHT);
+        await view('lm_terminal', `const a = g.world.content.landmarks.atc; if (!a) return null; return L.find(a.x - 200, a.z, (b, F) => b.style === F.GLASS_TEAL && b.h > 14, 500);`, [[30, 0, 0.5], [300, 40, 0.3]], DAYNIGHT, ['airport', 0]);
+        await view('lm_stadium', `const t = g.world.content.landmarks.stadium; if (!t) return null; ${bx('t', 't.ax * 2', 20, 't.az * 2')}`, [[30, 0, 0.5], [300, 40, 0.3]], DAYNIGHT, ['stadium', 0]);
+        await view('lm_pier', `const p = g.world.content.landmarks.pier; if (!p) return null; return { x: p.x, z: p.z1 - 10, w: 9, d: 8, y0: p.y, h: 5, bury: 0 };`, [[30, 2, 0.5], [300, 30, 0.5]], DAYNIGHT);
+    }
+    if (groups.has('special')) {
+        const near = (pred, R = 1500) => `const c = g.debugCam; return L.find(c.x, c.z, ${pred}, ${R});`;
+        await view('sp_petrol', near(`(b, F) => b.style === F.PETROL && (b.flags & 1)`), [[5, 0, 0.4], [30, 2, 0.5]], DAYNIGHT, ['suburb', 0]);
+        await view('sp_barn', near(`(b, F) => b.style === F.BARN`), [[5, 0, 0.4], [30, 2, 0.5]], DAYNIGHT, ['farm', 0]);
+        await view('sp_church', `const ch = (g.world.content.landmarks.churches || [])[0]; return ch ? L.find(ch.x, ch.z, () => true, 60) : null;`, [[5, 0, 0.6], [30, 2, 0.6]], DAYNIGHT, ['town', 0]);
+        await view('sp_hangar', near(`(b, F) => b.style === F.HANGAR`, 3000), [[5, 0, 0.4], [30, 2, 0.5]], DAYNIGHT, ['airport', 0]);
+        await view('sp_hospital', `const c = g.debugCam; const l = g.world.content.landmarks.hospitals || []; let best = null, bd = 1e9; for (const h of l) { const d = Math.hypot(h.x - c.x, h.z - c.z); if (d < bd) { bd = d; best = h; } } return best ? L.find(best.x, best.z, () => true, 30) : null;`, [[5, 0, 0.3], [30, 2, 0.5]], DAYNIGHT, ['suburb', 0]);
+        await view('sp_police', `const c = g.debugCam; const l = g.world.content.landmarks.police || []; let best = null, bd = 1e9; for (const h of l) { const d = Math.hypot(h.x - c.x, h.z - c.z); if (d < bd) { bd = d; best = h; } } return best ? L.find(best.x, best.z, () => true, 30) : null;`, [[5, 0, 0.4], [30, 2, 0.5]], DAYNIGHT, ['suburb', 0]);
+    }
     if (groups.has('numbers')) {
         for (const [name, x, z] of [['core', 2, 625], ['suburb', 'suburb', 0], ['town', 'town', 0], ['industrial', 977, 475]]) {
             await page.evaluate(([x, z]) => window.__NH_look.street(x, z), [x, z]);
             await waitFrames(2); await settle(); await waitFrames(4);
             const N = await page.evaluate(() => window.__NH_look.numbers());
             const st = await page.evaluate(() => window.__NH_look.stats());
-            (R.numbers = R.numbers || {})[name] = { ...N, ...st };
+            const calls = await page.evaluate(() => window.__NH_look.calls());
+            (R.numbers = R.numbers || {})[name] = { ...N, ...st, callList: calls };
+            log(`${quality} calls ${name}: ${JSON.stringify(calls)}`);
             log(`${quality} numbers ${name}: ${JSON.stringify({ ...N, calls: st.calls, tris: st.tris })}`);
         }
         // what the wall detail costs where a software renderer shows it (its time follows the shader's work, as a graphics chip's does, only far slower):

@@ -154,6 +154,9 @@ export class Officers {
             }
             // stunned (a stun grenade, tear gas: game/ordnance.js): hands over the eyes, no shooting
             if (o.stun > 0) { o.stun -= dt; o.cur = 0; o.pitch += (0.9 - o.pitch) * Math.min(1, dt * 6); o.fire = Math.max(o.fire, 0.8); continue; }
+            // another target the game offers (one of the AI crew on a job: crew4/squad.js), nearer than the player
+            const T = game.copTarget ? game.copTarget(o) : null;
+            if (T) { this.atCrew(o, T, dt, game); continue; }
             // out: face the player, bring the pistol up, fire when there is a line of sight
             o.cur = 0;
             o.yaw += wrapAngle(Math.atan2(dx, dz) - o.yaw) * Math.min(1, dt * 6);
@@ -168,6 +171,28 @@ export class Officers {
             }
         }
         this.draw();
+    }
+
+    // Face and fire at a crew member T ({ x, y, z, hit(dmg), near() }).
+    atCrew(o, T, dt, game) {
+        const W = game.weapons, dx = T.x - o.x, dz = T.z - o.z, d = Math.hypot(dx, dz), ty = T.y + 1.15;
+        o.cur = 0;
+        o.yaw += wrapAngle(Math.atan2(dx, dz) - o.yaw) * Math.min(1, dt * 6);
+        const want = Math.atan2(ty - (o.y + 1.45), Math.max(1, d));
+        o.pitch += (want - o.pitch) * Math.min(1, dt * 5);
+        o.fire -= dt;
+        if (o.fire > 0 || Math.abs(o.pitch - want) > 0.2 || !W || d > 85) return;
+        o.fire = 0.9 + Math.random() * 1.1;
+        if (this.world.colliders.raycast(o.x, o.y + 1.5, o.z, T.x, ty, T.z, 1.2) < 1) return;
+        gunHand(o.pitch, false, _hand);
+        const cy = Math.cos(o.yaw), sy = Math.sin(o.yaw), mz = _hand.z + this.spec.muzzle.z;
+        const mx = o.x + _hand.x * cy + mz * sy, my = o.y + _hand.y + 0.05, mzw = o.z - _hand.x * sy + mz * cy;
+        const l = Math.hypot(T.x - mx, ty - my, T.z - mzw) || 1;
+        W.fx.flash(mx, my, mzw, (T.x - mx) / l, (ty - my) / l, (T.z - mzw) / l, 0.26);
+        W.sound.at(_p.set(mx, my, mzw)).shot('pistol', false, 1);
+        if (T.near) T.near();
+        if (Math.random() < Math.max(0.06, Math.min(0.32, 0.4 - d / 90))) { W.fx.tracer(mx, my, mzw, T.x, ty, T.z, 0.03, 0.07); if (T.hit) T.hit(7 + Math.random() * 3); }
+        else W.fx.tracer(mx, my, mzw, T.x + (Math.random() - 0.5) * 1.5, ty + Math.random() * 0.6, T.z + (Math.random() - 0.5) * 1.5, 0.03, 0.07);
     }
 
     fireAt(o, P, ty, dist, pSpeed, game) {

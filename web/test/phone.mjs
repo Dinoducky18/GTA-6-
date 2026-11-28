@@ -131,7 +131,7 @@ try {
         }
         // Map: the nearest of each kind; Enter sets the waypoint there
         await openApp('map');
-        const mp = await ev(() => { const ph = window.__NH.phone; return { rows: ph.items.length, names: ph.items.slice(0, 40).map((r) => r.tEl.textContent) }; });
+        const mp = await ev(() => { const ph = window.__NH.phone; return { rows: ph.items.length, names: ph.items.map((r) => r.tEl.textContent) }; });   // (all rows: the Keys and the Everglades added kinds)
         log(`map: ${mp.rows} kinds: ${mp.names.join(', ')}`);
         check(mp.rows >= 12 && ['Gun shop', 'Hospital', 'Body shop', 'Garage', 'Car dealer'].every((k) => mp.names.includes(k)), `the map does not list the kinds of place (${mp.names.join(', ')})`);
         // Up from the first row goes round to the last one, and the list scrolls to it
@@ -169,7 +169,7 @@ try {
         await frames(6);
         const wx = await ev(() => { const ph = window.__NH.phone; return { runs: ph.wxRuns, blocks: [...document.querySelectorAll('.ph-wx')].map((b) => ({ name: b.querySelector('.ph-head').textContent, now: b.querySelector('.ph-wxnow span').textContent, hours: b.querySelectorAll('.ph-wxrow span').length })) }; });
         log(`weather: ${JSON.stringify(wx)}`);
-        check(wx.blocks.length === 3 && wx.blocks.every((b) => b.hours === 6 && /°C/.test(b.now)) && wx.blocks.some((b) => /you are here/.test(b.name)), `the weather does not show three counties with six hours each (${JSON.stringify(wx.blocks)})`);
+        check(wx.blocks.length >= 3 &&   /* (the Keys added Monroe County) */ wx.blocks.every((b) => b.hours === 6 && /°C/.test(b.now)) && wx.blocks.some((b) => /you are here/.test(b.name)), `the weather does not show three counties with six hours each (${JSON.stringify(wx.blocks)})`);
         // Bank: a sum in shows up within a second
         await openApp('bank');
         await ev(() => { window.__NH.money += 137; });
@@ -545,11 +545,21 @@ try {
         // Instagram: a post from a photograph, followers
         await ev(() => { const ph = window.__NH.phone; if (!ph.photos.length) { const c = document.createElement('canvas'); c.width = 64; c.height = 36; const u = c.toDataURL('image/jpeg'); ph.photos.unshift({ big: u, small: u }); } });
         await openApp('instagram');
-        const f0 = await ev(() => ({ f: window.__NH.phone.insta.followers(), n: window.__NH.phone.insta.posts.length }));
-        await pickRow('[data-act="post"]');
-        await pickRow('[data-photo="0"]');
-        const f1 = await ev(() => ({ f: window.__NH.phone.insta.followers(), n: window.__NH.phone.insta.posts.length }));
-        check(f1.n === f0.n + 1 && f1.f > f0.f, `Instagram did not post or gain followers (${JSON.stringify({ f0, f1 })})`);
+        if (await ev(() => !!window.__NH.social)) {
+            // (with game.social, Instagram is the social feed: Post a photo -> the photograph -> a caption)
+            const s0 = await ev(() => window.__NH.social.posts.length);
+            await pickRow('[data-act="post"]');
+            await pickRow('[data-act="photo0"]');
+            await pickRow('[data-act="caption"]');
+            const s1 = await ev(() => { const P = window.__NH.social.posts; return { n: P.length, kind: P[0] && P[0].kind, pic: !!(P[0] && P[0].pic) }; });
+            check(s1.n === s0 + 1 && s1.kind === 'photo' && s1.pic, `Instagram (the social feed) did not post the photograph (${JSON.stringify({ s0, s1 })})`);
+        } else {
+            const f0 = await ev(() => ({ f: window.__NH.phone.insta.followers(), n: window.__NH.phone.insta.posts.length }));
+            await pickRow('[data-act="post"]');
+            await pickRow('[data-photo="0"]');
+            const f1 = await ev(() => ({ f: window.__NH.phone.insta.followers(), n: window.__NH.phone.insta.posts.length }));
+            check(f1.n === f0.n + 1 && f1.f > f0.f, `Instagram did not post or gain followers (${JSON.stringify({ f0, f1 })})`);
+        }
         // Clock: an alarm a quarter of an hour ahead rings when the clock passes it
         await openApp('clock');
         const al = await ev(() => { const g = window.__NH, h = (Math.floor(g.hour) + 1) % 24; g.phone.alarms.add(h); g.phone.alarms.rang = 0; g.hour = (h + 23.8) % 24; return h; });

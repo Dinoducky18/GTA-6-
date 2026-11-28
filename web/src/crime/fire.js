@@ -210,7 +210,8 @@ export class Fire {
         if (t.onFire || t.burnt) return;
         t.onFire = true;
         const tall = (t.type === TREE.PALM ? 5 : t.type === TREE.CACTUS ? 2.2 : 6) * (t.s || 1);
-        this.add(t.x, t.y, t.z, { kind: 'tree', r: 1.6 * (t.s || 1), fuel: 26 + Math.random() * 14, by, ref: t }).tall = tall;
+        const n = this.add(t.x, t.y, t.z, { kind: 'tree', r: 1.6 * (t.s || 1), fuel: 26 + Math.random() * 14, by, ref: t });
+        if (n) n.tall = tall;       // (no room for another flame: add gives none)
         this.arson(t.x, t.z, 'a tree', by);
     }
 

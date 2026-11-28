@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { NearField, RingField, makeInstanced, chunkData } from './nearfield.js';
 import { buildBuildings } from './buildings.js';
 import { frontFace } from './interiors/layout.js';
+import { SignAtlas, miamiSignMaterial } from './miami/signs.js';
 import { FAR } from './pbr/far.js';
 import { regionGround, groundMaterial, GroundSlab } from './roads.js';
 import { Terrain, paintAlbedo, terrainMaterial } from './terrain.js';
@@ -27,6 +28,8 @@ import { Colliders } from './collision.js';
 import { WORLD } from './plan.js';
 import { Stream, FULL_CHUNKS, SIL_CHUNKS } from './stream.js';
 import { FarRing } from './farring.js';
+import { BuildingKit } from './kit/kit.js';
+import { KIT } from './kit/pieces.js';
 import { FADE } from './pbr/inject.js';
 import { lampColour } from '../render/nightlights.js';
 import { makeNeonAtlas, neonMaterial, neonSigns } from '../render/neon.js';
@@ -171,6 +174,17 @@ export class City {
                 extra: [{ name: 'aUvRect', size: 4, fill: (b, a, o) => { const i = b.idx % (rows * cols); a[o] = (i % cols) / cols; a[o + 1] = 1 - (Math.floor(i / cols) + 1) / rows; a[o + 2] = 1 / cols; a[o + 3] = 1 / rows; } }],
             }, false);
         }
+        if (this.plan.miami) {
+            // the real names of the Miami quarter's places and streets (world/miami/signs.js): a shared atlas of slots
+            this.mAtlas = new SignAtlas();
+            const mat = miamiSignMaterial(this.mAtlas.tex);
+            this.materials.night.push(mat);
+            const A = this.mAtlas;
+            F.msigns = field('msigns', makeInstanced(new THREE.PlaneGeometry(1, 1), mat, 1500, false, [{ name: 'aUvRect', size: 4 }]), {
+                radiusFn: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance),
+                extra: [{ name: 'aUvRect', size: 4, fill: (b, a, o) => A.uv(b.slot, b.aspect, a, o) }],
+            }, false);
+        }
         {
             // neon signs on the nightlife buildings and some shop fronts (render/neon.js)
             this.tex.neon = makeNeonAtlas();
@@ -182,7 +196,8 @@ export class City {
             F.neon.mesh.receiveShadow = false;
             F.neon.mesh.renderOrder = 6;
         }
-        {
+        if (!KIT.pieces) {
+            // (the garden pools' water: with the building kit there, its pieces (world/kit/kit.js), in the kit's one mesh)
             const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
             const mat = new THREE.MeshStandardMaterial({ color: 0x3fb8d8, roughness: 0.04, metalness: 0.2, emissive: 0x0a3a4a, emissiveIntensity: 0.6 });
             F.pools = field('pools', makeInstanced(geo, mat, 1200, false), { radiusFn: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance) }, false);
@@ -201,6 +216,9 @@ export class City {
         this.buildGlows();
         // scattered props, decals and grass (the photographic build)
         pbrDress(this);
+        // the building kit near the player: sills, cornices, balconies, fire escapes, shop fronts, rooftop plant ... as one mesh (world/kit/)
+        this.kit = new BuildingKit(this, { styles: this.facadeMat.userData.styleTable || null, windows: !!(PBR.ready && this.facadeMat.userData.styleTable), frontOf: (b) => frontFace(this.plan, b), farRadius: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance) });
+        this.kit.setQuality(q);
         progress && progress('streets');
         // ------------------------------------------------ the land itself, region by region
         this.stream = new Stream(this);
@@ -469,7 +487,7 @@ export class City {
         const step = SIL_STEPS[ch.silStep || 0];
         ch.silStep = (ch.silStep || 0) + 1;
         if (step === 'boxes') {
-            F.boxes.add(key, chunkData(C.boxes, (b, m) => m.compose(_p.set(b.x, b.y0, b.z), _q.identity(), _s.set(b.w, b.h, b.d)), null, cx, cz, rad));
+            F.boxes.add(key, chunkData(C.boxes, (b, m) => m.compose(_p.set(b.x, b.y0, b.z), b.rot ? _q.setFromAxisAngle(UP, b.rot) : _q.identity(), _s.set(b.w, b.h, b.d)), null, cx, cz, rad));
             F.gables.add(key, chunkData(C.gables, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(b.w, b.h, b.d)), (b, c) => c.setHex(b.color), cx, cz, rad));
         } else if (step === 'tall') {
             F.cyl.add(key, chunkData(C.cyl, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.identity(), _s.set(b.r, b.h, b.r)), (b, c) => c.setHex(b.color), cx, cz, rad));
@@ -512,7 +530,13 @@ export class City {
             F.plain.add(key, chunkData(C.plain, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(b.w, b.h, b.d)), (b, c) => c.setHex(b.color), cx, cz, rad));
         } else if (step === 'small') {
             F.signs.add(key, chunkData(C.signs, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(b.w, b.h, 1)), null, cx, cz, rad));
-            F.pools.add(key, chunkData(C.pools, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.identity(), _s.set(b.round ? b.w * 0.9 : b.w, 1, b.round ? b.d * 0.9 : b.d)), null, cx, cz, rad));
+            if (C.msigns && C.msigns.length && F.msigns) {
+                const A = this.mAtlas, items = [];
+                for (const s of C.msigns) { s.slot = A.ref(s.text, s.look); if (s.slot >= 0) { s.aspect = A.slots.get(A.key(s.text, s.look)).aspect; items.push(s); } }
+                ch.msignItems = items;
+                F.msigns.add(key, chunkData(items, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(b.w, b.h, 1)), null, cx, cz, rad));
+            }
+            if (F.pools) F.pools.add(key, chunkData(C.pools, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.identity(), _s.set(b.round ? b.w * 0.9 : b.w, 1, b.round ? b.d * 0.9 : b.d)), null, cx, cz, rad));
             F.tlights.add(key, chunkData(C.tlights, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.yaw), _s.set(1, 1, 1)), null, cx, cz, rad));
             if (C.tlights.length) F.plain.add(`${key}:tl`, chunkData(tlightBoxes(C.tlights), (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(b.w, b.h, b.d)), (b, c) => c.setHex(b.color), cx, cz, rad));
             const neon = neonSigns(ch, this.plan);
@@ -556,7 +580,8 @@ export class City {
     detachFull(ch) {
         const key = ch.key, F = this.F;
         if (this.live.delete(key)) for (const l of this.listeners) l.remove(ch);
-        F.plain.remove(key); F.plain.remove(`${key}:tl`); F.signs.remove(key); F.pools.remove(key); F.tlights.remove(key); F.neon.remove(key);
+        F.plain.remove(key); F.plain.remove(`${key}:tl`); F.signs.remove(key); if (F.pools) F.pools.remove(key); F.tlights.remove(key); F.neon.remove(key);
+        if (ch.msignItems) { F.msigns.remove(key); for (const s of ch.msignItems) this.mAtlas.unref(s.text, s.look); ch.msignItems = null; }
         for (const type of TREE_TYPES) for (const f of this.treeFields[type]) f.remove(key);
         for (const k of ch.propKeys || []) { const f = this.propFields.get(k); if (f.swap) f.swap.detach(key); else f.remove(key); }
         ch.propKeys = null;
@@ -587,6 +612,7 @@ export class City {
         // how much the walls and roofs work out (pbr/facade.js uDetail; a uniform, nothing is compiled): 0 when the frame floor has taken it away
         if (this.facadeMat && this.facadeMat.userData.uDetail) this.facadeMat.userData.uDetail.value = q.detail ?? 2;
         FAR.win.value = (q.detail ?? 2) > 0 ? 1 : 0;
+        if (this.kit) this.kit.setQuality(q);
         // (a longer draw distance: the roads' buffer grows now, in the menu, not on the road)
         if (this.slab && slabSize(q) > this.slab.cap) { this.slab.grown++; this.slab.alloc(Math.ceil(slabSize(q) / 3) * 3, this.slab.mesh.geometry); }
         for (const f of this.fields) {
@@ -665,7 +691,9 @@ export class City {
         if (P) pt = P.lap('streaming', pt);
         FADE.value[0] = silRadius(this.quality) - 60; FADE.value[1] = silRadius(this.quality) + 60;
         this.refreshFields(fp.x, fp.z);
+        if (this.mAtlas) this.mAtlas.flush(this.renderer, 6);
         if (P) pt = P.lap('instances', pt);
+        if (this.kit) { this.kit.update(fp.x, fp.z); if (P) pt = P.lap('building kit', pt); }
         this.terrain.update(camPos, this.quality.drawDistance);
         if (P) pt = P.lap('terrain', pt);
         this.far.update(camPos, silRadius(this.quality), sky);
@@ -683,7 +711,7 @@ export class City {
         this.glowMesh.visible = night > 0.02;
         this.poolMesh.visible = night > 0.02;
         this.neonMat.uniforms.uNight.value = night;
-        F_POOL_GLOW(this.F.pools.mesh.material, night);
+        if (this.F.pools) F_POOL_GLOW(this.F.pools.mesh.material, night);
         this.neonMat.uniforms.uTime.value = this.time;
         this.refreshGlows(camPos);
         pbrUpdate(this, dt, camPos, weather);

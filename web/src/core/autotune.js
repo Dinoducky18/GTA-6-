@@ -11,7 +11,7 @@
 
 import { baseTier, refineTier, settingsForTier, describeDevice, touchOnly, DEVICE_VERSION, TUNED_KEYS, QUALITY_ORDER } from './device.js';
 import { QUALITY, saveSettings, qualityOf } from './settings.js';
-import { FloorGovernor, LADDER, LEVELS, FLOOR_FPS } from './floor.js';
+import { FloorGovernor, FLOOR_FPS, STEPS, floorMode, floorTarget } from './floor.js';
 
 const TUNING_TEXT = 'Tuning the game for your device...';
 const RAIN_COUNT = { verylow: 1500, low: 2500, medium: 5000, high: 8000, ultra: 12000 };
@@ -101,8 +101,10 @@ export class AutoTune {
         this.busy = new Float32Array(600); this.busyN = 0; this.lastBusy = 0;
         this.goodT = 0; this.hold = HOLD; this.sinceUp = 1e9;
         // the fast half: the 30 fps floor (core/floor.js), watching the last 2.5 s of frames
-        this.floor = new FloorGovernor({ apply: (level, knobs, why) => this.onFloor(level, knobs, why), dropBoost: () => { const g = this.game; if (g && g.setBoost) { g.setBoost(1, 'floor'); const B = g.boostState; if (B) { if (g.realTime - B.raisedAt < 90) { B.ceiling = Math.max(1, B.max - 0.05); B.hold = Math.min(900, B.hold * 2); B.drops++; } B.goodFor = 0; } } } });
+        this.floor = new FloorGovernor({ apply: (level, knobs, why) => this.onFloor(level, knobs, why), cause: (ms) => { const g = this.game; return g && g.hitchCause ? g.hitchCause(ms) : ''; }, dropBoost: () => { const g = this.game; if (g && g.setBoost) { g.setBoost(1, 'floor'); const B = g.boostState; if (B) { if (g.realTime - B.raisedAt < 90) { B.ceiling = Math.max(1, B.max - 0.05); B.hold = Math.min(900, B.hold * 2); B.drops++; } B.goodFor = 0; } } } });
+        this.floor.configure(floorMode(settings), floorTarget(settings), settings.quality === 'high' || settings.quality === 'ultra');
         this.floorOn = true;           // (a test that wants the tuner on and the floor off sets this false)
+        this.gpuSeen = -1;             // the chip timer's sample count last passed to the floor
         this.floorRun = false; this.floorT = 0; this.floorFrames = 0;
         this.toldLowered = false;
         this.game = null; this.ui = null;
@@ -261,9 +263,27 @@ export class AutoTune {
         if (!this.floorRun) { this.floorRun = true; this.floorT = 0; F.reset(); }
         this.floorT += dt;
         if (this.floorT < 1.5) return;
-        const P = game.pacing;
-        if (P && P.measured && (this.floorFrames++ & 63) === 0) F.setPeriod(P.period);
-        F.push(Math.min(2, game.rawDt || dt) * 1000, cpuMs);
+        const P = game.pacing, s = this.settings;
+        // (the mode and target from Settings, "Frame floor"; switching to Off gives everything back)
+        F.configure(floorMode(s), floorTarget(s), s.quality === 'high' || s.quality === 'ultra');
+        if (P && P.measured && (this.floorFrames & 63) === 0) F.setPeriod(P.period);
+        if ((this.floorFrames++ & 63) === 0) F.capped = this.goalFps(game) <= F.target + 1;
+        // the graphics chip's time (render/gputime.js): a new result only, -1 when there is none; game.fakeGpuMs
+        // (a number) stands in for it in a browser test (software drawing has no timer)
+        let gpu = -1;
+        if (typeof game.fakeGpuMs === 'number' && game.fakeGpuMs >= 0) gpu = game.fakeGpuMs;
+        else {
+            const gt = game.post && game.post.pipeline && game.post.pipeline.gpuT;
+            if (gt && gt.ok && gt.n > 0 && gt.samples !== this.gpuSeen) { this.gpuSeen = gt.samples; gpu = gt.ring[(gt.at + gt.ring.length - 1) % gt.ring.length]; }
+        }
+        F.push(Math.min(2, game.rawDt || dt) * 1000, cpuMs, gpu);
+    }
+
+    // The graphics chip's slowest 5 % of frames, ms (-1: not measured): render/gputime.js, or game.fakeGpuMs in a test.
+    gpuP95(game) {
+        if (typeof game.fakeGpuMs === 'number' && game.fakeGpuMs >= 0) return game.fakeGpuMs;
+        const gt = game.post && game.post.pipeline && game.post.pipeline.gpuT, gs = gt && gt.ok && gt.n >= 40 ? gt.stats() : null;
+        return gs ? gs.p95 : -1;
     }
 
     // The floor moved: tell the game, keep it with the settings, say so once.
@@ -300,7 +320,7 @@ export class AutoTune {
     // What the settings say under "Frame rate": the screen, and what the choice comes to on it.
     paceText(game) {
         const P = game && game.pacing;
-        const floor = ` The slowest 1 % of the frames is kept at ${FLOOR_FPS} a second or better whatever is chosen here: if it falls under, picture quality is lowered step by step until it holds (and given back when there is room).`;
+        const F = this.floor, floor = F && F.mode === 'off' ? ' The frame floor is off: picture quality is never lowered to hold the slowest frames.' : ` The slowest 1 % of the frames is kept at ${F ? F.target : FLOOR_FPS} a second or better whatever is chosen here: if it falls under, picture quality is lowered step by step until it holds (and given back when there is room; Frame floor below says how).`;
         return this.paceBase(game) + floor;
     }
     paceBase(game) {
@@ -378,6 +398,12 @@ export class AutoTune {
             return;
         }
         if (s.manual.quality) return;
+        // (the frame floor Off: the picture is never lowered; and a quality level down cannot help frames that are
+        // late on the main thread while the graphics chip's measured time is well inside the frame)
+        // (Gentle: only once the floor has nothing left that could help; Strict: as before)
+        const F = this.floor;
+        if (F && (F.mode === 'off' || (F.mode === 'gentle' && !F.exhausted))) return;
+        { const g95 = this.gpuP95(game); if (g95 >= 0 && g95 < (1000 / pc.fps) * 0.6) return; }
         const i = QUALITY_ORDER.indexOf(s.quality);
         const before = { quality: s.quality, resScale: s.resScale, shadows: s.shadows, drawDistance: s.drawDistance, traffic: s.traffic, people: s.people };
         let text = '';
@@ -508,6 +534,9 @@ export class AutoTune {
         wrap.appendChild(buttons); wrap.appendChild(text);
         row('This device', wrap);
         row('Effects', select('effects', ['full', 'reduced'], ['Full', 'Reduced: half the rain, hardly any camera shake']));
+        // the frame floor (core/floor.js): what may be taken away to hold the slowest frames
+        row('Frame floor', select('frameFloor', ['gentle', 'strict', 'off'], ['Gentle: only what is proven to help, never under 70 % of the picture', 'Strict: anything, in a fixed order (picture down to 40 %)', 'Off: never lower the picture']));
+        row('Floor target', select('floorTarget', [30, 60], ['30 frames a second', '60 frames a second']));
     }
 
     summary() {
@@ -517,7 +546,10 @@ export class AutoTune {
         const by = TUNED_KEYS.filter((k) => s.manual[k]);
         if (by.length) t += ` Changed by hand since and left alone: ${by.map((k) => HAND[k] || k).join(', ')}.`;
         if (d.stepped) t += ` Lowered during play from ${d.stepped.quality} to ${d.stepped.to} because the slowest 1 % of the frames stayed under the frame rate chosen; it goes back up by itself when there is room.`;
-        if (this.floor && this.floor.level > 0) t += ` To keep the slowest 1 % of frames at ${FLOOR_FPS} a second the game has given up ${this.floor.level} of ${LEVELS} quality steps (the last: ${LADDER[this.floor.level - 1].text}); they come back one at a time when there is room.`;
+        if (this.floor && this.floor.level > 0) {
+            const F = this.floor, last = STEPS[F.taken[F.taken.length - 1]], sm = F.summary();
+            t += ` To keep the slowest 1 % of frames at ${F.target} a second the game has given up ${F.level} quality step${F.level === 1 ? '' : 's'} (${sm.gpu.length} for the graphics chip, ${sm.cpu.length} for the processor; the last: ${last ? last.text : '-'}); they come back one at a time when there is room.`;
+        }
         if (s.fpsCap === 'auto' && d.rung > 0 && this.game) { const pc = this.pace(this.game); t += ` Frame rate held at an even ${Math.round(pc.fps)} a second because ${Math.round(pc.ladder[0].rate)} could not be kept.`; }
         return t;
     }

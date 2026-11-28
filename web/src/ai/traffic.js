@@ -158,7 +158,8 @@ export class Traffic {
             const nr = this.world.plan.nearestRoad(x, z, 50);
             if (!nr) continue;
             const e = nr.edge;
-            const dir = this.rnd() < 0.5 ? 1 : -1;
+            let dir = this.rnd() < 0.5 ? 1 : -1;
+            if (e.oneway) dir = e.oneway > 0 ? 1 : -1;      // (a one-way street: its own way)
             const cls = ROAD_BY_ID[e.cls];
             const lane = cls.lanes > 1 && this.rnd() < 0.5 ? 1 : 0;
             const s0 = this.net.spanStart(e, dir), s1 = this.net.spanEnd(e, dir);
@@ -214,6 +215,8 @@ export class Traffic {
         const cam = game.camera.position;
         this.tick++;
         // keep the count round the player
+        // (a part that takes over 20 ms is named in the frame's hitch note, core/perf.js: the frame floor logs it as the cause)
+        const t0 = performance.now();
         this.spawnTimer -= dt;
         const want = this.target();
         if (this.agents.length < want && this.spawnTimer <= 0) {
@@ -231,14 +234,22 @@ export class Traffic {
             else a.tick = this.tick;
         }
         // bumped cars at rest: back into the traffic, or away
+        const t1 = performance.now();
         this.rejoinT -= dt;
         if (this.rejoinT <= 0) { this.rejoinT = 0.5; this.rejoin(game, cam, camFwd); }
+        const t2 = performance.now();
         const steps = Math.ceil(dt / 0.05);
         const h = dt / steps;
         for (let k = 0; k < steps; k++) for (let i = 0; i < this.agents.length; i++) this.drive(this.agents[i], h, game);
         // the decisions for the next frame (in the worker)
         this.brain.submit(this.agents, dt);
+        const t3 = performance.now();
         this.draw(game);
+        const t4 = performance.now();
+        if (t4 - t0 > 20 && game.perf && game.perf.note) {
+            const parts = [['spawning', t1 - t0], ['bumped cars rejoining', t2 - t1], ['driving (a car woken into physics)', t3 - t2], ['drawing (bodies)', t4 - t3]].sort((x, y) => y[1] - x[1]);
+            game.perf.note(`traffic: ${parts[0][0]} ${parts[0][1].toFixed(0)} ms`);
+        }
     }
 
     inSight(x, z, cam, fwd) {

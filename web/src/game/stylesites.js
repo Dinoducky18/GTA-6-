@@ -40,7 +40,12 @@ export function planStyleSites(plan, opts = {}) {
     const existing = opts.existing || [];
     // the roads a shop can stand on, with their district: a pavement (or, in the country, a verge)
     const cand = [];
+    // (the Miami quarter's streets in a pass of their own after the map's: the shops there were keep their places and ids)
+    let miamiPass = false;
+    const candidates = () => {
+    cand.length = 0;
     for (const e of edges) {
+        if (!!e.miami !== miamiPass) continue;
         if (e.len < 30 || e.cls === R.HIGHWAY.id || e.cls === R.DIRT.id || e.cls === R.LANE.id) continue;
         const A = nodes[e.a], B = nodes[e.b], mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2;
         if (!(plan.heightRaw(mx, mz) > 0.6)) continue;
@@ -50,8 +55,9 @@ export function planStyleSites(plan, opts = {}) {
         if (!(cls.walk > 0) && ds.county !== 2) continue;
         cand.push({ e, mx, mz, ds, shop: e.cls === R.AVENUE.id || e.cls === R.STREET.id ? 0.35 : 0 });
     }
+    };
     const counts = {};
-    WANT.forEach((w, wi) => {
+    const pass = (WANTS, prefix) => WANTS.forEach((w, wi) => {
         const [county, kind, band, n, kinds, apart] = w;
         const list = [];
         for (const c of cand) {
@@ -75,11 +81,23 @@ export function planStyleSites(plan, opts = {}) {
                 if (existing.some((s) => Math.abs(s.x - x) < 45 && Math.abs(s.z - z) < 45)) continue;
                 const key = kind === 'clothes' ? `clothes${band}` : kind, k = (counts[key] = (counts[key] || 0) + 1);
                 const base = kind === 'clothes' ? BANDS[band].name : kind === 'barber' ? BARBER_NAMES[(k - 1) % BARBER_NAMES.length] : TATTOO_NAMES[(k - 1) % TATTOO_NAMES.length];
-                const site = { id: `${key}_${county}_${mine.length}`, kind, band, name: kind === 'clothes' && n > 1 ? `${base}, ${c.ds.name}` : base, brand: base, x, z, yaw: Math.atan2(dz * side, -dx * side), edge: e.id, t: 0.5, county, district: c.ds.name };
+                const site = { id: `${prefix}${key}_${county}_${mine.length}`, kind, band, name: kind === 'clothes' && n > 1 ? `${base}, ${c.ds.name}` : base, brand: base, x, z, yaw: Math.atan2(dz * side, -dx * side), edge: e.id, t: 0.5, county, district: c.ds.name };
                 mine.push(site); sites.push(site);
             }
             if (mine.length >= n) break;
         }
     });
+    candidates(); pass(WANT, '');
+    if (plan.miami) { miamiPass = true; candidates(); pass(WANT_MIAMI, 'mia_'); }
     return sites;
 }
+// The Miami quarter's own (ids 'mia_...'): boutiques on Collins and in Brickell, the high
+// street chain in South Beach, Brickell and Wynwood, a discount store in Little Havana,
+// barbers in Little Havana and Overtown, tattoo parlours in Wynwood and on South Beach.
+const WANT_MIAMI = [
+    [0, 'clothes', 2, 2, ['deco', 'towers'], 1500],
+    [0, 'clothes', 1, 3, ['deco', 'towers', 'midtown'], 1300],
+    [0, 'clothes', 0, 2, ['old', 'blocks'], 1500],
+    [0, 'barber', -1, 3, ['old', 'blocks', 'midtown'], 1200],
+    [0, 'tattoo', -1, 2, ['midtown', 'deco'], 1500],
+];

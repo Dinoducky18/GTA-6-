@@ -55,7 +55,7 @@ try {
 
     const res = await page.evaluate(() => {
         const g = window.__NH, plan = g.world.plan;
-        const W = { x0: -6800, z0: -10480, x1: 6800, z1: 6000 };      // (z1 was 1600 before the Florida Keys)
+        const W = { x0: -6800, z0: -10480, x1: 6800, z1: 14200 };     // (z1 was 1600 before the Florida Keys, 6000 with them; it reaches past the Miami quarter south of them now: world/plan.js WORLD)
         g._blipT = -1;
         const blips = g.blips().slice();
         const skip = new Set(['waypoint', 'objective', 'mycar', 'cast', 'police', 'witness']);

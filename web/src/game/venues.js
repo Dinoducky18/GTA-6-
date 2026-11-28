@@ -183,6 +183,9 @@ export class Venues {
         for (const id of reg.near(s.x, s.z, 170, this._near || (this._near = []))) {
             if (places.taken.has(id) || reg.special.has(id) || g.progress.home === id) continue;
             const b = reg.rec(id), lo = Math.min(b.w, b.d), hi = Math.max(b.w, b.d);
+            // (the Miami quarter's buildings stand wall to wall on their real footprints: a room's door can open
+            // into the next building, so none of them is made a venue; its places of these kinds stay markers)
+            if (b.id >= 0x6000000 && b.id < 0x7000000) continue;
             if (lo < need[0] || hi < need[1] || lo > 60 || hi > 90) continue;
             const d = reg.dist(id, s.x, s.z);
             if (d > 170) continue;

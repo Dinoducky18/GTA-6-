@@ -268,16 +268,20 @@ try {
         check(life.tr > 0 || res.traffic > 0, 'traffic in the Keys');
         check(life.pd > 0 || res.peds > 0, 'people in the Keys');
         check(pol > 0, 'the police come in Key West');
-        // the car driven by its own physics across the Seven Mile Bridge's hump for 30 s
+        // the car driven by its own physics across the Seven Mile Bridge's hump for 5 s
         const phys = await page.evaluate(async () => {
             const g = window.__NH, w = g.world, plan = w.plan, v = g.vehicle;
             const frames = (n) => new Promise((r) => { const f0 = g.stats.frames; const t = () => (g.stats.frames >= f0 + n ? r() : setTimeout(t, 5)); t(); });
             const z = plan.nodes[plan.gridNode[332 * 299 + 120]].z, x0 = -900;
             const nr = plan.nearestRoad(x0, z, 50);
             v.place(nr.x - 1.8, plan.deckAt(nr.x - 1.8, nr.z + 1.8) + 0.2, nr.z + 1.8, -Math.PI / 2); v.vel.set(-20, 0, 0);
-            const t0 = g.realTime; let minY = 99, maxY = -99;
+            // (an empty road: a traffic or police car left on the bridge could stop the car at random)
+            g.settings.traffic = 0; if (g.traffic) g.traffic.agents.length = 0;
+            if (g.police) { g.police.wanted = 0; for (const u of g.police.units) if (g.vehicle !== u.car) g.removeVehicle(u.car); g.police.units.length = 0; }
+            const t0 = g.realTime; let minY = 99, maxY = -99; const sp = [];
             g.autopilotKeys = true;
-            for (let k = 0; k < 160; k++) {
+            // (5 s of game time, not a count of frames: short frames used to cover too little road to pass)
+            for (let k = 0; k < 900 && g.realTime - t0 < 5; k++) {
                 const p = v.group.position;
                 const tgt = plan.nearestRoad(p.x - 30, p.z, 60);
                 const want = tgt ? Math.atan2(tgt.x - p.x, (tgt.z + 1.8) - p.z) : -Math.PI / 2;
@@ -285,12 +289,15 @@ try {
                 const K = g.input.keys; K.delete('KeyA'); K.delete('KeyD'); if (-d > 0.03) K.add('KeyD'); else if (-d < -0.03) K.add('KeyA'); if (v.speed < 24) K.add('KeyW'); else K.delete('KeyW');
                 await frames(1);
                 minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+                if (k % 16 === 0) sp.push([Math.round(v.speed * 10) / 10, Math.round(p.x), Math.round(p.y * 10) / 10, K.has('KeyW') ? 1 : 0]);
             }
             for (const k of ['KeyW', 'KeyA', 'KeyD']) g.input.keys.delete(k);
+            g.settings.traffic = 1;
             const p = v.group.position;
-            return { x: Math.round(p.x), y: Math.round(p.y * 10) / 10, minY: Math.round(minY * 10) / 10, maxY: Math.round(maxY * 10) / 10, deck: Math.round(plan.deckAt(p.x, p.z) * 10) / 10, secs: Math.round(g.realTime - t0) };
+            return { x: Math.round(p.x), y: Math.round(p.y * 10) / 10, minY: Math.round(minY * 10) / 10, maxY: Math.round(maxY * 10) / 10, deck: Math.round(plan.deckAt(p.x, p.z) * 10) / 10, secs: Math.round((g.realTime - t0) * 10) / 10, sp };
         });
         log(`driven across the hump: from x -900 to ${phys.x}, height ${phys.minY} to ${phys.maxY} m (deck ${phys.deck} m where it stopped)`);
+        log(`  hump drive: ${phys.secs} s of game time; [speed, x, y, throttle] every 16 frames: ${JSON.stringify(phys.sp)}`);
         check(phys.minY > 4 && phys.x < -950, 'the car drives on the Seven Mile Bridge by its own physics, over the hump, without falling');
     }
 

@@ -92,7 +92,7 @@ export async function loadModels(tier, step) {
                 seen.add(mat);
                 // (at the middle tier a prop's textures are halved: there are many of them)
                 const cap = (t) => Math.max(64, Math.min(T.model, (t.image ? t.image.width : T.model) / (T.modelDiv || 1)));
-                if (mat.map) { mat.map = once(mat.map, cap(mat.map)); mat.map.anisotropy = Math.min(4, T.aniso); }
+                if (mat.map) { mat.map = once(mat.map, cap(mat.map)); mat.map.anisotropy = T.aniso; }
                 if (mat.normalMap) {
                     if (T.modelMaps) mat.normalMap = once(mat.normalMap, Math.max(64, cap(mat.normalMap) / 2));
                     else { mat.normalMap.dispose(); mat.normalMap = null; }

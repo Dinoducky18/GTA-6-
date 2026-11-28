@@ -245,7 +245,7 @@ void main() {
 // cool and deep at night. Mixed by weights that follow the sun.
 const LOOKS = {
     // sh / hi: added to the shadows / the highlights of the picture (split toning); roll: the shoulder's pull of bright colours to white
-    day: { lift: [0.000, 0.004, 0.010], gamma: [1.0, 1.0, 0.985], gain: [1.035, 1.0, 0.955], sat: 1.10, con: 0.09, sh: [-0.006, 0.004, 0.014], hi: [0.016, 0.009, -0.012], roll: 0.18 },
+    day: { lift: [0.000, 0.003, 0.008], gamma: [1.0, 1.0, 0.985], gain: [1.04, 1.0, 0.955], sat: 1.16, con: 0.12, sh: [-0.006, 0.004, 0.014], hi: [0.016, 0.009, -0.012], roll: 0.18 },
     sunset: { lift: [0.012, 0.000, 0.016], gamma: [1.02, 0.99, 0.96], gain: [1.08, 0.985, 0.88], sat: 1.14, con: 0.11, sh: [0.004, -0.006, 0.020], hi: [0.030, 0.012, -0.024], roll: 0.22 },
     night: { lift: [0.000, 0.004, 0.016], gamma: [0.98, 1.0, 1.03], gain: [0.95, 0.99, 1.07], sat: 1.06, con: 0.12, sh: [-0.008, 0.002, 0.016], hi: [0.010, 0.004, -0.002], roll: 0.30 },
     neutral: { lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1], sat: 1, con: 0, sh: [0, 0, 0], hi: [0, 0, 0], roll: 0 },

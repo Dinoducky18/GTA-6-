@@ -217,7 +217,7 @@ try {
         out.tune = P.own[id].cars[0].tune; out.flag = P.own[id].cars[0].bought;
         P.load(JSON.parse(JSON.stringify(keep)));
         let bad = 0;
-        for (const b of ['b:hangar', 'b:airstrip']) { const q = P.byId.get(b); for (let k = 0; q && k < 300; k++) { const L = P.legsFor(q, q.job); if (!L || !(L[0].x > -6800 && L[0].x < 6800 && L[0].z > -10480 && L[0].z < 1600)) bad++; } }
+        for (const b of ['b:hangar', 'b:airstrip']) { const q = P.byId.get(b); for (let k = 0; q && k < 300; k++) { const L = P.legsFor(q, q.job); if (!L || !(L[0].x > -6800 && L[0].x < 6800 && L[0].z > -10480 && L[0].z < 14200)) bad++; } }
         out.bad = bad;
         return out;
     }, home);

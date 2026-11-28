@@ -305,6 +305,16 @@ function peopleBlocks(lite) {
     return { html: `<script type="application/json" id="nh-people">${JSON.stringify({ files })}</script>\n${parts.join('\n')}\n`, count: files.length, bytes };
 }
 
+// The Miami quarter's map data (web/models/miami/miami.bin.gz, from OpenStreetMap: map data
+// (c) OpenStreetMap contributors, ODbL), in both builds: it is part of the map.
+// src/world/miami/data.js unpacks it.
+function miamiBlock() {
+    const f = path.join(WEB, 'models', 'miami', 'miami.bin.gz');
+    if (!fs.existsSync(f)) return { html: '', bytes: 0 };
+    const buf = fs.readFileSync(f);
+    return { html: `<script type="application/octet-stream" id="nh-miami">${buf.toString('base64')}</script>\n`, bytes: buf.length };
+}
+
 // Round 5 people models (web/models/people/, committed; made by the Blender scripts in
 // web/tools/blender/people/): baked folds, seams and shadows for the outfits, the skin and the
 // far level, and the shoes. They ride in the people pack's own index (humanpack.js reads
@@ -314,6 +324,15 @@ function peopleModels() {
     const dir = path.join(WEB, 'models', 'people');
     if (!fs.existsSync(dir)) return [];
     return fs.readdirSync(dir).filter((n) => /\.(webp|glb)$/.test(n)).sort().map((n) => ({ name: n, file: path.relative(WEB, path.join(dir, n)).split(path.sep).join('/') }));
+}
+
+// The building kit (web/models/buildings/kit.glb, made by web/tools/blender/buildings/make_kit.py): one inert block,
+// read by src/world/kit/pieces.js. In every build, the lite one too (it is small); --no-bkit leaves it out.
+function buildingKit() {
+    const file = path.join(WEB, 'models', 'buildings', 'kit.glb');
+    if (process.argv.includes('--no-bkit') || !fs.existsSync(file)) return { html: '', bytes: 0 };
+    const buf = fs.readFileSync(file);
+    return { html: `<script type="application/octet-stream" id="nh-bkit">${buf.toString('base64')}</script>\n`, bytes: buf.length };
 }
 
 function safeForScriptTag(js) {
@@ -357,11 +376,14 @@ async function main() {
     const codecs = lite ? { html: '', bytes: 0, names: [] } : codecBlocks(path.join(WEB, 'assets', size, 'index.json'), process.argv.includes('--codecs'));
     if (codecs.names.length) console.log(`embedding decoders: ${codecs.names.join(', ')} (${(codecs.bytes / 1024).toFixed(0)} KB before base64)`);
     const people = peopleBlocks(lite);
-    fs.writeSync(fd, head); fs.writeSync(fd, codecs.html); fs.writeSync(fd, assets.html); fs.writeSync(fd, people.html); fs.writeSync(fd, tail);
+    const bkit = buildingKit();
+    if (bkit.bytes) console.log(`embedding the building kit (${(bkit.bytes / 1024).toFixed(0)} KB)`);
+    const miami = miamiBlock();
+    fs.writeSync(fd, head); fs.writeSync(fd, miami.html); fs.writeSync(fd, codecs.html); fs.writeSync(fd, assets.html); fs.writeSync(fd, people.html); fs.writeSync(fd, bkit.html); fs.writeSync(fd, tail);
     fs.closeSync(fd);
     fs.copyFileSync(outFile, oldFile);
     const mb = (fs.statSync(outFile).size / 1048576).toFixed(2);
-    console.log(`wrote ${path.relative(process.cwd(), outFile)} (and a copy as ${path.basename(oldFile)}): ${mb} MB, ${modules} modules + three.js (${three.from}), ${assets.count ? `${assets.count} asset files (${(assets.bytes / 1048576).toFixed(1)} MB before base64)` : 'no assets'}${people.count ? `, people pack ${(people.bytes / 1048576).toFixed(1)} MB` : ''} in ${Date.now() - t0} ms`);
+    console.log(`wrote ${path.relative(process.cwd(), outFile)} (and a copy as ${path.basename(oldFile)}): ${mb} MB, ${modules} modules + three.js (${three.from}), ${assets.count ? `${assets.count} asset files (${(assets.bytes / 1048576).toFixed(1)} MB before base64)` : 'no assets'}${people.count ? `, people pack ${(people.bytes / 1048576).toFixed(1)} MB` : ''}${miami.bytes ? `, Miami map data ${(miami.bytes / 1048576).toFixed(2)} MB` : ''} in ${Date.now() - t0} ms`);
 }
 
 main().catch((e) => {

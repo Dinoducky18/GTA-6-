@@ -11,7 +11,9 @@ import { bodyShapes, seatPlane, NSHAPE } from './hair.js';
 import { Bike, BIKE_NAMES } from '../vehicles/bike.js';
 import { Animator, ANIM_EVENTS } from './poses.js';
 import { ROSTER } from './humanroster.js';
-import { Ragdoll } from './ragdoll.js';
+import { Ragdoll, RagdollPool } from './ragdoll.js';
+import { RagBrain } from './ragbehave.js';
+import * as ragMod from './ragdolls.js';
 import { RIM_DESIGNS } from '../vehicles/wheels.js';
 import { CarInstancer, liveryOf } from '../vehicles/carinst.js';
 import { prebuild } from '../vehicles/carprebuild.js';
@@ -58,7 +60,7 @@ export function runStudio(renderer, canvas) {
     scene.environment = pm.fromScene(envScene, 0, 0.1, 500).texture;
     const world = { groundAt: () => 0, normalAt: (x, z, n) => n.set(0, 1, 0), waterLevelAt: () => -100, colliders: { query: () => [] }, plan: { heightAt: () => 10 }, weather: { wet: 0 } };
     const st = {
-        THREE, bodyShapes, seatPlane, NSHAPE, scene, camera, renderer, world, cars: [], sun, hemi, sky, ground, updaters: [], time: 0,
+        THREE, Ragdoll, RagdollPool, RagBrain, ragMod, bodyShapes, seatPlane, NSHAPE, scene, camera, renderer, world, cars: [], sun, hemi, sky, ground, updaters: [], time: 0,
         clear() { for (const c of st.cars) { scene.remove(c.group); if (c.dispose) c.dispose(); } st.cars = []; for (const p of st.people) p.fig.free(); st.people = []; st.need = 4; },
         people: [],
         // a figure doing something: clip and upper are names from poses.js; phase freezes a stride
@@ -127,8 +129,13 @@ export function runStudio(renderer, canvas) {
             return g;
         },
         // knock a person down: he becomes a falling body with this velocity (m/s); up(p) gets him up again
-        knock(p, vx = 3, vy = 1.5, vz = 0) { p.fig.solve(); p.rag = (p.rag || new Ragdoll()).start(p.fig, vx, vy, vz); p.falling = true; },
-        up(p) { const r = p.rag; p.kept = p.fig.keepBones(p.kept); p.blend = 1; p.fig.yaw = Math.atan2(-(r.p[6] - r.p[0]), -(r.p[8] - r.p[2])); p.fig.pos.set(r.p[0], st.groundAt(r.p[0], r.p[2]), r.p[2]); p.falling = false; p.clip = 'getUp'; p.arg = { u: 0 }; p.anim.name = 'down'; p.getUp = 0; },
+        knock(p, vx = 3, vy = 1.5, vz = 0, tone = 1, opts = {}) { p.fig.solve(); if (!p.rag) { p.rag = new Ragdoll(); p.rag.brain = new RagBrain(); } p.rag.start(p.fig, vx, vy, vz, tone, opts); p.falling = true; },
+        up(p) { const r = p.rag; p.kept = p.fig.keepBones(p.kept); p.blend = 1; ragMod.placeForGetUp(p.fig, r.p, (x, z, y) => st.groundAt(x, z, y), r.faceUp()); p.falling = false; p.clip = 'getUp'; p.arg = { u: 0 }; p.anim.name = 'down'; p.getUp = 0; },
+        // ragdolls stepped together as the game does (ragdolls.js): each, then pushed out of each other
+        ragWorld(rags, dt, env, boxes) {
+            for (const r of rags) { r.step(dt, env.ground, boxes, env); r.fig = r.fig || true; }
+            for (let i = 0; i < rags.length; i++) for (let j = i + 1; j < rags.length; j++) { const a = rags[i], b = rags[j]; if (Math.hypot(a.p[0] - b.p[0], a.p[2] - b.p[2]) < 2.2) { const d = ragMod.pairOut(a, b); if (d > 0.005) { a.sticks(); a.sticks(); a.floor(); if (!b.sleeping) { b.sticks(); b.sticks(); b.floor(); } } if (d > 0.02 && b.sleeping) b.wake(); } }
+        },
         // run the stage for a while without drawing (hair settles, a walk gets going)
         run(seconds, dt = 1 / 60) { for (let t = 0; t < seconds; t += dt) st.step(dt); st.need = 4; },
         // what a frame of these people costs: script time of a step (ms), draw calls and triangles of the picture
@@ -204,7 +211,7 @@ export function runStudio(renderer, canvas) {
             if (st.pool) {
                 st.pool.begin(st.time);
                 for (const p of st.people) {
-                    if (p.falling) { p.rag.step(Math.min(dt, 0.05), (x, z, y) => st.groundAt(x, z, y), null); p.fig.solvePoints(p.rag.p); p.fig.draw(); continue; }
+                    if (p.falling) { p.rag.step(Math.min(dt, 0.05), (x, z, y) => st.groundAt(x, z, y), null, { water: st.waterAt || null }); p.fig.solvePoints(p.rag.p); p.fig.draw(); continue; }
                     if (p.getUp !== undefined) { p.getUp = Math.min(1, p.getUp + dt / 1.1); p.arg = { u: p.getUp }; if (p.getUp >= 1) { p.clip = 'stand'; p.getUp = undefined; } }
                     if (p.before) p.before(p, dt);
                     if (p.walk) p.anim.move(p.walk, dt, false, 0.2, p.walkOpts); else { p.anim.play(p.clip, p.arg, p.fadeIn || 0); if (p.upper) p.anim.playUpperBody(p.upper); p.anim.upperW = p.upper ? 1 : p.anim.upperW; }
