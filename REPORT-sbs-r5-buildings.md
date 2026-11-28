@@ -29,7 +29,7 @@
 | 2.9 | Pier | Solid planks for railings |
 | 2.10 | From 300 m and 1 km | The far look was acceptable (the facade shader); not changed |
 | 2.11 | Night | Windows lit by the shader; no change needed |
-| 2.12 | Wrecked and entered buildings | Correct before; must stay correct (they do, 4.6) |
+| 2.12 | Wrecked and entered buildings | Correct before; still correct after (pictures `state_wrecked`, `state_entered`; `buildings.mjs` passes) |
 | 2.13 | Found on the way (not changed) | A plain rooftop box floats over one downtown tower (seen from below in `blk_30m`); it is in the old build too (Needs Discussion) |
 
 ## 3.0 What was made
@@ -107,6 +107,18 @@ window heads, wall AC units, vents, signs, pilasters, ladders, barn doors, gantr
 
 Measured instances per chunk (one 200 m square of map, by rule): downtown core about 10,000 placements, old quarter about
 13,600, town 1,200, suburb 600; the budget decides how many of those are drawn (nearest first).
+
+### 3.4 What the pictures show now (`web/test/shots/final_low_*.jpg`)
+
+| Ref | Where | What changed on screen |
+| --- | --- | --- |
+| 3.4.1 | Old quarter and town streets | Stone sills and window heads stand out of the brick; moulded cornices along the roof lines; AC units hang under windows; fire escapes with landings and stairs on side walls; canopies and wall lamps at front doors |
+| 3.4.2 | Shop fronts | A moulded cap and ledge frame the painted shop name; pilasters between the windows; stall risers; blade signs; awnings with a valance and arms |
+| 3.4.3 | Roofs | AC units with fan guards and louvres, stair houses with a door and lamp, turbine vents, wooden water tanks on steel stands, masts with a dish |
+| 3.4.4 | Clock tower | An arched lantern with a bell, a copper roof in two stages and a finial, seen from across the old quarter |
+| 3.4.5 | Petrol station, church, barn, civic buildings, hangar, terminal, stadium, pier | Canopy with a brand-coloured band and lit soffit, pumps with screens and hoses, a glass shop front; a belfry and spire; a ridge ventilator and braced barn doors; a portico on columns; a door gantry; sun fins; roof girders; a balustrade |
+| 3.4.6 | Very low | Unchanged (the kit is off; pools and the two landmark tops only) |
+| 3.4.7 | Seen at the small test size (640 x 360) the detail is subtle beyond about 30 m at Low; it is most visible on foot and from a slow car | (Needs Discussion: the owner's opinion on a real screen) |
 
 ## 4.0 Cost before and after
 
@@ -200,33 +212,39 @@ Numbers spots (fixed places, same tool): draw calls core 128 -> 127, suburb 119 
 | Kit work a frame (script) | - | at most 1 ms working out placements and 1.2 ms copying, only while the player moves into new streets; 0 when still |
 | Kit triangles (in its budget) | - | Low 28k, Medium 60k, High 100k, Ultra 160k at most; none at Very low (pools and the two landmark tops only) |
 | Kit draw calls | - | 1 (no shadow pass) |
-| Memory for the kit's buffer | - | about 4 MB (one buffer sized for the Ultra budget) |
+| Memory for the kit's buffer (vertex data, in the browser and on the graphics card) | - | about 3.2 MB at Low, 6 MB Medium, 9.4 MB High, 14.6 MB Ultra (sized for the quality's budget) |
 
 
 ## 5.0 Tests on the final commit
+
+All tests below ran on commit `88d587d` (the last code change; later commits change only this report). One browser at a time,
+software rendering.
 
 | Test | What it checks | Exit code |
 | --- | --- | --- |
 | `straight.test.mjs` (node) | cars drive straight (general check) | 0 |
 | `floor30.test.mjs` (node) | the 30 fps frame floor's logic | 0 |
-| `districts.mjs` (node) | the map; plus new: the kit file has all 38 pieces at both levels, the generators' kit records and the rules' placements are valid and next to their building | 0 |
+| `districts.mjs` (node) | the map; new: the kit file has all 38 pieces at both levels, the generators' kit records and the rules' placements are valid and next to their building | 0 |
 | `buildings.mjs` (lite) | walking in, doors, windows, a dealer, the gun store, a car into a wall, a collapse | 0 |
-| `bprograms.mjs low` (lite) | no shader program is compiled during play | 0 |
+| `bprograms.mjs low` (lite) | no shader program compiled during play | 0 |
 | `bprograms.mjs low` (full) | the same on the full build | 0 |
-| `floorgame.mjs` | every step of the frame floor; plus new: the kit is on while the walls' detail is there and off from the "plainer walls" step | 0 |
+| `floorgame.mjs` | every step of the frame floor; new: the kit is on while the walls' detail is there and off from the "plainer walls" step | 0 |
 | `counties.mjs --quality low` (lite) | the three counties load and draw | 0 |
-| `counties.mjs --quality low` (full) | the same on the full build | 0 |
+| `counties.mjs --quality low` (full) | the same, full build | 0 |
 | `venues.mjs` | the going-out places | 0 |
 | `style.mjs` | clothes, barbers, tattoos | 0 |
-| `reload.mjs` | saving and loading | 0 |
+| `reload.mjs` | saving and loading (old saves load) | 0 |
 | `uicheck.mjs` | the screens | 0 |
 | `wave3.mjs` | general systems | 0 |
 | `missions.mjs` | missions | 0 |
 | `glass.mjs` | breaking glass | 0 |
-| `NH_SMALL=1 NH_NOSHOTS=1 crimes.mjs` | crimes and the police | 1 on the first run ("a witness call does not bring the police": the known random wanted level), 0 on the rerun |
-| `budget.mjs` | draw calls and triangles against the budget table | 1: 8 views over the table's worst-frame limits; the build from before this round, judged the same way, also gives 1 with the same 8 views (pre-existing, Needs Discussion) |
-| `buildings_look.mjs` (full build, Low and High, every group) | the pictures and numbers of 4.0 | TBDLOOK |
+| `NH_SMALL=1 NH_NOSHOTS=1 crimes.mjs` | crimes and the police | 0 (an earlier run on the commit before failed once on the known random wanted level, then passed) |
+| `buildings_look.mjs` (full build, Low, every group: 13 districts, 5 distances, building types, times of day, tower, wrecked and entered, 5 landmarks, 6 special buildings, numbers) | pictures and numbers (4.2) | 0 |
+| `buildings_look.mjs` (full build, High, 12 views) | pictures and numbers (4.3); ran on the commit before the last (only the kit's buffer size changed since) | 3 (its own time limit: High renders at about 6 minutes a picture here; 11 of 12 pictures taken) |
+| `budget.mjs` (lite, all five qualities) | draw calls and triangles against the budget table | 1: 7 views over the table's worst-frame limits. The build from before this round, judged the same way, gives 1 with 8 views over (pre-existing; Needs Discussion) |
 
+Pictures: `web/test/shots/before_low_*.jpg`, `before_high_*.jpg` (the old build) and `final_low_*.jpg`, `final_high_*.jpg` (this one);
+not committed (the folder is generated).
 
 ## 6.0 Open points and what could not be verified
 

@@ -2935,7 +2935,7 @@ lower at every quality within the same spread. The kit is one draw call; the lan
 (`landmarks.js mergePlaced`: the hillside sign's 12 letters and 24 posts, the smokestacks and their caps, the clock's faces and
 hands, the big wheel's rims and hub, the turning sign's faces, the coaster's rails and cars) give back 2 to 34 calls where they
 are in view. File: +0.57 MB (`kit.glb`, 397 KB). Programs: unchanged, none compiled in play. The kit's buffer: sized for the
-quality's budget (about 2.6 MB at Low), made bigger only when a higher quality is chosen.
+quality's budget (about 3.2 MB at Low), made bigger only when a higher quality is chosen.
 
 **Tests.** `districts.mjs` (node) reads the model file and checks every piece, and checks the generators' records and the
 rules' placements in seven chunks (finite, near their building); `floorgame.mjs` checks the kit follows the floor's ladder;
