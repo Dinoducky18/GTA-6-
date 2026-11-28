@@ -109,6 +109,9 @@ export class RagBrain {
             if (this.t > this.stagT + 0.5 || this.steps >= this.maxSteps || hcom < 0.62 || sp > 4.5) { this.why = `t${this.t.toFixed(2)} steps${this.steps}/${this.maxSteps} h${hcom.toFixed(2)} v${sp.toFixed(1)}`; this.mode = 'protect'; r.tone = r.alive ? 0.8 : 0.35; this.buckle(r, 1.2); }
             else this.stagger(r, h, ground, vx, vz, sp, hcom);
         }
+        // (lying across steps the hips may stay high over the step below and never count as down: after
+        // four seconds it is down wherever it lies)
+        if (this.mode === 'protect' && !this.down && this.t > 4) { this.down = true; this.downT = this.t - 0.35; }
         if (this.mode === 'protect' && this.down && r.alive && this.t - this.downT > 0.35) this.mode = 'writhe';
         if (this.mode === 'protect' && !r.alive && this.down && this.t - this.downT > 0.4) { this.mode = 'limp'; r.tone = 0; }
         if (this.mode === 'writhe' && (this.t - this.downT > this.writheT + 0.35)) { this.mode = 'rest'; r.tone = 0.04; }
