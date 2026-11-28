@@ -36,6 +36,7 @@ export function statsApp(game, phone) {
             pair(b, 'Places tried', `${Object.keys(pr.acts || {}).length}/${M.sites.length}`);
         }
         pair(b, 'Races with a time', Object.keys(pr.races || {}).length);
+        if (game.street) pair(b, 'Reputation', game.street.label());      // (SBS r11 street events: events/index.js)
         const R = game.roster, C = game.crimes;
         if (R) for (const c of R.chars) {
             const me = c.i === game.who, st = (C && C.statsOf && C.statsOf[c.i]) || {};

@@ -935,6 +935,49 @@ are not shown inside. A dog follows only someone on foot. The rewards for ten le
 are small and are not shown anywhere but in the notification that gives them. Car meets
 were not changed. Frame rates on a real graphics card were not measured.
 
+### Street events and reputation (`game/events/`, `test/street_events.mjs`)
+
+Things happen round the player without a mission. Every two seconds the director
+(`events/index.js`, `game.street`) may start one, if the setting allows it (**Settings, Game,
+Street events: Off / Few / Normal / Many**), nothing else is going on (no mission, heist, race,
+job, phone call, cut-scene, burglary, stars, building interior) and the gap since the last one
+has passed (Few 300 s, Normal 140 s, Many 55 s; one at a time, two on Many). It picks a kind
+that fits the place (the city, the Miami quarter, the suburbs, the Keys, the Everglades, the
+rural county), the hour, the weather and whether the player walks or drives, and puts it 25 to
+110 m away: a line on screen, a notification, an orange blip ("Street events" on the map) and an
+arrow over whoever it is about. Near enough, the hint offers the choice: **E** or **G**; walking
+or driving away is the third. An event not taken up is dropped 380 m away or when its time is up.
+
+| Event | Where | E | G |
+| --- | --- | --- | --- |
+| Store robbery | city, Miami, suburbs, Keys | stop it (the robber turns his gun on you) | join in (your cut, a robbery on the record) |
+| Crash, someone hurt | any road | call an ambulance (the phone) | drive them to hospital (they get in) |
+| Police chase | driving | join it (stop the getaway car) | block the police (one star; the driver pays) |
+| Street race | driving, slow, at night most | race for a bet to a ring | wave them off |
+| Ride wanted | driving | give the ride (timed; a tip) | drive off |
+| Bag snatch | on foot | (catch the thief, pick up the bag) give it back | keep it (a crime) |
+| Breakdown | driving | push it to the ring | rob the driver (a crime) |
+| Gang fight | city, Miami, night most | call the police | wade in (a feared player: they back off) |
+| Lost tourist | on foot, Miami, Keys, city | help them | send them the wrong way |
+| Hit and run | city, Miami, suburbs | chase the driver | stay with the victim (the phone) |
+| Armoured van robbery | city, Miami, by day | stop the robbers | grab the cash (a robbery) |
+| Gator on the road | the Everglades | move it along | take a selfie (it may snap) |
+| Boat in trouble | the Keys | call the coast guard | go out to it (within 12 m) |
+
+**Reputation** (-100 to 100, `game.progress.street`, saved with the progress): Hero from +25,
+Feared from -25. A hero is thanked by passers-by, gets 10 % back in the stores and is let off
+speeding and car-theft reports half the time; gangs come at a hero all at once. A feared player
+makes people back away, gets 5 % back from nervous cashiers, has every car theft reported, and
+gangs back off. The town posts in the feed about what the player did. Shown in the phone's
+**Street** app, the Stats app and on the pause screen.
+
+    game.street.force(kind)   game.street.active   game.street.rep / .tier / .label()
+    game.street.addRep(d, why)   game.street.busy()   game.street.cost
+
+**Cost** (`street_events.mjs cost`, lite build, software rendering): 0.004 ms a frame with
+nothing running; 0.04 (crash), 0.07 (gang fight) and 0.17 ms (police chase: the police AI driving
+two patrol cars and the getaway car) on average with one running.
+
 ### The going-out places as rooms (`game/venues.js`, `venue_games.js`, `venue_arcade.js`, `venue_films.js`)
 
 Bars, night clubs, gyms, bowling alleys, arcades and cinemas are places the player
