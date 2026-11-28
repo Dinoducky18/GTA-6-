@@ -150,6 +150,8 @@ export class StreetEvent {
         }
         return null;
     }
+    // a kerb spot moved m metres out onto the pavement (kerbSpot stands in the parking lane)
+    pave(s, m = 3) { return { x: s.x - Math.cos(s.yaw || 0) * m, z: s.z + Math.sin(s.yaw || 0) * m, yaw: s.yaw }; }
     ring(s) { this.act.placeFare(s); this.fare = true; }
     // the player's car put somewhere (tests: solve())
     tp(x, z, yaw) {
@@ -186,8 +188,9 @@ export class StreetEvent {
 // ---------------------------------------------------------------------------------- a store robbery in progress
 class Robbery extends StreetEvent {
     begin() {
-        const s = this.kerbAhead(25, 60);
-        if (!s) return false;
+        const k = this.kerbAhead(25, 60);
+        if (!k) return false;
+        const s = this.pave(k, 3.2);
         const clerk = this.person(s.x, s.z);
         const robber = clerk && this.person(s.x + Math.sin(s.yaw) * 1.8, s.z + Math.cos(s.yaw) * 1.8);
         if (!robber) return false;
@@ -431,8 +434,9 @@ class Ride extends StreetEvent {
     begin() {
         const g = this.g;
         if (g.mode !== 'drive' || !g.vehicle || g.vehicle.type !== 'car') return false;
-        const s = this.kerbAhead(35, 80);
-        if (!s) return false;
+        const k = this.kerbAhead(35, 80);
+        if (!k) return false;
+        const s = this.pave(k, 2);
         const p = this.person(s.x, s.z);
         if (!p) return false;
         p.wave = 1;
@@ -486,8 +490,9 @@ class Snatch extends StreetEvent {
     begin() {
         const g = this.g;
         if (g.mode !== 'foot') return false;
-        const s = this.kerbAhead(14, 34);
-        if (!s) return false;
+        const k = this.kerbAhead(14, 34);
+        if (!k) return false;
+        const s = this.pave(k, 3);
         const victim = this.person(s.x, s.z), thief = victim && this.person(s.x + 1.2, s.z + 0.8);
         if (!thief) return false;
         thief.fair = true; thief.hp = 45;
@@ -570,7 +575,7 @@ class Breakdown extends StreetEvent {
         car.awake = true; car.controls.handbrake = 1;
         try { setPartOpen(car, 'bonnet', 0.85); car.syncVisual(1, 0); } catch (e) { /* no bonnet */ }
         this.bd = car;
-        const p = this.person(s.x + Math.cos(s.yaw) * 2.2, s.z - Math.sin(s.yaw) * 2.2);
+        const p = this.person(s.x - Math.cos(s.yaw) * 2.6, s.z + Math.sin(s.yaw) * 2.6);
         if (!p) return false;
         p.wave = 1; this.owner = p; this.x = s.x; this.z = s.z; this.talkT = 1;
         _d.set(0, 0, 1).applyQuaternion(car.group.quaternion);
@@ -621,8 +626,9 @@ class Breakdown extends StreetEvent {
 // ---------------------------------------------------------------------------------- a gang fight
 class Gang extends StreetEvent {
     begin() {
-        const s = this.kerbAhead(28, 70);
-        if (!s) return false;
+        const k = this.kerbAhead(28, 70);
+        if (!k) return false;
+        const s = this.pave(k, 3.4);
         const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), lx = fz, lz = -fx;
         const spots = [[-1.1, -0.6], [-1.1, 0.7], [1.1, -0.5], [1.1, 0.6]];
         this.crew = [];
@@ -698,8 +704,9 @@ class Tourist extends StreetEvent {
     begin() {
         const g = this.g;
         if (g.mode !== 'foot') return false;
-        const s = this.kerbAhead(10, 30);
-        if (!s) return false;
+        const k = this.kerbAhead(10, 30);
+        if (!k) return false;
+        const s = this.pave(k, 3);
         const p = this.person(s.x, s.z);
         if (!p) return false;
         p.wave = 1; this.p = p; this.x = p.x; this.z = p.z; this.talkT = 0.5;
