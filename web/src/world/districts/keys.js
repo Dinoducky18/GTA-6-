@@ -85,8 +85,14 @@ export function keysGenerators(G, { M, R, S, blocks }) {
         for (const su of [-1, 1]) for (const sv of [-1, 1]) cyl(wx(F, u + su * (a / 2 - 0.4), v + sv * (b / 2 - 0.4)), g - (opt.water ? 2 : 0.1), wz(F, u + su * (a / 2 - 0.4), v + sv * (b / 2 - 0.4)), 0.16, lift + (opt.water ? 2 : 0.1), 0x9a8a76, { kind: 3 });
         lgable(F, u, v, a + 0.8, b + 0.8, g + lift + hgt, 1.7, TIN, a >= b);
         // a deck round the front and the stair up to it
+        // (the deck stands out 2.6 m in front of the house: two posts under its outer edge, and the stair is
+        // steps down to the ground, not one board half way up in the air)
         lplain(F, u, v - b / 2 - 1.3, a, 2.6, g + lift - 0.2, 0.2, WOOD);
-        lplain(F, u + a / 2 - 1, v - b / 2 - 3.2, 1.0, 2.4, g + lift * 0.45, 0.2, WOOD);
+        for (const su of [-1, 1]) cyl(wx(F, u + su * (a / 2 - 0.3), v - b / 2 - 2.35), g - (opt.water ? 2 : 0.1), wz(F, u + su * (a / 2 - 0.3), v - b / 2 - 2.35), 0.12, lift - 0.2 + (opt.water ? 2 : 0.1), 0x9a8a76, { kind: 3 });
+        if (!opt.water) {
+            const su = u + a / 2 - 1, gs = gAt(F, su, v - b / 2 - 3.2, 1.0, 2.4) - 0.1;
+            for (let k = 0; k < 5; k++) { const top = g + lift * (k + 1) / 6; lplain(F, su, v - b / 2 - 4.16 + k * 0.48, 1.0, 0.48, gs, Math.max(0.2, top - gs), WOOD); }
+        }
         return g + lift;
     }
     // a conch house: one or two floors of painted weatherboard, a porch across the front
@@ -98,7 +104,9 @@ export function keysGenerators(G, { M, R, S, blocks }) {
         lgable(F, u, v, a + 0.9, b + 0.9, g + hgt, 1.9, TIN, true);
         // the porch: a floor, posts every 2.2 m, its own roof; a gallery above in a two-floor house
         const pv = v - b / 2 - 1.2, col = pick(rng, PASTEL);
-        lplain(F, u, pv, a, 2.4, g - 0.15, 0.25, 0xd8d2c4);
+        // (the house stands half a metre up: the porch floor is skirted down to the ground, not a slab in the air)
+        const gp = Math.min(g - 0.15, gAt(F, u, pv, a, 2.4) - 0.05);
+        lplain(F, u, pv, a, 2.4, gp, g + 0.1 - gp, 0xd8d2c4);
         for (let k = 0; k < floors; k++) {
             const y = g + k * 3.1;
             for (let t = -a / 2 + 0.2; t <= a / 2; t += 2.2) lplain(F, u + t, pv - 1.05, 0.16, 0.16, y, 2.9, WHITE);
@@ -120,7 +128,8 @@ export function keysGenerators(G, { M, R, S, blocks }) {
         // the balcony on posts at the kerb, its rail, a tin roof over the top floor's gallery
         lplain(F, u, -1.3, wU - 0.4, 2.8, g + 4.2, 0.2, pick(rng, PASTEL));
         lplain(F, u, -2.6, wU - 0.4, 0.06, g + 5.2, 0.08, WHITE);
-        for (let t = -wU / 2 + 0.4; t <= wU / 2 - 0.3; t += 3) lplain(F, u + t, -2.6, 0.18, 0.18, g, 4.2, WHITE, { collide: true });
+        // (the posts go on up past the balcony floor to the rail: it was a rail hanging in the air over the floor's edge)
+        for (let t = -wU / 2 + 0.4; t <= wU / 2 - 0.3; t += 3) lplain(F, u + t, -2.6, 0.18, 0.18, g, 5.28, WHITE, { collide: true });
         lplain(F, u, 0.4 + dep / 2, wU + 0.4, dep + 0.4, g + hgt, 0.3, TIN);
         if (bar) {
             const nm = signOf(pick(rng, BARS));
@@ -364,7 +373,14 @@ export function keysGenerators(G, { M, R, S, blocks }) {
         lgable(F, 0, 14, 17, 11, g + 4, 2, 0x6a7a5a, true);
         sign(wx(F, 0, 8.8), g + 3.1, wz(F, 0, 8.8), yawOut(F), 7, 1.0, signOf('STATE PARK'));
         lpad(F, 0, 4, Math.min(F.L - 4, 30), 6, 'parking');
-        for (let k = 0; k < 4; k++) { const u = -F.L / 3 + k * F.L / 4.5, v = F.Dp * 0.55; G.gable(wx(F, u, v), wz(F, u, v), 5, 4, H(wx(F, u, v), wz(F, u, v)) + 2.6, 1.0, 0, 0x7a5a3a); lplain(F, u, v, 2, 1, H(wx(F, u, v), wz(F, u, v)) + 0.7, 0.08, WOOD); }
+        // picnic shelters: a roof on four posts over a table on two legs (the roof and the table top stood in the air)
+        for (let k = 0; k < 4; k++) {
+            const u = -F.L / 3 + k * F.L / 4.5, v = F.Dp * 0.55, x = wx(F, u, v), z = wz(F, u, v), h = H(x, z);
+            G.gable(x, z, 5, 4, h + 2.6, 1.0, 0, 0x7a5a3a);
+            for (const a of [-2.2, 2.2]) for (const b of [-1.7, 1.7]) cyl(x + a, H(x + a, z + b), z + b, 0.09, h + 2.62 - H(x + a, z + b), WOOD, { kind: 3 });
+            lplain(F, u, v, 2, 1, h + 0.7, 0.08, WOOD);
+            for (const a of [-0.8, 0.8]) lplain(F, u + a, v, 0.08, 0.8, H(wx(F, u + a, v), wz(F, u + a, v)), h + 0.71 - H(wx(F, u + a, v), wz(F, u + a, v)), WOOD);
+        }
         for (let k = 0; k < 10; k++) tree(rng.float(q.x0 + 3, q.x1 - 3), rng.float(q.z0 + 3, q.z1 - 3), rng.chance(0.5) ? TREE.PALM : TREE.BROAD, rng.float(0.8, 1.2));
         KL().park = { x: m.x, z: m.z, y: g };
     }

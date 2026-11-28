@@ -241,7 +241,8 @@ export function districtGenerators(G) {
                     if (G.isOcc(x, z) > 1) continue;
                     if (roll < 0.25) { plain(x, g, z, 1.6, 0.7, 0.9, 0x8a8478, { rot: faceRoad }); }
                     else if (roll < 0.4) { plain(x, g, z, 0.45, 1.1, 0.45, rng.pick([0x2a5aa0, 0xc1121f, 0xffc837, 0x31b36b]), { rot: faceRoad }); }
-                    else if (roll < 0.52) { plain(x, g + 0.4, z, 1.8, 0.8, 0.06, 0x8a9096, { rot: faceRoad }); }
+                    // (a board on two legs: it was the board alone, 0.4 m up in the air)
+                    else if (roll < 0.52) { plain(x, g + 0.4, z, 1.8, 0.8, 0.06, 0x8a9096, { rot: faceRoad }); for (const a of [-0.8, 0.8]) plain(x + a * Math.cos(faceRoad), g, z - a * Math.sin(faceRoad), 0.06, 0.42, 0.06, 0x5a6066, { rot: faceRoad }); }
                 }
             }
         }
@@ -266,7 +267,11 @@ export function districtGenerators(G) {
         // and in every other one a train of three cars standing at the platform
         if (A.gi % 27 === 0) {
             const [sx, sz] = at(e.len / 2, off - 3.4), y = (y0 + y1) / 2 + Hd + 1.1;
-            for (const w of [-5.2, 5.2]) { const [px, pz] = at(e.len / 2, off - 3.4 + w); plain(px, y - 0.2, pz, 40, 0.3, 3.2, 0xd8d4cc, { rot }); plain(px, y + 3.2, pz, 40, 0.25, 3.6, 0x2a6a8a, { rot }); }
+            // (the canopy stands on a row of columns down the middle of each platform: it was a roof in the air)
+            for (const w of [-5.2, 5.2]) {
+                const [px, pz] = at(e.len / 2, off - 3.4 + w); plain(px, y - 0.2, pz, 40, 0.3, 3.2, 0xd8d4cc, { rot }); plain(px, y + 3.2, pz, 40, 0.25, 3.6, 0x2a6a8a, { rot });
+                for (let t = -16; t <= 16; t += 8) { const [cx, cz] = at(e.len / 2 + t, off - 3.4 + w); plain(cx, y + 0.1, cz, 0.22, 3.1, 0.22, 0x5a6a74, { rot }); }
+            }
             const [tx, tz] = at(e.len / 2 + 22, off + 1.5);
             plain(tx, H(tx, tz), tz, 3, y - H(tx, tz), 3, 0xb8b4ac, { rot, collide: true });
             if ((A.gi / 27) % 2 === 0) for (let c = -1; c <= 1; c++) { const [cx, cz] = at(e.len / 2 + c * 13.4, off - 3.4); plain(cx, y, cz, 13, 3.3, 3.0, 0xd8dce0, { rot }); plain(cx, y + 1.4, cz, 12.6, 1.0, 3.04, 0x2a4a6a, { rot }); }

@@ -87,13 +87,47 @@ export function populate(plan, seed, opts = {}) {
         mark(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 2);
         return b;
     };
+    // A box or a post that stands on the ground (its foot within a few centimetres of the ground at its middle,
+    // or sunk a little into it) was set at the height of its middle: on a slope one end or one side stood in the air,
+    // up to 2 m for a hedge on a hillside (test/floating.mjs). Such a thing now reaches down to the lowest ground
+    // under its corners; one longer than 8 m whose ground falls more than 0.3 m along it (a hedge, a fence, a
+    // wall) is laid as steps of about 4 m, each on its own ground. Things set higher than that on purpose (a
+    // shelf, a deck, a sign, a roof piece) are left where they are.
+    const onGround = (x, y, z, h) => { const gc = H(x, z); return h > 0.1 && y > gc - 0.7 && y < gc + 0.06 ? gc : null; };
+    const footMin = (x, z, hw, hd, c, s) => {
+        let m = 1e9;
+        for (const [a, b] of [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd], [0, 0]]) m = Math.min(m, H(x + a * c + b * s, z - a * s + b * c));
+        return m;
+    };
     const plain = (x, y, z, w, h, d, color, opt = {}) => {
+        const gc = opt.asIs ? null : onGround(x, y, z, h);
+        if (gc !== null) {
+            const rot = opt.rot || 0, c = Math.cos(rot), s = Math.sin(rot);
+            const L = Math.max(w, d);
+            if (L > 8) {
+                // (the ground at the two ends of the long side)
+                const ax = w >= d ? c : s, az = w >= d ? -s : c;
+                const g0 = H(x - ax * L / 2, z - az * L / 2), g1 = H(x + ax * L / 2, z + az * L / 2);
+                if (Math.abs(g1 - gc) > 0.3 || Math.abs(g0 - gc) > 0.3) {
+                    const n = Math.ceil(L / 4), seg = L / n, off = y - gc;
+                    for (let k = 0; k < n; k++) {
+                        const t = -L / 2 + seg * (k + 0.5), sx = x + ax * t, sz = z + az * t;
+                        plain(sx, H(sx, sz) + off, sz, w >= d ? seg + 0.02 : w, h, w >= d ? d : seg + 0.02, color, { ...opt, asIs: false });
+                    }
+                    return;
+                }
+            }
+            const gm = footMin(x, z, w / 2 * 0.98, d / 2 * 0.98, c, s);
+            if (gm < y - 0.03) { h += y - gm + 0.03; y = gm - 0.03; }
+        }
         C.plain.push({ x, y, z, w, h, d, color, rot: opt.rot || 0 });
         // (opt.a: the collider's own angle, which runs from +x towards +z while the drawn box's yaw runs the other
         // way; a causeway's parapet over the bay passes -rot, or it would stand across the diagonal road it lines)
         if (opt.collide) C.cols.push(opt.rot ? { t: 'obb', x, z, hx: w / 2, hz: d / 2, a: opt.a ?? opt.rot, y0: y, y1: y + h } : { t: 'box', x, z, hx: w / 2, hz: d / 2, y0: y, y1: y + h });
     };
     const cyl = (x, y, z, r, h, color, opt = {}) => {
+        // (as plain above: a post, a tank, a silo on a slope reaches down to the lowest ground round its foot)
+        if (onGround(x, y, z, h) !== null) { const gm = footMin(x, z, r * 0.7, r * 0.7, 1, 0); if (gm < y - 0.03) { h += y - gm + 0.03; y = gm - 0.03; } }
         C.cyl.push({ x, y, z, r, h, color, kind: opt.kind || 0 });
         if (opt.collide !== false) C.cols.push({ t: 'circle', x, z, r, y0: y, y1: y + h });
     };
@@ -838,6 +872,8 @@ export function populate(plan, seed, opts = {}) {
                 mark(tx - tr, tz - tr, tx + tr, tz + tr, 2);
             }
             plain(r.cx, g + 4, r.cz, r.w - 6, 0.6, 0.6, 0x7a6a5a);
+            // (the pipe on trestles every 8 m: it ran across the yard 4 m up with nothing under it)
+            for (let t = -(r.w - 6) / 2 + 1; t <= (r.w - 6) / 2 - 1; t += 8) plain(r.cx + t, H(r.cx + t, r.cz), r.cz, 0.3, g + 4 - H(r.cx + t, r.cz), 0.3, 0x5a5048);
         } else if (roll < 0.86) {
             // Scrap and gravel heaps, trucks.
             for (let k = 0; k < 3; k++) {

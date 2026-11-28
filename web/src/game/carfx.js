@@ -93,6 +93,7 @@ export class CarFx {
 
     // a part has been knocked off: let it fly
     onPartLoose(car, p, ld) {
+        if (!p.mesh.geometry.boundingBox) p.mesh.geometry.computeBoundingBox();
         const piv = p.pivot, scene = this.game.scene;
         piv.updateWorldMatrix(true, false);
         piv.matrixWorld.decompose(_v, _q, _s);
@@ -137,11 +138,16 @@ export class CarFx {
             o.position.addScaledVector(l.vel, dt);
             const w = l.ang.length();
             if (w > 1e-3) o.quaternion.premultiply(_q.setFromAxisAngle(_v.copy(l.ang).divideScalar(w), w * dt));
-            const gy = world.groundAt(o.position.x, o.position.z, o.position.y + 1) + l.low;
-            if (o.position.y < gy) {
-                o.position.y = gy;
+            // (the ground is met by the part's lowest corner, not by its hinge: a door or a bonnet hangs a metre from
+            // its hinge, and it came to rest standing in the air or half in the road: test/floating.mjs --after)
+            const lift = partLift(l, world);
+            if (lift > 0) {
+                o.position.y += lift;
                 if (l.vel.y < -1.2) { l.vel.y *= -0.3; l.vel.x *= 0.6; l.vel.z *= 0.6; l.ang.multiplyScalar(0.5); }
-                else { l.vel.y = 0; l.vel.x *= 1 - Math.min(1, dt * 5); l.vel.z *= 1 - Math.min(1, dt * 5); l.ang.multiplyScalar(1 - Math.min(1, dt * 6)); if (l.vel.lengthSq() < 0.05) l.rest = true; }
+                else {
+                    l.vel.y = 0; l.vel.x *= 1 - Math.min(1, dt * 5); l.vel.z *= 1 - Math.min(1, dt * 5); l.ang.multiplyScalar(1 - Math.min(1, dt * 6));
+                    if (l.vel.lengthSq() < 0.05) { l.rest = true; layFlat(l, world); }
+                }
             }
         }
         // smoke from engines that have had enough
@@ -182,4 +188,30 @@ export function installCarFx(game) {
     const spawn = game.spawnCar.bind(game);
     game.spawnCar = (...a) => { const car = spawn(...a); car.fx = fx; return car; };
     return fx;
+}
+
+// A loose part's lowest corners against the ground under each: how far it has to rise to rest on the ground (negative:
+// how far it is above it). The corners of its mesh's box, through the mesh's place in the part and the part's turn.
+const _pc = new THREE.Vector3(), _pq = new THREE.Quaternion(), _py = new THREE.Vector3(0, 1, 0), _pa = new THREE.Vector3();
+function partLift(l, world) {
+    const o = l.o, mesh = o.children[0], bb = mesh && mesh.geometry.boundingBox;
+    if (!bb) { const gy = world.groundAt(o.position.x, o.position.z, o.position.y + 1) + l.low; return gy - o.position.y; }
+    let lift = -1e9;
+    for (let k = 0; k < 8; k++) {
+        _pc.set(k & 1 ? bb.max.x : bb.min.x, k & 2 ? bb.max.y : bb.min.y, k & 4 ? bb.max.z : bb.min.z);
+        _pc.applyQuaternion(mesh.quaternion).add(mesh.position).applyQuaternion(o.quaternion).add(o.position);
+        const d = world.groundAt(_pc.x, _pc.z, _pc.y + 1) + 0.01 - _pc.y;
+        if (d > lift) lift = d;
+    }
+    return lift;
+}
+// A part that has stopped lies flat on its broad side (its thinnest axis upright), on the ground.
+function layFlat(l, world) {
+    const o = l.o, mesh = o.children[0], bb = mesh && mesh.geometry.boundingBox;
+    if (!bb) return;
+    const sx = bb.max.x - bb.min.x, sy = bb.max.y - bb.min.y, sz = bb.max.z - bb.min.z;
+    _pa.set(sx <= sy && sx <= sz ? 1 : 0, sy < sx && sy <= sz ? 1 : 0, sz < sx && sz < sy ? 1 : 0).applyQuaternion(mesh.quaternion).applyQuaternion(o.quaternion);
+    if (_pa.y < 0) _pa.negate();
+    o.quaternion.premultiply(_pq.setFromUnitVectors(_pa, _py));
+    o.position.y += partLift(l, world);
 }

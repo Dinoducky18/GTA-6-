@@ -13,6 +13,9 @@ const CHUNK = 64;   // cells of 4 m: 256 m chunks
 // beyond it the far ring's land (world/farring.js) stands in, a few draw calls for the
 // whole land instead of one per 256 m chunk.
 const REACH = 2600;
+// (see Terrain.place: the detailed mesh under everything small that is drawn)
+const NEAR_EDGE = 330;
+const edgeDist = (c, p) => { const hs = (c.i1 - c.i0) * 2; return Math.hypot(Math.max(0, Math.abs(c.cx - p.x) - hs), Math.max(0, Math.abs(c.cz - p.z) - hs)); };
 
 export const GROUND_COLORS = {
     plaza: [176, 172, 162], cobble: [138, 128, 116], grass: [104, 146, 72], concrete: [150, 148, 140], dirt: [125, 106, 80],
@@ -301,7 +304,7 @@ export class Terrain {
             const c = live[k];
             c.seen = tick;
             const d = Math.hypot(c.cx - camPos.x, c.cz - camPos.z);
-            this.place(c, d, reach);
+            this.place(c, d, reach, edgeDist(c, camPos));
             if (!c.near && !c.far) { live[k] = live[live.length - 1]; live.pop(); c.isLive = false; }
         }
         // 2. the chunks within reach that have none yet
@@ -313,14 +316,17 @@ export class Terrain {
             if (!c || c.seen === tick) continue;
             const d = Math.hypot(c.cx - camPos.x, c.cz - camPos.z);
             if (d >= reach) continue;
-            this.place(c, d, reach);
+            this.place(c, d, reach, edgeDist(c, camPos));
             if ((c.near || c.far) && !c.isLive) { c.isLive = true; live.push(c); }
         }
     }
 
-    place(c, d, reach) {
+    // d: from the camera to the chunk's centre; e: to its nearest point. A chunk is detailed when its centre is within
+    // 420 m or any of it within NEAR_EDGE: the coarse mesh (16 m) is up to 2 m off the ground on a hill or an
+    // embankment, and the lamps and poles drawn out to 420 m stood in the air on it (test/floating.mjs).
+    place(c, d, reach, e = d) {
         const vis = d < reach;
-        const near = d < 420;
+        const near = d < 420 || e < NEAR_EDGE;
         if (!vis) {
             if (c.near) { c.near.visible = false; if (d > 650) this.drop(c, true); }
             if (c.far) { c.far.visible = false; if (d > reach + 300) this.drop(c, false); }

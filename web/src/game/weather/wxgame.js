@@ -184,7 +184,10 @@ export class WeatherGame {
             const out = [];
             for (const b of boxes || []) {
                 if (b.h < 18 || b.h > 120 || b.seed > 0.16 || zones.classAt(b.x, b.z) !== ZONE.CENTRE) continue;
-                out.push({ x: b.x - b.w * 0.5 + 1.2, y: b.y0 + b.h, z: b.z - b.d * 0.5 + 1.2, tint: b.seed });
+                // (a corner of the roof, turned with the building: on a turned building the corner of its unturned box
+                // can be off the roof, and the flag stood in the air beside it)
+                const ox = -b.w * 0.5 + 1.2, oz = -b.d * 0.5 + 1.2, c = Math.cos(b.rot || 0), s = Math.sin(b.rot || 0);
+                out.push({ x: b.x + ox * c + oz * s, y: b.y0 + b.h, z: b.z - ox * s + oz * c, tint: b.seed });
             }
             return out;
         };
