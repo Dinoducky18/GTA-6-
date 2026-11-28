@@ -211,6 +211,22 @@ for (const level of LEVELS) {
                 const s = await sample(2);
                 out.bands[`${dist}m_${hour === 13 ? 'day' : 'night'}`] = s;
                 console.log(`[lod] ${level} tower at ${dist} m ${hour === 13 ? 'day' : 'night'}: ${s.calls} draws, ${(s.tris / 1000).toFixed(0)}k tris, ${s.instances} copies`);
+                if (process.argv.includes('--calls') && hour === 13) {
+                    // every draw call of one frame by what it draws
+                    const T = await page.evaluate(() => new Promise((res) => {
+                        const g = window.__NH, r = g.renderer, T = {};
+                        const o = r.renderBufferDirect;
+                        r.renderBufferDirect = function (cam, sc, geo, mat, obj, grp) {
+                            let p = obj, names = []; for (let k = 0; k < 3 && p; k++, p = p.parent) if (p.name) names.push(p.name);
+                            const k = `${names.join('<') || obj.type}|${mat && (mat.name || mat.type)}|${obj.isInstancedMesh ? 'inst' + obj.count : ''}|${r.getRenderTarget() ? 'rt' : 'screen'}`;
+                            T[k] = (T[k] || 0) + 1; return o.call(this, cam, sc, geo, mat, obj, grp);
+                        };
+                        const f0 = g.stats.frames;
+                        const tick = () => { if (g.stats.frames >= f0 + 2) { r.renderBufferDirect = o; res(T); } else setTimeout(tick, 20); };
+                        tick();
+                    }));
+                    console.log(`[lod] calls at ${dist} m (2 frames): ${Object.entries(T).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, n]) => `${n} ${k}`).join('; ')}`);
+                }
                 if (MODES.includes('shots') && level === LEVELS[0]) await page.screenshot({ path: path.join(outDir, `${TAG}_${level}_${dist}m_${hour === 13 ? 'day' : 'night'}.jpg`), type: 'jpeg', quality: 82, timeout: 600000 });
             }
             await page.setViewportSize({ width: W, height: H });
