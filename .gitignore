@@ -14,3 +14,6 @@ web/assets/*
 web/dist/
 web/tools/__pycache__/
 web/test/shots/wip*
+web/test/shots/street_*.jpg
+web/test/shots/streetlook_*.json
+web/test/shots/budget_report.json
