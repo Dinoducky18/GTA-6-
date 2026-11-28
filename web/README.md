@@ -504,6 +504,41 @@ quarter is laid in.
   same places and ids, which saved games keep), then the quarter's squares with its own
   streets: 230 more things to do, 23 stunt ramps, 66 postcards, 67 hidden packages.
 
+**Measured** (software rendering on the build machine; "before" is the build this work
+started from, the same tools and views).
+
+| | before | after |
+| --- | --- | --- |
+| File size, full / lite | 46.80 / 6.48 MB | 47.48 / 7.16 MB (the map data 0.46 MB, 0.61 MB as base64) |
+| Time to the title, lite low / full low | 15.0 / 26.3 s | 16.9 / 27.3 s |
+| World build log, lite (plan, content, city, sky) | 1.27, 1.30, 2.13, 2.42 s | 1.60, 1.62, 2.62, 3.13 s |
+| JS heap after a collection, lite low / full low | 307 / 497 MB | 368 / 595 MB |
+| On the graphics card at the title, lite low | 524 geometries, 55 textures | 533, 56 |
+| Downtown Core street, lite low (`counties.mjs`) | 139 draws / 336k triangles | 142 / 374k |
+
+`budget.mjs` (lite build, 480 x 270, mean draw calls / triangles of a frame; worst frame in
+brackets; budgets Low 120 / 400k, High 200 / 1000k):
+
+| View | Low | High |
+| --- | --- | --- |
+| Downtown Core street, before | 109 / 282k (157 / 349k) | 150 / 418k (212 / 516k) |
+| Downtown Core street, after | 109 / 317k (156 / 381k) | 142 / 431k (210 / 544k) |
+| Downtown Core from 40 m, before / after | 61 / 241k, 62 / 276k | 93 / 317k, 91 / 347k |
+| Little Havana street (Calle Ocho) | 44 / 172k (52 / 175k) | 42 / 190k (60 / 198k) |
+| Brickell street | 59 / 198k (68 / 201k) | 57 / 235k (73 / 251k) |
+| Ocean Drive | 55 / 217k (64 / 217k) | 64 / 270k (72 / 268k) |
+| Wynwood street | 50 / 205k (56 / 205k) | 56 / 242k (64 / 244k) |
+| Brickell / Little Havana / Ocean Drive / Wynwood from 40 m | 37 / 183k, 34 / 165k, 36 / 190k, 37 / 183k | 50 / 223k, 41 / 190k, 46 / 228k, 48 / 226k |
+
+In the full build at High, the same counter (`counties.mjs --set miami --why 1`): Downtown
+Core street 215 draws / 505k, Brickell 108 / 291k, Little Havana 103 / 250k. The quarter's
+streets cost less than Downtown Core: its buildings are boxes in the one instanced field,
+and the shop names one more field. The Downtown Core street's worst frame was over the
+Low and High call budgets before the quarter too. The heap grew by about 60 MB (lite) and
+100 MB (full): the height map and the maps the world keeps per cell now cover the quarter
+and the sea round it (the world's box is 1.6 times larger), plus the data itself.
+(Needs Discussion: whether that is acceptable on an 8 GB laptop.)
+
 **Saved games.** Nothing of the old map moved, so an old saved game loads where it was;
 the activities, postcards, packages, ramps and places of the old map keep their ids and
 places (checked against the build before the quarter: 415 activities, 39 ramps, 134
