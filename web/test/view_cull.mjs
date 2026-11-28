@@ -38,7 +38,7 @@ const levels = arg('quality', 'low,high,ultra').split(',');
 const VIEWS = arg('views', 'street,tower,miami,bridge,swamp').split(',').filter(Boolean);
 const NIGHT = arg('night', '0') === '1', TURN = arg('turn', '0') === '1', SHOTS = arg('shots', '0') === '1';
 const tag = arg('tag', 'now');
-const W = Number(arg('w', SHOTS || TURN ? 1280 : 480)), H = Number(arg('h', SHOTS || TURN ? 720 : 270)), FRAMES = Number(arg('frames', 4));
+const W = Number(arg('w', SHOTS || TURN ? 1280 : 480)), H = Number(arg('h', SHOTS || TURN ? 720 : 270)), FRAMES = Number(arg('frames', 3));
 const kill = setTimeout(() => { console.error('[view_cull] timed out'); process.exit(3); }, Number(arg('minutes', 150)) * 60000);
 const report = { html: path.basename(html), tag, width: W, height: H, levels: {} };
 let failed = 0;
@@ -111,9 +111,9 @@ try {
         }, kind);
         const setCam = (c, hour) => page.evaluate(([c, hour]) => { const g = window.__NH; g.debugCam = { ...c }; if (hour !== undefined) g.hour = hour; }, [c, hour]);
         const settle = async () => {
-            await waitFrames(3);
+            await waitFrames(2);
             for (let k = 0; k < 900; k++) { if (await page.evaluate(() => { const st = window.__NH.world.stream; return !st || st.idle; })) break; await waitFrames(2); }
-            await waitFrames(3);
+            await waitFrames(2);
         };
         const sample = async (n) => {
             const a = await page.evaluate(() => ({ ...window.__acc, f: window.__NH.stats.frames }));
@@ -144,6 +144,31 @@ try {
                 const o = s.vis ? ` occl hid ${s.vis.hidden}/${s.vis.tested} occluders ${s.vis.occluders}` : '';
                 console.log(`[view_cull] ${tag} ${level} ${name}: ${s.calls} draws / ${(s.tris / 1000).toFixed(0)}k tris, shadows ${s.shadowCalls} / ${(s.shadowTris / 1000).toFixed(0)}k,${i}${o}, city ${s.cityMs} ms, chunks full ${s.full} sil ${s.sil}`);
                 if (SHOTS) await page.screenshot({ path: path.join(OUT, `${tag}_${level}_${name}.jpg`), type: 'jpeg', quality: 85, timeout: 600000 });
+                // the occlusion picture itself (world/visibility.js), when there is one: a panorama round the eye, the
+                // camera's way in the middle; dark: no wall; light: a wall near, grey: further (up to 520 m)
+                if (SHOTS && dir === 'fwd') {
+                    const img = await page.evaluate((yaw) => {
+                        const v = window.__NH.world.city.vis;
+                        if (!v || !v.ready) return null;
+                        const C = 512, R = 48, D = v.depth, k = 3, cv = document.createElement('canvas');
+                        cv.width = C * k; cv.height = R * k * 2;
+                        const x = cv.getContext('2d'), im = x.createImageData(C, R);
+                        // camera azimuth (atan2(z, x) of its forward direction) at the middle
+                        const fa = Math.atan2(Math.cos(yaw), Math.sin(yaw));
+                        for (let row = 0; row < R; row++) for (let c = 0; c < C; c++) {
+                            const az = fa + (c - C / 2) / C * Math.PI * 2;
+                            let col = Math.floor(az / (Math.PI * 2 / C)) % C; if (col < 0) col += C;
+                            const d = D[row * C + col], o = ((R - 1 - row) * C + c) * 4;
+                            const g = d === Infinity ? 0 : Math.round(255 - Math.min(1, d / 520) * 190);
+                            im.data[o] = d === Infinity ? 20 : g; im.data[o + 1] = d === Infinity ? 30 : g; im.data[o + 2] = d === Infinity ? 60 : g; im.data[o + 3] = 255;
+                        }
+                        const t = document.createElement('canvas'); t.width = C; t.height = R; t.getContext('2d').putImageData(im, 0, 0);
+                        x.imageSmoothingEnabled = false; x.fillStyle = '#000'; x.fillRect(0, 0, cv.width, cv.height);
+                        x.drawImage(t, 0, R * k / 2, C * k, R * k);
+                        return cv.toDataURL('image/jpeg', 0.9).split(',')[1];
+                    }, cc.yaw);
+                    if (img) fs.writeFileSync(path.join(OUT, `${tag}_${level}_${name}_occlusion.jpg`), Buffer.from(img, 'base64'));
+                }
             }
         }
         if (TURN) {
@@ -184,7 +209,7 @@ try {
     }
 } catch (e) { console.error('[view_cull] failed:', e.message); failed++; }
 clearTimeout(kill);
-const outFile = arg('out', path.join(OUT, `view_cull_${tag}${TURN ? '_turn' : ''}.json`));
+const outFile = arg('out', path.join(OUT, `view_cull_${tag}${TURN ? '_turn' : ''}_${levels.join('-')}.json`));
 fs.writeFileSync(outFile, JSON.stringify(report, null, 1));
 console.log(`[view_cull] wrote ${path.relative(process.cwd(), outFile)}${failed ? `, ${failed} problem(s)` : ''}`);
 await browser.close();
