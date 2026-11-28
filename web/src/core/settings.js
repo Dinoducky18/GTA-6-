@@ -14,15 +14,17 @@ export const QUALITY = {
     verylow: { resScale: 0.55, shadows: false, shadowSize: 1024, shadowRange: 60, drawDistance: 450, textureSize: 256, treeNear: 45, treeNearCap: 500, treeFarCap: 5000, propRadius: 55, propCap: 1500, plainCap: 16000, waterDetail: 64, antialias: false, dprCap: 1 },
     low: { resScale: 0.6, shadows: false, shadowSize: 1024, shadowRange: 70, drawDistance: 700, textureSize: 256, treeNear: 70, treeNearCap: 500, treeFarCap: 5000, propRadius: 110, propCap: 1500, plainCap: 16000, waterDetail: 64, antialias: false, dprCap: 1 },
     medium: { resScale: 0.8, shadows: true, shadowSize: 1024, shadowRange: 80, drawDistance: 850, textureSize: 512, treeNear: 85, treeNearCap: 700, treeFarCap: 5000, propRadius: 110, propCap: 1800, plainCap: 22000, waterDetail: 80, antialias: false, dprCap: 1 },
-    // (round 8: High and Ultra draw further, with more near trees and street furniture, a multisampled scene
-    // (antialias: MSAA and alpha-to-coverage on leaves and fences))
+    // (round 8: High and Ultra draw further, with more near trees and street furniture; High draws a multisampled
+    // scene (antialias: MSAA and alpha-to-coverage on leaves and fences). Ultra draws at the window's own size with
+    // FXAA: with MSAA on, Ultra took the software renderer of the build machine past 8 GB, so it is left off there
+    // until it is measured on a real graphics chip)
     high: { resScale: 1.0, shadows: true, shadowSize: 2048, shadowRange: 130, drawDistance: 1300, textureSize: 512, treeNear: 145, treeNearCap: 1500, treeFarCap: 10000, propRadius: 185, propCap: 3400, plainCap: 44000, waterDetail: 112, antialias: true, dprCap: 1 },
-    ultra: { resScale: 1.0, shadows: true, shadowSize: 2048, shadowRange: 200, drawDistance: 1800, textureSize: 512, treeNear: 210, treeNearCap: 2500, treeFarCap: 15000, propRadius: 250, propCap: 4800, plainCap: 56000, waterDetail: 128, antialias: true, dprCap: 1.5 },
+    ultra: { resScale: 1.0, shadows: true, shadowSize: 2048, shadowRange: 200, drawDistance: 1650, textureSize: 512, treeNear: 190, treeNearCap: 2200, treeFarCap: 13000, propRadius: 230, propCap: 4400, plainCap: 50000, waterDetail: 128, antialias: false, dprCap: 1.5 },
 };
 
 // What each quality level switches on in the frame pipeline (web/src/render/). One
 // entry per pass; the player's own choices in the settings go over them (qualityOf).
-//   msaa         samples of the scene target (High 2, Ultra 4 since round 8; none below: FXAA smooths edges)
+//   msaa         samples of the scene target (High 2 since round 8; none elsewhere: FXAA smooths edges)
 //   fxaa         edge smoothing after tone mapping
 //   ssao         samples of ambient occlusion (0: off)
 //   bloom        levels of the bloom chain (0: off)
@@ -54,7 +56,7 @@ export const PASSES = {
     low: { renderScale: 0.85, pixels: 550000, cullPx: 10, fxaa: true, ssao: 0, bloom: 0, exposure: true, cascades: 0, shadowFar: 60, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 2, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: false, lampLights: 4, envFrozen: true, moonShadows: false },
     medium: { renderScale: 0.85, pixels: 1000000, cullPx: 5, fxaa: true, ssao: 0, bloom: 4, exposure: true, cascades: 2, shadowFar: 80, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 3, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: true, lampLights: 4, envFrozen: true, moonShadows: false },
     high: { renderScale: 0.9, pixels: 1800000, msaa: 2, cullPx: 2, fxaa: true, ssao: 8, bloom: 5, exposure: true, cascades: 3, shadowFar: 140, shadowSize: [2048, 2048, 1024], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.25, reflEvery: 2, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
-    ultra: { renderScale: 1.0, pixels: 2400000, msaa: 4, cullPx: 1.5, fxaa: true, ssao: 12, bloom: 6, exposure: true, cascades: 3, shadowFar: 240, shadowSize: [4096, 2048, 2048], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
+    ultra: { renderScale: 1.0, pixels: 2400000, cullPx: 1.5, fxaa: true, ssao: 12, bloom: 6, exposure: true, cascades: 3, shadowFar: 240, shadowSize: [4096, 2048, 2048], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
 };
 
 // What one frame may cost at each level, everything counted (shadow cascades, the
@@ -261,7 +263,7 @@ export function qualityOf(settings) {
     if (settings.bloom === 'on') fx.bloom = fx.bloom || hi.bloom; else if (settings.bloom === 'off') fx.bloom = 0;
     if (settings.fxaa === 'on') fx.fxaa = true; else if (settings.fxaa === 'off') fx.fxaa = false;
     if (settings.reflections === 'planar' || settings.reflections === 'env') fx.reflections = settings.reflections;
-    // (the level's samples where it has them: High 2, Ultra 4; none where the level does not antialias)
+    // (the level's samples where it has them: High 2; none where the level does not antialias)
     fx.msaa = q.antialias ? (fx.msaa || 4) : 0;
     // (settings.fx: single entries by hand, e.g. { shadowSize: [512, 512, 512] }; the tests use it)
     if (settings.fx && typeof settings.fx === 'object') Object.assign(fx, settings.fx);

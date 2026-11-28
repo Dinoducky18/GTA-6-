@@ -3,6 +3,7 @@
 //
 //   node web/test/ultralook.mjs [--html web/dist/SBS-SandboxSimulator.html] [--tag after]
 //        [--levels high,ultra] [--sizes 1280x720,1920x1080] [--scenes gables,beach,highway,night] [--settle 8] [--json out.json]
+//        [--fx '{"msaa":2}']   single pass settings over the level's (settings.fx)
 //        [--floor n]   (n steps of the strict floor ladder taken first: --floor 18 on the round 7 build is the owner's picture)
 //
 // Scenes: gables (a Coral Gables street by day, where the owner's screenshot was taken), beach (the
@@ -52,7 +53,7 @@ for (const level of LEVELS) for (const [W, H] of SIZES) {
                 for (const k of ['neonharbor.save.v1', 'sbs.save.v1']) localStorage.removeItem(k);
                 for (const k of ['neonharbor.settings.v1', 'sbs.settings.v1']) localStorage.setItem(k, JSON.stringify(s));
             } catch (e) { /* the game copes */ }
-        }, { quality: level, resScale: 1, drawDistance: 3000, effects: 'full', shadows: true, autoRes: false, weather: 'clear', traffic: 1, people: 1, softBody: true, fpsCap: 0, frameFloor: 'off', showFps: false, manual: { quality: true, autoRes: true, shadows: true, resScale: true, traffic: true, people: true, effects: true } });
+        }, { quality: level, resScale: 1, drawDistance: 3000, effects: 'full', shadows: true, autoRes: false, weather: 'clear', traffic: 1, people: 1, softBody: true, fpsCap: 0, frameFloor: 'off', showFps: false, fx: JSON.parse(arg('fx', '{}')), manual: { quality: true, autoRes: true, shadows: true, resScale: true, traffic: true, people: true, effects: true } });
         await page.goto(pathToFileURL(html).href, { timeout: 900000 });
         await page.waitForFunction(() => window.__NH_started || !document.getElementById('fatal').classList.contains('hidden'), null, { timeout: 1800000, polling: 1000 });
         const fatal = await page.evaluate(() => (document.getElementById('fatal').classList.contains('hidden') ? null : document.getElementById('fatal').innerText));

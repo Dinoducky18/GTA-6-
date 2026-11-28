@@ -1609,15 +1609,15 @@ Low and Very low are unchanged (every change below is in the High and Ultra pres
 | What | High before -> after | Ultra before -> after |
 | --- | --- | --- |
 | Scene drawn at (share of the window, PASSES renderScale; pixel cap) | 0.75; 1.25 Mpx -> 0.9; 1.8 Mpx | 0.85; 1.6 Mpx -> 1.0; 2.4 Mpx (1080p native) |
-| Edge smoothing | FXAA -> MSAA 2x + FXAA, alpha-to-coverage on leaves, fences and clutter (QUALITY antialias) | FXAA -> MSAA 4x + FXAA, alpha-to-coverage |
+| Edge smoothing | FXAA -> MSAA 2x + FXAA, alpha-to-coverage on leaves, fences and clutter (QUALITY antialias) | FXAA (unchanged: MSAA at Ultra took the software renderer past 8 GB and was left off; the scene is now drawn at the window's full size) |
 | Anisotropic filtering (texture tiers 2 and 3) | 4 -> the chip's maximum, up to 16 | 8 -> up to 16 |
 | Shadow cascades (maps; reach) | 2048/1024/1024; 130 m -> 2048/2048/1024; 140 m | 2048/2048/1024; 200 m -> 4096/2048/2048; 240 m |
 | Ambient occlusion samples | 6 -> 8 | 8 -> 12 |
-| Draw distance; near trees; street furniture radius | 1150; 120; 160 m -> 1300; 145; 185 m | 1500; 160; 200 m -> 1800; 210; 250 m |
+| Draw distance; near trees; street furniture radius | 1150; 120; 160 m -> 1300; 145; 185 m | 1500; 160; 200 m -> 1650; 190; 230 m |
 | Clear-day haze (world/sky.js) | the full haze -> 18 % lighter on a clear day (any fog, rain or overcast brings it back) | the same |
 | Day grade (render/grade.js) | saturation 1.10, contrast 0.09 -> 1.16, 0.12 (all levels with the grade) | the same |
 
-Which of these need a restart (they are built at start): MSAA and alpha-to-coverage (QUALITY antialias),
+Which of these need a restart (they are built at start): MSAA and alpha-to-coverage (QUALITY antialias, High),
 the texture tier. The rest applies in play. The frame floor's steps work as before on
 top of them (`res85` of a 0.9 scene is 0.77 of the window). `node web/test/ultralook.mjs` takes the pictures
 (four scenes, High and Ultra, two window sizes, the floor off; `--floor 18` on the round 7 build gives the
