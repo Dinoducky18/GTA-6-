@@ -4,98 +4,98 @@
   [
    "engine (node)",
    "i4: level, peak, centroid, speed",
-   "-16.6 dBFS, -6.7 dBFS, 583 Hz, 48x real time",
+   "-16.6 dBFS, -6.7 dBFS, 583 Hz, 52x real time",
    "sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time",
    true
   ],
   [
    "engine (node)",
    "i6: level, peak, centroid, speed",
-   "-17.1 dBFS, -7.3 dBFS, 800 Hz, 103x real time",
+   "-17.1 dBFS, -7.3 dBFS, 800 Hz, 76x real time",
    "sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time",
    true
   ],
   [
    "engine (node)",
    "v6: level, peak, centroid, speed",
-   "-14.8 dBFS, -6.1 dBFS, 346 Hz, 56x real time",
+   "-14.8 dBFS, -6.1 dBFS, 346 Hz, 52x real time",
    "sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time",
    true
   ],
   [
    "engine (node)",
    "v8: level, peak, centroid, speed",
-   "-16.2 dBFS, -7.0 dBFS, 748 Hz, 94x real time",
+   "-16.2 dBFS, -7.0 dBFS, 748 Hz, 66x real time",
    "sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time",
    true
   ],
   [
    "engine (node)",
    "v8flat: level, peak, centroid, speed",
-   "-15.9 dBFS, -7.0 dBFS, 477 Hz, 359x real time",
+   "-15.9 dBFS, -7.0 dBFS, 477 Hz, 448x real time",
    "sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time",
    true
   ],
   [
    "engine (node)",
    "v10: level, peak, centroid, speed",
-   "-16.7 dBFS, -6.6 dBFS, 862 Hz, 333x real time",
+   "-16.7 dBFS, -6.6 dBFS, 862 Hz, 451x real time",
    "sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time",
    true
   ],
   [
    "engine (node)",
    "boxer6: level, peak, centroid, speed",
-   "-17.7 dBFS, -7.8 dBFS, 1035 Hz, 443x real time",
+   "-17.7 dBFS, -7.8 dBFS, 1035 Hz, 455x real time",
    "sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time",
    true
   ],
   [
    "engine (node)",
    "v12: level, peak, centroid, speed",
-   "-16.4 dBFS, -6.7 dBFS, 716 Hz, 454x real time",
+   "-16.4 dBFS, -6.7 dBFS, 716 Hz, 456x real time",
    "sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time",
    true
   ],
   [
    "engine (node)",
    "electric: level, peak, centroid, speed",
-   "-18.9 dBFS, -11.9 dBFS, 1331 Hz, 196x real time",
+   "-18.9 dBFS, -11.9 dBFS, 1331 Hz, 173x real time",
    "sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time",
    true
   ],
   [
    "engine (node)",
    "dieselhd: level, peak, centroid, speed",
-   "-15.6 dBFS, -5.0 dBFS, 373 Hz, 102x real time",
+   "-15.6 dBFS, -5.0 dBFS, 373 Hz, 112x real time",
    "sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time",
    true
   ],
   [
    "engine (node)",
    "bike4: level, peak, centroid, speed",
-   "-17.5 dBFS, -6.8 dBFS, 858 Hz, 676x real time",
+   "-17.5 dBFS, -6.8 dBFS, 858 Hz, 671x real time",
    "sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time",
    true
   ],
   [
    "engine (node)",
    "outboard: level, peak, centroid, speed",
-   "-14.3 dBFS, -6.2 dBFS, 338 Hz, 460x real time",
+   "-14.3 dBFS, -6.2 dBFS, 338 Hz, 587x real time",
    "sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time",
    true
   ],
   [
    "engine (node)",
    "airboat: level, peak, centroid, speed",
-   "-18.6 dBFS, -7.0 dBFS, 400 Hz, 71x real time",
+   "-18.6 dBFS, -7.0 dBFS, 400 Hz, 81x real time",
    "sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time",
    true
   ],
   [
    "engine (node)",
    "heli: level, peak, centroid, speed",
-   "-21.0 dBFS, -5.8 dBFS, 628 Hz, 161x real time",
+   "-21.0 dBFS, -5.8 dBFS, 628 Hz, 149x real time",
    "sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time",
    true
   ],
@@ -291,7 +291,7 @@
   [
    "clean",
    "r11_place_miami_night: peak, NaN",
-   "-13.3 dBFS, none",
+   "-17.5 dBFS, none",
    "below -1 dBFS, none",
    true
   ],
@@ -361,7 +361,7 @@
   [
    "clean",
    "r11_fader: peak, NaN",
-   "-12.9 dBFS, none",
+   "-29.1 dBFS, none",
    "below -1 dBFS, none",
    true
   ],
@@ -377,6 +377,27 @@
    "r11_radio: peak, NaN",
    "-18.1 dBFS, none",
    "below -1 dBFS, none",
+   true
+  ],
+  [
+   "cost",
+   "main thread: the audio update a frame in city (median / 99th percentile / worst)",
+   "0.000 / 0.300 / 1.50 ms over 608 frames",
+   "median under 0.5 ms, 99 % under 2 ms",
+   true
+  ],
+  [
+   "cost",
+   "main thread: the audio update a frame in r11_heavy (median / 99th percentile / worst)",
+   "0.100 / 0.500 / 3.60 ms over 533 frames",
+   "median under 0.5 ms, 99 % under 2 ms",
+   true
+  ],
+  [
+   "cost",
+   "main thread: the audio update a frame in r11_place_miami_night (median / 99th percentile / worst)",
+   "0.100 / 0.200 / 1.00 ms over 965 frames",
+   "median under 0.5 ms, 99 % under 2 ms",
    true
   ],
   [
@@ -571,7 +592,7 @@
   [
    "places",
    "miami_night: kind, level, bands 60-250 / 250-800 / 1.5-3.5 k / 4-7 k",
-   "deco, -28.9 dBFS, -31.0 / -36.8 / -58.3 / -69.1 dB",
+   "deco, -33.1 dBFS, -35.3 / -40.6 / -59.1 / -69.2 dB",
    "measured",
    true
   ],
@@ -676,7 +697,7 @@
   [
    "cost",
    "heavy traffic: render time against the sound's length (the game loop and the audio graph, software only)",
-   "3.52 s for 6 s (59 %)",
+   "3.49 s for 6 s (58 %)",
    "faster than real time",
    true
   ],
@@ -697,7 +718,7 @@
   [
    "mix",
    "faders: everything / ambience at zero / effects at zero too",
-   "-45.0 / -45.6 / -130.3 dBFS",
+   "-44.9 / -57.8 / -144.7 dBFS",
    "each step lower, silent at the end (below -60)",
    true
   ],

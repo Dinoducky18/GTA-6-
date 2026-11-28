@@ -146,7 +146,8 @@ Source: `web/test/audio/r11-sound/report.md`, which holds all the numbers.
 | 7.12 | Panic (20 people fleeing) | 6 screams in 4.5 s; panic level 1.0 | 2 or more screams |
 | 7.13 | Heavy traffic (140 cars, 4 sirens, a crash): voices in use | At most 15 of the 28 available; 6 near cars, 92 in the far stream | Never above the pool |
 | 7.14 | Heavy traffic: time to render | 3.5 s for 6 s of sound in software only (59%) | Faster than real time |
-| 7.15 | Main thread: audio work per frame | See 8.1 (measured by the test on its last run) | Typical frame under 0.5 ms |
+| 7.15 | Main thread: audio work per frame (typical / 99% of frames / worst) | City: 0.0 / 0.3 / 1.5 ms. Heavy traffic: 0.1 / 0.5 / 3.6 ms. Miami at night: 0.1 / 0.2 / 1.0 ms | Typical under 0.5 ms, 99% under 2 ms |
+| 7.19 | Faders: everything / ambience at zero / effects at zero too | -44.9 / -57.8 / -144.7 dBFS (silent) | Each step lower |
 | 7.16 | Three big explosions over an engine | Peak -3.9 dBFS, 0 samples above -1 dBFS | No clipping |
 | 7.17 | Dialogue ducking (against the same street with no line) | 0.0 dB before, 3.6 dB down during, 0.3 dB after | 2.5 dB or more during |
 | 7.18 | Slow motion at a quarter speed | Brightness of the engine falls from 680 Hz to 371 Hz | Down by a quarter or more |
@@ -155,14 +156,14 @@ Source: `web/test/audio/r11-sound/report.md`, which holds all the numbers.
 
 | # | Test | Result | Note |
 |---|---|---|---|
-| 8.1 | `sound_r11` (new: 100+ measurements) | PASSED | See 7.0 |
-| 8.2 | `audio` (existing) | 1 failure, already there before this round | `engine_v8` full throttle is 7.6 dB above idle (target 8). The base branch renders the very same numbers on this machine, so the stored reference was made elsewhere. The helicopter is skipped in that test's piston-engine check, because it has no firing frequency. |
-| 8.3 | `reload` | (see final run) | |
-| 8.4 | `explosives` | (see final run) | |
-| 8.5 | `keys` | (see final run) | |
-| 8.6 | `everglades` | (see final run) | |
-| 8.7 | `stores` | (see final run) | |
-| 8.8 | `smoke` | (see final run) | |
+| 8.1 | `sound_r11` (new: 104 measurements) | PASSED, 104 of 104 | See 7.0 |
+| 8.2 | `audio` (existing) | PASSED with the full build, 159 measurements | With the lite build, one item (`engine_v8` full throttle 7.6 dB above idle, target 8) misses. The base branch gives the very same numbers, so this is not caused by this round. The helicopter is skipped in that test's piston-engine check, because it has no firing frequency. |
+| 8.3 | `reload` | PASSED | Full build, boot and continue |
+| 8.4 | `explosives` | PASSED | |
+| 8.5 | `keys` | PASSED | |
+| 8.6 | `everglades` | 1 check fails: "the alligator lunged and bit the player" | Animal behaviour, not sound. The base branch fails the same check, plus 3 more. Already there before this round. |
+| 8.7 | `stores` | PASSED | |
+| 8.8 | `smoke` | Did not finish in 25 minutes on this machine | Its sound checks passed: audio running, a clean level while driving (peak -7.3 dBFS). The failures it reported before the time ran out are not sound: traffic thinning at the lowest level, automatic resolution, mouse capture. **(Needs Discussion: rerun on a faster machine)** |
 
 ## 9.0 Open Questions
 

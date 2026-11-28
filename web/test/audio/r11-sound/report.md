@@ -1,23 +1,23 @@
 # Round 11 sound: measurements
 
-Build: SBS-SandboxSimulator-lite.html. 101 measurements, 0 out of range.
+Build: SBS-SandboxSimulator-lite.html. 104 measurements, 0 out of range.
 
 | Group | What | Value | Expected | OK |
 |---|---|---|---|---|
-| engine (node) | i4: level, peak, centroid, speed | -16.6 dBFS, -6.7 dBFS, 583 Hz, 48x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
-| engine (node) | i6: level, peak, centroid, speed | -17.1 dBFS, -7.3 dBFS, 800 Hz, 103x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
-| engine (node) | v6: level, peak, centroid, speed | -14.8 dBFS, -6.1 dBFS, 346 Hz, 56x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
-| engine (node) | v8: level, peak, centroid, speed | -16.2 dBFS, -7.0 dBFS, 748 Hz, 94x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
-| engine (node) | v8flat: level, peak, centroid, speed | -15.9 dBFS, -7.0 dBFS, 477 Hz, 359x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
-| engine (node) | v10: level, peak, centroid, speed | -16.7 dBFS, -6.6 dBFS, 862 Hz, 333x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
-| engine (node) | boxer6: level, peak, centroid, speed | -17.7 dBFS, -7.8 dBFS, 1035 Hz, 443x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
-| engine (node) | v12: level, peak, centroid, speed | -16.4 dBFS, -6.7 dBFS, 716 Hz, 454x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
-| engine (node) | electric: level, peak, centroid, speed | -18.9 dBFS, -11.9 dBFS, 1331 Hz, 196x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
-| engine (node) | dieselhd: level, peak, centroid, speed | -15.6 dBFS, -5.0 dBFS, 373 Hz, 102x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
-| engine (node) | bike4: level, peak, centroid, speed | -17.5 dBFS, -6.8 dBFS, 858 Hz, 676x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
-| engine (node) | outboard: level, peak, centroid, speed | -14.3 dBFS, -6.2 dBFS, 338 Hz, 460x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
-| engine (node) | airboat: level, peak, centroid, speed | -18.6 dBFS, -7.0 dBFS, 400 Hz, 71x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
-| engine (node) | heli: level, peak, centroid, speed | -21.0 dBFS, -5.8 dBFS, 628 Hz, 161x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
+| engine (node) | i4: level, peak, centroid, speed | -16.6 dBFS, -6.7 dBFS, 583 Hz, 52x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
+| engine (node) | i6: level, peak, centroid, speed | -17.1 dBFS, -7.3 dBFS, 800 Hz, 76x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
+| engine (node) | v6: level, peak, centroid, speed | -14.8 dBFS, -6.1 dBFS, 346 Hz, 52x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
+| engine (node) | v8: level, peak, centroid, speed | -16.2 dBFS, -7.0 dBFS, 748 Hz, 66x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
+| engine (node) | v8flat: level, peak, centroid, speed | -15.9 dBFS, -7.0 dBFS, 477 Hz, 448x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
+| engine (node) | v10: level, peak, centroid, speed | -16.7 dBFS, -6.6 dBFS, 862 Hz, 451x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
+| engine (node) | boxer6: level, peak, centroid, speed | -17.7 dBFS, -7.8 dBFS, 1035 Hz, 455x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
+| engine (node) | v12: level, peak, centroid, speed | -16.4 dBFS, -6.7 dBFS, 716 Hz, 456x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
+| engine (node) | electric: level, peak, centroid, speed | -18.9 dBFS, -11.9 dBFS, 1331 Hz, 173x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
+| engine (node) | dieselhd: level, peak, centroid, speed | -15.6 dBFS, -5.0 dBFS, 373 Hz, 112x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
+| engine (node) | bike4: level, peak, centroid, speed | -17.5 dBFS, -6.8 dBFS, 858 Hz, 671x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
+| engine (node) | outboard: level, peak, centroid, speed | -14.3 dBFS, -6.2 dBFS, 338 Hz, 587x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
+| engine (node) | airboat: level, peak, centroid, speed | -18.6 dBFS, -7.0 dBFS, 400 Hz, 81x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
+| engine (node) | heli: level, peak, centroid, speed | -21.0 dBFS, -5.8 dBFS, 628 Hz, 149x real time | sounding (rms above -40), peak below -1 dBFS, no DC, faster than 20x real time | yes |
 | engine (node) | the two most alike classes (mean third-octave difference) | v8flat / v12: 2.9 dB | 1.5 dB or more apart: every class has its own spectrum | yes |
 | clean | r11_engine_i4: peak, NaN | -9.2 dBFS, none | below -1 dBFS, none | yes |
 | clean | r11_engine_i6: peak, NaN | -10.3 dBFS, none | below -1 dBFS, none | yes |
@@ -45,7 +45,7 @@ Build: SBS-SandboxSimulator-lite.html. 101 measurements, 0 out of range.
 | clean | r11_place_swamp_dawn: peak, NaN | -33.1 dBFS, none | below -1 dBFS, none | yes |
 | clean | r11_place_swamp_night: peak, NaN | -23.9 dBFS, none | below -1 dBFS, none | yes |
 | clean | r11_place_keys_day: peak, NaN | -25.6 dBFS, none | below -1 dBFS, none | yes |
-| clean | r11_place_miami_night: peak, NaN | -13.3 dBFS, none | below -1 dBFS, none | yes |
+| clean | r11_place_miami_night: peak, NaN | -17.5 dBFS, none | below -1 dBFS, none | yes |
 | clean | r11_crowd_0: peak, NaN | -32.3 dBFS, none | below -1 dBFS, none | yes |
 | clean | r11_crowd_3: peak, NaN | -28.2 dBFS, none | below -1 dBFS, none | yes |
 | clean | r11_crowd_12: peak, NaN | -26.1 dBFS, none | below -1 dBFS, none | yes |
@@ -55,9 +55,12 @@ Build: SBS-SandboxSimulator-lite.html. 101 measurements, 0 out of range.
 | clean | r11_blast: peak, NaN | -3.9 dBFS, none | below -1 dBFS, none | yes |
 | clean | r11_duck: peak, NaN | -24.2 dBFS, none | below -1 dBFS, none | yes |
 | clean | r11_duck_ref: peak, NaN | -23.9 dBFS, none | below -1 dBFS, none | yes |
-| clean | r11_fader: peak, NaN | -12.9 dBFS, none | below -1 dBFS, none | yes |
+| clean | r11_fader: peak, NaN | -29.1 dBFS, none | below -1 dBFS, none | yes |
 | clean | r11_slowmo: peak, NaN | -7.8 dBFS, none | below -1 dBFS, none | yes |
 | clean | r11_radio: peak, NaN | -18.1 dBFS, none | below -1 dBFS, none | yes |
+| cost | main thread: the audio update a frame in city (median / 99th percentile / worst) | 0.000 / 0.300 / 1.50 ms over 608 frames | median under 0.5 ms, 99 % under 2 ms | yes |
+| cost | main thread: the audio update a frame in r11_heavy (median / 99th percentile / worst) | 0.100 / 0.500 / 3.60 ms over 533 frames | median under 0.5 ms, 99 % under 2 ms | yes |
+| cost | main thread: the audio update a frame in r11_place_miami_night (median / 99th percentile / worst) | 0.100 / 0.200 / 1.00 ms over 965 frames | median under 0.5 ms, 99 % under 2 ms | yes |
 | engine (game) | i4: idle / full throttle level, centroid | -30.4 / -20.1 dBFS, 401 Hz | full throttle above -35 dBFS and above idle | yes |
 | engine (game) | i6: idle / full throttle level, centroid | -30.2 / -21.2 dBFS, 728 Hz | full throttle above -35 dBFS and above idle | yes |
 | engine (game) | v6: idle / full throttle level, centroid | -29.7 / -19.3 dBFS, 459 Hz | full throttle above -35 dBFS and above idle | yes |
@@ -85,7 +88,7 @@ Build: SBS-SandboxSimulator-lite.html. 101 measurements, 0 out of range.
 | places | swamp_dawn: kind, level, bands 60-250 / 250-800 / 1.5-3.5 k / 4-7 k | swamp, -48.9 dBFS, -59.4 / -55.5 / -53.5 / -57.1 dB | measured | yes |
 | places | swamp_night: kind, level, bands 60-250 / 250-800 / 1.5-3.5 k / 4-7 k | swamp, -43.6 dBFS, -48.2 / -46.8 / -53.7 / -57.9 dB | measured | yes |
 | places | keys_day: kind, level, bands 60-250 / 250-800 / 1.5-3.5 k / 4-7 k | key, -41.1 dBFS, -47.0 / -43.6 / -54.0 / -58.3 dB | measured | yes |
-| places | miami_night: kind, level, bands 60-250 / 250-800 / 1.5-3.5 k / 4-7 k | deco, -28.9 dBFS, -31.0 / -36.8 / -58.3 / -69.1 dB | measured | yes |
+| places | miami_night: kind, level, bands 60-250 / 250-800 / 1.5-3.5 k / 4-7 k | deco, -33.1 dBFS, -35.3 / -40.6 / -59.1 / -69.2 dB | measured | yes |
 | places | swamp by day: insects (4-7 kHz) against the city at noon | 9.7 dB | 6 dB or more | yes |
 | places | city at noon: the roar (60-250 Hz) against the swamp by day | 22.4 dB | 6 dB or more | yes |
 | places | swamp at night: frogs (250-800 Hz) against the swamp by day | 8.7 dB | 3 dB or more | yes |
@@ -100,8 +103,8 @@ Build: SBS-SandboxSimulator-lite.html. 101 measurements, 0 out of range.
 | crowd | police radio: calls from a patrol car 10 m away in 9 s, the radio band (0.42-2.9 kHz against 60-300 Hz) | 1 calls, 6.9 dB | 1 or more, band 0 dB or more | yes |
 | cost | heavy traffic: most voices busy at once / the pool | 15 / 28 | never above the pool | yes |
 | cost | heavy traffic: cars with a voice of their own, cars in the far stream, one-shots dropped by priority | 6, 92, 0 | at most 8 near, the rest in the stream | yes |
-| cost | heavy traffic: render time against the sound's length (the game loop and the audio graph, software only) | 3.52 s for 6 s (59 %) | faster than real time | yes |
+| cost | heavy traffic: render time against the sound's length (the game loop and the audio graph, software only) | 3.49 s for 6 s (58 %) | faster than real time | yes |
 | mix | three big explosions close by over an engine: peak, samples above -1 dBFS | -3.9 dBFS, 0 | below -1 dBFS, none | yes |
 | mix | dialogue ducking: the place lower than without the line, before / during / after it | -0.0 / 3.6 / 0.3 dB | about 0 before, 2.5 dB or more during, back within 1 dB after | yes |
-| mix | faders: everything / ambience at zero / effects at zero too | -45.0 / -45.6 / -130.3 dBFS | each step lower, silent at the end (below -60) | yes |
+| mix | faders: everything / ambience at zero / effects at zero too | -44.9 / -57.8 / -144.7 dBFS | each step lower, silent at the end (below -60) | yes |
 | mix | slow motion hook: centroid before / at a quarter speed | 680 / 371 Hz | down by a quarter or more | yes |
