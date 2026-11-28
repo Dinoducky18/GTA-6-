@@ -130,7 +130,7 @@ export class StreetEvents {
         if (g.noSwitch) return 'mission';
         if (g.activities && g.activities.current) return 'activity';
         if (g.sidelife && g.sidelife.cur) return 'activity';
-        if (g.phone && (g.phone.callT > 0 || (g.phone.svc && g.phone.svc.riding))) return 'phone';
+        if (g.phone && (g.phone.callT > 0 || (g.phone.svc && (g.phone.svc.riding || g.phone.svc.cab)))) return 'phone';      // (a call, or a cab booked on the phone)
         const C = g.crimes;
         if (C && ((C.busy && C.busy()) || C.freeze || (C.burglary && C.burglary.inside))) return 'crime';
         if (g.range && g.range.active) return 'range';
@@ -143,7 +143,7 @@ export class StreetEvents {
     // (what ends an event that is running: a mission, a race or a job starting, a cab ride from the phone, a new game)
     blocking() {
         const g = this.game;
-        return g.state === 'playing' && ((g.missions && g.missions.current) || g.noSwitch || (g.activities && g.activities.current) || (g.range && g.range.active) || (g.phone && g.phone.svc && g.phone.svc.riding));
+        return g.state === 'playing' && ((g.missions && g.missions.current) || g.noSwitch || (g.activities && g.activities.current) || (g.range && g.range.active) || (g.phone && g.phone.svc && (g.phone.svc.riding || g.phone.svc.cab)));
     }
     // the player's situation, as the events' table reads it
     situation() {
