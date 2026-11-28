@@ -250,6 +250,24 @@ export class FigurePool {
 class Frame { constructor() { this.p = new THREE.Vector3(); this.q = new THREE.Quaternion(); } }
 
 // Orientation whose -y axis lies along `dir` and whose z axis leans towards `fwd`.
+// The forward a limb's two bones are turned by: the trunk's forward, or, when the limb is bent, the
+// way it bends (the forearm's side of the upper arm; the side of the thigh opposite the shin), so
+// that the elbow or the knee bends about its own axis and the skin never twists there.
+// a, b, c: shoulder (hip), elbow (knee), hand (ankle); dir 1 for an arm, -1 for a leg. Writes into fwd.
+const _bend = new THREE.Vector3(), _lu = new THREE.Vector3(), _ll = new THREE.Vector3();
+function limbRef(fwd, a, b, c, dir) {
+    _lu.subVectors(b, a).normalize(); _ll.subVectors(c, b);
+    const low = _ll.length();
+    _ll.addScaledVector(_lu, -_ll.dot(_lu));
+    const l = _ll.length();
+    if (l < 1e-4 || low < 1e-4) return fwd;
+    _ll.multiplyScalar(dir / l);
+    // (straight: the trunk's forward; bent more than about 15 degrees: the bend's)
+    const w = Math.min(1, Math.max(0, (l / low - 0.1) / 0.2));
+    fwd.lerp(_ll, w);
+    if (fwd.lengthSq() < 1e-6) fwd.copy(_ll);
+    return fwd.normalize();
+}
 function boneQuat(out, dir, fwd) {
     _by.copy(dir).negate().normalize();
     _bx.crossVectors(_by, fwd);
@@ -392,8 +410,11 @@ export class Figure {
         const basis = (out, x, up) => { _bx.copy(x).normalize(); _bz.crossVectors(_bx, up).normalize(); _by.crossVectors(_bz, _bx); _bm.makeBasis(_bx, _by, _bz); return out.setFromRotationMatrix(_bm); };
         f.base.p.set(pt[0], pt[1] - D.hipH, pt[2]); f.base.q.identity();
         g(0, f.pelvis.p);
-        basis(f.pelvis.q, _v.subVectors(g(9, _v2), g(12, _v3)), _v4.subVectors(g(1, _v4), f.pelvis.p));
-        basis(f.chest.q, _v.subVectors(g(3, _v2), g(6, _v3)), _v4.subVectors(g(1, _v4), f.pelvis.p));
+        // (a sixteenth point, the middle of the spine, lets the back bend: the pelvis turns with the lower
+        // spine and the chest with the upper; with fifteen both follow the line from hips to neck)
+        const mid = pt.length >= 48;
+        basis(f.pelvis.q, _v.subVectors(g(9, _v2), g(12, _v3)), mid ? _v4.subVectors(g(15, _v4), f.pelvis.p) : _v4.subVectors(g(1, _v4), f.pelvis.p));
+        basis(f.chest.q, _v.subVectors(g(3, _v2), g(6, _v3)), mid ? _v4.subVectors(g(1, _v4), g(15, _bend)) : _v4.subVectors(g(1, _v4), f.pelvis.p));
         f.sp1.q.copy(f.pelvis.q).slerp(f.chest.q, 0.3); f.sp1.p.copy(D.sp1).applyQuaternion(f.pelvis.q).add(f.pelvis.p);
         f.sp2.q.copy(f.pelvis.q).slerp(f.chest.q, 0.65); f.sp2.p.copy(D.sp2).applyQuaternion(f.sp1.q).add(f.sp1.p);
         f.chest.p.copy(D.sp3).applyQuaternion(f.sp2.q).add(f.sp2.p);
@@ -408,7 +429,7 @@ export class Figure {
             const A = D.arm[t], cl = f[N.cl], ua = f[N.ua], fa = f[N.fa], hd = f[N.h], gp = f[N.g], i0 = t > 0 ? 3 : 6;
             cl.q.copy(f.chest.q); cl.p.copy(A.clav).applyQuaternion(f.chest.q).add(f.chest.p);
             ua.p.copy(A.sh).applyQuaternion(cl.q).add(cl.p);
-            const fwd = _v4.set(0, 0, 1).applyQuaternion(f.chest.q);
+            const fwd = limbRef(_v4.set(0, 0, 1).applyQuaternion(f.chest.q), g(i0, _v2), g(i0 + 1, _v3), g(i0 + 2, _bend), 1);
             boneQuat(ua.q, _v.subVectors(g(i0 + 1, _v2), g(i0, _v3)), fwd);
             fa.p.set(0, -A.upper, 0).applyQuaternion(ua.q).add(ua.p);
             boneQuat(fa.q, _v.subVectors(g(i0 + 2, _v2), g(i0 + 1, _v3)), fwd);
@@ -416,7 +437,7 @@ export class Figure {
             gp.p.set(0, -A.palm, 0).applyQuaternion(hd.q).add(hd.p); gp.q.copy(hd.q);
             const Lg = D.leg[t], th = f[N.th], sh = f[N.sh], ft = f[N.ft], toe = f[N.toe], j0 = t > 0 ? 9 : 12;
             th.p.copy(Lg.hip).applyQuaternion(f.pelvis.q).add(f.pelvis.p);
-            const pf = _v4.set(0, 0, 1).applyQuaternion(f.pelvis.q);
+            const pf = limbRef(_v4.set(0, 0, 1).applyQuaternion(f.pelvis.q), g(j0, _v2), g(j0 + 1, _v3), g(j0 + 2, _bend), -1);
             boneQuat(th.q, _v.subVectors(g(j0 + 1, _v2), g(j0, _v3)), pf);
             sh.p.set(0, -Lg.thigh, 0).applyQuaternion(th.q).add(th.p);
             boneQuat(sh.q, _v.subVectors(g(j0 + 2, _v2), g(j0 + 1, _v3)), pf);

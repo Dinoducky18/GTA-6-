@@ -43,6 +43,7 @@ import { installCrimes } from '../crime/crimes.js';
 import { installRoster } from './roster.js';
 import { installGlass } from './glass.js';
 import { installDeaths } from './deaths.js';
+import { installRagdolls } from './ragdollhooks.js';
 import { installReloads } from './reloads.js';
 import { Nav } from './nav.js';
 import { installAnimals } from '../world/animals/animals.js';      // ANIMALS HOOK
@@ -298,6 +299,7 @@ export class Game {
         installStores(this);      // the real stores and their catalogues (stores.js)
         installGlass(this);       // windows that crack and shatter (glass.js)
         installDeaths(this);      // dying by cause, taking cover from gunfire (deaths.js)
+        installRagdolls(this);    // bullets and blasts push the bodies that fall (ragdollhooks.js)
         installReloads(this);     // reloads, drawing and holstering, recoil, limping, falls (reloads.js)
         installAnimals(this);     // animals, placed by rule round the player (world/animals/)
         installHunting(this);     // hunting cabins in the forests (hunting.js)
