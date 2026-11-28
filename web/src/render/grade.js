@@ -73,13 +73,16 @@ uniform highp sampler2D tDepth; uniform vec4 uProj;
 uniform sampler2D tAO; uniform vec2 uAOSize; uniform float uAO;
 uniform sampler2D tBloom; uniform vec4 uB; uniform float uBloom; uniform vec2 uThreshold;
 uniform sampler2D tExposure; uniform float uExposure;
-uniform vec3 uLift; uniform vec3 uGamma; uniform vec3 uGain; uniform vec3 uLook;    // saturation, contrast, night tint
+uniform vec3 uLift; uniform vec3 uGamma; uniform vec3 uGain; uniform vec4 uLook;    // saturation, contrast, night tint, highlight roll-off
+uniform vec3 uSh; uniform vec3 uHi;                                    // split toning: added to the shadows, to the highlights
 uniform vec4 uLens;         // vignette, chromatic aberration, drops, grain
 uniform float uTime; uniform float uAspect;
 ${ACES_GLSL}
 vec3 sceneAt(vec2 uv) { return texture(tScene, min(uv * uS.xy, uS.zw)).rgb; }
 float linZ(float d) { float n = uProj.z, f = uProj.w; return (2.0 * n * f) / (f + n - (d * 2.0 - 1.0) * (f - n)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// interleaved gradient noise: a cheap pattern whose error is spread evenly (blue-noise-like) over the screen
+float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 vec2 hash2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
 // Drops on the lens: a grid of cells, some with a drop that sits a while and runs down.
 // Returns the offset to look through (xy) and how much of a drop there is (z).
@@ -152,15 +155,20 @@ void main() {
     c = c * uGain + uLift * (1.0 - c);
     c = pow(max(c, vec3(0.0)), 1.0 / uGamma);
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    // split toning: the shadows cool or violet, the highlights warm or pale, by time of day and weather;
+    // mid grey is left alone. Then the colours of very bright things give way to white (a film's shoulder)
+    c += uSh * (1.0 - smoothstep(0.0, 0.55, l)) + uHi * smoothstep(0.45, 1.0, l);
+    c = mix(c, vec3(l), uLook.w * smoothstep(0.7, 1.0, l));
     c = mix(vec3(l), c, uLook.x);
     c = mix(c, c * c * (3.0 - 2.0 * c), uLook.y);
     c *= mix(vec3(1.0), vec3(0.93, 0.98, 1.09), uLook.z * (1.0 - smoothstep(0.0, 0.45, l)));
-    // ---- vignette
-    c *= 1.0 - uLens.x * smoothstep(0.28, 1.0, r2);
-    // ---- grain (off unless asked for) and a dither that keeps skies from banding
-    float n = hash(gl_FragCoord.xy + fract(uTime) * 61.0);
-    c += (n - 0.5) * uLens.w * (0.4 + 0.6 * (1.0 - l));
-    c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+    // ---- vignette: round, soft in the middle, a little darker in the corners than before
+    float vg = smoothstep(0.2, 1.05, r2);
+    c *= 1.0 - uLens.x * (0.55 * vg + 0.45 * vg * vg);
+    // ---- grain (off unless asked for: the noise is not computed then) and a triangular dither of one step
+    // of the 8-bit picture, which keeps skies, fog and soft light from banding
+    if (uLens.w > 0.0) c += (hash(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) * uLens.w * (0.4 + 0.6 * (1.0 - l));
+    c += (ign(gl_FragCoord.xy) + ign(gl_FragCoord.yx + vec2(41.0, 17.0)) - 1.0) / 255.0;
     c = clamp(c, 0.0, 1.0);
     o = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));
 }`;
@@ -169,23 +177,15 @@ void main() {
 // to both ends, and blend across it by how near the closer end is.
 const FXAA_FRAG = /* glsl */`
 uniform sampler2D tSrc; uniform vec4 uA; uniform vec2 uTexel;      // one source texel in vUv units
-uniform float uSharp; uniform float uCubic;
+uniform float uSharp; uniform float uMode;      // uMode 1: no edge smoothing, one tap (Very low, or the filter switched off)
+// the last step of the picture before the canvas's 8 bits: a triangular dither of 0.6 of a step at the canvas's own pixels
+// (the composite's dither is at the scene's size, which a larger canvas then stretches)
+float ign2(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+vec3 fin(vec3 c) { return clamp(c + (ign2(gl_FragCoord.xy) + ign2(gl_FragCoord.yx + vec2(41.0, 17.0)) - 1.0) * (0.6 / 255.0), 0.0, 1.0); }
 vec4 src(vec2 uv) { return texture(tSrc, min(uv * uA.xy, uA.zw)); }
 vec3 at(vec2 t) { return texture(tSrc, min(t, uA.zw)).rgb; }
-// Catmull-Rom from five bilinear taps (the four corner taps of the 4 x 4 weigh almost
-// nothing and are left out): a sharper upscale than one bilinear tap, when the scene was
-// drawn smaller than the screen
-vec3 cubic(vec2 uv) {
-    vec2 ts = uTexel * uA.xy;
-    vec2 sp = uv * uA.xy / ts, tc = floor(sp - 0.5) + 0.5, f = sp - tc;
-    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
-    vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
-    vec2 w12 = w1 + w2, t12 = (tc + w2 / w12) * ts, t0 = (tc - 1.0) * ts, t3 = (tc + 2.0) * ts;
-    float a = w12.x * w0.y, b = w0.x * w12.y, c = w12.x * w12.y, d = w3.x * w12.y, e = w12.x * w3.y;
-    vec3 s = at(vec2(t12.x, t0.y)) * a + at(vec2(t0.x, t12.y)) * b + at(t12) * c + at(vec2(t3.x, t12.y)) * d + at(vec2(t12.x, t3.y)) * e;
-    return s / (a + b + c + d + e);
-}
 void main() {
+    if (uMode > 0.5) { o = vec4(fin(src(vUv).rgb), 1.0); return; }
     vec4 cm = src(vUv);
     float lM = cm.a;
     vec4 tN = src(vUv + vec2(0.0, uTexel.y)), tS = src(vUv - vec2(0.0, uTexel.y)), tE = src(vUv + vec2(uTexel.x, 0.0)), tW = src(vUv - vec2(uTexel.x, 0.0));
@@ -196,9 +196,12 @@ void main() {
         // no edge here: sharpen instead (the picture may have been drawn smaller than the screen);
         // the result stays between the darkest and the brightest neighbour, so nothing rings
         vec3 mn = min(cm.rgb, min(min(tN.rgb, tS.rgb), min(tE.rgb, tW.rgb))), mx = max(cm.rgb, max(max(tN.rgb, tS.rgb), max(tE.rgb, tW.rgb)));
-        vec3 cc = uCubic > 0.5 ? cubic(vUv) : cm.rgb;
-        vec3 c = cc + (cm.rgb * 4.0 - tN.rgb - tS.rgb - tE.rgb - tW.rgb) * uSharp;
-        o = vec4(clamp(c, mn, mx), 1.0); return;
+        vec3 cc = cm.rgb;
+        // contrast-adaptive: strongest where the local contrast is moderate, weaker where the pixel is
+        // already near black or white (no halos on bright edges, no hardening of soft gradients)
+        vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, 1e-3), 0.0, 1.0));
+        vec3 c = cc + (cm.rgb * 4.0 - tN.rgb - tS.rgb - tE.rgb - tW.rgb) * (uSharp * 1.8) * amp;
+        o = vec4(fin(clamp(c, mn, mx)), 1.0); return;
     }
     float lNE = src(vUv + uTexel).a, lSW = src(vUv - uTexel).a;
     float lNW = src(vUv + vec2(-uTexel.x, uTexel.y)).a, lSE = src(vUv + vec2(uTexel.x, -uTexel.y)).a;
@@ -235,16 +238,17 @@ void main() {
     off = max(off, sub * sub * 0.6);
     vec2 uvF = vUv;
     if (horz) uvF.y += off * stepLen; else uvF.x += off * stepLen;
-    o = vec4(src(uvF).rgb, 1.0);
+    o = vec4(fin(src(uvF).rgb), 1.0);
 }`;
 
 // Looks: lift, gamma, gain, saturation, contrast. A warm coast by day, gold at sunset,
 // cool and deep at night. Mixed by weights that follow the sun.
 const LOOKS = {
-    day: { lift: [0.000, 0.004, 0.010], gamma: [1.0, 1.0, 0.985], gain: [1.035, 1.0, 0.955], sat: 1.10, con: 0.09 },
-    sunset: { lift: [0.012, 0.000, 0.016], gamma: [1.02, 0.99, 0.96], gain: [1.08, 0.985, 0.88], sat: 1.14, con: 0.11 },
-    night: { lift: [0.000, 0.004, 0.016], gamma: [0.98, 1.0, 1.03], gain: [0.95, 0.99, 1.07], sat: 1.06, con: 0.12 },
-    neutral: { lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1], sat: 1, con: 0 },
+    // sh / hi: added to the shadows / the highlights of the picture (split toning); roll: the shoulder's pull of bright colours to white
+    day: { lift: [0.000, 0.003, 0.008], gamma: [1.0, 1.0, 0.985], gain: [1.04, 1.0, 0.955], sat: 1.16, con: 0.12, sh: [-0.006, 0.004, 0.014], hi: [0.016, 0.009, -0.012], roll: 0.18 },
+    sunset: { lift: [0.012, 0.000, 0.016], gamma: [1.02, 0.99, 0.96], gain: [1.08, 0.985, 0.88], sat: 1.14, con: 0.11, sh: [0.004, -0.006, 0.020], hi: [0.030, 0.012, -0.024], roll: 0.22 },
+    night: { lift: [0.000, 0.004, 0.016], gamma: [0.98, 1.0, 1.03], gain: [0.95, 0.99, 1.07], sat: 1.06, con: 0.12, sh: [-0.008, 0.002, 0.016], hi: [0.010, 0.004, -0.002], roll: 0.30 },
+    neutral: { lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1], sat: 1, con: 0, sh: [0, 0, 0], hi: [0, 0, 0], roll: 0 },
 };
 
 export class Grade {
@@ -263,15 +267,19 @@ export class Grade {
             tAO: { value: white }, uAOSize: { value: new THREE.Vector2(1, 1) }, uAO: { value: 0 },
             tBloom: { value: white }, uB: { value: new THREE.Vector4(1, 1, 1, 1) }, uBloom: { value: 0 }, uThreshold: { value: new THREE.Vector2(4, 2) },
             tExposure: { value: white }, uExposure: { value: 1 },
-            uLift: { value: new THREE.Vector3() }, uGamma: v3(), uGain: v3(), uLook: { value: new THREE.Vector3(1, 0, 0) },
+            uLift: { value: new THREE.Vector3() }, uGamma: v3(), uGain: v3(), uLook: { value: new THREE.Vector4(1, 0, 0, 0) },
             uLens: { value: new THREE.Vector4(0.16, 0, 0, 0) }, uTime: { value: 0 }, uAspect: { value: 1.78 },
         });
-        this.mFxaa = fs.material('fxaa', FXAA_FRAG, { tSrc: { value: null }, uA: { value: null }, uTexel: { value: new THREE.Vector2() }, uSharp: { value: 0 }, uCubic: { value: 0 } });
+        this.mFxaa = fs.material('fxaa', FXAA_FRAG, { tSrc: { value: null }, uA: { value: null }, uTexel: { value: new THREE.Vector2() }, uSharp: { value: 0 }, uMode: { value: 0 } });
         this.sharpen = 0;
-        this.cubic = false;                 // Catmull-Rom upscale (set while the scene is drawn smaller than the canvas)
+        this.plain = false;                 // the last pass is one tap, no edge smoothing (Very low: the grade runs at the scene's size, not the canvas's)
+
         this.mMeter = fs.material('exposure meter', METER_FRAG, { tScene: { value: null }, uS: { value: null } });
         this.mAdapt = fs.material('exposure adapt', ADAPT_FRAG, { tMeter: { value: null }, tPrev: { value: null }, uK: { value: new THREE.Vector4(1, 0.42, 0.7, 1.6) } });
         this.snap = true;
+        this.lookSnap = true;               // the next look is taken as it is (the first frame, the warm-up); after that it eases
+        this._lk = null;
+        this.mComposite.uniforms.uSh = { value: new THREE.Vector3() }; this.mComposite.uniforms.uHi = { value: new THREE.Vector3() };
     }
 
     allocate(W, H, fxaa, exposure) {
@@ -311,20 +319,32 @@ export class Grade {
         this.mComposite.uniforms.tExposure.value = next.texture;
     }
 
-    // The look for this moment. f: { day, sunset, night } weights (any sum), overcast 0..1.
-    setLook(f) {
+    // The look for this moment. f: { day, sunset, night } weights (any sum), overcast 0..1; wet 0..1 (a wet,
+    // grey day is cooler and paler); dt: the frame's length, s. The numbers ease towards what the weights ask
+    // for (a time constant of about a second: a cloud, the sun's setting or a shower never steps the picture).
+    setLook(f, dt = 0.016, wet = 0) {
         const u = this.mComposite.uniforms;
         const L = this.gradeOn ? LOOKS : { day: LOOKS.neutral, sunset: LOOKS.neutral, night: LOOKS.neutral };
         const wd = Math.max(0, f.day), ws = Math.max(0, f.sunset), wn = Math.max(0, f.night), sum = wd + ws + wn || 1;
+        const T = this._lk || (this._lk = { lift: new THREE.Vector3(), gamma: new THREE.Vector3(1, 1, 1), gain: new THREE.Vector3(1, 1, 1), sh: new THREE.Vector3(), hi: new THREE.Vector3(), look: new THREE.Vector4(1, 0, 0, 0), tmp: new THREE.Vector3(), tl: new THREE.Vector4() });
         const mix3 = (k, out) => out.set(
             (L.day[k][0] * wd + L.sunset[k][0] * ws + L.night[k][0] * wn) / sum,
             (L.day[k][1] * wd + L.sunset[k][1] * ws + L.night[k][1] * wn) / sum,
             (L.day[k][2] * wd + L.sunset[k][2] * ws + L.night[k][2] * wn) / sum);
-        mix3('lift', u.uLift.value); mix3('gamma', u.uGamma.value); mix3('gain', u.uGain.value);
-        // an overcast sky takes the colour out a little
-        const oc = f.overcast || 0;
-        const sat = (L.day.sat * wd + L.sunset.sat * ws + L.night.sat * wn) / sum, con = (L.day.con * wd + L.sunset.con * ws + L.night.con * wn) / sum;
-        u.uLook.value.set(1 + (sat - 1) * (1 - 0.6 * oc) - 0.06 * oc * (this.gradeOn ? 1 : 0), con, this.gradeOn ? wn / sum * 0.6 : 0);
+        const k = this.lookSnap ? 1 : 1 - Math.exp(-Math.min(dt, 0.25) / 0.9);
+        const go = (key, dst) => { mix3(key, T.tmp); dst.lerp(T.tmp, k); };
+        go('lift', u.uLift.value); go('gamma', u.uGamma.value); go('gain', u.uGain.value);
+        // an overcast sky takes the colour out a little, and a wet one takes the warmth: the highlights go
+        // cooler and the split toning less
+        const oc = f.overcast || 0, gr = this.gradeOn ? 1 : 0, cool = Math.min(1, oc * 0.6 + wet * 0.5);
+        go('sh', u.uSh.value); go('hi', u.uHi.value);
+        T.tmp.set(-0.012 * cool, 0.0, 0.012 * cool).multiplyScalar(gr);
+        // (the weather's cool shift goes on top of the eased split toning, itself eased by the overcast and wet it follows)
+        const sat = (L.day.sat * wd + L.sunset.sat * ws + L.night.sat * wn) / sum, con = (L.day.con * wd + L.sunset.con * ws + L.night.con * wn) / sum, roll = (L.day.roll * wd + L.sunset.roll * ws + L.night.roll * wn) / sum;
+        T.tl.set(1 + (sat - 1) * (1 - 0.6 * oc) - 0.06 * oc * gr - 0.05 * wet * gr, con, this.gradeOn ? wn / sum * 0.6 : 0, roll);
+        u.uLook.value.lerp(T.tl, k);
+        u.uHi.value.addScaledVector(T.tmp, k);
+        this.lookSnap = false;
     }
 
     // scene: the HDR Target; ao, bloom: Targets or null; out: null for the canvas.
@@ -341,7 +361,7 @@ export class Grade {
         this.fs.draw(this.mComposite, out);
         if (out) {
             const m = this.mFxaa.uniforms;
-            m.tSrc.value = this.ldr.texture; m.uA.value = this.ldr.st; m.uTexel.value.set(1 / this.ldr.w, 1 / this.ldr.h); m.uSharp.value = this.sharpen; m.uCubic.value = this.cubic ? 1 : 0;
+            m.tSrc.value = this.ldr.texture; m.uA.value = this.ldr.st; m.uTexel.value.set(1 / this.ldr.w, 1 / this.ldr.h); m.uSharp.value = this.sharpen; m.uMode.value = this.plain ? 1 : 0;
             this.fs.draw(this.mFxaa, null);
         }
     }

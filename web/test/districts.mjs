@@ -130,6 +130,44 @@ const buildAt = (x, z, timed) => {
     log(`runway: ${run.length} pieces in the chunk at its middle; height along it ${Math.min(...hs).toFixed(1)} to ${Math.max(...hs).toFixed(1)} m`);
     check(Math.max(...hs) - Math.min(...hs) < 2.5, 'the runway is not level');
 }
+// ---- the Everglades (world/everglades/): its size, the Tamiami Trail, the levees and canals,
+// its places, what stands on its chunks and how long a step of building one takes
+{
+    log(`the Everglades: ${plan.swampArea} km2 (water and all)`);
+    check(plan.swampArea >= 12, `the swamp is only ${plan.swampArea} km2`);
+    const trail = plan.edges.filter((e) => !e.ew && e.cls === 4 && Math.abs(plan.nodes[e.a].x - 4815) < 2);
+    const tlen = trail.reduce((s, e) => s + e.len, 0), xs = trail.map((e) => plan.nodes[e.a].x);
+    log(`US-41: ${trail.length} pieces, ${Math.round(tlen)} m, x from ${Math.min(...xs).toFixed(1)} to ${Math.max(...xs).toFixed(1)} (straight); road height ${Math.min(...trail.map((e) => plan.nodes[e.a].y)).toFixed(2)} m at least`);
+    check(tlen > 3500 && Math.max(...xs) - Math.min(...xs) < 0.5, 'US-41 is not a long straight highway');
+    check(trail.every((e) => plan.nodes[e.a].y >= 1.9), 'US-41 does not stand out of the water');
+    const levees = plan.edges.filter((e) => e.cls === 5 && ['glades', 'cypress', 'mangrove'].includes(DISTRICTS[e.district].kind));
+    log(`levee roads: ${levees.length} pieces, ${Math.round(levees.reduce((s, e) => s + e.len, 0))} m; canals ${plan.swampCanals.length}, culverts ${plan.culverts.length}, locks ${plan.locks.length}`);
+    check(levees.length > 40, 'too few levee roads');
+    const wetC = plan.swampCanals.filter((c) => plan.heightAt((c.x0 + c.x1) / 2, (c.z0 + c.z1) / 2) < -2).length;
+    check(plan.swampCanals.length > 50 && wetC > plan.swampCanals.length * 0.9, `the swamp's canals are not water (${wetC} of ${plan.swampCanals.length})`);
+    check(plan.culverts.length > 5 && plan.locks.length > 2, 'no culverts or locks');
+    const EV = C.everglades, want = ['visitor', 'gatorpark', 'dock', 'village', 'themepark', 'tradingpost', 'boardwalk', 'fishcamp', 'druglab', 'smugstrip'];
+    log(`swamp places: ${Object.keys(EV.places).join(', ')}; stilt shacks ${EV.shacks.length}; airboats ${EV.airboats.length}, buggies ${EV.buggies.length}`);
+    for (const k of want) check(!!EV.places[k], `no ${k} in the Everglades`);
+    check(EV.airboats.length >= 4 && EV.buggies.length >= 1, 'no airboats or buggies to rent');
+    // what a swamp chunk holds, and its longest step
+    const { TREE } = await import(src('world/lots.js'));
+    for (const [name, k] of [['glades', 'glades'], ['cypress', 'cypress'], ['mangrove', 'mangrove'], ['dock', null]]) {
+        const v = k ? plan.viewSpots[k] : EV.places.dock;
+        const types = {}; let longest = 0, n = 0;
+        for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+            const ch = C.newChunk(Math.floor(v.x / 200) + a, Math.floor(v.z / 200) + b);
+            for (let q = 0; q < 400; q++) { const t = performance.now(); const done = C.stepChunk(ch); longest = Math.max(longest, performance.now() - t); if (done) break; }
+            const t = performance.now(); C.plantChunk(ch); longest = Math.max(longest, performance.now() - t);
+            for (const tr of ch.trees) { types[tr.type] = (types[tr.type] || 0) + 1; n++; }
+        }
+        const nm = Object.fromEntries(Object.entries(TREE).map(([a, b]) => [b, a.toLowerCase()]));
+        log(`swamp ${name}, 3 x 3 chunks: trees ${n} (${Object.entries(types).map(([t, c]) => `${nm[t]} ${c}`).join(', ')}); longest step ${longest.toFixed(2)} ms`);
+        check(longest < 12, `swamp ${name}: a building step took ${longest.toFixed(1)} ms`);
+        check(n > 50, `swamp ${name}: almost nothing grows`);
+    }
+    check(plan.district(5100, -3000) !== 255 && ['glades', 'cypress'].includes(DISTRICTS[plan.district(5100, -3000)].kind), 'the middle of the swamp is not the Everglades');
+}
 // ---- things to do over the whole map (game/actsites.js): every land square has some,
 // each county its share, and the same places (and ids) every time
 {
@@ -161,6 +199,50 @@ const buildAt = (x, z, timed) => {
     for (const k of ['sprint', 'circuit', 'trial', 'drag', 'offroad', 'dirtbike', 'boatrace', 'airrace', 'flight', 'tow', 'ambulance', 'fire', 'bounty', 'rampage', 'lift', 'robbery', 'chase', 'meet', 'range', 'gym', 'hoops', 'golf', 'tennis', 'bowling', 'arcade', 'bar', 'club', 'cinema', 'fishing', 'hunt'])
         check(kinds[k] > 0, `no ${k} anywhere on the map`);
     check(ms < 1500, `placing them took ${ms} ms`);
+}
+// ---- the building kit (world/kit/): the records the generators leave and the placements the rules make are whole, near
+// their building and of pieces that exist; the kit's model file reads with every piece at both levels of detail
+{
+    const fs = await import('node:fs');
+    const { buildingKit } = await import(src('world/kit/rules.js'));
+    const { PIECE_NAMES, readScene, KIT } = await import(src('world/kit/pieces.js'));
+    const { frontFace } = await import(src('world/interiors/layout.js'));
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js').catch(() => ({}));
+    const glb = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'models', 'buildings', 'kit.glb');
+    if (GLTFLoader && fs.existsSync(glb)) {
+        const buf = fs.readFileSync(glb);
+        const gltf = await new Promise((res, rej) => new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '', res, rej));
+        const n = readScene(gltf.scene);
+        check(n === PIECE_NAMES.length, `kit.glb: ${n} of ${PIECE_NAMES.length} pieces`);
+        const tris = KIT.tris.map((t) => t[0] + t[1]).reduce((a, b) => a + b, 0);
+        log(`building kit: ${n} pieces, ${tris} triangles at both levels, ${buf.length} bytes`);
+        check(KIT.tris.every((t) => t[1] <= t[0]), 'a kit piece has more triangles at its simple level than at its detailed one');
+    } else log('building kit: (no GLTFLoader or no kit.glb: the model checks skipped)');
+    const ST = {};
+    let recs = 0, placed = 0, bad = 0, far = 0;
+    const counts = {};
+    const plan2 = new Plan(1); plan2.build();
+    const C2 = populate(plan2, 1, {});
+    for (const [x, z] of [[2, 625], [-648, 575], [977, 475], [plan2.viewSpots.suburb.x, plan2.viewSpots.suburb.z], [plan2.viewSpots.town.x, plan2.viewSpots.town.z], [plan2.viewSpots.farm.x, plan2.viewSpots.farm.z], [plan2.viewSpots.airport.x, plan2.viewSpots.airport.z]]) {
+        const ch = C2.newChunk(Math.floor(x / 200), Math.floor(z / 200)); while (!C2.stepChunk(ch)); C2.plantChunk(ch);
+        for (const r of ch.kit) {
+            recs++;
+            counts[PIECE_NAMES[r.p]] = (counts[PIECE_NAMES[r.p]] || 0) + 1;
+            if (!(r.p >= 0 && r.p < PIECE_NAMES.length) || ![r.x, r.y, r.z, r.yaw, r.sx, r.sy, r.sz].every(Number.isFinite)) bad++;
+            if (Math.hypot(r.x - ch.cx, r.z - ch.cz) > ch.rad + 60) far++;
+        }
+        for (const b of ch.boxes) {
+            for (const o of buildingKit(b, frontFace(plan2, b), ST, { windows: true })) {
+                placed++;
+                if (![o.x, o.y, o.z, o.yaw, o.sx, o.sy, o.sz].every(Number.isFinite) || o.sx <= 0 || o.sy <= 0) bad++;
+                if (Math.abs(o.x - b.x) > b.w / 2 + 3 || Math.abs(o.z - b.z) > b.d / 2 + 3 || o.y < b.y0 - 1 || o.y > b.y0 + b.h + 2) far++;
+            }
+        }
+    }
+    log(`building kit: ${recs} records from the generators (${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', ')}), ${placed} placements by rule in seven chunks`);
+    check(recs > 0 && placed > 0, 'the building kit has nothing to place');
+    check(bad === 0, `${bad} kit placements with a number that is not finite or a size that is not positive`);
+    check(far === 0, `${far} kit placements away from their building or chunk`);
 }
 log(fails ? `${fails} checks failed` : 'all checks passed');
 process.exit(fails ? 1 : 0);

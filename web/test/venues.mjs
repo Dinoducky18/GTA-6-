@@ -55,6 +55,9 @@ try {
     const ev = (fn, a) => page.evaluate(fn, a);
     const frames = () => ev(() => window.__NH.stats.frames);
     const waitFrames = async (n) => { const f0 = await frames(); await page.waitForFunction((f) => window.__NH.stats.frames >= f, f0 + n, { timeout: 400000 }); };
+    // (headless Chromium: mouse moves while the pointer is captured come in pairs that cancel out, which a real mouse
+    // does not do; the pointer is let go first, the way the game itself does it, so that it is not taken for Esc)
+    const mv = async (x, y) => { await ev(() => { if (document.pointerLockElement) { window.__NH.input.releasing = true; document.exitPointerLock(); } }); await page.mouse.move(x, y); };
     const until = (fn, a, ms = 240000) => page.waitForFunction(fn, a, { timeout: ms }).then(() => true).catch(() => false);
     // (the scene is drawn only for the pictures and the measurements: the game's own code then runs at full speed)
     const pic = async (name) => { if (!shotsDir) return; const was = await ev(() => { const g = window.__NH, w = !!g.noDraw; g.noDraw = false; return w; }); await waitFrames(3); await page.screenshot({ path: path.join(shotsDir, `${name}.png`) }); await ev((w) => { window.__NH.noDraw = w; }, was); };
@@ -80,7 +83,7 @@ try {
             bowlProto: g.venues.lib.Bowling.prototype, films: g.venues.lib.FILMS,
         };
     });
-    await page.mouse.move(480, 270);
+    await mv(480, 270);
     await ev(() => { window.__T.foot(); });
     await waitFrames(40);
     await ev(() => { window.__T.seqDone(); });
@@ -198,7 +201,7 @@ try {
             check('bar: the camera sways after a drink', dr > 0, `camera roll now ${roll.toFixed(3)} rad`);
             // darts: 301 down, three darts a turn
             const m0 = await money();
-            await page.mouse.move(480, 270);
+            await mv(480, 270);
             if (await startGame(s.bid, 'darts', 1, 'darts', 0.3)) {
                 await scale(0.03);
                 await pic('game_darts');
@@ -215,7 +218,7 @@ try {
                     const dx = (tx - st.ax) / 0.0011, dy = -(ty - st.ay) / 0.0011;
                     if (Math.abs(dx) + Math.abs(dy) > 3) {
                         const p = await ev(() => ({ x: window.__NH.input.mouseX, y: window.__NH.input.mouseY }));
-                        await page.mouse.move(Math.max(5, Math.min(955, p.x + dx)), Math.max(5, Math.min(535, p.y + dy)));
+                        await mv(Math.max(5, Math.min(955, p.x + dx)), Math.max(5, Math.min(535, p.y + dy)));
                         await waitFrames(2);
                         continue;
                     }
@@ -242,7 +245,7 @@ try {
                     if (Math.abs(d) > 0.012) {
                         const p = await ev(() => ({ x: window.__NH.input.mouseX, y: window.__NH.input.mouseY }));
                         const nx = p.x - d / 0.004;
-                        if (nx < 60 || nx > 900) await page.mouse.move(480, 270); else await page.mouse.move(nx, 270);
+                        if (nx < 60 || nx > 900) await mv(480, 270); else await mv(nx, 270);
                         await waitFrames(2);
                         continue;
                     }

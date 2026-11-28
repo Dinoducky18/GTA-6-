@@ -97,13 +97,15 @@ export class Places {
         if (!inf) return null;
         const d = inf.doors[0];
         const p = { kind, name, id, x: d.x + d.nx * 1.4, z: d.z + d.nz * 1.4, door: d, ...extra };
-        if (kind === 'gunstore' || kind === 'dealer') {
-            // lettering over the door
-            const text = name.toUpperCase();
-            const tex = makeTextTexture(text, { w: 1024, h: 128, bg: kind === 'gunstore' ? '#051A53' : '#F4F8FF', color: kind === 'gunstore' ? '#FFC837' : '#051A53', size: text.length > 18 ? 62 : 78 });
-            const w = Math.min(9, 0.42 * text.length + 1.2);
+        if (kind === 'gunstore' || kind === 'dealer' || extra.sign) {
+            // lettering over the door (extra.sign: { text, bg, color } for the shops of other systems)
+            const sg = extra.sign || {}, text = (sg.text || name).toUpperCase();
+            const tex = makeTextTexture(text, { w: 1024, h: 128, bg: sg.bg || (kind === 'gunstore' ? '#051A53' : '#F4F8FF'), color: sg.color || (kind === 'gunstore' ? '#FFC837' : '#051A53'), size: text.length > 18 ? 62 : 78 });
+            // (a brand's mark at each end of the board, when another system gives one: sg.logo, a canvas)
+            if (sg.logo && tex.image && tex.image.getContext) { const c2 = tex.image.getContext('2d'); for (const x of [8, 1024 - 120]) { c2.fillStyle = '#ffffff'; c2.fillRect(x, 8, 112, 112); c2.drawImage(sg.logo, x + 8, 16, 96, 96); } tex.needsUpdate = true; }
+            const w = Math.min(9, (0.42 * text.length + 1.2) * (sg.scale || 1));      // (sg.scale: the big stores' signs are bigger, game/stores.js)
             const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 8), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-            m.position.set(d.x + d.nx * 0.22, inf.ground + 3.05, d.z + d.nz * 0.22);
+            m.position.set(d.x + d.nx * 0.22, inf.ground + (sg.scale ? 3.75 : 3.05), d.z + d.nz * 0.22);      // (a bigger board above the awnings)
             m.rotation.y = Math.atan2(d.nx, d.nz);
             this.signs.add(m);
             p.sign = m;
@@ -131,7 +133,7 @@ export class Places {
             }
         };
         each(spots.gunshops, 'gunstore', 70, 2200, 260, 'Harbor Arms');
-        each(spots.police, 'police', 120, 4000, 500, 'Police station');
+        each(spots.police, 'police', 120, 4000, 500, 'Miami-Dade Police station');
         each(spots.hospitals, 'hospital', 200, 6000, 900, 'Hospital');
         // (a map built as the player goes: three dealer spots chosen by rule from its lots, which
         // are known before their buildings are; the building is picked when they arrive)

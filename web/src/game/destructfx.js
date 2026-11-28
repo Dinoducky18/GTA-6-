@@ -15,7 +15,7 @@ const CAPS = {
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 
 // Soft round sprites that face the camera: smoke and dust (blended) or flames (added).
-class Puffs {
+export class Puffs {
     constructor(scene, cap, additive) {
         this.cap = cap;
         const g = new THREE.InstancedBufferGeometry();

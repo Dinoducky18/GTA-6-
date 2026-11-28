@@ -23,16 +23,19 @@ import { buildSurfacesKtx2 } from './surfaces_ktx2.js';
 import { hasCodec } from './codecs.js';
 
 export const TEXTURE_TIERS = [
-    { name: 'colour only, 256', col: 256, hero: 256, nor: 0, ar: 0, aniso: 1, atlas: 256, model: 128, modelMaps: false },
+    { name: 'colour only, 256 (the most-seen surfaces, brick and the roads, at 512)', col: 256, hero: 512, nor: 0, ar: 0, aniso: 1, atlas: 256, model: 128, modelMaps: false },
     { name: '512', col: 512, hero: 512, nor: 256, ar: 256, aniso: 2, atlas: 512, model: 256, modelMaps: false },
-    { name: '1024 and 512', col: 512, hero: 1024, nor: 512, ar: 256, aniso: 4, atlas: 512, model: 512, modelDiv: 2, modelMaps: true },
-    { name: '2048 and 1024', col: 1024, hero: 2048, nor: 1024, ar: 512, aniso: 8, atlas: 1024, model: 1024, modelMaps: true },
+    // (round 8: High and Ultra filter at glancing angles as sharply as the chip allows, up to 16; the road and
+    // pavement seen along the street were a blur at 4)
+    { name: '1024 and 512', col: 512, hero: 1024, nor: 512, ar: 256, aniso: 16, atlas: 512, model: 512, modelDiv: 2, modelMaps: true },
+    { name: '2048 and 1024', col: 1024, hero: 2048, nor: 1024, ar: 512, aniso: 16, atlas: 1024, model: 1024, modelMaps: true },
 ];
 
 export function textureTier(settings) {
     const t = settings && settings.textureTier;
     if (Number.isInteger(t) && t >= 0 && t <= 3) return t;
-    return { low: 0, medium: 1, high: 2, ultra: 3 }[settings && settings.quality] ?? 2;
+    // (Very low is Low's textures: it had no entry and so took the default, tier 2, 1024 px and normal maps, 350 MB of texture memory for a picture drawn at 0.4 megapixels)
+    return { verylow: 0, low: 0, medium: 1, high: 2, ultra: 3 }[settings && settings.quality] ?? 2;
 }
 
 // Bytes of texture memory made here (with mipmaps), for the frame counter and reports.

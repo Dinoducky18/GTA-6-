@@ -1,26 +1,41 @@
 // Automatic settings. On the first start (and from "Detect my device" in the settings)
 // the game works out what it is running on, chooses settings by the device's name, then
 // measures real frames of the city and corrects the choice: the measurement decides, the
-// name is only the first guess. During play it keeps watching: if the frame rate stays
-// under about 38 a second although automatic resolution is already at its lowest, the
-// picture quality goes one level down (at most once every ten seconds, never up again
-// by itself, so it cannot swing to and fro).
+// name is only the first guess. During play it keeps watching and holds the frame rate
+// the player chose by its 1 % low (govern() below): what it lowers, in which order, and
+// when it goes back up.
 //
 // A setting the player changes by hand is marked in settings.manual and is left alone
 // from then on; "Detect my device" clears the marks. core/device.js holds the rules and
 // needs no browser; this file is the browser half.
 
 import { baseTier, refineTier, settingsForTier, describeDevice, touchOnly, DEVICE_VERSION, TUNED_KEYS, QUALITY_ORDER } from './device.js';
-import { QUALITY, saveSettings } from './settings.js';
+import { QUALITY, saveSettings, qualityOf } from './settings.js';
+import { FloorGovernor, FLOOR_FPS, STEPS, floorMode, floorTarget } from './floor.js';
 
 const TUNING_TEXT = 'Tuning the game for your device...';
 const RAIN_COUNT = { verylow: 1500, low: 2500, medium: 5000, high: 8000, ultra: 12000 };
-// The step down in play is decided by the 1 % low (the 99th percentile of the frame
-// intervals in a window of WINDOW seconds), not the average: a game that averages 55 a
-// second but stutters every second is not smooth. A window misses when its 1 % low is
-// over MISS times the frame time the limit asks for (at 60 a second: 26.7 ms); MISSES
-// windows in a row and the level goes one down. One good window resets the count.
-const WINDOW = 5, MISS = 1.6, MISSES = 3, STEP_PAUSE = 10;
+// Holding the frame rate in play. Every WINDOW seconds two numbers are taken of the frames
+// of that window: the 1 % low (the 99th percentile of the frame intervals) and how busy
+// the main thread was (the 95th and 99th percentile of the time a frame's own work took).
+// - A window MISSES when the 1 % low is under the target: the 99th percentile is over the
+//   longest an on-time frame stays on screen at this pace plus 0.6 of a refresh (60 on a
+//   60 Hz screen: 26.7 ms, a frame that took two refreshes; with no measured screen, MISS
+//   times the target's frame time), or when the main thread alone fills 85 % of the
+//   frame (TIGHT: the 1 % low is about to fall). MISSES windows in a row and something
+//   gives, at most once in STEP_PAUSE seconds:
+//     automatic resolution first (game.measure: it has to be at its floor);
+//     then, with the frame rate on Automatic, the next lower even rate (60 to 30);
+//     then the picture quality, one level; at the lowest, traffic and people thinned once.
+// - A window has room when no frame was late and the main thread's slowest 1 % of frames
+//   used under ROOM of the frame (a quality level up makes every frame dearer) or, for
+//   the frame rate, under ROOM_RATE of the shorter frame the higher rate has (the same
+//   work has to fit in it). After `hold` seconds of that (HOLD at first)
+//   the last thing given is taken back: a quality level, then the frame rate. The main
+//   thread's time cannot see the graphics chip's, so a step up that does not hold (a
+//   step down within FAIL seconds of it) doubles the wait before the next try, to HOLD_MAX.
+// One good window resets the count of missed ones and the other way round.
+const WINDOW = 5, MISS = 1.6, MISSES = 3, STEP_PAUSE = 10, TIGHT = 0.85, ROOM = 0.5, ROOM_RATE = 0.7, HOLD = 45, HOLD_MAX = 900, FAIL = 40;
 
 const media = (q) => { try { return !!(window.matchMedia && window.matchMedia(q).matches); } catch (e) { return false; } };
 
@@ -83,6 +98,15 @@ export class AutoTune {
         this.samples = new Float32Array(240);
         this.lowT = 0; this.sinceStep = STEP_PAUSE; this.playT = 0;
         this.win = new Float32Array(600); this.winN = 0; this.winT = 0; this.misses = 0; this.lastP99 = 0;
+        this.busy = new Float32Array(600); this.busyN = 0; this.lastBusy = 0;
+        this.goodT = 0; this.hold = HOLD; this.sinceUp = 1e9;
+        // the fast half: the 30 fps floor (core/floor.js), watching the last 2.5 s of frames
+        this.floor = new FloorGovernor({ apply: (level, knobs, why) => this.onFloor(level, knobs, why), cause: (ms) => { const g = this.game; return g && g.hitchCause ? g.hitchCause(ms) : ''; }, dropBoost: () => { const g = this.game; if (g && g.setBoost) { g.setBoost(1, 'floor'); const B = g.boostState; if (B) { if (g.realTime - B.raisedAt < 90) { B.ceiling = Math.max(1, B.max - 0.05); B.hold = Math.min(900, B.hold * 2); B.drops++; } B.goodFor = 0; } } } });
+        this.floor.configure(floorMode(settings), floorTarget(settings), settings.quality === 'high' || settings.quality === 'ultra');
+        this.floorOn = true;           // (a test that wants the tuner on and the floor off sets this false)
+        this.gpuSeen = -1;             // the chip timer's sample count last passed to the floor
+        this.floorRun = false; this.floorT = 0; this.floorFrames = 0;
+        this.toldLowered = false;
         this.game = null; this.ui = null;
         this.said = [];             // what the title screen was told (the test reads it)
         // the battery answers late; a low battery counts at the next detection
@@ -106,7 +130,7 @@ export class AutoTune {
         const s = this.settings;
         const b = baseTier(this.info);
         const from = ms > 0 && this.benchTier !== null ? this.benchTier : b.tier;
-        const tier = ms > 0 ? refineTier(from, ms, s.fpsCap ?? 60) : b.tier;
+        const tier = ms > 0 ? refineTier(from, ms, s.fpsCap > 0 ? s.fpsCap : 60) : b.tier;
         const want = settingsForTier(tier, this.info);
         for (const k of TUNED_KEYS) if (!s.manual[k]) s[k] = want[k];
         const chosen = {};
@@ -126,6 +150,9 @@ export class AutoTune {
         this.game = game; this.ui = ui;
         game.tuner = this;
         ui.extras = this;
+        // the floor's state from the last session, on the same device only (a new device starts from nothing)
+        const d = this.settings.device;
+        if (d && d.floor && !this.firstRun && !this.changedDevice && this.floor.load(d.floor)) game.applyFloor(this.floor.knobs, this.floor.level);
         this.applyEffects(game);
         ui.buildSettings();
         if (this.info.touchOnly) this.touchNote();
@@ -152,6 +179,8 @@ export class AutoTune {
     async detect() {
         if (this.bench || !this.game) return;
         this.settings.manual = {};
+        this.floor.load({ level: 0 });
+        if (this.game) this.game.applyFloor(this.floor.knobs, 0);
         const battery = this.info.batterySaver;
         this.info = probe();
         this.info.batterySaver = battery;
@@ -222,38 +251,159 @@ export class AutoTune {
             }
             return;
         }
-        this.govern(game, dt);
+        if (this.floorOn) this.floorTick(game, dt, cpuMs);
+        this.govern(game, dt, cpuMs);
     }
 
-    // During play: one quality level down when the 1 % low frame time misses the limit
-    // for a while (see WINDOW, MISS, MISSES), at most once in STEP_PAUSE seconds.
-    govern(game, dt) {
-        if (game.state !== 'playing') { this.playT = 0; this.winN = 0; this.winT = 0; return; }
+    // The floor sees every frame of play (and none of a pause, a shop or the title screen: the first
+    // 2 s after each are not looked at, they settle). Nothing here allocates.
+    floorTick(game, dt, cpuMs) {
+        const F = this.floor;
+        if (game.state !== 'playing') { this.floorRun = false; return; }
+        if (!this.floorRun) { this.floorRun = true; this.floorT = 0; F.reset(); }
+        this.floorT += dt;
+        if (this.floorT < 1.5) return;
+        const P = game.pacing, s = this.settings;
+        // (the mode and target from Settings, "Frame floor"; switching to Off gives everything back)
+        F.configure(floorMode(s), floorTarget(s), s.quality === 'high' || s.quality === 'ultra');
+        if (P && P.measured && (this.floorFrames & 63) === 0) F.setPeriod(P.period);
+        if ((this.floorFrames++ & 63) === 0) F.capped = this.goalFps(game) <= F.target + 1;
+        // the graphics chip's time (render/gputime.js): a new result only, -1 when there is none; game.fakeGpuMs
+        // (a number) stands in for it in a browser test (software drawing has no timer)
+        let gpu = -1;
+        if (typeof game.fakeGpuMs === 'number' && game.fakeGpuMs >= 0) gpu = game.fakeGpuMs;
+        else {
+            const gt = game.post && game.post.pipeline && game.post.pipeline.gpuT;
+            if (gt && gt.ok && gt.n > 0 && gt.samples !== this.gpuSeen) { this.gpuSeen = gt.samples; gpu = gt.ring[(gt.at + gt.ring.length - 1) % gt.ring.length]; }
+        }
+        F.push(Math.min(2, game.rawDt || dt) * 1000, cpuMs, gpu);
+    }
+
+    // The graphics chip's slowest 5 % of frames, ms (-1: not measured): render/gputime.js, or game.fakeGpuMs in a test.
+    gpuP95(game) {
+        if (typeof game.fakeGpuMs === 'number' && game.fakeGpuMs >= 0) return game.fakeGpuMs;
+        const gt = game.post && game.post.pipeline && game.post.pipeline.gpuT, gs = gt && gt.ok && gt.n >= 40 ? gt.stats() : null;
+        return gs ? gs.p95 : -1;
+    }
+
+    // The floor moved: tell the game, keep it with the settings, say so once.
+    onFloor(level, knobs, why) {
+        const game = this.game, s = this.settings;
+        if (!game) return;
+        game.applyFloor(knobs, level);
+        if (s.device) s.device.floor = this.floor.save();
+        saveSettings(s);
+        // (on Automatic the frame rate goes to an even 30 with the first step: a slow frame then
+        // takes its two refreshes and the picture is not drawn at two paces)
+        if (level > 0 && s.fpsCap === 'auto' && s.device && !(s.device.rung > 0)) { const pc = this.pace(game); if (pc.ladder.length > 1) { s.device.rung = 1; saveSettings(s); } }
+        if (this.ui) this.ui.buildSettings();
+        if (game.ui && why !== 'room') {
+            if (!this.toldLowered) { this.toldLowered = true; game.ui.message('Keeping the frame rate steady: picture quality lowered', 6); }
+        } else if (game.ui && level === 0) game.ui.message('Room to spare: picture quality back to what the settings say.', 5);
+    }
+
+    // The frame rate aimed at now: { cap: what the pacing is asked for (0: every refresh),
+    // fps: the rate that comes to on this screen, auto, rung, ladder }.
+    pace(game) {
+        const s = this.settings, P = game && game.pacing, c = s.fpsCap;
+        if (c === 'auto') {
+            const ladder = P ? P.ladder() : [{ target: 60, rate: 60, n: 1 }];
+            const rung = Math.max(0, Math.min(ladder.length - 1, (s.device && s.device.rung) | 0));
+            return { cap: ladder[rung].target, fps: ladder[rung].rate, auto: true, rung, ladder };
+        }
+        if (c > 0) { const p = P ? P.plan(c) : null; return { cap: c, fps: p && p.even ? p.rate : c, auto: false, rung: 0, ladder: null }; }
+        return { cap: 0, fps: 60, auto: false, rung: 0, ladder: null };
+    }
+    cap(game) { return this.pace(game).cap; }
+    goalFps(game) { return this.pace(game).fps; }
+
+    // What the settings say under "Frame rate": the screen, and what the choice comes to on it.
+    paceText(game) {
+        const P = game && game.pacing;
+        const F = this.floor, floor = F && F.mode === 'off' ? ' The frame floor is off: picture quality is never lowered to hold the slowest frames.' : ` The slowest 1 % of the frames is kept at ${F ? F.target : FLOOR_FPS} a second or better whatever is chosen here: if it falls under, picture quality is lowered step by step until it holds (and given back when there is room; Frame floor below says how).`;
+        return this.paceBase(game) + floor;
+    }
+    paceBase(game) {
+        const P = game && game.pacing;
+        if (!P || !P.measured) return 'Automatic takes the highest even rate this device holds (60, 45 or 30 a second, as the screen allows) and goes back up when there is room.';
+        const hz = Math.round(P.refreshHz), s = this.settings, pc = this.pace(game);
+        let t = `This screen shows ${hz} pictures a second. `;
+        if (s.fpsCap === 'auto') {
+            t += `Automatic: ${pc.ladder.map((r) => Math.round(r.rate)).join(', then ')} a second, the highest this device holds; now ${Math.round(pc.fps)}.`;
+        } else if (s.fpsCap > 0) {
+            const p = P.plan(s.fpsCap);
+            t += p.even ? (Math.abs(p.rate - s.fpsCap) > 1 ? `${s.fpsCap} comes to ${Math.round(p.rate)} a second on it (${p.n === 1 ? 'every picture' : `every ${p.n === 2 ? '2nd' : p.n === 3 ? '3rd' : p.n + 'th'} picture`}), evenly.` : `${s.fpsCap} a second is even on it.`)
+                : `${s.fpsCap} a second cannot be even on it (frames take turns of one and two pictures): ${P.ladder().map((r) => Math.round(r.rate)).join(' or ')} look smoother.`;
+        } else t += 'Unlimited draws every one of them.';
+        return t;
+    }
+
+    // During play: hold the frame rate by its 1 % low (see WINDOW and the rules above it).
+    govern(game, dt, cpuMs = -1) {
+        if (game.state !== 'playing') { this.playT = 0; this.winN = 0; this.winT = 0; this.busyN = 0; return; }
         const s = game.settings;
         this.playT += dt;
-        this.sinceStep += dt;
+        this.sinceStep += dt; this.sinceUp += dt;
         if (this.playT < 4) return;                          // the first seconds of play settle
         const raw = Math.min(2, game.rawDt || dt);
         if (this.winN < this.win.length) this.win[this.winN++] = raw * 1000;
+        if (cpuMs >= 0 && this.busyN < this.busy.length) this.busy[this.busyN++] = cpuMs;
         this.winT += raw;
         if (this.winT < WINDOW || this.winN < 20) return;
         const a = Array.from(this.win.subarray(0, this.winN)).sort((x, y) => x - y);
         const p99 = a[Math.min(a.length - 1, Math.floor(a.length * 0.99))];
-        this.lastP99 = p99;
-        this.winN = 0; this.winT = 0;
-        const goal = 1000 / (s.fpsCap > 0 ? Math.min(60, s.fpsCap) : 60);
+        const b = Array.from(this.busy.subarray(0, this.busyN)).sort((x, y) => x - y);
+        const hasBusy = b.length >= 20;
+        const b95 = hasBusy ? b[Math.floor(b.length * 0.95)] : 0, b99 = hasBusy ? b[Math.min(b.length - 1, Math.floor(b.length * 0.99))] : 0;
+        this.lastP99 = p99; this.lastBusy = b95;
+        const secs = this.winT;
+        this.winN = 0; this.winT = 0; this.busyN = 0;
+        const pc = this.pace(game), P = game.pacing;
+        const goal = 1000 / pc.fps;
+        // late: on screen for over half a refresh longer than an on-time frame at this pace
+        const late = pc.cap > 0 && P && P.measured ? P.plan(pc.cap).worst + 0.6 * P.period : goal * MISS;
         const minScale = Math.min(s.resScale, Math.max(0.45, s.resScale * 0.5));
         // (automatic resolution goes first: it is cheaper to lose pixels than a level)
         const atMin = !s.autoRes || game.resScale <= minScale + 0.011;
-        if (p99 > goal * MISS && atMin) this.misses++; else this.misses = 0;
+        const missed = p99 > late, tight = hasBusy && b95 > goal * TIGHT;
+        // (just after a step up one missed window is enough: a try that fails is over in five seconds)
+        const trial = this.sinceUp < FAIL;
+        if ((missed || tight) && atMin) this.misses += trial ? MISSES : 1; else this.misses = 0;
         this.lowT = this.misses * WINDOW;
-        if (this.misses < MISSES || this.sinceStep < STEP_PAUSE || s.manual.quality) return;
-        this.misses = 0; this.lowT = 0;
-        this.stepDown(game);
+        // room for the step up that would come next: its frame is the one to fit in
+        const up = this.nextUp(game, pc);
+        const roomy = !missed && hasBusy && up && b99 < (up.rung ? 1000 / pc.ladder[pc.rung - 1].rate * ROOM_RATE : goal * ROOM);
+        this.goodT = roomy ? this.goodT + secs : 0;
+        if (this.misses >= MISSES && this.sinceStep >= (trial ? WINDOW - 1 : STEP_PAUSE)) {
+            this.misses = 0; this.lowT = 0; this.goodT = 0;
+            // (a step up that did not hold: wait twice as long before the next try)
+            if (this.sinceUp < FAIL) this.hold = Math.min(HOLD_MAX, this.hold * 2);
+            this.stepDown(game, pc);
+        } else if (up && this.goodT >= this.hold && this.sinceStep >= STEP_PAUSE) {
+            this.goodT = 0;
+            this.stepUp(game, pc, up);
+        }
     }
 
-    stepDown(game) {
+    stepDown(game, pc = this.pace(game)) {
         const s = game.settings;
+        // the frame rate on Automatic: the next lower even rate first (the picture stays as it is)
+        if (pc.auto && pc.rung < pc.ladder.length - 1) {
+            if (!s.device) s.device = {};
+            s.device.rung = pc.rung + 1;
+            this.sinceStep = 0;
+            saveSettings(s);
+            if (this.ui) this.ui.buildSettings();
+            if (game.ui) game.ui.message(`Frame rate set to an even ${Math.round(pc.ladder[pc.rung + 1].rate)} a second to keep the game smooth. Settings can change it.`, 7);
+            return;
+        }
+        if (s.manual.quality) return;
+        // (the frame floor Off: the picture is never lowered; and a quality level down cannot help frames that are
+        // late on the main thread while the graphics chip's measured time is well inside the frame)
+        // (Gentle: only once the floor has nothing left that could help; Strict: as before)
+        const F = this.floor;
+        if (F && (F.mode === 'off' || (F.mode === 'gentle' && !F.exhausted))) return;
+        { const g95 = this.gpuP95(game); if (g95 >= 0 && g95 < (1000 / pc.fps) * 0.6) return; }
         const i = QUALITY_ORDER.indexOf(s.quality);
         const before = { quality: s.quality, resScale: s.resScale, shadows: s.shadows, drawDistance: s.drawDistance, traffic: s.traffic, people: s.people };
         let text = '';
@@ -278,6 +428,50 @@ export class AutoTune {
         saveSettings(s);
         this.apply();
         if (game.ui) game.ui.message(text, 7);
+    }
+
+    // What a step up would take back: { quality } (one level, or the thinning), { rung }
+    // (the frame rate, on Automatic), or null when nothing was given.
+    nextUp(game, pc = this.pace(game)) {
+        const s = game.settings, st = s.device && s.device.stepped;
+        if (st && !s.manual.quality) {
+            const i = QUALITY_ORDER.indexOf(s.quality), j = QUALITY_ORDER.indexOf(st.quality);
+            if (i >= 0 && i < j) {
+                // (a level whose shader programs this game was not started with waits for a restart)
+                const q = QUALITY_ORDER[i + 1];
+                let needs = false;
+                try { needs = !!(game.post && game.post.needsPrograms && game.post.needsPrograms(qualityOf({ ...s, quality: q, shadows: s.manual.shadows ? s.shadows : q === st.quality ? st.shadows : st.shadows && QUALITY[q].shadows }))); } catch (e) { needs = true; }
+                if (!needs) return { quality: q };
+            } else if (i === j && (s.traffic < st.traffic || s.people < st.people)) return { quality: s.quality, thin: true };
+        }
+        if (pc.auto && pc.rung > 0) return { rung: true };
+        return null;
+    }
+
+    stepUp(game, pc, up) {
+        const s = game.settings, st = s.device && s.device.stepped;
+        this.sinceStep = 0; this.sinceUp = 0;
+        if (up.rung) {
+            s.device.rung = pc.rung - 1;
+            saveSettings(s);
+            if (this.ui) this.ui.buildSettings();
+            if (game.ui) game.ui.message(`Room to spare: frame rate back to ${Math.round(pc.ladder[pc.rung - 1].rate)} a second.`, 5);
+            return;
+        }
+        const last = up.thin || up.quality === st.quality;
+        if (up.thin) { s.traffic = st.traffic; s.people = st.people; } else {
+            const p = QUALITY[up.quality];
+            s.quality = up.quality;
+            // back to how it was before the first step, or to this level's own figures on the way there
+            if (!s.manual.resScale) s.resScale = last ? st.resScale : Math.min(st.resScale, p.resScale);
+            if (!s.manual.shadows) s.shadows = last ? st.shadows : st.shadows && p.shadows;
+            if (!s.manual.drawDistance) s.drawDistance = last ? st.drawDistance : Math.min(st.drawDistance, p.drawDistance);
+            if (last) { s.traffic = st.traffic; s.people = st.people; }
+        }
+        if (last && s.traffic >= st.traffic && s.people >= st.people) s.device.stepped = null; else st.to = s.quality;
+        saveSettings(s);
+        this.apply();
+        if (game.ui) game.ui.message(up.thin ? 'Room to spare: traffic and people back to full.' : `Room to spare: picture quality back to ${s.quality === 'verylow' ? 'very low' : s.quality}.`, 5);
     }
 
     // The undo for stepDown: back to how it was before, and the quality stays (by hand).
@@ -305,9 +499,9 @@ export class AutoTune {
 
     // "Effects": full, or reduced (half the rain streaks, hardly any camera shake).
     applyEffects(game) {
-        const reduced = game.settings.effects === 'reduced';
-        const base = RAIN_COUNT[game.quality.name] || 6000;
-        if (game.world && game.world.rain) game.world.rain.count = reduced ? Math.round(base * 0.5) : base;
+        const reduced = (game.eff || game.settings).effects === 'reduced';
+        const base = (RAIN_COUNT[game.quality.name] || 6000) * (game.floorK ? game.floorK.weather : 1);
+        if (game.world && game.world.rain) game.world.rain.count = reduced ? Math.round(base * 0.5) : Math.round(base);
         if (game.rig) game.rig.shakeScale = reduced ? 0.3 : 1;
     }
 
@@ -340,6 +534,9 @@ export class AutoTune {
         wrap.appendChild(buttons); wrap.appendChild(text);
         row('This device', wrap);
         row('Effects', select('effects', ['full', 'reduced'], ['Full', 'Reduced: half the rain, hardly any camera shake']));
+        // the frame floor (core/floor.js): what may be taken away to hold the slowest frames
+        row('Frame floor', select('frameFloor', ['gentle', 'strict', 'off'], ['Gentle: only what is proven to help, never under 70 % of the picture', 'Strict: anything, in a fixed order (picture down to 40 %)', 'Off: never lower the picture']));
+        row('Floor target', select('floorTarget', [30, 60], ['30 frames a second', '60 frames a second']));
     }
 
     summary() {
@@ -348,7 +545,12 @@ export class AutoTune {
         let t = describeDevice(d);
         const by = TUNED_KEYS.filter((k) => s.manual[k]);
         if (by.length) t += ` Changed by hand since and left alone: ${by.map((k) => HAND[k] || k).join(', ')}.`;
-        if (d.stepped) t += ` Lowered during play from ${d.stepped.quality} to ${d.stepped.to} because the slowest 1 % of the frames stayed over ${MISS} times the frame-rate limit's frame time.`;
+        if (d.stepped) t += ` Lowered during play from ${d.stepped.quality} to ${d.stepped.to} because the slowest 1 % of the frames stayed under the frame rate chosen; it goes back up by itself when there is room.`;
+        if (this.floor && this.floor.level > 0) {
+            const F = this.floor, last = STEPS[F.taken[F.taken.length - 1]], sm = F.summary();
+            t += ` To keep the slowest 1 % of frames at ${F.target} a second the game has given up ${F.level} quality step${F.level === 1 ? '' : 's'} (${sm.gpu.length} for the graphics chip, ${sm.cpu.length} for the processor; the last: ${last ? last.text : '-'}); they come back one at a time when there is room.`;
+        }
+        if (s.fpsCap === 'auto' && d.rung > 0 && this.game) { const pc = this.pace(this.game); t += ` Frame rate held at an even ${Math.round(pc.fps)} a second because ${Math.round(pc.ladder[0].rate)} could not be kept.`; }
         return t;
     }
 

@@ -4,10 +4,18 @@
 //
 //   node web/test/budget.mjs [--html web/dist/NeonHarbor-lite.html] [--quality low,medium,high,ultra]
 //        [--w 480 --h 270] [--frames 4] [--out web/test/shots/budget_report.json]
+//        [--at oceanDrive|brickell|downtownMiami|x,z]   the views at another place than Downtown Core
+//        [--script 1 [--scriptframes 1500] [--views none]]   the frame-time budget as well, or alone:
+//        the game's own work in a frame (script time, frames over 8 ms, the worst frame, garbage)
+//        with nothing drawn, against BUDGET[level].scriptMs, over8, worstMs and allocKB. Times
+//        depend on the machine: the budgets are for the build machine and have room in them.
 //
-// Views (all by day, clear, from a fixed camera): 'street' (a Downtown street at eye
+// Views (all by day, clear, from a fixed camera; 'swamp' and 'swamphigh': the Everglades at
+// (5000, -2700), eye height and 40 m up): 'street' (a Downtown street at eye
 // height, the view of web/test/render.mjs), 'chase' (behind and above the player's car)
-// and 'high' (40 m over Downtown, looking along it: the worst case for draw distance).
+// and 'high' (40 m over Downtown, looking along it: the worst case for draw distance);
+// with --views also 'bridge' and 'bridgehigh' (the Florida Keys: on the Seven Mile Bridge's
+// deck looking west down the chain, and 40 m over it).
 // Every renderer.render() of a frame is counted, shadow maps (and the wet-road mirror
 // when it runs) included, so the same script also measures builds without the
 // frame pipeline (an older build: the 'before' figures).
@@ -24,6 +32,7 @@ try { playwright = require('playwright'); } catch (e) {
     playwright = require(path.join(execSync('npm root -g').toString().trim(), 'playwright'));
 }
 const here = path.dirname(fileURLToPath(import.meta.url));
+const { RECORD, AUTOPILOT, analyse } = await import(pathToFileURL(path.join(here, 'lib', 'frames.mjs')).href);
 const { BUDGET } = await import(pathToFileURL(path.join(here, '..', 'src', 'core', 'settings.js')).href);
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : def; };
 fs.mkdirSync(path.join(here, 'shots'), { recursive: true });
@@ -31,9 +40,11 @@ const html = path.resolve(arg('html', path.join(here, '..', 'dist', 'NeonHarbor-
 if (!fs.existsSync(html)) { console.error(`${html} is missing: run node web/build.mjs --lite first`); process.exit(2); }
 const levels = arg('quality', 'verylow,low,medium,high,ultra').split(',');
 const W = Number(arg('w', 480)), H = Number(arg('h', 270)), FRAMES = Number(arg('frames', 4));
-const VIEWS = arg('views', 'street,chase,high').split(',');
+const VIEWS = arg('views', 'street,chase,high').split(',').filter((v) => v && v !== 'none');
+// --script 1: also the frame-time budget (the game's own work, nothing drawn); --views none for that alone
+const doScript = arg('script', '0') === '1', SCRIPT_FRAMES = Number(arg('scriptframes', 1500));
 
-const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info'] });
 const kill = setTimeout(() => { console.error('[budget] timed out'); process.exit(3); }, Number(arg('minutes', 40)) * 60000);
 const report = { html: path.basename(html), width: W, height: H, levels: {} };
 let over = 0;
@@ -53,6 +64,7 @@ try {
                     const l = gl.getExtension('WEBGL_lose_context'); if (l) l.loseContext();
                 }
                 s.device = { v: 1, raw: name, ms: 5, tier: 4, base: 4, chosen: {}, stepped: null };
+                try { Element.prototype.requestPointerLock = function () { return Promise.reject(new Error('no pointer lock in this test')); }; } catch (e) { /* as it is */ }
                 for (const k of ['neonharbor.save.v1', 'sbs.save.v1']) localStorage.removeItem(k);
                 for (const k of ['neonharbor.settings.v1', 'sbs.settings.v1']) localStorage.setItem(k, JSON.stringify(s));
             } catch (e) { /* the game copes */ }
@@ -82,11 +94,29 @@ try {
             };
         });
         const waitFrames = async (n) => { const f0 = await page.evaluate(() => window.__NH.stats.frames); await page.waitForFunction((f) => window.__NH.stats.frames >= f, f0 + n, { timeout: 1800000, polling: 200 }); };
-        const view = (kind) => page.evaluate((kind) => {
+        const view = (kind) => page.evaluate(([kind, at]) => {
             const g = window.__NH, plan = g.world.plan;
-            const nr = plan.nearestRoad(2, 625, 900), e = nr.edge, A = plan.nodes[e.a], B = plan.nodes[e.b];
+            // (the Everglades: a fixed spot in the south of Cedar Fork, the same coordinates as the
+            // farmland that was there, at eye height and from 40 m, looking south-east over it)
+            if (kind === 'swamp' || kind === 'swamphigh') {
+                const x = 5000, z = -2700, gy = Math.max(0, g.world.groundAt(x, z));
+                g.debugCam = { x, y: gy + (kind === 'swamp' ? 1.9 : 40), z, yaw: 2.4, pitch: kind === 'swamp' ? -0.04 : -0.22 };
+                const hud = document.getElementById('hud'); if (hud) hud.style.visibility = 'hidden';
+                g.hour = 13; g.settings.dayMinutes = 100000;
+                g.world.weather.setting = 'clear'; g.world.weather.set('clear', true); g.world.weather.wet = 0;
+                return;
+            }
+            // (--at: another place than Downtown Core's street, by name of the plan's view spots or as x,z)
+            const sp = /^-?[\d.]+,-?[\d.]+$/.test(at) ? { x: +at.split(',')[0], z: +at.split(',')[1] } : (plan.viewSpots || {})[at];
+            const nr = plan.nearestRoad(sp ? sp.x : 2, sp ? sp.z : 625, 900), e = nr.edge, A = plan.nodes[e.a], B = plan.nodes[e.b];
             const len = Math.hypot(B.x - A.x, B.z - A.z) || 1, yaw = Math.atan2(B.x - A.x, B.z - A.z);
-            if (kind === 'chase') {
+            if (kind === 'bridge' || kind === 'bridgehigh') {
+                // the Florida Keys: on the Seven Mile Bridge's deck looking west along it (lots of
+                // water, the far view down the chain), or 40 m over it
+                const z = plan.nodes[plan.gridNode[332 * 299 + 140]].z, x = -400;
+                const y = kind === 'bridge' ? plan.deckAt(x, z) + 1.9 : plan.deckAt(x, z) + 40;
+                g.debugCam = { x, y, z: z + 1.8, yaw: -Math.PI / 2, pitch: kind === 'bridge' ? -0.03 : -0.2 };
+            } else if (kind === 'chase') {
                 const v = g.vehicle || g.ownCar, p = v.pos || v.group.position;
                 const f = v.forward ? v.forward(new p.constructor()) : { x: 0, z: 1 };
                 const a = Math.atan2(f.x, f.z);
@@ -98,7 +128,7 @@ try {
             const hud = document.getElementById('hud'); if (hud) hud.style.visibility = 'hidden';
             g.hour = 13; g.settings.dayMinutes = 100000;
             g.world.weather.setting = 'clear'; g.world.weather.set('clear', true); g.world.weather.wet = 0;
-        }, kind);
+        }, [kind, arg('at', '2,625')]);
         const sample = async (n) => {
             const a = await page.evaluate(() => ({ ...window.__acc, f: window.__NH.stats.frames }));
             await waitFrames(n);
@@ -111,6 +141,9 @@ try {
         const out = report.levels[level] = { views: {} };
         for (const v of VIEWS) {
             await view(v);
+            await waitFrames(3);
+            // (wait until the land round the camera has been built: a place far from the start)
+            for (let k = 0; k < 600; k++) { if (await page.evaluate(() => { const st = window.__NH.world.stream; return !st || st.idle; })) break; await waitFrames(2); }
             await waitFrames(3);
             // one frame at a time as well, to find the worst frame of the shadow rotation
             let worst = null;
@@ -260,6 +293,22 @@ try {
             });
             console.log(`[budget] ${level} new programs are used by: ${who}`);
             console.log(`[budget] ${level} stepped down: ${before.size} -> ${after.length} programs; new: ${fresh.map(diff).join(' || ')}`);
+        }
+        if (doScript) {
+            // the game's own work in a frame, nothing drawn, the player's car driving itself through
+            // the city: script time, long frames and garbage against BUDGET[level]
+            await page.evaluate(RECORD, { drawEvery: 0 });
+            await page.evaluate(AUTOPILOT);
+            await page.evaluate(() => { const g = window.__NH; g.debugCam = null; g.noDraw = true; g.settings.dayMinutes = 12; if (g.mode !== 'drive') g.enterVehicle(g.ownCar, true); });
+            await waitFrames(90);
+            await page.evaluate(() => window.__R.begin('city, driving'));
+            await waitFrames(SCRIPT_FRAMES);
+            const sc = analyse(await page.evaluate(() => window.__R.take()))[0];
+            const B = BUDGET[level] || {};
+            out.script = { frames: sc.frames, median: sc.median, p99: sc.p99, worst: sc.worst, over8PerMin: sc.over8PerMin, allocKB: sc.allocKB };
+            console.log(`[budget] ${level} script: ${sc.frames} frames, median ${sc.median.toFixed(2)} ms (budget ${B.scriptMs}), 99 % ${sc.p99.toFixed(1)} ms, frames over 8 ms ${sc.over8PerMin.toFixed(1)} a minute (budget ${B.over8}), worst ${sc.worst.toFixed(1)} ms (budget ${B.worstMs}), ${sc.allocKB.toFixed(0)} KB allocated a frame (budget ${B.allocKB})`);
+            for (const l of sc.long.slice().sort((a, b) => b.script - a.script).slice(0, 5)) console.log(`[budget]   ${l.script.toFixed(1)} ms: ${l.parts.slice(0, 4).map((p) => `${p[0]} ${p[1]}`).join(', ')}${l.note ? ' | ' + l.note : ''}`);
+            if (B.scriptMs && (sc.median > B.scriptMs || sc.over8PerMin > B.over8 || sc.worst > B.worstMs || sc.allocKB > B.allocKB)) { over++; console.log(`[budget] ${level}: the game's own work in a frame is over its budget`); }
         }
         const pr = await page.evaluate(() => { const g = window.__NH; return g.post && g.post.report ? g.post.report() : null; });
         if (pr) out.passes = pr.passes.filter((p) => p.ran).map((p) => `${p.name} ${p.calls}/${Math.round(p.triangles / 1000)}k`).join(', ');

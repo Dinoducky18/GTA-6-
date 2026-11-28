@@ -369,6 +369,13 @@ function longGun(g, m, a, out) {
     } else if (hs === 'f') b(rw, hh * 0.8, hl, 0, by - hh * 0.5, hz, hcol, hmat);
     else if (hs === 'h') { b(rw, hh * 0.6, hl, 0, by - hh * 0.36, hz, hcol, hmat); b(0.03, 0.012, hl, 0, by + 0.022, hz, mc, mm); }
     const bEnd = z1 + hl + bl;
+    if (m.rot) {
+        // a rotary gun: barrels round one axis, held by a clamp at the muzzle and one half way
+        const n = m.rot, R = br * 2.6, bc = mc === BLK ? 0x2a2c30 : mc;
+        for (let i = 0; i < n; i++) { const an = i / n * Math.PI * 2; g.cz(br * 0.62, hl + bl, Math.cos(an) * R, by + Math.sin(an) * R, z1 + (hl + bl) / 2, bc, mm); }
+        g.cz(R + br * 1.1, 0.014, 0, by, z1 + hl + bl - 0.006, mc, mm); g.cz(R + br * 1.1, 0.012, 0, by, z1 + hl + bl * 0.45, mc, mm);
+        g.cz(br * 1.1, hl + bl, 0, by, z1 + (hl + bl) / 2, mc, mm);
+    } else
     g.cz(br, hl + bl, 0, by, z1 + (hl + bl) / 2, mc === BLK ? 0x2a2c30 : mc, mm);
     if (m.flute) for (let i = 0; i < 4; i++) g.cz(br * 1.2, 0.012, 0, by, z1 + hl + bl * (0.15 + i * 0.2), BLK);
     if (m.gas) { const gy = m.gasY ?? 0.026; g.cz(0.0075, m.gas, 0, by + gy, z1 + m.gas / 2, mc, mm); b(0.014, Math.abs(gy) + 0.012, 0.018, 0, by + gy / 2, z1 + m.gas, mc, mm); }
@@ -489,6 +496,10 @@ function handTool(g, m, out) {
         g.cz(0.03, 0.17, 0, 0, 0.05, 0x2e6fd0, M_BRIGHT); g.cz(0.031, 0.03, 0, 0, 0.05, WHITE, M_POLY); g.cz(0.024, 0.02, 0, 0, 0.145, STEEL, M_BRIGHT);
         g.cz(0.012, 0.03, 0, 0, 0.17, WHITE, M_POLY); b(0.008, 0.014, 0.008, 0, 0.012, 0.175, RED, M_POLY);
         tip = 0.18;
+    } else if (EX_HAND[t]) {
+        // what is thrown and placed (game/ordnance.js)
+        const r = EX_HAND[t](g, b);
+        tip = r[0]; y = r[1] || 0;
     } else {
         // lock picks: a tension wrench and a rake
         b(0.004, 0.012, 0.13, 0.006, 0, 0.06, STEEL, M_BRIGHT); b(0.004, 0.012, 0.03, 0.006, 0.012, 0.12, STEEL, M_BRIGHT, -1.2);
@@ -496,6 +507,56 @@ function handTool(g, m, out) {
         tip = 0.15;
     }
     out.muzzle = { y, z: tip }; out.sightY = 0.05; out.support = 0.1; out.hand = t;
+}
+
+// Grenades, charges and mines in the hand (and in flight or stuck where they were put:
+// game/ordnance.js uses the same meshes). Each returns [tip, y].
+const OD = 0x4c5638, OD2 = 0x3a4229, TANC = 0xc2ad84, REDL = 0xff2a1a, GRNL = 0x40ff60;
+const EX_HAND = {
+    frag: (g, b) => { g.cz(0.033, 0.075, 0, 0, 0.05, OD, M_POLY, 0.033, 12); g.cz(0.026, 0.014, 0, 0, 0.012, OD, M_POLY, 0.033, 12); g.cz(0.027, 0.014, 0, 0, 0.088, OD, M_POLY, 0.02, 12); g.cz(0.012, 0.02, 0, 0, 0.1, GREY, M_METAL); b(0.008, 0.012, 0.09, 0, 0.034, 0.06, GREY, M_METAL, 0.12); g.cx(0.011, 0.003, 0.016, 0.02, 0.112, STEEL, M_BRIGHT); return [0.12]; },
+    pipe: (g, b) => { g.cz(0.022, 0.2, 0, 0, 0.08, GREY, M_METAL, 0.022, 10); g.cz(0.027, 0.024, 0, 0, -0.02, STEEL, M_BRIGHT, 0.027, 8); g.cz(0.027, 0.024, 0, 0, 0.18, STEEL, M_BRIGHT, 0.027, 8); b(0.003, 0.003, 0.05, 0, 0.012, 0.21, 0xd8c890, M_WOOD, -0.5); b(0.006, 0.006, 0.006, 0, 0.03, 0.23, 0xffa030, M_GLOW); return [0.22]; },
+    can18: (g, b) => { g.cz(0.031, 0.13, 0, 0, 0.06, 0x56604a, M_POLY, 0.031, 12); g.cz(0.032, 0.025, 0, 0, 0.1, 0xe8e8d8, M_POLY, 0.032, 12); g.cz(0.014, 0.02, 0, 0, 0.135, GREY, M_METAL); b(0.008, 0.01, 0.11, 0, 0.034, 0.07, GREY, M_METAL); return [0.15]; },
+    stun: (g, b) => { g.cz(0.025, 0.12, 0, 0, 0.06, 0x30343a, M_METAL, 0.025, 12); for (const z of [0.03, 0.06, 0.09]) g.cz(0.026, 0.008, 0, 0, z, 0x111111, M_POLY, 0.026, 12); g.cz(0.012, 0.02, 0, 0, 0.13, GREY, M_METAL); b(0.008, 0.01, 0.1, 0, 0.028, 0.07, STEEL, M_BRIGHT); return [0.14]; },
+    gascan: (g, b) => { g.cz(0.031, 0.13, 0, 0, 0.06, 0x8a8f94, M_METAL, 0.031, 12); g.cz(0.032, 0.02, 0, 0, 0.09, 0xb3261c, M_POLY, 0.032, 12); g.cz(0.014, 0.02, 0, 0, 0.135, GREY, M_METAL); b(0.008, 0.01, 0.11, 0, 0.034, 0.07, GREY, M_METAL); return [0.15]; },
+    c4: (g, b) => { b(0.075, 0.04, 0.14, 0, 0, 0.06, TANC, M_POLY); b(0.077, 0.006, 0.1, 0, 0.0, 0.06, 0x3a3a3a, M_POLY); b(0.03, 0.016, 0.03, 0, 0.026, 0.06, BLK, M_POLY); b(0.008, 0.006, 0.008, 0.006, 0.036, 0.06, REDL, M_GLOW); b(0.004, 0.004, 0.06, -0.012, 0.024, 0.1, 0xc02020, M_POLY); b(0.004, 0.004, 0.06, 0.012, 0.024, 0.1, 0x2040c0, M_POLY); return [0.14]; },
+    sticky: (g, b) => { b(0.08, 0.035, 0.08, 0, 0, 0.04, 0x262a30, M_POLY); b(0.082, 0.012, 0.06, 0, 0.006, 0.04, 0xb3261c, M_POLY); b(0.012, 0.008, 0.012, 0, 0.022, 0.04, GRNL, M_GLOW); return [0.09]; },
+    mine: (g, b) => { g.cy(0.085, 0.035, 0, -0.01, 0.07, OD, M_POLY); g.cy(0.06, 0.012, 0, 0.012, 0.07, OD2, M_POLY); b(0.012, 0.01, 0.012, 0, 0.022, 0.07, REDL, M_GLOW); return [0.16]; },
+    satchel: (g, b) => { b(0.2, 0.14, 0.09, 0, -0.1, 0.06, OD, M_WOOD); b(0.2, 0.05, 0.095, 0, -0.04, 0.06, OD2, M_WOOD); b(0.03, 0.08, 0.01, 0, 0.0, 0.06, OD2, M_WOOD); b(0.03, 0.02, 0.02, 0.06, -0.06, 0.11, BLK, M_POLY); b(0.01, 0.008, 0.008, 0.06, -0.048, 0.12, REDL, M_GLOW); return [0.12, -0.08]; },
+    // the detonator: a phone-sized remote with an aerial
+    remote: (g, b) => { b(0.05, 0.016, 0.1, 0, 0, 0.05, 0x2a2d33, M_POLY); b(0.03, 0.004, 0.022, 0, 0.009, 0.07, 0xb3261c, M_POLY); b(0.008, 0.004, 0.008, 0.014, 0.009, 0.03, GRNL, M_GLOW); g.cz(0.003, 0.08, 0.016, 0, 0.13, BLK, M_POLY); return [0.17]; },
+};
+
+// Launchers (game/ordnance.js): the RPG-7 with its warhead, the homing launcher's fat
+// tube and sight box, the M32's six-round cylinder.
+function launcher(g, m, a, out) {
+    const b = g.b, t = m.t;
+    if (t === 'rpg') {
+        g.cz(0.032, 0.95, 0, 0.07, 0.0, OD2, M_METAL, 0.032, 12);
+        g.cz(0.045, 0.14, 0, 0.07, -0.52, OD2, M_METAL, 0.032, 12);            // the venturi at the back
+        b(0.07, 0.07, 0.22, 0, 0.07, 0.05, WOOD, M_WOOD);                        // the wooden heat guard
+        g.cz(0.035, 0.12, 0, 0.07, 0.5, 0x5a6248, M_POLY, 0.035, 10);           // the rocket's tail
+        g.cz(0.05, 0.12, 0, 0.07, 0.62, 0x5a6248, M_POLY, 0.05, 12);            // the warhead
+        g.cz(0.05, 0.14, 0, 0.07, 0.75, 0x5a6248, M_POLY, 0.012, 12);
+        b(0.024, 0.09, 0.03, 0, -0.01, 0.0, BLK, M_POLY, -0.25); b(0.024, 0.09, 0.03, 0, -0.01, 0.2, BLK, M_POLY, -0.15);     // two pistol grips
+        b(0.016, 0.05, 0.05, 0.03, 0.12, 0.12, BLK, M_METAL);                     // the sight
+        out.muzzle = { y: 0.07, z: 0.82 }; out.sightY = 0.12; out.support = 0.2;
+    } else if (t === 'homing') {
+        g.cz(0.058, 1.1, 0, 0.08, 0.02, 0x4a4e44, M_POLY, 0.058, 14);
+        g.cz(0.064, 0.05, 0, 0.08, 0.56, BLK, M_POLY, 0.064, 14); g.cz(0.064, 0.05, 0, 0.08, -0.52, BLK, M_POLY, 0.064, 14);
+        b(0.06, 0.07, 0.16, 0.08, 0.1, 0.08, 0x30343a, M_METAL); b(0.05, 0.05, 0.004, 0.08, 0.1, 0.002, GLASS, M_GLASS);   // the seeker's sight box
+        b(0.024, 0.1, 0.035, 0, -0.03, 0.0, BLK, M_POLY, -0.2); b(0.03, 0.03, 0.12, 0, 0.0, 0.2, BLK, M_POLY);
+        b(0.006, 0.006, 0.006, 0.08, 0.14, 0.1, GRNL, M_GLOW);
+        out.muzzle = { y: 0.08, z: 0.58 }; out.sightY = 0.16; out.support = 0.25;
+    } else {
+        g.cz(0.068, 0.17, 0, 0.03, 0.02, 0x2b2d33, M_METAL, 0.068, 14);          // the cylinder
+        for (let k = 0; k < 6; k++) { const an = k * Math.PI / 3; g.cz(0.02, 0.172, Math.cos(an) * 0.045, 0.03 + Math.sin(an) * 0.045, 0.02, 0x14161a, M_METAL); }
+        g.cz(0.026, 0.32, 0, 0.075, 0.27, 0x2b2d33, M_METAL); b(0.05, 0.05, 0.2, 0, 0.075, 0.24, 0x4c5638, M_POLY);
+        b(0.03, 0.03, 0.3, 0, 0.11, 0.12, BLK, M_METAL); b(0.028, 0.1, 0.03, 0, -0.06, -0.1, BLK, M_POLY, -0.2);
+        b(0.04, 0.05, 0.26, 0, 0.0, -0.28, 0x2b2d33, M_POLY); b(0.03, 0.09, 0.04, 0, -0.02, 0.3, BLK, M_POLY);
+        out.muzzle = { y: 0.075, z: 0.44 }; out.sightY = 0.14; out.support = 0.3;
+    }
+    out.reload = { kind: 'mag', mtype: 'box', mag: { y: 0.0, z: 0.05, top: 0.07 }, charge: { y: 0.08, z: 0.0 }, port: { y: 0.05, z: 0.3 }, cover: { y: 0.1, z: 0.0 } };
+    void a;
 }
 
 // The list of parts for a gun (an entry of the catalogue) with these attachments, and
@@ -506,6 +567,7 @@ export function gunParts(gun, att) {
     const out = { P: g.P, muzzle: { y: 0.04, z: 0.2 }, sightY: 0.06, laser: null, light: null, support: 0.2 };
     const m = gun.mesh || {};
     if (gun.melee) handTool(g, m, out);
+    else if (m.t === 'rpg' || m.t === 'homing' || m.t === 'mgl') launcher(g, m, a, out);
     else if (m.t === 'pistol') pistol(g, m, a, out);
     else if (m.t === 'revolver') revolver(g, m, a, out);
     else longGun(g, m, a, out);

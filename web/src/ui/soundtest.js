@@ -11,7 +11,8 @@ import { GameAudio } from '../audio/audio.js';
 import { EngineSynth } from '../audio/engine.js';
 import { ENGINES, engineFor } from '../audio/dsp.js';
 import { STATIONS } from '../audio/radio.js';
-import { GunAudio } from '../audio/gun_audio.js';
+import { GunAudio, SHOT_KINDS } from '../audio/gun_audio.js';
+import { makeSfxScenes } from './soundtest_sfx.js';
 
 const SPEC = { saloon: [800, 6600], taxi: [800, 6600], hatch: [850, 6800], suv: [750, 6400], pickup: [700, 6000], van: [750, 4800], muscle: [750, 6500], super: [1000, 8500], police: [800, 6500] };
 const CAR_NAMES = { saloon: 'Toyota Camry (inline four)', hatch: 'Volkswagen Golf (turbo four)', suv: 'Jeep Grand Cherokee (V6)', pickup: 'Ford F-150 (V8)', van: 'Ford Transit (diesel)', muscle: 'Chevrolet Camaro (V8)', super: 'Lamborghini Aventador (V12)', police: 'Police Interceptor (V8)', bike: 'Motorbike (inline four)', boat: 'Boat (outboard V6)', plane: 'Cessna (flat four)', jet: 'Jet fighter' };
@@ -195,7 +196,7 @@ export const SCENES = {
         title: 'A jet: idle to full power with the afterburner', seconds: 4, setup: calm,
         frame(t, dt, g) { const v = g.vehicle || standInVehicle(g, 'jet'); v.onGround = false; v.speed = 60; v.throttle = 0.15 + 0.85 * ramp(t, 0.5, 2.8); },
     },
-    radio_harbor: radioScene(0),
+    radio_neon: radioScene(0),
     radio_lounge: radioScene(1),
     radio_rust: radioScene(2),
     // ---- places (spatial.js, spaces.js)
@@ -231,7 +232,7 @@ export const SCENES = {
         reset() { this.a = false; },
     },
     radio_dj: {
-        title: 'Radio: switching to Harbor FM in the car, and its jingle', seconds: 4.5,
+        title: 'Radio: switching to Neon Daydream FM in the car, and its jingle', seconds: 4.5,
         setup(g, a) { quietEngine(g, a); a.station = -1; a.radio.announceOffline = true; },
         frame(t, dt, g, a) { if (!g.vehicle) standInVehicle(g, 'saloon'); if (t >= 0.3) a.station = 0; },
     },
@@ -241,6 +242,33 @@ export const SCENES = {
         frame(t, dt, g) { g.traffic.agents[0].nhRadio = t >= 3 ? 1 : -1; },
     },
 };
+
+// The scenes of the sound-effects accuracy test (web/test/sfx_accuracy.mjs), in a file of their own.
+export const SFX_SCENES = makeSfxScenes({ standInVehicle, calm, ramp, quietEngine, GunAudio, SHOT_KINDS });
+
+// Scenes that web/test/stations.mjs asks for by name (not in the sound test's own list, so
+// web/test/audio.mjs does not render them): a minute of every station from the first bar of
+// one of its songs (song n), and a minute of the menu and the play themes.
+function stationScene(k, song) {
+    return {
+        title: `Station ${STATIONS[k].name}, song ${song}, a minute from the first bar`, seconds: 60, fps: 30,
+        setup(g, a) { quietEngine(g, a); a.station = k; a.radio.band.force = song; },
+        frame(t, dt, g) { if (!g.vehicle) standInVehicle(g, 'saloon'); },
+        reset() { },
+    };
+}
+function themeScene(cue, force) {
+    return {
+        title: `The ${cue} theme, a minute`, seconds: 60, fps: 30,
+        setup(g, a) { calm(g, a); g.state = cue === 'menu' ? 'title' : 'playing'; if (cue === 'play') a.score.force(force); },
+        frame() { },
+    };
+}
+export const EXTRA_SCENES = {};
+STATIONS.forEach((st, k) => { if (st.mine) return; EXTRA_SCENES[`station_${k}_0`] = stationScene(k, 0); if (st.song) EXTRA_SCENES[`station_${k}_1`] = stationScene(k, 1); });
+EXTRA_SCENES.theme_menu = themeScene('menu');
+EXTRA_SCENES.theme_play = themeScene('play', 1);
+EXTRA_SCENES.theme_play_low = themeScene('play', 0.45);
 
 // A stand-in for the city's colliders: boxes, and the ray test the spatial pool asks.
 function boxWorld(boxes) {
@@ -268,8 +296,9 @@ function boxWorld(boxes) {
 // Render a scene to samples with the game's own audio graph. Resolves with
 // { sampleRate, channels: [left, right], engine: 'worklet' | 'script' | 'none' }.
 export async function renderScene(name, opts = {}) {
-    const sc = SCENES[name];
+    const sc = SCENES[name] || SFX_SCENES[name] || EXTRA_SCENES[name];
     if (!sc) throw new Error(`no scene called ${name}`);
+    renderScene.cost = null;
     const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     const sr = opts.sampleRate || 44100;
     const ctx = new OAC(2, Math.ceil(sr * sc.seconds), sr);
@@ -279,13 +308,18 @@ export async function renderScene(name, opts = {}) {
     EngineSynth.noWorklet = false;
     if (opts.adaptive === false) audio.adaptiveTc = false;      // (the time constants as they were before: web/test/audio_glitch.mjs)
     await audio.ready;
+    if (opts.profile) {
+        // script time of every step of the radio's sequencer (web/test/stations.mjs reports it)
+        const R = audio.radio, f = R.playStep.bind(R), c = renderScene.cost = { n: 0, ms: 0, max: 0, slow: 0 };
+        R.playStep = (...a) => { const t0 = performance.now(); f(...a); const d = performance.now() - t0; c.n++; c.ms += d; if (d > 2) c.slow++; if (d > c.max) c.max = d; };
+    }
     audio.t = 0;
     audio.setMuted(false);
     const game = standIn();
     if (sc.reset) sc.reset();
     if (sc.loops) await audio.radio.makeLoops();
     if (sc.setup) sc.setup(game, audio);
-    const dt = 1 / (opts.fps || 60);          // (the game's frames a second: a slow machine's 17 for the tests)
+    const dt = 1 / (opts.fps || sc.fps || 60);          // (the game's frames a second: a slow machine's 17 for the tests)
     for (let k = 0; k * dt < sc.seconds; k++) {
         const t = k * dt;
         audio.t = t; game.realTime = t;
@@ -295,7 +329,7 @@ export async function renderScene(name, opts = {}) {
     await audio.vehicle.engine.sync();
     renderScene.last = audio;          // (for a test that wants to look inside: its counters, its voices)
     const buf = await ctx.startRendering();
-    return { sampleRate: sr, channels: [buf.getChannelData(0), buf.getChannelData(1)], engine: audio.vehicle.engine.mode, stereo: !!sc.stereo };
+    return { sampleRate: sr, channels: [buf.getChannelData(0), buf.getChannelData(1)], engine: audio.vehicle.engine.mode, stereo: !!sc.stereo, info: sc.info ? sc.info.call(sc, audio, game) : null };
 }
 
 function wavBlob(channels, sampleRate) {
@@ -320,7 +354,8 @@ async function renderBase64(name, opts) {
         for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
         return btoa(s);
     };
-    return { sampleRate: r.sampleRate, engine: r.engine, stereo: r.stereo, seconds: SCENES[name].seconds, title: SCENES[name].title, rpm: SCENES[name].rpm || 0, left: enc(r.channels[0]), right: enc(r.channels[1]) };
+    const sc = SCENES[name] || SFX_SCENES[name] || EXTRA_SCENES[name];
+    return { sampleRate: r.sampleRate, engine: r.engine, stereo: r.stereo, info: r.info, seconds: sc.seconds, title: sc.title, rpm: sc.rpm || 0, left: enc(r.channels[0]), right: enc(r.channels[1]), cost: renderScene.cost || null };
 }
 
 // ---------------------------------------------------------------------- the screen
@@ -341,7 +376,16 @@ export class SoundTest {
             row('Sounds', b);
         };
         ui.buildSettings();
-        window.__NH_audio = { scenes: Object.keys(SCENES), render: renderBase64, last: () => renderScene.last };
+        // for web/test/stations.mjs: the stations, and a rendered station's sections
+        window.__NH_stations = STATIONS.map((s) => ({ name: s.name, label: s.label, genre: s.genre || s.style, bpm: s.bpm, song: !!s.song, mine: !!s.mine, dj: s.dj.length, titles: (s.titles || []).length }));
+        window.__NH_stations_info = (k, song) => {
+            const A = renderScene.last, st = STATIONS[k];
+            if (!st.song) return { title: st.titles[0], sections: [] };
+            const S = A.radio.band.song(st, song), sections = [];
+            S.bars.forEach((B) => { if (B.b === 0) sections.push({ kind: B.kind, start: B.idx, bars: B.nb }); });
+            return { title: S.title, sections };
+        };
+        window.__NH_audio = { scenes: Object.keys(SCENES), sfxScenes: Object.keys(SFX_SCENES), extra: Object.keys(EXTRA_SCENES), render: renderBase64, last: () => renderScene.last };
         window.__NH_soundtest = this;
     }
 
@@ -401,7 +445,7 @@ export class SoundTest {
         row('Rain', rain);
         row('Thunder', btns([['Close', () => A().thunder(250)], ['Far', () => A().thunder(1500)]]));
         row('Game', btns([['Beep', () => A().beep(0)], ['Checkpoint', () => A().beep(2)], ['Go', () => A().beep(1)], ['Not allowed', () => A().beep(3)], ['Cash', () => A().cash()], ['Police alert', () => A().alert()], ['Fanfare', () => A().fanfare()], ['Click', () => A().click()]]));
-        row('Radio', btns([['Off', () => { this.v.radio = -1; }], ...STATIONS.map((s, i) => [s.name, () => { this.v.radio = i; }])]));
+        row('Radio', btns([['Off', () => { this.v.radio = -1; }], ...STATIONS.filter((s) => !s.mine).map((s, i) => [s.name, () => { this.v.radio = i; }])]));
         // the score (audio/music.js) held at a level: a mission's bed, a chase at two and at five stars
         row('Score', btns([['Off', () => A().score.force(null)], ['Mission', () => A().score.force(0.24)], ['Chase, 2 stars', () => A().score.force(0.6)], ['Chase, 5 stars', () => A().score.force(1)]]));
         row('Voices', btns([['A townsperson', () => A().speech.say('Hey, watch where you are going!', { kind: 'ped', who: 'test-ped', female: false })], ['The police', () => A().speech.say('Police! Hands where I can see them!', { kind: 'police', who: 'cop', name: 'Police' })], ['A story line', () => A().speech.say('We go at dawn. Bring the car round the back.', { kind: 'story', who: 'odile', female: true })]]));

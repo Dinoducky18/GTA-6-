@@ -389,7 +389,7 @@ export class Interiors {
             geo.setAttribute('aBox', new THREE.InstancedBufferAttribute(new Float32Array([b.style, b.seed, (b.flags & 1) | (industrial ? 2 : 0), b.bury]), 4));
             geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array([b.tint * (D && D.scorch ? 1 - 0.55 * D.scorch : 1)]), 1));
             const mesh = new THREE.InstancedMesh(geo, this.facadeMat, 1);
-            mesh.setMatrixAt(0, _m.compose(_p.set(b.x, b.y0, b.z), _q.identity(), _s.set(b.w, b.h, b.d)));
+            mesh.setMatrixAt(0, _m.compose(_p.set(b.x, b.y0, b.z), b.rot ? _q.setFromAxisAngle(_up, b.rot) : _q.identity(), _s.set(b.w, b.h, b.d)));
             mesh.castShadow = q.shadows; mesh.receiveShadow = true;
             mesh.frustumCulled = false;
             mesh.name = 'interior:shell';
@@ -862,7 +862,7 @@ export class Interiors {
         if (d.broken) return false;
         if (d.lock !== 'auto') return !!d.lock;
         const B = o.B, g = this.game;
-        if (B.special || g.progress.home === B.id) return false;
+        if (B.special || g.progress.home === B.id || (g.property && g.property.homeBuilding(B.id))) return false;      // (a home that was bought: property.js)
         const seed = fr(B.seed * 0.000137 + d.i * 0.37);
         if (B.cls === 'house' || B.cls === 'cabin') return seed < 0.4;
         if (B.cls === 'flats' && !B.storeys[0].shop) return seed < 0.3;

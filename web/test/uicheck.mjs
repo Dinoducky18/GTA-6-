@@ -91,7 +91,8 @@ try {
         const q = (s) => document.querySelector(s);
         g.money += 250; g.ui.toast('Mission updated: *meet Marta*', { kind: 'mission' }); g.ui.subtitle('We go at dawn.', 5, 'Marta');
         g.police.wanted = 2;
-        await frames(30);
+        // (read as soon as they are there: a notification lasts three seconds of the game, and on a loaded machine thirty frames are six)
+        for (let i = 0; i < 30; i++) { await frames(1); if (i >= 2 && document.querySelectorAll('#stars .on').length === 2 && document.querySelectorAll('#toasts .toast').length >= 3) break; }
         out.money = q('#money').textContent; out.toasts = Array.from(document.querySelectorAll('#toasts .toast')).map((t) => t.textContent);
         out.stars = document.querySelectorAll('#stars .on').length; out.subs = q('#subs').textContent; out.district = q('#district').textContent; out.heading = q('#heading').textContent;
         out.strip = q('#compassstrip').style.transform; out.hudMs = g.stats.hud;
@@ -99,7 +100,7 @@ try {
         await frames(3);
         out.strip2 = q('#compassstrip').style.transform; g.debugCam = null; void h0;
         g.police.wanted = 0;
-        await frames(30);
+        for (let i = 0; i < 30; i++) { await frames(1); if (i >= 2 && document.querySelectorAll('#stars .on').length === 0 && Array.from(document.querySelectorAll('#toasts .toast')).some((t) => /lost you/.test(t.textContent))) break; }
         out.stars0 = document.querySelectorAll('#stars .on').length; out.lost = Array.from(document.querySelectorAll('#toasts .toast')).some((t) => /lost you/.test(t.textContent));
         return out;
     });

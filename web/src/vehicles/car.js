@@ -13,6 +13,8 @@ import { obbVs } from '../world/collision.js';
 import { clamp } from '../core/rng.js';
 import { attachParts, updateParts, dentParts, repairParts } from './carparts.js';
 import { metaOf } from './vehiclemeta.js';
+import { crumple, repairCrumple } from './crumple.js';
+import { fitGround, newFit, PROBE_NX, PROBE_NZ } from './groundfit.js';
 
 const G = 9.81;
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
@@ -27,6 +29,21 @@ function tyreCurve(slip, B = 12) { return Math.sin(1.3 * Math.atan(B * slip)); }
 export function carGeometry(kind, lod = 0) { return buildCarGeometry(kind, lod); }
 
 export const DEFAULT_TUNE = { engine: 0, turbo: 0, super: 0, armour: 0, brakes: 0, tyres: 0, suspension: 0 };
+
+// Cars dented since their normals were last smoothed (Car.dent): done once a frame, by the
+// game's frame or the car's own syncVisual, whichever comes first.
+// `most`: how many cars a call does (the game's frame: two, the car the player is in first, so a
+// pile-up's normals are spread over a few frames; a car's own syncVisual, where no game
+// calls this: all of them).
+const dented = [];
+let pumped = false;
+export function flushDents(most = Infinity, first = null) {
+    if (most !== Infinity) pumped = true;
+    if (first && first._dented && dented[0] !== first) { const i = dented.indexOf(first); if (i > 0) { dented.splice(i, 1); dented.unshift(first); } }
+    let n = 0;
+    while (dented.length && n < most) { const c = dented.shift(); c._dented = false; c.smoothNormals(); n++; }
+    return n;
+}
 
 export class Car {
     // opts: { paint, finish, rim, rimColor, tint, tune, physical, owned }
@@ -165,12 +182,35 @@ export class Car {
         }
     }
 
+    // Where a car put down at (x, z) goes: on the ground as it is under the four wheels, tilted to it (groundfit.js), not level
+    // at one height (on a slope that put the downhill tyres in the road and the uphill ones in the air). y is the height the
+    // caller knows the ground to be (a spawn on a pier or in a garage gives its own); a y well above the ground under the car
+    // (dropped from the air) is kept, and the car is level. Fills this.pose { y, qx, qy, qz, qw } (the origin of the car on
+    // the ground midway between the axles, its orientation).
+    groundPose(x, y, z, yaw) {
+        const pose = this.pose || (this.pose = newFit());
+        const W = this.model.wheels;
+        let hl = 1.4, hw = 0.8;
+        if (W && W.length >= 4) { hl = Math.abs(W[2].z - W[0].z) / 2; hw = Math.abs(W[0].x); }
+        if (this.world.groundAt && hl > 0.3) {
+            fitGround(this.world, hl, hw, x, z, yaw, y, pose, 1, Math.max(0.12, this.spec.bottom * 0.75));
+            if (Math.abs(pose.y - y) < 0.75) return pose;
+        }
+        pose.y = y; pose.sp = 0; pose.sr = 0;
+        const h = yaw / 2; pose.qx = 0; pose.qy = Math.sin(h); pose.qz = 0; pose.qw = Math.cos(h);
+        return pose;
+    }
+
     place(x, y, z, yaw) {
-        this.pos.set(x, y + this.cg + 0.05, z);
-        this.quat.setFromAxisAngle(_v1.set(0, 1, 0), yaw);
+        const P = this.groundPose(x, y, z, yaw);
+        this.quat.set(P.qx, P.qy, P.qz, P.qw);
+        _up.set(0, 1, 0).applyQuaternion(this.quat);
+        this.pos.set(x + _up.x * (this.cg + 0.05), P.y + _up.y * (this.cg + 0.05), z + _up.z * (this.cg + 0.05));
         this.vel.set(0, 0, 0); this.angVel.set(0, 0, 0);
         this.prevPos.copy(this.pos); this.prevQuat.copy(this.quat);
         for (const w of this.wheels) { w.comp = this.restComp; w.prevComp = this.restComp; }
+        for (const wm of this.wheelMeshes) wm.lift = undefined;      // (the lifts of the wheels and the body onto the surface start again, Car.groundWheels, groundBody)
+        this._gbLift = undefined; this._gbStamp = undefined;
         this.gear = 1;
         this.syncVisual(1);
     }
@@ -249,7 +289,7 @@ export class Car {
             T.x += ry * fz - rz * fy; T.y += rz * fx - rx * fz; T.z += rx * fy - ry * fx;
             // tyre frame on the ground plane
             const n = world.normalAt(P.x, P.z, _n, P.y);
-            const st = w.front ? this.steerAngle : 0;
+            const st = (w.front ? this.steerAngle : 0) + (w.toe || 0);       // (toe: a wheel knocked out of line by a crash, crumple.js)
             const cs = Math.cos(st), sn = Math.sin(st);
             let tfx = fw.x * cs + rt.x * sn, tfy = fw.y * cs + rt.y * sn, tfz = fw.z * cs + rt.z * sn;
             const dn = tfx * n.x + tfy * n.y + tfz * n.z;
@@ -434,8 +474,11 @@ export class Car {
             if (pen > 0.02) {
                 deepest = Math.max(deepest, pen);
                 // impulse at the corner: stop sinking, add friction
+                const wx = p.x, wy = p.y, wz = p.z;
                 const r = p.sub(this.pos);
                 const vp = _v4.copy(this.angVel).cross(r).add(this.vel);
+                // landing on the roof or the belly is a crash too: the metal there is pushed away from the ground
+                if (vp.y < -3 && this.collisionCooldown <= 0) { this.collisionCooldown = 0.12; this.crash(wx, wy, wz, 0, 0, -vp.y, 1); }
                 if (vp.y < 0) {
                     this.vel.y -= vp.y * 0.25;
                     this.vel.x *= 0.985; this.vel.z *= 0.985;
@@ -523,7 +566,8 @@ export class Car {
     }
 
     // Damage at a world point, pushed along the world direction (dx, dz).
-    crash(px, py, pz, dx, dz, impact) {
+    // (dy: for a blow from below or above, a landing on the roof)
+    crash(px, py, pz, dx, dz, impact, dy = 0) {
         this.lastImpact = impact;
         if (this.onCrash) this.onCrash(this, impact, px, py, pz);
         const amount = Math.min(0.35, (impact - 2) * 0.022) / this.armour;
@@ -531,8 +575,10 @@ export class Car {
         const inv = _q.copy(this.quat).invert();
         const lp = _v4.set(px - this.pos.x, py - this.pos.y, pz - this.pos.z).applyQuaternion(inv);
         lp.y += this.cg;
-        const ld = new THREE.Vector3(dx, 0, dz).applyQuaternion(inv).normalize();
+        const ld = new THREE.Vector3(dx, dy, dz).applyQuaternion(inv).normalize();
         this.dent(lp, ld, amount);
+        // at speed the end, the side or the roof that was hit folds as well (crumple.js)
+        if (impact > 5) crumple(this, lp, ld, impact, { dent: amount });
     }
 
     // radius: a small sharp dent (a bullet) instead of the wide one a crash leaves
@@ -549,17 +595,22 @@ export class Car {
             if (d2 > R2) continue;
             const f = 1 - Math.sqrt(d2) / R;
             const push = amount * f * f * (0.8 + 0.4 * Math.sin(base[i] * 37 + base[i + 2] * 23));
+            // (how far it already is from where it started: a fold from an earlier crash is not taken back)
+            const was = Math.max(maxIn, Math.hypot(pos[i] - base[i], pos[i + 1] - base[i + 1], pos[i + 2] - base[i + 2]));
             pos[i] += ld.x * push; pos[i + 1] += (ld.y - 0.25) * push * 0.4; pos[i + 2] += ld.z * push;
             // limit how far a point can move from where it started
             const ox = pos[i] - base[i], oy = pos[i + 1] - base[i + 1], oz = pos[i + 2] - base[i + 2];
             const ol = Math.hypot(ox, oy, oz);
-            if (ol > maxIn) { const k = maxIn / ol; pos[i] = base[i] + ox * k; pos[i + 1] = base[i + 1] + oy * k; pos[i + 2] = base[i + 2] + oz * k; }
+            if (ol > was) { const k = was / ol; pos[i] = base[i] + ox * k; pos[i + 1] = base[i + 1] + oy * k; pos[i + 2] = base[i + 2] + oz * k; }
+            if (pos[i + 1] < 0.012) pos[i + 1] = 0.012;      // (a dent never takes metal under the wheel line, the ground of the model: groundfit.js floorCar)
         }
         this.bodyGeo.attributes.position.needsUpdate = true;
-        this.smoothNormals();
+        // (the normals once a frame, not once a dent: a crash is several contacts in a frame, at 120
+        // physics steps a second, and smoothing 30,000 to 60,000 normals each time was 5 to 20 ms)
+        if (!this._dented) { this._dented = true; dented.push(this); }
         // the paint is scratched and chipped where the blow fell (the shader's damage mask)
         if (amount > 0.02 || radius) { addHit(this.material, lp.x, lp.y, lp.z, radius ? Math.max(0.06, radius * 0.6) : 0.25 + amount * 2.2); }
-        dentParts(this, lp, ld, amount);
+        dentParts(this, lp, ld, amount, !!this.replaying);        // (replaying: a kept crash put back on a loaded car, crumple.js)
     }
 
     // Smooth normals over the swept body only (welded by original position), so a dent
@@ -567,15 +618,23 @@ export class Car {
     smoothNormals() {
         const n = this.model.bodyVerts;
         if (!this.weld) {
-            const map = new Map();
-            this.weld = new Int32Array(n);
-            for (let i = 0; i < n; i++) {
-                const key = `${Math.round(this.basePos[i * 3] * 1000)},${Math.round(this.basePos[i * 3 + 1] * 1000)},${Math.round(this.basePos[i * 3 + 2] * 1000)}`;
-                let id = map.get(key);
-                if (id === undefined) { id = map.size; map.set(key, id); }
-                this.weld[i] = id;
+            // (which vertices are one point: the same for every car of a model, so it is worked out once per
+            // model; the key is the position in millimetres as one number, three 16-bit fields. It used to be a
+            // string per vertex and per car: 20 to 30 ms in the frame of a car's first crash)
+            let w = this.model.bodyWeld;
+            if (!w || w.length !== n) {
+                const map = new Map(), bp = this.basePos;
+                w = new Int32Array(n);
+                for (let i = 0; i < n; i++) {
+                    const key = ((Math.round(bp[i * 3] * 1000) + 32768) * 65536 + (Math.round(bp[i * 3 + 1] * 1000) + 32768)) * 65536 + (Math.round(bp[i * 3 + 2] * 1000) + 32768);
+                    let id = map.get(key);
+                    if (id === undefined) { id = map.size; map.set(key, id); }
+                    w[i] = id;
+                }
+                this.model.bodyWeld = w; this.model.bodyWeldCount = map.size;
             }
-            this.weldN = new Float32Array(map.size * 3);
+            this.weld = w;
+            this.weldN = new Float32Array(this.model.bodyWeldCount * 3);
         }
         const pos = this.bodyGeo.attributes.position.array, nor = this.bodyGeo.attributes.normal.array, acc = this.weldN;
         acc.fill(0);
@@ -608,8 +667,10 @@ export class Car {
         this.bodyGeo.attributes.position.needsUpdate = true;
         this.smoothNormals();
         this.damage = 0;
+        this._probeNow = null; this._gbStamp = undefined;      // (the body is as built again: Car.probePoints)
         clearHits(this.material);
         repairParts(this);
+        repairCrumple(this);
     }
 
     // Where a point of model.points is in the world (or any point given in the car's own frame).
@@ -642,11 +703,116 @@ export class Car {
         return out;
     }
 
+    // The lowest points of the body as built, one for each of 45 cells of its footprint (five across, nine along): where
+    // the underside, the sills, the bumpers and the arches come nearest the ground. Made once for a model (the body's own
+    // vertices, in the model's frame: x to the left, y up from the ground between the axles, z forwards).
+    probePoints() {
+        const m = this.model;
+        if (m._probes) return m._probes;
+        const NX = PROBE_NX, NZ = PROBE_NZ, hw = this.hw * 1.02, hl = this.hl * 1.02;
+        const P = new Float32Array(NX * NZ * 3).fill(1e9);
+        // (the body, and the panels that are separate meshes: bumpers, doors, bonnet and boot; all in the model's frame)
+        const sources = [m.geometry];
+        for (const k in m.parts || {}) if (m.parts[k].geometry) sources.push(m.parts[k].geometry);
+        for (const geo of sources) {
+            const a = geo.attributes.position.array, n = a.length / 3;
+            for (let i = 0; i < n; i++) {
+                const x = a[i * 3], y = a[i * 3 + 1], z = a[i * 3 + 2];
+                const cx = Math.min(NX - 1, Math.max(0, Math.floor((x + hw) / (2 * hw) * NX))), cz = Math.min(NZ - 1, Math.max(0, Math.floor((z + hl) / (2 * hl) * NZ)));
+                const o = (cz * NX + cx) * 3;
+                if (y < P[o + 1]) { P[o] = x; P[o + 1] = y; P[o + 2] = z; }
+            }
+        }
+        m._probes = P;
+        return P;
+    }
+
+    // The picture of the body never goes under the ground: the lowest point of each cell of the body (probePoints) is read against the
+    // ground under it, and when one is under it the whole picture is lifted by that much. The lift is not a snap: it rises by a third
+    // of what is missing (at least 3 mm, at most 8 cm) a frame and goes back by 3 mm a frame, so that a ridge, a kerb or a hill's
+    // foot is climbed over instead of cut through. This is the picture only (the physics has its own contact: bodyGround for the cheap
+    // model, the nodes of the solver), the last word on what the player sees. 45 reads of the ground, only for a car that has
+    // moved since the last frame, and nothing in the air. (A body folded by a crash is held above the wheel line by floorCar.)
+    groundBody(dt = 1 / 60) {
+        const world = this.world, g = this.group;
+        if (!world.groundAt) return;
+        const p = g.position, q = g.quaternion;
+        const stamp = p.x + p.y * 3.1 + p.z * 5.3 + q.x * 7.1 + q.y * 11.3 + q.z * 13.7 + q.w * 17.9;
+        if (stamp !== this._gbStamp || this._gbLift !== this._gbWant) {
+            this._gbStamp = stamp;
+            const P = this._probeNow || this.probePoints(), cg = this.cg;      // (the body as it stands now once a crash or the soft skin has changed it: floorCar)
+            let need = 0;
+            for (let k = 0; k < P.length; k += 3) {
+                if (P[k + 1] > 1e8) continue;
+                _v2.set(P[k], P[k + 1] - cg, P[k + 2]).applyQuaternion(q).add(p);
+                const d = world.groundAt(_v2.x, _v2.z, _v2.y + 1.2) - _v2.y;
+                if (d > need) need = d;
+            }
+            this._gbWant = Math.min(0.6, need);
+            let lift = this._gbLift === undefined ? this._gbWant : this._gbLift;
+            const gap = this._gbWant - lift;
+            // (rates in metres a second, so that a slow machine's long frames lift as fast as a fast one's: 3 mm to 8 cm a frame at 60 a second)
+            const k = Math.min(0.1, Math.max(1 / 240, dt));
+            if (gap > 0) lift += Math.min(gap, clamp(gap * (1 - Math.exp(-k * 20)), 0.18 * k, 4.8 * k));
+            else lift += Math.max(gap, -0.18 * k);
+            if (lift - this._gbWant < 0.0005 && lift - this._gbWant > -0.0005) lift = this._gbWant;
+            this._gbLift = lift;
+        }
+        if (this._gbLift > 0.0005) p.y += this._gbLift;
+    }
+
+    // The picture of the wheels never goes under the ground: a tyre is drawn at its full radius, the soft body squashes it by 2 to 4 cm
+    // (and any model's wheel can be taken lower than the surface by a kerb, a crest or the end of its travel), so each wheel mesh is
+    // lifted until its lowest point is on the surface, up to 16 mm a frame up and 4 mm down (a sudden step does not pop). Only for wheels, only
+    // while the car moves; groundAt is read at the four wheels (no objects made).
+    groundWheels(dt = 1 / 60) {
+        const world = this.world, g = this.group;
+        if (!world.groundAt) return;
+        const p = g.position, q = g.quaternion;
+        const stamp = p.x + p.y * 3.1 + p.z * 5.3 + q.x * 7.1 + q.y * 11.3 + q.z * 13.7 + q.w * 17.9;
+        const moved = stamp !== this._gwStamp;
+        this._gwStamp = stamp;
+        const W = this.model.wheels;
+        _up.set(0, 1, 0).applyQuaternion(q);
+        _fw.set(0, 0, 1).applyQuaternion(q);
+        const uy = Math.max(0.5, _up.y);
+        for (let i = 0; i < 4; i++) {
+            const wm = this.wheelMeshes[i];
+            if (!wm) continue;
+            const wr = W[i].r;
+            let lift = wm.lift || 0;
+            const first = wm.lift === undefined;
+            if (moved || first || lift !== wm.liftWant) {
+                _v1.copy(wm.pivot.position).applyQuaternion(q).add(p);
+                // (the pivot as the physics gave it: the lift is put on top of it below)
+                const wy = _v1.y;
+                // the round tyre against the ground along the car: seven points of its lower half, 45 degrees behind the bottom to 45
+                // ahead, each against the ground under it (a slope, a dip or the foot of a rise ahead of the wheel all count)
+                const fl = Math.hypot(_fw.x, _fw.z) || 1, fx = _fw.x / fl, fz = _fw.z / fl;
+                let need = 0;
+                for (let k = -3; k <= 3; k++) {
+                    const a = k * 0.2618, sa = Math.sin(a) * wr, ca = Math.cos(a) * wr;
+                    const d = world.groundAt(_v1.x + fx * sa, _v1.z + fz * sa, wy + 1) + ca - wy;
+                    if (d > need) need = d;
+                }
+                const want = Math.min(0.15, need) / uy;
+                wm.liftWant = want;
+                if (first) lift = want;      // (a car just put down: no ramp)
+                else { const k = Math.min(0.1, Math.max(1 / 240, dt)); lift += clamp(want - lift, -0.24 * k, 0.96 * k); }
+                if (want - lift < 0.0005 && want - lift > -0.0005) lift = want;
+                wm.lift = lift;
+            }
+            if (lift > 0) { wm.pivot.position.y += lift; if (wm.sus) wm.sus.position.y += lift; }
+        }
+    }
+
     // ------------------------------------------------------------------ picture
     syncVisual(alpha, dt = 1 / 60) {
+        if (this._dented && !pumped) flushDents();
         const g = this.group;
         g.position.lerpVectors(this.prevPos, this.pos, alpha);
         g.quaternion.slerpQuaternions(this.prevQuat, this.quat, alpha);
+        this.groundBody(dt);
         const S = this.spec;
         for (let i = 0; i < 4; i++) {
             const w = this.wheels[i], wm = this.wheelMeshes[i];
@@ -663,6 +829,7 @@ export class Car {
                 wm.sus.rotation.z = (w.left ? -1 : 1) * Math.atan2(travel, 0.42);
             }
         }
+        this.groundWheels(dt);
         for (const wm of this.extraWheelMeshes) {
             const d = wm.def, like = this.wheelMeshes[d.like], lw = this.wheels[d.like];
             wm.pivot.position.set(d.x, like.pivot.position.y, d.z);

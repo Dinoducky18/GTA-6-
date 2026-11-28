@@ -9,19 +9,29 @@
 // and every street draws its own random numbers, so a region comes out the same each
 // time it is built, whatever was built before it.
 
+import { P as KP } from './kit/names.js';
 import { Rng, mulberry32, hash2, fbm2, clamp, lerp } from '../core/rng.js';
-import { D, DISTRICTS, GRID, ROAD_BY_ID, ROAD, PARK, LAKE, RUNWAY, AIRFIELD_PAD, WORLD, HM_NX, HM_NZ, QUARRY, HARLOW_LAKE } from './plan.js';
+import { D, DISTRICTS, GRID, ROAD_BY_ID, ROAD, PARK, LAKE, RUNWAY, AIRFIELD_PAD, WORLD, HM_NX, HM_NZ, QUARRY, HARLOW_LAKE, NO_TREES, inNoTrees } from './plan.js';
 import { FAC } from './styles.js';
-import { SHOPS, LOCAL, HOTELS, FIRMS, ROADSIDE, PLACE_SIGNS } from '../data/brands.js';
+import { hh1, seedKey, facePoint } from './interiors/layout.js';
+import { hash3 } from '../core/rng.js';
+import { SHOPS, LOCAL, HOTELS, FIRMS, ROADSIDE, PLACE_SIGNS, SPANISH } from '../data/brands.js';
 import { countyGenerators, cropOf } from './lots_county.js';
 import { districtGenerators } from './districts/index.js';
+import { swampGenerators } from './everglades/content.js';
+import { SWAMP_KINDS } from './plan.js';
+import { KEYS_SIGNS } from './districts/keys.js';
 
-export const SIGN_NAMES = [...SHOPS, ...LOCAL, ...HOTELS, ...FIRMS, ...ROADSIDE, ...PLACE_SIGNS];
+import { miamiChunk } from './miami/build.js';
+import { LC as MLC } from './miami/region.js';
+export const SIGN_NAMES = [...SHOPS, ...LOCAL, ...HOTELS, ...FIRMS, ...ROADSIDE, ...PLACE_SIGNS, ...KEYS_SIGNS];
 const SIGN_SHOP0 = 0, SIGN_SHOPN = SHOPS.length + LOCAL.length;
 const SIGN_HOTEL0 = SIGN_SHOPN, SIGN_FIRM0 = SIGN_HOTEL0 + HOTELS.length;
 
-export const TREE = { BROAD: 0, PINE: 1, PALM: 2, CYPRESS: 3, CACTUS: 4 };
-export const PROP = { LAMP: 0, BENCH: 1, BIN: 2, HYDRANT: 3, BUSSTOP: 4, MAILBOX: 5, UMBRELLA: 6, LIFEGUARD: 7, BOLLARD: 8, CONE: 9, BARRIER: 10, TLIGHT: 11, BILLBOARD: 12, PHONE: 13, TURBINE: 14 };
+export const TREE = { BROAD: 0, PINE: 1, PALM: 2, CYPRESS: 3, CACTUS: 4, MANGROVE: 5, BALDCYPRESS: 6, SABAL: 7, LIVEOAK: 8 };
+// trees that stand in the water (the swamp's): they grow where the ground is under it
+export const WET_TREES = new Set([TREE.MANGROVE, TREE.BALDCYPRESS]);
+export const PROP = { LAMP: 0, BENCH: 1, BIN: 2, HYDRANT: 3, BUSSTOP: 4, MAILBOX: 5, UMBRELLA: 6, LIFEGUARD: 7, BOLLARD: 8, CONE: 9, BARRIER: 10, TLIGHT: 11, BILLBOARD: 12, PHONE: 13, TURBINE: 14, WINDSOCK: 15, RLIGHT: 16 };
 export const CAR_KINDS = ['saloon', 'hatch', 'suv', 'pickup', 'van', 'muscle', 'super'];
 
 const PAINTS = [0xc8ccd2, 0x1d1f24, 0xf2f2f0, 0x7a0e12, 0x16335f, 0x9aa3ad, 0x2c4a2f, 0xb8860b, 0x5a1d6b, 0xd65a1a, 0x0f6f8f, 0x3a3a40, 0xe8d9b0, 0x8b1a1a];
@@ -31,7 +41,7 @@ export function populate(plan, seed, opts = {}) {
     const C0 = {
         boxes: [], plain: [], gables: [], cyl: [], trees: [], props: [], parked: [], signs: [], pools: [],
         ground: [], cols: [], lights: [], tlights: [], landmarks: {}, spots: { garages: [], taxi: [], bikes: [], boats: [], planes: [], ramps: [], hospitals: [], police: [], gunshops: [] },
-        cranes: [], containers: [], pads: [], bulbs: [], platforms: [],
+        cranes: [], containers: [], pads: [], bulbs: [], platforms: [], kit: [],
     };
     // where the primitives below put things: the static content, or the chunk being built
     let C = C0;
@@ -56,28 +66,46 @@ export function populate(plan, seed, opts = {}) {
     // Every building has an id that is the same each time the map is built: the lot it
     // stands on (a lattice cell; -1 for one-off structures) and its number on that lot.
     let curLot = -1, lotN = 0, looseN = 0;
-    const setLot = (lot) => { curLot = lot; lotN = 0; };
+    let curCell = null;         // the lot being built (the facade's front door looks towards the street that lot has)
+    const setLot = (lot) => { curLot = lot; lotN = 0; if (lot < 0) curCell = null; };
+    // The side of a building that is nearest the street on its lot: 0 to 3 as world/interiors/layout.js FACE_N (north is -z), -1 where the lot has no street.
+    // (Kept on the record as `_ff`: the facade paints its front door there and the interior cuts its door there, frontFace() in layout.js; worked out
+    // here, while the lot is built, because asking the road network for every building of a chunk in one frame cost up to 12 ms.)
+    const faceToStreet = (b, r) => {
+        let best = -1, bd = 1e9;
+        const d0 = r.N ? b.z - b.d / 2 - r.z0 : 1e9, d1 = r.E ? r.x1 - (b.x + b.w / 2) : 1e9, d2 = r.S ? r.z1 - (b.z + b.d / 2) : 1e9, d3 = r.W ? b.x - b.w / 2 - r.x0 : 1e9;
+        if (d0 < bd) { bd = d0; best = 0; } if (d1 < bd) { bd = d1; best = 1; } if (d2 < bd) { bd = d2; best = 2; } if (d3 < bd) { bd = d3; best = 3; }
+        return best;
+    };
     const nextId = () => (curLot >= 0 ? curLot * 64 + Math.min(63, lotN++) : 0x4000000 + looseN++);
     const box = (x, z, w, d, g, h, style, flags = 0, opt = {}) => {
         const bury = opt.bury ?? 3;
         const b = { id: nextId(), lot: curLot, x, z, w, d, y0: g - bury, h: h + bury, bury, style, flags, seed: rng.next(), tint: opt.tint ?? rng.float(0.82, 1.08) };
         C.boxes.push(b);
+        if (curCell) { const f = faceToStreet(b, curCell); if (f >= 0) b._ff = f; }
         if (opt.collide !== false) C.cols.push({ t: 'box', x, z, hx: w / 2, hz: d / 2, y0: g - bury, y1: g + h });
         mark(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 2);
         return b;
     };
     const plain = (x, y, z, w, h, d, color, opt = {}) => {
         C.plain.push({ x, y, z, w, h, d, color, rot: opt.rot || 0 });
-        if (opt.collide) C.cols.push(opt.rot ? { t: 'obb', x, z, hx: w / 2, hz: d / 2, a: opt.rot, y0: y, y1: y + h } : { t: 'box', x, z, hx: w / 2, hz: d / 2, y0: y, y1: y + h });
+        // (opt.a: the collider's own angle, which runs from +x towards +z while the drawn box's yaw runs the other
+        // way; a causeway's parapet over the bay passes -rot, or it would stand across the diagonal road it lines)
+        if (opt.collide) C.cols.push(opt.rot ? { t: 'obb', x, z, hx: w / 2, hz: d / 2, a: opt.a ?? opt.rot, y0: y, y1: y + h } : { t: 'box', x, z, hx: w / 2, hz: d / 2, y0: y, y1: y + h });
     };
     const cyl = (x, y, z, r, h, color, opt = {}) => {
         C.cyl.push({ x, y, z, r, h, color, kind: opt.kind || 0 });
         if (opt.collide !== false) C.cols.push({ t: 'circle', x, z, r, y0: y, y1: y + h });
     };
     const gable = (x, z, w, d, y, h, rot, color) => { C.gables.push({ x, z, w, d, y, h, rot, color }); };
+    // A piece of the building kit (world/kit/): drawn near the player in place of the boxes in `hide` (plain), `hideG`
+    // (gables), `hideC` (cylinders). { p, x, y, z, yaw, sx, sy, sz, tint, w, near, hide, hideG, hideC }; no random number is drawn.
+    const lastPlain = () => C.plain[C.plain.length - 1];
+    const kit = (r) => { const o = { yaw: 0, sx: 1, sy: 1, sz: 1, tint: null, w: 0, near: false, ...r }; C.kit.push(o); return o; };
+    const kitFace = (b, f, a, y, out, r) => { const p = facePoint(b, f, a, out, {}); return kit({ ...r, x: p.x, y, z: p.z, yaw: [Math.PI, Math.PI / 2, 0, -Math.PI / 2][f] }); };
     const tree = (x, z, type, s = 1, collide = true) => {
         const y = H(x, z);
-        if (y < 0.8) return;
+        if (y < (WET_TREES.has(type) ? -1.6 : 0.8) || (NO_TREES.length && inNoTrees(x, z))) return;      // (swamp trees stand in the water; none on the off-road parks and the raceway: plan.js NO_TREES)
         C.trees.push({ x, z, y, type, s, rot: rng.float(0, Math.PI * 2) });
         if (collide) C.cols.push({ t: 'circle', x, z, r: 0.3 * s + 0.05, y0: y, y1: y + 6 * s, tree: true });
     };
@@ -95,7 +123,9 @@ export function populate(plan, seed, opts = {}) {
         C.pads.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), layer, alongX });
         mark(x0, z0, x1, z1, 2);
     };
-    const shopSign = () => SIGN_SHOP0 + rng.int(0, SIGN_SHOPN - 1);
+    // (in the old town (Little Haiti) one sign in two is in Spanish: a window cafe, a bakery, a pharmacy; the same one number of the lot's stream as before)
+    const SPAN = SPANISH.map((n) => SIGN_NAMES.indexOf(n));
+    const shopSign = (x, z) => { const i = rng.int(0, SIGN_SHOPN - 1); if (x !== undefined && (i & 1) && DISTRICTS[plan.district(x, z)] && DISTRICTS[plan.district(x, z)].kind === 'old') return SPAN[(i >> 1) % SPAN.length]; return SIGN_SHOP0 + i; };
 
     // Flat-roof clutter: AC units, stair houses, water tanks, antennae.
     const roofStuff = (x, z, w, d, top, tall, kind = 0) => {
@@ -105,29 +135,78 @@ export function populate(plan, seed, opts = {}) {
             const sw = rng.float(1.2, 3.2), sd = rng.float(1.2, 3.2), sh = rng.float(0.8, 2.2);
             const px = x + rng.float(-w / 2 + sw, w / 2 - sw), pz = z + rng.float(-d / 2 + sd, d / 2 - sd);
             plain(px, top, pz, sw, sh, sd, rng.pick([0x9aa0a6, 0xb5b8bb, 0x7d8388, 0xc9c5bc]));
+            const unit = lastPlain();
+            // a fan cowl on the first unit (no random number for it: the lots keep the layout they had)
+            if (k === 0) plain(px, top + sh, pz, sw * 0.7, 0.22, sd * 0.7, 0x474c52);
+            kit({ p: KP.roofAc, x: px, y: top, z: pz, sx: sw, sy: sh, sz: sd, hide: k === 0 ? [unit, lastPlain()] : [unit] });
         }
-        if (rng.chance(0.6)) plain(x + rng.float(-w / 4, w / 4), top, z + rng.float(-d / 4, d / 4), 3.2, 3.0, 3.6, 0x8d8a84);
+        // a vent stack on some roofs, by the roof's own numbers (not the lot's random stream: the instance count of the plain field is what a roof costs)
+        const hs = (i) => hash3(Math.round(x * 4), Math.round(z * 4), i, 5151);
+        if (hs(1) < 0.55) {
+            const vx = x + (hs(10) - 0.5) * (w - 3), vz = z + (hs(20) - 0.5) * (d - 3), vh = 1.0 + hs(30) * 0.8;
+            plain(vx, top, vz, 0.55, vh, 0.55, 0x7d8388);
+            kit({ p: KP.vent, x: vx, y: top, z: vz, sx: 0.8, sy: vh / 1.1, sz: 0.8, near: true, hide: [lastPlain()] });
+        }
+        if (rng.chance(0.6)) {
+            const sx = x + rng.float(-w / 4, w / 4), sz = z + rng.float(-d / 4, d / 4);
+            plain(sx, top, sz, 3.2, 3.0, 3.6, 0x8d8a84);
+            const house = lastPlain();
+            // the stair house's door
+            plain(sx, top, sz + 1.8 + 0.03, 1.0, 2.0, 0.08, 0x2a2d31);
+            kit({ p: KP.stairhouse, x: sx, y: top, z: sz, sx: 3.2, sy: 3.0, sz: 3.6, hide: [house, lastPlain()] });
+        }
         if (kind === 1 && rng.chance(0.55)) {
             // Old-style water tank on legs.
             const tx = x + rng.float(-w / 3, w / 3), tz = z + rng.float(-d / 3, d / 3);
             plain(tx, top, tz, 2.6, 2.4, 2.6, 0x5a4a3c);
             cyl(tx, top + 2.4, tz, 1.7, 3.2, 0x7a5a3e, { collide: false, kind: 2 });
+            kit({ p: KP.waterTank, x: tx, y: top, z: tz, hide: [lastPlain()], hideC: [C.cyl[C.cyl.length - 1]] });
         }
         if (tall) {
             cyl(x + w * 0.2, top, z - d * 0.15, 0.25, rng.float(8, 18), 0xd0d0d0, { collide: false, kind: 3 });
+            // near the player, a mast with cross arms, a dish and guy wires in its place (world/kit/)
+            { const m = C.cyl[C.cyl.length - 1]; kit({ p: KP.antenna, x: m.x, y: top, z: m.z, sx: 1, sy: m.h / 5, sz: 1, hideC: [m] }); }
             C.lights.push({ x: x + w * 0.2, y: top + 14, z: z - d * 0.15, kind: 'beacon' });
         }
     };
     const cornice = (x, z, w, d, top, color) => {
+        const n0 = C.plain.length;
         plain(x, top - 0.6, z, w + 0.7, 0.6, d + 0.7, color);
         // parapet lip
         plain(x, top, z - d / 2 + 0.15, w, 0.9, 0.3, color);
         plain(x, top, z + d / 2 - 0.15, w, 0.9, 0.3, color);
         plain(x - w / 2 + 0.15, top, z, 0.3, 0.9, d - 0.6, color);
         plain(x + w / 2 - 0.15, top, z, 0.3, 0.9, d - 0.6, color);
+        // near the player: a moulded cornice and a parapet with its coping on every side, mitred at the corners (world/kit/)
+        const tint = [((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255].map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) / 0.83);
+        const fb = { x, z, w, d };
+        for (let f = 0; f < 4; f++) {
+            const W = f === 0 || f === 2 ? w : d;
+            kitFace(fb, f, W / 2, top - 0.75, 0, { p: KP.cornice, w: W, tint, top: f === 0, hide: f === 0 ? C.plain.slice(n0, n0 + 5) : null });
+            kitFace(fb, f, W / 2, top, 0, { p: KP.coping, w: W, tint });
+        }
+    };
+    // The shop fronts' awnings as real slabs over the pavement, in the bays where the facade shader paints one (the same
+    // hash, world/interiors/layout.js hh1), so a near shop front has depth: a canopy with a valance, its colour the stripes'.
+    const awnings = (b, g, f) => {
+        const along = f === 0 || f === 2, Wf = along ? b.w : b.d, nS = Math.max(1, Math.floor(Wf / 9 + 0.5)), bw = Wf / nS, key = seedKey(b.seed) + f * 17;
+        if (b.h - b.bury < 6) return;
+        const p = {};
+        for (let i = 0; i < nS; i++) {
+            const h = hh1(i, -7, key);
+            const fr = (v) => v - Math.floor(v);
+            if (fr(h * 29) < 0.45) continue;
+            const a0 = i * bw + 0.28, a1 = (i + 1) * bw - 0.28, mid = (a0 + a1) / 2, wd = a1 - a0;
+            const col = fr(h * 41) < 0.5 ? 0xa31c14 : 0x185a34;
+            facePoint(b, f, mid, 0.66, p);
+            plain(p.x, g + 2.6, p.z, along ? wd : 1.32, 0.42, along ? 1.32 : wd, col);      // one box: the canopy and its valance
+            const tint = col === 0xa31c14 ? [0.44, 0.012, 0.008] : [0.009, 0.12, 0.04];
+            kitFace(b, f, mid, g + 2.55, 0, { p: KP.awning, sx: wd, tint: tint.map((v) => v / 0.8), hide: [lastPlain()], on: false });
+        }
     };
     // Signs over shopfronts on every side of a box that faces a road.
     const shopSigns = (b, g, faces) => {
+        if (b.flags & 1) for (const f of faces) awnings(b, g, f);
         for (const f of faces) {
             const len = f === 0 || f === 2 ? b.w : b.d;
             const n = Math.max(1, Math.round(len / 10));
@@ -136,10 +215,10 @@ export function populate(plan, seed, opts = {}) {
                 const along = (-len / 2) + (s + 0.5) * (len / n);
                 const sw = Math.min(len / n * 0.75, rng.float(4, 7.5)), sh = 0.9;
                 const y = g + 3.85;
-                if (f === 0) sign(b.x + along, y, b.z - b.d / 2 - 0.12, Math.PI, sw, sh, shopSign());
-                else if (f === 2) sign(b.x - along, y, b.z + b.d / 2 + 0.12, 0, sw, sh, shopSign());
-                else if (f === 1) sign(b.x + b.w / 2 + 0.12, y, b.z + along, Math.PI / 2, sw, sh, shopSign());
-                else sign(b.x - b.w / 2 - 0.12, y, b.z - along, -Math.PI / 2, sw, sh, shopSign());
+                if (f === 0) sign(b.x + along, y, b.z - b.d / 2 - 0.12, Math.PI, sw, sh, shopSign(b.x, b.z));
+                else if (f === 2) sign(b.x - along, y, b.z + b.d / 2 + 0.12, 0, sw, sh, shopSign(b.x, b.z));
+                else if (f === 1) sign(b.x + b.w / 2 + 0.12, y, b.z + along, Math.PI / 2, sw, sh, shopSign(b.x, b.z));
+                else sign(b.x - b.w / 2 - 0.12, y, b.z - along, -Math.PI / 2, sw, sh, shopSign(b.x, b.z));
             }
         }
     };
@@ -155,7 +234,7 @@ export function populate(plan, seed, opts = {}) {
         const a = j * nx + i;
         const mx = (lx[a] + lx[a + 1] + lx[a + nx] + lx[a + nx + 1]) / 4, mz = (lz[a] + lz[a + 1] + lz[a + nx] + lz[a + nx + 1]) / 4;
         const d0 = plan.district(mx, mz);
-        if (d0 === D.SEA) return null;
+        if (d0 === D.SEA || DISTRICTS[d0].miami) return null;        // (the Miami quarter has no lots: world/miami/build.js)
         const N = plan.edgeAt(i, j, true), S = plan.edgeAt(i, j + 1, true), W = plan.edgeAt(i, j, false), E = plan.edgeAt(i + 1, j, false);
         // (where the lattice sways, a road is a little wider across the cell than its width)
         const skew = Math.abs(lx[a] - lx[a + nx]) + Math.abs(lz[a] - lz[a + 1]) > 0.01 ? 0.5 : 0;
@@ -272,14 +351,17 @@ export function populate(plan, seed, opts = {}) {
         return out;
     };
     const G = {
-        plan, get C() { return C; }, rng, H, minH, maxH, box, plain, cyl, gable, tree, prop, ground, sign, pad, roofStuff, cornice, shopSigns, shopSign, roadFaces, mark, isOcc,
+        plan, get C() { return C; }, rng, H, minH, maxH, box, plain, cyl, gable, kit, kitFace, lastPlain, KP, tree, prop, ground, sign, pad, roofStuff, cornice, shopSigns, shopSign, roadFaces, mark, isOcc,
         parkedCar: (x, z, rot, kind) => parkedCar(x, z, rot, kind), oldQuarter: (r, o) => oldQuarter(r, o),
         signOf: (name) => Math.max(0, SIGN_NAMES.indexOf(name)), TREE, PROP, seed, special, bulbs: [], farmCellAt: (i, j) => farmCellAt(i, j),
-        downtown: (r, o) => downtown(r, o), containerYard: (x0, z0, x1, z1, g) => containerYard(x0, z0, x1, z1, g), cellAt: (i, j) => cellAt(i, j), cellLand: (r) => cellLand(r),
+        places, downtown: (r, o) => downtown(r, o), containerYard: (x0, z0, x1, z1, g) => containerYard(x0, z0, x1, z1, g), cellAt: (i, j) => cellAt(i, j), cellLand: (r) => cellLand(r),
     };
     const county = countyGenerators(G);
     dist = districtGenerators(G);
     dist.places(place);
+    // the Everglades (world/everglades/content.js): its places, and its lots built by its own rule
+    const swamp = swampGenerators(G);
+    swamp.places();
 
     const DT = { x: DISTRICTS[0].seed[0], z: DISTRICTS[0].seed[1], rad: 420, k: 1, tall: 1 };
     const OQ = { floors: [2, 5], shop: 0.65, ground: 'cobble', unit: [6, 10] };
@@ -304,8 +386,10 @@ export function populate(plan, seed, opts = {}) {
         // a cell always draws the same random numbers, whatever was built before it
         rng.next = mulberry32((Math.imul(r.i + 1, 73856093) ^ Math.imul(r.j + 1, 19349663) ^ Math.imul(seed + 7, 83492791)) >>> 0);
         setLot(r.lot);
+        curCell = r;
         const ds = DISTRICTS[r.d0];
         if (dist.claim(r, ds)) return;
+        if (SWAMP_KINDS.has(ds.kind)) { swamp.cell(r, ds); return; }
         if (!cellLand(r)) { coastCell(r, ds.kind); return; }
         if (!special.has(r.lot)) { const cs = cornerSpecial(r); if (cs) special.set(r.lot, cs); }
         switch (ds.kind) {
@@ -343,13 +427,14 @@ export function populate(plan, seed, opts = {}) {
     const newChunk = (ci, cj) => ({
         ci, cj, key: (cj + 512) * 1024 + ci + 512, k: 0, stage: 0,
         x0: ci * CHUNK, z0: cj * CHUNK, size: CHUNK, cx: (ci + 0.5) * CHUNK, cz: (cj + 0.5) * CHUNK, rad: CHUNK * 0.71 + 34,
-        boxes: [], plain: [], gables: [], cyl: [], trees: [], props: [], parked: [], signs: [], pools: [], ground: [], cols: [], lights: [], tlights: [], containers: [], pads: [], bulbs: [],
+        boxes: [], plain: [], gables: [], cyl: [], trees: [], props: [], parked: [], signs: [], pools: [], ground: [], cols: [], lights: [], tlights: [], containers: [], pads: [], bulbs: [], kit: [],
         landmarks: C0.landmarks, spots: C0.spots, cranes: C0.cranes, platforms: C0.platforms, occ,
     });
     // Is there anything to build in a chunk (land)?
     const chunkHasLand = (ci, cj) => {
         for (let b = 0; b <= 2; b++) for (let a = 0; a <= 2; a++) if (plan.district((ci + a / 2) * CHUNK, (cj + b / 2) * CHUNK) !== D.SEA) return true;
-        return false;
+        // (open water with one of the Keys' bridges in it: its road is drawn with the chunk)
+        return plan.bridgeInChunk(ci, cj);
     };
     // What of the lattice belongs to a chunk: cells, streets and junctions by where their middle is.
     const survey = (ch) => {
@@ -372,7 +457,10 @@ export function populate(plan, seed, opts = {}) {
                 if (inside(n.x, n.z)) ch.nodes.push(n);
             }
         }
+        // the Miami quarter's streets, junctions and buildings (world/miami/region.js)
+        if (plan.miami && plan.miami.chunks) plan.miami.survey(plan, ch, isBulb);
     };
+    const MCTX = { crane: (x, z, g, out) => dist.M.crane(x, z, g, out), containerYard: (x0, z0, x1, z1, g) => containerYard(x0, z0, x1, z1, g), portId: DISTRICTS.findIndex((d) => d.miami && d.kind === 'port') };
     // One piece of stage 1; true when the stage is done.
     const stepChunk = (ch) => {
         C = ch;
@@ -381,8 +469,10 @@ export function populate(plan, seed, opts = {}) {
         if (ch.k < ch.cells.length) {
             const end = Math.min(ch.cells.length, ch.k + 6);
             for (; ch.k < end; ch.k++) buildCell(ch.cells[ch.k]);
+        } else if (ch.miami && !ch.miamiDone) {
+            ch.miamiDone = miamiChunk(G, plan.miami, ch, MCTX);
         } else {
-            for (const e of ch.edges) street(e);
+            for (const e of ch.edges) { if (e.bridge) continue; street(e); }      // (a bridge of the Keys is built whole: world/keys/bridges.js)
             for (const n of ch.nodes) { if (n.signal) signals(n); if (n.edges.length === 1) barriers(n); }
             ch.stage = 1;
         }
@@ -422,6 +512,8 @@ export function populate(plan, seed, opts = {}) {
             case 'port': type = 'concrete'; break;
             case 'airport': type = dist && dist.M.inField(r.cx, r.cz) ? 'grass' : 'concrete'; break;
             case 'civic': type = 'park'; break;
+            case 'key': type = 'grass'; break;
+            case 'keytown': type = 'lawn'; break;
         }
         return type;
     };
@@ -607,7 +699,13 @@ export function populate(plan, seed, opts = {}) {
         const style = rng.pick([FAC.METAL_SHED, FAC.METAL_SHED, FAC.FACTORY, FAC.BRICK_BROWN, FAC.CONCRETE]);
         const hgt = style === FAC.BRICK_BROWN ? 3.6 * rng.int(2, 5) : rng.float(9, 16);
         const b = box(r.cx, r.cz, w, dd, g, hgt, style, 0, { tint: rng.float(0.75, 1.1) });
-        if (style === FAC.METAL_SHED) gable(r.cx, r.cz, w + 0.3, dd + 0.3, g + hgt, Math.min(w, dd) * 0.12, w > dd ? 0 : Math.PI / 2, rng.pick([0x7c858c, 0x5e6e78, 0x8a8d84]));
+        if (style === FAC.METAL_SHED) {
+            gable(r.cx, r.cz, w + 0.3, dd + 0.3, g + hgt, Math.min(w, dd) * 0.12, w > dd ? 0 : Math.PI / 2, rng.pick([0x7c858c, 0x5e6e78, 0x8a8d84]));
+            // a ridge vent along the roof and two ventilator housings on it, by the shed's own numbers (not the lot's random stream)
+            const ry = g + hgt + Math.min(w, dd) * 0.12 - 0.15, along = w > dd, len = (along ? w : dd) * 0.6;
+            plain(r.cx, ry, r.cz, along ? len : 0.7, 0.6, along ? 0.7 : len, 0x6a7178);
+            for (let k = 0; k < 2; k++) { const t = (hash3(Math.round(r.cx), Math.round(r.cz), k, 6161) - 0.5) * len * 0.8; plain(r.cx + (along ? t : 0), ry + 0.6, r.cz + (along ? 0 : t), 1.0, 0.7, 1.0, 0x8a9096); }
+        }
         else { cornice(r.cx, r.cz, w, dd, g + hgt, 0x8a8278); roofStuff(r.cx, r.cz, w, dd, g + hgt, false, 1); }
         if (rng.chance(0.55)) {
             const faces = roadFaces(r); if (faces.length) {
@@ -839,7 +937,7 @@ export function populate(plan, seed, opts = {}) {
     // metres (0: none, but avenues are always lit), street trees, how much furniture
     // stands on the pavement, how full the parking lanes are.
     const STREETS = {
-        downtown: { lamp: 30, tree: 13, furn: 1, park: 0.5, palmAve: true }, midtown: { lamp: 30, tree: 13, furn: 0.8, park: 0.32, palmAve: true },
+        downtown: { lamp: 30, tree: 13, palm: true, furn: 1, park: 0.5 }, midtown: { lamp: 30, tree: 13, furn: 0.8, park: 0.32, palmAve: true },
         beach: { lamp: 30, tree: 12, palm: true, furn: 1, park: 0.45 }, old: { lamp: 30, tree: 0, furn: 1, park: 0.55 },
         blocks: { lamp: 30, tree: 16, furn: 0.8, park: 0.36, palmAve: true }, villas: { lamp: 30, tree: 14, furn: 1, park: 0.22, noMail: true, palmAve: true },
         docks: { lamp: 30, tree: 0, furn: 1, park: 0.3, vans: true }, industry: { lamp: 30, tree: 0, furn: 1, park: 0.3, vans: true },
@@ -853,6 +951,10 @@ export function populate(plan, seed, opts = {}) {
         deco: { lamp: 30, tree: 11, palm: true, furn: 0.8, park: 0.4 }, towers: { lamp: 28, tree: 12, furn: 1, park: 0.4, palmAve: true },
         marina: { lamp: 36, tree: 12, palm: true, furn: 0.3, park: 0.15, noMail: true }, port: { lamp: 30, tree: 0, furn: 0.6, park: 0.25, vans: true },
         airport: { lamp: 30, tree: 18, palm: true, furn: 0.3, park: 0.1 }, civic: { lamp: 30, tree: 10, palmAve: true, furn: 0.8, park: 0.35 },
+        // the Everglades: nothing along the trail and the levees but the marsh
+        glades: { lamp: 0, tree: 0, furn: 0, park: 0 }, cypress: { lamp: 0, tree: 0, furn: 0, park: 0 }, mangrove: { lamp: 0, tree: 0, furn: 0, park: 0 },
+        // the Florida Keys (world/districts/keys.js)
+        key: { lamp: 45, tree: 16, palm: true, furn: 0.2, park: 0.1, noMail: true }, keytown: { lamp: 30, tree: 12, palm: true, furn: 0.7, park: 0.5 },
     };
     function street(e) {
         const A = plan.nodes[e.a], B = plan.nodes[e.b];
@@ -916,7 +1018,7 @@ export function populate(plan, seed, opts = {}) {
             // A causeway over the river has a low wall on either side.
             if (plan.inland((A.x + B.x) / 2, (A.z + B.z) / 2) < 14 && cls.walk === 0) {
                 const [x, z] = at(e.len / 2, side * (cls.width / 2 + 0.6));
-                plain(x, plan.edgeHeight(e, 0.5) - 0.4, z, e.len + 0.4, 1.3, 0.35, 0xb9b5aa, { rot: Math.atan2(-dz, dx), collide: true });
+                plain(x, plan.edgeHeight(e, 0.5) - 0.4, z, e.len + 0.4, 1.3, 0.35, 0xb9b5aa, { rot: Math.atan2(-dz, dx), a: Math.atan2(dz, dx), collide: true });
             }
         }
         // Billboards along avenues in the busy districts, and now and then beside a highway.
@@ -930,7 +1032,7 @@ export function populate(plan, seed, opts = {}) {
                 const g = H(x, z);
                 prop(PROP.BILLBOARD, x, z, faceRoad);
                 const fx = Math.sin(faceRoad), fz = Math.cos(faceRoad);
-                sign(x + fx * 0.35, g + 7.5, z + fz * 0.35, faceRoad, 9, 3.2, rng.int(0, SIGN_NAMES.length - PLACE_SIGNS.length - 1));
+                sign(x + fx * 0.35, g + 7.5, z + fz * 0.35, faceRoad, 9, 3.2, rng.int(0, SIGN_NAMES.length - PLACE_SIGNS.length - KEYS_SIGNS.length - 1));
             }
         }
     }
@@ -1010,6 +1112,9 @@ export function populate(plan, seed, opts = {}) {
         mark(RUNWAY.x0, zR - RUNWAY.w / 2, RUNWAY.x1, zR + RUNWAY.w / 2, 1);
         ground(AIRFIELD_PAD.x0, AIRFIELD_PAD.z0, AIRFIELD_PAD.x1, AIRFIELD_PAD.z1, 'desert');
         ground(RUNWAY.x0 + 80, zR - 95, RUNWAY.x1 - 300, zR - 40, 'apron');
+        // the edge lights' fittings (their glow: world/landmarks.js) and a windsock at each end
+        for (let x = RUNWAY.x0; x <= RUNWAY.x1; x += 30) for (const s of [-1, 1]) prop(PROP.RLIGHT, x, zR + s * (RUNWAY.w / 2 + 1), 0);
+        for (const wx of [RUNWAY.x0 + 60, RUNWAY.x1 - 60]) prop(PROP.WINDSOCK, wx, zR + RUNWAY.w / 2 + 30, 0.5);
         // Hangars along the north side.
         for (let k = 0; k < 5; k++) {
             const x = RUNWAY.x0 + 140 + k * 62, z = zR - 128;
@@ -1102,6 +1207,7 @@ export function populate(plan, seed, opts = {}) {
             downtown: 0.02, docks: 0.01, beach: 0.05, old: 0.03, villas: 0.3, industry: 0.04, airfield: 0.015, ridge: 0.62, midtown: 0.02, blocks: 0.03, foundry: 0.03,
             suburb: 0.03, village: 0.03, golf: 0.035, town: 0.05, farm: 0.006, forest: 0.5, woods: 0.4, quarry: 0.1,
             deco: 0.04, marina: 0.06, towers: 0.02, port: 0.005, airport: 0.01, civic: 0.06,
+            glades: 0, cypress: 0, mangrove: 0,
         };
         const treeScale = opts.treeDensity ?? 1;
         const a0 = Math.ceil((ch.x0 - gx0) / step), a1 = Math.ceil((ch.x0 + ch.size - gx0) / step);
@@ -1187,6 +1293,7 @@ export function populate(plan, seed, opts = {}) {
         const ramps = [];
         const runs = [];
         for (const e of plan.edges) {
+            if (e.miami) continue;        // (the ramps stay where they were before the Miami quarter)
             if (e.cls !== ROAD.AVENUE.id && e.cls !== ROAD.RURAL.id && e.cls !== ROAD.STREET.id) continue;
             const A = plan.nodes[e.a];
             if (A.junction) continue;
@@ -1273,6 +1380,24 @@ export function populate(plan, seed, opts = {}) {
             allGrounds = [];
             for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const g = cellGround(i, j); if (g) allGrounds.push(g); }
             for (const g of C0.ground) allGrounds.push(g);
+            // the Miami quarter's ground, from the map's land use: runs of 8 m cells
+            const M = plan.miami;
+            if (M) {
+                const T = { [MLC.PARK]: 'grass', [MLC.SPORT]: 'grass', [MLC.CEMETERY]: 'lawn', [MLC.GOLF]: 'fairway', [MLC.BEACH]: 'sand', [MLC.PORT]: 'concrete', [MLC.PAVED]: 'apron', [MLC.WOOD]: 'forest' };
+                const DENSE = new Set(['towers', 'midtown', 'deco', 'port']);
+                for (let j = 0; j < M.H; j++) {
+                    let i = 0;
+                    while (i < M.W) {
+                        const k = j * M.W + i, v = M.lab[k];
+                        let type = T[v];
+                        if (v === MLC.LAND) { const d = M.dist[k]; type = d !== 255 && DENSE.has(DISTRICTS[d].kind) ? 'plaza' : 'lawn'; }
+                        let n = 1;
+                        while (i + n < M.W && M.lab[k + n] === v && (v !== MLC.LAND || M.dist[k + n] === M.dist[k])) n++;
+                        if (type) allGrounds.push({ x0: M.x0 + i * M.cell, z0: M.z0 + j * M.cell, x1: M.x0 + (i + n) * M.cell, z1: M.z0 + (j + 1) * M.cell, type });
+                        i += n;
+                    }
+                }
+            }
         }
         return allGrounds;
     };

@@ -25,9 +25,10 @@ import { VEHICLE_META } from '../../vehicles/vehiclemeta.js';
 import { MissionScreens } from './screens.js';
 import { ACTS, ENDINGS, STORY_MISSIONS, OUTROS, TRUST_CHOICE } from './campaign.js';
 import { rosterLook } from '../humanroster.js';
+import { COUNTY_NAMES } from '../../data/miami.js';
 
 const _v = new THREE.Vector3();
-const COUNTY = ['Meridian County', 'Brightwater County', 'Cedar Fork County'];
+const COUNTY = COUNTY_NAMES;      // (Miami-Dade, West Dade, South Dade: data/miami.js)
 const DEFAULT_FAILS = ['dead', 'arrested'];
 
 export class Missions {
@@ -120,7 +121,8 @@ export class Missions {
     // ------------------------------------------------------------------ the campaign (campaign.js)
     actOf(id) { const d = this.defs.get(id); const hid = d && d.heist ? d.heist : id; for (const a of ACTS) if (a.story.includes(hid) || a.side.includes(hid) || (a.heists || []).includes(hid)) return a.n; return 0; }
     // the act open now: the first whose story is not all done
-    act() { for (const a of ACTS) if (!a.story.every((id) => this.isDone(id))) return a.n; return ACTS.length; }
+    // (named so: a second act(list, m) below, the steps' actions, had taken the name act and left this one unreachable)
+    currentAct() { for (const a of ACTS) if (!a.story.every((id) => this.isDone(id))) return a.n; return ACTS.length; }
     flag(k) { return this.state.flags[k]; }
     // Why a mission is not open yet (null: it is): its act, the story before it, its own
     // needs, a property it asks for.
@@ -281,7 +283,9 @@ export class Missions {
         if (who === 'me') name = PLAYERS[g.who] ? (g.roster ? g.roster.chars[g.who].name : PLAYERS[g.who]) : '';
         else if (typeof who === 'number') name = g.roster && g.roster.chars[who] ? g.roster.chars[who].name : PLAYERS[who];
         else name = CAST[who] ? CAST[who].name : String(who);
-        g.ui.subtitle(text, secs, name);
+        // (the subtitle is shown by the speech when there is one: it appears with the voice and goes with it; else here)
+        const sp0 = g.audio && g.audio.ok ? g.audio.speech : null;
+        if (!sp0) g.ui.subtitle(text, secs, name);
         // the one speaking talks with their hands and face; the player's figure too
         const m = this.current, ge = m && m.giverExtra;
         if (ge) ge.talking = who === m.def.giver ? secs : 0;
@@ -296,7 +300,8 @@ export class Missions {
             const pi = who === 'me' ? g.who : typeof who === 'number' ? who : -1;
             if (pi >= 0) { key = PLAYERS[pi] || key; const c = g.roster && g.roster.chars[pi]; female = c && c.def && c.def.look ? !!c.def.look.female : undefined; }
             else if (CAST[who]) { const look = rosterLook(CAST[who].roster); female = look.female; pitch = look.voice; }
-            this.line = sp.say(text, { kind: 'story', who: key, female, pitch, name });
+            this.line = sp.say(text, { kind: 'story', who: key, female, pitch, name, sub: true });
+            if (!this.line) g.ui.subtitle(text, secs, name);
         }
         // the camera frames whoever speaks (cinemaCam), the other one in the near shoulder
         if (this.cine) this.cine.speaker = mine ? 'player' : ge && who === m.def.giver && !ge.gone ? ge : null;
@@ -321,7 +326,13 @@ export class Missions {
         if (on) {
             this.cine = { focus, a: Math.atan2(g.playerPos().x - focus.x, g.playerPos().z - focus.z) };
             if (g.crimes) g.crimes.freeze = true;
+            // the player's car stands through the scene: its controls are the scene's until it
+            // ends (the brake cinemaCam sets was overwritten by the keys the next frame, so a car
+            // still rolling, or W still held, drove on while the camera was on the speakers)
+            const v = g.mode === 'drive' ? g.vehicle : null;
+            if (v && v.controls && !v.setControls) { v.setControls = () => { const c = v.controls; c.throttle = 0; c.brake = 0; c.steer = 0; c.handbrake = 1; }; this.cineCar = v; }
         } else {
+            if (this.cineCar) { delete this.cineCar.setControls; this.cineCar = null; }
             if (this.cine && g.crimes) g.crimes.freeze = false;
             this.cine = null;
             if (!this.autoCam) g.debugCam = null;

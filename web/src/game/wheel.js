@@ -16,7 +16,7 @@ const R0 = 104, R1 = 306, C = 320;
 const RP = (R0 + R1) / 2;      // where the pointer is drawn when pushed all the way out (the middle of the ring)
 const GW = Math.min(112, 198 * SEG * 0.82);      // the width of a gun's outline in its sector
 // what is in it: rounds in the magazine and spare; a tool's own measure; nothing for a bat
-const amount = (gun, it, L) => (!gun.melee ? `${it.mag} / ${L.ammoOf(gun)}` : gun.count === 'both' ? `${it.mag} / ${L.ammoOf(gun)}` : gun.count ? `${it.mag}` : '');
+const amount = (gun, it, L) => (gun.ex ? `${L.ammoOf(gun)}` : !gun.melee ? `${it.mag} / ${L.ammoOf(gun)}` : gun.count === 'both' ? `${it.mag} / ${L.ammoOf(gun)}` : gun.count ? `${it.mag}` : '');
 
 export class Wheel {
     constructor(game, weapons) {
@@ -209,7 +209,7 @@ export class Wheel {
             ctx.save();
             ctx.translate(C + Math.cos(a) * 287, C + Math.sin(a) * 287);
             ctx.rotate(Math.sin(a) > 0.01 ? a - Math.PI / 2 : a + Math.PI / 2);
-            ctx.fillText(`${i < 9 ? i + 1 : i === 9 ? '0' : '-'}  ${c.name.toUpperCase()}`, 0, 0);
+            ctx.fillText(`${i < 9 ? `${i + 1}  ` : i === 9 ? '0  ' : i === 10 ? '-  ' : ''}${c.name.toUpperCase()}`, 0, 0);
             ctx.restore();
             if (c.id === 'hands') { drawFist(ctx, mx - 30, my - 34, 60, 46, ink); ctx.font = '800 15px sans-serif'; ctx.fillStyle = ink; ctx.fillText('Unarmed', mx, my + 28); continue; }
             if (!have) {

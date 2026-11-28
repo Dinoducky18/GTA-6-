@@ -1,18 +1,24 @@
 // SBS - Sandbox Simulator (the browser edition). Start-up: check WebGL, build the island while a
 // loading bar fills, then the title screen over a slow flight round Downtown.
 
+import './core/fastmath.js';      // (Math.hypot without garbage: before anything runs)
 import * as THREE from 'three';
 import { loadSettings, qualityOf, hasSave, storageReady } from './core/settings.js';
 import { AutoTune } from './core/autotune.js';
 import { Input } from './core/input.js';
 import { UI } from './ui/ui.js';
 import { World } from './world/world.js';
+import { preloadMiami } from './world/miami/data.js';
 import { Game } from './game/game.js';
 import { GameAudio } from './audio/audio.js';
 import { SoundTest } from './ui/soundtest.js';
 import { runStudio } from './game/studio.js';
 import { loadPeoplePack } from './game/humanpack.js';
 import { loadCarModels } from './vehicles/carglb.js';
+import { loadCarAo } from './vehicles/carao.js';
+import { loadVehicleModels } from './vehicles/vehglb.js';
+import { loadWorldModels } from './world/worldmodels.js';
+import { loadBuildingKit } from './world/kit/pieces.js';
 import { prebuild } from './vehicles/carprebuild.js';
 import { loadPbr } from './world/pbr/pbr.js';
 import { Post } from './world/pbr/post.js';
@@ -59,16 +65,30 @@ async function main() {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.setClearColor(0x0b1d4d);
+    let lostTimer = 0;
     canvas.addEventListener('webglcontextlost', (e) => {
         e.preventDefault();
         const saved = game ? game.contextLost() : false;
-        window.__NH_fatal('The graphics context was lost',
-            'The browser or the graphics driver reset the 3D drawing. Reload the page to continue. ' +
-            (saved ? 'Your game was saved just now.' : 'Progress up to your last save is kept in this browser.'), '');
+        // (the browser usually gives the context back within a second or two: the player is told to reload only if it does not)
+        clearTimeout(lostTimer);
+        lostTimer = setTimeout(() => window.__NH_fatal('The graphics context was lost',
+            'The browser or the graphics driver reset the 3D drawing and did not give it back. Reload the page to continue. ' +
+            (saved ? 'Your game was saved just now.' : 'Progress up to your last save is kept in this browser.'), ''), 6000);
+        try { if (game && game.ui) game.ui.message('The graphics card was reset: getting the picture back...', 5); } catch (x) { /* only a message */ }
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+        clearTimeout(lostTimer);
+        const box = document.getElementById('fatal');
+        if (box) box.className = 'hidden';
+        try { if (game && game.resumeLoop()) game.ui.message('The picture is back.', 3); } catch (x) { /* only a message */ }
     });
 
     await loadPeoplePack();     // the human meshes, clothes and skins, if the build embedded them (game/humanpack.js)
+    loadCarAo();                // shading baked in Blender for the generated cars (vehicles/carao.js)
+    await loadVehicleModels();  // the helicopter, aircraft and boat modelled in Blender (vehicles/vehglb.js)
     await loadCarModels();      // car models from files, if the build embedded any (vehicles/carglb.js)
+    await loadWorldModels();    // street furniture and trees made in Blender, if the build embedded them (world/worldmodels.js)
+    await loadBuildingKit();    // the building kit's models (world/kit/pieces.js), if the build embedded them
     // #studio: a bare stage for looking at the vehicles and people (game/studio.js)
     if (/^#studio/.test(window.location.hash)) { runStudio(renderer, canvas); return; }
 
@@ -93,7 +113,9 @@ async function main() {
             // and never more pixels than the level's budget (fx.pixels): a high-density
             // laptop screen is not drawn at four times the cost of a 1080p one
             const px = w * h * dpr * dpr, cap = post.fx.pixels ? Math.sqrt(post.fx.pixels / Math.max(1, px)) : 1;
-            post.setScale(Math.min(game.resScale * (post.fx.renderScale || 1), cap));
+            // (game.boost: room to spare, game.js boostStep: more pixels, never more than the picture's own size, and the level's pixel budget moves with it)
+            const bo = game.boost || 1;
+            post.setScale(Math.min(game.resScale * (post.fx.renderScale || 1) * bo, cap * bo));
         }
         // (setting a canvas's size, even to what it is, throws its picture away: only when it changed)
         let changed = false;
@@ -115,6 +137,7 @@ async function main() {
     window.addEventListener('resize', resize);
     resize();
 
+    await preloadMiami();       // (the Miami quarter's map data, unpacked before the plan of the land is made)
     const world = new World(renderer, scene, quality, 1);
     // the embedded textures and props first (nothing to do in a lite build)
     const pbr = await loadPbr(renderer, settings, (f, t) => ui.progress(0.3 + f * 0.2, t));
@@ -125,6 +148,13 @@ async function main() {
     game.post.attach(game);
     game.gpuMem = renderer.gpuMem;
     await game.init((f, t) => ui.progress(f, t));
+    // the sound's synthesised samples and reverbs are finished behind the loading screen
+    // (left to run on, each was a task of 35 to 90 ms in the first seconds of play)
+    if (game.audio && game.audio.ready) {
+        const t0 = performance.now();
+        await Promise.race([game.audio.ready, new Promise((r) => setTimeout(r, 6000))]);
+        window.__NH_audioWait = performance.now() - t0;
+    }
     ui.progress(1, 'Ready');
     window.__NH_started = true;
     window.__NH = game;   // for the automated test and the curious

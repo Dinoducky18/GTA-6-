@@ -1,5 +1,6 @@
 // Things people wear that are not clothes of the pack: caps, a peaked cap, a hard hat, a
-// beanie, a chef's hat, a helmet, glasses, a backpack, a shoulder bag. Each is a small mesh
+// beanie, a chef's hat, a helmet, glasses, a backpack, a shoulder bag, and (for the four
+// who can be played) a bandana over the face, a face mask and a balaclava. Each is a small mesh
 // made here in the space of the base head (or back, or hip) and hung on the nearest
 // vertices of the base mesh, so it follows every head's shape like the clothes do.
 //
@@ -90,12 +91,55 @@ export function propMesh(kind, hb) {
             m.strip([[s * (ex + rw), ey + 0.03, fz - 0.05], [s * (rx * 0.98), ey + 0.03, hb.eyeZ - 0.45], [s * (rx * 0.99), ey - 0.02, hb.eyeZ - 0.95]], 0.016, zone, [0, 1, 0]);
         }
         m.strip([[-(ex - 0.27), ey + 0.05, fz], [0, ey + 0.07, fz + 0.02], [ex - 0.27, ey + 0.05, fz]], 0.016, zone, [0, 1, 0]);      // the bridge
+    } else if (kind === 'bandana' || kind === 'facemask' || kind === 'balaclava') {
+        // cloth over the lower face: rows from under the eyes down past the chin, each a
+        // curve round the face (wider at the cheekbones, drawn in to the jaw), standing
+        // just clear of the nose; a bandana is tied round the back, a mask has loops to
+        // the ears, a balaclava goes all the way round and over the head
+        const chin = hb.chin, face = eye - chin, noseZ = hb.hz1 + 0.07, backR = cz - hb.hz0 + 0.08;
+        const full = kind === 'balaclava', half = kind === 'facemask' ? 0.95 : 1.75;
+        const yTop = eye - (kind === 'facemask' ? 0.3 : 0.2) * face, yBot = chin - (full ? 0.75 : kind === 'bandana' ? 0.42 : 0.1);
+        const rows = 7, cols = full ? 20 : 12, s0 = m.zone.length;
+        for (let r = 0; r <= rows; r++) {
+            const t = r / rows, y0 = yTop + (yBot - yTop) * t;
+            const low = Math.max(0, (eye - 0.3 * face - y0) / (face * 0.75));      // 0 at the nose, 1 at the chin and below
+            // (the cloth hangs from the nose: it stands off the mouth and the chin, a mask is drawn in under the chin)
+            const sx = rx * (0.99 - 0.16 * Math.min(1, low)) + 0.08, fz = noseZ - cz - Math.min(1, low) * (kind === 'bandana' ? 0.12 : 0.22) - Math.max(0, low - 1) * (kind === 'bandana' ? 0.1 : 0.9), bz = backR * (1 - 0.3 * Math.min(1, low));
+            for (let c = 0; c <= cols; c++) {
+                const a = full ? c / cols * TAU : (c / cols * 2 - 1) * half;
+                // (a bandana hangs to a point in front)
+                const y = y0 - (kind === 'bandana' ? t * t * 0.28 * Math.max(0, Math.cos(a)) : 0);
+                m.v(Math.sin(a) * sx, y, cz + Math.cos(a) * (Math.cos(a) > 0 ? fz : bz), kind === 'facemask' && (r === 0 || r === rows) ? 1 : 0);
+            }
+        }
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const a = s0 + r * (cols + 1) + c, b = a + 1, d = a + cols + 1, e = d + 1; m.idx.push(a, d, b, b, d, e); }
+        if (kind === 'bandana') {
+            // round the back of the head, and the knot
+            const pts = [];
+            for (let i = 0; i <= 10; i++) { const a = half + (TAU - 2 * half) * i / 10; pts.push([Math.sin(a) * (rx * 0.99 + 0.07), yTop - 0.16 - 0.1 * Math.sin(i / 10 * Math.PI), cz + Math.cos(a) * (Math.cos(a) > 0 ? noseZ - cz : backR)]); }
+            m.strip(pts, 0.13, 0, [0, 1, 0]);
+            m.box(-0.14, yTop - 0.42, cz - backR - 0.16, 0.14, yTop - 0.14, cz - backR, 1, 0.04);
+        } else if (kind === 'facemask') {
+            for (const s of [1, -1]) for (const yy of [yTop - 0.06, yBot + 0.1]) m.strip([[s * Math.sin(half) * (rx + 0.05), yy, cz + Math.cos(half) * (noseZ - cz) * 0.9], [s * rx * 1.0, (yy + eye - 0.25) / 2, hb.eyeZ - 0.6], [s * rx * 1.0, eye - 0.22, hb.eyeZ - 1.0]], 0.014, 1, [0, 1, 0]);
+        } else {
+            // over the head, down to the brow: the eyes look out between the two
+            m.lathe(dome(hb, eye + 0.2 * (top - eye), 0.08, 7), 20, 0);
+            // (the bridge of the nose between the eyes joins them)
+            m.strip([[0, eye + 0.22 * (top - eye), noseZ - 0.02], [0, yTop + 0.02, noseZ + 0.0]], 0.13, 0);
+        }
     } else if (kind === 'backpack') {
         on = 'back';
         const y0 = hb.backY - 1.9, y1 = hb.backY + 0.35, z0 = hb.backZ - 1.25, z1 = hb.backZ - 0.05;
         m.box(-1.25, y0, z0, 1.25, y1, z1, 0, 0.3);
         m.box(-0.9, y0 + 0.25, z0 - 0.28, 0.9, y0 + 1.1, z0, 1, 0.2);                         // a pocket
-        for (const s of [1, -1]) m.strip([[s * 0.75, y1 - 0.1, z1], [s * 0.85, hb.backY + 0.95, hb.backZ + 0.55], [s * 0.9, hb.backY + 0.6, hb.backZ + 1.75], [s * 0.95, hb.backY - 0.9, hb.backZ + 1.95], [s * 1.2, y0 + 0.3, z1]], 0.17, 1);      // straps over the shoulders
+        // straps over the shoulders: many short pieces, each riding on the body where it lies, so
+        // that they follow a chest they were not drawn for; they end under the arms
+        for (const s of [1, -1]) {
+            const path = [[s * 0.75, y1 - 0.1, z1], [s * 0.85, hb.backY + 0.95, hb.backZ + 0.55], [s * 0.9, hb.backY + 0.6, hb.backZ + 1.8], [s * 0.98, hb.backY - 0.2, hb.backZ + 2.12], [s * 1.12, hb.backY - 1.0, hb.backZ + 2.0], [s * 1.5, hb.backY - 1.5, hb.backZ + 1.2]], pts = [];
+            for (let k = 0; k + 1 < path.length; k++) for (let j = 0; j < 4; j++) pts.push(path[k].map((v, c) => v + (path[k + 1][c] - v) * j / 4));
+            pts.push(path[path.length - 1]);
+            m.strip(pts, 0.17, 1);
+        }
     } else if (kind === 'shoulder') {
         on = 'hip';
         m.box(hb.hipX + 0.15, hb.hipY - 0.9, -1.1, hb.hipX + 0.75, hb.hipY + 0.9, 1.1, 0, 0.1);
@@ -103,4 +147,4 @@ export function propMesh(kind, hb) {
     }
     return { pos: m.pos, idx: m.idx, zone: m.zone, on };
 }
-export const PROP_KINDS = ['cap', 'beanie', 'hardhat', 'helmet', 'peaked', 'chef', 'glasses', 'shades', 'backpack', 'shoulder'];
+export const PROP_KINDS = ['cap', 'beanie', 'hardhat', 'helmet', 'peaked', 'chef', 'glasses', 'shades', 'backpack', 'shoulder', 'bandana', 'facemask', 'balaclava'];

@@ -26,6 +26,7 @@
 // where each is fixed. detachPart(vehicle, name) (carparts.js) takes one off.
 
 import * as THREE from 'three';
+import { floorCar, liftPanel } from './groundfit.js';
 
 const _m = new THREE.Matrix4(), _inv = new THREE.Matrix4(), _v = new THREE.Vector3(), _n3 = new THREE.Matrix3();
 
@@ -123,16 +124,7 @@ export function vehicleCage(v) {
         cage.onApply = () => {
             v.smoothNormals();
             if (v.smoothParts) v.smoothParts();
-            // panes that were broken out stay out
-            for (const [name, st] of Object.entries(v.paneState || {})) {
-                if (st < 2 || (name === 'ws' && st < 3)) continue;        // (a sagging windscreen is still there)
-                for (const r of v.model.panes[name].ranges) {
-                    const m = v.paneMesh[r.panel];
-                    if (!m) continue;
-                    const p = m.geometry.attributes.position.array;
-                    for (let k = r.at; k < r.at + r.n; k++) { p[k * 3] = p[r.at * 3]; p[k * 3 + 1] = p[r.at * 3 + 1]; p[k * 3 + 2] = p[r.at * 3 + 2]; }
-                }
-            }
+            keepPanesOut(v);
             v.hubMoved = true;
         };
         v.cage = cage;
@@ -141,6 +133,32 @@ export function vehicleCage(v) {
         v.cage = makeCage(v.group, { skip: (o) => o.userData && o.userData.rigid, hubs: wheels.map((w) => { const p = (w.pivot || w).position; return [p.x, p.y, p.z]; }) });
     }
     return v.cage;
+}
+
+// After the glass has been moved with the body (its vertices are placed again from where they were built):
+// panes that were broken out stay out, and (sag) a windscreen that had sagged into the car sags again.
+export function keepPanesOut(v, sag = false) {
+    const st = v.paneState;
+    if (!st || !v.model.panes) return;
+    for (const name in st) {
+        const level = st[name], pane = v.model.panes[name];
+        if (!pane || level < 2) continue;
+        const out = name !== 'ws' || level >= 3;
+        if (!out && !sag) continue;
+        for (let q = 0; q < pane.ranges.length; q++) {
+            const r = pane.ranges[q], m = v.paneMesh[r.panel];
+            if (!m) continue;
+            const p = m.geometry.attributes.position.array;
+            if (out) { for (let k = r.at; k < r.at + r.n; k++) { p[k * 3] = p[r.at * 3]; p[k * 3 + 1] = p[r.at * 3 + 1]; p[k * 3 + 2] = p[r.at * 3 + 2]; } continue; }
+            // (as carparts.crackPane does it at level 2: most in the middle, none at the frame)
+            const c = pane.c, s = pane.size || [1, 0.5, 0.5], hx = Math.max(0.2, s[0] / 2), hy = Math.max(0.1, s[1] / 2);
+            for (let k = r.at; k < r.at + r.n; k++) {
+                const o = k * 3, u = (p[o] - c[0]) / hx, w = (p[o + 1] - c[1]) / hy;
+                const f = Math.max(0, 1 - u * u) * Math.max(0, 1 - w * w);
+                p[o + 1] -= 0.05 * f; p[o + 2] -= 0.07 * f;
+            }
+        }
+    }
 }
 
 // Move a vehicle's visible mesh to follow displaced cage nodes.
@@ -206,18 +224,28 @@ export function bindLattice(dims, rest, positions) {
     return { idx, w };
 }
 
-function skinTo(bind, base, out, cage, rest) {
-    const { idx, w } = bind, n = base.length / 3;
+// The mesh follows a change of the cage: each vertex moves by what its eight nodes have moved since the mesh last
+// followed them (from: the cage then; cage: now). moved: one byte a node, 1 where the node has moved; a vertex
+// whose eight nodes have all stayed is left as it is (a crash at the front moves a third of the car). Adding
+// the change, not placing the vertex afresh from where it was built, keeps what else has bent the mesh (a fold
+// the car took on the cheap model, a windscreen that has sagged). Returns how many vertices were moved.
+function skinBy(bind, out, cage, from, moved) {
+    const { idx, w } = bind, n = out.length / 3;
+    let done = 0;
     for (let v = 0; v < n; v++) {
+        const q = v * 8;
+        if (!(moved[idx[q]] | moved[idx[q + 1]] | moved[idx[q + 2]] | moved[idx[q + 3]] | moved[idx[q + 4]] | moved[idx[q + 5]] | moved[idx[q + 6]] | moved[idx[q + 7]])) continue;
+        done++;
         let dx = 0, dy = 0, dz = 0;
         for (let c = 0; c < 8; c++) {
-            const wt = w[v * 8 + c];
+            const wt = w[q + c];
             if (wt === 0) continue;
-            const o = idx[v * 8 + c] * 3;
-            dx += (cage[o] - rest[o]) * wt; dy += (cage[o + 1] - rest[o + 1]) * wt; dz += (cage[o + 2] - rest[o + 2]) * wt;
+            const o = idx[q + c] * 3;
+            dx += (cage[o] - from[o]) * wt; dy += (cage[o + 1] - from[o + 1]) * wt; dz += (cage[o + 2] - from[o + 2]) * wt;
         }
-        out[v * 3] = base[v * 3] + dx; out[v * 3 + 1] = base[v * 3 + 1] + dy; out[v * 3 + 2] = base[v * 3 + 2] + dz;
+        out[v * 3] += dx; out[v * 3 + 1] += dy; out[v * 3 + 2] += dz;
     }
+    return done;
 }
 
 // car.bindCage(handle, count): the binding of the car's meshes to the solver's lattice, a
@@ -230,18 +258,26 @@ export function bindSoftCage(car, h, count = Infinity) {
     let sb = car.softBind;
     if (!sb || sb.key !== key) {
         const list = [];
-        const add = (mesh, base) => { if (mesh) list.push({ mesh, base, bind: { idx: new Uint16Array(base.length / 3 * 8), w: new Float32Array(base.length / 3 * 8) } }); };
+        // (words: a set of the lattice's nodes takes this many 32-bit words; blocks: for every SKIN_BLOCK
+        // vertices of the mesh, the set of nodes they hang on: see applySoftCage)
+        const nodes = h.cageRest.length / 3, words = Math.ceil(nodes / 32);
+        const add = (mesh, base, part) => { if (mesh) list.push({ mesh, base, part: part || null, bind: { idx: new Uint16Array(base.length / 3 * 8), w: new Float32Array(base.length / 3 * 8) }, blocks: new Uint32Array(Math.ceil(base.length / 3 / SKIN_BLOCK) * words) }); };
         add(car.body, car.basePos);
         if (car.shellGlass) add(car.shellGlass, Float32Array.from(car.model.glass.attributes.position.array));
-        for (const p of Object.values(car.parts || {})) { add(p.mesh, p.base); if (p.glass) add(p.glass, Float32Array.from(p.def.glass.attributes.position.array)); }
-        sb = car.softBind = { key, list, mesh: 0, vert: 0, done: false };
+        for (const p of Object.values(car.parts || {})) { add(p.mesh, p.base, p); if (p.glass) add(p.glass, Float32Array.from(p.def.glass.attributes.position.array), p); }
+        sb = car.softBind = { key, list, mesh: 0, vert: 0, done: false, words, delta: new Float32Array(nodes * 3), moved: new Uint32Array(words), handle: null, queued: false, again: false, at: -1, sv: 0, cage: null, want: null, touched: false, parts: false };
     }
     if (sb.done) return true;
+    const words = sb.words;
     while (sb.mesh < sb.list.length && count > 0) {
         const s = sb.list[sb.mesh], n = s.base.length / 3, m = Math.min(count, n - sb.vert);
         if (m > 0) {
             const part = bindLattice(h.dims, h.cageRest, s.base.subarray(sb.vert * 3, (sb.vert + m) * 3));
             s.bind.idx.set(part.idx, sb.vert * 8); s.bind.w.set(part.w, sb.vert * 8);
+            for (let v = 0; v < m; v++) {
+                const b = ((sb.vert + v) / SKIN_BLOCK | 0) * words;
+                for (let c = 0; c < 8; c++) if (part.w[v * 8 + c] !== 0) { const node = part.idx[v * 8 + c]; s.blocks[b + (node >> 5)] |= 1 << (node & 31); }
+            }
             sb.vert += m; count -= m;
         }
         if (sb.vert >= n) { sb.mesh++; sb.vert = 0; }
@@ -252,47 +288,208 @@ export function bindSoftCage(car, h, count = Infinity) {
 
 // car.setCage(cage, handle): every full-detail piece of the body (shell with its
 // interior, each panel, all the glass) follows the solver's cage.
-export function applySoftCage(car, cage, h) {
+//
+// Moving all 30,000 to 50,000 vertices of a car and smoothing every normal is 4 to 25 ms,
+// asked for up to 30 times a second by each soft car during a crash, and by several cars
+// in the same frame in a pile-up: the longest frames of a drive. So:
+// - the work is queued and done a few thousand vertices a frame by flushSoftCages()
+//   (the game calls it once a frame; the car the player is in goes first). A car's shape
+//   on screen is then a few frames behind the solver's, in a crash that lasts longer;
+// - only what moved is moved: the vertices are taken in blocks of SKIN_BLOCK, each block
+//   knowing which of the lattice's nodes it hangs on, and a block none of whose nodes
+//   moved (by SKIN_EPS or more since it was last placed) is left as it is, as are the
+//   normals of a mesh no block of which moved.
+// Without a caller of flushSoftCages() (the studio, a test of this file alone) the work
+// is done at once, as before.
+const SKIN_BLOCK = 96, SKIN_EPS = 0.0006, SKIN_SLICE = 9000;
+const queue = [];
+let pumped = false, lastDone = null;
+
+// The vertices are moved by what their nodes have moved since the mesh last followed them (added, not placed
+// afresh from where they were built): that keeps what else has bent the mesh (a fold the car took on the cheap
+// model, a windscreen that has sagged). A panel that has come loose keeps the shape it had (applySoftState).
+// car.softSkin marks that the mesh is following a cage; Car.repair clears it (the mesh is as built again).
+// normals: kept for the callers; the normals are smoothed by the queue when a mesh's pass is done.
+// Returns how many vertices the last finished pass moved.
+export function applySoftCage(car, cage, h, normals = true) {
     bindSoftCage(car, h);
-    for (const s of car.softBind.list) {
-        const a = s.mesh.geometry.attributes.position;
-        skinTo(s.bind, s.base, a.array, cage, h.cageRest);
-        a.needsUpdate = true;
-    }
-    car.smoothNormals();
-    if (car.smoothParts) car.smoothParts();
+    const sb = car.softBind;
     car.softHandle = h;
+    sb.cage = cage; sb.want = h;
+    if (sb.queued) { sb.again = true; return sb.lastVerts || 0; }
+    sb.queued = true; sb.again = false; sb.at = -1;
+    queue.push(car);
+    if (!pumped) { while (queue.length) skinStep(queue[0], Infinity); }
+    return sb.lastVerts || 0;
 }
 
+// What a frame may spend on it: `verts` vertices moved (about a millisecond for 9,000),
+// one car at a time, `first` (the player's car) before the others.
+export function flushSoftCages(first = null, verts = SKIN_SLICE) {
+    pumped = true;
+    if (!queue.length) return;
+    // (a car half done is finished before the player's car jumps the queue: it is a frame or two)
+    // (not twice running: a car that keeps changing shape would keep every other car waiting)
+    if (first && lastDone !== first && queue[0] !== first && queue[0].softBind.at < 0) { const i = queue.indexOf(first); if (i > 0) { queue.splice(i, 1); queue.unshift(first); } }
+    while (queue.length && verts > 0) verts = skinStep(queue[0], verts);
+}
+
+// One slice of a car's pass: returns what is left of the vertex allowance.
+function skinStep(car, verts) {
+    const sb = car.softBind, h = sb.want, d = sb.delta, moved = sb.moved, words = sb.words;
+    const diff = sb.diff || (sb.diff = new Float32Array(d.length));
+    if (!sb.skin || car.softSkin !== sb.skin) {
+        // repaired (or never followed): the mesh is as built, so the cage it last followed is the cage at rest
+        sb.skin = car.softSkin = car.softSkin && car.softSkin.key === sb.key ? car.softSkin : { key: sb.key };
+        d.fill(0); sb.at = -1;
+    }
+    if (car.softHandle !== h) {
+        // no longer that soft body (repaired, or back on the cheap model): the meshes are not this pass's any more
+        sb.at = -1; sb.handle = null; sb.queued = false; sb.again = false;
+        queue.shift();
+        return verts;
+    }
+    if (sb.at < 0) {
+        // the start of a pass: which nodes moved since the vertices were last placed
+        const cage = sb.cage, rest = h.cageRest;
+        sb.handle = h;
+        moved.fill(0); diff.fill(0);
+        let any = false;
+        for (let i = 0, n = d.length / 3; i < n; i++) {
+            const o = i * 3, x = cage[o] - rest[o], y = cage[o + 1] - rest[o + 1], z = cage[o + 2] - rest[o + 2];
+            // (a node that has not moved far enough yet keeps its old place: its small steps add up until they count)
+            if (Math.abs(x - d[o]) > SKIN_EPS || Math.abs(y - d[o + 1]) > SKIN_EPS || Math.abs(z - d[o + 2]) > SKIN_EPS) {
+                diff[o] = x - d[o]; diff[o + 1] = y - d[o + 1]; diff[o + 2] = z - d[o + 2];
+                d[o] = x; d[o + 1] = y; d[o + 2] = z;
+                moved[i >> 5] |= 1 << (i & 31); any = true;
+            }
+        }
+        sb.again = false;
+        sb.at = any ? 0 : sb.list.length;
+        sb.sv = 0; sb.touched = false; sb.parts = false; sb.count = 0; sb.anyTouched = false;
+    }
+    while (sb.at < sb.list.length && verts > 0) {
+        const s = sb.list[sb.at];
+        if (s.part && (s.part.softMoved || s.part.gone)) { sb.at++; sb.sv = 0; sb.touched = false; continue; }      // (a panel that has come loose keeps the shape it had: applySoftState)
+        const { idx, w } = s.bind, base = s.base, a = s.mesh.geometry.attributes.position, out = a.array, n = base.length / 3;
+        let v0 = sb.sv;
+        for (; v0 < n && verts > 0; v0 += SKIN_BLOCK) {
+            const b = v0 / SKIN_BLOCK;
+            let hit = 0;
+            for (let k = 0; k < words; k++) hit |= s.blocks[b * words + k] & moved[k];
+            if (!hit) continue;
+            sb.touched = true;
+            const v1 = Math.min(n, v0 + SKIN_BLOCK);
+            verts -= v1 - v0;
+            sb.count += v1 - v0;
+            for (let v = v0; v < v1; v++) {
+                let dx = 0, dy = 0, dz = 0;
+                for (let c = v * 8, e = c + 8; c < e; c++) {
+                    const wt = w[c];
+                    if (wt === 0) continue;
+                    const o = idx[c] * 3;
+                    dx += diff[o] * wt; dy += diff[o + 1] * wt; dz += diff[o + 2] * wt;
+                }
+                out[v * 3] += dx; out[v * 3 + 1] += dy; out[v * 3 + 2] += dz;
+            }
+        }
+        sb.sv = v0;
+        if (v0 < n) break;
+        // the mesh is done: its normals (the shell's now, the panels' together at the end). Smoothing a
+        // shell's normals is 3 to 8 ms in one piece: nothing more is done in that frame.
+        if (sb.touched) {
+            a.needsUpdate = true; sb.anyTouched = true;
+            if (s.mesh === car.body) { car.smoothNormals(); verts = Math.min(verts, 0); } else if (s.part && s.mesh === s.part.mesh) sb.parts = true;
+        }
+        sb.at++; sb.sv = 0; sb.touched = false;
+    }
+    if (sb.at >= sb.list.length) {
+        // (the panels' normals in a frame of their own, unless this pass has done next to nothing so far)
+        if (sb.parts && verts <= 0) return verts;
+        if (sb.parts && car.smoothParts) { car.smoothParts(); verts = Math.min(verts, 0); }
+        sb.parts = false; sb.at = -1;
+        if (sb.anyTouched) { floorCar(car); keepPanesOut(car); }       // (no metal left in the road: groundfit.js)
+        sb.lastVerts = sb.count;
+        queue.shift(); lastDone = car;
+        if (sb.again) queue.push(car); else sb.queued = false;
+    }
+    return verts;
+}
+
+// Once a car's mesh is bound to the cage: one pass over the shell with a cage that has not moved, so that the
+// first update of a crash does not run as cold code (17 ms for the first, 2 to 5 ms for the following ones).
+export function warmSoftCage(car, h) {
+    const sb = car.softBind;
+    if (!sb || !sb.done || sb.warm) return;
+    sb.warm = true;
+    const ones = new Uint8Array(h.cageRest.length / 3).fill(1);
+    skinBy(sb.list[0].bind, sb.list[0].mesh.geometry.attributes.position.array, h.cageRest, h.cageRest, ones);
+}
+
+// (carparts.smoothSkin, reached through the car so that this file does not import carparts.js, which imports it)
+let smoothSkinOf = () => {};
+export function setSmoothSkin(f) { smoothSkinOf = f; }
+
 export const SOFT_PARTS = { door_fl: 'doorFL', door_fr: 'doorFR', door_rl: 'doorRL', door_rr: 'doorRR', bonnet: 'bonnet', boot: 'boot', bumper_f: 'bumperF', bumper_r: 'bumperR' };
-const _c = new THREE.Vector3(), _h = new THREE.Vector3(), _pq = new THREE.Quaternion();
+const _c = new THREE.Vector3(), _h = new THREE.Vector3(), _pq = new THREE.Quaternion(), _q0 = new THREE.Quaternion(), _ax = new THREE.Vector3();
 
 // Every frame while a car is a soft body: its panels take the solver's partState (8
 // numbers a part: state 0 attached, 1 open or loose, 2 detached; centroid in the body
 // frame; quaternion from its rest attitude), so a door whose latch has broken swings on
 // its hinge and one whose hinge has broken falls away; the wheels take camber and toe
 // from the axle direction in wheelState (14 numbers a wheel), and a burst tyre shows.
-export function applySoftState(car) {
+//
+// A panel that is still attached is drawn by the cage alone (its vertices follow the cage like the rest of the
+// body). From the moment it comes loose it keeps the shape it had then (applySoftCage leaves it alone) and
+// moves as the solver's part has moved since that moment: so the crush is not shown twice.
+// A bonnet, boot or door whose latch has gone but which the solver holds almost shut (its props and its strap
+// keep it within a degree or two) is shown ajar, lifting with the speed and bouncing with the car, so that
+// a broken latch can be seen from the driver's seat and from behind.
+export function applySoftState(car, dt = 1 / 60) {
     const h = car.softHandle;
     if (!h || !h.parts || !car.parts) return;
     const names = h.partNames || [];
+    const vF = car.vel.x * Math.sin(car.yaw) + car.vel.z * Math.cos(car.yaw);
+    const aF = dt > 0 && car._swF !== undefined ? Math.max(-30, Math.min(30, (vF - car._swF) / dt)) : 0;
+    car._swF = vF;
     for (let i = 0; i < names.length; i++) {
         const p = car.parts[SOFT_PARTS[names[i]]];
-        if (!p) continue;
+        if (!p || p.gone) continue;
         const o = i * 8, state = h.parts[o];
         _c.set(h.parts[o + 1], h.parts[o + 2], h.parts[o + 3]);
+        _pq.set(h.parts[o + 4], h.parts[o + 5], h.parts[o + 6], h.parts[o + 7]);
         const hp = p.def.hinge || p.def.centre;
         p.softState = state;        // (what the solver says of it: 0 on, 1 its latch broken and swinging, 2 torn off; carseq.js reads it)
         if (state < 0.5) {
-            // attached: remember where the solver has its centre; the panel stays the game's (a door opened by hand)
+            // attached: remember where the solver has it; the panel stays the game's (a door opened by hand)
             (p.softC0 || (p.softC0 = new THREE.Vector3())).copy(_c);
-            if (p.softMoved) { p.softMoved = false; p.pivot.quaternion.identity(); p.pivot.position.set(hp[0], hp[1], hp[2]); }
+            (p.softQ0 || (p.softQ0 = new THREE.Quaternion())).copy(_pq);
+            if (p.softMoved) { p.softMoved = false; p.swing = 0; p.swingV = 0; p.pivot.quaternion.identity(); p.pivot.position.set(hp[0], hp[1], hp[2]); }
+            p.liftStamp = undefined; p.liftPen = 0;
             continue;
         }
-        if (!p.softC0) p.softC0 = new THREE.Vector3(...(p.def.centre || hp));
-        _pq.set(h.parts[o + 4], h.parts[o + 5], h.parts[o + 6], h.parts[o + 7]);
+        if (!p.softC0) { p.softC0 = new THREE.Vector3(...(p.def.centre || hp)); p.softQ0 = new THREE.Quaternion(); }
+        // how it has turned since it came loose
+        _pq.multiply(_q0.copy(p.softQ0).invert());
         p.pivot.quaternion.copy(_pq);
         p.pivot.position.copy(_h.set(hp[0], hp[1], hp[2]).sub(p.softC0).applyQuaternion(_pq).add(_c));
+        if (state < 1.5 && p.def.hinge && p.def.max) {
+            const turned = 2 * Math.acos(Math.min(1, Math.abs(_pq.w)));
+            let want = 0, jolt = 0;
+            if (turned < 0.15) {
+                if (p.name === 'bonnet') { want = Math.min(p.def.max, 0.16 + Math.abs(vF) * 0.035); jolt = -aF * 0.5; }
+                else if (p.name === 'boot') { want = 0.22; jolt = aF * 0.45; }
+                else { want = 0.14; jolt = Math.abs(aF) * 0.2; }
+                want = Math.max(0, want - turned);
+            }
+            const sw = p.swing || 0, sv = p.swingV || 0, k = Math.min(dt, 0.05);
+            p.swingV = sv + ((want - sw) * 40 - sv * 5 + jolt * 3) * k;
+            p.swing = sw + p.swingV * k;
+            if (p.swing < 0) { p.swing = 0; p.swingV = Math.abs(p.swingV) * 0.3; }
+            if (p.swing > p.def.max) { p.swing = p.def.max; p.swingV = -Math.abs(p.swingV) * 0.3; }
+            if (p.swing > 1e-4) p.pivot.quaternion.multiply(_q0.setFromAxisAngle(p.def.axis[0] ? _ax.set(1, 0, 0) : _ax.set(0, 1, 0), p.swing * p.def.sign));
+        }
+        liftPanel(car, p);       // (a panel that hangs or lies in the road is lifted out of it: groundfit.js)
         p.softMoved = true; p.latched = true; p.target = 0; p.angle = 0;
         p.pivot.visible = true;
     }

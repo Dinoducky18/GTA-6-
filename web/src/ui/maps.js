@@ -29,7 +29,7 @@ export const CATS = {
     shop: { name: 'Shops', kind: 'shop', color: '#7fd0ff', icon: 'bag' },
     property: { name: 'Your property', kind: 'your property', color: '#6dffb0', icon: 'house' },
     card: { name: 'Postcards nearby', kind: 'collectible', color: '#ffe066', icon: 'card' },
-    police: { name: 'Police', kind: 'police', color: '#4d8dff', icon: 'shield' },
+    police: { name: 'Miami-Dade Police', kind: 'police', color: '#4d8dff', icon: 'shield' },
     other: { name: 'Other', kind: 'place', color: '#ffffff', icon: 'dot' },
 };
 
@@ -127,6 +127,16 @@ export class Maps {
             }
             ctx.stroke();
         }
+        // US-1 over the Keys (two lanes, but the way there): drawn as the highways are
+        ctx.strokeStyle = style[4]; ctx.lineWidth = 3.4;
+        ctx.beginPath();
+        for (const e of plan.edges) {
+            if (!e.us1) continue;
+            const A = plan.nodes[e.a], B = plan.nodes[e.b];
+            const [x0, y0] = P(A.x, A.z), [x1, y1] = P(B.x, B.z);
+            ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+        }
+        ctx.stroke();
         if (content.landmarks.runway) {
             const r = content.landmarks.runway;
             const [x0, y0] = P(r.x0, r.z - r.w / 2), [x1, y1] = P(r.x1, r.z + r.w / 2);
@@ -302,6 +312,25 @@ export class Maps {
                 ctx.strokeStyle = pass ? '#ffe2a6' : '#f3ece6';
                 ctx.lineWidth = Math.max(1.5, (pass ? 13 : 7) * s);
                 ctx.stroke();
+            }
+            // close up, the real street names of the Miami quarter along its streets (one label for a name every 250 m or so)
+            if (this.view.k >= 4.5) {
+                ctx.font = `600 ${Math.max(9, Math.round(10 * u))}px sans-serif`;
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                const placed = new Map();
+                for (const e of this.plan.edges) {
+                    if (!e.miami || !e.name || e.len < 40 || e.cls === 2) continue;
+                    const A = this.plan.nodes[e.a], B = this.plan.nodes[e.b];
+                    const mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2;
+                    if (mx < x0 || mx > x1 || mz < z0 || mz > z1) continue;
+                    const prev = placed.get(e.name);
+                    if (prev && prev.some((p) => Math.abs(p[0] - mx) + Math.abs(p[1] - mz) < 250)) continue;
+                    (prev || placed.set(e.name, []).get(e.name)).push([mx, mz]);
+                    let ang = Math.atan2(B.z - A.z, B.x - A.x); if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI;
+                    ctx.save(); ctx.translate((mx - this.view.cx) * s + W / 2, (mz - this.view.cz) * s + H / 2); ctx.rotate(ang);
+                    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,250,240,0.85)'; ctx.strokeText(e.name, 0, 0);
+                    ctx.fillStyle = '#2a2a3a'; ctx.fillText(e.name, 0, 0); ctx.restore();
+                }
             }
         }
         // county names (big, faint), then district names

@@ -27,6 +27,7 @@ import { SPECS } from '../vehicles/carmodels.js';
 import { CarInstancer, liveryOf } from '../vehicles/carinst.js';
 import { prebuild } from '../vehicles/carprebuild.js';
 import { VARIANTS, SERVICE } from '../vehicles/carprofiles.js';
+import { fitGround, newFit, footprintOf } from '../vehicles/groundfit.js';
 import { ROAD_BY_ID, D, DISTRICTS } from '../world/plan.js';
 import { clamp, wrapAngle } from '../core/rng.js';
 import { BrainClient } from './worker/client.js';
@@ -54,10 +55,16 @@ const KIND_MIX = {
     deco: ['super', 'muscle', 'taxi', 'taxi', 'saloon', 'hatch', 'suv'], towers: ['saloon', 'saloon', 'taxi', 'taxi', 'suv', 'super', 'van'],
     marina: ['suv', 'super', 'super', 'muscle', 'saloon'], port: ['van', 'van', 'pickup', 'pickup', 'saloon', 'suv'],
     airport: ['taxi', 'taxi', 'saloon', 'suv', 'van', 'hatch'], civic: ['saloon', 'hatch', 'taxi', 'suv', 'van'],
+    // the Everglades: pickups with boat trailers' worth of fishermen, tourists' cars, a swamp buggy now and then
+    glades: ['pickup', 'pickup', 'suv', 'saloon', 'van', 'pickup', 'swampbuggy'], cypress: ['pickup', 'pickup', 'suv', 'saloon', 'swampbuggy'], mangrove: ['pickup', 'suv', 'van'],
 };
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 const _y = new THREE.Vector3(0, 1, 0), _camFwd = new THREE.Vector3();
+const _fq = new THREE.Quaternion();
+// cars nearer than this (squared, metres) stand on the ground under their four wheels (ai/traffic.js draw): tilted to
+// the slope and at the height where no tyre is in the road; further off they are small and stay level
+const FIT_D2 = 140 * 140;
 const tmpPt = { x: 0, y: 0, z: 0, yaw: 0 };
 const NO_NODE = { id: -1 };        // (the 'junction' of a turn made in the middle of a street)
 // what probe() found (one object, filled again each call)
@@ -71,6 +78,8 @@ export const NEAR = { verylow: [0, 12, 0, 40], low: [14, 60, 2, 110], medium: [2
 // seconds stopped by something that does not move: before backing up and turning round;
 // before being taken away when nobody is looking
 const STUCK_TURN = 12, STUCK_GONE = 25;
+
+const WAKE_WANT = { whole: false, urgent: true };
 
 export class Traffic {
     constructor(game) {
@@ -121,7 +130,7 @@ export class Traffic {
         // busy in the city, moderate in the suburbs, sparse in the country
         const P = this.game.playerPos();
         this.busy = this.busy === undefined ? this.world.busy(P.x, P.z) : this.busy + (this.world.busy(P.x, P.z) - this.busy) * 0.02;
-        return Math.round(this.max * this.game.settings.traffic * rush * this.busy * (this.weatherK ?? 1));      // (less of it in bad weather)
+        return Math.round(this.max * this.game.eff.traffic * rush * this.busy * (this.weatherK ?? 1));      // (less of it in bad weather)
     }
 
     // A new agent of `kind` on edge e, direction dir, lane, at s metres along the edge.
@@ -149,7 +158,8 @@ export class Traffic {
             const nr = this.world.plan.nearestRoad(x, z, 50);
             if (!nr) continue;
             const e = nr.edge;
-            const dir = this.rnd() < 0.5 ? 1 : -1;
+            let dir = this.rnd() < 0.5 ? 1 : -1;
+            if (e.oneway) dir = e.oneway > 0 ? 1 : -1;      // (a one-way street: its own way)
             const cls = ROAD_BY_ID[e.cls];
             const lane = cls.lanes > 1 && this.rnd() < 0.5 ? 1 : 0;
             const s0 = this.net.spanStart(e, dir), s1 = this.net.spanEnd(e, dir);
@@ -205,6 +215,8 @@ export class Traffic {
         const cam = game.camera.position;
         this.tick++;
         // keep the count round the player
+        // (a part that takes over 20 ms is named in the frame's hitch note, core/perf.js: the frame floor logs it as the cause)
+        const t0 = performance.now();
         this.spawnTimer -= dt;
         const want = this.target();
         if (this.agents.length < want && this.spawnTimer <= 0) {
@@ -222,14 +234,22 @@ export class Traffic {
             else a.tick = this.tick;
         }
         // bumped cars at rest: back into the traffic, or away
+        const t1 = performance.now();
         this.rejoinT -= dt;
         if (this.rejoinT <= 0) { this.rejoinT = 0.5; this.rejoin(game, cam, camFwd); }
+        const t2 = performance.now();
         const steps = Math.ceil(dt / 0.05);
         const h = dt / steps;
         for (let k = 0; k < steps; k++) for (let i = 0; i < this.agents.length; i++) this.drive(this.agents[i], h, game);
         // the decisions for the next frame (in the worker)
         this.brain.submit(this.agents, dt);
+        const t3 = performance.now();
         this.draw(game);
+        const t4 = performance.now();
+        if (t4 - t0 > 20 && game.perf && game.perf.note) {
+            const parts = [['spawning', t1 - t0], ['bumped cars rejoining', t2 - t1], ['driving (a car woken into physics)', t3 - t2], ['drawing (bodies)', t4 - t3]].sort((x, y) => y[1] - x[1]);
+            game.perf.note(`traffic: ${parts[0][0]} ${parts[0][1].toFixed(0)} ms`);
+        }
     }
 
     inSight(x, z, cam, fwd) {
@@ -526,6 +546,7 @@ export class Traffic {
     // even in a junction, easing into the lane; otherwise away as soon as nobody is looking.
     rejoin(game, cam, fwd) {
         const vs = game.vehicles;
+        let stood = 0, far = null, farD = 0;        // crashed cars left standing in sight, and the one furthest from the player
         for (let k = vs.length - 1; k >= 0; k--) {
             const v = vs[k];
             if (!v.bumped || v === game.vehicle || v === game.ownCar || v.owned || v.rental || v.onFire || v.wreck || v.burning) continue;
@@ -536,7 +557,9 @@ export class Traffic {
             if (v.restT < 3) continue;
             const p = v.group.position;
             let joined = false;
-            const nr = (v.damage || 0) < 0.9 && SPECS[v.kind] ? this.world.plan.nearestRoad(p.x, p.z, 14) : null;
+            // (a car that shows its crash does not drive on: as traffic it would be drawn as new. It stands where it
+            // is, its driver's day spoilt, until nobody is looking)
+            const nr = (v.damage || 0) < 0.08 && SPECS[v.kind] ? this.world.plan.nearestRoad(p.x, p.z, 14) : null;
             if (nr) {
                 // the lane to take: on the nearest street, or (standing in a junction) on
                 // whichever of the junction's streets it faces best
@@ -558,8 +581,15 @@ export class Traffic {
             if (joined || (!this.inSight(p.x, p.z, cam, fwd) && v.restT > 6)) {
                 if (!joined) this.counts.removedBumped++;
                 game.removeVehicle(v);
+            } else if (v.restT > 6) {
+                stood++;
+                const d = (p.x - cam.x) * (p.x - cam.x) + (p.z - cam.z) * (p.z - cam.z);
+                if (d > farD) { farD = d; far = v; }
             }
         }
+        // (each of them is a full-detail car, some forty draw calls: more than four at once and the furthest goes,
+        // looked at or not)
+        if (stood > 4 && far) { this.counts.removedBumped++; game.removeVehicle(far); }
     }
 
     // The lane of edge e a car standing at p (facing v.yaw) could drive off in: filled into
@@ -598,6 +628,7 @@ export class Traffic {
         inst.setWet(wx.wet || 0);
         inst.dirt = 0.12 + 0.5 * (wx.wet || 0);
         const parr = this.pools.instanceMatrix.array;
+        const fitK = 1 - Math.exp(-Math.min(0.1, game.frameDt || 1 / 60) / 0.1);
         for (const a of this.agents) {
             if (night && pn < this.cap) {
                 _q.setFromAxisAngle(_y, a.yaw);
@@ -620,8 +651,18 @@ export class Traffic {
             const ind = a.indicator ? (a.next && a.next.turn === 1 ? 2 : 1) : 0;      // 1 left, 2 right
             const siren = a.kind === 'police' && a.siren ? 1 : 0;
             const steer = a.state === 'turn' ? a.steer : 0;
+            // the car on the ground under its four wheels, not level at one height: the slope is followed (smoothed over about
+            // a tenth of a second, so that a crest is not a jerk), and only for cars that are near and have moved
+            let fit = null;
+            if (d2 < FIT_D2) {
+                fit = a.fit;
+                if (!fit) { fit = a.fit = newFit(); a.fp = footprintOf(a.kind); }
+                if (Math.abs(a.x - fit.x) + Math.abs(a.z - fit.z) + Math.abs(a.yaw - fit.yaw) > 0.003 || !fit.ready) fitGround(this.world, a.fp.hl, a.fp.hw, a.x, a.z, a.yaw, a.y, fit, fit.ready ? fitK : 1, a.fp.clear);
+            }
+            let ay = a.y;
+            if (fit && fit.ready) { _fq.set(fit.qx, fit.qy, fit.qz, fit.qw); ay = fit.y; }
             // a level that is not ready (or is full) falls to the next one down
-            while (!inst.add(a.kind, lod, a.x, a.y, a.z, a.yaw, a.color, night ? 1 : 0, a.brake || (a.reversing ? 1 : 0), siren, ind, a.spin, steer) && lod < 3) lod++;
+            while (!inst.add(a.kind, lod, a.x, ay, a.z, a.yaw, a.color, night ? 1 : 0, a.brake || (a.reversing ? 1 : 0), siren, ind, a.spin, steer, fit && fit.ready ? _fq : null) && lod < 3) lod++;
             a.lod = lod;
         }
         inst.end(game.realTime, game.world.sky.dusk);
@@ -645,8 +686,7 @@ export class Traffic {
     toPhysics(a, game) {
         this.remove(a);
         const car = game.spawnCar(a.kind === 'police' ? 'police' : a.kind, a.x, a.z, a.yaw, { paint: a.color, finish: 'metallic', tint: 0.3 });
-        car.pos.y = this.world.groundAt(a.x, a.z, a.y + 1) + car.cg;
-        car.prevPos.copy(car.pos);
+        car.place(a.x, this.world.groundAt(a.x, a.z, a.y + 1), a.z, a.yaw);      // (on the ground under its four wheels, tilted to it: Car.place)
         const v = Math.max(0, a.v);
         car.vel.set(Math.sin(a.yaw) * v, 0, Math.cos(a.yaw) * v);
         car.npc = true;
@@ -680,6 +720,10 @@ export class Traffic {
                 if (dx * dx + dz * dz > r * r) continue;
                 // oriented test: agent as box 4.6 x 1.9
                 if (overlapBoxes(p.x, p.z, v.yaw, (v.hl || 2.3), (v.hw || 0.95), a.x, a.z, a.yaw, a.len / 2, 0.95)) {
+                    // (touched by a car that is not the player's, far from where full bodies are grown
+                    // ahead: it wakes when the worker has grown its body, a few frames on, instead of
+                    // this frame growing it, 70 to 140 ms)
+                    if (v !== game.vehicle && !prebuild.want(a.kind, 0, WAKE_WANT)) continue;
                     const car = this.toPhysics(a, game);
                     car.controls.brake = 1;
                     car.npcBrake = true;

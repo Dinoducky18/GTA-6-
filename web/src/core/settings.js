@@ -14,13 +14,17 @@ export const QUALITY = {
     verylow: { resScale: 0.55, shadows: false, shadowSize: 1024, shadowRange: 60, drawDistance: 450, textureSize: 256, treeNear: 45, treeNearCap: 500, treeFarCap: 5000, propRadius: 55, propCap: 1500, plainCap: 16000, waterDetail: 64, antialias: false, dprCap: 1 },
     low: { resScale: 0.6, shadows: false, shadowSize: 1024, shadowRange: 70, drawDistance: 700, textureSize: 256, treeNear: 70, treeNearCap: 500, treeFarCap: 5000, propRadius: 110, propCap: 1500, plainCap: 16000, waterDetail: 64, antialias: false, dprCap: 1 },
     medium: { resScale: 0.8, shadows: true, shadowSize: 1024, shadowRange: 80, drawDistance: 850, textureSize: 512, treeNear: 85, treeNearCap: 700, treeFarCap: 5000, propRadius: 110, propCap: 1800, plainCap: 22000, waterDetail: 80, antialias: false, dprCap: 1 },
-    high: { resScale: 1.0, shadows: true, shadowSize: 2048, shadowRange: 130, drawDistance: 1150, textureSize: 512, treeNear: 120, treeNearCap: 1300, treeFarCap: 9000, propRadius: 160, propCap: 3000, plainCap: 40000, waterDetail: 112, antialias: false, dprCap: 1 },
-    ultra: { resScale: 1.0, shadows: true, shadowSize: 2048, shadowRange: 200, drawDistance: 1500, textureSize: 512, treeNear: 160, treeNearCap: 2000, treeFarCap: 13000, propRadius: 200, propCap: 4000, plainCap: 50000, waterDetail: 128, antialias: false, dprCap: 1.25 },
+    // (round 8: High and Ultra draw further, with more near trees and street furniture; High draws a multisampled
+    // scene (antialias: MSAA and alpha-to-coverage on leaves and fences). Ultra draws at the window's own size with
+    // FXAA: with MSAA on, Ultra took the software renderer of the build machine past 8 GB, so it is left off there
+    // until it is measured on a real graphics chip)
+    high: { resScale: 1.0, shadows: true, shadowSize: 2048, shadowRange: 130, drawDistance: 1300, textureSize: 512, treeNear: 145, treeNearCap: 1500, treeFarCap: 10000, propRadius: 185, propCap: 3400, plainCap: 44000, waterDetail: 112, antialias: true, dprCap: 1 },
+    ultra: { resScale: 1.0, shadows: true, shadowSize: 2048, shadowRange: 200, drawDistance: 1650, textureSize: 512, treeNear: 190, treeNearCap: 2200, treeFarCap: 13000, propRadius: 230, propCap: 4400, plainCap: 50000, waterDetail: 128, antialias: false, dprCap: 1.5 },
 };
 
 // What each quality level switches on in the frame pipeline (web/src/render/). One
 // entry per pass; the player's own choices in the settings go over them (qualityOf).
-//   msaa         samples of the scene target (0 at every level: FXAA smooths edges)
+//   msaa         samples of the scene target (High 2 since round 8; none elsewhere: FXAA smooths edges)
 //   fxaa         edge smoothing after tone mapping
 //   ssao         samples of ambient occlusion (0: off)
 //   bloom        levels of the bloom chain (0: off)
@@ -51,19 +55,26 @@ export const PASSES = {
     verylow: { renderScale: 0.8, pixels: 400000, cullPx: 24, fxaa: false, ssao: 0, bloom: 0, exposure: false, cascades: 0, shadowFar: 60, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 2, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 64, motionFx: false, drops: false, refraction: false, simpleSky: true, farLite: true, lampLights: 3, envFrozen: true, moonShadows: false, beams: 4, trimCars: true },
     low: { renderScale: 0.85, pixels: 550000, cullPx: 10, fxaa: true, ssao: 0, bloom: 0, exposure: true, cascades: 0, shadowFar: 60, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 2, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: false, lampLights: 4, envFrozen: true, moonShadows: false },
     medium: { renderScale: 0.85, pixels: 1000000, cullPx: 5, fxaa: true, ssao: 0, bloom: 4, exposure: true, cascades: 2, shadowFar: 80, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 3, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: true, lampLights: 4, envFrozen: true, moonShadows: false },
-    high: { renderScale: 0.75, pixels: 1250000, cullPx: 2, fxaa: true, ssao: 6, bloom: 5, exposure: true, cascades: 3, shadowFar: 130, shadowSize: [2048, 1024, 1024], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.25, reflEvery: 2, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
-    ultra: { renderScale: 0.85, pixels: 1600000, cullPx: 1.5, fxaa: true, ssao: 8, bloom: 6, exposure: true, cascades: 3, shadowFar: 200, shadowSize: [2048, 2048, 1024], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
+    high: { renderScale: 0.9, pixels: 1800000, msaa: 2, cullPx: 2, fxaa: true, ssao: 8, bloom: 5, exposure: true, cascades: 3, shadowFar: 140, shadowSize: [2048, 2048, 1024], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.25, reflEvery: 2, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
+    ultra: { renderScale: 1.0, pixels: 2400000, cullPx: 1.5, fxaa: true, ssao: 12, bloom: 6, exposure: true, cascades: 3, shadowFar: 240, shadowSize: [4096, 2048, 2048], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
 };
 
 // What one frame may cost at each level, everything counted (shadow cascades, the
 // wet-road mirror, the post-processing passes): what a mid-range laptop graphics chip
 // draws at 1080p within a 60 fps frame. web/test/budget.mjs measures views against it.
+// The game's own work in a frame (web/test/budget.mjs --script 1, stutter.mjs): scriptMs
+// the median script time of a frame driving through the city with nothing drawn, over8
+// how many frames a minute may take over 8 ms, worstMs the longest one, allocKB the
+// garbage a frame leaves (lite build, as stutter.mjs measures it, its own instruments
+// included). Times are the build machine's, with room in them: about twice what the legs
+// of stutter.mjs measured when the budgets were set (frames over 8 ms a minute 28, 48, 72
+// and 90 at Very low to High; the longest 19 to 27 ms; 208 to 461 KB a frame).
 export const BUDGET = {
-    verylow: { calls: 100, triangles: 250000 },
-    low: { calls: 120, triangles: 400000 },
-    medium: { calls: 150, triangles: 600000 },
-    high: { calls: 200, triangles: 1000000 },
-    ultra: { calls: 250, triangles: 1500000 },
+    verylow: { calls: 100, triangles: 250000, scriptMs: 3, over8: 60, worstMs: 45, allocKB: 300 },
+    low: { calls: 120, triangles: 400000, scriptMs: 3.5, over8: 90, worstMs: 45, allocKB: 450 },
+    medium: { calls: 150, triangles: 600000, scriptMs: 4, over8: 130, worstMs: 50, allocKB: 480 },
+    high: { calls: 200, triangles: 1000000, scriptMs: 4.5, over8: 160, worstMs: 55, allocKB: 600 },
+    ultra: { calls: 250, triangles: 1500000, scriptMs: 5.5, over8: 200, worstMs: 60, allocKB: 700 },
 };
 
 export const DEFAULTS = {
@@ -88,6 +99,7 @@ export const DEFAULTS = {
     mph: false,
     softBody: true,        // SOFT-BODY HOOK (optional): node-and-beam physics for the player's car and those near it
     softBodySoftness: 1.5, // how easily the bodywork bends (1 the solver's own default, 2 very soft)
+    crashDetail: 'auto',   // 'auto' (Simple at Low and Very low, Full above) | 'simple' | 'full': see crashDetailOf() below
     blood: true,
     // the frame pipeline's passes: 'auto' follows the quality level (PASSES above)
     ssao: 'auto',          // 'auto' | 'on' | 'off'
@@ -97,7 +109,10 @@ export const DEFAULTS = {
     motionFx: true,        // vignette and colour fringes at speed
     lensDrops: true,       // rain drops on the lens (where the quality level has them)
     grain: false,          // film grain
-    fpsCap: 60,            // frames a second at most: 30, 60, or 0 for no limit
+    frameFloor: 'gentle',  // the frame floor (core/floor.js): 'gentle' | 'strict' | 'off'
+    floorTarget: 30,       // ... the frame rate it holds the slowest 1 % of frames at: 30 or 60
+    fpsCap: 'auto',        // the frame rate: 'auto' (the highest even rate the device holds), 60, 45, 30, or 0 for every refresh
+    fpv: 2,                // (settings saved before the frame rate's Automatic are looked at once: loadSettings)
     showFps: true,         // the frame counter in the corner of the screen (game.js)
     autoAim: true,         // pulling the trigger also aims down the sights (or the scope)
     autosave: 1,           // minutes between automatic saves (0: off; 1, 2, 5, 10)
@@ -211,9 +226,22 @@ export function loadSettings() {
         if (saved.weather === 'clear' && saved.quality === 'verylow' && saved.traffic === 0.3 && saved.people === 0.3 && saved.autoRes === false) out.weather = 'auto';
         out.wxv = 2;
     }
+    // (60 was the default before there was an Automatic frame rate: settings saved then go to
+    // Automatic once, which is 60 wherever the device holds it and an even 30 where it does not)
+    if (saved && !saved.fpv) { if (saved.fpsCap === 60 || saved.fpsCap === undefined) out.fpsCap = 'auto'; out.fpv = 2; }
+    if (out.fpsCap !== 'auto' && !(typeof out.fpsCap === 'number' && out.fpsCap >= 0)) out.fpsCap = 'auto';
     return out;
 }
 export function saveSettings(s) { return write(SKEY, s); }
+
+// "Crash detail" as it applies: 'simple' (the drawn body follows a crash ten times a second, fewer pieces fly,
+// only the player's car and one car that was hit are soft bodies) or 'full' (thirty times a second, all the
+// pieces, as many soft bodies as the quality allows). 'auto' is Simple at Low and Very low.
+export function crashDetailOf(settings) {
+    const c = settings.crashDetail;
+    if (c === 'simple' || c === 'full') return c;
+    return settings.quality === 'low' || settings.quality === 'verylow' ? 'simple' : 'full';
+}
 
 // The full quality description used by the renderer: preset plus the player's choices.
 export function qualityOf(settings) {
@@ -222,6 +250,8 @@ export function qualityOf(settings) {
     // traffic, the people, the rain, the interiors; what differs is in q.level and q.fx)
     q.level = settings.quality;
     q.name = settings.quality === 'verylow' ? 'low' : settings.quality;
+    // how much wall and roof detail the buildings are drawn with (world/pbr/facade.js uDetail): 1 Very low, 2 Low, 3 Medium and above; game.applySettings takes it to 0 when the frame floor has to
+    q.detail = settings.quality === 'verylow' ? 1 : settings.quality === 'low' ? 2 : 3;
     q.resScale = settings.resScale;
     q.shadows = settings.shadows;
     // (a level's own draw distance is its ceiling unless the player moved the slider)
@@ -233,7 +263,8 @@ export function qualityOf(settings) {
     if (settings.bloom === 'on') fx.bloom = fx.bloom || hi.bloom; else if (settings.bloom === 'off') fx.bloom = 0;
     if (settings.fxaa === 'on') fx.fxaa = true; else if (settings.fxaa === 'off') fx.fxaa = false;
     if (settings.reflections === 'planar' || settings.reflections === 'env') fx.reflections = settings.reflections;
-    fx.msaa = q.antialias ? 4 : 0;
+    // (the level's samples where it has them: High 2; none where the level does not antialias)
+    fx.msaa = q.antialias ? (fx.msaa || 4) : 0;
     // (settings.fx: single entries by hand, e.g. { shadowSize: [512, 512, 512] }; the tests use it)
     if (settings.fx && typeof settings.fx === 'object') Object.assign(fx, settings.fx);
     if (!q.shadows) fx.cascades = 0; else if (!fx.cascades) fx.cascades = 1;
@@ -268,7 +299,7 @@ export function listSaves() {
         if (!valid(g)) return { slot, name: SLOT_NAMES[slot], empty: true };
         const sm = g.summary || {};
         return { slot, name: SLOT_NAMES[slot], empty: false, savedAt: g.savedAt || 0,
-            summary: { who: sm.who || 'Player', place: sm.place || 'Port Meridian', money: sm.money ?? g.money ?? 0, playTime: sm.playTime ?? g.playTime ?? 0 } };
+            summary: { who: sm.who || 'Player', place: sm.place || 'Miami', money: sm.money ?? g.money ?? 0, playTime: sm.playTime ?? g.playTime ?? 0, wearing: typeof sm.wearing === 'string' ? sm.wearing.slice(0, 80) : '' } };
     });
 }
 

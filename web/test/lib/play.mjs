@@ -26,12 +26,13 @@ export async function startGame(opts = {}) {
     const fatal = await page.evaluate(() => (document.getElementById('fatal').classList.contains('hidden') ? null : document.getElementById('fatal').innerText));
     if (fatal) { await browser.close(); throw new Error(`start-up error screen: ${fatal}`); }
     const quality = opts.quality || 'low';
-    await page.evaluate(({ quality, resScale }) => {
+    await page.evaluate(({ quality, resScale, keepTuner }) => {
         const g = window.__NH;
         Object.assign(g.settings, { quality, resScale, shadows: quality !== 'low', autoRes: false, weather: 'clear', traffic: 1, people: 1, effects: 'full' });
         g.ui.changed('all');
-        if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; }
-    }, { quality, resScale: opts.resScale || 0.6 });
+        // (the tuner is stopped so that it does not change the quality being measured; NH_TUNER=1 or opts.tuner leave it on: the 30 fps floor then works)
+        if (g.tuner && !keepTuner) { g.tuner.bench = null; g.tuner.tick = () => {}; }
+    }, { quality, resScale: opts.resScale || 0.6, keepTuner: !!(opts.tuner || process.env.NH_TUNER) });
     await page.click('#btn-play', { force: true, timeout: 400000 });
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 400000 });
     const frames = () => page.evaluate(() => window.__NH.stats.frames);

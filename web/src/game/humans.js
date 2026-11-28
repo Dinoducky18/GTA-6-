@@ -21,10 +21,12 @@ import * as THREE from 'three';
 import { morph, macroTargets, detailTargets, jointOf, fit, normalsOf } from './humanpack.js';
 import { hairCap } from './hair.js';
 import { propMesh } from './props.js';
+import { applyDetail, farCoverage } from './peoplemodels.js';
 
 const W = 1024, NB = 64;               // shape texture width; bone slots per person
 export const MAXFIG = 256;             // people drawn at once
 export const EXPR_N = 8;               // jaw, smile, brow up, brow down, blink, squint, wide, purse
+export const INK_LAYERS = 4;           // one layer of ink (tattoos, gloves) for each character who can be played
 const EXPR_MIX = [
     [['mouth-open', 1]],
     [['mouth-corner-puller', 1], ['mouth-upward-retraction', 0.25]],
@@ -38,7 +40,7 @@ const EXPR_MIX = [
 // how many people get which level, and to what distance, by quality
 export const LOD = {
     verylow: { n0: 0, d0: 0, n1: 2, d1: 8, skin: 512, cloth: 512, strands: 0, strandN: 0 },      // (Very low: the painted level for two at most, blocks beyond)
-    low: { n0: 1, d0: 5, n1: 4, d1: 12, skin: 512, cloth: 512, strands: 0, strandN: 0 },
+    low: { n0: 1, d0: 5, n1: 4, d1: 12, skin: 512, cloth: 512, strands: 1, strandN: 0 },      // (Low: no strands, but the nearest head's cards are simulated: its hair hangs and swings)
     medium: { n0: 2, d0: 7, n1: 10, d1: 18, skin: 1024, cloth: 512, strands: 1, strandN: 2500 },
     high: { n0: 4, d0: 9, n1: 20, d1: 28, skin: 1024, cloth: 1024, strands: 2, strandN: 5000 },
     ultra: { n0: 6, d0: 11, n1: 30, d1: 36, skin: 1024, cloth: 1024, strands: 4, strandN: 5000 },
@@ -46,7 +48,7 @@ export const LOD = {
 // what an outfit covers (for the painted level): sleeve and leg as a fraction of the limb
 export const OUTFIT = {
     male_casualsuit01: { sleeve: 0.97, leg: 0.97, top: 0x2c3a5c, bottom: 0x3c5a80 },
-    male_casualsuit02: { sleeve: 0.3, leg: 0.97, top: 0x2f62a8, bottom: 0x3c5a80 },
+    male_casualsuit02: { sleeve: 0.97, leg: 0.97, top: 0x2f62a8, bottom: 0x3c5a80 },
     male_casualsuit03: { sleeve: 0.97, leg: 0.97, top: 0x6a3040, bottom: 0x3c5a80 },
     male_casualsuit04: { sleeve: 0.3, leg: 0.97, top: 0x2f62a8, bottom: 0x3c5a80 },
     male_casualsuit05: { sleeve: 0.97, leg: 0.97, top: 0x3c4038, bottom: 0x3c5a80 },
@@ -60,7 +62,7 @@ export const OUTFIT = {
 };
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _c = new THREE.Color();
-const DOWN = new THREE.Vector3(0, -1, 0);
+const DOWN = new THREE.Vector3(0, -1, 0), _box = new THREE.Box2(), _at = new THREE.Vector2();
 const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const sstep = (a, b, v) => { const t = c01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
@@ -106,7 +108,7 @@ const FRAG_DECL = /* glsl */`
 varying vec4 vHu; varying vec4 vMask; varying vec4 vMask2; varying vec4 vI1; varying vec4 vC0; varying vec4 vC1; varying vec4 vE0; varying vec4 vE1; varying vec4 vP;
 #define vHuv vHu.xy
 #define vHide vHu.zw
-uniform highp sampler2DArray uTexArr; uniform float uTime;
+uniform highp sampler2DArray uTexArr; uniform highp sampler2DArray uInk; uniform sampler2D uFar; uniform float uTime;
 float hH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float hN2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hH(i), hH(i + vec2(1.0, 0.0)), f.x), mix(hH(i + vec2(0.0, 1.0)), hH(i + vec2(1.0, 1.0)), f.x), f.y); }
 // cells: x distance to the nearest cell point, y that cell's random number
@@ -114,13 +116,14 @@ vec2 hCell(vec2 p) { vec2 i = floor(p), f = fract(p); float d = 9.0, id = 0.0; f
 vec3 hBump(vec3 N, vec3 vp, float h, float k) { vec3 dx = dFdx(vp), dy = dFdy(vp); float hx = dFdx(h), hy = dFdy(h); vec3 r1 = cross(dy, N), r2 = cross(N, dx); float det = dot(dx, r1); vec3 g = sign(det) * (hx * r1 + hy * r2); return normalize(abs(det) * N - k * g); }
 // 1 while a pattern of that many cells to the texture's width is several pixels a cell, 0 when it would only shimmer
 float hFade(float cells) { return smoothstep(1.6, 4.5, 1.0 / (cells * max(length(fwidth(vHuv)), 1e-7))); }
-float hHeight = 0.0, hBumpK = 0.0, hRough = 0.6, hSss = 0.0, hThin = 0.0, hWetSpec = 0.0;`;
+float hHeight = 0.0, hBumpK = 0.0, hRough = 0.6, hSss = 0.0, hThin = 0.0, hWetSpec = 0.0, hInk = 0.0;`;
 
 // --- skin: the body at every level
 const SKIN_ALBEDO = /* glsl */`
     // PEOPLE-INPUT albedo
     if (vHide.x > 0.02) discard;
-    vec3 sk = texture(uTexArr, vec3(vHuv, vI1.y)).rgb * vC0.rgb;
+    vec4 skT = texture(uTexArr, vec3(vHuv, vI1.y));
+    vec3 sk = skT.rgb * vC0.rgb;
     float wet = vI1.x, seed = vI1.z;
     float armT = vMask.x, legT = vMask.y, headT = vMask.z, thin = vMask.w, torsoT = vMask2.x, scalp = vMask2.y, beard = vMask2.z;
     // colour variation: blotches, redness where the skin is thin, freckles and moles by the person's number
@@ -173,6 +176,13 @@ const SKIN_ALBEDO = /* glsl */`
             float line = smoothstep(0.035, 0.0, abs(fract(across) - 0.5)) * smoothstep(0.5, 0.25, abs(fract(along * 0.25) - 0.5)) * step(0.4, beard + (1.0 - step(0.5, headT)) * 0.0) * step(0.86, hH(floor(vec2(across, along * 0.25))));
             sk = mix(sk, sk * vec3(1.18, 1.02, 1.0) + 0.04, line * 0.8); hHeight -= line * 2.0;
         }
+        // (vP.y: 1 the band below; from 2 a layer of the ink texture, drawn for the four who
+        // can be played: tattoos, and gloves where it is opaque; 16 more: no shirt on)
+        if (vP.y > 1.5) {
+            vec4 ink = texture(uInk, vec3(vHuv, floor(mod(vP.y, 16.0) - 1.5)));
+            hInk = smoothstep(0.93, 1.0, ink.a);
+            sk = mix(sk, mix(ink.rgb * (0.4 + 0.9 * dot(sk, vec3(0.3, 0.55, 0.15))) + sk * 0.1, ink.rgb, hInk), ink.a);
+        } else
         if (vP.y > 0.5 && armT > 0.56 && armT < 0.84) {
             vec2 tu = vHuv * 420.0;
             float pat = smoothstep(0.25, 0.4, abs(sin(tu.x * 0.9 + sin(tu.y * 0.5) * 2.2) * sin(tu.y * 0.7 + seed * 9.0)));
@@ -185,16 +195,33 @@ const SKIN_ALBEDO = /* glsl */`
     vec3 paint = sk; float cloth = 0.0;
     float trunk = step(armT, 0.02) * step(legT, 0.02) * step(headT, 0.02);
     if (vHide.y > 0.5) {
-        float top = max(step(armT, vP.x) * step(0.001, armT) * step(legT, 0.001), trunk * step(0.36, torsoT)) * step(headT, vP.y);
-        float bot = max(step(legT, vP.z) * step(0.001, legT), trunk * step(torsoT, 0.36));
-        float shoe = step(0.94, legT);
+        // (where the clothes reach comes from the coverage texture, made from the dense base mesh,
+        // so collars, sleeves and hems are smooth curves, not the zigzag of 741 polygons; edges are
+        // a pixel soft; a hem or collar is a thin darker line; the cloth is shaded by the folds and
+        // shadows baked in Blender, kept in the skin texture's alpha: peoplemodels.js)
+        vec4 fm = texture(uFar, vHuv);
+        float fA = fm.r, fL = fm.g, fH = fm.b, fT = fm.a;
+        float wA = max(fwidth(fA), 0.004), wL = max(fwidth(fL), 0.004), wH = max(fwidth(fH), 0.004), wT = max(fwidth(fT), 0.004);
+        float trunkF = step(fA, 0.02) * step(fL, 0.02) * step(fH, 0.02);
+        float neck = clamp((vP.y - fH) / wH + 0.5, 0.0, 1.0);
+        float sleeve = clamp((vP.x - fA) / wA + 0.5, 0.0, 1.0);
+        float trouser = clamp((vP.z - fL) / wL + 0.5, 0.0, 1.0);
+        float waist = clamp((fT - 0.36) / wT + 0.5, 0.0, 1.0);
+        float top = max(sleeve * step(0.001, fA) * step(fL, 0.001), trunkF * waist) * neck;
+        float bot = max(trouser * step(0.001, fL), trunkF * (1.0 - waist));
+        float shoe = smoothstep(0.94, 0.96, fL);
+        float hem = max(max(step(0.001, fA) * (1.0 - smoothstep(0.0, 1.8, (vP.x - fA) / wA)) * step(vP.x, 0.96), 1.0 - smoothstep(0.0, 1.8, (vP.y - fH) / wH)) * top,
+            step(0.001, fL) * (1.0 - smoothstep(0.0, 1.8, (vP.z - fL) / wL)) * step(vP.z, 0.93) * bot);
+        float belt = trunkF * (1.0 - smoothstep(0.0, 2.2, abs(fT - 0.36) / wT)) * step(0.5, top + bot) * step(vP.z, 0.93);
         paint = mix(paint, vE0.rgb, top); paint = mix(paint, vE1.rgb, bot * (1.0 - top)); paint = mix(paint, vec3(vE1.a), shoe);
         cloth = max(max(top, bot), shoe);
+        paint *= mix(1.0, (0.35 + 0.65 * skT.a) * (1.0 - 0.32 * max(hem, belt)), cloth);
         // eyes and brows as shadows at this distance
         paint = mix(paint, paint * 0.35, vMask2.w * (1.0 - cloth));
     } else {
-        cloth = trunk * step(headT, 0.001) * step(torsoT, 0.82);
+        cloth = trunk * step(headT, 0.001) * step(torsoT, 0.82) * step(vP.y, 15.5);
         paint = mix(paint, vec3(0.1, 0.1, 0.11), cloth);
+        cloth = max(cloth, hInk);
     }
     hRough = mix(hRough, 0.85, cloth); hSss *= 1.0 - cloth; hBumpK *= 1.0 - cloth;
     diffuseColor.rgb = paint;`;
@@ -205,6 +232,9 @@ const CLOTH_ALBEDO = /* glsl */`
     vec4 tx = texture(uTexArr, vec3(vHuv, vI1.y));
     vec3 ck = tx.rgb;
     float zone = vMask.x * 255.0;                   // 0 top, 1 bottom, 2 shoes, 3 other
+    // (vE1: a sleeve and a leg worn shorter than they were cut, and the top left off; vMask.w is how
+    // far along the arm or the leg the cloth is)
+    if (zone < 0.5 ? (vE1.z > 0.5 || (vE1.x > 0.0 && vMask.w > vE1.x)) : (zone < 1.5 && vE1.y > 0.0 && vMask.w > vE1.y)) discard;
     vec4 tint = zone < 0.5 ? vC0 : zone < 1.5 ? vC1 : vE0;
     float lum = dot(ck, vec3(0.3, 0.55, 0.15));
     ck = mix(ck, tint.rgb * clamp(lum / max(vMask.y, 0.04), 0.0, 1.9), tint.a);
@@ -363,12 +393,14 @@ export class Humans {
         this.baseMasks();
         this.textures(renderer);
         this.frame = 0;
+        this.renderer = renderer || null;      // (given later by the game: rows that change in play are sent on their own)
+        this.pending = [];
     }
 
     setQuality(name) { if (LOD[name]) { this.q = LOD[name]; this.quality = name; } }
 
     // -------------------------------------------------------------- textures
-    array(names, size, alpha) {
+    array(names, size, alpha, details = null) {
         const cv = document.createElement('canvas'); cv.width = cv.height = size;
         const cx = cv.getContext('2d', { willReadFrequently: true });
         const data = new Uint8Array(size * size * 4 * names.length);
@@ -377,6 +409,7 @@ export class Humans {
             cx.clearRect(0, 0, size, size);
             if (bmp) { cx.globalCompositeOperation = 'copy'; cx.drawImage(bmp, 0, 0, size, size); }
             data.set(cx.getImageData(0, 0, size, size).data, k * size * size * 4);
+            if (details && details[k]) applyDetail(this.pack, details[k], data, k * size * size * 4, size);      // (baked folds and shadows, peoplemodels.js)
         });
         const t = new THREE.DataArrayTexture(data, size, size, names.length);
         t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.SRGBColorSpace;
@@ -387,16 +420,24 @@ export class Humans {
     }
     textures() {
         const P = this.pack, m = P.meta;
-        this.skinArr = this.array(m.textures.skins, this.q.skin);
+        this.skinArr = this.array(m.textures.skins, this.q.skin, false, m.textures.skins.map(() => ({ skin: true })));
+        this.farTex = farCoverage(P, this.mask);
         this.clothNames = [...m.outfits, ...m.shoes, 'fedora'];
         this.clothLayer = {};
         this.clothNames.forEach((n, i) => { this.clothLayer[n] = i; });
         // shoes are 512 in the pack: drawn into the same array as the outfits
-        this.clothArr = this.array(this.clothNames.map((n) => P.fitted[n].tex), this.q.cloth);
+        this.clothArr = this.array(this.clothNames.map((n) => P.fitted[n].tex), this.q.cloth, false, this.clothNames.map((n) => (P.fitted[n].kind === 'outfit' ? { outfit: n } : null)));
         // face parts: eye colours 0..3, teeth 4, tongue 5, lashes 6, brows 7..
         this.partArr = this.array([...m.textures.eyes, P.fitted.teeth.tex, P.fitted.tongue.tex, P.fitted.lashes.tex, ...m.brows.map((b) => P.fitted[b].tex)], 512);
         // the average brightness of every cloth texture's zones is found per piece (tinting keeps the folds)
+        // ink on the skin of the four who can be played (tattoos, gloves): a layer each, drawn by game/tattoos.js
+        const is = this.inkSize = this.q.skin;
+        const ink = this.inkArr = new THREE.DataArrayTexture(new Uint8Array(is * is * 4 * INK_LAYERS), is, is, INK_LAYERS);
+        ink.format = THREE.RGBAFormat; ink.type = THREE.UnsignedByteType; ink.colorSpace = THREE.SRGBColorSpace;
+        ink.minFilter = THREE.LinearMipmapLinearFilter; ink.magFilter = THREE.LinearFilter; ink.generateMipmaps = true; ink.needsUpdate = true;
     }
+    // A layer of ink has been drawn again (its pixels are in inkArr.image.data).
+    inkChanged(layer) { this.inkArr.addLayerUpdate(layer); this.inkArr.needsUpdate = true; }
 
     // -------------------------------------------------------------- masks of the base mesh
     baseMasks() {
@@ -511,26 +552,49 @@ export class Humans {
         const map = pick(f.map, 1);
         return { nv: n, idx, uv: pick(geo.uv, 2), skinI: pick(geo.skinI, 4), skinW: pick(geo.skinW, 4), mask: pick(geo.mask, 4), mask2: pick(geo.mask2, 4), f: { ...f, map } };
     }
-    // clothes: every connected part is top, bottom or shoe by where it sits on the body
+    // clothes: every piece the texture is cut into (a sleeve, a trouser leg, the front of a
+    // shirt) is top, bottom or shoe by where it sits on the body. Also kept per vertex: how
+    // far along the arm (top) or the leg (bottom) it is, for sleeves and legs worn short.
     clothZones(geo, kind, whole = false) {
-        const f = geo.f, P = this.pack, M = this.mask, par = new Int32Array(f.nv).map((_, i) => i);
-        const find = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
-        for (let t = 0; t < f.idx.length; t += 3) { const a = find(f.map[f.idx[t]]), b = find(f.map[f.idx[t + 1]]), c = find(f.map[f.idx[t + 2]]); par[b] = a; par[c] = a; }
-        const sum = new Map();
-        for (let p = 0; p < f.nv; p++) {
-            const r = find(p), s = sum.get(r) || { n: 0, leg: 0, arm: 0, torso: 0, foot: 0 };
-            const b = f.refs[p * 3];
-            s.n++; s.leg += M.leg[b]; s.arm += M.arm[b]; s.torso += M.torso[b]; s.foot += M.leg[b] > 0.96 ? 1 : 0;
-            sum.set(r, s);
+        const f = geo.f, M = this.mask;
+        const sets = (n) => new Int32Array(n).map((_, i) => i);
+        const par = sets(geo.nv), par3 = sets(f.nv);
+        const find = (q, a) => { while (q[a] !== a) { q[a] = q[q[a]]; a = q[a]; } return a; };
+        for (let t = 0; t < geo.idx.length; t += 3) {
+            const a = find(par, geo.idx[t]), b = find(par, geo.idx[t + 1]), c = find(par, geo.idx[t + 2]); par[b] = a; par[c] = a;
+            const a3 = find(par3, f.map[geo.idx[t]]), b3 = find(par3, f.map[geo.idx[t + 1]]), c3 = find(par3, f.map[geo.idx[t + 2]]); par3[b3] = a3; par3[c3] = a3;
         }
-        void P;
+        const sum = new Map(), sum3 = new Map();
+        const mean = (arr, p) => { let s = 0; for (let k = 0; k < 3; k++) s += arr[f.refs[p * 3 + k]] * Math.max(0, f.w[p * 3 + k]); return c01(s); };
+        const leg = new Float32Array(geo.nv), arm = new Float32Array(geo.nv), torso = new Float32Array(geo.nv);
         for (let i = 0; i < geo.nv; i++) {
-            const p = geo.f.map[i], s = sum.get(find(p)), lf = s.leg / s.n;
-            // a shirt sewn to its trousers in one piece (most of the casual outfits) is split at
-            // the waist; overalls stay one garment
-            const mixed = !whole && lf > 0.25 && lf < 0.75 && s.torso / s.n > 0.15;
-            const zone = kind === 'shoes' ? 2 : kind === 'hat' ? 3 : s.foot / s.n > 0.5 ? 2 : mixed ? (M.leg[f.refs[p * 3]] > 0.55 ? 1 : 0) : lf > 0.25 ? 1 : 0;
+            const p = f.map[i], r = find(par, i), s = sum.get(r) || { n: 0, leg: 0, legs: 0, chest: 0, arm: 0, torso: 0, foot: 0, top: 1 };
+            leg[i] = mean(M.leg, p); arm[i] = mean(M.arm, p); torso[i] = mean(M.torso, p);
+            const isLeg = leg[i] > 0.3 ? 1 : 0, isChest = torso[i] > 0.5 && leg[i] < 0.02 ? 1 : 0;
+            s.n++; s.leg += leg[i]; s.arm += arm[i] > 0.05 ? 1 : 0; s.torso += torso[i]; s.foot += leg[i] > 0.96 ? 1 : 0; s.legs += isLeg; s.chest += isChest;
+            if (leg[i] > 0.02) s.top = Math.min(s.top, leg[i]);
+            sum.set(r, s);
+            const r3 = find(par3, p), s3 = sum3.get(r3) || { legs: 0, chest: 0 };
+            s3.legs += isLeg; s3.chest += isChest;
+            sum3.set(r3, s3);
+        }
+        for (let i = 0; i < geo.nv; i++) {
+            const s = sum.get(find(par, i)), s3 = sum3.get(find(par3, f.map[i]));
+            const up = s.chest / s.n > 0.12 || s.arm / s.n > 0.3, down = s.legs / s.n > 0.12;
+            let zone;
+            if (kind === 'shoes') zone = 2;
+            else if (kind === 'hat') zone = 3;
+            else if (whole) zone = 0;                                               // (overalls are one garment)
+            else if (s.foot / s.n > 0.5) zone = s.top < 0.8 ? 2 : 1;               // socks; or the frayed hem of a trouser leg
+            else if (up && down) zone = torso[i] < 0.28 && arm[i] < 0.05 ? 1 : 0;  // a shirt and its trousers drawn as one piece: split at the waist
+            else if (up) zone = 0;
+            else if (down) zone = 1;
+            // a pocket, a belt, a collar: what it is sewn to says (a jacket's pocket hangs at the hip), else its height
+            else if (s3.chest > 0 && s3.legs === 0) zone = 0;
+            else if (s3.legs > 0 && s3.chest === 0) zone = 1;
+            else zone = s.torso / s.n < 0.3 && s.arm / s.n < 0.1 ? 1 : 0;
             geo.mask[i * 4] = zone;
+            geo.mask[i * 4 + 3] = Math.round((zone === 0 ? (whole ? Math.max(arm[i], leg[i]) : arm[i]) : zone === 1 ? leg[i] : 0) * 255);
         }
         return geo;
     }
@@ -574,7 +638,7 @@ export class Humans {
     // each gets .shape (an index). Called once while the game loads.
     build(roster, progress = () => {}) {
         const P = this.pack, q = this.q, n = roster.length;
-        const uni = (tex, p) => ({ uShape: { value: p.tex }, uBones: { value: this.boneTex }, uExpr: { value: p.tex }, uExprRows: { value: p.rows }, uTexArr: { value: tex }, uTime: this.uTime });
+        const uni = (tex, p) => ({ uShape: { value: p.tex }, uBones: { value: this.boneTex }, uExpr: { value: p.tex }, uExprRows: { value: p.rows }, uTexArr: { value: tex }, uInk: { value: this.inkArr }, uFar: { value: this.farTex }, uTime: this.uTime });
         const TEX = { skin: this.skinArr, cloth: this.clothArr, part: this.partArr };
         // a piece: its geometry, its shape rows, a material and a depth material of its own
         // (uniforms differ per piece; pieces of one kind share a compiled program)
@@ -606,18 +670,19 @@ export class Humans {
         mk('body2', this.fittedGeo(P.fitted.proxy741, null, { body: true }), cap2, n, 'skin');
         // clothes: how many shapes wear each
         const wear = new Map();
-        for (const e of roster) for (const c of [e.outfit, e.shoes, e.hat === 'fedora' ? 'fedora' : null]) if (c) wear.set(c, (wear.get(c) || 0) + 1);
+        for (const e of roster) for (const c of this.wearOf(e)) wear.set(c, (wear.get(c) || 0) + 1);
         for (const [name, cnt] of wear) {
             const f = P.fitted[name];
             if (!f) throw new Error(`people: no clothes called ${name}`);
             const g0 = this.clothZones(this.fittedGeo(f), f.kind, name === 'male_worksuit01');
             this.zoneLum(g0, this.clothLayer[name], this.q.cloth);
-            mk(`${name}0`, g0, cap0, cnt, 'cloth', { full: true });
+            // (the round 5 shoes carry the near and the mid level's vertices: each piece keeps its own)
+            mk(`${name}0`, f.r5 ? this.compact(g0, f) : g0, cap0, cnt, 'cloth', { full: true });
             mk(`${name}1`, this.compact({ ...g0, idx: f.idx1 || f.idx }, f), cap1, cnt, 'cloth');
         }
         // hats, glasses, bags
         const worn = new Map();
-        for (const e of roster) for (const pr of e.props || []) worn.set(pr.kind, (worn.get(pr.kind) || 0) + 1);
+        for (const e of roster) for (const kind of this.propsOf(e)) worn.set(kind, (worn.get(kind) || 0) + 1);
         this.propF = {};
         for (const [kind, cnt] of worn) {
             const { f, zone } = this.propFitted(kind);
@@ -652,6 +717,10 @@ export class Humans {
         for (const p of this.meshes) p.tex.needsUpdate = true;
         P.images.clear();
     }
+    // The clothes of the pack a shape has rows for: what it wears, or (the four who can be
+    // played) everything it may wear; and the same for hats, glasses, bags and masks.
+    wearOf(e) { return e.wearable ? [...e.wearable, ...e.shoesAll, 'fedora'] : [e.outfit, e.shoes, e.hat === 'fedora' ? 'fedora' : null].filter(Boolean); }
+    propsOf(e) { return e.propsAll || [...new Set((e.props || []).map((pr) => pr.kind))]; }
     bodyGeo(f) {
         const P = this.pack, M = this.mask, nv = f.map.length;
         const skinI = new Uint8Array(nv * 4), skinW = new Uint8Array(nv * 4), mask = new Uint8Array(nv * 4), mask2 = new Uint8Array(nv * 4);
@@ -701,8 +770,7 @@ export class Humans {
         for (const name of Object.keys(P.joints)) { jointOf(P, V, name, jp); J[name] = new THREE.Vector3(jp[0], jp[1], jp[2]); }
         const shape = { index, entry: e, scale: s / P.unit * P.unit, k: s, J, hipH, rows: {} };
         // which base vertices the clothes cover
-        const hide = S.hide.fill(0);
-        for (const c of [e.outfit, e.shoes]) if (c) { const d = P.fitted[c].del; for (let k = 0; k < d.length; k += 2) hide.fill(1, d[k], d[k + 1] + 1); }
+        const hide = this.hidden(e);
         const put = (piece, f, hideOf) => {
             const p = this.pieces.get(piece), map = p.map, pts = f.refs ? fit(f, V, S.pts) : V;
             normalsOf(pts, map, p.idx, S.acc, S.nrm);
@@ -718,8 +786,9 @@ export class Humans {
         shape.body1 = e.body.sex < 0.5 ? 'bodyF' : 'bodyM';
         put(shape.body1, prox, (p) => (hide[prox.refs[p * 3]] + hide[prox.refs[p * 3 + 1]] + hide[prox.refs[p * 3 + 2]] >= 3 ? 1 : 0));
         put('body2', P.fitted.proxy741, null);
-        for (const c of [e.outfit, e.shoes, e.hat === 'fedora' ? 'fedora' : null]) if (c) { put(`${c}0`, P.fitted[c], null); put(`${c}1`, P.fitted[c], null); }
-        for (const pr of e.props || []) put(`p_${pr.kind}`, this.propF[pr.kind], null);
+        for (const c of this.wearOf(e)) { put(`${c}0`, P.fitted[c], null); put(`${c}1`, P.fitted[c], null); }
+        for (const kind of this.propsOf(e)) put(`p_${kind}`, this.propF[kind], null);
+        shape.worn = this.wornKey(e);
         // face parts
         for (const lv of ['face0', 'face1']) {
             const p = this.pieces.get(lv), pos = new Float32Array(p.nv * 3), nrm = new Float32Array(p.nv * 3);
@@ -732,6 +801,75 @@ export class Humans {
         }
         this.rig(shape);
         return shape;
+    }
+    // Which vertices of the base mesh an entry's clothes cover (S.hide). A sleeve or a leg
+    // worn short uncovers the limb a little above where the cloth ends; no top uncovers
+    // everything above the waist.
+    hidden(e) {
+        const P = this.pack, M = this.mask, hide = this.scratch.hide.fill(0);
+        const cover = (c) => { if (!c) return; const d = P.fitted[c].del; for (let k = 0; k < d.length; k += 2) hide.fill(1, d[k], d[k + 1] + 1); };
+        cover(e.outfit);
+        const of = OUTFIT[e.outfit] || {}, sl = e.sleeve > 0 && e.sleeve < (of.sleeve || 1) ? e.sleeve : 0, lg = e.leg > 0 && e.leg < (of.leg || 1) ? e.leg : 0;
+        if (sl || lg || e.bare) for (let v = 0; v < P.nBase; v++) {
+            if (!hide[v]) continue;
+            if (sl && M.arm[v] > sl - 0.05) hide[v] = 0;
+            else if (lg && M.leg[v] > lg - 0.05) hide[v] = 0;
+            else if (e.bare && M.leg[v] < 0.02 && M.torso[v] > 0.3) hide[v] = 0;
+        }
+        cover(e.shoes);
+        return hide;
+    }
+    // What a look's style says one of the four has on is written to their entry (there is
+    // one of each in the world): the cut, the colours, hat, glasses, bag and mask, hair and
+    // beard, the layer of ink. The body's rows follow; the hair is grown again if it changed.
+    dress(entry, st, hair) {
+        const o = entry.own, sh = this.shapes[entry.shape];
+        if (!o || !sh) return;
+        entry.outfit = st.mesh && entry.wearable.includes(st.mesh) ? st.mesh : o.outfit;
+        entry.shoes = st.shoes && entry.shoesAll.includes(st.shoes) ? st.shoes : o.shoes;
+        if (st.plain) Object.assign(entry, o, { outfit: entry.outfit, shoes: entry.shoes, sleeve: 0, leg: st.leg || 0, bare: false, ink: undefined, hatColor: undefined, covered: 0 });
+        else {
+            entry.top = st.top ?? null; entry.bottom = st.bottom ?? null; entry.shoeColor = st.shoeColor ?? null;
+            entry.sleeve = st.sleeve || 0; entry.leg = st.leg || 0; entry.bare = !!st.bare && !entry.female;
+            entry.props = (st.props || []).filter((p) => entry.propsAll.includes(p.kind));
+            entry.hat = st.hat || null; entry.hatColor = st.hatColor;
+            entry.covered = st.covered || 0;      // 1: a mask over the mouth (no beard strands), 2: over the whole head (no hair)
+            entry.hairStyle = st.hairStyle || o.hairStyle; entry.hairColor = st.hairColor ?? o.hairColor; entry.browColor = st.browColor ?? entry.hairColor;
+            entry.brow = st.brow ?? o.brow; entry.beard = st.beard || o.beard; entry.stubble = st.stubble ?? o.stubble;
+            entry.ink = st.ink;
+        }
+        this.redress(sh);
+        if (hair) hair.restyle(sh);
+    }
+    wornKey(e) { return `${e.outfit}|${e.shoes}|${e.sleeve || 0}|${e.leg || 0}|${e.bare ? 1 : 0}`; }
+    // One of the four who can be played has changed clothes (their entry says into what):
+    // the body's rows are marked again with what the clothes now cover. Nothing is built;
+    // the rows that changed are sent to the card on their own.
+    redress(shape) {
+        const e = shape.entry, key = this.wornKey(e);
+        if (shape.worn === key) return false;
+        shape.worn = key;
+        const hide = this.hidden(e), P = this.pack;
+        const mark = (name, of) => {
+            const p = this.pieces.get(name), d = p.data, row = p.slotOf.get(shape.index), o = row * W * 4, map = p.map;
+            for (let i = 0; i < p.nv; i++) { const w = d[o + i * 4 + 3], on = w >= 4194304, want = !!of(map[i]); if (on !== want) d[o + i * 4 + 3] = w + (want ? 4194304 : -4194304); }
+            this.pending.push(p.tex, row, p.rows);
+        };
+        mark('body0', (v) => hide[v]);
+        const prox = e.body.sex < 0.5 ? P.fitted.female1605 : P.fitted.male1591;
+        mark(shape.body1, (p) => (hide[prox.refs[p * 3]] + hide[prox.refs[p * 3 + 1]] + hide[prox.refs[p * 3 + 2]] >= 3 ? 1 : 0));
+        return true;
+    }
+    // Rows of a data texture that changed in play go to the card by themselves (the whole
+    // texture is tens of megabytes); without a renderer to do it, the whole texture goes.
+    flush() {
+        const q = this.pending, r = this.renderer;
+        for (let i = 0; i < q.length; i += 3) {
+            const tex = q[i];
+            if (r && r.copyTextureToTexture && this.frame > 4) { _box.min.set(0, q[i + 1]); _box.max.set(tex.image.width, q[i + 1] + q[i + 2]); _at.set(0, q[i + 1]); r.copyTextureToTexture(tex, tex, _box, _at); }
+            else tex.needsUpdate = true;
+        }
+        q.length = 0;
     }
     // The skeleton of a shape at rest: where each bone starts and how it is turned, the
     // lengths the solver in figure.js needs, and landmarks of the head for hair and hats.
@@ -811,6 +949,7 @@ export class Humans {
             f.row = row++;
         }
         this.boneTex.needsUpdate = true;
+        if (this.pending.length) this.flush();
         this.frame++;
         let tris = 0, draws = 0;
         for (const p of this.meshes) {
@@ -851,6 +990,8 @@ export class Humans {
             fill(a, o);
         };
         const X = f.expr, of = OUTFIT[e.outfit] || OUTFIT.male_casualsuit02;
+        // (a sleeve or a leg worn shorter than it was cut; 0: as cut)
+        const sl = h.sleeve > 0 && h.sleeve < of.sleeve ? h.sleeve : 0, lg = h.leg > 0 && h.leg < of.leg ? h.leg : 0;
         const skin = (a, o) => {
             a[o + 5] = h.skinLayer;
             a[o + 8] = h.skinTint[0]; a[o + 9] = h.skinTint[1]; a[o + 10] = h.skinTint[2]; a[o + 11] = h.age;
@@ -859,10 +1000,10 @@ export class Humans {
                 a[o + 3] = 1;
                 a[o + 16] = h.top[0]; a[o + 17] = h.top[1]; a[o + 18] = h.top[2]; a[o + 19] = 0;
                 a[o + 20] = h.bottom[0]; a[o + 21] = h.bottom[1]; a[o + 22] = h.bottom[2]; a[o + 23] = h.shoeLum;
-                a[o + 24] = of.sleeve; a[o + 25] = 0.12; a[o + 26] = of.leg; a[o + 27] = h.scalp;
+                a[o + 24] = h.bare ? 0 : sl || of.sleeve; a[o + 25] = 0.12; a[o + 26] = lg || of.leg; a[o + 27] = h.scalp;
             } else {
                 for (let k = 0; k < 8; k++) a[o + 16 + k] = X[k];
-                a[o + 24] = h.scar; a[o + 25] = h.tattoo; a[o + 26] = h.freckles; a[o + 27] = h.scalp;
+                a[o + 24] = h.scar; a[o + 25] = h.tattoo + (h.bare ? 16 : 0); a[o + 26] = h.freckles; a[o + 27] = h.scalp;
             }
         };
         if (lv === 0) put('body0', skin); else if (lv === 1) put(sh.body1, skin); else put('body2', skin);
@@ -872,9 +1013,11 @@ export class Humans {
                 a[o + 8] = h.top[0]; a[o + 9] = h.top[1]; a[o + 10] = h.top[2]; a[o + 11] = h.topA;
                 a[o + 12] = h.bottom[0]; a[o + 13] = h.bottom[1]; a[o + 14] = h.bottom[2]; a[o + 15] = h.bottomA;
                 a[o + 16] = h.shoe[0]; a[o + 17] = h.shoe[1]; a[o + 18] = h.shoe[2]; a[o + 19] = h.shoeA;
-                for (let k = 20; k < 28; k++) a[o + k] = 0;
+                a[o + 20] = sl; a[o + 21] = lg; a[o + 22] = h.bare;
+                for (let k = 23; k < 28; k++) a[o + k] = 0;
             };
-            for (const c of [e.outfit, e.shoes, e.hat === 'fedora' ? 'fedora' : null]) if (c) put(`${c}${lv}`, cloth(c));
+            for (const c of [e.outfit, e.shoes]) if (c) put(`${c}${lv}`, cloth(c));
+            if (e.hat === 'fedora') { const fill = cloth('fedora'); put(`fedora${lv}`, (a, o) => { fill(a, o); if (h.hatC) { a[o + 16] = h.hatC[0]; a[o + 17] = h.hatC[1]; a[o + 18] = h.hatC[2]; a[o + 19] = 1; } }); }
         }
         if (f._d < 70) for (const pr of h.props) {
             put(`p_${pr.kind}`, (a, o) => {
@@ -900,12 +1043,14 @@ export class Humans {
         const sh = this.shapes[entry.shape], of = OUTFIT[entry.outfit] || {};
         const top = over.shirt ?? entry.top, bottom = over.pants ?? entry.bottom, shoe = over.shoes ?? entry.shoeColor;
         const shoeC = shoe !== undefined && shoe !== null ? lin(shoe) : [0.03, 0.03, 0.035];
+        const tone = entry.tone || [1, 1, 1], dark = [6, 7, 10, 11, 14, 15].includes(entry.skin), bareC = dark ? [0.2 * tone[0], 0.115 * tone[1], 0.075 * tone[2]] : [0.62 * tone[0], 0.42 * tone[1], 0.32 * tone[2]];
         return {
             shape: sh, seed: (entry.seed ?? entry.shape * 0.137) % 1, skinLayer: entry.skin, skinTint: entry.tone || [1, 1, 1], age: entry.body.age,
             hair: lin(over.hair ?? entry.hairColor), stubble: entry.stubble || 0, scalp: entry.scalp ?? hairCap(entry.hairStyle), freckles: entry.freckles || 0,
-            top: lin(top ?? of.top ?? 0x808080), topA: top !== undefined && top !== null ? 1 : 0, bottom: lin(bottom ?? of.bottom ?? 0x404040), bottomA: bottom !== undefined && bottom !== null ? 1 : 0,
+            top: entry.bare ? bareC : lin(top ?? of.top ?? 0x808080), topA: top !== undefined && top !== null ? 1 : 0, bottom: lin(bottom ?? of.bottom ?? 0x404040), bottomA: bottom !== undefined && bottom !== null ? 1 : 0,
             shoe: shoeC, shoeA: shoe !== undefined && shoe !== null ? 1 : 0, shoeLum: (shoeC[0] + shoeC[1] + shoeC[2]) / 3,
-            brow: lin(entry.browColor ?? entry.hairColor), eye: entry.eye || 0, browStyle: entry.brow || 0, scar: entry.scar ? 1 : 0, tattoo: entry.tattoo ? 1 : 0,
+            brow: lin(entry.browColor ?? entry.hairColor), eye: entry.eye || 0, browStyle: entry.brow || 0, scar: entry.scar ? 1 : 0, tattoo: entry.ink !== undefined ? 2 + entry.ink : entry.tattoo ? 1 : 0,
+            sleeve: entry.sleeve || 0, leg: entry.leg || 0, bare: entry.bare ? 1 : 0, hatC: typeof entry.hatColor === 'number' ? lin(entry.hatColor) : null,
             props: (entry.props || []).map((p) => ({ kind: p.kind, c: [lin(p.c[0]), lin(p.c[1] ?? p.c[0]), lin(p.c[2] ?? p.c[1] ?? p.c[0])] })),
         };
     }

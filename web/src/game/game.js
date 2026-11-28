@@ -3,11 +3,12 @@
 // that make Port Meridian live.
 
 import * as THREE from 'three';
-import { qualityOf, saveGame, loadGame, hasSave, storageErrorText, QUALITY, listSaves, importSave } from '../core/settings.js';
+import { installMiami } from '../data/miami_apply.js';     // the city is Miami: the names in every text (data/miami.js); first, before the texts are read
+import { qualityOf, saveSettings, saveGame, loadGame, hasSave, storageErrorText, QUALITY, listSaves, importSave } from '../core/settings.js';
 import { SavesScreen } from '../ui/saves.js';
 import { clamp, wrapAngle } from '../core/rng.js';
 import { ROAD_BY_ID } from '../world/plan.js';
-import { Car } from '../vehicles/car.js';
+import { Car, flushDents } from '../vehicles/car.js';
 import { CameraRig } from './camera.js';
 import { Player } from './player.js';
 import { Debris } from './debris.js';
@@ -24,7 +25,10 @@ import { Fleet } from './fleet.js';
 import { GameAudio } from '../audio/audio.js';
 import { Perf } from '../core/perf.js';
 import { Pacing } from '../render/pacing.js';
+import { knobsAt, floorSettings } from '../core/floor.js';
+import { hitchCause, floorLine } from '../core/hitchcause.js';
 import { softbodyFrame, softbodyWarm } from '../physics/softbody_game.js';   // SOFT-BODY HOOK (optional)
+import { installCrashFx } from './crashfx.js';        // what a crash shows and how it feels
 import { installPeople } from './people.js';
 import { Weapons } from './weapons.js';
 import { Loadout } from './loadout.js';
@@ -40,14 +44,28 @@ import { installCrimes } from '../crime/crimes.js';
 import { installRoster } from './roster.js';
 import { installGlass } from './glass.js';
 import { installDeaths } from './deaths.js';
+import { installRagdolls } from './ragdollhooks.js';
 import { installReloads } from './reloads.js';
 import { Nav } from './nav.js';
 import { installAnimals } from '../world/animals/animals.js';      // ANIMALS HOOK
 import { installHunting } from './hunting.js';
 import { installMissions } from './missions/missions.js';
 import { installVoiceLines } from './voicelines.js';
+import { installPhone } from './phone.js';
+import { installHeists } from './heists/index.js';
+import { installFour } from './crew4/index.js';
+import { installProperty } from './property.js';
+import { installJobs } from './jobs.js';
+import { installEverglades } from './everglades/index.js';     // the swamp in play: airboats, wading, its animals and things to do
+import { installSkills } from './skills.js';         // skills that grow with use (skills.js)
+import { installSideLife } from './sidelife.js';     // beach, street life, odd jobs, off-road park, raceway (sidelife.js)
+import { installStyle } from './style.js';       // clothes shops, barbers, tattoo parlours; what the four own and wear
+import { installStores } from './stores.js';     // the real stores: Walmart, Target, Publix, Best Buy ... (stores.js, data/chains.js)
+import { installSocial } from './social/social.js';     // viral clips, the feed, fame, the news
 import { CATS } from '../ui/maps.js';
+import { flushSoftCages } from '../vehicles/cage.js';
 
+const WAKE_WANT = { whole: false, urgent: true };
 const FIXED = 1 / 120;
 const _look = new THREE.Vector3(), _hp = new THREE.Vector3(), _ht = new THREE.Vector3();
 const MAX_STEPS = 10;       // physics steps a frame can catch up: below 12 fps the game slows down rather than doing ever more work per frame
@@ -59,6 +77,11 @@ export class Game {
         this.hour = 15.5;
         this.money = 500;
         this.resScale = this.settings.resScale;
+        // what the 30 fps floor has taken away (core/floor.js): `eff` is the settings with its changes over them
+        // (everything it does not change is read live from the player's settings behind it)
+        this.eff = Object.create(this.settings);
+        this.floorK = knobsAt(0);
+        this.floorLevel = 0;
         this.fpsShown = false;
         this.clock = new THREE.Clock();
         this.acc = 0;
@@ -68,6 +91,7 @@ export class Game {
         this.perf = new Perf();          // where the time of a frame goes (core/perf.js); the pause menu shows its report
         if (this.world) this.world.perf = this.perf;
         this.autoResTimer = 0;
+        this.boost = 1;                  // the picture drawn larger than the settings say while the device has room to spare (measure(): boost, main.js: resize)
         this.vehicles = [];          // every vehicle that has its own physics
         this.mode = 'foot';
         this.vehicle = null;
@@ -172,6 +196,11 @@ export class Game {
         window.addEventListener('beforeunload', () => { if (['playing', 'paused', 'modal', 'gunshop', 'garage', 'bodyshop'].includes(this.state) && this.settings.autosave !== 0) this.save('auto', true); });
         this.autosave = 0;
         this.canvas.addEventListener('mousedown', () => { if (this.state === 'playing') this.audio.resume(); });
+        // A click on a button that closed a screen (Leave the shop, Leave the garage, Continue
+        // after a mission): the pointer is the game's again, asked for inside the click itself,
+        // which every browser allows (the frame that comes back into play asks too, for a
+        // screen closed with a key; some browsers only allow that after a click)
+        document.addEventListener('click', (e) => { if (this.state === 'playing' && e.target && e.target.closest && e.target.closest('button')) this.input.capture(); });
         // Esc while the mouse is captured: browsers use that Esc to release the mouse and
         // do not pass it on, so losing the capture during play pauses the game.
         this.input.onLockLost = () => {
@@ -246,6 +275,7 @@ export class Game {
             { perfName: 'cleanup', update: () => this.cleanupVehicles() },
         );
         installPeople(this);      // figures and animations for everyone (people.js)
+        installCrashFx(this);     // flying pieces, glass and lamps of soft bodies, the engine, the crunch (crashfx.js)
         installBuildings(this);   // every building can be entered and destroyed (buildings.js)
         installVenues(this);      // the going-out places are rooms with their games (venues.js)
         installWeather(this);     // what the weather does in play, and the disasters (game/weather/, game/disasters/)
@@ -267,13 +297,26 @@ export class Game {
         };
         installCrimes(this);      // crimes, witnesses, fire, the record (crime/crimes.js)
         installRoster(this);      // the four playable characters (roster.js)
+        installStyle(this);       // their clothes, hair and tattoos, and the shops that sell them (style.js)
+        installStores(this);      // the real stores and their catalogues (stores.js)
         installGlass(this);       // windows that crack and shatter (glass.js)
         installDeaths(this);      // dying by cause, taking cover from gunfire (deaths.js)
+        installRagdolls(this);    // bullets and blasts push the bodies that fall (ragdollhooks.js)
         installReloads(this);     // reloads, drawing and holstering, recoil, limping, falls (reloads.js)
         installAnimals(this);     // animals, placed by rule round the player (world/animals/)
         installHunting(this);     // hunting cabins in the forests (hunting.js)
         installMissions(this);    // missions, heists and the story (missions/missions.js)
         installVoiceLines(this);  // what people and the police say (voicelines.js, audio/speech.js)
+        installPhone(this);       // the phone: T (phone.js, phone/)
+        installProperty(this);    // homes and businesses to buy (property.js)
+        installJobs(this);        // the service jobs and the street encounters (jobs.js, encounters.js)
+        installMiami(this);       // the Miami names on the places other systems named (data/miami_apply.js)
+        installSocial(this);      // people film what the player does: clips, the feed, fame, the news (social/)
+        installEverglades(this);  // the Everglades: sawgrass, airboats, the swamp buggy, gators, tours and races (everglades/)
+        installHeists(this);      // the crew heists on top of the missions (heists/)
+        installFour(this);        // "The Four": bank jobs with all four characters and the AI crew (crew4/)
+        installSkills(this);      // skills that grow with use (skills.js)
+        installSideLife(this);    // more things to do: the beach, street life, odd jobs, off-road park, raceway (sidelife.js)
         this.applyLevel();
     }
 
@@ -309,7 +352,7 @@ export class Game {
     // furniture are drawn (up to what was built). Texture detail, edge smoothing and the
     // number of trees and props built need a restart (the menu offers one).
     applySettings() {
-        const s = this.settings;
+        const s = this.eff;          // (the player's settings, with the floor's changes over them)
         const q = qualityOf(s);
         const Q = this.quality, B = this.builtQuality || Q;
         Q.name = q.name;
@@ -318,8 +361,8 @@ export class Game {
         Q.drawDistance = q.drawDistance;
         Q.shadows = q.shadows;
         Q.shadowRange = q.shadowRange;
-        Q.treeNear = Math.min(q.treeNear, B.treeNear);
-        Q.propRadius = Math.min(q.propRadius, B.propRadius);
+        Q.treeNear = Math.min(q.treeNear, B.treeNear) * Math.max(0.25, this.floorK.veg);
+        Q.propRadius = Math.min(q.propRadius, B.propRadius) * Math.max(0.25, this.floorK.veg);
         this.resScale = s.resScale;
         this.camera.far = Math.max(q.drawDistance * 1.6, 16000);      // (the far ring is always in sight)
         this.camera.updateProjectionMatrix();
@@ -327,6 +370,9 @@ export class Game {
         sky.shadowRange = q.shadowRange;
         Q.shadowSize = q.shadowSize;
         Q.fx = q.fx;
+        // wall and roof detail of the buildings (world/pbr/facade.js): Very low 1, Low 2, Medium and High 3; the frame floor takes it away
+        // with the trees and street furniture (its 'veg' step), the cheapest thing on the ladder that the picture shows least
+        Q.detail = (this.floorK.walls ?? 1) < 1 ? 0 : q.detail;
         if (this.post && this.post.csm) {
             // the frame pipeline switches its passes and cascades; nothing is compiled in play
             // (on the title screen what needs new programs is applied too and compiled at once,
@@ -359,6 +405,34 @@ export class Game {
         this.pauseDraw = 3;
         this.resize();
     }
+
+    // The 30 fps floor took something away or gave it back (core/floor.js, driven by core/autotune.js):
+    // the settings the game draws with are worked out again and applied the way a change in the menu is.
+    applyFloor(knobs, level) {
+        this.floorK = knobs;
+        this.floorLevel = level;
+        floorSettings(this.settings, knobs, this.eff, QUALITY[this.settings.quality].drawDistance);
+        this.halfRate = knobs.rate < 1;
+        // (applySettings also puts the weather back to the player's choice: a floor step must not undo a storm
+        // a mission, a disaster or a test has set)
+        const wx = this.world.weather, held = wx.setting;
+        this.applySettings();
+        wx.setting = held;
+        // (the simulations that wait for every second frame: traffic, people on the street, animals)
+        this.halfSys = this.halfRate ? [this.traffic, this.peds, this.animals].filter(Boolean) : null;
+        if (this.halfSys) for (const h of this.halfSys) h._lagDt = 0;
+        const hairOff = knobs.hair < 1;
+        if (this.people && this.people.pool && this.people.pool.setQuality) this.people.pool.setQuality(hairOff ? 'low' : this.quality.level || this.quality.name);
+        if (this.interiors) this.interiors.setQuality(knobs.interiors < 1 || this.quality.level === 'verylow' ? 'verylow' : this.quality.name);
+        this.floorGlass = knobs.glass;
+        // the world chunks built per frame (world/stream.js: 2.5 ms; the floor's 'stream' step halves it)
+        const st = this.world && this.world.city && this.world.city.stream;
+        if (st) { if (st.baseBudget === undefined) st.baseBudget = st.budget; st.budget = st.baseBudget * (knobs.stream ?? 1); }
+    }
+
+    // What made the frame just measured long (the frame floor logs it as a hitch, core/floor.js): the largest part
+    // of the game's own work in it (core/perf.js), a shader compiled, a note (an autosave), or nothing of the game's.
+    hitchCause(ms) { return hitchCause(this.perf, ms); }
 
     // What each system draws at this level (also at the start: Very low is Low to their
     // tables, then fewer cars, people and open buildings, and the simplest figures).
@@ -447,7 +521,11 @@ export class Game {
         for (const l of this.loadouts) l.reset();
         if (this.roster) this.roster.kits();       // (each character's own starting kit)
         if (this.crimes) { this.crimes.reset(); if (save) this.crimes.load(save.crimes); }
+        if (this.ordnance) this.ordnance.reset();      // (nothing thrown or placed carries over: game/ordnance.js)
+        if (this.property) this.property.load(save ? save.property : null);      // (a save without it: nothing owned)
         if (this.venues) this.venues.load(save ? save.venues : null);
+        if (this.skills) this.skills.load(save ? save.skills : null);          // (a save without it: nothing earned yet)
+        if (this.sidelife) this.sidelife.load(save ? save.sidelife : null);
         if (save && Array.isArray(save.characters)) {
             save.characters.forEach((c, i) => { if (!this.loadouts[i]) this.loadouts[i] = new Loadout(); this.loadouts[i].load(c); });
             this.who = Math.max(0, Math.min(this.loadouts.length - 1, save.character | 0));
@@ -489,6 +567,7 @@ export class Game {
         this.ui.big('PORT MERIDIAN', 2.5);
         this.ui.message('W A S D to drive, F to get out, Esc for the map. On foot: right mouse aims, left mouse fires, Tab picks a weapon', 7);
         this.input.clearButtons();
+        if (this.style) this.style.started(save ? save.style : null);      // (before the roster dresses anybody)
         if (this.roster) this.roster.started(save);
         // the chase that was on when the game was saved (the description of the police,
         // loaded with the crimes, needs the stars to stay) and the player's own waypoint
@@ -499,6 +578,8 @@ export class Game {
             pol.lastSeen.set(spot.x, 0, spot.z); pol.seenTimer = 3;
         }
         if (save && save.nav && this.nav && Number.isFinite(save.nav.x) && Number.isFinite(save.nav.z)) this.nav.setWaypoint(save.nav.x, save.nav.z, typeof save.nav.label === 'string' ? save.nav.label : 'Waypoint', { quiet: true });
+        if (this.phone) this.phone.load(save ? save.phone : null);      // (a save from before the phone: an empty one)
+        if (this.social) this.social.load(save ? save.social : null);   // (a save from before the feed: no posts, no followers)
         if (this.onStart) this.onStart(cont);
     }
 
@@ -659,6 +740,7 @@ export class Game {
 
     // ------------------------------------------------------------------ events
     onCrash(car, impact, px, py, pz) {
+        if (this.crashFx) this.crashFx.onCrash(car, impact, px, py, pz);
         if (car === this.vehicle && car.type === 'bike' && impact > 8) {
             this.ui.message('Off the bike!', 2);
             this.exitVehicle(true);
@@ -684,6 +766,10 @@ export class Game {
 
     onParkedHit(pc, car) {
         if (!this.parked || pc.taken) return false;
+        // (hit by a car that is not the player's, often a patrol car a hundred metres off, where no
+        // full body was grown ahead: the parked car stays the solid thing it is until the worker
+        // has grown one, a tenth of a second or so, instead of this frame growing it, 40 to 140 ms)
+        if (car !== this.vehicle && !prebuild.want(pc.kind, 0, WAKE_WANT)) return false;
         const woke = this.parked.takeOver(pc, this);
         woke.npcBrake = true;
         woke.controls.brake = 1; woke.controls.handbrake = 1;
@@ -778,7 +864,8 @@ export class Game {
         // (what the whole map holds: activities_map.js adds postcards, packages and ramps)
         const A = this.activities, M = A && A.map, done = M ? Object.keys(this.progress.acts || {}).length : 0;
         const extra = M ? `<span class="chip">Hidden packages <b>${(this.progress.packages || []).length}/${M.packages.length}</b></span><span class="chip">Places tried <b>${done}/${M.sites.length}</b></span>` : '';
-        document.getElementById('pausestats').innerHTML = `<span class="chip money">Money <b>$${Math.round(this.money).toLocaleString('en-US')}</b></span><span class="chip">Postcards <b>${cards}/${this.totalCards()}</b></span><span class="chip">Stunt jumps <b>${this.progress.stunts.length}/${A ? A.ramps.length : 10}</b></span>${extra}<span class="chip">Played <b>${m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`}</b></span>`;
+        document.getElementById('pausestats').innerHTML = `<span class="chip money">Money <b>$${Math.round(this.money).toLocaleString('en-US')}</b></span><span class="chip">Postcards <b>${cards}/${this.totalCards()}</b></span><span class="chip">Stunt jumps <b>${this.progress.stunts.length}/${A ? A.ramps.length : 10}</b></span>${extra}${this.property ? this.property.chip() : ''}<span class="chip">Played <b>${m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`}</b></span>`;
+        if (this.skills) this.skills.pauseShow();
         this.pauseDraw = 3;
     }
 
@@ -817,11 +904,17 @@ export class Game {
         const more = {};
         if (this.crimes) more.crimes = this.crimes.serialize();
         if (this.roster) more.roster = this.roster.serialize();
+        if (this.style) { more.style = this.style.serialize(); summary.wearing = this.style.describe(this.who); }
         if (this.police) more.police = { wanted: this.police.wanted, gunCrime: !!this.police.gunCrime };
+        if (this.property) more.property = this.property.serialize();
         if (this.venues) more.venues = this.venues.serialize();
+        if (this.skills) more.skills = this.skills.serialize();
+        if (this.sidelife) more.sidelife = this.sidelife.serialize();
         // (the player's own waypoint; an objective's is set again by whatever set it)
         const wp = this.nav && this.nav.waypoint;
         if (wp) more.nav = { x: Math.round(wp.x), z: Math.round(wp.z), label: wp.label };
+        if (this.phone) more.phone = this.phone.serialize();      // (messages, read marks, the call log: phone.js)
+        if (this.social) more.social = this.social.serialize();   // (the feed's last 50 posts, followers, fame: social/social.js)
         this.saveOk = saveGame({ money: this.money, hour, pos, progress: this.progress, car: this.carConfig, playTime: this.playTime, characters: this.loadouts.map((l) => l.serialize()), character: this.who, summary, wrecked: this.destruction ? this.destruction.serialize() : [], ...more }, slot);
         this.autosave = 0;
         if (!quiet && this.state === 'playing') this.ui.saving(this.saveOk, this.saveOk ? '' : `The game could not be saved. ${storageErrorText()}`);
@@ -861,6 +954,8 @@ export class Game {
     run() {
         const gl = this.renderer.getContext();
         this.pacing = new Pacing();
+        this.errorLog = [];      // what went wrong in a frame (the last twenty), for whoever reports it
+        const errTimes = [];
         const loop = (stamp) => {
             // a lost context can be noticed here before its event arrives: drawing with
             // it would only throw
@@ -870,12 +965,35 @@ export class Game {
             try {
                 this.frame(stamp || performance.now());
             } catch (e) {
-                this.stopped = true;
+                // One frame that throws does not end the game: it is written down and the next frame runs. Only errors that
+                // keep coming (more than ten in five seconds: the game is not getting anywhere) stop it, with the cause on the screen.
                 console.error(e);
-                window.__NH_fatal('SBS - Sandbox Simulator stopped', 'Something went wrong in the game. Reload the page to continue from your last save (the game saves every minute and when you save from the pause menu).', String(e && e.stack || e));
+                const now = performance.now();
+                this.errorLog.push({ at: Math.round(this.realTime), text: String(e && e.stack || e).slice(0, 700) });
+                if (this.errorLog.length > 20) this.errorLog.shift();
+                errTimes.push(now);
+                while (errTimes.length && now - errTimes[0] > 5000) errTimes.shift();
+                if (errTimes.length > 10) {
+                    this.stopped = true;
+                    window.__NH_fatal('SBS - Sandbox Simulator stopped', 'Something keeps going wrong in the game. Reload the page to continue from your last save (the game saves every minute and when you save from the pause menu). If you report this, include the lines below.', this.errorLog.slice(-3).map((x) => x.text).join('\n---\n'));
+                } else if (now - (this.errToastAt || -1e9) > 15000) {
+                    this.errToastAt = now;
+                    try { this.ui.message('Something small went wrong and the game carried on.', 3); } catch (e2) { /* the message is not essential */ }
+                }
             }
         };
+        this.loop = loop;
         requestAnimationFrame(loop);
+    }
+
+    // The graphics context came back after a reset (main.js): the loop starts again where it stopped. three.js builds its own
+    // state again; programs and textures go to the card again as they are drawn.
+    resumeLoop() {
+        if (!this.stopped || !this.lostHandled || !this.loop) return false;
+        this.lostHandled = false; this.stopped = false;
+        this.clock.getDelta();
+        requestAnimationFrame(this.loop);
+        return true;
     }
 
     // Compile every shader the scene needs now, so that none is compiled in the middle of
@@ -940,7 +1058,7 @@ export class Game {
     // stamp: the refresh's timestamp when the browser's loop calls (a test that steps frames by hand passes none)
     frame(stamp) {
         // the frame-rate limit, at an even pace (render/pacing.js): not this refresh
-        if (stamp !== undefined && this.pacing && !this.pacing.tick(stamp, this.settings.fpsCap)) return;
+        if (stamp !== undefined && this.pacing && !this.pacing.tick(stamp, this.tuner ? this.tuner.cap(this) : this.settings.fpsCap > 0 ? this.settings.fpsCap : 0)) return;
         const t0 = performance.now();
         const P = this.perf;
         const interval = this.lastFrameAt ? t0 - this.lastFrameAt : 16.7;
@@ -955,6 +1073,8 @@ export class Game {
         const input = this.input;
         input.poll();
         if (input.consume('fps')) { this.fpsShown = !this.fpsShown; this.ui.toggleFps(this.fpsShown); }
+        // (the phone: T takes it out and puts it away; while it is out it has the keys and the world runs slower)
+        const phoneSlow = this.phone ? this.phone.frame(dt, input) : 1;
         if (this.state === 'playing') {
             if (input.consume('pause')) this.pause();
         } else if (this.state === 'paused') {
@@ -986,7 +1106,15 @@ export class Game {
         if (!playing) this.ui.padMenu(input.gp, this.rawDt); else this.ui.padPrev = null;
         // back in play from a screen (pause, a shop, the garage, a switch): a key that
         // chose a button there (Enter, which is also 'get in') is not acted on in play
-        if (playing && this.lastState !== 'playing' && this.lastState !== undefined) input.edges.clear();
+        if (playing && this.lastState !== 'playing' && this.lastState !== undefined) {
+            input.edges.clear();
+            // and the mouse is the game's again: a shop, the garage, a panel indoors and a mission's
+            // screens let it go for their buttons and only Resume took it back, so after
+            // them the pointer stayed on screen and the view stopped turning at the window's edge
+            input.capture();
+            // (and the pointer's way to the button that closed the screen is not a turn of the view)
+            input.state.lookX = 0; input.state.lookY = 0;
+        }
         // a screen over the game closes the character wheel (left open, letting go of Z
         // after Resume would switch character); the flight of a switch keeps it
         if (!playing && this.state !== 'switch' && this.roster && this.roster.wheel.open) this.roster.wheel.reset();
@@ -996,6 +1124,7 @@ export class Game {
         let slow = playing && this.roster ? this.roster.wheel.update(dt, input) : 1;
         // (so does the weapon wheel)
         if (playing && this.weapons) slow = Math.min(slow, this.weapons.begin(dt, input));
+        if (playing) slow = Math.min(slow, phoneSlow);
         pt = P.lap('input', pt);
         if (playing) this.updatePlay(dt * slow);
         else if (this.state === 'switch') this.roster.wheel.updateFly(dt, input);
@@ -1004,6 +1133,8 @@ export class Game {
         else if (this.state === 'gunshop') this.gunshop.update(dt);
         else if (this.state === 'modal' && this.modal && this.modal.update) this.updateModal(dt);
         else if (this.state === 'bodyshop') this.bodyshop.tick(dt);
+        // (soft cars' bodies follow their cages a few thousand vertices a frame: vehicles/cage.js)
+        { const ct = P.now(); const did = flushDents(1, this.vehicle); if (!did || P.now() - ct < 1.5 || (this.stats.frames & 1)) flushSoftCages(this.vehicle); P.lap('car bodies', ct); }
         this.world.update(playing ? dt * slow : this.state === 'title' || this.state === 'garage' || this.state === 'gunshop' || this.state === 'switch' || this.state === 'bodyshop' || (this.state === 'modal' && this.modal && this.modal.update) ? dt : 0, this.camera.position, this.hour, this.quality);
         pt = P.now();
         if (playing) this.updateHud(dt);
@@ -1031,11 +1162,27 @@ export class Game {
         this.measure(dt, performance.now() - t0);
     }
 
+    // The graphics chip's time, kept with the device (settings.device.gpu) so that a report from a machine says what a
+    // frame really costs there: the figure, the slowest 5 %, and what was being drawn. Written to the saved settings at most every 30 s.
+    recordGpu(gs) {
+        const s = this.settings, now = this.realTime || 0;
+        if (!s.device || typeof s.device !== 'object') return;
+        const r = this.post && this.post.pipeline ? this.post.pipeline.report() : null;
+        const rec = { ms: Math.round(gs.mean * 10) / 10, p95: Math.round(gs.p95 * 10) / 10, max: Math.round(gs.max * 10) / 10, n: gs.n, quality: this.quality.level || this.quality.name, drawn: r ? `${r.usedWidth}x${r.usedHeight}` : '', canvas: r ? `${r.width}x${r.height}` : '', step: this.floorLevel | 0 };
+        s.device.gpu = rec;
+        if (now - (this._gpuSaved || -1e9) < 30) return;
+        this._gpuSaved = now;
+        saveSettings(s);
+    }
+
     // The frame counter in the corner (Settings: Frame counter): frames a second over the
     // last few seconds and the slowest 1 % of frames, written twice a second.
     fpsMeter(ms, playing) {
         const el = this._fpsEl || (this._fpsEl = document.getElementById('fpsmeter'));
         if (!el) return;
+        // (the graphics chip's own time of the frame, where the browser can measure it: render/gputime.js; asked for only while the counter is shown)
+        const gt = this.post && this.post.pipeline && this.post.pipeline.gpuT;
+        if (gt) gt.enabled = this.settings.showFps !== false;
         if (!playing || this.settings.showFps === false) { if (!el.classList.contains('hidden')) el.classList.add('hidden'); return; }
         const F = this._fps || (this._fps = { buf: new Float32Array(240), i: 0, n: 0, t: 0 });
         if (!(ms > 0) || ms > 2000) return;
@@ -1045,7 +1192,12 @@ export class Game {
         const a = Array.from(F.buf.subarray(0, F.n)).sort((x, y) => y - x);
         let sum = 0; for (const v of a) sum += v;
         const fps = 1000 / (sum / a.length), low = 1000 / a[Math.min(a.length - 1, Math.floor(a.length * 0.01))];
-        el.innerHTML = `<b>${Math.round(fps)}</b> FPS &middot; 1% low ${Math.round(low)}`;
+        // (the second line, while driving a car: "body: 180 nodes, 1,260 beams, 14 bent, 3 broken", crashfx.js)
+        // (the second line: the floor's 1 % low of the last ten seconds and how much has been given up for it)
+        const fl = this.tuner && this.tuner.floor;
+        const gs = gt && gt.ok && gt.n >= 8 ? gt.stats() : null;
+        if (gs) this.recordGpu(gs);
+        el.innerHTML = `<b>${Math.round(fps)}</b> FPS &middot; 1% low ${Math.round(low)}` + (fl ? floorLine(fl, gs) : (gs ? `<br><i>gpu ${gs.mean.toFixed(1)} ms</i>` : '')) + (this.crashFx ? this.crashFx.meterLine() : '');
         el.className = fps < 25 ? 'bad' : fps < 45 ? 'ok' : '';
     }
 
@@ -1075,7 +1227,8 @@ export class Game {
         if (input.consume('later')) this.hour = (this.hour + 1) % 24;
         if (input.consume('map')) { this.pause(); return; }
         // N: the minimap shows 550 m across, 1.2 km, or 3.5 km (for the long roads of the counties)
-        if (input.down('KeyN') && !this._zoomHeld) { this.mapZoom = this.mapZoom === 1 ? 0.45 : this.mapZoom === 0.45 ? 0.16 : 1; }
+        // (on foot with a grenade in the pocket N throws it, game/explosives.js: the key does not do both)
+        if (input.down('KeyN') && !this._zoomHeld && !(this.mode === 'foot' && ((this.progress && this.progress.grenades > 0) || (this.ordnance && this.ordnance.canThrow())))) { this.mapZoom = this.mapZoom === 1 ? 0.45 : this.mapZoom === 0.45 ? 0.16 : 1; }
         this._zoomHeld = input.down('KeyN');
         // (with a gamepad B also gives up a crime's mini-game: crime/minigame.js reads it then)
         if (!(this.crimes && this.crimes.burglary.mini.active) && input.consume('camera')) this.rig.mode = (this.rig.mode + 1) % 2;
@@ -1096,6 +1249,7 @@ export class Game {
             else {
                 v.controls.throttle = s.throttle; v.controls.brake = s.brake; v.controls.steer = s.steer; v.controls.handbrake = s.handbrake;
             }
+            if (v.crashFx && this.crashFx) this.crashFx.controls(v);        // (an engine that has cut out: crashfx.js)
         }
         // SOFT-BODY HOOK (optional, off unless settings.softBody): see web/src/physics/softbody_game.js
         pt = P.lap('controls', pt);
@@ -1127,7 +1281,13 @@ export class Game {
             this.ui.hint(hint);
         } else this.ui.hint('');
         pt = P.lap('player', pt);
-        for (const sys of this.systems) if (sys.update) { sys.update(dt, this); pt = P.lap(sys.perfName || sys.constructor.name, pt); }
+        const half = this.halfSys, odd = this.stats.frames & 1;
+        for (const sys of this.systems) if (sys.update) {
+            // (the last step of the floor: the big simulations take every second frame, with the time of both)
+            if (half && half.indexOf(sys) >= 0) { if (odd) { sys._lagDt = (sys._lagDt || 0) + dt; continue; } sys.update(dt + (sys._lagDt || 0), this); sys._lagDt = 0; }
+            else sys.update(dt, this);
+            pt = P.lap(sys.perfName || sys.constructor.name, pt);
+        }
         this.checkSunk(dt);
         this.debris.update(dt, this.camera.position);
         pt = P.lap('debris', pt);
@@ -1143,6 +1303,7 @@ export class Game {
             this.camera.position.set(d.x, d.y, d.z);
             this.camera.lookAt(d.x + Math.sin(d.yaw) * Math.cos(d.pitch), d.y + Math.sin(d.pitch), d.z + Math.cos(d.yaw) * Math.cos(d.pitch));
         }
+        if (this.phone) this.phone.lens(this.camera);      // (the phone's camera app: zoom, the selfie)
         const look = this.camera.getWorldDirection(_look);
         this.heading = Math.atan2(look.x, -look.z);
         this.updateHeadlights();
@@ -1257,6 +1418,40 @@ export class Game {
         return o;
     }
 
+    // A sharper picture where there is room for it (the other half of automatic resolution): when the picture is
+    // already drawn at the size the settings and the quality level ask for, the frame holds its rate with the 1 %
+    // low well above the floor, the floor has taken nothing away, and (where the browser measures it) the graphics
+    // chip's own time is well inside the frame, the scene is drawn up to 50 % larger in each direction, a step of
+    // 5 % at a time, never beyond the picture's own size. The first thing given back when the frame rate is
+    // threatened, before the 30 fps floor takes anything (core/floor.js dropBoost); a rise that had to be taken
+    // back lowers the ceiling and doubles the wait before the next try. A device that only just holds its
+    // frame rate (the weak laptop this game is tuned on) never gets here: the cost there is unchanged.
+    boostStep(fps, goal) {
+        const B = this.boostState || (this.boostState = { goodFor: 0, hold: 40, ceiling: 1.5, raisedAt: -1e9, drops: 0, rises: 0, max: 1 });
+        const fl = this.tuner && this.tuner.floor, budget = 1000 / Math.max(10, goal);
+        const gt = this.post && this.post.pipeline && this.post.pipeline.gpuT, gs = gt && gt.ok && gt.n >= 40 ? gt.stats() : null;
+        const rs = this.post && this.post.fx ? this.post.fx.renderScale || 1 : 1;
+        const atTop = this.resScale >= this.eff.resScale - 0.001;
+        const maxB = Math.min(B.ceiling, 1 / Math.max(0.2, this.resScale * rs));
+        const steady = this.floorLevel === 0 && atTop && this.settings.autoRes && this.state === 'playing' && fps > goal * 0.95 && (!fl || fl.low <= 0 || fl.low >= Math.min(goal, 60) * 0.92) && (!gs || gs.p95 <= budget * 0.6);
+        if (this.boost > 1.001 && (!this.settings.autoRes || this.floorLevel > 0 || !atTop || fps < goal * 0.9 || (gs && gs.p95 > budget * 0.9))) {
+            this.setBoost(Math.max(1, this.boost - 0.1), 'lowered');
+            if (this.realTime - B.raisedAt < 90) { B.ceiling = Math.max(1, this.boost); B.hold = Math.min(900, B.hold * 2); B.drops++; }
+            B.goodFor = 0;
+        } else if (steady) {
+            B.goodFor += 3;
+            // (with the chip's time known, the next step must also fit: its cost grows with the pixels)
+            const next = this.boost + 0.05, fits = !gs || gs.p95 * (next / this.boost) ** 2 <= budget * 0.7;
+            if (B.goodFor >= (gs ? B.hold * 0.5 : B.hold * 2) && this.boost < maxB - 0.001 && fits) { this.setBoost(next, 'raised'); B.goodFor = 0; B.raisedAt = this.realTime; B.rises++; B.max = Math.max(B.max, next); }
+        } else B.goodFor = 0;
+    }
+    setBoost(v, why) {
+        this.boost = Math.round(v * 100) / 100;
+        if (this.post && this.post.pipeline && this.post.pipeline.gpuT) this.post.pipeline.gpuT.reset();    // (the figures before the change are not the new picture's)
+        this.pendingResize = true;
+        if (this.tuner && this.tuner.floor) this.tuner.floor.boost = this.boost;
+    }
+
     measure(dt, cpuMs) {
         const s = this.stats;
         s.frames++;
@@ -1274,19 +1469,28 @@ export class Game {
         // under 42 fps, and up a small step only after a long spell at the screen's full
         // rate; a rise that had to be taken back sets a ceiling and doubles the wait.
         if (this.settings.autoRes && this.state === 'playing') {
-            const A = this.autoRes || (this.autoRes = { win: new Float32Array(360), n: 0, t: 0, goodFor: 0, hold: 30, raisedAt: -1e9, ceiling: 9, setting: this.settings.resScale });
-            if (A.setting !== this.settings.resScale) { A.setting = this.settings.resScale; A.ceiling = 9; A.hold = 30; A.goodFor = 0; }
+            const A = this.autoRes || (this.autoRes = { win: new Float32Array(360), n: 0, t: 0, goodFor: 0, hold: 30, raisedAt: -1e9, ceiling: 9, setting: this.eff.resScale });
+            if (A.setting !== this.eff.resScale) { A.setting = this.eff.resScale; A.ceiling = 9; A.hold = 30; A.goodFor = 0; }
             if (A.n < A.win.length) A.win[A.n++] = raw * 1000;
             A.t += raw;
             if (A.t > 3 && A.n >= 20) {
                 const ms = Array.from(A.win.subarray(0, A.n)).sort((x, y) => x - y)[A.n >> 1];
                 const fps = 1000 / Math.max(1, ms);
                 A.t = 0; A.n = 0;
-                const top = Math.min(this.settings.resScale, A.ceiling);
-                const minScale = Math.min(this.settings.resScale, Math.max(0.45, this.settings.resScale * 0.5));
+                const top = Math.min(this.eff.resScale, A.ceiling);
+                let minScale = Math.min(this.eff.resScale, Math.max(0.45, this.eff.resScale * 0.5));
                 let ns = this.resScale;
+                // (the graphics chip's time, where it is measured: frames late on the main thread are not helped by fewer
+                // pixels, and at High and Ultra the picture stays at 70 % or more unless the chip is the one that is slow;
+                // the frame floor's Strict keeps the old rule)
+                const gt = this.post && this.post.pipeline && this.post.pipeline.gpuT, gs = gt && gt.ok && gt.n >= 20 ? gt.stats() : null;
+                const gpu95 = typeof this.fakeGpuMs === 'number' && this.fakeGpuMs >= 0 ? this.fakeGpuMs : gs ? gs.p95 : -1;
+                const strict = this.settings.frameFloor === 'strict', hi = this.settings.quality === 'high' || this.settings.quality === 'ultra';
+                const chipBusy = gpu95 > (1000 / Math.max(10, this.tuner ? this.tuner.goalFps(this) : 60)) * 0.85, chipIdle = gpu95 >= 0 && !chipBusy && gpu95 < (1000 / Math.max(10, this.tuner ? this.tuner.goalFps(this) : 60)) * 0.6;
+                if (!strict && hi && !chipBusy) minScale = Math.max(minScale, Math.min(this.eff.resScale, 0.7));
+                if (!strict && chipIdle) minScale = Math.max(minScale, this.resScale);
                 // (measured against the frame-rate limit: at 30 a second, 30 is the goal, not a shortfall)
-                const goal = this.settings.fpsCap > 0 ? Math.min(60, this.settings.fpsCap) : 60;
+                const goal = this.tuner ? Math.min(60, this.tuner.goalFps(this)) : this.settings.fpsCap > 0 ? Math.min(60, this.settings.fpsCap) : 60;
                 if (fps < goal * 0.7) {
                     ns = Math.max(minScale, this.resScale - 0.1);
                     A.goodFor = 0;
@@ -1299,6 +1503,7 @@ export class Game {
                 // applied at the top of the next frame: resizing now would clear the
                 // drawing buffer after this frame was drawn and flash an empty canvas
                 if (Math.abs(ns - this.resScale) > 0.001) { this.resScale = ns; this.pendingResize = true; }
+                this.boostStep(fps, goal);
             }
         }
         // automatic settings: the start-up measurement, and one quality level down if

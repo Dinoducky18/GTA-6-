@@ -9,6 +9,7 @@ import { merge, box, cyl, part } from '../core/geom.js';
 import { carMaterial, setFinish } from './carmaterial.js';
 import { clamp } from '../core/rng.js';
 import { metaOf } from './vehiclemeta.js';
+import { vehLod } from './vehglb.js';
 
 export const PLANE_TYPES = [
     { name: 'Cessna 172 Skyhawk', kind: 'light', mass: 1000, thrust: 3200, wing: 16.2, cl: 5.0, cd0: 0.03, stall: 0.28, maxRate: [1.4, 2.2, 0.8], gear: 1.3, paint: 0xf2f2f2, accent: 0x1d4fd8, vmax: 70 },
@@ -91,7 +92,9 @@ export class Plane {
         this.material = carMaterial({});
         setFinish(this.material, T.kind === 'jet' ? 'matte' : 'gloss', T.paint);
         const geo = T.kind === 'light' ? lightPlaneGeometry(0xffffff, T.accent) : jetGeometry(0xffffff, T.accent, typeIndex);
-        this.mesh = new THREE.Mesh(geo, this.material);
+        // the light aircraft modelled in Blender, when the build has it (vehglb.js); its gear is part of the body
+        const model = T.kind === 'light' ? vehLod('lightplane', 'body', this.material, [70, 200]) : null;
+        this.mesh = model || new THREE.Mesh(geo, this.material);
         this.mesh.castShadow = true;
         this.group.add(this.mesh);
         if (geo.userData.gear) {
@@ -100,7 +103,9 @@ export class Plane {
             this.group.add(this.gear);
         }
         this.airborneFor = 0;
-        if (T.kind === 'light') {
+        const prop = model ? vehLod('lightplane', 'prop', this.material, [40, 120], false) : null;
+        if (prop) { this.prop = prop; this.group.add(prop); }
+        else if (T.kind === 'light') {
             this.prop = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 0.05), new THREE.MeshStandardMaterial({ color: 0x222222 }));
             this.prop.position.set(0, 1.45, 4.38);
             this.group.add(this.prop);
@@ -152,7 +157,10 @@ export class Plane {
             return;
         }
         // throttle lever
-        this.throttle = clamp(this.throttle + (c.throttle - c.brake * (this.onGround ? 0 : 1)) * dt * 0.6, 0, 1);
+        // (S pulls the lever back on the ground too, and quickly: it was left where it stood
+        // there, and the wheel brakes below only bite with the lever closed, so an aircraft
+        // that landed or taxied with any power on could not be stopped)
+        this.throttle = clamp(this.throttle + (c.throttle - c.brake * (this.onGround ? 3 : 1)) * dt * 0.6, 0, 1);
         const f = _f.set(0, 0, 1).applyQuaternion(this.quat);
         const u = _u.set(0, 1, 0).applyQuaternion(this.quat);
         const r = _r.set(1, 0, 0).applyQuaternion(this.quat);   // left wing

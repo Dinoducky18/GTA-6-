@@ -1313,6 +1313,24 @@ export function softbodyVehicleLib(core) {
             return d > 1 ? 1 : d;
         }
 
+        // How many beams are bent for good: their rest length is no longer the one they were built with (by more
+        // than half a percent; the steering's own beams, whose rest length the rack moves, are not counted).
+        // Counted again only when more metal has bent since the last time.
+        bentCount() {
+            const b = this.body;
+            if (this._bentAt === b.plastic) return this._bent;
+            if (!this._rackSet) { this._rackSet = new Uint8Array(b.nb); for (let q = 0; q < this.meta.rack.length; q++) this._rackSet[this.meta.rack[q].beam] = 1; }
+            const bL = b.bL, bL0 = b.bL0, bBroken = b.bBroken, bYield = b.bYield, rack = this._rackSet;
+            let n = 0;
+            for (let i = 0; i < b.nb; i++) {
+                if (bBroken[i] || rack[i] || !(bYield[i] > 0)) continue;
+                const d = bL[i] - bL0[i];
+                if (d > 0.005 * bL0[i] || d < -0.005 * bL0[i]) n++;
+            }
+            this._bentAt = b.plastic; this._bent = n;
+            return n;
+        }
+
         // Broken beams by group, energy by group, part states and how far the cage has moved.
         damageReport() {
             const b = this.body, m = this.meta;
@@ -1367,22 +1385,23 @@ export function softbodyVehicleLib(core) {
                 this.shape.set(d.shape);
                 this.placed = false;            // the next setPose() places this shape
             }
-            if (d.restLen) {
+            // (lengths are checked: a state kept in a save may be from a version that built the vehicle otherwise)
+            if (d.restLen && d.restLen.length === b.nb) {
                 const keep = this.meta.rack.map((q) => q.beam);
                 const steer = keep.map((i) => b.bL[i]);
                 b.bL.set(d.restLen);
                 keep.forEach((i, n) => { b.bL[i] = steer[n]; });
             }
-            if (d.broken) {
+            if (d.broken && d.broken.length === b.nb) {
                 b.bBroken.set(d.broken);
                 b.gBroken.fill(0);
                 let n = 0;
                 for (let i = 0; i < b.nb; i++) if (b.bBroken[i]) { b.gBroken[b.bGroup[i]]++; n++; }
                 b.brokenCount = n; this._brokenSeen = n;
             }
-            if (d.burst) this.wBurst.set(d.burst);
+            if (d.burst && d.burst.length === this.wBurst.length) this.wBurst.set(d.burst);
             if (d.plastic !== undefined) b.plastic = d.plastic;
-            if (d.gEnergy) b.gEnergy.set(d.gEnergy);
+            if (d.gEnergy && d.gEnergy.length === b.gEnergy.length) b.gEnergy.set(d.gEnergy);
             if (d.baseDamage !== undefined) this.baseDamage = d.baseDamage;
         }
 

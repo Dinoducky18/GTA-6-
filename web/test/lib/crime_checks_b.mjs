@@ -308,7 +308,7 @@ export async function crimeChecksB({ ev, pic, check, log }) {
         W.equip(null, true);
         TH.auto = false;
         // a parked car, taken for a keyed one of about 2005 with an alarm: the window, the panel, the cylinder
-        const pick = (skip) => { let pc = null, bd = 1e9; const P = g.player.pos; for (const b of g.parked.buckets.values()) for (const c of b) { if (c.taken || c === skip || !g.people.seq.hasDoors(c.kind)) continue; const d = Math.hypot(c.x - P.x, c.z - P.z); if (d > 30 && d < bd) { bd = d; pc = c; } } return pc; };
+        const pick = (skip) => { let pc = null, bd = 1e9; const P = g.player.pos; for (const b of g.parked.buckets.values()) for (const c of b) { if (c.taken || c === skip || c.jobSlot || !g.people.seq.hasDoors(c.kind)) continue; const d = Math.hypot(c.x - P.x, c.z - P.z); if (d > 30 && d < bd) { bd = d; pc = c; } } return pc; };
         window.__pick = pick;
         const pc = pick(null);
         out.parked = !!pc;

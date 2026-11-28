@@ -12,7 +12,7 @@
 // only when what they show changes, and everything that moves is a CSS transform or
 // opacity.
 
-import { DEFAULTS, QUALITY, saveSettings } from '../core/settings.js';
+import { DEFAULTS, QUALITY, saveSettings, crashDetailOf } from '../core/settings.js';
 import { WEATHERS } from '../world/sky.js';
 import { Maps, CATS, ICONS } from './maps.js';
 import { fmtDist } from '../game/nav.js';
@@ -159,6 +159,8 @@ export class UI {
             el.addEventListener('change', () => {
                 const v = el.value;
                 s[key] = typeof DEFAULTS[key] === 'number' ? Number(v) : typeof DEFAULTS[key] === 'boolean' ? v === 'true' : v;
+                // (the frame rate: Automatic, or a number)
+                if (key === 'fpsCap') { s[key] = v === 'auto' ? 'auto' : Number(v); this.buildSettings(); }
                 if (key === 'quality') {
                     const p = QUALITY[v];
                     s.resScale = p.resScale; s.shadows = p.shadows; s.drawDistance = p.drawDistance;
@@ -214,9 +216,10 @@ export class UI {
         }
         if (this.extras) this.extras.deviceRows(f, row, select);
         row('Resolution scale', range('resScale', 0.4, 1.0, 0.05, pct));
-        row('Automatic resolution', select('autoRes', [true, false], ['On: lower it to keep 45 fps', 'Off']));
+        row('Automatic resolution', select('autoRes', [true, false], ['On: lower it to keep the frame rate', 'Off']));
         row('Shadows', select('shadows', [true, false], ['On', 'Off']));
-        row('Frame rate limit', select('fpsCap', [30, 45, 60, 0], ['30 a second (even, cooler, quieter)', '45 a second', '60 a second', 'No limit']));
+        row('Frame rate', select('fpsCap', ['auto', 60, 45, 30, 0], ['Automatic: the highest even rate this device holds', '60 a second', '45 a second', '30 a second (cooler, quieter)', 'Unlimited']),
+            this.extras && this.extras.paceText ? this.extras.paceText(this.extras.game) : '');
         // the passes of the frame pipeline (web/src/render/); "By quality" follows the level above
         row('Ambient occlusion', select('ssao', ['auto', 'on', 'off'], ['By quality', 'On', 'Off']));
         row('Bloom', select('bloom', ['auto', 'on', 'off'], ['By quality', 'On', 'Off']));
@@ -229,6 +232,8 @@ export class UI {
         row('Traffic density', range('traffic', 0, 2, 0.1, pct));
         row('People density', range('people', 0, 2, 0.1, pct));
         row('Soft-body cars', select('softBody', [true, false], ['On: bodywork bends in crashes', 'Off: rigid cars (a crash costs no hitch on a slow processor)']));
+        row('Crash detail', select('crashDetail', ['auto', 'simple', 'full'], [`By quality (${crashDetailOf({ ...s, crashDetail: 'auto' }) === 'simple' ? 'Simple' : 'Full'})`, 'Simple', 'Full']),
+            'Simple: the bodywork is redrawn ten times a second during a crash, fewer pieces fly, and only your car and one car you hit bend as soft bodies. Full: thirty times a second, every piece, more cars. With soft-body cars off a crash folds the car in one step either way.');
 
         section('Game');
         row('Autosave', select('autosave', [0, 1, 2, 5, 10], ['Off', 'Every minute', 'Every 2 minutes', 'Every 5 minutes', 'Every 10 minutes']),
@@ -495,6 +500,7 @@ export class UI {
     // A line of speech at the bottom: ui.subtitle('We go at dawn.', 4, 'Marta').
     subtitle(text, secs = 4, who = '') {
         const el = this.e.subs;
+        this.subCur = text;                                    // (what is up: speech.js clears only its own)
         if (!text) { el.classList.remove('show'); this.subTimer = 0; return; }
         el.innerHTML = `${who ? `<b>${esc(who)}</b>` : ''}${esc(text)}`;
         el.classList.add('show');

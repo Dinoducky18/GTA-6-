@@ -201,11 +201,14 @@ check('story', 'the acts open in order, the choices give their endings, the phon
         M.defs.get('prologue').reward = { ...M.defs.get('prologue').reward, property: 'nightclub' };
         // the opening, by script
         M.start('prologue');
-        for (let r = 0; r < 60 && M.current; r++) { M.auto(); for (let k = 0; k < 10; k++) g.frame(); }
+        const trail = [];
+        for (let r = 0; r < 60 && M.current; r++) { M.auto(); for (let k = 0; k < 10; k++) g.frame(); const c = M.current; if (c) { const o = c.o; const t = `${o && o.def && o.def.type}:${c.step}${c.failed ? ':F' : ''}`; if (trail[trail.length - 1] !== t) trail.push(t); } }
+        window.__trail = { trail, cur: M.current ? { failed: M.current.failed, why: M.current.failWhy || M.current.reason || null, text: document.getElementById('mission-obj') ? document.getElementById('mission-obj').textContent : null } : null };
         if (M.screens.endShown) M.screens.endAct('ok');
         const opened = M.isDone('prologue') && told === 'prologue' && g.properties.owns('nightclub') && !M.locked(M.defs.get('night_class'));
         M.defs.get('night_class').requires = { property: 'boathouse' };
         const needs = /property/.test(M.locked(M.defs.get('night_class')) || '');
+        window.__needsWhy = { locked: M.locked(M.defs.get('night_class')), prologue: M.isDone('prologue'), opened };
         delete M.defs.get('night_class').requires; delete g.properties;
         // the finale, twice, with different choices
         for (const id of ['fare_game', 'crane_shift', 'long_shot', 'ledger', 'greens_fees', 'rooftop_exit', 'hard_shoulder', 'grain_truth', 'covered_bridge', 'glasshouse', 'counting']) M.state.done[id] = { n: 1, best: 1 };
@@ -225,7 +228,7 @@ check('story', 'the acts open in order, the choices give their endings, the phon
     log(`  act one open: ${r.a1} missions; endings ${JSON.stringify(r.endings)}`);
     if (!r.lockedAct2) return 'act two was open from the start';
     if (!r.offered || !r.listed) return 'offer() was not shown';
-    if (!r.needs) return 'a property that was asked for did not lock the mission';
+    if (!r.needs) return `a property that was asked for did not lock the mission (${JSON.stringify(await page.evaluate(() => ({ ...window.__needsWhy, ...window.__trail })))})`;
     if (!r.opened) return `the prologue did not pass, tell the phone, give the property and open the next: ${JSON.stringify(r)}`;
     if (r.endings[0].ending !== 'clean') return `trusting Hester and saving Tomas gave ${JSON.stringify(r.endings[0])}`;
     if (r.endings[1].ending !== 'lastlight') return `running gave ${JSON.stringify(r.endings[1])}`;

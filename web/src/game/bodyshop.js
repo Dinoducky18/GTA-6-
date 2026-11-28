@@ -26,6 +26,7 @@ import { gunOf, gunName } from './weapondata.js';
 import { CLASSES } from '../data/guns.js';
 import { gunMaterial } from './gunmesh.js';
 import { gunMatFor, finishPage, finishBuy, finWith, isFactory } from './gunfinish.js';
+import { PLATE } from '../data/miami.js';
 
 const $ = (id) => document.getElementById(id);
 const cash = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
@@ -94,11 +95,11 @@ let plateCanvas = null, plateTex = null;
 function drawPlate(g, x, y, text) {
     g.fillStyle = '#f4f4ef'; g.fillRect(x, y, 256, 64);
     g.strokeStyle = '#1a1a1a'; g.lineWidth = 3; g.strokeRect(x + 3.5, y + 3.5, 249, 57);
-    g.fillStyle = '#1d3f9a'; g.fillRect(x + 6, y + 6, 244, 11);
-    g.fillStyle = '#ffffff'; g.font = 'bold 9px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('PORT MERIDIAN', x + 128, y + 12);
-    g.fillStyle = '#14161a'; g.font = 'bold 40px Arial, Helvetica, sans-serif';
-    g.fillText(text, x + 128, y + 40, 232);
+    g.fillStyle = PLATE.text; g.font = 'bold 11px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(PLATE.top, x + 128, y + 12);
+    g.font = 'bold 40px Arial, Helvetica, sans-serif';
+    g.fillText(text, x + 128, y + 38, 232);
+    g.font = 'bold 8px Arial, Helvetica, sans-serif'; g.fillText(PLATE.foot, x + 128, y + 55);
 }
 export function plateIndex(text, renderer) {
     let i = plateSlots.indexOf(text);
@@ -256,9 +257,11 @@ export class BodyShop {
         };
         const others = [...(g.activities ? g.activities.markers : [])];
         for (const list of Object.values(content.spots || {})) if (Array.isArray(list)) for (const s of list) if (s && Number.isFinite(s.x)) others.push(s);
-        const cands = [];
+        const cands = [], mcands = [];
         for (const e of plan.edges) {
             if (e.cls !== ROAD.AVENUE.id && e.cls !== ROAD.STREET.id) continue;
+            // (the Miami quarter's streets apart: the shops of the map stay where they were, the quarter's two come after them)
+            if (e.miami) { if (e.len >= 40) { const A = plan.nodes[e.a], B = plan.nodes[e.b], mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2, sc = scoreAt(mx, mz); if (sc) { const h = Math.sin(mx * 12.9898 + mz * 78.233) * 43758.5453; mcands.push({ e, A, B, score: sc + (h - Math.floor(h)) * 0.8 }); } } continue; }
             if (e.len < 40) continue;
             const A = plan.nodes[e.a], B = plan.nodes[e.b];
             const mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2;
@@ -282,6 +285,21 @@ export class BodyShop {
                 this.shops.push({ x, z, y, yaw: Math.atan2(dx, dz), r: 4.5, edge: e.id, name: NAMES[this.shops.length % NAMES.length] });
             }
             if (this.shops.length >= want) break;
+        }
+        if (mcands.length) {
+            mcands.sort((a, b) => b.score - a.score);
+            const n0 = this.shops.length;
+            for (const c of mcands) {
+                if (this.shops.length >= n0 + 2) break;
+                const { e, A, B } = c, cls = ROAD_BY_ID[e.cls];
+                const dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len, off = cls.width / 2 - 1.6;
+                const x = (A.x + B.x) / 2 - dz * off, z = (A.z + B.z) / 2 + dx * off;
+                if (this.shops.some((s) => Math.hypot(s.x - x, s.z - z) < 1500)) continue;
+                if (others.some((o) => Math.hypot(o.x - x, o.z - z) < 70)) continue;
+                const y = plan.edgeHeight ? plan.edgeHeight(e, 0.5) : W.groundAt(x, z);
+                if (!(y > 0.5)) continue;
+                this.shops.push({ x, z, y, yaw: Math.atan2(dx, dz), r: 4.5, edge: e.id, name: NAMES[this.shops.length % NAMES.length] });
+            }
         }
         // in the world: a ring and a column of light, and a sign at the kerb
         const act = g.activities;

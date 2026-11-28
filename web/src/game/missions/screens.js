@@ -12,6 +12,7 @@
 import { HEISTS } from './data.js';
 import { SPECIALISTS, specialist, PLAYERS, CAST } from './cast.js';
 import { ACTS, ENDINGS } from './campaign.js';
+import { COUNTY_LONG } from '../../data/miami.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
@@ -65,7 +66,7 @@ export class MissionScreens {
         const missions = list.filter((d) => d.kind === 'story' || d.kind === 'side');
         const heists = list.filter((d) => d.kind === 'heist');
         const chip = (l, v, c = '') => `<span class="chip ${c}">${l} <b>${v}</b></span>`;
-        const act = ACTS[M.act() - 1];
+        const act = ACTS[M.currentAct() - 1];
         const ending = st.ending ? ENDINGS[st.ending] : null;
         let h = `<div class="chips">${chip('Story', ending ? `ended: ${ending.name}` : `Act ${act.n}, ${act.name}`)}${chip('Missions', `${missions.filter((d) => d.done).length}/${missions.length}`)}${chip('Heists', `${heists.filter((d) => d.done).length}/${heists.length}`)}${chip('Reputation', st.rep)}</div>`;
         h += `<p class="note">${esc(ending ? ending.text : act.blurb)}</p>`;
@@ -74,7 +75,7 @@ export class MissionScreens {
         for (let c = 0; c < 3; c++) {
             const rows = list.filter((d) => d.county === c && show(d));
             if (!rows.length) continue;
-            h += `<h3 class="mcounty">${esc(['Meridian County', 'Brightwater County', 'Cedar Fork County'][c])}</h3><div class="list">`;
+            h += `<h3 class="mcounty">${esc(COUNTY_LONG[c])}</h3><div class="list">`;
             for (const d of rows) {
                 const kind = d.kind === 'heist' ? 'Heist' : d.kind === 'setup' ? 'Heist set-up' : d.kind === 'story' ? 'Story' : 'Side job';
                 const who = d.who ? `for ${d.who.map((i) => PLAYERS[i]).join(' or ')}` : 'anyone of the four';

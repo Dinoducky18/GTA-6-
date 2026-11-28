@@ -7,9 +7,11 @@
 // lattice points) with its own primitives in G; nothing here names a coordinate except
 // the few one-off places, which are found from the district seeds.
 
-import { hash2, clamp } from '../core/rng.js';
+import { hash2, hash3, clamp } from '../core/rng.js';
 import { DISTRICTS, ROAD, QUARRY, HARLOW_LAKE } from './plan.js';
 import { FAC } from './styles.js';
+import { FUEL } from '../data/brands.js';
+import { CHAINS } from '../data/chains.js';
 
 const ROOFS = [0x6b4a36, 0x5d5f63, 0x8c3b2b, 0x3f4a55, 0x4a3a2c, 0x7a5a44, 0x55606a, 0x2f3a3a];
 const SIDING = [0.86, 0.92, 0.98, 1.04, 1.1];
@@ -98,7 +100,12 @@ export function countyGenerators(G) {
         if (rng.chance(0.4)) lplain(F, ud, setb - 0.75, 2.8, 1.5, g + 2.5, 0.16, 0xf0ece2);
         lplain(F, ud, setb - 0.04, 1.0, 0.1, g + 0.2, 2.05, rng.pick([0x6a2f25, 0x2f4a66, 0x3a3a3a, 0xf2f0ea, 0x4a6a3f]));
         lpad(F, ud, (setb - 1.4) / 2, 1.3, setb - 1.4, 'walk');
-        if (rng.chance(0.3)) lplain(F, uh + side * hw * 0.25, vh, 0.8, 0.8, g + hgt + 0.6, 2.0, 0x8a5a48);
+        if (rng.chance(0.3)) { lplain(F, uh + side * hw * 0.25, vh, 0.8, 0.8, g + hgt + 0.6, 2.0, 0x8a5a48); lplain(F, uh + side * hw * 0.25, vh, 1.05, 1.05, g + hgt + 2.6, 0.14, 0x6f6a62); }
+        else if (style !== FAC.MODERN && hash3(Math.round(wx(F, uh, vh)), Math.round(wz(F, uh, vh)), 7, 7171) < 0.34) {
+            // a chimney on a third more of the houses, by the house's own numbers (not the lot's random stream)
+            const cu = uh - side * hw * 0.22;
+            lplain(F, cu, vh, 0.8, 0.8, g + hgt + 0.6, 2.0, 0x8a5a48); lplain(F, cu, vh, 1.05, 1.05, g + hgt + 2.6, 0.14, 0x6f6a62);
+        }
         // garage, its door and the drive
         let vf = setb;
         if (gw > 0) {
@@ -257,11 +264,20 @@ export function countyGenerators(G) {
         lpad(F, 0, (F.Dp - 9) / 2, F.L - 2, F.Dp - 10, 'asphalt');
         const cv = Math.min(13, F.Dp * 0.36), ca = Math.min(F.L - 10, 18), g = gAt(F, 0, cv, ca, 8);
         lplain(F, 0, cv, ca, 8, g + 4.7, 0.7, 0xf2f0ea);
-        lplain(F, 0, cv, ca + 0.1, 8.1, g + 4.9, 0.3, rng.pick([0xc1121f, 0x0d3b66, 0x2a9d8f, 0xf4a261]));
+        // the brand's colour band round the canopy (data/chains.js: plain paint, no logo)
+        const fuel = name || rng.pick(FUEL); if (name) rng.next();
+        const deck = G.lastPlain();
+        lplain(F, 0, cv, ca + 0.1, 8.1, g + 4.9, 0.3, (CHAINS[fuel.toLowerCase()] || CHAINS.shell).band);
+        // near the player: the canopy, the pumps and the shop's glass front as models (world/kit/), in the brand's colour
+        const band = G.lastPlain(), bc = [(band.color >> 16) & 255, (band.color >> 8) & 255, band.color & 255].map((v) => ((v / 255) <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4) / 0.8);
+        const kyaw = Math.atan2(-F.uz, F.ux);
+        G.kit({ p: G.KP.petrolCanopy, x: wx(F, 0, cv), y: g + 4.7, z: wz(F, 0, cv), yaw: kyaw, sx: ca, sz: 8, tint: bc, hide: [deck, band], on: false, rad: ca / 2 + 4 });
         for (const su of [-1, 1]) for (const sv of [-1, 1]) cyl(wx(F, su * (ca / 2 - 1.2), cv + sv * 2.6), g, wz(F, su * (ca / 2 - 1.2), cv + sv * 2.6), 0.2, 4.7, 0xd8d8d8, { kind: 3 });
         for (const su of [-0.5, 0.5]) for (const sv of [-1, 1]) {
             lplain(F, su * (ca - 6), cv + sv * 2.6, 1.6, 0.7, g, 1.5, 0xe8e6e0, { collide: true });
+            const isl = G.lastPlain();
             lplain(F, su * (ca - 6), cv + sv * 2.6, 1.7, 0.75, g + 1.5, 0.25, 0x33363a);
+            G.kit({ p: G.KP.petrolPump, x: wx(F, su * (ca - 6), cv + sv * 2.6), y: g, z: wz(F, su * (ca - 6), cv + sv * 2.6), yaw: kyaw, tint: bc, hide: [isl, G.lastPlain()], on: false, rad: 2 });
         }
         G.C.lights.push({ x: wx(F, 0, cv), y: g + 4.6, z: wz(F, 0, cv), kind: 'canopy', gy: g });     // (the canopy's lights: render/nightlights.js)
         const b = Math.min(8, F.Dp - cv - 8), v = F.Dp - b / 2 - 1.5;
@@ -269,8 +285,11 @@ export function countyGenerators(G) {
             const sg = gAt(F, 0, v, 14, b);
             const m = lbox(F, 0, v, Math.min(14, F.L - 6), b, sg, 4.8, FAC.PETROL, 1, { tint: 1.0 });
             plain(m.x, sg + 4.7, m.z, m.w + 0.4, 0.4, m.d + 0.4, 0xe9e6de);
+            // the shop's glass front, on the face towards the pumps
+            const kf = [[0, -1], [1, 0], [0, 1], [-1, 0]].findIndex((n) => Math.abs(n[0] + F.vx) < 0.01 && Math.abs(n[1] + F.vz) < 0.01);
+            if (kf >= 0) { const Wf = kf === 0 || kf === 2 ? m.w : m.d; G.kitFace(m, kf, Wf / 2, sg, 0.17, { p: G.KP.kioskFront, sx: Wf - 0.7, sy: 1, on: false, rad: Wf / 2 }); }
         }
-        const nm = signOf(name || rng.pick(['EXXON', 'TEXACO', 'BP', 'GAS & GO', 'SHELL', 'CHEVRON']));
+        const nm = signOf(fuel); if (!name) rng.next();
         sign(wx(F, 0, cv - 4.06), g + 5.05, wz(F, 0, cv - 4.06), yawOut(F), 5.5, 0.9, nm);
         const px = wx(F, -F.L / 2 + 2.5, 1.8), pz = wz(F, -F.L / 2 + 2.5, 1.8), pg = H(px, pz);
         cyl(px, pg, pz, 0.18, 8.5, 0x5a5e62, { kind: 3 });
@@ -490,6 +509,8 @@ export function countyGenerators(G) {
         const g = gAt(F, bu, bv, ba, bb);
         lbox(F, bu, bv, ba, bb, g, 6.4, FAC.BARN, 0, { tint: rng.float(0.9, 1.08) });
         lgable(F, bu, bv, ba + 0.8, bb + 0.8, g + 6.4, 4.4, rng.pick([0x55606a, 0x6a2f25, 0x4a4a48]), false);
+        // a ventilator on the ridge (world/kit/)
+        G.kit({ p: G.KP.cupola, x: wx(F, bu, bv), y: g + 6.4 + 4.4 - 0.35, z: wz(F, bu, bv), yaw: Math.atan2(-F.vz, F.vx), on: false, rad: 9 });
         for (let k = rng.int(1, 2), q = 0; q < k; q++) {
             const sxx = wx(F, bu + side * (ba / 2 + 3.4), bv - 4 + q * 6.2), szz = wz(F, bu + side * (ba / 2 + 3.4), bv - 4 + q * 6.2), sh = rng.float(11, 16);
             cyl(sxx, H(sxx, szz) - 0.4, szz, 2.5, sh, 0xc8ccca, { kind: 5 });

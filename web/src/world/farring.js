@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import { WORLD, HM_NX, HM_NZ, GRID, DISTRICTS, D } from './plan.js';
+import { miamiSkyline } from './miami/build.js';
 import { KIND_GROUND, GROUND_COLORS } from './terrain.js';
 import { FAC } from './styles.js';
 import { farMaterial, FAR } from './pbr/far.js';
@@ -18,6 +19,7 @@ import { PBR } from './pbr/pbr.js';
 
 const STEP = 16;        // heightmap cells between vertices: 64 m
 const WOODS = new Set(['ridge', 'forest', 'woods']);
+const UPV = new THREE.Vector3(0, 1, 0);
 const TOWERS = new Set(['downtown', 'midtown', 'beach', 'towers', 'deco']);
 const TALL = 20;        // metres: what counts for the skyline
 
@@ -44,11 +46,12 @@ export class FarRing {
             const d = plan.district(x, z), kind = d === D.SEA ? 'sea' : DISTRICTS[d].kind;
             let c = KIND_GROUND[kind] || KIND_GROUND.sea;
             if (kind === 'farm') { const g = C.cellGround(Math.floor((x - GRID.x0) / GRID.pitch), Math.floor((z - GRID.z0) / GRID.pitch)); if (g && GROUND_COLORS[g.type]) c = GROUND_COLORS[g.type]; }
-            if (h < 3 && kind !== 'docks') c = GROUND_COLORS.sand;
+            const swamp = kind === 'glades' || kind === 'cypress' || kind === 'mangrove';
+            if (h < 3 && kind !== 'docks' && !swamp) c = GROUND_COLORS.sand;
             const sh = h > 90 ? 0.9 : 1;
             // (the colours are sRGB bytes; the material wants linear)
             col[k * 3] = Math.pow(c[0] / 255 * sh, 2.2); col[k * 3 + 1] = Math.pow(c[1] / 255 * sh, 2.2); col[k * 3 + 2] = Math.pow(c[2] / 255 * sh, 2.2);
-            can[k] = WOODS.has(kind) && h > 3 ? 1 : 0;
+            can[k] = WOODS.has(kind) && h > 3 ? 1 : kind === 'mangrove' && h > -1.5 && h < 1 ? 0.7 : 0;
         }
         // normals over the whole grid, once
         const all = new THREE.BufferGeometry();
@@ -90,21 +93,24 @@ export class FarRing {
         const c0x = Math.floor(WORLD.x0 / S), c1x = Math.ceil(WORLD.x1 / S), c0z = Math.floor(WORLD.z0 / S), c1z = Math.ceil(WORLD.z1 / S);
         for (let cj = c0z; cj < c1z; cj++) for (let ci = c0x; ci < c1x; ci++) {
             const d = plan.district((ci + 0.5) * S, (cj + 0.5) * S);
-            if (d === D.SEA || !TOWERS.has(DISTRICTS[d].kind)) continue;
+            if (d === D.SEA || DISTRICTS[d].miami || !TOWERS.has(DISTRICTS[d].kind)) continue;
             const ch = C.newChunk(ci, cj);
             while (!C.stepChunk(ch));
             for (const b of ch.boxes) if (b.h - b.bury >= TALL || b.y0 + b.h - plan.heightAt(b.x, b.z) >= TALL * 2) items.push(b);
         }
         for (const b of C.boxes) if (b.h - b.bury >= TALL) items.push(b);       // the landmarks' own
+        // the Miami quarter's, from the map data: its towers (35 m and up; its many lower blocks would add
+        // triangles to every view of the old city, where the quarter is seen far off across the strait)
+        for (const b of miamiSkyline(plan, 35)) items.push(b);
         this.count = items.length;
         if (!items.length) return;
         const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0);
-        const mesh = new THREE.InstancedMesh(geo, farMaterial({ instanced: true, dither: true }), items.length);
+        const mesh = new THREE.InstancedMesh(geo, farMaterial({ instanced: true, dither: true, windows: true }), items.length);
         const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
         const GLASS = new Set([FAC.GLASS_BLUE, FAC.GLASS_TEAL, FAC.DARK_GOLD]);
         items.forEach((b, i) => {
-            mesh.setMatrixAt(i, m.compose(p.set(b.x, b.y0, b.z), q, s.set(b.w, b.h, b.d)));
-            mesh.setColorAt(i, GLASS.has(b.style) ? c.setRGB(0.26, 0.36, 0.46) : b.style === FAC.HOTEL || b.style === FAC.STUCCO ? c.setRGB(0.78, 0.66, 0.6) : c.setRGB(0.55, 0.55, 0.53));
+            mesh.setMatrixAt(i, m.compose(p.set(b.x, b.y0, b.z), b.rot ? q.setFromAxisAngle(UPV, b.rot) : q.identity(), s.set(b.w, b.h, b.d)));
+            mesh.setColorAt(i, (GLASS.has(b.style) ? c.setRGB(0.26, 0.36, 0.46) : b.style === FAC.HOTEL || b.style === FAC.STUCCO ? c.setRGB(0.78, 0.66, 0.6) : c.setRGB(0.55, 0.55, 0.53)).multiplyScalar(0.86 + 0.28 * ((b.seed * 7.3) % 1)));
         });
         mesh.frustumCulled = false;
         mesh.matrixAutoUpdate = false;
@@ -119,5 +125,6 @@ export class FarRing {
         FAR.near.value[0] = PBR.ready ? near - 60 : near + 100;
         FAR.near.value[1] = PBR.ready ? near + 60 : near + 160;
         if (this.sky) this.sky.material.emissive.setScalar(0.05 * (sky ? sky.dusk : 0));
+        FAR.night.value = sky ? sky.dusk : 0;
     }
 }

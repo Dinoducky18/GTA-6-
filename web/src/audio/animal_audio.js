@@ -203,6 +203,8 @@ export class AnimalVoice {
             case 'snort': this.noise(d, t, 0.25, 900, 0.9, 0.8, 'bandpass', 500); break;
             case 'squeak': for (let i = 0; i < 2; i++) this.chirp(d, t + i * 0.09, 3800, 4400, 0.05, 0.3); break;
             case 'chitter': for (let i = 0; i < 8; i++) this.noise(d, t + i * 0.045, 0.02, 2800, 3, 0.4); break;
+            // an alligator's hiss (world/animals/florida.js)
+            case 'hiss': this.noise(d, t, 0.9, 4200, 0.5, 0.5, 'highpass', 2800); this.noise(d, t + 0.05, 0.6, 600, 0.8, 0.25, 'lowpass', 300); break;
             case 'splash': this.noise(d, t, 0.45, 1400, 0.6, 0.8, 'lowpass', 400); this.noise(d, t + 0.05, 0.25, 3500, 0.8, 0.3); break;
             default: break;
         }

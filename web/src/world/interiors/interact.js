@@ -78,7 +78,7 @@ export class Interact {
             label: (it) => (it.t === 'tv' ? 'E: turn the television off' : 'E: turn the television on'),
             use: (it) => swap(it, 'tv', 'tvoff'),
         };
-        for (const k of Object.keys(FOOD)) H[k] = { label: (it, o) => this.keeperGone(o) && k !== 'vending' && k !== 'drinks' ? null : `E: ${FOOD[k].title.toLowerCase()} (food and drink)`, use: () => this.menu(k) };
+        for (const k of Object.keys(FOOD)) H[k] = { label: (it, o) => this.keeperGone(o) && k !== 'vending' && k !== 'drinks' ? null : `E: ${FOOD[k].title.toLowerCase()} (food and drink)`, use: (it, o) => this.menu(k, o) };
         H.heal = { label: () => `E: see a doctor (${money(Math.ceil(100 - L().health) * 3)})`, use: () => { const need = Math.ceil(100 - L().health); if (need <= 0) { note('"Nothing wrong with you that a night\'s sleep will not fix."'); return; } if (g.money < need * 3) { note(`Not enough money: that costs ${money(need * 3)}`); return; } g.money -= need * 3; L().health = 100; if (g.audio) g.audio.cash(); note('Patched up: full health'); } };
         H.rent = {
             label: (it, o) => (this.rented(o) ? 'E: your room is paid for (any bed upstairs)' : 'E: rent a room for the night ($80)'),
@@ -116,7 +116,7 @@ export class Interact {
 
     keeperGone(o) { return !!(o.D && o.D.burnt.size); }
     rented(o) { const r = this.game.progress.rent; return !!(r && r.id === o.id && r.until > this.game.playTime); }
-    mayUse(it, o) { const g = this.game; return it.cell || g.progress.home === o.id || (it.rented && (this.rented(o) || usageOf(o.B, 0) === 'hospital')); }
+    mayUse(it, o) { const g = this.game; return it.cell || g.progress.home === o.id || (g.property && g.property.homeBuilding(o.id)) || (it.rented && (this.rented(o) || usageOf(o.B, 0) === 'hospital')); }
 
     // ------------------------------------------------------------------ every frame
     update(dt, game) {
@@ -236,8 +236,10 @@ export class Interact {
         }, 900);
     }
 
-    menu(kind) {
+    menu(kind, o) {
         const g = this.game, M = FOOD[kind], Lo = g.loadouts[g.who];
+        // (a chain's counter: its own menu, game/stores.js)
+        if (o && g.stores && g.stores.openCounter(o, kind)) return;
         g.panel.open({
             title: M.title,
             render: () => `<p>Health <b>${Math.round(Lo.health)}</b> / 100</p><div class="opts">${M.items.map(([n, p, h], i) => btn('eat', i, `${n} <small>+${h} health</small>`, p, g.money)).join('')}</div>`,

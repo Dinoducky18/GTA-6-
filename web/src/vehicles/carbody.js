@@ -21,6 +21,7 @@ import { addFaces } from './carface.js';
 import { addFittings } from './carfit.js';
 import { addCabin, addUnderside } from './carcabin.js';
 import { indexed } from './carpack.js';
+import { applyAo, aoFactor, aoOfMerged } from './carao.js';
 
 export { LAMPK, carShape };
 const RW = NK * 2 - 2;
@@ -45,7 +46,7 @@ export function buildBody(id, lod = 0) {
     let m = cache.get(key);
     // (a full body trimmed from this cache may still be held whole: taken back from there, not grown again)
     if (!m && lod === 0 && wholeCache.has(key)) { m = wholeCache.get(key).model; cache.set(key, m); trim(cache, unpinnedFull, KEEP_FULL); }
-    if (!m) { m = lod >= 2 ? buildFarBody(id) : build(id, lod); cache.set(key, m); if (lod === 0) trim(cache, unpinnedFull, KEEP_FULL); }
+    if (!m) { m = lod >= 2 ? buildFarBody(id) : build(id, lod); applyAo(id, lod, m); cache.set(key, m); if (lod === 0) trim(cache, unpinnedFull, KEEP_FULL); }
     else if (lod === 0) { cache.delete(key); cache.set(key, m); }      // most recently used last
     return m;
 }
@@ -59,6 +60,17 @@ export function adoptBody(id, lod, model, whole) {
     cache.set(id + ':' + lod, model);
     if (lod === 0) trim(cache, unpinnedFull, KEEP_FULL);
     if (whole) { wholeCache.set(id + ':' + lod, { geometry: whole.geometry, glass: whole.glass, model }); trim(wholeCache, unpinnedFull, KEEP_WHOLE); }
+}
+// Still wanted (a car of this kind is near): its full body counts as just used, so that the
+// bodies trimmed are those of kinds no longer about. (Without this the cache dropped bodies
+// in the order they were made: with more kinds near than it keeps, a car that woke into a
+// physics car now and then found its body gone and grew it in that frame, 80 to 110 ms.)
+export function touchBody(id) {
+    const k = id + ':0';
+    const m = cache.get(k);
+    if (m) { cache.delete(k); cache.set(k, m); }
+    const w = wholeCache.get(k);
+    if (w) { wholeCache.delete(k); wholeCache.set(k, w); }
 }
 export function dropBody(id, lod) { cache.delete(id + ':' + lod); wholeCache.delete(id + ':' + lod); }
 export function hasWhole(id, lod) { return lod === 0 ? wholeCache.has(id + ':0') : cache.has(id + ':' + lod); }
@@ -548,7 +560,7 @@ const wholeCache = new Map();
 // inside the cabin below the waist (pedals, the column and its wires, the lower dash, the
 // door cards and liners), and the inner side of the shut lines and rubbers. The dashboard,
 // the steering wheel, whatever faces up (seat cushions, the floor) and the wheel wells stay.
-function trafficCut(g, m) {
+function trafficCut(g, m, ao = null) {
     const S = m.shape, xMid = m.xMid, P = m.profile;
     if (!S || !P) return g;
     const LINER = P.liner ? hexCol(P.liner) : [0.1, 0.1, 0.105];
@@ -568,7 +580,10 @@ function trafficCut(g, m) {
     const archY = P.wr + S.archR + 0.06;
     const nearArch = (x, y) => y < archY && (Math.abs(x - S.fax) < S.archR + 0.08 || Math.abs(x - S.rax) < S.archR + 0.08 || (P.axles || []).some((a) => Math.abs(x - a) < S.archR + 0.08));
     const keep = new Uint8Array(n);
-    const nor = g.attributes.normal.array, col = g.attributes.color.array;
+    const nor = g.attributes.normal.array;
+    let col = g.attributes.color.array;
+    // (with the baked shading the colours are darker: the tests below read them as they were grown)
+    if (ao) { col = col.slice(); for (let v = 0; v < ao.length; v++) { const k = aoFactor(ao[v]); col[v * 3] /= k; col[v * 3 + 1] /= k; col[v * 3 + 2] /= k; } }
     let kept = 0;
     for (let t = 0; t < n; t++) {
         const o = t * 9;
@@ -612,7 +627,8 @@ export function wholeBody(id, lod, weld = false) {
     let geometry = m.geometry, glass = m.glass;
     if (lod === 0) {
         const parts = Object.values(m.parts);
-        geometry = trafficCut(merge([m.geometry, ...parts.map((p) => p.geometry)]), m);
+        const pieces = [m.geometry, ...parts.map((p) => p.geometry)];
+        geometry = trafficCut(merge(pieces), m, aoOfMerged(pieces));
         const gl = [m.glass, ...parts.map((p) => p.glass)].filter(Boolean);
         if (gl.length) {
             let n = 0;

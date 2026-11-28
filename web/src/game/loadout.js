@@ -32,7 +32,8 @@ export class Loadout {
         let n = 0;
         // (tools - petrol can, lighter, petrol bomb, spray can, lock picks - are not arms: they
         // are bought at hardware shops and petrol stations, crime/record.js)
-        for (const g of GUNS) if (g.cls !== 'tool' && !this.inv[g.id] && this.give(g.id, boxes)) n++;
+        // (nor what is thrown and placed: bought one at a time at Harbor Arms, game/ordnance.js)
+        for (const g of GUNS) if (g.cls !== 'tool' && g.cls !== 'explosive' && !this.inv[g.id] && this.give(g.id, boxes)) n++;
         return n;
     }
 

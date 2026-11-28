@@ -1,0 +1,348 @@
+// The Miami quarter in the game's world: the real map (world/miami/data.js, made from
+// OpenStreetMap) laid into the plan of the land at 1:1, south of the Florida Keys
+// (world/miami/consts.js says where).
+//
+// The plan asks it, at the steps where it makes the rest of the land:
+//   applyTerrain(plan)   after the natural terrain: the heights, districts and "metres
+//                        inland" of the quarter from its land and water (8 m cells: the
+//                        coast, the river and canals, beaches), and the bay round it
+//                        shallow (Biscayne Bay is two to four metres deep)
+//   appendRoads(plan)    after the lattice streets: the quarter's streets as more nodes
+//                        and edges of the same network (the same classes, junctions,
+//                        signals, arms to the four sides), and the two causeways across the
+//                        strait to the Keys (Big Pine Key, Islamorada)
+//   nearestEdge(...)     the nearest of its streets to a point (plan.nearestRoad asks)
+//   survey(plan, ch)     what of it belongs to a chunk of 200 m: its streets, junctions,
+//                        buildings, named places, trees (world/lots.js builds them,
+//                        world/miami/build.js)
+// Nothing here makes a mesh: node.js runs it (web/test/miami.mjs, districts.mjs).
+
+import { parseMiami } from './format.js';
+import { miamiBytes } from './data.js';
+import { MIAMI, MIAMI_DISTRICTS, MIAMI_D0, KEYS_Z1, inMiami } from './consts.js';
+
+// land classes of the data's raster (web/tools/miami/convert.mjs LC)
+export const LC = { SEA: 0, LAND: 1, PARK: 2, BEACH: 3, PORT: 4, WATER: 5, WOOD: 6, PAVED: 7, GOLF: 8, CEMETERY: 9, SPORT: 10 };
+const isLand = (v) => v !== LC.SEA && v !== LC.WATER && v !== 255;
+const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const CH = 200;     // the chunk size of world/lots.js
+const ckey = (ci, cj) => (cj + 512) * 1024 + ci + 512;
+// the strait's causeways: from a Keys street near x (the southernmost on land with no road
+// to the south), to the quarter's street on its north shore nearest to qx (world x)
+const CAUSEWAYS = [{ x: -3700, qx: -3300, name: 'Sandbar Causeway' }, { x: 3900, qx: 5850, name: 'Coral Reach Causeway' }];
+
+let cached;
+export function loadMiami() {
+    if (cached !== undefined) return cached;
+    const b = miamiBytes();
+    cached = b ? new MiamiRegion(parseMiami(b)) : null;
+    return cached;
+}
+
+export class MiamiRegion {
+    constructor(data) {
+        this.data = data;
+        this.x0 = MIAMI.x0; this.z0 = MIAMI.z0;
+        this.w = data.w; this.h = data.h;
+        const L = data.land;
+        this.W = L.W; this.H = L.H; this.cell = L.cell;
+        this.lab = L.a;
+        // the districts of the data (by name) as the game's district ids
+        const byName = new Map(MIAMI_DISTRICTS.map((d, i) => [d.name, MIAMI_D0 + i]));
+        const map = data.dist.names.map((n) => byName.get(n) ?? MIAMI_D0);
+        this.dist = new Uint8Array(L.a.length);
+        for (let k = 0; k < this.dist.length; k++) { const v = data.dist.a[k]; this.dist[k] = v === 255 || !isLand(L.a[k]) ? 255 : map[v]; }
+        this.sdfBuild();
+        this.edgeIds = null;
+    }
+
+    // ------------------------------------------------------------------ land and water
+    // Signed distance to the shore (metres; positive on land) on the cell centres, by two
+    // passes of a chamfer distance each way.
+    sdfBuild() {
+        const { W, H, cell, lab } = this, n = W * H, INF = 1e9;
+        const dl = new Float32Array(n), dw = new Float32Array(n);
+        for (let k = 0; k < n; k++) { const l = isLand(lab[k]); dl[k] = l ? INF : 0; dw[k] = l ? 0 : INF; }
+        const a = cell, b = cell * Math.SQRT2;
+        const pass = (d) => {
+            for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+                const k = j * W + i; let v = d[k]; if (v === 0) continue;
+                if (i > 0) v = Math.min(v, d[k - 1] + a);
+                if (j > 0) { v = Math.min(v, d[k - W] + a); if (i > 0) v = Math.min(v, d[k - W - 1] + b); if (i < W - 1) v = Math.min(v, d[k - W + 1] + b); }
+                d[k] = v;
+            }
+            for (let j = H - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--) {
+                const k = j * W + i; let v = d[k]; if (v === 0) continue;
+                if (i < W - 1) v = Math.min(v, d[k + 1] + a);
+                if (j < H - 1) { v = Math.min(v, d[k + W] + a); if (i < W - 1) v = Math.min(v, d[k + W + 1] + b); if (i > 0) v = Math.min(v, d[k + W - 1] + b); }
+                d[k] = v;
+            }
+        };
+        pass(dl); pass(dw);
+        const s = this.sd = new Float32Array(n);
+        for (let k = 0; k < n; k++) s[k] = isLand(lab[k]) ? Math.min(dl[k], 3000) - cell / 2 : -(Math.min(dw[k], 3000) - cell / 2);
+    }
+    // (x, z in the quarter's own metres)
+    cellAt(mx, mz) {
+        const i = Math.floor(mx / this.cell), j = Math.floor(mz / this.cell);
+        if (i < 0 || j < 0 || i >= this.W || j >= this.H) return -1;
+        return j * this.W + i;
+    }
+    classAt(x, z) { const k = this.cellAt(x - this.x0, z - this.z0); return k < 0 ? 255 : this.lab[k]; }
+    districtAt(x, z) { const k = this.cellAt(x - this.x0, z - this.z0); return k < 0 ? 255 : this.dist[k]; }
+    // signed distance to the shore at a point (bilinear between cell centres)
+    sdf(mx, mz) {
+        const { W, H, cell, sd } = this;
+        const fx = mx / cell - 0.5, fz = mz / cell - 0.5;
+        let i = Math.floor(fx), j = Math.floor(fz);
+        const tx = fx - i, tz = fz - j;
+        const at = (a, b) => (a < 0 || b < 0 || a >= W || b >= H ? -400 : sd[b * W + a]);
+        return (at(i, j) * (1 - tx) + at(i + 1, j) * tx) * (1 - tz) + (at(i, j + 1) * (1 - tx) + at(i + 1, j + 1) * tx) * tz;
+    }
+    // The open sea east of Miami Beach is deeper than the bay.
+    oceanF(x) { return sstep(MIAMI.x0 + 10300, MIAMI.x0 + 11100, x); }
+    // The height of the ground at a point of the quarter (game x, z).
+    heightAt(x, z) {
+        const mx = x - this.x0, mz = z - this.z0;
+        const s = this.sdf(mx, mz);
+        const k = this.cellAt(mx, mz), c = k < 0 ? LC.SEA : this.lab[k];
+        if (s >= 0) {
+            if (c === LC.BEACH) return 0.35 + 2.0 * sstep(0, 90, s);
+            // seawalls along the bay, then flat: Miami stands two or three metres above the sea
+            return 0.9 + 1.5 * sstep(0, 10, s) + 0.45 * sstep(30, 500, s);
+        }
+        const d = -s;
+        if (c === LC.WATER) return -0.4 - 2.8 * sstep(0, 18, d);
+        return -0.6 - 3.0 * sstep(0, 60, d) - 10 * this.oceanF(x) * sstep(150, 900, d);
+    }
+    // The bay round the quarter (outside its rectangle): shallow near it, the open sea further out.
+    bayDepth(x, z) {
+        const dx = Math.max(this.x0 - x, 0, x - this.x0 - this.w), dz = Math.max(this.z0 - z, 0, z - this.z0 - this.h);
+        const dr = Math.hypot(dx, dz);
+        return -3.6 - 26 * sstep(200, 2000, dr) - 10 * this.oceanF(x);
+    }
+
+    // After the plan's natural terrain: write the quarter into the height map, the map of
+    // districts and the map of metres inland.
+    applyTerrain(plan, WORLD, HM_NX, HM_NZ, D) {
+        const hm = plan.hm, cell = WORLD.cell;
+        const X0 = this.x0, Z0 = this.z0, X1 = X0 + this.w, Z1 = Z0 + this.h;
+        // the heights (4 m), with the sea between the island and the quarter made shallow
+        // (only south of the Keys' zone: their sea floor stays theirs; the bay comes up over 300 m)
+        const i0 = Math.max(0, Math.floor((X0 - 2600 - WORLD.x0) / cell)), i1 = Math.min(HM_NX - 1, Math.ceil((X1 + 2600 - WORLD.x0) / cell));
+        const j0 = Math.max(0, Math.ceil((KEYS_Z1 - WORLD.z0) / cell)), j1 = HM_NZ - 1;
+        for (let j = j0; j <= j1; j++) {
+            const z = WORLD.z0 + j * cell, f = sstep(KEYS_Z1, KEYS_Z1 + 300, z);
+            for (let i = i0; i <= i1; i++) {
+                const x = WORLD.x0 + i * cell, k = j * HM_NX + i;
+                if (x > X0 && x < X1 && z > Z0 && z < Z1) hm[k] = this.heightAt(x, z);
+                else if (hm[k] < 0) hm[k] = Math.max(hm[k], hm[k] + (this.bayDepth(x, z) - hm[k]) * f);
+            }
+        }
+        // the districts and metres inland (16 m cells)
+        const C = 16;
+        for (let j = 0; j < plan.dH; j++) {
+            const z = WORLD.z0 + j * C + C / 2;
+            if (z < Math.max(Z0 - 600, KEYS_Z1) || z > Z1 + 600) continue;
+            for (let i = 0; i < plan.dW; i++) {
+                const x = WORLD.x0 + i * C + C / 2;
+                if (x < X0 - 600 || x > X1 + 600) continue;
+                const k = j * plan.dW + i;
+                if (x > X0 && x < X1 && z > Z0 && z < Z1) {
+                    const d = this.districtAt(x, z), s = this.sdf(x - X0, z - Z0);
+                    plan.dmap[k] = d === 255 || s < 0 ? D.SEA : d;
+                    plan.smap[k] = s;
+                } else if (plan.smap[k] < 0) {
+                    // (the sea round it: as far out as the nearest shore of the quarter, roughly)
+                    const dx = Math.max(X0 - x, 0, x - X1), dz = Math.max(Z0 - z, 0, z - Z1);
+                    plan.smap[k] = Math.max(plan.smap[k], -Math.hypot(dx, dz) - 100);
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ streets
+    appendRoads(plan, ROAD, ROAD_BY_ID, D, DISTRICTS) {
+        const { nodes: DN, edges: DE } = this.data;
+        const base = plan.nodes.length, ebase = plan.edges.length;
+        const X0 = this.x0, Z0 = this.z0;
+        const nodes = [], edges = [];
+        for (let i = 0; i < DN.n; i++) {
+            const x = X0 + DN.x[i], z = Z0 + DN.z[i];
+            let sum = 0;
+            for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) sum += plan.heightRaw(x + a * 14, z + b * 14);
+            const d = plan.districtNear(x, z);
+            const id = base + i;
+            nodes.push({ id, gi: 1000 + (i % 4096), gj: 1000 + Math.floor(i / 4096), x, z, y: Math.max(sum / 9, 2.2), edges: [], arms: [-1, -1, -1, -1], junction: false, signal: false, osmSignal: !!(DN.f[i] & 1), district: d === D.SEA ? MIAMI_D0 : d, miami: true });
+        }
+        const strs = this.data.strs;
+        for (let k = 0; k < DE.n; k++) {
+            const A = nodes[DE.a[k]], B = nodes[DE.b[k]];
+            const fl = DE.fl[k], ew = !!(fl & 16);
+            const armA = ew ? 1 : 2, armB = ew ? 3 : 0;
+            if (A.arms[armA] >= 0 || B.arms[armB] >= 0) continue;      // (never two roads to one side)
+            const id = ebase + edges.length;
+            const len = Math.hypot(B.x - A.x, B.z - A.z);
+            const mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2, dd = plan.districtNear(mx, mz);
+            const e = { id, a: A.id, b: B.id, cls: DE.cls[k], ew, len, district: dd === D.SEA ? A.district : dd, miami: true,
+                name: strs[DE.name[k]] || '', lanes: DE.lanes[k], oneway: (fl & 3) === 1 ? 1 : (fl & 3) === 2 ? -1 : 0, overWater: !!(fl & 4), causeway: !!(fl & 8) };      // (overWater, not bridge: e.bridge is a Keys bridge, built whole by world/keys/bridges.js)
+            edges.push(e);
+            A.edges.push(id); B.edges.push(id);
+            A.arms[armA] = id; B.arms[armB] = id;
+        }
+        plan.nodes.push(...nodes);
+        plan.edges.push(...edges);
+        this.causeways(plan, ROAD, D);
+        // junctions, their size, signals (as plan.buildRoads does for the lattice)
+        const BIG = (cl) => cl === ROAD.AVENUE.id || cl === ROAD.HIGHWAY.id;
+        for (let i = base; i < plan.nodes.length; i++) {
+            const n = plan.nodes[i], deg = n.edges.length;
+            const straight = deg === 2 && ((n.arms[0] >= 0 && n.arms[2] >= 0) || (n.arms[1] >= 0 && n.arms[3] >= 0));
+            n.junction = !(straight && plan.edges[n.edges[0]].cls === plan.edges[n.edges[1]].cls);
+            let wx = 0, wz = 0;
+            for (let k = 0; k < 4; k++) {
+                const ei = n.arms[k]; if (ei < 0) continue;
+                const w = ROAD_BY_ID[plan.edges[ei].cls].width;
+                if (k === 0 || k === 2) wx = Math.max(wx, w); else wz = Math.max(wz, w);
+            }
+            n.hx = n.junction ? wx / 2 : 0; n.hz = n.junction ? wz / 2 : 0;
+            const big = n.edges.filter((ei) => BIG(plan.edges[ei].cls)).length;
+            const busy = n.edges.filter((ei) => plan.edges[ei].cls !== ROAD.RESID.id && plan.edges[ei].cls !== ROAD.LANE.id).length;
+            // traffic lights where the map has them, and where two main roads cross
+            n.signal = n.junction && deg >= 3 && (n.osmSignal || (big >= 1 && busy >= 3 && deg === 4));
+            n.phaseOffset = (n.gi * 7 + n.gj * 13) % 4;
+            n.dead = deg === 1;
+        }
+        // each edge's length can be short where a junction was joined: never below a metre
+        for (let k = ebase; k < plan.edges.length; k++) plan.edges[k].len = Math.max(1, plan.edges[k].len);
+        this.nodeBase = base; this.edgeBase = ebase;
+        this.index(plan);
+    }
+
+    // The causeways across the strait: a Keys street going south to the shore, a quarter
+    // street coming up to its north shore, joined by an avenue on an embankment.
+    causeways(plan, ROAD, D) {
+        this.links = [];
+        const base = this.nodeBaseTmp ?? plan.nodes.length;
+        const keyLand = (n) => n.district >= D0K && n.district < MIAMI_D0 && !n.bridge && plan.heightRaw(n.x, n.z) > 0.6;
+        const D0K = MIAMI_D0 - 5;           // (the Keys' five districts come just before the quarter's)
+        for (const c of CAUSEWAYS) {
+            // the Keys' end: the southernmost node on a key near x with no road to the south
+            let isl = null;
+            for (const n of plan.nodes) {
+                if (n.miami || Math.abs(n.x - c.x) > 450 || n.z > KEYS_Z1 || n.arms[2] >= 0 || !keyLand(n)) continue;
+                if (!isl || n.z - Math.abs(n.x - c.x) * 0.3 > isl.z - Math.abs(isl.x - c.x) * 0.3) isl = n;
+            }
+            if (!isl) continue;
+            // the quarter's end: a node on land near the north shore near qx with no road to the north
+            let q = null, qs = -1e9;
+            for (const n of plan.nodes) {
+                if (!n.miami || n.causewayNode || n.z > this.z0 + 420 || Math.abs(n.x - c.qx) > 500 || n.arms[0] >= 0 || n.edges.length > 3 || this.districtAt(n.x, n.z) === 255) continue;
+                const cl = n.edges.length ? plan.edges[n.edges[0]].cls : 6;
+                const score = -Math.abs(n.x - c.qx) * 0.6 - (n.z - this.z0) + (cl === ROAD.AVENUE.id ? 120 : cl === ROAD.STREET.id ? 60 : 0);
+                if (score > qs) { qs = score; q = n; }
+            }
+            if (!q) continue;
+            // (a node at the very shore can stand in the sea's cell: its neighbourhood from the data's own map)
+            { const qd = this.districtAt(q.x, q.z); if (qd !== 255 && q.district === MIAMI_D0) q.district = qd; }
+            const len = Math.hypot(q.x - isl.x, q.z - isl.z), pieces = Math.max(2, Math.ceil(len / 60));
+            let prev = isl;
+            for (let s = 1; s <= pieces; s++) {
+                let n;
+                if (s === pieces) n = q;
+                else {
+                    const t = s / pieces, x = isl.x + (q.x - isl.x) * t, z = isl.z + (q.z - isl.z) * t;
+                    const id = plan.nodes.length;
+                    n = { id, gi: 900 + this.links.length, gj: 900 + s, x, z, y: isl.y + (q.y - isl.y) * t, edges: [], arms: [-1, -1, -1, -1], junction: false, signal: false, district: q.district, miami: true, causewayNode: true };
+                    plan.nodes.push(n);
+                }
+                const id = plan.edges.length;
+                const e = { id, a: prev.id, b: n.id, cls: ROAD.AVENUE.id, ew: false, len: Math.hypot(n.x - prev.x, n.z - prev.z), district: q.district, miami: true, name: c.name, lanes: 4, oneway: 0, overWater: false, causeway: true };
+                plan.edges.push(e);
+                prev.edges.push(id); n.edges.push(id);
+                prev.arms[2] = id; n.arms[0] = id;
+                prev = n;
+            }
+            this.links.push({ name: c.name, from: { x: isl.x, z: isl.z, node: isl.id }, to: { x: q.x, z: q.z, node: q.id } });
+            // (the island's end is a lattice node: its junction box and lights again)
+            const ni = isl, deg = ni.edges.length;
+            const straight = deg === 2 && ((ni.arms[0] >= 0 && ni.arms[2] >= 0) || (ni.arms[1] >= 0 && ni.arms[3] >= 0));
+            ni.junction = !(straight && plan.edges[ni.edges[0]].cls === plan.edges[ni.edges[1]].cls);
+            let wx = 0, wz = 0;
+            for (let k = 0; k < 4; k++) { const ei = ni.arms[k]; if (ei < 0) continue; const w = [18.4, 11.6, 6, 8, 17, 6, 8.4][plan.edges[ei].cls]; if (k === 0 || k === 2) wx = Math.max(wx, w); else wz = Math.max(wz, w); }
+            ni.hx = ni.junction ? wx / 2 : 0; ni.hz = ni.junction ? wz / 2 : 0;
+            ni.dead = false;
+        }
+        void base;
+    }
+
+    // A grid of the quarter's streets (64 m) for nearestEdge, and the chunk lists.
+    index(plan) {
+        const G = 64, grid = this.grid = new Map();
+        const key = (i, j) => (j + 1000) * 4000 + i + 1000;
+        this.gkey = key; this.G = G;
+        for (let k = this.edgeBase; k < plan.edges.length; k++) {
+            const e = plan.edges[k], A = plan.nodes[e.a], B = plan.nodes[e.b];
+            const n = Math.max(1, Math.ceil(e.len / (G / 2)));
+            const seen = new Set();
+            for (let s = 0; s <= n; s++) {
+                const x = A.x + (B.x - A.x) * s / n, z = A.z + (B.z - A.z) * s / n;
+                const kk = key(Math.floor(x / G), Math.floor(z / G));
+                if (seen.has(kk)) continue; seen.add(kk);
+                (grid.get(kk) || grid.set(kk, []).get(kk)).push(k);
+            }
+        }
+        // what each chunk of 200 m holds
+        const ch = this.chunks = new Map();
+        const put = (x, z, what, v) => { const kk = ckey(Math.floor(x / CH), Math.floor(z / CH)); let c = ch.get(kk); if (!c) ch.set(kk, c = { edges: [], nodes: [], bld: [], pois: [], feats: [] }); c[what].push(v); };
+        for (let k = this.edgeBase; k < plan.edges.length; k++) { const e = plan.edges[k], A = plan.nodes[e.a], B = plan.nodes[e.b]; put((A.x + B.x) / 2, (A.z + B.z) / 2, 'edges', k); }
+        for (let k = this.nodeBase; k < plan.nodes.length; k++) { const n = plan.nodes[k]; put(n.x, n.z, 'nodes', k); }
+        const B = this.data.bld;
+        for (let i = 0; i < B.n; i++) put(this.x0 + B.x[i], this.z0 + B.z[i], 'bld', i);
+        this.data.pois.forEach((p, i) => put(this.x0 + p.x, this.z0 + p.z, 'pois', i));
+        this.data.feats.forEach((f, i) => put(this.x0 + f.x, this.z0 + f.z, 'feats', i));
+    }
+
+    // The nearest point on the quarter's streets: { edge, x, z, t, dist } or null.
+    nearestEdge(plan, x, z, maxDist) {
+        if (!this.grid) return null;
+        const G = this.G, key = this.gkey;
+        const ci = Math.floor(x / G), cj = Math.floor(z / G);
+        let best = null, bd = maxDist;
+        const R = Math.ceil(maxDist / G);
+        for (let r = 0; r <= R; r++) {
+            if (best && (r - 1) * G > bd) break;
+            for (let dj = -r; dj <= r; dj++) {
+                const step = Math.abs(dj) === r ? 1 : 2 * r;
+                for (let di = -r; di <= r; di += step || 1) {
+                    const list = this.grid.get(key(ci + di, cj + dj));
+                    if (!list) continue;
+                    for (const k of list) {
+                        const e = plan.edges[k], A = plan.nodes[e.a], B = plan.nodes[e.b];
+                        const ex = B.x - A.x, ez = B.z - A.z, l2 = ex * ex + ez * ez || 1;
+                        let t = ((x - A.x) * ex + (z - A.z) * ez) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+                        const qx = A.x + ex * t, qz = A.z + ez * t, d = Math.hypot(qx - x, qz - z);
+                        if (d < bd) { bd = d; best = { edge: e, x: qx, z: qz, t, dist: d }; }
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    // What of the quarter a chunk holds (world/lots.js survey).
+    survey(plan, ch, isBulb) {
+        const c = this.chunks.get(ch.key);
+        if (!c) return false;
+        for (const k of c.edges) ch.edges.push(plan.edges[k]);
+        for (const k of c.nodes) {
+            const n = plan.nodes[k];
+            if (isBulb(n)) { const bl = { x: n.x, z: n.z, y: n.y, r: 9.5, node: n.id }; ch.nearBulbs.push(bl); ch.bulbs.push(bl); }
+            ch.nodes.push(n);
+        }
+        ch.miami = c;
+        return true;
+    }
+}
+
+export { inMiami, MIAMI };

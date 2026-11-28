@@ -495,6 +495,45 @@ const R = {
         const rd = F.wall(r, 'liftdoor', { clear: 1.2, gap: 0.0, tint: 0xffc837 }); if (rd) rd.use = 'range';
         F.lamp(r, 'striplamp');
     },
+    // clothes shops, barbers and tattoo parlours (game/style.js opens its screen from the
+    // counter, the rails, the mirror and the chairs)
+    clothesshop(F, r) {
+        const cnt = F.wall(r, 'shopcounter', { tint: 0x2a0b3d, gap: 1.0, clear: 1.3 });
+        if (cnt) counterTill(F, cnt, 'stylecounter', 'keeper', 200 + F.rng.int(0, 900));
+        const m = F.wall(r, 'mirror', { clear: 1.1, gap: 0.0 }); if (m) { m.use = 'stylemirror'; m.solid = false; }
+        const cats = ['tops', 'trousers', 'tops', 'hats', 'tops', 'trousers', 'tops', 'tops'];
+        let k = 0;
+        for (let i = 0; i < 14 && k < cats.length; i++) { const g = F.wall(r, 'clothesrail', { tint: F.tint(), clear: 0.9 }); if (g) { g.use = 'stylerail'; g.cat = cats[k++]; } }
+        for (let i = 0; i < 2; i++) { const g = F.wall(r, 'shoeshelf', { clear: 0.8 }); if (g) { g.use = 'stylerail'; g.cat = 'shoes'; } }
+        // tables of folded things down the middle
+        const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, alongX = r.x1 - r.x0 >= r.z1 - r.z0;
+        for (let i = -1; i <= 1; i++) { const g = F.at('gondola', alongX ? cx + i * 3.2 : cx, alongX ? cz : cz + i * 3.2, alongX ? 0 : HALF, { room: r, tint: F.tint(), pad: 0.8 }); if (g) { g.use = 'stylerail'; g.cat = 'tops'; } }
+        if (F.opt(0.7)) F.wall(r, 'plant');
+        F.lamp(r, 'striplamp');
+    },
+    barbershop(F, r) {
+        const cnt = F.wall(r, 'shopcounter', { tint: 0xb0121a, gap: 1.0, clear: 1.3 });
+        if (cnt) counterTill(F, cnt, 'stylecounter', 'keeper', 60 + F.rng.int(0, 300));
+        for (let i = 0; i < 3; i++) {
+            const m = F.wall(r, 'mirror', { clear: 1.9, gap: 0.0, solid: false });
+            if (!m) continue;
+            m.use = 'stylechair';
+            const ch = F.seat('barberchair', m, 0.95, { use: 'stylechair', tint: 0x8a1a1a, room: r }); void ch;
+        }
+        F.wall(r, 'sofa', { use: 'sit', tint: 0x2f5f8a, clear: 0.7 });
+        if (F.opt(0.8)) F.wall(r, 'plant');
+        F.wall(r, 'sink', { clear: 0.7 });
+        F.lamp(r, 'striplamp');
+    },
+    tattooshop(F, r) {
+        const cnt = F.wall(r, 'shopcounter', { tint: 0x1a1a1e, gap: 1.0, clear: 1.3 });
+        if (cnt) counterTill(F, cnt, 'stylecounter', 'keeper', 100 + F.rng.int(0, 500));
+        for (let i = 0; i < 2; i++) { const b = F.wall(r, 'tattoobed', { use: 'stylechair', tint: 0x1c1c20, clear: 0.9 }); if (b) F.seat('stool', b, 0, { use: 'sit', tint: 0x8a1c24, side: 0.75, room: r }); }
+        for (let i = 0; i < 4; i++) { const f = F.wall(r, 'flashboard', { gap: 0.0, clear: 0.5, solid: false }); if (f) f.use = 'stylecounter'; }
+        F.wall(r, 'sofa', { use: 'sit', tint: 0x4a4e58, clear: 0.7 });
+        F.wall(r, 'workbench', { clear: 0.7 });
+        F.lamp(r);
+    },
     gunsmith(F, r) {
         for (let i = 0; i < 2; i++) { const b = F.wall(r, 'workbench', { clear: 0.9 }); if (b) b.use = 'gunsmith'; }
         F.wall(r, 'gunrack', { gap: 0.0, clear: 0.5, solid: false }); F.wall(r, 'ammo', { clear: 0.6, use: 'ammo' }); F.wall(r, 'target', {});
@@ -597,6 +636,7 @@ const V = {
         for (let i = 0; i < 2; i++) if (F.opt(0.9)) F.wall(r, 'booth', { tint: 0x6a2a2a, use: 'sit', clear: 0.3 });
         for (let i = 0; i < 3; i++) F.wall(r, 'neon', { tint: NEONS[i + 3], ghost: true, force: true, gap: 0.0, solid: false });
         F.lamp(r);
+        F.wall(r, 'tv', { use: 'tv', clear: 0.5 });        // (the news on it: game/social/news.js)
     },
     vclub(F, r, B) {
         const f = frameOf(r, B), hw = f.hw, D = f.D;
@@ -740,6 +780,8 @@ const FRONT = {
     shop: [0.22, 'shop', 'store', 'tile'], petrol: [0.2, 'shop', 'store', 'tile'], restaurant: [0.3, 'dining', 'galley', 'dark'], bar: [0.2, 'bar', 'store', 'dark'],
     club: [0.16, 'club', 'store', 'dark'], bank: [0.3, 'bankhall', 'vault', 'marble'], clinic: [0.45, 'reception', 'ward', 'lino'], hospital: [0.5, 'reception', 'ward', 'lino'], lobby: [0, 'lobby', null, 'marble'],
     police: [0.4, 'policedesk', 'manager', 'lino'], gunstore: [0.26, 'gunshop', 'gunsmith', 'concrete'], dealer: [0, 'showroom', null, 'marble'],
+    // (game/style.js: the clothes shops, the barbers and the tattoo parlours)
+    clothes: [0.18, 'clothesshop', 'store', 'wood'], barber: [0.16, 'barbershop', 'store', 'tile'], tattoo: [0.18, 'tattooshop', 'store', 'dark'],
     warehouse: [0, 'warehouse', null, 'concrete'], factory: [0, 'factory', null, 'concrete'], hangar: [0, 'hangar', null, 'concrete'], barn: [0, 'barn', null, 'plank'],
     silo: [0, 'silo', null, 'concrete'], parking: [0, 'parking', null, 'concrete'],
 };

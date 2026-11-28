@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { FigurePool, P } from './figure.js';
 import { Animator, ANIM_EVENTS } from './poses.js';
 import { pickLook, rosterLook } from './humanroster.js';
-import { RagdollPool } from './ragdoll.js';
+import { Ragdolls, carBox, placeForGetUp, installGetUp } from './ragdolls.js';
 import { D, DISTRICTS } from '../world/plan.js';
 import { CarSeq, bodyMatrix } from './carseq.js';
 import { PROP } from '../world/lots.js';
@@ -67,7 +67,8 @@ export class People {
         };
         this.landed = 0; this.knockMax = 0;
         // bodies that fall: a few ragdolls shared by whoever is knocked down near the camera
-        this.rags = new RagdollPool(10);
+        this.rags = new Ragdolls(game, 10);
+        installGetUp();
         this.playerRag = {};
         this.ragCars = [];
         // the townsfolk
@@ -120,21 +121,39 @@ export class People {
 
     // ------------------------------------------------------------------ falling bodies (ragdoll.js)
     // e: any record kept for a figure (it gets .rag, .kept, .blend). Returns true if a ragdoll took the figure.
-    ragStart(e, fig, vx, vy, vz, tone = 1) {
+    // opts (ragdolls.js / ragbehave.js): { cause, alive, wound }; a car about to strike or striking the
+    // body is found here (it then does the throwing, by its shape), as is a blast or a shot just now.
+    ragStart(e, fig, vx, vy, vz, tone = 1, opts = {}) {
         if (e.rag || !this.pool.humans || fig.lod > 1 || fig.parent) return !!e.rag;
-        e.rag = this.rags.take(fig, vx, vy, vz, tone);
+        const R = this.rags, now = this.game.realTime || 0;
+        // a car at the body, moving
+        let hitBy = null;
+        for (const c of this.ragCars) {
+            if (!c.vel || c.vel.lengthSq() < 4) continue;
+            _v.copy(fig.f.pelvis.p).applyMatrix4(c.inv);
+            if (Math.abs(_v.x) < c.hw + 0.7 && _v.z > -c.hl && _v.z < c.hl + 1.6 && _v.y < 2.2) { hitBy = c; break; }
+        }
+        const o = { ...opts };
+        if (hitBy) { o.hitBy = hitBy; o.cause = o.cause === 'explosion' ? o.cause : 'car'; vx *= 0.1; vz *= 0.1; vy = 0; }
+        // (a blast just now, near enough: whatever the death was called, the blast throws the body)
+        const B = R.lastBlast, pp = fig.f.pelvis.p;
+        const blast = B && now - B.t < 0.6 && Math.hypot(pp.x - B.x, pp.z - B.z) < B.radius * 1.2;
+        if (blast) o.cause = 'explosion';
+        if (blast) { vx = 0; vy = 0; vz = 0; }
+        const S = R.lastShot, shot = S && S.fig === fig && now - S.t < 2.5 && !hitBy && !blast;
+        e.rag = R.take(fig, vx, vy, vz, tone, o);
+        if (!e.rag) return false;
+        if (blast) e.rag.blast(B.x, B.y, B.z, B.power, R.cover(B.x, B.y, B.z, e.rag.p[3], e.rag.p[4], e.rag.p[5]));
+        // shot: the bullet's push at the height it struck, where the body is now
+        if (shot) e.rag.hit(e.rag.p[0] - S.dx * 0.1, fig.f.base.p.y + S.h, e.rag.p[2] - S.dz * 0.1, S.dx, 0, S.dz, S.imp * 0.7);
+        fig.lieFront = false;
         e.frozen = false;
-        return !!e.rag;
+        return true;
     }
     // one frame of a falling body: returns where its hips are now
+    // (asleep once still: no work; frozen to its points when the pool runs short: ragdolls.js)
     ragStep(e, fig, dt) {
-        const r = e.rag;
-        if (!e.frozen) {
-            r.step(Math.min(dt, 0.05), this.ragGround, this.ragCars);
-            if (r.still > 1.2) e.frozen = true;      // it lies still: no need to go on computing
-        }
-        fig.solvePoints(r.p);
-        return r.p;
+        return this.rags.step(e, fig, Math.min(dt, 0.05), this.ragGround, this.ragCars);
     }
     // The player is put somewhere else (the hospital, a new game, a switch): whatever was left
     // of the body lying where he fell goes, with nothing kept to blend from.
@@ -151,8 +170,8 @@ export class People {
         // (a body that is not where the player now is, because he was moved, is not slid across)
         if (e === this.playerRag && Math.hypot(r.p[0] - this.game.player.pos.x, r.p[2] - this.game.player.pos.z) > 3) { this.resetPlayerBody(); return; }
         e.kept = fig.keepBones(e.kept); e.blend = 1;
-        fig.yaw = Math.atan2(-(r.p[6] - r.p[0]), -(r.p[8] - r.p[2]));
-        fig.pos.set(r.p[0], this.ragGround(r.p[0], r.p[2], r.p[1] + 0.5), r.p[2]);
+        // up from the back or the front by how it lies, the clip's first pose laid where the body lies
+        placeForGetUp(fig, r.p, this.ragGround, r.frozen ? r.faceUp : r.faceUp());
         this.rags.give(r); e.rag = null;
     }
     // after the clip's solve: what is left of the ragdoll's pose fades out of the bones
@@ -160,7 +179,7 @@ export class People {
         if (!(e.blend > 0)) return;
         const k = e.blend * e.blend * (3 - 2 * e.blend);
         fig.blendBones(e.kept, k);
-        e.blend -= dt / 0.5;
+        e.blend -= dt / 0.6;
     }
     // the cars near the camera as boxes, for bodies to land on and roll off
     ragBoxes(game) {
@@ -169,10 +188,8 @@ export class People {
         this.ragGround = this.ragGround || ((x, z, y) => game.world.groundAt(x, z, y));
         if (this.rags.free.length < 10 || this.playerRag.rag) for (const v of game.vehicles) {
             if (v.type !== 'car' || v.group.position.distanceToSquared(cam) > 30 * 30) continue;
-            const c = list[n] || (list[n] = { M: new THREE.Matrix4(), inv: new THREE.Matrix4(), hw: 1, hl: 2, top: 1.45, bonnet: 0.9, vel: null });
-            bodyMatrix(v, c.M); c.inv.copy(c.M).invert();
-            const m = v.model;
-            c.hw = v.hw || 0.9; c.hl = v.hl || 2.2; c.top = m && m.shape && m.xMid !== undefined ? m.shape.top(m.xMid) : 1.45; c.bonnet = c.top * 0.66; c.vel = v.vel;
+            // (the body's frame and side profile: bumper, bonnet, windscreen, roof, boot)
+            list[n] = carBox(v, list[n]);
             n++;
         }
         list.length = n;
@@ -222,6 +239,7 @@ export class People {
     // ------------------------------------------------------------------ every frame
     update(dt, game) {
         this.time += dt;
+        this.rags.begin();
         this.ragBoxes(game);
         const sky = game.world.sky, w = game.world.weather;
         // heat: the afternoon sun on a clear day
@@ -229,6 +247,9 @@ export class People {
         this.heat = sun * sun * (1 - (w.rain || 0)) * (1 - (w.overcast || 0) * 0.6) * (1 - (sky.dusk || 0));
         const cam = game.camera;
         cam.getWorldDirection(_cf);
+        // the hair blows the way the weather does (the wind in m/s, the way it blows) and gets wet in the rain
+        const hr = this.pool.hair;
+        if (hr) { const ws = w.windSpeed !== undefined ? w.windSpeed : (w.wind || 0) * 8; hr.wind.set((w.windX !== undefined ? w.windX : 1) * ws, 0, (w.windZ !== undefined ? w.windZ : 0) * ws); hr.rain = w.rain || 0; }
         this.pool.begin(this.time);
         this.updatePlayer(dt, game);
         this.updatePeds(dt, game);
@@ -296,7 +317,7 @@ export class People {
             if (pl.knock > this.knockMax) this.knockMax = pl.knock;
             const since = this.knockMax - pl.knock;
             if (pl.knock >= 0.9) {
-                if (!pr.rag && since < 0.1) { fig.solve(); this.ragStart(pr, fig, pl.vel.x, 1.5 + Math.abs(pl.vel.y) * 0.3, pl.vel.z); }
+                if (!pr.rag && since < 0.1) { fig.solve(); this.ragStart(pr, fig, pl.vel.x, 1.5 + Math.abs(pl.vel.y) * 0.3, pl.vel.z, 1, { cause: 'down', alive: true }); }
                 if (pr.rag) {
                     const p = this.ragStep(pr, fig, dt);
                     pl.pos.x = p[0]; pl.pos.z = p[2];
@@ -313,7 +334,7 @@ export class People {
         } else {
             if (pr.rag) this.ragEnd(pr, fig);
             this.knockMax = 0;
-            if (pl.swimming) { an.play('swim', {}, 0.3); effort = 0.5; }
+            if (pl.swimming) { an.play('swim', {}, 0.3); effort = 0.5; fig.hairWet = 1; }
             else if (pl.sitting) an.play('sit', pl.sitting, 0.25);          // on a chair, a sofa, a bar stool (world/interiors)
             else if (pl.lying) an.play('down', { k: 1, spin: 0 }, 0.3);     // asleep in a bed
             else if (!pl.onGround) an.play(pl.vel.y < -7.5 ? 'fallFlail' : 'air', { vy: pl.vel.y }, 0.12);
@@ -327,7 +348,9 @@ export class People {
         }
         this.gunHands(dt, game, pl, fig, an);
         // the head follows where the player looks (the camera), a little
-        game.camera.getWorldDirection(this.lookPt).multiplyScalar(12).add(game.camera.position);
+        // (a screen that shows the player, a shop's mirror, says where he looks: game.modal.lookAt)
+        if (game.state === 'modal' && game.modal && game.modal.lookAt) this.lookPt.copy(game.modal.lookAt);
+        else game.camera.getWorldDirection(this.lookPt).multiplyScalar(12).add(game.camera.position);
         an.lookAt(game.rig && game.rig.mode === 1 ? null : this.lookPt, 0.7);
         if (this.handsHook) this.handsHook(fig, an);
         an.update(dt);
@@ -355,6 +378,10 @@ export class People {
     // Pose a figure at the wheel (or the bars) of a vehicle whose body frame is M.
     seated(fig, an, v, M, info, dt, player) {
         fig.parent = M;
+        // the air in the cabin: a roofed car shuts the wind out, less so with a window down or a pane broken (the hair feels the rest)
+        let shut = 0;
+        if (v.type === 'car' && !(v.spec && v.spec.open) && !v.convertible) { let broken = 0; if (v.paneState) for (const k in v.paneState) if (v.paneState[k] >= 2) broken++; shut = 1 - Math.min(1, (v.windowsDown ? 0.7 : 0) + broken * 0.3); }
+        fig.hairShelter = shut; fig.hairSeat = v.type === 'car' ? 1 : 0;      // (the seat's back holds the hair)
         const s = info.seat;
         fig.pos.set(s.x, s.y, s.z); fig.yaw = 0;
         const steer = v.steerAngle !== undefined ? v.steerAngle : (v.steer || 0);     // left is positive
@@ -413,6 +440,8 @@ export class People {
         // a lock picked, a door forced, a car's wires: the crime's own clip ('pick', 'push')
         // plays and nothing is held up or aimed (weapons.armed() puts the gun away too)
         if (game.crimes && game.crimes.freeze) { this.gunUp = false; this.toolUp = false; fig.held = null; return; }
+        // (a screen that shows the player trying things on: nothing in the hands, the arms at rest)
+        if (game.state === 'modal' && game.modal && game.modal.handsFree) { if (this.gunUp || this.toolUp) an.playUpperBody(null); this.gunUp = false; this.toolUp = false; fig.held = null; return; }
         const armed = !!(w && w.armed() && !w.stats.melee && pl.knock <= 0 && !pl.swimming);
         if (!armed) {
             if (this.gunUp) { this.gunUp = false; an.playUpperBody(null); }
@@ -526,7 +555,7 @@ export class People {
             if (p.mode === 'dead' && this.deaths && this.deaths.ped(e, p, fig, an, dt)) continue;
             // knocked down or killed near the camera: a falling body (far away, the canned fall)
             const falling = p.mode === 'dead' || (p.mode === 'down' && p.timer > 0);
-            if (falling && !e.rag && !e.ragTried) { e.ragTried = true; fig.solve(); this.ragStart(e, fig, p.vx * 1.2, 1.2 + Math.hypot(p.vx, p.vz) * 0.25, p.vz * 1.2, p.mode === 'dead' ? 0.3 : 1); }
+            if (falling && !e.rag && !e.ragTried) { e.ragTried = true; fig.solve(); this.ragStart(e, fig, p.vx * 1.2, 1.2 + Math.hypot(p.vx, p.vz) * 0.25, p.vz * 1.2, p.mode === 'dead' ? 0.3 : 1, { cause: p.mode === 'dead' ? 'chest' : 'shove', alive: p.mode !== 'dead' }); }
             if (!falling) e.ragTried = false;
             if (e.rag) {
                 if (falling) {
@@ -568,6 +597,7 @@ export class People {
             } else {
                 an.move(p.cur || 0, dt);
                 // (an umbrella is held up like a phone: game/weather/wxpeople.js draws it)
+                fig.hairCover = p.umbrella ? 1 : 0;
                 if (this.time > e.lookAt) an.playUpperBody(p.umbrella ? 'phone' : e.habit > 0.93 ? 'text' : e.habit > 0.88 ? 'phone' : null);
                 effort = (p.cur || 0) > 2.5 ? 0.6 : 0.05;
             }

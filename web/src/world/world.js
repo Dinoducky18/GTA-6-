@@ -13,6 +13,9 @@ import { Rain } from './rain.js';
 import { FarCull } from './farcull.js';
 import { pbrSky } from './pbr/hooks.js';
 import { DynamicWeather } from './weather/weather.js';
+import { MIAMI_SEA, MIAMI } from './miami/consts.js';
+import { waterName } from './keys/keysplan.js';
+import { KeysBridges } from './keys/bridges.js';
 
 const yieldFrame = () => new Promise((r) => setTimeout(r, 0));
 
@@ -65,6 +68,8 @@ export class World {
         this.farCull = new FarCull();
         this.farCull.watch(this.landmarks.group);
         this.farKeep = null;
+        // the Florida Keys' bridges (world/keys/bridges.js)
+        this.keysBridges = new KeysBridges(this.scene, this.plan, this.city.colliders, this.farCull);
         this.rain = new Rain(this.scene, { low: 2500, medium: 5000, high: 8000, ultra: 12000 }[this.quality.name] || 6000);
         this.lastCam = new THREE.Vector3();
         this.weather.onLightning = () => {
@@ -96,6 +101,9 @@ export class World {
             const ph = p.y0 + (p.y1 - p.y0) * t;
             if (ph > h && ph < y + 1.2) h = ph;
         }
+        // the Keys' bridges (world/keys/: a deck counts when it is not far above y, so a boat
+        // passes under one)
+        if (z > -800) { const dk = this.plan.deckAt(x, z); if (dk > h && dk < y + 1.2) h = dk; }
         // inside an open building: its floors and stairs (world/interiors)
         if (this.interiors && this.interiors.list.length) h = this.interiors.groundAt(x, z, y, h);
         return h;
@@ -123,7 +131,7 @@ export class World {
     }
     districtName(x, z) {
         const d = this.plan.districtNear(x, z);
-        if (d === D.SEA) return 'Port Meridian Bay';
+        if (d === D.SEA) return (this.plan.miami && z > MIAMI.z0 - 400 ? MIAMI_SEA : waterName(x, z)) || 'Biscayne Bay';
         return DISTRICTS[d].name;
     }
     // What the game's other systems read as `world.content.boxes`, `.trees` and `.props`
@@ -202,6 +210,7 @@ export class World {
         this.city.update(dt, camPos, this.sky, this.weather);     // (laps of its own: streaming, instances, terrain...)
         if (P) pt = P.now();
         this.landmarks.update(dt, this.time, hour, this.sky.dusk);
+        if (this.keysBridges) this.keysBridges.update(this.sky.night, camPos, Math.max(2500, quality.drawDistance * 4));
         this.farCull.update(camPos, quality.drawDistance * 1.6, this.farKeep);
         this.lastCam.copy(camPos);
         this.rain.update(dt, this.time, camPos, this.weather, 1 - this.sky.night * 0.8);

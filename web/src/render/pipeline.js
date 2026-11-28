@@ -24,6 +24,7 @@ import { Ssao } from './ssao.js';
 import { Bloom } from './bloom.js';
 import { Grade } from './grade.js';
 import { FRAME } from './frame.js';
+import { GpuTimer } from './gputime.js';
 
 const HALF_FRAG = /* glsl */`
 uniform sampler2D tSrc; uniform vec4 uA; uniform vec2 uTexel;
@@ -41,7 +42,7 @@ void main() {
 // The passes of a quality level when nothing else is given (settings.js: PASSES holds
 // one such set per level and the player's choices go over it).
 export const PASS_PRESETS = {
-    high: { msaa: 0, fxaa: true, ssao: 8, bloom: 5, exposure: true, cascades: 3, shadowFar: 170, shadowSize: [2048, 2048, 1024], farEvery: 2, reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true },
+    high: { msaa: 0, fxaa: true, upscale: true, ssao: 8, bloom: 5, exposure: true, cascades: 3, shadowFar: 170, shadowSize: [2048, 2048, 1024], farEvery: 2, reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true },
 };
 
 const NAMES = ['shadows', 'reflection', 'scene', 'refraction', 'half', 'ssao', 'bloom', 'exposure', 'composite', 'fxaa'];
@@ -73,7 +74,9 @@ export class Pipeline {
         this.frames = 0;
         this.allocations = 0;               // how often targets were (re)allocated: a test watches it
         this.ok = !!(renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'));
-        this.gpu = null;                    // timer queries, when asked for and available
+        this.gpu = null;                    // timer queries per pass, when asked for and available (tests)
+        this.gpuT = null;                   // the whole frame's graphics time (gputime.js), where the browser has the timer query
+        try { const t = new GpuTimer(renderer.getContext()); if (t.ok) this.gpuT = t; } catch (e) { /* none: nothing is shown */ }
         renderer.info.autoReset = false;
         this._shadowWrap();
     }
@@ -95,7 +98,7 @@ export class Pipeline {
         this.fx = { ...this.fx, ...fx };
         const f = this.fx;
         this.ssao.samples = f.ssao || 8;
-        this.on.ssao = f.ssao > 0; this.on.bloom = f.bloom > 0; this.on.exposure = !!f.exposure; this.on.fxaa = !!f.fxaa;
+        this.on.ssao = f.ssao > 0; this.on.bloom = f.bloom > 0; this.on.exposure = !!f.exposure; this.on.fxaa = !!(f.fxaa || f.upscale); this.grade.plain = !f.fxaa;
         this.on.reflection = f.reflections === 'planar';
         this.on.half = this.on.bloom;
         this.on.refraction = !!f.refraction;
@@ -122,7 +125,7 @@ export class Pipeline {
     allocate(force = false) {
         if (!this.ok || !this.W) return;
         const f = this.fx;
-        const want = { W: this.W, H: this.H, msaa: f.msaa | 0, ssao: f.ssao > 0, bloom: f.bloom | 0, half: f.bloom > 0, copy: !!f.refraction, fxaa: !!f.fxaa, exposure: !!f.exposure };
+        const want = { W: this.W, H: this.H, msaa: f.msaa | 0, ssao: f.ssao > 0, bloom: f.bloom | 0, half: f.bloom > 0, copy: !!f.refraction, fxaa: !!(f.fxaa || f.upscale), exposure: !!f.exposure };
         const b = this.built;
         // more than is needed may stay allocated (a pass switched off in play costs nothing); less may not
         const enough = b && b.W === want.W && b.H === want.H && b.msaa === want.msaa && (b.ssao || !want.ssao) && b.bloom >= want.bloom && (b.half || !want.half) && (b.copy || !want.copy) && (b.fxaa || !want.fxaa) && (b.exposure || !want.exposure);
@@ -200,6 +203,8 @@ export class Pipeline {
     render(scene, camera, f) {
         const r = this.renderer, on = this.on, P = this.pass;
         r.info.reset();
+        const gt = this.gpuT && !this.gpu && this.gpuT.enabled ? this.gpuT : null;
+        if (gt) gt.begin();
         for (const n of NAMES) { const p = P[n]; p.ran = false; p.calls = 0; p.triangles = 0; p.last = 0; }
         this.setSize();
         const w = Math.max(8, Math.round(this.W * this.scale)), h = Math.max(8, Math.round(this.H * this.scale));
@@ -259,12 +264,12 @@ export class Pipeline {
         if (on.exposure && this.grade.meter) { const p = this._begin('exposure'); this.grade.expose(S, f.dt, f.night, f.flash || 0); this._end(p); } else this.grade.expose(S, 0, 0);
         {
             const p = this._begin('composite');
-            this.grade.setLook(f.look);
+            this.grade.setLook(f.look, f.dt, f.wet || 0);
             const ldr = this.grade.ldr;
             if (ldr) ldr.use(w, h);
             this.grade.fxaaOn = on.fxaa && !!ldr;
-            this.grade.sharpen = this.scale < 0.999 ? f.sharpen ?? 0.18 : (f.sharpen ?? 0.18) * 0.4;
-            this.grade.cubic = this.scale < 0.999;
+            // (drawn smaller than the canvas: a stronger contrast-adaptive sharpen stands in for the 5-tap Catmull-Rom upscale, 5 taps fewer at every canvas pixel)
+            this.grade.sharpen = this.scale < 0.999 ? f.sharpen ?? 0.30 : (f.sharpen ?? 0.30) * 0.25;
             this.grade.composite(S, ao, glow, camera, f);
             this._end(p);
             if (this.grade.fxaaOn) { P.fxaa.ran = true; P.fxaa.calls = 1; P.fxaa.triangles = 1; p.calls -= 1; p.triangles -= 1; }
@@ -272,6 +277,7 @@ export class Pipeline {
         r.setRenderTarget(null);
         for (const n of NAMES) { const p = P[n]; p.ms = p.ran ? p.ms * 0.9 + p.last * 0.1 : p.ms * 0.9; }
         if (this.gpu) this.gpu.frame(P);
+        if (gt) gt.end();
         if (r.gpuMem) r.gpuMem.endFrame();
         this.frames++;
     }
@@ -313,7 +319,8 @@ export class Pipeline {
             for (const o of culled) o.frustumCulled = true;
             for (const [o, k, v] of empty) o[k] = v;
             Object.assign(this.on, saveOn);
-            this.grade.snap = true;
+            if (this.gpuT) this.gpuT.reset();
+            this.grade.snap = true; this.grade.lookSnap = true;
             if (this.culler) this.culler.warming = false;
         }
         return (r.info.programs ? r.info.programs.length : 0) - before;
@@ -358,6 +365,7 @@ export class Pipeline {
         if (this.copy) this.copy.dispose();
         this.ssao.release(); this.bloom.release(); this.grade.release();
         this.fs.dispose();
+        if (this.gpuT) this.gpuT.dispose();
         this.white.dispose();
         this.built = null;
     }

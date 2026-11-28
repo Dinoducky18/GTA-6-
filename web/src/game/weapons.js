@@ -78,7 +78,7 @@ export class Weapons {
         this.game = game;
         this.world = game.world;
         this.fx = new GunFx(game.scene);
-        this.fx.density = game.settings.effects === 'reduced' ? 0.5 : 1;
+        this.fx.density = game.eff.effects === 'reduced' ? Math.min(0.5, game.floorK ? game.floorK.fx : 1) : 1;
         this.surf = new Surfaces(game.world);       // what a bullet has hit, and what that looks like
         this.lastSurf = '';                         // the surface of the last impact (the tests read it)
         this.sound = new GunAudio(game.audio);
@@ -210,6 +210,7 @@ export class Weapons {
     }
     // Automatic, burst, single shots: the next of the gun's fire modes.
     nextMode() {
+        if (this.stats.ex && this.game.ordnance) { this.game.ordnance.toggleStyle(); return; }      // (an explosive: overhand or underhand)
         const it = this.item();
         if (!it || this.gunDef.modes.length < 2) return;
         it.mode = (it.mode + 1) % this.gunDef.modes.length;
@@ -261,7 +262,8 @@ export class Weapons {
         if (this.down) { this.downT -= real; if (this.downT <= 0) this.wake(); }
         const armed = this.armed();
         const it = this.item();
-        this.cool = Math.max(0, this.cool - dt);
+        // (a fast gun keeps what is left of the cool-down while the trigger is held, so that its rate does not depend on the frame rate)
+        this.cool = Math.max(armed && st.auto && st.rpm >= 600 && this.trigger && s.fire > 0.5 ? -0.25 : 0, this.cool - dt);
         this.switchT = Math.max(0, this.switchT - dt);
         this.bloom = Math.max(0, this.bloom - dt * (2.5 + this.bloom * 3));
         this.raiseHold = Math.max(0, this.raiseHold - dt);
@@ -287,7 +289,8 @@ export class Weapons {
             if (pressed) this.trigger = true; else if (!fire) this.trigger = false;
             if (st.melee) {
                 // fists and what is swung; a tool is poured, lit, thrown or sprayed (crime/tools.js)
-                if (st.tool && g.crimes) g.crimes.tools.use(this, st, fire, pressed, dt);
+                if (st.ex && g.ordnance) g.ordnance.use(this, st, fire, pressed, dt);      // grenades, charges, mines (ordnance.js)
+                else if (st.tool && g.crimes) g.crimes.tools.use(this, st, fire, pressed, dt);
                 else if (pressed) this.punch();
             } else {
                 if (pressed) this.queued = true;
@@ -299,6 +302,10 @@ export class Weapons {
                     if (st.burst && this.burstLeft <= 0 && this.queued) this.burstLeft = st.burst;
                     this.queued = false;
                     this.fire();
+                    // a slow frame holds more than one round of a fast gun
+                    this.bulk = true;
+                    for (let n = 1; n < 40 && st.auto && st.rpm >= 600 && this.cool <= 0.0001 && this.reloadT <= 0 && this.item() && this.item().mag > 0; n++) this.fire();
+                    this.bulk = false;      // (the rounds after the first in a frame count and hit, but make no flash, light or sound of their own: 10,000 a minute is 330 in a slow frame)
                     if (st.burst && this.burstLeft > 0 && --this.burstLeft === 0) this.cool += 0.16;
                 }
                 if (!fire && this.cool > 0.12) this.queued = false;
@@ -322,7 +329,7 @@ export class Weapons {
                 g.camera.getWorldDirection(_f);
                 this.rayStart(_o, _f);
                 const H = this.cast(_o.x, _o.y, _o.z, _f.x, _f.y, _f.z, Math.min(st.range, 150), this.hitO);
-                over = H.kind === 'ped' || H.kind === 'officer' ? 1 : H.kind === 'vehicle' || H.kind === 'agent' || (H.kind === 'static' && H.ref && H.ref.parked) ? 2 : 0;
+                over = H.kind === 'ped' || H.kind === 'officer' ? 1 : H.kind === 'vehicle' || H.kind === 'heli' || H.kind === 'agent' || (H.kind === 'static' && H.ref && H.ref.parked) ? 2 : 0;
             }
             this.over = over;
         }
@@ -436,7 +443,7 @@ export class Weapons {
             return;
         }
         it.mag--;
-        this.cool = 60 / st.rpm;
+        this.cool = Math.min(0, this.cool) + 60 / st.rpm;
         this.raiseHold = 1.6;
         if (this.raise < 0.6) { this.raise = 0.6; this.posePitch = -0.9 + (g.rig.pitch + 0.9) * this.raise; this.place(true); }
         const cam = g.camera;
@@ -449,14 +456,17 @@ export class Weapons {
         const heavy = st.dmg > 80, small = st.cls === 'pistol' || st.cls === 'revolver';
         let any = false;
         this.markNow = null;
-        for (let i = 0; i < st.pellets; i++) {
+        // a launcher: the round flies on its own (ordnance.js), no bullet is traced
+        const launch = st.launch && g.ordnance;
+        if (launch) g.ordnance.launch(this, st, _muz, _f);
+        for (let i = 0, np = launch ? 0 : st.pellets; i < np; i++) {
             const a = Math.random() * Math.PI * 2, r = Math.tan(spread * Math.sqrt(Math.random()));
             _d.copy(_f).addScaledVector(_r, Math.cos(a) * r).addScaledVector(_u, Math.sin(a) * r).normalize();
             this.live = true;
             const H = this.cast(_o.x, _o.y, _o.z, _d.x, _d.y, _d.z, st.range, this.hit);
             this.live = false;
             const far = H.kind ? H.t : Math.min(st.range, 160);
-            if (i < 4) this.fx.tracer(_muz.x, _muz.y, _muz.z, _o.x + _d.x * far, _o.y + _d.y * far, _o.z + _d.z * far, heavy ? 0.06 : 0.035, heavy ? 0.14 : 0.07);
+            if (i < 4 && !(this.bulk && (this.shots & 7))) this.fx.tracer(_muz.x, _muz.y, _muz.z, _o.x + _d.x * far, _o.y + _d.y * far, _o.z + _d.z * far, heavy ? 0.06 : 0.035, heavy ? 0.14 : 0.07);
             if (H.kind) { if (this.impact(H, _d.x, _d.y, _d.z, st.dmg, true)) any = true; }
         }
         this.shots++;
@@ -468,13 +478,13 @@ export class Weapons {
             if (g.settings.hitSound !== false) this.sound.marker(k);
         }
         // flash, sound, kick
-        if (!st.quiet) {
+        if (!st.quiet && !this.bulk) {
             this.fx.flash(_muz.x, _muz.y, _muz.z, _f.x, _f.y, _f.z, heavy ? 0.7 : small ? 0.28 : st.cls === 'shotgun' ? 0.5 : 0.42);
             const L1 = g.headLights[1];
             L1.position.copy(_muz); L1.target.position.copy(_muz).addScaledVector(_f, 10); L1.target.updateMatrixWorld();
             L1.angle = 1.25; L1.distance = 30; this.flashT = 0.07;
         }
-        this.sound.shot(voiceOf(this.gunDef), st.quiet);
+        if (!launch && (!this.bulk || g.realTime - (this.lastShotSound || -1) > 0.045)) { this.lastShotSound = g.realTime; this.sound.shot(voiceOf(this.gunDef), st.quiet); }
         const kick = st.recoil * RAD * (0.7 + 0.3 * (1 - this.aim)) * (g.roster ? g.roster.skillMul('shooting', 0.3) : 1);
         g.rig.kick(kick, (Math.random() - 0.5) * kick * 0.7);
         if (st.recoil > 3) g.rig.addShake(Math.min(0.5, st.recoil * 0.07));
@@ -608,6 +618,8 @@ export class Weapons {
                 H.nx = _ln.x; H.ny = _ln.y; H.nz = _ln.z;
             }
         }
+        // the police helicopter (crime/response.js)
+        { const R = g.crimes && g.crimes.response; if (R && R.heliTest) { const th = R.heliTest(ox, oy, oz, dx, dy, dz, best); if (th >= 0 && th < best) { best = th; H.kind = 'heli'; H.ref = R; H.nx = -dx; H.ny = -dy; H.nz = -dz; } } }
         // traffic (cars on rails: a box 4.7 by 1.9 by 1.45 m)
         if (g.traffic) {
             for (const a of g.traffic.agents) {
@@ -701,6 +713,7 @@ export class Weapons {
             return false;
         }
         if (H.kind === 'vehicle') { this.vehicleHit(H.ref, H, dx, dy, dz, dmg, mine); return true; }
+        if (H.kind === 'heli') { H.ref.heliHit(H, dmg, mine); return true; }
         if (H.kind === 'agent') {
             const a = H.ref;
             const car = g.traffic.toPhysics(a, g);
@@ -796,6 +809,7 @@ export class Weapons {
         if (g.mode === 'drive' && g.vehicle) g.exitVehicle(true);       // (whatever put him in a vehicle meanwhile)
         let best = null, bd = 1e12;
         for (const h of this.world.content.spots.hospitals || []) { const d = (h.x - P.x) ** 2 + (h.z - P.z) ** 2; if (d < bd) { bd = d; best = h; } }
+        if (g.property) best = g.property.wakeSpot(P, best);      // (a home that was bought, when it is nearer: property.js)
         if (best) {
             // the spot is at the kerb: step off the road onto the pavement
             const ox = -Math.cos(best.yaw), oz = Math.sin(best.yaw);
@@ -893,10 +907,11 @@ export class Weapons {
             el.panel.classList.toggle('hidden', !foot);
             if (foot) {
                 el.name.textContent = st.name;
-                el.mag.textContent = st.melee && !st.count ? '' : String(mag);
-                el.res.textContent = st.melee && st.count !== 'both' ? '' : ` / ${res}`;
-                el.mag.classList.toggle('low', !st.melee && mag <= Math.max(1, Math.floor(st.mag * 0.2)));
-                el.sub.textContent = rel ? 'Reloading...' : st.melee ? (g.crimes && this.gunDef ? g.crimes.tools.hint(st) : 'Tab: weapon wheel') : this.subLine();
+                // (an explosive: how many are in the pocket, and what the keys do with it: ordnance.js)
+                el.mag.textContent = st.ex ? String(res) : st.melee && !st.count ? '' : String(mag);
+                el.res.textContent = st.ex || (st.melee && st.count !== 'both') ? '' : ` / ${res}`;
+                el.mag.classList.toggle('low', st.ex ? res <= 0 : !st.melee && mag <= Math.max(1, Math.floor(st.mag * 0.2)));
+                el.sub.textContent = rel ? 'Reloading...' : st.ex && g.ordnance ? g.ordnance.hint(st) : st.melee ? (g.crimes && this.gunDef ? g.crimes.tools.hint(st) : 'Tab: weapon wheel') : st.launch && g.ordnance ? g.ordnance.launcherLine(st) : this.subLine();
                 const ctx = el.icon.getContext('2d');
                 ctx.clearRect(0, 0, el.icon.width, el.icon.height);
                 if (!this.spec) drawFist(ctx, 130, 4, 86, 62); else drawGun(ctx, this.spec, st.melee ? 70 : 6, 4, el.icon.width - (st.melee ? 76 : 12), el.icon.height - 8);

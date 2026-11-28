@@ -33,7 +33,7 @@ export const DEATH_CAUSES = {
     head: { len: 0.95, rag: 0.22, tone: 0.0, back: 0.6, up: 0.2 },
     chest: { len: 1.5, rag: 0.75, tone: 0.25, back: 1.3, up: 0.3 },
     legs: { len: 1.6, rag: 0.95, tone: 0.45, back: -0.7, up: 0.1 },
-    car: { len: 0.9, rag: 0.06, tone: 0.1, back: 0, up: 2.2 },
+    car: { len: 0.9, rag: 0, tone: 0.1, back: 0, up: 2.2 },
     explosion: { len: 1.4, rag: 0.1, tone: 0.0, back: 6, up: 4.5 },
     fall: { len: 0.8, rag: 0.12, tone: 0.2, back: 0.4, up: 0 },
     fire: { len: 2.6, rag: 1.9, tone: 0.5, back: 0.4, up: 0.2 },
@@ -227,7 +227,7 @@ export class Deaths {
             fig.solve();
             const l = Math.hypot(d.dx, d.dz) || 1, push = d.cause === 'car' ? Math.max(3, d.speed * 0.7) : C.back;
             const vx = d.dx / l * push, vz = d.dz / l * push;
-            if (pp.ragStart(e, fig, vx, C.up + (d.cause === 'car' ? d.speed * 0.12 : 0), vz, C.tone)) { fig.draw(); return true; }
+            if (pp.ragStart(e, fig, vx, C.up + (d.cause === 'car' ? d.speed * 0.12 : 0), vz, C.tone, { cause: d.cause, alive: false })) { fig.draw(); return true; }
         }
         // the clip (far away, before the hand-over, or with no ragdoll to be had)
         an.playUpperBody(null);

@@ -18,6 +18,7 @@ import { ROAD } from '../plan.js';
 import { FAC } from '../styles.js';
 import { localTools, pick } from './local.js';
 
+const ANCHORS = [['WALMART', 'TARGET'], ['TARGET', 'BEST BUY'], ['PUBLIX', 'HOME DEPOT'], ['WALMART', 'BEST BUY'], ['PUBLIX', 'TARGET']];
 const FOOD = ['BURGER BARN', 'TACO SHACK', 'CHICKEN COOP', "MCDONALD'S", 'BURGER KING', 'KFC', 'TACO BELL', "WENDY'S"];
 
 export function suburbanGenerators(G) {
@@ -36,7 +37,9 @@ export function suburbanGenerators(G) {
         cornice(m.x, m.z, m.w, m.d, g + 11, 0xd8d0c0);
         roofStuff(m.x, m.z, Math.min(m.w, 30), Math.min(m.d, 30), g + 11, false);
         // two anchor stores at the ends, a taller glass atrium in the middle with its name
-        for (const s of [-1, 1]) { const ab = lbox(F, s * (a / 2 - 14), v - 2, 28, b + 4, g, 14, FAC.CONCRETE, 1, { tint: 0.98 }); shopSigns(ab, g, [f]); }
+        // (the anchors are real big stores, by the mall's place: their signs in the stores' colours; data/chains.js)
+        const anchors = ANCHORS[Math.floor(Math.abs(q.x0 * 0.013 + q.z0 * 0.007)) % ANCHORS.length];
+        for (const s of [-1, 1]) { const ab = lbox(F, s * (a / 2 - 14), v - 2, 28, b + 4, g, 14, FAC.CONCRETE, 1, { tint: 0.98 }); const n0 = G.C.signs.length; shopSigns(ab, g, [f]); for (let k = n0; k < G.C.signs.length; k++) G.C.signs[k].idx = signOf(anchors[s < 0 ? 0 : 1]); }
         const at = lbox(F, 0, v - b / 2 + 6, 24, 14, g, 17, FAC.GLASS_TEAL, 1);
         void at;
         sign(wx(F, 0, v - b / 2 - 1.2), g + 12.5, wz(F, 0, v - b / 2 - 1.2), yawOut(F), 16, 2.6, signOf('MALL'));
@@ -70,6 +73,9 @@ export function suburbanGenerators(G) {
         const g = gAt(F, 0, v, a, b);
         const m = lbox(F, 0, v, a, b, g, hgt, style, 0, { tint: 1.02 });
         cornice(m.x, m.z, m.w, m.d, g + hgt, 0xd8d0c0);
+        // a portico on round columns over the entrance (world/kit/)
+        const pf = [[0, -1], [1, 0], [0, 1], [-1, 0]].findIndex((n) => Math.abs(n[0] + F.vx) < 0.01 && Math.abs(n[1] + F.vz) < 0.01);
+        if (pf >= 0) { const Wf = pf === 0 || pf === 2 ? m.w : m.d; G.kitFace(m, pf, Wf / 2, g, 0, { p: G.KP.portico, sx: Math.min(12, Wf * 0.45), on: false, rad: 7 }); }
         roofStuff(m.x, m.z, m.w, m.d, g + hgt, false);
         sign(wx(F, 0, v - b / 2 - 0.15), g + Math.min(hgt - 1.5, 7), wz(F, 0, v - b / 2 - 0.15), yawOut(F), Math.min(12, a * 0.5), 1.5, signOf(name));
         lpad(F, 0, 6, F.L - 4, 10, 'parking');
@@ -111,7 +117,7 @@ export function suburbanGenerators(G) {
             const m = lbox(F, u, v, a, b, g, hgt, pick(rng, [FAC.GLASS_BLUE, FAC.GLASS_TEAL, FAC.OFFICE, FAC.MODERN]), 0);
             cornice(m.x, m.z, m.w, m.d, g + hgt, 0xb8bcc0);
             roofStuff(m.x, m.z, m.w, m.d, g + hgt, false);
-            if (k === 0) sign(wx(F, u, v - b / 2 - 0.15), g + hgt - 1.6, wz(F, u, v - b / 2 - 0.15), yawOut(F), Math.min(10, a * 0.6), 1.4, signOf(pick(rng, ['OFFICE PARK', 'GENERAL ELECTRIC', 'AMAZON', 'MERIDIAN BANK'])));
+            if (k === 0) sign(wx(F, u, v - b / 2 - 0.15), g + hgt - 1.6, wz(F, u, v - b / 2 - 0.15), yawOut(F), Math.min(10, a * 0.6), 1.4, signOf(pick(rng, ['OFFICE PARK', 'GENERAL ELECTRIC', 'AMAZON', 'BAYSIDE SAVINGS'])));
         }
         for (let k = 0; k < 6; k++) ltree(F, rng.float(-F.L / 2 + 3, F.L / 2 - 3), rng.chance(0.5) ? 1.5 : F.Dp - 2, TREE.BROAD, rng.float(0.8, 1.1));
     }
@@ -124,6 +130,8 @@ export function suburbanGenerators(G) {
         const tg = gAt(F, 0, 7, 4.4, 4.4);
         lbox(F, 0, 7, 4.4, 4.4, tg, 15, FAC.RANCH, 0, { tint: 1.1 });
         lgable(F, 0, 7, 5, 5, tg + 15, 7, 0x3f4a55, true); lgable(F, 0, 7, 5, 5, tg + 15, 7, 0x3f4a55, false);
+        // near the player the tower's two crossed gables give way to a belfry and a spire (world/kit/)
+        G.kit({ p: G.KP.steeple, x: wx(F, 0, 7), y: tg + 15, z: wz(F, 0, 7), yaw: Math.atan2(-F.uz, F.ux), hideG: G.C.gables.slice(-2), on: false, rad: 4 });
         sign(wx(F, a / 2 + 4, 1.6), tg + 1.4, wz(F, a / 2 + 4, 1.6), yawOut(F), 3.2, 0.8, signOf('CHURCH'));
         if (F.L > 34) { lpad(F, -F.L / 4 - 3, F.Dp / 2, F.L / 2 - 10, F.Dp - 6, 'parking'); for (let k = 0; k < 6; k++) if (rng.chance(0.5)) parkedCar(wx(F, -F.L / 4 - 3, 6 + k * 3), wz(F, -F.L / 4 - 3, 6 + k * 3), yawAlong(F), undefined); }
         for (let k = 0; k < 3; k++) ltree(F, rng.float(a / 2 + 3, F.L / 2 - 2), rng.float(6, F.Dp - 3), TREE.BROAD, rng.float(0.9, 1.3));
