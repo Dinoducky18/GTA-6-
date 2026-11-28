@@ -35,6 +35,9 @@ const STEP_MS = 1.2;            // building and taking down in a frame, at most
 const PLAN_MS = 1.0;            // working out placements in a frame, at most
 const _cos = Math.cos, _sin = Math.sin;
 
+// vertices for a quality's budget, with room for the far units (pools, landmark tops) and the gaps before they are closed
+const slabCap = (k) => Math.ceil((k.tris + 9000) * 3 * 1.15);
+
 class Slab {
     constructor(cap) {
         this.cap = cap;
@@ -100,8 +103,9 @@ export class BuildingKit {
         this.farR = 400;
         this.q = KIT_Q.low;
         this.on = false;
-        const cap = Math.ceil(KIT_Q.ultra.tris * 3 * 1.15);
-        this.slab = new Slab(cap);
+        // (the buffer is sized for the quality's budget, and the pools and landmark tops beside it; made bigger, all at once,
+        // only if a higher quality is chosen in the menu)
+        this.slab = new Slab(slabCap(KIT_Q[city.quality.name] || KIT_Q.low));
         // (an instanced mesh of one: the very program of the street props' fields)
         this.mesh = new THREE.InstancedMesh(this.slab.geo, city.propMat, 1);
         this.mesh.setMatrixAt(0, new THREE.Matrix4());
@@ -131,6 +135,15 @@ export class BuildingKit {
         // (Very low has detail 1 and the name 'low': off there, and when the frame floor has taken the detail away, 0)
         const on = this.ready && k.tris > 0 && (q.detail ?? 2) >= 2;
         this.q = k;
+        if (slabCap(k) > this.slab.cap) {
+            // a bigger budget than the buffer holds: everything taken down, a new buffer, filled again over the next frames
+            this.clear();
+            this.filling = null;
+            const old = this.slab.geo;
+            this.slab = new Slab(slabCap(k));
+            this.mesh.geometry = this.slab.geo;
+            old.dispose();
+        }
         this.farR = this.farRadius(q);
         if (!on && this.on) this.clear(true);
         this.on = on;

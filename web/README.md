@@ -2893,7 +2893,8 @@ adds real geometry where the shader paints those features, near the player only 
 | Petrol station canopy (brand colour band, lit soffit), pumps, the shop's glass front | `lots_county.js petrol` |
 | Church belfry and spire, barn ridge ventilator and barn doors, civic portico (hospitals, police and fire stations), hangar door gantry, terminal sun fins, stadium roof girders, the pier's balustrade | their generators |
 | Garden pools' water | in the kit's mesh at every quality, as far out as the old pools field drew them (that field is gone when the kit is there) |
-| The clock tower's top (balustrade, lantern of arches with a bell, copper roof, finial) and Meridian Tower's crown of fins | one mesh of the landmarks' material, in place of the old cone roof |
+| The clock tower's top (balustrade, lantern of arches with a bell, copper roof, finial) and Meridian Tower's crown of fins | in the kit's mesh at every distance, in place of the old cone roof (`prepareLandmarks`) |
+| Masts with cross arms, a dish and guy wires | in place of the plain poles on tall roofs |
 
 **How it is drawn.** One mesh for the whole kit (`kit.js`): each building's pieces are copied, already placed, into a range
 of one shared buffer (as the roads share theirs), so the kit is one draw call however many pieces there are. It uses the
@@ -2903,14 +2904,16 @@ of a building), further out the simple ones (level 1), furthest the simple ones 
 AC units, vents, signs). Work a frame: at most 1 ms working out placements and 1.2 ms copying. The boxes a piece stands
 in for are left out of their own fields while it is there (`NearField.drop`). It casts no shadow (no extra shadow draw
 call; the pieces have their occlusion baked in). (Needs Discussion: shadows of balconies and cornices at Medium and up.)
+The clock tower's top and Meridian Tower's crown are kit pieces drawn at every distance and quality; while nothing else of
+the kit is near, the mesh's bounds are those two, so it is not drawn when they are out of view.
 
 | Quality | detailed to | drawn to | triangle budget |
 | --- | --- | --- | --- |
-| Very low | off | off | 0 (pools only) |
-| Low | 16 m | 75 m | 40,000 |
-| Medium | 30 m | 115 m | 75,000 |
-| High | 48 m | 165 m | 125,000 |
-| Ultra | 70 m | 230 m | 190,000 |
+| Very low | off | off | 0 (pools and the two landmark tops only) |
+| Low | 24 m | 75 m | 28,000 |
+| Medium | 32 m | 115 m | 60,000 |
+| High | 48 m | 165 m | 100,000 |
+| Ultra | 70 m | 230 m | 160,000 |
 
 The frame floor takes the kit away with the walls' detail (its `veg` step sets `quality.detail` to 0: `city.setQuality`
 turns the kit off, the plain boxes come back). Damage: a building that loses storeys keeps the pieces of what still stands,
@@ -2924,9 +2927,19 @@ positions, 8-bit normals and colours, `KHR_mesh_quantization`). `web/models/buil
 embeds it (`buildingKit()`, the block `nh-bkit`, `--no-bkit` leaves it out) and `world/kit/pieces.js` reads it at start-up.
 `preview_kit.py` renders a contact sheet of the pieces. Names and order: `world/kit/names.js` (new pieces go at the end).
 
+**Measured** (full build, software rendering, 640 x 360, `buildings_look.mjs`; before: the build this round started from).
+Low: triangles in view +1 % to +15 % (the kit's 28,000 at most), draw calls within the traffic's run-to-run spread (a downtown
+street 197 -> 193, the old quarter 177 -> 173, the clock tower 87 -> 78), texture memory 40.2 MB both, GPU geometries 1,648 ->
+1,604. High: triangles -10 % to +25 %, draw calls equal or lower in most views. `budget.mjs` (lite): mean draw calls equal or
+lower at every quality within the same spread. The kit is one draw call; the landmarks drawn with fewer calls at the same time
+(`landmarks.js mergePlaced`: the hillside sign's 12 letters and 24 posts, the smokestacks and their caps, the clock's faces and
+hands, the big wheel's rims and hub, the turning sign's faces, the coaster's rails and cars) give back 2 to 34 calls where they
+are in view. File: +0.57 MB (`kit.glb`, 397 KB). Programs: unchanged, none compiled in play. The kit's buffer: sized for the
+quality's budget (about 2.6 MB at Low), made bigger only when a higher quality is chosen.
+
 **Tests.** `districts.mjs` (node) reads the model file and checks every piece, and checks the generators' records and the
 rules' placements in seven chunks (finite, near their building); `floorgame.mjs` checks the kit follows the floor's ladder;
-`buildings_look.mjs` prints the kit's numbers per view (`kit`: buildings, pieces, triangles) and has two new groups,
+`buildings_look.mjs` (default groups now include `landmarks` and `special`) prints the kit's numbers per view (`kit`: buildings, pieces, triangles) and has two new groups,
 `landmarks` (Meridian Tower, the clock tower, the terminal, the stadium, the pier from 30 and 300 m, day and night) and
 `special` (petrol station, barn, church, hangar, hospital, police from 5 and 30 m), and a list of each view's draw calls
 by mesh (`calls`).
@@ -2945,6 +2958,7 @@ node web/test/buildings.mjs                 # only the buildings checks, on the 
 node web/test/bperf.mjs low street          # draw calls, triangles, heap: street, shop, tower, collapse (one a run)
 node web/test/bprograms.mjs low             # shader programs the buildings compile during play (none)
 node web/test/buildings_look.mjs --q low    # the look of the walls, roofs and skyline per quality (full build): pictures, facade looks, roof props, cost; --groups gen for the generator's numbers in node
+python web/tools/blender/buildings/make_kit.py && node web/tools/blender/buildings/pack_kit.mjs   # the building kit's models (Blender's bpy module), then made small: web/models/buildings/kit.glb
 node web/test/weather.test.mjs              # the weather simulation over many game days, no browser
 node web/test/weather.mjs                   # weather and disasters in Chromium (the smoke test runs the same checks); --gallery for pictures, --perf and --hitch for numbers
 NH_HTML=web/dist/SBS-SandboxSimulator-lite.html node web/test/smoke.mjs    # the same test on the lite build
