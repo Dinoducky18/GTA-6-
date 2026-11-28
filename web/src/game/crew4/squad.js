@@ -197,7 +197,8 @@ export class Squad {
     }
     hurt(m, dmg, from) {
         if (m.down || m.out) return;
-        const k = 1 - 0.25 * (m.sk.strength || 0);
+        // (strength: a little less; on a loud job the crew wears body armour: two thirds)
+        const k = (1 - 0.25 * (m.sk.strength || 0)) * (this.wentLoud ? 0.65 : 1);
         m.hp -= dmg * k * (this.mateDmgMul || 1);
         const st = this.statOf(m.i);
         st.taken += dmg * k;
@@ -258,7 +259,7 @@ export class Squad {
         const t0 = performance.now();
         const g = this.game;
         this.sight.frame(dt);
-        this.cover.step(36);
+        this.cover.step(36, 0.6);
         // the player's trail
         const P = g.playerPos();
         const last = this.trail[this.trail.length - 1];
@@ -300,8 +301,12 @@ export class Squad {
         for (const dn of downs) {
             if (this.mates.some((m) => m.revive === dn.who)) continue;
             let best = null, bd = 1e9;
+            // (the driver leaves the car only when nobody else is left on their feet to go)
+            const onFoot = this.mates.filter((x) => !x.down && !x.out && !x.car && !x.revive).length;
             for (const m of this.mates) {
-                if (m.down || m.out || m.car || m.revive || m === dn.who) continue;
+                if (m.down || m.out || m.revive || m === dn.who) continue;
+                if (m.car && (onFoot > 0 || (dn.who === 'player' ? false : !this.mates.every((x) => x === m || x.down || x.out)))) continue;
+                if (m.car) { m.car = null; m.x += 2; m.task = null; m.leftCar = true; }
                 const locked = m.task && (m.task.kind === 'hack' || m.task.kind === 'car') && downs.length < 2 && this.mates.filter((x) => !x.down && !x.out && !x.car).length > 1;
                 const d = Math.hypot(m.x - dn.x, m.z - dn.z) + (locked ? 60 : 0) + (m.hp < 35 ? 25 : 0);
                 if (d < bd) { bd = d; best = m; }
@@ -313,12 +318,14 @@ export class Squad {
             for (const [f] of this.known) {
                 if (!f.alive || f.supp === undefined || f.supp < 0.7 || !f.cover) continue;
                 if (this.mates.some((m) => m.flank && m.flank.f === f)) continue;
-                const free = this.mates.filter((m) => !m.down && !m.out && !m.car && !m.revive && !m.flank && m.hp > 50 && (!m.task || m.task.kind === 'follow' || m.task.kind === 'goto'));
+                // (the one who goes round: healthy, not under fire, a fair shot, free of a task)
+                const free = this.mates.filter((m) => !m.down && !m.out && !m.car && !m.revive && !m.flank && m.hp > 50 && now - m.shotAtT > 2 && (m.supp || 0) < 0.3 && (m.sk.shooting || 0) >= 0.4 && (!m.task || m.task.kind === 'follow' || m.task.kind === 'goto'));
                 if (!free.length) break;
                 const pt = this.flankPoint(f);
                 if (!pt) continue;
                 free.sort((a, b) => Math.hypot(a.x - pt.x, a.z - pt.z) - Math.hypot(b.x - pt.x, b.z - pt.z));
                 const fl = free[0];
+                if (Math.hypot(fl.x - pt.x, fl.z - pt.z) > 16 || !this.reach(fl, pt)) continue;
                 fl.flank = { f, x: pt.x, z: pt.z, t: now, pt };
                 pt.by = fl;
                 this.stats.flanks++;
@@ -340,6 +347,7 @@ export class Squad {
             }
             if (f.kind === 'swat' && !this.swatSaid) { this.swatSaid = true; const m = this.anyMate(); if (m) this.say(m, 'swat', 1); }
         }
+        if (this.fightOn()) this.fightT = now;
         if (this.hadFight && !this.fightOn() && this.mates.length) { this.hadFight = false; const m = this.anyMate(); if (m) this.say(m, 'clear', 0); }
         if (this.fightOn()) this.hadFight = true;
         // ammunition for the player, when the player is low and it is calm
@@ -430,6 +438,8 @@ export class Squad {
                 m.action = 'revive';
                 m.goal = { x: tp.x + 0.6, z: tp.z + 0.4 };
                 m.run = true;
+                const left = who === 'player' ? (this.playerDown ? this.playerDown.t : 0) : who.downT;
+                if (d > 3 && underFire && m.supp > 0.5 && left > 15 && !(m.smokes > 0)) { this.coverNear(m, tp.x, tp.z, 8, P); this.chooseTarget(m, th, P, fight); return; }
                 // smoke to cover the run when they are shooting at the downed one
                 if (d > 6 && fight && m.smokes > 0 && this.known.size >= 2 && now - this.nadeT > 6) this.throwAt(m, 'smoke', (m.x + tp.x) / 2, (m.z + tp.z) / 2);
                 this.chooseTarget(m, th, P, fight);
@@ -456,7 +466,15 @@ export class Squad {
             // empty: reload, in cover if there is any near
             if (m.mag <= 0 && m.reloadT <= 0) this.startReload(m);
             // hurt and shot at: fall back
-            if (hurt && underFire) { m.action = 'retreat'; this.takeCover(m, P, true); return; }
+            if (hurt && underFire) {
+                // one safer place further back, then hold it (not a new one every think)
+                m.action = 'retreat';
+                if (!m.retreatPt || m.retreatPt !== m.coverPt) { this.takeCover(m, P, true); m.retreatPt = m.coverPt; }
+                else { this.coverNear(m, m.coverPt.x, m.coverPt.z, 4, P); }
+                this.chooseTarget(m, th, P, fight);
+                return;
+            }
+            m.retreatPt = null;
             // flanking
             if (m.flank) {
                 const f = m.flank.f;
@@ -469,14 +487,15 @@ export class Squad {
                 if (grp) { this.throwAt(m, 'frag', grp.x, grp.z); }
             }
             // orders that say where to be
-            if (this.order === 'hold' && m.holdAt) { m.action = 'hold'; this.coverNear(m, m.holdAt.x, m.holdAt.z, 6, P); return; }
+            if (this.order === 'hold' && m.holdAt) { m.action = 'hold'; this.coverNear(m, m.holdAt.x, m.holdAt.z, 10, P); return; }
             if (this.order === 'regroup' && this.carAt) { m.action = 'regroup'; m.goal = this.carSpot(m); m.run = true; return; }
             m.action = 'fight';
             this.takeCover(m, P, false);
             return;
         }
-        // ---- 5 calm: the order of the moment
+        // ---- 5 calm: the order of the moment (a fight that stopped less than four seconds ago: stay put)
         m.target = null; m.suppressing = null;
+        if (now - (this.fightT || -99) < 4 && m.coverPt && m.coverPt.by === m && !(task && task.kind === 'goto')) { m.goal = { x: m.coverPt.x, z: m.coverPt.z }; m.action = 'wait'; return; }
         if (m.mag < m.arm.mag * 0.5 && m.reloadT <= 0) this.startReload(m);
         if (m.flank) { if (m.flank.pt) m.flank.pt.by = null; m.flank = null; }
         if (this.order === 'hold' || this.order === 'cover') { m.action = this.order; const at = m.holdAt || m; if (this.order === 'cover') this.coverNear(m, m.x, m.z, 10, P); else m.goal = { x: at.x, z: at.z }; return; }
@@ -500,7 +519,8 @@ export class Squad {
             // keep the hostages down: stand where they can all be seen, turn to the one moving
             m.action = 'guard';
             const d = Math.hypot(task.x - m.x, task.z - m.z);
-            if (fight && underFire && m.hp < 50) { this.coverNear(m, task.x, task.z, 6, P); this.chooseTarget(m, th, P, fight); return true; }
+            // (a fight, or one that went quiet less than six seconds ago: from cover near the spot)
+            if (fight || g.realTime - (this.fightT || -99) < 6) { this.coverNear(m, task.x, task.z, 7, P); this.chooseTarget(m, th, P, fight); return true; }
             m.goal = d > 0.6 ? { x: task.x, z: task.z } : null; m.run = d > 6;
             if (fight) this.chooseTarget(m, th, P, fight); else { m.target = null; m.faceYaw = task.watchYaw !== undefined ? task.watchYaw : m.faceYaw; }
             return true;
@@ -509,15 +529,33 @@ export class Squad {
             const d = Math.hypot(task.x - m.x, task.z - m.z);
             m.action = 'hack';
             // pinned at the vault: down behind the nearest cover until it eases
-            if (underFire && m.supp > 0.55) { m.hacking = false; this.coverNear(m, task.x, task.z, 4, P); if (fight) this.chooseTarget(m, th, P, fight); return true; }
+            // shots coming in: is the panel itself hidden from the one shooting? (a real ray)
+            if (underFire) {
+                const k0 = m.shotBy && m.shotBy.x !== undefined ? m.shotBy : null;
+                const exposed = k0 && this.sight.see(`v${task.x | 0},${task.z | 0}>${k0.id}`, k0.x, (k0.y || 0) + 1.5, k0.z, task.x, m.y + 0.9, task.z, 0.8, false);
+                if (exposed || m.supp > 0.5 || m.hp < 45) m.pinUntil = this.game.realTime + 2;
+            }
+            if (this.game.realTime < (m.pinUntil || 0)) {
+                // the panel itself hidden from whoever is shooting: keep working, down at the panel;
+                // exposed there: to the nearest cover until it eases (the vault waits)
+                const k = m.shotBy && m.shotBy.x !== undefined ? m.shotBy : this.mainThreat(m);
+                const hidden = !k || !this.sight.see(`v${task.x | 0},${task.z | 0}>${k.id}`, k.x, (k.y || 0) + 1.5, k.z, task.x, m.y + 0.9, task.z, 1.0, true);
+                if (hidden && m.hp >= 45) { m.goal = d > 0.5 ? { x: task.x, z: task.z } : null; m.crouchHold = true; m.hacking = d < 1.2; m.faceYaw = task.yaw; m.target = null; return true; }
+                m.hacking = false;
+                this.coverNear(m, task.x, task.z, 4, P);
+                if (fight) this.chooseTarget(m, th, P, fight);
+                return true;
+            }
+            m.crouchHold = false;
             m.goal = d > 0.5 ? { x: task.x, z: task.z } : null; m.run = d > 6;
             m.hacking = d < 1.2; m.faceYaw = task.yaw; m.target = null;
             return true;
         }
         if (task.kind === 'bag') {
-            // to the next bag, or to the car with what is carried
+            // to the next bag (under fire and still far from it: the nearest cover first)
             m.action = 'bag';
             const b = task.at;
+            if (fight && underFire && b && Math.hypot(b.x - m.x, b.z - m.z) > 3 && m.supp > 0.3) { this.coverNear(m, m.x, m.z, 6, P); this.chooseTarget(m, th, P, fight); return true; }
             if (b) { m.goal = { x: b.x, z: b.z }; m.run = true; }
             if (fight) this.chooseTarget(m, th, P, fight);
             return true;
@@ -578,17 +616,30 @@ export class Squad {
     }
     coverNear(m, ax, az, r, P, back = false) {
         const now = this.game.realTime;
-        // keep good cover: it still shelters from every known enemy
-        if (m.coverPt && m.coverPt.by === m && !back && now - (m.coverT || 0) < 4 && this.sheltered(m.coverPt) >= 0.7 && Math.hypot(m.coverPt.x - ax, m.coverPt.z - az) < r + 3) { m.goal = { x: m.coverPt.x, z: m.coverPt.z }; m.run = Math.hypot(m.coverPt.x - m.x, m.coverPt.z - m.z) > 3; return; }
+        // keep the cover it has while a real ray says it still hides the crouched chest from
+        // whoever is shooting at it (or the main enemy): checked every 0.8 s, no moving for nothing
+        const cp = m.coverPt;
+        if (cp && cp.by === m && !back && Math.hypot(cp.x - ax, cp.z - az) < r + 3) {
+            const k = m.shotBy && m.shotBy.x !== undefined && (m.shotBy.alive !== false && m.shotBy.mode !== 'dead') ? m.shotBy : this.mainThreat(m);
+            if (k && now - (m.coverChk || 0) > 0.8) {
+                m.coverChk = now;
+                const ok = !this.sight.see(`c${cp.x | 0},${cp.z | 0}>${k.id}`, k.x, (k.y || 0) + 1.5, k.z, cp.x, cp.y + 0.9, cp.z, 0.8, true);
+                m.coverBad = ok ? 0 : (m.coverBad || 0) + 1;
+                m.coverOK = m.coverBad < 2;          // (seen twice running: time to move)
+            }
+            if (m.coverOK !== false) { m.goal = { x: cp.x, z: cp.z }; m.run = Math.hypot(cp.x - m.x, cp.z - m.z) > 3; return; }
+        }
         const list = this.cover.near(ax, az, r, this.tmp);
         let best = null, bs = -1e9;
         const aim = this.playerAim();
         let n = 0;
+        const top = this.topC || (this.topC = []);
+        top.length = 0;
         for (const p of list) {
             if (p.by && p.by !== m && now - p.byT < 20) continue;
             let s = this.sheltered(p) * 10;
             const dm = Math.hypot(p.x - m.x, p.z - m.z);
-            s -= dm * 0.18;
+            s -= dm * (this.game.realTime - m.shotAtT < 1.5 ? 0.45 : 0.18);       // (shot at: the nearest shelter, not the best one across the open)
             s -= Math.max(0, Math.hypot(p.x - ax, p.z - az) - 6) * 0.25;
             const dp = Math.hypot(p.x - P.x, p.z - P.z);
             if (dp < 1.6) s -= 6;                          // (not on top of the player, not in the doorway they are in)
@@ -596,25 +647,57 @@ export class Squad {
             if (back) { let dk = 0; for (const [, k] of this.known) dk += Math.hypot(p.x - k.x, p.z - k.z); s += dk / Math.max(1, this.known.size) * 0.2; }
             // a line to shoot from when standing (the guess: the probes do not shelter towards the target's side at head height)
             if (m.target && m.target.x !== undefined && !this.cover.shelters(p, m.target.x, m.target.z)) s -= 2;
-            if (s > bs) { bs = s; best = p; }
-            if (++n > 80) break;
+            p._s = s;
+            if (top.length < 4 || s > top[top.length - 1]._s) { top.push(p); top.sort((a, b) => b._s - a._s); if (top.length > 4) top.pop(); }
+            if (++n > 90) break;
+        }
+        // real rays for the best few, against the (up to) three most dangerous enemies known:
+        // the one that hides the crouched chest from most of them (ties: the better guess)
+        best = top[0] || null;
+        if (this.known.size && top.length) {
+            const ks = this.dangerous(m, 3);
+            const hides = (p) => { let h = 0; for (const k of ks) if (!this.sight.see(`c${p.x | 0},${p.z | 0}>${k.id}`, k.x, (k.y || 0) + 1.5, k.z, p.x, p.y + 0.9, p.z, 1.2, true)) h++; return h; };
+            let bh = -1;
+            for (const p of top) {
+                if (p.badFor === m && now - p.badT < 15) continue;          // (could not be reached lately)
+                if (!this.reach(m, p)) continue;
+                const h = hides(p); if (h > bh) { bh = h; best = p; }
+            }
+            // the cover it has, unless the new one hides it from more of them (no running between two equally poor places)
+            const cur = m.coverPt && m.coverPt.by === m && !back ? m.coverPt : null;
+            if (cur && Math.hypot(cur.x - ax, cur.z - az) < r + 3 && hides(cur) >= bh) { m.coverOK = true; m.coverBad = 0; m.coverChk = now; m.goal = { x: cur.x, z: cur.z }; m.run = Math.hypot(cur.x - m.x, cur.z - m.z) > 3; return; }
         }
         if (best) {
-            // a real ray for the choice: from the main enemy to the crouched chest at that point
-            const k = this.mainThreat(m);
-            if (k && !back) {
-                const ok = !this.sight.see(`c${best.x | 0},${best.z | 0}>${k.id}`, k.x, k.y + 1.5, k.z, best.x, best.y + 0.9, best.z, 1.0, true);
-                if (!ok) best.byT = now - 18;       // (seen from there after all: someone else may still use it later)
-            }
             if (m.coverPt && m.coverPt !== best && m.coverPt.by === m) m.coverPt.by = null;
             best.by = m; best.byT = now;
-            m.coverPt = best; m.coverT = now;
+            m.coverPt = best; m.coverT = now; m.coverOK = true; m.coverChk = now; m.coverBad = 0;
             m.goal = { x: best.x, z: best.z };
             m.run = Math.hypot(best.x - m.x, best.z - m.z) > 3;
         } else {
             // nothing: stay near the anchor, off the line of fire
             m.goal = { x: ax + Math.sin(m.i * 2.1) * 3, z: az + Math.cos(m.i * 2.1) * 3 };
         }
+    }
+    // Can m walk to p in a straight line? (a ray at knee height, stopping short of the point:
+    // a cover point pressed against a planter is reached from the near side, not through it)
+    reach(m, p) {
+        const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz);
+        if (d < 1.2) return true;
+        const k = (d - 0.8) / d;
+        return this.sight.see(`r${m.id}${p.x | 0},${p.z | 0}:${Math.round(m.x)},${Math.round(m.z)}`, m.x, m.y + 0.5, m.z, m.x + dx * k, p.y + 0.5, m.z + dz * k, 1.5, true);
+    }
+    // the enemies that matter most to m now: shooting at it, shooting at the crew, near
+    dangerous(m, n) {
+        const now = this.game.realTime, out = this.dang || (this.dang = []);
+        out.length = 0;
+        for (const [f] of this.known) {
+            if (f.alive === false || f.mode === 'dead') continue;
+            f._d = (m.shotBy === f ? 50 : 0) + (now - (f.lastShotT || -9) < 2 ? 20 : 0) - Math.hypot(f.x - m.x, f.z - m.z);
+            out.push(f);
+        }
+        out.sort((a, b) => b._d - a._d);
+        if (out.length > n) out.length = n;
+        return out;
     }
     mainThreat(m) { const t = m.target; if (t && t.x !== undefined) return t; for (const [f] of this.known) return f; return null; }
     // share of the known enemies a point is sheltered from (the probes' guess)
@@ -765,6 +848,14 @@ export class Squad {
                 return;
             }
         }
+        // (a record of where each one decided to go, and why: the tests read it)
+        if (m.goal && (!m.lastGoal || Math.hypot(m.goal.x - m.lastGoal.x, m.goal.z - m.lastGoal.z) > 1.5)) {
+            const why = m.action + (m.coverPt && m.goal.x === m.coverPt.x ? ':cover' : '') + (now - m.shotAtT < 1 ? ':fire' : '');
+            const dg = this.moves || (this.moves = {});
+            dg[m.name] = dg[m.name] || {};
+            dg[m.name][why] = (dg[m.name][why] || 0) + 1;
+            m.lastGoal = { x: m.goal.x, z: m.goal.z };
+        }
         // the move
         let speed = m.run ? 4.3 : 1.7;
         if (m.bags > 0) speed *= Math.max(0.45, 1 - m.bags * this.bagKg / 150);
@@ -777,18 +868,20 @@ export class Squad {
             for (const o of this.mates) if (o !== m && !o.car && !o.down) others.push(o);
             others.push(g.playerPos());
             const d = walk(g, m, m.goal.x, m.goal.z, speed, dt, others);
-            m.moving = d > 0.3;
+            // (arrived: within 0.6 m of a cover point pressed against a planter is there)
+            m.moving = d > (m.coverPt && m.goal.x === m.coverPt.x && m.goal.z === m.coverPt.z ? 0.6 : 0.3);
             if (!m.moving) m.goal = null;
         }
         // stuck: a detour, then (out of the camera's view) next to the player
         const s = stuck(m, dt, m.moving);
+        if (s > 2 && m.coverPt && m.goal && m.goal.x === m.coverPt.x) { m.coverPt.badFor = m; m.coverPt.badT = now; m.coverPt.by = null; m.coverPt = null; m.coverOK = false; m.thinkT = 0; m.stuckT = 0; }
         if (s > 3 && !m.detour) { m.detour = true; const a = Math.random() * 6.283; m.goal = { x: m.x + Math.cos(a) * 3, z: m.z + Math.sin(a) * 3 }; }
         if (s > 8) this.unstick(m);
         if (s === 0) m.detour = false;
         // the stance: down in cover, up to fire
         const inCover = m.coverPt && Math.hypot(m.coverPt.x - m.x, m.coverPt.z - m.z) < 1.0;
         m.peekT = Math.max(0, (m.peekT || 0) - dt);
-        m.crouch = !m.moving && (m.action === 'hack' || m.action === 'overwatch' || (inCover && (m.reloadT > 0 || m.peekT <= 0 || m.supp > 0.7)) || (m.action === 'stack' && m.stacked));
+        m.crouch = !m.moving && (m.action === 'hack' || m.crouchHold || m.action === 'overwatch' || (inCover && (m.reloadT > 0 || m.peekT <= 0 || m.supp > 0.7)) || (m.action === 'stack' && m.stacked));
         // facing: the target, else the way of the move, else the task's way
         const T = m.target;
         let tp = null;
@@ -802,12 +895,17 @@ export class Squad {
         } else if (m.moving && m.yawMove !== undefined) this.face(m, m.yawMove, dt);
         else if (m.faceYaw !== undefined) this.face(m, m.faceYaw, dt);
         // the stats: under fire, and behind cover while under fire
-        if (now - m.shotAtT < 1.0) {
-            st.underFire += dt;
+        m.sampT = (m.sampT || 0) - dt;
+        if (now - m.shotAtT < 1.0 && m.sampT <= 0) {
+            // (a sample every 0.2 s, with a ray of its own: the measure does not use the crew's sight budget)
+            m.sampT = 0.2;
+            st.underFire += 0.2;
             const by = m.shotBy;
             let covered = false;
-            if (by && by.x !== undefined) covered = !this.sight.see(`${m.id}<${by.id || 'o'}`, by.x, (by.y || 0) + 1.5, by.z, m.x, m.y + (m.crouch ? 0.95 : 1.3), m.z, 0.3, false);
-            if (covered) st.covered += dt; else st.exposedT += dt;
+            // (at a cover point the body is behind it, firing over it included: the chest at 0.95 m; in the open 1.3 m)
+            const atCover = m.coverPt && Math.hypot(m.coverPt.x - m.x, m.coverPt.z - m.z) < 1.0;
+            if (by && by.x !== undefined) covered = g.world.colliders.raycast(by.x, (by.y || 0) + 1.5, by.z, m.x, m.y + (m.crouch || atCover ? 0.95 : 1.3), m.z, 0.5) < 1;
+            if (covered) st.covered += 0.2; else { st.exposedT += 0.2; st.exposedBy = st.exposedBy || {}; st.exposedBy[m.moving ? 'moving' : m.action] = +((st.exposedBy[m.moving ? 'moving' : m.action] || 0) + 0.2).toFixed(1); }
         }
     }
     face(m, yaw, dt) { m.yaw += wrap(yaw - m.yaw) * Math.min(1, dt * 9); }
@@ -820,6 +918,9 @@ export class Squad {
         if (m.reloadT > 0 || m.throwT > 0 || m.action === 'hack' && m.hacking) return;
         m.fireT -= dt;
         if (m.fireT > 0) return;
+        // in cover with rounds coming in: stay down a moment and come up between their shots
+        const inCover = m.coverPt && Math.hypot(m.coverPt.x - m.x, m.coverPt.z - m.z) < 1.0;
+        if (inCover && m.burstLeft <= 0 && g.realTime - m.shotAtT < 0.45 && (m.supp || 0) > 0.3) { m.fireT = 0.35; return; }
         const seen = m.sees || T['seen' + m.i];
         const suppressing = m.suppressing === T || this.focus === T;
         if (!seen && !suppressing) { m.fireT = 0.3; return; }
@@ -1022,8 +1123,8 @@ export class Squad {
         const out = {};
         for (const m of this.mates) {
             const s = this.statOf(m.i);
-            out[m.name] = { role: m.role, hp: Math.round(m.hp), down: m.down, out: m.out, underFire: +s.underFire.toFixed(1), covered: +s.covered.toFixed(1), coverShare: s.underFire > 0.5 ? +(s.covered / s.underFire).toFixed(2) : null, dealt: Math.round(s.dealt), taken: Math.round(s.taken), kills: s.kills, shots: s.shots, hits: s.hits, reloads: s.reloads, reloadsInCover: s.reloadsInCover };
+            out[m.name] = { role: m.role, hp: Math.round(m.hp), down: m.down, out: m.out, underFire: +s.underFire.toFixed(1), covered: +s.covered.toFixed(1), coverShare: s.underFire > 0.5 ? +(s.covered / s.underFire).toFixed(2) : null, dealt: Math.round(s.dealt), taken: Math.round(s.taken), kills: s.kills, shots: s.shots, hits: s.hits, reloads: s.reloads, reloadsInCover: s.reloadsInCover, exposedBy: s.exposedBy || {} };
         }
-        return { mates: out, ...this.stats, mates_: undefined, ms: { avg: this.ms.n ? +(this.ms.sum / this.ms.n).toFixed(3) : 0, max: +this.ms.max.toFixed(2) }, sight: { ...this.sight.stats } };
+        return { ...this.stats, mates: out, moves: this.moves || {}, ms: { avg: this.ms.n ? +(this.ms.sum / this.ms.n).toFixed(3) : 0, max: +this.ms.max.toFixed(2) }, sight: { ...this.sight.stats } };
     }
 }

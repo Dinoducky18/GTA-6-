@@ -19,7 +19,7 @@ export class Sight {
     constructor(game) {
         this.game = game;
         this.cache = new Map();
-        this.budget = 14;            // new ray casts a frame
+        this.budget = 22;            // new ray casts a frame
         this.left = this.budget;
         this.stats = { casts: 0, hits: 0, frames: 0, starved: 0 };
         this.t = 0;
@@ -88,19 +88,22 @@ export class CoverMap {
         this.busy = false;
     }
     // Find the cover round (x, z): a grid of candidates, probed `per` a frame from now on.
-    begin(x, z, r = 30) {
+    // (seeds: [x, z, ...] candidates probed first: beside the cover the job put down)
+    begin(x, z, r = 30, seeds = null) {
         this.pts.length = 0;
         this.cx = x; this.cz = z; this.cy = this.game.world.groundAt(x, z, 500);
-        const q = [];
+        const q = seeds ? seeds.slice() : [];
         for (let gz = -r; gz <= r; gz += 2) for (let gx = -r; gx <= r; gx += 2) if (gx * gx + gz * gz <= r * r) q.push(x + gx, z + gz);
         this.queue = q; this.qi = 0; this.busy = true;
     }
     // A cover point added by hand (beside a cover block the job put down, by the getaway car).
     add(x, z, mask) { const y = this.game.world.groundAt(x, z, this.cy + 4); this.pts.push({ x, y, z, mask, by: null, byT: 0 }); }
-    step(per = 40) {
+    // (per: the most candidates a frame; ms: stop once this much time has gone)
+    step(per = 40, ms = 0.6) {
         if (!this.busy) return;
-        const g = this.game, cols = g.world.colliders;
+        const g = this.game, cols = g.world.colliders, t0 = performance.now();
         for (let n = 0; n < per && this.qi < this.queue.length; n++) {
+            if ((n & 3) === 3 && performance.now() - t0 > ms) break;
             const x = this.queue[this.qi++], z = this.queue[this.qi++];
             const y = g.world.groundAt(x, z, this.cy + 4);
             if (Math.abs(y - this.cy) > 3) continue;

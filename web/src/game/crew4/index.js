@@ -29,6 +29,7 @@ import { Getaway } from './driver.js';
 import { Orders } from './orders.js';
 import { installFourBoard } from './board.js';
 import { inside } from './tactics.js';
+import { ROAD_BY_ID } from '../../world/plan.js';
 
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -208,37 +209,70 @@ export class Four {
         const g = this.game, cols = g.world.colliders;
         const tt = t || g.playerPos();
         const ty = g.world.groundAt(tt.x, tt.z, 500);
-        // the building's side: the nearer wall of the two across the road
-        const yaw = tt.yaw || 0, px = Math.cos(yaw), pz = -Math.sin(yaw);
-        let best = null;
-        for (const s of [1, -1]) {
-            const ex = tt.x + px * s * 22, ez = tt.z + pz * s * 22;
-            const f = cols.raycast(tt.x, ty + 1.2, tt.z, ex, ty + 1.2, ez, 2);
-            if (f < 1 && (!best || f < best.f)) best = { f, s };
+        // the building's door and the way out of it: the crime place's own (a bank of
+        // crime/places.js knows its door), else the nearer building wall across the road
+        // (a wall: a collider of some size, not a lamp post, a tree or a parked car)
+        let D, nx, nz;
+        const pl = tt.place;
+        if (pl && pl.out && Number.isFinite(pl.x)) {
+            const ol = Math.hypot(pl.out.x, pl.out.z) || 1;
+            nx = pl.out.x / ol; nz = pl.out.z / ol;
+            D = { x: pl.x + nx * 0.7, z: pl.z + nz * 0.7 };
+        } else {
+            const yaw = tt.yaw || 0, px = Math.cos(yaw), pz = -Math.sin(yaw);
+            const H = {};
+            let best = null;
+            for (const sg of [1, -1]) {
+                let from = 0;
+                for (let k = 0; k < 5; k++) {
+                    const t2 = cols.rayHit(tt.x + px * sg * from, ty + 1.2, tt.z + pz * sg * from, px * sg, 0, pz * sg, 24 - from, H, false);
+                    const c = H.col;
+                    if (!c) break;
+                    const big = (c.type === 0 || c.type === 2) && Math.min(c.hx, c.hz) > 1.2 && !c.parked && !c.prop && !c.four && c.y1 - c.y0 > 2.5;
+                    if (big) { const d = from + t2; if (!best || d < best.d) best = { d, sg }; break; }
+                    from += t2 + 0.6;
+                    if (from > 23) break;
+                }
+            }
+            const sg = best ? best.sg : 1, wd = best ? best.d : 9;
+            nx = -px * sg; nz = -pz * sg;
+            D = { x: tt.x - nx * (wd - 0.7), z: tt.z - nz * (wd - 0.7) };
         }
-        const s = best ? best.s : 1, wd = best ? best.f * 22 : 9;
-        const nx = -px * s, nz = -pz * s;                    // out of the building
-        const D = { x: tt.x - nx * (wd - 0.7), z: tt.z - nz * (wd - 0.7) };
         D.y = g.world.groundAt(D.x, D.z, ty + 3);
         const tx = -nz, tz = nx;                             // along the wall
         const at = (a, b) => ({ x: D.x + tx * a + nx * b, z: D.z + tz * a + nz * b, y: D.y });
-        const L = at(0, 5.5);
+        // how deep the pavement is in front of the door (the road's own width: the planters stay
+        // off the carriageway and its parking lane, where the getaway car pulls in)
+        let depth = 6;
+        const rn = g.world.plan.nearestRoad(D.x, D.z, 60);
+        if (rn) { const cls = ROAD_BY_ID[rn.edge.cls] || ROAD_BY_ID[1]; const kd = rn.dist - cls.width / 2; if (kd > 0) depth = Math.max(2.6, Math.min(6.5, kd - 0.6)); }
+        const kb = depth / 6.5;
+        const L = at(0, 3.2 * kb);
         const site = {
             t: tt, D, L, nx, nz, tx, tz, at,
-            V: at(1.6, 0.9), G: at(-3.5, 4.5),
+            V: at(1.4, 0.9), G: at(-3.3, 3.8 * kb), depth,
             inYaw: Math.atan2(-nx, -nz), outYaw: Math.atan2(nx, nz),
-            slots: [at(-1.2, 0.6), at(1.3, 0.6), at(-2.1, 0.6)].map((q) => ({ ...q, yaw: Math.atan2(D.x - q.x, D.z - q.z) })),
+            slots: [at(-1.0, -0.25), at(1.0, -0.25), at(-1.8, -0.25)].map((q) => ({ ...q, yaw: Math.atan2(D.x - q.x, D.z - q.z) })),
         };
         // cover in front of the door (planters), then the cover map round it all
         this.propsK.hide();
-        const spots = [[-4.2, 3], [4.2, 3.2], [-7.5, 6.5], [7.2, 6.8], [0, 9.5], [-3, 12], [3.5, 12.5]];
-        for (const [a, b] of spots) {
+        // (a U of planters round the forecourt: two along each side, two across the front with
+        // a gap to walk through in the middle, two closing the front corners; the bank's wall is
+        // the fourth side). Each is [along the wall, out from it, its long way in those terms].
+        const spots = [[-4.4, 1.4, 0, 1], [-4.4, 3.4, 0, 1], [4.4, 1.4, 0, 1], [4.4, 3.4, 0, 1], [-1.75, 5.7, 1, 0], [1.75, 5.7, 1, 0], [-3.55, 5.0, 0.83, -0.56], [3.55, 5.0, 0.83, 0.56]];
+        const seeds = [];
+        for (const [a, b0, ua, ub] of spots) {
+            const b = Math.max(0.9, b0 * kb);
             const q = at(a, b);
             const near = cols.query(q.x, q.z, 2);
             if (near.some((c) => inside(c, q.x, q.z, q.y, 1.0))) continue;
-            this.propsK.block(q.x, q.z, Math.atan2(tx, tz));
+            // its long way in the world, and the way its faces look
+            const ux = tx * ua + nx * ub, uz = tz * ua + nz * ub, ul = Math.hypot(ux, uz) || 1;
+            const lx = ux / ul, lz = uz / ul, fx = -lz, fz = lx;
+            if (!this.propsK.block(q.x, q.z, Math.atan2(-lz, lx))) continue;
+            for (const [u, v] of [[0.72, 0], [-0.72, 0], [0.72, 0.6], [-0.72, 0.6], [0.72, -0.6], [-0.72, -0.6]]) seeds.push(q.x + fx * u + lx * v, q.z + fz * u + lz * v);
         }
-        this.cover.begin(L.x, L.z, 34);
+        this.cover.begin(L.x, L.z, 34, seeds);
         // the ways the police come in: roads 45 to 65 m off, not behind the building
         site.entries = [];
         for (let k = 0; k < 10; k++) {
@@ -259,6 +293,37 @@ export class Four {
         }
         m.site = site;
         return site;
+    }
+    // A point on a road `r` metres off, away from the police the crew knows about (their
+    // patrol cars' middle), a little to the side so the route is not straight down a road they hold.
+    awayFromPolice(c, r) {
+        const g = this.game, pol = g.police;
+        let x = 0, z = 0, n = 0;
+        if (pol) for (const u of pol.units) { const p = u.car.group.position; x += p.x; z += p.z; n++; }
+        let a = n ? Math.atan2(c.x - x / n, c.z - z / n) : Math.random() * 6.283;
+        a += (Math.random() - 0.5) * 0.9;
+        for (let k = 0; k < 6; k++) {
+            const nr = g.world.plan.nearestRoad(c.x + Math.sin(a) * r, c.z + Math.cos(a) * r, 120);
+            if (nr) return { x: nr.x, z: nr.z };
+            a += 0.6;
+        }
+        return { x: c.x + Math.sin(a) * r, z: c.z + Math.cos(a) * r };
+    }
+    // The next leg of a zig-zag: a road point 150 to 220 m off to the left, the right or ahead
+    // of the car (never back), the one furthest from the patrol cars.
+    shakePoint(c, yaw) {
+        const g = this.game, pol = g.police;
+        let best = null, bs = -1e9;
+        for (const da of [Math.PI / 2, -Math.PI / 2, 0.35, -0.35]) {
+            const a = yaw + da, r = 150 + Math.random() * 70;
+            const nr = g.world.plan.nearestRoad(c.x + Math.sin(a) * r, c.z + Math.cos(a) * r, 80);
+            if (!nr) continue;
+            let s = Math.abs(da) > 1 ? 40 : 0;
+            if (pol) for (const u of pol.units) { const p = u.car.group.position; s += Math.min(250, Math.hypot(p.x - nr.x, p.z - nr.z)); }
+            if (nr.edge.cls === 2) s += 60;          // an alley
+            if (s > bs) { bs = s; best = { x: nr.x, z: nr.z }; }
+        }
+        return best || this.awayFromPolice(c, 200);
     }
     truckRear(m) { return m.truckRear || this.siteOf(m).V; }
     // A place for the marksman: 35 to 55 m off with a line to the target, the cover there if any
@@ -415,6 +480,8 @@ export class Four {
         M.start = (id, opts = {}) => {
             const def = M.defs.get(id);
             if (!this.isFour(def)) return start(id, opts);
+            // the character the player chose to play, before the crew forms round them
+            if (def.kind === 'heist' && (opts.force || !M.why(def))) { const p0 = this.planOf({ def }); if (p0.play !== g.who && p0.play >= 0) this.become(p0.play); }
             const ok = start(id, opts);
             const m = M.current;
             if (!ok || !m) return ok;
@@ -429,8 +496,6 @@ export class Four {
             m.roles = { ...p.roles };
             m.bags = 0;
             this.playerBags = 0;
-            // the character the player chose to play
-            if (p.play !== g.who && p.play >= 0) this.become(p.play);
             // the four have lain low: no stars carried in
             const R = g.roster;
             if (R) for (let i = 0; i < 4; i++) if (i !== g.who && R.chars[i]) { R.chars[i].wanted = 0; R.chars[i].desc = null; }
@@ -599,6 +664,13 @@ export class Four {
         if (this.msgT <= 0) { this.msgT = 3; this.announce(); }
         if (!this.squad.active) return;
         if (!this.on()) { this.endJob(this.M.current); return; }
+        // a loud job inside the bank: a masked crew with guns is not "busted" by a patrol car
+        // (police.js arrests a slow player next to a car below three stars with guns)
+        const m = this.M.current, ty = m && m.o ? m.o.def.type : '';
+        if (m && m.approach === 'loud' && (ty === 'breach' || ty === 'vault4' || ty === 'bags4' || ty === 'hold4' || ty === 'ambush')) {
+            const pol = g.police;
+            if (pol && (pol.wanted < 3 || !pol.gunCrime) && g.crimes) { g.crimes.setWanted(3, 'An armed robbery', { desc: true, gun: true }); pol.gunCrime = true; }
+        }
         this.orders.update(dt);
         this.getaway.update(dt);
         this.squad.update(dt);

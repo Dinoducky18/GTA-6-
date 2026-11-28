@@ -22,6 +22,30 @@ import { GETAWAY_CARS } from '../heists/data.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+// One of the four standing in a scene, in their own clothes (the missions' Extras, with
+// the character's own look): turns to the player, talks with hands and face when speaking.
+function stander(M, look, x, z, yaw) {
+    const g = M.game;
+    if (!g.people) return null;
+    const a = g.people.actor(look || g.people.lookAt(x, z));
+    const e = { a, x, z, yaw, act: 'listen', gone: false, talking: 0, tag: 'four' };
+    a.update = (dt) => {
+        const fig = a.fig;
+        if (e.gone) { fig.visible = false; return; }
+        fig.visible = true; fig.detail = 1; fig.parent = null;
+        fig.pos.set(e.x, g.world.groundAt(e.x, e.z, 500), e.z);
+        const P = g.playerPos();
+        if (e.talking > 0) e.talking -= dt;
+        const talk = e.talking > 0;
+        fig.yaw = Math.atan2(P.x - e.x, P.z - e.z);
+        a.anim.play('stand', {}, 0.3);
+        a.anim.playUpperBody(talk ? 'talk' : 'listen');
+        if (a.anim.playFace && talk !== e.faced) { e.faced = talk; a.anim.playFace(talk ? 'talk' : 'neutral'); }
+    };
+    M.extras.list.push(e);
+    return e;
+}
+
 // a scene of lines [character, text], with all four standing round the speaker
 const scene = {
     start(M, m, o, lines) {
@@ -36,8 +60,7 @@ const scene = {
             const a = yaw0 + 0.9 + k++ * 1.5, x = P.x + Math.sin(a) * 2.3, z = P.z + Math.cos(a) * 2.3;
             const mate = F.squad.mateOf(i);
             if (mate) { mate.x = x; mate.z = z; mate.y = g.world.groundAt(x, z, P.y + 2); mate.yaw = Math.atan2(P.x - x, P.z - z); mate.goal = null; continue; }
-            const id = R ? R.chars[i].def.look.id : null;
-            o.extras[i] = M.extras.add(id, x, z, Math.atan2(P.x - x, P.z - z), { act: 'listen' });
+            o.extras[i] = stander(M, R ? R.lookOf(R.chars[i]) : null, x, z, Math.atan2(P.x - x, P.z - z));
         }
         M.cinema(true, { x: P.x, z: P.z });
         F.sceneOn = true;
@@ -498,8 +521,22 @@ export const FOUR_STEPS = {
             if (w === 0 && m.escapeStats.lostT === null) { m.escapeStats.lostT = o.t; F.say('driver', 'driveLost'); }
             if (o.phase === 'run') {
                 if (!o.swap) { o.phase = 'lose'; this.toDrop(M, m, o); return; }
-                M.note(G.aiDrives ? 'Your driver is heading for the switch car' : 'Drive to the switch car');
-                if (dist(c, o.swap) < 16 && Math.abs(car.forwardSpeed()) < 6) { o.phase = 'swapping'; F.switchCars(m, o.swap, () => { o.phase = 'lose'; this.toDrop(M, m, o); }); }
+                M.note(G.aiDrives ? (o.shake ? 'Your driver is shaking them off before the switch' : 'Your driver is heading for the switch car') : 'Drive to the switch car');
+                // the switch only works unseen: police close behind near the switch car, the AI
+                // driver loops away first to open a gap and break their sight, then comes back
+                if (G.aiDrives) {
+                    const pol = g.police, near = pol ? pol.units.some((u) => u.car.group.position.distanceTo(c) < 110) : false;
+                    if (!o.shake && pol && pol.seen && near) { o.shake = true; o.shakeT = 0; o.legT = 0; }
+                    if (o.shake) {
+                        // a zig-zag through the grid: a turn every 150 to 220 m, to the side away from them
+                        o.shakeT += dt; o.legT -= dt;
+                        if (o.legT <= 0 || G.driver.arrived) { o.legT = 12; const p = F.shakePoint(c, car.yaw); G.plan(p.x, p.z, 'shake'); }
+                        o.unseen = pol && !pol.seen && !near ? (o.unseen || 0) + dt : 0;
+                        if (o.unseen > 3 || o.shakeT > 90) { o.shake = false; o.unseen = 0; G.plan(o.swap.x, o.swap.z, 'swap'); }
+                        return;
+                    }
+                }
+                if (dist(c, o.swap) < 16 && Math.abs(car.forwardSpeed()) < 6) { o.phase = 'swapping'; F.switchCars(m, o.swap, () => { o.phase = 'lose'; o.swapDone = true; this.toDrop(M, m, o); }); }
                 return;
             }
             if (o.phase === 'swapping') { M.note('Into the switch car'); return; }
@@ -508,10 +545,13 @@ export const FOUR_STEPS = {
             const atDrop = dist(c, o.drop) < 18;
             if (w > 0) {
                 M.note(`Lose the police (${w} star${w > 1 ? 's' : ''})`);
-                // near the drop with the police still there: the driver loops away and comes back
-                if (G.aiDrives && atDrop) { const a = Math.random() * 6.283; G.plan(c.x + Math.sin(a) * 450, c.z + Math.cos(a) * 450, 'loop'); o.looped = true; }
+                // the AI driver heads away from where the police are (planned again every few
+                // seconds by driver.js), calmly in the new car, and only then to the drop
+                if (G.aiDrives) { o.loseT = (o.loseT || 0) - dt; if (o.loseT <= 0 || G.driver.arrived) { o.loseT = 12; const p = g.police && g.police.seen ? F.shakePoint(c, car.yaw) : F.awayFromPolice(c, 420); G.plan(p.x, p.z, 'lose'); o.looped = true; } }
+                G.calm = !!o.swapDone;
                 return;
             }
+            G.calm = false;
             if (o.looped && G.aiDrives) { o.looped = false; G.plan(o.drop.x, o.drop.z, 'drop'); }
             M.note('To the drop');
             if (atDrop) { m.dropped = true; return 'done'; }

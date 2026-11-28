@@ -26,7 +26,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const KINDS = {
     guard: { hp: 70, armour: 0, acc: 0.2, dmg: 8, rate: [0.9, 1.6], speed: 3.2, look: { shirt: 0x5a6068, pants: 0x2a2d33, hat: 0x2a2d33 }, threat: 1 },
     police: { hp: 80, armour: 0, acc: 0.24, dmg: 9, rate: [0.8, 1.4], speed: 3.8, look: { shirt: 0x1a2b52, pants: 0x10182c }, threat: 1.3 },
-    swat: { hp: 90, armour: 60, acc: 0.3, dmg: 11, rate: [0.45, 0.9], speed: 3.6, look: { shirt: 0x1c1f24, pants: 0x1c1f24, hat: 0x121418 }, threat: 2 },
+    swat: { hp: 90, armour: 40, acc: 0.3, dmg: 11, rate: [0.45, 0.9], speed: 3.6, look: { shirt: 0x1c1f24, pants: 0x1c1f24, hat: 0x121418 }, threat: 2 },
 };
 
 export class Foes {
