@@ -38,9 +38,9 @@ import { LINES, POSTS, HANDLES, pick, fill } from './lines.js';
 // the setting: the gap between events, how many at once, the chance at each look
 export const LEVELS = {
     off: { gap: Infinity, cap: 0, chance: 0, first: Infinity },
-    few: { gap: 300, cap: 1, chance: 0.25, first: 120 },
-    normal: { gap: 140, cap: 1, chance: 0.4, first: 60 },
-    many: { gap: 55, cap: 2, chance: 0.6, first: 25 },
+    few: { gap: 300, cap: 1, chance: 0.25, first: 300 },
+    normal: { gap: 140, cap: 1, chance: 0.4, first: 150 },
+    many: { gap: 55, cap: 2, chance: 0.6, first: 60 },
 };
 export const TIERS = { hero: 'Hero', neutral: 'Neutral', feared: 'Feared' };
 const HERO = 25, FEARED = -25;
@@ -140,10 +140,10 @@ export class StreetEvents {
         if (g.people && g.people.seq && g.people.seq.active) return 'car door';
         return null;
     }
-    // (what ends an event that is running: a mission, a race or a job starting, a new game)
+    // (what ends an event that is running: a mission, a race or a job starting, a cab ride from the phone, a new game)
     blocking() {
         const g = this.game;
-        return g.state === 'playing' && ((g.missions && g.missions.current) || g.noSwitch || (g.activities && g.activities.current) || (g.range && g.range.active));
+        return g.state === 'playing' && ((g.missions && g.missions.current) || g.noSwitch || (g.activities && g.activities.current) || (g.range && g.range.active) || (g.phone && g.phone.svc && g.phone.svc.riding));
     }
     // the player's situation, as the events' table reads it
     situation() {
