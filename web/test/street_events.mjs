@@ -76,6 +76,8 @@ try {
                 if (g.police) { g.police.wanted = 0; }
                 if (g.weapons) { g.weapons.health = 100; g.weapons.down = false; }
                 g.street.clear(); g.street.gapUntil = g.realTime + 1e6; g.street.coolKind = {};
+                // (cars an earlier event left at the kerb are taken away: every event here starts at the same spot)
+                for (const v of g.vehicles.slice()) if (v !== g.ownCar && v !== g.vehicle && !v.slot && !v.policeCar) g.removeVehicle(v);
             },
             foot() { const g = window.__NH; if (g.mode === 'drive' && g.vehicle) { g.vehicle.vel.set(0, 0, 0); g.exitVehicle(true); } },
             car() { const g = window.__NH; if (g.mode !== 'drive') { const c = g.ownCar; const P = g.player.pos; c.place(P.x + 3, g.world.groundAt(P.x + 3, P.z), P.z, c.group.rotation.y); g.enterVehicle(c, true); } if (g.vehicle) { g.vehicle.vel.set(0, 0, 0); } },
