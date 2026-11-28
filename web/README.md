@@ -6861,6 +6861,10 @@ Bodies are awake for 2-6 s and then cost nothing. The Intel HD 620 laptop itself
 Tests: `ragdoll_phys.test.mjs` (node, the physics alone) and `ragdoll_real.mjs` (the studio and
 the game, with pictures in `web/test/shots/ragdoll/<tag>/`).
 
+Known: on stairs a hand or ankle resting exactly on a step's edge can twitch now and then after the
+body has stopped, which keeps that body awake (in `ragdoll_real.mjs` the stairs case fails its rest bar
+for one body shape).
+
 ## Animation hooks for other systems
 
     game.people.playerAnim.playUpperBody('aim' | 'fire' | 'reload' | null)   // over walking, running, standing
