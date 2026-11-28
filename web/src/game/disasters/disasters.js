@@ -41,7 +41,7 @@ const LABEL = { tornado: 'Tornado', hurricane: 'Hurricane', earthquake: 'Earthqu
 const _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1), _y = new THREE.Vector3(0, 1, 0);
 const TREE_BUCKET = 64;
 // the services' vehicles from the catalogue: each role one of a few models (those that are there)
-const SERVICE = { police: ['police', 'policesuv', 'policecharger'], ambulance: ['ambulance', 'ambovan'], firetruck: ['firetruck'] };
+const SERVICE = { police: ['police', 'policesuv', 'policecharger', 'policetahoe'], ambulance: ['ambulance', 'ambovan'], firetruck: ['firetruck'] };
 const serviceKinds = (role) => (SERVICE[role] || [role]).filter((k) => SPECS[k]);
 // parked cars and traffic turned into physics cars at any one time: a physics car is some
 // thirty meshes (body, wheels, lamps, doors, glass), so a handful, and only near the camera

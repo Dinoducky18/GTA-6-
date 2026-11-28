@@ -659,7 +659,7 @@ export class People {
             const m = sl && sl.model;
             if (!m || !m.seats) continue;
             // (the same person each time the car comes back into full detail: the look is kept on the agent)
-            const d = this.putDriver(a, a.kind === 'police' || a.kind === 'policesuv' ? (a.copLook || (a.copLook = copLook())) : (a.driverLook || (a.driverLook = pickLook('driver'))));
+            const d = this.putDriver(a, a.kind === 'police' || a.kind === 'policesuv' || a.kind === 'policetahoe' ? (a.copLook || (a.copLook = copLook())) : (a.driverLook || (a.driverLook = pickLook('driver'))));
             d.M.compose(_v.set(a.x, a.y, a.z), _q.setFromAxisAngle(_yAx, a.yaw), _one);
             const info = d.info || (d.info = { seat: null, steer: null, roof: 0, model: null });
             if (info.model !== m) { info.model = m; info.seat = m.seats[0]; info.steer = m.steer; info.roof = m.shape.top(m.xMid - m.seats[0].z); }

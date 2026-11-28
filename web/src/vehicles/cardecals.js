@@ -18,10 +18,22 @@ const MISC_Y = 896;
 // every name that is written on a car: models first, then makers
 const NAMES = [];
 const index = new Map();
-function addName(t) { const k = t.toUpperCase(); if (!index.has(k) && NAMES.length < NAME_COLS * NAME_ROWS) { index.set(k, NAMES.length); NAMES.push(t); } }
+// (round 10) the 208 cells of the name block were full before the round (twelve names, among them
+// SCHOOL BUS and TRANSIT, were silently left out); 24 more cells sit in the free corner of the misc
+// strip below it (x 512.., y 928..1024, beside the dials and under the tyre writing), same size.
+const EXTRA_COLS = 6, EXTRA_ROWS = 4, EXTRA_X = 512, EXTRA_Y = MISC_Y + 32;
+const NAME_CAP = NAME_COLS * NAME_ROWS + EXTRA_COLS * EXTRA_ROWS;
+function nameCell(i) {
+    if (i < NAME_COLS * NAME_ROWS) return [(i % NAME_COLS) * NAME_W, NAME_Y + Math.floor(i / NAME_COLS) * NAME_H];
+    const j = i - NAME_COLS * NAME_ROWS;
+    return [EXTRA_X + (j % EXTRA_COLS) * NAME_W, EXTRA_Y + Math.floor(j / EXTRA_COLS) * NAME_H];
+}
+let dropped = 0;
+function addName(t) { const k = t.toUpperCase(); if (index.has(k)) return; if (NAMES.length < NAME_CAP) { index.set(k, NAMES.length); NAMES.push(t); } else dropped++; }
 for (const p of Object.values(PROFILES)) addName(p.script || p.model);
 for (const p of Object.values(PROFILES)) addName(p.make);
 for (const t of ['POLICE', 'TAXI', 'AMBULANCE', 'FIRE', 'TURBO', 'GT', 'V8', '4x4', 'HYBRID', 'SPORT', 'DIESEL', 'PORT MERIDIAN', 'SCHOOL BUS', 'TRANSIT']) addName(t);
+if (dropped) console.warn(`cardecals: ${dropped} car names do not fit the lettering texture and are not written`);
 
 // uv rectangle [u0, v0, u1, v1] (v up, as textures are sampled with flipY) of a name
 // how wide a name is drawn in its cell (pixels): the same sum wherever it is asked, so
@@ -30,7 +42,7 @@ const nameW = (t) => Math.min(NAME_W - 6, Math.round(10 + 11.5 * String(t).lengt
 export function nameRect(text) {
     const i = index.get(String(text).toUpperCase());
     if (i === undefined) return null;
-    const x = (i % NAME_COLS) * NAME_W, y = NAME_Y + Math.floor(i / NAME_COLS) * NAME_H, w = nameW(NAMES[i]);
+    const [x, y] = nameCell(i), w = nameW(NAMES[i]);
     const r = [(x + 2) / ATLAS_W, 1 - (y + NAME_H - 1) / ATLAS_H, (x + 4 + w) / ATLAS_W, 1 - (y + 1) / ATLAS_H];
     r.aspect = (w + 2) / (NAME_H - 2);
     return r;
@@ -71,7 +83,7 @@ export function paintDecals(canvas) {
     // names: white on nothing (the shader gives them their metal)
     g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
     NAMES.forEach((t, i) => {
-        const x = (i % NAME_COLS) * NAME_W, y = NAME_Y + Math.floor(i / NAME_COLS) * NAME_H;
+        const [x, y] = nameCell(i);
         g.font = 'italic bold 20px Georgia, "Times New Roman", serif';
         // drawn to fill exactly the width the generator counts on
         const w = nameW(t), real = Math.max(1, g.measureText(t).width);
