@@ -7074,7 +7074,7 @@ same 741 polygons and the same draw calls.
 | shoes02, shoes05, shoes06 | 3,064 / 918 | 2,896 / 868 |
 | shoes03 (boots) | 4,128 / 1,237 | 3,424 / 1,026 |
 
-**Round 10 outfits** (`web/models/people/outfits_r10.glb`, 1.3 MB, made by `web/tools/blender/people/outfits_r10.py`):
+**Round 10 outfits** (`web/models/people/outfits_r10.glb`, 1.4 MB, made by `web/tools/blender/people/outfits_r10.py`):
 eleven garments cut from the base mesh's own surface (each vertex on a base vertex plus an offset, so they follow
 every body shape, pose and the skinning), with hems, folds, cargo pockets and a duty belt made by moving the surface
 out, prints and fabric painted from body-position maps baked in Blender, and ambient occlusion against the body baked
@@ -7083,17 +7083,17 @@ decimation fitted back to the base mesh.
 
 | Outfit | What | Worn by | Near / mid triangles |
 | --- | --- | --- | --- |
-| r10_beach_m | tank top and board shorts | beachgoers (new job `beach`) | 2,976 / 416 |
+| r10_beach_m | tank top and board shorts | beachgoers (new job `beach`) | 3,428 / 479 |
 | r10_swim_m | swim trunks | beachgoers | 920 / 127 |
-| r10_bikini_f | one-piece swimsuit | beachgoers | (see below) |
-| r10_tourist | tropical-print shirt and cargo shorts | tourists | 4,020 / 562 |
-| r10_hivis | hi-vis tee and work trousers with knee pads | builders | 4,920 / 687 |
-| r10_police | uniform with badge, patches, trouser stripe, duty belt | police | 4,964 / 693 |
-| r10_paramedic | polo with reflective bands and cargo trousers | medics | 4,888 / 684 |
-| r10_street | oversized tee and baggy jeans | street, nightlife | 5,208 / 729 |
-| r10_track | tracksuit with stripes | street | 6,124 / 856 |
-| r10_club_f | sequin top and leather shorts | nightlife (new job) | 2,256 / 315 |
-| r10_club_m | patterned shirt and slim trousers | nightlife | 4,888 / 684 |
+| r10_bikini_f | one-piece swimsuit | beachgoers | 2,468 / 345 |
+| r10_tourist | tropical-print shirt and cargo shorts | tourists | 4,760 / 665 |
+| r10_hivis | hi-vis tee and work trousers with knee pads | builders | 5,660 / 791 |
+| r10_police | uniform with badge, patches, trouser stripe, duty belt | police | 5,704 / 798 |
+| r10_paramedic | polo with reflective bands and cargo trousers | medics | 5,628 / 787 |
+| r10_street | oversized tee and baggy jeans | street, nightlife | 5,948 / 832 |
+| r10_track | tracksuit with stripes | street | 6,864 / 960 |
+| r10_club_f | sequin top and leather shorts | nightlife (new job) | 2,708 / 378 |
+| r10_club_m | patterned shirt and slim trousers | nightlife | 5,628 / 786 |
 
 They keep their own colours (no dye). The shops sell them as sets (`styledata.js` `set_*`, the legs item is kept but
 hidden while a set is worn, as with overalls; the two uniforms unlock after three missions). A build whose people pack
