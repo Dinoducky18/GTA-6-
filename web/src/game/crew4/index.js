@@ -671,11 +671,20 @@ export class Four {
             const pol = g.police;
             if (pol && (pol.wanted < 3 || !pol.gunCrime) && g.crimes) { g.crimes.setWanted(3, 'An armed robbery', { desc: true, gun: true }); pol.gunCrime = true; }
         }
+        const t0 = performance.now();
         this.orders.update(dt);
         this.getaway.update(dt);
+        const t1 = performance.now();
         this.squad.update(dt);
+        const t2 = performance.now();
         this.foes.update(dt);
+        const t3 = performance.now();
         this.crowd.update(dt);
+        const t4 = performance.now();
+        // (each part's time this frame and its running maximum: the tests read them)
+        const T = this.ms || (this.ms = { car: 0, squad: 0, foes: 0, crowd: 0, sum: {}, n: 0 });
+        T.car = t1 - t0; T.squad = t2 - t1; T.foes = t3 - t2; T.crowd = t4 - t3; T.n++;
+        for (const k of ['car', 'squad', 'foes', 'crowd']) T.sum[k] = (T.sum[k] || 0) + T[k];
         // the player's own bags
         const k = this.playerBags > 0 ? Math.max(0.45, 1 - this.playerBags * (this.squad.bagKg || 15) / 150) : 1;
         if (k < 1) { g.player.speedMul = Math.min(g.player.speedMul || 1, k); this.slowed = true; } else if (this.slowed) { g.player.speedMul = 1; this.slowed = false; }

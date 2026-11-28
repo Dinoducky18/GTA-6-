@@ -293,10 +293,7 @@ export class Foes {
             const a = Math.random() * 6.283, r = 0.03 + Math.random() * 0.06;
             dx += Math.cos(a) * r; dy += Math.abs(Math.sin(a)) * r * 0.5; dz += Math.sin(a) * r;
             const k = Math.hypot(dx, dy, dz); dx /= k; dy /= k; dz /= k;
-            const H = W.cast(mx, my, mzw, dx, dy, dz, 100, this.missH || (this.missH = {}), null);
-            const far = H.kind ? H.t : 100;
-            W.fx.tracer(mx, my, mzw, mx + dx * far, my + dy * far, mzw + dz * far, 0.025, 0.06);
-            if (H.kind && H.kind !== 'target' && H.kind !== 'officer' && H.kind !== 'ped') W.impact(H, dx, dy, dz, 18, false);
+            missShot(this, W, g, mx, my, mzw, dx, dy, dz);
             if (T.isPlayer && W.sound.whizz && dist < 40) W.sound.whizz();
         }
     }
@@ -357,4 +354,15 @@ export function rayCyl(ox, oy, oz, dx, dy, dz, cx, cz, r, y0, y1, maxT) {
     const y = oy + dy * t;
     if (y < y0 || y > y1) return -1;
     return t;
+}
+
+// A miss: the bullet goes by and lands on the first wall within 60 m (the static colliders
+// only: the full bullet path of weapons.js, which marches over the ground too, costs too
+// much for a crowd of shooters), with the wall's own puff and sound.
+function missShot(o, W, g, x, y, z, dx, dy, dz) {
+    const H = o.missH || (o.missH = { kind: null, ref: null, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, head: false, t: 0 });
+    const t = g.world.colliders.rayHit(x, y, z, dx, dy, dz, 60, H, false);
+    const far = H.col ? t : 60;
+    W.fx.tracer(x, y, z, x + dx * far, y + dy * far, z + dz * far, 0.025, 0.06);
+    if (H.col) { H.kind = 'static'; H.ref = H.col; H.t = t; H.x = x + dx * t; H.y = y + dy * t; H.z = z + dz * t; try { W.impact(H, dx, dy, dz, 18, false); } catch (e) { /* a surface it does not know */ } }
 }

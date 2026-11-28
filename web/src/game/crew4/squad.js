@@ -286,6 +286,7 @@ export class Squad {
         for (const m of this.mates) this.tick(m, dt);
         this.downedPlayer(dt);
         const ms = performance.now() - t0;
+        if (ms > 20) this.spike = { ms: +ms.toFixed(1), think: +thinkMs.toFixed(1), at: this.lastLine ? this.lastLine.t : 0, t: g.realTime };
         this.ms.think = thinkMs; this.ms.frame = ms; this.ms.n++; this.ms.sum += ms; if (ms > this.ms.max) this.ms.max = ms;
     }
 
@@ -980,10 +981,7 @@ export class Squad {
             const a = Math.random() * 6.283, r = 0.02 + Math.random() * 0.05;
             dx += Math.cos(a) * r; dy += Math.abs(Math.sin(a)) * r * 0.5; dz += Math.sin(a) * r;
             const k = Math.hypot(dx, dy, dz); dx /= k; dy /= k; dz /= k;
-            const H = W.cast(mx, my, mzw, dx, dy, dz, 110, this.missH || (this.missH = {}), null);
-            const far = H.kind ? H.t : 110;
-            W.fx.tracer(mx, my, mzw, mx + dx * far, my + dy * far, mzw + dz * far, 0.025, 0.06);
-            if (H.kind && H.kind !== 'target' && H.kind !== 'officer' && H.kind !== 'ped') W.impact(H, dx, dy, dz, 18, false);
+            missShot(this, W, g, mx, my, mzw, dx, dy, dz);
         }
     }
 
@@ -1127,4 +1125,15 @@ export class Squad {
         }
         return { ...this.stats, mates: out, moves: this.moves || {}, ms: { avg: this.ms.n ? +(this.ms.sum / this.ms.n).toFixed(3) : 0, max: +this.ms.max.toFixed(2) }, sight: { ...this.sight.stats } };
     }
+}
+
+// A miss: the bullet goes by and lands on the first wall within 60 m (the static colliders
+// only: the full bullet path of weapons.js, which marches over the ground too, costs too
+// much for a crowd of shooters), with the wall's own puff and sound.
+function missShot(o, W, g, x, y, z, dx, dy, dz) {
+    const H = o.missH || (o.missH = { kind: null, ref: null, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, head: false, t: 0 });
+    const t = g.world.colliders.rayHit(x, y, z, dx, dy, dz, 60, H, false);
+    const far = H.col ? t : 60;
+    W.fx.tracer(x, y, z, x + dx * far, y + dy * far, z + dz * far, 0.025, 0.06);
+    if (H.col) { H.kind = 'static'; H.ref = H.col; H.t = t; H.x = x + dx * t; H.y = y + dy * t; H.z = z + dz * t; try { W.impact(H, dx, dy, dz, 18, false); } catch (e) { /* a surface it does not know */ } }
 }

@@ -318,6 +318,28 @@ check('loud', 'Halvard & Crane the loud way, played as the inside lead: guards, 
 });
 
 
+check('armoured', 'the Larkspur armoured truck with the gunman on overwatch: the truck stops at the lights, the marksman and the crew take the guards, the doors, the bags, the escape', async () => {
+    await fresh();
+    const st = await ev(() => { const g = window.__NH, M = g.missions, F = g.four; const d = M.defs.get('f4_armoured'); const p = F.planOf({ def: d }); p.overwatch = true; return true; });
+    const s0 = await startJob({ id: 'f4_armoured', approach: 'loud', play: 0, roles: { inside: 1, hacker: 3, gunman: 2, driver: 0 } });
+    if (!s0.ok || !st) return 'did not start';
+    await autoUntil('crewup'); await until('F.getaway.car', 300);
+    const a = await autoUntil('ambush');
+    if (a.type !== 'ambush') return `no ambush: ${JSON.stringify(a)}`;
+    const ow = await ev(() => { const S = window.__NH.four.squad, m = S.holder('gunman'); return { task: m.task && m.task.kind, gun: m.arm.gun }; });
+    const r = await fight("!M.current || !M.current.o || M.current.o.def.type !== 'ambush'", 2400);
+    const rep = await ev(() => { const F = window.__NH.four, S = F.squad; return { stats: S.report().mates, foes: { ...F.foes.stats } }; });
+    log(`  overwatch: ${JSON.stringify(ow)}; the truck stopped and its guards dealt with in ${r.frames} frames; ${JSON.stringify(rep.stats.Lena)}`);
+    if (!r.ok) return `the ambush was not finished: ${JSON.stringify(await step())}`;
+    for (let k = 0; k < 20; k++) { const t = await step(); if (t.none) break; await autoStep(30); }
+    const res = await ev(() => { const g = window.__NH, M = g.missions, F = g.four; if (M.screens.endShown) M.screens.endAct('ok'); return { pass: M.lastResult && M.lastResult.pass, why: M.lastResult && M.lastResult.why, split: F.lastSplit && F.lastSplit.take }; });
+    log(`  ${res.pass ? 'passed' : 'FAILED'}: take ${res.split}`);
+    numbers.armoured = { overwatch: ow, ambushFrames: r.frames, marksman: rep.stats.Lena, take: res.split };
+    if (ow.task !== 'overwatch' || ow.gun !== 'r700') return `the gunman was not on overwatch with the rifle: ${JSON.stringify(ow)}`;
+    if (!res.pass) return `the job did not pass: ${res.why}`;
+    return null;
+});
+
 check('revive', 'a downed crew member is helped up by a friend; the downed player is helped up within 30 s', async () => {
     await fresh();
     const st = await startJob({ id: 'f4_branch', approach: 'loud', play: 0, roles: { inside: 1, hacker: 3, gunman: 2, driver: 0 } });
@@ -370,6 +392,205 @@ check('escape', 'the AI driver\'s escape with three stars, measured for 100 s: d
     if (res.driver.dist < 400) return `the car covered only ${Math.round(res.driver.dist)} m`;
     if (res.gw.replans < 3) return 'the driver did not plan again round the police';
     if (at60 && at60.es && at60.es.dmg > 0.35) return `more than light damage in the first minute: ${at60.es.dmg}`;
+    return null;
+});
+
+
+check('switch', 'the switch to another character in the middle of a job: the player becomes them where they stand, the AI takes the one left (the driver back in the car)', async () => {
+    await fresh();
+    const st = await startJob({ id: 'f4_branch', approach: 'loud', play: 0, roles: { inside: 1, hacker: 3, gunman: 2, driver: 0 } });
+    if (!st.ok) return 'did not start';
+    await autoUntil('crewup'); await until('F.getaway.car', 300);
+    await autoUntil('stack'); await autoUntil('vault4');
+    const r = await ev(() => {
+        const g = window.__NH, F = g.four, S = F.squad, R = g.roster;
+        const before = { who: g.who, inCar: g.vehicle === F.getaway.car };
+        const lena = S.mateOf(2), at = { x: lena.x, z: lena.z };
+        const refusal = R.refusal(2);
+        const ok = R.request(2);
+        for (let i = 0; i < 20; i++) g.frame();
+        const P = g.playerPos(), mara = S.mateOf(0);
+        const after = { who: g.who, look: R.cur.name, dist: +Math.hypot(P.x - at.x, P.z - at.z).toFixed(2), maraAI: !!mara, maraInCar: !!(mara && mara.car === F.getaway.car), maraRole: mara && mara.role, lenaMate: !!S.mateOf(2), mates: S.mates.map((m) => m.name) };
+        // and to Tomas, who is at the vault
+        R.request(3);
+        for (let i = 0; i < 20; i++) g.frame();
+        const third = { who: g.who, mates: S.mates.map((m) => m.name), hacker: S.holder('hacker') === 'player' };
+        // back to Mara, in the car
+        R.request(0);
+        for (let i = 0; i < 10; i++) g.frame();
+        const back = { who: g.who, inCar: g.vehicle === F.getaway.car, mates: S.mates.map((m) => m.name) };
+        return { before, refusal, ok, after, third, back, switches: F.switches };
+    });
+    log(`  ${JSON.stringify(r)}`);
+    if (r.refusal) return `refused: ${r.refusal}`;
+    if (r.after.who !== 2 || r.after.dist > 1.5) return `the player did not become Lena where she stood: ${JSON.stringify(r.after)}`;
+    if (!r.after.maraAI || !r.after.maraInCar || r.after.maraRole !== 'driver') return `Mara was not left with the AI at the wheel: ${JSON.stringify(r.after)}`;
+    if (r.third.who !== 3 || !r.third.hacker) return `the second switch failed: ${JSON.stringify(r.third)}`;
+    if (r.back.who !== 0 || !r.back.inCar) return `back to Mara did not put the player in the car: ${JSON.stringify(r.back)}`;
+    await ev(() => { const M = window.__NH.missions; if (M.current) M.abort(); });
+    return null;
+});
+
+check('orders', 'every order is obeyed and answered: follow, hold, cover, regroup, attack my target, go loud, stay quiet', async () => {
+    await fresh();
+    const st = await startJob({ id: 'f4_branch', approach: 'loud', play: 1, roles: { inside: 1, hacker: 3, gunman: 2, driver: 0 } });
+    if (!st.ok) return 'did not start';
+    await autoUntil('crewup'); await until('F.getaway.car', 300);
+    const h = await autoUntil('hold4', 40);
+    if (h.type !== 'hold4') return `no hold step: ${JSON.stringify(h)}`;
+    await fight('F.foes.alive() >= 2', 600);
+    const out = await ev(() => {
+        const g = window.__NH, F = g.four, S = F.squad, O = F.orders, M = g.missions, site = F.siteOf(M.current);
+        const keep = () => { if (g.weapons.health < 70) g.weapons.health = 100; g.weapons.armour = 100; };
+        const run = (n) => { for (let i = 0; i < n; i++) { keep(); g.frame(); } };
+        const foot = () => S.mates.filter((m) => !m.car && !m.down && !m.out);
+        const res = {};
+        const said = () => (S.lastLine ? S.lastLine.ev : null);
+        M.current.o.secs = 1e9;           // (the doors held for as long as the orders are tried)
+        // attack my target: the camera on a foe, the order, the crew on it
+        let f = F.foes.list.find((q) => q.alive);
+        if (!f) { const e = site.entries[0]; f = F.foes.add('police', e.x, e.z, {}); }
+        const P1 = g.playerPos();
+        res.attack = { foe: !!f };
+        if (f) {
+            const cx = P1.x - site.nx * 1, cz = P1.z - site.nz * 1, cy = P1.y + 1.7;
+            g.debugCam = { x: cx, y: cy, z: cz, yaw: Math.atan2(f.x - cx, f.z - cz), pitch: Math.atan2(f.y + 1.2 - cy, Math.hypot(f.x - cx, f.z - cz)) };
+            g.frame();
+            const r = O.give('attack');
+            g.debugCam = null;
+            run(30);
+            res.attack.focus = !!S.focus && (S.focus === f || r === 'attack');
+            res.attack.on = foot().filter((m) => m.target === S.focus).length;
+            res.attack.said = said();
+        }
+        // hold: they stay near where they are (in cover there) while the player walks off
+        O.give('hold'); res.hold = { said: said() };
+        const at = foot().map((m) => ({ m, x: m.x, z: m.z }));
+        const walkOut = (metres) => { for (let k = 1; k <= metres; k++) { const P = g.playerPos(); const x = P.x + site.nx, z = P.z + site.nz; g.player.place(x, g.world.groundAt(x, z, 500), z, Math.atan2(site.nx, site.nz)); run(4); } };
+        walkOut(14);
+        run(90);
+        res.hold.moved = Math.max(...at.map((a) => Math.hypot(a.m.x - a.x, a.m.z - a.z)));
+        // take cover: each at a cover point
+        O.give('cover'); res.cover = { said: said() };
+        run(200);
+        res.cover.at = foot().map((m) => !!(m.coverPt && Math.hypot(m.coverPt.x - m.x, m.coverPt.z - m.z) < 1.2));
+        // follow (tested calm: the police at the doors dealt with first; in a fight the crew follows from cover)
+        F.waves = null; for (const q of F.foes.list) if (q.alive) F.foes.damage(q, 999, null);
+        for (const m of S.mates) if (!m.car) { m.down = false; m.out = false; m.hp = 100; m.revive = null; }      // (patched up: the scripted player does not help them up)
+        O.give('follow'); res.follow = { said: said() };
+        for (const m of S.mates) if (m.task && m.task.kind !== 'car') m.task = null;
+        run(240);
+        walkOut(6);
+        run(150);
+        const P = g.playerPos();
+        res.follow.dist = foot().map((m) => +Math.hypot(m.x - P.x, m.z - P.z).toFixed(1));
+        // regroup at the car: they head for it
+        O.give('regroup'); res.regroup = { said: said() };
+        const car = F.getaway.car.group.position;
+        const d0 = foot().map((m) => Math.hypot(m.x - car.x, m.z - car.z));
+        run(200);
+        const d1 = foot().map((m) => Math.hypot(m.x - car.x, m.z - car.z));
+        res.regroup.closer = d1.map((d, i) => +(d0[i] - d).toFixed(1));
+        // stay quiet / go loud (the crew's fire, and on a quiet job the approach)
+        O.give('quiet'); res.quiet = { said: said(), quiet: S.quiet };
+        O.give('loud'); res.loud = { said: said(), quiet: S.quiet };
+        res.counts = { ...S.stats.orders };
+        return res;
+    });
+    log(`  ${JSON.stringify(out)}`);
+    numbers.orders = out;
+    const bad = [];
+    if (out.hold.moved > 8) bad.push(`hold: someone moved ${out.hold.moved.toFixed(1)} m`);
+    if (!out.follow.dist.length || out.follow.dist.some((d) => d > 9)) bad.push(`follow: ${out.follow.dist}`);
+    if (out.cover.at.some((x) => !x)) bad.push(`cover: ${out.cover.at}`);
+    if (out.attack.foe && (!out.attack.focus || !out.attack.on)) bad.push(`attack: ${JSON.stringify(out.attack)}`);
+    if (!out.regroup.closer.length || out.regroup.closer.some((d) => d < 2)) bad.push(`regroup: ${out.regroup.closer}`);
+    if (!out.quiet.quiet || out.loud.quiet) bad.push('quiet / loud did not change the crew\'s fire');
+    for (const k of ['hold', 'follow', 'cover', 'regroup', 'quiet', 'loud']) if (out[k].said !== k) bad.push(`${k}: no answer (${out[k].said})`);
+    // go loud on a quiet job turns it loud
+    await ev(() => { const M = window.__NH.missions; if (M.current) M.abort(); });
+    await fresh();
+    await startJob({ id: 'f4_branch', approach: 'quiet', play: 1, roles: { inside: 1, hacker: 3, gunman: 2, driver: 0 } });
+    await autoUntil('crewup'); await until('F.getaway.car', 300);
+    await autoUntil('vault4');
+    const lq = await ev(() => { const g = window.__NH, F = g.four, M = g.missions; const a0 = M.current.approach; F.orders.give('loud'); for (let i = 0; i < 5; i++) g.frame(); return { before: a0, after: M.current.approach, wanted: g.police.wanted }; });
+    log(`  go loud on a quiet job: ${JSON.stringify(lq)}`);
+    if (lq.before !== 'quiet' || lq.after !== 'loud' || lq.wanted < 2) bad.push(`go loud did not turn the quiet job loud: ${JSON.stringify(lq)}`);
+    await ev(() => { const M = window.__NH.missions; if (M.current) M.abort(); });
+    return bad.length ? bad.join('; ') : null;
+});
+
+check('save', 'the progress and the split are saved after a job; an old save with no "Four" in it loads and the jobs start', async () => {
+    await fresh();
+    const st = await startJob({ id: 'f4_branch', approach: 'quiet', play: 0, roles: { inside: 1, hacker: 3, gunman: 2, driver: 0 } });
+    if (!st.ok) return 'did not start';
+    for (let k = 0; k < 40; k++) { const t = await step(); if (t.none) break; await autoStep(30); }
+    const done = await ev(() => { const g = window.__NH, M = g.missions; if (M.screens.endShown) M.screens.endAct('ok'); return { done: M.isDone('f4_branch'), split: g.four.planOf({ def: M.defs.get('f4_branch') }).split }; });
+    const saved = await reload('c4save');
+    const back = await ev(() => { const g = window.__NH, M = g.missions; return { done: M.isDone('f4_branch'), split: g.four.planOf({ def: M.defs.get('f4_branch') }).split, open: !M.locked(M.defs.get('f4_armoured')) }; });
+    log(`  after the job: ${JSON.stringify(done)}; after a reload: ${JSON.stringify(back)}`);
+    // an old save: the same save with the jobs of the Four taken out of it
+    const old = await ev(() => {
+        const g = window.__NH;
+        g.save('c4old', true);
+        const key = Object.keys(localStorage).find((k) => k.includes('c4old')) || null;
+        if (!key) return { err: 'no save key' };
+        const raw = JSON.parse(localStorage.getItem(key));
+        const strip = (o) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (/^f4/.test(k) || /^fourmsg/.test(k)) delete o[k]; else strip(o[k]); } };
+        strip(raw);
+        localStorage.setItem(key, JSON.stringify(raw));
+        g.startGame(false); g.startGame(true, 'c4old');
+        const M = g.missions;
+        M.state.done.prologue = { n: 1, best: 1 };
+        const p = g.four.planOf({ def: M.defs.get('f4_branch') });
+        const d = M.defs.get('f4_branch'); for (const s of d.setups) M.state.done[s.id] = { n: 1, best: 1 };
+        const ok = M.start('f4_branch', { force: true, fresh: true });
+        const t = M.current && M.current.o && M.current.o.def.type;
+        if (M.current) M.abort();
+        return { key, done: M.isDone('f4_branch'), roles: p.roles, ok, t };
+    });
+    log(`  an old save: ${JSON.stringify(old)}`);
+    if (!done.done || !done.split) return 'the job was not recorded';
+    if (!saved || !back.done || !back.split || back.split.take !== done.split.take) return 'the job or the split did not come back from the save';
+    if (!back.open) return 'the next job did not open';
+    if (old.err || !old.ok || old.done) return `the old save: ${JSON.stringify(old)}`;
+    return null;
+});
+
+check('cost', 'the frame cost of the crew in a firefight with 12 police: the script time of the crew, the foes and the rest of the job per frame; nothing compiled', async () => {
+    await fresh();
+    const st = await startJob({ id: 'f4_vault', approach: 'loud', play: 1, roles: { inside: 1, hacker: 3, gunman: 2, driver: 0 } });
+    if (!st.ok) return 'did not start';
+    await autoUntil('crewup'); await until('F.getaway.car', 300);
+    await autoUntil('stack'); await autoUntil('vault4');
+    const r = await ev(() => {
+        const g = window.__NH, F = g.four, S = F.squad, M = g.missions, site = F.siteOf(M.current);
+        F.waves = null;
+        // twelve police round the bank (from the ways in)
+        for (const f of F.foes.list) if (f.alive) F.foes.damage(f, 999, null);
+        let n = 0;
+        for (let k = 0; n < 12 && k < 40; k++) { const e = site.entries[k % site.entries.length]; const f = F.foes.add('police', e.x + (k % 3) * 2, e.z + Math.floor(k / 3) % 3 * 2, {}); if (f) n++; }
+        // the time of the job's own update each frame
+        const times = [];
+        const upd = F.update.bind(F);
+        F.update = (dt) => { const t0 = performance.now(); upd(dt); times.push(performance.now() - t0); };
+        g.noDraw = false; for (let i = 0; i < 3; i++) g.frame();
+        const prog0 = g.renderer.info.programs ? g.renderer.info.programs.length : -1;
+        g.noDraw = true;
+        S.ms.n = 0; S.ms.sum = 0; S.ms.max = 0; F.ms = null;
+        for (let i = 0; i < 600; i++) { if (g.weapons.health < 70) g.weapons.health = 100; g.weapons.armour = 100; g.frame(); }
+        g.noDraw = false; for (let i = 0; i < 3; i++) g.frame(); g.noDraw = true;
+        const prog1 = g.renderer.info.programs ? g.renderer.info.programs.length : -1;
+        F.update = upd;
+        const sorted = times.slice().sort((a, b) => a - b), q = (k) => +sorted[Math.floor(sorted.length * k)].toFixed(3);
+        return { foes: n, alive: F.foes.alive(), frames: times.length, avg: +(times.reduce((a, b) => a + b, 0) / times.length).toFixed(3), p50: q(0.5), p95: q(0.95), p99: q(0.99), max: +sorted[sorted.length - 1].toFixed(2), squad: { avg: +(S.ms.sum / Math.max(1, S.ms.n)).toFixed(3), max: +S.ms.max.toFixed(2) }, sight: { ...S.sight.stats }, prog0, prog1, kills: S.stats.kills, shots: F.foes.stats.shots, spike: S.spike || null, parts: Object.fromEntries(Object.entries(F.ms.sum).map(([k, v]) => [k, +(v / F.ms.n).toFixed(3)])) };
+    });
+    log(`  ${JSON.stringify(r)}`);
+    numbers.cost = r;
+    await ev(() => { const M = window.__NH.missions; if (M.current) M.abort(); });
+    if (r.foes < 12) return `only ${r.foes} police were put down`;
+    if (r.prog1 > r.prog0) return `${r.prog1 - r.prog0} programs were compiled during the fight`;
+    if (r.p95 > 4) return `the job took ${r.p95} ms a frame at the 95th percentile (software rendering)`;
     return null;
 });
 
