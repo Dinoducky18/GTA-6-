@@ -62,7 +62,7 @@ export const OUTFIT = {
     // round 10 (outfits_r10.glb): the far level paints these colours where they reach
     r10_beach_m: { sleeve: 0.05, leg: 0.42, top: 0xe8e4dc, bottom: 0x1f6aa0 },
     r10_swim_m: { sleeve: 0, leg: 0.2, top: null, bottom: 0x16324e, bare: true },
-    r10_bikini_f: { sleeve: 0, leg: 0.04, top: 0xc83a5a, bottom: 0xc83a5a, bare: true },
+    r10_bikini_f: { sleeve: 0, leg: 0.04, top: 0xc83a5a, bottom: 0xc83a5a },      // (not bare: 'bare' drops a top's cloth)
     r10_tourist: { sleeve: 0.33, leg: 0.5, top: 0x2aa6b8, bottom: 0xb8a27a },
     r10_hivis: { sleeve: 0.32, leg: 0.97, top: 0xd8e020, bottom: 0x3a3e46 },
     r10_police: { sleeve: 0.34, leg: 0.97, top: 0x2a3c64, bottom: 0x1a2238 },

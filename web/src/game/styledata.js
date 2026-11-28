@@ -202,7 +202,7 @@ export const ITEMS = [
     // legs item underneath is kept in the wardrobe but not shown while a set is worn (as with overalls).
     T('set_board', 'Tank top and board shorts', 0, 32, 'r10_beach_m', null, { set: true, sleeve: 0.05 }),
     T('set_trunks', 'Navy swim trunks', 0, 18, 'r10_swim_m', null, { set: true, sleeve: 0.05 }),
-    T('set_bikini', 'Rose polka-dot sports bikini', 1, 38, 'r10_bikini_f', null, { set: true, for: 'f', sleeve: 0.05 }),
+    T('set_bikini', 'Rose polka-dot swimsuit', 1, 38, 'r10_bikini_f', null, { set: true, for: 'f', sleeve: 0.05 }),
     T('set_tropical', 'Tropical shirt and cargo shorts', 1, 58, 'r10_tourist', null, { set: true, sleeve: 0.33 }),
     T('set_hivis', 'Hi-vis tee and work trousers', 3, 55, 'r10_hivis', null, { set: true, sleeve: 0.32 }),
     T('set_baggy', 'Oversized tee and baggy jeans', 0, 45, 'r10_street', null, { set: true, sleeve: 0.45 }),

@@ -93,7 +93,7 @@ SHOULDER_Y = J['l-shoulder'][1]
 G = {
     'r10_beach_m':   dict(label='tank top and board shorts', top=dict(sleeve=0, hem=0.30, thick=0.05), bottom=dict(waist=0.36, leg=0.42, thick=0.07, flare=0.14), paint='beach_m', sleeve=0.12, legc=0.42),
     'r10_swim_m':    dict(label='swim trunks', bottom=dict(waist=0.30, leg=0.2, thick=0.04, flare=0.04), paint='swim_m', sleeve=0, legc=0.2, bare=True),
-    'r10_bikini_f':  dict(label='sports bikini', band=(0.66, 0.83), bottom=dict(waist=0.24, leg=0.035, thick=0.02, flare=0.0), paint='bikini', sleeve=0, legc=0.04, bare=True),
+    'r10_bikini_f':  dict(label='one-piece swimsuit', top=dict(sleeve=0, hem=0.2, thick=0.02), bottom=dict(waist=0.3, leg=0.035, thick=0.02, flare=0.0), paint='bikini', sleeve=0, legc=0.04),
     'r10_tourist':   dict(label='printed shirt and cargo shorts', top=dict(sleeve=0.33, hem=0.24, thick=0.1, loose=0.08), bottom=dict(waist=0.36, leg=0.5, thick=0.09, flare=0.1, pockets=True), paint='tourist', sleeve=0.33, legc=0.5),
     'r10_hivis':     dict(label='hi-vis tee and work trousers', top=dict(sleeve=0.32, hem=0.3, thick=0.07, loose=0.03), bottom=dict(waist=0.36, leg=0.97, thick=0.09, flare=0.05, pockets=True, folds=0.02), paint='hivis', sleeve=0.32, legc=0.97),
     'r10_police':    dict(label='police uniform', top=dict(sleeve=0.34, hem=0.33, thick=0.06), bottom=dict(waist=0.4, leg=0.97, thick=0.07, flare=0.03, belt=True), paint='police', sleeve=0.34, legc=0.97),
