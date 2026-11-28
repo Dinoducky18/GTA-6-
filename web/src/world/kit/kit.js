@@ -27,8 +27,10 @@ export const KIT_Q = {
     verylow: { r0: 0, r1: 0, tris: 0 },
     low: { r0: 24, r1: 75, tris: 28000 },
     medium: { r0: 32, r1: 115, tris: 60000 },
-    high: { r0: 48, r1: 165, tris: 100000 },
-    ultra: { r0: 70, r1: 230, tris: 160000 },
+    // (round 9: the detailed level reaches further at High and Ultra, inside the same triangle budget, paid for by the far
+    // skyline's saving; was 48 and 70 m)
+    high: { r0: 56, r1: 165, tris: 100000 },
+    ultra: { r0: 84, r1: 230, tris: 160000 },
 };
 const FADE = 0.12;              // (round 9) share of a ring's radius over which its pieces dissolve (kitMaterial), 6 m at least
 const NEAR_ONLY = 0.62;         // pieces marked near are drawn out to this share of r1 only

@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { upload } from '../nearfield.js';
+import { lodK } from '../lod.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler();
 
@@ -35,6 +36,7 @@ export class LodField {
         this.dirty = true;
         this.count = [0, 0, 0];
         this.wait = 0;
+        this.k = 1;
     }
 
     // items: [{ x, y, z, rot, s?, tilt? }] of one region; cx, cz, rad: a circle that holds them.
@@ -61,13 +63,14 @@ export class LodField {
     // returns how many items it looked at)
     wants(cx, cz) {
         const dx0 = cx - this.lastX, dz0 = cz - this.lastZ;
-        return dx0 * dx0 + dz0 * dz0 >= 16 || (this.dirty && ++this.wait >= 6);
+        return dx0 * dx0 + dz0 * dz0 >= 16 || (this.dirty && ++this.wait >= 6) || lodK() !== this.k;
     }
     update(cx, cz, force = false) { return force || this.wants(cx, cz) ? this.refresh(cx, cz) : 0; }
     refresh(cx, cz) {
         this.lastX = cx; this.lastZ = cz; this.dirty = false; this.wait = 0;
         let seen = 0;
-        const [r0, r1, r2] = this.radii;
+        // (round 9) the rings by the size things have on the screen and the frame floor (world/lod.js)
+        const k = this.k = lodK(), r0 = this.radii[0] * k, r1 = this.radii[1] * k, r2 = this.radii[2] * k;
         const q0 = r0 * r0, q1 = r1 * r1, q2 = r2 * r2;
         const M = this.meshes, cnt = this.count;
         cnt[0] = cnt[1] = cnt[2] = 0;
@@ -97,7 +100,7 @@ export class LodField {
             mesh.visible = cnt[l] > 0;
             upload(mesh.instanceMatrix, cnt[l] * 16);
             mesh.boundingSphere.center.set(cx, 20, cz);
-            mesh.boundingSphere.radius = this.radii[l] + 60;
+            mesh.boundingSphere.radius = this.radii[l] * k + 60;
         }
         return seen + 1;
     }

@@ -4,10 +4,16 @@
 //   - the whole land as one coarse mesh (a vertex every 64 m), coloured like the ground
 //     (fields, forest, town), a little below the real ground so that it only shows where
 //     the detailed terrain has ended; over woods it rises into a dark canopy there;
-//   - the city's skyline: every tall building of the towered districts as a plain box
-//     (their real sizes: the same generator that builds them is asked once, at the start).
-// Both are drawn with world/pbr/far.js: the haze is capped for them, and the skyline
-// gives way by dither where the real buildings stand. A handful of draw calls in all.
+//   - the city's skyline: every tall building of the towered districts as a box (their real
+//     sizes: the same generator that builds them is asked once, at the start) with its real
+//     walls (round 9): a small atlas baked once from the facade layers, the near facade's window
+//     grid, shop band, roof and lit windows (pbr/far.js farFacadeMaterial), so the switch from
+//     the near building to its far copy is a cross-dissolve of two pictures of the same wall.
+//     All of it is one instanced draw call (HLOD: hundreds of far buildings merged into one);
+//     copies inside the detailed land are left out of it as the camera moves (refill()).
+// Both are drawn with world/pbr/far.js: the haze is capped for them, with an aerial perspective
+// (colours lose saturation with distance), and the skyline gives way by dither where the real
+// buildings stand. A handful of draw calls in all.
 
 import * as THREE from 'three';
 import { WORLD, HM_NX, HM_NZ, GRID, DISTRICTS, D } from './plan.js';

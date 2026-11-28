@@ -35,6 +35,23 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : def; };
 const html = path.resolve(arg('html', path.join(here, '..', 'dist', 'SBS-SandboxSimulator-lite.html')));
 if (!fs.existsSync(html)) { console.error(`${html} is missing: run node web/build.mjs --lite first`); process.exit(2); }
+// --compare before.json after.json: a markdown table of the two runs (for the report), nothing else
+if (process.argv.includes('--compare')) {
+    const i = process.argv.indexOf('--compare'), A = JSON.parse(fs.readFileSync(process.argv[i + 1])), B = JSON.parse(fs.readFileSync(process.argv[i + 2]));
+    const pc = (a, b) => (a ? `${b - a >= 0 ? '+' : ''}${Math.round((b - a) / a * 100)} %` : '');
+    console.log('| Level | View | Draw calls before → after | Triangles before → after | Shadow draws | Copies drawn | Script ms |');
+    console.log('| --- | --- | --- | --- | --- | --- | --- |');
+    for (const lv of Object.keys(A.levels)) for (const v of Object.keys(A.levels[lv].views || {})) {
+        const a = A.levels[lv].views[v], b = B.levels[lv] && B.levels[lv].views[v];
+        if (!b) continue;
+        console.log(`| ${lv} | ${v.replace(/_/g, ' ')} | ${a.calls} → ${b.calls} (${pc(a.calls, b.calls)}) | ${(a.tris / 1000).toFixed(0)}k → ${(b.tris / 1000).toFixed(0)}k (${pc(a.tris, b.tris)}) | ${a.shadowCalls} → ${b.shadowCalls} | ${a.instances} → ${b.instances} | ${a.cpuMs} → ${b.cpuMs} |`);
+    }
+    for (const lv of Object.keys(A.levels)) for (const v of Object.keys(A.levels[lv].bands || {})) {
+        const a = A.levels[lv].bands[v], b = B.levels[lv] && B.levels[lv].bands[v];
+        if (b) console.log(`| ${lv} | tower ${v.replace(/_/g, ' ')} | ${a.calls} → ${b.calls} (${pc(a.calls, b.calls)}) | ${(a.tris / 1000).toFixed(0)}k → ${(b.tris / 1000).toFixed(0)}k (${pc(a.tris, b.tris)}) | ${a.shadowCalls} → ${b.shadowCalls} | ${a.instances} → ${b.instances} | ${a.cpuMs} → ${b.cpuMs} |`);
+    }
+    process.exit(0);
+}
 const TAG = arg('tag', 'now');
 const MODES = arg('mode', 'measure,shots,walk,turn').split(',');
 const LEVELS = arg('levels', 'low,high,ultra').split(',');
