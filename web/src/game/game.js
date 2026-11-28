@@ -59,6 +59,7 @@ import { installJobs } from './jobs.js';
 import { installEverglades } from './everglades/index.js';     // the swamp in play: airboats, wading, its animals and things to do
 import { installSkills } from './skills.js';         // skills that grow with use (skills.js)
 import { installSideLife } from './sidelife.js';     // beach, street life, odd jobs, off-road park, raceway (sidelife.js)
+import { installStreetEvents } from './events/index.js';   // SBS r11 street events: random events round the player, reputation (events/)
 import { installStyle } from './style.js';       // clothes shops, barbers, tattoo parlours; what the four own and wear
 import { installStores } from './stores.js';     // the real stores: Walmart, Target, Publix, Best Buy ... (stores.js, data/chains.js)
 import { installSocial } from './social/social.js';     // viral clips, the feed, fame, the news
@@ -317,6 +318,7 @@ export class Game {
         installFour(this);        // "The Four": bank jobs with all four characters and the AI crew (crew4/)
         installSkills(this);      // skills that grow with use (skills.js)
         installSideLife(this);    // more things to do: the beach, street life, odd jobs, off-road park, raceway (sidelife.js)
+        installStreetEvents(this); // SBS r11: street events and reputation (events/; after the jobs, phone, social and stores it hooks into)
         this.applyLevel();
     }
 
