@@ -16,7 +16,7 @@
 
 import * as THREE from 'three';
 import { FAC, FAC_INFO, FAC_LAYERS, SHOP_H } from '../styles.js';
-import { pbrInject, surfUniforms, surfDefines } from './inject.js';
+import { pbrInject, surfUniforms, surfDefines, lay, hasR10 } from './inject.js';
 import { grayTint } from './roadmat.js';
 
 export function pbrFacadeMaterial(P) {
@@ -33,32 +33,34 @@ export function pbrFacadeMaterial(P) {
     // flags: 1 stone lintel and sill, 2 colour from the palette, 4 balcony rail, 8 shutters
     const S = [];
     const style = (id, o) => { S[id] = o; };
+    // (round 10, the full build: a second wall material for more styles, from the new sets; the standard build keeps its own)
+    const X = (name, fb) => L[name] ?? fb;
     const one = new THREE.Vector3(1, 1, 1);
     style(FAC.GLASS_BLUE, { set: L.metal, type: 1, wall: grayTint(0x9aa4ad), frame: 0xc8d0d8, glass: [0.16, 0.3, 0.46], metal: 0.9 });
     style(FAC.GLASS_TEAL, { set: L.metal, type: 1, wall: grayTint(0x8fa3a0), frame: 0xb8c4c2, glass: [0.12, 0.36, 0.36], metal: 0.9 });
     style(FAC.DARK_GOLD, { set: L.metal, type: 1, wall: grayTint(0x3a332a), frame: 0xa07a3c, glass: [0.3, 0.22, 0.12], metal: 0.92 });
     style(FAC.OFFICE, { set: L.concrete, alt: L.cladding, type: 0, wall: grayTint(0xc4beb2), frame: 0x55595e, win: [1.22, 1.0, 0.85, 0.06], glass: [0.2, 0.27, 0.34], metal: 0.75 });
-    style(FAC.CONCRETE, { set: L.concrete, type: 0, wall: grayTint(0xa8a6a0), frame: 0x3c4046, win: [0.9, 0.72, 1.0, 0.06], glass: [0.2, 0.25, 0.3], metal: 0.65 });
+    style(FAC.CONCRETE, { set: L.concrete, alt: X('concreteBlock', L.concrete), type: 0, wall: grayTint(0xa8a6a0), frame: 0x3c4046, win: [0.9, 0.72, 1.0, 0.06], glass: [0.2, 0.25, 0.3], metal: 0.65 });
     style(FAC.BRICK_RED, { set: L.brick, alt: L.brickOld, type: 0, wall: one, frame: 0xf2efe6, win: [0.72, 1.0, 0.8, 0.07], glass: [0.2, 0.25, 0.3], metal: 0.6, flags: 1 });
     style(FAC.BRICK_BROWN, { set: L.brickBrown, alt: L.brickYellow, type: 0, wall: one, frame: 0xe8e2d2, win: [0.78, 1.05, 0.8, 0.07], glass: [0.2, 0.25, 0.3], metal: 0.6, flags: 1 });
-    style(FAC.STUCCO, { set: L.plaster, alt: L.stucco, type: 0, wall: grayTint(0xe2d4ba), frame: 0xffffff, win: [0.7, 0.88, 0.85, 0.06], glass: [0.2, 0.25, 0.3], metal: 0.55, flags: 2 + 8 });
-    style(FAC.HOTEL, { set: L.stucco, alt: L.plaster, type: 0, wall: grayTint(0xeed6ce), frame: 0xf8f4ee, win: [1.4, 1.2, 0.12, 0.06], glass: [0.16, 0.28, 0.4], metal: 0.7, flags: 2 + 4 });
-    style(FAC.METAL_SHED, { set: L.corrugated, type: 2, wall: grayTint(0x7c8a92), frame: 0x5d646a, glass: [0.5, 0.56, 0.54], metal: 0.2 });
-    style(FAC.FACTORY, { set: L.brickOld, alt: L.brickYellow, type: 4, wall: one, frame: 0x34383a, win: [1.75, 1.55, 1.1, 0.07], glass: [0.26, 0.3, 0.3], metal: 0.45, flags: 1 });
-    style(FAC.HOUSE, { set: L.siding, alt: L.brickPainted, type: 0, wall: grayTint(0xece8de), frame: 0xffffff, win: [0.66, 0.74, 0.9, 0.06], glass: [0.2, 0.25, 0.3], metal: 0.55, flags: 2 });
+    style(FAC.STUCCO, { set: L.plaster, alt: X('stuccoRough', L.stucco), type: 0, wall: grayTint(0xe2d4ba), frame: 0xffffff, win: [0.7, 0.88, 0.85, 0.06], glass: [0.2, 0.25, 0.3], metal: 0.55, flags: 2 + 8 });
+    style(FAC.HOTEL, { set: L.stucco, alt: X('plasterYellow', L.plaster), type: 0, wall: grayTint(0xeed6ce), frame: 0xf8f4ee, win: [1.4, 1.2, 0.12, 0.06], glass: [0.16, 0.28, 0.4], metal: 0.7, flags: 2 + 4 });
+    style(FAC.METAL_SHED, { set: L.corrugated, alt: X('corrugatedRust', L.corrugated), type: 2, wall: grayTint(0x7c8a92), frame: 0x5d646a, glass: [0.5, 0.56, 0.54], metal: 0.2 });
+    style(FAC.FACTORY, { set: L.brickOld, alt: X('brickFactory', L.brickYellow), type: 4, wall: one, frame: 0x34383a, win: [1.75, 1.55, 1.1, 0.07], glass: [0.26, 0.3, 0.3], metal: 0.45, flags: 1 });
+    style(FAC.HOUSE, { set: L.siding, alt: X('brickWhite', L.brickPainted), type: 0, wall: grayTint(0xece8de), frame: 0xffffff, win: [0.66, 0.74, 0.9, 0.06], glass: [0.2, 0.25, 0.3], metal: 0.55, flags: 2 });
     style(FAC.MODERN, { set: L.plaster, alt: L.cladding, type: 0, wall: grayTint(0xeaecec), frame: 0x2c3036, win: [1.42, 0.9, 0.7, 0.05], glass: [0.14, 0.22, 0.3], metal: 0.8 });
-    style(FAC.HANGAR, { set: L.corrugated, type: 3, wall: grayTint(0x969ea2), frame: 0x6c757b, glass: [0.3, 0.36, 0.4], metal: 0.5 });
-    style(FAC.WOOD, { set: L.wood, type: 0, wall: grayTint(0x8e6240), frame: 0x4a3222, win: [0.62, 0.6, 1.0, 0.07], glass: [0.2, 0.24, 0.26], metal: 0.5 });
+    style(FAC.HANGAR, { set: L.corrugated, alt: X('roofMetal', L.corrugated), type: 3, wall: grayTint(0x969ea2), frame: 0x6c757b, glass: [0.3, 0.36, 0.4], metal: 0.5 });
+    style(FAC.WOOD, { set: L.wood, alt: X('sidingWeathered', L.wood), type: 0, wall: grayTint(0x8e6240), frame: 0x4a3222, win: [0.62, 0.6, 1.0, 0.07], glass: [0.2, 0.24, 0.26], metal: 0.5 });
     // Art Deco: smooth render in the palette's pastels, wide ribbon windows with white frames
-    style(FAC.DECO, { set: L.plaster, alt: L.stucco, type: 0, wall: grayTint(0xf0d8d8), frame: 0xffffff, win: [1.25, 0.62, 0.9, 0.05], glass: [0.14, 0.3, 0.38], metal: 0.7, flags: 2 });
+    style(FAC.DECO, { set: L.plaster, alt: X('renderPainted', L.stucco), type: 0, wall: grayTint(0xf0d8d8), frame: 0xffffff, win: [1.25, 0.62, 0.9, 0.05], glass: [0.14, 0.3, 0.38], metal: 0.7, flags: 2 });
     // the counties: weatherboard and brick houses, barns, silos, strip malls, petrol stations, farm sheds
-    style(FAC.RANCH, { set: L.siding, alt: L.siding, type: 0, wall: grayTint(0xe6e0d2), frame: 0xffffff, win: [0.75, 0.62, 0.95, 0.06], glass: [0.2, 0.25, 0.3], metal: 0.55, flags: 2 + 8 });
+    style(FAC.RANCH, { set: L.siding, alt: X('sidingWeathered', L.siding), type: 0, wall: grayTint(0xe6e0d2), frame: 0xffffff, win: [0.75, 0.62, 0.95, 0.06], glass: [0.2, 0.25, 0.3], metal: 0.55, flags: 2 + 8 });
     style(FAC.HOUSE_BRICK, { set: L.brickBrown, alt: L.brick, type: 0, wall: one, frame: 0xf2efe6, win: [0.75, 0.62, 0.95, 0.06], glass: [0.2, 0.25, 0.3], metal: 0.55, flags: 1 + 8 });
     style(FAC.BARN, { set: L.wood, type: 5, wall: grayTint(0x8a2f25), frame: 0xf0ece2, glass: [0.3, 0.3, 0.28], metal: 0.0 });
     style(FAC.SILO, { set: L.corrugated, type: 0, wall: grayTint(0xc4c8c6), frame: 0x8a8f96, win: [0, 0, 1, 0.05], glass: [0.3, 0.3, 0.3], metal: 0.3 });
-    style(FAC.STRIP_MALL, { set: L.plaster, alt: L.stucco, type: 0, wall: grayTint(0xe2d6bc), frame: 0x55595e, win: [0, 0, 1, 0.05], glass: [0.2, 0.26, 0.32], metal: 0.6, flags: 2 });
-    style(FAC.PETROL, { set: L.cladding, type: 0, wall: grayTint(0xf0f0ee), frame: 0x2c3036, win: [0, 0, 1, 0.05], glass: [0.14, 0.22, 0.3], metal: 0.8 });
-    style(FAC.FARM_SHED, { set: L.corrugated, type: 2, wall: grayTint(0x8a9a86), frame: 0x6a705e, glass: [0.5, 0.56, 0.54], metal: 0.2 });
+    style(FAC.STRIP_MALL, { set: L.plaster, alt: X('plasterCracked', L.stucco), type: 0, wall: grayTint(0xe2d6bc), frame: 0x55595e, win: [0, 0, 1, 0.05], glass: [0.2, 0.26, 0.32], metal: 0.6, flags: 2 });
+    style(FAC.PETROL, { set: L.cladding, alt: X('metalPlate', L.cladding), type: 0, wall: grayTint(0xf0f0ee), frame: 0x2c3036, win: [0, 0, 1, 0.05], glass: [0.14, 0.22, 0.3], metal: 0.8 });
+    style(FAC.FARM_SHED, { set: L.corrugated, alt: X('corrugatedRust', L.corrugated), type: 2, wall: grayTint(0x8a9a86), frame: 0x6a705e, glass: [0.5, 0.56, 0.54], metal: 0.2 });
     mat.userData.styleTable = S;       // world/interiors/layout.js cuts its openings by these numbers
     const fa = [], fb = [], fc = [], fd = [], fe = [];
     for (let i = 0; i < FAC_LAYERS; i++) {
@@ -75,7 +77,7 @@ export function pbrFacadeMaterial(P) {
     return pbrInject(mat, {
         lighting: {},       // the game's own lighting chunk (render/pbr.glsl.js)
         key: 'facade',
-        defines: { ...surfDefines(P), L_ROOF: L.roofing, L_CONC: L.concrete, L_CORR: L.corrugated, L_RUST: L.rust, SHOP_H: SHOP_H.toFixed(2) },
+        defines: { ...surfDefines(P), L_ROOF: L.roofing, L_CONC: L.concrete, L_CORR: L.corrugated, L_RUST: L.rust, SHOP_H: SHOP_H.toFixed(2), ...(hasR10(P) ? { R10: true, L_PLINTH: lay(P, 'coralStone', 'concrete') } : {}) },
         uniforms: {
             ...surfUniforms(P), uFA: { value: fa }, uFB: { value: fb }, uFC: { value: fc }, uFD: { value: fd }, uFE: { value: fe }, uPal: { value: pal },
             uNight: mat.userData.uNight, uLit: mat.userData.uLit, uDetail: mat.userData.uDetail,
@@ -231,6 +233,15 @@ export function pbrFacadeMaterial(P) {
                 float streak = texture2D(uPN, vec2(x * 0.31 + seed * 7.0, y * 0.017)).g;
                 float grime = smoothstep(0.52, 0.85, streak) * (0.25 + 0.2 * industrial);
                 fCol *= 1.0 - grime;
+                #ifdef HAS_DET
+                    if (uDetail > 1.5) {
+                        // (round 10) photographed leak streaks and grime from the detail masks, a little different on every building
+                        vec3 dm = texture2D(uDet, vec2(x / 7.3 + seed * 3.1, -y / 9.7 + seed * 1.7)).rgb;
+                        float leak = smoothstep(0.3, 0.9, dm.r) * (0.18 + 0.14 * industrial) * smoothstep(Hh + 0.5, Hh - 3.0, y + 4.0 * fract(seed * 7.7));
+                        fCol *= (1.0 - leak) * (1.0 - 0.1 * smoothstep(0.55, 1.0, dm.g));
+                        fRough = min(1.0, fRough + 0.08 * dm.g);
+                    }
+                #endif
                 fCol *= 0.9 + 0.2 * slow.a;
                 fCol *= mix(0.6, 1.0, smoothstep(-0.2, 1.6 + slow.r, y));
                 float D = uDetail;
@@ -244,8 +255,16 @@ export function pbrFacadeMaterial(P) {
                     float pl = homeStyle ? 0.42 : 0.85;
                     if (y < pl) {
                         float edge = step(pl - 0.07, y);
+                        #ifdef R10
+                            // (round 10) a plinth of photographed stone
+                            float pt = uSI[L_PLINTH].x * 0.6;
+                            Surf ps = surf(L_PLINTH, (fxy + seed * 13.0) / pt, dFdx(fxy) / pt, dFdy(fxy) / pt);
+                            fCol = mix(fCol, ps.c * 0.9 * (1.0 + 0.4 * edge), 0.9);
+                            fRough = ps.r; fNt = ps.n;
+                        #else
                         fCol = mix(fCol, vec3(0.43, 0.41, 0.38) * (0.65 + 0.5 * s.ao) * (1.0 + 0.4 * edge), 0.8);
                         fRough = 0.85; fNt = vec3(0.0, 0.0, 1.0);
+                        #endif
                     }
                 }
                 if (D > 1.5 && fa.y > 1.5 && fa.y < 3.5) {

@@ -364,7 +364,7 @@ export class Interiors {
             const isReal = real.has(s);
             if (!isReal && !this.touched(B, D, s)) continue;
             const F = o.floors.get(s);
-            const G = buildStoreyStructure(B, s, D, { real: isReal, far: !o.near, floorCol: F ? F.plan.floorCol : 0x7c7a76, wallCol: F ? F.plan.wallCol : undefined, floorLayer: surfaceLayer(F ? F.plan.floorKind : 'concrete'), wallLayer: surfaceLayer('wall') });
+            const G = buildStoreyStructure(B, s, D, { real: isReal, far: !o.near, floorCol: F ? F.plan.floorCol : 0x7c7a76, wallCol: F ? F.plan.wallCol : undefined, floorLayer: surfaceLayer(F ? F.plan.floorKind : 'concrete', B.x * 0.37 + B.z * 0.71 + s), wallLayer: surfaceLayer('wall') });
             G.layer = surfaceLayer('wall');
             if (F && isReal) this.partitions(G, F, B, s);
             G.layer = 0;

@@ -21,72 +21,14 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
-import { createRequire } from 'node:module';
+import { encoder, pixels, encodeKtx2 } from './ktx2enc.mjs';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : def; };
 const profile = arg('profile', 'standard'), out = arg('out', 'ktx'), quality = Number(arg('quality', 150)), only = arg('only', '');
-const ENCODER = { url: 'https://registry.npmjs.org/@babylonjs/ktx2encoder/-/ktx2encoder-9.37.1.tgz', sha1: 'bcbba5bbac20ad878cb615eedacf099ff93e22f7', dir: path.join(WEB, 'tools', '.cache', 'ktx2encoder-9.37.1') };
-
-async function encoder() {
-    const wasmDir = path.join(ENCODER.dir, 'package', 'wasm');
-    if (!fs.existsSync(path.join(wasmDir, 'basis_encoder.wasm'))) {
-        console.log(`downloading the Basis encoder: ${ENCODER.url}`);
-        const res = await fetch(ENCODER.url, { headers: { 'user-agent': 'asset-tool' } });
-        if (!res.ok) throw new Error(`download failed: ${res.status}`);
-        const buf = Buffer.from(await res.arrayBuffer());
-        const sha = crypto.createHash('sha1').update(buf).digest('hex');
-        if (sha !== ENCODER.sha1) throw new Error(`the encoder package is not the expected file (SHA-1 ${sha})`);
-        fs.mkdirSync(ENCODER.dir, { recursive: true });
-        const tgz = path.join(ENCODER.dir, 'package.tgz');
-        fs.writeFileSync(tgz, buf);
-        const r = spawnSync('tar', ['-xzf', tgz, '-C', ENCODER.dir, 'package/wasm', 'package/NOTICE.md'], { stdio: 'inherit' });
-        if (r.status !== 0) throw new Error('could not unpack the encoder package');
-    }
-    const BASIS = createRequire(import.meta.url)(path.join(wasmDir, 'basis_encoder.js'));
-    const quiet = () => {};
-    const m = await BASIS({ wasmBinary: fs.readFileSync(path.join(wasmDir, 'basis_encoder.wasm')), print: quiet, printErr: quiet });
-    m.initializeBasis();
-    return m;
-}
-
-// RGBA bytes of an image file (python3 + Pillow), optionally with channels moved:
-// 'rgb' as it is; 'xy' red to RGB and green to alpha (two-channel data).
-function pixels(file, layout, size) {
-    const code = [
-        'import sys', 'from PIL import Image',
-        'im = Image.open(sys.argv[1]).convert("RGBA")',
-        's = int(sys.argv[3])',
-        'im = im.resize((s, s), Image.LANCZOS) if s and im.size != (s, s) else im',
-        'r, g, b, a = im.split()',
-        'im = Image.merge("RGBA", (r, r, r, g)) if sys.argv[2] == "xy" else Image.merge("RGBA", (r, g, b, Image.new("L", im.size, 255)))',
-        'sys.stdout.buffer.write(im.size[0].to_bytes(4, "little") + im.size[1].to_bytes(4, "little") + im.tobytes())',
-    ].join('\n');
-    const r = spawnSync('python3', ['-I', '-c', code, file, layout, String(size || 0)], { maxBuffer: 1 << 28 });
-    if (r.status !== 0) throw new Error(`python3 could not read ${file}: ${String(r.stderr).slice(0, 300)}`);
-    const w = r.stdout.readUInt32LE(0), h = r.stdout.readUInt32LE(4);
-    return { w, h, rgba: new Uint8Array(r.stdout.buffer, r.stdout.byteOffset + 8, w * h * 4) };
-}
-
-function encode(m, img, srgb, q) {
-    const e = new m.BasisEncoder();
-    try {
-        e.setCreateKTX2File(true);
-        e.setTexType(m.basis_texture_type.cBASISTexType2D.value);
-        e.setFormatMode(m.basis_tex_format.cETC1S.value);
-        e.setPerceptual(srgb); e.setMipSRGB(srgb); e.setKTX2AndBasisSRGBTransferFunc(srgb);
-        e.setMipGen(true); e.setYFlip(false);
-        e.setQualityLevel(q); e.setETC1SCompressionLevel(2);
-        if (!e.setSliceSourceImage(0, img.rgba, img.w, img.h, 0)) throw new Error('the encoder rejected the image');
-        const buf = new Uint8Array(img.w * img.h * 4 + 65536);
-        const n = e.encode(buf);
-        if (!n) throw new Error('the encoder produced nothing');
-        return Buffer.from(buf.buffer, 0, n);
-    } finally { e.delete(); }
-}
+// (the encoder, the image reader and the encoding itself are shared with fetch_assets.mjs: tools/ktx2enc.mjs)
+const encode = (m, img, srgb, q) => encodeKtx2(m, img, { srgb, mode: 'etc1s', q });
 
 const srcDir = path.join(WEB, 'assets', profile), outDir = path.join(WEB, 'assets', out);
 const index = JSON.parse(fs.readFileSync(path.join(srcDir, 'index.json'), 'utf8'));

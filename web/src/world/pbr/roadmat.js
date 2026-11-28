@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { RL, RL_LAYERS } from '../textures.js';
 import { WORLD } from '../plan.js';
 import { ZONE_GLSL } from './zones.js';
-import { pbrInject, surfUniforms, surfDefines } from './inject.js';
+import { pbrInject, surfUniforms, surfDefines, lay as layOf, hasR10 } from './inject.js';
 
 // The tint that brings a "gray" texture set (average mid grey) to a colour.
 export function grayTint(hex, k = 1) {
@@ -24,10 +24,10 @@ export function pbrGroundMaterial(P, markTex) {
     for (let i = 0; i < RL_LAYERS; i++) { lay.push(new THREE.Vector4(L.asphalt, 1, 1, 1)); tint.push(new THREE.Vector3(3.3, 3.3, 3.4)); }
     tint[RL.WALK].set(1, 1, 1); tint[RL.COBBLE].set(1, 1, 1);
     lay[RL.WALK].set(L.pavement, 1, 2, 0);
-    lay[RL.KERB].set(L.concreteFloor, 0.5, 0, 0); tint[RL.KERB].set(1.1, 1.1, 1.08);
+    lay[RL.KERB].set(L.kerb ?? L.concreteFloor, L.kerb !== undefined ? 0.6 : 0.5, 0, 0); tint[RL.KERB].set(1.1, 1.1, 1.08);
     lay[RL.RUNWAY].set(L.asphalt, 1.6, 1, 1); tint[RL.RUNWAY].set(4.2, 4.2, 4.2);
     lay[RL.COBBLE].set(L.cobble, 1, 0, 0);
-    lay[RL.DECK].set(L.wood, 1, 0, 0); tint[RL.DECK] = grayTint(0x8a6a4a);
+    lay[RL.DECK].set(L.deck ?? L.wood, 1, 0, 0); tint[RL.DECK] = grayTint(0x8a6a4a);
     // farm tracks: packed earth with ruts
     lay[RL.DIRT].set(L.dirt, 1.5, 0, 1); tint[RL.DIRT].set(1.05, 1.0, 0.95);
     tint[RL.HIGHWAY].set(3.0, 3.0, 3.1);
@@ -35,14 +35,16 @@ export function pbrGroundMaterial(P, markTex) {
     // farmland): x texture set, y brightness, z how worn the roads are, w tile multiplier
     const walk = [
         new THREE.Vector4(L.pavement, 1.0, 0.5, 1), new THREE.Vector4(L.pavers, 1.0, 0.3, 1), new THREE.Vector4(L.cobble, 1.0, 0.6, 1),
-        new THREE.Vector4(L.paving, 1.0, 0.15, 1), new THREE.Vector4(L.pavement, 0.78, 1.0, 1.3),
-        new THREE.Vector4(L.pavement, 1.08, 0.2, 1), new THREE.Vector4(L.pavement, 0.92, 0.75, 1.2),
+        new THREE.Vector4(L.brickPavers ?? L.paving, 1.0, 0.15, 1), new THREE.Vector4(L.pavementOld ?? L.pavement, 0.78, 1.0, 1.3),
+        new THREE.Vector4(L.pavement, 1.08, 0.2, 1), new THREE.Vector4(L.pavementOld ?? L.pavement, 0.92, 0.75, 1.2),
     ];
+    // (round 10, the full build: worn and broken tar as two more kinds of old road; cracks from the detail masks)
+    const r10 = hasR10(P) ? { R10: true, L_WORN: layOf(P, 'asphaltWorn', 'asphaltOld'), L_DMG: layOf(P, 'roadDamaged', 'asphaltOld') } : {};
     return pbrInject(mat, {
         key: 'ground',
         // lit by the game's own chunk: a film of water as a second layer, the mirror image of the street in it
         lighting: { coat: true, wet: true, planar: 'vPW' },
-        defines: { ...surfDefines(P), L_OLD: L.asphaltOld },
+        defines: { ...surfDefines(P), L_OLD: L.asphaltOld, ...r10 },
         uniforms: {
             ...surfUniforms(P), uMark: { value: markTex }, uZone: { value: P.zones.zoneTex },
             uGL: { value: lay }, uGT: { value: tint }, uWalk: { value: walk }, uWet: mat.userData.uWet,
@@ -77,9 +79,18 @@ export function pbrGroundMaterial(P, markTex) {
                 float wear = wk.z;
                 float wO = smoothstep(0.64 - 0.34 * wear, 0.78 - 0.34 * wear, slow.r * 0.7 + mid.g * 0.3);
                 if (wO > 0.01) {
+                    #ifdef R10
+                        // which old road: patched tar, worn tar (more where roads are worn), broken tar (only the most worn)
+                        int ol = mid.b > 0.55 - 0.15 * wear ? L_WORN : L_OLD;
+                        if (wear > 0.7 && slow.g > 0.62) ol = L_DMG;
+                        float k2 = tile / uSI[ol].x;
+                        Surf o = surf(ol, uv * k2 + 0.37, gdx * k2, gdy * k2);
+                        o.c *= 0.25 * uSI[L_OLD].z / max(uSI[ol].z, 0.02);
+                    #else
                     float k2 = tile / uSI[L_OLD].x;
                     Surf o = surf(L_OLD, uv * k2 + 0.37, gdx * k2, gdy * k2);
                     o.c *= 0.25;
+                    #endif
                     s = surfMix(s, o, wO);
                 }
                 // the same asphalt once more, turned and much larger: no visible repeat
@@ -91,9 +102,19 @@ export function pbrGroundMaterial(P, markTex) {
                 vec2 pf = fract(vPW.xz / vec2(5.0, 3.0));
                 float tarK = step(0.985 - 0.05 * wear, ph) * step(0.08, pf.x) * step(pf.x, 0.92) * step(0.1, pf.y) * step(pf.y, 0.9);
                 s.c *= 1.0 - 0.3 * tarK; s.r -= 0.12 * tarK;
+                #ifdef HAS_DET
+                    // (round 10) hairline cracks, more where roads are worn, and oily smudges in the lanes
+                    vec3 dm = texture2D(uDet, vPW.xz / 6.1 + 0.27).rgb;
+                    float crk = smoothstep(0.78, 0.97, dm.b) * (0.35 + 0.65 * wear);
+                    s.c *= 1.0 - 0.45 * crk - 0.1 * smoothstep(0.6, 1.0, dm.g); s.r = min(1.0, s.r + 0.15 * crk);
+                #endif
             } else {
                 // stains and wear on paving
                 s.c *= 1.0 - 0.22 * smoothstep(0.55, 0.85, mid.a) - 0.12 * smoothstep(0.6, 0.9, slow.g);
+                #ifdef HAS_DET
+                    vec3 dm = texture2D(uDet, wuv / 4.7).rgb;
+                    s.c *= 1.0 - 0.3 * smoothstep(0.8, 0.97, dm.b) * wk.z - 0.14 * smoothstep(0.5, 1.0, dm.g);
+                #endif
             }
             vec3 c = s.c * gtint * (0.86 + 0.26 * slow.a + 0.08 * (mid.r - 0.5));
             // paint

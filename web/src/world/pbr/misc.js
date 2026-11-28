@@ -6,7 +6,7 @@
 // concrete; cylinders are painted steel that rusts.
 
 import * as THREE from 'three';
-import { pbrInject, surfUniforms, surfDefines } from './inject.js';
+import { pbrInject, surfUniforms, surfDefines, lay, hasR10 } from './inject.js';
 import { bledTexture } from '../textures.js';
 import { noteTexture } from '../../assets/textures.js';
 
@@ -219,25 +219,35 @@ export function pbrGableMaterial(P) {
     return base(P, {
         key: 'gable',
         mat: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, metalness: 0.05 }),
-        vertDecl: 'varying vec2 vRoof; varying float vEnd; varying vec3 vRidge;',
+        // (round 10, the full build: barrel tiles, profiled metal and a second slate on some roofs, weathered render on some gable ends)
+        defines: hasR10(P) ? { R10: true, L_TILE2: lay(P, 'roofSpanish', 'rooftile'), L_METALR: lay(P, 'roofMetal', 'roofOld'), L_SLATE2: lay(P, 'roofSlate2', 'slate'), L_PLASTER2: lay(P, 'plasterWeathered', 'plaster') } : {},
+        vertDecl: 'varying vec2 vRoof; varying float vEnd; varying vec3 vRidge; varying float vRoofH;',
         vertCode: /* glsl */`
+            vRoofH = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
             vec3 gsc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
             vRoof = vec2(position.z * gsc.z, (1.0 - position.y) * length(vec2(0.5 * gsc.x, gsc.y)));
             vEnd = step(0.9, abs(normal.z));
             vRidge = normalize(mat3(modelMatrix) * (mat3(instanceMatrix) * vec3(0.0, 0.0, 1.0)));`,
-        fragDecl: 'varying vec2 vRoof; varying float vEnd; varying vec3 vRidge;',
+        fragDecl: 'varying vec2 vRoof; varying float vEnd; varying vec3 vRidge; varying float vRoofH;',
         fragCode: /* glsl */`
             vec3 N = normalize(vNW);
             vec4 slow = texture2D(uPN, vPW.xz / 37.0);
             if (vEnd > 0.5) {
                 vec2 uvp = vec2(dot(vPW.xz, vec2(1.0)), -vPW.y);
-                float t = uSI[L_PLASTER].x;
-                Surf s = surf(L_PLASTER, uvp / t, dFdx(uvp) / t, dFdy(uvp) / t);
-                diffuseColor.rgb = vec3(0.62, 0.59, 0.53) * s.c / max(uSI[L_PLASTER].z, 0.05) / max(vColor.rgb, vec3(0.05)) * (0.9 + 0.2 * slow.r);
+                int pl = L_PLASTER;
+                #ifdef R10
+                    if (vRoofH > 0.6) pl = L_PLASTER2;
+                #endif
+                float t = uSI[pl].x;
+                Surf s = surf(pl, uvp / t, dFdx(uvp) / t, dFdy(uvp) / t);
+                diffuseColor.rgb = vec3(0.62, 0.59, 0.53) * s.c / max(uSI[pl].z, 0.05) / max(vColor.rgb, vec3(0.05)) * (0.9 + 0.2 * slow.r);
                 pbrRough = 0.85; pbrAO = mix(1.0, s.ao, 0.5);
             } else {
                 // clay tiles on red roofs, old weathered tiles on brown ones, slates on grey ones
                 int rl = vColor.r > vColor.b * 1.45 ? L_TILE : vColor.r > vColor.b * 1.1 ? L_ROOFOLD : L_SLATE;
+                #ifdef R10
+                    if (vRoofH < 0.38) rl = rl == L_TILE ? L_TILE2 : rl == L_ROOFOLD ? L_METALR : L_SLATE2;
+                #endif
                 float t = uSI[rl].x;
                 vec2 uvp = vRoof;
                 Surf s = surf(rl, uvp / t, dFdx(uvp) / t, dFdy(uvp) / t);

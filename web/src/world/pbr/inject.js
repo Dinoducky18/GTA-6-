@@ -22,6 +22,10 @@ export const SURF_GLSL = /* glsl */`
     #endif
     uniform vec4 uSI[NSETS];
     uniform sampler2D uPN;
+    #ifdef HAS_DET
+        // round 10: detail masks (red leaks, green grime, blue cracks), world/pbr/pbr.js
+        uniform sampler2D uDet;
+    #endif
     struct Surf { vec3 c; vec3 n; float r; float ao; };
     float lum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
     // the colour of a set: the first NHERO sets live in their own, larger array
@@ -66,9 +70,15 @@ export const FADE = { value: [1e6, 1e6 + 1] };
 
 // The uniforms every material that calls surf() needs.
 export function surfUniforms(P) {
-    return { uSCol: { value: P.surf.col }, uSHero: { value: P.surf.hero }, uSNor: { value: P.surf.nor }, uSAr: { value: P.surf.ar }, uSI: { value: P.surf.info }, uPN: { value: P.noise } };
+    return { uSCol: { value: P.surf.col }, uSHero: { value: P.surf.hero }, uSNor: { value: P.surf.nor }, uSAr: { value: P.surf.ar }, uSI: { value: P.surf.info }, uPN: { value: P.noise }, uDet: { value: P.detail || P.noise } };
 }
-export function surfDefines(P) { return { NSETS: P.surf.info.length, NHERO: P.surf.heroCount, PBR_NOR: !!P.surf.nor, SURF_CH: P.surf.channels || 'rg' }; }
+export function surfDefines(P) { return { NSETS: P.surf.info.length, NHERO: P.surf.heroCount, PBR_NOR: !!P.surf.nor, SURF_CH: P.surf.channels || 'rg', HAS_DET: !!P.detail }; }
+
+// The layer of the first of these sets the build holds (round 10: the full build has more
+// sets; the standard one falls back to the set it always used).
+export function lay(P, ...names) { const L = P.surf.L; for (const n of names) if (L[n] !== undefined) return L[n]; return 0; }
+// Does this build hold the sets of round 10?
+export function hasR10(P) { return P.surf.L.sandWet !== undefined; }
 
 // opts: { key, uniforms, defines, vertDecl, vertCode, fragDecl, fragCode, patch, lighting }
 // lighting: options of the game's shared lighting chunk (render/pbr.glsl.js: { coat, flake,

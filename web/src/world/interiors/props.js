@@ -10,6 +10,28 @@
 import * as THREE from 'three';
 import { box, cyl, merge } from '../../core/geom.js';
 import { makeInstanced } from '../nearfield.js';
+import { PBR } from '../pbr/pbr.js';
+
+// Round 10 (the full build): kinds drawn with a photographed model instead of boxes, once
+// that model has arrived (world/pbr/stream.js). The model is scaled to the kind's footprint
+// and stands on the floor; its front faces +z like the boxes'.
+const MODEL_FOR = { sofa: 'Sofa_01', armchair: 'ArmChair_01', coffee: 'CoffeeTable_01', bookshelf: 'wooden_bookshelf_worn', plant: 'potted_plant_02', shelf: 'steel_frame_shelves_01', till: 'CashRegister_01', stool: 'bar_chair_round_01' };
+const MGEO = new Map();
+function modelFor(type) {
+    const id = MODEL_FOR[type], m = id && PBR.ready && PBR.models && PBR.models[id];
+    if (!m || !m.lods || !m.lods.length) return null;
+    let g = MGEO.get(type);
+    if (!g) {
+        const def = PROPS[type], lod = m.lods[0];
+        const [w, d, h] = def.size;
+        const s = Math.min(w / Math.max(m.size[0], 0.01), d / Math.max(m.size[2], 0.01), h > 0 ? h * 1.15 / Math.max(m.size[1], 0.01) : 1e9);
+        const geo = lod.geometry.clone();
+        geo.scale(s, s, s);
+        g = { geo, material: lod.material };
+        MGEO.set(type, g);
+    }
+    return g;
+}
 
 const W = 0xf2efe8, WOOD = 0x8a6238, DWOOD = 0x5a3e26, LWOOD = 0xc9a56c, STEEL = 0x9aa2aa, DARK = 0x23262b, GREY = 0x6d7278, CREAM = 0xe6dfcf, RED = 0xb0362c, GREEN = 0x3c7a4a, BLUE = 0x2f5f9a, YELLOW = 0xe0b030, BLACK = 0x141518, CHROME = 0xcfd4d8, CARD = 0xb08a58, GLASSY = 0x9fc4d8;
 
@@ -173,7 +195,8 @@ export class PropPools {
         if (p) return p;
         const def = PROPS[type];
         if (!def) return null;
-        let geo = GEO.get(type);
+        const mdl = modelFor(type);
+        let geo = mdl ? mdl.geo : GEO.get(type);
         if (!geo) {
             // (making a kind's geometry costs a moment: only a few milliseconds' worth a frame, the rest next frame)
             if (this.budget <= 0) { this.waiting = true; return null; }
@@ -184,11 +207,11 @@ export class PropPools {
         }
         const big = type === 'chair' || type === 'shelf' || type === 'gondola' || type === 'desk' || type === 'officechair' || type === 'lamp' || type === 'striplamp';
         const cap = big ? this.cap : Math.max(24, Math.round(this.cap * 0.4));
-        const mesh = makeInstanced(geo, this.material, cap, true, [{ name: 'aLamp', size: 1 }]);
+        const mesh = makeInstanced(mdl ? geo.clone() : geo, mdl ? mdl.material : this.material, cap, true, [{ name: 'aLamp', size: 1 }]);
         mesh.frustumCulled = false;
-        mesh.name = `interior:${type}`;
+        mesh.name = `interior:${type}${mdl ? ':model' : ''}`;
         this.scene.add(mesh);
-        p = { mesh, cap, n: 0 };
+        p = { mesh, cap, n: 0, model: !!mdl };
         this.made++;
         this.pools.set(type, p);
         return p;
@@ -217,7 +240,7 @@ export class PropPools {
         _m.compose(_p.set(it.x, it.y, it.z), _q, it.sc ? _s.set(it.sc, it.sc, it.sc) : _s.set(1, 1, 1));
         const i = p.n++;
         _m.toArray(p.mesh.instanceMatrix.array, i * 16);
-        _c.setHex(it.tint === undefined ? 0xffffff : it.tint);
+        _c.setHex(it.tint === undefined || p.model ? 0xffffff : it.tint);
         const c = p.mesh.instanceColor.array;
         c[i * 3] = _c.r; c[i * 3 + 1] = _c.g; c[i * 3 + 2] = _c.b;
         p.mesh.geometry.attributes.aLamp.array[i] = it.burnt ? -1 : lamp;
