@@ -134,7 +134,7 @@ All in `web/test/shots/r11-storm/`, 1280x720 JPEG, taken by the test in the lite
 
 ### 8.1 The hurricane test (`node web/test/hurricane.mjs --quality low`, lite build, a low street of the Miami quarter 2.35 m above the sea)
 
-Three full runs (about 35 minutes each here). Run 1 found five faults, all fixed. Run 2 passed every check (the figures below are run 2's). Run 3, on a street nearer Downtown with the final pictures, passed 28 checks and failed one (8.1.8).
+Three full runs (about 35 minutes each here). Run 1 found five faults, all fixed. Run 2 passed every check (the figures below are run 2's). Runs 3 and 4, on a street nearer Downtown with the final pictures, passed 28 checks and failed one (8.1.8, since fixed).
 
 | # | Check | Result | Pass |
 | --- | --- | --- | --- |
@@ -145,7 +145,7 @@ Three full runs (about 35 minutes each here). Run 1 found five faults, all fixed
 | 8.1.5 | Windows boarded up round the player | 41 boards (Low cap 48) | pass |
 | 8.1.6 | Shops' water selling out, then sold out | shelves 9 % full at 10 h; buying water refused "Sold out" | pass |
 | 8.1.7 | Evacuation traffic on the routes out | traffic x1.7, every car on a route crawling, a jam laid nose to tail | pass |
-| 8.1.8 | Queue at a petrol station | Run 2: no station was checked (the test only knew the shops' list, which has none). Run 3: a station was found but no car was placed (its road is more than 60 m from the plot's middle). Fixed after run 3 (wider road search, the whole stretch used); not yet re-run. (Needs Discussion) | fail in run 3 |
+| 8.1.8 | Queue at a petrol station | Runs 2-4 placed no cars (first the station list was wrong, then the station's road was too far from the plot's middle and the step was skipped). Fixed and checked directly afterwards: 4 cars queued and stopped at each of the two nearest stations. The full test has not been re-run since that fix (Needs Discussion) | pass in the direct check |
 | 8.1.9 | Storm surge up | 3.0 m (category 3) | pass |
 | 8.1.10 | Streets flooded round the player | 98 of 98 road points under water: 49 at 8-60 cm (drivable), 49 deeper, deepest 0.66 m | pass |
 | 8.1.11 | A car in 25-55 cm of water is slowed | 6.9 > 5.0 > 3.8 > 3.0 > 2.5 > 2.1 m/s over 3 s | pass |
@@ -178,7 +178,16 @@ Three full runs (about 35 minutes each here). Run 1 found five faults, all fixed
 
 ### 8.3 Regression (other tests)
 
-REGRESSION_TABLE
+| # | Test | Result | Note |
+| --- | --- | --- | --- |
+| 8.3.1 | `weather.mjs` (state, hurricane, flood, blizzard) | pass (second run) | The first run failed one settings check: it counts exactly 7 disaster buttons, and the new hurricane buttons had the same style. They now have their own group; the rerun passed. Hurricane in that test: surge +3.0 m, wind 139 km/h |
+| 8.3.2 | `reload.mjs` | pass | |
+| 8.3.3 | `stores.mjs` | pass | The shops' wrapper for "sold out" changes nothing outside a hurricane build-up |
+| 8.3.4 | `keys.mjs --quality low` | pass | |
+| 8.3.5 | `miami.mjs --quality low --shots 0` | pass | |
+| 8.3.6 | `everglades.mjs` | fail, then pass | First run: one check failed (the alligator did not bite in time). The untouched base build (`sbs-int-r8`) also failed this test, on three other checks (the Tamiami Trail drive), and a second run on this branch passed all of it. A test that varies from run to run, not caused by this work |
+| 8.3.7 | `smoke.mjs` (full build) | fail, as before | 30 failures here, 29 on the untouched base build; the same list (quality tuner, mouse capture, shooting, car entry, gun catalogue). The few that differ are shooting and car-entry timing. None is about weather or disasters; its weather simulation section passes. (Needs Discussion: the smoke test's failures are older than this round) |
+| 8.3.8 | Full build (`node web/build.mjs`) | builds | This checkout has no photo assets, so the full build is the same size as the lite one |
 
 ## 9.0 Open questions
 
