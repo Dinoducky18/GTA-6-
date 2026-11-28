@@ -705,6 +705,8 @@ export class Ordnance {
         const wx = wind && Number.isFinite(wind.x) ? wind.x : 0.35, wz = wind && Number.isFinite(wind.z) ? wind.z : 0.2;
         let n = 0;
         this.gasK = Math.max(0, this.gasK - dt * 0.6);
+        // (the cards are not lit: at night they are darkened, or the cloud would glow; the city's glow keeps a little)
+        const sky = game.world && game.world.sky, dark = 1 - 0.78 * Math.max(0, Math.min(1, sky ? sky.night || 0 : 0));
         for (let i = this.clouds.length - 1; i >= 0; i--) {
             const c = this.clouds[i];
             c.t += dt;
@@ -722,7 +724,7 @@ export class Ordnance {
                 const sway = Math.sin(c.t * 0.3 + k.ph) * 0.3;
                 P[n * 4] = c.x + k.ox * c.r + sway; P[n * 4 + 1] = c.y + k.oy * c.r * 1.1 + 0.3; P[n * 4 + 2] = c.z + k.oz * c.r + Math.cos(c.t * 0.27 + k.ph) * 0.3;
                 P[n * 4 + 3] = c.r * 1.6 * k.s;
-                Co[n * 4] = col[0] * k.sh; Co[n * 4 + 1] = col[1] * k.sh; Co[n * 4 + 2] = col[2] * k.sh;
+                Co[n * 4] = col[0] * k.sh * dark; Co[n * 4 + 1] = col[1] * k.sh * dark; Co[n * 4 + 2] = col[2] * k.sh * dark * (2 - dark);
                 Co[n * 4 + 3] = (this.low ? 0.92 : 0.8) * fade;
                 n++;
             }
