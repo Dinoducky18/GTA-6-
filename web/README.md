@@ -1068,6 +1068,25 @@ the test machine draws a few frames a second), and checks the drink, the police 
 it, the fee, the doorman, the hours, the scoring of bowling by the rules, the save.
 `activitymap.mjs --play 1` plays one of each kind by script (`venues.selfTest`).
 
+**People and money round the rooms** (`game/venue_life.js`).
+
+| What | How it works |
+| --- | --- |
+| Opponents | E at the dartboard, the pool table or a lane opens a small window: on your own, or against a regular of the place for $20 or $100 (the winner takes both stakes). The other side's turns are worked out, not played: three darts a turn by their skill, a frame of bowling after each of yours (scored by the same rules), a number of shots to beat at pool. The panel shows their score. |
+| Friends | Four people to go out with: Nico Alvarez (bars, bowling), Priya Raman (films, arcades), Beck Lindgren (the gym, bowling), Zuri Okoye (clubs, bars). The phone's Friends app lists them with their friendship (0 to 100: acquaintance, friend, good friend, best friend); pick one and a kind of place, a waypoint is set to the nearest, and they wait there six game hours. In the room they stand by the door; every game, film or dance done to its end counts (more at a place they like), a round of drinks once. Three things and they head home. From 50 they pay for the games and now and then ask the player out themselves (a message with a waypoint; it counts double); at 100 a present of $2,500, once. Not turning up costs a little. |
+| Owning a place | At the counter of any of these places (the bar's and the club's drinks window, the gym's desk, the cinema's ticket window, the counter of a bowling alley or an arcade): buy it (bar $45,000, club $120,000, gym $40,000, bowling alley $60,000, arcade $35,000, cinema $90,000). The owner plays, drinks, watches and comes in free, and the till takes 5 % of the price a game day of time played, holding three days of it, to collect at the same counter. The Friends app lists what is in each till. |
+| Blackjack | The green table in a night club, with its dealer: bets of $10 to $1,000, another card or stand, the dealer stands on seventeen, twenty-one pays three to two. |
+| Karaoke | The speaker by the wall of a bar: 24 notes in four lanes as on the dance floor, for tips in the hat (best kept as `k`). |
+| Sound | The films have a tune each (a soft note every half second on the game's own voices); the cabinets blip for points and buzz for a lost life. |
+| Gamepad | In the room games the left stick is WASD, the right stick aims, the right trigger or A is the mouse button, B stops; the falling notes are the d-pad or the four face buttons (left, up, down, right: X, Y, A, B). |
+
+Saved inside the `venues` key as `life: { fr: { friend: points }, own: { place id: { t } }, gift }`; a save without
+it loads with nobody befriended and nothing owned. Cost: one pass a second (a few comparisons), one figure for the
+friend who is along, no new furniture kinds (the card table is a round table, the karaoke corner a speaker).
+Not done: the friends are not the other three playable characters and have no lives of their own; an opponent is a
+score on the panel, not a figure taking turns at the board; there are no new kinds of building (a casino, a
+restaurant): the cards and the karaoke live in the rooms there were.
+
 **Limits.** Esc stops a game, but a browser that holds the mouse uses the first Esc to let it go: X always works. The strength a day and the club's paid door go by time played, not by the clock that a film or a sleep moves on. A film left early still uses up its ticket. Where a building stands on a slope the land can come up through the floor, as in any building there; a flat site is preferred. The dartboard and the bar's furniture do not know where the room's inner
 stair core is beyond keeping clear of it: in a building of several storeys the core
 stands in the room. A venue takes whatever building is nearest that is big enough, so a

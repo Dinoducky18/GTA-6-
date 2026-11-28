@@ -453,6 +453,84 @@ try {
         log(`${kind}: ${((Date.now() - t0) / 1000).toFixed(0)} s`);
     }
 
+    // ------------------------------------------------------------------ opponents, friends, owning a place, cards
+    // (--life 0 leaves it out) The windows are clicked for real; the games' own turns are made by script here,
+    // since they are played with real input above.
+    if (arg('life', '1') === '1') {
+        const sb = await goTo('bar', 20, false);
+        if (sb) {
+            // a match of darts for $20 against the bar's regular
+            await ev((id) => { const it = window.__T.use(id, 'darts', 1); window.__T.face(it, 0.3); }, sb.bid);
+            await waitFrames(4);
+            const m0 = await money();
+            await page.keyboard.press('KeyE');
+            const win = await until(() => window.__NH.state === 'modal' && !document.getElementById('ipanel').classList.contains('hidden'), null, 20000);
+            if (win) await page.click('#ipanelbody button[data-do="go"][data-v="1"]');
+            const on = await until(() => { const c = window.__NH.venues.cur; return !!c && c.name === 'darts' && !!c.m; }, null, 20000);
+            const rv = on ? await ev(() => window.__NH.venues.cur.m.name) : '';
+            check('a game can be played against a regular for a stake', win && on && m0 - (await money()) === 25, `the window ${win ? 'opened' : 'did not open'}; against ${rv}; money ${m0} -> ${await money()}`);
+            if (on) {
+                await ev(async () => { const g = window.__NH, V = g.venues, O = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5]; const fr = () => new Promise((r) => { const f0 = g.stats.frames, t = () => (g.stats.frames > f0 + 1 ? r() : setTimeout(t, 5)); t(); }); for (let k = 0; k < 600 && V.cur; k++) { const c = V.cur; if (c.state === 'aim') { const n = c.rem >= 60 ? 20 : c.rem <= 20 ? c.rem : 20, r = c.rem >= 60 ? 0.1835 : 0.21, a = O.indexOf(n) * Math.PI / 10; c.ax = Math.sin(a) * r - c.swayX; c.ay = Math.cos(a) * r - c.swayY; g.input.edges.add('start'); } await fr(); } });
+                const done = await over();
+                const text = await msg();
+                check('the match is settled when the game ends', done && /beat |wins|gets there first/.test(text), `"${text}"; money now ${await money()}`);
+            }
+            // karaoke at the bar's speaker
+            const kk = await ev((id) => { const it = window.__T.use(id, 'karaoke'); if (!it) return false; window.__T.face(it, 0.9); return true; }, sb.bid);
+            if (kk) {
+                await waitFrames(4);
+                await page.keyboard.press('KeyE');
+                const sing = await until(() => { const c = window.__NH.venues.cur; return !!c && c.name === 'karaoke'; }, null, 20000);
+                await waitFrames(20); await pic('game_karaoke');
+                if (sing) await ev(async () => { const g = window.__NH, V = g.venues; const fr = () => new Promise((r) => { const f0 = g.stats.frames, t = () => (g.stats.frames > f0 ? r() : setTimeout(t, 5)); t(); }); for (let k = 0; k < 40000 && V.cur && V.cur.nt; k++) { const c = V.cur, now = c.now(); for (let i = c.done; i < c.next; i++) if (c.ns[i] === 1 && Math.abs(c.nt[i] - now) < 0.11) c.press(c.nk[i], now); await fr(); } });
+                const done = await over();
+                const rec = await ev((id) => window.__NH.progress.acts[id], sb.id);
+                check('karaoke: sung to the end for tips', sing && done && rec && rec.k > 0, `"${await msg()}"; saved ${JSON.stringify(rec)}`);
+            } else check('karaoke: a speaker to sing at in the bar', false, 'none in this room');
+            // buying the place at its counter: free after that, takings to collect
+            await ev((id) => { const it = window.__T.use(id, 'vdrink'); window.__T.face(it, 1.0); window.__NH.money = 60000; }, sb.bid);
+            await waitFrames(4);
+            await page.keyboard.press('KeyE');
+            await until(() => window.__NH.state === 'modal' && !document.getElementById('ipanel').classList.contains('hidden'), null, 20000);
+            await page.click('#ipanelbody button[data-do="office"]');
+            await until(() => !!document.querySelector('#ipanelbody button[data-do="buy"]'), null, 20000);
+            await page.click('#ipanelbody button[data-do="buy"]');
+            await waitFrames(2);
+            const own = await ev((id) => { const g = window.__NH, V = g.venues, s = V.sites.find((q) => q.id === id); const o = { owns: V.life.owns(s), money: g.money, free: V.life.free(s), t0: V.life.takings(s) }; g.playTime += g.settings.dayMinutes * 60; o.t1 = V.life.takings(s); o.inc = V.life.income(s); return o; }, sb.id);
+            await page.click('#ipanelbody button[data-do="collect"]');
+            await waitFrames(2);
+            const m1 = await money();
+            await page.keyboard.press('Escape'); await until(() => window.__NH.state === 'playing', null, 20000);
+            check('a place can be bought at its counter, is free after that, and its takings are collected', own.owns && own.free && own.money === 15000 && own.t0 === 0 && own.t1 === own.inc && m1 === 15000 + own.inc, `money 60000 -> ${own.money}; takings after a game day ${own.t1} (${own.inc} a day); after collecting ${m1}`);
+            // an outing with a friend: asked through the phone's app, met in the room
+            const fr = await ev((id) => { const g = window.__NH, V = g.venues, L = V.life, s = V.sites.find((q) => q.id === id); L.ensureApp(); const f = { id: 'nico', short: 'Nico', likes: ['bar', 'bowling'] }; L.plan({ id: 'nico' }, s); L.update(); const O = L.outing; const here = !!(O && O.here), actor = !!(O && O.actor); L.did('darts'); const lvl = L.level('nico'); L.round(); const lvl2 = L.level('nico'); void f; return { app: L.appDone || !g.phone, here, actor, lvl, lvl2 }; }, sb.id);
+            await pic('friend_at_the_bar');
+            const gone = await ev(() => { const L = window.__NH.venues.life; L.end(true); return !L.outing; });
+            check('a friend asked out is met in the room, and friendship grows with what is done', fr.here && fr.lvl > 0 && fr.lvl2 > fr.lvl && gone, `the phone's Friends app ${fr.app ? 'is there' : 'is missing'}; the friend ${fr.actor ? 'stands in the room' : 'has no figure'}; friendship ${fr.lvl} then ${fr.lvl2} after a round`);
+        }
+        const sc = await goTo('club', 17, false);
+        if (sc) {
+            const has = await ev((id) => { const it = window.__T.use(id, 'blackjack'); if (!it) return false; window.__T.face(it, 0.9); window.__NH.money = 1000; return true; }, sc.bid);
+            if (has) {
+                await waitFrames(4);
+                await page.keyboard.press('KeyE');
+                const win = await until(() => window.__NH.state === 'modal' && !!document.querySelector('#ipanelbody button[data-do="bet"]'), null, 20000);
+                let hands = 0;
+                for (let k = 0; k < 3 && win; k++) {
+                    await page.click('#ipanelbody button[data-do="bet"][data-v="10"]'); await waitFrames(1);
+                    for (let j = 0; j < 8; j++) { const st = await ev(() => (document.querySelector('#ipanelbody button[data-do="stand"]') ? 'play' : 'bet')); if (st === 'bet') break; await page.click('#ipanelbody button[data-do="stand"]'); await waitFrames(1); }
+                    hands++;
+                }
+                await pic('blackjack');
+                const m1 = await money();
+                await page.keyboard.press('Escape'); await until(() => window.__NH.state === 'playing', null, 20000);
+                check('blackjack: three hands played at the club\'s card table', win && hands === 3 && m1 >= 970 && m1 <= 1045 && m1 % 5 === 0, `money 1000 -> ${m1}`);
+            } else check('blackjack: a card table in the club', false, 'none in this room');
+        }
+        const lv = await ev(() => { const V = window.__NH.venues, a = JSON.stringify(V.serialize().life); V.load({ life: { fr: { nico: 'x', nobody: 5 }, own: { zzz: { t: 1 } }, gift: 3 } }); const bad = JSON.stringify(V.serialize().life); V.load({ life: JSON.parse(a) }); return { a, bad, back: JSON.stringify(V.serialize().life) }; });
+        check('saving: friends and owned places go out and come back; nonsense is ignored', lv.a === lv.back && lv.bad === '{"fr":{},"own":{},"gift":{}}' && /"own":\{"\d+/.test(lv.a), `saved ${lv.a}`);
+    }
+
     // ------------------------------------------------------------------ how many places get a building
     // (--survey 1: the player is put at every place of these kinds in turn, the scene not drawn)
     if (arg('survey', '0') === '1') {

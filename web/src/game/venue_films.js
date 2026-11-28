@@ -182,9 +182,9 @@ function neon(x, t, w, h) {
 }
 
 export const FILMS = [
-    { title: 'The Last Lighthouse', kind: 'a drama at sea', secs: 42, draw: lighthouse },
-    { title: 'Gravel and Gold', kind: 'a road film', secs: 42, draw: gravel },
-    { title: 'Neon Rain', kind: 'a city at night', secs: 42, draw: neon },
+    { title: 'The Last Lighthouse', kind: 'a drama at sea', secs: 42, draw: lighthouse, tune: [0, 0, 3, 0, 7, 0, 3, 0, -2, 0, 3, 0, 5, 0, 3, null] },
+    { title: 'Gravel and Gold', kind: 'a road film', secs: 42, draw: gravel, tune: [0, 4, 7, 4, 0, 4, 9, 7, 5, 9, 12, 9, 7, 4, 2, null] },
+    { title: 'Neon Rain', kind: 'a city at night', secs: 42, draw: neon, tune: [0, null, 10, 7, null, 3, 5, null, 0, null, 12, 10, null, 7, 3, null] },
 ];
 
 export function drawIdleScreen(x, cinema, titles) {

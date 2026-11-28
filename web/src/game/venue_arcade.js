@@ -159,6 +159,7 @@ export class ArcadePlay {
     }
     update(dt, inp) {
         const G = this.g, x = this.scr.ctx;
+        const au = this.V.game.audio, sc0 = G.score, l0 = G.lives;
         if (!G.over) { const n = Math.max(1, Math.min(4, Math.ceil(dt / 0.034))); for (let k = 0; k < n && !G.over; k++) G.step(dt / n, inp); G.draw(x); }      // (small steps, so a slow frame does not carry a car through another)
         else {
             if (this.endT === 0) {
@@ -169,6 +170,11 @@ export class ArcadePlay {
             }
             this.endT += dt;
             if (this.endT > 2.2 || (this.endT > 0.6 && (inp.e || inp.click || inp.space))) { this.finish(); return; }
+        }
+        // the cabinet's sounds: a blip for points, a low buzz for a life
+        if (au && au.ok) {
+            if (G.lives < l0) au.tone(110, 0.08, 0.35, 'sawtooth', -40);
+            else if (G.score - sc0 >= 10) au.tone(G.score - sc0 >= 50 ? 1320 : 880, 0.04, 0.08, 'square');
         }
         this.scr.changed();
     }

@@ -633,6 +633,9 @@ const V = {
             if (!tb) continue;
             for (const s of [-1, 1]) { const ch = F.at('stool', tb.x + s * 0.68, tb.z, s > 0 ? -HALF : HALF, { room: r, use: 'sit', tint: 0x4a2a2a, pad: -0.4 }); if (ch && s < 0 && F.rng.next() < 0.6) F.person(ch.x, ch.z, ch.rot, 'sit', 'guest', F.y + 0.75, { doing: 'drink' }); }
         }
+        // the karaoke corner: a speaker by a wall, room to stand in front of it
+        const kk = F.wall(r, 'speaker', { clear: 1.6 });
+        if (kk) kk.use = 'karaoke';
         for (let i = 0; i < 2; i++) if (F.opt(0.9)) F.wall(r, 'booth', { tint: 0x6a2a2a, use: 'sit', clear: 0.3 });
         for (let i = 0; i < 3; i++) F.wall(r, 'neon', { tint: NEONS[i + 3], ghost: true, force: true, gap: 0.0, solid: false });
         F.lamp(r);
@@ -647,6 +650,9 @@ const V = {
         if (dj) { dj.use = 'dj'; F.person(dj.x - Math.sin(dj.rot) * 0.72, dj.z - Math.cos(dj.rot) * 0.72, dj.rot, 'stand', 'worker', undefined, { doing: 'dj', look: { shirt: 0x9a4dff, pants: 0x141518 } }); }
         for (const s of [-1, 1]) vput(F, f, r, 'speaker', s * 1.9, D - 0.4, f.out, {});
         vcounter(F, f, r, [[hw - 0.2, D * 0.32, f.left], [-hw + 0.2, D * 0.32, f.right]], 0x2a2a34, 400 + F.rng.int(0, 900));
+        // the card table, off the dance floor
+        const ct = vput(F, f, r, 'round', -hw + 1.6, D * 0.72, 0, { tint: 0x1f6a44, pad: 0.5 }) || vput(F, f, r, 'round', hw - 1.6, D * 0.72, 0, { tint: 0x1f6a44, pad: 0.5 }) || vput(F, f, r, 'round', -hw + 1.6, 2.2, 0, { tint: 0x1f6a44, pad: 0.5 });
+        if (ct) { ct.use = 'blackjack'; F.person(ct.x - f.ix * 0.75, ct.z - f.iz * 0.75, f.in, 'stand', 'keeper', undefined, { look: { shirt: 0xf2f2f2, pants: 0x141518, sleeves: 1 } }); }
         for (let i = 0; i < 4; i++) if (F.opt(0.95)) F.wall(r, 'booth', { tint: 0x3a1a4a, use: 'sit', clear: 0.3 });
         for (let i = 0; i < 8; i++) F.wall(r, 'neon', { tint: NEONS[i % 5], ghost: true, force: true, gap: 0.0, solid: false });
         for (let i = 0; i < 6; i++) F.person(cx + (F.rng.next() - 0.5) * 3.4, cz + (F.rng.next() - 0.5) * 3.4, F.rng.next() * 6.28, 'dance', 'guest');

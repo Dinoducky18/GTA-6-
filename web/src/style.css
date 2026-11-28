@@ -721,3 +721,6 @@ input[type=range]:focus-visible { outline: none; }
 #pauseskills .skillrow { display: grid; grid-template-columns: 7.5em 1fr 2.2em; gap: 6px; align-items: center; line-height: 1.5; }
 #pauseskills .skillrow i { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #00abeb var(--v), rgba(255, 255, 255, 0.15) var(--v)); }
 #pauseskills .skillrow b { text-align: right; font-weight: 600; }
+
+/* the going-out places: a card in the blackjack window (game/venue_life.js) */
+#ipanelbody .vcard { display: inline-block; min-width: 1.5rem; padding: 0.15rem 0.3rem; border-radius: 0.25rem; background: #fff6ee; color: #051a53; text-align: center; }

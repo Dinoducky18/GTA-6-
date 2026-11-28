@@ -45,6 +45,7 @@ export class Darts {
         this.fly = { x0: 0, y0: 0, z0: 0, x1: 0, y1: 0, t: 0 };
         this.rnd = lcg(977 + this.R.site.id);
         this.swayX = 0; this.swayY = 0;
+        this.m = this.V.life.take();       // (against somebody: venue_life.js works their turns out)
     }
     score(x, y) {
         const r = Math.hypot(x, y);
@@ -81,6 +82,7 @@ export class Darts {
             this.wait -= dt;
             if (this.wait <= 0) {
                 if (this.rem === 0) { this.finish(true); return; }
+                if (this.m) { this.last = this.V.life.dartsTurn(this.m); this.V.hudT = 0; if (this.m.rem === 0) { this.finish(false); return; } }
                 if (this.turn >= 12) { this.finish(false); return; }
                 this.turn++; this.k = 0; this.nStuck = 0; this.turnStart = this.rem; this.state = 'aim';
             }
@@ -113,7 +115,8 @@ export class Darts {
             const pay = V.win(s, n <= 12 ? 80 : n <= 18 ? 50 : n <= 27 ? 30 : 15, 'darts');
             msg = `301 in ${n} darts  +$${pay}${best ? '  (your best here)' : ''}`;
             if (V.game.audio) V.game.audio.fanfare();
-        } else msg = `Out of turns with ${this.rem} to go`;
+        } else msg = this.m && this.m.rem === 0 ? `${this.m.name} gets there first, with you on ${this.rem}` : `Out of turns with ${this.rem} to go`;
+        if (this.m) msg += V.life.settle(this.m, won);
         V.quit(msg);
     }
     // a point of the board's face (x to the right, y up, out from the wall) in the world
@@ -146,7 +149,7 @@ export class Darts {
     }
     eye() { const e = this._e || (this._e = [0, 0, 0]); e[0] = this.sx - this.fx * 0.3; e[1] = this.it.y + 1.66; e[2] = this.sz - this.fz * 0.3; return e; }
     camera(cam) { const e = this.eye(); look(cam, e[0], e[1], e[2], this.bx, this.by - 0.03, this.bz); }
-    hud() { this.V.hud('Darts: 301 down', `To go <b>${this.rem}</b> &middot; turn ${this.turn} of 12, dart ${Math.min(3, this.k + 1)} of 3 &middot; ${this.last}`, 'Mouse (or WASD): aim   Click, E or Space: throw   X: stop'); }
+    hud() { this.V.hud('Darts: 301 down', `To go <b>${this.rem}</b> &middot; turn ${this.turn} of 12, dart ${Math.min(3, this.k + 1)} of 3${this.m ? ` &middot; ${this.m.name} <b>${this.m.rem}</b>` : ''} &middot; ${this.last}`, 'Mouse (or WASD): aim   Click, E or Space: throw   X: stop'); }
     exit() {}
 }
 
@@ -164,6 +167,8 @@ export class Pool {
         for (let i = 0; i < 6; i++) { b.x[i + 1] = rack[i][0]; b.z[i + 1] = rack[i][1]; b.on[i + 1] = 1; }
         this.th = Math.PI; this.pw = 0; this.pt = 0; this.charging = false; this.state = 'aim'; this.shots = 0; this.potted = 0; this.foul = false; this.last = 'Pot all six'; this.rollT = 0;
         g.player.place(wx(it, 0, 1.95), it.y, wz(it, 0, 1.95), it.rot + Math.PI);
+        this.m = this.V.life.take();
+        if (this.m) this.last = `${this.m.name} cleared the last table in ${this.V.life.poolShots(this.m)} shots: beat that`;
     }
     update(dt, inp) {
         const b = this.b;
@@ -240,12 +245,12 @@ export class Pool {
         const V = this.V, s = this.R.site, n = this.shots;
         const rec = V.map.prog.acts[s.id] || (V.map.prog.acts[s.id] = { n: 0 });
         rec.n++;
-        if (!won) { V.quit(`Thirty shots and ${6 - this.potted} still on the table`); return; }
+        if (!won) { V.quit(`Thirty shots and ${6 - this.potted} still on the table${V.life.settle(this.m, false)}`); return; }
         const best = rec.p === undefined || n < rec.p;
         if (best) rec.p = n;
         const pay = V.win(s, n <= 7 ? 60 : n <= 10 ? 35 : n <= 14 ? 20 : 10, 'pool');
         if (V.game.audio) V.game.audio.fanfare();
-        V.quit(`Table cleared in ${n} shots  +$${pay}${best ? '  (your best here)' : ''}`);
+        V.quit(`Table cleared in ${n} shots  +$${pay}${best ? '  (your best here)' : ''}${this.m ? V.life.settle(this.m, n <= this.m.shots, `${this.m.shots} shots`) : ''}`);
     }
     draw() {
         const K = this.V.kit, it = this.it, b = this.b, y = it.y + 0.78 + BR;
@@ -275,10 +280,12 @@ export class Pool {
 const L4 = [['A', 'KeyA', 'ArrowLeft'], ['W', 'KeyW', 'ArrowUp'], ['S', 'KeyS', 'ArrowDown'], ['D', 'KeyD', 'ArrowRight']];
 export const RHYTHMS = {
     dance: { title: 'On the dance floor', lanes: L4, n: 28, lead: 1.5, keys: 'A, W, S, D (or the arrows) as each note meets the line   X: stop' },
+    karaoke: { title: 'Karaoke night', lanes: L4, n: 24, lead: 1.5, keys: 'A, W, S, D (or the arrows) as each note meets the line: stay with the song   X: stop' },
     weights: { title: 'Bench press', offer: 'the bench press', cost: 10, field: 'b', unit: ' reps', what: 'reps', lanes: [['Space', 'Space']], n: 12, lead: 1.4, gap: (i) => 1.5 - i * 0.04, use: 9, miss: 14, keys: 'Space (or click) as each note meets the line: one rep   X: stop' },
     treadmill: { title: 'Treadmill', offer: 'the treadmill', cost: 10, field: 'r', unit: ' steps', what: 'steps', lanes: [L4[0], L4[3]], n: 40, lead: 1.2, gap: (i) => 0.52 - i * 0.004, use: 3.2, miss: 7, keys: 'A and D in turn, as each note meets the line   X: stop' },
     punchbag: { title: 'Punch bag', offer: 'the punch bag', cost: 10, field: 'h', unit: ' hits', what: 'hits', lanes: [['A', 'KeyA', 'ArrowLeft'], ['W', 'KeyW', 'ArrowUp'], ['D', 'KeyD', 'ArrowRight']], n: 24, lead: 1.3, gap: (i) => (i % 4 === 3 ? 0.95 : 0.56), use: 4.5, miss: 8, keys: 'A: left   W: straight   D: right, as each note meets the line   X: stop' },
 };
+const PAD4 = [[14, 2], [12, 3], [13, 0], [15, 1]], PAD3 = [[14, 2], [12, 3], [15, 1]], PAD2 = [[14, 2], [15, 1]], PAD1 = [[0]];
 const WIN_GOOD = 0.17, WIN_PERFECT = 0.085, WIN_LATE = 0.22;
 export class Rhythm {
     constructor(V, R, it, kind) { this.V = V; this.R = R; this.it = it; this.kind = kind; this.cfg = RHYTHMS[kind]; this.name = kind; }
@@ -288,7 +295,8 @@ export class Rhythm {
         this.nt = new Float32Array(n); this.nk = new Uint8Array(n); this.ns = new Uint8Array(n);      // time, lane, state (0 to come, 1 on screen, 2 hit, 3 missed)
         this.els = new Array(n).fill(null);
         const rnd = lcg(1234 + this.R.site.id * 7 + (this.kind.length << 4));
-        this.dance = this.kind === 'dance';
+        this.dance = this.kind === 'dance' || this.kind === 'karaoke';      // (on the beat of a tune, for tips, no breath to run out of)
+        this.padWas = 0;
         this.clk = this.now0();
         this.t0 = this.clk;
         let t = this.dance ? Math.ceil(this.t0 * V.bps() + 4) / V.bps() : 2.2, last = -1;
@@ -319,6 +327,7 @@ export class Rhythm {
         this.px = it.x; this.pz = it.z; this.py = it.y; this.yaw = it.rot;
         if (this.kind === 'weights') { this.lying = true; this.py = it.y + 0.55; this.yaw = it.rot; it.t = 'benchfree'; V.I.propsDirty = true; }       // (the bar is in the player's hands now)
         else if (this.kind === 'treadmill') { this.py = it.y + 0.2; this.yaw = it.rot + Math.PI; }
+        else if (this.kind === 'karaoke') { this.px = wx(it, 0, 0.9); this.pz = wz(it, 0, 0.9); this.yaw = it.rot; }      // (in front of the speaker, facing the room)
         else if (this.kind === 'punchbag') {
             // on the side of the bag that looks into the room (the camera behind then has room to stand)
             const rm = V.box || { x0: V.back.x, x1: V.back.x, z0: V.back.z, z1: V.back.z };
@@ -355,6 +364,15 @@ export class Rhythm {
         for (let q = 0; q < this.qn; q++) this.press(this.qk[q], now - Math.min(0.12, (tn - this.qt[q]) * ts));
         this.qn = 0;
         if (c.lanes[0][1] === 'Space' && inp.click) this.press(0, now);
+        // a gamepad: the d-pad or the four face buttons are the lanes (left, up, down, right; X, Y, A, B)
+        const gp = g.input.gp;
+        if (gp) {
+            const nl = c.lanes.length, B = nl === 4 ? PAD4 : nl === 3 ? PAD3 : nl === 2 ? PAD2 : PAD1;
+            let bits = 0;
+            for (let k = 0; k < nl; k++) for (let j = 0; j < B[k].length; j++) { const b = gp.buttons[B[k][j]]; if (b && b.pressed) bits |= 1 << k; }
+            for (let k = 0; k < nl; k++) if ((bits >> k & 1) && !(this.padWas >> k & 1) && !(nl === 1 && inp.click)) this.press(k, now);
+            this.padWas = bits;
+        }
         // notes that went by
         for (let i = this.done; i < this.next; i++) {
             if (this.ns[i] === 1 && now - this.nt[i] > WIN_LATE) this.judge(i, 0);
@@ -363,7 +381,7 @@ export class Rhythm {
         // the body
         if (this.anim > 0) this.anim -= dt;
         if (this.kind === 'treadmill') pl.speed = 2.6 + Math.min(2, this.hits * 0.06);
-        else if (this.dance) { pl.speed = 1.4; this.yaw += dt * 0.9; }
+        else if (this.kind === 'dance') { pl.speed = 1.4; this.yaw += dt * 0.9; }
         pl.pos.set(this.px, this.py, this.pz); pl.yaw = this.yaw;
         if (!this.dance) {
             this.st = Math.min(this.maxSt, this.st + 6 * dt);
@@ -412,7 +430,14 @@ export class Rhythm {
     finish(spent) {
         const V = this.V, g = V.game, c = this.cfg, s = this.R.site, Lo = g.loadouts && g.loadouts[g.who];
         let msg;
-        if (this.dance) {
+        if (this.kind === 'karaoke') {
+            const r = V.map.prog.acts[s.id] || (V.map.prog.acts[s.id] = { n: 0 }), tips = Math.round(this.score / 2);
+            r.n++;
+            const rec = tips > 0 && (r.k === undefined || tips > r.k);
+            if (rec) r.k = tips;
+            const pay = V.win(s, tips, 'bar');
+            msg = `${this.hits} of ${c.n} notes: ${this.hits >= c.n * 0.8 ? 'the bar sings along' : this.hits >= c.n * 0.5 ? 'polite applause' : 'somebody unplugs the machine'}. $${pay} in the hat.${rec ? '  (your best here)' : ''}`;
+        } else if (this.dance) {
             const rec = V.map.record(s, this.score) && this.score > 0, pay = V.win(s, this.score, 'club');
             g.hour = (g.hour + 1) % 24;
             msg = `${this.hits} of ${c.n} steps in time: $${pay} in tips. An hour has gone by.${rec ? '  (your best here)' : ''}`;
@@ -431,7 +456,8 @@ export class Rhythm {
     }
     camera(cam, dt) {
         const it = this.it, k = this.kind;
-        if (this.dance) { const a = this.tk * 0.35; look(cam, this.px + Math.sin(a) * 3.3, this.py + 1.9, this.pz + Math.cos(a) * 3.3, this.px, this.py + 1.05, this.pz); }
+        if (k === 'karaoke') look(cam, wx(it, 0.9, 3.2), it.y + 1.6, wz(it, 0.9, 3.2), this.px, this.py + 1.2, this.pz);
+        else if (this.dance) { const a = this.tk * 0.35; look(cam, this.px + Math.sin(a) * 3.3, this.py + 1.9, this.pz + Math.cos(a) * 3.3, this.px, this.py + 1.05, this.pz); }
         else if (k === 'weights') look(cam, wx(it, 1.5, 2.1), it.y + 1.45, wz(it, 1.5, 2.1), it.x, it.y + 0.8, it.z);
         else if (k === 'treadmill') look(cam, wx(it, 1.3, 2.5), it.y + 1.6, wz(it, 1.3, 2.5), it.x, it.y + 1.1, it.z);
         else look(cam, this.px - this.dx * 1.7 + this.dz * 0.9, this.py + 1.65, this.pz - this.dz * 1.7 - this.dx * 0.9, it.x, it.y + 1.3, it.z);
@@ -470,6 +496,7 @@ export class Bowling {
         this.wait = 0; this.last = 'Ten frames'; this.camS = 0; this.rollT = 0;
         if (it.pins) { it.pins.hidden = true; this.V.I.propsDirty = true; }
         this.rack();
+        this.m = this.V.life.take();
         g.player.place(this.fx - this.dx * 0.7 - this.rx * 0.42, this.y, this.fz - this.dz * 0.7 - this.rz * 0.42, Math.atan2(this.dx, this.dz));
     }
     rack() { const p = this.p; for (let i = 0; i < 10; i++) { p.x[i] = PIN_AT[i][0] * 0.152; p.s[i] = HEAD + PIN_AT[i][1] * 0.264; p.vx[i] = 0; p.vs[i] = 0; p.st[i] = 0; p.tilt[i] = 0; } this.stood = 10; }
@@ -577,6 +604,7 @@ export class Bowling {
         }
         V.flash(this.last, down > 0);
         for (let i = 0; i < 10; i++) if (p.st[i] === 1) p.st[i] = 2;        // the fallen are swept away
+        if (this.m && (newFrame || over)) this.V.life.bowlFrame(this.m);      // (the other bowler's frame)
         if (newFrame) { this.frame++; this.ball = 0; this.rack(); if (this.frame === 9) this.tenthAt = this.rolls.length; }
         if (rerack) this.rack();
         if (over) { this.state = 'over'; this.wait = 1.2; } else { this.state = 'aim'; this.aim = 0; }
@@ -607,7 +635,8 @@ export class Bowling {
         const V = this.V, s = this.R.site, sc = this.total();
         const rec = V.map.record(s, sc), pay = V.win(s, Math.max(0, sc - 70) * 1.5, 'bowling');
         if (sc >= 120 && V.game.audio) V.game.audio.fanfare();
-        V.quit(`Ten frames: ${sc} points${pay ? `  +$${pay}` : ''}${rec ? '  (your best here)' : ''}`);
+        const theirs = this.m ? V.life.bowlTotal(this.m) : 0;
+        V.quit(`Ten frames: ${sc} points${pay ? `  +$${pay}` : ''}${rec ? '  (your best here)' : ''}${this.m ? V.life.settle(this.m, sc > theirs, `${theirs} points`) : ''}`);
     }
     X(x, s) { return this.fx + this.dx * s + this.rx * x; }
     Z(x, s) { return this.fz + this.dz * s + this.rz * x; }
@@ -646,7 +675,7 @@ export class Bowling {
     }
     hud() {
         const f = Math.min(10, this.frame + 1);
-        this.V.hud('Bowling', `Frame <b>${f}</b> of 10, ball ${this.ball + 1} &middot; <b>${this.total()}</b> points &middot; ${this.sheet() || 'no balls yet'} &middot; ${this.last}`, this.state === 'roll' ? 'A, D: spin the ball left or right while it rolls   X: stop' : 'A, D: move   Mouse: the line   Hold the mouse button or Space, let go: bowl   X: stop');
+        this.V.hud('Bowling', `Frame <b>${f}</b> of 10, ball ${this.ball + 1} &middot; <b>${this.total()}</b> points${this.m ? ` (${this.m.name} ${this.V.life.bowlTotal(this.m)})` : ''} &middot; ${this.sheet() || 'no balls yet'} &middot; ${this.last}`, this.state === 'roll' ? 'A, D: spin the ball left or right while it rolls   X: stop' : 'A, D: move   Mouse: the line   Hold the mouse button or Space, let go: bowl   X: stop');
     }
     exit() { if (this.it.pins) { this.it.pins.hidden = false; this.V.I.propsDirty = true; } this.V.meter(null); }
 }

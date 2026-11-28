@@ -30,6 +30,7 @@ import { btn } from './panel.js';
 import { Darts, Pool, Rhythm, Bowling, RHYTHMS, BOARD, cameraRoom } from './venue_games.js';
 import { ArcadePlay, ARCADE, drawAttract } from './venue_arcade.js';
 import { FILMS, drawIdleScreen } from './venue_films.js';
+import { VenueLife } from './venue_life.js';
 
 export const VENUE_KINDS = ['bar', 'club', 'gym', 'bowling', 'arcade', 'cinema'];
 // the smallest building that will do: [short side, long side, the floor area wanted]
@@ -111,6 +112,7 @@ export class Venues {
         this.buildKit();
         this.buildHud();
         this.handlers();
+        this.life = new VenueLife(this);      // opponents, friends, owning a place, cards (venue_life.js)
         this.I.onFurnish.push((o, s, plan, F) => this.furnished(o, s, F));
         this.I.onClear.push((o, s) => this.cleared(o, s));
         // what Esc does while a game is on, and the game's own frame (game.js updateModal)
@@ -210,6 +212,7 @@ export class Venues {
     feeDue(s) { return s.kind === 'club' && (this.game.hour >= 20 || this.game.hour < 5) && !(s.paid > this.game.playTime) && !this.owned(s) && !(this.game.sidelife && this.game.sidelife.clubFree()); }      // (a face the doorman knows gets in free: sidelife.js)
     // (a place the player owns lets him in free: the property piece, if it is in the game)
     owned(s) {
+        if (this.life.owns(s)) return true;
         const pr = this.game.property;
         if (!pr || typeof pr.list !== 'function') return false;
         try { return pr.list().some((p) => p.owned && Math.hypot(p.x - s.x, p.z - s.z) < 30); } catch (e) { return false; }
@@ -266,6 +269,7 @@ export class Venues {
             else if (it.use === 'screen') R.screen = it;
             else if (it.use === 'dj') R.dj = it;
         }
+        if (s.kind === 'bowling' || s.kind === 'arcade') for (const it of F.items) if (it.use === 'buy' && it.t === 'shopcounter') it.use = 'vdesk';      // (its counter also sells the place)
         this.rooms.set(o.id, R);
         // the doorman of a club stands outside by the door
         const d = o.B.doors[0];
@@ -285,6 +289,7 @@ export class Venues {
         if (this.cur && this.cur.R === R) this.gone = true;
         if (this.film && this.film.R === R) this.endFilm(false);
         if (R.doorman) { this.game.people.release(R.doorman); R.doorman = null; }
+        this.life.roomGone(R);
         this.rooms.delete(o.id);
         if (this.room === R) this.attach(null);
     }
@@ -341,14 +346,17 @@ export class Venues {
             use: (d, o) => { const s = this.venueOf(o); if (s) this.doorKey(s); else lock0.use(d, o); },
         };
         H.vdrink = { label: () => 'E: order at the bar', use: (it, o) => this.bar(R(o)) };
-        H.darts = { label: (it, o) => `E: darts, 301 down ($5)${best(R(o).site, 'd', ' darts')}`, use: (it, o) => R(o).board && this.pay(5) && this.play(new Darts(this, R(o), R(o).board)) };
-        H.pool = { label: (it, o) => `E: a frame of pool ($5)${best(R(o).site, 'p', ' shots')}`, use: (it, o) => this.pay(5) && this.play(new Pool(this, R(o), it)) };
+        H.darts = { label: (it, o) => `E: darts, 301 down ($5)${best(R(o).site, 'd', ' darts')}`, use: (it, o) => R(o).board && this.life.offer(R(o), 'Darts: 301 down', 5, () => new Darts(this, R(o), R(o).board)) };
+        H.pool = { label: (it, o) => `E: a frame of pool ($5)${best(R(o).site, 'p', ' shots')}`, use: (it, o) => this.life.offer(R(o), 'Pool', 5, () => new Pool(this, R(o), it)) };
         H.dance = { label: (it, o) => `E: dance${best(R(o).site, 'b', ' in tips')}`, use: (it, o) => this.play(new Rhythm(this, R(o), it, 'dance')) };
         H.dj = { label: () => `The DJ is playing ${STATIONS[CLUB_STATION].name}`, use: () => g.ui.message('"Requests? It is all one long tune tonight."', 3) };
-        for (const k of ['weights', 'treadmill', 'punchbag']) H[k] = { label: (it, o) => `E: ${RHYTHMS[k].offer} ($${RHYTHMS[k].cost})${best(R(o).site, RHYTHMS[k].field, RHYTHMS[k].unit)}`, use: (it, o) => this.pay(RHYTHMS[k].cost) && this.play(new Rhythm(this, R(o), it, k)) };
-        H.gymdesk = { label: () => `E: ask the trainer (your strength: ${this.strength()} of 10)`, use: () => g.ui.message(this.gainLeft() > 0 ? `"Finish a set cleanly and you get stronger: up to two points a day. You are at ${this.strength()} of 10."` : '"That is enough for today. Come back tomorrow."', 4.5) };
-        H.bowl = { label: (it, o) => `E: bowl ten frames on lane ${it.lane + 1} ($8)${best(R(o).site, 'b', ' points')}`, use: (it, o) => this.pay(8) && this.play(new Bowling(this, R(o), it)) };
-        H.arcade = { label: (it) => `E: play ${ARCADE[it.n].title} ($2)${this.hi(it.n).length ? ` (high score ${this.hi(it.n)[0]})` : ''}`, use: (it, o) => this.pay(2) && this.play(new ArcadePlay(this, R(o), it)) };
+        for (const k of ['weights', 'treadmill', 'punchbag']) H[k] = { label: (it, o) => `E: ${RHYTHMS[k].offer} ($${RHYTHMS[k].cost})${best(R(o).site, RHYTHMS[k].field, RHYTHMS[k].unit)}`, use: (it, o) => this.fee(R(o), RHYTHMS[k].cost) && this.play(new Rhythm(this, R(o), it, k)) };
+        H.karaoke = { label: (it, o) => `E: sing a song${best(R(o).site, 'k', ' in tips')}`, use: (it, o) => this.play(new Rhythm(this, R(o), it, 'karaoke')) };
+        H.blackjack = { label: () => 'E: sit down at the blackjack table', use: (it, o) => this.life.blackjack(R(o)) };
+        H.vdesk = { label: (it, o) => (this.life.owns(R(o).site) ? 'E: your till, and something to eat' : 'E: the counter (food and drink; the place is for sale)'), use: (it, o) => g.panel.open({ title: R(o).site.name, render: () => `<div class="opts">${btn('food', 0, 'Something to eat or drink', 0, 1)}${btn('office', 0, this.life.owns(R(o).site) ? 'The till' : 'Ask about buying the place', 0, 1)}</div>`, act: (d) => { const Rm = R(o); g.panel.close(); if (d.do === 'office') this.life.office(Rm); else this.I.interact.menu('buy'); return 'closed'; } }) };
+        H.gymdesk = { label: () => `E: the trainer's desk (your strength: ${this.strength()} of 10)`, use: (it, o) => { g.ui.message(this.gainLeft() > 0 ? `"Finish a set cleanly and you get stronger: up to two points a day. You are at ${this.strength()} of 10."` : '"That is enough for today. Come back tomorrow."', 4.5); this.life.office(R(o)); } };
+        H.bowl = { label: (it, o) => `E: bowl ten frames on lane ${it.lane + 1} ($8)${best(R(o).site, 'b', ' points')}`, use: (it, o) => this.life.offer(R(o), `Bowling, lane ${it.lane + 1}`, 8, () => new Bowling(this, R(o), it)) };
+        H.arcade = { label: (it) => `E: play ${ARCADE[it.n].title} ($2)${this.hi(it.n).length ? ` (high score ${this.hi(it.n)[0]})` : ''}`, use: (it, o) => this.fee(R(o), 2) && this.play(new ArcadePlay(this, R(o), it)) };
         H.arcadebusy = { label: () => 'Somebody is on this one (the two by the door are free)', use: () => {} };
         H.ticket = { label: (it, o) => (this.ticket && this.ticket.site === R(o).site ? `Your ticket: "${FILMS[this.ticket.film].title}". Take a seat in the hall.` : 'E: buy a ticket ($12)'), use: (it, o) => this.tickets(R(o)) };
         H.cinemaseat = {
@@ -357,6 +365,8 @@ export class Venues {
         };
         H.screen = { label: () => null, use: () => {} };
     }
+    // what a game costs here: nothing in the player's own place, or with a good friend along who pays
+    fee(R, n) { return this.pay(this.life.free(R.site) ? 0 : n); }
     pay(n) {
         const g = this.game;
         if (g.state !== 'playing' || g.mode !== 'foot') return false;
@@ -371,10 +381,12 @@ export class Venues {
         const g = this.game, Lo = g.loadouts[g.who];
         g.panel.open({
             title: R.site.name,
-            render: () => `<p>Health <b>${Math.round(Lo.health)}</b> / 100${this.drunk > 0 ? ` &middot; you feel the last one for another ${Math.ceil(this.drunk)} s` : ''}</p><p>A drink goes to your head for a minute: the room sways, and the police notice a driver who has had one.</p><div class="opts">${DRINKS.map(([n, p], i) => btn('drink', i, n, p, g.money)).join('')}</div>`,
+            render: () => `<p>Health <b>${Math.round(Lo.health)}</b> / 100${this.drunk > 0 ? ` &middot; you feel the last one for another ${Math.ceil(this.drunk)} s` : ''}</p><p>A drink goes to your head for a minute: the room sways, and the police notice a driver who has had one.</p><div class="opts">${DRINKS.map(([n, p], i) => btn('drink', i, n, this.life.free(R.site) ? 0 : p, g.money)).join('')}${btn('office', 0, this.life.owns(R.site) ? 'The till' : 'Ask about buying the place', 0, 1)}</div>`,
             act: (d) => {
+                if (d.do === 'office') { g.panel.close(); this.life.office(R); return 'closed'; }
                 const [n, p, k] = DRINKS[Number(d.v)];
-                if (!g.panel.pay(p)) return;
+                if (!g.panel.pay(this.life.free(R.site) ? 0 : p)) return;
+                this.life.round();
                 Lo.health = Math.min(100, Lo.health + (k > 0 ? 10 : 5));
                 if (k > 0) { this.drunk = Math.min(150, Math.max(this.drunk, 0) + 60); this.drunkK = Math.min(3, this.drunkK + k); g.ui.message(`${n}: it goes to your head`, 2.5); }
                 else if (k < 0) { this.drunk = Math.max(0, this.drunk - 30); g.ui.message(`${n}: that clears the head a little`, 2.5); }
@@ -399,9 +411,10 @@ export class Venues {
         if (this.ticket && this.ticket.site === R.site) { g.ui.message('You have your ticket: take a seat in the hall', 2.5); return; }
         g.panel.open({
             title: R.site.name,
-            render: () => `<p>Three short films tonight. A ticket is $12; the film starts when you sit down in the hall, and two hours go by. Get up to leave at any time.</p><div class="opts">${FILMS.map((f, i) => btn('film', i, `${f.title} <small>${f.kind}</small>`, 12, g.money)).join('')}</div>`,
+            render: () => `<p>Three short films tonight. A ticket is $12; the film starts when you sit down in the hall, and two hours go by. Get up to leave at any time.</p><div class="opts">${FILMS.map((f, i) => btn('film', i, `${f.title} <small>${f.kind}</small>`, this.life.free(R.site) ? 0 : 12, g.money)).join('')}${btn('office', 0, this.life.owns(R.site) ? 'The till' : 'Ask about buying the place', 0, 1)}</div>`,
             act: (d) => {
-                if (!g.panel.pay(12)) return;
+                if (d.do === 'office') { g.panel.close(); this.life.office(R); return 'closed'; }
+                if (!g.panel.pay(this.life.free(R.site) ? 0 : 12)) return;
                 this.ticket = { site: R.site, film: Number(d.v) };
                 g.panel.close();
                 g.ui.message(`A ticket for "${FILMS[this.ticket.film].title}": through the door to the hall, any seat`, 4);
@@ -427,6 +440,7 @@ export class Venues {
         drawIdleScreen(this.scr.film.ctx, F.R.site.name, FILMS.map((f) => f.title)); this.scr.film.changed();
         if (drop) return;                 // (another game is being loaded: nothing of this one goes into it)
         this.map.record(F.R.site);
+        if (seen) this.life.did('film');
         if (g.autosaveSoon) g.autosaveSoon('cinema');
         g.ui.message(seen ? `"${F.f.title}": the end. Two hours have gone by.` : `You left "${F.f.title}" before the end.`, 4);
     }
@@ -436,6 +450,14 @@ export class Venues {
         F.t += dt;
         // two game hours over the length of the film (the clock's own going is part of them)
         g.hour = (g.hour + dt * Math.max(0, 2 / F.f.secs - 24 / (g.settings.dayMinutes * 60))) % 24;
+        // (the film's music: one soft note every half second from a short tune of its own, on the existing voices)
+        F.noteT = (F.noteT || 0) - dt;
+        if (F.noteT <= 0 && F.t > 3 && F.t < F.f.secs - 3 && g.audio && g.audio.ok) {
+            F.noteT = 0.5;
+            const tune = F.f.tune, k = (F.note = (F.note || 0) + 1);
+            const n = tune[k % tune.length];
+            if (n) g.audio.tone(220 * Math.pow(2, n / 12), 0.035, 0.6, k % 8 === 0 ? 'sine' : 'triangle');
+        }
         F.drawT -= dt;
         if (F.drawT <= 0) { F.drawT = 1 / 12; F.f.draw(this.scr.film.ctx, F.t, 384, 192); this.scr.film.changed(); }
         AMB.value *= 0.1;                        // dark in the hall, whatever the hour outside
@@ -460,13 +482,14 @@ export class Venues {
         l.push(Math.round(score)); l.sort((a, b) => b - a); l.length = Math.min(5, l.length);
         return l[0] === Math.round(score);
     }
-    serialize() { return { str: this.data.str, day: this.data.day, hi: this.data.hi, drunk: Math.round(this.drunk) }; }
+    serialize() { return { str: this.data.str, day: this.data.day, hi: this.data.hi, drunk: Math.round(this.drunk), life: this.life.serialize() }; }
     load(d) {
         this.data = { str: {}, day: {}, hi: {} };
         this.drunk = 0; this.drunkK = 0; this.ticket = null;
         if (this.cur) this.quit('');
         if (this.film) this.endFilm(false, true);
         for (const s of this.sites) s.paid = 0;
+        this.life.load(d && typeof d === 'object' ? d.life : null);
         if (!d || typeof d !== 'object') return;
         const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
         for (const [k, v] of Object.entries(obj(d.str))) if (Number.isFinite(Number(v))) this.data.str[k] = Math.max(0, Math.min(10, Math.round(Number(v))));
@@ -509,6 +532,15 @@ export class Venues {
         inp.click = (click && !this.clickWas) || this.clicked === true; inp.hold = hold; this.clicked = false; inp.release = !hold && this.holdWas;
         inp.mx = s.pickX || 0; inp.my = s.pickY || 0; inp.moveX = s.moveX || 0; inp.moveY = s.moveY || 0;
         this.clickWas = click; this.holdWas = hold;
+        // a gamepad: the left stick is WASD already; the right stick aims, the right trigger or A is the mouse button, B stops
+        if (I.gp && I.lastDevice === 'gamepad') {
+            if (s.stick) { inp.mx = s.pickX * 520 * dt; inp.my = s.pickY * 520 * dt; }
+            const trig = s.fire > 0.5 || s.jump > 0.5;
+            if (trig && !this.trigWas) inp.click = true;
+            if (trig) inp.hold = true;
+            this.trigWas = trig;
+            if (I.consume('camera')) inp.x = true;
+        }
         if (inp.x) { this.quit('You stopped'); return; }
         G.update(dt, inp);
         if (this.cur !== G) return;
@@ -544,6 +576,7 @@ export class Venues {
             if (g.weapons) g.weapons.refresh();
         }
         if (msg) g.ui.message(msg, 4.5);
+        if (msg && msg !== 'You stopped') this.life.did(G.name);      // (played to its end: a friend who is along counts it)
         if (g.autosaveSoon) g.autosaveSoon('venue');
     }
     // (for the games) money won, the place's record
@@ -570,7 +603,7 @@ export class Venues {
         this.t += dt;
         const P = g.player.pos, foot = g.mode === 'foot';
         this.timer -= dt;
-        if (this.timer <= 0) { this.timer = 1; this.assign(g.playerPos()); const ta = performance.now() - t0; if (ta > this.cost.assign) this.cost.assign = ta; }
+        if (this.timer <= 0) { this.timer = 1; this.life.update(); this.assign(g.playerPos()); const ta = performance.now() - t0; if (ta > this.cost.assign) this.cost.assign = ta; }
         this.fastT -= dt;
         if (this.fastT <= 0) {
             this.fastT = 0.25;
