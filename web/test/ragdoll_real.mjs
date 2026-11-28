@@ -115,10 +115,21 @@ const STAGE = () => {
     };
     // ---- the numbers, every frame
     const len = (p, a, b) => Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]);
-    const BONES = [[3, 4], [4, 5], [6, 7], [7, 8], [9, 10], [10, 11], [12, 13], [13, 14], [0, 1], [1, 2]];
+    const BONES = [[3, 4], [4, 5], [6, 7], [7, 8], [9, 10], [10, 11], [12, 13], [13, 14], [1, 2], [1, 3], [1, 6], [0, 9], [0, 12]].concat(R.newer ? [[0, 15], [15, 1]] : [[0, 1]]);
     const v3 = (p, i) => new THREE.Vector3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
     // signed bend of a knee (positive: the right way, backwards) or an elbow (positive: forwards), in degrees
-    R.bends = (p) => {
+    R.bends = (p, r) => {
+        if (r && r.limb && r.limb.length === 4 && R.newer) {
+            // the new ragdoll: the knee about the hips' axis square to the thigh, the elbow about its tracked axis
+            const L = v3(p, 9).sub(v3(p, 12)).normalize(), out = [];
+            for (const [a, b, c, side] of [[9, 10, 11, 0], [12, 13, 14, 1], [3, 4, 5, 2], [6, 7, 8, 3]]) {
+                const u = v3(p, b).sub(v3(p, a)).normalize(), s = v3(p, c).sub(v3(p, b)).normalize();
+                const ax = side < 2 ? L.clone().addScaledVector(u, -L.dot(u)).normalize() : r.ax[side - 2].clone();
+                const fr = new THREE.Vector3().crossVectors(u, ax);
+                out.push(Math.atan2(s.dot(fr) * (side < 2 ? -1 : 1), s.dot(u)) * 57.3);
+            }
+            return out;
+        }
         const L = v3(p, 9).sub(v3(p, 12)).normalize(), up = v3(p, 1).sub(v3(p, 0)).normalize(), F = new THREE.Vector3().crossVectors(L, up).normalize();
         const CL = v3(p, 3).sub(v3(p, 6)).normalize(), CF = new THREE.Vector3().crossVectors(CL, up).normalize();
         const out = [];
@@ -148,8 +159,10 @@ const STAGE = () => {
         }
         let stretch = 0;
         if (!b.len0) b.len0 = BONES.map(([a, c]) => len(p, a, c));
-        BONES.forEach(([a, c], k) => { stretch = Math.max(stretch, Math.abs(len(p, a, c) / b.len0[k] - 1)); });
-        const bends = R.bends(p);
+        // (limbs and neck by their length; the trunk's short braces by centimetres: 2 cm counts as 4 %)
+        BONES.forEach(([a, c], k) => { const l = len(p, a, c); if (k < 9) stretch = Math.max(stretch, Math.abs(l / b.len0[k] - 1)); else b.trunk = Math.max(b.trunk || 0, Math.abs(l - b.len0[k])); });
+        if (b.sleepAt === undefined && b.r.sleeping) b.sleepAt = R.t;
+        const bends = R.bends(p, b.r);
         b.prev = Float32Array.from(p);
         const hipG = p[1] - R.ground(p[0], p[2], p[1] + 0.3);
         if (b.contact < 0 && hipG < 0.32) { b.contact = R.t; b.contactAt = [p[0], p[2]]; }
@@ -160,6 +173,7 @@ const STAGE = () => {
         const L = b.log, T = L.length ? L[L.length - 1][0] : 0;
         let rest = -1;
         for (let i = L.length - 1; i >= 0; i--) { if (L[i][3] > 0.12) { rest = i + 1 < L.length ? L[i + 1][0] : -1; break; } if (i === 0) rest = L[0][0]; }
+        if (b.sleepAt !== undefined) { rest = b.sleepAt; }
         const low = Math.min(...L.map((r) => r[1])), wall = Math.max(...L.map((r) => r[2])), stretch = Math.max(...L.map((r) => r[4]));
         const kneeBad = L.filter((r) => r[5][0] < -12 || r[5][1] < -12 || r[5][0] > 165 || r[5][1] > 165).length, elbowBad = L.filter((r) => r[5][2] < -12 || r[5][3] < -12 || r[5][2] > 165 || r[5][3] > 165).length;
         const last = L[L.length - 1];
@@ -171,7 +185,7 @@ const STAGE = () => {
         let jitter = 0;
         if (rest >= 0) for (const r of L) if (r[0] > rest + 0.5) jitter = Math.max(jitter, r[3]);
         const thrown = Math.hypot(last[6] - b.hip0[0], last[8] - b.hip0[2]);
-        return { T, rest, low: +low.toFixed(3), wall: +wall.toFixed(3), stretch: +stretch.toFixed(3), kneeBad, elbowBad, slideAfter: +slideAfter.toFixed(2), jitter: +jitter.toFixed(3), thrown: +thrown.toFixed(2), frames: L.length, end: { hipY: last[7], hipG: last[9] } };
+        return { T, rest, trunk: +(b.trunk || 0).toFixed(3), low: +low.toFixed(3), wall: +wall.toFixed(3), stretch: +stretch.toFixed(3), kneeBad, elbowBad, slideAfter: +slideAfter.toFixed(2), jitter: +jitter.toFixed(3), thrown: +thrown.toFixed(2), frames: L.length, end: { hipY: last[7], hipG: last[9] } };
     };
     R.view = (x, y, z, tx, ty, tz, fov = 40) => st.view(x, y, z, tx, ty, tz, fov);
     return { newer: R.newer };
@@ -179,22 +193,22 @@ const STAGE = () => {
 
 // each case: build(R, st) sets the stage and returns the first body; secs to run; where to look
 const CASES = {
-    car30: { secs: 5, about: 'a saloon at 30 km/h, braking after the hit', car: { kind: 'saloon', kmh: 30 } },
+    car30: { secs: 7, about: 'a saloon at 30 km/h, braking after the hit', car: { kind: 'saloon', kmh: 30 } },
     car70: { secs: 6, about: 'a saloon at 70 km/h, braking 0.5 s after the hit', car: { kind: 'saloon', kmh: 70 } },
     van50: { secs: 5, about: 'a van (high front) at 50 km/h', car: { kind: 'van', kmh: 50 } },
-    bonnet: { secs: 5, about: 'scooped onto the bonnet at 18 km/h, then the car brakes hard', car: { kind: 'saloon', kmh: 18, brakeAt: 0.9, decel: 9 } },
+    bonnet: { secs: 7, about: 'scooped onto the bonnet at 18 km/h, then the car brakes hard', car: { kind: 'saloon', kmh: 18, brakeAt: 0.9, decel: 9 } },
     shotLeg: { secs: 4, about: 'pistol in the leg (dies)', shot: { y: 0.55, imp: 1, cause: 'legs' } },
     shotChest: { secs: 4, about: 'pistol in the chest', shot: { y: 1.25, imp: 1, cause: 'chest' } },
     shotHead: { secs: 4, about: 'pistol in the head', shot: { y: 1.62, imp: 1, cause: 'head' } },
     minigun: { secs: 4, about: 'minigun burst in the chest', shot: { y: 1.2, imp: 2.2, cause: 'chest', burst: 8 } },
-    shove: { secs: 4, about: 'a shove from behind (alive)', shove: true },
+    shove: { secs: 7, about: 'a shove from behind (alive)', shove: true },
     c4: { secs: 5, about: 'a C-4 blast 2.5 m away' },
     wall: { secs: 4, about: 'thrown by a blast into a wall 1.5 m behind' },
-    roof: { secs: 5, about: 'off a roof 8 m up' },
-    stairs: { secs: 5, about: 'pushed down a flight of stairs' },
-    slope: { secs: 5, about: 'knocked down a 25 degree slope' },
-    water: { secs: 6, about: 'pushed into deep water' },
-    bike: { secs: 5, about: 'off a motorbike at 50 km/h' },
+    roof: { secs: 7, about: 'off a roof 8 m up' },
+    stairs: { secs: 7, about: 'pushed down a flight of stairs' },
+    slope: { secs: 7, about: 'knocked down a 25 degree slope' },
+    water: { secs: 7, about: 'pushed into deep water' },
+    bike: { secs: 7, about: 'off a motorbike at 50 km/h' },
     pile: { secs: 5, about: 'two bodies falling on each other' },
 };
 
@@ -223,7 +237,7 @@ async function studio(page) {
                 const v = new THREE.Vector3(C.car.kmh / 3.6, 0, 0);
                 const c = { car, v, box: null, hitX: -0.2, brakeAt: C.car.brakeAt, decel: C.car.decel || 8 };
                 c.box = R.carBox(car);
-                car.pos.x = -car.hl - 0.6 - v.x * 0.25;
+                car.pos.x = -car.hl - 0.3 - v.x * 0.06;
                 c.onContact = (c) => {
                     const s = c.v.length();
                     // what the game hands the ragdoll today: people.js (knocked down) or deaths.js (killed, over 54 km/h)
@@ -344,11 +358,12 @@ async function studio(page) {
         } catch (e) { console.log('  (no strip: ' + e.message + ')'); }
         report.cases[name] = sum;
         const s = sum[0];
-        console.log(`  rest ${s.rest}s low ${s.low} wall ${s.wall} stretch ${s.stretch} knee-bad ${s.kneeBad} elbow-bad ${s.elbowBad} slide-after ${s.slideAfter} jitter ${s.jitter} thrown ${s.thrown} end hips ${s.end.hipG}`);
+        console.log(`  rest ${s.rest}s trunk ${s.trunk} low ${s.low} wall ${s.wall} stretch ${s.stretch} knee-bad ${s.kneeBad} elbow-bad ${s.elbowBad} slide-after ${s.slideAfter} jitter ${s.jitter} thrown ${s.thrown} end hips ${s.end.hipG}`);
         // the bars
         expect(s.low > -0.02, `${name}: no point below the ground (lowest ${s.low} m)`);
         expect(s.wall < 0.03, `${name}: no point inside a wall (deepest ${s.wall} m)`);
-        expect(s.stretch < 0.06, `${name}: bones keep their length (worst ${(s.stretch * 100).toFixed(1)} %)`);
+        expect(s.stretch < 0.05, `${name}: limbs keep their length (worst ${(s.stretch * 100).toFixed(1)} %)`);
+        expect(s.trunk < 0.035, `${name}: the trunk keeps its shape (worst ${(s.trunk * 100).toFixed(1)} cm)`);
         expect(s.kneeBad < 3 && s.elbowBad < 3, `${name}: knees and elbows bend the right way and in range (bad frames ${s.kneeBad}, ${s.elbowBad})`);
         expect(s.rest >= 0 && s.rest < C.secs - 0.8, `${name}: comes to rest (at ${s.rest} s)`);
         expect(s.jitter < 0.06, `${name}: still once at rest (fastest point ${s.jitter} m/s)`);

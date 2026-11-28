@@ -196,10 +196,11 @@ function pairOut(a, b) {
             if (d2 >= r * r) continue;
             const d = Math.sqrt(d2) || 1e-4, pen = r - d, nx = dx / d, ny = dy / d, nz = dz / d;
             if (pen > deep) deep = pen;
-            p[i * 3] += nx * pen * wa; p[i * 3 + 1] += ny * pen * wa; p[i * 3 + 2] += nz * pen * wa;
-            if (!b.sleeping) { q[j * 3] -= nx * pen * (1 - wa); q[j * 3 + 1] -= ny * pen * (1 - wa); q[j * 3 + 2] -= nz * pen * (1 - wa); }
-            // (their speeds along the line between them are shared: no bounce)
+            // (moved out without being given speed by it: the speeds are dealt with below)
             const o = a.o, ob = b.o;
+            for (let c = 0; c < 3; c++) { const n = c === 0 ? nx : c === 1 ? ny : nz; p[i * 3 + c] += n * pen * wa; o[i * 3 + c] += n * pen * wa; }
+            if (!b.sleeping) for (let c = 0; c < 3; c++) { const n = c === 0 ? nx : c === 1 ? ny : nz; q[j * 3 + c] -= n * pen * (1 - wa); ob[j * 3 + c] -= n * pen * (1 - wa); }
+            // (their speeds along the line between them are shared: no bounce)
             const va = (p[i * 3] - o[i * 3]) * nx + (p[i * 3 + 1] - o[i * 3 + 1]) * ny + (p[i * 3 + 2] - o[i * 3 + 2]) * nz;
             const vb = b.sleeping ? 0 : (q[j * 3] - ob[j * 3]) * nx + (q[j * 3 + 1] - ob[j * 3 + 1]) * ny + (q[j * 3 + 2] - ob[j * 3 + 2]) * nz;
             if (va < vb) {
