@@ -61,6 +61,7 @@ export class Destruction {
         this.tankHp = new Map();
         this.bulkJobs = [];          // buildings a quake, a gale or a flood has still to reach
         this.deferred = [];          // crashes reported from inside the physics step, dealt with after it
+        this.crashJobs = [];         // cars' crashes against buildings, a step a frame (crash, crashStep)
         this.pendingRestore = new Map();     // wrecked buildings of the save whose part of the map is not there yet
         this.perf = { last: 0, max: 0 };     // what update() took (ms): the last frame, the longest
         this.reg.onAdd.push((e) => { const r = this.pendingRestore.get(e.id); if (r) { this.pendingRestore.delete(e.id); this.applyRestore(r); } });
@@ -514,7 +515,27 @@ export class Destruction {
         const mass = car.mass || 1500;
         const E = 0.5 * mass * impact * impact / 1000;
         const mine = car === this.game.vehicle;
-        this.deferred.push(() => this.damageAt(px, py, pz, 2.2, E * 1.15, 'impact', { byPlayer: mine }));
+        // (a building the crash reaches whose plan has not been worked out yet is worked out first, one step a frame:
+        // the building, then the layout of its walls, then the damage. In one frame it was 50 ms and more, in the frame
+        // after the crash: test/crash_hitch.mjs. The damage shows two or three frames later.)
+        this.crashJobs.push({ x: px, y: py, z: pz, E: E * 1.15, mine });
+    }
+
+    // One step of the crash jobs: false while a building still needs its plan (one is made per call).
+    crashStep() {
+        const job = this.crashJobs[0];
+        if (!job) return;
+        const ids = this.reg.near(job.x, job.z, 3.2, this._cids || (this._cids = []));
+        for (const id of ids) {
+            if (this.reg.dist(id, job.x, job.z) > 2.2) continue;
+            const D = this.states.get(id);
+            if (D && !D.compact) continue;
+            if (!this.reg.cache.has(id)) { this.reg.get(id); return; }
+            const B = this.reg.cache.get(id);
+            if (B && !B.lay) { layoutOf(B); return; }
+        }
+        this.crashJobs.shift();
+        this.damageAt(job.x, job.y, job.z, 2.2, job.E, 'impact', { byPlayer: job.mine });
     }
 
     // ------------------------------------------------------------------ what follows from a hit
@@ -732,6 +753,7 @@ export class Destruction {
         const t0 = performance.now();
         this.t += dt;
         if (this.deferred.length) { const d = this.deferred; this.deferred = []; for (const fn of d) fn(); }
+        if (this.crashJobs.length) this.crashStep();
         // a disaster reaches the buildings one after another, a couple of milliseconds a frame
         while (this.bulkJobs.length) { this.bulkOne(this.bulkJobs.shift()); if (performance.now() - t0 > 2) break; }
         for (let i = this.queue.length - 1; i >= 0; i--) {
@@ -877,7 +899,7 @@ export class Destruction {
             for (const q of [e, ...e.ups]) this.I.showBox(q.b);
             if (B) { for (const p of B.parts) if (p.col) p.col.alive = true; for (const d of B.doors) { d.broken = false; d.open = 0; d.want = 0; } B.lay = null; } else { const c = this.reg.colliderOf(e.b, e.b.y0 + e.b.bury); if (c) c.alive = true; }
         }
-        this.pendingRestore.clear(); this.bulkJobs.length = 0; this.deferred.length = 0;
+        this.pendingRestore.clear(); this.bulkJobs.length = 0; this.deferred.length = 0; this.crashJobs.length = 0;
         this.states.clear(); this.burning.length = 0; this.queue.length = 0; this.tankHp.clear();
         this.fx.clear();
     }

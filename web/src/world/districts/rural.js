@@ -133,6 +133,8 @@ export function ruralGenerators(G) {
             if (G.isOcc(x, z)) continue;
             G.gable(x, z, 2.4, 3.2, g, 1.5, rng.float(0, 3.14), pick(rng, [0x2a8fe0, 0xe6403a, 0x31b36b, 0xf4a261, 0x6a0572]));
             plain(x + 3, g + 0.75, z, 1.8, 0.06, 0.8, 0x8a6a4a); plain(x + 3, g + 0.4, z + 0.7, 1.8, 0.05, 0.3, 0x8a6a4a); plain(x + 3, g + 0.4, z - 0.7, 1.8, 0.05, 0.3, 0x8a6a4a);
+            // (the picnic table's two trestles under the top and the benches: they were boards in the air)
+            for (const a of [-0.75, 0.75]) plain(x + 3 + a, G.H(x + 3 + a, z), z, 0.08, g + 0.75 - G.H(x + 3 + a, z), 1.7, 0x6a5038);
             cyl(x - 2.6, g, z + 1.5, 0.6, 0.25, 0x5a5650, { collide: false, kind: 1 });
             if (rng.chance(0.5)) parkedCar(x, z + 4, rng.float(0, 6.28), pick(rng, ['pickup', 'suv', 'van']));
             G.mark(x - 2, z - 2, x + 2, z + 2, 2);
