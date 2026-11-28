@@ -8,7 +8,7 @@
 | 1.2 What was built | (a) Slow-motion moments for eight kinds of big event, with their own camera, picture look, sound and black bars, a cool-down, a setting (Off / Rare / Normal / Often) and an optional player-held "focus" slow motion. (b) The four-character bank jobs are now labelled **Crew heist** everywhere (sky blue, a three-people icon), apart from every other **Heist** (gold, a cash icon); the player calls the crew in by phone, each person answers yes (with a part and an arrival time) or no (with a reason); a job runs with 2, 3 or 4 people and the take is split by the number |
 | 1.3 Where | Two new files: `web/src/game/slowmo.js`, `web/src/game/crewcall.js`; two new tests: `web/test/slowmo.mjs`, `web/test/crewcall.mjs`; small, commented hooks in 12 shared files (section 5.3); README sections "Slow-motion moments" and "Crew heists: the label and calling people in", three key-table rows |
 | 1.4 Branch | `sbs-r9-cine`, made from `sbs-int-r8`; pushed; no pull request |
-| 1.5 Overall | Working and tested by script: both new tests pass every check (8 of 8 and 6 of 6). Regression results are in section 8.0 |
+| 1.5 Overall | Parts A and B working and tested by script (8 of 8 and 6 of 6 checks). Part C (getaway fix, section 10.0): the three fixes are in, but the target was not met: 0 of 3 AI escapes lost three stars within 100 s `(Needs Discussion)`. Regression results are in section 8.0 |
 
 ## 2.0 Purpose
 
@@ -147,6 +147,7 @@ Only people already at the board start the job; if nobody has arrived yet the bo
 | 8.1.10 | `crewcall.mjs` answers | Pass | Busy, wanted, hurt, already, part taken, hand busy: each refused with its own line |
 | 8.1.11 | `crewcall.mjs` split | Pass | Corbel Savings played by script with 2, 3 (with hired hand Juno Szabo) and 4 people: $110,000 x 2, $73,333 x 3, $55,000 x 4; refused to start while nobody had arrived |
 | 8.1.12 | `crewcall.mjs` save | Pass | Crew list (who, part, status, ETA) identical after save and load |
+| 8.1.13 | `crewcall.mjs` getaway (Part C) | Fail | 0 of 3 AI escapes lost three stars within 100 s (section 10.3). Because of this check `crewcall.mjs` as a whole now exits 1; the other six checks pass |
 
 ### 8.2 Regression (lite build unless noted)
 
@@ -154,7 +155,7 @@ Only people already at the board start the job; if nobody has arrived yet the bo
 | --- | --- | --- | --- |
 | 8.2.1 | `explosives.mjs` | 0 | |
 | 8.2.2 | `heists.mjs` (NH_NOSHOTS=1) | 0 | |
-| 8.2.3 | `crew4.mjs` (NH_NOSHOTS=1) | 0 | 11 of 11 this run (the known random failures did not show) |
+| 8.2.3 | `crew4.mjs` (NH_NOSHOTS=1) | 0, then 1 | With Parts A and B: 11 of 11. After Part C: 8 of 11 (loud, escape, orders failed). Loud and orders are among the known random failures (round 8 reported 8 to 9 of 11). The escape check needs 400 m driven: after Part C two separate runs of that check gave 180 m (fail) and 525 m (pass), so it is noisy as round 8 noted, but Part C may have made it worse `(Needs Discussion)` |
 | 8.2.4 | `missions.mjs` | 0 | |
 | 8.2.5 | `stores.mjs` | 0 | |
 | 8.2.6 | `uicheck.mjs` | 0 | |
@@ -173,15 +174,51 @@ Only people already at the board start the job; if nobody has arrived yet the bo
 | 9.2 | During a moment | A few ray casts a frame for the camera; one half-size copy of the frame for the motion-blur trail (skipped on Very low); picture look uses existing frame-pipeline numbers (no new shader); one audio filter while it lasts |
 | 9.3 | On a real graphics card | Not measured here (no GPU in the build machine) `(Needs Discussion: check the trail copy on the HD 620 laptop)` |
 
-## 10.0 Open questions
+## 10.0 Getaway fix (Part C, added by the owner after Parts A and B)
+
+### 10.1 What was asked
+
+The AI getaway driver on a crew heist could not lose three police stars (round 8 report, section 6.1). The owner chose all three fixes: a faster, tougher getaway car; fewer patrol cars chasing at once; and an automatic "you lost them" after an unseen switch to the switch car. Target: the AI driver loses three stars within 100 s in most runs.
+
+### 10.2 What was changed
+
+| # | Fix | What it does | Where |
+| --- | --- | --- | --- |
+| 10.2.1 | Faster, tougher car | The crew's getaway car gets the game's own garage upgrades: engine stage 3, twin turbo, big brakes, semi-slick tyres, coilovers, medium armour (bodywork 2.2 times as strong). Patrol cars stay stock. The switch car gets lighter upgrades. The default getaway is now the muscle car where the job offers one (the slow panel van was first) | `crew4/index.js` |
+| 10.2.2 | Fewer chasers | During a crew heist's escape only the 3 nearest patrol cars chase; the others search round where the car was last seen, at a slower speed, and do not count as "seeing" it | `ai/police.js` (`pursuitCap`), set and cleared by `crew4/steps.js` |
+| 10.2.3 | "Lost them" | In the switch car and out of police sight for 18 s: the wanted level is cleared ("They lost the car") | `crew4/steps.js` |
+| 10.2.4 | Found while testing: switch point | The planned switch car's place could resolve about 11 km away (another district), so it could never be reached. A switch point more than 1.5 km off is now replaced by a kerb 450 to 700 m away, on the side away from the police | `crew4/steps.js` |
+| 10.2.5 | Found while testing: arrests | A passenger in the crew's car was "busted" whenever the AI car was boxed in for 3 s. No longer while the AI drives the escape | `ai/police.js` |
+| 10.2.6 | Tried and taken out again | (a) Ignoring patrol cars following from behind when planning the route; (b) driving straight to a switch car within 900 m instead of zig-zagging first. Neither made the escape succeed, and both cut the distance the AI covered in `crew4.mjs`'s escape check, so both were reverted | `crew4/driver.js`, `crew4/steps.js` (unchanged now) |
+| 10.2.7 | Found while testing: stars climbing | The AI driver's bumps into patrol cars counted as the player ramming police and raised the stars to 4 and 5. While the AI drives, the stars no longer climb above the level the escape started at | `crew4/steps.js` |
+
+### 10.3 Result (new check `getaway` in `crewcall.mjs`, Corbel Savings, 3 stars and road blocks, AI driving, three runs of up to 100 s of game time)
+
+| # | Run | Stars lost? | What happened |
+| --- | --- | --- | --- |
+| 10.3.1 | 1 | No | Still 3 stars at 100 s; the player (a passenger) was then shot down |
+| 10.3.2 | 2 | No | 4 stars (a gun crime during the escape raised it); the player was shot down at 46 s |
+| 10.3.3 | 3 | No | Still 3 stars at 100 s, stalled for long stretches with a patrol car 2 to 5 m away |
+| 10.3.4 | Checks that held | | Car prepared and the muscle car in every run; never more than 3 patrol cars chasing; no arrest of the passenger |
+
+**Target not met: 0 of 3 runs lost the stars within 100 s** `(Needs Discussion)`. The three fixes asked for work as designed, but they are not enough on their own. The trace shows the remaining blocker: the AI driver's low-level driving. It rarely goes faster than 15 m/s (54 km/h) even in the upgraded car, it stalls against kerbs and patrol cars, and it makes almost no headway toward a switch car 500 to 600 m away. While it is stalled, the police shoot the passengers, so the job ends with "You went down". Fixing that means reworking how `crew4/driver.js` steers and accelerates in traffic. That is more than the "keep it small" brief allowed for this round. Options for the owner:
+
+| # | Option | Effect |
+| --- | --- | --- |
+| 10.3.5 | Rework the AI driver's steering and speed control in a next round | The real fix; needs its own session and testing |
+| 10.3.6 | Police do not shoot at the crew's car while the AI drives | The player no longer goes down while stalled; the escape gets longer, but the stars still are not lost |
+| 10.3.7 | A scripted "lost them" after the switch even if seen, or after a set time | Guarantees an escape, but it is a script, not driving |
+
+## 11.0 Open questions
 
 | # | Item | Detail |
 | --- | --- | --- |
-| 10.1 | Skip keys `(Needs Discussion)` | Steering keys do not end a moment (so a jump can be steered). The brief said "any key" |
-| 10.2 | Motion blur `(Needs Discussion)` | Done as a fading trail of earlier frames over the picture (the renderer, owned by another session, has no per-pixel motion data). Off on Very low |
-| 10.3 | Pitch of sounds `(Needs Discussion)` | Only new short sounds are lowered; engine, music and voices already playing are muffled, not lowered (the browser cannot lower the pitch of everything at once) |
-| 10.4 | Round-7 wording `(Needs Discussion)` | Cyrus Bellwether's jobs are now labelled "Heist" on the map and lists, but some of their own screen texts still say "crew heist" |
-| 10.5 | Hired hand voice `(Needs Discussion)` | A hand standing in for a character uses that character's call-outs during the job (name, skill and look are the hand's) |
-| 10.6 | Busy hours `(Needs Discussion)` | The hours each person is busy were chosen for this; the owner may want others |
-| 10.7 | Played by script | Both features were tested by script, not by hand; how often moments feel right in real play should be tried by the owner |
-| 10.8 | GPU cost | Not measurable in this container (10.2, 9.3) |
+| 11.1 | Skip keys `(Needs Discussion)` | Steering keys do not end a moment (so a jump can be steered). The brief said "any key" |
+| 11.2 | Motion blur `(Needs Discussion)` | Done as a fading trail of earlier frames over the picture (the renderer, owned by another session, has no per-pixel motion data). Off on Very low |
+| 11.3 | Pitch of sounds `(Needs Discussion)` | Only new short sounds are lowered; engine, music and voices already playing are muffled, not lowered (the browser cannot lower the pitch of everything at once) |
+| 11.4 | Round-7 wording `(Needs Discussion)` | Cyrus Bellwether's jobs are now labelled "Heist" on the map and lists, but some of their own screen texts still say "crew heist" |
+| 11.5 | Hired hand voice `(Needs Discussion)` | A hand standing in for a character uses that character's call-outs during the job (name, skill and look are the hand's) |
+| 11.6 | Busy hours `(Needs Discussion)` | The hours each person is busy were chosen for this; the owner may want others |
+| 11.7 | Played by script | Both features were tested by script, not by hand; how often moments feel right in real play should be tried by the owner |
+| 11.8 | GPU cost | Not measurable in this container (11.2, 9.3) |
+| 11.9 | Getaway target not met `(Needs Discussion)` | See section 10.3: 0 of 3 escapes lost three stars; the AI driver's low-level driving is the blocker |

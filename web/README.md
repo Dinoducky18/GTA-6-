@@ -3511,6 +3511,15 @@ job is done; the board shows it ("Your crew: n of 4") and the shares. One line i
 `squad.js` (`squad.absent`) leaves out whoever is not on the job; the AI is unchanged.
 Test: `node web/test/crewcall.mjs`.
 
+**Getaway fix** (round 9): on a crew heist's escape the getaway car is prepared with the
+garage's upgrades (engine 3, twin turbo, big brakes, semi-slick tyres, coilovers, medium
+armour; the switch car lighter) and the muscle car is the default; only the three nearest
+patrol cars chase (`police.pursuitCap`, the rest search round the last sighting); 18 s out
+of sight in the switch car clears the stars; a switch point over 1.5 km off is replaced by a
+kerb 450 to 700 m away; the passenger is not busted while the AI drives; patrol cars
+the AI's bumps do not raise the stars. Measured (`crewcall.mjs getaway`, three runs): the AI driver still did not lose three
+stars within 100 s: it rarely drives over 15 m/s and stalls next to patrol cars.
+
 **Not done or not verified.** The banks have no rooms: the job happens on the pavement in
 front of the door, where the planters make a forecourt (as the crew heists, which also play
 at the kerb). The AI driver, alone, did not lose three stars in the test: it covers about a

@@ -258,6 +258,53 @@ check('split', 'jobs with 2, 3 and 4 people (a hired hand among them): the squad
     return fails.length ? fails.join('; ') : null;
 });
 
+// GETAWAY FIX: the AI driver's escape with three stars, three runs of up to 100 s of game time
+async function escapeRun(n) {
+    await fresh();
+    const st = await ev(() => {
+        const g = window.__NH, M = g.missions, F = g.four, id = 'f4_branch', d = M.defs.get(id);
+        for (const x of d.needs || []) M.state.done[x] = { n: 1, best: 1 };
+        for (const x of d.setups) M.state.done[x.id] = { n: 1, best: 1 };
+        delete M.state.done[id];
+        const p = F.planOf({ def: d }); p.approach = 'quiet'; p.stage = null; p.play = 1; p.getaway = undefined; p.planted = null;
+        Object.assign(p.roles, { inside: 1, hacker: 3, gunman: 2, driver: 0 });
+        M.plan(id).call = null;
+        return { ok: M.start(id, { force: true, fresh: true }), car: F.planOf({ def: d }).getaway };
+    });
+    if (!st.ok) return { err: 'did not start' };
+    for (let k = 0; k < 60; k++) { const t = await step(); if (t.none || t.type === 'escape4') break; await autoStep(30); }
+    const t0 = await ev(() => { const g = window.__NH, F = g.four, M = g.missions; g.crimes.setWanted(3, 'A bank robbery', { desc: true }); g.crimes.response.setRoadBlocks('on'); const c = F.getaway.car; return { step: M.current && M.current.o && M.current.o.def.type, ai: F.getaway.aiDrives, prepped: !!(c && c.crewPrepped), kind: c && c.kind, cap: g.police.pursuitCap }; });
+    if (t0.step !== 'escape4') return { err: `no escape step (${t0.step})` };
+    const r = await ev(() => {
+        const g = window.__NH, M = g.missions, F = g.four;
+        let maxChasing = 0, units = 0, k = 0; window.__trace = [];
+        for (; k < 3000; k++) {
+            const m = M.current;
+            if (!m || !m.o || m.o.def.type !== 'escape4' || g.police.wanted === 0) break;
+            g.frame();
+            maxChasing = Math.max(maxChasing, g.police.chasing || 0);
+            if (k % 300 === 0) { const o = m.o, c = F.getaway.car, P = c ? c.group.position : g.playerPos(); let nd = 1e9; for (const u of g.police.units) nd = Math.min(nd, u.car.group.position.distanceTo(P)); (window.__trace = window.__trace || []).push(`${Math.round(k / 30)}s w${g.police.wanted}${g.police.seen ? 'S' : ''} ${o.phase}${o.shake ? '/shake' : ''} v${c ? Math.round(c.forwardSpeed()) : '-'} swap${o.swap ? Math.round(Math.hypot(P.x - o.swap.x, P.z - o.swap.z)) : '-'} cop${Math.round(nd)} dmg${c ? (c.damage || 0).toFixed(2) : '-'}`); }
+            units = Math.max(units, g.police.units.length);
+        }
+        const m = M.current, es = m && m.escapeStats;
+        const why = M.lastResult && M.lastResult.why;
+        return { trace: window.__trace.join(' | '), why, step: m && m.o && m.o.def.type, secs: +(k / 30).toFixed(1), wanted: g.police.wanted, swapped: m && m.swapped, auto: es && es.autoLost !== undefined ? +es.autoLost.toFixed(1) : null, dmg: es ? +es.dmg.toFixed(3) : null, maxChasing, units };
+    });
+    await ev(() => { const M = window.__NH.missions; if (M.current) M.abort(); if (M.screens.endShown) M.screens.endAct('ok'); });
+    return { ...t0, ...r, car: st.car };
+}
+check('getaway', 'Getaway fix: the AI driver loses three stars within 100 s in most of three runs (prepared car, three cars chasing at most, lost after an unseen switch)', async () => {
+    const runs = [];
+    for (let n = 0; n < 3; n++) { const r = await escapeRun(n); runs.push(r); log(`  run ${n + 1}: ${JSON.stringify(r)}`); }
+    const bad = runs.filter((r) => r.err);
+    if (bad.length) return `a run did not reach the escape: ${bad.map((r) => r.err).join('; ')}`;
+    if (runs.some((r) => !r.prepped || r.cap !== 3 || r.car !== 'muscle')) return 'the car was not prepared, or no chase cap, or not the muscle car by default';
+    if (runs.some((r) => r.maxChasing > 3)) return 'more than three patrol cars chased at once';
+    const lost = runs.filter((r) => r.wanted === 0 && r.secs <= 100).length;
+    log(`  lost all three stars within 100 s in ${lost} of 3 runs`);
+    return lost >= 2 ? null : `lost the stars in only ${lost} of 3 runs`;
+});
+
 check('save', 'the crew list (who is coming, their part, the ETA) is saved and loaded', async () => {
     await fresh();
     const before = await ev(() => {

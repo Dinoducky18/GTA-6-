@@ -149,13 +149,24 @@ export class Police {
             this.spawnTimer = 3.5;
             this.spawnUnit(P);
         }
+        // GETAWAY FIX (round 9, game/crew4/steps.js sets pursuitCap on a crew heist's escape):
+        // only the nearest `pursuitCap` patrol cars chase; the others search round where the
+        // player was last seen, slower, and do not count as seeing the player
+        const cap = this.pursuitCap;
+        if (cap > 0) {
+            const order = this._order || (this._order = []);
+            order.length = 0;
+            for (const u of this.units) { u.pursue = true; if (!u.hold && !u.empty && !u.block) { u._d = u.car.group.position.distanceTo(P); order.push(u); } }
+            if (order.length > cap) { order.sort((a, b) => a._d - b._d); for (let i = cap; i < order.length; i++) order[i].pursue = false; }
+            this.chasing = Math.min(cap, order.length);
+        } else { for (const u of this.units) u.pursue = true; this.chasing = this.units.length; }
         // who can see the player
         this.seen = false;
         for (const u of this.units) {
             const c = u.car.group.position;
             const d = c.distanceTo(P);
             u.sees = false;
-            if (d < 170) {
+            if (d < 170 && u.pursue) {
                 const O = game.ordnance;      // (smoke and tear gas hide the player: game/ordnance.js)
                 const blocked = this.world.colliders.raycast(c.x, c.y + 1.2, c.z, P.x, P.y + 1.0, P.z, 2.5) < 1 || !!(O && O.clouds.length && O.blocks(c.x, c.y + 1.2, c.z, P.x, P.y + 1.0, P.z));
                 // (do they know it is him? what they were told to look for is in crime/response.js)
@@ -186,7 +197,9 @@ export class Police {
         const slow = game.mode === 'foot' ? game.player.speed < 3 : game.vehicle && game.vehicle.speed < 2;
         let near = false;
         for (const u of this.units) if (u.sees && u.car.group.position.distanceTo(P) < 9 && u.car.speed < 4) near = true;
-        if (slow && near && !(this.gunCrime && this.wanted >= 3)) {
+        // (GETAWAY FIX: a passenger in the crew's car while the AI drives the escape is not busted at a jam)
+        const crewRide = this.pursuitCap > 0 && game.four && game.four.getaway && game.four.getaway.aiDrives && game.vehicle === game.four.getaway.car;
+        if (slow && near && !(this.gunCrime && this.wanted >= 3) && !crewRide) {
             this.bustTimer += dt;
             game.ui.hint(`Busted in ${Math.max(0, 3 - this.bustTimer).toFixed(1)}... drive off!`);
             if (this.bustTimer > 3) this.bust(game);
@@ -254,7 +267,10 @@ export class Police {
             return;
         }
         const lead = Math.min(1.5, dist / 30);
-        const tx = P.x + pv.x * lead, tz = P.z + pv.z * lead;
+        let tx = P.x + pv.x * lead, tz = P.z + pv.z * lead;
+        // (GETAWAY FIX: a car beyond the chase cap searches round the last place the player was seen)
+        const searching = u.pursue === false;
+        if (searching) { const k = (u.sk ??= Math.floor(Math.random() * 4)), L = this.lastSeen; tx = L.x + (k & 1 ? 40 : -40); tz = L.z + (k & 2 ? 40 : -40); }
         let gx = tx, gz = tz;
         if (!u.sees || dist > 140) {
             u.pathTimer -= dt;
@@ -296,6 +312,7 @@ export class Police {
         }
         ctl.steer = clamp(-err * 2.2, -1, 1);
         let vDes = 34 * (1 - Math.min(Math.abs(err), 1.3) / 1.6) + 5;
+        if (searching) vDes = Math.min(vDes, 16);      // (GETAWAY FIX: searching, not chasing)
         if (dist < 20 && u.sees) vDes = Math.max(8, Math.hypot(pv.x, pv.z) + 6);
         // a gunfight: pull up at a distance instead of ramming, so the officers can get out
         if (this.gunCrime && this.wanted >= 3 && u.sees && dist < 38 && Math.hypot(pv.x, pv.z) < 9) vDes = 0;
