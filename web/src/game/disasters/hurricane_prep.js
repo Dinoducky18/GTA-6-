@@ -242,39 +242,46 @@ export class HurricanePrep {
 
     // ------------------------------------------------------------ queues at the petrol stations
     queueStep(game) {
-        const T = game.traffic, S = game.stores;
-        if (!T || !S || !S.sites) return;
+        const T = game.traffic;
+        if (!T) return;
         this.queues = this.queues.filter((a) => a.tick !== -1 && T.agents.includes(a));
-        const P = game.playerPos(), plan = game.world.plan;
+        const P = game.playerPos();
         this.queued = this.queued || new Set();
         for (const site of this.stations(game)) {
-            if (this.queued.has(site.id)) continue;
-            if (Math.hypot(site.x - P.x, site.z - P.z) > 380) continue;
-            // (the map's plots give the middle of the lot: its road may be well over 60 m away)
-            const nr = plan.nearestRoad(site.x, site.z, 160);
-            if (!nr) { this.queueWhy = 'no road near the station'; continue; }
-            this.queued.add(site.id);
-            const e = nr.edge, net = T.net, len = e.len || 60;
-            // the line ends at the station and goes back along the kerb lane
-            const dir = e.oneway ? (e.oneway > 0 ? 1 : -1) : 1;
-            const s0 = net.spanStart(e, dir) + 2, s1 = net.spanEnd(e, dir) - 2;
-            const sEnd = Math.max(s0, Math.min(s1, (dir > 0 ? nr.t : 1 - nr.t) * len));
-            let n = 0;
-            // back from the station along the kerb lane, then on past it if the stretch behind is short
-            const slots = [];
-            for (let s = sEnd; s >= s0; s -= 7.5) slots.push(s);
-            for (let s = sEnd + 7.5; s <= s1; s += 7.5) slots.push(s);
-            for (const s of slots) {
-                if (n >= this.caps.queue) break;
-                let ag = null;
-                try { const sp = {}; net.pointOn(e, dir, 0, s, sp); if (T.blockedAt(sp.x, sp.z, 3.5)) continue; ag = T.makeAgent(['saloon', 'suv', 'pickup', 'hatch', 'van'][n % 5], PAINT[n % PAINT.length], e, dir, 0, s, 0); } catch (err) { this.queueWhy = String(err && err.message); ag = null; }
-                if (!ag) continue;
-                ag.evacV = ag.vmax; ag.vmax = 0.01; ag.queue = true; prebuild.want(ag.kind, 2); prebuild.want(ag.kind, 1);
-                T.agents.push(ag); this.queues.push(ag); n++;
-            }
-            this.queueTotal += n;
-            break;
+            if (this.queued.has(site.id) || Math.hypot(site.x - P.x, site.z - P.z) > 380) continue;
+            if (this.queueAt(game, site) > 0) break;
         }
+    }
+    // A line of cars on the road by one station; returns how many (queueWhy says why none).
+    queueAt(game, site) {
+        const T = game.traffic, plan = game.world.plan;
+        if (!T) { this.queueWhy = 'no traffic'; return 0; }
+        this.queued = this.queued || new Set();
+        // (the map's plots give the middle of the lot: its road may be well over 60 m away)
+        const nr = plan.nearestRoad(site.x, site.z, 160);
+        if (!nr) { this.queueWhy = 'no road near the station'; return 0; }
+        this.queued.add(site.id);
+        const e = nr.edge, net = T.net, len = e.len || 60;
+        // the line ends at the station and goes back along the kerb lane
+        const dir = e.oneway ? (e.oneway > 0 ? 1 : -1) : 1;
+        const s0 = net.spanStart(e, dir) + 2, s1 = net.spanEnd(e, dir) - 2;
+        const sEnd = Math.max(s0, Math.min(s1, (dir > 0 ? nr.t : 1 - nr.t) * len));
+        const slots = [];
+        for (let s = sEnd; s >= s0; s -= 7.5) slots.push(s);
+        for (let s = sEnd + 7.5; s <= s1; s += 7.5) slots.push(s);
+        if (!slots.length) { this.queueWhy = `road stretch too short (${(s1 - s0).toFixed(1)} m)`; return 0; }
+        let n = 0, blocked = 0;
+        for (const s of slots) {
+            if (n >= this.caps.queue) break;
+            let ag = null;
+            try { const sp = {}; net.pointOn(e, dir, 0, s, sp); if (T.blockedAt(sp.x, sp.z, 3.5)) { blocked++; continue; } ag = T.makeAgent(['saloon', 'suv', 'pickup', 'hatch', 'van'][n % 5], PAINT[n % PAINT.length], e, dir, 0, s, 0); } catch (err) { this.queueWhy = String(err && err.message); ag = null; }
+            if (!ag) continue;
+            ag.evacV = ag.vmax; ag.vmax = 0.01; ag.queue = true; prebuild.want(ag.kind, 2); prebuild.want(ag.kind, 1);
+            T.agents.push(ag); this.queues.push(ag); n++;
+        }
+        if (!n && !this.queueWhy) this.queueWhy = `${slots.length} places, ${blocked} blocked`;
+        this.queueTotal += n;
+        return n;
     }
     // The petrol stations: the stores' fuel chains and the map's petrol station plots (world/lots.js places).
     stations(game) {
