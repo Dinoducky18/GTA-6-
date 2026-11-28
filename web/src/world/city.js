@@ -251,6 +251,9 @@ export class City {
                             vec3 ld = normalize(vec3(uWindL.x, 0.0, uWindL.z) * mat3(instanceMatrix) + vec3(1e-4, 0.0, 0.0));
                             float lean = s * s * 1.5;
                             transformed.x += (w + lean * ld.x) * k; transformed.z += (w * 0.6 + lean * ld.z) * k;
+                            // (hurricane, sbs-r11-storm: above a gale the whole tree bends hard downwind in the gusts, the
+                            // trunk with it (bendTrunk below); a uniform branch: nothing when the wind is under that)
+                            if (s > 1.2) { float storm = smoothstep(1.2, 2.0, s) * (0.72 + 0.28 * sin(uTime * 0.8 + ip.x * 0.05) * sin(uTime * 2.1 + ip.z * 0.04)); float hb = max(transformed.y, 0.0); float bb = storm * 0.014 * hb * hb; transformed.x += ld.x * bb; transformed.z += ld.z * bb; transformed.y -= 0.35 * bb * bb / max(hb, 1.0); }
                         }`);
             };
             this.leafMats = this.leafMats || [];
@@ -258,6 +261,33 @@ export class City {
             return m;
         };
         const trunkMat = pbrTrunk(this) || hintedMaterial();
+        // (hurricane, sbs-r11-storm: the trunks bend with the crowns in a storm; the same lines as the leaves')
+        const bendTrunk = (m) => {
+            const prev = m.onBeforeCompile, own = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey');
+            const key0 = own ? m.customProgramCacheKey.bind(m) : () => prev.toString();
+            m.userData.uTime = { value: 0 }; m.userData.uWindL = { value: new THREE.Vector3(1, 0.2, 0) };
+            m.customProgramCacheKey = () => key0() + '|bend';
+            m.onBeforeCompile = (sh, r) => {
+                prev.call(m, sh, r);
+                if (!sh.vertexShader.includes('#include <begin_vertex>')) return;
+                sh.uniforms.uTime = m.userData.uTime; sh.uniforms.uWindL = m.userData.uWindL;
+                sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uWindL;')
+                    .replace('#include <begin_vertex>', `#include <begin_vertex>
+                        #ifdef USE_INSTANCING
+                        {
+                            float s = uWindL.y;
+                            vec3 ip = vec3(instanceMatrix[3].x, 0.0, instanceMatrix[3].z);
+                            vec3 ld = normalize(vec3(uWindL.x, 0.0, uWindL.z) * mat3(instanceMatrix) + vec3(1e-4, 0.0, 0.0));
+                            // (hurricane, sbs-r11-storm: above a gale the whole tree bends hard downwind in the gusts, the
+                            // trunk with it (bendTrunk below); a uniform branch: nothing when the wind is under that)
+                            if (s > 1.2) { float storm = smoothstep(1.2, 2.0, s) * (0.72 + 0.28 * sin(uTime * 0.8 + ip.x * 0.05) * sin(uTime * 2.1 + ip.z * 0.04)); float hb = max(transformed.y, 0.0); float bb = storm * 0.014 * hb * hb; transformed.x += ld.x * bb; transformed.z += ld.z * bb; transformed.y -= 0.35 * bb * bb / max(hb, 1.0); }
+                        }
+                        #endif`);
+            };
+            m.needsUpdate = true;
+            (this.leafMats = this.leafMats || []).push(m);
+        };
+        bendTrunk(trunkMat);
         const farMat = hintedMaterial();
         const crownTex = { [TREE.BROAD]: this.tex.leafBroad, [TREE.CYPRESS]: this.tex.leafBroad, [TREE.PINE]: this.tex.leafPine, [TREE.PALM]: this.tex.leafPalm,
             [TREE.MANGROVE]: this.tex.leafBroad, [TREE.BALDCYPRESS]: this.tex.leafPine, [TREE.SABAL]: this.tex.leafPalm, [TREE.LIVEOAK]: this.tex.leafBroad };

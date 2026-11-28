@@ -241,6 +241,8 @@ export class Forecast {
             gr.addColorStop(0, `rgba(${col},${0.5 * st + 0.1})`); gr.addColorStop(1, `rgba(${col},0)`);
             ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
         }
+        // a hurricane's forecast track: the cone, the eye, where it comes ashore (game/disasters/storms.js)
+        if (g.disasters) for (const d of g.disasters.active) if (d.drawMap) { try { d.drawMap(ctx, P, mpp); } catch (e) { /* not drawn */ } }
         // the wind
         const w = g.world.weather;
         ctx.translate(W - 46, 46);

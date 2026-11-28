@@ -25,13 +25,14 @@
 // faster for the disasters), .active, .history (what ended, and the harm it did).
 
 import * as THREE from 'three';
-import { ROAD_BY_ID } from '../../world/plan.js';
+import { ROAD_BY_ID, DISTRICTS } from '../../world/plan.js';
 import { prebuild } from '../../vehicles/carprebuild.js';
 import { isBuilt } from '../../vehicles/carbody.js';
 import { liveryOf } from '../../vehicles/carinst.js';
 import { SPECS } from '../../vehicles/carmodels.js';
 import { Tornado, buildFunnel } from './tornado.js';
 import { Hurricane, Blizzard } from './storms.js';
+import { buildKit } from './hurricane_fx.js';
 import { Earthquake } from './quake.js';
 import { Flood, buildSheet } from './flood.js';
 import { Wildfire, FireGrid } from './wildfire.js';
@@ -40,6 +41,7 @@ const KINDS = { tornado: Tornado, hurricane: Hurricane, earthquake: Earthquake, 
 const LABEL = { tornado: 'Tornado', hurricane: 'Hurricane', earthquake: 'Earthquake', flood: 'Flood', wildfire: 'Wildfire', blizzard: 'Blizzard' };
 const _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1), _y = new THREE.Vector3(0, 1, 0);
 const TREE_BUCKET = 64;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // the services' vehicles from the catalogue: each role one of a few models (those that are there)
 const SERVICE = { police: ['police', 'policesuv', 'policecharger'], ambulance: ['ambulance', 'ambovan'], firetruck: ['firetruck'] };
 const serviceKinds = (role) => (SERVICE[role] || [role]).filter((k) => SPECS[k]);
@@ -67,7 +69,7 @@ export class Disasters {
         // (game/debris.js), a shader of its own beside the instanced one: compiled now too
         const city = game.world.city;
         if (city && city.propMat) { const loose = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), city.propMat); loose.visible = false; loose.castShadow = true; game.scene.add(loose); }
-        this.assets = { funnel: buildFunnel(game.scene), sheet: buildSheet(game.scene, game.world), crackMat };
+        this.assets = { funnel: buildFunnel(game.scene), sheet: buildSheet(game.scene, game.world), crackMat, hurricane: buildKit(game.scene) };
         this.wakeLeft = 1; this.propLeft = 3; this.hitLeft = 1;      // how much of the costly work a frame may do
         this.warmT = 0;                 // (asking for the full bodies of the cars round a disaster: see warm())
         this.treeIndex();               // (some milliseconds: now, not when the first tree falls)
@@ -80,6 +82,8 @@ export class Disasters {
         game.world.weather.strikes.push((x, z, d) => this.lightning(x, z, d));
         this.outages = [];              // { x, z, r, t }
         this.outageCount = 0;
+        this.cuts = new Map();          // districts without power (a hurricane): id -> { x, z, r, k, on }
+        this.hurricaneFreq = 'season';  // the setting: off, rare, season (the late summer and autumn), often
     }
     kinds() { return Object.keys(KINDS); }
     label(k) { return LABEL[k] || k; }
@@ -88,7 +92,10 @@ export class Disasters {
     applySettings() {
         const s = this.game.settings;
         this.freq = s.disasters === 'off' || s.disasters === 'often' ? s.disasters : 'rare';
+        this.hurricaneFreq = ['off', 'rare', 'season', 'often'].includes(s.hurricanes) ? s.hurricanes : 'season';
     }
+    // real seconds in a game hour (the length of a day setting)
+    secsPerHour() { return ((this.game.settings && this.game.settings.dayMinutes) || 12) * 60 / 24; }
 
     // Start one. opts: { x, z (where: by default where the player is), warn (seconds of warning), natural }
     trigger(kind, opts = {}) {
@@ -109,6 +116,14 @@ export class Disasters {
         return d;
     }
     endAll() { for (const d of this.active) d.phase = 'ending'; }
+    // End one at once (the settings' buttons, before starting another of the kind).
+    finish(d) {
+        if (!d || d.phase === 'done') return;
+        if (d.end) d.end();
+        d.phase = 'done';
+        const i = this.active.indexOf(d);
+        if (i >= 0) this.active.splice(i, 1);
+    }
     find(kind) { return this.active.find((d) => d.kind === kind) || null; }
 
     // ------------------------------------------------------------ every frame
@@ -138,6 +153,7 @@ export class Disasters {
                 const d = this.active[i];
                 d.t += h;
                 if (d.phase === 'warning') {
+                    if (d.warnStep) d.warnStep(h, game);       // (a hurricane's build-up)
                     if (d.t >= d.warn) { d.phase = 'active'; d.t = 0; if (d.begin) d.begin(); }
                 } else if (d.phase === 'active') {
                     if (d.step(h, game) === false) { d.phase = 'aftermath'; d.t = 0; if (d.settle) d.settle(); }
@@ -189,7 +205,10 @@ export class Disasters {
             const spot = this.fire.fuelSpot(p.x, p.z, 250, 800);
             if (spot) return this.trigger('wildfire', { natural: true, x: spot.x, z: spot.z, warn: 8 });
         }
-        if (doy > 170 && doy < 320 && sim.syn.unsettled > 0.55 && w.temp > 14 && r() < 0.006 * k * dH) return this.trigger('hurricane', { natural: true, warn: 40 });
+        // a hurricane: its own setting (off, rare, in the season, often); the forecast warns of it a day and more ahead
+        const hf = this.hurricaneFreq, hk = hf === 'often' ? 8 : hf === 'season' ? 1.5 : hf === 'rare' ? 0.5 : 0;
+        const season = doy > 150 && doy < 335;
+        if (hk && (season || hf === 'often') && (hf === 'often' || sim.syn.unsettled > 0.45) && w.temp > 12 && r() < 0.006 * k * hk * dH) return this.trigger('hurricane', { natural: true, buildup: hf === 'often' ? 12 : 30 });
         if (r() < 0.0025 * k * dH) return this.trigger('earthquake', { natural: true, warn: 5 });
         return null;
     }
@@ -224,6 +243,32 @@ export class Disasters {
         this.outageCount++;
         if (this.outages.length > 4) this.outages.shift();
     }
+    // The districts (their middles and a radius that reaches about half way to the next), once.
+    districtTable() {
+        if (this.dtab) return this.dtab;
+        const list = [];
+        for (const d of DISTRICTS) if (d && Array.isArray(d.seed) && !d.swamp) list.push({ id: d.id, name: d.name, x: d.seed[0], z: d.seed[1], r: 0 });
+        for (const a of list) {
+            let nd = 1e9;
+            for (const b of list) if (b !== a) nd = Math.min(nd, Math.hypot(a.x - b.x, a.z - b.z));
+            a.r = clamp(nd * 0.62, 220, 950);
+        }
+        this.dtab = list;
+        return list;
+    }
+    districtsNear(x, z, R) { return this.districtTable().filter((d) => Math.hypot(d.x - x, d.z - z) < R + d.r * 0.5).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)); }
+    // A district's power off (on = true) or back on. Its street lamps, signs and windows go dark
+    // (cover.js and the lamps' shaders read the areas), the buildings on generators stay lit.
+    districtOutage(id, on) {
+        const d = this.districtTable().find((q) => q.id === id);
+        if (!d) return;
+        let c = this.cuts.get(id);
+        if (on) { if (!c) { this.cuts.set(id, c = { id, name: d.name, x: d.x, z: d.z, r: d.r, k: 0, on: true }); this.outageCount++; } c.on = true; } else if (c) c.on = false;
+    }
+    powerOutAt(x, z) {
+        for (const c of this.cuts.values()) if (c.on && Math.hypot(x - c.x, z - c.z) < c.r) return c;
+        return null;
+    }
     stepOutages(h) {
         const cover = this.game.world.weather.cover, cam = this.game.camera.position;
         let dark = 0;
@@ -233,11 +278,20 @@ export class Disasters {
             o.k = Math.min(1, o.k + h * 2, Math.max(0, o.t));
             if (o.t <= 0) this.outages.splice(i, 1);
         }
-        for (let i = 0; i < 4; i++) {
-            const o = this.outages[i];
-            if (o) { cover.setOutage(i, o.x, o.z, o.r, o.k); if (Math.hypot(cam.x - o.x, cam.z - o.z) < o.r) dark = Math.max(dark, o.k); } else cover.setOutage(i, 0, 0, 1, 0);
+        for (const [id, c] of this.cuts) { c.k = clamp(c.k + (c.on ? h * 1.5 : -h * 0.8), 0, 1); if (!c.on && c.k <= 0) this.cuts.delete(id); }
+        // the slots the shaders have (cover.js SLOTS): the areas nearest the camera
+        const all = this.outages.length + this.cuts.size;
+        const slots = cover.outages.length;
+        let pick = this._pick || (this._pick = []);
+        pick.length = 0;
+        for (const o of this.outages) pick.push(o);
+        for (const c of this.cuts.values()) pick.push(c);
+        if (all > slots) pick.sort((a, b) => (Math.hypot(a.x - cam.x, a.z - cam.z) - a.r) - (Math.hypot(b.x - cam.x, b.z - cam.z) - b.r));
+        for (let i = 0; i < slots; i++) {
+            const o = pick[i];
+            if (o && o.k > 0) { cover.setOutage(i, o.x, o.z, o.r, o.k); if (Math.hypot(cam.x - o.x, cam.z - o.z) < o.r) dark = Math.max(dark, o.k); } else cover.setOutage(i, 0, 0, 1, 0);
         }
-        this.game.world.weather.powerCut = dark;      // the street lamps round the camera (weather.js)
+        this.game.world.weather.powerCut = dark;      // the camera is in an area without power (weather.js, the sound)
     }
 
     // A parked car that is woken needs its model's full body, and growing one is long work.

@@ -115,6 +115,7 @@ export class Water {
             uMarshW: { value: new THREE.Vector4(WORLD.x0, WORLD.z0, (plan.sW || 1) * 16, (plan.sH || 1) * 16) },
             uWorld: { value: new THREE.Vector4(WORLD.x0, WORLD.z0, WORLD.x1 - WORLD.x0, WORLD.z1 - WORLD.z0) },
             uWaterY: { value: 0 },
+            uSurge: { value: 0 },           // (1 while a storm surge stands over the land: weather.js)
             uSunCol: { value: new THREE.Color(1, 1, 1) },
             uLightDir: { value: new THREE.Vector3(0, 1, 0) },
             uLightI: { value: 1 },
@@ -194,6 +195,7 @@ const BASE_WIND = Math.atan2(0.5, 0.86);
 const VERT = /* glsl */`
 uniform float uTimeW; uniform vec4 uWaves[4]; uniform float uWaveA[4]; uniform float uAmp; uniform float uChop; uniform float uWaterY;
 uniform sampler2D uMarsh; uniform vec4 uMarshW;
+uniform sampler2D uHeight; uniform vec4 uWorld; uniform float uSurge;
 varying vec3 vWP; varying vec3 vN; varying float vDist; varying float vCrest; varying float vMarsh;
 #include <fog_pars_vertex>
 void main() {
@@ -204,6 +206,13 @@ void main() {
     float marsh = (mv.x < 0.0 || mv.y < 0.0 || mv.x > 1.0 || mv.y > 1.0) ? 0.0 : texture2D(uMarsh, mv).r;
     vMarsh = marsh;
     float still = 1.0 - 0.96 * marsh;
+    // (a hurricane's surge over the streets: the sea's waves die down where the ground is near the
+    // surface, so a flooded street holds choppy water a few tens of centimetres deep, not the ocean's swell)
+    if (uSurge > 0.5) {
+        vec2 hv0 = (wp.xz - uWorld.xy) / uWorld.zw;
+        float g0 = (hv0.x < 0.0 || hv0.y < 0.0 || hv0.x > 1.0 || hv0.y > 1.0) ? -40.0 : texture2D(uHeight, hv0).r;
+        still *= 1.0 - 0.94 * smoothstep(-2.5, 0.3, g0);
+    }
     vec3 p = wp.xyz;
     vec3 nrm = vec3(0.0, 1.0, 0.0);
     float y = 0.0, fold = 0.0;
