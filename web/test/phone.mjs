@@ -93,7 +93,7 @@ try {
     drawing = true; await draw(false);
     const start = await ev(() => { const g = window.__NH; return { phone: !!g.phone, apps: g.phone.apps.map((a) => a.id), programs: g.renderer.info.programs.length, mode: g.mode, calls: g.renderer.info.render.calls, hidden: document.getElementById('phone').classList.contains('hidden') }; });
     log(`started: ${JSON.stringify(start)}`);
-    check(start.phone && /^map,contacts,messages,jobs,weather,bank,camera,radio,stats,uber,ubereats,instagram,photos,zillow,carvana,findmy,clock,settings(,property)?(,wardrobe|,style)?$/.test(start.apps.filter((a) => a !== 'feed').join()), `the eighteen apps are not there (${start.apps})`);
+    check(start.phone && /^map,contacts,messages,jobs,weather,bank,camera,radio,stats,uber,ubereats,instagram,photos,zillow,carvana,findmy,clock,settings(,crew)?(,property)?(,wardrobe|,style)?$/.test(start.apps.filter((a) => a !== 'feed').join()), `the eighteen apps are not there (${start.apps})`);
     check(start.hidden, 'the phone is on screen before T is pressed');
 
     // ------------------------------------------------------------------ every screen, in a car

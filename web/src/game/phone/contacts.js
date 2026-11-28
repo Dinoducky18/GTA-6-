@@ -38,12 +38,12 @@ export function contactsApp(game, phone) {
         const a = c.away;
         if (a) line(s, a.onWay ? 'On the move.' : `Now: ${a.doing || 'about'}.`);
         row(s, { title: `Call ${c.def.short}`, sub: 'Hear how they are', icon: ICON.contacts, pick: () => ringChar(c) }).dataset.act = 'call';
-        // CREW HEIST CALLS (game/crewcall.js): ask them to join the next crew heist
-        if (game.crewCall && game.crewCall.job()) row(s, { title: 'Ask to join the crew heist', sub: game.crewCall.job().name.replace('The Four: ', ''), icon: ICON.jobs, pick: () => game.crewCall.call(`c${c.i}`) }).dataset.act = 'crew';
         if (a) {
             const p = game.playerPos();
             row(s, { title: 'Set the waypoint', sub: `Where ${c.def.short} is, ${dist(Math.hypot(a.x - p.x, a.z - p.z))}`, icon: ICON.map, pick: () => { game.nav.setWaypoint(a.x, a.z, c.name); } }).dataset.act = 'way';
         }
+        // CREW HEIST CALLS (game/crewcall.js): ask them to join the next crew heist
+        if (game.crewCall && game.crewCall.job()) row(s, { title: 'Ask to join the crew heist', sub: game.crewCall.job().name.replace('The Four: ', ''), icon: ICON.jobs, pick: () => game.crewCall.call(`c${c.i}`) }).dataset.act = 'crew';
         return null;
     });
     // a service answers: either it is coming (a toast says so) or it says why not

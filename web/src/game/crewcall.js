@@ -372,7 +372,7 @@ export class CrewCall {
         const crew = this.crew(h.id), g = this.game;
         const n = this.size(h.id);
         const take = (h.base && h.base[this.M.plan(h.id).approach]) || 0;
-        let s = `<div class="hsec crewcall"><h3><span class="crewtag">CREW HEIST</span> Your crew: ${n} of 4</h3>`;
+        let s = `<div class="hsec crewcall"><h3><span class="crewtag">CREW HEIST</span> Your crew: ${crew.length && n < 2 ? 'on the way' : `${n} of 4`}</h3>`;
         if (!crew.length) s += '<p class="note">Nobody called: the usual four. Call people in from the phone (T, then Crew) to choose who comes: 2, 3 or 4 people, the take split between them.</p>';
         else {
             s += `<div class="list"><div class="item"><div class="what"><b>${esc(PLAYERS[g.who])} (you)</b><span>the parts nobody else has</span></div></div>`;
@@ -426,7 +426,7 @@ export class CrewCall {
         if (!def) { line(s, 'No crew heist yet: they open after the prologue.'); return null; }
         const crew = this.crew(def.id), n = this.size(def.id);
         head(s, `Crew heist · ${def.name.replace('The Four: ', '')}`);
-        line(s, crew.length ? `${n} of 4 here · the take split ${n} ways` : 'Nobody called yet: the usual four go. Call people below to choose your crew.');
+        line(s, !crew.length ? 'Nobody called yet: the usual four go. Call people below to choose your crew.' : n < 2 ? 'Waiting for your crew: the job starts when at least one of them is at the board.' : `${n} of 4 here · the take split ${n} ways`);
         row(s, { title: `${PLAYERS[g.who]} (you)`, sub: 'the parts nobody else has', icon: PLAYERS[g.who].charAt(0) }).dataset.crew = 'you';
         for (const c of crew) row(s, { title: c.name, sub: `${ROLE_NAME[c.role]} · ${c.status === 'here' ? 'at the board' : 'on the way'}`, right: c.status === 'here' ? 'here' : fmtEta(c.eta), icon: c.name.charAt(0) }).dataset.crew = c.key;
         const at = M.startOf(def);
