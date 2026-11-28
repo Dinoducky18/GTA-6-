@@ -179,3 +179,45 @@ Run on commit `1106d8c` (all Miami work, README) and, after the last small chang
 | A tree catching fire when no flame slot is free no longer throws an error (`crime/fire.js`) | Found during the drive test |
 | Tests updated for the larger map: `property.mjs` (flight drops), `activitymap.mjs` (counts Miami squares) | They hard-coded the old map edge |
 | New test `web/test/miami.mjs`; `budget.mjs --at <place>`; `counties.mjs --set miami` | To measure and check the quarter |
+
+## 9.0 Update: merged with `sbs-int-r7` and moved south of the Keys (diff base eb69dc4)
+
+### 9.1 What changed
+
+| # | Item | Result |
+| --- | --- | --- |
+| 9.1.1 | Merge | `origin/sbs-int-r7` (eb69dc4) merged in; every conflict combined, both sides kept (plan.js, actsites.js, world.js, nav.js, city.js, lots.js, build.mjs, budget.mjs, activitymap.mjs, README) |
+| 9.1.2 | Where the quarter is now | Corner at x -5063, z 6600 (was z 1700); `WORLD.z1` 14,200 (6,000 with the Keys alone). It overlaps neither the Keys' zone (x -6900..6200, z -800..6200) nor anything else. Real orientation and 1:1 scale kept |
+| 9.1.3 | Why south, not east | The height map and the per-cell maps grow only in z: about 28 MB more than the Keys build. East would have widened every row (about 40 MB) and put the quarter against the Keys' east leg (US-1 at x ≈ 3915) |
+| 9.1.4 | Causeways (invented names) | **Sandbar Causeway**, Big Pine Key → Northwest 41st Street, Santa Clara, 2.06 km. **Coral Reach Causeway**, Islamorada's turn → Indian Creek Drive, Mid-Beach, 2.7 km. Both run from Keys land you can drive to (US-1) |
+| 9.1.5 | Keys sea floor | The quarter writes its heights, its shallow bay and its "metres inland" only south of z 6200. A deep strait (about 30 m) lies between the Keys' zone and the bay |
+| 9.1.6 | Ids | Districts: old 0-38, Keys 39-43, Miami 44-66. Roads: lattice, then the Keys (`keysEdge0`), then Miami (`appendRoads` after `indexBridges`). Activities: three passes, old map → Keys → Miami |
+| 9.1.7 | Id check against `sbs-int-r7` | Old map and Keys identical: 447 activities, 39 ramps, 145 postcards, 150 packages. Miami adds about 230 activities, 27 ramps, 65 postcards and 70 packages after them; no repeated ids |
+| 9.1.8 | Shop signs | Wired to `data/logos.js`: `logoFor(name)` beside the name while `logosOn()` is true; lettering alone otherwise. No mark is drawn in this branch. The sign atlas is the quarter's own (256 slots), so `SIGN_ROWS` (38) is unchanged |
+| 9.1.9 | Fix found by the merge | Miami's map-data bridges were flagged `bridge`, which the Keys code treats as a Keys bridge (built whole, no embankment). Renamed to `overWater` |
+
+### 9.2 Tests on the merged branch
+
+| Test | Exit | Note |
+| --- | --- | --- |
+| `node web/build.mjs --lite` / full | 0 / 0 | lite 12.9 MB, full 54.4 MB |
+| `miami.mjs` (drive) | 0 | The first run failed before the `overWater` fix; after it all checks pass. Route 10.6 km over the MacArthur Causeway, 36 m from Ocean Drive at the end |
+| `miami.mjs --drive 0` (pictures, Low / High, day and night) | 0 / 0 | e.g. Ocean Drive Low 88 draws / 270k triangles; Wynwood at night, High, 190 / 500k |
+| `keys.mjs` | 0 | |
+| `everglades.mjs` | 1 | Flaky on `sbs-int-r7` itself: 2 of 3 runs there failed the same checks ("drove deep into the swamp / stayed on the road", "the alligator bit"). Not caused by this branch (Needs Discussion: owner of the Everglades test) |
+| `districts.mjs` | 0 | |
+| `reload.mjs` | 0 | |
+| `missions.mjs` | 0 | |
+| `activitymap.mjs --strict 1` | 0 | |
+| `counties.mjs --quality low`, lite / full | 0 / 0 | |
+| `stores.mjs` | 0 | |
+| `budget.mjs --views swamp --script 1` | 1 | 2 views over budget here and 1 on `sbs-int-r7`: the script's frame-time limits, which vary from run to run. Draws and triangles are within budget; per-frame script time is about the same in both builds |
+
+### 9.3 Open points
+
+| # | Item | Status |
+| --- | --- | --- |
+| 9.3.1 | At the north edge, the land between Biscayne Bay and Indian Creek (La Gorce, Nautilus) is removed by the converter's edge rule, so the west end of 41st Street there runs over water on an embankment | (Needs Discussion): keep that island in the converter, or leave it out |
+| 9.3.2 | In `miami.mjs`, during the rail part of the drive the player is put on foot now and then; the test puts them back in | (Needs Discussion): seen only after the merge; the test passes |
+| 9.3.3 | The "Measured" tables in section 5.0 and the README are from before the merge | Not re-measured. Heap and title time will be higher by the Keys' share |
+| 9.3.4 | `uicheck`, `wave3`, `phone`, `property`, `style`, `floorgame`, `bprograms`, `crimes` and the node tests were not rerun after the merge | Not in this update's list |
