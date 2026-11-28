@@ -1657,6 +1657,40 @@ estimates and the first guess of a step's size can be off; the next look correct
 `NH_TUNER=1` (or `startGame({ tuner: true })` in `test/lib/play.mjs`) leaves the tuner and the
 floor on in a browser test; the tests that stop it with `g.tuner.tick = () => {}` still do.
 
+### The frame floor, round 8: graphics chip or main thread, hitches apart (`core/floor.js`, `core/hitchcause.js`)
+
+What went wrong before: on the owner's machine at Ultra the floor had taken all 18 steps (shadows off,
+picture at 40 %, short draw distance, plain walls, no post effects, simple car body) although the graphics
+chip needed only 9.1 ms a frame and the average was 59 fps. The late frames that kept the 1 % low near 30
+were main-thread hitches (world chunks, garbage collection, physics spikes); taking pixels away cannot cure
+those, and the floor never gave anything back (60 s hold per step, longer after every failure).
+
+Settings, **Frame floor**: Gentle (the default), Strict (the floor of rounds 5 to 7, unchanged), Off (nothing
+is ever taken; the slow tuner then does not lower the quality level either). **Floor target**: 30 or 60.
+Saved as `settings.frameFloor` and `settings.floorTarget`; settings without them read as Gentle and 30.
+
+| What | Gentle |
+| --- | --- |
+| Two ladders | the chip's (`GPU_ORDER`): picture 85 %, post effects and planar reflections, trees and street furniture, picture 70 %, draw distance, shadows, then the deep steps (picture 55 %, minimum draw distance, plain walls, 45 %, 40 %). The main thread's (`CPU_ORDER`): particles, soft bodies on the player's car only, hair, people and traffic x0.6, world streaming budget halved (`stream`: `world/stream.js` 2.5 ms to 1.25 ms a frame), rain, interiors, people and traffic x0.3, half-rate simulations. The player's car keeps its soft body (no `soft0`) |
+| Which side | the chip's time (`render/gputime.js`; the 90th percentile of its results since the last change): under 60 % of the budget the chip is not the cause and only main-thread steps are taken; over 85 % it is; between, the larger of the chip's time and the main thread's 95th percentile. Both over: the larger first, the other once it has nothing left. No chip timer: the main thread when it fills most of the frame, otherwise the chip's first steps only |
+| Hitches | a few late frames while the usual frame has room (late share under 8 %, the 75th percentile within the budget, the chip's and the main thread's time under 60 % of the budget) are hitches: logged with their cause (`hitchCause`: the largest part of the frame's own work from `core/perf.js`, "shader compiled", "autosave", or "outside the game's code" for collections, driver and browser) and never a reason to take a step |
+| Proven to help | 3.5 s after a step down, the late share, the mean frame or the side's own time must have improved; if not, the step is given back and left alone for three minutes |
+| 70 % | at High and Ultra the picture is never drawn under 70 % unless the chip's time is over 85 % of the budget (the deep steps need that proof; automatic resolution keeps the same limit and does not lower pixels at all while the chip is idle) |
+| Way back | a chip step comes back 4 s after the last threat when the chip's time after it (by the step's estimate, or by what it cost when it last failed) fits 70 % of the budget; a threat or a chip over 92 % within 8 s undoes it, and that step waits 15, 30, 60 ... s. Main-thread steps come back after 12 s when the main thread's time fits half the budget. Without a chip timer: the old 60 s hold |
+| Shown | the frame counter's second line: `floor 30: 58 held · steps: chip 2 (res85, post), processor 1 (fx) · now: hitches only · hitches 14, mostly world chunk built · gpu 9.1 ms`. The device line in Settings says how many steps were taken for each side |
+| Saved | `settings.device.floor` = `{ v: 2, taken: [ids], why, fails, wait }`; a round 5 to 7 level is not restored in Gentle (it is what made the picture poor) and is in Strict |
+| The slow tuner | `core/autotune.js` lowers the quality level only in Strict, or in Gentle once the floor found nothing left that could help, and never while the chip's time is under 60 % of the frame |
+
+`node web/test/floor30.test.mjs` (no browser): sections 1 to 8 as before for Strict (the old behaviour) and
+Gentle (with the chip timer, and 1c without); 9 the owner's case (chip idle, main-thread hitches about every
+0.9 s: Strict takes all 19 steps and the picture to 40 %, Gentle takes none and logs every hitch with its
+cause); 10 chip-bound (only chip steps, the picture lowered); 11 main-thread-bound (only main-thread steps,
+the picture kept); 12 the chip's room comes back (all seven chip steps back within 35 s, the first after
+2.4 s); 13 Off and a target of 60; 14 a step that cannot help is given back. Gentle is judged by the 1 % low
+without the model's hitches (the raw one is printed beside it): it holds the frame's work at the target and
+leaves hitches to be cut at their cause. `game.fakeGpuMs` (a number) stands in for the chip's timer in a
+browser test; `web/test/floorgame.mjs` uses it.
+
 ### Long frames: the five-minute session (`node web/test/session.mjs`)
 
 The stutter that was left after the earlier rounds was not the average frame but the long

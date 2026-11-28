@@ -336,7 +336,10 @@ export class Sky {
         const dd = this._dd;
         // (the haze is tied to the draw distance: at that distance it hides nearly everything,
         // so the edge of what is drawn is never seen; the far ring shows through it, pale)
-        const base = 1.7 / dd;
+        // (High and Ultra on a clear day: a lighter haze, most of it beyond the middle distance, so that the near
+        // street keeps its colour and the far one is not greyed; any weather brings the full haze back)
+        const clear = Math.max(0, 1 - weather.fog * 4 - weather.rain * 3 - oc * 1.5);
+        const base = (quality.name === 'ultra' || quality.name === 'high' ? 1.7 - 0.3 * clear : 1.7) / dd;
         this.fog.density = base * (1 + weather.fog * 9 + weather.rain * 1.6 + oc * 0.8) * (0.85 + 0.3 * this.night);
         this.fog.color.copy(u.uHorizon.value).lerp(u.uZenith.value, 0.15);
         if (weather.fog > 0) this.fog.color.lerp(this._c1.setRGB(0.6, 0.63, 0.66).multiplyScalar(0.15 + 0.85 * day), weather.fog * 0.8);
