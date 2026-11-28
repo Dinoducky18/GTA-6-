@@ -3834,8 +3834,30 @@ hands, the big wheel's rims and hub, the turning sign's faces, the coaster's rai
 are in view. File: +0.57 MB (`kit.glb`, 397 KB). Programs: unchanged, none compiled in play. The kit's buffer: sized for the
 quality's budget (about 3.2 MB at Low), made bigger only when a higher quality is chosen.
 
-**Tests.** `districts.mjs` (node) reads the model file and checks every piece, and checks the generators' records and the
-rules' placements in seven chunks (finite, near their building); `floorgame.mjs` checks the kit follows the floor's ladder;
+**The second file, `kit2.glb`** (`make_kit2.py`, the same library, materials and packing; 36 more pieces, their names after
+the first file's in `names.js`; `build.mjs buildingKit()` embeds it as the block `nh-bkit2`, `pieces.js` reads both; 507 KB,
+about 9,900 triangles at both levels). Original designs from boxes, profiles and cylinders, the occlusion baked in. No random
+number is drawn for any of them (the lots keep their layout): rules use the building's seed or the bay's hash as the facade
+shader does, generators the lot's or the box's own position. A piece the build has no model for leaves its boxes standing
+(`kit.js hideFor`). Contact sheet: `web/test/shots/r10-models/kit2_sheet.png`.
+
+| Pieces (triangles L0 / L1) | Where they go (the rule) |
+| --- | --- |
+| `decoEyebrow` 42/18 (eyebrow ledge), `decoFin` 56/16 (fin), `decoPorthole` 92/54 | Art Deco fronts (`rules.js`, by the seed): eyebrows over the windows on about two in three; a pair of fins flanking the door's bay or portholes in the middle pier |
+| `decoCrown` 198/36 (stepped crown), `decoTowerTop` 492/56 (corner tower top), `decoStripe` 30/18 (racing stripes) | Art Deco roof line (also in the lite build): a crown over the middle of a wide front, else a tower top on a front corner of taller ones; stripes in an accent colour under the parapet on about half |
+| `balconyCurved` 98/18, `balconyBox` 92/34 (glass box), `balconyIron` 176/70 (wrought iron on corbels), `balconyJuliet` 94/46 | where the shader puts a balcony, by the seed: rounded fronts on Art Deco and some hotels, glass boxes on half the modern blocks, iron or Juliet rails on stucco, iron on some red-brick flats |
+| `awningStriped` 114/32 (scalloped valance), `awningBox` 74/8 | the awnings (`lots.js awnings`), by the bay's hash: plain, striped or box |
+| `shutterBox` 92/40, `canopyRods` 66/32, `neonFrame` 158/24, `signFrame` 140/44 (gooseneck lamps) | shop bays, one of them by the bay's hash (neighbours differ); the canopy only where no awning hangs; neon in five colours |
+| `porteCochere` 176/36, `canopyDeco` 278/22 | over the door: a porte-cochere on columns before some wide hotels, the rounded canopy on Art Deco fronts |
+| `roofHvac` 272/52, `chiller` 230/86, `elevatorOverrun` 232/30 | in place of the rooftop boxes (`lots.js roofStuff`): a packaged unit or a chiller for some AC boxes, a lift overrun for the stair house on most tall roofs |
+| `solarArray` 552/120, `dishCluster` 222/110, `roofBillboard` 318/110 | flat roofs by the roof's own numbers (no box stands for them far away): solar on some wide low roofs, dishes on a corner, a billboard on the back edge of a few wide low ones |
+| `stiltFrame` 200/72, `stiltDeck` 450/114, `stiltStair` 222/110, `tinRoof` 342/14 | the Keys' stilt houses (`districts/keys.js stiltHouse`, the flats houses too): braced pilings, a railed deck, a stair, in place of the posts, slabs and gable; the tin roof also on conch houses and roadside shacks |
+| `dockDeck` 284/36 (a 3 m section), `dockEnd` 262/54, `boatLift` 388/172 | every Keys dock (`keys.js dock`: piers, tiki bars, charters): planked sections with pilings and cleats, a head with bumper piles, ladder and life ring; a boat lift beside half the docks 10 m or longer |
+| `shackWalls` 378/62, `tinRoof` | the Everglades' stilt shacks and the drug lab's shack (`everglades/content.js`): lapped planks, a ledged door, shutters; rusted tin roofs there and on the tour dock's cafe, the fish camp and the trading post |
+| `floatDock` 302/74, `dockRail` 74/42, `fuelPump` 162/50, `woodSignFrame` 124/44 | the airboat tour dock (a float at each rental berth, a rail along the T, a pump, the roadside sign's frame), the fish camp (rail, float, pump), the trading post's pump, rails round the stilt shacks' decks |
+
+**Tests.** `districts.mjs` (node) reads the model files (kit.glb and kit2.glb) and checks every piece, and checks the generators' records and the
+rules' placements in seventeen chunks (finite, near their building; the Art Deco beach, a hotel strip, the Keys, the Everglades' places; every kit2 piece placed somewhere); `floorgame.mjs` checks the kit follows the floor's ladder;
 `buildings_look.mjs` (default groups now include `landmarks` and `special`) prints the kit's numbers per view (`kit`: buildings, pieces, triangles) and has two new groups,
 `landmarks` (Meridian Tower, the clock tower, the terminal, the stadium, the pier from 30 and 300 m, day and night) and
 `special` (petrol station, barn, church, hangar, hospital, police from 5 and 30 m), and a list of each view's draw calls
@@ -3856,6 +3878,7 @@ node web/test/bperf.mjs low street          # draw calls, triangles, heap: stree
 node web/test/bprograms.mjs low             # shader programs the buildings compile during play (none)
 node web/test/buildings_look.mjs --q low    # the look of the walls, roofs and skyline per quality (full build): pictures, facade looks, roof props, cost; --groups gen for the generator's numbers in node
 python web/tools/blender/buildings/make_kit.py && node web/tools/blender/buildings/pack_kit.mjs   # the building kit's models (Blender's bpy module), then made small: web/models/buildings/kit.glb
+python web/tools/blender/buildings/make_kit2.py && node web/tools/blender/buildings/pack_kit.mjs web/models/buildings/kit2.glb   # its second file: Art Deco, shop fronts, rooftop plant, the Keys, the Everglades
 node web/test/weather.test.mjs              # the weather simulation over many game days, no browser
 node web/test/weather.mjs                   # weather and disasters in Chromium (the smoke test runs the same checks); --gallery for pictures, --perf and --hitch for numbers
 NH_HTML=web/dist/SBS-SandboxSimulator-lite.html node web/test/smoke.mjs    # the same test on the lite build

@@ -326,13 +326,17 @@ function peopleModels() {
     return fs.readdirSync(dir).filter((n) => /\.(webp|glb)$/.test(n)).sort().map((n) => ({ name: n, file: path.relative(WEB, path.join(dir, n)).split(path.sep).join('/') }));
 }
 
-// The building kit (web/models/buildings/kit.glb, made by web/tools/blender/buildings/make_kit.py): one inert block,
+// The building kit (web/models/buildings/kit.glb and kit2.glb, made by web/tools/blender/buildings/make_kit.py, make_kit2.py): inert blocks,
 // read by src/world/kit/pieces.js. In every build, the lite one too (it is small); --no-bkit leaves it out.
 function buildingKit() {
     const file = path.join(WEB, 'models', 'buildings', 'kit.glb');
     if (process.argv.includes('--no-bkit') || !fs.existsSync(file)) return { html: '', bytes: 0 };
     const buf = fs.readFileSync(file);
-    return { html: `<script type="application/octet-stream" id="nh-bkit">${buf.toString('base64')}</script>\n`, bytes: buf.length };
+    let html = `<script type="application/octet-stream" id="nh-bkit">${buf.toString('base64')}</script>\n`, bytes = buf.length;
+    // the second file (kit2.glb, make_kit2.py: Art Deco details, shop fronts, rooftop plant, the Keys and the Everglades), its own block nh-bkit2
+    const file2 = path.join(WEB, 'models', 'buildings', 'kit2.glb');
+    if (fs.existsSync(file2)) { const b2 = fs.readFileSync(file2); html += `<script type="application/octet-stream" id="nh-bkit2">${b2.toString('base64')}</script>\n`; bytes += b2.length; }
+    return { html, bytes };
 }
 
 function safeForScriptTag(js) {

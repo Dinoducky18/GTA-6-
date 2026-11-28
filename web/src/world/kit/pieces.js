@@ -24,28 +24,38 @@ function bytesOf(b64) {
     return out.buffer;
 }
 
-// Reads the embedded kit (if the build has one). Resolves to the number of pieces read.
-export async function loadBuildingKit(source) {
+// Reads the embedded kit (if the build has one): kit.glb (block nh-bkit) and the second file, kit2.glb (nh-bkit2; its
+// pieces are the names after KIT2_FIRST, names.js). Resolves to the number of pieces read.
+export async function loadBuildingKit(source, source2) {
     if (KIT.pieces) return KIT.pieces.length;
-    let buf = source || null;
-    if (!buf && typeof document !== 'undefined') {
-        const el = document.getElementById('nh-bkit');
-        if (el && el.textContent.length > 16) { buf = bytesOf(el.textContent.trim()); el.remove(); }
-    }
+    const block = (id) => {
+        if (typeof document === 'undefined') return null;
+        const el = document.getElementById(id);
+        if (!el || el.textContent.length <= 16) return null;
+        const b = bytesOf(el.textContent.trim()); el.remove(); return b;
+    };
+    const buf = source || block('nh-bkit'), buf2 = source2 || block('nh-bkit2');
     if (!buf) return 0;
+    const parse = (b) => new Promise((res, rej) => new GLTFLoader().parse(b, '', res, rej));
     try {
-        const gltf = await new Promise((res, rej) => new GLTFLoader().parse(buf, '', res, rej));
-        KIT.bytes = buf.byteLength;
-        return readScene(gltf.scene);
+        const gltf = await parse(buf);
+        // (the second file is optional: without it the pieces it holds are missing and the rules' placements of them are skipped)
+        let gltf2 = null;
+        if (buf2) try { gltf2 = await parse(buf2); } catch (e) { console.warn(`building kit 2 could not be read: ${e && e.message}`); }
+        KIT.bytes = buf.byteLength + (gltf2 ? buf2.byteLength : 0);
+        return readScene(gltf.scene, gltf2 && gltf2.scene);
     } catch (e) { console.warn(`building kit could not be read: ${e && e.message}`); return 0; }
 }
 
-// The pieces from a loaded scene (also used by the node tests with a scene they made).
-export function readScene(scene) {
+// The pieces from loaded scenes (also used by the node tests with scenes they made): kit.glb's and, if given, kit2.glb's.
+export function readScene(scene, scene2) {
     const found = new Map();
     // (the loader takes the dot out of 'sill.L0': names are matched on their letters and digits)
-    scene.updateMatrixWorld(true);
-    scene.traverse((o) => { if (o.isMesh && o.geometry) found.set(o.name.replace(/[^A-Za-z0-9]/g, ''), o); });
+    for (const sc of [scene, scene2]) {
+        if (!sc) continue;
+        sc.updateMatrixWorld(true);
+        sc.traverse((o) => { if (o.isMesh && o.geometry) found.set(o.name.replace(/[^A-Za-z0-9]/g, ''), o); });
+    }
     const pieces = [];
     for (const name of PIECE_NAMES) {
         const lods = [];
