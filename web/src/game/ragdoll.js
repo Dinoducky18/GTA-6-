@@ -310,7 +310,7 @@ export class Ragdoll {
             // steps about at several metres a second, so that it never came to rest)
             const q0 = this.q0 || (this.q0 = new Float32Array(N * 3));
             q0.set(p);
-            for (let q = 0; q < (lifted ? 8 : 6); q++) { this.sticks(); this.floor(); }
+            for (let q = 0; q < (lifted ? 8 : 6); q++) { if (q === 1 || q === 4) this.joints(0.6); this.sticks(); this.floor(); }
             for (let i = 0; i < N * 3; i++) o[i] += p[i] - q0[i];
             // (how far it really moved since the last frame: the steps' own velocities carry the passes'
             // small corrections, which are not motion anyone sees)
