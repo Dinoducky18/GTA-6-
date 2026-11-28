@@ -196,6 +196,22 @@ export const ITEMS = [
     M('bandana_camo', 'Olive neck scarf', 3, 12, 'bandana', [0x4a5236, 0x2a3020, 0]),
     M('balaclava_black', 'Black balaclava', 3, 25, 'balaclava', [0x121214, 0x121214, 0], { unlock: 'robbery' }),
     V('gloves_work', 'Tan work gloves', 3, 18, 0xa08050),
+
+    // ---------------------------------------------------------------- round 10: whole sets made in Blender (outfits_r10.glb)
+    // A set is a top and its bottoms cut as one mesh with its own print (color null: worn as made); the
+    // legs item underneath is kept in the wardrobe but not shown while a set is worn (as with overalls).
+    T('set_board', 'Tank top and board shorts', 0, 32, 'r10_beach_m', null, { set: true, sleeve: 0.05 }),
+    T('set_trunks', 'Navy swim trunks', 0, 18, 'r10_swim_m', null, { set: true, sleeve: 0.05 }),
+    T('set_bikini', 'Rose polka-dot sports bikini', 1, 38, 'r10_bikini_f', null, { set: true, for: 'f', sleeve: 0.05 }),
+    T('set_tropical', 'Tropical shirt and cargo shorts', 1, 58, 'r10_tourist', null, { set: true, sleeve: 0.33 }),
+    T('set_hivis', 'Hi-vis tee and work trousers', 3, 55, 'r10_hivis', null, { set: true, sleeve: 0.32 }),
+    T('set_baggy', 'Oversized tee and baggy jeans', 0, 45, 'r10_street', null, { set: true, sleeve: 0.45 }),
+    T('set_track', 'Black tracksuit', 1, 70, 'r10_track', null, { set: true }),
+    T('set_club_m', 'Patterned club shirt and slim trousers', 2, 140, 'r10_club_m', null, { set: true, sleeve: 0.3 }),
+    T('set_sequin', 'Sequin top and leather shorts', 2, 160, 'r10_club_f', null, { set: true, for: 'f', sleeve: 0.05 }),
+    // (uniforms: on the shelf of the work-wear shop once the job has been done)
+    T('set_police', 'Patrol uniform (costume)', 3, 120, 'r10_police', null, { set: true, sleeve: 0.34, unlock: 'missions3' }),
+    T('set_medic', 'Paramedic uniform (costume)', 3, 110, 'r10_paramedic', null, { set: true, sleeve: 0.3, unlock: 'missions3' }),
 ];
 export const ITEM = new Map(ITEMS.map((it) => [it.id, it]));
 
@@ -213,13 +229,22 @@ export const TOP_MESH = {
     tee: ['male_casualsuit06', 'female_casualsuit01'], long: ['male_casualsuit02', 'male_casualsuit02'], shirt: ['male_casualsuit01', 'male_casualsuit01'],
     stripe: ['male_casualsuit03', 'male_casualsuit03'], jacket: ['male_casualsuit05', 'male_casualsuit05'], suit: ['male_elegantsuit01', 'male_elegantsuit01'],
     overalls: ['male_worksuit01', 'male_worksuit01'],
+    // (round 10 sets: the same mesh for a man and a woman)
+    r10_beach_m: ['r10_beach_m', 'r10_beach_m'], r10_swim_m: ['r10_swim_m', 'r10_beach_m'], r10_bikini_f: ['r10_beach_m', 'r10_bikini_f'], r10_tourist: ['r10_tourist', 'r10_tourist'], r10_hivis: ['r10_hivis', 'r10_hivis'],
+    r10_street: ['r10_street', 'r10_street'], r10_track: ['r10_track', 'r10_track'], r10_club_m: ['r10_club_m', 'r10_club_m'], r10_club_f: ['r10_club_m', 'r10_club_f'], r10_police: ['r10_police', 'r10_police'], r10_paramedic: ['r10_paramedic', 'r10_paramedic'],
 };
+// (the colours the figures of blocks and the far level wear for a set: top, bottoms)
+export const SET_COLORS = { r10_beach_m: [0xe8e4dc, 0x1f6aa0], r10_swim_m: [0xd8b8a0, 0x16324e], r10_bikini_f: [0xc83a5a, 0xc83a5a], r10_tourist: [0x2aa6b8, 0xb8a27a], r10_hivis: [0xd8e020, 0x3a3e46], r10_street: [0xeeeeea, 0x3a5a8a],
+    r10_track: [0x1a1a20, 0x1a1a20], r10_club_m: [0x5a1a2a, 0x16161a], r10_club_f: [0xc8c8d8, 0x141416], r10_police: [0x2a3c64, 0x1a2238], r10_paramedic: [0x1f4a7a, 0x22283a] };
+export const SET_CUTS = new Set(['r10_beach_m', 'r10_swim_m', 'r10_bikini_f', 'r10_tourist', 'r10_hivis', 'r10_street', 'r10_track', 'r10_club_m', 'r10_club_f', 'r10_police', 'r10_paramedic']);
 // What the legs make of it: a skirt, leggings and denim shorts come with their own top
 // (women only); shorts are trousers worn to above the knee.
 export const LEGS_MESH = { skirt: 'female_elegantsuit01', leggings: 'female_sportsuit01', hotpants: 'female_casualsuit02' };
 export const LEG_CUT = { shorts: 0.4 };
 // how a top shows on the figures of blocks: sleeves (1 long, 0 short, -1 none), an open jacket
-export const TOP_BLOCK = { tee: { sleeves: 0 }, long: { sleeves: 1 }, shirt: { sleeves: 1, collar: 1 }, stripe: { sleeves: 1, collar: 1, stripes: 1 }, jacket: { sleeves: 1, jacket: 1 }, suit: { sleeves: 1, jacket: 2 }, overalls: { sleeves: 0, bib: 1 } };
+export const TOP_BLOCK = { tee: { sleeves: 0 }, long: { sleeves: 1 }, shirt: { sleeves: 1, collar: 1 }, stripe: { sleeves: 1, collar: 1, stripes: 1 }, jacket: { sleeves: 1, jacket: 1 }, suit: { sleeves: 1, jacket: 2 }, overalls: { sleeves: 0, bib: 1 },
+    r10_beach_m: { sleeves: -1 }, r10_swim_m: { sleeves: -1 }, r10_bikini_f: { sleeves: -1 }, r10_tourist: { sleeves: 0, collar: 1 }, r10_hivis: { sleeves: 0 }, r10_street: { sleeves: 0 }, r10_track: { sleeves: 1, jacket: 1 },
+    r10_club_m: { sleeves: 0, collar: 1 }, r10_club_f: { sleeves: -1 }, r10_police: { sleeves: 0, collar: 1 }, r10_paramedic: { sleeves: 0, collar: 1 } };
 
 // ---------------------------------------------------------------------- the barber
 export const HAIR_NAMES = {

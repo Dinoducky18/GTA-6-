@@ -192,3 +192,38 @@ export async function replaceShoes(P, bytes) {
     }
     return done;
 }
+
+// ------------------------------------------------------------------ round 10 outfits (outfits_r10.glb)
+// Eleven garments made by tools/blender/people/outfits_r10.py (beachwear, swimwear, tourist,
+// hi-vis, police, paramedic, street, tracksuit, nightlife). They are ADDED to the pack's fitted
+// meshes under their own names (r10_*), in the same form as the pack's outfits: every vertex on
+// three base vertices with weights and an offset, the near level's vertices then the mid level's
+// (`idx` near triangles, `idx1` mid ones), the base vertices each one hides (`del`, ranges) and the
+// scale references of the pack's first outfit. Their names go into meta.outfits so the cloth
+// texture array has a layer for each. Returns the names added.
+export async function addOutfits(P, bytes) {
+    const glb = parseGlb(bytes);
+    const ref = P.fitted.male_casualsuit01 || Object.values(P.fitted).find((f) => f.kind === 'outfit');
+    const done = [];
+    for (const name of Object.keys(glb.meshes)) {
+        if (name.endsWith('_lod1') || P.fitted[name]) continue;
+        const m0 = glb.meshes[name], m1 = glb.meshes[`${name}_lod1`];
+        if (!m1 || !ref) continue;
+        const n0 = m0.attributes._REFS.length / 3, n1 = m1.attributes._REFS.length / 3, nv = n0 + n1;
+        const refs = new Uint16Array(nv * 3), w = new Float32Array(nv * 3), off = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), map = new Uint16Array(nv);
+        [[m0, 0], [m1, n0]].forEach(([m, o]) => {
+            const A = m.attributes, os = m.extras.offScale || 1, n = A._REFS.length / 3;
+            for (let i = 0; i < n * 3; i++) { refs[o * 3 + i] = A._REFS[i]; w[o * 3 + i] = A._BARY[i]; off[o * 3 + i] = A._OFF[i] * os; }
+            for (let i = 0; i < n; i++) { uv[(o + i) * 2] = A.TEXCOORD_0[i * 2]; uv[(o + i) * 2 + 1] = 1 - A.TEXCOORD_0[i * 2 + 1]; map[o + i] = o + i; }
+        });
+        for (let i = 0; i < nv; i++) w[i * 3] = 1 - w[i * 3 + 1] - w[i * 3 + 2];
+        const idx = Uint16Array.from(m0.index), idx1 = Uint16Array.from(m1.index, (v) => v + n0);
+        const tex = `r10_${name}.webp`, im = glb.images[m0.image];
+        if (im && typeof createImageBitmap === 'function') P.images.set(tex, await createImageBitmap(new Blob([im.bytes], { type: im.type }), { imageOrientation: 'flipY', premultiplyAlpha: 'none' }));
+        const x = m0.extras || {};
+        P.fitted[name] = { name, kind: 'outfit', nv, refs, w, off, scale: ref.scale, map, uv, idx, idx1, del: x.del || [], tex: P.images.has(tex) ? tex : ref.tex, r5: true, r10: true, label: x.label, sleeve: x.sleeve, leg: x.leg };
+        if (P.meta && P.meta.outfits && !P.meta.outfits.includes(name)) P.meta.outfits.push(name);
+        done.push(name);
+    }
+    return done;
+}

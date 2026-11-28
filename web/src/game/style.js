@@ -26,7 +26,7 @@
 // the named outfits. A save without it starts each of them in their own clothes.
 
 import * as THREE from 'three';
-import { ITEMS, ITEM, BANDS, CATS, SLOTS, SLOT_NAMES, STARTING, TOP_MESH, LEGS_MESH, LEG_CUT, TOP_BLOCK, UNLOCKS, HAIR_NAMES, HAIR_PRICE, HAIR_COLORS, BEARDS, BROWS, colorName } from './styledata.js';
+import { ITEMS, ITEM, BANDS, CATS, SLOTS, SLOT_NAMES, STARTING, TOP_MESH, SET_CUTS, SET_COLORS, LEGS_MESH, LEG_CUT, TOP_BLOCK, UNLOCKS, HAIR_NAMES, HAIR_PRICE, HAIR_COLORS, BEARDS, BROWS, colorName } from './styledata.js';
 import { DESIGNS, DESIGN, PLACES, PLACE, REMOVAL, fits, designCanvas, bakeInk } from './tattoos.js';
 import { planStyleSites } from './stylesites.js';
 import { rosterEntry, legacyMesh, HAIR_STYLES } from './humanroster.js';
@@ -163,14 +163,16 @@ export class Style {
             // a vest and shorts (a woman), or just shorts
             sl = -1; sleeve = 0.05; shortLegs = true;
             if (female) mesh = LEGS_MESH.hotpants; else leg = LEG_CUT.shorts;
-        } else if (cut !== 'overalls' || bare) {
+        } else if ((cut !== 'overalls' && !SET_CUTS.has(cut)) || bare) {      // (round 10: a set, like overalls, brings its own bottoms)
             if (LEGS_MESH[legs.cut] && female) {
                 mesh = LEGS_MESH[legs.cut]; shortLegs = legs.cut !== 'leggings'; skirt = legs.cut === 'skirt';
                 // (a blouse, a sports top or a T-shirt in the colour of the top; its sleeves as short as the top's)
                 sleeve = top && top.sleeve ? top.sleeve : sl < 1 && legs.cut === 'skirt' ? 0.3 : 0;
             } else if (legs.cut !== 'trousers') { leg = legs.leg || LEG_CUT.shorts; shortLegs = true; }
         }
-        const F = { shirt: topC, pants: cut === 'overalls' && !bare && !inking ? topC : botC ?? DENIM, sleeves: sl > 0 ? 1 : 0, shorts: shortLegs, shoes: shoes.color ?? SHOE_OWN[shoes.mesh] ?? 0x202020 };
+        const isSet = SET_CUTS.has(cut) && !bare && !inking;
+        if (isSet) { topC = null; botC = null; }      // (a set is worn as made: no dye; the blocks get its own colours, SET_COLORS)
+        const F = { shirt: isSet ? SET_COLORS[mesh][0] : topC, pants: isSet ? SET_COLORS[mesh][1] : cut === 'overalls' && !bare && !inking ? topC : botC ?? DENIM, sleeves: sl > 0 ? 1 : 0, shorts: shortLegs, shoes: shoes.color ?? SHOE_OWN[shoes.mesh] ?? 0x202020 };
         const blk = { sleeves: sl, jacket: inking ? 0 : tb.jacket || 0, bib: inking ? 0 : tb.bib || 0, collar: inking ? 0 : tb.collar || 0, stripes: inking ? 0 : tb.stripes || 0, bare, legs: skirt ? 'skirt' : shortLegs ? (legs.cut === 'hotpants' || (legs.leg || 0.4) < 0.36 ? 'hot' : 'short') : 'long', boots: shoes.mesh === 'shoes03' };
         if (old) {
             // an outfit of the old clothes shops over it all: its cut and its two colours

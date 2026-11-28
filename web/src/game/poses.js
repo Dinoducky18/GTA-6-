@@ -344,6 +344,8 @@ export const ANIM_EVENTS = {
 };
 
 const PLANTED = { stand: 1, gait: 1, land: 1, stagger: 1 };
+// (round 10) clips that turn the head as fully as standing does, and clips that are the gait with more on top
+const HEAD_FREE = {}, GAIT_LIKE = {};
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _n = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
 
 let seeds = 1;
@@ -408,7 +410,8 @@ export class Animator {
     lookAt(target, weight = 1) { this.look = target || null; this.lookWant = target ? weight : 0; }
 
     // Walk or run at this ground speed (m/s): keeps the stride matched to it.
-    // opts: { dir: way of travel against the facing, limp, drunk }
+    // opts: { dir: way of travel against the facing, limp, drunk, clip (round 10: a clip run with the gait's
+    // arguments in its place, 'fleeFlail' | 'fleeLook'; the default is the gait itself) }
     move(speed, dt, fear = false, fade = 0.2, opts = null) {
         const fig = this.fig, L = fig.look, g = L.gait || {};
         const turning = Math.abs(this.yawRate) > 0.9 && !fig.parent;
@@ -428,7 +431,7 @@ export class Animator {
         // (one object for the gait's arguments, filled again each frame: every figure walks every frame)
         const ga = this.gaitArg || (this.gaitArg = { phase: 0, run: 0, speed: 0, fear: false, amp: 0, dir: 0, spot: 0, limp: 0, drunk: 0 });
         ga.phase = this.phase; ga.run = run; ga.speed = speed; ga.fear = fear; ga.amp = amp; ga.dir = dir; ga.spot = spot ? 1 : 0; ga.limp = opts ? opts.limp : 0; ga.drunk = opts ? opts.drunk : 0;
-        this.play('gait', ga, fade);
+        this.play((opts && opts.clip) || 'gait', ga, fade);
         // a heel lands each time the phase passes a half turn
         const a0 = Math.floor((before - PI / 2) / PI), a1 = Math.floor((this.phase - PI / 2) / PI);
         if (a1 !== a0 && dt > 0) this.stepNow = { foot: (a1 & 1) === 0 ? 'L' : 'R', speed, run };
@@ -562,7 +565,7 @@ export class Animator {
         this.hy += (hy - this.hy) * Math.min(1, dt * 5); this.hp += (hpp - this.hp) * Math.min(1, dt * 5);
         const ex = Math.max(-0.55, Math.min(0.55, ty - this.hy)), ey = Math.max(-0.35, Math.min(0.35, tp - this.hp));
         this.ex += (ex - this.ex) * Math.min(1, dt * 16); this.ey += (ey - this.ey) * Math.min(1, dt * 16);
-        const body = PLANTED[this.name] || this.name === 'sit' || this.name === 'drive' ? 1 : 0.3;
+        const body = PLANTED[this.name] || HEAD_FREE[this.name] || this.name === 'sit' || this.name === 'drive' ? 1 : 0.3;
         cur[P.HY] += this.hy * body; cur[P.HP] -= this.hp * body;
         cur[P.EYEX] += this.ex; cur[P.EYEY] += this.ey;
     }
@@ -599,7 +602,7 @@ export class Animator {
         if (ownL) fig.ik.footL = null;
         if (ownR) fig.ik.footR = null;
         fig.solve();      // where the clip alone puts the feet
-        const by = fig.f.base.p.y, gaitOn = this.name === 'gait', S0 = gaitOn ? mix(0.62, 0.4, c01(this.arg.run || 0)) : 1;
+        const by = fig.f.base.p.y, gaitOn = this.name === 'gait' || GAIT_LIKE[this.name] === 1, S0 = gaitOn ? mix(0.62, 0.4, c01(this.arg.run || 0)) : 1;
         let low = 0, hl = 0, hr = 0;
         for (let k = 0; k < 2; k++) {      // (no arrays or strings made: this runs for every figure every frame)
             const S = k ? 'R' : 'L', own = k ? ownR : ownL, sg = k ? -1 : 1;
@@ -646,3 +649,415 @@ export class Animator {
         void _v2;
     }
 }
+
+// ================================================================== more clips (round 10)
+// Idle variants, phone calls and texting, a bench (sit down, sit, stand up), leaning on a
+// wall or a railing, three dances, carrying bags or a box, two more strokes in the water,
+// cowering and fleeing, a fight (stance, guard, jab, cross, hook, kick, block, a blow
+// taken), and getting into and out of very low and very tall vehicles (CAR_MOVES, laid
+// over carseq.js's ducking). A looping clip is periodic in its length (CLIP_INFO: len in
+// seconds, loop, layer), so it plays for minutes without a jump; a one-shot begins and
+// ends on the pose it is played from (standing, the bench, the guard, the fight stance).
+// people.js picks among them: IDLE_VARIANTS, DANCES, COWERS, FLEES, FIGHT_STRIKES.
+// Nothing here allocates while playing (the keyframe tables are made once, here).
+
+const cyc = (t, L) => TAU * t / L;                     // radians through a loop of L seconds
+const frac = (v) => v - Math.floor(v);
+// a window over a loop's 0..1: up at a, down at b, e the ease (0 at both ends of the loop)
+const win = (u, a, b, e) => ss((u - a) / e) * (1 - ss((u - b) / e));
+// keyframes [u0, v0, u1, v1, ...], eased from one to the next (u from 0 to 1)
+const kf = (u, K) => { for (let i = 2; i < K.length; i += 2) if (u <= K[i]) { const a = K[i - 2]; return mix(K[i - 1], K[i + 1], ss((u - a) / (K[i] - a))); } return K[K.length - 1]; };
+// soles level with the ground for the hips, knees and pelvis as they are (toe > 0: up on the toes)
+const flatFeet = (o, toe = 0) => { o[P.LA] = o[P.LHP] - o[P.LK] - o[P.PITCH] + toe; o[P.RA] = o[P.RHP] - o[P.RK] - o[P.PITCH] + toe; };
+const side = (f) => ((Math.floor(f.seed * 7) & 1) ? 1 : -1);      // a person's own side (folds the arms, looks back over)
+const _tmp2 = new Float32Array(P.N);
+
+// standing at rest as stand() does, but repeating exactly every L seconds (amt: how far the weight goes over)
+let _br = 0, _sh = 0;
+function rest(o, t, f, L, amt = 1) {
+    o.fill(0);
+    const g = f.look.gait || {}, w = cyc(t, L), st = g.stoop || 0;
+    const br = sin(w * Math.max(1, Math.round(L / 4.6)) + f.seed);
+    const s0 = sin(w + f.seed * 2), sh = s0 * (1.6 - 0.6 * s0 * s0) * amt;
+    o[P.SP] = 0.03 + st + br * 0.016; o[P.Y] = -0.012 - br * 0.003 - Math.abs(sh) * 0.006;
+    o[P.X] = sh * 0.03; o[P.ROLL] = sh * 0.045; o[P.SR] = -sh * 0.06; o[P.YAW] = sh * 0.03; o[P.SY] = -sh * 0.03;
+    o[P.LHR] = 0.045 - sh * 0.04; o[P.RHR] = 0.045 + sh * 0.04;
+    o[P.LK] = 0.05 + Math.max(0, -sh) * 0.22; o[P.RK] = 0.05 + Math.max(0, sh) * 0.22;
+    o[P.LHP] = o[P.LK] * 0.52; o[P.RHP] = o[P.RK] * 0.52; o[P.LA] = -o[P.LK] * 0.48; o[P.RA] = -o[P.RK] * 0.48;
+    o[P.LHT] = 0.1; o[P.RHT] = 0.1;
+    o[P.LSR] = 0.07 + br * 0.012; o[P.RSR] = 0.07 + br * 0.012; o[P.LE] = 0.2 + sh * 0.03; o[P.RE] = 0.2 - sh * 0.03; o[P.LSP] = -0.02 + st * 0.4; o[P.RSP] = -0.02 + st * 0.4;
+    o[P.LST] = -0.12; o[P.RST] = -0.12;
+    o[P.HP] = -st * 0.7 + sin(w * 2 + f.seed) * 0.03; o[P.HR] = sh * 0.02;
+    _br = br; _sh = sh;
+}
+
+// ------------------------------------------------------------------ idle variants (whole body, looping)
+// the weight right over from one foot to the other, the hip out, the arms swinging after it
+function idleShift(o, t, f) {
+    const L = 6, w = cyc(t, L);
+    rest(o, t, f, L, 1.5);
+    o[P.X] += _sh * 0.015; o[P.SR] -= _sh * 0.03; o[P.HR] -= _sh * 0.05;
+    o[P.LSP] += sin(w - 0.7 + f.seed * 2) * 0.05; o[P.RSP] -= sin(w - 0.7 + f.seed * 2) * 0.05;
+    o[P.LSR] += Math.max(0, _sh) * 0.05; o[P.RSR] += Math.max(0, -_sh) * 0.05;
+    o[P.HY] = sin(w + 1.3 + f.seed) * 0.18;
+}
+// arms folded across the chest (which arm on top is the person's own), the head going round slowly
+function idleFold(o, t, f) {
+    const L = 8, w = cyc(t, L), s = side(f);
+    rest(o, t, f, L, 0.8);
+    o[P.LSP] = 0.5 + _br * 0.02; o[P.LE] = s > 0 ? 1.9 : 1.78; o[P.LSR] = -0.25; o[P.LST] = -0.5;
+    o[P.RSP] = 0.5 + _br * 0.02; o[P.RE] = s > 0 ? 1.76 : 1.9; o[P.RSR] = -0.2; o[P.RST] = -0.5;
+    o[P.LGRIP] = 0.3; o[P.RGRIP] = 0.3;
+    o[P.HY] = sin(w + f.seed) * 0.16; o[P.HP] += -0.05 + Math.max(0, sin(w * 2 + f.seed * 3)) * 0.06; o[P.SP] -= 0.02;
+}
+// hands in the front pockets, shoulders a little up, rocking from heels to toes now and then
+function idlePockets(o, t, f) {
+    const L = 7, w = cyc(t, L), u = frac(t / L), rk = win(u, 0.55, 0.85, 0.08) * sin(w * 6);
+    rest(o, t, f, L, 0.8);
+    o[P.LSP] = -0.16; o[P.RSP] = -0.16; o[P.LSR] = 0.2 + _br * 0.02; o[P.RSR] = 0.2 + _br * 0.02; o[P.LE] = 0.95; o[P.RE] = 0.95; o[P.LST] = -0.2; o[P.RST] = -0.2;
+    o[P.LGRIP] = 0.25; o[P.RGRIP] = 0.25;
+    o[P.PITCH] = rk * 0.025; o[P.LA] += rk * 0.08 - o[P.PITCH]; o[P.RA] += rk * 0.08 - o[P.PITCH];
+    o[P.HP] += 0.05; o[P.HY] = sin(w + f.seed) * 0.25;
+}
+// a look at the watch on the left wrist, then about, a foot tapping
+function idleWatch(o, t, f) {
+    const L = 7, w = cyc(t, L), u = frac(t / L), k = win(u, 0.12, 0.42, 0.08), tap = win(u, 0.55, 0.9, 0.05);
+    rest(o, t, f, L, 0.7);
+    o[P.LSP] = -0.02 + 0.62 * k; o[P.LE] = 0.2 + 1.7 * k; o[P.LST] = -0.12 - 0.28 * k; o[P.LSR] = 0.07 + 0.08 * k;
+    o[P.HP] += 0.42 * k; o[P.HY] = 0.15 * k + sin(w * 2 + f.seed) * 0.25 * (1 - k); o[P.SY] += 0.06 * k; o[P.SP] += 0.04 * k;
+    o[P.RA] += Math.max(0, sin(w * 14)) * 0.14 * tap; o[P.BROW] = -0.2 * k;
+}
+// arms up and a stretch with a yawn, a bend to each side, then the neck rolled
+function idleStretch(o, t, f) {
+    const L = 8, w = cyc(t, L), u = frac(t / L), s = win(u, 0.1, 0.38, 0.1), nr = win(u, 0.58, 0.78, 0.06);
+    rest(o, t, f, L, 0.6);
+    o[P.LSR] += 2.5 * s; o[P.RSR] += 2.5 * s; o[P.LE] += 0.1 * s; o[P.RE] += 0.1 * s; o[P.LST] -= 0.18 * s; o[P.RST] -= 0.18 * s; o[P.LSP] += 0.22 * s; o[P.RSP] += 0.22 * s;
+    o[P.LGRIP] = 0.4 * s; o[P.RGRIP] = 0.4 * s;
+    o[P.SP] -= 0.2 * s; o[P.HP] -= 0.28 * s; o[P.PITCH] -= 0.04 * s; o[P.SR] += 0.16 * s * sin(w * 4);
+    o[P.Y] += 0.015 * s; flatFeet(o, 0.12 * s);
+    o[P.MOUTH] = 0.75 * s * bump(u, 0.24, 0.1); o[P.BLINK] = 0.85 * s;
+    o[P.HR] += 0.28 * nr * sin(w * 10); o[P.HP] += 0.12 * nr * cos(w * 10);
+}
+
+// ------------------------------------------------------------------ phone (upper body, looping)
+// a call: the phone at the ear, the free hand talking, the head nodding, the body turning a little
+function phoneTalk(o, t, f) {
+    const L = 6, w = cyc(t, L), g = sin(w * 3 + f.seed), g2 = sin(w * 5 + f.seed * 1.7);
+    o[P.RSP] = 0.75; o[P.RSR] = 0.55; o[P.RE] = 2.45; o[P.RST] = -0.6; o[P.RGRIP] = 0.6;
+    o[P.LSP] = 0.2 + 0.35 * Math.max(0, g); o[P.LE] = 0.45 + 0.75 * Math.max(0, g) + 0.12 * g2; o[P.LSR] = 0.12 + 0.08 * g2; o[P.LST] = 0.35 * Math.max(0, g) - 0.1; o[P.LGRIP] = 0.2;
+    o[P.SP] = 0.04; o[P.SY] = sin(w + f.seed) * 0.1; o[P.SR] = -0.03;
+    o[P.HR] = -0.16; o[P.HY] = sin(w + f.seed) * 0.18 - 0.1; o[P.HP] = sin(w * 4 + f.seed) * 0.05 + 0.04;
+    o[P.MOUTH] = 0.1 + 0.42 * Math.max(0, sin(w * 10) * sin(w + 1)); o[P.PURSE] = 0.3 * Math.max(0, sin(w * 3 + f.seed)); o[P.BROW] = 0.25 * g; o[P.SMILE] = 0.1 + 0.2 * Math.max(0, sin(w + f.seed));
+}
+// texting: both hands at the phone, the head down, thumbs going, a glance up now and then
+function phoneText(o, t, f) {
+    const L = 5, w = cyc(t, L), u = frac(t / L), up = bump(u, 0.72, 0.09);
+    o[P.RSP] = 0.52; o[P.RE] = 1.8; o[P.RSR] = -0.1; o[P.RST] = -0.5; o[P.LSP] = 0.52; o[P.LE] = 1.72; o[P.LSR] = -0.12; o[P.LST] = -0.5;
+    o[P.RGRIP] = 0.45 + 0.15 * sin(w * 45); o[P.LGRIP] = 0.45 + 0.1 * sin(w * 38 + 1);
+    o[P.SP] = 0.13 - 0.05 * up; o[P.HP] = 0.58 - 0.6 * up + sin(w * 2 + f.seed) * 0.03; o[P.HY] = up * sin(f.seed) * 0.3;
+    o[P.SMILE] = 0.35 * bump(u, 0.35, 0.1); o[P.MOUTH] = 0.06;
+}
+
+// ------------------------------------------------------------------ carrying (upper body, looping)
+// a shopping bag in each hand: arms straight and a little out from the bags, swaying with their weight
+function carryBags(o, t, f) {
+    const L = 1.2, w = cyc(t, L), s = sin(w + f.seed);
+    o[P.LSP] = 0.02 + 0.07 * s; o[P.RSP] = 0.02 - 0.07 * s; o[P.LSR] = 0.24 + 0.02 * cos(w); o[P.RSR] = 0.24 - 0.02 * cos(w);
+    o[P.LE] = 0.1; o[P.RE] = 0.1; o[P.LST] = -0.05; o[P.RST] = -0.05; o[P.LGRIP] = 1; o[P.RGRIP] = 1;
+    o[P.SP] = 0.03; o[P.SY] = -0.03 * s; o[P.HP] = 0.02;
+}
+// a box held in front with both hands, leaning back against its weight, looking over it
+function carryBox(o, t, f) {
+    const L = 4, w = cyc(t, L), b = sin(w * 3 + f.seed);
+    o[P.LSP] = 0.5 + 0.02 * b; o[P.RSP] = 0.5 + 0.02 * b; o[P.LE] = 1.2; o[P.RE] = 1.2; o[P.LSR] = 0.18; o[P.RSR] = 0.18; o[P.LST] = -0.1; o[P.RST] = -0.1;
+    o[P.LGRIP] = 0.8; o[P.RGRIP] = 0.8;
+    o[P.SP] = -0.07 + 0.01 * sin(w); o[P.SR] = 0.02 * sin(w); o[P.HP] = 0.12 + 0.03 * sin(w * 2); o[P.BROW] = -0.15; o[P.MOUTH] = 0.08;
+}
+
+// ------------------------------------------------------------------ a bench or a ledge (whole body)
+// sitting a while: hands on the thighs, forward onto the elbows for a time, a foot out and tapping
+function benchSit(o, t, f) {
+    o.fill(0);
+    const L = 10, w = cyc(t, L), u = frac(t / L), br = sin(w * 2 + f.seed), fw = win(u, 0.3, 0.62, 0.08), ft = win(u, 0.7, 0.95, 0.06);
+    o[P.Y] = -BODY.hip * (f.look.height || 1) + 0.1; o[P.X] = sin(w + f.seed) * 0.012; o[P.ROLL] = sin(w + f.seed) * 0.03;
+    o[P.PITCH] = -0.14 + fw * 0.2; o[P.SP] = 0.05 + br * 0.014 + fw * 0.4; o[P.SR] = -sin(w + f.seed) * 0.03;
+    o[P.HP] = 0.08 - fw * 0.42 + sin(w * 3 + f.seed) * 0.03; o[P.HY] = sin(w * 2 + f.seed) * 0.25;
+    o[P.LHP] = 1.42 + o[P.PITCH] - ft * 0.25; o[P.RHP] = 1.42 + o[P.PITCH]; o[P.LK] = 1.42 - ft * 0.4; o[P.RK] = 1.42; o[P.LHR] = 0.12; o[P.RHR] = 0.12;
+    flatFeet(o); o[P.RA] += Math.max(0, sin(w * 25)) * 0.12 * ft;
+    o[P.LSP] = 0.35 + fw * 0.35; o[P.RSP] = 0.35 + fw * 0.35; o[P.LE] = 0.9 + fw * 0.55; o[P.RE] = 0.9 + fw * 0.55;
+    o[P.LSR] = 0.1; o[P.RSR] = 0.1; o[P.LST] = -0.25 - fw * 0.2; o[P.RST] = -0.25 - fw * 0.2; o[P.LGRIP] = 0.2 + fw * 0.3; o[P.RGRIP] = 0.2 + fw * 0.3;
+}
+// from standing in front of the seat (a.seatH: the seat over the feet, the figure placed at the
+// seat as people.js places sitters) down onto it: a look back at it, the hands reaching back
+function benchSitDown(o, t, f, a = {}) {
+    const H = a.seatH ?? 0.47, u = ss(c01((t - 0.15) / 1.0)), g = sin(c01(t / 0.6) * PI), s = _tmp2;
+    rest(o, 0, f, 8, 0.6); o[P.Y] -= H; o[P.Z] += 0.25;
+    benchSit(s, 0, f);
+    for (let i = 0; i < P.N; i++) o[i] += (s[i] - o[i]) * u;
+    const b = sin(u * PI);
+    o[P.SP] += 0.5 * b; o[P.Z] -= 0.04 * b; o[P.LSP] -= 0.55 * b; o[P.RSP] -= 0.55 * b; o[P.LSR] += 0.2 * b; o[P.RSR] += 0.2 * b; o[P.HP] -= 0.25 * b;
+    o[P.HY] += 0.55 * g * side(f); o[P.SY] += 0.2 * g * side(f);
+}
+// up off the seat: forward over the feet, hands pushing on the knees, then up straight
+function benchStandUp(o, t, f, a = {}) {
+    const H = a.seatH ?? 0.47, u = ss(c01(t / 1.0)), s = _tmp2;
+    benchSit(o, 0, f);
+    rest(s, 0, f, 8, 0.6); s[P.Y] -= H; s[P.Z] += 0.25;
+    for (let i = 0; i < P.N; i++) o[i] += (s[i] - o[i]) * u;
+    const b = sin(u * PI);
+    o[P.SP] += 0.6 * b; o[P.PITCH] += 0.12 * b; o[P.LSP] += 0.45 * b; o[P.RSP] += 0.45 * b; o[P.LE] += 0.2 * b; o[P.RE] += 0.2 * b; o[P.HP] -= 0.3 * b;
+    o[P.LGRIP] += 0.4 * b; o[P.RGRIP] += 0.4 * b;
+}
+
+// ------------------------------------------------------------------ leaning (whole body, looping)
+// back against a wall, one foot up flat on it behind, arms folded or in the pockets (the
+// figure stands a quarter of a metre out from the wall, facing away from it)
+function leanWall(o, t, f) {
+    o.fill(0);
+    const L = 9, w = cyc(t, L), br = sin(w * 2 + f.seed), s = side(f);
+    o[P.PITCH] = -0.08; o[P.Z] = -0.05; o[P.Y] = -0.03 - br * 0.003; o[P.X] = sin(w + f.seed) * 0.01; o[P.ROLL] = 0.03;
+    o[P.SP] = -0.05 + br * 0.014; o[P.SR] = -0.03;
+    o[P.LHP] = 0.0; o[P.LK] = 0.1; o[P.LHR] = 0.06; o[P.LHT] = 0.1;
+    o[P.RHP] = 0.52; o[P.RK] = 1.55 + sin(w * 2) * 0.03; o[P.RHR] = 0.1; o[P.RHT] = 0.25;
+    flatFeet(o); o[P.RA] += 1.0;                                            // the raised sole against the wall
+    if (s > 0) { o[P.LSP] = 0.5; o[P.LE] = 1.9; o[P.LSR] = -0.25; o[P.LST] = -0.5; o[P.RSP] = 0.5; o[P.RE] = 1.76; o[P.RSR] = -0.2; o[P.RST] = -0.5; }
+    else { o[P.LSP] = -0.16; o[P.RSP] = -0.16; o[P.LSR] = 0.2; o[P.RSR] = 0.2; o[P.LE] = 0.95; o[P.RE] = 0.95; o[P.LST] = -0.2; o[P.RST] = -0.2; }
+    o[P.LSP] += br * 0.015; o[P.RSP] += br * 0.015; o[P.LGRIP] = 0.3; o[P.RGRIP] = 0.3;
+    o[P.HY] = sin(w + f.seed) * 0.35; o[P.HP] = 0.02 + sin(w * 3 + f.seed) * 0.04; o[P.HR] = 0.04;
+}
+// forearms on a railing in front (about chest height), one foot crossed behind the other
+function leanRail(o, t, f) {
+    o.fill(0);
+    const L = 9, w = cyc(t, L), br = sin(w * 2 + f.seed), sh = sin(w + f.seed);
+    o[P.PITCH] = 0.22; o[P.Y] = -0.03 - br * 0.003; o[P.X] = sh * 0.02; o[P.ROLL] = sh * 0.035; o[P.SR] = -sh * 0.05;
+    o[P.SP] = 0.45 + br * 0.012; o[P.HP] = -0.45 + sin(w * 3 + f.seed) * 0.04; o[P.HY] = sin(w * 2 + f.seed) * 0.3;
+    o[P.LHP] = 0.15; o[P.LK] = 0.05 + Math.max(0, -sh) * 0.1; o[P.LHR] = 0.05;
+    o[P.RHP] = 0.2; o[P.RK] = 0.5; o[P.RHR] = -0.14; o[P.RHT] = -0.1;
+    flatFeet(o); o[P.RA] += 0.7;                                            // the crossed foot on its toes
+    o[P.LSP] = 1.05 + br * 0.01; o[P.RSP] = 1.05 + br * 0.01; o[P.LE] = 1.35; o[P.RE] = 1.35; o[P.LSR] = 0.25; o[P.RSR] = 0.25; o[P.LST] = -0.4; o[P.RST] = -0.4;
+    o[P.LGRIP] = 0.3; o[P.RGRIP] = 0.35;
+}
+
+// ------------------------------------------------------------------ dancing (whole body, looping: 8 beats at 120 a minute)
+const BEAT_L = 4;
+// the club two-step: a step out to one side and the other foot brought in, knees on the beat, fists pumping
+function danceStep(o, t, f) {
+    o.fill(0);
+    const w = cyc(t, BEAT_L), kb = 0.5 - 0.5 * cos(w * 8), s = sin(w * 2), p4 = sin(w * 4);
+    o[P.X] = 0.06 * s; o[P.ROLL] = 0.07 * s; o[P.SR] = -0.1 * s; o[P.YAW] = 0.08 * sin(w * 2 + 0.6); o[P.SY] = 0.15 * p4;
+    o[P.Y] = -0.03 - 0.035 * kb; o[P.PITCH] = 0.05;
+    o[P.LK] = 0.18 + 0.18 * kb + 0.3 * Math.max(0, -s); o[P.RK] = 0.18 + 0.18 * kb + 0.3 * Math.max(0, s);
+    o[P.LHP] = o[P.LK] * 0.52 + 0.05; o[P.RHP] = o[P.RK] * 0.52 + 0.05; o[P.LHR] = 0.08 + 0.06 * Math.max(0, s); o[P.RHR] = 0.08 + 0.06 * Math.max(0, -s);
+    flatFeet(o); o[P.LA] += 0.25 * Math.max(0, -s); o[P.RA] += 0.25 * Math.max(0, s);
+    o[P.LSP] = 0.4 + 0.22 * p4; o[P.RSP] = 0.4 - 0.22 * p4; o[P.LE] = 1.5; o[P.RE] = 1.5; o[P.LSR] = 0.2; o[P.RSR] = 0.2; o[P.LGRIP] = 0.7; o[P.RGRIP] = 0.7;
+    o[P.SP] = 0.1 + 0.03 * kb; o[P.HP] = 0.05 + 0.08 * kb; o[P.HR] = -0.05 * s; o[P.SMILE] = 0.45; o[P.MOUTH] = 0.1;
+}
+// both arms up, hands going on the beat, chest up and looking up, a bounce in the knees
+function danceArms(o, t, f) {
+    o.fill(0);
+    const w = cyc(t, BEAT_L), kb = 0.5 - 0.5 * cos(w * 8), s = sin(w * 2), p4 = sin(w * 4 + f.seed);
+    o[P.X] = 0.03 * s; o[P.ROLL] = 0.05 * s; o[P.SR] = -0.06 * s; o[P.Y] = -0.03 - 0.05 * kb;
+    o[P.LK] = 0.15 + 0.25 * kb; o[P.RK] = 0.15 + 0.25 * kb; o[P.LHP] = o[P.LK] * 0.52; o[P.RHP] = o[P.RK] * 0.52; o[P.LHR] = 0.1; o[P.RHR] = 0.1;
+    flatFeet(o);
+    o[P.LSR] = 2.4 + 0.2 * p4; o[P.RSR] = 2.4 - 0.2 * p4; o[P.LSP] = 0.3; o[P.RSP] = 0.3; o[P.LE] = 0.55 + 0.3 * Math.max(0, sin(w * 8)); o[P.RE] = 0.55 + 0.3 * Math.max(0, -sin(w * 8));
+    o[P.LST] = 0.3 * sin(w * 8); o[P.RST] = -0.3 * sin(w * 8); o[P.LGRIP] = 0.3; o[P.RGRIP] = 0.3;
+    o[P.SP] = -0.08 + 0.04 * kb; o[P.HP] = -0.18 + 0.1 * kb; o[P.HY] = 0.15 * sin(w + f.seed); o[P.MOUTH] = 0.35; o[P.SMILE] = 0.6; o[P.BROW] = 0.4;
+}
+// a slow sway of the hips round in a circle, the arms loose, the head tilting with it
+function danceSway(o, t, f) {
+    o.fill(0);
+    const w = cyc(t, BEAT_L), s = sin(w * 2), c = cos(w * 2), kb = 0.5 - 0.5 * cos(w * 4);
+    o[P.X] = 0.06 * s; o[P.Z] = 0.03 * c; o[P.ROLL] = 0.12 * s; o[P.SR] = -0.16 * s; o[P.YAW] = 0.1 * c; o[P.SY] = -0.08 * c; o[P.PITCH] = 0.04 * c;
+    o[P.Y] = -0.03 - 0.02 * kb - 0.01 * Math.abs(s);
+    o[P.LK] = 0.12 + 0.25 * Math.max(0, -s); o[P.RK] = 0.12 + 0.25 * Math.max(0, s); o[P.LHP] = o[P.LK] * 0.52; o[P.RHP] = o[P.RK] * 0.52;
+    o[P.LHR] = 0.07 - 0.04 * s; o[P.RHR] = 0.07 + 0.04 * s; flatFeet(o);
+    o[P.LSR] = 0.3 + 0.15 * s; o[P.RSR] = 0.3 - 0.15 * s; o[P.LSP] = 0.25 + 0.1 * c; o[P.RSP] = 0.25 - 0.1 * c; o[P.LE] = 0.8 + 0.2 * kb; o[P.RE] = 0.8 + 0.2 * kb;
+    o[P.LGRIP] = 0.2; o[P.RGRIP] = 0.2;
+    o[P.SP] = 0.03; o[P.HR] = 0.1 * sin(w * 2 + 0.5); o[P.HP] = 0.04; o[P.BLINK] = 0.3; o[P.SMILE] = 0.5;
+}
+
+// ------------------------------------------------------------------ in the water (whole body, looping)
+// breaststroke: pull out and round, hands together under the chin, shoot forward, the frog kick, glide
+const BR_LSP = [0, 2.9, 0.3, 2.1, 0.45, 1.4, 0.62, 2.9, 1, 2.9], BR_LSR = [0, 0.25, 0.3, 1.1, 0.45, 0.45, 0.62, 0.25, 1, 0.25], BR_LE = [0, 0.1, 0.3, 1.3, 0.45, 2.2, 0.62, 0.1, 1, 0.1];
+const BR_HIP = [0, 0, 0.4, 0, 0.55, 0.75, 0.68, 0.05, 1, 0], BR_KNEE = [0, 0.1, 0.4, 0.2, 0.55, 2.0, 0.68, 0.1, 1, 0.1], BR_HR = [0, 0.05, 0.4, 0.12, 0.55, 0.35, 0.65, 0.45, 0.72, 0.05, 1, 0.05];
+const BR_ANK = [0, 0.8, 0.4, 0.5, 0.55, -0.4, 0.68, 0.2, 0.75, 0.8, 1, 0.8], BR_HEAD = [0, -0.75, 0.3, -1.0, 0.45, -1.2, 0.62, -0.75, 1, -0.75];
+function breaststroke(o, t, f) {
+    o.fill(0);
+    const u = frac(t / 1.5), b = bump(u, 0.42, 0.22);
+    o[P.PITCH] = 1.2 - 0.25 * b; o[P.Y] = -0.22 + 0.07 * b; o[P.SP] = -0.1 * b; o[P.HP] = kf(u, BR_HEAD);
+    o[P.LSP] = kf(u, BR_LSP); o[P.RSP] = o[P.LSP]; o[P.LSR] = kf(u, BR_LSR); o[P.RSR] = o[P.LSR]; o[P.LE] = kf(u, BR_LE); o[P.RE] = o[P.LE];
+    o[P.LST] = -0.3 * b; o[P.RST] = -0.3 * b; o[P.LGRIP] = 0.15; o[P.RGRIP] = 0.15;
+    o[P.LHP] = kf(u, BR_HIP); o[P.RHP] = o[P.LHP]; o[P.LK] = kf(u, BR_KNEE); o[P.RK] = o[P.LK]; o[P.LHR] = kf(u, BR_HR); o[P.RHR] = o[P.LHR]; o[P.LA] = kf(u, BR_ANK); o[P.RA] = o[P.LA];
+    o[P.MOUTH] = 0.7 * b; o[P.BLINK] = 0.3 * (1 - b);
+}
+// treading water: upright, hands sculling out and in, the legs beating in turn, bobbing
+function tread(o, t, f) {
+    o.fill(0);
+    const w = cyc(t, 2), s2 = sin(w * 2), c2 = cos(w * 2), c1 = cos(w + f.seed);
+    o[P.PITCH] = 0.08; o[P.Y] = -0.04 + 0.025 * s2; o[P.SP] = 0.05; o[P.HP] = -0.15 + 0.03 * s2; o[P.HY] = 0.2 * sin(w + f.seed);
+    o[P.LSP] = 0.5; o[P.RSP] = 0.5; o[P.LSR] = 0.75 + 0.3 * s2; o[P.RSR] = 0.75 + 0.3 * s2; o[P.LE] = 0.9; o[P.RE] = 0.9; o[P.LST] = 0.4 * c2; o[P.RST] = 0.4 * c2;
+    o[P.LHP] = 0.6 + 0.25 * sin(w * 2); o[P.RHP] = 0.6 - 0.25 * sin(w * 2); o[P.LK] = 1.2 + 0.4 * c2; o[P.RK] = 1.2 - 0.4 * c2;
+    o[P.LHR] = 0.35 + 0.15 * c2; o[P.RHR] = 0.35 - 0.15 * c2; o[P.LA] = 0.3; o[P.RA] = 0.3;
+    o[P.MOUTH] = 0.15 + 0.1 * Math.max(0, c1); o[P.BROW] = 0.15;
+}
+
+// ------------------------------------------------------------------ cowering (whole body, looping)
+// down low on the heels, arms over the head, shaking, rocking, a frightened look up now and then
+function cowerTremble(o, t, f) {
+    o.fill(0);
+    const L = 3, w = cyc(t, L), u = frac(t / L), sh = sin(w * 51) * 0.6 + sin(w * 37 + 1) * 0.4, pk = win(u, 0.55, 0.8, 0.08), rk = sin(w * 2);
+    o[P.Y] = -0.46; o[P.PITCH] = 0.38 + 0.04 * rk; o[P.Z] = 0.02 * rk; o[P.X] = 0.01 * sh;
+    o[P.SP] = 0.8 + 0.02 * sh - 0.35 * pk; o[P.HP] = 0.45 - 0.55 * pk; o[P.HY] = 0.35 * pk * sin(w * 2 + f.seed);
+    o[P.LHP] = 1.35 + 0.04 * rk; o[P.RHP] = 1.35 + 0.04 * rk; o[P.LK] = 2.2; o[P.RK] = 2.2; o[P.LHR] = 0.18; o[P.RHR] = 0.18; flatFeet(o, 0.25);
+    o[P.LSP] = 2.5 + 0.03 * sh - 0.3 * pk; o[P.RSP] = 2.5 - 0.03 * sh - 0.3 * pk; o[P.LSR] = 0.45; o[P.RSR] = 0.45; o[P.LE] = 2.2 + 0.02 * sh; o[P.RE] = 2.2 - 0.02 * sh;
+    o[P.LGRIP] = 0.6; o[P.RGRIP] = 0.6;
+    o[P.BROW] = 1; o[P.MOUTH] = 0.45 + 0.15 * pk; o[P.BLINK] = 0.8 * (1 - pk); o[P.PAIN] = 0.35;
+}
+// on both knees, folded over them, hands clasped over the back of the head, trembling
+function cowerKneel(o, t, f) {
+    o.fill(0);
+    const L = 2.4, w = cyc(t, L), sh = sin(w * 41) * 0.6 + sin(w * 29 + 2) * 0.4, br = sin(w * 3);
+    const h = f.look.height || 1;
+    o[P.Y] = -(BODY.hip - 0.27) * h + br * 0.006; o[P.PITCH] = 0.5; o[P.SP] = 0.85 + br * 0.03 + sh * 0.015; o[P.HP] = 0.45;
+    o[P.LHP] = 1.65; o[P.RHP] = 1.65; o[P.LK] = 2.55; o[P.RK] = 2.55; o[P.LHR] = 0.1; o[P.RHR] = 0.1; flatFeet(o, 1.4);
+    o[P.LSP] = 2.6 + sh * 0.03; o[P.RSP] = 2.6 - sh * 0.03; o[P.LSR] = 0.35; o[P.RSR] = 0.35; o[P.LE] = 2.35; o[P.RE] = 2.35; o[P.LST] = -0.3; o[P.RST] = -0.3;
+    o[P.LGRIP] = 0.5; o[P.RGRIP] = 0.5;
+    o[P.BROW] = 1; o[P.MOUTH] = 0.35 + 0.15 * Math.max(0, br); o[P.BLINK] = 1; o[P.PAIN] = 0.4;
+}
+
+// ------------------------------------------------------------------ fleeing (whole body over the gait: anim.move(.., { clip }))
+// The same arguments as gait (the phase follows the ground covered), with the arms and head their own.
+// arms flung up and about, head back, screaming
+function fleeFlail(o, t, f, a) {
+    gait(o, t, f, a);
+    const c = a.phase || 0, s = sin(c), s2 = sin(c * 0.5 + f.seed);
+    o[P.LSR] = 1.5 + 0.5 * s + 0.3 * s2; o[P.RSR] = 1.5 - 0.5 * s - 0.3 * s2; o[P.LSP] = 0.6 + 0.6 * sin(c + 1); o[P.RSP] = 0.6 - 0.6 * sin(c + 1);
+    o[P.LE] = 0.8 + 0.5 * sin(c * 2 + 0.5); o[P.RE] = 0.8 - 0.5 * sin(c * 2 + 0.5); o[P.LST] = 0.3 * s; o[P.RST] = -0.3 * s; o[P.LGRIP] = 0.1; o[P.RGRIP] = 0.1;
+    o[P.SP] = Math.min(o[P.SP], 0.12); o[P.HP] = -0.25 + 0.06 * sin(c * 2); o[P.HY] = 0.2 * s2;
+    o[P.MOUTH] = 0.95; o[P.BROW] = 1;
+}
+// running flat out, looking back over the shoulder every fourth stride
+function fleeLook(o, t, f, a) {
+    gait(o, t, f, a);
+    const c = a.phase || 0, k = win(frac(c / (TAU * 4)), 0.3, 0.55, 0.08), sd = side(f);
+    o[P.SY] += 0.55 * k * sd; o[P.HY] += 1.0 * k * sd; o[P.HP] -= 0.1 * k; o[P.SP] -= 0.1 * k; o[P.YAW] += 0.1 * k * sd;
+    if (sd > 0) { o[P.LSR] += 0.35 * k; o[P.LSP] = Math.max(-0.85, o[P.LSP] - 0.15 * k); } else { o[P.RSR] += 0.35 * k; o[P.RSP] = Math.max(-0.85, o[P.RSP] - 0.15 * k); }
+    o[P.MOUTH] = Math.max(o[P.MOUTH], 0.6); o[P.BROW] = 1;
+}
+
+// ------------------------------------------------------------------ fighting
+// the guard: left fist forward at the chin, right at the cheek, chin down, elbows in (w: the loop's radians)
+function guardOf(o, w, f) {
+    const s = sin(w * 2 + f.seed) * 0.04;
+    o[P.LSP] = 1.15 + s; o[P.LE] = 2.0; o[P.LSR] = 0.15; o[P.LST] = -0.3; o[P.RSP] = 1.0 - s; o[P.RE] = 2.25; o[P.RSR] = 0.2; o[P.RST] = -0.3;
+    o[P.LGRIP] = 1; o[P.RGRIP] = 1; o[P.SP] = 0.15 + s * 0.5; o[P.SY] = 0.12; o[P.HP] = 0.15; o[P.HY] = 0.18; o[P.BROW] = -0.6; o[P.MOUTH] = 0.05;
+}
+// on the balls of the feet, left foot ahead, the right side turned back, bouncing; the guard up
+function fightStance(o, t, f) {
+    o.fill(0);
+    const L = 1.6, w = cyc(t, L), kb = 0.5 - 0.5 * cos(w * 4), sw = sin(w);
+    o[P.YAW] = -0.3; o[P.Y] = -0.07 - 0.025 * kb; o[P.PITCH] = 0.06; o[P.X] = 0.02 * sw; o[P.ROLL] = 0.03 * sw;
+    o[P.LHP] = 0.38 + 0.03 * kb; o[P.RHP] = -0.18 + 0.03 * kb; o[P.LK] = 0.35 + 0.1 * kb; o[P.RK] = 0.3 + 0.1 * kb; o[P.LHR] = 0.1; o[P.RHR] = 0.12; o[P.RHT] = 0.3;
+    flatFeet(o, 0.12);
+    guardOf(o, w, f);
+}
+function guard(o, t, f) { guardOf(o, cyc(t, 1.6), f); }
+// strikes: from the guard and back to it (upper body, one-shots)
+const GUARD0 = new Float32Array(P.N);
+function strikeBase(o, f) { guardOf(GUARD0, 0, f); for (const i of UPPER) o[i] = GUARD0[i]; }
+// the lead (left) hand straight out and back
+function leadJab(o, t, f) {
+    strikeBase(o, f);
+    const k = t < 0.11 ? ss(t / 0.11) : 1 - ss((t - 0.11) / 0.24);
+    o[P.LSP] += 0.3 * k; o[P.LE] -= 1.85 * k; o[P.LST] -= 0.1 * k; o[P.SY] -= 0.25 * k; o[P.HY] += 0.2 * k; o[P.SP] += 0.05 * k;
+}
+// the rear (right) hand straight across, the shoulder turned into it
+function cross(o, t, f) {
+    strikeBase(o, f);
+    const k = t < 0.14 ? ss(t / 0.14) : 1 - ss((t - 0.14) / 0.31);
+    o[P.RSP] += 0.45 * k; o[P.RE] -= 2.1 * k; o[P.RSR] -= 0.1 * k; o[P.SY] += 0.3 * k; o[P.HY] -= 0.3 * k; o[P.SP] += 0.1 * k; o[P.LE] += 0.2 * k;
+    o[P.MOUTH] = 0.05 + 0.3 * k;
+}
+// a left hook: a little load to the right, then the elbow up and round with the body
+function hook(o, t, f) {
+    strikeBase(o, f);
+    const w = ss(t / 0.12), h = ss((t - 0.12) / 0.15), r = ss((t - 0.3) / 0.25), k = h * (1 - r);
+    o[P.SY] += 0.15 * w * (1 - h) - 0.6 * k; o[P.HY] += 0.3 * k;
+    o[P.LSP] += 0.15 * k; o[P.LSR] += 1.2 * k; o[P.LE] -= 0.4 * k; o[P.LST] += 0.5 * k; o[P.SR] -= 0.12 * k; o[P.SP] += 0.06 * k;
+    o[P.MOUTH] = 0.05 + 0.3 * k;
+}
+// both forearms up in front of the face, a flinch behind them
+function block(o, t, f) {
+    strikeBase(o, f);
+    const k = ss(t / 0.08) * (1 - ss((t - 0.4) / 0.2));
+    o[P.LSP] = mix(o[P.LSP], 1.45, k); o[P.RSP] = mix(o[P.RSP], 1.45, k); o[P.LE] = mix(o[P.LE], 2.45, k); o[P.RE] = mix(o[P.RE], 2.45, k);
+    o[P.LSR] = mix(o[P.LSR], 0.28, k); o[P.RSR] = mix(o[P.RSR], 0.28, k); o[P.SP] += 0.15 * k; o[P.HP] += 0.2 * k; o[P.BLINK] = 0.6 * k; o[P.BROW] = mix(-0.6, 0.6, k);
+}
+// a front kick with the rear (right) leg from the stance: chamber, snap out, back, down (whole body)
+const KICK_HIP = [0, 0, 0.25, 1.55, 0.44, 1.7, 0.68, 1.45, 1, 0], KICK_KNEE = [0, 0, 0.25, 1.6, 0.44, -0.05, 0.68, 1.5, 1, 0], KICK_LEAN = [0, 0, 0.25, -0.15, 0.44, -0.3, 0.68, -0.15, 1, 0];
+function kick(o, t, f) {
+    fightStance(o, 0, f);
+    const u = c01(t / 0.8), lean = kf(u, KICK_LEAN), k = sin(u * PI);
+    o[P.RHP] += kf(u, KICK_HIP); o[P.RK] = Math.max(0, o[P.RK] + kf(u, KICK_KNEE)); o[P.RA] += 0.5 * bump(u, 0.44, 0.15);
+    o[P.PITCH] += lean; o[P.LHP] += lean; o[P.SP] += lean * 0.5; o[P.HP] -= lean * 0.6; o[P.YAW] += 0.25 * k;
+    o[P.LK] -= 0.15 * k; o[P.LHP] -= 0.08 * k; o[P.LA] += 0.07 * k; o[P.RHT] = mix(0.3, -0.2, k); o[P.RHR] = mix(0.12, 0, k);      // the knee brought round to the front
+    o[P.RSP] -= 0.6 * k; o[P.RE] -= 0.6 * k; o[P.RSR] += 0.2 * k; o[P.BROW] = -0.6 - 0.3 * k; o[P.MOUTH] = 0.05 + 0.3 * bump(u, 0.44, 0.15);
+}
+// a blow taken: the head snaps back and round, arms fly, a step back, back to the stance (whole body)
+function hitReact(o, t, f, a = {}) {
+    fightStance(o, 0, f);
+    const p = (1 - Math.exp(-t * 22)) * Math.exp(-t * 5.5) * 1.5, sd = a.side || side(f);
+    o[P.HP] -= 0.5 * p; o[P.HY] += 0.45 * p * sd; o[P.HR] += 0.2 * p * sd; o[P.SP] -= 0.3 * p; o[P.SR] += 0.15 * p * sd; o[P.SY] += 0.2 * p * sd;
+    o[P.PITCH] -= 0.12 * p; o[P.LHP] -= 0.12 * p; o[P.RHP] -= 0.12 * p; o[P.Z] -= 0.09 * p; o[P.Y] -= 0.03 * p; o[P.RK] += 0.25 * p; o[P.RHP] += 0.2 * p;
+    o[P.LSR] += 0.5 * p; o[P.RSR] += 0.5 * p; o[P.LE] -= 0.8 * p; o[P.RE] -= 0.8 * p; o[P.LSP] -= 0.4 * p; o[P.RSP] -= 0.4 * p;
+    o[P.PAIN] = c01(p * 1.2); o[P.BLINK] = c01(p * 1.5); o[P.MOUTH] = 0.5 * p; o[P.BROW] = mix(-0.6, -1, c01(p));
+}
+
+// ------------------------------------------------------------------ in and out of the car: additions to carseq.js's steps
+// CAR_MOVES.name(pose, u, s, k): u how far through the step (0..1), s the side of the car the door
+// is on (+1 left), k how much of it (0..1: how low the roof, how high the sill). Added to the pose
+// after the animator's update, as the sequence's own ducking is.
+export const CAR_MOVES = {
+    // a sports car: down deep under a low roof, knees bending, the head turned in under it
+    inLow(o, u, s, k) { const b = sin(ss(u) * PI) * k; o[P.SP] += 0.35 * b; o[P.PITCH] += 0.12 * b; o[P.HP] += 0.3 * b; o[P.HR] -= s * 0.3 * b; o[P.SR] -= s * 0.15 * b; o[P.LK] += 0.35 * b; o[P.RK] += 0.35 * b; o[P.LHP] += 0.25 * b; o[P.RHP] += 0.25 * b; o[P.Y] -= 0.06 * b; },
+    // out of one: head first, folded forward, the trunk turned out
+    outLow(o, u, s, k) { const b = sin(ss(u) * PI) * k; o[P.SP] += 0.3 * b; o[P.HP] += 0.25 * b; o[P.HR] += s * 0.2 * b; o[P.SY] += s * 0.2 * b; },
+    // a tall SUV or truck: the grab-handle arm up (carseq.js puts the hand on the pillar), a lift as the foot takes the sill
+    inHigh(o, u, s, k) { const b = sin(c01(u * 1.4) * PI) * k, g = (1 - ss((u - 0.6) / 0.35)) * k, A = s > 0 ? P.LSP : P.RSP; o[A] = mix(o[A], 1.7, g); o[A + 1] = mix(o[A + 1], 0.35, g); o[A + 3] = mix(o[A + 3], 1.0, g); o[s > 0 ? P.LGRIP : P.RGRIP] = Math.max(o[s > 0 ? P.LGRIP : P.RGRIP], g); o[P.SP] += 0.12 * b; o[P.HP] -= 0.1 * b; o[P.SR] += s * 0.1 * b; },
+    // down from one: the hand on the handle while the foot finds the sill, then the road
+    outHigh(o, u, s, k) { const g = (1 - ss((u - 0.55) / 0.35)) * k, A = s > 0 ? P.LSP : P.RSP, b = sin(ss(u) * PI) * k; o[A] = mix(o[A], 1.6, g); o[A + 1] = mix(o[A + 1], 0.35, g); o[A + 3] = mix(o[A + 3], 1.1, g); o[s > 0 ? P.LGRIP : P.RGRIP] = Math.max(o[s > 0 ? P.LGRIP : P.RGRIP], g); o[P.SP] += 0.15 * b; o[P.HP] += 0.15 * b; },
+};
+
+Object.assign(CLIPS, { idleShift, idleFold, idlePockets, idleWatch, idleStretch, benchSit, benchSitDown, benchStandUp, leanWall, leanRail, danceStep, danceArms, danceSway, breaststroke, tread, cowerTremble, cowerKneel, fleeFlail, fleeLook, fightStance, kick, hitReact });
+Object.assign(UPPER_CLIPS, { phoneTalk, phoneText, carryBags, carryBox, guard, leadJab, cross, hook, block });
+Object.assign(ONE_SHOT, { leadJab: 0.35, cross: 0.45, hook: 0.55, block: 0.6 });
+// feet planted on the ground (kerbs, slopes) and the head free to look round, as when standing
+Object.assign(PLANTED, { idleShift: 1, idleFold: 1, idlePockets: 1, idleWatch: 1, idleStretch: 1, leanRail: 1, fightStance: 1, fleeFlail: 1, fleeLook: 1 });
+Object.assign(HEAD_FREE, { benchSit: 1, leanWall: 1, tread: 1, danceSway: 1 });
+// run with the gait's own arguments (anim.move(speed, dt, fear, fade, { clip: 'fleeFlail' }))
+Object.assign(GAIT_LIKE, { fleeFlail: 1, fleeLook: 1 });
+
+// Length (seconds), whether it loops, and its layer ('body' | 'upper'), for each of the new clips.
+// A gait-like clip loops over `strides` strides (its arg.phase going round 2 PI each).
+export const CLIP_INFO = {
+    idleShift: { len: 6, loop: true, layer: 'body' }, idleFold: { len: 8, loop: true, layer: 'body' }, idlePockets: { len: 7, loop: true, layer: 'body' },
+    idleWatch: { len: 7, loop: true, layer: 'body' }, idleStretch: { len: 8, loop: true, layer: 'body' },
+    phoneTalk: { len: 6, loop: true, layer: 'upper' }, phoneText: { len: 5, loop: true, layer: 'upper' },
+    benchSit: { len: 10, loop: true, layer: 'body' }, benchSitDown: { len: 1.15, loop: false, layer: 'body' }, benchStandUp: { len: 1.0, loop: false, layer: 'body' },
+    leanWall: { len: 9, loop: true, layer: 'body' }, leanRail: { len: 9, loop: true, layer: 'body' },
+    danceStep: { len: BEAT_L, loop: true, layer: 'body' }, danceArms: { len: BEAT_L, loop: true, layer: 'body' }, danceSway: { len: BEAT_L, loop: true, layer: 'body' },
+    carryBags: { len: 1.2, loop: true, layer: 'upper' }, carryBox: { len: 4, loop: true, layer: 'upper' },
+    breaststroke: { len: 1.5, loop: true, layer: 'body' }, tread: { len: 2, loop: true, layer: 'body' },
+    cowerTremble: { len: 3, loop: true, layer: 'body' }, cowerKneel: { len: 2.4, loop: true, layer: 'body' },
+    fleeFlail: { len: 1.6, loop: true, layer: 'body', strides: 2 }, fleeLook: { len: 3.2, loop: true, layer: 'body', strides: 4 },
+    fightStance: { len: 1.6, loop: true, layer: 'body' }, guard: { len: 1.6, loop: true, layer: 'upper' },
+    leadJab: { len: 0.35, loop: false, layer: 'upper', returns: true }, cross: { len: 0.45, loop: false, layer: 'upper', returns: true },
+    hook: { len: 0.55, loop: false, layer: 'upper', returns: true }, block: { len: 0.6, loop: false, layer: 'upper', returns: true },
+    kick: { len: 0.8, loop: false, layer: 'body', returns: true }, hitReact: { len: 0.7, loop: false, layer: 'body', returns: true },
+};
+// the choices people.js makes among them
+export const IDLE_VARIANTS = ['idleShift', 'idleFold', 'idlePockets', 'idleWatch', 'idleStretch'];
+export const DANCES = ['danceStep', 'danceArms', 'danceSway'];
+export const COWERS = ['cower', 'cowerTremble', 'cowerKneel'];
+export const FLEES = [null, 'fleeFlail', 'fleeLook'];            // null: the plain run
+export const FIGHT_STRIKES = ['jab', 'leadJab', 'cross', 'hook', 'kick'];

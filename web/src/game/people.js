@@ -13,7 +13,7 @@
 
 import * as THREE from 'three';
 import { FigurePool, P } from './figure.js';
-import { Animator, ANIM_EVENTS } from './poses.js';
+import { Animator, ANIM_EVENTS, ONE_SHOT, IDLE_VARIANTS, DANCES, COWERS, FIGHT_STRIKES } from './poses.js';
 import { pickLook, rosterLook } from './humanroster.js';
 import { Ragdolls, carBox, placeForGetUp, installGetUp } from './ragdolls.js';
 import { D, DISTRICTS } from '../world/plan.js';
@@ -30,6 +30,8 @@ const copLook = () => ({ skin: 0xc68c64, shirt: 0x1c2a4a, pants: 0x141c30, hair:
 // the kind of place a district is, for who walks there
 // (the districts of the counties and the newer parts of the city, by their kind)
 const KIND_WHERE = { midtown: 'downtown', blocks: '', foundry: 'industry', suburb: 'hills', village: 'old', golf: 'hills', town: 'old', farm: 'forest', forest: 'forest', woods: 'forest', quarry: 'industry', docks: 'harbor', villas: 'hills', ridge: 'forest' };
+// (round 10) the arguments of the newer clips, made once: none, and the two flee runs (poses.js, anim.move's clip)
+const NOARG = {}, FLEE_FLAIL = { clip: 'fleeFlail' }, FLEE_LOOK = { clip: 'fleeLook' };
 const WHERE = { [D.DOWNTOWN]: 'downtown', [D.BOARDWALK]: 'beach', [D.OLD_QUARTER]: 'old', [D.HARBORSIDE]: 'harbor', [D.RUSTBELT]: 'industry', [D.SUNSET_HILLS]: 'hills', [D.AIRFIELD]: 'airfield', [D.PINE_RIDGE]: 'forest' };
 
 
@@ -201,9 +203,26 @@ export class People {
     gesture(ped, name, secs = 0.5) {
         const e = this.pedFigs.get(ped);
         if (!e) return false;
+        // (round 10) a punch in a fight is one of the strikes (FIGHT_STRIKES: jab, lead jab, cross, hook, kick),
+        // played for its own length, and whoever it is thrown at blocks it or takes it (fightStrike)
+        if (name === 'jab' && ped.fighting) { name = this.fightStrike(ped); if (name !== 'jab') secs = ONE_SHOT[name] || 0.8; }
+        if (name === 'kick') { e.kickUntil = this.time + secs; e.lookAt = this.time + secs; e.anim.playUpperBody(null); return true; }
         e.anim.playUpperBody(name, secs);
         e.lookAt = this.time + secs;
         return true;
+    }
+    // (round 10) Which strike a fighter throws, and the answer of the one in front of him (another fighter
+    // within 2.5 m): a block, or the blow taken (hitReact a moment later, as it lands). Not every frame: per blow.
+    fightStrike(ped) {
+        const name = FIGHT_STRIKES[Math.floor(hash(ped.slot * 1.31 + this.time * 7.7) * FIGHT_STRIKES.length) % FIGHT_STRIKES.length];
+        for (const q of this.game.peds.list) {
+            if (q === ped || !q.fighting || q.mode !== 'idle' || (q.x - ped.x) ** 2 + (q.z - ped.z) ** 2 > 6.25) continue;
+            const te = this.pedFigs.get(q);
+            if (!te) break;
+            if (hash(q.slot + this.time * 3.3) < 0.4) { te.anim.playUpperBody('block'); te.lookAt = this.time + 0.6; } else { te.hitAt = this.time + 0.15; te.hitUntil = te.hitAt + 0.7; }
+            break;
+        }
+        return name;
     }
     // A townsperson says something (audio/speech.js): for secs seconds they turn to the
     // player, talk with their hands and head (mood 'angry': the angry arms), and the mouth
@@ -334,7 +353,8 @@ export class People {
         } else {
             if (pr.rag) this.ragEnd(pr, fig);
             this.knockMax = 0;
-            if (pl.swimming) { an.play('swim', {}, 0.3); effort = 0.5; fig.hairWet = 1; }
+            // (round 10) in the water: treading it when still, breaststroke when slow, the crawl faster
+            if (pl.swimming) { an.play(pl.speed < 0.5 ? 'tread' : pl.speed < 2.4 ? 'breaststroke' : 'swim', NOARG, 0.4); effort = pl.speed < 0.5 ? 0.3 : 0.5; fig.hairWet = 1; }
             else if (pl.sitting) an.play('sit', pl.sitting, 0.25);          // on a chair, a sofa, a bar stool (world/interiors)
             else if (pl.lying) an.play('down', { k: 1, spin: 0 }, 0.3);     // asleep in a bed
             else if (!pl.onGround) an.play(pl.vel.y < -7.5 ? 'fallFlail' : 'air', { vy: pl.vel.y }, 0.12);
@@ -456,7 +476,9 @@ export class People {
                 return;
             }
             if (this.toolUp) { this.toolUp = false; fig.held = null; an.playUpperBody(null); }
-            if (w && w.punchT > 0.12 && pl.knock <= 0) an.playUpperBody('push');
+            // (round 10) each punch a strike of its own, in turn: lead jab, cross, hook (it was a push)
+            if (w && w.punchT > 0.3 && !(this.punchWas > 0.3) && pl.knock <= 0) { this.punchN = ((this.punchN || 0) + 1) % 3; an.playUpperBody(this.punchN === 1 ? 'leadJab' : this.punchN === 2 ? 'cross' : 'hook'); }
+            this.punchWas = w ? w.punchT : 0;
             return;
         }
         if (this.toolUp) { this.toolUp = false; fig.held = null; }
@@ -540,6 +562,7 @@ export class People {
                 if (!p.look.id && this.pool.humans) Object.assign(p.look, this.lookAt(p.x, p.z));
                 const fig = this.pool.make({ ...p.look, ...(p.lookExtra || {}) });
                 e = { fig, anim: new Animator(fig), habit: hash(p.slot * 7.7 + p.x), partner: null, lookAt: 0, eyes: new THREE.Vector3() };
+                this.carryFor(p, e);
                 live.set(p, e);
             }
             e.seen = true;
@@ -577,7 +600,7 @@ export class People {
                 an.playUpperBody(null);
                 an.play('stagger', { k: 0.5 + p.down, side: e.habit < 0.5 ? 1 : -1 }, 0.1);
                 effort = 1;
-            } else if (p.cower) an.play('cower', {}, 0.2);
+            } else if (p.cower) an.play(COWERS[Math.floor(e.habit * COWERS.length) % COWERS.length], NOARG, 0.2);      // (round 10) three ways of cowering
             else if (p.mode === 'down') {
                 if (p.timer > 0) an.play('down', { k: p.down, side: e.habit < 0.5 ? 0.6 : -0.6 }, 0.06);
                 else an.play('getUp', { u: 1 - p.down }, 0.15);
@@ -588,17 +611,22 @@ export class People {
                 an.playUpperBody('text');
                 effort = 1;
             } else if (p.mode === 'flee') {
-                an.move(Math.max(4.6, p.cur || 5.5), dt, true, 0.12);
+                // (round 10) a fifth flee with the arms flung about, a fifth looking back over the shoulder (poses.js)
+                an.move(Math.max(4.6, p.cur || 5.5), dt, true, 0.12, e.habit < 0.2 ? FLEE_FLAIL : e.habit < 0.4 ? FLEE_LOOK : null);
                 an.playUpperBody(p.wave ? 'panic' : null);
                 effort = 1;
             } else if (p.mode === 'idle' || p.mode === 'wait') {
-                an.move(0, dt);
+                // (round 10) standing about: a fighter's stance, a dance, or one of the idle variants (idleBody);
+                // turning on the spot still takes anim.move's shuffling steps
+                const body = p.mode === 'idle' ? this.idleBody(p, e, game) : null;
+                if (body && Math.abs(an.yawRate) < 0.9) an.play(body, NOARG, body === 'kick' || body === 'hitReact' ? 0.1 : 0.4); else an.move(0, dt);
                 this.idleHabit(p, e, list);
             } else {
                 an.move(p.cur || 0, dt);
                 // (an umbrella is held up like a phone: game/weather/wxpeople.js draws it)
                 fig.hairCover = p.umbrella ? 1 : 0;
-                if (this.time > e.lookAt) an.playUpperBody(p.umbrella ? 'phone' : e.habit > 0.93 ? 'text' : e.habit > 0.88 ? 'phone' : null);
+                // (round 10: bags or a box carried, and the newer phone clips for some)
+                if (this.time > e.lookAt) an.playUpperBody(p.umbrella ? 'phone' : e.carry ? e.carry : e.habit > 0.965 ? 'phoneText' : e.habit > 0.93 ? 'text' : e.habit > 0.905 ? 'phoneTalk' : e.habit > 0.88 ? 'phone' : null);
                 effort = (p.cur || 0) > 2.5 ? 0.6 : 0.05;
             }
             // saying something: to the player, with hands, head and mouth (speak())
@@ -630,6 +658,9 @@ export class People {
         const an = e.anim;
         if (this.time < e.lookAt) return;
         if (p.wave) { an.playUpperBody('wave'); return; }            // hailing a taxi
+        // (round 10) a fighter keeps the guard up (the kick and the blow taken have arms of their own); a dancer's arms dance
+        if (p.fighting && p.mode === 'idle') { an.playUpperBody(this.time < e.kickUntil || this.time < e.hitUntil ? null : 'guard'); return; }
+        if (e.dancing) { an.playUpperBody(null); return; }
         if (p.mode === 'wait') { an.playUpperBody(e.habit > 0.8 ? 'text' : null); return; }
         if (!e.partner || e.partner.mode !== 'idle') {
             e.partner = null;
@@ -644,7 +675,30 @@ export class People {
             // they take turns
             const mine = Math.floor(this.time / 3.5 + (p.slot < q.slot ? 0 : 1)) % 2 === 0;
             an.playUpperBody(mine ? 'talk' : 'listen');
-        } else an.playUpperBody(e.habit < 0.3 ? 'phone' : e.habit < 0.55 ? 'text' : e.habit < 0.65 ? 'listen' : null);
+        } else an.playUpperBody(e.carry || (e.habit < 0.15 ? 'phoneTalk' : e.habit < 0.3 ? 'phone' : e.habit < 0.42 ? 'phoneText' : e.habit < 0.55 ? 'text' : e.habit < 0.65 ? 'listen' : null));      // (round 10: carrying, phoneTalk, phoneText)
+    }
+
+    // (round 10) What a townsperson's whole body does while standing about (poses.js): null for the
+    // plain stand. A fighter's stance (with a kick or a blow taken: gesture / fightStrike); at night on
+    // the nightlife streets (downtown, the beach) some dance; most others take an idle variant, a
+    // different one every twenty seconds or so.
+    idleBody(p, e, game) {
+        e.dancing = false;
+        if (p.fighting) return this.time < e.kickUntil ? 'kick' : this.time > e.hitAt && this.time < e.hitUntil ? 'hitReact' : 'fightStance';
+        if (p.wave || p.mission) return null;
+        const h = game.hour;
+        if (e.night && (h >= 21 || h < 4) && e.habit > 0.3 && e.habit < 0.75) { e.dancing = true; return DANCES[p.slot % DANCES.length]; }
+        const k = hash(p.slot * 3.1 + Math.floor((this.time + e.habit * 20) / 20));
+        return k < 0.7 ? IDLE_VARIANTS[Math.floor(k / 0.7 * IDLE_VARIANTS.length) % IDLE_VARIANTS.length] : null;
+    }
+    // (round 10) Decided once, when a townsperson's figure is made: shopping bags for some near a store
+    // (stores.chainAt: within 60 m), a box for a few in the industrial and harbour streets; and whether
+    // these are nightlife streets (for the dancing).
+    carryFor(p, e) {
+        const st = this.game.stores, h = hash(p.slot * 5.3 + 1.7), w = this.where(p.x, p.z);
+        e.carry = h < 0.4 && st && st.chainAt && st.chainAt(p.x, p.z) ? 'carryBags' : (w === 'industry' || w === 'harbor') && h > 0.9 ? 'carryBox' : null;
+        e.night = w === 'downtown' || w === 'beach';
+        e.kickUntil = 0; e.hitAt = 0; e.hitUntil = 0; e.dancing = false;
     }
 
     // ------------------------------------------------------------------ people at the wheel
@@ -758,10 +812,13 @@ export class People {
                 const off = (s.habit - 0.5) * 0.9;
                 fig.pos.set(b.x + Math.cos(b.rot) * off + Math.sin(b.rot) * -0.04, b.y + 0.47, b.z - Math.sin(b.rot) * off + Math.cos(b.rot) * -0.04);
                 fig.yaw = b.rot;
+                s.seat = fig.pos.clone();      // (round 10: where the figure sits; benchLife stands it in front)
                 this.sitters.set(b, s);
             }
-            s.anim.play('sit', { recline: 0.14, knee: 1.45, spread: 0.1 });
-            s.anim.playUpperBody(s.habit < 0.35 ? 'text' : s.habit < 0.6 ? 'phone' : null);
+            if (s.habit < 0.6) {
+                s.anim.play('sit', s.sitArg || (s.sitArg = { recline: 0.14, knee: 1.45, spread: 0.1 }));
+                s.anim.playUpperBody(s.habit < 0.15 ? 'phoneText' : s.habit < 0.35 ? 'text' : 'phone');      // (round 10: phoneText for some)
+            } else this.benchLife(s, b, dt);
             s.anim.update(dt);
             this.sweat(s.fig, dt, 0);
             s.fig.detail = d2 < 40 * 40 ? 1 : 0;
@@ -769,6 +826,24 @@ export class People {
         }
     }
 }
+
+// (round 10) A sitter with nothing in the hands (People.updateSitters): sits a while (benchSit), gets up
+// (benchStandUp), stands in front of the bench for one stretch (idleStretch, eight seconds), sits down
+// again (benchSitDown). The bench clips are posed from the seat; standing, the figure is put on the
+// ground in front of it, and each change is cut, not faded, since the clips meet exactly there.
+People.prototype.benchLife = function (s, b, dt) {
+    const an = s.anim, fig = s.fig;
+    // (a sit lasts whole loops of benchSit, ten seconds, so it ends on the pose benchStandUp begins from)
+    if (!s.st) { s.st = 'sit'; s.t = 0; s.sitFor = 10 * (1 + Math.floor(s.habit * 4)); }
+    s.t += dt;
+    const next = s.st === 'sit' ? (s.t >= s.sitFor ? 'up' : null) : s.st === 'up' ? (s.t > 1.0 ? 'stand' : null) : s.st === 'stand' ? (s.t > 8 ? 'down' : null) : s.t > 1.15 ? 'sit' : null;
+    if (next) { s.st = next; s.t = 0; if (next === 'sit') s.sitFor = 50; }
+    const up = s.st === 'stand';
+    fig.pos.copy(s.seat);
+    if (up) { fig.pos.x += Math.sin(b.rot) * 0.25; fig.pos.z += Math.cos(b.rot) * 0.25; fig.pos.y = s.seat.y - 0.47; }
+    an.play(s.st === 'up' ? 'benchStandUp' : s.st === 'down' ? 'benchSitDown' : up ? 'idleStretch' : 'benchSit', NOARG, 0);
+    an.playUpperBody(null);
+};
 
 // Hook the people into a game (called once the game's systems exist).
 export function installPeople(game) {

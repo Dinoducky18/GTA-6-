@@ -322,6 +322,11 @@ export function districtGenerators(G) {
         const ns = water(...sd(16, 0, 0), 0, -1);       // Northshore: on the north coast
         if (ns) C.spots.boats.push({ x: ns[0], z: ns[1] - 30, kind: 1 });
         C.spots.boats.push({ x: HARLOW_LAKE.x, z: HARLOW_LAKE.z + HARLOW_LAKE.r * 0.55, kind: 0 }, { x: HARLOW_LAKE.x + 60, z: HARLOW_LAKE.z + HARLOW_LAKE.r * 0.5, kind: 1 });
+        // (round 10: a motor yacht at the seaport, a sloop off district 30, a party pontoon and a
+        // skiff on Harlow Lake: boat.js types 6, 4, 2, 5)
+        if (sp) C.spots.boats.push({ x: sp[0] + 45, z: sp[1] + 45, kind: 6 });
+        if (cb) C.spots.boats.push({ x: cb[0] - 30, z: cb[1] + 60, kind: 4 });
+        C.spots.boats.push({ x: HARLOW_LAKE.x - 60, z: HARLOW_LAKE.z + HARLOW_LAKE.r * 0.5, kind: 2 }, { x: HARLOW_LAKE.x + 120, z: HARLOW_LAKE.z + HARLOW_LAKE.r * 0.4, kind: 5 });
         // a light aircraft on the airport's apron and one at the airstrip
         const ap = { x: AIRPORT.x - 260, z: AIRPORT.z - 150 };
         C.spots.planes.push({ x: ap.x, z: ap.z, y: H(ap.x, ap.z), yaw: Math.PI / 2, kind: 0 });

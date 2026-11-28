@@ -59,7 +59,22 @@ export const OUTFIT = {
     female_casualsuit02: { sleeve: 0.3, leg: 0.3, top: 0x2f62a8, bottom: 0x4a62a0 },
     female_elegantsuit01: { sleeve: 0.97, leg: 0.5, top: 0x5a2c3c, bottom: 0x4a5048, skirt: true },
     female_sportsuit01: { sleeve: 0.12, leg: 0.97, top: 0x2f62a8, bottom: 0x2a2a2c },
+    // round 10 (outfits_r10.glb): the far level paints these colours where they reach
+    r10_beach_m: { sleeve: 0.05, leg: 0.42, top: 0xe8e4dc, bottom: 0x1f6aa0 },
+    r10_swim_m: { sleeve: 0, leg: 0.2, top: null, bottom: 0x16324e, bare: true },
+    r10_bikini_f: { sleeve: 0, leg: 0.04, top: 0xc83a5a, bottom: 0xc83a5a, bare: true },
+    r10_tourist: { sleeve: 0.33, leg: 0.5, top: 0x2aa6b8, bottom: 0xb8a27a },
+    r10_hivis: { sleeve: 0.32, leg: 0.97, top: 0xd8e020, bottom: 0x3a3e46 },
+    r10_police: { sleeve: 0.34, leg: 0.97, top: 0x2a3c64, bottom: 0x1a2238 },
+    r10_paramedic: { sleeve: 0.3, leg: 0.97, top: 0x1f4a7a, bottom: 0x22283a },
+    r10_street: { sleeve: 0.45, leg: 0.97, top: 0xeeeeea, bottom: 0x3a5a8a },
+    r10_track: { sleeve: 0.97, leg: 0.97, top: 0x1a1a20, bottom: 0x1a1a20 },
+    r10_club_f: { sleeve: 0.05, leg: 0.14, top: 0xc8c8d8, bottom: 0x141416 },
+    r10_club_m: { sleeve: 0.3, leg: 0.97, top: 0x5a1a2a, bottom: 0x16161a },
 };
+// (round 10) what a new outfit is worn as when the build has no outfits_r10.glb in its people pack
+export const R10_FALLBACK = { r10_beach_m: 'male_casualsuit06', r10_swim_m: 'male_casualsuit06', r10_bikini_f: 'female_casualsuit02', r10_tourist: 'male_casualsuit04', r10_hivis: 'male_worksuit01', r10_police: 'male_casualsuit01',
+    r10_paramedic: 'male_casualsuit06', r10_street: 'male_casualsuit02', r10_track: 'male_casualsuit05', r10_club_f: 'female_casualsuit02', r10_club_m: 'male_casualsuit03' };
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _c = new THREE.Color();
 const DOWN = new THREE.Vector3(0, -1, 0), _box = new THREE.Box2(), _at = new THREE.Vector2();
@@ -670,6 +685,12 @@ export class Humans {
         mk('body2', this.fittedGeo(P.fitted.proxy741, null, { body: true }), cap2, n, 'skin');
         // clothes: how many shapes wear each
         const wear = new Map();
+        // (round 10: a build without the new outfits wears the nearest of the pack's instead)
+        for (const e of roster) {
+            if (!P.fitted[e.outfit] && R10_FALLBACK[e.outfit]) e.outfit = R10_FALLBACK[e.outfit];
+            if (e.own && !P.fitted[e.own.outfit] && R10_FALLBACK[e.own.outfit]) e.own.outfit = R10_FALLBACK[e.own.outfit];
+            if (e.wearable) e.wearable = e.wearable.filter((c) => P.fitted[c]);
+        }
         for (const e of roster) for (const c of this.wearOf(e)) wear.set(c, (wear.get(c) || 0) + 1);
         for (const [name, cnt] of wear) {
             const f = P.fitted[name];
