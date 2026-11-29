@@ -120,6 +120,7 @@ export class Hurricane {
         // o.landfall: 'player' (where the player is: the old behaviour, tests) or { x, z } forces the spot.
         const L = o.landfall === 'player' ? { x: o.x, z: o.z } : o.landfall && Number.isFinite(o.landfall.x) ? o.landfall : coastSpot(game, this.hx, this.hz) || { x: o.x, z: o.z };
         this.lx = L.x; this.lz = L.z;
+        this.atPlayer = o.landfall === 'player';      // (the old behaviour: full strength wherever the player goes)
         this.speed = 1400;                                // metres of track a game hour
         this.outDir = 1;
         try { this.place = game.world.districtName(this.lx, this.lz) || 'the coast'; } catch (e) { this.place = 'the coast'; }
@@ -167,7 +168,7 @@ export class Hurricane {
         if (this.game.phone && this.game.phone.notify) try { this.game.phone.notify({ from: 'Emergency Alert', text: `Hurricane ${this.name} is making landfall near ${this.place}. Take shelter now. Do not drive through flood water.` }); } catch (e) { /* the phone's business */ }
     }
     // (round 12) how hard it hits where the player is: 1 within about 1.5 km of landfall, down to 0.3 from 6 km
-    nearK(P) { return clamp(1.15 - Math.hypot(P.x - this.lx, P.z - this.lz) / 5000, 0.3, 1); }
+    nearK(P) { if (this.atPlayer) return 1; return clamp(1.15 - Math.hypot(P.x - this.lx, P.z - this.lz) / 5000, 0.3, 1); }
     step(h, game) {
         const mgr = this.mgr, w = game.world.weather, P = game.playerPos();
         const total = this.build + this.peak + this.decay;
