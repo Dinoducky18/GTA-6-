@@ -73,6 +73,7 @@ import { installCrewCall } from './crewcall.js'; // CREW HEIST CALLS and labels 
 const WAKE_WANT = { whole: false, urgent: true };
 const FIXED = 1 / 120;
 const _look = new THREE.Vector3(), _hp = new THREE.Vector3(), _ht = new THREE.Vector3();
+const CRASH_STEPS = 3;      // (round 12: the same just after the player's crash, see the frame)
 const MAX_STEPS = 10;       // physics steps a frame can catch up: below 12 fps the game slows down rather than doing ever more work per frame
 
 export class Game {
@@ -1273,13 +1274,18 @@ export class Game {
         // physics at a fixed rate
         this.acc += dt;
         let steps = 0;
-        while (this.acc >= FIXED && steps < MAX_STEPS) {
+        // ---- round 12 (crash hitch): for a second after the player's car is hit, at most CRASH_STEPS fixed steps a frame. A long
+        // crash frame made the next one catch up to 10 steps of the crash's costliest physics, and that one was long in turn (34 to
+        // 48 ms of "vehicle physics" frames after a crash on a slow processor); the game slows for a moment instead.
+        const maxSteps = this.vehicle && this.vehicle.hitAt !== undefined && this.realTime - this.vehicle.hitAt < 1 ? CRASH_STEPS : MAX_STEPS;
+        // ---- end round 12 block
+        while (this.acc >= FIXED && steps < maxSteps) {
             for (const veh of this.vehicles) if (veh.awake !== false) veh.step(FIXED);
             if (this.vehicleCollisions) this.vehicleCollisions(FIXED);
             this.acc -= FIXED;
             steps++;
         }
-        if (steps >= MAX_STEPS) this.acc = 0;
+        if (steps >= maxSteps) this.acc = 0;
         const alpha = this.acc / FIXED;
         pt = P.lap('vehicle physics', pt);
         for (const veh of this.vehicles) veh.syncVisual(alpha, dt);
