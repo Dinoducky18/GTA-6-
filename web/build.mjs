@@ -8,6 +8,10 @@
 //   node web/build.mjs --light    (round 12) writes web/dist/SBS-SandboxSimulator-Light.html: the Light
 //                                 edition for weaker computers (the small textures and models, no people
 //                                 pack; the automatic settings suggest it on a weak machine)
+//   node web/build.mjs --mini     writes web/dist/SBS-SandboxSimulator-Mini.html: the Mini edition for
+//                                 Chromebooks and 4 GB laptops (src/core/edition.js: the island alone,
+//                                 half the things to do, 30 % of the missions, very low settings; no
+//                                 textures, no people pack, no Miami map data, no car shading files)
 //   node web/build.mjs --size full | standard | small | large
 //                                 the same game with other sets of assets (profiles in
 //                                 web/tools/assets.config.mjs; full is the default since round 10:
@@ -203,10 +207,12 @@ function carModels() {
 function vehicleModels() {
     const dir = path.join(WEB, 'models', 'cars');
     if (process.argv.includes('--no-vehicle-models') || !fs.existsSync(dir)) return { js: '', bytes: 0, ao: 0, glb: 0 };
+    // (--mini: the modelled aircraft, boats and helicopter only, not the baked shading of the car bodies)
+    const noAo = process.argv.includes('--mini');
     const ao = {}, glb = {};
     let bytes = 0;
     const aoDir = path.join(dir, 'ao');
-    if (fs.existsSync(aoDir)) for (const f of fs.readdirSync(aoDir).sort()) if (f.endsWith('.ao')) { const b = fs.readFileSync(path.join(aoDir, f)); bytes += b.length; ao[f.slice(0, -3)] = b.toString('base64'); }
+    if (fs.existsSync(aoDir) && !noAo) for (const f of fs.readdirSync(aoDir).sort()) if (f.endsWith('.ao')) { const b = fs.readFileSync(path.join(aoDir, f)); bytes += b.length; ao[f.slice(0, -3)] = b.toString('base64'); }
     for (const f of fs.readdirSync(dir).sort()) if (f.endsWith('.glb')) { const b = fs.readFileSync(path.join(dir, f)); bytes += b.length; glb[f.slice(0, -4)] = b.toString('base64'); }
     const na = Object.keys(ao).length, ng = Object.keys(glb).length;
     let js = '';
@@ -368,10 +374,16 @@ async function main() {
     const world = worldModels();
     if (world.count) console.log(`embedding ${world.count} world model file(s) from models/world (${(world.bytes / 1024).toFixed(0)} KB)`);
     // (PERF r12: which edition this file is: 'full', 'light' (--light) or 'lite' (--lite, the tests' build))
-    const edition = process.argv.includes('--light') ? 'light' : process.argv.includes('--lite') ? 'lite' : 'full';
-    html = html.replace('/*__GAME__*/', () => safeForScriptTag(`window.__NH_BUILD=${JSON.stringify(stamp)};window.__NH_EDITION=${JSON.stringify(edition)};\n` + cars.js + veh.js + world.js + js));
+    const mini = process.argv.includes('--mini');
+    const edition = mini ? 'mini' : process.argv.includes('--light') ? 'light' : process.argv.includes('--lite') ? 'lite' : 'full';
+    // (--mini: every character past Latin-1 in the game's code written as a \\u escape: the 91 such characters
+    // (ticks, stars, arrows in strings and comments) made the browser keep the whole 12 MB script as two bytes a
+    // character, twice: the page's text and the script engine's copy of the source)
+    const code = `window.__NH_BUILD=${JSON.stringify(stamp)};window.__NH_EDITION=${JSON.stringify(edition)};\n` + cars.js + veh.js + world.js + js;
+    html = html.replace('/*__GAME__*/', () => safeForScriptTag(mini ? code.replace(/[^\x00-\xff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')) : code));
     if (html.includes('/*__')) throw new Error('index.html: placeholder left unreplaced');
-    const lite = process.argv.includes('--lite');
+    // (the Mini edition is built like the lite one: no assets, no people pack)
+    const lite = process.argv.includes('--lite') || mini;
     // PERF r12: --light, the player's Light edition for weaker computers: the small asset profile (textures at
     // half size or less, lighter models), no people pack (the game's own figures), written as
     // SBS-SandboxSimulator-Light.html
@@ -386,7 +398,7 @@ async function main() {
     // SBS-SandboxSimulator.html (-lite, -small, -large). The game was called Neon Harbor:
     // the same file is also written under the old name until every script that opens
     // it has moved over.
-    const suffix = lite ? '-lite' : light ? '-Light' : size === DEFAULT_SIZE ? '' : `-${size}`;
+    const suffix = mini ? '-Mini' : lite ? '-lite' : light ? '-Light' : size === DEFAULT_SIZE ? '' : `-${size}`;
     const outFile = path.join(DIST, `SBS-SandboxSimulator${suffix}.html`);
     const oldFile = path.join(DIST, `NeonHarbor${suffix}.html`);
     // written in pieces: the whole page would be a string of over 100 MB
@@ -396,7 +408,8 @@ async function main() {
     const people = peopleBlocks(lite || light);
     const bkit = buildingKit();
     if (bkit.bytes) console.log(`embedding the building kit (${(bkit.bytes / 1024).toFixed(0)} KB)`);
-    const miami = miamiBlock();
+    // (the Mini edition has no Miami quarter: its map data stays out of the file)
+    const miami = mini ? { html: '', bytes: 0 } : miamiBlock();
     fs.writeSync(fd, head); fs.writeSync(fd, miami.html); fs.writeSync(fd, codecs.html); fs.writeSync(fd, assets.html); fs.writeSync(fd, people.html); fs.writeSync(fd, bkit.html); fs.writeSync(fd, tail);
     fs.closeSync(fd);
     fs.copyFileSync(outFile, oldFile);

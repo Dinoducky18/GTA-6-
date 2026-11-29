@@ -10,7 +10,8 @@
 // needs no browser; this file is the browser half.
 
 import { baseTier, refineTier, settingsForTier, describeDevice, touchOnly, tierCeiling, DEVICE_VERSION, TUNED_KEYS, QUALITY_ORDER } from './device.js';
-import { QUALITY, saveSettings, qualityOf } from './settings.js';
+import { QUALITY, saveSettings, qualityOf, MINI_FORCED } from './settings.js';
+import { MINI } from './edition.js';
 import { FloorGovernor, FLOOR_FPS, STEPS, floorMode, floorTarget } from './floor.js';
 
 const TUNING_TEXT = 'Tuning the game for your device...';
@@ -134,6 +135,8 @@ export class AutoTune {
         const ceiling = tierCeiling(this.info, b.cls);
         const tier = Math.min(ceiling, ms > 0 ? refineTier(from, ms, s.fpsCap > 0 ? s.fpsCap : 60) : b.tier);
         const want = settingsForTier(tier, this.info);
+        // (the Mini edition: its own very low settings whatever the device: core/settings.js MINI_FORCED)
+        if (MINI) for (const k of TUNED_KEYS) if (k in MINI_FORCED) want[k] = MINI_FORCED[k];
         for (const k of TUNED_KEYS) if (!s.manual[k]) s[k] = want[k];
         const chosen = {};
         for (const k of TUNED_KEYS) chosen[k] = s[k];
@@ -571,9 +574,14 @@ export class AutoTune {
     // Weak: the tier chosen is 1 or less (or the ceiling is), or the browser says 4 GB of memory or less.
     lightNote() {
         const ed = typeof window !== 'undefined' ? window.__NH_EDITION : '';
-        if (ed !== 'full') return '';
+        if (ed !== 'full' && ed !== 'light') return '';
         const d = this.settings.device, mem = this.info.memory || 0;
-        const weak = (d && (d.tier <= 1 || (d.ceiling !== undefined && d.ceiling <= 1))) || (mem > 0 && mem <= 4);
+        // (sbs-mini) 4 GB of memory or less, or a Chromebook: the Mini edition (SBS-SandboxSimulator-Mini.html: a tenth of the map,
+        // very low settings, a few hundred MB), from the full file and the Light one alike
+        const cros = typeof navigator !== 'undefined' && /\bCrOS\b/.test(navigator.userAgent || '');
+        if (cros || (mem > 0 && mem <= 4)) return ` This ${cros ? 'Chromebook' : 'computer'} may run the Mini edition better: SBS-SandboxSimulator-Mini.html (a smaller island, very low settings and far less memory), from the same place as this file.`;
+        if (ed !== 'full') return '';
+        const weak = (d && (d.tier <= 1 || (d.ceiling !== undefined && d.ceiling <= 1)));
         if (!weak) return '';
         return ' This computer may run the Light edition better: SBS-SandboxSimulator-Light.html (smaller textures and models: a faster start and less memory), from the same place as this file.';
     }

@@ -25,6 +25,19 @@
 
 import { DISTRICTS, ROAD_BY_ID } from '../../world/plan.js';
 import { clamp } from '../../core/rng.js';
+import { MINI, MINI_DISTRICT_MAP } from '../../core/edition.js';
+
+// sbs-mini: on the island alone, a place named in another district kind or county is found in the island's
+// own kind that is most like it (core/edition.js MINI_DISTRICT_MAP), in Meridian County
+const miniKind = (k) => MINI_DISTRICT_MAP[k] || k;
+function miniRule(rule) {
+    if (!rule || typeof rule !== 'object' || rule.__mini) return rule;
+    const r = { ...rule, __mini: true };
+    if (r.district) r.district = Array.isArray(r.district) ? [...new Set(r.district.map(miniKind))] : miniKind(r.district);
+    if (r.county !== undefined) r.county = 0;
+    if (r.or) r.or = miniRule(r.or);
+    return r;
+}
 
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
 
@@ -38,7 +51,7 @@ export class Where {
     // Districts that fit a rule, in a fixed order.
     districts(rule) {
         const kinds = rule.district ? [].concat(rule.district) : null;
-        return DISTRICTS.filter((d) => (!kinds || kinds.includes(d.kind)) && (rule.county === undefined || d.county === rule.county));
+        return DISTRICTS.filter((d) => (!kinds || kinds.includes(d.kind)) && (rule.county === undefined || d.county === rule.county) && (!MINI || d.id < 8));
     }
 
     // A point at the kerb (or in the lane) of the road nearest (x, z).
@@ -97,6 +110,7 @@ export class Where {
     // fits yet (a crime place whose building has not been built: ask again later).
     resolve(rule, ctx = { points: {} }, key = 'p') {
         if (!rule) return null;
+        if (MINI) rule = miniRule(rule);
         const g = this.game, C = this.world.content;
         if (rule.x !== undefined && rule.z !== undefined) return { x: rule.x, z: rule.z, y: this.world.groundAt(rule.x, rule.z), yaw: rule.yaw || 0 };
         if (rule.same) return (rule.same === 'prev' ? ctx.prev : ctx.points[rule.same]) || null;

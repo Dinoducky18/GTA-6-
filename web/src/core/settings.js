@@ -240,6 +240,19 @@ export function loadSettings() {
     // Automatic once, which is 60 wherever the device holds it and an even 30 where it does not)
     if (saved && !saved.fpv) { if (saved.fpsCap === 60 || saved.fpsCap === undefined) out.fpsCap = 'auto'; out.fpv = 2; }
     if (out.fpsCap !== 'auto' && !(typeof out.fpsCap === 'number' && out.fpsCap >= 0)) out.fpsCap = 'auto';
+    if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') miniSettings(out);
+    return out;
+}
+// The Mini edition (core/edition.js) holds very low settings, whatever was saved: no shadows, a short draw
+// distance, 0.6 of the resolution, 30 frames a second, the passes off, no hurricanes or disasters. Marked as
+// chosen by hand so that the automatic settings (core/autotune.js) leave them. (Here and not imported:
+// this file imports nothing.)
+export const MINI_FORCED = { quality: 'verylow', resScale: 0.6, shadows: false, drawDistance: 350, autoRes: false, fpsCap: 30, traffic: 1, people: 1, effects: 'reduced',
+    ssao: 'off', bloom: 'off', fxaa: 'off', reflections: 'env', upscaling: 'off', motionFx: false, lensDrops: false, grain: false, crashDetail: 'simple', softBody: false,
+    disasters: 'off', hurricanes: 'off' };
+export function miniSettings(out) {
+    Object.assign(out, MINI_FORCED);
+    out.manual = { ...(out.manual || {}), quality: true, resScale: true, shadows: true, drawDistance: true, traffic: true, people: true, effects: true, autoRes: true };
     return out;
 }
 export function saveSettings(s) { return write(SKEY, s); }

@@ -16,6 +16,7 @@ import { DynamicWeather } from './weather/weather.js';
 import { MIAMI_SEA, MIAMI } from './miami/consts.js';
 import { waterName } from './keys/keysplan.js';
 import { KeysBridges } from './keys/bridges.js';
+import { MINI, inMini } from '../core/edition.js';
 
 const yieldFrame = () => new Promise((r) => setTimeout(r, 0));
 
@@ -42,6 +43,8 @@ export class World {
         await yieldFrame();
         // (the static content and the means to build any chunk of the land: world/lots.js)
         this.content = populate(this.plan, this.seed, { treeDensity: this.quality.name === 'low' ? 0.55 : 1 });
+        // (the Mini edition: no spot of the map outside the island's bounds)
+        if (MINI) for (const k of Object.keys(this.content.spots)) this.content.spots[k] = this.content.spots[k].filter((s) => inMini(s.x, s.z));
         prepareLandmarks(this.content, this.plan);
         // (the landmarks' own buildings: always made in the same order, so their ids are stable too)
         { let k = 0; for (const b of this.content.boxes) if (b.id === undefined) { b.id = 0x5000000 + k++; b.lot = -1; } }
@@ -69,7 +72,7 @@ export class World {
         this.farCull.watch(this.landmarks.group);
         this.farKeep = null;
         // the Florida Keys' bridges (world/keys/bridges.js)
-        this.keysBridges = new KeysBridges(this.scene, this.plan, this.city.colliders, this.farCull);
+        this.keysBridges = MINI ? null : new KeysBridges(this.scene, this.plan, this.city.colliders, this.farCull);     // (not in the Mini edition: no Keys)
         this.rain = new Rain(this.scene, { low: 2500, medium: 5000, high: 8000, ultra: 12000 }[this.quality.name] || 6000);
         this.lastCam = new THREE.Vector3();
         this.weather.onLightning = () => {

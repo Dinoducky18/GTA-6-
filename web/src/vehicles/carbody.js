@@ -22,6 +22,7 @@ import { addFittings } from './carfit.js';
 import { addCabin, addUnderside } from './carcabin.js';
 import { indexed } from './carpack.js';
 import { applyAo, aoFactor, aoOfMerged } from './carao.js';
+import { MINI } from '../core/edition.js';
 
 export { LAMPK, carShape };
 const RW = NK * 2 - 2;
@@ -30,7 +31,8 @@ const RW = NK * 2 - 2;
 // Bodies are kept once made. The full ones are large (a few megabytes each with their
 // panels), so only the most recently used are kept; mid and far bodies are small and stay.
 const cache = new Map();
-const KEEP_FULL = 26, KEEP_WHOLE = 64;
+// (the Mini edition keeps fewer: a dozen models drive about, and memory is what it is short of)
+const KEEP_FULL = MINI ? 8 : 26, KEEP_WHOLE = MINI ? 12 : 64;
 // Kinds that are spawned on demand in one frame (the police, the characters' cars): their
 // full bodies are grown ahead (prebuild) and never trimmed, or traffic would evict them.
 const PINNED = new Set();

@@ -25,6 +25,8 @@
 import * as THREE from 'three';
 import { DISTRICTS, ROAD, ROAD_BY_ID } from '../world/plan.js';
 import { Rng } from '../core/rng.js';
+import { MINI } from '../core/edition.js';
+
 
 const K = {
     boatrace: { cat: 'race', icon: 'boat', color: '#2ad8c8', name: 'Boat race', kind: 'activity: race on the water (a boat or a jet ski)' },
@@ -46,6 +48,9 @@ export class CountyActivities {
         this.rng = new Rng(9091);
         this.cards = [];
         this.races = [];
+        // (the Mini edition: none of the other counties' races, depots, minigames or postcards; the race-route
+        // helpers below are still used by the map's own races, activities_map.js)
+        if (MINI) return;
         const tryDo = (name, fn) => { try { fn(); } catch (e) { console.warn(`county activities: ${name}`, e); } };
         tryDo('races', () => this.makeRaces());
         tryDo('water races', () => this.makeWaterRaces());

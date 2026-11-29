@@ -36,6 +36,7 @@
 // instances can be seen; they are found by a walk of the scene every 60 frames.
 
 import * as THREE from 'three';
+import { MINI } from '../core/edition.js';
 
 const RUN = 64;
 const PASSES = 5;           // the camera, three cascades, the wet-road mirror
@@ -55,7 +56,8 @@ class Entry {
         this.views = [];
         // [r9 view] a source that casts no shadow gets cascade views of one slot (they are never filled):
         // the far trees, signs, neon, the swamp's grass hold no copy of their instances for each cascade
-        this.shadowViews = !!src.castShadow;
+        // (the Mini edition draws no shadows: no source keeps a copy of its instances for each cascade)
+        this.shadowViews = !!src.castShadow && !MINI;
         for (let p = 0; p < PASSES; p++) {
             const vcap = p >= 1 && p <= 3 && !this.shadowViews ? 1 : cap;
             const g = new THREE.BufferGeometry();

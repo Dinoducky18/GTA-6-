@@ -26,6 +26,14 @@ import { MissionScreens } from './screens.js';
 import { ACTS, ENDINGS, STORY_MISSIONS, OUTROS, TRUST_CHOICE } from './campaign.js';
 import { rosterLook } from '../humanroster.js';
 import { COUNTY_NAMES } from '../../data/miami.js';
+import { MINI, MINI_MISSIONS, MINI_ACTS, MINI_TRUST_MISSION } from '../../core/edition.js';
+
+// sbs-mini: the Mini edition's shorter campaign (core/edition.js), the same array changed in place so that every
+// reader of ACTS (screens.js, story/) sees it; and only its missions and heists are kept (in HEISTS too)
+if (MINI) {
+    ACTS.splice(0, ACTS.length, ...MINI_ACTS);
+    for (let i = HEISTS.length - 1; i >= 0; i--) if (!MINI_MISSIONS.has(HEISTS[i].id)) HEISTS.splice(i, 1);
+}
 
 const _v = new THREE.Vector3();
 const COUNTY = COUNTY_NAMES;      // (Miami-Dade, West Dade, South Dade: data/miami.js)
@@ -43,8 +51,9 @@ export class Missions {
         this.defs = new Map();
         this.listeners = {};
         for (const d of [STORY_MISSIONS[0], ...MISSIONS, STORY_MISSIONS[1]]) {
+            if (MINI && !MINI_MISSIONS.has(d.id)) continue;      // (the Mini edition: 30 % of them)
             const def = { ...d, group: 'mission' };
-            if (d.id === 'grain_truth') def.steps = [...d.steps, TRUST_CHOICE];
+            if (d.id === (MINI ? MINI_TRUST_MISSION : 'grain_truth')) def.steps = [...d.steps, TRUST_CHOICE];
             this.defs.set(d.id, def);
         }
         for (const h of HEISTS) {

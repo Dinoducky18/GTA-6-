@@ -77,6 +77,8 @@ import { installCrewCall } from './crewcall.js'; // CREW HEIST CALLS and labels 
 import { installAchieve } from './achieve.js';    // SBS r14 ACHIEVEMENTS: statistics and achievements (achieve.js)
 import { threads } from '../core/threads.js';     // PERF r12: the background threads' report (core/threads.js)
 import { installStory } from './story/index.js'; // WAVE C STORY: chapters after Last Light and the final heist (sbs-c1-story)
+import { miniOff, MINI } from '../core/edition.js';
+import { installMiniEdge } from './miniedge.js';    // sbs-mini: the systems the Mini edition leaves out (core/edition.js)
 
 const WAKE_WANT = { whole: false, urgent: true };
 const FIXED = 1 / 120;
@@ -293,7 +295,7 @@ export class Game {
         installPeople(this);      // figures and animations for everyone (people.js)
         installCrashFx(this);     // flying pieces, glass and lamps of soft bodies, the engine, the crunch (crashfx.js)
         installBuildings(this);   // every building can be entered and destroyed (buildings.js)
-        installVenues(this);      // the going-out places are rooms with their games (venues.js)
+        if (!miniOff('venues')) installVenues(this);      // the going-out places are rooms with their games (venues.js)
         installWeather(this);     // what the weather does in play, and the disasters (game/weather/, game/disasters/)
         this.vehicleCollisions = () => { collideVehicles(this); this.traffic.wakeTouched(this); };
         this.onPedHit = (p, v) => {
@@ -321,30 +323,31 @@ export class Game {
         installDeaths(this);      // dying by cause, taking cover from gunfire (deaths.js)
         installRagdolls(this);    // bullets and blasts push the bodies that fall (ragdollhooks.js)
         installReloads(this);     // reloads, drawing and holstering, recoil, limping, falls (reloads.js)
-        installAnimals(this);     // animals, placed by rule round the player (world/animals/)
-        installHunting(this);     // hunting cabins in the forests (hunting.js)
+        if (!miniOff('animals')) installAnimals(this);     // animals, placed by rule round the player (world/animals/)
+        if (!miniOff('hunting')) installHunting(this);     // hunting cabins in the forests (hunting.js)
         installMissions(this);    // missions, heists and the story (missions/missions.js)
         installVoiceLines(this);  // what people and the police say (voicelines.js, audio/speech.js)
         installPhone(this);       // the phone: T (phone.js, phone/)
-        installPhotoMode(this);   // PHOTO MODE (round 12): F2 or the phone's Photo Mode app (photomode.js)
+        if (!miniOff('photomode')) installPhotoMode(this);   // PHOTO MODE (round 12): F2 or the phone's Photo Mode app (photomode.js)
         installProperty(this);    // homes and businesses to buy (property.js)
-        installJobs(this);        // the service jobs and the street encounters (jobs.js, encounters.js)
+        if (!miniOff('jobs')) installJobs(this);        // the service jobs and the street encounters (jobs.js, encounters.js)
         installMiami(this);       // the Miami names on the places other systems named (data/miami_apply.js)
-        installSocial(this);      // people film what the player does: clips, the feed, fame, the news (social/)
-        installEverglades(this);  // the Everglades: sawgrass, airboats, the swamp buggy, gators, tours and races (everglades/)
-        installHeists(this);      // the crew heists on top of the missions (heists/)
-        installFour(this);        // "The Four": bank jobs with all four characters and the AI crew (crew4/)
-        installBanks(this);       // walk-in bank interiors near the banks, used by the crew jobs (world/interiors/banks.js)
-        installSkills(this);      // skills that grow with use (skills.js)
-        installSideLife(this);    // more things to do: the beach, street life, odd jobs, off-road park, raceway (sidelife.js)
-        installSlowMo(this);      // SLOW-MOTION MOMENTS: big moments slow the world (slowmo.js)
-        installCrewCall(this);    // CREW HEIST CALLS: call people in for a crew heist, its labels (crewcall.js)
+        if (!miniOff('social')) installSocial(this);      // people film what the player does: clips, the feed, fame, the news (social/)
+        if (!miniOff('everglades')) installEverglades(this);  // the Everglades: sawgrass, airboats, the swamp buggy, gators, tours and races (everglades/)
+        if (!miniOff('crewheists')) installHeists(this);      // the crew heists on top of the missions (heists/)
+        if (!miniOff('four')) installFour(this);        // "The Four": bank jobs with all four characters and the AI crew (crew4/)
+        if (!miniOff('banks')) installBanks(this);       // walk-in bank interiors near the banks, used by the crew jobs (world/interiors/banks.js)
+        if (!miniOff('skills')) installSkills(this);      // skills that grow with use (skills.js)
+        if (!miniOff('sidelife')) installSideLife(this);    // more things to do: the beach, street life, odd jobs, off-road park, raceway (sidelife.js)
+        if (!miniOff('slowmo')) installSlowMo(this);      // SLOW-MOTION MOMENTS: big moments slow the world (slowmo.js)
+        if (!miniOff('crewcall')) installCrewCall(this);    // CREW HEIST CALLS: call people in for a crew heist, its labels (crewcall.js)
         // ---- WAVE C STORY (sbs-c1-story): Acts 5 and 6, the final heist and its board, the phone's Story app (story/, finale/)
-        installStory(this);
+        if (!miniOff('story')) installStory(this);
         // ---- end WAVE C STORY
-        installStreetEvents(this); // SBS r11: street events and reputation (events/; after the jobs, phone, social and stores it hooks into)
+        if (!miniOff('streetevents')) installStreetEvents(this); // SBS r11: street events and reputation (events/; after the jobs, phone, social and stores it hooks into)
         installHeat(this);        // SBS r12 POLICE HEAT: heat per county and investigations (heat.js; after the crimes, missions, phone, business and street events it hooks into)
         installAchieve(this);     // SBS r14 ACHIEVEMENTS: statistics, achievements, their screens (achieve.js; after everything it reads)
+        if (MINI) installMiniEdge(this);    // sbs-mini: the edge of the island's sea (miniedge.js)
         installPadUi(this);       // ROUND 12 CONTROLLER: button prompts, the Controller settings, vibration, aim assist (ui/padui.js)
         this.applyLevel();
     }

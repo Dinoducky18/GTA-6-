@@ -9,6 +9,7 @@ import { makeTextTexture } from '../world/textures.js';
 import { CountyActivities } from './activities_county.js';
 import { MapActivities } from './activities_map.js';
 import { KeysActivities } from './keys.js';
+import { MINI } from '../core/edition.js';
 
 const RACE_NAMES = ['Harbor Sprint', 'Old Town Dash', 'Hill Climb', 'Ridge Run', 'Rust Run', 'Island Grand Prix'];
 // What a marker is on the maps: the legend's kind, an icon, a colour, a name.
@@ -63,7 +64,7 @@ export class Activities {
         // and many more, over the whole map, placed by rule (actsites.js, activities_map.js)
         try { this.map = new MapActivities(this); } catch (e) { console.warn('map activities', e); this.map = null; }
         // and the Florida Keys' own (keys.js)
-        try { this.keys = new KeysActivities(this); } catch (e) { console.warn('keys activities', e); this.keys = null; }
+        if (!MINI) try { this.keys = new KeysActivities(this); } catch (e) { console.warn('keys activities', e); this.keys = null; }
         // no parked car sits in a marker's ring
         if (game.parked) for (const m of this.markers) if (!m.hidden && m.type !== 'card') game.parked.clearAround(m.x, m.z, m.r + 1.5);
     }
@@ -479,6 +480,7 @@ export class Activities {
     // ------------------------------------------------------------------ postcards
     makePostcards() {
         this.cards = [];
+        if (MINI) return;      // (no postcards in the Mini edition)
         const rng = new Rng(2024);
         const tex = postcardTexture();
         const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.55, side: THREE.DoubleSide, roughness: 0.5 });

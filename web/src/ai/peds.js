@@ -7,6 +7,7 @@ import { makeCrowd, setLook, lookDirty, randomLook } from '../game/characters.js
 import { ROAD_BY_ID, D, DISTRICTS } from '../world/plan.js';
 import { circleVs } from '../world/collision.js';
 import { clamp, wrapAngle } from '../core/rng.js';
+import { MINI, MINI_CAPS } from '../core/edition.js';
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const hit = { nx: 0, nz: 0, depth: 0 };
@@ -42,7 +43,7 @@ export class Peds {
         this.mesh.count = 0;
     }
 
-    setQuality(name) { this.max = PEDS_MAX[name] || 80; }
+    setQuality(name) { this.max = MINI ? MINI_CAPS.peds : PEDS_MAX[name] || 80; }     // (the Mini edition: about 20 people at most)
 
     walkOf(n) {
         let w = 0;
