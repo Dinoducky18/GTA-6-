@@ -62,7 +62,8 @@ import { installEverglades } from './everglades/index.js';     // the swamp in p
 import { installSkills } from './skills.js';         // skills that grow with use (skills.js)
 import { installSideLife } from './sidelife.js';     // beach, street life, odd jobs, off-road park, raceway (sidelife.js)
 import { installStreetEvents } from './events/index.js';   // SBS r11 street events: random events round the player, reputation (events/)
-import { installStyle } from './style.js';       // clothes shops, barbers, tattoo parlours; what the four own and wear
+import { installStyle } from './style.js';
+import { installClothLogos } from './clothlogos.js';      // ROUND 12 LOGOS: brand logos on worn clothes       // clothes shops, barbers, tattoo parlours; what the four own and wear
 import { installStores } from './stores.js';     // the real stores: Walmart, Target, Publix, Best Buy ... (stores.js, data/chains.js)
 import { installSocial } from './social/social.js';     // viral clips, the feed, fame, the news
 import { CATS } from '../ui/maps.js';
@@ -303,6 +304,7 @@ export class Game {
         installCrimes(this);      // crimes, witnesses, fire, the record (crime/crimes.js)
         installRoster(this);      // the four playable characters (roster.js)
         installStyle(this);       // their clothes, hair and tattoos, and the shops that sell them (style.js)
+        installClothLogos(this);  // ROUND 12 LOGOS: brand logos on what people wear (clothlogos.js)
         installStores(this);      // the real stores and their catalogues (stores.js)
         installGlass(this);       // windows that crack and shatter (glass.js)
         installDeaths(this);      // dying by cause, taking cover from gunfire (deaths.js)
@@ -1165,6 +1167,7 @@ export class Game {
         // setting, a device measurement in the settings)
         const still = this.state === 'paused' && !(this.pauseDraw > 0) && !(this.tuner && this.tuner.bench);
         if (this.pauseDraw > 0) this.pauseDraw--;
+        if (this.clothLogos) this.clothLogos.update(this.camera);      // ROUND 12 LOGOS: placed on the posed figures (clothlogos.js)
         if (this.noDraw) { /* tests: the game's own code at full speed, nothing drawn */ }
         else if (still) { /* the picture on screen is still right */ }
         else if (this.post) this.post.render(this.scene, this.camera, this.world.sky.night);
