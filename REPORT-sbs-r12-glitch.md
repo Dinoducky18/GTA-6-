@@ -127,7 +127,18 @@ Reading: the frames after the impact got shorter where physics catch-up was the 
 
 ## 7.0 Tests (lite build, Low)
 
-__TEST_TABLE__
+| # | Test | Result | Note |
+|---|---|---|---|
+| 7.1 | `reload` (lite) | Passed | |
+| 7.2 | `floating` (all 67 districts, 5 cm limit) | __FLOAT_RESULT__ | 6.1, 6.2 |
+| 7.3 | `crash_hitch low` | Fails the 2x-median target (exit 1) | 6.3; no shader compiled in any crash |
+| 7.4 | `stores` | Passed | |
+| 7.5 | `keys` | Passed (final build). First run failed one check ("the car drives over the Seven Mile Bridge's hump": stopped at -950, needs past -950) | The same check fails on the untouched round 10 build here: an unsteady check on this slow machine, not this change |
+| 7.6 | `everglades` | Passed (final build). First run failed "drove the Tamiami Trail 2 km / stayed on the road" | "Stayed on the road" also fails on the round 10 build here |
+| 7.7 | `miami --quality low --shots 0` | Passed | |
+| 7.8 | `heists` | Failed 2 checks: "pictures" (screenshot timed out after 30 s) and "final" (the browser tab crashed after 316 s) | "pictures" fails the same way on the round 10 build. The tab crash happened once, late in a long run, on the new build only `(Needs Discussion)`: likely memory in this container; please re-run on a machine with more memory |
+| 7.9 | `cars_ground traffic` | Passed (tyres within 1.3 cm, tilt in 6.4) | measurement fix 5.3.3 |
+| 7.10 | Full build boot check | Not done: the full build needs the asset download (`fetch_assets --profile full`) and more memory than this container gives `(Needs Discussion)` | |
 
 ## 8.0 Pictures (`web/test/shots/r12-glitch/`)
 
