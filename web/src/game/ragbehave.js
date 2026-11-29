@@ -121,8 +121,10 @@ export class RagBrain {
         }
         if (this.stairs) {
             if (this.mode === 'protect' && !this.down && this.t > 0.7 && sp < 0.8 && Math.abs(vy) < 0.6) { this.down = true; this.downT = this.t - 0.35; }
-            if (this.down && this.writheT > 0.4) this.writheT = 0.4;
-            if ((this.mode === 'writhe' || (this.mode === 'protect' && r.alive && this.down)) && this.t > 1.5) { this.mode = 'rest'; r.tone = 0.04; }
+            // (the stairs' own rule below ends the writhing, not the general one)
+            if (this.down) this.writheT = 9;
+            // (let go only once it has slowed: going slack while still sliding down the steps folds a knee the wrong way)
+            if ((this.mode === 'writhe' || (this.mode === 'protect' && r.alive && this.down)) && ((this.t > 1.5 && sp < 0.6) || this.t > 3)) { this.mode = 'rest'; r.tone = 0.04; }
         }
         if (this.mode === 'protect' && this.down && r.alive && this.t - this.downT > 0.35) this.mode = 'writhe';
         if (this.mode === 'protect' && !r.alive && this.down && this.t - this.downT > 0.4) { this.mode = 'limp'; r.tone = 0; }

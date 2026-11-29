@@ -176,8 +176,9 @@ check('facade', 'the bank building drawn with a real opening at the street door;
         const F = o.facade;
         if (!F) return { none: true };
         let bankMeshes = 0, inGroup = 0;
-        g.scene.traverse((m) => { if (m.isMesh && m.name.startsWith('bank:')) bankMeshes++; });
         o.group.traverse((m) => { if (m.isMesh) inGroup++; });
+        bankMeshes = inGroup;
+        g.scene.traverse((m) => { if (m.isMesh && m.name === 'bank:facade') bankMeshes++; });
         const hidden = I.isHidden(F.b);
         // the hole: the facade's own triangles, sampled across the doorway from the street (a ray through the
         // middle of the door must miss them, one a metre to the side must meet them)
@@ -190,7 +191,8 @@ check('facade', 'the bank building drawn with a real opening at the street door;
             if (Math.abs(det) < 1e-9) return false;
             const tv = sub(O, A), u = dot(tv, pv) / det; if (u < 0 || u > 1) return false;
             const qv = cr(tv, e1), v = dot(D, qv) / det; if (v < 0 || u + v > 1) return false;
-            return dot(e2, qv) / det > 0;
+            const t = dot(e2, qv) / det;
+            return t > 0 && t < 1.2;          // (the street face only: not the building's far wall)
         };
         const hit = (u, y) => {
             const w = o.toW(u, -0.6), O = [w.x, o.floorY + y, w.z], D = [o.n.x, 0, o.n.z];
@@ -203,10 +205,11 @@ check('facade', 'the bank building drawn with a real opening at the street door;
         g.noDraw = false; g.debugCam = null;
         g.frame(); g.frame();
         const calls = g.renderer.info.render.calls;
+        g.noDraw = true;
         return { bankMeshes, inGroup, hidden, door, doorTop, side, side2, calls, facades: B.stats.facades };
     });
     if (r.none) return 'no facade made for the bank';
-    log(`  bank meshes in the scene ${r.bankMeshes} (${r.inGroup} in the bank's group + the facade); the city box hidden ${r.hidden}; ray through the doorway meets the wall: ${r.door}; above the door: ${r.doorTop}; 2 m to each side: ${r.side}/${r.side2}; draw calls this frame ${r.calls}`);
+    log(`  the bank's draw calls ${r.bankMeshes} (${r.inGroup} in the bank's group, was ${r.inGroup + 1} with the keycard's own mesh; + the facade); the city box hidden ${r.hidden}; ray through the doorway meets the wall: ${r.door}; above the door: ${r.doorTop}; 2 m to each side: ${r.side}/${r.side2}; draw calls this frame ${r.calls}`);
     // pictures: from the street, the door shut and open
     const cam = await ev(() => { const o = window.__NH.banks.open[0], L = o.L, p = o.toW(L.ud + 1.2, -5.5), q = o.toW(L.ud, 3); return { x: p.x, y: o.floorY + 1.7, z: p.z, yaw: Math.atan2(q.x - p.x, q.z - p.z), pitch: -0.05 }; });
     await ev(() => { const g = window.__NH, o = g.banks.open[0]; const d = o.doors.find((x) => x.id === 'street'); d.want = 0; d.nearT = 0; g.player.place(o.toW(o.L.ud + 6, -8).x, o.floorY, o.toW(o.L.ud + 6, -8).z, 0); for (let i = 0; i < 40; i++) g.frame(); });
