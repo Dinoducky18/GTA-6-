@@ -7,7 +7,7 @@
 | 1.1 What was asked | (1) A statistics tracker. (2) About 30 original achievements with a notification when one unlocks. (3) A screen to view them, in the pause menu and/or the phone. (4) Saved with the game; old saves must still load |
 | 1.2 Statistics | **Done.** 21 statistics, from distance walked to time played (see 6.2) |
 | 1.3 Achievements | **Done.** 32 original achievements (see 6.3). Each unlock shows a notification in the game's existing notification style (gold star, "Achievement unlocked: …") and plays the cash sound |
-| 1.4 Screens | **Done, both.** "Achievements" button in the pause menu (statistics table plus a card per achievement, locked ones show the requirement, a progress bar and "now / goal"). The phone's existing **Stats** app gets two new rows at the top: *Achievements* and *Statistics*. No new phone app was added, so the phone's app list is unchanged |
+| 1.4 Screens | **Done, both.** "Achievements" button in the pause menu (statistics table plus a card per achievement, locked ones show the requirement, a progress bar and "now / goal"). The phone's existing **Stats** app gets two new rows at the bottom (under "Save now" and the progress): *Achievements* and *Statistics*. No new phone app was added, so the phone's app list is unchanged |
 | 1.5 Saving | **Done.** Stored inside the game's existing saved "progress" record; the save code itself was not changed. A save from before this round loads and starts the new numbers at zero |
 | 1.6 Tests | See 7.0 |
 | 1.7 Branch | `sbs-r14-achieve`, made from `sbs-int-r12`; pushed; no pull request |
@@ -133,9 +133,18 @@
 | # | Test | Command | Exit code | Result |
 | --- | --- | --- | --- | --- |
 | 7.1 | Build | `node web/build.mjs --lite` | 0 | Built `web/dist/SBS-SandboxSimulator-lite.html` |
-| 7.2 | New: achievements | `NH_HTML=web/dist/SBS-SandboxSimulator-lite.html timeout 2400 node web/test/achievements.mjs` | TBD | TBD |
-| 7.3 | Reload | `… node web/test/reload.mjs` | TBD | TBD |
-| 7.4 | Phone | `… node web/test/phone.mjs` | TBD | TBD |
+| 7.2 | New: achievements | `NH_HTML=web/dist/SBS-SandboxSimulator-lite.html timeout 2400 node web/test/achievements.mjs` | **0** | **Passed.** Driving counted (6 m, top speed 31 km/h), walking counted (3.8 m), $20,000 earned unlocked "Pocket Money" with its notification, pause screen showed 32 cards (1 unlocked, 31 locked with "now / goal"), 21 statistics, the phone's Stats app had both new rows and 32 entries, everything came back after save + reload, and an old save (no achievement data, 4,000 s played) loaded with statistics at zero and "Settling In" unlocked quietly. No page errors |
+| 7.3 | Reload | `… node web/test/reload.mjs` | **0** | **Passed.** 2 rounds x 3 reloads, Continue offered every time, money came back |
+| 7.4 | Phone (full) | `… node web/test/phone.mjs` | 1 | **Failed, and fails the same way without this round's change** (see 7.6). The test's expected app list does not include the round-12 Photo Mode app, and opening Photo Mode closes the phone, so the test then times out |
+| 7.5 | Phone (every section except "screens") | `… node web/test/phone.mjs messages contacts services cab camera radio apps close pad save cost` | 1 | The "save" section passed ("Save now" is still the first row of the Stats app and writes the save). The 4 cab-ride checks and the app-list check failed |
+| 7.6 | Same two phone runs on the base branch `sbs-int-r12` (no achievement code) | as 7.4 and 7.5, against a build of the base branch | 1 and 1 | **Exactly the same failures.** None of them come from this round |
+
+### 7.7 A fault found and fixed by the tests
+
+| # | Item |
+| --- | --- |
+| 7.7.1 | The first version put the two new rows at the top of the phone's Stats app. The phone test (and players used to it) press Enter on the first row expecting "Save now". The rows now go at the bottom |
+| 7.7.2 | The police "bust" also fires the crime system's "arrest" event, so a bust was counted twice at first. Now each bust counts once |
 
 ## 8.0 Open Questions
 
@@ -145,4 +154,5 @@
 | 8.2 | Should a mission that clears the wanted level by itself count as a "police escape"? It does now (4.5) `(Needs Discussion)` |
 | 8.3 | Should gun shops, body shops, bars and clubs count as "shops visited"? They do not now (4.7) `(Needs Discussion)` |
 | 8.4 | Statistics are per save (per playthrough), not per browser. Should there also be a lifetime total across all saves? `(Needs Discussion)` |
-| 8.5 | Should achievements have their own phone app icon, instead of rows inside the Stats app? Adding one means updating the phone test's app list `(Needs Discussion)` |
+| 8.5 | The phone test needs a repair that has nothing to do with this round: its expected app list does not include Photo Mode, and the cab-ride checks fail on the base branch too. Who owns that repair? `(Needs Discussion)` |
+| 8.6 | Should achievements have their own phone app icon, instead of rows inside the Stats app? Adding one means updating the phone test's app list `(Needs Discussion)` |
