@@ -726,9 +726,14 @@ export class City {
         let pt = P ? P.now() : 0;
         this.time += dt;
         // (round 12) baked building light: a slice of the queue a frame (0.8 ms at most), then the chunk's buildings take it
+        // (the chunk nearest the camera first: the buildings round the player are baked before the far skyline)
         if (this.bakeQ && this.bakeQ.length) {
-            const ch = this.bakeQ[0];
-            if (bakeChunk(this.plan, ch, lampColour, 0.8)) { this.bakeQ.shift(); ch._baked = true; ch._bakeQ = false; if (this.F.boxes.chunks.has(ch.key)) this.F.boxes.restamp(ch.key); }
+            const Q = this.bakeQ;
+            let bi = 0, bd = 1e18;
+            if (!Q[0]._bkState) for (let i = 0; i < Q.length; i++) { const d = Math.hypot(Q[i].cx - camPos.x, Q[i].cz - camPos.z) - (Q[i].rad || 0); if (d < bd) { bd = d; bi = i; } }
+            const ch = Q[bi];
+            if (bi) { Q[bi] = Q[0]; Q[0] = ch; }
+            if (bakeChunk(this.plan, ch, lampColour, 0.8)) { Q.shift(); ch._baked = true; ch._bakeQ = false; if (this.F.boxes.chunks.has(ch.key)) this.F.boxes.restamp(ch.key); }
         }
         // the land round the camera: a few milliseconds of building a frame, no more (on the
         // title screen round where the game will begin, game.js focus: built and drawn once at

@@ -117,7 +117,8 @@ try {
         if (!ok) { check(false, `${place}: could not place the camera`); continue; }
         await waitFrames(SETTLE);
         // (the bake runs after the chunks are up, a slice a frame: wait for its queue to empty)
-        await page.waitForFunction(() => { const q = window.__NH.world.city.bakeQ; return !q || !q.length; }, null, { timeout: 1800000, polling: 500 });
+        // (the chunks within 400 m of the camera: the queue bakes the nearest first; the far skyline follows over many frames)
+        await page.waitForFunction(() => { const g = window.__NH, q = g.world.city.bakeQ, c = g.camera.position; return !q || !q.some((ch) => Math.hypot(ch.cx - c.x, ch.cz - c.z) < 400 + (ch.rad || 0)); }, null, { timeout: 1800000, polling: 500 });
         await waitFrames(4);
         for (const h of hours) {
             await page.evaluate((hr) => { window.__NH.hour = hr; }, HOURS[h]);
