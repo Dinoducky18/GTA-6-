@@ -126,12 +126,22 @@ await page.evaluate(() => { const g = window.__NH, W = g.weapons; if (W.give) W.
 await waitFrames(20);
 const gun = await read(() => { const W = window.__NH.weapons, it = W.item && W.item(); return it ? { id: it.id || it.gun, mag: it.mag } : null; });
 console.log('   in hand:', JSON.stringify(gun));
-// a person a little to the right of the cross, 12 m ahead
+// a person a little to the right of the cross, 12 m along the camera's line, put back there every frame
 await page.evaluate(() => {
-    const g = window.__NH, cam = g.camera, d = cam.getWorldDirection(new cam.position.constructor()), P = g.player.pos;
-    const yaw = Math.atan2(d.x, d.z) - 0.05, x = P.x + Math.sin(yaw) * 12, z = P.z + Math.cos(yaw) * 12;
-    let p = g.peds.list.find((q) => q.mode !== 'dead' && q.mode !== 'down');
-    if (p) { p.x = x; p.z = z; p.y = g.world.groundAt(x, z, 500); p.mode = 'idle'; p.speed = 0; window.__assistPed = p; }
+    const g = window.__NH;
+    const p = g.peds.list.find((q) => q.mode !== 'dead' && q.mode !== 'down');
+    if (!p) return;
+    window.__assistPed = p;
+    const put = () => {
+        const cam = g.camera, d = cam.getWorldDirection(new cam.position.constructor()), c = cam.position;
+        const yaw = Math.atan2(d.x, d.z) - 0.035, x = c.x + Math.sin(yaw) * 12, z = c.z + Math.cos(yaw) * 12;
+        const gy = g.world.groundAt(x, z, 500);
+        // (the aim point is 1.25 of the height up: put that point on the camera's line, a little to the side)
+        const h = (p.look && p.look.height) || 1, ty = c.y + d.y * 12;
+        p.x = x; p.z = z; p.y = Math.max(gy, ty - 1.25 * h); p.mode = 'idle'; p.speed = 0;
+    };
+    put();
+    window.__assistTimer = setInterval(put, 16);
 });
 await btn(6, 1); await waitFrames(12);
 const aim = await read(() => ({ aim: window.__NH.input.state.aim, assist: window.__NH.padUi.assistLast }));
@@ -150,24 +160,28 @@ const r1 = await read(() => window.__rumbles.length);
 check(m1 < m0, `RT fires (${m0} -> ${m1} in the magazine)`);
 check(r1 > r0, `a shot buzzes the pad (${r1 - r0} vibration${r1 - r0 === 1 ? '' : 's'})`);
 await btn(6, 0); await waitFrames(3);
-await page.evaluate(() => { const p = window.__assistPed; if (p) { p.mode = 'walk'; } });
+await page.evaluate(() => { clearInterval(window.__assistTimer); const p = window.__assistPed; if (p) { p.mode = 'walk'; } });
 
 // ---------------------------------------------------------------- prompts follow the device
-await page.evaluate(() => window.__NH.ui.hint('E: open the door · G: force it'));
-await waitFrames(2);
-let hintHtml = await read(() => document.getElementById('hint').innerHTML);
+// (the game clears the prompt line every frame when nothing is on offer: set it and read it at once,
+// and hold it for the pictures)
+const hintNow = () => read(() => { const ui = window.__NH.ui; ui.hintKey = null; ui.hint('E: open the door · G: force it'); return document.getElementById('hint').innerHTML; });
+const holdHint = () => page.evaluate(() => { const ui = window.__NH.ui; clearInterval(window.__hintT); window.__hintT = setInterval(() => ui.hint('E: open the door · G: force it'), 5); });
+let hintHtml = await hintNow();
+await holdHint();
 check(/padg[^"]*x-x/.test(hintHtml) && /bump/.test(hintHtml), `with the pad the prompt shows X and RB (${hintHtml.slice(0, 120)})`);
 await shot('prompt-xbox');
 await page.keyboard.press('KeyK');
 await waitFrames(3);
-hintHtml = await read(() => document.getElementById('hint').innerHTML);
+hintHtml = await hintNow();
 check(/<kbd>E<\/kbd>/.test(hintHtml) && /<kbd>G<\/kbd>/.test(hintHtml), `a key press brings the key caps back (${hintHtml.slice(0, 80)})`);
 await shot('prompt-keyboard');
 await page.evaluate(() => { window.__pad.id = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'; });
 await axis(2, 0.6); await waitFrames(3); await axis(2, 0); await waitFrames(3);
-hintHtml = await read(() => document.getElementById('hint').innerHTML);
+hintHtml = await hintNow();
 check(await read(() => window.__NH.input.layout) === 'ps' && /p-square/.test(hintHtml) && /R1/.test(hintHtml), `a PlayStation pad shows square and R1 (${hintHtml.slice(0, 120)})`);
 await shot('prompt-playstation');
+await page.evaluate(() => clearInterval(window.__hintT));
 
 // ---------------------------------------------------------------- the phone (d-pad up held), B puts it away
 await holdMs(12, 520);
@@ -279,7 +293,7 @@ const j1 = await read(() => window.__NH.input.state.jump > 0);
 await btn(3, 0); await waitFrames(2);
 check(e1, 'A now gets in or out');
 check(j1, 'and Y jumps');
-const promptNow = await page.evaluate(() => { const ui = window.__NH.ui; ui.hint('F: get in'); return document.getElementById('hint').innerHTML; });
+const promptNow = await page.evaluate(() => { const ui = window.__NH.ui; ui.hintKey = null; ui.hint('F: get in'); return document.getElementById('hint').innerHTML; });
 check(/p-cross|x-a/.test(promptNow), `the prompt for F shows the moved button (${promptNow.slice(0, 90)})`);
 await page.evaluate(() => { const g = window.__NH; g.input.bindKey('start', 'KeyP'); g.ui.changed('keyBinds'); });
 await page.keyboard.press('KeyP'); await waitFrames(1);
