@@ -101,6 +101,11 @@ if (await read(() => window.__NH.mode !== 'drive')) {
     await until(() => window.__NH.mode === 'drive', 60000);
 }
 await waitFrames(5);
+// L3 in a car looks back (before driving off: a crash could throw the player out)
+await btn(10, 1); await waitFrames(4);
+const lb = await read(() => ({ rig: !!window.__NH.rig.lookBack, key: window.__NH.input.down('KeyB'), mode: window.__NH.mode, device: window.__NH.input.lastDevice }));
+await btn(10, 0); await waitFrames(3);
+check(lb.rig && lb.key, `L3 in a car looks back (${JSON.stringify(lb)})`);
 await btn(7, 1); await waitFrames(25);
 const c1 = await car();
 check(c1 && c1.fwd > 2, `RT accelerates the car (${c1 && c1.fwd.toFixed(1)} m/s)`);
@@ -108,15 +113,6 @@ await btn(7, 0.4); await axis(0, -0.8); await waitFrames(10); await axis(0, 0); 
 const c2 = await car();
 check(c2 && Math.abs(wrap(c2.head - c1.head)) > 0.03, `the left stick steers (${c1.head.toFixed(2)} to ${c2.head.toFixed(2)})`);
 await btn(7, 0);
-// (the steering may have ended in a crash that threw the player out: back into a car)
-if (await read(() => window.__NH.mode !== 'drive')) {
-    await page.evaluate(() => { const g = window.__NH, P = g.playerPos(); let best = null, bd = 1e9; for (const v of g.vehicles) { if (v.type && v.type !== 'car') continue; const d = Math.hypot(v.group.position.x - P.x, v.group.position.z - P.z); if (d < bd) { bd = d; best = v; } } if (best) g.enterVehicle(best, true); });
-    await until(() => window.__NH.mode === 'drive', 60000); await waitFrames(3);
-}
-await btn(10, 1); await waitFrames(4);
-const lb = await read(() => ({ rig: !!window.__NH.rig.lookBack, key: window.__NH.input.down('KeyB'), mode: window.__NH.mode, device: window.__NH.input.lastDevice }));
-await btn(10, 0); await waitFrames(3);
-check(lb.rig && lb.key, `L3 in a car looks back (${JSON.stringify(lb)})`);
 const crash0 = await read(() => window.__rumbles.length);
 await page.evaluate(() => window.__NH.rig.addShake(0.9));
 await waitFrames(2);
