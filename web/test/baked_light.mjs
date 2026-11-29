@@ -129,7 +129,19 @@ try {
                 const buf = await page.screenshot({ type: 'jpeg', quality: 86, timeout: 900000, ...(SHOTS ? { path: path.join(outDir, `bake${tag}_${place}_${h}_${on ? 'after' : 'before'}.jpg`) } : {}) });
                 res[on] = { ...st, luma: await luma(buf) };
             }
-            await page.evaluate(() => { window.__NH.timeScale = 0; });
+            // the time of a frame, bake off and on, alternated (software rendering: the graphics work is done by the processor,
+            // so the difference is a rough measure of what the bake adds per pixel; not a figure for a real graphics chip)
+            const ms = { 0: [], 1: [] };
+            for (let rep = 0; rep < 3; rep++) for (const on of [0, 1]) {
+                await page.evaluate((on) => { window.__NH_BAKE.BAKE.uBkOn.value = on; }, on);
+                await waitFrames(2);
+                const t = await page.evaluate(async () => { const g = window.__NH, f0 = g.stats.frames, t0 = performance.now(); while (g.stats.frames < f0 + 8) await new Promise((r) => setTimeout(r, 5)); return (performance.now() - t0) / 8; });
+                ms[on].push(t);
+            }
+            const med = (a) => a.slice().sort((x, y) => x - y)[1];
+            res[0].frameMs = +med(ms[0]).toFixed(1); res[1].frameMs = +med(ms[1]).toFixed(1);
+            console.log(`[bake] ${place} ${h}: frame time (software rendering) bake off ${res[0].frameMs} ms, on ${res[1].frameMs} ms`);
+            await page.evaluate(() => { window.__NH.timeScale = 0; window.__NH_BAKE.BAKE.uBkOn.value = 1; });
             const row = { place, hour: h, before: res[0], after: res[1] };
             rows.push(row);
             console.log(`[bake] ${place} ${h}: draws ${res[0].calls} -> ${res[1].calls}, triangles ${res[0].tris} -> ${res[1].tris}, scene script ms ${res[0].sceneCpu} -> ${res[1].sceneCpu}, brightness all ${res[0].luma.all} -> ${res[1].luma.all}, lower third ${res[0].luma.low} -> ${res[1].luma.low}, buildings drawn ${res[1].boxes}`);

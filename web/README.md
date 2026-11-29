@@ -57,6 +57,7 @@ when it tries to save.
 | F1 | frames per second, draw calls, triangles | |
 | T | the phone: out and away (see "The phone"). While it is out: arrows or W A S D move, Enter chooses, Backspace goes back, Esc puts it away | the same |
 | [ / ] | an hour earlier / later (Y is still "later"; T was "earlier" until the phone took it) | |
+| F2 | photo mode (also the phone's Photo Mode app): the game stops and the camera is free (see "Photo mode") | the same |
 
 Flying: W / S throttle, Up / Down arrows nose down / up, A / D roll, Q / E rudder.
 A gamepad works too (standard mapping): RT / LT accelerate and brake, left stick steers
@@ -1551,6 +1552,26 @@ found, and what was done:
   the Coral Beach strip, a suburb and a country road by day, at dusk and at night
   (`web/test/shots/night_<level>_<place>_<hour>.jpg`), the lamps lit and the signs drawn,
   and the programs at the start of play and after a day and night (they must be equal).
+
+### Baked building light (round 12: `world/bakelight.js`, `test/baked_light.mjs`)
+
+Light worked out once per chunk when its buildings are put on screen, stored in two
+per-instance numbers of the buildings' one instanced mesh (`aBake`, `aBakeB`: the
+buildings' "vertex colours"), and read by both facade materials (`world/pbr/facade.js`,
+`world/buildings.js`) with a few instructions a pixel. No new draw call, pass or texture.
+
+| What | Worked out | Drawn |
+| --- | --- | --- |
+| Street canyon | per wall: the building across (height, distance) | the sky a point of the wall sees: the foot of a narrow street darker, tops open (ambient light only) |
+| Inside corners | per wall: another building against its left or right end | a dark crease down the corner |
+| Ground line, under the eaves | (from the wall's size) | soft shade at the foot and under the roof's edge |
+| Bounce | per wall: street, grass, sand or water in front | by day the sun off the ground tints the lower floors (warm, green, bright, cool) |
+| Lamp pools | per wall: the nearest street lamp (place, height, strength, sodium / LED / mixed) | at night a pool of the lamp's colour on the facade, for every lamp of the map |
+| Night glow by type | (a table by facade style) | lit lobbies on offices and towers, coloured uplights on Art Deco and hotels, a porch light by a house's front door, a wall lamp on sheds |
+
+`render/nightlights.js` feeds it three shared uniforms every frame (the sun's light for the
+bounce, the night for the lamps). `BAKE.uBkOn.value = 0` draws the look of before (a uniform:
+nothing is compiled). Measured in `REPORT-sbs-r12-look.md`.
 
 ### Very low, and the automatic tuner
 
@@ -4671,6 +4692,31 @@ Not verified: the size of the effect in Chrome and Edge on Windows (measured her
 Chromium 153 on Linux: the headless shell, and the full browser with a profile on disk).
 
 ## Soft-body vehicle physics (on by default)
+## Photo mode (round 12: `game/photomode.js`, `test/photomode.mjs`)
+
+**F2** in play (or the phone's **Photo Mode** app) stops the game (state `photo`: the world
+gets no time, the HUD hides, the sound is muted) and frees the camera within 40 m of the
+player and above the ground. **F2** or **Esc** goes back.
+
+| Keyboard and mouse | |
+| --- | --- |
+| W A S D, E / Space, Q / Ctrl | move, up, down (Shift faster, Alt slower) |
+| drag on the picture, arrows | look round |
+| Z / C, R | roll, level again |
+| wheel, + / - | zoom (field of view 10 to 100 degrees) |
+| Enter | take the picture: a PNG download (cut to the frame's shape) and a copy in the phone's gallery |
+| H | hide the panel |
+
+The panel: six original looks (Natural, Golden Hour, Neon Noir, Faded Print, Silver, Pastel
+Coast), frames (cinema 2.39:1, 1.85:1, 4:3, square, instant print, film border), exposure,
+field of view, depth of field (auto focus on the middle of the picture or a distance), vignette,
+grain, the time of day and the weather (a preview: put back on the way out; refused during a
+mission or an activity), the game's HUD on or off, **Take picture**, **Post** (to the phone's
+Instagram), **Exit**. The dressing is one full-screen pass of its own after the frame (the
+scene's depth for the blur), made the first time photo mode opens and run only while it is on.
+For a controller: `game.photo.control({ moveX, moveY, up, lookX, lookY, roll, zoom })` every
+frame, and `shutter()`, `toggle()`, `exit()`, `cycle('look' | 'frame', 1)`, `panelHidden`.
+
 ## The interface
 
 One look for every screen and the HUD, defined once in `web/src/style.css`: a coast at
