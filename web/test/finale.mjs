@@ -236,24 +236,25 @@ check('rewards', 'the money, a home and the unique car are given once; free roam
 // Pictures for the report (NH_SHOTS=dir): the board, a call card, the end screen.
 if (SHOTS) check('shots', 'pictures of the board, a phone call and the end of the story', async () => {
     fs.mkdirSync(SHOTS, { recursive: true });
-    await page.setViewportSize({ width: 960, height: 540 });
+    await page.setViewportSize({ width: 800, height: 450 });
+    const shot = async (name) => { await ev(() => { const g = window.__NH; g.noDraw = false; g.frame(); }); await page.screenshot({ path: path.join(SHOTS, name), type: 'jpeg', quality: 85, timeout: 180000 }); await ev(() => { window.__NH.noDraw = true; }); };
     await fresh();
     await setup({ prep: ['fp_tunnel', 'fp_inside', 'fp_wheels'], flags: { c1_split: 'even', c1_wash: 'burn', c1_lead: 'quiet' } });
-    await ev(() => { const g = window.__NH; g.noDraw = false; g.finale.board(); g.finale.choose('plan', 'inside'); g.finale.boardUi.render(); g.frame(); });
-    await page.screenshot({ path: path.join(SHOTS, 'board.jpg'), type: 'jpeg', quality: 85 });
+    await ev(() => { const g = window.__NH; g.finale.board(); g.finale.choose('plan', 'inside'); g.finale.boardUi.render(); g.frame(); });
+    await shot('board.jpg');
     await ev(() => { const g = window.__NH; g.finale.boardUi.close(); g.missions.state.done = {}; });
     await fresh();
     await ev((before) => { const g = window.__NH, M = g.missions; for (const id of before.slice(0, 17)) M.state.done[id] = { n: 1, best: 1 }; M.start('c1_marked'); for (let k = 0; k < 40; k++) g.frame(); }, BEFORE);
-    await page.screenshot({ path: path.join(SHOTS, 'call.jpg'), type: 'jpeg', quality: 85 });
+    await shot('call.jpg');
     await ev(() => { const g = window.__NH, M = g.missions; for (let r = 0; r < 4 && M.current && M.current.o.def.type !== 'photo'; r++) { M.auto(); for (let k = 0; k < 12; k++) g.frame(); } for (let k = 0; k < 30; k++) g.frame(); });
-    await page.screenshot({ path: path.join(SHOTS, 'photo.jpg'), type: 'jpeg', quality: 85 });
+    await shot('photo.jpg');
     await fresh();
     await setup({ flags: { c1_split: 'even', c1_wash: 'burn', c1_mercy: 'hand' } });
     await ev(() => { const g = window.__NH; g.noDraw = true; const F = g.finale; F.choose('plan', 'tunnel'); F.choose('esc', 'car'); F.go(); });
-    await ev(() => { const g = window.__NH, M = g.missions; for (let r = 0; r < 260 && M.current && !M.current.failed; r++) { M.auto(); for (let k = 0; k < 12; k++) { g.frame(); if (!M.current) break; } } g.noDraw = false; g.frame(); });
-    await page.screenshot({ path: path.join(SHOTS, 'ending.jpg'), type: 'jpeg', quality: 85 });
-    await ev(() => { const g = window.__NH, M = g.missions; if (M.screens.endShown) M.screens.endAct('ok'); g.noDraw = false; g.phone.show('story'); g.frame(); });
-    await page.screenshot({ path: path.join(SHOTS, 'phone_story.jpg'), type: 'jpeg', quality: 85 });
+    await ev(() => { const g = window.__NH, M = g.missions; for (let r = 0; r < 260 && M.current && !M.current.failed; r++) { M.auto(); for (let k = 0; k < 12; k++) { g.frame(); if (!M.current) break; } } });
+    await shot('ending.jpg');
+    await ev(() => { const g = window.__NH, M = g.missions; if (M.screens.endShown) M.screens.endAct('ok'); g.phone.show('story'); });
+    await shot('phone_story.jpg');
     await ev(() => { const g = window.__NH; g.phone.hide(); g.noDraw = true; });
     await page.setViewportSize({ width: 480, height: 270 });
     return null;

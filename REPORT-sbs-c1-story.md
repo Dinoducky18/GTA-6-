@@ -137,25 +137,36 @@ Who to trust (chapter 3) decides who betrays the crew in chapter 4; quiet or lou
 
 | # | Check | Result | Detail |
 | --- | --- | --- | --- |
-| 8.1.1 | register | RESULT_REGISTER | Acts, missions, markers, phone app; chapter 1 locked until Last Light and Corbel Savings |
-| 8.1.2 | chapters | RESULT_CHAPTERS | Each of the 5 chapters started, played through by script, saved, a new game started, the save loaded: done and its choice came back |
-| 8.1.3 | choices | RESULT_CHOICES | The other option of every choice also plays through; Tomas comes back after the Last Light ending |
-| 8.1.4 | resume | RESULT_RESUME | Chapter 3 saved at its roof checkpoint (step 4), reloaded, resumed at step 4 and finished |
-| 8.1.5 | prep | RESULT_PREP | Each prep job plays through and opens its part of the board |
-| 8.1.6 | phone | RESULT_PHONE | The Story app lists the chapters, shows Resume with a badge, replays a finished chapter |
+| 8.1.1 | register | Pass | Acts, missions, markers, phone app; chapter 1 locked until Last Light and Corbel Savings |
+| 8.1.2 | chapters | Pass | Each of the 5 chapters started, played through by script, saved, a new game started, the save loaded: done and its choice came back |
+| 8.1.3 | choices | Pass | The other option of every choice also plays through; Tomas comes back after the Last Light ending |
+| 8.1.4 | resume | Pass | Chapter 3 saved at its roof checkpoint (step 4), reloaded, resumed at step 4 and finished |
+| 8.1.5 | prep | Pass | Each prep job plays through and opens its part of the board |
+| 8.1.6 | phone | Pass | The Story app lists the chapters, shows Resume with a badge, replays a finished chapter |
 
 ### 8.2 `web/test/finale.mjs` (lite build)
 
 | # | Check | Result | Detail |
 | --- | --- | --- | --- |
-| 8.2.1 | board | RESULT_BOARD | Only opened ways can be chosen; the helicopter is off; the marker opens the board; Start runs the job as planned; no prep job keeps it locked |
-| 8.2.2 | plans | RESULT_PLANS | Tunnel/car, loud/boat, inside/car and tunnel/helicopter (falls back to car) all played through; crew switched (Tomas, Dez, Lena, Mara as the plan needs); slow motion fired |
-| 8.2.3 | endings | RESULT_ENDINGS | Each ending from its choices; a loyal or sour `crewSkills` moves the ending; a malformed one is ignored |
-| 8.2.4 | rewards | RESULT_REWARDS | Money, a home, the car in its garage; free roam; a replay gives no second car; all of it after a save and load |
+| 8.2.1 | board | Pass | Only opened ways can be chosen; the helicopter is off; the marker opens the board; Start runs the job as planned; no prep job keeps it locked |
+| 8.2.2 | plans | Pass | Tunnel/car, loud/boat, inside/car and tunnel/helicopter (falls back to car) all played through; crew switched (Tomas, Dez, Lena, Mara as the plan needs); slow motion fired |
+| 8.2.3 | endings | Pass | Each ending from its choices; a loyal or sour `crewSkills` moves the ending; a malformed one is ignored |
+| 8.2.4 | rewards | Pass | Money, a home, the car in its garage; free roam; a replay gives no second car; all of it after a save and load |
 
 ### 8.3 Regression (lite build)
 
-REGRESSION_TABLE
+Each test was run on this branch's lite build. Where something failed, the same test was run on a lite build of the base branch (`sbs-int-r10`, unchanged) to see whether the failure is new.
+
+| # | Test | This branch | Base branch | Verdict |
+| --- | --- | --- | --- | --- |
+| 8.3.1 | `reload` | Pass (exit 0) | not needed | OK |
+| 8.3.2 | `missions` | 6 of 6 (exit 0). The first run failed "starts": the new phone-call step had no place or route, and this test asks every mission's first objective for both. Fixed: the call now routes to the next objective while it plays | not needed | OK |
+| 8.3.3 | `heists` | 7 of 8 on the first run, 8 of 8 on a rerun of the failing check | Same check fails the same way ("the job did not reach the getaway: Into the bank") | Existing, intermittent; not caused by this work |
+| 8.3.4 | `crew4` | 5 of 6 (quiet, armoured, revive, switch, orders, save run; "quiet" fails: the AI does not tie up the guard). The first run was cut off by my 30-minute cap, so 8 checks there did not really run | 4 of 6 on the same checks ("quiet" and "orders" fail) | Existing (the crew AI's fights are random, as the round 8 report says); not caused by this work |
+| 8.3.5 | `crewcall` | 6 of 7 ("getaway": the AI escape lost the stars in 0 of 3 runs) | not run | Known open item from the round 9 report (its section 10.0); not caused by this work |
+| 8.3.6 | `phone` | Pass on the messages part when rerun. The first run failed because the test lists the apps it allows by name, and the new Story app was not in that list. Added "story" to it (a one-word change in `web/test/phone.mjs`, as earlier pieces did for theirs). Two message checks failed once because a random job message arrived just after the test's own message | 1 failure on the base build too ("the open mission did not announce itself with a waypoint") | OK after the test update; the message checks are timing-sensitive |
+| 8.3.7 | `stores` | Pass (exit 0) | not needed | OK |
+| 8.3.8 | `keys` | Pass (exit 0) | not needed | OK |
 
 ### 8.4 Full build
 
@@ -163,7 +174,15 @@ FULL_BUILD
 
 ## 9.0 Pictures
 
-PICTURES
+Taken by `NH_SHOTS=web/test/shots/c1-story node web/test/finale.mjs shots` (lite build, software drawing, so the picture is plainer than on a graphics card).
+
+| # | Picture | What it shows |
+| --- | --- | --- |
+| 9.1 | `web/test/shots/c1-story/board.jpg` | The final heist's board: the way in (inside job chosen, loud locked with "Prep job first"), the crew's wish from chapter 5 |
+| 9.2 | `web/test/shots/c1-story/call.jpg` | Chapter 1 opening: Hester's phone call (caller card at top right, subtitle with her name), the chapter title, the tip, the route already set |
+| 9.3 | `web/test/shots/c1-story/photo.jpg` | Chapter 1's photo step: the objective line and the marker for the handover |
+| 9.4 | `web/test/shots/c1-story/ending.jpg` | The end screen: the home, the ending "Open Water", the take and share, the Afterlight GT in the garage, free roam |
+| 9.5 | `web/test/shots/c1-story/phone_story.jpg` | The phone's Story app after the ending: every chapter offered for replay |
 
 ## 10.0 Open questions
 
