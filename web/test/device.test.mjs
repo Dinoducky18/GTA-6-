@@ -8,7 +8,7 @@
 // tier chooses. web/test/smoke.mjs runs this table too before it opens the browser.
 
 import { fileURLToPath } from 'node:url';
-import { classifyRenderer, cleanRendererName, baseTier, refineTier, settingsForTier, describeDevice, touchOnly, TIERS, BENCH_BUDGET_MS } from '../src/core/device.js';
+import { classifyRenderer, cleanRendererName, baseTier, refineTier, tierCeiling, settingsForTier, describeDevice, touchOnly, TIERS, BENCH_BUDGET_MS } from '../src/core/device.js';
 
 // [renderer string, kind, tier, cleaned name (optional)]
 export const RENDERERS = [
@@ -160,6 +160,15 @@ export function runDeviceTests(log = () => {}) {
     eq(baseTier({ ...laptop, renderer: '' }).tier, 2, 'hidden renderer, ordinary laptop');
     eq(baseTier({ ...laptop, renderer: '', cores: 16 }).tier, 3, 'hidden renderer, big machine');
     eq(baseTier({ renderer: 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)', cores: 4 }).tier, 0, 'SwiftShader');
+
+    // ---- (PERF r12) the ceiling: a measurement never lifts a weak machine to Ultra
+    eq(tierCeiling({ ...laptop, renderer: rtx }), 5, 'RTX 3060, 8 threads, 8 GB: Ultra allowed');
+    eq(tierCeiling(laptop), 4, 'Iris Xe laptop: never Ultra, however fast it measures');
+    eq(tierCeiling({ ...laptop, renderer: rtx, memory: 4 }), 3, 'RTX with 4 GB: Medium at most');
+    eq(tierCeiling({ ...laptop, renderer: rtx, cores: 6 }), 4, 'RTX with 6 threads: High at most');
+    eq(tierCeiling({ ...laptop, renderer: '', cores: 16 }), 4, 'hidden chip: High at most');
+    eq(tierCeiling({ renderer: 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)', cores: 4 }), 0, 'SwiftShader: Very low');
+    eq(Math.min(tierCeiling(laptop), refineTier(baseTier(laptop).tier, BENCH_BUDGET_MS * 0.1)), 4, 'Iris Xe that measures very fast: held at High');
 
     // ---- the measurement decides
     const B = BENCH_BUDGET_MS;

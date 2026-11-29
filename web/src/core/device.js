@@ -199,6 +199,29 @@ export function baseTier(info) {
     return { tier, cls, why };
 }
 
+// PERF r12: the highest tier this device may be given whatever a measurement says. A short
+// measurement of the city behind the title screen can be flattering (a cool chip, an empty
+// street), and Ultra needs memory as much as speed (the full build at Ultra holds several
+// GB), so Ultra is only for a machine that is proven strong on every count: a graphics chip
+// named as tier 4 or 5, 8 or more processor threads, 8 GB of memory or more (or not said,
+// with a chip named as tier 5), not a phone or tablet. The other limits are baseTier's.
+export function tierCeiling(info, cls = classifyRenderer(info.renderer)) {
+    if (cls.kind === 'software') return 0;
+    let t = 5;
+    if (info.cores > 0 && info.cores <= 2) t = Math.min(t, 1);
+    else if (info.cores > 0 && info.cores <= 4) t = Math.min(t, 4);
+    if (info.memory > 0 && info.memory <= 2) t = Math.min(t, 1);
+    else if (info.memory > 0 && info.memory <= 4) t = Math.min(t, 3);
+    if (info.maxTexture > 0 && info.maxTexture < 4096) t = Math.min(t, 0);
+    else if (info.maxTexture > 0 && info.maxTexture < 8192) t = Math.min(t, 1);
+    if (info.mobile || info.touchOnly) t = Math.min(t, 2);
+    const strongChip = cls.tier >= 4 && cls.kind !== 'unknown';
+    const enoughMemory = info.memory >= 8 || (!(info.memory > 0) && cls.tier >= 5);
+    const enoughCores = info.cores >= 8 || (!(info.cores > 0) && cls.tier >= 5);
+    if (!(strongChip && enoughMemory && enoughCores)) t = Math.min(t, 4);
+    return t;
+}
+
 // The measured frame time decides. ms is what a frame of the city took at the settings
 // of `tier` (drawing only: no traffic, people or physics), so a frame has to fit in 60 %
 // of the 22.2 ms that 45 frames a second allow. A tier up costs roughly twice as much.

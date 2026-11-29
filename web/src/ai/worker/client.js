@@ -12,6 +12,7 @@
 
 import { Brain, IN, OUT, graphOf } from './brain.js';
 import './traffic_worker.js';
+import { workersAllowed, threads } from '../../core/threads.js';
 
 const ENTRY = 'ai/worker/traffic_worker.js';
 
@@ -38,7 +39,9 @@ export class BrainClient {
         this.snaps = [[], []];        // the agents of each posted set, by index
         this.seq = 0;
         this.stats = { posted: 0, answered: 0, workerMs: 0, localMs: 0, mode: 'main', lag: 0 };
-        if (worker && typeof Worker !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined') {
+        // (PERF r12: the shared switch and the threads report, core/threads.js)
+        threads.add('traffic decisions', () => ({ mode: this.worker && this.ready ? 'worker' : 'main', ms: this.worker && this.ready ? this.stats.workerMs : this.stats.localMs }));
+        if (worker && workersAllowed()) {
             try {
                 const src = workerSource();
                 if (src) {

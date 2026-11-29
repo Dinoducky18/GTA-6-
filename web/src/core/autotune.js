@@ -9,7 +9,7 @@
 // from then on; "Detect my device" clears the marks. core/device.js holds the rules and
 // needs no browser; this file is the browser half.
 
-import { baseTier, refineTier, settingsForTier, describeDevice, touchOnly, DEVICE_VERSION, TUNED_KEYS, QUALITY_ORDER } from './device.js';
+import { baseTier, refineTier, settingsForTier, describeDevice, touchOnly, tierCeiling, DEVICE_VERSION, TUNED_KEYS, QUALITY_ORDER } from './device.js';
 import { QUALITY, saveSettings, qualityOf } from './settings.js';
 import { FloorGovernor, FLOOR_FPS, STEPS, floorMode, floorTarget } from './floor.js';
 
@@ -130,7 +130,9 @@ export class AutoTune {
         const s = this.settings;
         const b = baseTier(this.info);
         const from = ms > 0 && this.benchTier !== null ? this.benchTier : b.tier;
-        const tier = ms > 0 ? refineTier(from, ms, s.fpsCap > 0 ? s.fpsCap : 60) : b.tier;
+        // (PERF r12: a measurement may lift the tier, never past what the device is allowed: no Ultra on a weak machine)
+        const ceiling = tierCeiling(this.info, b.cls);
+        const tier = Math.min(ceiling, ms > 0 ? refineTier(from, ms, s.fpsCap > 0 ? s.fpsCap : 60) : b.tier);
         const want = settingsForTier(tier, this.info);
         for (const k of TUNED_KEYS) if (!s.manual[k]) s[k] = want[k];
         const chosen = {};
@@ -138,7 +140,7 @@ export class AutoTune {
         s.device = {
             v: DEVICE_VERSION, raw: this.info.renderer, name: b.cls.name, kind: b.cls.kind, approx: b.cls.approx,
             cores: this.info.cores, memory: this.info.memory, base: b.tier, tier, ms: ms > 0 ? Math.round(ms * 10) / 10 : 0,
-            why: b.why, chosen, stepped: null,
+            why: b.why, chosen, stepped: null, ceiling,
         };
         this.benchTier = tier;
         saveSettings(s);
@@ -190,6 +192,24 @@ export class AutoTune {
         const ms = await this.measure();
         this.choose(ms);
         this.apply();
+    }
+
+    // PERF r12: the "Recommended" button. Every tuned setting back to what this device is
+    // recommended, at once, from the measurement already made (no new measurement: that is
+    // "Detect my device"). The marks of hand-made changes are cleared for those settings
+    // only, since the player asked for this; the frame floor goes back to Gentle and its
+    // steps are given back. Returns what was chosen.
+    recommend() {
+        const s = this.settings, d = s.device;
+        for (const k of TUNED_KEYS) delete s.manual[k];
+        s.frameFloor = 'gentle';
+        this.floor.load({ level: 0 });
+        if (this.game) this.game.applyFloor(this.floor.knobs, 0);
+        if (d) { d.stepped = null; d.rung = 0; }
+        const r = this.choose(d && d.ms > 0 ? d.ms : 0);
+        this.apply();
+        if (this.game && this.game.ui) this.game.ui.message('Recommended settings for this device applied.', 4);
+        return r;
     }
 
     apply() {
@@ -524,6 +544,13 @@ export class AutoTune {
         b.textContent = 'Detect my device';
         b.addEventListener('click', () => { this.detect(); });
         buttons.appendChild(b);
+        // (PERF r12) the recommended settings at once, from the measurement already made
+        const rb = document.createElement('button');
+        rb.type = 'button'; rb.id = 'btn-recommended';
+        rb.textContent = 'Recommended';
+        rb.title = 'Picture quality, resolution, shadows, draw distance, traffic and people back to what suits this device';
+        rb.addEventListener('click', () => { if (!this.bench) this.recommend(); });
+        buttons.appendChild(rb);
         if (s.device && s.device.stepped) {
             const u = document.createElement('button');
             u.type = 'button'; u.id = 'btn-undostep';

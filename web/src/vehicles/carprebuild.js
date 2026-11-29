@@ -15,6 +15,7 @@ import { unpackModel } from './carpack.js';
 import { buildKit, unpackKit } from './bodykit.js';
 import './carworker.js';
 import { carAoTable } from './carao.js';
+import { workersAllowed, threads } from '../core/threads.js';
 
 const ENTRY = 'vehicles/carworker.js';
 
@@ -44,7 +45,7 @@ class Prebuild {
     start() {
         if (this.tried) return;
         this.tried = true;
-        if (!this.useWorker || typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined') return;
+        if (!this.useWorker || !workersAllowed()) return;      // (PERF r12: core/threads.js)
         try {
             const src = workerSource();
             if (!src) return;
@@ -149,3 +150,4 @@ class Prebuild {
 }
 
 export const prebuild = new Prebuild();
+threads.add('car bodies', () => ({ mode: prebuild.worker && prebuild.ready ? 'worker' : 'main', built: prebuild.done, onMain: prebuild.syncBuilds, mainMs: Math.round(prebuild.syncMs) }));

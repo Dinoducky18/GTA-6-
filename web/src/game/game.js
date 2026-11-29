@@ -69,6 +69,7 @@ import { CATS } from '../ui/maps.js';
 import { flushSoftCages } from '../vehicles/cage.js';
 import { installSlowMo } from './slowmo.js';     // SLOW-MOTION MOMENTS (round 9)
 import { installCrewCall } from './crewcall.js'; // CREW HEIST CALLS and labels (round 9)
+import { threads } from '../core/threads.js';     // PERF r12: the background threads' report (core/threads.js)
 
 const WAKE_WANT = { whole: false, urgent: true };
 const FIXED = 1 / 120;
@@ -94,6 +95,7 @@ export class Game {
         this.titleAngle = 0;
         this.stats = { frames: 0, avgMs: 16, worst: 0, cpu: 1 };
         this.perf = new Perf();          // where the time of a frame goes (core/perf.js); the pause menu shows its report
+        this.threads = threads;          // PERF r12: which background threads are working (core/threads.js)
         if (this.world) this.world.perf = this.perf;
         this.autoResTimer = 0;
         this.boost = 1;                  // the picture drawn larger than the settings say while the device has room to spare (measure(): boost, main.js: resize)
