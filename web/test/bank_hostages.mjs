@@ -12,6 +12,8 @@
 //          get up and cower again; shot again they die; the crew's loyalty and the heat are asked once
 // shove    a customer shoved by the player (unarmed): knocked down
 // job      a hostage of a crew job (the loud way) shot: down, the crew's loyalty 5 lower each, heat +20
+// (a fall is a ragdoll where the build has human models and the figure is near the camera, as for
+// everyone in the game; otherwise the canned fall)
 // Pictures (1280 x 720 JPEG) in web/test/shots/r12-bank2/. Exit code 1 if a check fails.
 
 import { createRequire } from 'node:module';
@@ -299,11 +301,13 @@ check('shove', 'a customer shoved by the unarmed player: knocked down, then cowe
         const yaw = Math.atan2(1, 0);
         g.player.place(p.x - Math.sin(yaw) * 0.9, p.y, p.z - Math.cos(yaw) * 0.9, yaw);
         g.rig.yaw = yaw;
+        for (let i = 0; i < 6; i++) g.frame();
+        const lod = p.actor.fig.lod;
         const gd = W.gunDef; W.gunDef = null; W.punchT = 0;
         const h0 = window.__hh.hurt;
         W.punch();
         W.gunDef = gd;
-        const s1 = { state: p.state, rag: !!(p.actor && p.actor.rag), canRag: !!(g.people.pool && g.people.pool.humans) };
+        const s1 = { state: p.state, rag: !!(p.actor && p.actor.rag), canRag: !!(g.people.pool && g.people.pool.humans) && lod <= 1, lod };
         for (let i = 0; i < 140; i++) g.frame();
         return { s1, s2: { state: p.state, rag: !!(p.actor && p.actor.rag) }, hurt: window.__hh.hurt - h0 };
     });
@@ -349,10 +353,11 @@ check('job', 'a hostage of a crew job shot: down; the crew 5 loyalty lower each;
         // a shot from a metre and a half above and beside them, straight at the chest
         const ox = h.x + 1.5, oy = h.y + 1.6, oz = h.z + 0.5;
         let dx = h.x - ox, dy = h.y + 0.6 - oy, dz = h.z - oz; const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l;
+        const lod = h.actor.fig.lod;
         const H = W.cast(ox, oy, oz, dx, dy, dz, 10, {});
         const kind = H.kind;
         if (kind === 'hostage') W.impact(H, dx, dy, dz, 30, true);
-        const s1 = { state: h.state, rag: !!(h.actor && h.actor.rag), canRag: !!(g.people.pool && g.people.pool.humans) };
+        const s1 = { state: h.state, rag: !!(h.actor && h.actor.rag), canRag: !!(g.people.pool && g.people.pool.humans) && lod <= 1, lod };
         for (let i = 0; i < 130; i++) g.frame();
         const loy1 = S.mates.map((m) => K.rec(K.keyOf(m)).loyalty);
         return { kind, s1, s2: { state: h.state }, loy0, loy1, hurt: window.__hh.hurt - h0, heat: window.__hh.heat.slice(n0), n: F.crowd.list.length };

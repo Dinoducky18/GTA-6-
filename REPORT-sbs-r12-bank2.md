@@ -33,8 +33,8 @@ Branch `sbs-r12-bank2` (built on `sbs-r12-crew`). Written for a project manager:
 
 | # | Constraint | Effect |
 | --- | --- | --- |
-| 4.1 | No graphics card on the test machine; the game draws in software | Tests run on the "lite" build; pictures are slow to take and long test runs can run out of memory (see 6.3) |
-| 4.2 | The lite build has no human models, so it has no ragdolls: a falling person uses the canned "fall down" pose instead | Hostage falls are proved as ragdolls only on the full build (6.4); on lite the test accepts the canned pose |
+| 4.1 | No graphics card on the test machine; the game draws in software | Tests run on the "lite" build; pictures are slow to take and long test runs can run out of memory (see 6.2.5) |
+| 4.2 | The lite build has no human models, so it has no ragdolls: a falling person uses the canned "fall down" pose instead. In every build, a person far from the camera also gets the canned fall (the game's own rule for everyone) | Hostage falls are proved as ragdolls on the full build (6.3); the test asks for a ragdoll only where the game would give one |
 | 4.3 | "Keep draw calls the same" | The new front wall costs one draw call; one was saved by folding the manager's keycard into the bank's main mesh, so the total is unchanged (11 for a mid-size bank) |
 | 4.4 | One browser at a time | Tests run one after another (about 2.5 hours for the whole list) |
 
@@ -96,7 +96,7 @@ All on the lite build unless stated. "Before" is the previous round's report (`R
 | --- | --- | --- | --- | --- |
 | 6.1.1 | `bank_interiors.mjs` loud: "room taken" | Failed (2 guards left, crew outside) | **Room taken in 6 of 7 runs** (one early run ended with 1 guard left; the diagnostic print in 5.5.2 was added after it, so the cause is not known) `(Needs Discussion)` | Room taken in about 240 frames (8 s). With the bag fix (5.5.2) the whole loud check passed **2 of 2** runs: vault opened, 5 of 5 bags, doors held, take $780,000 |
 | 6.1.2 | `crew4.mjs` loud | Failed (1 guard never reached) | **Passed 1 of 2.** Both runs took the room and passed the job; the second failed the test's cover rule (8.6) | Guards dealt with in 73 and 107 frames; job passed both times ($780,000, four equal shares); crew dealt 1,848 and 1,529 damage, took 46 each time. Cover 27 % of 34 s under fire in run 2, the exposure being at the vault panel, moving and holding the doors (not while clearing) |
-| 6.1.3 | `bank_hostages.mjs` (new) | — | **4 of 4** | Two earlier runs crashed the browser (out of memory) while taking the front-wall picture; fixed in the test (drawing left on; camera placement) |
+| 6.1.3 | `bank_hostages.mjs` (new) | — | **4 of 4** on lite and **4 of 4** on the full build | Two earlier runs crashed the browser (out of memory) while taking the front-wall picture; fixed in the test (drawing left on; camera placement) |
 | 6.1.4 | `ragdoll_real.mjs` (studio, all cases) | Passed | **All passed** | Stairs at rest 4.03 s (was 7.25 s); slope 3.27 s |
 
 ### 6.2 Regression list
@@ -111,15 +111,23 @@ All on the lite build unless stated. "Before" is the previous round's report (`R
 | 6.2.6 | `ragdoll_real.mjs` | **All passed** | Passed | |
 | 6.2.7 | `stores.mjs` | **All passed** | All passed | |
 | 6.2.8 | `keys.mjs` | **All passed** | All passed | |
-| 6.2.9 | Full build boot | RESULT_FULL | Booted | |
+| 6.2.9 | Full build boot | **Booted**, no page errors (87.25 MB after `fetch_assets --profile full`) | Booted | Checked by running `bank_hostages.mjs` on the full build: **4 of 4**, with real ragdoll falls (6.3) |
 
-### 6.3 Measurements
+### 6.3 Hostages on the full build
+
+| # | Case | Result |
+| --- | --- | --- |
+| 6.3.1 | Customer shot 1.5 m from the player | Real ragdoll fall, lying 1 s later, up and cowering 5 s later; second shot kills, body stays down (ragdoll) |
+| 6.3.2 | Customer shoved | Real ragdoll fall, cowering 4.7 s later |
+| 6.3.3 | Job hostage shot, far from the camera | Canned fall (distance rule), back to cowering 4.3 s later; loyalty 60 → 55 for each crew member; heat +20 once |
+
+### 6.4 Measurements
 
 | # | Measure | Value |
 | --- | --- | --- |
-| 6.3.1 | Bank layouts' draw calls (branch, mid, central) | 10 each inside the bank + 1 front wall = 11 (was 11) |
-| 6.3.2 | Bank update cost near a bank | 0.1 ms at the 95th percentile (limit 2 ms) |
-| 6.3.3 | Far from every bank | Nothing of the bank left: 0 meshes, 0 colliders, the city's box back |
+| 6.4.1 | Bank layouts' draw calls (branch, mid, central) | 10 each inside the bank + 1 front wall = 11 (was 11) |
+| 6.4.2 | Bank update cost near a bank | 0.1 ms at the 95th percentile (limit 2 ms) |
+| 6.4.3 | Far from every bank | Nothing of the bank left: 0 meshes, 0 colliders, the city's box back |
 
 ## 7.0 Pictures
 
