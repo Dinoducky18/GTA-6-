@@ -245,10 +245,11 @@ export const FOUR_STEPS = {
             const loud = m.approach === 'loud';
             if (loud) {
                 for (const f of o.guards) if (f.passive) { f.passive = false; f.hold = false; }
-                // SBS round 12b (owner's decision): in a walk-in bank the crew pushes in through the street
-                // door and clears the rooms as a team (also when a quiet job goes loud here)
+                // SBS round 12b (owner's decision): the crew pushes in through the street door and clears the
+                // rooms as a team (also when a quiet job goes loud here); with no walk-in bank (a painted
+                // building), the same drill on the forecourt in front of the door
                 const site = F.siteOf(m);
-                if (site.bank && !o.clear) this.startClear(M, m, o, site);
+                if (!o.clear) this.startClear(M, m, o, site);
                 const left = o.guards.filter((f) => f.alive).length;
                 if (left) { M.note(`Guards: ${left} left`); return; }
                 return 'done';
@@ -274,21 +275,37 @@ export const FOUR_STEPS = {
         // (wherever in the ground floor), then to their posts: the gunman by the street door watching the
         // hostages, the others in the lobby.
         startClear(M, m, o, site) {
-            const g = M.game, F = M.four, S = F.squad, B = site.bank, L = B.L;
+            const g = M.game, F = M.four, S = F.squad, B = site.bank;
             const set = ['gunman', 'inside', 'hacker'].map((r) => [r, S.holder(r)]).filter(([, h]) => h && h !== 'player' && !h.out && !h.car);
-            o.clear = { t: 0, n: set.length };
-            const cl = (u) => Math.max(L.uO + 0.9, Math.min(L.uR - 0.9, u));
-            const side = L.ud + 3 < L.uR - 0.9 ? 1 : -1;          // (the wider side of the door first)
-            const deep = Math.min(L.vC - 1.6, 3.4);
-            const angles = [[cl(L.ud + side * 3.0), Math.min(2.2, deep)], [cl(L.ud - side * 3.0), Math.min(2.4, deep)], [cl(L.ud + side * 0.8), deep]];
-            const inYaw = Math.atan2(B.n.x, B.n.z);
-            const yaws = [inYaw - side * 0.9, inYaw + side * 0.9, inYaw];
-            const gp = S.holder('gunman') === 'player' ? null : site.G;
+            o.clear = { t: 0, n: set.length, inside: !!B };
+            let angles, yaws, entryAt, postAt, side;
+            // (the gunman's guard post as breach.start set it: inside a bank, moved out of the bag carriers' doorway)
+            const gh = S.holder('gunman'), gp = gh && gh !== 'player' ? (gh.task && gh.task.kind === 'guard' ? { x: gh.task.x, z: gh.task.z } : site.G) : null;
+            if (B) {
+                const L = B.L;
+                const cl = (u) => Math.max(L.uO + 0.9, Math.min(L.uR - 0.9, u));
+                side = L.ud + 3 < L.uR - 0.9 ? 1 : -1;          // (the wider side of the door first)
+                const deep = Math.min(L.vC - 1.6, 3.4);
+                angles = [[cl(L.ud + side * 3.0), Math.min(2.2, deep)], [cl(L.ud - side * 3.0), Math.min(2.4, deep)], [cl(L.ud + side * 0.8), deep]].map((q) => B.at(q));
+                const inYaw = Math.atan2(B.n.x, B.n.z);
+                yaws = [inYaw - side * 0.9, inYaw + side * 0.9, inYaw];
+                entryAt = B.at([L.ud, 1.4]);
+                postAt = (i) => B.at([cl(L.ud + (i === 1 ? -side : side) * 2.2), Math.min(deep, 2.8)]);
+            } else {
+                // (the forecourt: out from the door's wall, n pointing to the street)
+                side = 1;
+                const d = Math.max(2.6, site.depth || 6);
+                angles = [site.at(3.0, Math.min(2.4, d * 0.5)), site.at(-3.0, Math.min(2.6, d * 0.5)), site.at(0.8, Math.min(3.6, d * 0.7))];
+                yaws = [site.outYaw - 0.9, site.outYaw + 0.9, site.outYaw];
+                entryAt = site.at(0, 1.2);
+                postAt = (i) => site.at(i === 1 ? -2.2 : 2.2, Math.min(2.8, d * 0.5));
+            }
             const now = g.realTime;
             set.forEach(([role, h], i) => {
-                const a = B.at(angles[i % 3]), e = B.at([L.ud, 1.4]);
-                // (the post afterwards: the gunman on guard by the door; the others in the lobby, covering it)
-                const post = role === 'gunman' && gp ? { x: gp.x, z: gp.z } : B.at([cl(L.ud + (i === 1 ? -side : side) * 2.2), Math.min(deep, 2.8)]);
+                const a = angles[i % 3], e = entryAt;
+                // (the post afterwards: the gunman on guard by the door; the others covering the room)
+                const pp = role === 'gunman' && gp ? gp : postAt(i);
+                const post = { x: pp.x, z: pp.z };
                 h.task = { kind: 'clear', role, i, phase: 'entry', go: now + i * 0.9, entry: { x: e.x, z: e.z }, angle: { x: a.x, z: a.z }, yaw: yaws[i % 3], post, guards: o.guards, x: e.x, z: e.z, t: 0 };
                 h.stacked = false;
             });
