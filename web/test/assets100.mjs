@@ -2,7 +2,7 @@
 //
 //   node web/test/assets100.mjs [--html web/dist/SBS-SandboxSimulator.html]
 //        [--before web/dist/SBS-SandboxSimulator-standard.html] [--quality high] [--shots 1]
-//        [--views city,beach,swamp,keys] [--json out.json] [--minutes 60] [--only before|after] [--settle 12] [--streamwait 600]
+//        [--views city,beach,swamp,keys] [--json out.json] [--minutes 60] [--only before|after] [--settle 12] [--streamwait 600] [--finish 1]
 //
 // For each build (the one before, then the full one; one browser at a time):
 //   size        the file's size in MB
@@ -107,6 +107,12 @@ async function measure(file, tag, full) {
             }, Number(arg('streamwait', 600)) * 1000);
             out.stream = st;
             log(`${tag}: streamed ${st && st.loaded}/${st && st.total} props in ${st && st.seconds} s (${st && st.uploads} textures sent, longest step ${st && st.longestStepMs} ms, at most ${st && st.maxUploadMB} MB sent in one frame, ${st && st.framesOver100ms} of ${st && st.frames} frames over 100 ms)`);
+        }
+        // --finish 1: the rest of the streaming at once (window.__NH_PBR.streamFinish), so that the views have every new prop
+        if (full && arg('finish', '0') !== '0') {
+            const t = Date.now();
+            await page.evaluate(async () => { const P = window.__NH_PBR; for (let k = 0; k < 200 && !P.streamFinish; k++) await new Promise((r) => setTimeout(r, 100)); if (P.streamFinish) await P.streamFinish(); });
+            log(`${tag}: the rest of the props read at once (--finish) in ${((Date.now() - t) / 1000).toFixed(1)} s`);
         }
         out.heapInPlayMB = await heap();
         const mem = await page.evaluate(() => {

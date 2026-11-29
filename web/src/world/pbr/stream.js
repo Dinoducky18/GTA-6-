@@ -26,8 +26,30 @@ export function streamInit(P) {
     P.extrasReady = ids.length === 0;
 }
 
+// Everything at once (for the automated tests, which run at a few seconds a frame):
+// window.__NH_PBR.streamFinish() reads every model left, sends its pictures to the card
+// and gives the chunks in full detail their new props, then the per-frame path has
+// nothing left to do.
+export async function streamFinish(city, P) {
+    const S = P.stream;
+    if (!S) return;
+    while (S.busy) await new Promise((r) => setTimeout(r, 20));
+    while (S.ids.length) {
+        const id = S.ids.shift();
+        const before = new Set(Object.keys(P.models));
+        try { await loadLazyModel(id, P.tier, P.models); } catch (e) { console.warn(`model ${id} could not be read: ${e.message}`); }
+        for (const name of Object.keys(P.models)) if (!before.has(name)) for (const lod of P.models[name].lods) for (const mat of [].concat(lod.material)) for (const k of TEX_KEYS) if (mat && mat[k]) S.textures.push(mat[k]);
+        S.loaded++;
+    }
+    for (const t of S.textures.splice(0)) { if (city.renderer && city.renderer.initTexture) { try { city.renderer.initTexture(t); } catch (e) { /* on first use */ } } S.uploads++; }
+    if (!S.ready) { S.ready = true; S.done = performance.now(); P.extrasReady = true; releaseAssets(); }
+    for (const ch of city.live.values()) if (!ch.pbrExtraDone && ch.pbrIds) extraChunk(city, P, ch);
+    S.redressed = true;
+}
+
 export function streamTick(city, P) {
     const S = P.stream;
+    if (S && !P.streamFinish) P.streamFinish = () => streamFinish(city, P);
     if (!S || (S.ready && S.redressed)) return;
     const t0 = performance.now();
     if (!S.started) S.started = t0;

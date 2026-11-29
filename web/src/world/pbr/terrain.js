@@ -90,12 +90,21 @@ export function paintSplat(plan, content, zones, size = 2048) {
     const toPx = (x, z) => [(x - WORLD.x0) / (WORLD.x1 - WORLD.x0) * W, (z - WORLD.z0) / (WORLD.z1 - WORLD.z0) * H];
     for (let m = 0; m < 4; m++) {
         sctx[m].putImageData(imgs[m], 0, 0);
+        if (m === 3) {
+            // (the region map is slow, smooth data: kept at its painted quarter size, filtered by the card)
+            const t = new THREE.CanvasTexture(small[3]);
+            t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false;
+            t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+            noteTexture(w, h, 1, false);
+            out.push(t);
+            continue;
+        }
         const c = document.createElement('canvas');
         c.width = W; c.height = H;
         const ctx = c.getContext('2d');
         ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(small[m], 0, 0, W, H);
-        for (const gr of m === 3 ? [] : content.grounds()) {
+        for (const gr of content.grounds()) {
             const lot = LOT[gr.type];
             if (!lot) continue;
             const col = lot[m] || [0, 0, 0];
