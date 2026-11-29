@@ -20,7 +20,8 @@
 //   fidelity  the ground the cars stand on (groundAt) against the road and terrain meshes that are drawn
 //
 // Settings for the run (the environment): NH_Q = verylow | low | high (default low), NH_SOFT = 0 | 1
-// (soft bodies, default 1), NH_KINDS = a comma list of models to use instead of the catalogue,
+// (soft bodies, default 1), NH_KMH = a comma list of speeds for `straight` (default 50,100,150), NH_DEBUG150 = 1 prints a
+// trace of `straight` (frame length, speed, roll, the soft-body worker's queue and the car's place in its ground patch), NH_KINDS = a comma list of models to use instead of the catalogue,
 // NH_SHOTS = 1 for screenshots (written to web/test/shots/cars_ground/), NH_JSON = a path to write the rows to.
 // Exit code 1 when a limit (below) is broken, on a page error, on any network request.
 //

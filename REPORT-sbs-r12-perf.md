@@ -5,7 +5,7 @@
 | Piece | Performance: background threads, automatic best settings, memory, the 150 km/h wobble |
 | Branch | `sbs-r12-perf` (based on `sbs-int-r10`) |
 | Test machine | No graphics card (software renderer "SwiftShader"), 4 processor threads, 15 GB memory, shared with other work |
-| Overall status | Partly done: settings and the high-speed wobble are delivered; memory and thread gains are small; two items are flagged `(Needs Discussion)` |
+| Overall status | Partly done. Delivered: Recommended button, no-Ultra ceiling, worker switch and report, glass fix, ground-grid fix and stability control. Small gains only: memory (−22 to −156 MB) and main-thread time. No new system moved to a worker. Still open: the muscle car and van at 150 km/h |
 
 ---
 
@@ -140,19 +140,19 @@ The peak here (3.2–5.7 GB) is below the 5–7 GB seen before at High, but it i
 
 | # | Test | Result | Notes |
 | --- | --- | --- | --- |
-| 7.1 | `device.test.mjs` (with 7 new ceiling checks) | REGRESSION_DEVICE | |
+| 7.1 | `device.test.mjs` (with 7 new ceiling checks) | Passed | 110 renderer strings and all tier rules |
 | 7.2 | `softbody.test.mjs` (physics, plain node) | Passed (0 failed checks, 27 s) | Run after the physics changes |
-| 7.3 | `perf_threads.mjs tune same` (new) | REGRESSION_PTS | Recommended, ceiling, hand-made settings kept; game the same with and without workers |
+| 7.3 | `perf_threads.mjs tune same` (new) | Passed (2 min) | Recommended, ceiling, hand-made settings kept; game the same with and without workers |
 | 7.4 | `perf_threads.mjs cpu`, `mem` (new) | Ran (numbers in 6.1, 6.2) | |
-| 7.5 | `reload` | REGRESSION_RELOAD | |
-| 7.6 | `heists` | REGRESSION_HEISTS | |
-| 7.7 | `crew4` | REGRESSION_CREW4 | |
-| 7.8 | `stores` | REGRESSION_STORES | |
-| 7.9 | `keys` | REGRESSION_KEYS | |
-| 7.10 | `miami --quality low --shots 0` | REGRESSION_MIAMI | |
-| 7.11 | `upscale` | REGRESSION_UPSCALE | |
-| 7.12 | `cars_ground straight` (all six models) | REGRESSION_STRAIGHT | This test also failed on the base build (6.3) |
-| 7.13 | Full build boots and plays | REGRESSION_FULL | 87 MB file |
+| 7.5 | `reload` | Passed (5 min) | Two save-and-continue rounds |
+| 7.6 | `heists` | Passed: 8 of 8 checks | |
+| 7.7 | `crew4` | **Failed: 2 of 11** | The browser page was killed for lack of memory during the "quiet" heist, and every later check failed with it. **The unchanged base build fails the same way** (same crash, re-run for comparison), so this is the test machine's memory limit, not this branch. `(Needs Discussion)`: re-run on a machine with more memory |
+| 7.8 | `stores` | Passed: all checks | No new shader programs |
+| 7.9 | `keys` | Passed: all checks | |
+| 7.10 | `miami --quality low --shots 0` | Passed (16 min) | |
+| 7.11 | `upscale` | **Partly**: Low and High passed; Ultra was killed for lack of memory and the run hit the 30-minute limit | Ultra on the software renderer is known to need over 8 GB (README, round 8); the lite-build changes add no memory. `(Needs Discussion)`: the Ultra comparison on the base build was not finished in time |
+| 7.12 | `cars_ground straight` (all six models) | **Failed** (as on the base build) | 50 km/h: all 12 cases pass. 100 km/h: 9 of 12 pass. 150 km/h: saloon, hatch, SUV and pickup keep their average roll under 0.5 deg (hatch, SUV and pickup hold 130–148 km/h; the saloon's keys-released case stopped at 1.3 km/h, though its roll stayed small); **the muscle car and the van still lose control at 150** (average roll 1.7–1.8 deg). The full six-model run of the base build could not finish in the time limit, so there is no row-by-row comparison |
+| 7.13 | Full build boots and plays | Passed | 87 MB file loads in 35 s, plays at Low; peak 3.4 GB |
 
 ## 8.0 Open questions and next steps
 
@@ -163,6 +163,7 @@ The peak here (3.2–5.7 GB) is below the 5–7 GB seen before at High, but it i
 | 8.3 | Memory, the big items: (a) drop the processor-side copy of static geometry once on the graphics card (~125 MB at Low); (b) a memory budget for the car bodies kept ready, by quality level (part of ~500 MB); (c) load the 85 surface texture sets as they are needed instead of all at start | The cuts made this round are small (−22 to −156 MB). These three are where the hundreds of MB are | `(Needs Discussion)`: each risks short pauses when something comes back; to be agreed |
 | 8.4 | The 150 km/h "after a tap" case and the noise of the test (6.3.6, 6.3.7) | A fair pass/fail needs a longer straight and steady frames | `(Needs Discussion)` |
 | 8.5 | Stability control changes the feel above 90 km/h (cars stay straighter, slides are caught a little) | A gameplay choice | `(Needs Discussion)`: keep, soften, or make it a setting |
+| 8.7 | The muscle car and the van still lose control at 150 km/h in the six-model run (7.12) | The fixes helped the other four models; these two need tuning of their own (suspension or tyre grip at the rear) | `(Needs Discussion)` |
 | 8.6 | A texture released after upload cannot be uploaded again (only after a lost graphics context, which the game does not handle anyway) | Low risk, noted for completeness | — |
 
 A model comparison at 100 and 150 km/h (muscle and saloon, same order, base build vs this branch):
