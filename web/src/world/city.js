@@ -526,9 +526,9 @@ export class City {
         const step = SIL_STEPS[ch.silStep || 0];
         ch.silStep = (ch.silStep || 0) + 1;
         if (step === 'boxes') {
-            // (round 12) bake the buildings' light once per chunk (street canyon, corners, ground, nearest lamp): world/bakelight.js
-            // (in slices of at most 0.6 ms: the streaming's budget is 2.5 ms a frame; the step is taken again until the bake is done)
-            if (!C._baked) { if (!bakeChunk(this.plan, C, lampColour, 0.6)) { ch.silStep--; return false; } C._baked = true; }
+            // (round 12) the buildings' baked light (world/bakelight.js) is worked out after the chunk is up, outside the
+            // streaming's budget (bakeTick below): until then its walls read "open street, no lamp", the look of before
+            if (!C._baked && !C._bakeQ) { C._bakeQ = true; (this.bakeQ || (this.bakeQ = [])).push(ch); }
             F.boxes.add(key, chunkData(C.boxes, (b, m) => m.compose(_p.set(b.x, b.y0, b.z), b.rot ? _q.setFromAxisAngle(UP, b.rot) : _q.identity(), _s.set(b.w, b.h, b.d)), null, cx, cz, rad));
             F.gables.add(key, chunkData(C.gables, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(b.w, b.h, b.d)), (b, c) => c.setHex(b.color), cx, cz, rad));
         } else if (step === 'tall') {
@@ -725,6 +725,11 @@ export class City {
         const P = this.perf;
         let pt = P ? P.now() : 0;
         this.time += dt;
+        // (round 12) baked building light: a slice of the queue a frame (0.8 ms at most), then the chunk's buildings take it
+        if (this.bakeQ && this.bakeQ.length) {
+            const ch = this.bakeQ[0];
+            if (bakeChunk(this.plan, ch, lampColour, 0.8)) { this.bakeQ.shift(); ch._baked = true; ch._bakeQ = false; if (this.F.boxes.chunks.has(ch.key)) this.F.boxes.restamp(ch.key); }
+        }
         // the land round the camera: a few milliseconds of building a frame, no more (on the
         // title screen round where the game will begin, game.js focus: built and drawn once at
         // load, so pressing Play finds it there and nothing new goes to the graphics card)
