@@ -11,7 +11,7 @@
 // Calling people in (the phone's Crew app, or a character's page in Contacts): the other three
 // characters and the hired hands of the heists' boards (missions/cast.js SPECIALISTS) can be
 // asked to join a crew heist. Each answers with a line of their own and either comes (an ETA
-// counts down; on arrival they wait at the board) or says no with a reason: busy at that hour,
+// counts down; on arrival they wait at the board) or says no with a reason (round 12: no busy hours any more),
 // hurt from the last job, wanted by the police, already in the crew, or the crew is full / has
 // someone for that part. A crew heist runs with 2, 3 or 4 people (the player and those who
 // came); the take is split by the number of people. Nobody called: the usual four, as before.
@@ -165,12 +165,12 @@ export class CrewCall {
             const c = R && R.chars[w.i];
             if (c && c.wanted > 0) return this.answer(key, false, 'wanted', lines.wanted, w);
             if ((r.hurt[key] || 0) > (g.playTime || 0)) return this.answer(key, false, 'hurt', lines.hurt, w);
-            if (inWindow(hour, lines.busy[0], lines.busy[1])) return this.answer(key, false, 'busy', lines.busy[2], w);
+            // (CREW AI round 12, owner decision: no busy hours any more; everyone answers at any time)
             if (g.crewSkills && g.crewSkills.loyalty(key) < 25) return this.answer(key, false, 'loyalty', LOW_LOYALTY[w.i] || 'Not after the last job. Ask me again when you have made it right.', w);          // (CREW AI round 12)
         } else {
             const k = SPECIALISTS.indexOf(w.hand), [a, b] = handBusy(k);
             if ((r.hurt[key] || 0) > (g.playTime || 0)) return this.answer(key, false, 'hurt', 'Still healing from the last job. Find someone else.', w);
-            if (inWindow(hour, a, b)) return this.answer(key, false, 'busy', `I am on another job until ${String(b).padStart(2, '0')}:00. Sorry.`, w);
+            void a; void b; void hour;          // (CREW AI round 12: no busy hours)
             if (g.crewSkills && g.crewSkills.loyalty(key) < 25) return this.answer(key, false, 'loyalty', 'You short-changed me last time. Find someone who does not know you.', w);          // (CREW AI round 12)
         }
         if (r.members.length >= 3) return this.answer(key, false, 'full', 'You have four already. Any more and we will not fit in the car.', w);
