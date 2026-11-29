@@ -101,7 +101,7 @@ export class Squad {
     begin(roles, o = {}) {
         this.end();
         const g = this.game;
-        this.active = true;
+        this.active = true; this.wasDown = false;
         this.roles = { ...roles };
         this.order = 'follow'; this.quiet = !!o.quiet; this.focus = null;
         this.stats = this.freshStats();
@@ -124,7 +124,8 @@ export class Squad {
         const c = R ? R.chars[i] : null;
         const role = Object.keys(this.roles).find((r) => this.roles[r] === i) || 'gunman';
         const arm = ARMS[this.sniper && role === 'gunman' ? 'sniper' : KIT[i]];
-        const sk = c ? c.def.skills : { shooting: 0.5, strength: 0.5, driving: 0.5, stealth: 0.5 };
+        // CREW AI (round 12): the crew's skills as they have grown with jobs (crew4/skills.js)
+        const sk = g.crewSkills ? g.crewSkills.mateSkills(`c${i}`) : c ? c.def.skills : { shooting: 0.5, strength: 0.5, driving: 0.5, stealth: 0.5 };
         const m = {
             i, id: `m${i}`, name: NAMES[i], role, arm, sk, x, y: g.world.groundAt(x, z, 500), z, yaw: 0, hp: 100, maxHp: 100,
             down: false, downT: 0, out: false, goal: null, target: null, sees: false, fireT: 0.6, burstLeft: 0, mag: arm.mag, reloadT: 0,
@@ -204,7 +205,7 @@ export class Squad {
         const st = this.statOf(m.i);
         st.taken += dmg * k;
         if (m.hp <= 0) {
-            m.hp = 0; m.down = true; m.downT = 45; st.downs++;
+            m.hp = 0; m.down = true; m.wentDown = true; m.downT = 45; st.downs++;          // (CREW AI round 12: wentDown, for loyalty)
             m.goal = null; m.target = null;
             if (m.coverPt) { m.coverPt.by = null; m.coverPt = null; }
             this.say(m, 'down', 2);
@@ -1010,7 +1011,7 @@ export class Squad {
         const g = this.game, W = g.weapons;
         if (this.playerDown) return;
         if (!this.mates.some((m) => !m.down && !m.out && !m.car)) return false;
-        this.playerDown = { t: 30 };
+        this.playerDown = { t: 30 }; this.wasDown = true;
         if (W) { W.health = 1; }
         if (g.mode === 'drive' && g.vehicle) g.exitVehicle(true);
         g.player.knock = 999;
