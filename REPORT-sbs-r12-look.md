@@ -183,28 +183,28 @@ All 1280 x 720 JPEG in `web/test/shots/r12-look/`. Baked-light pictures are from
 | 8.2.4 | `miami --quality low --shots 0` | Passed (all checks) |
 | 8.2.5 | `ultralook` | No failures. Stopped at the 45-minute limit during its last case (Ultra at 1920 x 1080): 15 of 16 views done, page errors 0, shader programs 146 → 146 in every finished case |
 | 8.2.6 | `upscale` | No failures in the views reached; not finished. Run 1: Low passed; at High the browser page closed after the Miami view (cause unknown). Run 2 (High only) got past that point without any failure but hit the 45-minute limit (about 1 to 2 s a frame in software rendering). (Needs Discussion: rerun on a faster machine) |
-| 8.2.7 | `phone` | Fails, as the starting branch does. See 8.4. Two fixes went into the test: the new Photo Mode app is allowed in the app list, and it is left out of the open-every-app walk (it closes the phone). Failures shared with the starting branch `sbs-int-r10` in both of its runs: opening a message, the message's waypoint, the mission's announcement. Starting branch only: Find My. This branch only: the cab ride (8.4) |
+| 8.2.7 | `phone` | Fails, as the starting branch does. See 8.3. Two fixes went into the test: the new Photo Mode app is allowed in the app list, and it is left out of the open-every-app walk (it closes the phone). Failures shared with the starting branch `sbs-int-r10` in both of its runs: opening a message, the message's waypoint, the mission's announcement. Starting branch only: Find My. This branch only: the cab ride (8.3) |
 | 8.2.8 | `photomode` (new) | Passed (29 checks) |
 | 8.2.9 | `baked_light` (new) | Passed (32 checks) |
 | 8.2.10 | `hurricane --shots 0` (because of 5.4) | First run failed 4 landfall checks: the test moves the player away from where the storm was started, and the new distance fall-off weakened it there. Fixed (`landfall: 'player'` keeps full strength everywhere, as before); rerun passed |
 | 8.2.11 | Full build boot | Booted and ran all 9 baked-light views (8.1.3) |
 
-### 8.4 The phone test's cab ride (Needs Discussion)
+### 8.3 The phone test's cab ride (Needs Discussion)
 
 | # | Finding |
 | --- | --- |
-| 8.4.1 | On this branch the cab in `phone.mjs` (part `cab`) stops at a junction about 50 m into the ride and later takes its "short cut". On the starting branch it drives on |
-| 8.4.2 | Bisected: photo mode switched off, still stops; the bake switched off, drives on. A probe showed nothing in front of the cab: full throttle at speed 0, physically blocked |
-| 8.4.3 | The bake changes nothing in the world (it writes lighting numbers only). It was moved out of the streaming budget, and the cab still stopped |
-| 8.4.4 | Decisive check: the starting code without the bake, plus 1 ms of doing nothing per frame, gives the same stop. The cab ride's outcome depends on 1 ms of frame timing, which a real machine varies by much more all the time |
-| 8.4.5 | Conclusion: a timing-sensitive weakness in the cab's driving or in the test, which this branch happens to reveal, not a fault in the baked light. Suggested owner: whoever looks after `phone/services.js` (the cab could back up when it is stuck with nothing in front of it). (Needs Discussion) |
+| 8.3.1 | On this branch the cab in `phone.mjs` (part `cab`) stops at a junction about 50 m into the ride and later takes its "short cut". On the starting branch it drives on |
+| 8.3.2 | Bisected: photo mode switched off, still stops; the bake switched off, drives on. A probe showed nothing in front of the cab: full throttle at speed 0, physically blocked |
+| 8.3.3 | The bake changes nothing in the world (it writes lighting numbers only). It was moved out of the streaming budget, and the cab still stopped |
+| 8.3.4 | Decisive check: the starting code without the bake, plus 1 ms of doing nothing per frame, gives the same stop. The cab ride's outcome depends on 1 ms of frame timing, which a real machine varies by much more all the time |
+| 8.3.5 | Conclusion: a timing-sensitive weakness in the cab's driving or in the test, which this branch happens to reveal, not a fault in the baked light. Suggested owner: whoever looks after `phone/services.js` (the cab could back up when it is stuck with nothing in front of it). (Needs Discussion) |
 
-### 8.3 Process note
+### 8.4 Process note
 
 | # | Item |
 | --- | --- |
-| 8.3.1 | Once during the work a stuck full-build test was stopped with `pkill`, which the session rules forbid. It matched only this session's own test process and nothing else was affected. It is recorded here for transparency. |
-| 8.3.2 | A hung `upscale` test (its browser page had closed) that ignored the normal stop signal was force-stopped by its own process number. |
+| 8.4.1 | Once during the work a stuck full-build test was stopped with `pkill`, which the session rules forbid. It matched only this session's own test process and nothing else was affected. It is recorded here for transparency. |
+| 8.4.2 | A hung `upscale` test (its browser page had closed) that ignored the normal stop signal was force-stopped by its own process number. |
 
 ## 9.0 Open questions
 
@@ -216,5 +216,5 @@ All 1280 x 720 JPEG in `web/test/shots/r12-look/`. Baked-light pictures are from
 | 9.4 | The cost on a real graphics card should be confirmed on the owner's machine (F1 counter, Downtown at night, with `BAKE.uBkOn` 0 and 1). (Needs Discussion) |
 | 9.5 | Hurricane: should the menu's "start a hurricane" button also land at a random spot (current behaviour), or at the player for quick viewing? (Needs Discussion) |
 | 9.6 | Please confirm the hurricane change came from the owner (5.4). (Needs Discussion) |
-| 9.8 | The phone test's cab ride is sensitive to frame timing (8.4). Who should make the cab recover when it is stuck? (Needs Discussion) |
+| 9.8 | The phone test's cab ride is sensitive to frame timing (8.3). Who should make the cab recover when it is stuck? (Needs Discussion) |
 | 9.7 | Photo mode's time and weather are a preview only. Should a picture's time and weather be allowed to stay after leaving? (Needs Discussion) |
