@@ -241,8 +241,8 @@ try {
     await ev((h) => { window.T.foot(h.kx + 120, h.kz + 120); window.T.cam(h.kx + 40, window.__NH.world.groundAt(h.kx, h.kz) + 18, h.kz + 40, Math.atan2(-40, -40), -0.35); }, home);
     for (let k = 0; k < 60 && (await ev(() => window.__NH.heat.cops.filter((x) => x.key === 'stake').length)) < 2; k++) await tick(2);
     check((await ev(() => window.__NH.heat.cops.filter((x) => x.key === 'stake').length)) === 2, 'two patrol cars wait at the kerb of the home');
-    // (the camera down the road behind the two cars, looking at them)
-    await ev(() => { const g = window.__NH, k = g.heat.cops.filter((x) => x.key === 'stake'), a = k[0].car.group.position, b = k[1].car.group.position; const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, yaw = Math.atan2(b.x - a.x, b.z - a.z); window.T.cam(mx - Math.sin(yaw) * 26 + Math.cos(yaw) * 4, g.world.groundAt(mx, mz) + 6, mz - Math.cos(yaw) * 26 - Math.sin(yaw) * 4, yaw, -0.18); });
+    // (the camera above the two cars, looking down on them: buildings stand close to a kerb)
+    await ev(() => { const g = window.__NH, k = g.heat.cops.filter((x) => x.key === 'stake'), a = k[0].car.group.position, b = k[1].car.group.position; const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, yaw = Math.atan2(b.x - a.x, b.z - a.z); window.T.cam(mx - Math.sin(yaw) * 9, g.world.groundAt(mx, mz) + 30, mz - Math.cos(yaw) * 9, yaw, -1.25); });
     await wait(20);
     await jpeg('stakeout');
     await ev((h) => { window.__NH.debugCam = null; window.T.foot(h.x + 20, h.z + 20); }, home);
