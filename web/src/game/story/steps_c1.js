@@ -38,13 +38,22 @@ export const C1_STEPS = {
     call: {
         start(M, m, o) {
             o.li = -1; o.lt = 0.4;
-            // (where the call is taken: the mission's start; no route is drawn to it)
-            o.p = m.points.start || null;
+            // while the call plays, the route already leads to the next objective (the same point
+            // that objective will use: places are kept by step), so the player can set off
+            o.p = null;
+            const steps = M.stepsOf(m);
+            for (let j = o.i + 1; j < steps.length; j++) {
+                const n = steps[j];
+                if (!M.usable(m, n)) continue;
+                if (n.at && !['scene', 'choice', 'call', 'switch'].includes(n.type)) { o.p = M.place(n.at, m, { i: j }); if (o.p) o.label = n.label || n.text; }
+                break;
+            }
+            if (!o.p) o.p = m.points.start || null;
             card(M, nameOf(M, o.def.from), o.def.text || 'on the phone');
             const g = M.game;
             if (g.audio && g.audio.beep) g.audio.beep(2);
             if (g.phone && g.phone.isOpen && g.phone.hide) g.phone.hide();
-            g.nav.clear('objective');
+            if (o.p) M.route(o.p, o.label || 'Next', 12); else g.nav.clear('objective');
         },
         update(M, m, o, dt) {
             const lines = o.def.lines || [];
