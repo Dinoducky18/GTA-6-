@@ -93,6 +93,7 @@ export function installPadUi(game) {
     }
     input.settings = s;
     input.ctx = () => game.mode;
+    input.phoneOpen = () => !!(game.phone && game.phone.isOpen);
     input.applyBinds(s);
     const P = game.padUi = { assistLast: null, rumbles: 0, refresh: null };
 

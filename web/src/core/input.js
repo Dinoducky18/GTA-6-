@@ -100,6 +100,7 @@ export class Input {
         this.layout = 'xbox'; this.padId = '';
         this.settings = null;            // the game's settings (ui/padui.js): layout, vibration, dead zone, look speed
         this.ctx = null;                 // () => the game's mode ('foot', 'drive' ...) for the pad's look-back
+        this.phoneOpen = null;           // () => true while the phone is out (ui/padui.js)
         this.padKeys = new Set();        // keys the pad holds down for the game (E held, B to look back, N, Ctrl)
         this.lastRumble = null; this.rumbleAt = 0;
         this.padRaw = { buttons: new Float32Array(17), axes: new Float32Array(4), id: '', connected: false };
@@ -429,8 +430,10 @@ export class Input {
         if (this.tapHold('b', bt(1) > 0.5, 450, () => this.edges.add('camera'), () => this.edges.add('cancel'), now) || (bt(1) > 0.5 && now - this.hold.b.at > 200)) this.padKeys.add('ControlLeft');
         // d-pad left and right: a tap the weapon (on foot) and the station (in a car); left
         // held is the grenade (N: pin out while held, thrown on release), right held the minimap's zoom
-        if (this.tapHold('left', bt(14) > 0.5, 350, () => { this.edges.add('radioPrev'); this.edges.add('weaponPrev'); }, () => this.edges.add('throw'), now)) this.padKeys.add('KeyN');
-        this.tapHold('right', bt(15) > 0.5, 450, () => { this.edges.add('radioNext'); this.edges.add('weaponNext'); }, () => { this.padKeys.add('KeyN'); }, now);
+        // (not while the phone is out: it reads the d-pad itself, and a let-go would be one more step of its list)
+        const phone = this.phoneOpen && this.phoneOpen();
+        if (this.tapHold('left', bt(14) > 0.5, 350, phone ? null : () => { this.edges.add('radioPrev'); this.edges.add('weaponPrev'); }, phone ? null : () => this.edges.add('throw'), now) && !phone) this.padKeys.add('KeyN');
+        this.tapHold('right', bt(15) > 0.5, 450, phone ? null : () => { this.edges.add('radioNext'); this.edges.add('weaponNext'); }, phone ? null : () => { this.padKeys.add('KeyN'); }, now);
         const map = { 3: 'enter', 2: 'start', 9: 'pause', 13: 'reset', 5: 'act2' };
         for (const [i, a] of Object.entries(map)) {
             const on = bt(Number(i)) > 0.5;
