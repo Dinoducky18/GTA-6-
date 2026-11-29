@@ -108,6 +108,23 @@ The coordinating session asked for this change, which it described as the owner'
 
 \* The full build keeps streaming fine detail (kit pieces, props) between the two pictures, so counts move in **both** directions. Turning the bake on or off changes one shader value and cannot add geometry or draw calls. The views where streaming had settled (Miami dusk and night) show identical draw calls and triangles. The buildings are one draw call before and after. (Needs Discussion: if an exact match in every view is wanted, the test can wait for streaming to stop completely, at about twice the run time.)
 
+### 6.1b The same on the lite build (High, 960 x 540, streaming settled)
+
+| Place | Hour | Draw calls off → on | Triangles off → on | Frame time, software rendering, off → on (ms) |
+| --- | --- | --- | --- | --- |
+| Downtown | Day | 83 → 83 | 219,162 → 219,162 | 1,234 → 1,182 |
+| Downtown | Dusk | 90 → 90 | 238,132 → 238,132 | 1,203 → 1,052 |
+| Downtown | Night | 73 → 73 | 211,688 → 211,688 | 1,008 → 1,214 |
+| Miami | Day | 84 → 84 | 222,156 → 222,156 | 1,070 → 1,187 |
+| Miami | Dusk | 87 → 87 | 223,558 → 223,558 | 1,121 → 1,148 |
+| Miami | Night | 87 → 87 | 223,558 → 223,558 | 1,207 → 1,189 |
+| Keys | Day | 59 → 59 | 221,686 → 223,248 * | 1,577 → 1,400 |
+| Keys | Dusk | 61 → 61 | 224,676 → 224,676 | 1,657 → 1,400 |
+| Keys | Night | 61 → 61 | 224,676 → 224,676 | 1,495 → 1,382 |
+| **Total** | | | | **11,573 → 11,154 (no measurable extra cost)** |
+
+\* 0.7 %: a streamed prop. Shader programs: 146 at the start of play and 146 after a whole day and night with the bake switched off and on repeatedly.
+
 ### 6.2 Cost summary
 
 | # | Measure | Before | After | Note |
@@ -120,7 +137,7 @@ The coordinating session asked for this change, which it described as the owner'
 | 6.2.6 | Script time to bake | — | 2.68 ms per chunk on the full build (86 microseconds per building), 1.64 ms on lite | Once per chunk when it loads, inside an existing loading step; nothing per frame |
 | 6.2.7 | Script time per frame | — | 3 shared values set per frame | Not measurable (well under 0.01 ms) |
 | 6.2.8 | Program memory (JavaScript) | — | about 80 bytes per building baked (about 160 KB for 2,000 buildings) | |
-| 6.2.9 | Per-pixel work on the graphics card | — | about 30 to 40 extra arithmetic steps in the building shader, which already runs several hundred | Not measurable here (no graphics card). Software-rendered frame time over the 9 views: 36.5 s off vs 35.6 s on in total, which is within the noise of single samples. (Needs Discussion: confirm on a real machine with the F1 counter) |
+| 6.2.9 | Per-pixel work on the graphics card | — | about 30 to 40 extra arithmetic steps in the building shader, which already runs several hundred | Not measurable here (no graphics card). Software-rendered frame time over the 9 views: lite 11.57 s off vs 11.15 s on (median of 3), full 36.5 s vs 35.6 s (single samples): no measurable increase. (Needs Discussion: confirm on a real machine with the F1 counter) |
 | 6.2.10 | Photo mode pass | — | 0.04 ms of script per frame, only in photo mode | |
 
 ### 6.3 What was found by the bake (full build, 65 chunks, 2,025 buildings)
@@ -152,8 +169,8 @@ All 1280 x 720 JPEG in `web/test/shots/r12-look/`. Baked-light pictures are from
 
 | # | Test | Result |
 | --- | --- | --- |
-| 8.1.1 | `photomode.mjs` (lite) | RESULT_PHOTO |
-| 8.1.2 | `baked_light.mjs` (lite, 960 x 540) | RESULT_BAKE |
+| 8.1.1 | `photomode.mjs` (lite) | All passed (29 checks): open/close by F2, Esc and the phone app, world frozen, movement, 40 m limit, ground limit, look, roll, zoom, controller hook, looks, exposure, frames, PNG download (1280 x 692 cut to 1.85:1), gallery copy, Instagram post, time and weather preview put back, at most one program added |
+| 8.1.2 | `baked_light.mjs` (lite, 960 x 540) | All passed (32 checks): equal draw calls and triangles, the picture changes in every view, chunks bake in 1.89 ms, no program compiled |
 | 8.1.3 | `baked_light.mjs` (full build, 1280 x 720, pictures) | All 9 views pictured and measured; draw-call/triangle checks failed in 6 of 18 comparisons because of streaming (section 6.1). The final shader-program check did not finish within the 58-minute limit (about 5 s a frame in software rendering); the lite run covers it |
 
 ### 8.2 Regression (lite build)
