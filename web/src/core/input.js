@@ -319,9 +319,10 @@ export class Input {
     // tap or hold of the game's button i (true while held): calls tap() on a short press's
     // release and long() once when held past ms
     tapHold(name, down, ms, tap, long, now) {
-        const h = this.hold[name] || (this.hold[name] = { at: 0, long: false });
-        if (down) { if (!h.at) h.at = now; if (!h.long && now - h.at > ms) { h.long = true; if (long) long(); this.setDevice('gamepad'); } }
-        else { if (h.at && !h.long && tap) { tap(); this.setDevice('gamepad'); } h.at = 0; h.long = false; }
+        // (a press read on one frame only is always a tap, however long that frame took)
+        const h = this.hold[name] || (this.hold[name] = { at: 0, long: false, polls: 0 });
+        if (down) { if (!h.at) { h.at = now; h.polls = 0; } h.polls++; if (!h.long && h.polls > 1 && now - h.at > ms) { h.long = true; if (long) long(); this.setDevice('gamepad'); } }
+        else { if (h.at && !h.long && tap) { tap(); this.setDevice('gamepad'); } h.at = 0; h.long = false; h.polls = 0; }
         return h.long;
     }
 

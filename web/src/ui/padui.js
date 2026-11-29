@@ -224,7 +224,20 @@ export function installPadUi(game) {
         setTimeout(() => { if (waiting && waiting.b === b) stopWait(); }, 6000);
     }
     // the menus' pad handling waits while a button is being bound
-    if (ui.padMenu) { const pm = ui.padMenu.bind(ui); ui.padMenu = function (gp, dt) { if (this.padLocked) { this.padPrev = null; return; } return pm(gp, dt); }; }
+    // and B closes a window over the running game (a heist board, a panel indoors) as Esc does
+    let bWas = false;
+    if (ui.padMenu) {
+        const pm = ui.padMenu.bind(ui);
+        ui.padMenu = function (gp, dt) {
+            if (this.padLocked) { this.padPrev = null; bWas = true; return; }
+            const b = !!(gp && gp.buttons[1] && (gp.buttons[1].pressed || gp.buttons[1].value > 0.5)), fresh = b && !bWas && this.padPrev;
+            bWas = b;
+            const before = game.state, cur = this.current;
+            const r = pm(gp, dt);
+            if (fresh && before === 'modal' && game.state === 'modal' && this.current === cur && game.modal && game.modal.close) { try { game.modal.close(); } catch (e) { /* the window closes itself */ } }
+            return r;
+        };
+    }
 
     // -- vibration: crashes and explosions shake the camera; shots; hits taken
     if (game.rig && game.rig.addShake) {

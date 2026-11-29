@@ -49,14 +49,17 @@ const waitMs = (ms) => page.waitForTimeout(ms);
 const shot = async (name) => { if (!out) return; await waitFrames(3); await page.screenshot({ path: path.join(out, name + '.jpg'), type: 'jpeg', quality: 88, timeout: 300000 }); console.log('shot', name); };
 const btn = (i, v) => page.evaluate(([i, v]) => { window.__pad.buttons[i] = v; }, [i, v]);
 const axis = (i, v) => page.evaluate(([i, v]) => { window.__pad.axes[i] = v; }, [i, v]);
-// a tap: let go as soon as the game has read the press (a slow software-drawn frame can be
-// longer than the 350 ms after which a press of Back, B or the d-pad counts as held)
-const tap = async (i) => {
+// a tap: let go as soon as the game has read the press (one frame here can take more than a
+// second, longer than the 350 ms after which a press of Back, B or the d-pad counts as held;
+// a press read on one frame only is a tap). The menus read the pad on their own: there the
+// press is held one frame more.
+const tap = async (i, menu = false) => {
     await btn(i, 1);
     await page.waitForFunction((i) => { const g = window.__NH; return !g || !g.input || !g.input.padRaw.connected || g.input.padRaw.buttons[i] > 0.5; }, i, { polling: 5, timeout: 20000 }).catch(() => {});
-    await waitFrames(1);
+    if (menu) await waitFrames(1);
     await btn(i, 0); await waitFrames(3);
 };
+const mtap = (i) => tap(i, true);
 const holdMs = async (i, ms) => { await btn(i, 1); await waitMs(ms); await waitFrames(2); await btn(i, 0); await waitFrames(3); };
 const read = (fn) => page.evaluate(fn);
 const until = (fn, ms = 60000) => page.waitForFunction(fn, null, { polling: 100, timeout: ms }).then(() => true, () => false);
@@ -68,14 +71,14 @@ await page.evaluate(() => { const g = window.__NH, s = g.settings; Object.assign
 await waitFrames(10);
 
 // ---------------------------------------------------------------- the title menu
-await tap(13);
+await mtap(13);
 const f1 = await read(() => document.activeElement && document.activeElement.textContent.trim());
 check(!!f1 && f1 !== 'Play', `the d-pad moves the focus on the title menu (to "${f1}")`);
-await tap(12);
+await mtap(12);
 const f2 = await read(() => document.activeElement && document.activeElement.textContent.trim());
 check(f2 === 'Play' || /continue/i.test(f2 || ''), `and back up (to "${f2}")`);
 await page.evaluate(() => { const b = document.getElementById('btn-play'); if (b) b.focus(); });
-await tap(0);
+await mtap(0);
 check(await until(() => window.__NH.state === 'playing', 600000), 'A on Play starts the game');
 await page.evaluate(() => { const g = window.__NH; if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; } g.input.wantLock = false; g.input.releasing = true; if (document.exitPointerLock) document.exitPointerLock(); if (g.police) g.police.wanted = 0; });
 await waitFrames(10);
@@ -97,7 +100,7 @@ const c2 = await car();
 check(c2 && Math.abs(wrap(c2.head - c1.head)) > 0.03, `the left stick steers (${c1.head.toFixed(2)} to ${c2.head.toFixed(2)})`);
 await btn(7, 0);
 await btn(10, 1); await waitFrames(4);
-const lb = await read(() => ({ rig: !!window.__NH.rig.lookBack, key: window.__NH.input.down('KeyB'), mode: window.__NH.mode }));
+const lb = await read(() => ({ rig: !!window.__NH.rig.lookBack, key: window.__NH.input.down('KeyB'), mode: window.__NH.mode, device: window.__NH.input.lastDevice }));
 await btn(10, 0); await waitFrames(3);
 check(lb.rig && lb.key, `L3 in a car looks back (${JSON.stringify(lb)})`);
 const crash0 = await read(() => window.__rumbles.length);
@@ -205,7 +208,7 @@ await waitFrames(5);
 // ---------------------------------------------------------------- the map (Back) and the pause menu (Start)
 await tap(8);
 check(await until(() => window.__NH.state === 'paused', 10000), 'Back opens the map');
-await tap(1); await waitFrames(5);
+await mtap(1); await waitFrames(5);
 if (await read(() => window.__NH.state !== 'playing')) await tap(9);
 check(await until(() => window.__NH.state === 'playing', 10000), 'and B / Start closes it');
 await tap(9);
@@ -218,20 +221,22 @@ await waitFrames(5);
 await page.evaluate(() => window.__NH.style.openWardrobe());
 await waitFrames(10);
 const fw0 = await read(() => document.activeElement && document.activeElement.textContent.trim().slice(0, 40));
-await tap(13); await waitFrames(2);
+await mtap(13); await waitFrames(2);
 const fw1 = await read(() => document.activeElement && document.activeElement.textContent.trim().slice(0, 40));
 check(await read(() => window.__NH.style.mode === 'wardrobe') && fw1 !== fw0, `the d-pad moves through the wardrobe ("${fw0}" -> "${fw1}")`);
-await tap(1); await waitFrames(5);
+await mtap(1); await waitFrames(5);
 check(await until(() => !window.__NH.style.mode, 5000), 'B leaves the wardrobe');
-const shopOk = await page.evaluate(() => { const g = window.__NH, S = g.style, site = S.sites.find((s) => s.kind === 'clothes'); if (!site) return false; S.open(site, 'tops'); return true; });
+// (a shop opens only with the player at it)
+const shopOk = await page.evaluate(() => { const g = window.__NH, S = g.style, P = g.playerPos(); let site = null, bd = 1e9; for (const s of S.sites) { if (s.kind !== 'clothes') continue; const d = Math.hypot(s.x - P.x, s.z - P.z); if (d < bd) { bd = d; site = s; } } if (!site) return false; if (g.mode === 'drive') g.exitVehicle(true); g.player.place(site.x, g.world.groundAt(site.x, site.z, 500) + 0.05, site.z, 0); g.player.vel.set(0, 0, 0); window.__shop = site; return true; });
+if (shopOk) { await waitFrames(6); await page.evaluate(() => window.__NH.style.open(window.__shop, 'tops')); }
 if (shopOk) {
     await waitFrames(10);
-    await tap(13); await tap(13);
+    await mtap(13); await mtap(13);
     const fs0 = await read(() => document.activeElement && document.activeElement.textContent.trim().slice(0, 40));
-    await tap(0); await waitFrames(4);
+    await mtap(0); await waitFrames(4);
     const tried = await read(() => { const S = window.__NH.style; return S.draft ? S.draft.worn.top : null; });
     check(!!fs0 && await read(() => window.__NH.style.mode === 'clothes'), `the shop's list is worked with the d-pad and A ("${fs0}", trying on ${tried})`);
-    for (let k = 0; k < 3 && await read(() => !!window.__NH.style.mode); k++) await tap(1);
+    for (let k = 0; k < 3 && await read(() => !!window.__NH.style.mode); k++) await mtap(1);
     check(await until(() => !window.__NH.style.mode, 5000), 'B leaves the shop');
 }
 await waitFrames(5);
@@ -242,10 +247,10 @@ if (board && !String(board).startsWith('error')) {
     await waitFrames(10);
     const open = await read(() => window.__NH.state !== 'playing' || !!document.querySelector('.screen.panel:not(.hidden)'));
     const b0 = await read(() => document.activeElement && document.activeElement.textContent.trim().slice(0, 40));
-    await tap(13); await waitFrames(2);
+    await mtap(13); await waitFrames(2);
     const b1 = await read(() => document.activeElement && document.activeElement.textContent.trim().slice(0, 40));
     check(open && b0 !== b1, `the heist board (${board}) is worked with the d-pad ("${b0}" -> "${b1}")`);
-    for (let k = 0; k < 4 && await read(() => window.__NH.state !== 'playing'); k++) await tap(1);
+    for (let k = 0; k < 4 && await read(() => window.__NH.state !== 'playing'); k++) await mtap(1);
     check(await until(() => window.__NH.state === 'playing', 8000), 'B leaves the board');
 } else console.log('   (no heist board to open here:', board, ')');
 
@@ -323,7 +328,7 @@ await page.evaluate(() => document.querySelector('[data-bind-pad="camera"]').scr
 await shot('settings-controller');
 await page.evaluate(() => document.querySelector('[data-bind-pad="camera"]').click());
 await waitFrames(2);
-await tap(2, 4);
+await mtap(2);
 const camPerm = await read(() => window.__NH.input.padPerm[1]);
 check(camPerm === 2, `pressing the row "Camera" and then X puts the camera on X (${camPerm})`);
 await page.evaluate(() => { const b = [...document.querySelectorAll('#settingsform button')].find((x) => /standard layout/.test(x.textContent)); if (b) b.click(); const k = [...document.querySelectorAll('#settingsform button')].find((x) => /standard keys/.test(x.textContent)); if (k) k.click(); });
