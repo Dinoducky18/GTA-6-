@@ -76,8 +76,8 @@ Branch: `sbs-r14-map` · Build tested: `web/dist/SBS-SandboxSimulator-lite.html`
 | 6.1 | Build | `node web/build.mjs --lite` | 0 | Built the 17.9 MB single-file game. |
 | 6.2 | New map test (first run) | `NH_HTML=… node web/test/map.mjs` | 1 | 36 of 37 passed. The one failure was in the test itself: it clicked on top of a place, so the waypoint correctly snapped to that place. Fixed the test to click an empty road. |
 | 6.3 | New map test (final) | same | **0** | All 37 checks passed, with no page or console errors. |
-| 6.4 | Reload test (existing) | `NH_HTML=… node web/test/reload.mjs` | RELOAD_EXIT | RELOAD_RESULT |
-| 6.5 | Stores test (existing) | `NH_HTML=… node web/test/stores.mjs` | STORES_EXIT | STORES_RESULT |
+| 6.4 | Reload test (existing) | `NH_HTML=… node web/test/reload.mjs` | **0** | Passed: the saved game reloaded correctly over 2 rounds. |
+| 6.5 | Stores test (existing) | `NH_HTML=… node web/test/stores.mjs` | **0** | All checks passed: 59 stores still on the maps with their names; store menus, buying and clothes aisles still work; no page errors. |
 
 ### 6.6 What the map test checks (final run)
 
