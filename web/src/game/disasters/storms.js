@@ -78,6 +78,24 @@ const KMH = [0, 135, 165, 195, 230, 265];
 // district by district, the player's property damage and the insurance).
 //   o.buildup   game hours from the first advisory to landfall (0: the old 30 s warning)
 //   o.cat       1..5 (natural storms: mostly 1-3)
+// (round 12) A random spot on the coast a storm travelling (hx, hz) comes ashore on: land a little above the sea,
+// with open water a few hundred metres back along the track. null when none is found.
+export function coastSpot(game, hx, hz, tries = 600) {
+    const plan = game.world && game.world.plan;
+    if (!plan) return null;
+    const G = { x0: -6705, z0: -10395, w: 299 * 45, d: 363 * 45 };
+    for (let i = 0; i < tries; i++) {
+        const x = G.x0 + Math.random() * G.w, z = G.z0 + Math.random() * G.d;
+        let h;
+        try { h = plan.heightAt(x, z); } catch (e) { continue; }
+        if (!(h > 0.4 && h < 6)) continue;
+        let sea = 0;
+        for (const back of [150, 300, 500]) { try { if (plan.heightAt(x - hx * back, z - hz * back) < -0.5) sea++; } catch (e) { /* off the map */ } }
+        if (sea >= 2) return { x, z };
+    }
+    return null;
+}
+
 export class Hurricane {
     constructor(game, mgr, o) {
         this.game = game; this.mgr = mgr;
@@ -95,10 +113,13 @@ export class Hurricane {
         this.k = 0;
         this.fallT = 4; this.hurtT = 3; this.cutT = 3; this.bldT = 2;
         this.sirenOn = false;
-        // where it comes ashore: at the player (the map is small beside a hurricane), from the south-east
-        this.lx = o.x; this.lz = o.z;
         const ang = (o.heading ?? -0.6) + (Math.random() - 0.5) * 0.3;     // the way it travels: north-west (x east, z south)
         this.hx = Math.sin(ang); this.hz = -Math.cos(ang);
+        // (round 12, owner's decision) where it comes ashore: a random spot on the coast it comes in from; the track and
+        // the warnings (news, phone, the map's cone) say where, and the player may drive there or get away from it.
+        // o.landfall: 'player' (where the player is: the old behaviour, tests) or { x, z } forces the spot.
+        const L = o.landfall === 'player' ? { x: o.x, z: o.z } : o.landfall && Number.isFinite(o.landfall.x) ? o.landfall : coastSpot(game, this.hx, this.hz) || { x: o.x, z: o.z };
+        this.lx = L.x; this.lz = L.z;
         this.speed = 1400;                                // metres of track a game hour
         this.outDir = 1;
         try { this.place = game.world.districtName(this.lx, this.lz) || 'the coast'; } catch (e) { this.place = 'the coast'; }
@@ -145,10 +166,13 @@ export class Hurricane {
         if (this.prep) { f.warn(`${this.name} has made landfall near ${this.place}: category ${this.cat}, ${this.kmh} km/h. Stay inside, away from windows.`, 10); if (this.game.audio) this.game.audio.alert(); }
         if (this.game.phone && this.game.phone.notify) try { this.game.phone.notify({ from: 'Emergency Alert', text: `Hurricane ${this.name} is making landfall near ${this.place}. Take shelter now. Do not drive through flood water.` }); } catch (e) { /* the phone's business */ }
     }
+    // (round 12) how hard it hits where the player is: 1 within about 1.5 km of landfall, down to 0.3 from 6 km
+    nearK(P) { return clamp(1.15 - Math.hypot(P.x - this.lx, P.z - this.lz) / 5000, 0.3, 1); }
     step(h, game) {
         const mgr = this.mgr, w = game.world.weather, P = game.playerPos();
         const total = this.build + this.peak + this.decay;
-        this.k = clamp(Math.min(this.t / this.build, (total - this.t) / this.decay), 0, 1);
+        this.near = this.nearK(P);
+        this.k = clamp(Math.min(this.t / this.build, (total - this.t) / this.decay), 0, 1) * this.near;
         // the surge follows the wind onto the shore; once it is up, most of the water stays on the
         // land as the wind drops (it drains in the aftermath, over hours)
         const hold = this.t > this.build + this.peak ? 0.6 + 0.4 * this.k : this.k;
@@ -191,8 +215,8 @@ export class Hurricane {
         if (this.cutT > 0) return;
         this.cutT = 6 + Math.random() * 6;
         if (this.phase === 'active' && this.k > 0.45) {
-            const P = game.playerPos();
-            const near = mgr.districtsNear(P.x, P.z, 2600).filter((d) => !this.power.some((p) => p.id === d.id));
+            // (round 12: round the landfall, not round the player)
+            const near = mgr.districtsNear(this.lx, this.lz, 2600).filter((d) => !this.power.some((p) => p.id === d.id));
             if (near.length) {
                 const d = near[Math.floor(Math.random() * Math.min(3, near.length))];
                 mgr.districtOutage(d.id, true);

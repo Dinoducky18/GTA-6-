@@ -169,7 +169,7 @@ try {
         // (the player is not to be knocked out and taken to a hospital on high ground in the middle of the checks)
         if (g.weapons) g.weapons.damagePlayer = () => {};
         const inbox0 = g.phone && g.phone.feed ? (g.phone.feed.list || g.phone.feed.items || []).length : -1;
-        const h = D.trigger('hurricane', { buildup: 24, cat: 3, name: 'Marisol' });
+        const h = D.trigger('hurricane', { buildup: 24, cat: 3, name: 'Marisol', landfall: 'player' });      // (round 12: landfall is a random coast spot unless forced)
         window.__inbox0 = inbox0;
         return { name: h.name, cat: h.cat, warn: h.warn, sph: h.sph, place: h.place, line: h.line() };
     });
@@ -411,7 +411,7 @@ try {
         if (P.give) P.give(s.id); else if (g.properties && g.properties.give) g.properties.give(s.id);
         if (!P.own[s.id]) return { none: true, why: 'could not give' };
         const D = g.disasters;
-        const h = D.trigger('hurricane', { buildup: 0, cat: 4, x: s.x, z: s.z, warn: 0.1 });
+        const h = D.trigger('hurricane', { buildup: 0, cat: 4, x: s.x, z: s.z, landfall: { x: s.x, z: s.z }, warn: 0.1 });
         g.money = 50000;
         return { site: s.name, price: s.price, money0: g.money };
     });

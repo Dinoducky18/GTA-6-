@@ -28,7 +28,7 @@ export const RANGE = 40;                 // metres from the player the camera ma
 export const LOOKS = [
     // name, warm/cool gain (rgb), saturation, contrast, lift (blacks), split tone: shadows rgb, highlights rgb, mono
     { name: 'Natural', gain: [1, 1, 1], sat: 1, con: 1, lift: 0, sh: [0, 0, 0], hi: [0, 0, 0], mono: 0 },
-    { name: 'Golden Hour', gain: [1.08, 1.0, 0.84], sat: 1.12, con: 1.05, lift: 0.03, sh: [0.03, 0.0, -0.02], hi: [0.04, 0.02, -0.03], mono: 0 },
+    { name: 'Golden Hour', gain: [1.06, 1.0, 0.88], sat: 1.05, con: 1.05, lift: 0.03, sh: [0.03, 0.0, -0.02], hi: [0.04, 0.02, -0.03], mono: 0 },
     { name: 'Neon Noir', gain: [0.96, 0.98, 1.06], sat: 0.92, con: 1.28, lift: 0.0, sh: [-0.04, 0.02, 0.06], hi: [0.06, -0.02, 0.05], mono: 0 },
     { name: 'Faded Print', gain: [1.02, 1.03, 0.98], sat: 0.78, con: 0.86, lift: 0.08, sh: [0.0, 0.02, 0.03], hi: [0.03, 0.02, -0.01], mono: 0 },
     { name: 'Silver', gain: [1, 1, 1], sat: 0, con: 1.22, lift: 0.02, sh: [0, 0, 0], hi: [0, 0, 0], mono: 1 },
@@ -155,7 +155,7 @@ export class PhotoMode {
         if (g.weapons && g.weapons.wheel) g.weapons.wheel.hide(false);
         const cam = g.camera;
         const e = new THREE.Euler().setFromQuaternion(cam.quaternion, 'YXZ');
-        this.saved = { hour: g.hour, weather: g.world.weather.applied, fov: cam.fov, up: cam.up.clone(), wantLock: g.input.wantLock, hud: true };
+        this.saved = { hour: g.hour, weather: g.world.weather.applied, setting: g.world.weather.setting, fov: cam.fov, up: cam.up.clone(), wantLock: g.input.wantLock, hud: true };
         this.pos.copy(cam.position);
         // (three.js cameras look down -z: yaw 0 looks at -z; this module's yaw is the debug camera's: 0 looks at +z)
         this.yaw = e.y + Math.PI; this.pitch = e.x; this.roll = 0; this.fov = cam.fov;
@@ -181,7 +181,7 @@ export class PhotoMode {
         // time and weather are a preview: what the game had is put back
         if (this.changedWorld) {
             g.hour = s.hour;
-            try { g.world.weather.set(s.weather || 'auto', true); } catch (e) { /* the weather keeps what it has */ }
+            try { const w = g.world.weather; w.setting = s.setting ?? w.setting; w.set(s.weather || 'auto', true); } catch (e) { /* the weather keeps what it has */ }
         }
         g.input.wantLock = s.wantLock !== false;
         g.state = 'playing';
@@ -435,7 +435,7 @@ export class PhotoMode {
         if (!k) return;
         const v = t.type === 'checkbox' ? t.checked : Number(t.value);
         if (k === 'hour') { if (!this.worldSafe()) return; g.hour = v; this.changedWorld = true; return; }
-        if (k === 'weather') { if (!this.worldSafe()) return; try { g.world.weather.set(WEATHER[v] || 'clear', true); this.changedWorld = true; } catch (e) { /* not this weather */ } return; }
+        if (k === 'weather') { if (!this.worldSafe()) return; try { const w = g.world.weather; w.setting = WEATHER[v] || 'clear'; w.set(w.setting, true); this.changedWorld = true; } catch (e) { /* not this weather */ } return; }
         if (k === 'hud') { this.opts.hud = v; g.ui.showHud(!!v); return; }
         if (k === 'fov') { this.fov = v; }
         this.opts[k] = v;
@@ -446,7 +446,7 @@ export class PhotoMode {
         for (const el of p.querySelectorAll('[data-k]')) {
             const k = el.dataset.k;
             if (only && !only.includes(k)) continue;
-            let v = k === 'hour' ? g.hour : k === 'weather' ? Math.max(0, WEATHER.indexOf(g.world.weather.applied)) : k === 'fov' ? this.fov : this.opts[k];
+            let v = k === 'hour' ? g.hour : k === 'weather' ? Math.max(0, WEATHER.indexOf(g.world.weather.applied === 'overcast' ? 'cloudy' : g.world.weather.applied)) : k === 'fov' ? this.fov : this.opts[k];
             if (el.type === 'checkbox') el.checked = !!v; else el.value = String(typeof v === 'number' ? +v.toFixed(2) : v);
         }
         const safe = this.worldSafe();
