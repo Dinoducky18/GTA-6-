@@ -440,7 +440,9 @@ export class Reloads {
         if (!pl.onGround || pl.swimming || !(s.moveY > 0.5) || pl.speed > 1.2 || this.vaultCool > 0) return false;
         const f = { x: Math.sin(pl.yaw), z: Math.cos(pl.yaw) }, cols = world.colliders, hit = this.hit || (this.hit = {});
         const knee = cols.rayHit(pl.pos.x, pl.pos.y + 0.5, pl.pos.z, f.x, 0, f.z, 0.7, hit);
-        if (!hit.col || hit.col.parked || hit.col.tree) return false;
+        // (not the furniture or the walls inside a building: walking up to a shop's counter,
+        // a table or a desk must not throw the player over it to the keeper's side)
+        if (!hit.col || hit.col.parked || hit.col.tree || hit.col.furniture || hit.col.inner !== undefined) return false;
         const top = hit.col.y1;
         if (!(top > pl.pos.y + 0.45 && top < pl.pos.y + 1.15)) return false;
         // and the far side: a thin wall, ground to stand on
