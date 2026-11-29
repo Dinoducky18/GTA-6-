@@ -262,13 +262,13 @@ export class Heat {
         if (s.cases.length > 8) { const old = s.cases.findIndex((x) => x.state !== 'open' && x.state !== 'warrant'); s.cases.splice(old >= 0 ? old : 0, 1); }
         this.refs.set(c.id, { peds: (o.peds || []).slice(0, K.maxWitness), car: o.carRef || null });
         if (!evidenceLeft(ev)) { c.state = 'cold'; this.newsLine(`${c.title}: police have no leads`); return c; }
-        const lead = `${c.title}: police appeal for witnesses. Evidence: ${describeEvidence(ev)}.`;
-        this.newsLine(lead, true);
         if (!s.tip) {
             s.tip = true;
             if (g.ui && g.ui.message) g.ui.message('Tip: the police are building a case. Open Heat on the phone (T) to see the evidence and how to get rid of it: scare off or bribe witnesses, wear a mask, repaint or dump the car, lie low.', 9);
-            if (g.phone && g.phone.notify) { try { g.phone.notify({ from: 'Heat', text: 'The police build a case after a big job: witnesses, cameras, the getaway car, what was left behind. When it reaches 100 % they come for you at one of your properties. Lower it: scare or bribe witnesses, masks, repaint or dump the car, lie low, a lawyer.', quiet: true }); } catch (e) { /* the phone's own business */ } }
+            if (g.phone && g.phone.notify) { try { this.send({ from: 'Heat', text: 'The police build a case after a big job: witnesses, cameras, the getaway car, what was left behind. When it reaches 100 % they come for you at one of your properties. Lower it: scare or bribe witnesses, masks, repaint or dump the car, lie low, a lawyer.', quiet: true }); } catch (e) { /* the phone's own business */ } }
         }
+        // (after the tip: the newest message after a job is the news)
+        this.newsLine(`${c.title}: police appeal for witnesses. Evidence: ${describeEvidence(ev)}.`, true);
         return c;
     }
     build(c, dh, low) {
@@ -676,14 +676,26 @@ export class Heat {
         s.news.unshift({ text, day: Math.floor(s.clock / 24), hour: Math.round(g.hour) });
         if (s.news.length > 8) s.news.length = 8;
         if (!toPhone) return;
-        if (g.phone && g.phone.notify) { try { g.phone.notify({ from: 'City Newsdesk', text, kind: 'news', quiet: g.state !== 'playing' }); } catch (e) { /* the phone's own business */ } }
+        this.send({ from: 'City Newsdesk', text, kind: 'news' });
         const S = g.social;
         if (S && typeof S.post === 'function') { try { S.post({ user: 'citynewsdesk', kind: 'news', text: `POLICE: ${text}`, likes: 300 }); } catch (e) { /* the feed's own business */ } }
     }
     say(text, wp = null) {
         const g = this.game;
-        if (g.phone && g.phone.notify) { try { g.phone.notify({ from: 'Heat', text, wp, quiet: g.state !== 'playing' }); return; } catch (e) { /* below */ } }
+        if (g.phone && g.phone.notify) { this.send({ from: 'Heat', text, wp }); return; }
         if (g.ui && g.ui.message) g.ui.message(text, 4);
+    }
+    // The phone's messages go out one at a time, a few seconds apart and after whatever the job
+    // itself just sent (the heist's own news stays on top when it comes; no two toasts at once).
+    send(m) { (this.outbox || (this.outbox = [])).push(m); if (!(this.sendT > 0)) this.sendT = 3; }
+    flush(dt) {
+        const g = this.game;
+        if (!this.outbox || !this.outbox.length) return;
+        this.sendT -= dt;
+        if (this.sendT > 0) return;
+        this.sendT = 3;
+        const m = this.outbox.shift();
+        if (g.phone && g.phone.notify) { try { g.phone.notify({ ...m, quiet: !!m.quiet || g.state !== 'playing' }); } catch (e) { /* the phone's own business */ } }
     }
 
     // ------------------------------------------------------------------ every frame
@@ -691,6 +703,7 @@ export class Heat {
         const g = game;
         if (this.hookLater > 0) { this.hookLater -= dt; if (this.hookLater <= 0 && !this.hookOthers()) this.hookLater = 2; }
         if (this.cops.length) this.holdCops();
+        if (this.outbox && this.outbox.length) this.flush(dt);
         this.secT -= dt;
         if (this.secT > 0) return;
         this.secT = 1;
