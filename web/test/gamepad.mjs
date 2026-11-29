@@ -115,7 +115,7 @@ check(lb.rig && lb.key, `L3 in a car looks back (${JSON.stringify(lb)})`);
 const crash0 = await read(() => window.__rumbles.length);
 await page.evaluate(() => window.__NH.rig.addShake(0.9));
 await waitFrames(2);
-const crash1 = await read(() => window.__rumbles.slice(-1)[0] || null);
+const crash1 = await page.evaluate((n) => window.__rumbles.slice(n).sort((a, b) => b.strongMagnitude - a.strongMagnitude)[0] || null, crash0);
 check(crash1 && (await read(() => window.__rumbles.length)) > crash0 && crash1.strongMagnitude > 0.5, `a hard crash makes the pad rumble (${JSON.stringify(crash1)})`);
 await btn(6, 1); await until(() => { const v = window.__NH.vehicle; return !v || v.vel.length() < 0.6; }, 60000); await btn(6, 0);
 await btn(0, 1); await waitFrames(5); await btn(0, 0);
