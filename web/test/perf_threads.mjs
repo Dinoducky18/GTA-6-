@@ -264,9 +264,13 @@ async function tune() {
             T.choose(0.5);
             const kept = s.quality;
             T.recommend();
-            return { button, rec, kept, after: s.quality };
+            return { button, rec, kept, after: s.quality, edition: window.__NH_EDITION, light: T.lightNote() };
         });
         log(`  Recommended: ${JSON.stringify(r.rec)}; a hand-set High after a 0.5 ms measurement: ${r.kept}; Recommended again: ${r.after}; button in the settings: ${r.button}`);
+        log(`  edition ${r.edition}; the note about the Light file: ${r.light ? JSON.stringify(r.light.trim()) : '(none)'}`);
+        // (this machine is weak: the full file suggests the Light one; the Light and lite files never do)
+        if (r.edition === 'full' && !r.light) fail('the full edition on a weak machine does not suggest the Light file');
+        if (r.edition !== 'full' && r.light) fail(`the ${r.edition} edition suggests the Light file`);
         if (!r.button) fail('no Recommended button in the settings');
         if (r.rec.quality === 'ultra' || r.rec.tier > r.rec.ceiling) fail('Recommended went past the ceiling');
         if (r.rec.manual !== 0) fail('Recommended left hand-made marks');

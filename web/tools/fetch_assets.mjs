@@ -180,16 +180,18 @@ async function textureSet(t0) {
         job.col = find('Color'); job.nor = find('NormalGL'); job.rough = find('Roughness'); job.ao = find('AmbientOcclusion');
         if (!job.col || !job.nor) throw new Error(`${t.id}: colour or normal map missing in the zip`);
     }
-    const cfg = JSON.stringify([t.res, t.nor, t.ar, !!t.gray, job.q, job.qn, job.qa, K ? ['ktx2', K.q] : 0]);
+    // (round 12: the most-seen sets in UASTC, PROFILES[..].uastc; the others ETC1S)
+    const U = R.uastc, uastc = !!(K && U && ((U.cls || []).includes(t.cls) || (U.uses || []).includes(t.use)));
+    const cfg = JSON.stringify([t.res, t.nor, t.ar, !!t.gray, job.q, job.qn, job.qa, K ? ['ktx2', K.q] : 0].concat(uastc ? [['uastc', U.q]] : []));
     const old = entries.get(key);
     let meta = old && old.meta;
     if (flag('force') || !allExist(outs) || !meta || old.cfg !== cfg) {
         const [r] = python([job]);
         meta = { avg: r.avg, rough: r.rough };
         if (K) {
-            // the colour, losslessly resized, to KTX2 (ETC1S, sRGB, every mip level); the PNG goes
+            // the colour, losslessly resized, to KTX2 (ETC1S, or UASTC for the most-seen sets; sRGB, every mip level); the PNG goes
             const png = `${job.out}_col.png`, m = await ktx2Encoder();
-            fs.writeFileSync(outs[0], encodeKtx2(m, ktx2Pixels(png, 'rgb', t.res), { srgb: true, mode: 'etc1s', q: K.q }));
+            fs.writeFileSync(outs[0], encodeKtx2(m, ktx2Pixels(png, 'rgb', t.res), uastc ? { srgb: true, mode: 'uastc', q: U.q } : { srgb: true, mode: 'etc1s', q: K.q }));
             fs.renameSync(`${job.out}_nor.webp`, outs[1]); fs.renameSync(`${job.out}_ar.webp`, outs[2]);
             fs.rmSync(png, { force: true });
         }

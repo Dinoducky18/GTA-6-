@@ -173,7 +173,7 @@ export class AutoTune {
         this.said.push(describeDevice(this.settings.device));
         if (note) {
             note.textContent = describeDevice(this.settings.device) + ' Settings can change it.' +
-                (this.game.needsRestart() ? ' Texture detail and edge smoothing follow after a restart (the button is in the settings).' : '');
+                (this.game.needsRestart() ? ' Texture detail and edge smoothing follow after a restart (the button is in the settings).' : '') + this.lightNote();
         }
     }
 
@@ -566,10 +566,22 @@ export class AutoTune {
         row('Floor target', select('floorTarget', [30, 60], ['30 frames a second', '60 frames a second']));
     }
 
+    // PERF r12: the Light edition. On a weak machine playing the full file, one sentence suggests the
+    // Light one (SBS-SandboxSimulator-Light.html: smaller textures and models, about half the memory).
+    // Weak: the tier chosen is 1 or less (or the ceiling is), or the browser says 4 GB of memory or less.
+    lightNote() {
+        const ed = typeof window !== 'undefined' ? window.__NH_EDITION : '';
+        if (ed !== 'full') return '';
+        const d = this.settings.device, mem = this.info.memory || 0;
+        const weak = (d && (d.tier <= 1 || (d.ceiling !== undefined && d.ceiling <= 1))) || (mem > 0 && mem <= 4);
+        if (!weak) return '';
+        return ' This computer may run the Light edition better: SBS-SandboxSimulator-Light.html (smaller textures and models, much less memory), from the same place as this file.';
+    }
+
     summary() {
         const s = this.settings, d = s.device;
         if (!d) return 'Not detected yet.';
-        let t = describeDevice(d);
+        let t = describeDevice(d) + this.lightNote();
         const by = TUNED_KEYS.filter((k) => s.manual[k]);
         if (by.length) t += ` Changed by hand since and left alone: ${by.map((k) => HAND[k] || k).join(', ')}.`;
         if (d.stepped) t += ` Lowered during play from ${d.stepped.quality} to ${d.stepped.to} because the slowest 1 % of the frames stayed under the frame rate chosen; it goes back up by itself when there is room.`;

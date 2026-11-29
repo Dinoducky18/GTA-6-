@@ -41,6 +41,10 @@ export const PROFILES = {
         sets: { hero: [2048, 1024, 1024], hero2: [1024, 1024, 512], std: [1024, 1024, 512], minor: [1024, 512, 256], x: [1024, 512, 256] },
         q: { col: 78, nor: 74, ar: 70, atlas: 78, model: 78, modelNor: 72, modelArm: 68 }, atlas: 1, modelTex: 1, modelTris: 1, pano: 2048,
         extra: true, ktx2: { hero: 2048, col: 1024, q: 170 },
+        // (round 12, the owner's "sharper main surfaces": the most-seen sets, the roads, the pavements, the main
+        // brick and the tinted facades, are stored as UASTC instead of ETC1S: they keep their detail when the
+        // game transcodes them for the card (BC7 / ASTC). The same memory on the card, a larger file.)
+        uastc: { cls: ['hero', 'hero2'], uses: ['plaster', 'concrete', 'brickPainted'], q: 1.5 },
     },
     large: {
         sets: { hero: [2048, 1024, 1024], hero2: [2048, 1024, 1024], std: [1024, 1024, 512], minor: [1024, 1024, 512], x: [1024, 1024, 512] },
