@@ -8,7 +8,7 @@
 | 1.2 What was built | **Act 5 "Afterlight"**: five chapters (each with a phone call or meeting, one or two kinds of play, and a choice the ending remembers). **Act 6 "The Meridian Job"**: four prep jobs and the final heist, planned on its own board (three ways in, two ways out plus a helicopter hook), playing across three locations with the crew switching, two slow-motion moments, three endings driven by the crew's loyalty, and rewards (money, a home, a unique car). A **Story** app on the phone (what is next, resume from a checkpoint, replay any finished mission) |
 | 1.3 Where | New files only: `web/src/game/story/` (3 files), `web/src/game/finale/` (2 files), `web/test/story_c1.mjs`, `web/test/finale.mjs`. One commented hook (4 lines) in `web/src/game/game.js`. A README section |
 | 1.4 Branch | `sbs-c1-story`, made from `sbs-int-r10`; pushed; no pull request |
-| 1.5 Overall | All new checks pass (story_c1 6 of 6, finale 4 of 4). Regression results in section 8.3 |
+| 1.5 Overall | All new checks pass (story_c1 6 of 6, finale 4 of 4, plus the pictures). Regression: reload, missions, stores, keys and phone pass; the failures in heists, crew4 and crewcall also happen on the base branch or are known open items (section 8.3). The full build boots |
 
 ## 2.0 Purpose
 
@@ -170,7 +170,11 @@ Each test was run on this branch's lite build. Where something failed, the same 
 
 ### 8.4 Full build
 
-FULL_BUILD
+| # | Item | Result |
+| --- | --- | --- |
+| 8.4.1 | Assets | `node web/tools/fetch_assets.mjs --profile full`: 176 assets, exit 0 |
+| 8.4.2 | Build | `node web/build.mjs`: 87.3 MB, exit 0 (no memory trouble) |
+| 8.4.3 | Boot check | `reload` on the full build: the game starts, saves and continues twice, passed. `story_c1 register` on the full build: the new acts, missions, markers and phone app are there, passed |
 
 ## 9.0 Pictures
 
