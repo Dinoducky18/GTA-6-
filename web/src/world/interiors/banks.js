@@ -525,7 +525,7 @@ export class Banks {
             who.push({ x: P.x, z: P.z, y: P.y, player: true });
             const F = g.four;
             if (F) { for (const m of F.squad.mates) if (!m.car && !m.out) who.push(m); for (const f of F.foes.list) if (f.alive) who.push(f); }
-            for (const p of o.people) if (p.state !== 'gone') who.push(p);
+            for (const p of o.people) if (p.state !== 'gone' && !p.dead) who.push(p);
             for (const d of o.doors) {
                 if (d.vault) continue;
                 let near = false;
@@ -581,7 +581,7 @@ export class Banks {
         const near = Math.hypot(P.x - o.b.place.x, P.z - o.b.place.z) < 25;
         const threat = (inside && W && W.armed && W.armed() && W.aim > 0.5) || (near && W && g.realTime - W.lastShot < 0.4) || o.alarm > 0;
         if (threat) { o.calmT = 45; if (!o.scared) this.scare(o); }
-        else if (o.scared && (o.calmT -= dt) <= 0) { o.scared = false; for (const p of o.people) if (p.state !== 'gone') { p.state = 'back'; } }
+        else if (o.scared && (o.calmT -= dt) <= 0) { o.scared = false; for (const p of o.people) if (p.state !== 'gone' && !p.dead && !(p.hurtT > 0)) { p.state = 'back'; } }
     }
     scare(o) {
         o.scared = true;
@@ -589,7 +589,7 @@ export class Banks {
         const L = o.L, hides = L.spots.hide.map((q) => o.at(q));
         let k = 0;
         for (const p of o.people) {
-            if (p.state === 'gone') continue;
+            if (p.state === 'gone' || p.dead || p.hurtT > 0) continue;
             const r = hash(o.b.name + k++ + this.stats.scares);
             if (p.role === 'teller' || p.role === 'manager') { p.state = 'cower'; continue; }
             if (p.role === 'guard') { p.state = 'hands'; p.t = 0; continue; }
