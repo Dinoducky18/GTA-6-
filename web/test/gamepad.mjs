@@ -108,6 +108,11 @@ await btn(7, 0.4); await axis(0, -0.8); await waitFrames(10); await axis(0, 0); 
 const c2 = await car();
 check(c2 && Math.abs(wrap(c2.head - c1.head)) > 0.03, `the left stick steers (${c1.head.toFixed(2)} to ${c2.head.toFixed(2)})`);
 await btn(7, 0);
+// (the steering may have ended in a crash that threw the player out: back into a car)
+if (await read(() => window.__NH.mode !== 'drive')) {
+    await page.evaluate(() => { const g = window.__NH, P = g.playerPos(); let best = null, bd = 1e9; for (const v of g.vehicles) { if (v.type && v.type !== 'car') continue; const d = Math.hypot(v.group.position.x - P.x, v.group.position.z - P.z); if (d < bd) { bd = d; best = v; } } if (best) g.enterVehicle(best, true); });
+    await until(() => window.__NH.mode === 'drive', 60000); await waitFrames(3);
+}
 await btn(10, 1); await waitFrames(4);
 const lb = await read(() => ({ rig: !!window.__NH.rig.lookBack, key: window.__NH.input.down('KeyB'), mode: window.__NH.mode, device: window.__NH.input.lastDevice }));
 await btn(10, 0); await waitFrames(3);
