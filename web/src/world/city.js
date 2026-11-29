@@ -160,6 +160,7 @@ export class City {
         {
             const mat = pbrGable(this) || roofMaterial();
             F.gables = field('gables', makeInstanced(gableGeometry(), mat, q.name === 'low' ? 6000 : 14000, true), { radiusFn: (qq) => Math.min(contentRadius(qq), qq.drawDistance) });
+            F.gables.capField = F.plain;      // (round 12: a roof on plain walls goes no further than they do: nearfield.js onPlain)
         }
         {
             const geo = new THREE.CylinderGeometry(1, 1, 1, 20, 1); geo.translate(0, 0.5, 0);

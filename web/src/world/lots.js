@@ -93,7 +93,9 @@ export function populate(plan, seed, opts = {}) {
     // under its corners; one longer than 8 m whose ground falls more than 0.3 m along it (a hedge, a fence, a
     // wall) is laid as steps of about 4 m, each on its own ground. Things set higher than that on purpose (a
     // shelf, a deck, a sign, a roof piece) are left where they are.
-    const onGround = (x, y, z, h) => { const gc = H(x, z); return h > 0.1 && y > gc - 0.7 && y < gc + 0.06 ? gc : null; };
+    // (round 12: a piece 0.45 m high or more that starts up to 25 cm above the ground under its middle is meant to stand on it too: a
+    // lounger, a cabinet, a sign, a post set at the lot's height or at the ground a few metres off stood 6 to 22 cm in the air)
+    const onGround = (x, y, z, h) => { const gc = H(x, z); return h > 0.1 && y > gc - 0.7 && y < gc + (h >= 0.45 ? 0.25 : 0.06) ? gc : null; };
     const footMin = (x, z, hw, hd, c, s) => {
         let m = 1e9;
         for (const [a, b] of [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd], [0, 0]]) m = Math.min(m, H(x + a * c + b * s, z - a * s + b * c));
@@ -777,10 +779,12 @@ export function populate(plan, seed, opts = {}) {
                 const stack = rng.int(0, 4);
                 const cx = along ? x0 + (a + 0.5) * (L + 1.2) : x0 + (b + 0.5) * (Wc + 0.25);
                 const cz = along ? z0 + (b + 0.5) * (Wc + 0.25) : z0 + (a + 0.5) * (L + 1.2);
+                // (round 12: the stack from the lowest ground under its own box, never above the yard's height: 6 to 8 cm in the air)
+                const hxc = along ? L / 2 : Wc / 2, hzc = along ? Wc / 2 : L / 2, gb = stack > 0 ? Math.min(g, minH(cx - hxc, cz - hzc, cx + hxc, cz + hzc) - 0.02) : g;
                 for (let s = 0; s < stack; s++) {
-                    C.containers.push({ x: cx, y: g + s * Hc, z: cz, rot: along ? 0 : Math.PI / 2, color: rng.pick(cols) });
+                    C.containers.push({ x: cx, y: gb + s * Hc, z: cz, rot: along ? 0 : Math.PI / 2, color: rng.pick(cols) });
                 }
-                if (stack > 0) C.cols.push({ t: 'box', x: cx, z: cz, hx: along ? L / 2 : Wc / 2, hz: along ? Wc / 2 : L / 2, y0: g, y1: g + stack * Hc });
+                if (stack > 0) C.cols.push({ t: 'box', x: cx, z: cz, hx: hxc, hz: hzc, y0: gb, y1: gb + stack * Hc });
             }
         }
         mark(x0, z0, x1, z1, 2);

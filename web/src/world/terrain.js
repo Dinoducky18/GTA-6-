@@ -14,7 +14,9 @@ const CHUNK = 64;   // cells of 4 m: 256 m chunks
 // whole land instead of one per 256 m chunk.
 const REACH = 2600;
 // (see Terrain.place: the detailed mesh under everything small that is drawn)
-const NEAR_EDGE = 330;
+// (round 12: 410, was 330: lamps, poles and hedges are drawn out to about 400 m, and between 330 and 400 m some stood up to 0.6 m
+// above the coarse mesh on the hills of Pinecrest and the quarry; about five more detailed chunks round the camera)
+const NEAR_EDGE = 410;
 const edgeDist = (c, p) => { const hs = (c.i1 - c.i0) * 2; return Math.hypot(Math.max(0, Math.abs(c.cx - p.x) - hs), Math.max(0, Math.abs(c.cz - p.z) - hs)); };
 
 export const GROUND_COLORS = {

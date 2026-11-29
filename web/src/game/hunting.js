@@ -93,11 +93,11 @@ export class Hunting {
                 const y = 0.25 + k * 0.5, s = k % 2 ? 1.0 : 0.96;
                 P(BOX, k % 2 ? logs : 0x5e4028, 0, y, 0, 0, 0, 0, 6.4 * s, 0.5, 5.2 * s);
             }
-            P(BOX, stone, 0, -0.2, 0, 0, 0, 0, 6.8, 0.5, 5.6);
+            P(BOX, stone, 0, -0.45, 0, 0, 0, 0, 6.8, 1.0, 5.6);           // (round 12: the footing a metre deep: on a slope its low side stood in the air)
             P(BOX, dark, 0.9, 1.05, 2.62, 0, 0, 0, 1.0, 2.0, 0.08);         // door
             P(BOX, 0xd8c890, -1.6, 1.6, 2.62, 0, 0, 0, 1.0, 0.8, 0.06);    // window (lit)
-            P(BOX, 0x7a5a3c, 0, 0.15, 3.6, 0, 0, 0, 6.4, 0.2, 2.0);        // porch
-            for (const s of [-1, 1]) P(BOX, 0x5a3e28, s * 3.0, 1.35, 4.5, 0, 0, 0, 0.18, 2.6, 0.18);
+            P(BOX, 0x7a5a3c, 0, 0.0, 3.6, 0, 0, 0, 6.4, 0.5, 2.0);         // porch (round 12: its top where it was, its foot 25 cm down)
+            for (const s of [-1, 1]) P(BOX, 0x5a3e28, s * 3.0, 1.2, 4.5, 0, 0, 0, 0.18, 2.9, 0.18);
             P(BOX, roof, 0, 3.75, 3.7, -0.12, 0, 0, 6.8, 0.12, 2.1);       // porch roof
             for (const s of [-1, 1]) P(BOX, roof, 0, 3.75, s * 1.4, s * -0.62, 0, 0, 7.0, 0.16, 3.6);
             P(BOX, logs, 0, 3.6, 0, 0, 0, 0, 6.0, 1.2, 0.6);
