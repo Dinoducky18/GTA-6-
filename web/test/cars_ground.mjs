@@ -434,7 +434,7 @@ part('cruise', 'along the runway: 12 m/s, then 24 m/s, then full brake: roll and
 part('straight', 'driven straight on the runway at 50, 100 and 150 km/h, steering keys released (and one tap let go): roll of the body, of the drawn car and of the camera', async () => {
     const out = [];
     const KINDS = process.env.NH_KINDS ? ALL : ['saloon', 'hatch', 'suv', 'muscle', 'van', 'pickup'];
-    for (const kind of KINDS) for (const kmh of [50, 100, 150]) for (const tap of [false, true]) {
+    for (const kind of KINDS) for (const kmh of (process.env.NH_KMH ? process.env.NH_KMH.split(",").map(Number) : [50, 100, 150])) for (const tap of [false, true]) {
         await page.evaluate(({ kind, kmh }) => {
             const T = window.__T, R = window.__NH.world.content.landmarks.runway;
             const L = T.SL = { x: R.x0 + 12, z: R.z, dx: 1, dz: 0 };
@@ -445,6 +445,7 @@ part('straight', 'driven straight on the runway at 50, 100 and 150 km/h, steerin
             T.drive = (veh) => { if (!veh) return {}; const vF = veh.forwardSpeed ? veh.forwardSpeed() : veh.speed; return { throttle: T.clamp((T.ST.speed - vF) * 0.8, 0, 1), brake: T.clamp((vF - T.ST.speed) * 0.5, 0, 0.6) }; };
         }, { kind, kmh });
         await page.evaluate(() => window.__T.wait(1.2));
+        if (process.env.NH_DEBUG150) await page.evaluate(() => { window.__dbg150 = []; });
         if (process.env.NH_DEBUG) console.log('  straight debug:', JSON.stringify(await page.evaluate(() => { const g = window.__NH, T = window.__T, v = T.SV; return { mode: g.mode, same: g.vehicle === v, state: g.state, inp: g.input.state.throttle, ctl: v.controls.throttle, speed: v.speed, gear: v.gear, awake: v.awake, soft: T.softOf(v), drive: !!T.drive }; })));
         // up to speed
         // (or 25 s of the game's clock: the speed it holds then is the one measured, the table says which)
@@ -466,6 +467,7 @@ part('straight', 'driven straight on the runway at 50, 100 and 150 km/h, steerin
                 add('steer', (v.steerAngle || 0) * D);
                 const lat = -(v.pos.x - L.x) * L.dz + (v.pos.z - L.z) * L.dx;
                 if (acc.lat0 === null) acc.lat0 = lat;
+                if (window.__dbg150 && f % 15 === 0) { const S = g.soft, H = S && S.host, h = v._soft && v._soft.handle; window.__dbg150.push([+t.toFixed(1), +(g.rawDt * 1000).toFixed(0), +(v.speed * 3.6).toFixed(0), +m.roll.toFixed(1), H ? H.pending : -1, H ? H.stats.dropped : -1, H ? +(H.stats.load || 0).toFixed(2) : -1, H ? H.stats.ticks : -1, h && h.patched ? +((v.pos.x - h.px0) / (h.pcs * 23)).toFixed(2) : -1, +lat.toFixed(1)]); }
                 acc.lat = lat - acc.lat0; acc.speed += v.speed; acc.n++;
                 if (t > 10 || T.alongOf(L, v) > 1450) return true;
             }, 12);
@@ -474,6 +476,7 @@ part('straight', 'driven straight on the runway at 50, 100 and 150 km/h, steerin
             return { n, soft: T.softOf(v), phys: acc.phys / n, physMax: acc.physMax, mesh: acc.mesh / n, meshMax: acc.meshMax, cam: acc.cam / n, camMax: acc.camMax, steer: acc.steer / n, steerMax: acc.steerMax, drift: acc.lat, speed: acc.speed / n * 3.6, ctlSteer: v.controls.steer, inSteer: g.input.state.steer };
         });
         r.kind = kind; r.kmh = kmh; r.tap = tap;
+        if (process.env.NH_DEBUG150) { console.log(`  trace ${kind} ${kmh} ${tap}: [t, frame ms, km/h, roll, pending, dropped, load, ticks, x in patch 0..1, lateral m]`); for (const row of await page.evaluate(() => { const a = window.__dbg150 || []; window.__dbg150 = []; return a; })) console.log('   ', JSON.stringify(row)); }
         out.push(r); rows.push({ part: 'straight', ...r });
         await page.evaluate(() => { window.__T.drive = () => ({ throttle: 0, brake: 1, steer: 0, handbrake: 1 }); });
     }
