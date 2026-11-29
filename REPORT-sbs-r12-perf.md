@@ -205,7 +205,7 @@ A model comparison at 100 and 150 km/h (muscle and saloon, same order, base buil
 | --- | --- |
 | 9.2.5 | Light against full: −523 MB at High (−12 %) and −1,393 MB at Ultra (−25 %); it loads in 50–54 s against 55–65 s here |
 | 9.2.6 | At Low both editions peak at ~3.2–3.3 GB, the same as the build with no assets at all (9.2.4). At Low the textures are already small; what remains is the game itself (world, cars, people) and the browser with its software renderer. So the Light edition does not lower memory at Low. `(Needs Discussion)`: lowering Low further needs the items in 8.3, not a lighter file |
-| 9.2.7 | The full edition grew to 108.8 MB, slightly over the "about 100 MB" heading. `(Needs Discussion)`: if 100 MB is a hard limit, keeping UASTC only for the three 2048-pixel sets (asphalt, pavement, red brick: +11.5 MB of files) and returning the other six to ETC1S saves about 6 MB in the page (about 98 MB in all is not reached by that alone, about 103 MB); the people pack (13.9 MB) is the largest single item |
+| 9.2.7 | The full edition grew to 108.8 MB, slightly over the "about 100 MB" heading. `(Needs Discussion)`: if 100 MB is a hard limit, keeping UASTC only for the three 2048-pixel sets (asphalt, pavement, red brick: +11.5 MB of files) and returning the other six to ETC1S saves about 6 MB in the page (the file would be about 103 MB, still over 100); the people pack (13.9 MB) is the largest single item |
 
 ### 9.3 What UASTC added
 
