@@ -51565,8 +51565,9 @@ const CALIBRES = {
     '12g': { name: '12 gauge', pack: 16, price: 70, cap: 96, noise: 150 },
     '556': { name: '5.56x45 mm', pack: 60, price: 110, cap: 480, noise: 150 },
     '545': { name: '5.45x39 mm', pack: 60, price: 100, cap: 480, noise: 150 },
-    // (the minigun's belt: 100,000 rounds in the gun and as many again behind it, free)
-    'belt': { name: '7.62x51 mm belt', pack: 100000, price: 0, cap: 100000, noise: 190 },
+    // (the minigun's belt: 100,000 rounds in the gun and as many again behind it, free; the owner's
+    // choice for 1.0: .50 BMG rounds, at 50,000 a minute)
+    'belt': { name: '.50 BMG belt', pack: 100000, price: 0, cap: 100000, noise: 260 },
     '762x39': { name: '7.62x39 mm', pack: 60, price: 120, cap: 480, noise: 160 },
     '762': { name: '7.62x51 mm', pack: 40, price: 140, cap: 400, noise: 180 },
     '762r': { name: '7.62x54 mm R', pack: 30, price: 130, cap: 300, noise: 185 },
@@ -51580,15 +51581,15 @@ const CALIBRES = {
     bottle: { name: 'petrol bombs', pack: 1, price: 45, cap: 5, noise: 1 },
     pick: { name: 'lock picks', pack: 0, price: 0, cap: 0, noise: 1 },
     // launchers' rounds (game/ordnance.js)
-    pg7: { name: 'PG-7V rocket', pack: 1, price: 900, cap: 10, noise: 200 },
-    hrocket: { name: 'homing rocket', pack: 1, price: 1500, cap: 8, noise: 200 },
-    '40mm': { name: '40x46 mm grenade', pack: 6, price: 600, cap: 36, noise: 120 },
+    pg7: { name: 'PG-7V rocket', pack: 1, price: 900, cap: 150, noise: 200 },
+    hrocket: { name: 'homing rocket', pack: 1, price: 1500, cap: 150, noise: 200 },
+    '40mm': { name: '40x46 mm grenade', pack: 6, price: 600, cap: 150, noise: 120 },
     // what is thrown and placed: one at a time, the count is all in the pocket (game/ordnance.js)
-    frag: { name: 'M67 grenades', pack: 1, price: 150, cap: 12, noise: 1 },
+    frag: { name: 'M67 grenades', pack: 1, price: 150, cap: 150, noise: 1 },
     pipe: { name: 'pipe bombs', pack: 1, price: 60, cap: 10, noise: 1 },
-    smoke: { name: 'smoke grenades', pack: 1, price: 80, cap: 8, noise: 1 },
-    stun: { name: 'stun grenades', pack: 1, price: 120, cap: 8, noise: 1 },
-    gas: { name: 'tear gas grenades', pack: 1, price: 100, cap: 8, noise: 1 },
+    smoke: { name: 'smoke grenades', pack: 1, price: 80, cap: 150, noise: 1 },
+    stun: { name: 'stun grenades', pack: 1, price: 120, cap: 150, noise: 1 },
+    gas: { name: 'tear gas grenades', pack: 1, price: 100, cap: 150, noise: 1 },
     c4: { name: 'C-4 charges', pack: 1, price: 500, cap: 10, noise: 1 },
     sticky: { name: 'sticky bombs', pack: 1, price: 300, cap: 10, noise: 1 },
     mine: { name: 'proximity mines', pack: 1, price: 400, cap: 6, noise: 1 },
@@ -51694,7 +51695,7 @@ const GUNS = [
     // ---------------------------------------------------------------- machine guns
     { id: 'm249', maker: 'FN', model: 'M249 SAW', cls: 'lmg', cal: '556', dmg: 32, rpm: 850, modes: ['auto'], mag: [100, 200], rec: 1.0, hip: 4.6, aim: 0.7, rng: 330, rl: 5.2, wt: 7.5, $: 6200, slots: 'OGLF',
         mesh: { z0: -0.09, z1: 0.24, rh: 0.075, rw: 0.05, hg: [0.2, 'h', 0.06], bl: 0.26, br: 0.011, tp: 'lmg', fs: 'p', rs: 'p', st: ['skel', 0.24], mg: ['belt', 0.11, 0.15], mz: 'h', bp: 0.4, hd: 0.18, c: 'kp' } },
-    { id: 'minigun', maker: 'General Electric', model: 'M134 Minigun', cls: 'lmg', cal: 'belt', dmg: 45, rpm: 10000, modes: ['auto'], mag: [100000], rec: 0.05, hip: 5.5, aim: 2.2, rng: 600, rl: 6.0, wt: 8, $: 0, slots: 'F',
+    { id: 'minigun', maker: 'General Electric', model: 'M134 Minigun', cls: 'lmg', cal: 'belt', dmg: 150, rpm: 50000, modes: ['auto'], mag: [100000], rec: 0.05, hip: 5.5, aim: 2.2, rng: 600, rl: 6.0, wt: 8, $: 0, slots: 'F',
         mesh: { z0: -0.12, z1: 0.1, rh: 0.09, rw: 0.08, by: 0.03, hg: [0.1, 'b', 0.07], bl: 0.42, br: 0.011, rot: 6, tp: 'none', fs: 'n', rs: 'n', st: ['fixed', 0.2], gp: 'p', mg: ['belt', 0.1, 0.14], mz: 'n', hd: 0.1, c: 'kp' } },
     { id: 'm240', maker: 'FN', model: 'M240B', cls: 'lmg', cal: '762', dmg: 50, rpm: 650, modes: ['auto'], mag: [100], rec: 1.5, hip: 5.2, aim: 0.65, rng: 450, rl: 6.0, wt: 12.5, $: 7800, slots: 'OLF',
         mesh: { z0: -0.1, z1: 0.3, rh: 0.085, rw: 0.054, by: 0.05, hg: [0.22, 'h', 0.062], bl: 0.36, br: 0.013, gas: 0.4, gasY: -0.03, tp: 'lmg', fs: 'p', rs: 'p', st: ['fixed', 0.26], mg: ['belt', 0.12, 0.17], mz: 'c', bp: 0.5, hd: 0.26, c: 'kp' } },
@@ -79841,7 +79842,7 @@ class Weapons {
                     this.fire();
                     // a slow frame holds more than one round of a fast gun
                     this.bulk = true;
-                    for (let n = 1; n < 40 && st.auto && st.rpm >= 600 && this.cool <= 0.0001 && this.reloadT <= 0 && this.item() && this.item().mag > 0; n++) this.fire();
+                    for (let n = 1; n < 200 && st.auto && st.rpm >= 600 && this.cool <= 0.0001 && this.reloadT <= 0 && this.item() && this.item().mag > 0; n++) this.fire();
                     this.bulk = false;      // (the rounds after the first in a frame count and hit, but make no flash, light or sound of their own: 10,000 a minute is 330 in a slow frame)
                     if (st.burst && this.burstLeft > 0 && --this.burstLeft === 0) this.cool += 0.16;
                 }
@@ -80644,6 +80645,10 @@ class Loadout {
         // are bought at hardware shops and petrol stations, crime/record.js)
         // (nor what is thrown and placed: bought one at a time at Harbor Arms, game/ordnance.js)
         for (const g of GUNS) if (g.cls !== 'tool' && g.cls !== 'explosive' && !this.inv[g.id] && this.give(g.id, boxes)) n++;
+        // (the owner's choice for 1.0: 150 rockets, launcher grenades and hand grenades of each kind,
+        // topped up on every start and load)
+        for (const id of ['m67', 'm18', 'm84', 'teargas']) if (!this.inv[id] && this.give(id, 0)) n++;
+        for (const cal of ['pg7', 'hrocket', '40mm', 'frag', 'smoke', 'stun', 'gas']) if ((this.ammo[cal] | 0) < 150) this.ammo[cal] = 150;
         return n;
     }
 

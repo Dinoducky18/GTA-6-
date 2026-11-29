@@ -34,6 +34,10 @@ export class Loadout {
         // are bought at hardware shops and petrol stations, crime/record.js)
         // (nor what is thrown and placed: bought one at a time at Harbor Arms, game/ordnance.js)
         for (const g of GUNS) if (g.cls !== 'tool' && g.cls !== 'explosive' && !this.inv[g.id] && this.give(g.id, boxes)) n++;
+        // (the owner's choice for 1.0: 150 rockets, launcher grenades and hand grenades of each kind,
+        // topped up on every start and load)
+        for (const id of ['m67', 'm18', 'm84', 'teargas']) if (!this.inv[id] && this.give(id, 0)) n++;
+        for (const cal of ['pg7', 'hrocket', '40mm', 'frag', 'smoke', 'stun', 'gas']) if ((this.ammo[cal] | 0) < 150) this.ammo[cal] = 150;
         return n;
     }
 

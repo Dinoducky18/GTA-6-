@@ -304,7 +304,7 @@ export class Weapons {
                     this.fire();
                     // a slow frame holds more than one round of a fast gun
                     this.bulk = true;
-                    for (let n = 1; n < 40 && st.auto && st.rpm >= 600 && this.cool <= 0.0001 && this.reloadT <= 0 && this.item() && this.item().mag > 0; n++) this.fire();
+                    for (let n = 1; n < 200 && st.auto && st.rpm >= 600 && this.cool <= 0.0001 && this.reloadT <= 0 && this.item() && this.item().mag > 0; n++) this.fire();
                     this.bulk = false;      // (the rounds after the first in a frame count and hit, but make no flash, light or sound of their own: 10,000 a minute is 330 in a slow frame)
                     if (st.burst && this.burstLeft > 0 && --this.burstLeft === 0) this.cool += 0.16;
                 }
