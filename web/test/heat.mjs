@@ -71,6 +71,15 @@ async function unit() {
     H.hours(K.bountyHours + 1);
     check(!H.warrant && c2.state === 'cold', 'the bounty runs out after a game day');
     check(msgs.some((t) => /Tip: the police are building a case/.test(t)), 'the first case shows the tip');
+    // the crew AI's form: add(county, amount, 'hostage')
+    const h0 = g.progress.heat.c[2];
+    const c3 = H.openCase({ kind: 'heist', title: 'Hostage test', x: 0, z: 0, witnesses: 1, cameras: 0, items: 0, car: null });
+    H.add(2, 15, 'hostage');
+    check(g.progress.heat.c[2] === h0 + 15, 'add(county, amount, reason): heat in that county');
+    H.add(1, 15, 'hostage');
+    check(c3.ev.witnesses === 2 && c3.ev.items === 1, 'a hostage hurt: one more witness (the victim) and an item for the open case there');
+    H.beginJob('four', 'Hostage job', { x: 0, z: 0 }); H.add(1, 20, 'hostage'); const c4 = H.endJob({});
+    check(c4.ev.witnesses >= 1 && c4.ev.items >= 1, 'a hostage hurt during a job: a victim witness in the case it opens');
 }
 
 if (arg('unit')) {

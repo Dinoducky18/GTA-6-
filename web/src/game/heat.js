@@ -39,6 +39,7 @@
 //
 //   game.heat.at(x, z)            heat of the county at that spot
 //   game.heat.add(x, z, n, why)   add heat there
+//   game.heat.add(county, n, why) add heat in a county (0..3); why 'hostage' also adds a victim witness
 //   game.heat.cases()             the open cases ({ id, title, progress, evidence, ... })
 //   game.heat.openCase(o)         open a case now (tests, other pieces): o as in openCase below
 //   game.heat.act(caseId, what)   'witness' (bribe one), 'footage', 'cleaner', 'lawyer', 'detective'
@@ -188,9 +189,19 @@ export class Heat {
     countyName(i) { return COUNTY_NAMES[i] || ['Meridian County', 'Brightwater County', 'Cedar Fork County', 'Monroe County'][i] || 'the county'; }
     at(x, z) { return this.st.c[this.county(x, z)]; }
     here() { const P = this.game.playerPos(); return this.at(P.x, P.z); }
+    // add(x, z, n, why): heat at a spot. add(county, n, why): heat in county 0..3 (or a { x, z }
+    // in place of the county), the form the crew AI calls for bank hostages hurt:
+    // game.heat.add(county, amount, 'hostage'). 'hostage' also counts as evidence (below).
     add(x, z, n, why = '') {
+        let i;
+        if (typeof n === 'string' || n === undefined) {
+            why = n || ''; n = z;
+            if (x && typeof x === 'object' && Number.isFinite(x.x)) i = this.county(x.x, x.z);
+            else i = Number.isInteger(x) && x >= 0 && x < N ? x : this.county(this.game.playerPos().x, this.game.playerPos().z);
+        } else i = this.county(x, z);
         if (!(n > 0)) return 0;
-        const s = this.st, i = this.county(x, z), before = s.c[i];
+        if (why === 'hostage') this.hostageHurt(i);
+        const s = this.st, before = s.c[i];
         s.c[i] = clamp(before + n, 0, 100);
         s.lastHeat = s.clock;
         const t0 = tierOf(before), t1 = tierOf(s.c[i]);
@@ -201,6 +212,20 @@ export class Heat {
         }
         this.lastWhy = why;
         return s.c[i];
+    }
+    // A hostage (bank staff or customer) hurt: a victim who will testify. During a job it adds a
+    // witness and an item (blood, a casing) to the case it will open; after one, to the newest
+    // open case in that county.
+    hostageHurt(county) {
+        if (this.job) { this.job.hostages = (this.job.hostages || 0) + 1; return; }
+        const s = this.st;
+        for (let k = s.cases.length - 1; k >= 0; k--) {
+            const c = s.cases[k];
+            if (c.state !== 'open' || c.county !== county) continue;
+            c.ev.witnesses = Math.min(K.maxWitness, c.ev.witnesses + 1);
+            c.ev.items = Math.min(K.maxItem, c.ev.items + 1);
+            return;
+        }
     }
     // Let h game hours pass: heat falls, cases build, warrants run out.
     hours(h) {
@@ -516,11 +541,12 @@ export class Heat {
         if (!j) return null;
         const P = g.playerPos(), site = j.site || o.site || { x: P.x, z: P.z };
         const peds = j.peds.filter((p) => p.mode !== 'dead' && !p.cowed);
-        const witnesses = Math.max(0, Math.min(K.maxWitness, peds.length) - Math.min(j.silenced, 2));
+        const hurt = j.hostages || 0;          // (hostages hurt: victims who testify, and what they leave behind)
+        const witnesses = Math.min(K.maxWitness, Math.max(0, Math.min(K.maxWitness, peds.length) - Math.min(j.silenced, 2)) + hurt);
         const loud = !!(o.loud || j.wentLoud);
         let cameras = j.kind === 'bank' || j.kind === 'four' ? 3 : 2;
         if (!loud && !j.alarmCam) cameras = Math.min(cameras, 1);        // (a quiet job: the crew had the cameras looped)
-        const items = Math.min(K.maxItem, (j.shots > 0 ? 1 : 0) + (loud ? 1 : 0) + (o.mistakes > 0 ? 1 : 0));
+        const items = Math.min(K.maxItem, (j.shots > 0 ? 1 : 0) + (loud ? 1 : 0) + (o.mistakes > 0 ? 1 : 0) + (hurt > 0 ? 1 : 0));
         let car = null, carRef = null;
         const v = j.car && g.vehicles.includes(j.car) ? j.car : g.mode === 'drive' ? g.vehicle : null;
         if (v && (j.carNear || g.vehicle === v) && !v.policeCar) {
