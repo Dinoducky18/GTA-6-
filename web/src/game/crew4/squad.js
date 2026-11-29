@@ -101,7 +101,7 @@ export class Squad {
     begin(roles, o = {}) {
         this.end();
         const g = this.game;
-        this.active = true;
+        this.active = true; this.wasDown = false;
         this.roles = { ...roles };
         this.order = 'follow'; this.quiet = !!o.quiet; this.focus = null;
         this.stats = this.freshStats();
@@ -124,7 +124,8 @@ export class Squad {
         const c = R ? R.chars[i] : null;
         const role = Object.keys(this.roles).find((r) => this.roles[r] === i) || 'gunman';
         const arm = ARMS[this.sniper && role === 'gunman' ? 'sniper' : KIT[i]];
-        const sk = c ? c.def.skills : { shooting: 0.5, strength: 0.5, driving: 0.5, stealth: 0.5 };
+        // CREW AI (round 12): the crew's skills as they have grown with jobs (crew4/skills.js)
+        const sk = g.crewSkills ? g.crewSkills.mateSkills(`c${i}`) : c ? c.def.skills : { shooting: 0.5, strength: 0.5, driving: 0.5, stealth: 0.5 };
         const m = {
             i, id: `m${i}`, name: NAMES[i], role, arm, sk, x, y: g.world.groundAt(x, z, 500), z, yaw: 0, hp: 100, maxHp: 100,
             down: false, downT: 0, out: false, goal: null, target: null, sees: false, fireT: 0.6, burstLeft: 0, mag: arm.mag, reloadT: 0,
@@ -204,7 +205,7 @@ export class Squad {
         const st = this.statOf(m.i);
         st.taken += dmg * k;
         if (m.hp <= 0) {
-            m.hp = 0; m.down = true; m.downT = 45; st.downs++;
+            m.hp = 0; m.down = true; m.wentDown = true; m.downT = 45; st.downs++;          // (CREW AI round 12: wentDown, for loyalty)
             m.goal = null; m.target = null;
             if (m.coverPt) { m.coverPt.by = null; m.coverPt = null; }
             this.say(m, 'down', 2);
@@ -1010,7 +1011,7 @@ export class Squad {
         const g = this.game, W = g.weapons;
         if (this.playerDown) return;
         if (!this.mates.some((m) => !m.down && !m.out && !m.car)) return false;
-        this.playerDown = { t: 30 };
+        this.playerDown = { t: 30 }; this.wasDown = true;
         if (W) { W.health = 1; }
         if (g.mode === 'drive' && g.vehicle) g.exitVehicle(true);
         g.player.knock = 999;
@@ -1045,6 +1046,23 @@ export class Squad {
     unstick(m) {
         const g = this.game, P = g.playerPos(), cam = g.camera.position;
         g.camera.getWorldDirection(_f);
+        // CREW AI (round 12): inside a walk-in bank, on the way to a task (the hacker to the vault
+        // door, a bag carrier): on to the next point of the bank's route, out of the camera's sight,
+        // not back to the player (who may be elsewhere in the bank: the hacker stalled in the lobby)
+        const tk = m.task;
+        if (g.banks && g.banks.on && tk && Number.isFinite(tk.x) && Number.isFinite(tk.z)) {
+            const wp = g.banks.waypoint(m, tk.x, tk.z);
+            if (wp) {
+                const y = g.world.groundAt(wp.x, wp.z, m.y + 1.6);
+                const hidden = (wp.x - cam.x) * _f.x + (wp.z - cam.z) * _f.z < 0 || g.world.colliders.raycast(cam.x, cam.y, cam.z, wp.x, y + 1, wp.z, 0.5) < 1;
+                const wasSeen = (m.x - cam.x) * _f.x + (m.z - cam.z) * _f.z > 0 && g.world.colliders.raycast(cam.x, cam.y, cam.z, m.x, m.y + 1, m.z, 0.5) >= 1;
+                if (hidden && !wasSeen && Math.abs(y - m.y) < 2.5) {
+                    m.x = wp.x; m.y = y; m.z = wp.z; m.goal = null; m.stuckT = 0; m.progT = 0; m.lastX = m.x; m.lastZ = m.z;
+                    this.stats.teleports++; this.stats.bankHops = (this.stats.bankHops || 0) + 1;
+                    return true;
+                }
+            }
+        }
         for (let k = 0; k < 10; k++) {
             const a = Math.random() * 6.283, r = 3 + Math.random() * 4;
             const x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r, y = g.world.groundAt(x, z, P.y + 2);

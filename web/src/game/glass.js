@@ -168,7 +168,7 @@ class Pieces {
             const o = i * STRIDE, car = this.car[i];
             if (car) {
                 // a piece on or in a car: gone with the car, or when its pane is whole again (a repair)
-                if (!glass.game.vehicles.includes(car) || (this.tag[i] && !(car.paneState && car.paneState[this.tag[i]] >= 2))) { this.free(i); continue; }
+                if (!glass.alive.has(car) || (this.tag[i] && !(car.paneState && car.paneState[this.tag[i]] >= 2))) { this.free(i); continue; }
             }
             if (st !== 3) {
                 s[o + 13] -= dt;
@@ -208,7 +208,7 @@ class Pieces {
             _v.set(s[o], s[o + 1], s[o + 2]); _q.set(s[o + 6], s[o + 7], s[o + 8], s[o + 9]);
             const sx = s[o + 14] * fade, sy = s[o + 15] * fade;
             _m.compose(_v, _q, _s.set(sx, sy, cubes ? sx : 1));
-            if (car) { car.group.updateMatrixWorld(); _m.premultiply(car.group.matrixWorld); }
+            if (car) { if (!glass.moved.has(car)) { glass.moved.add(car); car.group.updateMatrixWorld(); } _m.premultiply(car.group.matrixWorld); }
             this.mesh.setMatrixAt(i, _m);
             if (!this.written) this.written = new Uint8Array(this.cap);
             this.written[i] = this.state[i] === 2 && !car ? 1 : 0;
@@ -586,6 +586,11 @@ export class Glass {
     update(dt) {
         const game = this.game;
         this.time += dt;
+        // (PERF r12: the cars in play as a set, and each car's matrix brought up to date once a frame: a piece
+        // stuck in a car's frame looked the car up in the whole list and updated its matrix, piece by piece)
+        const alive = this.alive || (this.alive = new Set()), moved = this.moved || (this.moved = new Set());
+        alive.clear(); moved.clear();
+        for (const v of game.vehicles) alive.add(v);
         this.shards.update(dt, this.world, false, this);
         this.cubes.update(dt, this.world, true, this);
         // stars on cars follow them (and go with a repair, or with the car)
@@ -595,10 +600,10 @@ export class Glass {
             if (!s.on || !s.car) continue;
             const car = s.car;
             const cs = this.carState.get(car);
-            if (!game.vehicles.includes(car) || !cs || cs.ps !== car.paneState) { this.dropStar(s); continue; }
+            if (!alive.has(car) || !cs || cs.ps !== car.paneState) { this.dropStar(s); continue; }
             if (car.paneState && this.carOpen(car, s.pane)) { this.dropStar(s); continue; }
             moving = true;
-            car.group.updateMatrixWorld();
+            if (!moved.has(car)) { moved.add(car); car.group.updateMatrixWorld(); }
             _m.multiplyMatrices(car.group.matrixWorld, s.M);
             this.stars.setMatrixAt(i, _m);
         }

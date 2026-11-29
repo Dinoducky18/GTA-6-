@@ -13,8 +13,9 @@
 //   last hour    1 h             "shelter where you are"
 //
 // The track: the storm comes in from the open ocean to the south-east and makes landfall
-// near where the player is (the map is small next to a hurricane: wherever the player is,
-// it is close to the eye). The cone widens with the hours ahead, as forecasts do.
+// at a random spot on that coast (round 12, storms.js coastSpot; the advisories name the
+// place, so the player can drive there or away; how hard it hits falls off with distance).
+// The cone widens with the hours ahead, as forecasts do.
 
 import * as THREE from 'three';
 import { capsOf } from './hurricane_fx.js';

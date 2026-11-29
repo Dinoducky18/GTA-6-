@@ -181,7 +181,8 @@ check('answers', 'the no\'s: busy at that hour, wanted, hurt, already in the cre
         const out = {};
         // busy: each character's own hour
         const BUSY = { 0: 7, 1: 14, 2: 20, 3: 2 };
-        const b = others[0]; g.hour = BUSY[b]; out.busy = C.call(`c${b}`, id); g.hour = 11;
+        // (round 12, owner decision: nobody is busy any more: at their old busy hour they say yes)
+        const b = others[0]; g.hour = BUSY[b]; out.busy = C.call(`c${b}`, id); g.hour = 11; M.plan(id).call = null;
         // wanted
         R.chars[others[1]].wanted = 2; out.wanted = C.call(`c${others[1]}`, id); R.chars[others[1]].wanted = 0;
         // hurt (from a job they went down in)
@@ -192,15 +193,16 @@ check('answers', 'the no\'s: busy at that hour, wanted, hurt, already in the cre
         M.plan(id).call = null;
         out.d1 = C.call('h:wren', id); out.d2 = C.call('h:moss', id);
         // a hand busy at its hour
-        M.plan(id).call = null; g.hour = 3; out.handBusy = C.call('h:wren', id); g.hour = 11;
+        M.plan(id).call = null; g.hour = 3; out.handBusy = C.call('h:wren', id); g.hour = 11; M.plan(id).call = null;
         return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, { ok: v.ok, reason: v.reason, text: v.text }]));
     });
     for (const [k, v] of Object.entries(r)) log(`  ${k}: ${v.ok ? 'yes' : 'no'} (${v.reason}) "${v.text}"`);
-    const expect = { busy: 'busy', wanted: 'wanted', hurt: 'hurt', already: 'already', d2: 'role', handBusy: 'busy' };
+    const expect = { wanted: 'wanted', hurt: 'hurt', already: 'already', d2: 'role' };
+    if (!r.busy.ok || !r.handBusy.ok) return `someone was busy at their old hour: ${r.busy.reason}, ${r.handBusy.reason}`;
     const bad = Object.keys(expect).filter((k) => r[k].ok || r[k].reason !== expect[k]);
     if (bad.length) return `wrong answers: ${bad.map((k) => `${k}=${r[k].reason}`).join(', ')}`;
     if (!r.d1.ok) return 'the first driver was refused';
-    if (new Set([r.busy.text, r.wanted.text, r.hurt.text, r.already.text]).size < 4) return 'the lines are not their own';
+    if (new Set([r.wanted.text, r.hurt.text, r.already.text]).size < 3) return 'the lines are not their own';
     return null;
 });
 

@@ -9,10 +9,11 @@
 
 import { PLAYERS } from '../missions/cast.js';
 import { GETAWAY_CARS } from '../heists/data.js';
+import { skillBars, skillStyle, ROLE_SKILL } from './skills.js';          // CREW AI (round 12)
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
-const SKILL = { inside: 'strength', hacker: 'stealth', gunman: 'shooting', driver: 'driving' };
+const SKILL = ROLE_SKILL;          // (CREW AI round 12: the part's skill; the hacker's is hacking now)
 
 export function installFourBoard(game, M, F) {
     const S = M.screens;
@@ -22,7 +23,7 @@ export function installFourBoard(game, M, F) {
     const act = S.act.bind(S);
     S.act = (d) => {
         const h = S.heist;
-        if (h && h.track === 'four' && ['role', 'play', 'hcar', 'hpath', 'overwatch'].includes(d.do)) {
+        if (h && h.track === 'four' && ['role', 'play', 'hcar', 'hpath', 'overwatch', 'cut'].includes(d.do)) {
             const p = F.planOf({ def: h });
             if (game.audio) game.audio.click();
             if (d.do === 'role') {
@@ -33,6 +34,7 @@ export function installFourBoard(game, M, F) {
             else if (d.do === 'hcar' && h.getaway.includes(d.v)) p.getaway = d.v;
             else if (d.do === 'hpath' && h.paths.some((x) => x.id === d.v)) p.path = d.v;
             else if (d.do === 'overwatch') p.overwatch = d.v === 'on';
+            else if (d.do === 'cut') p.cut = d.v === 'lead' ? 'lead' : 'even';          // (CREW AI round 12)
             S.renderBoard();
             return;
         }
@@ -60,10 +62,18 @@ function renderFour(game, M, F, S) {
     s += '<div class="hsec"><h3>Who does what</h3>';
     for (const [role, what] of Object.entries(h.roles)) {
         s += `<div class="hrow"><span class="hlabel">${esc(what.split(':')[0])}</span>${PLAYERS.map((n, i) => {
-            const sk = R ? R.chars[i].def.skills : null;
+            const C = game.crewSkills, sk = C ? C.of(`c${i}`) : R ? R.chars[i].def.skills : null;
             const tip = sk ? `${SKILL[role]} ${Math.round((sk[SKILL[role]] || 0) * 100)}` : '';
             return `<button data-do="role" data-r="${role}" data-v="${i}" class="btn small${p.roles[role] === i ? ' on' : ''}" title="${tip}">${n}</button>`;
         }).join('')}</div>`;
+    }
+    // CREW AI (round 12): each one's skills (grown with jobs) and loyalty, and the cut
+    if (game.crewSkills) {
+        skillStyle();
+        s += '</div><div class="hsec"><h3>The crew: skills and loyalty</h3><div class="list">';
+        for (let i = 0; i < 4; i++) { const o = game.crewSkills.of(`c${i}`); s += `<div class="item" data-skills="c${i}"><div class="what"><b>${PLAYERS[i]}</b><span>${o.jobs} job${o.jobs === 1 ? '' : 's'}${o.loyalty < 25 ? ' · will not answer a call' : ''}</span>${skillBars(o)}</div></div>`; }
+        s += '</div><p class="note">Skills grow with jobs done in that part (the driver\'s speed and grip, the hacker\'s vault time, the aim). Loyalty rises with a job done and a fair cut, and falls with a failure, being hurt or a low cut.</p>';
+        s += `<h3>Cut</h3><div class="menu row"><button data-do="cut" data-v="even" class="btn small${p.cut !== 'lead' ? ' on' : ''}">Even shares</button><button data-do="cut" data-v="lead" class="btn small${p.cut === 'lead' ? ' on' : ''}">You take two shares</button></div>`;
     }
     s += '</div><div class="hsec"><h3>You play</h3><div class="menu row">';
     for (let i = 0; i < 4; i++) s += `<button data-do="play" data-v="${i}" class="btn small${p.play === i ? ' on' : ''}">${PLAYERS[i]}</button>`;
@@ -83,7 +93,7 @@ function renderFour(game, M, F, S) {
     }
     s += '</div></div>';
     const ready = M.ready(h);
-    s += `<div class="chips hsum"><span class="chip">Take <b>${money(h.base[p.approach])}</b></span><span class="chip money">Each of 4 <b>${money(h.base[p.approach] / 4)}</b></span>${p.stage ? '<span class="chip">Resumes from a checkpoint</span>' : ''}</div>`;
+    s += `<div class="chips hsum"><span class="chip">Take <b>${money(h.base[p.approach])}</b></span><span class="chip money">${p.cut === 'lead' ? `You <b>${money(h.base[p.approach] * 2 / 5)}</b>, the others <b>${money(h.base[p.approach] / 5)}</b>` : `Each of 4 <b>${money(h.base[p.approach] / 4)}</b>`}</span>${p.stage ? '<span class="chip">Resumes from a checkpoint</span>' : ''}</div>`;
     if (!ready) s += '<p class="note">Do the set-ups first (their markers are on the map).</p>';
     s += '</div></div>';
     document.getElementById('hbbody').innerHTML = s;

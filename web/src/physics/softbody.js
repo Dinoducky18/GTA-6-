@@ -30,6 +30,20 @@ export function softbodyCore() {
     const S_STRIDE = 10;
     const MAX_STATICS = 64;
     const GRID = 24;         // the ground patch under a body is GRID x GRID heights
+    // PERF r12 (the wobble at 150 km/h): the patch's points are put on a lattice fixed in the world, with a
+    // spacing that only changes in steps of PATCH_STEP m (and not for a small change of speed), so that two
+    // patches one after the other sample the ground at the same points. Before, every new patch (several a
+    // second at speed, ~1.9 m between points at 150 km/h) sampled a rough surface at new points: the ground
+    // under the wheels jumped by up to 10 cm each time and the car weaved, the worse the longer the frames.
+    const PATCH_STEP = 0.25;
+    function alignPatch(cx, cz, half, prevCs, out) {
+        let cs = Math.ceil((2 * half / (GRID - 2)) / PATCH_STEP) * PATCH_STEP;      // (one cell spare: the corner is floored)
+        if (prevCs > 0 && prevCs >= cs && prevCs <= cs * 1.6) cs = prevCs;            // (hysteresis: keep the lattice)
+        out[0] = Math.floor((cx - half) / cs) * cs;
+        out[1] = Math.floor((cz - half) / cs) * cs;
+        out[2] = cs;
+        return out;
+    }
     const SAFETY = 0.7;
     const BETA = 1.5e-4;     // structural damping: c = BETA * k (seconds)
     const NODE_RADIUS = 0.04;
@@ -340,8 +354,8 @@ export function softbodyCore() {
             if (!force && !this.needsPatch()) return false;
             const p = SCR; this.patchPlan(p);
             const cx = p[0], cz = p[1], half = p[2], yRef = p[3];
-            const cs = 2 * half / (GRID - 1);
-            const x0 = cx - half, z0 = cz - half;
+            alignPatch(cx, cz, half, this.patchOk ? this.gcs : 0, ALIGN);
+            const x0 = ALIGN[0], z0 = ALIGN[1], cs = ALIGN[2];
             const gh = this.gh;
             let mx = -1e30;
             for (let j = 0; j < GRID; j++) {
@@ -747,6 +761,7 @@ export function softbodyCore() {
     }
 
     const SCR = new Float64Array(8);
+    const ALIGN = new Float64Array(3);     // (PERF r12: alignPatch's answer)
 
     // ------------------------------------------------------------------ world
     class SoftWorld {
@@ -924,7 +939,7 @@ export function softbodyCore() {
     }
 
     return {
-        T_NORMAL, T_BOUNDED, T_SUPPORT, T_ROPE, S_BOX, S_CYL, S_TRI, S_STRIDE, MAX_STATICS, GRID, SAFETY, BETA, NODE_RADIUS,
+        T_NORMAL, T_BOUNDED, T_SUPPORT, T_ROPE, S_BOX, S_CYL, S_TRI, S_STRIDE, MAX_STATICS, GRID, SAFETY, BETA, NODE_RADIUS, alignPatch,
         stiffnessLimit, BodyBuilder, SoftBody, SoftWorld,
     };
 }

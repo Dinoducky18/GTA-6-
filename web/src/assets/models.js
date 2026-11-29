@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { assetIndex, assetBytes } from './store.js';
-import { TEXTURE_TIERS, noteTexture } from './textures.js';
+import { TEXTURE_TIERS, noteTexture, releaseOnUpload } from './textures.js';
 import { loadGlb } from './glb.js';
 
 function shrink(tex, max) {
@@ -25,7 +25,7 @@ function shrink(tex, max) {
         tex = t;
     }
     noteTexture(tex.image.width, tex.image.height);
-    return tex;
+    return releaseOnUpload(tex);           // (PERF r12: the decoded picture goes once the card has it)
 }
 
 function floatGeometry(mesh, node) {
@@ -115,13 +115,13 @@ async function loadOne(m, tier, out) {
                 if (mat.map) { mat.map = once(mat.map, cap(mat.map)); mat.map.anisotropy = T.aniso; }
                 if (mat.normalMap) {
                     if (T.modelMaps) mat.normalMap = once(mat.normalMap, Math.max(64, cap(mat.normalMap) / 2));
-                    else { mat.normalMap.dispose(); mat.normalMap = null; }
+                    else { const im = mat.normalMap.image; if (im && im.close) im.close(); mat.normalMap.dispose(); mat.normalMap = null; }       // (PERF r12: closed, not left to the collector)
                 }
                 // occlusion, roughness and metalness share one image
                 const arm = mat.roughnessMap || mat.metalnessMap || mat.aoMap;
                 if (arm) {
                     if (T.modelMaps) { const t = once(arm, cap(arm)); if (mat.roughnessMap) mat.roughnessMap = t; if (mat.metalnessMap) mat.metalnessMap = t; if (mat.aoMap) mat.aoMap = t; }
-                    else { arm.dispose(); mat.roughnessMap = mat.metalnessMap = mat.aoMap = null; mat.roughness = 0.8; mat.metalness = 0.05; }
+                    else { const im = arm.image; if (im && im.close && im !== (mat.map && mat.map.image)) im.close(); arm.dispose(); mat.roughnessMap = mat.metalnessMap = mat.aoMap = null; mat.roughness = 0.8; mat.metalness = 0.05; }
                 }
                 mat.envMapIntensity = 0.7;
                 if (mat.alphaTest > 0) { mat.alphaTest = 0.4; mat.side = THREE.DoubleSide; }

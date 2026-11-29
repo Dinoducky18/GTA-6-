@@ -5,6 +5,9 @@
 //   node web/build.mjs --lite     writes web/dist/SBS-SandboxSimulator-lite.html (no assets, about
 //                                 2.5 MB: the game then paints its own textures, as it always could)
 // Each file is also written as a copy under its old name (NeonHarbor.html, NeonHarbor-lite.html ...).
+//   node web/build.mjs --light    (round 12) writes web/dist/SBS-SandboxSimulator-Light.html: the Light
+//                                 edition for weaker computers (the small textures and models, no people
+//                                 pack; the automatic settings suggest it on a weak machine)
 //   node web/build.mjs --size full | standard | small | large
 //                                 the same game with other sets of assets (profiles in
 //                                 web/tools/assets.config.mjs; full is the default since round 10:
@@ -364,11 +367,17 @@ async function main() {
     if (veh.ao || veh.glb) console.log(`embedding vehicle models: shading for ${veh.ao} car bodies, ${veh.glb} model file(s) (${(veh.bytes / 1048576).toFixed(2)} MB before base64)`);
     const world = worldModels();
     if (world.count) console.log(`embedding ${world.count} world model file(s) from models/world (${(world.bytes / 1024).toFixed(0)} KB)`);
-    html = html.replace('/*__GAME__*/', () => safeForScriptTag(`window.__NH_BUILD=${JSON.stringify(stamp)};\n` + cars.js + veh.js + world.js + js));
+    // (PERF r12: which edition this file is: 'full', 'light' (--light) or 'lite' (--lite, the tests' build))
+    const edition = process.argv.includes('--light') ? 'light' : process.argv.includes('--lite') ? 'lite' : 'full';
+    html = html.replace('/*__GAME__*/', () => safeForScriptTag(`window.__NH_BUILD=${JSON.stringify(stamp)};window.__NH_EDITION=${JSON.stringify(edition)};\n` + cars.js + veh.js + world.js + js));
     if (html.includes('/*__')) throw new Error('index.html: placeholder left unreplaced');
     const lite = process.argv.includes('--lite');
+    // PERF r12: --light, the player's Light edition for weaker computers: the small asset profile (textures at
+    // half size or less, lighter models), no people pack (the game's own figures), written as
+    // SBS-SandboxSimulator-Light.html
+    const light = process.argv.includes('--light');
     const si = process.argv.indexOf('--size');
-    const size = si > 0 ? process.argv[si + 1] : DEFAULT_SIZE;
+    const size = light ? 'small' : si > 0 ? process.argv[si + 1] : DEFAULT_SIZE;
     if (!/^[a-z]+$/.test(size || '')) throw new Error('--size needs a profile name (small, standard, large)');
     const assets = assetBlocks(lite, size);
     if (!html.includes('<!--__ASSETS__-->')) throw new Error('index.html: the assets placeholder is missing');
@@ -377,14 +386,14 @@ async function main() {
     // SBS-SandboxSimulator.html (-lite, -small, -large). The game was called Neon Harbor:
     // the same file is also written under the old name until every script that opens
     // it has moved over.
-    const suffix = lite ? '-lite' : size === DEFAULT_SIZE ? '' : `-${size}`;
+    const suffix = lite ? '-lite' : light ? '-Light' : size === DEFAULT_SIZE ? '' : `-${size}`;
     const outFile = path.join(DIST, `SBS-SandboxSimulator${suffix}.html`);
     const oldFile = path.join(DIST, `NeonHarbor${suffix}.html`);
     // written in pieces: the whole page would be a string of over 100 MB
     const fd = fs.openSync(outFile, 'w');
     const codecs = lite ? { html: '', bytes: 0, names: [] } : codecBlocks(path.join(WEB, 'assets', size, 'index.json'), process.argv.includes('--codecs'));
     if (codecs.names.length) console.log(`embedding decoders: ${codecs.names.join(', ')} (${(codecs.bytes / 1024).toFixed(0)} KB before base64)`);
-    const people = peopleBlocks(lite);
+    const people = peopleBlocks(lite || light);
     const bkit = buildingKit();
     if (bkit.bytes) console.log(`embedding the building kit (${(bkit.bytes / 1024).toFixed(0)} KB)`);
     const miami = miamiBlock();

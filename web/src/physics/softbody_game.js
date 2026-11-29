@@ -30,6 +30,7 @@ import { bindLattice, warmSoftCage } from '../vehicles/cage.js';
 import { detachPart } from '../vehicles/carparts.js';
 import { crumple } from '../vehicles/crumple.js';
 import { crashDetailOf } from '../core/settings.js';
+import { workersAllowed, threads } from '../core/threads.js';
 
 const NEAR = 30, FAR = 45;        // metres from the player: promote inside NEAR, demote beyond FAR
 const HIT_RANGE = 90;             // a physics car that has just been hit within this range is promoted too
@@ -60,7 +61,10 @@ function makeHost(game) {
             return (wx && wx.gripK !== undefined ? wx.gripK : 1 - wet * 0.22) * (h < 2.2 && h > -0.5 ? 0.75 : 1);       // wet roads and sand, as the cheap model has them
         },
     };
-    return new SoftbodyHost({ quality: game.settings.quality, env, onError: (m) => console.warn('soft body worker: ' + m) });
+    // (PERF r12: the shared worker switch, and the host in the threads report)
+    const host = new SoftbodyHost({ quality: game.settings.quality, env, worker: workersAllowed(), onError: (m) => console.warn('soft body worker: ' + m) });
+    threads.add('soft bodies', () => ({ mode: host.mode, bodies: host.handles.length, load: +(host.stats.load || 0).toFixed(2), dropped: host.stats.dropped }));
+    return host;
 }
 
 // A change of velocity (and of spin about the upright axis) that the game makes to a soft car. The solver's state

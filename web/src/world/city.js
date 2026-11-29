@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { NearField, RingField, makeInstanced, chunkData } from './nearfield.js';
 import { buildBuildings } from './buildings.js';
+import { bakeChunk, BAKE_EXTRA } from './bakelight.js';     // (round 12)
 import { frontFace } from './interiors/layout.js';
 import { SignAtlas, miamiSignMaterial } from './miami/signs.js';
 import { FAR } from './pbr/far.js';
@@ -147,6 +148,7 @@ export class City {
                 extra: [
                     { name: 'aBox', size: 4, fill: (b, a, o) => { a[o] = b.style; a[o + 1] = b.seed; a[o + 2] = (b.flags & 1) | (INDUSTRIAL.has(b.style) ? 2 : 0) | ((frontFace(this.plan, b) + 1) << 2); a[o + 3] = b.bury; } },
                     { name: 'aTint', size: 1, fill: (b, a, o) => { a[o] = b.tint; } },
+                    ...BAKE_EXTRA,      // (round 12: baked building light, world/bakelight.js)
                 ],
             });
             this.buildingField = F.boxes;         // (world/interiors takes single buildings out of it)
@@ -524,6 +526,8 @@ export class City {
         const step = SIL_STEPS[ch.silStep || 0];
         ch.silStep = (ch.silStep || 0) + 1;
         if (step === 'boxes') {
+            // (round 12) bake the buildings' light once per chunk (street canyon, corners, ground, nearest lamp): world/bakelight.js
+            if (!C._baked) { C._baked = true; bakeChunk(this.plan, C, lampColour); }
             F.boxes.add(key, chunkData(C.boxes, (b, m) => m.compose(_p.set(b.x, b.y0, b.z), b.rot ? _q.setFromAxisAngle(UP, b.rot) : _q.identity(), _s.set(b.w, b.h, b.d)), null, cx, cz, rad));
             F.gables.add(key, chunkData(C.gables, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(b.w, b.h, b.d)), (b, c) => c.setHex(b.color), cx, cz, rad));
         } else if (step === 'tall') {

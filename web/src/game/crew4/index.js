@@ -28,6 +28,7 @@ import { Crowd } from './crowd.js';
 import { Getaway } from './driver.js';
 import { Orders } from './orders.js';
 import { installFourBoard } from './board.js';
+import { CrewSkills } from './skills.js';          // CREW AI (round 12): skills and loyalty
 import { inside } from './tactics.js';
 import { ROAD_BY_ID } from '../../world/plan.js';
 
@@ -105,6 +106,7 @@ export class Four {
         this.squad.getaway = this.getaway;
         this.orders = new Orders(game, this.squad);
         this.propsK = new FourProps(game);
+        this.skills = game.crewSkills = new CrewSkills(game);          // CREW AI (round 12)
         const self = this;
         this.props = { vault: (x, z, yaw, truck) => self.propsK.vaultAt(x, z, yaw, truck), vaultOpen: () => { self.propsK.vault.rotation.y += 1.4; } };
         this.waves = null;
@@ -136,7 +138,14 @@ export class Four {
         return p;
     }
     playerDrives() { const S = this.squad; return !!(S.roles && S.roles.driver === this.game.who); }
-    skillOf(role, skill) { const R = this.game.roster, i = this.squad.roles ? this.squad.roles[role] : -1; return R && R.chars[i] ? R.chars[i].def.skills[skill] || 0 : 0.5; }
+    // CREW AI (round 12): the skill of whoever holds a part (a hired hand in a character's place too), grown with jobs
+    skillOf(role, skill) {
+        const S = this.squad, g = this.game, i = S.roles ? S.roles[role] : -1;
+        const mt = S.mates && S.mates.find((m) => m.i === i);
+        if (mt && mt.sk && Number.isFinite(mt.sk[skill])) return mt.sk[skill];
+        if (g.crewSkills && i >= 0) return g.crewSkills.value(`c${i}`, skill);
+        const R = g.roster; return R && R.chars[i] ? R.chars[i].def.skills[skill] || 0 : 0.5;
+    }
     say(role, ev) { const h = this.squad.holder(role); if (h && h !== 'player') this.squad.say(h, ev, 1); }
 
     // ------------------------------------------------------------------ the crew
@@ -166,7 +175,7 @@ export class Four {
         if (G.car && this.game.vehicles.includes(G.car)) { if (cb) cb(G.car); return; }
         M.cars.spawn({ kind: p.getaway, paint: 0x23262b, mode: 'park' }, k.x, k.z, k.yaw || 0, (car) => {
             const R = this.game.roster, i = p.roles.driver;
-            G.attach(car, R ? R.chars[i].def.skills.driving : 0.7);
+            G.attach(car, this.skillOf('driver', 'driving') || (R ? R.chars[i].def.skills.driving : 0.7));          // (CREW AI round 12: the driver's grown skill)
             prepCar(car, false);          // GETAWAY FIX: the crew's car is prepared for the job
             car.mission = 'four';
             const d = S.holder('driver');
@@ -336,7 +345,7 @@ export class Four {
     }
     // The next leg of a zig-zag: a road point 150 to 220 m off to the left, the right or ahead
     // of the car (never back), the one furthest from the patrol cars.
-    shakePoint(c, yaw) {
+    shakePoint(c, yaw, goal = null) {
         const g = this.game, pol = g.police;
         let best = null, bs = -1e9;
         for (const da of [Math.PI / 2, -Math.PI / 2, 0.35, -0.35]) {
@@ -346,9 +355,35 @@ export class Four {
             let s = Math.abs(da) > 1 ? 40 : 0;
             if (pol) for (const u of pol.units) { const p = u.car.group.position; s += Math.min(250, Math.hypot(p.x - nr.x, p.z - nr.z)); }
             if (nr.edge.cls === 2) s += 60;          // an alley
+            if (goal) s -= 0.2 * Math.hypot(goal.x - nr.x, goal.z - nr.z);          // (CREW AI round 12: not too far from the switch car)
             if (s > bs) { bs = s; best = { x: nr.x, z: nr.z }; }
         }
         return best || this.awayFromPolice(c, 200);
+    }
+    // CREW AI (round 12): the next leg of a weave towards `goal` while the police can see the car:
+    // a road 70 to 130 m off to the side or ahead (a turn breaks their line of sight), scored by
+    // the progress towards the goal, the distance from the chasing cars, a wall between them and
+    // it, an alley; never back towards them
+    weavePoint(c, yaw, goal) {
+        const g = this.game, pol = g.police, cols = g.world.colliders;
+        let best = null, bs = -1e9;
+        const d0 = goal ? Math.hypot(goal.x - c.x, goal.z - c.z) : 0;
+        for (const da of [Math.PI / 2, -Math.PI / 2, 0.6, -0.6, 0]) {
+            const a = yaw + da, r = 70 + Math.random() * 60;
+            const nr = g.world.plan.nearestRoad(c.x + Math.sin(a) * r, c.z + Math.cos(a) * r, 45);
+            if (!nr || Math.hypot(nr.x - c.x, nr.z - c.z) < 40) continue;
+            let s = Math.abs(da) > 0.3 ? 35 : 0;
+            if (goal) s += 0.8 * (d0 - Math.hypot(goal.x - nr.x, goal.z - nr.z));
+            if (pol) for (const u of pol.units) {
+                if (u.pursue === false) continue;
+                const p = u.car.group.position;
+                s += Math.min(180, Math.hypot(p.x - nr.x, p.z - nr.z)) * 0.5;
+                if (cols.raycast(p.x, p.y + 1.2, p.z, nr.x, (p.y || 0) + 1.2, nr.z, 2.5) < 1) s += 40;
+            }
+            if (nr.edge.cls === 2) s += 30;
+            if (s > bs) { bs = s; best = { x: nr.x, z: nr.z }; }
+        }
+        return best || this.shakePoint(c, yaw, goal);
     }
     truckRear(m) { return m.truckRear || this.siteOf(m).V; }
     // A place for the marksman: 35 to 55 m off with a line to the target, the cover there if any

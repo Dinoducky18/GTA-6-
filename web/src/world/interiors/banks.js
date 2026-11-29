@@ -334,6 +334,8 @@ export class Banks {
         const a = rb ? rb.room : 'out';
         const rg = this.roomAt(gx, gz, low ? og.floorY + LOW : og.floorY + 0.5);
         const z = rg && rg.o === og ? rg.room : 'out';
+        // CREW AI (round 12): both outside, with the building between: round its corner first
+        if (a === 'out' && z === 'out') return this.around(og, b, gx, gz);
         if (a === z) return null;
         // the rooms joined by the ways (the vault only when its door is open), breadth first
         const N = og.L.nav, prev = new Map([[a, null]]), queue = [a];
@@ -365,9 +367,51 @@ export class Banks {
         // (off the stretch's line, or not yet at its start: to its start first, never across a corner)
         if ((bd > 0.4 || bt <= 0.02) && Math.hypot(pts[k - 1][0] - q.u, pts[k - 1][1] - q.v) > 0.3) k = k - 1;
         if (k < pts.length - 1 && Math.hypot(pts[k][0] - q.u, pts[k][1] - q.v) < 0.2) k++;
+        // CREW AI (round 12): outside, beside or behind the building, the street door is round a corner
+        // (the straight line ran into the side wall: a crew member bagging got stuck there)
+        // (checked against the way's first point, the one in the street: the doorway itself is inside the walls)
+        if (a === 'out') { const w0 = og.toW(pts[0][0], pts[0][1]); const c = this.around(og, b, w0.x, w0.z); if (c) return c; }
         const w = og.toW(pts[k][0], pts[k][1]);
         // (a door on the way that is shut opens for them)
         if (link.e.door) { const d = og.doors.find((x) => x.id === link.e.door); if (d && Math.hypot(d.x - b.x, d.z - b.z) < 2.6 && (d.id !== 'vault')) { d.want = 1; d.nearT = 2.5; } }
+        return { x: w.x, z: w.z };
+    }
+
+    // CREW AI (round 12): from b outside the bank to (gx, gz): null if the straight line clears the
+    // building, else the corner of the building (1.4 m out from it) to go to first: the one that
+    // can be walked to straight and makes the way shortest
+    around(og, b, gx, gz) {
+        const L = og.L, q = og.toL(b.x, b.z), t = og.toL(gx, gz);
+        const u0 = L.uL + 0.05, u1 = L.uR - 0.05, v0 = 0.05, v1 = L.D - 0.05;
+        const hits = (au, av, bu, bv) => {
+            // (Liang-Barsky: does the segment cross the rectangle?)
+            let t0 = 0, t1 = 1;
+            const du = bu - au, dv = bv - av;
+            for (const [p, qq] of [[-du, au - u0], [du, u1 - au], [-dv, av - v0], [dv, v1 - av]]) {
+                if (Math.abs(p) < 1e-9) { if (qq < 0) return false; continue; }
+                const r = qq / p;
+                if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; } else { if (r < t0) return false; if (r < t1) t1 = r; }
+            }
+            return t0 < t1;
+        };
+        if (t.u > u0 && t.u < u1 && t.v > v0 && t.v < v1) return null;          // (a goal inside the walls: the doors' ways, not this)
+        if (q.v < 0.3 && q.u > L.uL - 0.5 && q.u < L.uR + 0.5) return null;          // (in front of the building: the street door is straight ahead)
+        if (!hits(q.u, q.v, t.u, t.v)) return null;
+        const m = 1.4, cs = [[L.uL - m, -m], [L.uR + m, -m], [L.uL - m, L.D + m], [L.uR + m, L.D + m]];
+        let best = null, bd = 1e9, near = null, nd = 1e9;
+        for (const c of cs) {
+            if (Math.hypot(c[0] - q.u, c[1] - q.v) < 0.6) continue;          // (at this corner already: the next one)
+            const d1 = Math.hypot(c[0] - q.u, c[1] - q.v);
+            if (hits(q.u, q.v, c[0], c[1])) continue;
+            if (d1 < nd) { nd = d1; near = c; }
+            if (hits(c[0], c[1], t.u, t.v)) continue;
+            const d = d1 + Math.hypot(t.u - c[0], t.v - c[1]);
+            if (d < bd) { bd = d; best = c; }
+        }
+        const c = best || near;
+        if (!c) return null;
+        this.stats.around = (this.stats.around || 0) + 1;
+        const w = og.toW(c[0], c[1]);
         return { x: w.x, z: w.z };
     }
 

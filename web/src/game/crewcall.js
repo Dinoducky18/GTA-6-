@@ -11,7 +11,7 @@
 // Calling people in (the phone's Crew app, or a character's page in Contacts): the other three
 // characters and the hired hands of the heists' boards (missions/cast.js SPECIALISTS) can be
 // asked to join a crew heist. Each answers with a line of their own and either comes (an ETA
-// counts down; on arrival they wait at the board) or says no with a reason: busy at that hour,
+// counts down; on arrival they wait at the board) or says no with a reason (round 12: no busy hours any more),
 // hurt from the last job, wanted by the police, already in the crew, or the crew is full / has
 // someone for that part. A crew heist runs with 2, 3 or 4 people (the player and those who
 // came); the take is split by the number of people. Nobody called: the usual four, as before.
@@ -30,6 +30,20 @@
 import { PLAYERS, SPECIALISTS } from './missions/cast.js';
 import { rosterLook } from './humanroster.js';
 import { row, line, head, dist as fmtDist } from './phone/kit.js';
+import { applyCut, skillBars, skillStyle } from './crew4/skills.js';          // CREW AI (round 12): skills and loyalty
+
+// what a character says when their loyalty is too low to come (under 25)
+const LOW_LOYALTY = ['Not this time. Last job I did all the driving and got the crumbs.', 'I carried the bags and you carried the money. Find someone else.', 'I do not work for people who short their crew. Call me when you have changed.', 'The last one went badly for me. I need to trust you again first.'];
+// one person's skill bars and loyalty under a row of the phone (crew4/skills.js)
+function addBars(game, r, key) {
+    const C = game.crewSkills;
+    if (!C || !r || !r.tEl || typeof document === 'undefined') return;
+    skillStyle();
+    const b = document.createElement('span');
+    b.className = 'ph-skills';
+    b.innerHTML = skillBars(C.of(key));
+    r.tEl.parentNode.appendChild(b);
+}
 
 export const CREW_COLOR = '#00abeb';      // sky blue (the crew heists)
 export const HEIST_COLOR = '#ffc23a';     // gold (every other heist)
@@ -151,11 +165,13 @@ export class CrewCall {
             const c = R && R.chars[w.i];
             if (c && c.wanted > 0) return this.answer(key, false, 'wanted', lines.wanted, w);
             if ((r.hurt[key] || 0) > (g.playTime || 0)) return this.answer(key, false, 'hurt', lines.hurt, w);
-            if (inWindow(hour, lines.busy[0], lines.busy[1])) return this.answer(key, false, 'busy', lines.busy[2], w);
+            // (CREW AI round 12, owner decision: no busy hours any more; everyone answers at any time)
+            if (g.crewSkills && g.crewSkills.loyalty(key) < 25) return this.answer(key, false, 'loyalty', LOW_LOYALTY[w.i] || 'Not after the last job. Ask me again when you have made it right.', w);          // (CREW AI round 12)
         } else {
             const k = SPECIALISTS.indexOf(w.hand), [a, b] = handBusy(k);
             if ((r.hurt[key] || 0) > (g.playTime || 0)) return this.answer(key, false, 'hurt', 'Still healing from the last job. Find someone else.', w);
-            if (inWindow(hour, a, b)) return this.answer(key, false, 'busy', `I am on another job until ${String(b).padStart(2, '0')}:00. Sorry.`, w);
+            void a; void b; void hour;          // (CREW AI round 12: no busy hours)
+            if (g.crewSkills && g.crewSkills.loyalty(key) < 25) return this.answer(key, false, 'loyalty', 'You short-changed me last time. Find someone who does not know you.', w);          // (CREW AI round 12)
         }
         if (r.members.length >= 3) return this.answer(key, false, 'full', 'You have four already. Any more and we will not fit in the car.', w);
         // the part: a hand's own; a character's best that is still free
@@ -276,7 +292,7 @@ export class CrewCall {
                     if (!h) continue;
                     const sk = h.hand.skill;
                     mt.name = h.name; mt.hand = h.id;
-                    mt.sk = { shooting: h.role === 'gunman' ? sk : 0.5, driving: h.role === 'driver' ? sk : 0.45, stealth: h.role === 'hacker' ? sk : 0.45, strength: h.role === 'gunman' ? 0.6 : 0.5 };
+                    mt.sk = g.crewSkills ? g.crewSkills.mateSkills(`h:${h.id}`) : { shooting: h.role === 'gunman' ? sk : 0.5, driving: h.role === 'driver' ? sk : 0.45, stealth: h.role === 'hacker' ? sk : 0.45, hacking: h.role === 'hacker' ? sk : 0.4, strength: h.role === 'gunman' ? 0.6 : 0.5 };          // (CREW AI round 12: grown with jobs)
                     if (h.hand.roster && g.people && mt.actor) { try { const a = g.people.actor(rosterLook(h.hand.roster)); a.update = mt.actor.update; g.people.release(mt.actor); mt.actor = a; } catch (e) { /* keeps the figure it has */ } }
                 }
                 if (pl.left.length && g.ui) g.ui.message(`${pl.left.map((w) => w.short).join(' and ')} did not get here in time: the job starts without them`, 4);
@@ -304,9 +320,12 @@ export class CrewCall {
         const payout = F.payout.bind(F);
         F.payout = (m) => {
             const pl = this.active;
-            if (!pl) return payout(m);
-            const res = payout(m);
-            return this.split(m, pl, res);
+            let res = payout(m);
+            if (pl) res = this.split(m, pl, res);
+            // CREW AI (round 12): the cut chosen on the board, then skills and loyalty from the job (crew4/skills.js)
+            res = applyCut(g, m, res);
+            if (g.crewSkills) { try { const more = g.crewSkills.record(m, true); if (more.length) res = { ...res, lines: [...(res.lines || []), ...more] }; } catch (e) { console.warn('crew skills', e); } }
+            return res;
         };
         // switching on the job: not to someone who is not on it, nor to a hired hand
         const R = g.roster;
@@ -323,7 +342,7 @@ export class CrewCall {
         }
         // after the job: the crew list is spent (those who came go home), the hurt rest a while
         M.on('done', (e) => { const d = M.defs.get(e.id); if (d && d.track === 'four' && d.kind === 'heist') this.after(e.id, true); });
-        M.on('failed', () => { const m = M.current; if (this.active && m) this.after(m.def.id, false); });
+        M.on('failed', () => { const m = M.current; if (m && m.def && m.def.track === 'four' && m.def.kind === 'heist' && g.crewSkills && F.squad.active) { try { g.crewSkills.record(m, false); } catch (e) { console.warn('crew skills', e); } } if (this.active && m) this.after(m.def.id, false); });          // (CREW AI round 12: a failed job costs loyalty)
         // the board says who is coming (the crew screen of the board: added under the job)
         const Sc = M.screens;
         if (Sc && Sc.renderBoard) {
@@ -427,8 +446,9 @@ export class CrewCall {
         const crew = this.crew(def.id), n = this.size(def.id);
         head(s, `Crew heist · ${def.name.replace('The Four: ', '')}`);
         line(s, !crew.length ? 'Nobody called yet: the usual four go. Call people below to choose your crew.' : n < 2 ? 'Waiting for your crew: the job starts when at least one of them is at the board.' : `${n} of 4 here · the take split ${n} ways`);
-        row(s, { title: `${PLAYERS[g.who]} (you)`, sub: 'the parts nobody else has', icon: PLAYERS[g.who].charAt(0) }).dataset.crew = 'you';
-        for (const c of crew) row(s, { title: c.name, sub: `${ROLE_NAME[c.role]} · ${c.status === 'here' ? 'at the board' : 'on the way'}`, right: c.status === 'here' ? 'here' : fmtEta(c.eta), icon: c.name.charAt(0) }).dataset.crew = c.key;
+        addBars(g, row(s, { title: `${PLAYERS[g.who]} (you)`, sub: 'the parts nobody else has', icon: PLAYERS[g.who].charAt(0) }), `c${g.who}`);
+        s.lastChild.dataset.crew = 'you';
+        for (const c of crew) { const rr = row(s, { title: c.name, sub: `${ROLE_NAME[c.role]} · ${c.status === 'here' ? 'at the board' : 'on the way'}`, right: c.status === 'here' ? 'here' : fmtEta(c.eta), icon: c.name.charAt(0) }); rr.dataset.crew = c.key; addBars(g, rr, c.key); }
         const at = M.startOf(def);
         if (at) row(s, { title: 'Set the waypoint to the board', sub: fmtDist(Math.hypot(at.x - g.playerPos().x, at.z - g.playerPos().z)), icon: 'map', pick: () => g.nav.setWaypoint(at.x, at.z, `${def.name}: the board`) }).dataset.act = 'way';
         head(s, 'Call the others');
@@ -436,12 +456,14 @@ export class CrewCall {
         for (let i = 0; i < 4; i++) {
             if (i === g.who) continue;
             const key = `c${i}`, inIt = crew.find((c) => c.key === key);
-            row(s, { title: R ? R.chars[i].name : PLAYERS[i], sub: inIt ? `in the crew: ${ROLE_NAME[inIt.role]}` : 'ask them to join', icon: PLAYERS[i].charAt(0), pick: () => this.call(key, def.id) }).dataset.call = key;
+            const rr = row(s, { title: R ? R.chars[i].name : PLAYERS[i], sub: inIt ? `in the crew: ${ROLE_NAME[inIt.role]}` : 'ask them to join', icon: PLAYERS[i].charAt(0), pick: () => this.call(key, def.id) });
+            rr.dataset.call = key; addBars(g, rr, key);
         }
         head(s, 'Hired crew');
         for (const h of SPECIALISTS) {
             const key = `h:${h.id}`, inIt = crew.find((c) => c.key === key);
-            row(s, { title: h.name, sub: inIt ? `in the crew: ${ROLE_NAME[inIt.role]}` : `${ROLE_NAME[h.role]}, skill ${Math.round(h.skill * 100)}`, icon: h.name.charAt(0), pick: () => this.call(key, def.id) }).dataset.call = key;
+            const rr = row(s, { title: h.name, sub: inIt ? `in the crew: ${ROLE_NAME[inIt.role]}` : `${ROLE_NAME[h.role]}`, icon: h.name.charAt(0), pick: () => this.call(key, def.id) });
+            rr.dataset.call = key; addBars(g, rr, key);
         }
         if (crew.length) row(s, { title: 'Send everyone home', sub: 'back to the usual four', icon: 'x', pick: () => this.clear(def.id) }).dataset.act = 'clear';
         if (this.lastAnswer) line(s, `Last call: ${this.lastAnswer.text}`);

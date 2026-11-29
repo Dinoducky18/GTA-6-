@@ -19,6 +19,7 @@ import { FAC, FAC_INFO, FAC_LAYERS, SHOP_H } from '../styles.js';
 import { pbrInject, surfUniforms, surfDefines, lay, hasR10 } from './inject.js';
 import { detailUniforms, DETAIL_GLSL } from './detail.js';     // (round 9: near detail)
 import { grayTint } from './roadmat.js';
+import { BAKE_VERT_DECL, BAKE_VERT, BAKE_GLSL, bakeUniforms } from '../bakelight.js';     // (round 12: baked building light)
 
 export function pbrFacadeMaterial(P) {
     const L = P.surf.L;
@@ -82,10 +83,12 @@ export function pbrFacadeMaterial(P) {
         uniforms: {
             ...surfUniforms(P), ...detailUniforms(), uFA: { value: fa }, uFB: { value: fb }, uFC: { value: fc }, uFD: { value: fd }, uFE: { value: fe }, uPal: { value: pal },
             uNight: mat.userData.uNight, uLit: mat.userData.uLit, uDetail: mat.userData.uDetail,
+            ...bakeUniforms(),
         },
         vertDecl: /* glsl */`
             attribute vec4 aBox; attribute float aTint;
-            varying vec3 vFac; flat varying vec4 vBox; flat varying float vTint; varying vec2 vFace; flat varying float vFaceId;`,
+            varying vec3 vFac; flat varying vec4 vBox; flat varying float vTint; varying vec2 vFace; flat varying float vFaceId;
+            ${BAKE_VERT_DECL}`,
         vertCode: /* glsl */`
             vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
             vec3 lp = position;
@@ -93,11 +96,13 @@ export function pbrFacadeMaterial(P) {
             if (normal.y > 0.5) { vFac = vec3(lp.x * sc.x, lp.z * sc.z, 1.0); vFace = sc.xz; vFaceId = 4.0; }
             else if (abs(normal.x) > 0.5) { vFac = vec3((lp.z * normal.x + 0.5) * sc.z, lp.y * sc.y - bury, 0.0); vFace = vec2(sc.z, sc.y - bury); vFaceId = normal.x > 0.0 ? 1.0 : 3.0; }
             else { vFac = vec3((-lp.x * normal.z + 0.5) * sc.x, lp.y * sc.y - bury, 0.0); vFace = vec2(sc.x, sc.y - bury); vFaceId = normal.z > 0.0 ? 2.0 : 0.0; }
-            vBox = aBox; vTint = aTint;`,
+            vBox = aBox; vTint = aTint;
+            ${BAKE_VERT}`,
         fragDecl: /* glsl */`
             uniform vec4 uFA[${FAC_LAYERS}]; uniform vec4 uFB[${FAC_LAYERS}]; uniform vec4 uFC[${FAC_LAYERS}]; uniform vec4 uFD[${FAC_LAYERS}]; uniform vec4 uFE[${FAC_LAYERS}];
             uniform vec3 uPal[8]; uniform float uNight; uniform float uLit; uniform float uDetail;
             ${DETAIL_GLSL}
+            ${BAKE_GLSL}
             varying vec3 vFac; flat varying vec4 vBox; flat varying float vTint; varying vec2 vFace; flat varying float vFaceId;
             // integer hash: the same answer for every pixel of a window
             float hh1(vec3 p) {
@@ -542,6 +547,8 @@ export function pbrFacadeMaterial(P) {
                 }
                 diffuseColor.rgb *= fCol;
                 pbrRough = fRough; pbrMetal = fMetal; pbrAO = mix(1.0, fAO, 0.8) * mix(0.72, 1.0, smoothstep(0.0, 1.2, y)); pbrEmis = fEmis;
+                // (round 12) baked light: street canyon, corners, the ground's bounce, the nearest lamp, the night glow by type (world/bakelight.js)
+                { vec4 bk = nhBake(x, y, W, Hh, diffuseColor.rgb, st, abs(vFaceId - (floor(flags / 4.0) - 1.0)) < 0.5, seed); pbrAO *= bk.x; pbrEmis += bk.yzw * (1.0 - fMetal * 0.8); }
                 // (round 9) plaster and brick grain on the walls near the camera (not on glass or metal)
                 { float detCav = 1.0; fNt = nhDetailN(fNt, vec2(x, y) / 0.9, 2.0, 0.9, nhDetW(vPW) * (1.0 - smoothstep(0.3, 0.6, fMetal)) * smoothstep(0.25, 0.45, fRough), vPW, detCav); pbrAO *= detCav; }
                 pbrN = surfWorld(fNt, T, U, N, 1.0);

@@ -219,7 +219,11 @@ export const FOUR_STEPS = {
             F.crowd.onFail = (kind) => F.alarmed(m, kind === 'alarm' ? 'A teller pressed the alarm' : 'A hostage got out');
             // crowd control takes the room; the hacker and the lead go in
             const gm = S.holder('gunman');
-            if (gm && gm !== 'player') gm.task = { kind: 'guard', x: site.G.x, z: site.G.z, watchYaw: Math.atan2(site.L.x - site.G.x, site.L.z - site.G.z) };
+            // CREW AI (round 12): inside a walk-in bank the post is moved 1.2 m further from the street door,
+            // so the guard does not stand in the way of the bag carriers through the doorway
+            let G0 = site.G;
+            if (site.bank && site.bank.at) { const Dw = site.bank.at([site.bank.L.ud, 1.0]), dx = site.G.x - Dw.x, dz = site.G.z - Dw.z, l = Math.hypot(dx, dz) || 1; G0 = { x: site.G.x + dx / l * 1.2, z: site.G.z + dz / l * 1.2 }; }
+            if (gm && gm !== 'player') gm.task = { kind: 'guard', x: G0.x, z: G0.z, watchYaw: Math.atan2(site.L.x - G0.x, site.L.z - G0.z) };
             for (const r of ['inside', 'hacker']) { const x = S.holder(r); if (x && x !== 'player') x.task = { kind: 'goto', x: site.L.x + site.tx * (r === 'inside' ? 2 : -2), z: site.L.z + site.tz * (r === 'inside' ? 2 : -2) }; }
             if (gm !== 'player' && n) { if (gm) S.say(gm, 'crowd', 3); }
             // the guards
@@ -274,7 +278,7 @@ export const FOUR_STEPS = {
             const g = M.game, F = M.four, S = F.squad, h = F.def(m), site = F.siteOf(m);
             const loud = m.approach === 'loud';
             o.V = o.def.truck && m.truck ? F.truckRear(m) : site.V;
-            o.dur = ((h.vaultSecs || {})[loud ? 'loud' : 'quiet'] || 40) * (1 - 0.35 * F.skillOf('hacker', 'stealth'));
+            o.dur = ((h.vaultSecs || {})[loud ? 'loud' : 'quiet'] || 40) * (1.15 - 0.55 * F.skillOf('hacker', 'hacking'));          // CREW AI (round 12): the hacking skill (was stealth): 0.3 → 0.99 of the time, 1.0 → 0.6
             o.prog = 0;
             const hk = S.holder('hacker');
             if (hk && hk !== 'player') { hk.task = { kind: 'hack', x: o.V.x, z: o.V.z, yaw: site.inYaw }; }
@@ -541,21 +545,35 @@ export const FOUR_STEPS = {
             if (o.phase === 'run') {
                 if (!o.swap) { o.phase = 'lose'; this.toDrop(M, m, o); return; }
                 M.note(G.aiDrives ? (o.shake ? 'Your driver is shaking them off before the switch' : 'Your driver is heading for the switch car') : 'Drive to the switch car');
-                // the switch only works unseen: police close behind near the switch car, the AI
-                // driver loops away first to open a gap and break their sight, then comes back
+                // the switch only works unseen (a patrol car that sees it describes the new car).
+                // CREW AI (round 12): while a chasing patrol car can see the car, the AI driver
+                // weaves towards the switch car through side streets (every corner breaks their
+                // line of sight: crew4/index.js weavePoint), and heads straight for the switch car
+                // once nobody has seen it for a second
                 if (G.aiDrives) {
-                    const pol = g.police, near = pol ? pol.units.some((u) => u.car.group.position.distanceTo(c) < 110) : false;
-                    if (!o.shake && pol && pol.seen && near) { o.shake = true; o.shakeT = 0; o.legT = 0; }
+                    const pol = g.police;
+                    let nd = 1e9;
+                    if (pol) for (const u of pol.units) if (u.pursue !== false && !u.hold && !u.empty) nd = Math.min(nd, u.car.group.position.distanceTo(c));
+                    // (a patrol car further than 24 m does not know the new car: crime/response.js recognise();
+                    // so a gap of 70 m at the switch is enough. Further from the switch car than 250 m
+                    // the drive there is planned round the police instead)
+                    const seen = !!(pol && pol.seen && nd < 70 && dist(c, o.swap) < 250);
+                    o.nearCop = nd;
+                    if (seen) {
+                        if (!o.shake) { o.shake = true; o.shakeT = 0; o.legT = 0; o.weaves = (o.weaves || 0) + 1; }
+                        o.unseen = 0;
+                    }
                     if (o.shake) {
-                        // a zig-zag through the grid: a turn every 150 to 220 m, to the side away from them
                         o.shakeT += dt; o.legT -= dt;
-                        if (o.legT <= 0 || G.driver.arrived) { o.legT = 12; const p = F.shakePoint(c, car.yaw); G.plan(p.x, p.z, 'shake'); }
-                        o.unseen = pol && !pol.seen && !near ? (o.unseen || 0) + dt : 0;
-                        if (o.unseen > 3 || o.shakeT > 90) { o.shake = false; o.unseen = 0; G.plan(o.swap.x, o.swap.z, 'swap'); }
-                        return;
+                        if (!seen) o.unseen = (o.unseen || 0) + dt;
+                        if (o.unseen > 1.0 || o.shakeT > 80) { o.shake = false; o.unseen = 0; G.plan(o.swap.x, o.swap.z, 'swap'); }
+                        else {
+                            if (o.legT <= 0 || G.driver.arrived) { o.legT = 9; const p = F.weavePoint(c, car.yaw, o.swap); G.plan(p.x, p.z, 'shake'); }
+                            return;
+                        }
                     }
                 }
-                if (dist(c, o.swap) < 16 && Math.abs(car.forwardSpeed()) < 6) { o.phase = 'swapping'; F.switchCars(m, o.swap, () => { o.phase = 'lose'; o.swapDone = true; this.toDrop(M, m, o); }); }
+                if (dist(c, o.swap) < 18 && Math.abs(car.forwardSpeed()) < 7 && !(G.aiDrives && g.police && g.police.seen && (o.nearCop || 0) < 70)) { o.phase = 'swapping'; F.switchCars(m, o.swap, () => { o.phase = 'lose'; o.swapDone = true; this.toDrop(M, m, o); }); }
                 return;
             }
             if (o.phase === 'swapping') { M.note('Into the switch car'); return; }

@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { FAC_INFO, FAC_LAYERS, SHOP_H, FAC } from './styles.js';
+import { BAKE_VERT_DECL, BAKE_VERT, BAKE_GLSL, bakeUniforms, addBakeAttributes } from './bakelight.js';     // (round 12: baked building light)
 
 export function unitBox() {
     // x,z in [-0.5,0.5], y in [0,1]; four sides and a roof, no floor.
@@ -38,11 +39,13 @@ export function facadeMaterial(facadeTex) {
         sh.uniforms.uInfo = { value: info };
         sh.uniforms.uNight = mat.userData.uNight;
         sh.uniforms.uLit = mat.userData.uLit;
+        Object.assign(sh.uniforms, bakeUniforms());
         sh.vertexShader = sh.vertexShader
             .replace('#include <common>', `#include <common>
                 attribute vec4 aBox;
                 attribute float aTint;
-                varying vec3 vFac; flat varying vec4 vBox; flat varying float vTint; varying vec2 vFace; flat varying float vFaceId;`)
+                varying vec3 vFac; flat varying vec4 vBox; flat varying float vTint; varying vec2 vFace; flat varying float vFaceId;
+                ${BAKE_VERT_DECL}`)
             .replace('#include <begin_vertex>', `#include <begin_vertex>
                 {
                     vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
@@ -52,14 +55,16 @@ export function facadeMaterial(facadeTex) {
                     else if (abs(normal.x) > 0.5) { vFac = vec3((lp.z * normal.x + 0.5) * sc.z, lp.y * sc.y - bury, 0.0); vFace = vec2(sc.z, sc.y - bury); vFaceId = normal.x > 0.0 ? 1.0 : 3.0; }
                     else { vFac = vec3((-lp.x * normal.z + 0.5) * sc.x, lp.y * sc.y - bury, 0.0); vFace = vec2(sc.x, sc.y - bury); vFaceId = normal.z > 0.0 ? 2.0 : 0.0; }
                     vBox = aBox; vTint = aTint;
-                }`);
+                }
+                ${BAKE_VERT}`);
         sh.fragmentShader = sh.fragmentShader
             .replace('#include <common>', `#include <common>
                 uniform highp sampler2DArray uFacade;
                 uniform vec4 uInfo[${FAC_LAYERS}];
                 uniform float uNight; uniform float uLit;
                 varying vec3 vFac; flat varying vec4 vBox; flat varying float vTint; varying vec2 vFace; flat varying float vFaceId;
-                float glassM; vec2 winId; vec2 winFrac; float isShop;
+                float glassM; vec2 winId; vec2 winFrac; float isShop; vec4 bk;
+                ${BAKE_GLSL}
                 // integer hash: the same answer for every pixel of a window
                 float hh1(vec3 p) {
                     uvec3 q = uvec3(ivec3(floor(p + 0.5)) + 4096);
@@ -111,7 +116,10 @@ export function facadeMaterial(facadeTex) {
                     vec3 col = fac.rgb * mix(tint, vec3(1.0), glassM);
                     if (vFac.z < 0.5) col *= mix(0.62, 1.0, smoothstep(-0.2, 2.2, vFac.y));
                     diffuseColor.rgb *= col;
+                    // (round 12) baked light (world/bakelight.js): occlusion for the ambient light, bounce and night glow given off
+                    bk = vFac.z > 0.5 ? vec4(1.0, 0.0, 0.0, 0.0) : nhBake(vFac.x, vFac.y, max(vFace.x, 0.5), max(vFace.y, 0.5), diffuseColor.rgb, st, abs(vFaceId - (floor(flags / 4.0) - 1.0)) < 0.5, vBox.y);
                 }`)
+            .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= bk.x; reflectedLight.indirectSpecular *= mix(1.0, bk.x, 0.6);')
             .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.08, glassM);')
             .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(0.0, 0.75, glassM);')
             .replace('#include <emissivemap_fragment>', `
@@ -129,7 +137,8 @@ export function facadeMaterial(facadeTex) {
                     float curtain = step(0.6, fract(h * 5.13)) * (0.45 + 0.55 * step(0.5, winFrac.x));
                     float prof = (0.7 + 0.45 * winFrac.y) * (curtain > 0.0 ? curtain : 1.0);
                     totalEmissiveRadiance += wc * lit * uNight * smoothstep(0.5, 0.95, glassM) * b * prof * 1.1;
-                }`);
+                }
+                totalEmissiveRadiance += bk.yzw * (1.0 - glassM * 0.8);`);
     };
     return mat;
 }
@@ -141,6 +150,7 @@ export function buildBuildings(content, facadeTex) {
     const n = list.length;
     geo.setAttribute('aBox', new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4));
     geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array(n), 1));
+    addBakeAttributes(geo, n);      // (round 12)
     const mesh = new THREE.InstancedMesh(geo, mat, n);
     return { mesh, mat, items: list };
 }

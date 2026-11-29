@@ -1,4 +1,16 @@
 // Keyboard, mouse and gamepad, folded into one set of controls.
+//
+// Round 12 (controller): every button of the pad and every key can be moved to another
+// in Settings, Controller (ui/padui.js). Moving is a swap: the game's code keeps reading
+// its own names ('KeyE', button 2 ...), and a table between the device and those names
+// says which physical key or button now stands for each (keyPhys / padPerm). So nothing
+// else in the game changes when a player rebinds, and two actions never share a button.
+//   input.layout              'xbox' or 'ps': the pad in hand (from its name; the setting overrides)
+//   input.lastDevice          'keyboard' or 'gamepad': what was used last (the prompts follow it)
+//   input.rumble(strong, weak, ms)   vibration where the browser and pad have it
+//   input.bindPad(action, button) / input.bindKey(action, code) / input.resetBinds()
+//   input.photo               the photo mode's controls this frame (see PHOTO below)
+//   input.padRaw              the pad's buttons and sticks as read this frame, after rebinding
 
 const EDGE_KEYS = {
     KeyF: 'enter', Enter: 'enter', KeyC: 'camera', KeyH: 'horn', KeyL: 'lights', KeyR: 'reset', Escape: 'pause', KeyP: 'pause',
@@ -15,6 +27,53 @@ const EDGE_KEYS = {
     KeyO: 'missions',                      // the mission list (game/missions/screens.js)
     KeyI: 'detonate',                      // the remote: C-4 and sticky bombs go off (game/ordnance.js)
 };
+
+// ---------------------------------------------------------------- round 12: the pad's buttons
+// (standard mapping) and what the two families of pad call them
+export const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, LS: 10, RS: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15, HOME: 16 };
+export const PAD_LABELS = {
+    xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Xbox'],
+    ps: ['Cross', 'Circle', 'Square', 'Triangle', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'PS'],
+};
+// The pad's actions that can be moved, each on its default button (the triggers and the
+// sticks stay where they are: they are analogue).
+export const PAD_ACTIONS = [
+    { id: 'jump', btn: BTN.A, label: 'Jump; handbrake' },
+    { id: 'camera', btn: BTN.B, label: 'Camera (tap); give up, swim down (hold)' },
+    { id: 'start', btn: BTN.X, label: 'Use, talk, buy (E)' },
+    { id: 'enter', btn: BTN.Y, label: 'Get in or out (F)' },
+    { id: 'wheel', btn: BTN.LB, label: 'Weapon wheel (hold)' },
+    { id: 'act2', btn: BTN.RB, label: 'Second action (G); handbrake' },
+    { id: 'map', btn: BTN.BACK, label: 'Map (tap); character wheel (hold)' },
+    { id: 'pause', btn: BTN.START, label: 'Pause menu' },
+    { id: 'run', btn: BTN.LS, label: 'Run; in a car: look back' },
+    { id: 'horn', btn: BTN.RS, label: 'Horn; crew orders on a job (hold)' },
+    { id: 'phone', btn: BTN.UP, label: 'Lights, fire mode (tap); phone (hold)' },
+    { id: 'reset', btn: BTN.DOWN, label: 'Reload, reset the car (tap); detonate (hold)' },
+    { id: 'prev', btn: BTN.LEFT, label: 'Previous weapon or station (tap); grenade (hold)' },
+    { id: 'next', btn: BTN.RIGHT, label: 'Next weapon or station (tap); minimap zoom (hold)' },
+];
+// The keys that can be moved: [action, the game's own key, what it does]
+export const KEY_ACTIONS = [
+    ['forward', 'KeyW', 'Forward, accelerate'], ['back', 'KeyS', 'Back, brake'], ['left', 'KeyA', 'Left, steer left'], ['right', 'KeyD', 'Right, steer right'],
+    ['run', 'ShiftLeft', 'Run'], ['jump', 'Space', 'Jump, handbrake'], ['enter', 'KeyF', 'Get in or out'], ['start', 'KeyE', 'Use, talk, buy'],
+    ['act2', 'KeyG', 'Second action'], ['camera', 'KeyC', 'Camera'], ['lookBack', 'KeyB', 'Look back'], ['horn', 'KeyH', 'Horn'], ['lights', 'KeyL', 'Lights'],
+    ['reset', 'KeyR', 'Reload, reset the car'], ['map', 'KeyM', 'Map'], ['phone', 'KeyT', 'Phone'], ['cancel', 'KeyX', 'Give up, clear the waypoint'],
+    ['throw', 'KeyN', 'Grenade, minimap zoom'], ['wheel', 'Tab', 'Weapon wheel'], ['charWheel', 'KeyZ', 'Character wheel'], ['fireMode', 'KeyV', 'Fire mode'],
+    ['surrender', 'KeyU', 'Hands up'], ['missions', 'KeyO', 'Missions'], ['detonate', 'KeyI', 'Detonate'], ['record', 'KeyJ', 'Film (social)'], ['greet', 'KeyK', 'Greet'],
+];
+// The photo mode's controls (game/photomode.js reads input.photo every frame):
+//   moveX, moveY        -1..1  fly sideways / forwards        (W A S D; left stick)
+//   moveUp              -1..1  up and down                     (E / Q; RT / LT)
+//   lookX, lookY        radians this frame                     (mouse; right stick)
+//   roll                -1..1  tilt the horizon                (Z / C; LB / RB)
+//   zoom                -1..1  narrower / wider lens           (mouse wheel, + / -; d-pad up / down)
+//   fast                0 or 1 move faster                     (Shift; L3)
+//   edges, true for the one frame they are pressed:
+//   shutter (Enter, Space; A), exit (Esc; B), hideUi (H; Y), reset (R; X), nextFilter (]; d-pad right), prevFilter ([; d-pad left), focus (F; R3)
+export const PHOTO_KEYS = { shutter: ['Enter', 'Space'], exit: ['Escape'], hideUi: ['KeyH'], reset: ['KeyR'], nextFilter: ['BracketRight'], prevFilter: ['BracketLeft'], focus: ['KeyF'] };
+export const PHOTO_PAD = { shutter: BTN.A, exit: BTN.B, hideUi: BTN.Y, reset: BTN.X, nextFilter: BTN.RIGHT, prevFilter: BTN.LEFT, focus: BTN.RS };
+const IDENT = () => Array.from({ length: 17 }, (_, i) => i);
 
 export class Input {
     constructor(canvas) {
@@ -34,24 +93,43 @@ export class Input {
         this.sensitivity = 1;
         this.invertY = false;
         this.lastDevice = 'keyboard';
+        // round 12: rebinding (see the top of the file), the pad's family, vibration, photo mode
+        this.padPerm = IDENT();          // the game's button i is the pad's button padPerm[i]
+        this.keyPhys = {};               // a physical key code -> the game's key code it stands for
+        this.keyShown = {};              // the game's key code -> the physical key that stands for it
+        this.layout = 'xbox'; this.padId = '';
+        this.settings = null;            // the game's settings (ui/padui.js): layout, vibration, dead zone, look speed
+        this.ctx = null;                 // () => the game's mode ('foot', 'drive' ...) for the pad's look-back
+        this.phoneOpen = null;           // () => true while the phone is out (ui/padui.js)
+        this.padKeys = new Set();        // keys the pad holds down for the game (E held, B to look back, N, Ctrl)
+        this.lastRumble = null; this.rumbleAt = 0;
+        this.padRaw = { buttons: new Float32Array(17), axes: new Float32Array(4), id: '', connected: false };
+        this.hold = {};
+        this.photo = { moveX: 0, moveY: 0, moveUp: 0, lookX: 0, lookY: 0, roll: 0, zoom: 0, fast: 0, shutter: false, exit: false, hideUi: false, reset: false, nextFilter: false, prevFilter: false, focus: false };
+        this.onDevice = null;            // called when the device in use changes (the prompts)
+        this.photoPrevK = {}; this.photoPrevP = {};
         this.state = {
             throttle: 0, brake: 0, steer: 0, handbrake: 0, moveX: 0, moveY: 0, run: 0, jump: 0,
             lookX: 0, lookY: 0, pitch: 0, roll: 0, yaw: 0, horn: 0, up: 0, down: 0,
             fire: 0, aim: 0, wheel: 0, pickX: 0, pickY: 0, stick: 0, charWheel: 0,
         };
         window.addEventListener('keydown', (e) => {
-            if (e.repeat) { if ((EDGE_KEYS[e.code] && e.code !== 'Space') || e.code === 'Tab') e.preventDefault(); return; }
-            this.lastDevice = 'keyboard';
-            this.keys.add(e.code);
-            const a = EDGE_KEYS[e.code];
+            if (this.capturing) return;                 // (Settings is waiting for a key to bind)
+            const code = this.keyPhys[e.code] || e.code;
+            if (e.repeat) { if ((EDGE_KEYS[code] && code !== 'Space') || code === 'Tab') e.preventDefault(); return; }
+            this.setDevice('keyboard');
+            this.keys.add(code);
+            this.physDown.add(e.code);
+            const a = EDGE_KEYS[code];
             if (a) this.edges.add(a);
-            if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F1', 'Tab'].includes(e.code)) e.preventDefault();
+            if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F1', 'Tab'].includes(code)) e.preventDefault();
         });
-        window.addEventListener('keyup', (e) => { this.keys.delete(e.code); });
-        window.addEventListener('blur', () => { this.keys.clear(); this.buttons = 0; this.mouseDown = false; });
+        this.physDown = new Set();
+        window.addEventListener('keyup', (e) => { this.keys.delete(this.keyPhys[e.code] || e.code); this.physDown.delete(e.code); });
+        window.addEventListener('blur', () => { this.keys.clear(); this.physDown.clear(); this.buttons = 0; this.mouseDown = false; });
         canvas.addEventListener('mousedown', (e) => {
             this.mouseDown = true;
-            this.lastDevice = 'keyboard';
+            this.setDevice('keyboard');
             if (e.button === 0) this.buttons |= 1; else if (e.button === 2) this.buttons |= 2;
             // (not while a wheel is open with a free cursor: that click picks on the wheel)
             if (this.wantLock && !this.locked && !this.holdLock && canvas.requestPointerLock) {
@@ -71,6 +149,8 @@ export class Input {
         this.holdLock = false;                   // true while the weapon wheel is open: a click does not capture the mouse      // where the free (unlocked) cursor is, in page pixels
         window.addEventListener('mousemove', (e) => {
             this.mouseX = e.clientX; this.mouseY = e.clientY;
+            // (a real move of the mouse, not a tremble, brings the keyboard's prompts back)
+            if (this.lastDevice !== 'keyboard' && Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0) > 6) this.setDevice('keyboard');
             this.rawDX += e.movementX || 0;
             this.rawDY += e.movementY || 0;
             // (look: with the mouse captured, while a button is held, or, when the capture is
@@ -114,7 +194,7 @@ export class Input {
         });
         canvas.addEventListener('contextmenu', (e) => e.preventDefault());
         this.canvas = canvas;
-        window.addEventListener('gamepadconnected', () => { this.lastDevice = 'gamepad'; });
+        window.addEventListener('gamepadconnected', (e) => { this.setDevice('gamepad'); if (e && e.gamepad) this.padId = e.gamepad.id || ''; });
         this.wantLock = false;
     }
 
@@ -141,9 +221,111 @@ export class Input {
         this.state.fire = 0; this.state.aim = 0;
     }
 
-    down(code) { return this.keys.has(code); }
+    down(code) { return this.keys.has(code) || this.padKeys.has(code); }
     pressed(action) { return this.edges.has(action); }
     consume(action) { const had = this.edges.has(action); this.edges.delete(action); return had; }
+
+    // ---------------------------------------------------------------- round 12
+    setDevice(d) {
+        if (this.lastDevice === d) return;
+        this.lastDevice = d;
+        if (this.onDevice) { try { this.onDevice(d); } catch (e) { /* the prompts are not the game */ } }
+    }
+    // The pad's family: the setting, else its name (Sony's vendor id 054c, DualShock, DualSense).
+    detectLayout(id) {
+        const set = this.settings && this.settings.padLayout;
+        if (set === 'xbox' || set === 'ps') return set;
+        const n = id || '';
+        if (/xbox|045e|xinput/i.test(n)) return 'xbox';
+        return /054c|playstation|dualsense|dualshock|ps[345]|^wireless controller/i.test(n) ? 'ps' : 'xbox';
+    }
+    // Rebinding (swaps). A binding is saved in the settings as the game's button -> the pad's
+    // button (settings.padBinds) and the game's key -> the physical key (settings.keyBinds).
+    applyBinds(s = this.settings) {
+        const perm = IDENT();
+        const pb = s && s.padBinds && typeof s.padBinds === 'object' ? s.padBinds : {};
+        for (const [lg, ph] of Object.entries(pb)) { const L = Number(lg), P = Number(ph); if (L >= 0 && L < 17 && P >= 0 && P < 17) perm[L] = P; }
+        // (only a true permutation is used: a saved table that is not one is ignored)
+        if (new Set(perm).size === 17) this.padPerm = perm; else this.padPerm = IDENT();
+        const kb = s && s.keyBinds && typeof s.keyBinds === 'object' ? s.keyBinds : {};
+        const phys = {}, shown = {};
+        for (const [own, ph] of Object.entries(kb)) {
+            if (typeof ph !== 'string' || !ph || own === ph) continue;
+            phys[ph] = own; shown[own] = ph;
+        }
+        // the key that was moved away from stands for what the new one did (a swap)
+        for (const [own, ph] of Object.entries(shown)) if (!(own in phys)) { phys[own] = ph; if (!shown[ph]) shown[ph] = own; }
+        this.keyPhys = phys; this.keyShown = shown;
+        this.bindKey_ = JSON.stringify(pb) + JSON.stringify(kb);
+    }
+    // the pad's button that does what the game calls button i
+    padButtonOf(i) { return this.padPerm[i] ?? i; }
+    // the physical key that does what the game calls `code`
+    keyOf(code) { return this.keyShown[code] || code; }
+    bindPad(action, phys) {
+        const A = PAD_ACTIONS.find((a) => a.id === action);
+        if (!A || !this.settings) return false;
+        const perm = this.padPerm.slice(), L = A.btn, other = perm.indexOf(phys);
+        if (other >= 0) perm[other] = perm[L];
+        perm[L] = phys;
+        const pb = {};
+        perm.forEach((p, i) => { if (p !== i) pb[i] = p; });
+        this.settings.padBinds = pb;
+        this.applyBinds();
+        return true;
+    }
+    bindKey(action, phys) {
+        const A = KEY_ACTIONS.find((a) => a[0] === action);
+        if (!A || !this.settings || typeof phys !== 'string') return false;
+        const own = A[1];
+        const kb = { ...(this.settings.keyBinds || {}) };
+        // a key that already stands for another of the game's keys gives that one this one's old key
+        for (const [o, p] of Object.entries(kb)) if (p === phys && o !== own) delete kb[o];
+        const before = this.keyOf(own);
+        const taken = Object.entries(this.keyShown).find(([o, p]) => p === phys && o !== own);
+        if (phys === own) delete kb[own]; else kb[own] = phys;
+        if (taken) kb[taken[0]] = before; else if (!kb[phys] && phys !== own && KEY_ACTIONS.some((k) => k[1] === phys)) kb[phys] = before;
+        for (const [o, p] of Object.entries(kb)) if (o === p) delete kb[o];
+        this.settings.keyBinds = kb;
+        this.applyBinds();
+        return true;
+    }
+    resetBinds(which = 'all') {
+        if (!this.settings) return;
+        if (which !== 'keys') this.settings.padBinds = {};
+        if (which !== 'pad') this.settings.keyBinds = {};
+        this.applyBinds();
+    }
+    // Vibration (strong and weak motors 0..1, for ms), if the browser and pad have it and
+    // the setting allows. A request inside 60 ms of a stronger one is dropped.
+    rumble(strong = 0.5, weak = 0.5, ms = 120) {
+        const s = this.settings;
+        if (s && s.rumble === false) return false;
+        const k = s && Number.isFinite(s.rumbleStrength) ? s.rumbleStrength : 1;
+        strong = Math.min(1, Math.max(0, strong * k)); weak = Math.min(1, Math.max(0, weak * k));
+        if (strong + weak < 0.02) return false;
+        const now = performance.now();
+        if (this.lastRumble && now - this.rumbleAt < 60 && strong + weak <= this.lastRumble.strong + this.lastRumble.weak) return false;
+        this.lastRumble = { strong, weak, ms, at: now }; this.rumbleAt = now;
+        const gp = this.gp;
+        if (!gp || this.lastDevice !== 'gamepad') return false;
+        try {
+            const va = gp.vibrationActuator;
+            if (va && va.playEffect) { const p = va.playEffect('dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: strong, weakMagnitude: weak }); if (p && p.catch) p.catch(() => {}); return true; }
+            const h = gp.hapticActuators && gp.hapticActuators[0];
+            if (h && h.pulse) { const p = h.pulse(Math.max(strong, weak), ms); if (p && p.catch) p.catch(() => {}); return true; }
+        } catch (e) { /* no motor: nothing */ }
+        return false;
+    }
+    // tap or hold of the game's button i (true while held): calls tap() on a short press's
+    // release and long() once when held past ms
+    tapHold(name, down, ms, tap, long, now) {
+        // (a press read on one frame only is always a tap, however long that frame took)
+        const h = this.hold[name] || (this.hold[name] = { at: 0, long: false, polls: 0 });
+        if (down) { if (!h.at) { h.at = now; h.polls = 0; } h.polls++; if (!h.long && h.polls > 1 && now - h.at > ms) { h.long = true; if (long) long(); this.setDevice('gamepad'); } }
+        else { if (h.at && !h.long && tap) { tap(); this.setDevice('gamepad'); } h.at = 0; h.long = false; h.polls = 0; }
+        return h.long;
+    }
 
     // Called once per frame before the game reads the state.
     poll() {
@@ -186,13 +368,31 @@ export class Input {
         let gp = null;
         for (const p of pads) if (p && p.connected) { gp = p; break; }
         this.gp = gp;
-        if (!gp) return;
-        const ax = (i) => { const v = gp.axes[i] || 0; return Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85; };
-        const bt = (i) => { const b = gp.buttons[i]; return b ? (typeof b === 'object' ? (b.pressed ? Math.max(b.value, 0.5) : b.value) : b) : 0; };
+        if (this.settings && this.bindKey_ !== JSON.stringify(this.settings.padBinds || {}) + JSON.stringify(this.settings.keyBinds || {})) this.applyBinds();
+        const R = this.padRaw;
+        R.connected = !!gp;
+        this.padKeys.clear();
+        this.photoFrame(s, null);
+        if (!gp) { R.buttons.fill(0); R.axes.fill(0); return; }
+        if (gp.id !== R.id) { R.id = gp.id; this.padId = gp.id; }
+        this.layout = this.detectLayout(gp.id);
+        const set = this.settings || {};
+        const dz = Number.isFinite(set.deadzone) ? set.deadzone : 0.15, look = Number.isFinite(set.padLook) ? set.padLook : 1, inv = set.padInvert ? -1 : 1;
+        const ax = (i) => { const v = gp.axes[i] || 0; return Math.abs(v) < dz ? 0 : (v - Math.sign(v) * dz) / (1 - dz); };
+        const perm = this.padPerm;
+        const raw = (i) => { const b = gp.buttons[i]; return b ? (typeof b === 'object' ? (b.pressed ? Math.max(b.value, 0.5) : b.value) : b) : 0; };
+        // the game's button i, wherever the player has put it (the triggers are never moved)
+        const bt = (i) => raw(perm[i] ?? i);
+        for (let i = 0; i < 17; i++) R.buttons[i] = bt(i);
         const lx = ax(0), ly = ax(1), rx = ax(2), ry = ax(3);
+        R.axes[0] = lx; R.axes[1] = ly; R.axes[2] = rx; R.axes[3] = ry;
         const rtv = bt(7), ltv = bt(6);
         let used = Math.abs(lx) + Math.abs(ly) + Math.abs(rx) + Math.abs(ry) + rtv + ltv > 0.1;
-        if (used) this.lastDevice = 'gamepad';
+        for (let i = 0; i < 17 && !used; i++) if (i !== 6 && i !== 7 && R.buttons[i] > 0.5) used = true;
+        if (used) this.setDevice('gamepad');
+        const now = performance.now();
+        const mode = this.ctx ? this.ctx() : '';
+        const driving = mode === 'drive';
         if (this.lastDevice === 'gamepad') {
             s.throttle = Math.max(s.throttle, rtv);
             s.brake = Math.max(s.brake, ltv);
@@ -201,9 +401,11 @@ export class Input {
             if (Math.abs(ly) > 0) { s.moveY = -ly; s.pitch = ly; }
             s.handbrake = Math.max(s.handbrake, bt(0), bt(5));
             s.jump = Math.max(s.jump, bt(0));
-            s.run = Math.max(s.run, bt(10) || (Math.hypot(lx, ly) > 0.9 ? 1 : 0));
-            s.lookX += rx * 0.045 * this.sensitivity;
-            s.lookY += ry * 0.035 * this.sensitivity * (this.invertY ? -1 : 1);
+            // L3: run on foot; in a car it looks back (B on the keyboard)
+            if (driving) { if (bt(10) > 0.5) this.padKeys.add('KeyB'); }
+            else s.run = Math.max(s.run, bt(10) || (Math.hypot(lx, ly) > 0.9 ? 1 : 0));
+            s.lookX += rx * 0.045 * this.sensitivity * look;
+            s.lookY += ry * 0.035 * this.sensitivity * look * (this.invertY ? -1 : 1) * inv;
             s.up = Math.max(s.up, rtv); s.down = Math.max(s.down, ltv);
             s.yaw += bt(5) - bt(4);
             s.horn = Math.max(s.horn, bt(11));
@@ -212,38 +414,57 @@ export class Input {
             s.fire = Math.max(s.fire, rtv > 0.3 ? 1 : 0);
             s.wheel = Math.max(s.wheel, bt(4) > 0.5 ? 1 : 0);
             if (Math.hypot(rx, ry) > 0.5) { s.pickX = rx; s.pickY = ry; s.stick = 1; }
+            // X held is E held (holding a door, the minigames, a long interaction)
+            if (bt(2) > 0.5) this.padKeys.add('KeyE');
         }
         // Back: a tap opens the map, held it is the character wheel (the right stick picks)
-        {
-            const back = bt(8) > 0.5, now = performance.now();
-            if (back) { if (!this.backAt) this.backAt = now; if (now - this.backAt > 350) { s.charWheel = 1; this.backLong = true; this.lastDevice = 'gamepad'; } }
-            else { if (this.backAt && !this.backLong) { this.edges.add('map'); this.lastDevice = 'gamepad'; } this.backAt = 0; this.backLong = false; }
-            if (bt(11) > 0.5 && bt(10) > 0.5 && !this.gpPrev.both) this.edges.add('surrender');      // both sticks pressed: hands up
-            this.gpPrev.both = bt(11) > 0.5 && bt(10) > 0.5;
-        }
+        if (this.tapHold('back', bt(8) > 0.5, 350, () => this.edges.add('map'), null, now)) s.charWheel = 1;
+        if (bt(11) > 0.5 && bt(10) > 0.5 && !this.gpPrev.both) this.edges.add('surrender');      // both sticks pressed: hands up
+        this.gpPrev.both = bt(11) > 0.5 && bt(10) > 0.5;
         // d-pad up: a tap is the lights (in a car) and the fire mode (on foot), held it takes the phone out (game/phone.js)
-        {
-            const up = bt(12) > 0.5, now = performance.now();
-            if (up) { if (!this.upAt) this.upAt = now; if (!this.upLong && now - this.upAt > 350) { this.upLong = true; this.edges.add('phone'); this.lastDevice = 'gamepad'; } }
-            else { if (this.upAt && !this.upLong) { this.edges.add('lights'); this.edges.add('fireMode'); this.lastDevice = 'gamepad'; } this.upAt = 0; this.upLong = false; }
-        }
-        // d-pad down held: the remote (C-4, sticky bombs: game/ordnance.js); a tap still reloads
-        {
-            const dn = bt(13) > 0.5, now = performance.now();
-            if (dn) { if (!this.dnAt) this.dnAt = now; if (!this.dnLong && now - this.dnAt > 450) { this.dnLong = true; this.edges.add('detonate'); this.lastDevice = 'gamepad'; } }
-            else { this.dnAt = 0; this.dnLong = false; }
-        }
-        const map = { 3: 'enter', 2: 'start', 1: 'camera', 9: 'pause', 15: 'radioNext', 14: 'radioPrev', 13: 'reset', 5: 'act2' };
+        this.tapHold('up', bt(12) > 0.5, 350, () => { this.edges.add('lights'); this.edges.add('fireMode'); }, () => this.edges.add('phone'), now);
+        // d-pad down held: the remote (C-4, sticky bombs: game/ordnance.js); a press still reloads (below)
+        this.tapHold('down', bt(13) > 0.5, 450, null, () => this.edges.add('detonate'), now);
+        // B: a tap is the camera; held, give up what is under way (X on the keyboard), and
+        // under water it is Ctrl (swim down) while held
+        if (this.tapHold('b', bt(1) > 0.5, 450, () => this.edges.add('camera'), () => this.edges.add('cancel'), now) || (bt(1) > 0.5 && now - this.hold.b.at > 200)) this.padKeys.add('ControlLeft');
+        // d-pad left and right: a tap the weapon (on foot) and the station (in a car); left
+        // held is the grenade (N: pin out while held, thrown on release), right held the minimap's zoom
+        // (not while the phone is out: it reads the d-pad itself, and a let-go would be one more step of its list)
+        const phone = this.phoneOpen && this.phoneOpen();
+        if (this.tapHold('left', bt(14) > 0.5, 350, phone ? null : () => { this.edges.add('radioPrev'); this.edges.add('weaponPrev'); }, phone ? null : () => this.edges.add('throw'), now) && !phone) this.padKeys.add('KeyN');
+        this.tapHold('right', bt(15) > 0.5, 450, phone ? null : () => { this.edges.add('radioNext'); this.edges.add('weaponNext'); }, phone ? null : () => { this.padKeys.add('KeyN'); }, now);
+        const map = { 3: 'enter', 2: 'start', 9: 'pause', 13: 'reset', 5: 'act2' };
         for (const [i, a] of Object.entries(map)) {
-            const now = bt(Number(i)) > 0.5;
-            if (now && !this.gpPrev[i]) {
-                this.edges.add(a); this.lastDevice = 'gamepad';
-                // on foot the d-pad's left and right change the weapon
-                // (up, a tap: the fire mode; see above)
-                if (a === 'radioNext') this.edges.add('weaponNext'); else if (a === 'radioPrev') this.edges.add('weaponPrev');
-            }
-            this.gpPrev[i] = now;
+            const on = bt(Number(i)) > 0.5;
+            if (on && !this.gpPrev[i]) { this.edges.add(a); this.setDevice('gamepad'); }
+            this.gpPrev[i] = on;
         }
+        this.photoFrame(s, R);
+    }
+
+    // The photo mode's controls for this frame (see PHOTO at the top), from the keys and, when given, the pad.
+    photoFrame(s, R) {
+        const P = this.photo, k = (c) => (this.keys.has(c) ? 1 : 0);
+        if (!R) {
+            P.moveX = k('KeyD') - k('KeyA'); P.moveY = k('KeyW') - k('KeyS'); P.moveUp = k('KeyE') - k('KeyQ');
+            P.lookX = s.lookX; P.lookY = s.lookY; P.roll = k('KeyC') - k('KeyZ');
+            P.zoom = (k('Equal') || k('NumpadAdd') ? 1 : 0) - (k('Minus') || k('NumpadSubtract') ? 1 : 0) + (this.edges.has('weaponPrev') ? 1 : 0) - (this.edges.has('weaponNext') ? 1 : 0);
+            P.fast = Math.max(k('ShiftLeft'), k('ShiftRight'));
+            for (const [e, list] of Object.entries(PHOTO_KEYS)) P[e] = list.some((c) => this.keys.has(c) && !this.photoPrevK[c]);
+            for (const list of Object.values(PHOTO_KEYS)) for (const c of list) this.photoPrevK[c] = this.keys.has(c);
+            return;
+        }
+        if (this.lastDevice !== 'gamepad') return;
+        const b = R.buttons;
+        if (R.axes[0] || R.axes[1]) { P.moveX = R.axes[0]; P.moveY = -R.axes[1]; }
+        if (b[7] || b[6]) P.moveUp = b[7] - b[6];
+        P.lookX = s.lookX; P.lookY = s.lookY;
+        if (b[4] > 0.5 || b[5] > 0.5) P.roll = (b[5] > 0.5 ? 1 : 0) - (b[4] > 0.5 ? 1 : 0);
+        if (b[12] > 0.5 || b[13] > 0.5) P.zoom = (b[12] > 0.5 ? 1 : 0) - (b[13] > 0.5 ? 1 : 0);
+        if (b[10] > 0.5) P.fast = 1;
+        for (const [e, i] of Object.entries(PHOTO_PAD)) { const on = b[i] > 0.5; if (on && !this.photoPrevP[i]) P[e] = true; }
+        for (const i of Object.values(PHOTO_PAD)) this.photoPrevP[i] = b[i] > 0.5;
     }
 
     endFrame() { this.edges.clear(); }

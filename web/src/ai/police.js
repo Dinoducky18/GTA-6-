@@ -32,7 +32,20 @@ export class Police {
         this.bustTimer = 0;
         this.chaseTime = 0;
         this.cooldown = 0;
+        // HEAT (round 12, game/heat.js sets it each second): the heat of the county the player
+        // is in, 0 to 1. More heat: patrol cars come sooner, one more at Lockdown, and they
+        // search longer before a star is lost.
+        this.heatK = 0;
     }
+
+    // HEAT (round 12): is the patrol car's full body ready to be spawned in one frame? (asks for it if not)
+    prebuilt() {
+        pinBody('police');
+        prebuild.want('police', 0, { whole: true, urgent: true });
+        return isBuilt('police', 0);
+    }
+    // HEAT (round 12): patrol cars allowed in a chase at this wanted level
+    unitCap() { return UNITS[this.wanted] + (this.heatK >= 0.75 && this.wanted > 0 ? 1 : 0); }
 
     witnesses(pos) {
         let n = 0;
@@ -137,7 +150,7 @@ export class Police {
         if (game.traffic) {
             for (const a of game.traffic.agents.slice()) {
                 if (a.kind !== 'police') continue;
-                if ((a.x - P.x) ** 2 + (a.z - P.z) ** 2 < 110 * 110 && this.active() < UNITS[this.wanted]) {
+                if ((a.x - P.x) ** 2 + (a.z - P.z) ** 2 < 110 * 110 && this.active() < this.unitCap()) {
                     const car = game.traffic.toPhysics(a, game);
                     this.addUnit(car);
                 }
@@ -145,8 +158,8 @@ export class Police {
         }
         // more from out of sight
         this.spawnTimer -= dt;
-        if (this.active() < UNITS[this.wanted] && this.spawnTimer <= 0) {
-            this.spawnTimer = 3.5;
+        if (this.active() < this.unitCap() && this.spawnTimer <= 0) {
+            this.spawnTimer = 3.5 * (1 - 0.45 * this.heatK);      // (HEAT: sooner where the heat is high)
             this.spawnUnit(P);
         }
         // GETAWAY FIX (round 9, game/crew4/steps.js sets pursuitCap on a crew heist's escape):
@@ -177,7 +190,7 @@ export class Police {
         if (this.seen) { this.seenTimer = 0; this.lastSeen.copy(P); }
         else {
             this.seenTimer += dt;
-            const need = 6 + this.wanted * 3;
+            const need = 6 + this.wanted * 3 + 5 * this.heatK;      // (HEAT: they search longer)
             if (this.seenTimer > need) {
                 this.wanted--;
                 this.seenTimer = this.wanted > 0 ? 1.6 : 0;

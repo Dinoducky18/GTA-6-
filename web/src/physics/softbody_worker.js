@@ -423,6 +423,7 @@ export class SoftbodyHost {
     // Once per frame with the frame's time step. Steps the soft bodies (or asks the worker to).
     update(dt) {
         this.time += dt;
+        this.dtAvg = (this.dtAvg || dt) * 0.8 + Math.min(0.25, dt) * 0.2;     // (PERF r12: the recent frame length, for _sendPatch)
         const cmds = this.cmds;
         for (let i = 0; i < this.handles.length; i++) {
             const h = this.handles[i], c = h.controls, s = h.sentControls;
@@ -455,13 +456,20 @@ export class SoftbodyHost {
     // The ground and the static things under a body, sent to the worker when it nears the edge of what it has.
     _sendPatch(h) {
         const a = h.cur, sp = Math.hypot(a[B.AV], a[B.AV + 2]);
+        // PERF r12: how long a patch takes to reach the body: the frames still in the worker and the one being
+        // sent, at the recent frame length. With long frames (a slow machine, a hitch) a patch asked for at the
+        // old margin arrived after the body had driven off its edge (and onto a flat copy of the edge's height).
+        const lag = Math.min(0.6, (this.pending + 1.5) * (this.dtAvg || 1 / 60));
         if (h.patched) {
-            const m = 2 + sp * 0.12, g1 = h.pcs * (GRID - 1);       // earlier than the body itself would ask: the answer takes a frame or two
+            const m = 2 + sp * Math.max(0.12, lag), g1 = h.pcs * (GRID - 1);       // earlier than the body itself would ask: the answer takes a frame or two
             if (!(a[B.AABB] < h.px0 + m || a[B.AABB + 3] > h.px0 + g1 - m || a[B.AABB + 2] < h.pz0 + m || a[B.AABB + 5] > h.pz0 + g1 - m)) return;
         }
-        const cx = (a[B.AABB] + a[B.AABB + 3]) / 2 + a[B.AV] * 0.25, cz = (a[B.AABB + 2] + a[B.AABB + 5]) / 2 + a[B.AV + 2] * 0.25;
-        const half = Math.max(a[B.AABB + 3] - a[B.AABB], a[B.AABB + 5] - a[B.AABB + 2]) / 2 + 5 + sp * 0.35;
-        const cs = 2 * half / (GRID - 1), x0 = cx - half, z0 = cz - half, yRef = a[B.AABB + 1] + 1;
+        const lead = Math.max(0.25, lag);
+        const cx = (a[B.AABB] + a[B.AABB + 3]) / 2 + a[B.AV] * lead, cz = (a[B.AABB + 2] + a[B.AABB + 5]) / 2 + a[B.AV + 2] * lead;
+        const half = Math.max(a[B.AABB + 3] - a[B.AABB], a[B.AABB + 5] - a[B.AABB + 2]) / 2 + 5 + sp * Math.max(0.35, lag * 1.6);
+        // (PERF r12: on the world's lattice, so that the next patch samples the same points: softbody.js alignPatch)
+        const al = SOFT.alignPatch(cx, cz, half, h.patched ? h.pcs : 0, this._align || (this._align = new Float64Array(3)));
+        const x0 = al[0], z0 = al[1], cs = al[2], yRef = a[B.AABB + 1] + 1;
         const heights = new Float32Array(GRID * GRID);
         for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) heights[j * GRID + i] = this.env.height(x0 + i * cs, z0 + j * cs, yRef);
         const statics = new Float64Array(SOFT.MAX_STATICS * SOFT.S_STRIDE);

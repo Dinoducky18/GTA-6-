@@ -33,6 +33,7 @@ import { rosterEntry, legacyMesh, HAIR_STYLES } from './humanroster.js';
 import { OUTFITS } from '../crime/record.js';
 import { applyBrands, brandSites, BRANDS } from '../data/clothing_brands.js';
 import { logoDataURL, logoCanvas } from '../data/logos.js';
+import { itemLogos } from './clothlogos.js';      // ROUND 12 LOGOS: brand marks on worn clothes
 
 const $ = (id) => document.getElementById(id);
 const cash = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
@@ -201,6 +202,9 @@ export class Style {
             mesh, top: topC, bottom: botC, sleeve, leg, bare, shoes: shoes.mesh, shoeColor: shoes.color, props, hat: hatKind, hatColor: hatKind === 'fedora' ? hat.c[0] : undefined, covered,
             hairStyle: H.style, hairColor: H.color, browColor: H.color, brow: H.brow, beard, stubble: female ? 0 : bd[3], ink: i, blk,
         };
+        // ROUND 12 LOGOS: the brand marks the worn items put on the body (clothlogos.js draws them)
+        style.logos = [];
+        if (!inking) for (const it of [old ? null : top, old ? null : legs, shoes, hat]) itemLogos(it, style.logos, { bag: !!bag });
         c = this.cache[i] = { key, F, style };
         return c;
     }

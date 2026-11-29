@@ -920,6 +920,48 @@ export function softbodyVehicleLib(core) {
                 ext[j] = fx * w; ext[j + 1] = fy * w; ext[j + 2] = fz * w;
             }
             if (m.single) this._balance(dt, vf);
+            else this._stability(dt, vf);
+        }
+
+        // PERF r12 (the wobble at 150 km/h): stability control. Fast on a rough road a car weaved: its yaw
+        // damping falls with speed and a soft rear let it build into a slide, the more so after a long frame
+        // (a late tick's worth of the bumps at once). Above 25 m/s a couple about the vertical keeps the yaw
+        // rate to what the steering asks for, as an electronic stability system would through the brakes; it
+        // never exceeds a fifth of what the tyres could give, so a crash, a handbrake turn or a jump is left
+        // alone (and with a wheel off the ground, or on its side, it does nothing). Below 90 km/h it is off: the
+        // car drives exactly as before.
+        _stability(dt, vf) {
+            const sp = vf < 0 ? -vf : vf;
+            if (sp < 25 || this.handbrake) return;
+            const R = this.R;
+            if (R[4] < 0.75) return;
+            let on = 0;
+            for (let i = 0; i < this.nw; i++) if (this.wGround[i]) on++;
+            if (on < this.nw) return;
+            const m = this.meta, body = this.body, pos = body.pos, mass = body.mass, ext = body.ext;
+            const want = vf * Math.tan(this.steerAngle) / m.wheelbase;
+            const ux = R[3], uy = R[4], uz = R[5], av = this.angVel;
+            const yaw = av[0] * ux + av[1] * uy + av[2] * uz;
+            let cx = 0, cy = 0, cz = 0, mc = 0;
+            for (let i = 0, k = 0; i < m.nCage; i++, k += 3) { const w = mass[i]; cx += pos[k] * w; cy += pos[k + 1] * w; cz += pos[k + 2] * w; mc += w; }
+            if (!(mc > 0)) return;
+            cx /= mc; cy /= mc; cz /= mc;
+            let yawI = 0;
+            for (let i = 0, k = 0; i < m.nCage; i++, k += 3) {
+                const rx = pos[k] - cx, ry = pos[k + 1] - cy, rz = pos[k + 2] - cz;
+                const e = rx * ux + ry * uy + rz * uz;
+                yawI += mass[i] * (rx * rx + ry * ry + rz * rz - e * e);
+            }
+            if (!(yawI > 0)) return;
+            const k = 4 * Math.min(1, (sp - 25) / 10);                        // 1/s: from 25 m/s (90 km/h), full from 35 m/s (126 km/h)
+            let beta = k * (want - yaw);
+            const bl = this.mass * G * 0.2 * m.wheelbase * 0.5 / yawI;        // a fifth of the grip, at half the wheelbase
+            if (beta > bl) beta = bl; else if (beta < -bl) beta = -bl;
+            const wx = ux * beta, wy = uy * beta, wz = uz * beta;
+            for (let i = 0, k3 = 0; i < m.nCage; i++, k3 += 3) {
+                const rx = pos[k3] - cx, ry = pos[k3 + 1] - cy, rz = pos[k3 + 2] - cz, f = mass[i];
+                ext[k3] += f * (wy * rz - wz * ry); ext[k3 + 1] += f * (wz * rx - wx * rz); ext[k3 + 2] += f * (wx * ry - wy * rx);
+            }
         }
 
         // A motorbike stays up because its rider balances it. Here a couple on the frame does

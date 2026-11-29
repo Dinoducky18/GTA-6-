@@ -53,6 +53,7 @@ import { installHunting } from './hunting.js';
 import { installMissions } from './missions/missions.js';
 import { installVoiceLines } from './voicelines.js';
 import { installPhone } from './phone.js';
+import { installPhotoMode } from './photomode.js';     // PHOTO MODE (round 12, game/photomode.js)
 import { installHeists } from './heists/index.js';
 import { installFour } from './crew4/index.js';
 import { installBanks } from '../world/interiors/banks.js';
@@ -61,14 +62,18 @@ import { installJobs } from './jobs.js';
 import { installEverglades } from './everglades/index.js';     // the swamp in play: airboats, wading, its animals and things to do
 import { installSkills } from './skills.js';         // skills that grow with use (skills.js)
 import { installSideLife } from './sidelife.js';     // beach, street life, odd jobs, off-road park, raceway (sidelife.js)
+import { installHeat } from './heat.js';   // SBS r12 POLICE HEAT: heat per county, investigations, warrants (heat.js)
 import { installStreetEvents } from './events/index.js';   // SBS r11 street events: random events round the player, reputation (events/)
-import { installStyle } from './style.js';       // clothes shops, barbers, tattoo parlours; what the four own and wear
+import { installStyle } from './style.js';
+import { installClothLogos } from './clothlogos.js';
+import { installPadUi } from '../ui/padui.js';      // ROUND 12 CONTROLLER      // ROUND 12 LOGOS: brand logos on worn clothes       // clothes shops, barbers, tattoo parlours; what the four own and wear
 import { installStores } from './stores.js';     // the real stores: Walmart, Target, Publix, Best Buy ... (stores.js, data/chains.js)
 import { installSocial } from './social/social.js';     // viral clips, the feed, fame, the news
 import { CATS } from '../ui/maps.js';
 import { flushSoftCages } from '../vehicles/cage.js';
 import { installSlowMo } from './slowmo.js';     // SLOW-MOTION MOMENTS (round 9)
 import { installCrewCall } from './crewcall.js'; // CREW HEIST CALLS and labels (round 9)
+import { threads } from '../core/threads.js';     // PERF r12: the background threads' report (core/threads.js)
 
 const WAKE_WANT = { whole: false, urgent: true };
 const FIXED = 1 / 120;
@@ -94,6 +99,7 @@ export class Game {
         this.titleAngle = 0;
         this.stats = { frames: 0, avgMs: 16, worst: 0, cpu: 1 };
         this.perf = new Perf();          // where the time of a frame goes (core/perf.js); the pause menu shows its report
+        this.threads = threads;          // PERF r12: which background threads are working (core/threads.js)
         if (this.world) this.world.perf = this.perf;
         this.autoResTimer = 0;
         this.boost = 1;                  // the picture drawn larger than the settings say while the device has room to spare (measure(): boost, main.js: resize)
@@ -198,7 +204,7 @@ export class Game {
         // (the title screen's first click lets the menu theme play: browsers start sound only after one)
         window.addEventListener('pointerdown', () => { if (this.state === 'title' && this.audio.ctx && this.audio.ctx.state !== 'running') this.audio.resume(); });
         // (a shop or panel over the game counts: what was bought there is saved too)
-        window.addEventListener('beforeunload', () => { if (['playing', 'paused', 'modal', 'gunshop', 'garage', 'bodyshop'].includes(this.state) && this.settings.autosave !== 0) this.save('auto', true); });
+        window.addEventListener('beforeunload', () => { if (['playing', 'paused', 'modal', 'gunshop', 'garage', 'bodyshop', 'photo'].includes(this.state) && this.settings.autosave !== 0) this.save('auto', true); });
         this.autosave = 0;
         this.canvas.addEventListener('mousedown', () => { if (this.state === 'playing') this.audio.resume(); });
         // A click on a button that closed a screen (Leave the shop, Leave the garage, Continue
@@ -303,6 +309,7 @@ export class Game {
         installCrimes(this);      // crimes, witnesses, fire, the record (crime/crimes.js)
         installRoster(this);      // the four playable characters (roster.js)
         installStyle(this);       // their clothes, hair and tattoos, and the shops that sell them (style.js)
+        installClothLogos(this);  // ROUND 12 LOGOS: brand logos on what people wear (clothlogos.js)
         installStores(this);      // the real stores and their catalogues (stores.js)
         installGlass(this);       // windows that crack and shatter (glass.js)
         installDeaths(this);      // dying by cause, taking cover from gunfire (deaths.js)
@@ -313,6 +320,7 @@ export class Game {
         installMissions(this);    // missions, heists and the story (missions/missions.js)
         installVoiceLines(this);  // what people and the police say (voicelines.js, audio/speech.js)
         installPhone(this);       // the phone: T (phone.js, phone/)
+        installPhotoMode(this);   // PHOTO MODE (round 12): F2 or the phone's Photo Mode app (photomode.js)
         installProperty(this);    // homes and businesses to buy (property.js)
         installJobs(this);        // the service jobs and the street encounters (jobs.js, encounters.js)
         installMiami(this);       // the Miami names on the places other systems named (data/miami_apply.js)
@@ -326,6 +334,8 @@ export class Game {
         installSlowMo(this);      // SLOW-MOTION MOMENTS: big moments slow the world (slowmo.js)
         installCrewCall(this);    // CREW HEIST CALLS: call people in for a crew heist, its labels (crewcall.js)
         installStreetEvents(this); // SBS r11: street events and reputation (events/; after the jobs, phone, social and stores it hooks into)
+        installHeat(this);        // SBS r12 POLICE HEAT: heat per county and investigations (heat.js; after the crimes, missions, phone, business and street events it hooks into)
+        installPadUi(this);       // ROUND 12 CONTROLLER: button prompts, the Controller settings, vibration, aim assist (ui/padui.js)
         this.applyLevel();
     }
 
@@ -1089,6 +1099,8 @@ export class Game {
         if (input.consume('fps')) { this.fpsShown = !this.fpsShown; this.ui.toggleFps(this.fpsShown); }
         // (the phone: T takes it out and puts it away; while it is out it has the keys and the world runs slower)
         const phoneSlow = this.phone ? this.phone.frame(dt, input) : 1;
+        // PHOTO MODE (round 12, photomode.js): F2 in and out; while it is on the state is 'photo' (the world stands still)
+        if (this.photo) this.photo.frame(this.rawDt, input);
         if (this.state === 'playing') {
             if (input.consume('pause')) this.pause();
         } else if (this.state === 'paused') {
@@ -1165,10 +1177,12 @@ export class Game {
         // setting, a device measurement in the settings)
         const still = this.state === 'paused' && !(this.pauseDraw > 0) && !(this.tuner && this.tuner.bench);
         if (this.pauseDraw > 0) this.pauseDraw--;
+        if (this.clothLogos) this.clothLogos.update(this.camera);      // ROUND 12 LOGOS: placed on the posed figures (clothlogos.js)
         if (this.noDraw) { /* tests: the game's own code at full speed, nothing drawn */ }
         else if (still) { /* the picture on screen is still right */ }
         else if (this.post) this.post.render(this.scene, this.camera, this.world.sky.night);
         else this.renderer.render(this.scene, this.camera);
+        if (this.photo && this.state === 'photo') this.photo.afterDraw();      // PHOTO MODE: depth of field, look, frame (photomode.js)
         if (this.slowmo && this.slowmo.on) this.slowmo.afterDraw();      // SLOW-MOTION MOMENTS: the motion-blur trail (slowmo.js)
         pt = P.lap('draw', pt);
         input.endFrame();
