@@ -294,6 +294,8 @@
         const add = (name, o, extra) => {
             if ((o.ox - cx) ** 2 + (o.oz - cz) ** 2 > R * R) return;
             if (!Number.isFinite(o.base)) return;
+            // (round 12: the player on foot and what they hold, whatever mesh draws it: excluded by name before, now by place too)
+            if (g.player && g.player.pos && g.mode === 'foot' && Math.hypot(o.cx - g.player.pos.x, o.cz - g.player.pos.z) < 1.0) return;
             const gp = FP.gapOf(o);
             const t = tot[name] || (tot[name] = { n: 0, float: 0, floatL: 0, floatD: 0, sink: 0, max: 0 });
             t.n++;
@@ -367,7 +369,7 @@
                     if (_m2.elements[0] === 0 && _m2.elements[5] === 0 && _m2.elements[10] === 0) continue;   // (a hidden slot: scaled to nothing)
                     _m.multiplyMatrices(m.matrixWorld, _m2);
                     measure(bb, _m, o);
-                    add(name, o, { mesh: m.name || '' });
+                    add(name, o, { mesh: m.name || '', attrs: Object.keys(geo.attributes).join(','), cnt: m.count });
                 }
             } else {
                 measure(bb, m.matrixWorld, o);
