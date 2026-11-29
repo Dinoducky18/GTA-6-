@@ -5,6 +5,7 @@
 //   node web/test/perf_threads.mjs cpu [--quality low] [--secs 10] [--workers 1|0|both]
 //   node web/test/perf_threads.mjs mem [--quality low,high,ultra] [--secs 20]
 //   node web/test/perf_threads.mjs same           worker and no-worker runs agree (traffic, people, soft bodies)
+//   node web/test/perf_threads.mjs tune           the Recommended button, the ceiling, hand-made changes kept
 //   NH_HTML=web/dist/SBS-SandboxSimulator.html node web/test/perf_threads.mjs mem --quality low
 //   --json out.json  writes every number
 //
@@ -92,7 +93,7 @@ async function boot(page, sampler) {
 
 // in the page: the scenes
 const SCENES = {
-    downtown: () => { const g = window.__NH, A = window.__A; const c = g.ownCar || g.vehicle; A.auto = true; A.speed = 16; return A.driveAt(c ? c.pos.x : 0, c ? c.pos.z : 0); },
+    downtown: () => { const g = window.__NH, A = window.__A; const c = g.ownCar || g.vehicle; A.auto = true; A.speed = 16; if (!window.__downtown) window.__downtown = [c ? c.pos.x : 0, c ? c.pos.z : 0]; return A.driveAt(window.__downtown[0], window.__downtown[1]); },
     miami: () => { const A = window.__A; A.auto = true; A.speed = 16; const x = -5063 + (-80.1925 + 80.232) * 100303.4, z = 6600 + (25.815 - 25.7600) * 110784.4; window.__NH.world.focus(x, z); window.__NH.world.focus(null); return A.driveAt(x, z); },
     keys: () => {
         const g = window.__NH, A = window.__A; A.auto = true; A.speed = 22;
@@ -103,7 +104,7 @@ const SCENES = {
     },
     crash: () => {
         const g = window.__NH, A = window.__A; A.auto = false;
-        const c = g.ownCar || g.vehicle; const at = A.driveAt(c ? c.pos.x : 0, c ? c.pos.z : 0);
+        const D = window.__downtown || [0, 0]; g.world.focus(D[0], D[1]); g.world.focus(null); const at = A.driveAt(D[0], D[1]);
         const v = g.vehicle, st = g.input.state; st.throttle = 0; st.brake = 1;
         v.vel.set(0, 0, 0);
         // traffic round the car, knocked into physics cars and thrown at it
@@ -125,7 +126,7 @@ const SCENES = {
     },
     shootout: () => {
         const g = window.__NH, A = window.__A; A.auto = true; A.walk = 0;
-        const c = g.ownCar || g.vehicle; const x = c ? c.pos.x + 6 : 0, z = c ? c.pos.z + 6 : 0;
+        const D = window.__downtown || [0, 0]; g.world.focus(D[0], D[1]); g.world.focus(null); const x = D[0] + 6, z = D[1] + 6;
         A.footAt(x, z, 0);
         if (g.police) g.police.raise(0, 4, g.player.pos || g.player.group.position, true);
         return [Math.round(x), Math.round(z), g.police ? g.police.wanted : -1];
@@ -246,8 +247,38 @@ async function same() {
     }
 }
 
+// the tuner: the Recommended button, the ceiling, and a setting changed by hand left alone
+async function tune() {
+    log('\n== tune: Recommended, the ceiling (no Ultra on a weak machine), hand-made changes kept');
+    const { browser, page, errors } = await open('high');
+    try {
+        await boot(page);
+        const r = await page.evaluate(() => {
+            const g = window.__NH, T = g.tuner, s = g.settings;
+            const button = !!document.getElementById('btn-recommended') || (g.ui.buildSettings(), !!document.getElementById('btn-recommended'));
+            // this machine draws with a software renderer: whatever it measures, it is never given more than its ceiling
+            const d = T.recommend();
+            const rec = { quality: s.quality, ceiling: d.ceiling, tier: d.tier, manual: Object.keys(s.manual).filter((k) => s.manual[k]).length, floor: s.frameFloor };
+            // a quality chosen by hand survives a new detection and a flattering measurement
+            s.quality = 'high'; T.manual('quality');
+            T.choose(0.5);
+            const kept = s.quality;
+            T.recommend();
+            return { button, rec, kept, after: s.quality };
+        });
+        log(`  Recommended: ${JSON.stringify(r.rec)}; a hand-set High after a 0.5 ms measurement: ${r.kept}; Recommended again: ${r.after}; button in the settings: ${r.button}`);
+        if (!r.button) fail('no Recommended button in the settings');
+        if (r.rec.quality === 'ultra' || r.rec.tier > r.rec.ceiling) fail('Recommended went past the ceiling');
+        if (r.rec.manual !== 0) fail('Recommended left hand-made marks');
+        if (r.kept !== 'high') fail('a quality set by hand was changed by a detection');
+        out.tune = r;
+    } finally { await browser.close(); }
+    if (errors.length) fail(`page errors (tune): ${errors.slice(0, 3).join(' / ')}`);
+}
+
 try {
     const qs = arg('quality', '').split(',').filter(Boolean);
+    if (want('tune')) await tune();
     if (want('cpu')) {
         const w = arg('workers', 'both');
         for (const q of qs.length ? qs : ['low']) {

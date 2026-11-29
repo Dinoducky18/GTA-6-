@@ -163,6 +163,32 @@ export async function atlasPixels(use, size) {
     if (!a || !hasAsset(`${a.id}.webp`)) return null;
     return new Uint8Array(await assetPixels(`${a.id}.webp`, Math.min(size, a.res)));
 }
+// PERF r12 (memory): once a texture is on the graphics card the page's own copy of its picture is not needed
+// (an ImageBitmap, a canvas, an array of bytes: often as large again as the texture, and on a machine where the
+// graphics memory is the main memory, as with a software renderer or an integrated chip, all of it counts).
+// After the first upload the copy is closed or emptied and dropped. A later re-upload of the same texture (it
+// is not asked for by the game) would find no picture: three.js then warns and keeps what the card has.
+export const releaseStats = { textures: 0, bytes: 0 };
+export function releaseOnUpload(tex) {
+    if (!tex || tex.userData.keepImage) return tex;
+    const prev = tex.onUpdate;
+    tex.onUpdate = function (t) {
+        if (prev) prev.call(this, t);
+        tex.onUpdate = prev || null;
+        const im = tex.image;
+        if (!im) return;
+        const w = im.width || 0, h = im.height || 0;
+        try {
+            if (typeof im.close === 'function') im.close();                         // ImageBitmap
+            else if (im.getContext) { im.width = 1; im.height = 1; }                 // a canvas: its backing store goes
+            else if (im.data) im.data = null;                                        // a DataTexture's bytes
+        } catch (e) { /* leave it */ }
+        if (!im.data) tex.source.data = null;
+        releaseStats.textures++; releaseStats.bytes += w * h * 4;
+    };
+    return tex;
+}
+
 export function pixelTexture(data, w, h, opts = {}) {
     const tex = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
     tex.colorSpace = opts.linear ? THREE.NoColorSpace : THREE.SRGBColorSpace;
@@ -174,6 +200,7 @@ export function pixelTexture(data, w, h, opts = {}) {
     tex.flipY = false;
     tex.needsUpdate = true;
     account(w, h, 1, opts.mips !== false);
+    if (!opts.keep) tex.onUpdate = () => { tex.image.data = null; };      // (PERF r12: the bytes go once the card has them)
     return tex;
 }
 

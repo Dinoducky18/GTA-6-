@@ -1807,6 +1807,30 @@ merge with the renderer's work none are compiled after the title at Low or High.
 - The longest a traffic car stood at the busy junction after the change was 92 s (one car
   in two minutes, against 60 s before): a case left to find.
 
+<!-- PERF r12 (sbs-r12-perf): begin -->
+### Round 12: background threads, the Recommended button, memory, the wobble at speed
+
+`core/threads.js` lists the game's background threads (`game.threads.report()`): the traffic's
+decisions, the car bodies built ahead, the soft-body solver. Each has a fallback on the main thread,
+used when the browser has no workers, when one fails, and when `window.__NH_NOWORKERS` is set (a
+test switch). `node web/test/perf_threads.mjs` measures the main thread's script time per part of
+the frame on five fixed scenes (Downtown, Miami, the Keys, a crash, a shoot-out), with and without
+the workers, the peak memory of the browser at Low, High and Ultra (`mem`), that the game works the
+same either way (`same`), and the tuner (`tune`). The numbers are in `REPORT-sbs-r12-perf.md`.
+
+- **Recommended** (Settings, This device): every tuned setting back to what this device is
+  recommended, at once, from the measurement already made ("Detect my device" measures again).
+- **No Ultra on a weak machine** (`device.js` `tierCeiling`): a measurement can lift the tier but
+  never past a ceiling; Ultra only with a graphics chip named as tier 4 or 5, 8 or more processor
+  threads and 8 GB of memory or more.
+- **Memory**: the decoded pictures of the props' textures and the pixels of data textures are
+  dropped once they are on the graphics card (`assets/textures.js` `releaseOnUpload`).
+- **The wobble at 150 km/h**: the soft body's ground patch is put on a lattice fixed in the world
+  (`softbody.js` `alignPatch`), so two patches one after the other sample the road at the same
+  points, and asked for further ahead when frames are long; above 90 km/h a stability control keeps
+  the yaw rate to what the steering asks (`softbody_vehicle.js` `_stability`).
+<!-- PERF r12: end -->
+
 ### Graphics round 8: High and Ultra (`test/ultralook.mjs`, `REPORT-sbs-r8-gfx.md`)
 
 Low and Very low are unchanged (every change below is in the High and Ultra presets or their texture tiers).

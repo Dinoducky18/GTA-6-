@@ -925,13 +925,14 @@ export function softbodyVehicleLib(core) {
 
         // PERF r12 (the wobble at 150 km/h): stability control. Fast on a rough road a car weaved: its yaw
         // damping falls with speed and a soft rear let it build into a slide, the more so after a long frame
-        // (a late tick's worth of the bumps at once). Above 15 m/s a couple about the vertical keeps the yaw
+        // (a late tick's worth of the bumps at once). Above 25 m/s a couple about the vertical keeps the yaw
         // rate to what the steering asks for, as an electronic stability system would through the brakes; it
         // never exceeds a fifth of what the tyres could give, so a crash, a handbrake turn or a jump is left
-        // alone (and with a wheel off the ground, or on its side, it does nothing).
+        // alone (and with a wheel off the ground, or on its side, it does nothing). Below 90 km/h it is off: the
+        // car drives exactly as before.
         _stability(dt, vf) {
             const sp = vf < 0 ? -vf : vf;
-            if (sp < 15 || this.handbrake) return;
+            if (sp < 25 || this.handbrake) return;
             const R = this.R;
             if (R[4] < 0.75) return;
             let on = 0;
@@ -952,7 +953,7 @@ export function softbodyVehicleLib(core) {
                 yawI += mass[i] * (rx * rx + ry * ry + rz * rz - e * e);
             }
             if (!(yawI > 0)) return;
-            const k = 4 * Math.min(1, (sp - 15) / 10);                        // 1/s: full from 25 m/s (90 km/h)
+            const k = 4 * Math.min(1, (sp - 25) / 10);                        // 1/s: from 25 m/s (90 km/h), full from 35 m/s (126 km/h)
             let beta = k * (want - yaw);
             const bl = this.mass * G * 0.2 * m.wheelbase * 0.5 / yawI;        // a fifth of the grip, at half the wheelbase
             if (beta > bl) beta = bl; else if (beta < -bl) beta = -bl;
