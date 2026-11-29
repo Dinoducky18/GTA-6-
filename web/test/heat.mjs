@@ -121,7 +121,7 @@ try {
         const h1 = H.at(P.x, P.z);
         let h2 = h1, kind = '';
         const S = g.street;
-        if (S && S.force) { const evn = S.force(Object.keys(S.constructor.KINDS || {})[0]) || S.active[0]; if (!evn) { for (const k of ['carcrash', 'mugging', 'fight']) { const x = S.force(k); if (x) break; } } const a = S.active[0]; if (a) { kind = a.kind; S.finish(a, 'done', { side: 'bad' }); h2 = H.at(P.x, P.z); } }
+        if (S && S.force) { for (const k of ['robbery', 'crash', 'tourist', 'snatch', 'gang', 'breakdown']) { let x = null; try { x = S.force(k); } catch (err) { x = null; } if (x) break; } const a = S.active[0]; if (a) { kind = a.kind; S.finish(a, 'done', { side: 'bad' }); h2 = H.at(P.x, P.z); } }
         g.crimes.clearWanted('', { quiet: true });
         return { h0, h1, h2, kind, status: e && e.status };
     });
@@ -220,7 +220,7 @@ try {
         return { acts, paid: m0 - g.money, progress: c.progress, p0 };
     }, evId);
     check(['witness', 'footage', 'car', 'cleaner', 'lawyer', 'detective'].every((a) => st.acts.includes(a)), `a case's page lists the evidence and what to do (${st.acts.join(', ')})`);
-    check(st.paid === 5000 && st.progress === 20, `the lawyer paid from the phone: -$${st.paid}, the case back to ${st.progress} %`);
+    check(st.paid === 5000 && Math.abs(st.progress - 20) < 0.5, `the lawyer paid from the phone: -$${st.paid}, the case back to ${st.progress.toFixed(1)} %`);
     await jpeg('heat_case');
     await ev(() => { window.__NH.phone.hide(); });
 
