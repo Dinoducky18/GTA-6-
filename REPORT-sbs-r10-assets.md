@@ -109,10 +109,10 @@ The after build could not be measured at these views at High (the page was kille
 
 | # | View | Before (High) | After (Low, all 36 new props in) |
 | --- | --- | --- | --- |
-| 6.2.1 | City street | 330 draw calls, 783 k triangles | 236 draw calls, 471 k triangles |
-| 6.2.2 | Beach front | 85, 337 k | 65, 213 k |
-| 6.2.3 | Everglades | 82, 221 k | 91, 215 k |
-| 6.2.4 | The Keys | 120, 361 k | 124, 291 k |
+| 6.2.1 | City street | 330 draw calls, 783 k triangles | 236 draw calls, 464 k triangles |
+| 6.2.2 | Beach front | 85, 337 k | 64, 213 k |
+| 6.2.3 | Everglades | 82, 221 k | 90, 215 k |
+| 6.2.4 | The Keys | 120, 361 k | 123, 288 k |
 
 At Low the after build uses 399 MB of graphics memory in all (textures 261 MB; the surface sets 47 MB). The Low before figure was not measured (Needs Discussion: one more run of about 30 minutes).
 
