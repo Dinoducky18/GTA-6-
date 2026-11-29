@@ -74,10 +74,12 @@ import { flushSoftCages } from '../vehicles/cage.js';
 import { installSlowMo } from './slowmo.js';     // SLOW-MOTION MOMENTS (round 9)
 import { installCrewCall } from './crewcall.js'; // CREW HEIST CALLS and labels (round 9)
 import { threads } from '../core/threads.js';     // PERF r12: the background threads' report (core/threads.js)
+import { installStory } from './story/index.js'; // WAVE C STORY: chapters after Last Light and the final heist (sbs-c1-story)
 
 const WAKE_WANT = { whole: false, urgent: true };
 const FIXED = 1 / 120;
 const _look = new THREE.Vector3(), _hp = new THREE.Vector3(), _ht = new THREE.Vector3();
+const CRASH_STEPS = 3;      // (round 12: the same just after the player's crash, see the frame)
 const MAX_STEPS = 10;       // physics steps a frame can catch up: below 12 fps the game slows down rather than doing ever more work per frame
 
 export class Game {
@@ -333,6 +335,9 @@ export class Game {
         installSideLife(this);    // more things to do: the beach, street life, odd jobs, off-road park, raceway (sidelife.js)
         installSlowMo(this);      // SLOW-MOTION MOMENTS: big moments slow the world (slowmo.js)
         installCrewCall(this);    // CREW HEIST CALLS: call people in for a crew heist, its labels (crewcall.js)
+        // ---- WAVE C STORY (sbs-c1-story): Acts 5 and 6, the final heist and its board, the phone's Story app (story/, finale/)
+        installStory(this);
+        // ---- end WAVE C STORY
         installStreetEvents(this); // SBS r11: street events and reputation (events/; after the jobs, phone, social and stores it hooks into)
         installHeat(this);        // SBS r12 POLICE HEAT: heat per county and investigations (heat.js; after the crimes, missions, phone, business and street events it hooks into)
         installPadUi(this);       // ROUND 12 CONTROLLER: button prompts, the Controller settings, vibration, aim assist (ui/padui.js)
@@ -775,6 +780,7 @@ export class Game {
             return;
         }
         if (car === this.vehicle) {
+            if (impact > 8) this.crashStepsUntil = this.realTime + 1;      // (round 12: fewer physics catch-up steps for a second, see the frame)
             this.rig.addShake(Math.min(1, impact / 20));
             if (this.audio) this.audio.impact(impact, true);
         } else if (this.audio) {
@@ -1287,13 +1293,19 @@ export class Game {
         // physics at a fixed rate
         this.acc += dt;
         let steps = 0;
-        while (this.acc >= FIXED && steps < MAX_STEPS) {
+        // ---- round 12 (crash hitch): for a second after the player's car is hit, at most CRASH_STEPS fixed steps a frame. A long
+        // crash frame made the next one catch up to 10 steps of the crash's costliest physics, and that one was long in turn (34 to
+        // 48 ms of "vehicle physics" frames after a crash on a slow processor); the game slows for a moment instead.
+        // (a real crash of the player's car only, impact over 8 m/s: set in onCrash; a scrape along a rail does not count)
+        const maxSteps = this.realTime < (this.crashStepsUntil || 0) ? CRASH_STEPS : MAX_STEPS;
+        // ---- end round 12 block
+        while (this.acc >= FIXED && steps < maxSteps) {
             for (const veh of this.vehicles) if (veh.awake !== false) veh.step(FIXED);
             if (this.vehicleCollisions) this.vehicleCollisions(FIXED);
             this.acc -= FIXED;
             steps++;
         }
-        if (steps >= MAX_STEPS) this.acc = 0;
+        if (steps >= maxSteps) this.acc = 0;
         const alpha = this.acc / FIXED;
         pt = P.lap('vehicle physics', pt);
         for (const veh of this.vehicles) veh.syncVisual(alpha, dt);

@@ -70,7 +70,9 @@ export class GunShop {
             post.position.y = 1.6;
             g.add(sign); g.add(post);
             // the sign stands at the kerb and faces up and down the street
-            g.position.set(x - dx * 0.9 + ax * 2.7, m.y - 0.1, z - dz * 0.9 + az * 2.7);
+            // (round 12: the post on the ground where it stands, not at the marker's height 2.7 m off: it stood up to 0.3 m in the air on a slope)
+            { const px = x - dx * 0.9 + ax * 2.7, pz = z - dz * 0.9 + az * 2.7; g.position.set(px, this.world.groundAt(px, pz, m.y + 2) - 0.1, pz); }
+            g.name = 'gunshop: sign';
             g.rotation.y = s.yaw;
             game.scene.add(g);
         }

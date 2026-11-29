@@ -147,6 +147,7 @@ try {
         if (!best) return null;
         g.player.place(best.x + 3, g.world.groundAt(best.x + 3, best.z), best.z, 0);
         g.hour = 11; g.settings.dayMinutes = 12;
+        window.__spot = best;
         return best;
     });
     check(!!spot, `a low street in the Miami quarter (${JSON.stringify(spot)})`);
@@ -169,7 +170,10 @@ try {
         // (the player is not to be knocked out and taken to a hospital on high ground in the middle of the checks)
         if (g.weapons) g.weapons.damagePlayer = () => {};
         const inbox0 = g.phone && g.phone.feed ? (g.phone.feed.list || g.phone.feed.items || []).length : -1;
-        const h = D.trigger('hurricane', { buildup: 24, cat: 3, name: 'Marisol', landfall: 'player' });      // (round 12: landfall is a random coast spot unless forced)
+        const h = D.trigger('hurricane', { buildup: 24, cat: 3, name: 'Marisol', landfall: { x: window.__spot.x, z: window.__spot.z } });
+        // (round 12: landfall is a random coast spot unless forced, and the surge is full only within about 1.5 km
+        // of it. Forced to the low street, not 'player': the game starts in a car, and playerPos() is the car at
+        // the spawn until the landfall stage gets out on the street, kilometres away)
         window.__inbox0 = inbox0;
         return { name: h.name, cat: h.cat, warn: h.warn, sph: h.sph, place: h.place, line: h.line() };
     });

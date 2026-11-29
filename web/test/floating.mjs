@@ -40,6 +40,8 @@ const AFTER = flag('--after');
 const shotDir = path.join(here, 'shots', 'r9-fixes');
 fs.mkdirSync(shotDir, { recursive: true });
 const probe = fs.readFileSync(path.join(here, 'lib', 'float_probe.js'), 'utf8');
+// (round 12: the limit is 5 cm, was 0.3 m; NH_FLOAT_M=0.3 gives the round 9 count)
+const LIMIT = +(process.env.NH_FLOAT_M || 0.05);
 const deadline = setTimeout(() => { console.error('[floating] timed out'); process.exit(3); }, (+process.env.NH_TIMEOUT_MIN || 120) * 60000);
 
 const { DISTRICTS } = await import('../src/world/plan.js');
@@ -49,13 +51,15 @@ let stops = DISTRICTS.map((d) => ({ name: d.name, area: area(d), x: d.seed[0], z
 if (names.length) { const want = names.join(',').toLowerCase().split(','); stops = stops.filter((s) => want.some((w) => s.name.toLowerCase().includes(w) || s.area.toLowerCase().includes(w))); }
 
 // Things meant to hang or to fly: listed, never counted as floating.
-const HANGS = /^(plain \(wire\)|systems.flags|mesh postcards|landmarks.group|signs|msigns|neon|far |mesh missions|missions|mesh activities|activities: map markers|style: shop markers|stores: door rings|mesh news|news|mesh ordnance|ordnance|city.bulbs|city.glow|city.pool|bulbs|glow|animals bird|animal leads|mesh keys-bridges|keys-bridges|interior:striplamp|interior:lamp|interior:switch|mesh phone|mesh social|glass |destruction:smoke|destruction:flames|swamp splashes|mesh jobs: tow|sidelife: flag|places:signs|property: signs|mesh places:signs|mesh property: signs|mesh heli|mesh weapons.gun)/;
+// (round 12: the activity markers' rings, columns of light and map icons, kept by the renderer (post._near) and the activities system)
+const HANGS = /^(plain \(wire\)|mesh post\._near|mesh systems\[Activities\]|systems(\[\w+\])?.flags|activities: marker|mesh postcards|landmarks.group|signs|msigns|neon|far |mesh missions|missions|mesh activities|activities: map markers|style: shop markers|stores: door rings|mesh news|news|mesh ordnance|ordnance|city.bulbs|city.glow|city.pool|bulbs|glow|animals bird|animal leads|mesh keys-bridges|keys-bridges|interior:striplamp|interior:lamp|interior:switch|mesh phone|mesh social|glass |destruction:smoke|destruction:flames|swamp splashes|mesh jobs: tow|sidelife: flag|places:signs|property: signs|mesh places:signs|mesh property: signs|mesh heli|mesh weapons.gun)/;
 // Not objects on the ground at all (the ground itself, water, sky, buildings' own boxes, the player and cars being driven)
 const NOT = /^(mesh )?(terrain|ground|roads?|water|sea|sky|stars|clouds|rain|boxes|buildings|interior:shell|interior:storey|interior:glass|interior:extras|interior:doors|keys-bridges-far|player|vehicles?|precip|cover)/;
 
 const { browser, page, problems, wait, quality } = await startGame({ quality: process.env.NH_Q || 'low', width: SHOTS ? 1280 : 640, height: SHOTS ? 720 : 360, resScale: SHOTS ? 1 : 0.4 });
 await installHelpers(page);
 await page.evaluate(probe);
+await page.evaluate((l) => { window.__FP.limit = l; }, LIMIT);
 await page.evaluate(() => { const g = window.__NH; g.noDraw = true; g.settings.people = 0; });
 
 const results = [];
@@ -89,13 +93,13 @@ for (const s of stops) {
         if (t.floatL || t.floatD) per[name] = { n: t.n, logic: t.floatL, drawn: t.floatD, max: +t.max.toFixed(2) };
     }
     for (const q of r.rows) {
-        if (HANGS.test(q.name) || Math.max(q.gapL, q.gapD) <= 0.3) continue;
+        if (HANGS.test(q.name) || Math.max(q.gapL, q.gapD) <= LIMIT) continue;
         const k = q.name + (q.rec ? ' | ' + q.rec : '');
         const f = families[k] || (families[k] = { n: 0, max: 0, at: [] });
         f.n++; f.max = Math.max(f.max, q.gapL, q.gapD); if (f.at.length < 3) f.at.push(`${s.name} (${q.x}, ${q.z}) +${Math.max(q.gapL, q.gapD)}`);
     }
     const rows = r.rows.filter((q) => !HANGS.test(q.name)).sort((a, b) => Math.max(b.gapL, b.gapD) - Math.max(a.gapL, a.gapD));
-    results.push({ ...s, at, n, float: fl, hang, per, worst: rows.slice(0, 12) });
+    results.push({ ...s, at, n, float: fl, hang, per, rows30: rows.filter((q) => Math.max(q.gapL, q.gapD) > 0.3).length, worst: rows.slice(0, 12), all: rows });
     console.log(`[floating] ${s.area} / ${s.name}: ${n} objects, ${fl} floating${hang ? ` (${hang} hanging on purpose, not counted)` : ''} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
     for (const [name, t] of Object.entries(per)) console.log(`    ${name}: ${t.logic} over the ground the game uses, ${t.drawn} over the terrain as drawn, of ${t.n}; up to ${t.max} m`);
     if (rows.length) console.log(`    worst: ${rows.slice(0, 4).map((q) => `${q.name} at (${q.x}, ${q.z}) base ${q.base} gap ${q.gapL}/${q.gapD}`).join('; ')}`);
@@ -110,6 +114,7 @@ const byName = {};
 for (const r of results) for (const [name, t] of Object.entries(r.per)) { const b = byName[name] || (byName[name] = { logic: 0, drawn: 0, max: 0 }); b.logic += t.logic; b.drawn += t.drawn; b.max = Math.max(b.max, t.max); }
 console.log('[floating] per kind of object: ' + JSON.stringify(byName));
 const total = results.reduce((a, r) => a + r.float, 0);
+const over30 = results.reduce((a, r) => a + r.rows30, 0);
 console.log('[floating] families (the kind of object, its size and colour where it is a plain box): count, highest, where');
 for (const [k, f] of Object.entries(families).sort((a, b) => b[1].n - a[1].n).slice(0, +process.env.NH_FAMILIES || 40)) console.log(`[floating]   ${f.n} x ${k}, up to ${f.max.toFixed(2)} m: ${f.at.join('; ')}`);
 
@@ -145,6 +150,7 @@ if (SHOTS) {
     await page.evaluate(() => { window.__NH.debugCam = null; window.__NH.noDraw = true; });
 }
 
+console.log(`[floating] limit ${LIMIT} m; of them ${over30} more than 0.3 m up`);
 console.log(`[floating] ${total} floating objects in ${results.length} stops${after ? `; after physics: ${after.bad} of ${after.n} at rest in the air` : ''}`);
 if (total > 0 || (after && after.bad > 0)) code = 1;
 if (problems.length) { console.log('[floating] problems:\n' + problems.slice(0, 8).join('\n')); code = 1; }

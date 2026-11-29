@@ -165,7 +165,9 @@ export function meridianGenerators(G) {
             const h = H(x, zb);
             const dz = H(x, zb + 3) - H(x, zb - 3), dx = H(x + 3, zb) - H(x - 3, zb);
             const rot = Math.atan2(-dx, -dz);
-            plain(x, h + 0.3, zb, 6.4, 0.18, 3.6, 0xa07850, { rot });
+            // (round 12: down to the sand, the top where it was (h + 0.48): a plank 0.3 m up stood in the air; set on the ground,
+            // plain() reaches it down to the lowest sand under its corners)
+            plain(x, h - 0.02, zb, 6.4, 0.5, 3.6, 0xa07850, { rot });
         }
         if (rng.chance(0.12)) {
             for (let k = 0; k < 5; k++) {
@@ -363,7 +365,7 @@ export function meridianGenerators(G) {
         const g = H(r.cx, r.cz);
         // the runway: asphalt, a dashed centre line, edge lines, the threshold bars at the ends
         if (band(A.z, A.w / 2, 'asphalt')) {
-            for (let x = Math.ceil(rx0 / 30) * 30; x < rx1 - 15; x += 30) plain(x + 7.5, H(x, A.z) + 0.06, A.z, 15, 0.03, 0.9, 0xf4f4f0);
+            for (let x = Math.ceil(rx0 / 30) * 30; x < rx1 - 15; x += 30) plain(x + 7.5, Math.max(H(x, A.z), H(x + 7.5, A.z), H(x + 15, A.z)) + 0.01, A.z, 15, 0.03, 0.9, 0xf4f4f0);      // (round 12: on the runway along its length, not 6 cm over it)
             for (const s of [-1, 1]) if (Math.abs(A.z + s * (A.w / 2 - 1.2) - r.cz) < r.d / 2 + 1) plain((rx0 + rx1) / 2, H(r.cx, A.z) + 0.06, A.z + s * (A.w / 2 - 1.2), rx1 - rx0, 0.03, 0.6, 0xf4f4f0);
             for (const end of [A.x - A.len / 2 + 12, A.x + A.len / 2 - 12]) if (end > rx0 && end < rx1) for (let k = -5; k <= 5; k++) if (k) plain(end, H(end, A.z) + 0.06, A.z + k * 3.6, 24, 0.03, 1.6, 0xf4f4f0);
             // edge lights

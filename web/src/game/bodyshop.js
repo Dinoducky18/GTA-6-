@@ -321,7 +321,9 @@ export class BodyShop {
             post.position.y = 1.6;
             grp.add(sign); grp.add(post);
             const ox = -Math.cos(s.yaw), oz = Math.sin(s.yaw), ax = Math.sin(s.yaw), az = Math.cos(s.yaw);
-            grp.position.set(s.x + ox * 3.2 + ax * 5.5, s.y - 0.1, s.z + oz * 3.2 + az * 5.5);
+            // (round 12: the post on the ground where it stands, not at the shop's height 6 m off)
+            { const px = s.x + ox * 3.2 + ax * 5.5, pz = s.z + oz * 3.2 + az * 5.5; grp.position.set(px, W.groundAt(px, pz, s.y + 2) - 0.1, pz); }
+            grp.name = 'bodyshop: sign';
             grp.rotation.y = s.yaw;
             g.scene.add(grp);
             if (g.parked) g.parked.clearAround(s.x, s.z, s.r + 3);

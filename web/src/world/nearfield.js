@@ -93,8 +93,12 @@ export class NearField {
         const cap = this.capacity, blank = this.blank && this.blank.size ? this.blank : null, dropped = this.dropped && this.dropped.size ? this.dropped : null;
         const extra = this.extra, attrs = extra.length ? extra.map((e) => this.mesh.geometry.attributes[e.name].array) : null;
         let count = 0;
-        for (const d of this.chunks.values()) {
+        // (round 12: an item marked onPlain (a roof on walls of the plain boxes' field) is drawn only while those walls are: its
+        // chunk's plain boxes attached (a chunk in full detail) and within that field's radius)
+        const capF = this.capField, capR = capF ? capF.radius : Infinity, cap2 = capR * capR;
+        for (const [key, d] of this.chunks) {
             const ddx = d.cx - cx, ddz = d.cz - cz, reach = r + d.rad;
+            const capOk = !capF || capF.chunks.has(key);
             if (ddx * ddx + ddz * ddz > reach * reach) continue;
             const items = d.items, src = d.mats, sc = d.cols, ex = d.ex;
             seen += items.length;
@@ -103,6 +107,7 @@ export class NearField {
                 if (it._hid) continue;
                 const dx = it.x - cx, dz = it.z - cz;
                 if (dx * dx + dz * dz > r2) continue;
+                if (it.onPlain && (!capOk || dx * dx + dz * dz > cap2)) continue;
                 if (blank && blank.has(it)) continue;
                 if (dropped && dropped.has(it)) continue;
                 const so = i * 16, to = count * 16;

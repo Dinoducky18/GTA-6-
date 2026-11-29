@@ -131,6 +131,9 @@ export class Crowd {
     pose(h, dt) {
         const fig = h.actor.fig, an = h.actor.anim;
         if (h.state === 'gone') { fig.visible = false; return; }
+        // SBS round 12b: shot or knocked down (world/interiors/banks.js hurtHostage): the fall, then cowering again
+        const B = this.game.banks;
+        if (B && B.hurtPose && B.hurtPose(h, dt)) return;
         fig.visible = true; fig.detail = 1; fig.parent = null;
         if (h.state === 'back') {
             // back to their place, then down

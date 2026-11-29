@@ -29,7 +29,7 @@ const rnd = (seed, k) => { const x = Math.sin(seed * 12.9898 + k * 78.233) * 437
 export class RagBrain {
     constructor() { this.mode = 'limp'; this.t = 0; this.seed = 0; }
     start(r, opts) {
-        this.t = 0; this.seed = (this.seed + 1.618) % 1000; this.steps = 0; this.phase = 0; this.writhe = 0; this.down = false;
+        this.t = 0; this.seed = (this.seed + 1.618) % 1000; this.steps = 0; this.phase = 0; this.writhe = 0; this.down = false; this.stairs = false;
         this.hitBy = opts.hitBy || null;
         const cause = opts.cause || '';
         this.cause = cause;
@@ -112,6 +112,20 @@ export class RagBrain {
         // (lying across steps the hips may stay high over the step below and never count as down: after
         // four seconds it is down wherever it lies)
         if (this.mode === 'protect' && !this.down && this.t > 4) { this.down = true; this.downT = this.t - 0.35; }
+        // SBS round 12b (owner's decision): down a flight of stairs (the ground under the hips, the head and
+        // the feet more than 30 cm apart) the body settles in about a second and a half, not three or four:
+        // down as soon as it has slowed, hardly any writhing, at rest by 1.5 s after the fall began
+        if (this.t > 0.3 && !this.stairs && r.gy) {
+            const g0 = r.gy[RP.pelvis], g1 = r.gy[RP.head], g2 = r.gy[RP.anL], g3 = r.gy[RP.anR];
+            if (Math.max(g0, g1, g2, g3) - Math.min(g0, g1, g2, g3) > 0.3) this.stairs = true;
+        }
+        if (this.stairs) {
+            if (this.mode === 'protect' && !this.down && this.t > 0.7 && sp < 0.8 && Math.abs(vy) < 0.6) { this.down = true; this.downT = this.t - 0.35; }
+            // (the stairs' own rule below ends the writhing, not the general one)
+            if (this.down) this.writheT = 9;
+            // (let go only once it has slowed: going slack while still sliding down the steps folds a knee the wrong way)
+            if ((this.mode === 'writhe' || (this.mode === 'protect' && r.alive && this.down)) && ((this.t > 1.5 && sp < 0.6) || this.t > 3)) { this.mode = 'rest'; r.tone = 0.04; }
+        }
         if (this.mode === 'protect' && this.down && r.alive && this.t - this.downT > 0.35) this.mode = 'writhe';
         if (this.mode === 'protect' && !r.alive && this.down && this.t - this.downT > 0.4) { this.mode = 'limp'; r.tone = 0; }
         if (this.mode === 'writhe' && (this.t - this.downT > this.writheT + 0.35)) { this.mode = 'rest'; r.tone = 0.04; }

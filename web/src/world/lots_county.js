@@ -137,6 +137,7 @@ export function countyGenerators(G) {
                 const su = u0 + 2.4 + (side > 0 ? 0 : lw - 4.8), sv = F.Dp - 2.6, sg = H(wx(F, su, sv), wz(F, su, sv));
                 lplain(F, su, sv, 2.8, 2.4, sg - 0.2, 2.3, rng.pick([0x7a5a3c, 0x8a3a2a, 0x5a6a5a]), { collide: true });
                 lgable(F, su, sv, 3.2, 2.8, sg + 2.1, 0.9, roof, true);
+                G.C.gables[G.C.gables.length - 1].onPlain = true;      // (round 12: its walls are plain boxes: drawn as far as they are)
             }
         }
         return true;
@@ -572,7 +573,7 @@ export function countyGenerators(G) {
         // stacks of sawn timber and piles of logs in the yard
         for (let k = 0; k < 6; k++) {
             const u = -F.L / 2 + 4 + k * ((F.L - 8) / 6), v = rng.float(5, F.Dp - 20), y = H(wx(F, u, v), wz(F, u, v));
-            if (rng.chance(0.5)) for (let s = 0; s < rng.int(1, 3); s++) lplain(F, u, v, 2.4, 5.5, y + s * 1.1, 1.0, rng.pick([0xc9a56c, 0xb8935a, 0xd4b47e]), { collide: s === 0 });
+            if (rng.chance(0.5)) for (let s = 0; s < rng.int(1, 3); s++) lplain(F, u, v, 2.4, 5.5, y + s * 1.0, 1.0, rng.pick([0xc9a56c, 0xb8935a, 0xd4b47e]), { collide: s === 0 });      // (round 12: each bale on the one under it, 1.0 m; at 1.1 m they stood 10 cm apart in the air)
             else for (let s = 0; s < 3; s++) lplain(F, u, v + s * 0.2, 5.5 - s * 1.1, 6.5, y + s * 0.55, 0.6, 0x5a4030, { collide: s === 0 });
         }
         sign(wx(F, -3, F.Dp - 16.1), g + 5.6, wz(F, -3, F.Dp - 16.1), yawOut(F), 7, 1.1, signOf('MILLBROOK LUMBER'));
@@ -597,7 +598,7 @@ export function countyGenerators(G) {
         const dq = Math.hypot(r.cx - QUARRY.x, r.cz - QUARRY.z);
         ground(r.x0 - 0.6, r.z0 - 0.6, r.x1 + 0.6, r.z1 + 0.6, dq < QUARRY.r + 90 ? 'gravel' : 'forest');
         if (sp !== 'works') {
-            if (dq < QUARRY.r + 60 && dq > 40 && rng.chance(0.25)) { const x = rng.float(r.x0 + 6, r.x1 - 6), z = rng.float(r.z0 + 6, r.z1 - 6); gable(x, z, rng.float(7, 12), rng.float(7, 12), H(x, z) - 0.3, rng.float(2.5, 5), rng.float(0, 3), rng.pick([0x8a8a84, 0x9a968c, 0x7a7670])); G.C.cols.push({ t: 'circle', x, z, r: 3.2, y0: H(x, z), y1: H(x, z) + 3 }); }
+            if (dq < QUARRY.r + 60 && dq > 40 && rng.chance(0.25)) { const x = rng.float(r.x0 + 6, r.x1 - 6), z = rng.float(r.z0 + 6, r.z1 - 6); const hw = rng.float(7, 12), hd = rng.float(7, 12), R = Math.hypot(hw, hd) / 2; gable(x, z, hw, hd, minH(x - R, z - R, x + R, z + R) - 0.3, rng.float(2.5, 5), rng.float(0, 3), rng.pick([0x8a8a84, 0x9a968c, 0x7a7670])); /* (round 12: from the lowest ground under the heap, not under its middle) */ G.C.cols.push({ t: 'circle', x, z, r: 3.2, y0: H(x, z), y1: H(x, z) + 3 }); }
             return;
         }
         const F = frame(r, roadFaces(r)[0] ?? 2);
@@ -606,7 +607,7 @@ export function countyGenerators(G) {
         lbox(F, -F.L / 5, F.Dp - 9, 11, 9, g, 13, FAC.METAL_SHED, 0, { tint: 0.85 });
         lplain(F, -F.L / 5 + 12, F.Dp - 9, 16, 1.4, g + 7, 1.2, 0x6a6e70);
         for (let k = 0; k < 2; k++) cyl(wx(F, -F.L / 5 + 9 + k * 8, F.Dp - 9), g, wz(F, -F.L / 5 + 9 + k * 8, F.Dp - 9), 0.25, 7, 0x6a6e70, { kind: 3 });
-        gable(wx(F, -F.L / 5 + 21, F.Dp - 9), wz(F, -F.L / 5 + 21, F.Dp - 9), 9, 9, g - 0.3, 5, 0.6, 0x9a968c);
+        { const hx = wx(F, -F.L / 5 + 21, F.Dp - 9), hz = wz(F, -F.L / 5 + 21, F.Dp - 9); gable(hx, hz, 9, 9, Math.min(g, minH(hx - 6.4, hz - 6.4, hx + 6.4, hz + 6.4)) - 0.3, 5, 0.6, 0x9a968c); }      // (round 12: the heap from the ground under it, not the crusher's 21 m off: it stood 0.7 m in the air)
         const og = gAt(F, F.L / 4, 8, 8, 5);
         lbox(F, F.L / 4, 8, 8, 5, og, 3.0, FAC.FARM_SHED, 0, { tint: 1.05 });
         parkedCar(wx(F, -F.L / 4, 8), wz(F, -F.L / 4, 8), yawAlong(F), 'garbage');

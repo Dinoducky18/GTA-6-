@@ -80,11 +80,17 @@ if (process.env.NH_JSON) fs.writeFileSync(process.env.NH_JSON, JSON.stringify(re
 // (a frame of this machine costs 25 to 60 ms of script without any crash: a crash frame counts against the limit when it is
 // over 50 ms and more than 10 ms over the longest frame of the drive just before it)
 const bad = results.filter((r) => (r.worst.script > LIMIT && r.worst.script > r.before.max + 10) || r.programs > 0);
+// (round 12 target: no crash frame over twice the median frame of the drive just before it)
+for (const r of results) r.ratio = r.before.median > 0 ? r.worst.script / r.before.median : 0;
+const over2x = results.filter((r) => r.ratio > 2);
+console.log('[crash_hitch] round 12: | quality | crash | longest crash frame (ms) | median before (ms) | ratio | 2nd longest (ms) |');
+for (const r of results) { const s2 = r.scripts.slice().sort((a, b) => b - a); console.log(`[crash_hitch] r12 | ${r.q} | ${r.sc}${r.first ? ' (first)' : ''} | ${r.worst.script.toFixed(1)} | ${r.before.median.toFixed(1)} | ${r.ratio.toFixed(2)} | ${(s2[1] || 0).toFixed(1)} |`); }
+console.log(`[crash_hitch] round 12: ${over2x.length} of ${results.length} crashes have a frame over 2x the median frame before`);
 if (problems.length) console.log('[crash_hitch] problems:\n' + problems.slice(0, 8).join('\n'));
 console.log(`[crash_hitch] ${results.length} crashes, ${bad.length} over the limit (${LIMIT} ms of script in a frame, or a shader compiled)`);
 await browser.close();
 clearTimeout(deadline);
-process.exit(bad.length || problems.length ? 1 : 0);
+process.exit(bad.length || over2x.length || problems.length ? 1 : 0);
 
 // ---------------------------------------------------------------------- the page's side
 function install() {

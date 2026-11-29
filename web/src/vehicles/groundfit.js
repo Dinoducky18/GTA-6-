@@ -38,14 +38,29 @@ export function footprintOf(kind) {
 
 export function newFit() { return { y: 0, sp: 0, sr: 0, qx: 0, qy: 0, qz: 0, qw: 1, ready: false, x: 1e9, z: 1e9, yaw: 0 }; }
 
-export function fitGround(world, hl, hw, x, z, yaw, yHint, out, smooth = 1, clear = 0.12) {
+// `maxLag` (slope units, default none): however the smoothing went, the slopes never lag the ground's under the four wheels by more
+// than this (round 12: a traffic car over a crest leaned up to 7.6 deg against the road for a moment on a slow frame).
+export function fitGround(world, hl, hw, x, z, yaw, yHint, out, smooth = 1, clear = 0.12, maxLag = Infinity) {
     const c = Math.cos(yaw), s = Math.sin(yaw);
     // the wheels: front left, front right, rear left, rear right (the car's x is its left, z forwards)
     LX[0] = hw; LZ[0] = hl; LX[1] = -hw; LZ[1] = hl; LX[2] = hw; LZ[2] = -hl; LX[3] = -hw; LZ[3] = -hl;
     for (let k = 0; k < 4; k++) H[k] = world.groundAt(x + LX[k] * c + LZ[k] * s, z - LX[k] * s + LZ[k] * c, yHint + 1);
     let sp = ((H[0] + H[1]) - (H[2] + H[3])) / (4 * hl);
     let sr = ((H[0] + H[2]) - (H[1] + H[3])) / (4 * hw);
-    if (smooth < 1 && out.ready) { sp = out.sp + (sp - out.sp) * smooth; sr = out.sr + (sr - out.sr) * smooth; }
+    if (maxLag < Infinity && (Math.abs(sp) > 0.05 || Math.abs(sr) > 0.05)) {
+        // (round 12, with maxLag: a car tilted to a steep slope has its wheels closer together seen from above (the wheelbase times
+        // the cosine of the slope): the ground is read again where they are, or on a 30 deg ramp's crest it leaned 4 deg against it)
+        const kz = 1 / Math.sqrt(1 + sp * sp), kx = 1 / Math.sqrt(1 + sr * sr);
+        for (let k = 0; k < 4; k++) H[k] = world.groundAt(x + LX[k] * kx * c + LZ[k] * kz * s, z - LX[k] * kx * s + LZ[k] * kz * c, yHint + 1);
+        sp = ((H[0] + H[1]) - (H[2] + H[3])) / (4 * hl * kz);
+        sr = ((H[0] + H[2]) - (H[1] + H[3])) / (4 * hw * kx);
+        for (let k = 0; k < 4; k++) { LX[k] *= kx; LZ[k] *= kz; }
+    }
+    if (smooth < 1 && out.ready) {
+        const sp0 = sp, sr0 = sr;
+        sp = out.sp + (sp - out.sp) * smooth; sr = out.sr + (sr - out.sr) * smooth;
+        if (maxLag < Infinity) { sp = Math.max(sp0 - maxLag, Math.min(sp0 + maxLag, sp)); sr = Math.max(sr0 - maxLag, Math.min(sr0 + maxLag, sr)); }
+    }
     out.sp = sp; out.sr = sr;
     // the origin sits where the highest wheel needs it: every tyre on the plane or above the ground
     let y = -1e9;

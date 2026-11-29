@@ -140,7 +140,8 @@
         const gL = W.groundAt(x, z, y);
         const ct = Math.max(colTop(x, z, y), supTop(x, z, y));
         // (the water's surface holds up what floats on it: lily pads, buoys, boats)
-        const logic = Math.max(gL, ct, W.baseWaterLevelAt(x, z) - 0.05);
+        // (round 12: at the surface as drawn, +2 cm for the ripple; was 5 cm under it, which a 0.3 m limit did not see)
+        const logic = Math.max(gL, ct, W.baseWaterLevelAt(x, z) + 0.02);
         let drawn = logic;
         const nr = plan.nearestRoad(x, z, 12);
         const onRoad = nr && nr.dist < 6.5;
@@ -149,7 +150,7 @@
             if (d.h !== null) {
                 // the drawn terrain in place of the height map's (platforms, decks, floors and colliders still count)
                 const gOther = gL > plan.heightAt(x, z) + 0.01 ? gL : -1e9;
-                drawn = Math.max(d.h, gOther, ct, W.baseWaterLevelAt(x, z) - 0.05);
+                drawn = Math.max(d.h, gOther, ct, W.baseWaterLevelAt(x, z) + 0.02);
             }
         }
         return { logic, drawn };
@@ -234,7 +235,8 @@
     // Names for the meshes nobody named: where they are kept in the game's systems (g.<system>.<key>,
     // two levels down, arrays and maps included), found once.
     FP.owner = new Map();
-    {
+    // (round 12: run again at each scan, for the meshes made since: figure pools, shop signs)
+    FP.nameOwners = () => {
         const seen = new Set();
         const visit = (v, label, depth) => {
             if (!v || typeof v !== 'object' || seen.has(v)) return;
@@ -246,7 +248,7 @@
             }
             if (depth <= 0) return;
             if (v instanceof Map) { for (const [k, x] of v) visit(x, label, depth - 1); return; }
-            if (Array.isArray(v)) { for (let i = 0; i < Math.min(v.length, 400); i++) visit(v[i], label, depth - 1); return; }
+            if (Array.isArray(v)) { for (let i = 0; i < Math.min(v.length, 400); i++) { const cn = v[i] && !v[i].isObject3D && v[i].constructor && v[i].constructor !== Object ? v[i].constructor.name : ''; visit(v[i], cn ? `${label}[${cn}]` : label, depth - 1); } return; }
             if (ArrayBuffer.isView(v)) return;
             for (const k of Object.keys(v)) { if (k === 'scene' || k === 'renderer' || k === 'game' || k === 'g' || k === 'world' || k === 'parent') continue; visit(v[k], `${label}.${k}`, depth - 1); }
         };
@@ -257,18 +259,43 @@
         if (g.activities && g.activities.cards) for (const c of g.activities.cards) if (c.mesh) FP.owner.set(c.mesh, 'postcards');
         for (const k of Object.keys(city)) visit(city[k], `city.${k}`, 2);
         for (const k of Object.keys(g)) if (!['world', 'scene', 'renderer', 'ui', 'settings'].includes(k)) visit(g[k], k, 3);
-    }
+    };
+    FP.nameOwners();
+    // (round 12) another mesh of the same group whose box spans the base of this one and meets its footprint
+    const _bb = { };
+    const heldBySibling = (m, o) => {
+        const sibs = m.parent.children;
+        for (let k = 0; k < sibs.length; k++) {
+            const s2 = sibs[k];
+            if (s2 === m || !s2.isMesh || !s2.visible || !s2.geometry || !s2.geometry.attributes.position) continue;
+            if (!s2.geometry.boundingBox) s2.geometry.computeBoundingBox();
+            measure(s2.geometry.boundingBox, s2.matrixWorld, _bb);
+            if (_bb.base > o.base + 0.05 || _bb.top < o.base - 0.05) continue;
+            if (Math.abs(_bb.cx - o.cx) > (_bb.ex + o.ex) / 2 + 0.05 || Math.abs(_bb.cz - o.cz) > (_bb.ez + o.ez) / 2 + 0.05) continue;
+            return true;
+        }
+        return false;
+    };
     FP.scan = (opts = {}) => {
         const cx = opts.x, cz = opts.z, R = opts.r || 400;
         const rows = [];
         const tot = {};
         FP.buildSupports();
+        FP.nameOwners();
         FP.vehicleRoots = new Set((g.vehicles || []).map((v) => v.group).filter(Boolean));
+        // (round 12) the player's own figure (its body parts are instances of a pool: each part is not a thing on the ground)
+        FP.playerMeshes = new Set();
+        { const seen = new Set(); const visit = (v, d) => { if (!v || typeof v !== 'object' || seen.has(v) || d < 0 || ArrayBuffer.isView(v)) return; seen.add(v); if (v.isObject3D) { v.traverse((m) => { if (m.isMesh) FP.playerMeshes.add(m); }); return; } if (Array.isArray(v)) { v.forEach((x) => visit(x, d - 1)); return; } if (v instanceof Map) return; for (const k of Object.keys(v)) if (k !== 'game' && k !== 'world' && k !== 'scene' && k !== 'g') visit(v[k], d - 1); }; visit(g.player, 4);
+          // ... and every figure pool (people, shopkeepers, the crew: animated figures, their parts are instances of one mesh)
+          const seenP = new Set(); const pools = (v, d) => { if (!v || typeof v !== 'object' || seenP.has(v) || d < 0 || ArrayBuffer.isView(v) || v.isObject3D) return; seenP.add(v); if (v.figures instanceof Set && v.mesh && v.mesh.isObject3D) { FP.playerMeshes.add(v.mesh); return; } let ks; try { ks = Object.keys(v); } catch (e) { return; } for (const k of ks) if (k !== 'world' && k !== 'scene' && k !== 'renderer' && k !== 'parent') { try { pools(v[k], d - 1); } catch (e) { /* a getter that throws */ } } };
+          pools(g, 4); }
         // (the postcards are made district by district as the player comes: named at each scan)
         if (g.activities && g.activities.cards) for (const c of g.activities.cards) if (c.mesh) FP.owner.set(c.mesh, 'postcards');
         const add = (name, o, extra) => {
             if ((o.ox - cx) ** 2 + (o.oz - cz) ** 2 > R * R) return;
             if (!Number.isFinite(o.base)) return;
+            // (round 12: the player on foot and what they hold, whatever mesh draws it: excluded by name before, now by place too)
+            if (g.player && g.player.pos && g.mode === 'foot' && Math.hypot(o.cx - g.player.pos.x, o.cz - g.player.pos.z) < 2.0) return;
             const gp = FP.gapOf(o);
             const t = tot[name] || (tot[name] = { n: 0, float: 0, floatL: 0, floatD: 0, sink: 0, max: 0 });
             t.n++;
@@ -292,15 +319,16 @@
             // the upper part of a two-part thing (a crown over its trunk: the trunk is measured)
             if (/ crown$/.test(name)) return;
             const mw = f.mesh.matrixWorld;
-            for (const d of f.chunks.values()) {
+            for (const [ckey, d] of f.chunks) {
                 if (Math.hypot(d.cx - cx, d.cz - cz) - d.rad > R) continue;
+                const capOk = !f.capField || f.capField.chunks.has(ckey);
                 const items = d.items, mats = d.mats;
                 const fr = (f.radius || 1e9) + 4, cam = g.camera.position, inner = f.inner || 0;
                 for (let i = 0; i < items.length; i++) {
                     const it = items[i];
                     if (f.blank && f.blank.has(it)) continue;
                     // (what the field draws: within its radius of the camera, beyond its inner radius for a ring)
-                    if (it.x !== undefined) { const dd = (it.x - cam.x) ** 2 + (it.z - cam.z) ** 2; if (dd > fr * fr || dd < inner * inner) continue; }
+                    if (it.x !== undefined) { const dd = (it.x - cam.x) ** 2 + (it.z - cam.z) ** 2; if (dd > fr * fr || dd < inner * inner) continue; if (it.onPlain && f.capField && (!capOk || dd > f.capField.radius ** 2)) continue; }
                     _m.fromArray(mats, i * 16).premultiply(mw);
                     measure(bb, _m, o);
                     SELF = it;
@@ -321,6 +349,12 @@
             let root = m, label = m.name;
             for (let p = m; p && p !== g.scene; p = p.parent) { if (p.name) { label = p.name; root = p; } }
             if (opts.skipMesh && opts.skipMesh(m, label)) return;
+            if (FP.playerMeshes.has(m)) return;
+            // (a figure pool's mesh, whoever keeps it: its boxes carry the figures' aFx attribute, game/figure.js)
+            if (m.isInstancedMesh && m.geometry && m.geometry.attributes.aFx) return;
+            // (round 12: a car body drawn by a car instancer (carinst.js: aState, aWear): its wheels are another mesh, so its lowest point is
+            // the body's clearance (12 to 26 cm); how cars stand is measured by cars_ground.mjs. The far stand-ins (one box) are still measured.)
+            if (m.isInstancedMesh && m.geometry && m.geometry.attributes.aState && m.geometry.attributes.aWear && !/imp/.test(FP.owner.get(m) || '')) return;
             if (FP.vehicleRoots && (() => { for (let p = m; p; p = p.parent) if (FP.vehicleRoots.has(p)) return true; return false; })()) return;
             const geo = m.geometry;
             if (!geo || !geo.attributes.position) return;
@@ -328,7 +362,9 @@
             const bb = geo.boundingBox;
             if (!Number.isFinite(bb.min.y)) return;
             const isCard = g.activities && g.activities.cards && g.activities.cards.some((c) => c.mesh === m);
-            const name = (m.isInstancedMesh ? '' : 'mesh ') + (isCard ? 'postcards' : label || FP.owner.get(m) || geo.name || (m.material && m.material.name) || 'unnamed');
+            // (round 12: a ring or column of light made from the activities' own shapes is a marker, whoever made it: shops, hunting cabins)
+            const isMarker = g.activities && (geo === g.activities.ringGeo || geo === g.activities.beamGeo);
+            const name = (m.isInstancedMesh ? '' : 'mesh ') + (isCard ? 'postcards' : isMarker ? 'activities: marker' : label || FP.owner.get(m) || geo.name || (m.material && m.material.name) || 'unnamed');
             if (opts.skip && opts.skip(name)) return;
             if (m.isInstancedMesh) {
                 for (let i = 0; i < m.count; i++) {
@@ -336,10 +372,12 @@
                     if (_m2.elements[0] === 0 && _m2.elements[5] === 0 && _m2.elements[10] === 0) continue;   // (a hidden slot: scaled to nothing)
                     _m.multiplyMatrices(m.matrixWorld, _m2);
                     measure(bb, _m, o);
-                    add(name, o, { mesh: m.name || '' });
+                    add(name, o, { mesh: m.name || '', attrs: Object.keys(geo.attributes).join(','), cnt: m.count });
                 }
             } else {
                 measure(bb, m.matrixWorld, o);
+                // (round 12) a part that rests on another part of the same object (a sign board on its own post) is held by it
+                if (m.parent && m.parent !== g.scene && heldBySibling(m, o)) { const t = tot[name] || (tot[name] = { n: 0, float: 0, floatL: 0, floatD: 0, sink: 0, max: 0 }); t.n++; return; }
                 add(name, o, { mesh: m.name || '', mi: `${m.material && m.material.type}/${geo.attributes.position.count}` });
             }
         });

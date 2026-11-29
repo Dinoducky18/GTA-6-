@@ -528,6 +528,7 @@ export class Squad {
             if (fight) this.chooseTarget(m, th, P, fight); else { m.target = null; m.faceYaw = task.watchYaw !== undefined ? task.watchYaw : m.faceYaw; }
             return true;
         }
+        if (task.kind === 'clear') return this.doClear(m, task, th, P);
         if (task.kind === 'hack') {
             const d = Math.hypot(task.x - m.x, task.z - m.z);
             m.action = 'hack';
@@ -572,6 +573,56 @@ export class Squad {
             return true;
         }
         return false;
+    }
+
+    // SBS round 12b (owner's decision): clearing a walk-in bank as a team (crew4/steps.js breach,
+    // startClear). entry: wait for one's turn at the stack, then through the street door; angle: to
+    // one's own corner of the lobby, shooting whoever shows up on the way; sweep: after the guard
+    // still standing that is this one's to take (through the bank's doors, world/interiors/banks.js
+    // waypoint), standing still to shoot once it is in sight; hold: at the post, the guns on the room.
+    // No cover-seeking while clearing: inside, the way to safety is to take the room fast.
+    doClear(m, task, th, P) {
+        const now = this.game.realTime, dt = Math.max(0, now - (task.lastT || now));
+        task.lastT = now;
+        task.t += dt;
+        m.action = 'clear';
+        this.chooseTarget(m, th, P, true);
+        const T = m.target, sees = !!(T && m.sees);
+        const dT = T ? Math.hypot(T.x - m.x, T.z - m.z) : 1e9;
+        const near = (p, r) => Math.hypot(p.x - m.x, p.z - m.z) < r;
+        const to = (p, run) => { m.goal = { x: p.x, z: p.z }; m.run = run; task.x = p.x; task.z = p.z; };
+        m.crouchHold = false;
+        if (task.phase === 'entry') {
+            if (now < task.go) { m.goal = null; m.crouchHold = true; return true; }
+            to(task.entry, true);
+            if (near(task.entry, 1.0)) { task.phase = 'angle'; task.t = 0; }
+            return true;
+        }
+        // a guard in sight and in reach: stop and take the shot (the others keep moving to their angles)
+        if (sees && dT < 16 && task.phase !== 'hold') { m.goal = null; return true; }
+        if (task.phase === 'angle') {
+            to(task.angle, true);
+            if (near(task.angle, 0.8) || task.t > 6) { task.phase = 'sweep'; task.t = 0; m.faceYaw = task.yaw; }
+            return true;
+        }
+        const alive = task.guards ? task.guards.filter((f) => f.alive) : [];
+        if (task.phase === 'sweep') {
+            if (!alive.length) { task.phase = 'hold'; task.t = 0; }
+            else {
+                // (each takes a different one where there are several: by place in the stack)
+                alive.sort((a, b) => (a.id < b.id ? -1 : 1));
+                const f = alive[task.i % alive.length];
+                if (!T || !sees) this.target(m, f);
+                // up to the guard, by the bank's ways, until it is in sight
+                const d = Math.hypot(f.x - m.x, f.z - m.z);
+                if (d > 1.8) to(f, d > 4); else m.goal = null;
+                return true;
+            }
+        }
+        // hold: at the post, the gun on the room (and on anyone who comes in)
+        if (near(task.post, 0.6)) { m.goal = null; m.faceYaw = task.yaw; }
+        else to(task.post, false);
+        return true;
     }
 
     // The target by threat.

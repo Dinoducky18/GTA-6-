@@ -3676,6 +3676,38 @@ the rest), not by hand.
 | Test | `web/test/crew_skills.mjs` | start, effects, job, cut, refuse, save, ui |
 <!-- CREW AI (round 12): end -->
 
+## The story after Last Light: Afterlight and the Meridian Job (`game/story/`, `game/finale/`, wave C)
+
+Code: `story/chapters_c1.js` (the chapters, prep jobs and final heist as mission data, their
+people, endings and loyalty table), `story/steps_c1.js` (four new kinds of objective: `call`, a
+phone call with a caller card and subtitles while the player keeps moving; `slowmo`, the
+finale's slow-motion moment; `heli`, the helicopter getaway hook; `ending`), `story/index.js`
+(puts them into the missions system and adds the phone's **Story** app), `finale/index.js` and
+`finale/board.js` (the final heist's plan, loyalty, ending, rewards and planning board). One
+commented hook in `game.js`. Tests: `node web/test/story_c1.mjs`, `node web/test/finale.mjs`.
+
+| Act | Missions | Opens when |
+| --- | --- | --- |
+| 5 Afterlight | Chapter 1 Marked Money, 2 Low Tide, 3 Glass Ceiling, 4 Blood Money, 5 The Last Board | after Last Light; chapters 1 to 4 each after its crew heist (Corbel Savings, the Larkspur Transfer, Halvard & Crane, the Central Bank) |
+| 6 The Meridian Job | prep jobs Under the Avenue (tunnel), Smoke and Mirrors (loud), The Night Auditor (inside), Wheels and Water (boat); the final heist | after chapter 5; the final heist once one prep job is done |
+
+**Choices.** Each chapter ends with one (missions `state.flags`): `c1_wash`, `c1_split`,
+`c1_trust`, `c1_mercy`, `c1_lead`. They add up to the crew's loyalty (`LOYALTY` in
+`chapters_c1.js`; `game.crewSkills.loyalty`, if another piece provides it, adds -2..+2), which
+chooses the ending: Open Water (4 or more), Four Roads (0 to 3), Fault Lines (below 0).
+
+**The final heist.** Its marker, the mission list and the phone open its board: the way in
+(only those a prep job opened), the way out (car; boat after its prep job; helicopter shown
+but off until `game.heliGetaway = { start({ from, to, done(ok) }) }` exists, and a job planned
+with it falls back to the car), who does what, the take and the crew's mood. The job runs
+through the approach, the vault (slow motion as it opens), Ashgrove's guard, and the escape,
+switching between the four. First pass: the take split four ways, a home, and the unique
+Afterlight GT in that home's garage; free roam goes on afterwards.
+
+**Saving.** Each checkpoint of these missions is kept (`state.c1.resume`) and the game saved;
+after a load the phone's Story app offers **Resume** (`game.story.resume()`). The same app lists
+what is next, sets routes, and replays any mission that is done.
+
 ## Slow-motion moments (`game/slowmo.js`, round 9)
 
 When something big happens near the player and on screen, the world slows to 22 to 30 % of
