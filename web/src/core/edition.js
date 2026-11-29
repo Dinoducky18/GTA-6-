@@ -56,7 +56,9 @@ export const MINI_DISTRICT_MAP = {
 };
 
 // The things to do over the map that are kept (activities_map.js MAPKIND; about half of them).
-export const MINI_MAP_KINDS = new Set(['sprint', 'circuit', 'trial', 'drag', 'taxi', 'tow', 'ambulance', 'fire', 'bounty', 'range']);
+// (tow, paramedic and fire callouts and bounties are played by the job and encounter system, which the Mini edition
+// leaves out: their markers would do nothing, so they are not placed)
+export const MINI_MAP_KINDS = new Set(['sprint', 'circuit', 'trial', 'drag', 'taxi', 'range']);
 
 // Whole systems (game.js initSystems) left out of the Mini edition.
 export const MINI_OFF_SYSTEMS = new Set([

@@ -132,7 +132,7 @@ try {
     ok(['map', 'contacts', 'messages', 'bank'].every((a) => rk.apps.includes(a)), 'the phone\'s basics are there', rk.apps.join(','));
     const GONE_CATS = ['sport', 'night', 'outdoors', 'hunting', 'encounter', 'air', 'boatrace', 'offroad', 'meet', 'package', 'card'];
     ok(!rk.cats.some((c) => GONE_CATS.includes(c) || /^error/.test(c)), 'no blips of removed activities on the maps', rk.cats.join(','));
-    ok(rk.kinds.every((k) => ['sprint', 'circuit', 'trial', 'drag', 'taxi', 'tow', 'ambulance', 'fire', 'bounty', 'range'].includes(k)), 'only the kept kinds of activity', rk.kinds.join(','));
+    ok(rk.kinds.every((k) => ['sprint', 'circuit', 'trial', 'drag', 'taxi', 'range'].includes(k)), 'only the kept kinds of activity', rk.kinds.join(','));
     ok(rk.cards === 0 && rk.packages === 0, 'no postcards or hidden packages');
     ok(Object.values(rk.sys).every((v) => !v), 'removed systems not installed', JSON.stringify(rk.sys));
     ok(Object.values(rk.keep).every((v) => v), 'core systems there (stores, police, gun shop, garage, phone, traffic, people, crimes)', JSON.stringify(rk.keep));

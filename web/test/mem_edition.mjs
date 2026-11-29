@@ -92,6 +92,8 @@ const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 await page.addInitScript(SEED, seedFor(QUALITY, { resScale: 0.6 }));
+// (NH_NOAUDIO=1: the page without Web Audio, to see what the sound costs)
+if (process.env.NH_NOAUDIO) await page.addInitScript(() => { try { delete window.AudioContext; delete window.webkitAudioContext; window.AudioContext = undefined; } catch (e) { /* as it is */ } });
 const cdp = await page.context().newCDPSession(page);
 await cdp.send('Performance.enable');
 const heapCdp = async () => { const m = await cdp.send('Performance.getMetrics'); const g = (n) => (m.metrics.find((x) => x.name === n) || {}).value || 0; return { used: Math.round(g('JSHeapUsedSize') / 1048576), total: Math.round(g('JSHeapTotalSize') / 1048576) }; };

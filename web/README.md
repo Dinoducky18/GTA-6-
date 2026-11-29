@@ -1871,6 +1871,14 @@ same either way (`same`), and the tuner (`tune`). The numbers are in `REPORT-sbs
   game's own figures instead of the people pack) for weaker computers. On a weak machine (tier 1 or
   less, or 4 GB of memory or less) the full edition says so on the title screen and in the settings and
   names the Light file. (`--lite`, with no assets at all, stays the build the tests use.)
+- **The Mini edition (sbs-mini).** `node web/build.mjs --mini` writes `SBS-SandboxSimulator-Mini.html` (about 14 MB)
+  for Chromebooks and 4 GB laptops: the old island alone (the sea all round it), about half of the things to do,
+  16 of the 54 missions and heists (a three-act story that ends with "Last Light"), very low settings held at every
+  start (no shadows, 350 m draw distance, 0.6 resolution, 30 frames a second, about 30 cars and 20 people), no
+  worker threads, one reverb. Everything is gated at start-up by `window.__NH_EDITION === 'mini'`
+  (`src/core/edition.js`); the other editions are unchanged. On 4 GB of memory or less, or on a Chromebook, the
+  full and Light editions name the Mini file. About 530 MB for the game tab after two minutes of driving
+  (Chrome's own footprint; `test/mem_edition.mjs`, `test/mini.mjs`, `REPORT-sbs-mini.md`).
 - **Sharper main surfaces** (full edition only): the roads, pavements, the main brick, the grass and
   the tinted facades (`hero` and `hero2` sets, plaster, concrete, painted brick) are stored as UASTC
   instead of ETC1S (`web/tools/assets.config.mjs` `full.uastc`): the same memory on the graphics card,

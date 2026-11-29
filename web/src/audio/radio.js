@@ -25,6 +25,7 @@
 import { makeImpulse, makeNoise, rng32 } from './dsp.js';
 import { Band, SONG_STATIONS } from './songs.js';
 import { MyMusic } from './mymusic.js';
+import { MINI } from '../core/edition.js';
 
 const LOOKAHEAD = 0.8;        // seconds of the song scheduled ahead of the clock (see sequence)
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
@@ -107,7 +108,9 @@ export class Radio {
             this.room.connect(conv).connect(this.out);
         });
         this.loops = null;
-        if (!A.offline && !A.stub) A.later(() => { this.makeLoops(); });
+        // (not in the Mini edition: the stations' loops that other cars play through their glass were rendered with a
+        // radio, a band and their reverbs each, about a hundred MB of the browser's sound memory)
+        if (!A.offline && !A.stub && !MINI) A.later(() => { this.makeLoops(); });
         // an echo for the arpeggio and the lead
         this.echoIn = ctx.createGain();
         this.echo = ctx.createDelay(1.5); this.echo.delayTime.value = 0.43;
