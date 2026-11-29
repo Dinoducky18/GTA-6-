@@ -277,7 +277,7 @@ export const FINALE = {
     outro: [
         { if: { fending: 'together' }, lines: [[1, 'Four bags. Four of us. Nobody shot, nobody sold.'], [2, 'Nobody even argued.'], [3, 'I argued. Quietly. In my head.'], [0, 'Then let\'s go and be rich somewhere warm.']] },
         { if: { fending: 'apart' }, lines: [[0, 'So this is where we split up.'], [1, 'It was always going to be.'], [3, 'Send a postcard. No return address.']] },
-        { if: { fending: 'fault' }, lines: [[1, 'I took my bag and one of yours. You took a heavier cut first. Call it even.'], ['me', 'Dez...'], [1, 'Do not follow me. I mean that kindly.']] },
+        { if: { fending: 'fault' }, lines: [[1, 'I took my bag and one of yours. You took a heavier cut first. Call it even.'], ['me', 'Dez...'], [1, 'Do not come looking for me. It would only be awkward for both of us.']] },
         { if: { c1_mercy: 'hand' }, lines: [['hester', 'Ashgrove was arrested at the airport an hour ago. My story runs in the morning. You are not in it. You are welcome.']] },
         { if: { c1_mercy: 'spare' }, lines: [['hester', 'Ashgrove is on a plane. Without his vault he is just a man with a nice coat. Let him run.']] },
     ],
