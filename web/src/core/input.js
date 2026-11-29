@@ -234,7 +234,9 @@ export class Input {
     detectLayout(id) {
         const set = this.settings && this.settings.padLayout;
         if (set === 'xbox' || set === 'ps') return set;
-        return /054c|playstation|dualsense|dualshock|wireless controller|ps[345]/i.test(id || '') ? 'ps' : 'xbox';
+        const n = id || '';
+        if (/xbox|045e|xinput/i.test(n)) return 'xbox';
+        return /054c|playstation|dualsense|dualshock|ps[345]|^wireless controller/i.test(n) ? 'ps' : 'xbox';
     }
     // Rebinding (swaps). A binding is saved in the settings as the game's button -> the pad's
     // button (settings.padBinds) and the game's key -> the physical key (settings.keyBinds).
