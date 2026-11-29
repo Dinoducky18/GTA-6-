@@ -49,15 +49,23 @@ const waitMs = (ms) => page.waitForTimeout(ms);
 const shot = async (name) => { if (!out) return; await waitFrames(3); await page.screenshot({ path: path.join(out, name + '.jpg'), type: 'jpeg', quality: 88, timeout: 300000 }); console.log('shot', name); };
 const btn = (i, v) => page.evaluate(([i, v]) => { window.__pad.buttons[i] = v; }, [i, v]);
 const axis = (i, v) => page.evaluate(([i, v]) => { window.__pad.axes[i] = v; }, [i, v]);
-// a tap: let go as soon as the game has read the press (one frame here can take more than a
-// second, longer than the 350 ms after which a press of Back, B or the d-pad counts as held;
-// a press read on one frame only is a tap). The menus read the pad on their own: there the
-// press is held one frame more.
+// A tap. One frame of the software-drawn game here takes over a second, and a round trip from
+// the test to the page two or three frames: longer than the 350 ms after which a press of Back,
+// B or the d-pad counts as held. So the page lets go itself, as soon as the game has read the
+// press once: in play just after the pad is read, on a menu just after the menu has read it.
+const hookTaps = () => page.evaluate(() => {
+    const g = window.__NH;
+    if (g.__tapHooked) return;
+    g.__tapHooked = true;
+    const I = g.input, poll = I.poll, pm = g.ui.padMenu;
+    I.poll = function () { const r = poll.call(this); const t = window.__tapOnce; if (t && !t.menu && this.padRaw.buttons[t.i] > 0.5) { window.__pad.buttons[t.i] = 0; window.__tapOnce = null; } return r; };
+    g.ui.padMenu = function (gp, dt) { const had = !!this.padPrev && !!this.current; const r = pm.call(this, gp, dt); const t = window.__tapOnce, b = gp && gp.buttons[t ? t.i : 0]; if (t && t.menu && had && b && (b.pressed || b.value > 0.5)) { window.__pad.buttons[t.i] = 0; window.__tapOnce = null; } return r; };
+});
 const tap = async (i, menu = false) => {
-    await btn(i, 1);
-    await page.waitForFunction((i) => { const g = window.__NH; return !g || !g.input || !g.input.padRaw.connected || g.input.padRaw.buttons[i] > 0.5; }, i, { polling: 5, timeout: 20000 }).catch(() => {});
-    if (menu) await waitFrames(1);
-    await btn(i, 0); await waitFrames(3);
+    await hookTaps();
+    await page.evaluate(([i, menu]) => { window.__tapOnce = { i, menu }; window.__pad.buttons[i] = 1; }, [i, menu]);
+    await page.waitForFunction(() => !window.__tapOnce, null, { polling: 20, timeout: 30000 }).catch(() => page.evaluate((i) => { window.__pad.buttons[i] = 0; window.__tapOnce = null; }, i));
+    await waitFrames(2);
 };
 const mtap = (i) => tap(i, true);
 const holdMs = async (i, ms) => { await btn(i, 1); await waitMs(ms); await waitFrames(2); await btn(i, 0); await waitFrames(3); };
@@ -71,6 +79,7 @@ await page.evaluate(() => { const g = window.__NH, s = g.settings; Object.assign
 await waitFrames(10);
 
 // ---------------------------------------------------------------- the title menu
+await page.evaluate(() => { const b = document.getElementById('btn-play'); if (b) b.focus(); });
 await mtap(13);
 const f1 = await read(() => document.activeElement && document.activeElement.textContent.trim());
 check(!!f1 && f1 !== 'Play', `the d-pad moves the focus on the title menu (to "${f1}")`);
@@ -157,6 +166,7 @@ await btn(6, 1); await waitFrames(12);
 const aim = await read(() => ({ aim: window.__NH.input.state.aim, assist: window.__NH.padUi.assistLast }));
 check(aim.aim > 0.5, 'LT aims');
 const hadPed = await read(() => !!window.__assistPed);
+if (hadPed && !aim.assist) console.log('   (aim assist debug)', JSON.stringify(await read(() => { const g = window.__NH, p = window.__assistPed, c = g.camera.position; return { mode: g.mode, state: g.state, dev: g.input.lastDevice, aim: g.input.state.aim, lvl: g.settings.aimAssist, ped: p && { x: p.x, y: p.y, z: p.z, mode: p.mode, dead: p.dead, inList: g.peds.list.includes(p) }, cam: [c.x, c.y, c.z] }; })));
 if (hadPed) check(!!aim.assist, `aim assist finds the person near the cross (${JSON.stringify(aim.assist && { ax: +aim.assist.ax.toFixed(3), d: +aim.assist.d.toFixed(1) })})`);
 // with the mouse there is none
 await btn(6, 0); await waitFrames(2);
