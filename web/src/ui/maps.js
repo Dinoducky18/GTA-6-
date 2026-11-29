@@ -33,6 +33,33 @@ export const CATS = {
     other: { name: 'Other', kind: 'place', color: '#ffffff', icon: 'dot' },
 };
 
+// Groups of kinds, for the legend's first row of switches (round 14): one switch hides or
+// shows every kind in the group, on the big map and on the minimap. A kind not named here
+// is an activity (most of the kinds other modules add are), 'store_*' kinds are shops.
+export const GROUPS = [
+    { key: 'shops', name: 'Shops', kind: 'stores, gun shops, body shops, garages, barbers, clothes and tattoos', color: '#7fd0ff' },
+    { key: 'banks', name: 'Banks and heists', kind: 'banks, heists and robbery targets', color: '#ffd700' },
+    { key: 'homes', name: 'Safehouses and property', kind: 'your home, your property, homes and businesses for sale', color: '#6dffb0' },
+    { key: 'activities', name: 'Activities and missions', kind: 'missions, races, jobs and things to do', color: '#ff3d9a' },
+    { key: 'crew', name: 'Crew call points', kind: 'where to call your crew in, and your other characters', color: '#ff9f43' },
+    { key: 'services', name: 'Hospitals and police', kind: 'hospitals, police stations and police units', color: '#4d8dff' },
+    { key: 'other', name: 'Other', kind: 'everything else', color: '#ffffff' },
+];
+const GROUP_OF = {
+    shop: 'shops', gunshop: 'shops', bodyshop: 'shops', styleshop: 'shops', barber: 'shops', tattoo: 'shops', garage: 'shops', dealer: 'shops',
+    bank: 'banks', heist: 'banks', crime: 'banks',
+    crewheist: 'crew', cast: 'crew',
+    property: 'homes', homesale: 'homes', bizsale: 'homes', mybiz: 'homes',
+    hospital: 'services', station: 'services', police: 'services',
+    waypoint: 'route', objective: 'route', mycar: 'route',              // (never hidden by a group switch)
+    other: 'other', witness: 'other',
+};
+export function groupOf(cat) {
+    const g = GROUP_OF[cat];
+    if (g) return g;
+    return cat && cat.startsWith('store_') ? 'shops' : 'activities';
+}
+
 // Icons: drawn in a box from -1 to 1, filled with the current fill style.
 export const ICONS = {
     dot(c) { c.beginPath(); c.arc(0, 0, 0.5, 0, TAU); c.fill(); },
@@ -64,6 +91,8 @@ export class Maps {
         this.view = { cx: 0, cz: 0, k: 1 };          // the big map: world point in the middle, zoom (1: the whole island)
         this.cursor = null;                           // the gamepad's pointer on the big map, in canvas pixels
         this.off = new Set();                         // kinds switched off in the legend
+        this.offGroups = new Set();                   // groups of kinds switched off (GROUPS)
+        this.groupCache = new Map();                  // kind -> group (worked out once per kind)
         this.state = null;                            // what the big map was last asked to draw
         this.onPick = null;                           // (x, z, blip or null, onWaypoint) when the map is clicked
         this.bindBigMap();
@@ -176,6 +205,7 @@ export class Maps {
         // (numbers compared one by one: no string is built on a frame)
         const K = this.mk || (this.mk = [0, 0, 0, 0, 0, 0, 0]);
         const k0 = Math.round(mx * 3), k1 = Math.round(my * 3), k2 = Math.round(heading * 160), k5 = nav && nav.path.length > 1 ? nav.version * 1000 + nav.index : -1, k6 = policeCircle ? Math.round(policeCircle.r) + 1 : 0;
+        if (this.blipsChanged) { this.blipsChanged = false; this.miniKey = ''; }
         if (this.miniKey && K[0] === k0 && K[1] === k1 && K[2] === k2 && K[3] === zoom && K[4] === blipVersion && K[5] === k5 && K[6] === k6) return;
         // only the player's place or heading changed: thirty times a second is enough (the
         // map is drawn from a large picture; at 60 frames a second every other frame is kept)
@@ -215,16 +245,30 @@ export class Maps {
             ctx.fillStyle = 'rgba(60,120,255,0.2)'; ctx.fill(); ctx.strokeStyle = 'rgba(110,170,255,0.85)'; ctx.lineWidth = 2 * u / scale; ctx.stroke();
         }
         const maxR = (S / 2 - 9 * u) / scale;
+        const filtered = this.off.size > 0 || this.offGroups.size > 0;
         for (let i = 0; i < blips.length; i++) {
             const b = blips[i];
+            if (filtered && !this.visible(b)) continue;          // (the legend's switches count here too)
             let dx = (b.x - WORLD.x0) / this.mapScale.sx - mx, dy = (b.z - WORLD.z0) / this.mapScale.sz - my;
             const d = Math.hypot(dx, dy);
             if (d > maxR) { if (!b.edge) continue; dx *= maxR / d; dy *= maxR / d; }
-            const r = (b.size || 4) * u / scale;
+            const size = b.size || 4;
+            // round 14: places of a kind with an icon are drawn a little larger, with the
+            // same icon as on the big map, kept upright as the minimap turns
+            const cat = b.cat ? CATS[b.cat] : null;
+            const draw = !b.nav && cat && b.cat !== 'other' && b.cat !== 'police' && b.cat !== 'card' ? ICONS[b.icon || cat.icon] : null;
+            const rpx = (draw && draw !== ICONS.dot ? Math.max(size, 6.8) : size) * u;     // radius in minimap pixels
+            const r = rpx / scale;
             ctx.beginPath(); ctx.arc(dx, dy, r, 0, 7);
             ctx.fillStyle = b.color; ctx.fill();
             ctx.lineWidth = 1.3 * u / scale; ctx.strokeStyle = '#0b0a2a'; ctx.stroke();
             if (b.nav) { ctx.beginPath(); ctx.arc(dx, dy, r * 0.4, 0, 7); ctx.fillStyle = '#0b0a2a'; ctx.fill(); }
+            else if (draw && draw !== ICONS.dot && rpx >= 4.5) {
+                ctx.save(); ctx.translate(dx, dy); ctx.rotate(heading); ctx.scale(r * 0.6, r * 0.6);
+                ctx.fillStyle = '#0b0a2a';
+                draw(ctx);
+                ctx.restore();
+            }
         }
         ctx.restore();
         // the player's arrow (always points up), north on the rim
@@ -246,6 +290,20 @@ export class Maps {
         this.sizeBig();
         this.legend();
         this.paintBig();
+        this.distText();
+    }
+    // Round 14: the line over the full-screen map that says where the waypoint is and how
+    // far by road (or that none is set). Written only when its text changes.
+    distText() {
+        const el = $('mapdist'), st = this.state;
+        if (!el || !st) return;
+        const nav = st.nav, f = (m) => (this.fmt ? this.fmt(m) : Math.round(m) + ' m');
+        let t = 'No waypoint: click the map (or press A) to set one';
+        if (nav && nav.target) {
+            const straight = Math.hypot(nav.target.x - st.px, nav.target.z - st.pz);
+            t = `${nav.target.label}: ${nav.distance > 0 ? f(nav.distance) + ' by road' : 'finding the route...'} \u00b7 ${f(straight)} straight`;
+        }
+        if (el.textContent !== t) el.textContent = t;
     }
     // Open the map on the player, a little closer than the whole island.
     openOn(px, pz) {
@@ -284,7 +342,18 @@ export class Maps {
         this.clampView();
         this.paintBig();
     }
-    visible(b) { return !this.off.has(b.cat || 'other'); }
+    groupKey(cat) {
+        let g = this.groupCache.get(cat);
+        if (g === undefined) { g = groupOf(cat); this.groupCache.set(cat, g); }
+        return g;
+    }
+    visible(b) {
+        const k = b.cat || 'other';
+        if (this.off.has(k)) return false;
+        return this.offGroups.size === 0 || !this.offGroups.has(this.groupKey(k));
+    }
+    // A switch of the legend changed: both maps are drawn again.
+    filtersChanged() { this.legendKey = ''; this.miniKey = ''; this.blipsChanged = true; }
 
     paintBig() {
         const st = this.state;
@@ -418,12 +487,13 @@ export class Maps {
         for (const b of st.blips) { const k = b.cat || 'other'; if (!seen.includes(k)) seen.push(k); }
         const order = Object.keys(CATS);
         seen.sort((a, b) => order.indexOf(a) - order.indexOf(b));
-        const key = seen.join(',') + '|' + [...this.off].join(',');
+        const key = seen.join(',') + '|' + [...this.off].join(',') + '|' + [...this.offGroups].join(',');
         if (key === this.legendKey) return;
         this.legendKey = key;
-        this.counts = {};
-        for (const b of st.blips) { const k = b.cat || 'other'; this.counts[k] = (this.counts[k] || 0) + 1; }
-        el.innerHTML = seen.map((k) => { const c = CATS[k] || CATS.other; return `<button type="button" data-cat="${k}" class="${this.off.has(k) ? 'off' : ''}" aria-pressed="${!this.off.has(k)}" style="--c:${c.color}"><i></i>${esc(c.name)}</button>`; }).join('');
+        this.counts = {}; this.groupCounts = {};
+        for (const b of st.blips) { const k = b.cat || 'other'; this.counts[k] = (this.counts[k] || 0) + 1; const g = this.groupKey(k); this.groupCounts[g] = (this.groupCounts[g] || 0) + 1; }
+        const groups = GROUPS.filter((g) => this.groupCounts[g.key]).map((g) => `<button type="button" data-group="${g.key}" class="grp${this.offGroups.has(g.key) ? ' off' : ''}" aria-pressed="${!this.offGroups.has(g.key)}" style="--c:${g.color}"><i></i>${esc(g.name)} <small>${this.groupCounts[g.key]}</small></button>`).join('');
+        el.innerHTML = `<div class="legendgroups" role="group" aria-label="Groups of places">${groups}</div>` + seen.filter((k) => !this.offGroups.has(this.groupKey(k))).map((k) => { const c = CATS[k] || CATS.other; return `<button type="button" data-cat="${k}" class="${this.off.has(k) ? 'off' : ''}" aria-pressed="${!this.off.has(k)}" style="--c:${c.color}"><i></i>${esc(c.name)}</button>`; }).join('');
     }
 
     // The place under a point of the canvas (within 13 pixels), or null. The waypoint wins
@@ -548,6 +618,13 @@ export class Maps {
             else { this.view.cx = this.state.px; this.view.cz = this.state.pz; this.clampView(); this.paintBig(); }
         });
         const legendTip = (e) => {
+            const g = e.target.closest && e.target.closest('button[data-group]');
+            if (g) {
+                const G = GROUPS.find((x) => x.key === g.dataset.group) || GROUPS[GROUPS.length - 1], n = (this.groupCounts && this.groupCounts[G.key]) || 0;
+                const r = g.getBoundingClientRect(), atButton = e.type === 'focusin' || (e.type === 'click' && e.detail === 0);
+                this.showTip(`<b>${esc(G.name)}</b><span class="k"> \u2014 ${esc(G.kind)}</span><small>${n} on the map \u00b7 click to ${this.offGroups.has(G.key) ? 'show' : 'hide'} them all</small>`, atButton ? r.left + r.width / 2 : e.clientX, atButton ? r.bottom : e.clientY);
+                return;
+            }
             const b = e.target.closest && e.target.closest('button[data-cat]');
             if (!b) { this.hideTip(); return; }
             const k = b.dataset.cat, c = CATS[k] || CATS.other, n = (this.counts && this.counts[k]) || 0;
@@ -560,12 +637,23 @@ export class Maps {
         $('maplegend').addEventListener('pointerleave', () => this.hideTip());
         $('maplegend').addEventListener('focusout', () => this.hideTip());
         $('maplegend').addEventListener('click', (e) => {
+            const g = e.target.closest('button[data-group]');
+            if (g) {
+                const k = g.dataset.group;
+                if (this.offGroups.has(k)) this.offGroups.delete(k); else this.offGroups.add(k);
+                this.filtersChanged();
+                this.legend();
+                this.paintBig();
+                const again = $('maplegend').querySelector(`button[data-group="${k}"]`);
+                if (again && e.detail === 0) again.focus();          // (keys and the gamepad keep their place)
+                return;
+            }
             const b = e.target.closest('button[data-cat]');
             if (!b) return;
             const k = b.dataset.cat;
             if (this.off.has(k)) this.off.delete(k); else this.off.add(k);
             b.classList.toggle('off', this.off.has(k)); b.setAttribute('aria-pressed', String(!this.off.has(k)));
-            this.legendKey = '';
+            this.filtersChanged();
             this.paintBig();
             legendTip(e);
         });

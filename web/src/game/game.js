@@ -67,12 +67,14 @@ import { installStreetEvents } from './events/index.js';   // SBS r11 street eve
 import { installStyle } from './style.js';
 import { installClothLogos } from './clothlogos.js';
 import { installPadUi } from '../ui/padui.js';      // ROUND 12 CONTROLLER      // ROUND 12 LOGOS: brand logos on worn clothes       // clothes shops, barbers, tattoo parlours; what the four own and wear
+import { installMapPlaces } from './mapplaces.js';   // round 14: hospitals and police stations on the maps (mapplaces.js)
 import { installStores } from './stores.js';     // the real stores: Walmart, Target, Publix, Best Buy ... (stores.js, data/chains.js)
 import { installSocial } from './social/social.js';     // viral clips, the feed, fame, the news
 import { CATS } from '../ui/maps.js';
 import { flushSoftCages } from '../vehicles/cage.js';
 import { installSlowMo } from './slowmo.js';     // SLOW-MOTION MOMENTS (round 9)
 import { installCrewCall } from './crewcall.js'; // CREW HEIST CALLS and labels (round 9)
+import { installAchieve } from './achieve.js';    // SBS r14 ACHIEVEMENTS: statistics and achievements (achieve.js)
 import { threads } from '../core/threads.js';     // PERF r12: the background threads' report (core/threads.js)
 import { installStory } from './story/index.js'; // WAVE C STORY: chapters after Last Light and the final heist (sbs-c1-story)
 
@@ -146,6 +148,7 @@ export class Game {
         ui.on('settings', () => ui.push('settings'));
         ui.on('controls', () => ui.push('controls'));
         ui.on('resume', () => this.resume());
+        ui.on('mapmenu', () => this.mapToMenu());
         // "Save game" in the pause menu writes the autosave slot; the save slots screen
         // has three more, and loads, exports, imports and deletes (ui/saves.js)
         ui.on('save', () => { this.save('auto', true); ui.pauseNote(this.saveOk ? 'Game saved' : `Not saved. ${storageErrorText() || 'The browser refused to store it.'}`, !this.saveOk); });
@@ -313,6 +316,7 @@ export class Game {
         installStyle(this);       // their clothes, hair and tattoos, and the shops that sell them (style.js)
         installClothLogos(this);  // ROUND 12 LOGOS: brand logos on what people wear (clothlogos.js)
         installStores(this);      // the real stores and their catalogues (stores.js)
+        installMapPlaces(this);   // round 14: hospitals and police stations on the maps (mapplaces.js)
         installGlass(this);       // windows that crack and shatter (glass.js)
         installDeaths(this);      // dying by cause, taking cover from gunfire (deaths.js)
         installRagdolls(this);    // bullets and blasts push the bodies that fall (ragdollhooks.js)
@@ -340,6 +344,7 @@ export class Game {
         // ---- end WAVE C STORY
         installStreetEvents(this); // SBS r11: street events and reputation (events/; after the jobs, phone, social and stores it hooks into)
         installHeat(this);        // SBS r12 POLICE HEAT: heat per county and investigations (heat.js; after the crimes, missions, phone, business and street events it hooks into)
+        installAchieve(this);     // SBS r14 ACHIEVEMENTS: statistics, achievements, their screens (achieve.js; after everything it reads)
         installPadUi(this);       // ROUND 12 CONTROLLER: button prompts, the Controller settings, vibration, aim assist (ui/padui.js)
         this.applyLevel();
     }
@@ -818,10 +823,14 @@ export class Game {
     }
 
     // ------------------------------------------------------------------ pause and save
-    pause() {
+    // mapOnly (round 14, the M key or the gamepad's Back): the pause screen shows only the
+    // map, filling the window (style.css #pause.fullmap); the game is paused just the same.
+    pause(mapOnly = false) {
         if (this.state !== 'playing') return;
         this.state = 'paused';
         this.ui.stack = [];
+        this.mapOnly = !!mapOnly;
+        document.getElementById('pause').classList.toggle('fullmap', this.mapOnly);
         this.ui.show('pause');
         this.ui.showHud(false);
         this.ui.pauseNote('');
@@ -834,10 +843,21 @@ export class Game {
         this._blipT = -1;
         this.drawPauseMap();
         this.pauseDraw = 3;
+        if (this.mapOnly) document.getElementById('bigmap').focus();      // (arrow keys and the left stick move its pointer)
         if (this.audio) this.audio.setMuted(true);
+    }
+    // From the full-screen map to the whole pause menu (its "Pause menu" button).
+    mapToMenu() {
+        if (this.state !== 'paused' || !this.mapOnly) return;
+        this.mapOnly = false;
+        document.getElementById('pause').classList.remove('fullmap');
+        this.drawPauseMap();
+        this.ui.focusFirst();
     }
     resume() {
         this.state = 'playing';
+        this.mapOnly = false;
+        document.getElementById('pause').classList.remove('fullmap');
         document.getElementById('app').classList.remove('paused');
         this.ui.stack = [];
         this.ui.hideAll();
@@ -1260,7 +1280,7 @@ export class Game {
         this.hour = (this.hour + dt * (24 / (this.settings.dayMinutes * 60))) % 24;
         if (input.consume('earlier')) this.hour = (this.hour + 23) % 24;
         if (input.consume('later')) this.hour = (this.hour + 1) % 24;
-        if (input.consume('map')) { this.pause(); return; }
+        if (input.consume('map')) { this.pause(true); return; }
         // N: the minimap shows 550 m across, 1.2 km, or 3.5 km (for the long roads of the counties)
         // (on foot with a grenade in the pocket N throws it, game/explosives.js: the key does not do both)
         if (input.down('KeyN') && !this._zoomHeld && !(this.mode === 'foot' && ((this.progress && this.progress.grenades > 0) || (this.ordnance && this.ordnance.canThrow())))) { this.mapZoom = this.mapZoom === 1 ? 0.45 : this.mapZoom === 0.45 ? 0.16 : 1; }

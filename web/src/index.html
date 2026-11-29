@@ -91,12 +91,19 @@
           <textarea id="perfreport" class="hidden" readonly rows="9" spellcheck="false" aria-label="Performance report"></textarea>
         </div>
         <div class="mapwrap">
+          <div class="fullmaphead">
+            <b class="fullmaptitle">Map</b>
+            <span id="mapdist" class="mapdist" role="status" aria-live="polite"></span>
+            <button type="button" data-act="mapmenu">Pause menu</button>
+            <button type="button" data-act="resume" class="primary">Close map</button>
+          </div>
           <div class="mapframe">
             <canvas id="bigmap" width="900" height="630" tabindex="0" aria-label="Map: click to set a waypoint"></canvas>
             <div id="mapinfo" class="mapinfo"></div>
             <div class="mapzoom"><button type="button" data-map="in" aria-label="Zoom in">+</button><button type="button" data-map="out" aria-label="Zoom out">&minus;</button><button type="button" data-map="me" aria-label="Centre on me">&#9678;</button></div>
           </div>
           <div id="maplegend" class="legend"></div>
+          <div class="small maphelp fullmaponly">M, Esc or the gamepad's Back / B close the map. Arrow keys or the left stick move the pointer, Enter or A sets the waypoint, + / &minus; or LT / RT zoom. The legend's first row hides or shows whole groups of places, on the minimap too.</div>
           <div class="small maphelp">Click the map to set a waypoint, click the waypoint to clear it. Wheel: zoom. Drag: move. Gamepad: left stick moves the pointer, A sets, LT / RT zoom.</div>
           <div class="small maphelp">Miami map data &copy; OpenStreetMap contributors, ODbL.</div>
         </div>
