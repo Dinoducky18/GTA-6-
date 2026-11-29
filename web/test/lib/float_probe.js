@@ -246,7 +246,7 @@
             }
             if (depth <= 0) return;
             if (v instanceof Map) { for (const [k, x] of v) visit(x, label, depth - 1); return; }
-            if (Array.isArray(v)) { for (let i = 0; i < Math.min(v.length, 400); i++) visit(v[i], label, depth - 1); return; }
+            if (Array.isArray(v)) { for (let i = 0; i < Math.min(v.length, 400); i++) { const cn = v[i] && !v[i].isObject3D && v[i].constructor && v[i].constructor !== Object ? v[i].constructor.name : ''; visit(v[i], cn ? `${label}[${cn}]` : label, depth - 1); } return; }
             if (ArrayBuffer.isView(v)) return;
             for (const k of Object.keys(v)) { if (k === 'scene' || k === 'renderer' || k === 'game' || k === 'g' || k === 'world' || k === 'parent') continue; visit(v[k], `${label}.${k}`, depth - 1); }
         };

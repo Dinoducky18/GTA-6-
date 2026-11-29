@@ -66,6 +66,9 @@ const _fq = new THREE.Quaternion();
 // cars nearer than this (squared, metres) stand on the ground under their four wheels (ai/traffic.js draw): tilted to
 // the slope and at the height where no tyre is in the road; further off they are small and stay level
 const FIT_D2 = 140 * 140;
+// ---- round 12 (glitch fix): how the tilt of a near traffic car eases to the road's (seconds) and how far it may lag it (slope units)
+const FIT_TAU = 0.04, FIT_LAG = 0.012;
+// ---- end round 12 block
 const tmpPt = { x: 0, y: 0, z: 0, yaw: 0 };
 const NO_NODE = { id: -1 };        // (the 'junction' of a turn made in the middle of a street)
 // what probe() found (one object, filled again each call)
@@ -630,7 +633,13 @@ export class Traffic {
         inst.setWet(wx.wet || 0);
         inst.dirt = 0.12 + 0.5 * (wx.wet || 0);
         const parr = this.pools.instanceMatrix.array;
-        const fitK = 1 - Math.exp(-Math.min(0.1, game.frameDt || 1 / 60) / 0.1);
+        // ---- round 12 (glitch fix): traffic tilt on crests and hills -------------------------------------------------
+        // The tilt used to be eased over a tenth of a second; over a crest (and on a slow frame, when a car moves a metre
+        // between two frames) it lagged the road by up to 7.6 deg. Now it is eased over 0.04 s and never lags the plane
+        // under the four wheels by more than FIT_LAG (0.012 = 0.7 deg along and across). The ground is continuous, so the
+        // plane under the wheels is too: a crest is still no jerk.
+        const fitK = 1 - Math.exp(-Math.min(0.1, game.frameDt || 1 / 60) / FIT_TAU);
+        // ---- end round 12 block
         for (const a of this.agents) {
             if (night && pn < this.cap) {
                 _q.setFromAxisAngle(_y, a.yaw);
@@ -661,10 +670,17 @@ export class Traffic {
             if (d2 < FIT_D2) {
                 fit = a.fit;
                 if (!fit) { fit = a.fit = newFit(); a.fp = footprintOf(a.kind); }
-                if (Math.abs(a.x - fit.x) + Math.abs(a.z - fit.z) + Math.abs(a.yaw - fit.yaw) > 0.003 || !fit.ready) fitGround(this.world, a.fp.hl, a.fp.hw, a.x, a.z, a.yaw, a.y, fit, fit.ready ? fitK : 1, a.fp.clear);
+                if (Math.abs(a.x - fit.x) + Math.abs(a.z - fit.z) + Math.abs(a.yaw - fit.yaw) > 0.003 || !fit.ready) fitGround(this.world, a.fp.hl, a.fp.hw, a.x, a.z, a.yaw, a.y, fit, fit.ready ? fitK : 1, a.fp.clear, FIT_LAG);   // (round 12: FIT_LAG)
             }
             let ay = a.y;
             if (fit && fit.ready) { _fq.set(fit.qx, fit.qy, fit.qz, fit.qw); ay = fit.y; }
+            // ---- round 12 (glitch fix): a far car (level, beyond FIT_D2) stands on the ground as drawn under its middle, not at the
+            // road's height between its survey points (up to 9 cm above the drawn ground); read again once it has gone 20 cm
+            else {
+                if (a.gyx === undefined || Math.abs(a.x - a.gyx) + Math.abs(a.z - a.gyz) > 0.2) { a.gy = this.world.groundAt(a.x, a.z, a.y + 1); a.gyx = a.x; a.gyz = a.z; }
+                ay = a.gy;
+            }
+            // ---- end round 12 block
             // a level that is not ready (or is full) falls to the next one down
             lod = inst.addFaded(lf, a.kind, a.x, ay, a.z, a.yaw, a.color, night ? 1 : 0, a.brake || (a.reversing ? 1 : 0), siren, ind, a.spin, steer, fit && fit.ready ? _fq : null);
             a.lod = lod;
