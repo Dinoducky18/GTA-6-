@@ -42,7 +42,7 @@ export const BAKE = {
     uBkStyle: { value: [] },                   // per facade style: night glow colour (rgb) and kind (w)
     uBkGround: { value: [new THREE.Vector3(0.30, 0.28, 0.25), new THREE.Vector3(0.16, 0.24, 0.10), new THREE.Vector3(0.62, 0.55, 0.42), new THREE.Vector3(0.25, 0.42, 0.50)] },
 };
-export const BAKE_STATS = { chunks: 0, boxes: 0, ms: 0, lastMs: 0, lamps: 0, canyons: 0, corners: 0 };
+export const BAKE_STATS = { chunks: 0, boxes: 0, ms: 0, lastMs: 0, lamps: 0, canyons: 0, corners: 0, slices: 0, maxSlice: 0 };
 
 // Night glow by building type. kind: 0 none, 1 lobby (lit ground floor band), 2 uplights (coloured wash from
 // the foot), 3 porch light by the front door, 4 a wall lamp over the doors of a shed
@@ -86,26 +86,51 @@ const FACES = [
 ];
 
 // Bake one chunk's boxes (writes b._bk = [4 floats] and b._bkB). C: the chunk's content
-// (boxes, lights); lampColour(plan, lamp): render/nightlights.js's (passed in: no import cycle). Cheap: a 16 m grid of the chunk's boxes and lamps.
-export function bakeChunk(plan, C, lampColour = null) {
-    const t0 = performance.now();
-    const boxes = C.boxes || [];
-    if (!boxes.length) return 0;
-    const G = 16, grid = new Map();
-    const key = (i, j) => i * 73856093 ^ j * 19349663;
+// (boxes, lights); lampColour(plan, lamp): render/nightlights.js's (passed in: no import cycle).
+// A 16 m grid of the chunk's boxes and lamps; the buildings near a box are gathered once for
+// its four walls. Resumable: with maxMs it stops when that much time is spent and returns
+// false, and the next call goes on where it stopped (the city's streaming gives each frame
+// 2.5 ms in all: world/stream.js; the bake must not take a frame's whole share). True when done.
+const G = 16;
+const gkey = (i, j) => (i + 4096) * 8192 + (j + 4096);
+function prepare(C) {
+    const boxes = C.boxes || [], grid = new Map(), lgrid = new Map();
     const F = boxes.map(frame);
     for (let k = 0; k < boxes.length; k++) {
         const f = F[k], r = Math.hypot(f.hx, f.hz);
         const i0 = Math.floor((f.x - r) / G), i1 = Math.floor((f.x + r) / G), j0 = Math.floor((f.z - r) / G), j1 = Math.floor((f.z + r) / G);
-        for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const kk = key(i, j); let a = grid.get(kk); if (!a) grid.set(kk, a = []); a.push(k); }
+        for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const kk = gkey(i, j); let a = grid.get(kk); if (!a) grid.set(kk, a = []); a.push(k); }
     }
-    const lamps = [];
-    for (const l of C.lights || []) if (LAMP_KIND[l.kind]) lamps.push(l);
-    const seen = new Uint32Array(boxes.length);
-    let stamp = 0;
-    const out = { lamps: 0, canyons: 0, corners: 0 };
-    for (let k = 0; k < boxes.length; k++) {
-        const b = boxes[k], f = F[k];
+    for (const l of C.lights || []) {
+        if (!LAMP_KIND[l.kind]) continue;
+        const kk = gkey(Math.floor(l.x / G), Math.floor(l.z / G));
+        let a = lgrid.get(kk); if (!a) lgrid.set(kk, a = []); a.push(l);
+    }
+    return { k: 0, F, grid, lgrid, seen: new Uint32Array(boxes.length), stamp: 0, ms: 0, out: { lamps: 0, canyons: 0, corners: 0 } };
+}
+export function bakeChunk(plan, C, lampColour = null, maxMs = Infinity) {
+    const t0 = performance.now();
+    const boxes = C.boxes || [];
+    if (!boxes.length) return true;
+    const S = C._bkState || (C._bkState = prepare(C));
+    const { F, grid, lgrid, seen, out } = S;
+    const cand = [], lamps = [];
+    for (; S.k < boxes.length; S.k++) {
+        if ((S.k & 15) === 0 && S.k > 0 && performance.now() - t0 > maxMs) break;
+        const k = S.k, b = boxes[k], f = F[k];
+        // the buildings and lamps that can matter to any of its walls: within 62 m of its sides
+        const R = Math.hypot(f.hx, f.hz) + 62;
+        cand.length = 0; lamps.length = 0;
+        S.stamp++;
+        const i0 = Math.floor((f.x - R) / G), i1 = Math.floor((f.x + R) / G), j0 = Math.floor((f.z - R) / G), j1 = Math.floor((f.z + R) / G);
+        for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+            const a = grid.get(gkey(i, j));
+            if (a) for (const o of a) { if (o !== k && seen[o] !== S.stamp) { seen[o] = S.stamp; cand.push(o); } }
+        }
+        {
+            const L = Math.hypot(f.hx, f.hz) + 19, li0 = Math.floor((f.x - L) / G), li1 = Math.floor((f.x + L) / G), lj0 = Math.floor((f.z - L) / G), lj1 = Math.floor((f.z + L) / G);
+            for (let i = li0; i <= li1; i++) for (let j = lj0; j <= lj1; j++) { const a = lgrid.get(gkey(i, j)); if (a) for (const l of a) lamps.push(l); }
+        }
         const bk = [0, 0, 0, 0];
         let bkB = 0;
         for (let fi = 0; fi < 4; fi++) {
@@ -118,37 +143,28 @@ export function bakeChunk(plan, C, lampColour = null) {
             const cx = f.x + nx * half, cz = f.z + nz * half;
             // ---- the building across, and inside corners
             let bestH = 0, bestD = 62, bestA = 0, cl = 0, cr = 0;
-            stamp++;
-            for (let step = 0; step <= 60; step += 16) {
-                const px = cx + nx * step, pz = cz + nz * step;
-                for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
-                    const a = grid.get(key(Math.floor(px / G) + di, Math.floor(pz / G) + dj));
-                    if (!a) continue;
-                    for (const o of a) {
-                        if (o === k || seen[o] === stamp) continue;
-                        seen[o] = stamp;
-                        const g = F[o];
-                        // the other box in this face's frame: along the normal (out) and the tangent (along)
-                        const rx = g.x - cx, rz = g.z - cz;
-                        const out_ = rx * nx + rz * nz, along = rx * tx + rz * tz;
-                        // its extent on both axes (projected half sizes)
-                        const eN = Math.abs(g.hx * (g.ax * nx + g.az * nz)) + Math.abs(g.hz * (g.bx * nx + g.bz * nz));
-                        const eT = Math.abs(g.hx * (g.ax * tx + g.az * tz)) + Math.abs(g.hz * (g.bx * tx + g.bz * tz));
-                        const near = out_ - eN, far = out_ + eN;          // its range in front of the wall
-                        const lo = along - eT, hi = along + eT;          // its range along the wall
-                        const hgt = g.top - f.g;
-                        if (hgt < 1.5) continue;
-                        // across the street: in front, overlapping the middle half of the wall
-                        if (near > 0.3 && lo < span * 0.5 && hi > -span * 0.5 && near < 62) {
-                            const ang = Math.atan2(Math.min(hgt, 126), Math.max(near, 1));
-                            if (ang > bestA) { bestA = ang; bestH = hgt; bestD = near; }
-                        }
-                        // against an edge: it sticks out in front of the wall and touches the wall's end
-                        if (near < 0.6 && far > 0.8) {
-                            if (hi > -span - 0.4 && lo < -span + 0.4 && lo > -span - 30) cl = 1;     // x = 0 end (tangent -)
-                            if (lo < span + 0.4 && hi > span - 0.4 && hi < span + 30) cr = 1;       // x = W end
-                        }
-                    }
+            for (const o of cand) {
+                const g = F[o];
+                // the other box in this face's frame: along the normal (out) and the tangent (along)
+                const rx = g.x - cx, rz = g.z - cz;
+                const out_ = rx * nx + rz * nz;
+                const eN = Math.abs(g.hx * (g.ax * nx + g.az * nz)) + Math.abs(g.hz * (g.bx * nx + g.bz * nz));
+                const near = out_ - eN, far = out_ + eN;          // its range in front of the wall
+                if (far < 0.8 || near > 62) continue;
+                const along = rx * tx + rz * tz;
+                const eT = Math.abs(g.hx * (g.ax * tx + g.az * tz)) + Math.abs(g.hz * (g.bx * tx + g.bz * tz));
+                const lo = along - eT, hi = along + eT;          // its range along the wall
+                const hgt = g.top - f.g;
+                if (hgt < 1.5) continue;
+                // across the street: in front, overlapping the middle half of the wall
+                if (near > 0.3 && lo < span * 0.5 && hi > -span * 0.5) {
+                    const ang = Math.atan2(Math.min(hgt, 126), Math.max(near, 1));
+                    if (ang > bestA) { bestA = ang; bestH = hgt; bestD = near; }
+                }
+                // against an edge: it sticks out in front of the wall and touches the wall's end
+                if (near < 0.6) {
+                    if (hi > -span - 0.4 && lo < -span + 0.4 && lo > -span - 30) cl = 1;     // x = 0 end (tangent -)
+                    if (lo < span + 0.4 && hi > span - 0.4 && hi < span + 30) cr = 1;       // x = W end
                 }
             }
             const H = Math.min(63, Math.round(bestH / 2)), D = bestD >= 61 ? 31 : Math.min(30, Math.round(bestD / 2));
@@ -180,9 +196,14 @@ export function bakeChunk(plan, C, lampColour = null) {
         b._bk = bk; b._bkB = bkB;
     }
     const ms = performance.now() - t0;
-    BAKE_STATS.chunks++; BAKE_STATS.boxes += boxes.length; BAKE_STATS.ms += ms; BAKE_STATS.lastMs = ms;
+    S.ms += ms;
+    BAKE_STATS.slices = (BAKE_STATS.slices || 0) + 1;
+    BAKE_STATS.maxSlice = Math.max(BAKE_STATS.maxSlice || 0, ms);
+    if (S.k < boxes.length) return false;
+    BAKE_STATS.chunks++; BAKE_STATS.boxes += boxes.length; BAKE_STATS.ms += S.ms; BAKE_STATS.lastMs = S.ms;
     BAKE_STATS.lamps += out.lamps; BAKE_STATS.canyons += out.canyons; BAKE_STATS.corners += out.corners;
-    return ms;
+    C._bkState = null;
+    return true;
 }
 
 // The per-instance attributes of the buildings' field (NearField extra). A box not baked

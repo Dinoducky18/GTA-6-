@@ -527,7 +527,8 @@ export class City {
         ch.silStep = (ch.silStep || 0) + 1;
         if (step === 'boxes') {
             // (round 12) bake the buildings' light once per chunk (street canyon, corners, ground, nearest lamp): world/bakelight.js
-            if (!C._baked) { C._baked = true; bakeChunk(this.plan, C, lampColour); }
+            // (in slices of at most 0.6 ms: the streaming's budget is 2.5 ms a frame; the step is taken again until the bake is done)
+            if (!C._baked) { if (!bakeChunk(this.plan, C, lampColour, 0.6)) { ch.silStep--; return false; } C._baked = true; }
             F.boxes.add(key, chunkData(C.boxes, (b, m) => m.compose(_p.set(b.x, b.y0, b.z), b.rot ? _q.setFromAxisAngle(UP, b.rot) : _q.identity(), _s.set(b.w, b.h, b.d)), null, cx, cz, rad));
             F.gables.add(key, chunkData(C.gables, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(b.w, b.h, b.d)), (b, c) => c.setHex(b.color), cx, cz, rad));
         } else if (step === 'tall') {

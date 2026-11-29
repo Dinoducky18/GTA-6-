@@ -157,6 +157,8 @@ try {
     console.log(`[bake] baked ${S.chunks} chunks, ${S.boxes} buildings in ${S.ms.toFixed(1)} ms (${(S.ms / Math.max(1, S.chunks)).toFixed(2)} ms a chunk, ${(S.ms * 1000 / Math.max(1, S.boxes)).toFixed(1)} us a building); walls with a building across ${S.canyons}, with an inside corner ${S.corners}, with a lamp ${S.lamps}`);
     check(S.chunks > 0 && S.boxes > 0, 'chunks were baked');
     check(S.canyons > 0 && S.lamps > 0 && S.corners > 0, 'canyons, corners and lamps were found');
+    console.log(`[bake] the bake ran in ${S.slices} slices, the longest ${S.maxSlice.toFixed(2)} ms (the streaming's whole budget is 2.5 ms a frame)`);
+    check(S.maxSlice < 2.5, `no slice of the bake takes the streaming's whole frame budget (longest ${S.maxSlice.toFixed(2)} ms)`);
     check(S.ms / Math.max(1, S.chunks) < 25, `a chunk bakes in under 25 ms of script on this machine (${(S.ms / Math.max(1, S.chunks)).toFixed(2)} ms)`);
     // a whole day and night, an hour a few frames: nothing may be compiled
     for (let h = 0; h < 24; h += 2) { await page.evaluate((hr) => { window.__NH.hour = hr; window.__NH_BAKE.BAKE.uBkOn.value = hr % 4 ? 1 : 0; }, h); await waitFrames(2); }
