@@ -19,12 +19,17 @@
 // throws red and blue on what is round it. The player's headlights are two spot lights
 // of their own (game.js); traffic and parked cars use decals (ai/traffic.js).
 //
+// Baked light (round 12): every lamp of the map, not only these four, also lights the wall
+// nearest it, as a pool worked out once per chunk (world/bakelight.js); update() feeds
+// that bake the sun and the night every frame.
+//
 // Colour by district: the old city, the docks, the industry and the country keep the
 // warm orange of sodium lamps; the new districts (towers, the beach, the civic centre,
 // the airport, Midtown and Downtown) have white LED lamps; the suburbs a mix.
 
 import * as THREE from 'three';
 import { DISTRICTS } from '../world/plan.js';
+import { updateBake } from '../world/bakelight.js';
 
 export const COUNT = 4;              // street-lamp lights, at every level (see above)
 const SODIUM = [1.0, 0.6, 0.28], LED = [0.86, 0.92, 1.0], MIXED = [1.0, 0.84, 0.62];
@@ -87,6 +92,8 @@ export class NightLights {
     update(dt, night) {
         const g = this.game, cam = g.camera.position;
         this.t -= dt;
+        // (round 12) the baked building light follows the sun and the night: three shared uniforms (world/bakelight.js)
+        updateBake(g.world && g.world.sky ? g.world.sky.sun : null, night);
         const on = night > 0.02 && this.lit > 0;
         if (on && (this.t <= 0 || cam.distanceToSquared(this.at) > 9)) { this.t = 0.3; this.at.copy(cam); this.scan(cam); }
         const F = this.found, n = Math.min(this.lit, F.length);

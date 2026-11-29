@@ -53,6 +53,7 @@ import { installHunting } from './hunting.js';
 import { installMissions } from './missions/missions.js';
 import { installVoiceLines } from './voicelines.js';
 import { installPhone } from './phone.js';
+import { installPhotoMode } from './photomode.js';     // PHOTO MODE (round 12, game/photomode.js)
 import { installHeists } from './heists/index.js';
 import { installFour } from './crew4/index.js';
 import { installBanks } from '../world/interiors/banks.js';
@@ -198,7 +199,7 @@ export class Game {
         // (the title screen's first click lets the menu theme play: browsers start sound only after one)
         window.addEventListener('pointerdown', () => { if (this.state === 'title' && this.audio.ctx && this.audio.ctx.state !== 'running') this.audio.resume(); });
         // (a shop or panel over the game counts: what was bought there is saved too)
-        window.addEventListener('beforeunload', () => { if (['playing', 'paused', 'modal', 'gunshop', 'garage', 'bodyshop'].includes(this.state) && this.settings.autosave !== 0) this.save('auto', true); });
+        window.addEventListener('beforeunload', () => { if (['playing', 'paused', 'modal', 'gunshop', 'garage', 'bodyshop', 'photo'].includes(this.state) && this.settings.autosave !== 0) this.save('auto', true); });
         this.autosave = 0;
         this.canvas.addEventListener('mousedown', () => { if (this.state === 'playing') this.audio.resume(); });
         // A click on a button that closed a screen (Leave the shop, Leave the garage, Continue
@@ -313,6 +314,7 @@ export class Game {
         installMissions(this);    // missions, heists and the story (missions/missions.js)
         installVoiceLines(this);  // what people and the police say (voicelines.js, audio/speech.js)
         installPhone(this);       // the phone: T (phone.js, phone/)
+        installPhotoMode(this);   // PHOTO MODE (round 12): F2 or the phone's Photo Mode app (photomode.js)
         installProperty(this);    // homes and businesses to buy (property.js)
         installJobs(this);        // the service jobs and the street encounters (jobs.js, encounters.js)
         installMiami(this);       // the Miami names on the places other systems named (data/miami_apply.js)
@@ -1089,6 +1091,8 @@ export class Game {
         if (input.consume('fps')) { this.fpsShown = !this.fpsShown; this.ui.toggleFps(this.fpsShown); }
         // (the phone: T takes it out and puts it away; while it is out it has the keys and the world runs slower)
         const phoneSlow = this.phone ? this.phone.frame(dt, input) : 1;
+        // PHOTO MODE (round 12, photomode.js): F2 in and out; while it is on the state is 'photo' (the world stands still)
+        if (this.photo) this.photo.frame(this.rawDt, input);
         if (this.state === 'playing') {
             if (input.consume('pause')) this.pause();
         } else if (this.state === 'paused') {
@@ -1169,6 +1173,7 @@ export class Game {
         else if (still) { /* the picture on screen is still right */ }
         else if (this.post) this.post.render(this.scene, this.camera, this.world.sky.night);
         else this.renderer.render(this.scene, this.camera);
+        if (this.photo && this.state === 'photo') this.photo.afterDraw();      // PHOTO MODE: depth of field, look, frame (photomode.js)
         if (this.slowmo && this.slowmo.on) this.slowmo.afterDraw();      // SLOW-MOTION MOMENTS: the motion-blur trail (slowmo.js)
         pt = P.lap('draw', pt);
         input.endFrame();
