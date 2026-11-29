@@ -714,7 +714,8 @@ export class Heat {
         if (g.state === 'playing' && dh > 0 && dh < 13) this.hours(dh);
         const P = g.playerPos();
         // what the heat here does to the police (ai/police.js, ai/traffic.js)
-        const k = s.c[this.county(P.x, P.z)] / 100;
+        // (Calm is as before: nothing changes under 25)
+        const hh = s.c[this.county(P.x, P.z)], k = hh < TIERS[1].min ? 0 : hh / 100;
         if (g.police) g.police.heatK = k;
         if (g.traffic) g.traffic.policeShare = K.patrolShare * (1 + K.patrolMore * k);
         if (this.job) this.sampleJob(P);
