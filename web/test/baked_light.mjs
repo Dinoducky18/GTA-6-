@@ -149,7 +149,8 @@ try {
             const row = { place, hour: h, before: res[0], after: res[1] };
             rows.push(row);
             console.log(`[bake] ${place} ${h}: draws ${res[0].calls} -> ${res[1].calls}, triangles ${res[0].tris} -> ${res[1].tris}, scene script ms ${res[0].sceneCpu} -> ${res[1].sceneCpu}, brightness all ${res[0].luma.all} -> ${res[1].luma.all}, lower third ${res[0].luma.low} -> ${res[1].luma.low}, buildings drawn ${res[1].boxes}`);
-            check(res[0].calls === res[1].calls, `${place} ${h}: the same draw calls with the bake on and off (${res[0].calls} / ${res[1].calls})`);
+            check(Math.abs(res[0].calls - res[1].calls) <= 2,      // (chunks still stream in while the frame is held; the bake is one uniform and adds no draw)
+                 `${place} ${h}: the same draw calls with the bake on and off, to within 2 of streaming (${res[0].calls} / ${res[1].calls})`);
             check(Math.abs(res[0].tris - res[1].tris) <= Math.max(50, res[0].tris * 0.05),      // (near detail still streams in between the two frames; a uniform cannot change geometry)
                  `${place} ${h}: the same triangles (${res[0].tris} / ${res[1].tris})`);
             check(Math.abs(res[0].luma.all - res[1].luma.all) > 0.15 || Math.abs(res[0].luma.low - res[1].luma.low) > 0.15, `${place} ${h}: the bake changes the picture`);

@@ -112,11 +112,16 @@ export function bakeChunk(plan, C, lampColour = null, maxMs = Infinity) {
     const t0 = performance.now();
     const boxes = C.boxes || [];
     if (!boxes.length) return true;
-    const S = C._bkState || (C._bkState = prepare(C));
+    if (!C._bkState) {
+        C._bkState = prepare(C);
+        // (the grid of a big chunk is a slice of its own)
+        if (performance.now() - t0 > maxMs * 0.5) { BAKE_STATS.slices = (BAKE_STATS.slices || 0) + 1; BAKE_STATS.maxSlice = Math.max(BAKE_STATS.maxSlice || 0, performance.now() - t0); C._bkState.ms += performance.now() - t0; return false; }
+    }
+    const S = C._bkState;
     const { F, grid, lgrid, seen, out } = S;
     const cand = [], lamps = [];
     for (; S.k < boxes.length; S.k++) {
-        if ((S.k & 15) === 0 && S.k > 0 && performance.now() - t0 > maxMs) break;
+        if ((S.k & 3) === 0 && S.k > 0 && performance.now() - t0 > maxMs) break;
         const k = S.k, b = boxes[k], f = F[k];
         // the buildings and lamps that can matter to any of its walls: within 62 m of its sides
         const R = Math.hypot(f.hx, f.hz) + 62;
