@@ -26,6 +26,7 @@ import { GameAudio } from '../audio/audio.js';
 import { Perf } from '../core/perf.js';
 import { Pacing } from '../render/pacing.js';
 import { knobsAt, floorSettings } from '../core/floor.js';
+import { setLodQuality } from '../world/lod.js';      // round 9 (sbs-r9-lod)
 import { hitchCause, floorLine } from '../core/hitchcause.js';
 import { softbodyFrame, softbodyWarm } from '../physics/softbody_game.js';   // SOFT-BODY HOOK (optional)
 import { installCrashFx } from './crashfx.js';        // what a crash shows and how it feels
@@ -59,11 +60,14 @@ import { installJobs } from './jobs.js';
 import { installEverglades } from './everglades/index.js';     // the swamp in play: airboats, wading, its animals and things to do
 import { installSkills } from './skills.js';         // skills that grow with use (skills.js)
 import { installSideLife } from './sidelife.js';     // beach, street life, odd jobs, off-road park, raceway (sidelife.js)
+import { installStreetEvents } from './events/index.js';   // SBS r11 street events: random events round the player, reputation (events/)
 import { installStyle } from './style.js';       // clothes shops, barbers, tattoo parlours; what the four own and wear
 import { installStores } from './stores.js';     // the real stores: Walmart, Target, Publix, Best Buy ... (stores.js, data/chains.js)
 import { installSocial } from './social/social.js';     // viral clips, the feed, fame, the news
 import { CATS } from '../ui/maps.js';
 import { flushSoftCages } from '../vehicles/cage.js';
+import { installSlowMo } from './slowmo.js';     // SLOW-MOTION MOMENTS (round 9)
+import { installCrewCall } from './crewcall.js'; // CREW HEIST CALLS and labels (round 9)
 
 const WAKE_WANT = { whole: false, urgent: true };
 const FIXED = 1 / 120;
@@ -317,6 +321,9 @@ export class Game {
         installFour(this);        // "The Four": bank jobs with all four characters and the AI crew (crew4/)
         installSkills(this);      // skills that grow with use (skills.js)
         installSideLife(this);    // more things to do: the beach, street life, odd jobs, off-road park, raceway (sidelife.js)
+        installSlowMo(this);      // SLOW-MOTION MOMENTS: big moments slow the world (slowmo.js)
+        installCrewCall(this);    // CREW HEIST CALLS: call people in for a crew heist, its labels (crewcall.js)
+        installStreetEvents(this); // SBS r11: street events and reputation (events/; after the jobs, phone, social and stores it hooks into)
         this.applyLevel();
     }
 
@@ -392,6 +399,9 @@ export class Game {
         this.applyLevel(q);
         if (this.destruction) this.destruction.fx.setQuality(q.name);     // how much debris, smoke and flame
         this.world.rain.count = { low: 2500, medium: 5000, high: 8000, ultra: 12000 }[q.name] || 6000;
+        // --- round 9 (sbs-r9-lod): the level-of-detail policy follows the quality and the frame floor (world/lod.js)
+        setLodQuality(Q, this.floorK);
+        // --- end round 9 (sbs-r9-lod)
         this.world.city.setQuality(Q, B);
         if (this.tuner) this.tuner.applyEffects(this);
         if (this.weapons) this.weapons.fx.density = s.effects === 'reduced' ? 0.5 : 1;      // half the particles of an impact
@@ -1069,6 +1079,8 @@ export class Game {
         this.rawDt = dt;
         if (dt > 0.2) dt = 0.2;
         if (this.timeScale) dt *= this.timeScale;      // slow motion, for the tests' frame sequences
+        // SLOW-MOTION MOMENTS (game/slowmo.js): the world's time slows for a big moment (1 when none)
+        if (this.slowmo) dt *= this.slowmo.tick(this.rawDt);
         this.realTime += dt;
         const input = this.input;
         input.poll();
@@ -1155,6 +1167,7 @@ export class Game {
         else if (still) { /* the picture on screen is still right */ }
         else if (this.post) this.post.render(this.scene, this.camera, this.world.sky.night);
         else this.renderer.render(this.scene, this.camera);
+        if (this.slowmo && this.slowmo.on) this.slowmo.afterDraw();      // SLOW-MOTION MOMENTS: the motion-blur trail (slowmo.js)
         pt = P.lap('draw', pt);
         input.endFrame();
         P.frame(interval, script, this.renderer, playing);
@@ -1296,6 +1309,7 @@ export class Game {
         else this.rig.foot(this.player, dt, input, this.weapons.aimView());
         if (this.interiors) this.interiors.fixCamera(this.camera, this.rig);      // indoors the camera stays in the room
         if (this.venues) this.venues.afterCamera(this.camera, dt);                // the sway of a drink (venues.js)
+        if (this.slowmo && this.slowmo.on) this.slowmo.camera(this.camera);       // SLOW-MOTION MOMENTS: the moment's camera (slowmo.js)
         if (this.debugCam) {
             // a fixed viewpoint for screenshots and tests: { x, y, z, yaw, pitch }
             const d = this.debugCam;

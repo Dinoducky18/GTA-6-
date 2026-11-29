@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 
 const DECL = /* glsl */`
-    uniform sampler2D uWxMap; uniform sampler2D uWxBurn; uniform vec4 uWxWorld; uniform vec4 uWxOut[4]; uniform float uWxOn;
+    uniform sampler2D uWxMap; uniform sampler2D uWxBurn; uniform vec4 uWxWorld; uniform vec4 uWxOut[8]; uniform float uWxOn;
     varying vec3 vWxP;
     float wxH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float wxN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wxH(i), wxH(i + vec2(1.0, 0.0)), f.x), mix(wxH(i + vec2(0.0, 1.0)), wxH(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -44,9 +44,11 @@ const MAIN = /* glsl */`
             roughnessFactor = mix(roughnessFactor, 0.8, sk);
             metalnessFactor *= 1.0 - sk;
         }
-        for (int i = 0; i < 4; i++) {
+        // (power cuts: eight areas; about one block in seven has a generator and stays lit: a hurricane's districts)
+        float wxGen = step(0.86, wxH(floor(vWxP.xz / 31.0) + 0.37));
+        for (int i = 0; i < 8; i++) {
             vec4 o = uWxOut[i];
-            if (o.w > 0.0) totalEmissiveRadiance *= 1.0 - o.w * smoothstep(o.z, o.z * 0.85, distance(vWxP.xz, o.xy));
+            if (o.w > 0.0) totalEmissiveRadiance *= 1.0 - (1.0 - wxGen) * o.w * smoothstep(o.z, o.z * 0.85, distance(vWxP.xz, o.xy));
         }
     }
 `;
@@ -72,7 +74,7 @@ export class Cover {
         this.burn = new THREE.DataTexture(new Uint8Array(this.bw * this.bh * 2), this.bw, this.bh, THREE.RGFormat);
         this.burn.magFilter = this.burn.minFilter = THREE.LinearFilter; this.burn.generateMipmaps = false; this.burn.flipY = false; this.burn.unpackAlignment = 1;
         this.burn.wrapS = this.burn.wrapT = THREE.ClampToEdgeWrapping; this.burn.needsUpdate = true;
-        this.outages = [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 0));
+        this.outages = [0, 1, 2, 3, 4, 5, 6, 7].map(() => new THREE.Vector4(0, 0, 1, 0));      // (eight areas without power at once: disasters.js stepOutages)
         // (the snow map covers cell centres; the half-cell at the rim is clamped)
         this.uniforms = {
             uWxMap: { value: this.map }, uWxBurn: { value: this.burn }, uWxOut: { value: this.outages }, uWxOn: { value: 0 },

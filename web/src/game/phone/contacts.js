@@ -42,6 +42,8 @@ export function contactsApp(game, phone) {
             const p = game.playerPos();
             row(s, { title: 'Set the waypoint', sub: `Where ${c.def.short} is, ${dist(Math.hypot(a.x - p.x, a.z - p.z))}`, icon: ICON.map, pick: () => { game.nav.setWaypoint(a.x, a.z, c.name); } }).dataset.act = 'way';
         }
+        // CREW HEIST CALLS (game/crewcall.js): ask them to join the next crew heist
+        if (game.crewCall && game.crewCall.job()) row(s, { title: 'Ask to join the crew heist', sub: game.crewCall.job().name.replace('The Four: ', ''), icon: ICON.jobs, pick: () => game.crewCall.call(`c${c.i}`) }).dataset.act = 'crew';
         return null;
     });
     // a service answers: either it is coming (a toast says so) or it says why not

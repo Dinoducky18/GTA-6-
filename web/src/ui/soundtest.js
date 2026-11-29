@@ -13,6 +13,7 @@ import { ENGINES, engineFor } from '../audio/dsp.js';
 import { STATIONS } from '../audio/radio.js';
 import { GunAudio, SHOT_KINDS } from '../audio/gun_audio.js';
 import { makeSfxScenes } from './soundtest_sfx.js';
+import { r11Scenes } from '../audio/r11_scenes.js';      // (round 11, sound: the scenes of web/test/sound_r11.mjs)
 
 const SPEC = { saloon: [800, 6600], taxi: [800, 6600], hatch: [850, 6800], suv: [750, 6400], pickup: [700, 6000], van: [750, 4800], muscle: [750, 6500], super: [1000, 8500], police: [800, 6500] };
 const CAR_NAMES = { saloon: 'Toyota Camry (inline four)', hatch: 'Volkswagen Golf (turbo four)', suv: 'Jeep Grand Cherokee (V6)', pickup: 'Ford F-150 (V8)', van: 'Ford Transit (diesel)', muscle: 'Chevrolet Camaro (V8)', super: 'Lamborghini Aventador (V12)', police: 'Police Interceptor (V8)', bike: 'Motorbike (inline four)', boat: 'Boat (outboard V6)', plane: 'Cessna (flat four)', jet: 'Jet fighter' };
@@ -269,6 +270,7 @@ STATIONS.forEach((st, k) => { if (st.mine) return; EXTRA_SCENES[`station_${k}_0`
 EXTRA_SCENES.theme_menu = themeScene('menu');
 EXTRA_SCENES.theme_play = themeScene('play', 1);
 EXTRA_SCENES.theme_play_low = themeScene('play', 0.45);
+Object.assign(EXTRA_SCENES, r11Scenes({ standIn, standInVehicle }));      // (round 11, sound)
 
 // A stand-in for the city's colliders: boxes, and the ray test the spatial pool asks.
 function boxWorld(boxes) {

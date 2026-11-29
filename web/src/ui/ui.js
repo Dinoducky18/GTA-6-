@@ -224,6 +224,9 @@ export class UI {
         row('Ambient occlusion', select('ssao', ['auto', 'on', 'off'], ['By quality', 'On', 'Off']));
         row('Bloom', select('bloom', ['auto', 'on', 'off'], ['By quality', 'On', 'Off']));
         row('Edge smoothing (FXAA)', select('fxaa', ['auto', 'on', 'off'], ['By quality', 'On', 'Off']));
+        // ---- round 9: temporal upscaling (render/taa.js)
+        row('Upscaling', select('upscaling', ['auto', 'off', 'quality', 'balanced', 'performance'], ['By quality', 'Off', 'Quality (about 77 %)', 'Balanced (about 67 %)', 'Performance (50 %)']),
+            'The world is drawn smaller and a sharp full-size picture is rebuilt from several frames; the text and the HUD stay at full size. Lower is faster. The frame floor tries a lower level before it takes world detail away.');
         row('Wet-road reflections', select('reflections', ['auto', 'planar', 'env'], ['By quality', 'The street mirrored', 'The sky only']));
         row('Speed effects', select('motionFx', [true, false], ['On: vignette and colour fringes at speed', 'Off']));
         row('Rain on the lens', select('lensDrops', [true, false], ['On', 'Off']));
@@ -245,12 +248,18 @@ export class UI {
         row('Chevrons on the road', toggle('navChevrons'), 'A line of arrows on the road ahead while a route is set and you are driving.');
         row('Blood', select('blood', [true, false], ['On', 'Off']));
         row('Aim when firing', select('autoAim', [true, false], ['On', 'Off']));
+        // SLOW-MOTION MOMENTS (game/slowmo.js)
+        row('Slow-motion moments', select('slowmo', ['off', 'rare', 'normal', 'often'], ['Off', 'Rare: only the biggest moments', 'Normal', 'Often']),
+            'A car blown up, a big crash, a jump, the last enemy down: the world slows for two or three seconds with a camera of its own. Any key (but steering) ends it early. At most one every 20 s on Normal (45 s Rare, 12 s Often).');
         row('Frame counter', toggle('showFps'), 'Frames a second in the top-left corner, with the slowest 1 % of frames.');
 
         section('Sound');
         row('Sound volume', range('volume', 0, 1, 0.05, pct));
         row('Music volume', range('music', 0, 1, 0.05, pct), 'The radio in cars, the menu theme and the music that rises in a chase.');
         row('Voices volume', range('voices', 0, 1, 0.05, pct), 'What people, the police, the missions and the DJs say (the browser\'s own voices; subtitles for the lines that matter).');
+        // (round 11, sound: two more faders under the master volume; audio/audio.js setVolume)
+        row('Effects volume', range('sfxVolume', 0, 1, 0.05, pct), 'Engines, tyres, guns, crashes, sirens, footsteps and the people around you.');
+        row('Ambience volume', range('ambienceVolume', 0, 1, 0.05, pct), 'The sound of the place: the city, the sea, rain, insects and frogs, the murmur of a crowd, music from the bars.');
         row('Hit sound', toggle('hitSound'), 'A short tick when a shot lands on a person, a vehicle or a target.');
         if (this.soundRows) this.soundRows(f, row);
 

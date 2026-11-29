@@ -25,7 +25,16 @@ export const OUTDOOR = {
     suburb: { rt60: 0.85, send: 0.08, pre: 0.018, early: 0.09, taps: 6, bright: 4500, dark: 1000, seconds: 1.3 },
     canyon: { rt60: 1.7, send: 0.3, pre: 0.012, early: 0.16, taps: 11, bright: 6000, dark: 1300, seconds: 2.2 },
     underpass: { rt60: 2.3, send: 0.42, pre: 0.006, early: 0.05, taps: 14, bright: 2800, dark: 600, seconds: 2.6 },
+    // (round 11) a road tunnel: a long, dense, dark tail and a strong flutter of early echoes off
+    // the walls close either side; a parking garage: low concrete decks, a shorter but bright,
+    // hard tail with quick slaps
+    tunnel: { rt60: 3.0, send: 0.45, pre: 0.004, early: 0.04, taps: 18, bright: 2400, dark: 450, seconds: 3.4 },
+    garage: { rt60: 1.8, send: 0.42, pre: 0.003, early: 0.03, taps: 16, bright: 5200, dark: 1100, seconds: 2.2 },
 };
+// (round 11) how much the engine booms under a roof: a peak in the low end of the player's vehicle
+const BOOM = { tunnel: 5, underpass: 3, garage: 4 };
+// (a roof is followed quickly: driving into a tunnel the echo comes at once, not after a second and a half)
+const ROOFED = { tunnel: 1, underpass: 1, garage: 1 };
 
 // A room's reverb from its size and how soft it is (Sabine: rt60 = 0.161 V / (S a)).
 export function roomOf(volume = 200, soft = 0.5) {
@@ -71,10 +80,16 @@ export class Spaces {
         this.muffle = ctx.createBiquadFilter(); this.muffle.type = 'lowpass'; this.muffle.frequency.value = 20000; this.muffle.Q.value = 0.6;
         this.through = ctx.createGain(); this.through.gain.value = 1;
         A.outside.connect(this.muffle).connect(this.through).connect(A.sfx);
+        // (round 11) the place's beds take the same way through the walls, to the ambience fader
+        this.muffleA = ctx.createBiquadFilter(); this.muffleA.type = 'lowpass'; this.muffleA.frequency.value = 20000; this.muffleA.Q.value = 0.6;
+        this.throughA = ctx.createGain(); this.throughA.gain.value = 1;
+        A.ambient.connect(this.muffleA).connect(this.throughA).connect(A.ambVol);
+        // (round 11) the boom of an engine in a tunnel or a garage: the low end of the player's vehicle rises
+        this.roofBoom = ctx.createBiquadFilter(); this.roofBoom.type = 'peaking'; this.roofBoom.frequency.value = 70; this.roofBoom.Q.value = 0.9; this.roofBoom.gain.value = 0;
         // the cabin: a boom in the low end of whatever the car makes, and the fan
         this.boom = ctx.createBiquadFilter(); this.boom.type = 'peaking'; this.boom.frequency.value = 95; this.boom.Q.value = 1.1; this.boom.gain.value = 0;
         this.shade = ctx.createBiquadFilter(); this.shade.type = 'highshelf'; this.shade.frequency.value = 3500; this.shade.gain.value = 0;
-        A.veh.connect(this.boom).connect(this.shade).connect(A.sfx);
+        A.veh.connect(this.roofBoom).connect(this.boom).connect(this.shade).connect(A.sfx);
         this.fan = A.noiseChannel('bandpass', 700, 0.5, 0, A.pinkBuf, A.dry);
         this.inCar = 0; this.open = 1;
         this.state = { space: 'suburb', inCar: false, open: 1, indoor: false };
@@ -173,7 +188,7 @@ export class Spaces {
         // follows it: at the edge between two kinds of street it flipped back and forth)
         this.switchT -= dt;
         this.wantT = this.want !== this.name ? (this.wantT || 0) + dt : 0;
-        if (this.want !== this.name && this.switchT <= 0 && (this.asked || this.wantT > 1.5) && A.ctx.createConvolver && this.cache.size >= 4) {
+        if (this.want !== this.name && this.switchT <= 0 && (this.asked || this.wantT > (ROOFED[this.want] ? 0.4 : 1.5)) && A.ctx.createConvolver && this.cache.size >= 4) {
             this.switchT = 2.5; this.asked = false;
             this.use(this.want, false);
         }
@@ -193,6 +208,10 @@ export class Spaces {
         else if (roofed) { fc = 900 + 9000 * open * open; through = 0.42 + 0.53 * open; }
         A.set(this.muffle.frequency, fc, 0.12);
         A.set(this.through.gain, through, 0.12);
+        A.set(this.muffleA.frequency, fc, 0.12);
+        A.set(this.throughA.gain, through, 0.12);
+        // (outdoors under a roof the engine booms; the reverb's send already follows the space)
+        A.set(this.roofBoom.gain, this.indoor ? 0 : BOOM[this.name] || 0, 0.4);
         const car = roofed && v.type === 'car' ? shut : 0;          // (an aircraft's cockpit has its own engine sound already)
         A.set(this.boom.gain, Math.round(3 * car * 10) / 10, 0.2);
         A.set(this.shade.gain, Math.round(-2 * car * 10) / 10, 0.2);

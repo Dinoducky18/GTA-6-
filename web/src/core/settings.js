@@ -6,6 +6,9 @@
 // display scaling reports 1.5 or 2; drawing at that density costs 2.25 to 4 times the
 // pixels for a difference few can see at this distance from the screen. The scene itself
 // is drawn below that (PASSES renderScale and pixels) and scaled up by the last pass.
+// (round 9: the shares of render/taa.js UPSCALE, kept here too so that this file imports nothing)
+export const UPSCALE_SHARE = { off: 0, quality: 0.77, balanced: 0.67, performance: 0.5 };
+
 export const QUALITY = {
     // Very low: for weak integrated graphics (Intel HD 620 class). What is built into the
     // island (the caps, textures, water) is Low's, so Low and Very low change into each
@@ -44,6 +47,8 @@ export const QUALITY = {
 //   motionFx     vignette and chromatic aberration that grow with speed
 //   drops        rain drops on the lens in heavy rain
 //   refraction   the sea shows what is under it, bent
+//   taa          (round 9) temporal upscaling: the share of the canvas the scene is drawn at, rebuilt to full size
+//                from several jittered frames (render/taa.js); 0 off. Settings, Upscaling chooses it ('auto': this)
 //   verylow only: simpleSky (the sky without clouds and stars: a fixed cost), farLite
 //                (the far ring's land only, no skyline), lampLights (how many of the
 //                street lamps nearest the camera light the world; render/nightlights.js),
@@ -52,11 +57,11 @@ export const QUALITY = {
 //                trimCars (a physical car's cockpit pieces and brake calipers left out when seen from outside)
 // Low and Medium freeze the probe too (envFrozen): its refresh was 80-90 ms on an Intel HD 620.
 export const PASSES = {
-    verylow: { renderScale: 0.8, pixels: 400000, cullPx: 24, fxaa: false, ssao: 0, bloom: 0, exposure: false, cascades: 0, shadowFar: 60, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 2, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 64, motionFx: false, drops: false, refraction: false, simpleSky: true, farLite: true, lampLights: 3, envFrozen: true, moonShadows: false, beams: 4, trimCars: true },
-    low: { renderScale: 0.85, pixels: 550000, cullPx: 10, fxaa: true, ssao: 0, bloom: 0, exposure: true, cascades: 0, shadowFar: 60, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 2, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: false, lampLights: 4, envFrozen: true, moonShadows: false },
-    medium: { renderScale: 0.85, pixels: 1000000, cullPx: 5, fxaa: true, ssao: 0, bloom: 4, exposure: true, cascades: 2, shadowFar: 80, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 3, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: true, lampLights: 4, envFrozen: true, moonShadows: false },
-    high: { renderScale: 0.9, pixels: 1800000, msaa: 2, cullPx: 2, fxaa: true, ssao: 8, bloom: 5, exposure: true, cascades: 3, shadowFar: 140, shadowSize: [2048, 2048, 1024], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.25, reflEvery: 2, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
-    ultra: { renderScale: 1.0, pixels: 2400000, cullPx: 1.5, fxaa: true, ssao: 12, bloom: 6, exposure: true, cascades: 3, shadowFar: 240, shadowSize: [4096, 2048, 2048], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
+    verylow: { taa: 0, renderScale: 0.8, pixels: 400000, cullPx: 24, fxaa: false, ssao: 0, bloom: 0, exposure: false, cascades: 0, shadowFar: 60, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 2, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 64, motionFx: false, drops: false, refraction: false, simpleSky: true, farLite: true, lampLights: 3, envFrozen: true, moonShadows: false, beams: 4, trimCars: true },
+    low: { taa: 0, renderScale: 0.85, pixels: 550000, cullPx: 10, fxaa: true, ssao: 0, bloom: 0, exposure: true, cascades: 0, shadowFar: 60, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 2, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: false, lampLights: 4, envFrozen: true, moonShadows: false },
+    medium: { taa: 0.67, renderScale: 0.85, pixels: 1000000, cullPx: 5, fxaa: true, ssao: 0, bloom: 4, exposure: true, cascades: 2, shadowFar: 80, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 3, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: true, lampLights: 4, envFrozen: true, moonShadows: false },
+    high: { taa: 0.77, renderScale: 0.9, pixels: 1800000, msaa: 2, cullPx: 2, fxaa: true, ssao: 8, bloom: 5, exposure: true, cascades: 3, shadowFar: 140, shadowSize: [2048, 2048, 1024], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.25, reflEvery: 2, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
+    ultra: { taa: 0.77, renderScale: 1.0, pixels: 2400000, cullPx: 1.5, fxaa: true, ssao: 12, bloom: 6, exposure: true, cascades: 3, shadowFar: 240, shadowSize: [4096, 2048, 2048], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
 };
 
 // What one frame may cost at each level, everything counted (shadow cascades, the
@@ -88,11 +93,14 @@ export const DEFAULTS = {
     volume: 0.8,
     music: 0.5,            // Music volume: the radio and the score
     voices: 0.9,           // Voices volume: spoken lines (people, police, missions, the DJs)
+    sfxVolume: 1,          // (round 11) Effects volume: engines, guns, crashes, people (audio.js)
+    ambienceVolume: 1,     // (round 11) Ambience volume: the place's beds and the crowd's murmur
     sensitivity: 1.0,
     weather: 'auto',       // 'auto' is Dynamic (the simulation), or one kind held everywhere (world/weather/sim.js KIND_IDS)
     wxv: 2,                // (settings saved before the weather's version 2 are looked at once: loadSettings)
     season: 'auto',        // auto (the calendar), spring, summer, autumn, winter
     disasters: 'rare',     // off, rare, often
+    hurricanes: 'season',  // off, rare, season, often: how often a hurricane comes by itself (game/disasters, sbs-r11-storm)
     dayMinutes: 12,
     invertY: false,
     autoRes: true,
@@ -106,6 +114,7 @@ export const DEFAULTS = {
     bloom: 'auto',         // 'auto' | 'on' | 'off'
     fxaa: 'auto',          // 'auto' | 'on' | 'off'
     reflections: 'auto',   // 'auto' | 'planar' | 'env'
+    upscaling: 'auto',     // (round 9) temporal upscaling: 'auto' (the level's) | 'off' | 'quality' | 'balanced' | 'performance' (render/taa.js)
     motionFx: true,        // vignette and colour fringes at speed
     lensDrops: true,       // rain drops on the lens (where the quality level has them)
     grain: false,          // film grain
@@ -122,6 +131,7 @@ export const DEFAULTS = {
     crossColor: 'white',   // white, aqua, gold, pink, green
     crossSize: 1,          // 0.7 to 1.6
     hitSound: true,        // a short tick when a shot lands on something that counts
+    slowmo: 'normal',      // slow-motion moments (game/slowmo.js): 'off' | 'rare' | 'normal' | 'often'
 };
 
 // Storage keys. The game was called Neon Harbor before it was SBS - Sandbox Simulator:
@@ -263,6 +273,8 @@ export function qualityOf(settings) {
     if (settings.bloom === 'on') fx.bloom = fx.bloom || hi.bloom; else if (settings.bloom === 'off') fx.bloom = 0;
     if (settings.fxaa === 'on') fx.fxaa = true; else if (settings.fxaa === 'off') fx.fxaa = false;
     if (settings.reflections === 'planar' || settings.reflections === 'env') fx.reflections = settings.reflections;
+    // ---- round 9: temporal upscaling (render/taa.js; the share comes from its table, 'auto' keeps the level's)
+    if (UPSCALE_SHARE[settings.upscaling] !== undefined) fx.taa = UPSCALE_SHARE[settings.upscaling];
     // (the level's samples where it has them: High 2; none where the level does not antialias)
     fx.msaa = q.antialias ? (fx.msaa || 4) : 0;
     // (settings.fx: single entries by hand, e.g. { shadowSize: [512, 512, 512] }; the tests use it)

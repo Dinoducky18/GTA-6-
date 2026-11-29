@@ -46,18 +46,18 @@ async function planOnly() {
     const homes = P.filter((p) => p.type === 'home'), biz = P.filter((p) => p.type === 'biz');
     log(`placed ${homes.length} homes and ${biz.length} businesses in ${ms.toFixed(0)} ms`);
     check(homes.length >= 20 && homes.length <= 30, `${homes.length} homes (about 24 wanted)`);
-    check(biz.length >= 20 && biz.length <= 28, `${biz.length} businesses (about 24 wanted)`);
+    check(biz.length >= 20 && biz.length <= 32, `${biz.length} businesses (about 24, and up to 5 more from the business empire, wanted)`);
     check(new Set(P.map((p) => p.id)).size === P.length, 'ids are not unique');
     check(JSON.stringify(P) === JSON.stringify(P2), 'a second run places them differently');
     for (let c = 0; c < 3; c++) { check(homes.some((p) => p.county === c), `no home in county ${c}`); check(biz.some((p) => p.county === c), `no business in county ${c}`); }
-    for (const k of Object.keys(BIZ)) check(biz.some((p) => p.kind === k), `no ${k} was placed`);
+    for (const k of Object.keys(BIZ)) if (k !== 'airboat' || (C.places || []).some((q) => q.name === 'dock')) check(biz.some((p) => p.kind === k), `no ${k} was placed`);     // (the airboat dock is the Everglades' own: there only when its content is built)
     for (const p of P) check(plan.heightRaw(p.x, p.z) > 0.4, `${p.id} stands in the water`);
     let close = 0;
     for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) if (Math.hypot(P[i].x - P[j].x, P[i].z - P[j].z) < 30) close++;
     check(close === 0, `${close} pairs of places closer than 30 m`);
     const withB = homes.filter((p) => p.building >= 0).length;
     log(`${withB} of ${homes.length} homes belong to a building; prices ${Math.min(...homes.map((p) => p.price))} to ${Math.max(...homes.map((p) => p.price))}`);
-    for (const p of P) log(`  ${p.id.padEnd(13)} ${['Miami-Dade', 'West Dade', 'South Dade'][p.county].padEnd(12)} ${String(p.price).padStart(7)}  ${p.name}`);
+    for (const p of P) log(`  ${p.id.padEnd(13)} ${['Miami-Dade', 'West Dade', 'South Dade', 'Monroe'][p.county].padEnd(12)} ${String(p.price).padStart(7)}  ${p.name}`);
 }
 
 if (arg('plan')) {
@@ -84,6 +84,7 @@ try {
         const g = window.__NH, T = window.T;
         g.input.wantLock = false; g.hour = 12; g.settings.autosave = 0;
         if (g.police) g.police.crime = () => {};          // (the test's teleports are not crimes)
+        if (g.business) { g.business.freeze = true; g.business.nextRaid = 1e9; }      // (the business empire's district, hour, weather and raids would move the exact sums: web/test/business.mjs tests them)
         // on foot in front of a place's sign, facing it; the camera fixed on it
         T.atSign = (id, dist = 2.2) => {
             const s = g.property.byId.get(id);
@@ -104,7 +105,7 @@ try {
     log(`${info.homes} homes and ${info.biz} businesses; cheapest home ${info.cheapHome.name} $${info.cheapHome.price}; cheapest business ${info.cheapBiz.name} $${info.cheapBiz.price}`);
     check(info.homes >= 20 && info.biz >= 20, `too few places: ${info.homes} homes, ${info.biz} businesses`);
     for (const k of ['id', 'name', 'kind', 'county', 'x', 'z', 'price', 'owned', 'income', 'cash']) check(info.keys.includes(k), `list() has no "${k}"`);
-    check(info.counties.length === 3, `places in ${info.counties.length} counties`);
+    check(info.counties.length >= 3, `places in ${info.counties.length} counties`);     // (four with the Keys' boat rental)
     const kinds = await ev(() => window.__NH.property.sites.filter((s) => s.type === 'biz').map((s) => s.kind));
     for (const k of ['carwash', 'store', 'diner', 'campsite', 'boathouse', 'taxi', 'bar', 'petrol', 'bodyshop', 'scrapyard', 'arcade', 'gym', 'farm', 'bowling', 'sawmill', 'motel', 'drivein', 'warehouse', 'cinema', 'vineyard', 'clubhouse', 'airstrip', 'club', 'marina', 'hangar']) check(kinds.includes(k), `no ${k} for sale in the game`);
     check(typeof info.badBuy === 'string' && typeof info.badCollect === 'string', 'buy() and collect() of an unknown id do not give a reason');

@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 
-const _q = new THREE.Quaternion(), _v = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _a = new THREE.Vector3(), _c = new THREE.Color();
 
 export class Debris {
     constructor(scene, world) {
@@ -26,17 +26,29 @@ export class Debris {
     spawn(prop, material, vel, mass) {
         let g = this.geoCache.get(prop.geoFn);
         if (!g) { g = prop.geoFn(); this.geoCache.set(prop.geoFn, g); }
-        const mesh = new THREE.Mesh(g, material);
+        // (drawn as an instanced mesh of one, as the props stand in their fields: the same shader programs, already
+        // compiled at load. A plain mesh of the props' material needed programs of its own, compiled in the frame of
+        // the first prop knocked down: test/crash_hitch.mjs)
+        const mesh = new THREE.InstancedMesh(g, material, 1);
+        const src = prop.field && prop.field.mesh;
+        if (src && src.instanceColor) {
+            mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3), 3);
+            if (prop.index !== undefined && prop.index < src.count) src.getColorAt(prop.index, _c); else _c.setRGB(1, 1, 1);
+            mesh.setColorAt(0, _c);
+        }
         mesh.castShadow = true;
         mesh.position.set(prop.x, prop.y, prop.z);
         mesh.rotation.y = prop.rot || 0;
+        mesh.userData.debris = true;
         this.scene.add(mesh);
         const light = mass < 50;
         const it = {
             mesh, prop,
             vel: new THREE.Vector3(vel.x * (light ? 1.1 : 0.7), Math.max(1.5, vel.length() * (light ? 0.35 : 0.15)), vel.z * (light ? 1.1 : 0.7)),
             ang: new THREE.Vector3((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 4),
-            age: 0, rest: 0, height: prop.phys ? prop.phys.h : 1,
+            // (its height from its shape: the props' records carry no size of their own, and every prop was taken for
+            // 1 m tall, so a lamp post neither fell over as a tall thing nor rested on its length)
+            age: 0, rest: 0, height: propHeight(prop, g),
         };
         // a tall pole falls over rather than flying
         if (!light) { it.ang.set(vel.z * 0.25, 0, -vel.x * 0.25); it.vel.y = 0.5; }
@@ -72,6 +84,27 @@ export class Debris {
                     if (Math.abs(up.y) > 0.35 && it.height > 2) it.ang.addScaledVector(new THREE.Vector3(up.z, 0, -up.x), 6 * dt * Math.sign(up.y));
                 }
                 if (it.vel.lengthSq() < 0.05 && it.ang.lengthSq() < 0.05) it.rest += dt; else it.rest = 0;
+                // a tall thing lying on a slope came to rest on its foot alone, its top in the air downhill or in the
+                // ground uphill: laid along the ground between its two ends once it has stopped (test/floating.mjs --after)
+                if (it.rest > 0.25 && !it.laid && it.height > 1.5) {
+                    it.laid = true;
+                    const u = _v.set(0, 1, 0).applyQuaternion(m.quaternion);
+                    if (Math.abs(u.y) < 0.6) {
+                        const g0 = this.world.groundAt(m.position.x, m.position.z, m.position.y + 1);
+                        const tx = m.position.x + u.x * it.height, tz = m.position.z + u.z * it.height;
+                        const g1 = this.world.groundAt(tx, tz, m.position.y + it.height * Math.max(0, u.y) + 1);
+                        const want = Math.max(-0.8, Math.min(0.8, (g1 - g0) / it.height));
+                        const l = Math.hypot(u.x, u.z);
+                        if (l > 1e-3) {
+                            _a.set(u.z / l, 0, -u.x / l);
+                            _q.setFromAxisAngle(_a, Math.asin(Math.max(-1, Math.min(1, u.y))) - Math.asin(want));
+                            m.quaternion.premultiply(_q);
+                            m.position.y = g0 + 0.05;
+                        }
+                    }
+                    // (and it stays so: the contact above takes the ground under the foot for the ground under the top)
+                    it.rest = 1; it.vel.set(0, 0, 0); it.ang.set(0, 0, 0);
+                }
             }
             const d = m.position.distanceTo(camPos);
             if (it.age > 90 || d > 400) {
@@ -101,4 +134,13 @@ export class Debris {
         this.drops.count = n;
         this.drops.instanceMatrix.needsUpdate = true;
     }
+}
+
+// A prop's height: its collider's when it has one, else its shape's.
+function propHeight(prop, geo) {
+    const ph = (prop.phys && prop.phys.h) || (prop.col && prop.col.phys && prop.col.phys.h);
+    if (ph) return ph;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    const bb = geo.boundingBox;
+    return Math.max(0.2, bb.max.y - Math.max(0, bb.min.y));
 }

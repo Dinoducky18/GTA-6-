@@ -35,6 +35,16 @@ const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const DEFAULT_ROLES = { inside: 1, hacker: 3, gunman: 2, driver: 0 };
 
+// GETAWAY FIX (round 9): the crew's getaway car is prepared for the job with the game's own
+// garage upgrades (garage.js): engine stage 3, twin turbo, big brakes, semi-slick tyres,
+// coilovers and medium armour (2.2 times the bodywork's strength). The patrol cars are stock,
+// so the getaway car out-accelerates, outruns and out-lasts them. The switch car a little less.
+function prepCar(car, light) {
+    if (!car || !car.applyTune || !car.tune) return;
+    Object.assign(car.tune, light ? { engine: 2, turbo: 1, brakes: 1, tyres: 1, suspension: 1, armour: 1 } : { engine: 3, turbo: 2, brakes: 2, tyres: 2, suspension: 2, armour: 2 });
+    try { car.applyTune(); car.crewPrepped = true; } catch (e) { /* the car as it came */ }
+}
+
 // ---------------------------------------------------------------------- things put down for the job
 // Concrete planters to fight from (the forecourt of the bank) and the vault door, made once
 // while the game loads (their programs compiled then) and lent to a job.
@@ -119,7 +129,8 @@ export class Four {
         const vals = ['inside', 'hacker', 'gunman', 'driver'].map((k) => r[k]);
         if (new Set(vals).size !== 4 || vals.some((v) => !(v >= 0 && v < 4))) Object.assign(r, DEFAULT_ROLES);
         if (!(p.play >= 0 && p.play < 4)) p.play = this.game.who;
-        if (!d.getaway.includes(p.getaway)) p.getaway = d.getaway[0];
+        // GETAWAY FIX (round 9): the muscle car by default where the job offers it (the van was first and slow)
+        if (!d.getaway.includes(p.getaway)) p.getaway = d.getaway.includes('muscle') ? 'muscle' : d.getaway[0];
         if (!d.paths.some((x) => x.id === p.path)) p.path = d.paths[0].id;
         if (typeof p.overwatch !== 'boolean') p.overwatch = !!d.sniper;
         return p;
@@ -156,6 +167,7 @@ export class Four {
         M.cars.spawn({ kind: p.getaway, paint: 0x23262b, mode: 'park' }, k.x, k.z, k.yaw || 0, (car) => {
             const R = this.game.roster, i = p.roles.driver;
             G.attach(car, R ? R.chars[i].def.skills.driving : 0.7);
+            prepCar(car, false);          // GETAWAY FIX: the crew's car is prepared for the job
             car.mission = 'four';
             const d = S.holder('driver');
             if (d && d !== 'player') { d.car = car; d.seat = 0; d.task = { kind: 'car' }; }
@@ -412,6 +424,7 @@ export class Four {
             if (old) { old.setControls = undefined; delete old.setControls; }
             G.release();
             G.attach(car, G.driver.skill);
+            prepCar(car, true);           // GETAWAY FIX: the switch car is prepared too (lighter)
             G.mode = 'escape';
             for (const mt of S.mates) if (mt.car === old) mt.car = car;
             if (g.vehicle === old) { if (g.mode === 'drive') M.out(); g.player.place(k.x + 2, g.world.groundAt(k.x + 2, k.z), k.z, 0); g.enterVehicle(car, true); }
@@ -604,6 +617,7 @@ export class Four {
         const W = g.weapons;
         if (W && W.targets === this.foes.hitter) { W.targets = this.foes.prevTargets || null; this.foes.prevTargets = null; }
         if (this.slowed) { g.player.speedMul = 1; this.slowed = false; }
+        if (g.police) g.police.pursuitCap = null;      // GETAWAY FIX: every patrol car may chase again
         void m;
     }
 
@@ -661,7 +675,8 @@ export class Four {
             const p = M.startOf(def);
             const who = ['Lena Sorokin', 'Tomas Reyes', 'Dez Okafor', 'Mara Vance'][FOUR_IDS.indexOf(id) % 4];
             const text = id === 'f4_branch' ? 'All four of us. The warehouse by the works, tonight. Bring nothing but yourself.' : `Next one: ${def.name.replace('The Four: ', '')}. The board is up at the warehouse.`;
-            if (g.phone && g.phone.notify) g.phone.notify({ from: who, text, wp: p ? { x: p.x, z: p.z, label: `${def.name}: the board` } : null });
+            // (CREW HEIST LABELS, game/crewcall.js: the notification says what kind of job it is)
+            if (g.phone && g.phone.notify) g.phone.notify({ from: who, text: `Crew heist · ${text}${g.crewCall ? ' Call the crew in from the phone (Crew).' : ''}`, wp: p ? { x: p.x, z: p.z, label: `Crew heist: ${def.name}` } : null });
             if (!st.offered[id]) st.offered[id] = who;
             break;
         }

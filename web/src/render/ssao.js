@@ -28,6 +28,8 @@ const SSAO_FRAG = /* glsl */`
 ${DEPTH_GLSL}
 uniform vec2 uTexel;        // one pixel of this pass in vUv units
 uniform float uRadius; uniform int uSamples; uniform float uFar;
+uniform vec3 uNear;         // (round 9) short-range occlusion near the camera: samples (0 off), up to this distance (m), radius (m)
+uniform float uSpin;        // (round 9) the pattern turned per frame where temporal upscaling averages it (0 otherwise)
 void main() {
     float d = rawDepth(vUv);
     if (d >= 0.99999) { o = vec4(1.0, 1.0, 0.0, 1.0); return; }
@@ -43,7 +45,7 @@ void main() {
     vec3 n = normalize(cross(dx, dy));
     vec3 t = normalize(abs(n.y) < 0.9 ? cross(n, vec3(0.0, 1.0, 0.0)) : cross(n, vec3(1.0, 0.0, 0.0)));
     vec3 b = cross(n, t);
-    float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uSpin);
     // the radius in metres grows with distance so that it stays a few pixels wide
     float r = uRadius * clamp(dist / 9.0, 0.55, 3.0);
     float occ = 0.0, fs = float(uSamples);
@@ -60,6 +62,24 @@ void main() {
         occ += step(sd, sdist - 0.025 - dist * 0.0025) * range;
     }
     float ao = 1.0 - occ / fs;
+    // (round 9) contact occlusion: a few samples a hand's width round the point, near the camera only (where a wheel
+    // meets the road, a bin the pavement, a sill the wall), faded out before uNear.y
+    if (uNear.x > 0.5 && dist < uNear.y) {
+        float rn = uNear.z * clamp(dist / 6.0, 0.6, 1.6), occN = 0.0;
+        for (int i = 0; i < 6; i++) {
+            if (float(i) >= uNear.x) break;
+            float fi = float(i);
+            float a = (fi + noise) * 2.399963 + 1.1;
+            float rr = sqrt((fi + 0.5) / uNear.x);
+            vec3 sp = p + (t * cos(a) * rr + b * sin(a) * rr + n * (0.15 + 0.6 * (1.0 - rr))) * rn;
+            vec2 suv = (sp.xy * uProj.xy / -sp.z) * 0.5 + 0.5;
+            float sd = linZ(rawDepth(suv));
+            float range = smoothstep(0.0, 1.0, rn / max(abs(dist - sd), 1e-3));
+            occN += step(sd, -sp.z - 0.01 - dist * 0.0012) * range;
+        }
+        float aoN = 1.0 - occN / uNear.x;
+        ao = min(ao, mix(1.0, aoN, 0.8 * (1.0 - smoothstep(uNear.y * 0.6, uNear.y, dist))));
+    }
     ao = mix(1.0, ao, smoothstep(uFar, uFar * 0.55, dist));
     o = vec4(ao, zn, 0.0, 1.0);
 }`;
@@ -90,9 +110,13 @@ export class Ssao {
         this.samples = 8;
         this.radius = 0.7;
         this.far = 110;
+        this.near = 0;              // (round 9) contact samples (0 off): render/pipeline.js sets it from fx.contact
+        this.spin = false;          // (round 9) turn the pattern every frame (temporal upscaling averages it)
+        this.frame = 0;
         this.mSsao = fs.material('ssao', SSAO_FRAG, {
             tDepth: { value: null }, uD: { value: null }, uProj: { value: new THREE.Vector4() }, uTexel: { value: new THREE.Vector2() },
             uRadius: { value: this.radius }, uSamples: { value: 8 }, uFar: { value: this.far },
+            uNear: { value: new THREE.Vector3(0, 25, 0.18) }, uSpin: { value: 0 },
         });
         this.mBlur = fs.material('ssao blur', BLUR_FRAG, { tAO: { value: null }, uA: { value: null }, uDir: { value: new THREE.Vector2() } });
     }
@@ -118,6 +142,8 @@ export class Ssao {
         u.uProj.value.set(pm[0], pm[5], camera.near, camera.far);
         u.uTexel.value.set(1 / a.w, 1 / a.h);
         u.uSamples.value = this.samples; u.uRadius.value = this.radius; u.uFar.value = this.far;
+        u.uNear.value.x = this.near;
+        u.uSpin.value = this.spin ? ((this.frame++ * 0.618034) % 1) : 0;
         fs.draw(this.mSsao, a);
         const m = this.mBlur.uniforms;
         m.tAO.value = a.texture; m.uA.value = a.st; m.uDir.value.set(1 / a.w, 0);

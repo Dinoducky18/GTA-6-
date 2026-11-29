@@ -153,7 +153,7 @@ export function meridianGenerators(G) {
         if (rng.chance(0.3)) {
             for (let k = 0; k < 6; k++) {
                 const x = rng.float(r.x0 + 6, r.x1 - 6), z = rng.float(r.z0 + 6, r.z1 - 6), h = H(x, z);
-                if (h > 0.8 && h < 2.6) { for (const s of [-4.5, 4.5]) cyl(x + s, h, z, 0.06, 2.45, 0xdddddd, { collide: false, kind: 3 }); plain(x, h + 1.5, z, 9, 0.9, 0.04, 0xf2f2f2); (G.C.landmarks.volleyball || (G.C.landmarks.volleyball = [])).push({ x, z, y: h }); break; }
+                if (h > 0.8 && h < 2.6) { for (const s of [-4.5, 4.5]) cyl(x + s, Math.min(h, H(x + s, z)), z, 0.06, h + 2.45 - Math.min(h, H(x + s, z)), 0xdddddd, { collide: false, kind: 3 }); /* (each post from the sand under it: they stood in the air on a sloping beach) */ plain(x, h + 1.5, z, 9, 0.9, 0.04, 0xf2f2f2); (G.C.landmarks.volleyball || (G.C.landmarks.volleyball = [])).push({ x, z, y: h }); break; }
             }
         }
         for (let k = 0; k < 3; k++) { const x = rng.float(r.x0, r.x1), z = rng.float(r.z0, r.z1); if (H(x, z) > 1.8) tree(x, z, TREE.PALM, rng.float(0.95, 1.35)); }
@@ -344,7 +344,7 @@ export function meridianGenerators(G) {
         plain(x, g + Hh, z, ax ? ld + 2 : lw + 2, 3, ax ? lw + 2 : ld + 2, col);
         plain(x + out[0] * 26, g + Hh + 1, z + out[1] * 26, ax ? 70 : 3, 2.4, ax ? 3 : 70, col);
         plain(x - out[0] * 4, g + Hh + 3, z - out[1] * 4, ax ? 10 : 5, 4, ax ? 5 : 10, 0xe8e8e8);
-        plain(x + out[0] * 26, g + Hh - 1, z + out[1] * 26, 1.5, 1.2, 1.5, 0x333333);
+        plain(x + out[0] * 26, g + Hh - 0.2, z + out[1] * 26, 1.5, 1.2, 1.5, 0x333333);      // (the trolley runs under the boom: it hung 0.8 m below it)
         G.C.lights.push({ x, y: g + Hh + 6, z, kind: 'beacon' });
         G.C.lights.push({ x: x + out[0] * 60, y: g + Hh + 2.5, z: z + out[1] * 60, kind: 'crane' });       // the boom's tip
         G.C.lights.push({ x: x + out[0] * 26, y: g + Hh - 2, z: z + out[1] * 26, kind: 'lamp', gy: g, small: true });     // the trolley's work light

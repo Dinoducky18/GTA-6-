@@ -26,6 +26,8 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Qua
 const _y = new THREE.Vector3(0, 1, 0), _x = new THREE.Vector3(1, 0, 0), _flip = new THREE.Quaternion().setFromAxisAngle(_y, Math.PI);
 const WR = 0.35, WW = 0.25;
 export const LEVELS = 4;
+export const FADE_BAND = 0.14;          // share of a level's range over which it cross-fades into the next
+const _lf = { lod: 0, p: -1 };
 
 // the impostor: a body, a cabin of dark glass, a dark strip for the wheels; one unit long, wide and high
 let impostorGeo = null;
@@ -74,6 +76,47 @@ export class CarInstancer {
     // Which level a car at squared distance d2 is drawn at: [r0, r1, r2] are the distances at which
     // near, mid and far end; nearOk says whether another near car is allowed.
     lodFor(d2, r0, r1, nearOk, r2 = 1e9) { return d2 < r0 * r0 && nearOk ? 0 : d2 < r1 * r1 ? 1 : d2 < r2 * r2 ? 2 : 3; }
+
+    // (round 9) The same with a cross-fade: in the last FADE_BAND share of a level's range the car is drawn at that level
+    // AND the next one down, with complementary dither masks (carmaterial.js: no pixel twice, none missing), so a car
+    // never pops from one level to the next. Returns the level in .lod and, inside a band, the fade's progress (0 -> 1
+    // as the car goes away) in .p (-1 outside). radii: the three ranges, already scaled for the car's size on screen.
+    lodFade(d2, r0, r1, nearOk, r2, out = _lf) {
+        const lod = this.lodFor(d2, r0, r1, nearOk, r2);
+        out.lod = lod; out.p = -1;
+        if (lod >= 3) return out;
+        const R = lod === 0 ? r0 : lod === 1 ? r1 : r2, a = R * (1 - FADE_BAND), d = Math.sqrt(d2);
+        if (d > a) out.p = Math.min(0.999, (d - a) / (R - a));
+        return out;
+    }
+    // Draws a car at its level and, inside a fade band, at the next level too. Returns the level it was drawn at.
+    addFaded(f, kind, x, y, z, yaw, color, lights, brake, siren, ind, spin = 0, steer = 0, quat = null) {
+        let lod = f.lod;
+        if (f.p < 0) {
+            while (!this.add(kind, lod, x, y, z, yaw, color, lights, brake, siren, ind, spin, steer, quat) && lod < 3) lod++;
+            return lod;
+        }
+        // outgoing at its own level (code 0.05 + 0.4 p), incoming one level down (0.55 + 0.4 p). The incoming copy only on a
+        // level that is drawn anyway (this frame or the last): a fade never adds a draw call; without one the car stays solid
+        // at its own level until the band's end. A level that is not ready or is full: drawn solid one level down, as before.
+        const both = this.live(kind, lod + 1);
+        if (!this.add(kind, lod, x, y, z, yaw, color, lights, brake, siren, ind, spin, steer, quat, both ? 0.05 + 0.4 * f.p : 0)) {
+            lod++;
+            while (!this.add(kind, lod, x, y, z, yaw, color, lights, brake, siren, ind, spin, steer, quat) && lod < 3) lod++;
+            return lod;
+        }
+        if (both && !this.add(kind, lod + 1, x, y, z, yaw, color, lights, brake, siren, ind, spin, steer, quat, 0.55 + 0.4 * f.p)) {
+            // (the level below was full: the car is made solid again at its own level, never half there)
+            const sl = this.slots.get(kind + ':' + lod), a = sl.mesh.geometry.attributes.aWear;
+            a.setW(sl.n - 1, Math.floor(a.getW(sl.n - 1) + 0.001));
+        }
+        return lod;
+    }
+    live(kind, lod) {
+        if (lod >= 3) return this.imp.n > 0 || this.imp.was > 0;
+        const s = this.slots.get(kind + ':' + lod);
+        return !!s && (s.n > 0 || s.was > 0);
+    }
 
     slot(kind, lod) {
         const key = kind + ':' + lod;
@@ -136,7 +179,8 @@ export class CarInstancer {
 
     // One car. state: lights, brake (+2 reversing), siren, indicators. spin and steer turn
     // the wheels (lod 0 and 1). Returns false if that level is full or not ready.
-    add(kind, lod, x, y, z, yaw, color, lights, brake, siren, ind, spin = 0, steer = 0, quat = null) {
+    // fade: 0 drawn solid; in (0.05, 0.45) going out, in (0.55, 0.95) coming in (see lodFade)
+    add(kind, lod, x, y, z, yaw, color, lights, brake, siren, ind, spin = 0, steer = 0, quat = null, fade = 0) {
         if (quat) _q.copy(quat); else _q.setFromAxisAngle(_y, yaw);
         if (lod >= 3) {
             const im = this.imp, P = PROFILES[kind];
@@ -146,6 +190,7 @@ export class CarInstancer {
             im.mesh.setMatrixAt(i, _m);
             im.mesh.setColorAt(i, _col.setHex(color));
             im.mesh.geometry.attributes.aState.setXYZW(i, lights, brake, 0, 0);
+            im.mesh.geometry.attributes.aWear.setXYZW(i, 0, 0, 0, fade);
             return true;
         }
         const s = this.slot(kind, lod);
@@ -161,8 +206,10 @@ export class CarInstancer {
         s.mesh.geometry.attributes.aState.setXYZW(i, lights + (this.dynamic ? 4 : 0), brake, siren, ind);
         // every car its own plate and its own share of the dirt that is about (and rust, on the old ones)
         const h = Math.abs(Math.floor(color * 0.37 + kind.length * 131 + kind.charCodeAt(0) * 17 + (this.dynamic ? 0 : x * 3.1 + z * 7.3))) % 997;
-        s.mesh.geometry.attributes.aWear.setXYZW(i, this.dirt * (0.35 + (h % 13) / 12 * 0.65), this.dust * (0.4 + (h % 7) / 6 * 0.6), s.rust * (0.3 + (h % 5) / 4 * 0.7), h % 32);
+        s.mesh.geometry.attributes.aWear.setXYZW(i, this.dirt * (0.35 + (h % 13) / 12 * 0.65), this.dust * (0.4 + (h % 7) / 6 * 0.6), s.rust * (0.3 + (h % 5) / 4 * 0.7), h % 32 + fade);
         if (lod === 2 || s.noWheels) return true;
+        // (in a fade band the wheels go with whichever of the two levels is the more visible: never two sets at once)
+        if (fade > 0 && (fade < 0.5 ? fade >= 0.25 : fade < 0.75)) return true;
         const model = s.model, P = model.profile;
         const ws = this.wheelSlot(P.rim || 'five', lod);
         const wheels = model.extraWheels && model.extraWheels.length ? model.wheels.concat(model.extraWheels) : model.wheels;

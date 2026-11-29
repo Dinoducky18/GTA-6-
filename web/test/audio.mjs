@@ -72,6 +72,7 @@ function engineInNode() {
     const Voice = engineDSP();
     for (const name of Object.keys(ENGINES)) {
         const c = ENGINES[name], cyl = c.cyl;
+        if (c.rotor) continue;        // (round 11: a helicopter has no firing frequency; web/test/sound_r11.mjs measures it)
         const rpmA = Math.round(c.redline * 0.35), rpmB = rpmA * 2;
         const got = [];
         for (const rpm of [rpmA, rpmB]) {

@@ -43,6 +43,8 @@ when it tries to save.
 | U | | hands up: give yourself up to the police |
 | Z (hold) | character wheel: point the mouse at one of the four, let go to become them (on a job of "The Four": at once, where they stand; the AI takes the one left) | the same |
 | ` (back-tick, hold) | | on a job of "The Four": the crew's orders menu: point the mouse at an order (or press 1 to 7) and let go (see "The Four") |
+| middle mouse button (hold, while aiming) | | focus: the world slows to 40 % while the focus meter lasts (5 s, fills again in 15 s; see "Slow-motion moments") |
+| any key but the steering keys | during a slow-motion moment: ends it early | the same |
 | J | the criminal record (also in the pause menu) | the same |
 | K | | say hello to another of your characters standing near (E does it too) |
 | C | camera: chase / bonnet | over the shoulder / eyes |
@@ -90,7 +92,7 @@ stick points.
 | Props and plants | Street lamps, park lamps, traffic lights, bus shelters, phone boxes, bollards, cones, barriers, post boxes, hydrants, bins, benches, billboards, windsocks and runway lights made in Blender, and trees with real limbs and leaf clumps on them, pictures of themselves far away (see "Street props and nature made in Blender"); 46 models with three levels of detail each, instanced: hydrants, bins, benches, street lamps, planters, cafe tables, utility boxes, barriers, barrels, crates, tyres, rubbish bags, generators, air-conditioning units on roofs, cars under covers, boulders, stumps, logs, shrubs, ferns, quiver trees, buoys; tree crowns from photographed leaves and bark on the trunks; grass tufts on every lawn; manhole covers, road damage, fallen leaves and tags on walls as decals. All placed by rule (zone class from the buildings around, surface type of a lot, what grows nearby) |
 | Light | Reflections from the sky probe with a photographed sky's clouds in it, ACES tone mapping, soft shadows; by quality: bloom, ambient occlusion from the depth buffer, a colour grade |
 | Sky and weather | Day and night (12 minutes a day by default), sun and moon on their paths, stars, drifting clouds, fog, reflections of the sky, shadows fitted round the camera. The weather is simulated (see Weather and disasters): temperature, humidity, pressure, wind, cloud, rain, snow and visibility that change over the hours and from place to place, with fronts, showers and storm cells that cross the map; clear, hazy heat, partly cloudy, overcast, drizzle, rain, thunderstorm, fog, mist, strong wind, hail, snow, sleet, dust storm; puddles, wet and icy grip, snow that settles and melts, spray, wind on vehicles, umbrellas and coats, a forecast and a weather radio; or one kind held by a setting |
-| Disasters | Tornado, hurricane, earthquake, flood, wildfire, blizzard: rare, each announced by a warning, each with a beginning, a peak and an aftermath with closed roads and emergency vehicles, each dangerous; a setting for how often (off, rare, often) and buttons to start one |
+| Disasters | Tornado, hurricane, earthquake, flood, wildfire, blizzard: rare, each announced by a warning, each with a beginning, a peak and an aftermath with closed roads and emergency vehicles, each dangerous; a setting for how often (off, rare, often) and buttons to start one. The hurricane is a whole event (`game/disasters/storms.js`, `hurricane_prep.js`, `hurricane_fx.js`, test `test/hurricane.mjs`): a named storm forecast a game day and more ahead (phone alerts, the cone of its track on the pause map, landfall time and place), people boarding up, shops' water selling out, evacuation jams on the highways and the Overseas Highway, queues at petrol stations; landfall with a storm surge that floods the low streets of Miami, the Keys and the coast (cars slowed, spray, engines stalling, floating debris), palms bending, power cut district by district (lamps, signs and windows dark, about one block in seven on a generator), boats and trees left on the roads, roof sheets flying, lightning; an aftermath of hours (the water draining, crews, the power back district by district, damage to owned property and insurance money). Settings: Hurricanes (off, rare, in the season, often) and buttons to see one (full build-up, short, landfall now, skip 6 hours) |
 | Sea | A wave shader all round the island and on the lake: rolling waves, ripples, Fresnel reflection of the sky, sun glint, turquoise shallows, foam at the shore |
 | Driving | Rigid body on four ray-cast springs, Pacejka-like tyre grip inside a load-dependent friction circle, weight transfer, anti-roll bars, automatic gearbox and torque curve, handbrake drifts, wet roads and sand cost grip; crashes dent the body and its panels where they happen, bumpers and mirrors come off and tumble, bonnet, boot and doors pop their catches and flap, glass cracks and then breaks out, lamps go dark, tyres burst, a badly damaged engine smokes; props break off and tumble (hydrants gush); chase and bonnet cameras; speedometer, rev counter, gear and damage on the HUD |
 | Crash damage | A crash shows on every car and on both physics models (see "Crash damage that shows"): the body folds at the end that hit while the cabin holds, bonnet, boot and doors spring open, hang and come off, bumpers and mirrors fly, glass cracks and breaks where it was hit, lamps go out, wheels are knocked out of line and steer wrong, pieces scatter, the engine steams, smokes, cuts out and in the end burns; the crunch is as loud as the energy lost, the camera shakes and the driver is hurt by a stop from speed. The damage stays with each character's car over a save. With the frame counter on, a second line reads "body: 180 nodes, 1,260 beams, 14 bent, 3 broken"; Settings has "Crash detail" (Simple or Full) |
@@ -935,6 +937,51 @@ are not shown inside. A dog follows only someone on foot. The rewards for ten le
 are small and are not shown anywhere but in the notification that gives them. Car meets
 were not changed. Frame rates on a real graphics card were not measured.
 
+### Street events and reputation (`game/events/`, `test/street_events.mjs`)
+
+Things happen round the player without a mission. Every two seconds the director
+(`events/index.js`, `game.street`) may start one, if the setting allows it (**Settings, Game,
+Street events: Off / Few / Normal / Many**), nothing else is going on (no mission, heist, race,
+job, phone call, cab booked on the phone, cut-scene, burglary, stars, building interior) and the
+gap since the last one has passed (Few 300 s, Normal 140 s, Many 55 s; one at a time, two on Many;
+after loading a game the first waits 300, 150 or 60 s). A mission, race, job or cab ride
+starting ends a running one. It picks a kind
+that fits the place (the city, the Miami quarter, the suburbs, the Keys, the Everglades, the
+rural county), the hour, the weather and whether the player walks or drives, and puts it 25 to
+110 m away: a line on screen, a notification, an orange blip ("Street events" on the map) and an
+arrow over whoever it is about. Near enough, the hint offers the choice: **E** or **G**; walking
+or driving away is the third. An event not taken up is dropped 380 m away or when its time is up.
+
+| Event | Where | E | G |
+| --- | --- | --- | --- |
+| Store robbery | city, Miami, suburbs, Keys | stop it (the robber turns his gun on you) | join in (your cut, a robbery on the record) |
+| Crash, someone hurt | any road | call an ambulance (the phone) | drive them to hospital (they get in) |
+| Police chase | driving | join it (stop the getaway car) | block the police (one star; the driver pays) |
+| Street race | driving, slow, at night most | race for a bet to a ring | wave them off |
+| Ride wanted | driving | give the ride (timed; a tip) | drive off |
+| Bag snatch | on foot | (catch the thief, pick up the bag) give it back | keep it (a crime) |
+| Breakdown | driving | push it to the ring | rob the driver (a crime) |
+| Gang fight | city, Miami, night most | call the police | wade in (a feared player: they back off) |
+| Lost tourist | on foot, Miami, Keys, city | help them | send them the wrong way |
+| Hit and run | city, Miami, suburbs | chase the driver | stay with the victim (the phone) |
+| Armoured van robbery | city, Miami, by day | stop the robbers | grab the cash (a robbery) |
+| Gator on the road | the Everglades | move it along | take a selfie (it may snap) |
+| Boat in trouble | the Keys | call the coast guard | go out to it (within 12 m) |
+
+**Reputation** (-100 to 100, `game.progress.street`, saved with the progress): Hero from +25,
+Feared from -25. A hero is thanked by passers-by, gets 10 % back in the stores and is let off
+speeding and car-theft reports half the time; gangs come at a hero all at once. A feared player
+makes people back away, gets 5 % back from nervous cashiers, has every car theft reported, and
+gangs back off. The town posts in the feed about what the player did. Shown in the phone's
+**Street** app, the Stats app and on the pause screen.
+
+    game.street.force(kind)   game.street.active   game.street.rep / .tier / .label()
+    game.street.addRep(d, why)   game.street.busy()   game.street.cost
+
+**Cost** (`street_events.mjs cost`, lite build, software rendering): 0.004 ms a frame with
+nothing running; 0.04 (crash), 0.07 (gang fight) and 0.17 ms (police chase: the police AI driving
+two patrol cars and the getaway car) on average with one running.
+
 ### The going-out places as rooms (`game/venues.js`, `venue_games.js`, `venue_arcade.js`, `venue_films.js`)
 
 Bars, night clubs, gyms, bowling alleys, arcades and cinemas are places the player
@@ -1371,6 +1418,22 @@ animation), each a draw call in the scene and in the first cascade, and the traf
 parked cars are one InstancedMesh per model at the near and mid levels. Merging the player
 car's static parts and sharing the mid level across models (vehicles piece) is what is left
 to meet the call budgets there.
+
+### Round 9: temporal upscaling and near detail (`render/taa.js`, `world/decals.js`, `world/pbr/detail.js`, `test/upscale.mjs`)
+
+Settings, Picture, **Upscaling**: By quality / Off / Quality (77 %) / Balanced (67 %) / Performance (50 %); by quality
+Medium is Balanced, High and Ultra are Quality, Very low and Low are Off (the old spatial upscale and FXAA). With it on,
+the scene is drawn at that share of the canvas from a camera jittered by a fraction of a pixel (Halton 2, 3), and the
+`taa` pass rebuilds a full-size picture from the frames before (reprojection by depth with a second "did not move on
+screen" guess for what the camera follows, YCoCg neighbourhood clipping, Catmull-Rom history), then a light sharpen.
+No multisampling then (High's MSAA x2 goes). The HUD and text are the page's, at full size. The frame floor (gentle) tries
+the resolution steps (a lower upscaling level) before anything is taken from the world, and its new first step,
+`extras`, gives back what the saving was spent on: on High and Ultra contact occlusion in the SSAO pass, a sharper wet-road
+mirror every frame, twice the grass in the nearest ring, parallax
+occlusion on paving within 18 / 26 m, and the near decals (cracks, stains, oil, puddles when wet, tyre marks, original
+posters and graffiti: one instanced draw call within 30 / 40 / 50 m at Medium / High / Ultra, faded with distance).
+Detail normals on roads, pavements, ground and walls fade out by 30-50 m (full build). Everything that changes fades.
+`node web/test/upscale.mjs --mode measure|look` measures and photographs it (`web/test/shots/r9-detail/`).
 
 ### Materials: the shared lighting chunk
 
@@ -3475,6 +3538,49 @@ see `REPORT-sbs-r8-crew.md` for the numbers of the run reported):
 | revive | a downed member up in about 3 s; the downed player up in about 5 s |
 | frame cost, 12 police | the job's script time 0.7 to 1.2 ms a frame on average, 1.9 to 2.2 ms at the 95th percentile (the crew 0.5 to 0.9, the foes 0.2 to 0.3); nothing compiled |
 
+**Crew heists: the label and calling people in** (`game/crewcall.js`, round 9). The jobs of
+"The Four" are **crew heists**, labelled apart from every other **heist** (the story's and
+Cyrus Bellwether's): sky blue (#00ABEB) with an icon of three people on the map and the
+minimap, a legend entry and a map category of their own ("Crew heists"), a "Crew heists" tab
+and a "Crew heist" tag in the mission list (O), a sky-blue marker whose prompt starts "E: Crew
+heist ·", notifications that start "Crew heist ·", and a "Crew heists" section at the top of
+the phone's Jobs app (heists stay gold with a cash icon and say "Heist").
+
+Calling people in: the phone's **Crew** app (T, then Crew) or a character's page in Contacts
+("Ask to join the crew heist"). The calls are for the crew heist whose board is open, else the
+next one not done. Anyone of the other three and any of the twelve hired hands
+(`missions/cast.js` `SPECIALISTS`) can be rung; each answers in a line of their own:
+
+| Answer | When |
+| --- | --- |
+| yes | a part (a hand's own; a character's best free one by skill) and an ETA (15 s plus the drive from where they are to the board, 20 s to 2.5 min of game time); at zero they wait at the board |
+| busy | the hour: Mara 06-08, Dez 13-15, Lena 19-21, Tomas 01-03; each hand two hours of their own |
+| hurt | went down and out on the last crew heist: ten minutes of play |
+| wanted | the character has stars of their own |
+| already in | they said yes before |
+| full / part taken | three already coming (four with the player); a hand whose part someone has |
+
+A crew heist runs with 2, 3 or 4 people: the player and those already at the board when it
+starts (anyone still on the way is left out, with a message). With two, the one who came
+drives and the player does the other three parts; with three, an AI drives and the player
+takes the part nobody has. A hired hand takes the place of a character who is not coming:
+the AI is the same, with the hand's name, skill and look; the player cannot switch to a hand
+or to someone not on the job. The take is split by the number of people (a hand leaves with
+their share). Nobody called: the usual four, as before. The crew list is in the job's plan
+(`progress.missions.heists[id].call`: no change to the save format) and is spent when the
+job is done; the board shows it ("Your crew: n of 4") and the shares. One line in
+`squad.js` (`squad.absent`) leaves out whoever is not on the job; the AI is unchanged.
+Test: `node web/test/crewcall.mjs`.
+
+**Getaway fix** (round 9): on a crew heist's escape the getaway car is prepared with the
+garage's upgrades (engine 3, twin turbo, big brakes, semi-slick tyres, coilovers, medium
+armour; the switch car lighter) and the muscle car is the default; only the three nearest
+patrol cars chase (`police.pursuitCap`, the rest search round the last sighting); 18 s out
+of sight in the switch car clears the stars; a switch point over 1.5 km off is replaced by a
+kerb 450 to 700 m away; the passenger is not busted while the AI drives; patrol cars
+the AI's bumps do not raise the stars. Measured (`crewcall.mjs getaway`, three runs): the AI driver still did not lose three
+stars within 100 s: it rarely drives over 15 m/s and stalls next to patrol cars.
+
 **Not done or not verified.** The banks have no rooms: the job happens on the pavement in
 front of the door, where the planters make a forecourt (as the crew heists, which also play
 at the kerb). The AI driver, alone, did not lose three stars in the test: it covers about a
@@ -3486,6 +3592,47 @@ player's (the AI driver is not drawn there). One frame of 110 to 170 ms was seen
 crew's update in each long fight, not in its thinking: probably a garbage collection, not
 proven. Played by script (`missions.auto()` for the steps the player would do, the AI for
 the rest), not by hand.
+
+## Slow-motion moments (`game/slowmo.js`, round 9)
+
+When something big happens near the player and on screen, the world slows to 22 to 30 % of
+its speed for 1.6 to 2.6 seconds and eases back. Everything that runs on the game's clock
+(physics, ragdolls, debris, particles, the AI, timers, the police) slows together: `game.frame()`
+multiplies its frame time by `game.slowmo.tick()` (one line, beside the tests' `timeScale`).
+Input is read every frame as always.
+
+| Moment | How it is noticed |
+| --- | --- |
+| a car blown up | `crime/fire.js` `explode()`: by the player, or within 25 m |
+| a blast with several things in it | `game/destruction.js` `blast()`: grenades, C-4, rockets, gas bottles, pumps, with 2 or more people, cars or the job's police in its radius (1 on Often) |
+| a big crash | the player's car loses more than 14 m/s within 0.3 s from above 22 m/s (about 80 km/h) |
+| a jump | the player's car off the ground for 0.45 s at over 14 m/s, 1.4 m above the ground |
+| the last enemy down | the crew heists' police and guards, or a mission's hostiles (three or more), go to none |
+| a long fall | the player on foot falling faster than 13 m/s (about 8 m) |
+| the vault | the vault door blown on a loud heist (`heists/steps.js`), the vault opened on a loud crew heist (`crew4/steps.js`) |
+| a road block | the player's car through a police road block (`crime/response.js` blocks) at over 15 m/s |
+
+The moment's camera: round the place, or beside a moving car (the side nearer the camera,
+a little ahead), turning 0.4 to 0.85 radians the way that stays clear; pulled in so that the
+line from the action to it is clear of buildings, held above the ground and never inside a
+wall (checked against the colliders each frame); blended in and out of the normal camera, a
+12 % zoom. The look: a stronger vignette, colour fringes, grain and a paler grade with warm
+highlights (numbers of the frame pipeline, `world/pbr/post.js`: no new shader), a motion-blur
+trail (a half-size copy of the last frames over the picture; not on Very low), black bars,
+the HUD dimmed. The sound: a low-pass on everything (down to 650 Hz), new one-shot sounds a
+little lower (detune), a thump going in and a breath of air coming out.
+
+Rules: a cool-down (Rare 45 s, Normal 20 s, Often 12 s); never in a menu, with the phone out
+or on a call, in a cut-scene or briefing, at a race's last two gates; only when the place is
+within 45 m (the player's own car and fall always) and on screen. Any key but the steering
+keys ends it early. Settings, Game: "Slow-motion moments" Off / Rare (the car blown up, the
+last enemy, the vault, the road block, a blast with four or more) / Normal (default) / Often.
+Focus (the player's own): hold the middle mouse button while aiming on foot, 40 % speed while
+the meter lasts (5 s, refills in 15 s), shown under the crosshair while aiming.
+
+Cost: nothing is added to the scene; idle it is a few comparisons a frame (0.3 µs measured).
+During a moment: the trail's copy of the frame (half size) and a few ray casts for the camera.
+Test: `node web/test/slowmo.mjs`.
 
 ## Buildings: inside, the shops, destruction
 
@@ -5580,6 +5727,28 @@ arcades and cinemas are owned as money and a job only (their rooms and games bel
 another piece). Other characters' businesses earn while they are not played, but have
 no trouble then.
 
+### The business empire (`game/business/`, round 11)
+
+Owned businesses are a game of their own: what one earns depends on where it is, when it
+is, the weather, the player's reputation, its upgrades and its stock; rivals raid it; a
+manager can run it; the phone's **Businesses** app has it all.
+
+| Piece | What it does |
+| --- | --- |
+| Five new kinds | Taco Tide Food Truck ($9,000), a laundromat ($18,000), a boat rental in the Keys ($42,000), Everglades Airboat Tours ($85,000), a car dealership ($240,000): 30 kinds in all, placed after the homes so no older place moved |
+| Takings | a day's base x premises level x upgrades x district trade (0.8 to 1.25) x weather (rain empties boats and car washes, fills taxis and cinemas) x reputation (0.75 to 1.25) x stock (60 % for a day after a lost raid) x manager (keeps 10 %); the hour of the day (club at night, car wash in working hours, diner at meal times; a day averages 1) decides what comes in each hour |
+| Upgrades | staff, security, equipment, decor, advertising, three levels each (`business/data.js` UPGRADES): more takings, a bigger safe (equipment), fewer raids and more time (security), more custom but more raids (advertising) |
+| Manager | hired once (12 % of the price, at least $2,500): empties the safe into the account each game hour, keeps a tenth, rings sooner in a raid |
+| Raids | about 5 to 7.5 % a business a game day (district crime, security, advertising), never closer than 16 game hours: vandals (small places), a robber (chase and stop the car) or a rival gang (2 to 4 armed men; the missions' Hostiles). Phone call, red marker, a time to get there. Won: a quarter of a day's takings. Lost: 60 % of the safe and the stock for a day. Nobody to answer (a mission, too far, the police after you): the guards may stop it (12 % plus 22 % a security level, 10 % more with a manager) |
+| Jobs | the kinds' jobs as before, plus a second job for twelve kinds (promote the club, find a stolen car for the garage, a sunset cruise ...): `promote`, `stolen` and `tour` modes in `property.js` legsFor |
+| Phone | **Businesses**: totals, Collect everything, each business (safe, a day, right now, the seven-day chart, manager, upgrades, jobs, the way), every business for sale, what happened lately |
+| Saving | inside the `property` record (`up`, `m`, `sl`, `hs`, `hd`, `rd`, `rl` per business; `biz` for the raid clock and the log); a save without them loads with none |
+| Cost | nothing per frame; a tick each property hour (30 s of play): 0.05 ms for 30 businesses. A raid's people and car only while the player answers it |
+
+Hooks: `game.business.damageAt(x, z, r, severity)` for storms; `game.reputation` (a number,
+or `{ value }` / `{ score }` / `level()`, on a 0 to 100 scale) is read when it exists, else
+the missions' standing. Test: `node web/test/business.mjs` (`--unit 1` for the tables alone).
+
 ## Saving
 
 The game saves by itself into the **autosave** slot: every minute (Settings, Game,
@@ -7337,7 +7506,10 @@ NH_Q=verylow|low|high NH_SOFT=0|1 NH_KINDS=saloon,suv NH_SHOTS=1 NH_JSON=rows.js
 ```
 
 Parts: `rest` (every type on flat road and on the steepest road), `cruise` (12 and 24 m/s along
-the runway, then full brake), `turns` (constant turns on the flat plateau at 0.4 to 1.3 g),
+the runway, then full brake), `straight` (the player's car held at 50, 100 and 150 km/h by the throttle alone, the
+steering keys released or tapped once: roll of the body, of the drawn car and of the camera, each under 0.5 degrees;
+round 9 found the soft body's tie rods bending for good under ordinary steering, which left the car turning and
+leaning with the wheel let go), `turns` (constant turns on the flat plateau at 0.4 to 1.3 g),
 `spawn` (put down on a 16 % slope and a 44 % crest), `hills` (driven along steep roads, over
 crests, through junctions on a slope), `drop` (3 m onto the flat), `crash` (20 m/s into a
 wall), `parked` and `traffic` (every car in view: how far each tyre is from the ground under it
@@ -7363,6 +7535,30 @@ they are given). Parked cars: four height reads once for each car. Traffic: five
 each car within 140 m that has moved, each frame. A driven or placed car: 28 reads of the
 ground for the four tyres and 45 for the body per frame while it moves (nothing for one that stands still),
 the 45 probes made once for each model. The cost in script time per frame is in the report.
+
+## Things that float, and the crash stutter (round 9: `test/floating.mjs`, `test/crash_hitch.mjs`)
+
+`node web/test/floating.mjs [--after] [--shots] [stops]` teleports to every district (67 stops), builds the land
+and measures every drawn thing (each field of the city item by item, and every other mesh) against what is under
+it: the ground the game uses, the terrain as drawn, bridge decks, platforms, the tops of solid things and the other
+parts of the city (`test/lib/float_probe.js`). A thing floats when its base is more than 0.3 m above all of that and
+nothing it touches holds it (a pole, a wall, an arm above it). Things that float on purpose are listed apart
+(postcards, gondolas, flags, wires, traffic-light heads, signs, neon). `--after` knocks lamps down on a slope, tears
+panels off a car and sets off a blast, then checks what comes to rest. 854 floating things before round 9, 23 after.
+
+What was changed so that things stand on the ground:
+- `plan.heightAt` is the height of the drawn triangle (terrain.js cuts each 4 m cell along the diagonal from
+  (i + 1, j) to (i, j + 1)); the bilinear blend (`heightRaw`) was up to 0.8 m off it on a steep bank.
+- `lots.js` `plain()` and `cyl()`: a piece whose foot is on the ground reaches down to the lowest ground under its
+  corners; one longer than 8 m on a slope is laid as steps of about 4 m.
+- `terrain.js`: a ground piece is detailed when any part of it is within 330 m (or its centre within 420 m).
+- Knocked-down props take their height from their shape and, once stopped, lie along the ground between their two
+  ends (`game/debris.js`); shed car parts meet the ground with their lowest corner and lie flat (`game/carfx.js`).
+
+`node web/test/crash_hitch.mjs [low] [ultra]` drives a saloon into a wall (60 and 120 km/h), a parked car, a traffic
+car and a lamp post, drawn small but drawn, and lists per frame the script time, the parts of the frame, the shader
+programs compiled and how the car stands afterwards. No shader is compiled in a crash. A crash next to a building
+works out the building's plan one step a frame (`destruction.js` `crashStep`; it was 51 ms in one frame).
 
 ## What the cars cost (`node web/test/carperf.mjs`)
 

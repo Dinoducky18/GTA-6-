@@ -15,13 +15,30 @@
 // again, the same, if the player comes back. Only when the camera has jumped (the start
 // of a game, a respawn) is the land right round it built at once.
 //
+// The way the camera looks counts too (round 9, world/visibility.js viewWedge): the
+// chunks in front of the camera are built first; a chunk behind it, beyond the nearest
+// ring (NEAR_RING: always fully built, for physics, collisions and the traffic and
+// people round the player), is not raised to full detail while it stays behind (one
+// already at full detail keeps it to the usual radius); and in front, on High and
+// Ultra, full detail reaches one chunk further (fullFront), kept for HOLD_MS after the
+// chunk was last in view (a glance back and forth does not build it again). Behind the camera nothing is
+// unloaded that the camera could turn back to: a turn takes a fifth of a second, a
+// chunk takes many frames to build, so "unrendered behind the player" means not drawn
+// (render/instcull.js leaves out whatever is outside the view) and not upgraded, never
+// "gone". The time spent a frame (BUDGET_MS) is the same as before.
+//
 // stats (window.__NH_stream): the time each update took, the longest, how many chunks
 // are at each level.
+
+import { inWedge } from './visibility.js';
 
 const NONE = 0, STAGE1 = 1, BUILT = 2, PLANTED = 3, SIL = 4, FULL = 5;
 const BUDGET_MS = 2.5;
 export const FULL_CHUNKS = 2;
 export const SIL_CHUNKS = 6;
+const NEAR_RING = 1.6;          // chunks (200 m) round the camera kept fully built whatever the way it looks
+const HOLD_MS = 6000;           // a chunk out of view this long beyond the usual full radius goes down to the silhouette
+const TURN_COS = Math.cos(0.26); // the camera turned this much (15 degrees) since the last scan: scanned again
 
 export class Stream {
     constructor(city) {
@@ -32,6 +49,7 @@ export class Stream {
         this.want = [];
         this.drop = [];
         this.lastX = 1e9; this.lastZ = 1e9; this.lastF = -1; this.lastS = -1;
+        this.view = null; this.lastFx = 0; this.lastFz = 0; this.lastAll = true; this.lastT = 0; this.fullFront = 0; this.lastFF = -1;
         this.cursor = 0;
         this.budget = BUDGET_MS;        // milliseconds a frame
         this.stats = { last: 0, max: 0, sum: 0, n: 0, steps: 0, full: 0, sil: 0, known: 0, longestStep: 0, longestKind: '', over: 0, kinds: {} };
@@ -43,7 +61,7 @@ export class Stream {
         const key = (cj + 512) * 1024 + ci + 512;
         let r = this.chunks.get(key);
         if (!r) {
-            r = { ci, cj, key, state: NONE, ch: null, land: this.C0.chunkHasLand(ci, cj), cx: (ci + 0.5) * this.S, cz: (cj + 0.5) * this.S, d: 0, level: 0 };
+            r = { ci, cj, key, state: NONE, ch: null, land: this.C0.chunkHasLand(ci, cj), cx: (ci + 0.5) * this.S, cz: (cj + 0.5) * this.S, d: 0, level: 0, pri: 0, seen: 0 };
             this.chunks.set(key, r);
         }
         return r;
@@ -94,8 +112,9 @@ export class Stream {
     // What is wanted round (cx, cz): full within `full` metres, the silhouette within
     // `sil`, built one chunk further out (for the trees of the chunks inside).
     scan(cx, cz, full, sil) {
-        const S = this.S;
-        const outer = sil + S * 1.5;
+        const S = this.S, view = this.view, now = performance.now();
+        const front = Math.max(full, this.fullFront || full), near = Math.min(full, S * NEAR_RING);
+        const outer = Math.max(sil, front) + S * 1.5;
         const i0 = Math.floor((cx - outer) / S), i1 = Math.floor((cx + outer) / S);
         const j0 = Math.floor((cz - outer) / S), j1 = Math.floor((cz + outer) / S);
         const want = this.want;
@@ -105,10 +124,18 @@ export class Stream {
             if (!r.land) continue;
             r.d = Math.hypot(r.cx - cx, r.cz - cz);
             if (r.d > outer) continue;
-            r.level = r.d < full ? 2 : r.d < sil ? 1 : 0;
+            const seen = !view || inWedge(view, r.cx, r.cz, S * 0.75);
+            if (seen) r.seen = now;
+            const d = r.d;
+            // the nearest ring as before; in front further on High and Ultra; behind, no new full detail
+            r.level = d < near ? (d < full ? 2 : d < sil ? 1 : 0)
+                : seen ? (d < front ? 2 : d < sil ? 1 : 0)
+                : (d < full && r.state === FULL ? 2 : d < sil ? 1 : 0);
+            // what is in front first, then the rest (the nearest ring before all)
+            r.pri = d < near ? d * 0.5 : seen ? d : d * 2 + S * 2;
             want.push(r);
         }
-        want.sort((a, b) => a.d - b.d);
+        want.sort((a, b) => a.pri - b.pri);
         this.cursor = 0;
         // step down what has fallen behind (with some slack, so that a chunk on the edge
         // is not built and dropped by turns)
@@ -121,16 +148,26 @@ export class Stream {
             if (d > sil + S * 2.6) this.drop.push(r, -1);
             // (what is on screen goes sooner: the roads' shared buffer is sized for it)
             else if ((r.state >= SIL || (r.ch && r.ch.silStep)) && d > sil + S * 1.2) this.drop.push(r, 0);
-            else if (r.state === FULL && d > full + S * 0.8) this.drop.push(r, 1);
+            // (full detail is kept to the front radius while in view or lately seen, then to the usual one, with the same slack as before)
+            else if (r.state === FULL && d > (now - r.seen < HOLD_MS ? front : full) + S * 0.8) this.drop.push(r, 1);
         }
     }
 
     // full, sil: the two radii in metres. budget: milliseconds this call may take.
-    update(cx, cz, full, sil, budget = this.budget) {
+    // view: the camera's wedge on the ground (world/visibility.js viewWedge), or null (all
+    // round: the title screen, tools); fullFront: how far full detail reaches in front.
+    update(cx, cz, full, sil, budget = this.budget, view = null, fullFront = full) {
         const t0 = performance.now();
         const moved = Math.hypot(cx - this.lastX, cz - this.lastZ);
         const jumped = moved > 500;
-        if (moved > 25 || full !== this.lastF || sil !== this.lastS) { this.lastX = cx; this.lastZ = cz; this.lastF = full; this.lastS = sil; this.scan(cx, cz, full, sil); }
+        this.view = view; this.fullFront = fullFront;
+        // (scanned again when the camera has turned, and every second: what has been out of view long enough goes down)
+        const turned = view ? (view.all !== this.lastAll || (!view.all && view.fx * this.lastFx + view.fz * this.lastFz < TURN_COS)) : !this.lastAll;
+        if (moved > 25 || full !== this.lastF || sil !== this.lastS || fullFront !== this.lastFF || turned || t0 - this.lastT > 1000) {
+            this.lastX = cx; this.lastZ = cz; this.lastF = full; this.lastS = sil; this.lastFF = fullFront; this.lastT = t0;
+            this.lastAll = !view || view.all; if (view && !view.all) { this.lastFx = view.fx; this.lastFz = view.fz; }
+            this.scan(cx, cz, full, sil);
+        }
         const want = this.want, st = this.stats, drop = this.drop;
         // after a jump: everything close by, now
         const near = jumped ? Math.min(full, 300) : -1;

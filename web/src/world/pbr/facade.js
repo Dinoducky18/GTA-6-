@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { FAC, FAC_INFO, FAC_LAYERS, SHOP_H } from '../styles.js';
 import { pbrInject, surfUniforms, surfDefines } from './inject.js';
+import { detailUniforms, DETAIL_GLSL } from './detail.js';     // (round 9: near detail)
 import { grayTint } from './roadmat.js';
 
 export function pbrFacadeMaterial(P) {
@@ -77,7 +78,7 @@ export function pbrFacadeMaterial(P) {
         key: 'facade',
         defines: { ...surfDefines(P), L_ROOF: L.roofing, L_CONC: L.concrete, L_CORR: L.corrugated, L_RUST: L.rust, SHOP_H: SHOP_H.toFixed(2) },
         uniforms: {
-            ...surfUniforms(P), uFA: { value: fa }, uFB: { value: fb }, uFC: { value: fc }, uFD: { value: fd }, uFE: { value: fe }, uPal: { value: pal },
+            ...surfUniforms(P), ...detailUniforms(), uFA: { value: fa }, uFB: { value: fb }, uFC: { value: fc }, uFD: { value: fd }, uFE: { value: fe }, uPal: { value: pal },
             uNight: mat.userData.uNight, uLit: mat.userData.uLit, uDetail: mat.userData.uDetail,
         },
         vertDecl: /* glsl */`
@@ -94,6 +95,7 @@ export function pbrFacadeMaterial(P) {
         fragDecl: /* glsl */`
             uniform vec4 uFA[${FAC_LAYERS}]; uniform vec4 uFB[${FAC_LAYERS}]; uniform vec4 uFC[${FAC_LAYERS}]; uniform vec4 uFD[${FAC_LAYERS}]; uniform vec4 uFE[${FAC_LAYERS}];
             uniform vec3 uPal[8]; uniform float uNight; uniform float uLit; uniform float uDetail;
+            ${DETAIL_GLSL}
             varying vec3 vFac; flat varying vec4 vBox; flat varying float vTint; varying vec2 vFace; flat varying float vFaceId;
             // integer hash: the same answer for every pixel of a window
             float hh1(vec3 p) {
@@ -521,6 +523,8 @@ export function pbrFacadeMaterial(P) {
                 }
                 diffuseColor.rgb *= fCol;
                 pbrRough = fRough; pbrMetal = fMetal; pbrAO = mix(1.0, fAO, 0.8) * mix(0.72, 1.0, smoothstep(0.0, 1.2, y)); pbrEmis = fEmis;
+                // (round 9) plaster and brick grain on the walls near the camera (not on glass or metal)
+                { float detCav = 1.0; fNt = nhDetailN(fNt, vec2(x, y) / 0.9, 2.0, 0.9, nhDetW(vPW) * (1.0 - smoothstep(0.3, 0.6, fMetal)) * smoothstep(0.25, 0.45, fRough), vPW, detCav); pbrAO *= detCav; }
                 pbrN = surfWorld(fNt, T, U, N, 1.0);
             }`,
     });

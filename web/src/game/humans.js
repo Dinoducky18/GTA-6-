@@ -22,6 +22,7 @@ import { morph, macroTargets, detailTargets, jointOf, fit, normalsOf } from './h
 import { hairCap } from './hair.js';
 import { propMesh } from './props.js';
 import { applyDetail, farCoverage } from './peoplemodels.js';
+import { lodK, lodCamera } from '../world/lod.js';
 
 const W = 1024, NB = 64;               // shape texture width; bone slots per person
 export const MAXFIG = 256;             // people drawn at once
@@ -935,12 +936,15 @@ export class Humans {
         list.sort((a, b) => a._d - b._d);
         let n0 = 0, n1 = 0, row = 0;
         const st = this.stats; st.l0 = st.l1 = st.l2 = 0;
+        // (round 9) the distances by the size a person has on the screen: the camera's zoom and the frame floor (world/lod.js)
+        if (cam && cam.isPerspectiveCamera) lodCamera(cam);
+        const lk = lodK(), d0 = q.d0 * lk, d1 = q.d1 * lk;
         for (const f of list) {
             if (row >= MAXFIG) break;
             const keep = (lv) => (f.lod === lv ? 1.12 : 1);
             let lv = 2;
-            if (f.detail > 0 && n0 < q.n0 && f._d < q.d0 * keep(0) * (f.hero ? 3 : 1)) lv = 0;
-            else if (f.detail > 0 && n1 < q.n1 && f._d < q.d1 * keep(1)) lv = 1;
+            if (f.detail > 0 && n0 < q.n0 && f._d < d0 * keep(0) * (f.hero ? 3 : 1)) lv = 0;
+            else if (f.detail > 0 && n1 < q.n1 && f._d < d1 * keep(1)) lv = 1;
             if (lv === 0) n0++; else if (lv === 1) n1++;
             if (lv === 0 && f.lod !== 0) { f.lod = 0; f.bones(); }      // (its fingers were not worked out while it was further off)
             f.lod = lv; st[`l${lv}`]++;

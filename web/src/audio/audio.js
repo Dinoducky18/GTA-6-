@@ -39,6 +39,7 @@ import { Spaces } from './spaces.js';
 import { Life } from './life.js';
 import { Score } from './music.js';
 import { Speech } from './speech.js';
+import { Crowd } from './crowd.js';
 
 // The compressor adds its own make-up gain (about 0.6 of the reduction it would apply at
 // full scale); this takes it out again so that the limiter only ever turns things down.
@@ -65,6 +66,7 @@ export class GameAudio {
         this.seed = 1;
         this.tcMin = 0;           // the shortest time constant set() uses (half a frame)
         this.duckK = 0; this.duckT = 0; this.duckSet = 1;      // a near explosion lowers the engine and the radio for a moment (duck())
+        this.timeScale = 1; this.pitchK = 1; this.talkDuck = 1; this.fxLevel = 1; this.ambLevel = 1;     // (round 11: setTimeScale, the faders)
     }
 
     resume() {
@@ -93,11 +95,19 @@ export class GameAudio {
         this.clip = ctx.createWaveShaper(); this.clip.curve = softClipCurve();
         // (first a DC blocker: an offset or a drift far below hearing only eats headroom)
         this.dcBlock = ctx.createBiquadFilter(); this.dcBlock.type = 'highpass'; this.dcBlock.frequency.value = 12; this.dcBlock.Q.value = 0.5;
-        this.master.connect(this.dcBlock).connect(this.comp).connect(this.trim).connect(this.clip).connect(ctx.destination);
-        this.sfx = ctx.createGain(); this.sfx.connect(this.master);          // goes to the reverb too
+        // (round 11) the slow-motion hook (setTimeScale, setMasterLowpass): a low-pass on everything
+        this.cineLP = ctx.createBiquadFilter(); this.cineLP.type = 'lowpass'; this.cineLP.frequency.value = 22000; this.cineLP.Q.value = 0.5;
+        this.master.connect(this.cineLP).connect(this.dcBlock).connect(this.comp).connect(this.trim).connect(this.clip).connect(ctx.destination);
+        // (round 11) the faders: effects (everything that happens: engines, guns, crashes, people,
+        // sirens) and ambience (the beds of the place: city, sea, rain, insects, the crowd's murmur);
+        // music and dialogue have theirs (music below, the voices in speech.js)
+        this.fxVol = ctx.createGain(); this.fxVol.connect(this.master);
+        this.ambVol = ctx.createGain(); this.ambVol.connect(this.master);
+        this.sfx = ctx.createGain(); this.sfx.connect(this.fxVol);           // goes to the reverb too
         this.outside = ctx.createGain();                                      // the world, muffled in a car or a building (spaces.js)
+        this.ambient = ctx.createGain();                                      // the place's beds, muffled the same way, to the ambience fader
         this.veh = ctx.createGain();                                          // the player's vehicle, coloured by its cabin (spaces.js)
-        this.dry = ctx.createGain(); this.dry.connect(this.master);          // close sounds without reverb
+        this.dry = ctx.createGain(); this.dry.connect(this.fxVol);           // close sounds without reverb
         this.music = ctx.createGain(); this.music.connect(this.master);
         this.ui = ctx.createGain(); this.ui.gain.value = 0; this.ui.connect(this.comp);   // menus: heard while the world is muted
         // noise buffers
@@ -107,13 +117,14 @@ export class GameAudio {
         // the reverb: its impulse response follows the place (spaces.js)
         this.send = ctx.createGain(); this.send.gain.value = 0.08;
         this.verbOut = ctx.createGain(); this.verbOut.gain.value = 0.9;
-        this.sfx.connect(this.send);
+        this.fxVol.connect(this.send); this.ambVol.connect(this.send);
         this.verbOut.connect(this.master);
         this.spaces = new Spaces(this);
         this.space = new Spatial(this, this.settings.quality);
         this.shots = new OneShots(this);
         this.withBus(this.veh, () => { this.vehicle = new VehicleSound(this); });
-        this.withBus(this.outside, () => { this.ambience = new Ambience(this); this.life = new Life(this); });
+        this.withBus(this.ambient, () => { this.ambience = new Ambience(this); this.crowd = new Crowd(this); });
+        this.withBus(this.outside, () => { this.life = new Life(this); });
         this.radio = new Radio(this);
         this.score = new Score(this);
         this.speech = new Speech(this);
@@ -273,10 +284,49 @@ export class GameAudio {
         if (!this.ok) return;
         const t = this.now();
         this.master.gain.setTargetAtTime(this.muted ? 0 : v, t, 0.05);
+        // (round 11) the effects and ambience faders (Settings, Sound); dialogue ducks the ambience
+        const st = this.settings || {};
+        this.fxLevel = st.sfxVolume === undefined ? 1 : st.sfxVolume;
+        this.ambLevel = st.ambienceVolume === undefined ? 1 : st.ambienceVolume;
+        this.fxVol.gain.setTargetAtTime(this.fxLevel, t, 0.05);
+        this.ambVol.gain.setTargetAtTime(this.ambLevel * (this.talkDuck || 1), t, 0.05);
         this.music.gain.setTargetAtTime(m * 0.55, t, 0.05);
         this.ui.gain.setTargetAtTime(v * 0.6, t, 0.05);
     }
     setMuted(m) { this.muted = m; if (this.ok) this.setVolume(this.settings.volume, this.settings.music); }
+    // (round 11) Hooks for slow motion (and anything else that bends time): s is the game's
+    // clock against real time (1 normal, 0.25 four times slower). The engines and the traffic
+    // drop in pitch with it (pitchK), and everything is darkened by a low-pass that closes
+    // as time slows (setMasterLowpass does the low-pass alone). Both glide, never step.
+    setTimeScale(s = 1) {
+        s = Math.max(0.05, Math.min(1, s));
+        this.timeScale = s;
+        this.pitchK = Math.sqrt(s);
+        if (this.ok) this.setMasterLowpass(s >= 0.999 ? 22000 : 600 + 9000 * s * s, 0.12);
+    }
+    setMasterLowpass(hz = 22000, tc = 0.1) {
+        if (!this.ok) return;
+        this.cineLP.frequency.cancelScheduledValues(this.now());
+        this.cineLP.frequency.setTargetAtTime(Math.max(80, Math.min(22000, hz)), this.now(), tc);
+    }
+    // (round 11) For a storm, a disaster or a cut-scene: the place's beds and the world's
+    // effects turned down for a while (k 0..1 of their level), apart from the faders.
+    setBedLevel(k = 1) { if (this.ambience) this.ambience.bedMix = Math.max(0, Math.min(2, k)); }
+
+    // (round 11) How busy the sound is: the voices of the spatial pool in use against its size,
+    // the cars going by that have a voice, the short sounds playing, the nodes made so far.
+    census() {
+        if (!this.ok) return null;
+        const S = this.space, c = S.census(), amb = this.ambience;
+        return {
+            voices: c.shots + c.emitters, limit: c.size, shots: c.shots, emitters: c.emitters, hrtf: c.hrtf, maxBusy: S.stats.maxBusy,
+            dropped: S.stats.dropped, stolen: S.stats.stolen, cars: amb.voices.filter((v) => v.agent).length, farCars: Math.round(amb.farCount),
+            playing: this.playing, nodes: this.stats.created, place: amb.place, space: this.spaces.name, people: this.crowd ? this.crowd.count : 0,
+            panic: this.crowd ? Math.round(this.crowd.panic * 100) / 100 : 0,
+            asleep: amb.sleepers.filter((z) => !z.on).length + (this.crowd ? this.crowd.sleepers.filter((z) => !z.on).length : 0),
+        };
+    }
+
     // The quality tier sets the size of the voice pool and how many get HRTF panning.
     setQuality(q) { if (this.ok) this.space.setTier(q); }
 
@@ -311,6 +361,7 @@ export class GameAudio {
             this.vehicle.quiet();
             this.ambience.quiet();
             this.life.quiet();
+            this.crowd.quiet();
             this.radio.quiet();
             return;
         }
@@ -319,6 +370,7 @@ export class GameAudio {
         this.vehicle.update(dt, game, v);
         this.ambience.update(dt, game, v);
         this.life.update(dt, game, v);
+        this.crowd.update(dt, game, this.ambience);
         this.spaces.update(dt, this.ambience.space, v);
         this.space.update(dt);
         // radio in cars
@@ -345,7 +397,12 @@ export class GameAudio {
         game.ui.setRadio(inCar ? this.radioText : '');
         // (the radio goes down under the chase music as it rises, and under speech)
         const sc = this.score.level, chase = sc > 0.25 ? Math.min(1, (sc - 0.25) / 0.5) : 0;
-        const talk = this.speech.talking && this.speech.talking.kind !== 'dj' ? 0.6 : 1;
+        // (round 11) dialogue on top of everything: the music goes down further (to 40 %) and the
+        // place's beds a little (to 65 %), back over half a second when the line ends
+        const talking = !!(this.speech.talking && this.speech.talking.kind !== 'dj');
+        const talk = talking ? 0.4 : 1;
+        const td = talking ? 0.65 : 1;
+        if (td !== this.talkDuck) { this.talkDuck = td; this.ambVol.gain.setTargetAtTime(this.ambLevel * td, this.now(), talking ? 0.12 : 0.5); }
         // (a night club's own tune on foot: loud in the room, low and shut in through its walls: game/venues.js)
         const ven = !inCar && game.venues && game.venues.music.level > 0 ? game.venues.music : null;
         this.set(this.music.gain, inCar && this.station >= 0 && !outside ? Math.round(this.settings.music * 0.55 * (1 - 0.7 * chase) * talk * this.duckSet * 1000) / 1000 : ven ? Math.round(this.settings.music * 0.8 * ven.level * talk * 1000) / 1000 : 0, 0.3);
@@ -411,7 +468,7 @@ export class GameAudio {
         this.track(o, g, out, t + dur + 0.05);
     }
     // mat: what it hit ('car' by default; 'wall', 'prop', 'water' ...)
-    impact(strength, own, mat) { if (this.ok) this.shots.impact(strength, own, undefined, mat); }
+    impact(strength, own, mat) { if (this.ok) this.shots.impact(strength, own, undefined, mat); if (this.ok && strength > 14 && this.space) this.crowd.react(this.space.L.x, this.space.L.z, Math.min(1, strength / 30)); }
     // An explosion at a place (energy: the game's units, about 500 for a car): the blast from there,
     // late by distance, and for a close one the ears ring and everything else ducks.
     explosion(x, y, z, k = 1) { if (this.ok) this.at(x, y, z).explosion(k); }
@@ -441,7 +498,7 @@ class Here {
     out(kind, level) { const A = this.A; return A.ok ? A.space.shot(this.x, this.y, this.z, kind, level) : null; }
     burst(gain, freq, decay, type, q, delay = 0, kind = 'small') { const d = this.out(kind, gain); if (d) this.A.burst(gain, freq, decay, type, q, d, delay ? this.A.now() + delay : 0); return this; }
     tone(freq, gain, dur, type, slide, kind = 'small') { const d = this.out(kind, gain); if (d) this.A.tone(freq, gain, dur, type, slide, d); return this; }
-    impact(strength, own, mat) { const d = this.out('impact', Math.min(1, strength / 18)); if (d) this.A.shots.impact(strength, own, d, mat); return this; }
+    impact(strength, own, mat) { const d = this.out('impact', Math.min(1, strength / 18)); if (d) this.A.shots.impact(strength, own, d, mat); if (strength > 14 && this.A.crowd) this.A.crowd.react(this.x, this.z, Math.min(1, strength / 30)); return this; }
     knock(mass) { const d = this.out('impact', 0.5); if (d) this.A.shots.knock(mass, d); return this; }
     thud() { const d = this.out('impact', 0.4); if (d) this.A.shots.thud(d); return this; }
     glass(k = 1) { const d = this.out('glass', k); if (d) this.A.shots.glass(this.A.now() + 0.001, k, d); return this; }
@@ -450,6 +507,7 @@ class Here {
         const A = this.A, L = A.space.L, dist = Math.hypot(this.x - L.x, this.y - L.y, this.z - L.z);
         const d = this.out('blast', 2 * k);
         if (d) A.shots.explosion(k, d, dist);
+        if (A.crowd) A.crowd.react(this.x, this.z, 1);
         // the pressure wave reaches the ears at 343 m/s: the ducking and the ringing start then
         if (dist < 90 * Math.sqrt(k)) A.shots.shock(k, dist);
         return this;

@@ -177,7 +177,7 @@ void main() {
 // to both ends, and blend across it by how near the closer end is.
 const FXAA_FRAG = /* glsl */`
 uniform sampler2D tSrc; uniform vec4 uA; uniform vec2 uTexel;      // one source texel in vUv units
-uniform float uSharp; uniform float uMode;      // uMode 1: no edge smoothing, one tap (Very low, or the filter switched off)
+uniform float uSharp; uniform float uMode;      // uMode 1: no edge smoothing, one tap (Very low, or the filter switched off); 2: sharpen only (temporal upscaling's picture, render/taa.js)
 // the last step of the picture before the canvas's 8 bits: a triangular dither of 0.6 of a step at the canvas's own pixels
 // (the composite's dither is at the scene's size, which a larger canvas then stretches)
 float ign2(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -192,7 +192,7 @@ void main() {
     float lN = tN.a, lS = tS.a, lE = tE.a, lW = tW.a;
     float lMin = min(lM, min(min(lN, lS), min(lE, lW))), lMax = max(lM, max(max(lN, lS), max(lE, lW)));
     float range = lMax - lMin;
-    if (range < max(0.0312, lMax * 0.125)) {
+    if (uMode > 1.5 || range < max(0.0312, lMax * 0.125)) {
         // no edge here: sharpen instead (the picture may have been drawn smaller than the screen);
         // the result stays between the darkest and the brightest neighbour, so nothing rings
         vec3 mn = min(cm.rgb, min(min(tN.rgb, tS.rgb), min(tE.rgb, tW.rgb))), mx = max(cm.rgb, max(max(tN.rgb, tS.rgb), max(tE.rgb, tW.rgb)));
@@ -259,6 +259,7 @@ export class Grade {
         this.meter = null; this.adapt = [null, null]; this.flip = 0;
         this.exposureOn = true;
         this.fxaaOn = true;
+        this.taaOn = false;                 // temporal upscaling takes the composite's picture (render/taa.js)
         this.gradeOn = true;
         this.key = 0.42;
         const v3 = () => ({ value: new THREE.Vector3(1, 1, 1) });
@@ -357,12 +358,20 @@ export class Grade {
         u.uExposure.value = f.exposure;
         u.uLens.value.set(f.vignette, f.aberration, f.drops, f.grain);
         u.uTime.value = f.time % 1000; u.uAspect.value = camera.aspect;
-        const out = this.fxaaOn ? this.ldr : null;
+        const out = this.fxaaOn || this.taaOn ? this.ldr : null;
         this.fs.draw(this.mComposite, out);
-        if (out) {
+        // (temporal upscaling: the picture is rebuilt at the canvas's size first, then present() draws it)
+        if (out && !this.taaOn) {
             const m = this.mFxaa.uniforms;
             m.tSrc.value = this.ldr.texture; m.uA.value = this.ldr.st; m.uTexel.value.set(1 / this.ldr.w, 1 / this.ldr.h); m.uSharp.value = this.sharpen; m.uMode.value = this.plain ? 1 : 0;
             this.fs.draw(this.mFxaa, null);
         }
+    }
+
+    // Temporal upscaling (render/taa.js): its full-size picture to the canvas, a light sharpen and the last dither.
+    present(src, sharpen) {
+        const m = this.mFxaa.uniforms;
+        m.tSrc.value = src.texture; m.uA.value = src.st; m.uTexel.value.set(1 / src.width, 1 / src.height); m.uSharp.value = sharpen; m.uMode.value = 2;
+        this.fs.draw(this.mFxaa, null);
     }
 }

@@ -68,6 +68,19 @@ export class WeatherGame {
         for (const k of d ? d.kinds() : []) btn(d.label(k), () => { d.trigger(k); this.game.ui.pauseNote(`${d.label(k)}: started near you`); });
         btn('End all', () => { if (d) d.endAll(); });
         row('Start a disaster (for testing)', wrap, 'It begins where you are, at once, whatever the setting above says.');
+        // the hurricane as a whole event: how often it comes by itself, and buttons to see it
+        row('Hurricanes', select('hurricanes', ['off', 'rare', 'season', 'often'], ['Off', 'Rare', 'In the season (summer and autumn)', 'Often']),
+            'A hurricane is forecast a game day and more ahead: alerts on the phone, the cone of its track on the map, people boarding up, empty shelves, evacuation traffic, then landfall (flooded streets, power cuts, trees down) and a clean-up. Follows the Disasters setting: off there means none.');
+        const hw = document.createElement('div');
+        hw.className = 'wxhurricane';           // (its own name: the weather test counts the disaster buttons; the same look as .wxtriggers)
+        hw.style.cssText = 'display:flex;flex-wrap:wrap;gap:0.4rem';
+        const hbtn = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = label; b.addEventListener('click', fn); hw.appendChild(b); };
+        const startH = (buildup) => { if (!d) return; d.finish(d.find('hurricane')); const h = d.trigger('hurricane', { buildup, cat: 3 }); this.game.ui.pauseNote(h ? `Hurricane ${h.name}: ${buildup ? `landfall in ${buildup} game hours` : 'landfall in 30 seconds'}` : 'Could not start a hurricane'); };
+        hbtn('Full storm (30 h of build-up)', () => startH(30));
+        hbtn('Short build-up (6 h)', () => startH(6));
+        hbtn('Landfall now', () => startH(0));
+        hbtn('Skip 6 hours', () => { const h = d && d.find('hurricane'); const n = h && h.skip ? h.skip(6) : 0; this.game.ui.pauseNote(n ? `Skipped ${n.toFixed(1)} hours: ${h.line()}` : 'No hurricane build-up to skip'); });
+        row('Hurricane (to see it)', hw, 'Starts a category 3 hurricane where you are. Skip moves the clock on through the build-up.');
     }
     // Called when a setting changes, and once at the start.
     applySettings() {
@@ -184,7 +197,10 @@ export class WeatherGame {
             const out = [];
             for (const b of boxes || []) {
                 if (b.h < 18 || b.h > 120 || b.seed > 0.16 || zones.classAt(b.x, b.z) !== ZONE.CENTRE) continue;
-                out.push({ x: b.x - b.w * 0.5 + 1.2, y: b.y0 + b.h, z: b.z - b.d * 0.5 + 1.2, tint: b.seed });
+                // (a corner of the roof, turned with the building: on a turned building the corner of its unturned box
+                // can be off the roof, and the flag stood in the air beside it)
+                const ox = -b.w * 0.5 + 1.2, oz = -b.d * 0.5 + 1.2, c = Math.cos(b.rot || 0), s = Math.sin(b.rot || 0);
+                out.push({ x: b.x + ox * c + oz * s, y: b.y0 + b.h, z: b.z - ox * s + oz * c, tint: b.seed });
             }
             return out;
         };

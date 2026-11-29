@@ -38,6 +38,9 @@ import { COUNTIES, WORLD } from '../world/plan.js';
 import { DEFAULT_TUNE } from '../vehicles/car.js';
 import { saveLook, restoreDamage } from '../vehicles/crumple.js';      // what a crash looks like, kept with the car
 import { ICONS as MAP_ICONS } from '../ui/maps.js';
+// (round 11, the business empire: upgrades, managers, raids, more jobs, the phone app)
+import { EXTRA_JOBS, SECOND_JOBS } from './business/data.js';
+import { installBusiness } from './business/index.js';
 
 const money = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -85,9 +88,11 @@ const JOBS = {
     boathouse: { mode: 'boat', title: 'Boat delivery', a: 'The anglers on the water', what: 'Take a boat out to the anglers and come back' },
     hangar: { mode: 'flight', title: 'Cargo flight', a: 'The drop zone', what: 'Fly over the drop zone, come back, land and stop' },
     airstrip: { mode: 'flight', title: 'Cargo flight', a: 'The drop zone', what: 'Fly over the drop zone, come back, land and stop' },
+    ...EXTRA_JOBS,          // (the kinds added by the business empire: business/data.js)
 };
-const NEED = { car: 'a car', boat: 'a boat', plane: 'an aircraft' };
+const NEED = { car: 'a car', boat: 'a boat', plane: 'an aircraft', airboat: 'an airboat', any: 'nothing in particular' };
 const WRECKS = ['saloon', 'hatch', 'van', 'pickup'];
+const STOLEN = ['saloon', 'hatch', 'pickup'];
 
 export class Property {
     constructor(game) {
@@ -118,7 +123,7 @@ export class Property {
             s.ver = 0;
             s.countyName = COUNTIES[s.county] ? COUNTIES[s.county].name : '';
             s.blip = { x: s.x, z: s.z, size: 4.5 };
-            if (s.type === 'biz') s.job = JOBS[s.kind] || JOBS.store;
+            if (s.type === 'biz') { s.job = JOBS[s.kind] || JOBS.store; s.jobs = SECOND_JOBS[s.kind] ? [s.job, SECOND_JOBS[s.kind]] : [s.job]; }
             this.blipOf(s);
         }
         this.homesByBuilding = new Map();
@@ -139,8 +144,12 @@ export class Property {
     ownerText(o) { return o.w === this.game.who ? 'yours' : `${this.whoName(o.w)}'s`; }
 
     // ------------------------------------------------------------------ the money of a business
-    rate(s, o) { return s.income * TIERS[o.t].mult; }
-    cap(s, o) { return Math.round(this.rate(s, o) * TIERS[o.t].cap); }
+    // (the business empire, business/index.js, multiplies in the upgrades, the manager,
+    // the stock, and the district, the hour, the weather and the reputation: `biz`)
+    rate(s, o) { return s.income * TIERS[o.t].mult * (this.biz ? this.biz.mult(s, o) : 1); }
+    // a day's takings on average (without the hour of the day): what the phone calls "a day"
+    dayRate(s, o) { return s.income * TIERS[o.t].mult * (this.biz ? this.biz.avgMult(s, o) : 1); }
+    cap(s, o) { return Math.round(this.dayRate(s, o) * TIERS[o.t].cap * (this.biz ? this.biz.capMult(o) : 1)); }
     cash(s, o) {
         const t = this.clock, el = t - o.a;
         if (!(el > 0)) return o.c;
@@ -148,7 +157,13 @@ export class Property {
         const boosted = Math.max(0, Math.min(el, o.b - o.a));
         return Math.min(this.cap(s, o), o.c + r * el + r * JOB_BOOST * boosted);
     }
-    settle(s, o) { if (this.clock > o.a) { o.c = this.cash(s, o); o.a = this.clock; } }
+    settle(s, o) {
+        if (this.clock > o.a) {
+            const c0 = o.c;
+            o.c = this.cash(s, o); o.a = this.clock;
+            if (this.biz) this.biz.earned(s, o, o.c - c0);     // (the earnings chart)
+        }
+    }
     boosted(o) { return o.b > this.clock; }
     value(s, o) { return s.price + (o.u || 0); }
 
@@ -159,7 +174,8 @@ export class Property {
             const biz = s.type === 'biz';
             return {
                 id: s.id, name: s.name, kind: biz ? s.kind : 'home', county: s.countyName, x: s.x, z: s.z, price: s.price,
-                owned: !!o, income: biz ? Math.round(o ? this.rate(s, o) : s.income) : 0, cash: biz && o ? Math.floor(this.cash(s, o)) : 0,
+                owned: !!o, income: biz ? Math.round(o ? this.rate(s, o) : s.income * (this.biz ? this.biz.projected(s) : 1)) : 0, cash: biz && o ? Math.floor(this.cash(s, o)) : 0,
+                day: biz ? Math.round(o ? this.dayRate(s, o) : s.income * (this.biz ? this.biz.projected(s) : 1)) : 0,
                 type: s.type, label: s.label, district: s.district, countyId: s.county, owner: o ? o.w : -1, ownerName: o ? this.whoName(o.w) : '', mine: !!o && o.w === this.game.who,
                 tier: o ? o.t : 0, cap: biz && o ? this.cap(s, o) : 0, boosted: !!o && this.boosted(o), slots: s.slots || 0, cars: o && o.cars ? o.cars.length : 0, value: o ? this.value(s, o) : s.price,
             };
@@ -231,8 +247,11 @@ export class Property {
         for (const id of Object.keys(this.own)) {
             const o = this.own[id];
             own[id] = { w: o.w, t: o.t, c: Math.round(o.c * 100) / 100, a: Math.round(o.a * 1000) / 1000, b: Math.round(o.b * 1000) / 1000, n: Math.round(o.n || 0), u: Math.round(o.u || 0), j: o.j || 0, cars: o.cars.concat(back.get(id) || []) };
+            if (this.biz) this.biz.packOwn(o, own[id]);          // (upgrades, manager, stock, the chart)
         }
-        return { v: 1, clock: Math.round(this.clock * 1000) / 1000, slept: Math.round(this.sleptAt * 1000) / 1000, next: Number.isFinite(this.nextTrouble) ? Math.round(this.nextTrouble * 100) / 100 : null, own };
+        const out = { v: 1, clock: Math.round(this.clock * 1000) / 1000, slept: Math.round(this.sleptAt * 1000) / 1000, next: Number.isFinite(this.nextTrouble) ? Math.round(this.nextTrouble * 100) / 100 : null, own };
+        if (this.biz) out.biz = this.biz.serialize();
+        return out;
     }
 
     // A save without the key (an older game, or a new one): nothing owned.
@@ -253,11 +272,13 @@ export class Property {
                 if (s.type === 'biz') o.c = num(q.c, 0, this.cap(s, o), 0);
                 else { o.t = 0; o.b = 0; }
                 if (s.type === 'home' && Array.isArray(q.cars)) for (const c of q.cars) { const r = cleanCar(c); if (r && o.cars.length < s.slots) o.cars.push(r); }
+                if (s.type === 'biz' && this.biz) this.biz.unpackOwn(q, o);     // (a save from before the empire: none of it, the defaults)
                 this.own[id] = o;
             }
             const anyBiz = Object.keys(this.own).some((id) => this.byId.get(id).type === 'biz');
             this.nextTrouble = anyBiz ? (Number.isFinite(nx) ? Math.max(nx, this.clock + 2) : this.clock + rnd(TROUBLE_FIRST)) : Infinity;
         }
+        if (this.biz) this.biz.load(d && typeof d === 'object' ? d.biz : null);
         for (const s of this.sites) { s.ver++; this.blipOf(s); }
         this.nearT = 0;
     }
@@ -284,6 +305,7 @@ export class Property {
             b.cat = 'property'; b.icon = biz ? 'till' : 'house'; b.color = o.w === this.game.who ? '#6dffb0' : '#9fd8c0';
             b.label = `${s.name} (${this.ownerText(o)})`;
             b.kind = biz ? `${this.whoName(o.w)}'s business: ${s.label.toLowerCase()}, collect its takings here` : `${this.whoName(o.w)}'s home: sleep, garage, locker, wardrobe`;
+            if (biz && this.biz) this.biz.blipOf(s, o, b);     // (the legend's "Your businesses", a raid in red)
         }
     }
     blips(out) {
@@ -439,7 +461,9 @@ export class Property {
                 else if (game.ui.toast) game.ui.toast(text, { icon: 'cash', key: 'propfull', secs: 4 });
             }
         }
-        if (this.clock >= this.nextTrouble) this.tryTrouble();
+        // (with the business empire its raids take the place of the old trouble: business/raids.js)
+        if (this.biz) this.biz.second(game);
+        else if (this.clock >= this.nextTrouble) this.tryTrouble();
         if (game.phone && !this.phoneDone) this.phoneApp();
     }
 
@@ -470,7 +494,8 @@ export class Property {
                     case 'take': { const r = o ? this.takeCar(s, o, Number(d.v)) : 'Not yours'; if (note(r)) { g.panel.close(); return 'closed'; } return null; }
                     case 'ammo': this.restock(d.v); return null;
                     case 'wardrobe': g.panel.close(); this.wardrobe(); return 'closed';
-                    default: return null;
+                    case 'job2': g.panel.close(); this.startJob(s.id, Number(d.v) || 0); return 'closed';
+                    default: return this.biz ? this.biz.act(s, d, note) : null;      // (upgrades, the manager)
                 }
             },
         });
@@ -513,6 +538,7 @@ export class Property {
             }
             h += `</div><h3>The job: ${esc(J.title.toLowerCase())}</h3><p>${esc(J.what)} (you need ${NEED[s.vehicle]}). Done in time, the takings are half as much again for a game day${this.boosted(o) ? ' (doing it again now starts the day afresh)' : ''}. Jobs done: ${o.j || 0}.</p>`;
             h += `<div class="opts">${btn('job', s.id, `Start: ${esc(J.title.toLowerCase())}`, 0, g.money)}</div>`;
+            if (this.biz) h += this.biz.panelHtml(s, o);       // (the five upgrades, the manager, a second job)
             return h + '</div>';
         }
         // a home
@@ -733,7 +759,7 @@ export class Property {
 
     // ------------------------------------------------------------------ the job
     // Runs as the game's current activity (no race or mission beside it; E gives up).
-    startJob(id) {
+    startJob(id, which = 0) {
         const g = this.game, s = this.byId.get(id), o = this.own[id], A = g.activities;
         const say = (t) => { g.ui.message(t, 3); return t; };
         if (!s || s.type !== 'biz' || !o) return say('You do not own it');
@@ -741,12 +767,13 @@ export class Property {
         if (!A || A.current) return say('Finish what you are doing first');
         if (g.missions && g.missions.current) return say('Not during a mission');
         if (g.police && g.police.wanted > 0) return say('Not with the police after you');
-        const J = s.job, self = this;
+        const J = (s.jobs && s.jobs[which]) || s.job, self = this;
         const j = this.job = {
-            kind: 'propjob', site: s, mode: J.mode, need: s.vehicle, legs: null, i: -1, time: 0, limit: 0, target: null, wreck: null, text: '', hudT: 0,
+            kind: 'propjob', site: s, J, which, mode: J.mode, need: J.need || s.vehicle, legs: null, i: -1, time: 0, limit: 0, target: null, wreck: null, text: '', hudT: 0,
             blip: { size: 6, edge: true, cat: 'objective', color: '#ffc837', kind: `${s.name}: ${J.title.toLowerCase()}` },
             update(dt) { self.updateJob(this, dt); },
-            blips(out) { const L = this.target; if (!L) return; const b = this.blip; b.x = L.x; b.z = L.z; b.label = L.label; out.push(b); },
+            // (a stolen car is searched for: the marker is the middle of the area until it is close)
+            blips(out) { const L = this.target; if (!L) return; const b = this.blip; const hid = L.search && !L.seen; b.x = hid ? L.sx : L.x; b.z = hid ? L.sz : L.z; b.size = hid ? 14 : 6; b.label = L.label; out.push(b); },
             onEnd() { self.endJob(this); },
         };
         j.legs = this.legsFor(s, J);
@@ -754,6 +781,7 @@ export class Property {
         A.current = j;
         A.setMarkersVisible(false);
         g.ui.big(J.title.toUpperCase(), 2);
+        if (g.audio && g.audio.beep) g.audio.beep(1);
         g.ui.message(`${J.what}.`, 4);
         return true;
     }
@@ -788,6 +816,29 @@ export class Property {
             return a && b ? [leg(a, J.a), leg(b, J.b)] : null;
         }
         if (J.mode === 'wreck') { const a = this.spotNear(s.kx, s.kz, 300, 800); return a ? [leg(a, J.a, { r: 14, stop: false, wreckAt: true, yaw: a.yaw }), { ...home, inWreck: true }] : null; }
+        // (round 11) promote: stop at three corners; stolen: a car hidden somewhere in a marked
+        // area, driven back; tour: round points on the water and back
+        if (J.mode === 'promote') {
+            const out = [];
+            let px = s.kx, pz = s.kz;
+            for (let k = 0; k < (J.stops || 3); k++) { const a = this.spotNear(px, pz, 220, 650); if (!a) return null; out.push(leg(a, `${J.a} (${k + 1} of ${J.stops || 3})`, { r: 10, speed: 9 })); px = a.x; pz = a.z; }
+            return out;
+        }
+        if (J.mode === 'stolen') {
+            const a = this.spotNear(s.kx, s.kz, 350, 900);
+            if (!a) return null;
+            const ang = Math.random() * Math.PI * 2, off = 25 + Math.random() * 35;
+            return [leg(a, J.a, { r: 14, stop: false, wreckAt: true, clean: true, search: 70, sx: a.x + Math.cos(ang) * off, sz: a.z + Math.sin(ang) * off, seen: false, yaw: a.yaw, base: 70 }), { ...home, inWreck: true, label: `Back to ${s.name}` }];
+        }
+        if (J.mode === 'tour') {
+            const base = this.waterNear(s.bx, s.bz, 0, 160, -0.8) || this.waterNear(s.x, s.z, 0, 280, -0.8);
+            if (!base) return null;
+            const out = [];
+            let px = base.x, pz = base.z;
+            for (let k = 0; k < (J.stops || 3); k++) { const a = this.waterNear(px, pz, 220, 520, -0.8); if (!a) return null; out.push(leg(a, `${J.a} (${k + 1} of ${J.stops || 3})`, { r: 30, stop: false, speed: 7 })); px = a.x; pz = a.z; }
+            out.push(leg(base, `Back to ${s.name}`, { r: 40, stop: false, speed: 7 }));
+            return out;
+        }
         if (J.mode === 'boat') {
             const base = this.waterNear(s.bx, s.bz, 0, 140, -1.5) || this.waterNear(s.x, s.z, 0, 260, -1.5);
             const a = base && this.waterNear(base.x, base.z, 450, 1100, -2.5);
@@ -813,18 +864,20 @@ export class Property {
         const dist = Math.hypot(L.x - P.x, L.z - P.z);
         j.limit = Math.round((L.base || 35) + dist / L.speed);
         if (L.wreckAt && !j.wreck) {
-            // the wreck waits at the kerb: on loan to the job (taking it is no theft)
-            const car = this.spawnFrom({ kind: WRECKS[Math.floor(Math.random() * WRECKS.length)], paint: [0x6b6f76, 0x7a5a3a, 0x8a8f96, 0x4d5a4a][Math.floor(Math.random() * 4)], finish: 'gloss', rim: 'steel', rimColor: 0x4a4e54, tint: 0.2, tune: {}, dmg: 1.1 }, { kx: L.x, kz: L.z, kyaw: L.yaw || 0 }, false);
+            // the wreck waits at the kerb: on loan to the job (taking it is no theft); a stolen car is a clean one
+            const rec = L.clean ? { kind: STOLEN[Math.floor(Math.random() * STOLEN.length)], paint: [0xc8102e, 0x0f3a8a, 0xf4f4f4, 0x111111][Math.floor(Math.random() * 4)], finish: 'metallic', rim: 'five', rimColor: 0xc8ccd0, tint: 0.4, tune: {}, dmg: 0 }
+                : { kind: WRECKS[Math.floor(Math.random() * WRECKS.length)], paint: [0x6b6f76, 0x7a5a3a, 0x8a8f96, 0x4d5a4a][Math.floor(Math.random() * 4)], finish: 'gloss', rim: 'steel', rimColor: 0x4a4e54, tint: 0.2, tune: {}, dmg: 1.1 };
+            const car = this.spawnFrom(rec, { kx: L.x, kz: L.z, kyaw: L.yaw || 0 }, false);
             car.rental = true; car.mission = true; car.awake = false;
             j.wreck = car;
         }
-        if (j.mode !== 'boat' && j.mode !== 'flight') g.activities.placeFare(L);
+        if (j.mode !== 'boat' && j.mode !== 'flight' && j.mode !== 'tour' && !L.search) g.activities.placeFare(L);
         g.ui.message(`${L.label}: ${j.limit} s`, 3.5);
     }
     updateJob(j, dt) {
         const g = this.game, A = g.activities, v = g.vehicle;
         if (g.input.consume('start')) { A.endActivity('Job given up'); return; }
-        const okVeh = v && v.type === j.need;
+        const okVeh = j.need === 'any' ? true : j.need === 'airboat' ? !!(v && v.airboat) : v && v.type === j.need;
         if (j.i < 0) {
             // not begun: in the right kind of vehicle first
             if (okVeh) this.nextLeg(j);
@@ -833,7 +886,8 @@ export class Property {
         }
         const L = j.target, P = g.playerPos();
         j.time += dt;
-        A.gpsTarget = L; A.gpsLabel = L.label;
+        if (L.search && !L.seen && j.wreck) { const w = j.wreck.group.position; if ((w.x - P.x) ** 2 + (w.z - P.z) ** 2 < 45 * 45) { L.seen = true; g.ui.message('There it is', 2.5); } }
+        A.gpsTarget = L.search && !L.seen ? { x: L.sx, z: L.sz } : L; A.gpsLabel = L.label;
         const left = j.limit - j.time;
         if (left < 0) { A.endActivity('Too late: the job is off'); return; }
         const d = Math.hypot(P.x - L.x, P.z - L.z);
@@ -849,24 +903,29 @@ export class Property {
             return;
         }
         if ((j.hudT -= dt) > 0) return;
-        const what = L.wreckAt ? (d < 25 ? 'get in the wreck' : L.label) : L.inWreck && v !== j.wreck ? 'get back in the wreck' : !okVeh ? `get back in ${NEED[j.need]}` : L.label;
-        this.jobHud(j, what, `${d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`} &middot; ${Math.max(0, Math.ceil(left))} s`);
+        const car = L.clean || (j.legs[0] && j.legs[0].clean) ? 'the car' : 'the wreck';
+        const what = L.wreckAt ? (L.search && !L.seen ? `${L.label}: it is somewhere in the circle` : d < 25 ? `get in ${car}` : L.label) : L.inWreck && v !== j.wreck ? `get back in ${car}` : !okVeh ? `get back in ${NEED[j.need]}` : L.label;
+        const dd = L.search && !L.seen ? Math.hypot(P.x - L.sx, P.z - L.sz) : d;
+        this.jobHud(j, what, `${dd < 1000 ? `${Math.round(dd)} m` : `${(dd / 1000).toFixed(1)} km`} &middot; ${Math.max(0, Math.ceil(left))} s`);
     }
     // (the panel's text is made five times a second, not every frame)
     jobHud(j, what, line) {
         j.hudT = 0.2;
-        this.game.ui.mission(`${esc(j.site.job.title.toUpperCase())} &middot; ${esc(j.site.name)}<br><span style="font-size:22px">${esc(what)}</span><br><span style="font-size:14px">${line ? `${line} &middot; ` : ''}E gives the job up</span>`);
+        this.game.ui.mission(`${esc((j.J || j.site.job).title.toUpperCase())} &middot; ${esc(j.site.name)}<br><span style="font-size:22px">${esc(what)}</span><br><span style="font-size:14px">${line ? `${line} &middot; ` : ''}E gives the job up</span>`);
     }
     jobDone(j) {
         const g = this.game, s = j.site, o = this.own[s.id];
+        const J = j.J || s.job;
         if (o) {
             this.settle(s, o);
             o.b = this.clock + JOB_HOURS;
             o.j = (o.j || 0) + 1;
+            if (this.biz) this.biz.jobDone(s, o, J);          // (fresh stock after a raid, the business's own count)
         }
+        if (J.reward) g.money += J.reward;
         g.ui.big('JOB DONE', 2.2);
         if (g.audio) g.audio.cash();
-        g.activities.endActivity(`${s.name}: takings up by half for a game day`);
+        g.activities.endActivity(`${s.name}: takings up by half for a game day${J.reward ? ` and ${money(J.reward)} paid` : ''}`);
         if (g.autosaveSoon) g.autosaveSoon('property');
     }
     endJob(j) {
@@ -1063,6 +1122,7 @@ export function installProperty(game) {
     const P = new Property(game);
     game.property = P;
     game.systems.push(P);
+    installBusiness(game, P, { TIERS, JOB_BOOST });       // the business empire (business/index.js): game.business
     // what the missions ask a property system for (missions.js hasProperty, giveProperty):
     // a place by its id or by its kind ('nightclub', 'boathouse', 'home' ...)
     const ALIAS = { nightclub: 'club', hangars: 'hangar', garage: 'bodyshop', house: 'home', flat: 'home' };

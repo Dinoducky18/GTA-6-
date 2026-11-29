@@ -308,6 +308,7 @@ export const FOUR_STEPS = {
             if (o.prog >= 1) {
                 if (hk && hk !== 'player') S.say(hk, 'hackDone', 3);
                 F.props.vaultOpen();
+                if (m.approach === 'loud' && g.slowmo && o.V) g.slowmo.event('vault', { x: o.V.x, y: g.world.groundAt(o.V.x, o.V.z, 500), z: o.V.z }, {});      // SLOW-MOTION MOMENTS: the vault door swings in (game/slowmo.js)
                 return 'done';
             }
         },
@@ -504,6 +505,13 @@ export const FOUR_STEPS = {
             const pl = plan.planted && Number.isFinite(plan.planted.x) ? plan.planted : null;
             o.swap = pl ? { x: pl.x, z: pl.z, yaw: pl.yaw, kind: pl.kind, paint: pl.paint } : (M.where.resolve(h.plant, { points: m.points }, `${h.id}:plant`) || null);
             if (o.swap && !pl) { const k = M.where.kerb(o.swap.x, o.swap.z, 'kerb', 200); if (k) Object.assign(o.swap, { x: k.x, z: k.z, yaw: k.yaw }); }
+            // GETAWAY FIX (round 9): a switch point too far to reach (the place rule can resolve kilometres off,
+            // in another district) is replaced by a kerb 450 to 700 m from the bank, away from the police
+            { const c0 = G.car ? G.car.group.position : g.playerPos();
+                if (o.swap && Math.hypot(o.swap.x - c0.x, o.swap.z - c0.z) > 1500) {
+                    const p2 = F.awayFromPolice(c0, 450 + Math.random() * 250), k2 = M.where.kerb(p2.x, p2.z, 'kerb', 150) || p2;
+                    o.swap = { x: k2.x, z: k2.z, yaw: k2.yaw || 0, kind: o.swap.kind, paint: o.swap.paint }; m.swapMoved = true;
+                } }
             o.drop = M.where.resolve(h.drop, { points: m.points }, `${h.id}:drop`) || null;
             if (o.drop) { const k = M.where.kerb(o.drop.x, o.drop.z, 'kerb', 200); if (k) o.drop = { x: k.x, z: k.z }; }
             G.mode = 'escape'; G.aiDrives = !F.playerDrives();
@@ -513,6 +521,8 @@ export const FOUR_STEPS = {
             o.stars0 = g.police ? g.police.wanted : 0;
             o.t = 0;
             m.escapeStats = { stars0: o.stars0, dmg: 0, lostT: null, t: 0 };
+            // GETAWAY FIX (round 9): at most three patrol cars chase the crew's car at once; the rest search (ai/police.js)
+            if (g.police) g.police.pursuitCap = 3;
             F.say('driver', 'driveGo');
         },
         update(M, m, o, dt) {
@@ -523,6 +533,9 @@ export const FOUR_STEPS = {
             G.aiDrives = !F.playerDrives();
             const c = car.group.position, w = g.police ? g.police.wanted : 0;
             m.escapeStats.dmg = (car.damage || 0) - o.dmg0; m.escapeStats.t = o.t;
+            // GETAWAY FIX (round 9): while the AI drives, its bumps into patrol cars do not raise the stars above the escape's own
+            if (o.t < 3) o.capStars = Math.max(o.capStars || 0, w, o.stars0, o.stars || 0);      // (the level the escape started at, in its first seconds)
+            else if (G.aiDrives && w > o.capStars && g.crimes) g.crimes.setWanted(o.capStars, '', { quiet: true });
             if (w === 0 && m.escapeStats.lostT === null) { m.escapeStats.lostT = o.t; F.say('driver', 'driveLost'); }
             if (o.phase === 'run') {
                 if (!o.swap) { o.phase = 'lose'; this.toDrop(M, m, o); return; }
@@ -545,6 +558,11 @@ export const FOUR_STEPS = {
                 return;
             }
             if (o.phase === 'swapping') { M.note('Into the switch car'); return; }
+            // GETAWAY FIX (round 9): in the switch car and out of their sight for 18 s: they have lost you
+            if (o.swapDone && w > 0 && g.police) {
+                o.unseenAfter = g.police.seen ? 0 : (o.unseenAfter || 0) + dt;
+                if (o.unseenAfter > 18 && g.crimes) { g.crimes.clearWanted('They lost the car', {}); m.escapeStats.autoLost = o.t; return; }
+            }
             // lose the police, then the drop
             if (!o.drop) return w === 0 ? 'done' : undefined;
             const atDrop = dist(c, o.drop) < 18;
@@ -561,6 +579,7 @@ export const FOUR_STEPS = {
             M.note('To the drop');
             if (atDrop) { m.dropped = true; return 'done'; }
         },
+        end(M) { const g = M.game; if (g.police) g.police.pursuitCap = null; },      // (GETAWAY FIX: every patrol car may chase again)
         toDrop(M, m, o) {
             const F = M.four, G = F.getaway;
             if (!o.drop) return;

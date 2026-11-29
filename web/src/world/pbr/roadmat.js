@@ -7,6 +7,7 @@ import { RL, RL_LAYERS } from '../textures.js';
 import { WORLD } from '../plan.js';
 import { ZONE_GLSL } from './zones.js';
 import { pbrInject, surfUniforms, surfDefines } from './inject.js';
+import { detailUniforms, DETAIL_GLSL, POM_GLSL } from './detail.js';     // (round 9: near detail)
 
 // The tint that brings a "gray" texture set (average mid grey) to a colour.
 export function grayTint(hex, k = 1) {
@@ -42,9 +43,9 @@ export function pbrGroundMaterial(P, markTex) {
         key: 'ground',
         // lit by the game's own chunk: a film of water as a second layer, the mirror image of the street in it
         lighting: { coat: true, wet: true, planar: 'vPW' },
-        defines: { ...surfDefines(P), L_OLD: L.asphaltOld },
+        defines: { ...surfDefines(P), L_OLD: L.asphaltOld, R_COBBLE: RL.COBBLE },
         uniforms: {
-            ...surfUniforms(P), uMark: { value: markTex }, uZone: { value: P.zones.zoneTex },
+            ...surfUniforms(P), ...detailUniforms(), uMark: { value: markTex }, uZone: { value: P.zones.zoneTex },
             uGL: { value: lay }, uGT: { value: tint }, uWalk: { value: walk }, uWet: mat.userData.uWet,
             uWorld: { value: new THREE.Vector4(WORLD.x0, WORLD.z0, WORLD.x1 - WORLD.x0, WORLD.z1 - WORLD.z0) },
         },
@@ -53,7 +54,9 @@ export function pbrGroundMaterial(P, markTex) {
         fragDecl: /* glsl */`
             uniform highp sampler2DArray uMark; uniform sampler2D uZone;
             uniform vec4 uGL[${RL_LAYERS}]; uniform vec3 uGT[${RL_LAYERS}]; uniform vec4 uWalk[7]; uniform float uWet; uniform vec4 uWorld;
-            varying float vLayer; varying vec2 vRUv;`,
+            varying float vLayer; varying vec2 vRUv;
+            ${DETAIL_GLSL}
+            ${POM_GLSL}`,
         fragCode: /* glsl */`
             float Lr = floor(vLayer + 0.5);
             vec4 gq = uGL[int(Lr)];
@@ -68,6 +71,8 @@ export function pbrGroundMaterial(P, markTex) {
             vec2 wuv = vert ? vec2(vPW.x + vPW.z, vPW.y) : vPW.xz;
             vec2 uv = wuv / tile;
             vec2 gdx = dFdx(uv), gdy = dFdy(uv);
+            // (round 9) paving, pavers and cobbles near the camera: parallax occlusion (stones stand up from their joints)
+            if (!vert && (gq.z > 1.5 || abs(Lr - float(R_COBBLE)) < 0.5)) uv = nhPom(layer, uv, gdx, gdy, tile, vPW);
             Surf s = surf(layer, uv, gdx, gdy);
             vec4 slow = texture2D(uPN, vPW.xz / 310.0);
             vec4 mid = texture2D(uPN, vPW.zx / 47.0 + 0.31);
@@ -116,6 +121,8 @@ export function pbrGroundMaterial(P, markTex) {
             diffuseColor.rgb *= c;
             pbrRough = rgh;
             pbrAO = mix(1.0, s.ao, 0.8 * (1.0 - puddle));
+            // (round 9) the fine grain of the aggregate or the paving's pores near the camera, faded out by 40-50 m
+            if (!vert) { float detCav = 1.0; s.n = nhDetailN(s.n, wuv / 0.7, asph > 0.5 ? 0.0 : 1.0, 0.7, nhDetW(vPW) * (1.0 - puddle), vPW, detCav); pbrAO *= detCav; }
             vec3 N = normalize(vNW);
             pbrN = vert ? N : surfWorld(s.n, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0), N, 1.0 - 0.7 * puddle);
             if (uWet > 0.0 && !vert) {

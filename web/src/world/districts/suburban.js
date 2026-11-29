@@ -196,7 +196,8 @@ export function suburbanGenerators(G) {
         }
         if (fs.length && rng.chance(0.2)) {
             const F = frame(r, fs[0]), u = rng.float(-F.L / 2 + 3, F.L / 2 - 3), x = wx(F, u, 1.2), z = wz(F, u, 1.2);
-            if (free(x, z, 0.3)) { cyl(x, H(x, z), z, 0.06, 3.0, 0x3a3a3a, { collide: false, kind: 3 }); lplain(F, u, 1.6, 1.2, 0.08, H(x, z) + 2.7, 0.8, 0xf2f2f2); }
+            // (the board is 0.4 m out from the pole: an arm joins them, or the board hangs in the air)
+            if (free(x, z, 0.3)) { cyl(x, H(x, z), z, 0.06, 3.0, 0x3a3a3a, { collide: false, kind: 3 }); lplain(F, u, 1.6, 1.2, 0.08, H(x, z) + 2.7, 0.8, 0xf2f2f2); lplain(F, u, 1.38, 0.08, 0.4, H(x, z) + 2.95, 0.08, 0x3a3a3a); }
         }
     }
 

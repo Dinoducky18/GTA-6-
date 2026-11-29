@@ -9,6 +9,8 @@
 //             against the ground under the wheels, the lowest point of the body, the tyres, for how long
 //   spawn     put on a slope and on a crest by place() (the game's spawn and teleport), the first two seconds
 //   cruise    along the runway at 12 and 24 m/s, then full brake: roll and pitch, and level again after
+//   straight  the player's car held at 50, 100, 150 km/h by the throttle alone, the steering keys released (and one
+//             tap let go): roll of the body, of the drawn car and of the camera over 10 s (each under 0.5 deg)
 //   turns     constant turns at 8, 15 and 24 m/s on a flat field: lean against lateral acceleration
 //   hills     the steepest roads driven up and down, over their crests, through junctions that lie on a slope
 //   verge     off the road over the kerb onto the verge, the sand and into shallow water, and back
@@ -421,6 +423,67 @@ part('cruise', 'along the runway: 12 m/s, then 24 m/s, then full brake: roll and
         limit(!o.fastN || (Math.abs(o.fastRoll) < 1 && Math.abs(o.slowRoll) < 1), `${o.kind} driving straight: roll ${f2(o.slowRoll)} and ${f2(o.fastRoll)} deg (want under 1)`);
         limit(!o.brakeN || Math.abs(o.brakePitch) <= 3.2, `${o.kind} braking: pitch ${f2(o.brakePitch)} deg (want up to 3)`);
         limit(o.afterSpeed > 0.5 || (Math.abs(o.afterPitch) < 1 && Math.abs(o.afterRoll) < 1), `${o.kind} stopped after braking: pitch ${f2(o.afterPitch)}, roll ${f2(o.afterRoll)} deg`);
+    }
+});
+
+// ====================================================================== straight ("as I am driving straight, it leans")
+// The player's car on the runway, held at 50, 100 and 150 km/h by the throttle alone; the steering is the real keyboard's:
+// nothing pressed, or the right-steer key tapped once (0.15 s) and let go. For 10 s at speed: the roll of the body against
+// the ground under its wheels (physics), the roll of the car as it is drawn (its group in the world, the body mesh in it),
+// the roll of the camera, the steering angle the car is left with, and how far it drifts to the side.
+part('straight', 'driven straight on the runway at 50, 100 and 150 km/h, steering keys released (and one tap let go): roll of the body, of the drawn car and of the camera', async () => {
+    const out = [];
+    const KINDS = process.env.NH_KINDS ? ALL : ['saloon', 'hatch', 'suv', 'muscle', 'van', 'pickup'];
+    for (const kind of KINDS) for (const kmh of [50, 100, 150]) for (const tap of [false, true]) {
+        await page.evaluate(({ kind, kmh }) => {
+            const T = window.__T, R = window.__NH.world.content.landmarks.runway;
+            const L = T.SL = { x: R.x0 + 12, z: R.z, dx: 1, dz: 0 };
+            for (let d = -10; d < 1500; d += 12) T.clear(L.x + d, L.z, 14);
+            T.SV = T.use(kind, L.x, R.y, L.z, Math.atan2(L.dx, L.dz));
+            T.ST = { speed: kmh / 3.6, rec: null };
+            // the throttle and brake only: the steering stays the keyboard's own
+            T.drive = (veh) => { if (!veh) return {}; const vF = veh.forwardSpeed ? veh.forwardSpeed() : veh.speed; return { throttle: T.clamp((T.ST.speed - vF) * 0.8, 0, 1), brake: T.clamp((vF - T.ST.speed) * 0.5, 0, 0.6) }; };
+        }, { kind, kmh });
+        await page.evaluate(() => window.__T.wait(1.2));
+        if (process.env.NH_DEBUG) console.log('  straight debug:', JSON.stringify(await page.evaluate(() => { const g = window.__NH, T = window.__T, v = T.SV; return { mode: g.mode, same: g.vehicle === v, state: g.state, inp: g.input.state.throttle, ctl: v.controls.throttle, speed: v.speed, gear: v.gear, awake: v.awake, soft: T.softOf(v), drive: !!T.drive }; })));
+        // up to speed
+        // (or 25 s of the game's clock: the speed it holds then is the one measured, the table says which)
+        await page.evaluate(() => { window.__T.ST.t0 = window.__NH.realTime; });
+        await page.waitForFunction(() => { const T = window.__T; return T.SV.speed > T.ST.speed - 0.8 || T.alongOf(T.SL, T.SV) > 900 || window.__NH.realTime - T.ST.t0 > 25; }, null, { timeout: LONG, polling: 50 });
+        if (tap) { await page.keyboard.down('KeyD'); await page.evaluate(() => window.__T.wait(0.15)); await page.keyboard.up('KeyD'); await page.evaluate(() => window.__T.wait(0.8)); }
+        const r = await page.evaluate(async () => {
+            const T = window.__T, G = window.__G, g = window.__NH, v = T.SV, L = T.SL, V3 = g.camera.position.constructor;
+            const D = 180 / Math.PI, q = new g.camera.quaternion.constructor(), a = new V3(), b = new V3();
+            const rollOf = (obj) => { obj.getWorldQuaternion(q); a.set(1, 0, 0).applyQuaternion(q); b.set(0, 1, 0).applyQuaternion(q); return Math.atan2(a.y, b.y) * D; };
+            const acc = { n: 0, phys: 0, physMax: 0, mesh: 0, meshMax: 0, cam: 0, camMax: 0, steer: 0, steerMax: 0, lat0: null, lat: 0, speed: 0 };
+            const add = (k, x) => { acc[k] += x; if (Math.abs(x) > Math.abs(acc[k + 'Max'])) acc[k + 'Max'] = x; };
+            await T.run((t, f) => {
+                if (f % 3) return;
+                const m = G.measure(v, { body: false });
+                add('phys', m.roll);
+                add('mesh', rollOf(v.body || v.group));
+                add('cam', rollOf(g.camera));
+                add('steer', (v.steerAngle || 0) * D);
+                const lat = -(v.pos.x - L.x) * L.dz + (v.pos.z - L.z) * L.dx;
+                if (acc.lat0 === null) acc.lat0 = lat;
+                acc.lat = lat - acc.lat0; acc.speed += v.speed; acc.n++;
+                if (t > 10 || T.alongOf(L, v) > 1450) return true;
+            }, 12);
+            const n = Math.max(1, acc.n);
+            // (the runway is level across: the drawn car's and the camera's roll against the world are their roll against it)
+            return { n, soft: T.softOf(v), phys: acc.phys / n, physMax: acc.physMax, mesh: acc.mesh / n, meshMax: acc.meshMax, cam: acc.cam / n, camMax: acc.camMax, steer: acc.steer / n, steerMax: acc.steerMax, drift: acc.lat, speed: acc.speed / n * 3.6, ctlSteer: v.controls.steer, inSteer: g.input.state.steer };
+        });
+        r.kind = kind; r.kmh = kmh; r.tap = tap;
+        out.push(r); rows.push({ part: 'straight', ...r });
+        await page.evaluate(() => { window.__T.drive = () => ({ throttle: 0, brake: 1, steer: 0, handbrake: 1 }); });
+    }
+    table(['model', 'km/h', 'held km/h', 'steer key', 'soft', 'body roll avg', 'max', 'drawn roll avg', 'max', 'camera roll avg', 'max', 'wheel angle deg', 'drift m in 10 s'],
+        out.map((o) => [o.kind, String(o.kmh), f1(o.speed), o.tap ? 'tapped' : 'released', o.soft ? 'yes' : 'no', f2(o.phys), f2(o.physMax), f2(o.mesh), f2(o.meshMax), f2(o.cam), f2(o.camMax), f2(o.steer), f2(o.drift)]));
+    for (const o of out) {
+        const tag = `${o.kind} ${o.kmh} km/h ${o.tap ? 'after a tap' : 'keys released'}`;
+        if (Math.abs(o.phys) > 0.5) problems.push(`straight: ${tag}: the body rolls ${o.phys.toFixed(2)} deg on average (want under 0.5)`);
+        if (Math.abs(o.mesh) > 0.5) problems.push(`straight: ${tag}: the drawn car rolls ${o.mesh.toFixed(2)} deg on average (want under 0.5)`);
+        if (Math.abs(o.cam) > 0.5) problems.push(`straight: ${tag}: the camera rolls ${o.cam.toFixed(2)} deg on average (want under 0.5)`);
     }
 });
 

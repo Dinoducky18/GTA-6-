@@ -645,9 +645,11 @@ export class Missions {
             if ((P.x - mk.x) ** 2 + (P.z - mk.z) ** 2 > (mk.r + 1) ** 2 || Math.abs(P.y - mk.y) > 6) continue;
             const d = mk.def, why = this.why(d);
             const giver = CAST[d.giver] ? CAST[d.giver].name : '';
-            if (d.kind === 'heist') this.prompt(`E: ${d.name}: the planning board (${giver})`, () => this.board(d.id));
+            // (CREW HEIST LABELS, game/crewcall.js: "Crew heist" or "Heist" in front)
+            const tg = this.heistTag ? this.heistTag(d) : null;
+            if (d.kind === 'heist') this.prompt(`E: ${tg ? `${tg.tag} · ` : ''}${d.name}: the planning board (${giver})`, () => this.board(d.id));
             else if (why) { if (g.crimes) g.crimes.offer({ text: `${d.name}: ${why}`, pri: 5 }); else g.ui.hint(`${d.name}: ${why}`); }
-            else this.prompt(`E: ${d.name} (${giver}${d.kind === 'setup' ? ', heist set-up' : ''})`, () => this.start(d.id));
+            else this.prompt(`E: ${d.name} (${giver}${d.kind === 'setup' ? `, ${tg ? tg.kind.toLowerCase() : 'heist set-up'}` : ''})`, () => this.start(d.id));
             break;
         }
     }
@@ -841,10 +843,13 @@ export class Missions {
             const d = mk.def, heist = d.kind === 'heist';
             const giver = CAST[d.giver] ? CAST[d.giver].name : '';
             const who = d.who ? ` · for ${d.who.map((i) => PLAYERS[i]).join(' or ')}` : '';
-            out.push({ x: mk.x, z: mk.z, color: heist ? '#ffc23a' : d.kind === 'setup' ? '#ff9ecb' : '#ff3d9a', size: 5, cat: heist ? 'heist' : 'mission', icon: heist ? 'cash' : 'star', label: d.name, kind: `${heist ? 'heist' : d.kind === 'setup' ? 'heist set-up' : d.kind === 'story' ? 'story mission' : 'side job'}: ${giver}${who}` });
+            // (CREW HEIST LABELS, game/crewcall.js: a crew heist is sky blue with a crew icon, in a map category of its own)
+            const tg = this.heistTag ? this.heistTag(d) : null;
+            if (heist && tg) { out.push({ x: mk.x, z: mk.z, color: tg.color, size: 5, cat: tg.cat, icon: tg.icon, label: `${tg.tag}: ${d.name}`, kind: `${tg.kind.toLowerCase()}: ${giver}${who}${tg.crew ? ' · call your crew in (phone: Crew)' : ''}` }); continue; }
+            out.push({ x: mk.x, z: mk.z, color: heist ? '#ffc23a' : d.kind === 'setup' ? '#ff9ecb' : '#ff3d9a', size: 5, cat: heist ? 'heist' : 'mission', icon: heist ? 'cash' : 'star', label: d.name, kind: `${heist ? 'heist' : d.kind === 'setup' ? (tg ? tg.kind.toLowerCase() : 'heist set-up') : d.kind === 'story' ? 'story mission' : 'side job'}: ${giver}${who}` });
         }
     }
-    legend() { return '<span style="color:#ff3d9a">&#9679;</span> missions &nbsp; <span style="color:#ffc23a">&#9679;</span> heists &nbsp; '; }
+    legend() { return `<span style="color:#ff3d9a">&#9679;</span> missions &nbsp; <span style="color:#ffc23a">&#9679;</span> heists &nbsp; ${this.heistTag ? '<span style="color:#00abeb">&#9679;</span> crew heists &nbsp; ' : ''}`; }      // (crew heists: game/crewcall.js)
 }
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

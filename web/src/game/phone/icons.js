@@ -57,6 +57,7 @@ export const APP_META = {
     jobs: ['Jobs', 'flag', '#ffd36b', '#e09a17'],
     wardrobe: ['Wardrobe', 'hanger', '#e7a8ff', '#9b4fd1'],
     property: ['Property', 'house', '#ff8a6b', '#d4403a'],
+    business: ['Businesses', 'stats', '#00abeb', '#051a53'],     // (round 11: game/business/phone.js)
 };
 
 // An app's lettering on the home screen (internal id -> name; an app another piece adds keeps its own).

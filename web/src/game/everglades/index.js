@@ -70,6 +70,8 @@ export function installEverglades(game) {
     EV.inSwamp = (x, z) => (plan.swampAt ? plan.swampAt(x, z) : 0);
     const flora = EV.flora = new SwampFlora(W, game.scene, game.quality);
     game.systems.push(flora);
+    // [r9 view] the grass, the far marsh and the lily pads culled per instance by the camera (and occlusion) like the city's kinds (render/instcull.js)
+    if (game.post && game.post.culler) for (const m of [flora.near, flora.far, flora.lily]) game.post.culler.add(m);
     const splashes = EV.splashes = new Splashes(game.scene);
     EV.splash = (x, y, z, n, k, vx, vz) => splashes.emit(x, y, z, n, k, vx, vz);
     const q = game.applySettings ? game.applySettings.bind(game) : null;

@@ -62,7 +62,7 @@ export const GPU_BUSY = 0.85;       // ... over this share: the chip
 // step sets. Several steps on: the lowest of each knob. soft: 2 = as the settings say, 1 = the
 // player's car only, 0 = none (the cheap crumple model takes over). walls: the buildings' wall
 // and roof detail (world/pbr/facade.js uDetail), stream: the world chunks built per frame.
-export const KNOBS = { shadows: 1, res: 1, draw: 1, veg: 1, walls: 1, refl: 1, post: 1, fx: 1, soft: 2, hair: 1, people: 1, traffic: 1, glass: 1, interiors: 1, weather: 1, rate: 1, stream: 1 };
+export const KNOBS = { shadows: 1, res: 1, draw: 1, veg: 1, walls: 1, refl: 1, post: 1, fx: 1, soft: 2, hair: 1, people: 1, traffic: 1, glass: 1, interiors: 1, weather: 1, rate: 1, stream: 1, extras: 1 };
 
 // Every step there is. kind: what it saves, the graphics chip's time ('gpu') or the main
 // thread's ('cpu'). after: the share of a frame's cost on the reference machine (an Intel HD 620
@@ -70,6 +70,9 @@ export const KNOBS = { shadows: 1, res: 1, draw: 1, veg: 1, walls: 1, refl: 1, p
 // draw calls, triangles, script times and pixel counts, used only for how many steps to take at
 // once and whether a step back fits. deep: gentle takes it only when the chip's time proves it.
 export const STEPS = {
+    // (round 9) the near extras that temporal upscaling's saving paid for (world/pbr/post.js: decals, parallax, contact
+    // occlusion, denser near grass, the sharper wet-road mirror): the first thing given back
+    extras: { kind: 'gpu', text: 'near-camera extras off (decals, parallax, contact shadows, denser grass)', set: { extras: 0 }, after: 0.95 },
     shadows: { kind: 'gpu', text: 'shadows off', set: { shadows: 0 }, after: 0.84 },
     res85: { kind: 'gpu', text: 'picture 85 % of its size', set: { res: 0.85 }, after: 0.85 },
     res70: { kind: 'gpu', text: 'picture 70 % of its size', set: { res: 0.7 }, after: 0.84 },
@@ -101,7 +104,10 @@ export const LEVELS = LADDER.length;
 // gentle: the chip's ladder (the least seen first: 85 % of the picture with a sharpened upscale is
 // hard to tell from 100 %; shadows are the most seen and come late) and the main thread's (the
 // player's car keeps its soft body: 'soft0' is not on it)
-export const GPU_ORDER = ['res85', 'post', 'veg', 'res70', 'draw', 'shadows', 'res55', 'near', 'walls', 'res45', 'res40'];
+export const GPU_ORDER = ['extras', 'res85', 'post', 'veg', 'res70', 'draw', 'shadows', 'res55', 'near', 'walls', 'res45', 'res40'];
+// (round 9) with temporal upscaling on, the resolution steps are a lower upscaling level (Quality 77 % x 0.85 = 65 %:
+// Balanced; x 0.7 = 54 %: about Performance) and come before anything is taken from the world
+export const GPU_ORDER_UPSCALED = ['extras', 'res85', 'res70', 'post', 'veg', 'draw', 'shadows', 'res55', 'near', 'walls', 'res45', 'res40'];
 export const CPU_ORDER = ['fx', 'soft1', 'hair', 'crowd', 'stream', 'weather', 'interiors', 'crowd2', 'half'];
 export const GENTLE_LEVELS = GPU_ORDER.length + CPU_ORDER.length;
 // (kept for the readers of round 7: the estimated saving of each strict level)
@@ -354,9 +360,10 @@ export class FloorGovernor {
 
     // the next step of a ladder that may be taken now ('' when there is none)
     nextOf(kind, sure) {
-        const order = kind === 'gpu' ? GPU_ORDER : CPU_ORDER;
+        const order = kind === 'gpu' ? (this.upscaled ? GPU_ORDER_UPSCALED : GPU_ORDER) : CPU_ORDER;
         for (const id of order) {
             if (this.taken.includes(id)) continue;
+            if (id === 'extras' && !this.extrasLive) continue;      // (round 9: only while the game draws them)
             if ((this.noHelp[id] || 0) > this.t) continue;
             const s = STEPS[id];
             // under 70 % of the picture (and the other deep steps): only with the chip's time proving it is the chip,

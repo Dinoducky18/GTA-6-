@@ -840,10 +840,20 @@ export class Plan {
         const a = hm[k], b = hm[k + 1], c = hm[k + HM_NX], d = hm[k + HM_NX + 1];
         return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
     }
-    // Ground height (terrain only), with the slope written into out if given.
+    // Ground height (terrain only): the ground as it is drawn. The terrain's mesh (terrain.js) cuts each 4 m cell
+    // into two triangles along the diagonal from (i + 1, j) to (i, j + 1); a blend of the four corners (heightRaw)
+    // is up to 0.8 m off that surface on a steep bank (an embankment, a hillside), and what was set on it stood in
+    // the air there (test/floating.mjs). heightRaw stays as it was for the map's own making.
     heightAt(x, z) {
         if (x < WORLD.x0 || x > WORLD.x1 || z < WORLD.z0 || z > WORLD.z1) return -40;
-        return this.heightRaw(x, z);
+        const fx = (x - WORLD.x0) / WORLD.cell, fz = (z - WORLD.z0) / WORLD.cell;
+        let i = Math.floor(fx), j = Math.floor(fz);
+        if (i < 0) i = 0; else if (i > HM_NX - 2) i = HM_NX - 2;
+        if (j < 0) j = 0; else if (j > HM_NZ - 2) j = HM_NZ - 2;
+        const u = clamp(fx - i, 0, 1), w = clamp(fz - j, 0, 1);
+        const hm = this.hm, k = j * HM_NX + i;
+        const a = hm[k], b = hm[k + 1], c = hm[k + HM_NX], d = hm[k + HM_NX + 1];
+        return u + w <= 1 ? a + (b - a) * u + (c - a) * w : d + (c - d) * (1 - u) + (b - d) * (1 - w);
     }
     normalAt(x, z, out) {
         const e = 2;
