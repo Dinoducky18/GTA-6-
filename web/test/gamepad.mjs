@@ -97,7 +97,7 @@ const c2 = await car();
 check(c2 && Math.abs(wrap(c2.head - c1.head)) > 0.03, `the left stick steers (${c1.head.toFixed(2)} to ${c2.head.toFixed(2)})`);
 await btn(7, 0);
 await btn(10, 1); await waitFrames(4);
-const lb = await read(() => ({ rig: !!window.__NH.rig.lookBack, key: window.__NH.input.down('KeyB') }));
+const lb = await read(() => ({ rig: !!window.__NH.rig.lookBack, key: window.__NH.input.down('KeyB'), mode: window.__NH.mode }));
 await btn(10, 0); await waitFrames(3);
 check(lb.rig && lb.key, `L3 in a car looks back (${JSON.stringify(lb)})`);
 const crash0 = await read(() => window.__rumbles.length);
