@@ -141,6 +141,15 @@ export class CrewSkills {
         }
         return out;
     }
+    // A hostage (bank staff or customer) hurt on a job (owner decision, round 12). Not called yet: the
+    // bank's people cannot be shot until world/interiors/banks.js puts them on the list bullets hit.
+    // Every crew member on the job loses 5 loyalty; the police's heat (heat.js, the police session's
+    // piece) gets 20 for the county, guarded since heat.js may not be in this build.
+    hostageHurt(pos) {
+        const g = this.game, F = g.four, S = F && F.squad;
+        if (S && S.active) for (const mt of S.mates) { const r = this.rec(this.keyOf(mt)); r.loyalty = clamp(r.loyalty - 5, 0, 100); }
+        try { g.heat?.add?.(pos && Number.isFinite(pos.x) ? { x: pos.x, z: pos.z } : g.playerPos(), 20, 'hostage'); } catch (e) { /* no heat in this build */ }
+    }
     // From the job just ended (game.four): who was on it, their parts, who went down, the shares.
     record(m, pass) {
         const g = this.game, F = g.four;
