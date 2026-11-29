@@ -61,6 +61,7 @@ import { installJobs } from './jobs.js';
 import { installEverglades } from './everglades/index.js';     // the swamp in play: airboats, wading, its animals and things to do
 import { installSkills } from './skills.js';         // skills that grow with use (skills.js)
 import { installSideLife } from './sidelife.js';     // beach, street life, odd jobs, off-road park, raceway (sidelife.js)
+import { installHeat } from './heat.js';   // SBS r12 POLICE HEAT: heat per county, investigations, warrants (heat.js)
 import { installStreetEvents } from './events/index.js';   // SBS r11 street events: random events round the player, reputation (events/)
 import { installStyle } from './style.js';       // clothes shops, barbers, tattoo parlours; what the four own and wear
 import { installStores } from './stores.js';     // the real stores: Walmart, Target, Publix, Best Buy ... (stores.js, data/chains.js)
@@ -326,6 +327,7 @@ export class Game {
         installSlowMo(this);      // SLOW-MOTION MOMENTS: big moments slow the world (slowmo.js)
         installCrewCall(this);    // CREW HEIST CALLS: call people in for a crew heist, its labels (crewcall.js)
         installStreetEvents(this); // SBS r11: street events and reputation (events/; after the jobs, phone, social and stores it hooks into)
+        installHeat(this);        // SBS r12 POLICE HEAT: heat per county and investigations (heat.js; after the crimes, missions, phone, business and street events it hooks into)
         this.applyLevel();
     }
 

@@ -174,7 +174,7 @@ export class Traffic {
             // one of the models of that kind; now and then a bus, a truck, an ambulance
             { const v = VARIANTS[kind]; if (v) kind = v[Math.floor(this.rnd() * v.length)]; }
             if (this.rnd() < 0.06 && cls.lanes > 1) kind = SERVICE[Math.floor(this.rnd() * SERVICE.length)];
-            if (this.rnd() < 0.05) kind = 'police';
+            if (this.rnd() < (this.policeShare || 0.05)) kind = 'police';      // (HEAT, round 12: game/heat.js raises the share where the heat is high)
             const ag = this.makeAgent(kind, liveryOf(kind) ?? PAINTS[Math.floor(this.rnd() * PAINTS.length)], e, dir, lane, s);
             this.agents.push(ag);
             // its bodies are grown now, off the main thread, long before it comes near
