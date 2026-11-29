@@ -86,6 +86,8 @@ export function pbrGroundMaterial(P, markTex) {
                         float k2 = tile / uSI[ol].x;
                         Surf o = surf(ol, uv * k2 + 0.37, gdx * k2, gdy * k2);
                         o.c *= 0.25 * uSI[L_OLD].z / max(uSI[ol].z, 0.02);
+                        // (the worn and broken tar photos are browner than the grey asphalt: their detail, the old road's grey)
+                        o.c = mix(vec3(lum(o.c)), o.c, 0.25);
                     #else
                     float k2 = tile / uSI[L_OLD].x;
                     Surf o = surf(L_OLD, uv * k2 + 0.37, gdx * k2, gdy * k2);

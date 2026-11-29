@@ -111,7 +111,16 @@ async function measure(file, tag, full) {
         // --finish 1: the rest of the streaming at once (window.__NH_PBR.streamFinish), so that the views have every new prop
         if (full && arg('finish', '0') !== '0') {
             const t = Date.now();
-            await page.evaluate(async () => { const P = window.__NH_PBR; for (let k = 0; k < 200 && !P.streamFinish; k++) await new Promise((r) => setTimeout(r, 100)); if (P.streamFinish) await P.streamFinish(); });
+            await page.evaluate(async () => {
+                const P = window.__NH_PBR;
+                for (let k = 0; k < 200 && !P.streamFinish; k++) await new Promise((r) => setTimeout(r, 100));
+                if (!P.streamFinish) return;
+                // (the game's frames are held meanwhile: on a software renderer each one takes seconds, and every step of the reading would wait for one)
+                const raf = window.requestAnimationFrame;
+                let held = null;
+                window.requestAnimationFrame = (cb) => { held = cb; return 0; };
+                try { await P.streamFinish(); } finally { window.requestAnimationFrame = raf; if (held) raf(held); }
+            });
             log(`${tag}: the rest of the props read at once (--finish) in ${((Date.now() - t) / 1000).toFixed(1)} s`);
         }
         out.heapInPlayMB = await heap();

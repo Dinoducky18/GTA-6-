@@ -179,9 +179,10 @@ export function pbrTerrainMaterial(P, albedo, splat) {
                 // a second forest floor, mud, coastal and wet sand, coral ground and dark rock by slow fields
                 vec4 rgn = texture2D(uRegion, auv);
                 float swK = smoothstep(0.3, 0.7, rgn.r), kyK = smoothstep(0.2, 0.6, rgn.g);
-                float g2 = smoothstep(0.42, 0.62, slow.g * 0.55 + mid.b * 0.45);
+                // (the leafy turf is a lawn with fallen leaves, browner: small patches of it, tinted towards the lawn)
+                float g2 = smoothstep(0.6, 0.75, slow.g * 0.55 + mid.b * 0.45);
                 tAdd(L_GRASS, lawn * (1.0 - g2), vec3(1.25, 1.3, 1.1) * (0.85 + 0.35 * mid.r), p, pdx, pdy);
-                tAdd(L_GRASS2, lawn * g2, vec3(1.1, 1.15, 1.0) * (0.85 + 0.35 * mid.r), p, pdx, pdy);
+                tAdd(L_GRASS2, lawn * g2, vec3(0.62, 1.1, 0.5) * (0.85 + 0.35 * mid.r), p, pdx, pdy);
                 tAdd(L_DRY, sa.r * k, vec3(0.95 + 0.2 * mid.g), p, pdx, pdy);
                 float f2 = smoothstep(0.45, 0.65, slow.b * 0.5 + mid.r * 0.5);
                 tAdd(L_FOREST, sa.g * k * (1.0 - lv) * (1.0 - f2) * (1.0 - swK), vec3(1.0), p, pdx, pdy);
