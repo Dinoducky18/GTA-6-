@@ -5872,6 +5872,21 @@ Hooks: `game.business.damageAt(x, z, r, severity)` for storms; `game.reputation`
 or `{ value }` / `{ score }` / `level()`, on a 0 to 100 scale) is read when it exists, else
 the missions' standing. Test: `node web/test/business.mjs` (`--unit 1` for the tables alone).
 
+<!-- SBS r12 POLICE HEAT (sbs-r12-police): start -->
+## Police heat and investigations (`game/heat.js`, round 12)
+
+The wanted stars are the chase of the moment; heat and cases are what the police remember.
+
+| Part | What it does |
+|---|---|
+| Heat per county (0 to 100) | Crimes the police hear of, heists, bank jobs, street events that went badly and business shoot-outs add heat where they happened. It falls 18 a game day, twice as fast while lying low (no new heat and no stars for six game hours). Calm under 25, Watchful from 25 (more patrol cars, they come sooner), High from 50 (checkpoints near open cases, wary shop keepers: 30 % less in the till, the alarm sooner), Lockdown from 75 (one more patrol car in a chase, a longer search) |
+| Cases | After a crew heist, a job of The Four, a story heist or a bank robbery the police build a case, a little every game hour, from witnesses (scare them off with a gun within the hour, or bribe them), cameras (a mask makes them weak; a quiet job leaves one at most; a hacker wipes them), the getaway car (repaint it, change the plates, wreck it or leave it) and items left behind (walk back within two game hours, or pay a cleaner). A lawyer and a bribed detective help once a case. No evidence left: the case goes cold |
+| Warrant | At 100 % the police go to the played character's property nearest the job (an hour to get there) and wait twelve game hours with two patrol cars at the kerb: within 90 m it is three stars; stay away and they raid it (a business loses its safe and stock as in a lost business raid, a home 15 % of the cash, at most $20,000). Without a property: a bounty, any patrol car close by gives chase for a game day. An arrest closes the cases past 40 % |
+| Phone | The Heat app: heat here and in every county, the warrant, each case with its evidence and what to do; police news in the inbox and the feed; a tip the first time |
+
+Saved in `progress.heat` (no change to the save code). Shared files touched: `ai/police.js` (heat-marked lines: sooner, one more car, longer search), `ai/traffic.js` (one line: the police share of the traffic), `game/game.js` (start-up). Test: `node web/test/heat.mjs` (`--unit 1` for the rules only). Numbers: the `K` table at the top of `heat.js`.
+<!-- SBS r12 POLICE HEAT: end -->
+
 ## Saving
 
 The game saves by itself into the **autosave** slot: every minute (Settings, Game,

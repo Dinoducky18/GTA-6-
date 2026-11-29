@@ -85,6 +85,7 @@ export const K = {
     itemsHours: 2,             // dropped items can be picked up again this long
     witnessHours: 1,           // witnesses can be scared off this long after the job
     carGoneHours: 1,           // a getaway car left alone (or lost on a reload) this long is dumped
+    arriveHours: 1,            // the police take this long to get to the property (nobody is caught the moment it is issued)
     stakeHours: 12, bountyHours: 24, stakeRange: 90, chargedAt: 40,
     arrestHeat: 30, raidHeat: 20,
     checkpointAt: 50, wary: 50, waryTill: 0.7, waryAlarm: 0.6,
@@ -105,7 +106,7 @@ export function describeEvidence(ev) {
     const out = [];
     if (ev.witnesses) out.push(`${ev.witnesses} witness${ev.witnesses > 1 ? 'es' : ''}`);
     if (ev.cameras) out.push(`${ev.cameras} camera${ev.cameras > 1 ? 's' : ''}${ev.masked ? ' (masked)' : ''}`);
-    if (ev.car && !ev.car.gone) out.push(`the car (${ev.car.plate})`);
+    if (ev.car && !ev.car.gone) out.push(/[A-Z]/.test(ev.car.plate) ? `the car (${ev.car.plate})` : `the car (${ev.car.name || "seen"})`);
     if (ev.items) out.push(`${ev.items} item${ev.items > 1 ? 's' : ''} left behind`);
     return out.length ? out.join(', ') : 'no evidence left';
 }
@@ -271,7 +272,7 @@ export class Heat {
             if (alive) {
                 const paint = v.material && v.material.userData && v.material.userData.uPaint ? v.material.userData.uPaint.value.getHex() : car.paint;
                 if (v.wreck || v.fire || v.destroyed) why = 'wrecked';
-                else if (v.plate && v.plate !== car.plate) why = 'other plates';
+                else if (v.plate != null && String(v.plate) !== car.plate) why = 'other plates';      // (a plate may be a number: the plate picture's index)
                 else if (paint !== car.paint) why = 'repainted';
                 else if (g.vehicle === v) car.lost = -1;
                 else {
@@ -327,9 +328,9 @@ export class Heat {
         c.state = 'warrant';
         const site = this.propertyFor(c);
         if (site) {
-            s.warrant = { caseId: c.id, kind: 'stake', site: { id: site.id, name: site.name, x: site.x, z: site.z, kx: finite(site.kx, site.x), kz: finite(site.kz, site.z), kyaw: finite(site.kyaw), type: site.type }, until: s.clock + K.stakeHours };
+            s.warrant = { caseId: c.id, kind: 'stake', site: { id: site.id, name: site.name, x: site.x, z: site.z, kx: finite(site.kx, site.x), kz: finite(site.kz, site.z), kyaw: finite(site.kyaw), type: site.type }, from: s.clock + K.arriveHours, until: s.clock + K.arriveHours + K.stakeHours };
             this.newsLine(`${c.title}: police obtain a warrant`, true);
-            this.say(`Warrant: the police are waiting at ${site.name} for the next ${K.stakeHours} game hours. Stay away, or they raid it when they give up waiting.`, { x: site.x, z: site.z, label: `Police at ${site.name}` });
+            this.say(`Warrant: the police will be at ${site.name} within the hour and wait there ${K.stakeHours} game hours. Stay away, or they raid it when they give up waiting.`, { x: site.x, z: site.z, label: `Police at ${site.name}` });
         } else {
             s.warrant = { caseId: c.id, kind: 'bounty', site: null, until: s.clock + K.bountyHours };
             this.newsLine(`${c.title}: a warrant is out; every patrol has your description`, true);
@@ -423,6 +424,7 @@ export class Heat {
         const w = this.st.warrant, g = this.game;
         if (!w || w.kind !== 'stake') { if (this.copsOf('stake')) this.clearCops('stake'); return; }
         const s = w.site, d = Math.hypot(P.x - s.x, P.z - s.z);
+        if (this.st.clock < finite(w.from)) return;          // (on their way)
         if (d < 320 && !this.copsOf('stake')) {
             const fx = Math.sin(s.kyaw), fz = Math.cos(s.kyaw);
             this.parkCop('stake', s.kx - fx * 6, s.kz - fz * 6, s.kyaw);
@@ -461,7 +463,7 @@ export class Heat {
         let why = '';
         if (v) {
             const car = c && c.ev.car, plate = g.crimes && g.crimes.carcrime ? g.crimes.carcrime.plate(v) : v.plate;
-            if (car && !car.gone && plate === car.plate) why = 'The checkpoint knew the getaway car';
+            if (car && !car.gone && String(plate) === car.plate) why = 'The checkpoint knew the getaway car';
             else if (v.stolen && v.theft && v.theft.status >= 2) why = 'The checkpoint knew the stolen car';
         } else if (g.style && g.style.cur && g.style.cur.worn && g.style.cur.worn.mask) why = 'A mask at a police checkpoint';
         if (why) {

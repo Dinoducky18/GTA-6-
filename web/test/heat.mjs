@@ -88,6 +88,8 @@ const S = await startGame({ shots, quality: 'low', width: 1280, height: 720 });
 const { page, wait } = S;
 const ev = (fn, a) => page.evaluate(fn, a);
 const until = (fn, a, ms = 240000) => page.waitForFunction(fn, a, { timeout: ms });
+// (the game runs at a few frames a second here: the heat's once-a-second look is made due, then frames are waited for)
+const tick = async (n = 3) => { await ev(() => { window.__NH.heat.secT = 0; }); await wait(n); };
 const jpeg = async (name) => { await page.screenshot({ path: path.join(shots, `${name}.jpg`), type: 'jpeg', quality: 86, timeout: 180000 }); log(`picture ${name}.jpg`); };
 
 try {
@@ -116,10 +118,10 @@ try {
     });
     check(st.h1 - st.h0 === 8, `armed robbery the police hear of: +8 heat (${st.h0} -> ${st.h1})`);
     if (st.kind) check(Math.abs(st.h2 - st.h1 - 4) < 1e-6, `a street event gone bad (${st.kind}): +4 heat`); else log('no street event could be started here: that check skipped');
-    st = await ev(async () => {
-        const g = window.__NH, H = g.heat, P = g.playerPos(), i = H.county(P.x, P.z);
-        H.st.c[i] = 80;
-        await new Promise((r) => setTimeout(r, 2500));
+    await ev(() => { const g = window.__NH, H = g.heat, P = g.playerPos(); H.st.c[H.county(P.x, P.z)] = 80; });
+    await tick();
+    st = await ev(() => {
+        const g = window.__NH;
         return { k: g.police.heatK, share: g.traffic.policeShare, cap: (() => { g.police.wanted = 2; const c = g.police.unitCap(); g.police.wanted = 0; return c; })() };
     });
     check(Math.abs(st.k - 0.8) < 0.02 && st.share > 0.12, `at heat 80 the police know it (heatK ${st.k.toFixed(2)}) and the traffic has more patrol cars (${(st.share * 100).toFixed(1)} % instead of 5 %)`);
@@ -170,13 +172,13 @@ try {
         car2.material.userData.uPaint.value.setHex(0x10a010);
         H.checkEvidence(c2);
         const paint = c2.ev.car.gone && c2.ev.car.why;
+        g.removeVehicle(car); g.removeVehicle(car2);
         // items picked up by walking back past the spot
         window.T.foot(c.x, c.z + 10);
-        await new Promise((r) => setTimeout(r, 2600));
-        const items = c.ev.items;
-        g.removeVehicle(car); g.removeVehicle(car2);
-        return { w0, w1, plates, paint, items, id: c.id, peds: peds.length };
+        return { w0, w1, plates, paint, id: c.id, peds: peds.length };
     });
+    await tick();
+    st.items = await ev((id) => window.__NH.heat.caseById(id).ev.items, st.id);
     if (st.peds) check(st.w1 === st.w0 - 1, `a witness scared off (a gun at them) no longer counts (${st.w0} -> ${st.w1})`); else log('nobody about to be a witness: that check skipped');
     check(st.plates === 'other plates', 'the getaway car with other plates is no use to the police');
     check(st.paint === 'repainted', 'a repainted getaway car is no use to the police');
@@ -200,7 +202,7 @@ try {
         const r = document.querySelector(`[data-case="${id}"]`);
         if (r && r._pick) r._pick();
         await new Promise((r2) => setTimeout(r2, 400));
-        const acts = [...document.querySelectorAll('[data-act]')].map((x) => x.dataset.act);
+        const acts = [...ph.e.screen.querySelectorAll('[data-act]')].map((x) => x.dataset.act);
         const c = g.heat.caseById(id), m0 = g.money, p0 = c.progress;
         c.progress = 50;
         const lw = document.querySelector('[data-act="lawyer"]');
@@ -221,19 +223,23 @@ try {
         const c = H.openCase({ kind: 'heist', title: 'Warrant test', x: home.x + 30, z: home.z + 30, witnesses: 3, cameras: 2, items: 1, car: null });
         c.progress = 99.9;
         H.hours(1);
-        return { bought: r, state: c.state, w: H.warrant && { kind: H.warrant.kind, id: H.warrant.site.id }, home: home.id, x: home.x, z: home.z, kx: home.kx, kz: home.kz, id: c.id };
+        const early = H.warrant && H.st.clock < H.warrant.from;
+        H.hours(1);          // (the police take a game hour to get there)
+        return { early, bought: r, state: c.state, w: H.warrant && { kind: H.warrant.kind, id: H.warrant.site.id }, home: home.id, x: home.x, z: home.z, kx: home.kx, kz: home.kz, id: c.id };
     });
-    check(st.bought === true && st.state === 'warrant' && st.w && st.w.kind === 'stake' && st.w.id === st.home, 'a case at 100 %: a warrant, the police wait at the home nearest the job');
+    check(st.early && st.bought === true && st.state === 'warrant' && st.w && st.w.kind === 'stake' && st.w.id === st.home, 'a case at 100 %: a warrant; an hour later the police wait at the home nearest the job');
     const home = st;
     await ev((h) => { window.T.foot(h.kx + 120, h.kz + 120); window.T.cam(h.kx + 40, window.__NH.world.groundAt(h.kx, h.kz) + 18, h.kz + 40, Math.atan2(-40, -40), -0.35); }, home);
-    await until(() => window.__NH.heat.cops.filter((k) => k.key === 'stake').length === 2, null, 120000);
+    for (let k = 0; k < 60 && (await ev(() => window.__NH.heat.cops.filter((x) => x.key === 'stake').length)) < 2; k++) await tick(2);
+    check((await ev(() => window.__NH.heat.cops.filter((x) => x.key === 'stake').length)) === 2, 'two patrol cars wait at the kerb of the home');
+    // (the camera down the road behind the two cars, looking at them)
+    await ev(() => { const g = window.__NH, k = g.heat.cops.filter((x) => x.key === 'stake'), a = k[0].car.group.position, b = k[1].car.group.position; const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, yaw = Math.atan2(b.x - a.x, b.z - a.z); window.T.cam(mx - Math.sin(yaw) * 26 + Math.cos(yaw) * 4, g.world.groundAt(mx, mz) + 6, mz - Math.cos(yaw) * 26 - Math.sin(yaw) * 4, yaw, -0.18); });
     await wait(20);
     await jpeg('stakeout');
-    st = await ev(async (h) => {
+    await ev((h) => { window.__NH.debugCam = null; window.T.foot(h.x + 20, h.z + 20); }, home);
+    await tick();
+    st = await ev((h) => {
         const g = window.__NH, H = g.heat;
-        g.debugCam = null;
-        window.T.foot(h.x + 20, h.z + 20);
-        await new Promise((r) => setTimeout(r, 2600));
         return { wanted: g.police.wanted, state: H.caseById(h.id).state, w: !!H.warrant, units: g.police.units.length };
     }, home);
     check(st.wanted >= 3 && st.state === 'caught' && !st.w, `walking up to the stake-out: ${st.wanted} stars, the waiting cars join in (${st.units} patrol cars)`);
@@ -259,12 +265,16 @@ try {
     st = await ev(async () => {
         const g = window.__NH, H = g.heat;
         g.crimes.clearWanted('', { quiet: true });
-        window.T.foot(-200, 300);
         const P = g.playerPos();
         const car = g.spawnCar('saloon', P.x + 6, P.z, 0, { paint: 0x303030 });
         const c = H.openCase({ kind: 'heist', title: 'Checkpoint test', x: P.x, z: P.z, witnesses: 2, cameras: 1, items: 0, car: { plate: g.crimes.carcrime.plate(car), name: car.name, paint: car.material.userData.uPaint.value.getHex() }, carRef: car });
         H.st.c[c.county] = 70;
-        for (let k = 0; k < 120 && !H.cops.some((x) => x.key === 'check'); k++) await new Promise((r) => setTimeout(r, 500));
+        window.__ckCar = car;
+        return { ok: true };
+    });
+    for (let k = 0; k < 60 && !(await ev(() => window.__NH.heat.cops.some((x) => x.key === 'check'))); k++) await tick(2);
+    st = await ev(() => {
+        const g = window.__NH, H = g.heat, car = window.__ckCar;
         const ck = H.cops.find((x) => x.key === 'check');
         if (!ck) return { ok: false };
         g.enterVehicle(car);
@@ -276,7 +286,8 @@ try {
     if (st.ok) {
         await wait(10);
         await jpeg('checkpoint');
-        st = await ev(async () => { const g = window.__NH; for (let k = 0; k < 10 && g.police.wanted < 2; k++) await new Promise((r) => setTimeout(r, 500)); return { wanted: g.police.wanted, line: g.crimes.response.line || '' }; });
+        for (let k = 0; k < 6 && (await ev(() => window.__NH.police.wanted)) < 2; k++) await tick(2);
+        st = await ev(() => { const g = window.__NH; return { wanted: g.police.wanted, line: g.crimes.response.line || '' }; });
         check(st.wanted >= 2, `driving the getaway car up to it: ${st.wanted} stars`);
     }
     await ev(() => { const g = window.__NH; g.debugCam = null; if (g.mode === 'drive') g.exitVehicle(); g.crimes.clearWanted('', { quiet: true }); });
