@@ -135,7 +135,7 @@ export class Story {
         if (e.id === FINALE.id && this.finale) {
             const r = this.finale.reward(e);
             const res = M.lastResult;
-            if (res && res.id === e.id) { res.lines = [...(res.lines || []), ...r.lines]; if (M.screens.endShown) M.screens.result(res); }
+            if (res && res.id === e.id) { const home = this.st.home; res.lines = [...(res.lines || []).map((l) => (home && /^A property is (yours|waiting for you): home$/.test(l) ? `A home is yours: ${home}` : l)), ...r.lines]; if (M.screens.endShown) M.screens.result(res); }
             if (g.ui && g.ui.big) g.ui.big(r.end.name.toUpperCase(), 4);
             M.emit('ending', { key: `c1_${r.end.key}`, ...r.end });
         }

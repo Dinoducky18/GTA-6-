@@ -106,7 +106,7 @@ export class Finale {
     }
     decideEnding() {
         const f = this.M.state.flags, { score } = this.loyalty();
-        const key = f.c1_split === 'heavy' && score < 0 ? 'fault' : score >= 3 ? 'together' : score >= 0 ? 'apart' : 'fault';
+        const key = f.c1_split === 'heavy' && score < 0 ? 'fault' : score >= 4 ? 'together' : score >= 0 ? 'apart' : 'fault';
         f.fending = key;
         return { key, score, ...C1_ENDINGS[key] };
     }
@@ -129,6 +129,8 @@ export class Finale {
             lines.push(`Take: $${Math.round(take).toLocaleString('en-US')}; your share $${mine.toLocaleString('en-US')}${end.key === 'fault' ? ' (Dez took more than his)' : ''}`);
             // the unique car, in the garage of the home the job paid for
             const car = this.giveCar();
+            const home = this.st.carHome && g.property && g.property.byId ? g.property.byId.get(this.st.carHome) : null;
+            if (home) this.st.home = home.name;
             lines.push(car ? `${UNIQUE_CAR.name}: ${car}` : `${UNIQUE_CAR.name} could not be delivered (no garage free)`);
             s.rewarded = true;
         }

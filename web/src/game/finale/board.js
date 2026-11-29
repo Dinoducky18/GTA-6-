@@ -62,7 +62,7 @@ export class FinaleBoard {
         h += '<h3>The way out</h3><div class="list">' + o.escapes.map((x) => row('esc', x, p.esc === x.id)).join('') + '</div>';
         if (p.plan) h += `<h3>Who does what</h3><p class="small">${ROLES[p.plan].map(esc).join(' · ')}</p>`;
         const take = p.plan ? FINALE_TAKE[p.plan] : 0;
-        const mood = L.score >= 3 ? 'solid: they would follow you anywhere' : L.score >= 0 ? 'steady, for now' : 'shaky: somebody is counting the bags';
+        const mood = L.score >= 4 ? 'solid: they would follow you anywhere' : L.score >= 0 ? 'steady, for now' : 'shaky: somebody is counting the bags';
         h += `<div class="chips"><span class="chip money">Projected take <b>${p.plan ? money(take) : '-'}</b></span><span class="chip">Split <b>4 ways</b></span><span class="chip">Crew loyalty <b>${L.score >= 0 ? '+' : ''}${L.score}</b></span></div><p class="note">Crew mood: ${esc(mood)}.</p>`;
         const why = F.why();
         if (why) h += `<p class="mwhy">${esc(why)}</p>`;
