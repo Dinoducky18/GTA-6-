@@ -245,6 +245,10 @@ export const FOUR_STEPS = {
             const loud = m.approach === 'loud';
             if (loud) {
                 for (const f of o.guards) if (f.passive) { f.passive = false; f.hold = false; }
+                // SBS round 12b (owner's decision): in a walk-in bank the crew pushes in through the street
+                // door and clears the rooms as a team (also when a quiet job goes loud here)
+                const site = F.siteOf(m);
+                if (site.bank && !o.clear) this.startClear(M, m, o, site);
                 const left = o.guards.filter((f) => f.alive).length;
                 if (left) { M.note(`Guards: ${left} left`); return; }
                 return 'done';
@@ -264,6 +268,43 @@ export const FOUR_STEPS = {
                 if (dist(lead, g1) < 1.5) { o.tieT = (o.tieT || 0) + dt; lead.crouch = true; if (o.tieT > 2.5) this.tie(F, g1, o); }
             }
             M.note('The inside lead is tying up the guard');
+        },
+        // The AI's room clearing (crew4/squad.js, task 'clear'): they enter one after another, a second apart,
+        // each to a corner of the lobby covering a different angle, then after any guard still standing
+        // (wherever in the ground floor), then to their posts: the gunman by the street door watching the
+        // hostages, the others in the lobby.
+        startClear(M, m, o, site) {
+            const g = M.game, F = M.four, S = F.squad, B = site.bank, L = B.L;
+            const set = ['gunman', 'inside', 'hacker'].map((r) => [r, S.holder(r)]).filter(([, h]) => h && h !== 'player' && !h.out && !h.car);
+            o.clear = { t: 0, n: set.length };
+            const cl = (u) => Math.max(L.uO + 0.9, Math.min(L.uR - 0.9, u));
+            const side = L.ud + 3 < L.uR - 0.9 ? 1 : -1;          // (the wider side of the door first)
+            const deep = Math.min(L.vC - 1.6, 3.4);
+            const angles = [[cl(L.ud + side * 3.0), Math.min(2.2, deep)], [cl(L.ud - side * 3.0), Math.min(2.4, deep)], [cl(L.ud + side * 0.8), deep]];
+            const inYaw = Math.atan2(B.n.x, B.n.z);
+            const yaws = [inYaw - side * 0.9, inYaw + side * 0.9, inYaw];
+            const gp = S.holder('gunman') === 'player' ? null : site.G;
+            const now = g.realTime;
+            set.forEach(([role, h], i) => {
+                const a = B.at(angles[i % 3]), e = B.at([L.ud, 1.4]);
+                // (the post afterwards: the gunman on guard by the door; the others in the lobby, covering it)
+                const post = role === 'gunman' && gp ? { x: gp.x, z: gp.z } : B.at([cl(L.ud + (i === 1 ? -side : side) * 2.2), Math.min(deep, 2.8)]);
+                h.task = { kind: 'clear', role, i, phase: 'entry', go: now + i * 0.9, entry: { x: e.x, z: e.z }, angle: { x: a.x, z: a.z }, yaw: yaws[i % 3], post, guards: o.guards, x: e.x, z: e.z, t: 0 };
+                h.stacked = false;
+            });
+            if (set.length) S.say(set[0][1], 'breach', 3);
+            S.stats.clears = (S.stats.clears || 0) + 1;
+        },
+        end(M, m, o) {
+            // the room taken: the clearing ends at the posts (the vault and bag steps give their own tasks)
+            const F = M.four, S = F.squad, site = F.siteOf(m);
+            if (!o.clear) return;
+            for (const x of S.mates) {
+                const tk = x.task;
+                if (!tk || tk.kind !== 'clear') continue;
+                if (tk.role === 'gunman') x.task = { kind: 'guard', x: tk.post.x, z: tk.post.z, watchYaw: Math.atan2(site.L.x - tk.post.x, site.L.z - tk.post.z) };
+                else x.task = { kind: 'goto', x: tk.post.x, z: tk.post.z };
+            }
         },
         tie(F, f, o) { f.tied = true; f.alive = false; f.deadT = 22; f.hold = true; o.tieT = 0; o.tying = null; o.tied++; F.foes.stats.tied = (F.foes.stats.tied || 0) + 1; },
         auto(M, m, o) {

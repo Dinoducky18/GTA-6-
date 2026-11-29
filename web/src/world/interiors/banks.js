@@ -32,6 +32,19 @@ import { makeLayout, LAYOUTS, FINISHES, depthOf, LOW } from './banklayout.js';
 import { part, merge, BOX, hintedMaterial } from '../../core/geom.js';
 
 const NEAR = 65, FAR = 95;
+// a ray against an upright cylinder (centre cx, cz, radius r, from y0 to y1): the distance or -1
+function rayCyl(ox, oy, oz, dx, dy, dz, cx, cz, r, y0, y1, maxT) {
+    const fx = ox - cx, fz = oz - cz, a = dx * dx + dz * dz;
+    if (a < 1e-9) return -1;
+    const b = 2 * (fx * dx + fz * dz), c = fx * fx + fz * fz - r * r;
+    if (c < 0) return -1;
+    const disc = b * b - 4 * a * c;
+    if (disc < 0) return -1;
+    const t = (-b - Math.sqrt(disc)) / (2 * a);
+    if (t < 0 || t > maxT) return -1;
+    const y = oy + dy * t;
+    return y >= y0 && y <= y1 ? t : -1;
+}
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
 const COLORS = (F) => ({ wall: F.wall, counter: F.counter, rail: F.trim, steel: 0x7d838a });
 const MATS = { wall: [0, 0.85, 0, 0], counter: [0, 0.5, 0, 0], rail: [0, 0.3, 0.9, 0], steel: [0, 0.35, 0.85, 0] };
@@ -135,6 +148,7 @@ export class Banks {
             o.regId = I.reg.at(bx.x, bx.z);
             if (o.regId >= 0) { I.claimed = I.claimed || new Set(); I.claimed.add(o.regId); const op = I.open.get(o.regId); if (op) I.close(op); }
             this.hideSolid(o);
+            this.openFacade(o);
         }
         for (const q of L.spots.cages) o.cash.push({ q, taken: false, sum: Math.round((kind === 'central' ? 90000 : kind === 'mid' ? 38000 : 16000) * (0.8 + hash(b.name + q[0]) * 0.5) / 100) * 100 });
         for (const q of L.spots.gold) o.cash.push({ q, taken: false, gold: true, sum: 60000 });
@@ -162,6 +176,7 @@ export class Banks {
         for (const d of o.doors) if (d.col) C.remove(d.col);
         g.scene.remove(o.group);
         o.group.traverse((m) => { if (m.isMesh) m.geometry.dispose(); });
+        this.closeFacade(o);
         if (o.solid && !o.solid.removed) o.solid.alive = true;
         const I = g.interiors;
         if (I && I.claimed && o.regId >= 0) I.claimed.delete(o.regId);
@@ -169,6 +184,85 @@ export class Banks {
         this.open.splice(this.open.indexOf(o), 1);
         this.on = this.open.length > 0;
         this.stats.closed++;
+    }
+
+    // ------------------------------------------------------------------ the street facade's opening
+    // SBS round 12b (owner's decision): the city draws the bank's building as one box whose shader
+    // paints the doors and windows, so an open street door showed a painted wall behind it. While the
+    // bank is open that box leaves the city's mesh (interiors.hideBox: the same way an opened building
+    // of the general interiors leaves it) and the same box is drawn here, with the same facade
+    // material and the same numbers for its look, but with a real opening at the bank's street door
+    // (1.9 m wide, 2.2 m high, as the doorway of the lobby's wall): the lobby is seen from the street.
+    // Every other building, and this one once the bank closes, stays as the city draws it.
+    openFacade(o) {
+        const g = this.game, I = g.interiors, pl = o.b.place;
+        if (!I || !I.reg || !I.facadeMat || !I.hideBox || o.regId < 0) return;
+        const B = I.reg.get(o.regId);
+        if (!B || !B.parts) return;
+        const wall = pl.wall || { x: pl.x, z: pl.z };
+        // the part whose box holds the door's wall, and the face the door is in
+        let p = null;
+        for (const q of B.parts) { const b = q.b; if (!b.rot && Math.abs(wall.x - b.x) <= b.w / 2 + 0.8 && Math.abs(wall.z - b.z) <= b.d / 2 + 0.8) { p = q; break; } }
+        if (!p) return;
+        const b = p.b, out = o.out;
+        const FN = [[0, -1], [1, 0], [0, 1], [-1, 0]], FT = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+        let f = 0, bd = -2;
+        for (let k = 0; k < 4; k++) { const d = FN[k][0] * out.x + FN[k][1] * out.z; if (d > bd) { bd = d; f = k; } }
+        const Wf = f === 0 || f === 2 ? b.w : b.d;
+        const a = (wall.x - b.x) * FT[f][0] + (wall.z - b.z) * FT[f][1] + Wf / 2;
+        const h = b.h, bury = b.bury || 0, W = b.w, Dp = b.d;
+        const top = h - bury;
+        const y0 = Math.max(-bury, o.floorY - (b.y0 + bury) - 0.05), y1 = o.floorY - (b.y0 + bury) + 2.2;
+        const a0 = Math.max(0.05, a - 0.95), a1 = Math.min(Wf - 0.05, a + 0.95);
+        if (a1 - a0 < 1 || y1 > top - 0.2) return;
+        // (positions in the unit box the facade shader expects, as world/interiors/shell.js makes them)
+        const pos = [], nor = [], idx = [];
+        const vert = (ff, aa, y) => {
+            const ly = (y + bury) / h;
+            let lx, lz;
+            if (ff === 0) { lx = aa / W - 0.5; lz = -0.5; } else if (ff === 1) { lx = 0.5; lz = aa / Dp - 0.5; } else if (ff === 2) { lx = -(aa / W - 0.5); lz = 0.5; } else { lx = -0.5; lz = -(aa / Dp - 0.5); }
+            pos.push(lx, ly, lz); nor.push(FN[ff][0], 0, FN[ff][1]);
+            return pos.length / 3 - 1;
+        };
+        const quad = (ff, q0, q1, z0, z1) => {
+            if (q1 - q0 < 0.004 || z1 - z0 < 0.004) return;
+            const v = vert(ff, q0, z0); vert(ff, q0, z1); vert(ff, q1, z1); vert(ff, q1, z0);
+            idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
+        };
+        for (let ff = 0; ff < 4; ff++) {
+            const wf = ff === 0 || ff === 2 ? W : Dp;
+            if (ff !== f) { quad(ff, 0, wf, -bury, top); continue; }
+            quad(ff, 0, a0, -bury, top); quad(ff, a1, wf, -bury, top);
+            quad(ff, a0, a1, -bury, y0); quad(ff, a0, a1, y1, top);
+        }
+        { const v = pos.length / 3; pos.push(-0.5, 1, -0.5, -0.5, 1, 0.5, 0.5, 1, 0.5, 0.5, 1, -0.5); nor.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0); idx.push(v, v + 1, v + 2, v, v + 2, v + 3); }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+        geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
+        geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
+        geo.setIndex(new THREE.BufferAttribute(new Uint16Array(idx), 1));
+        geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5, 0), 0.9);
+        const industrial = p.geom && (p.geom.type === 2 || p.geom.type === 3 || p.geom.type === 4);
+        geo.setAttribute('aBox', new THREE.InstancedBufferAttribute(new Float32Array([b.style, b.seed, (b.flags & 1) | (industrial ? 2 : 0), bury]), 4));
+        geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array([b.tint ?? 1]), 1));
+        const mesh = new THREE.InstancedMesh(geo, I.facadeMat, 1);
+        const M = new THREE.Matrix4().compose(new THREE.Vector3(b.x, b.y0, b.z), new THREE.Quaternion(), new THREE.Vector3(b.w, b.h, b.d));
+        mesh.setMatrixAt(0, M);
+        mesh.frustumCulled = false; mesh.castShadow = !!g.settings.shadows; mesh.receiveShadow = true;
+        mesh.name = 'bank:facade';
+        mesh.raycast = () => {};
+        g.scene.add(mesh);
+        I.hideBox(b);
+        o.facade = { mesh, b, f, a0, a1 };
+        this.stats.facades = (this.stats.facades || 0) + 1;
+    }
+    closeFacade(o) {
+        const F = o.facade, I = this.game.interiors;
+        if (!F) return;
+        this.game.scene.remove(F.mesh);
+        F.mesh.geometry.dispose();
+        if (I && I.showBox) I.showBox(F.b);
+        o.facade = null;
     }
 
     // ------------------------------------------------------------------ the geometry and the colliders
@@ -207,14 +301,17 @@ export class Banks {
             for (const X of [X0, X1]) for (const [p, q] of (X >= rx0 && X <= rx1 ? cut(Z0, Z1, rz0, rz1) : [[Z0, Z1]])) o.cols.push(C.addBox(X, (p + q) / 2, 0.15, (q - p) / 2, y0, y1, { kind: 'wall', bank: true }));
             for (const Z of [Z0, Z1]) for (const [p, q] of (Z >= rz0 && Z <= rz1 ? cut(X0, X1, rx0, rx1) : [[X0, X1]])) o.cols.push(C.addBox((p + q) / 2, Z, (q - p) / 2, 0.15, y0, y1, { kind: 'wall', bank: true }));
         }
+        // the keycard: the last part of the fixed mesh (SBS round 12b: no mesh of its own, so the street
+        // facade's opening below costs no extra draw call); taken, its corners are folded to a point
+        const kc = L.spots.keycard;
+        const kp = part(BOX, 0xe8f0ff, kc[0], kc[2] + 0.005, kc[1], 0, 0.4, 0, [0, 0.3, 0, 0.6], 0.09, 0.01, 0.055);
+        solid.push(kp);
         const m = new THREE.Mesh(merge(solid), this.mat);
         m.name = 'bank:fixed'; m.receiveShadow = false; m.castShadow = false;
         grp.add(m);
+        const kn = kp.attributes.position.count, kpos = m.geometry.attributes.position;
+        o.keyMesh = { set visible(v) { if (v) return; const a = kpos.array, i0 = (kpos.count - kn) * 3; for (let i = i0 + 3; i < a.length; i++) a[i] = a[i0 + (i - i0) % 3]; kpos.needsUpdate = true; this._v = false; }, get visible() { return this._v !== false; } };
         if (glass.length) { const gm = new THREE.Mesh(merge(glass), this.glassMat); gm.name = 'bank:glass'; gm.renderOrder = 2; grp.add(gm); }
-        // the keycard (on its own: it goes when taken)
-        const kc = L.spots.keycard;
-        o.keyMesh = new THREE.Mesh(merge([part(BOX, 0xe8f0ff, kc[0], kc[2] + 0.005, kc[1], 0, 0.4, 0, [0, 0.3, 0, 0.6], 0.09, 0.01, 0.055)]), this.mat);
-        grp.add(o.keyMesh);
         // the doors
         for (const d of L.doors) o.doors.push(this.door(o, d, grp));
         o.group = grp;
@@ -504,6 +601,7 @@ export class Banks {
     pose(o, p, dt) {
         const a = p.actor, fig = a.fig, an = a.anim, g = this.game;
         if (p.state === 'gone') { fig.visible = false; return; }
+        if (this.hurtPose(p, dt)) return;
         fig.visible = true; fig.detail = 1; fig.parent = null;
         p.t += dt;
         const go = (tx, tz, sp) => {
@@ -608,6 +706,100 @@ export class Banks {
         if (o.job) { o.job = null; for (const d of o.doors) d.locked = d.lock === 'staff' || d.lock === 'vault'; this.lowGoals = []; }
     }
 
+    // ------------------------------------------------------------------ hostages that can be hurt
+    // SBS round 12b (owner's decision): the bank's staff and customers (o.people, while no job is on)
+    // and the hostages of a crew job (crew4/crowd.js) are hit by the player's bullets and blows,
+    // and by stray police fire. Hit: they fall (a ragdoll, people.js); a light hit or a blow knocks
+    // them down for a few seconds, then they cower again; enough damage kills. Each one the player
+    // hurts costs the crew loyalty and draws police heat once (crewSkills.hostageHurt).
+    hostageList() {
+        const out = this._hl || (this._hl = []);
+        out.length = 0;
+        for (const o of this.open) if (!o.job) for (const p of o.people) if (p.state !== 'gone' && p.actor) out.push(p);
+        const C = this.game.four && this.game.four.crowd;
+        if (C && C.active) for (const h of C.list) if (h.state !== 'gone' && h.actor) out.push(h);
+        return out;
+    }
+    // The nearest hostage struck along the ray within maxT (a standing body 1.8 m, a cowering one 1.15 m).
+    rayHostage(ox, oy, oz, dx, dy, dz, maxT, H) {
+        if (!this.on) return maxT;
+        let best = maxT, hit = null;
+        for (const p of this.hostageList()) {
+            if (p.dead) continue;
+            const low = p.state === 'down' || p.state === 'cower' || p.hurtT > 0;
+            const top = low ? 1.15 : 1.8;
+            const t = rayCyl(ox, oy, oz, dx, dy, dz, p.x, p.z, low ? 0.36 : 0.28, p.y, p.y + top, best);
+            if (t >= 0 && t < best) { best = t; hit = p; H.head = oy + dy * t > p.y + top - 0.28; }
+        }
+        if (hit) { H.kind = 'hostage'; H.ref = hit; H.t = best; H.x = ox + dx * best; H.y = oy + dy * best; H.z = oz + dz * best; H.nx = -dx; H.ny = 0; H.nz = -dz; }
+        return best;
+    }
+    // A hostage within reach in front of the player (a shove or a blow), or null.
+    hostageInReach(reach, fx, fz) {
+        if (!this.on) return null;
+        const P = this.game.player.pos;
+        let best = null, bd = reach;
+        for (const p of this.hostageList()) {
+            if (p.dead) continue;
+            const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz);
+            if (d < bd && Math.abs(p.y - P.y) < 1.5 && (dx * fx + dz * fz) > d * 0.45) { bd = d; best = p; }
+        }
+        return best;
+    }
+    // p is hurt: dmg, the push's way (dx, dz), mine: by the player (the crew's loyalty and the heat)
+    hurtHostage(p, dmg, dx, dz, head, mine, blow = false) {
+        const g = this.game, pe = g.people;
+        if (p.dead) return false;
+        p.hp = (p.hp ?? 100) - dmg * (head ? 2.5 : 1);
+        const dead = p.hp <= 0;
+        if (dead) p.dead = true;
+        p.hurtT = dead ? 1e9 : (blow ? 2.6 : 3.2);
+        p.hurtState = p.state;
+        p.state = dead ? 'dead' : 'hurt';
+        this.stats.hostagesHurt = (this.stats.hostagesHurt || 0) + 1;
+        if (dead) this.stats.hostagesKilled = (this.stats.hostagesKilled || 0) + 1;
+        // a crew job's crowd: one hurt while running or reaching is no longer trying
+        const C = g.four && g.four.crowd;
+        if (C && C.ev && C.ev.h === p) C.ev = null;
+        // the fall
+        if (pe && p.actor && !p.actor.rag && pe.ragStart) {
+            const k = blow ? 2.4 : 1.4;
+            try { p.actor.fig.solve(); pe.ragStart(p.actor, p.actor.fig, dx * k, blow ? 1.2 : 0.6, dz * k, dead ? 0.3 : 1, { cause: blow ? 'shove' : head ? 'head' : 'chest', alive: !dead }); } catch (e) { /* no ragdoll for this figure: the canned pose */ }
+        }
+        // the rest of the room: everyone down (the bank's own people when no job is on)
+        for (const o of this.open) if (!o.job && o.people.includes(p)) { o.calmT = 45; if (!o.scared) this.scare(o); }
+        if (mine && !p.counted) {
+            p.counted = true;
+            try { g.crewSkills?.hostageHurt?.({ x: p.x, z: p.z }); } catch (e) { /* no crew skills in this build */ }
+            if (g.crimes && g.crimes.report) try { g.crimes.report('assault', g.player.pos, { detail: dead ? 'killed a hostage' : 'hurt a hostage' }); } catch (e) { /* an offence it does not know */ }
+        }
+        return dead;
+    }
+    // While hurt: the ragdoll lies, then (if alive) they get up and cower again. True: the pose is the ragdoll's.
+    hurtPose(p, dt) {
+        const a = p.actor;
+        if (!(p.hurtT > 0) && !p.dead) return false;
+        a.fig.visible = true; a.fig.detail = 1; a.fig.parent = null;
+        if (a.rag) { const r = a.rag.p; p.x = r[0]; p.z = r[2]; }
+        if (p.dead) {
+            if (!a.rag) { a.anim.play('down', { k: 1, side: 0.7, spin: 0.4 }, 0.05); a.fig.pos.set(p.x, p.y, p.z); a.fig.yaw = p.yaw; }
+            return true;
+        }
+        p.hurtT -= dt;
+        if (p.hurtT > 0) {
+            if (!a.rag) { a.anim.play('down', { k: 1, side: 0.6 }, 0.08); a.fig.pos.set(p.x, p.y, p.z); a.fig.yaw = p.yaw; }
+            return true;
+        }
+        // up again: cowering where they fell
+        const pe = this.game.people;
+        if (a.rag && pe && pe.ragEnd) { pe.ragEnd(a, a.fig); p.yaw = a.fig.yaw; }
+        p.y = this.game.world.groundAt(p.x, p.z, p.y + 1);
+        p.hurtT = 0;
+        p.state = p.hx !== undefined ? 'down' : 'cower';
+        if (p.hx !== undefined) { p.hx = p.x; p.hz = p.z; }
+        return false;
+    }
+
     // ------------------------------------------------------------------ the camera indoors
     fixCamera(cam, rig) {
         const r = this.playerIn();
@@ -631,5 +823,51 @@ export function installBanks(game) {
     game.systems.push(B);
     const I = game.interiors;
     if (I && I.fixCamera) { const fc = I.fixCamera.bind(I); I.fixCamera = (cam, rig) => { fc(cam, rig); B.fixCamera(cam, rig); }; }
+    // SBS round 12b: the hostages on the list of what bullets and blows hit
+    const W = game.weapons;
+    if (W && W.cast && W.impact) {
+        const cast = W.cast.bind(W);
+        W.cast = (ox, oy, oz, dx, dy, dz, range, H, skip = null) => {
+            cast(ox, oy, oz, dx, dy, dz, range, H, skip);
+            if (B.on) B.rayHostage(ox, oy, oz, dx, dy, dz, H.kind ? H.t : range, H);
+            return H;
+        };
+        const impact = W.impact.bind(W);
+        W.impact = (H, dx, dy, dz, dmg, mine) => {
+            if (H.kind !== 'hostage') return impact(H, dx, dy, dz, dmg, mine);
+            const p = H.ref, fx = W.fx;
+            if (W.sound && W.sound.hit) W.sound.hit('body', 1);
+            W.lastSurf = 'flesh';
+            if (fx) {
+                if (game.settings.blood !== false) { fx.burst(H.x, H.y, H.z, dx * 0.7, 0.15, dz * 0.7, 9, 0x8c0b0b, 3.4, 0.032, 9.8, 0.5, 0.45); if (W.surfaceY) fx.blood(p.x + dx * 0.6, W.surfaceY(p.x + dx * 0.6, p.z + dz * 0.6, p.y + 0.4), p.z + dz * 0.6, 0, 1, 0, 0.35); }
+                else fx.burst(H.x, H.y, H.z, -dx, 0.3, -dz, 5, 0xd8d2c4, 2, 0.03, 6, 0.35);
+            }
+            const dead = B.hurtHostage(p, dmg, dx, dz, H.head, mine, false);
+            if (mine && W.noteMark) W.noteMark(dead ? (H.head ? 'head' : 'kill') : 'hit');
+            return true;
+        };
+        // a shove (unarmed) or a blow (a bat, a knife) at a hostage in reach
+        if (W.punch) {
+            const punch = W.punch.bind(W);
+            W.punch = () => {
+                if (B.on && W.punchT <= 0 && !W.gunDef && game.rig) {
+                    const fx = Math.sin(game.rig.yaw), fz = Math.cos(game.rig.yaw), h = B.hostageInReach(1.7, fx, fz);
+                    if (h) { W.punchT = 0.4; if (W.sound) W.sound.punch(); B.hurtHostage(h, 12, fx, fz, false, true, true); game.rig.addShake(0.15); return; }
+                }
+                return punch();
+            };
+        }
+        const T = game.crimes && game.crimes.tools;
+        if (T && T.land) {
+            const land = T.land.bind(T);
+            T.land = (blow) => {
+                if (B.on && blow && blow.st) {
+                    const fx = Math.sin(blow.yaw), fz = Math.cos(blow.yaw), h = B.hostageInReach(blow.st.reach || 1.8, fx, fz);
+                    if (h) { if (W.sound) { W.sound.punch(); W.sound.hit('body', 1); } if (game.rig) game.rig.addShake(0.2); B.hurtHostage(h, blow.st.dmg || 30, fx, fz, false, true, true); return; }
+                }
+                return land(blow);
+            };
+        }
+    }
     return B;
 }
