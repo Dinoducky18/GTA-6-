@@ -257,13 +257,13 @@ export class Maps {
             // same icon as on the big map, kept upright as the minimap turns
             const cat = b.cat ? CATS[b.cat] : null;
             const draw = !b.nav && cat && b.cat !== 'other' && b.cat !== 'police' && b.cat !== 'card' ? ICONS[b.icon || cat.icon] : null;
-            const rpx = (draw && draw !== ICONS.dot ? Math.max(size, 5.2) : size) * u;     // radius in minimap pixels
+            const rpx = (draw && draw !== ICONS.dot ? Math.max(size, 6.8) : size) * u;     // radius in minimap pixels
             const r = rpx / scale;
             ctx.beginPath(); ctx.arc(dx, dy, r, 0, 7);
             ctx.fillStyle = b.color; ctx.fill();
             ctx.lineWidth = 1.3 * u / scale; ctx.strokeStyle = '#0b0a2a'; ctx.stroke();
             if (b.nav) { ctx.beginPath(); ctx.arc(dx, dy, r * 0.4, 0, 7); ctx.fillStyle = '#0b0a2a'; ctx.fill(); }
-            else if (draw && draw !== ICONS.dot && rpx >= 6) {
+            else if (draw && draw !== ICONS.dot && rpx >= 4.5) {
                 ctx.save(); ctx.translate(dx, dy); ctx.rotate(heading); ctx.scale(r * 0.6, r * 0.6);
                 ctx.fillStyle = '#0b0a2a';
                 draw(ctx);
