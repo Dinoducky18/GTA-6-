@@ -1,0 +1,52 @@
+[bake] ok   the buildings carry the baked attributes (aBake, aBakeB)
+[bake] downtown day: frame time (software rendering) bake off 4083.8 ms, on 3072 ms
+[bake] downtown day: draws 160 -> 160, triangles 415240 -> 438694, scene script ms 14.825 -> 10.898, brightness all 79.8 -> 81.5, lower third 29.5 -> 29.5, buildings drawn 1121
+[bake] ok   downtown day: the same draw calls with the bake on and off (160 / 160)
+[bake] FAIL downtown day: the same triangles (415240 / 438694)
+[bake] ok   downtown day: the bake changes the picture
+[bake] downtown dusk: frame time (software rendering) bake off 4768.9 ms, on 4338.6 ms
+[bake] downtown dusk: draws 170 -> 171, triangles 457703 -> 481525, scene script ms 15.313 -> 14.05, brightness all 55.1 -> 60.4, lower third 42.7 -> 42.5, buildings drawn 1121
+[bake] FAIL downtown dusk: the same draw calls with the bake on and off (170 / 171)
+[bake] FAIL downtown dusk: the same triangles (457703 / 481525)
+[bake] ok   downtown dusk: the bake changes the picture
+[bake] downtown night: frame time (software rendering) bake off 4533.9 ms, on 5209.2 ms
+[bake] downtown night: draws 146 -> 142, triangles 387030 -> 419140, scene script ms 9.997 -> 15.947, brightness all 51.6 -> 59, lower third 42.4 -> 42.4, buildings drawn 1127
+[bake] FAIL downtown night: the same draw calls with the bake on and off (146 / 142)
+[bake] FAIL downtown night: the same triangles (387030 / 419140)
+[bake] ok   downtown night: the bake changes the picture
+[bake] miami day: frame time (software rendering) bake off 2802 ms, on 2786.3 ms
+[bake] miami day: draws 118 -> 109, triangles 313339 -> 304301, scene script ms 7.854 -> 7.243, brightness all 114.8 -> 114.9, lower third 106 -> 106.3, buildings drawn 143
+[bake] FAIL miami day: the same draw calls with the bake on and off (118 / 109)
+[bake] ok   miami day: the same triangles (313339 / 304301)
+[bake] ok   miami day: the bake changes the picture
+[bake] miami dusk: frame time (software rendering) bake off 3204.7 ms, on 3020.3 ms
+[bake] miami dusk: draws 116 -> 116, triangles 299270 -> 299270, scene script ms 9.253 -> 7.879, brightness all 85.1 -> 86.3, lower third 119.9 -> 119.8, buildings drawn 143
+[bake] ok   miami dusk: the same draw calls with the bake on and off (116 / 116)
+[bake] ok   miami dusk: the same triangles (299270 / 299270)
+[bake] ok   miami dusk: the bake changes the picture
+[bake] miami night: frame time (software rendering) bake off 3671.6 ms, on 3298.9 ms
+[bake] miami night: draws 118 -> 118, triangles 296630 -> 296630, scene script ms 9.675 -> 8.739, brightness all 78 -> 79.5, lower third 119.8 -> 119.8, buildings drawn 143
+[bake] ok   miami night: the same draw calls with the bake on and off (118 / 118)
+[bake] ok   miami night: the same triangles (296630 / 296630)
+[bake] ok   miami night: the bake changes the picture
+[bake] keys day: frame time (software rendering) bake off 4049.8 ms, on 4342.5 ms
+[bake] keys day: draws 127 -> 127, triangles 338663 -> 343319, scene script ms 11.758 -> 12.958, brightness all 104.8 -> 102.9, lower third 85.7 -> 85.8, buildings drawn 559
+[bake] ok   keys day: the same draw calls with the bake on and off (127 / 127)
+[bake] ok   keys day: the same triangles (338663 / 343319)
+[bake] ok   keys day: the bake changes the picture
+[bake] keys dusk: frame time (software rendering) bake off 5152.2 ms, on 5329.6 ms
+[bake] keys dusk: draws 131 -> 128, triangles 344523 -> 342631, scene script ms 15.139 -> 12.642, brightness all 95.3 -> 104.9, lower third 131 -> 131.6, buildings drawn 560
+[bake] FAIL keys dusk: the same draw calls with the bake on and off (131 / 128)
+[bake] ok   keys dusk: the same triangles (344523 / 342631)
+[bake] ok   keys dusk: the bake changes the picture
+[bake] keys night: frame time (software rendering) bake off 4255.4 ms, on 4201 ms
+[bake] keys night: draws 134 -> 128, triangles 318707 -> 342759, scene script ms 9.065 -> 8.185, brightness all 93.2 -> 103.9, lower third 132.7 -> 133.4, buildings drawn 559
+[bake] FAIL keys night: the same draw calls with the bake on and off (134 / 128)
+[bake] FAIL keys night: the same triangles (318707 / 342759)
+[bake] ok   keys night: the bake changes the picture
+[bake] baked 65 chunks, 2025 buildings in 174.2 ms (2.68 ms a chunk, 86.0 us a building); walls with a building across 6139, with an inside corner 2183, with a lamp 2530
+[bake] ok   chunks were baked
+[bake] ok   canyons, corners and lamps were found
+[bake] ok   a chunk bakes in under 25 ms of script on this machine (2.68 ms)
+[bake] timed out
+EXIT 3
