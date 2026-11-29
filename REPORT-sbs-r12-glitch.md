@@ -6,8 +6,8 @@ Branch `sbs-r12-glitch` (from `sbs-int-r10`). All numbers measured in this conta
 
 | # | Item | Target | Before | After | Met? |
 |---|---|---|---|---|---|
-| 0.1 | Objects floating more than 5 cm (all 67 districts, `floating.mjs`) | 0 | 902 (113 of them more than 0.3 m up) | __FLOAT_FINAL__ | __FLOAT_MET__ |
-| 0.2 | Crash frame no longer than 2x the median frame (`crash_hitch.mjs`, script time) | 6 of 6 crashes | 0 of 6 | 1 of 6 | No `(Needs Discussion)` |
+| 0.1 | Objects floating more than 5 cm (all 67 districts, `floating.mjs`) | 0 | 902 (113 of them more than 0.3 m up) | 8 (all the same small unidentified thing that follows the camera, 6.2); every world object category at 0 | Nearly `(Needs Discussion)` |
+| 0.2 | Crash frame no longer than 2x the median frame (`crash_hitch.mjs`, script time) | 6 of 6 crashes | 0 of 6 | 0 of 5 (the lamp-post run had no frames before it to compare) | No `(Needs Discussion)` |
 | 0.3 | Traffic car tilt against the road on hills and crests | 95% under 1.5 deg, max under 3 deg | 95% under 3.0 deg, max 6.5 deg | 95% under 0.7 deg, max 1.7 deg | Yes |
 
 ## 1.0 Purpose
@@ -67,7 +67,7 @@ Branch `sbs-r12-glitch` (from `sbs-int-r10`). All numbers measured in this conta
 
 | # | What was found in the crash frames (Low, before) | Change |
 |---|---|---|
-| 5.2.1 | After a long frame the physics "catches up" with up to 10 fixed steps in the next frame, and crash physics is the costliest; that frame is long in turn (34 to 48 ms of physics in frames after a crash) | For one second after the player's car is hit, at most 3 catch-up steps a frame: on a slow machine the game slows for a moment instead - `game.js` |
+| 5.2.1 | After a long frame the physics "catches up" with up to 10 fixed steps in the next frame, and crash physics is the costliest; that frame is long in turn (34 to 48 ms of physics in frames after a crash) | For one second after a hard crash of the player's car (impact over 8 m/s; a scrape along a rail does not count), at most 3 catch-up steps a frame: on a slow machine the game slows for a moment instead - `game.js` |
 | 5.2.2 | Hitting a parked or traffic car turns it into a full physics car in the impact frame (soft body 27 to 84 ms, physics 140 ms in one run) | Not changed `(Needs Discussion)` (7.2) |
 | 5.2.3 | A crash next to a building: its first damage is one large step (67 ms of "buildings" in one run) | Not changed `(Needs Discussion)` (7.3) |
 | 5.2.4 | No shader is compiled in any crash; sounds use one shared noise sample (nothing is decoded in the crash) | Nothing to do |
@@ -95,11 +95,24 @@ Branch `sbs-r12-glitch` (from `sbs-int-r10`). All numbers measured in this conta
 | 6.1.7 | Kit pieces and props (loungers, cabinets, signs, posts, bales, stripes) | 31 | 0 | 0 |
 | 6.1.8 | Far objects over the coarse ground (lamps, poles, hedges) | 21 | 5 | 0 |
 | 6.1.9 | Not real floaters (markers 190, people 38, lily pads 17, coaster 2) | 247 | 92 | not counted (3.2, 3.3) |
-| 6.1.10 | Total as the tool counts it | 902 | 113 | __FLOAT_FINAL__ |
+| 6.1.10 | Also left out: near car bodies of traffic and parked cars (their wheels are drawn apart, so the body's lowest point is its 12 to 26 cm clearance; cars are measured by `cars_ground`), the player and what they hold | - | - | not counted |
+| 6.1.11 | Total as the tool counts it | 902 | 113 | 8 (6.2) |
 
 ### 6.2 Floating objects by area
 
-__AREA_TABLE__
+| # | Area | Stops | Objects checked (after) | Floating before | Floating after |
+|---|---|---|---|---|---|
+| 6.2.1 | Old island | 8 | 38,060 | 110 | 1 |
+| 6.2.2 | Meridian County | 6 | 35,088 | 86 | 0 |
+| 6.2.3 | Brightwater County | 8 | 38,016 | 123 | 0 |
+| 6.2.4 | Cedar Fork County | 8 | 14,080 | 76 | 2 |
+| 6.2.5 | Meridian ring | 6 | 29,169 | 108 | 1 |
+| 6.2.6 | Everglades | 3 | 7,688 | 45 | 3 |
+| 6.2.7 | Keys | 5 | 32,019 | 95 | 0 |
+| 6.2.8 | Miami quarter | 23 | 22,006 | 259 | 1 |
+| 6.2.9 | All | 67 | 216,126 | 902 | 8 |
+
+The 8 left are one and the same thing: one small unnamed box (about 0.5 m) that appears at every stop 5 to 11 m from the camera, about 1 m above the ground, never in the same place twice. It follows the player and the camera, so it is not a piece of the world, but it was not identified in the time `(Needs Discussion)` (9.7).
 
 ### 6.3 Crash frames (Low, `crash_hitch.mjs low`, one run each)
 
@@ -112,6 +125,8 @@ __AREA_TABLE__
 | 6.3.5 | Lamp post | 59.3 / 21.6 | 2.7 | 54.0 / (no frames before) | - | physics 22, traffic 17 |
 | 6.3.6 | Wall at 60 km/h again | 124.2 / 12.6 | 9.9 | 69.8 / 14.5 | 4.8 | physics 63 (impact frame) |
 | 6.3.7 | Second-longest frame, wall again | 114.2 | | 62.7 | | the frames after the impact are shorter |
+
+Measured with the first form of the physics limit (it started at any contact of the player's car); the final form starts only at a hard crash (impact over 8 m/s) and was not measured again for lack of time `(Needs Discussion)`.
 
 Reading: the frames after the impact got shorter where physics catch-up was the cause (6.3.7), but the impact frame itself still does a lot when another car is woken, and frames of 35 to 65 ms also happen here with no crash at all. The 2x-median target is not met on this machine `(Needs Discussion)`.
 
@@ -130,7 +145,7 @@ Reading: the frames after the impact got shorter where physics catch-up was the 
 | # | Test | Result | Note |
 |---|---|---|---|
 | 7.1 | `reload` (lite) | Passed | |
-| 7.2 | `floating` (all 67 districts, 5 cm limit) | __FLOAT_RESULT__ | 6.1, 6.2 |
+| 7.2 | `floating` (all 67 districts, 5 cm limit) | 8 left, exit 1 (6.2) | 6.1, 6.2; before 902 |
 | 7.3 | `crash_hitch low` | Fails the 2x-median target (exit 1) | 6.3; no shader compiled in any crash |
 | 7.4 | `stores` | Passed | |
 | 7.5 | `keys` | Passed (final build). First run failed one check ("the car drives over the Seven Mile Bridge's hump": stopped at -950, needs past -950) | The same check fails on the untouched round 10 build here: an unsteady check on this slow machine, not this change |
@@ -138,11 +153,16 @@ Reading: the frames after the impact got shorter where physics catch-up was the 
 | 7.7 | `miami --quality low --shots 0` | Passed | |
 | 7.8 | `heists` | Failed 2 checks: "pictures" (screenshot timed out after 30 s) and "final" (the browser tab crashed after 316 s) | "pictures" fails the same way on the round 10 build. The tab crash happened once, late in a long run, on the new build only `(Needs Discussion)`: likely memory in this container; please re-run on a machine with more memory |
 | 7.9 | `cars_ground traffic` | Passed (tyres within 1.3 cm, tilt in 6.4) | measurement fix 5.3.3 |
-| 7.10 | Full build boot check | Not done: the full build needs the asset download (`fetch_assets --profile full`) and more memory than this container gives `(Needs Discussion)` | |
+| 7.10 | Full build boot check (after `fetch_assets --profile full`) | Passed: 87 MB file, in play after 52 s, 26 traffic cars, no page errors | one boot only, as asked |
 
 ## 8.0 Pictures (`web/test/shots/r12-glitch/`)
 
-__PICS__
+| # | Files | What it shows |
+|---|---|---|
+| 8.1 | `boardwalk-before.jpg` / `boardwalk-after.jpg` | Coral Beach: before, the boardwalk planks were thin boards hanging 0.3 m above the sand (a gap and shadow under each); after, solid decks down to the sand, the top at the same height |
+| 8.2 | `quarry-heap-before.jpg` / `quarry-heap-after.jpg` | Krome Quarry: before, the gravel heap's corners hung above the slope (set at the crusher's ground 21 m away); after, the heap sits in the ground |
+
+No picture of the traffic tilt: the difference (up to 6.5 deg for a moment on a crest) does not show in a still picture; the numbers are in 6.4.
 
 ## 9.0 Open questions
 
@@ -153,4 +173,6 @@ __PICS__
 | 9.3 | Building damage: the first hit on a building does its damage in one step (67 ms seen once). Splitting `destruction.damageAt` into steps would delay the visible damage by a few frames. Go ahead? `(Needs Discussion)` | `game/destruction.js` |
 | 9.4 | The 2x-median crash target cannot be shown on this container (ordinary frames already spike to 3 to 5x the median). Can it be measured on the owner's laptop with the pause menu's "Performance report" after a crash? `(Needs Discussion)` | |
 | 9.5 | Two people figures in the Everglades stood about 0.2 m above the ground in one run (figures are outside this scan). Check whose they are (airboat tours?) `(Needs Discussion)` | 3.3 |
-| 9.6 | For one second after a crash, a very slow machine (under 40 frames a second) now slows the game slightly instead of catching up the physics. Acceptable? `(Needs Discussion)` | `game.js` `CRASH_STEPS = 3` |
+| 9.6 | For one second after a hard crash of the player's car (impact over 8 m/s), a very slow machine (under 40 frames a second) now slows the game slightly instead of catching up the physics. Acceptable? `(Needs Discussion)` | `game.js` `CRASH_STEPS = 3` |
+| 9.7 | One small unnamed box follows the camera at every stop, about 1 m above the ground (the last 8 "floating" rows). Identify it (a camera helper, an aiming aid, a phone prop?) and either name it as meant to hover or set it down `(Needs Discussion)` | 6.2 |
+| 9.8 | `heists`: the browser tab crashed once late in a long run on the new build (the "pictures" failure happens on the round 10 build too). Re-run on a machine with more memory `(Needs Discussion)` | 7.8 |
