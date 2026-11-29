@@ -69,6 +69,7 @@ import { CATS } from '../ui/maps.js';
 import { flushSoftCages } from '../vehicles/cage.js';
 import { installSlowMo } from './slowmo.js';     // SLOW-MOTION MOMENTS (round 9)
 import { installCrewCall } from './crewcall.js'; // CREW HEIST CALLS and labels (round 9)
+import { installStory } from './story/index.js'; // WAVE C STORY: chapters after Last Light and the final heist (sbs-c1-story)
 
 const WAKE_WANT = { whole: false, urgent: true };
 const FIXED = 1 / 120;
@@ -325,6 +326,9 @@ export class Game {
         installSideLife(this);    // more things to do: the beach, street life, odd jobs, off-road park, raceway (sidelife.js)
         installSlowMo(this);      // SLOW-MOTION MOMENTS: big moments slow the world (slowmo.js)
         installCrewCall(this);    // CREW HEIST CALLS: call people in for a crew heist, its labels (crewcall.js)
+        // ---- WAVE C STORY (sbs-c1-story): Acts 5 and 6, the final heist and its board, the phone's Story app (story/, finale/)
+        installStory(this);
+        // ---- end WAVE C STORY
         installStreetEvents(this); // SBS r11: street events and reputation (events/; after the jobs, phone, social and stores it hooks into)
         this.applyLevel();
     }
