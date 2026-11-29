@@ -150,7 +150,7 @@ The coordinating session asked for this change, which it described as the owner'
 
 ## 7.0 Pictures
 
-All 1280 x 720 JPEG in `web/test/shots/r12-look/`. Baked-light pictures are from the full build (High). Photo-mode pictures are from the lite build.
+All 1280 x 720 JPEG in `web/test/shots/r12-look/`. Baked-light pictures are from the full build (High). Photo-mode pictures are from the lite build. The baked-light pictures were taken before the last change to how the bake gathers neighbouring buildings. The final version finds somewhat more street canyons (8,406 walls instead of 6,139 in the same area), so the final look is the same or slightly stronger. They were not retaken: a full-build run takes about an hour here.
 
 | # | File | What to look at |
 | --- | --- | --- |
