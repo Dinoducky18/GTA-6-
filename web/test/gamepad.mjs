@@ -49,7 +49,13 @@ const waitMs = (ms) => page.waitForTimeout(ms);
 const shot = async (name) => { if (!out) return; await waitFrames(3); await page.screenshot({ path: path.join(out, name + '.jpg'), type: 'jpeg', quality: 88, timeout: 300000 }); console.log('shot', name); };
 const btn = (i, v) => page.evaluate(([i, v]) => { window.__pad.buttons[i] = v; }, [i, v]);
 const axis = (i, v) => page.evaluate(([i, v]) => { window.__pad.axes[i] = v; }, [i, v]);
-const tap = async (i, n = 3) => { await btn(i, 1); await waitFrames(n); await btn(i, 0); await waitFrames(3); };
+// a tap: let go as soon as the game has read the press (a slow software-drawn frame can be
+// longer than the 350 ms after which a press of Back, B or the d-pad counts as held)
+const tap = async (i) => {
+    await btn(i, 1);
+    await page.waitForFunction((i) => { const g = window.__NH; return !g || !g.input || !g.input.padRaw.connected || g.input.padRaw.buttons[i] > 0.5 || [...g.input.padRaw.buttons].some((v) => v > 0.5); }, i, { polling: 5, timeout: 20000 }).catch(() => {});
+    await btn(i, 0); await waitFrames(3);
+};
 const holdMs = async (i, ms) => { await btn(i, 1); await waitMs(ms); await waitFrames(2); await btn(i, 0); await waitFrames(3); };
 const read = (fn) => page.evaluate(fn);
 const until = (fn, ms = 60000) => page.waitForFunction(fn, null, { polling: 100, timeout: ms }).then(() => true, () => false);
