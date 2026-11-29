@@ -3593,6 +3593,19 @@ crew's update in each long fight, not in its thinking: probably a garbage collec
 proven. Played by script (`missions.auto()` for the steps the player would do, the AI for
 the rest), not by hand.
 
+<!-- CREW AI (round 12, sbs-r12-crew): begin -->
+#### Crew skills, loyalty and the getaway driver (round 12)
+
+| What | Where | Notes |
+| --- | --- | --- |
+| Skills: driving, hacking, shooting, stealth (0 to 1) and loyalty (0 to 100) for the four and every hired hand | `game/crew4/skills.js` (`game.crewSkills`) | Grow with jobs (+0.018 in the part played, at most +0.3); loyalty up with a job done and a fair cut, down with a failure, being hurt or a low cut; under 25 a person refuses a crew-heist call |
+| What the skills do | `crew4/driver.js` (driving: speed, corner grip, braking), `crew4/steps.js` vault4 (hacking: vault time), `crew4/squad.js` (shooting: aim) | Read through `game.four.skillOf(role, skill)` and each mate's `sk` |
+| The cut | the planning board's "Cut" (`plan.cut`: `even` or `lead`) | `lead`: the player takes two shares |
+| Saved | `progress.crewSkills` | No save code changed (the progress object is saved whole) |
+| Getaway driver | `crew4/driver.js` | Progress-based stuck recovery, passing when chased, every corner within 140 m braked for, U-turn routes refused while moving, reversing out of narrow roads; the escape weaves to the switch car and switches when no chasing car is within 70 m |
+| Test | `web/test/crew_skills.mjs` | start, effects, job, cut, refuse, save, ui |
+<!-- CREW AI (round 12): end -->
+
 ## Slow-motion moments (`game/slowmo.js`, round 9)
 
 When something big happens near the player and on screen, the world slows to 22 to 30 % of

@@ -234,7 +234,7 @@ export class Driver {
         const f0 = probe(0);
         let wallSide = 0;
         if (f0 < 1) { const l = probe(0.4), r = probe(-0.4); wallSide = l > r ? 1 : -1; err += wallSide * 0.5; vMax = Math.min(vMax, 4 + f0 * pl * 0.8); }
-        this.dbg = { vMax, lat, err, f0, keep, turns: A.turns.map((t) => `${t.th.toFixed(2)}@${t.d.toFixed(0)}`).join(',') };
+        this.vMax = vMax;          // (for tests and traces)
         // backing out of something
         if (this.rev > 0) {
             this.rev -= dt;
