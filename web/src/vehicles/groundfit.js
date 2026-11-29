@@ -47,6 +47,15 @@ export function fitGround(world, hl, hw, x, z, yaw, yHint, out, smooth = 1, clea
     for (let k = 0; k < 4; k++) H[k] = world.groundAt(x + LX[k] * c + LZ[k] * s, z - LX[k] * s + LZ[k] * c, yHint + 1);
     let sp = ((H[0] + H[1]) - (H[2] + H[3])) / (4 * hl);
     let sr = ((H[0] + H[2]) - (H[1] + H[3])) / (4 * hw);
+    if (maxLag < Infinity && (Math.abs(sp) > 0.05 || Math.abs(sr) > 0.05)) {
+        // (round 12, with maxLag: a car tilted to a steep slope has its wheels closer together seen from above (the wheelbase times
+        // the cosine of the slope): the ground is read again where they are, or on a 30 deg ramp's crest it leaned 4 deg against it)
+        const kz = 1 / Math.sqrt(1 + sp * sp), kx = 1 / Math.sqrt(1 + sr * sr);
+        for (let k = 0; k < 4; k++) H[k] = world.groundAt(x + LX[k] * kx * c + LZ[k] * kz * s, z - LX[k] * kx * s + LZ[k] * kz * c, yHint + 1);
+        sp = ((H[0] + H[1]) - (H[2] + H[3])) / (4 * hl * kz);
+        sr = ((H[0] + H[2]) - (H[1] + H[3])) / (4 * hw * kx);
+        for (let k = 0; k < 4; k++) { LX[k] *= kx; LZ[k] *= kz; }
+    }
     if (smooth < 1 && out.ready) {
         const sp0 = sp, sr0 = sr;
         sp = out.sp + (sp - out.sp) * smooth; sr = out.sr + (sr - out.sr) * smooth;

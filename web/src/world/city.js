@@ -566,6 +566,7 @@ export class City {
             }
         } else if (step === 'plain') {
             F.plain.add(key, chunkData(C.plain, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(b.w, b.h, b.d)), (b, c) => c.setHex(b.color), cx, cz, rad));
+            F.gables.dirty = true;        // (round 12: its roofs on plain walls may show now: nearfield.js onPlain)
         } else if (step === 'small') {
             F.signs.add(key, chunkData(C.signs, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot), _s.set(b.w, b.h, 1)), null, cx, cz, rad));
             if (C.msigns && C.msigns.length && F.msigns) {
@@ -618,7 +619,7 @@ export class City {
     detachFull(ch) {
         const key = ch.key, F = this.F;
         if (this.live.delete(key)) for (const l of this.listeners) l.remove(ch);
-        F.plain.remove(key); F.plain.remove(`${key}:tl`); F.signs.remove(key); if (F.pools) F.pools.remove(key); F.tlights.remove(key); F.neon.remove(key);
+        F.plain.remove(key); F.plain.remove(`${key}:tl`); F.gables.dirty = true; F.signs.remove(key); if (F.pools) F.pools.remove(key); F.tlights.remove(key); F.neon.remove(key);
         if (ch.msignItems) { F.msigns.remove(key); for (const s of ch.msignItems) this.mAtlas.unref(s.text, s.look); ch.msignItems = null; }
         for (const type of TREE_TYPES) for (const f of this.treeFields[type]) f.remove(key);
         for (const k of ch.propKeys || []) { const f = this.propFields.get(k); if (f.swap) f.swap.detach(key); else f.remove(key); }

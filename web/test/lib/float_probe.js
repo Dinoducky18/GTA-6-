@@ -285,7 +285,10 @@
         FP.vehicleRoots = new Set((g.vehicles || []).map((v) => v.group).filter(Boolean));
         // (round 12) the player's own figure (its body parts are instances of a pool: each part is not a thing on the ground)
         FP.playerMeshes = new Set();
-        { const seen = new Set(); const visit = (v, d) => { if (!v || typeof v !== 'object' || seen.has(v) || d < 0 || ArrayBuffer.isView(v)) return; seen.add(v); if (v.isObject3D) { v.traverse((m) => { if (m.isMesh) FP.playerMeshes.add(m); }); return; } if (Array.isArray(v)) { v.forEach((x) => visit(x, d - 1)); return; } if (v instanceof Map) return; for (const k of Object.keys(v)) if (k !== 'game' && k !== 'world' && k !== 'scene' && k !== 'g') visit(v[k], d - 1); }; visit(g.player, 4); }
+        { const seen = new Set(); const visit = (v, d) => { if (!v || typeof v !== 'object' || seen.has(v) || d < 0 || ArrayBuffer.isView(v)) return; seen.add(v); if (v.isObject3D) { v.traverse((m) => { if (m.isMesh) FP.playerMeshes.add(m); }); return; } if (Array.isArray(v)) { v.forEach((x) => visit(x, d - 1)); return; } if (v instanceof Map) return; for (const k of Object.keys(v)) if (k !== 'game' && k !== 'world' && k !== 'scene' && k !== 'g') visit(v[k], d - 1); }; visit(g.player, 4);
+          // ... and every figure pool (people, shopkeepers, the crew: animated figures, their parts are instances of one mesh)
+          const seenP = new Set(); const pools = (v, d) => { if (!v || typeof v !== 'object' || seenP.has(v) || d < 0 || ArrayBuffer.isView(v) || v.isObject3D) return; seenP.add(v); if (v.figures instanceof Set && v.mesh && v.mesh.isObject3D) { FP.playerMeshes.add(v.mesh); return; } let ks; try { ks = Object.keys(v); } catch (e) { return; } for (const k of ks) if (k !== 'world' && k !== 'scene' && k !== 'renderer' && k !== 'parent') { try { pools(v[k], d - 1); } catch (e) { /* a getter that throws */ } } };
+          pools(g, 4); }
         // (the postcards are made district by district as the player comes: named at each scan)
         if (g.activities && g.activities.cards) for (const c of g.activities.cards) if (c.mesh) FP.owner.set(c.mesh, 'postcards');
         const add = (name, o, extra) => {
@@ -314,15 +317,16 @@
             // the upper part of a two-part thing (a crown over its trunk: the trunk is measured)
             if (/ crown$/.test(name)) return;
             const mw = f.mesh.matrixWorld;
-            for (const d of f.chunks.values()) {
+            for (const [ckey, d] of f.chunks) {
                 if (Math.hypot(d.cx - cx, d.cz - cz) - d.rad > R) continue;
+                const capOk = !f.capField || f.capField.chunks.has(ckey);
                 const items = d.items, mats = d.mats;
                 const fr = (f.radius || 1e9) + 4, cam = g.camera.position, inner = f.inner || 0;
                 for (let i = 0; i < items.length; i++) {
                     const it = items[i];
                     if (f.blank && f.blank.has(it)) continue;
                     // (what the field draws: within its radius of the camera, beyond its inner radius for a ring)
-                    if (it.x !== undefined) { const dd = (it.x - cam.x) ** 2 + (it.z - cam.z) ** 2; if (dd > fr * fr || dd < inner * inner) continue; if (it.onPlain && f.capField && dd > f.capField.radius ** 2) continue; }
+                    if (it.x !== undefined) { const dd = (it.x - cam.x) ** 2 + (it.z - cam.z) ** 2; if (dd > fr * fr || dd < inner * inner) continue; if (it.onPlain && f.capField && (!capOk || dd > f.capField.radius ** 2)) continue; }
                     _m.fromArray(mats, i * 16).premultiply(mw);
                     measure(bb, _m, o);
                     SELF = it;
@@ -344,6 +348,8 @@
             for (let p = m; p && p !== g.scene; p = p.parent) { if (p.name) { label = p.name; root = p; } }
             if (opts.skipMesh && opts.skipMesh(m, label)) return;
             if (FP.playerMeshes.has(m)) return;
+            // (a figure pool's mesh, whoever keeps it: its boxes carry the figures' aFx attribute, game/figure.js)
+            if (m.isInstancedMesh && m.geometry && m.geometry.attributes.aFx) return;
             if (FP.vehicleRoots && (() => { for (let p = m; p; p = p.parent) if (FP.vehicleRoots.has(p)) return true; return false; })()) return;
             const geo = m.geometry;
             if (!geo || !geo.attributes.position) return;

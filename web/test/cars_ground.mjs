@@ -173,7 +173,7 @@ async function install() {
         // a car as it is drawn: origin (x, y, z), orientation q (or level, turned by yaw): the lowest point of each tyre against the ground under it
         T.drawnTyres = (W, x, y, z, yaw, fit) => {
             const c = Math.cos(yaw), s = Math.sin(yaw);
-            let tyre = -1e9; const hs = [];
+            let tyre = -1e9; const hs = [], xz = [];
             for (const w of W) {
                 const lx = w.x, lz = w.z;
                 const wx = x + lx * c + lz * s, wz = z - lx * s + lz * c;
@@ -186,14 +186,18 @@ async function install() {
                     wy = fit.y + ry;
                     const px = x + rx, pz = z + rz;
                     const h = g.world.groundAt(px, pz, wy + 1);
-                    hs.push(h); tyre = Math.max(tyre, h - wy);
+                    hs.push(h); xz.push([px, pz]); tyre = Math.max(tyre, h - wy);
                     continue;
                 }
                 const h = g.world.groundAt(wx, wz, y + 1);
                 hs.push(h); tyre = Math.max(tyre, h - wy);
             }
-            const ps = ((hs[2] + hs[3]) - (hs[0] + hs[1])) / 2 / Math.max(0.5, Math.abs(W[2].z - W[0].z));
-            const rs = ((hs[1] + hs[3]) - (hs[0] + hs[2])) / 2 / Math.max(0.5, Math.abs(W[1].x - W[0].x));
+            // (round 12: over the distance between the axles and between the sides as they lie seen from above, where the heights were
+            // read: a car tilted 30 deg spans its wheelbase times cos 30; dividing by the wheelbase as built read a steep ramp 3 deg too flat)
+            const mid = (a, b) => [(xz[a][0] + xz[b][0]) / 2, (xz[a][1] + xz[b][1]) / 2], dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+            const Lz = xz.length >= 4 ? dist(mid(0, 1), mid(2, 3)) : Math.abs(W[2].z - W[0].z), Lx = xz.length >= 4 ? dist(mid(0, 2), mid(1, 3)) : Math.abs(W[1].x - W[0].x);
+            const ps = ((hs[2] + hs[3]) - (hs[0] + hs[1])) / 2 / Math.max(0.5, Lz);
+            const rs = ((hs[1] + hs[3]) - (hs[0] + hs[2])) / 2 / Math.max(0.5, Lx);
             // (lean: how far the car's own tilt is from the ground's under it, in degrees: a level car on a slope shows the slope)
             const cp = fit && fit.ready ? Math.atan(fit.sp) : 0, cr = fit && fit.ready ? Math.atan(fit.sr) : 0;
             return { tyre, lean: Math.hypot(Math.atan(ps) - cp, Math.atan(rs) - cr) * 57.2958, tilt: Math.atan(Math.hypot(ps, rs)) * 57.2958 };
@@ -668,7 +672,11 @@ part('traffic', 'traffic cars driving on hills: how far each tyre is from the gr
                     if (W.length < 4) continue;
                     const fit = a.fit && a.fit.ready && Math.abs(a.fit.x - a.x) < 0.5 ? a.fit : null;
                     const r = T.drawnTyres(W, a.x, fit ? fit.y : a.y, a.z, a.yaw, fit), tyre = r.tyre, lean = r.lean;
-                    out.push({ tyre, lean, kind: a.kind, v: a.v });
+                    // (round 12: the plane under the four wheels as they stand level, at the car's own position: what the fit aims at)
+                    let raw = null;
+                    if (fit) { const c = Math.cos(a.yaw), s = Math.sin(a.yaw), h = W.slice(0, 4).map((w) => g.world.groundAt(a.x + w.x * c + w.z * s, a.z - w.x * s + w.z * c, a.y + 1)); raw = { sp: +(((h[2] + h[3]) - (h[0] + h[1])) / 2 / Math.abs(W[2].z - W[0].z)).toFixed(4), sr: +(((h[1] + h[3]) - (h[0] + h[2])) / 2 / Math.abs(W[1].x - W[0].x)).toFixed(4), fsp: +fit.sp.toFixed(4), fsr: +fit.sr.toFixed(4), W: W.slice(0, 4).map((w) => `${w.x.toFixed(2)},${w.z.toFixed(2)}`).join(' ') }; }
+                    if (!fit && (a.lod === undefined || (a.fit && a.fit.ready))) continue;      // (spawned or moved to a new place since the last frame was drawn: no pose there yet)
+                    out.push({ raw, tyre, lean, kind: a.kind, v: a.v, state: a.state, dpos: fit ? +Math.hypot(fit.x - a.x, fit.z - a.z).toFixed(3) : -1, dyaw: fit ? +(a.yaw - fit.yaw).toFixed(3) : 0, d: +Math.hypot(a.x - g.camera.position.x, a.z - g.camera.position.z).toFixed(0) });
                 }
             };
             await T.run((t) => { if (Math.floor(t * 4) !== Math.floor((t - 0.07) * 4)) sample(); return t > 25 ? true : undefined; }, 30);
@@ -682,6 +690,9 @@ part('traffic', 'traffic cars driving on hills: how far each tyre is from the gr
     for (const q of all) (byWhere[q.where] = byWhere[q.where] || []).push(q);
     const lines = Object.entries(byWhere).map(([w, a]) => [w, a.length, f1(p(a.map((q) => q.lean), 0.5)), f1(p(a.map((q) => q.lean), 0.95)), f1(Math.max(...a.map((q) => q.lean))), f1(p(a.map((q) => q.tyre * 100), 0.5)), f1(p(a.map((q) => q.tyre * 100), 0.95)), f1(Math.max(...a.map((q) => q.tyre * 100))), a.filter((q) => q.tyre > 0.02).length]);
     table(['where', 'samples', 'tilt median deg', 'tilt p95', 'tilt max', 'tyre in median cm', 'p95', 'max', 'over 2 cm'], lines);
+    // (round 12: all places together, as REPORT-sbs-r12-glitch.md gives them, and the worst samples)
+    console.log(`  traffic tilt, all hills and crests: ${all.filter((q) => q.where !== 'downtown start').length} samples, p95 ${f1(p(all.filter((q) => q.where !== 'downtown start').map((q) => q.lean), 0.95))} deg, max ${f1(Math.max(...all.map((q) => q.lean)))} deg`);
+    for (const q of all.slice().sort((a, b) => b.lean - a.lean).slice(0, 6)) console.log(`    worst: ${q.where} ${q.kind} ${f1(q.lean)} deg, state ${q.state}, ${f1(q.v)} m/s, fit ${q.dpos} m / ${q.dyaw} rad behind, ${q.d} m from the camera ${JSON.stringify(q.raw)}`);
     rows.push({ part: 'traffic', samples: all.length, tiltMax: Math.max(0, ...all.map((q) => q.lean)), tyreMaxCm: Math.max(0, ...all.map((q) => q.tyre * 100)), over2: all.filter((q) => q.tyre > 0.02).length });
     limit(all.every((q) => q.tyre < 0.03), `${all.filter((q) => q.tyre > 0.03).length} of ${all.length} traffic car samples have a tyre more than 3 cm in the ground (worst ${f1(Math.max(0, ...all.map((q) => q.tyre * 100)))} cm)`);
 });
