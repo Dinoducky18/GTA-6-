@@ -170,7 +170,7 @@ All 1280 x 720 JPEG in `web/test/shots/r12-look/`. Baked-light pictures are from
 | # | Test | Result |
 | --- | --- | --- |
 | 8.1.1 | `photomode.mjs` (lite) | All passed (29 checks): open/close by F2, Esc and the phone app, world frozen, movement, 40 m limit, ground limit, look, roll, zoom, controller hook, looks, exposure, frames, PNG download (1280 x 692 cut to 1.85:1), gallery copy, Instagram post, time and weather preview put back, at most one program added |
-| 8.1.2 | `baked_light.mjs` (lite, 960 x 540) | All passed (32 checks): equal draw calls and triangles, the picture changes in every view, chunks bake in 1.89 ms, no program compiled |
+| 8.1.2 | `baked_light.mjs` (lite, 960 x 540) | Run 1 (bake inside the chunk-loading step): all 32 checks passed. Final code (bake in its own queue, section 5.2.1), Downtown, Miami and the Keys by day and night: equal draw calls and triangles in all 6 views, the picture changes in every view, programs 146 → 146, 1.93 ms per chunk (47 microseconds per building). **One check failed:** 1 of the 121 bake slices took 15.7 ms instead of under 2.5 ms (the rest stayed near the 0.8 ms limit). Probably the browser's memory clean-up landing inside a slice; not proven. (Needs Discussion) |
 | 8.1.3 | `baked_light.mjs` (full build, 1280 x 720, pictures) | All 9 views pictured and measured; draw-call/triangle checks failed in 6 of 18 comparisons because of streaming (section 6.1). The final shader-program check did not finish within the 58-minute limit (about 5 s a frame in software rendering); the lite run covers it |
 
 ### 8.2 Regression (lite build)
@@ -216,5 +216,6 @@ All 1280 x 720 JPEG in `web/test/shots/r12-look/`. Baked-light pictures are from
 | 9.4 | The cost on a real graphics card should be confirmed on the owner's machine (F1 counter, Downtown at night, with `BAKE.uBkOn` 0 and 1). (Needs Discussion) |
 | 9.5 | Hurricane: should the menu's "start a hurricane" button also land at a random spot (current behaviour), or at the player for quick viewing? (Needs Discussion) |
 | 9.6 | Please confirm the hurricane change came from the owner (5.4). (Needs Discussion) |
+| 9.9 | One long bake slice (15.7 ms, 8.1.2): worth checking on a real machine with the browser's profiler. (Needs Discussion) |
 | 9.8 | The phone test's cab ride is sensitive to frame timing (8.3). Who should make the cab recover when it is stuck? (Needs Discussion) |
 | 9.7 | Photo mode's time and weather are a preview only. Should a picture's time and weather be allowed to stay after leaving? (Needs Discussion) |
