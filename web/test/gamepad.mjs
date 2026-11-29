@@ -276,8 +276,11 @@ for (const kind of ['boat', 'plane', 'heli']) {
 // ---------------------------------------------------------------- the photo mode's input map
 await axis(0, 0.9); await btn(7, 1); await btn(5, 1); await waitFrames(3);
 let ph = await read(() => ({ ...window.__NH.input.photo }));
-await btn(0, 1); await waitFrames(1);
-const ph2 = await read(() => ({ ...window.__NH.input.photo }));
+// (the shutter is true for one frame: watch every frame)
+await page.evaluate(() => { const I = window.__NH.input, poll = I.poll; window.__shut = 0; I.poll = function () { const r = poll.call(this); if (this.photo.shutter) window.__shut++; return r; }; window.__unpoll = () => { I.poll = poll; }; });
+await btn(0, 1); await waitFrames(3);
+const ph2 = await read(() => ({ shutter: window.__shut === 1 }));
+await page.evaluate(() => window.__unpoll());
 await btn(0, 0); await axis(0, 0); await btn(7, 0); await btn(5, 0); await waitFrames(3);
 check(ph.moveX > 0.8 && ph.moveUp > 0.9 && ph.roll === 1, `photo mode: the left stick flies sideways, RT rises, RB rolls (${JSON.stringify({ moveX: ph.moveX, moveUp: ph.moveUp, roll: ph.roll })})`);
 check(ph2.shutter === true, 'photo mode: A is the shutter (one frame)');
