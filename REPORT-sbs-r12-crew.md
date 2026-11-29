@@ -132,7 +132,20 @@ These arrived late in the round as a message from the coordinating session (not 
 
 ## 9.0 Tests
 
-TESTS_TABLE
+All on the lite build (software rendering), except 9.10. "Round 10" is the result reported for the base branch.
+
+| # | Test | Result | Round 10 | Notes |
+| --- | --- | --- | --- | --- |
+| 9.1 | `crew_skills.mjs` (new) | **7 of 7** (three runs) | — | start, effects, job, cut, refuse, save, ui |
+| 9.2 | `crewcall.mjs getaway` (the acceptance test) | **2 of 3** runs lost the stars at the first full run (pass); later runs gave 1 of 3 and 1 of 3 (fail) | — (0 of 3 at the start of this round) | Noisy: depends on where the patrol cars spawn; the losing runs start in the dead-end alley (10.2) `(Needs Discussion)` |
+| 9.3 | `crewcall.mjs` (all) | 6 of 7: only "getaway" failed (1 of 3 in that run) | 7 of 7 reported earlier | "answers" updated for the removed busy hours (6.5.3) and passes |
+| 9.4 | `crew4.mjs` | **8 of 11** (twice); one other run crashed the browser tab (out of memory) during "loud" and is not counted | 8 of 11 (escape, orders, quiet failing) | **escape now passes** (1,000 to 1,270 m, damage 0 to 0.08 at 67 s). Failing: loud (design, 6.5.1), quiet (random: bagging stall at the street door or the crowd's alarm), orders (follow 12.5 m / regroup under 2 m from inside the bank) |
+| 9.5 | `bank_interiors.mjs` | 5 of 7 (first run); a second run lost the browser tab during "loud" (4 of 7) | 5 of 7 | quiet now gets further: hacker at the vault door in 315 frames, vault opened in 825, 2 of 3 bags (third carrier stalls just inside the street door) `(Needs Discussion)`; loud fails (design) |
+| 9.6 | `heists.mjs` | **8 of 8** | 7 of 8 | |
+| 9.7 | `reload.mjs` | **passed** | passed | Run on the lite build (`NH_HTML`) |
+| 9.8 | `stores.mjs` | **all passed** | — | |
+| 9.9 | `keys.mjs` | **all passed** | — | |
+| 9.10 | Full build boot | **booted** in 42 s, no page errors | — | `node web/build.mjs` after `fetch_assets --profile full`: 87.2 MB |
 
 ## 10.0 Open questions
 

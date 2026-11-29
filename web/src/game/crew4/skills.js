@@ -205,6 +205,9 @@ export function skillStyle() {
 .cskill b { position: absolute; left: 0; top: 0; bottom: 0; background: #00abeb; opacity: 0.8; }
 .cskill i { position: relative; z-index: 1; font-style: normal; padding-left: 3px; color: #fff; }
 .cloyal { font-size: 10px; color: #ffc837; margin-left: 2px; }
-.cloyal.low { color: #ff6a5a; } .cloyal.high { color: #7fe08a; }`;
+.cloyal.low { color: #ff6a5a; } .cloyal.high { color: #7fe08a; }
+.what .cskills, .ph-what .cskills { display: flex !important; flex-direction: row !important; }
+.what .cskills > span, .ph-what .cskills > span { display: inline-block !important; }
+.what .cskills .cskill { width: 70px; }`;
     document.head.appendChild(st);
 }
