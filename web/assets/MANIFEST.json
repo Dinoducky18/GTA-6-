@@ -2,8 +2,8 @@
  "profile": "full",
  "note": "Every asset the full build of SBS - Sandbox Simulator embeds. All are CC0 1.0 (public domain) from Poly Haven, ambientCG and the MakeHuman project. \"files\" are the downloads with their SHA-256; \"outputs\" are the converted files that go into the HTML; \"bytesInPage\" is what an asset costs there (base64). \"round\": 10 marks the assets added in round 10 (only in the full build); \"lazy\" models are decoded after the game has started. Written by web/tools/fetch_assets.mjs.",
  "licence": "CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)",
- "totalOutputBytes": 51643295,
- "totalBytesInPage": 68858296,
+ "totalOutputBytes": 68636750,
+ "totalBytesInPage": 91516232,
  "assets": [
   {
    "id": "asphalt_track",
@@ -38,7 +38,7 @@
    "ar": 1024,
    "tile": 4,
    "gray": false,
-   "cfg": "[2048,1024,1024,false,78,74,70,[\"ktx2\",170]]",
+   "cfg": "[2048,1024,1024,false,78,74,70,[\"ktx2\",170],[\"uastc\",1.5]]",
    "meta": {
     "avg": [
      0.1341,
@@ -50,8 +50,8 @@
    "outputs": [
     {
      "file": "assets/full/tex/asphalt_track_col.ktx2",
-     "bytes": 733410,
-     "sha256": "deffb400f8d1393b6a1362f9b57bbf200dddb3a2a14ea69eab4adb66226ffb5b"
+     "bytes": 4718843,
+     "sha256": "d626daf2cde6f73c07935712f5a5817dafff3bc21f40d0a2bcf1869b59fc38e0"
     },
     {
      "file": "assets/full/tex/asphalt_track_nor.webp",
@@ -65,7 +65,7 @@
     }
    ],
    "ktx2col": true,
-   "bytesInPage": 1064948
+   "bytesInPage": 6378860
   },
   {
    "id": "asphalt_02",
@@ -100,7 +100,7 @@
    "ar": 512,
    "tile": 3.5,
    "gray": false,
-   "cfg": "[1024,1024,512,false,78,74,70,[\"ktx2\",170]]",
+   "cfg": "[1024,1024,512,false,78,74,70,[\"ktx2\",170],[\"uastc\",1.5]]",
    "meta": {
     "avg": [
      0.3548,
@@ -112,8 +112,8 @@
    "outputs": [
     {
      "file": "assets/full/tex/asphalt_02_col.ktx2",
-     "bytes": 204809,
-     "sha256": "2df58bccc6c78fbda23f6bfed10a9d4c4d7f063204d80bdff185a6a027818f00"
+     "bytes": 1303818,
+     "sha256": "6d4ea128da0d789c318dfd81b1a672221e3f4d19d73481f01553dbde48547dc6"
     },
     {
      "file": "assets/full/tex/asphalt_02_nor.webp",
@@ -127,7 +127,7 @@
     }
    ],
    "ktx2col": true,
-   "bytesInPage": 657904
+   "bytesInPage": 2123248
   },
   {
    "id": "concrete_pavement",
@@ -162,7 +162,7 @@
    "ar": 1024,
    "tile": 3,
    "gray": false,
-   "cfg": "[2048,1024,1024,false,78,74,70,[\"ktx2\",170]]",
+   "cfg": "[2048,1024,1024,false,78,74,70,[\"ktx2\",170],[\"uastc\",1.5]]",
    "meta": {
     "avg": [
      0.4995,
@@ -174,8 +174,8 @@
    "outputs": [
     {
      "file": "assets/full/tex/concrete_pavement_col.ktx2",
-     "bytes": 775440,
-     "sha256": "8568e56d0fcfc885c40bc754f6bb97245889cab9d9f3879bea3c81e19441b038"
+     "bytes": 5042389,
+     "sha256": "f2b6e45251019b03b8df06e5ebd26a96296738cab532e6b210e957740c3dbaec"
     },
     {
      "file": "assets/full/tex/concrete_pavement_nor.webp",
@@ -189,7 +189,7 @@
     }
    ],
    "ktx2col": true,
-   "bytesInPage": 1444216
+   "bytesInPage": 7133484
   },
   {
    "id": "cobblestone_floor_08",
@@ -224,7 +224,7 @@
    "ar": 512,
    "tile": 2.4,
    "gray": false,
-   "cfg": "[1024,1024,512,false,78,74,70,[\"ktx2\",170]]",
+   "cfg": "[1024,1024,512,false,78,74,70,[\"ktx2\",170],[\"uastc\",1.5]]",
    "meta": {
     "avg": [
      0.5717,
@@ -236,8 +236,8 @@
    "outputs": [
     {
      "file": "assets/full/tex/cobblestone_floor_08_col.ktx2",
-     "bytes": 211936,
-     "sha256": "ba50196f4dbc28bc2378a89de544331309810814673071d2629cca31e808589b"
+     "bytes": 1241132,
+     "sha256": "d6265be7df7e738f5b50dee47b3d03129ea0a23013f26502fbb358b027d78e39"
     },
     {
      "file": "assets/full/tex/cobblestone_floor_08_nor.webp",
@@ -251,7 +251,7 @@
     }
    ],
    "ktx2col": true,
-   "bytesInPage": 547672
+   "bytesInPage": 1919932
   },
   {
    "id": "square_concrete_pavers",
@@ -535,7 +535,7 @@
    "ar": 1024,
    "tile": 2.2,
    "gray": false,
-   "cfg": "[2048,1024,1024,false,78,74,70,[\"ktx2\",170]]",
+   "cfg": "[2048,1024,1024,false,78,74,70,[\"ktx2\",170],[\"uastc\",1.5]]",
    "meta": {
     "avg": [
      0.5576,
@@ -547,8 +547,8 @@
    "outputs": [
     {
      "file": "assets/full/tex/red_brick_col.ktx2",
-     "bytes": 762392,
-     "sha256": "c237e5c88631bda4c9f811c825941413e49ad759321a5d2bbc7affe1de2fe97a"
+     "bytes": 4550880,
+     "sha256": "b779666873cc572abc171b3fdda302197888179846b73ccb33e5e6586c79411b"
     },
     {
      "file": "assets/full/tex/red_brick_nor.webp",
@@ -562,7 +562,7 @@
     }
    ],
    "ktx2col": true,
-   "bytesInPage": 1316588
+   "bytesInPage": 6367904
   },
   {
    "id": "brick_wall_001",
@@ -784,7 +784,7 @@
    "ar": 512,
    "tile": 2.2,
    "gray": true,
-   "cfg": "[1024,1024,512,true,78,74,70,[\"ktx2\",170]]",
+   "cfg": "[1024,1024,512,true,78,74,70,[\"ktx2\",170],[\"uastc\",1.5]]",
    "meta": {
     "avg": [
      0.502,
@@ -796,8 +796,8 @@
    "outputs": [
     {
      "file": "assets/full/tex/painted_brick_col.ktx2",
-     "bytes": 206533,
-     "sha256": "48895c577c451cb8f20850427e58ea26ecfe8d9d29cdd701c00754d8e0f5fcf8"
+     "bytes": 1043645,
+     "sha256": "40365545940ed8a285c50df6828391592bbdda1bc4252058d29cdb0dc2450536"
     },
     {
      "file": "assets/full/tex/painted_brick_nor.webp",
@@ -811,7 +811,7 @@
     }
    ],
    "ktx2col": true,
-   "bytesInPage": 564100
+   "bytesInPage": 1680248
   },
   {
    "id": "plastered_wall_04",
@@ -846,7 +846,7 @@
    "ar": 512,
    "tile": 3,
    "gray": true,
-   "cfg": "[1024,1024,512,true,78,74,70,[\"ktx2\",170]]",
+   "cfg": "[1024,1024,512,true,78,74,70,[\"ktx2\",170],[\"uastc\",1.5]]",
    "meta": {
     "avg": [
      0.5019,
@@ -858,8 +858,8 @@
    "outputs": [
     {
      "file": "assets/full/tex/plastered_wall_04_col.ktx2",
-     "bytes": 51577,
-     "sha256": "c9c70ab5c76def6725f0aa4be44c8b7671a43f9d1090c1637ca90b424b95b97b"
+     "bytes": 467955,
+     "sha256": "0ece6d94595bd2959bd4eb8906a7b4a9633f552b310b7bec3cee59496b486864"
     },
     {
      "file": "assets/full/tex/plastered_wall_04_nor.webp",
@@ -873,7 +873,7 @@
     }
    ],
    "ktx2col": true,
-   "bytesInPage": 76516
+   "bytesInPage": 631684
   },
   {
    "id": "white_stucco_02",
@@ -971,7 +971,7 @@
    "ar": 512,
    "tile": 3.2,
    "gray": true,
-   "cfg": "[1024,1024,512,true,78,74,70,[\"ktx2\",170]]",
+   "cfg": "[1024,1024,512,true,78,74,70,[\"ktx2\",170],[\"uastc\",1.5]]",
    "meta": {
     "avg": [
      0.5019,
@@ -983,8 +983,8 @@
    "outputs": [
     {
      "file": "assets/full/tex/concrete_wall_008_col.ktx2",
-     "bytes": 166099,
-     "sha256": "07c9a17642f89020d2cc65ee424f437b5fecab0c1c74496f1f2067eca3864435"
+     "bytes": 625740,
+     "sha256": "468fcbdb2f7df667098fcbdb1e1f2cd844d389e25e6819758bb0d3a2240445d8"
     },
     {
      "file": "assets/full/tex/concrete_wall_008_nor.webp",
@@ -998,7 +998,7 @@
     }
    ],
    "ktx2col": true,
-   "bytesInPage": 241152
+   "bytesInPage": 854004
   },
   {
    "id": "rectangular_facade_tiles",
@@ -1704,7 +1704,7 @@
    "ar": 512,
    "tile": 2.6,
    "gray": false,
-   "cfg": "[1024,1024,512,false,78,74,70,[\"ktx2\",170]]",
+   "cfg": "[1024,1024,512,false,78,74,70,[\"ktx2\",170],[\"uastc\",1.5]]",
    "meta": {
     "avg": [
      0.2673,
@@ -1716,8 +1716,8 @@
    "outputs": [
     {
      "file": "assets/full/tex/Grass001_col.ktx2",
-     "bytes": 217332,
-     "sha256": "5ff9a304868c7f56dbc2c98d6d52e170e2c09ccbdf99ed46624d753a2f8b6ba0"
+     "bytes": 1328581,
+     "sha256": "95d36b7fb6fe912079c323787d2129e6254493e9ad21004f2fa967c00680523f"
     },
     {
      "file": "assets/full/tex/Grass001_nor.webp",
@@ -1731,7 +1731,7 @@
     }
    ],
    "ktx2col": true,
-   "bytesInPage": 783176
+   "bytesInPage": 2264844
   },
   {
    "id": "sparse_grass",

@@ -178,3 +178,50 @@ A model comparison at 100 and 150 km/h (muscle and saloon, same order, base buil
 | saloon 100 tap | 98.2, −0.02 | 98.2, 0.05 |
 | saloon 150 released | 145.6, −0.11 | 145.1, −0.14 |
 | saloon 150 tap | 144.9, −0.49 (largest −13.0) | 143.8, −0.29 (largest −4.7) |
+
+---
+
+## 9.0 Follow-up: two editions and sharper main surfaces (owner's decisions)
+
+### 9.1 What changed
+
+| # | Change | File(s) | Effect |
+| --- | --- | --- | --- |
+| 9.1.1 | New **Light edition** for weaker computers: `node web/build.mjs --light` writes `SBS-SandboxSimulator-Light.html` | `web/build.mjs` | Built from the existing "small" asset profile (textures at half size or less, lighter models, all as WebP) and without the 13.9 MB people pack (the game's own figures are used). The build output names the file. The `--lite` build (no assets) stays as the build the tests use |
+| 9.1.2 | The game knows which edition it is (`window.__NH_EDITION`: full, light or lite) | `web/build.mjs` | Used by the tuner note below |
+| 9.1.3 | On a weak machine the full edition suggests the Light file, on the title screen and in Settings → This device: "This computer may run the Light edition better: SBS-SandboxSimulator-Light.html …" | `core/autotune.js` (`lightNote`) | Weak = the tier chosen (or its ceiling) is 1 or less, or the browser reports 4 GB of memory or less. The Light and lite files never show it. Checked by `perf_threads.mjs tune` |
+| 9.1.4 | **Sharper main surfaces**, full edition only: roads, pavements, the main red brick, old asphalt, cobbles, grass and the three tinted facade sets (plaster, concrete, painted brick) are stored as UASTC instead of ETC1S | `web/tools/assets.config.mjs` (`full.uastc`), `web/tools/fetch_assets.mjs` | Less blocky up close where the graphics card takes BC7 or ASTC (most desktop cards). The other 76 sets stay ETC1S; the Light edition is not affected |
+
+### 9.2 Sizes and peak memory of the two editions (1280 × 720, load + 10 s of driving; machine with no graphics card)
+
+| # | Edition | File size | Peak at Low (MB) | Peak at High (MB) | Peak at Ultra (MB) | JS memory at High (MB) | Graphics ledger at High (MB) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 9.2.1 | Full, before this round | 87.2 MB | 3,381 | 4,547 | 5,846 | 1,072 | 1,013 |
+| 9.2.2 | Full, with UASTC (now) | **108.8 MB** | 3,287 | 4,530 | 5,659 | 1,073 | 1,014 |
+| 9.2.3 | **Light** (new) | **25.3 MB** | 3,248 | **4,002** | **4,266** | 702 | 674 |
+| 9.2.4 | (lite, the tests' build, no assets) | 17.7 MB | 3,223 | — | — | — | — |
+
+| # | Reading the table |
+| --- | --- |
+| 9.2.5 | Light against full: −523 MB at High (−12 %) and −1,393 MB at Ultra (−25 %); it loads in 50–54 s against 55–65 s here |
+| 9.2.6 | At Low both editions peak at ~3.2–3.3 GB, the same as the build with no assets at all (9.2.4). At Low the textures are already small; what remains is the game itself (world, cars, people) and the browser with its software renderer. So the Light edition does not lower memory at Low. `(Needs Discussion)`: lowering Low further needs the items in 8.3, not a lighter file |
+| 9.2.7 | The full edition grew to 108.8 MB, slightly over the "about 100 MB" heading. `(Needs Discussion)`: if 100 MB is a hard limit, dropping grass (2.0 MB) and old asphalt (1.4 MB) back to ETC1S would not be enough on its own; the people pack (13.9 MB) is the largest single item |
+
+### 9.3 What UASTC added
+
+| # | Item | Before (ETC1S) | After (UASTC) | Added |
+| --- | --- | --- | --- | --- |
+| 9.3.1 | The 9 sets' colour files | 3.2 MB | 19.4 MB | +16.2 MB |
+| 9.3.2 | The full HTML file | 87.2 MB | 108.8 MB | +21.6 MB (the files are stored as text inside the page, a third larger) |
+| 9.3.3 | Graphics memory (ledger) | 1,013 MB at High | 1,014 MB at High | none: both are transcoded to the same format on the card |
+| 9.3.4 | Peak memory | 4,525 MB at High | 4,530 MB at High | none measurable (Low +62 MB, Ultra −83 MB: within the noise) |
+| 9.3.5 | The look | — | — | Not judged here: this machine's software renderer has no BC7/ASTC, so it cannot show the gain. `(Needs Discussion)`: check up close on the owner's machine (a road and a plastered wall at 1–2 m) |
+
+### 9.4 Tests of the follow-up
+
+| # | Test | Full edition | Light edition |
+| --- | --- | --- | --- |
+| 9.4.1 | Boot and play (`perf_threads mem` at Low, High, Ultra) | Passed | Passed |
+| 9.4.2 | `reload` (save, reload, continue, twice) | Passed | Passed |
+| 9.4.3 | `stores` | Passed: all checks | Passed: all checks |
+| 9.4.4 | `perf_threads tune` (Recommended, ceiling, the Light note) | Passed; the note is shown | Passed; no note |

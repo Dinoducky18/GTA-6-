@@ -1829,6 +1829,16 @@ same either way (`same`), and the tuner (`tune`). The numbers are in `REPORT-sbs
   (`softbody.js` `alignPatch`), so two patches one after the other sample the road at the same
   points, and asked for further ahead when frames are long; above 90 km/h a stability control keeps
   the yaw rate to what the steering asks (`softbody_vehicle.js` `_stability`).
+- **Two editions.** `node web/build.mjs` writes the full edition, `SBS-SandboxSimulator.html` (about
+  109 MB: every texture and model, the people pack). `node web/build.mjs --light` writes the **Light**
+  edition, `SBS-SandboxSimulator-Light.html` (about 25 MB: the small textures and lighter models, the
+  game's own figures instead of the people pack) for weaker computers. On a weak machine (tier 1 or
+  less, or 4 GB of memory or less) the full edition says so on the title screen and in the settings and
+  names the Light file. (`--lite`, with no assets at all, stays the build the tests use.)
+- **Sharper main surfaces** (full edition only): the roads, pavements, the main brick, the grass and
+  the tinted facades (`hero` and `hero2` sets, plaster, concrete, painted brick) are stored as UASTC
+  instead of ETC1S (`web/tools/assets.config.mjs` `full.uastc`): the same memory on the graphics card,
+  less blocky up close where the card takes BC7 or ASTC, 16 MB more in the files.
 <!-- PERF r12: end -->
 
 ### Graphics round 8: High and Ultra (`test/ultralook.mjs`, `REPORT-sbs-r8-gfx.md`)
@@ -4158,22 +4168,22 @@ and of the embedded files are in `web/assets/MANIFEST.json`):
 <!-- assets:begin -->
 | Asset | Used as | Source | Licence | KB in the page | SHA-256 of the embedded files (first 12 digits) |
 | --- | --- | --- | --- | --- | --- |
-| Asphalt Track | texture set (asphalt) | https://polyhaven.com/a/asphalt_track | CC0 1.0 | 1040 | deffb400f8d1 8cd618de23f4 b748151da251 |
-| Asphalt 02 | texture set (asphaltOld) | https://polyhaven.com/a/asphalt_02 | CC0 1.0 | 642 | 2df58bccc6c7 e34a65e523c1 e6900cc1924e |
-| Concrete Pavement | texture set (pavement) | https://polyhaven.com/a/concrete_pavement | CC0 1.0 | 1410 | 8568e56d0fcf f170d9664c14 32aadd774664 |
-| Cobblestone Floor 08 | texture set (cobble) | https://polyhaven.com/a/cobblestone_floor_08 | CC0 1.0 | 535 | ba50196f4dbc 20fd01b47e46 cd5b394451a4 |
+| Asphalt Track | texture set (asphalt) | https://polyhaven.com/a/asphalt_track | CC0 1.0 | 6229 | d626daf2cde6 8cd618de23f4 b748151da251 |
+| Asphalt 02 | texture set (asphaltOld) | https://polyhaven.com/a/asphalt_02 | CC0 1.0 | 2073 | 6d4ea128da0d e34a65e523c1 e6900cc1924e |
+| Concrete Pavement | texture set (pavement) | https://polyhaven.com/a/concrete_pavement | CC0 1.0 | 6966 | f2b6e4525101 f170d9664c14 32aadd774664 |
+| Cobblestone Floor 08 | texture set (cobble) | https://polyhaven.com/a/cobblestone_floor_08 | CC0 1.0 | 1875 | d6265be7df7e 20fd01b47e46 cd5b394451a4 |
 | Square Concrete Pavers | texture set (pavers) | https://polyhaven.com/a/square_concrete_pavers | CC0 1.0 | 440 | 6aee9aead57a 2ea8c7d7f281 bfb4f761385d |
 | Herringbone Pavement | texture set (paving) | https://polyhaven.com/a/herringbone_pavement | CC0 1.0 | 307 | cb6c53afa10a b7b520e8ee61 6c0422586fbe |
 | Rectangular Paving | texture set (plazaStone) | https://polyhaven.com/a/rectangular_paving | CC0 1.0 | 258 | f9b3188048a8 e95a22d82766 108e571bdf21 |
 | Concrete Floor Worn 001 | texture set (concreteFloor) | https://polyhaven.com/a/concrete_floor_worn_001 | CC0 1.0 | 219 | e7f47ab2360f 658510ad6582 2354347057e6 |
-| Red Brick | texture set (brick) | https://polyhaven.com/a/red_brick | CC0 1.0 | 1286 | c237e5c88631 3989b4e81cc0 dcf8ab21259a |
+| Red Brick | texture set (brick) | https://polyhaven.com/a/red_brick | CC0 1.0 | 6219 | b779666873cc 3989b4e81cc0 dcf8ab21259a |
 | Brick Wall 001 | texture set (brickOld) | https://polyhaven.com/a/brick_wall_001 | CC0 1.0 | 498 | 2d7d027554d1 5d082b8b030e 5df8d097e80c |
 | Brown Brick 02 | texture set (brickBrown) | https://polyhaven.com/a/brown_brick_02 | CC0 1.0 | 448 | eee69be0c09d e16ab503aef4 2aeb3596b6aa |
 | Yellow Brick | texture set (brickYellow) | https://polyhaven.com/a/yellow_brick | CC0 1.0 | 380 | 2b3ced6d2f04 155a71f9127f 2cbede4d7c45 |
-| Painted Brick | texture set (brickPainted) | https://polyhaven.com/a/painted_brick | CC0 1.0 | 551 | 48895c577c45 de9fedb5eac8 f879fa42feb2 |
-| Plastered Wall 04 | texture set (plaster) | https://polyhaven.com/a/plastered_wall_04 | CC0 1.0 | 75 | c9c70ab5c76d 01414b9406ff bc36ac84fdb3 |
+| Painted Brick | texture set (brickPainted) | https://polyhaven.com/a/painted_brick | CC0 1.0 | 1641 | 40365545940e de9fedb5eac8 f879fa42feb2 |
+| Plastered Wall 04 | texture set (plaster) | https://polyhaven.com/a/plastered_wall_04 | CC0 1.0 | 617 | 0ece6d94595b 01414b9406ff bc36ac84fdb3 |
 | White Stucco 02 | texture set (stucco) | https://polyhaven.com/a/white_stucco_02 | CC0 1.0 | 311 | 483b1d2a8f98 5b285f98d358 72d60a7c27f0 |
-| Concrete Wall 008 | texture set (concrete) | https://polyhaven.com/a/concrete_wall_008 | CC0 1.0 | 236 | 07c9a17642f8 2927c1924004 5547262c4c6f |
+| Concrete Wall 008 | texture set (concrete) | https://polyhaven.com/a/concrete_wall_008 | CC0 1.0 | 834 | 468fcbdb2f7d 2927c1924004 5547262c4c6f |
 | Rectangular Facade Tiles | texture set (cladding) | https://polyhaven.com/a/rectangular_facade_tiles | CC0 1.0 | 251 | ea150011e87c f69226d64a73 f9e7515b55f2 |
 | Corrugated Iron 02 | texture set (corrugated) | https://polyhaven.com/a/corrugated_iron_02 | CC0 1.0 | 267 | 5285153d3c27 75e52533b09c 9c6c6145fcb6 |
 | Blue Metal Plate | texture set (metal) | https://polyhaven.com/a/blue_metal_plate | CC0 1.0 | 255 | 65f553813ba0 592eb1c85f4f 1d462f6ce70a |
@@ -4185,7 +4195,7 @@ and of the embedded files are in `web/assets/MANIFEST.json`):
 | Grey Roof Tiles | texture set (slate) | https://polyhaven.com/a/grey_roof_tiles | CC0 1.0 | 355 | c936d5f34944 28521fc58f6a 60ff9a55791e |
 | Roof 09 | texture set (roofOld) | https://polyhaven.com/a/roof_09 | CC0 1.0 | 396 | 7bcc5489f33d b6cc31a33b12 adbe9e3e0041 |
 | Tarred Gravel | texture set (roofing) | https://polyhaven.com/a/tarred_gravel | CC0 1.0 | 284 | 948f1f1e8915 a18e0c25a25a d4b71eadbc91 |
-| Grass001 | texture set (grass) | https://ambientcg.com/a/Grass001 | CC0 1.0 | 765 | 5ff9a304868c 9ae4ae9a75fe 32cbbb9efa35 |
+| Grass001 | texture set (grass) | https://ambientcg.com/a/Grass001 | CC0 1.0 | 2212 | 95d36b7fb6fe 9ae4ae9a75fe 32cbbb9efa35 |
 | Sparse Grass | texture set (dryGrass) | https://polyhaven.com/a/sparse_grass | CC0 1.0 | 775 | 6bc43cd8e38a a267fd7cae9d fed6469bbe5e |
 | Forest Ground 01 | texture set (forest) | https://polyhaven.com/a/forrest_ground_01 | CC0 1.0 | 816 | 3fb15134588d 3315a5a59780 80af67d2f82c |
 | Forest Leaves 02 | texture set (forestLeaves) | https://polyhaven.com/a/forest_leaves_02 | CC0 1.0 | 905 | 1ab549ad9153 cf9a3f3e4254 3dbb18932fe1 |
@@ -4334,7 +4344,7 @@ and of the embedded files are in `web/assets/MANIFEST.json`):
 | Detail masks (leaks, grime, cracks) | detail masks (detail) | https://ambientcg.com/a/Leaking012A https://ambientcg.com/a/SurfaceImperfections003 https://polyhaven.com/a/cracked_concrete | CC0 1.0 | 84 | aa05aef9c0e5 |
 | Kloofendal 48d Partly Cloudy (Pure Sky) | sky panorama | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | CC0 1.0 | 63 | 6b61596e617b |
 | Human base mesh, shape targets, skeleton, clothes, skin (MakeHuman) | people pack (people) | http://www.makehumancommunity.org | CC0 1.0 | 15883 | 665f48fdedec b1fe42830d4d 2dcef376d22a and 45 more |
-| **Total: 176 assets** | | | | **65.7 MB** | |
+| **Total: 176 assets** | | | | **87.3 MB** | |
 <!-- assets:end -->
 
 All of them are CC0 1.0 (public domain); no attribution is required, the list is here

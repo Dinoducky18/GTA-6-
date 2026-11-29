@@ -567,7 +567,7 @@ export class AutoTune {
     }
 
     // PERF r12: the Light edition. On a weak machine playing the full file, one sentence suggests the
-    // Light one (SBS-SandboxSimulator-Light.html: smaller textures and models, about half the memory).
+    // Light one (SBS-SandboxSimulator-Light.html: smaller textures and models, a faster start, less memory at High and Ultra).
     // Weak: the tier chosen is 1 or less (or the ceiling is), or the browser says 4 GB of memory or less.
     lightNote() {
         const ed = typeof window !== 'undefined' ? window.__NH_EDITION : '';
@@ -575,7 +575,7 @@ export class AutoTune {
         const d = this.settings.device, mem = this.info.memory || 0;
         const weak = (d && (d.tier <= 1 || (d.ceiling !== undefined && d.ceiling <= 1))) || (mem > 0 && mem <= 4);
         if (!weak) return '';
-        return ' This computer may run the Light edition better: SBS-SandboxSimulator-Light.html (smaller textures and models, much less memory), from the same place as this file.';
+        return ' This computer may run the Light edition better: SBS-SandboxSimulator-Light.html (smaller textures and models: a faster start and less memory), from the same place as this file.';
     }
 
     summary() {
