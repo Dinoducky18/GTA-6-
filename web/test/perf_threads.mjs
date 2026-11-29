@@ -150,7 +150,7 @@ const MEASURE = async (secs) => {
     const mean = scripts.reduce((a, b) => a + b, 0) / Math.max(1, scripts.length);
     const W = g.threads ? g.threads.report() : null;
     const vehicles = g.vehicles.length, soft = g.soft ? (g.soft.bodies ? g.soft.bodies.size || g.soft.bodies.length || 0 : 0) : 0;
-    return { frames: n, mean: +mean.toFixed(2), p95: +(scripts[Math.floor(scripts.length * 0.95)] || 0).toFixed(2), parts: rows.slice(0, 12), threads: W, traffic: g.traffic ? g.traffic.agents.length : 0, people: g.people && g.people.peds ? g.people.peds.length : -1, vehicles, soft };
+    return { frames: n, mean: +mean.toFixed(2), p95: +(scripts[Math.floor(scripts.length * 0.95)] || 0).toFixed(2), parts: rows.slice(0, 12), threads: W, traffic: g.traffic ? g.traffic.agents.length : 0, people: g.peds && g.peds.list ? g.peds.list.length : -1, vehicles, soft };
 };
 
 async function cpu(quality, workers) {
@@ -224,10 +224,10 @@ async function same() {
             const r = await page.evaluate(async () => {
                 const g = window.__NH;
                 const t0 = g.traffic.agents.map((a) => [a, a.x, a.z]);
-                const peds = (g.people && g.people.peds) ? g.people.peds.slice(0, 40).map((p) => [p, p.x ?? (p.pos && p.pos.x), p.z ?? (p.pos && p.pos.z)]) : [];
+                const peds = (g.peds && g.peds.list) ? g.peds.list.filter((p) => p.mode === 'walk' || p.mode === 'cross').slice(0, 40).map((p) => [p, p.x, p.z]) : [];
                 await new Promise((res) => setTimeout(res, 5000));
                 let moved = 0; for (const [a, x, z] of t0) if (!a.gone && Math.hypot(a.x - x, a.z - z) > 2) moved++;
-                let walked = 0; for (const [p, x, z] of peds) { const nx = p.x ?? (p.pos && p.pos.x), nz = p.z ?? (p.pos && p.pos.z); if (Math.hypot(nx - x, nz - z) > 0.5) walked++; }
+                let walked = 0; for (const [p, x, z] of peds) if (Math.hypot(p.x - x, p.z - z) > 0.5) walked++;
                 return { cars: t0.length, moved, peds: peds.length, walked, threads: g.threads ? g.threads.report() : null };
             });
             await page.evaluate(`(${SCENES.crash.toString()})()`);
@@ -235,7 +235,7 @@ async function same() {
             const c = await page.evaluate(() => {
                 const g = window.__NH; let bad = 0, flipped = 0;
                 for (const v of g.vehicles) { if (!v.pos) continue; if (!isFinite(v.pos.x + v.pos.y + v.pos.z)) bad++; if (v.quat && Math.abs(v.quat.x) + Math.abs(v.quat.z) > 1.2) flipped++; }
-                return { bad, flipped, knocked: window.__crash, n: g.vehicles.length, soft: g.soft ? g.soft.mode : '' };
+                return { bad, flipped, knocked: window.__crash, n: g.vehicles.length, soft: g.soft && g.soft.host ? g.soft.host.mode : '' };
             });
             log(`  ${tag}: traffic ${r.moved}/${r.cars} moved in 5 s, people ${r.walked}/${r.peds} walked; crash: ${c.knocked} cars knocked, ${c.bad} with broken numbers, soft-body mode ${c.soft}; threads ${JSON.stringify(r.threads)}`);
             if (r.cars >= 5 && r.moved < r.cars * 0.3) fail(`${tag}: traffic hardly moved`);
