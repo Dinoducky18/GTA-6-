@@ -234,7 +234,7 @@ if (shopOk) {
 await waitFrames(5);
 
 // ---------------------------------------------------------------- a heist planning board
-const board = await page.evaluate(() => { const g = window.__NH, M = g.missions; if (!M || !M.defs || !M.board) return null; const d = Object.values(M.defs).find((x) => x.kind === 'heist'); if (!d) return null; try { M.board(d.id); } catch (e) { return 'error ' + e.message; } return d.id; });
+const board = await page.evaluate(() => { const g = window.__NH, M = g.missions; if (!M || !M.defs || !M.board) return null; const d = [...(M.defs.values ? M.defs.values() : Object.values(M.defs))].find((x) => x.kind === "heist"); if (!d) return null; try { M.board(d.id); } catch (e) { return 'error ' + e.message; } return d.id; });
 if (board && !String(board).startsWith('error')) {
     await waitFrames(10);
     const open = await read(() => window.__NH.state !== 'playing' || !!document.querySelector('.screen.panel:not(.hidden)'));
