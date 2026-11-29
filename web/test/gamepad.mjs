@@ -54,6 +54,7 @@ const axis = (i, v) => page.evaluate(([i, v]) => { window.__pad.axes[i] = v; }, 
 const tap = async (i) => {
     await btn(i, 1);
     await page.waitForFunction((i) => { const g = window.__NH; return !g || !g.input || !g.input.padRaw.connected || g.input.padRaw.buttons[i] > 0.5 || [...g.input.padRaw.buttons].some((v) => v > 0.5); }, i, { polling: 5, timeout: 20000 }).catch(() => {});
+    await waitFrames(1);
     await btn(i, 0); await waitFrames(3);
 };
 const holdMs = async (i, ms) => { await btn(i, 1); await waitMs(ms); await waitFrames(2); await btn(i, 0); await waitFrames(3); };
