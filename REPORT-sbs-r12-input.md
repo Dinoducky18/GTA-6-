@@ -117,15 +117,35 @@ All 1280 × 720 JPEG, in `web/test/shots/r12-input/`.
 | 7.1 | `logos-front.jpg` | Supreme box logo on the chest (drawn light on the red hoodie), Nike mark on the cap |
 | 7.2 | `logos-back.jpg` | Brand name across the back |
 | 7.3 | `logos-cap.jpg` | Close-up: the cap's mark and the chest box |
-| 7.4 | `logos-shop.jpg` | The Supreme shop's try-on preview |
-| 7.5 | `logos-wardrobe.jpg` | The wardrobe (the mirror screen) |
-| 7.6 | `prompt-xbox.jpg`, `prompt-playstation.jpg`, `prompt-keyboard.jpg` | The same prompt with each kind of icon |
-| 7.7 | `settings-controller.jpg` | Settings, Controller tab |
-| 7.8 | `controls-screen.jpg` | The Controls screen's controller list |
+| 7.4 | (no shoe picture) | On the lite build's simple figures the feet sit at or below the road surface from close up. The shoe logos are confirmed by the test's count (two per pair) |
+| 7.5 | `logos-shop.jpg` | The Supreme shop's try-on preview |
+| 7.6 | `logos-wardrobe.jpg` | The wardrobe (the mirror screen) |
+| 7.7 | `prompt-xbox.jpg`, `prompt-playstation.jpg`, `prompt-keyboard.jpg` | The same prompt with each kind of icon |
+| 7.8 | `settings-controller.jpg` | Settings, Controller tab |
+| 7.9 | `controls-screen.jpg` | The Controls screen (the controller list is further down the same screen) |
+| 7.10 | `full-logos-front.jpg`, `full-logos-chest.jpg` | The full build's detailed people with the logos |
+| 7.11 | `full-boot.jpg` | The full build in play |
+| 7.12 | `phone-pad.jpg` | The phone worked with the controller |
 
 ## 8.0 Tests
 
-RESULTS_PLACEHOLDER
+All on the lite build unless stated. "Pass" means the test's own exit code was 0.
+
+| # | Test | Result | Notes |
+|---|---|---|---|
+| 8.1 | `web/test/logos.mjs` (new) | Pass, 23 of 23 checks | Six logos on the player in one draw call, they follow the body, fade by distance, 7 to 10 of 12 townsfolk wear brands, the setting turns them off, shop preview and wardrobe show them, no new shaders after start-up |
+| 8.2 | `web/test/logos.mjs` on the full build | Pass, 23 of 23 | Same checks on the detailed people |
+| 8.3 | `web/test/gamepad.mjs` (new) | Pass, 51 of 51 checks | Title menu, driving, L3 look-back, crash rumble, on foot, shooting and its rumble, aim assist (and none with the mouse), prompts in keyboard / Xbox / PlayStation style, phone, map, pause, wardrobe, clothes shop, heist board, boat, plane, photo-mode controls, rebinding a button and a key, Settings rows, reset buttons, Controls screen, a binding kept after a reload. The map has no helicopter, so that check was skipped |
+| 8.4 | `reload` | Pass | Run with `NH_HTML` set to the lite build (this test defaults to the full build) |
+| 8.5 | `stores` | Pass | |
+| 8.6 | `keys` | Pass | |
+| 8.7 | `uicheck` | Pass | |
+| 8.8 | `phone` | Fail: 5 checks, all failing before this round | The base branch `sbs-int-r10` fails the same group when run alongside it (3 message and mission-waypoint checks, plus cab-ride checks, which are flaky: a nearby car's "F: get in" prompt shows in place of the cab's). The pad checks in this test failed on the first run of this round (a d-pad let-go counted as an extra step in the phone's list). That was fixed and they now pass `(Needs Discussion)` |
+| 8.9 | `social` | Pass | |
+| 8.10 | Full build boot | Pass | Built with all assets (87 MB). Boots to play, no console errors, the detailed people on, 6 logos in 1 draw call, controller interface present, 756 MB of script memory |
+| 8.11 | Draw calls and memory (logos) | 1 extra draw call, 5.3 MB | Whole frame: 112 with logos and 111 without (lite), 135 and 134 (full) |
+
+Note for testers: one frame of this machine's software-drawn game takes about 1.6 to 1.8 seconds, longer than the 0.35 s after which a press counts as "held". The controller test therefore lets go of a simulated button from inside the page as soon as the game has read it. The game also counts a press read on only one frame as a tap.
 
 ## 9.0 Open questions
 
@@ -138,3 +158,5 @@ RESULTS_PLACEHOLDER
 | 9.5 | Greet, film, the missions list and the hour earlier/later have no controller button yet. Put them on the pause menu or a radial? `(Needs Discussion)` |
 | 9.6 | Not tried on a real controller or a real graphics card. One check on each before release `(Needs Discussion)` |
 | 9.7 | How often townsfolk wear brands, and which brands go with which job (section 3.4) `(Needs Discussion)` |
+| 9.8 | On the full build's detailed people the chest box sits a little high, near the collar. The cap does not appear on the full-build character's head at all, so its logo cannot be seen there. Lower the chest mark a few centimetres there, and look at why the cap is missing? `(Needs Discussion)` |
+| 9.9 | The `phone` test's message, waypoint and cab checks also fail on the base branch. Who owns that fix? `(Needs Discussion)` |
