@@ -85,7 +85,8 @@
 | --- | --- | --- | --- |
 | 6.3.1 | A crew member outside, beside the bank, walked straight at the street door into the side wall | `around()`: if the building stands between them and the door (or their goal outside), they go to the nearest corner first | Fixed by design; checked in the quiet job run (breach taken) |
 | 6.3.2 | The hacker stalls in the lobby just inside the street door on the way to the staff gate | After 8 s without progress inside a bank, the existing out-of-sight move now puts him at the next point of the bank's route instead of next to the player | Mitigation only; the blocking object was not identified `(Needs Discussion)` |
-| 6.3.3 | Loud bank job: crew fights from outside | **Not changed**, as instructed: owner decision pending `(Needs Discussion)` | — |
+| 6.3.3 | Loud bank job: crew fights from outside | **Not changed** (the brief said owner decision pending; a decision then arrived, see 6.5.1) `(Needs Discussion)` | — |
+| 6.3.4 | Bag carriers blocked at the street doorway by the crew's own guard standing 1.6 m beside it | The crew guard's post inside a walk-in bank is 1.2 m further from the door | See 9.0 |
 
 ### 6.4 Random failures in crew4 "quiet" and "orders"
 
@@ -94,6 +95,18 @@
 | 6.4.1 | quiet | The breach sometimes turns the quiet job loud (a guard or customer reaches the alarm before the inside lead ties the guard); the job then plays as a loud job inside the bank, where the crew fights from outside (6.3.3) and the room is not taken in time | Not fixable without changing the loud design `(Needs Discussion)`. The bank pathing fixes remove one stall |
 | 6.4.2 | quiet | The crew at the street door could be sent round the corner by the new detour (found and fixed during this round) | Fixed before commit |
 | 6.4.3 | orders | "Follow" fails when a crew member is inside the bank and has to come out through the street door after the player: a stall at the door or wall | Helped by 6.3.1 and 6.3.2; see the result in 9.0 |
+
+### 6.5 Owner decisions received during the round
+
+These arrived late in the round as a message from the coordinating session (not in the original brief). Item 3 is done; the others are recorded for the next round.
+
+| # | Decision | Status |
+| --- | --- | --- |
+| 6.5.1 | Loud bank job: the crew pushes in through the door and clears the room as a team (stack, enter, cover angles), instead of fighting from outside | **Not started** (arrived after the time budget was used; a sizeable change to the crew's fighting logic in `crew4/squad.js` and `steps.js`) `(Needs Discussion)` |
+| 6.5.2 | Bank staff and customers hostage-style: duck, cower, can be knocked down or shot; shooting them lowers crew loyalty and calls `game.heat?.add?.(county, amount, 'hostage')` | **Not started.** The loyalty side is ready (`game.crewSkills.rec(key).loyalty` can be lowered); the staff are not yet on the list of people bullets hit (`world/interiors/banks.js`) `(Needs Discussion)` |
+| 6.5.3 | Crew busy hours removed: everyone answers at any time | **Done** (`crewcall.js`; the crewcall "answers" check now expects a yes at the old busy hours) |
+| 6.5.4 | Stair ragdoll settles after about 1.5 s instead of writhing 3 to 4 s | **Not started**: `ragdoll.js` / `ragbehave.js` are outside this piece's files `(Needs Discussion)` |
+| 6.5.5 | A real opening in the bank facade so an open door shows the interior from the street | **Not started**: facade and building code are outside this piece's files `(Needs Discussion)` |
 
 ## 7.0 Measurements
 
@@ -125,7 +138,7 @@ TESTS_TABLE
 
 | # | Question |
 | --- | --- |
-| 10.1 | Loud bank job: the crew fights from outside and does not clear the guards inside. Left unchanged as instructed; it is also the main cause of the random crew4 "quiet" failure `(Needs Discussion)` |
+| 10.1 | Loud bank job: the crew fights from outside and does not clear the guards inside. The owner has since decided the crew should push in as a team (6.5.1); not started this round. It is also the main cause of the random crew4 "quiet" and bank "loud" failures `(Needs Discussion)` |
 | 10.2 | The getaway still fails when the car waits facing into a dead-end alley at the pick-up: it must reverse about 40 m while the first patrol car arrives. Option: the driver turns the car to face out while waiting for the crew (a real getaway driver would) `(Needs Discussion)` |
 | 10.3 | The player sitting in the AI's car can be shot dead when the car is pinned by patrol cars (police behaviour, owned by the police session) `(Needs Discussion)` |
 | 10.4 | The car switch now happens when no chasing car is within 70 m, even if one further away can see it (the game's police cannot recognise the new car beyond 24 m). Is that the intended rule, or should a switch be seen as "they saw you change cars"? `(Needs Discussion)` |
