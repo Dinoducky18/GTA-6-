@@ -6,6 +6,7 @@ import { Bike, BIKE_NAMES } from '../vehicles/bike.js';
 import { Boat, BOAT_TYPES } from '../vehicles/boat.js';
 import { Plane, PLANE_TYPES } from '../vehicles/plane.js';
 import { ROAD_BY_ID } from '../world/plan.js';
+import { MINI } from '../core/edition.js';
 
 export class Fleet {
     constructor(game) {
@@ -19,7 +20,7 @@ export class Fleet {
             // five to a dealer, a different five at each
             const first = C.spots.bikes.indexOf(s) * 5;
             // (the dealers of the counties keep three: s.count)
-            [0, 1, 2, 3, 4].slice(0, s.count || 5).map((j) => BIKE_NAMES[(first + j) % BIKE_NAMES.length]).forEach((name, i) => {
+            [0, 1, 2, 3, 4].slice(0, MINI ? 2 : s.count || 5).map((j) => BIKE_NAMES[(first + j) % BIKE_NAMES.length]).forEach((name, i) => {
                 const x = s.x + fx * (i - 2) * 1.9, z = s.z + fz * (i - 2) * 1.9;
                 this.slots.push({ kind: 'bike', name, x, z, yaw: s.yaw + Math.PI / 2 * 0.9, make: () => new Bike(this.world, name) });
             });
@@ -106,5 +107,7 @@ export class Fleet {
 // (metres from the player: a rental is made within NEAR of its place and dropped beyond FAR)
 Fleet.NEAR = 1500;
 Fleet.FAR = 2200;
+// (the Mini edition: the whole island is within 1.5 km, so the rentals are made only near the player, and two bikes to a dealer)
+if (MINI) { Fleet.NEAR = 350; Fleet.FAR = 500; }
 
 void ROAD_BY_ID;

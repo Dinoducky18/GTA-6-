@@ -35,6 +35,8 @@ function fmt(t) { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s
 import { ICONS as MAP_ICONS } from '../ui/maps.js';
 import { ENC_FOOT } from './encounters.js';
 import { SITE_JOB } from './jobs.js';
+import { MINI, MINI_MAP_KINDS, inMini } from '../core/edition.js';
+
 
 // kind -> what the maps say: legend category, icon, colour, name, what it is
 export const TEST_KINDS = ['card', 'package', 'stunt', 'gym', 'hoops', 'golf', 'tennis', 'bowling', 'arcade', 'bar', 'club', 'fishing', 'cinema', 'hunt', 'bounty', 'robbery', 'rampage', 'sprint', 'circuit', 'trial', 'drag', 'offroad', 'dirtbike', 'boatrace', 'airrace', 'flight', 'tow', 'ambulance', 'fire', 'meet', 'lift', 'chase', 'taxi', 'rubbish', 'bus', 'police', 'breakdown', 'drunk', 'fight', 'lostdog', 'loose'];
@@ -130,6 +132,8 @@ export class MapActivities {
         const cards = act.cards.concat(act.county ? act.county.cards : []).map((c) => ({ x: c.x, z: c.z }));
         const P = planSites(this.plan, this.world.content, { existing, cards });
         this.sites = P.sites; this.cards = P.cards; this.packages = P.packages;
+        // (the Mini edition: about half of the kinds of things to do, and no postcards or hidden packages: core/edition.js)
+        if (MINI) { this.sites = this.sites.filter((s) => MINI_MAP_KINDS.has(s.kind) && inMini(s.x, s.z)); this.cards = []; this.packages = []; }
         for (const s of this.sites) {
             const k = MAPKIND[s.kind] || MAPKIND.bar;
             s.foot = FOOT.has(s.kind);

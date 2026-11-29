@@ -33,6 +33,7 @@
 // replaces the generated body: web/assets/cars/<id>.glb.
 
 import { registerCar } from './vehiclemeta.js';
+import { MINI } from '../core/edition.js';
 
 const STYLES = {
     saloon: { cls: 'saloon', doors: 4, boot: 'lid', tumble: 24, shoulder: 0.045, crown: 0.035, lean: 0.14, tailLean: 0.09, crease: true, k: { noseH: 0.5, cowl: 0.16, cowlH: 0.675, ws: 28, roofEnd: 0.9, roofDrop: 0.045, rw: 23, deckH: 0.745, tailH: 0.73, cPillar: 0.34 }, face: 'modern', tail: 'wide', rim: 'split' },
@@ -481,3 +482,11 @@ export const VARIANTS = {
 export const SERVICE = ['bus', 'bus', 'boxtruck', 'garbage', 'ambulance', 'ambovan', 'firetruck', 'schoolbus', 'coach', 'coaster', 'routemaster', 'semi', 'pete379', 'cascadia', 'volvofh', 'dump', 'mixer', 'tanker', 'flatbed', 'stepvan', 'limo', 'tractor', 'unimog', 'policecharger', 'shuttle'];
 // (round 10) the taxi kind varies too: the yellow Crown Victoria beside the Camry
 VARIANTS.taxi = ['taxi', 'taxi', 'taxicv'];
+// sbs-mini: the Mini edition grows the bodies of a dozen models, not of every one (each model's bodies are a few MB
+// of geometry, and the parked cars ask for all of them at the start): two or three of each kind, four service
+// vehicles. A mission's own car (a truck, a coupe) is still grown when the mission asks for it.
+if (MINI) {
+    Object.assign(VARIANTS, { saloon: ['saloon', 'saloon', 'civic'], hatch: ['hatch', 'hatch', 'mini'], suv: ['suv', 'suv', 'rav4'], pickup: ['pickup', 'f250'], van: ['van', 'boxtruck'],
+        muscle: ['muscle', 'mustang'], super: ['super', 'p911'], taxi: ['taxi'] });
+    SERVICE.splice(0, SERVICE.length, 'bus', 'boxtruck', 'ambulance', 'firetruck');
+}

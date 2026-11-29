@@ -49,6 +49,8 @@ import { zillowApp, carvanaApp, carvanaTick, findMyApp } from './phone/homes.js'
 import { clockApp, settingsApp, Alarms } from './phone/tools.js';
 import { STATIONS } from '../audio/radio.js';
 import { installMyMusicUI } from './phone/mymusic_ui.js';
+import { MINI, MINI_PHONE_APPS } from '../core/edition.js';
+
 
 const $ = (id) => document.getElementById(id);
 const SLOW = 0.5;                 // how much of its speed the world loses while the phone is out
@@ -97,7 +99,12 @@ export class Phone {
         this.hook();
         // the apps (each a module in phone/; the internal ids stay, the lettering is phone/icons.js')
         for (const a of [mapApp, contactsApp, messagesApp, jobsApp, weatherApp, bankApp, cameraApp, spotifyApp, statsApp,
-            uberApp, eatsApp, instagramApp, photosApp, zillowApp, carvanaApp, findMyApp, clockApp, settingsApp]) this.addApp(a(game, this));
+            uberApp, eatsApp, instagramApp, photosApp, zillowApp, carvanaApp, findMyApp, clockApp, settingsApp]) {
+            const app = a(game, this);
+            // (the Mini edition keeps the phone's basics: core/edition.js MINI_PHONE_APPS)
+            if (MINI && app && !MINI_PHONE_APPS.has(app.id)) continue;
+            this.addApp(app);
+        }
         this.badge();
         // My Music outside the phone: drops on the window, the settings' section, every car plays it
         this.musicTick = installMyMusicUI(game, this);

@@ -69,6 +69,8 @@ const B = [
 const T = (id, brand, model, band, price, cut, color, o = {}) => ({ id, brand, model, slot: 'top', cat: cut === 'jacket' || cut === 'suit' ? 'jackets' : 'tops', band, price, cut, color, ...o });
 const S = (id, brand, model, band, price, mesh, color, o = {}) => ({ id, brand, model, slot: 'shoes', cat: 'shoes', band, price, mesh, color, ...o });
 const P = (id, brand, model, band, price, kind, c) => ({ id, brand, model, slot: 'bag', cat: 'bags', band, price, kind, c });
+import { MINI } from '../core/edition.js';
+
 export const NEW_ITEMS = [
     S('af1_black', 'Nike', "Air Force 1 '07 (black)", 1, 115, 'shoes05', 0x1a1a1c),
     S('jordan4_red', 'Jordan', '4 Retro (fire red)', 1, 210, 'shoes05', 0xb02a2a),
@@ -111,6 +113,8 @@ export const STORES = {
 for (const [id, s] of Object.entries(STORES)) s.id = id;
 // Which store a clothes shop of each band becomes, in turn (style.js placeShops).
 export const ROTATION = [['target', 'footlocker'], ['nike', 'supreme', 'footlocker', 'ralphlauren'], ['gucci', 'louisvuitton'], ['carhartt']];
+// (the Mini edition has no countryside, where the work-wear shops of band 3 stand: the everyday shops take Carhartt in turn)
+if (MINI) ROTATION[0].push('carhartt');
 
 export function sells(store, it) {
     if (!store || !it) return false;

@@ -20,6 +20,7 @@ import { WeatherAudio } from '../../audio/weather.js';
 import { KIND_IDS, KIND_LABEL, SEASONS } from '../../world/weather/sim.js';
 import { ZONE } from '../../world/pbr/zones.js';
 import { installDisasters } from '../disasters/disasters.js';
+import { miniOff } from '../../core/edition.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new THREE.Vector3(1, 1, 1);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -409,7 +410,7 @@ export class WeatherGame {
 }
 
 export function installWeather(game) {
-    installDisasters(game);          // game.disasters (their settings rows are asked for below)
+    if (!miniOff('disasters')) installDisasters(game);          // game.disasters (not in the Mini edition: no hurricanes, floods or quakes); (their settings rows are asked for below)
     const wx = new WeatherGame(game);
     game.wx = wx;
     game.systems.push(wx);

@@ -32,6 +32,7 @@ import { fitGround, newFit, footprintOf } from '../vehicles/groundfit.js';
 import { ROAD_BY_ID, D, DISTRICTS } from '../world/plan.js';
 import { clamp, wrapAngle } from '../core/rng.js';
 import { BrainClient } from './worker/client.js';
+import { MINI, MINI_CAPS } from '../core/edition.js';
 
 export const TRAFFIC_KINDS = ['saloon', 'hatch', 'suv', 'pickup', 'van', 'muscle', 'super', 'taxi', 'police'];
 const PAINTS = [0xc8ccd2, 0x1d1f24, 0xf2f2f0, 0x7a0e12, 0x16335f, 0x9aa3ad, 0x2c4a2f, 0xb8860b, 0x5a1d6b, 0xd65a1a, 0x0f6f8f, 0x3a3a40, 0xe8d9b0, 0x8b1a1a, 0x00abeb, 0xffc837];
@@ -126,7 +127,7 @@ export class Traffic {
         this.counts = { despawned: 0, turnedRound: 0, backedUp: 0, overtakes: 0, laneChanges: 0, rejoined: 0, removedBumped: 0 };
     }
 
-    setQuality(name) { this.max = TRAFFIC_MAX[name] || 50; }
+    setQuality(name) { this.max = MINI ? MINI_CAPS.traffic : TRAFFIC_MAX[name] || 50; }     // (the Mini edition: about 30 cars at most)
 
     target() {
         const h = this.game.hour;

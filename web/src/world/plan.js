@@ -28,6 +28,7 @@ import { loadMiami } from './miami/region.js';
 import { DISTRICT_NAMES, LANDMARKS, COUNTY_NAMES } from '../data/miami.js';
 import { swampMask, marshHeight, US41, isLevee, CANAL } from './everglades/swamp.js';
 import * as KP from './keys/keysplan.js';
+import { MINI } from '../core/edition.js';
 
 export const D = {
     DOWNTOWN: 0, HARBORSIDE: 1, BOARDWALK: 2, OLD_QUARTER: 3, SUNSET_HILLS: 4, RUSTBELT: 5, AIRFIELD: 6, PINE_RIDGE: 7,
@@ -125,7 +126,9 @@ for (const [k, m] of MIAMI_DISTRICTS.entries()) {
 
 // (z1 was 1600 before the Florida Keys were added south of the old island, 6000 with them;
 // it reaches past the Miami quarter, south of the Keys, now)
-export const WORLD = { x0: -6800, z0: -10480, x1: 6800, z1: 14200, cell: 4 };
+// (MINI: the old island and a ring of its sea only, about a tenth of the land; the corners stay on the
+// full map's 256 m lattice, so the 16 m and 4 m grids line up as they do in the other editions)
+export const WORLD = MINI ? { x0: -2960, z0: -2288, x1: 2960, z1: 2424, cell: 4 } : { x0: -6800, z0: -10480, x1: 6800, z1: 14200, cell: 4 };
 const KEYS_Z1 = 6000;     // (where the Keys' sea ended: the coarse terrain is not worked out beyond it)
 export const HM_NX = Math.round((WORLD.x1 - WORLD.x0) / WORLD.cell) + 1;
 export const HM_NZ = Math.round((WORLD.z1 - WORLD.z0) / WORLD.cell) + 1;
@@ -279,7 +282,7 @@ export class Plan {
         this.nodes = [];
         this.edges = [];
         this._sp = new Float64Array(4);     // [the peninsula's own value, both, the land north's alone, the Keys' alone]
-        this.miami = loadMiami();           // (null without the map data: the land is then as it was)
+        this.miami = MINI ? null : loadMiami();           // (null without the map data: the land is then as it was; never in the Mini edition)
     }
 
     // ---------------------------------------------------------------- shape
@@ -337,11 +340,12 @@ export class Plan {
         const s = this.seed;
         const near = x > -2700 && x < 2700 && z > -2200;
         const io = near ? this.shoreOld(x, z) : -1000;
-        const inw = this.shoreNew(x, z);
+        // MINI: the island alone, the sea all round it (no land north of it, no Keys)
+        const inw = MINI ? -1e4 : this.shoreNew(x, z);
         let inland = Math.max(io, inw);
         // the Florida Keys
         let ki = -1e4;
-        if (z > KP.KEYS.zone.z0 && KP.inKeysZone(x, z)) { ki = KP.keysInland(x, z); inland = Math.max(inland, ki); }
+        if (!MINI && z > KP.KEYS.zone.z0 && KP.inKeysZone(x, z)) { ki = KP.keysInland(x, z); inland = Math.max(inland, ki); }
         if (z > 600) {
             const bx = (x - BAY.x) * 0.78, bz = z - BAY.z;
             const bay = Math.sqrt(bx * bx + bz * bz) - BAY.r + 30 * fbm2(x / 150, z / 150, 3, s + 7);
@@ -427,7 +431,7 @@ export class Plan {
         // ---- the Florida Keys: low flat islands, a metre or two of water round them
         // (only the Keys' own land, and the sea away from the other coasts: the mainland and
         // the old island are left as they were)
-        if (z > KP.KEYS.zone.z0 && sp.length > 2) {
+        if (!MINI && z > KP.KEYS.zone.z0 && sp.length > 2) {
             const other = Math.max(io, sp[2]);
             let wk = inlandM < 0 ? KP.keysWeight(x, z) * smoothstep(0, -250, other) : sp[3] >= other ? KP.keysWeight(x, z) : 0;
             if (wk > 0) {
@@ -472,7 +476,7 @@ export class Plan {
     districtRaw(x, z, io = this.shoreParts(x, z, this._sp)[0], swamp = -1) {
         const s = this.seed;
         // the Keys: the nearest island's district
-        if (z > KP.KEYS.zone.z0 + 400 && KP.inKeysZone(x, z)) { const o = this._kd || (this._kd = [0, 0]); if (KP.keysInland(x, z, o) > -400 && o[0] >= 0) return KEYS_D0 + o[0]; }
+        if (!MINI && z > KP.KEYS.zone.z0 + 400 && KP.inKeysZone(x, z)) { const o = this._kd || (this._kd = [0, 0]); if (KP.keysInland(x, z, o) > -400 && o[0] >= 0) return KEYS_D0 + o[0]; }
         const county = this.countyRaw(x, z, io);
         // the swamp: the mangrove coast by its distance from the sea, the rest the nearer of
         // the Everglades and Big Cypress
@@ -491,7 +495,7 @@ export class Plan {
         // (the old island keeps the districts it always had)
         const island = io > 0;
         for (const d of DISTRICTS) {
-            if (d.county !== county || d.miami || (island && d.id >= ISLAND_DISTRICTS) || d.swamp) continue;
+            if (d.county !== county || d.miami || (island && d.id >= ISLAND_DISTRICTS) || d.swamp || (MINI && d.id >= 8)) continue;
             const dx = wx - d.seed[0], dz = wz - d.seed[1];
             const dist = Math.sqrt(dx * dx + dz * dz) / d.w;
             if (dist < bd) { bd = dist; best = d.id; }
@@ -895,7 +899,7 @@ export class Plan {
                 nh[k] = Math.max(sum / n, 2.0);
                 land[k] = this.landOK(x, z) ? 1 : 0;
                 // a lattice point of US-1 out over the water in the Keys: the bridge's deck
-                if (!land[k] && KP.onUS1Node(i, j)) nh[k] = KP.deckY(x, z);
+                if (!MINI && !land[k] && KP.onUS1Node(i, j)) nh[k] = KP.deckY(x, z);
             }
         }
         const edges = [];
@@ -919,7 +923,7 @@ export class Plan {
             const wet = !land[a] || !land[b];
             const cause = eastWest && (hwy || idx % 16 === 4) && mz < -5300 && Math.abs(mx) < 1400 && this.inland(mx, mz) > -90 && this.inland(x0, z0) > -90 && this.inland(x1, z1) > -90;
             // US-1 in the Keys crosses the water on bridges (world/keys/)
-            let us1 = KP.onUS1(i0, j0, i1, j1, eastWest);
+            let us1 = !MINI && KP.onUS1(i0, j0, i1, j1, eastWest);
             let bridge = false;
             if (us1) { bridge = wet; for (let t = 0.25; t < 1 && !bridge; t += 0.25) if (!this.landOK(lerp(x0, x1, t), lerp(z0, z1, t))) bridge = true; }
             // (Route 27 on the mainland's own land stays Route 27)

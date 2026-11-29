@@ -17,6 +17,7 @@
 // low boom and the fan); windows down or broken let it in. Indoors the walls muffle it.
 
 import { makeImpulse } from './dsp.js';
+import { MINI } from '../core/edition.js';
 
 // rt60: seconds to die away by 60 dB; send: how much of the world goes into it;
 // early: the spread of the first reflections, taps: how many
@@ -96,7 +97,11 @@ export class Spaces {
         this.convs = new Map(); this.rooms = [];
         this.asked = true;        // (the first space the place suggests is taken at once)
         // (the outdoor spaces' reverbs made after start-up, one a job, so no single moment is long)
-        if (ctx.createConvolver) {
+        if (ctx.createConvolver && MINI) {
+            // (the Mini edition: one reverb for every space, outdoors and in: each convolver costs the browser tens of MB,
+            // and the twelve of them were about a third of the game tab's memory)
+            A.later(() => { this.ir('suburb', OUTDOOR.suburb); this.conv('suburb', OUTDOOR.suburb); });
+        } else if (ctx.createConvolver) {
             for (const k of Object.keys(OUTDOOR)) A.later(() => { this.ir(k, OUTDOOR[k]); this.conv(k, OUTDOOR[k]); });
             for (let i = 0; i < ROOMS.length; i++) A.later(() => { this.ir(`room:${i}`, ROOMS[i]); this.conv(`room:${i}`, ROOMS[i]); });
             A.later(() => this.use('suburb', true));
@@ -121,6 +126,7 @@ export class Spaces {
     // of space, a hitch every few seconds when driving through the city). Rooms indoors:
     // the last few are kept.
     conv(key, p) {
+        if (MINI) { key = 'suburb'; p = OUTDOOR.suburb; }      // (the Mini edition's one reverb: see the constructor)
         let c = this.convs.get(key);
         if (!c) {
             const ctx = this.A.ctx;

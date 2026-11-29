@@ -10,7 +10,7 @@ Pick the edition that suits your computer, download the file, and double-click i
 | --- | --- | --- | --- |
 | Full | [Releases page](../../releases/latest) (`SBS-SandboxSimulator.html`) | 109 MB | Laptops and desktops with 16 GB of memory or more |
 | Light | [`play/SBS-SandboxSimulator-Light.html`](play/SBS-SandboxSimulator-Light.html) | 26 MB | 8 GB machines, e.g. MacBook Neo or most office laptops |
-| Mini | `play/SBS-SandboxSimulator-Mini.html` (coming) | about 15 MB | Chromebooks and 4 GB laptops: a smaller map with fewer missions |
+| Mini | [`play/SBS-SandboxSimulator-Mini.html`](play/SBS-SandboxSimulator-Mini.html) | 14 MB | Chromebooks and 4 GB laptops: the island only, the original four-act story, about 530 MB of memory |
 
 The Full file is over GitHub's 100 MB limit for files in a repository, so it is on the Releases page. The game detects your device on first start, picks settings for it, and suggests a lighter edition if your machine needs one.
 

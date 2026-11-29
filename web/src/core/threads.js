@@ -15,6 +15,8 @@
 export function workersAllowed() {
     if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined') return false;
     if (typeof window !== 'undefined' && window.__NH_NOWORKERS) return false;
+    // (the Mini edition runs everything on the main thread: each worker is a second copy of the code it needs, in memory)
+    if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') return false;
     return true;
 }
 
