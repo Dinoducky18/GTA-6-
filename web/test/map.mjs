@@ -130,8 +130,16 @@ try {
     // a road junction 500 to 1500 m from the player, put in the middle of the map, clicked
     const target = await page.evaluate(() => {
         const g = window.__NH, M = g.ui.maps, p = g.playerPos(), nodes = g.world.plan.nodes;
-        let best = null;
-        for (const n of nodes) { const d = Math.hypot(n.x - p.x, n.z - p.z); if (d > 500 && d < 1500 && (!best || Math.abs(d - 900) < Math.abs(best.d - 900))) best = { x: n.x, z: n.z, d }; }
+        // (a junction with no place under it: a click on a place sets the waypoint on that place)
+        const cand = [];
+        for (const n of nodes) { const d = Math.hypot(n.x - p.x, n.z - p.z); if (d > 500 && d < 1500) cand.push({ x: n.x, z: n.z, d }); }
+        cand.sort((a, b) => Math.abs(a.d - 900) - Math.abs(b.d - 900));
+        let best = cand[0];
+        for (const c of cand.slice(0, 400)) {
+            M.view.cx = c.x; M.view.cz = c.z; M.clampView();
+            const [bx, by] = M.worldToBig(c.x, c.z);
+            if (!M.blipAt(bx, by)) { best = c; break; }
+        }
         M.view.cx = best.x; M.view.cz = best.z; M.clampView(); M.paintBig();
         const [bx, by] = M.worldToBig(best.x, best.z), cv = document.getElementById('bigmap'), r = cv.getBoundingClientRect();
         // (not on a place: the click should set a plain waypoint)
