@@ -111,8 +111,8 @@ try {
     await ev(() => {
         const s = JSON.parse(localStorage.getItem('sbs.save.v1'));
         delete s.progress.achieve;
-        s.playTime = 4000; s.savedAt = Date.now() + 5000;
-        localStorage.setItem('sbs.save.v1', JSON.stringify(s));
+        s.playTime = 4000; s.savedAt = Date.now() + 3600000;     // (newer than the autosave the page writes as it unloads)
+        localStorage.setItem('sbs.save.v1.slot1', JSON.stringify(s));
     });
     await page.reload({ timeout: 240000 });
     await title(page);
