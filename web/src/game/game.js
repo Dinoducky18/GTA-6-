@@ -766,6 +766,7 @@ export class Game {
             return;
         }
         if (car === this.vehicle) {
+            if (impact > 8) this.crashStepsUntil = this.realTime + 1;      // (round 12: fewer physics catch-up steps for a second, see the frame)
             this.rig.addShake(Math.min(1, impact / 20));
             if (this.audio) this.audio.impact(impact, true);
         } else if (this.audio) {
@@ -1277,7 +1278,8 @@ export class Game {
         // ---- round 12 (crash hitch): for a second after the player's car is hit, at most CRASH_STEPS fixed steps a frame. A long
         // crash frame made the next one catch up to 10 steps of the crash's costliest physics, and that one was long in turn (34 to
         // 48 ms of "vehicle physics" frames after a crash on a slow processor); the game slows for a moment instead.
-        const maxSteps = this.vehicle && this.vehicle.hitAt !== undefined && this.realTime - this.vehicle.hitAt < 1 ? CRASH_STEPS : MAX_STEPS;
+        // (a real crash of the player's car only, impact over 8 m/s: set in onCrash; a scrape along a rail does not count)
+        const maxSteps = this.realTime < (this.crashStepsUntil || 0) ? CRASH_STEPS : MAX_STEPS;
         // ---- end round 12 block
         while (this.acc >= FIXED && steps < maxSteps) {
             for (const veh of this.vehicles) if (veh.awake !== false) veh.step(FIXED);
