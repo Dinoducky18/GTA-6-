@@ -205,13 +205,13 @@ A model comparison at 100 and 150 km/h (muscle and saloon, same order, base buil
 | --- | --- |
 | 9.2.5 | Light against full: −523 MB at High (−12 %) and −1,393 MB at Ultra (−25 %); it loads in 50–54 s against 55–65 s here |
 | 9.2.6 | At Low both editions peak at ~3.2–3.3 GB, the same as the build with no assets at all (9.2.4). At Low the textures are already small; what remains is the game itself (world, cars, people) and the browser with its software renderer. So the Light edition does not lower memory at Low. `(Needs Discussion)`: lowering Low further needs the items in 8.3, not a lighter file |
-| 9.2.7 | The full edition grew to 108.8 MB, slightly over the "about 100 MB" heading. `(Needs Discussion)`: if 100 MB is a hard limit, dropping grass (2.0 MB) and old asphalt (1.4 MB) back to ETC1S would not be enough on its own; the people pack (13.9 MB) is the largest single item |
+| 9.2.7 | The full edition grew to 108.8 MB, slightly over the "about 100 MB" heading. `(Needs Discussion)`: if 100 MB is a hard limit, keeping UASTC only for the three 2048-pixel sets (asphalt, pavement, red brick: +11.5 MB of files) and returning the other six to ETC1S saves about 6 MB in the page (about 98 MB in all is not reached by that alone, about 103 MB); the people pack (13.9 MB) is the largest single item |
 
 ### 9.3 What UASTC added
 
 | # | Item | Before (ETC1S) | After (UASTC) | Added |
 | --- | --- | --- | --- | --- |
-| 9.3.1 | The 9 sets' colour files | 3.2 MB | 19.4 MB | +16.2 MB |
+| 9.3.1 | The 9 sets' colour files | 3.2 MB | 19.4 MB | +16.2 MB (asphalt 0.70 → 4.50, pavement 0.74 → 4.81, red brick 0.73 → 4.34; old asphalt, cobbles, grass, painted brick about 0.2 → 1.0–1.3 each; plaster 0.05 → 0.45, concrete 0.16 → 0.60) |
 | 9.3.2 | The full HTML file | 87.2 MB | 108.8 MB | +21.6 MB (the files are stored as text inside the page, a third larger) |
 | 9.3.3 | Graphics memory (ledger) | 1,013 MB at High | 1,014 MB at High | none: both are transcoded to the same format on the card |
 | 9.3.4 | Peak memory | 4,525 MB at High | 4,530 MB at High | none measurable (Low +62 MB, Ultra −83 MB: within the noise) |
