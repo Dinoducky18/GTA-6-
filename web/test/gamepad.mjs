@@ -156,9 +156,11 @@ check(aim.aim > 0.5, 'LT aims');
 const hadPed = await read(() => !!window.__assistPed);
 if (hadPed) check(!!aim.assist, `aim assist finds the person near the cross (${JSON.stringify(aim.assist && { ax: +aim.assist.ax.toFixed(3), d: +aim.assist.d.toFixed(1) })})`);
 // with the mouse there is none
-await page.evaluate(() => { window.__NH.input.setDevice('keyboard'); });
-await waitFrames(2);
-check(await read(() => window.__NH.padUi.assistLast === null), 'no aim assist with the keyboard and mouse');
+await btn(6, 0); await waitFrames(2);
+await page.evaluate(() => { const I = window.__NH.input; I.setDevice('keyboard'); I.buttons |= 2; });      // (the right mouse button held: aiming with the mouse)
+await waitFrames(3);
+check(await read(() => window.__NH.input.state.aim > 0.5 && window.__NH.padUi.assistLast === null), 'no aim assist when aiming with the mouse');
+await page.evaluate(() => { window.__NH.input.buttons &= ~2; });
 await btn(6, 1); await waitFrames(3);
 const r0 = await read(() => window.__rumbles.length), m0 = await read(() => { const it = window.__NH.weapons.item && window.__NH.weapons.item(); return it ? it.mag : 0; });
 await btn(7, 1); await waitFrames(6); await btn(7, 0); await waitFrames(4);
