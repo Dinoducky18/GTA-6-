@@ -38,6 +38,8 @@ export const C1_STEPS = {
     call: {
         start(M, m, o) {
             o.li = -1; o.lt = 0.4;
+            // (where the call is taken: the mission's start; no route is drawn to it)
+            o.p = m.points.start || null;
             card(M, nameOf(M, o.def.from), o.def.text || 'on the phone');
             const g = M.game;
             if (g.audio && g.audio.beep) g.audio.beep(2);
