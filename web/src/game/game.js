@@ -73,6 +73,7 @@ import { CATS } from '../ui/maps.js';
 import { flushSoftCages } from '../vehicles/cage.js';
 import { installSlowMo } from './slowmo.js';     // SLOW-MOTION MOMENTS (round 9)
 import { installCrewCall } from './crewcall.js'; // CREW HEIST CALLS and labels (round 9)
+import { installAchieve } from './achieve.js';    // SBS r14 ACHIEVEMENTS: statistics and achievements (achieve.js)
 import { threads } from '../core/threads.js';     // PERF r12: the background threads' report (core/threads.js)
 
 const WAKE_WANT = { whole: false, urgent: true };
@@ -335,6 +336,7 @@ export class Game {
         installCrewCall(this);    // CREW HEIST CALLS: call people in for a crew heist, its labels (crewcall.js)
         installStreetEvents(this); // SBS r11: street events and reputation (events/; after the jobs, phone, social and stores it hooks into)
         installHeat(this);        // SBS r12 POLICE HEAT: heat per county and investigations (heat.js; after the crimes, missions, phone, business and street events it hooks into)
+        installAchieve(this);     // SBS r14 ACHIEVEMENTS: statistics, achievements, their screens (achieve.js; after everything it reads)
         installPadUi(this);       // ROUND 12 CONTROLLER: button prompts, the Controller settings, vibration, aim assist (ui/padui.js)
         this.applyLevel();
     }

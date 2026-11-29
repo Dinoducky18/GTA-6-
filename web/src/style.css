@@ -721,3 +721,23 @@ input[type=range]:focus-visible { outline: none; }
 #pauseskills .skillrow { display: grid; grid-template-columns: 7.5em 1fr 2.2em; gap: 6px; align-items: center; line-height: 1.5; }
 #pauseskills .skillrow i { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #00abeb var(--v), rgba(255, 255, 255, 0.15) var(--v)); }
 #pauseskills .skillrow b { text-align: right; font-weight: 600; }
+
+/* SBS r14 ACHIEVEMENTS: the pause menu's Achievements screen (game/achieve.js) */
+.achbox { display: flex; flex-direction: column; }
+.achbody { overflow: auto; font-size: 14px; }
+.achbody h3 { margin: 0.6rem 0 0.35rem; color: var(--aqua); text-transform: uppercase; letter-spacing: 0.08em; font-size: 12px; }
+.achstats { border-collapse: collapse; width: 100%; max-width: 34rem; }
+.achstats td { padding: 4px 10px 4px 0; border-bottom: 1px solid var(--line); }
+.achstats td:first-child { color: var(--ink-dim); }
+.achstats td b { color: var(--gold); font-variant-numeric: tabular-nums; }
+.achgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.5rem; }
+.ach { display: flex; gap: 0.55rem; align-items: flex-start; padding: 0.5rem 0.6rem; border-radius: 0.6rem; background: var(--glass); border: 1px solid var(--line); }
+.ach > i { flex: none; width: 1.3rem; height: 1.3rem; background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; color: var(--ink-dim); opacity: 0.45; }
+.ach.done { border-color: var(--gold); }
+.ach.done > i { color: var(--gold); opacity: 1; }
+.ach > div { display: flex; flex-direction: column; gap: 0.12rem; min-width: 0; }
+.ach span { color: var(--ink-dim); font-size: 12px; }
+.ach small { font-size: 11px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.ach.done small { color: var(--good); }
+.achbar { display: block; height: 0.3rem; background: rgba(255,255,255,0.12); border-radius: 0.2rem; overflow: hidden; margin-top: 0.15rem; }
+.achbar i { display: block; height: 100%; background: var(--grad-sun); }
