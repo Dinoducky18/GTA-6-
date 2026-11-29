@@ -12,8 +12,9 @@
 import * as THREE from 'three';
 import { WORLD } from '../plan.js';
 import { fbm2, smoothstep } from '../../core/rng.js';
-import { pbrInject, surfUniforms, surfDefines } from './inject.js';
+import { pbrInject, surfUniforms, surfDefines, lay, hasR10 } from './inject.js';
 import { detailUniforms, DETAIL_GLSL } from './detail.js';     // (round 9: near detail)
+import { keysWeight } from '../keys/keysplan.js';
 import { ZONE } from './zones.js';
 import { noteTexture } from '../../assets/textures.js';
 
@@ -34,7 +35,8 @@ export function paintSplat(plan, content, zones, size = 2048) {
     const W = size, H = Math.round(W * (WORLD.z1 - WORLD.z0) / (WORLD.x1 - WORLD.x0));
     // the slow natural layout at a quarter of the size, then scaled up smoothly
     const w = W >> 2, h = H >> 2;
-    const small = [0, 1, 2].map(() => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
+    // (a fourth map, round 10: red where the swamp is, green where the Keys are; the full build's ground reads it)
+    const small = [0, 1, 2, 3].map(() => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
     const sctx = small.map((c) => c.getContext('2d'));
     const imgs = sctx.map((x) => x.createImageData(w, h));
     const sx = (WORLD.x1 - WORLD.x0) / w, sz = (WORLD.z1 - WORLD.z0) / h;
@@ -43,6 +45,7 @@ export function paintSplat(plan, content, zones, size = 2048) {
         for (let i = 0; i < w; i++) {
             const x = WORLD.x0 + (i + 0.5) * sx;
             const ht = plan.heightRaw(x, z);
+            imgs[3].data[(j * w + i) * 4 + 3] = 255;
             if (ht < -6) { imgs[0].data[(j * w + i) * 4 + 2] = 255; imgs[0].data[(j * w + i) * 4 + 3] = 255; imgs[1].data[(j * w + i) * 4 + 3] = 255; imgs[2].data[(j * w + i) * 4 + 3] = 255; continue; }     // the sea bed is sand
             const zc = zones.classAt(x, z);
             const pine = zones.veg(x, z, 0), dryVeg = zones.veg(x, z, 1), broad = zones.veg(x, z, 2);
@@ -70,6 +73,7 @@ export function paintSplat(plan, content, zones, size = 2048) {
             // the swamp (world/everglades/): dry sawgrass over the shallow water, mud on the banks
             // and under the sloughs, forest floor on the hammocks; no sand
             const sw = plan.swampAt ? plan.swampAt(x, z) : 0;
+            imgs[3].data[(j * w + i) * 4] = Math.min(255, sw * 255); imgs[3].data[(j * w + i) * 4 + 1] = keysWeight(x, z) * 255;
             if (sw > 0.05) {
                 const m = smoothstep(0.05, 0.5, sw), mud = smoothstep(0.02, 0.15, ht) * smoothstep(0.6, 0.35, ht), hm = smoothstep(0.5, 0.8, ht), deep = smoothstep(-0.35, -0.8, ht);
                 const t = { dry: (1 - hm) * (1 - deep) * (1 - mud * 0.7) * (0.75 + 0.25 * n), forest: hm * (1 - smoothstep(1.4, 1.8, ht)), sand: 0, gravel: smoothstep(1.4, 1.8, ht) * 0.6, dirt: Math.max(mud * 0.8, deep * 0.9), desert: 0 };
@@ -85,8 +89,17 @@ export function paintSplat(plan, content, zones, size = 2048) {
     }
     const out = [];
     const toPx = (x, z) => [(x - WORLD.x0) / (WORLD.x1 - WORLD.x0) * W, (z - WORLD.z0) / (WORLD.z1 - WORLD.z0) * H];
-    for (let m = 0; m < 3; m++) {
+    for (let m = 0; m < 4; m++) {
         sctx[m].putImageData(imgs[m], 0, 0);
+        if (m === 3) {
+            // (the region map is slow, smooth data: kept at its painted quarter size, filtered by the card)
+            const t = new THREE.CanvasTexture(small[3]);
+            t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false;
+            t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+            noteTexture(w, h, 1, false);
+            out.push(t);
+            continue;
+        }
         const c = document.createElement('canvas');
         c.width = W; c.height = H;
         const ctx = c.getContext('2d');
@@ -117,17 +130,23 @@ export function pbrTerrainMaterial(P, albedo, splat) {
     const L = P.surf.L;
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0 });
     mat.userData.uWet = { value: 0 };
+    // round 10 (the full build): more grounds mixed in by rule (R10 below)
+    const r10 = hasR10(P) && splat[3] ? {
+        R10: true, L_SANDW: lay(P, 'sandWet', 'sand'), L_SANDC: lay(P, 'sandCoast', 'sand'), L_MUD: lay(P, 'mud', 'dirt'), L_SWMUD: lay(P, 'swampMud', 'dirt'),
+        L_SWLEAF: lay(P, 'swampLeaves', 'forestLeaves'), L_GRASS2: lay(P, 'grassLeafy', 'grass'), L_FOREST2: lay(P, 'forestFloor', 'forest'), L_CORAL: lay(P, 'coralGround', 'sand'),
+        L_CORALG: lay(P, 'coralGravel', 'gravel'), L_ROCKC: lay(P, 'rockCoast', 'rock'), L_ROCKD: lay(P, 'rockDark', 'rock'), L_HEX: lay(P, 'hexPaving', 'plazaStone'),
+    } : {};
     return pbrInject(mat, {
         key: 'terrain', fade: false,
-        defines: { ...surfDefines(P), L_GRASS: L.grass, L_FOREST: L.forest, L_SAND: L.sand, L_GRAVEL: L.gravel, L_DIRT: L.dirt, L_ROCK: L.rock, L_CONC: L.concreteFloor, L_PAVE: L.plazaStone, L_COBBLE: L.cobble, L_LEAVES: L.forestLeaves, L_DRY: L.dryGrass, L_DESERT: L.desert },
+        defines: { ...surfDefines(P), L_GRASS: L.grass, L_FOREST: L.forest, L_SAND: L.sand, L_GRAVEL: L.gravel, L_DIRT: L.dirt, L_ROCK: L.rock, L_CONC: L.concreteFloor, L_PAVE: L.plazaStone, L_COBBLE: L.cobble, L_LEAVES: L.forestLeaves, L_DRY: L.dryGrass, L_DESERT: L.desert, ...r10 },
         uniforms: {
-            ...surfUniforms(P), ...detailUniforms(), uAlbedo: { value: albedo },
+            ...surfUniforms(P), ...detailUniforms(), uAlbedo: { value: albedo }, uRegion: { value: splat[3] || splat[0] },
             uSplatA: { value: splat[0] }, uSplatB: { value: splat[1] }, uSplatC: { value: splat[2] },
             uWet: mat.userData.uWet,
             uWorld: { value: new THREE.Vector4(WORLD.x0, WORLD.z0, WORLD.x1 - WORLD.x0, WORLD.z1 - WORLD.z0) },
         },
         fragDecl: /* glsl */`
-            uniform sampler2D uAlbedo; uniform sampler2D uSplatA; uniform sampler2D uSplatB; uniform sampler2D uSplatC;
+            uniform sampler2D uAlbedo; uniform sampler2D uSplatA; uniform sampler2D uSplatB; uniform sampler2D uSplatC; uniform sampler2D uRegion;
             uniform float uWet; uniform vec4 uWorld;
             ${DETAIL_GLSL}
             vec3 tC; vec3 tN; float tR; float tA; float tSum;
@@ -156,11 +175,49 @@ export function pbrTerrainMaterial(P, albedo, splat) {
             rp = slope > 0.45 ? rp : p;
             vec2 rdx = dFdx(rp), rdy = dFdy(rp);
             tC = vec3(0.0); tN = vec3(0.0); tR = 0.0; tA = 0.0; tSum = 0.0;
+            float lv = smoothstep(0.42, 0.6, mid.g * 0.6 + slow.a * 0.4);
+            #ifdef R10
+                // round 10: the swamp (red) and the Keys (green) from the region map; a second turf,
+                // a second forest floor, mud, coastal and wet sand, coral ground and dark rock by slow fields
+                vec4 rgn = texture2D(uRegion, auv);
+                float swK = smoothstep(0.3, 0.7, rgn.r), kyK = smoothstep(0.2, 0.6, rgn.g);
+                // (the leafy turf is a lawn with fallen leaves, browner: small patches of it, tinted towards the lawn)
+                float g2 = smoothstep(0.6, 0.75, slow.g * 0.55 + mid.b * 0.45);
+                tAdd(L_GRASS, lawn * (1.0 - g2), vec3(1.25, 1.3, 1.1) * (0.85 + 0.35 * mid.r), p, pdx, pdy);
+                tAdd(L_GRASS2, lawn * g2, vec3(0.62, 1.1, 0.5) * (0.85 + 0.35 * mid.r), p, pdx, pdy);
+                tAdd(L_DRY, sa.r * k, vec3(0.95 + 0.2 * mid.g), p, pdx, pdy);
+                float f2 = smoothstep(0.45, 0.65, slow.b * 0.5 + mid.r * 0.5);
+                tAdd(L_FOREST, sa.g * k * (1.0 - lv) * (1.0 - f2) * (1.0 - swK), vec3(1.0), p, pdx, pdy);
+                tAdd(L_FOREST2, sa.g * k * (1.0 - lv) * f2 * (1.0 - swK), vec3(1.0), p, pdx, pdy);
+                tAdd(L_LEAVES, sa.g * k * lv * (1.0 - swK), vec3(1.0), p, pdx, pdy);
+                tAdd(L_SWLEAF, sa.g * k * swK, vec3(1.0), p, pdx, pdy);
+                float wetS = smoothstep(1.5, 0.6, vPW.y), cs = smoothstep(0.45, 0.65, mid.g);
+                float sw = sa.b * k;
+                tAdd(L_SAND, sw * (1.0 - wetS) * (1.0 - cs) * (1.0 - kyK), vec3(1.08, 1.02, 0.94), p, pdx, pdy);
+                tAdd(L_SANDC, sw * (1.0 - wetS) * cs * (1.0 - kyK), vec3(1.04, 1.0, 0.94), p, pdx, pdy);
+                tAdd(L_CORAL, sw * (1.0 - wetS) * kyK, vec3(1.0), p, pdx, pdy);
+                tAdd(L_SANDW, sw * wetS, vec3(1.0), p, pdx, pdy);
+                tAdd(L_GRAVEL, sb.r * k * (1.0 - kyK), vec3(1.0), p, pdx, pdy);
+                tAdd(L_CORALG, sb.r * k * kyK, vec3(1.0), p, pdx, pdy);
+                float md = smoothstep(0.5, 0.7, slow.a);
+                tAdd(L_DIRT, sb.g * k * (1.0 - swK) * (1.0 - md), vec3(1.0), p, pdx, pdy);
+                tAdd(L_MUD, sb.g * k * (1.0 - swK) * md, vec3(1.0), p, pdx, pdy);
+                tAdd(L_SWMUD, sb.g * k * swK, vec3(1.0), p, pdx, pdy);
+                tAdd(L_DESERT, sb.b * k, vec3(1.05, 1.0, 0.92), p, pdx, pdy);
+                float rd = smoothstep(0.45, 0.65, slow.r);
+                tAdd(L_ROCK, wRock * (1.0 - kyK) * (1.0 - rd), vec3(0.95, 0.93, 0.9), rp, rdx, rdy);
+                tAdd(L_ROCKD, wRock * (1.0 - kyK) * rd, vec3(1.0), rp, rdx, rdy);
+                tAdd(L_ROCKC, wRock * kyK, vec3(1.0), rp, rdx, rdy);
+                tAdd(L_CONC, sc.r * k, vec3(1.05), p, pdx, pdy);
+                float hx = step(0.6, slow.b);
+                tAdd(L_PAVE, sc.g * k * (1.0 - hx), vec3(1.05), p, pdx, pdy);
+                tAdd(L_HEX, sc.g * k * hx, vec3(1.0), p, pdx, pdy);
+                tAdd(L_COBBLE, sc.b * k, vec3(0.9), p, pdx, pdy);
+            #else
             // lawn, greener and darker in patches; dry grass is the same turf bleached
             tAdd(L_GRASS, lawn, vec3(1.25, 1.3, 1.1) * (0.85 + 0.35 * mid.r), p, pdx, pdy);
             tAdd(L_DRY, sa.r * k, vec3(0.95 + 0.2 * mid.g), p, pdx, pdy);
             // forest floor: bare earth and needles, drifts of leaves and moss between
-            float lv = smoothstep(0.42, 0.6, mid.g * 0.6 + slow.a * 0.4);
             tAdd(L_FOREST, sa.g * k * (1.0 - lv), vec3(1.0), p, pdx, pdy);
             tAdd(L_LEAVES, sa.g * k * lv, vec3(1.0), p, pdx, pdy);
             tAdd(L_SAND, sa.b * k, vec3(1.08, 1.02, 0.94), p, pdx, pdy);
@@ -171,6 +228,7 @@ export function pbrTerrainMaterial(P, albedo, splat) {
             tAdd(L_CONC, sc.r * k, vec3(1.05), p, pdx, pdy);
             tAdd(L_PAVE, sc.g * k, vec3(1.05), p, pdx, pdy);
             tAdd(L_COBBLE, sc.b * k, vec3(0.9), p, pdx, pdy);
+            #endif
             if (tSum < 0.02) tAdd(L_GRASS, 1.0, vec3(1.0), p, pdx, pdy);
             vec3 base = tC / tSum;
             // the painted map as a slow tint: lush and dry patches, shade under trees
@@ -180,6 +238,11 @@ export function pbrTerrainMaterial(P, albedo, splat) {
             base *= 0.84 + 0.3 * slow.r;
             // grime and stains on paved yards
             base *= 1.0 - min(1.0, paved) * (0.2 * smoothstep(0.5, 0.85, mid.a) + 0.1 * smoothstep(0.55, 0.9, slow.a));
+            #ifdef HAS_DET
+                // (round 10) cracks and smudges from the detail masks on paved yards
+                vec3 dm = texture2D(uDet, p / 5.3).rgb;
+                base *= 1.0 - min(1.0, paved) * (0.35 * smoothstep(0.72, 0.95, dm.b) + 0.12 * smoothstep(0.55, 1.0, dm.g));
+            #endif
             base = mix(base, base * vec3(0.7, 0.85, 0.85), smoothstep(0.5, -2.0, vPW.y));
             float wetK = uWet * smoothstep(-0.5, 1.0, vPW.y);
             base *= 1.0 - 0.35 * wetK;

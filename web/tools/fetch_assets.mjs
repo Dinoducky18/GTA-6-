@@ -5,7 +5,8 @@
 //   node web/tools/fetch_assets.mjs --only fire_hydrant,asphalt_02     just these
 //   node web/tools/fetch_assets.mjs --force    convert again even if the outputs exist
 //   node web/tools/fetch_assets.mjs --profile small    another size from the same downloads
-//                                              (small, standard, large: see assets.config.mjs)
+//                                              (full, the default; small, standard, large:
+//                                              see assets.config.mjs)
 //
 // Sources: Poly Haven (api.polyhaven.com, dl.polyhaven.org) and ambientCG (ambientcg.com),
 // both CC0. The list is web/tools/assets.config.mjs. Requests are plain downloads with a
@@ -16,7 +17,11 @@
 // web/assets/<profile>/models/    converted models, one .glb each with three levels of detail (not committed)
 // web/assets/<profile>/index.json what web/build.mjs embeds for that size (not committed)
 // web/assets/MANIFEST.json        every asset with source, licence, hashes and sizes, for the
-//                                 standard profile (committed; other profiles keep their own)
+//                                 full profile (committed; other profiles keep their own)
+//
+// Round 10: the full profile adds the assets marked x: 1 in the config and stores the
+// colour of every texture set as KTX2 (web/tools/ktx2enc.mjs; <id>_col.ktx2 instead of
+// <id>_col.webp), plus one picture of detail masks (DETAIL).
 //
 // A downloaded file whose SHA-256 differs from the one in the manifest stops the run
 // (pass --update to accept new upstream files). Needs node 18+, python3 with Pillow.
@@ -26,7 +31,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { TEXTURES, ATLASES, MODELS, PANORAMA, PROFILES } from './assets.config.mjs';
+import { TEXTURES as ALL_TEXTURES, ATLASES, MODELS as ALL_MODELS, PANORAMA, PROFILES, DETAIL } from './assets.config.mjs';
+import { encoder as ktx2Encoder, pixels as ktx2Pixels, encodeKtx2 } from './ktx2enc.mjs';
 import { MeshoptSimplifier } from '../vendor/tools/meshopt_simplifier.module.js';
 import { buildPeople } from './people_assets.mjs';
 
@@ -37,14 +43,17 @@ const UA = 'asset-fetch/1.0';
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(`--${n}`);
 const opt = (n) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : null; };
-const PROFILE = opt('profile') || 'standard';
+const PROFILE = opt('profile') || 'full';
 const R = PROFILES[PROFILE];
 if (!R) { console.error(`unknown profile ${PROFILE} (${Object.keys(PROFILES).join(', ')})`); process.exit(2); }
+// the extra assets of round 10 only in a profile that asks for them
+const TEXTURES = ALL_TEXTURES.filter((t) => !t.x || R.extra), MODELS = ALL_MODELS.filter((m) => !m.x || R.extra);
 const QUALITY = R.q;
 const OUT = path.join(ASSETS, PROFILE);
 const SRC = path.join(ASSETS, 'src'), TEX = path.join(OUT, 'tex'), MOD = path.join(OUT, 'models');
 const MAIN_MANIFEST = path.join(ASSETS, 'MANIFEST.json');
-const MANIFEST = PROFILE === 'standard' ? MAIN_MANIFEST : path.join(OUT, 'MANIFEST.json');
+const MAIN_PROFILE = 'full';
+const MANIFEST = PROFILE === MAIN_PROFILE ? MAIN_MANIFEST : path.join(OUT, 'MANIFEST.json');
 const ONLY = opt('only') ? new Set(opt('only').split(',')) : null;
 const want = (id) => !ONLY || ONLY.has(id);
 
@@ -138,9 +147,13 @@ async function textureSet(t0) {
     const [res, nor, ar] = R.sets[t0.cls];
     const t = { ...t0, res, nor, ar };
     const key = `texture:${t.id}`;
-    const outs = ['col', 'nor', 'ar'].map((k) => path.join(TEX, `${t.id}_${k}.webp`));
+    // (with KTX2 colour every colour layer has the size of its array: the hero sets', or the rest's)
+    const K = R.ktx2;
+    if (K) t.res = t.cls === 'hero' ? K.hero : K.col;
+    const outs = ['col', 'nor', 'ar'].map((k) => path.join(TEX, `${t.id}_${k}.${k === 'col' && K ? 'ktx2' : 'webp'}`));
     const entry = { id: t.id, type: 'texture', use: t.use, licence: 'CC0 1.0', files: [] };
     const job = { op: 'set', out: path.join(TEX, t.id), res: t.res, nres: t.nor, ares: t.ar, gray: !!t.gray, q: t.q || QUALITY.col, qn: QUALITY.nor, qa: QUALITY.ar };
+    if (K) { job.pngcol = true; job.out = path.join(OUT, 'png', t.id); fs.mkdirSync(path.join(OUT, 'png'), { recursive: true }); }
     const big = Math.max(t.res, t.nor, t.ar) > 1024;
     if (t.src === 'ph') {
         const info = await phInfo('textures', t.id);
@@ -167,14 +180,23 @@ async function textureSet(t0) {
         job.col = find('Color'); job.nor = find('NormalGL'); job.rough = find('Roughness'); job.ao = find('AmbientOcclusion');
         if (!job.col || !job.nor) throw new Error(`${t.id}: colour or normal map missing in the zip`);
     }
-    const cfg = JSON.stringify([t.res, t.nor, t.ar, !!t.gray, job.q, job.qn, job.qa]);
+    const cfg = JSON.stringify([t.res, t.nor, t.ar, !!t.gray, job.q, job.qn, job.qa, K ? ['ktx2', K.q] : 0]);
     const old = entries.get(key);
     let meta = old && old.meta;
     if (flag('force') || !allExist(outs) || !meta || old.cfg !== cfg) {
         const [r] = python([job]);
         meta = { avg: r.avg, rough: r.rough };
+        if (K) {
+            // the colour, losslessly resized, to KTX2 (ETC1S, sRGB, every mip level); the PNG goes
+            const png = `${job.out}_col.png`, m = await ktx2Encoder();
+            fs.writeFileSync(outs[0], encodeKtx2(m, ktx2Pixels(png, 'rgb', t.res), { srgb: true, mode: 'etc1s', q: K.q }));
+            fs.renameSync(`${job.out}_nor.webp`, outs[1]); fs.renameSync(`${job.out}_ar.webp`, outs[2]);
+            fs.rmSync(png, { force: true });
+        }
     }
     Object.assign(entry, { res: t.res, nor: t.nor, ar: t.ar, tile: t.tile, gray: !!t.gray, cfg, meta, outputs: outs.map(outInfo) });
+    if (K) entry.ktx2col = true;
+    if (t0.x) entry.round = 10;
     entries.set(key, entry);
     return entry;
 }
@@ -190,6 +212,35 @@ async function atlas(t) {
     const cfg = JSON.stringify([t.res, QUALITY.atlas]);
     const old = entries.get(key);
     if (flag('force') || !allExist([out]) || !old || old.cfg !== cfg) python([{ op: 'atlas', col, alpha, out: path.join(TEX, t.id), res: t.res, q: QUALITY.atlas }]);
+    entry.cfg = cfg;
+    entry.outputs = [outInfo(out)];
+    entries.set(key, entry);
+    return entry;
+}
+
+// ------------------------------------------------------------------ detail masks (round 10)
+async function detail(d) {
+    const key = `detail:${d.id}`;
+    const out = path.join(TEX, `${d.id}.webp`);
+    const entry = { id: d.id, type: 'detail', use: d.use, name: 'Detail masks (leaks, grime, cracks)', source: 'ambientCG and Poly Haven', page: d.parts.map((p) => p.src === 'acg' ? `https://ambientcg.com/a/${p.id}` : `https://polyhaven.com/a/${p.id}`).join(' '), licence: 'CC0 1.0', files: [], res: d.res, parts: d.parts.map((p) => ({ ch: p.ch, id: p.id, map: p.map })) };
+    const parts = [];
+    for (const p of d.parts) {
+        let file = null;
+        if (p.src === 'acg') {
+            const { dl, find } = await acgFiles(p.id);
+            entry.files.push(dl);
+            file = find(p.map) || (p.alt && find(p.alt));
+        } else {
+            const files = await getJson(`https://api.polyhaven.com/files/${p.id}`);
+            const f = files[p.map] && files[p.map]['1k'] && (files[p.map]['1k'].png || files[p.map]['1k'].jpg);
+            if (f) { file = path.join(SRC, 'ph', path.basename(f.url)); entry.files.push(await download(f.url, file, f.md5)); }
+        }
+        if (!file) throw new Error(`detail masks: ${p.id} has no ${p.map} map`);
+        parts.push({ ch: p.ch, file, invert: !!p.invert });
+    }
+    const cfg = JSON.stringify([d.res, QUALITY.atlas, d.parts]);
+    const old = entries.get(key);
+    if (flag('force') || !allExist([out]) || !old || old.cfg !== cfg) python([{ op: 'detail', parts, out, res: d.res, q: QUALITY.atlas }]);
     entry.cfg = cfg;
     entry.outputs = [outInfo(out)];
     entries.set(key, entry);
@@ -478,6 +529,7 @@ async function model(m0) {
     if (!g) throw new Error(`${m.id}: no 1k glTF upstream`);
     const dir = path.join(SRC, 'ph_models', m.id);
     const entry = { id: m.id, type: 'model', name: info.name, source: 'Poly Haven', page: `https://polyhaven.com/a/${m.id}`, licence: 'CC0 1.0', authors: Object.keys(info.authors || {}), files: [] };
+    if (m.x) { entry.round = 10; entry.lazy = true; }
     const gfile = path.join(dir, path.basename(g.url));
     entry.files.push(await download(g.url, gfile, g.md5));
     const gltf = JSON.parse(fs.readFileSync(gfile, 'utf8'));
@@ -617,12 +669,13 @@ async function main() {
     await run(TEXTURES, textureSet, 'texture');
     await run(ATLASES, atlas, 'atlas  ');
     await run(MODELS, model, 'model  ');
+    if (R.extra && DETAIL) await run([DETAIL], detail, 'detail ');
     if (want(PANORAMA.id)) { const e = await panorama(); done.push(e); console.log(`sky     ${PANORAMA.id.padEnd(28)} ${(e.outputs[0].bytes / 1024).toFixed(0).padStart(5)} KB`); }
     // the people pack (base mesh, targets, clothes, skins): the same for every profile, kept in web/assets/people/
     const peopleOnly = !!ONLY && ONLY.size === 1 && ONLY.has('people');
-    if (want('people') && PROFILE === 'standard') { const e = await buildPeople({ WEB, known, update: flag('update'), check: flag('check'), python }); entries.set('people:people', e); done.push(e); }
+    if (want('people') && (PROFILE === 'standard' || PROFILE === MAIN_PROFILE)) { const e = await buildPeople({ WEB, known, update: flag('update'), check: flag('check'), python }); entries.set('people:people', e); done.push(e); }
     // the manifest and the index list the configured assets, in the configured order
-    const order = [...TEXTURES.map((t) => `texture:${t.id}`), ...ATLASES.map((t) => `atlas:${t.id}`), ...MODELS.map((t) => `model:${t.id}`), `panorama:${PANORAMA.id}`, 'people:people'];
+    const order = [...TEXTURES.map((t) => `texture:${t.id}`), ...ATLASES.map((t) => `atlas:${t.id}`), ...MODELS.map((t) => `model:${t.id}`), ...(R.extra && DETAIL ? [`detail:${DETAIL.id}`] : []), `panorama:${PANORAMA.id}`, 'people:people'];
     const assets = order.map((k) => entries.get(k)).filter(Boolean);
     const missing = order.filter((k) => !entries.get(k));
     const total = assets.reduce((s, a) => s + a.outputs.reduce((t, o) => t + o.bytes, 0), 0);
@@ -631,27 +684,29 @@ async function main() {
         for (const a of assets) a.bytesInPage = a.outputs.reduce((t, o) => t + inPage(o.bytes), 0);
         fs.writeFileSync(MANIFEST, JSON.stringify({
             profile: PROFILE,
-            note: 'Every asset the full build of SBS - Sandbox Simulator embeds. All are CC0 1.0 (public domain) from Poly Haven, ambientCG and the MakeHuman project. "files" are the downloads with their SHA-256; "outputs" are the converted files that go into the HTML; "bytesInPage" is what an asset costs there (base64). Written by web/tools/fetch_assets.mjs.',
+            note: 'Every asset the full build of SBS - Sandbox Simulator embeds. All are CC0 1.0 (public domain) from Poly Haven, ambientCG and the MakeHuman project. "files" are the downloads with their SHA-256; "outputs" are the converted files that go into the HTML; "bytesInPage" is what an asset costs there (base64). "round": 10 marks the assets added in round 10 (only in the full build); "lazy" models are decoded after the game has started. Written by web/tools/fetch_assets.mjs.',
             licence: 'CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)',
             totalOutputBytes: total,
             totalBytesInPage: assets.reduce((s, a) => s + a.bytesInPage, 0),
             assets,
         }, null, 1) + '\n');
         const index = peopleOnly ? null : {
-            textures: assets.filter((a) => a.type === 'texture').map((a) => ({ use: a.use, id: a.id, res: a.res, nor: a.nor, ar: a.ar, tile: a.tile, gray: a.gray, avg: a.meta.avg, rough: a.meta.rough })),
+            textures: assets.filter((a) => a.type === 'texture').map((a) => ({ use: a.use, id: a.id, res: a.res, nor: a.nor, ar: a.ar, tile: a.tile, gray: a.gray, avg: a.meta.avg, rough: a.meta.rough, ...(a.ktx2col ? { ktx2col: true } : {}) })),
+            ...(R.ktx2 ? { ktx2col: R.ktx2 } : {}),
+            detail: (() => { const d = assets.find((a) => a.type === 'detail'); return d ? { use: d.use, id: d.id, res: d.res } : null; })(),
             panorama: (assets.find((a) => a.type === 'panorama') || {}).id || null,
             atlases: assets.filter((a) => a.type === 'atlas').map((a) => ({ use: a.use, id: a.id, res: a.res })),
-            models: assets.filter((a) => a.type === 'model').map((a) => ({ id: a.id, objects: a.objects })),
+            models: assets.filter((a) => a.type === 'model').map((a) => ({ id: a.id, objects: a.objects, ...(a.lazy ? { lazy: true } : {}) })),
             files: assets.filter((a) => a.type !== 'people').flatMap((a) => a.outputs.map((o) => ({ name: path.basename(o.file), file: o.file, bytes: o.bytes }))),
         };
         if (index) fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index));
         // the same list as a table in web/README.md, between its two markers
         const readme = path.join(WEB, 'README.md');
-        if (PROFILE === 'standard' && fs.existsSync(readme)) {
+        if (PROFILE === MAIN_PROFILE && fs.existsSync(readme)) {
             const text = fs.readFileSync(readme, 'utf8');
             const b = text.indexOf('<!-- assets:begin -->'), e = text.indexOf('<!-- assets:end -->');
             if (b >= 0 && e > b) {
-                const kind = { texture: 'texture set', atlas: 'cut-out sheet', model: 'model', panorama: 'sky panorama', people: 'people pack' };
+                const kind = { texture: 'texture set', atlas: 'cut-out sheet', model: 'model', panorama: 'sky panorama', people: 'people pack', detail: 'detail masks' };
                 const rows = assets.map((a) => `| ${a.name || a.id} | ${kind[a.type]}${a.use ? ` (${a.use})` : ''} | ${a.page} | ${a.licence} | ${(a.bytesInPage / 1024).toFixed(0)} | ${a.outputs.slice(0, 3).map((o) => o.sha256.slice(0, 12)).join(" ")}${a.outputs.length > 3 ? ` and ${a.outputs.length - 3} more` : ""} |`);
                 const table = ['| Asset | Used as | Source | Licence | KB in the page | SHA-256 of the embedded files (first 12 digits) |', '| --- | --- | --- | --- | --- | --- |', ...rows,
                     `| **Total: ${assets.length} assets** | | | | **${(assets.reduce((t, a) => t + a.bytesInPage, 0) / 1048576).toFixed(1)} MB** | |`].join('\n');

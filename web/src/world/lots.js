@@ -172,7 +172,9 @@ export function populate(plan, seed, opts = {}) {
             const unit = lastPlain();
             // a fan cowl on the first unit (no random number for it: the lots keep the layout they had)
             if (k === 0) plain(px, top + sh, pz, sw * 0.7, 0.22, sd * 0.7, 0x474c52);
-            kit({ p: KP.roofAc, x: px, y: top, z: pz, sx: sw, sy: sh, sz: sd, hide: k === 0 ? [unit, lastPlain()] : [unit] });
+            // (kit2: a packaged unit or a chiller in some of the boxes' places, by the box's own position; no random number)
+            const hu = hash3(Math.round(px * 4), Math.round(pz * 4), k, 5153);
+            kit({ p: hu < 0.45 ? KP.roofAc : hu < 0.75 ? KP.roofHvac : KP.chiller, x: px, y: top, z: pz, sx: sw, sy: sh, sz: sd, hide: k === 0 ? [unit, lastPlain()] : [unit] });
         }
         // a vent stack on some roofs, by the roof's own numbers (not the lot's random stream: the instance count of the plain field is what a roof costs)
         const hs = (i) => hash3(Math.round(x * 4), Math.round(z * 4), i, 5151);
@@ -187,8 +189,14 @@ export function populate(plan, seed, opts = {}) {
             const house = lastPlain();
             // the stair house's door
             plain(sx, top, sz + 1.8 + 0.03, 1.0, 2.0, 0.08, 0x2a2d31);
-            kit({ p: KP.stairhouse, x: sx, y: top, z: sz, sx: 3.2, sy: 3.0, sz: 3.6, hide: [house, lastPlain()] });
+            // (kit2: a lift overrun in its place on most tall roofs and a few low ones)
+            kit({ p: hs(40) < (tall ? 0.6 : 0.2) ? KP.elevatorOverrun : KP.stairhouse, x: sx, y: top, z: sz, sx: 3.2, sy: 3.0, sz: 3.6, hide: [house, lastPlain()] });
         }
+        // (kit2) near the player only, by the roof's own numbers: a solar array, a cluster of satellite dishes, a billboard
+        // on the back edge of some wide low roofs (no box stands for them far away: small things, or seen from the street)
+        if (!tall && w >= 12 && d >= 10 && hs(50) < 0.3) kit({ p: KP.solarArray, x: x - w / 2 + 3.4, y: top, z: z + d / 2 - 2.8, near: true });
+        if (w >= 8 && d >= 8 && hs(60) < 0.35) kit({ p: KP.dishCluster, x: x + w / 2 - 1.7, y: top, z: z - d / 2 + 1.3, yaw: hs(61) * 6.28, near: true });
+        if (!tall && w >= 14 && d >= 10 && top < 40 && hs(70) < 0.14) kit({ p: KP.roofBillboard, x, y: top, z: z - d / 2 + 2.7, tint: [0.3 + 0.7 * hs(71), 0.3 + 0.7 * hs(72), 0.3 + 0.7 * hs(73)] });
         if (kind === 1 && rng.chance(0.55)) {
             // Old-style water tank on legs.
             const tx = x + rng.float(-w / 3, w / 3), tz = z + rng.float(-d / 3, d / 3);
@@ -235,7 +243,9 @@ export function populate(plan, seed, opts = {}) {
             facePoint(b, f, mid, 0.66, p);
             plain(p.x, g + 2.6, p.z, along ? wd : 1.32, 0.42, along ? 1.32 : wd, col);      // one box: the canopy and its valance
             const tint = col === 0xa31c14 ? [0.44, 0.012, 0.008] : [0.009, 0.12, 0.04];
-            kitFace(b, f, mid, g + 2.55, 0, { p: KP.awning, sx: wd, tint: tint.map((v) => v / 0.8), hide: [lastPlain()], on: false });
+            // (kit2: a striped canvas awning with a scalloped valance or a box awning in some bays, by the bay's hash)
+            const av = fr(h * 53);
+            kitFace(b, f, mid, g + 2.55, 0, { p: av < 0.4 ? KP.awning : av < 0.75 ? KP.awningStriped : KP.awningBox, sx: wd, tint: tint.map((v) => v / 0.8), hide: [lastPlain()], on: false });
         }
     };
     // Signs over shopfronts on every side of a box that faces a road.
@@ -1214,6 +1224,8 @@ export function populate(plan, seed, opts = {}) {
         }
         C.spots.boats.push({ x: (C.landmarks.quay ? C.landmarks.quay.x : hx) + 100, z: quayZ + 30, kind: 1 });
         C.spots.boats.push({ x: (C.landmarks.quay ? C.landmarks.quay.x : hx) + 130, z: quayZ + 28, kind: 0 });
+        // (and the yachts of the harbour: a motor yacht and a sport-fishing yacht, boat.js types 6 and 3)
+        C.spots.boats.push({ x: (C.landmarks.quay ? C.landmarks.quay.x : hx) + 170, z: quayZ + 34, kind: 6 }, { x: (C.landmarks.quay ? C.landmarks.quay.x : hx) + 215, z: quayZ + 30, kind: 3 });
         // Smokestacks.
         const sx = DISTRICTS[5].seed[0], sz = DISTRICTS[5].seed[1];
         const sc = nearestCell(sx, sz, (r) => r.d0 === D.RUSTBELT && cellLand(r));

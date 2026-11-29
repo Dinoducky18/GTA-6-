@@ -106,6 +106,8 @@ export class World {
         if (z > -800) { const dk = this.plan.deckAt(x, z); if (dk > h && dk < y + 1.2) h = dk; }
         // inside an open building: its floors and stairs (world/interiors)
         if (this.interiors && this.interiors.list.length) h = this.interiors.groundAt(x, z, y, h);
+        // inside a walk-in bank: its floors, stairs and vault level (world/interiors/banks.js; only while one is open)
+        if (this.banks && this.banks.on) h = this.banks.groundAt(x, z, y, h);
         return h;
     }
     normalAt(x, z, out, y = 1e9) {

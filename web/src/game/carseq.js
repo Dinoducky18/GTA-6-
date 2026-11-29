@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { setPartOpen } from '../vehicles/carparts.js';
 import { hasDoors } from '../vehicles/carbody.js';
 import { wrapAngle } from '../core/rng.js';
+import { CAR_MOVES } from './poses.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _yAx = new THREE.Vector3(0, 1, 0);
 const _one = new THREE.Vector3(1, 1, 1), _mt = new THREE.Matrix4();
@@ -25,6 +26,10 @@ export function bodyMatrix(v, out) {
 const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const ss = (v) => { const t = v < 0 ? 0 : v > 1 ? 1 : v; return t * t * (3 - 2 * t); };
 const lerpAngle = (a, b, t) => a + wrapAngle(b - a) * t;
+// (round 10) how much of poses.js CAR_MOVES a door asks for: a low roof (a sports car) and a tall sill (an SUV, a truck)
+const lowOf = (d) => c01(((d.duck ?? 1) - 1.0) / 0.25), highOf = (d) => c01(((d.sillY || 0) - 0.42) / 0.2);
+// the grab handle on the door pillar of a tall vehicle, in the car's frame (into out)
+const grabOf = (d, out) => out.set(d.s * (Math.abs(d.seat.x) + 0.28), Math.min(d.roofY - 0.12, d.seat.y + 0.85), d.seat.z + 0.5);
 
 // How a door is: 'ok', 'jammed' (it will not open: the other side, or the window) or 'off'
 // (torn away: nothing to open or shut). Read from car.partState when the vehicle code
@@ -223,12 +228,21 @@ const sitDown = (dur = 0.75, clip = 'drive') => ({
         r.fig.setIK(d.s > 0 ? 'footL' : 'footR', r.world(_v, _v), w);
         // a high sill (a truck, a van): the inside foot steps up onto it first
         if (d.sillY > 0.3) { _v.set(s.x + d.s * 0.28, d.sillY + 0.07, s.z + 0.25); r.fig.setIK(d.s > 0 ? 'footR' : 'footL', r.world(_v, _v), Math.sin(Math.min(1, u * 1.6) * Math.PI)); }
+        // (round 10) a tall vehicle: the outer hand up to the grab handle on the pillar while stepping up
+        const hi = highOf(d);
+        if (hi > 0) r.fig.setIK(d.s > 0 ? 'handL' : 'handR', r.world(grabOf(d, _v), _v), hi * (1 - ss((u - 0.55) / 0.35)));
         // a hand on the wheel (or the dash) to pull oneself in
         const st = r.car.model && r.car.model.steer;
         if (st && clip === 'drive' && d.s > 0) { _v.set(st.x - 0.12, st.y + 0.1, st.z - 0.02); r.fig.setIK('handR', r.world(_v, _v), ss((u - 0.15) / 0.4)); }
     },
     // duck under the roof on the way in: as far as this roof asks
-    post(r, u) { const b = Math.sin(ss(u) * Math.PI) * (r.door.duck ?? 1); r.fig.pose[6] += b * 0.45; r.fig.pose[9] += b * 0.3; r.fig.pose[8] -= r.door.s * b * 0.3; },
+    post(r, u) {
+        const b = Math.sin(ss(u) * Math.PI) * (r.door.duck ?? 1); r.fig.pose[6] += b * 0.45; r.fig.pose[9] += b * 0.3; r.fig.pose[8] -= r.door.s * b * 0.3;
+        // (round 10) deeper under a sports car's roof, or the step up into a tall one (poses.js CAR_MOVES)
+        const lo = lowOf(r.door), hi = highOf(r.door);
+        if (lo > 0) CAR_MOVES.inLow(r.fig.pose, u, r.door.s, lo);
+        if (hi > 0) CAR_MOVES.inHigh(r.fig.pose, u, r.door.s, hi);
+    },
     exit(r) { r.fig.setIK('footL', null); r.fig.setIK('footR', null); r.fig.setIK('handL', null); r.fig.setIK('handR', null); },
 });
 const standUp = (dur = 0.7) => ({
@@ -247,8 +261,16 @@ const standUp = (dur = 0.7) => ({
         if (d.sillY > 0.3) { const s0 = d.seat; _v.set(s0.x + d.s * 0.3, d.sillY + 0.07, s0.z + 0.2); r.fig.setIK(d.s > 0 ? 'footR' : 'footL', r.world(_v, _v), Math.sin(c01((u - 0.25) / 0.6) * Math.PI)); }
         // a hand on the door frame to get out from under a low roof
         if (d.duck > 0.8) r.fig.setIK(d.s > 0 ? 'handL' : 'handR', r.world(_v.set(d.s * (Math.abs(d.seat.x) + 0.35), Math.min(d.roofY - 0.05, d.seat.y + 0.75), d.seat.z + 0.1), _v), Math.sin(c01(u / 0.8) * Math.PI) * 0.8);
+        // (round 10) down from a tall vehicle: a hand on the pillar's grab handle until the foot is on the road
+        else if (highOf(d) > 0) r.fig.setIK(d.s > 0 ? 'handL' : 'handR', r.world(grabOf(d, _v), _v), highOf(d) * (1 - ss((u - 0.5) / 0.35)));
     },
-    post(r, u) { const b = Math.sin(ss(u) * Math.PI) * (r.door.duck ?? 1); r.fig.pose[6] += b * 0.5; r.fig.pose[9] += b * 0.25; },
+    post(r, u) {
+        const b = Math.sin(ss(u) * Math.PI) * (r.door.duck ?? 1); r.fig.pose[6] += b * 0.5; r.fig.pose[9] += b * 0.25;
+        // (round 10) head first out of a sports car, or the hand on the handle down from a tall one (poses.js CAR_MOVES)
+        const lo = lowOf(r.door), hi = highOf(r.door);
+        if (lo > 0) CAR_MOVES.outLow(r.fig.pose, u, r.door.s, lo);
+        if (hi > 0) CAR_MOVES.outHigh(r.fig.pose, u, r.door.s, hi);
+    },
     exit(r) { r.fig.setIK('footL', null); r.fig.setIK('footR', null); r.fig.setIK('handL', null); r.fig.setIK('handR', null); r.toWorld(); },
 });
 // across the car from one front seat to the other (the driver's door will not open)

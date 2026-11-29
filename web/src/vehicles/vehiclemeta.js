@@ -51,7 +51,12 @@ const BIKES = {
     'Indian Chief': [2022, 'Luxury', 3], 'Vespa Primavera': [2019, 'Economy', 2], 'Honda Africa Twin': [2020, 'Economy', 2], 'BMW R 1250 GS': [2021, 'Luxury', 3],
     'KTM 450 EXC-F': [2020, 'Economy', 1], 'Honda CRF450R': [2021, 'Economy', 1],
 };
-const BOATS = { 'Sea-Doo RXP-X': [2021, 'Luxury', 2], 'Boston Whaler 280 Outrage': [2019, 'Luxury', 2] };
+const BOATS = {
+    'Sea-Doo RXP-X': [2021, 'Luxury', 2], 'Boston Whaler 280 Outrage': [2019, 'Luxury', 2],
+    // (round 10: the modelled boats of the Keys and the harbour, original makes)
+    'Seagrape 24 Party Pontoon': [2020, 'Economy', 1], 'Marlinhawk 40 Sportfisher': [2018, 'Luxury', 3], 'Tradewind 30 Sloop': [2006, 'Classic', 1],
+    'Backcountry 17 Flats Skiff': [2022, 'Economy', 1], 'Bayfront 50 Flybridge': [2021, 'Luxury', 3],
+};
 const PLANES = { 'Cessna 172 Skyhawk': [1998, 'Commercial', 1], 'Lockheed Martin F-22 Raptor': [2005, 'Supercar', 4], 'Sukhoi Su-57': [2020, 'Supercar', 4], 'Mikoyan MiG-31': [1981, 'Supercar', 4] };
 const MAKERS = ['Harley-Davidson', 'Boston Whaler', 'Lockheed Martin', 'Land Rover', 'Aston Martin', 'AM General', 'Meridian Transit', 'Blue Bird', 'John Deere', 'Massey Ferguson', 'New Holland', 'Alfa Romeo', 'Rolls-Royce', 'Mercedes-Benz', 'Mercedes-AMG'];
 

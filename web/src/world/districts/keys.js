@@ -27,6 +27,7 @@ import { FAC } from '../styles.js';
 import { hash2 } from '../../core/rng.js';
 import { localTools, pick } from './local.js';
 import { KEYS, KD, keysLateral, centreX, centreZ } from '../keys/keysplan.js';
+import { kitTint } from '../kit/names.js';
 
 // the words over the Keys' doors (lots.js adds them to the sign atlas; all invented but the
 // street and place names, which are the real ones)
@@ -71,8 +72,19 @@ export function keysGenerators(G, { M, R, S, blocks }) {
     const dock = (x, z, ox, oz, len, wid = 2.6, y = 0.7) => {
         const mx = x + ox * len / 2, mz = z + oz * len / 2, alongX = ox !== 0;
         plain(mx, y, mz, alongX ? len : wid, 0.22, alongX ? wid : len, WOOD);
+        const deckBox = G.lastPlain(), c0 = G.C.cyl.length;
         for (let t = 1; t <= len; t += 3) for (const s of [-1, 1]) cyl(x + ox * t + (alongX ? 0 : s * wid / 2), -1.8, z + oz * t + (alongX ? s * wid / 2 : 0), 0.13, y + 1.8, 0x5a4a3a, { collide: false, kind: 3 });
+        // near the player (world/kit/, kit2): planked 3 m sections on stringers with their pilings and cleats, a head with
+        // bumper piles, a ladder and a life ring, in place of the slab and the piles (one unit for the dock)
+        const grp = { x: mx, z: mz, rad: len / 2 + 4 }, yaw = Math.atan2(-oz, ox), piles = G.C.cyl.slice(c0);
+        for (let t = 0; t < len - 0.01; t += 3) G.kit({ p: G.KP.dockDeck, x: x + ox * t, y, z: z + oz * t, yaw, sx: Math.min(3, len - t) / 3, sz: wid / 2.6, group: grp, on: false, hide: t === 0 ? [deckBox] : null, hideC: t === 0 ? piles : null });
+        G.kit({ p: G.KP.dockEnd, x: x + ox * len, y, z: z + oz * len, yaw, sz: wid / 2.6, group: grp, on: false });
+        // a boat lift beside some docks near their ends, where the water is deep enough (by the dock's own position: no random number)
+        const lt = len - 6, lx = x + ox * lt + oz * (wid / 2 + 2.8), lz = z + oz * lt - ox * (wid / 2 + 2.8);
+        if (len >= 10 && H(lx, lz) < -0.3 && hash2(Math.round(x), Math.round(z), seed + 405) < 0.5) G.kit({ p: G.KP.boatLift, x: lx, y: 0, z: lz, yaw, group: grp, on: false });
     };
+    // (kit2) a corrugated tin roof with its trim in place of the last gable drawn (the roof's colour: tin or rust)
+    const tinRoof = (color = TIN) => { const gb = G.C.gables[G.C.gables.length - 1]; G.kit({ p: G.KP.tinRoof, x: gb.x, y: gb.y, z: gb.z, yaw: gb.rot || 0, sx: gb.w, sy: gb.h, sz: gb.d, tint: kitTint(color, 0.71), hideG: [gb], on: false, rad: Math.max(gb.w, gb.d) / 2 + 2 }); };
     // the way out to the water from a lot's middle: the unit step, and where the shore is
     const towardsWater = (r, wf) => (wf === 0 ? [0, -1] : wf === 1 ? [1, 0] : wf === 2 ? [0, 1] : [-1, 0]);
     const shoreFrom = (x, z, o, max = 60) => { for (let s = 0; s < max; s += 2) { if (H(x + o[0] * s, z + o[1] * s) < 0.4) return [x + o[0] * s, z + o[1] * s]; } return null; };
@@ -82,17 +94,27 @@ export function keysGenerators(G, { M, R, S, blocks }) {
         const g = opt.g ?? gAt(F, u, v, a, b), lift = opt.lift ?? 2.6, hgt = opt.h ?? 3.2;
         const st = pick(rng, [FAC.HOUSE, FAC.RANCH, FAC.WOOD]);
         lbox(F, u, v, a, b, g + lift, hgt, st, 0, { bury: 0.25, tint: rng.float(0.92, 1.1) });
+        const c0 = G.C.cyl.length, sink = opt.water ? 2 : 0.1;
         for (const su of [-1, 1]) for (const sv of [-1, 1]) cyl(wx(F, u + su * (a / 2 - 0.4), v + sv * (b / 2 - 0.4)), g - (opt.water ? 2 : 0.1), wz(F, u + su * (a / 2 - 0.4), v + sv * (b / 2 - 0.4)), 0.16, lift + (opt.water ? 2 : 0.1), 0x9a8a76, { kind: 3 });
+        const posts = G.C.cyl.slice(c0);
         lgable(F, u, v, a + 0.8, b + 0.8, g + lift + hgt, 1.7, TIN, a >= b);
+        tinRoof();
         // a deck round the front and the stair up to it
         // (the deck stands out 2.6 m in front of the house: two posts under its outer edge, and the stair is
         // steps down to the ground, not one board half way up in the air)
         lplain(F, u, v - b / 2 - 1.3, a, 2.6, g + lift - 0.2, 0.2, WOOD);
+        const deckBox = G.lastPlain();
         for (const su of [-1, 1]) cyl(wx(F, u + su * (a / 2 - 0.3), v - b / 2 - 2.35), g - (opt.water ? 2 : 0.1), wz(F, u + su * (a / 2 - 0.3), v - b / 2 - 2.35), 0.12, lift - 0.2 + (opt.water ? 2 : 0.1), 0x9a8a76, { kind: 3 });
+        const stepPlains = [];
         if (!opt.water) {
             const su = u + a / 2 - 1, gs = gAt(F, su, v - b / 2 - 3.2, 1.0, 2.4) - 0.1;
-            for (let k = 0; k < 5; k++) { const top = g + lift * (k + 1) / 6; lplain(F, su, v - b / 2 - 4.16 + k * 0.48, 1.0, 0.48, gs, Math.max(0.2, top - gs), WOOD); }
+            for (let k = 0; k < 5; k++) { const top = g + lift * (k + 1) / 6; lplain(F, su, v - b / 2 - 4.16 + k * 0.48, 1.0, 0.48, gs, Math.max(0.2, top - gs), WOOD); stepPlains.push(G.lastPlain()); }
         }
+        // near the player (kit2): braced pilings and girders, a planked deck with a rail, a stair with handrails
+        const grp = { x: wx(F, u, v), z: wz(F, u, v), rad: Math.max(a, b) / 2 + 6 }, out = yawOut(F);
+        G.kit({ p: G.KP.stiltFrame, x: wx(F, u, v), y: g - sink, z: wz(F, u, v), yaw: Math.atan2(-F.uz, F.ux), sx: a / 10, sy: (lift + sink) / 2.6, sz: b / 9, hideC: posts, group: grp, on: false });
+        G.kit({ p: G.KP.stiltDeck, x: wx(F, u, v - b / 2), y: g + lift - 0.2, z: wz(F, u, v - b / 2), yaw: out, sx: a, hide: [deckBox], group: grp, on: false });
+        if (!opt.water) G.kit({ p: G.KP.stiltStair, x: wx(F, u + a / 2 - 1, v - b / 2 - 2.6), y: g, z: wz(F, u + a / 2 - 1, v - b / 2 - 2.6), yaw: out, sy: lift / 2.6, hide: stepPlains, group: grp, on: false });
         return g + lift;
     }
     // a conch house: one or two floors of painted weatherboard, a porch across the front
@@ -102,6 +124,7 @@ export function keysGenerators(G, { M, R, S, blocks }) {
         const st = pick(rng, [FAC.HOUSE, FAC.HOUSE, FAC.RANCH, FAC.WOOD]);
         lbox(F, u, v, a, b, g, hgt, st, 0, { bury: 0.8, tint: rng.float(0.98, 1.12) });
         lgable(F, u, v, a + 0.9, b + 0.9, g + hgt, 1.9, TIN, true);
+        tinRoof();
         // the porch: a floor, posts every 2.2 m, its own roof; a gallery above in a two-floor house
         const pv = v - b / 2 - 1.2, col = pick(rng, PASTEL);
         // (the house stands half a metre up: the porch floor is skirted down to the ground, not a slab in the air)
@@ -225,6 +248,7 @@ export function keysGenerators(G, { M, R, S, blocks }) {
         const st = pick(rng, [FAC.WOOD, FAC.WOOD, FAC.STUCCO, FAC.DECO]);
         const m = lbox(F, 0, v, a, b, g, 3.8, st, 1, { bury: 0.6, tint: rng.float(0.95, 1.12) });
         lgable(F, 0, v, a + 1, b + 1, g + 3.8, 1.6, TIN, true);
+        tinRoof();
         lplain(F, 0, v - b / 2 - 1.4, a, 2.8, g + 2.9, 0.12, pick(rng, PASTEL));
         sign(wx(F, 0, v - b / 2 - 0.15), g + 3.2, wz(F, 0, v - b / 2 - 0.15), yawOut(F), Math.min(8, a * 0.6), 1.0, signOf(name));
         lpad(F, 0, 4.5, F.L - 4, 7, 'parking');
@@ -500,11 +524,14 @@ export function keysGenerators(G, { M, R, S, blocks }) {
         add(C.spots.hospitals, ...sd(KD.MARATHON, 250, 60), { name: 'Marathon Community Hospital' });
         add(C.spots.police, ...sd(KD.KEY_WEST, -200, -60), { name: 'Key West police' });
         add(C.spots.police, ...sd(KD.KEY_LARGO, 0, 300), { name: 'Monroe County sheriff, Key Largo' });
-        // boats on the water by every key (speedboats and jet skis), found off the bay shore
+        // boats on the water by every key, found off the shore: x, z, the way out to the water,
+        // the boat type (vehicles/boat.js BOAT_TYPES: 0 jet ski, 1 centre-console, 2 party
+        // pontoon, 3 sport-fishing yacht, 4 sloop, 5 flats skiff, 6 motor yacht)
         const water = (x, z, dx, dz) => { for (let k = 0; k < 200; k++) { if (H(x, z) < -1.6) return [x, z]; x += dx * 6; z += dz * 6; } return null; };
         const X = KEYS.X_NS, Z = KEYS.Z_EW;
-        const boatAt = [[X, 1300, -1, 0, 1], [X, 3500, -1, 0, 0], [X, 1100, 1, 0, 2], [1300, Z, 0, -1, 1], [900, Z, 0, 1, 2], [-3700, Z, 0, 1, 0], [-5900, Z, 0, -1, 1], [-5600, Z, 0, -1, 2], [-6200, Z, 0, 1, 2]];
-        for (const [x, z, dx, dz, kind] of boatAt) { const p = water(x, z, dx, dz); if (p) C.spots.boats.push({ x: p[0] + dx * 12, z: p[1] + dz * 12, kind: kind === 2 ? 0 : 1, keys: true }); }
+        const boatAt = [[X, 1300, -1, 0, 1], [X, 3500, -1, 0, 3], [X, 1100, 1, 0, 0], [1300, Z, 0, -1, 2], [900, Z, 0, 1, 0], [-3700, Z, 0, 1, 4], [-5900, Z, 0, -1, 6], [-5600, Z, 0, -1, 0], [-6200, Z, 0, 1, 0],
+            [X, 2400, -1, 0, 5], [X, 3700, -1, 0, 1], [700, Z, 0, -1, 5], [1550, Z, 0, -1, 1], [-5750, Z, 0, -1, 1], [-6050, Z, 0, -1, 4], [-5800, Z, 0, 1, 3]];
+        for (const [x, z, dx, dz, kind] of boatAt) { const p = water(x, z, dx, dz); if (p) C.spots.boats.push({ x: p[0] + dx * 12, z: p[1] + dz * 12, kind, keys: true }); }
         // light aircraft at Key West International and at the seaplane base
         for (const [lot, q] of blocks) {
             if (special.get(lot) !== 'kw_airport') continue;

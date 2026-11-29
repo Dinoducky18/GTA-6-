@@ -45,7 +45,7 @@ export const JOBS = {
     taxi: { name: 'taxi', title: 'TAXI', vehicle: 'taxi', also: [], hint: 'start a taxi shift', reward: 'tips are doubled' },
     rubbish: { name: 'refuse truck', title: 'RUBBISH ROUND', vehicle: 'garbage', also: [], hint: 'start a rubbish round', reward: 'a fifth more pay on every round' },
     bus: { name: 'bus', title: 'BUS ROUTE', vehicle: 'bus', also: ['routemaster', 'coaster', 'schoolbus', 'coach'], hint: 'drive a bus route', reward: 'a fifth more pay on every route' },
-    police: { name: 'patrol car', title: 'PATROL', vehicle: 'police', also: ['policecharger', 'policesuv'], hint: 'look for offenders', reward: 'half as much again for every offender stopped' },
+    police: { name: 'patrol car', title: 'PATROL', vehicle: 'police', also: ['policecharger', 'policesuv', 'policetahoe'], hint: 'look for offenders', reward: 'half as much again for every offender stopped' },
 };
 // the kinds of place (actsites.js) that are a job's base
 export const SITE_JOB = { tow: 'tow', ambulance: 'ambulance', fire: 'fire', taxi: 'taxi', rubbish: 'rubbish', bus: 'bus' };

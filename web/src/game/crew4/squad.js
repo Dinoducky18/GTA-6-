@@ -1049,6 +1049,7 @@ export class Squad {
             const a = Math.random() * 6.283, r = 3 + Math.random() * 4;
             const x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r, y = g.world.groundAt(x, z, P.y + 2);
             if (Math.abs(y - P.y) > 1.5) continue;
+            if (g.banks && g.banks.on && !g.banks.sameSide(x, z, y, P)) continue;          // (a walk-in bank: the player's side of its walls, world/interiors/banks.js)
             const near = g.world.colliders.query(x, z, 1);
             if (near.some((c) => inside(c, x, z, y, 0.4))) continue;
             const behind = (x - cam.x) * _f.x + (z - cam.z) * _f.z < 0;

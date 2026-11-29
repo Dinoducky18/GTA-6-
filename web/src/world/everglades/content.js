@@ -20,6 +20,7 @@
 import { GRID, DISTRICTS, ROAD, ROAD_BY_ID, SWAMP_KINDS } from '../plan.js';
 import { hash2, fbm2 } from '../../core/rng.js';
 import { US41, LEVEES, domeAt, hammockAt, sloughAt } from './swamp.js';
+import { kitTint } from '../kit/names.js';
 
 const STYLE = { WOOD: 19, RANCH: 20, BARN: 22, FARM_SHED: 26, METAL_SHED: 8, CONCRETE: 18, STUCCO: 6, SHOP: 13, HANGAR: 17, DECO: 27 };
 const PAD = 0xb8ae94, PLANK = 0x7a6248, CONC = 0xa8a49a, RUST = 0x8a5a3a, THATCH = 0xb09a62;
@@ -259,8 +260,25 @@ export function swampGenerators(G) {
         gable(x, z - 0.4, 5.2, 4.8, y + 2.6, 1.2, rot, RUST);
         plain(x + 3.9, -0.6, z + 2.4, 0.5, y + 0.6, 0.08, PLANK);
         for (let k = 0; k < 4; k++) plain(x + 3.9, 0 + k * 0.45, z + 2.4, 0.5, 0.05, 0.3, PLANK);
+        // (kit2) plank walls, a tin roof, a rail round three sides of the deck (the ladder's side open)
+        tinRoof();
+        planks(x, y, z - 0.4, 4.6, 2.6, 4.2);
+        const grp = { x, z, rad: 7 };
+        rail(x - 3.8, z - 3.5, x + 3.8, z - 3.5, y, grp); rail(x - 3.8, z + 3.5, x + 3.8, z + 3.5, y, grp); rail(x - 3.8, z - 3.5, x - 3.8, z + 3.5, y, grp);
     };
     const bench = (x, z, rot) => prop(PROP.BENCH, x, z, rot, { dy: 0 });
+    // ---- near the player (world/kit/, the second file kit2.glb); no random number is drawn for any of these
+    const KP = G.KP;
+    const kit = (r) => G.kit({ on: false, ...r });
+    // a corrugated tin roof with its trim in place of the last gable drawn (rusted)
+    const tinRoof = (color = RUST) => { const gb = G.C.gables[G.C.gables.length - 1]; kit({ p: KP.tinRoof, x: gb.x, y: gb.y, z: gb.z, yaw: gb.rot || 0, sx: gb.w, sy: gb.h, sz: gb.d, tint: kitTint(color, 0.71), hideG: [gb], rad: Math.max(gb.w, gb.d) / 2 + 2 }); };
+    // lapped plank walls with a ledged door and shuttered windows round a box (modelled round 4.6 x 2.6 x 4.2 m)
+    const planks = (x, y, z, w, h, d, shutters = 0x4a6a5a) => kit({ p: KP.shackWalls, x, y, z, sx: w / 4.6, sy: h / 2.6, sz: d / 4.2, tint: kitTint(shutters, 0.75), rad: Math.max(w, d) / 2 + 2 });
+    // a handrail along a run (axis-aligned), in 4 m sections
+    const rail = (x0, z0, x1, z1, y, grp) => {
+        const ew = Math.abs(x1 - x0) > Math.abs(z1 - z0), len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 4));
+        for (let k = 0; k < n; k++) { const t = (k + 0.5) / n; kit({ p: KP.dockRail, x: x0 + (x1 - x0) * t, y, z: z0 + (z1 - z0) * t, yaw: ew ? 0 : Math.PI / 2, sx: len / n / 4, group: grp }); }
+    };
     // places beside the trail: the lot east of the road; u: metres east of its kerb, v: along it
     const trailFrame = (r, y) => ({ x: (u) => r.x0 + 1 + u, z: (v) => r.z0 + v, y });
     const roadY = (r) => { const nr = plan.nearestRoad(r.x0 - 4, r.cz, 30); return nr ? plan.roadHeightOnEdge(nr.edge, nr.x, nr.z) - 0.04 : 1.95; };
@@ -316,16 +334,24 @@ export function swampGenerators(G) {
         fill(r.x0, r.z0 + 2, r.x0 + 34, r.z1 - 2, y);
         box(F.x(12), F.z(14), 12, 10, y, 3.6, STYLE.WOOD, 1, { bury: 0 });
         gable(F.x(12), F.z(14), 13.4, 11.4, y + 3.6, 2.2, Math.PI / 2, RUST);
+        tinRoof();
         sign(F.x(5.6), y + 3.2, F.z(14), -Math.PI / 2, 9, 1.6, signOf('AIRBOAT RIDES'));
         sign(F.x(12), y + 2.9, F.z(8.8), Math.PI, 6, 1.1, signOf('SWAMP CAFE'));
         // a tall roadside sign on two posts
+        const c0 = G.C.cyl.length;
         for (const s of [-1.8, 1.8]) cyl(r.x0 + 1.5, y, F.z(30) + s, 0.12, 6, 0x5a5a5a);
         sign(r.x0 + 1.3, y + 5, F.z(30), -Math.PI / 2, 6, 2, signOf('AIRBOAT RIDES'));
+        kit({ p: KP.woodSignFrame, x: r.x0 + 1.5, y, z: F.z(30), yaw: -Math.PI / 2, hideC: G.C.cyl.slice(c0), rad: 5 });       // (kit2) its timber frame with lamps
         for (let k = 0; k < 3; k++) { chickee(F.x(24), F.z(8 + k * 7), y, 4, 4); bench(F.x(24), F.z(8 + k * 7), 0); }
         // the dock: out east over the water, a T at the end
         const x0 = r.x0 + 34, x1 = x0 + 46, zc = F.z(26);
         walk(x0, zc, x1, zc, 0.9, 3.4, false);
         walk(x1, zc - 14, x1, zc + 14, 0.9, 3.4, false);
+        // (kit2) a floating dock beside each rental airboat's berth, a rail along the T's far side, a fuel pump on the T
+        const grp = { x: (x0 + x1) / 2, z: zc, rad: 32 };
+        for (let k = 0; k < 4; k++) kit({ p: KP.floatDock, x: x0 + 10 + k * 9, y: 0, z: zc + (k % 2 ? 2.55 : -2.55), group: grp });
+        rail(x1 + 1.65, zc - 14, x1 + 1.65, zc + 14, 0.9, grp);
+        kit({ p: KP.fuelPump, x: x1 + 0.6, y: 0.9, z: zc + 10, yaw: -Math.PI / 2, group: grp });
         carAt(F.x(4), F.z(4), y, 0, 'pickup');
     }
     // The gator park: a low building with its name, a pond of gators behind a fence, stands.
@@ -404,10 +430,12 @@ export function swampGenerators(G) {
         const fz = north ? r.z0 + 16 : r.z1 - 16, face = north ? Math.PI : 0, fs = north ? -1 : 1;
         box(r.cx, fz, 14, 9, yy, 3.8, STYLE.WOOD, 1, { bury: 0, tint: 0.75 });
         gable(r.cx, fz, 15, 10.4, yy + 3.8, 1.8, 0, RUST);
+        tinRoof();
         plain(r.cx, yy + 2.8, fz + fs * 5.6, 14, 0.12, 2.6, RUST);
         for (const s of [-6, -2, 2, 6]) cyl(r.cx + s, yy, fz + fs * 6.6, 0.1, 2.8, PLANK);
         sign(r.cx, yy + 3.2, fz + fs * 4.56, face, 9, 1.4, signOf('TRADING POST'));
         plain(r.cx + 9, yy, fz + fs * 6, 0.6, 1.6, 0.5, 0xb83a2a);
+        kit({ p: KP.fuelPump, x: r.cx + 9, y: yy, z: fz + fs * 6, yaw: north ? Math.PI : 0, hide: [G.lastPlain()], rad: 3 });      // (kit2) the pump, near
         bench(r.cx - 4, fz + fs * 6, face);
     }
     // A boardwalk trail from a levee into the cypress: a pad and a sign at the levee, then
@@ -435,10 +463,16 @@ export function swampGenerators(G) {
         fill(r.x0 + 6, z0, r.x1 - 6, z1, yy);
         box(r.cx - 6, fz, 9, 7, yy, 3.2, STYLE.WOOD, 1, { bury: 0 });
         gable(r.cx - 6, fz, 10, 8, yy + 3.2, 1.4, 0, RUST);
+        tinRoof();
         sign(r.cx - 6, yy + 2.6, fz + fs * 3.56, face, 7, 1.2, signOf('FISH CAMP'));
         sign(r.cx - 6, yy + 1.7, fz + fs * 3.56, face, 5, 0.7, signOf('BAIT & TACKLE'));
         const dz = north ? z1 : z0;
         walk(r.cx + 8, dz, r.cx + 8, dz + -fs * 40, 0.8, 2.4, false);
+        // (kit2) a rail down the walk's east side, a floating dock at its end, a fuel pump on the fill by the walk
+        const grp = { x: r.cx + 8, z: dz - fs * 20, rad: 24 };
+        rail(r.cx + 9.25, dz - fs * 2, r.cx + 9.25, dz - fs * 34, 0.8, grp);
+        kit({ p: KP.floatDock, x: r.cx + 10.1, y: 0, z: dz - fs * 35, yaw: Math.PI / 2, group: grp });
+        kit({ p: KP.fuelPump, x: r.cx + 11, y: yy, z: dz + fs * 2, yaw: fs > 0 ? Math.PI : 0, group: grp });
         shack(r.cx - 14, dz - fs * 36, 0); shack(r.cx + 26, dz - fs * 52, 1.2);
     }
     // A drug lab on a hammock far from any road: a shack, a camper with its windows boarded,
@@ -449,6 +483,7 @@ export function swampGenerators(G) {
         deck(r.cx - 11, r.cz - 9, r.cx + 11, r.cz + 9, y);
         box(r.cx - 4, r.cz, 7, 5, y, 2.6, STYLE.WOOD, 0, { bury: 0, tint: 0.6 });
         gable(r.cx - 4, r.cz, 7.6, 5.6, y + 2.6, 0.9, 0, RUST);
+        tinRoof(); planks(r.cx - 4, y, r.cz, 7, 2.6, 5, 0x3a3a34);
         plain(r.cx + 5, y + 0.3, r.cz + 1, 6.4, 2.3, 2.4, 0xd8d0b8, { collide: true });
         plain(r.cx + 5, y, r.cz + 1, 6, 0.4, 2, 0x2a2a2a);
         for (let k = 0; k < 6; k++) cyl(r.cx - 9 + k * 0.7, y, r.cz + 6 + (k % 2) * 0.7, 0.3, 0.9, k % 2 ? 0x2a5a8a : 0x8a2a1a);

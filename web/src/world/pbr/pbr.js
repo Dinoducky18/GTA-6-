@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { textureTier, TEXTURE_TIERS, buildSurfaces, surfaceImageCount, atlasPixels, makeNoiseTexture, textureStats, decodeImage, noteTexture } from '../../assets/textures.js';
 import { assetBlob, hasAsset } from '../../assets/store.js';
 import { loadModels } from '../../assets/models.js';
+import { pixelTexture, assetPixels } from '../../assets/textures.js';
+import { streamInit } from './stream.js';
 import { buildZones } from './zones.js';
 
 export const PBR = { ready: false, tier: -1, surf: null, noise: null, atlas: {}, models: {}, zones: null, stats: textureStats };
@@ -24,7 +26,8 @@ export async function loadPbr(renderer, settings, progress) {
         return await readPbr(renderer, settings, progress);
     } catch (e) {
         console.warn('Neon Harbor: the embedded textures and models could not be read, so the painted look is used instead.', e);
-        for (const t of [PBR.noise, PBR.pano, ...Object.values(PBR.surf || {})]) if (t && t.isTexture) t.dispose();
+        for (const t of [PBR.noise, PBR.pano, PBR.detail, ...Object.values(PBR.surf || {})]) if (t && t.isTexture) t.dispose();
+        PBR.detail = null; PBR.stream = null;
         PBR.surf = null; PBR.noise = null; PBR.pano = null; PBR.atlas = {}; PBR.models = {}; PBR.tier = -1; PBR.ready = false;
         textureStats.bytes = 0; textureStats.count = 0;
         releaseAssets();
@@ -72,7 +75,14 @@ async function readPbr(renderer, settings, progress) {
         noteTexture(w, w / 2);
     }
     PBR.models = await loadModels(tier, () => step('Unpacking the props and trees'));
-    releaseAssets();
+    // the detail masks (round 10: leaks, grime, cracks; red, green, blue), sampled near the camera
+    if (ix.detail && hasAsset(`${ix.detail.id}.webp`)) {
+        const sz = Math.min(ix.detail.res, tier >= 2 ? 1024 : 512);
+        PBR.detail = pixelTexture(new Uint8Array(await assetPixels(`${ix.detail.id}.webp`, sz)), sz, sz, { linear: true, repeat: true, aniso: 4 });
+    }
+    // the props of round 10 come after the start (world/pbr/stream.js): their blocks stay in the page until then
+    streamInit(PBR);
+    releaseAssets(new Set(ix.models.filter((m) => m.lazy).map((m) => `${m.id}.glb`)));
     PBR.ready = true;
     if (typeof window !== 'undefined') window.__NH_PBR = PBR;   // for the automated tests, like window.__NH
     progress(1, 'Unpacking done');

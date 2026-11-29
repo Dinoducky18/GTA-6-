@@ -192,22 +192,24 @@ export class KeysActivities {
 
     // ------------------------------------------------------------ rentals
     makeRentals() {
-        const spots = [['Key Largo', KEYS.X_NS - 200, 1300, [-1, 0]], ['Islamorada', KEYS.X_NS - 180, 3500, [-1, 0]], ['Marathon', 1300, KEYS.Z_EW - 180, [0, -1]], ['Key West', -5900, KEYS.Z_EW - 380, [0, -1]]];
-        for (const [name, x0, z0, o] of spots) {
+        // (the second boat on offer: boat.js type 1 the speedboat, 5 the flats skiff, 2 the party pontoon)
+        const spots = [['Key Largo', KEYS.X_NS - 200, 1300, [-1, 0], 1], ['Islamorada', KEYS.X_NS - 180, 3500, [-1, 0], 5], ['Marathon', 1300, KEYS.Z_EW - 180, [0, -1], 2], ['Key West', -5900, KEYS.Z_EW - 380, [0, -1], 1]];
+        const BIG = { 1: 'speedboat', 2: 'party pontoon', 5: 'flats skiff' };
+        for (const [name, x0, z0, o, big] of spots) {
             const s = this.shore(x0, z0, o, 300);
             if (!s) continue;
             const land = { x: s.x - o[0] * 6, z: s.z - o[1] * 6 };
             const water = this.open(s.x, s.z, o, -1.4, 200);
             if (!water) continue;
-            this.footMarker('rental', land.x, land.z, `${name} boat rental`, `E: ${name} rentals: jet ski $40, speedboat $90 (E again within 2 s for the speedboat)`, () => this.rent(water, o));
+            this.footMarker('rental', land.x, land.z, `${name} boat rental`, `E: ${name} rentals: jet ski $40, ${BIG[big]} $90 (E again within 2 s for the ${BIG[big]})`, () => this.rent(water, o, big, BIG[big]));
         }
     }
-    rent(at, o) {
+    rent(at, o, big = 1, label = 'speedboat') {
         const g = this.game, now = g.realTime || 0;
         // E once: the jet ski; E twice quickly: the speedboat
         const second = this.lastRent && now - this.lastRent < 2;
         this.lastRent = now;
-        if (second && this.rentT) { clearTimeout(this.rentT); this.rentT = null; if (!this.charge(90)) return; this.spawn(new Boat(this.world, 1), at.x, at.z, Math.atan2(o[0], o[1]), 0.3); g.ui.message('Speedboat rented: bring it back when you are done', 3); return; }
+        if (second && this.rentT) { clearTimeout(this.rentT); this.rentT = null; if (!this.charge(90)) return; this.spawn(new Boat(this.world, big), at.x, at.z, Math.atan2(o[0], o[1]), 0.3); g.ui.message(`${label[0].toUpperCase() + label.slice(1)} rented: bring it back when you are done`, 3); return; }
         if (this.rentT) return;
         this.rentT = setTimeout(() => {
             this.rentT = null;
@@ -231,7 +233,8 @@ export class KeysActivities {
         const s = this.shore(C.x, C.z, C.o, 120) || { x: C.x, z: C.z };
         const water = this.open(s.x, s.z, C.o, -1.6, 300);
         if (!water) { g.money += 200; g.ui.message('The boats are all out', 2); return; }
-        const boat = this.spawn(new Boat(this.world, 1), water.x, water.z, Math.atan2(C.o[0], C.o[1]), 0.3);
+        // (the charter boat: the sport-fishing yacht, boat.js type 3)
+        const boat = this.spawn(new Boat(this.world, 3), water.x, water.z, Math.atan2(C.o[0], C.o[1]), 0.3);
         // the grounds: deep water past the reef on the ocean side (east of Islamorada)
         const gx = centreX(3400) + 1450, gz = 3400;
         const self = this, fish = FISH[Math.min(2, Math.floor(this.rng.next() * 3.3))];

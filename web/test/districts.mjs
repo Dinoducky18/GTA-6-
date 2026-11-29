@@ -21,7 +21,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const src = (p) => pathToFileURL(path.join(here, '..', 'src', p)).href;
-const { Plan, DISTRICTS, COUNTIES, AIRPORT } = await import(src('world/plan.js'));
+const { Plan, DISTRICTS, COUNTIES, AIRPORT, D } = await import(src('world/plan.js'));
 const { populate } = await import(src('world/lots.js'));
 const { FAC_LAYERS } = await import(src('world/styles.js'));
 
@@ -206,24 +206,38 @@ const buildAt = (x, z, timed) => {
     const fs = await import('node:fs');
     const { buildingKit } = await import(src('world/kit/rules.js'));
     const { PIECE_NAMES, readScene, KIT } = await import(src('world/kit/pieces.js'));
+    const { KIT2_FIRST } = await import(src('world/kit/names.js'));
     const { frontFace } = await import(src('world/interiors/layout.js'));
     const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js').catch(() => ({}));
     const glb = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'models', 'buildings', 'kit.glb');
-    if (GLTFLoader && fs.existsSync(glb)) {
-        const buf = fs.readFileSync(glb);
-        const gltf = await new Promise((res, rej) => new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '', res, rej));
-        const n = readScene(gltf.scene);
-        check(n === PIECE_NAMES.length, `kit.glb: ${n} of ${PIECE_NAMES.length} pieces`);
+    const glb2 = path.join(path.dirname(glb), 'kit2.glb');
+    if (GLTFLoader && fs.existsSync(glb) && fs.existsSync(glb2)) {
+        const parse = (buf) => new Promise((res, rej) => new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '', res, rej));
+        const buf = fs.readFileSync(glb), buf2 = fs.readFileSync(glb2);
+        const gltf = await parse(buf), gltf2 = await parse(buf2);
+        const n = readScene(gltf.scene, gltf2.scene);
+        check(n === PIECE_NAMES.length, `kit.glb + kit2.glb: ${n} of ${PIECE_NAMES.length} pieces (missing: ${PIECE_NAMES.filter((_, i) => !KIT.pieces[i]).join(', ')})`);
         const tris = KIT.tris.map((t) => t[0] + t[1]).reduce((a, b) => a + b, 0);
-        log(`building kit: ${n} pieces, ${tris} triangles at both levels, ${buf.length} bytes`);
+        log(`building kit: ${n} pieces, ${tris} triangles at both levels, ${buf.length} + ${buf2.length} bytes (kit.glb + kit2.glb)`);
+        log(`building kit 2 (triangles L0/L1): ${PIECE_NAMES.slice(KIT2_FIRST).map((nm, i) => `${nm} ${KIT.tris[KIT2_FIRST + i].join('/')}`).join(', ')}`);
         check(KIT.tris.every((t) => t[1] <= t[0]), 'a kit piece has more triangles at its simple level than at its detailed one');
-    } else log('building kit: (no GLTFLoader or no kit.glb: the model checks skipped)');
+        // every vertex of the second file's pieces finite, the pieces of a sensible size (under 12 m from their origin)
+        let badV = 0;
+        for (let i = KIT2_FIRST; i < PIECE_NAMES.length; i++) for (const g of KIT.pieces[i] || []) for (let k = 0; k < g.pos.length; k++) if (!Number.isFinite(g.pos[k]) || Math.abs(g.pos[k]) > 12) badV++;
+        check(badV === 0, `${badV} vertices of kit2 pieces not finite or far from their origin`);
+    } else log('building kit: (no GLTFLoader or no kit.glb / kit2.glb: the model checks skipped)');
     const ST = {};
     let recs = 0, placed = 0, bad = 0, far = 0;
     const counts = {};
     const plan2 = new Plan(1); plan2.build();
     const C2 = populate(plan2, 1, {});
-    for (const [x, z] of [[2, 625], [-648, 575], [977, 475], [plan2.viewSpots.suburb.x, plan2.viewSpots.suburb.z], [plan2.viewSpots.town.x, plan2.viewSpots.town.z], [plan2.viewSpots.farm.x, plan2.viewSpots.farm.z], [plan2.viewSpots.airport.x, plan2.viewSpots.airport.z]]) {
+    // (and, for the second file's pieces: Coral Beach's Art Deco, Bayfront, the stadium's hotels, Islamorada, Key West and Marathon, the Everglades' tour dock, fish camp and drug lab)
+    const EVP = (C2.everglades && C2.everglades.places) || {};
+    const spots = [[2, 625], [-648, 575], [977, 475], [plan2.viewSpots.suburb.x, plan2.viewSpots.suburb.z], [plan2.viewSpots.town.x, plan2.viewSpots.town.z], [plan2.viewSpots.farm.x, plan2.viewSpots.farm.z], [plan2.viewSpots.airport.x, plan2.viewSpots.airport.z],
+        [plan2.viewSpots.beach.x, plan2.viewSpots.beach.z], [plan2.viewSpots.towers.x, plan2.viewSpots.towers.z], [plan2.viewSpots.stadium.x, plan2.viewSpots.stadium.z],
+        DISTRICTS[D.ISLAMORADA].seed, DISTRICTS[D.KEY_WEST].seed, [1100, 4700] /* Marathon: stilt houses, a dock with a boat lift */,
+        ...['dock', 'fishcamp', 'druglab', 'tradingpost'].filter((k) => EVP[k] && Number.isFinite(EVP[k].x)).map((k) => [EVP[k].x, EVP[k].z])];
+    for (const [x, z] of spots) {
         const ch = C2.newChunk(Math.floor(x / 200), Math.floor(z / 200)); while (!C2.stepChunk(ch)); C2.plantChunk(ch);
         for (const r of ch.kit) {
             recs++;
@@ -234,12 +248,16 @@ const buildAt = (x, z, timed) => {
         for (const b of ch.boxes) {
             for (const o of buildingKit(b, frontFace(plan2, b), ST, { windows: true })) {
                 placed++;
+                counts[PIECE_NAMES[o.p]] = (counts[PIECE_NAMES[o.p]] || 0) + 1;
                 if (![o.x, o.y, o.z, o.yaw, o.sx, o.sy, o.sz].every(Number.isFinite) || o.sx <= 0 || o.sy <= 0) bad++;
                 if (Math.abs(o.x - b.x) > b.w / 2 + 3 || Math.abs(o.z - b.z) > b.d / 2 + 3 || o.y < b.y0 - 1 || o.y > b.y0 + b.h + 2) far++;
             }
         }
     }
-    log(`building kit: ${recs} records from the generators (${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', ')}), ${placed} placements by rule in seven chunks`);
+    log(`building kit: ${recs} records from the generators, ${placed} placements by rule in ${spots.length} chunks: ${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+    // the second file's pieces: each placed somewhere in these chunks (by rule or by a generator)
+    const unused = PIECE_NAMES.slice(KIT2_FIRST).filter((nm) => !counts[nm]);
+    check(unused.length === 0, `kit2 pieces placed nowhere in the test chunks: ${unused.join(', ')}`);
     check(recs > 0 && placed > 0, 'the building kit has nothing to place');
     check(bad === 0, `${bad} kit placements with a number that is not finite or a size that is not positive`);
     check(far === 0, `${far} kit placements away from their building or chunk`);

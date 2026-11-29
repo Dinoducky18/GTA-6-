@@ -5,11 +5,13 @@
 //   node web/build.mjs --lite     writes web/dist/SBS-SandboxSimulator-lite.html (no assets, about
 //                                 2.5 MB: the game then paints its own textures, as it always could)
 // Each file is also written as a copy under its old name (NeonHarbor.html, NeonHarbor-lite.html ...).
-//   node web/build.mjs --size small | standard | large
-//                                 the same game with the assets converted smaller or larger
-//                                 (profiles in web/tools/assets.config.mjs; standard is the
-//                                 default; the others are written as SBS-SandboxSimulator-<size>.html and
-//                                 are converted from the downloaded originals on first use)
+//   node web/build.mjs --size full | standard | small | large
+//                                 the same game with other sets of assets (profiles in
+//                                 web/tools/assets.config.mjs; full is the default since round 10:
+//                                 every asset, the texture sets' colour as KTX2; standard is the
+//                                 earlier, smaller build, all WebP). The others are written as
+//                                 SBS-SandboxSimulator-<size>.html and are converted from the
+//                                 downloaded originals on first use.
 //
 // The assets come from `node web/tools/fetch_assets.mjs` (web/assets/<size>/index.json
 // lists them). Without them the full build is the same as the lite one, under the usual name,
@@ -222,19 +224,21 @@ function worldModels() {
     return { js: count ? `window.__NH_WORLD_GLB=${JSON.stringify(out)};\n` : '', count, bytes };
 }
 
+// ---- asset embedding (round 10: the default profile is "full"; see web/tools/assets.config.mjs) ----
+const DEFAULT_SIZE = 'full';
 // The embedded assets: an index (JSON) and one inert block per file. Small scripts in
 // between move the loading bar while the browser is still reading the file.
 function assetBlocks(lite, size) {
     const indexFile = path.join(WEB, 'assets', size, 'index.json');
     if (lite) return { html: '', count: 0, bytes: 0 };
-    if (!fs.existsSync(indexFile) && size !== 'standard' && fs.existsSync(path.join(WEB, 'assets', 'src'))) {
+    if (!fs.existsSync(indexFile) && size !== DEFAULT_SIZE && fs.existsSync(path.join(WEB, 'assets', 'src'))) {
         // another size from the same downloads
         console.log(`converting the assets for --size ${size} ...`);
         const r = spawnSync(process.execPath, [path.join(WEB, 'tools', 'fetch_assets.mjs'), '--profile', size], { stdio: ['ignore', 'ignore', 'inherit'] });
         if (r.status !== 0) throw new Error(`web/tools/fetch_assets.mjs --profile ${size} failed`);
     }
     if (!fs.existsSync(indexFile)) {
-        console.warn(`warning: web/assets/${size}/index.json not found (run node web/tools/fetch_assets.mjs${size === 'standard' ? '' : ` --profile ${size}`}): building without assets`);
+        console.warn(`warning: web/assets/${size}/index.json not found (run node web/tools/fetch_assets.mjs${size === DEFAULT_SIZE ? '' : ` --profile ${size}`}): building without assets`);
         return { html: '', count: 0, bytes: 0 };
     }
     const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
@@ -256,6 +260,7 @@ function assetBlocks(lite, size) {
     const html = `<script type="application/json" id="nh-assets">${json}</script>\n${parts.join('\n')}\n`;
     return { html, count: files.length, bytes };
 }
+// ---- end of asset embedding ----
 
 // The decoders (web/vendor/CODECS.md): embedded only when the build's assets need them
 // (.ktx2 textures: the Basis transcoder; Draco- or meshopt-compressed models as the
@@ -326,13 +331,17 @@ function peopleModels() {
     return fs.readdirSync(dir).filter((n) => /\.(webp|glb)$/.test(n)).sort().map((n) => ({ name: n, file: path.relative(WEB, path.join(dir, n)).split(path.sep).join('/') }));
 }
 
-// The building kit (web/models/buildings/kit.glb, made by web/tools/blender/buildings/make_kit.py): one inert block,
+// The building kit (web/models/buildings/kit.glb and kit2.glb, made by web/tools/blender/buildings/make_kit.py, make_kit2.py): inert blocks,
 // read by src/world/kit/pieces.js. In every build, the lite one too (it is small); --no-bkit leaves it out.
 function buildingKit() {
     const file = path.join(WEB, 'models', 'buildings', 'kit.glb');
     if (process.argv.includes('--no-bkit') || !fs.existsSync(file)) return { html: '', bytes: 0 };
     const buf = fs.readFileSync(file);
-    return { html: `<script type="application/octet-stream" id="nh-bkit">${buf.toString('base64')}</script>\n`, bytes: buf.length };
+    let html = `<script type="application/octet-stream" id="nh-bkit">${buf.toString('base64')}</script>\n`, bytes = buf.length;
+    // the second file (kit2.glb, make_kit2.py: Art Deco details, shop fronts, rooftop plant, the Keys and the Everglades), its own block nh-bkit2
+    const file2 = path.join(WEB, 'models', 'buildings', 'kit2.glb');
+    if (fs.existsSync(file2)) { const b2 = fs.readFileSync(file2); html += `<script type="application/octet-stream" id="nh-bkit2">${b2.toString('base64')}</script>\n`; bytes += b2.length; }
+    return { html, bytes };
 }
 
 function safeForScriptTag(js) {
@@ -359,7 +368,7 @@ async function main() {
     if (html.includes('/*__')) throw new Error('index.html: placeholder left unreplaced');
     const lite = process.argv.includes('--lite');
     const si = process.argv.indexOf('--size');
-    const size = si > 0 ? process.argv[si + 1] : 'standard';
+    const size = si > 0 ? process.argv[si + 1] : DEFAULT_SIZE;
     if (!/^[a-z]+$/.test(size || '')) throw new Error('--size needs a profile name (small, standard, large)');
     const assets = assetBlocks(lite, size);
     if (!html.includes('<!--__ASSETS__-->')) throw new Error('index.html: the assets placeholder is missing');
@@ -368,7 +377,7 @@ async function main() {
     // SBS-SandboxSimulator.html (-lite, -small, -large). The game was called Neon Harbor:
     // the same file is also written under the old name until every script that opens
     // it has moved over.
-    const suffix = lite ? '-lite' : size === 'standard' ? '' : `-${size}`;
+    const suffix = lite ? '-lite' : size === DEFAULT_SIZE ? '' : `-${size}`;
     const outFile = path.join(DIST, `SBS-SandboxSimulator${suffix}.html`);
     const oldFile = path.join(DIST, `NeonHarbor${suffix}.html`);
     // written in pieces: the whole page would be a string of over 100 MB

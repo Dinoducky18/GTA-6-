@@ -115,9 +115,16 @@ const SETS = {
     wood: ['floorWood', 'wood', true], plank: ['wood', 'wood', true], dark: ['floorParquet', 'wood', true], tile: ['floorTiles', 'pavers', true],
     marble: ['floorMarble', 'plazaStone', true], lino: ['floorRubber', null, false], carpet: ['carpet', null, false], concrete: ['concreteFloor', null, true], wall: ['wallPaint', 'plaster', false],
 };
-export function surfaceLayer(kind) {
+// Round 10 (the full build): more floors of each kind; a building chooses one by its seed.
+const MORE = { wood: ['floorWoodOld'], dark: ['planksDark'], tile: ['floorTerrazzo', 'floorTilesLarge', 'floorMosaic'], marble: ['floorTerrazzo'], concrete: ['floorConcrete2'] };
+export function surfaceLayer(kind, seed) {
     if (!PBR.ready || !PBR.surf || !PBR.surf.L || !SETS[kind]) return 0;
     const [a, b, own] = SETS[kind];
-    const i = PBR.surf.L[a] ?? PBR.surf.L[b];
+    let i = PBR.surf.L[a] ?? PBR.surf.L[b];
+    if (seed !== undefined && MORE[kind]) {
+        const have = MORE[kind].filter((n) => PBR.surf.L[n] !== undefined);
+        const k = Math.floor(Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % 1 * (have.length + 1));
+        if (k > 0) i = PBR.surf.L[have[k - 1]];
+    }
     return i === undefined ? 0 : own ? -(i + 1) : i + 1;
 }

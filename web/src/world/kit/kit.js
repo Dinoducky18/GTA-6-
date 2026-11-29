@@ -458,6 +458,7 @@ export class BuildingKit {
     hideFor(u, hide) {
         const F = this.city.F;
         for (const r of (u.dropRecs ? [] : u.recs)) {
+            if (!KIT.pieces[r.p]) continue;     // (a piece the build has no model for, kit2.glb left out: its boxes stay)
             if (r.hide) for (const it of r.hide) hide ? F.plain.drop(it) : F.plain.undrop(it);
             if (r.hideG) for (const it of r.hideG) hide ? F.gables.drop(it) : F.gables.undrop(it);
             if (r.hideC) for (const it of r.hideC) hide ? F.cyl.drop(it) : F.cyl.undrop(it);

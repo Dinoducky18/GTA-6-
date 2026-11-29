@@ -48,29 +48,37 @@ const P = {
     navy: 0x1a2644, black: 0x15161a, charcoal: 0x2e3034, grey: 0x6c7076, white: 0xe8e8e4, cream: 0xd8ceb8, khaki: 0x8a7a58, olive: 0x4a5236, brown: 0x4a3626, tan: 0xa08460, denim: null, red: 0x9a2424, burgundy: 0x5c1c28,
     green: 0x2a6a44, teal: 0x1e6a70, sky: 0x4a8ac0, blue: 0x24488c, yellow: 0xd8b030, orange: 0xd86a20, pink: 0xc8708a, purple: 0x5a3a7a, hivis: 0xd8d020, hiorange: 0xe86818, scrubs: 0x3a8a84, chefw: 0xeeeeea,
 };
-const M = { tee: ['male_casualsuit02', 'male_casualsuit04', 'male_casualsuit06'], shirt: ['male_casualsuit01', 'male_casualsuit03'], jacket: ['male_casualsuit05'], suit: ['male_elegantsuit01'], work: ['male_worksuit01'] };
-const F = { tee: ['female_casualsuit01'], shorts: ['female_casualsuit02'], smart: ['female_elegantsuit01'], sport: ['female_sportsuit01'], suit: ['male_elegantsuit01'], work: ['male_worksuit01'], shirt: ['male_casualsuit01'], jacket: ['male_casualsuit05'] };
+// (round 10: the outfits made in Blender, outfits_r10.glb, as kinds of their own; they keep their own
+// colours and prints, R10_OWN below)
+const R10 = { uniform: ['r10_police'], para: ['r10_paramedic'], hivis: ['r10_hivis'], tourist: ['r10_tourist'], baggy: ['r10_street'], track: ['r10_track'], beach: ['r10_beach_m'], swim: ['r10_swim_m'], club: ['r10_club_m'], bikini: ['r10_bikini_f'], clubf: ['r10_club_f'] };
+const M = { tee: ['male_casualsuit02', 'male_casualsuit04', 'male_casualsuit06'], shirt: ['male_casualsuit01', 'male_casualsuit03'], jacket: ['male_casualsuit05'], suit: ['male_elegantsuit01'], work: ['male_worksuit01'], ...R10 };
+const F = { tee: ['female_casualsuit01'], shorts: ['female_casualsuit02'], smart: ['female_elegantsuit01'], sport: ['female_sportsuit01'], suit: ['male_elegantsuit01'], work: ['male_worksuit01'], shirt: ['male_casualsuit01'], jacket: ['male_casualsuit05'], ...R10 };
+export const R10_OUTFITS = ['r10_beach_m', 'r10_swim_m', 'r10_bikini_f', 'r10_tourist', 'r10_hivis', 'r10_police', 'r10_paramedic', 'r10_street', 'r10_track', 'r10_club_f', 'r10_club_m'];
+const R10_OWN = new Set(R10_OUTFITS);
 const JOBS = [
     // job, count, share of women, age range, kinds of outfit (m), (f), top colours, bottom colours, shoes, hats, extras
     { job: 'office', n: 14, f: 0.5, age: [0.05, 0.55], m: ['suit', 'suit', 'shirt'], w: ['smart', 'smart', 'suit'], top: [P.charcoal, P.navy, P.grey, P.black, null, P.cream, P.burgundy], bottom: [P.charcoal, P.navy, P.black, P.grey], shoes: ['shoes04', 'shoes01'], glasses: 0.3, bag: 0.3 },
-    { job: 'police', n: 8, f: 0.4, age: [0.05, 0.45], m: ['shirt'], w: ['shirt'], top: [P.navy], bottom: [P.navy], shoes: ['shoes03'], hat: ['peaked'], fit: 0.7 },
-    { job: 'medic', n: 4, f: 0.5, age: [0.05, 0.5], m: ['tee'], w: ['tee'], top: [P.scrubs, 0x3a6aa8], bottom: [P.scrubs, 0x3a6aa8], same: true, shoes: ['shoes05'] },
-    { job: 'builder', n: 6, f: 0.17, age: [0.05, 0.6], m: ['work', 'tee'], w: ['work'], top: [P.hivis, P.hiorange, P.grey], bottom: [P.denim, P.khaki, P.navy], shoes: ['shoes03'], hat: ['hardhat'], fit: 0.6 },
+    { job: 'police', n: 8, f: 0.4, age: [0.05, 0.45], m: ['shirt', 'uniform', 'uniform'], w: ['shirt', 'uniform', 'uniform'], top: [P.navy], bottom: [P.navy], shoes: ['shoes03'], hat: ['peaked'], fit: 0.7 },
+    { job: 'medic', n: 4, f: 0.5, age: [0.05, 0.5], m: ['tee', 'para', 'para'], w: ['tee', 'para', 'para'], top: [P.scrubs, 0x3a6aa8], bottom: [P.scrubs, 0x3a6aa8], same: true, shoes: ['shoes05'] },
+    { job: 'builder', n: 6, f: 0.17, age: [0.05, 0.6], m: ['work', 'tee', 'hivis', 'hivis'], w: ['work', 'hivis'], top: [P.hivis, P.hiorange, P.grey], bottom: [P.denim, P.khaki, P.navy], shoes: ['shoes03'], hat: ['hardhat'], fit: 0.6 },
     { job: 'mechanic', n: 4, f: 0.25, age: [0.05, 0.6], m: ['work'], w: ['work'], top: [P.navy, P.charcoal, 0x3a4658], bottom: [P.navy], same: true, shoes: ['shoes03'], hat: [null, 'cap'] },
     { job: 'farmer', n: 3, f: 0.33, age: [0.3, 0.75], m: ['work', 'shirt'], w: ['work'], top: [P.red, P.olive, P.tan], bottom: [P.denim, P.brown], shoes: ['shoes03'], hat: ['fedora'] },
     { job: 'chef', n: 3, f: 0.33, age: [0.1, 0.6], m: ['shirt'], w: ['shirt'], top: [P.chefw], bottom: [P.black, 0x3a3a40], shoes: ['shoes04'], hat: ['chef'] },
     { job: 'pilot', n: 3, f: 0.33, age: [0.15, 0.55], m: ['suit'], w: ['suit'], top: [P.navy], bottom: [P.navy], shoes: ['shoes04'], hat: ['peaked'], glasses: 0.4 },
     { job: 'shop', n: 5, f: 0.6, age: [0.05, 0.65], m: ['tee', 'shirt'], w: ['tee', 'smart'], top: [P.green, P.red, P.teal, P.burgundy], bottom: [P.black, P.khaki, P.denim], shoes: ['shoes06', 'shoes04'] },
     { job: 'jogger', n: 6, f: 0.5, age: [0.0, 0.45], m: ['tee'], w: ['sport', 'shorts'], top: [P.orange, P.sky, P.yellow, P.pink, P.white, null], bottom: [P.black, P.navy, P.grey], shoes: ['shoes05', 'shoes06', 'shoes02'], fit: 0.8, hat: [null, null, 'cap'] },
-    { job: 'tourist', n: 8, f: 0.5, age: [0.1, 0.8], m: ['tee', 'shirt'], w: ['shorts', 'tee'], top: [P.yellow, P.pink, P.sky, P.white, P.orange, null, P.teal], bottom: [P.khaki, P.cream, P.denim, P.tan], shoes: ['shoes02', 'shoes06', 'shoes05'], hat: [null, 'cap', 'fedora'], bag: 0.6, glasses: 0.5 },
+    { job: 'tourist', n: 8, f: 0.5, age: [0.1, 0.8], m: ['tee', 'shirt', 'tourist', 'tourist'], w: ['shorts', 'tee', 'tourist'], top: [P.yellow, P.pink, P.sky, P.white, P.orange, null, P.teal], bottom: [P.khaki, P.cream, P.denim, P.tan], shoes: ['shoes02', 'shoes06', 'shoes05'], hat: [null, 'cap', 'fedora'], bag: 0.6, glasses: 0.5 },
     { job: 'biker', n: 4, f: 0.25, age: [0.1, 0.6], m: ['jacket'], w: ['jacket'], top: [P.black, 0x241c18], bottom: [P.black, P.denim], shoes: ['shoes03'], hat: [null, 'helmet'], beard: 0.7 },
-    { job: 'student', n: 8, f: 0.5, age: [0.0, 0.08], m: ['tee', 'jacket'], w: ['tee', 'shorts', 'sport'], top: [P.purple, P.green, null, P.red, P.grey, P.white, P.blue], bottom: [P.denim, P.black, P.olive], shoes: ['shoes06', 'shoes05', 'shoes02'], bag: 0.8, hat: [null, null, 'beanie', 'cap'] },
+    { job: 'student', n: 8, f: 0.5, age: [0.0, 0.08], m: ['tee', 'jacket', 'track'], w: ['tee', 'shorts', 'sport', 'track'], top: [P.purple, P.green, null, P.red, P.grey, P.white, P.blue], bottom: [P.denim, P.black, P.olive], shoes: ['shoes06', 'shoes05', 'shoes02'], bag: 0.8, hat: [null, null, 'beanie', 'cap'] },
     { job: 'pensioner', n: 8, f: 0.5, age: [0.62, 0.9], m: ['shirt', 'jacket', 'suit'], w: ['smart', 'tee'], top: [P.cream, P.grey, P.olive, P.burgundy, P.tan, null], bottom: [P.brown, P.grey, P.khaki, P.charcoal], shoes: ['shoes01', 'shoes04'], glasses: 0.6, hat: [null, null, 'fedora'] },
-    { job: 'street', n: 15, f: 0.5, age: [0.0, 0.6], m: ['tee', 'tee', 'shirt', 'jacket'], w: ['tee', 'shorts', 'smart', 'sport'], top: [null, P.red, P.black, P.white, P.green, P.orange, P.teal, P.purple, P.blue, P.grey, P.yellow], bottom: [P.denim, P.denim, P.black, P.khaki, P.olive, P.grey], shoes: ['shoes06', 'shoes05', 'shoes02', 'shoes01', 'shoes04'], hat: [null, null, null, 'cap', 'beanie'], glasses: 0.15, bag: 0.2 },
+    // (round 10) beachgoers in swimwear and nightlife in club clothes
+    { job: 'beach', n: 5, f: 0.5, age: [0.0, 0.5], m: ['beach', 'swim', 'swim'], w: ['bikini', 'bikini', 'beach'], top: [null], bottom: [null], shoes: ['shoes06', 'shoes02'], hat: [null, null, 'cap'], glasses: 0.6, fit: 0.75 },
+    { job: 'nightlife', n: 4, f: 0.5, age: [0.0, 0.3], m: ['club', 'club', 'baggy'], w: ['clubf', 'clubf', 'smart'], top: [null], bottom: [null], shoes: ['shoes04', 'shoes01', 'shoes06'], glasses: 0.1 },
+    { job: 'street', n: 15, f: 0.5, age: [0.0, 0.6], m: ['tee', 'tee', 'shirt', 'jacket', 'baggy', 'track'], w: ['tee', 'shorts', 'smart', 'sport', 'track'], top: [null, P.red, P.black, P.white, P.green, P.orange, P.teal, P.purple, P.blue, P.grey, P.yellow], bottom: [P.denim, P.denim, P.black, P.khaki, P.olive, P.grey], shoes: ['shoes06', 'shoes05', 'shoes02', 'shoes01', 'shoes04'], hat: [null, null, null, 'cap', 'beanie'], glasses: 0.15, bag: 0.2 },
 ];
 // outfits that bring their own shoes need none
 const OWN_SHOES = {};
-const SLEEVE = { male_casualsuit01: 1, male_casualsuit03: 1, male_casualsuit05: 1, male_elegantsuit01: 1, female_elegantsuit01: 1 };
+const SLEEVE = { male_casualsuit01: 1, male_casualsuit03: 1, male_casualsuit05: 1, male_elegantsuit01: 1, female_elegantsuit01: 1, r10_track: 1 };
 
 function person(r, id, job, female, o = {}) {
     const J = JOBS.find((j) => j.job === job) || JOBS[JOBS.length - 1];
@@ -107,7 +115,8 @@ function person(r, id, job, female, o = {}) {
     if (hat && ['afro', 'mohawk', 'bun', 'dreads', 'curls', 'long', 'fringe'].includes(hairStyle) && hat !== 'beanie') hairStyle = female ? 'ponytail' : 'short';
     const beard = female ? 'none' : r() < (J.beard ?? 0.45) ? pick(['stubble', 'stubble', 'moustache', 'goatee', 'shortbeard', 'shortbeard', 'fullbeard']) : 'none';
     const kind = pick(female ? J.w : J.m), outfit = o.outfit ?? pick((female ? F : M)[kind]);
-    const top = o.top !== undefined ? o.top : pick(J.top), bottom = o.bottom !== undefined ? o.bottom : J.same ? top : pick(J.bottom);
+    let top = o.top !== undefined ? o.top : pick(J.top), bottom = o.bottom !== undefined ? o.bottom : J.same ? top : pick(J.bottom);
+    if (R10_OWN.has(outfit) && o.top === undefined) { top = null; bottom = null; }       // (printed and uniform: worn as made)
     const height = o.height ?? (female ? 0.93 : 1.0) + g() * 0.045 - (age > 0.7 ? 0.02 : 0);
     const e = {
         id, job, female, height, body: { sex: female ? 0 : 1, age, muscle, weight, race, cup: female ? c01(0.45 + g() * 0.3) : undefined }, face,
@@ -175,8 +184,9 @@ export const ROSTER = build();
 // an outfit of crime/record.js OUTFITS instead: its cut is one of the meshes below.
 const WEAR_KIND = { hoodie: 'jacket', track: 'jacket', parka: 'jacket', suit: 'suit', hivis: 'work', overalls: 'work', chinos: 'tee', beach: 'shorts' };
 const WEAR_MESH = { jacket: () => 'male_casualsuit05', suit: () => 'male_elegantsuit01', work: () => 'male_worksuit01', tee: (f) => (f ? 'female_casualsuit01' : 'male_casualsuit06'), shorts: (f) => (f ? 'female_casualsuit02' : 'male_casualsuit06') };
-export const OUTFIT_MESHES = ['male_casualsuit01', 'male_casualsuit02', 'male_casualsuit03', 'male_casualsuit04', 'male_casualsuit05', 'male_casualsuit06', 'male_elegantsuit01', 'male_worksuit01'];
-export const OUTFIT_MESHES_F = ['female_casualsuit01', 'female_casualsuit02', 'female_elegantsuit01', 'female_sportsuit01'];
+export const OUTFIT_MESHES = ['male_casualsuit01', 'male_casualsuit02', 'male_casualsuit03', 'male_casualsuit04', 'male_casualsuit05', 'male_casualsuit06', 'male_elegantsuit01', 'male_worksuit01',
+    'r10_beach_m', 'r10_swim_m', 'r10_tourist', 'r10_hivis', 'r10_police', 'r10_paramedic', 'r10_street', 'r10_track', 'r10_club_m'];      // (round 10 sets: the shops sell them)
+export const OUTFIT_MESHES_F = ['female_casualsuit01', 'female_casualsuit02', 'female_elegantsuit01', 'female_sportsuit01', 'r10_bikini_f', 'r10_club_f'];
 export const SHOE_MESHES = ['shoes01', 'shoes02', 'shoes03', 'shoes04', 'shoes05', 'shoes06'];
 // (hats, glasses, bags and masks of props.js a playable character can put on; the fedora is a mesh of the pack)
 export const WEAR_PROPS = ['cap', 'beanie', 'hardhat', 'helmet', 'peaked', 'glasses', 'shades', 'backpack', 'shoulder', 'bandana', 'facemask', 'balaclava'];
@@ -210,17 +220,17 @@ export function rosterLook(idOrEntry) {
 // Who is about, by role and place. where: a district class or '' ('downtown', 'harbor',
 // 'industry', 'airfield', 'beach', 'hills', 'old', 'forest'); rnd: a random function.
 const PLACE = {
-    downtown: { office: 6, street: 3, student: 1.5, tourist: 1.5, shop: 1, pensioner: 0.8, jogger: 0.6, biker: 0.3 },
+    downtown: { office: 6, street: 3, nightlife: 0.8, student: 1.5, tourist: 1.5, shop: 1, pensioner: 0.8, jogger: 0.6, biker: 0.3 },
     harbor: { builder: 3, mechanic: 2, street: 2, office: 0.5, biker: 0.6, tourist: 0.4 },
     industry: { builder: 3, mechanic: 3, street: 1.5, biker: 0.8 },
     airfield: { pilot: 3, mechanic: 1.5, tourist: 2, office: 1, street: 1 },
-    beach: { tourist: 5, jogger: 3, student: 2, street: 2, pensioner: 1, shop: 0.6 },
+    beach: { tourist: 5, beach: 5, jogger: 3, student: 2, street: 2, pensioner: 1, shop: 0.6, nightlife: 0.5 },
     hills: { jogger: 3, pensioner: 2, office: 2, street: 2, tourist: 0.6 },
-    old: { pensioner: 3, street: 3, shop: 1.5, student: 1.5, tourist: 1.5, chef: 0.6, office: 1 },
+    old: { pensioner: 3, street: 3, nightlife: 1, shop: 1.5, student: 1.5, tourist: 1.5, chef: 0.6, office: 1 },
     forest: { farmer: 4, jogger: 2, tourist: 2, street: 1, biker: 0.6 },
     '': { street: 3, office: 2, student: 1, tourist: 1, pensioner: 1, jogger: 0.7, shop: 0.6, builder: 0.6, biker: 0.3, mechanic: 0.3 },
 };
-const ROLE = { officer: ['police'], police: ['police'], medic: ['medic'], shop: ['shop', 'chef'], chef: ['chef'], pilot: ['pilot'], farmer: ['farmer'], builder: ['builder'], mechanic: ['mechanic'] };
+const ROLE = { officer: ['police'], police: ['police'], medic: ['medic'], beach: ['beach'], nightlife: ['nightlife'], club: ['nightlife'], shop: ['shop', 'chef'], chef: ['chef'], pilot: ['pilot'], farmer: ['farmer'], builder: ['builder'], mechanic: ['mechanic'] };
 export function pickLook(role = 'ped', where = '', rnd = Math.random) {
     let pool;
     if (ROLE[role]) pool = ROSTER.filter((e) => ROLE[role].includes(e.job));

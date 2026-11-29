@@ -67,17 +67,37 @@ function floatGeometry(mesh, node) {
     return { geometry: geo, material: materials.length === 1 ? materials[0] : materials };
 }
 
+// Every model of the index but the lazy ones (round 10: they are read after the game has
+// started, by loadLazyModel, a few a frame; world/pbr/stream.js).
 export async function loadModels(tier, step) {
     const ix = assetIndex();
-    const T = TEXTURE_TIERS[tier];
-    const loader = new GLTFLoader();
     const out = {};
     for (const m of ix.models) {
+        if (m.lazy) continue;
+        await loadOne(m, tier, out);
+        if (step) step();
+    }
+    return out;
+}
+// The ids of the models left for later.
+export function lazyModelIds() { const ix = assetIndex(); return ix ? ix.models.filter((m) => m.lazy).map((m) => m.id) : []; }
+// One lazy model: its objects added to out ({ name: model }).
+export async function loadLazyModel(id, tier, out) {
+    const m = assetIndex().models.find((x) => x.id === id);
+    if (m) await loadOne(m, tier, out);
+    return out;
+}
+
+let loader = null;
+async function loadOne(m, tier, out) {
+    const T = TEXTURE_TIERS[tier];
+    {
         const bytes = assetBytes(`${m.id}.glb`);
         // the project's own .glb reader (assets/glb.js); three.js's loader only if it cannot read a file
         let gltf;
         try { gltf = await loadGlb(bytes); } catch (e) {
             console.warn(`${m.id}.glb: ${e.message}; read with the bundled loader instead`);
+            loader = loader || new GLTFLoader();
             gltf = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
         }
         const seen = new Set();
@@ -115,9 +135,7 @@ export async function loadModels(tier, step) {
             }
             if (!lods.length) continue;
             const name = m.objects.length > 1 ? `${m.id}:${obj.name}` : m.id;
-            out[name] = { id: name, size: obj.size, cut: !!obj.cut, lods };
+            out[name] = { id: name, size: obj.size, cut: !!obj.cut, lods, lazy: !!m.lazy };
         }
-        if (step) step();
     }
-    return out;
 }

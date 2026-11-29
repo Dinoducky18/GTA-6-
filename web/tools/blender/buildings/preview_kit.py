@@ -26,7 +26,7 @@ for i, o in enumerate(objs):
     dims = o.dimensions
     s = min(1.0, 5.0 / max(dims.x, dims.y, dims.z, 0.01))
     if max(dims) < 1.5: s = 2.4
-    o.scale = (s, s, s)
+    o.scale = (o.scale[0] * s, o.scale[1] * s, o.scale[2] * s)      # (times the node's own scale: the packed files keep their 16-bit positions' scale there)
     x, y = (i % cols) * cell, -(i // cols) * cell
     o.location = (x, 0, y)
     bpy.ops.mesh.primitive_plane_add(size=cell * 0.95, location=(x, 0.02, y + 2.5), rotation=(math.pi / 2, 0, 0))

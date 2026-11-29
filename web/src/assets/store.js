@@ -52,10 +52,12 @@ export function assetBlob(name) {
 
 // Drops every block that was not needed (the textures a lower tier skips), so the page
 // does not keep 100 MB of text for the whole session.
-export function releaseAssets() {
+// keep: names to leave in the page for now (the props read after the start).
+export function releaseAssets(keep = null) {
     const ix = assetIndex();
     if (!ix) return;
     for (const f of ix.files) {
+        if (keep && keep.has(f.name)) continue;
         const el = document.getElementById(f.id);
         if (el) el.remove();
     }

@@ -8,7 +8,11 @@ jobs.json is a list of jobs; results (sizes, average colours) are printed as JSO
   {"op": "set", "col": path, "nor": path, "arm": path | null, "ao": path | null,
    "rough": path | null, "out": prefix, "res": 1024, "nres": 1024, "ares": 512,
    "gray": false, "q": 80, "qn": 76, "qa": 72}
-        -> <out>_col.webp, <out>_nor.webp, <out>_ar.webp (red occlusion, green roughness)
+        -> <out>_col.webp, <out>_nor.webp, <out>_ar.webp (red occlusion, green roughness);
+        with "png": true the same as lossless PNG (what the KTX2 encoder reads); "pngcol": true
+        only the colour as PNG
+  {"op": "detail", "parts": [{"ch": "r", "file": path, "invert": false}, ...], "out": path,
+   "res": 1024, "q": 80}   -> one RGB WebP whose channels are the given grey pictures
   {"op": "pano", "in": path, "out": path, "width": 1024, "q": 82}   -> a 2:1 panorama
   {"op": "atlas", "col": path, "alpha": path, "out": prefix, "res": 512, "q": 68}
         -> <out>.webp with transparency
@@ -34,7 +38,11 @@ def fit(im, res):
 
 
 def save_webp(im, path, q):
-    im.save(path, 'WEBP', quality=q, method=6)
+    # (a path ending in .png is written losslessly: the intermediate pictures the KTX2 encoder reads)
+    if path.endswith('.png'):
+        im.save(path, 'PNG', compress_level=1)
+    else:
+        im.save(path, 'WEBP', quality=q, method=6)
     return os.path.getsize(path)
 
 
@@ -48,6 +56,8 @@ def mean_rgb(im):
 def op_set(j):
     out = {}
     res = j['res']
+    ext = '.png' if j.get('png') else '.webp'
+    ecol = '.png' if j.get('pngcol') else ext
     col = fit(Image.open(j['col']).convert('RGB'), res)
     avg = mean_rgb(col)
     if j.get('gray'):
@@ -56,10 +66,10 @@ def op_set(j):
         chans = [c.point(lambda v, k=128.0 / max(a, 1.0): min(255, int(v * k + 0.5))) for c, a in zip(chans, avg)]
         col = Image.merge('RGB', chans)
         avg = mean_rgb(col)
-    out['col'] = save_webp(col, j['out'] + '_col.webp', j['q'])
+    out['col'] = save_webp(col, j['out'] + '_col' + ecol, j['q'])
     out['avg'] = [round(a / 255, 4) for a in avg]
     nor = fit(Image.open(j['nor']).convert('RGB'), j['nres'])
-    out['nor'] = save_webp(nor, j['out'] + '_nor.webp', j['qn'])
+    out['nor'] = save_webp(nor, j['out'] + '_nor' + ext, j['qn'])
     # occlusion in red, roughness in green
     ares = j['ares']
     if j.get('arm'):
@@ -68,7 +78,7 @@ def op_set(j):
     else:
         ao = fit(Image.open(j['ao']).convert('L'), ares) if j.get('ao') else Image.new('L', (ares, ares), 255)
         rough = fit(Image.open(j['rough']).convert('L'), ares) if j.get('rough') else Image.new('L', (ares, ares), 204)
-    out['ar'] = save_webp(Image.merge('RGB', (ao, rough, Image.new('L', (ares, ares), 0))), j['out'] + '_ar.webp', j['qa'])
+    out['ar'] = save_webp(Image.merge('RGB', (ao, rough, Image.new('L', (ares, ares), 0))), j['out'] + '_ar' + ext, j['qa'])
     out['rough'] = round(sum(rough.resize((16, 16), Image.BOX).getdata()) / 256 / 255, 3)
     return out
 
@@ -121,6 +131,24 @@ def op_pano(j):
     return {'bytes': save_webp(im, j['out'], j['q'])}
 
 
+def op_detail(j):
+    res = j['res']
+    chans = {'r': None, 'g': None, 'b': None}
+    for p in j['parts']:
+        im = fit(Image.open(p['file']).convert('L'), res)
+        if p.get('invert'):
+            im = im.point(lambda v: 255 - v)
+        # stretch to the full range: the shaders read thresholds
+        lo, hi = im.getextrema()
+        if hi > lo:
+            im = im.point(lambda v, lo=lo, hi=hi: int((v - lo) * 255 / (hi - lo)))
+        chans[p['ch']] = im
+    for k in chans:
+        if chans[k] is None:
+            chans[k] = Image.new('L', (res, res), 0)
+    return {'bytes': save_webp(Image.merge('RGB', (chans['r'], chans['g'], chans['b'])), j['out'], j['q'])}
+
+
 def op_unzip(j):
     os.makedirs(j['dir'], exist_ok=True)
     names = []
@@ -138,7 +166,7 @@ def op_unzip(j):
     return {'files': names}
 
 
-OPS = {'set': op_set, 'atlas': op_atlas, 'tex': op_tex, 'pano': op_pano, 'unzip': op_unzip}
+OPS = {'set': op_set, 'atlas': op_atlas, 'tex': op_tex, 'pano': op_pano, 'unzip': op_unzip, 'detail': op_detail}
 
 
 def main():

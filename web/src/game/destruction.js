@@ -265,6 +265,8 @@ export class Destruction {
 
     // The fire has reached an outer wall beside floor cell (cx, cz) on storey s: break the glass, leave soot.
     scorchWall(B, D, s, cx, cz, di, dj) {
+        if (!B.lay) layoutOf(B);   // the layout is dropped when nobody is near (interiors close); rebuild it
+        if (!B.lay) return false;
         const st = B.storeys[s], p = B.parts[st.part], L = B.lay.parts[st.part];
         const f = di > 0 ? 1 : di < 0 ? 3 : dj > 0 ? 2 : 0;
         const row = L.faces[f].rows[st.si];

@@ -1,6 +1,8 @@
 // Boats: they ride the same waves the sea shader draws (pitching and rolling with the
 // slope of the water), plane up with speed, slide in turns, and run aground in the
-// shallows. A Sea-Doo jet ski and a Boston Whaler centre-console.
+// shallows. A Sea-Doo jet ski and a Boston Whaler centre-console; and (round 10, modelled
+// in Blender, original designs) a party pontoon, a sport-fishing yacht, a sloop under its
+// engine, a flats skiff and a motor yacht for the Keys and the harbour.
 
 import * as THREE from 'three';
 import { vehLod } from './vehglb.js';
@@ -12,9 +14,25 @@ import { makeCrowd, setLook, lookDirty } from '../game/characters.js';
 import { metaOf } from './vehiclemeta.js';
 const _eul = new THREE.Euler();
 
+// L, W: length and beam (the size the waves are read over and the piers are hit with);
+// power (W), mass (kg), top (m/s), turn (rad/s at speed). Optional: model, the glb in
+// models/cars drawn with its detail switches `lod` (m); sink, how far the hull sits below
+// the water's surface (m); acc, the most thrust per kg (m/s², 7 if not given; it also holds
+// a heavy boat's top speed down); seat, where the driver stands (x, y, z); cam, the chase
+// camera's distance and height; eye, the first-person camera.
 export const BOAT_TYPES = [
-    { name: 'Sea-Doo RXP-X', kind: 'jetski', L: 3.3, W: 1.25, power: 220000, mass: 380, top: 30, turn: 1.6, paint: 0xffc837 },
-    { name: 'Boston Whaler 280 Outrage', kind: 'boat', L: 8.6, W: 2.9, power: 450000, mass: 4200, top: 26, turn: 0.75, paint: 0xf4f4f4 },
+    { name: 'Sea-Doo RXP-X', kind: 'jetski', L: 3.3, W: 1.25, power: 220000, mass: 380, top: 30, turn: 1.6, paint: 0xffc837, model: 'jetski', lod: [35, 110] },
+    { name: 'Boston Whaler 280 Outrage', kind: 'boat', L: 8.6, W: 2.9, power: 450000, mass: 4200, top: 26, turn: 0.75, paint: 0xf4f4f4, model: 'boat', lod: [60, 180] },
+    // 2: the party pontoon: two aluminium tubes, slow and steady, turns wide
+    { name: 'Seagrape 24 Party Pontoon', kind: 'boat', L: 7.6, W: 2.6, power: 150000, mass: 1800, top: 12.5, turn: 0.7, acc: 6, paint: 0x2c6e8f, model: 'pontoon', lod: [60, 180], sink: 0.08, seat: [-0.82, 0.57, -1.45], cam: [11, 3.8], eye: [-0.82, 2.15, -1.4] },
+    // 3: the sport-fishing yacht (twin inboards, driven from the flybridge): heavy, fast offshore
+    { name: 'Marlinhawk 40 Sportfisher', kind: 'boat', L: 12.3, W: 4.3, power: 1100000, mass: 14000, top: 19.5, turn: 0.45, acc: 4, paint: 0x1d3b5c, model: 'sportfish', lod: [80, 240], sink: 0.25, seat: [0, 3.0, 0.3], cam: [17, 6], eye: [0, 4.6, 0.35] },
+    // 4: the sloop, under its small diesel (no sails set): slow, sits deep on its keel
+    { name: 'Tradewind 30 Sloop', kind: 'boat', L: 9.1, W: 3.0, power: 60000, mass: 4200, top: 4.6, turn: 0.55, acc: 3.5, paint: 0xf2efe6, model: 'sailboat', lod: [70, 220], sink: 0.05, seat: [0, 0.6, -3.85], cam: [14, 5], eye: [0, 2.2, -3.85] },
+    // 5: the flats skiff of the backcountry: light, quick, turns tight, draws little
+    { name: 'Backcountry 17 Flats Skiff', kind: 'boat', L: 5.4, W: 2.0, power: 110000, mass: 650, top: 17, turn: 1.05, acc: 8, paint: 0xbcd8d6, model: 'skiff', lod: [45, 140], sink: 0.04, seat: [0, 0.35, -0.42], cam: [8.5, 3], eye: [0, 1.95, -0.42] },
+    // 6: the motor yacht (flybridge): the biggest and slowest to answer
+    { name: 'Bayfront 50 Flybridge', kind: 'boat', L: 15.5, W: 4.6, power: 1500000, mass: 24000, top: 15.5, turn: 0.36, acc: 3.5, paint: 0xf4f4f4, model: 'cruiser', lod: [80, 240], sink: 0.3, seat: [-0.3, 3.55, -0.45], cam: [20, 7], eye: [-0.3, 5.15, -0.4] },
 ];
 
 function hullGeometry(L, W, paint, kind) {
@@ -90,15 +108,15 @@ export class Boat {
             parts.push(cyl(0.05, 0.3, 0x333333, 0, 0.8, 0.45, TR, 6));
             parts.push(box(0.8, 0.12, 0.6, 0x1a1a1a, 0, 0.62, 0.7, TR, 0.3));
         }
-        // the centre-console boat modelled in Blender, when the build has it (vehglb.js)
-        this.mesh = (T.kind === 'boat' && vehLod('boat', 'body', this.material, [60, 180])) || new THREE.Mesh(merge(parts), this.material);
+        // the boat modelled in Blender, when the build has it (vehglb.js); else the shapes above
+        this.mesh = (T.model && vehLod(T.model, 'body', this.material, T.lod)) || new THREE.Mesh(merge(parts), this.material);
         this.mesh.castShadow = true;
         this.group.add(this.mesh);
         this.rider = makeCrowd(1);
         this.rider.count = 1;
         setLook(this.rider, 0, { skin: 0xc68c64, shirt: 0x00abeb, pants: 0x1d2a44, hair: 0x111111 });
         lookDirty(this.rider);
-        const seat = T.kind === 'boat' ? new THREE.Vector3(0, 0.95, 0.0) : new THREE.Vector3(0, 0.35, -0.25);
+        const seat = T.seat ? new THREE.Vector3(...T.seat) : T.kind === 'boat' ? new THREE.Vector3(0, 0.95, 0.0) : new THREE.Vector3(0, 0.35, -0.25);
         this.rider.setMatrixAt(0, new THREE.Matrix4().compose(seat, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), T.kind === 'boat' ? 0 : 0.3), new THREE.Vector3(1, T.kind === 'boat' ? 1 : 0.85, 1)));
         this.rider.visible = false;
         this.group.add(this.rider);
@@ -109,8 +127,8 @@ export class Boat {
         this.controls = { throttle: 0, brake: 0, steer: 0, handbrake: 0 };
         this.hl = T.L / 2; this.hw = T.W / 2; this.cg = 0;
         this.spec = { H: 1.5 };
-        this.camDist = T.kind === 'boat' ? 11 : 6; this.camHeight = T.kind === 'boat' ? 3.5 : 2.2;
-        this.camSeat = T.kind === 'boat' ? { x: 0, y: 2.2, z: 0.3 } : { x: 0, y: 1.6, z: 0 };
+        this.camDist = T.cam ? T.cam[0] : T.kind === 'boat' ? 11 : 6; this.camHeight = T.cam ? T.cam[1] : T.kind === 'boat' ? 3.5 : 2.2;
+        this.camSeat = T.eye ? { x: T.eye[0], y: T.eye[1], z: T.eye[2] } : T.kind === 'boat' ? { x: 0, y: 2.2, z: 0.3 } : { x: 0, y: 1.6, z: 0 };
         this.rental = true;
         this.time = 0;
         this.groundedCount = 4;
@@ -147,7 +165,7 @@ export class Boat {
         // thrust, drag (water resistance falls as the hull planes), keel
         let thrust = 0;
         if (depth > 0.4) thrust = c.throttle * T.power / Math.max(3, Math.abs(vf)) - c.brake * T.power * 0.4 / Math.max(3, Math.abs(vf));
-        thrust = clamp(thrust, -T.mass * 3, T.mass * 7);
+        thrust = clamp(thrust, -T.mass * 3, T.mass * (T.acc || 7));
         const plane = clamp((Math.abs(vf) - 6) / 10, 0, 1);
         const dragK = (T.power / (T.top ** 3)) * (1.2 - plane * 0.35);
         const aF = (thrust - dragK * vf * Math.abs(vf) - vf * T.mass * 0.05) / T.mass;
@@ -198,7 +216,7 @@ export class Boat {
         const hL = waveHeight(this.pos.x + nfz * this.hw, this.pos.z - nfx * this.hw, t, amp * 0.85);
         const hR = waveHeight(this.pos.x - nfz * this.hw, this.pos.z + nfx * this.hw, t, amp * 0.85);
         const wl = world.waterLevelAt(this.pos.x, this.pos.z);
-        const targetY = wl + h0 + plane * 0.15 - (T.kind === 'boat' ? 0.15 : 0.05);
+        const targetY = wl + h0 + plane * 0.15 - (T.sink ?? (T.kind === 'boat' ? 0.15 : 0.05));
         this.pos.y += (targetY - this.pos.y) * Math.min(1, dt * 6);
         const wantPitch = -Math.atan2(hF - hB, this.hl * 2) - plane * 0.07 - (c.throttle > 0.5 && Math.abs(vf) < 8 ? 0.06 : 0);
         // (and heels a little in the gusts)

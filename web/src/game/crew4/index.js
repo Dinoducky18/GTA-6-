@@ -266,6 +266,8 @@ export class Four {
             inYaw: Math.atan2(-nx, -nz), outYaw: Math.atan2(nx, nz),
             slots: [at(-1.0, -0.25), at(1.0, -0.25), at(-1.8, -0.25)].map((q) => ({ ...q, yaw: Math.atan2(D.x - q.x, D.z - q.z) })),
         };
+        // (a walk-in bank, world/interiors/banks.js: the room, the vault, the guards' posts and cover move inside)
+        const bankSeeds = g.banks ? g.banks.adopt(site, m, this) : null;
         // cover in front of the door (planters), then the cover map round it all
         this.propsK.hide();
         // (a U of planters round the forecourt: two along each side, two across the front with
@@ -288,7 +290,8 @@ export class Four {
             if (!this.propsK.block(q.x, q.z, Math.atan2(-lz, lx))) continue;
             for (const [u, v] of [[0.72, 0], [-0.72, 0], [0.72, 0.6], [-0.72, 0.6], [0.72, -0.6], [-0.72, -0.6]]) seeds.push(q.x + fx * u + lx * v, q.z + fz * u + lz * v);
         }
-        this.cover.begin(L.x, L.z, 34, seeds);
+        if (bankSeeds) seeds.push(...bankSeeds);          // (cover inside the bank: the counter, the ropes, the desks)
+        this.cover.begin(site.L.x, site.L.z, 34, seeds);
         // the ways the police come in: roads 45 to 65 m off, not behind the building
         site.entries = [];
         for (let k = 0; k < 10; k++) {

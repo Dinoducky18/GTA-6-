@@ -1,5 +1,6 @@
 // The modelled vehicles made in Blender (web/tools/blender/cars/build_vehicles.py): the
-// police helicopter, the light aircraft and the centre-console boat. The build embeds
+// police helicopter, the light aircraft and the boats (vehicles/boat.js BOAT_TYPES[].model:
+// boat, jetski, pontoon, sportfish, sailboat, skiff, cruiser). The build embeds
 // web/models/cars/<name>.glb as window.__NH_VEH_GLB; each file holds three levels of
 // detail as nodes LOD0_<part>, LOD1_<part>, LOD2_<part> (parts: body, and the turning
 // pieces rotor, tailrotor, prop with their origin at the hub).

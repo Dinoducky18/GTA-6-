@@ -19,7 +19,7 @@
 
 import * as THREE from 'three';
 import { assetIndex, assetBlob, hasAsset } from './store.js';
-import { buildSurfacesKtx2 } from './surfaces_ktx2.js';
+import { buildSurfacesKtx2, buildSurfacesHybrid } from './surfaces_ktx2.js';
 import { hasCodec } from './codecs.js';
 
 export const TEXTURE_TIERS = [
@@ -106,6 +106,11 @@ export async function buildSurfaces(tier, renderer, step) {
     const T = TEXTURE_TIERS[tier];
     // a build with KTX2 texture sets: compressed on the graphics card (assets/surfaces_ktx2.js)
     if (ix.textures.every((s) => s.ktx2) && hasCodec('basis')) return buildSurfacesKtx2(ix, T, renderer, step, textureStats);
+    // the full build (round 10): KTX2 colour, WebP normal and occlusion + roughness packed to BC5
+    if (ix.textures.every((s) => s.ktx2col)) {
+        if (!hasCodec('basis')) throw new Error('this build has KTX2 colour maps but no Basis transcoder');
+        return buildSurfacesHybrid(ix, T, renderer, step, textureStats, assetPixels);
+    }
     const big = Math.max(...ix.textures.map((s) => s.res));
     const sets = [...ix.textures.filter((s) => s.res === big), ...ix.textures.filter((s) => s.res !== big)];
     const heroCount = ix.textures.filter((s) => s.res === big).length;
