@@ -1046,6 +1046,23 @@ export class Squad {
     unstick(m) {
         const g = this.game, P = g.playerPos(), cam = g.camera.position;
         g.camera.getWorldDirection(_f);
+        // CREW AI (round 12): inside a walk-in bank, on the way to a task (the hacker to the vault
+        // door, a bag carrier): on to the next point of the bank's route, out of the camera's sight,
+        // not back to the player (who may be elsewhere in the bank: the hacker stalled in the lobby)
+        const tk = m.task;
+        if (g.banks && g.banks.on && tk && Number.isFinite(tk.x) && Number.isFinite(tk.z)) {
+            const wp = g.banks.waypoint(m, tk.x, tk.z);
+            if (wp) {
+                const y = g.world.groundAt(wp.x, wp.z, m.y + 1.6);
+                const hidden = (wp.x - cam.x) * _f.x + (wp.z - cam.z) * _f.z < 0 || g.world.colliders.raycast(cam.x, cam.y, cam.z, wp.x, y + 1, wp.z, 0.5) < 1;
+                const wasSeen = (m.x - cam.x) * _f.x + (m.z - cam.z) * _f.z > 0 && g.world.colliders.raycast(cam.x, cam.y, cam.z, m.x, m.y + 1, m.z, 0.5) >= 1;
+                if (hidden && !wasSeen && Math.abs(y - m.y) < 2.5) {
+                    m.x = wp.x; m.y = y; m.z = wp.z; m.goal = null; m.stuckT = 0; m.progT = 0; m.lastX = m.x; m.lastZ = m.z;
+                    this.stats.teleports++; this.stats.bankHops = (this.stats.bankHops || 0) + 1;
+                    return true;
+                }
+            }
+        }
         for (let k = 0; k < 10; k++) {
             const a = Math.random() * 6.283, r = 3 + Math.random() * 4;
             const x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r, y = g.world.groundAt(x, z, P.y + 2);

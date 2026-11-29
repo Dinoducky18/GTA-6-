@@ -369,7 +369,8 @@ export class Banks {
         if (k < pts.length - 1 && Math.hypot(pts[k][0] - q.u, pts[k][1] - q.v) < 0.2) k++;
         // CREW AI (round 12): outside, beside or behind the building, the street door is round a corner
         // (the straight line ran into the side wall: a crew member bagging got stuck there)
-        if (a === 'out') { const c = this.around(og, b, og.toW(pts[k][0], pts[k][1]).x, og.toW(pts[k][0], pts[k][1]).z); if (c) return c; }
+        // (checked against the way's first point, the one in the street: the doorway itself is inside the walls)
+        if (a === 'out') { const w0 = og.toW(pts[0][0], pts[0][1]); const c = this.around(og, b, w0.x, w0.z); if (c) return c; }
         const w = og.toW(pts[k][0], pts[k][1]);
         // (a door on the way that is shut opens for them)
         if (link.e.door) { const d = og.doors.find((x) => x.id === link.e.door); if (d && Math.hypot(d.x - b.x, d.z - b.z) < 2.6 && (d.id !== 'vault')) { d.want = 1; d.nearT = 2.5; } }
@@ -393,6 +394,8 @@ export class Banks {
             }
             return t0 < t1;
         };
+        if (t.u > u0 && t.u < u1 && t.v > v0 && t.v < v1) return null;          // (a goal inside the walls: the doors' ways, not this)
+        if (q.v < 0.3 && q.u > L.uL - 0.5 && q.u < L.uR + 0.5) return null;          // (in front of the building: the street door is straight ahead)
         if (!hits(q.u, q.v, t.u, t.v)) return null;
         const m = 1.4, cs = [[L.uL - m, -m], [L.uR + m, -m], [L.uL - m, L.D + m], [L.uR + m, L.D + m]];
         let best = null, bd = 1e9, near = null, nd = 1e9;
