@@ -357,7 +357,7 @@ export class Achieve {
         body.innerHTML = h + '</div>';
     }
 
-    // The phone's Stats app gets two rows on top: Achievements and Statistics.
+    // The phone's Stats app gets two rows at the bottom: Achievements and Statistics.
     phoneHook() {
         const ph = this.game.phone;
         if (!ph || !ph.apps) return;
@@ -366,6 +366,8 @@ export class Achieve {
         app._achWrap = true;
         const open = app.open, self = this;
         app.open = (s) => {
+            // (after the app's own screen: "Save now" stays the first row)
+            const r0 = open(s);
             const mk = (title, sub, fill) => {
                 const r = document.createElement('div');
                 r.className = 'ph-item ph-row';
@@ -377,7 +379,7 @@ export class Achieve {
             };
             mk('Achievements', `${self.count()} of ${ACHIEVEMENTS.length} unlocked`, (el) => { self.phoneList(el); return null; }).dataset.act = 'achievements';
             mk('Statistics', 'Distances, money, police and more', (el) => { self.phoneStats(el); return null; }).dataset.act = 'statistics';
-            return open(s);
+            return r0;
         };
     }
     phoneStats(el) {
