@@ -72,6 +72,21 @@ thing on offer (G), and both sticks pressed together put the hands up. On a job 
 Four", the right stick held in (R3, on foot) opens the crew's orders menu and the right
 stick points.
 
+<!-- ROUND 12 CONTROLLER AND LOGOS (sbs-r12-input) -->
+**Round 12: the controller and logos on clothes.** Every pad button and every key can be
+moved in Settings, Controller (a move is a swap, saved with the settings); the same tab
+chooses the button icons (automatic from the pad's name, Xbox or PlayStation), vibration and
+its strength, aim assist (off, light, standard: a pad only, only while aiming), look speed,
+dead zone and inverted look. Prompts show key caps or the pad's buttons, whichever was used
+last. New on the pad: B held gives up (X) and swims down, L3 in a car looks back, d-pad left
+held is the grenade, d-pad right held the minimap zoom, X held is E held. The photo mode
+reads `game.input.photo` (see the top of `core/input.js`). Clothes bought in the shops show
+their brand's mark on the chest, a wordmark on the back, the mark on a cap or beanie, on
+each shoe and a tab on jeans; townsfolk wear brands by their job (`game/clothlogos.js`: one
+1024 x 1024 atlas, one draw call, faded out by 22 m). Tests: `web/test/gamepad.mjs`,
+`web/test/logos.mjs`.
+<!-- /ROUND 12 CONTROLLER AND LOGOS -->
+
 ## What is in it
 
 | Part | What there is |

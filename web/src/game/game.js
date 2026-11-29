@@ -63,7 +63,8 @@ import { installSkills } from './skills.js';         // skills that grow with us
 import { installSideLife } from './sidelife.js';     // beach, street life, odd jobs, off-road park, raceway (sidelife.js)
 import { installStreetEvents } from './events/index.js';   // SBS r11 street events: random events round the player, reputation (events/)
 import { installStyle } from './style.js';
-import { installClothLogos } from './clothlogos.js';      // ROUND 12 LOGOS: brand logos on worn clothes       // clothes shops, barbers, tattoo parlours; what the four own and wear
+import { installClothLogos } from './clothlogos.js';
+import { installPadUi } from '../ui/padui.js';      // ROUND 12 CONTROLLER      // ROUND 12 LOGOS: brand logos on worn clothes       // clothes shops, barbers, tattoo parlours; what the four own and wear
 import { installStores } from './stores.js';     // the real stores: Walmart, Target, Publix, Best Buy ... (stores.js, data/chains.js)
 import { installSocial } from './social/social.js';     // viral clips, the feed, fame, the news
 import { CATS } from '../ui/maps.js';
@@ -328,6 +329,7 @@ export class Game {
         installSlowMo(this);      // SLOW-MOTION MOMENTS: big moments slow the world (slowmo.js)
         installCrewCall(this);    // CREW HEIST CALLS: call people in for a crew heist, its labels (crewcall.js)
         installStreetEvents(this); // SBS r11: street events and reputation (events/; after the jobs, phone, social and stores it hooks into)
+        installPadUi(this);       // ROUND 12 CONTROLLER: button prompts, the Controller settings, vibration, aim assist (ui/padui.js)
         this.applyLevel();
     }
 
