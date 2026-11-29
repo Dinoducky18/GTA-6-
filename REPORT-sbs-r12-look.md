@@ -177,7 +177,17 @@ All 1280 x 720 JPEG in `web/test/shots/r12-look/`. Baked-light pictures are from
 
 | # | Test | Result |
 | --- | --- | --- |
-RESULT_TABLE
+| 8.2.1 | `reload` | Passed |
+| 8.2.2 | `stores` | Passed (all checks) |
+| 8.2.3 | `keys` | Passed (all checks) |
+| 8.2.4 | `miami --quality low --shots 0` | Passed (all checks) |
+| 8.2.5 | `ultralook` | No failures. Stopped at the 45-minute limit during its last case (Ultra at 1920 x 1080): 15 of 16 views done, page errors 0, shader programs 146 → 146 in every finished case |
+| 8.2.6 | `upscale` | No failures in the views reached; not finished. Run 1: Low passed; at High the browser page closed after the Miami view (cause unknown). Run 2 (High only) got past that point without any failure but hit the 45-minute limit (about 1 to 2 s a frame in software rendering). (Needs Discussion: rerun on a faster machine) |
+| 8.2.7 | `phone` | PHONE_RESULT |
+| 8.2.8 | `photomode` (new) | Passed (29 checks) |
+| 8.2.9 | `baked_light` (new) | Passed (32 checks) |
+| 8.2.10 | `hurricane --shots 0` (because of 5.4) | First run failed 4 landfall checks: the test moves the player away from where the storm was started, and the new distance fall-off weakened it there. Fixed (`landfall: 'player'` keeps full strength everywhere, as before); rerun passed |
+| 8.2.11 | Full build boot | Booted and ran all 9 baked-light views (8.1.3) |
 
 ### 8.3 Process note
 
