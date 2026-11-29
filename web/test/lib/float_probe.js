@@ -295,7 +295,7 @@
             if ((o.ox - cx) ** 2 + (o.oz - cz) ** 2 > R * R) return;
             if (!Number.isFinite(o.base)) return;
             // (round 12: the player on foot and what they hold, whatever mesh draws it: excluded by name before, now by place too)
-            if (g.player && g.player.pos && g.mode === 'foot' && Math.hypot(o.cx - g.player.pos.x, o.cz - g.player.pos.z) < 1.0) return;
+            if (g.player && g.player.pos && g.mode === 'foot' && Math.hypot(o.cx - g.player.pos.x, o.cz - g.player.pos.z) < 2.0) return;
             const gp = FP.gapOf(o);
             const t = tot[name] || (tot[name] = { n: 0, float: 0, floatL: 0, floatD: 0, sink: 0, max: 0 });
             t.n++;
@@ -352,6 +352,9 @@
             if (FP.playerMeshes.has(m)) return;
             // (a figure pool's mesh, whoever keeps it: its boxes carry the figures' aFx attribute, game/figure.js)
             if (m.isInstancedMesh && m.geometry && m.geometry.attributes.aFx) return;
+            // (round 12: a car body drawn by a car instancer (carinst.js: aState, aWear): its wheels are another mesh, so its lowest point is
+            // the body's clearance (12 to 26 cm); how cars stand is measured by cars_ground.mjs. The far stand-ins (one box) are still measured.)
+            if (m.isInstancedMesh && m.geometry && m.geometry.attributes.aState && m.geometry.attributes.aWear && !/imp/.test(FP.owner.get(m) || '')) return;
             if (FP.vehicleRoots && (() => { for (let p = m; p; p = p.parent) if (FP.vehicleRoots.has(p)) return true; return false; })()) return;
             const geo = m.geometry;
             if (!geo || !geo.attributes.position) return;
