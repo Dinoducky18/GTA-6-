@@ -44,6 +44,7 @@
 // materials (the sea) use NH_BRDF_GLSL, the same functions without three.js around them.
 
 import * as THREE from 'three';
+import { POTATO } from '../core/edition.js';
 
 // Uniforms shared by every material that adopts the chunk (one object each: updating a
 // value here updates all of them).
@@ -70,6 +71,15 @@ vec3 nhSpecularGGX(vec3 N, vec3 V, vec3 L, vec3 f0, float f90, float roughness) 
     vec3 H = normalize(L + V);
     float NoL = clamp(dot(N, L), 0.0, 1.0), NoV = clamp(dot(N, V), 0.0, 1.0), NoH = clamp(dot(N, H), 0.0, 1.0), VoH = clamp(dot(V, H), 0.0, 1.0);
     return nhF_Schlick(f0, f90, VoH) * (nhV_Smith(alpha, NoL, NoV) * nhD_GGX(alpha, NoH));
+}
+// (round 15) a cheap highlight for weak graphics chips (the Mini edition): Blinn-Phong with
+// the exponent that matches the roughness, normalised, Schlick Fresnel on the half vector
+vec3 nhSpecularCheap(vec3 N, vec3 V, vec3 L, vec3 f0, float roughness) {
+    vec3 H = normalize(L + V);
+    float a2 = max(roughness * roughness * roughness * roughness, 0.0016);
+    float n = 2.0 / a2 - 2.0;
+    float NoH = clamp(dot(N, H), 0.0, 1.0);
+    return nhF_Schlick(f0, 1.0, clamp(dot(V, H), 0.0, 1.0)) * (0.31830988618 * (n * 0.5 + 1.0) * pow(NoH, n) * 0.25);
 }
 // how much of the environment a surface of this roughness reflects towards the eye,
 // as a scale and a bias on its head-on reflectance (the split-sum integral, fitted)
@@ -130,10 +140,13 @@ float computeSpecularOcclusion( const in float dotNV, const in float ambientOccl
 void RE_Direct_NH( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
     float NoL = saturate( dot( geometryNormal, directLight.direction ) );
     vec3 irradiance = NoL * directLight.color;
+    ${POTATO ? /* glsl */`
+    // (round 15, Mini: a Blinn-Phong highlight of the same width stands in for the full microfacet lobe)
+    vec3 spec = nhSpecularCheap( geometryNormal, geometryViewDir, directLight.direction, material.specularColor, material.roughness );` : /* glsl */`
     vec3 spec = nhSpecularGGX( geometryNormal, geometryViewDir, directLight.direction, material.specularColor, material.specularF90, material.roughness );
     // light that bounced between facets before leaving is not lost (rough metals stay bright)
     vec2 dfg = nhEnvBRDF( saturate( dot( geometryNormal, geometryViewDir ) ), material.roughness );
-    spec *= 1.0 + material.specularColor * ( 1.0 / max( dfg.x + dfg.y, 0.1 ) - 1.0 );
+    spec *= 1.0 + material.specularColor * ( 1.0 / max( dfg.x + dfg.y, 0.1 ) - 1.0 );`}
     float through = 1.0;
     ${o.flake ? /* glsl */`
     if ( material.flake > 0.0 ) {
@@ -216,8 +229,13 @@ const maps = (o) => /* glsl */`
     #endif
 #endif
 #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+    ${POTATO ? /* glsl */`
+    // (round 15, Mini: one look into the environment map instead of two or three: the reflection is
+    // the sky's average light, tinted by the material's reflectance below; no sharp mirror image)
+    radiance += iblIrradiance * RECIPROCAL_PI;
+    ${o.coat ? 'clearcoatRadiance += iblIrradiance * RECIPROCAL_PI;' : ''}` : /* glsl */`
     radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );
-    ${o.coat ? 'if ( material.coat > 0.0 ) clearcoatRadiance += getIBLRadiance( geometryViewDir, material.coatNormal, material.coatRoughness );' : ''}
+    ${o.coat ? 'if ( material.coat > 0.0 ) clearcoatRadiance += getIBLRadiance( geometryViewDir, material.coatNormal, material.coatRoughness );' : ''}`}
 #endif
 ${o.planar ? /* glsl */`
 if ( nhPlanar > 0.0 && nhPlanarK.y > 0.0 ) {
@@ -252,4 +270,26 @@ export function adoptPbr(sh, o = {}) {
     if (o.wet) sh.uniforms.nhWeather = PBR_UNIFORMS.nhWeather;
     if (o.planar) { sh.uniforms.nhPlanarMap = PBR_UNIFORMS.nhPlanarMap; sh.uniforms.nhPlanarMatrix = PBR_UNIFORMS.nhPlanarMatrix; sh.uniforms.nhPlanarK = PBR_UNIFORMS.nhPlanarK; }
     return true;
+}
+
+// (round 15) The Mini edition (POTATO): three.js's own physical lighting made cheaper too, for the
+// standard materials that keep it (props, terrain, kit pieces): the same Blinn-Phong highlight in
+// place of the GGX lobe, and the environment map read once (its average light) instead of twice.
+if (POTATO) {
+    const C = THREE.ShaderChunk;
+    const lp = C.lights_physical_pars_fragment, call = 'BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material )';
+    if (lp.includes(call) && lp.includes('void RE_Direct_Physical')) {
+        C.lights_physical_pars_fragment = lp
+            .replace('void RE_Direct_Physical', `${NH_BRDF_GLSL}
+vec3 nhSpecularCheapStd(vec3 N, vec3 V, vec3 L, vec3 f0, float roughness) {
+    vec3 H = normalize(L + V);
+    float a2 = max(roughness * roughness * roughness * roughness, 0.0016);
+    float n = 2.0 / a2 - 2.0;
+    return nhF_Schlick(f0, 1.0, clamp(dot(V, H), 0.0, 1.0)) * (0.31830988618 * (n * 0.5 + 1.0) * pow(clamp(dot(N, H), 0.0, 1.0), n) * 0.25);
+}
+void RE_Direct_Physical`)
+            .replace(call, 'nhSpecularCheapStd( geometryNormal, geometryViewDir, directLight.direction, material.specularColor, material.roughness )');
+    }
+    const lm = C.lights_fragment_maps, ibl = 'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );';
+    if (lm.includes(ibl)) C.lights_fragment_maps = lm.replace(ibl, 'radiance += iblIrradiance * RECIPROCAL_PI;');
 }

@@ -22,6 +22,10 @@
 // raise dust) and the water level.
 
 const TAU = Math.PI * 2;
+// game hours in which the whole ground grid is brought up to date once (round 15: 4.5 real
+// seconds with the default 12-minute day; before, 1/24 of the grid ten times a second, about
+// 7,000 weather samples a second on the full map; now about 3,300, a row or two a frame)
+export const GROUND_PERIOD = 0.15;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -483,7 +487,23 @@ export class WeatherSim {
             this.fixW += clamp(this.fixTarget - this.fixW, -dtH * 2.5, dtH * 2.5);       // a change of setting takes some twenty game minutes
             if (this.fixTarget <= 0 && this.fixW <= 0) { this.fixW = 0; this.fix = null; }
         }
-        if (this.wet) this.stepGround(Math.max(1, Math.ceil(this.gh / 24)));
+        // (round 15: the ground grid by game time, not by call: the whole grid once every
+        // GROUND_PERIOD game hours, a few rows at a time; each row integrates the game time
+        // since it was last brought up to date, so the result does not depend on how often
+        // this is called. Before, every call stepped 1/24 of the grid whatever the time.)
+        if (this.wet && dtH > 0) {
+            this.rowOwed = Math.min(this.gh, (this.rowOwed || 0) + dtH / GROUND_PERIOD * this.gh);
+            if (!this.groundPumped) this.pumpGround(this.gh);
+        }
+    }
+    // Brings up to date the rows of the ground that are due, at most maxRows of them (the game
+    // calls this every frame with a small budget, so the work is spread evenly over frames
+    // instead of coming in a lump with each step; set groundPumped to say it does).
+    pumpGround(maxRows) {
+        if (!this.wet) return 0;
+        const rows = Math.min(maxRows, Math.floor(this.rowOwed || 0));
+        if (rows > 0) { this.rowOwed -= rows; this.stepGround(rows); }
+        return rows;
     }
     // Many hours at once (the tests, a night in hospital): steps of three game minutes.
     advance(hours, hourNow = this.hour) {

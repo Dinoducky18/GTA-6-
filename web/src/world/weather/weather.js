@@ -205,6 +205,8 @@ export class DynamicWeather {
             this.simAcc = (this.simAcc || 0) + dt; this.simH = (this.simH || 0) + dH;
             if (this.simAcc >= 0.1 || this.first) { sim.step(Math.min(this.simH, 0.05), hour); this.simAcc = 0; this.simH = 0; this.readDue = true; }
         }
+        // (round 15: the ground grid a row or two every frame, by the game time owed: sim.pumpGround)
+        if (sim.wet) { sim.groundPumped = true; const owed = sim.rowOwed || 0; sim.pumpGround(owed > sim.gh * 0.5 ? Math.ceil(owed) : owed > 3 ? 2 : 1); }
         // (and what is read at the camera: when the sim moved or every few frames as the camera moves)
         this.readT = (this.readT || 0) + dt;
         if (this.readDue || this.first || this.readT >= 0.1 || dt <= 0) { this.read(this.readT || dt, camPos, hour); this.readT = 0; this.readDue = false; }
