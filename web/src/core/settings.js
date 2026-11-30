@@ -122,7 +122,7 @@ export const DEFAULTS = {
     bloom: 'auto',         // 'auto' | 'on' | 'off'
     fxaa: 'auto',          // 'auto' | 'on' | 'off'
     reflections: 'auto',   // 'auto' | 'planar' | 'env'
-    upscaling: 'auto',     // (round 9) temporal upscaling: 'auto' (the level's) | 'off' | 'quality' | 'balanced' | 'performance' (render/taa.js)
+    upscaling: 'auto',     // (round 9) temporal upscaling: 'auto' (the level's) | 'off' | 'quality' | 'balanced' | 'performance' (render/taa.js) | (round 15) 'sharp' (edge-adaptive, no temporal pass)
     motionFx: true,        // vignette and colour fringes at speed
     lensDrops: true,       // rain drops on the lens (where the quality level has them)
     grain: false,          // film grain
@@ -298,6 +298,10 @@ export function qualityOf(settings) {
     if (settings.reflections === 'planar' || settings.reflections === 'env') fx.reflections = settings.reflections;
     // ---- round 9: temporal upscaling (render/taa.js; the share comes from its table, 'auto' keeps the level's)
     if (UPSCALE_SHARE[settings.upscaling] !== undefined) fx.taa = UPSCALE_SHARE[settings.upscaling];
+    // (round 15) 'sharp': no temporal upscaling; the small picture goes up to the screen in one pass with the Mini
+    // edition's edge-adaptive resample and sharpen (render/grade.js, mode 3): the cheapest way to a clean picture
+    // on a weak laptop at Low and Medium, with no ghosting in motion
+    if (settings.upscaling === 'sharp') { fx.taa = 0; fx.potato = true; }
     // (the level's samples where it has them: High 2; none where the level does not antialias)
     fx.msaa = q.antialias ? (fx.msaa || 4) : 0;
     // (settings.fx: single entries by hand, e.g. { shadowSize: [512, 512, 512] }; the tests use it)

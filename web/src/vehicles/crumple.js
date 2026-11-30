@@ -197,6 +197,32 @@ export function crumple(car, lp, ld, impact, o) {
     CRUMPLE_STATS.rest = now() - t3;
     return d;
 }
+// (round 15) At most one fold a frame. An explosion or a pile-up crashed several cars in the same
+// physics step and each fold is a pass over every vertex of the car, its normals and its panels:
+// 15-30 ms together on a laptop. The first fold of a frame (and any fold of the player's car) is
+// done at once; the others wait their turn, one each following frame (pumpCrumples, called by the
+// game's frame), a few frames late, which cannot be seen in the dust of the crash.
+const _queue = [];
+let _folds = 0, _first = null;
+export function crumpleSoon(car, lp, ld, impact, o) {
+    if (_folds < 1 || car === _first) { _folds++; return crumple(car, lp, ld, impact, o); }
+    if (_queue.length < 24) _queue.push({ car, lx: lp.x, ly: lp.y, lz: lp.z, dx: ld.x, dy: ld.y, dz: ld.z, impact, o });
+    return 0;
+}
+// once a frame: first is the car the player is in; vehicles the cars still in the world
+export function pumpCrumples(first, vehicles) {
+    const busy = _folds > 0;
+    _folds = 0; _first = first || null;
+    if (busy) return;            // (this frame has folded a car already)
+    while (_queue.length) {
+        const q = _queue.shift();
+        if (vehicles && !vehicles.includes(q.car)) continue;
+        _folds = 1;
+        crumple(q.car, _lp.set(q.lx, q.ly, q.lz), _ld.set(q.dx, q.dy, q.dz), q.impact, q.o);
+        break;
+    }
+}
+
 // Ahead of a car's first crash, one piece per call (game/crashfx.js does it for the car the player drives, a
 // piece a frame): the copies of the glass as built, and one pass of the fold over each mesh with a depth of
 // nothing, so that the first real one does not run as cold code (it was 30 ms in the frame of the first

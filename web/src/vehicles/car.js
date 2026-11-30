@@ -13,7 +13,7 @@ import { obbVs } from '../world/collision.js';
 import { clamp } from '../core/rng.js';
 import { attachParts, updateParts, dentParts, repairParts } from './carparts.js';
 import { metaOf } from './vehiclemeta.js';
-import { crumple, repairCrumple } from './crumple.js';
+import { crumple, crumpleSoon, repairCrumple } from './crumple.js';
 import { MINI } from '../core/edition.js';
 import { fitGround, newFit, PROBE_NX, PROBE_NZ } from './groundfit.js';
 
@@ -579,7 +579,7 @@ export class Car {
         const ld = new THREE.Vector3(dx, dy, dz).applyQuaternion(inv).normalize();
         this.dent(lp, ld, amount);
         // at speed the end, the side or the roof that was hit folds as well (crumple.js)
-        if (impact > 5 && !MINI) crumple(this, lp, ld, impact, { dent: amount });      // (round 15: no crumpling in the Mini edition)
+        if (impact > 5 && !MINI) crumpleSoon(this, lp, ld, impact, { dent: amount });      // (round 15: no crumpling in the Mini edition)
     }
 
     // radius: a small sharp dent (a bullet) instead of the wide one a crash leaves

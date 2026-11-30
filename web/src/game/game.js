@@ -11,6 +11,7 @@ import { SavesScreen } from '../ui/saves.js';
 import { clamp, wrapAngle } from '../core/rng.js';
 import { ROAD_BY_ID } from '../world/plan.js';
 import { Car, flushDents } from '../vehicles/car.js';
+import { pumpCrumples } from '../vehicles/crumple.js';
 import { CameraRig } from './camera.js';
 import { Player } from './player.js';
 import { Debris } from './debris.js';
@@ -366,7 +367,7 @@ export class Game {
                 row('Sound off', toggle('soundOff'), 'No sound at all (the Mini edition).');
                 row('Minimal HUD', toggle('minimalHud'), 'Hides the minimap, the compass and the extras: money, health and the weapon stay.');
             });
-            this.halfRate = true; this.halfSys = [this.traffic, this.peds].filter(Boolean); for (const h of this.halfSys) h._lagDt = 0; }
+            this.halfRate = true; this.halfSys = [this.peds].filter(Boolean); for (const h of this.halfSys) h._lagDt = 0; }      // (r15 polish: the traffic every frame - cars moved 15 times a second at 30 fps and juddered; people walk slowly enough)
         installPadUi(this);       // ROUND 12 CONTROLLER: button prompts, the Controller settings, vibration, aim assist (ui/padui.js)
         this.applyLevel();
     }
@@ -473,7 +474,7 @@ export class Game {
         this.applySettings();
         wx.setting = held;
         // (the simulations that wait for every second frame: traffic, people on the street, animals)
-        this.halfSys = this.halfRate ? [this.traffic, this.peds, this.animals].filter(Boolean) : null;
+        this.halfSys = this.halfRate ? (knobs.rate < 1 ? [this.traffic, this.peds, this.animals] : [this.peds]).filter(Boolean) : null;      // (r15 polish: Mini on its own: the traffic every frame)
         if (this.halfSys) for (const h of this.halfSys) h._lagDt = 0;
         const hairOff = knobs.hair < 1;
         if (this.people && this.people.pool && this.people.pool.setQuality) this.people.pool.setQuality(hairOff ? 'low' : this.quality.level || this.quality.name);
@@ -1209,7 +1210,7 @@ export class Game {
         else if (this.state === 'modal' && this.modal && this.modal.update) this.updateModal(dt);
         else if (this.state === 'bodyshop') this.bodyshop.tick(dt);
         // (soft cars' bodies follow their cages a few thousand vertices a frame: vehicles/cage.js)
-        { const ct = P.now(); const did = flushDents(1, this.vehicle); if (!did || P.now() - ct < 1.5 || (this.stats.frames & 1)) flushSoftCages(this.vehicle); P.lap('car bodies', ct); }
+        { const ct = P.now(); pumpCrumples(this.vehicle, this.vehicles); const did = flushDents(1, this.vehicle); if (!did || P.now() - ct < 1.5 || (this.stats.frames & 1)) flushSoftCages(this.vehicle); P.lap('car bodies', ct); }
         this.world.update(playing ? dt * slow : this.state === 'title' || this.state === 'garage' || this.state === 'gunshop' || this.state === 'switch' || this.state === 'bodyshop' || (this.state === 'modal' && this.modal && this.modal.update) ? dt : 0, this.camera.position, this.hour, this.quality);
         pt = P.now();
         if (playing) this.updateHud(dt);

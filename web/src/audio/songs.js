@@ -23,7 +23,7 @@
 // each, made 0.8 s ahead of the clock and let go when they end). The buffers are made in small
 // pieces after start-up (Radio.later), the songs on first use, one at a time.
 
-import { makeImpulse, rng32 } from './dsp.js';
+import { sharedImpulse, rng32 } from './dsp.js';
 import { KIT_ORDER, makeSound, BASE808 } from './kit.js';
 import { NEW_STATIONS, NEW_MIX, NEW_GEN, NEW_KICK } from './songs_new.js';
 
@@ -291,7 +291,7 @@ export class Band {
         this.echoL.connect(radio.echoIn); this.echoV.connect(radio.echoIn);
         if (ctx.createConvolver) {
             const conv = ctx.createConvolver(); conv.normalize = false;
-            const imp = makeImpulse(this.sr, 1.7, 91, { rt60: 1.4, bright: 6500, dark: 2600, pre: 0.012 });
+            const imp = sharedImpulse(this.sr, 1.7, 91, { rt60: 1.4, bright: 6500, dark: 2600, pre: 0.012 });
             conv.buffer = A.buffer(imp);
             const wet = g(0.55);
             this.hallIn.connect(conv).connect(wet).connect(this.mst);

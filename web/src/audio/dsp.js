@@ -540,6 +540,17 @@ export function makeImpulse(sr, seconds, seed, opts = {}) {
     return out;
 }
 
+// (round 15) The same impulse made once and shared: the radio and every band of it ask for the same
+// reverb again and again (each station's loop for other cars' radios builds a radio of its own), and
+// one impulse is 5-20 ms of work on the main thread. The arrays returned must not be changed.
+const _impulses = new Map();
+export function sharedImpulse(sr, seconds, seed, opts = {}) {
+    const key = `${sr}|${seconds}|${seed}|${JSON.stringify(opts)}`;
+    let v = _impulses.get(key);
+    if (!v) { v = makeImpulse(sr, seconds, seed, opts); if (_impulses.size > 12) _impulses.clear(); _impulses.set(key, v); }
+    return v;
+}
+
 // Rain drops: every drop is a tiny ringing tick at its own pitch, loudness and place.
 // Events wrap round the end, so the buffer loops seamlessly. Returns [left, right].
 export function makeDroplets(sr, seconds, perSecond, seed) {

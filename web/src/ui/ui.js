@@ -225,7 +225,7 @@ export class UI {
         row('Bloom', select('bloom', ['auto', 'on', 'off'], ['By quality', 'On', 'Off']));
         row('Edge smoothing (FXAA)', select('fxaa', ['auto', 'on', 'off'], ['By quality', 'On', 'Off']));
         // ---- round 9: temporal upscaling (render/taa.js)
-        row('Upscaling', select('upscaling', ['auto', 'off', 'quality', 'balanced', 'performance'], ['By quality', 'Off', 'Quality (about 77 %)', 'Balanced (about 67 %)', 'Performance (50 %)']),
+        row('Upscaling', select('upscaling', ['auto', 'off', 'quality', 'balanced', 'performance', 'sharp'], ['By quality', 'Off', 'Quality (about 77 %)', 'Balanced (about 67 %)', 'Performance (50 %)', 'Sharp, edge-adaptive (cheapest)']),
             'The world is drawn smaller and a sharp full-size picture is rebuilt from several frames; the text and the HUD stay at full size. Lower is faster. The frame floor tries a lower level before it takes world detail away.');
         row('Wet-road reflections', select('reflections', ['auto', 'planar', 'env'], ['By quality', 'The street mirrored', 'The sky only']));
         row('Speed effects', select('motionFx', [true, false], ['On: vignette and colour fringes at speed', 'Off']));

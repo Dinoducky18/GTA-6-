@@ -22,7 +22,7 @@
 // Other cars' radios: four bars of each station are rendered once, off the main thread,
 // into a loop (makeLoops) that a nearby car plays through its own glass (ambience.js).
 
-import { makeImpulse, makeNoise, rng32 } from './dsp.js';
+import { sharedImpulse, makeNoise, rng32 } from './dsp.js';
 import { Band, SONG_STATIONS } from './songs.js';
 import { MyMusic } from './mymusic.js';
 import { MINI } from '../core/edition.js';
@@ -104,7 +104,7 @@ export class Radio {
         A.later(() => {
             if (!ctx.createConvolver) return;
             const conv = ctx.createConvolver(); conv.normalize = false;
-            conv.buffer = A.buffer(makeImpulse(ctx.sampleRate, 0.9, 77, { rt60: 0.7, bright: 7000, dark: 1800, pre: 0.006 }));
+            conv.buffer = A.buffer(sharedImpulse(ctx.sampleRate, 0.9, 77, { rt60: 0.7, bright: 7000, dark: 1800, pre: 0.006 }));
             this.room.connect(conv).connect(this.out);
         });
         this.loops = null;
@@ -398,7 +398,12 @@ export class Radio {
         if (!OAC || this.loops) return this.loops;
         const out = [];
         try {
-            for (let k = 0; k < this.loopCount(); k++) out.push(await renderLoop(this.A, k, OAC));
+            for (let k = 0; k < this.loopCount(); k++) {
+                // (round 15: one station at a time, each when the frame has time to spare: building a station's
+                // radio is a few milliseconds of main-thread work, and they came one straight after another)
+                await idleMoment();
+                out.push(await renderLoop(this.A, k, OAC));
+            }
             this.loops = out;
         } catch (e) { this.loops = null; }
         return this.loops;
@@ -579,6 +584,14 @@ export class Radio {
         this.noise(t, 0.02).connect(this.filter('bandpass', 2500, 1)).connect(this.env(t, 0.05 * v, 0.001, 0.004)).connect(g);
         f.connect(g).connect(this.amp);
     }
+}
+
+// resolves at a quiet moment of the main thread (or after a second at most)
+function idleMoment() {
+    return new Promise((res) => {
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(() => res(), { timeout: 1000 });
+        else setTimeout(res, 50);
+    });
 }
 
 // Four bars of a station (from bar eight, where the whole band plays) rendered into a
