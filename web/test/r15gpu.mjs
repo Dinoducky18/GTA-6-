@@ -1,6 +1,6 @@
 // Round 15 (polish): what the picture's cost is made of, on the software renderer.
 //
-//   NH_HTML=<file> node web/test/r15gpu.mjs [--quality high] [--view x,y,z,yaw,pitch] [--secs 4] [--shot out.png] [--only shot]
+//   NH_HTML=<file> node web/test/r15gpu.mjs [--quality high] [--view x,y,z,yaw,pitch] [--secs 4] [--shot out.png] [--only shot|base]
 //
 // With no graphics card, Chromium draws in software (SwiftShader) and the time a frame takes is
 // mostly the time the "graphics chip" would spend: per pixel and per vertex. That makes it a rough
@@ -46,6 +46,7 @@ try {
     if (arg('only') === 'shot') { await browser.close(); process.exit(0); }
     const info = await page.evaluate(() => { const i = window.__NH.renderer.info; return { calls: i.render.calls, tris: i.render.triangles, w: window.__NH.renderer.domElement.width, h: window.__NH.renderer.domElement.height }; });
     console.log(`[r15gpu] ${path.basename(html)} ${quality}: ${base.toFixed(0)} ms a frame, ${info.calls} draw calls, ${Math.round(info.tris / 1000)}k triangles, canvas ${info.w} x ${info.h}`);
+    if (arg('only') === 'base') { await browser.close(); process.exit(0); }
     // the kinds of visible objects
     const kinds = await page.evaluate(() => {
         const g = window.__NH, by = new Map();

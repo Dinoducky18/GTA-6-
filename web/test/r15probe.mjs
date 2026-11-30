@@ -1,6 +1,6 @@
 // Round 15 (polish): one measurement of a fixed drive, the same way for every edition.
 //
-//   NH_HTML=<file> node web/test/r15probe.mjs [--quality high] [--secs 20] [--after 8] [--shot out.png] [--json out.json]
+//   NH_HTML=<file> node web/test/r15probe.mjs [--quality high] [--secs 20] [--after 8] [--shot out.png] [--json out.json] [--draw 0]
 //
 // Starts the game with the self-driving car, waits `after` seconds, then for `secs` seconds
 // draws every frame and reports: the game's own perf summary (script ms by part, long
@@ -35,8 +35,10 @@ try {
     await page.click('#btn-play', { force: true, timeout: 120000 });
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 300000 });
     await page.waitForTimeout(after * 1000);
+    if (arg('draw', '1') === '0') await page.evaluate(() => { window.__noDraw = true; });
     await page.evaluate(() => {
         const g = window.__NH, R = window.__P = { allocs: [], gcs: 0, frames: 0, mw: 0, mwN: 0 };
+        if (window.__noDraw) g.noDraw = true;
         const heap = () => performance.memory.usedJSHeapSize;
         const frame = g.frame.bind(g);
         g.frame = (stamp) => {

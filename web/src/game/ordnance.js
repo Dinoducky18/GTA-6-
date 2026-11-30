@@ -27,9 +27,16 @@ import { CALIBRES } from '../data/guns.js';
 import { box, cyl, merge } from '../core/geom.js';
 import { Puffs } from './destructfx.js';
 import { HOLE } from './gunfx.js';
+import { prebuild } from '../vehicles/carprebuild.js';
 
 // How each thing behaves. energy (kJ) and radius go to destruction.blast; fuse in seconds
 // (a pair: a random fuse between them); max: how many can lie armed at once.
+// (r15 polish) A traffic car is made a physics car by a blast only when its full body is grown already
+// (vehicles/carprebuild.js; within 120 m of the camera it nearly always is). Otherwise its body was grown
+// in that frame: 70-150 ms. It is asked for at once and the car is left as it is this time.
+const URGENT = { whole: false, urgent: true };
+function bodyReady(a) { return prebuild.want(a.kind, 0, URGENT); }
+
 export const EX = {
     frag: { gun: 'm67', cal: 'frag', name: 'M67 grenade', fuse: 4.0, cook: true, energy: 560, radius: 8 },
     pipe: { gun: 'pipebomb', cal: 'pipe', name: 'Pipe bomb', fuse: [1.6, 3.4], cook: true, energy: 380, radius: 6, shrapnel: 12 },
@@ -603,11 +610,11 @@ export class Ordnance {
         if (E >= 900) {
             const reach = R * 0.5;
             for (const v of g.vehicles.slice()) { const P = v.group.position; if (Math.hypot(P.x - x, P.y - y, P.z - z) < reach + (v.hl || 2) * 0.5) blowUp(v); }
-            if (g.traffic) for (const a of g.traffic.agents.slice()) if (wrecked < 3 && Math.hypot(a.x - x, a.z - z) < reach + 1) blowUp(g.traffic.toPhysics(a, g));
+            if (g.traffic) for (const a of g.traffic.agents.slice()) if (wrecked < 3 && Math.hypot(a.x - x, a.z - z) < reach + 1 && bodyReady(a)) blowUp(g.traffic.toPhysics(a, g));
             if (g.parked && wrecked < 3) { const pc = g.parked.nearest({ x, z }, reach); if (pc) { const car = g.parked.takeOver(pc, g); car.npcBrake = true; car.controls.handbrake = 1; car.syncVisual(1, 0); blowUp(car); } }
         } else if (g.traffic) {
             // a small one: the traffic beside it stops (the cars become real and take the push next time)
-            for (const a of g.traffic.agents.slice()) if (Math.hypot(a.x - x, a.z - z) < R * 0.4) { const car = g.traffic.toPhysics(a, g); car.controls.brake = 1; car.npcBrake = true; }
+            for (const a of g.traffic.agents.slice()) if (Math.hypot(a.x - x, a.z - z) < R * 0.4 && bodyReady(a)) { const car = g.traffic.toPhysics(a, g); car.controls.brake = 1; car.npcBrake = true; }
         }
         const tCars = performance.now();
         // shrapnel: a pipe bomb throws bits of its casing
