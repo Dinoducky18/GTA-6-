@@ -19,6 +19,8 @@ import { clamp } from '../core/rng.js';
 
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
+import { prebuild } from '../vehicles/carprebuild.js';
+const BODY_URGENT = { whole: false, urgent: true };
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _f = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3();
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _muz = new THREE.Vector3(), _lo = new THREE.Vector3(), _ld = new THREE.Vector3(), _ln = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _e = new THREE.Euler(), _n = new THREE.Vector3();
@@ -743,15 +745,17 @@ export class Weapons {
         }
         if (H.kind === 'static') {
             const c = H.ref;
-            if (c.parked && g.parked && !c.parked.taken) {
+            if (c.parked && g.parked && !c.parked.taken && prebuild.want(c.parked.kind, 0, BODY_URGENT)) {
                 // a parked car becomes a real one, with a hole in it
+                // (r15 polish: only once its full body is grown - asked for at once; until then, a few frames, the
+                // bullet hits it as metal. Growing it in this frame was 50-75 ms here: the minigun's long frames)
                 const car = g.parked.takeOver(c.parked, g);
                 car.npcBrake = true; car.controls.brake = 1; car.controls.handbrake = 1;
                 car.syncVisual(1, 0);
                 this.vehicleHit(car, H, dx, dy, dz, dmg, mine);
                 return true;
             }
-            this.lastSurf = this.surf.impact(fx, this.sound, this.surf.ofStatic(H), H, dx, dy, dz, near, night);
+            this.lastSurf = this.surf.impact(fx, this.sound, c.parked ? 'metal' : this.surf.ofStatic(H), H, dx, dy, dz, near, night);
             // a wall, a window, a fuel pump: what the bullet does to it (game/destruction.js)
             if (mine && g.destruction && !c.prop && !c.tree) g.destruction.bulletHit(c, H, dx, dy, dz, dmg);
             // light street furniture is knocked over; a hydrant gushes
@@ -767,6 +771,8 @@ export class Weapons {
         if (H.kind === 'heli') { H.ref.heliHit(H, dmg, mine); return true; }
         if (H.kind === 'agent') {
             const a = H.ref;
+            // (r15 polish: as a parked car above - a traffic car whose body is not grown yet is hit as metal this time)
+            if (!prebuild.want(a.kind, 0, BODY_URGENT)) { fx.spark(H.x, H.y, H.z, H.nx || 0, H.ny || 0, H.nz || 0, 8, 11, 0.26, 0xfff3c4); this.sound.at(H).hit('metal', 0.9); return true; }      // (sparks, no hole: the car drives on)
             const car = g.traffic.toPhysics(a, g);
             car.controls.brake = 1; car.npcBrake = true;
             car.syncVisual(1, 0);

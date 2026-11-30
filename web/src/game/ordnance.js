@@ -35,7 +35,7 @@ import { prebuild } from '../vehicles/carprebuild.js';
 // (vehicles/carprebuild.js; within 120 m of the camera it nearly always is). Otherwise its body was grown
 // in that frame: 70-150 ms. It is asked for at once and the car is left as it is this time.
 const URGENT = { whole: false, urgent: true };
-function bodyReady(a) { return prebuild.want(a.kind, 0, URGENT); }
+function bodyReady(a) { return prebuild.want(a.kind, 0, URGENT); }      // (a traffic agent; a parked car is asked for the same way below)
 
 export const EX = {
     frag: { gun: 'm67', cal: 'frag', name: 'M67 grenade', fuse: 4.0, cook: true, energy: 560, radius: 8 },
@@ -364,6 +364,7 @@ export class Ordnance {
         this.coolT = Math.max(0, (this.coolT || 0) - dt);
         const t0 = performance.now();
         const playing = game.state === 'playing';
+        if (playing) this.pumpWrecks(dt, game);
         const onFoot = playing && game.mode === 'foot' && W.armed();
         // keys: N throws (the explosive in hand, or a grenade from the pocket); I sets off
         if (playing && input.consume('detonate')) this.detonate(!(input.keys && (input.keys.has('ShiftLeft') || input.keys.has('ShiftRight'))));
@@ -604,14 +605,14 @@ export class Ordnance {
         const F = g.crimes && g.crimes.fire;
         let wrecked = 0;
         const blowUp = (car) => { if (!car || car.type !== 'car' || car.wreck || wrecked >= 3) return; wrecked++; this.stats.cars = (this.stats.cars || 0) + 1; if (F) { if (!car.fire) F.igniteCar(car, by ? 'player' : null, true, 1); F.explode(car); } else { car.damage = 2; } };
-        if (opts.direct && opts.directKind === 'agent' && g.traffic && g.traffic.agents.includes(opts.direct)) blowUp(g.traffic.toPhysics(opts.direct, g));
+        if (opts.direct && opts.directKind === 'agent' && g.traffic && g.traffic.agents.includes(opts.direct)) { if (bodyReady(opts.direct)) blowUp(g.traffic.toPhysics(opts.direct, g)); else { wrecked++; this.later(opts.direct, 'agent', by); } }
         else if (opts.direct && E >= 900) blowUp(opts.direct);
         if (opts.onCar && E >= 800) blowUp(opts.onCar);
         if (E >= 900) {
             const reach = R * 0.5;
             for (const v of g.vehicles.slice()) { const P = v.group.position; if (Math.hypot(P.x - x, P.y - y, P.z - z) < reach + (v.hl || 2) * 0.5) blowUp(v); }
-            if (g.traffic) for (const a of g.traffic.agents.slice()) if (wrecked < 3 && Math.hypot(a.x - x, a.z - z) < reach + 1 && bodyReady(a)) blowUp(g.traffic.toPhysics(a, g));
-            if (g.parked && wrecked < 3) { const pc = g.parked.nearest({ x, z }, reach); if (pc) { const car = g.parked.takeOver(pc, g); car.npcBrake = true; car.controls.handbrake = 1; car.syncVisual(1, 0); blowUp(car); } }
+            if (g.traffic) for (const a of g.traffic.agents.slice()) if (wrecked < 3 && Math.hypot(a.x - x, a.z - z) < reach + 1) { if (bodyReady(a)) blowUp(g.traffic.toPhysics(a, g)); else { wrecked++; this.later(a, 'agent', by); } }
+            if (g.parked && wrecked < 3) { const pc = g.parked.nearest({ x, z }, reach); if (pc && !prebuild.want(pc.kind, 0, URGENT)) this.later(pc, 'parked', by); else if (pc) { const car = g.parked.takeOver(pc, g); car.npcBrake = true; car.controls.handbrake = 1; car.syncVisual(1, 0); blowUp(car); } }
         } else if (g.traffic) {
             // a small one: the traffic beside it stops (the cars become real and take the push next time)
             for (const a of g.traffic.agents.slice()) if (Math.hypot(a.x - x, a.z - z) < R * 0.4 && bodyReady(a)) { const car = g.traffic.toPhysics(a, g); car.controls.brake = 1; car.npcBrake = true; }
@@ -633,6 +634,34 @@ export class Ordnance {
         if (by && g.police && g.police.wanted > 0 && g.police.wanted < 3) g.police.raise(0, 3, g.playerPos(), true);
         const ms = performance.now() - t0;
         if (ms > this.stats.maxBoomMs) { this.stats.maxBoomMs = ms; this.stats.boomParts = { blast: +(tBlast - t0).toFixed(1), cars: +(tCars - tBlast).toFixed(1), kind }; }
+    }
+
+    // (r15 polish) A car a blast should wreck whose full body is not grown yet (vehicles/carprebuild.js):
+    // it is wrecked as soon as the body arrives, normally a few frames later, instead of the body being
+    // grown in the blast's frame (50-85 ms here). ref: a parked car or a traffic agent.
+    later(ref, kind, by) {
+        const L = this.pendingWrecks || (this.pendingWrecks = []);
+        if (L.length < 6 && !L.some((w) => w.ref === ref)) L.push({ ref, kind, by, t: 0 });
+    }
+    pumpWrecks(dt, g) {
+        const L = this.pendingWrecks;
+        if (!L || !L.length) return;
+        for (let i = L.length - 1; i >= 0; i--) {
+            const w = L[i];
+            w.t += dt;
+            const gone = w.kind === 'parked' ? w.ref.taken : !(g.traffic && g.traffic.agents.includes(w.ref));
+            if (gone || w.t > 4) { L.splice(i, 1); continue; }
+            if (!prebuild.want(w.ref.kind, 0, URGENT)) continue;
+            L.splice(i, 1);
+            let car;
+            if (w.kind === 'parked') { car = g.parked.takeOver(w.ref, g); car.npcBrake = true; car.controls.handbrake = 1; car.syncVisual(1, 0); }
+            else car = g.traffic.toPhysics(w.ref, g);
+            if (!car || car.type !== 'car' || car.wreck) continue;
+            this.stats.cars = (this.stats.cars || 0) + 1;
+            const F = g.crimes && g.crimes.fire;
+            if (F) { if (!car.fire) F.igniteCar(car, w.by ? 'player' : null, true, 1); F.explode(car); } else car.damage = 2;
+            break;          // (one a frame)
+        }
     }
 
     // ------------------------------------------------------------------ stun grenade

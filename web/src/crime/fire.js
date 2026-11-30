@@ -17,6 +17,13 @@ import * as THREE from 'three';
 import { ROAD_BY_ID } from '../world/plan.js';
 import { PROP, TREE } from '../world/lots.js';
 import { crackPane, detachPart, setPartOpen } from '../vehicles/carparts.js';
+import { prebuild } from '../vehicles/carprebuild.js';
+
+// (r15 polish) A parked or traffic car is made a physics car by a fire only once its full body is grown
+// (it is asked for at once; until then the car waits, a few frames). Otherwise the body was grown in that
+// frame: 50-75 ms on this machine, more on a laptop.
+const URGENT = { whole: false, urgent: true };
+const bodyReady = (kind) => prebuild.want(kind, 0, URGENT);
 
 const FLAMES = 220, NODES = 80, PETROL = 150;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler();
@@ -409,12 +416,12 @@ export class Fire {
         }
         if (game.parked && n.age > 2.5) {
             const pc = game.parked.nearest(n, R + 0.5);
-            if (pc) { pc.scorch = (pc.scorch || 0) + 0.45; if (pc.scorch > 3) { const car = game.parked.takeOver(pc, game); car.npcBrake = true; car.controls.handbrake = 1; car.syncVisual(1, 0); this.igniteCar(car, by); } }
+            if (pc) { pc.scorch = (pc.scorch || 0) + 0.45; if (pc.scorch > 3 && bodyReady(pc.kind)) { const car = game.parked.takeOver(pc, game); car.npcBrake = true; car.controls.handbrake = 1; car.syncVisual(1, 0); this.igniteCar(car, by); } }
         }
         if (game.traffic) for (const a of game.traffic.agents) {
             if ((a.x - n.x) ** 2 + (a.z - n.z) ** 2 > (R + 1.5) ** 2 || a.v > 3) continue;
             a.scorch = (a.scorch || 0) + 0.45;
-            if (a.scorch > 3) { const car = game.traffic.toPhysics(a, game); car.npcBrake = true; car.controls.brake = 1; this.igniteCar(car, by); break; }
+            if (a.scorch > 3 && bodyReady(a.kind)) { const car = game.traffic.toPhysics(a, game); car.npcBrake = true; car.controls.brake = 1; this.igniteCar(car, by); break; }
         }
         // street furniture
         for (const c of this.world.colliders.query(n.x, n.z, R + 1)) {
@@ -552,7 +559,7 @@ export class Fire {
         }
         if (g.parked && gen < 3) for (let k = 0; k < 2; k++) {
             const pc = g.parked.nearest({ x, z }, r * 0.6);
-            if (!pc) break;
+            if (!pc || !bodyReady(pc.kind)) break;
             const car = g.parked.takeOver(pc, g); car.npcBrake = true; car.controls.handbrake = 1; car.syncVisual(1, 0);
             this.igniteCar(car, by, true, gen);
         }
