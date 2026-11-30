@@ -11,6 +11,7 @@
 const VOWELS = { ah: [780, 1200, 2600], ee: [400, 2200, 2950], oh: [520, 900, 2500], ae: [700, 1700, 2600] };
 const STEP_GAIN = 0.55;
 
+import { MINI } from '../core/edition.js';
 export class Life {
     constructor(A) {
         this.A = A;
@@ -80,7 +81,7 @@ export class Life {
         // ---- birds in the trees by day, gulls over the shore, an owl at night
         const amb = A.ambience, day = 1 - amb.night, rain = w.rain || 0;
         const leafy = Math.max(amb.nature, 0.35 * (1 - amb.urban));
-        if (!A.spaces.indoor && rain < 0.3) {
+        if (!A.spaces.indoor && rain < 0.3 && !MINI) {      // (round 15: no birds or gulls in the Mini edition)
             this.birdT -= dt * (day > 0.5 ? leafy : amb.night * amb.nature * 0.08);
             if (this.birdT <= 0) {
                 this.birdT = 1.5 + 5 * A.rnd();

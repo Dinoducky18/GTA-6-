@@ -6,6 +6,7 @@
 // runs. `density` (1, or 0.5 with the settings' reduced effects) scales how many
 // particles an impact throws.
 
+import { MINI } from '../core/edition.js';
 import * as THREE from 'three';
 
 const TRACERS = 32, FLASHES = 16, PARTS = 256, SPARKS = 96, PUFFS = 48, GLOWS = 20, HOLES = 96, BLOOD = 56, CARMARKS = 20;
@@ -293,6 +294,7 @@ export class GunFx {
     // A bullet hole on something that stays where it is. kind: one of HOLE (the mark
     // differs by surface); the tint is what the surface is darkened to.
     hole(x, y, z, nx, ny, nz, size = 0.16, kind = HOLE.concrete, r = 0.1, g = 0.1, b = 0.11) {
+        if (MINI) return;       // (round 15: no bullet holes, blood or marks on cars in the Mini edition)
         const D = this.dc, i = D.nextHole;
         D.nextHole = (i + 1) % HOLES;
         this.count.hole++;
@@ -306,6 +308,7 @@ export class GunFx {
     }
     // Blood on the ground or a wall; grow > 0 makes a pool that spreads to that size.
     blood(x, y, z, nx, ny, nz, size = 0.5, grow = 0) {
+        if (MINI) return;       // (round 15: no bullet holes, blood or marks on cars in the Mini edition)
         const D = this.dc, i = HOLES + D.nextBlood;
         D.nextBlood = (D.nextBlood + 1) % BLOOD;
         this.decal(i, x, y, z, nx, ny, nz, size, 70, Math.random() * 10, 0.42, 0.03, 0.04, grow, 0);
@@ -313,6 +316,7 @@ export class GunFx {
 
     // A mark that moves with a vehicle: local point and normal in the vehicle's frame.
     carMark(vehicle, lx, ly, lz, nx, ny, nz, glass) {
+        if (MINI) return;       // (round 15: no bullet holes, blood or marks on cars in the Mini edition)
         const m = this.carMarks[this.nextCar];
         this.nextCar = (this.nextCar + 1) % CARMARKS;
         m.removeFromParent();

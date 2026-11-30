@@ -24,6 +24,12 @@ export const QUALITY = {
     high: { resScale: 1.0, shadows: true, shadowSize: 2048, shadowRange: 130, drawDistance: 1300, textureSize: 512, treeNear: 145, treeNearCap: 1500, treeFarCap: 10000, propRadius: 185, propCap: 3400, plainCap: 44000, waterDetail: 112, antialias: true, dprCap: 1 },
     ultra: { resScale: 1.0, shadows: true, shadowSize: 2048, shadowRange: 200, drawDistance: 1650, textureSize: 512, treeNear: 190, treeNearCap: 2200, treeFarCap: 13000, propRadius: 230, propCap: 4400, plainCap: 50000, waterDetail: 128, antialias: false, dprCap: 1.5 },
 };
+// (round 15, "Potato": the Mini edition's Very low draws far less - fewer trees, props and plain buildings near,
+// smaller generated textures, coarser water: about half the triangles of Very low)
+if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') Object.assign(QUALITY.verylow, {
+    drawDistance: 200, resScale: 0.5, textureSize: 128, treeNear: 0, treeNearCap: 0, treeFarCap: 0, propRadius: 32, propCap: 500, plainCap: 6000, waterDetail: 32,
+});
+
 
 // What each quality level switches on in the frame pipeline (web/src/render/). One
 // entry per pass; the player's own choices in the settings go over them (qualityOf).
@@ -62,7 +68,9 @@ export const PASSES = {
     medium: { taa: 0.67, renderScale: 0.85, pixels: 1000000, cullPx: 5, fxaa: true, ssao: 0, bloom: 4, exposure: true, cascades: 2, shadowFar: 80, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 3, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: true, lampLights: 4, envFrozen: true, moonShadows: false },
     high: { taa: 0.77, renderScale: 0.9, pixels: 1800000, msaa: 2, cullPx: 2, fxaa: true, ssao: 8, bloom: 5, exposure: true, cascades: 3, shadowFar: 140, shadowSize: [2048, 2048, 1024], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.25, reflEvery: 2, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
     ultra: { taa: 0.77, renderScale: 1.0, pixels: 2400000, cullPx: 1.5, fxaa: true, ssao: 12, bloom: 6, exposure: true, cascades: 3, shadowFar: 240, shadowSize: [4096, 2048, 2048], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
-};
+};// (round 15, "Potato": no lamp lights (each light the shader adds costs every pixel), two marker beams, a tiny probe)
+if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') Object.assign(PASSES.verylow, { lampLights: 0, beams: 2, envSize: 32, renderScale: 1, potato: true });
+
 
 // What one frame may cost at each level, everything counted (shadow cascades, the
 // wet-road mirror, the post-processing passes): what a mid-range laptop graphics chip
@@ -247,9 +255,11 @@ export function loadSettings() {
 // distance, 0.6 of the resolution, 30 frames a second, the passes off, no hurricanes or disasters. Marked as
 // chosen by hand so that the automatic settings (core/autotune.js) leave them. (Here and not imported:
 // this file imports nothing.)
-export const MINI_FORCED = { quality: 'verylow', resScale: 0.6, shadows: false, drawDistance: 350, autoRes: false, fpsCap: 30, traffic: 1, people: 1, effects: 'reduced',
+export const MINI_FORCED = { quality: 'verylow', resScale: 0.5, shadows: false, drawDistance: 200, autoRes: false, fpsCap: 30, traffic: 0.4, people: 0.4, effects: 'reduced',
     ssao: 'off', bloom: 'off', fxaa: 'off', reflections: 'env', upscaling: 'off', motionFx: false, lensDrops: false, grain: false, crashDetail: 'simple', softBody: false,
-    disasters: 'off', hurricanes: 'off' };
+    disasters: 'off', hurricanes: 'off',
+    // (round 15: one weather, no blood, no music or radio, no spoken voices (subtitles stay), lettering instead of logos)
+    weather: 'clear', blood: false, music: 0, voices: 0, logos: false };
 export function miniSettings(out) {
     Object.assign(out, MINI_FORCED);
     out.manual = { ...(out.manual || {}), quality: true, resScale: true, shadows: true, drawDistance: true, traffic: true, people: true, effects: true, autoRes: true };

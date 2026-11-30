@@ -254,6 +254,16 @@ export const GUNS = [
         mesh: { t: 'satchel' } },
 ];
 
+// (round 15, the owner's decision for the Mini edition: one gun of each kind - the first of its class on the weapon
+// wheel - and no minigun. The tools (petrol can, lighter, spray can, lock picks) stay: the crimes use them. Saves that
+// hold a gun no longer in the list load without it: game/loadout.js load() drops what the catalogue does not know.)
+export const MINI_GUN_CLASSES = ['pistol', 'smg', 'shotgun', 'rifle', 'sniper', 'lmg', 'launcher', 'explosive'];
+if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') {
+    const keep = new Set();
+    for (const c of MINI_GUN_CLASSES) { const g = GUNS.find((x) => x.cls === c && x.id !== 'minigun'); if (g) keep.add(g.id); }
+    for (let i = GUNS.length - 1; i >= 0; i--) if (GUNS[i].cls !== 'tool' && !keep.has(GUNS[i].id)) GUNS.splice(i, 1);
+}
+
 export const GUN_BY_ID = Object.create(null);
 for (const g of GUNS) GUN_BY_ID[g.id] = g;
 

@@ -28,7 +28,7 @@ import { loadMiami } from './miami/region.js';
 import { DISTRICT_NAMES, LANDMARKS, COUNTY_NAMES } from '../data/miami.js';
 import { swampMask, marshHeight, US41, isLevee, CANAL } from './everglades/swamp.js';
 import * as KP from './keys/keysplan.js';
-import { MINI } from '../core/edition.js';
+import { MINI, MINI_ISLE } from '../core/edition.js';
 
 export const D = {
     DOWNTOWN: 0, HARBORSIDE: 1, BOARDWALK: 2, OLD_QUARTER: 3, SUNSET_HILLS: 4, RUSTBELT: 5, AIRFIELD: 6, PINE_RIDGE: 7,
@@ -128,7 +128,7 @@ for (const [k, m] of MIAMI_DISTRICTS.entries()) {
 // it reaches past the Miami quarter, south of the Keys, now)
 // (MINI: the old island and a ring of its sea only, about a tenth of the land; the corners stay on the
 // full map's 256 m lattice, so the 16 m and 4 m grids line up as they do in the other editions)
-export const WORLD = MINI ? { x0: -2960, z0: -2288, x1: 2960, z1: 2424, cell: 4 } : { x0: -6800, z0: -10480, x1: 6800, z1: 14200, cell: 4 };
+export const WORLD = MINI ? { x0: -1168, z0: -240, x1: 880, z1: 1808, cell: 4 } : { x0: -6800, z0: -10480, x1: 6800, z1: 14200, cell: 4 };
 const KEYS_Z1 = 6000;     // (where the Keys' sea ended: the coarse terrain is not worked out beyond it)
 export const HM_NX = Math.round((WORLD.x1 - WORLD.x0) / WORLD.cell) + 1;
 export const HM_NZ = Math.round((WORLD.z1 - WORLD.z0) / WORLD.cell) + 1;
@@ -296,7 +296,12 @@ export class Plan {
         const u = Math.abs(wx) / ISLAND.a, v = Math.abs(wz) / ISLAND.b;
         const n = 2.7;
         const r = Math.pow(Math.pow(u, n) + Math.pow(v, n), 1 / n);
-        return (1 - r) * ISLAND.b;
+        const io = (1 - r) * ISLAND.b;
+        if (!MINI) return io;
+        // (round 15, the Mini edition: 1 km x 1 km of Downtown; the coast is cut to the box, a little ragged)
+        const B = MINI_ISLE;
+        const box = Math.min(x - B.x0, B.x1 - x, z - B.z0, B.z1 - z) + 25 * fbm2(x / 220, z / 220, 3, s + 91);
+        return Math.min(io, box);
     }
     // The same for the land north of it: a rounded block with a ragged coast, the river
     // and its lake cut into it.
@@ -583,7 +588,8 @@ export class Plan {
         }
         // The city at 8 m, as it was built when it was the whole map (blended in at the edge).
         {
-            const R = { x0: -2192, x1: 2192, z0: -1592, z1: 1592 };
+            // (round 15: the Mini edition's world is smaller than this region: the region is its world, on the same lattice)
+            const R = MINI ? { x0: WORLD.x0, x1: WORLD.x1, z0: WORLD.z0, z1: WORLD.z1 } : { x0: -2192, x1: 2192, z0: -1592, z1: 1592 };
             const st = 2, i0 = (R.x0 - WORLD.x0) / WORLD.cell, j0 = (R.z0 - WORLD.z0) / WORLD.cell;
             const nx = (R.x1 - R.x0) / WORLD.cell + 1, nz = (R.z1 - R.z0) / WORLD.cell + 1;
             const fx = (nx - 1) / st + 1, fz = (nz - 1) / st + 1;

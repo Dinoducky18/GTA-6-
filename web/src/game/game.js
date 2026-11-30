@@ -2,6 +2,8 @@
 // physics step and interpolation, the player in and out of vehicles, and the systems
 // that make Port Meridian live.
 
+import { potatoTick } from '../render/potato.js';
+import { POTATO } from '../core/edition.js';
 import * as THREE from 'three';
 import { installMiami } from '../data/miami_apply.js';     // the city is Miami: the names in every text (data/miami.js); first, before the texts are read
 import { qualityOf, saveSettings, saveGame, loadGame, hasSave, storageErrorText, QUALITY, listSaves, importSave } from '../core/settings.js';
@@ -82,6 +84,8 @@ import { installMiniEdge } from './miniedge.js';    // sbs-mini: the systems the
 
 const WAKE_WANT = { whole: false, urgent: true };
 const FIXED = 1 / 120;
+// (round 15: the Mini edition steps the cars at 60 Hz - half the work; 30 Hz is too coarse for the suspension)
+const STEP = typeof window !== 'undefined' && window.__NH_EDITION === 'mini' ? 1 / 60 : FIXED;
 const _look = new THREE.Vector3(), _hp = new THREE.Vector3(), _ht = new THREE.Vector3();
 const CRASH_STEPS = 3;      // (round 12: the same just after the player's crash, see the frame)
 const MAX_STEPS = 10;       // physics steps a frame can catch up: below 12 fps the game slows down rather than doing ever more work per frame
@@ -295,6 +299,13 @@ export class Game {
         installPeople(this);      // figures and animations for everyone (people.js)
         installCrashFx(this);     // flying pieces, glass and lamps of soft bodies, the engine, the crunch (crashfx.js)
         installBuildings(this);   // every building can be entered and destroyed (buildings.js)
+        // (round 15, the Mini edition: no crash physics - buildings and walls are not damaged, nothing falls, no debris)
+        if (MINI && this.destruction) {
+            // (the blast itself stays: it still throws and hurts people and cars; only what it does to buildings goes)
+            const D = this.destruction, no = () => false;
+            for (const k of ['crash', 'bulletHit', 'smash', 'vehicleBreak', 'vehicleBroke', 'ignite', 'breakGlass', 'breakDoor', 'crashStep', 'stepFire']) if (typeof D[k] === 'function') D[k] = no;
+            D.damageAt = () => ({ buildings: 0, sections: 0, panes: 0, collapsed: 0 });
+        }
         if (!miniOff('venues')) installVenues(this);      // the going-out places are rooms with their games (venues.js)
         installWeather(this);     // what the weather does in play, and the disasters (game/weather/, game/disasters/)
         this.vehicleCollisions = () => { collideVehicles(this); this.traffic.wakeTouched(this); };
@@ -315,21 +326,21 @@ export class Game {
         };
         installCrimes(this);      // crimes, witnesses, fire, the record (crime/crimes.js)
         installRoster(this);      // the four playable characters (roster.js)
-        installStyle(this);       // their clothes, hair and tattoos, and the shops that sell them (style.js)
-        installClothLogos(this);  // ROUND 12 LOGOS: brand logos on what people wear (clothlogos.js)
+        if (!MINI) installStyle(this);       // their clothes, hair and tattoos, and the shops that sell them (style.js; not in Mini)
+        if (!MINI) installClothLogos(this);  // ROUND 12 LOGOS: brand logos on what people wear (clothlogos.js; not in Mini)
         installStores(this);      // the real stores and their catalogues (stores.js)
         installMapPlaces(this);   // round 14: hospitals and police stations on the maps (mapplaces.js)
-        installGlass(this);       // windows that crack and shatter (glass.js)
+        if (!MINI) installGlass(this);       // windows that crack and shatter (glass.js; not in the Mini edition)
         installDeaths(this);      // dying by cause, taking cover from gunfire (deaths.js)
-        installRagdolls(this);    // bullets and blasts push the bodies that fall (ragdollhooks.js)
-        installReloads(this);     // reloads, drawing and holstering, recoil, limping, falls (reloads.js)
+        if (!MINI) installRagdolls(this);    // bullets and blasts push the bodies that fall (ragdollhooks.js; Mini: a plain fall)
+        if (!MINI) installReloads(this);     // reloads, drawing and holstering, recoil, limping, falls (reloads.js; Mini: a plain timer)
         if (!miniOff('animals')) installAnimals(this);     // animals, placed by rule round the player (world/animals/)
         if (!miniOff('hunting')) installHunting(this);     // hunting cabins in the forests (hunting.js)
         installMissions(this);    // missions, heists and the story (missions/missions.js)
-        installVoiceLines(this);  // what people and the police say (voicelines.js, audio/speech.js)
+        if (!MINI) installVoiceLines(this);  // what people and the police say (voicelines.js, audio/speech.js; Mini: subtitles only)
         installPhone(this);       // the phone: T (phone.js, phone/)
         if (!miniOff('photomode')) installPhotoMode(this);   // PHOTO MODE (round 12): F2 or the phone's Photo Mode app (photomode.js)
-        installProperty(this);    // homes and businesses to buy (property.js)
+        if (!MINI) installProperty(this);    // homes and businesses to buy (property.js; not in Mini)
         if (!miniOff('jobs')) installJobs(this);        // the service jobs and the street encounters (jobs.js, encounters.js)
         installMiami(this);       // the Miami names on the places other systems named (data/miami_apply.js)
         if (!miniOff('social')) installSocial(this);      // people film what the player does: clips, the feed, fame, the news (social/)
@@ -346,8 +357,16 @@ export class Game {
         // ---- end WAVE C STORY
         if (!miniOff('streetevents')) installStreetEvents(this); // SBS r11: street events and reputation (events/; after the jobs, phone, social and stores it hooks into)
         installHeat(this);        // SBS r12 POLICE HEAT: heat per county and investigations (heat.js; after the crimes, missions, phone, business and street events it hooks into)
-        installAchieve(this);     // SBS r14 ACHIEVEMENTS: statistics, achievements, their screens (achieve.js; after everything it reads)
+        if (!MINI) installAchieve(this);     // SBS r14 ACHIEVEMENTS: statistics, achievements, their screens (achieve.js; after everything it reads; not in Mini)
         if (MINI) installMiniEdge(this);    // sbs-mini: the edge of the island's sea (miniedge.js)
+        // (round 15, the Mini edition: no police helicopter, one fixed midday, the page marked for its CSS (no big map))
+        if (MINI) { if (this.crimes && this.crimes.response) this.crimes.response.setHelicopter('off'); this.hour = 13; document.body.classList.add('mini');
+            // (round 15: two settings of the Mini edition's own: no sound at all, and a HUD without the minimap and the extras)
+            if (this.ui && this.ui.addSettings) this.ui.addSettings(({ row, toggle }) => {
+                row('Sound off', toggle('soundOff'), 'No sound at all (the Mini edition).');
+                row('Minimal HUD', toggle('minimalHud'), 'Hides the minimap, the compass and the extras: money, health and the weapon stay.');
+            });
+            this.halfRate = true; this.halfSys = [this.traffic, this.peds].filter(Boolean); for (const h of this.halfSys) h._lagDt = 0; }
         installPadUi(this);       // ROUND 12 CONTROLLER: button prompts, the Controller settings, vibration, aim assist (ui/padui.js)
         this.applyLevel();
     }
@@ -447,7 +466,7 @@ export class Game {
         this.floorK = knobs;
         this.floorLevel = level;
         floorSettings(this.settings, knobs, this.eff, QUALITY[this.settings.quality].drawDistance);
-        this.halfRate = knobs.rate < 1;
+        this.halfRate = knobs.rate < 1 || MINI;      // (round 15: the Mini edition updates traffic and people every second frame)
         // (applySettings also puts the weather back to the player's choice: a floor step must not undo a storm
         // a mission, a disaster or a test has set)
         const wx = this.world.weather, held = wx.setting;
@@ -814,7 +833,7 @@ export class Game {
 
     onProp(col, speed, car) {
         const p = col.prop;
-        if (!p || p.broken) return;
+        if (!p || p.broken || MINI) return;       // (the Mini edition: street furniture stays put, a solid thing to hit)
         p.broken = true;
         col.alive = false;
         if (p.field) p.field.hide(p.index);
@@ -1058,6 +1077,7 @@ export class Game {
     warmShaders() {
         // the frame pipeline draws one whole frame with every pass on and everything shown:
         // the scene's programs, the shadow maps' and its own (render/pipeline.js)
+        if (POTATO) potatoTick(this.scene, 0);      // (round 15: the simple materials first, so that their programs are the ones compiled here)
         if (this.post && this.post.warmUp && !this.post.failed) { try { this.post.warmUp(this.scene, this.camera); } catch (e) { console.warn(e); } return; }
         const warm = this.post && this.post.warmTarget ? this.post.warmTarget() : null;
         const hidden = [];
@@ -1207,6 +1227,7 @@ export class Game {
         const still = this.state === 'paused' && !(this.pauseDraw > 0) && !(this.tuner && this.tuner.bench);
         if (this.pauseDraw > 0) this.pauseDraw--;
         if (this.clothLogos) this.clothLogos.update(this.camera);      // ROUND 12 LOGOS: placed on the posed figures (clothlogos.js)
+        if (POTATO) potatoTick(this.scene, this.stats.frames);      // (round 15: simple lit materials on weak laptops, render/potato.js)
         if (this.noDraw) { /* tests: the game's own code at full speed, nothing drawn */ }
         else if (still) { /* the picture on screen is still right */ }
         else if (this.post) this.post.render(this.scene, this.camera, this.world.sky.night);
@@ -1280,10 +1301,13 @@ export class Game {
         }
         // (X gives up a crime's lock, search or bar first: crime/crimes.js)
         if (this.nav.waypoint && !(this.crimes && this.crimes.busy()) && input.consume('cancel')) { this.nav.clear('player'); this.ui.toast('Waypoint cleared', { kind: 'nav', key: 'nav', secs: 2 }); }
+        if (MINI) { this.hour = 13; input.consume('earlier'); input.consume('later'); }      // (round 15: the Mini edition has one fixed midday)
+        else {
         this.hour = (this.hour + dt * (24 / (this.settings.dayMinutes * 60))) % 24;
         if (input.consume('earlier')) this.hour = (this.hour + 23) % 24;
         if (input.consume('later')) this.hour = (this.hour + 1) % 24;
-        if (input.consume('map')) { this.pause(true); return; }
+        }
+        if (input.consume('map') && !MINI) { this.pause(true); return; }      // (round 15: no full-screen map in the Mini edition)
         // N: the minimap shows 550 m across, 1.2 km, or 3.5 km (for the long roads of the counties)
         // (on foot with a grenade in the pocket N throws it, game/explosives.js: the key does not do both)
         if (input.down('KeyN') && !this._zoomHeld && !(this.mode === 'foot' && ((this.progress && this.progress.grenades > 0) || (this.ordnance && this.ordnance.canThrow())))) { this.mapZoom = this.mapZoom === 1 ? 0.45 : this.mapZoom === 0.45 ? 0.16 : 1; }
@@ -1322,14 +1346,14 @@ export class Game {
         // (a real crash of the player's car only, impact over 8 m/s: set in onCrash; a scrape along a rail does not count)
         const maxSteps = this.realTime < (this.crashStepsUntil || 0) ? CRASH_STEPS : MAX_STEPS;
         // ---- end round 12 block
-        while (this.acc >= FIXED && steps < maxSteps) {
-            for (const veh of this.vehicles) if (veh.awake !== false) veh.step(FIXED);
-            if (this.vehicleCollisions) this.vehicleCollisions(FIXED);
-            this.acc -= FIXED;
+        while (this.acc >= STEP && steps < maxSteps) {
+            for (const veh of this.vehicles) if (veh.awake !== false) veh.step(STEP);
+            if (this.vehicleCollisions) this.vehicleCollisions(STEP);
+            this.acc -= STEP;
             steps++;
         }
         if (steps >= maxSteps) this.acc = 0;
-        const alpha = this.acc / FIXED;
+        const alpha = this.acc / STEP;
         pt = P.lap('vehicle physics', pt);
         for (const veh of this.vehicles) veh.syncVisual(alpha, dt);
         pt = P.lap('vehicle visuals', pt);
@@ -1469,7 +1493,13 @@ export class Game {
         const wp = nav.waypoint, ob = nav.objective;
         ui.setCompass(this.heading, wp ? Math.atan2(wp.x - p.x, -(wp.z - p.z)) : null, ob ? Math.atan2(ob.x - p.x, -(ob.z - p.z)) : null);
         ui.setNav(nav);
-        ui.drawMinimap(p.x, p.z, this.heading, this.blips(), this.mapZoom * (this.mode === 'drive' && this.vehicle && this.vehicle.speed > 25 ? 0.75 : 1), this.police && this.police.searchCircle(), nav, this.blipVersion);
+        if (MINI) {
+            // (round 15: the Mini edition's two settings, looked at when they change)
+            const mh = !!this.settings.minimalHud, so = !!this.settings.soundOff;
+            if (mh !== this._mh) { this._mh = mh; document.body.classList.toggle('minhud', mh); }
+            if (so !== this._so) { this._so = so; if (this.audio && this.audio.setMuted) this.audio.setMuted(so); }
+        }
+        if (!MINI || (this.stats.frames % 3 === 0 && !this.settings.minimalHud)) ui.drawMinimap(p.x, p.z, this.heading, this.blips(), this.mapZoom * (this.mode === 'drive' && this.vehicle && this.vehicle.speed > 25 ? 0.75 : 1), this.police && this.police.searchCircle(), nav, this.blipVersion);
         const v = this.vehicle;
         if (this.mode === 'drive' && v) {
             ui.drawSpeedo(v.hud ? v.hud() : this.speedoOf(v));

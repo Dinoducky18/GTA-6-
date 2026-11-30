@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { buildWheel, buildCaliper } from './wheels.js';
 import { applyGlb } from './carglb.js';
 import { applySoftCage, bindSoftCage, setSmoothSkin } from './cage.js';
+import { MINI } from '../core/edition.js';
 
 const _v = new THREE.Vector3();
 
@@ -402,6 +403,7 @@ export function crackPane(car, name, level) {
 // Take a part off the car. Returns the part ({ name, pivot (an Object3D holding the
 // mesh), def.centre ... }) so that whoever knocked it off can let it fly.
 export function detachPart(car, name, ld) {
+    if (MINI) return;       // (round 15: no parts come off in the Mini edition)
     const p = car.parts && car.parts[name];
     if (!p || p.gone) return null;
     p.gone = true;

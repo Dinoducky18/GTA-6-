@@ -45,7 +45,7 @@ class Prebuild {
     start() {
         if (this.tried) return;
         this.tried = true;
-        if (!this.useWorker || !workersAllowed()) return;      // (PERF r12: core/threads.js)
+        if (!this.useWorker || !workersAllowed('car')) return;      // (PERF r12: core/threads.js)
         try {
             const src = workerSource();
             if (!src) return;

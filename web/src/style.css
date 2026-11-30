@@ -758,3 +758,5 @@ input[type=range]:focus-visible { outline: none; }
 .ach.done small { color: var(--good); }
 .achbar { display: block; height: 0.3rem; background: rgba(255,255,255,0.12); border-radius: 0.2rem; overflow: hidden; margin-top: 0.15rem; }
 .achbar i { display: block; height: 100%; background: var(--grad-sun); }
+body.mini .mapwrap { display: none !important; }      /* (round 15: no full-screen map in the Mini edition) */
+body.minhud #minimapwrap, body.minhud #mapcorner, body.minhud #compass, body.minhud #district, body.minhud #clock, body.minhud #cards, body.minhud #radio, body.minhud #toasts { display: none !important; }      /* (round 15: the Mini edition's Minimal HUD setting) */

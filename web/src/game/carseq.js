@@ -8,6 +8,7 @@
 // What counts as a crime, and when, is exactly as it was: the same calls to the police
 // at the moment the car is taken.
 
+import { MINI } from '../core/edition.js';
 import * as THREE from 'three';
 import { setPartOpen } from '../vehicles/carparts.js';
 import { hasDoors } from '../vehicles/carbody.js';
@@ -112,6 +113,7 @@ class Runner {
     toCar() { if (this.inCar) return; this.inCar = true; _v.copy(this.pos).applyMatrix4(_m2.copy(this.M).invert()); this.local.copy(_v); this.localYaw = wrapAngle(this.yaw - this.carYaw()); this.from.copy(this.local); this.fromYaw = this.localYaw; }
     toWorld() { if (!this.inCar) return; this.inCar = false; this.world(this.local, this.pos); this.pos.y = this.game.world.groundAt(this.pos.x, this.pos.z, this.pos.y + 1); this.yaw = wrapAngle(this.localYaw + this.carYaw()); }
     update(dt) {
+        if (MINI) dt *= 12;      // (round 15: getting in and out is all but instant in the Mini edition: no door animation to watch)
         if (this.over) return;
         if (!this.game.vehicles.includes(this.car)) { this.finish(true); return; }
         // the car stands still while someone is at its door (a held brake would find reverse)

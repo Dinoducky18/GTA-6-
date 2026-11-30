@@ -32,7 +32,7 @@ import { fitGround, newFit, footprintOf } from '../vehicles/groundfit.js';
 import { ROAD_BY_ID, D, DISTRICTS } from '../world/plan.js';
 import { clamp, wrapAngle } from '../core/rng.js';
 import { BrainClient } from './worker/client.js';
-import { MINI, MINI_CAPS } from '../core/edition.js';
+import { MINI, MINI_CAPS, MINI_TRAFFIC_KINDS } from '../core/edition.js';
 
 export const TRAFFIC_KINDS = ['saloon', 'hatch', 'suv', 'pickup', 'van', 'muscle', 'super', 'taxi', 'police'];
 const PAINTS = [0xc8ccd2, 0x1d1f24, 0xf2f2f0, 0x7a0e12, 0x16335f, 0x9aa3ad, 0x2c4a2f, 0xb8860b, 0x5a1d6b, 0xd65a1a, 0x0f6f8f, 0x3a3a40, 0xe8d9b0, 0x8b1a1a, 0x00abeb, 0xffc837];
@@ -178,7 +178,8 @@ export class Traffic {
             // one of the models of that kind; now and then a bus, a truck, an ambulance
             { const v = VARIANTS[kind]; if (v) kind = v[Math.floor(this.rnd() * v.length)]; }
             if (this.rnd() < 0.06 && cls.lanes > 1) kind = SERVICE[Math.floor(this.rnd() * SERVICE.length)];
-            if (this.rnd() < (this.policeShare || 0.05)) kind = 'police';      // (HEAT, round 12: game/heat.js raises the share where the heat is high)
+            if (this.rnd() < (this.policeShare || 0.05)) kind = 'police';
+            if (MINI && kind !== 'police') kind = MINI_TRAFFIC_KINDS[Math.floor(this.rnd() * MINI_TRAFFIC_KINDS.length)];      // (round 15: four shared models)      // (HEAT, round 12: game/heat.js raises the share where the heat is high)
             const ag = this.makeAgent(kind, liveryOf(kind) ?? PAINTS[Math.floor(this.rnd() * PAINTS.length)], e, dir, lane, s);
             this.agents.push(ag);
             // its bodies are grown now, off the main thread, long before it comes near

@@ -6,6 +6,7 @@
 // shooting at the police three or more; from three stars on, with guns involved, the
 // officers get out and shoot back (see officers.js) and nobody is let off with a fine.
 
+import { MINI, MINI_CAPS } from '../core/edition.js';
 import * as THREE from 'three';
 import { clamp, wrapAngle } from '../core/rng.js';
 import { prebuild } from '../vehicles/carprebuild.js';
@@ -232,6 +233,7 @@ export class Police {
     }
 
     spawnUnit(P) {
+        if (MINI && this.units.length >= MINI_CAPS.police) return null;      // (round 15: two police cars at most in the Mini edition)
         const g = this.game;
         // (the patrol car's full body is grown off the main thread: until it is there, the unit comes a little later)
         pinBody('police');

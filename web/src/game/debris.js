@@ -1,6 +1,7 @@
 // Things knocked loose: a lamp post, a bench, a bin sent tumbling by a car. Each is a
 // small rigid body that bounces, slides and settles. Hydrants gush water.
 
+import { MINI } from '../core/edition.js';
 import * as THREE from 'three';
 
 const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _a = new THREE.Vector3(), _c = new THREE.Color();
@@ -24,6 +25,7 @@ export class Debris {
     }
 
     spawn(prop, material, vel, mass) {
+        if (MINI) return;       // (round 15: no debris in the Mini edition)
         let g = this.geoCache.get(prop.geoFn);
         if (!g) { g = prop.geoFn(); this.geoCache.set(prop.geoFn, g); }
         // (drawn as an instanced mesh of one, as the props stand in their fields: the same shader programs, already

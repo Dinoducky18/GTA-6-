@@ -2,6 +2,7 @@
 // pulls back with speed), on the bonnet, and over the shoulder or through the eyes on
 // foot. All of them keep out of walls and above the ground, and shake on a crash.
 
+import { MINI } from '../core/edition.js';
 import * as THREE from 'three';
 import { clamp, damp, wrapAngle } from '../core/rng.js';
 
@@ -31,7 +32,8 @@ export class CameraRig {
         this.recover += up * 0.6;
     }
 
-    addShake(a) { this.shake = Math.min(1.5, this.shake + a * (this.shakeScale === undefined ? 1 : this.shakeScale)); }
+    addShake(a) { if (MINI) return;      // (round 15: no camera shake in the Mini edition)
+        this.shake = Math.min(1.5, this.shake + a * (this.shakeScale === undefined ? 1 : this.shakeScale)); }
 
     // Chase camera for anything with group (position, quaternion) and vel.
     vehicle(v, dt, input, fixedFov = 62) {

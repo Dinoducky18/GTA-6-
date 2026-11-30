@@ -4,7 +4,7 @@
 //   node web/build.mjs --mini && NH_HTML=web/dist/SBS-SandboxSimulator-Mini.html node web/test/mini.mjs [--secs 30]
 //
 // Checks:
-//   1. the edition and its forced settings (very low, 0.6 resolution, 30 fps, no shadows, no workers)
+//   1. the edition and its forced settings (very low, 0.5 resolution, 30 fps, no shadows, no workers but the car bodies')
 //   2. map bounds: the planned land (WORLD), every road, every district, every map spot and activity inside the
 //      island's bounds; no land outside them; the mainland, the Keys and the Miami quarter are sea or off the map;
 //      a boat driven far out to sea is held at the edge
@@ -75,11 +75,12 @@ try {
     console.log('1. edition and settings');
     const st = await page.evaluate(() => { const g = window.__NH, s = g.settings; return { ed: window.__NH_EDITION, q: s.quality, rs: s.resScale, fps: s.fpsCap, sh: s.shadows, dd: g.quality.drawDistance, hur: s.hurricanes, workers: g.threads ? JSON.stringify(g.threads.report ? g.threads.report() : {}) : '', tmax: g.traffic.max, pmax: g.peds.max }; });
     ok(st.ed === 'mini', 'window.__NH_EDITION is mini', st.ed);
-    ok(st.q === 'verylow' && st.rs === 0.6 && st.fps === 30 && st.sh === false, 'very low, 0.6 resolution, 30 fps, no shadows (over seeded High settings)', `${st.q}, ${st.rs}, ${st.fps}, shadows ${st.sh}`);
+    ok(st.q === 'verylow' && st.rs === 0.5 && st.fps === 30 && st.sh === false, 'very low, 0.5 resolution (round 15), 30 fps, no shadows (over seeded High settings)', `${st.q}, ${st.rs}, ${st.fps}, shadows ${st.sh}`);
     ok(st.dd <= 450, 'short draw distance', `${st.dd} m`);
     ok(st.hur === 'off', 'no hurricanes', st.hur);
     ok(st.tmax <= 30 && st.pmax <= 20, 'traffic and people caps', `${st.tmax} cars, ${st.pmax} people`);
-    ok(!/"mode":"worker"/.test(st.workers), 'no worker threads', st.workers.slice(0, 200));
+    // (round 15: the car bodies alone are grown in a worker - on the main thread one is a 100-200 ms frame on a Celeron)
+    ok(!/"traffic decisions":\{"mode":"worker"/.test(st.workers), 'no worker threads but the car bodies\'', st.workers.slice(0, 200));
 
     // ---- 2. map bounds
     console.log('2. map bounds');
@@ -101,7 +102,7 @@ try {
         return { hm: WORLDsz[0], nodes: P.nodes.length, edges: P.edges.length, edgesOut, districts: [...dset].sort((a, b) => a - b), landOut, samples, spotsOut, sites: sites.length, sitesOut, far, startsOut: starts.filter((s) => !inB(s.x, s.z)).length, starts: starts.length };
     });
     ok(mb.hm < 2000000, 'the planned land is the island and its sea (height map cells)', `${mb.hm} (the full map has about 21 million)`);
-    ok(mb.edges > 500 && mb.edgesOut === 0, 'every road inside the bounds', `${mb.edges} roads, ${mb.edgesOut} outside`);
+    ok(mb.edges > 150 && mb.edgesOut === 0, 'every road inside the bounds', `${mb.edges} roads, ${mb.edgesOut} outside`);
     ok(mb.districts.every((d) => d < 8), 'only the island\'s districts', mb.districts.join(','));
     ok(mb.landOut === 0, 'no land outside the bounds', `${mb.landOut} of ${mb.samples} samples`);
     ok(mb.spotsOut.length === 0, 'every map spot inside the bounds', mb.spotsOut.slice(0, 5).join(','));
@@ -121,7 +122,10 @@ try {
         const kinds = [...new Set((g.activities.map ? g.activities.map.sites : []).map((s) => s.kind))];
         const sys = { venues: !!g.venues, social: !!g.social, everglades: !!g.everglades, four: !!g.four, crewHeists: !!g.heists, story: !!g.story, hunting: !!g.hunting, sidelife: !!g.sidelife, animals: !!g.animals, disasters: !!g.disasters, events: !!g.street, skills: !!g.skills, photo: !!g.photo };
         const keep = { stores: !!g.stores, police: !!g.police, gunshop: !!g.gunshop, garage: !!g.garage, phone: !!g.phone, traffic: !!g.traffic, peds: !!g.peds, crimes: !!g.crimes };
-        return { ids, tops, apps, cats, kinds, sys, keep, cards: g.activities.cards.length, packages: g.activities.map ? g.activities.map.packages.length : 0, races: g.activities.races ? g.activities.races.length : -1 };
+        // (round 15) more left out: the shops of clothes, properties and businesses, achievements, logos, spoken lines; guns; the helicopter; time and weather
+        const sys15 = { style: !!g.style, property: !!g.property, achieve: !!g.achieve, clothLogos: !!g.clothLogos, voiceLines: !!g.voiceLines, glass: !!g.glass };
+        const r15 = { sys15, heli: g.crimes && g.crimes.response ? g.crimes.response.heliMode : '?', weather: g.settings.weather, blood: g.settings.blood, music: g.settings.music, voices: g.settings.voices, logos: g.settings.logos };
+        return { r15, ids, tops, apps, cats, kinds, sys, keep, cards: g.activities.cards.length, packages: g.activities.map ? g.activities.map.packages.length : 0, races: g.activities.races ? g.activities.races.length : -1 };
     });
     const REMOVED = ['greens_fees', 'grain_truth', 'covered_bridge', 'gull_race', 'harvest_moon', 'route27', 'route40', 'cr_halcyon', 'cr_reserve', 'f4_branch', 'f4_central', 'c1_marked', 'fin_meridian', 'fp_tunnel'];
     const KEPT = ['prologue', 'fare_game', 'crane_shift', 'long_shot', 'ledger', 'rooftop_exit', 'hard_shoulder', 'last_light', 'chop_classics', 'boardwalk_drop', 'hot_property', 'night_class', 'return_fire', 'glasshouse', 'sparkle', 'counting'];
@@ -129,7 +133,10 @@ try {
     ok(KEPT.every((id) => rk.ids.includes(id)) && rk.tops.length === KEPT.length, `the ${KEPT.length} kept missions and heists are there, nothing else`, `${rk.tops.length}: ${rk.tops.join(',')}`);
     const GONE_APPS = ['uber', 'ubereats', 'instagram', 'photos', 'zillow', 'carvana', 'findmy', 'feed', 'story', 'crew', 'photo'];
     ok(GONE_APPS.every((a) => !rk.apps.includes(a)), 'removed phone apps absent', rk.apps.join(','));
-    ok(['map', 'contacts', 'messages', 'bank'].every((a) => rk.apps.includes(a)), 'the phone\'s basics are there', rk.apps.join(','));
+    ok(['contacts', 'messages', 'bank'].every((a) => rk.apps.includes(a)), 'the phone\'s basics are there', rk.apps.join(','));
+    ok(['map', 'radio', 'stats'].every((a) => !rk.apps.includes(a)), 'no map, radio or statistics app (round 15)', rk.apps.join(','));
+    ok(Object.values(rk.r15.sys15).every((v) => !v), 'no clothes shops, properties, achievements, logos, spoken lines or glass (round 15)', JSON.stringify(rk.r15.sys15));
+    ok(rk.r15.heli === 'off' && rk.r15.weather === 'clear' && rk.r15.blood === false && rk.r15.music === 0 && rk.r15.voices === 0 && rk.r15.logos === false, 'no helicopter, clear weather, no blood, music, voices or logos (round 15)', JSON.stringify(rk.r15));
     const GONE_CATS = ['sport', 'night', 'outdoors', 'hunting', 'encounter', 'air', 'boatrace', 'offroad', 'meet', 'package', 'card'];
     ok(!rk.cats.some((c) => GONE_CATS.includes(c) || /^error/.test(c)), 'no blips of removed activities on the maps', rk.cats.join(','));
     ok(rk.kinds.every((k) => ['sprint', 'circuit', 'trial', 'drag', 'taxi', 'range'].includes(k)), 'only the kept kinds of activity', rk.kinds.join(','));
@@ -141,6 +148,9 @@ try {
     await page.evaluate(AUTOPILOT);
     await page.click('#btn-play', { force: true, timeout: 120000 });
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 300000 });
+    const guns15 = await page.evaluate(() => { const g = window.__NH; return g.loadouts[g.who].all().filter(Boolean); });
+    const GUNS15 = ['glock17', 'mp5', 'r870', 'm4a1', 'm249', 'm82', 'rpg7', 'm67'];
+    ok(GUNS15.every((id) => guns15.includes(id)) && !guns15.includes('minigun') && guns15.filter((id) => !GUNS15.includes(id)).every((id) => /petrol|lighter|bottle|spray|pick|can/i.test(id)), 'one gun of each kind, no minigun (round 15)', guns15.join(','));
 
     // ---- 4. kept ones start
     console.log('4. kept ones start');

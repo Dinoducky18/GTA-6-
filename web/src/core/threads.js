@@ -12,11 +12,12 @@
 //   if (workersAllowed()) ... new Worker(url) ...
 //   threads.add('traffic', () => ({ mode: 'worker', ms: 0.1 }));
 
-export function workersAllowed() {
+export function workersAllowed(kind = '') {
     if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined') return false;
     if (typeof window !== 'undefined' && window.__NH_NOWORKERS) return false;
-    // (the Mini edition runs everything on the main thread: each worker is a second copy of the code it needs, in memory)
-    if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') return false;
+    // (the Mini edition runs everything on the main thread: each worker is a second copy of the code it needs, in memory;
+    // round 15: except the car bodies - grown on the main thread, one is a frame of 100-200 ms on a Celeron laptop)
+    if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini' && kind !== 'car') return false;
     return true;
 }
 

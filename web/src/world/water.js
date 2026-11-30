@@ -15,6 +15,7 @@
 //                in bands that roll in, and on breaking crests when it blows
 // The interface is unchanged: WAVES, waveHeight(), Water.update(), .uniforms, .mesh, .lake.
 
+import { MINI } from '../core/edition.js';
 import * as THREE from 'three';
 import { NH_BRDF_GLSL } from '../render/pbr.glsl.js';
 import { envSampleGlsl } from '../render/envprobe.js';
@@ -162,6 +163,8 @@ export class Water {
         // the wind raises the waves and makes them steeper
         u.uAmp.value = 0.7 + weather.wind * 0.9 + (weather.mode === 'storm' ? 0.6 : 0);
         u.uChop.value = 0.75 + 0.5 * weather.wind;
+        // (round 15: the Mini edition's sea is flat and still - no waves, no time moving its pattern)
+        if (MINI) { u.uAmp.value = 0; u.uChop.value = 0; u.uTimeW.value = 0; }
         // and turns them, where the weather says which way it blows (weather.windDir, radians)
         if (typeof weather.windDir === 'number' && weather.windDir !== this.windAngle) {
             const d = weather.windDir - BASE_WIND;
@@ -328,7 +331,7 @@ void main() {
     float foam = 0.0;
     vec2 f1 = vWP.xz / 6.0 + uTimeW * 0.03, f2 = vWP.xz / 2.7 - uTimeW * 0.021;
     vec2 f1x = dFdx(f1), f1y = dFdy(f1), f2x = dFdx(f2), f2y = dFdy(f2);
-    if (depth < 1.4 || (uAmp > 0.9 && vDist < 700.0)) {
+    if ((depth < 1.4 || (uAmp > 0.9 && vDist < 700.0)) && uAmp > 0.0) {      // (round 15: no foam on the Mini edition's flat sea, uAmp 0)
         float fn = textureGrad(uNormals, f1, f1x, f1y).x;
         float fn2 = textureGrad(uNormals, f2, f2x, f2y).y;
         float band = 0.5 + 0.5 * sin(depth * 5.0 - uTimeW * 1.6 + fn * 3.0);

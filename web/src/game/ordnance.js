@@ -19,6 +19,7 @@
 //   game.ordnance.detonate(all)                        the remote: every charge, or the next sticky bomb
 //   game.ordnance.placed(ex)                           how many of a kind are lying armed
 
+import { MINI as MINI_ED } from '../core/edition.js';
 import * as THREE from 'three';
 import { gunParts, gunGeometry, gunMaterial, GUN_SCALE } from './gunmesh.js';
 import { gunOf } from './weapondata.js';
@@ -57,7 +58,7 @@ export class Ordnance {
         this.low = (game.quality && game.quality.name) === 'low';
         // meshes: the catalogue's own shapes, the launchers' rounds made here
         this.geos = {};
-        for (const k of KEYS) if (EX[k].gun) this.geos[k] = gunGeometry(gunParts(gunOf(EX[k].gun), {}));
+        for (const k of KEYS) if (EX[k].gun && gunOf(EX[k].gun)) this.geos[k] = gunGeometry(gunParts(gunOf(EX[k].gun), {}));      // (round 15: the Mini edition keeps one grenade)
         this.geos.remote = gunGeometry(gunParts({ id: '_remote', melee: true, mesh: { t: 'remote' } }, {}));
         const OL = 0x5a6248, H = [0, 0.7, 0.1, 0], HM = [0, 0.4, 0.6, 0];
         this.geos.rocket = merge([cyl(0.034, 0.5, OL, 0, 0, -0.15, H, 10, Math.PI / 2), cyl(0.05, 0.16, OL, 0, 0, 0.17, H, 10, Math.PI / 2), cyl(0.05, 0.16, OL, 0, 0, 0.33, H, 10, Math.PI / 2, 0, 0, 0.01), box(0.12, 0.004, 0.06, 0x30343a, 0, 0, -0.38, HM), box(0.004, 0.12, 0.06, 0x30343a, 0, 0, -0.38, HM)]);
@@ -559,6 +560,7 @@ export class Ordnance {
         if (W) {
             if (dist < 300) {
                 W.fx.flash(x, y + 0.3, z, 0, 1, 0, Math.min(6, R * 0.45), 0.09);
+                if (MINI_ED) { /* (round 15: the Mini edition's explosion is the flash alone - no fireball, smoke or sparks) */ } else {
                 // the fireball of its own (the destruction's flames are a small pool that burning cars may already fill):
                 // a few hot orange puffs that swell and go dark, and black smoke rising after
                 const nb = this.low ? 4 : 6;
@@ -569,6 +571,7 @@ export class Ordnance {
                 W.fx.glow(x, W.surfaceY(x, z, y + 1) + 0.05, z, 0, 1, 0, 0xfff0d0, R * 0.5, 0.35, 0.8, true, 3);      // the shock ring along the ground
                 W.fx.spark(x, y + 0.3, z, 0, 1, 0, this.low ? 8 : 16, 16, 0.6);
                 W.fx.burst(x, y + 0.2, z, 0, 1, 0, this.low ? 10 : 22, 0x2a2622, 9, 0.07, 9.8, 1.4, 1);
+                }
             }
             // a scorch where it went off: the wall it was stuck to, or the ground
             const n = opts.n;
@@ -577,7 +580,7 @@ export class Ordnance {
             else if (y - gy < 2.5) W.fx.hole(x, gy, z, 0, 1, 0, Math.min(6, R * 0.55), HOLE.asphalt, 0.03, 0.028, 0.026);
         }
         // lumps and dust from the pools
-        if (D && D.fx && dist < 200) {
+        if (D && D.fx && dist < 200 && !MINI_ED) {
             const n = this.low ? 3 : 6 + Math.round(R * 0.4);
             for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, s = 4 + Math.random() * R; D.fx.chunk(x, y + 0.3, z, 0.08 + Math.random() * 0.14, 0.06 + Math.random() * 0.1, 0.08 + Math.random() * 0.14, 0x3a3632, Math.cos(a) * s, 3 + Math.random() * R * 0.8, Math.sin(a) * s, 6 + Math.random() * 6); }
             D.fx.dust(x, y + 0.8, z, R * 0.35, this.low ? 2 : 3, 0.95);      // (dark: the fireball's own flames stay orange in front of it)

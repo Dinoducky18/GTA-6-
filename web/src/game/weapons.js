@@ -303,8 +303,16 @@ export class Weapons {
                     this.queued = false;
                     this.fire();
                     // a slow frame holds more than one round of a fast gun
+                    // (round 15, for weak laptops: the rest of the frame's rounds are counted at once and
+                    // carried by a few traced shots, each with the damage of the rounds it stands for -
+                    // the same rate and ammunition, but 3 hit tests a frame instead of up to 170)
                     this.bulk = true;
-                    for (let n = 1; n < 200 && st.auto && st.rpm >= 600 && this.cool <= 0.0001 && this.reloadT <= 0 && this.item() && this.item().mag > 0; n++) this.fire();
+                    if (st.auto && st.rpm >= 600) {
+                        const per = 60 / st.rpm, it2 = this.item();
+                        let n = 0;
+                        while (n < 5000 && this.cool <= 0.0001 && this.reloadT <= 0 && it2 && it2.mag - n > 0) { n++; this.cool = Math.min(0, this.cool) + per; }
+                        if (n > 0) this.fireBatch(n);
+                    }
                     this.bulk = false;      // (the rounds after the first in a frame count and hit, but make no flash, light or sound of their own: 10,000 a minute is 330 in a slow frame)
                     if (st.burst && this.burstLeft > 0 && --this.burstLeft === 0) this.cool += 0.16;
                 }
@@ -494,6 +502,49 @@ export class Weapons {
         this.lastShot = g.realTime;
         this.hudKey = '';
         this.noise(st);
+        if (it.mag <= 0 && this.reserve() > 0) this.startReload(0.25);
+    }
+
+    // n more rounds of a fast automatic in this frame (the cool-down is already counted): a few
+    // traced carriers share their damage; one sound, one kick, one noise
+    fireBatch(n) {
+        const g = this.game, st = this.stats, it = this.item();
+        n = Math.min(n, it.mag);
+        if (n <= 0) return;
+        it.mag -= n;
+        const cam = g.camera;
+        cam.getWorldDirection(_f);
+        _r.set(1, 0, 0).applyQuaternion(cam.quaternion);
+        _u.set(0, 1, 0).applyQuaternion(cam.quaternion);
+        this.rayStart(_o, _f);
+        this.muzzle(_muz);
+        const spread = this.spreadNow() * RAD, np = Math.max(1, st.pellets | 0);
+        const carriers = Math.max(1, Math.min(n, Math.floor(3 / np) || 1)), mul = n / carriers;
+        const heavy = st.dmg > 80;
+        let any = false;
+        this.markNow = null;
+        for (let c = 0; c < carriers; c++) for (let i = 0; i < np; i++) {
+            const a = Math.random() * Math.PI * 2, r = Math.tan(spread * Math.sqrt(Math.random()));
+            _d.copy(_f).addScaledVector(_r, Math.cos(a) * r).addScaledVector(_u, Math.sin(a) * r).normalize();
+            this.live = true;
+            const H = this.cast(_o.x, _o.y, _o.z, _d.x, _d.y, _d.z, st.range, this.hit);
+            this.live = false;
+            const far = H.kind ? H.t : Math.min(st.range, 160);
+            if (c === 0 && i === 0) this.fx.tracer(_muz.x, _muz.y, _muz.z, _o.x + _d.x * far, _o.y + _d.y * far, _o.z + _d.z * far, heavy ? 0.06 : 0.035, heavy ? 0.14 : 0.07);
+            if (H.kind) { if (this.impact(H, _d.x, _d.y, _d.z, st.dmg * mul, true)) any = true; }
+        }
+        this.shots += n;
+        if (any) {
+            const k = this.markNow || 'hit';
+            this.hitKind = k; this.hitLen = MARK[k][0]; this.hitMark = this.hitLen;
+            this.hits++; this.hitMarks++;
+        }
+        if (g.realTime - (this.lastShotSound || -1) > 0.045) { this.lastShotSound = g.realTime; this.sound.shot(voiceOf(this.gunDef), st.quiet); }
+        const kick = st.recoil * RAD * (0.7 + 0.3 * (1 - this.aim)) * Math.min(3, n) * 0.5;
+        g.rig.kick(kick, (Math.random() - 0.5) * kick * 0.7);
+        this.bloom = Math.min(4, this.bloom + st.recoil * 0.4 * Math.min(3, n));
+        this.lastShot = g.realTime;
+        this.hudKey = '';
         if (it.mag <= 0 && this.reserve() > 0) this.startReload(0.25);
     }
 

@@ -231,7 +231,7 @@ export class UI {
         row('Speed effects', select('motionFx', [true, false], ['On: vignette and colour fringes at speed', 'Off']));
         row('Rain on the lens', select('lensDrops', [true, false], ['On', 'Off']));
         row('Film grain', select('grain', [false, true], ['Off', 'On']));
-        row('Draw distance', range('drawDistance', 300, 6000, 100, (v) => (v >= 1000 ? `${(v / 1000).toFixed(1)} km` : `${v} m`)));
+        row('Draw distance', range('drawDistance', window.__NH_EDITION === 'mini' ? 150 : 300, 6000, 50, (v) => (v >= 1000 ? `${(v / 1000).toFixed(1)} km` : `${v} m`)));
         row('Traffic density', range('traffic', 0, 2, 0.1, pct));
         row('People density', range('people', 0, 2, 0.1, pct));
         row('Soft-body cars', select('softBody', [true, false], ['On: bodywork bends in crashes', 'Off: rigid cars (a crash costs no hitch on a slow processor)']));

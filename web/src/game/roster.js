@@ -29,6 +29,7 @@
 //   roster.apply(i)        switch at once, no flight, no questions (game.switchCharacter(i) asks first)
 //   game.noSwitch = 'why'  forbid switching (a mission); null allows it again
 
+import { MINI } from '../core/edition.js';
 import { Loadout } from './loadout.js';
 import { PROP } from '../world/lots.js';
 import { CharWheel } from './charwheel.js';
@@ -387,6 +388,7 @@ export class Roster {
     refusal(i, phone = false) {
         const g = this.game, W = g.weapons, pol = g.police;
         if (i === g.who) return `You are ${this.cur.name}`;
+        if (MINI) return 'One character in the Mini edition';      // (round 15: no switching)
         if (!this.chars[i]) return 'Nobody there';
         if (g.noSwitch) return typeof g.noSwitch === 'string' ? g.noSwitch : 'Not during this mission';
         if (W && W.down) return 'Not now';

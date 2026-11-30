@@ -102,7 +102,7 @@ export class Pipeline {
         const f = this.fx;
         this.ssao.samples = f.ssao || 8;
         this.ssao.near = f.contact | 0;      // (round 9) contact occlusion near the camera
-        this.on.ssao = f.ssao > 0; this.on.bloom = f.bloom > 0; this.on.exposure = !!f.exposure; this.on.fxaa = !!(f.fxaa || f.upscale); this.grade.plain = !f.fxaa;
+        this.on.ssao = f.ssao > 0; this.on.bloom = f.bloom > 0; this.on.exposure = !!f.exposure; this.on.fxaa = !!(f.fxaa || f.upscale || f.potato); this.grade.plain = !f.fxaa; this.grade.potato = !!f.potato;
         this.on.reflection = f.reflections === 'planar';
         this.on.half = this.on.bloom;
         this.on.refraction = !!f.refraction;

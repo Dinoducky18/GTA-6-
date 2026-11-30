@@ -6,6 +6,7 @@
 // The switch itself: the camera lifts off the character being left, flies up and across
 // the map and comes down on the other (about three seconds; any key or a click skips it).
 
+import { MINI } from '../core/edition.js';
 import * as THREE from 'three';
 
 const C = 320, R0 = 96, R1 = 300;
@@ -32,7 +33,7 @@ export class CharWheel {
     update(dt, input) {
         const g = this.game, s = input.state;
         const can = g.state === 'playing' && !(g.weapons && (g.weapons.down || g.weapons.wheelOpen));
-        const want = can && s.charWheel > 0.5;
+        const want = can && s.charWheel > 0.5 && !MINI;      // (round 15: one character in the Mini edition)
         if (want && !this.open) { this.open = true; this.vx = 0; this.vy = 0; this.hot = -1; this.key = ''; this.el.classList.remove('hidden'); this.palette(); }
         else if (!want && this.open) {
             this.open = false; this.el.classList.add('hidden');

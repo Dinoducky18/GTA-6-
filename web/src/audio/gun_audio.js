@@ -42,6 +42,7 @@ const SHOTS = {
     cannon: { g: 1.1, ck: 1.9, cf: 2800, bf: 420, bg: 1.0, bd: 0.14, bm: 52, bmg: 1.1, bmd: 0.38, rl: 160, rg: 0.6, rd: 1.1, act: null, casing: 'brass' },
     minigun: { g: 0.5, ck: 0.4, cf: 4400, bf: 1000, bg: 0.45, bd: 0.03, bm: 150, bmg: 0.3, bmd: 0.05, rl: 420, rg: 0.1, rd: 0.12, act: null, casing: null },
 };
+import { MINI } from '../core/edition.js';
 export const SHOT_KINDS = Object.keys(SHOTS);
 
 // What the place sends back: [delay s, level against the shot, lowpass Hz, decay s]
@@ -243,7 +244,7 @@ export class GunAudio {
     // The empty case on the ground, a fifth of a second later: brass rings three times and
     // settles; a shotgun's hull is a duller bounce. (At most one casing sound in 0.12 s.)
     casing(S, gv) {
-        if (!S.casing) return;
+        if (!S.casing || MINI) return;      // (round 15: no shell casings in the Mini edition)
         const now = this.now();
         if (now - this.lastCase < 0.12) return;
         this.lastCase = now;

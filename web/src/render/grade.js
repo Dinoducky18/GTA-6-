@@ -185,6 +185,22 @@ vec3 fin(vec3 c) { return clamp(c + (ign2(gl_FragCoord.xy) + ign2(gl_FragCoord.y
 vec4 src(vec2 uv) { return texture(tSrc, min(uv * uA.xy, uA.zw)); }
 vec3 at(vec2 t) { return texture(tSrc, min(t, uA.zw)).rgb; }
 void main() {
+    if (uMode > 2.5) {
+        // (round 15, "Potato" - the Mini edition) the small picture up to the screen in one pass, FSR 1 style: an
+        // edge-adaptive resample (two more taps along the edge, none across it, so edges come out smooth and not
+        // stair-stepped or blurred) and a contrast-adaptive sharpen clamped to the neighbours (nothing rings). 7 taps.
+        vec3 c = src(vUv).rgb, n = src(vUv + vec2(0.0, uTexel.y)).rgb, s = src(vUv - vec2(0.0, uTexel.y)).rgb;
+        vec3 e = src(vUv + vec2(uTexel.x, 0.0)).rgb, w = src(vUv - vec2(uTexel.x, 0.0)).rgb;
+        const vec3 Y = vec3(0.299, 0.587, 0.114);
+        vec2 g = vec2(dot(e - w, Y), dot(n - s, Y));
+        float gl = length(g);
+        vec3 col = c;
+        if (gl > 0.03) { vec2 d = vec2(-g.y, g.x) / gl * uTexel * 0.8; col = (c * 2.0 + src(vUv + d).rgb + src(vUv - d).rgb) * 0.25; }
+        vec3 mn = min(c, min(min(n, s), min(e, w))), mx = max(c, max(max(n, s), max(e, w)));
+        vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, 1e-3), 0.0, 1.0));
+        vec3 r = col + (c * 4.0 - n - s - e - w) * (uSharp * 1.6) * amp;
+        o = vec4(fin(clamp(r, mn, mx)), 1.0); return;
+    }
     if (uMode > 0.5) { o = vec4(fin(src(vUv).rgb), 1.0); return; }
     vec4 cm = src(vUv);
     float lM = cm.a;
@@ -363,7 +379,7 @@ export class Grade {
         // (temporal upscaling: the picture is rebuilt at the canvas's size first, then present() draws it)
         if (out && !this.taaOn) {
             const m = this.mFxaa.uniforms;
-            m.tSrc.value = this.ldr.texture; m.uA.value = this.ldr.st; m.uTexel.value.set(1 / this.ldr.w, 1 / this.ldr.h); m.uSharp.value = this.sharpen; m.uMode.value = this.plain ? 1 : 0;
+            m.tSrc.value = this.ldr.texture; m.uA.value = this.ldr.st; m.uTexel.value.set(1 / this.ldr.w, 1 / this.ldr.h); m.uSharp.value = this.potato ? Math.max(this.sharpen, 0.35) : this.sharpen; m.uMode.value = this.potato ? 3 : this.plain ? 1 : 0;
             this.fs.draw(this.mFxaa, null);
         }
     }

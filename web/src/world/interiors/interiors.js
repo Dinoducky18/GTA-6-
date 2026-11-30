@@ -28,6 +28,7 @@
 //   game.interiors.onFurnish            array of (open, storey, plan) => {} called when a storey is furnished
 //   game.interiors.onClear              array of (open, storey) => {} called when it is cleared again
 
+import { MINI } from '../../core/edition.js';
 import * as THREE from 'three';
 import { bakeShell } from '../bakelight.js';
 import { Registry, idAt } from './registry.js';
@@ -810,6 +811,7 @@ export class Interiors {
 
     // Open the buildings nearest the player, close the ones left behind.
     choose(P) {
+        if (MINI) return;       // (round 15: the Mini edition has no walk-in buildings: the stores sell from the ring at the door)
         const T = this.tier, reg = this.reg, dest = this.game.destruction;
         const cand = reg.near(P.x, P.z, T.radius + 4, this._cand || (this._cand = []));
         const scored = [];

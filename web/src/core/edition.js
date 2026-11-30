@@ -5,22 +5,29 @@
 // `if (MINI)`).
 //
 // The Mini edition:
-//   map        the old island alone (Downtown, the docks, the Boardwalk beach, the Old Quarter,
-//              Sunset Hills, the Rustbelt, the airfield and Pine Ridge), with the sea all round it:
-//              about a tenth of the land. Nothing outside MINI_BOUNDS is planned, built or loaded
-//              (no mainland counties, no Everglades, no Florida Keys, no Miami quarter).
+//   map        (round 15) 1 km x 1 km of Downtown Core and the bay's waterfront (MINI_ISLE), with the sea
+//              all round it. Nothing outside MINI_BOUNDS is planned, built or loaded; every place a
+//              mission or activity names is looked for in Downtown (MINI_DISTRICT_MAP).
 //   things     about half of the things to do are left out (MINI_OFF_SYSTEMS, MINI_MAP_KINDS)
 //   missions   about 30 % of the missions and heists (MINI_MISSIONS): the campaign "Last Light"
 //              shortened to three acts, ending with its own last mission
-//   settings   forced very low (core/settings.js MINI_FORCED): no shadows, short draw distance, 0.6 resolution,
-//              30 frames a second, few cars and people, no worker threads
+//   settings   forced very low (core/settings.js MINI_FORCED): no shadows, 200 m, 0.5 resolution with an edge-adaptive
+//              upscale and sharpen, 30 frames a second, few cars and people, no workers but the car bodies',
+//              simple lit materials (POTATO), no crash physics (no dents, parts, debris, glass, wall damage)
 
 export const EDITION = (typeof window !== 'undefined' && window.__NH_EDITION) || 'full';
 export const MINI = EDITION === 'mini';
+// (round 15) "Potato" drawing: the Mini edition is for Intel UHD 6xx laptops and Chromebooks, so it always
+// draws the cheapest way: simple lit materials (render/potato.js), no post-processing passes (the scene is
+// drawn straight to the screen), a 200 m draw distance in a thicker haze, fewer trees, props and buildings.
+export const POTATO = MINI;
 
 // The land of the Mini edition: the island and a ring of its sea (metres, game coordinates).
 // Places outside it are not made (spots, activity sites, animals...).
-export const MINI_BOUNDS = { x0: -2300, x1: 2300, z0: -1750, z1: 1750 };
+// (round 15, owner's decision: 1 km x 1 km of land - the heart of Downtown Core with the bay's waterfront; the
+// island's coast is cut to MINI_ISLE in world/plan.js, so the sea is the edge all round)
+export const MINI_ISLE = { x0: -600, x1: 400, z0: 250, z1: 1250 };
+export const MINI_BOUNDS = { x0: -700, x1: 500, z0: 150, z1: 1350 };
 export const inMini = (x, z) => x >= MINI_BOUNDS.x0 && x <= MINI_BOUNDS.x1 && z >= MINI_BOUNDS.z0 && z <= MINI_BOUNDS.z1;
 
 // The missions and heists kept (16 of 55): the story of Acts 1-4 that happens on the island, a few
@@ -50,9 +57,11 @@ export const MINI_TRUST_MISSION = 'hard_shoulder';
 
 // District kinds that are not on the island, and the island's kind that stands in for each.
 export const MINI_DISTRICT_MAP = {
-    midtown: 'downtown', towers: 'downtown', civic: 'downtown', blocks: 'old', foundry: 'industry', port: 'docks', deco: 'beach', marina: 'beach',
-    airport: 'airfield', quarry: 'industry', village: 'old', town: 'old', suburb: 'villas', golf: 'villas', farm: 'ridge', woods: 'ridge', forest: 'ridge',
-    glades: 'ridge', cypress: 'ridge', mangrove: 'beach', keytown: 'beach', keys: 'beach',
+    // (round 15: the 1 km map is Downtown alone; every other kind of place is looked for there)
+    midtown: 'downtown', towers: 'downtown', civic: 'downtown', blocks: 'downtown', foundry: 'downtown', port: 'downtown', deco: 'downtown', marina: 'downtown',
+    airport: 'downtown', quarry: 'downtown', village: 'downtown', town: 'downtown', suburb: 'downtown', golf: 'downtown', farm: 'downtown', woods: 'downtown', forest: 'downtown',
+    glades: 'downtown', cypress: 'downtown', mangrove: 'downtown', keytown: 'downtown', keys: 'downtown',
+    docks: 'downtown', beach: 'downtown', old: 'downtown', villas: 'downtown', industry: 'downtown', airfield: 'downtown', ridge: 'downtown',
 };
 
 // The things to do over the map that are kept (activities_map.js MAPKIND; about half of them).
@@ -84,8 +93,11 @@ export const miniOff = (name) => MINI && MINI_OFF_SYSTEMS.has(name);
 
 // The settings the Mini edition holds (core/settings.js): very low, whatever was saved.
 // (the settings themselves are in core/settings.js MINI_FORCED: that file imports nothing)
-export const MINI_CAPS = { traffic: 30, peds: 20 };
+// (round 15, owner's decision: at most 10 traffic cars, 10 people on foot and 2 police cars at once; traffic in 4 shared models)
+export const MINI_CAPS = { traffic: 10, peds: 10, police: 2 };
+export const MINI_TRAFFIC_KINDS = ['saloon', 'hatch', 'suv', 'van'];
 
 // The phone's apps kept (game/phone.js): the basics. Left out: Uber, Uber Eats, Instagram, Photos, Zillow, Carvana,
 // Find My (and the apps of the systems left out above: the feed, the crew, the story, street events).
-export const MINI_PHONE_APPS = new Set(['map', 'contacts', 'messages', 'jobs', 'weather', 'bank', 'camera', 'radio', 'stats', 'clock', 'settings']);
+// (round 15: no map (the full-screen map is gone), radio or statistics either)
+export const MINI_PHONE_APPS = new Set(['contacts', 'messages', 'jobs', 'weather', 'bank', 'camera', 'clock', 'settings']);
