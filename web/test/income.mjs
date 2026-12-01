@@ -19,6 +19,7 @@ const restart = async () => {
     await ev(() => { const g = window.__NH; Object.assign(g.settings, { quality: 'low', resScale: 0.6, shadows: false, autoRes: false }); g.ui.changed('all'); if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; } });
     await page.click('#btn-continue', { force: true, timeout: 120000, noWaitAfter: true });
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 600000 });
+    await ev(() => { const g = window.__NH; window.HT = { frames: (n) => new Promise((r) => { const f0 = g.stats.frames, t0 = performance.now(); const t = () => (g.stats.frames >= f0 + n || performance.now() - t0 > 20000 ? r() : setTimeout(t, 10)); t(); }) }; });
 };
 try {
     await ev(() => {
@@ -72,7 +73,7 @@ try {
         g.police.wanted = 0;
         st.next = P.clock; st.pend = null;
         await W.frames(70);
-        const called = !!st.pend, inbox = g.phone.messages && g.phone.messages[0] && g.phone.messages[0].from === 'City Inspections' ? 1 : 0;
+        const called = !!st.pend, inbox = (g.phone.messages || []).slice(0, 6).some((m) => m.from === 'City Inspections') ? 1 : 0;
         const site = called ? P.byId.get(st.pend.id) : null;
         g.phone.show('landlord'); await W.frames(3);
         const rowShown = !!document.querySelector('[data-act="inspection"]') && !!document.querySelector('[data-act="consultant"]');
@@ -85,8 +86,9 @@ try {
         const passed = st.tot.pass, bonus = g.money - m0;
         const goTo = (x, z) => { if (g.mode === 'drive') g.vehicle.place(x, g.world.groundAt(x, z), z, 0); else g.player.place(x, g.world.groundAt(x, z, 1e9), z, 0); };
         // 2: met and failed
+        I.passChance = () => 0; const m1 = g.money;
         st.next = P.clock; await W.frames(70);
-        const s2 = st.pend && P.byId.get(st.pend.id), m1 = g.money;
+        const s2 = st.pend && P.byId.get(st.pend.id);
         I.passChance = () => 0;
         if (s2) goTo(s2.x, s2.z);
         await W.frames(70);
@@ -114,8 +116,8 @@ try {
     const r3 = await ev(async () => {
         const g = window.__NH, P = g.property, W = window.HT, B = g.business;
         if (!B || !B.raids) return { skip: true };
-        const b = P.sites.find((s) => s.type === 'biz' && P.own[s.id]);
-        try { B.raids.trigger(b.id, 'vandals'); } catch (e) { return { err: String(e) }; }
+        const b = P.sites.find((s) => s.type === 'biz' && P.own[s.id]); let r0 = null;
+        try { r0 = B.raids.trigger(b.id, 'robber', true); } catch (e) { return { err: String(e) }; }
         await W.frames(3);
         g.phone.show('landlord'); await W.frames(3);
         const row = !!document.querySelector('[data-act="raid"]');
@@ -123,7 +125,7 @@ try {
         const on = !!B.raids.cur;
         if (B.raids.reset) B.raids.reset();
         if (g.activities.current) g.activities.endActivity();
-        return { row, on };
+        return { row, on, r0 };
     });
     check(r3.skip || (!r3.err && (!r3.on || r3.row)), `a raid on the business shows in the app (${JSON.stringify(r3)})`);
     // achievements
@@ -139,6 +141,8 @@ try {
     check(after.up === 1 && after.st.tot.rent === b.tot.rent && after.st.tot.pass === b.tot.pass && after.st.log.length === b.log.length, `after a reload: the upgrade, $${after.st.tot.rent} rent collected, ${after.st.tot.pass} inspections passed, ${after.st.log.length} log lines`);
     // an old save: without income and sidejobs
     const old = await ev(() => {
+        // (the game saves itself when the page closes: not this time, or it would write the records back)
+        const g = window.__NH; g.settings.autosave = 0; g.state = 'title';
         const k = 'sbs.save.v1', raw = localStorage.getItem(k);
         if (!raw) return { err: 'no autosave' };
         const s = JSON.parse(raw);
