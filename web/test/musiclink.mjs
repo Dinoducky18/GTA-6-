@@ -166,13 +166,20 @@ async function mockRoutes(ctx, mode) {
         if (u.startsWith('https://www.youtube.com/iframe_api')) return js(MOCK_YT);
         if (u.startsWith('https://open.spotify.com/embed/iframe-api/v1')) return js(MOCK_SP);
         if (u.startsWith('https://w.soundcloud.com/player/api.js')) return js(MOCK_SC);
-        if (u.startsWith('https://audio.test/cors.wav') || u.startsWith('https://audio.test/stream')) return route.fulfill({ status: 200, headers: { 'content-type': 'audio/wav', 'access-control-allow-origin': '*', 'accept-ranges': 'none' }, body: route.request().method() === 'HEAD' ? '' : WAV });
-        if (u.startsWith('https://audio.test/nocors.wav')) return route.fulfill({ status: 200, headers: { 'content-type': 'audio/wav' }, body: WAV });
-        if (u.startsWith('https://audio.test/missing.mp3')) return route.fulfill({ status: 404, contentType: 'text/plain', body: 'no' });
         return route.fulfill({ status: 200, contentType: 'text/html', body: BLANK });
     });
 }
 
+// the audio files from a real local server: Playwright's route.fulfill adds CORS headers by itself, so
+// "a server that does not allow CORS" can only be a real one
+const audioSrv = http.createServer((q, res) => {
+    const p = q.url.split('?')[0];
+    if (p === '/cors.wav' || p === '/stream') { res.writeHead(200, { 'content-type': 'audio/wav', 'access-control-allow-origin': '*', 'content-length': WAV.length }); res.end(q.method === 'HEAD' ? undefined : WAV); return; }
+    if (p === '/nocors.wav') { res.writeHead(200, { 'content-type': 'audio/wav', 'content-length': WAV.length }); res.end(q.method === 'HEAD' ? undefined : WAV); return; }
+    res.writeHead(404, { 'content-type': 'text/plain' }); res.end('no');
+});
+await new Promise((r) => audioSrv.listen(0, '127.0.0.1', r));
+const AU = `http://127.0.0.1:${audioSrv.address().port}`;
 const ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
 const browser = await playwright.chromium.launch({ args: ARGS });
 let ctx, page;
@@ -340,7 +347,8 @@ try {
     check(si.service === 'soundcloud' && si.playing && si.title === 'Mock Sound - Mock Artist', `a SoundCloud playlist plays, with its title (${si.title})`);
     check(sc.src.startsWith('https://w.soundcloud.com/player/?url=https%3A%2F%2Fsoundcloud.com%2Fforss%2Fsets%2Fsoundtracks&'), `through SoundCloud's widget (${sc.src.slice(0, 90)})`);
     check(sc.calls.some((c) => c[0] === 'vol' && c[1] === 40), 'SoundCloud\'s volume follows the game\'s');
-    await page.click('#linkplayer [data-act="next"]');
+    // (the game has the mouse captured now - pointer lock - so a real click would go to the game: the button is pressed directly)
+    await ev(() => document.querySelector('#linkplayer [data-act="next"]').click());
     check((await ev(() => window.__scCalls)).includes('next'), 'next in a SoundCloud playlist');
     await ev(() => { window.__scMode = 'error'; });
     await ev(() => window.__NH.linkPlayer.play('https://soundcloud.com/forss/gone-track', 'test'));
@@ -352,7 +360,7 @@ try {
     await ev(() => window.__NH.linkPlayer.close());
     await frames(2);
     const lvlBefore = await level();
-    await ev(() => window.__NH.linkPlayer.play('https://audio.test/cors.wav', 'test'));
+    await ev((u) => window.__NH.linkPlayer.play(u, 'test'), `${AU}/cors.wav`);
     await soft(until(() => window.__NH.linkPlayer.info().playing, null, 15000));
     await frames(4); await page.waitForTimeout(600);
     let ai = await info();
@@ -365,17 +373,17 @@ try {
     check(lvl0 < 0.001, `with the Music volume at 0 it is silent (the game's volume applies: ${lvl0.toFixed(5)})`);
     await ev(() => { window.__NH.settings.music = 0.5; });
     // without CORS: plainly
-    await ev(() => window.__NH.linkPlayer.play('https://audio.test/nocors.wav', 'test'));
+    await ev((u) => window.__NH.linkPlayer.play(u, 'test'), `${AU}/nocors.wav`);
     await soft(until(() => window.__NH.linkPlayer.info().playing, null, 15000));
     ai = await info();
     check(ai.playing && !ai.routed && ai.cors === false && /plays plainly/.test(ai.msg), `an audio file without CORS plays plainly, and the card says why (${JSON.stringify({ p: ai.playing, routed: ai.routed, msg: ai.msg })})`);
     // a missing file
-    await ev(() => window.__NH.linkPlayer.play('https://audio.test/missing.mp3', 'test'));
+    await ev((u) => window.__NH.linkPlayer.play(u, 'test'), `${AU}/missing.mp3`);
     await soft(until(() => window.__NH.linkPlayer.info().state === 'error', null, 15000));
     ai = await info();
     check(ai.state === 'error' && /cannot be played/.test(ai.msg), `a missing audio file: the friendly message (${ai.msg})`);
     // a link with no extension that is audio (the Content-Type)
-    await ev(() => window.__NH.linkPlayer.play('https://audio.test/stream', 'test'));
+    await ev((u) => window.__NH.linkPlayer.play(u, 'test'), `${AU}/stream`);
     await soft(until(() => window.__NH.linkPlayer.info().playing, null, 15000));
     ai = await info();
     check(ai.service === 'audio' && ai.playing, `a link with no file ending whose Content-Type is audio plays (${ai.service}, ${ai.state})`);
@@ -422,7 +430,7 @@ try {
     await ev(() => { for (let k = 0; k < 12; k++) window.__NH.linkPlayer.play(`https://audio.test/cors.wav?n=${k}`, 'test'); });
     const n10 = await ev(() => JSON.parse(localStorage.getItem('sbs.links.recent')).length);
     check(n10 === 10, `the recent links stay at ten (${n10})`);
-    await ev(() => window.__NH.linkPlayer.play(`https://open.spotify.com/track/${SP}`, 'test'));
+    await ev((u) => window.__NH.linkPlayer.play(u, 'test'), `https://open.spotify.com/track/${SP}`);
     await page.waitForTimeout(500);
     await ev(() => window.__NH.linkPlayer.close());
     await phoneOut(false);
@@ -477,14 +485,16 @@ if (process.env.NH_NET !== '0') {
             await until(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, 400000);
             await page.click('#btn-play', { force: true, timeout: 120000 });
             await until(() => window.__NH.state === 'playing', null, 120000);
+            // (nothing drawn: the software renderer here would leave the services' players little time)
+            await ev(() => { window.__NH.noDraw = true; window.__NH.settings.autosave = 0; });
             for (const [svc, link] of LINKS) {
                 await ev((u) => window.__NH.linkPlayer.play(u, 'test'), link);
-                await soft(until(() => { const i = window.__NH.linkPlayer.info(); return i.playing || i.state === 'error'; }, null, 25000));
-                await page.waitForTimeout(3000);
+                await soft(until(() => { const i = window.__NH.linkPlayer.info(); return (i.playing && i.state === 'playing') || (i.state === 'error' && !window.__NH.linkPlayer.late); }, null, 40000));
+                await page.waitForTimeout(4000);
                 const i = await info();
                 const line = `${where.padEnd(26)} ${svc.padEnd(10)} state=${i.state} playing=${i.playing} mode=${i.mode || '-'} code=${i.code || '-'} preview=${i.preview} title="${i.title}" msg="${i.msg.slice(0, 90)}"`;
                 real.push(line); log(line);
-                if (where === 'file') await snap(`07_real_${svc}`);
+                if (where === 'file') await soft(snap(`07_real_${svc}`));
             }
             await ev(() => window.__NH.linkPlayer.close());
             await ctx.close();
@@ -494,6 +504,7 @@ if (process.env.NH_NET !== '0') {
     fs.writeFileSync(path.join(shotDir, 'real.txt'), `${real.join('\n')}\n`);
 }
 await browser.close();
+audioSrv.close();
 clearTimeout(deadline);
 console.log(problems.length ? `\n[musiclink] ${problems.length} problem(s):\n${problems.map((p) => `  - ${p}`).join('\n')}` : '\n[musiclink] all checks passed');
 process.exit(problems.length ? 1 : 0);

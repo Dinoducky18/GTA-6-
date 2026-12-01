@@ -208,23 +208,19 @@ try {
     const dc = await ev(() => ({ mode: window.__NH.mode, station: window.__NH.audio.station, my: window.__NH.audio.radio.loopCount() }));
     check(dc.mode === 'drive' && dc.station === dc.my, `getting into a car puts the radio on My Music (${JSON.stringify(dc)})`);
     await ev(() => { window.__NH.settings.myMusicDefault = false; });
-    // a Spotify link: Spotify's own embed, from a page opened as a file
+    // a Spotify link (round 17: the "Play a link" card, game/linkplayer.js; its own test is musiclink.mjs)
     await openSpotify();
-    page.once('dialog', (d) => d.accept('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc'));
-    await pick('[data-act="paste"]');
-    await until(() => { const P = window.__NH.phone; return P.view && P.view.title === 'Spotify link'; }, null, 20000).catch(() => {});
+    await ev(() => window.__NH.linkPlayer.play('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc', 'test'));
     await page.waitForTimeout(10000);
-    const em = await ev(() => { const f = document.querySelector('#spotify-embed iframe'); return { iframe: !!f, src: f ? f.src : '', saved: JSON.parse(localStorage.getItem('sbs.spotify.links') || '[]').length, note: [...document.querySelectorAll('#ph-screen .ph-note')].map((n) => n.textContent).join(' | '), browser: !!document.querySelector('[data-act="browser"]') }; });
-    let inside = 'not reachable';
-    const fr = page.frames().find((f) => /open\.spotify\.com\/embed/.test(f.url()));
-    if (fr) { try { inside = `${(await fr.evaluate(() => document.body ? document.body.innerText.length : -1))} characters of text`; } catch (e) { inside = `error: ${String(e.message || e).slice(0, 80)}`; } }
-    log(`Spotify embed from file://: ${JSON.stringify(em)}; inside the frame: ${inside}`);
-    check(em.iframe && em.src === 'https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M' && em.saved === 1 && em.browser, `a pasted link makes Spotify's embed, saves the link and offers it for the browser (${JSON.stringify(em)})`);
+    const em = await ev(() => { const f = document.querySelector('#linkplayer .lp-stage iframe'); return { iframe: !!f, src: f ? f.src : '', saved: JSON.parse(localStorage.getItem('sbs.links.recent') || '[]').length, note: (document.querySelector('#linkplayer .lp-msg') || {}).textContent || '', browser: !!document.querySelector('#linkplayer [data-act="browser"]'), station: window.__NH.audio.station }; });
+    log(`Spotify link from file://: ${JSON.stringify(em)}`);
+    check(em.iframe && /^https:\/\/open\.spotify\.com\/embed\/playlist\/37i9dQZF1DXcBWIGoYBM5M/.test(em.src) && em.saved >= 1 && em.browser, `a Spotify link plays in Spotify's embed, is kept in the recent links and offered for the browser (${JSON.stringify(em)})`);
     await snap('06_spotify_link');
-    fs.writeFileSync(path.join(shotDir, 'embed_result.txt'), `iframe src ${em.src}\nnote on screen: ${em.note}\ninside the frame: ${inside}\n`);
+    fs.writeFileSync(path.join(shotDir, 'embed_result.txt'), `iframe src ${em.src}\nnote on the card: ${em.note}\n`);
     await key('KeyT'); await until(() => !window.__NH.phone.isOpen, null, 20000).catch(() => {});
-    const kept = await ev(() => ({ iframe: !!document.querySelector('#spotify-embed iframe'), left: document.getElementById('spotify-embed').style.left }));
-    check(kept.iframe && kept.left === '-10000px', `the embed stays alive, out of sight, while the phone is put away (${JSON.stringify(kept)})`);
+    const kept = await ev(() => ({ iframe: !!document.querySelector('#linkplayer .lp-stage iframe') }));
+    check(kept.iframe, `the player stays (and plays) while the phone is put away (${JSON.stringify(kept)})`);
+    await ev(() => window.__NH.linkPlayer.close());
     // reload: still there, and it plays
     await page.close();
     await open(false);

@@ -104,7 +104,8 @@ function frame(src, title) {
 // playing, title, canPlay, canNext, canPrev, canVolume, ready. lp.changed() redraws the card.
 class Adapter {
     constructor(lp, link) { this.lp = lp; this.link = link; this.playing = false; this.title = ''; this.ready = false; this.dead = false; this.canPlay = true; this.canNext = false; this.canPrev = false; this.canVolume = false; this.timer = 0; }
-    watchdog(ms, why) { clearTimeout(this.timer); this.timer = setTimeout(() => { if (!this.ready && !this.dead) this.lp.fail(why); }, ms); }
+    // (a slow network: if the player gets going after all, the card takes it back from the error: lp.loaded)
+    watchdog(ms, why) { clearTimeout(this.timer); this.timer = setTimeout(() => { if (!this.ready && !this.dead) { this.lp.fail(why); this.lp.late = true; } }, ms); }
     play() {} pause() {} next() {} prev() {} setVolume() {}
     destroy() { this.dead = true; clearTimeout(this.timer); }
 }
@@ -114,8 +115,8 @@ class SpotifyAdapter extends Adapter {
         const host = document.createElement('div');
         host.className = 'lp-host';
         stage.appendChild(host);
-        this.watchdog(15000, 'Spotify\'s player did not load (no network, or Spotify is blocked here).');
-        withTimeout(spotifyApi(), 9000).then((api) => {
+        this.watchdog(25000, 'Spotify\'s player did not load (no network, or Spotify is blocked here).');
+        withTimeout(spotifyApi(), 15000).then((api) => {
             if (this.dead) return;
             api.createController(host, { uri: this.link.uri, width: '100%', height: 152 }, (c) => {
                 if (this.dead) { try { c.destroy(); } catch (e) { /* */ } return; }
@@ -168,8 +169,8 @@ class YouTubeAdapter extends Adapter {
         stage.appendChild(f);
         this.canNext = this.canPrev = !!l.list;
         this.canVolume = true;
-        this.watchdog(15000, isFile() ? FILE_HINT : 'YouTube\'s player did not load (no network, or YouTube is blocked here).');
-        withTimeout(youtubeApi(), 10000).then((YT) => {
+        this.watchdog(25000, isFile() ? FILE_HINT : 'YouTube\'s player did not load (no network, or YouTube is blocked here).');
+        withTimeout(youtubeApi(), 15000).then((YT) => {
             if (this.dead) return;
             this.p = new YT.Player(f, {
                 events: {
@@ -211,8 +212,8 @@ class SoundCloudAdapter extends Adapter {
         const f = this.f = frame(soundcloudWidgetUrl(this.link), 'SoundCloud player');
         stage.appendChild(f);
         this.canNext = this.canPrev = this.link.kind !== 'track';
-        this.watchdog(15000, 'SoundCloud\'s player did not load (no network, or SoundCloud is blocked here).');
-        withTimeout(soundcloudApi(), 9000).then((SC) => {
+        this.watchdog(25000, 'SoundCloud\'s player did not load (no network, or SoundCloud is blocked here).');
+        withTimeout(soundcloudApi(), 15000).then((SC) => {
             if (this.dead) return;
             const w = this.w = SC.Widget(f), E = SC.Widget.Events;
             this.canVolume = true;
@@ -377,7 +378,6 @@ export class LinkPlayer {
         if (A) {
             const prev = A.onStation;
             A.onStation = (st, was) => { if (prev) prev(st, was); this.station(st, was); };
-            if (A.radio) A.radio.linkText = () => this.nowText();
         }
     }
 
@@ -401,7 +401,7 @@ export class LinkPlayer {
         this.teardownPlayer();
         this.build();
         this.from = from || '';
-        this.title = ''; this.mode = '';
+        this.title = ''; this.mode = ''; this.late = false;
         this.tunedAway = false;
         if (!l) {
             this.stats.refused++;
@@ -428,6 +428,7 @@ export class LinkPlayer {
     }
     start(l) {
         rememberLink(l);
+        this.recentChanged();
         const C = ADAPTERS[l.service];
         this.set('loading', l.service === 'spotify' ? PREVIEW_HINT : l.service === 'youtube' && isFile() ? 'Trying YouTube from a local file...' : 'Loading...');
         this.ad = new C(this, l);
@@ -442,9 +443,10 @@ export class LinkPlayer {
         this.draw();
     }
     // the adapters say
-    loaded() { if (this.state === 'loading') this.set('playing', this.link && this.link.service === 'spotify' ? PREVIEW_HINT : this.ad && this.ad.cors === false ? 'Playing (this file\'s website does not allow the car radio sound or the game\'s ducking: it plays plainly).' : ''); this.draw(); }
+    loaded() { if (this.state === 'error' && this.late) { this.late = false; this.state = 'loading'; this.hold(); } if (this.state === 'loading') this.set('playing', this.link && this.link.service === 'spotify' ? PREVIEW_HINT : this.ad && this.ad.cors === false ? 'Playing (this file\'s website does not allow the car radio sound or the game\'s ducking: it plays plainly).' : ''); this.draw(); }
     changed() {
-        if (!this.ad || this.state === 'error') return;
+        if (!this.ad || (this.state === 'error' && !this.late)) return;
+        if (this.state === 'error' && this.ad.playing) { this.late = false; this.msg = ''; this.state = 'paused'; }
         if (this.ad.ready) {
             const s = this.ad.playing ? 'playing' : this.state === 'ended' ? 'ended' : 'paused';
             if (s === 'playing' && !this.held) this.hold();
@@ -453,10 +455,13 @@ export class LinkPlayer {
         }
         this.draw();
     }
-    titled(t) { this.title = t; if (this.link) rememberLink(this.link, t); this.draw(); }
+    titled(t) { this.title = t; if (this.link) { rememberLink(this.link, t); this.recentChanged(); } this.draw(); }
+    // (Settings' list of recent links, if it is on the page and nobody is typing in its box)
+    recentChanged() { const b = typeof document !== 'undefined' && document.getElementById('linkplayer-settings'); if (b && b._draw && !b.contains(document.activeElement)) b._draw(); }
     ended() { this.state = 'ended'; this.release(); this.draw(); }
     fail(why) {
         this.stats.failed++;
+        this.late = false;
         this.set('error', why);
         // (the service's player stays on the card: its own message shows there too)
         this.release();
@@ -487,6 +492,8 @@ export class LinkPlayer {
     hold() {
         const A = this.game.audio;
         if (!A || this.held) return;
+        // (the radio is made with the sound, at the first click or key: told here what to show on "Link")
+        if (A.radio && !A.radio.linkText) A.radio.linkText = () => this.nowText();
         this.held = { station: A.station === LINK_STATION ? -1 : A.station, anywhere: !!A.radioAnywhere };
         A.station = LINK_STATION; A.radioText = ''; A.radioAnywhere = true;
     }
@@ -668,6 +675,7 @@ export function installLinkPlayer(game) {
                 }
             };
             draw();
+            box._draw = draw;
             row('Play a link', box);
         });
     }
