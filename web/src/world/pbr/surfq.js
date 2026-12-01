@@ -2,7 +2,8 @@
 //
 //   uAntiRep   anti-repetition of the photographed ground (hex-tile sampling, NH_HEX_GLSL in inject.js):
 //              x natural ground (lawn, dry grass, forest floor, sand, dirt, mud, gravel, rock),
-//              y the asphalt of the roads and the farm tracks, z unused (0), w hex cells per texture tile.
+//              y the asphalt of the roads and the farm tracks, z wear at the roads' edges (grime in the gutter,
+//              ravelled asphalt along the kerb: no texture read more), w hex cells per texture tile.
 //              The texture is read three times, each time shifted and turned by a random amount for its own
 //              hexagonal cell, and the three are blended with sharp weights, so the eye finds no grid. Only
 //              the cells that matter are read (a weight under 2 % is skipped), so most pixels pay one or two
@@ -21,14 +22,14 @@ import * as THREE from 'three';
 const ED = typeof window !== 'undefined' ? window.__NH_EDITION : '';
 export const IS_HD = ED === 'hd';
 
-// [anti-rep ground, anti-rep roads, -, hex cells per tile], [damp, age, rust, macro]
+// [anti-rep ground, anti-rep roads, road edges, hex cells per tile], [damp, age, rust, macro]
 export const SURF_Q = {
     verylow: [[0, 0, 0, 0.55], [0, 0, 0, 0]],
     low: [[0, 0, 0, 0.55], [0, 0, 0, 0]],
-    medium: [[0, 0, 0, 0.55], [1, 1, 1, 1]],
-    high: [[1, 0, 0, 0.55], [1, 1, 1, 1]],
-    ultra: [[1, 1, 0, 0.55], [1, 1, 1, 1]],
-    hd: [[1, 1, 0, 0.6], [1, 1, 1, 1]],
+    medium: [[0, 0, 1, 0.55], [1, 1, 1, 1]],
+    high: [[1, 0, 1, 0.55], [1, 1, 1, 1]],
+    ultra: [[1, 1, 1, 0.55], [1, 1, 1, 1]],
+    hd: [[1, 1, 1, 0.6], [1, 1, 1, 1]],
 };
 
 export const SURFQ = {
@@ -50,4 +51,12 @@ export function setSurfaceQuality(level, on = true) {
     SURFQ.level = level;
     SURFQ.uniforms.uAntiRep.value.set(on ? a[0] : 0, on ? a[1] : 0, a[2], a[3]);
     SURFQ.uniforms.uWallAge.value.set(w[0], w[1], w[2], on ? w[3] : 0);
+}
+
+// (round 19) Sharper signs and shop boards at an angle: their atlases' anisotropic filtering by the quality the game
+// was started at (set when the atlas is made: a change of level in play keeps it, as nothing is sent again).
+const SIGN_ANISO = { verylow: 2, low: 4, medium: 8, high: 16, ultra: 16 };
+export function signAniso(level, renderer) {
+    const max = renderer && renderer.capabilities ? renderer.capabilities.getMaxAnisotropy() : 4;
+    return Math.max(1, Math.min(max, SIGN_ANISO[level] || 4));
 }
