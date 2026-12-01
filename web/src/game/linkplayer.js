@@ -459,7 +459,14 @@ export class LinkPlayer {
         this.draw();
     }
     // the adapters say
-    loaded() { if (this.state === 'error' && this.late) { this.late = false; this.state = 'loading'; this.hold(); } if (this.state === 'loading') this.set('playing', this.link && this.link.service === 'spotify' ? PREVIEW_HINT : this.ad && this.ad.cors === false ? 'Playing (this file\'s website does not allow the car radio sound or the game\'s ducking: it plays plainly).' : ''); this.draw(); }
+    loaded() {
+        if (this.state === 'error' && this.late) { this.late = false; this.state = 'loading'; this.hold(); }
+        const svc = this.link ? SERVICES[this.link.service] : '';
+        // (the service's controls script did not load: its own player, whose page the game cannot see into)
+        const embed = this.mode === 'embed' ? `${svc}'s controls did not load: use the buttons inside its player. If the player stays blank, there is no network or ${svc} is blocked here. ` : '';
+        if (this.state === 'loading') this.set('playing', embed + (this.link && this.link.service === 'spotify' ? PREVIEW_HINT : this.ad && this.ad.cors === false ? 'Playing (this file\'s website does not allow the car radio sound or the game\'s ducking: it plays plainly).' : ''));
+        this.draw();
+    }
     changed() {
         if (!this.ad || (this.state === 'error' && !this.late)) return;
         if (this.state === 'error' && this.ad.playing) { this.late = false; this.msg = ''; this.state = 'paused'; }

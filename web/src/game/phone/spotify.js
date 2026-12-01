@@ -128,7 +128,7 @@ export function spotifyApp(game, phone) {
         head(s, 'Playlists');
         line(s, phone.earphones ? 'Earphones in: it plays wherever you are, and in the car.' : 'Choose one to listen through earphones, on foot or in a car.');
         STATIONS.forEach((st, i) => {
-            if (st.mine) return;
+            if (st.mine || st.link) return;
             const here = on() && a.station === i;
             const r = row(s, { title: st.name, sub: st.label || STYLE[st.style] || st.style, right: here ? 'playing' : '', cls: here ? 'done' : '', icon: String(i + 1), pick: () => set(i) });
             r.dataset.station = i;
