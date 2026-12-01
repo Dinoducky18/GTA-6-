@@ -135,13 +135,13 @@ Software-drawn frame time from a fixed view (`web/test/r15gpu.mjs`, 960 × 540, 
 | 7.1.7 | Light, High, above Downtown (three runs each) | 2,407 / 2,522 / 2,306 | 2,580 / 2,429 / 3,101 | **No measurable change** (within this machine's noise; median +7 %) `(Needs Discussion)` | 380–386 → 377–391 | 158 → 161 |
 | 7.1.8 | Light, High, street | 1,878 | 1,908 | Same (+2 %, noise) | 388 → 385 | 157 → 160 |
 | 7.1.9 | Full, Low, above Downtown | 1,538 | 1,021 | **−34 %** | 289 → 289 | 142 → 145 |
-| 7.1.10a | Full, High, above Downtown (one run each) | 2,554 | 2,444 | −4 % (within noise; look unchanged) | 393 → 390 | 171 → 174 |
+| 7.1.10 | Full, High, above Downtown (one run each) | 2,554 | 2,444 | −4 % (within noise; look unchanged) | 393 → 390 | 171 → 174 |
 
 | # | Reading the table |
 | --- | --- |
-| 7.1.10 | The three new programs are compiled at load, never in play: the plain walls, the plain ground and the blob shadows (Light and Full keep both looks ready; Mini builds only the plain ones, so it gains one: the blobs) |
-| 7.1.11 | At Medium and above the picture is made of many passes (shadows, reflections, ambient occlusion, bloom, smoothing) and on this machine a single frame of it varies by ±15 % from run to run; the gains there (far buildings, sky last, ordering, a third-size ambient occlusion) are each a few per cent at most and cannot be told apart from the noise here. On a real graphics chip early depth rejection (5.5) and the smaller ambient occlusion are cheaper than in software, so if anything they help more there; a Performance report from a real machine would settle it `(Needs Discussion)` |
-| 7.1.12 | The first Mini "before" run (795 ms) was taken while the Full build's textures were being converted on the same processor and is left out |
+| 7.1.11 | The three new programs are compiled at load, never in play: the plain walls, the plain ground and the blob shadows (Light and Full keep both looks ready; Mini builds only the plain ones, so it gains one: the blobs) |
+| 7.1.12 | At Medium and above the picture is made of many passes (shadows, reflections, ambient occlusion, bloom, smoothing) and on this machine a single frame of it varies by ±15 % from run to run; the gains there (far buildings, sky last, ordering, a third-size ambient occlusion) are each a few per cent at most and cannot be told apart from the noise here. On a real graphics chip early depth rejection (5.5) and the smaller ambient occlusion are cheaper than in software, so if anything they help more there; a Performance report from a real machine would settle it `(Needs Discussion)` |
+| 7.1.13 | The first Mini "before" run (795 ms) was taken while the Full build's textures were being converted on the same processor and is left out |
 
 ### 7.2 Where the Mini picture's cost went (above Downtown; frame shorter by, when that kind of object is hidden)
 
@@ -210,7 +210,7 @@ Old saves: nothing in the save format changed this round (the new choice `q.plai
 | --- | --- | --- |
 | 9.1 | Mini (UHD 605) | The biggest gain of the round: about 30 % less drawing work here, most of it from the walls (about two thirds cheaper) and the ground (about half). On the laptop that should show as more frames a second in the city, where the owner saw 15–23; a steady 30 is more within reach. The look is very close to before |
 | 9.2 | Light / Full at Low and Very low | 20–30 % less drawing work here; plainer walls (painted windows, no reflections) and soft patches instead of shadows under cars and people |
-| 9.3 | Light / Full at Medium and above | Look unchanged. Small gains (far buildings, sky last, drawing order, smaller ambient occlusion at High) that this machine cannot measure reliably; expected to be a few per cent on a real graphics card |
+| 9.3 | Light / Full at Medium and above | Look unchanged. Small gains (far buildings, sky last, drawing order, smaller ambient occlusion at High) that this machine cannot measure reliably (7.1.7, 7.1.10); expected to be a few per cent on a real graphics card |
 
 ## 10.0 Open questions
 
