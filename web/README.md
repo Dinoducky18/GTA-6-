@@ -7213,6 +7213,38 @@ every car shader is compiled then. How many cars get the near level, and from wh
 distance, goes with the quality setting (`NEAR` in `ai/traffic.js` and `PARKED_NEAR` in
 `ai/parked.js`).
 
+## Animation level of detail by distance (round 16: `core/animlod.js`, `test/animlod.mjs`)
+
+Every edition. Things further from the camera update their **animation** less often; their **position**
+is still brought up to date every frame (cars between their 120 Hz physics steps, `syncVisual(alpha)`;
+people as they walk), so nothing judders across the screen.
+
+| Distance (share of the reach) | Animation updates |
+| --- | --- |
+| 0 - 30 % | every frame |
+| 30 - 50 % | 30 a second |
+| 50 - 80 % | 24 a second |
+| 80 - 100 % | 15 a second |
+
+The reach is the current draw distance, or the distance that kind of thing is kept round the player when
+that is shorter (`REACH`: people 175 m, cars 400 m). Within 12 m of the camera, the player's own figure
+and the car the player is in always animate every frame; so do a falling body, a ragdoll, a person hit
+or killed, a fallen officer. When an object's turn comes its animation is moved on by all the time since
+its last turn (the walk cycle by the ground really covered, `poses.js` `move`), so speeds and strides
+are unchanged. Each object's turns are offset from the others' (a golden-ratio spread when it is first
+seen), so the work is spread evenly over the frames.
+
+| What waits for its turn | What still happens every frame |
+| --- | --- |
+| People (townsfolk, officers on foot, drivers at the wheel, people on benches): the animator and the skeleton (`Animator.update`, `Figure.solve`) | The figure is moved with the person: the last pose is turned and moved rigidly (`Figure.rebase`); a block figure (lite, Light, Mini) lays down its boxes as last posed, moved (`Figure.replay`, no garbage) |
+| Physics cars: wheel spin, steer and travel, suspension arms, the wheels' lift onto the ground, loose panels, steering wheel and instruments (`Car.animWheels`, `updateParts`) | The body's place and turn, its lift onto the ground, lamps, indicators, brake and reversing lamps, wear |
+| Traffic: the wheels' spin and steer | Place, turn and tilt on the road |
+
+The Mini edition no longer moves its people every second frame (round 15): they move every frame and
+animate by these tiers. (The 30 fps floor's last step, which halves the big simulations in every edition,
+is unchanged.) `game.animLod` counts the updates and waits of each tier (`upd`, `skip`, `tot`);
+`game.animLod.on = false` turns the schedule off. Test: `NH_HTML=<file> node web/test/animlod.mjs`.
+
 ## Car models from files
 
 A model file takes the place of a generated body. Put it at

@@ -253,6 +253,9 @@ export class Traffic {
         const t3 = performance.now();
         this.draw(game);
         const t4 = performance.now();
+        // (round 16: the drawing of the traffic is its own line in the perf report, "traffic visuals", out of "Traffic")
+        const pf = game.perf;
+        if (pf && pf.cur) { pf.cur[pf.id('traffic visuals')] += t4 - t3; pf.cur[pf.id(this.perfName || this.constructor.name)] -= t4 - t3; }
         if (t4 - t0 > 20 && game.perf && game.perf.note) {
             const parts = [['spawning', t1 - t0], ['bumped cars rejoining', t2 - t1], ['driving (a car woken into physics)', t3 - t2], ['drawing (bodies)', t4 - t3]].sort((x, y) => y[1] - x[1]);
             game.perf.note(`traffic: ${parts[0][0]} ${parts[0][1].toFixed(0)} ms`);

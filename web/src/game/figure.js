@@ -390,13 +390,13 @@ export class Figure {
             cl.p.copy(A.clav).applyQuaternion(f.chest.q).add(f.chest.p);
             ua.p.copy(A.sh).applyQuaternion(cl.q).add(cl.p);
             const ik = this.ik[t > 0 ? 'handL' : 'handR'];
-            this.limb(f.chest, ua, fa, hd, a[o], t * a[o + 1], t * a[o + 2], -a[o + 3], A.upper, A.fore, ik, t, true, A.palm);
+            this.limb(f.chest, ua, fa, hd, o, t, -1, A.upper, A.fore, ik, t, true, A.palm);
             gp.p.set(0, -A.palm, 0).applyQuaternion(hd.q).add(hd.p); gp.q.copy(hd.q);
             // leg
             const Lg = D.leg[t], l = t > 0 ? P.LHP : P.RHP, th = f[N.th], sh = f[N.sh], ft = f[N.ft], toe = f[N.toe];
             th.p.copy(Lg.hip).applyQuaternion(f.pelvis.q).add(f.pelvis.p);
             const fk = this.ik[t > 0 ? 'footL' : 'footR'];
-            this.limb(f.pelvis, th, sh, ft, a[l], t * a[l + 1], t * a[l + 2], a[l + 3], Lg.thigh, Lg.shin, fk, t, false, 0);
+            this.limb(f.pelvis, th, sh, ft, l, t, 1, Lg.thigh, Lg.shin, fk, t, false, 0);
             if (!(fk && fk.hasQ)) ft.q.multiply(_q.setFromAxisAngle(_x, a[l + 4]));
             // toes: flat on the ground while the heel is up
             toe.p.copy(Lg.ball).applyQuaternion(ft.q).add(ft.p);
@@ -469,7 +469,10 @@ export class Figure {
 
     // One arm or leg: forward kinematics, then pulled to its IK target if it has one.
     // up.p is set by the caller. For an arm the target is where the palm goes.
-    limb(root, up, low, end, pitch, roll, twist, bend, la, lb, ik, side, arm, palm) {
+    // (round 16: the pose's channels are read here from their index o, t the side's sign and bs the bend's: numbers worked
+    // out by the caller and handed over were each a new heap object, a few hundred bytes of garbage a figure a frame)
+    limb(root, up, low, end, o, t, bs, la, lb, ik, side, arm, palm) {
+        const a = this.pose, pitch = a[o], roll = t * a[o + 1], twist = t * a[o + 2], bend = bs * a[o + 3];
         up.q.copy(root.q).multiply(_q.setFromEuler(_e.set(-pitch, twist, roll, 'YZX')));
         low.p.set(0, -la, 0).applyQuaternion(up.q).add(up.p);
         low.q.copy(up.q).multiply(_q.setFromAxisAngle(_x, bend));

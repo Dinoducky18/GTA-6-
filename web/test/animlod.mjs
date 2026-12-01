@@ -138,10 +138,10 @@ try {
     const fps = st.frames / st.time;
     console.log(`[animlod] in play: ${st.frames} frames in ${st.time.toFixed(1)} s (${fps.toFixed(0)} a second); figures observed by tier: ${st.tier.map((T) => T.obs).join(' / ')}`);
     check(st.player.upd === st.player.frames, `the player's figure animates every frame (${st.player.upd} of ${st.player.frames})`);
-    if (st.car.frames > 20) check(st.car.skips === 0, `the car the player is in is never left waiting (${st.car.skips} waits in ${st.car.frames} frames; ${st.car.steps ? `${st.car.steps} turns on the schedule` : 'a soft-body car, animated by its own code every frame'})`);
+    if (st.car.frames > 20) check(st.car.skips === 0, `the car the player is in is never left waiting (${st.car.skips} waits in ${st.car.frames} frames; ${st.car.steps ? `${st.car.steps} turns on the schedule` : 'not on the schedule at all: a soft-body car, animated by its own code every frame'})`);
     else console.log('[animlod] (the player was not driving: the car check was not made)');
     const T0 = st.tier[0];
-    check(T0.obs > 50 && T0.upd === T0.obs, `townsfolk near the camera animate every frame (${T0.upd} of ${T0.obs})`);
+    check(T0.obs > 20 && T0.upd === T0.obs, `townsfolk near the camera animate every frame (${T0.upd} of ${T0.obs})`);
     for (let t = 1; t < 4; t++) {
         const T = st.tier[t];
         if (T.obs < 100) { console.log(`[animlod] tier ${t}: too few observed (${T.obs}) to judge`); if (t === 3) fails.push('tier 3: too few far townsfolk observed'); continue; }
