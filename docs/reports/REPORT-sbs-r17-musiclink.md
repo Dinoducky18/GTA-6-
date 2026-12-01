@@ -122,7 +122,7 @@ These were **actually played** in this session against the real services (headle
 | 8.5 | YouTube private / removed (100), bad id (2) | Specific message |
 | 8.6 | SoundCloud private / removed | "SoundCloud could not play this link…" |
 | 8.7 | Audio file missing or blocked | "This audio file cannot be played (not found, blocked…)" + Open in browser |
-| 8.8 | No network / service blocked | After up to 25 s: "…did not load (no network, or … is blocked here)". If the player then starts after all (slow network), the card recovers by itself. |
+| 8.8 | No network / service blocked | After up to 25 s: "…did not load (no network, or … is blocked here)". If the player then starts after all (slow network), the card recovers by itself. If only the service's control script is blocked, its plain player is shown and the card says the controls did not load (the game cannot see inside another site's player to tell whether it is blank). |
 | 8.9 | Spotify short links (spotify.link) | Explains to open it and copy the open.spotify.com link instead |
 | 8.10 | A service's script cancels its own request when its player is closed | Silently ignored (it is theirs and harmless) |
 
@@ -164,7 +164,22 @@ These were **actually played** in this session against the real services (headle
 
 ### 12.1 Results
 
-__TESTS__
+All runs: headless Chromium in this cloud container, one browser at a time, `NH_HTML=<file> timeout 2400 node web/test/<test>.mjs`. Exit code 0 = passed.
+
+| # | Test | Edition / file | Exit code | Result |
+| --- | --- | --- | --- | --- |
+| 12.1.1 | `musiclink.mjs` (new) | lite | **0** | 120 checks passed, 0 failed (47 link shapes, 13 refused inputs, the game with mocked and blocked services, real services) |
+| 12.1.2 | `boot.mjs` | Full (`SBS-SandboxSimulator.html`) | **0** | passed |
+| 12.1.3 | `boot.mjs` | Light | **0** | passed |
+| 12.1.4 | `boot.mjs` | Mini | **0** | passed |
+| 12.1.5 | `reload.mjs` | lite | **0** | passed |
+| 12.1.6 | `stores.mjs` | lite | **0** | passed |
+| 12.1.7 | `minigun.mjs` | lite | **0** | passed |
+| 12.1.8 | `mini.mjs` | Mini | **0** | passed |
+| 12.1.9 | `phone.mjs` | lite | 1 | 5 failures (messages, waypoint, cab prompt, ride). **Already failing on `main`**: the same test on an unchanged `main` build failed 8 checks, including all 5. Not caused by this round. (Needs Discussion) |
+| 12.1.10 | `mymusic.mjs` (updated) | lite | 1 | 1 failure: "after switching characters it plays on". **Already failing on `main`** (same check failed there, plus 2 more). The new Spotify-link part of this test passed. (Needs Discussion) |
+
+Note: one earlier background wrapper running the suite was stopped by the session's 30-minute limit; every test above was then re-run on its own to completion, and the exit codes shown are from those complete runs.
 
 ### 12.2 What `musiclink.mjs` checks
 
@@ -183,4 +198,5 @@ __TESTS__
 | 13.2 | YouTube's terms ask for a player of at least 200 × 200 pixels. The full card meets this; the minimised strip shows a 120 × 80 thumbnail. Keep the strip, or make YouTube's minimised size larger? | (Needs Discussion) |
 | 13.3 | Should the link keep playing while the pause menu is open (current behaviour), or pause with the game? | (Needs Discussion) |
 | 13.4 | Card position: top left, under the FPS meter area. Move it (e.g. above the minimap) if it covers something you use? | (Needs Discussion) |
-| 13.5 | Spotify full songs need a Spotify login in the same browser; Spotify Premium may be required for full playback in embeds. Acceptable? | (Needs Discussion) |
+| 13.5 | `phone.mjs` and `mymusic.mjs` have failures that also happen on `main` (12.1.9, 12.1.10). Should a separate round look at them? | (Needs Discussion) |
+| 13.6 | Spotify full songs need a Spotify login in the same browser; Spotify Premium may be required for full playback in embeds. Acceptable? | (Needs Discussion) |
