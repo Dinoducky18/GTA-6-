@@ -107,16 +107,21 @@ if (parts.includes('node')) {
     const { TALLOW_LAKE } = await import(src('world/hd/hdplan.js'));
     check(plan.heightRaw(TALLOW_LAKE.x, TALLOW_LAKE.z) < -2, `Tallow Lake is water (${plan.heightRaw(TALLOW_LAKE.x, TALLOW_LAKE.z).toFixed(1)} m)`);
     // the content: buildings and places on a chunk of each kind of new land
-    const { populate, chunkContent } = await import(src('world/lots.js'));
+    const { populate } = await import(src('world/lots.js'));
     const C = populate(plan, 1, {});
     const spotsHD = Object.entries(C.spots).map(([k, l]) => [k, (l || []).filter((s) => s.z > 14300).length]).filter(([, n]) => n);
     log(`the new land's spots: ${spotsHD.map(([k, n]) => `${k} ${n}`).join(', ')}`);
     check(spotsHD.length >= 7, 'garages, gun shops, taxis, hospitals, police, boats and aircraft on the new land');
-    if (chunkContent) {
-        for (const d of HDD.slice(0, 15)) {
-            const c = chunkContent(C, Math.floor(d.seed[0] / 200), Math.floor(d.seed[1] / 200));
-            log(`chunk at ${d.name}: ${c ? `${c.boxes.length} buildings, ${c.trees.length} trees, ${c.parked.length} parked cars, ${c.props.length} props` : 'none'}`);
-        }
+    // what stands on the chunk of 200 m at each new district's middle (built as the stream builds it)
+    for (const d of HDD) {
+        // (Tallow Lake's middle is the lake: its north shore, with the cabins)
+        const sx = d.seed[0], sz = plan.heightRaw(d.seed[0], d.seed[1]) < 0 ? d.seed[1] - 520 : d.seed[1];
+        const ch = C.newChunk(Math.floor(sx / 200), Math.floor(sz / 200));
+        for (let k = 0; k < 2000 && !C.stepChunk(ch); k++);
+        C.plantChunk(ch);
+        const n = (l) => (l || []).length;
+        log(`chunk at ${d.name}: ${n(ch.boxes)} buildings, ${n(ch.edges)} streets, ${n(ch.trees)} trees, ${n(ch.parked)} parked cars, ${n(ch.props)} props, ${n(ch.lights)} lights${ch.landmarks && ch.landmarks.cabins ? `, ${ch.landmarks.cabins.length} lake cabins` : ''}`);
+        check(n(ch.boxes) + n(ch.trees) + n(ch.ground) > 0, `${d.name}'s land is built (buildings, trees, ground)`);
     }
     const { planHDSites } = await import(src('game/hdsites.js'));
     const HS = planHDSites(plan, C);
@@ -147,8 +152,10 @@ if (bparts.length) {
     const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
     const kill = setTimeout(() => { console.error('[hdmap] timed out'); process.exit(3); }, Number(arg('minutes', 38)) * 60000);
     const errors = [];
+    // (one browser context for every page: they share the saved games, as tabs of one browser do)
+    const ctx = await browser.newContext({ viewport: { width: 800, height: 450 } });
     const open = async (hd, fresh) => {
-        const page = await browser.newPage({ viewport: { width: 800, height: 450 } });
+        const page = await ctx.newPage();
         page.on('pageerror', (e) => errors.push(`${hd ? 'HD' : 'not HD'}: ${e.message}`));
         page.on('console', (m) => { if (m.type() === 'error') errors.push(`${hd ? 'HD' : 'not HD'} console: ${m.text()}`); });
         if (fresh) await page.addInitScript(() => { try { if (!sessionStorage.getItem('hdmap.fresh')) { for (const k of ['neonharbor.save.v1', 'sbs.save.v1']) localStorage.removeItem(k); sessionStorage.setItem('hdmap.fresh', '1'); } } catch (e) { /* ignore */ } });
@@ -165,17 +172,20 @@ if (bparts.length) {
         await page.evaluate(() => { const g = window.__NH; g.input.wantLock = false; });
     };
     const frames = (page, n) => page.evaluate((n) => new Promise((r) => { const g = window.__NH, f0 = g.stats.frames; const t = () => (g.stats.frames >= f0 + n ? r() : setTimeout(t, 5)); t(); }), n);
-    const goTo = (page, x, z) => page.evaluate(async ([x, z]) => {
+    // (inCar: the player's own car taken there and the player in it: a save keeps where the car is)
+    const goTo = (page, x, z, inCar = false) => page.evaluate(async ([x, z, inCar]) => {
         const g = window.__NH, w = g.world, plan = w.plan;
         const frames = (n) => new Promise((r) => { const f0 = g.stats.frames; const t = () => (g.stats.frames >= f0 + n ? r() : setTimeout(t, 5)); t(); });
         if (g.mode === 'drive' && g.vehicle) { g.vehicle.vel.set(0, 0, 0); g.exitVehicle(); await frames(20); if (g.people && g.people.seq && g.people.seq.player) g.people.seq.player.finish(true); }
         const nr = plan.nearestRoad(x, z, 500);
         const px = nr ? nr.x + 6 : x, pz = nr ? nr.z + 6 : z;
-        g.player.place(px, w.groundAt(px, pz, 1e9), pz, 0);
+        if (inCar && g.ownCar) { g.enterVehicle(g.ownCar, true); await frames(5); g.vehicle.place(nr.x, w.groundAt(nr.x, nr.z, 1e9) + 0.3, nr.z, 0); g.vehicle.vel.set(0, 0, 0); }
+        else g.player.place(px, w.groundAt(px, pz, 1e9), pz, 0);
         for (let k = 0; k < 400; k++) { await frames(2); if (!w.stream || w.stream.idle) break; }
         await frames(30);
-        return { x: Math.round(px), z: Math.round(pz), name: w.districtName(px, pz) };
-    }, [x, z]);
+        const P = g.playerPos();
+        return { x: Math.round(P.x), z: Math.round(P.z), name: w.districtName(P.x, P.z) };
+    }, [x, z, inCar]);
     try {
         let page = null;
         if (bparts.some((p) => ['world', 'gps', 'life', 'map', 'drive'].includes(p))) {
@@ -284,7 +294,7 @@ if (bparts.length) {
             // an old save (made without HD) loads in HD where it was
             let p1 = await open(false, true);
             await play(p1, false);
-            const oldAt = await goTo(p1, 1500, -2600);           // (Foundry Row's streets: the map as it was)
+            const oldAt = await goTo(p1, 1500, -2600, true);           // (Foundry Row's streets: the map as it was)
             await p1.keyboard.press('Escape');
             await p1.waitForFunction(() => window.__NH.state === 'paused', null, { timeout: 60000 });
             await p1.click('#pausemenu button[data-act="save"]', { force: true, timeout: 60000 });
@@ -297,7 +307,7 @@ if (bparts.length) {
             const back = await p2.evaluate(() => { const P = window.__NH.playerPos(); return { x: Math.round(P.x), z: Math.round(P.z), hd: !!window.__NH.hdSites }; });
             check(back.hd && Math.hypot(back.x - oldAt.x, back.z - oldAt.z) < 60, `a save made without HD at (${oldAt.x}, ${oldAt.z}) loads in HD at (${back.x}, ${back.z})`);
             // a save in Calle Verde, the page reloaded, Continue
-            const at = await goTo(p2, -5000, 15350);
+            const at = await goTo(p2, -5000, 15350, true);
             await p2.keyboard.press('Escape');
             await p2.waitForFunction(() => window.__NH.state === 'paused', null, { timeout: 60000 });
             await p2.click('#pausemenu button[data-act="save"]', { force: true, timeout: 60000 });
