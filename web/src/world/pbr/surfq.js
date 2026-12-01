@@ -57,7 +57,7 @@ export function setSurfaceQuality(level, on = true) {
 
 // (round 19) Sharper signs and shop boards at an angle: their atlases' anisotropic filtering by the quality the game
 // was started at (set when the atlas is made: a change of level in play keeps it, as nothing is sent again).
-const SIGN_ANISO = { verylow: 2, low: 4, medium: 8, high: 16, ultra: 16 };
+const SIGN_ANISO = { verylow: 4, low: 4, medium: 8, high: 16, ultra: 16 };
 export function signAniso(level, renderer) {
     const max = renderer && renderer.capabilities ? renderer.capabilities.getMaxAnisotropy() : 4;
     return Math.max(1, Math.min(max, SIGN_ANISO[level] || 4));
