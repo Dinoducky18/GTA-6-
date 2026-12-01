@@ -107,7 +107,11 @@ export class Customs {
         if (!st.perf || !car.tune) return;
         let ch = false;
         for (const p of PERF) { const v = st.perf[p.key] || 0; if ((car.tune[p.key] || 0) !== v) { car.tune[p.key] = v; ch = true; } }
-        if (ch) car.applyTune();
+        if (!ch) return;
+        // (the driver's skill sits on top of grip and brakes, roster.js skillBase: kept on top of the new numbers)
+        const sb = car.skillBase, kg = sb && sb.grip ? car.spec.grip / sb.grip : 1, kb = sb && sb.brake ? car.spec.brake / sb.brake : 1;
+        car.applyTune();
+        if (sb) { sb.grip = car.spec.grip; sb.brake = car.spec.brake; car.spec.grip *= kg; car.spec.brake *= kb; }
     }
     applyWheels(car, st) {
         if (!st.wh) return;

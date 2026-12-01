@@ -1253,6 +1253,26 @@ teleport finds none there. Trees are kept off the fields only when the
 land there is built after the game has started (always so unless a save puts the player
 beside a park).
 
+<!-- SBS HD ACTIVITIES (sbs-hd-activities): start -->
+### Side jobs, customs and property income (`game/hdact/`, Full and Light; not in Mini)
+
+| Piece | What it does |
+| --- | --- |
+| Courier (`hdact/courier.js`) | E at a courier depot in any car or van. A round of parcels for kerbs round the town (all on the map, the nearest with the route and a ring); stop within 9 m to hand one over. Fragile parcels pay 1.6 times as much but lose value in every crash (a hard one breaks them). Level L: min(2 + L, 7) parcels, a growing share fragile, drops further apart, pay +10 % a level; a round in time pays $4 a second to spare; a minute late ends the shift |
+| Street-racing ladder (`hdact/ladder.js`) | E at a street-racing meet in a car: the next of eight rivals (`RIVALS`), a course along the roads from the meet with the races' gates, the rival driven along it by script (slows for corners, a little help when behind). Win: the purse ($1,200 to $15,000) and a car part (a free level of an upgrade, fitted at a body shop); after all eight, rematches with the champion at 40 % |
+| Taxi, tow, paramedic, fire | jobs.js's shifts, as before; now every shift ends with a summary card (levels, calls, tips, best, totals) and counts towards the totals and the achievements |
+| Where (`hdact/sites.js`) | `JOB_SITES`: a data table of rows `{ job, name, district: kind, n, roads }` or `{ job, name, x, z }`; `addJobSites(list)` for new areas. Six depots and four meets on today's map |
+| Customs (`hdact/customs.js`) | Two more body-shop tabs: **Performance** (engine, turbo, brakes, tyres, suspension: the car's own `tune`, so `Car.applyTune` changes the physics; nitrous; the numbers before and after) and **Wheels and tint** (rim design, rim colour, tint). Same try-on, cart, Before / after, turntable and Buy. Saved per car in `carConfig` (and so in the garages) |
+| Nitrous | Shift (pad: L3) with the throttle down: +45 % power and 3.5 m/s2 of push while the bottle lasts (6, 9 or 12 s), refills slowly; a gauge under the speedometer |
+| Income (`hdact/income.js`) | Rent from every owned home: 1.2 % of its price a game day into a rent box (two days, three with the concierge); three upgrades (furnished x1.3, renovated x1.45, concierge x1.35). Inspections every 30 to 54 game hours at one of your places: be there within four game hours (pass: a quarter of a day's income; fail: a 40 % fine; missed: 60 %) or pay a consultant (30 %) |
+| Phone | **Side Jobs** (every job, records, how it pays, the way to the nearest start, the ladder) and **Landlord** (totals, Collect everything, each home and business with its upgrades, the inspection, a raid under way, the last events) |
+| Achievements | fourteen more (courier, fragile, ladder, all trades, side-job money, nitrous, upgrades, parts, rent, income, inspections, raids) and seven statistics rows (`achieve.js` `addAchievements`, `addStats`) |
+| Saved | `progress.sidejobs` and `progress.income`; a save without them loads with empty records |
+| Cost | nothing allocated per frame; the HUD texts five times a second; the income once a second; markers: the activities' own ring and beam |
+
+Tests: `web/test/sidejobs.mjs`, `web/test/customs.mjs`, `web/test/income.mjs` (lite build). Report: `REPORT-sbs-hd-activities.md`.
+<!-- SBS HD ACTIVITIES: end -->
+
 ## Automatic settings
 
 On the first start the game finds out what it is running on and chooses its own

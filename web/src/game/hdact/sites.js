@@ -54,6 +54,14 @@ export function placeJobSites(act, DISTRICTS, ROAD, inMap = null) {
         if (inMap && !inMap(sp.x, sp.z)) continue;
         // (two rows that land on the same spot: the second is left out)
         if (used.some((u) => (u.x - sp.x) ** 2 + (u.z - sp.z) ** 2 < 60 * 60)) continue;
+        // (clear of the other markers: moved a little along the road, or left out)
+        const clash = (x, z) => (act.markers || []).some((m) => !m.hidden && !m.fare && (m.x - x) ** 2 + (m.z - z) ** 2 < 40 * 40);
+        if (clash(sp.x, sp.z)) {
+            let moved = null;
+            for (const d of [80, -80, 160, -160, 240, -240]) { const q = act.kerbSpot(sp.x + Math.sin(sp.yaw) * d, sp.z + Math.cos(sp.yaw) * d, 0, 120); if (q && !clash(q.x, q.z)) { moved = q; break; } }
+            if (!moved) continue;
+            sp = moved;
+        }
         used.push(sp);
         out.push({ job: r.job, name: r.name, x: sp.x, z: sp.z, y: sp.y, yaw: sp.yaw, edge: sp.edge, t: sp.t, id: id++ });
     }
