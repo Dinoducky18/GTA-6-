@@ -1,0 +1,55 @@
+{
+ "html": "SBS-SandboxSimulator-lite.html",
+ "secs": 45,
+ "quality": "low",
+ "phases": {
+  "first drive": {
+   "frames": 293,
+   "programs": 0,
+   "over50": 6,
+   "over100": 2,
+   "worst": [
+    179,
+    167,
+    74,
+    60,
+    56
+   ],
+   "median": 12,
+   "heavy": [
+    "38 ms: car bodies 15, hud 9, draw 7, vehicle physics 4, building kit 4",
+    "35 ms: Places 19, draw 6, car bodies 3, CarFx 2, People 2",
+    "34 ms: car bodies 21, draw 9, vehicle visuals 2, vehicle physics 2, hud 1",
+    "30 ms: draw 17, vehicle visuals 7, hud 7, Four 3, animals 2",
+    "29 ms: car bodies 12, draw 8, vehicle visuals 5, glass 2, animals 2",
+    "27 ms: glass 13, draw 6, car bodies 5, Traffic 2, hud 1"
+   ],
+   "over12": "draw x12 (worst 24), audio x1 (worst 13), vehicle physics x1 (worst 106), car bodies x3 (worst 21), vehicle visuals x1 (worst 13), Traffic x1 (worst 12), soft body x1 (worst 29), glass x1 (worst 13), landmarks and rain x1 (worst 13), Places x1 (worst 19)",
+   "speed": 0
+  },
+  "warm drive": {
+   "frames": 333,
+   "programs": 0,
+   "over50": 0,
+   "over100": 0,
+   "worst": [
+    24,
+    23,
+    18,
+    18,
+    17
+   ],
+   "median": 9,
+   "heavy": [
+    "20 ms: audio 14, draw 4, weather 1, hud 1, CarFx 1",
+    "17 ms: draw 6, controls 5, stores 4, CarFx 2, hud 1 | autosave 3.7 ms",
+    "12 ms: vehicle physics 5, draw 4, hud 1, audio 1, CarFx 1",
+    "12 ms: People 6, draw 5, CarFx 1, hud 1, audio 1",
+    "11 ms: animals 5, draw 3, weather 1, hud 1, CarFx 1",
+    "11 ms: soft body 4, draw 3, CarFx 2, input 1, audio 1"
+   ],
+   "over12": "audio x1 (worst 14)",
+   "speed": 0
+  }
+ }
+}
