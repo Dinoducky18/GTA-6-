@@ -15,6 +15,8 @@ import { FAC } from '../styles.js';
 import { TREE } from '../lots.js';
 import { ZONE } from './zones.js';
 import { pixelTexture } from '../../assets/textures.js';
+import { LEAF_SEASON } from '../foliage.js';     // (round 19)
+import { IS_HD } from './surfq.js';
 
 const _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler();
 
@@ -181,11 +183,12 @@ export function chunkDecals(city, P, ch) {
 }
 
 // ------------------------------------------------------------------------ grass
-const GRASS_Q = { low: null, medium: { r: 26, cell: 1.0 }, high: { r: 38, cell: 0.8 }, ultra: { r: 52, cell: 0.7 } };
+const GRASS_Q = { low: null, medium: { r: 26, cell: 1.0 }, high: { r: 38, cell: 0.8 }, ultra: { r: 52, cell: 0.7 }, hd: { r: 60, cell: 0.62 } };
 
 export class Grass {
     constructor(city, P) {
-        const q = GRASS_Q[city.quality.name];
+        // (round 19: the desktop HD edition, at Ultra, a wider and denser patch)
+        const q = GRASS_Q[city.quality.name === 'ultra' && IS_HD ? 'hd' : city.quality.name];
         const at = P.atlas.blades;
         this.ok = !!(q && at);
         if (!this.ok) return;
@@ -211,11 +214,12 @@ export class Grass {
         geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
         geo.setIndex(idx);
         const mat = new THREE.MeshStandardMaterial({ map: pixelTexture(at.data, at.size, at.size, { aniso: 2 }), alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.9, metalness: 0, alphaToCoverage: !!city.quality.antialias });
-        this.uTime = { value: 0 }; this.uCam = { value: new THREE.Vector3() };
+        this.uTime = { value: 0 }; this.uCam = { value: new THREE.Vector3() }; this.uGust = { value: 0 };
         mat.onBeforeCompile = (sh) => {
             sh.uniforms.uTime = this.uTime; sh.uniforms.uCam = this.uCam; sh.uniforms.uR = { value: q.r }; sh.uniforms.uDense = this.uDense; sh.uniforms.uSplit = this.uSplit;
+            sh.uniforms.uLeafSeason = LEAF_SEASON; sh.uniforms.uGust = this.uGust;
             sh.vertexShader = sh.vertexShader
-                .replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uCam; uniform float uR; uniform float uDense; uniform float uSplit;')
+                .replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uCam; uniform float uR; uniform float uDense; uniform float uSplit; uniform vec2 uLeafSeason; uniform float uGust; varying float vDry;')
                 .replace('#include <begin_vertex>', `#include <begin_vertex>
                     {
                         vec3 ip = instanceMatrix[3].xyz;
@@ -224,9 +228,15 @@ export class Grass {
                         transformed.y *= smoothstep(uR, uR * 0.6, d);
                         if (float(gl_InstanceID) >= uSplit) transformed.y *= uDense;      // (round 9: the denser nearest ring)
                         float w = sin(uTime * 1.7 + ip.x * 0.7 + ip.z * 0.5) + 0.5 * sin(uTime * 3.1 + ip.z * 1.3);
+                        // (round 19) gusts that roll across the lawn as waves, stronger in a wind
+                        float gw = sin(dot(ip.xz, vec2(0.21, 0.13)) - uTime * 2.4) * 0.5 + 0.5;
+                        w += gw * gw * uGust * 2.2;
                         transformed.x += w * 0.07 * position.y; transformed.z += w * 0.04 * position.y;
+                        // (round 19) patches of drier, straw-coloured grass in the dry season (world/foliage.js)
+                        vDry = uLeafSeason.x * smoothstep(0.45, 0.95, fract(sin(dot(floor(ip.xz / 7.0), vec2(12.9898, 78.233))) * 43758.5453));
                     }`);
-            sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1.15 - 0.6 * vMapUv.y;');
+            sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDry;')
+                .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1.15 - 0.6 * vMapUv.y;\ndiffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.35, 1.12, 0.62), vDry * 0.6);');
         };
         mat.customProgramCacheKey = () => 'nh-grass';
         this.mesh = makeInstanced(geo, mat, this.cap, true);
@@ -243,6 +253,7 @@ export class Grass {
     update(dt, cam, wind) {
         if (!this.ok) return;
         this.uTime.value += dt * (0.6 + wind);
+        this.uGust.value = Math.min(1, Math.max(0, wind || 0));
         // (round 9) the nearest ring's extra tufts grow in or shrink away over about a second; gone: laid no more
         const dv = this.uDense.value, dt2 = this.dense ? 1 : 0;
         if (dv !== dt2) { this.uDense.value = dt2 > dv ? Math.min(1, dv + dt) : Math.max(0, dv - dt); if (!this.dense && this.uDense.value === 0 && this.layDense) { this.layDense = false; this.lastX = 1e9; } }

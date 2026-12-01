@@ -38,6 +38,8 @@ import { FADE } from './pbr/inject.js';
 import { lampColour } from '../render/nightlights.js';
 import { makeNeonAtlas, neonMaterial, neonSigns } from '../render/neon.js';
 import { PBR, pbrTerrain, pbrGround, pbrFacade, pbrPlain, pbrCyl, pbrContainer, pbrGable, pbrTrunk, pbrLeaf, pbrSwapField, pbrDress, pbrUpdate, pbrChunk, pbrUnchunk } from './pbr/hooks.js';
+import { signAniso } from './pbr/surfq.js';     // (round 19: sharper signs by quality)
+import { LEAF_SEASON, FOLIAGE_ON, TREE_TINT_DECL, TREE_TINT_VERT, LEAF_FLUTTER_VERT, TREE_TINT_FRAG_DECL, TREE_TINT_FRAG } from './foliage.js';     // (round 19)
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler();
 const UP = new THREE.Vector3(0, 1, 0);
@@ -99,7 +101,7 @@ export class City {
         this.tex = {
             facade: PBR.ready ? null : makeFacadeArray(texSize, this.renderer),
             road: PBR.ready ? null : makeRoadArray(texSize, this.renderer),
-            signs: makeSignAtlas(texSize >= 512 ? 1 : 0.5),
+            signs: makeSignAtlas(texSize >= 512 ? 1 : 0.5, signAniso(q.name, this.renderer)),
             detail: makeDetailTexture(256),
             leafBroad: pbrLeaf('broad') || makeLeafTexture('broad', 256),
             leafPine: pbrLeaf('pine') || makeLeafTexture('pine', 256),
@@ -232,6 +234,7 @@ export class City {
         if (this.plan.miami) {
             // the real names of the Miami quarter's places and streets (world/miami/signs.js): a shared atlas of slots
             this.mAtlas = new SignAtlas();
+            if (this.mAtlas.tex) this.mAtlas.tex.anisotropy = signAniso(q.name, this.renderer);      // (round 19)
             const mat = miamiSignMaterial(this.mAtlas.tex);
             this.materials.night.push(mat);
             const A = this.mAtlas;
@@ -296,8 +299,9 @@ export class City {
             m.onBeforeCompile = (sh) => {
                 sh.uniforms.uTime = m.userData.uTime;
                 sh.uniforms.uWindL = m.userData.uWindL;
+                sh.uniforms.uLeafSeason = LEAF_SEASON;
                 sh.vertexShader = sh.vertexShader
-                    .replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uWindL;')
+                    .replace('#include <common>', `#include <common>\nuniform float uTime; uniform vec3 uWindL;${FOLIAGE_ON ? TREE_TINT_DECL : ''}`)
                     .replace('#include <begin_vertex>', `#include <begin_vertex>
                         {
                             vec3 ip = vec3(instanceMatrix[3].x, 0.0, instanceMatrix[3].z);
@@ -311,7 +315,10 @@ export class City {
                             // (hurricane, sbs-r11-storm: above a gale the whole tree bends hard downwind in the gusts, the
                             // trunk with it (bendTrunk below); a uniform branch: nothing when the wind is under that)
                             if (s > 1.2) { float storm = smoothstep(1.2, 2.0, s) * (0.72 + 0.28 * sin(uTime * 0.8 + ip.x * 0.05) * sin(uTime * 2.1 + ip.z * 0.04)); float hb = max(transformed.y, 0.0); float bb = storm * 0.024 * hb * hb; transformed.x += ld.x * bb; transformed.z += ld.z * bb; transformed.y -= 0.35 * bb * bb / max(hb, 1.0); }
+                            ${FOLIAGE_ON ? TREE_TINT_VERT + LEAF_FLUTTER_VERT : ''}
                         }`);
+                // (round 19: every tree its own green, the season's tint: world/foliage.js)
+                if (FOLIAGE_ON) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${TREE_TINT_FRAG_DECL}`).replace('#include <color_fragment>', `#include <color_fragment>\n${TREE_TINT_FRAG}`);
             };
             this.leafMats = this.leafMats || [];
             this.leafMats.push(m);
