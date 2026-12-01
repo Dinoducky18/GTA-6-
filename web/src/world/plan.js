@@ -702,7 +702,7 @@ export class Plan {
     // that no road runs into one.
     carveCanals() {
         const hm = this.hm, { nx, nz } = GRID, P = GRID.pitch, HW = 15;
-        const marina = new Set(DISTRICTS.filter((d) => d.kind === 'marina').map((d) => d.id));
+        const marina = new Set(DISTRICTS.filter((d) => d.kind === 'marina' && !d.miami).map((d) => d.id));      // (HD map: the lattice runs over the Miami quarter there; its islands have no lattice canals)
         this.canals = [];
         for (let i = 2; i < nx; i += 4) {
             for (let j = 0; j < nz - 1; j++) {
@@ -1051,8 +1051,8 @@ export class Plan {
         const keep = kept.filter((e) => !isKeys(e) && !e.hd);
         this.keysEdge0 = keep.length;
         for (const e of kept) if (isKeys(e) && !e.hd) keep.push(e);
-        this.hdEdge0 = keep.length;
-        for (const e of kept) if (e.hd) keep.push(e);
+        // (HD map: the new land's are numbered after the Miami quarter's, below: every old id stays as it was)
+        const hdKeep = kept.filter((e) => e.hd);
         // Renumber nodes and edges.
         const nodeMap = new Int32Array(nx * nz).fill(-1);
         const nodes = [];
@@ -1067,7 +1067,10 @@ export class Plan {
             return k;
         };
         const finalEdges = [];
-        for (const e of keep) {
+        const BIG = (cl) => cl === ROAD.AVENUE.id || cl === ROAD.HIGHWAY.id;
+        const addLattice = (list) => {
+        const n0 = nodes.length;
+        for (const e of list) {
             const a = getNode(e.a), b = getNode(e.b);
             const ne = { id: finalEdges.length, a, b, cls: e.cls, ew: e.ew, len: e.len, district: e.district };
             if (e.us1) ne.us1 = true;
@@ -1079,8 +1082,8 @@ export class Plan {
             if (e.ew) { nodes[a].arms[1] = ne.id; nodes[b].arms[3] = ne.id; }
             else { nodes[a].arms[2] = ne.id; nodes[b].arms[0] = ne.id; }
         }
-        const BIG = (cl) => cl === ROAD.AVENUE.id || cl === ROAD.HIGHWAY.id;
-        for (const n of nodes) {
+        for (let q = n0; q < nodes.length; q++) {
+            const n = nodes[q];
             const deg = n.edges.length;
             const straight = deg === 2 && ((n.arms[0] >= 0 && n.arms[2] >= 0) || (n.arms[1] >= 0 && n.arms[3] >= 0));
             n.junction = !(straight && finalEdges[n.edges[0]].cls === finalEdges[n.edges[1]].cls);
@@ -1109,6 +1112,8 @@ export class Plan {
             n.phaseOffset = (n.gi * 7 + n.gj * 13) % 4;
             n.dead = deg === 1;
         }
+        };
+        addLattice(keep);
         this.nodes = nodes;
         this.edges = finalEdges;
         this.gridNode = nodeMap;
@@ -1122,8 +1127,17 @@ export class Plan {
         // The Miami quarter's streets join the same network (nodes and edges after the
         // lattice's, so that every id above stays as it was), with the causeways to the island.
         if (this.miami) this.miami.appendRoads(this, ROAD, ROAD_BY_ID, D, DISTRICTS);
-        // (HD map) the bridge and the causeway from the quarter to the new land
-        if (HD && this.miami) this.hdLinks();
+        // (HD map) the new land's lattice streets after everything else, then the bridge and the causeway
+        // from the quarter to them
+        if (HD) {
+            this.hdEdge0 = finalEdges.length; this.hdNode0 = nodes.length;
+            addLattice(hdKeep);
+            for (let k = this.hdEdge0; k < finalEdges.length; k++) {
+                const e = finalEdges[k], A = nodes[e.a];
+                if (e.ew) this.edgeH[A.gj * nx + A.gi] = e.id; else this.edgeV[A.gj * nx + A.gi] = e.id;
+            }
+            if (this.miami) this.hdLinks();
+        }
     }
 
     // (HD map) The links from the Miami quarter to the new land (world/hd/hdplan.js HD_LINKS): from a quarter
@@ -1184,7 +1198,7 @@ export class Plan {
             }
             this.hdLinkList.push({ name: L.name, from: { x: q.x, z: q.z, node: q.id }, to: { x: h.x, z: h.z, node: h.id }, len: Math.round(len) });
         }
-        M.index(this);
+        M.indexMore(this, this.edges.filter((e) => e.hdLink).map((e) => e.id), this.nodes.filter((n) => n.hdLink).map((n) => n.id));
     }
 
     // ---------------------------------------------------------------- the Keys' bridges
@@ -1269,6 +1283,8 @@ export class Plan {
                     // (a bridge is not a causeway: the sea floor under it is left as it is; only
                     // the ends on land are raised to meet it)
                     if (e.bridge && hm[k] < 0.8) continue;
+                    // (HD map: the bridge and the causeway to the new land raise the water under them and leave the land as it was)
+                    if (e.hdLink) { if (hm[k] >= 0.9) continue; hm[k] = Math.max(hm[k], lerp(hm[k], this.edgeHeight(e, t) - 0.06, w)); continue; }
                     hm[k] = lerp(hm[k], this.edgeHeight(e, t) - 0.06, w);
                 }
             }
@@ -1299,20 +1315,21 @@ export class Plan {
     roadHeightOnEdge(e, x, z) { return this.edgeHeight(e, this.edgeT(e, x, z)); }
 
     // Nearest point on the network: returns {edge, x, z, t, dist}.
-    nearestRoad(x, z, maxDist = 400) {
+    // (skip: optional, edges not to return; HD map: game/actsites.js keeps the old map's places so)
+    nearestRoad(x, z, maxDist = 400, skip = null) {
         const M = this.miami;
-        if (!M || !M.grid) return this.nearestLattice(x, z, maxDist);
+        if (!M || !M.grid) return this.nearestLattice(x, z, maxDist, skip);
         // (deep in the Miami quarter there are no lattice streets to look through)
         // (HD map: south of the quarter the new land's lattice streets again)
         const deep = x > MIAMI.x0 + 300 && x < MIAMI.x0 + MIAMI.w + 2000 && z > MIAMI.z0 + 700 && !(HD && z > MIAMI.z0 + MIAMI.h - 200);
-        let best = deep ? null : this.nearestLattice(x, z, maxDist);
+        let best = deep ? null : this.nearestLattice(x, z, maxDist, skip);
         if (x > MIAMI.x0 - maxDist - 900 && x < MIAMI.x0 + MIAMI.w + maxDist + 900 && z > MIAMI.z0 - maxDist - 900 && z < MIAMI.z0 + MIAMI.h + maxDist + 900) {
-            const m = M.nearestEdge(this, x, z, best ? best.dist : maxDist);
+            const m = M.nearestEdge(this, x, z, best ? best.dist : maxDist, skip);
             if (m) best = m;
         }
         return best;
     }
-    nearestLattice(x, z, maxDist = 400) {
+    nearestLattice(x, z, maxDist = 400, skip = null) {
         const P = GRID.pitch;
         const i = Math.round((x - GRID.x0) / P), j = Math.round((z - GRID.z0) / P);
         let best = null, bd = maxDist;
@@ -1323,7 +1340,7 @@ export class Plan {
                 const step = Math.abs(dj) === r ? 1 : 2 * r;      // the ring only
                 for (let di = -r; di <= r; di += step || 1) {
                     for (let w = 0; w < 2; w++) {
-                        const e = this.edgeAt(i + di, j + dj, w === 0); if (!e) continue;
+                        const e = this.edgeAt(i + di, j + dj, w === 0); if (!e || (skip && skip(e))) continue;
                         const A = nodes[e.a], B = nodes[e.b];
                         const ex = B.x - A.x, ez = B.z - A.z;
                         const t = clamp(((x - A.x) * ex + (z - A.z) * ez) / (ex * ex + ez * ez), 0, 1);
@@ -1338,6 +1355,25 @@ export class Plan {
         }
         return best;
     }
+}
+
+// (HD map) The plan as the other editions have it, for the planners of places (game/actsites.js,
+// sidesites.js): south of z 14 200 there is only the sea (the height there is the height at 14 200, as
+// the height map's edge gives it), and the new land's streets, bridge and causeway are not there. With
+// it, every place the map had keeps its place and its id in HD; the new land's are planned after them
+// on the plan itself.
+export const OLD_Z1 = 14200;
+export function oldView(plan) {
+    if (!HD) return plan;
+    const v = Object.create(plan);
+    const skipNew = (e) => !!(e.hd || e.hdLink);
+    v.heightRaw = (x, z) => plan.heightRaw(x, Math.min(z, OLD_Z1));
+    v.heightAt = (x, z) => (z > OLD_Z1 ? -40 : plan.heightAt(x, z));
+    v.district = (x, z) => (z >= OLD_Z1 ? D.SEA : plan.district(x, z));
+    v.inland = (x, z) => plan.inland(x, Math.min(z, OLD_Z1));
+    v.nearestRoad = (x, z, r = 400, skip = null) => plan.nearestRoad(x, z, r, skip ? (e) => skipNew(e) || skip(e) : skipNew);
+    v.nearestLattice = (x, z, r = 400, skip = null) => plan.nearestLattice(x, z, r, skip ? (e) => skipNew(e) || skip(e) : skipNew);
+    return v;
 }
 
 export function makeRng(seed, salt) { return new Rng((seed * 1000003 + salt) >>> 0); }

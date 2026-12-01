@@ -19,7 +19,7 @@
 //               pick-up basketball by the courts there are
 //   odd jobs    pizza delivery, pool cleaning, valet parking outside the hotels
 
-import { DISTRICTS, ROAD, ROAD_BY_ID, WORLD, NO_TREES } from '../world/plan.js';
+import { DISTRICTS, ROAD, ROAD_BY_ID, WORLD, NO_TREES, oldView } from '../world/plan.js';
 import { Rng } from '../core/rng.js';
 
 export const SIDE_FOOT = new Set(['surf', 'lifeguard', 'volley', 'sunbathe', 'parasail', 'food', 'busker', 'pickup', 'poolclean', 'valet']);
@@ -38,10 +38,15 @@ function clearOf(cx, cz, yaw, ha, hb) {
     if (!NO_TREES.some((q) => q.x0 === r.x0 && q.z0 === r.z0)) NO_TREES.push(r);
 }
 
-export function planSide(plan, C, existing = []) {
-    const nodes = plan.nodes, rng = new Rng(707);
+export function planSide(plan, C, existing = [], area = null) {
+    // (HD map) the land the pass covers: the map as it was (south to z 14200), then the HD edition's new
+    // land in a pass of its own (ids from 7800), so that every place there was keeps its place and id
+    const Z0 = area ? area.z0 : WORLD.z0, Z1 = area ? area.z1 : Math.min(WORLD.z1, 14200);
+    const realPlan = plan;
+    if (!area) plan = oldView(plan);
+    const nodes = plan.nodes, rng = new Rng(area ? 708 : 707);
     const sites = [];
-    let nextId = 7000;
+    let nextId = area ? area.id0 : 7000;
     const all = existing.map((s) => ({ x: s.x, z: s.z }));
     const free = (x, z, r) => { for (const p of all) if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) return false; for (const p of sites) if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) return false; return true; };
     const isLand = (x, z) => plan.heightRaw(x, z) > 0.4;
@@ -68,7 +73,7 @@ export function planSide(plan, C, existing = []) {
     // ---------------------------------------------------------------- beaches
     {
         const cands = [];
-        for (let z = WORLD.z0 + 40; z < WORLD.z1; z += 70) for (let x = WORLD.x0 + 40; x < WORLD.x1; x += 70) {
+        for (let z = Z0 + 40; z < Z1; z += 70) for (let x = WORLD.x0 + 40; x < WORLD.x1; x += 70) {
             const h = plan.heightRaw(x, z);
             if (h < 0.6 || h > 2.8) continue;
             const ds = kindAt(x, z);
@@ -113,7 +118,7 @@ export function planSide(plan, C, existing = []) {
     // the flattest square of open land of the size wanted, near a road (county: which ones)
     const flatField = (half, counties, uses, step, maxRange, avoid, avoidD = 2500) => {
         let best = null;
-        for (let z = WORLD.z0 + half; z < WORLD.z1 - half; z += step) for (let x = WORLD.x0 + half; x < WORLD.x1 - half; x += step) {
+        for (let z = Z0 + half; z < Z1 - half; z += step) for (let x = WORLD.x0 + half; x < WORLD.x1 - half; x += step) {
             const c = plan.county(x, z);
             if (!counties.includes(c)) continue;
             const d = C.describe(x, z);
@@ -175,12 +180,12 @@ export function planSide(plan, C, existing = []) {
     }
 
     // ---------------------------------------------------------------- street life and odd jobs
-    const KM = 1000, NX = Math.ceil((WORLD.x1 - WORLD.x0) / KM), NZ = Math.ceil((WORLD.z1 - WORLD.z0) / KM);
+    const KM = 1000, NX = Math.ceil((WORLD.x1 - WORLD.x0) / KM), NZ = Math.ceil((Z1 - WORLD.z0) / KM), J0 = area ? Math.floor((Z0 - WORLD.z0) / KM) : 0;
     const tries = (cx, cz, n, fn) => { for (let k = 0; k < n; k++) { const r = fn(cx + rng.float(-420, 420), cz + rng.float(-420, 420)); if (r) return r; } return null; };
     const limit = { carwash: 8, busker: 12, pizza: 6, poolclean: 4, valet: 3 };
     const count = {};
     let foodN = 0;
-    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+    for (let j = J0; j < NZ; j++) for (let i = 0; i < NX; i++) {
         const cx = WORLD.x0 + i * KM + 500, cz = WORLD.z0 + j * KM + 500;
         const c = plan.county(cx, cz);
         if (c < 0 || c > 1) continue;
@@ -241,5 +246,6 @@ export function planSide(plan, C, existing = []) {
         pick++;
         add('pickup', x, z, { edge: h.edge, t: h.t, yaw: h.yaw, court: h.id, name: `${h.district || 'Street'} pick-up game` });
     }
+    if (!area && WORLD.z1 > 14200) sites.push(...planSide(realPlan, C, existing.concat(sites), { z0: 14200, z1: WORLD.z1, id0: 7800 }));
     return sites;
 }

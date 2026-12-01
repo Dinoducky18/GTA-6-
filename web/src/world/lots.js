@@ -1373,7 +1373,7 @@ export function populate(plan, seed, opts = {}) {
         const ramps = [];
         const runs = [];
         for (const e of plan.edges) {
-            if (e.miami) continue;        // (the ramps stay where they were before the Miami quarter)
+            if (e.miami || e.hd) continue;        // (the ramps stay where they were before the Miami quarter) (HD map: and the new land)
             if (e.cls !== ROAD.AVENUE.id && e.cls !== ROAD.RURAL.id && e.cls !== ROAD.STREET.id) continue;
             const A = plan.nodes[e.a];
             if (A.junction) continue;
@@ -1399,6 +1399,8 @@ export function populate(plan, seed, opts = {}) {
     // The static content is always there; the rest is built by region (world/stream.js).
     C0.plan = plan; C0.seed = seed;
     C0.CHUNK = CHUNK;
+    // (HD map: the new land's places after all the others, so every old place keeps its place in the list)
+    if (DISTRICTS.some((d) => d.hd)) { const old = places.filter((p) => !DISTRICTS[p.district].hd), nw = places.filter((p) => DISTRICTS[p.district].hd); places.length = 0; places.push(...old, ...nw); }
     C0.places = places;
     // ------------------------------------------------------------ what kind of place is this?
     // For placing things by rule instead of by coordinate (animals, missions): what a spot

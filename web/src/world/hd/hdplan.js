@@ -31,7 +31,8 @@ const GX0 = -6705, GZ0 = -10395, PITCH = 45;
 const SEED = 911;
 
 // where HD's land is worked out (the coarse terrain south of this is HD's, not the open sea)
-export const HDZ = { z0: 14200, z1: 23000 };
+// (z0: the coarse terrain is HD's from 14 240 on: up to z 14 200 the heights are exactly the other editions')
+export const HDZ = { z0: 14232, z1: 23000 };
 export const HD_GRID_NZ = Math.ceil((HDZ.z1 - GZ0) / PITCH);       // 743 lattice rows (363 without HD)
 
 // The land: the mainland block, the barrier island, the lake.

@@ -67,7 +67,12 @@ export function planStoreSites(plan, opts = {}) {
     const nodes = plan.nodes, edges = plan.edges, sites = [];
     const existing = opts.existing || [];
     const cand = [];
+    // (HD map: the new land's streets in a pass of their own after the map's, so every store there was keeps its place and id)
+    let hdPass = false;
+    const candidates = () => {
+    cand.length = 0;
     for (const e of edges) {
+        if (!!e.hd !== hdPass || e.hdLink) continue;
         if (e.len < 40 || e.cls === R.HIGHWAY.id || e.cls === R.DIRT.id || e.cls === R.LANE.id) continue;
         const A = nodes[e.a], B = nodes[e.b], mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2;
         if (!(plan.heightRaw(mx, mz) > 0.6)) continue;
@@ -77,8 +82,9 @@ export function planStoreSites(plan, opts = {}) {
         if (!(cls.walk > 0) && ds.county !== 2) continue;
         cand.push({ e, mx, mz, ds, avenue: e.cls === R.AVENUE.id, street: e.cls === R.STREET.id });
     }
+    };
     const counts = {};
-    WANT.forEach((w, wi) => {
+    const pass = (WANTS, prefix) => WANTS.forEach((w, wi) => {
         const [county, chain, n, kinds, apart] = w;
         const big = BIG.has(chain), list = [];
         for (const c of cand) {
@@ -103,11 +109,37 @@ export function planStoreSites(plan, opts = {}) {
                 if (sites.some((s) => Math.hypot(s.x - x, s.z - z) < (big || BIG.has(s.chain) ? 160 : 90))) continue;
                 if (existing.some((s) => Math.abs(s.x - x) < 45 && Math.abs(s.z - z) < 45)) continue;
                 const k = (counts[chain] = (counts[chain] || 0) + 1), C = CHAINS[chain];
-                const site = { id: `store_${chain}_${county}_${mine.length}`, chain, name: `${C.name}, ${c.ds.name}`, brand: C.name, x, z, yaw: Math.atan2(dz * side, -dx * side), edge: e.id, county, district: c.ds.name, big, n: k };
+                const site = { id: `${prefix}store_${chain}_${county}_${mine.length}`, chain, name: `${C.name}, ${c.ds.name}`, brand: C.name, x, z, yaw: Math.atan2(dz * side, -dx * side), edge: e.id, county, district: c.ds.name, big, n: k };
                 mine.push(site); sites.push(site);
             }
             if (mine.length >= n) break;
         }
     });
+    candidates(); pass(WANT, '');
+    if (edges.some((e) => e.hd)) { hdPass = true; candidates(); pass(WANT_HD, 'hd_'); }
     return sites;
 }
+// (HD map) the new land's stores (ids 'hd_store_...'): the big boxes in the financial district, the arts
+// district and the suburbs, corner shops and food in Calle Verde and on the beach, the country's in
+// Orange Hollow
+const WANT_HD = [
+    [0, 'target', 1, ['towers', 'blocks'], 1800],
+    [0, 'publix', 2, ['villas', 'old', 'marina', 'deco'], 1400],
+    [0, 'bestbuy', 1, ['towers', 'blocks'], 2000],
+    [0, 'apple', 1, ['towers'], 2000],
+    [0, 'cvs', 2, ['old', 'towers', 'blocks'], 1200],
+    [0, 'walgreens', 2, ['deco', 'old', 'villas'], 1200],
+    [0, 'seveneleven', 2, ['old', 'blocks', 'deco'], 1000],
+    [0, 'mcdonalds', 2, ['old', 'blocks', 'deco', 'towers'], 1100],
+    [0, 'chickfila', 1, ['towers', 'blocks'], 1300],
+    [0, 'tacobell', 1, ['deco', 'blocks'], 1300],
+    [0, 'starbucks', 3, ['towers', 'marina', 'deco', 'blocks'], 900],
+    [1, 'walmart', 1, SUB, 2600],
+    [1, 'homedepot', 1, SUB, 3000],
+    [1, 'wawa', 1, SUB, 2000],
+    [1, 'publix', 1, SUB, 2000],
+    [2, 'publix', 1, TOWN, 3000],
+    [2, 'autozone', 1, TOWN, 3000],
+    [2, 'wawa', 1, TOWN, 3000],
+    [2, 'mcdonalds', 1, TOWN, 3000],
+];

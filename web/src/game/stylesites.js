@@ -42,10 +42,11 @@ export function planStyleSites(plan, opts = {}) {
     const cand = [];
     // (the Miami quarter's streets in a pass of their own after the map's: the shops there were keep their places and ids)
     let miamiPass = false;
+    let hdPass = false;      // (HD map: and the new land's after them)
     const candidates = () => {
     cand.length = 0;
     for (const e of edges) {
-        if (!!e.miami !== miamiPass) continue;
+        if (!!e.miami !== miamiPass || !!e.hd !== hdPass || e.hdLink) continue;
         if (e.len < 30 || e.cls === R.HIGHWAY.id || e.cls === R.DIRT.id || e.cls === R.LANE.id) continue;
         const A = nodes[e.a], B = nodes[e.b], mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2;
         if (!(plan.heightRaw(mx, mz) > 0.6)) continue;
@@ -89,8 +90,20 @@ export function planStyleSites(plan, opts = {}) {
     });
     candidates(); pass(WANT, '');
     if (plan.miami) { miamiPass = true; candidates(); pass(WANT_MIAMI, 'mia_'); }
+    if (edges.some((e) => e.hd)) { miamiPass = false; hdPass = true; candidates(); pass(WANT_HD, 'hd_'); }
     return sites;
 }
+// (HD map) the new land's own (ids 'hd_...'): boutiques in the financial district and on the beach, the
+// high street chain in Calle Verde and Lumen Yards, barbers in Calle Verde, tattoo parlours in Lumen
+// Yards, the work-wear store in Orange Hollow
+const WANT_HD = [
+    [0, 'clothes', 2, 1, ['towers', 'deco'], 1500],
+    [0, 'clothes', 1, 2, ['old', 'blocks', 'deco'], 1300],
+    [0, 'clothes', 0, 1, ['old', 'blocks'], 1500],
+    [0, 'barber', -1, 2, ['old', 'blocks'], 1200],
+    [0, 'tattoo', -1, 1, ['blocks', 'deco'], 1500],
+    [2, 'clothes', 3, 1, ['town', 'farm'], 2500],
+];
 // The Miami quarter's own (ids 'mia_...'): boutiques on Collins and in Brickell, the high
 // street chain in South Beach, Brickell and Wynwood, a discount store in Little Havana,
 // barbers in Little Havana and Overtown, tattoo parlours in Wynwood and on South Beach.
