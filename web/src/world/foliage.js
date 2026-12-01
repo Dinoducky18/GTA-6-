@@ -31,8 +31,10 @@ export const TREE_TINT_DECL = /* glsl */`uniform vec2 uLeafSeason; varying vec3 
 export const TREE_TINT_VERT = /* glsl */`
     {
         float th = fract(sin(dot(ip.xz, vec2(12.9898, 78.233))) * 43758.5453), th2 = fract(th * 7.13 + 0.17);
-        vec3 tt = mix(vec3(0.84, 0.93, 0.82), vec3(1.12, 1.07, 0.9), th);
-        tt *= mix(1.0, 0.86 + 0.28 * th2, 0.7);
+        // from a dark blue-green to a light yellow-green, an independent brightness, and one tree in eight an olive or bronze green
+        vec3 tt = mix(vec3(0.72, 0.88, 0.7), vec3(1.22, 1.14, 0.8), th);
+        tt *= 0.82 + 0.34 * th2;
+        tt = mix(tt, vec3(1.18, 1.02, 0.66), step(0.875, fract(th * 13.7 + th2)) * 0.8);
         tt = mix(tt, tt * vec3(1.16, 1.02, 0.66), uLeafSeason.x * step(0.45, th2) * 0.55);
         vec3 au = th2 < 0.35 ? vec3(1.7, 1.15, 0.3) : th2 < 0.7 ? vec3(1.75, 0.78, 0.25) : vec3(1.6, 0.45, 0.25);
         tt = mix(tt, au, uLeafSeason.y * step(0.3, th) * 0.85);
