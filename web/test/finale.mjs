@@ -106,10 +106,13 @@ check('board', 'the board offers only what the prep jobs opened, the marker open
         return { open, plan, started, boardShown, tunnelCant, stillLoud, heliCant, running, locked };
     });
     log(`  ${JSON.stringify(r)}`);
-    if (r.open.plans.join() !== 'loud' || r.open.escapes.join() !== 'car') return `open: ${JSON.stringify(r.open)}`;
+    const heliOn = await ev(() => !!(window.__NH.heliGetaway && window.__NH.heliGetaway.start));
+    if (r.open.plans.join() !== 'loud' || r.open.escapes.join() !== (heliOn ? 'car,heli' : 'car')) return `open: ${JSON.stringify(r.open)}`;
     if (r.started || !r.boardShown) return 'starting the job did not open the board';
     if (!r.tunnelCant || !r.stillLoud) return 'a plan that was not opened could be chosen';
-    if (!r.heliCant) return 'the helicopter was offered without a helicopter';
+    // (sbs-hd-vehicles: game.heliGetaway exists outside Mini, so the board offers the helicopter)
+    const heliThere = await ev(() => !!(window.__NH.heliGetaway && window.__NH.heliGetaway.start));
+    if (heliThere ? r.heliCant : !r.heliCant) return heliThere ? 'the helicopter getaway exists but the board did not offer it' : 'the helicopter was offered without a helicopter';
     if (!r.running || r.running.id !== 'fin_meridian' || r.running.fplan !== 'loud' || r.running.fesc !== 'car') return `the board did not start the job as planned: ${JSON.stringify(r.running)}`;
     if (!/prep/.test(r.locked || '')) return `no prep job did not lock it: ${r.locked}`;
     return null;
@@ -135,7 +138,9 @@ check('plans', 'each plan and way out is played through across its locations wit
         const after = await ev(() => { const M = window.__NH.missions; return { fesc: M.state.flags.fesc, fending: M.state.flags.fending, fired: window.__NH.slowmo ? { ...window.__NH.slowmo.fired } : null }; });
         const passed = r.done && r.res && r.res.pass;
         const switched = new Set(r.who).size >= 1;
-        const fell = esc !== 'heli' || after.fesc === 'car';
+        // (with the helicopter getaway (sbs-hd-vehicles) the way out stays 'heli'; without it, the car)
+        const heliThere = await ev(() => !!(window.__NH.heliGetaway && window.__NH.heliGetaway.start));
+        const fell = esc !== 'heli' || after.fesc === (heliThere ? 'heli' : 'car');
         const ok = passed && switched && fell && after.fending;
         if (!ok) bad.push(`${plan}/${esc}: ${r.step || JSON.stringify(r.res)} switched ${JSON.stringify(r.who)} fesc ${after.fesc}`);
         log(`  ${plan} / ${esc}: ${ok ? 'passed' : 'FAIL'}; crew switched to ${r.who.join(',')}; slow motion ${r.slow ? 'seen' : 'not seen'} (fired ${JSON.stringify(after.fired)}); ending ${after.fending}; ${esc === 'heli' ? `fell back to ${after.fesc}; ` : ''}steps ${r.seen.join(' ')}`);

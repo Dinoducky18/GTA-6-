@@ -195,8 +195,10 @@ export class Heli {
             if (c.type === COL_BOX) inside = Math.abs(x - c.x) <= c.hx && Math.abs(z - c.z) <= c.hz;
             else if (c.type === COL_CIRCLE) inside = (x - c.x) ** 2 + (z - c.z) ** 2 <= c.r * c.r;
             else { const dx = x - c.x, dz = z - c.z; inside = Math.abs(dx * c.cos + dz * c.sin) <= c.hx && Math.abs(-dx * c.sin + dz * c.cos) <= c.hz; }
-            if (inside) { h = c.y1; this.surface = c.y1 - W.plan.heightAt(x, z) > 4 ? 'roof' : 'ground'; }
+            if (inside) h = c.y1;
         }
+        // (a roof, however it is known: a building's collider, a platform, a floor of an open building)
+        if (h - W.plan.heightAt(x, z) > 4) this.surface = 'roof';
         const wl = W.waterLevelAt(x, z);
         if (wl > h) { h = wl; this.surface = 'water'; }
         return h;

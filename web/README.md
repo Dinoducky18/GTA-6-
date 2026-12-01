@@ -2772,7 +2772,7 @@ What each sound is (141 measurements in all, 0 outside their range):
   the fire engines standing by at a wildfire put out the flames near them); a burglary
   is a search with a bar while the player is out of sight, not a walk through the
   rooms (see "Crime"; a robbery inside empties the tills and safes of the buildings).
-- Helicopters, skydiving, parachutes, diving, fishing, the fairground rides as rides,
+- Skydiving, parachutes, diving, fishing, the fairground rides as rides,
   the triathlon and the other activities beyond races, taxis, stunts and postcards.
 - People are human meshes only in the full build (the lite build has no people pack and
   draws the jointed figures of blocks); there is no cloth simulation (clothes are fitted
@@ -3735,6 +3735,36 @@ Afterlight GT in that home's garage; free roam goes on afterwards.
 **Saving.** Each checkpoint of these missions is kept (`state.c1.resume`) and the game saved;
 after a load the phone's Story app offers **Resume** (`game.story.resume()`). The same app lists
 what is next, sets routes, and replays any mission that is done.
+
+## Helicopters, small planes and boats (`vehicles/heli.js`, `game/airsea/`, sbs-hd-vehicles)
+
+Full and Light (and the desktop HD edition, which runs Full's code); nothing of it in Mini.
+
+| Vehicle | Where | What it does |
+| --- | --- | --- |
+| Helicopters: MH-4 Sparrow (light), H-9 Pelican (heavier, tougher), the Channel 6 news Sparrow | the Airfield's apron (two), the edge of Meridian International, a Downtown roof, the Harborside heliport | the rotor spools up when you sit in it; the collective lifts along the rotor's axis, the cyclic tilts it, the pedals turn it, a bank at speed turns it too; ground effect near the ground; lands on open ground, helipads, roofs (the roof becomes walkable) and piers; hard landings, walls, trees and rotor strikes hurt it; broken, it falls burning, the player is thrown clear and the wreck goes back to its pad later |
+| Small plane (the Cessna) | the Airfield's apron | as before (lift, drag, stall, take-off and landing on wheels), now with a stall warning (horn, "SLOW" and "STALL" on the HUD) |
+| Speedboat, jet ski (and the yachts) | the Boardwalk pier, the Harborside quay, the marinas | as before (they ride the sea shader's waves), now with a wake, spray off the bow (a rooster tail off a jet ski), docking at piers (stop beside one: it is held there), stepping out onto the pier, the quay or the beach, and getting in from the pier's edge |
+
+| Input (helicopter) | Keyboard and mouse | Gamepad |
+| --- | --- | --- |
+| collective: climb / sink | W / S (assist: a rate of climb; off: the lever, which stays) | RT / LT |
+| cyclic: nose down / up (fly forward / back) | Up / Down arrows | left stick up / down |
+| cyclic: roll left / right | Left / Right arrows | left stick left / right |
+| pedals: turn left / right | A / D (Q / E too); right mouse held: the mouse turns it | LB / RB |
+| look round | mouse | right stick |
+| camera: chase / cockpit | C | B |
+| get in / out (out only on the skids) | F | Y |
+
+The HUD's dial shows the speed; under it the altitude above what is below (ground, roof or water) and the rate of climb, the rotor's spool-up and DAMAGE when it is hurt. **Settings, Flying, Helicopter hover assist** (on by default): on, W and S ask for a rate of climb, the sink is eased off near the ground and with the keys let go it levels itself and holds its place; off, the lever and the stick stay where they are put.
+
+**Spawn points** are a data table (`game/airsea/spawns.js` `VEHICLE_SPAWNS`; other pieces add theirs with `addVehicleSpawns([{ id, kind: 'heli' | 'plane' | 'boat', type, x, z, yaw, find: 'open' | 'roof' | 'water', r }])`); a place is looked for when the player comes within 700 m and the vehicle is made then (the fleet drops it again beyond 2.2 km).
+
+**The police** send their helicopter from two stars for anything in the air and from three for a boat (the patrol cars cannot follow); it follows an aircraft behind and above (up to 78 m/s) and sees it within 320 m; there are no road blocks while you are in an aircraft or a boat.
+
+**The final heist's helicopter getaway** (`game.heliGetaway`, `game/airsea/getaway.js`): the board offers "By helicopter"; after the vault a helicopter waits on open ground nearby; the rest of the crew wait on a roof 250 to 700 m away (land by them); then four stars and the police helicopter: lose it (out of its sight for 12 s and more than 350 m away) and the job goes on to the split.
+
+Tests: `web/test/heli_fly.mjs`, `web/test/plane.mjs`, `web/test/boats.mjs` (see REPORT-sbs-hd-vehicles.md at the repository's root).
 
 ## Slow-motion moments (`game/slowmo.js`, round 9)
 

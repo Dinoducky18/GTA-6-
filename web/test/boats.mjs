@@ -163,7 +163,7 @@ try {
         // the beach west of the pier: find the shoreline going north from deep water
         const x = pier.x - 60;
         let z = pier.z1 - 20;
-        for (let k = 0; k < 120 && g.world.plan.heightAt(x, z) < -1.2; k++) z -= 3;
+        for (let k = 0; k < 200 && g.world.plan.heightAt(x, z) < -0.6; k++) z -= 2;
         v.place(x, 0, z + 2, Math.PI); v.vel.set(0, 0, 0);
         window.__run(10);
         g.exitVehicle(); window.__run(15);

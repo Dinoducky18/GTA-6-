@@ -724,12 +724,12 @@ export class Game {
         const g = v.group;
         const left = new THREE.Vector3(1, 0, 0).applyQuaternion(g.quaternion);
         const side = (v.hw || 1) + 0.8;
-        let x = g.position.x + left.x * side, z = g.position.z + left.z * side;
+        let x = g.position.x + left.x * side, z = g.position.z + left.z * side, shoreY = null;
         if (v.type === 'boat') {
             // step ashore if land is near, otherwise swim
-            // (sbs-hd-vehicles: onto the pier, the quay or the beach within 14 m first: game/airsea/)
-            const sh = this.airsea && this.airsea.shoreSpot(g.position.x, g.position.z, 14);
-            if (sh) { x = sh.x; z = sh.z; }
+            // (sbs-hd-vehicles: onto the pier, the quay or the beach within 40 m first: game/airsea/)
+            const sh = this.airsea && this.airsea.shoreSpot(g.position.x, g.position.z, 40);
+            if (sh) { x = sh.x; z = sh.z; shoreY = sh.y; }
             else {
             const nr = this.world.plan.nearestRoad(x, z, 60);
             if (nr && nr.dist < 40) { x = nr.x; z = nr.z; }
@@ -739,7 +739,7 @@ export class Game {
         v.driver = null;
         this.mode = 'foot';
         this.vehicle = null;
-        this.player.place(x, this.world.groundAt(x, z, g.position.y + 2), z, v.yaw);
+        this.player.place(x, shoreY !== null ? shoreY : this.world.groundAt(x, z, g.position.y + 2), z, v.yaw);
         this.player.setVisible(true);
         if (thrown) { this.player.vel.set(v.vel.x * 0.5, 3, v.vel.z * 0.5); this.player.knock = 2.2; v.controls.throttle = 0; }
         this.rig.yaw = v.yaw;

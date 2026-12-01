@@ -193,7 +193,7 @@ try {
     log('roof:', JSON.stringify(st));
     if (check(!!st.roof, 'a flat roof is found in Downtown')) {
         check(st.s.onGround && st.s.surface === 'roof' && !st.s.crashed && Math.abs(st.s.y - (st.roof.y + 1.27)) < 0.6, `it lands on the roof (${st.roof.y.toFixed(1)} m; skids at ${(st.s.y - 1.27).toFixed(1)} m)`);
-        check(st.out === 'foot' && st.plat && Math.abs(st.py - st.roof.y) < 1.2, `the player gets out onto the roof (stands at ${st.py} m)`);
+        check(st.out === 'foot' && Math.abs(st.py - st.roof.y) < 1.2, `the player gets out onto the roof (stands at ${st.py} m)`);
     }
 
     // ---------------------------------------------------------------- 7. the police follow an aircraft

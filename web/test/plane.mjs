@@ -46,6 +46,10 @@ try {
         g.settings.weather = 'clear';
         window.__run = (n, each) => { for (let i = 0; i < n; i++) { if (each && each(i) === true) return i; g.frame(); } return n; };
         window.__keys = (list) => { const K = g.input.keys; K.clear(); for (const k of list) K.add(k); };
+        // the nose's attitude (negative: nose up) and a pilot that holds a pitch with the arrow keys
+        const E = new (g.camera.rotation.constructor)();
+        window.__pitch = (v) => E.setFromQuaternion(v.quat, 'YXZ').x;
+        window.__hold = (v, want, keys) => { const p = window.__pitch(v); if (p > want + 0.012) keys.push('ArrowDown'); else if (p < want - 0.012) keys.push('ArrowUp'); return keys; };
         window.__st = () => { const v = window.__p; return { x: Math.round(v.pos.x), y: +v.pos.y.toFixed(1), alt: Math.round(v.pos.y - g.world.groundAt(v.pos.x, v.pos.z, v.pos.y + 2)), vy: +v.vel.y.toFixed(2), speed: +v.speed.toFixed(1), thr: +v.throttle.toFixed(2), onGround: v.onGround, stalling: v.stalling, warn: !!v.stallWarn, crashed: v.crashed > 0, mode: g.mode }; };
     });
     check(await ev(() => !!window.__NH.airsea), 'the air-and-sea piece is installed');
@@ -76,7 +80,8 @@ try {
         window.__run(60);
         const roll = window.__st();
         // rotate past 26 m/s
-        const i = window.__run(1500, () => { if (v.speed > 27) window.__keys(['KeyW', 'ArrowDown']); return !v.onGround && window.__st().alt > 25; });
+        // rotate past 33 m/s to about 7 degrees nose up, and climb at that
+        const i = window.__run(1500, () => { window.__keys(window.__hold(v, v.speed > 33 ? -0.12 : 0, ['KeyW'])); return !v.onGround && window.__st().alt > 25; });
         window.__keys(['KeyW']);
         window.__run(30);
         return { roll, i, s: window.__st() };
@@ -118,8 +123,10 @@ try {
             if (v.onGround) { if (touched < 0) { touched = k; maxSink = -v.vel.y; } keys.push('KeyS'); window.__keys(keys); return v.speed < 2; }
             const vy = v.vel.y, alt = v.pos.y - gy;
             const want = alt > 6 ? -2 : -0.8;
-            if (vy < want - 0.4) keys.push('ArrowDown'); else if (vy > want + 0.4) keys.push('ArrowUp');
-            if (v.speed < 33) keys.push('KeyW'); else if (v.speed > 40) keys.push('KeyS');
+            // the nose's attitude from the sink rate wanted (a little nose up), the power for about 36 m/s
+            const pw = Math.max(-0.2, Math.min(0.08, -0.06 - (want - vy) * 0.04));
+            window.__hold(v, pw, keys);
+            if (v.speed < 34) keys.push('KeyW'); else if (v.speed > 40) keys.push('KeyS');
             window.__keys(keys);
             return false;
         });

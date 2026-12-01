@@ -33,10 +33,12 @@ export function installAirSea(game) {
     const W = game.world;
     if (game.settings.heliHover === undefined) game.settings.heliHover = true;
     const AS = game.airsea = {
-        perfName: 'air and sea', game, fx: new AirSeaFx(game.scene), slots: [], ver: -1, roofs: [], seen: new Set(),
+        perfName: 'air and sea', game, _fx: null, slots: [], ver: -1, roofs: [], seen: new Set(),
         stats: { wakes: 0, sprays: 0, washes: 0, stalls: 0, docks: 0, crashes: 0, wrecksBack: 0, roofs: 0 },
         timer: 0, stallT: 0, dockHint: '', addSpawns: addVehicleSpawns, table: VEHICLE_SPAWNS,
     };
+    // (the effects' pools are made the first time something needs them: nothing for a player who never takes a boat or an aircraft)
+    Object.defineProperty(AS, 'fx', { get() { return this._fx || (this._fx = new AirSeaFx(game.scene)); } });
     AS.shoreSpot = (x, z, r = 14) => shoreSpot(W, x, z, r);
     AS.findRoof = (x, z, r, minH = 12, maxH = 160, minSize = 9) => findRoof(W, x, z, r, minH, maxH, minSize);
     AS.findOpen = (x, z, r, clear = 9) => findOpen(W, x, z, r, clear);
@@ -105,7 +107,7 @@ function hookHeli(game, AS, v) {
 
 // ------------------------------------------------------------------ every frame
 function update(dt, game, AS) {
-    const W = game.world, P = game.playerPos(), fx = AS.fx, cam = game.camera.position;
+    const W = game.world, P = game.playerPos(), cam = game.camera.position;
     // the table and the waiting places, every second
     AS.timer -= dt;
     if (AS.timer <= 0) {
@@ -130,7 +132,10 @@ function update(dt, game, AS) {
         const vp = v.group.position;
         const dc = (vp.x - cam.x) ** 2 + (vp.z - cam.z) ** 2;
         if (v.type === 'heli') heliFrame(dt, game, AS, v, v === mine, dc);
-        else if (v.type === 'boat' && dc < 320 * 320) boatFx(dt, game, AS, v);
+        else if (v.type === 'boat') {
+            if (v.bumped) { if (v === mine) { if (game.audio) game.audio.impact(Math.min(24, v.bumped * 1.5), true); game.rig.addShake(Math.min(1, v.bumped / 15)); } AS.stats.bumps = (AS.stats.bumps || 0) + 1; v.bumped = 0; }
+            if (dc < 320 * 320) boatFx(dt, game, AS, v);
+        }
     }
     // the player's boat at a pier: docked
     dockFrame(dt, game, AS, mine);
@@ -144,11 +149,11 @@ function update(dt, game, AS) {
         }
     }
     if (game.heliGetaway) game.heliGetaway.update(dt);
-    fx.update(dt);
+    if (AS._fx) AS._fx.update(dt);
 }
 
 function heliFrame(dt, game, AS, v, mine, dc) {
-    const W = game.world, fx = AS.fx, p = v.pos;
+    const W = game.world, p = v.pos;
     if (mine) v.assist = game.settings.heliHover !== false;
     // the roof it stands on can be walked on
     if (mine && v.onGround && v.surface === 'roof' && !v.roofDone) {
@@ -172,8 +177,8 @@ function heliFrame(dt, game, AS, v, mine, dc) {
             v.washAcc -= 1;
             const a = Math.random() * Math.PI * 2, rr = v.T.rotor * (0.5 + Math.random() * 0.6), ca = Math.cos(a), sa = Math.sin(a);
             const sp = 6 + 8 * k;
-            if (water) fx.spray(p.x + ca * rr, v.groundY + 0.1, p.z + sa * rr, ca * sp, 1.5 + Math.random() * 2, sa * sp, 0.7);
-            else fx.dust(p.x + ca * rr, v.groundY + 0.3, p.z + sa * rr, ca * sp, 0.6 + Math.random(), sa * sp, 1.2 + k);
+            if (water) AS.fx.spray(p.x + ca * rr, v.groundY + 0.1, p.z + sa * rr, ca * sp, 1.5 + Math.random() * 2, sa * sp, 0.7);
+            else AS.fx.dust(p.x + ca * rr, v.groundY + 0.3, p.z + sa * rr, ca * sp, 0.6 + Math.random(), sa * sp, 1.2 + k);
             AS.stats.washes++;
         }
     }
@@ -183,8 +188,8 @@ function heliFrame(dt, game, AS, v, mine, dc) {
         v.smokeAcc = (v.smokeAcc || 0) + dt * (v.crashed > 0 ? 14 : 3 + 8 * hurt);
         while (v.smokeAcc > 1) {
             v.smokeAcc -= 1;
-            fx.smoke(p.x, p.y + 1.2, p.z, v.crashed > 0 ? 1 : hurt, v.crashed > 0 ? 1.8 : 1.1);
-            if (v.crashed > 0 && Math.random() < 0.6) fx.fire(p.x + (Math.random() - 0.5) * 2, p.y + 0.6, p.z + (Math.random() - 0.5) * 2, 1);
+            AS.fx.smoke(p.x, p.y + 1.2, p.z, v.crashed > 0 ? 1 : hurt, v.crashed > 0 ? 1.8 : 1.1);
+            if (v.crashed > 0 && Math.random() < 0.6) AS.fx.fire(p.x + (Math.random() - 0.5) * 2, p.y + 0.6, p.z + (Math.random() - 0.5) * 2, 1);
         }
     }
     // the wreck: back on its pad after a while, when nobody is close
@@ -198,8 +203,9 @@ function heliFrame(dt, game, AS, v, mine, dc) {
 }
 
 function boatFx(dt, game, AS, v) {
-    const fx = AS.fx, p = v.pos, sp = v.speed;
+    const p = v.pos, sp = v.speed;
     if (sp < 2.5) return;
+    const fx = AS.fx;
     const W = game.world;
     const fxx = Math.sin(v.yaw), fzz = Math.cos(v.yaw);
     const wl = W.waterLevelAt(p.x, p.z) + 0.05;
@@ -260,7 +266,7 @@ function shoreSpot(W, x, z, r) {
                 if (c.y1 < g + 0.8 || c.y0 > g + 1.8) continue;
                 if (c.type === COL_BOX ? Math.abs(px - c.x) < c.hx + 0.4 && Math.abs(pz - c.z) < c.hz + 0.4 : (px - c.x) ** 2 + (pz - c.z) ** 2 < (c.r + 0.4) ** 2) blocked = true;
             }
-            if (blocked) continue;
+            if (blocked && g < W.plan.heightAt(px, pz) + 0.5) continue;      // (on a pier's deck the railings' colliders do not count)
             const d = rr;
             if (d < bd) { bd = d; best = _shore; _shore.x = px; _shore.z = pz; _shore.y = g; _shore.d = d; }
         }
