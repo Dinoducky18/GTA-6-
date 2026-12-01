@@ -17,18 +17,22 @@
 import * as THREE from 'three';
 import { ROAD_BY_ID, ROAD } from './plan.js';
 import { Rng } from '../core/rng.js';
+import { MINI } from '../core/edition.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 
 // The atlas: 4 columns x ROWS rows of square cells. [col, row] of each kind's cells.
 // (round 19: two more rows: storm drains at the kerb, utility covers, litter, sealed-crack lines on the asphalt,
 // grime along the gutters, stickers and a fourth poster)
-const ROWS = 6;
+// (the Mini edition keeps the round-9 atlas of 4 rows and its kinds: MORE false)
+const MORE = !MINI;
+const ROWS = MORE ? 6 : 4;
 const CELLS = {
     crack: [[0, 0], [1, 0]], stain: [[2, 0], [3, 0]], oil: [[0, 1], [1, 1]], puddle: [[2, 1], [3, 1]],
-    tyre: [[0, 2], [1, 2]], gum: [[2, 2]], patch: [[3, 2]], poster: [[0, 3], [1, 3], [2, 3], [3, 5]], tag: [[3, 3]],
+    tyre: [[0, 2], [1, 2]], gum: [[2, 2]], patch: [[3, 2]], poster: MORE ? [[0, 3], [1, 3], [2, 3], [3, 5]] : [[0, 3], [1, 3], [2, 3]], tag: [[3, 3]],
     drain: [[0, 4]], cover: [[1, 4]], litter: [[2, 4], [3, 4]], tarsnake: [[0, 5]], gutter: [[1, 5]], sticker: [[2, 5]],
 };
+const NEW_KINDS = new Set(['drain', 'cover', 'litter', 'tarsnake', 'gutter', 'sticker']);
 // per kind: roughness, metal-free darkness of the colour, wet only
 const LOOK = {
     crack: [0.9, 1, 0], stain: [0.85, 1, 0], oil: [0.25, 1, 0], puddle: [0.04, 1, 1], tyre: [0.6, 1, 0], gum: [0.7, 1, 0], patch: [0.8, 1, 0], poster: [0.75, 1, 0], tag: [0.6, 1, 0],
@@ -127,7 +131,7 @@ function drawAtlas(S = 1024) {
         x.fillStyle = g; x.fillText('ZUMO', C / 2, C * 0.6);
         x.fillStyle = 'rgba(90,220,250,0.8)'; for (let i = 0; i < 6; i++) x.fillRect(C * rng.float(0.2, 0.8), C * 0.6, 3, C * rng.float(0.04, 0.16));
     });
-    drawMore(x, C, cell, blob, soft, rng, poster);
+    if (MORE) drawMore(x, C, cell, blob, soft, rng, poster);
     return c;
 }
 
@@ -235,7 +239,7 @@ export class Decals {
     // city: world/city.js (its live chunks and listeners), plan: world/plan.js, scene: where the mesh goes
     constructor(city, plan, scene, opts = {}) {
         this.city = city; this.plan = plan;
-        this.cap = opts.cap || 900;        // (round 19: 700 before the new kinds)
+        this.cap = opts.cap || (MORE ? 900 : 700);        // (round 19: 700 before the new kinds)
         this.ring = 40;                 // m; 0: off
         this.chunks = new Map();        // key -> records [{ x, y, z, m (Matrix4 elements), rect, look }]
         const tex = new THREE.CanvasTexture(drawAtlas(opts.size || 1024));
@@ -272,6 +276,7 @@ export class Decals {
         const plan = this.plan, out = [];
         const rng = new Rng((90210 + (typeof ch.key === 'number' ? ch.key * 131 : String(ch.key).length * 977)) >>> 0);
         const add = (kind, x, y, z, yaw, w, h, pitch = 0, upright = false, opacity = 1) => {
+            if (!MORE && NEW_KINDS.has(kind)) return;
             const cells = CELLS[kind], [col, row] = cells[rng.int(0, cells.length - 1)], L = LOOK[kind];
             if (upright) _q.setFromEuler(_e.set(0, yaw, 0, 'YXZ'));
             else _q.setFromEuler(_e.set(-Math.PI / 2 + pitch, yaw, 0, 'YXZ'));

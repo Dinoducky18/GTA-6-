@@ -23,6 +23,7 @@
 import * as THREE from 'three';
 import { paintDecals, PLATE_STEP, PLATE_COLS, PLATE_ROWS } from './cardecals.js';
 import { adoptPbr, pbrKey } from '../render/pbr.glsl.js';
+import { MINI } from '../core/edition.js';     // (round 19: the Mini edition's cars as they were)
 import { LOOK_UNI, LOOK_FUNCS, LOOK_PAINT, lookUniforms, setLookOn } from './carlook.js';      // body shop looks (all zero: factory)
 
 // (round 19) flakeSize: flakes per metre of the body (finer is smoother sparkle), flakeTilt: how far each flake is
@@ -263,7 +264,7 @@ ${LOOK_PAINT}
                         // road dirt: thrown up from below, thickest low down
                         float dirt = clamp(vWear.x * (1.7 - smoothstep(0.1, 1.5, y) * 1.25) - 0.35 + (n1 - 0.5) * 0.9 * vWear.x + (n2 - 0.5) * 0.3, 0.0, 1.0);
                         // (round 19) in the rain the dirt runs: streaks down the doors and the tailgate, washed clean between them
-                        if (uWet > 0.05 && vWear.x > 0.1) { float rs = carNoise(vec3(vFlake.x * 38.0, vFlake.y * 1.6, vFlake.z * 38.0)); dirt *= mix(1.0, 0.25 + 1.3 * smoothstep(0.35, 0.75, rs), uWet); }
+                        ${MINI ? '' : 'if (uWet > 0.05 && vWear.x > 0.1) { float rs = carNoise(vec3(vFlake.x * 38.0, vFlake.y * 1.6, vFlake.z * 38.0)); dirt *= mix(1.0, 0.25 + 1.3 * smoothstep(0.35, 0.75, rs), uWet); }'}
                         if (carKind == 7.0) dirt *= 0.35;
                         // dust: a film that lies on what faces the sky
                         float upw = max(0.0, inverseTransformDirection(normalize(vNormal), viewMatrix).y);
