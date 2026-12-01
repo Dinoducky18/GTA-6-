@@ -293,3 +293,14 @@ void RE_Direct_Physical`)
     const lm = C.lights_fragment_maps, ibl = 'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );';
     if (lm.includes(ibl)) C.lights_fragment_maps = lm.replace(ibl, 'radiance += iblIrradiance * RECIPROCAL_PI;');
 }
+
+// (r15 polish, every edition) A light that gives nothing at this pixel is not shaded. The game keeps a fixed set of
+// lights so that no shader is ever rebuilt in play (four street-lamp lights, the police light bar, the player's two
+// headlights, the cascade carriers): by day, and away from a lamp at night, most of them give nothing, yet each one
+// still ran the whole lighting model for every pixel of every lit material, seven times over by day. Now the
+// lighting model runs only where the light's colour at that pixel (its colour x intensity x falloff) is above zero:
+// a branch on a uniform for a light that is off, which a graphics chip skips for all pixels together.
+{
+    const C = THREE.ShaderChunk, call = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+    if (C.lights_fragment_begin.includes(call)) C.lights_fragment_begin = C.lights_fragment_begin.split(call).join(`if ( directLight.color.r + directLight.color.g + directLight.color.b > 0.0 ) ${call}`);
+}

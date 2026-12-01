@@ -1,6 +1,6 @@
 // Round 15 (polish): what the picture's cost is made of, on the software renderer.
 //
-//   NH_HTML=<file> node web/test/r15gpu.mjs [--quality high] [--view x,y,z,yaw,pitch] [--secs 4] [--shot out.png] [--only shot|base]
+//   NH_HTML=<file> node web/test/r15gpu.mjs [--quality high] [--view x,y,z,yaw,pitch] [--secs 4] [--shot out.png] [--only shot|base] [--w 640 --h 360]
 //
 // With no graphics card, Chromium draws in software (SwiftShader) and the time a frame takes is
 // mostly the time the "graphics chip" would spend: per pixel and per vertex. That makes it a rough
@@ -22,7 +22,7 @@ const view = arg('view', '');
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 let code = 0;
 try {
-    const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+    const page = await browser.newPage({ viewport: { width: Number(arg('w', 640)), height: Number(arg('h', 360)) } });
     page.on('pageerror', (e) => { console.error('[r15gpu] page error', e.message); code = 1; });
     await page.addInitScript(SEED, seedFor(quality, { resScale: 0.5 }));
     await page.goto(pathToFileURL(html).href);
@@ -48,14 +48,23 @@ try {
     console.log(`[r15gpu] ${path.basename(html)} ${quality}: ${base.toFixed(0)} ms a frame, ${info.calls} draw calls, ${Math.round(info.tris / 1000)}k triangles, canvas ${info.w} x ${info.h}`);
     if (arg('only') === 'base') { await browser.close(); process.exit(0); }
     // the kinds of visible objects
+    await page.evaluate(() => {
+        // the kind of a drawn object: its material type, '+' when it changes its shader, and what it is (by its uniforms)
+        window.__keyOf = (o, m, custom) => {
+            const u = m.userData || {}, ck = m.customProgramCacheKey ? String(m.customProgramCacheKey()) : '';
+            const what = u.uPaint ? 'car' : u.uLit ? 'building' : ck.includes('uAlbedo') ? 'terrain' : ck.includes('uRoad') ? 'road' : ck.includes('aMat') ? 'prop' : ck.includes('aUvRect') ? 'sign' : ck.slice(0, 18).replace(/\s+/g, ' ');
+            return `${m.type}${custom} ${what || (m.name || o.name || '').split(/[ (:#]/)[0]}`.trim();
+        };
+    });
     const kinds = await page.evaluate(() => {
+        const keyOf = window.__keyOf;
         const g = window.__NH, by = new Map();
         const DEF = Object.getPrototypeOf(Object.getPrototypeOf(new (g.scene.constructor)())).onBeforeCompile;
         g.scene.traverseVisible((o) => {
             if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return;
             const m = Array.isArray(o.material) ? o.material[0] : o.material;
             const custom = m.onBeforeCompile && m.onBeforeCompile.toString().length > 30 ? '+' : '';
-            const k = `${m.type}${custom} ${(m.name || o.name || '').split(/[ (:#]/)[0]}`.trim();
+            const k = keyOf(o, m, custom);
             if (!by.has(k)) by.set(k, 0);
             by.set(k, by.get(k) + 1);
         });
@@ -70,7 +79,7 @@ try {
                 if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return;
                 const m = Array.isArray(o.material) ? o.material[0] : o.material;
                 const custom = m.onBeforeCompile && m.onBeforeCompile.toString().length > 30 ? '+' : '';
-                if (`${m.type}${custom} ${(m.name || o.name || '').split(/[ (:#]/)[0]}`.trim() === k) window.__hid.push(o);
+                if (window.__keyOf(o, m, custom) === k) window.__hid.push(o);
             });
             for (const o of window.__hid) o.visible = false;
         }, k);

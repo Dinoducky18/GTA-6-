@@ -57,6 +57,9 @@ async function main() {
             String(e && e.stack || e));
         return;
     }
+    // (r15 polish, the Mini edition) textures filtered with at most 2x anisotropy instead of 4-8x: on an Intel UHD 6xx
+    // each extra tap at a grazing angle costs memory bandwidth the chip does not have (software-drawn frame -7 %)
+    if (window.__NH_EDITION === 'mini') { const cap = renderer.capabilities, max = cap.getMaxAnisotropy(); cap.getMaxAnisotropy = () => Math.min(2, max); }
     installGpuMem(renderer);    // the ledger of everything put on the graphics card (render/gpumem.js)
     installCsm();               // cascaded shadows: two shader chunks, before any material is compiled (render/csm.js)
     renderer.outputColorSpace = THREE.SRGBColorSpace;
