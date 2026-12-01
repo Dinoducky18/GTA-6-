@@ -27,11 +27,9 @@ fs.mkdirSync(path.join(OUTDIR, 'shots'), { recursive: true });
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sbs-desktop-home-'));
 const PREFS = path.join(HOME, '.config', 'SBS - Sandbox Simulator', 'sbs-desktop.json');
 const gameDir = path.join(path.dirname(APP), 'resources');
-const hasFull = !argv.includes('--skip-full') && (() => {
-    // Is the Full edition inside app.asar? (the launcher greys it out otherwise)
-    const r = spawnSync(process.execPath, ['-e', `const a=require(${JSON.stringify(path.join(DESKTOP, 'node_modules', '@electron', 'asar'))});console.log(a.listPackage(${JSON.stringify(path.join(gameDir, 'app.asar'))}).join('\\n'))`], { encoding: 'utf8' });
-    return /[\\/]game[\\/]full\.html/.test(r.stdout || '');
-})();
+const asar = await import('@electron/asar');
+// Is the Full edition inside app.asar? (the launcher greys it out otherwise)
+const hasFull = !argv.includes('--skip-full') && asar.listPackage(path.join(gameDir, 'app.asar'), { isPack: false }).some((f) => /[\\/]game[\\/]full\.html$/.test(f));
 
 const results = [];
 function step(name, env = {}, extraArgs = [], timeoutS = 900) {

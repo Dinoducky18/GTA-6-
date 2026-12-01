@@ -86,8 +86,8 @@ function savePrefs() {
 // The game is one HTML file with its code inline: build-app.mjs records the SHA-256 of each
 // inline script (game/csp.json), so only that exact code may run. Without the record (running
 // from source) inline scripts are allowed, still with no remote scripts at all.
-// csp.json: { hashes: { full: [...], light: [...], mini: [...] }, musicApis: false }
-let policy = { hashes: null, musicApis: false };
+// csp.json: { hashes: { full: [...], light: [...], mini: [...] }, evalFor: [], musicApis: false }
+let policy = { hashes: null, evalFor: [], musicApis: false };
 try { policy = { ...policy, ...JSON.parse(fs.readFileSync(path.join(GAME_DIR, 'csp.json'), 'utf8')) }; } catch (e) { /* running from source */ }
 // The music services' player-control scripts (YouTube IFrame API, Spotify iFrame API,
 // SoundCloud Widget API). They run in the game's own page, so they are NOT allowed unless the
@@ -97,9 +97,11 @@ function gameCsp(edition) {
     const h = policy.hashes && policy.hashes[edition];
     const inline = h && h.length ? h.map((x) => `'sha256-${x}'`).join(' ') : "'unsafe-inline'";
     const apis = policy.musicApis ? ' ' + MUSIC_API_SCRIPTS.join(' ') : '';
+    // Only if build-app.mjs could not take the codec worker's eval out (see there).
+    const evalSrc = (policy.evalFor || []).includes(edition) ? " 'unsafe-eval'" : '';
     return [
         "default-src 'self'",
-        `script-src 'self' ${inline} 'wasm-unsafe-eval' blob:${apis}`,
+        `script-src 'self' ${inline}${evalSrc} 'wasm-unsafe-eval' blob:${apis}`,
         "worker-src 'self' blob:",
         "style-src 'self' 'unsafe-inline'",
         `img-src 'self' data: blob: ${EMBED_IMG.join(' ')}`,
@@ -116,6 +118,11 @@ function gameCsp(edition) {
 }
 const LAUNCHER_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
+// The game's texture/model decoder worker (see build-app.mjs): a loader that runs the worker code
+// the game sends as its first message. Its own CSP allows eval in this worker only; it has no
+// page to touch and may not connect anywhere.
+const CODEC_WORKER = "'use strict';\nself.onmessage = (e) => { self.onmessage = null; if (typeof e.data === 'string') (0, eval)(e.data); };\n";
+const CODEC_WORKER_CSP = "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' blob:; connect-src 'none'; worker-src 'none'";
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
 
 function editionFile(ed) { return path.join(GAME_DIR, EDITIONS[ed].file); }
@@ -139,6 +146,7 @@ function resolveRequest(url) {
         // Each edition is a single page: its root and /index.html are the game file.
         if (rel === '/' || rel === '' || rel === '/index.html') return { file: editionFile(u.hostname), csp: gameCsp(u.hostname), edition: u.hostname };
         if (rel === '/favicon.ico') return { file: path.join(LAUNCHER_DIR, 'icon.png') };
+        if (rel === '/codec-worker.js') return { body: CODEC_WORKER, type: MIME['.js'], csp: CODEC_WORKER_CSP };
         return null;
     }
     return null;
@@ -147,6 +155,9 @@ function resolveRequest(url) {
 async function handleAppRequest(request) {
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
     const r = resolveRequest(request.url);
+    if (r && r.body) {
+        return new Response(request.method === 'HEAD' ? null : r.body, { status: 200, headers: { 'content-type': r.type, 'content-security-policy': r.csp, 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache' } });
+    }
     if (!r || !fs.existsSync(r.file)) {
         if (TEST) console.log(`SBS_TEST protocol 404 ${request.url}`);
         return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } });

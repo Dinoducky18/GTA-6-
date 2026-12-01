@@ -47,6 +47,14 @@ exports.install = ({ app, win, prefs, startEdition, showLauncher, SCHEME }) => {
         }
         throw new Error('the launcher did not load');
     };
+    // Problems the page reports: a CSP refusal or the game falling back to its painted look
+    // fails the step (except the engine-sound worklet, which tries data: first and then blob:).
+    const problems = [];
+    wc.on('console-message', (e) => {
+        const m = String(e.message || '');
+        if (/^Loading the script 'data:application\/javascript|^Failed to load worklet module script: data:/.test(m)) return;
+        if (/Content Security Policy|could not be read, so the painted look/.test(m)) problems.push(m.slice(0, 240));
+    });
     const domReady = () => new Promise((resolve) => wc.once('dom-ready', resolve));
     setTimeout(() => finish(false, { error: 'timeout' }), Number(process.env.SBS_TEST_TIMEOUT || 900000));
 
@@ -68,7 +76,7 @@ exports.install = ({ app, win, prefs, startEdition, showLauncher, SCHEME }) => {
             await js("document.getElementById('play').click(); true");
             const ok = await waitFor("!!(window.__NH && window.__NH.state === 'title')", Number(process.env.SBS_TEST_TITLE_TIMEOUT || 600000), 200);
             const titleMs = Date.now() - tPlay;
-            const info = ok ? await js(`({ url: location.href, state: window.__NH.state, webgl2: !!document.createElement('canvas').getContext('webgl2'), renderer: (() => { try { const g = document.createElement('canvas').getContext('webgl2'); const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER); } catch (e) { return String(e); } })(), node: typeof require + '/' + typeof process, desktopBridge: typeof window.sbsDesktop, launcherBridge: typeof window.sbsLauncher })`) : { url: wc.getURL() };
+            const info = ok ? await js(`({ url: location.href, state: window.__NH.state, webgl2: !!document.createElement('canvas').getContext('webgl2'), renderer: (() => { try { const g = document.createElement('canvas').getContext('webgl2'); const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER); } catch (e) { return String(e); } })(), pbrReady: !!(window.__NH_PBR && window.__NH_PBR.ready), pbrTier: window.__NH_PBR ? window.__NH_PBR.tier : null, node: typeof require + '/' + typeof process, desktopBridge: typeof window.sbsDesktop, launcherBridge: typeof window.sbsLauncher })`) : { url: wc.getURL() };
             // A save marker in this edition's storage (localStorage and IndexedDB), checked after a relaunch.
             const token = process.env.SBS_TEST_TOKEN || '';
             if (ok && token) {
@@ -87,7 +95,9 @@ exports.install = ({ app, win, prefs, startEdition, showLauncher, SCHEME }) => {
                 await sleep(3000);
                 await shot('playing-' + ed);
             }
-            return finish(ok, { edition: ed, launcherMs, titleMs, totalMs: Date.now() - t0, info });
+            // Full and Light carry photographic textures: they must be in use (not the painted fallback).
+            const assetsOk = ed === 'mini' || (info && info.pbrReady === true);
+            return finish(ok && assetsOk && !problems.length, { edition: ed, launcherMs, titleMs, totalMs: Date.now() - t0, info, problems });
         }
         if (step === 'check' || step.startsWith('check:')) {
             // Read the markers back after a relaunch, one edition at a time (each its own origin).

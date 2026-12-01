@@ -113,12 +113,25 @@ async function main() {
     if (flag('--test-hooks')) fs.copyFileSync(path.join(DESKTOP, 'test-hooks.js'), path.join(STAGE, 'test-hooks.js'));
     copyDir(path.join(DESKTOP, 'launcher'), path.join(STAGE, 'launcher'));
     const csp = {};
+    const evalFor = [];
     for (const [ed, f] of Object.entries(files)) {
-        fs.copyFileSync(f, path.join(STAGE, 'game', `${ed}.html`));
-        csp[ed] = inlineScriptHashes(f);
+        const dst = path.join(STAGE, 'game', `${ed}.html`);
+        let html = fs.readFileSync(f, 'utf8');
+        // The codec worker (web/src/assets/codecs.js) runs the Basis/Draco/meshopt decoders,
+        // whose Emscripten code needs eval/new Function. A worker made from a blob: URL inherits
+        // the page's CSP (no 'unsafe-eval'), so here the worker is started from the app's own
+        // app://<edition>/codec-worker.js instead (a 1-line loader served with its own CSP that
+        // allows eval inside that worker only: no page, no network), and is handed the same
+        // worker code as its first message. If the game's code changes and the line is not
+        // found in an edition that has decoders, that edition's page gets 'unsafe-eval' (warning).
+        const BLOBWORKER = "const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));\n        worker = new Worker(url);";
+        if (html.includes(BLOBWORKER)) html = html.split(BLOBWORKER).join("const url = '/codec-worker.js';\n        worker = new Worker(url); worker.postMessage(WORKER);");
+        else if (/id="nh-codec-[a-z]/.test(html)) { evalFor.push(ed); log(`WARNING ${ed}: the codec worker line was not found: this edition's CSP allows 'unsafe-eval'`); }
+        fs.writeFileSync(dst, html);
+        csp[ed] = inlineScriptHashes(dst);
         log(`${ed}: ${mb(fs.statSync(f).size)}, ${csp[ed].length} inline script(s) pinned by hash in the CSP`);
     }
-    fs.writeFileSync(path.join(STAGE, 'game', 'csp.json'), JSON.stringify({ hashes: csp, musicApis: flag('--allow-music-apis') }));
+    fs.writeFileSync(path.join(STAGE, 'game', 'csp.json'), JSON.stringify({ hashes: csp, evalFor, musicApis: flag('--allow-music-apis') }));
     if (flag('--allow-music-apis')) log('the music services\' player-API scripts are allowed in the game page (--allow-music-apis)');
     const appPkg = { name: pkg.name, productName: pkg.productName, version: pkg.version, description: pkg.description, main: 'main.js', author: pkg.author, license: pkg.license };
     fs.writeFileSync(path.join(STAGE, 'package.json'), JSON.stringify(appPkg, null, 2));
