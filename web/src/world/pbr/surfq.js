@@ -6,8 +6,8 @@
 //              ravelled asphalt along the kerb: no texture read more), w hex cells per texture tile.
 //              The texture is read three times, each time shifted and turned by a random amount for its own
 //              hexagonal cell, and the three are blended with sharp weights, so the eye finds no grid. Only
-//              the cells that matter are read (a weight under 2 % is skipped), so most pixels pay one or two
-//              reads, not three.
+//              the cells that matter are read (a weight under 4 % is skipped), so most pixels pay one read, the
+//              cells' borders two and only their corners three.
 //   uWallAge   weathering of the walls (world/pbr/facade.js): x rising damp at the foot (a dark, slightly green
 //              tide line), y how much each building's own age varies its grime, leaks and damp, z rust stains
 //              under the painted air-conditioning units and the downpipe brackets, w large, slow patches of

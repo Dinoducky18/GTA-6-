@@ -63,11 +63,12 @@ export const SURF_GLSL = /* glsl */`
     // (round 19) anti-repetition: hex-tile sampling (world/pbr/surfq.js). The plane is cut into hexagonal cells; each
     // cell reads the set shifted and turned by its own random amount, and a pixel blends the three cells round it
     // with sharp weights (the cells' borders are narrow, so the blend does not wash the picture out). Gradients are
-    // turned with the uv, and the normal is turned back. Cells under 2 % of the weight are not read.
+    // turned with the uv, and the normal is turned back. Cells under 4 % of the weight are not read (with weights to the
+    // sixth power most pixels read one cell, the borders two, only the corners three).
     uniform vec4 uAntiRep;
     vec2 nhHexH(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
     void nhHexTap(inout Surf acc, int layer, vec2 uv, vec2 dx, vec2 dy, vec2 vtx, float w) {
-        if (w < 0.02) return;
+        if (w < 0.04) return;
         vec2 h = nhHexH(vtx);
         float a = h.x * 6.2831853, ca = cos(a), sa = sin(a);
         mat2 R = mat2(ca, sa, -sa, ca);
@@ -82,12 +83,12 @@ export const SURF_GLSL = /* glsl */`
         vec3 t = vec3(fract(sk), 0.0); t.z = 1.0 - t.x - t.y;
         float s = step(0.0, -t.z), s2 = 2.0 * s - 1.0;
         vec3 w = vec3(-t.z * s2, s - t.y * s2, s - t.x * s2);
-        w = w * w * w * w; w /= dot(w, vec3(1.0));
+        w = w * w * w; w = w * w; w /= dot(w, vec3(1.0));
         Surf acc; acc.c = vec3(0.0); acc.n = vec3(0.0); acc.r = 0.0; acc.ao = 0.0;
         nhHexTap(acc, layer, uv, dx, dy, b + vec2(s), w.x);
         nhHexTap(acc, layer, uv, dx, dy, b + vec2(s, 1.0 - s), w.y);
         nhHexTap(acc, layer, uv, dx, dy, b + vec2(1.0 - s, s), w.z);
-        float sum = (w.x >= 0.02 ? w.x : 0.0) + (w.y >= 0.02 ? w.y : 0.0) + (w.z >= 0.02 ? w.z : 0.0);
+        float sum = (w.x >= 0.04 ? w.x : 0.0) + (w.y >= 0.04 ? w.y : 0.0) + (w.z >= 0.04 ? w.z : 0.0);
         acc.c /= sum; acc.r /= sum; acc.ao /= sum; acc.n = normalize(acc.n);
         return acc;
     }
