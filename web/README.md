@@ -8062,3 +8062,27 @@ other test runs were loading at the same time: it passed twice and failed twice,
 times at the same step (the saved game was gone after the page was reloaded, so there was
 no Continue button). That step uses none of the new code and passes when run on its own;
 the cause was not found.
+
+## Round 19 (sbs-r19-render): the look
+
+Full and Light (and the desktop HD edition, which uses Full's code); Mini is unchanged. Every effect is a number or a
+switch in the frame pipeline (nothing is compiled in play; all of it is built in the warm-up) and follows the quality
+level (`core/settings.js` PASSES: `aniso specAA ssr ssrWet probes shafts softShadow sunContact xLights heat`) unless
+the player chooses otherwise in Settings, Picture.
+
+| File | What it does |
+| --- | --- |
+| `render/ssr.js` | Screen-space reflections, half size, from the depth and a mirror mask the lighting chunk writes into the scene target's alpha (the sea writes 0 and is worked out from the depth); misses fall back to the probes |
+| `render/localprobe.js` | A box-projected cube of the street round the camera (64 px at High, 128 at Ultra), one face a frame, double buffered, renewed after 45 m or 12 s |
+| `render/shafts.js` | Light shafts and sunlit haze, quarter size, a march through the near shadow cascade with a Henyey-Greenstein phase |
+| `render/xlights.js` | A fixed list of up to 12 extra lights (neon spill, traffic headlights) the lighting chunk loops over; the level sets how many are used |
+| `render/colorlut.js` | Colour looks (Natural, Warm "Miami", Film, Vivid, Noir) as 32x32x32 tables read once in the composite |
+| `render/aniso.js` | Anisotropic filtering by level (Low 4x, Medium 8x, High/Ultra 16x) set on the sampler state of every scene texture |
+| `render/taa.js` | Velocity-weighted history and reactive pixels at every level; Temporal HQ / Native modes (Lanczos-2, lock, disocclusion) |
+| `render/csm.js`, `render/ssao.js` | PCSS-style soft edges on the near cascade; contact shadows (blue channel of the occlusion target) |
+| `render/grade.js` | Heat haze, cutscene depth of field, the colour look, asymmetric exposure adaptation, AO corner tuning |
+| `render/pbr.glsl.js`, `world/pbr/inject.js` | Specular anti-aliasing, the mirror mask, the extra-light loop, the local probe read; mip bias while upscaling |
+| `main.js` | Supersampling (125/150/200 %): a larger canvas, the level's pixel budget stays the screen's |
+
+Report: `REPORT-sbs-r19-render.md` at the repository root. `web/test/r15gpu.mjs --only passes` measures the passes;
+`web/test/gfx_look.mjs` gained a `harbour` scene.

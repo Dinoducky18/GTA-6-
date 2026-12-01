@@ -164,13 +164,13 @@ export class Post {
         this.allocateProbe();
         this.applyWorld();
     }
-    // (round 19) the probe's cubes where the level has it (64 a face at High, 128 at Ultra; a face every other frame at High)
+    // (round 19) the probe's cubes where the level has it (64 a face at High, 128 at Ultra; a face every third frame at Ultra, every fourth at High)
     allocateProbe() {
         const p = this.probe, fx = this.fx;
         if (!p || this.failed) return;
         const lvl = this.quality.level || this.quality.name, size = lvl === 'ultra' ? 128 : 64;
         if (fx.probes && (!p.ready || p.size !== size)) { p.allocate(size); this.pipeline.allocations++; }
-        p.every = lvl === 'ultra' ? 1 : 2;
+        p.every = lvl === 'ultra' ? 3 : 4;
     }
 
     // What the level changes outside the pipeline: the sky's cost, the reflection probe,
@@ -336,9 +336,11 @@ export class Post {
         f.grain = s.grain ? 0.035 : 0;
         if (g.slowmo && g.slowmo.w > 0) g.slowmo.grade(f);      // SLOW-MOTION MOMENTS: vignette, fringes, grain, a paler grade (game/slowmo.js)
         // bloom: lamps and windows glow more at night, the sun's glare by day
-        f.threshold = 4.0 - 2.6 * night;
-        f.knee = f.threshold * 0.5;
-        f.bloom = 0.32 + 0.3 * night + 0.12 * sky.dusk * (1 - night);
+        // (round 19, bloom tuning: lights glow without washing the picture out) a higher threshold by day, so that sunlit
+        // walls and the sky do not haze over; at night a little less spread but the lamps, neon and tail lights still bloom
+        f.threshold = 4.6 - 2.8 * night;
+        f.knee = f.threshold * 0.42;
+        f.bloom = 0.27 + 0.27 * night + 0.12 * sky.dusk * (1 - night);
         f.ao = 0.8;
         // ---- (round 19) the look's numbers
         {

@@ -50,6 +50,7 @@ void main() {
 
 const ADAPT_FRAG = /* glsl */`
 uniform sampler2D tMeter; uniform sampler2D tPrev; uniform vec4 uK;     // rate (0..1), key, min, max
+uniform vec4 uK2;                                                        // (round 19) the rate into the dark (a share of uK.x), 0, 0, 0
 void main() {
     float sum = 0.0, wsum = 0.0;
     for (int y = 0; y < 18; y++) for (int x = 0; x < 32; x++) {
@@ -62,7 +63,10 @@ void main() {
     float target = clamp(pow(uK.y / avg, 0.4), uK.z, uK.w);
     float prev = texelFetch(tPrev, ivec2(0, 0), 0).r;
     bool bad = isnan(prev) || isinf(prev) || !(prev > 0.0);
-    float e = (uK.x >= 1.0 || bad) ? target : mix(prev, target, uK.x);
+    // (round 19) the eye adapts to brightness quickly and to the dark slowly: out of a tunnel into the sun in about half a
+    // second, into the shade in two or three (uK2.x: the rate into the dark, a share of uK.x)
+    float rate = target < prev ? min(1.0, uK.x * 2.2) : uK.x * uK2.x;
+    float e = (uK.x >= 1.0 || bad) ? target : mix(prev, target, rate);
     if (isnan(e) || isinf(e)) e = 1.0;
     o = vec4(e, avg, 0.0, 1.0);
 }`;
@@ -376,7 +380,7 @@ export class Grade {
         this.plain = false;                 // the last pass is one tap, no edge smoothing (Very low: the grade runs at the scene's size, not the canvas's)
 
         this.mMeter = fs.material('exposure meter', METER_FRAG, { tScene: { value: null }, uS: { value: null } });
-        this.mAdapt = fs.material('exposure adapt', ADAPT_FRAG, { tMeter: { value: null }, tPrev: { value: null }, uK: { value: new THREE.Vector4(1, 0.42, 0.7, 1.6) } });
+        this.mAdapt = fs.material('exposure adapt', ADAPT_FRAG, { tMeter: { value: null }, tPrev: { value: null }, uK: { value: new THREE.Vector4(1, 0.42, 0.7, 1.6) }, uK2: { value: new THREE.Vector4(0.6, 0, 0, 0) } });
         this.snap = true;
         this.lookSnap = true;               // the next look is taken as it is (the first frame, the warm-up); after that it eases
         this._lk = null;

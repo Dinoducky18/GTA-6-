@@ -73,7 +73,7 @@ export class ExtraLights {
                     if (l.kind !== 'neon' || !l.col) continue;
                     const d2 = (l.x - cam.x) ** 2 + (l.z - cam.z) ** 2;
                     if (d2 > R2) continue;
-                    const o = n * 13, c = l.col, I = 6.0 * night;
+                    const o = n * 13, c = l.col, I = 4.0 * night;
                     C[o] = l.x; C[o + 1] = l.y; C[o + 2] = l.z; C[o + 3] = Math.max(5, (l.r || 5) * 1.6);
                     C[o + 4] = c[0] * I; C[o + 5] = c[1] * I; C[o + 6] = c[2] * I; C[o + 7] = -2;
                     C[o + 8] = 0; C[o + 9] = -1; C[o + 10] = 0; C[o + 11] = 1; C[o + 12] = 1;
@@ -88,7 +88,7 @@ export class ExtraLights {
                 if (n >= 160 || !a || a.x === undefined) continue;
                 const d2 = (a.x - cam.x) ** 2 + (a.z - cam.z) ** 2;
                 if (d2 > R2 || d2 < 9) continue;
-                const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), o = n * 13, I = 40 * night;
+                const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), o = n * 13, I = 12 * night;
                 C[o] = a.x + fx * 2.3; C[o + 1] = (a.y || 0) + 0.75; C[o + 2] = a.z + fz * 2.3; C[o + 3] = 28;
                 C[o + 4] = 1.0 * I; C[o + 5] = 0.9 * I; C[o + 6] = 0.74 * I; C[o + 7] = Math.cos(0.62);
                 _d.set(fx, -0.12, fz).normalize();

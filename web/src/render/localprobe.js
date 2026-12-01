@@ -3,10 +3,10 @@
 // The sky probe (envprobe.js) gives every shiny surface the sky; what it cannot give is the street: the facades
 // across the road in a car's flank, the shop fronts in a window, the lamps in a wet pavement where the road
 // mirror does not reach. This probe is the scene itself, drawn into a small cube (64 or 128 pixels a face, 16-bit
-// float, mip levels for rough surfaces) from a point in the street near the camera, out to 150 m.
+// float, mip levels for rough surfaces) from a point in the street near the camera, out to 120 m.
 //
-//   rarely    a new cube when the camera has moved 45 m from the probe's point, or every 12 s (lights change)
-//   spread    one face per frame (every other frame at High), drawn into a second cube; when all six are done the
+//   rarely    a new cube when the camera has moved 60 m from the probe's point, or every 20 s (lights change)
+//   spread    one face every third frame (every fourth at High), drawn into a second cube; when all six are done the
 //             two swap and the box moves with them: a surface never sees a half-drawn probe
 //   box       the lookup is box-projected: the reflected ray is followed to the side of a box round the probe's
 //             point (90 x 90 m, from the ground to 35 m up: about a street canyon) and the cube is read in the
@@ -31,7 +31,7 @@ export class LocalProbe {
         this.center = new THREE.Vector3(1e9, 0, 0);
         this.next = new THREE.Vector3();
         // (three.js's own cube camera: its six cameras in the layout its cube textures are read with)
-        this.rig = new THREE.CubeCamera(0.5, 150, null);
+        this.rig = new THREE.CubeCamera(0.5, 120, null);
         this.cams = this.rig.children;
         this.lastCycle = -1e9;
         this.every = 1;                 // a face every n-th frame
@@ -82,8 +82,8 @@ export class LocalProbe {
         if (this.face >= 6) {
             const now = performance.now();
             const p = camera.position;
-            const far = (p.x - this.center.x) ** 2 + (p.z - this.center.z) ** 2 > 45 * 45;
-            if (!far && now - this.lastCycle < 12000) return false;
+            const far = (p.x - this.center.x) ** 2 + (p.z - this.center.z) ** 2 > 60 * 60;
+            if (!far && now - this.lastCycle < 20000) return false;
             this.lastCycle = now;
             // the probe's point: a little ahead of the camera, at eye height over the street
             camera.getWorldDirection(this._t);
