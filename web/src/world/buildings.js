@@ -25,7 +25,8 @@ export function unitBox() {
     return g;
 }
 
-export function facadeMaterial(facadeTex) {
+// opts.bake (round 16): for world/facadeplain.js bakeFacadeTiles, the colour and the glass written out unlit
+export function facadeMaterial(facadeTex, opts = {}) {
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0.0 });
     mat.userData.uNight = { value: 0 };
     mat.userData.uLit = { value: 0.5 };
@@ -139,7 +140,9 @@ export function facadeMaterial(facadeTex) {
                     totalEmissiveRadiance += wc * lit * uNight * smoothstep(0.5, 0.95, glassM) * b * prof * 1.1;
                 }
                 totalEmissiveRadiance += bk.yzw * (1.0 - glassM * 0.8);`);
+        if (opts.bake) sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor = vec4(sqrt(clamp(diffuseColor.rgb, 0.0, 1.0)), glassM * 0.75);');
     };
+    if (opts.bake) mat.customProgramCacheKey = () => 'nh-facade-lite-bake';
     return mat;
 }
 

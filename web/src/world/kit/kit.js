@@ -149,6 +149,7 @@ export class BuildingKit {
         this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
         // (no shadow of its own: that would be a second draw call in the shadow pass; the pieces carry their shading baked in)
         this.mesh.castShadow = false; this.mesh.receiveShadow = true;
+        this.mesh.userData.drawRank = -1;        // (round 16: right after the buildings, render/drawsort.js)
         this.mesh.visible = true;               // (seen at the warm-up: its program is the props' one anyway)
         city.scene.add(this.mesh);
         this.units = new Map();         // key -> unit (a building box, or a record of a generator)

@@ -66,14 +66,16 @@ const DOING = {
 };
 
 export class Interiors {
+    // (round 16) the facade the buildings are drawn with now: the plain one at Low and Very low (world/facadeplain.js)
+    get facadeMat() { const c = this.cityRef; return c && c.buildings ? c.buildings.material : c && c.facadeMat; }
     constructor(game) {
         this.game = game;
         this.world = game.world;
         this.scene = game.scene;
         const city = this.world.city;
         this.field = city.buildingField;
-        this.facadeMat = city.facadeMat;
-        useShaderStyles(this.facadeMat && this.facadeMat.userData.styleTable);
+        this.cityRef = city;
+        useShaderStyles(city.facadeMat && city.facadeMat.userData.styleTable);
         this.reg = new Registry(this.world);
         this.boxState = new Map();
         this.watchField();

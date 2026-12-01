@@ -159,7 +159,9 @@ export class Sky {
         });
         this.dome = new THREE.Mesh(new THREE.SphereGeometry(1000, 48, 24), this.mat);
         this.dome.frustumCulled = false;
-        this.dome.renderOrder = -10;
+        // (round 16) drawn LAST of the opaque things, with the depth test: shaded only where nothing stands in front
+        // (it was drawn first, and every pixel of the screen ran the sky's shader before being covered; render/drawsort.js)
+        this.dome.renderOrder = 1000;
         scene.add(this.dome);
 
         // The sky as the reflection probe sees it (render/envprobe.js draws it, a step a frame).

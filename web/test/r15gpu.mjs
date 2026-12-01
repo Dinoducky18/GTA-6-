@@ -1,6 +1,6 @@
 // Round 15 (polish): what the picture's cost is made of, on the software renderer.
 //
-//   NH_HTML=<file> node web/test/r15gpu.mjs [--quality high] [--view x,y,z,yaw,pitch] [--secs 4] [--shot out.png] [--only shot|base] [--w 640 --h 360] [--hour 22]
+//   NH_HTML=<file> node web/test/r15gpu.mjs [--nohud] [--quality high] [--view x,y,z,yaw,pitch] [--secs 4] [--shot out.png] [--only shot|base] [--w 640 --h 360] [--hour 22]
 //
 // With no graphics card, Chromium draws in software (SwiftShader) and the time a frame takes is
 // mostly the time the "graphics chip" would spend: per pixel and per vertex. That makes it a rough
@@ -24,11 +24,14 @@ let code = 0;
 try {
     const page = await browser.newPage({ viewport: { width: Number(arg('w', 640)), height: Number(arg('h', 360)) } });
     page.on('pageerror', (e) => { console.error('[r15gpu] page error', e.message); code = 1; });
+    // (round 16) a shader that does not compile is only a console error: count it as a failure
+    page.on('console', (m) => { const t = m.text(); if (m.type() === 'error' && /shader|program|webgl/i.test(t)) { console.error('[r15gpu] console', t.slice(0, 1500)); code = 1; } });
     await page.addInitScript(SEED, seedFor(quality, { resScale: 0.5 }));
     await page.goto(pathToFileURL(html).href);
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 900000, polling: 500 });
     await page.click('#btn-play', { force: true, timeout: 120000 });
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 300000 });
+    if (process.argv.includes('--nohud')) await page.addStyleTag({ content: '#app > :not(#view) { display: none !important; }' });
     if (arg('hour')) await page.evaluate((h) => { window.__hour = h; }, Number(arg('hour')));
     await page.evaluate((v) => {
         const g = window.__NH, p = g.player && g.player.pos ? g.player.pos : g.camera.position;
@@ -46,8 +49,8 @@ try {
     const base = await measure();
     if (arg('shot')) await page.screenshot({ path: arg('shot') });
     if (arg('only') === 'shot') { await browser.close(); process.exit(0); }
-    const info = await page.evaluate(() => { const i = window.__NH.renderer.info; return { calls: i.render.calls, tris: i.render.triangles, w: window.__NH.renderer.domElement.width, h: window.__NH.renderer.domElement.height }; });
-    console.log(`[r15gpu] ${path.basename(html)} ${quality}: ${base.toFixed(0)} ms a frame, ${info.calls} draw calls, ${Math.round(info.tris / 1000)}k triangles, canvas ${info.w} x ${info.h}`);
+    const info = await page.evaluate(() => { const g = window.__NH, i = g.renderer.info; return { calls: i.render.calls, tris: i.render.triangles, w: g.renderer.domElement.width, h: g.renderer.domElement.height, programs: i.programs ? i.programs.length : 0, textures: i.memory.textures, facade: g.world.city.buildings ? g.world.city.buildings.material.name || g.world.city.buildings.material.type : '?' }; });
+    console.log(`[r15gpu] ${path.basename(html)} ${quality}: ${base.toFixed(0)} ms a frame, ${info.calls} draw calls, ${Math.round(info.tris / 1000)}k triangles, ${info.programs} programs, ${info.textures} textures, canvas ${info.w} x ${info.h}, facade ${info.facade}`);
     if (arg('only') === 'base') { await browser.close(); process.exit(0); }
     // the kinds of visible objects
     await page.evaluate(() => {

@@ -2,6 +2,7 @@
 // physics step and interpolation, the player in and out of vehicles, and the systems
 // that make Port Meridian live.
 
+import { Blobs } from './blobs.js';     // (round 16)
 import { potatoTick } from '../render/potato.js';
 import { POTATO } from '../core/edition.js';
 import * as THREE from 'three';
@@ -298,6 +299,9 @@ export class Game {
             this.traffic, this.peds, this.police, this.officers, this.parked, this.activities, this.fleet, this.range, this.nav,
             { perfName: 'cleanup', update: () => this.cleanupVehicles() },
         );
+        // (round 16) soft patches under cars and people where no shadow map is drawn (Low, Very low, the Mini edition)
+        this.blobs = new Blobs(this);
+        this.systems.push(this.blobs);
         installPeople(this);      // figures and animations for everyone (people.js)
         installCrashFx(this);     // flying pieces, glass and lamps of soft bodies, the engine, the crunch (crashfx.js)
         installBuildings(this);   // every building can be entered and destroyed (buildings.js)

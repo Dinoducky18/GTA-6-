@@ -112,7 +112,7 @@ export class FarRing {
             g.boundingSphere = new THREE.Sphere(new THREE.Vector3(WORLD.x0 + (a0 + a1) / 2 * STEP * cell, 30, WORLD.z0 + (b0 + b1) / 2 * STEP * cell), Math.hypot((a1 - a0), (b1 - b0)) * STEP * cell / 2 + 300);
             const mesh = new THREE.Mesh(g, mat);
             mesh.matrixAutoUpdate = false;
-            mesh.renderOrder = -5;
+            mesh.userData.drawRank = 2;        // (round 16: the far silhouettes last, behind everything near; render/drawsort.js. Was drawn first)
             this.group.add(mesh);
         }
     }

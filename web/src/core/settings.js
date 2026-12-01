@@ -286,6 +286,9 @@ export function qualityOf(settings) {
     q.name = settings.quality === 'verylow' ? 'low' : settings.quality;
     // how much wall and roof detail the buildings are drawn with (world/pbr/facade.js uDetail): 1 Very low, 2 Low, 3 Medium and above; game.applySettings takes it to 0 when the frame floor has to
     q.detail = settings.quality === 'verylow' ? 1 : settings.quality === 'low' ? 2 : 3;
+    // (round 16, owner) the plain look: plain facades, simpler ground, baked shadows only for the static world, at Low and
+    // Very low (and always in the Mini edition); Medium and above keep the full look
+    q.plain = settings.quality === 'verylow' || settings.quality === 'low';
     q.resScale = settings.resScale;
     q.shadows = settings.shadows;
     // (a level's own draw distance is its ceiling unless the player moved the slider)

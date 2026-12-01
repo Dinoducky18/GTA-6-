@@ -211,9 +211,17 @@ export class Terrain {
         this.made = 0;
     }
 
+    // (round 16) the plain ground at Low and Very low, the full one above: every chunk's mesh takes it now
+    setMaterial(mat) {
+        if (!mat || mat === this.material) return;
+        this.material = mat;
+        for (const m of this.group.children) if (m.isMesh) m.material = mat;
+    }
+
     mesh(c, near) {
         const m = new THREE.Mesh(this.build(c.i0, c.j0, c.i1, c.j1, near ? 1 : 4), this.material);
         m.receiveShadow = true; m.matrixAutoUpdate = false;
+        m.userData.drawRank = 1;        // (round 16: after the buildings, render/drawsort.js)
         this.group.add(m);
         this.made++;
         if (near) c.near = m; else c.far = m;
