@@ -177,7 +177,24 @@ A parcel pays $60 + $0.12 a metre; fragile x1.6, times what is left of it after 
 
 ## 7.0 Tests
 
-TESTS_PLACEHOLDER
+Run one browser at a time on the shared build machine (software rendering), with `NH_HTML=<file> timeout 2400 node web/test/<test>.mjs`. Exit code 0 means every check passed.
+
+| # | Test | File | Exit code | What it checked |
+| --- | --- | --- | --- | --- |
+| 7.1 | boot | Full (`SBS-SandboxSimulator.html`) | 0 | Opens to the title screen with no page error (30.3 s) |
+| 7.2 | boot | Light (`SBS-SandboxSimulator-Light.html`) | 0 | Same (31.5 s) |
+| 7.3 | boot | Mini (`SBS-SandboxSimulator-Mini.html`) | 0 | Same (16.4 s); none of this piece is installed in Mini |
+| 7.4 | sidejobs (new) | lite | 0 | Courier: E at the depot, level 1 (3 parcels, 0 fragile), level 2 (4 parcels, 1 fragile), every parcel paid, a crash cut a fragile parcel to 30 % (paid $69 of $229), E ends it, summary card, pay = earnings. Ladder: E at the meet, countdown holds the car, the rival drives, beaten (+$1,200 and a tyre part), the rival car removed, the next rival wins when first to the line. Paramedic (+$334), taxi (+$137), tow (+$326), firefighter (+$2,349): started, played, finished, paid, summary card, records. Side Jobs app lists six jobs; the map shows 6 depots and 4 meets; achievements and statistics; records survive a reload |
+| 7.5 | customs (new) | lite | 0 | Performance and Wheels tabs; trying parts on changes power (339,000 -> 471,210), brakes, grip and springs at once; before/after read-out; the race part fitted free; the cart adds up ($16,900); Before / after restores stock; rims, gold rim colour, limo tint; paid = cart; no new shader compiled; nitrous: 9 s bottle, power up only while firing, the gauge runs down; a home garage keeps the tune; after a reload the car has its tune, rims and tint |
+| 7.6 | income (new) | lite | 0 | Rent builds up ($72 a game day on a $6,000 home) and stops at its cap; business takings build up; "Collect everything" by a real click (+$1,494); an upgrade raises rent ($72 -> $94); an inspection called (message and app rows), passed (+$225), failed (-$360), missed (-$540), consultant ($200); a robbery raid shows in the app; achievements; everything back after a reload; an old save without the new records loads and rent starts again |
+| 7.7 | reload | lite | 0 | Existing test, unchanged result |
+| 7.8 | stores | lite | 0 | Existing test |
+| 7.9 | achievements | lite | 0 | Existing test; its allowed count was raised from 35 to 60 because 14 achievements were added (now 46) |
+| 7.10 | map | lite | 0 | Existing test |
+| 7.11 | minigun | lite | 0 | Existing test |
+| 7.12 | heists | lite | 0 | Existing test |
+
+Notes: 7.13 The Full and Light files were built without the downloadable asset pack (it is not in the repository), so they run the same code without photographic textures. 7.14 In the side-jobs test the firefighter's old script reports a timing note ("did not spread" in the allowed real time on a slow renderer); the shift itself was played, paid and summarised.
 
 ## 8.0 Limits
 

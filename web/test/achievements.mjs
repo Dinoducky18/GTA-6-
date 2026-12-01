@@ -31,7 +31,8 @@ try {
     await playing(page);
     const start = await ev(() => { const g = window.__NH, A = g.achieve; return { has: !!A, n: A ? A.rows().length : 0, stats: A ? A.stats().length : 0, mode: g.mode, button: !!document.querySelector('#pausemenu [data-act="achieve"]') }; });
     log(`start ${JSON.stringify(start)}`);
-    check(start.has && start.n >= 28 && start.n <= 35, `game.achieve missing or wrong count (${start.n})`);
+    // (sbs-hd-activities added fourteen: 46)
+    check(start.has && start.n >= 28 && start.n <= 60, `game.achieve missing or wrong count (${start.n})`);
     check(start.stats >= 15, `too few statistics (${start.stats})`);
     check(start.button, 'no Achievements button in the pause menu');
 
