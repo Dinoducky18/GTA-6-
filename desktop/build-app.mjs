@@ -16,6 +16,8 @@
 //            --allow-missing package even if an edition could not be built
 //            --test-hooks    include the automated-test hooks (Linux test build only)
 //            --no-zip        leave the folder, skip the zip
+//            --allow-music-apis  let the game page load the YouTube/Spotify/SoundCloud player-API
+//                            scripts (off by default: only their embeds, inside iframes)
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -116,7 +118,8 @@ async function main() {
         csp[ed] = inlineScriptHashes(f);
         log(`${ed}: ${mb(fs.statSync(f).size)}, ${csp[ed].length} inline script(s) pinned by hash in the CSP`);
     }
-    fs.writeFileSync(path.join(STAGE, 'game', 'csp.json'), JSON.stringify(csp));
+    fs.writeFileSync(path.join(STAGE, 'game', 'csp.json'), JSON.stringify({ hashes: csp, musicApis: flag('--allow-music-apis') }));
+    if (flag('--allow-music-apis')) log('the music services\' player-API scripts are allowed in the game page (--allow-music-apis)');
     const appPkg = { name: pkg.name, productName: pkg.productName, version: pkg.version, description: pkg.description, main: 'main.js', author: pkg.author, license: pkg.license };
     fs.writeFileSync(path.join(STAGE, 'package.json'), JSON.stringify(appPkg, null, 2));
 

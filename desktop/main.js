@@ -86,18 +86,25 @@ function savePrefs() {
 // The game is one HTML file with its code inline: build-app.mjs records the SHA-256 of each
 // inline script (game/csp.json), so only that exact code may run. Without the record (running
 // from source) inline scripts are allowed, still with no remote scripts at all.
-let gameHashes = null;
-try { gameHashes = JSON.parse(fs.readFileSync(path.join(GAME_DIR, 'csp.json'), 'utf8')); } catch (e) { gameHashes = null; }
+// csp.json: { hashes: { full: [...], light: [...], mini: [...] }, musicApis: false }
+let policy = { hashes: null, musicApis: false };
+try { policy = { ...policy, ...JSON.parse(fs.readFileSync(path.join(GAME_DIR, 'csp.json'), 'utf8')) }; } catch (e) { /* running from source */ }
+// The music services' player-control scripts (YouTube IFrame API, Spotify iFrame API,
+// SoundCloud Widget API). They run in the game's own page, so they are NOT allowed unless the
+// app was built with --allow-music-apis; without them the game uses the plain embeds.
+const MUSIC_API_SCRIPTS = ['https://www.youtube.com/iframe_api', 'https://www.youtube.com/s/player/', 'https://open.spotify.com/embed/iframe-api/', 'https://open.spotifycdn.com/cdn/build/', 'https://w.soundcloud.com/player/api.js'];
 function gameCsp(edition) {
-    const h = gameHashes && gameHashes[edition];
+    const h = policy.hashes && policy.hashes[edition];
     const inline = h && h.length ? h.map((x) => `'sha256-${x}'`).join(' ') : "'unsafe-inline'";
+    const apis = policy.musicApis ? ' ' + MUSIC_API_SCRIPTS.join(' ') : '';
     return [
         "default-src 'self'",
-        `script-src 'self' ${inline} 'wasm-unsafe-eval' blob:`,
+        `script-src 'self' ${inline} 'wasm-unsafe-eval' blob:${apis}`,
         "worker-src 'self' blob:",
         "style-src 'self' 'unsafe-inline'",
         `img-src 'self' data: blob: ${EMBED_IMG.join(' ')}`,
-        "media-src 'self' data: blob:",
+        // A pasted link to an audio file plays in an <audio> element (sound only, no code).
+        "media-src 'self' data: blob: https:",
         "font-src 'self' data:",
         "connect-src 'self' data: blob:",
         `frame-src ${EMBED_FRAME_HOSTS.map((x) => 'https://' + x).join(' ')}`,
@@ -201,7 +208,8 @@ function secureSession(ses) {
     });
     ses.webRequest.onBeforeSendHeaders({ urls: ['https://www.youtube.com/embed/*', 'https://www.youtube-nocookie.com/embed/*'] }, (details, cb) => {
         const h = details.requestHeaders;
-        if (!h.Referer && !h.referer) h.Referer = YT_REFERRER + '/';
+        delete h.referer;
+        h.Referer = YT_REFERRER + '/';
         cb({ requestHeaders: h });
     });
 

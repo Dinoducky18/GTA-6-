@@ -51,6 +51,13 @@ function step(name, env = {}, extraArgs = [], timeoutS = 900) {
     if (!row.ok) console.log('      ' + JSON.stringify(res).slice(0, 600));
     return row;
 }
+function trustCa(file) {
+    const db = path.join(HOME, '.pki', 'nssdb');
+    fs.mkdirSync(db, { recursive: true });
+    spawnSync('certutil', ['-N', '-d', 'sql:' + db, '--empty-password']);
+    const pems = fs.readFileSync(file, 'utf8').match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) || [];
+    pems.forEach((pem, i) => spawnSync('certutil', ['-A', '-d', 'sql:' + db, '-n', 'test-ca-' + i, '-t', 'C,,'], { input: pem }));
+}
 const prefs = () => { try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')); } catch (e) { return null; } };
 const setPrefs = (p) => { fs.mkdirSync(path.dirname(PREFS), { recursive: true }); fs.writeFileSync(PREFS, JSON.stringify({ ...(prefs() || {}), ...p })); };
 const token = (ed) => `${ed}-${crypto.randomBytes(6).toString('hex')}`;
@@ -78,6 +85,13 @@ step('fullscreen');
 setPrefs({ autoStart: true, edition: 'light' });
 step('autostart:light');
 setPrefs({ autoStart: false });
+// The music embeds (needs the network). In a container whose HTTPS goes through an inspecting
+// proxy, its CA (SBS_TEST_CA, a PEM bundle) is trusted in this test profile only.
+if (!argv.includes('--offline')) {
+    const ca = process.env.SBS_TEST_CA || '/root/.ccr/ca-bundle.crt';
+    if (fs.existsSync(ca)) trustCa(ca);
+    step('embed:mini');
+}
 
 const summary = {
     when: new Date().toISOString(),

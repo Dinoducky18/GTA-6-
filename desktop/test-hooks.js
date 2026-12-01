@@ -138,6 +138,33 @@ exports.install = ({ app, win, prefs, startEdition, showLauncher, SCHEME }) => {
                 && checks.otherOrigin === 'blocked' && checks.devTools === 'closed';
             return finish(ok, { checks });
         }
+        if (step.startsWith('embed:')) {
+            // The official embeds inside iframes, as the game makes them; and the API scripts in
+            // the game page itself (blocked unless built with --allow-music-apis).
+            const ed = step.split(':')[1];
+            await launcherLoaded();
+            const ready = domReady();
+            startEdition(ed);
+            await ready;
+            await js(`(() => { const add = (src) => { const f = document.createElement('iframe'); f.src = src; f.width = 300; f.height = 200; f.allow = 'autoplay; encrypted-media'; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.style.cssText = 'position:fixed;left:' + (document.querySelectorAll('iframe').length * 310) + 'px;top:0;z-index:99'; document.body.appendChild(f); };
+                add('https://open.spotify.com/embed/track/4uLU6hMCjMI75M1A2tKUQC');
+                add('https://www.youtube.com/embed/M7lc1UVf-VE');
+                add('https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/forss/flickermood');
+                return true; })()`);
+            const apiScript = await js(`new Promise((res) => { const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onload = () => res('loaded'); s.onerror = () => res('blocked'); document.head.appendChild(s); setTimeout(() => res('timeout'), 8000); })`);
+            await sleep(Number(process.env.SBS_TEST_EMBED_WAIT || 15000));
+            const frames = [];
+            for (const f of wc.mainFrame.frames) {
+                let info = null;
+                try { info = await f.executeJavaScript(`({ title: document.title, text: (document.body && document.body.innerText || '').slice(0, 160).replace(/\\s+/g, ' '), scripts: document.scripts.length })`); } catch (e) { info = { error: String(e.message || e) }; }
+                frames.push({ url: f.url.slice(0, 90), origin: f.origin, ...info });
+            }
+            await shot('embeds-' + ed);
+            const loaded = (h) => frames.some((f) => f.url.includes(h) && !f.error && f.scripts > 0);
+            const ok = apiScript !== 'loaded' && loaded('open.spotify.com') && loaded('youtube.com') && loaded('soundcloud.com')
+                && !frames.some((f) => f.url.includes('youtube.com') && /error\s*15\d|configuration error/i.test(f.text || ''));
+            return finish(ok, { apiScript, frames });
+        }
         if (step === 'protocol') {
             await launcherLoaded();
             const urls = ['app://launcher/', 'app://launcher/launcher.js', 'app://mini/', 'app://mini/index.html', 'app://launcher/../main.js', 'app://launcher/%2e%2e/main.js', 'app://launcher/..%2fmain.js', 'app://mini/../preload.js', 'app://evil/', 'app://full/other.html', 'app://launcher/%2e%2e%2fgame%2fcsp.json'];
