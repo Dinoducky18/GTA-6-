@@ -68,6 +68,11 @@ try {
             calls: info.render.calls, tris: info.render.triangles, programs: info.programs ? info.programs.length : 0, textures: info.memory.textures, geometries: info.memory.geometries,
             p50: s.p50, p95: s.p95, worst: s.worst,
             parts: s.parts.slice(0, 18).map((p) => [p.name, +p.avg.toFixed(2), +p.max.toFixed(1)]),
+            // (round 16: the parts the animation level of detail touches, whatever their rank, the sum of every part, and
+            // the animation schedule's updates and waits by tier, core/animlod.js)
+            named: ['People', 'Peds', 'Traffic', 'traffic visuals', 'vehicle visuals', 'draw'].map((n) => { const p = s.parts.find((q) => q.name === n); return [n, p ? +p.avg.toFixed(3) : 0, p ? +p.max.toFixed(1) : 0]; }),
+            scriptSum: s.parts.reduce((a, p) => a + p.avg, 0),
+            lod: g.animLod ? { upd: Array.from(g.animLod.tot.subarray(0, 4)), skip: Array.from(g.animLod.tot.subarray(4, 8)) } : null,
             hitches: s.hitches.slice(0, 10).map((h) => [Math.round(h.interval), Math.round(h.script), h.parts.map((p) => `${p[0]} ${p[1].toFixed(0)}`).join(', '), h.note || '', h.newPrograms || 0]),
             passes: g.post && g.post.report ? g.post.report().passes.filter((p) => p.ran).map((p) => `${p.name} ${p.cpuMs.toFixed(1)}/${p.calls}`).join(', ') : '',
         };
@@ -81,6 +86,8 @@ try {
     console.log(`  passes (cpu ms/calls): ${r.passes}`);
     console.log('  script by part (avg ms, worst):');
     for (const p of r.parts) console.log(`    ${p[0]}: ${p[1]} (${p[2]})`);
+    console.log(`  (round 16) named parts (avg ms, worst): ${r.named.map((p) => `${p[0]} ${p[1]} (${p[2]})`).join(', ')}; sum of every part ${r.scriptSum.toFixed(2)} ms`);
+    if (r.lod) console.log(`  (round 16) animation schedule since the start, updates / waits by tier: ${r.lod.upd.map((u, i) => `${i}: ${u} / ${r.lod.skip[i]}`).join(', ')}`);
     console.log('  long frames (interval, script, parts, note, new programs):');
     for (const h of r.hitches) console.log(`    ${h[0]} / ${h[1]}: ${h[2]} ${h[3] ? '| ' + h[3] : ''} ${h[4] ? '| ' + h[4] + ' new programs' : ''}`);
     if (arg('shot')) await page.screenshot({ path: arg('shot') });

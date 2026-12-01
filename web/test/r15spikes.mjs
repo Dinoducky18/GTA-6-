@@ -41,6 +41,8 @@ try {
             return {
                 frames: s.frames, programs: (g.renderer.info.programs ? g.renderer.info.programs.length : 0) - window.__p0,
                 parts: s.parts.slice(0, 6).map((p) => `${p.name} ${p.avg.toFixed(2)}`).join(', '),
+                // (round 16: the parts the animation level of detail touches, whatever their rank, and the sum of every part)
+                named: ['People', 'Peds', 'Traffic', 'traffic visuals', 'vehicle visuals', 'draw'].map((n) => { const p = s.parts.find((q) => q.name === n); return `${n} ${p ? p.avg.toFixed(3) : '0'}`; }).join(', ') + `; sum ${s.parts.reduce((a, p) => a + p.avg, 0).toFixed(2)}`,
                 heavy: s.heavy.slice(0, 5).map((h) => `${h.script.toFixed(0)} ms: ${h.parts.map((p) => `${p[0]} ${p[1].toFixed(0)}`).join(', ')}${h.note ? ' | ' + h.note : ''}`),
                 over: s.parts.filter((p) => p.over12 > 0).map((p) => `${p.name} x${p.over12} (worst ${p.max.toFixed(0)})`).join(', '),
             };
@@ -48,6 +50,7 @@ try {
         r.boom = await ev(() => { const o = window.__NH.ordnance; return o ? JSON.stringify({ booms: o.stats.booms, maxBoomMs: +(o.stats.maxBoomMs || 0).toFixed(1), parts: o.stats.boomParts }) : ''; });
         console.log(`[r15spikes] ${name}: ${r.frames} frames, ${r.programs} new shader programs; average ${r.parts}`);
         if (/rocket|grenade/.test(name)) console.log(`  explosions: ${r.boom}`);
+        console.log(`  (round 16) ${r.named}`);
         console.log(`  parts over 12 ms in a frame: ${r.over || 'none'}`);
         for (const h of r.heavy) console.log(`  ${h}`);
         return r;
