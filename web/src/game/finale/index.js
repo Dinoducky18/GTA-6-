@@ -26,7 +26,7 @@ export const PLANS = [
 export const ESCAPES = [
     { id: 'car', name: 'By car', note: 'Mara drives the getaway: a fast car, the hills, and the police behind.', prep: null },
     { id: 'boat', name: 'By boat', note: 'A fast boat waiting in the canal. The police wait on the roads.', prep: 'fp_wheels' },
-    { id: 'heli', name: 'By helicopter', note: 'Off the roof by helicopter. Not ready yet: coming with the helicopter getaways (wave C).', prep: null, hook: true },
+    { id: 'heli', name: 'By helicopter', note: 'A helicopter waits by the vault: fly it, pick the crew up from a roof and lose the police helicopter. (Needs the helicopters: not in the Mini edition.)', prep: null, hook: true },
 ];
 
 export class Finale {

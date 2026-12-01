@@ -142,6 +142,7 @@ export class Boat {
 
     place(x, y, z, yaw) {
         this.pos.set(x, 0, z); this.yaw = yaw; this.vel.set(0, 0, 0); this.yawRate = 0;
+        this.dockAt = null;      // (sbs-hd-vehicles: no longer tied to the pier it was docked at)
         this.prevPos.copy(this.pos);
         this.updateQuat(); this.prevQuat.copy(this.quat);
         void y;
@@ -208,6 +209,24 @@ export class Boat {
             const dx = this.pos.x - col.x, dz = this.pos.z - col.z;
             const r = col.r + this.hw;
             if (dx * dx + dz * dz < r * r) { const d = Math.sqrt(dx * dx + dz * dz) || 1; this.pos.x = col.x + dx / d * r; this.pos.z = col.z + dz / d * r; this.vel.multiplyScalar(0.6); }
+        }
+        // (sbs-hd-vehicles) a pier's or a jetty's deck low over the water (a platform): the boat does not pass under it,
+        // it is pushed back out and slowed, and a hard hit is a crash
+        const PL = world.platforms;
+        for (let i = 0; i < PL.length; i++) {
+            const p = PL[i];
+            if (p.roof || p.ramp || p.y0 > 5.5 || p.y0 < 0.3) continue;
+            const ex = this.hw + 0.4;
+            if (this.pos.x < p.x0 - ex || this.pos.x > p.x1 + ex || this.pos.z < p.z0 - ex || this.pos.z > p.z1 + ex) continue;
+            const ox0 = this.pos.x - (p.x0 - ex), ox1 = (p.x1 + ex) - this.pos.x, oz0 = this.pos.z - (p.z0 - ex), oz1 = (p.z1 + ex) - this.pos.z;
+            const m = Math.min(ox0, ox1, oz0, oz1);
+            let nx = 0, nz = 0;
+            if (m === ox0) { this.pos.x -= ox0; nx = -1; } else if (m === ox1) { this.pos.x += ox1; nx = 1; } else if (m === oz0) { this.pos.z -= oz0; nz = -1; } else { this.pos.z += oz1; nz = 1; }
+            const vn = this.vel.x * nx + this.vel.z * nz;
+            if (vn < 0) {
+                this.vel.x -= nx * vn * 1.4; this.vel.z -= nz * vn * 1.4; this.vel.multiplyScalar(0.5);
+                if (-vn > 5) this.bumped = Math.max(this.bumped || 0, -vn);      // (game/airsea/ plays the knock and shakes the camera)
+            }
         }
         // float on the waves: height and slope under the hull
         const h0 = waveHeight(this.pos.x, this.pos.z, t, amp * 0.85);

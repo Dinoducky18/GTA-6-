@@ -101,3 +101,16 @@ export const MINI_TRAFFIC_KINDS = ['saloon', 'hatch', 'suv', 'van'];
 // Find My (and the apps of the systems left out above: the feed, the crew, the story, street events).
 // (round 15: no map (the full-screen map is gone), radio or statistics either)
 export const MINI_PHONE_APPS = new Set(['contacts', 'messages', 'jobs', 'weather', 'bank', 'camera', 'clock', 'settings']);
+
+// (HD map) The HD edition: desktop only, a bigger map (world/hd/hdplan.js: more of Miami, countryside, an
+// airport, a harbour, south of the Miami quarter). The edition itself is built on another branch
+// (window.__NH_EDITION === 'hd'); until then the Full file opened with ?hd=1 in its address is HD too, for
+// testing. Everything the bigger map adds is gated by isHD(): Full, Light, lite and Mini are exactly as they were.
+export function isHD() {
+    if (EDITION === 'hd') return true;
+    // (node.js tests: globalThis.__NH_FORCE_HD before the game's modules are imported)
+    if (typeof globalThis !== 'undefined' && globalThis.__NH_FORCE_HD) return true;
+    if (EDITION !== 'full' && EDITION !== 'lite') return false;
+    try { return typeof location !== 'undefined' && /[?&]hd=1(&|$)/.test(location.search || ''); } catch { return false; }
+}
+export const HD = isHD();

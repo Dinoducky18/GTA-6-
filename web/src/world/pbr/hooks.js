@@ -9,6 +9,7 @@ import { pbrGroundMaterial } from './roadmat.js';
 import { pbrFacadeMaterial } from './facade.js';
 import { swapField, scatterChunk, unscatterChunk, prewarmFields } from './props.js';
 import { streamTick } from './stream.js';
+import { hdTick } from '../../assets/hdstream.js';
 import { buildMasks, chunkMasks, decalFields, chunkDecals, Grass } from './clutter.js';
 import { pbrPlainMaterial, pbrCylinderMaterial, pbrContainerMaterial, pbrGableMaterial, pbrTrunkMaterial, pbrLeafTexture } from './misc.js';
 
@@ -74,6 +75,8 @@ export function pbrUpdate(city, dt, camPos, weather) {
     if (city.pbrGrass) city.pbrGrass.update(dt, camPos, weather.wind);
     // the props of round 10, a piece a frame (world/pbr/stream.js)
     if (PBR.ready && PBR.stream && !PBR.stream.redressed) { const p = P(city); if (p) streamTick(city, p); }
+    // the HD edition's pack: what is needed near the camera, a piece a frame (assets/hdstream.js)
+    if (PBR.hd) hdTick(city, camPos);
 }
 
 // The photographed sky in the reflection probe.

@@ -11,7 +11,7 @@ import { setFinish, FINISHES } from '../vehicles/carmaterial.js';
 import { showroomExtras } from '../vehicles/carprofiles.js';
 
 const PAINTS = [0xc8102e, 0x0f3a8a, 0x111111, 0xf4f4f4, 0x9aa3ad, 0xffc837, 0x00abeb, 0x1f7a3a, 0xff6a13, 0x6a1b9a, 0x051a53, 0x8b5a2b];
-const FIN_PRICE = { gloss: 0, metallic: 300, pearl: 600, matte: 500, satin: 550, chrome: 2500, carbon: 3000 };
+const FIN_PRICE = { gloss: 0, metallic: 300, pearl: 600, matte: 500, satin: 550, chrome: 2500, carbon: 3000, candy: 1400, metalflake: 1800 };      // (round 19: candy and metal-flake finishes)
 const RIM_MAKER = { five: 'Enkei', five2: 'Vossen', six: 'Method', seven: 'OZ', ten: 'Enkei', multi: 'Vossen', mesh: 'BBS', turbine: 'HRE', blade: 'Volk Racing', dish: 'Work', tele: 'OZ', minilite: 'Minilite', wire: 'Dayton', aero: 'Vossen', steel: 'Enkei', steelie: 'Method', cap: 'Enkei', truck: 'Alcoa' };
 const RIM_PRICE = { five: 400, five2: 1100, six: 500, seven: 600, ten: 800, multi: 950, mesh: 900, turbine: 1000, blade: 1200, dish: 700, tele: 650, minilite: 450, wire: 850, aero: 500, steel: 300, steelie: 150, cap: 100, truck: 350 };
 const RIM_COLORS = [[0xc8ccd0, 'silver'], [0x1a1a1a, 'black'], [0xc9a13a, 'gold'], [0xf2f2f2, 'white'], [0x4a4e54, 'gunmetal']];

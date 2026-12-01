@@ -9,7 +9,9 @@
 
 import * as THREE from 'three';
 
-const COLS = 2, ROWS = 16, CW = 512, CH = 64;
+// (round 19: the desktop HD edition keeps every board at its full 1024 x 128 resolution: a 2048 x 2048 atlas, 21 MB)
+const HD = typeof window !== 'undefined' && window.__NH_EDITION === 'hd';
+const COLS = 2, ROWS = 16, CW = HD ? 1024 : 512, CH = HD ? 128 : 64;
 
 export class SignAtlas {
     constructor(renderer) {

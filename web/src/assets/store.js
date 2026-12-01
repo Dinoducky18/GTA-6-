@@ -33,11 +33,59 @@ function decode(text) {
     return out;
 }
 
+// HD edition (desktop app, web/build.mjs --hd): the index lists files by address (f.url, relative to the
+// page: app://hd/assets/...) instead of blocks in the page. They are read with fetch() before they are
+// needed (prefetchAssets), held as bytes outside the script heap until their one reader takes them
+// (assetBytes hands them over and forgets them), so nothing stays in memory after loading.
+export function assetUrl(name) { const ix = assetIndex(); const f = ix && ix.byName.get(name); return f && f.url ? f.url : null; }
+export const fetchStats = { files: 0, bytes: 0, ms: 0 };
+export async function fetchBytes(url) {
+    const t0 = performance.now();
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`${url}: ${r.status}`);
+    const b = new Uint8Array(await r.arrayBuffer());
+    fetchStats.files++; fetchStats.bytes += b.byteLength; fetchStats.ms += performance.now() - t0;
+    return b;
+}
+// Reads the named files (those the index has by address and not read yet), a few at a time.
+// progress(fraction of the bytes) is called as they arrive.
+export async function prefetchAssets(names, progress, parallel = 6) {
+    const ix = assetIndex();
+    if (!ix) return;
+    const list = names.map((n) => ix.byName.get(n)).filter((f) => f && f.url && !f.data);
+    const total = list.reduce((s, f) => s + (f.bytes || 0), 0) || 1;
+    let got = 0, next = 0;
+    const one = async () => {
+        while (next < list.length) {
+            const f = list[next++];
+            f.data = await fetchBytes(f.url);
+            got += f.bytes || 0;
+            if (progress) progress(got / total);
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(parallel, list.length) }, one));
+}
+// The bytes of one file, from the page or (HD) read already; fetched if need be.
+export async function assetBytesAsync(name) {
+    const ix = assetIndex();
+    const f = ix && ix.byName.get(name);
+    if (f && f.url && !f.data) f.data = await fetchBytes(f.url);
+    return assetBytes(name);
+}
+export function isStreamedBuild() { const ix = assetIndex(); return !!(ix && ix.files.length && ix.files[0].url); }
+
 // The bytes of one embedded file (Uint8Array). The block leaves the page.
 export function assetBytes(name) {
     const ix = assetIndex();
     const f = ix && ix.byName.get(name);
     if (!f) throw new Error(`asset ${name} is not in this build`);
+    if (f.url) {
+        // (HD: handed over once; read again from the file if it is ever asked for twice)
+        if (!f.data) throw new Error(`asset ${name}: not read yet (prefetchAssets or assetBytesAsync first)`);
+        const d = f.data;
+        f.data = null;
+        return d;
+    }
     if (f.data) return f.data;
     const el = document.getElementById(f.id);
     if (!el) throw new Error(`asset ${name}: its block has already been released`);
@@ -58,6 +106,7 @@ export function releaseAssets(keep = null) {
     if (!ix) return;
     for (const f of ix.files) {
         if (keep && keep.has(f.name)) continue;
+        if (f.url) { f.data = null; continue; }
         const el = document.getElementById(f.id);
         if (el) el.remove();
     }

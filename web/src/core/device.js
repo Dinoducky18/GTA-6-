@@ -25,8 +25,10 @@ export const TIERS = [
     { tier: 5, label: 'fast graphics card', quality: 'ultra', resScale: 1.0, megapixels: 8.3, shadows: true, drawDistance: 2000, traffic: 1.2, people: 1.2, effects: 'full' },
 ];
 // the caps on devicePixelRatio that each quality preset uses (core/settings.js QUALITY)
-const DPR_CAP = { verylow: 1, low: 1, medium: 1.25, high: 1.5, ultra: 2 };
+const DPR_CAP = { verylow: 1, low: 1, medium: 1.25, high: 1.5, ultra: 2, hd: 2 };
 export const QUALITY_ORDER = ['verylow', 'low', 'medium', 'high', 'ultra'];
+// (the HD edition, desktop app: one level above Ultra, core/settings.js QUALITY.hd)
+if (typeof window !== 'undefined' && window.__NH_EDITION === 'hd') QUALITY_ORDER.push('hd');
 // the settings detection may write, and the ones a hand change protects
 export const TUNED_KEYS = ['quality', 'resScale', 'shadows', 'drawDistance', 'traffic', 'people', 'effects', 'autoRes'];
 

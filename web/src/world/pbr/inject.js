@@ -11,6 +11,7 @@
 // that load no such maps).
 
 import { adoptPbr, pbrKey } from '../../render/pbr.glsl.js';
+import { SURFQ } from './surfq.js';
 
 export const SURF_GLSL = /* glsl */`
     uniform highp sampler2DArray uSCol; uniform highp sampler2DArray uSHero;
@@ -26,10 +27,40 @@ export const SURF_GLSL = /* glsl */`
         // round 10: detail masks (red leaks, green grime, blue cracks), world/pbr/pbr.js
         uniform sampler2D uDet;
     #endif
+    #ifdef HD_SURF
+        // the HD edition (assets/hdstream.js): sets streamed into slots of these arrays; uSI[layer].w says
+        // where: bits 0-7 the slot + 1 (0: not in), bit 8 an HD normal map, bit 9 HD occlusion + roughness,
+        // bits 10-12 the 4096 px colour slot + 1
+        uniform highp sampler2DArray uHCol;
+        #ifdef HD_NOR
+            uniform highp sampler2DArray uHNor;
+        #endif
+        #ifdef HD_AR
+            uniform highp sampler2DArray uHAr;
+        #endif
+        #ifdef HD_HERO
+            uniform highp sampler2DArray uHHero;
+        #endif
+        #ifndef HD_CH
+            #define HD_CH rg
+        #endif
+        int hdCode(int layer) { return int(uSI[layer].w + 0.5); }
+    #endif
     struct Surf { vec3 c; vec3 n; float r; float ao; };
+    // (round 19) the mip bias while the scene is drawn smaller than the screen (temporal upscaling): a sharper texture
+    // level, as many pixels' worth as the upscaler rebuilds (2^bias times the gradients; 0, unchanged, where not set)
+    uniform float uLodBias;
     float lum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
     // the colour of a set: the first NHERO sets live in their own, larger array
     vec3 surfCol(int layer, vec2 uv, vec2 dx, vec2 dy) {
+        float lk = exp2(uLodBias); dx *= lk; dy *= lk;
+        #ifdef HD_SURF
+            int hc = hdCode(layer);
+            #ifdef HD_HERO
+                if ((hc >> 10) > 0) return textureGrad(uHHero, vec3(uv, float((hc >> 10) - 1)), dx, dy).rgb;
+            #endif
+            if ((hc & 255) > 0) return textureGrad(uHCol, vec3(uv, float((hc & 255) - 1)), dx, dy).rgb;
+        #endif
         if (layer < NHERO) return textureGrad(uSHero, vec3(uv, float(layer)), dx, dy).rgb;
         return textureGrad(uSCol, vec3(uv, float(layer - NHERO)), dx, dy).rgb;
     }
@@ -37,11 +68,26 @@ export const SURF_GLSL = /* glsl */`
         Surf s;
         s.c = surfCol(layer, uv, dx, dy);
         #ifdef PBR_NOR
+            float lk = exp2(uLodBias); dx *= lk; dy *= lk;
             vec3 at = vec3(uv, float(layer));
             // (SURF_CH: the two channels' places; 'ra' when the arrays are KTX2 without BC5)
-            vec2 xy = textureGrad(uSNor, at, dx, dy).SURF_CH * 2.0 - 1.0;
+            vec2 xy, ar;
+            #ifdef HD_SURF
+                int hc2 = hdCode(layer);
+                vec3 hat = vec3(uv, float((hc2 & 255) - 1));
+                #ifdef HD_NOR
+                    if ((hc2 & 256) != 0) xy = textureGrad(uHNor, hat, dx, dy).HD_CH * 2.0 - 1.0; else
+                #endif
+                xy = textureGrad(uSNor, at, dx, dy).SURF_CH * 2.0 - 1.0;
+                #ifdef HD_AR
+                    if ((hc2 & 512) != 0) ar = textureGrad(uHAr, hat, dx, dy).HD_CH; else
+                #endif
+                ar = textureGrad(uSAr, at, dx, dy).SURF_CH;
+            #else
+                xy = textureGrad(uSNor, at, dx, dy).SURF_CH * 2.0 - 1.0;
+                ar = textureGrad(uSAr, at, dx, dy).SURF_CH;
+            #endif
             s.n = vec3(xy, sqrt(max(0.05, 1.0 - dot(xy, xy))));
-            vec2 ar = textureGrad(uSAr, at, dx, dy).SURF_CH;
             s.ao = ar.r; s.r = ar.g;
         #else
             // no maps on weak devices: crevices are darker than the set's average, and rougher
@@ -59,6 +105,50 @@ export const SURF_GLSL = /* glsl */`
     }
     // a tangent-space normal on a surface with u along T, image-up along U
     vec3 surfWorld(vec3 n, vec3 T, vec3 U, vec3 N, float k) { return normalize(n.x * k * T + n.y * k * U + n.z * N); }
+    // (round 19) anti-repetition: hex-tile sampling (world/pbr/surfq.js). The plane is cut into hexagonal cells; each
+    // cell reads the set shifted and turned by its own random amount, and a pixel blends the three cells round it
+    // with sharp weights (the cells' borders are narrow, so the blend does not wash the picture out). Gradients are
+    // turned with the uv, and the normal is turned back. Cells under 4 % of the weight are not read (with weights to the
+    // sixth power most pixels read one cell, the borders two, only the corners three).
+    uniform vec4 uAntiRep;
+    // (a hash with no sine, the same pattern as the cars' carHash, and a quarter turn per cell: no trigonometry at all,
+    // which is most of the cost on a weak chip; quarter turns of a ground texture hide its repeats as well as any angle)
+    vec2 nhHexH(vec2 p) {
+        vec3 q = fract(vec3(p.xy, p.x + p.y) * 0.3183099 + 0.1) * 17.0;
+        float a = fract(q.x * q.y * q.z * (q.x + q.y + q.z));
+        return vec2(a, fract(a * 61.7 + q.x * 0.137));
+    }
+    void nhHexTap(inout Surf acc, int layer, vec2 uv, vec2 dx, vec2 dy, vec2 vtx, float w) {
+        if (w < 0.04) return;
+        vec2 h = nhHexH(vtx);
+        float k = floor(h.x * 4.0);
+        vec2 cs = k < 1.0 ? vec2(1.0, 0.0) : k < 2.0 ? vec2(0.0, 1.0) : k < 3.0 ? vec2(-1.0, 0.0) : vec2(0.0, -1.0);
+        mat2 R = mat2(cs.x, cs.y, -cs.y, cs.x);
+        Surf s = surf(layer, R * uv + vec2(h.y, fract(h.y * 7.31 + h.x)) * vec2(7.31, 5.17), R * dx, R * dy);
+        s.n.xy = transpose(R) * s.n.xy;
+        acc.c += s.c * w; acc.n += s.n * w; acc.r += s.r * w; acc.ao += s.ao * w;
+    }
+    Surf surfHex(int layer, vec2 uv, vec2 dx, vec2 dy, float cells) {
+        // the triangle of the skewed grid this point lies in, its three corners (the cells' centres) and the weights
+        vec2 sk = mat2(1.0, 0.0, -0.57735027, 1.15470054) * (uv * cells * 3.4641016);
+        vec2 b = floor(sk);
+        vec3 t = vec3(fract(sk), 0.0); t.z = 1.0 - t.x - t.y;
+        float s = step(0.0, -t.z), s2 = 2.0 * s - 1.0;
+        vec3 w = vec3(-t.z * s2, s - t.y * s2, s - t.x * s2);
+        w = w * w * w; w = w * w; w /= dot(w, vec3(1.0));
+        Surf acc; acc.c = vec3(0.0); acc.n = vec3(0.0); acc.r = 0.0; acc.ao = 0.0;
+        nhHexTap(acc, layer, uv, dx, dy, b + vec2(s), w.x);
+        nhHexTap(acc, layer, uv, dx, dy, b + vec2(s, 1.0 - s), w.y);
+        nhHexTap(acc, layer, uv, dx, dy, b + vec2(1.0 - s, s), w.z);
+        float sum = (w.x >= 0.04 ? w.x : 0.0) + (w.y >= 0.04 ? w.y : 0.0) + (w.z >= 0.04 ? w.z : 0.0);
+        acc.c /= sum; acc.r /= sum; acc.ao /= sum; acc.n = normalize(acc.n);
+        return acc;
+    }
+    // surf() or, when k is on (a uniform: the same branch for every pixel), its hex-tiled version
+    Surf surfAR(int layer, vec2 uv, vec2 dx, vec2 dy, float k) {
+        if (k > 0.5) return surfHex(layer, uv, dx, dy, uAntiRep.w);
+        return surf(layer, uv, dx, dy);
+    }
 `;
 
 let serial = 0;
@@ -67,12 +157,21 @@ let serial = 0;
 // (metres) everything drawn with these materials thins out by dither instead of ending
 // at an edge. world/city.js sets it from the streaming radius.
 export const FADE = { value: [1e6, 1e6 + 1] };
+// (round 19) the texture mip bias (negative: sharper) the pipeline sets while upscaling (world/pbr/post.js)
+export const LOD_BIAS = { value: 0 };
 
 // The uniforms every material that calls surf() needs.
 export function surfUniforms(P) {
-    return { uSCol: { value: P.surf.col }, uSHero: { value: P.surf.hero }, uSNor: { value: P.surf.nor }, uSAr: { value: P.surf.ar }, uSI: { value: P.surf.info }, uPN: { value: P.noise }, uDet: { value: P.detail || P.noise } };
+    const u = { uSCol: { value: P.surf.col }, uSHero: { value: P.surf.hero }, uSNor: { value: P.surf.nor }, uSAr: { value: P.surf.ar }, uSI: { value: P.surf.info }, uPN: { value: P.noise }, uDet: { value: P.detail || P.noise }, uAntiRep: SURFQ.uniforms.uAntiRep };
+    // (HD edition: the slot arrays of assets/hdstream.js)
+    if (P.hd) { const A = P.hd.arrays; Object.assign(u, { uHCol: { value: A.col }, uHNor: { value: A.nor || null }, uHAr: { value: A.ar || null }, uHHero: { value: A.hero || null } }); }
+    return u;
 }
-export function surfDefines(P) { return { NSETS: P.surf.info.length, NHERO: P.surf.heroCount, PBR_NOR: !!P.surf.nor, SURF_CH: P.surf.channels || 'rg', HAS_DET: !!P.detail }; }
+export function surfDefines(P) {
+    const d = { NSETS: P.surf.info.length, NHERO: P.surf.heroCount, PBR_NOR: !!P.surf.nor, SURF_CH: P.surf.channels || 'rg', HAS_DET: !!P.detail };
+    if (P.hd) Object.assign(d, { HD_SURF: true, HD_NOR: !!(P.hd.arrays.nor && P.surf.nor), HD_AR: !!(P.hd.arrays.ar && P.surf.nor), HD_HERO: !!P.hd.arrays.hero, HD_CH: P.hd.channels || 'rg' });
+    return d;
+}
 
 // The layer of the first of these sets the build holds (round 10: the full build has more
 // sets; the standard one falls back to the set it always used).
@@ -92,6 +191,7 @@ export function pbrInject(mat, opts) {
     mat.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, opts.uniforms || {});
         sh.uniforms.uFade = FADE;
+        sh.uniforms.uLodBias = LOD_BIAS;
         sh.vertexShader = sh.vertexShader
             .replace('#include <common>', `#include <common>\n${defs}\nvarying vec3 vPW; varying vec3 vNW;\n${opts.vertDecl || ''}`)
             .replace('#include <project_vertex>', `#include <project_vertex>

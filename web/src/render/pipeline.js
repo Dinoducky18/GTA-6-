@@ -11,6 +11,12 @@
 //   composite    occlusion, bloom, exposure, ACES, grade, vignette, aberration, drops, grain
 //   taa          temporal upscaling: the small picture rebuilt at the canvas's size from several jittered frames (taa.js)
 //   fxaa         edge smoothing and the upscale to the canvas (with temporal upscaling: a light sharpen only)
+// (round 19, the look)
+//   ssr          screen-space reflections at half size from the depth and the materials' mirror mask (ssr.js)
+//   volumetric   light shafts and sunlit haze at a quarter size, through the near shadow cascade (shafts.js)
+//   probes       the local reflection probe round the camera, one face now and then (localprobe.js; drawn by the game)
+//   and in the composite: the colour look's 3D table (colorlut.js), contact shadows (from ssao.js), heat haze and the
+//   cutscenes' depth of field
 //
 // Every pass can be switched off (set(name, false)) and reports what it costs
 // (report()). Nothing is compiled or allocated when a pass is switched: the shaders are
@@ -27,6 +33,9 @@ import { Grade } from './grade.js';
 import { FRAME } from './frame.js';
 import { GpuTimer } from './gputime.js';
 import { Taa } from './taa.js';
+import { Ssr } from './ssr.js';
+import { Shafts } from './shafts.js';
+import { ColorLut } from './colorlut.js';
 
 const HALF_FRAG = /* glsl */`
 uniform sampler2D tSrc; uniform vec4 uA; uniform vec2 uTexel;
@@ -47,7 +56,7 @@ export const PASS_PRESETS = {
     high: { msaa: 0, fxaa: true, upscale: true, ssao: 8, bloom: 5, exposure: true, cascades: 3, shadowFar: 170, shadowSize: [2048, 2048, 1024], farEvery: 2, reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true },
 };
 
-const NAMES = ['shadows', 'reflection', 'scene', 'refraction', 'half', 'ssao', 'bloom', 'exposure', 'composite', 'taa', 'fxaa'];
+const NAMES = ['shadows', 'reflection', 'probes', 'scene', 'refraction', 'half', 'ssao', 'ssr', 'volumetric', 'bloom', 'exposure', 'composite', 'taa', 'fxaa'];
 
 export class Pipeline {
     constructor(renderer) {
@@ -60,13 +69,19 @@ export class Pipeline {
         this.bloom = new Bloom(this.fs);
         this.grade = new Grade(this.fs, this.white);
         this.taa = new Taa(this.fs);
+        this.ssr = new Ssr(this.fs);            // (round 19)
+        this.shafts = new Shafts(this.fs);      // (round 19)
+        this.lut = new ColorLut();              // (round 19)
+        this.grade.lut = this.lut;
+        this._sunV = new THREE.Vector3();
         this.mHalf = this.fs.material('half', HALF_FRAG, { tSrc: { value: null }, uA: { value: null }, uTexel: { value: new THREE.Vector2() } });
         this.scene = null; this.half = null; this.copy = null;
         FRAME.copyScene = () => this.copyScene();
         this.W = 0; this.H = 0; this.scale = 1; this.w = 0; this.h = 0;
         this.fx = { ...PASS_PRESETS.high };
         this.built = null;                  // what the targets were allocated for
-        this.on = { shadows: true, reflection: true, scene: true, refraction: true, half: true, ssao: true, bloom: true, exposure: true, composite: true, taa: true, fxaa: true };
+        this.on = { shadows: true, reflection: true, probes: true, scene: true, refraction: true, half: true, ssao: true, ssr: true, volumetric: true, bloom: true, exposure: true, composite: true, taa: true, fxaa: true };
+        this.probe = null;                  // (round 19) localprobe.js, set by the game
         this.pass = {};
         for (const n of NAMES) this.pass[n] = { name: n, ms: 0, last: 0, calls: 0, triangles: 0, ran: false, gpuMs: -1 };
         this.csm = null;                    // csm.js, set by the game
@@ -110,6 +125,13 @@ export class Pipeline {
         // temporal upscaling (taa.js): f.taa is the share of the canvas the scene is drawn at, 0 off
         this.on.taa = f.taa > 0; this.taa.share = f.taa || 0;
         if (this.on.taa) this.on.fxaa = true;
+        // (round 19) the new passes and the resolve's mode
+        this.taa.hq = !!f.taaHQ;
+        this.on.ssr = f.ssr > 0; this.ssr.steps = Math.max(4, Math.min(32, f.ssr | 0 || 16)); this.ssr.wetOnly = !!f.ssrWet;
+        this.on.volumetric = f.shafts > 0; this.shafts.steps = Math.max(4, Math.min(24, f.shafts | 0 || 12));
+        this.on.probes = !!f.probes;
+        this.ssao.sunSamples = f.sunContact | 0;
+        if (this.on.ssr || this.on.volumetric) this.on.half = this.on.half || this.on.ssr;
         this.allocate();
     }
 
@@ -133,12 +155,12 @@ export class Pipeline {
     allocate(force = false) {
         if (!this.ok || !this.W) return;
         const f = this.fx;
-        const want = { W: this.W, H: this.H, msaa: f.msaa | 0, ssao: f.ssao > 0, bloom: f.bloom | 0, half: f.bloom > 0, copy: !!f.refraction, fxaa: !!(f.fxaa || f.upscale || f.taa > 0), exposure: !!f.exposure, taa: f.taa > 0 };
+        const want = { W: this.W, H: this.H, msaa: f.msaa | 0, ssao: f.ssao > 0, bloom: f.bloom | 0, half: f.bloom > 0 || f.ssr > 0, copy: !!f.refraction, fxaa: !!(f.fxaa || f.upscale || f.taa > 0), exposure: !!f.exposure, taa: f.taa > 0, ssr: f.ssr > 0, shafts: f.shafts > 0 };
         const b = this.built;
         // more than is needed may stay allocated (a pass switched off in play costs nothing); less may not
-        const enough = b && b.W === want.W && b.H === want.H && b.msaa === want.msaa && (b.ssao || !want.ssao) && b.bloom >= want.bloom && (b.half || !want.half) && (b.copy || !want.copy) && (b.fxaa || !want.fxaa) && (b.exposure || !want.exposure) && (b.taa || !want.taa);
+        const enough = b && b.W === want.W && b.H === want.H && b.msaa === want.msaa && (b.ssao || !want.ssao) && b.bloom >= want.bloom && (b.half || !want.half) && (b.copy || !want.copy) && (b.fxaa || !want.fxaa) && (b.exposure || !want.exposure) && (b.taa || !want.taa) && (b.ssr || !want.ssr) && (b.shafts || !want.shafts);
         if (enough && !force) return;
-        if (b && !force) { want.ssao = want.ssao || b.ssao; want.bloom = Math.max(want.bloom, b.bloom); want.half = want.half || b.half; want.copy = want.copy || b.copy; want.fxaa = want.fxaa || b.fxaa; want.exposure = want.exposure || b.exposure; want.taa = want.taa || b.taa; }
+        if (b && !force) { want.ssao = want.ssao || b.ssao; want.bloom = Math.max(want.bloom, b.bloom); want.half = want.half || b.half; want.copy = want.copy || b.copy; want.fxaa = want.fxaa || b.fxaa; want.exposure = want.exposure || b.exposure; want.taa = want.taa || b.taa; want.ssr = want.ssr || b.ssr; want.shafts = want.shafts || b.shafts; }
         if (this.scene) this.scene.dispose();
         if (this.half) { this.half.dispose(); this.half = null; }
         if (this.copy) { this.copy.dispose(); this.copy = null; FRAME.uniforms.nhSceneCopy.value = null; }
@@ -156,6 +178,8 @@ export class Pipeline {
         if (want.bloom) this.bloom.allocate(W, H, want.bloom); else this.bloom.release();
         this.grade.allocate(W, H, want.fxaa, want.exposure);
         if (want.taa) this.taa.allocate(W, H); else this.taa.release();
+        if (want.ssr) this.ssr.allocate(W, H); else this.ssr.release();
+        if (want.shafts) this.shafts.allocate(W, H); else this.shafts.release();
         this.built = want;
         this.allocations++;
     }
@@ -165,7 +189,8 @@ export class Pipeline {
         if (this.scene) t.push(this.scene);
         if (this.half) t.push(this.half);
         if (this.copy) t.push(this.copy);
-        t.push(...this.ssao.targets, ...this.bloom.targets, ...this.grade.targets, ...this.taa.targets);
+        t.push(...this.ssao.targets, ...this.bloom.targets, ...this.grade.targets, ...this.taa.targets, ...this.ssr.targets, ...this.shafts.targets);
+        if (this.probe) t.push(...this.probe.targets);
         if (this.planar) t.push(...this.planar.targets);
         return t;
     }
@@ -240,6 +265,18 @@ export class Pipeline {
             }
             this.planar.setActive(want);
         }
+        // ---- (round 19) the local reflection probe: one face of its cube now and then (localprobe.js)
+        if (this.probe && on.probes && this.probe.due(camera)) {
+            const p = this._begin('probes');
+            this._sc0 = sh.calls; this._st0 = sh.triangles; this._sl0 = sh.last;
+            const auto = sm.autoUpdate; sm.autoUpdate = false;
+            if (this.culler) this.probe.onCamera = this._probeCull || (this._probeCull = (cam) => this.culler.beginMirror(cam));
+            this.probe.render(r, scene);
+            if (this.culler) this.culler.end();
+            sm.autoUpdate = auto;
+            this._end(p, true);
+        }
+        if (this.probe) this.probe.setActive(on.probes);
         // ---- the scene (temporal upscaling: from a camera moved by a fraction of a pixel, taken out after the occlusion pass)
         const taa = on.taa && this.taa.ready && this.fx.taa > 0 && !!this.grade.ldr;
         if (taa) this.taa.jitter(camera, w, h); else this.taa.reset = true;
@@ -256,8 +293,9 @@ export class Pipeline {
             sm.autoUpdate = auto;
             this._end(p, true);
         }
-        let ao = null, glow = null;
-        if (on.ssao && this.ssao.a) { const p = this._begin('ssao'); ao = this.ssao.render(S, camera, w, h); this._end(p); }
+        let ao = null, glow = null, refl = null, air = null;
+        if (f.sunDir) this.ssao.sunView.copy(f.sunDir).transformDirection(camera.matrixWorldInverse);
+        if (on.ssao && this.ssao.a) { const p = this._begin('ssao'); const keep = this.ssao.sunSamples; if (!(f.contact > 0)) this.ssao.sunSamples = 0; ao = this.ssao.render(S, camera, w, h); this.ssao.sunSamples = keep; this._end(p); }
         if (taa) this.taa.unjitter(camera);
         if (on.half && this.half) {
             const p = this._begin('half');
@@ -265,6 +303,15 @@ export class Pipeline {
             const u = this.mHalf.uniforms;
             u.tSrc.value = S.texture; u.uA.value = S.st; u.uTexel.value.set(1 / w, 1 / h);
             this.fs.draw(this.mHalf, this.half);
+            this._end(p);
+        }
+        // ---- (round 19) screen-space reflections (half size), light shafts (quarter size)
+        if (on.ssr && this.ssr.ready && this.half && on.half && this.fx.ssr > 0 && (!this.fx.ssrWet || f.wet > 0.05)) {
+            const p = this._begin('ssr'); refl = this.ssr.render(S, this.half, camera, w, h); this._end(p);
+        }
+        if (on.volumetric && this.shafts.ready && this.fx.shafts > 0 && f.shaft && f.shaft.k > 0.001) {
+            const p = this._begin('volumetric');
+            air = this.shafts.render(S, camera, w, h, f, this.csm && this.csm.enabled && this.csm.active > 0 && !this.noShadows ? this.csm.sun : null);
             this._end(p);
         }
         if (on.bloom && this.half && this.bloom.levels.length && f.bloom > 0) {
@@ -283,7 +330,10 @@ export class Pipeline {
             this.grade.fxaaOn = on.fxaa && !!ldr;
             this.grade.taaOn = taa;
             // (drawn smaller than the canvas: a stronger contrast-adaptive sharpen stands in for the 5-tap Catmull-Rom upscale, 5 taps fewer at every canvas pixel)
-            this.grade.sharpen = this.scale < 0.999 ? f.sharpen ?? 0.30 : (f.sharpen ?? 0.30) * 0.25;
+            // (round 19: Settings, Sharpness scales it, f.sharpK 0..2, 1 the level's own)
+            const sk = f.sharpK ?? 1;
+            this.grade.sharpen = (this.scale < 0.999 ? f.sharpen ?? 0.30 : (f.sharpen ?? 0.30) * 0.25) * sk;
+            this.grade.setExtras(refl, air, f);
             this.grade.composite(S, ao, glow, camera, f);
             this._end(p);
             if (this.grade.fxaaOn && !taa) { P.fxaa.ran = true; P.fxaa.calls = 1; P.fxaa.triangles = 1; p.calls -= 1; p.triangles -= 1; }
@@ -293,8 +343,8 @@ export class Pipeline {
             const hist = this.taa.resolve(this.grade.ldr, S.depth, camera);
             this._end(p);
             p = this._begin('fxaa');
-            // a light sharpen: more where more was rebuilt
-            this.grade.present(hist, (f.sharpen ?? 0.22) + 0.3 * (1 - Math.min(1, this.fx.taa)));
+            // a light sharpen: more where more was rebuilt (round 19: the Sharpness slider scales it; the HQ resolve a little more)
+            this.grade.present(hist, Math.min(1.2, ((f.sharpen ?? 0.22) + 0.3 * (1 - Math.min(1, this.fx.taa)) + (this.taa.hq ? 0.08 : 0)) * (f.sharpK ?? 1)));
             this._end(p);
         }
         r.setRenderTarget(null);
@@ -327,19 +377,27 @@ export class Pipeline {
             if (o.isInstancedMesh && o.count === 0) { empty.push([o, 'count', 0]); o.count = 1; }
             else if (o.geometry && o.geometry.isInstancedBufferGeometry && !(o.geometry.instanceCount > 0)) { empty.push([o.geometry, 'instanceCount', o.geometry.instanceCount]); o.geometry.instanceCount = 1; }
         });
-        const wet = f.wet, bloom = f.bloom, drops = f.drops;
+        const wet = f.wet, bloom = f.bloom, drops = f.drops, contact = f.contact, dof = f.dof, heat = f.heat;
         f.wet = 1; f.bloom = Math.max(0.05, f.bloom); f.drops = 0.5;
+        // (round 19: every branch of the composite once)
+        f.contact = 0.5; f.dof = { on: true, focus: 10, range: 3, blur: 0.01 }; f.heat = { k: 0.5, horizon: 0.5 };
+        const lutWas = this.lut.look; this.lut.set('film');
         if (this.culler) this.culler.warm();
         try {
             if (this.planar) this.planar.frame = 0;
             this.render(scene, camera, f);
             // temporal upscaling's resolve, also when this level does not use it (switched on in play: no compile)
             if (this.grade.ldr) this.taa.warm(this.grade.ldr, this.scene.depth, camera);
+            // (round 19) the reflections and the shafts, also where this level has no target for them
+            if (this.half) this.ssr.warm(this.scene, this.half, camera);
+            if (f.shaft) this.shafts.warm(this.scene, camera, f, this.csm ? this.csm.sun : null);
+            if (this.probe) this.probe.warm(r, scene);
             // the passes that write to the canvas when FXAA is off
             this.on.fxaa = false;
             this.grade.composite(this.scene, null, null, camera, f);
         } finally {
-            f.wet = wet; f.bloom = bloom; f.drops = drops;
+            f.wet = wet; f.bloom = bloom; f.drops = drops; f.contact = contact; f.dof = dof; f.heat = heat;
+            this.lut.set(lutWas);
             for (const o of hidden) o.visible = false;
             for (const o of culled) o.frustumCulled = true;
             for (const [o, k, v] of empty) o[k] = v;
@@ -389,7 +447,8 @@ export class Pipeline {
         if (this.scene) this.scene.dispose();
         if (this.half) this.half.dispose();
         if (this.copy) this.copy.dispose();
-        this.ssao.release(); this.bloom.release(); this.grade.release(); this.taa.release();
+        this.ssao.release(); this.bloom.release(); this.grade.release(); this.taa.release(); this.ssr.release(); this.shafts.release(); this.lut.dispose();
+        if (this.probe) this.probe.release();
         this.fs.dispose();
         if (this.gpuT) this.gpuT.dispose();
         this.white.dispose();

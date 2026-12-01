@@ -42,6 +42,8 @@ export class CameraRig {
         const fwd = _f.set(0, 0, 1).applyQuaternion(g.quaternion);
         const speed = v.vel.length();
         const air = v.type === 'plane';
+        // (sbs-hd-vehicles: a helicopter has a chase camera of its own: level, behind the heading, the mouse orbits it)
+        if (v.type === 'heli' && this.mode !== 1) { this.heliCam(v, dt, input, fixedFov); return; }
         const boat = v.type === 'boat';
         if (air && this.mode !== 1) {
             // aircraft: a camera fixed behind and above, rolling with the wings a little
@@ -122,6 +124,42 @@ export class CameraRig {
             this.cam.lookAt(this.look);
             this.fov = damp(this.fov, fixedFov + Math.min(16, speed * 0.22), 3, dt);
         }
+        this.applyShake(dt);
+    }
+
+    // sbs-hd-vehicles: the helicopter's chase camera. It stays level (the horizon does not roll with
+    // the cyclic), swings behind the heading, looks a little down when the helicopter is low and
+    // further ahead with speed; the mouse or the right stick orbit it and it drifts back.
+    heliCam(v, dt, input, fixedFov) {
+        const s = input.state, g = v.group;
+        this.cam.up.set(0, 1, 0);
+        if (Math.abs(s.lookX) + Math.abs(s.lookY) > 0.0005 && !(s.aim > 0.5)) {
+            this.orbitYaw = wrapAngle(this.orbitYaw - s.lookX);
+            this.orbitPitch = clamp(this.orbitPitch - s.lookY, -0.4, 1.1);
+            this.orbitTimer = 2;
+        } else {
+            this.orbitTimer -= dt;
+            if (this.orbitTimer <= 0) { this.orbitYaw = damp(this.orbitYaw, 0, 1.5, dt); this.orbitPitch = damp(this.orbitPitch, 0, 1.5, dt); }
+        }
+        const fwd = _f.set(0, 0, 1).applyQuaternion(g.quaternion);
+        const speed = v.vel.length();
+        const yawTo = Math.atan2(fwd.x, fwd.z) + this.orbitYaw + (this.lookBack ? Math.PI : 0);
+        this.yaw = this.yaw + wrapAngle(yawTo - this.yaw) * (1 - Math.exp(-3.5 * dt));
+        const dist = (v.camDist || 13) + Math.min(6, speed * 0.08);
+        const height = (v.camHeight || 4) + this.orbitPitch * dist * 0.8;
+        const tgt = _t.copy(g.position); tgt.y += 1.2;
+        const want = _v.set(tgt.x - Math.sin(this.yaw) * dist, tgt.y + height, tgt.z - Math.cos(this.yaw) * dist);
+        const hit = this.world.colliders.raycast(tgt.x, tgt.y, tgt.z, want.x, want.y, want.z, 2.5);
+        if (hit < 1) want.lerpVectors(tgt, want, Math.max(0.2, hit - 0.08));
+        const gy = this.world.groundAt(want.x, want.z, want.y + 2) + 0.8;
+        if (want.y < gy) want.y = gy;
+        const wl = this.world.waterLevelAt(want.x, want.z) + 0.8;
+        if (want.y < wl) want.y = wl;
+        this.pos.lerp(want, 1 - Math.exp(-8 * dt));
+        this.cam.position.copy(this.pos);
+        this.look.copy(tgt).addScaledVector(_u.set(v.vel.x, 0, v.vel.z), 0.35);
+        this.cam.lookAt(this.look);
+        this.fov = damp(this.fov, fixedFov + Math.min(12, speed * 0.15), 3, dt);
         this.applyShake(dt);
     }
 

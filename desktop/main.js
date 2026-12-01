@@ -27,11 +27,16 @@ const { pathToFileURL } = require('node:url');
 const APP_NAME = 'SBS - Sandbox Simulator';
 const SCHEME = 'app';
 const EDITIONS = {
+    hd: { file: 'hd.html', label: 'HD' },
     full: { file: 'full.html', label: 'Full' },
     light: { file: 'light.html', label: 'Light' },
     mini: { file: 'mini.html', label: 'Mini' },
 };
 const GAME_DIR = path.join(__dirname, 'game');
+// The HD edition's assets: files beside app.asar (resources/hd-assets/, put there by build-app.mjs as an
+// extra resource, never packed into the archive), served as app://hd/assets/... and read by the game as it
+// needs them. Running from source: web/dist/hd/assets/ (node web/build.mjs --hd).
+const HD_ASSETS = [app.isPackaged ? path.join(process.resourcesPath, 'hd-assets') : null, path.join(__dirname, '..', 'web', 'dist', 'hd', 'assets')].filter(Boolean).find((d) => fs.existsSync(d)) || path.join(process.resourcesPath || __dirname, 'hd-assets');
 const LAUNCHER_DIR = path.join(__dirname, 'launcher');
 // The test build (SBS_TEST=1, never set in a shipped build) reports what happens to stdout.
 const TEST = process.env.SBS_TEST === '1';
@@ -177,8 +182,17 @@ const LAUNCHER_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; i
 // page to touch and may not connect anywhere.
 const CODEC_WORKER = "'use strict';\nself.onmessage = (e) => { self.onmessage = null; if (typeof e.data === 'string') (0, eval)(e.data); };\n";
 const CODEC_WORKER_CSP = "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' blob:; connect-src 'none'; worker-src 'none'";
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
+const MIME = { '.ktx2': 'image/ktx2', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
 
+// The HD edition's asset files on disk, in bytes (once; for the launcher's size line)
+let hdBytes = -1;
+function hdAssetBytes() {
+    if (hdBytes >= 0) return hdBytes;
+    hdBytes = 0;
+    const walk = (d) => { let list = []; try { list = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return; } for (const e of list) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else { try { hdBytes += fs.statSync(p).size; } catch (x) { /* gone */ } } } };
+    walk(HD_ASSETS);
+    return hdBytes;
+}
 function editionFile(ed) { return path.join(GAME_DIR, EDITIONS[ed].file); }
 function editionAvailable(ed) { return !!EDITIONS[ed] && fs.existsSync(editionFile(ed)); }
 
@@ -202,6 +216,12 @@ function resolveRequest(url) {
         if (rel === '/favicon.ico') return { file: path.join(LAUNCHER_DIR, 'icon.png') };
         if (rel === '/game.js') return { file: path.join(GAME_DIR, `${u.hostname}.js`), cacheable: true };
         if (rel === '/codec-worker.js') return { body: CODEC_WORKER, type: MIME['.js'], csp: CODEC_WORKER_CSP };
+        // (HD: its asset files, only below resources/hd-assets/; they never change, so they may be cached)
+        if (u.hostname === 'hd' && rel.startsWith('/assets/')) {
+            const file = path.normalize(path.join(HD_ASSETS, rel.slice('/assets/'.length)));
+            if (!file.startsWith(HD_ASSETS + path.sep)) return null;
+            return { file, cacheable: true, asset: true };
+        }
         return null;
     }
     return null;
@@ -504,7 +524,7 @@ ipcMain.handle('sbs:launcher-info', (event) => {
         edition: prefs.edition,
         autoStart: prefs.autoStart,
         available: Object.fromEntries(Object.keys(EDITIONS).map((k) => [k, editionAvailable(k)])),
-        sizes: Object.fromEntries(Object.keys(EDITIONS).map((k) => { let n = 0; for (const f of [editionFile(k), path.join(GAME_DIR, `${k}.js`)]) { try { n += fs.statSync(f).size; } catch (e) { /* no separate script */ } } return [k, n]; })),
+        sizes: Object.fromEntries(Object.keys(EDITIONS).map((k) => { let n = k === 'hd' ? hdAssetBytes() : 0; for (const f of [editionFile(k), path.join(GAME_DIR, `${k}.js`)]) { try { n += fs.statSync(f).size; } catch (e) { /* no separate script */ } } return [k, n]; })),
         test: TEST,
     };
 });

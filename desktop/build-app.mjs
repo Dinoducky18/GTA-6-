@@ -10,7 +10,7 @@
 //   node desktop/build-app.mjs                    Windows x64 portable zip (the default)
 //   node desktop/build-app.mjs --platform linux   Linux x64 (used by the tests)
 //   node desktop/build-app.mjs --platform all     both
-//   options: --editions full,light,mini   which editions to include (default: all three)
+//   options: --editions hd,full,light,mini   which editions to include (default: all four)
 //            --no-build      use what is in web/dist, do not build missing editions
 //            --rebuild       build the editions again even if web/dist has them
 //            --allow-missing package even if an edition could not be built
@@ -44,11 +44,14 @@ const flag = (f) => argv.includes(f);
 const opt = (f, d) => { const i = argv.indexOf(f); return i >= 0 && argv[i + 1] ? argv[i + 1] : d; };
 const platformArg = opt('--platform', 'win32');
 const PLATFORMS = platformArg === 'all' ? ['win32', 'linux'] : [platformArg === 'win' || platformArg === 'windows' ? 'win32' : platformArg];
-const WANT = opt('--editions', 'full,light,mini').split(',').map((s) => s.trim()).filter(Boolean);
+const WANT = opt('--editions', 'hd,full,light,mini').split(',').map((s) => s.trim()).filter(Boolean);
 const NAME = 'SBS-Sandbox-Simulator';
 
 // Each edition: its file in web/dist, the build flags, the asset profile it needs.
 const EDITIONS = {
+    // (HD: its assets are files beside the page, web/dist/hd/assets/, made by the same build; the HD pack comes
+    // from web/tools/fetch_hd_assets.mjs and ships unpacked in resources/hd-assets/, outside app.asar)
+    hd: { dist: 'SBS-SandboxSimulator-HD.html', args: ['--hd'], profile: 'full', hdPack: true },
     full: { dist: 'SBS-SandboxSimulator.html', args: [], profile: 'full' },
     light: { dist: 'SBS-SandboxSimulator-Light.html', args: ['--light'], profile: 'small' },
     mini: { dist: 'SBS-SandboxSimulator-Mini.html', args: ['--mini'], profile: null },
@@ -66,13 +69,17 @@ const mb = (n) => (n / 1048576).toFixed(1) + ' MB';
 function ensureEdition(ed) {
     const e = EDITIONS[ed];
     const file = path.join(DIST, e.dist);
-    if (fs.existsSync(file) && !flag('--rebuild')) { log(`${ed}: using web/dist/${e.dist} (${mb(fs.statSync(file).size)})`); return file; }
+    const hdOk = !e.hdPack || fs.existsSync(path.join(DIST, 'hd', 'assets', 'core'));
+    if (fs.existsSync(file) && hdOk && !flag('--rebuild')) { log(`${ed}: using web/dist/${e.dist} (${mb(fs.statSync(file).size)})`); return file; }
     if (flag('--no-build')) { log(`${ed}: web/dist/${e.dist} is missing (and --no-build)`); return null; }
     if (e.profile) {
         const index = path.join(WEB, 'assets', e.profile, 'index.json');
         if (!fs.existsSync(index) || flag('--rebuild')) {
             if (!run(process.execPath, [path.join(WEB, 'tools', 'fetch_assets.mjs'), '--profile', e.profile])) { log(`${ed}: fetching the "${e.profile}" assets failed`); return null; }
         }
+    }
+    if (e.hdPack && (!fs.existsSync(path.join(WEB, 'assets', 'hd', 'index.json')) || flag('--rebuild'))) {
+        if (!run(process.execPath, [path.join(WEB, 'tools', 'fetch_hd_assets.mjs')])) { log(`${ed}: fetching the HD pack failed`); return null; }
     }
     if (!run(process.execPath, [path.join(WEB, 'build.mjs'), ...e.args])) { log(`${ed}: the build failed`); return null; }
     return fs.existsSync(file) ? file : null;
@@ -173,7 +180,16 @@ async function main() {
         const tag = platform === 'win32' ? 'win-x64' : `${platform}-x64`;
         const finalDir = path.join(OUT, `${NAME}-${tag}`);
         fs.rmSync(finalDir, { recursive: true, force: true });
+        // (HD: web/dist/hd/assets/ becomes resources/hd-assets/ beside app.asar: hundreds of MB of textures and
+        // models the game reads one by one while it runs; inside the archive each read would go through it)
+        const hdAssets = files.hd ? path.join(OUT, 'hd-assets') : null;
+        if (hdAssets) {
+            fs.rmSync(hdAssets, { recursive: true, force: true });
+            const link = (src, dst) => { fs.mkdirSync(dst, { recursive: true }); for (const n of fs.readdirSync(src)) { const a = path.join(src, n), b = path.join(dst, n); if (fs.statSync(a).isDirectory()) link(a, b); else { try { fs.linkSync(a, b); } catch (x) { fs.copyFileSync(a, b); } } } };
+            link(path.join(DIST, 'hd', 'assets'), hdAssets);
+        }
         const [outPath] = await packager({
+            ...(hdAssets ? { extraResource: [hdAssets] } : {}),
             dir: STAGE,
             out: OUT,
             name: NAME,
@@ -235,6 +251,8 @@ ${platform === 'win32' ? `3. The first time, Windows may show "Windows protected
    paid certificate, so Windows does not know it yet. Click "More info", then "Run anyway".
 ` : ''}
 In the launcher, pick an edition:
+  HD    - 16 GB RAM and a good graphics card (2K textures and many more models, streamed in;
+          its files are in resources\hd-assets: keep them)
   Full  - computers with 16 GB of memory or more
   Light - computers with 8 GB of memory
   Mini  - laptops with 4 GB of memory

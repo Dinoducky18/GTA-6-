@@ -303,8 +303,26 @@ export class MiamiRegion {
         this.data.feats.forEach((f, i) => put(this.x0 + f.x, this.z0 + f.z, 'feats', i));
     }
 
+    // (HD map) More edges and nodes of the quarter's kind, added after index() (plan.js hdLinks: the bridge
+    // and the causeway to the HD edition's new land): into the street grid and the chunks' lists.
+    indexMore(plan, edgeIds, nodeIds) {
+        const G = this.G, key = this.gkey, grid = this.grid, ch = this.chunks;
+        const put = (x, z, what, v) => { const kk = ckey(Math.floor(x / CH), Math.floor(z / CH)); let c = ch.get(kk); if (!c) ch.set(kk, c = { edges: [], nodes: [], bld: [], pois: [], feats: [] }); c[what].push(v); };
+        for (const k of edgeIds) {
+            const e = plan.edges[k], A = plan.nodes[e.a], B = plan.nodes[e.b];
+            const n = Math.max(1, Math.ceil(e.len / (G / 2))), seen = new Set();
+            for (let s = 0; s <= n; s++) {
+                const x = A.x + (B.x - A.x) * s / n, z = A.z + (B.z - A.z) * s / n, kk = key(Math.floor(x / G), Math.floor(z / G));
+                if (seen.has(kk)) continue; seen.add(kk);
+                (grid.get(kk) || grid.set(kk, []).get(kk)).push(k);
+            }
+            put((A.x + B.x) / 2, (A.z + B.z) / 2, 'edges', k);
+        }
+        for (const k of nodeIds) { const n = plan.nodes[k]; put(n.x, n.z, 'nodes', k); }
+    }
+
     // The nearest point on the quarter's streets: { edge, x, z, t, dist } or null.
-    nearestEdge(plan, x, z, maxDist) {
+    nearestEdge(plan, x, z, maxDist, skip = null) {
         if (!this.grid) return null;
         const G = this.G, key = this.gkey;
         const ci = Math.floor(x / G), cj = Math.floor(z / G);
@@ -318,7 +336,9 @@ export class MiamiRegion {
                     const list = this.grid.get(key(ci + di, cj + dj));
                     if (!list) continue;
                     for (const k of list) {
-                        const e = plan.edges[k], A = plan.nodes[e.a], B = plan.nodes[e.b];
+                        const e = plan.edges[k];
+                        if (skip && skip(e)) continue;
+                        const A = plan.nodes[e.a], B = plan.nodes[e.b];
                         const ex = B.x - A.x, ez = B.z - A.z, l2 = ex * ex + ez * ez || 1;
                         let t = ((x - A.x) * ex + (z - A.z) * ez) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
                         const qx = A.x + ex * t, qz = A.z + ez * t, d = Math.hypot(qx - x, qz - z);

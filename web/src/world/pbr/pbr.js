@@ -11,6 +11,8 @@ import { loadModels } from '../../assets/models.js';
 import { pixelTexture, assetPixels } from '../../assets/textures.js';
 import { streamInit } from './stream.js';
 import { buildZones } from './zones.js';
+import { isStreamedBuild, prefetchAssets } from '../../assets/store.js';
+import { hdInit } from '../../assets/hdstream.js';
 
 export const PBR = { ready: false, tier: -1, surf: null, noise: null, atlas: {}, models: {}, zones: null, stats: textureStats };
 
@@ -47,6 +49,16 @@ async function readPbr(renderer, settings, progress) {
         if (now - last > 60) { last = now; progress(done / total, text); await frame(); }
     };
     PBR.tier = tier; PBR.T = T;
+    // HD edition: the files are next to the game, not in it: read the ones this tier needs first
+    // (the props read after the start are fetched when their turn comes)
+    if (isStreamedBuild()) {
+        const lazy = new Set(ix.models.filter((m) => m.lazy).map((m) => `${m.id}.glb`));
+        const need = ix.files.map((f) => f.name).filter((n) => !lazy.has(n) && !(!T.nor && /_nor\./.test(n)) && !(!T.ar && /_ar\./.test(n)) && !(tier === 0 && ix.panorama && n.startsWith(ix.panorama)));
+        const t0 = performance.now();
+        let lastP = 0;
+        await prefetchAssets(need, (f) => { const now = performance.now(); if (now - lastP > 100) { lastP = now; progress(f * 0.3, 'Reading the textures'); } });
+        PBR.prefetchMs = Math.round(performance.now() - t0);
+    }
     PBR.surf = await buildSurfaces(tier, renderer, () => step('Unpacking the textures'));
     PBR.noise = makeNoiseTexture(256);
     for (const a of ix.atlases) {
@@ -84,6 +96,8 @@ async function readPbr(renderer, settings, progress) {
     streamInit(PBR);
     releaseAssets(new Set(ix.models.filter((m) => m.lazy).map((m) => `${m.id}.glb`)));
     PBR.ready = true;
+    // HD edition: the HD pack streams in from here on (src/assets/hdstream.js), by distance and need
+    if (typeof window !== 'undefined' && window.__NH_EDITION === 'hd') { try { hdInit(PBR, renderer, settings); } catch (e) { console.warn('HD pack not started:', e); } }
     if (typeof window !== 'undefined') window.__NH_PBR = PBR;   // for the automated tests, like window.__NH
     progress(1, 'Unpacking done');
     return PBR;

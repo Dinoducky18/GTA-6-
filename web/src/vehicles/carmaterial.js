@@ -23,12 +23,17 @@
 import * as THREE from 'three';
 import { paintDecals, PLATE_STEP, PLATE_COLS, PLATE_ROWS } from './cardecals.js';
 import { adoptPbr, pbrKey } from '../render/pbr.glsl.js';
+import { MINI } from '../core/edition.js';     // (round 19: the Mini edition's cars as they were)
 import { LOOK_UNI, LOOK_FUNCS, LOOK_PAINT, lookUniforms, setLookOn } from './carlook.js';      // body shop looks (all zero: factory)
 
+// (round 19) flakeSize: flakes per metre of the body (finer is smoother sparkle), flakeTilt: how far each flake is
+// turned (more: more glitter off the light's line), candy: a tinted lacquer that deepens the colour at grazing angles
 export const FINISHES = {
     gloss: { rough: 0.3, metal: 0.0, clear: 1.0, flake: 0 },
-    metallic: { rough: 0.38, metal: 0.55, clear: 1.0, flake: 1 },
-    pearl: { rough: 0.32, metal: 0.4, clear: 1.0, flake: 0.6, sheen: 0.5 },
+    metallic: { rough: 0.38, metal: 0.55, clear: 1.0, flake: 1, flakeSize: 900, flakeTilt: 0.11 },
+    pearl: { rough: 0.32, metal: 0.4, clear: 1.0, flake: 0.6, sheen: 0.5, flakeSize: 1600, flakeTilt: 0.07 },
+    candy: { rough: 0.3, metal: 0.6, clear: 1.0, flake: 0.7, flakeSize: 1300, flakeTilt: 0.08, candy: 0.85 },
+    metalflake: { rough: 0.36, metal: 0.7, clear: 1.0, flake: 1, flakeSize: 320, flakeTilt: 0.22 },
     matte: { rough: 0.8, metal: 0.05, clear: 0.0, flake: 0 },
     satin: { rough: 0.55, metal: 0.25, clear: 0.35, flake: 0.25 },
     chrome: { rough: 0.05, metal: 1.0, clear: 0.6, flake: 0 },
@@ -70,6 +75,7 @@ export function carMaterial({ instanced = false, physical = false, wear = true, 
         uPaintRough: { value: 0.38 },
         uPaintMetal: { value: 0.55 },
         uFlake: { value: 1 },
+        uFlakeK: { value: new THREE.Vector3(900, 0.11, 0) },      // (round 19) flakes per metre, their tilt, candy depth
         uSheen: { value: 0 },
         uClear: { value: 1 },            // how much lacquer the finish has (0 matte .. 1)
         uTint: { value: 0.3 },
@@ -107,7 +113,7 @@ export function carMaterial({ instanced = false, physical = false, wear = true, 
         sh.fragmentShader = sh.fragmentShader
             .replace('#include <common>', `#include <common>
                 varying vec4 vMat; varying vec4 vState; varying vec4 vWear; varying vec3 vPaint; varying vec3 vFlake; varying vec2 vCarUv;
-                uniform float uPaintRough; uniform float uPaintMetal; uniform float uFlake; uniform float uTint; uniform float uTime; uniform float uNight; uniform float uSheen; uniform float uWet; uniform float uClear;
+                uniform float uPaintRough; uniform float uPaintMetal; uniform float uFlake; uniform vec3 uFlakeK; uniform float uTint; uniform float uTime; uniform float uNight; uniform float uSheen; uniform float uWet; uniform float uClear;
                 uniform vec4 uHits[${MAX_HITS}]; uniform float uHitN;
                 uniform sampler2D uDecal;
                 ${NOISE}
@@ -235,6 +241,8 @@ ${LOOK_PAINT}
                         // pearl: the colour drifts towards another as the surface turns away
                         float nv = abs(dot(normalize(vViewPosition), normalize(vNormal)));
                         if (uSheen > 0.0) col = mix(col, uPearl.w > 0.5 ? uPearl.rgb : col.brg * 0.7 + 0.3 * col, paintMask * uSheen * pow(1.0 - nv, 2.0));
+                        // (round 19) candy: the tinted lacquer is deeper where the eye looks through more of it
+                        if (uFlakeK.z > 0.0) col = mix(col, col * col * 1.8, paintMask * uFlakeK.z * (1.0 - nv * 0.7));
                         float y = vFlake.y;
                         float n1 = 0.5, n2 = 0.5;
                         if (vWear.x + vWear.y + vWear.z + uHitN > 0.0) { n1 = carNoise(vFlake * vec3(3.1, 2.3, 2.7)); n2 = carNoise(vFlake * 17.0); }
@@ -255,6 +263,8 @@ ${LOOK_PAINT}
                         col = mix(col, vec3(0.3, 0.12, 0.045) * (0.7 + 0.6 * n2), rust); rough = mix(rough, 0.92, rust); metal = mix(metal, 0.0, rust);
                         // road dirt: thrown up from below, thickest low down
                         float dirt = clamp(vWear.x * (1.7 - smoothstep(0.1, 1.5, y) * 1.25) - 0.35 + (n1 - 0.5) * 0.9 * vWear.x + (n2 - 0.5) * 0.3, 0.0, 1.0);
+                        // (round 19) in the rain the dirt runs: streaks down the doors and the tailgate, washed clean between them
+                        ${MINI ? '' : 'if (uWet > 0.05 && vWear.x > 0.1) { float rs = carNoise(vec3(vFlake.x * 38.0, vFlake.y * 1.6, vFlake.z * 38.0)); dirt *= mix(1.0, 0.25 + 1.3 * smoothstep(0.35, 0.75, rs), uWet); }'}
                         if (carKind == 7.0) dirt *= 0.35;
                         // dust: a film that lies on what faces the sky
                         float upw = max(0.0, inverseTransformDirection(normalize(vNormal), viewMatrix).y);
@@ -280,10 +290,10 @@ ${LOOK_PAINT}
                 vec3 carSmoothN = normal;
                 if (carFlake > 0.0) {
                     // metallic flake: tiny mirrors under the lacquer, each tilted its own way
-                    vec3 cell = floor(vFlake * 900.0);
+                    vec3 cell = floor(vFlake * uFlakeK.x);
                     vec3 h = fract(sin(vec3(dot(cell, vec3(12.99, 78.23, 37.72)), dot(cell, vec3(39.35, 11.14, 83.16)), dot(cell, vec3(73.16, 52.24, 9.15)))) * 43758.55) - 0.5;
-                    float fade = clamp(1.0 - length(fwidth(vFlake)) * 220.0, 0.0, 1.0);
-                    normal = normalize(normal + h * 0.11 * carFlake * fade);
+                    float fade = clamp(1.0 - length(fwidth(vFlake)) * 220.0 * uFlakeK.x / 900.0, 0.0, 1.0);
+                    normal = normalize(normal + h * uFlakeK.y * carFlake * fade);
                     ${physical ? 'nhFlake = carFlake * fade; nhFlakeN = normalize(carSmoothN + h * 0.5);' : ''}
                 }
                 ${physical ? '// the lacquer over the paint, smooth (render/pbr.glsl.js)\n                nhCoat = carClearcoat * uClear; nhCoatRough = carClearcoatRoughness; nhCoatN = carSmoothN;' : ''}`)
@@ -304,6 +314,7 @@ export function setFinish(mat, finishName, color) {
     mat.userData.uPaintMetal.value = f.metal;
     mat.userData.uSheen.value = f.sheen || 0;
     mat.userData.uFlake.value = f.flake || 0;
+    if (mat.userData.uFlakeK) mat.userData.uFlakeK.value.set(f.flakeSize || 900, f.flakeTilt || 0.11, f.candy || 0);
     if (color !== undefined) mat.userData.uPaint.value.set(color);
     mat.userData.uClear.value = f.clear;
     mat.userData.finish = finishName;

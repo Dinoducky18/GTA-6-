@@ -15,7 +15,8 @@ body {
 .brand img { flex: none; }
 h1 { margin: 0; font-size: clamp(24px, 4vw, 38px); font-weight: 800; letter-spacing: -0.5px; }
 .sub { margin: 4px 0 0; color: var(--muted); }
-.editions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.editions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+@media (max-width: 1000px) { .editions { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 760px) { .editions { grid-template-columns: 1fr; } }
 .ed {
   text-align: left; color: var(--ink); background: var(--card); border: 2px solid var(--line);

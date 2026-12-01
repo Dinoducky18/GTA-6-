@@ -391,7 +391,7 @@ export function makeFacadeArray(size, renderer) {
 // (38 rows of 80 px: about the same 2048 x 3040 texture as 30 rows of 102 px, room for 152 signs:
 // the shops and brands, the Everglades' and the Florida Keys' signs)
 export const SIGN_COLS = 4, SIGN_ROWS = 38;
-export function makeSignAtlas(scale = 1) {
+export function makeSignAtlas(scale = 1, aniso = 4) {
     const W = 2048 * scale, CH = Math.floor(80 * scale), H = CH * SIGN_ROWS, CW = W / SIGN_COLS;
     const c = canvas(W, H);
     const ctx = c.getContext('2d');
@@ -446,7 +446,7 @@ export function makeSignAtlas(scale = 1) {
     });
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = aniso;      // (round 19: by quality, world/pbr/surfq.js signAniso; was 4)
     tex.generateMipmaps = true;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.userData = { cols: SIGN_COLS, rows: SIGN_ROWS };

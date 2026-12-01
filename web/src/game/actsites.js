@@ -27,6 +27,7 @@
 import { DISTRICTS, ROAD, ROAD_BY_ID, WORLD, AIRPORT, RUNWAY, HARLOW_LAKE, LAKE, RIVER, D, KEYS_D0 } from '../world/plan.js';
 import { Rng } from '../core/rng.js';
 import { MIAMI, MIAMI_D0 } from '../world/miami/consts.js';
+import { HD_D0, AIRPORTS, oldView } from '../world/plan.js';
 
 const KM = 1000, Q = 500;
 export const NX = Math.ceil((WORLD.x1 - WORLD.x0) / KM), NZ = Math.ceil((WORLD.z1 - WORLD.z0) / KM);
@@ -35,6 +36,9 @@ const NZ_MAIN = Math.ceil((1600 - WORLD.z0) / KM);
 // (and those it had with the Keys, before the Miami quarter was laid in south of them: the
 // Keys' pass keeps to them, so that it draws the same random numbers as it did)
 const NZ_KEYS = Math.ceil((6000 - WORLD.z0) / KM);
+// (HD map: and those it had before the HD edition's new land, south of the Miami quarter: the quarter's
+// pass keeps to them; the new land has a pass of its own after it)
+const NZ_MIAMI = Math.ceil((14200 - WORLD.z0) / KM);
 // things per square by county (scaled down for a square that is mostly sea)
 const QUOTA = [3, 2, 1, 2];
 const R = ROAD;
@@ -128,6 +132,9 @@ const NICK = ['the Eel', 'Two-Tone', 'Slick', 'the Accountant', 'Gravel', 'Smoke
 const OPEN_USE = new Set(['park', 'forest', 'field', 'pasture', 'golf', 'scrub']);
 
 export function planSites(plan, C, opts = {}) {
+    // (HD map: the old map's passes see the plan as the other editions have it; the new land's pass the plan itself)
+    const realPlan = plan;
+    plan = oldView(plan);
     const nodes = plan.nodes, edges = plan.edges;
     let rng = new Rng(77101);
     const sites = [], ramps = [], cards = [], packages = [];
@@ -146,26 +153,29 @@ export function planSites(plan, C, opts = {}) {
     let quarters = new Array(QX * QZ);
     const keysQuarters = new Array(QX * QZ);
     const miamiQuarters = new Array(QX * QZ);      // (and the Miami quarter's: dealt with after the Keys')
+    const hdQuarters = new Array(QX * QZ);         // (HD map: and the new land's, after the quarter's)
     for (const e of edges) {
         const A = nodes[e.a], B = nodes[e.b];
         const mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2;
         const qi = Math.floor((mx - WORLD.x0) / Q), qj = Math.floor((mz - WORLD.z0) / Q);
         if (qi < 0 || qj < 0 || qi >= QX || qj >= QZ) continue;
-        const Qs = e.miami ? miamiQuarters : e.id >= (plan.keysEdge0 ?? 1e9) ? keysQuarters : quarters;
+        const Qs = e.hdLink ? null : e.hd ? hdQuarters : e.miami ? miamiQuarters : e.id >= (plan.keysEdge0 ?? 1e9) ? keysQuarters : quarters;
+        if (!Qs) continue;
         (Qs[qj * QX + qi] || (Qs[qj * QX + qi] = [])).push(e);
     }
     // (the squares the map had before the Keys were added; the Keys' pass takes them all)
     let keysPass = false, NZ_PASS = NZ_MAIN;
     // (the Miami quarter's pass: its rows of squares from J0, its own streets)
     let miamiPass = false, J0 = 0;
+    let hdPass = false;
     // the places of world/districts/ (parks, schools, malls...), for "is there a park near"
     const placeList = (C.places || []).map((p) => ({ name: p.name, x: p.x, z: p.z }));
     const nearPlaces = (x, z, r = 300) => { const s = new Set(); for (const p of placeList) if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) s.add(p.name); return s; };
-    const isLand = (x, z) => { if (plan.heightRaw(x, z) <= 0.4) return false; if (miamiPass) return true; const d = plan.district(x, z); return keysPass ? d >= KEYS_D0 && d < MIAMI_D0 && d !== D.SEA : d === D.SEA || d < KEYS_D0; };
+    const isLand = (x, z) => { if (plan.heightRaw(x, z) <= 0.4) return false; const d = plan.district(x, z); if (hdPass) return d !== D.SEA && d >= HD_D0; if (miamiPass) return !(d !== D.SEA && d >= HD_D0); return keysPass ? d >= KEYS_D0 && d < MIAMI_D0 && d !== D.SEA : d === D.SEA || d < KEYS_D0; };
     const wet = (x, z, d = -1.5) => plan.heightRaw(x, z) < d;
     // the nearest road of the pass: the lattice's (the old map's and the Keys') before the
     // Miami quarter's pass, the quarter's own in it
-    const nearRoad = (x, z, r) => { if (!miamiPass) return plan.nearestLattice ? plan.nearestLattice(x, z, r) : plan.nearestRoad(x, z, r); const nr = plan.nearestRoad(x, z, r); return nr && nr.edge.miami ? nr : null; };
+    const nearRoad = (x, z, r) => { if (hdPass) { const nr = plan.nearestLattice(x, z, r); return nr && nr.edge.hd ? nr : null; } if (!miamiPass) return plan.nearestLattice ? plan.nearestLattice(x, z, r) : plan.nearestRoad(x, z, r); const nr = plan.nearestRoad(x, z, r); return nr && nr.edge.miami ? nr : null; };
     // A spot beside an edge: at the kerb (in the parking lane, or the edge of the
     // carriageway) for what is driven to, on the pavement or the verge for what is walked to.
     const spotOn = (e, t, foot, side = 1) => {
@@ -234,7 +244,10 @@ export function planSites(plan, C, opts = {}) {
         ];
         const strip = (C.spots.strips || [])[0];
         if (strip) fields.push({ name: 'Cedar Fork Airstrip', x0: Math.min(strip.x0, strip.x1), x1: Math.max(strip.x0, strip.x1), z: (strip.z0 + strip.z1) / 2 });
-        for (const f of fields) {
+        for (const f of fields) fieldSites(f);
+    }
+    function fieldSites(f) {
+        {
             const ctx = ctxAt((f.x0 + f.x1) / 2, f.z);
             // the markers beside the runway's west end, where the aircraft stand
             const planes = (C.spots.planes || []).filter((p) => p.x > f.x0 - 600 && p.x < f.x1 + 600 && Math.abs(p.z - f.z) < 500);
@@ -526,8 +539,21 @@ export function planSites(plan, C, opts = {}) {
     // too (the old map's are planned once, above).
     if (plan.miami) {
         keysPass = false; miamiPass = true; quarters = miamiQuarters;
-        J0 = Math.max(0, Math.floor((MIAMI.z0 - WORLD.z0) / KM)); NZ_PASS = NZ;
+        J0 = Math.max(0, Math.floor((MIAMI.z0 - WORLD.z0) / KM)); NZ_PASS = NZ_MIAMI;
         rng = new Rng(77102);
+        waterPass();
+        rampsPass(J0 - (J0 % 2), NZ_MIAMI);
+        squaresPass();
+        morePass();
+    }
+    // ---------------------------------------------------------------- (HD map) the new land
+    // And again for the HD edition's new land south of the quarter (world/hd/): its rows of squares, its
+    // own streets, its own random numbers, after everything else.
+    if (plan.hdEdge0 !== undefined && DISTRICTS.length > HD_D0) {
+        miamiPass = false; hdPass = true; quarters = hdQuarters; plan = realPlan;
+        J0 = NZ_MIAMI; NZ_PASS = NZ;
+        rng = new Rng(77103);
+        for (const A of AIRPORTS.slice(1)) fieldSites({ name: A.name, x0: A.x - A.len / 2, x1: A.x + A.len / 2, z: A.z });
         waterPass();
         rampsPass(J0 - (J0 % 2), NZ);
         squaresPass();

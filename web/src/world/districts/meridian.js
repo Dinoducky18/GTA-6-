@@ -18,7 +18,7 @@
 //   civic    Founders Park: the stadium (one block of four by four lots), parks with
 //            fountains, a museum, a convention centre, mid-rise flats
 
-import { ROAD, AIRPORT, ROAD_BY_ID } from '../plan.js';
+import { ROAD, AIRPORT, AIRPORTS, ROAD_BY_ID } from '../plan.js';
 import { FAC } from '../styles.js';
 import { localTools, pick } from './local.js';
 
@@ -353,11 +353,14 @@ export function meridianGenerators(G) {
     }
 
     // ------------------------------------------------------------ Meridian International
-    const A = AIRPORT;
-    const inField = (x, z) => Math.abs(x - A.x) < A.len / 2 + 150 && Math.abs(z - A.z) < A.b - 10;
+    // (HD map: every airport of AIRPORTS, Meridian International and in HD Sawtooth Field; A is the one a lot is on)
+    let A = AIRPORT;
+    const fieldOf = (x, z) => { for (const F of AIRPORTS) if (Math.abs(x - F.x) < F.len / 2 + 150 && Math.abs(z - F.z) < F.b - 10) return F; return null; };
+    const inField = (x, z) => !!fieldOf(x, z);
     // a lot on the airport's field: the runway, the taxiway and the apron where they cross
     // it, the terminal, the tower, hangars and the airliners at the gates
     function airfield(r) {
+        A = fieldOf(r.cx, r.cz) || AIRPORT;
         const x0 = r.x0 - 0.6, x1 = r.x1 + 0.6;
         ground(r.x0 - 0.6, r.z0 - 0.6, r.x1 + 0.6, r.z1 + 0.6, 'grass');
         const rx0 = Math.max(x0, A.x - A.len / 2), rx1 = Math.min(x1, A.x + A.len / 2);
@@ -387,7 +390,7 @@ export function meridianGenerators(G) {
             plain(r.cx, gg + 16, z1 - 14, w, 0.8, 26, 0xe8e8e8);
             plain(r.cx, gg + 5, z1 + 4, w, 0.5, 8, 0xd8d8d8);       // the canopy over the kerb... and the jet bridges
             if (hash(r) < 0.55) plain(r.cx, gg + 4, z1 + 12, 3, 3, 16, 0xc8ccd2);
-            if (Math.abs(r.cx - A.x) < r.w / 2 + 1) sign(r.cx, gg + 12, z1 - 26.2, Math.PI, 16, 2.4, signOf('MERIDIAN INTL'));
+            if (Math.abs(r.cx - A.x) < r.w / 2 + 1) sign(r.cx, gg + 12, z1 - 26.2, Math.PI, 16, 2.4, signOf(A.sign || 'MERIDIAN INTL'));
             void b;
         }
         // the control tower at the east end of the terminal

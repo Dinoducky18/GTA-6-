@@ -157,7 +157,7 @@ export class Hitch {
         boxOf(car, BA);
         for (let i = 0; i < g.vehicles.length; i++) {
             const v = g.vehicles[i];
-            if (v === car || v === tr || !v.mass || !v.pos || v.type === 'plane') continue;
+            if (v === car || v === tr || !v.mass || !v.pos || v.type === 'plane' || v.type === 'heli') continue;
             const ddx = v.pos.x - car.pos.x, ddz = v.pos.z - car.pos.z, r = car.hl + (v.hl || 2.3);
             if (ddx * ddx + ddz * ddz > r * r || Math.abs(v.pos.y - car.pos.y) > 2.5) continue;
             const c = boxBox(BA, boxOf(v, BB), CONTACT);

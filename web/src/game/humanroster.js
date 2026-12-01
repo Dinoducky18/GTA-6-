@@ -21,6 +21,8 @@
 // old-style look.
 //   SHAPES            ROSTER and WARDROBE: every entry the meshes are built for
 
+import { MINI } from '../core/edition.js';     // (round 19: the Mini edition keeps its people as they were)
+
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 export const HAIR_STYLES = ['short', 'cropped', 'afro', 'curls', 'long', 'ponytail', 'bun', 'braids', 'bald', 'receding', 'bob', 'fringe', 'mohawk', 'dreads', 'undercut', 'buzz'];
@@ -249,9 +251,40 @@ export function pickLook(role = 'ped', where = '', rnd = Math.random) {
     let e = pool[Math.floor(rnd() * pool.length) % pool.length];
     for (let k = 0; k < 6 && RECENT.includes(e.id); k++) e = pool[Math.floor(rnd() * pool.length) % pool.length];
     RECENT.push(e.id); if (RECENT.length > 28) RECENT.shift();
-    return rosterLook(e);
+    return role === 'ped' || role === 'driver' ? varyLook(rosterLook(e), e, rnd) : rosterLook(e);
 }
 const RECENT = [];
+
+// (round 19) More variety in a street without more people to build: the same person may be met in other colours.
+// At spawn only (no work per frame): the clothes re-dyed from the job's own palette (and, for casual jobs, a wider
+// one), now and then dyed hair on the young, and a walk of the moment (strolling, in a hurry, eyes on the phone).
+// Uniforms, printed outfits and the four playable characters are never changed.
+const CASUAL_TOP = [0x9a2424, 0x24488c, 0x2a6a44, 0xd8b030, 0xd86a20, 0xc8708a, 0x5a3a7a, 0x1e6a70, 0xe8e8e4, 0x15161a, 0x6c7076, 0x4a8ac0, 0xb8d8e0, 0xe0c8a0, 0x7a2a4a, 0x3a5a2a, 0xf0a0a0, 0x2a2a4a];
+const CASUAL_BOTTOM = [0x15161a, 0x2e3034, 0x8a7a58, 0xd8ceb8, 0x4a5236, 0x1a2644, 0x6c7076, 0xa08460, 0x3a2a24];
+const DYE_JOBS = { street: 2, tourist: 2, student: 2, jogger: 2, pensioner: 1, shop: 1, office: 1, biker: 1, farmer: 1 };
+const FASHION_HAIR = [0xd8cfb0, 0xc0507a, 0x2a8a90, 0xc8b080, 0x6a3aa0];
+export function varyLook(look, e, rnd = Math.random) {
+    if (!e || e.playable || MINI) return look;
+    const J = JOBS.find((j) => j.job === e.job), k = DYE_JOBS[e.job] || 0;
+    const dye = {};
+    if (J && k && !R10_OWN.has(e.outfit) && rnd() < 0.75) {
+        const tops = k > 1 ? J.top.concat(CASUAL_TOP) : J.top, bots = k > 1 ? J.bottom.concat(CASUAL_BOTTOM) : J.bottom;
+        const t = tops[Math.floor(rnd() * tops.length) % tops.length], b = J.same ? t : bots[Math.floor(rnd() * bots.length) % bots.length];
+        if (typeof t === 'number') dye.shirt = t;
+        if (typeof b === 'number') dye.pants = b;
+    }
+    if (e.body && e.body.age < 0.35 && e.hairStyle !== 'bald' && rnd() < 0.05) dye.hair = FASHION_HAIR[Math.floor(rnd() * FASHION_HAIR.length) % FASHION_HAIR.length];
+    if (Object.keys(dye).length) look.dye = dye;
+    const r = rnd();
+    if (e.gait && r < 0.45) {
+        const g = { ...e.gait };
+        if (r < 0.15) { g.cadence *= 0.92; g.stride *= 0.95; g.arms *= 0.8; }                       // strolling
+        else if (r < 0.3) { g.cadence *= 1.07; g.stride *= 1.06; g.lean += 0.03; g.arms *= 1.1; }   // in a hurry
+        else { g.stoop += 0.08; g.arms *= 0.55; g.cadence *= 0.95; }                                  // eyes on the phone
+        look.gait = g;
+    }
+    return look;
+}
 
 const lum = (hex) => (((hex >> 16) & 255) * 0.3 + ((hex >> 8) & 255) * 0.55 + (hex & 255) * 0.15) / 255;
 const SKIN_LUM = [0.86, 0.86, 0.86, 0.86, 0.8, 0.8, 0.36, 0.36, 0.84, 0.84, 0.36, 0.36, 0.84, 0.84, 0.36, 0.36];
@@ -265,7 +298,7 @@ export function resolveLook(look = {}) {
         // Hair, face and skin are their own.
         const e = BY_ID.get(id);
         const over = {};
-        if (!e.playable) return { entry: e, over };
+        if (!e.playable) return { entry: e, over: look.dye ? { ...look.dye } : over };      // (round 19: re-dyed at spawn, varyLook)
         if (look.style && typeof look.style === 'object') return { entry: e, over, style: look.style };
         for (const k of ['shirt', 'pants', 'shoes']) if (typeof look[k] === 'number') over[k] = look[k];
         return { entry: e, over, style: { mesh: legacyMesh(e, look.outfit) || e.own.outfit, plain: true, leg: look.shorts ? 0.42 : 0 } };

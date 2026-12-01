@@ -53,7 +53,7 @@ export function interiorMaterial(instanced) {
             .replace('#include <common>', `#include <common>
                 uniform float uAmb; uniform float uLamp;
                 varying float vShade; varying float vEmis; varying float vLampI;
-                ${tex ? `#define NSETS ${PBR.surf.info.length}\n#define NHERO ${PBR.surf.heroCount}\n${SURF_GLSL}\nvarying vec3 vPW; varying vec3 vNW; varying float vLayer;` : ''}`)
+                ${tex ? `#define NSETS ${PBR.surf.info.length}\n#define NHERO ${PBR.surf.heroCount}\n${PBR.hd ? `#define HD_SURF\n${PBR.hd.arrays.hero ? '#define HD_HERO\n' : ''}` : ''}${SURF_GLSL}\nvarying vec3 vPW; varying vec3 vNW; varying float vLayer;` : ''}`)
             .replace('#include <color_fragment>', `#include <color_fragment>
                 {
                     ${tex ? `if (abs(vLayer) > 0.5) {

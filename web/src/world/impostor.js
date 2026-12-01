@@ -14,6 +14,7 @@
 //   impostorMaterial(texture, q)             their material (one for every kind)
 
 import * as THREE from 'three';
+import { LEAF_SEASON, FOLIAGE_ON, TREE_TINT_DECL, TREE_TINT_VERT, TREE_TINT_FRAG_DECL, TREE_TINT_FRAG } from './foliage.js';     // (round 19)
 
 const _box = new THREE.Box3();
 
@@ -143,8 +144,9 @@ export function impostorMaterial(texture, q, wind) {
     m.onBeforeCompile = (sh) => {
         sh.uniforms.uTime = m.userData.uTime;
         sh.uniforms.uWindL = m.userData.uWindL;
+        sh.uniforms.uLeafSeason = LEAF_SEASON;
         sh.vertexShader = sh.vertexShader
-            .replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uWindL;')
+            .replace('#include <common>', `#include <common>\nuniform float uTime; uniform vec3 uWindL;${FOLIAGE_ON ? TREE_TINT_DECL : ''}`)
             .replace('#include <begin_vertex>', `#include <begin_vertex>
                 {
                     vec3 ip = vec3(instanceMatrix[3].x, 0.0, instanceMatrix[3].z);
@@ -154,7 +156,10 @@ export function impostorMaterial(texture, q, wind) {
                     vec3 ld = normalize(vec3(uWindL.x, 0.0, uWindL.z) * mat3(instanceMatrix) + vec3(1e-4, 0.0, 0.0));
                     float lean = s * s * 1.5;
                     transformed.x += (w + lean * ld.x) * k; transformed.z += (w * 0.6 + lean * ld.z) * k;
+                    ${FOLIAGE_ON ? TREE_TINT_VERT : ''}
                 }`);
+        // (round 19: the same per-tree tint as the near tree: world/foliage.js)
+        if (FOLIAGE_ON) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${TREE_TINT_FRAG_DECL}`).replace('#include <color_fragment>', `#include <color_fragment>\n${TREE_TINT_FRAG}`);
         sh.fragmentShader = sh.fragmentShader
             .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n\tnormal = normalize( vNormal );\n\tnonPerturbedNormal = normal;');
     };

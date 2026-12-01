@@ -120,7 +120,7 @@ export class Wheel {
     // Once a frame while playing. Returns how fast the world runs (1: normal).
     update(dt, input) {
         const g = this.game, s = input.state;
-        const can = g.state === 'playing' && !(g.vehicle && g.vehicle.type === 'plane') && !this.weapons.down;
+        const can = g.state === 'playing' && !(g.vehicle && (g.vehicle.type === 'plane' || g.vehicle.type === 'heli')) && !this.weapons.down;
         const want = can && s.wheel > 0.5;
         if (want && !this.open) this.show();
         else if (!want && this.open) this.hide(can);

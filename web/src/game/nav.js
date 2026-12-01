@@ -259,7 +259,7 @@ export class Nav {
     }
 
     // ------------------------------------------------------------------ inside
-    driving() { const g = this.game; return g.mode === 'drive' && !!g.vehicle && g.vehicle.type !== 'plane' && g.vehicle.type !== 'boat'; }
+    driving() { const g = this.game; return g.mode === 'drive' && !!g.vehicle && g.vehicle.type !== 'plane' && g.vehicle.type !== 'heli' && g.vehicle.type !== 'boat'; }
 
     // Which destination is followed changed: start again from here.
     pick() {
@@ -282,7 +282,7 @@ export class Nav {
         const t = this.target, p = this.game.playerPos();
         this.since = 0; this.pending = false; this.off = 0; this.wrong = 0;
         this.sx = p.x; this.sz = p.z;
-        const plane = this.game.vehicle && (this.game.vehicle.type === 'plane' || this.game.vehicle.type === 'boat') && this.game.mode === 'drive';
+        const plane = this.game.vehicle && (this.game.vehicle.type === 'plane' || this.game.vehicle.type === 'heli' || this.game.vehicle.type === 'boat') && this.game.mode === 'drive';
         const drv = this.driving(), yaw = drv ? this.game.vehicle.yaw : 0;
         if (plane || !this.search.begin(p.x, p.z, t.x, t.z, drv, drv ? Math.sin(yaw) : 0, drv ? Math.cos(yaw) : 0)) {
             // no road (at sea, in the air): as the crow flies

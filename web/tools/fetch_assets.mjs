@@ -35,6 +35,7 @@ import { TEXTURES as ALL_TEXTURES, ATLASES, MODELS as ALL_MODELS, PANORAMA, PROF
 import { encoder as ktx2Encoder, pixels as ktx2Pixels, encodeKtx2 } from './ktx2enc.mjs';
 import { MeshoptSimplifier } from '../vendor/tools/meshopt_simplifier.module.js';
 import { buildPeople } from './people_assets.mjs';
+import { HD_MODELS } from './assets_hd.config.mjs';
 
 const TOOLS = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.dirname(TOOLS);
@@ -47,7 +48,9 @@ const PROFILE = opt('profile') || 'full';
 const R = PROFILES[PROFILE];
 if (!R) { console.error(`unknown profile ${PROFILE} (${Object.keys(PROFILES).join(', ')})`); process.exit(2); }
 // the extra assets of round 10 only in a profile that asks for them
-const TEXTURES = ALL_TEXTURES.filter((t) => !t.x || R.extra), MODELS = ALL_MODELS.filter((m) => !m.x || R.extra);
+// (profile hdmodels: only the HD edition's models, web/tools/assets_hd.config.mjs; no texture sets, sheets, sky or people)
+const HDM = !!R.hdModels;
+const TEXTURES = HDM ? [] : ALL_TEXTURES.filter((t) => !t.x || R.extra), MODELS = HDM ? HD_MODELS.map((m) => ({ ...m, x: 0, hd: 1 })) : ALL_MODELS.filter((m) => !m.x || R.extra);
 const QUALITY = R.q;
 const OUT = path.join(ASSETS, PROFILE);
 const SRC = path.join(ASSETS, 'src'), TEX = path.join(OUT, 'tex'), MOD = path.join(OUT, 'models');
@@ -527,11 +530,14 @@ async function model(m0) {
     const info = await phInfo('models', m.id);
     if (!info) throw new Error(`Poly Haven has no model ${m.id}`);
     const files = await getJson(`https://api.polyhaven.com/files/${m.id}`);
-    const g = files.gltf && files.gltf['1k'] && files.gltf['1k'].gltf;
+    // (the HD models with 2048 px textures read the 2k glTF where Poly Haven has one)
+    const gres = m.tex > 1024 && files.gltf && files.gltf['2k'] && files.gltf['2k'].gltf ? '2k' : '1k';
+    const g = files.gltf && files.gltf[gres] && files.gltf[gres].gltf;
     if (!g) throw new Error(`${m.id}: no 1k glTF upstream`);
     const dir = path.join(SRC, 'ph_models', m.id);
     const entry = { id: m.id, type: 'model', name: info.name, source: 'Poly Haven', page: `https://polyhaven.com/a/${m.id}`, licence: 'CC0 1.0', authors: Object.keys(info.authors || {}), files: [] };
     if (m.x) { entry.round = 10; entry.lazy = true; }
+    if (m.hd) { entry.hd = true; entry.lazy = true; entry.of = m.of; entry.share = m.share; }
     const gfile = path.join(dir, path.basename(g.url));
     entry.files.push(await download(g.url, gfile, g.md5));
     const gltf = JSON.parse(fs.readFileSync(gfile, 'utf8'));
@@ -669,15 +675,15 @@ async function main() {
         }
     };
     await run(TEXTURES, textureSet, 'texture');
-    await run(ATLASES, atlas, 'atlas  ');
+    if (!HDM) await run(ATLASES, atlas, 'atlas  ');
     await run(MODELS, model, 'model  ');
     if (R.extra && DETAIL) await run([DETAIL], detail, 'detail ');
-    if (want(PANORAMA.id)) { const e = await panorama(); done.push(e); console.log(`sky     ${PANORAMA.id.padEnd(28)} ${(e.outputs[0].bytes / 1024).toFixed(0).padStart(5)} KB`); }
+    if (!HDM && want(PANORAMA.id)) { const e = await panorama(); done.push(e); console.log(`sky     ${PANORAMA.id.padEnd(28)} ${(e.outputs[0].bytes / 1024).toFixed(0).padStart(5)} KB`); }
     // the people pack (base mesh, targets, clothes, skins): the same for every profile, kept in web/assets/people/
     const peopleOnly = !!ONLY && ONLY.size === 1 && ONLY.has('people');
-    if (want('people') && (PROFILE === 'standard' || PROFILE === MAIN_PROFILE)) { const e = await buildPeople({ WEB, known, update: flag('update'), check: flag('check'), python }); entries.set('people:people', e); done.push(e); }
+    if (!HDM && want('people') && (PROFILE === 'standard' || PROFILE === MAIN_PROFILE)) { const e = await buildPeople({ WEB, known, update: flag('update'), check: flag('check'), python }); entries.set('people:people', e); done.push(e); }
     // the manifest and the index list the configured assets, in the configured order
-    const order = [...TEXTURES.map((t) => `texture:${t.id}`), ...ATLASES.map((t) => `atlas:${t.id}`), ...MODELS.map((t) => `model:${t.id}`), ...(R.extra && DETAIL ? [`detail:${DETAIL.id}`] : []), `panorama:${PANORAMA.id}`, 'people:people'];
+    const order = HDM ? MODELS.map((t) => `model:${t.id}`) : [...TEXTURES.map((t) => `texture:${t.id}`), ...ATLASES.map((t) => `atlas:${t.id}`), ...MODELS.map((t) => `model:${t.id}`), ...(R.extra && DETAIL ? [`detail:${DETAIL.id}`] : []), `panorama:${PANORAMA.id}`, 'people:people'];
     const assets = order.map((k) => entries.get(k)).filter(Boolean);
     const missing = order.filter((k) => !entries.get(k));
     const total = assets.reduce((s, a) => s + a.outputs.reduce((t, o) => t + o.bytes, 0), 0);

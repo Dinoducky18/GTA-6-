@@ -45,7 +45,7 @@ export function pbrGroundMaterial(P, markTex) {
         key: 'ground',
         // lit by the game's own chunk: a film of water as a second layer, the mirror image of the street in it
         lighting: { coat: true, wet: true, planar: 'vPW' },
-        defines: { ...surfDefines(P), L_OLD: L.asphaltOld, R_COBBLE: RL.COBBLE, ...r10 },
+        defines: { ...surfDefines(P), L_OLD: L.asphaltOld, R_COBBLE: RL.COBBLE, R_DIRT: RL.DIRT, R_HWY: RL.HIGHWAY, ...r10 },
         uniforms: {
             ...surfUniforms(P), ...detailUniforms(), uMark: { value: markTex }, uZone: { value: P.zones.zoneTex },
             uGL: { value: lay }, uGT: { value: tint }, uWalk: { value: walk }, uWet: mat.userData.uWet,
@@ -75,7 +75,9 @@ export function pbrGroundMaterial(P, markTex) {
             vec2 gdx = dFdx(uv), gdy = dFdy(uv);
             // (round 9) paving, pavers and cobbles near the camera: parallax occlusion (stones stand up from their joints)
             if (!vert && (gq.z > 1.5 || abs(Lr - float(R_COBBLE)) < 0.5)) uv = nhPom(layer, uv, gdx, gdy, tile, vPW);
-            Surf s = surf(layer, uv, gdx, gdy);
+            // (round 19) the asphalt and the farm tracks hex-tiled at Ultra (world/pbr/surfq.js): no repeat down a long road
+            float arK = !vert && ((gq.z > 0.5 && gq.z < 1.5) || abs(Lr - float(R_DIRT)) < 0.5) ? uAntiRep.y : 0.0;
+            Surf s = surfAR(layer, uv, gdx, gdy, arK);
             vec4 slow = texture2D(uPN, vPW.xz / 310.0);
             vec4 mid = texture2D(uPN, vPW.zx / 47.0 + 0.31);
             float asph = (gq.z > 0.5 && gq.z < 1.5) ? 1.0 : 0.0;
@@ -122,6 +124,15 @@ export function pbrGroundMaterial(P, markTex) {
                     vec3 dm = texture2D(uDet, wuv / 4.7).rgb;
                     s.c *= 1.0 - 0.3 * smoothstep(0.8, 0.97, dm.b) * wk.z - 0.14 * smoothstep(0.5, 1.0, dm.g);
                 #endif
+            }
+            if (uAntiRep.z > 0.0 && asph > 0.5 && !vert && (Lr < 3.5 || abs(Lr - float(R_HWY)) < 0.5)) {
+                // (round 19) the road's edges (u runs 0 to 1 across the street strips: world/roads.js): grime in the gutter
+                // at the kerb, and the asphalt worn and ravelled just inside it, more where roads are worn
+                float eu = min(vRUv.x, 1.0 - vRUv.x);
+                float gut = (1.0 - smoothstep(0.0, 0.022 + 0.018 * mid.b, eu)) * uAntiRep.z;
+                s.c *= 1.0 - 0.3 * gut; s.r = min(1.0, s.r + 0.06 * gut);
+                float rav = smoothstep(0.08, 0.03, eu) * smoothstep(0.5, 0.75, mid.b * 0.7 + texture2D(uPN, vPW.xz / 2.3).g * 0.5) * uAntiRep.z * (0.35 + 0.65 * wk.z);
+                s.c *= 1.0 + 0.2 * rav; s.ao *= 1.0 - 0.25 * rav;
             }
             vec3 c = s.c * gtint * (0.86 + 0.26 * slow.a + 0.08 * (mid.r - 0.5));
             // paint

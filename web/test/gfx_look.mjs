@@ -31,7 +31,7 @@ const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return
 const html = path.resolve(arg('html', path.join(here, '..', 'dist', 'SBS-SandboxSimulator.html')));
 if (!fs.existsSync(html)) { console.error(`${html} is missing: run node web/build.mjs first`); process.exit(2); }
 const LEVELS = arg('levels', 'verylow,low,medium,high').split(',');
-const ALL = ['street_noon', 'street_dusk', 'street_night', 'street_rain', 'country', 'sea', 'skyline', 'car', 'character', 'interior', 'sunset_sky'];
+const ALL = ['street_noon', 'street_dusk', 'street_night', 'street_rain', 'country', 'sea', 'skyline', 'car', 'character', 'interior', 'sunset_sky', 'harbour'];
 const SCENES = arg('scenes', ALL.join(',')).split(',');
 const TAG = arg('tag', 'now');
 const W = Number(arg('w', 640)), H = Number(arg('h', 360)), SETTLE = Number(arg('settle', 10));
@@ -105,6 +105,12 @@ for (const level of LEVELS) {
                     let d = 0; while (d < 900 && g.world.groundAt(beach[0] + Math.sin(a) * d, beach[1] + Math.cos(a) * d) > g.world.waterLevelAt(beach[0], beach[1]) + 0.3) d += 4;
                     const x = beach[0] + Math.sin(a) * Math.max(0, d - 14), z = beach[1] + Math.cos(a) * Math.max(0, d - 14);
                     g.debugCam = { x, y: Math.max(g.world.groundAt(x, z), 0) + 2.6, z, yaw: a, pitch: -0.03 }; set(15, 'clear');
+                } else if (scene === 'harbour') {
+                    // (round 19) over the bay's water near the shore of Downtown, looking back at the towers: the sea's reflections
+                    const a = seaward(city[0], city[1], 1400);
+                    let d = 100; while (d < 2500 && g.world.groundAt(city[0] + Math.sin(a) * d, city[1] + Math.cos(a) * d) > g.world.waterLevelAt(city[0], city[1]) - 0.5) d += 20;
+                    const x = city[0] + Math.sin(a) * (d + 70), z = city[1] + Math.cos(a) * (d + 70);
+                    g.debugCam = { x, y: g.world.waterLevelAt(x, z) + 4, z, yaw: a + Math.PI, pitch: 0.03 }; set(17.6, 'clear');
                 } else if (scene === 'skyline') {
                     const a = seaward(city[0], city[1], 1800);
                     let d = 900; while (d < 3500 && g.world.groundAt(city[0] + Math.sin(a) * d, city[1] + Math.cos(a) * d) > g.world.waterLevelAt(city[0], city[1])) d += 100;

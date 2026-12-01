@@ -186,12 +186,13 @@ export class UI {
         const pct = (v) => `${Math.round(v * 100)}%`;
 
         section('Picture');
-        row('Picture quality', select('quality', ['verylow', 'low', 'medium', 'high', 'ultra'], ['Very low (older laptops: Intel HD and UHD Graphics)', 'Low (weak integrated graphics)', 'Medium', 'High', 'Ultra']),
+        row('Picture quality', select('quality', ['verylow', 'low', 'medium', 'high', 'ultra'].concat(window.__NH_EDITION === 'hd' ? ['hd'] : []), ['Very low (older laptops: Intel HD and UHD Graphics)', 'Low (weak integrated graphics)', 'Medium', 'High', 'Ultra'].concat(window.__NH_EDITION === 'hd' ? ['HD (16 GB of memory and a graphics card: streams the HD textures and models)'] : [])),
             ({ verylow: 'Very low: about 100 draw calls or fewer, a short draw distance, no shadows or effects, simple people and fewer cars: for an Intel HD 620 and the like.',
                 low: 'Low: no shadows, the scene drawn at about half size: weak integrated graphics.',
                 medium: 'Medium: two shadow cascades, bloom: integrated graphics such as Iris Xe.',
                 high: 'High: three shadow cascades, ambient occlusion, mirrored wet roads: a graphics card.',
-                ultra: 'Ultra: everything further and sharper: a fast graphics card.' }[s.quality] || '') +
+                ultra: 'Ultra: everything further and sharper: a fast graphics card.',
+                hd: 'HD: sharper and further shadows, a sharper mirror and reflections, more trees and props, and the HD pack: 2K textures and more models, streamed in near you.' }[s.quality] || '') +
             ' Lower levels apply at once; a higher level that needs shaders the game was not started with asks for a restart.');
         {
             // one click for the weakest machines (the owner's HD 620): Very low, thin traffic and
@@ -240,8 +241,29 @@ export class UI {
         row('Bloom', select('bloom', ['auto', 'on', 'off'], ['By quality', 'On', 'Off']));
         row('Edge smoothing (FXAA)', select('fxaa', ['auto', 'on', 'off'], ['By quality', 'On', 'Off']));
         // ---- round 9: temporal upscaling (render/taa.js)
-        row('Upscaling', select('upscaling', ['auto', 'off', 'quality', 'balanced', 'performance', 'sharp'], ['By quality', 'Off', 'Quality (about 77 %)', 'Balanced (about 67 %)', 'Performance (50 %)', 'Sharp, edge-adaptive (cheapest)']),
-            'The world is drawn smaller and a sharp full-size picture is rebuilt from several frames; the text and the HUD stay at full size. Lower is faster. The frame floor tries a lower level before it takes world detail away.');
+        row('Upscaling', select('upscaling', ['auto', 'off', 'quality', 'balanced', 'performance', 'hq', 'native', 'sharp'], ['By quality', 'Off', 'Quality (about 77 %)', 'Balanced (about 67 %)', 'Performance (50 %)', 'Temporal HQ, FSR 2 style (about 67 %)', 'Native: temporal anti-aliasing at 100 %', 'Sharp, edge-adaptive (cheapest)']),
+            'The world is drawn smaller and a sharp full-size picture is rebuilt from several frames; the text and the HUD stay at full size. Lower is faster. Temporal HQ rebuilds thin detail (wires, railings, far edges) more steadily and sharpens more; Native draws every pixel and only smooths the edges. The frame floor tries a lower level before it takes world detail away.');
+        // ---- round 19 (sbs-r19-render): the look
+        if (window.__NH_EDITION !== 'mini') {
+            row('Sharpness', range('sharpness', 0, 1, 0.05, (v) => (Math.abs(v - 0.5) < 0.026 ? 'By quality' : `${Math.round(v * 200)}%`)),
+                'How much the last pass sharpens the picture (contrast-adaptive: edges, not noise). The middle is the level\'s own amount.');
+            row('Supersampling', select('supersample', [1, 1.25, 1.5, 2], ['Off', '125 % (more pixels than the screen)', '150 %', '200 % (four times the pixels: strong graphics cards only)']),
+                'The picture is drawn larger than the window and scaled down: the cleanest edges and finest detail, at up to four times the drawing cost.');
+            row('Texture filtering', select('aniso', ['auto', 1, 4, 8, 16], ['By quality (Low 4x, Medium 8x, High and Ultra 16x)', 'Off (1x)', '4x', '8x', '16x']),
+                'Keeps roads and walls sharp when they are seen at a slant (anisotropic filtering), up to what the graphics chip offers.');
+            row('Colour', select('colorPreset', ['natural', 'miami', 'film', 'vivid', 'noir'], ['Natural', 'Warm "Miami"', 'Film', 'Vivid', 'Noir (black and white)']),
+                'A colour look over the whole picture. Natural is the game\'s own; the others are applied in the last pass and cost nothing noticeable.');
+            row('Screen reflections', select('ssr', ['auto', 'on', 'off'], ['By quality (High and Ultra; on wet ground at Medium)', 'On', 'Off']),
+                'Car paint, windows, puddles and the sea reflect what is on screen; where they cannot, the sky and the local probe show instead.');
+            row('Local reflection probe', select('localProbes', ['auto', 'on', 'off'], ['By quality (High and Ultra)', 'On', 'Off']),
+                'The street round you drawn into a small cube now and then, so cars and windows reflect the buildings and lamps around them.');
+            row('Light shafts and haze', select('shafts', ['auto', 'on', 'off'], ['By quality (Medium and up)', 'On', 'Off']),
+                'Sunlight in the air: shafts between buildings and through the palms, a soft glow towards a low sun.');
+            row('Soft and contact shadows', select('softShadows', ['auto', 'on', 'off'], ['By quality (High and Ultra)', 'On', 'Off']),
+                'Shadow edges that soften with distance from what casts them, and small shadows where things touch the ground.');
+            row('Neon and headlight lighting', select('xLights', ['auto', 'on', 'off'], ['By quality (more lights at higher levels)', 'On', 'Off']),
+                'At night neon signs light the walls and pavement round them and the traffic\'s headlights light the road.');
+        }
         row('Wet-road reflections', select('reflections', ['auto', 'planar', 'env'], ['By quality', 'The street mirrored', 'The sky only']));
         row('Speed effects', select('motionFx', [true, false], ['On: vignette and colour fringes at speed', 'Off']));
         row('Motion blur', select('motionBlur', ['auto', 'on', 'off'], ['By quality (Medium and up)', 'On (light, from the camera\'s movement)', 'Off']));

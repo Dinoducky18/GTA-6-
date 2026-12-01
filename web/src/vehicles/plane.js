@@ -172,6 +172,8 @@ export class Plane {
         const q = 0.5 * 1.2 * v * v;
         const stallK = Math.abs(aoa) < T.stall ? 1 : Math.max(0.15, 1 - (Math.abs(aoa) - T.stall) * 4);
         this.stalling = stallK < 0.9 && !this.onGround && v > 5;
+        // (sbs-hd-vehicles) the stall warning: the wing is near its stalling angle, or the speed near the stall's
+        this.stallWarn = !this.stalling && !this.onGround && this.airborneFor > 1.5 && v > 5 && (Math.abs(aoa) > T.stall * 0.8 || v < T.vmax * 0.3);
         const cl = (0.25 + T.cl * aoa) * stallK;
         const lift = q * T.wing * cl;
         const drag = q * T.wing * (T.cd0 + 0.045 * cl * cl);
@@ -208,13 +210,16 @@ export class Plane {
             const upY = u.y;
             if ((vy < -6 || upY < 0.75 || gy < wy - 0.3) && v > 8) { this.crash(); return; }
             this.pos.y = floor;
-            if (this.vel.y < 0) this.vel.y = 0;
+            // (sbs-hd-vehicles: what lift gives beyond the weight is kept, so that the wheels can leave the ground; it
+            // was zeroed every step, and a plane could not take off from a level runway)
+            const vyKeep = Math.max(0, this.vel.y);
             this.onGround = true;
-            // wheels: rolling friction and brakes along the heading, no sideways sliding
-            const fwdS = this.vel.dot(f);
+            // wheels: rolling friction and brakes along the heading (level: gravity does not pull along a raised nose), no sideways sliding
+            const fl = Math.hypot(f.x, f.z) || 1, fhx = f.x / fl, fhz = f.z / fl;
+            const fwdS = this.vel.x * fhx + this.vel.z * fhz;
             const brake = (c.brake > 0.3 && this.throttle < 0.05 ? 0.6 : 0.02) * 9.81 * dt;
             const nf = Math.sign(fwdS) * Math.max(0, Math.abs(fwdS) - brake * (c.brake > 0.3 ? 4 : 1));
-            this.vel.set(f.x * nf, 0, f.z * nf);
+            this.vel.set(fhx * nf, vyKeep, fhz * nf);
             // level the wings and keep the nose from digging in
             const e = new THREE.Euler().setFromQuaternion(this.quat, 'YXZ');
             e.z *= 0.85;
@@ -259,7 +264,7 @@ export class Plane {
     }
     hud() {
         const alt = this.pos.y - Math.max(0, this.world.plan.heightAt(this.pos.x, this.pos.z));
-        return { name: this.name, speed: this.speed, rpm: this.throttle * 100, redline: 100, gear: this.gearLabel(), extra: `${this.stalling ? 'STALL  ' : ''}alt ${Math.round(alt)} m`, maxDial: this.T.kind === 'jet' ? 1600 : 340 };
+        return { name: this.name, speed: this.speed, rpm: this.throttle * 100, redline: 100, gear: this.gearLabel(), extra: `${this.stalling ? 'STALL  ' : this.stallWarn ? 'SLOW  ' : ''}alt ${Math.round(alt)} m`, maxDial: this.T.kind === 'jet' ? 1600 : 340 };
     }
     reset() { if (this.home) this.place(this.home.x, 0, this.home.z, this.home.yaw); }
 }

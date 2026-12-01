@@ -64,7 +64,7 @@ function storageBytes(fmt, levels, w, h, d, shrinkDepth) {
 }
 
 // MB of graphics memory each quality level may use (textures, buffers, render targets).
-export const GPU_BUDGET_MB = { low: 256, medium: 448, high: 704, ultra: 1024 };
+export const GPU_BUDGET_MB = { low: 256, medium: 448, high: 704, ultra: 1024, hd: 1792 };
 
 export class GpuMem {
     constructor(renderer) {

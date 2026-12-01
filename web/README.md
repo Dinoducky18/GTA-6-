@@ -1253,6 +1253,26 @@ teleport finds none there. Trees are kept off the fields only when the
 land there is built after the game has started (always so unless a save puts the player
 beside a park).
 
+<!-- SBS HD ACTIVITIES (sbs-hd-activities): start -->
+### Side jobs, customs and property income (`game/hdact/`, Full and Light; not in Mini)
+
+| Piece | What it does |
+| --- | --- |
+| Courier (`hdact/courier.js`) | E at a courier depot in any car or van. A round of parcels for kerbs round the town (all on the map, the nearest with the route and a ring); stop within 9 m to hand one over. Fragile parcels pay 1.6 times as much but lose value in every crash (a hard one breaks them). Level L: min(2 + L, 7) parcels, a growing share fragile, drops further apart, pay +10 % a level; a round in time pays $4 a second to spare; a minute late ends the shift |
+| Street-racing ladder (`hdact/ladder.js`) | E at a street-racing meet in a car: the next of eight rivals (`RIVALS`), a course along the roads from the meet with the races' gates, the rival driven along it by script (slows for corners, a little help when behind). Win: the purse ($1,200 to $15,000) and a car part (a free level of an upgrade, fitted at a body shop); after all eight, rematches with the champion at 40 % |
+| Taxi, tow, paramedic, fire | jobs.js's shifts, as before; now every shift ends with a summary card (levels, calls, tips, best, totals) and counts towards the totals and the achievements |
+| Where (`hdact/sites.js`) | `JOB_SITES`: a data table of rows `{ job, name, district: kind, n, roads }` or `{ job, name, x, z }`; `addJobSites(list)` for new areas. Six depots and four meets on today's map |
+| Customs (`hdact/customs.js`) | Two more body-shop tabs: **Performance** (engine, turbo, brakes, tyres, suspension: the car's own `tune`, so `Car.applyTune` changes the physics; nitrous; the numbers before and after) and **Wheels and tint** (rim design, rim colour, tint). Same try-on, cart, Before / after, turntable and Buy. Saved per car in `carConfig` (and so in the garages) |
+| Nitrous | Shift (pad: L3) with the throttle down: +45 % power and 3.5 m/s2 of push while the bottle lasts (6, 9 or 12 s), refills slowly; a gauge under the speedometer |
+| Income (`hdact/income.js`) | Rent from every owned home: 1.2 % of its price a game day into a rent box (two days, three with the concierge); three upgrades (furnished x1.3, renovated x1.45, concierge x1.35). Inspections every 30 to 54 game hours at one of your places: be there within four game hours (pass: a quarter of a day's income; fail: a 40 % fine; missed: 60 %) or pay a consultant (30 %) |
+| Phone | **Side Jobs** (every job, records, how it pays, the way to the nearest start, the ladder) and **Landlord** (totals, Collect everything, each home and business with its upgrades, the inspection, a raid under way, the last events) |
+| Achievements | fourteen more (courier, fragile, ladder, all trades, side-job money, nitrous, upgrades, parts, rent, income, inspections, raids) and seven statistics rows (`achieve.js` `addAchievements`, `addStats`) |
+| Saved | `progress.sidejobs` and `progress.income`; a save without them loads with empty records |
+| Cost | nothing allocated per frame; the HUD texts five times a second; the income once a second; markers: the activities' own ring and beam |
+
+Tests: `web/test/sidejobs.mjs`, `web/test/customs.mjs`, `web/test/income.mjs` (lite build). Report: `REPORT-sbs-hd-activities.md`.
+<!-- SBS HD ACTIVITIES: end -->
+
 ## Automatic settings
 
 On the first start the game finds out what it is running on and chooses its own
@@ -1450,6 +1470,30 @@ occlusion on paving within 18 / 26 m, and the near decals (cracks, stains, oil, 
 posters and graffiti: one instanced draw call within 30 / 40 / 50 m at Medium / High / Ultra, faded with distance).
 Detail normals on roads, pavements, ground and walls fade out by 30-50 m (full build). Everything that changes fades.
 `node web/test/upscale.mjs --mode measure|look` measures and photographs it (`web/test/shots/r9-detail/`).
+
+### Round 19: surfaces (`world/pbr/surfq.js`, `world/foliage.js`, `test/r19shots.mjs`, `REPORT-sbs-r19-surfaces.md`)
+
+Full and Light at Medium and up (and the desktop HD edition, as Full Ultra); Low, Very low and the Mini edition keep
+their look. Every switch is a uniform: nothing is compiled in play.
+- **Anti-repetition**: hex-tile sampling (each hexagonal cell reads the texture shifted and turned its own way, sharp
+  blends, cells under 2 % not read) on the natural ground at High and Ultra, and on the asphalt and farm tracks at Ultra.
+- **Walls**: each building its own age (grime, leaks, damp, rust from 0.35 to 1.65 times the usual), rising damp with a
+  wavy tide line at the foot, rust stains under the painted air-conditioning units and downpipe brackets, slow tone
+  patches on long walls, and **rain on the walls** (darker and glossier as they soak, in running streaks, the foot
+  splashed): Medium and up.
+- **Decals** (`world/decals.js`, atlas now 4 x 6): storm drains at the kerb, grime along the gutters, sealed-crack lines
+  on the asphalt, litter, utility covers, stickers and a fourth poster, placed by the same per-chunk rules (cap 900).
+- **Trees and grass** (`world/foliage.js`): every tree its own green (the far tree cards compute the same), Miami's dry
+  season and a chosen temperate autumn as a tint, leaf flutter in the wind; gusts that roll across the lawns and drier
+  patches in the dry season; a wider, denser grass patch in the HD edition.
+- **Signs**: anisotropic filtering of the sign and shop-board atlases by level (8 at Medium, 16 at High and Ultra, clamped
+  to the device); the HD edition keeps shop boards at full 1024 x 128.
+- **Cars**: flake size and tilt per finish, two new finishes (candy, metal flake) in the garage and body shop, dirt that
+  runs in streaks in the rain.
+- **People**: casual jobs re-dyed at spawn from their own and a wider palette, now and then dyed hair on the young, a walk
+  of the moment (strolling, hurrying, eyes on the phone). No new draw calls.
+`node --import ./web/test/lib/three-node.mjs web/test/r19surfaces.test.mjs` checks the tables;
+`NH_HTML=<file> node web/test/r19shots.mjs --quality medium --prefix after` takes the six fixed views.
 
 ### Materials: the shared lighting chunk
 
@@ -1879,6 +1923,18 @@ same either way (`same`), and the tuner (`tune`). The numbers are in `REPORT-sbs
   (`src/core/edition.js`); the other editions are unchanged. On 4 GB of memory or less, or on a Chromebook, the
   full and Light editions name the Mini file. About 530 MB for the game tab after two minutes of driving
   (Chrome's own footprint; `test/mem_edition.mjs`, `test/mini.mjs`, `REPORT-sbs-mini.md`).
+- **The HD map (sbs-hd-map).** For the desktop-only HD edition (`window.__NH_EDITION === 'hd'`, built on another
+  branch; until then the Full or lite file opened with `?hd=1` in its address is HD too: `isHD()` in
+  `src/core/edition.js`): about 89 km² of new land south of the Miami quarter (+56 %), across a 500 m channel,
+  joined by the Banyan Bridge and the Sunrise Causeway (`src/world/hd/hdplan.js`, `hdcontent.js`). More of Miami
+  (Calle Verde, Lumen Yards, the Banyan Financial District, Coquina Grove with its marina and finger canals,
+  Grove Village, Palmetto Beach on a barrier island), suburbs (Brisa Park, Westwind), and countryside: Sawtooth
+  Field (an airport with a 1.8 km runway, terminal, tower, hangars and a helipad), Redbank Farms, Sugarloaf Plains,
+  Saltgrass Flats, the town of Orange Hollow, Tallow Lake with its cabins and jetties, Hammock Woods; the Sunrise
+  Motorway and the Palmetto Parkway. Roads, traffic, GPS, both maps, streaming, saves, things to do, stores and
+  shops cover it; markers and hooks for new activities are in `src/game/hdsites.js` (`game.hdSites.on(kind, fn)`).
+  Every place of the old map keeps its id and position in HD, and without HD nothing changes
+  (`test/hdmap.mjs`, `test/mem_hd.mjs`, `REPORT-sbs-hd-map.md`).
 - **Sharper main surfaces** (full edition only): the roads, pavements, the main brick, the grass and
   the tinted facades (`hero` and `hero2` sets, plaster, concrete, painted brick) are stored as UASTC
   instead of ETC1S (`web/tools/assets.config.mjs` `full.uastc`): the same memory on the graphics card,
@@ -2783,7 +2839,7 @@ What each sound is (141 measurements in all, 0 outside their range):
   the fire engines standing by at a wildfire put out the flames near them); a burglary
   is a search with a bar while the player is out of sight, not a walk through the
   rooms (see "Crime"; a robbery inside empties the tills and safes of the buildings).
-- Helicopters, skydiving, parachutes, diving, fishing, the fairground rides as rides,
+- Skydiving, parachutes, diving, fishing, the fairground rides as rides,
   the triathlon and the other activities beyond races, taxis, stunts and postcards.
 - People are human meshes only in the full build (the lite build has no people pack and
   draws the jointed figures of blocks); there is no cloth simulation (clothes are fitted
@@ -3746,6 +3802,36 @@ Afterlight GT in that home's garage; free roam goes on afterwards.
 **Saving.** Each checkpoint of these missions is kept (`state.c1.resume`) and the game saved;
 after a load the phone's Story app offers **Resume** (`game.story.resume()`). The same app lists
 what is next, sets routes, and replays any mission that is done.
+
+## Helicopters, small planes and boats (`vehicles/heli.js`, `game/airsea/`, sbs-hd-vehicles)
+
+Full and Light (and the desktop HD edition, which runs Full's code); nothing of it in Mini.
+
+| Vehicle | Where | What it does |
+| --- | --- | --- |
+| Helicopters: MH-4 Sparrow (light), H-9 Pelican (heavier, tougher), the Channel 6 news Sparrow | the Airfield's apron (two), the edge of Meridian International, a Downtown roof, the Harborside heliport | the rotor spools up when you sit in it; the collective lifts along the rotor's axis, the cyclic tilts it, the pedals turn it, a bank at speed turns it too; ground effect near the ground; lands on open ground, helipads, roofs (the roof becomes walkable) and piers; hard landings, walls, trees and rotor strikes hurt it; broken, it falls burning, the player is thrown clear and the wreck goes back to its pad later |
+| Small plane (the Cessna) | the Airfield's apron | as before (lift, drag, stall, take-off and landing on wheels), now with a stall warning (horn, "SLOW" and "STALL" on the HUD) |
+| Speedboat, jet ski (and the yachts) | the Boardwalk pier, the Harborside quay, the marinas | as before (they ride the sea shader's waves), now with a wake, spray off the bow (a rooster tail off a jet ski), docking at piers (stop beside one: it is held there), stepping out onto the pier, the quay or the beach, and getting in from the pier's edge |
+
+| Input (helicopter) | Keyboard and mouse | Gamepad |
+| --- | --- | --- |
+| collective: climb / sink | W / S (assist: a rate of climb; off: the lever, which stays) | RT / LT |
+| cyclic: nose down / up (fly forward / back) | Up / Down arrows | left stick up / down |
+| cyclic: roll left / right | Left / Right arrows | left stick left / right |
+| pedals: turn left / right | A / D (Q / E too); right mouse held: the mouse turns it | LB / RB |
+| look round | mouse | right stick |
+| camera: chase / cockpit | C | B |
+| get in / out (out only on the skids) | F | Y |
+
+The HUD's dial shows the speed; under it the altitude above what is below (ground, roof or water) and the rate of climb, the rotor's spool-up and DAMAGE when it is hurt. **Settings, Flying, Helicopter hover assist** (on by default): on, W and S ask for a rate of climb, the sink is eased off near the ground and with the keys let go it levels itself and holds its place; off, the lever and the stick stay where they are put.
+
+**Spawn points** are a data table (`game/airsea/spawns.js` `VEHICLE_SPAWNS`; other pieces add theirs with `addVehicleSpawns([{ id, kind: 'heli' | 'plane' | 'boat', type, x, z, yaw, find: 'open' | 'roof' | 'water', r }])`); a place is looked for when the player comes within 700 m and the vehicle is made then (the fleet drops it again beyond 2.2 km).
+
+**The police** send their helicopter from two stars for anything in the air and from three for a boat (the patrol cars cannot follow); it follows an aircraft behind and above (up to 78 m/s) and sees it within 320 m; there are no road blocks while you are in an aircraft or a boat.
+
+**The final heist's helicopter getaway** (`game.heliGetaway`, `game/airsea/getaway.js`): the board offers "By helicopter"; after the vault a helicopter waits on open ground nearby; the rest of the crew wait on a roof 250 to 700 m away (land by them); then four stars and the police helicopter: lose it (out of its sight for 12 s and more than 350 m away) and the job goes on to the split.
+
+Tests: `web/test/heli_fly.mjs`, `web/test/plane.mjs`, `web/test/boats.mjs` (see REPORT-sbs-hd-vehicles.md at the repository's root).
 
 ## Slow-motion moments (`game/slowmo.js`, round 9)
 
@@ -8073,3 +8159,27 @@ other test runs were loading at the same time: it passed twice and failed twice,
 times at the same step (the saved game was gone after the page was reloaded, so there was
 no Continue button). That step uses none of the new code and passes when run on its own;
 the cause was not found.
+
+## Round 19 (sbs-r19-render): the look
+
+Full and Light (and the desktop HD edition, which uses Full's code); Mini is unchanged. Every effect is a number or a
+switch in the frame pipeline (nothing is compiled in play; all of it is built in the warm-up) and follows the quality
+level (`core/settings.js` PASSES: `aniso specAA ssr ssrWet probes shafts softShadow sunContact xLights heat`) unless
+the player chooses otherwise in Settings, Picture.
+
+| File | What it does |
+| --- | --- |
+| `render/ssr.js` | Screen-space reflections, half size, from the depth and a mirror mask the lighting chunk writes into the scene target's alpha (the sea writes 0 and is worked out from the depth); misses fall back to the probes |
+| `render/localprobe.js` | A box-projected cube of the street round the camera (64 px at High, 128 at Ultra), one face a frame, double buffered, renewed after 45 m or 12 s |
+| `render/shafts.js` | Light shafts and sunlit haze, quarter size, a march through the near shadow cascade with a Henyey-Greenstein phase |
+| `render/xlights.js` | A fixed list of up to 12 extra lights (neon spill, traffic headlights) the lighting chunk loops over; the level sets how many are used |
+| `render/colorlut.js` | Colour looks (Natural, Warm "Miami", Film, Vivid, Noir) as 32x32x32 tables read once in the composite |
+| `render/aniso.js` | Anisotropic filtering by level (Low 4x, Medium 8x, High/Ultra 16x) set on the sampler state of every scene texture |
+| `render/taa.js` | Velocity-weighted history and reactive pixels at every level; Temporal HQ / Native modes (Lanczos-2, lock, disocclusion) |
+| `render/csm.js`, `render/ssao.js` | PCSS-style soft edges on the near cascade; contact shadows (blue channel of the occlusion target) |
+| `render/grade.js` | Heat haze, cutscene depth of field, the colour look, asymmetric exposure adaptation, AO corner tuning |
+| `render/pbr.glsl.js`, `world/pbr/inject.js` | Specular anti-aliasing, the mirror mask, the extra-light loop, the local probe read; mip bias while upscaling |
+| `main.js` | Supersampling (125/150/200 %): a larger canvas, the level's pixel budget stays the screen's |
+
+Report: `REPORT-sbs-r19-render.md` at the repository root. `web/test/r15gpu.mjs --only passes` measures the passes;
+`web/test/gfx_look.mjs` gained a `harbour` scene.

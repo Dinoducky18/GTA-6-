@@ -50,6 +50,7 @@ void main() {
 
 const ADAPT_FRAG = /* glsl */`
 uniform sampler2D tMeter; uniform sampler2D tPrev; uniform vec4 uK;     // rate (0..1), key, min, max
+uniform vec4 uK2;                                                        // (round 19) the rate into the dark (a share of uK.x), 0, 0, 0
 void main() {
     float sum = 0.0, wsum = 0.0;
     for (int y = 0; y < 18; y++) for (int x = 0; x < 32; x++) {
@@ -62,7 +63,10 @@ void main() {
     float target = clamp(pow(uK.y / avg, 0.4), uK.z, uK.w);
     float prev = texelFetch(tPrev, ivec2(0, 0), 0).r;
     bool bad = isnan(prev) || isinf(prev) || !(prev > 0.0);
-    float e = (uK.x >= 1.0 || bad) ? target : mix(prev, target, uK.x);
+    // (round 19) the eye adapts to brightness quickly and to the dark slowly: out of a tunnel into the sun in about half a
+    // second, into the shade in two or three (uK2.x: the rate into the dark, a share of uK.x)
+    float rate = target < prev ? min(1.0, uK.x * 2.2) : uK.x * uK2.x;
+    float e = (uK.x >= 1.0 || bad) ? target : mix(prev, target, rate);
     if (isnan(e) || isinf(e)) e = 1.0;
     o = vec4(e, avg, 0.0, 1.0);
 }`;
@@ -78,6 +82,13 @@ uniform vec3 uSh; uniform vec3 uHi;                                    // split 
 uniform vec4 uLens;         // vignette, chromatic aberration, drops, grain
 uniform float uTime; uniform float uAspect;
 uniform mat4 uMBInv; uniform mat4 uMBPrev; uniform vec2 uMB;      // (r15) motion blur: clip -> view, view -> last frame's clip; strength (0 off), longest trail (uv)
+// ---- round 19 (each off with a zero: a branch on a uniform, nothing compiled when it changes)
+uniform sampler2D tSsr; uniform vec4 uSsrSt; uniform float uSsr;          // screen-space reflections (render/ssr.js): premultiplied colour, weight
+uniform sampler2D tShaft; uniform vec4 uShaftSt; uniform vec3 uShaftCol;   // light shafts and sunlit haze (render/shafts.js), the sun's colour
+uniform float uContact;                                                    // contact shadows (the occlusion target's blue)
+uniform highp sampler3D tLut; uniform float uLut;                          // the colour look (render/colorlut.js)
+uniform vec4 uHeat;                                                        // heat haze: strength, time, the horizon's height on screen, 0
+uniform vec4 uDof;                                                         // depth of field: focus (m), depth in focus (m), largest blur (uv), on
 ${ACES_GLSL}
 vec3 sceneAt(vec2 uv) { return texture(tScene, min(uv * uS.xy, uS.zw)).rgb; }
 float linZ(float d) { float n = uProj.z, f = uProj.w; return (2.0 * n * f) / (f + n - (d * 2.0 - 1.0) * (f - n)); }
@@ -106,10 +117,40 @@ vec3 lensDrops(vec2 uv, float amount) {
     }
     return acc;
 }
+// (round 19) depth of field for cutscenes (photo mode has its own, game/photomode.js): a disc of taps round the pixel,
+// each counted by its own blur so that what is sharp in front does not bleed into the blur behind it
+vec3 dofAt(vec2 uv, vec3 c0) {
+    float zc = linZ(texture(tDepth, min(uv * uS.xy, uS.zw)).x);
+    float coc0 = clamp(abs(zc - uDof.x) / max(uDof.y, 0.1) - 1.0, 0.0, 1.0);
+    float rad = coc0 * uDof.z;
+    if (rad < 0.0007) return c0;
+    vec3 acc = c0 * 0.5; float ws = 0.5;
+    float j = ign(gl_FragCoord.xy) * 6.2831853;
+    for (int i = 0; i < 16; i++) {
+        float fi = float(i) + 0.5;
+        float r = sqrt(fi / 16.0) * rad, a = fi * 2.399963 + j;
+        vec2 suv = clamp(uv + vec2(cos(a), sin(a)) * r * vec2(1.0 / uAspect, 1.0), 0.0, 1.0);
+        float zs = linZ(texture(tDepth, min(suv * uS.xy, uS.zw)).x);
+        float cs = clamp(abs(zs - uDof.x) / max(uDof.y, 0.1) - 1.0, 0.0, 1.0) * uDof.z;
+        float w = zs < zc ? smoothstep(r * 0.5, r, cs + 1e-4) : 1.0;
+        acc += sceneAt(suv) * w; ws += w;
+    }
+    return acc / ws;
+}
 void main() {
     vec2 uv = vUv;
     vec3 dr = vec3(0.0);
     if (uLens.z > 0.001) { dr = lensDrops(uv, uLens.z); uv = clamp(uv + dr.xy, 0.0, 1.0); }
+    // ---- (round 19) heat haze: the air shimmers just under the horizon over hot, dry ground at midday, far away
+    if (uHeat.x > 0.0) {
+        float band = smoothstep(uHeat.z - 0.16, uHeat.z - 0.02, uv.y) * (1.0 - smoothstep(uHeat.z - 0.005, uHeat.z + 0.02, uv.y));
+        if (band > 0.0) {
+            float zh = linZ(texture(tDepth, min(uv * uS.xy, uS.zw)).x);
+            float k = band * uHeat.x * smoothstep(30.0, 140.0, zh);
+            uv.x += sin(uv.y * 520.0 + uHeat.y * 9.0 + sin(uv.x * 90.0 + uHeat.y * 2.3) * 2.0) * 0.0011 * k;
+            uv.y += sin(uv.x * 260.0 - uHeat.y * 6.0) * 0.0006 * k;
+        }
+    }
     vec2 q = uv - 0.5;
     float r2 = dot(q, q) * 2.0;
     vec3 c;
@@ -118,6 +159,7 @@ void main() {
         vec2 off = q * r2 * uLens.y;
         c = vec3(sceneAt(uv + off).r, sceneAt(uv).g, sceneAt(uv - off).b);
     } else c = sceneAt(uv);
+    if (uDof.w > 0.5) c = dofAt(uv, c);
     // ---- (r15 polish) a light motion blur from the camera's own movement: where this pixel's point was on screen last
     // frame (from the depth), a short trail of four more taps towards it. Not on what is within a few metres (the car the
     // camera follows moves with it), never longer than uMB.y, off (a branch on a uniform) when uMB.x is 0
@@ -152,9 +194,25 @@ void main() {
         }
         float ao = sum / max(wsum, 1e-5);
         // occlusion takes ambient light away, not direct light: less of it on bright pixels
+        // (round 19: a little stronger in corners and creases, where it is deepest; open surfaces untouched)
         float l0 = max(c.r, max(c.g, c.b));
+        ao = ao * mix(1.0, ao, 0.35);
         c *= mix(1.0, ao, uAO * (1.0 - 0.6 * smoothstep(0.5, 2.5, l0)));
+        // (round 19) contact shadows: where the short march towards the sun met something, the sunlit part darkens
+        if (uContact > 0.0) {
+            vec2 cp = uv * uAOSize - 0.5;
+            float cs = texelFetch(tAO, clamp(ivec2(floor(cp + 0.5)), ivec2(0), ivec2(uAOSize) - 1), 0).b;
+            c *= mix(1.0, cs, uContact * smoothstep(0.05, 0.6, l0));
+        }
     }
+    // ---- (round 19) screen-space reflections: the pixel keeps what it does not reflect and takes the reflection
+    if (uSsr > 0.0) {
+        vec4 rf = texture(tSsr, min(uv * uSsrSt.xy, uSsrSt.zw));
+        float w = clamp(rf.a * uSsr, 0.0, 0.95);
+        c = c * (1.0 - w) + rf.rgb * uSsr;
+    }
+    // ---- (round 19) light shafts and sunlit haze: light the air sends towards the eye
+    if (uShaftCol.r + uShaftCol.g + uShaftCol.b > 0.0) c += texture(tShaft, min(uv * uShaftSt.xy, uShaftSt.zw)).r * uShaftCol;
     // ---- bloom: take the spread share of the bright part out, add the blurred one
     if (uBloom > 0.0) {
         float l = max(c.r, max(c.g, c.b)), knee = uThreshold.y;
@@ -180,6 +238,11 @@ void main() {
     c = mix(vec3(l), c, uLook.x);
     c = mix(c, c * c * (3.0 - 2.0 * c), uLook.y);
     c *= mix(vec3(1.0), vec3(0.93, 0.98, 1.09), uLook.z * (1.0 - smoothstep(0.0, 0.45, l)));
+    // ---- (round 19) the colour look chosen in the settings: one read of its 3D table (Natural: not read)
+    if (uLut > 0.0) {
+        vec3 lc = clamp(c, 0.0, 1.0) * (31.0 / 32.0) + 0.5 / 32.0;
+        c = mix(c, texture(tLut, lc).rgb, uLut);
+    }
     // ---- vignette: round, soft in the middle, a little darker in the corners than before
     float vg = smoothstep(0.2, 1.05, r2);
     c *= 1.0 - uLens.x * (0.55 * vg + 0.45 * vg * vg);
@@ -305,14 +368,19 @@ export class Grade {
             uLift: { value: new THREE.Vector3() }, uGamma: v3(), uGain: v3(), uLook: { value: new THREE.Vector4(1, 0, 0, 0) },
             uLens: { value: new THREE.Vector4(0.16, 0, 0, 0) }, uTime: { value: 0 }, uAspect: { value: 1.78 },
             uMBInv: { value: new THREE.Matrix4() }, uMBPrev: { value: new THREE.Matrix4() }, uMB: { value: new THREE.Vector2(0, 0.035) },
+            tSsr: { value: white }, uSsrSt: { value: new THREE.Vector4(1, 1, 1, 1) }, uSsr: { value: 0 },
+            tShaft: { value: white }, uShaftSt: { value: new THREE.Vector4(1, 1, 1, 1) }, uShaftCol: { value: new THREE.Vector3() },
+            uContact: { value: 0 }, tLut: { value: null }, uLut: { value: 0 },
+            uHeat: { value: new THREE.Vector4(0, 0, 0.5, 0) }, uDof: { value: new THREE.Vector4(10, 4, 0, 0) },
         });
         this.mbPrev = new THREE.Matrix4(); this.mbAt = new THREE.Vector3(1e9, 0, 0);
         this.mFxaa = fs.material('fxaa', FXAA_FRAG, { tSrc: { value: null }, uA: { value: null }, uTexel: { value: new THREE.Vector2() }, uSharp: { value: 0 }, uMode: { value: 0 } });
         this.sharpen = 0;
+        this.lut = null;                    // (round 19) render/colorlut.js, set by the pipeline
         this.plain = false;                 // the last pass is one tap, no edge smoothing (Very low: the grade runs at the scene's size, not the canvas's)
 
         this.mMeter = fs.material('exposure meter', METER_FRAG, { tScene: { value: null }, uS: { value: null } });
-        this.mAdapt = fs.material('exposure adapt', ADAPT_FRAG, { tMeter: { value: null }, tPrev: { value: null }, uK: { value: new THREE.Vector4(1, 0.42, 0.7, 1.6) } });
+        this.mAdapt = fs.material('exposure adapt', ADAPT_FRAG, { tMeter: { value: null }, tPrev: { value: null }, uK: { value: new THREE.Vector4(1, 0.42, 0.7, 1.6) }, uK2: { value: new THREE.Vector4(0.6, 0, 0, 0) } });
         this.snap = true;
         this.lookSnap = true;               // the next look is taken as it is (the first frame, the warm-up); after that it eases
         this._lk = null;
@@ -385,11 +453,22 @@ export class Grade {
     }
 
     // scene: the HDR Target; ao, bloom: Targets or null; out: null for the canvas.
+    // (round 19) ssr, shafts: Targets or null; set before composite() by the pipeline
+    setExtras(ssr, shafts, f) {
+        const u = this.mComposite.uniforms;
+        if (ssr) { u.tSsr.value = ssr.texture; u.uSsrSt.value.copy(ssr.st); u.uSsr.value = 1; } else { u.tSsr.value = this.white; u.uSsr.value = 0; }
+        if (shafts && f.shaft && f.shaft.k > 0) { u.tShaft.value = shafts.texture; u.uShaftSt.value.copy(shafts.st); u.uShaftCol.value.copy(f.shaft.color).multiplyScalar(f.shaft.k); } else { u.tShaft.value = this.white; u.uShaftCol.value.set(0, 0, 0); }
+        u.uContact.value = f.contact || 0;
+        const h = f.heat; if (h) u.uHeat.value.set(h.k, f.time % 1000, h.horizon, 0); else u.uHeat.value.x = 0;
+        const d = f.dof; if (d && d.on) u.uDof.value.set(d.focus, d.range, d.blur, 1); else u.uDof.value.w = 0;
+        if (this.lut) { u.tLut.value = this.lut.texture; u.uLut.value = this.lut.strength; }
+    }
+
     composite(scene, ao, bloom, camera, f) {
         const u = this.mComposite.uniforms;
         u.tScene.value = scene.texture; u.uS.value = scene.st; u.tDepth.value = scene.depth;
         u.uProj.value.set(0, 0, camera.near, camera.far);
-        if (ao) { u.tAO.value = ao.texture; u.uAOSize.value.copy(ao.size); u.uAO.value = f.ao; } else { u.tAO.value = this.white; u.uAO.value = 0; }
+        if (ao) { u.tAO.value = ao.texture; u.uAOSize.value.copy(ao.size); u.uAO.value = f.ao; } else { u.tAO.value = this.white; u.uAO.value = 0; u.uContact.value = 0; }
         if (bloom) { u.tBloom.value = bloom.texture; u.uB.value.copy(bloom.st); u.uBloom.value = f.bloom; u.uThreshold.value.set(f.threshold, f.knee); } else { u.tBloom.value = this.white; u.uBloom.value = 0; }
         u.uExposure.value = f.exposure;
         u.uLens.value.set(f.vignette, f.aberration, f.drops, f.grain);

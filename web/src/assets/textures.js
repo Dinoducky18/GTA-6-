@@ -37,7 +37,7 @@ export function textureTier(settings) {
     const t = settings && settings.textureTier;
     if (Number.isInteger(t) && t >= 0 && t <= 3) return t;
     // (Very low is Low's textures: it had no entry and so took the default, tier 2, 1024 px and normal maps, 350 MB of texture memory for a picture drawn at 0.4 megapixels)
-    return { verylow: 0, low: 0, medium: 1, high: 2, ultra: 3 }[settings && settings.quality] ?? 2;
+    return { verylow: 0, low: 0, medium: 1, high: 2, ultra: 3, hd: 3 }[settings && settings.quality] ?? 2;
 }
 
 // Bytes of texture memory made here (with mipmaps), for the frame counter and reports.

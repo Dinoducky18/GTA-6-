@@ -64,7 +64,8 @@ import { installFour } from './crew4/index.js';
 import { installBanks } from '../world/interiors/banks.js';
 import { installProperty } from './property.js';
 import { installJobs } from './jobs.js';
-import { installEverglades } from './everglades/index.js';     // the swamp in play: airboats, wading, its animals and things to do
+import { installEverglades } from './everglades/index.js';
+import { installAirSea } from './airsea/index.js';      // sbs-hd-vehicles: helicopters, planes and boats in play (not in Mini)     // the swamp in play: airboats, wading, its animals and things to do
 import { installSkills } from './skills.js';         // skills that grow with use (skills.js)
 import { installSideLife } from './sidelife.js';     // beach, street life, odd jobs, off-road park, raceway (sidelife.js)
 import { installHeat } from './heat.js';   // SBS r12 POLICE HEAT: heat per county, investigations, warrants (heat.js)
@@ -72,14 +73,16 @@ import { installStreetEvents } from './events/index.js';   // SBS r11 street eve
 import { installStyle } from './style.js';
 import { installClothLogos } from './clothlogos.js';
 import { installPadUi } from '../ui/padui.js';      // ROUND 12 CONTROLLER      // ROUND 12 LOGOS: brand logos on worn clothes       // clothes shops, barbers, tattoo parlours; what the four own and wear
-import { installMapPlaces } from './mapplaces.js';   // round 14: hospitals and police stations on the maps (mapplaces.js)
+import { installMapPlaces } from './mapplaces.js';
+import { installHDSites } from './hdsites.js';   // (HD map) markers and hooks for the new land's things to do (hdsites.js; HD only)   // round 14: hospitals and police stations on the maps (mapplaces.js)
 import { installStores } from './stores.js';     // the real stores: Walmart, Target, Publix, Best Buy ... (stores.js, data/chains.js)
 import { installSocial } from './social/social.js';     // viral clips, the feed, fame, the news
 import { CATS } from '../ui/maps.js';
 import { flushSoftCages } from '../vehicles/cage.js';
 import { installSlowMo } from './slowmo.js';     // SLOW-MOTION MOMENTS (round 9)
 import { installCrewCall } from './crewcall.js'; // CREW HEIST CALLS and labels (round 9)
-import { installAchieve } from './achieve.js';    // SBS r14 ACHIEVEMENTS: statistics and achievements (achieve.js)
+import { installAchieve } from './achieve.js';
+import { installHdActivities } from './hdact/index.js';   // sbs-hd-activities: side jobs, customs, property income (hdact/)    // SBS r14 ACHIEVEMENTS: statistics and achievements (achieve.js)
 import { threads } from '../core/threads.js';     // PERF r12: the background threads' report (core/threads.js)
 import { installStory } from './story/index.js'; // WAVE C STORY: chapters after Last Light and the final heist (sbs-c1-story)
 import { miniOff, MINI } from '../core/edition.js';
@@ -338,6 +341,7 @@ export class Game {
         if (!MINI) installClothLogos(this);  // ROUND 12 LOGOS: brand logos on what people wear (clothlogos.js; not in Mini)
         installStores(this);      // the real stores and their catalogues (stores.js)
         installMapPlaces(this);   // round 14: hospitals and police stations on the maps (mapplaces.js)
+        installHDSites(this);     // (HD map) the new land's markers (hdsites.js; does nothing outside HD)
         if (!MINI) installGlass(this);       // windows that crack and shatter (glass.js; not in the Mini edition)
         installDeaths(this);      // dying by cause, taking cover from gunfire (deaths.js)
         if (!MINI) installRagdolls(this);    // bullets and blasts push the bodies that fall (ragdollhooks.js; Mini: a plain fall)
@@ -363,8 +367,12 @@ export class Game {
         // ---- WAVE C STORY (sbs-c1-story): Acts 5 and 6, the final heist and its board, the phone's Story app (story/, finale/)
         if (!miniOff('story')) installStory(this);
         // ---- end WAVE C STORY
+        // ---- sbs-hd-vehicles: flyable helicopters, the planes' and boats' extras, the helicopter getaway (airsea/; not in Mini)
+        if (!MINI) installAirSea(this);
+        // ---- end sbs-hd-vehicles
         if (!miniOff('streetevents')) installStreetEvents(this); // SBS r11: street events and reputation (events/; after the jobs, phone, social and stores it hooks into)
         installHeat(this);        // SBS r12 POLICE HEAT: heat per county and investigations (heat.js; after the crimes, missions, phone, business and street events it hooks into)
+        if (!MINI) installHdActivities(this);   // sbs-hd-activities: courier, street-racing ladder, job summaries, Performance tab and nitrous, rent and inspections (hdact/; not in Mini)
         if (!MINI) installAchieve(this);     // SBS r14 ACHIEVEMENTS: statistics, achievements, their screens (achieve.js; after everything it reads; not in Mini)
         if (MINI) installMiniEdge(this);    // sbs-mini: the edge of the island's sea (miniedge.js)
         // (round 15, the Mini edition: no police helicopter, one fixed midday, the page marked for its CSS (no big map))
@@ -714,21 +722,28 @@ export class Game {
     exitVehicle(thrown = false) {
         const v = this.vehicle;
         if (!v) return;
-        if (!thrown && v.speed > 6 && v.type !== 'boat') { this.ui.message(v.type === 'plane' ? 'Land first' : 'Slow down to get out', 1.5); return; }
+        if (!thrown && v.speed > 6 && v.type !== 'boat') { this.ui.message(v.type === 'plane' || v.type === 'heli' ? 'Land first' : 'Slow down to get out', 1.5); return; }
+        // (sbs-hd-vehicles: a helicopter is left only with its skids on something)
+        if (!thrown && v.type === 'heli' && !v.onGround) { this.ui.message('Land first', 1.5); return; }
         const g = v.group;
         const left = new THREE.Vector3(1, 0, 0).applyQuaternion(g.quaternion);
         const side = (v.hw || 1) + 0.8;
-        let x = g.position.x + left.x * side, z = g.position.z + left.z * side;
+        let x = g.position.x + left.x * side, z = g.position.z + left.z * side, shoreY = null;
         if (v.type === 'boat') {
             // step ashore if land is near, otherwise swim
+            // (sbs-hd-vehicles: onto the pier, the quay or the beach within 40 m first: game/airsea/)
+            const sh = this.airsea && this.airsea.shoreSpot(g.position.x, g.position.z, 40);
+            if (sh) { x = sh.x; z = sh.z; shoreY = sh.y; }
+            else {
             const nr = this.world.plan.nearestRoad(x, z, 60);
             if (nr && nr.dist < 40) { x = nr.x; z = nr.z; }
+            }
         }
         v.controls.throttle = 0; v.controls.brake = 0; v.controls.steer = 0; v.controls.handbrake = 1;
         v.driver = null;
         this.mode = 'foot';
         this.vehicle = null;
-        this.player.place(x, this.world.groundAt(x, z, g.position.y + 2), z, v.yaw);
+        this.player.place(x, shoreY !== null ? shoreY : this.world.groundAt(x, z, g.position.y + 2), z, v.yaw);
         this.player.setVisible(true);
         if (thrown) { this.player.vel.set(v.vel.x * 0.5, 3, v.vel.z * 0.5); this.player.knock = 2.2; v.controls.throttle = 0; }
         this.rig.yaw = v.yaw;
@@ -742,7 +757,8 @@ export class Game {
         const p = this.player.pos;
         let best = null, bd = 4.5;
         for (const v of this.vehicles) {
-            const d = v.group.position.distanceTo(p) - (v.hw || 1);
+            // (sbs-hd-vehicles: a boat is reached from the shore or the pier a little further off)
+            const d = v.group.position.distanceTo(p) - (v.hw || 1) - (v.type === 'boat' ? 2.5 : 0);
             if (d < bd) { bd = d; best = v; }
         }
         if (this.traffic) {
@@ -808,6 +824,13 @@ export class Game {
         if (car === this.vehicle && car.type === 'bike' && impact > 8) {
             this.ui.message('Off the bike!', 2);
             this.exitVehicle(true);
+        }
+        if (car === this.vehicle && car.type === 'heli') {
+            // (sbs-hd-vehicles: it falls burning; game/airsea/ throws the player clear when it hits the ground)
+            this.ui.big('GOING DOWN', 2.5);
+            if (this.audio) this.audio.impact(24, true);
+            this.rig.addShake(1.2);
+            return;
         }
         if (car === this.vehicle && car.type === 'plane') {
             this.ui.big('CRASHED', 2.5);

@@ -156,7 +156,7 @@ export class Earthquake {
             // every vehicle is thrown about on its springs (in the frame's own time, as its physics is)
             const mgr = this.mgr, P = game.playerPos();
             mgr.vehiclesNear(P.x, P.z, 160, (v) => {
-                if (v.type === 'plane' && v.pos.y - game.world.groundAt(v.pos.x, v.pos.z) > 3) return;
+                if ((v.type === 'plane' || v.type === 'heli') && v.pos.y - game.world.groundAt(v.pos.x, v.pos.z) > 3) return;
                 v.vel.x += (Math.random() - 0.5) * 16 * s * dt; v.vel.z += (Math.random() - 0.5) * 16 * s * dt;
                 if (v.groundedCount > 0) v.vel.y += Math.random() * 5 * s * dt;
                 if (v.angVel) { v.angVel.y += (Math.random() - 0.5) * 2.5 * s * dt; v.angVel.x += (Math.random() - 0.5) * 3 * s * dt; v.angVel.z += (Math.random() - 0.5) * 3 * s * dt; }

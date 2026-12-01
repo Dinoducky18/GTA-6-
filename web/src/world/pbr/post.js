@@ -17,7 +17,15 @@ import { QUALITY } from '../../core/settings.js';
 import { MINI } from '../../core/edition.js';
 import { Decals, DECAL_RING } from '../decals.js';
 import { setDetailQuality, DETAIL } from './detail.js';
+import { setSurfaceQuality } from './surfq.js';     // (round 19: anti-repetition and wall weathering by level)
+// ---- round 19 (sbs-r19-render): the look
+import { LOD_BIAS } from './inject.js';
+import { ExtraLights } from '../../render/xlights.js';
+import { LocalProbe } from '../../render/localprobe.js';
+import { Anisotropy } from '../../render/aniso.js';
+import * as THREE from 'three';
 
+const lvlOf = (q) => q.level || q.name;
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export class Post {
@@ -38,7 +46,14 @@ export class Post {
         this.frame = {
             dt: 0.016, time: 0, night: 0, look: { day: 1, sunset: 0, night: 0, overcast: 0 }, speed: 0, wet: 0, rain: 0, planeY: 0,
             bloom: 0.4, threshold: 4, knee: 2, exposure: 1, vignette: 0.16, aberration: 0, drops: 0, grain: 0, ao: 0.8,
+            // (round 19) the Sharpness slider (0..2 times the level's own), the sun's direction (world, towards it), contact
+            // shadows' strength, the light shafts, heat haze and the cutscenes' depth of field (render/pipeline.js, grade.js)
+            sharpK: 1, sunDir: new THREE.Vector3(0, 1, 0), contact: 0,
+            shaft: { k: 0, color: new THREE.Vector3(), dir: new THREE.Vector3(0, 1, 0), density: 0.004, falloff: 0.025, ground: 0, g: 0.62, reach: 90, shadows: true },
+            heat: { k: 0, horizon: 0.5 }, dof: { on: false, focus: 10, range: 3, blur: 0.012 },
         };
+        this.aniso = new Anisotropy(renderer);
+        this._anisoT = 0;
         this.fx = this.fxOf(quality);
         this.pipeline.configure(this.fx);
         if (renderer.gpuMem) renderer.gpuMem.quality = quality.name;
@@ -95,9 +110,9 @@ export class Post {
         // first step, 'extras', takes it all back): contact occlusion, a sharper wet-road mirror drawn every frame,
         // (applyWorld) tighter near shadows, denser grass in the nearest ring, parallax on the paving, the decals
         const lvl = q.level || q.name;
-        fx.extras = fx.taa > 0 && (lvl === 'high' || lvl === 'ultra') && this.extrasOn();
+        fx.extras = fx.taa > 0 && (lvl === 'high' || lvl === 'ultra' || lvl === 'hd') && this.extrasOn();
         if (fx.extras) {
-            fx.contact = lvl === 'ultra' ? 6 : 4;
+            fx.contact = lvl === 'ultra' || lvl === 'hd' ? 6 : 4;
             if (fx.reflections === 'planar') { fx.reflScale = Math.min(0.5, (fx.reflScale || 0.25) + 0.09); fx.reflEvery = 1; }
         }
         return fx;
@@ -112,9 +127,13 @@ export class Post {
         // the street lamps nearest the camera as real lights (before any shader is compiled:
         // their number is in every program)
         game.nightLights = new NightLights(game);
+        // (round 19) the extra lights of the night (neon, headlights): their list is in every adopted program from the start
+        this.xl = new ExtraLights(game);
+        this.xl.setQuality(this.fx);
         if (this.failed) { this.applyWorld(); return; }
         this.csm = new Csm(game.scene, world.sky.sun, this.renderer);
         this.csm.configure(fx);
+        this.csm.configure({ softShadow: fx.softShadow || 0 });
         this.pipeline.csm = this.csm;
         this.planar = new PlanarReflection();
         this.planar.configure(fx);
@@ -139,7 +158,20 @@ export class Post {
         if (world.rain) world.rain.groundAt = (x, z, y) => world.groundAt(x, z, y);
         this.pipeline.onScene = () => this.allocatePlanar();
         this.allocatePlanar();
+        // (round 19) the local reflection probe (High and Ultra): the player and their car are not drawn into it
+        this.probe = new LocalProbe();
+        this.probe.hide = () => { const h = this._probeHide || (this._probeHide = []); h.length = 0; if (game.vehicle && game.vehicle.group) h.push(game.vehicle.group); if (game.player && game.player.mesh) h.push(game.player.mesh); if (game.player && game.player.group) h.push(game.player.group); return h; };
+        this.pipeline.probe = this.probe;
+        this.allocateProbe();
         this.applyWorld();
+    }
+    // (round 19) the probe's cubes where the level has it (64 a face at High, 128 at Ultra; a face every third frame at Ultra, every fourth at High)
+    allocateProbe() {
+        const p = this.probe, fx = this.fx;
+        if (!p || this.failed) return;
+        const lvl = this.quality.level || this.quality.name, size = lvl === 'ultra' ? 128 : 64;
+        if (fx.probes && (!p.ready || p.size !== size)) { p.allocate(size); this.pipeline.allocations++; }
+        p.every = lvl === 'ultra' ? 3 : 4;
     }
 
     // What the level changes outside the pipeline: the sky's cost, the reflection probe,
@@ -155,7 +187,19 @@ export class Post {
         const far = g.world.city && g.world.city.far;
         if (far && far.sky) far.sky.visible = !fx.farLite;
         if (g.nightLights) g.nightLights.setQuality(fx);
+        // (round 19) the look: the extra lights' budget, the colour look, the texture filtering, the probe, specular anti-aliasing
+        if (this.xl) this.xl.setQuality(fx);
+        this.applyLook();
         this.applyNear();
+    }
+
+    // (round 19) what the settings choose of the look and can change at once
+    applyLook() {
+        const g = this.game, fx = this.fx, s = g && g.settings ? g.settings : {};
+        this.pipeline.lut.set(MINI ? 'natural' : s.colorPreset || 'natural');
+        PBR_UNIFORMS.nhLook.value.x = fx.specAA || 0;
+        if (this.aniso.set(MINI ? 0 : fx.aniso || 0) && g && g.scene) this.aniso.apply(g.scene);
+        this.allocateProbe();
     }
 
     // ---- round 9: the near detail and the extras (world/decals.js, world/pbr/detail.js), by level and frame floor
@@ -174,6 +218,7 @@ export class Post {
         // (the uniforms ease towards these in render(): nothing changes at once)
         const k = DETAIL.uniforms.uDetK.value, k0 = k.clone();
         setDetailQuality(lvl, (g.floorK ? g.floorK.walls ?? 1 : 1) >= 1);
+        setSurfaceQuality(lvl, (g.floorK ? g.floorK.walls ?? 1 : 1) >= 1);
         if (!on) k.w = 0;
         this.detailTarget = k.clone();
         if (this._detailSet) k.copy(k0); else this._detailSet = true;
@@ -215,6 +260,7 @@ export class Post {
         }
         if (full) { this.builtFx = { ...this.fx }; this.builtShadows = this.builtShadows || !!quality.shadows; }
         if (this.planar) { this.planar.configure(this.fx); this._pw = 0; }
+        if (this.csm) this.csm.configure({ softShadow: this.fx.softShadow || 0 });
         if (this.culler) this.culler.minPx = this.fx.cullPx ?? 2;
         this.applyWorld();
     }
@@ -253,7 +299,13 @@ export class Post {
         // the people (one InstancedMesh of boxes, game/figure.js) exist once the game has started
         const pool = this.game && this.game.people && this.game.people.pool;
         if (this.culler && pool && pool.mesh) this.culler.add(pool.mesh);
+        // (round 19: the extra lights' loop and the probe's reading are in the programs from the start; one light in use
+        // during the warm-up, the probe on, so that nothing in them is first compiled in play)
+        PBR_UNIFORMS.nhLook.value.y = 1;
+        if (this.probe && !this.probe.ready) { this.probe.allocate(16); this._probeWarm = true; }
         const n = this.pipeline.warmUp(scene, camera, this.frame);
+        if (this._probeWarm) { this.probe.release(); this._probeWarm = false; this.allocateProbe(); }
+        PBR_UNIFORMS.nhLook.value.y = 0;
         this.warmed = this.renderer.info.programs ? this.renderer.info.programs.length : 0;
         return n;
     }
@@ -286,10 +338,52 @@ export class Post {
         f.grain = s.grain ? 0.035 : 0;
         if (g.slowmo && g.slowmo.w > 0) g.slowmo.grade(f);      // SLOW-MOTION MOMENTS: vignette, fringes, grain, a paler grade (game/slowmo.js)
         // bloom: lamps and windows glow more at night, the sun's glare by day
-        f.threshold = 4.0 - 2.6 * night;
-        f.knee = f.threshold * 0.5;
-        f.bloom = 0.32 + 0.3 * night + 0.12 * sky.dusk * (1 - night);
+        // (round 19, bloom tuning: lights glow without washing the picture out) a higher threshold by day, so that sunlit
+        // walls and the sky do not haze over; at night a little less spread but the lamps, neon and tail lights still bloom
+        f.threshold = 4.6 - 2.8 * night;
+        f.knee = f.threshold * 0.42;
+        f.bloom = 0.27 + 0.27 * night + 0.12 * sky.dusk * (1 - night);
         f.ao = 0.8;
+        // ---- (round 19) the look's numbers
+        {
+            const fx = this.fx;
+            f.sharpK = Math.max(0, Math.min(2, (s.sharpness ?? 0.5) * 2));
+            const sun = sky.sun;
+            f.sunDir.copy(sun.position).sub(sun.target.position).normalize();
+            const sunUp = sky.useMoon ? 0 : sstep(-2, 8, e);
+            // contact shadows: by day, in sunlight (none under heavy cloud)
+            f.contact = fx.sunContact > 0 && !reduced ? 0.6 * sunUp * (1 - 0.8 * w.overcast) : 0;
+            // light shafts and sunlit haze: thicker near the ground, in mist and fog, in the low sun of morning and evening
+            const sh = f.shaft, low = 1 - sstep(10, 45, e);
+            sh.k = fx.shafts > 0 && !reduced && !MINI ? sunUp * (1 - 0.75 * w.overcast) : 0;
+            sh.dir.copy(f.sunDir);
+            sh.color.set(sun.color.r, sun.color.g, sun.color.b).multiplyScalar(sun.intensity * 0.55);
+            sh.density = 0.0022 + 0.0035 * low + 0.012 * (w.fog || 0) + 0.002 * w.rain;
+            sh.falloff = 1 / (28 + 40 * low);
+            sh.ground = g.world.groundAt(g.camera.position.x, g.camera.position.z, g.camera.position.y + 2);
+            sh.g = 0.62 + 0.12 * low;
+            sh.reach = 70 + 50 * low;
+            // heat haze: a hot, dry, sunny midday (the sun high), far over the road
+            const hot = fx.heat && !reduced && !MINI ? sstep(35, 60, e) * (1 - w.overcast) * (1 - Math.min(1, w.wet * 3)) * (1 - w.rain) : 0;
+            f.heat.k = hot;
+            if (hot > 0) {
+                // the horizon's height on screen from the camera's pitch (vUv y, 0 at the bottom)
+                const cam = g.camera, fwd = this._fwd || (this._fwd = new THREE.Vector3());
+                cam.getWorldDirection(fwd);
+                const pitch = Math.asin(Math.max(-1, Math.min(1, fwd.y))), half = THREE.MathUtils.degToRad(cam.fov * 0.5);
+                f.heat.horizon = 0.5 - Math.tan(pitch) / Math.tan(half) * 0.5;
+            }
+            // depth of field in cutscenes (Medium and up): focused on the one who speaks
+            const M = g.missions, cine = M && M.cine && M.cine.focus;
+            f.dof.on = !!cine && (lvlOf(this.quality) !== 'low' && lvlOf(this.quality) !== 'verylow') && !MINI;
+            if (f.dof.on) {
+                const who = M.cine.speaker, fp = who === 'player' ? g.playerPos() : who && who.pos ? who.pos : M.cine.focus;
+                const c = g.camera.position, fy = (fp.y !== undefined ? fp.y : g.world.groundAt(fp.x, fp.z, c.y + 5)) + 1.5;
+                f.dof.focus = Math.sqrt((fp.x - c.x) ** 2 + (fy - c.y) ** 2 + (fp.z - c.z) ** 2);
+                f.dof.range = 1.2 + f.dof.focus * 0.15;
+                f.dof.blur = 0.011;
+            }
+        }
         // (a lift at night; more where no exposure pass adapts to the dark: Low)
         // (eased: a change of level in play that switches the exposure pass changes the lift)
         const lift = 1 + (this.pipeline.on.exposure ? 0.1 : 0.55) * night;
@@ -313,6 +407,15 @@ export class Post {
         // night nothing is drawn into them (no program changes: render/csm.js)
         this.pipeline.noShadows = !!(this.game && this.game.world.sky.useMoon && !this.fx.moonShadows);
         if (this.game && this.game.nightLights) this.game.nightLights.update(f.dt, this.game.world.sky.dusk);
+        // (round 19) the extra lights, the mip bias while upscaling, the texture filtering over what streamed in
+        if (this.xl && this.game) this.xl.update(camera, f.dt, this.game.world.sky.dusk);
+        {
+            const p = this.pipeline, sc = p.scale;
+            LOD_BIAS.value = this.fx.taa > 0 && p.on.taa ? Math.max(-1.2, Math.log2(Math.min(1, sc))) * 0.8 : this.fx.potato && sc < 0.99 ? Math.max(-0.8, Math.log2(sc)) * 0.5 : 0;
+            if (this.probe && this.game) this.probe.ground = f.shaft.ground;
+            this._anisoT -= f.dt;
+            if (this._anisoT <= 0 && this.aniso.level > 0 && this.game) { this._anisoT = 5; this.aniso.apply(this.game.scene); }
+        }
         if (this.decals) this.decals.update(camera.position, f.wet, f.dt);       // (round 9: the near decals follow the camera)
         if (this.detailTarget) {
             // (round 9) the near detail's strength and ranges ease to what the level and the floor ask (about a second)
@@ -357,5 +460,5 @@ export class Post {
 
     report() { return this.failed ? { passes: [], targets: [], targetBytes: 0, programs: this.renderer.info.programs.length } : this.pipeline.report(); }
 
-    dispose() { this.pipeline.dispose(); if (this.planar) this.planar.release(); }
+    dispose() { this.pipeline.dispose(); if (this.planar) this.planar.release(); if (this.probe) this.probe.release(); }
 }

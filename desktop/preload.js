@@ -20,8 +20,12 @@ if (isLauncher) {
     });
 } else if (location.protocol === 'app:') {
     // In the game: a way back to the launcher (also Ctrl+Shift+L) and to full screen (also F11).
+    // (totalMemGB: the computer's memory, for the HD edition's automatic settings: the browser's own figure stops at 8 GB)
+    let totalMemGB = 0;
+    try { totalMemGB = Math.round(process.getSystemMemoryInfo().total / 1048576 * 10) / 10; } catch (e) { totalMemGB = 0; }
     contextBridge.exposeInMainWorld('sbsDesktop', {
         app: 'SBS - Sandbox Simulator',
+        totalMemGB,
         backToLauncher: () => ipcRenderer.send('sbs:back-to-launcher'),
         toggleFullScreen: () => ipcRenderer.send('sbs:toggle-fullscreen'),
     });

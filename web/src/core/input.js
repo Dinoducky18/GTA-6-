@@ -345,6 +345,9 @@ export class Input {
         s.roll = rt - lf;
         s.yaw = k('KeyE') - k('KeyQ');
         s.up = k('KeyW'); s.down = k('KeyS');
+        // (sbs-hd-vehicles) a helicopter: the arrows are the cyclic (pitch and roll), A and D (and Q, E) the pedals
+        s.heliRoll = k('ArrowRight') - k('ArrowLeft');
+        s.heliYaw = k('KeyD') - k('KeyA') + k('KeyE') - k('KeyQ');
         const sens = 0.0024 * this.sensitivity;
         s.lookX = this.mouseDX * sens;
         s.lookY = this.mouseDY * sens * (this.invertY ? -1 : 1);
@@ -408,6 +411,9 @@ export class Input {
             s.lookY += ry * 0.035 * this.sensitivity * look * (this.invertY ? -1 : 1) * inv;
             s.up = Math.max(s.up, rtv); s.down = Math.max(s.down, ltv);
             s.yaw += bt(5) - bt(4);
+            // (sbs-hd-vehicles: the left stick is the helicopter's cyclic, LB and RB its pedals, the triggers its collective)
+            if (Math.abs(lx) > 0) s.heliRoll = lx;
+            s.heliYaw += bt(5) - bt(4);
             s.horn = Math.max(s.horn, bt(11));
             // weapons: LT aims, RT fires, LB holds the wheel and the right stick picks
             s.aim = Math.max(s.aim, ltv > 0.3 ? 1 : 0);

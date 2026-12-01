@@ -28,6 +28,8 @@ const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sbs-desktop-home-'));
 const PREFS = path.join(HOME, '.config', 'SBS - Sandbox Simulator', 'sbs-desktop.json');
 const gameDir = path.join(path.dirname(APP), 'resources');
 const asar = await import('@electron/asar');
+// Is the HD edition in the build (its page in app.asar, its assets in resources/hd-assets)?
+const hasHd = !argv.includes('--skip-hd') && fs.existsSync(path.join(gameDir, 'hd-assets')) && asar.listPackage(path.join(gameDir, 'app.asar'), { isPack: false }).some((f) => /[\\/]game[\\/]hd\.html$/.test(f));
 // Is the Full edition inside app.asar? (the launcher greys it out otherwise)
 const hasFull = !argv.includes('--skip-full') && asar.listPackage(path.join(gameDir, 'app.asar'), { isPack: false }).some((f) => /[\\/]game[\\/]full\.html$/.test(f));
 
@@ -80,8 +82,19 @@ if (argv.includes('--timing')) {
     process.exit(0);
 }
 
+// --measure: only the report's figures: Full at High and HD at High and HD, each with a 3-minute drive
+if (argv.includes('--measure')) {
+    const runs = opt('--runs', 'full:high,hd:high,hd:hd').split(',');
+    for (const r of runs) { const h = fs.mkdtempSync(path.join(os.tmpdir(), 'sbs-measure-')); step(`measure:${r}:${opt('--drive', '180')}`, { HOME: h, SBS_TEST_TIMEOUT: '3000000' }, [], 3300); fs.rmSync(h, { recursive: true, force: true }); }
+    fs.writeFileSync(path.join(OUTDIR, 'measure.json'), JSON.stringify(results, null, 2));
+    process.exit(results.every((r) => r.ok) ? 0 : 1);
+}
+
 step('protocol');
 step('launcher');
+// The HD edition: listed first with its hint, reaches the title, and at High its pack streams in within its budget
+// (a 60-second self-drive, then four places of different kinds)
+if (hasHd) step('measure:hd:high:60', { SBS_TEST_TIMEOUT: '3000000' }, [], 3300);
 const jit = step('jit');
 const jitless = step('jit', {}, ['--js-flags=--jitless']);
 const tokens = {};

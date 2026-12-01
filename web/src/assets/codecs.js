@@ -161,7 +161,9 @@ export async function decodeMeshopt(bytes, count, stride, mode = 'ATTRIBUTES', f
 }
 
 // Stops the worker and frees the decoders (after loading: they are not needed in play).
+// (HD edition: kept, the textures and models of the HD pack are transcoded in it while the game runs)
 export function closeCodecs() {
+    if (typeof window !== 'undefined' && window.__NH_EDITION === 'hd') return;
     if (worker) { worker.terminate(); worker = null; }
     for (const k of Object.keys(ready)) delete ready[k];
     pending.clear();

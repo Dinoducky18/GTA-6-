@@ -394,7 +394,7 @@ export class Roster {
         if (W && W.down) return 'Not now';
         if (pol && pol.wanted >= 3) return `Not during a police chase: ${this.cur.def.short} has ${pol.wanted} stars to lose first`;
         const v = g.vehicle;
-        if (g.mode === 'drive' && v && (v.type === 'plane' ? v.group.position.y - this.world.groundAt(v.group.position.x, v.group.position.z, 1e9) > 3 : v.airTime > 0.4)) return 'Not in the air';
+        if (g.mode === 'drive' && v && (v.type === 'plane' || v.type === 'heli' ? v.group.position.y - this.world.groundAt(v.group.position.x, v.group.position.z, 1e9) > 3 : v.airTime > 0.4)) return 'Not in the air';
         if (g.mode === 'foot' && !g.player.onGround && !g.player.swimming) return 'Not in the air';
         if (g.activities && g.activities.current && !(phone && g.activities.current.kind === 'shift')) { const k = g.activities.current.kind; return k === 'race' ? 'Not during a race' : k === 'propjob' ? 'Not during a job (E gives it up)' : k === 'proptrouble' ? 'Not while your business is in trouble' : 'Not during a taxi shift (E ends it)'; }
         if (g.range && g.range.active) return 'Not on the shooting range';

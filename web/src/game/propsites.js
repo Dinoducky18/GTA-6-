@@ -203,7 +203,7 @@ export function planProperty(plan, C, opts = {}) {
         }
         return null;
     };
-    const districtsOf = (...kinds) => { const l = []; DISTRICTS.forEach((ds, i) => { if (ds && kinds.includes(ds.kind)) l.push(i); }); return l; };
+    const districtsOf = (...kinds) => { const l = []; DISTRICTS.forEach((ds, i) => { if (ds && !ds.hd && kinds.includes(ds.kind)) l.push(i); }); return l; };      // (HD map: the businesses stay where they were)
 
     // ---------------------------------------------------------------- businesses first
     // (they are tied to places there is one of; the homes go round them)

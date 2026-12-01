@@ -20,6 +20,7 @@ import * as THREE from 'three';
 import { makeTextTexture } from '../world/textures.js';
 import { SignAtlas } from './signatlas.js';     // (round 16: the boards in one texture)
 import { styleName, classify, partStoreys } from '../world/interiors/layout.js';
+import { signAniso } from '../world/pbr/surfq.js';     // (round 19)
 
 export const DEALERS = [
     { kind: 'economy', name: 'Meridian Motors', sub: 'everyday cars' },
@@ -109,7 +110,7 @@ export class Places {
             if (sg.logo && tex.image && tex.image.getContext) { const c2 = tex.image.getContext('2d'); for (const x of [8, 1024 - 120]) { c2.fillStyle = '#ffffff'; c2.fillRect(x, 8, 112, 112); c2.drawImage(sg.logo, x + 8, 16, 96, 96); } tex.needsUpdate = true; }
             const w = Math.min(9, (0.42 * text.length + 1.2) * (sg.scale || 1));      // (sg.scale: the big stores' signs are bigger, game/stores.js)
             // (round 16) into the shared atlas: one texture and one material for every board (game/signatlas.js)
-            if (!this.atlas && typeof document !== 'undefined') this.atlas = new SignAtlas(this.game.renderer);
+            if (!this.atlas && typeof document !== 'undefined') { this.atlas = new SignAtlas(this.game.renderer); this.atlas.tex.anisotropy = signAniso(this.game.quality && this.game.quality.name, this.game.renderer); }      // (round 19: sharper at an angle)
             const slot = this.atlas && tex.image ? this.atlas.add(tex.image) : -1;
             const geo = new THREE.PlaneGeometry(w, w / 8);
             let mat;

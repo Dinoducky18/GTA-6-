@@ -17,6 +17,7 @@ import { buildZones, ZONE } from '../pbr/zones.js';
 import { WeatherSim, KIND_LABEL, KIND_ALIAS, FIXED, compassOf, makeSample } from './sim.js';
 import { Precip } from './precip.js';
 import { Cover } from './cover.js';
+import { setLeafSeason } from '../foliage.js';     // (round 19)
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -282,6 +283,8 @@ export class DynamicWeather {
             this.leafT = (this.leafT || 0) + dt * (0.5 + this.windSpeed * 0.16);
             const s = clamp(this.windSpeed / 20, 0, 2);
             for (const m of city.leafMats) { m.userData.uTime.value = this.leafT; if (m.userData.uWindL) m.userData.uWindL.value.set(this.windX, s, this.windZ); }
+            // (round 19) the season's tint of the leaves and grass (world/foliage.js)
+            if (this.sim && this.sim.syn) setLeafSeason(this.sim.syn.doy || 135, this.season);
         }
     }
 

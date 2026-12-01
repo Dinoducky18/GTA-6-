@@ -199,7 +199,7 @@ export class Spaces {
             this.use(this.want, false);
         }
         // a car's cabin: shut, or open to the world
-        const roofed = v && (v.type === 'car' || v.type === 'plane') && !(v.spec && v.spec.open) && !v.convertible;
+        const roofed = v && (v.type === 'car' || v.type === 'plane' || v.type === 'heli') && !(v.spec && v.spec.open) && !v.convertible;
         let open = 1;
         if (roofed) {
             let broken = 0;
