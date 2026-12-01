@@ -317,7 +317,7 @@ export function districtGenerators(G) {
         // boats at the marina, the seaport and on Harlow Lake; a light aircraft at the
         // airport and at the airstrip (found where those places are)
         const water = (x, z, dx, dz) => { for (let k = 0; k < 120; k++) { if (H(x, z) < -2.5) return [x, z]; x += dx * 6; z += dz * 6; } return null; };
-        const canal = (plan.canals || []).filter((c) => DISTRICTS[plan.district((c.x0 + c.x1) / 2, (c.z0 + c.z1) / 2)].kind === 'marina')
+        const canal = (plan.canals || []).filter((c) => (DISTRICTS[plan.district((c.x0 + c.x1) / 2, (c.z0 + c.z1) / 2)] || {}).kind === 'marina')
             .sort((a, b) => plan.inland((a.x0 + a.x1) / 2, (a.z0 + a.z1) / 2) - plan.inland((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2))[0];
         if (canal) { C.spots.boats.push({ x: (canal.x0 + canal.x1) / 2, z: (canal.z0 + canal.z1) / 2, kind: 0 }); C.spots.boats.push({ x: (canal.x0 + canal.x1) / 2, z: (canal.z0 + canal.z1) / 2 - 30, kind: 1 }); }
         const sp = water(...sd(33, 0, 0), 0, 1);

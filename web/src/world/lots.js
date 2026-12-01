@@ -411,6 +411,8 @@ export function populate(plan, seed, opts = {}) {
 
     const DT = { x: DISTRICTS[0].seed[0], z: DISTRICTS[0].seed[1], rad: 420, k: 1, tall: 1 };
     const OQ = { floors: [2, 5], shop: 0.65, ground: 'cobble', unit: [6, 10] };
+    // (HD map) Calle Verde: one to three floors of pastel render, a shop on nearly every busy frontage
+    const OQ_HAVANA = { floors: [1, 3], shop: 0.85, ground: 'plaza', unit: [7, 12], styles: [FAC.STUCCO, FAC.DECO, FAC.STUCCO, FAC.DECO, FAC.MODERN], tint: [0.9, 1.15], roofs: [0xd8c8a8, 0xe8dcc4, 0xc87a5a] };
     // A cell that buildCell would give to farm() as a field or farmstead (not a petrol
     // station or a boathouse), or null. Asked before the cell is built (lots_county.js
     // chooses each block's farmstead by it, so the choice does not depend on what was
@@ -441,8 +443,9 @@ export function populate(plan, seed, opts = {}) {
         switch (ds.kind) {
             case 'downtown': downtown(r); break;
             case 'midtown': downtown(r, { x: ds.seed[0], z: ds.seed[1], rad: 1000, k: 0.5, tall: 0.45 }); break;
-            case 'old': oldQuarter(r); break;
-            case 'blocks': county.blocks(r, ds); break;
+            // (HD map: Calle Verde's low pastel blocks, Lumen Yards' painted warehouses among the brick blocks)
+            case 'old': if (ds.look === 'havana') oldQuarter(r, OQ_HAVANA); else oldQuarter(r); break;
+            case 'blocks': if (ds.look === 'arts' && hash2(r.i, r.j, seed + 611) < 0.45) artsYard(r); else county.blocks(r, ds); break;
             case 'beach': boardwalk(r); break;
             case 'docks': harborside(r); break;
             case 'villas': sunset(r); break;
@@ -677,16 +680,16 @@ export function populate(plan, seed, opts = {}) {
             const w = x1 - x0 - 0.1, dd = z1 - z0 - 0.1;
             if (w < 3 || dd < 3) continue;
             const x = (x0 + x1) / 2, z = (z0 + z1) / 2;
-            const style = rng.pick([FAC.BRICK_RED, FAC.BRICK_RED, FAC.BRICK_BROWN, FAC.STUCCO, FAC.BRICK_BROWN]);
+            const style = rng.pick(o.styles || [FAC.BRICK_RED, FAC.BRICK_RED, FAC.BRICK_BROWN, FAC.STUCCO, FAC.BRICK_BROWN]);
             const floors = rng.int(o.floors[0], o.floors[1]);
             const hgt = floors * 3.4 + (rng.chance(0.5) ? 0.6 : 0);
             const g = minH(x0, z0, x1, z1);
             const shop = bigRoad(u.roadE) && rng.chance(o.shop);
-            const b = box(x, z, w, dd, g, hgt, style, shop ? 1 : 0, { tint: rng.float(0.78, 1.1) });
+            const b = box(x, z, w, dd, g, hgt, style, shop ? 1 : 0, { tint: o.tint ? rng.float(o.tint[0], o.tint[1]) : rng.float(0.78, 1.1) });
             if (shop) shopSigns(b, g, [u.face]);
             if (rng.chance(0.45)) {
                 const rot = u.alongX ? 0 : Math.PI / 2;
-                gable(x, z, w + 0.4, dd + 0.4, g + hgt, rng.float(2.2, 3.6), rot, rng.pick([0x8a3b2a, 0x6e4a3a, 0x5b5f66, 0x7c3326]));
+                gable(x, z, w + 0.4, dd + 0.4, g + hgt, rng.float(2.2, 3.6), rot, rng.pick(o.roofs || [0x8a3b2a, 0x6e4a3a, 0x5b5f66, 0x7c3326]));
             } else {
                 plain(x, g + hgt - 0.5, z, w + 0.4, 0.5, dd + 0.4, rng.pick([0xd8d0c0, 0xb9b1a3, 0x9c8f80]));
                 if (rng.chance(0.35)) roofStuff(x, z, w, dd, g + hgt, false, 1);
@@ -852,6 +855,31 @@ export function populate(plan, seed, opts = {}) {
         }
     }
 
+    // (HD map) Lumen Yards: a one- or two-storey warehouse turned gallery, its walls painted in big blocks of
+    // colour (the murals), a roll-up door, cars and a food truck's spot at the kerb
+    function artsYard(r) {
+        const g = minH(r.x0, r.z0, r.x1, r.z1);
+        ground(r.x0, r.z0, r.x1, r.z1, 'concrete');
+        const w = r.w - rng.float(2, 5), dd = r.d - rng.float(2, 5), hgt = rng.pick([5.5, 7, 9.5]);
+        const b = box(r.cx, r.cz, w, dd, g, hgt, rng.pick([FAC.FACTORY, FAC.BRICK_RED, FAC.CONCRETE, FAC.METAL_SHED]), 0, { tint: rng.float(0.85, 1.1) });
+        plain(r.cx, g + hgt - 0.3, r.cz, w + 0.3, 0.4, dd + 0.3, 0x9a968e);
+        const MURAL = [0xff4f8b, 0x00abeb, 0xffc837, 0x31b36b, 0x8a4fff, 0xff7a2a, 0x2ad4c8, 0xf2f2f2];
+        const faces = roadFaces(r);
+        for (const f of faces.length ? faces : [0]) {
+            const along = f === 0 || f === 2, L = along ? w : dd;
+            const n = Math.max(1, Math.floor(L / 9));
+            for (let k = 0; k < n; k++) {
+                const u = -L / 2 + (k + 0.5) * (L / n), hh = rng.float(hgt * 0.45, hgt * 0.9), ww = L / n - rng.float(0.6, 2.5), c = rng.pick(MURAL);
+                const y = g + rng.float(0.2, hgt - hh - 0.1);
+                if (f === 0) plain(r.cx + u, y, r.cz - dd / 2 - 0.06, ww, hh, 0.06, c);
+                else if (f === 2) plain(r.cx + u, y, r.cz + dd / 2 + 0.06, ww, hh, 0.06, c);
+                else if (f === 1) plain(r.cx + w / 2 + 0.06, y, r.cz + u, 0.06, hh, ww, c);
+                else plain(r.cx - w / 2 - 0.06, y, r.cz + u, 0.06, hh, ww, c);
+            }
+        }
+        if (faces.length && rng.chance(0.6)) shopSigns(b, g, [faces[0]]);
+        for (let k = rng.int(0, 2); k > 0; k--) parkedCar(rng.float(r.x0 + 4, r.x1 - 4), r.z1 - 2.5, 0, rng.pick(['hatch', 'van', 'saloon', 'pickup']));
+    }
     function rustbelt(r) {
         const g = minH(r.x0, r.z0, r.x1, r.z1);
         const roll = rng.next();
