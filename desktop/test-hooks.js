@@ -8,7 +8,8 @@ const { net, session } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 
-exports.install = ({ app, win, prefs, startEdition, showLauncher, SCHEME }) => {
+exports.install = ({ app, win, prefs, startEdition, showLauncher, SCHEME, perfState }) => {
+    const os = require('node:os');
     const step = process.env.SBS_TEST_STEP || 'launcher';
     const out = process.env.SBS_TEST_OUT || '';
     const wc = win.webContents;
@@ -76,7 +77,7 @@ exports.install = ({ app, win, prefs, startEdition, showLauncher, SCHEME }) => {
             await js("document.getElementById('play').click(); true");
             const ok = await waitFor("!!(window.__NH && window.__NH.state === 'title')", Number(process.env.SBS_TEST_TITLE_TIMEOUT || 600000), 200);
             const titleMs = Date.now() - tPlay;
-            const info = ok ? await js(`({ url: location.href, state: window.__NH.state, webgl2: !!document.createElement('canvas').getContext('webgl2'), renderer: (() => { try { const g = document.createElement('canvas').getContext('webgl2'); const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER); } catch (e) { return String(e); } })(), pbrReady: !!(window.__NH_PBR && window.__NH_PBR.ready), pbrTier: window.__NH_PBR ? window.__NH_PBR.tier : null, node: typeof require + '/' + typeof process, desktopBridge: typeof window.sbsDesktop, launcherBridge: typeof window.sbsLauncher })`) : { url: wc.getURL() };
+            const info = ok ? await js(`({ url: location.href, state: window.__NH.state, webgl2: !!document.createElement('canvas').getContext('webgl2'), renderer: (() => { try { const g = document.createElement('canvas').getContext('webgl2'); const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER); } catch (e) { return String(e); } })(), heapLimitMb: performance.memory ? Math.round(performance.memory.jsHeapSizeLimit / 1048576) : null, pbrReady: !!(window.__NH_PBR && window.__NH_PBR.ready), pbrTier: window.__NH_PBR ? window.__NH_PBR.tier : null, node: typeof require + '/' + typeof process, desktopBridge: typeof window.sbsDesktop, launcherBridge: typeof window.sbsLauncher })`) : { url: wc.getURL() };
             // A save marker in this edition's storage (localStorage and IndexedDB), checked after a relaunch.
             const token = process.env.SBS_TEST_TOKEN || '';
             if (ok && token) {
@@ -94,6 +95,19 @@ exports.install = ({ app, win, prefs, startEdition, showLauncher, SCHEME }) => {
                 info.playing = await waitFor("window.__NH.state === 'playing'", 300000, 250);
                 await sleep(3000);
                 await shot('playing-' + ed);
+            }
+            if (ok && perfState) {
+                win.focus(); wc.focus();
+                await sleep(500);
+                const st = perfState();
+                info.perf = { sleepBlocker: st.sleepBlocker, boosted: st.boosted, rendererPriority: (() => { try { return os.getPriority(wc.getOSProcessId()); } catch (e) { return null; } })() };
+            }
+            if (ok && process.env.SBS_TEST_FRAMES === '1') {
+                // Frame times at the title screen for 8 s (the city flies past behind the menu).
+                info.frames = await js(`new Promise((res) => { const t = []; let last = performance.now(); const end = last + 8000;
+                    const f = (now) => { t.push(now - last); last = now; if (now < end) requestAnimationFrame(f); else { t.sort((a, b) => a - b); const q = (p) => +t[Math.min(t.length - 1, Math.floor(p * t.length))].toFixed(1);
+                    res({ n: t.length, median: q(0.5), p95: q(0.95), p99: q(0.99), max: +t[t.length - 1].toFixed(1), over50: t.filter((x) => x > 50).length }); } };
+                    requestAnimationFrame(f); })`);
             }
             // Full and Light carry photographic textures: they must be in use (not the painted fallback).
             const assetsOk = ed === 'mini' || (info && info.pbrReady === true);
@@ -181,6 +195,48 @@ exports.install = ({ app, win, prefs, startEdition, showLauncher, SCHEME }) => {
             const ok = apiScript !== 'loaded' && loaded('open.spotify.com') && loaded('youtube.com') && loaded('soundcloud.com')
                 && !frames.some((f) => f.url.includes('youtube.com') && /error\s*15\d|configuration error/i.test(f.text || ''));
             return finish(ok, { apiScript, frames });
+        }
+        if (step === 'gc') {
+            // Garbage-collection stutter, measured: 400 rounds that each make ~60,000 short-lived
+            // objects (as a game frame does); the slowest rounds show the pauses.
+            await launcherLoaded();
+            const r = await js(`(() => { const t = []; let keep = null;
+                for (let i = 0; i < 400; i++) { const s = performance.now(); const a = [];
+                    for (let k = 0; k < 20000; k++) a.push({ x: k, y: k * 2, v: [k, k + 1] });
+                    keep = a[i % a.length]; t.push(performance.now() - s); }
+                t.sort((a, b) => a - b); const q = (p) => +t[Math.min(t.length - 1, Math.floor(p * t.length))].toFixed(2);
+                return { median: q(0.5), p95: q(0.95), p99: q(0.99), max: +t[t.length - 1].toFixed(2), total: Math.round(t.reduce((a, b) => a + b, 0)), heapLimitMb: Math.round(performance.memory.jsHeapSizeLimit / 1048576) }; })()`);
+            return finish(true, { gc: r, switches: perfState ? perfState().switches.filter((x) => x.startsWith('js-flags')) : [] });
+        }
+        if (step === 'perfui') {
+            // The launcher's Performance section: filled in, toggles saved, "Reset shader cache".
+            await launcherLoaded();
+            const ok1 = await waitFor("/Graphics card in use/.test(document.getElementById('gpu').textContent)", 15000);
+            const ui = await js(`({ gpu: document.getElementById('gpu').textContent, boxes: [...document.querySelectorAll('[data-perf]')].map((b) => ({ key: b.dataset.perf, checked: b.checked, disabled: b.disabled })), cache: document.getElementById('cacheInfo').textContent })`);
+            await js(`document.getElementById('perf').open = true; const b = document.querySelector('[data-perf="unlimitedFps"]'); b.checked = true; b.dispatchEvent(new Event('change')); true`);
+            await sleep(300);
+            await js(`document.getElementById('resetCache').click(); true`);
+            await sleep(500);
+            const restartShown = await js(`!document.getElementById('restart').hidden`);
+            await shot('launcher-perf');
+            const ok = ok1 && ui.boxes.length === 4 && prefs.perf.unlimitedFps === true && prefs.perf.resetCaches === true && restartShown;
+            return finish(ok, { ui, saved: { unlimitedFps: prefs.perf.unlimitedFps, resetCaches: prefs.perf.resetCaches }, restartShown, cacheBytesBefore: perfState().cacheBytes });
+        }
+        if (step === 'switches') {
+            await launcherLoaded();
+            return finish(true, { state: perfState(), perf: prefs.perf });
+        }
+        if (step === 'fetchtime') {
+            // How fast the app's protocol hands over the game files (read 3 times each).
+            await launcherLoaded();
+            const res = {};
+            for (const u of ['app://full/', 'app://full/game.js', 'app://light/', 'app://mini/']) {
+                const ms = [];
+                let bytes = 0;
+                for (let i = 0; i < 3; i++) { const t = Date.now(); const r = await net.fetch(u); bytes = (await r.arrayBuffer()).byteLength; ms.push(Date.now() - t); }
+                res[u] = { bytes, ms };
+            }
+            return finish(true, { res, unpacked: require('node:fs').existsSync(require('node:path').join(process.resourcesPath, 'app.asar.unpacked')) });
         }
         if (step === 'protocol') {
             await launcherLoaded();

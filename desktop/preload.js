@@ -13,6 +13,10 @@ if (isLauncher) {
         start: (edition, autoStart) => ipcRenderer.invoke('sbs:start', String(edition), !!autoStart),
         setAutoStart: (on) => ipcRenderer.invoke('sbs:set-auto-start', !!on),
         openExternal: (url) => ipcRenderer.invoke('sbs:open-external', String(url)),
+        perf: () => ipcRenderer.invoke('sbs:perf-get'),
+        setPerf: (key, value) => ipcRenderer.invoke('sbs:perf-set', String(key), !!value),
+        resetCaches: () => ipcRenderer.invoke('sbs:reset-caches'),
+        relaunch: () => ipcRenderer.invoke('sbs:relaunch'),
     });
 } else if (location.protocol === 'app:') {
     // In the game: a way back to the launcher (also Ctrl+Shift+L) and to full screen (also F11).

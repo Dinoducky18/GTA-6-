@@ -16,6 +16,8 @@
 //            --allow-missing package even if an edition could not be built
 //            --test-hooks    include the automated-test hooks (Linux test build only)
 //            --no-zip        leave the folder, skip the zip
+//            --unpack-game   keep the game files outside app.asar (for comparison)
+//            --inline-script keep the game's main script inline (no V8 code cache; for comparison)
 //            --allow-music-apis  let the game page load the YouTube/Spotify/SoundCloud player-API
 //                            scripts (off by default: only their embeds, inside iframes)
 import fs from 'node:fs';
@@ -89,6 +91,17 @@ function inlineScriptHashes(file) {
     return hashes;
 }
 
+function largestInlineScript(html) {
+    const re = /<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi;
+    let m, best = null;
+    while ((m = re.exec(html))) {
+        const attrs = m[1] || '';
+        if (/\ssrc\s*=|\stype\s*=/i.test(attrs)) continue;
+        if (!best || m[2].length > best.code.length) best = { start: m.index, end: m.index + m[0].length, code: m[2] };
+    }
+    return best;
+}
+
 function copyDir(src, dst) {
     fs.mkdirSync(dst, { recursive: true });
     for (const n of fs.readdirSync(src)) {
@@ -127,6 +140,18 @@ async function main() {
         const BLOBWORKER = "const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));\n        worker = new Worker(url);";
         if (html.includes(BLOBWORKER)) html = html.split(BLOBWORKER).join("const url = '/codec-worker.js';\n        worker = new Worker(url); worker.postMessage(WORKER);");
         else if (/id="nh-codec-[a-z]/.test(html)) { evalFor.push(ed); log(`WARNING ${ed}: the codec worker line was not found: this edition's CSP allows 'unsafe-eval'`); }
+        // The game's main script (megabytes of code, the last inline script) is moved into its own
+        // file, served as app://<edition>/game.js: Chromium keeps V8's compiled code for external
+        // scripts in its code cache (not for inline ones), so later starts skip recompiling it.
+        // It still runs at the same point of the page, as a parser-blocking classic script.
+        if (!flag('--inline-script')) {
+            const big = largestInlineScript(html);
+            if (big && big.code.length > 1024 * 1024) {
+                fs.writeFileSync(path.join(STAGE, 'game', `${ed}.js`), big.code);
+                html = html.slice(0, big.start) + '<script src="/game.js"></script>' + html.slice(big.end);
+                log(`${ed}: main script (${mb(big.code.length)}) served as app://${ed}/game.js for the code cache`);
+            }
+        }
         fs.writeFileSync(dst, html);
         csp[ed] = inlineScriptHashes(dst);
         log(`${ed}: ${mb(fs.statSync(f).size)}, ${csp[ed].length} inline script(s) pinned by hash in the CSP`);
@@ -153,7 +178,8 @@ async function main() {
             platform,
             arch: 'x64',
             electronVersion,
-            asar: true,
+            // --unpack-game: the game files outside app.asar (app.asar.unpacked), for comparison.
+            asar: flag('--unpack-game') ? { unpack: '**/game/*.{html,js}' } : true,
             prune: false,
             overwrite: true,
             icon: path.join(DESKTOP, 'assets', platform === 'win32' ? 'icon.ico' : 'icon.png'),

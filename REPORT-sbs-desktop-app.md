@@ -8,11 +8,12 @@ Branch `sbs-desktop-app` · Folder `desktop/` · Electron 45.3.4 (Chromium 156, 
 | --- | --- | --- |
 | 1.1 | What was built | A real Windows program, **SBS - Sandbox Simulator**, that runs the game in its own window with its own built-in browser engine. Edge and its "Enhance your security on the web" (Strict) setting do not affect it. |
 | 1.2 | Speed | The JavaScript JIT is on. A test loop ran in **174 ms with the JIT** and **1,198 ms without it** (about 7× slower), which is roughly what Strict mode in Edge costs. |
-| 1.3 | Download | `SBS-Sandbox-Simulator-win-x64.zip`: **249.2 MB** (237.7 MiB). Extract it, then double-click `SBS-Sandbox-Simulator.exe`. Nothing to install. |
+| 1.3 | Download | `SBS-Sandbox-Simulator-win-x64.zip`: **249.2 MB** (237.7 MiB; 249,247,425 bytes in the last build). Extract it, then double-click `SBS-Sandbox-Simulator.exe`. Nothing to install. |
 | 1.4 | Editions | Full, Light and Mini are all in the one download. You choose in a launcher window. |
-| 1.5 | Tests | **16 of 16 passed** on Linux, run headless on the real packaged app (section 9.0). The Windows `.exe` itself could not be run here (see 9.3). |
+| 1.5 | Tests | **25 of 25 passed** on Linux, run headless on the real packaged app (section 9.0). The Windows `.exe` itself could not be run here (see 9.3). |
 | 1.6 | Where the zip is | Not pushed: it is over GitHub's 100 MB per-file limit. Rebuild it with `node desktop/build-app.mjs` (section 6.0). |
 | 1.7 | Not done | NSIS installer (needs Wine, which crashes in this build container). Full-length Spotify songs (needs Widevine, section 8.0). |
+| 1.8 | Smoothness tuning | Added on request (section 13.0): dedicated GPU, Direct3D 11, fewer Chromium extras, a larger young generation for garbage collection, display kept awake and higher priority while playing, an optional unlimited frame rate, persistent shader and code caches, and a Performance section in the launcher. The **second start of each edition is about twice as fast** as the first (shader cache). |
 
 ## 2.0 Purpose
 
@@ -191,7 +192,7 @@ official Electron Windows binary downloaded directly from GitHub.
 
 ### 9.1 Automated tests on the packaged Linux app
 
-Command: `node desktop/test/run-tests.mjs` (each step starts the real packaged app under `xvfb-run`; all
+Command: `node desktop/test/run-tests.mjs` (25 checks; each step starts the real packaged app under `xvfb-run`; all
 steps share one fresh user profile, so later steps see what earlier ones saved). **Runner exit code: 0.**
 
 | # | Test | What it checks | Exit code | Result |
@@ -210,6 +211,11 @@ steps share one fresh user profile, so later steps see what earlier ones saved).
 | 9.1.12 | bounds-set / bounds-check | The window size and position are remembered across a restart | 0 / 0 | Pass |
 | 9.1.13 | fullscreen | F11 enters and leaves full screen; no menu bar | 0 | Pass |
 | 9.1.14 | autostart:light | With the tick on, the app goes straight into Light | 0 | Pass |
+| 9.1.16 | gc (with and without the app's js-flags) | Garbage-collection pause benchmark (13.4) | 0 / 0 | Pass |
+| 9.1.17 | start:mini without js-flags | Comparison run (13.4) | 0 | Pass |
+| 9.1.18 | while playing (×3 editions) | The display is kept awake; the game's renderer and GPU processes run at above-normal priority while focused | 0 | Pass |
+| 9.1.19 | perfui | The Performance section shows the graphics card, 4 settings; a toggle is saved; Reset shader cache asks for a restart | 0 | Pass |
+| 9.1.20 | after restart | Unlimited frame rate switches are on; the caches were cleared | 0 | Pass |
 | 9.1.15 | embed:mini | Spotify, YouTube and SoundCloud embeds load inside iframes; YouTube shows no error; the YouTube API script in the page itself is blocked | 0 | Pass |
 
 ### 9.2 Startup times (measured in the test container)
@@ -223,15 +229,18 @@ than a real PC.
 | Light | 0.28 s | 32.3 s |
 | Full | 0.26 s | 30.7 s (51.6 s on a cold first run) |
 
+These come from the shared test profile, where Mini runs first and leaves shared shaders in the
+cache. Section 13.5 has first, second and third starts in a fresh profile per edition.
+
 ### 9.3 Windows build checks
 
 | # | Check | Result |
 | --- | --- | --- |
 | 9.3.1 | `SBS-Sandbox-Simulator.exe` at the top of the extracted folder | Yes (`SBS-Sandbox-Simulator-win-x64/SBS-Sandbox-Simulator.exe`) |
-| 9.3.2 | Game files inside `resources/app.asar` | Yes: `game/full.html`, `light.html`, `mini.html`, `csp.json`, the launcher, `main.js`, `preload.js`. No test hooks. |
+| 9.3.2 | Game files inside `resources/app.asar` | Yes: `game/full.html`, `light.html`, `mini.html`, their scripts `full.js`, `light.js`, `mini.js`, `csp.json`, the launcher, `main.js`, `preload.js`. No test hooks. |
 | 9.3.3 | Icon and version details in the .exe | Yes: 7 icon sizes (16 to 256 px); "SBS - Sandbox Simulator", version 1.0.0 |
 | 9.3.4 | Fuses | Read back from the .exe: as in 7.4 |
-| 9.3.5 | Sizes | Zip 249.2 MB (237.7 MiB); 77 files; 530 MB extracted; `app.asar` 156 MB; `.exe` 250 MB |
+| 9.3.5 | Sizes | Zip 249.2 MB (237.7 MiB); 77 files; 530 MB extracted; `app.asar` 156 MB (the three game pages plus `full.js`, `light.js`, `mini.js`); `.exe` 250 MB |
 | 9.3.6 | Run the .exe | **Not possible here.** Wine was installed but crashes in this container (`free(): invalid pointer`) before running any program. A first run on a real Windows PC is still needed (11.5). |
 
 ## 10.0 Constraints
@@ -255,6 +264,8 @@ than a real PC.
 | 11.5 | Who does the first run on a real Windows PC? (Needs Discussion) | Check: the launcher appears, each edition starts, the GPU is used (the title screen's "Detected:" line names the graphics card, not "software renderer"), the window size is remembered, a save survives a restart. |
 | 11.6 | Code signing certificate? (Needs Discussion) | Removes the SmartScreen warning over time; costs money every year. |
 | 11.7 | Should the app offer to import browser saves automatically? (Needs Discussion) | Today: Export in the browser, Import in the app. |
+| 11.8 | Is the larger young generation (64 MB) worth keeping? (Needs Discussion) | The benchmark showed only a small, inconsistent difference here (13.4). It is harmless and easy to remove; a measurement on the owner's PC (frame times while driving) would settle it. |
+| 11.9 | Should "Unlimited frame rate" stay in the launcher? (Needs Discussion) | Off by default. It can make the picture tear and the fans spin up; useful mainly for checking how fast a PC can go. |
 
 ## 12.0 Files
 
@@ -267,3 +278,80 @@ than a real PC.
 | `desktop/test-hooks.js`, `desktop/test/run-tests.mjs` | The automated tests (hooks only in the Linux test build) |
 | `desktop/tools/make-icon.mjs`, `desktop/assets/icon.ico` | The icon |
 | `desktop/README.md` | How to build, test and use it |
+
+## 13.0 Smoothness tuning (added on request)
+
+### 13.1 What was added
+
+| # | Request | What the app does now | Measured / tested |
+| --- | --- | --- | --- |
+| 13.1.1 | Dedicated GPU | `force_high_performance_gpu` switch. The game already asks WebGL for `powerPreference: 'high-performance'` itself (web/src/main.js), so nothing had to be injected. On Windows, at first start, the app writes Windows' own per-app graphics setting for its .exe: `HKCU\Software\Microsoft\DirectX\UserGpuPreferences`, value = the .exe path, data `GpuPreference=2;` (the same as Settings → System → Display → Graphics → High performance). It is under HKEY_CURRENT_USER, so **no admin rights** are needed. It is rewritten only if the folder moves, and removed if the setting is turned off. | Not testable on Linux (Windows only). |
+| 13.1.2 | Chromium flags | `ignore-gpu-blocklist`, `enable-gpu-rasterization`, `enable-zero-copy`; on Windows `use-angle=d3d11` (ANGLE on Direct3D 11). If the GPU process fails twice while D3D11 is forced, the app stops forcing it and Chromium chooses next time. | Switch list checked in the tests. |
+| 13.1.3 | Features turned off | Spell checker (and its dictionary download), smooth scrolling, `Translate`, `AutofillServerCommunication`, `AutofillEnableAccountWalletStorage`, `HardwareMediaKeyHandling`, `MediaSessionService`, `GlobalMediaControls` (the media pop-up; the game has its own radio), `CalculateNativeWinOcclusion` (so a window or overlay partly over the game never pauses it). | The app makes no network requests at start (checked earlier). |
+| 13.1.4 | Less GC stutter | `--js-flags=--max-semi-space-size=64` (Chromium's default here is 32 MB). Any js-flags given on the command line are kept and win. **Old-space size: left to V8.** Electron's heap is capped near 4 GB (pointer compression), V8 already sizes it from the PC's memory, and a size per edition cannot be set without restarting the whole app (tested: the flag is read once at start). | 13.4 |
+| 13.1.5 | Steady frames | `backgroundThrottling: false`; `powerSaveBlocker('prevent-display-sleep')` while an edition is open and the window is not minimised; the game's renderer and GPU processes at **above-normal priority** while the window has focus, back to normal when it loses focus or returns to the launcher (`os.setPriority`). V-sync stays on by default and the game paces its own frames; **"Unlimited frame rate (no v-sync)"** in the launcher (off by default) adds `disable-frame-rate-limit` and `disable-gpu-vsync` at the next start. | Tested: display blocker on, priority -7 ("above normal") on both processes, unlimited switches present after a restart. |
+| 13.1.6 | Caches | Chromium's GPU shader cache (`GPUCache`) and V8 code cache (`Code Cache`) persist in `%APPDATA%\SBS - Sandbox Simulator`. The game's 13 to 17 MB main script is now served as `app://<edition>/game.js` instead of inline, because Chromium only keeps compiled code for external scripts. Same order of running; the CSP still pins every remaining inline script. | 13.5 |
+| 13.1.7 | asarUnpack | Measured and **not used**: reading Full's 93 MB page took 0.45 s unpacked against 0.50 s from app.asar, about 0.2 % of a 30-second load. Keeping the files inside app.asar keeps the option of integrity checking (11.3). | 13.6 |
+| 13.1.8 | Launcher "Performance" | A fold-out section: the graphics card in use (from `app.getGPUInfo`; says so plainly if software drawing is used), the four settings above, and **Reset shader cache** (deletes the shader and code caches at the next start; saves are never touched), with a "Restart now to apply" button when needed. | Tested (9.1.19, 9.1.20). |
+| 13.1.9 | Security | Unchanged: contextIsolation, sandbox, no nodeIntegration, strict CSP, no DevTools in the packaged build. The new launcher calls are accepted only from the launcher page and only for the four named settings. | All earlier tests pass. |
+
+### 13.2 What cannot be checked here
+
+| Item | Why |
+| --- | --- |
+| Real frame rates and stutter | This container has no graphics card (software drawing, about 4 to 20 frames a second). Frame times here measure the software renderer, not the tuning. |
+| Windows-only parts | GPU preference in the registry, Direct3D 11, Windows priorities. They use documented Windows and Electron features and are written to fail quietly, but need the first Windows run (11.5). |
+
+### 13.3 How the owner can check it on Windows
+
+| Step | What to look at |
+| --- | --- |
+| 1 | Launcher → Performance: the graphics card's name should be the dedicated card (e.g. NVIDIA or AMD), not "Intel UHD", and not "software drawing". |
+| 2 | Windows Settings → System → Display → Graphics: "SBS-Sandbox-Simulator.exe" listed as High performance. |
+| 3 | Play a while: start the game twice; the second start should be clearly faster. |
+
+### 13.4 Garbage-collection benchmark
+
+400 rounds of making about 60,000 short-lived objects each (like a game frame), on the launcher page.
+5 runs each; values are the means of the runs, in milliseconds per round.
+
+| Young generation | Median | 99th percentile | Worst round |
+| --- | --- | --- | --- |
+| Default (32 MB) | 0.24 | 2.18 | 7.5 |
+| 16 MB | 0.24 | 2.02 | 7.3 |
+| 32 MB (= default) | 0.20 | 2.14 | 7.7 |
+| **64 MB (chosen)** | 0.20 | **1.78** | 8.0 |
+
+Plain reading: a slightly lower 99th percentile with 64 MB, no change in the worst pauses, no regression.
+A single run in the final suite showed the opposite order (3.1 vs 1.6 ms), so the effect is within noise
+on this machine (11.8, Needs Discussion).
+
+### 13.5 First, second and third start (fresh profile for each edition; Play → title screen)
+
+| Edition | Start 1 | Start 2 | Start 3 | Caches after 3 starts |
+| --- | --- | --- | --- | --- |
+| Mini | 22.4 s | 7.2 s | 5.7 s | shader 6.4 MB, code 8.5 MB |
+| Light | 43.8 s | 22.6 s | 19.8 s | shader 7.6 MB, code 12.9 MB |
+| Full | 57.3 s | 31.5 s | 29.2 s | shader 7.8 MB, code 10.7 MB |
+
+The same with the game script left inline (no code cache):
+
+| Edition | Start 1 | Start 2 | Start 3 |
+| --- | --- | --- | --- |
+| Mini | 22.9 s | 7.3 s | 6.5 s |
+| Light | 44.0 s | 21.8 s | 19.8 s |
+| Full | 54.1 s | 29.2 s | 27.7 s |
+
+Plain reading: the **shader cache halves the load time from the second start on** (it was already
+persistent; the app keeps it and "Reset shader cache" clears it). The code cache adds about 0.8 s in Mini;
+in Light and Full the difference is within the noise of single runs, because their time goes into
+unpacking textures and models. On a real graphics card all of these times are much shorter.
+
+### 13.6 Reading the game files (3 reads each)
+
+| File | Size | From app.asar | Unpacked |
+| --- | --- | --- | --- |
+| Full page | 93.0 MB | 470–510 ms | 445–471 ms |
+| Full script | 16.2 MB | 84–105 ms | 85–119 ms |
+| Light page | 9.5 MB | 53–57 ms | 52–58 ms |
+| Mini page | 1.3 MB | 10–15 ms | 9–12 ms |

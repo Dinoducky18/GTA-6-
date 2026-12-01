@@ -45,6 +45,20 @@
     <button type="button" id="stay">Stay on the launcher</button>
   </div>
 
+  <details class="perf" id="perf">
+    <summary>Performance</summary>
+    <div class="gpu" id="gpu">Graphics card: checking…</div>
+    <label class="check"><input type="checkbox" data-perf="dedicatedGpu"> Use the fast (dedicated) graphics card <span class="note" data-only="win32">Windows setting for this app, no admin needed</span></label>
+    <label class="check"><input type="checkbox" data-perf="priority"> Give the game priority while its window is in front</label>
+    <label class="check"><input type="checkbox" data-perf="angleD3d11" data-restart="1"> Draw with Direct3D 11 <span class="note">Windows · after a restart</span></label>
+    <label class="check"><input type="checkbox" data-perf="unlimitedFps" data-restart="1"> Unlimited frame rate (no v-sync) <span class="note">may tear; uses more power · after a restart</span></label>
+    <div class="perfrow">
+      <button type="button" id="resetCache">Reset shader cache</button>
+      <span class="note" id="cacheInfo"></span>
+      <button type="button" id="restart" class="restart" hidden>Restart now to apply</button>
+    </div>
+  </details>
+
   <footer>
     <span><kbd>F11</kbd> full screen</span>
     <span><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> back to this launcher</span>

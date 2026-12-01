@@ -59,6 +59,41 @@
   });
   $('play').focus();
 
+  // Performance (desktop only)
+  const perfBox = $('perf');
+  let restartNeeded = false;
+  const showRestart = () => { $('restart').hidden = !restartNeeded; };
+  const fillPerf = async () => {
+    const p = await api.perf();
+    if (!p) { perfBox.hidden = true; return; }
+    const g = p.gpu || {};
+    const name = g.renderer || (g.devices && g.devices.find((d) => d.active) || {}).name || 'not reported';
+    const gpuEl = $('gpu');
+    gpuEl.textContent = '';
+    const b = document.createElement('b'); b.textContent = name;
+    gpuEl.append('Graphics card in use: ', b, g.hardware === false ? ' (software drawing: no graphics card is being used)' : '', g.driver ? ` · driver ${g.driver}` : '');
+    for (const box of document.querySelectorAll('[data-perf]')) {
+      const key = box.dataset.perf;
+      box.checked = !!p.perf[key];
+      const winOnly = key === 'dedicatedGpu' || key === 'angleD3d11';
+      if (winOnly && p.platform !== 'win32') { box.disabled = true; box.closest('label').title = 'Windows only'; }
+      if (key === 'angleD3d11' && p.perf.angleFailed) box.closest('label').title = 'Direct3D 11 failed on this computer and was switched off';
+      box.onchange = async () => {
+        await api.setPerf(key, box.checked);
+        if (box.dataset.restart) { restartNeeded = true; showRestart(); }
+      };
+    }
+    $('cacheInfo').textContent = p.cacheBytes ? `Cache: ${(p.cacheBytes / 1048576).toFixed(1)} MB (makes the next start faster)` : '';
+  };
+  $('resetCache').addEventListener('click', async () => {
+    $('resetCache').disabled = true;
+    await api.resetCaches();
+    $('cacheInfo').textContent = 'The shader and code caches will be cleared at the next start.';
+    restartNeeded = true; showRestart();
+  });
+  $('restart').addEventListener('click', () => api.relaunch());
+  fillPerf();
+
   // Straight into the last edition, unless the player came back here on purpose.
   if (info.autoStart && !manual && info.available[selected]) {
     let n = info.test ? 1 : 3;

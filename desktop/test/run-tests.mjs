@@ -60,6 +60,26 @@ const prefs = () => { try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')); }
 const setPrefs = (p) => { fs.mkdirSync(path.dirname(PREFS), { recursive: true }); fs.writeFileSync(PREFS, JSON.stringify({ ...(prefs() || {}), ...p })); };
 const token = (ed) => `${ed}-${crypto.randomBytes(6).toString('hex')}`;
 
+if (argv.includes('--timing')) {
+    // First, second and third start of each edition, each edition in its own fresh profile:
+    // shows what the shader and code caches save.
+    const timing = {};
+    for (const ed of ['mini', 'light', ...(hasFull ? ['full'] : [])]) {
+        const h = fs.mkdtempSync(path.join(os.tmpdir(), 'sbs-timing-'));
+        timing[ed] = [];
+        for (let i = 0; i < 3; i++) {
+            const r = step(`start:${ed}`, { HOME: h });
+            timing[ed].push(r.result && r.result.titleMs);
+        }
+        const du = spawnSync('du', ['-sb', path.join(h, '.config', 'SBS - Sandbox Simulator', 'Code Cache'), path.join(h, '.config', 'SBS - Sandbox Simulator', 'GPUCache')], { encoding: 'utf8' }).stdout;
+        timing[ed + '_caches'] = du.trim().split('\n').map((l) => l.split('\t')[0] + ' ' + path.basename(l.split('\t')[1] || ''));
+        fs.rmSync(h, { recursive: true, force: true });
+    }
+    fs.writeFileSync(path.join(OUTDIR, 'timing.json'), JSON.stringify(timing, null, 2));
+    console.log(JSON.stringify(timing));
+    process.exit(0);
+}
+
 step('protocol');
 step('launcher');
 const jit = step('jit');
@@ -68,7 +88,10 @@ const tokens = {};
 const eds = ['mini', 'light', ...(hasFull ? ['full'] : [])];
 for (const ed of eds) {
     tokens[ed] = token(ed);
-    step(`start:${ed}`, { SBS_TEST_TOKEN: tokens[ed], SBS_TEST_AUTO: ed === 'light' ? '1' : '0', SBS_TEST_PLAY: ed === 'mini' ? '1' : '0' });
+    step(`start:${ed}`, { SBS_TEST_TOKEN: tokens[ed], SBS_TEST_AUTO: ed === 'light' ? '1' : '0', SBS_TEST_PLAY: ed === 'mini' ? '1' : '0', SBS_TEST_FRAMES: '1' });
+    const r = results[results.length - 1];
+    const pf = r.result && r.result.info && r.result.info.perf;
+    results.push({ step: `while playing ${ed}: display kept awake, priority raised`, exit: r.exit, ok: !!pf && pf.sleepBlocker === true && pf.boosted.length > 0 && (process.getuid && process.getuid() !== 0 ? true : pf.rendererPriority < 0), seconds: 0, result: pf });
 }
 // The launcher remembered the last edition started (and the "start straight into it" tick)?
 const p1 = prefs();
@@ -83,6 +106,17 @@ step('nav:mini');
 step('bounds-set');
 step('bounds-check');
 step('fullscreen');
+// Garbage-collection stutter with the larger young generation, and without the app's js-flags.
+const gcOn = step('gc');
+const gcOff = step('gc', { SBS_NO_JSFLAGS: '1' });
+// Frame times in Mini without the app's js-flags (compare with start:mini above).
+const noFlags = step('start:mini', { SBS_NO_JSFLAGS: '1', SBS_TEST_FRAMES: '1' });
+results[results.length - 1].step = 'start:mini without js-flags (comparison)';
+// Performance section: toggles saved; "Unlimited" and "Reset shader cache" take effect at the next start.
+step('perfui');
+const sw = step('switches');
+results.push({ step: 'after restart: unlimited frame rate on, caches cleared', exit: sw.exit, ok: !!sw.result && sw.result.state.switches.includes('disable-gpu-vsync') && sw.result.state.switches.includes('disable-frame-rate-limit') && sw.result.perf.resetCaches === false, seconds: 0, result: sw.result && { switches: sw.result.state.switches, cacheBytes: sw.result.state.cacheBytes } });
+setPrefs({ perf: { ...(prefs().perf || {}), unlimitedFps: false } });
 setPrefs({ autoStart: true, edition: 'light' });
 step('autostart:light');
 setPrefs({ autoStart: false });
@@ -101,7 +135,10 @@ const summary = {
     failed: results.filter((r) => !r.ok).length,
     jitLoopMs: jit.result && jit.result.loopMs,
     jitlessLoopMs: jitless.result && jitless.result.loopMs,
-    startup: Object.fromEntries(results.filter((r) => r.result && r.result.titleMs).map((r) => [r.result.edition, { launcherMs: r.result.launcherMs, playToTitleMs: r.result.titleMs, renderer: r.result.info && r.result.info.renderer }])),
+    gcWithFlags: gcOn.result && gcOn.result.gc,
+    gcWithoutFlags: gcOff.result && gcOff.result.gc,
+    framesMiniWithoutFlags: noFlags.result && noFlags.result.info && noFlags.result.info.frames,
+    startup: Object.fromEntries(results.filter((r) => r.result && r.result.titleMs).map((r) => [r.result.edition, { launcherMs: r.result.launcherMs, playToTitleMs: r.result.titleMs, heapLimitMb: r.result.info && r.result.info.heapLimitMb, frames: r.result.info && r.result.info.frames, renderer: r.result.info && r.result.info.renderer }])),
     results,
 };
 fs.writeFileSync(path.join(OUTDIR, 'test-results.json'), JSON.stringify(summary, null, 2));
