@@ -69,6 +69,16 @@ export const ACHIEVEMENTS = [
     { id: 'stunt5', name: 'Airtime', desc: 'Land 5 stunt jumps', get: (A) => ((A.game.progress && A.game.progress.stunts) || []).length, goal: 5, fmt: fmtN },
 ];
 const BY_ID = new Map(ACHIEVEMENTS.map((a) => [a.id, a]));
+// (sbs-hd-activities) other pieces add their own achievements and statistics rows. Call
+// before a save is loaded (at install), so that a loaded save keeps what they unlocked.
+//   addAchievements([{ id, name, desc, get(A), goal, fmt }])   get(A): A.game is the game
+//   addStats((A, out) => out.push({ id, name, value }))
+const EXTRA_STATS = [];
+export function addAchievements(list) {
+    for (const a of list) { if (!a || !a.id || BY_ID.has(a.id)) continue; if (!a.fmt) a.fmt = fmtN; ACHIEVEMENTS.push(a); BY_ID.set(a.id, a); }
+}
+export function addStats(fn) { if (typeof fn === 'function') EXTRA_STATS.push(fn); }
+export const achFmt = { km: fmtKm, money: fmtMoney, n: fmtN, kmh: fmtKmh, time: fmtTime };
 // the running numbers kept in the save (all start at 0)
 const KEYS = ['walk', 'drive', 'fly', 'swim', 'top', 'crashes', 'earned', 'spent', 'escapes', 'escapes5', 'maxStars', 'maxHeat', 'busts'];
 
@@ -306,7 +316,12 @@ export class Achieve {
             { id: 'counties', name: 'Counties visited', value: `${this.countyCount()} of 4` },
             { id: 'props', name: 'Property owned', value: fmtN(d.props) },
             { id: 'time', name: 'Time played', value: fmtTime(g.playTime || 0) },
-        ];
+        ].concat(this.extraStats());
+    }
+    extraStats() {
+        const out = [];
+        for (const fn of EXTRA_STATS) { try { fn(this, out); } catch (e) { /* that piece is not ready */ } }
+        return out;
     }
     rows() {
         const u = this.st.u;

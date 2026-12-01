@@ -79,7 +79,8 @@ import { CATS } from '../ui/maps.js';
 import { flushSoftCages } from '../vehicles/cage.js';
 import { installSlowMo } from './slowmo.js';     // SLOW-MOTION MOMENTS (round 9)
 import { installCrewCall } from './crewcall.js'; // CREW HEIST CALLS and labels (round 9)
-import { installAchieve } from './achieve.js';    // SBS r14 ACHIEVEMENTS: statistics and achievements (achieve.js)
+import { installAchieve } from './achieve.js';
+import { installHdActivities } from './hdact/index.js';   // sbs-hd-activities: side jobs, customs, property income (hdact/)    // SBS r14 ACHIEVEMENTS: statistics and achievements (achieve.js)
 import { threads } from '../core/threads.js';     // PERF r12: the background threads' report (core/threads.js)
 import { installStory } from './story/index.js'; // WAVE C STORY: chapters after Last Light and the final heist (sbs-c1-story)
 import { miniOff, MINI } from '../core/edition.js';
@@ -365,6 +366,7 @@ export class Game {
         // ---- end WAVE C STORY
         if (!miniOff('streetevents')) installStreetEvents(this); // SBS r11: street events and reputation (events/; after the jobs, phone, social and stores it hooks into)
         installHeat(this);        // SBS r12 POLICE HEAT: heat per county and investigations (heat.js; after the crimes, missions, phone, business and street events it hooks into)
+        if (!MINI) installHdActivities(this);   // sbs-hd-activities: courier, street-racing ladder, job summaries, Performance tab and nitrous, rent and inspections (hdact/; not in Mini)
         if (!MINI) installAchieve(this);     // SBS r14 ACHIEVEMENTS: statistics, achievements, their screens (achieve.js; after everything it reads; not in Mini)
         if (MINI) installMiniEdge(this);    // sbs-mini: the edge of the island's sea (miniedge.js)
         // (round 15, the Mini edition: no police helicopter, one fixed midday, the page marked for its CSS (no big map))

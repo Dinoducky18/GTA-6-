@@ -226,6 +226,9 @@ export class BodyShop {
         this.perfName = 'bodyshop';
         this.shops = [];
         this.tab = 'paint';
+        // (sbs-hd-activities) more tabs from other pieces: { tab, name, page(shop), capture(car, base), cart(base, draft) -> [[key, label, price]],
+        // owns(key), get(key, st), put(key, raw, draft), apply(car, st), buy(car, draft, cfg), focus(key) -> 'front' | 'rear' | 'side' | 'top' }
+        this.ext = [];
         this.t = 0;
         this.yaw = 0.7; this.yawGoal = null; this.idle = 0; this.drag = null;
         game.ui.mapCategory('bodyshop', { name: 'Body shops', kind: KIND, color: COLOR, icon: 'spray', draw: (c) => {
@@ -366,7 +369,10 @@ export class BodyShop {
     applyState(car, st) {
         setFinish(car.material, st.finish || 'metallic', st.paint);
         this.dress(car, st.look);
+        for (const x of this.ext) if (x.apply) { try { x.apply(car, st, this); } catch (e) { console.warn('bodyshop ext', e); } }
     }
+    tabs() { const g = TABS.filter((t) => t[0] !== 'guns'); for (const x of this.ext) g.push([x.tab, x.name]); g.push(TABS.find((t) => t[0] === 'guns')); return g; }
+    extOf(k) { for (const x of this.ext) if (x.owns && x.owns(k)) return x; return null; }
     neonLevel(car, night) { neonLevel(car, night); }
 
     // ------------------------------------------------------------------ the screen
@@ -428,6 +434,7 @@ export class BodyShop {
             const paint = car.material.userData.uPaint.value.getHex();
             this.base = { paint, finish: car.material.userData.finish || 'metallic', look: cleanLook(car.look) || cleanLook(LOOK0) };
             if (cfg && cfg.look) this.base.look = cleanLook(cfg.look);
+            for (const x of this.ext) if (x.capture) x.capture(car, this.base, cfg);
             this.draft = JSON.parse(JSON.stringify(this.base));
             this.hsv = toHsv(this.draft.paint);
             this.tab = this.tab === 'guns' ? 'paint' : this.tab;
@@ -473,13 +480,15 @@ export class BodyShop {
             out.push([k, LABEL[k], price]);
         }
         for (const s of KIT_SLOTS) if (d.look.kit[s.key] !== b.look.kit[s.key]) out.push(['kit.' + s.key, `${s.name}: ${s.opts.find((o) => o[0] === d.look.kit[s.key])[1]}`, kitPrice(s.key, d.look.kit[s.key])]);
+        for (const x of this.ext) if (x.cart) for (const it of x.cart(b, d, this)) out.push(it);
         return out;
     }
     total() { return this.cart().reduce((a, c) => a + c[2], 0); }
 
     render(keepFocus) {
         const g = this.game, car = this.car;
-        const tabs = car ? TABS : TABS.filter((t) => t[0] === 'guns');
+        const tabs = car ? this.tabs() : TABS.filter((t) => t[0] === 'guns');
+        const ext = car ? this.ext.find((x) => x.tab === this.tab) : null;
         this.tabsEl.innerHTML = tabs.map(([id, n]) => `<button data-do="tab" data-v="${id}" class="${this.tab === id ? 'on' : ''}">${n}</button>`).join('');
         let h = '';
         if (this.tab === 'guns') h = this.pageGuns();
@@ -487,6 +496,7 @@ export class BodyShop {
         else if (this.tab === 'wrap') h = this.pageWrap();
         else if (this.tab === 'kit') h = this.pageKit();
         else if (this.tab === 'extras') h = this.pageExtras();
+        else if (ext) h = ext.page(this);
         else h = this.pageInside();
         const top = this.body.scrollTop;
         this.body.innerHTML = h;
@@ -532,11 +542,15 @@ export class BodyShop {
     }
     group(title, inner, note = '') { return `<div class="group"><h3>${title}${note ? ` <small>${note}</small>` : ''}</h3>${inner}</div>`; }
     get(k, st = this.draft) {
+        const x = this.extOf(k);
+        if (x) return x.get(k, st);
         if (k === 'paint' || k === 'finish') return st[k];
         if (k.startsWith('kit.')) return st.look.kit[k.slice(4)];
         return st.look[k];
     }
     put(k, raw) {
+        const x = this.extOf(k);
+        if (x) { x.put(k, raw, this.draft); return; }
         let v = raw;
         if (raw === 'null') v = null;
         else if (['paint', 'paint2', 'pearl', 'stripeCol', 'livA', 'livB', 'grilleCol', 'mirrors', 'neon', 'trim', 'ride', 'wheel', 'livNum'].includes(k)) v = Number(raw);
@@ -692,7 +706,8 @@ export class BodyShop {
         } else this.show();
     }
     focusOn(k) {
-        const f = FOCUS[FOCUS_OF[k]];
+        const x = this.extOf(k);
+        const f = FOCUS[(x && x.focus ? x.focus(k) : null) || FOCUS_OF[k]];
         if (f) { this.yawGoal = f[0]; this.camH = f[1]; this.idle = 0; }
     }
     foot(what) {
@@ -728,6 +743,7 @@ export class BodyShop {
         g.carConfig.paint = this.draft.paint;
         g.carConfig.finish = this.draft.finish;
         g.carConfig.look = JSON.parse(JSON.stringify(this.draft.look));
+        for (const x of this.ext) if (x.buy) x.buy(car, this.draft, g.carConfig, this);
         const hot = g.police && g.police.wanted > 0 && items.some((x) => x[0] === 'paint');
         if (hot) {
             const P = g.police;
