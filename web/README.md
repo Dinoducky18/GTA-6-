@@ -1451,6 +1451,30 @@ posters and graffiti: one instanced draw call within 30 / 40 / 50 m at Medium / 
 Detail normals on roads, pavements, ground and walls fade out by 30-50 m (full build). Everything that changes fades.
 `node web/test/upscale.mjs --mode measure|look` measures and photographs it (`web/test/shots/r9-detail/`).
 
+### Round 19: surfaces (`world/pbr/surfq.js`, `world/foliage.js`, `test/r19shots.mjs`, `REPORT-sbs-r19-surfaces.md`)
+
+Full and Light at Medium and up (and the desktop HD edition, as Full Ultra); Low, Very low and the Mini edition keep
+their look. Every switch is a uniform: nothing is compiled in play.
+- **Anti-repetition**: hex-tile sampling (each hexagonal cell reads the texture shifted and turned its own way, sharp
+  blends, cells under 2 % not read) on the natural ground at High and Ultra, and on the asphalt and farm tracks at Ultra.
+- **Walls**: each building its own age (grime, leaks, damp, rust from 0.35 to 1.65 times the usual), rising damp with a
+  wavy tide line at the foot, rust stains under the painted air-conditioning units and downpipe brackets, slow tone
+  patches on long walls, and **rain on the walls** (darker and glossier as they soak, in running streaks, the foot
+  splashed): Medium and up.
+- **Decals** (`world/decals.js`, atlas now 4 x 6): storm drains at the kerb, grime along the gutters, sealed-crack lines
+  on the asphalt, litter, utility covers, stickers and a fourth poster, placed by the same per-chunk rules (cap 900).
+- **Trees and grass** (`world/foliage.js`): every tree its own green (the far tree cards compute the same), Miami's dry
+  season and a chosen temperate autumn as a tint, leaf flutter in the wind; gusts that roll across the lawns and drier
+  patches in the dry season; a wider, denser grass patch in the HD edition.
+- **Signs**: anisotropic filtering of the sign and shop-board atlases by level (8 at Medium, 16 at High and Ultra, clamped
+  to the device); the HD edition keeps shop boards at full 1024 x 128.
+- **Cars**: flake size and tilt per finish, two new finishes (candy, metal flake) in the garage and body shop, dirt that
+  runs in streaks in the rain.
+- **People**: casual jobs re-dyed at spawn from their own and a wider palette, now and then dyed hair on the young, a walk
+  of the moment (strolling, hurrying, eyes on the phone). No new draw calls.
+`node --import ./web/test/lib/three-node.mjs web/test/r19surfaces.test.mjs` checks the tables;
+`NH_HTML=<file> node web/test/r19shots.mjs --quality medium --prefix after` takes the six fixed views.
+
 ### Materials: the shared lighting chunk
 
 `render/pbr.glsl.js`: Cook-Torrance (GGX, height-correlated Smith, Schlick), metal /

@@ -49,8 +49,8 @@ try {
     const base = await measure();
     if (arg('shot')) await page.screenshot({ path: arg('shot') });
     if (arg('only') === 'shot') { await browser.close(); process.exit(0); }
-    const info = await page.evaluate(() => { const g = window.__NH, i = g.renderer.info; return { calls: i.render.calls, tris: i.render.triangles, w: g.renderer.domElement.width, h: g.renderer.domElement.height, programs: i.programs ? i.programs.length : 0, textures: i.memory.textures, facade: g.world.city.buildings ? g.world.city.buildings.material.name || g.world.city.buildings.material.type : '?' }; });
-    console.log(`[r15gpu] ${path.basename(html)} ${quality}: ${base.toFixed(0)} ms a frame, ${info.calls} draw calls, ${Math.round(info.tris / 1000)}k triangles, ${info.programs} programs, ${info.textures} textures, canvas ${info.w} x ${info.h}, facade ${info.facade}`);
+    const info = await page.evaluate(() => { const g = window.__NH, i = g.renderer.info; return { calls: i.render.calls, tris: i.render.triangles, w: g.renderer.domElement.width, h: g.renderer.domElement.height, programs: i.programs ? i.programs.length : 0, textures: i.memory.textures, facade: g.world.city.buildings ? g.world.city.buildings.material.name || g.world.city.buildings.material.type : '?', mem: g.renderer.gpuMem ? g.renderer.gpuMem.total() : 0, heap: performance.memory ? performance.memory.usedJSHeapSize : 0 }; });
+    console.log(`[r15gpu] ${path.basename(html)} ${quality}: ${base.toFixed(0)} ms a frame, ${info.calls} draw calls, ${Math.round(info.tris / 1000)}k triangles, ${info.programs} programs, ${info.textures} textures, canvas ${info.w} x ${info.h}, facade ${info.facade}, graphics memory ${(info.mem / 1048576).toFixed(1)} MB (ledger), heap ${(info.heap / 1048576).toFixed(0)} MB`);      // (round 19: memory)
     if (arg('only') === 'base') { await browser.close(); process.exit(0); }
     // the kinds of visible objects
     await page.evaluate(() => {
