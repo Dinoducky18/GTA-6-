@@ -154,7 +154,19 @@ All run one browser at a time with `NH_HTML=<file> timeout 2400 node web/test/<t
 
 | # | Test | Build | Exit code | Result |
 | --- | --- | --- | --- | --- |
-RESULTS_TABLE
+| 9.0.1 | `heli_fly.mjs` (new) | lite | 0 | 27 of 27 checks passed |
+| 9.0.2 | `plane.mjs` (new) | lite | 0 | 11 of 11 checks passed |
+| 9.0.3 | `boats.mjs` (new) | lite | 0 | 17 of 17 checks passed |
+| 9.0.4 | `boot.mjs` | Full | 0 | Passed |
+| 9.0.5 | `boot.mjs` | Light | 0 | Passed |
+| 9.0.6 | `boot.mjs` | Mini | 0 | Passed (nothing of this piece installed) |
+| 9.0.7 | `reload.mjs` | lite | 0 | Passed |
+| 9.0.8 | `minigun.mjs` | lite | 0 | Passed |
+| 9.0.9 | `heists.mjs` | lite | 0 | 8 of 8 checks passed |
+| 9.0.10 | `finale.mjs` (updated: expects "By helicopter" to be offered) | lite | 0 | 4 of 4 checks passed; the tunnel/helicopter plan now plays through as a helicopter getaway |
+| 9.0.11 | `heli.mjs` (the police helicopter being shot down) | lite | 0 | Passed |
+
+Note: in this container the Full and Light builds were made without the downloaded photo textures ("no assets"); the vehicle models (including the helicopter) are embedded in every build and were used by the tests.
 
 ### 9.1 What the new tests check
 
