@@ -6,7 +6,7 @@
 | Branch | `sbs-r16-gpuload` (based on `main`, commit `d2cd9be`) |
 | Test machine | No graphics card (Chromium draws in software, "SwiftShader"), 4 processor threads, 15 GB memory |
 | Time box | About 5 hours |
-| Overall status | @@STATUS@@ |
+| Overall status | Done. All seven items are in. Measured on this machine: about **30 % less drawing work** on Mini and at Low / Very low in Light and Full (Full Low −34 %); Medium −9 %; High unchanged within the noise, with its look unchanged. All twelve required tests pass (exit 0). Open points in 10.0 |
 
 ---
 
@@ -46,7 +46,7 @@
 | --- | --- | --- |
 | 4.1 | No graphics card | Graphics cost is estimated (3.1) |
 | 4.2 | One browser at a time, slow software drawing | Each measured view takes 2–10 minutes |
-| 4.3 | The Full build's assets are converted here from the downloads (texture compression to KTX2 takes about a minute per texture on one processor thread) | @@FULLNOTE@@ |
+| 4.3 | The Full build's assets are converted here from the downloads (texture compression to KTX2 takes about a minute per texture on one processor thread) | The Full build was ready late in the round (about 80 minutes of conversion), so Full has fewer measured views (7.1.9) |
 | 4.4 | Do not touch the people / vehicle animation loops (other session) | The only new per-frame system (the blob shadows, 5.4) only reads positions |
 
 ## 5.0 What changed
@@ -134,7 +134,8 @@ Software-drawn frame time from a fixed view (`web/test/r15gpu.mjs`, 960 × 540, 
 | 7.1.6 | Light, Medium, above Downtown | 2,264 | 2,067 | −9 % (look unchanged) | 346 → 345 | 156 → 159 |
 | 7.1.7 | Light, High, above Downtown (three runs each) | 2,407 / 2,522 / 2,306 | 2,580 / 2,429 / 3,101 | **No measurable change** (within this machine's noise; median +7 %) `(Needs Discussion)` | 380–386 → 377–391 | 158 → 161 |
 | 7.1.8 | Light, High, street | 1,878 | 1,908 | Same (+2 %, noise) | 388 → 385 | 157 → 160 |
-| 7.1.9 | Full, Low and High | @@FULL@@ | | | | |
+| 7.1.9 | Full, Low, above Downtown | 1,538 | 1,021 | **−34 %** | 289 → 289 | 142 → 145 |
+| 7.1.10a | Full, High, above Downtown (one run each) | 2,554 | 2,444 | −4 % (within noise; look unchanged) | 393 → 390 | 171 → 174 |
 
 | # | Reading the table |
 | --- | --- |
@@ -187,7 +188,19 @@ Run on the final code, one browser at a time: `NH_HTML=<file> timeout 2400 node 
 
 | # | Test | Edition (file) | Exit code | Time | Note |
 | --- | --- | --- | --- | --- | --- |
-@@TESTS@@
+| 8.1 | `boot.mjs` | Full (109 MB) | 0 | 81 s | title screen reached |
+| 8.2 | `boot.mjs` | Light (25.7 MB) | 0 | 80 s | title screen reached |
+| 8.3 | `boot.mjs` | Mini (14.0 MB) | 0 | 24 s | title screen reached |
+| 8.4 | `minigun.mjs` | lite | 0 | 378 s | 50,000 rpm, .50 BMG, at 5 and 50 frames a second |
+| 8.5 | `reload.mjs` | lite | 0 | 420 s | save and continue |
+| 8.6 | `heists.mjs` | lite | 0 | 325 s |  |
+| 8.7 | `stores.mjs` | lite | 0 | 134 s |  |
+| 8.8 | `crew_skills.mjs` | lite | 0 | 193 s |  |
+| 8.9 | `map.mjs` | lite | 0 | 224 s |  |
+| 8.10 | `achievements.mjs` | lite | 0 | 365 s |  |
+| 8.11 | `mini.mjs` | Mini | 0 | 65 s |  |
+| 8.12 | `reload.mjs` | Mini | 0 | 227 s |  |
+| 8.13 | `stores.mjs` | Mini | not run | — | fails by design (brand stores do not fit the 1 km map) |
 
 Old saves: nothing in the save format changed this round (the new choice `q.plain` is worked out from the quality level, not stored); `reload.mjs` passes on lite and Mini.
 
