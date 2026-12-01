@@ -608,12 +608,18 @@ async function renderLoop(A, k, OAC) {
         later: (fn) => fn(), buffer: buf, distCurve: (kk) => A.distCurve(kk), now: () => 0, track() {},
     };
     const R = new Radio(stub);
+    await idleMoment();
     R.r = rng32(st.seed);
     R.bus.gain.value = st.level;
     R.echo.delayTime.value = spb * 3;
     let from = 128;
     if (st.song) { R.band.switchTo(st); from = R.band.loopStep(st); }
-    for (let s = 0; s < steps; s++) R.playStep(st, from + s, 0.01 + s * spb, spb);
+    // (r15 polish: the notes are laid out eight steps at a time, each lot at a quiet moment of the main thread:
+    // all 64 at once was a 25-30 ms task in play; nothing is rendered before startRendering, so nothing changes)
+    for (let s = 0; s < steps; s++) {
+        if (s > 0 && s % 8 === 0) await idleMoment();
+        R.playStep(st, from + s, 0.01 + s * spb, spb);
+    }
     const r = (await c.startRendering()).getChannelData(0);
     const out = A.ctx.createBuffer(1, n, sr), d = out.getChannelData(0);
     d.set(r.subarray(0, n));

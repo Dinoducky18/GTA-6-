@@ -30,6 +30,7 @@ export class FarCull {
         if (--this.wait > 0) return;
         this.wait = 12;
         this.culled = 0;
+        this.pass = (this.pass || 0) + 1;
         for (const g of this.groups) for (const o of g.children) this.judge(o, camPos, limit);
         for (const fn of this.lists) {
             const list = fn();
@@ -75,6 +76,10 @@ export class FarCull {
         const far = d > limit;
         if (far) this.culled++;
         if (far === !!o.userData.farOff && !far) return;
+        // (r15 polish: one already left out is gone over again only every eighth pass, about every 1.6 s: the parts
+        // that may have been added since are found then. Going over every far object's parts every pass was up to
+        // 10 ms a pass with many far objects)
+        if (far && o.userData.farOff && (this.pass & 7) !== 0) return;
         o.userData.farOff = far;
         // (every pass for a culled object: parts may have been added since)
         o.traverse((m) => { if (m.isMesh || m.isLine || m.isPoints || m.isSprite) { if (far) m.layers.disable(0); else m.layers.enable(0); } });
