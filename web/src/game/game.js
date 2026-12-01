@@ -72,7 +72,8 @@ import { installStreetEvents } from './events/index.js';   // SBS r11 street eve
 import { installStyle } from './style.js';
 import { installClothLogos } from './clothlogos.js';
 import { installPadUi } from '../ui/padui.js';      // ROUND 12 CONTROLLER      // ROUND 12 LOGOS: brand logos on worn clothes       // clothes shops, barbers, tattoo parlours; what the four own and wear
-import { installMapPlaces } from './mapplaces.js';   // round 14: hospitals and police stations on the maps (mapplaces.js)
+import { installMapPlaces } from './mapplaces.js';
+import { installHDSites } from './hdsites.js';   // (HD map) markers and hooks for the new land's things to do (hdsites.js; HD only)   // round 14: hospitals and police stations on the maps (mapplaces.js)
 import { installStores } from './stores.js';     // the real stores: Walmart, Target, Publix, Best Buy ... (stores.js, data/chains.js)
 import { installSocial } from './social/social.js';     // viral clips, the feed, fame, the news
 import { CATS } from '../ui/maps.js';
@@ -338,6 +339,7 @@ export class Game {
         if (!MINI) installClothLogos(this);  // ROUND 12 LOGOS: brand logos on what people wear (clothlogos.js; not in Mini)
         installStores(this);      // the real stores and their catalogues (stores.js)
         installMapPlaces(this);   // round 14: hospitals and police stations on the maps (mapplaces.js)
+        installHDSites(this);     // (HD map) the new land's markers (hdsites.js; does nothing outside HD)
         if (!MINI) installGlass(this);       // windows that crack and shatter (glass.js; not in the Mini edition)
         installDeaths(this);      // dying by cause, taking cover from gunfire (deaths.js)
         if (!MINI) installRagdolls(this);    // bullets and blasts push the bodies that fall (ragdollhooks.js; Mini: a plain fall)

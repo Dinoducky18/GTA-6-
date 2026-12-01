@@ -1879,6 +1879,18 @@ same either way (`same`), and the tuner (`tune`). The numbers are in `REPORT-sbs
   (`src/core/edition.js`); the other editions are unchanged. On 4 GB of memory or less, or on a Chromebook, the
   full and Light editions name the Mini file. About 530 MB for the game tab after two minutes of driving
   (Chrome's own footprint; `test/mem_edition.mjs`, `test/mini.mjs`, `REPORT-sbs-mini.md`).
+- **The HD map (sbs-hd-map).** For the desktop-only HD edition (`window.__NH_EDITION === 'hd'`, built on another
+  branch; until then the Full or lite file opened with `?hd=1` in its address is HD too: `isHD()` in
+  `src/core/edition.js`): about 89 km² of new land south of the Miami quarter (+56 %), across a 500 m channel,
+  joined by the Banyan Bridge and the Sunrise Causeway (`src/world/hd/hdplan.js`, `hdcontent.js`). More of Miami
+  (Calle Verde, Lumen Yards, the Banyan Financial District, Coquina Grove with its marina and finger canals,
+  Grove Village, Palmetto Beach on a barrier island), suburbs (Brisa Park, Westwind), and countryside: Sawtooth
+  Field (an airport with a 1.8 km runway, terminal, tower, hangars and a helipad), Redbank Farms, Sugarloaf Plains,
+  Saltgrass Flats, the town of Orange Hollow, Tallow Lake with its cabins and jetties, Hammock Woods; the Sunrise
+  Motorway and the Palmetto Parkway. Roads, traffic, GPS, both maps, streaming, saves, things to do, stores and
+  shops cover it; markers and hooks for new activities are in `src/game/hdsites.js` (`game.hdSites.on(kind, fn)`).
+  Every place of the old map keeps its id and position in HD, and without HD nothing changes
+  (`test/hdmap.mjs`, `test/mem_hd.mjs`, `REPORT-sbs-hd-map.md`).
 - **Sharper main surfaces** (full edition only): the roads, pavements, the main brick, the grass and
   the tinted facades (`hero` and `hero2` sets, plaster, concrete, painted brick) are stored as UASTC
   instead of ETC1S (`web/tools/assets.config.mjs` `full.uastc`): the same memory on the graphics card,

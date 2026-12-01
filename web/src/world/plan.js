@@ -224,7 +224,9 @@ if (HD) HIGHWAYS.push(...HD_HIGHWAYS.filter((h) => h.ew).map((h) => ({ name: h.n
 const hwyOn = (h, along) => h.j0 === undefined || (along >= h.j0 && along < h.j1);
 const HWY_EW = new Set(HIGHWAYS.filter((h) => h.ew).map((h) => h.idx));
 const HWY_NS = new Set(HIGHWAYS.filter((h) => !h.ew && h.j0 === undefined).map((h) => h.idx));
-const isHwy = (eastWest, idx, along) => (eastWest ? HWY_EW.has(idx) : HWY_NS.has(idx) || (idx === US41.idx && hwyOn(US41, along))) || (HD && !!hdHwy(eastWest, idx, along));
+// (HD map: Route 3 and Route 27 end where the new land begins; its own highways are hdHwy's)
+const HD_J0 = Math.floor((HDZ.z0 - GRID.z0) / GRID.pitch);
+const isHwy = (eastWest, idx, along) => (eastWest ? HWY_EW.has(idx) : (HWY_NS.has(idx) && !(HD && along >= HD_J0)) || (idx === US41.idx && hwyOn(US41, along))) || (HD && !!hdHwy(eastWest, idx, along));
 export const SWAMP_KINDS = new Set(['glades', 'cypress', 'mangrove']);
 
 // Which lattice lines carry a road in a district of each kind. (ew: the line runs east-west.)
@@ -944,7 +946,7 @@ export class Plan {
         const inAirport = (x, z) => { for (const A of AIRPORTS) if (Math.abs(x - A.x) < A.len / 2 + 120 && Math.abs(z - A.z) < A.b - 20) return true; return false; };
         const inPark = (x, z) => (x - PARK.x) ** 2 + (z - PARK.z) ** 2 < (PARK.r - 10) ** 2;
         const inQuarry = (x, z) => (x - QUARRY.x) ** 2 + (z - QUARRY.z) ** 2 < (QUARRY.r + 30) ** 2;
-        const onHwy = (i, j) => HWY_EW.has(j) || HWY_NS.has(i) || (i === US41.idx && j >= US41.j0 && j <= US41.j1);
+        const onHwy = (i, j) => HWY_EW.has(j) || (HWY_NS.has(i) && !(HD && j >= HD_J0)) || (i === US41.idx && j >= US41.j0 && j <= US41.j1) || (HD && !!(hdHwy(false, i, j) || hdHwy(true, j, i)));
         const tryEdge = (i0, j0, i1, j1, eastWest) => {
             const a = j0 * nx + i0, b = j1 * nx + i1;
             const x0 = lx[a], z0 = lz[a], x1 = lx[b], z1 = lz[b];
