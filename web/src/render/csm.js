@@ -45,6 +45,29 @@ const CSM_PARS = /* glsl */`
 			s += wx[ i ] * wy[ j ] * step( c.z, unpackRGBAToDepth( texture2D( map, uv + vec2( float( i - 1 ), float( j - 1 ) ) * t ) ) );
 		return s * 0.25;
 	}
+	// (round 19) softer edges at High and Ultra (the light's shadow radius above 0, in texels): a PCSS-style filter. A
+	// blocker search in a small disc says how far the caster is above the receiver; the edge is then filtered over a
+	// disc that grows with that distance (a post's shadow sharp at its foot and soft at its top), 12 taps turned per pixel
+	float nhShadowSoft( sampler2D map, vec2 size, vec3 c, float radius ) {
+		vec2 t = 1.0 / size;
+		float a0 = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2831853;
+		float bsum = 0.0, bn = 0.0;
+		for ( int i = 0; i < 6; i ++ ) {
+			float fi = float( i ) + 0.5, r = sqrt( fi / 6.0 ) * radius * 2.0, a = fi * 2.399963 + a0;
+			float d = unpackRGBAToDepth( texture2D( map, c.xy + vec2( cos( a ), sin( a ) ) * r * t ) );
+			if ( d < c.z ) { bsum += d; bn += 1.0; }
+		}
+		if ( bn < 0.5 ) return 1.0;
+		float pen = clamp( ( c.z - bsum / bn ) * 220.0, 0.0, 1.0 );
+		float rad = mix( 1.0, radius, pen );
+		if ( rad < 1.3 ) return nhShadowTent( map, size, c );
+		float s = 0.0;
+		for ( int i = 0; i < 12; i ++ ) {
+			float fi = float( i ) + 0.5, r = sqrt( fi / 12.0 ) * rad, a = fi * 2.399963 + a0 + 1.3;
+			s += step( c.z, unpackRGBAToDepth( texture2D( map, c.xy + vec2( cos( a ), sin( a ) ) * r * t ) ) );
+		}
+		return s / 12.0;
+	}
 	// 1 well inside the cascade, 0 at its border
 	float nhCascadeWeight( vec3 c ) {
 		vec2 e = 1.0 - abs( c.xy * 2.0 - 1.0 );
@@ -66,7 +89,7 @@ const CSM_PARS = /* glsl */`
 			}
 			if ( w1 > 0.0 ) rest = mix( rest, nhShadowTent( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, c1 ), w1 );
 		}
-		if ( w0 > 0.0 ) rest = mix( rest, nhShadowTent( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, c0 ), w0 );
+		if ( w0 > 0.0 ) rest = mix( rest, directionalLightShadows[ 0 ].shadowRadius > 0.5 ? nhShadowSoft( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, c0, directionalLightShadows[ 0 ].shadowRadius ) : nhShadowTent( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, c0 ), w0 );
 		return mix( 1.0, rest, directionalLightShadows[ 0 ].shadowIntensity );
 	}
 #endif
@@ -150,7 +173,9 @@ export class Csm {
 
     // cascades 1..3 (0: none drawn), the distance shadows reach, the map sizes, how
     // often the last cascade in use is redrawn.
-    configure({ cascades, shadowFar, shadowSize, shadowEvery }) {
+    configure({ cascades, shadowFar, shadowSize, shadowEvery, softShadow }) {
+        // (round 19) the near cascade's soft edges (nhShadowSoft): the widest blur in texels, 0 for the tent filter
+        if (softShadow !== undefined) this.sun.shadow.radius = softShadow > 0 ? 2 + 4 * softShadow : 0;
         if (cascades !== undefined) this.count = Math.max(0, Math.min(3, cascades));
         if (shadowFar) this.far = shadowFar;
         if (shadowSize) this.sizes = shadowSize.slice(0, 3);

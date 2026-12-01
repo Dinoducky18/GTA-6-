@@ -10,7 +10,7 @@
 //   2. two blur passes (across, then down) that weigh each tap by how close its depth is
 //      to the centre's: the pattern goes, edges stay.
 //   3. the final pass (grade.js) reads it with a depth-aware upsample to full resolution.
-// The target holds occlusion in red and the linear depth (distance / far) in green.
+// The target holds occlusion in red, the linear depth (distance / far) in green and (round 19) the contact shadows in blue.
 
 import * as THREE from 'three';
 import { Target } from './fsq.js';
@@ -30,12 +30,31 @@ uniform vec2 uTexel;        // one pixel of this pass in vUv units
 uniform float uRadius; uniform int uSamples; uniform float uFar;
 uniform vec3 uNear;         // (round 9) short-range occlusion near the camera: samples (0 off), up to this distance (m), radius (m)
 uniform float uSpin;        // (round 9) the pattern turned per frame where temporal upscaling averages it (0 otherwise)
+uniform vec4 uSun;          // (round 19) contact shadows: the direction to the sun in view space (xyz), samples (w, 0 off)
+// (round 19) contact shadows: a short walk from the point towards the sun through the depth buffer; something just in
+// front of the walk (a wheel, a kerb, a foot, a window sill) shades the point. 1 lit, 0 shaded. Near the camera only.
+float contactShadow(vec3 p, vec3 n, float dist, float noise) {
+    if (uSun.w < 0.5 || dist > 45.0 || dot(n, uSun.xyz) < 0.02) return 1.0;
+    float len = 0.35 + dist * 0.012, sh = 0.0;
+    vec3 start = p + n * (0.02 + dist * 0.002);
+    for (int i = 0; i < 12; i++) {
+        if (float(i) >= uSun.w) break;
+        float t = (float(i) + noise) / uSun.w * len;
+        vec3 q = start + uSun.xyz * t;
+        vec2 suv = (q.xy * uProj.xy / -q.z) * 0.5 + 0.5;
+        if (suv.x < 0.0 || suv.y < 0.0 || suv.x > 1.0 || suv.y > 1.0) break;
+        float sd = linZ(rawDepth(suv));
+        float dz = -q.z - sd;
+        if (dz > 0.02 && dz < 0.4 + dist * 0.01) { sh = 1.0 - float(i) / uSun.w * 0.5; break; }
+    }
+    return 1.0 - sh * (1.0 - smoothstep(25.0, 45.0, dist));
+}
 void main() {
     float d = rawDepth(vUv);
-    if (d >= 0.99999) { o = vec4(1.0, 1.0, 0.0, 1.0); return; }
+    if (d >= 0.99999) { o = vec4(1.0, 1.0, 1.0, 1.0); return; }
     float dist = linZ(d);
     float zn = dist / uProj.w;
-    if (dist > uFar) { o = vec4(1.0, zn, 0.0, 1.0); return; }
+    if (dist > uFar) { o = vec4(1.0, zn, 1.0, 1.0); return; }
     vec3 p = posAt(vUv, dist);
     vec2 ex = vec2(uTexel.x, 0.0), ey = vec2(0.0, uTexel.y);
     vec3 px1 = posAt(vUv + ex, linZ(rawDepth(vUv + ex))), px0 = posAt(vUv - ex, linZ(rawDepth(vUv - ex)));
@@ -81,26 +100,26 @@ void main() {
         ao = min(ao, mix(1.0, aoN, 0.8 * (1.0 - smoothstep(uNear.y * 0.6, uNear.y, dist))));
     }
     ao = mix(1.0, ao, smoothstep(uFar, uFar * 0.55, dist));
-    o = vec4(ao, zn, 0.0, 1.0);
+    o = vec4(ao, zn, contactShadow(p, n, dist, noise), 1.0);
 }`;
 
 const BLUR_FRAG = /* glsl */`
 uniform sampler2D tAO; uniform vec4 uA; uniform vec2 uDir;
-vec2 tap(vec2 uv) { return texture(tAO, min(uv * uA.xy, uA.zw)).rg; }
+vec3 tap(vec2 uv) { return texture(tAO, min(uv * uA.xy, uA.zw)).rgb; }
 void main() {
-    vec2 c = tap(vUv);
-    if (c.g >= 0.9999) { o = vec4(1.0, c.g, 0.0, 1.0); return; }
-    float sum = c.r * 0.30, w = 0.30;
+    vec3 c = tap(vUv);
+    if (c.g >= 0.9999) { o = vec4(1.0, c.g, 1.0, 1.0); return; }
+    float sum = c.r * 0.30, w = 0.30, cs = c.b * 0.30;
     // a difference of 2 % of the distance (plus a few centimetres) is another surface
     float tol = 1.0 / (c.g * 0.02 + 0.00002);
     for (int i = 1; i <= 3; i++) {
         float k = i == 1 ? 0.22 : i == 2 ? 0.10 : 0.03;
         vec2 off = uDir * float(i);
-        vec2 a = tap(vUv + off), b = tap(vUv - off);
+        vec3 a = tap(vUv + off), b = tap(vUv - off);
         float wa = k * exp(-pow((a.g - c.g) * tol, 2.0)), wb = k * exp(-pow((b.g - c.g) * tol, 2.0));
-        sum += a.r * wa + b.r * wb; w += wa + wb;
+        sum += a.r * wa + b.r * wb; cs += a.b * wa + b.b * wb; w += wa + wb;
     }
-    o = vec4(sum / w, c.g, 0.0, 1.0);
+    o = vec4(sum / w, c.g, cs / w, 1.0);
 }`;
 
 export class Ssao {
@@ -117,15 +136,18 @@ export class Ssao {
         this.mSsao = fs.material('ssao', SSAO_FRAG, {
             tDepth: { value: null }, uD: { value: null }, uProj: { value: new THREE.Vector4() }, uTexel: { value: new THREE.Vector2() },
             uRadius: { value: this.radius }, uSamples: { value: 8 }, uFar: { value: this.far },
-            uNear: { value: new THREE.Vector3(0, 25, 0.18) }, uSpin: { value: 0 },
+            uNear: { value: new THREE.Vector3(0, 25, 0.18) }, uSpin: { value: 0 }, uSun: { value: new THREE.Vector4(0, 1, 0, 0) },
         });
+        this.sunSamples = 0;        // (round 19) contact shadow samples (0 off): render/pipeline.js from fx.sunContact
+        this.sunView = new THREE.Vector3(0, 1, 0);
         this.mBlur = fs.material('ssao blur', BLUR_FRAG, { tAO: { value: null }, uA: { value: null }, uDir: { value: new THREE.Vector2() } });
     }
 
     // Targets at half the (allocated) size of the scene.
     allocate(W, H) {
         this.release();
-        const o = { format: THREE.RGFormat, type: THREE.HalfFloatType, filter: THREE.NearestFilter };
+        // (round 19: RGBA; blue holds the contact shadows)
+        const o = { format: THREE.RGBAFormat, type: THREE.HalfFloatType, filter: THREE.NearestFilter };
         this.a = new Target('ssao', Math.ceil(W / 2), Math.ceil(H / 2), o);
         this.b = new Target('ssao blur', Math.ceil(W / 2), Math.ceil(H / 2), o);
     }
@@ -145,6 +167,7 @@ export class Ssao {
         u.uTexel.value.set(1 / a.w, 1 / a.h);
         u.uSamples.value = this.samples; u.uRadius.value = this.radius; u.uFar.value = this.far;
         u.uNear.value.x = this.near;
+        u.uSun.value.set(this.sunView.x, this.sunView.y, this.sunView.z, this.sunSamples);
         u.uSpin.value = this.spin ? ((this.frame++ * 0.618034) % 1) : 0;
         fs.draw(this.mSsao, a);
         const m = this.mBlur.uniforms;

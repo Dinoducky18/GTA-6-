@@ -1,6 +1,6 @@
 // Round 15 (polish): what the picture's cost is made of, on the software renderer.
 //
-//   NH_HTML=<file> node web/test/r15gpu.mjs [--nohud] [--quality high] [--view x,y,z,yaw,pitch] [--secs 4] [--shot out.png] [--only shot|base] [--w 640 --h 360] [--hour 22]
+//   NH_HTML=<file> node web/test/r15gpu.mjs [--nohud] [--quality high] [--view x,y,z,yaw,pitch] [--secs 4] [--shot out.png] [--only shot|base|passes] [--w 640 --h 360] [--hour 22]
 //
 // With no graphics card, Chromium draws in software (SwiftShader) and the time a frame takes is
 // mostly the time the "graphics chip" would spend: per pixel and per vertex. That makes it a rough
@@ -52,6 +52,8 @@ try {
     const info = await page.evaluate(() => { const g = window.__NH, i = g.renderer.info; return { calls: i.render.calls, tris: i.render.triangles, w: g.renderer.domElement.width, h: g.renderer.domElement.height, programs: i.programs ? i.programs.length : 0, textures: i.memory.textures, facade: g.world.city.buildings ? g.world.city.buildings.material.name || g.world.city.buildings.material.type : '?' }; });
     console.log(`[r15gpu] ${path.basename(html)} ${quality}: ${base.toFixed(0)} ms a frame, ${info.calls} draw calls, ${Math.round(info.tris / 1000)}k triangles, ${info.programs} programs, ${info.textures} textures, canvas ${info.w} x ${info.h}, facade ${info.facade}`);
     if (arg('only') === 'base') { await browser.close(); process.exit(0); }
+    // (round 19) --only passes: the passes only, no object kinds (quicker; the before/after table of REPORT-sbs-r19-render.md)
+    const passesOnly = arg('only') === 'passes';
     // the kinds of visible objects
     await page.evaluate(() => {
         // the kind of a drawn object: its material type, '+' when it changes its shader, and what it is (by its uniforms)
@@ -61,7 +63,7 @@ try {
             return `${m.type}${custom} ${what || (m.name || o.name || '').split(/[ (:#]/)[0]}`.trim();
         };
     });
-    const kinds = await page.evaluate(() => {
+    const kinds = passesOnly ? [] : await page.evaluate(() => {
         const keyOf = window.__keyOf;
         const g = window.__NH, by = new Map();
         const DEF = Object.getPrototypeOf(Object.getPrototypeOf(new (g.scene.constructor)())).onBeforeCompile;
@@ -95,7 +97,8 @@ try {
     rows.sort((a, b) => b[2] - a[2]);
     console.log('  hidden kind (objects): frame shorter by ms');
     for (const r of rows) console.log(`    ${r[0]} (${r[1]}): ${r[2].toFixed(1)}`);
-    for (const pass of ['shadows', 'ssao', 'bloom', 'taa', 'fxaa', 'refraction', 'exposure', 'reflection']) {
+    // (round 19: ssr, probes, volumetric (fog and light shafts), clusters (the night light budget) when the build has them)
+    for (const pass of ['shadows', 'ssao', 'bloom', 'taa', 'fxaa', 'refraction', 'exposure', 'reflection', 'ssr', 'volumetric', 'probes']) {
         const ok = await page.evaluate((p) => { const pl = window.__NH.post && window.__NH.post.pipeline; if (!pl || !pl.on[p]) return false; pl.on[p] = false; if (p === 'shadows') window.__NH.renderer.shadowMap.enabled = false; return true; }, pass);
         if (!ok) continue;
         const t = await measure();

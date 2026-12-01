@@ -138,6 +138,13 @@ export class Water {
             depthWrite: true,
             extensions: {},
         });
+        // (round 19) the sea's colour blends as before; its alpha in the scene target becomes 0, which the screen-space
+        // reflections (render/ssr.js) read as "the sea": they work its Fresnel out from the depth and reflect the
+        // buildings, boats and the shore in it
+        if (typeof window === 'undefined' || window.__NH_EDITION !== 'mini') {
+            Object.assign(this.mat, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+                blendEquationAlpha: THREE.AddEquation, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.ZeroFactor });
+        }
         const segs = quality.waterDetail;
         this.mesh = new THREE.Mesh(radialGrid(Math.round(segs * 0.6), segs, 1.5, 9000), this.mat);
         this.mesh.frustumCulled = false;

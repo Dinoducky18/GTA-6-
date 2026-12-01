@@ -26,8 +26,22 @@ import * as THREE from 'three';
 import { Target } from './fsq.js';
 
 // Settings, Picture, Upscaling: the share of the canvas's width and height the scene is drawn at.
-export const UPSCALE = { off: 0, quality: 0.77, balanced: 0.67, performance: 0.5 };
-export const UPSCALE_NAMES = { off: 'Off', quality: 'Quality (about 77 %)', balanced: 'Balanced (about 67 %)', performance: 'Performance (50 %)' };
+export const UPSCALE = { off: 0, quality: 0.77, balanced: 0.67, performance: 0.5, hq: 0.67, native: 1 };
+export const UPSCALE_NAMES = { off: 'Off', quality: 'Quality (about 77 %)', balanced: 'Balanced (about 67 %)', performance: 'Performance (50 %)', hq: 'Temporal HQ, FSR 2 style (about 67 %)', native: 'Native, temporal anti-aliasing (100 %)' };
+// (round 19) the tuning of the resolve, for every level (uQ):
+//   velocity-weighted history   the faster a pixel moves on screen, the more of the new frame it takes and the tighter its
+//                               history is clamped (no smear behind a turning car or a camera pan)
+//   reactive pixels             a pixel whose history lay far outside what is there now (sparks, muzzle flashes, smoke,
+//                               rain, a light switching) takes mostly the new frame: no ghost trails behind particles.
+//                               Particles write no depth, so the "mask" is worked out from the colour, per pixel
+// and the higher-quality mode (Settings, Upscaling: Temporal HQ or Native), FSR 2 style:
+//   reconstruction              the current samples weighed by a Lanczos-2 lobe (sharper than the Gaussian), its
+//                               overshoot clamped to the neighbours (no ringing)
+//   lock                        thin, high-contrast detail that stays put (wires, railings, window frames, far edges)
+//                               keeps its history longer and is clamped less: it no longer flickers or breaks up
+//   disocclusion                what was hidden last frame (by depth) or came from off screen starts from the new
+//                               frame at once
+//   a stronger contrast-adaptive sharpen after it (the Sharpness slider sets both)
 
 const RESOLVE_FRAG = /* glsl */`
 uniform sampler2D tCur; uniform vec2 uCurSize;          // the composited small picture, its used size in texels
@@ -37,6 +51,7 @@ uniform vec2 uOut;                                      // the canvas size
 uniform vec2 uJit;                                      // minus this frame's jitter, in small-picture texels
 uniform mat4 uInvProj; uniform mat4 uToPrev;            // clip -> view (this frame), view -> last frame's clip
 uniform vec4 uProj;                                     // near, far, reset (1: no history), clamp width
+uniform vec4 uQ;                                        // (round 19) HQ mode (1), reactive strength, velocity weight, lock strength
 float linZ(float d) { float n = uProj.x, f = uProj.y; return (2.0 * n * f) / (f + n - (d * 2.0 - 1.0) * (f - n)); }
 vec3 toYCoCg(vec3 c) { return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25))); }
 vec3 fromYCoCg(vec3 c) { return vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
@@ -65,22 +80,30 @@ void main() {
     ivec2 k0 = ivec2(floor(q));
     vec2 f = q - floor(q) - 0.5;
     // ---- the current samples round it: the new colour, its worth, the colour range
-    vec3 sum = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), mn = vec3(1e5), mx = vec3(-1e5);
+    vec3 sum = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), mn = vec3(1e5), mx = vec3(-1e5), rmn = vec3(1e5), rmx = vec3(0.0);
     float wsum = 0.0, wnear = 0.0, dmin = 1.0;
     float outPx = uOut.x / uCurSize.x;          // canvas pixels per small-picture texel
     for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
         ivec2 t = clamp(k0 + ivec2(i, j), ivec2(0), mxc);
         vec3 c = texelFetch(tCur, t, 0).rgb;
         vec2 d = f - vec2(float(i), float(j));
-        float w = exp(-2.29 * dot(d, d));
+        float w;
+        if (uQ.x > 0.5) {
+            // (HQ) Lanczos-2, the fitted polynomial FSR 2 uses: a sharper lobe with a small negative ring
+            float x2 = min(dot(d, d), 4.0);
+            float wa = 0.4 * x2 - 1.0, wb = 0.25 * x2 - 1.0;
+            w = (1.5625 * wa * wa - 0.5625) * wb * wb;
+        } else w = exp(-2.29 * dot(d, d));
         sum += c * w; wsum += w;
+        rmn = min(rmn, c); rmx = max(rmx, c);
         // (the nearest sample's distance in canvas pixels: a sample right on this pixel is worth most)
         wnear = max(wnear, exp(-2.29 * dot(d * outPx, d * outPx)));
         vec3 y = toYCoCg(c);
         m1 += y; m2 += y * y; mn = min(mn, y); mx = max(mx, y);
         if ((i == 0 || j == 0)) dmin = min(dmin, texelFetch(tDepth, t, 0).x);
     }
-    vec3 cur = sum / wsum;
+    vec3 cur = sum / max(wsum, 1e-3);
+    if (uQ.x > 0.5) cur = clamp(cur, rmn, rmx);
     float dc = texelFetch(tDepth, k0, 0).x;
     float zc = linZ(dc);
     // ---- where it was: the camera's motion, from the nearest depth round it (edges follow what is in front)
@@ -102,6 +125,15 @@ void main() {
     vec3 mean = m1 / 9.0, sd = sqrt(max(m2 / 9.0 - mean * mean, vec3(0.0)));
     float motion = length((uvH - vUv) * uOut);
     float g = uProj.w * mix(1.0, 0.75, smoothstep(2.0, 24.0, motion)) * mix(0.8, 1.0, valid);
+    // (round 19) velocity-weighted: fast-moving pixels are clamped tighter
+    g *= mix(1.0, 0.8, smoothstep(4.0, 20.0, motion) * uQ.z);
+    // (round 19, HQ) lock: thin, high-contrast detail that did not move (its luma close to the history's) is clamped less
+    float lock = 0.0;
+    if (uQ.x > 0.5 && valid > 0.5) {
+        float contrast = (mx.x - mn.x) / max(mean.x, 0.02);
+        lock = smoothstep(0.25, 0.8, contrast) * (1.0 - smoothstep(0.02, 0.09, abs(h.x - toYCoCg(cur).x) / max(mean.x, 0.04))) * (1.0 - smoothstep(0.5, 3.0, motion)) * uQ.w;
+        g *= 1.0 + 0.6 * lock;
+    }
     vec3 bmn = max(mn, mean - g * sd), bmx = min(mx, mean + g * sd);
     vec3 cc = 0.5 * (bmx + bmn), ext = 0.5 * (bmx - bmn) + 1e-4, dv = h - cc;
     vec3 a3 = abs(dv / ext);
@@ -110,7 +142,13 @@ void main() {
     vec3 hc = fromYCoCg(h);
     // ---- blend: the new sample's share by how near it fell; where the history did not fit, mostly new
     float a = mix(0.05, 0.25, wnear);
-    a = mix(0.55, a, valid);
+    a = mix(uQ.x > 0.5 && !inA ? 0.85 : 0.55, a, valid);
+    // (round 19) velocity weight: a moving pixel's history is worth less (sharper in motion)
+    a = mix(a, max(a, 0.3), smoothstep(2.0, 14.0, motion) * uQ.z);
+    // (round 19) reactive: the history was far outside what is here now (particles, flashes, lights): take the new frame
+    a = mix(a, max(a, 0.6), smoothstep(1.6, 4.0, sc) * uQ.y);
+    // (HQ) locked detail keeps more history
+    a *= 1.0 - 0.45 * lock;
     // (less flicker: bright pixels count less, Karis' weighting)
     float wc = a / (1.0 + max(cur.r, max(cur.g, cur.b))), wh = (1.0 - a) / (1.0 + max(hc.r, max(hc.g, hc.b)));
     vec3 res = (cur * wc + hc * wh) / (wc + wh);
@@ -128,8 +166,10 @@ export class Taa {
             tCur: { value: null }, uCurSize: { value: new THREE.Vector2(1, 1) }, tDepth: { value: null },
             tHist: { value: null }, uH: { value: new THREE.Vector4(1, 1, 1, 1) }, uOut: { value: new THREE.Vector2(1, 1) },
             uJit: { value: new THREE.Vector2() }, uInvProj: { value: new THREE.Matrix4() }, uToPrev: { value: new THREE.Matrix4() },
-            uProj: { value: new THREE.Vector4(0.3, 16000, 1, 1.15) },
+            uProj: { value: new THREE.Vector4(0.3, 16000, 1, 1.15) }, uQ: { value: new THREE.Vector4(0, 1, 1, 1) },
         });
+        this.hq = false;                   // (round 19) the higher-quality mode (Settings, Upscaling: Temporal HQ or Native)
+        this.tune = true;                  // (round 19) velocity weighting and reactive pixels
         this.share = 0;                    // the share of the canvas the scene is drawn at (0: off)
         this.index = 0;                    // the jitter phase
         this.jit = new THREE.Vector2();    // this frame's jitter, small-picture texels
@@ -190,6 +230,7 @@ export class Taa {
         u.uInvProj.value.copy(camera.projectionMatrixInverse);
         u.uToPrev.value.multiplyMatrices(this.prevVP, camera.matrixWorld);
         u.uProj.value.set(camera.near, camera.far, reset ? 1 : 0, 1.15);
+        u.uQ.value.set(this.hq ? 1 : 0, this.tune ? 1 : 0, this.tune ? 1 : 0, 1);
         this.fs.draw(this.mResolve, next);
         this.prevVP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
         this.flip = 1 - this.flip;

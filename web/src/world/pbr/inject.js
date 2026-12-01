@@ -27,9 +27,13 @@ export const SURF_GLSL = /* glsl */`
         uniform sampler2D uDet;
     #endif
     struct Surf { vec3 c; vec3 n; float r; float ao; };
+    // (round 19) the mip bias while the scene is drawn smaller than the screen (temporal upscaling): a sharper texture
+    // level, as many pixels' worth as the upscaler rebuilds (2^bias times the gradients; 0, unchanged, where not set)
+    uniform float uLodBias;
     float lum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
     // the colour of a set: the first NHERO sets live in their own, larger array
     vec3 surfCol(int layer, vec2 uv, vec2 dx, vec2 dy) {
+        float lk = exp2(uLodBias); dx *= lk; dy *= lk;
         if (layer < NHERO) return textureGrad(uSHero, vec3(uv, float(layer)), dx, dy).rgb;
         return textureGrad(uSCol, vec3(uv, float(layer - NHERO)), dx, dy).rgb;
     }
@@ -37,6 +41,7 @@ export const SURF_GLSL = /* glsl */`
         Surf s;
         s.c = surfCol(layer, uv, dx, dy);
         #ifdef PBR_NOR
+            float lk = exp2(uLodBias); dx *= lk; dy *= lk;
             vec3 at = vec3(uv, float(layer));
             // (SURF_CH: the two channels' places; 'ra' when the arrays are KTX2 without BC5)
             vec2 xy = textureGrad(uSNor, at, dx, dy).SURF_CH * 2.0 - 1.0;
@@ -67,6 +72,8 @@ let serial = 0;
 // (metres) everything drawn with these materials thins out by dither instead of ending
 // at an edge. world/city.js sets it from the streaming radius.
 export const FADE = { value: [1e6, 1e6 + 1] };
+// (round 19) the texture mip bias (negative: sharper) the pipeline sets while upscaling (world/pbr/post.js)
+export const LOD_BIAS = { value: 0 };
 
 // The uniforms every material that calls surf() needs.
 export function surfUniforms(P) {
@@ -92,6 +99,7 @@ export function pbrInject(mat, opts) {
     mat.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, opts.uniforms || {});
         sh.uniforms.uFade = FADE;
+        sh.uniforms.uLodBias = LOD_BIAS;
         sh.vertexShader = sh.vertexShader
             .replace('#include <common>', `#include <common>\n${defs}\nvarying vec3 vPW; varying vec3 vNW;\n${opts.vertDecl || ''}`)
             .replace('#include <project_vertex>', `#include <project_vertex>

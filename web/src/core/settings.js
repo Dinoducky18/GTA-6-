@@ -7,7 +7,13 @@
 // pixels for a difference few can see at this distance from the screen. The scene itself
 // is drawn below that (PASSES renderScale and pixels) and scaled up by the last pass.
 // (round 9: the shares of render/taa.js UPSCALE, kept here too so that this file imports nothing)
-export const UPSCALE_SHARE = { off: 0, quality: 0.77, balanced: 0.67, performance: 0.5 };
+export const UPSCALE_SHARE = { off: 0, quality: 0.77, balanced: 0.67, performance: 0.5, hq: 0.67, native: 1 };
+// (round 19) the upscaling choices that run the temporal resolve's higher-quality mode (render/taa.js: lock on thin
+// detail, disocclusion by depth and by motion, Lanczos-style reconstruction, a stronger final sharpen)
+export const UPSCALE_HQ = { hq: true, native: true };
+// (round 19) Settings, Picture, Colour: the looks (render/colorlut.js builds each as a 3D table the last pass reads)
+export const COLOR_PRESETS = ['natural', 'miami', 'film', 'vivid', 'noir'];
+export const COLOR_NAMES = { natural: 'Natural', miami: 'Warm "Miami"', film: 'Film', vivid: 'Vivid', noir: 'Noir (black and white)' };
 
 export const QUALITY = {
     // Very low: for weak integrated graphics (Intel HD 620 class). What is built into the
@@ -62,14 +68,32 @@ if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') Object.assi
 //                beams (only this many of the activity markers' columns of light, the nearest),
 //                trimCars (a physical car's cockpit pieces and brake calipers left out when seen from outside)
 // Low and Medium freeze the probe too (envFrozen): its refresh was 80-90 ms on an Intel HD 620.
+// (round 19, the look; every one of these is a number or a switch: nothing is compiled when it changes)
+//   aniso        texture filtering at a slant (anisotropic), up to what the graphics chip offers
+//   specAA       specular anti-aliasing: bumpy, shiny surfaces far away get rougher instead of sparkling (0..1)
+//   ssr          screen-space reflections: steps of the half-size trace (0 off); ssrWet: only while the ground is wet
+//   probes       a local reflection probe round the camera (box-projected), refreshed one face at a time
+//   shafts       light shafts and sunlit haze (quarter size), samples along each ray (0 off)
+//   softShadow   wider, softer shadow edges that grow with the distance to what casts them (PCSS style); 0 off
+//   sunContact   contact shadows: a short march towards the sun in the depth (samples, 0 off)
+//   xLights      the night's extra lights (neon signs, cars' headlights) in one fixed list (0 off)
+//   heat         heat haze over hot, dry roads at midday
+//   taaHQ        the temporal resolve's tuning (velocity-weighted history, reactive pixels): on wherever it runs
 export const PASSES = {
-    verylow: { taa: 0, renderScale: 0.8, pixels: 400000, cullPx: 24, fxaa: false, ssao: 0, bloom: 0, exposure: false, cascades: 0, shadowFar: 60, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 2, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 64, motionFx: false, drops: false, refraction: false, simpleSky: true, farLite: true, lampLights: 3, envFrozen: true, moonShadows: false, beams: 4, trimCars: true },
-    low: { taa: 0, renderScale: 0.85, pixels: 550000, cullPx: 10, fxaa: true, ssao: 0, bloom: 0, exposure: true, cascades: 0, shadowFar: 60, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 2, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: false, lampLights: 4, envFrozen: true, moonShadows: false },
-    medium: { mblur: true, taa: 0.67, renderScale: 0.85, pixels: 1000000, cullPx: 5, fxaa: true, ssao: 0, bloom: 4, exposure: true, cascades: 2, shadowFar: 80, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 3, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: true, lampLights: 4, envFrozen: true, moonShadows: false },
-    high: { mblur: true, taa: 0.77, renderScale: 0.9, pixels: 1800000, msaa: 2, cullPx: 2, fxaa: true, ssao: 8, ssaoDiv: 3, bloom: 5, exposure: true, cascades: 3, shadowFar: 140, shadowSize: [2048, 2048, 1024], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.25, reflEvery: 2, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
-    ultra: { mblur: true, taa: 0.77, renderScale: 1.0, pixels: 2400000, cullPx: 1.5, fxaa: true, ssao: 12, bloom: 6, exposure: true, cascades: 3, shadowFar: 240, shadowSize: [4096, 2048, 2048], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
+    verylow: { taa: 0, renderScale: 0.8, pixels: 400000, cullPx: 24, fxaa: false, ssao: 0, bloom: 0, exposure: false, cascades: 0, shadowFar: 60, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 2, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 64, motionFx: false, drops: false, refraction: false, simpleSky: true, farLite: true, lampLights: 3, envFrozen: true, moonShadows: false, beams: 4, trimCars: true,
+        aniso: 0, specAA: 0, ssr: 0, probes: false, shafts: 0, softShadow: 0, sunContact: 0, xLights: 0, heat: false },
+    low: { taa: 0, renderScale: 0.85, pixels: 550000, cullPx: 10, fxaa: true, ssao: 0, bloom: 0, exposure: true, cascades: 0, shadowFar: 60, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 2, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: false, lampLights: 4, envFrozen: true, moonShadows: false,
+        aniso: 4, specAA: 0.6, ssr: 0, probes: false, shafts: 0, softShadow: 0, sunContact: 0, xLights: 2, heat: false },
+    medium: { mblur: true, taa: 0.67, renderScale: 0.85, pixels: 1000000, cullPx: 5, fxaa: true, ssao: 0, bloom: 4, exposure: true, cascades: 2, shadowFar: 80, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 3, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: true, lampLights: 4, envFrozen: true, moonShadows: false,
+        aniso: 8, specAA: 1, ssr: 10, ssrWet: true, probes: false, shafts: 8, softShadow: 0, sunContact: 0, xLights: 4, heat: true },
+    high: { mblur: true, taa: 0.77, renderScale: 0.9, pixels: 1800000, msaa: 2, cullPx: 2, fxaa: true, ssao: 8, ssaoDiv: 3, bloom: 5, exposure: true, cascades: 3, shadowFar: 140, shadowSize: [2048, 2048, 1024], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.25, reflEvery: 2, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true,
+        aniso: 16, specAA: 1, ssr: 16, probes: true, shafts: 12, softShadow: 1, sunContact: 8, xLights: 8, heat: true },
+    ultra: { mblur: true, taa: 0.77, renderScale: 1.0, pixels: 2400000, cullPx: 1.5, fxaa: true, ssao: 12, bloom: 6, exposure: true, cascades: 3, shadowFar: 240, shadowSize: [4096, 2048, 2048], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true,
+        aniso: 16, specAA: 1, ssr: 24, probes: true, shafts: 16, softShadow: 1.4, sunContact: 10, xLights: 12, heat: true },
 };// (round 15, "Potato": no lamp lights (each light the shader adds costs every pixel), two marker beams, a tiny probe)
 if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') Object.assign(PASSES.verylow, { lampLights: 0, beams: 2, envSize: 32, renderScale: 1, potato: true });
+// (round 19) the desktop HD edition (window.__NH_EDITION 'hd', branch sbs-hd-assets) builds on the Full edition's code and
+// is treated as Full: its Ultra is Full's Ultra
 
 
 // What one frame may cost at each level, everything counted (shadow cascades, the
@@ -141,6 +165,16 @@ export const DEFAULTS = {
     crossSize: 1,          // 0.7 to 1.6
     hitSound: true,        // a short tick when a shot lands on something that counts
     slowmo: 'normal',      // slow-motion moments (game/slowmo.js): 'off' | 'rare' | 'normal' | 'often'
+    // ---- round 19 (sbs-r19-render): the look
+    sharpness: 0.5,        // the last pass's contrast-adaptive sharpen, 0..1 (0.5: the level's own amount; 0 none, 1 twice it)
+    colorPreset: 'natural',// the colour look (render/colorlut.js): natural, miami, film, vivid, noir
+    supersample: 1,        // draw more pixels than the screen has and scale down: 1, 1.25, 1.5, 2 (strong graphics cards)
+    aniso: 'auto',         // texture filtering at a slant: 'auto' (the level's) | 1 | 4 | 8 | 16
+    ssr: 'auto',           // screen-space reflections: 'auto' | 'on' | 'off'
+    shafts: 'auto',        // light shafts and sunlit haze: 'auto' | 'on' | 'off'
+    localProbes: 'auto',   // the local reflection probe round the camera: 'auto' | 'on' | 'off'
+    xLights: 'auto',       // neon and headlights that light what is round them: 'auto' | 'on' | 'off'
+    softShadows: 'auto',   // soft shadow edges and contact shadows: 'auto' | 'on' | 'off'
 };
 
 // Storage keys. The game was called Neon Harbor before it was SBS - Sandbox Simulator:
@@ -258,6 +292,8 @@ export function loadSettings() {
 // this file imports nothing.)
 export const MINI_FORCED = { quality: 'verylow', resScale: 0.5, shadows: false, drawDistance: 200, autoRes: false, fpsCap: 30, traffic: 0.4, people: 0.4, effects: 'reduced',
     ssao: 'off', bloom: 'off', fxaa: 'off', reflections: 'env', upscaling: 'off', motionFx: false, motionBlur: 'off', lensDrops: false, grain: false, crashDetail: 'simple', softBody: false,
+    // (round 19: none of the new look; the Mini edition stays as it was)
+    supersample: 1, ssr: 'off', shafts: 'off', localProbes: 'off', xLights: 'off', softShadows: 'off', colorPreset: 'natural', aniso: 'auto', sharpness: 0.5,
     disasters: 'off', hurricanes: 'off',
     // (round 15: one weather, no blood, no music or radio, no spoken voices (subtitles stay), lettering instead of logos)
     weather: 'clear', blood: false, music: 0, voices: 0, logos: false };
@@ -306,6 +342,16 @@ export function qualityOf(settings) {
     // edition's edge-adaptive resample and sharpen (render/grade.js, mode 3): the cheapest way to a clean picture
     // on a weak laptop at Low and Medium, with no ghosting in motion
     if (settings.upscaling === 'sharp') { fx.taa = 0; fx.potato = true; }
+    // ---- round 19: the higher-quality temporal resolve ('hq' 67 %, 'native' 100 %), and the new passes by hand
+    fx.taaHQ = !!UPSCALE_HQ[settings.upscaling];
+    if (settings.aniso !== 'auto' && Number(settings.aniso) >= 1) fx.aniso = Number(settings.aniso);
+    const hiR = PASSES.high, ul = PASSES.ultra;
+    if (settings.ssr === 'on') { fx.ssr = fx.ssr || hiR.ssr; fx.ssrWet = false; } else if (settings.ssr === 'off') fx.ssr = 0;
+    if (settings.shafts === 'on') fx.shafts = fx.shafts || hiR.shafts; else if (settings.shafts === 'off') fx.shafts = 0;
+    if (settings.localProbes === 'on') fx.probes = true; else if (settings.localProbes === 'off') fx.probes = false;
+    if (settings.xLights === 'on') fx.xLights = Math.max(fx.xLights || 0, hiR.xLights); else if (settings.xLights === 'off') fx.xLights = 0;
+    if (settings.softShadows === 'on') { fx.softShadow = fx.softShadow || ul.softShadow; fx.sunContact = fx.sunContact || ul.sunContact; } else if (settings.softShadows === 'off') { fx.softShadow = 0; fx.sunContact = 0; }
+    fx.supersample = [1, 1.25, 1.5, 2].includes(Number(settings.supersample)) ? Number(settings.supersample) : 1;
     // (the level's samples where it has them: High 2; none where the level does not antialias)
     fx.msaa = q.antialias ? (fx.msaa || 4) : 0;
     // (settings.fx: single entries by hand, e.g. { shadowSize: [512, 512, 512] }; the tests use it)

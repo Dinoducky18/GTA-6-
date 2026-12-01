@@ -53,7 +53,19 @@ export const PBR_UNIFORMS = {
     nhPlanarMatrix: { value: new THREE.Matrix4() },     // world position -> its place in the image
     nhPlanarK: { value: new THREE.Vector4(0, 0, 4, 0) },  // plane height, strength 0..1, blur levels, unused
     nhWeather: { value: new THREE.Vector4(0, 0, 0, 0) },  // how wet the ground is, how hard it rains, time (s), wind
+    // (round 19) specular anti-aliasing (0..1), the extra lights in use, 0, 0 (render/xlights.js, world/pbr/post.js)
+    nhLook: { value: new THREE.Vector4(0, 0, 0, 0) },
+    // (round 19) the extra lights: per light three vec4 (view space): position and reach; colour and the cone's outer cosine (-2: all round); direction and inner cosine
+    nhXL: { value: Array.from({ length: 36 }, () => new THREE.Vector4()) },
+    // (round 19) the local reflection probe (render/localprobe.js): its cube, strength and mip levels, its point, its box
+    nhProbeMap: { value: null },
+    nhProbeK: { value: new THREE.Vector4(0, 6, 0, 0) },
+    nhProbeC: { value: new THREE.Vector4() },
+    nhProbeMin: { value: new THREE.Vector3(-1, -1, -1) },
+    nhProbeMax: { value: new THREE.Vector3(1, 1, 1) },
 };
+// (round 19) how many extra lights the list holds (render/xlights.js): part of every adopted program, never changed
+export const XLIGHTS_MAX = 12;
 
 // The BRDF on its own (GLSL ES 1 or 3; needs nothing from three.js).
 export const NH_BRDF_GLSL = /* glsl */`
@@ -132,6 +144,27 @@ struct PhysicalMaterial {
 };
 float nhCoat = 0.0; float nhCoatRough = 0.045; float nhCoatF0 = 0.04; vec3 nhCoatN = vec3(0.0);
 float nhFlake = 0.0; vec3 nhFlakeN = vec3(0.0); float nhPlanar = 0.0; float nhOcclusion = 1.0;
+float nhSsrMask = 0.0; float nhSsrRough = 1.0;      // (round 19) how much of a mirror this pixel is, for the screen-space reflections
+uniform vec4 nhLook;
+${POTATO ? '' : 'uniform vec4 nhXL[36]; uniform samplerCube nhProbeMap; uniform vec4 nhProbeK; uniform vec4 nhProbeC; uniform vec3 nhProbeMin; uniform vec3 nhProbeMax;'}
+${POTATO ? '' : /* glsl */`
+// (round 19) the local probe (render/localprobe.js), box-projected: the reflected ray followed to the side of the probe's box,
+// the cube read towards that point; alpha says whether the probe saw anything there (else the sky probe stays)
+vec3 nhLocalProbe( vec3 radiance, vec3 nv, float rough ) {
+    if ( nhProbeK.x <= 0.0 ) return radiance;
+    vec3 pw = ( vec4( - vViewPosition, 1.0 ) * viewMatrix ).xyz;
+    vec3 rd = inverseTransformDirection( reflect( normalize( vViewPosition ), nv ), viewMatrix );
+    vec3 inside = step( nhProbeMin, pw ) * step( pw, nhProbeMax );
+    float inBox = inside.x * inside.y * inside.z;
+    if ( inBox < 0.5 ) return radiance;
+    vec3 f1 = ( nhProbeMax - pw ) / rd, f2 = ( nhProbeMin - pw ) / rd, fm = max( f1, f2 );
+    float t = min( min( fm.x, fm.y ), fm.z );
+    vec3 dir = pw + rd * t - nhProbeC.xyz;
+    vec4 lp = textureLod( nhProbeMap, dir, rough * nhProbeK.y );
+    vec3 e = min( pw - nhProbeMin, nhProbeMax - pw );
+    float w = smoothstep( 0.25, 0.7, lp.a ) * smoothstep( 0.0, 8.0, min( e.x, e.z ) ) * nhProbeK.x;
+    return mix( radiance, lp.rgb / max( lp.a, 0.25 ), w * 0.85 );
+}`}
 ${o.planar ? 'uniform sampler2D nhPlanarMap; uniform mat4 nhPlanarMatrix; uniform vec4 nhPlanarK;' : ''}
 ${NH_BRDF_GLSL}
 float computeSpecularOcclusion( const in float dotNV, const in float ambientOcclusion, const in float roughness ) {
@@ -207,6 +240,15 @@ material.diffuseColor = diffuseColor.rgb * ( 1.0 - metalnessFactor );
 vec3 dxy = max( abs( dFdx( nonPerturbedNormal ) ), abs( dFdy( nonPerturbedNormal ) ) );
 float geometryRoughness = max( max( dxy.x, dxy.y ), dxy.z );
 material.roughness = min( max( roughnessFactor, 0.0525 ) + geometryRoughness, 1.0 );
+${POTATO ? '' : /* glsl */`
+// (round 19) specular anti-aliasing: where the normal (with its normal map) turns a lot within one pixel, the
+// highlight would sparkle and crawl; the lobe is widened by that spread instead (Kaplanyan and Hoffman's kernel)
+if ( nhLook.x > 0.0 ) {
+    vec3 nhDn = fwidth( normal );
+    float nhVar = min( 2.0 * 0.25 * dot( nhDn, nhDn ), 0.18 ) * nhLook.x;
+    float nhA2 = material.roughness * material.roughness; nhA2 = min( nhA2 * nhA2 + nhVar, 1.0 );
+    material.roughness = sqrt( sqrt( nhA2 ) );
+}`}
 material.specularColor = mix( vec3( 0.04 ), diffuseColor.rgb, metalnessFactor );
 material.specularF90 = 1.0;
 material.dispersion = 0.0;
@@ -235,8 +277,40 @@ const maps = (o) => /* glsl */`
     radiance += iblIrradiance * RECIPROCAL_PI;
     ${o.coat ? 'clearcoatRadiance += iblIrradiance * RECIPROCAL_PI;' : ''}` : /* glsl */`
     radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );
-    ${o.coat ? 'if ( material.coat > 0.0 ) clearcoatRadiance += getIBLRadiance( geometryViewDir, material.coatNormal, material.coatRoughness );' : ''}`}
+    ${o.coat ? 'if ( material.coat > 0.0 ) clearcoatRadiance += getIBLRadiance( geometryViewDir, material.coatNormal, material.coatRoughness );' : ''}
+    radiance = nhLocalProbe( radiance, geometryNormal, material.roughness );
+    ${o.coat ? 'if ( material.coat > 0.0 ) clearcoatRadiance = nhLocalProbe( clearcoatRadiance, material.coatNormal, material.coatRoughness );' : ''}`}
 #endif
+
+${POTATO ? '' : /* glsl */`
+// (round 19) the extra lights of the night (render/xlights.js): neon signs, cars' headlights; a fixed list, as many in
+// use as the level allows (a uniform): the loop ends at the first unused one
+for ( int nhI = 0; nhI < ${XLIGHTS_MAX}; nhI ++ ) {
+    if ( float( nhI ) >= nhLook.y ) break;
+    vec4 nhP = nhXL[ nhI * 3 ], nhC = nhXL[ nhI * 3 + 1 ], nhD = nhXL[ nhI * 3 + 2 ];
+    vec3 nhL = nhP.xyz - geometryPosition;
+    float nhDist = length( nhL );
+    if ( nhDist >= nhP.w ) continue;
+    IncidentLight nhIL;
+    nhIL.direction = nhL / max( nhDist, 1e-4 );
+    float nhR = nhDist / nhP.w, nhR2 = nhR * nhR;
+    float nhAtt = ( 1.0 - nhR2 * nhR2 ) * ( 1.0 - nhR2 * nhR2 ) / ( nhDist * nhDist + 1.0 );
+    if ( nhC.w > -1.5 ) nhAtt *= smoothstep( nhC.w, nhD.w, dot( -nhIL.direction, nhD.xyz ) );
+    nhIL.color = nhC.rgb * nhAtt;
+    nhIL.visible = true;
+    if ( nhAtt > 0.0 ) RE_Direct_NH( nhIL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+}
+// (round 19) how much of a mirror this pixel is (screen-space reflections, render/ssr.js): its reflectance at this angle,
+// faded out for rough surfaces; where the wet-road mirror already shows the scene it is left to the mirror
+{
+    float nhNoV = saturate( dot( geometryNormal, geometryViewDir ) );
+    float nhF0 = max( max( material.specularColor.r, material.specularColor.g ), material.specularColor.b );
+    float nhF = nhF_Schlick1( nhF0, nhNoV );
+    float nhRr = material.roughness;
+    ${o.coat ? `if ( material.coat > 0.0 ) { float nhFc = material.coat * nhF_Schlick1( material.coatF0, saturate( dot( material.coatNormal, geometryViewDir ) ) ); if ( nhFc > nhF * ( 1.0 - smoothstep( 0.1, 0.5, nhRr ) ) ) { nhF = nhFc; nhRr = material.coatRoughness; } }` : ''}
+    nhSsrRough = nhRr;
+    nhSsrMask = nhF * ( 1.0 - smoothstep( 0.18, 0.6, nhRr ) );
+}`}
 ${o.planar ? /* glsl */`
 if ( nhPlanar > 0.0 && nhPlanarK.y > 0.0 ) {
     // the scene mirrored in the road plane, read where this point sees it; the surface's
@@ -250,6 +324,7 @@ if ( nhPlanar > 0.0 && nhPlanarK.y > 0.0 ) {
     vec2 e = smoothstep( 0.0, 0.06, puv ) * smoothstep( 0.0, 0.06, 1.0 - puv );
     float k = nhPlanar * nhPlanarK.y * e.x * e.y * step( 0.0, pc.w ) * ( 1.0 - smoothstep( 0.25, 0.9, abs( ${o.planar}.y - nhPlanarK.x ) ) );
     ${o.coat ? 'clearcoatRadiance = mix( clearcoatRadiance, mirror, k * step( 0.001, material.coat ) ); radiance = mix( radiance, mirror, k * ( 1.0 - 0.5 * material.coat ) );' : 'radiance = mix( radiance, mirror, k );'}
+    ${POTATO ? '' : 'nhSsrMask *= 1.0 - k;'}
 }` : ''}
 `;
 
@@ -267,6 +342,16 @@ export function adoptPbr(sh, o = {}) {
         .replace(need[0], pars(o))
         .replace(need[1], setup(o))
         .replace(need[2], maps(o));
+    // (round 19) the mirror mask into the scene target's alpha (render/ssr.js): opaque pixels only, never where the alpha
+    // is coverage (leaves and fences with multisampling) or where a bake reads the alpha back (world/bakelight.js)
+    if (!POTATO && sh.fragmentShader.includes('#include <dithering_fragment>')) {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+#if defined( OPAQUE ) && !defined( ALPHA_TO_COVERAGE ) && !defined( NH_BAKE )
+    gl_FragColor.a = 1.0 - 0.5 * ( floor( saturate( nhSsrMask ) * 15.0 + 0.5 ) + 0.05 + 0.85 * saturate( nhSsrRough ) ) / 16.0;
+#endif`);
+    }
+    sh.uniforms.nhLook = PBR_UNIFORMS.nhLook;
+    if (!POTATO) for (const k of ['nhXL', 'nhProbeMap', 'nhProbeK', 'nhProbeC', 'nhProbeMin', 'nhProbeMax']) sh.uniforms[k] = PBR_UNIFORMS[k];
     if (o.wet) sh.uniforms.nhWeather = PBR_UNIFORMS.nhWeather;
     if (o.planar) { sh.uniforms.nhPlanarMap = PBR_UNIFORMS.nhPlanarMap; sh.uniforms.nhPlanarMatrix = PBR_UNIFORMS.nhPlanarMatrix; sh.uniforms.nhPlanarK = PBR_UNIFORMS.nhPlanarK; }
     return true;

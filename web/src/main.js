@@ -113,7 +113,11 @@ async function main() {
         // the canvas keeps the screen's size; the resolution scale (the setting, automatic
         // resolution, the quality level's own share) only sets how much of the pipeline's
         // targets is drawn, and the last pass scales that up and sharpens it
-        const ratio = dyn ? dpr : dpr * (game ? game.resScale : settings.resScale);
+        // (round 19) supersampling (Settings, Picture: 125 %, 150 %, 200 %): the canvas holds that many times the screen's
+        // pixels in each direction and the browser scales it down to the window; the level's pixel budget below is the
+        // screen's, so the scene really is drawn larger (a strong graphics card's choice)
+        const ss = dyn && post.fx ? post.fx.supersample || 1 : 1;
+        const ratio = dyn ? dpr * ss : dpr * (game ? game.resScale : settings.resScale);
         if (dyn) {
             // and never more pixels than the level's budget (fx.pixels): a high-density
             // laptop screen is not drawn at four times the cost of a 1080p one
