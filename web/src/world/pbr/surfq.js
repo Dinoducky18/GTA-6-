@@ -39,6 +39,8 @@ export const SURFQ = {
     },
     level: 'medium',
 };
+// (for the tests: web/test/r19cost.mjs switches the features off one at a time)
+if (typeof window !== 'undefined') window.__NH_SURFQ = SURFQ;
 
 export function surfRow(level) {
     const L = level === 'ultra' && IS_HD ? 'hd' : level;
