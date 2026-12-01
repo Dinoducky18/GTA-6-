@@ -183,17 +183,17 @@
 
 | # | Test | Edition | Run 1 (after the first changes) | Run 2 (final code) | Run 3 (final code + last small changes) |
 | --- | --- | --- | --- | --- | --- |
-| 8.1 | `boot.mjs` (title screen reached) | Full (109 MB) | exit 0 (38 s) | exit 0 (37 s) | ⟨B1⟩ |
-| 8.2 | `boot.mjs` | Light (25.7 MB) | exit 0 (33 s) | exit 0 (29 s) | ⟨B2⟩ |
-| 8.3 | `boot.mjs` | Mini (14.0 MB) | exit 0 (10 s) | exit 0 (11 s) | ⟨B3⟩ |
-| 8.4 | `minigun.mjs` (50,000 rpm at 5 and 50 fps) | lite | exit 0: 50,005 rpm at 5.0 and at 50.0 fps | exit 0 | ⟨B4⟩ |
-| 8.5 | `reload.mjs` (save and continue, twice) | lite | exit 0 | exit 0 | ⟨B5⟩ |
+| 8.1 | `boot.mjs` (title screen reached) | Full (109 MB) | exit 0 (38 s) | exit 0 (37 s) | exit 0 (33 s) |
+| 8.2 | `boot.mjs` | Light (25.7 MB) | exit 0 (33 s) | exit 0 (29 s) | exit 0 (31 s) |
+| 8.3 | `boot.mjs` | Mini (14.0 MB) | exit 0 (10 s) | exit 0 (11 s) | exit 0 (11 s) |
+| 8.4 | `minigun.mjs` (50,000 rpm at 5 and 50 fps) | lite | exit 0: 50,005 rpm at 5.0 and at 50.0 fps | exit 0 | exit 0 |
+| 8.5 | `reload.mjs` (save and continue, twice) | lite | exit 0 | exit 0 | exit 0 |
 | 8.6 | `heists.mjs` | lite | exit 0 | exit 0 | — |
-| 8.7 | `stores.mjs` | lite | exit 0 | exit 0 | ⟨B7⟩ |
+| 8.7 | `stores.mjs` | lite | exit 0 | exit 0 | exit 0 |
 | 8.8 | `crew_skills.mjs` | lite | exit 0 | exit 0 | — |
 | 8.9 | `map.mjs` | lite | exit 0 | exit 0 | — |
 | 8.10 | `achievements.mjs` | lite | exit 0 | exit 0 | — |
-| 8.11 | `mini.mjs` | Mini | exit 0 | exit 0 | ⟨B6⟩ |
+| 8.11 | `mini.mjs` | Mini | exit 0 | exit 0 | exit 0 |
 | 8.12 | `reload.mjs` | Mini | exit 0 | exit 0 | — |
 | 8.13 | `weather.test.mjs` (plain node, the weather simulation) | — | 0 failures | — | — |
 | 8.14 | `stores.mjs` on Mini | Mini | not run: fails by design (brand clothes shops do not fit in the 1 km map) | | |
