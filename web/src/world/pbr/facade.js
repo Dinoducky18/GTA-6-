@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { FAC, FAC_INFO, FAC_LAYERS, SHOP_H } from '../styles.js';
 import { pbrInject, surfUniforms, surfDefines, lay, hasR10 } from './inject.js';
 import { detailUniforms, DETAIL_GLSL } from './detail.js';     // (round 9: near detail)
+import { SURFQ } from './surfq.js';     // (round 19: wall weathering by level)
 import { grayTint } from './roadmat.js';
 import { BAKE_VERT_DECL, BAKE_VERT, BAKE_GLSL, bakeUniforms } from '../bakelight.js';     // (round 12: baked building light)
 import { TILES, IMPOSTOR, TILE_GLSL, FAR_GLSL, styleInfo } from '../facadeplain.js';     // (round 16: far buildings from baked squares)
@@ -86,7 +87,7 @@ export function pbrFacadeMaterial(P, opts = {}) {
         defines: { ...(opts.bake ? { NH_BAKE: true } : {}), ...surfDefines(P), L_ROOF: L.roofing, L_CONC: L.concrete, L_CORR: L.corrugated, L_RUST: L.rust, SHOP_H: SHOP_H.toFixed(2), ...(hasR10(P) ? { R10: true, L_PLINTH: lay(P, 'coralStone', 'concrete') } : {}) },
         uniforms: {
             ...surfUniforms(P), ...detailUniforms(), uFA: { value: fa }, uFB: { value: fb }, uFC: { value: fc }, uFD: { value: fd }, uFE: { value: fe }, uPal: { value: pal },
-            uNight: mat.userData.uNight, uLit: mat.userData.uLit, uDetail: mat.userData.uDetail,
+            uNight: mat.userData.uNight, uLit: mat.userData.uLit, uDetail: mat.userData.uDetail, uWallAge: SURFQ.uniforms.uWallAge,
             ...bakeUniforms(),
             uTiles: TILES.tex, uPI: { value: styleInfo(S) }, uImp: IMPOSTOR, uTPal: { value: pal },
         },
@@ -111,7 +112,7 @@ export function pbrFacadeMaterial(P, opts = {}) {
             ${BAKE_VERT}`,
         fragDecl: /* glsl */`
             uniform vec4 uFA[${FAC_LAYERS}]; uniform vec4 uFB[${FAC_LAYERS}]; uniform vec4 uFC[${FAC_LAYERS}]; uniform vec4 uFD[${FAC_LAYERS}]; uniform vec4 uFE[${FAC_LAYERS}];
-            uniform vec3 uPal[8]; uniform float uNight; uniform float uLit; uniform float uDetail;
+            uniform vec3 uPal[8]; uniform float uNight; uniform float uLit; uniform float uDetail; uniform vec4 uWallAge;
             ${DETAIL_GLSL}
             ${BAKE_GLSL}
             varying vec3 vFac; flat varying vec4 vBox; flat varying float vTint; varying vec2 vFace; flat varying float vFaceId;
@@ -252,13 +253,15 @@ export function pbrFacadeMaterial(P, opts = {}) {
                 fCol = s.c * tint; fRough = s.r; fMetal = fa.y > 1.5 && fa.y < 3.5 ? 0.4 : 0.0; fAO = s.ao; fEmis = vec3(0.0); fNt = s.n;
                 // weather: streaks running down, a darker foot, lighter where rain washes the top
                 float streak = texture2D(uPN, vec2(x * 0.31 + seed * 7.0, y * 0.017)).g;
-                float grime = smoothstep(0.52, 0.85, streak) * (0.25 + 0.2 * industrial);
+                // (round 19) every building its own age: grime, leaks, damp and rust from 0.35 to 1.65 times the usual (uWallAge.y)
+                float age = mix(1.0, 0.35 + 1.3 * fract(seed * 61.7), uWallAge.y);
+                float grime = smoothstep(0.52, 0.85, streak) * (0.25 + 0.2 * industrial) * min(1.4, age);
                 fCol *= 1.0 - grime;
                 #ifdef HAS_DET
                     if (uDetail > 1.5) {
                         // (round 10) photographed leak streaks and grime from the detail masks, a little different on every building
                         vec3 dm = texture2D(uDet, vec2(x / 7.3 + seed * 3.1, -y / 9.7 + seed * 1.7)).rgb;
-                        float leak = smoothstep(0.3, 0.9, dm.r) * (0.18 + 0.14 * industrial) * smoothstep(Hh + 0.5, Hh - 3.0, y + 4.0 * fract(seed * 7.7));
+                        float leak = smoothstep(0.3, 0.9, dm.r) * (0.18 + 0.14 * industrial) * smoothstep(Hh + 0.5, Hh - 3.0, y + 4.0 * fract(seed * 7.7)) * min(1.5, age);
                         fCol *= (1.0 - leak) * (1.0 - 0.1 * smoothstep(0.55, 1.0, dm.g));
                         fRough = min(1.0, fRough + 0.08 * dm.g);
                     }
@@ -490,6 +493,12 @@ export function pbrFacadeMaterial(P, opts = {}) {
                             float gl = step(0.5, fract(q.x * 14.0)) * step(abs(q.y + hh + 0.38), 0.16);
                             fCol = mix(vec3(0.74, 0.76, 0.78), vec3(0.3, 0.32, 0.34), gl) * (0.8 + 0.3 * s.ao); fRough = 0.5; fMetal = 0.3; fNt = vec3(0.0, 0.0, 1.0);
                         } else if (D > 1.5 && !homeStyle && hw > 0.5 && wh > 0.74 && abs(q.x) < 0.5 && q.y <= -hh - 0.62 && q.y > -hh - 0.95) fCol *= 0.8;
+                        if (uWallAge.z > 0.0 && D > 1.5 && !homeStyle && hw > 0.5 && wh > 0.74 && fa.y < 0.5 && q.y <= -hh - 0.62 && q.y > -hh - 1.9) {
+                            // (round 19) a rust-brown stain run down from the unit's drip tray, wavering, fading as it goes
+                            float sx2 = abs(q.x - 0.12 + 0.05 * sin(q.y * 7.0 + seed * 40.0));
+                            float rs = smoothstep(0.09, 0.015, sx2) * smoothstep(-hh - 1.9, -hh - 0.7, q.y) * (0.35 + 0.65 * texture2D(uPN, vec2(q.x * 3.0 + id.x * 0.37, q.y * 0.4 + id.y * 0.21)).g);
+                            fCol = mix(fCol, fCol * vec3(0.72, 0.52, 0.36), rs * uWallAge.z * min(1.0, 0.3 + 0.5 * age));
+                        }
                         if (D > 1.5 && homeStyle && inX > 0.5 && q.y > hh && q.y < hh + 0.17) { fCol = mix(vec3(0.92, 0.9, 0.85), frameC, 0.35) * (0.8 + 0.25 * s.ao); fRough = 0.7; fNt = vec3(0.0, 0.0, 1.0); }
                         if (D > 2.5 && lintel < 0.5 && fa.y < 0.5 && !homeStyle && id.y > 0.5 && hw > 0.6 && fract(seed * 83.1) > 0.55 && abs(q.x) < hw + 0.25) {
                             // a balcony under the window: its slab (lit edge, shadow beneath), its rail
@@ -558,6 +567,22 @@ export function pbrFacadeMaterial(P, opts = {}) {
                         fCol = vec3(0.34, 0.35, 0.36) * (0.5 + 1.1 * smoothstep(0.05, 0.0, dd)) * (1.0 + 0.5 * step(fract(y / 1.7), 0.035));
                         fRough = 0.45; fMetal = 0.6; fNt = vec3(0.0, 0.0, 1.0);
                     } else if (dd < 0.11 && y > 0.04 && y < Hh - 0.35) fCol *= 0.8;
+                    // (round 19) rust run down the wall under each bracket
+                    if (uWallAge.z > 0.0 && dd >= 0.05 && dd < 0.09 && y > 0.04 && y < Hh - 0.35) fCol = mix(fCol, fCol * vec3(0.74, 0.55, 0.4), smoothstep(0.8, 0.995, fract(y / 1.7)) * uWallAge.z * min(1.0, 0.25 + 0.45 * age));
+                }
+                if (uWallAge.w > 0.0 && fMetal < 0.5) {
+                    // (round 19) big slow patches of lighter and darker wall: a bay painted later, a sun-bleached side, so a long wall is not one flat tone
+                    float mac = texture2D(uPN, vec2(x / 23.0 + seed * 5.3, y / 17.0 + seed * 2.9)).r * 0.65 + texture2D(uPN, vec2(x / 7.0 + seed * 3.1, seed * 1.3)).b * 0.35;
+                    fCol *= 1.0 + uWallAge.w * (mac - 0.5) * 0.24;
+                }
+                if (uWallAge.x > 0.0 && !(shop && y < SHOP_H) && fMetal < 0.5 && y < 2.2) {
+                    // (round 19) rising damp: a darker, faintly green band at the foot with a wavy tide line and a pale salt edge, higher on old buildings
+                    float tideN = texture2D(uPN, vec2(x / 3.3 + seed * 9.0, seed * 4.1)).g * 0.7 + texture2D(uPN, vec2(x / 0.9 + seed * 2.0, seed)).b * 0.3;
+                    float tide = (homeStyle ? 0.2 : 0.3) + 0.55 * age * (0.45 + 0.55 * tideN);
+                    float damp = smoothstep(tide + 0.03, tide - 0.22, y) * uWallAge.x * (0.45 + 0.25 * industrial);
+                    fCol = mix(fCol, fCol * vec3(0.6, 0.64, 0.56), damp);
+                    fRough = mix(fRough, max(0.45, fRough - 0.15), damp * 0.6);
+                    fCol *= 1.0 + 0.1 * uWallAge.x * exp(-pow((y - tide - 0.04) / 0.035, 2.0)) * (1.0 - industrial * 0.5);
                 }
                 diffuseColor.rgb *= fCol;
                 pbrRough = fRough; pbrMetal = fMetal; pbrAO = mix(1.0, fAO, 0.8) * mix(0.72, 1.0, smoothstep(0.0, 1.2, y)); pbrEmis = fEmis;
