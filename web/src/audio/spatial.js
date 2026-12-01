@@ -29,10 +29,13 @@
 
 const SOUND_SPEED = 343;
 export const TIERS = {
-    low: { voices: 12, hrtf: 0 },
-    medium: { voices: 20, hrtf: 4 },
-    high: { voices: 28, hrtf: 8 },
-    ultra: { voices: 32, hrtf: 12 },
+    // (round 18: fewer HRTF panners, which cost the audio thread most of all, and a ceiling on the
+    // short-lived sources playing at once (sources): past it only loud sounds start, past 1.5 times
+    // it only blasts. The ceiling falls further while the audio thread is falling behind: GameAudio.strain)
+    low: { voices: 12, hrtf: 0, sources: 64 },
+    medium: { voices: 20, hrtf: 2, sources: 90 },
+    high: { voices: 28, hrtf: 4, sources: 120 },
+    ultra: { voices: 32, hrtf: 6, sources: 150 },
 };
 const NEW_PER_FRAME = 6;          // one-shots that may claim a new voice in one frame (8 if loud)
 const STARTS_PER_FRAME = 10;      // one-shots started in one frame at all, shared voices included (14 if loud)
@@ -160,6 +163,8 @@ export class Spatial {
     }
 
     get size() { return TIERS[this.tier].voices; }
+    // (round 18) short-lived sources allowed at once: the tier's, less while the audio thread is strained
+    sourceCap() { const s = this.A.strain || 0; return Math.round(TIERS[this.tier].sources * (s >= 2 ? 0.5 : s >= 1 ? 0.75 : 1)); }
     setTier(t) {
         if (!TIERS[t] || t === this.tier) return;
         this.tier = t;
@@ -242,6 +247,9 @@ export class Spatial {
         if (g <= 0.0015) { this.stats.dropped++; return null; }
         // (a burst of many sounds in one frame: the loud ones first, the rest are not missed)
         const loud = score >= 0.3;
+        // (round 18) the ceiling on short-lived sources playing at once
+        const cap = this.sourceCap(), playing = A.placedPlaying ?? A.playing;
+        if (playing >= cap && (!loud || (playing >= cap * 1.5 && k !== KINDS.blast))) { this.stats.dropped++; this.stats.capped = (this.stats.capped || 0) + 1; return null; }
         if (this.startsThisFrame >= (loud ? STARTS_PER_FRAME + 4 : STARTS_PER_FRAME)) { this.stats.dropped++; return null; }
         // the same place, still sounding: share its voice (a helicopter's beat, a fire, a burst of shots)
         const n = this.size;
@@ -424,7 +432,7 @@ export class Spatial {
         this.hrtfT -= dt;
         if (this.hrtfT <= 0) {
             this.hrtfT = 0.25;
-            const want = TIERS[this.tier].hrtf;
+            const want = (this.A.strain || 0) >= 1 ? 0 : TIERS[this.tier].hrtf;      // (round 18: none while the audio thread is strained)
             const ranked = _ranked; ranked.length = 0;
             for (let i = 0; i < n; i++) if (this.voices[i].owner && this.voices[i].pan.nhPanner) ranked.push(this.voices[i]);
             ranked.sort((a, b) => b.score - a.score);

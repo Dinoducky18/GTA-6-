@@ -276,6 +276,8 @@ export class UI {
         // (round 11, sound: two more faders under the master volume; audio/audio.js setVolume)
         row('Effects volume', range('sfxVolume', 0, 1, 0.05, pct), 'Engines, tyres, guns, crashes, sirens, footsteps and the people around you.');
         row('Ambience volume', range('ambienceVolume', 0, 1, 0.05, pct), 'The sound of the place: the city, the sea, rain, insects and frogs, the murmur of a crowd, music from the bars.');
+        row('Sound buffer', select('audioBuffer', ['stable', 'extra', 'low'], ['Stable (about 60 ms)', 'Extra stable (for a busy or weak computer)', 'Low latency (about 10 ms: may crackle)']),
+            'How far ahead the sound is prepared. A longer buffer cannot run dry when the computer is busy, so the sound does not crackle or drop out. Takes effect when the game is opened again.');
         row('Hit sound', toggle('hitSound'), 'A short tick when a shot lands on a person, a vehicle or a target.');
         if (this.soundRows) this.soundRows(f, row);
 

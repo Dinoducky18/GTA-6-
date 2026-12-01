@@ -326,7 +326,10 @@ export class Look {
     ring() {
         const A = this.phone.game.audio, R = RINGS[this.settings.phoneRing] || RINGS.marimba, vol = this.settings.phoneVol ?? 0.8;
         if (!A || !A.ok || !A.tone || vol <= 0) return;
-        let at = 0;
-        for (const [f, d] of R.notes) { A.tone(f, d, 0.13 * vol, R.wave, 0, null, at); at += d + 0.03; }
+        // (round 18: the gain and the length were the wrong way round, and the notes' times were
+        // relative where tone() wants the audio clock: every note after the first started in the
+        // past, all at once, a blip instead of a tune)
+        let at = A.now() + 0.02;
+        for (const [f, d] of R.notes) { A.tone(f, 0.13 * vol, d, R.wave, 0, null, at); at += d + 0.03; }
     }
 }
