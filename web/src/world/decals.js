@@ -20,20 +20,27 @@ import { Rng } from '../core/rng.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 
-// The atlas: 4 x 4 cells. [col, row] of each kind's cells.
+// The atlas: 4 columns x ROWS rows of square cells. [col, row] of each kind's cells.
+// (round 19: two more rows: storm drains at the kerb, utility covers, litter, sealed-crack lines on the asphalt,
+// grime along the gutters, stickers and a fourth poster)
+const ROWS = 6;
 const CELLS = {
     crack: [[0, 0], [1, 0]], stain: [[2, 0], [3, 0]], oil: [[0, 1], [1, 1]], puddle: [[2, 1], [3, 1]],
-    tyre: [[0, 2], [1, 2]], gum: [[2, 2]], patch: [[3, 2]], poster: [[0, 3], [1, 3], [2, 3]], tag: [[3, 3]],
+    tyre: [[0, 2], [1, 2]], gum: [[2, 2]], patch: [[3, 2]], poster: [[0, 3], [1, 3], [2, 3], [3, 5]], tag: [[3, 3]],
+    drain: [[0, 4]], cover: [[1, 4]], litter: [[2, 4], [3, 4]], tarsnake: [[0, 5]], gutter: [[1, 5]], sticker: [[2, 5]],
 };
 // per kind: roughness, metal-free darkness of the colour, wet only
-const LOOK = { crack: [0.9, 1, 0], stain: [0.85, 1, 0], oil: [0.25, 1, 0], puddle: [0.04, 1, 1], tyre: [0.6, 1, 0], gum: [0.7, 1, 0], patch: [0.8, 1, 0], poster: [0.75, 1, 0], tag: [0.6, 1, 0] };
+const LOOK = {
+    crack: [0.9, 1, 0], stain: [0.85, 1, 0], oil: [0.25, 1, 0], puddle: [0.04, 1, 1], tyre: [0.6, 1, 0], gum: [0.7, 1, 0], patch: [0.8, 1, 0], poster: [0.75, 1, 0], tag: [0.6, 1, 0],
+    drain: [0.45, 1, 0], cover: [0.5, 1, 0], litter: [0.8, 1, 0], tarsnake: [0.3, 1, 0], gutter: [0.9, 1, 0], sticker: [0.65, 1, 0],
+};
 
 export const DECAL_RING = { verylow: 0, low: 0, medium: 30, high: 40, ultra: 50 };
 
 // ------------------------------------------------------------------ the artwork (original, drawn at load)
 function drawAtlas(S = 1024) {
     const c = document.createElement('canvas');
-    c.width = S; c.height = S;
+    c.width = S; c.height = S * ROWS / 4;
     const x = c.getContext('2d');
     const C = S / 4, rng = new Rng(9091);
     const cell = (col, row, fn) => { x.save(); x.translate(col * C, row * C); x.beginPath(); x.rect(2, 2, C - 4, C - 4); x.clip(); fn(); x.restore(); };
@@ -120,7 +127,79 @@ function drawAtlas(S = 1024) {
         x.fillStyle = g; x.fillText('ZUMO', C / 2, C * 0.6);
         x.fillStyle = 'rgba(90,220,250,0.8)'; for (let i = 0; i < 6; i++) x.fillRect(C * rng.float(0.2, 0.8), C * 0.6, 3, C * rng.float(0.04, 0.16));
     });
+    drawMore(x, C, cell, blob, soft, rng, poster);
     return c;
+}
+
+// (round 19) the two new rows of the atlas, original artwork drawn here
+function drawMore(x, C, cell, blob, soft, rng, poster) {
+    // a storm drain at the kerb: a cast-iron grate of slots in a concrete frame, grime round it (long side up the cell)
+    cell(0, 4, () => {
+        soft(C / 2, C / 2, C * 0.5, 'rgba(25,22,18,0.45)', 'rgba(25,22,18,0)');
+        x.fillStyle = 'rgba(120,118,112,0.95)'; x.fillRect(C * 0.22, C * 0.06, C * 0.56, C * 0.88);
+        x.fillStyle = 'rgba(38,36,34,1)'; x.fillRect(C * 0.27, C * 0.1, C * 0.46, C * 0.8);
+        for (let i = 0; i < 13; i++) { x.fillStyle = 'rgba(4,4,4,1)'; x.fillRect(C * 0.31, C * (0.13 + i * 0.058), C * 0.38, C * 0.03); }
+        x.fillStyle = 'rgba(60,56,50,1)'; x.fillRect(C * 0.485, C * 0.1, C * 0.03, C * 0.8);
+        for (let i = 0; i < 30; i++) { x.fillStyle = `rgba(${rng.int(70, 120)},${rng.int(40, 60)},20,0.35)`; x.fillRect(C * rng.float(0.28, 0.72), C * rng.float(0.1, 0.9), rng.float(2, 6), rng.float(2, 6)); }
+    });
+    // a square utility cover (water, gas): a chequered steel plate with a lifting slot, a rim of concrete
+    cell(1, 4, () => {
+        x.fillStyle = 'rgba(130,128,122,0.9)'; x.fillRect(C * 0.16, C * 0.16, C * 0.68, C * 0.68);
+        x.fillStyle = 'rgba(58,56,54,1)'; x.fillRect(C * 0.22, C * 0.22, C * 0.56, C * 0.56);
+        for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) { x.fillStyle = (i + j) % 2 ? 'rgba(88,86,82,1)' : 'rgba(46,44,42,1)'; x.save(); x.translate(C * (0.255 + i * 0.06), C * (0.255 + j * 0.06)); x.rotate(((i + j) % 2) * 1.57 + 0.78); x.fillRect(-4, -1.5, 8, 3); x.restore(); }
+        x.fillStyle = 'rgba(8,8,8,1)'; x.fillRect(C * 0.44, C * 0.68, C * 0.12, C * 0.04);
+        x.font = `bold ${C * 0.06}px sans-serif`; x.textAlign = 'center'; x.fillStyle = 'rgba(30,30,30,1)'; x.fillText('WATER', C / 2, C * 0.32);
+        soft(C * 0.6, C * 0.6, C * 0.25, 'rgba(90,60,30,0.3)', 'rgba(90,60,30,0)');
+    });
+    // litter: paper scraps, a flattened can, a bottle cap, cigarette ends, a crisp packet
+    for (const col of [2, 3]) cell(col, 4, () => {
+        for (let i = 0; i < 9; i++) {
+            x.save(); x.translate(C * rng.float(0.15, 0.85), C * rng.float(0.15, 0.85)); x.rotate(rng.float(0, 6.28));
+            const k = rng.int(0, 5);
+            if (k === 0) { x.fillStyle = `rgba(${rng.int(200, 240)},${rng.int(200, 235)},${rng.int(190, 225)},0.95)`; x.beginPath(); x.moveTo(-14, -10); x.lineTo(12, -13); x.lineTo(15, 9); x.lineTo(-10, 12); x.closePath(); x.fill(); x.strokeStyle = 'rgba(120,120,120,0.4)'; x.lineWidth = 1; x.beginPath(); x.moveTo(-8, -6); x.lineTo(10, 6); x.stroke(); }
+            else if (k === 1) { const c2 = rng.pick(['200,30,30', '30,80,180', '230,190,40', '30,140,70']); x.fillStyle = `rgba(${c2},1)`; x.fillRect(-11, -5, 22, 10); x.fillStyle = 'rgba(190,190,195,1)'; x.fillRect(-11, -5, 3, 10); x.fillRect(8, -5, 3, 10); }
+            else if (k === 2) { x.fillStyle = 'rgba(180,170,40,1)'; x.beginPath(); x.arc(0, 0, 3.5, 0, 6.28); x.fill(); }
+            else if (k === 3) { x.fillStyle = 'rgba(235,230,220,1)'; x.fillRect(-6, -1.6, 9, 3.2); x.fillStyle = 'rgba(200,140,70,1)'; x.fillRect(3, -1.6, 4, 3.2); }
+            else if (k === 4) { const c2 = rng.pick(['220,60,140', '250,170,20', '40,170,220']); x.fillStyle = `rgba(${c2},0.95)`; x.beginPath(); x.moveTo(-12, -8); x.lineTo(13, -7); x.lineTo(11, 9); x.lineTo(-13, 8); x.closePath(); x.fill(); x.fillStyle = 'rgba(255,255,255,0.6)'; x.fillRect(-6, -3, 12, 4); }
+            else { soft(0, 0, 9, 'rgba(40,30,20,0.4)', 'rgba(40,30,20,0)'); }
+            x.restore();
+        }
+    });
+    // sealed cracks ("tar snakes"): glossy black bands of sealant along a branching crack
+    cell(0, 5, () => {
+        let r = new Rng(431);
+        x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = 'rgba(6,6,7,0.9)';
+        const walk = (px, py, a, len, w, depth) => {
+            x.beginPath(); x.moveTo(px, py);
+            for (let i = 0; i < len; i++) { a += r.float(-0.35, 0.35); px += Math.cos(a) * 7; py += Math.sin(a) * 7; x.lineTo(px, py); if (depth < 1 && r.chance(0.07)) { x.lineWidth = w; x.stroke(); walk(px, py, a + r.float(-1, 1), len * 0.35 | 0, w * 0.8, depth + 1); x.beginPath(); x.moveTo(px, py); } }
+            x.lineWidth = w; x.stroke();
+        };
+        walk(C * 0.5, 6, Math.PI / 2, 40, 9, 0);
+        r = new Rng(433); walk(C * 0.2, C * 0.35, 0.3, 14, 7, 1);
+    });
+    // grime along the gutter: a dark band, darkest at the kerb side, with grit and leaf bits (long side up the cell)
+    cell(1, 5, () => {
+        const g = x.createLinearGradient(0, 0, C, 0); g.addColorStop(0, 'rgba(20,18,14,0)'); g.addColorStop(0.45, 'rgba(24,21,16,0.35)'); g.addColorStop(0.92, 'rgba(18,15,11,0.6)'); g.addColorStop(1, 'rgba(18,15,11,0.2)');
+        x.fillStyle = g; x.fillRect(0, 0, C, C);
+        for (let i = 0; i < 140; i++) { const px = C * Math.pow(rng.next(), 0.4), py = rng.float(0, C); x.fillStyle = rng.chance(0.3) ? `rgba(${rng.int(80, 120)},${rng.int(60, 80)},30,0.6)` : `rgba(${rng.int(30, 70)},${rng.int(30, 60)},${rng.int(25, 45)},0.55)`; x.fillRect(px, py, rng.float(1.5, 5), rng.float(1.5, 5)); }
+        x.globalCompositeOperation = 'destination-out';
+        for (const yy of [0, C]) { const f = x.createLinearGradient(0, yy, 0, yy ? C * 0.8 : C * 0.2); f.addColorStop(0, 'rgba(0,0,0,1)'); f.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = f; x.fillRect(0, yy ? C * 0.8 : 0, C, C * 0.2); }
+        x.globalCompositeOperation = 'source-over';
+    });
+    // stickers and torn flyers stuck on a wall
+    cell(2, 5, () => {
+        for (let i = 0; i < 7; i++) {
+            const w = rng.float(C * 0.12, C * 0.3), h = rng.float(C * 0.08, C * 0.22), px = rng.float(C * 0.08, C * 0.92 - w), py = rng.float(C * 0.08, C * 0.92 - h);
+            x.save(); x.translate(px + w / 2, py + h / 2); x.rotate(rng.float(-0.25, 0.25));
+            x.fillStyle = rng.pick(['#f4f1e8', '#ffd23f', '#ee4266', '#3bceac', '#1c1c1c', '#5f6caf']); x.fillRect(-w / 2, -h / 2, w, h);
+            x.fillStyle = rng.pick(['#1c1c1c', '#ffffff', '#540d6e']); x.font = `bold ${h * 0.45}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+            x.fillText(rng.pick(['NOPE', 'KRILL', 'B4', 'OK!', 'LOOP', '808', 'VOTE']), 0, 0);
+            x.globalCompositeOperation = 'destination-out'; x.fillStyle = 'rgba(0,0,0,0.6)'; x.fillRect(w / 2 - w * 0.3, -h / 2, w * 0.3, h * rng.float(0.2, 0.6)); x.globalCompositeOperation = 'source-over';
+            x.restore();
+        }
+    });
+    // a fourth poster (row 5 is drawn by poster() as row 3 is: moved down by two rows)
+    x.save(); x.translate(0, C * 2); poster(3, '#2d1e2f', '#f7b32b', 'NIGHT MARKET', 'fridays at the old depot', 'sun'); x.restore();
 }
 
 // ------------------------------------------------------------------ the material
@@ -156,7 +235,7 @@ export class Decals {
     // city: world/city.js (its live chunks and listeners), plan: world/plan.js, scene: where the mesh goes
     constructor(city, plan, scene, opts = {}) {
         this.city = city; this.plan = plan;
-        this.cap = opts.cap || 700;
+        this.cap = opts.cap || 900;        // (round 19: 700 before the new kinds)
         this.ring = 40;                 // m; 0: off
         this.chunks = new Map();        // key -> records [{ x, y, z, m (Matrix4 elements), rect, look }]
         const tex = new THREE.CanvasTexture(drawAtlas(opts.size || 1024));
@@ -197,7 +276,7 @@ export class Decals {
             if (upright) _q.setFromEuler(_e.set(0, yaw, 0, 'YXZ'));
             else _q.setFromEuler(_e.set(-Math.PI / 2 + pitch, yaw, 0, 'YXZ'));
             _m.compose(_p.set(x, y, z), _q, _s.set(w, h, 1));
-            out.push({ x, y, z, m: Float32Array.from(_m.elements), rect: [col / 4, 1 - (row + 1) / 4, 0.25, 0.25], look: [L[0], L[2], opacity, 0] });
+            out.push({ x, y, z, m: Float32Array.from(_m.elements), rect: [col / 4, 1 - (row + 1) / ROWS, 0.25, 1 / ROWS], look: [L[0], L[2], opacity, 0] });
         };
         for (const e of ch.edges || []) {
             const cls = ROAD_BY_ID[e.cls];
@@ -221,6 +300,16 @@ export class Decals {
                 else if (r < 0.58) add('patch', p.x, p.y, p.z, yaw, rng.float(1.2, 2.2), rng.float(0.8, 1.6), p.pitch, false, 0.8);
                 else if (r < 0.75) add('puddle', p.x, p.y + 0.005, p.z, ry, rng.float(1.0, 2.8), rng.float(0.8, 2.0), p.pitch);
                 else if (r < 0.85) add('stain', p.x, p.y, p.z, ry, rng.float(1.5, 3), rng.float(1.5, 3), p.pitch, false, 0.7);
+                else if (r < 0.93) add('tarsnake', p.x, p.y + 0.001, p.z, yaw + rng.float(-0.5, 0.5), rng.float(1.2, 2.4), rng.float(3, 6), p.pitch, false, 0.85);
+            }
+            // (round 19) the kerb side of the lanes: grime along the gutter in runs, a storm drain now and then, litter caught at the kerb
+            if (!dirt && cls.walk > 0) for (const side of [-1, 1]) {
+                for (let s = 3 + rng.float(0, 6); s < e.len - 4; s += rng.float(7, 12)) {
+                    const L = Math.min(rng.float(4, 9), e.len - 2 - s), p = at(s + L / 2, side * (half - 0.28), 0.028);
+                    if (L > 2) add('gutter', p.x, p.y, p.z, yaw + (side > 0 ? 0 : Math.PI), 0.6, L, p.pitch, false, rng.float(0.45, 0.8));
+                    if (rng.chance(0.18)) { const q2 = at(s + rng.float(0, L), side * (half - rng.float(0.2, 0.6)), 0.033); add('litter', q2.x, q2.y, q2.z, rng.float(0, 6.28), rng.float(0.7, 1.1), rng.float(0.7, 1.1), q2.pitch, false, 0.9); }
+                }
+                for (let s = rng.float(10, 30); s < e.len - 6; s += rng.float(28, 46)) { const p = at(s, side * (half - 0.3), 0.032); add('drain', p.x, p.y, p.z, yaw, 0.55, 1.0, p.pitch, false, 1); }
             }
             if (!dirt && e.len > 30) for (const s0 of [rng.float(8, 18), e.len - rng.float(8, 18)]) if (rng.chance(0.45)) {
                 const o = rng.float(-half + 1.5, half - 1.5), p = at(s0, o);
@@ -234,6 +323,8 @@ export class Decals {
                 else if (r < 0.5) add('gum', p.x, p.y, p.z, ry, rng.float(0.8, 1.4), rng.float(0.8, 1.4), p.pitch, false, 0.9);
                 else if (r < 0.68) add('crack', p.x, p.y, p.z, ry, rng.float(0.8, 1.6), rng.float(0.8, 1.6), p.pitch, false, 0.7);
                 else if (r < 0.8) add('puddle', p.x, p.y + 0.004, p.z, ry, rng.float(0.6, 1.4), rng.float(0.5, 1.2), p.pitch);
+                else if (r < 0.9) add('litter', p.x, p.y + 0.002, p.z, ry, rng.float(0.7, 1.2), rng.float(0.7, 1.2), p.pitch, false, 0.85);       // (round 19)
+                else if (r < 0.94) add('cover', p.x, p.y + 0.003, p.z, yaw, 0.7, 0.7, p.pitch, false, 0.95);
             }
         }
         // the walls: posters at eye height on the street side, tags lower down
@@ -248,7 +339,9 @@ export class Decals {
                 const g = plan.heightAt(b.x + ax * (b.w / 2 + 0.8), b.z + az * (b.d / 2 + 0.8));
                 if (g < (b.y0 ?? g) - 0.5) continue;
                 const yaw = Math.atan2(ax, az);
-                if (rng.chance(0.6)) add('poster', x, g + rng.float(1.3, 1.7), z, yaw, 0.9, 1.25, 0, true, 0.95);
+                const wr = rng.next();
+                if (wr < 0.5) add('poster', x, g + rng.float(1.3, 1.7), z, yaw, 0.9, 1.25, 0, true, 0.95);
+                else if (wr < 0.68) add('sticker', x, g + rng.float(1.1, 1.6), z, yaw, 0.7, 0.7, 0, true, 0.95);      // (round 19)
                 else add('tag', x, g + rng.float(0.9, 1.5), z, yaw, rng.float(1.6, 2.6), rng.float(1.0, 1.5), 0, true, 0.9);
             }
         }
