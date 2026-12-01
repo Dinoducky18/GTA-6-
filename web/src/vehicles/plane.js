@@ -172,6 +172,8 @@ export class Plane {
         const q = 0.5 * 1.2 * v * v;
         const stallK = Math.abs(aoa) < T.stall ? 1 : Math.max(0.15, 1 - (Math.abs(aoa) - T.stall) * 4);
         this.stalling = stallK < 0.9 && !this.onGround && v > 5;
+        // (sbs-hd-vehicles) the stall warning: the wing is near its stalling angle, or the speed near the stall's
+        this.stallWarn = !this.stalling && !this.onGround && this.airborneFor > 1.5 && v > 5 && (Math.abs(aoa) > T.stall * 0.8 || v < T.vmax * 0.3);
         const cl = (0.25 + T.cl * aoa) * stallK;
         const lift = q * T.wing * cl;
         const drag = q * T.wing * (T.cd0 + 0.045 * cl * cl);
@@ -259,7 +261,7 @@ export class Plane {
     }
     hud() {
         const alt = this.pos.y - Math.max(0, this.world.plan.heightAt(this.pos.x, this.pos.z));
-        return { name: this.name, speed: this.speed, rpm: this.throttle * 100, redline: 100, gear: this.gearLabel(), extra: `${this.stalling ? 'STALL  ' : ''}alt ${Math.round(alt)} m`, maxDial: this.T.kind === 'jet' ? 1600 : 340 };
+        return { name: this.name, speed: this.speed, rpm: this.throttle * 100, redline: 100, gear: this.gearLabel(), extra: `${this.stalling ? 'STALL  ' : this.stallWarn ? 'SLOW  ' : ''}alt ${Math.round(alt)} m`, maxDial: this.T.kind === 'jet' ? 1600 : 340 };
     }
     reset() { if (this.home) this.place(this.home.x, 0, this.home.z, this.home.yaw); }
 }

@@ -305,7 +305,13 @@ export class Response {
     }
 
     updateHeli(dt, game, P) {
-        const pol = game.police, want = this.heliMode !== 'off' && (pol.wanted >= 5 || this.heliMode === 'on') && !(game.weapons && game.weapons.down);
+        // (sbs-hd-vehicles: the patrol cars cannot follow an aircraft or a boat, so the helicopter comes sooner: from two stars
+        // for anything in the air, from three on the water; it follows an aircraft behind and above instead of circling)
+        const pv = game.mode === 'drive' ? game.vehicle : null;
+        const air = !!pv && (pv.type === 'heli' || pv.type === 'plane') && !pv.onGround;
+        const sea = !!pv && pv.type === 'boat';
+        this.chasingAir = air;
+        const pol = game.police, want = this.heliMode !== 'off' && (pol.wanted >= 5 || this.heliMode === 'on' || (air && pol.wanted >= 2) || (sea && pol.wanted >= 3)) && !(game.weapons && game.weapons.down);
         let h = this.heli;
         if (this.heliWait > 0) this.heliWait -= dt;
         if (h && h.dead) { this.updateHeliWreck(dt, game, h); return; }
@@ -322,13 +328,17 @@ export class Response {
         if (!want) h.leave = true;
         // circle the player (or fly off)
         let tx, tz;
-        if (h.leave) { tx = h.x + Math.sin(h.yaw) * 80; tz = h.z + Math.cos(h.yaw) * 80; } else { h.a += dt * 0.32; const rr = game.ordnance && game.ordnance.cloudAt(P.x, P.z, 6) ? 70 : 34; tx = P.x + Math.cos(h.a) * rr; tz = P.z + Math.sin(h.a) * rr; }      // (it keeps away from smoke: game/ordnance.js)
+        if (h.leave) { tx = h.x + Math.sin(h.yaw) * 80; tz = h.z + Math.cos(h.yaw) * 80; } else if (air) {
+            // behind the aircraft and a little to one side, where it can keep it in the light
+            const vs = Math.hypot(pv.vel.x, pv.vel.z), dx0 = vs > 2 ? pv.vel.x / vs : Math.sin(pv.yaw), dz0 = vs > 2 ? pv.vel.z / vs : Math.cos(pv.yaw);
+            tx = P.x - dx0 * 55 + dz0 * 18; tz = P.z - dz0 * 55 - dx0 * 18;
+        } else { h.a += dt * 0.32; const rr = game.ordnance && game.ordnance.cloudAt(P.x, P.z, 6) ? 70 : 34; tx = P.x + Math.cos(h.a) * rr; tz = P.z + Math.sin(h.a) * rr; }      // (it keeps away from smoke: game/ordnance.js)
         const dx = tx - h.x, dz = tz - h.z, d = Math.hypot(dx, dz);
-        const sp = Math.min(d * 0.9, h.leave ? 42 : 58);
+        const sp = Math.min(d * 0.9, h.leave ? 42 : air ? 78 : 58);
         if (d > 0.01) { h.x += dx / d * sp * dt; h.z += dz / d * sp * dt; h.yaw += wrapAngle(Math.atan2(dx, dz) - h.yaw) * Math.min(1, dt * 2.5); }
         const ground = game.world.groundAt(h.x, h.z, 500);
         const hurt = 1 - Math.max(0, h.hp) / HELI_HP;
-        const ty = Math.max(P.y, ground) + (h.leave ? 110 : 46) - (hurt > 0.75 ? (hurt - 0.75) * 120 : 0);
+        const ty = (air && !h.leave ? Math.max(P.y + 12, ground + 30) : Math.max(P.y, ground) + (h.leave ? 110 : 46)) - (hurt > 0.75 ? (hurt - 0.75) * 120 : 0);
         h.y += (ty - h.y) * Math.min(1, dt * 0.8);
         const m = this.heliMesh;
         m.position.set(h.x, h.y, h.z);
@@ -347,13 +357,14 @@ export class Response {
         this.beam.scale.set(7, len, 7);
         this.spot.position.set(h.sx, sy + 0.08, h.sz); this.spot.scale.setScalar(7);
         // does it see him? (in the light, and no roof in the way)
-        h.sees = !h.leave && Math.hypot(P.x - h.sx, P.z - h.sz) < 8 && this.crimes.los(h.x, h.y, h.z, P.x, P.y + 1.2, P.z);
+        // (an aircraft: in sight within 320 m, light or no light)
+        h.sees = !h.leave && (air ? Math.hypot(P.x - h.x, P.y - h.y, P.z - h.z) < 320 : Math.hypot(P.x - h.sx, P.z - h.sz) < 8) && this.crimes.los(h.x, h.y, h.z, P.x, P.y + 1.2, P.z);
         if (h.sees) { pol.seen = true; pol.seenTimer = 0; pol.lastSeen.copy(P); if (this.desc && !this.matches()) this.describe(); }
         // the beat of the blades
         h.thump -= dt;
         const dc = game.camera.position.distanceTo(m.position);
         if (h.thump <= 0 && dc < 600 && game.audio && game.audio.ok) { h.thump = 0.09; game.audio.at(m.position).burst(0.5, 95, 0.05, 'lowpass', 1.2, 0, 'heli'); }
-        if (h.leave && (h.t > 600 || Math.hypot(h.x - P.x, h.z - P.z) > 420)) { this.heli = null; m.visible = false; this.beam.visible = false; this.spot.visible = false; }
+        if (h.leave && (h.t > 600 || Math.hypot(h.x - P.x, h.z - P.z) > (air ? 900 : 420))) { this.heli = null; m.visible = false; this.beam.visible = false; this.spot.visible = false; }
         else if (h.leave && want) h.leave = false;
     }
 
@@ -520,7 +531,9 @@ export class Response {
                 this.blocks.splice(i, 1);
             }
         }
-        if (this.blockMode !== 'off' && (pol.wanted >= 4 || this.blockMode === 'on') && game.mode === 'drive' && this.blocks.length < 2) {
+        // (sbs-hd-vehicles: no road blocks for aircraft and boats: they are not on the roads)
+        const offRoad = game.vehicle && (game.vehicle.type === 'heli' || game.vehicle.type === 'plane' || game.vehicle.type === 'boat');
+        if (this.blockMode !== 'off' && (pol.wanted >= 4 || this.blockMode === 'on') && game.mode === 'drive' && !offRoad && this.blocks.length < 2) {
             this.blockT -= dt;
             if (this.blockT <= 0) { this.blockT = this.roadBlock() ? 28 : 5; }
         }

@@ -833,7 +833,7 @@ export class SideLife {
         }
         // the mud: slows what drives in it (trucks less), and leaves the car dirty
         const v = g.vehicle;
-        if (v && v.type !== 'plane' && v.type !== 'boat' && this.nearStatics) for (const t of this.nearStatics) {
+        if (v && v.type !== 'plane' && v.type !== 'heli' && v.type !== 'boat' && this.nearStatics) for (const t of this.nearStatics) {
             if (t.kind !== 'mud') continue;
             const p = v.group.position;
             if ((p.x - t.x) ** 2 + (p.z - t.z) ** 2 < t.s * t.s) {

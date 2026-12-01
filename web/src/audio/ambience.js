@@ -218,7 +218,7 @@ export class Ambience {
     update(dt, game, v) {
         const A = this.A, world = game.world, w = world.weather;
         const P = game.playerPos(), cam = game.camera, L = cam.position;
-        const roofed = v && (v.type === 'car' || v.type === 'plane') ? 1 : 0;
+        const roofed = v && (v.type === 'car' || v.type === 'plane' || v.type === 'heli') ? 1 : 0;
 
         // ---- what kind of place this is, looked up now and then
         this.slowT -= dt;

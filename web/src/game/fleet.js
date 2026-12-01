@@ -64,7 +64,8 @@ export class Fleet {
     spawn(sl) {
         const g = this.game;
         const v = sl.make();
-        v.place(sl.x, this.world.groundAt(sl.x, sl.z), sl.z, sl.yaw);
+        // (sbs-hd-vehicles: a slot can say the height it stands at: a helicopter on a roof)
+        v.place(sl.x, Number.isFinite(sl.y) ? sl.y : this.world.groundAt(sl.x, sl.z), sl.z, sl.yaw);
         v.onCrash = (veh, impact, px, py, pz) => g.onCrash(veh, impact, px, py, pz);
         v.onProp = (col, speed, veh) => g.onProp(col, speed, veh);
         v.awake = false;
@@ -92,14 +93,14 @@ export class Fleet {
                 const moved = Math.hypot(vp.x - sl.x, vp.z - sl.z) > 15;
                 if (moved && game.vehicle !== v && away > 220 && vp.distanceTo(P) > 220) { game.removeVehicle(v); sl.vehicle = null; }
                 else if (!moved && game.vehicle !== v && away > Fleet.FAR) { game.removeVehicle(v); sl.vehicle = null; }
-            } else if (away > 220 && away < Fleet.NEAR) this.spawn(sl);
+            } else if (!sl.pending && away > 220 && away < Fleet.NEAR) this.spawn(sl);
         }
     }
 
     blips(out) {
         for (const sl of this.slots) {
-            if (sl.kind === 'bike' || sl.hidden) continue;
-            out.push({ x: sl.x, z: sl.z, color: sl.kind === 'boat' ? '#2ad8c8' : '#f0f0ff', size: 3.5, cat: 'dealer', icon: sl.kind === 'boat' ? 'boat' : sl.kind === 'car' ? 'car' : 'plane', label: sl.label || (sl.kind === 'boat' ? 'Boat' : 'Aircraft'), kind: 'free to take' });
+            if (sl.kind === 'bike' || sl.hidden || sl.failed) continue;
+            out.push({ x: sl.x, z: sl.z, color: sl.kind === 'boat' ? '#2ad8c8' : '#f0f0ff', size: 3.5, cat: 'dealer', icon: sl.kind === 'boat' ? 'boat' : sl.kind === 'car' ? 'car' : 'plane', label: sl.label || (sl.kind === 'boat' ? 'Boat' : sl.kind === 'heli' ? 'Helicopter' : 'Aircraft'), kind: 'free to take' });
         }
     }
 }

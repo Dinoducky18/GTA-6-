@@ -64,7 +64,8 @@ import { installFour } from './crew4/index.js';
 import { installBanks } from '../world/interiors/banks.js';
 import { installProperty } from './property.js';
 import { installJobs } from './jobs.js';
-import { installEverglades } from './everglades/index.js';     // the swamp in play: airboats, wading, its animals and things to do
+import { installEverglades } from './everglades/index.js';
+import { installAirSea } from './airsea/index.js';      // sbs-hd-vehicles: helicopters, planes and boats in play (not in Mini)     // the swamp in play: airboats, wading, its animals and things to do
 import { installSkills } from './skills.js';         // skills that grow with use (skills.js)
 import { installSideLife } from './sidelife.js';     // beach, street life, odd jobs, off-road park, raceway (sidelife.js)
 import { installHeat } from './heat.js';   // SBS r12 POLICE HEAT: heat per county, investigations, warrants (heat.js)
@@ -363,6 +364,9 @@ export class Game {
         // ---- WAVE C STORY (sbs-c1-story): Acts 5 and 6, the final heist and its board, the phone's Story app (story/, finale/)
         if (!miniOff('story')) installStory(this);
         // ---- end WAVE C STORY
+        // ---- sbs-hd-vehicles: flyable helicopters, the planes' and boats' extras, the helicopter getaway (airsea/; not in Mini)
+        if (!MINI) installAirSea(this);
+        // ---- end sbs-hd-vehicles
         if (!miniOff('streetevents')) installStreetEvents(this); // SBS r11: street events and reputation (events/; after the jobs, phone, social and stores it hooks into)
         installHeat(this);        // SBS r12 POLICE HEAT: heat per county and investigations (heat.js; after the crimes, missions, phone, business and street events it hooks into)
         if (!MINI) installAchieve(this);     // SBS r14 ACHIEVEMENTS: statistics, achievements, their screens (achieve.js; after everything it reads; not in Mini)
@@ -714,15 +718,22 @@ export class Game {
     exitVehicle(thrown = false) {
         const v = this.vehicle;
         if (!v) return;
-        if (!thrown && v.speed > 6 && v.type !== 'boat') { this.ui.message(v.type === 'plane' ? 'Land first' : 'Slow down to get out', 1.5); return; }
+        if (!thrown && v.speed > 6 && v.type !== 'boat') { this.ui.message(v.type === 'plane' || v.type === 'heli' ? 'Land first' : 'Slow down to get out', 1.5); return; }
+        // (sbs-hd-vehicles: a helicopter is left only with its skids on something)
+        if (!thrown && v.type === 'heli' && !v.onGround) { this.ui.message('Land first', 1.5); return; }
         const g = v.group;
         const left = new THREE.Vector3(1, 0, 0).applyQuaternion(g.quaternion);
         const side = (v.hw || 1) + 0.8;
         let x = g.position.x + left.x * side, z = g.position.z + left.z * side;
         if (v.type === 'boat') {
             // step ashore if land is near, otherwise swim
+            // (sbs-hd-vehicles: onto the pier, the quay or the beach within 14 m first: game/airsea/)
+            const sh = this.airsea && this.airsea.shoreSpot(g.position.x, g.position.z, 14);
+            if (sh) { x = sh.x; z = sh.z; }
+            else {
             const nr = this.world.plan.nearestRoad(x, z, 60);
             if (nr && nr.dist < 40) { x = nr.x; z = nr.z; }
+            }
         }
         v.controls.throttle = 0; v.controls.brake = 0; v.controls.steer = 0; v.controls.handbrake = 1;
         v.driver = null;
@@ -742,7 +753,8 @@ export class Game {
         const p = this.player.pos;
         let best = null, bd = 4.5;
         for (const v of this.vehicles) {
-            const d = v.group.position.distanceTo(p) - (v.hw || 1);
+            // (sbs-hd-vehicles: a boat is reached from the shore or the pier a little further off)
+            const d = v.group.position.distanceTo(p) - (v.hw || 1) - (v.type === 'boat' ? 2.5 : 0);
             if (d < bd) { bd = d; best = v; }
         }
         if (this.traffic) {
@@ -808,6 +820,13 @@ export class Game {
         if (car === this.vehicle && car.type === 'bike' && impact > 8) {
             this.ui.message('Off the bike!', 2);
             this.exitVehicle(true);
+        }
+        if (car === this.vehicle && car.type === 'heli') {
+            // (sbs-hd-vehicles: it falls burning; game/airsea/ throws the player clear when it hits the ground)
+            this.ui.big('GOING DOWN', 2.5);
+            if (this.audio) this.audio.impact(24, true);
+            this.rig.addShake(1.2);
+            return;
         }
         if (car === this.vehicle && car.type === 'plane') {
             this.ui.big('CRASHED', 2.5);

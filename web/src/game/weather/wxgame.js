@@ -393,7 +393,7 @@ export class WeatherGame {
             if (!this.audio) { try { this.audio = new WeatherAudio(game.audio); } catch (e) { this.audio = { update() {}, failed: String(e) }; } }
             const s = this.audioState, v = game.vehicle;
             s.wind = wind; s.hail = w.hail; s.snow = w.snow; s.dust = w.dust;
-            s.roofed = !!v && game.mode === 'drive' && (v.type === 'car' || v.type === 'plane');
+            s.roofed = !!v && game.mode === 'drive' && (v.type === 'car' || v.type === 'plane' || v.type === 'heli');
             s.debris = Math.max(sstep(20, 40, wind), s.debrisExtra || 0);
             this.audio.update(dt, s);
         }

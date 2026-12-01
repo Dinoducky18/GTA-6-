@@ -443,7 +443,7 @@ export class Activities {
 
     updateStunts(dt) {
         const g = this.game, v = g.vehicle;
-        if (!v || v.type === 'plane' || v.type === 'boat') { this.airborne = false; return; }
+        if (!v || v.type === 'plane' || v.type === 'heli' || v.type === 'boat') { this.airborne = false; return; }
         // floating in the sea is not a jump
         if (v.inWater > 0 || g.sunk > 0) { this.airborne = false; return; }
         const p = v.group.position;
