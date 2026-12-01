@@ -315,7 +315,7 @@ function createWindow() {
         if (isAppUrl(url)) return;
         event.preventDefault();
         if (TEST) console.log(`SBS_TEST will-navigate blocked ${url}`);
-        openExternal(url);
+        else openExternal(url);
     });
     wc.on('will-redirect', (event, url) => { if (!isAppUrl(url)) event.preventDefault(); });
     wc.on('will-attach-webview', (event) => event.preventDefault());
