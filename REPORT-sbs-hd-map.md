@@ -82,7 +82,7 @@ marina — joined to the existing map by a bridge and a causeway. Full, Light, l
 | 5.2.10 | Redbank Farms | farmland | farm | 12.19 | Fields, farmsteads, barns, silos, farm tracks |
 | 5.2.11 | Orange Hollow | small inland town | town | 2.43 | Main street with a diner, a motel, a store, a church, a clinic, the sheriff |
 | 5.2.12 | Sugarloaf Plains | farmland | farm | 6.23 | Fields and farms, the south coast |
-| 5.2.13 | Tallow Lake | lake with cabins | woods | 6.94 | **The lake** (about 0.7 km², 7 m deep) with wooden cabins round it (porch, pickup, fire ring), jetties with rowing boats, boats to take |
+| 5.2.13 | Tallow Lake | lake with cabins | woods | 6.94 | **The lake** (about 0.6 km², 7 m deep) with wooden cabins round it (porch, pickup, fire ring), jetties with rowing boats, boats to take |
 | 5.2.14 | Hammock Woods | forest | forest | 4.05 | Forest on a low ridge, two campsites |
 | 5.2.15 | Saltgrass Flats | farmland | farm | 5.02 | Fields in the south-west |
 | | **Total** | | | **89.3** | +56 % on the 158.6 km² there was |
@@ -119,7 +119,7 @@ How the other session uses it: `game.hdSites.on('heli', (site, game) => { … })
 | # | Item | How |
 |---|------|-----|
 | 6.1 | Roads and junctions | The game's lattice of streets extended south over the new land: square grids in the city, gently curving roads in the country; traffic lights by the same rules as elsewhere |
-| 6.2 | Traffic routes and GPS | The new roads are one network with the rest (every one of the 17 725 junctions is reached from Downtown Core). The GPS routes from Downtown Miami to Orange Hollow (12.9 km), Sawtooth Field (13.2 km) and Palmetto Beach (13.0 km) |
+| 6.2 | Traffic routes and GPS | The new roads are one network with the rest (every one of the 17 533 junctions and bends is reached from Downtown Core). The GPS routes from Downtown Miami to Orange Hollow (12.9 km), Sawtooth Field (13.2 km) and Palmetto Beach (13.0 km) |
 | 6.3 | Minimap and full-screen map | Both drawn from one picture of the whole world, which now covers the new land (2048 × 5042 pixels, was 2048 × 3717); the new markers are in the legend |
 | 6.4 | Streaming, level of detail, far culling | The new land streams in chunks of 200 m like the rest, with the same budgets (2.5 ms of building a frame, the same full and silhouette radii); the far terrain, the water and the far culling are worked out over the whole world, which includes it |
 | 6.5 | Saves | A save keeps the position; a save in Calle Verde loads there after a reload (8.1) |
@@ -128,21 +128,87 @@ How the other session uses it: `game.hdSites.on('heli', (site, game) => { … })
 ## 7.0 Memory and performance
 
 Measured with `web/test/mem_hd.mjs` at **High**, the Full file (no photo textures on this machine), after
-**3 minutes of driving** at 30 m/s along the GPS's route: with HD, Downtown Core → Midtown → Downtown Miami → Brickell → over the Banyan Bridge → Banyan → Calle Verde → Sawtooth Field → Orange Hollow → Tallow Lake → Coquina Grove → back; without HD the same old streets round and round.
+**3 minutes of driving** (game time) at 60 m/s along the GPS's route. Software drawing here runs at about one frame a
+second at High, so three minutes cover about 7 km: with HD from Downtown Miami through Brickell and over the Banyan
+Bridge into the new land; without HD round the Miami quarter (Downtown Miami, Little Havana, Brickell). The
+streaming budgets are unchanged (2.5 ms of building per frame, the same full-detail and silhouette radii, chunks
+dropped behind the car as before), so what the new land adds is mostly the bigger maps held for the whole world.
 
-MEMTABLE
+### 7.1 Measured
+
+| # | Measure (High, Full file, after 3 minutes of driving) | Without HD | **HD** | Change |
+|---|---|---|---|---|
+| 7.1.0 | Route driven | 7.1 km round the Miami quarter | 7.2 km: the quarter, Brickell, over the Banyan Bridge into the Banyan Financial District (furthest south z 14 690) | |
+| 7.1.1 | Game tab: Chrome's private footprint (its Task Manager's figure) | 1523 MB | 1647 MB | +124 MB (+8 %) |
+| 7.1.2 | Game tab: resident memory (RSS) at the end | 1673 MB | 1797 MB | +124 MB (+7 %) |
+| 7.1.3 | Game tab: highest resident memory during the drive | 1847 MB | 1949 MB | +102 MB (+6 %) |
+| 7.1.4 | JavaScript heap, objects (CDP) | 96 MB | 140 MB | +44 MB (+46 %) |
+| 7.1.5 | JavaScript heap with typed arrays (performance.memory) | 1037 MB | 1124 MB | +87 MB (+8 %) |
+| 7.1.6 | Graphics memory the game counts (its ledger) | 535 MB | 542 MB | +7 MB (+1 %) |
+| 7.1.7 | GPU process footprint (SwiftShader here) | 940 MB | 961 MB | +21 MB (+2 %) |
+| 7.1.8 | Lattice chunks of 200 m held at most (the Miami quarter's own streets are not counted in this number, so without HD it is low) | 65 | 183 | (not comparable) |
+| 7.1.9 | Time to the title screen | 41.6 s | 45.1 s | |
+| 7.1.10 | Longest streaming step of a frame | 11.2 ms | 15.5 ms | |
+| 7.1.11 | Traffic cars / people at the end | 14 / 34 | 27 / 70 | |
+
+| # | Part of the frame (script time, ms per frame: average, worst frame) | Without HD | **HD** |
+|---|---|---|---|
+| 7.1.12 | draw | 30.97 (2629.7) | 24.15 (1923.5) |
+| 7.1.13 | People | 1.40 (11.2) | 2.52 (25.6) |
+| 7.1.14 | hud | 1.28 (12.1) | 1.78 (20.8) |
+| 7.1.15 | Traffic | 0.73 (30.4) | 1.22 (29.6) |
+| 7.1.16 | audio | 0.57 (13.2) | 0.98 (22.8) |
+| 7.1.17 | weather | 0.93 (21.8) | 0.93 (20.3) |
+| 7.1.18 | streaming | 0.44 (11.3) | 0.81 (15.5) |
+| 7.1.19 | vehicle physics | 0.83 (135.2) | 0.75 (221.2) |
+| 7.1.20 | traffic visuals | 0.41 (10.5) | 0.46 (7.7) |
+| 7.1.21 | Activities | 0.36 (129.6) | 0.37 (123.3) |
+| 7.1.22 | vehicle visuals | 0.42 (13.8) | 0.37 (9.5) |
+| 7.1.23 | animals | 0.26 (9) | 0.37 (7.7) |
+| 7.1.24 | buildings | 0.26 (17.3) | 0.28 (13.5) |
+| 7.1.25 | instances | 0.27 (29.2) | 0.24 (37.3) |
+
+Frames: 907 / 907; frame time p50 1528.2 / 1261 ms (software rendering: meaningless for a real graphics card)
+
+How to read it: the game tab holds **about 125 MB more (+8 %)** with the HD map, almost all of it the maps that cover
+the whole world (7.2), not the streaming: the graphics memory the game counts rises by only 7 MB. Script time per part
+is within the run-to-run spread; "People", "Traffic" and "hud" are a little higher with HD because more cars and people
+were near the car at the end of that run (27 cars / 70 people against 14 / 34). Frame times here are those of the
+software renderer and say nothing about a real graphics card **(Needs Discussion: measure on the owner's desktop)**.
+
+### 7.2 Where the extra memory goes
+
 
 | # | Where the extra memory goes in HD (worked out from the sizes of the arrays, not measured one by one) | Size |
 |---|----------------------------------|------|
 | 7.2.1 | The height map: 2 200 more rows of 3 401 points (4 m apart, 4 bytes each) | about +30 MB |
 | 7.2.2 | The maps per 16 m cell (district, metres inland, swamp) and the lattice of streets (743 rows instead of 363) | about +4 MB |
 | 7.2.3 | The picture of the whole map that the minimap and the M map are drawn from (2048 × 5042 instead of 2048 × 3717 pixels) | about +11 MB |
-| 7.2.4 | The road network: +22 000 road pieces and +18 000 junctions and bends, with the traffic's own copy | several MB |
+| 7.2.4 | The road network: +22 000 road pieces and +17 500 junctions and bends, with the traffic's own copy | several MB |
 | 7.2.5 | Planning the land at start-up (node.js, same machine) | 3.4 s → 4.9 s |
 
 ## 8.0 Tests (exit codes)
 
-TESTTABLE
+All browser tests: software rendering (SwiftShader), one browser at a time, `NH_HTML=<file> timeout 2400 node web/test/<t>.mjs`.
+The Full, Light and Mini files were built from this branch (`node web/build.mjs`, `--light`, `--mini`; no asset packs on
+this machine, so Full and Light carry no photo textures here).
+
+| # | Test | File | Exit code | Result |
+|---|------|------|-----------|--------|
+| 8.1 | `hdmap.mjs --node 1` (new) | node.js | **0** | 15 districts, 89.3 km² (+56 %); every new district reached by road from Downtown Core (17 533 of 17 533 junctions); the bridge and the causeway; motorway, parkway, sound causeway; level airport field, no street across the runway; 331 canals; the lake is water; every district's chunk built (e.g. Calle Verde 129 buildings, 61 parked cars, 239 props; Tallow Lake's shore 7 cabins); 12 activity markers of 9 kinds |
+| 8.2 | `hdmap.mjs --node 1`: old places in HD | node.js | **0** (same run) | Planned again in a child process without HD and compared one by one: districts 67, roads 41 764, places 110, things to do 679, ramps 67, postcards 210, packages 220, clothes shops 45, stores 59, side jobs 125, properties 58, every kind of spot: **all identical in HD**; the new land's come after them |
+| 8.3 | Full map unchanged | node.js (digest of `main` against this branch without HD) | **0 differences** | The same digest as 8.2 for `main` and for this branch with HD off: identical in every list |
+| 8.4 | `hdmap.mjs --parts world,gps,life,map,drive` (new) | lite, `?hd=1` | **0** | The game is HD with `?hd=1`; all 15 districts named where they are; GPS from Downtown Miami to Orange Hollow 12.9 km, Sawtooth Field 13.2 km, Palmetto Beach 13.0 km; traffic and people in Banyan, Calle Verde and Orange Hollow; 26 stores, 373 things to do on the new land; the map's picture covers it (2048 × 5042); M opens with the 12 new markers; a car on the Sunrise Motorway by its own physics (69 m in 5 s, on the road); no page errors. (Run before the test's chunk counter was corrected; the buildings are checked in 8.1.) |
+| 8.5 | `hdmap.mjs --parts save` (new) | lite | **0** | A save made without HD (Foundry Row) loads in HD at the same place; a save made in Calle Verde loads there after a reload; that save opened without HD starts at the usual spot; no page errors. (A first run failed: the test opened its pages in separate browser profiles that did not share the saves; fixed in the test, not the game.) |
+| 8.6 | `boot.mjs` | Full | **0** | edition full, title screen in 26.7 s |
+| 8.7 | `boot.mjs` | Light | **0** | edition light, title screen in 27.1 s |
+| 8.8 | `boot.mjs` | Mini | **0** | edition mini, title screen in 13.3 s |
+| 8.9 | `reload.mjs` | lite | **0** | 2 rounds × 3 reloads, Continue, the money comes back |
+| 8.10 | `map.mjs` | lite | **0** | 37 checks pass, no page or console errors |
+| 8.11 | `stores.mjs` | lite | **0** | all checks pass, no shader compiled by the stores |
+| 8.12 | `minigun.mjs` | lite | **0** | passed |
+| 8.13 | `mem_hd.mjs --hd 0` / `--hd 1` (new) | Full, High | **0 / 0** | see 7.1 |
+| 8.14 | `districts.mjs` | node.js | 1 | Fails on `main` too, the same way: node.js here cannot load the `three` package that `world/kit/pieces.js` imports (an environment issue, not this branch); everything before that point printed the same results |
 
 ## 9.0 Open Questions
 
