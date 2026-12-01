@@ -168,7 +168,9 @@ export function partOpen(car, name) {
 }
 
 // ------------------------------------------------------------------ every frame
-export function updateParts(car, dt) {
+// (round 16: adt is the time to animate by, all of it since the last time; -1 when the car's animation waits this frame
+// (core/animlod.js): then only the lamps' state is brought up to date)
+export function updateParts(car, dt, adt = dt) {
     if (!car.parts || !car.model.profile) return;
     if (car.glassMat && car.material.userData.uTint.value !== car.glassMat.userData.tint) setTint(car.glassMat, car.material.userData.uTint.value);
     if (car.wheelMeshes.length && !car.wheelMeshes[0].pivot.userData.cal && !car.glb) addCalipers(car);
@@ -184,6 +186,8 @@ export function updateParts(car, dt) {
     }
     u.w = car.indicator || 0;
     car.material.userData.uTime.value = car.fxTime = (car.fxTime || 0) + dt;
+    if (adt < 0) return;
+    dt = adt;
     // the steering wheel and the instruments
     const ck = car.cockpit;
     if (ck && ck.steer) {
