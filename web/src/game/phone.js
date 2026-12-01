@@ -49,6 +49,7 @@ import { zillowApp, carvanaApp, carvanaTick, findMyApp } from './phone/homes.js'
 import { clockApp, settingsApp, Alarms } from './phone/tools.js';
 import { STATIONS } from '../audio/radio.js';
 import { installMyMusicUI } from './phone/mymusic_ui.js';
+import { installLinkPlayer } from './linkplayer.js';
 import { MINI, MINI_PHONE_APPS } from '../core/edition.js';
 
 
@@ -108,6 +109,8 @@ export class Phone {
         this.badge();
         // My Music outside the phone: drops on the window, the settings' section, every car plays it
         this.musicTick = installMyMusicUI(game, this);
+        // (round 17) "Play a link": Ctrl+V with the phone or the pause menu open, the Spotify app, Settings (game/linkplayer.js)
+        installLinkPlayer(game);
     }
 
     // ------------------------------------------------------------------ for other pieces
