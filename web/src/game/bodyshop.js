@@ -44,7 +44,7 @@ export const LOOK0 = {
     kit: { ...KIT_NONE }, grille: 'factory', grilleCol: 0x111111, mirrors: null, headTint: 'clear', tailTint: 'factory', neon: null, ride: 0, wheel: 0,
     trim: null, horn: 'factory', plate: '',
 };
-const FIN_PRICE = { gloss: 0, metallic: 300, pearl: 600, matte: 500, satin: 550, chrome: 2500, carbon: 3000 };
+const FIN_PRICE = { gloss: 0, metallic: 300, pearl: 600, matte: 500, satin: 550, chrome: 2500, carbon: 3000, candy: 1400, metalflake: 1800 };      // (round 19: candy and metal-flake finishes)
 const RIDE = { '-2': -0.045, '-1': -0.022, 0: 0, 1: 0.03, 2: 0.06 };
 const RIDE_NAME = { '-2': 'Slammed (4.5 cm lower)', '-1': 'Lowered (2 cm)', 0: 'Factory', 1: 'Lifted (3 cm)', 2: 'Lifted (6 cm)' };
 const RIM_K = { '-1': 0.92, 0: 1, 1: 1.1 };
