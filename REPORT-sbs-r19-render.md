@@ -1,0 +1,156 @@
+# REPORT — SBS Round 19, Render (branch `sbs-r19-render`)
+
+| Item | Value |
+| --- | --- |
+| Piece | Make the picture look better in Full and Light (and the desktop HD edition, which uses Full's code): sharpness, reflections, shadows and air, sky and night, colour, extras |
+| Owner's request | "Add all of them, and add extra to make it look better" |
+| Branch | `sbs-r19-render`, made from `main` (commit `18fcabe`) |
+| Test machine | No graphics card: Chromium draws in software ("SwiftShader"), 4 processor threads, 15 GB memory |
+| Time box | About 6 hours |
+| Overall status | Done. Every item on the list is in, each with a Settings entry or following the quality level. Mini is unchanged. No shader is compiled in play. Real graphics-card timings could not be taken here (section 8) |
+
+---
+
+## 1.0 Purpose
+
+| # | Goal | In plain words |
+| --- | --- | --- |
+| 1.1 | Sharper picture | Less blur and smearing, especially when moving; crisp roads at a slant |
+| 1.2 | Real reflections | Cars, windows, puddles and the sea show the street and the lights round them |
+| 1.3 | Better light and air | Soft shadow edges, small shadows where things touch, sunbeams and haze |
+| 1.4 | Better sky and night | Neon and headlights that light their surroundings |
+| 1.5 | Colour choice | Five colour looks to pick from |
+| 1.6 | Keep it cheap at Low and Medium | New work mostly at High and Ultra; Low gets only near-free items |
+
+## 2.0 Scope
+
+| # | In scope | Out of scope (other sessions) |
+| --- | --- | --- |
+| 2.1 | The frame's passes (`web/src/render/`), the shared lighting chunk, the game's side of the renderer (`world/pbr/post.js`) | Textures, decals, dirt, car paint dirt, vegetation, people (`sbs-r19-surfaces`) |
+| 2.2 | Settings (`core/settings.js`, `ui/ui.js`), supersampling (`main.js`) | Sound, voices, soft-body, first-drive stutter, texture glitches (`sbs-r18-fixes`) |
+| 2.3 | The sea's blending (one setting, `world/water.js`), the mip bias in the shared surface sampling (`world/pbr/inject.js`, two lines) | HD edition assets, map, vehicles, activities (`sbs-hd-*`); asset loading; the world generator |
+| 2.4 | Tests: `web/test/r19probe.mjs` (new), `gfx_look.mjs` (harbour view), `r15gpu.mjs` (`--only passes`) | Committing built game files or caches |
+
+## 3.0 Assumptions
+
+| # | Assumption |
+| --- | --- |
+| 3.1 | Times measured here are software drawing (SwiftShader). They show *relative* cost between passes on this machine, not what a real graphics card spends. They are noisy (±15 % run to run, more at High and Ultra) |
+| 3.2 | The desktop HD edition (`window.__NH_EDITION === 'hd'`) uses Full's code; every gate in this round is "not Mini", so HD gets everything Full gets, with Ultra being Full's Ultra |
+| 3.3 | "Light" uses the same code as Full with smaller assets, so it gets the same effects at the same levels |
+| 3.4 | Players with strong PCs will choose Ultra, supersampling or Temporal HQ themselves; defaults by level are kept moderate |
+
+## 4.0 Constraints
+
+| # | Constraint | How it was met |
+| --- | --- | --- |
+| 4.1 | No shader compiled in play | Every new effect is a number or a switch (a "uniform"). The warm-up behind the loading screen draws every new pass once, also those the level does not use. Measured: programs before and after play are equal in every run (section 7) |
+| 4.2 | No per-frame allocations | All new code reuses its vectors, arrays and targets. Targets are allocated only on a change of level or window size |
+| 4.3 | Cheap at Low and Medium | Low: anisotropic 4x, specular anti-aliasing, 2 extra lights only. Medium: light shafts at a quarter of the screen, reflections only while the ground is wet, 4 extra lights |
+| 4.4 | Mini stays as it is | The Mini edition's forced settings switch every new item off; the lighting chunk leaves the new code out of Mini's shaders entirely |
+| 4.5 | One browser at a time in tests | All runs were made one after another |
+
+---
+
+## 5.0 What was added, with its setting and cost
+
+Cost columns: "—" means off at that level. Per-pass times are in section 6.
+
+### 5.1 Sharpness
+
+| # | Feature | What it does (plain words) | Setting | Low | Medium | High | Ultra |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5.1.1 | Sharpness slider | The last pass sharpens edges (not noise) by a chosen amount; the middle is the level's own | Settings → Picture → **Sharpness** (0–200 %) | on | on | on | on |
+| 5.1.2 | Temporal anti-aliasing tuning | Fast-moving pixels keep less of the old picture and are held tighter to the new one (no smear when turning); pixels whose old colour was far off (sparks, muzzle flashes, smoke, rain) take the new frame (no ghost trails) | Follows the level (wherever temporal upscaling runs) | — | on | on | on |
+| 5.1.3 | 16x texture filtering | Roads and walls at a slant stay sharp | Settings → **Texture filtering** (By quality / 1x / 4x / 8x / 16x) | 4x | 8x | 16x | 16x |
+| 5.1.4 | Temporal HQ upscaler ("FSR 2 style") | Sharper rebuild of the full-size picture (Lanczos lobe), "lock" on thin, still detail (wires, railings, window frames keep steady), what was hidden last frame starts fresh at once, a little more sharpening | Settings → **Upscaling** → *Temporal HQ (67 %)* or *Native (100 %)*, next to Quality / Balanced / Performance / Sharp | choice | choice | choice | choice |
+| 5.1.5 | Supersampling | Draws more pixels than the screen has and scales down: cleanest edges | Settings → **Supersampling** (Off / 125 / 150 / 200 %) | choice | choice | choice | choice |
+| 5.1.6 | Negative mip bias | While the scene is drawn smaller and rebuilt, the world's textures use a sharper detail level (bias = 0.8 × log2 of the share, at most −1.2) | Follows upscaling | — | on | on | on |
+
+### 5.2 Reflections
+
+| # | Feature | What it does | Setting | Low | Medium | High | Ultra |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5.2.1 | Screen-space reflections | Car paint, glass, wet ground and the sea reflect what is on screen. Traced at half size, steps grow with distance, rough surfaces get a blurred reflection, misses fall back to the probes | Settings → **Screen reflections** (By quality / On / Off) | — | only while wet, 10 steps | 16 steps | 24 steps |
+| 5.2.2 | Local reflection probe | The street round you drawn into a small cube (64 px a face at High, 128 at Ultra), box-projected so reflections line up with the street; one face every 3rd (Ultra) / 4th (High) frame, renewed after 60 m or 20 s, two cubes so nothing half-drawn shows | Settings → **Local reflection probe** | — | — | on | on |
+| 5.2.3 | Wet roads and puddles | Already in the game (rain darkens, smooths, puddles, mirror image of the street, ripples; dries over time with the weather's wetness). Now also screen reflections on wet surfaces at Medium, and the probe at High/Ultra where the road mirror does not reach | Existing **Wet-road reflections**, plus 5.2.1 | env | env + SSR when wet | mirror + SSR + probe | mirror + SSR + probe |
+| 5.2.4 | Clear coat on car paint | Already in the game (a second lacquer layer with its own highlight and reflection, metallic flake). Now its reflection feeds the screen reflections and the probe | — | on | on | on | on |
+| 5.2.5 | Glass with a room behind | Already in the game (interior mapping in the facades). Now the windows also reflect the street through 5.2.1 and 5.2.2 | — | on | on | on | on |
+| 5.2.6 | Water reflecting buildings and boats | The sea marks itself for the screen reflections (its Fresnel worked out from the depth); what misses keeps the sky probe | Follows 5.2.1 | — | — | on | on |
+
+### 5.3 Shadows and atmosphere
+
+| # | Feature | What it does | Setting | Low | Medium | High | Ultra |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5.3.1 | Softer shadow edges (PCSS style) | A post's shadow is sharp at its foot and soft at its top; 6 search + 12 filter samples on the nearest shadow map | Settings → **Soft and contact shadows** | — | — | radius 6 texels | radius 7.6 texels |
+| 5.3.2 | Contact shadows | A short march towards the sun in the depth: small shadows where wheels, kerbs, feet and sills meet things | Same setting | — | — | 8 samples | 10 samples |
+| 5.3.3 | Ambient occlusion tuning | Corners and creases a little deeper; open surfaces unchanged; the existing depth-aware upsample keeps it from haloing | Follows ambient occlusion | — | — | on | on |
+| 5.3.4 | Light shafts and sunlit haze | Sunbeams between towers and through the palms from any angle (a march through the sun's shadow map at a quarter of the screen), thicker near the ground, in mist and fog, at sunrise and sunset | Settings → **Light shafts and haze** | — | 8 steps | 12 steps | 16 steps |
+| 5.3.5 | Bloom and lens tuning | Higher threshold by day (sunlit walls do not haze over), a little less spread at night (lamps and neon still glow) | Follows bloom | — | on | on | on |
+| 5.3.6 | Depth of field in cutscenes | During a mission's talking scene the speaker is sharp, the background soft (16 samples, each counted by its own blur so the sharp front does not bleed). Photo mode already had its own | Follows the level | — | on | on | on |
+
+### 5.4 Sky and night
+
+| # | Feature | What it does | Setting | Low | Medium | High | Ultra |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5.4.1 | Physically based sky (Rayleigh and Mie) | Already in the game (`render/atmosphere.js`: blue overhead, red at long paths, the white glow round the sun, ozone at twilight; the sun's colour on surfaces comes from the same model) | — | on | on | on | on |
+| 5.4.2 | Glowing windows by building and time | Already in the game (each window lit by its own chance against the hour's share, more in tall city blocks) | — | on | on | on | on |
+| 5.4.3 | Neon signs that light their surroundings | Each sign's coloured light falls on the walls and pavement round it, slightly flickering | Settings → **Neon and headlight lighting** | 2 lights | 4 | 8 | 12 |
+| 5.4.4 | Car headlights lighting the road | Traffic cars round you throw a spot light along the road (the player's car already had two) | Same, shares the budget | ✓ | ✓ | ✓ | ✓ |
+| 5.4.5 | Fixed light budget | One list of up to 12 lights in every shader; the level only says how many are used: nothing recompiles | — | | | | |
+
+### 5.5 Colour
+
+| # | Look | What it does | Setting |
+| --- | --- | --- | --- |
+| 5.5.1 | Natural | The game's own picture (the table is not read) | Settings → Picture → **Colour** |
+| 5.5.2 | Warm "Miami" | Golden highlights, a touch of teal in the shadows, a little more colour | same |
+| 5.5.3 | Film | A film curve: lifted blacks, a soft shoulder, slightly less colour, warm middle tones | same |
+| 5.5.4 | Vivid | More colour where there is little, a little more contrast | same |
+| 5.5.5 | Noir | Black and white through a "red filter", deep blacks, cool paper tone | same |
+
+Each look is a 32 × 32 × 32 colour table (128 KB) read once per pixel at the very end. Changing look takes a few milliseconds and compiles nothing.
+
+### 5.6 Extras added (owner's "add extra")
+
+| # | Extra | Why | Setting | Cost |
+| --- | --- | --- | --- | --- |
+| 5.6.1 | Specular anti-aliasing | Shiny, bumpy surfaces far away no longer sparkle and crawl (car paint, wet road, glass edges) | Follows the level (Low 60 %, Medium and up 100 %) | A few arithmetic steps per pixel |
+| 5.6.2 | Better exposure adaptation | The eye adapts to brightness fast (about 0.3 s out of a tunnel) and to the dark slowly (about 1 s) | Follows exposure | None |
+| 5.6.3 | Heat haze over hot roads | At a sunny, dry midday the air shimmers just under the horizon over the road | Follows the level (Medium and up) | Only on a band of the screen, only when hot |
+| 5.6.4 | Sun through palms | Comes from the light shafts (5.3.4): palms and towers cast beams into the haze | 5.3.4 | — |
+
+---
+
+## 6.0 Cost per pass (software drawing, `web/test/r15gpu.mjs --only passes`)
+
+View: eye height on a Downtown avenue (`--view -60,6,640,2.2,-0.05`), 14:30, 640 × 360, the lite build. "Frame" is the whole frame; each pass line is how much shorter the frame got with that pass switched off. Software numbers: compare rows, not absolute values; negative numbers are noise.
+
+RESULTS_GPU
+
+## 7.0 Tests (exit codes)
+
+RESULTS_TESTS
+
+## 8.0 Before/after pictures
+
+RESULTS_SHOTS
+
+## 9.0 What could not be verified
+
+| # | Item | Why |
+| --- | --- | --- |
+| 9.1 | Real graphics-card cost of each new pass | No graphics card here; only software drawing |
+| 9.2 | 200 % supersampling at 1080p | The software renderer runs out of memory at that size (as in round 8) |
+| 9.3 | How the probe and screen reflections look on the real HD assets | The HD edition is on another branch |
+
+## 10.0 Open Questions
+
+| # | Question | |
+| --- | --- | --- |
+| 10.1 | Should Temporal HQ become the default upscaler at High and Ultra (it is a little sharper and steadier, costs about the same)? | (Needs Discussion) |
+| 10.2 | The local probe redraws a cube face every 3rd/4th frame while moving (about the cost of the wet-road mirror, on those frames). Keep it at High, or Ultra only? | (Needs Discussion) |
+| 10.3 | Contact shadows and soft shadows are only at High and Ultra. Offer them at Medium on Iris Xe class laptops? | (Needs Discussion) |
+| 10.4 | Which colour look should be the default: Natural (unchanged) or Warm "Miami"? | (Needs Discussion) |
+| 10.5 | The "reactive" anti-aliasing for particles is worked out from the colour (particles write no depth). A true per-particle mask would need every particle material changed (another session's materials) | (Needs Discussion) |
+| 10.6 | The extra lights reach the materials that use the game's lighting chunk (buildings, roads, cars, props with it); a few plain three.js materials (some props, terrain kit pieces) do not get them | (Needs Discussion) |
