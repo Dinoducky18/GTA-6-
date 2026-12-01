@@ -61,7 +61,7 @@ export function styleInfo(styleTable) {
 // The GLSL both readers share: which square and where in it, for a wall pixel or a roof pixel.
 // Needs vFac, vFace, vFaceId, vBox, uPI[], uTiles. Returns rgb (linear colour) and a (glass 0..1).
 export const TILE_GLSL = /* glsl */`
-    uniform highp sampler2DArray uTiles; uniform vec4 uPI[${FAC_LAYERS}];
+    uniform highp sampler2DArray uTiles; uniform vec4 uPI[${FAC_LAYERS}]; uniform vec3 uTPal[8];
     // integer hash: the same answer for every pixel of a window
     float nhTh(vec3 p) {
         uvec3 q = uvec3(ivec3(floor(p + 0.5)) + 4096);
@@ -102,7 +102,10 @@ export const TILE_GLSL = /* glsl */`
         }
         vec2 dx = dFdx(vFac.xy) * g, dy = dFdy(vFac.xy) * g;
         vec4 t = textureGrad(uTiles, tc, dx, dy);
-        return vec4(t.rgb * t.rgb, t.a);
+        vec3 c = t.rgb * t.rgb;
+        // the building's own colour from the palette (baked white), on the wall and not on the glass
+        if (vFac.z < 0.5 && isShop < 0.5 && mod(floor(pi.w / 2.0), 2.0) > 0.5) c *= mix(uTPal[int(fract(seed * 13.37) * 7.99)], vec3(1.0), smoothstep(0.3, 0.6, t.a));
+        return vec4(c, t.a);
     }
     // a lit pane at night: warm or cool, a share of them by the hour (uLit), more in tall blocks
     vec3 nhPane(vec2 cell, float isShop, float glass, float lit, float night) {
@@ -226,19 +229,19 @@ const ONE_LIGHT = /* glsl */`
         // glass: the sky's colour, as a painted window shows it (no reflection is looked up)
         nhSkyC = hemisphereLights[ 0 ].skyColor;
     #endif
-    reflectedLight.indirectDiffuse += nhGlass * nhSkyC * ( nhAlb + 0.18 ) * 0.55;
+    reflectedLight.indirectDiffuse += nhGlass * nhSkyC * ( nhAlb + 0.2 ) * 0.8;
 `;
 
-export function plainFacadeMaterial(styleTable, night) {
+export function plainFacadeMaterial(styleTable, night, pal) {
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
     mat.name = 'facade (plain)';
     mat.userData.uNight = night ? night.uNight : { value: 0 };
     mat.userData.uLit = night ? night.uLit : { value: 0.5 };
     mat.userData.styleTable = styleTable;
     mat.userData.plain = true;
-    const uPI = { value: styleInfo(styleTable) };
+    const uPI = { value: styleInfo(styleTable) }, uTPal = { value: pal || new Array(8).fill(0).map(() => new THREE.Vector3(1, 1, 1)) };
     mat.onBeforeCompile = (sh) => {
-        Object.assign(sh.uniforms, bakeUniforms(), { uTiles: TILES.tex, uPI, uNight: mat.userData.uNight, uLit: mat.userData.uLit, uFade: FADE });
+        Object.assign(sh.uniforms, bakeUniforms(), { uTiles: TILES.tex, uPI, uTPal, uNight: mat.userData.uNight, uLit: mat.userData.uLit, uFade: FADE });
         sh.vertexShader = sh.vertexShader
             .replace('#include <common>', `#include <common>
                 attribute vec4 aBox; attribute float aTint;

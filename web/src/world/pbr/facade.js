@@ -79,6 +79,7 @@ export function pbrFacadeMaterial(P, opts = {}) {
     // colours for rendered and weatherboarded houses (as tints of a mid-grey texture)
     // (a coastal city: sand and cream, and the pastels of its beach fronts)
     const pal = [0xe2d4ba, 0xf2c4c0, 0xe8dccb, 0xbfe3d0, 0xf6dfa4, 0xbcd9ee, 0xf0e6d0, 0xf4c9a4].map((h) => grayTint(h));
+    mat.userData.pal = pal;
     return pbrInject(mat, {
         lighting: {},       // the game's own lighting chunk (render/pbr.glsl.js)
         key: opts.bake ? 'facade-bake' : 'facade',
@@ -87,10 +88,12 @@ export function pbrFacadeMaterial(P, opts = {}) {
             ...surfUniforms(P), ...detailUniforms(), uFA: { value: fa }, uFB: { value: fb }, uFC: { value: fc }, uFD: { value: fd }, uFE: { value: fe }, uPal: { value: pal },
             uNight: mat.userData.uNight, uLit: mat.userData.uLit, uDetail: mat.userData.uDetail,
             ...bakeUniforms(),
-            uTiles: TILES.tex, uPI: { value: styleInfo(S) }, uImp: IMPOSTOR,
+            uTiles: TILES.tex, uPI: { value: styleInfo(S) }, uImp: IMPOSTOR, uTPal: { value: pal },
         },
         patch: opts.bake ? (sh) => {
             // (the bake: the colour the walls work out, shaded by their own reveals and sills, and how much of a mirror they are)
+            // (the palette's colour is left out of the squares: the readers put each building's own back, facadeplain.js)
+            sh.fragmentShader = sh.fragmentShader.replace('tint = uPal[int(fract(seed * 13.37) * 7.99)];', 'tint = vec3(1.0);');
             sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor = vec4(sqrt(clamp(diffuseColor.rgb * mix(pbrAO, 1.0, pbrMetal), 0.0, 1.0)), clamp(pbrMetal, 0.0, 1.0));');
         } : undefined,
         vertDecl: /* glsl */`

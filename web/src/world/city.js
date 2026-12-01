@@ -159,7 +159,8 @@ export class City {
             // (round 16) the full facade (Medium and above), the plain one (Mini; Low and Very low), and the squares both
             // read for far and plain walls, baked once now by the full one (world/facadeplain.js)
             let full = POTATO ? null : (pbrFacade(this) || built.mat);
-            const styleTable = PBR.ready ? (full || pbrFacade(this, { bake: true })).userData.styleTable : null;
+            const ref = PBR.ready ? (full || pbrFacade(this, { bake: true })) : null;
+            const styleTable = ref ? ref.userData.styleTable : null;
             try {
                 bakeFacadeTiles(this.renderer, () => {
                     const m = PBR.ready ? pbrFacade(this, { bake: true }) : facadeMaterial(this.tex.facade, { bake: true });
@@ -167,7 +168,7 @@ export class City {
                     return m;
                 }, styleTable, 128);
             } catch (e) { console.warn('world/facadeplain.js: the facade squares could not be baked', e); }
-            const plain = TILES.tex.value ? plainFacadeMaterial(styleTable, full ? { uNight: full.userData.uNight, uLit: full.userData.uLit } : null) : null;
+            const plain = TILES.tex.value ? plainFacadeMaterial(styleTable, full ? { uNight: full.userData.uNight, uLit: full.userData.uLit } : null, ref ? ref.userData.pal : null) : null;
             if (!full && !plain) full = pbrFacade(this) || built.mat;      // (no squares: the full facade everywhere)
             this.fullFacade = full; this.plainFacade = plain;
             const mat = plain && (!full || q.plain) ? plain : full;
