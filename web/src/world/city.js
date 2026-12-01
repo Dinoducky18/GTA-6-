@@ -19,7 +19,7 @@ import { frontFace } from './interiors/layout.js';
 import { SignAtlas, miamiSignMaterial } from './miami/signs.js';
 import { FAR } from './pbr/far.js';
 import { regionGround, groundMaterial, GroundSlab } from './roads.js';
-import { Terrain, paintAlbedo, terrainMaterial } from './terrain.js';
+import { Terrain, paintAlbedo, terrainMaterial, plainTerrainMaterial } from './terrain.js';
 import { makeFacadeArray, makeSignAtlas, makeRoadArray, makeDetailTexture, makeLeafTexture, makeGlowTexture, SIGN_COLS, SIGN_ROWS } from './textures.js';
 import { setWorldLod } from './worldmodels.js';
 import { bakeImpostors, impostorGeometry, impostorMaterial } from './impostor.js';
@@ -112,8 +112,8 @@ export class City {
         const albedo = paintAlbedo(this.plan, C, q.textureSize >= 512 ? 1 : 0.6);
         this.albedo = albedo;
         // (round 16) the full ground (Medium and above) and the plain one (Mini; Low and Very low), both compiled at the start
-        const tfull = POTATO && PBR.ready ? null : (pbrTerrain(this, albedo) || terrainMaterial(albedo, this.tex.detail));
-        const tplain = PBR.ready ? pbrTerrain(this, albedo, { plain: true, wet: tfull ? tfull.userData.uWet : null }) : null;
+        const tfull = POTATO ? null : (pbrTerrain(this, albedo) || terrainMaterial(albedo, this.tex.detail));
+        const tplain = PBR.ready ? pbrTerrain(this, albedo, { plain: true, wet: tfull ? tfull.userData.uWet : null }) : plainTerrainMaterial(albedo, tfull ? tfull.userData.uWet : null);
         this.terrainFull = tfull; this.terrainPlain = tplain;
         const tmat = tplain && (!tfull || q.plain) ? tplain : tfull;
         this.materials.wet.push(tfull || tplain);

@@ -18,6 +18,7 @@
 
 import * as THREE from 'three';
 import { makeTextTexture } from '../world/textures.js';
+import { SignAtlas } from './signatlas.js';     // (round 16: the boards in one texture)
 import { styleName, classify, partStoreys } from '../world/interiors/layout.js';
 
 export const DEALERS = [
@@ -62,7 +63,10 @@ export class Places {
         if (i < 0) return;
         const p = this.list[i];
         this.list.splice(i, 1);
-        if (p.sign) { this.signs.remove(p.sign); p.sign.geometry.dispose(); p.sign.material.map.dispose(); p.sign.material.dispose(); }
+        if (p.sign) {
+            this.signs.remove(p.sign); p.sign.geometry.dispose();
+            if (p.sign.userData.slot >= 0) this.atlas.remove(p.sign.userData.slot); else { p.sign.material.map.dispose(); p.sign.material.dispose(); }
+        }
         this.taken.delete(id);
         if (p.spot) this.done.delete(p.spot);
         if (p.square !== undefined) this.dealt.delete(p.square);
@@ -104,7 +108,14 @@ export class Places {
             // (a brand's mark at each end of the board, when another system gives one: sg.logo, a canvas)
             if (sg.logo && tex.image && tex.image.getContext) { const c2 = tex.image.getContext('2d'); for (const x of [8, 1024 - 120]) { c2.fillStyle = '#ffffff'; c2.fillRect(x, 8, 112, 112); c2.drawImage(sg.logo, x + 8, 16, 96, 96); } tex.needsUpdate = true; }
             const w = Math.min(9, (0.42 * text.length + 1.2) * (sg.scale || 1));      // (sg.scale: the big stores' signs are bigger, game/stores.js)
-            const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 8), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+            // (round 16) into the shared atlas: one texture and one material for every board (game/signatlas.js)
+            if (!this.atlas && typeof document !== 'undefined') this.atlas = new SignAtlas(this.game.renderer);
+            const slot = this.atlas && tex.image ? this.atlas.add(tex.image) : -1;
+            const geo = new THREE.PlaneGeometry(w, w / 8);
+            let mat;
+            if (slot >= 0) { this.atlas.mapUv(geo, slot); mat = this.atlas.mat; tex.dispose(); } else mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+            const m = new THREE.Mesh(geo, mat);
+            m.userData.slot = slot;
             m.position.set(d.x + d.nx * 0.22, inf.ground + (sg.scale ? 3.75 : 3.05), d.z + d.nz * 0.22);      // (a bigger board above the awnings)
             m.rotation.y = Math.atan2(d.nx, d.nz);
             this.signs.add(m);
