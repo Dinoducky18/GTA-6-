@@ -171,11 +171,44 @@ Expected on a real graphics card (by pixel count, not measured): reflections and
 
 ## 7.0 Tests (exit codes)
 
-RESULTS_TESTS
+Command for each: `NH_HTML=<file> timeout 2400 node web/test/<test>.mjs`. Builds: Full, Light, Mini and the tests' lite build, all from this branch.
+
+| # | Test | Build | Exit | Result |
+| --- | --- | --- | --- | --- |
+| 7.1 | `boot.mjs` | Full | 0 | passed: title screen in 55.5 s |
+| 7.2 | `boot.mjs` | Light | 0 | passed: title screen in 48.2 s |
+| 7.3 | `boot.mjs` | Mini | 0 | passed: title screen in 15.2 s |
+| 7.4 | `reload.mjs` | lite | 0 | passed |
+| 7.5 | `minigun.mjs` | lite | 0 | passed |
+| 7.6 | `photomode.mjs` | lite | 0 | all passed (photo mode's own depth of field and looks unchanged) |
+| 7.7 | `baked_light.mjs` | lite | 1 | BAKE_RESULT |
+| 7.8 | `heists.mjs` | lite | 0 | 8 of 8 checks passed |
+| 7.9 | `musiclink.mjs` | lite | 0 | all checks passed |
+| 7.10 | `mini.mjs` | Mini | 0 | passed, no page errors |
+| 7.11 | `r15gpu.mjs --only passes` (Low, Medium, High, Ultra) | lite, before and after | 0 (all 8) | section 6 |
+| 7.12 | `gfx_look.mjs` 6 views, Medium and Ultra | Full, before and after | 0 (all 4) | programs at the start = programs at the end in every run (Full after: Medium 171 → 171, Ultra 174 → 174); no page errors |
+| 7.13 | `r19probe.mjs` (new) Ultra, day; Ultra, night with Miami look + Temporal HQ + 150 % supersampling | lite | 0, 0 | every new pass ran where expected; 3 extra lights at night; canvas 960 × 540 at 150 %; no program added in play |
+
+Note on exit codes: the batch script that ran 7.1 to 7.10 wrote "exit 0" for every test because of a mistake in the script (it read the exit code after another command). Each result above is taken from the test's own last line ("passed", "N FAILED"), not from that list.
 
 ## 8.0 Before/after pictures
 
-RESULTS_SHOTS
+Fixed views from `web/test/gfx_look.mjs` (Full edition, 960 × 540 window, software drawing, which draws the scene at about 40 % of the window: the pictures are soft for that reason, before and after alike): `street_noon` (day street), `street_dusk` (sunset), `street_night` (night street with shops and neon), `street_rain` (rain, wet road), `car` (a car close-up), `harbour` (new: over the bay looking back at Downtown).
+
+| # | Where | Files |
+| --- | --- | --- |
+| 8.1 | All 24 pictures (6 views × Medium/Ultra × before/after) | scratchpad `shots/gfx_r19b_<level>_<view>.jpg` (before) and `gfx_r19a_<level>_<view>.jpg` (after) |
+| 8.2 | Committed, small (480 × 270) | `web/test/shots/r19/before_ultra_street_rain.jpg`, `after_ultra_street_rain.jpg`, `before_ultra_car.jpg`, `after_ultra_car.jpg`, `before_ultra_harbour.jpg`, `after_ultra_harbour.jpg` |
+
+| # | View | What changed (seen on these pictures) |
+| --- | --- | --- |
+| 8.3 | Rain, wet road (Ultra) | Shop fronts and their colours show in the wet road and on the glass; road sheen a little stronger near the kerb |
+| 8.4 | Car close-up (Ultra) | Street and shop colours on the paint's clear coat; small contact shadow under the car; road at a slant sharper (16x filtering) |
+| 8.5 | Harbour (Ultra) | The sea's near water picks up the shore and towers where they are on screen |
+| 8.6 | Night street | Lamps, windows and neon as before; with the extra lights the pavement in front of lit signs and the road ahead of traffic is lit (turned down after a first test washed the pavement out) |
+| 8.7 | Medium | Nearly identical to before when dry (by design: Medium's new work is the shafts and, only in rain, reflections) |
+
+Light shafts were confirmed running with `r19probe.mjs` (day, Ultra) but do not show strongly in these views: the sun is behind the camera at noon and below the horizon in the "dusk" view. (Needs Discussion: a view facing a low sun through palms for the next round's picture set.)
 
 ## 9.0 What could not be verified
 
