@@ -14,10 +14,12 @@ import { pbrPlainMaterial, pbrCylinderMaterial, pbrContainerMaterial, pbrGableMa
 
 const P = (city) => pbrForWorld(city.C);
 
-export function pbrTerrain(city, albedo) {
+// (opts.plain, round 16: the simpler ground of Low and Very low; the splat maps are painted once for both)
+export function pbrTerrain(city, albedo, opts) {
     const p = P(city);
     if (!p) return null;
-    return pbrTerrainMaterial(p, albedo, paintSplat(city.plan, city.C, p.zones, p.tier >= 2 ? 2048 : 1024));
+    if (!city.pbrSplat) city.pbrSplat = paintSplat(city.plan, city.C, p.zones, p.tier >= 2 ? 2048 : 1024);
+    return pbrTerrainMaterial(p, albedo, city.pbrSplat, opts);
 }
 
 export function pbrGround(city) {
@@ -27,9 +29,9 @@ export function pbrGround(city) {
 }
 
 // The buildings' material; the painted facade array is then not needed at all.
-export function pbrFacade(city) {
+export function pbrFacade(city, opts) {
     const p = P(city);
-    return p ? pbrFacadeMaterial(p) : null;
+    return p ? pbrFacadeMaterial(p, opts) : null;
 }
 
 export function pbrPlain(city) { const p = P(city); return p ? pbrPlainMaterial(p) : null; }

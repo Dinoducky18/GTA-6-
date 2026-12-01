@@ -126,10 +126,15 @@ export function paintSplat(plan, content, zones, size = 2048) {
     return out;
 }
 
-export function pbrTerrainMaterial(P, albedo, splat) {
+// opts.plain (round 16, owner: Mini, and Low / Very low in Light and Full): the simpler ground. The painted map, the
+// three splat maps and the colour of the TWO strongest grounds there (two texture reads where the full ground makes up
+// to a dozen layers of three each), no noise layers, no detail masks, no near detail and no normal maps (the land's own
+// normal). opts.wet: the wetness uniform to share with the full ground.
+export function pbrTerrainMaterial(P, albedo, splat, opts = {}) {
     const L = P.surf.L;
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0 });
-    mat.userData.uWet = { value: 0 };
+    mat.userData.uWet = opts.wet || { value: 0 };
+    if (opts.plain) return plainTerrain(P, mat, albedo, splat);
     // round 10 (the full build): more grounds mixed in by rule (R10 below)
     const r10 = hasR10(P) && splat[3] ? {
         R10: true, L_SANDW: lay(P, 'sandWet', 'sand'), L_SANDC: lay(P, 'sandCoast', 'sand'), L_MUD: lay(P, 'mud', 'dirt'), L_SWMUD: lay(P, 'swampMud', 'dirt'),
@@ -252,5 +257,70 @@ export function pbrTerrainMaterial(P, albedo, splat) {
             // (round 9) soil and pebbles, or the pores of paved yards, near the camera
             { float detCav = 1.0; tN = nhDetailN(normalize(tN), vPW.xz / 0.8, min(1.0, paved) > 0.5 ? 1.0 : 3.0, 0.8, nhDetW(vPW) * (1.0 - wRock * 0.5), vPW, detCav); pbrAO *= detCav; }
             pbrN = surfWorld(normalize(tN), vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0), N, 0.9);`,
+    });
+}
+
+// (round 16) The plain ground: see pbrTerrainMaterial opts.plain.
+function plainTerrain(P, mat, albedo, splat) {
+    const L = P.surf.L;
+    mat.name = 'terrain (plain)';
+    return pbrInject(mat, {
+        key: 'terrain-plain', fade: false,
+        defines: { ...surfDefines(P), PBR_NOR: false, HAS_DET: false, L_GRASS: L.grass, L_FOREST: L.forest, L_SAND: L.sand, L_GRAVEL: L.gravel, L_DIRT: L.dirt, L_ROCK: L.rock, L_CONC: L.concreteFloor, L_PAVE: L.plazaStone, L_COBBLE: L.cobble, L_DRY: L.dryGrass, L_DESERT: L.desert },
+        uniforms: {
+            ...surfUniforms(P), uAlbedo: { value: albedo },
+            uSplatA: { value: splat[0] }, uSplatB: { value: splat[1] }, uSplatC: { value: splat[2] },
+            uWet: mat.userData.uWet,
+            uWorld: { value: new THREE.Vector4(WORLD.x0, WORLD.z0, WORLD.x1 - WORLD.x0, WORLD.z1 - WORLD.z0) },
+        },
+        fragDecl: /* glsl */`
+            uniform sampler2D uAlbedo; uniform sampler2D uSplatA; uniform sampler2D uSplatB; uniform sampler2D uSplatC;
+            uniform float uWet; uniform vec4 uWorld;
+            int pL1; int pL2; float pW1; float pW2; vec3 pT1; vec3 pT2;
+            // keeps the two strongest grounds
+            void pTake(int layer, float w, vec3 tint) {
+                if (w > pW1) { pL2 = pL1; pW2 = pW1; pT2 = pT1; pL1 = layer; pW1 = w; pT1 = tint; }
+                else if (w > pW2) { pL2 = layer; pW2 = w; pT2 = tint; }
+            }`,
+        fragCode: /* glsl */`
+            vec2 auv = (vPW.xz - uWorld.xy) / uWorld.zw;
+            vec3 alb = texture2D(uAlbedo, auv).rgb;
+            vec3 sa = texture2D(uSplatA, auv).rgb, sb = texture2D(uSplatB, auv).rgb, sc = texture2D(uSplatC, auv).rgb;
+            vec3 N = normalize(vNW);
+            float slope = 1.0 - clamp(N.y, 0.0, 1.0);
+            float wRock = smoothstep(0.3, 0.5, slope);
+            float paved = sc.r + sc.g + sc.b;
+            float others = sa.r + sa.g + sa.b + sb.r + sb.g + sb.b + paved;
+            float k = (1.0 - wRock) / max(1.0, others);
+            float lawn = max(0.0, 1.0 - others) * (1.0 - wRock);
+            pL1 = L_GRASS; pL2 = L_GRASS; pW1 = 0.0; pW2 = 0.0; pT1 = vec3(1.0); pT2 = vec3(1.0);
+            pTake(L_GRASS, lawn, vec3(1.25, 1.3, 1.1));
+            pTake(L_DRY, sa.r * k, vec3(1.0));
+            pTake(L_FOREST, sa.g * k, vec3(1.0));
+            pTake(L_SAND, sa.b * k, vec3(1.08, 1.02, 0.94));
+            pTake(L_GRAVEL, sb.r * k, vec3(1.0));
+            pTake(L_DIRT, sb.g * k, vec3(1.0));
+            pTake(L_DESERT, sb.b * k, vec3(1.05, 1.0, 0.92));
+            pTake(L_ROCK, wRock, vec3(0.95, 0.93, 0.9));
+            pTake(L_CONC, sc.r * k, vec3(1.05));
+            pTake(L_PAVE, sc.g * k, vec3(1.05));
+            pTake(L_COBBLE, sc.b * k, vec3(0.9));
+            vec2 p = vPW.xz, pdx = dFdx(p), pdy = dFdy(p);
+            float t1 = uSI[pL1].x, t2 = uSI[pL2].x;
+            vec3 c1 = surfCol(pL1, p / t1, pdx / t1, pdy / t1) * pT1;
+            float w2 = pW2 / max(pW1 + pW2, 1e-3);
+            vec3 base = c1;
+            if (w2 > 0.04) base = mix(c1, surfCol(pL2, p / t2, pdx / t2, pdy / t2) * pT2, w2);
+            // the painted map as a slow tint, as the full ground has it
+            float al = lum(alb);
+            base *= mix(1.0, clamp(al / 0.2, 0.5, 1.3), 0.5 * (1.0 - wRock));
+            base = mix(base, base * alb / max(al, 0.03), 0.18 * (1.0 - min(1.0, paved)));
+            base = mix(base, base * vec3(0.7, 0.85, 0.85), smoothstep(0.5, -2.0, vPW.y));
+            float wetK = uWet * smoothstep(-0.5, 1.0, vPW.y);
+            base *= 1.0 - 0.35 * wetK;
+            diffuseColor.rgb *= base;
+            pbrRough = mix(mix(uSI[pL1].y, uSI[pL2].y, w2), 0.5, uWet * 0.5);
+            pbrAO = 1.0;
+            pbrN = N;`,
     });
 }

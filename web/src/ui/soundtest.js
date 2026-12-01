@@ -266,7 +266,7 @@ function themeScene(cue, force) {
     };
 }
 export const EXTRA_SCENES = {};
-STATIONS.forEach((st, k) => { if (st.mine) return; EXTRA_SCENES[`station_${k}_0`] = stationScene(k, 0); if (st.song) EXTRA_SCENES[`station_${k}_1`] = stationScene(k, 1); });
+STATIONS.forEach((st, k) => { if (st.mine || st.link) return; EXTRA_SCENES[`station_${k}_0`] = stationScene(k, 0); if (st.song) EXTRA_SCENES[`station_${k}_1`] = stationScene(k, 1); });
 EXTRA_SCENES.theme_menu = themeScene('menu');
 EXTRA_SCENES.theme_play = themeScene('play', 1);
 EXTRA_SCENES.theme_play_low = themeScene('play', 0.45);
@@ -447,7 +447,7 @@ export class SoundTest {
         row('Rain', rain);
         row('Thunder', btns([['Close', () => A().thunder(250)], ['Far', () => A().thunder(1500)]]));
         row('Game', btns([['Beep', () => A().beep(0)], ['Checkpoint', () => A().beep(2)], ['Go', () => A().beep(1)], ['Not allowed', () => A().beep(3)], ['Cash', () => A().cash()], ['Police alert', () => A().alert()], ['Fanfare', () => A().fanfare()], ['Click', () => A().click()]]));
-        row('Radio', btns([['Off', () => { this.v.radio = -1; }], ...STATIONS.filter((s) => !s.mine).map((s, i) => [s.name, () => { this.v.radio = i; }])]));
+        row('Radio', btns([['Off', () => { this.v.radio = -1; }], ...STATIONS.filter((s) => !s.mine && !s.link).map((s, i) => [s.name, () => { this.v.radio = i; }])]));
         // the score (audio/music.js) held at a level: a mission's bed, a chase at two and at five stars
         row('Score', btns([['Off', () => A().score.force(null)], ['Mission', () => A().score.force(0.24)], ['Chase, 2 stars', () => A().score.force(0.6)], ['Chase, 5 stars', () => A().score.force(1)]]));
         row('Voices', btns([['A townsperson', () => A().speech.say('Hey, watch where you are going!', { kind: 'ped', who: 'test-ped', female: false })], ['The police', () => A().speech.say('Police! Hands where I can see them!', { kind: 'police', who: 'cop', name: 'Police' })], ['A story line', () => A().speech.say('We go at dawn. Bring the car round the back.', { kind: 'story', who: 'odile', female: true })]]));

@@ -2290,6 +2290,7 @@ formant filters (words are never sung: "ooh", "ah", "hey" and syllables that fol
 | 10 | Blue Smoke Radio | melodic trap | 142 (half time) | A minor | dark held pads, long sliding 808s, half-time drums, a guitar-like pluck arpeggio ringing in the hall, a sung flow in the verses and a long sung hook with a second voice under it |
 | 11 | Sugarpop Plugg | plugg | 146 (half time) | F major | soft FM bell tunes in the echo, a bouncy 808 (short notes jumping the octave), airy triangle pads, a soft kick, clap and snap on three, triplet hats, a high "ooh" in the hook |
 | 12 | My Music | the player's own songs | - | - | see My Music below: files from the player's computer, kept in the browser |
+| 13 | Link | a pasted link | - | - | (round 17) see Play a link below: Spotify, YouTube, SoundCloud or an audio file, in its own player |
 
 The three round-6 stations are in `audio/songs_new.js` (their definitions and arrangers; songs.js
 plays them like the others). Measured by `web/test/stations.mjs` (all checks pass): rage -22.9 dBFS
@@ -2327,16 +2328,35 @@ car puts the radio on My Music while it has songs) and **Outside music** (the ga
 silent everywhere, so music from another tab or app is heard; engines, guns and voices stay; also
 a row in Spotify). Spotify has an **Artists** view (from the tags) with an artist's own shuffle.
 
-**Spotify links (`phone/embed.js`).** In the Spotify app, "Paste a Spotify link" takes an
-open.spotify.com playlist, album, artist, track, show or episode link (up to ten are kept in
-localStorage, `sbs.spotify.links`) and shows Spotify's own embed player for it
-(`https://open.spotify.com/embed/<type>/<id>` in an iframe; play and skip are inside it; Spotify
-decides between whole tracks and previews by the browser's login). No Web API, sign-in or SDK. The
-iframe is made the first time and kept out of sight while the phone is put away, so the music goes
-on, until "Stop the Spotify player". The car radio effect cannot apply to it (the screen says so).
-Opened as a local file (`file://`) in headless Chromium with a network, the embed loaded (2177
-characters of the player's text inside the frame, `web/test/mymusic.mjs`); without a network the
-screen says it did not load and offers "Open this link in your browser".
+**Play a link (round 17: `game/linkplayer.js`, `audio/links.js`).** Paste a link and it plays inside the
+game, in the service's own official player on a small "Now playing" card (top left; it can be minimised
+to a thin strip, and closed). Where: **Ctrl+V** anywhere while the phone or the pause menu is open; the
+phone's Spotify app, **Play a link** (a box to paste or type into, and the last ten links); Settings, My
+Music, **Play a link** (the same box and list). What plays:
+
+| Link | Player | From a file (`file://`) | From a website (GitHub Pages) |
+| --- | --- | --- | --- |
+| Spotify: open.spotify.com track, album, playlist, artist, episode, show; `spotify:` URIs | Spotify's iFrame API (play, pause; Spotify's own volume); the plain embed if the API's script cannot load | plays (30-second previews unless the browser is logged in to Spotify) | the same |
+| YouTube, YouTube Music: watch, youtu.be, shorts, live, embed, playlist links | YouTube's IFrame Player API on an official embed (play, pause, volume, next and previous in a playlist) | refused by YouTube (error 153: no page address); the card says so and offers **Open on YouTube** | plays (checked from http://localhost) |
+| SoundCloud tracks, sets (playlists), users | SoundCloud's widget and Widget API (play, pause, next, previous, volume, title) | plays | plays |
+| audio files (.mp3 .m4a .aac .ogg .opus .wav .flac), or a link whose Content-Type is audio | an `<audio>` element; with CORS allowed by its server, through the game's sound graph (radio speakers, ducking, Music volume), else plainly | plays | plays |
+| anything else | "This link can't be played inside the game" and **Open in browser** | | |
+
+While a link plays the radio is on the station **Link** (the 14th, after My Music; heard everywhere):
+the game's stations and My Music are silent, getting into a car keeps it playing (also with "Every car
+plays My Music"), tuning the car radio away pauses the link and tuning back plays it on; closing the card
+(or the end of the song) puts the radio back as it was. YouTube, SoundCloud and audio files follow the
+game's master x Music volume (checked once a second) and the card's own slider (`sbs.links.volume`);
+Spotify keeps its own volume. The last ten links are kept in localStorage (`sbs.links.recent`; the old
+`sbs.spotify.links` come along once). Only official embeds and APIs; nothing is downloaded, recorded or
+converted. Pasted text is read only through the URL parser (http, https and spotify: only, no user name
+or password), every text on the card is `textContent`, and the iframes made here have
+`sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation"`
+and `allow="autoplay; encrypted-media; picture-in-picture"`. Cost: nothing until a link is pasted (one
+`paste` listener); the card, its player and its once-a-second timer are made then and removed on close;
+nothing runs per frame (audio.js compares the station number once a frame). All editions (Mini too:
+Ctrl+V and Settings, its phone has no Spotify app). Test: `web/test/musiclink.mjs`; report:
+`REPORT-sbs-r17-musiclink.md`.
 
 Each song has a form of intro, verse, pre-chorus (the pop stations), chorus or hook, bridge and
 outro; every bar's chord is voiced close to the last, drums and bass change between sections
@@ -4488,6 +4508,7 @@ and inlines it, the CSS and a small start-up guard into one HTML file.
 | `web/test/dialogue.mjs` | every line the game can say and how it is chosen and delivered: the audit by source, at least 15 situations of 4 variants for each of the four, no line over 90 characters, no duplicate inside a situation, 10,000 draws per list that never repeat inside the window, numbers and symbols spelt out, long lines cut at clauses, the priority and interruption rules, subtitles in step with the voice, a stuck, paused or silent voice recovered, no listener or handler left behind, a 30-minute scripted session (repeats inside five minutes before and after); `node web/test/dialogue.mjs` (stand-in speech, no browser) and with `NH_HTML=...` also the lines in the real game (writes `audio/dialogue.json`) |
 | `web/test/phone.mjs` | the phone, worked with real key presses, clicks, the wheel and a stand-in gamepad: every screen (with a picture of each), waypoints from Map and Jobs, messages (badge, toast, buzz, the first mission's text, a tip), a call, the mechanic, the ambulance, the cab from the kerb to the receipt, the camera and a real download, the radio on foot, how it goes away and where it is refused, the saved state and old saves, and what it costs (see "The phone") |
 | `web/test/phone_look.mjs` | the phone's two looks: for iPhone and Galaxy a picture of the lock screen, the home screen and every app cut to the handset (`shots/phone_look/`), the grid four across and the dock of four, every icon an inline SVG of our own (no pictures), every app opening with its lettering, a banner while the phone is out; the look changed from the phone's Settings app and from the game's settings and kept in localStorage; the handset in the hand taking the Galaxy's shape; no new shader program, nothing left on the screen when put away (about 8 minutes) |
+| `web/test/musiclink.mjs` | Play a link: the parser on about 50 links of every service and 14 bad or unsafe ones, the recent links; in the game with the services mocked: Ctrl+V (phone, pause menu, neither), Spotify, YouTube (title, volume, playlist, error 153 and 150), SoundCloud (and its error), audio files with and without CORS (sound on the music bus, silent at Music 0), Content-Type, unsupported and bad links, the Link station (tuning away and back, in a car, given back on close), minimise, close (all removed), the phone's screen and Settings' box, ten recent links over a reload, every service blocked; then the real services from the file and from http://localhost (reported) |
 | `web/test/mymusic.mjs` | My Music: three short WAV files made by the test (tones and noise; tags in a RIFF INFO list, in an "id3 " chunk, and only in the name) added through Spotify's Add songs and the file chooser; titles and artists; the song plays (the element's time, the HUD's "Now playing", sound on the music bus measured by an analyser, none at Music volume 0); pause, next, shuffle, in the car, after switching characters, removing a song; after a reload still there and playing; with IndexedDB refused, the session-only note and playing (about 4 minutes) |
 | `web/test/tags.test.mjs` | the tag reader on files built byte by byte: ID3v2.2/2.3/2.4 (Latin-1, UTF-8, UTF-16), ID3v1, MP4, FLAC, WAV INFO and id3 chunks, names, broken headers (node, instant) |
 | `web/test/studio.mjs` | pictures from the studio: every vehicle in line-ups, close-ups, lamps at night, a damaged car, people and their poses, bikes; with the people pack also `roster` (all hundred people), `faces` (eight close-ups and the expressions), `hair` (styles swinging as the head turns and in wind), `skin` (dry and sweating), `gait` (walk, run and turn from the side), `ground` (feet on steps and a kerb) |
@@ -7212,6 +7233,38 @@ main thread: none). The far bodies of every model are grown while the game loads
 every car shader is compiled then. How many cars get the near level, and from what
 distance, goes with the quality setting (`NEAR` in `ai/traffic.js` and `PARKED_NEAR` in
 `ai/parked.js`).
+
+## Animation level of detail by distance (round 16: `core/animlod.js`, `test/animlod.mjs`)
+
+Every edition. Things further from the camera update their **animation** less often; their **position**
+is still brought up to date every frame (cars between their 120 Hz physics steps, `syncVisual(alpha)`;
+people as they walk), so nothing judders across the screen.
+
+| Distance (share of the reach) | Animation updates |
+| --- | --- |
+| 0 - 30 % | every frame |
+| 30 - 50 % | 30 a second |
+| 50 - 80 % | 24 a second |
+| 80 - 100 % | 15 a second |
+
+The reach is the current draw distance, or the distance that kind of thing is kept round the player when
+that is shorter (`REACH`: people 175 m, cars 400 m). Within 12 m of the camera, the player's own figure
+and the car the player is in always animate every frame; so do a falling body, a ragdoll, a person hit
+or killed, a fallen officer. When an object's turn comes its animation is moved on by all the time since
+its last turn (the walk cycle by the ground really covered, `poses.js` `move`), so speeds and strides
+are unchanged. Each object's turns are offset from the others' (a golden-ratio spread when it is first
+seen), so the work is spread evenly over the frames.
+
+| What waits for its turn | What still happens every frame |
+| --- | --- |
+| People (townsfolk, officers on foot, drivers at the wheel, people on benches): the animator and the skeleton (`Animator.update`, `Figure.solve`) | The figure is moved with the person: the last pose is turned and moved rigidly (`Figure.rebase`); a block figure (lite, Light, Mini) lays down its boxes as last posed, moved (`Figure.replay`, no garbage) |
+| Physics cars: wheel spin, steer and travel, suspension arms, the wheels' lift onto the ground, loose panels, steering wheel and instruments (`Car.animWheels`, `updateParts`) | The body's place and turn, its lift onto the ground, lamps, indicators, brake and reversing lamps, wear |
+| Traffic: the wheels' spin and steer | Place, turn and tilt on the road |
+
+The Mini edition no longer moves its people every second frame (round 15): they move every frame and
+animate by these tiers. (The 30 fps floor's last step, which halves the big simulations in every edition,
+is unchanged.) `game.animLod` counts the updates and waits of each tier (`upd`, `skip`, `tot`);
+`game.animLod.on = false` turns the schedule off. Test: `NH_HTML=<file> node web/test/animlod.mjs`.
 
 ## Car models from files
 

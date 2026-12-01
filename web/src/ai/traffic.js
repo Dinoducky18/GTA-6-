@@ -33,6 +33,7 @@ import { ROAD_BY_ID, D, DISTRICTS } from '../world/plan.js';
 import { clamp, wrapAngle } from '../core/rng.js';
 import { BrainClient } from './worker/client.js';
 import { MINI, MINI_CAPS, MINI_TRAFFIC_KINDS } from '../core/edition.js';
+import { animLod, REACH } from '../core/animlod.js';      // (round 16: animation level of detail by distance)
 
 export const TRAFFIC_KINDS = ['saloon', 'hatch', 'suv', 'pickup', 'van', 'muscle', 'super', 'taxi', 'police'];
 const PAINTS = [0xc8ccd2, 0x1d1f24, 0xf2f2f0, 0x7a0e12, 0x16335f, 0x9aa3ad, 0x2c4a2f, 0xb8860b, 0x5a1d6b, 0xd65a1a, 0x0f6f8f, 0x3a3a40, 0xe8d9b0, 0x8b1a1a, 0x00abeb, 0xffc837];
@@ -252,6 +253,9 @@ export class Traffic {
         const t3 = performance.now();
         this.draw(game);
         const t4 = performance.now();
+        // (round 16: the drawing of the traffic is its own line in the perf report, "traffic visuals", out of "Traffic")
+        const pf = game.perf;
+        if (pf && pf.cur) { pf.cur[pf.id('traffic visuals')] += t4 - t3; pf.cur[pf.id(this.perfName || this.constructor.name)] -= t4 - t3; }
         if (t4 - t0 > 20 && game.perf && game.perf.note) {
             const parts = [['spawning', t1 - t0], ['bumped cars rejoining', t2 - t1], ['driving (a car woken into physics)', t3 - t2], ['drawing (bodies)', t4 - t3]].sort((x, y) => y[1] - x[1]);
             game.perf.note(`traffic: ${parts[0][0]} ${parts[0][1].toFixed(0)} ms`);
@@ -665,7 +669,11 @@ export class Traffic {
             }
             const ind = a.indicator ? (a.next && a.next.turn === 1 ? 2 : 1) : 0;      // 1 left, 2 right
             const siren = a.kind === 'police' && a.siren ? 1 : 0;
-            const steer = a.state === 'turn' ? a.steer : 0;
+            let steer = a.state === 'turn' ? a.steer : 0, spin = a.spin;
+            // ROUND 16 (animation LOD, core/animlod.js): a car further off turns its wheels (spin and steer) at its turns only;
+            // its place, turn and tilt below are brought up to date every frame. (The spin is kept by the driving, so a turn
+            // shows the wheels where the real time since has taken them.)
+            if (animLod.step(a, a.x, a.z, 0, REACH.cars) < 0) { spin = a.spinShown; steer = a.steerShown; } else { a.spinShown = spin; a.steerShown = steer; }
             // the car on the ground under its four wheels, not level at one height: the slope is followed (smoothed over about
             // a tenth of a second, so that a crest is not a jerk), and only for cars that are near and have moved
             let fit = null;
@@ -684,7 +692,7 @@ export class Traffic {
             }
             // ---- end round 12 block
             // a level that is not ready (or is full) falls to the next one down
-            lod = inst.addFaded(lf, a.kind, a.x, ay, a.z, a.yaw, a.color, night ? 1 : 0, a.brake || (a.reversing ? 1 : 0), siren, ind, a.spin, steer, fit && fit.ready ? _fq : null);
+            lod = inst.addFaded(lf, a.kind, a.x, ay, a.z, a.yaw, a.color, night ? 1 : 0, a.brake || (a.reversing ? 1 : 0), siren, ind, spin, steer, fit && fit.ready ? _fq : null);
             a.lod = lod;
         }
         inst.end(game.realTime, game.world.sky.dusk);

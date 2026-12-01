@@ -50,6 +50,8 @@ const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qs = new THREE
 const _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _c = new THREE.Color(), _x = new THREE.Vector3(1, 0, 0), _yAx = new THREE.Vector3(0, 1, 0), _zAx = new THREE.Vector3(0, 0, 1), _I = new THREE.Quaternion();
 const RGB = new Map();      // colour (0xrrggbb) -> its linear RGB, for box()
 const _bx = new THREE.Vector3(), _by = new THREE.Vector3(), _bz = new THREE.Vector3(), _bm = new THREE.Matrix4();
+// (round 16, animation LOD: Figure.rebase / the block figures' replay)
+const _rp = new THREE.Vector3(), _rq = new THREE.Quaternion(), _rq2 = new THREE.Quaternion(), _rd = new THREE.Quaternion();
 const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 // ------------------------------------------------------------------ the blocks (lite build)
@@ -298,6 +300,9 @@ export class Figure {
         const f = this.f = {};
         for (const n of ['base', 'pelvis', 'sp1', 'sp2', 'chest', 'neck', 'head', 'eyeL', 'eyeR', 'clL', 'uaL', 'faL', 'hL', 'gL', 'clR', 'uaR', 'faR', 'hR', 'gR', 'thL', 'shL', 'ftL', 'toeL', 'thR', 'shR', 'ftR', 'toeR']) f[n] = new Frame();
         this.held = null;              // an Object3D carried in the right hand
+        this.fl = Object.values(f);    // (round 16: every joint frame, for rebase())
+        this.bc = null; this.bcN = 0;  // (round 16: the block figure's boxes as last posed, for a frame its animation waits: replay())
+        this.bcp = new THREE.Vector3(); this.bcq = new THREE.Quaternion();
         this.setLook(look);
     }
 
@@ -385,13 +390,13 @@ export class Figure {
             cl.p.copy(A.clav).applyQuaternion(f.chest.q).add(f.chest.p);
             ua.p.copy(A.sh).applyQuaternion(cl.q).add(cl.p);
             const ik = this.ik[t > 0 ? 'handL' : 'handR'];
-            this.limb(f.chest, ua, fa, hd, a[o], t * a[o + 1], t * a[o + 2], -a[o + 3], A.upper, A.fore, ik, t, true, A.palm);
+            this.limb(f.chest, ua, fa, hd, o, t, -1, A.upper, A.fore, ik, t, true, A.palm);
             gp.p.set(0, -A.palm, 0).applyQuaternion(hd.q).add(hd.p); gp.q.copy(hd.q);
             // leg
             const Lg = D.leg[t], l = t > 0 ? P.LHP : P.RHP, th = f[N.th], sh = f[N.sh], ft = f[N.ft], toe = f[N.toe];
             th.p.copy(Lg.hip).applyQuaternion(f.pelvis.q).add(f.pelvis.p);
             const fk = this.ik[t > 0 ? 'footL' : 'footR'];
-            this.limb(f.pelvis, th, sh, ft, a[l], t * a[l + 1], t * a[l + 2], a[l + 3], Lg.thigh, Lg.shin, fk, t, false, 0);
+            this.limb(f.pelvis, th, sh, ft, l, t, 1, Lg.thigh, Lg.shin, fk, t, false, 0);
             if (!(fk && fk.hasQ)) ft.q.multiply(_q.setFromAxisAngle(_x, a[l + 4]));
             // toes: flat on the ground while the heel is up
             toe.p.copy(Lg.ball).applyQuaternion(ft.q).add(ft.p);
@@ -464,7 +469,10 @@ export class Figure {
 
     // One arm or leg: forward kinematics, then pulled to its IK target if it has one.
     // up.p is set by the caller. For an arm the target is where the palm goes.
-    limb(root, up, low, end, pitch, roll, twist, bend, la, lb, ik, side, arm, palm) {
+    // (round 16: the pose's channels are read here from their index o, t the side's sign and bs the bend's: numbers worked
+    // out by the caller and handed over were each a new heap object, a few hundred bytes of garbage a figure a frame)
+    limb(root, up, low, end, o, t, bs, la, lb, ik, side, arm, palm) {
+        const a = this.pose, pitch = a[o], roll = t * a[o + 1], twist = t * a[o + 2], bend = bs * a[o + 3];
         up.q.copy(root.q).multiply(_q.setFromEuler(_e.set(-pitch, twist, roll, 'YZX')));
         low.p.set(0, -la, 0).applyQuaternion(up.q).add(up.p);
         low.q.copy(up.q).multiply(_q.setFromAxisAngle(_x, bend));
@@ -542,8 +550,104 @@ export class Figure {
             this.pool.list.push(this);
             return;
         }
+        // (round 16: the boxes are kept as they were posed, so that a frame whose animation waits can lay them down again
+        // moved with the figure: replay(); nothing is made per frame once the store is big enough)
+        const pl = this.pool, n0 = pl.n;
         this.blocks();
+        const n = pl.n - n0;
+        if (n > 0) {
+            if (!this.bc || this.bc.length < n * 21) this.bc = new Float32Array(Math.max(n, 32) * 21);
+            const bc = this.bc, M = pl.mesh.instanceMatrix.array, C = pl.mesh.instanceColor.array, A = pl.mesh.geometry.attributes.aFx.array;
+            bc.set(M.subarray(n0 * 16, (n0 + n) * 16), 0);
+            const o = n * 16;
+            bc.set(C.subarray(n0 * 3, (n0 + n) * 3), o);
+            bc.set(A.subarray(n0 * 2, (n0 + n) * 2), o + n * 3);
+        }
+        this.bcN = n; this.bcp.copy(this.f.base.p); this.bcq.copy(this.f.base.q);
     }
+
+    // ---- ROUND 16: ANIMATION LEVEL OF DETAIL (core/animlod.js) --------------------------------------------------------
+    // A frame in which this figure's animation waits for its turn: the pose of its last update is kept and only moved with
+    // the figure (pos, yaw, parent), so it still goes where it is going every frame. Every joint (and every bone of the
+    // skinned figures) is turned and moved rigidly by the change of the figure's base since the last solve(); far cheaper
+    // than the animator and solve(). Call draw() after it as usual.
+    rebase() {
+        const f = this.f, base = f.base;
+        _rq.setFromAxisAngle(_yAx, this.yaw); _rp.copy(this.pos);
+        if (this.parent) { _rp.applyMatrix4(this.parent); _rq.premultiply(_rq2.setFromRotationMatrix(this.parent)); }
+        const ox = base.p.x, oy = base.p.y, oz = base.p.z;
+        _rd.copy(base.q).invert().premultiply(_rq);
+        const nx = _rp.x, ny = _rp.y, nz = _rp.z;
+        if (Math.abs(nx - ox) + Math.abs(ny - oy) + Math.abs(nz - oz) < 1e-6 && Math.abs(_rd.w) > 1 - 1e-10) return;
+        const dx = _rd.x, dy = _rd.y, dz = _rd.z, dw = _rd.w;
+        const fl = this.fl;
+        for (let i = 0; i < fl.length; i++) {
+            const fr = fl[i];
+            fr.p.x -= ox; fr.p.y -= oy; fr.p.z -= oz;
+            fr.p.applyQuaternion(_rd);
+            fr.p.x += nx; fr.p.y += ny; fr.p.z += nz;
+            fr.q.premultiply(_rd);
+        }
+        const bf = this.bf;
+        if (!bf) return;
+        for (let o = 0; o < bf.length; o += 7) {
+            if (bf[o + 3] === 0 && bf[o + 4] === 0 && bf[o + 5] === 0 && bf[o + 6] === 0) continue;      // (a bone never set)
+            // the point: v' = v + 2w (u x v) + 2 u x (u x v), u the turn's axis part
+            const vx = bf[o] - ox, vy = bf[o + 1] - oy, vz = bf[o + 2] - oz;
+            const tx = 2 * (dy * vz - dz * vy), ty = 2 * (dz * vx - dx * vz), tz = 2 * (dx * vy - dy * vx);
+            bf[o] = vx + dw * tx + (dy * tz - dz * ty) + nx;
+            bf[o + 1] = vy + dw * ty + (dz * tx - dx * tz) + ny;
+            bf[o + 2] = vz + dw * tz + (dx * ty - dy * tx) + nz;
+            // the turn: d * q
+            const qx = bf[o + 3], qy = bf[o + 4], qz = bf[o + 5], qw = bf[o + 6];
+            bf[o + 3] = dw * qx + dx * qw + dy * qz - dz * qy;
+            bf[o + 4] = dw * qy - dx * qz + dy * qw + dz * qx;
+            bf[o + 5] = dw * qz + dx * qy - dy * qx + dz * qw;
+            bf[o + 6] = dw * qw - dx * qx - dy * qy - dz * qz;
+        }
+    }
+
+    // The block figure (lite and Mini) in a frame whose animation waits: its boxes as last posed (draw() keeps them), moved
+    // rigidly from where the figure was then to where it is now (after rebase()). Returns false when there is nothing kept
+    // (then call draw()). The held object, if any, follows the hand as in draw().
+    replay() {
+        const pl = this.pool;
+        if (pl.humans || !this.bc || !this.bcN) return false;
+        const f = this.f;
+        if (this.held) { this.held.position.copy(f.gR.p); this.held.quaternion.copy(f.hR.q); }
+        if (!this.visible) return true;
+        const n = Math.min(this.bcN, pl.capacity - pl.n);
+        if (n <= 0) return true;
+        // the turn from then to now, as a 3x3 matrix, and the two base points
+        _rd.copy(this.bcq).invert().premultiply(f.base.q);
+        const x = _rd.x, y = _rd.y, z = _rd.z, w = _rd.w;
+        const r00 = 1 - 2 * (y * y + z * z), r01 = 2 * (x * y - z * w), r02 = 2 * (x * z + y * w);
+        const r10 = 2 * (x * y + z * w), r11 = 1 - 2 * (x * x + z * z), r12 = 2 * (y * z - x * w);
+        const r20 = 2 * (x * z - y * w), r21 = 2 * (y * z + x * w), r22 = 1 - 2 * (x * x + y * y);
+        const cx = this.bcp.x, cy = this.bcp.y, cz = this.bcp.z, nx = f.base.p.x, ny = f.base.p.y, nz = f.base.p.z;
+        const bc = this.bc, N = this.bcN, M = pl.mesh.instanceMatrix.array, C = pl.mesh.instanceColor.array, A = pl.mesh.geometry.attributes.aFx.array;
+        const i0 = pl.n;
+        for (let k = 0; k < n; k++) {
+            const s = k * 16, d = (i0 + k) * 16;
+            for (let c = 0; c < 12; c += 4) {
+                const a0 = bc[s + c], a1 = bc[s + c + 1], a2 = bc[s + c + 2];
+                M[d + c] = r00 * a0 + r01 * a1 + r02 * a2; M[d + c + 1] = r10 * a0 + r11 * a1 + r12 * a2; M[d + c + 2] = r20 * a0 + r21 * a1 + r22 * a2; M[d + c + 3] = 0;
+            }
+            const t0 = bc[s + 12] - cx, t1 = bc[s + 13] - cy, t2 = bc[s + 14] - cz;
+            M[d + 12] = r00 * t0 + r01 * t1 + r02 * t2 + nx; M[d + 13] = r10 * t0 + r11 * t1 + r12 * t2 + ny; M[d + 14] = r20 * t0 + r21 * t1 + r22 * t2 + nz; M[d + 15] = 1;
+        }
+        const oc = N * 16, oa = oc + N * 3;
+        for (let k = 0; k < n * 3; k++) C[i0 * 3 + k] = bc[oc + k];
+        for (let k = 0; k < n * 2; k++) A[i0 * 2 + k] = bc[oa + k];
+        // (the ghost flag may have changed since: it is the second of each box's two)
+        const g = this.ghost ? 1 : 0;
+        for (let k = 0; k < n; k++) A[(i0 + k) * 2 + 1] = g;
+        pl.n = i0 + n;
+        return true;
+    }
+    // A frame whose animation waits (rebase() and replay(), or draw() when nothing is kept).
+    drawKept() { this.rebase(); if (!this.replay()) this.draw(); }
+    // ---- end round 16 block
 
     // The figure as rounded blocks when its look has a style (the four who can be played,
     // game/style.js): the same blocks, and on them what the style says is worn: sleeves

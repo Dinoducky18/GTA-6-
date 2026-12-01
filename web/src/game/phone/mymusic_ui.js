@@ -95,6 +95,8 @@ export function installMyMusicUI(game, phone) {
         if (v === lastVeh) return;
         lastVeh = v;
         const A = game.audio, m = mine();
+        // (a pasted link playing goes on playing in the car: game/linkplayer.js)
+        if (game.linkPlayer && game.linkPlayer.held) return;
         if (v && game.settings.myMusicDefault && A && m && m.songs.length && (v.type === 'car' || v.type === 'boat')) { A.station = MY_STATION; A.radioText = ''; }
     };
 }

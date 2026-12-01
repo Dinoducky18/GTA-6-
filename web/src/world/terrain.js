@@ -151,6 +151,52 @@ export function paintAlbedo(plan, content, scale = 1) {
     return tex;
 }
 
+// (round 16, owner: the Mini edition, and Low / Very low without the photographic textures) The plain ground: the painted
+// map alone (one texture read, none of the two detail reads), rock by slope, and ONE light: the sun (or moon) as a plain
+// diffuse term plus the hemisphere's sky and ground colours (no reflection, no shadow map). wet: the full ground's uniform.
+export function plainTerrainMaterial(albedo, wet) {
+    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    mat.name = 'terrain (plain)';
+    mat.userData.uWet = wet || { value: 0 };
+    mat.onBeforeCompile = (sh) => {
+        sh.uniforms.uAlbedo = { value: albedo };
+        sh.uniforms.uWet = mat.userData.uWet;
+        sh.uniforms.uWorld = { value: new THREE.Vector4(WORLD.x0, WORLD.z0, WORLD.x1 - WORLD.x0, WORLD.z1 - WORLD.z0) };
+        sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying vec3 vWP;\nvarying vec3 vWN;')
+            .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);');
+        sh.fragmentShader = sh.fragmentShader
+            .replace('#include <common>', `#include <common>
+                varying vec3 vWP; varying vec3 vWN;
+                uniform sampler2D uAlbedo; uniform float uWet; uniform vec4 uWorld;`)
+            .replace('#include <map_fragment>', `
+                vec3 base = texture2D(uAlbedo, (vWP.xz - uWorld.xy) / uWorld.zw).rgb;
+                float slope = 1.0 - clamp(vWN.y, 0.0, 1.0);
+                base = mix(base, vec3(0.42, 0.40, 0.36), smoothstep(0.32, 0.55, slope));
+                base = mix(base, base * vec3(0.7, 0.85, 0.85), smoothstep(0.5, -2.0, vWP.y));
+                base *= 1.0 - 0.35 * uWet * smoothstep(-0.5, 1.0, vWP.y);
+                diffuseColor.rgb *= base;`)
+            .replace('#include <lights_fragment_begin>', ONE_LIGHT_GROUND);
+    };
+    mat.customProgramCacheKey = () => 'nh-terrain-plain';
+    return mat;
+}
+export const ONE_LIGHT_GROUND = /* glsl */`
+    vec3 geometryPosition = - vViewPosition;
+    vec3 geometryNormal = normal;
+    vec3 geometryViewDir = ( isOrthographic ) ? vec3( 0, 0, 1 ) : normalize( vViewPosition );
+    vec3 geometryClearcoatNormal = vec3( 0.0 );
+    IncidentLight directLight;
+    vec3 iblIrradiance = vec3( 0.0 );
+    vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );
+    #if ( NUM_DIR_LIGHTS > 0 )
+        reflectedLight.directDiffuse += saturate( dot( geometryNormal, directionalLights[ 0 ].direction ) ) * max( directionalLights[ 0 ].color, vec3( 0.0 ) ) * BRDF_Lambert( material.diffuseColor );
+    #endif
+    #if ( NUM_HEMI_LIGHTS > 0 )
+        irradiance += getHemisphereLightIrradiance( hemisphereLights[ 0 ], geometryNormal );
+    #endif
+`;
+
 export function terrainMaterial(albedo, detail) {
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0 });
     mat.userData.uWet = { value: 0 };
@@ -211,9 +257,17 @@ export class Terrain {
         this.made = 0;
     }
 
+    // (round 16) the plain ground at Low and Very low, the full one above: every chunk's mesh takes it now
+    setMaterial(mat) {
+        if (!mat || mat === this.material) return;
+        this.material = mat;
+        for (const m of this.group.children) if (m.isMesh) m.material = mat;
+    }
+
     mesh(c, near) {
         const m = new THREE.Mesh(this.build(c.i0, c.j0, c.i1, c.j1, near ? 1 : 4), this.material);
         m.receiveShadow = true; m.matrixAutoUpdate = false;
+        m.userData.drawRank = 1;        // (round 16: after the buildings, render/drawsort.js)
         this.group.add(m);
         this.made++;
         if (near) c.near = m; else c.far = m;

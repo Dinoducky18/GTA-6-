@@ -2,6 +2,7 @@
 // physics step and interpolation, the player in and out of vehicles, and the systems
 // that make Port Meridian live.
 
+import { Blobs } from './blobs.js';     // (round 16)
 import { potatoTick } from '../render/potato.js';
 import { POTATO } from '../core/edition.js';
 import * as THREE from 'three';
@@ -82,7 +83,8 @@ import { installAchieve } from './achieve.js';    // SBS r14 ACHIEVEMENTS: stati
 import { threads } from '../core/threads.js';     // PERF r12: the background threads' report (core/threads.js)
 import { installStory } from './story/index.js'; // WAVE C STORY: chapters after Last Light and the final heist (sbs-c1-story)
 import { miniOff, MINI } from '../core/edition.js';
-import { installMiniEdge } from './miniedge.js';    // sbs-mini: the systems the Mini edition leaves out (core/edition.js)
+import { installMiniEdge } from './miniedge.js';
+import { animLod } from '../core/animlod.js';        // ROUND 16: animation level of detail by distance    // sbs-mini: the systems the Mini edition leaves out (core/edition.js)
 
 const WAKE_WANT = { whole: false, urgent: true };
 const FIXED = 1 / 120;
@@ -211,6 +213,7 @@ export class Game {
         });
         // hooks for the other systems (filled in by their modules)
         this.systems = [];
+        this.animLod = animLod;        // (round 16: the animation schedule by distance, core/animlod.js; for the tests and the perf report)
         this.audio = new GameAudio(this.settings);
         world.onThunder = (d) => this.audio.thunder(d);
         window.addEventListener('keydown', () => { if (this.state === 'playing' || this.state === 'title') this.audio.resume(); });
@@ -298,6 +301,9 @@ export class Game {
             this.traffic, this.peds, this.police, this.officers, this.parked, this.activities, this.fleet, this.range, this.nav,
             { perfName: 'cleanup', update: () => this.cleanupVehicles() },
         );
+        // (round 16) soft patches under cars and people where no shadow map is drawn (Low, Very low, the Mini edition)
+        this.blobs = new Blobs(this);
+        this.systems.push(this.blobs);
         installPeople(this);      // figures and animations for everyone (people.js)
         installCrashFx(this);     // flying pieces, glass and lamps of soft bodies, the engine, the crunch (crashfx.js)
         installBuildings(this);   // every building can be entered and destroyed (buildings.js)
@@ -468,14 +474,16 @@ export class Game {
         this.floorK = knobs;
         this.floorLevel = level;
         floorSettings(this.settings, knobs, this.eff, QUALITY[this.settings.quality].drawDistance);
-        this.halfRate = knobs.rate < 1 || MINI;      // (round 15: the Mini edition updates traffic and people every second frame)
+        // (round 16: the Mini edition no longer moves its people every second frame: they move every frame and their animation
+        // goes by distance, core/animlod.js, as in every edition; the floor's last step still halves the big simulations)
+        this.halfRate = knobs.rate < 1;
         // (applySettings also puts the weather back to the player's choice: a floor step must not undo a storm
         // a mission, a disaster or a test has set)
         const wx = this.world.weather, held = wx.setting;
         this.applySettings();
         wx.setting = held;
         // (the simulations that wait for every second frame: traffic, people on the street, animals)
-        this.halfSys = this.halfRate ? (knobs.rate < 1 ? [this.traffic, this.peds, this.animals] : [this.peds]).filter(Boolean) : null;      // (r15 polish: Mini on its own: the traffic every frame)
+        this.halfSys = this.halfRate ? [this.traffic, this.peds, this.animals].filter(Boolean) : null;
         if (this.halfSys) for (const h of this.halfSys) h._lagDt = 0;
         const hairOff = knobs.hair < 1;
         if (this.people && this.people.pool && this.people.pool.setQuality) this.people.pool.setQuality(hairOff ? 'low' : this.quality.level || this.quality.name);
@@ -1203,6 +1211,8 @@ export class Game {
         if (playing && this.weapons) slow = Math.min(slow, this.weapons.begin(dt, input));
         if (playing) slow = Math.min(slow, phoneSlow);
         pt = P.lap('input', pt);
+        // ROUND 16: the animation schedule by distance (core/animlod.js): this frame's real time, the camera, the draw distance
+        animLod.begin(this.rawDt, this.camera.position, this.quality.drawDistance, this.mode === 'drive' ? this.vehicle : null);
         if (playing) this.updatePlay(dt * slow);
         else if (this.state === 'switch') this.roster.wheel.updateFly(dt, input);
         else if (this.state === 'title') { this.updateTitleCam(dt); if (this.stats.frames > 90 && !this.soft && !(this.tuner && this.tuner.bench)) softbodyWarm(this); }

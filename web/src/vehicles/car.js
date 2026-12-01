@@ -14,6 +14,7 @@ import { clamp } from '../core/rng.js';
 import { attachParts, updateParts, dentParts, repairParts } from './carparts.js';
 import { metaOf } from './vehiclemeta.js';
 import { crumple, crumpleSoon, repairCrumple } from './crumple.js';
+import { animLod, REACH } from '../core/animlod.js';      // (round 16: animation level of detail by distance)
 import { MINI } from '../core/edition.js';
 import { fitGround, newFit, PROBE_NX, PROBE_NZ } from './groundfit.js';
 
@@ -814,6 +815,19 @@ export class Car {
         g.position.lerpVectors(this.prevPos, this.pos, alpha);
         g.quaternion.slerpQuaternions(this.prevQuat, this.quat, alpha);
         this.groundBody(dt);
+        // ROUND 16 (animation LOD, core/animlod.js): the body's place and turn above are brought up to date every frame; the
+        // wheels' spin, steer and travel, the suspension arms, the loose panels, the steering wheel and the instruments of a
+        // car further off wait for its turn and are then moved on by all the time since. The player's car, a car being placed
+        // (dt 0) and a car near the camera always.
+        const adt = dt > 0 && this.driver !== 'player' ? animLod.step(this, g.position.x, g.position.z, dt, REACH.cars) : dt;
+        if (adt >= 0) this.animWheels(adt);
+        const u = this.material.userData;
+        this.syncLamps(u, dt);
+        updateParts(this, dt, adt);
+    }
+
+    // (round 16: the wheels' part of syncVisual, by the time since the wheels were last moved)
+    animWheels(dt) {
         const S = this.spec;
         for (let i = 0; i < 4; i++) {
             const w = this.wheels[i], wm = this.wheelMeshes[i];
@@ -836,7 +850,10 @@ export class Car {
             wm.pivot.position.set(d.x, like.pivot.position.y, d.z);
             wm.spin.rotation.x = lw.spin;
         }
-        const u = this.material.userData;
+    }
+
+    // (round 16: the lamps and the wear of syncVisual, every frame)
+    syncLamps(u, dt) {
         // lamps: 0 off, 1 dipped, 2 main beam; +4 daytime lamps (someone at the wheel), +8 fog lamps
         const wx = this.world.weather;
         u.uState.value.set((this.lightsOn ? (this.mainBeam ? 2 : 1) : 0) + (this.driver || this.hasDriver ? 4 : 0) + (this.lightsOn && wx && wx.fog > 0.3 ? 8 : 0), this.controls.brake > 0.1 && this.gear >= 0 ? 1 : 0, this.siren ? 1 : 0, this.indicator || 0);
@@ -857,6 +874,5 @@ export class Car {
         const wu = this.wheelMat.userData;
         wu.uWear.value.set(Math.min(1, this.dirt * 1.5 + 0.1), this.dust, 0, 0); wu.uWet.value = wet;
         if (this.blinkT !== undefined) u.uTime.value = this.blinkT;      // the indicator blinks in step with its relay (audio/vehicle.js)
-        updateParts(this, dt);
     }
 }

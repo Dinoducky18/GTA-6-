@@ -37,6 +37,7 @@ import { FAC, FAC_LAYERS } from './styles.js';
 // The shared uniforms (one set for every program that uses them).
 export const BAKE = {
     uBkOn: { value: 1 },                       // 0: as before round 12 (for before / after pictures; a uniform, no recompile)
+    uBkK: { value: 1 },                        // (round 16) how deep the baked shade is: 1, more at Low and Very low where no shadow map is drawn
     uBkSun: { value: new THREE.Vector3() },    // the sun's light for the bounce (colour * strength * height of the sun)
     uBkNight: { value: 0 },                    // 0 day .. 1 night: the lamps' pools and the buildings' night glow
     uBkStyle: { value: [] },                   // per facade style: night glow colour (rgb) and kind (w)
@@ -216,7 +217,7 @@ export const BAKE_VERT = /* glsl */`
     }`;
 // Fragment. nhBake(x, y, W, H, albedo, style, front) -> vec4(occlusion multiplier, light given off rgb)
 export const BAKE_GLSL = /* glsl */`
-    uniform float uBkOn; uniform vec3 uBkSun; uniform float uBkNight; uniform vec4 uBkStyle[${FAC_LAYERS}]; uniform vec3 uBkGround[4];
+    uniform float uBkOn; uniform float uBkK; uniform vec3 uBkSun; uniform float uBkNight; uniform vec4 uBkStyle[${FAC_LAYERS}]; uniform vec3 uBkGround[4];
     flat varying vec4 vBk; flat varying vec4 vBk2;
     vec4 nhBake(float x, float y, float W, float H, vec3 alb, int style, bool front, float seed) {
         if (uBkOn < 0.5) return vec4(1.0, 0.0, 0.0, 0.0);
@@ -229,6 +230,7 @@ export const BAKE_GLSL = /* glsl */`
         if (mod(vBk2.y, 2.0) > 0.5) cx = x;
         if (vBk2.y > 1.5) cx = min(cx, W - x);
         ao *= mix(0.4, 1.0, smoothstep(0.0, 2.4, cx));
+        ao = pow(ao, uBkK);
         // the sun off the ground in front, onto the lower floors (less in a deep canyon, where the street is in shade)
         vec3 gc = uBkGround[int(vBk2.z + 0.5)];
         vec3 em = alb * gc * uBkSun * exp(-y * 0.12) * mix(0.45, 1.0, sky) * 0.75;
@@ -253,7 +255,7 @@ export const BAKE_GLSL = /* glsl */`
         }
         return vec4(ao, em);
     }`;
-export function bakeUniforms() { return { uBkOn: BAKE.uBkOn, uBkSun: BAKE.uBkSun, uBkNight: BAKE.uBkNight, uBkStyle: BAKE.uBkStyle, uBkGround: BAKE.uBkGround }; }
+export function bakeUniforms() { return { uBkOn: BAKE.uBkOn, uBkK: BAKE.uBkK, uBkSun: BAKE.uBkSun, uBkNight: BAKE.uBkNight, uBkStyle: BAKE.uBkStyle, uBkGround: BAKE.uBkGround }; }
 
 // Every frame (render/nightlights.js): the sun's light for the bounce, the night for the lamps.
 export function updateBake(sun, night) {

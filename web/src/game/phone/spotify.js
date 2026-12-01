@@ -13,7 +13,7 @@
 import { STATIONS, MY_STATION } from '../../audio/radio.js';
 import { row, line, head, el, ICON } from './kit.js';
 import { GLYPH } from './icons.js';
-import { parseLink, savedLinks, saveLink, forgetLink, Player } from './embed.js';
+import { pasteBox, recentLinks, forgetRecent, clearRecent, linkLabel, SERVICES, FILE_HINT, FEATURED } from '../linkplayer.js';
 
 const STYLE = { synth: 'synth pop', lounge: 'lounge jazz', drive: 'rock', chill: 'slow electronics', house: 'house' };
 const ART = ['#ff5f6d,#ffc371', '#4e54c8,#8f94fb', '#11998e,#38ef7d', '#fc4a1a,#f7b733', '#6a3093,#a044ff', '#141e30,#243b55', '#ee0979,#ff6a00', '#00b09b,#96c93d', '#8e2de2,#4a00e0', '#ff416c,#ff4b2b', '#1f4037,#99f2c8', '#f953c6,#b91d73', '#232526,#414345'];
@@ -80,35 +80,25 @@ export function spotifyApp(game, phone) {
         }) }).dataset.artist = ar.name;
         return null;
     });
-    // a Spotify link: Spotify's own player in the phone (embed.js)
-    const linkScreen = (l) => phone.push('Spotify link', (s) => {
-        Player.play(l);
-        line(s, `Spotify's own player for this ${l.type}. The car radio effect cannot apply to it.`);
-        const ph = el('div', 'ph-embed', null, s);
-        ph.style.cssText = 'height: 352px; border-radius: 12px; background: #121212; margin-bottom: 0.5rem;';
-        const note = line(s, '');
-        const a = el('a', 'ph-item ph-row', null, s);
-        a.href = l.url; a.target = '_blank'; a.rel = 'noopener'; a.dataset.act = 'browser';
-        el('span', 'ph-what', 'Open this link in your browser', a);
-        row(s, { title: 'Stop the Spotify player', sub: 'It goes on playing while the phone is put away until then', pick: () => { Player.stop(); phone.back(); } }).dataset.act = 'stop';
-        row(s, { title: 'Forget this link', pick: () => { forgetLink(l); Player.stop(); phone.back(); } }).dataset.act = 'forget';
-        const sc = document.getElementById('ph-screen'), place = () => Player.place(ph);
-        sc.addEventListener('scroll', place);
-        requestAnimationFrame(place);
-        return {
-            close: () => { sc.removeEventListener('scroll', place); Player.place(null); },
-            tick: () => { place(); const t = Player.failed ? 'The player did not load here (no network, or it is blocked). Open this link in your browser instead.' : Player.loaded ? '' : 'Loading Spotify...'; if (note.textContent !== t) note.textContent = t; },
-        };
+    // "Play a link" (round 17: game/linkplayer.js): a Spotify, YouTube, SoundCloud or audio-file link
+    // plays in the game, in a small card of its own (it goes on while the phone is put away)
+    const LP = () => game.linkPlayer;
+    const linkScreen = () => phone.push('Play a link', (s) => {
+        const lp = LP();
+        if (!lp) { line(s, 'Not available here.'); return null; }
+        line(s, 'Copy a link (Spotify, YouTube, YouTube Music, SoundCloud or an audio file) and press Ctrl+V, or paste it into the box.');
+        const box = pasteBox(lp, s, () => setTimeout(() => { if (phone.isOpen) phone.render(); }, 60));
+        box.input.dataset.act = 'linkbox';
+        line(s, 'Spotify: 30-second previews unless you are logged in to Spotify in this browser.');
+        if (location.protocol === 'file:') line(s, FILE_HINT);
+        const rec = recentLinks();
+        head(s, 'Recent links');
+        if (!rec.length) line(s, 'None yet: the last ten links you play are kept here.');
+        for (const l of rec) row(s, { title: l.title || linkLabel(l), sub: `${SERVICES[l.service] || 'Link'}: ${l.url.replace(/^https?:\/\//, '').slice(0, 48)}`, icon: '\u266A', right: lp.link && lp.link.url === l.url ? 'playing' : '', pick: () => { lp.play(l, 'recent'); phone.render(); } }).dataset.recent = l.url;
+        if (rec.length) row(s, { title: 'Forget the recent links', sub: 'Clears the list in this browser', pick: () => { clearRecent(); phone.render(); } }).dataset.act = 'forget-all';
+        return null;
     });
-    const pasteLink = () => {
-        let text = '';
-        try { text = window.prompt('Paste an open.spotify.com link (a playlist, album, artist or track):', '') || ''; } catch (e) { text = ''; }
-        if (!text) return;
-        const l = parseLink(text);
-        if (!l) { game.ui.message('That is not a Spotify link', 3); phone.badLink = text; return; }
-        saveLink(l);
-        linkScreen(l);
-    };
+    void forgetRecent;
     const open = (s) => {
         const a = A();
         if (!a) { line(s, 'No sound on this device.'); return null; }
@@ -134,11 +124,16 @@ export function spotifyApp(game, phone) {
         btn(IC.next, 'Next', () => { if (isMine() && m) m.next(); else step(1); setTimeout(() => phone.render(), 60); });
         btn(IC.shuffle, 'Shuffle', () => { if (m) m.setShuffle(!m.shuffle); phone.render(); }, m && m.shuffle ? 'on' : '');
         if (on() && a.station >= 0) phone.lastStation = a.station;
+        // the owner's featured playlist, first
+        if (LP()) {
+            const fp = LP(), fon = !!(fp.link && fp.link.id === '5mN7k9bxvIATML6K9RdUOu');
+            row(s, { title: FEATURED.title, sub: 'Spotify playlist', icon: '\u2605', right: fon ? 'playing' : '', cls: fon ? 'done' : '', pick: () => { fp.play(FEATURED.url, 'featured'); setTimeout(() => phone.render(), 150); } }).dataset.act = 'featured';
+        }
         // the stations as playlists
         head(s, 'Playlists');
         line(s, phone.earphones ? 'Earphones in: it plays wherever you are, and in the car.' : 'Choose one to listen through earphones, on foot or in a car.');
         STATIONS.forEach((st, i) => {
-            if (st.mine) return;
+            if (st.mine || st.link) return;
             const here = on() && a.station === i;
             const r = row(s, { title: st.name, sub: st.label || STYLE[st.style] || st.style, right: here ? 'playing' : '', cls: here ? 'done' : '', icon: String(i + 1), pick: () => set(i) });
             r.dataset.station = i;
@@ -164,11 +159,17 @@ export function spotifyApp(game, phone) {
                 r.dataset.song = i;
             });
         }
-        // Spotify links and outside music
-        head(s, 'Spotify link');
-        line(s, 'Your own Spotify: paste a link and Spotify\'s player plays it here.');
-        row(s, { title: 'Paste a Spotify link', sub: 'A playlist, album, artist or track', icon: '+', pick: pasteLink }).dataset.act = 'paste';
-        for (const l of savedLinks()) row(s, { title: `${l.type.charAt(0).toUpperCase()}${l.type.slice(1)}`, sub: l.url.replace('https://', ''), right: Player.link && Player.link.url === l.url ? 'playing' : '', icon: '\u266A', pick: () => linkScreen(l) }).dataset.link = l.url;
+        // Play a link (game/linkplayer.js) and outside music
+        head(s, 'Play a link');
+        const lp = LP();
+        line(s, 'Paste a Spotify, YouTube, SoundCloud or audio-file link (Ctrl+V while the phone is out) and it plays in the game.');
+        row(s, { title: 'Play a link', sub: 'Paste or type a link; your recent links', icon: '+', pick: linkScreen }).dataset.act = 'paste';
+        if (lp && lp.link) {
+            const i = lp.info();
+            row(s, { title: lp.title || linkLabel(lp.link), sub: `${SERVICES[lp.link.service] || 'Link'}: ${i.state}${i.msg && i.state === 'error' ? ' (see the card)' : ''}`, icon: '\u266A', right: i.playing ? 'playing' : '', pick: () => { lp.toggle(); setTimeout(() => phone.render(), 150); } }).dataset.act = 'link-toggle';
+            row(s, { title: lp.min ? 'Show the link player' : 'Minimise the link player', pick: () => { lp.minimise(); phone.render(); } }).dataset.act = 'link-min';
+            row(s, { title: 'Stop the link', sub: 'Closes the card; the radio comes back', pick: () => { lp.close(); phone.render(); } }).dataset.act = 'stop';
+        }
         const out = !!game.settings.outsideMusic;
         row(s, { title: 'Outside music', sub: out ? 'On: the game\'s radio is silent everywhere' : 'Off: turn on to hear music from another tab or app', right: out ? 'On' : 'Off', cls: out ? 'done' : '', pick: () => { game.settings.outsideMusic = !out; if (game.ui && game.ui.changed) game.ui.changed('outsideMusic'); phone.render(); } }).dataset.act = 'outside';
         const off = m ? m.onChange(() => { if (phone.view && phone.view.app === 'radio' && phone.stack.length === 2 && !phone.rerender) { phone.rerender = true; setTimeout(() => { phone.rerender = false; if (phone.isOpen && phone.view && phone.view.app === 'radio' && phone.stack.length === 2) phone.render(); }, 30); } }) : null;

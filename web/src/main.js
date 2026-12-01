@@ -1,6 +1,7 @@
 // SBS - Sandbox Simulator (the browser edition). Start-up: check WebGL, build the island while a
 // loading bar fills, then the title screen over a slow flight round Downtown.
 
+import { installDrawSort } from './render/drawsort.js';
 import './core/fastmath.js';      // (Math.hypot without garbage: before anything runs)
 import * as THREE from 'three';
 import { loadSettings, qualityOf, hasSave, storageReady } from './core/settings.js';
@@ -51,6 +52,7 @@ async function main() {
     try {
         // (the canvas itself is never multisampled: the scene is drawn into the pipeline's own targets)
         renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+        installDrawSort(renderer);      // (round 16: big occluders first, then nearest first: less overdraw)
     } catch (e) {
         window.__NH_fatal('WebGL could not be started',
             'The browser has WebGL 2 but refused to create a drawing context for the game. Close other tabs that use 3D, update the graphics driver, or restart the browser.',

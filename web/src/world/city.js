@@ -11,13 +11,15 @@
 
 import * as THREE from 'three';
 import { NearField, RingField, makeInstanced, chunkData } from './nearfield.js';
-import { buildBuildings } from './buildings.js';
-import { bakeChunk, BAKE_EXTRA } from './bakelight.js';     // (round 12)
+import { buildBuildings, facadeMaterial } from './buildings.js';
+import { bakeFacadeTiles, plainFacadeMaterial, TILES, IMPOSTOR } from './facadeplain.js';     // (round 16)
+import { POTATO } from '../core/edition.js';
+import { bakeChunk, BAKE_EXTRA, BAKE } from './bakelight.js';     // (round 12)
 import { frontFace } from './interiors/layout.js';
 import { SignAtlas, miamiSignMaterial } from './miami/signs.js';
 import { FAR } from './pbr/far.js';
 import { regionGround, groundMaterial, GroundSlab } from './roads.js';
-import { Terrain, paintAlbedo, terrainMaterial } from './terrain.js';
+import { Terrain, paintAlbedo, terrainMaterial, plainTerrainMaterial } from './terrain.js';
 import { makeFacadeArray, makeSignAtlas, makeRoadArray, makeDetailTexture, makeLeafTexture, makeGlowTexture, SIGN_COLS, SIGN_ROWS } from './textures.js';
 import { setWorldLod } from './worldmodels.js';
 import { bakeImpostors, impostorGeometry, impostorMaterial } from './impostor.js';
@@ -65,6 +67,13 @@ const SIL_STEPS = ['boxes', 'tall', 'treesFar', 'ground', 'ground2', 'on'];
 const FULL_STEPS = ['colliders', 'plain', 'small', 'trees', 'props', 'pbr', 'pbr2', 'pbr3', 'on'];
 const SIL_KINDS = SIL_STEPS.map((s) => 'silhouette: ' + s), FULL_KINDS = FULL_STEPS.map((s) => 'full: ' + s);
 
+// (round 16) where far buildings take the baked squares (world/facadeplain.js FAR_GLSL), metres: the dither starts at the
+// first, all of them past the second. Only the full facade has it (Medium and above in Full and Light).
+function impostorRange(q) {
+    const f = q.level === 'ultra' ? 380 : q.level === 'high' ? 280 : 200;
+    return [f, f + 60];
+}
+
 export class City {
     constructor(plan, content, renderer, scene, quality) {
         this.plan = plan;
@@ -102,10 +111,20 @@ export class City {
         // ------------------------------------------------ terrain
         const albedo = paintAlbedo(this.plan, C, q.textureSize >= 512 ? 1 : 0.6);
         this.albedo = albedo;
-        const tmat = pbrTerrain(this, albedo) || terrainMaterial(albedo, this.tex.detail);
-        this.materials.wet.push(tmat);
+        // (round 16) the full ground (Medium and above) and the plain one (Mini; Low and Very low), both compiled at the start
+        const tfull = POTATO ? null : (pbrTerrain(this, albedo) || terrainMaterial(albedo, this.tex.detail));
+        const tplain = PBR.ready ? pbrTerrain(this, albedo, { plain: true, wet: tfull ? tfull.userData.uWet : null }) : plainTerrainMaterial(albedo, tfull ? tfull.userData.uWet : null);
+        this.terrainFull = tfull; this.terrainPlain = tplain;
+        const tmat = tplain && (!tfull || q.plain) ? tplain : tfull;
+        this.materials.wet.push(tfull || tplain);
         this.terrain = new Terrain(this.plan, tmat);
         scene.add(this.terrain.group);
+        if (tfull && tplain) {
+            const warm = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), tmat === tfull ? tplain : tfull);
+            warm.visible = false; warm.frustumCulled = false; warm.name = 'terrain:warm'; warm.userData.warmOnly = true;
+            scene.add(warm);
+            this.terrainWarm = warm;
+        }
         this.far = new FarRing(this.plan, C, albedo, scene, q);
         progress && progress('ground');
         // ------------------------------------------------ roads, pavements, runway (a mesh per region)
@@ -118,6 +137,7 @@ export class City {
         // every chunk's roads in one mesh, sized for the chunks the draw distance keeps on
         // screen (those within the silhouette radius and 240 m more, see stream.js)
         this.slab = new GroundSlab(gmat, slabSize(q));
+        this.slab.mesh.userData.drawRank = 1;       // (round 16: after the buildings, render/drawsort.js)
         this.groundGroup.add(this.slab.mesh);
         this.groundMesh = new THREE.Mesh(new THREE.BufferGeometry(), gmat);     // kept for tools that ask for the material
         // ------------------------------------------------ the fields: one instanced mesh per kind of thing
@@ -135,13 +155,40 @@ export class City {
         const F = this.F = {};
         {
             const built = buildBuildings({ boxes: { length: q.name === 'low' ? 9000 : 20000 } }, this.tex.facade);
-            const mesh = built.mesh, mat = pbrFacade(this) || built.mat;
+            const mesh = built.mesh;
+            // (round 16) the full facade (Medium and above), the plain one (Mini; Low and Very low), and the squares both
+            // read for far and plain walls, baked once now by the full one (world/facadeplain.js)
+            let full = POTATO ? null : (pbrFacade(this) || built.mat);
+            const ref = PBR.ready ? (full || pbrFacade(this, { bake: true })) : null;
+            const styleTable = ref ? ref.userData.styleTable : null;
+            try {
+                bakeFacadeTiles(this.renderer, () => {
+                    const m = PBR.ready ? pbrFacade(this, { bake: true }) : facadeMaterial(this.tex.facade, { bake: true });
+                    if (m.userData.uDetail) m.userData.uDetail.value = 3;
+                    return m;
+                }, styleTable, 128);
+            } catch (e) { console.warn('world/facadeplain.js: the facade squares could not be baked', e); }
+            const plain = TILES.tex.value ? plainFacadeMaterial(styleTable, full ? { uNight: full.userData.uNight, uLit: full.userData.uLit } : null, ref ? ref.userData.pal : null) : null;
+            if (!full && !plain) full = pbrFacade(this) || built.mat;      // (no squares: the full facade everywhere)
+            this.fullFacade = full; this.plainFacade = plain;
+            const mat = plain && (!full || q.plain) ? plain : full;
+            const facadeMat = full || plain;
             mesh.material = mat;
+            // the one not in use is compiled at the warm-up too (game.warmShaders shows hidden things): nothing compiles when the level changes in play
+            if (full && plain) {
+                const warm = new THREE.InstancedMesh(mesh.geometry, mat === full ? plain : full, 1);
+                warm.visible = false; warm.frustumCulled = false; warm.name = 'facade:warm';
+                warm.userData.warmOnly = true;
+                scene.add(warm);
+                this.facadeWarm = warm;
+            }
             mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+            mesh.userData.drawRank = -2;        // (round 16: drawn first, render/drawsort.js)
             this.buildings = mesh;
-            this.materials.night.push(mat);
-            this.facadeMat = mat;
-            if (mat.userData.uDetail) mat.userData.uDetail.value = q.detail ?? 2;
+            this.materials.night.push(facadeMat);
+            this.facadeMat = facadeMat;
+            if (facadeMat.userData.uDetail) facadeMat.userData.uDetail.value = q.detail ?? 2;
+            IMPOSTOR.value.set(...impostorRange(q));
             FAR.win.value = (q.detail ?? 2) > 0 ? 1 : 0;
             F.boxes = field('boxes', mesh, {
                 radiusFn: (qq) => Math.min(contentRadius(qq), qq.drawDistance + 150),
@@ -649,11 +696,32 @@ export class City {
         this.glowDirty = true;
     }
 
+    // (round 16) whether the buildings, trees, props and the kit cast real-time shadows
+    staticShadows(on) {
+        const set = (m) => { if (!m) return; if (m.userData.cast0 === undefined) m.userData.cast0 = m.castShadow; m.castShadow = on && m.userData.cast0; };
+        for (const f of this.fields) set(f.mesh);
+        if (this.kit && this.kit.mesh) set(this.kit.mesh);
+    }
+
     // Quality changed during play: how far each kind of thing is drawn.
     setQuality(q) {
         this.quality = q;
         // how much the walls and roofs work out (pbr/facade.js uDetail; a uniform, nothing is compiled): 0 when the frame floor has taken it away
         if (this.facadeMat && this.facadeMat.userData.uDetail) this.facadeMat.userData.uDetail.value = q.detail ?? 2;
+        // (round 16) plain facades at Low and Very low, the full ones above (both compiled at the start); far buildings from the baked squares
+        if (this.fullFacade && this.plainFacade && this.buildings) {
+            const want = q.plain ? this.plainFacade : this.fullFacade;
+            if (this.buildings.material !== want) { this.buildings.material = want; if (this.facadeWarm) this.facadeWarm.material = want === this.plainFacade ? this.fullFacade : this.plainFacade; }
+        }
+        if (this.terrainFull && this.terrainPlain && this.terrain) {
+            const want = q.plain ? this.terrainPlain : this.terrainFull;
+            if (this.terrain.material !== want) { this.terrain.setMaterial(want); if (this.terrainWarm) this.terrainWarm.material = want === this.terrainPlain ? this.terrainFull : this.terrainPlain; }
+        }
+        // (round 16, owner) Low and Very low: the static world casts no real-time shadow (its shade is baked, and baked
+        // a little deeper: world/bakelight.js uBkK); cars and people keep theirs where Shadows is on, blobs otherwise (game/blobs.js)
+        this.staticShadows(!q.plain);
+        BAKE.uBkK.value = q.plain ? 1.45 : 1;
+        IMPOSTOR.value.set(...impostorRange(q));
         FAR.win.value = (q.detail ?? 2) > 0 ? 1 : 0;
         if (this.kit) this.kit.setQuality(q);
         // (a longer draw distance: the roads' buffer grows now, in the menu, not on the road)

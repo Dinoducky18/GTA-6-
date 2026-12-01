@@ -65,13 +65,18 @@ export const STATIONS = [
     ...SONG_STATIONS.slice(6),
     // the player's own songs (mymusic.js): always the last station on the dial
     { id: 'mine', name: 'My Music', label: 'Your own songs', mine: true, bpm: 120, seed: 1, level: 1, dj: [], titles: [] },
+    // (round 17) a pasted link (game/linkplayer.js: Spotify, YouTube, SoundCloud or an audio file) plays
+    // on this station: in a car it goes on playing, and tuning away from it pauses the link
+    { id: 'link', name: 'Link', label: 'A pasted link', link: true, bpm: 120, seed: 2, level: 1, dj: [], titles: [] },
 ];
-// the station of the player's own songs (its index is STATIONS.length - 1)
-export const MY_STATION = STATIONS.length - 1;
+// the station of the player's own songs (its index is 12, after the made-up stations)
+export const MY_STATION = STATIONS.findIndex((s) => s.mine);
+// the station of a pasted link (the last one)
+export const LINK_STATION = STATIONS.findIndex((s) => s.link);
 // a station's songs: the same arrangement in other keys (keys: semitones from the first),
 // one song after another, so that a station does not play one tune for ever
 for (const st of STATIONS) {
-    if (st.song || st.mine) continue;
+    if (st.song || st.mine || st.link) continue;
     const keys = st.keys || [0];
     const tc = (c, k) => ({ root: (c.root + k + 12) % 12, tones: c.tones.map((t) => (t + k + 12) % 12) });
     const tl = (bars, k) => bars.map((bar) => bar.map(([a, n, l]) => [a, n + k, l]));
@@ -135,6 +140,11 @@ export class Radio {
         this.mineIn = ctx.createGain(); this.mineIn.gain.value = 0.3;
         this.mineIn.connect(this.bus);
         this.mine = A.offline || A.stub ? null : new MyMusic(A, this);
+        // (round 17) a pasted audio file's sound, when its server allows it (CORS), comes in here
+        // (game/linkplayer.js): the same speakers, room, ducking and Music volume as My Music
+        this.linkIn = ctx.createGain(); this.linkIn.gain.value = 0.3;
+        this.linkIn.connect(this.bus);
+        this.linkText = null;         // () => the title of the link playing (set by the link player)
     }
 
     // Called every frame while the radio plays: schedule the steps that are due soon.
@@ -152,6 +162,8 @@ export class Radio {
         }
         // the player's own songs: no sequencer, the <audio> element plays (nextBeat marks it as on)
         if (st.mine) { A.nextBeat = 1; if (this.mine) this.mine.frame(); return; }
+        // a pasted link: its own player plays (game/linkplayer.js), nothing to schedule here
+        if (st.link) { A.nextBeat = 1; return; }
         if (A.nextBeat <= 0) {
             // tuning in
             if (A.offline || this.skipIntro) { A.nextBeat = now + 0.06; A.beat = this.skipIntro ? 128 : 0; }
@@ -309,7 +321,7 @@ export class Radio {
             this.lastSt = station;
         }
         if (station < 0 || (A.offline && !this.announceOffline)) return;
-        if (STATIONS[station] && STATIONS[station].mine) return;          // (no DJ over the player's own songs)
+        if (STATIONS[station] && (STATIONS[station].mine || STATIONS[station].link)) return;          // (no DJ over the player's own songs or a link)
         this.talkT -= dt;
         if (this.talkT <= 0 && !this.talking) {
             this.talkT = 120 + 120 * A.rnd();
@@ -381,6 +393,7 @@ export class Radio {
         const st = STATIONS[k], A = this.A;
         if (!st) return '';
         if (st.mine) { const m = this.mine, t = m ? m.nowText() : ''; return t && !m.wantPlay ? `${t} (paused)` : t; }
+        if (st.link) return this.linkText ? this.linkText() : '';
         const spb = 60 / st.bpm / 4, step = Math.max(0, A.beat - Math.round(LOOKAHEAD / spb)), bar = Math.floor(step / 16);
         // (once a bar: nothing is made every frame)
         if (k === this.tK && bar === this.tBar) return this.tTitle;

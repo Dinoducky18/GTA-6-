@@ -390,11 +390,14 @@ export class GameAudio {
             if (!this.radioText || tt !== this.nowTitle || this.shownStation !== this.station) {
                 const rs = STATIONS[this.station];
                 this.nowTitle = tt; this.shownStation = this.station;
-                this.radioText = rs.mine ? `Radio: My Music\n${tt ? `Now playing: ${tt}` : this.radio.mine && this.radio.mine.songs.length ? 'Paused' : 'No songs yet: add them in the phone (Spotify)'}`
+                this.radioText = rs.link ? `Radio: Link\n${tt ? `Now playing: ${tt}` : 'Nothing pasted: copy a link, open the phone or the pause menu, press Ctrl+V'}`
+                    : rs.mine ? `Radio: My Music\n${tt ? `Now playing: ${tt}` : this.radio.mine && this.radio.mine.songs.length ? 'Paused' : 'No songs yet: add them in the phone (Spotify)'}`
                     : `Radio: ${rs.name} (${rs.label})` + (tt ? `\n\u266A ${tt}` : '');
             }
         } else if (!this.radioText || this.shownStation !== -1) { this.shownStation = -1; this.radioText = 'Radio off'; }
         game.ui.setRadio(inCar ? this.radioText : '');
+        // (round 17) the station changed (the keys, the phone, a car's My Music): the link player is told (one comparison a frame)
+        if (this.station !== this.linkSeen) { const was = this.linkSeen; this.linkSeen = this.station; if (this.onStation) this.onStation(this.station, was); }
         // (the radio goes down under the chase music as it rises, and under speech)
         const sc = this.score.level, chase = sc > 0.25 ? Math.min(1, (sc - 0.25) / 0.5) : 0;
         // (round 11) dialogue on top of everything: the music goes down further (to 40 %) and the

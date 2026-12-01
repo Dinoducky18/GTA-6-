@@ -20,8 +20,11 @@ import { pbrInject, surfUniforms, surfDefines, lay, hasR10 } from './inject.js';
 import { detailUniforms, DETAIL_GLSL } from './detail.js';     // (round 9: near detail)
 import { grayTint } from './roadmat.js';
 import { BAKE_VERT_DECL, BAKE_VERT, BAKE_GLSL, bakeUniforms } from '../bakelight.js';     // (round 12: baked building light)
+import { TILES, IMPOSTOR, TILE_GLSL, FAR_GLSL, styleInfo } from '../facadeplain.js';     // (round 16: far buildings from baked squares)
 
-export function pbrFacadeMaterial(P) {
+// opts.bake (round 16): a material for world/facadeplain.js bakeFacadeTiles: its shader writes the wall's colour and
+// glass out (unlit) and never takes the far squares itself.
+export function pbrFacadeMaterial(P, opts = {}) {
     const L = P.surf.L;
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0.0 });
     mat.userData.uNight = { value: 0 };
@@ -76,15 +79,23 @@ export function pbrFacadeMaterial(P) {
     // colours for rendered and weatherboarded houses (as tints of a mid-grey texture)
     // (a coastal city: sand and cream, and the pastels of its beach fronts)
     const pal = [0xe2d4ba, 0xf2c4c0, 0xe8dccb, 0xbfe3d0, 0xf6dfa4, 0xbcd9ee, 0xf0e6d0, 0xf4c9a4].map((h) => grayTint(h));
+    mat.userData.pal = pal;
     return pbrInject(mat, {
         lighting: {},       // the game's own lighting chunk (render/pbr.glsl.js)
-        key: 'facade',
-        defines: { ...surfDefines(P), L_ROOF: L.roofing, L_CONC: L.concrete, L_CORR: L.corrugated, L_RUST: L.rust, SHOP_H: SHOP_H.toFixed(2), ...(hasR10(P) ? { R10: true, L_PLINTH: lay(P, 'coralStone', 'concrete') } : {}) },
+        key: opts.bake ? 'facade-bake' : 'facade',
+        defines: { ...(opts.bake ? { NH_BAKE: true } : {}), ...surfDefines(P), L_ROOF: L.roofing, L_CONC: L.concrete, L_CORR: L.corrugated, L_RUST: L.rust, SHOP_H: SHOP_H.toFixed(2), ...(hasR10(P) ? { R10: true, L_PLINTH: lay(P, 'coralStone', 'concrete') } : {}) },
         uniforms: {
             ...surfUniforms(P), ...detailUniforms(), uFA: { value: fa }, uFB: { value: fb }, uFC: { value: fc }, uFD: { value: fd }, uFE: { value: fe }, uPal: { value: pal },
             uNight: mat.userData.uNight, uLit: mat.userData.uLit, uDetail: mat.userData.uDetail,
             ...bakeUniforms(),
+            uTiles: TILES.tex, uPI: { value: styleInfo(S) }, uImp: IMPOSTOR, uTPal: { value: pal },
         },
+        patch: opts.bake ? (sh) => {
+            // (the bake: the colour the walls work out, shaded by their own reveals and sills, and how much of a mirror they are)
+            // (the palette's colour is left out of the squares: the readers put each building's own back, facadeplain.js)
+            sh.fragmentShader = sh.fragmentShader.replace('tint = uPal[int(fract(seed * 13.37) * 7.99)];', 'tint = vec3(1.0);');
+            sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor = vec4(sqrt(clamp(diffuseColor.rgb * mix(pbrAO, 1.0, pbrMetal), 0.0, 1.0)), clamp(pbrMetal, 0.0, 1.0));');
+        } : undefined,
         vertDecl: /* glsl */`
             attribute vec4 aBox; attribute float aTint;
             varying vec3 vFac; flat varying vec4 vBox; flat varying float vTint; varying vec2 vFace; flat varying float vFaceId;
@@ -158,8 +169,11 @@ export function pbrFacadeMaterial(P) {
                 fRough = 0.07; fMetal = glassMetal; fAO = 1.0;
                 // no two panes are quite flat or quite parallel
                 fNt = vec3((hh1(id + 11.0) - 0.5) * 0.035, (hh1(id + 23.0) - 0.5) * 0.035, 1.0);
-            }`,
+            }
+            ${TILE_GLSL}
+            ${FAR_GLSL}`,
         fragCode: /* glsl */`
+            if (!nhFarFacade(diffuseColor)) {
             int st = int(vBox.x + 0.5);
             float seed = vBox.y;
             float flags = vBox.z;
@@ -552,6 +566,7 @@ export function pbrFacadeMaterial(P) {
                 // (round 9) plaster and brick grain on the walls near the camera (not on glass or metal)
                 { float detCav = 1.0; fNt = nhDetailN(fNt, vec2(x, y) / 0.9, 2.0, 0.9, nhDetW(vPW) * (1.0 - smoothstep(0.3, 0.6, fMetal)) * smoothstep(0.25, 0.45, fRough), vPW, detCav); pbrAO *= detCav; }
                 pbrN = surfWorld(fNt, T, U, N, 1.0);
+            }
             }`,
     });
 }

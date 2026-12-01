@@ -113,6 +113,7 @@ export class Ssao {
         this.near = 0;              // (round 9) contact samples (0 off): render/pipeline.js sets it from fx.contact
         this.spin = false;          // (round 9) turn the pattern every frame (temporal upscaling averages it)
         this.frame = 0;
+        this.div = 2;               // (round 16) 2: half the scene's size, 3: a third (High), from fx.ssaoDiv
         this.mSsao = fs.material('ssao', SSAO_FRAG, {
             tDepth: { value: null }, uD: { value: null }, uProj: { value: new THREE.Vector4() }, uTexel: { value: new THREE.Vector2() },
             uRadius: { value: this.radius }, uSamples: { value: 8 }, uFar: { value: this.far },
@@ -136,7 +137,8 @@ export class Ssao {
     // scene: the Target with the depth texture; w, h: the used size of the scene.
     render(scene, camera, w, h) {
         const a = this.a, b = this.b, fs = this.fs;
-        a.use(Math.ceil(w / 2), Math.ceil(h / 2)); b.use(a.w, a.h);
+        const dv = Math.max(2, this.div || 2);
+        a.use(Math.ceil(w / dv), Math.ceil(h / dv)); b.use(a.w, a.h);
         const u = this.mSsao.uniforms, pm = camera.projectionMatrix.elements;
         u.tDepth.value = scene.depth; u.uD.value = scene.st;
         u.uProj.value.set(pm[0], pm[5], camera.near, camera.far);

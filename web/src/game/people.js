@@ -21,6 +21,7 @@ import { CarSeq, bodyMatrix } from './carseq.js';
 import { PROP } from '../world/lots.js';
 import { installCarFx } from './carfx.js';
 import { gunHand } from './characters.js';
+import { animLod, REACH } from '../core/animlod.js';      // (round 16: animation level of detail by distance)
 
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _q = new THREE.Quaternion(), _one = new THREE.Vector3(1, 1, 1);
 const _cf = new THREE.Vector3(), _yAx = new THREE.Vector3(0, 1, 0);
@@ -527,12 +528,14 @@ export class People {
             const armed = o.mode === 'out' || o.mode === 'back';
             if (o.mode === 'dead' && this.deaths && this.deaths.officer(e, o, fig, an, dt)) continue;
             if (this.reloads && armed && this.reloads.officer(e, o, fig, an, dt)) continue;
+            let adt = dt;      // (round 16: animation LOD; a fallen officer always animates)
+            if (o.mode !== 'dead' && o.mode !== 'down') { adt = animLod.step(e, o.x, o.z, dt, REACH.people); if (adt < 0) { fig.drawKept(); continue; } }
             if (o.mode === 'dead' || o.mode === 'down') {
                 an.playUpperBody(null);
                 if (o.mode === 'down' && o.timer <= 0) an.play('getUp', { u: 1 - o.down }, 0.15);
                 else an.play('down', { k: o.down, side: o.slot % 2 ? 0.5 : -0.5 }, 0.06);
             } else {
-                an.move(o.cur || 0, dt);
+                an.move(o.cur || 0, adt);
                 an.playUpperBody(armed ? 'aim' : null);
                 if (armed) {
                     // the hand to where officers.js holds the pistol
@@ -542,8 +545,8 @@ export class People {
                     fig.setIK('handR', _v2);
                 }
             }
-            an.update(dt);
-            this.sweat(fig, dt, armed ? 0.5 : 0.1);
+            an.update(adt);
+            this.sweat(fig, adt, armed ? 0.5 : 0.1);
             fig.solve(); fig.draw();
         }
         for (const [o, e] of live) if (!e.seen) { e.fig.free(); live.delete(o); }
@@ -580,12 +583,19 @@ export class People {
             const falling = p.mode === 'dead' || (p.mode === 'down' && p.timer > 0);
             if (falling && !e.rag && !e.ragTried) { e.ragTried = true; fig.solve(); this.ragStart(e, fig, p.vx * 1.2, 1.2 + Math.hypot(p.vx, p.vz) * 0.25, p.vz * 1.2, p.mode === 'dead' ? 0.3 : 1, { cause: p.mode === 'dead' ? 'chest' : 'shove', alive: p.mode !== 'dead' }); }
             if (!falling) e.ragTried = false;
+            // ROUND 16 (animation LOD): a walker, a stander, a runner further off takes its turn (core/animlod.js); between
+            // turns its last pose only moves with it. A falling body, a ragdoll, a hit and a death always animate.
+            let adt = dt;
+            if (!e.rag && !falling && p.mode !== 'stagger' && p.mode !== 'dead') {
+                adt = animLod.step(e, p.x, p.z, dt, REACH.people);
+                if (adt < 0) { fig.drawKept(); continue; }
+            }
             if (e.rag) {
                 if (falling) {
-                    const r = this.ragStep(e, fig, dt);
+                    const r = this.ragStep(e, fig, adt);
                     p.x = r[0]; p.z = r[2]; p.vx = 0; p.vz = 0;
                     an.playUpperBody(null);
-                    this.sweat(fig, dt, 0.5);
+                    this.sweat(fig, adt, 0.5);
                     fig.draw();
                     continue;
                 }
@@ -607,22 +617,22 @@ export class People {
                 effort = 0.5;
             } else if (p.mode === 'flee' && p.limp) {
                 // wounded: away at a limp, bent over, a hand pressed to the side
-                an.move(Math.min(2.2, p.cur || 2), dt, false, 0.2, { limp: 0.8 });
+                an.move(Math.min(2.2, p.cur || 2), adt, false, 0.2, { limp: 0.8 });
                 an.playUpperBody('text');
                 effort = 1;
             } else if (p.mode === 'flee') {
                 // (round 10) a fifth flee with the arms flung about, a fifth looking back over the shoulder (poses.js)
-                an.move(Math.max(4.6, p.cur || 5.5), dt, true, 0.12, e.habit < 0.2 ? FLEE_FLAIL : e.habit < 0.4 ? FLEE_LOOK : null);
+                an.move(Math.max(4.6, p.cur || 5.5), adt, true, 0.12, e.habit < 0.2 ? FLEE_FLAIL : e.habit < 0.4 ? FLEE_LOOK : null);
                 an.playUpperBody(p.wave ? 'panic' : null);
                 effort = 1;
             } else if (p.mode === 'idle' || p.mode === 'wait') {
                 // (round 10) standing about: a fighter's stance, a dance, or one of the idle variants (idleBody);
                 // turning on the spot still takes anim.move's shuffling steps
                 const body = p.mode === 'idle' ? this.idleBody(p, e, game) : null;
-                if (body && Math.abs(an.yawRate) < 0.9) an.play(body, NOARG, body === 'kick' || body === 'hitReact' ? 0.1 : 0.4); else an.move(0, dt);
+                if (body && Math.abs(an.yawRate) < 0.9) an.play(body, NOARG, body === 'kick' || body === 'hitReact' ? 0.1 : 0.4); else an.move(0, adt);
                 this.idleHabit(p, e, list);
             } else {
-                an.move(p.cur || 0, dt);
+                an.move(p.cur || 0, adt);
                 // (an umbrella is held up like a phone: game/weather/wxpeople.js draws it)
                 fig.hairCover = p.umbrella ? 1 : 0;
                 // (round 10: bags or a box carried, and the newer phone clips for some)
@@ -633,7 +643,7 @@ export class People {
             const talking = e.speakUntil > this.time && (p.mode === 'idle' || p.mode === 'walk' || p.mode === 'wait' || p.mode === 'return' || (p.mode === 'down' && p.timer <= 0));
             if (talking) {
                 const pp = game.playerPos();
-                if (p.mode !== 'walk') { const want = Math.atan2(pp.x - p.x, pp.z - p.z); let dy = want - fig.yaw; dy -= Math.round(dy / 6.2832) * 6.2832; fig.yaw += dy * Math.min(1, dt * 8); p.yaw = fig.yaw; }
+                if (p.mode !== 'walk') { const want = Math.atan2(pp.x - p.x, pp.z - p.z); let dy = want - fig.yaw; dy -= Math.round(dy / 6.2832) * 6.2832; fig.yaw += dy * Math.min(1, adt * 8); p.yaw = fig.yaw; }
                 an.playUpperBody(e.speakMood === 'angry' ? 'angry' : 'talk');
             }
             if (this.deaths) this.deaths.cover(e, p, an);        // keeping low after shots (deaths.js)
@@ -646,9 +656,9 @@ export class People {
                 if (e.speakUntil > this.time && p.mode !== 'dead') { an.playFace('talk'); if (pd > 0.3) an.lookAt(e.eyes.set(pp.x, pp.y + 1.55, pp.z), 1); }
                 else an.playFace(p.mode === 'flee' || p.cower ? 'fear' : p.mode === 'stagger' || p.limp ? 'pain' : e.partner && p.mode === 'idle' ? 'smile' : null);
             }
-            an.update(dt);
-            this.sweat(fig, dt, effort);
-            fig.solve(); this.ragBlend(e, fig, dt); fig.draw();
+            an.update(adt);
+            this.sweat(fig, adt, effort);
+            fig.solve(); this.ragBlend(e, fig, adt); fig.draw();
         }
         for (const [p, e] of live) if (!e.seen) { if (e.rag) { this.rags.give(e.rag); e.rag = null; } e.fig.free(); live.delete(p); }
     }
@@ -719,7 +729,10 @@ export class People {
             if (info.model !== m) { info.model = m; info.seat = m.seats[0]; info.steer = m.steer; info.roof = m.shape.top(m.xMid - m.seats[0].z); }
             const px = d.proxy || (d.proxy = { steerAngle: 0, agent: null, forwardSpeed() { return this.agent.v; }, controls: { brake: 0, throttle: 0.2 } });
             px.agent = a; px.steerAngle = a.state === 'turn' ? a.steer : 0; px.controls.brake = a.brake;
-            this.seated(d.fig, d.anim, px, d.M, info, dt, false);
+            // (round 16: animation LOD; the figure rides on d.M, brought up to date above, between its turns)
+            const adt = d.fig.parent === d.M ? animLod.step(d, a.x, a.z, dt, REACH.cars) : dt;
+            if (adt < 0) { d.fig.drawKept(); continue; }
+            this.seated(d.fig, d.anim, px, d.M, info, adt, false);
             if (a.honking) d.anim.playUpperBody('angry', 0.8);
             d.fig.solve(); d.fig.draw();
         }
@@ -736,7 +749,10 @@ export class People {
             const info = this.seatOf(v);
             if (!info) continue;
             const d = this.putDriver(v, cop ? (v.copLook || (v.copLook = copLook())) : v.driverLook);
-            this.seated(d.fig, d.anim, v, bodyMatrix(v, d.M), info, dt, false);
+            bodyMatrix(v, d.M);
+            const vp = v.group.position, adt = d.fig.parent === d.M ? animLod.step(d, vp.x, vp.z, dt, REACH.cars) : dt;      // (round 16)
+            if (adt < 0) { d.fig.drawKept(); continue; }
+            this.seated(d.fig, d.anim, v, d.M, info, adt, false);
             d.fig.solve(); d.fig.draw();
         }
         for (const [k, d] of drv) if (!d.seen) { d.fig.free(); drv.delete(k); }
@@ -815,12 +831,15 @@ export class People {
                 s.seat = fig.pos.clone();      // (round 10: where the figure sits; benchLife stands it in front)
                 this.sitters.set(b, s);
             }
+            // (round 16: animation LOD)
+            const adt = s.anim.t > 0 ? animLod.step(s, b.x, b.z, dt, REACH.people) : dt;
+            if (adt < 0) { s.fig.drawKept(); continue; }
             if (s.habit < 0.6) {
                 s.anim.play('sit', s.sitArg || (s.sitArg = { recline: 0.14, knee: 1.45, spread: 0.1 }));
                 s.anim.playUpperBody(s.habit < 0.15 ? 'phoneText' : s.habit < 0.35 ? 'text' : 'phone');      // (round 10: phoneText for some)
-            } else this.benchLife(s, b, dt);
-            s.anim.update(dt);
-            this.sweat(s.fig, dt, 0);
+            } else this.benchLife(s, b, adt);
+            s.anim.update(adt);
+            this.sweat(s.fig, adt, 0);
             s.fig.detail = d2 < 40 * 40 ? 1 : 0;
             s.fig.solve(); s.fig.draw();
         }
