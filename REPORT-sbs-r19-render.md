@@ -126,7 +126,48 @@ Each look is a 32 × 32 × 32 colour table (128 KB) read once per pixel at the v
 
 View: eye height on a Downtown avenue (`--view -60,6,640,2.2,-0.05`), 14:30, 640 × 360, the lite build. "Frame" is the whole frame; each pass line is how much shorter the frame got with that pass switched off. Software numbers: compare rows, not absolute values; negative numbers are noise.
 
-RESULTS_GPU
+### 6.1 Whole frame, before and after (ms a frame, software drawing)
+
+| Level | Before: frame | After: frame | Before: draw calls | After: draw calls | Programs before → after |
+| --- | --- | --- | --- | --- | --- |
+| Low | 338 | 281 | 257 | 144 | 131 → 133 |
+| Medium | 727 | 662 | 306 | 309 | 149 → 152 |
+| High | 905 | 904 | 371 | 373 | 151 → 154 |
+| Ultra | 1168 | 1157 | 414 | 544 | 151 → 154 |
+
+The whole frame is the same within the noise at every level. Ultra's extra draw calls are the local probe's cube face on the frames it draws one (every third frame). The program count is fixed at load (3 new full-screen programs: reflections, shafts, shafts blur); none is added in play.
+
+### 6.2 Each pass switched off in turn (how much shorter the frame got, ms)
+
+| Pass | Low before / after | Medium before / after | High before / after | Ultra before / after |
+| --- | --- | --- | --- | --- |
+| shadows | −3.7 / 13.8 | 51.8 / 58.6 | 165.5 / 234.3 | 349.4 / 323.7 |
+| ambient occlusion (+ contact shadows after) | — | — | 20.1 / 228.6 | −115.2 / 148.0 |
+| bloom | — | 35.7 / 133.9 | 119.5 / 212.7 | −39.0 / −19.8 |
+| temporal upscaling | — | 94.8 / 187.9 | 189.8 / 311.6 | 183.9 / 235.2 |
+| last pass (sharpen) | 23.3 / 6.8 | 23.8 / 134.3 | 69.0 / 260.4 | 94.8 / 223.7 |
+| sea refraction | — | 91.1 / 125.1 | 104.6 / 263.3 | 20.9 / 173.9 |
+| exposure | 18.4 / 31.8 | 40.6 / 100.4 | 69.3 / 295.8 | 156.5 / 114.1 |
+| wet-road mirror | — | — | 123.7 / 276.5 | 140.3 / 104.3 |
+| **screen reflections (new)** | — / — | — / 150.5 (*) | — / 227.0 | — / 181.2 |
+| **light shafts and haze (new)** | — / — | — / 128.1 | — / 315.7 | — / 283.5 |
+| **local probe (new)** | — / — | — / — | — / 298.7 | — / 295.5 |
+
+(*) At Medium the reflections run only on wet ground; the view is dry, so this number is pure noise. It shows the size of the noise: on this machine one pass's "cost" swings by ±150 ms between measurements, and the rows add up to more than the frame. These figures are therefore not a cost; the whole-frame row in 6.1 is the reliable comparison.
+
+### 6.3 The pipeline's own pass timings (`web/test/r19probe.mjs`, Ultra, 17:30, the same street)
+
+| Pass | ms (time to issue the work, software) | What it draws |
+| --- | --- | --- |
+| scene | 9.1 | everything |
+| local probe face | 68.7 | one cube face of the street (about 150–200 draw calls), every third frame |
+| light shafts | 1.1 | a quarter-size full-screen pass, 16 steps, two blurs |
+| screen reflections | 0.2 | a half-size full-screen pass, 24 steps |
+| ambient occlusion + contact shadows | 1.2 | a third-size pass |
+| temporal upscaling | 17.5 | full size |
+
+Expected on a real graphics card (by pixel count, not measured): reflections and shafts are each smaller than one full-screen pass (half and a quarter of the screen); the probe face is like the wet-road mirror (a second, small drawing of the scene). (Needs Discussion: confirm on the owner's graphics card with the frame counter's graphics time.)
+
 
 ## 7.0 Tests (exit codes)
 
