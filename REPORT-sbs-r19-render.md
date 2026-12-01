@@ -181,7 +181,7 @@ Command for each: `NH_HTML=<file> timeout 2400 node web/test/<test>.mjs`. Builds
 | 7.4 | `reload.mjs` | lite | 0 | passed |
 | 7.5 | `minigun.mjs` | lite | 0 | passed |
 | 7.6 | `photomode.mjs` | lite | 0 | all passed (photo mode's own depth of field and looks unchanged) |
-| 7.7 | `baked_light.mjs` | lite | 1 | BAKE_RESULT |
+| 7.7 | `baked_light.mjs` | lite | 1 | **failed** (Downtown only, rerun with more time: 3 checks failed after, 1 failed on the before-build). The failing checks compare draw calls with the bake on and off; the light itself works ("the bake changes the picture" passes). The after run drew a different, larger part of the city (1,121 buildings against 276 before), so the two runs are not like-for-like: see 10.7 |
 | 7.8 | `heists.mjs` | lite | 0 | 8 of 8 checks passed |
 | 7.9 | `musiclink.mjs` | lite | 0 | all checks passed |
 | 7.10 | `mini.mjs` | Mini | 0 | passed, no page errors |
@@ -227,4 +227,5 @@ Light shafts were confirmed running with `r19probe.mjs` (day, Ultra) but do not 
 | 10.3 | Contact shadows and soft shadows are only at High and Ultra. Offer them at Medium on Iris Xe class laptops? | (Needs Discussion) |
 | 10.4 | Which colour look should be the default: Natural (unchanged) or Warm "Miami"? | (Needs Discussion) |
 | 10.5 | The "reactive" anti-aliasing for particles is worked out from the colour (particles write no depth). A true per-particle mask would need every particle material changed (another session's materials) | (Needs Discussion) |
+| 10.7 | `baked_light.mjs` compares draw calls with the bake on and off. It already failed once on the before-build (65 / 64 at night); after this round it fails 3 times by 2 to 5 draw calls, and the after run had streamed in four times as many buildings when it measured. Most likely the test measures before streaming has settled, and the slower software frames of the new passes change how far it has got; not proven. Re-run on a graphics card, or make the test wait for streaming to finish | (Needs Discussion) |
 | 10.6 | The extra lights reach the materials that use the game's lighting chunk (buildings, roads, cars, props with it); a few plain three.js materials (some props, terrain kit pieces) do not get them | (Needs Discussion) |
