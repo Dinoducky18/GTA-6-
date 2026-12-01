@@ -85,7 +85,7 @@ if (argv.includes('--timing')) {
 // --measure: only the report's figures: Full at High and HD at High and HD, each with a 3-minute drive
 if (argv.includes('--measure')) {
     const runs = opt('--runs', 'full:high,hd:high,hd:hd').split(',');
-    for (const r of runs) { const h = fs.mkdtempSync(path.join(os.tmpdir(), 'sbs-measure-')); step(`measure:${r}:${opt('--drive', '180')}`, { HOME: h }, [], 5400); fs.rmSync(h, { recursive: true, force: true }); }
+    for (const r of runs) { const h = fs.mkdtempSync(path.join(os.tmpdir(), 'sbs-measure-')); step(`measure:${r}:${opt('--drive', '180')}`, { HOME: h, SBS_TEST_TIMEOUT: '3000000' }, [], 3300); fs.rmSync(h, { recursive: true, force: true }); }
     fs.writeFileSync(path.join(OUTDIR, 'measure.json'), JSON.stringify(results, null, 2));
     process.exit(results.every((r) => r.ok) ? 0 : 1);
 }
@@ -94,7 +94,7 @@ step('protocol');
 step('launcher');
 // The HD edition: listed first with its hint, reaches the title, and at High its pack streams in within its budget
 // (a 60-second self-drive, then four places of different kinds)
-if (hasHd) step('measure:hd:high:60', {}, [], 5400);
+if (hasHd) step('measure:hd:high:60', { SBS_TEST_TIMEOUT: '3000000' }, [], 3300);
 const jit = step('jit');
 const jitless = step('jit', {}, ['--js-flags=--jitless']);
 const tokens = {};
