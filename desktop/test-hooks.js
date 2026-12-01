@@ -80,6 +80,13 @@ exports.install = ({ app, win, prefs, startEdition, showLauncher, SCHEME }) => {
                 info.gameSettingsSaved = await js("localStorage.getItem('sbs.settings.v1') !== null");
             }
             await shot('title-' + ed);
+            if (ok && process.env.SBS_TEST_PLAY === '1') {
+                // Into the game itself; quitting the app then must leave the game's own autosave.
+                await js('window.__NH.startGame(false); true');
+                info.playing = await waitFor("window.__NH.state === 'playing'", 300000, 250);
+                await sleep(3000);
+                await shot('playing-' + ed);
+            }
             return finish(ok, { edition: ed, launcherMs, titleMs, totalMs: Date.now() - t0, info });
         }
         if (step === 'check' || step.startsWith('check:')) {
@@ -94,7 +101,7 @@ exports.install = ({ app, win, prefs, startEdition, showLauncher, SCHEME }) => {
                 got[ed] = await js(`new Promise((res) => { const ls = localStorage.getItem('sbs.desktopTest');
                     const r = indexedDB.open('sbs-desktop-test', 1);
                     r.onupgradeneeded = () => r.result.createObjectStore('kv');
-                    r.onsuccess = () => { try { const q = r.result.transaction('kv').objectStore('kv').get('token'); q.onsuccess = () => res({ ls, idb: q.result || null, origin: location.origin }); q.onerror = () => res({ ls, idb: null }); } catch (e) { res({ ls, idb: null, err: String(e) }); } };
+                    r.onsuccess = () => { try { const q = r.result.transaction('kv').objectStore('kv').get('token'); q.onsuccess = () => res({ ls, idb: q.result || null, origin: location.origin, gameSave: localStorage.getItem('sbs.save.v1') !== null }); q.onerror = () => res({ ls, idb: null }); } catch (e) { res({ ls, idb: null, err: String(e) }); } };
                     r.onerror = () => res({ ls, idb: null }); })`);
             }
             const ok = Object.keys(expect).every((ed) => got[ed] && got[ed].ls === expect[ed] && got[ed].idb === expect[ed]);

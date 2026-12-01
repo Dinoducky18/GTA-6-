@@ -70,14 +70,17 @@ const tokens = {};
 const eds = ['mini', 'light', ...(hasFull ? ['full'] : [])];
 for (const ed of eds) {
     tokens[ed] = token(ed);
-    step(`start:${ed}`, { SBS_TEST_TOKEN: tokens[ed], SBS_TEST_AUTO: ed === 'light' ? '1' : '0' });
+    step(`start:${ed}`, { SBS_TEST_TOKEN: tokens[ed], SBS_TEST_AUTO: ed === 'light' ? '1' : '0', SBS_TEST_PLAY: ed === 'mini' ? '1' : '0' });
 }
 // The launcher remembered the last edition started (and the "start straight into it" tick)?
 const p1 = prefs();
 results.push({ step: 'prefs file after starting', exit: 0, ok: !!p1 && p1.edition === eds[eds.length - 1] && p1.autoStart === (eds[eds.length - 1] === 'light'), seconds: 0, result: p1 });
 setPrefs({ autoStart: false });
 // After a restart: every edition finds its own marker, and only its own.
-step('check', { SBS_TEST_EXPECT: JSON.stringify(tokens) });
+const chk = step('check', { SBS_TEST_EXPECT: JSON.stringify(tokens) });
+// The game's own autosave (made when the app was closed during play, in Mini) is still there, in Mini only.
+const g = chk.result && chk.result.got;
+results.push({ step: 'game autosave survives a restart (Mini)', exit: chk.exit, ok: !!g && g.mini && g.mini.gameSave === true && (!g.light || g.light.gameSave === false), seconds: 0, result: g && Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v.gameSave])) });
 step('nav:mini');
 step('bounds-set');
 step('bounds-check');
