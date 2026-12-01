@@ -1,0 +1,62 @@
+:root {
+  --navy: #051A53; --navy2: #0A2A78; --sky: #00ABEB; --yellow: #FFC837;
+  --ink: #FFFFFF; --muted: #B9C6E8; --card: rgba(255,255,255,0.06); --line: rgba(0,171,235,0.35);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: radial-gradient(1200px 700px at 80% -10%, #0B2F8A 0%, var(--navy) 60%) fixed, var(--navy);
+  color: var(--ink); font: 15px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  display: flex; min-height: 100vh; user-select: none;
+}
+.wrap { width: min(980px, calc(100vw - 32px)); padding: 24px 0; margin: auto; }
+.brand { display: flex; gap: 20px; align-items: center; margin-bottom: 28px; }
+.brand img { flex: none; }
+h1 { margin: 0; font-size: clamp(24px, 4vw, 38px); font-weight: 800; letter-spacing: -0.5px; }
+.sub { margin: 4px 0 0; color: var(--muted); }
+.editions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+@media (max-width: 760px) { .editions { grid-template-columns: 1fr; } }
+.ed {
+  text-align: left; color: var(--ink); background: var(--card); border: 2px solid var(--line);
+  border-radius: 14px; padding: 18px 18px 14px; cursor: pointer; font: inherit;
+  display: flex; flex-direction: column; gap: 8px; min-height: 150px; transition: transform .12s;
+}
+.ed:hover:not(:disabled) { border-color: var(--sky); transform: translateY(-2px); }
+.ed:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.ed.sel { border-color: var(--yellow); background: rgba(255,200,55,0.10); }
+.ed:disabled { opacity: .45; cursor: not-allowed; }
+.ed .name { font-size: 24px; font-weight: 800; color: var(--sky); }
+.ed.sel .name { color: var(--yellow); }
+.ed .hint { color: var(--ink); flex: 1; }
+.ed .size { color: var(--muted); font-size: 13px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 22px; flex-wrap: wrap; }
+.check { display: flex; gap: 10px; align-items: center; cursor: pointer; color: var(--muted); }
+.check input { width: 18px; height: 18px; accent-color: var(--yellow); }
+.play {
+  background: var(--yellow); color: var(--navy); border: 0; border-radius: 12px; padding: 12px 44px;
+  font-family: inherit; font-size: 18px; font-weight: 800; line-height: 1; cursor: pointer;
+}
+.play:hover { filter: brightness(1.06); }
+.play:focus-visible { outline: 3px solid var(--sky); outline-offset: 3px; }
+.play:disabled { opacity: .5; cursor: progress; }
+.countdown {
+  margin-top: 18px; padding: 12px 16px; border-radius: 12px; background: rgba(0,171,235,0.14); border: 1px solid var(--sky);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.countdown button { background: transparent; color: var(--ink); border: 1px solid var(--ink); border-radius: 8px; padding: 6px 14px; font: inherit; cursor: pointer; }
+footer { margin-top: 30px; display: flex; flex-wrap: wrap; gap: 8px 22px; color: var(--muted); font-size: 13px; }
+footer .ver { margin-left: auto; }
+kbd { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25); border-radius: 4px; padding: 0 5px; font-family: inherit; font-size: 12px; line-height: 1.6; }
+
+.perf { margin-top: 22px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; background: var(--card); }
+.perf summary { cursor: pointer; font-weight: 700; color: var(--sky); }
+.perf[open] summary { margin-bottom: 10px; }
+.perf .check { margin: 8px 0; color: var(--ink); }
+.perf .gpu { color: var(--muted); font-size: 13px; margin-bottom: 6px; word-break: break-word; }
+.perf .gpu b { color: var(--ink); }
+.perf .note { color: var(--muted); font-size: 12px; }
+.perfrow { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.perfrow button { background: transparent; color: var(--ink); border: 1px solid var(--sky); border-radius: 8px; padding: 6px 14px; font: inherit; cursor: pointer; }
+.perfrow button.restart { background: var(--yellow); color: var(--navy); border-color: var(--yellow); font-weight: 700; }
+.perfrow button:disabled { opacity: .5; cursor: default; }

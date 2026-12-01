@@ -1,0 +1,249 @@
+// Builds SBS - Sandbox Simulator as a desktop app, end to end:
+//   1. builds the game editions that are missing from web/dist (Full, Light, Mini), fetching
+//      their assets first (web/tools/fetch_assets.mjs);
+//   2. stages the app (main.js, preload.js, the launcher, the three game files and the
+//      Content Security Policy hashes of their inline code);
+//   3. packages it with Electron for Windows x64 (and Linux x64 for the tests), sets the icon
+//      and version details, hardens the Electron binary (fuses);
+//   4. zips the portable folder: desktop/out/SBS-Sandbox-Simulator-win-x64.zip.
+//
+//   node desktop/build-app.mjs                    Windows x64 portable zip (the default)
+//   node desktop/build-app.mjs --platform linux   Linux x64 (used by the tests)
+//   node desktop/build-app.mjs --platform all     both
+//   options: --editions full,light,mini   which editions to include (default: all three)
+//            --no-build      use what is in web/dist, do not build missing editions
+//            --rebuild       build the editions again even if web/dist has them
+//            --allow-missing package even if an edition could not be built
+//            --test-hooks    include the automated-test hooks (Linux test build only)
+//            --no-zip        leave the folder, skip the zip
+//            --unpack-game   keep the game files outside app.asar (for comparison)
+//            --inline-script keep the game's main script inline (no V8 code cache; for comparison)
+//            --no-music-apis do not let the game page load the YouTube/Spotify/SoundCloud
+//                            player-API scripts (by default they are allowed, exactly those URLs,
+//                            so the game can control the player: play/pause/volume/next)
+//            --no-spotify-eval  keep 'unsafe-eval' out of the game page even with the music APIs
+//                            (Spotify's API script needs it; without it Spotify uses its plain embed)
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const DESKTOP = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.dirname(DESKTOP);
+const WEB = path.join(ROOT, 'web');
+const DIST = path.join(WEB, 'dist');
+const OUT = path.join(DESKTOP, 'out');
+const STAGE = path.join(OUT, 'stage');
+const require = createRequire(import.meta.url);
+const pkg = JSON.parse(fs.readFileSync(path.join(DESKTOP, 'package.json'), 'utf8'));
+
+const argv = process.argv.slice(2);
+const flag = (f) => argv.includes(f);
+const opt = (f, d) => { const i = argv.indexOf(f); return i >= 0 && argv[i + 1] ? argv[i + 1] : d; };
+const platformArg = opt('--platform', 'win32');
+const PLATFORMS = platformArg === 'all' ? ['win32', 'linux'] : [platformArg === 'win' || platformArg === 'windows' ? 'win32' : platformArg];
+const WANT = opt('--editions', 'full,light,mini').split(',').map((s) => s.trim()).filter(Boolean);
+const NAME = 'SBS-Sandbox-Simulator';
+
+// Each edition: its file in web/dist, the build flags, the asset profile it needs.
+const EDITIONS = {
+    full: { dist: 'SBS-SandboxSimulator.html', args: [], profile: 'full' },
+    light: { dist: 'SBS-SandboxSimulator-Light.html', args: ['--light'], profile: 'small' },
+    mini: { dist: 'SBS-SandboxSimulator-Mini.html', args: ['--mini'], profile: null },
+};
+
+const log = (...a) => console.log('[build-app]', ...a);
+const run = (cmd, args, opts = {}) => {
+    log('$', cmd, args.join(' '));
+    const r = spawnSync(cmd, args, { stdio: 'inherit', cwd: ROOT, ...opts });
+    return r.status === 0;
+};
+const mb = (n) => (n / 1048576).toFixed(1) + ' MB';
+
+// ---- 1. the game editions ----
+function ensureEdition(ed) {
+    const e = EDITIONS[ed];
+    const file = path.join(DIST, e.dist);
+    if (fs.existsSync(file) && !flag('--rebuild')) { log(`${ed}: using web/dist/${e.dist} (${mb(fs.statSync(file).size)})`); return file; }
+    if (flag('--no-build')) { log(`${ed}: web/dist/${e.dist} is missing (and --no-build)`); return null; }
+    if (e.profile) {
+        const index = path.join(WEB, 'assets', e.profile, 'index.json');
+        if (!fs.existsSync(index) || flag('--rebuild')) {
+            if (!run(process.execPath, [path.join(WEB, 'tools', 'fetch_assets.mjs'), '--profile', e.profile])) { log(`${ed}: fetching the "${e.profile}" assets failed`); return null; }
+        }
+    }
+    if (!run(process.execPath, [path.join(WEB, 'build.mjs'), ...e.args])) { log(`${ed}: the build failed`); return null; }
+    return fs.existsSync(file) ? file : null;
+}
+
+// The SHA-256 of every inline script that runs (not the data blocks), for the CSP.
+function inlineScriptHashes(file) {
+    const html = fs.readFileSync(file, 'utf8');
+    const hashes = [];
+    const re = /<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi;
+    let m;
+    while ((m = re.exec(html))) {
+        const attrs = m[1] || '';
+        if (/\ssrc\s*=/.test(attrs)) continue;
+        const t = /\stype\s*=\s*["']?([^"'\s>]+)/i.exec(attrs);
+        if (t && !/^(text\/javascript|module|application\/javascript)$/i.test(t[1])) continue;
+        hashes.push(crypto.createHash('sha256').update(m[2], 'utf8').digest('base64'));
+    }
+    return hashes;
+}
+
+function largestInlineScript(html) {
+    const re = /<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi;
+    let m, best = null;
+    while ((m = re.exec(html))) {
+        const attrs = m[1] || '';
+        if (/\ssrc\s*=|\stype\s*=/i.test(attrs)) continue;
+        if (!best || m[2].length > best.code.length) best = { start: m.index, end: m.index + m[0].length, code: m[2] };
+    }
+    return best;
+}
+
+function copyDir(src, dst) {
+    fs.mkdirSync(dst, { recursive: true });
+    for (const n of fs.readdirSync(src)) {
+        const s = path.join(src, n), d = path.join(dst, n);
+        if (fs.statSync(s).isDirectory()) copyDir(s, d); else fs.copyFileSync(s, d);
+    }
+}
+
+async function main() {
+    const t0 = Date.now();
+    for (const ed of WANT) if (!EDITIONS[ed]) throw new Error(`unknown edition "${ed}" (full, light, mini)`);
+    const files = {};
+    for (const ed of WANT) { const f = ensureEdition(ed); if (f) files[ed] = f; }
+    const missing = WANT.filter((ed) => !files[ed]);
+    if (missing.length && !flag('--allow-missing')) throw new Error(`could not build: ${missing.join(', ')} (see above; --allow-missing packages the others)`);
+    if (!Object.keys(files).length) throw new Error('no edition to package');
+
+    // ---- 2. stage ----
+    fs.rmSync(STAGE, { recursive: true, force: true });
+    fs.mkdirSync(path.join(STAGE, 'game'), { recursive: true });
+    for (const f of ['main.js', 'preload.js']) fs.copyFileSync(path.join(DESKTOP, f), path.join(STAGE, f));
+    if (flag('--test-hooks')) fs.copyFileSync(path.join(DESKTOP, 'test-hooks.js'), path.join(STAGE, 'test-hooks.js'));
+    copyDir(path.join(DESKTOP, 'launcher'), path.join(STAGE, 'launcher'));
+    const csp = {};
+    const evalFor = [];
+    for (const [ed, f] of Object.entries(files)) {
+        const dst = path.join(STAGE, 'game', `${ed}.html`);
+        let html = fs.readFileSync(f, 'utf8');
+        // The codec worker (web/src/assets/codecs.js) runs the Basis/Draco/meshopt decoders,
+        // whose Emscripten code needs eval/new Function. A worker made from a blob: URL inherits
+        // the page's CSP (no 'unsafe-eval'), so here the worker is started from the app's own
+        // app://<edition>/codec-worker.js instead (a 1-line loader served with its own CSP that
+        // allows eval inside that worker only: no page, no network), and is handed the same
+        // worker code as its first message. If the game's code changes and the line is not
+        // found in an edition that has decoders, that edition's page gets 'unsafe-eval' (warning).
+        const BLOBWORKER = "const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));\n        worker = new Worker(url);";
+        if (html.includes(BLOBWORKER)) html = html.split(BLOBWORKER).join("const url = '/codec-worker.js';\n        worker = new Worker(url); worker.postMessage(WORKER);");
+        else if (/id="nh-codec-[a-z]/.test(html)) { evalFor.push(ed); log(`WARNING ${ed}: the codec worker line was not found: this edition's CSP allows 'unsafe-eval'`); }
+        // The game's main script (megabytes of code, the last inline script) is moved into its own
+        // file, served as app://<edition>/game.js: Chromium keeps V8's compiled code for external
+        // scripts in its code cache (not for inline ones), so later starts skip recompiling it.
+        // It still runs at the same point of the page, as a parser-blocking classic script.
+        if (!flag('--inline-script')) {
+            const big = largestInlineScript(html);
+            if (big && big.code.length > 1024 * 1024) {
+                fs.writeFileSync(path.join(STAGE, 'game', `${ed}.js`), big.code);
+                html = html.slice(0, big.start) + '<script src="/game.js"></script>' + html.slice(big.end);
+                log(`${ed}: main script (${mb(big.code.length)}) served as app://${ed}/game.js for the code cache`);
+            }
+        }
+        fs.writeFileSync(dst, html);
+        csp[ed] = inlineScriptHashes(dst);
+        log(`${ed}: ${mb(fs.statSync(f).size)}, ${csp[ed].length} inline script(s) pinned by hash in the CSP`);
+    }
+    fs.writeFileSync(path.join(STAGE, 'game', 'csp.json'), JSON.stringify({ hashes: csp, evalFor, musicApis: !flag('--no-music-apis'), spotifyEval: !flag('--no-spotify-eval') }));
+    log(flag('--no-music-apis') ? 'music player-API scripts NOT allowed (--no-music-apis): plain embeds only' : 'music player-API scripts allowed in the game page (official Spotify, YouTube, SoundCloud URLs only; --no-music-apis turns this off)');
+    const appPkg = { name: pkg.name, productName: pkg.productName, version: pkg.version, description: pkg.description, main: 'main.js', author: pkg.author, license: pkg.license };
+    fs.writeFileSync(path.join(STAGE, 'package.json'), JSON.stringify(appPkg, null, 2));
+
+    // ---- 3. package ----
+    const { packager } = require('@electron/packager');
+    const { flipFuses, FuseVersion, FuseV1Options } = require('@electron/fuses');
+    const electronVersion = require('electron/package.json').version;
+    const results = [];
+    for (const platform of PLATFORMS) {
+        const tag = platform === 'win32' ? 'win-x64' : `${platform}-x64`;
+        const finalDir = path.join(OUT, `${NAME}-${tag}`);
+        fs.rmSync(finalDir, { recursive: true, force: true });
+        const [outPath] = await packager({
+            dir: STAGE,
+            out: OUT,
+            name: NAME,
+            executableName: NAME,
+            platform,
+            arch: 'x64',
+            electronVersion,
+            // --unpack-game: the game files outside app.asar (app.asar.unpacked), for comparison.
+            asar: flag('--unpack-game') ? { unpack: '**/game/*.{html,js}' } : true,
+            prune: false,
+            overwrite: true,
+            icon: path.join(DESKTOP, 'assets', platform === 'win32' ? 'icon.ico' : 'icon.png'),
+            appCopyright: 'SBS - Sandbox Simulator',
+            appVersion: pkg.version,
+            buildVersion: pkg.version,
+            win32metadata: { CompanyName: 'SBS', FileDescription: 'SBS - Sandbox Simulator', ProductName: 'SBS - Sandbox Simulator', InternalName: NAME, OriginalFilename: `${NAME}.exe` },
+            ignore: [/^\/node_modules($|\/)/],
+        });
+        fs.renameSync(outPath, finalDir);
+        const exe = path.join(finalDir, platform === 'win32' ? `${NAME}.exe` : NAME);
+        // Harden the Electron binary: it cannot be run as plain Node, ignores NODE_OPTIONS and
+        // --inspect, loads the app only from its app.asar, encrypts cookies.
+        await flipFuses(exe, {
+            version: FuseVersion.V1,
+            [FuseV1Options.RunAsNode]: false,
+            [FuseV1Options.EnableCookieEncryption]: true,
+            [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
+            [FuseV1Options.EnableNodeCliInspectArguments]: false,
+            [FuseV1Options.OnlyLoadAppFromAsar]: true,
+            [FuseV1Options.GrantFileProtocolExtraPrivileges]: false,
+        });
+        fs.writeFileSync(path.join(finalDir, 'READ ME FIRST.txt'), readme(platform).replace(/\n/g, platform === 'win32' ? '\r\n' : '\n'));
+        log(`${platform}: ${finalDir}`);
+        let zip = null;
+        if (!flag('--no-zip')) {
+            zip = path.join(OUT, `${NAME}-${tag}.zip`);
+            fs.rmSync(zip, { force: true });
+            // zip -y keeps symbolic links as links (Linux build); Windows has none.
+            if (!run('zip', ['-r', '-y', '-9', '-q', zip, path.basename(finalDir)], { cwd: OUT })) {
+                const py = `import os,sys,zipfile\nz=zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_DEFLATED,compresslevel=9)\nfor r,ds,fs in os.walk(sys.argv[2]):\n  for f in fs:\n    p=os.path.join(r,f); z.write(p, os.path.relpath(p, os.path.dirname(sys.argv[2])))\nz.close()`;
+                if (!run('python3', ['-c', py, zip, finalDir])) throw new Error('could not make the zip (install zip or python3)');
+            }
+            log(`${platform}: ${zip} (${mb(fs.statSync(zip).size)})`);
+        }
+        results.push({ platform, dir: finalDir, exe, zip, zipBytes: zip ? fs.statSync(zip).size : 0 });
+    }
+    fs.writeFileSync(path.join(OUT, 'build-info.json'), JSON.stringify({ when: new Date().toISOString(), electron: electronVersion, editions: Object.fromEntries(Object.entries(files).map(([k, f]) => [k, fs.statSync(f).size])), results, seconds: Math.round((Date.now() - t0) / 1000) }, null, 2));
+    log(`done in ${Math.round((Date.now() - t0) / 1000)} s`);
+}
+
+function readme(platform) {
+    const exe = platform === 'win32' ? `${NAME}.exe` : NAME;
+    return `SBS - Sandbox Simulator (desktop app)
+=====================================
+
+1. Keep this whole folder together (the program needs every file in it).
+2. Double-click ${exe} to start.
+${platform === 'win32' ? `3. The first time, Windows may show "Windows protected your PC". The app is not signed with a
+   paid certificate, so Windows does not know it yet. Click "More info", then "Run anyway".
+` : ''}
+In the launcher, pick an edition:
+  Full  - computers with 16 GB of memory or more
+  Light - computers with 8 GB of memory
+  Mini  - laptops with 4 GB of memory
+Tick "Start straight into this edition next time" to skip the launcher.
+
+Keys: F11 full screen, Ctrl+Shift+L back to the launcher.
+Saves are kept on this computer (in your user profile, not in this folder), separately for
+each edition, and stay when you delete or replace this folder.
+`;
+}
+
+main().catch((e) => { console.error('[build-app] FAILED:', e.message); process.exit(1); });

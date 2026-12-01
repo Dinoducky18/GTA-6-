@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SBS - Sandbox Simulator</title>
+<link rel="stylesheet" href="launcher.css">
+<script src="launcher.js" defer></script>
+</head>
+<body>
+<main class="wrap">
+  <header class="brand">
+    <img src="logo.svg" alt="" width="88" height="88">
+    <div>
+      <h1>SBS - Sandbox Simulator</h1>
+      <p class="sub">Choose an edition. It opens in this window.</p>
+    </div>
+  </header>
+
+  <section class="editions" id="editions" aria-label="Editions">
+    <button class="ed" data-ed="full" type="button">
+      <span class="name">Full</span>
+      <span class="hint">For computers with 16 GB of memory or more: every texture and model at full detail.</span>
+      <span class="size" data-size="full"></span>
+    </button>
+    <button class="ed" data-ed="light" type="button">
+      <span class="name">Light</span>
+      <span class="hint">For computers with 8 GB of memory: smaller textures, the same game.</span>
+      <span class="size" data-size="light"></span>
+    </button>
+    <button class="ed" data-ed="mini" type="button">
+      <span class="name">Mini</span>
+      <span class="hint">For laptops with 4 GB of memory: the game paints its own textures.</span>
+      <span class="size" data-size="mini"></span>
+    </button>
+  </section>
+
+  <div class="row">
+    <label class="check"><input type="checkbox" id="auto"> Start straight into this edition next time</label>
+    <button class="play" id="play" type="button">Play</button>
+  </div>
+
+  <div class="countdown" id="countdown" hidden>
+    <span id="cdText">Starting…</span>
+    <button type="button" id="stay">Stay on the launcher</button>
+  </div>
+
+  <details class="perf" id="perf">
+    <summary>Performance</summary>
+    <div class="gpu" id="gpu">Graphics card: checking…</div>
+    <label class="check"><input type="checkbox" data-perf="dedicatedGpu"> Use the fast (dedicated) graphics card <span class="note" data-only="win32">Windows setting for this app, no admin needed</span></label>
+    <label class="check"><input type="checkbox" data-perf="priority"> Give the game priority while its window is in front</label>
+    <label class="check"><input type="checkbox" data-perf="angleD3d11" data-restart="1"> Draw with Direct3D 11 <span class="note">Windows · after a restart</span></label>
+    <label class="check"><input type="checkbox" data-perf="unlimitedFps" data-restart="1"> Unlimited frame rate (no v-sync) <span class="note">may tear; uses more power · after a restart</span></label>
+    <div class="perfrow">
+      <button type="button" id="resetCache">Reset shader cache</button>
+      <span class="note" id="cacheInfo"></span>
+      <button type="button" id="restart" class="restart" hidden>Restart now to apply</button>
+    </div>
+  </details>
+
+  <footer>
+    <span><kbd>F11</kbd> full screen</span>
+    <span><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> back to this launcher</span>
+    <span>Saves are kept on this computer, separately for each edition.</span>
+    <span class="ver" id="ver"></span>
+  </footer>
+</main>
+</body>
+</html>
