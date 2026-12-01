@@ -28,12 +28,13 @@ export const GROUND_COLORS = {
 };
 // the natural ground of a district of each kind
 export const KIND_GROUND = {
-    downtown: [112, 140, 78], docks: [128, 128, 118], beach: [176, 166, 120], old: [116, 136, 80],
+    // (round 18: the town's own ground is made ground, not grass: the open land between lots)
+    downtown: [146, 142, 132], docks: [128, 128, 118], beach: [176, 166, 120], old: [138, 130, 116],
     villas: [108, 150, 74], industry: [122, 108, 82], airfield: [196, 172, 128], ridge: [74, 92, 56], sea: [150, 140, 110],
-    midtown: [112, 140, 78], blocks: [116, 136, 80], foundry: [122, 108, 82],
+    midtown: [146, 142, 132], blocks: [132, 132, 118], foundry: [122, 108, 82],
     suburb: [104, 150, 76], village: [110, 146, 80], golf: [96, 156, 76], town: [112, 144, 78],
     farm: [126, 150, 80], forest: [72, 94, 56], woods: [82, 106, 60], quarry: [128, 124, 110],
-    deco: [176, 166, 120], marina: [108, 150, 74], towers: [112, 140, 78], port: [128, 128, 118], airport: [140, 150, 96], civic: [104, 150, 72],
+    deco: [176, 166, 120], marina: [108, 150, 74], towers: [146, 142, 132], port: [128, 128, 118], airport: [140, 150, 96], civic: [104, 150, 72],
     // the Everglades: sawgrass prairie, cypress, mangrove mud (and swampColor below, by the ground)
     glades: [150, 138, 78], cypress: [118, 120, 70], mangrove: [84, 86, 56],
     key: [150, 158, 100], keytown: [140, 152, 96],

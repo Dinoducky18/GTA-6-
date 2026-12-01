@@ -1,0 +1,55 @@
+{
+ "html": "SBS-SandboxSimulator-lite.html",
+ "secs": 45,
+ "quality": "low",
+ "phases": {
+  "first drive": {
+   "frames": 261,
+   "programs": 0,
+   "over50": 12,
+   "over100": 2,
+   "worst": [
+    162,
+    144,
+    92,
+    80,
+    70
+   ],
+   "median": 14,
+   "heavy": [
+    "40 ms: draw 30, weather 16, vehicle physics 11, blobs 7, hud 1",
+    "37 ms: car bodies 19, draw 10, animals 4, instances 3, audio 2",
+    "33 ms: car bodies 13, People 8, draw 8, glass 4, audio 1",
+    "30 ms: draw 8, phone 8, audio 8, landmarks and rain 4, car bodies 3",
+    "27 ms: weather 22, draw 10, hud 1, audio 1, People 1",
+    "27 ms: weather 11, hud 6, draw 5, WeatherGame 3, audio 2"
+   ],
+   "over12": "draw x26 (worst 44), hud x1 (worst 13), car bodies x4 (worst 19), weather x3 (worst 39), vehicle physics x1 (worst 90), vehicle visuals x1 (worst 13), soft body x1 (worst 22), input x1 (worst 19), crash x1 (worst 16)",
+   "speed": 0
+  },
+  "warm drive": {
+   "frames": 268,
+   "programs": 0,
+   "over50": 0,
+   "over100": 0,
+   "worst": [
+    27,
+    25,
+    24,
+    23,
+    23
+   ],
+   "median": 11,
+   "heavy": [
+    "19 ms: draw 8, weather 8, audio 3, animals 2, hud 2",
+    "18 ms: weather 10, draw 5, audio 1, hud 1, animals 1",
+    "16 ms: animals 4, Traffic 4, draw 3, Peds 2, audio 1",
+    "15 ms: draw 5, animals 5, soft body 4, audio 2, car bodies 1",
+    "15 ms: weather 10, draw 9, audio 1, People 1, car bodies 1",
+    "15 ms: draw 5, glass 4, soft body 2, car bodies 2, audio 1"
+   ],
+   "over12": "",
+   "speed": 0
+  }
+ }
+}

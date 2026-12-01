@@ -178,6 +178,17 @@ export class GunFx {
         this.tracers.instanceMatrix.needsUpdate = true;
     }
 
+    // (round 18) The flash of a blast: the same crossed blades, but as long as they are wide. A blast used
+    // flash() pointing up at sizes of 3 to 6: a blade 1-2 m wide and 5-10 m tall, additive beige, which slow
+    // motion held on screen: the owner's huge beige beam reaching for the sky.
+    blastFlash(x, y, z, size = 3, life = 0.1) {
+        this.flash(x, y, z, 0, 1, 0, size, life);
+        const F = this.fl, i = (F.next + FLASHES - 1) % FLASHES;
+        _m.compose(_p.set(x, y, z), _q.setFromUnitVectors(_z, _d.set(0, 1, 0)), _s.set(size * (0.9 + Math.random() * 0.3), size * (0.9 + Math.random() * 0.3), size * 0.36));
+        _m.multiply(_mRoll(Math.random() * Math.PI));
+        this.flashes.setMatrixAt(i, _m);
+    }
+
     flash(x, y, z, dx, dy, dz, size = 0.35, life = 0.05) {
         const F = this.fl, i = F.next;
         F.next = (i + 1) % FLASHES;

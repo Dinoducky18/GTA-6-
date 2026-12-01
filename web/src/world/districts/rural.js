@@ -117,7 +117,7 @@ export function ruralGenerators(G) {
         for (let t = -len / 2; t <= len / 2; t += 40) for (const s of [-1, 1]) { const x = cx + (along ? t : s * 12.5), z = cz + (along ? s * 12.5 : t); plain(x, H(x, z), z, along ? 3 : 0.8, 0.3, along ? 0.8 : 3, 0xf2f2f2); }
         const hx = cx - (along ? len / 2 - 25 : -30), hz = cz - (along ? -30 : len / 2 - 25), hg = H(hx, hz);
         box(hx, hz, 22, 16, hg, 7, FAC.HANGAR, 0, { tint: 0.95 });
-        G.gable(hx, hz, 22.6, 16.6, hg + 7, 2.2, along ? 0 : Math.PI / 2, 0x8e979e);
+        G.gable(hx, hz, along ? 22.6 : 16.6, along ? 16.6 : 22.6, hg + 7, 2.2, along ? 0 : Math.PI / 2, 0x8e979e);      // (round 18: sizes swapped with the turn)
         sign(hx, hg + 5.6, hz + (along ? -8.2 : 0), Math.PI, 6, 1.0, signOf('AIRSTRIP'));
         const wsx = cx + (along ? len / 2 - 10 : 18), wsz = cz + (along ? 18 : len / 2 - 10);
         prop(PROP.WINDSOCK, wsx, wsz, rng.float(-0.6, 0.6));      // (the sock points along +x of the prop, down the wind)
