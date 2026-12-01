@@ -95,9 +95,9 @@ export class Post {
         // first step, 'extras', takes it all back): contact occlusion, a sharper wet-road mirror drawn every frame,
         // (applyWorld) tighter near shadows, denser grass in the nearest ring, parallax on the paving, the decals
         const lvl = q.level || q.name;
-        fx.extras = fx.taa > 0 && (lvl === 'high' || lvl === 'ultra') && this.extrasOn();
+        fx.extras = fx.taa > 0 && (lvl === 'high' || lvl === 'ultra' || lvl === 'hd') && this.extrasOn();
         if (fx.extras) {
-            fx.contact = lvl === 'ultra' ? 6 : 4;
+            fx.contact = lvl === 'ultra' || lvl === 'hd' ? 6 : 4;
             if (fx.reflections === 'planar') { fx.reflScale = Math.min(0.5, (fx.reflScale || 0.25) + 0.09); fx.reflEvery = 1; }
         }
         return fx;

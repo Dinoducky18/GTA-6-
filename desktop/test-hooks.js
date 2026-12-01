@@ -62,7 +62,7 @@ exports.install = ({ app, win, prefs, startEdition, showLauncher, SCHEME, perfSt
     const run = async () => {
         if (step === 'launcher') {
             await launcherLoaded();
-            const ok = await waitFor("document.querySelectorAll('.ed').length === 3 && !!document.querySelector('.ed.sel')", 15000);
+            const ok = await waitFor("document.querySelectorAll('.ed').length === 4 && !!document.querySelector('.ed.sel')", 15000);
             const info = await js(`({ title: document.querySelector('h1').textContent, eds: [...document.querySelectorAll('.ed')].map((b) => ({ ed: b.dataset.ed, disabled: b.disabled, hint: b.querySelector('.hint').textContent, size: b.querySelector('.size').textContent })), selected: document.querySelector('.ed.sel') && document.querySelector('.ed.sel').dataset.ed, bridge: typeof window.sbsLauncher, node: typeof require + '/' + typeof process })`);
             await shot('launcher');
             return finish(ok && info.title === 'SBS - Sandbox Simulator' && info.node === 'undefined/undefined', { info, launcherMs: Date.now() - t0 });
@@ -112,6 +112,94 @@ exports.install = ({ app, win, prefs, startEdition, showLauncher, SCHEME, perfSt
             // Full and Light carry photographic textures: they must be in use (not the painted fallback).
             const assetsOk = ed === 'mini' || (info && info.pbrReady === true);
             return finish(ok && assetsOk && !problems.length, { edition: ed, launcherMs, titleMs, totalMs: Date.now() - t0, info, problems });
+        }
+        if (step.startsWith('measure:')) {
+            // measure:<edition>:<quality>[:seconds]  (HD edition check and the memory / load figures of the report)
+            // Start the edition, set the quality and load it again at that quality, start a game, let the game drive
+            // itself along the roads for the given time without drawing (a frame takes seconds with no graphics chip;
+            // the game's own work, the streaming and the memory are what is measured), sample memory as it goes.
+            const [, ed, quality, secs] = step.split(':');
+            const driveS = Number(secs || process.env.SBS_TEST_DRIVE_S || 180);
+            await launcherLoaded();
+            const card = await js(`(() => { const all = [...document.querySelectorAll('.ed')]; const c = document.querySelector('.ed[data-ed="${ed}"]'); return { first: all[0] && all[0].dataset.ed, hint: c ? c.querySelector('.hint').textContent : null, size: c ? c.querySelector('.size').textContent : null, disabled: c ? c.disabled : true }; })()`);
+            await js(`document.querySelector('.ed[data-ed="${ed}"]').click(); document.getElementById('auto').checked = false; true`);
+            let tPlay = Date.now();
+            await js("document.getElementById('play').click(); true");
+            let ok = await waitFor("!!(window.__NH && window.__NH.state === 'title')", 900000, 250);
+            const firstTitleMs = Date.now() - tPlay;
+            const firstQuality = ok ? await js('window.__NH.settings.quality') : null;
+            // the quality asked for, then the page again (the island is built for the quality it starts with)
+            if (ok) {
+                await js(`(() => { const s = window.__NH.settings; s.quality = ${JSON.stringify(quality)}; s.manual = { ...(s.manual || {}), quality: true }; localStorage.setItem('sbs.settings.v1', JSON.stringify(s)); return true; })()`);
+                tPlay = Date.now();
+                await js('location.reload(); true').catch(() => true);
+                await sleep(1500);
+                ok = await waitFor("!!(window.__NH && window.__NH.state === 'title')", 900000, 250);
+            }
+            const titleMs = Date.now() - tPlay;
+            const at = ok ? await js(`({ q: window.__NH.settings.quality, pbr: !!(window.__NH_PBR && window.__NH_PBR.ready), tier: window.__NH_PBR && window.__NH_PBR.tier, prefetchMs: window.__NH_PBR && window.__NH_PBR.prefetchMs, hd: window.__NH_HD_report ? window.__NH_HD_report() : null, edition: window.__NH_EDITION, totalMemGB: window.sbsDesktop && window.sbsDesktop.totalMemGB })`) : null;
+            let playMs = 0;
+            const samples = [];
+            const sample = async (label) => {
+                const page = await js(`({ t: Math.round(performance.now()), heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, heapLimitMB: performance.memory ? Math.round(performance.memory.jsHeapSizeLimit / 1048576) : null,
+                    gpuMB: (() => { try { const g = window.__NH.gpuMem || (window.__NH.renderer && window.__NH.renderer.gpuMem); return g ? Math.round(g.total() / 1048576) : null; } catch (e) { return null; } })(),
+                    hd: window.__NH_HD_report ? window.__NH_HD_report() : null, pos: (() => { try { const p = window.__NH.playerPos(); return [Math.round(p.x), Math.round(p.z)]; } catch (e) { return null; } })(), teleports: window.__NH.__teleports || 0 })`).catch((e) => ({ error: e.message }));
+                const procs = app.getAppMetrics().map((m) => ({ type: m.type, mb: Math.round((m.memory.workingSetSize || 0) / 1024) }));
+                samples.push({ label, ...page, processesMB: procs.reduce((a, p) => a + p.mb, 0), byType: procs.reduce((o, p) => { o[p.type] = (o[p.type] || 0) + p.mb; return o; }, {}) });
+            };
+            if (ok) {
+                await sample('title');
+                const t1 = Date.now();
+                await js('window.__NH.startGame(false); true');
+                const playing = await waitFor("window.__NH.state === 'playing'", 600000, 250);
+                playMs = Date.now() - t1;
+                if (playing) {
+                    await sample('playing');
+                    // the game drives itself along the road (as web/test/audio_drive.mjs), nothing drawn
+                    await js(`(() => { const g = window.__NH; g.noDraw = true;
+                        if (!g.vehicle && g.spawnCar) { try { const p = g.playerPos(); g.spawnCar && g.spawnCar(); } catch (e) {} }
+                        const poll = g.input.poll.bind(g.input);
+                        g.input.poll = () => { poll(); const v = g.vehicle; if (!v || g.state !== 'playing' || !v.pos) return;
+                            const st = g.input.state, f = v.forward ? v.forward(new v.pos.constructor()) : null;
+                            const near = g.world.plan.nearestRoad(v.pos.x, v.pos.z, 200); let steer = 0;
+                            if (near && f) { const e = near.edge, A = g.world.plan.nodes[e.a], B = g.world.plan.nodes[e.b];
+                                let dx = B.x - A.x, dz = B.z - A.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; if (dx * f.x + dz * f.z < 0) { dx = -dx; dz = -dz; }
+                                const t = ((v.pos.x - A.x) * (B.x - A.x) + (v.pos.z - A.z) * (B.z - A.z)) / (l * l);
+                                const px = A.x + (B.x - A.x) * t + dx * 25, pz = A.z + (B.z - A.z) * t + dz * 25;
+                                steer = Math.max(-1, Math.min(1, -(f.x * (pz - v.pos.z) - f.z * (px - v.pos.x)) * 0.08)); }
+                            const now = performance.now();
+                            if (Math.abs(v.speed) > 1.5 || g.__backUntil > now) g.__still = now;
+                            if (now - (g.__still || now) > 5000) { g.__backUntil = now + 1800; g.__still = now; g.__stuck = (g.__stuck || 0) + 1;
+                                if (g.__stuck % 3 === 0 && near) { const e = near.edge, A = g.world.plan.nodes[e.a], B = g.world.plan.nodes[e.b];
+                                    const l = Math.hypot(B.x - A.x, B.z - A.z) || 1, ux = (B.x - A.x) / l, uz = (B.z - A.z) / l;
+                                    const t = Math.max(0, Math.min(l, (v.pos.x - A.x) * ux + (v.pos.z - A.z) * uz + 30)), x = A.x + ux * t, z = A.z + uz * t;
+                                    v.place(x, g.world.groundAt(x, z, 500) + 0.6, z, Math.atan2(ux, uz)); g.__backUntil = 0; g.__teleports = (g.__teleports || 0) + 1; } }
+                            if (g.__backUntil > now) { st.throttle = 0; st.brake = 1; st.steer = -steer; st.handbrake = 0; return; }
+                            st.throttle = v.speed < 22 ? 1 : 0.3; st.brake = 0; st.steer = steer; st.handbrake = 0; };
+                        return !!g.vehicle; })()`).then((v) => { result.notes.push('in a car: ' + v); });
+                    const end = Date.now() + driveS * 1000;
+                    let n = 0;
+                    while (Date.now() < end) { await sleep(Math.min(30000, end - Date.now())); n++; await sample(`drive ${n * 30}s`); }
+                    // and what the HD pack does at four places of different kinds (the budget must hold and the oldest go)
+                    if (ed === 'hd') {
+                        for (const [x, z] of [[0, 900], [900, -300], [-1500, -6000], [2500, -9000]]) {
+                            const r = await js(`window.__NH_HD_settle ? window.__NH_HD_settle(90000, ${x}, ${z}) : null`).catch((e) => ({ error: e.message }));
+                            await sample(`HD at ${x},${z}`);
+                            samples[samples.length - 1].settle = r;
+                        }
+                    }
+                }
+            }
+            await shot(`measure-${ed}-${quality}`);
+            const last = samples[samples.length - 1] || {};
+            const hd = last.hd;
+            const B = hd && hd.budget;
+            const peakHeap = Math.max(0, ...samples.map((x) => x.heapMB || 0));
+            // the HD check: listed first with its hint, reached the title at the quality asked, the pack on and in use, and
+            // every figure under its budget (slots fixed, models' memory, the bytes in flight, the page's script heap)
+            const hdOk = ed !== 'hd' || (card.first === 'hd' && /16 GB RAM and a good graphics card/.test(card.hint || '') && at && at.hd && at.hd.on && hd && hd.on
+                && samples.some((x) => x.hd && x.hd.resident > 0) && hd.peakPendingMB <= B.heapMB && hd.modelGpuMB <= B.modelMB && peakHeap < 3500);
+            return finish(ok && at && at.pbr && at.q === quality && hdOk && !problems.length, { edition: ed, quality, card, firstTitleMs, firstQuality, titleMs, playMs, at, driveS, samples, peakHeapMB: peakHeap, problems });
         }
         if (step === 'check' || step.startsWith('check:')) {
             // Read the markers back after a relaunch, one edition at a time (each its own origin).

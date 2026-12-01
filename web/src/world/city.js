@@ -70,7 +70,8 @@ const SIL_KINDS = SIL_STEPS.map((s) => 'silhouette: ' + s), FULL_KINDS = FULL_ST
 // (round 16) where far buildings take the baked squares (world/facadeplain.js FAR_GLSL), metres: the dither starts at the
 // first, all of them past the second. Only the full facade has it (Medium and above in Full and Light).
 function impostorRange(q) {
-    const f = q.level === 'ultra' ? 380 : q.level === 'high' ? 280 : 200;
+    // (HD edition: the real facades reach further before the baked squares take over)
+    const f = q.level === 'hd' ? 560 : q.level === 'ultra' ? 380 : q.level === 'high' ? 280 : 200;
     return [f, f + 60];
 }
 

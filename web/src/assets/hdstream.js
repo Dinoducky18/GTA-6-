@@ -153,7 +153,12 @@ export function hdInit(pbr, renderer, settings) {
     for (const m of HD.models) for (const base of m.of || []) (P.hdVariants.get(base) || P.hdVariants.set(base, []).get(base)).push(m);
     HD.tier = textureTier(settings);
     HD.base = pack.base || 'assets/hd/';
-    if (typeof window !== 'undefined') window.__NH_HD = HD;
+    if (typeof window !== 'undefined') {
+        window.__NH_HD = HD;
+        // (the tests: bring in what is needed at a place, as fast as the budget allows; returns hdReport())
+        window.__NH_HD_settle = (ms = 60000, x = null, z = null) => (HD.city ? hdSettle(HD.city, x === null ? HD.city.hdCam : { x, y: 0, z }, ms) : Promise.resolve(hdReport()));
+        window.__NH_HD_report = hdReport;
+    }
 }
 
 // ---------------------------------------------------------------- need
@@ -318,6 +323,7 @@ async function loadModel(m) {
 }
 function evictModel(m) {
     if (!m.out) { m.state = 'out'; return; }
+    m.state = 'evicting';           // (so that the re-split below no longer counts it)
     if (P.hdOnEvict) P.hdOnEvict(m);
     for (const name of m.names) {
         const model = m.out[name];
@@ -349,10 +355,11 @@ function tickModels() {
 
 // Every frame (world/pbr/hooks.js pbrUpdate).
 export function hdTick(city, cam) {
+    if (HD.override) cam = HD.override;
     if (!HD.on || !cam) return;
     const t0 = performance.now();
     frameNo++;
-    city.hdCam = cam;
+    city.hdCam = cam; HD.city = city;
     if (t0 - lastModelNeed > 2000 && P.hdNeedTick) { lastModelNeed = t0; P.hdNeedTick(cam); }
     tickTextures(city, cam);
     tickModels();
@@ -362,7 +369,11 @@ export function hdTick(city, cam) {
 // Everything the budget allows, now (the tests: a frame takes seconds without a graphics chip).
 export async function hdSettle(city, cam, ms = 60000) {
     const end = performance.now() + ms;
-    lastNeedAt = 0;
+    lastNeedAt = 0; lastModelNeed = 0;
+    HD.override = cam;
+    try { return await settle(city, cam, end); } finally { HD.override = null; }
+}
+async function settle(city, cam, end) {
     while (performance.now() < end) {
         hdTick(city, cam);
         const loading = HD.sets.some((s) => s.state === 'loading') || HD.models.some((m) => m.state === 'loading' || m.state === 'uploading');
