@@ -6,7 +6,7 @@
 | Branch | `sbs-r18-fixes` (based on `main`, commit `18fcabe`) |
 | Test machine | No graphics card (Chromium draws in software, 1–10 frames a second), 4 processor threads, shared and noisy |
 | Time box | About 6 hours |
-| Overall status | All five points addressed and measured, with the fixes below. Points 4 and 5 are partly done: the causes that were found are fixed, and the rest is listed in section 10.0 |
+| Overall status | Points 1 to 3 done and measured: the sound no longer runs dry (0 underruns, was up to 15 in 20 s), every speaker has a voice of their own, and every crash car is at most 100 nodes and 600 beams. Points 4 and 5 partly done: the first drive has half the long frames, and tanks, open ground, the blast beam, the spike and the floating factory roofs are fixed in the code, but not every view could be photographed and one overhanging slab remains (section 11.0) |
 
 ---
 
@@ -84,7 +84,7 @@
 | --- | --- |
 | 5.3.5 | "Underruns" are the browser's own count of sound the speakers asked for and did not get in time; that is the chopping. With the 60 ms buffer there were none in any phase, including the one with a 300 ms frame every two seconds |
 | 5.3.6 | "Short sounds at once" counts the radio's notes too (they are scheduled 0.8 s ahead). The ceiling counts only the sounds at a place, which stayed at 112 or fewer |
-| 5.3.7 | The game's own time for the sound each frame was 1–3 ms in the plain phases. It rose to 5–8 ms in the slow phases of the after run, which shared the processor with another test `(Needs Discussion)`: worth checking on the laptop |
+| 5.3.7 | The final run on the finished build (section 10.0): 0 underruns, 0 late notes and 0 radio holes in all four phases; the game's own time for the sound 0.6–1.0 ms a frame on average |
 
 ## 6.0 Point 2: the same voice for everybody
 
@@ -160,8 +160,8 @@
 
 | # | Phase | Frames over 50 ms before | After | Frames over 100 ms before | After | Worst frames before (ms) | After |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 8.1.1 | First drive (the first 45 s) | 12 | FD_A50 | 2 | FD_A100 | 162, 144, 92, 80, 70 | FD_AW |
-| 8.1.2 | The same, once warm | 0 | FD_W50 | 0 | FD_W100 | 27, 25, 24 | FD_WW |
+| 8.1.1 | First drive (the first 45 s) | 12 | **6** | 2 | 2 | 162, 144, 92, 80, 70 | 179, 167, 74, 60, 56 |
+| 8.1.2 | The same, once warm (for comparison) | 0 | 0 | 0 | 0 | 27, 25, 24 | 24, 23, 18 |
 
 ### 8.2 Causes and fixes
 
@@ -169,7 +169,7 @@
 | --- | --- | --- | --- |
 | 8.2.1 | The weather's ground grid (wet roads, puddles) is owed a lot of rows at the start; when more than half the grid was owed it was worked off in one frame (22–39 ms) | At most 8 rows a frame | `world/weather/weather.js` |
 | 8.2.2 | Already behind the loading screen, checked and kept: every shader is compiled before Play (0 new shader programs in the first drive), the player's car body is built in a worker while the title shows, the engine, tyre and skid sounds, all reverbs and the radio's drum kit are made at loading, traffic bodies are asked for when the traffic is placed, chunks are streamed ahead of the car | — | `render/pipeline.js`, `game/game.js`, `audio/*`, `world/stream.js` |
-| 8.2.3 | Remaining first-minute frames: traffic car bodies arriving from the worker (13–19 ms), the first soft-body crash (22 ms) and one 90 ms vehicle-physics frame | Not removed this round `(Needs Discussion)`: they come from cars met for the first time; the bodies could be asked for earlier, at the cost of memory | `vehicles/carprebuild.js`, `physics/softbody_game.js` |
+| 8.2.3 | Remaining first-minute frames (after): two frames of 167–179 ms (one is a 106 ms vehicle-physics frame, the first time the soft-body solver runs), car bodies arriving from the worker (12–21 ms), the first places look-up (19 ms) | Not removed this round `(Needs Discussion)`: they come from cars met for the first time; the bodies could be asked for earlier, at the cost of memory | `vehicles/carprebuild.js`, `physics/softbody_game.js` |
 
 ## 9.0 Point 5: textures and detail
 
@@ -186,16 +186,33 @@
 
 | # | View | Before | After |
 | --- | --- | --- | --- |
-| 9.7.1 | Round tanks, Rustbelt (Medley) | SHOT_TANK_B | SHOT_TANK_A |
-| 9.7.2 | Open ground by Downtown (Coral Gables) | SHOT_LOT_B | SHOT_LOT_A |
-| 9.7.3 | Industrial street | SHOT_IND_B | SHOT_IND_A |
-| 9.7.4 | A blast, a quarter of a second after | SHOT_BL_B | SHOT_BL_A |
+| 9.7.1 | Round tanks, Rustbelt (Medley) | Not captured | Not captured: the screenshot script did not reach a tank (the nearest one it found was 425 m away and the move there did not hold) `(Needs Discussion)`; the material was checked to compile and run in the Full build (boot test, screenshots of the same session without errors) |
+| 9.7.2 | Open ground in Coral Gables (Downtown) | `web/test/shots/r18/lot_before_after.jpg` (left before, right after) | The same: this view is a park, which is meant to be grass. The paved ground of 9.2 is between the town's lots, not in parks |
+| 9.7.3 | Industrial street, NE 23rd Street, Medley | In the session's scratch folder | The same as before. It shows a large flat beige slab overhanging the street from a building on the right, which this round did **not** fix: it is not one of the turned roof prisms `(Needs Discussion)` |
+| 9.7.4 | A blast | `web/test/shots/r18/blast_before_after.jpg` | The script set it off behind the camera, so the picture does not show the flash; the fix is checked in the code (9.3) `(Needs Discussion)` |
 
 ## 10.0 Tests
 
 | # | Test | Edition | Exit code | Notes |
 | --- | --- | --- | --- | --- |
-TESTROWS
+| 10.1 | `boot.mjs` (title screen, no errors) | Full | 0 | 48 s |
+| 10.2 | `boot.mjs` | Light | 0 | 42 s |
+| 10.3 | `boot.mjs` | Mini | 0 | 13 s |
+| 10.4 | `mini.mjs` (Mini's cuts, forced settings, memory) | Mini | 0 | 57 s |
+| 10.5 | `reload.mjs` | lite | 0 | |
+| 10.6 | `minigun.mjs` (50,000 rpm, .50 BMG) | lite | 0 | |
+| 10.7 | `heists.mjs` | lite | 1, 1, then 0 | Three full runs on the new build: twice 7 of 8 (the "pictures" check: the loud job's getaway did not start within its time, stuck at "Into the bank"), once 8 of 8. Run alone, that check passes on the new build and on the build with the old soft bodies; one full run on the old build passed. Intermittent, most likely the soft-body cars on the drive to the bank `(Needs Discussion)` |
+| 10.8 | `stores.mjs` | lite | 0 | |
+| 10.9 | `musiclink.mjs` (featured Spotify playlist, the link player) | lite | 1 | Every check passed; one page error ("signal is aborted without reason") during the real-network part (YouTube, SoundCloud). The same test on the old build passed `(Needs Discussion)`: nothing in this round touches the link player; it may be the network here |
+| 10.10 | `audio_stability.mjs` (new) | lite | 0 | Table 5.3 |
+| 10.11 | `firstdrive.mjs` (new) | lite | 0 | Table 8.1 |
+| 10.12 | `voices.test.mjs` (new, no browser) | — | 0 | Table 6.3 |
+| 10.13 | `softbody.test.mjs` (23 tests: counts, rest, crashes, driving, worker) | — | 0 | Limits changed as in 7.3.4 |
+| 10.14 | `softbody_budget.test.mjs` (new: ≤ 100 nodes, ≤ 600 beams, crashes deform) | — | 0 | |
+| 10.15 | `dialogue.mjs` (no-browser checks; the voice rule updated for online voices) | — | 0 | |
+| 10.16 | `carbody.test.mjs` | — | 0 | |
+| 10.17 | `lib/syntax.mjs` (every module parses) | — | 0 | |
+| 10.18 | `r18_shots.mjs` (new, before/after pictures) | Full | 0 | See 9.7 |
 
 ## 11.0 Open Questions
 
@@ -207,4 +224,6 @@ TESTROWS
 | 11.4 | Soft-body damage in old saves is not restored on the new skeleton (4.4) `(Needs Discussion)` |
 | 11.5 | The remaining first-drive frames come from cars met for the first time (8.2.3). Build more traffic bodies at loading, at the cost of memory? `(Needs Discussion)` |
 | 11.6 | The yellow objective column (the map marker) is also a tall beam. It was left as designed. Was it the beam in the screenshot? `(Needs Discussion)` |
+| 11.8 | The overhanging beige slab in the Medley street view (9.7.3) needs its own look `(Needs Discussion)` |
+| 11.9 | The tank view could not be photographed here (9.7.1): please check the tanks on the laptop `(Needs Discussion)` |
 | 11.7 | `web/test/crumple.test.mjs` already fails 49 checks on `main`, before this round. It was not looked into `(Needs Discussion)` |
