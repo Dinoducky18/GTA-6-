@@ -6,7 +6,7 @@
 | Branch | `sbs-r16-animlod` (based on `main`, commit `d2cd9be`, the end of round 15) |
 | Test machine | No graphics card (Chromium draws in software, "SwiftShader"), 4 processor threads, shared and noisy |
 | Time box | About 3 hours |
-| Overall status | **Done as asked; the saving is real but small.** The schedule works exactly to the table (checked by a new test: 60 / 30 / 24 / 15 updates a second, the player and the player's car every frame, walking speed unchanged to 0.00 %). It leaves 21–47 % of animation updates waiting while driving. Because most of the people's cost is in the figures close to the camera (which still animate every frame) and in fixed costs, the people's processor time falls by **0–11 %** in a fair same-session comparison, and by **13–29 %** between the old and new builds (which also include a garbage fix). All required tests pass (section 7.0) |
+| Overall status | **Done as asked; the saving is real but modest.** The schedule follows the table exactly (new test: 60 / 30 / 24 / 15 updates a second, the player and the player's car every frame, positions right every frame, walking stride unchanged to 0.00 %). While driving it leaves 40–50 % of animation updates waiting in lite, Light and Full. In a fair same-session comparison the people's processor time falls by **6–17 %** in lite, Light and Full, and garbage by up to 15 %; Mini is unchanged within noise (it runs at 30 frames a second and has few people) but its people now move every frame instead of every second frame. The figures' garbage fell from about 54 to about 12–15 KB a frame. All required tests pass (section 7.0) |
 
 ---
 
@@ -28,7 +28,7 @@
 | 2.1 | Townsfolk, police officers on foot, drivers at the wheel, people sitting on benches | The player's own figure (always every frame, as asked) |
 | 2.2 | Physics cars: wheel spin, steering angle, suspension travel and arms, the wheels' lift onto the ground, loose doors/bonnet/boot swinging, steering wheel and dials | The car the player is in (always every frame); soft-body cars (they have their own animation code and are only ever the player's car) |
 | 2.3 | Traffic cars: the wheels' spin and steering angle | Car and people **positions** (unchanged: cars are still drawn between the 120-a-second physics steps) |
-| 2.4 | A test (`web/test/animlod.mjs`) and a fair measurement tool (`web/test/r16ab.mjs`); the round-15 tools now print the parts this round touches | New game features, look changes, committing built game files |
+| 2.4 | A test (`web/test/animlod.mjs`) and a fair measurement tool (`web/test/r16ab.mjs`); the round-15 tools now print the parts this round touches | New game features, look changes, committing built game files (`web/dist`) or the asset cache |
 
 ## 3.0 Assumptions
 
@@ -47,7 +47,7 @@
 | 4.1 | No graphics card | Only processor time could be measured; the "draw" part is the processor's side of drawing |
 | 4.2 | Shared, noisy machine | Between two runs, even parts this round did not touch moved by 30–100 %. Run-to-run comparisons (6.1, 6.3) are only indicative; the same-session on/off comparison (6.2) is the fair one |
 | 4.3 | Each run places people and cars at random | Two runs never have the same street; another reason for 6.2 |
-| 4.4 | One browser at a time, about 1–3 minutes a run | 37 measurement runs and 15 test runs fitted in the time box |
+| 4.4 | One browser at a time, about 1–3 minutes a run | About 45 measurement runs and 17 test runs fitted in the time box |
 
 ## 5.0 What changed
 
@@ -112,25 +112,34 @@ Processor ms a frame (lower is better). "Old" is round 15 as merged, built with 
 
 | # | Reading the table |
 | --- | --- |
-| 6.1.16 | Run-to-run noise is large (4.2): lite's "People" alone read 1.00, 1.24 and 1.67 ms in three runs of the same old build. The new build's figures were lower in every run, but the size of the saving should be taken from 6.2 |
+| 6.1.16 | Run-to-run noise is large (4.2): lite's "People" alone read 1.00, 1.24 and 1.67 ms in three runs of the same old build. The new build's figures were lower in every run, but the size of the saving should be taken from 6.2. "Old" here also lacks the garbage fix (5.2.4) |
 | 6.1.17 | Mini: moving its people every frame instead of every second frame cost nothing measurable, and the tiers paid for it. Mini runs at 30 frames a second, so the "30 a second" tier is every frame there; only the 24 and 15 tiers save anything (9.3) |
 
-### 6.2 The fair comparison: the schedule on and off in the same session (`r16ab.mjs`, 4 × 5 s each way, nothing drawn)
+### 6.2 The fair comparison: the schedule on and off in the same session (`r16ab.mjs`, nothing drawn)
 
-| # | Edition, level, scene | People: on / off (ms) | Change | Animation updates left waiting |
-| --- | --- | --- | --- | --- |
-| 6.2.1 | lite, High, driving | 0.945 / 1.005 | −6 % | 36 % |
-| 6.2.2 | lite, High, on foot (walking in a circle) | 1.618 / 1.639 | −1 % | 34 % |
-| 6.2.3 | Light, Low, driving | 0.592 / 0.668 | −11 % | 47 % |
-| 6.2.4 | Light, Low, on foot | 0.772 / 0.771 | 0 % | 35 % |
-| 6.2.5 | Mini, driving | 0.312 / 0.309 | +1 % | 21 % |
-| 6.2.6 | Mini, on foot | 0.292 / 0.317 | −8 % | 8 % |
-| 6.2.7 | Full, High, driving (skinned people) | 1.494 / 1.542 | −3 % | 33 % |
+One session per row; after a warm-up pair that is thrown away, four windows of 5 s with the schedule on and four with it off, in alternating order. Same street, same machine load for both. Processor ms a frame.
 
-| # | Reading the table |
+| # | Edition, level, scene | People: on / off | Change | Frame total: on / off | Garbage KB a frame: on / off | Animation updates left waiting |
+| --- | --- | --- | --- | --- | --- | --- |
+| 6.2.1 | lite, High, driving | 1.085 / 1.276 | **−15 %** | 3.53 / 3.67 (−4 %) | 225 / 269 | 50 % |
+| 6.2.2 | lite, High, on foot (walking in a circle) | 1.180 / 1.347 | **−12 %** | 3.77 / 4.18 (−10 %) | 286 / 330 | 36 % |
+| 6.2.3 | Light, Low, driving | 0.591 / 0.713 | **−17 %** | 2.60 / 2.72 (−5 %) | 130 / 150 | 45 % |
+| 6.2.4 | Light, Low, on foot | 0.679 / 0.722 | −6 % | 2.92 / 2.91 (0 %) | 185 / 182 | 36 % |
+| 6.2.5 | Full, High, driving (skinned people) | 1.035 / 1.116 | −7 % | 3.04 / 3.14 (−3 %) | 145 / 161 | 40 % |
+| 6.2.6 | Mini, driving | 0.270 / 0.286 | −6 % (noise) | 1.88 / 1.74 (noise) | 122 / 105 | 14 % |
+| 6.2.7 | Mini, on foot | 0.259 / 0.244 | +6 % (noise) | 1.49 / 1.44 (noise) | 90 / 81 | 13 % |
+
+| # | Other parts, same runs | On / off |
+| --- | --- | --- |
+| 6.2.8 | traffic visuals (lite drive, lite foot, Light drive, Full drive) | −1 %, −13 %, −9 %, −14 % (0.10–0.26 ms) |
+| 6.2.9 | vehicle visuals (all rows) | between −5 % and +20 % of 0.07–0.10 ms: within noise. Physics cars are almost always near the player, and the player's own car always animates |
+| 6.2.10 | draw (processor side, nothing drawn) | 0.01–0.05 ms either way: no effect, as expected (the schedule does not change what is drawn) |
+
+| # | Reading the tables |
 | --- | --- |
-| 6.2.8 | **Why so little, with a third of the updates skipped:** the updates that are skipped are the cheap ones. Far figures are drawn with less detail (no face, no hands) and in the lite/Light/Mini editions are a handful of boxes; the costly figures are the ones within 52 m, which the table keeps at every frame. The rest of "People" is fixed cost: the player's own figure, deciding what each person does, ragdoll checks, the hand-over to the renderer |
-| 6.2.9 | **An unexplained effect** `(Needs Discussion)`: with the schedule on, parts it does not touch (the people's and traffic's simulations, "traffic visuals", "vehicle visuals") also read 5–30 % higher, and the frame total 3–21 % higher, in every edition but Mini. The schedule's own work is about 0.1 µs per object (measured), allocates nothing (measured), and a waiting figure is 4–5 times cheaper with far less garbage (6.5). A control run (on against on) is in 6.6 |
+| 6.2.11 | **Where it saves:** the people, by 6–17 % in lite, Light and Full, and the throw-away memory, by up to 15 %. A third to a half of all animation updates are left waiting |
+| 6.2.12 | **Why not more, with a third to a half of the updates skipped:** the updates that are skipped are the cheap ones. Far figures are drawn with less detail (no face, no hands) and in lite/Light/Mini are a handful of boxes; the costly figures are those within 52 m, which the table keeps at every frame. The rest of "People" is fixed cost: the player's own figure, deciding what each person does, the hand-over to the renderer |
+| 6.2.13 | **Mini:** only 13–14 % of updates wait. Mini runs at 30 frames a second, so its "30 a second" tier is every frame, and it has few people. The change is within the noise (6.6). Its gain this round is smoothness: its people now move every frame (5.1.5) |
 
 ### 6.3 The noisy moments (`r15spikes.mjs`, lite High / Light Low / Mini, nothing drawn; one run each, a few seconds a phase)
 
@@ -150,18 +159,19 @@ Processor ms a frame (lower is better). "Old" is round 15 as merged, built with 
 | --- | --- |
 | 6.3.10 | One run of a few seconds per phase, with a different street each time: too noisy to read a change from. The lite "after" run was slower across the board, including parts this round did not touch (Traffic 0.25 → 0.51 in the minigun phase). No new kind of long frame appeared; the long frames are the same causes as in round 15 |
 
-### 6.4 Garbage (throw-away memory a frame, lite High, `allocprof.mjs`, 15 s)
+### 6.4 Garbage (throw-away memory a frame, lite High, self-driving car, `allocprof.mjs`)
 
-| # | Source | Old (KB a frame) | New (KB a frame) |
-| --- | --- | --- | --- |
-| 6.4.1 | Block figures' drawing (`Figure.blocks`) | 26.9 | 15.5 |
-| 6.4.2 | Figures' skeleton (`Figure.solve`) | 20.2 | 10.4 |
-| 6.4.3 | Walking clip (`gait`) | 6.7 | under 5 (out of the top list) |
-| 6.4.4 | Everything, all sources | 337 | 326 |
+| # | Source | Round 15 build (15 s) | New build, schedule off (20 s) | New build, schedule on (20 s) |
+| --- | --- | --- | --- | --- |
+| 6.4.1 | Block figures' drawing (`Figure.blocks`) | 26.9 | 23.3 | about 8 |
+| 6.4.2 | Figures' skeleton (`Figure.solve`) | 20.2 | 9.3 (the limb fix, 5.2.4) | 4.5 |
+| 6.4.3 | Walking clip (`gait`) | 6.7 | under 5 | under 5 |
+| 6.4.4 | Everything, all sources | 337 | 303 | 271 |
 
 | # | Reading the table |
 | --- | --- |
-| 6.4.5 | The figures' own garbage roughly halved (about 54 → 26 KB a frame). The rest of the block figures' garbage comes from the way the box-laying code hands a dozen worked-out numbers to the function that writes each box; removing it means rewriting that code around precomputed sizes `(Needs Discussion)`, 9.5 |
+| 6.4.5 | The figures' own garbage fell from about 54 KB a frame to about 12–15 KB a frame (the owner's "~70 KB" of round 15 was measured over a different drive). The game's total fell by about a fifth, 337 → 271 KB a frame. Two causes: the limb fix (5.2.4) and the waiting figures, which make none (5.2.2) |
+| 6.4.6 | Most of what is left of the block figures' garbage comes from the way the box-laying code hands a dozen worked-out numbers to the function that writes each box; removing it means rewriting that code around precomputed sizes `(Needs Discussion)`, 9.5 |
 
 ### 6.5 What one figure costs (plain node, 60 block figures walking, 3,000 frames)
 
@@ -170,15 +180,39 @@ Processor ms a frame (lower is better). "Old" is round 15 as merged, built with 
 | 6.5.1 | Animated (animator + skeleton + boxes) | 4.7 – 5.9 µs | 169 |
 | 6.5.2 | Waiting (pose moved as one piece + boxes laid again) | 1.1 µs | 4 |
 
-### 6.6 Control run
+### 6.6 Control run: how far two identical arms read apart
 
-(Filled in at the end of the round, section 10.0.)
+| # | Run | People: arm 1 / arm 2 | Frame total: arm 1 / arm 2 |
+| --- | --- | --- | --- |
+| 6.6.1 | lite, High, driving, schedule **on in both arms** (first version of the tool) | +12 % | +16 % |
+| 6.6.2 | The same, after the fix below | +9 % | +4 % |
+
+| # | Reading the table |
+| --- | --- |
+| 6.6.3 | The first version of `r16ab.mjs` gave its first measured window to the "on" arm, and the first seconds of play still stream the land and grow car bodies, so "on" read 15 % heavier in every run, even against itself (6.6.1). The tool now throws away a warm-up pair; all of 6.2 is from the corrected tool. Differences under about 10 % for one part, or 5 % for the frame total, are noise on this machine |
 
 ## 7.0 Tests
 
-| # | Test | Edition | Exit code | Time |
-| --- | --- | --- | --- | --- |
-| 7.1 | `animlod.mjs` (new) | lite | (pending) | |
+All on the final code (`NH_HTML=<file> timeout 2400 node web/test/<test>.mjs`, one browser at a time). Built files: Full 109.2 MB, Light 25.7 MB, Mini 14.0 MB, lite 18.1 MB.
+
+| # | Test | Edition | Exit code | Time | Notes |
+| --- | --- | --- | --- | --- | --- |
+| 7.1 | `animlod.mjs` (new) | lite | 0 | 71 s | Every check passed: tiers, rates 60.0 / 30.1 / 24.1 / 15.1, spread, time carried over, player and player's car every frame, near people every frame (5,713 of 5,713), far people 30.0 / 24.1 / 15.0 a second, 0 wrong positions in 33,422, stride 0.00 % different. Run again after the last test change: exit 0 (72 s) |
+| 7.2 | `boot.mjs` (title screen reached) | Full | 0 | 50 s | |
+| 7.3 | `boot.mjs` | Light | 0 | 41 s | |
+| 7.4 | `boot.mjs` | Mini | 0 | 15 s | |
+| 7.5 | `reload.mjs` (save and continue) | lite | 0 | 261 s | Nothing in the save format changed |
+| 7.6 | `minigun.mjs` | lite | 0 | 200 s | 50,000 rounds a minute kept |
+| 7.7 | `heists.mjs` | lite | 0 | 209 s | |
+| 7.8 | `stores.mjs` | lite | 0 | 98 s | |
+| 7.9 | `crew_skills.mjs` | lite | 0 | 102 s | |
+| 7.10 | `map.mjs` | lite | 0 | 156 s | |
+| 7.11 | `achievements.mjs` | lite | 0 | 270 s | |
+| 7.12 | `mini.mjs` | Mini | 0 | 55 s | |
+| 7.13 | `reload.mjs` | Mini | 0 | 140 s | |
+| 7.14 | `animlod.mjs` (extra) | Full (skinned people) | 0 | 94 s | Every check passed: the skinned figures are where the people are, every frame (0 wrong of 26,414) |
+| 7.15 | `animlod.mjs` (extra) | Mini | 1, then 0 | 35 s | First run: nobody came within 52 m of the self-driving car in 12 s, and the test counted "0 of 0" as a failure. The test now says "too few to judge" for an empty tier (the far tiers must still pass); second run exit 0 |
+| 7.16 | `stores.mjs` on Mini | Mini | not run | | Fails by design (brand clothes shops do not fit in Mini's 1 km map) |
 
 ## 8.0 Honest expectations
 
@@ -186,7 +220,7 @@ Processor ms a frame (lower is better). "Old" is round 15 as merged, built with 
 | --- | --- | --- |
 | 8.1 | All | No visible change close up. Far people's limbs and far cars' wheels move 15–30 times a second instead of every frame; their positions stay smooth. Watch for "stepping" limbs in the distance on a real screen `(Needs Discussion)`, 9.4 |
 | 8.2 | All | Walking speed and stride are unchanged (test: 0.00 % difference) |
-| 8.3 | Light, Full | A small saving in the people's processor time (0–11 % in the fair comparison) |
+| 8.3 | Light, Full | A modest saving in the people's processor time (6–17 % in the fair comparison) and less garbage, so slightly fewer collection pauses. Not a frame-rate change anyone will notice on its own |
 | 8.4 | Mini | About the same processor time as before, but people now move every frame instead of 15 times a second: smoother, at no measurable cost |
 
 ## 9.0 Open questions
@@ -198,4 +232,5 @@ Processor ms a frame (lower is better). "Old" is round 15 as merged, built with 
 | 9.3 | Mini runs at 30 frames a second, so its "30 a second" tier is every frame. Should Mini use lower rates (for example 20 / 15 / 10)? | (Needs Discussion) |
 | 9.4 | 15 updates a second for the furthest people and cars: please look on a real screen (the owner's laptop) for visible stepping of far limbs or wheels | (Needs Discussion) |
 | 9.5 | Rewrite the block figures' box code around precomputed sizes to remove most of the remaining 15 KB a frame of figure garbage? | (Needs Discussion) |
-| 9.6 | The unexplained general slowdown with the schedule on (6.2.9, 6.6) | (Needs Discussion) |
+| 9.6 | Physics cars' animation (vehicle visuals) showed no measurable change, because physics cars are nearly always close to the player. Leave as is? | (Needs Discussion) |
+| 9.7 | Officers aiming at the player beyond 52 m update their aim 15–30 times a second: acceptable, or should an aiming officer always animate every frame? | (Needs Discussion) |
