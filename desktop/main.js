@@ -136,18 +136,23 @@ protocol.registerSchemesAsPrivileged([{
 // inline script (game/csp.json), so only that exact code may run. Without the record (running
 // from source) inline scripts are allowed, still with no remote scripts at all.
 // csp.json: { hashes: { full: [...], light: [...], mini: [...] }, evalFor: [], musicApis: false }
-let policy = { hashes: null, evalFor: [], musicApis: false };
+let policy = { hashes: null, evalFor: [], musicApis: false, spotifyEval: false };
 try { policy = { ...policy, ...JSON.parse(fs.readFileSync(path.join(GAME_DIR, 'csp.json'), 'utf8')) }; } catch (e) { /* running from source */ }
 // The music services' player-control scripts (YouTube IFrame API, Spotify iFrame API,
-// SoundCloud Widget API). They run in the game's own page, so they are NOT allowed unless the
-// app was built with --allow-music-apis; without them the game uses the plain embeds.
-const MUSIC_API_SCRIPTS = ['https://www.youtube.com/iframe_api', 'https://www.youtube.com/s/player/', 'https://open.spotify.com/embed/iframe-api/', 'https://open.spotifycdn.com/cdn/build/', 'https://w.soundcloud.com/player/api.js'];
+// SoundCloud Widget API). They run in the game's own page; allowed by default (exactly these
+// addresses) so the game's "Play a link" can control the player. Built with --no-music-apis,
+// the game falls back to the plain embeds.
+const MUSIC_API_SCRIPTS = ['https://www.youtube.com/iframe_api', 'https://www.youtube.com/s/player/', 'https://open.spotify.com/embed/iframe-api/', 'https://embed-cdn.spotifycdn.com/_next/static/', 'https://w.soundcloud.com/player/api.js'];
 function gameCsp(edition) {
     const h = policy.hashes && policy.hashes[edition];
     const inline = h && h.length ? h.map((x) => `'sha256-${x}'`).join(' ') : "'unsafe-inline'";
     const apis = policy.musicApis ? ' ' + MUSIC_API_SCRIPTS.join(' ') : '';
     // Only if build-app.mjs could not take the codec worker's eval out (see there).
-    const evalSrc = (policy.evalFor || []).includes(edition) ? " 'unsafe-eval'" : '';
+    // Spotify's iFrame API script is published as a development build that runs each of its
+    // modules through eval(), so with the music APIs on (the default) the page needs 'unsafe-eval'
+    // for Spotify's controller to start (build with --no-spotify-eval to refuse it: Spotify then
+    // falls back to its plain embed). Remote scripts stay limited to the addresses above.
+    const evalSrc = ((policy.evalFor || []).includes(edition) || (policy.musicApis && policy.spotifyEval)) ? " 'unsafe-eval'" : '';
     return [
         "default-src 'self'",
         `script-src 'self' ${inline}${evalSrc} 'wasm-unsafe-eval' blob:${apis}`,

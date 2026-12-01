@@ -192,7 +192,9 @@ exports.install = ({ app, win, prefs, startEdition, showLauncher, SCHEME, perfSt
             }
             await shot('embeds-' + ed);
             const loaded = (h) => frames.some((f) => f.url.includes(h) && !f.error && f.scripts > 0);
-            const ok = apiScript !== 'loaded' && loaded('open.spotify.com') && loaded('youtube.com') && loaded('soundcloud.com')
+            // With the music APIs allowed (the default build) the script loads; with --no-music-apis it is blocked.
+            const apiOk = process.env.SBS_TEST_MUSIC_APIS === '0' ? apiScript !== 'loaded' : apiScript === 'loaded';
+            const ok = apiOk && loaded('open.spotify.com') && loaded('youtube.com') && loaded('soundcloud.com')
                 && !frames.some((f) => f.url.includes('youtube.com') && /error\s*15\d|configuration error/i.test(f.text || ''));
             return finish(ok, { apiScript, frames });
         }
@@ -237,6 +239,29 @@ exports.install = ({ app, win, prefs, startEdition, showLauncher, SCHEME, perfSt
                 res[u] = { bytes, ms };
             }
             return finish(true, { res, unpacked: require('node:fs').existsSync(require('node:path').join(process.resourcesPath, 'app.asar.unpacked')) });
+        }
+        if (step.startsWith('musicapi:')) {
+            // The three official player APIs, used as the game's "Play a link" uses them: each must
+            // load and report its player ready, with no CSP refusal.
+            const ed = step.split(':')[1];
+            await launcherLoaded();
+            const ready = domReady();
+            startEdition(ed);
+            await ready;
+            const r = await js(`new Promise((done) => {
+                const out = { yt: 'no', sp: 'no', sc: 'no' };
+                const add = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('blocked')); document.head.appendChild(s); });
+                const box = (id) => { const d = document.createElement('div'); d.id = id; d.style.cssText = 'position:fixed;top:0;left:' + document.querySelectorAll('[data-t]').length * 330 + 'px;width:320px;height:200px;z-index:99'; d.dataset.t = 1; document.body.appendChild(d); return d; };
+                window.onYouTubeIframeAPIReady = () => { out.yt = 'api'; new YT.Player(box('ytp'), { width: 320, height: 200, videoId: 'M7lc1UVf-VE', playerVars: { origin: location.origin }, events: { onReady: () => { out.yt = 'ready'; } } }); };
+                add('https://www.youtube.com/iframe_api').catch(() => { out.yt = 'blocked'; });
+                window.onSpotifyIframeApiReady = (api) => { out.sp = 'api'; api.createController(box('spp'), { uri: 'spotify:track:4uLU6hMCjMI75M1A2tKUQC', width: 320, height: 200 }, (c) => { out.sp = 'controller'; c.addListener('ready', () => { out.sp = 'ready'; }); }); };
+                add('https://open.spotify.com/embed/iframe-api/v1').catch(() => { out.sp = 'blocked'; });
+                add('https://w.soundcloud.com/player/api.js').then(() => { out.sc = 'api'; const f = document.createElement('iframe'); f.src = 'https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/forss/flickermood'; f.allow = 'autoplay'; box('scp').appendChild(f); const w = SC.Widget(f); w.bind(SC.Widget.Events.READY, () => { out.sc = 'ready'; }); }).catch(() => { out.sc = 'blocked'; });
+                setTimeout(() => done(out), Number(${JSON.stringify(process.env.SBS_TEST_EMBED_WAIT || '20000')}));
+            })`);
+            await shot('musicapi-' + ed);
+            const ok = r.yt === 'ready' && r.sp === 'ready' && r.sc === 'ready' && !problems.length;
+            return finish(ok, { apis: r, problems });
         }
         if (step === 'protocol') {
             await launcherLoaded();

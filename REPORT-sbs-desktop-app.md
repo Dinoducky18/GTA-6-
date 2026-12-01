@@ -10,7 +10,7 @@ Branch `sbs-desktop-app` · Folder `desktop/` · Electron 45.3.4 (Chromium 156, 
 | 1.2 | Speed | The JavaScript JIT is on. A test loop ran in **174 ms with the JIT** and **1,198 ms without it** (about 7× slower), which is roughly what Strict mode in Edge costs. |
 | 1.3 | Download | `SBS-Sandbox-Simulator-win-x64.zip`: **249.2 MB** (237.7 MiB; 249,247,425 bytes in the last build). Extract it, then double-click `SBS-Sandbox-Simulator.exe`. Nothing to install. |
 | 1.4 | Editions | Full, Light and Mini are all in the one download. You choose in a launcher window. |
-| 1.5 | Tests | **25 of 25 passed** on Linux, run headless on the real packaged app (section 9.0). The Windows `.exe` itself could not be run here (see 9.3). |
+| 1.5 | Tests | **26 of 26 passed** on Linux, run headless on the real packaged app (section 9.0). The Windows `.exe` itself could not be run here (see 9.3). |
 | 1.6 | Where the zip is | Not pushed: it is over GitHub's 100 MB per-file limit. Rebuild it with `node desktop/build-app.mjs` (section 6.0). |
 | 1.7 | Not done | NSIS installer (needs Wine, which crashes in this build container). Full-length Spotify songs (needs Widevine, section 8.0). |
 | 1.8 | Smoothness tuning | Added on request (section 13.0): dedicated GPU, Direct3D 11, fewer Chromium extras, a larger young generation for garbage collection, display kept awake and higher priority while playing, an optional unlimited frame rate, persistent shader and code caches, and a Performance section in the launcher. The **second start of each edition is about twice as fast** as the first (shader cache). |
@@ -31,7 +31,7 @@ it is.
 | 3.2 | A Linux x64 build, used for the automated tests | Code signing (needs a paid certificate) |
 | 3.3 | All three editions inside one app, each with its own saves | Auto-updater (deliberately left out) |
 | 3.4 | Security hardening (section 7.0) | Changes to the game itself (`web/` is untouched) |
-| 3.5 | Music embeds (Spotify, YouTube, SoundCloud) allowed in iframes | Widevine / full-length Spotify playback |
+| 3.5 | Music embeds (Spotify, YouTube, SoundCloud) in iframes, and their official player-API scripts (on by default) | Widevine / full-length Spotify playback |
 | 3.6 | One-command build script and README | NSIS installer (section 11.0, item 11.1) |
 
 ## 4.0 Assumptions
@@ -135,7 +135,7 @@ official Electron Windows binary downloaded directly from GitHub.
 
 | Directive | Game pages |
 | --- | --- |
-| script-src | Only the game's own code, pinned by SHA-256 fingerprint, plus `blob:` workers and WebAssembly. **No remote scripts, no `eval`.** |
+| script-src | The game's own code (inline parts pinned by SHA-256 fingerprint, the main script from `app://<edition>/game.js`), `blob:` workers and WebAssembly, and **exactly** the official music player-API scripts: `https://www.youtube.com/iframe_api`, `https://www.youtube.com/s/player/`, `https://open.spotify.com/embed/iframe-api/`, `https://embed-cdn.spotifycdn.com/_next/static/`, `https://w.soundcloud.com/player/api.js`. Plus `'unsafe-eval'`, because Spotify's API script needs it (8.12). No other remote script. |
 | frame-src | Only `https://open.spotify.com`, `https://www.youtube.com`, `https://www.youtube-nocookie.com`, `https://w.soundcloud.com` |
 | img-src | The app itself plus the embeds' picture servers (`*.scdn.co`, `*.spotifycdn.com`, `*.ytimg.com`, `*.sndcdn.com`) |
 | media-src | The app itself plus any https audio file (the game's "play an audio-file link"; sound only, never code) |
@@ -144,7 +144,7 @@ official Electron Windows binary downloaded directly from GitHub.
 
 | Special case | What was done |
 | --- | --- |
-| The Full edition's texture decoder | The game decodes its compressed textures and models in a background worker that needs `eval`. Allowing `eval` for the whole game would weaken it, so the packaging script starts that one worker from `app://full/codec-worker.js` with its **own** policy: `eval` allowed inside that worker only, which has no page access and no network (`connect-src 'none'`). The game files in `web/` are not changed; the swap happens on the copy inside the app. Tested: Full loads its photographic textures (`pbrReady: true`). |
+| The Full edition's texture decoder | The game decodes its compressed textures and models in a background worker that needs `eval`. Allowing `eval` for the whole game would weaken it, so the packaging script starts that one worker from `app://full/codec-worker.js` with its **own** policy: `eval` allowed inside that worker only, which has no page access and no network (`connect-src 'none'`). The game files in `web/` are not changed; the swap happens on the copy inside the app. (The page now allows `eval` anyway for Spotify's API script, 8.12; the separate worker keeps the decoder working when that is turned off with `--no-spotify-eval`.) Tested: Full loads its photographic textures (`pbrReady: true`). |
 | The launcher | Even stricter: only its own script and stylesheet. |
 
 ### 7.4 Electron "fuses" (switches burned into the .exe)
@@ -164,7 +164,7 @@ official Electron Windows binary downloaded directly from GitHub.
 | Item | Why |
 | --- | --- |
 | Auto-updater | Never downloads or runs anything new by itself. A new version means downloading a new zip. |
-| Remote code | None, except the music services' own players inside their iframes. |
+| Remote code | Only the music services' players inside their iframes, and their official player-API scripts in the game page (8.12). |
 
 ## 8.0 What works and what does not
 
@@ -177,9 +177,18 @@ official Electron Windows binary downloaded directly from GitHub.
 | 8.5 | Spotify embed | **Previews only (30 seconds)** | Tested: the embed loads and shows "Preview". Stock Electron has **no Widevine** (the copy-protection module Spotify needs for full songs), so Spotify plays previews even if you log in. |
 | 8.6 | YouTube embed | Works | Tested: loads without YouTube's "Error 153". The app tells YouTube who is embedding (YouTube's rule for apps), something a page opened as a file cannot do. |
 | 8.7 | SoundCloud embed | Works | Tested: the widget loads with the track. |
-| 8.8 | "Play a link" player controls (play/pause/volume from inside the game) | **Limited by default** | The `sbs-r17-musiclink` branch loads each service's control script (YouTube IFrame API, Spotify iFrame API, SoundCloud Widget API) into the game page itself. Your rules allow remote code only inside iframes, so these are blocked; the branch then falls back to the plain embeds with their own buttons. `node desktop/build-app.mjs --allow-music-apis` allows exactly those script addresses. See 11.2 (Needs Discussion). |
+| 8.8 | "Play a link" player controls (play/pause/volume/next from inside the game) | **Works (default)** | The `sbs-r17-musiclink` branch loads each service's control script (YouTube IFrame API, Spotify iFrame API, SoundCloud Widget API) into the game page. These are **allowed by default**, limited to exactly the official addresses, because the owner's top priority is their Spotify playlist playing in the game. Tested: all three players report "ready" (9.1.21). Build with `--no-music-apis` for plain embeds only. |
 | 8.9 | Audio-file links | Plays | Through `<audio>`. The game's check for whether the sound can go through the car radio is blocked (connect-src), so it plays at the game's volume without radio effects. |
 | 8.10 | Saves from the browser version | Manual | Export from the browser, import in the app. |
+
+### 8.12 Why the game page allows `eval` (Spotify)
+
+| Item | Detail |
+| --- | --- |
+| What | Spotify's iFrame API (`open.spotify.com/embed/iframe-api/v1`, which loads `embed-cdn.spotifycdn.com/_next/static/iframe_api.*.js`) is published as a webpack **development** build: every module inside it runs through `eval()`. Without `'unsafe-eval'` the script stops with an EvalError and the game never gets a Spotify controller. |
+| Measured | Without it: YouTube ready, SoundCloud ready, Spotify failed. With it: all three ready. |
+| What it means | The game page may turn text into code. The game itself never does this, and the page still cannot load scripts from anywhere except the app and the five official addresses, and cannot send data anywhere (connect-src is the app only). |
+| How to turn it off | `node desktop/build-app.mjs --no-spotify-eval` (Spotify plays through its plain embed with its own buttons) or `--no-music-apis` (plain embeds for all three). |
 
 ### 8.11 Widevine and castlabs' Electron (ECS)
 
@@ -192,7 +201,7 @@ official Electron Windows binary downloaded directly from GitHub.
 
 ### 9.1 Automated tests on the packaged Linux app
 
-Command: `node desktop/test/run-tests.mjs` (25 checks; each step starts the real packaged app under `xvfb-run`; all
+Command: `node desktop/test/run-tests.mjs` (26 checks; each step starts the real packaged app under `xvfb-run`; all
 steps share one fresh user profile, so later steps see what earlier ones saved). **Runner exit code: 0.**
 
 | # | Test | What it checks | Exit code | Result |
@@ -216,7 +225,8 @@ steps share one fresh user profile, so later steps see what earlier ones saved).
 | 9.1.18 | while playing (×3 editions) | The display is kept awake; the game's renderer and GPU processes run at above-normal priority while focused | 0 | Pass |
 | 9.1.19 | perfui | The Performance section shows the graphics card, 4 settings; a toggle is saved; Reset shader cache asks for a restart | 0 | Pass |
 | 9.1.20 | after restart | Unlimited frame rate switches are on; the caches were cleared | 0 | Pass |
-| 9.1.15 | embed:mini | Spotify, YouTube and SoundCloud embeds load inside iframes; YouTube shows no error; the YouTube API script in the page itself is blocked | 0 | Pass |
+| 9.1.15 | embed:mini | Spotify, YouTube and SoundCloud embeds load inside iframes; YouTube shows no error; the YouTube API script loads in the page (music APIs on by default) | 0 | Pass |
+| 9.1.21 | musicapi:mini | The three official player APIs used as the game uses them: YouTube player, Spotify controller and SoundCloud widget all report ready; no CSP refusal | 0 | Pass |
 
 ### 9.2 Startup times (measured in the test container)
 
@@ -258,7 +268,7 @@ cache. Section 13.5 has first, second and third starts in a fresh profile per ed
 | # | Question | Notes |
 | --- | --- | --- |
 | 11.1 | Do we want an installer (Start-menu shortcut, uninstaller) as well as the portable zip? (Needs Discussion) | electron-builder can make an NSIS installer, but from Linux it needs Wine, which crashes in this container. It is easy on a Windows PC or a Linux machine with working Wine. |
-| 11.2 | Should the music services' control scripts be allowed into the game page (`--allow-music-apis`)? (Needs Discussion) | Pro: in-game play/pause/volume/next for the "Play a link" feature. Con: code from YouTube, Spotify and SoundCloud would run in the game's own page, against the "iframes only" rule. Default: blocked. |
+| 11.2 | The music player-API scripts and `'unsafe-eval'` are on by default for Spotify. Keep it that way? (Needs Discussion) | Decided for now: on, because Spotify in the game is the owner's top priority. Cost: code from YouTube, Spotify and SoundCloud runs in the game page, and the page allows `eval` (Spotify's script is a development build that needs it). Every other remote script is still refused. `--no-spotify-eval` removes only the `eval` (Spotify then falls back to its plain embed); `--no-music-apis` removes both. If Spotify ever ships a production build of its API, the `eval` can go. |
 | 11.3 | Turn on "ASAR integrity validation" (the .exe refuses to run if its packaged files were changed)? (Needs Discussion) | The packager already writes the checksum into the .exe; switching it on is one line. Left off because it could not be tested here, and if it misfired the app would not start. Test on a Windows PC first. |
 | 11.4 | Full-length Spotify songs via castlabs ECS (Widevine)? (Needs Discussion) | Needs a castlabs account and their signing service, and acceptance of Google's Widevine terms. Only useful for Spotify Premium users. |
 | 11.5 | Who does the first run on a real Windows PC? (Needs Discussion) | Check: the launcher appears, each edition starts, the GPU is used (the title screen's "Detected:" line names the graphics card, not "software renderer"), the window size is remembered, a save survives a restart. |

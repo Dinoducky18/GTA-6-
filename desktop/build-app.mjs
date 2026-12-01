@@ -18,8 +18,11 @@
 //            --no-zip        leave the folder, skip the zip
 //            --unpack-game   keep the game files outside app.asar (for comparison)
 //            --inline-script keep the game's main script inline (no V8 code cache; for comparison)
-//            --allow-music-apis  let the game page load the YouTube/Spotify/SoundCloud player-API
-//                            scripts (off by default: only their embeds, inside iframes)
+//            --no-music-apis do not let the game page load the YouTube/Spotify/SoundCloud
+//                            player-API scripts (by default they are allowed, exactly those URLs,
+//                            so the game can control the player: play/pause/volume/next)
+//            --no-spotify-eval  keep 'unsafe-eval' out of the game page even with the music APIs
+//                            (Spotify's API script needs it; without it Spotify uses its plain embed)
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -156,8 +159,8 @@ async function main() {
         csp[ed] = inlineScriptHashes(dst);
         log(`${ed}: ${mb(fs.statSync(f).size)}, ${csp[ed].length} inline script(s) pinned by hash in the CSP`);
     }
-    fs.writeFileSync(path.join(STAGE, 'game', 'csp.json'), JSON.stringify({ hashes: csp, evalFor, musicApis: flag('--allow-music-apis') }));
-    if (flag('--allow-music-apis')) log('the music services\' player-API scripts are allowed in the game page (--allow-music-apis)');
+    fs.writeFileSync(path.join(STAGE, 'game', 'csp.json'), JSON.stringify({ hashes: csp, evalFor, musicApis: !flag('--no-music-apis'), spotifyEval: !flag('--no-spotify-eval') }));
+    log(flag('--no-music-apis') ? 'music player-API scripts NOT allowed (--no-music-apis): plain embeds only' : 'music player-API scripts allowed in the game page (official Spotify, YouTube, SoundCloud URLs only; --no-music-apis turns this off)');
     const appPkg = { name: pkg.name, productName: pkg.productName, version: pkg.version, description: pkg.description, main: 'main.js', author: pkg.author, license: pkg.license };
     fs.writeFileSync(path.join(STAGE, 'package.json'), JSON.stringify(appPkg, null, 2));
 

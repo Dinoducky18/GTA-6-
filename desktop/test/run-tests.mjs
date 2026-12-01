@@ -126,6 +126,7 @@ if (!argv.includes('--offline')) {
     const ca = process.env.SBS_TEST_CA || '/root/.ccr/ca-bundle.crt';
     if (fs.existsSync(ca)) trustCa(ca);
     step('embed:mini');
+    step('musicapi:mini');
 }
 
 const summary = {
