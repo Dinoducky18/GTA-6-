@@ -26,10 +26,36 @@ export const SURF_GLSL = /* glsl */`
         // round 10: detail masks (red leaks, green grime, blue cracks), world/pbr/pbr.js
         uniform sampler2D uDet;
     #endif
+    #ifdef HD_SURF
+        // the HD edition (assets/hdstream.js): sets streamed into slots of these arrays; uSI[layer].w says
+        // where: bits 0-7 the slot + 1 (0: not in), bit 8 an HD normal map, bit 9 HD occlusion + roughness,
+        // bits 10-12 the 4096 px colour slot + 1
+        uniform highp sampler2DArray uHCol;
+        #ifdef HD_NOR
+            uniform highp sampler2DArray uHNor;
+        #endif
+        #ifdef HD_AR
+            uniform highp sampler2DArray uHAr;
+        #endif
+        #ifdef HD_HERO
+            uniform highp sampler2DArray uHHero;
+        #endif
+        #ifndef HD_CH
+            #define HD_CH rg
+        #endif
+        int hdCode(int layer) { return int(uSI[layer].w + 0.5); }
+    #endif
     struct Surf { vec3 c; vec3 n; float r; float ao; };
     float lum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
     // the colour of a set: the first NHERO sets live in their own, larger array
     vec3 surfCol(int layer, vec2 uv, vec2 dx, vec2 dy) {
+        #ifdef HD_SURF
+            int hc = hdCode(layer);
+            #ifdef HD_HERO
+                if ((hc >> 10) > 0) return textureGrad(uHHero, vec3(uv, float((hc >> 10) - 1)), dx, dy).rgb;
+            #endif
+            if ((hc & 255) > 0) return textureGrad(uHCol, vec3(uv, float((hc & 255) - 1)), dx, dy).rgb;
+        #endif
         if (layer < NHERO) return textureGrad(uSHero, vec3(uv, float(layer)), dx, dy).rgb;
         return textureGrad(uSCol, vec3(uv, float(layer - NHERO)), dx, dy).rgb;
     }
@@ -39,9 +65,23 @@ export const SURF_GLSL = /* glsl */`
         #ifdef PBR_NOR
             vec3 at = vec3(uv, float(layer));
             // (SURF_CH: the two channels' places; 'ra' when the arrays are KTX2 without BC5)
-            vec2 xy = textureGrad(uSNor, at, dx, dy).SURF_CH * 2.0 - 1.0;
+            vec2 xy, ar;
+            #ifdef HD_SURF
+                int hc2 = hdCode(layer);
+                vec3 hat = vec3(uv, float((hc2 & 255) - 1));
+                #ifdef HD_NOR
+                    if ((hc2 & 256) != 0) xy = textureGrad(uHNor, hat, dx, dy).HD_CH * 2.0 - 1.0; else
+                #endif
+                xy = textureGrad(uSNor, at, dx, dy).SURF_CH * 2.0 - 1.0;
+                #ifdef HD_AR
+                    if ((hc2 & 512) != 0) ar = textureGrad(uHAr, hat, dx, dy).HD_CH; else
+                #endif
+                ar = textureGrad(uSAr, at, dx, dy).SURF_CH;
+            #else
+                xy = textureGrad(uSNor, at, dx, dy).SURF_CH * 2.0 - 1.0;
+                ar = textureGrad(uSAr, at, dx, dy).SURF_CH;
+            #endif
             s.n = vec3(xy, sqrt(max(0.05, 1.0 - dot(xy, xy))));
-            vec2 ar = textureGrad(uSAr, at, dx, dy).SURF_CH;
             s.ao = ar.r; s.r = ar.g;
         #else
             // no maps on weak devices: crevices are darker than the set's average, and rougher
@@ -70,9 +110,16 @@ export const FADE = { value: [1e6, 1e6 + 1] };
 
 // The uniforms every material that calls surf() needs.
 export function surfUniforms(P) {
-    return { uSCol: { value: P.surf.col }, uSHero: { value: P.surf.hero }, uSNor: { value: P.surf.nor }, uSAr: { value: P.surf.ar }, uSI: { value: P.surf.info }, uPN: { value: P.noise }, uDet: { value: P.detail || P.noise } };
+    const u = { uSCol: { value: P.surf.col }, uSHero: { value: P.surf.hero }, uSNor: { value: P.surf.nor }, uSAr: { value: P.surf.ar }, uSI: { value: P.surf.info }, uPN: { value: P.noise }, uDet: { value: P.detail || P.noise } };
+    // (HD edition: the slot arrays of assets/hdstream.js)
+    if (P.hd) { const A = P.hd.arrays; Object.assign(u, { uHCol: { value: A.col }, uHNor: { value: A.nor || null }, uHAr: { value: A.ar || null }, uHHero: { value: A.hero || null } }); }
+    return u;
 }
-export function surfDefines(P) { return { NSETS: P.surf.info.length, NHERO: P.surf.heroCount, PBR_NOR: !!P.surf.nor, SURF_CH: P.surf.channels || 'rg', HAS_DET: !!P.detail }; }
+export function surfDefines(P) {
+    const d = { NSETS: P.surf.info.length, NHERO: P.surf.heroCount, PBR_NOR: !!P.surf.nor, SURF_CH: P.surf.channels || 'rg', HAS_DET: !!P.detail };
+    if (P.hd) Object.assign(d, { HD_SURF: true, HD_NOR: !!(P.hd.arrays.nor && P.surf.nor), HD_AR: !!(P.hd.arrays.ar && P.surf.nor), HD_HERO: !!P.hd.arrays.hero, HD_CH: P.hd.channels || 'rg' });
+    return d;
+}
 
 // The layer of the first of these sets the build holds (round 10: the full build has more
 // sets; the standard one falls back to the set it always used).

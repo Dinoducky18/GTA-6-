@@ -12,6 +12,12 @@
 //                                 Chromebooks and 4 GB laptops (src/core/edition.js: the island alone,
 //                                 half the things to do, 30 % of the missions, very low settings; no
 //                                 textures, no people pack, no Miami map data, no car shading files)
+//   node web/build.mjs --hd       (desktop app only) writes web/dist/SBS-SandboxSimulator-HD.html and web/dist/hd/assets/:
+//                                 the HD edition. The full build's code and assets, but the assets are NOT in the page:
+//                                 they are files beside it (assets/core/), read when needed, and the HD pack
+//                                 (web/assets/hd/, from web/tools/fetch_hd_assets.mjs) is listed in the page and
+//                                 streamed while the game runs (src/assets/hdstream.js). Served by the desktop app
+//                                 from app://hd/ (desktop/main.js); a page opened from a file cannot read them.
 //   node web/build.mjs --size full | standard | small | large
 //                                 the same game with other sets of assets (profiles in
 //                                 web/tools/assets.config.mjs; full is the default since round 10:
@@ -237,7 +243,12 @@ function worldModels() {
 const DEFAULT_SIZE = 'full';
 // The embedded assets: an index (JSON) and one inert block per file. Small scripts in
 // between move the loading bar while the browser is still reading the file.
-function assetBlocks(lite, size) {
+// (HD: the files are linked or copied to web/dist/hd/assets/core/ and the index gives their addresses)
+function linkOrCopy(from, to) {
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    try { fs.rmSync(to, { force: true }); fs.linkSync(from, to); } catch (e) { fs.copyFileSync(from, to); }
+}
+function assetBlocks(lite, size, hd = false) {
     const indexFile = path.join(WEB, 'assets', size, 'index.json');
     if (lite) return { html: '', count: 0, bytes: 0 };
     if (!fs.existsSync(indexFile) && size !== DEFAULT_SIZE && fs.existsSync(path.join(WEB, 'assets', 'src'))) {
@@ -258,6 +269,13 @@ function assetBlocks(lite, size) {
     index.files.forEach((f, i) => {
         const p = path.join(WEB, f.file);
         if (!fs.existsSync(p)) throw new Error(`asset ${f.file} is listed but missing (run node web/tools/fetch_assets.mjs)`);
+        if (hd) {
+            const b = fs.statSync(p).size;
+            linkOrCopy(p, path.join(DIST, 'hd', 'assets', 'core', f.name));
+            files.push({ name: f.name, url: `assets/core/${encodeURIComponent(f.name)}`, bytes: b });
+            bytes += b;
+            return;
+        }
         const buf = fs.readFileSync(p);
         files.push({ name: f.name, id: `nha${i}`, bytes: buf.length });
         parts.push(`<script type="application/octet-stream" id="nha${i}">${buf.toString('base64')}</script>`);
@@ -268,6 +286,44 @@ function assetBlocks(lite, size) {
     const json = JSON.stringify({ ...rest, files, totalBytes: bytes }).replace(/</g, '\\u003c');
     const html = `<script type="application/json" id="nh-assets">${json}</script>\n${parts.join('\n')}\n`;
     return { html, count: files.length, bytes };
+}
+// The HD pack (web/assets/hd/index.json): linked or copied to web/dist/hd/assets/hd/, listed in the page.
+// Occlusion + roughness maps under 1024 px are left out (the game's HD slots for them are 1024 px).
+function hdPack() {
+    const indexFile = path.join(WEB, 'assets', 'hd', 'index.json');
+    if (!fs.existsSync(indexFile)) { console.warn('warning: web/assets/hd/index.json not found (run node web/tools/fetch_hd_assets.mjs): the HD edition without its pack'); return { html: '', bytes: 0, count: 0 }; }
+    const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
+    const out = path.join(DIST, 'hd', 'assets', 'hd');
+    fs.rmSync(out, { recursive: true, force: true });
+    let bytes = 0, count = 0;
+    const textures = [];
+    for (const t of index.textures) {
+        const maps = [['col', t.col], ['nor', t.nor], ['ar', t.ar >= 1024 ? t.ar : 0]];
+        let ok = true;
+        for (const [k, res] of maps) {
+            if (!res) continue;
+            const from = path.join(WEB, 'assets', 'hd', 'tex', `${t.id}_${k}.ktx2`);
+            if (!fs.existsSync(from)) { ok = false; break; }
+        }
+        if (!ok) { console.warn(`warning: HD texture set ${t.id} is incomplete: left out`); continue; }
+        for (const [k, res] of maps) {
+            if (!res) continue;
+            const from = path.join(WEB, 'assets', 'hd', 'tex', `${t.id}_${k}.ktx2`);
+            linkOrCopy(from, path.join(out, 'tex', `${t.id}_${k}.ktx2`));
+            bytes += fs.statSync(from).size; count++;
+        }
+        textures.push({ ...t, ar: t.ar >= 1024 ? t.ar : 0 });
+    }
+    const models = [];
+    for (const m of index.models || []) {
+        const from = path.join(WEB, 'assets', 'hd', 'models', `${m.id}.glb`);
+        if (!fs.existsSync(from)) continue;
+        linkOrCopy(from, path.join(out, 'models', `${m.id}.glb`));
+        bytes += fs.statSync(from).size; count++;
+        models.push(m);
+    }
+    const json = JSON.stringify({ base: 'assets/hd/', textures, models }).replace(/</g, '\\u003c');
+    return { html: `<script type="application/json" id="nh-hdpack">${json}</script>\n`, bytes, count, textures: textures.length, models: models.length };
 }
 // ---- end of asset embedding ----
 
@@ -375,7 +431,8 @@ async function main() {
     if (world.count) console.log(`embedding ${world.count} world model file(s) from models/world (${(world.bytes / 1024).toFixed(0)} KB)`);
     // (PERF r12: which edition this file is: 'full', 'light' (--light) or 'lite' (--lite, the tests' build))
     const mini = process.argv.includes('--mini');
-    const edition = mini ? 'mini' : process.argv.includes('--light') ? 'light' : process.argv.includes('--lite') ? 'lite' : 'full';
+    const hd = process.argv.includes('--hd');
+    const edition = mini ? 'mini' : hd ? 'hd' : process.argv.includes('--light') ? 'light' : process.argv.includes('--lite') ? 'lite' : 'full';
     // (--mini: every character past Latin-1 in the game's code written as a \\u escape: the 91 such characters
     // (ticks, stars, arrows in strings and comments) made the browser keep the whole 12 MB script as two bytes a
     // character, twice: the page's text and the script engine's copy of the source)
@@ -391,14 +448,17 @@ async function main() {
     const si = process.argv.indexOf('--size');
     const size = light ? 'small' : si > 0 ? process.argv[si + 1] : DEFAULT_SIZE;
     if (!/^[a-z]+$/.test(size || '')) throw new Error('--size needs a profile name (small, standard, large)');
-    const assets = assetBlocks(lite, size);
+    if (hd) fs.rmSync(path.join(DIST, 'hd', 'assets', 'core'), { recursive: true, force: true });
+    const assets = assetBlocks(lite, size, hd);
+    const hdp = hd ? hdPack() : { html: '', bytes: 0, count: 0 };
+    if (hd) console.log(`HD: ${assets.count} files of the full build beside the page (${(assets.bytes / 1048576).toFixed(1)} MB), HD pack ${hdp.textures || 0} texture sets and ${hdp.models || 0} models (${hdp.count} files, ${(hdp.bytes / 1048576).toFixed(1)} MB) in web/dist/hd/assets/`);
     if (!html.includes('<!--__ASSETS__-->')) throw new Error('index.html: the assets placeholder is missing');
     const [head, tail] = html.split('<!--__ASSETS__-->');
     fs.mkdirSync(DIST, { recursive: true });
     // SBS-SandboxSimulator.html (-lite, -small, -large). The game was called Neon Harbor:
     // the same file is also written under the old name until every script that opens
     // it has moved over.
-    const suffix = mini ? '-Mini' : lite ? '-lite' : light ? '-Light' : size === DEFAULT_SIZE ? '' : `-${size}`;
+    const suffix = mini ? '-Mini' : hd ? '-HD' : lite ? '-lite' : light ? '-Light' : size === DEFAULT_SIZE ? '' : `-${size}`;
     const outFile = path.join(DIST, `SBS-SandboxSimulator${suffix}.html`);
     const oldFile = path.join(DIST, `NeonHarbor${suffix}.html`);
     // written in pieces: the whole page would be a string of over 100 MB
@@ -410,7 +470,7 @@ async function main() {
     if (bkit.bytes) console.log(`embedding the building kit (${(bkit.bytes / 1024).toFixed(0)} KB)`);
     // (the Mini edition has no Miami quarter: its map data stays out of the file)
     const miami = mini ? { html: '', bytes: 0 } : miamiBlock();
-    fs.writeSync(fd, head); fs.writeSync(fd, miami.html); fs.writeSync(fd, codecs.html); fs.writeSync(fd, assets.html); fs.writeSync(fd, people.html); fs.writeSync(fd, bkit.html); fs.writeSync(fd, tail);
+    fs.writeSync(fd, head); fs.writeSync(fd, miami.html); fs.writeSync(fd, codecs.html); fs.writeSync(fd, assets.html); fs.writeSync(fd, hdp.html); fs.writeSync(fd, people.html); fs.writeSync(fd, bkit.html); fs.writeSync(fd, tail);
     fs.closeSync(fd);
     fs.copyFileSync(outFile, oldFile);
     const mb = (fs.statSync(outFile).size / 1048576).toFixed(2);

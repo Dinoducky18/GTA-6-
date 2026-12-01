@@ -103,7 +103,7 @@ export class AutoTune {
         this.goodT = 0; this.hold = HOLD; this.sinceUp = 1e9;
         // the fast half: the 30 fps floor (core/floor.js), watching the last 2.5 s of frames
         this.floor = new FloorGovernor({ apply: (level, knobs, why) => this.onFloor(level, knobs, why), cause: (ms) => { const g = this.game; return g && g.hitchCause ? g.hitchCause(ms) : ''; }, dropBoost: () => { const g = this.game; if (g && g.setBoost) { g.setBoost(1, 'floor'); const B = g.boostState; if (B) { if (g.realTime - B.raisedAt < 90) { B.ceiling = Math.max(1, B.max - 0.05); B.hold = Math.min(900, B.hold * 2); B.drops++; } B.goodFor = 0; } } } });
-        this.floor.configure(floorMode(settings), floorTarget(settings), settings.quality === 'high' || settings.quality === 'ultra');
+        this.floor.configure(floorMode(settings), floorTarget(settings), settings.quality === 'high' || settings.quality === 'ultra' || settings.quality === 'hd');
         this.floorOn = true;           // (a test that wants the tuner on and the floor off sets this false)
         this.gpuSeen = -1;             // the chip timer's sample count last passed to the floor
         this.floorRun = false; this.floorT = 0; this.floorFrames = 0;
@@ -135,6 +135,9 @@ export class AutoTune {
         const ceiling = tierCeiling(this.info, b.cls);
         const tier = Math.min(ceiling, ms > 0 ? refineTier(from, ms, s.fpsCap > 0 ? s.fpsCap : 60) : b.tier);
         const want = settingsForTier(tier, this.info);
+        // (the HD edition, desktop app: its own HD level, only on a strong machine: a graphics card of the top two tiers
+        // (dedicated, or an Intel Arc), and 16 GB of memory or more as the app reports it (the browser's own figure stops at 8))
+        if (hdEligible(this.info, b.cls, tier) && (want.quality === 'ultra' || want.quality === 'high')) want.quality = 'hd';
         // (the Mini edition: its own very low settings whatever the device: core/settings.js MINI_FORCED)
         if (MINI) for (const k of TUNED_KEYS) if (k in MINI_FORCED) want[k] = MINI_FORCED[k];
         for (const k of TUNED_KEYS) if (!s.manual[k]) s[k] = want[k];
@@ -288,7 +291,7 @@ export class AutoTune {
         if (this.floorT < 1.5) return;
         const P = game.pacing, s = this.settings;
         // (the mode and target from Settings, "Frame floor"; switching to Off gives everything back)
-        F.configure(floorMode(s), floorTarget(s), s.quality === 'high' || s.quality === 'ultra');
+        F.configure(floorMode(s), floorTarget(s), s.quality === 'high' || s.quality === 'ultra' || s.quality === 'hd');
         if (P && P.measured && (this.floorFrames & 63) === 0) F.setPeriod(P.period);
         if ((this.floorFrames++ & 63) === 0) F.capped = this.goalFps(game) <= F.target + 1;
         // the graphics chip's time (render/gputime.js): a new result only, -1 when there is none; game.fakeGpuMs
@@ -617,6 +620,13 @@ export class AutoTune {
     }
 }
 
+// The HD level's conditions (exported for the tests).
+export function hdEligible(info, cls, tier) {
+    if (typeof window === 'undefined' || window.__NH_EDITION !== 'hd') return false;
+    const memGB = (window.sbsDesktop && window.sbsDesktop.totalMemGB) || info.memoryGB || 0;
+    const gpu = cls && (cls.kind === 'discrete' || /\barc\b/i.test(cls.name || ''));
+    return memGB >= 15.5 && !!gpu && tier >= 4;
+}
 const HAND = { quality: 'picture quality', resScale: 'resolution scale', shadows: 'shadows', drawDistance: 'draw distance', traffic: 'traffic', people: 'people', effects: 'effects', autoRes: 'automatic resolution' };
 
 let styled = false;

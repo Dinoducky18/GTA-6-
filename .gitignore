@@ -11,6 +11,7 @@ release/
 # Browser edition: downloaded CC0 assets (web/tools/fetch_assets.mjs) and the built game
 web/assets/*
 !web/assets/MANIFEST.json
+!web/assets/MANIFEST-HD.json
 web/dist/
 web/tools/__pycache__/
 web/test/shots/wip*

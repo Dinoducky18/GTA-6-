@@ -186,12 +186,13 @@ export class UI {
         const pct = (v) => `${Math.round(v * 100)}%`;
 
         section('Picture');
-        row('Picture quality', select('quality', ['verylow', 'low', 'medium', 'high', 'ultra'], ['Very low (older laptops: Intel HD and UHD Graphics)', 'Low (weak integrated graphics)', 'Medium', 'High', 'Ultra']),
+        row('Picture quality', select('quality', ['verylow', 'low', 'medium', 'high', 'ultra'].concat(window.__NH_EDITION === 'hd' ? ['hd'] : []), ['Very low (older laptops: Intel HD and UHD Graphics)', 'Low (weak integrated graphics)', 'Medium', 'High', 'Ultra'].concat(window.__NH_EDITION === 'hd' ? ['HD (16 GB of memory and a graphics card: streams the HD textures and models)'] : [])),
             ({ verylow: 'Very low: about 100 draw calls or fewer, a short draw distance, no shadows or effects, simple people and fewer cars: for an Intel HD 620 and the like.',
                 low: 'Low: no shadows, the scene drawn at about half size: weak integrated graphics.',
                 medium: 'Medium: two shadow cascades, bloom: integrated graphics such as Iris Xe.',
                 high: 'High: three shadow cascades, ambient occlusion, mirrored wet roads: a graphics card.',
-                ultra: 'Ultra: everything further and sharper: a fast graphics card.' }[s.quality] || '') +
+                ultra: 'Ultra: everything further and sharper: a fast graphics card.',
+                hd: 'HD: sharper and further shadows, a sharper mirror and reflections, more trees and props, and the HD pack: 2K textures and more models, streamed in near you.' }[s.quality] || '') +
             ' Lower levels apply at once; a higher level that needs shaders the game was not started with asks for a restart.');
         {
             // one click for the weakest machines (the owner's HD 620): Very low, thin traffic and

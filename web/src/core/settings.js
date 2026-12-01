@@ -23,7 +23,15 @@ export const QUALITY = {
     // until it is measured on a real graphics chip)
     high: { resScale: 1.0, shadows: true, shadowSize: 2048, shadowRange: 130, drawDistance: 1300, textureSize: 512, treeNear: 145, treeNearCap: 1500, treeFarCap: 10000, propRadius: 185, propCap: 3400, plainCap: 44000, waterDetail: 112, antialias: true, dprCap: 1 },
     ultra: { resScale: 1.0, shadows: true, shadowSize: 2048, shadowRange: 200, drawDistance: 1650, textureSize: 512, treeNear: 190, treeNearCap: 2200, treeFarCap: 13000, propRadius: 230, propCap: 4400, plainCap: 50000, waterDetail: 128, antialias: false, dprCap: 1.5 },
+    // (the HD edition, desktop only: Ultra and more. Larger and sharper shadow maps reaching further, a
+    // further draw distance with more of the far land in full detail, denser trees and props near the
+    // camera, finer water; the HD pack's textures and models stream in on top (assets/hdstream.js).
+    // core/autotune.js chooses it only on a strong machine: 16 GB or more and a graphics card)
+    hd: { resScale: 1.0, shadows: true, shadowSize: 4096, shadowRange: 300, drawDistance: 2200, textureSize: 1024, treeNear: 260, treeNearCap: 3600, treeFarCap: 20000, propRadius: 300, propCap: 7000, plainCap: 70000, waterDetail: 160, antialias: false, dprCap: 2 },
 };
+// (the HD level exists in the HD edition only: elsewhere a saved 'hd' reads as Ultra)
+const HD_EDITION = typeof window !== 'undefined' && window.__NH_EDITION === 'hd';
+if (!HD_EDITION) delete QUALITY.hd;
 // (round 15, "Potato": the Mini edition's Very low draws far less - fewer trees, props and plain buildings near,
 // smaller generated textures, coarser water: about half the triangles of Very low)
 if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') Object.assign(QUALITY.verylow, {
@@ -68,7 +76,11 @@ export const PASSES = {
     medium: { mblur: true, taa: 0.67, renderScale: 0.85, pixels: 1000000, cullPx: 5, fxaa: true, ssao: 0, bloom: 4, exposure: true, cascades: 2, shadowFar: 80, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 3, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: true, lampLights: 4, envFrozen: true, moonShadows: false },
     high: { mblur: true, taa: 0.77, renderScale: 0.9, pixels: 1800000, msaa: 2, cullPx: 2, fxaa: true, ssao: 8, ssaoDiv: 3, bloom: 5, exposure: true, cascades: 3, shadowFar: 140, shadowSize: [2048, 2048, 1024], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.25, reflEvery: 2, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
     ultra: { mblur: true, taa: 0.77, renderScale: 1.0, pixels: 2400000, cullPx: 1.5, fxaa: true, ssao: 12, bloom: 6, exposure: true, cascades: 3, shadowFar: 240, shadowSize: [4096, 2048, 2048], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
-};// (round 15, "Potato": no lamp lights (each light the shader adds costs every pixel), two marker beams, a tiny probe)
+    // HD: three cascades at 4096 px each reaching 380 m and redrawn more often, a sharper wet-road mirror drawn
+    // every frame at half the picture's size, a 512 px reflection probe, more occlusion samples, more lamps
+    hd: { mblur: true, taa: 0.77, renderScale: 1.0, pixels: 3600000, cullPx: 1, fxaa: true, ssao: 16, bloom: 6, exposure: true, cascades: 3, shadowFar: 380, shadowSize: [4096, 4096, 4096], shadowEvery: [1, 1, 2], reflections: 'planar', reflScale: 0.5, reflEvery: 1, envSize: 512, motionFx: true, drops: true, refraction: true, lampLights: 6, moonShadows: true },
+};
+if (!HD_EDITION) delete PASSES.hd;// (round 15, "Potato": no lamp lights (each light the shader adds costs every pixel), two marker beams, a tiny probe)
 if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') Object.assign(PASSES.verylow, { lampLights: 0, beams: 2, envSize: 32, renderScale: 1, potato: true });
 
 
@@ -238,6 +250,7 @@ export function loadSettings() {
         Object.assign(out, { quality: 'low', resScale: p.resScale, shadows: p.shadows, drawDistance: p.drawDistance, autoRes: true });
         out.firstRunSoftware = true;
     }
+    if (out.quality === 'hd' && !QUALITY.hd) out.quality = 'ultra';
     if (!QUALITY[out.quality]) out.quality = 'high';
     // (the Potato button of earlier versions also held the weather clear, which looked like a
     // weather system that did nothing: settings it left are given the dynamic weather back, once)
@@ -283,7 +296,9 @@ export function qualityOf(settings) {
     // (Very low is Low to every system that keys its own tables by the level's name: the
     // traffic, the people, the rain, the interiors; what differs is in q.level and q.fx)
     q.level = settings.quality;
-    q.name = settings.quality === 'verylow' ? 'low' : settings.quality;
+    // (HD is Ultra to every system that keys its own tables by the level's name; what differs is in q and fx)
+    q.name = settings.quality === 'verylow' ? 'low' : settings.quality === 'hd' ? 'ultra' : settings.quality;
+    q.hd = settings.quality === 'hd';
     // how much wall and roof detail the buildings are drawn with (world/pbr/facade.js uDetail): 1 Very low, 2 Low, 3 Medium and above; game.applySettings takes it to 0 when the frame floor has to
     q.detail = settings.quality === 'verylow' ? 1 : settings.quality === 'low' ? 2 : 3;
     // (round 16, owner) the plain look: plain facades, simpler ground, baked shadows only for the static world, at Low and

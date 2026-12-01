@@ -71,7 +71,7 @@ export function pixels(file, layout, size) {
 }
 
 // o: { srgb, mode: 'etc1s' | 'uastc', q (ETC1S quality 1..255, or UASTC rate-distortion
-// strength: higher is smaller and softer, 0.5..3) }
+// strength: higher is smaller and softer, 0.5..3), fast (UASTC only: no rate-distortion pass) }
 export function encodeKtx2(m, img, o = {}) {
     if (img.w % 4 || img.h % 4) throw new Error('KTX2: the size must be a multiple of four');
     const e = new m.BasisEncoder();
@@ -81,7 +81,15 @@ export function encodeKtx2(m, img, o = {}) {
         const srgb = !!o.srgb;
         e.setPerceptual(srgb); e.setMipSRGB(srgb); e.setKTX2AndBasisSRGBTransferFunc(srgb);
         e.setMipGen(true); e.setYFlip(false);
-        if (o.mode === 'uastc') {
+        if (o.mode === 'uastc' && o.fast) {
+            // (the HD pack, web/tools/fetch_hd_assets.mjs: the fastest UASTC packing and no rate-distortion pass:
+            // about 3 s instead of 150 s for a 2048 px picture here, the same size on disk after Zstandard, and
+            // the most detail kept, since nothing is traded away for size)
+            e.setFormatMode(m.basis_tex_format.cUASTC_LDR_4x4.value);
+            e.setPackUASTCFlags(0);
+            e.setRDOUASTC(false);
+            e.setKTX2UASTCSupercompression(true);
+        } else if (o.mode === 'uastc') {
             e.setFormatMode(m.basis_tex_format.cUASTC_LDR_4x4.value);
             e.setPackUASTCFlags(2);                     // (a middle encoding effort)
             e.setRDOUASTC(true);

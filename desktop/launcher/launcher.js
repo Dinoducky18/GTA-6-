@@ -1,4 +1,4 @@
-// The launcher: pick Full, Light or Mini; remembers the choice (in the app's settings file,
+// The launcher: pick HD, Full, Light or Mini; remembers the choice (in the app's settings file,
 // through the main process) and can go straight into it next time after a short countdown.
 'use strict';
 (async () => {
@@ -7,7 +7,7 @@
   const info = api ? await api.info() : null;
   if (!info) return;
   const manual = new URLSearchParams(location.search).has('manual');
-  let selected = info.available[info.edition] ? info.edition : (['light', 'mini', 'full'].find((e) => info.available[e]) || 'light');
+  let selected = info.available[info.edition] ? info.edition : (['light', 'mini', 'full', 'hd'].find((e) => info.available[e]) || 'light');
   const cards = [...document.querySelectorAll('.ed')];
   const auto = $('auto');
   auto.checked = info.autoStart;
@@ -48,11 +48,11 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && document.activeElement && document.activeElement.tagName !== 'BUTTON') start(selected);
     if (e.key === 'Escape') stopCountdown();
-    const order = ['full', 'light', 'mini'];
+    const order = ['hd', 'full', 'light', 'mini'];
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       stopCountdown();
       let i = order.indexOf(selected);
-      for (let k = 0; k < 3; k++) { i = (i + (e.key === 'ArrowRight' ? 1 : 2)) % 3; if (info.available[order[i]]) break; }
+      for (let k = 0; k < order.length; k++) { i = (i + (e.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length; if (info.available[order[i]]) break; }
       select(order[i]);
       document.querySelector(`.ed[data-ed="${order[i]}"]`).focus();
     }
@@ -97,7 +97,7 @@
   // Straight into the last edition, unless the player came back here on purpose.
   if (info.autoStart && !manual && info.available[selected]) {
     let n = info.test ? 1 : 3;
-    const name = { full: 'Full', light: 'Light', mini: 'Mini' }[selected];
+    const name = { hd: 'HD', full: 'Full', light: 'Light', mini: 'Mini' }[selected];
     $('cdText').textContent = `Starting the ${name} edition in ${n}…`;
     $('countdown').hidden = false;
     timer = setInterval(() => {

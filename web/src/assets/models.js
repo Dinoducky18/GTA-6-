@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { assetIndex, assetBytes } from './store.js';
+import { assetIndex, assetBytesAsync } from './store.js';
 import { TEXTURE_TIERS, noteTexture, releaseOnUpload } from './textures.js';
 import { loadGlb } from './glb.js';
 
@@ -89,10 +89,12 @@ export async function loadLazyModel(id, tier, out) {
 }
 
 let loader = null;
-async function loadOne(m, tier, out) {
+// (HD edition: src/assets/hdstream.js reads its own models with this, from bytes it fetched)
+export async function loadModelBytes(m, bytes, tier, out) { return loadOne(m, tier, out, bytes); }
+async function loadOne(m, tier, out, given = null) {
     const T = TEXTURE_TIERS[tier];
     {
-        const bytes = assetBytes(`${m.id}.glb`);
+        const bytes = given || await assetBytesAsync(`${m.id}.glb`);
         // the project's own .glb reader (assets/glb.js); three.js's loader only if it cannot read a file
         let gltf;
         try { gltf = await loadGlb(bytes); } catch (e) {
