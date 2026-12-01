@@ -77,6 +77,7 @@ uniform vec3 uLift; uniform vec3 uGamma; uniform vec3 uGain; uniform vec4 uLook;
 uniform vec3 uSh; uniform vec3 uHi;                                    // split toning: added to the shadows, to the highlights
 uniform vec4 uLens;         // vignette, chromatic aberration, drops, grain
 uniform float uTime; uniform float uAspect;
+uniform mat4 uMBInv; uniform mat4 uMBPrev; uniform vec2 uMB;      // (r15) motion blur: clip -> view, view -> last frame's clip; strength (0 off), longest trail (uv)
 ${ACES_GLSL}
 vec3 sceneAt(vec2 uv) { return texture(tScene, min(uv * uS.xy, uS.zw)).rgb; }
 float linZ(float d) { float n = uProj.z, f = uProj.w; return (2.0 * n * f) / (f + n - (d * 2.0 - 1.0) * (f - n)); }
@@ -117,6 +118,23 @@ void main() {
         vec2 off = q * r2 * uLens.y;
         c = vec3(sceneAt(uv + off).r, sceneAt(uv).g, sceneAt(uv - off).b);
     } else c = sceneAt(uv);
+    // ---- (r15 polish) a light motion blur from the camera's own movement: where this pixel's point was on screen last
+    // frame (from the depth), a short trail of four more taps towards it. Not on what is within a few metres (the car the
+    // camera follows moves with it), never longer than uMB.y, off (a branch on a uniform) when uMB.x is 0
+    if (uMB.x > 0.0) {
+        float d = texture(tDepth, min(uv * uS.xy, uS.zw)).x;
+        vec4 vh = uMBInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); vec3 vp = vh.xyz / vh.w;
+        vec4 pc = uMBPrev * vec4(vp, 1.0);
+        vec2 vel = (uv - (pc.xy / pc.w * 0.5 + 0.5)) * uMB.x * smoothstep(5.0, 12.0, -vp.z);
+        float L = length(vel);
+        if (L > uMB.y) vel *= uMB.y / L;
+        if (pc.w > 0.0 && L > 0.0012) {
+            float j = ign(gl_FragCoord.xy) - 0.5;
+            vec3 acc = c;
+            for (int i = 0; i < 4; i++) acc += sceneAt(clamp(uv - vel * ((float(i) + 0.5 + j) / 4.0 - 0.5), 0.0, 1.0));
+            c = acc * 0.2;
+        }
+    }
     // ---- ambient occlusion: the four half-resolution pixels round this one, each weighed
     // by how close its depth is to this pixel's (no dark fringe round things in front)
     if (uAO > 0.0) {
@@ -286,7 +304,9 @@ export class Grade {
             tExposure: { value: white }, uExposure: { value: 1 },
             uLift: { value: new THREE.Vector3() }, uGamma: v3(), uGain: v3(), uLook: { value: new THREE.Vector4(1, 0, 0, 0) },
             uLens: { value: new THREE.Vector4(0.16, 0, 0, 0) }, uTime: { value: 0 }, uAspect: { value: 1.78 },
+            uMBInv: { value: new THREE.Matrix4() }, uMBPrev: { value: new THREE.Matrix4() }, uMB: { value: new THREE.Vector2(0, 0.035) },
         });
+        this.mbPrev = new THREE.Matrix4(); this.mbAt = new THREE.Vector3(1e9, 0, 0);
         this.mFxaa = fs.material('fxaa', FXAA_FRAG, { tSrc: { value: null }, uA: { value: null }, uTexel: { value: new THREE.Vector2() }, uSharp: { value: 0 }, uMode: { value: 0 } });
         this.sharpen = 0;
         this.plain = false;                 // the last pass is one tap, no edge smoothing (Very low: the grade runs at the scene's size, not the canvas's)
@@ -374,6 +394,15 @@ export class Grade {
         u.uExposure.value = f.exposure;
         u.uLens.value.set(f.vignette, f.aberration, f.drops, f.grain);
         u.uTime.value = f.time % 1000; u.uAspect.value = camera.aspect;
+        // (r15 polish) motion blur: this frame's inverse projection, last frame's view-projection; none on a cut (the camera
+        // jumped) or the first frame
+        {
+            const cut = camera.position.distanceToSquared(this.mbAt) > 400;
+            u.uMB.value.x = cut ? 0 : (f.mblur || 0);
+            if (u.uMB.value.x > 0) { u.uMBInv.value.copy(camera.projectionMatrixInverse); u.uMBPrev.value.multiplyMatrices(this.mbPrev, camera.matrixWorld); }
+            this.mbPrev.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+            this.mbAt.copy(camera.position);
+        }
         const out = this.fxaaOn || this.taaOn ? this.ldr : null;
         this.fs.draw(this.mComposite, out);
         // (temporal upscaling: the picture is rebuilt at the canvas's size first, then present() draws it)

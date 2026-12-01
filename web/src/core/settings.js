@@ -65,9 +65,9 @@ if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') Object.assi
 export const PASSES = {
     verylow: { taa: 0, renderScale: 0.8, pixels: 400000, cullPx: 24, fxaa: false, ssao: 0, bloom: 0, exposure: false, cascades: 0, shadowFar: 60, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 2, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 64, motionFx: false, drops: false, refraction: false, simpleSky: true, farLite: true, lampLights: 3, envFrozen: true, moonShadows: false, beams: 4, trimCars: true },
     low: { taa: 0, renderScale: 0.85, pixels: 550000, cullPx: 10, fxaa: true, ssao: 0, bloom: 0, exposure: true, cascades: 0, shadowFar: 60, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 2, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: false, lampLights: 4, envFrozen: true, moonShadows: false },
-    medium: { taa: 0.67, renderScale: 0.85, pixels: 1000000, cullPx: 5, fxaa: true, ssao: 0, bloom: 4, exposure: true, cascades: 2, shadowFar: 80, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 3, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: true, lampLights: 4, envFrozen: true, moonShadows: false },
-    high: { taa: 0.77, renderScale: 0.9, pixels: 1800000, msaa: 2, cullPx: 2, fxaa: true, ssao: 8, bloom: 5, exposure: true, cascades: 3, shadowFar: 140, shadowSize: [2048, 2048, 1024], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.25, reflEvery: 2, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
-    ultra: { taa: 0.77, renderScale: 1.0, pixels: 2400000, cullPx: 1.5, fxaa: true, ssao: 12, bloom: 6, exposure: true, cascades: 3, shadowFar: 240, shadowSize: [4096, 2048, 2048], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
+    medium: { mblur: true, taa: 0.67, renderScale: 0.85, pixels: 1000000, cullPx: 5, fxaa: true, ssao: 0, bloom: 4, exposure: true, cascades: 2, shadowFar: 80, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 3, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: true, lampLights: 4, envFrozen: true, moonShadows: false },
+    high: { mblur: true, taa: 0.77, renderScale: 0.9, pixels: 1800000, msaa: 2, cullPx: 2, fxaa: true, ssao: 8, bloom: 5, exposure: true, cascades: 3, shadowFar: 140, shadowSize: [2048, 2048, 1024], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.25, reflEvery: 2, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
+    ultra: { mblur: true, taa: 0.77, renderScale: 1.0, pixels: 2400000, cullPx: 1.5, fxaa: true, ssao: 12, bloom: 6, exposure: true, cascades: 3, shadowFar: 240, shadowSize: [4096, 2048, 2048], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true },
 };// (round 15, "Potato": no lamp lights (each light the shader adds costs every pixel), two marker beams, a tiny probe)
 if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') Object.assign(PASSES.verylow, { lampLights: 0, beams: 2, envSize: 32, renderScale: 1, potato: true });
 
@@ -124,6 +124,7 @@ export const DEFAULTS = {
     reflections: 'auto',   // 'auto' | 'planar' | 'env'
     upscaling: 'auto',     // (round 9) temporal upscaling: 'auto' (the level's) | 'off' | 'quality' | 'balanced' | 'performance' (render/taa.js) | (round 15) 'sharp' (edge-adaptive, no temporal pass)
     motionFx: true,        // vignette and colour fringes at speed
+    motionBlur: 'auto',    // (r15 polish) a light camera motion blur: 'auto' (Medium and up), 'on', 'off' (never in Mini)
     lensDrops: true,       // rain drops on the lens (where the quality level has them)
     grain: false,          // film grain
     frameFloor: 'gentle',  // the frame floor (core/floor.js): 'gentle' | 'strict' | 'off'
@@ -256,7 +257,7 @@ export function loadSettings() {
 // chosen by hand so that the automatic settings (core/autotune.js) leave them. (Here and not imported:
 // this file imports nothing.)
 export const MINI_FORCED = { quality: 'verylow', resScale: 0.5, shadows: false, drawDistance: 200, autoRes: false, fpsCap: 30, traffic: 0.4, people: 0.4, effects: 'reduced',
-    ssao: 'off', bloom: 'off', fxaa: 'off', reflections: 'env', upscaling: 'off', motionFx: false, lensDrops: false, grain: false, crashDetail: 'simple', softBody: false,
+    ssao: 'off', bloom: 'off', fxaa: 'off', reflections: 'env', upscaling: 'off', motionFx: false, motionBlur: 'off', lensDrops: false, grain: false, crashDetail: 'simple', softBody: false,
     disasters: 'off', hurricanes: 'off',
     // (round 15: one weather, no blood, no music or radio, no spoken voices (subtitles stay), lettering instead of logos)
     weather: 'clear', blood: false, music: 0, voices: 0, logos: false };

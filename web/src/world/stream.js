@@ -31,6 +31,12 @@
 // are at each level.
 
 import { inWedge } from './visibility.js';
+import { MINI } from '../core/edition.js';
+
+// (r15 polish) Loading ahead of travel (Full and Light): the camera's speed and direction, smoothed, give a lead point
+// LEAD_S seconds ahead (at most LEAD_MAX metres); chunks near it are built first and to full detail as if the camera were
+// there already, so a fast drive meets chunks that are ready instead of chunks being built in front of it.
+const LEAD_S = 2.5, LEAD_MAX = 260;
 
 const NONE = 0, STAGE1 = 1, BUILT = 2, PLANTED = 3, SIL = 4, FULL = 5;
 const BUDGET_MS = 2.5;
@@ -114,6 +120,7 @@ export class Stream {
     scan(cx, cz, full, sil) {
         const S = this.S, view = this.view, now = performance.now();
         const front = Math.max(full, this.fullFront || full), near = Math.min(full, S * NEAR_RING);
+        const lx = cx + (this.leadX || 0), lz = cz + (this.leadZ || 0), lead = !!(this.leadX || this.leadZ);
         const outer = Math.max(sil, front) + S * 1.5;
         const i0 = Math.floor((cx - outer) / S), i1 = Math.floor((cx + outer) / S);
         const j0 = Math.floor((cz - outer) / S), j1 = Math.floor((cz + outer) / S);
@@ -126,11 +133,13 @@ export class Stream {
             if (r.d > outer) continue;
             const seen = !view || inWedge(view, r.cx, r.cz, S * 0.75);
             if (seen) r.seen = now;
-            const d = r.d;
+            // (r15 polish: ahead of travel, a chunk counts as near as it is to the lead point)
+            // (only full detail and the order: the silhouette's reach is as before, its shared buffers are sized for it)
+            const d = lead ? Math.min(r.d, Math.hypot(r.cx - lx, r.cz - lz) + S * 0.5) : r.d, ds = r.d;
             // the nearest ring as before; in front further on High and Ultra; behind, no new full detail
-            r.level = d < near ? (d < full ? 2 : d < sil ? 1 : 0)
-                : seen ? (d < front ? 2 : d < sil ? 1 : 0)
-                : (d < full && r.state === FULL ? 2 : d < sil ? 1 : 0);
+            r.level = d < near ? (d < full ? 2 : ds < sil ? 1 : 0)
+                : seen ? (d < front ? 2 : ds < sil ? 1 : 0)
+                : (d < full && r.state === FULL ? 2 : ds < sil ? 1 : 0);
             // what is in front first, then the rest (the nearest ring before all)
             r.pri = d < near ? d * 0.5 : seen ? d : d * 2 + S * 2;
             want.push(r);
@@ -141,13 +150,15 @@ export class Stream {
         // is not built and dropped by turns)
         this.drop.length = 0;
         for (const r of this.chunks.values()) {
-            const d = Math.hypot(r.cx - cx, r.cz - cz);
+            const d0 = Math.hypot(r.cx - cx, r.cz - cz);
+            // (r15 polish: what was built for the lead point is kept while the lead point is near it)
+            const d = lead ? Math.min(d0, Math.hypot(r.cx - lx, r.cz - lz) + S * 0.5) : d0;
             // (the record of a chunk with nothing built, far away, is forgotten: the map
             // of records would otherwise grow with every chunk ever passed)
-            if (r.state === NONE) { if (d > outer + S * 4) this.chunks.delete(r.key); continue; }
-            if (d > sil + S * 2.6) this.drop.push(r, -1);
+            if (r.state === NONE) { if (d0 > outer + S * 4) this.chunks.delete(r.key); continue; }
+            if (d0 > sil + S * 2.6) this.drop.push(r, -1);
             // (what is on screen goes sooner: the roads' shared buffer is sized for it)
-            else if ((r.state >= SIL || (r.ch && r.ch.silStep)) && d > sil + S * 1.2) this.drop.push(r, 0);
+            else if ((r.state >= SIL || (r.ch && r.ch.silStep)) && d0 > sil + S * 1.2) this.drop.push(r, 0);
             // (full detail is kept to the front radius while in view or lately seen, then to the usual one, with the same slack as before)
             else if (r.state === FULL && d > (now - r.seen < HOLD_MS ? front : full) + S * 0.8) this.drop.push(r, 1);
         }
@@ -160,6 +171,18 @@ export class Stream {
         const t0 = performance.now();
         const moved = Math.hypot(cx - this.lastX, cz - this.lastZ);
         const jumped = moved > 500;
+        // (r15 polish) the camera's velocity, smoothed over about a second, for the lead point (none in Mini, after a jump, or slow)
+        if (!MINI) {
+            const dt = this.velT ? (t0 - this.velT) / 1000 : 0;
+            if (dt > 0 && dt < 0.5 && this.velX !== undefined) {
+                const k = Math.min(1, dt * 1.5), vx = (cx - this.velX) / dt, vz = (cz - this.velZ) / dt;
+                if (Math.abs(vx) + Math.abs(vz) < 400) { this.vx = (this.vx || 0) + (vx - (this.vx || 0)) * k; this.vz = (this.vz || 0) + (vz - (this.vz || 0)) * k; }
+            } else if (dt >= 0.5) { this.vx = 0; this.vz = 0; }
+            this.velX = cx; this.velZ = cz; this.velT = t0;
+            const sp = Math.hypot(this.vx || 0, this.vz || 0);
+            const L = sp > 8 ? Math.min(LEAD_MAX, sp * LEAD_S) : 0;
+            this.leadX = L ? this.vx / sp * L : 0; this.leadZ = L ? this.vz / sp * L : 0;
+        }
         this.view = view; this.fullFront = fullFront;
         // (scanned again when the camera has turned, and every second: what has been out of view long enough goes down)
         const turned = view ? (view.all !== this.lastAll || (!view.all && view.fx * this.lastFx + view.fz * this.lastFz < TURN_COS)) : !this.lastAll;

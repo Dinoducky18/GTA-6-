@@ -14,6 +14,7 @@ import { InstanceCuller } from '../../render/instcull.js';
 import { PBR_UNIFORMS } from '../../render/pbr.glsl.js';
 import { NightLights } from '../../render/nightlights.js';
 import { QUALITY } from '../../core/settings.js';
+import { MINI } from '../../core/edition.js';
 import { Decals, DECAL_RING } from '../decals.js';
 import { setDetailQuality, DETAIL } from './detail.js';
 
@@ -276,6 +277,9 @@ export class Post {
         const sp = g.state === 'playing' && g.mode === 'drive' && v ? Math.abs(v.speed || 0) : 0;
         const target = this.fx.motionFx && s.motionFx !== false && !reduced ? sstep(25, 70, sp) : 0;
         f.speed += (target - f.speed) * Math.min(1, dt * 3);
+        // (r15 polish) motion blur (Settings, Motion blur: 'auto' is on from Medium up in Full and Light, never in Mini):
+        // a shutter of half a frame, on while playing or watching a scene
+        { const mb = s.motionBlur === 'on' || (s.motionBlur !== 'off' && this.fx.mblur); f.mblur = mb && !MINI && !reduced && (g.state === 'playing' || g.state === 'switch') ? 0.5 : 0; }
         f.vignette = 0.15 + 0.13 * f.speed;
         f.aberration = 0.0065 * f.speed;
         f.drops = this.fx.drops && s.lensDrops !== false && !reduced && g.state === 'playing' ? sstep(0.55, 0.95, w.rain) * 0.9 : 0;

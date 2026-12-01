@@ -206,6 +206,21 @@ export class UI {
             row('Slow computer?', b, 'Very low, traffic and people at 30 %, soft-body cars off, automatic resolution off.');
         }
         {
+            // (r15 polish) one click for an even picture before a sharp one: a steady 30 frames a second (paced on whole
+            // screen refreshes), automatic resolution (it drops in heavy moments and comes back slowly), the cheap edge-adaptive
+            // upscale; motion between the physics steps is always drawn in between (interpolation is not a setting)
+            const b = this.button('Smoothness first', () => {
+                Object.assign(s, { fpsCap: 30, autoRes: true, upscaling: 'sharp' });
+                s.manual = s.manual || {};
+                for (const k of ['fpsCap', 'autoRes', 'upscaling']) s.manual[k] = true;
+                this.buildSettings();
+                this.changed('all');
+                this.message('Smoothness first: 30 frames a second, automatic resolution, sharp upscaling.', 4);
+            }, 'btn');
+            b.id = 'btn-smooth';
+            row('Smooth over sharp?', b, 'A steady 30 frames a second, automatic resolution and the edge-adaptive upscaler on. Everything can still be changed below.');
+        }
+        {
             const wrap = document.createElement('div');
             wrap.id = 'restartrow';
             wrap.className = 'restartrow' + (this.restartNeeded ? '' : ' hidden');
@@ -229,6 +244,7 @@ export class UI {
             'The world is drawn smaller and a sharp full-size picture is rebuilt from several frames; the text and the HUD stay at full size. Lower is faster. The frame floor tries a lower level before it takes world detail away.');
         row('Wet-road reflections', select('reflections', ['auto', 'planar', 'env'], ['By quality', 'The street mirrored', 'The sky only']));
         row('Speed effects', select('motionFx', [true, false], ['On: vignette and colour fringes at speed', 'Off']));
+        row('Motion blur', select('motionBlur', ['auto', 'on', 'off'], ['By quality (Medium and up)', 'On (light, from the camera\'s movement)', 'Off']));
         row('Rain on the lens', select('lensDrops', [true, false], ['On', 'Off']));
         row('Film grain', select('grain', [false, true], ['Off', 'On']));
         row('Draw distance', range('drawDistance', window.__NH_EDITION === 'mini' ? 150 : 300, 6000, 50, (v) => (v >= 1000 ? `${(v / 1000).toFixed(1)} km` : `${v} m`)));

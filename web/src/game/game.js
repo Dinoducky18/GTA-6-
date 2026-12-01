@@ -1573,7 +1573,18 @@ export class Game {
             if (A.setting !== this.eff.resScale) { A.setting = this.eff.resScale; A.ceiling = 9; A.hold = 30; A.goodFor = 0; }
             if (A.n < A.win.length) A.win[A.n++] = raw * 1000;
             A.t += raw;
-            if (A.t > 3 && A.n >= 20) {
+            // (r15 polish) a heavy moment is answered sooner: from one second into the window, checked every half second, a
+            // median under 55 % of the goal takes the step down now instead of at the end of the 3 s window (the way back up
+            // is unchanged: slow, after a long good spell, so the picture does not flicker between sizes)
+            let quick = false;
+            if (A.t > 1 && A.t <= 3 && A.n >= 10 && (A.qt = (A.qt || 0) + raw) > 0.5) {
+                A.qt = 0;
+                const m = Array.from(A.win.subarray(0, A.n)).sort((x, y) => x - y)[A.n >> 1];
+                const g0 = this.tuner ? Math.min(60, this.tuner.goalFps(this)) : this.settings.fpsCap > 0 ? Math.min(60, this.settings.fpsCap) : 60;
+                quick = 1000 / Math.max(1, m) < g0 * 0.55;
+            }
+            if ((A.t > 3 && A.n >= 20) || quick) {
+                A.qt = 0;
                 const ms = Array.from(A.win.subarray(0, A.n)).sort((x, y) => x - y)[A.n >> 1];
                 const fps = 1000 / Math.max(1, ms);
                 A.t = 0; A.n = 0;

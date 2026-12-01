@@ -54,7 +54,7 @@ export class CameraRig {
             if (want.y < gy) want.y = gy;
             this.pos.lerp(want, 1 - Math.exp(-25 * dt));
             this.cam.position.copy(this.pos);
-            this.cam.up.lerp(up, 0.15).normalize();
+            this.cam.up.lerp(up, 1 - Math.exp(-10 * dt)).normalize();      // (r15 polish: the same easing at any frame rate; was 0.15 a frame)
             // (_f holds fwd: the point ahead goes in a vector of its own, or the camera looked
             // at 26 times the aircraft's position, far off to one side)
             const look = _look.copy(g.position).addScaledVector(fwd, 25).addScaledVector(up, 2);
@@ -70,7 +70,7 @@ export class CameraRig {
             this.cam.position.copy(_v);
             _t.copy(_v).addScaledVector(fwd, this.lookBack ? -10 : 10);
             const up = _u.set(0, 1, 0).applyQuaternion(g.quaternion);
-            this.cam.up.lerp(up, 0.5).normalize();
+            this.cam.up.lerp(up, 1 - Math.exp(-40 * dt)).normalize();      // (r15 polish: frame-rate independent; was 0.5 a frame)
             this.cam.lookAt(_t);
             this.pos.copy(this.cam.position);
             this.fov = damp(this.fov, fixedFov + Math.min(14, speed * 0.25), 3, dt);
@@ -95,9 +95,10 @@ export class CameraRig {
             }
             let yaw = Math.atan2(hx, hz) + this.orbitYaw + (this.lookBack ? Math.PI : 0);
             const big = v.camDist || 6.2;
-            const dist = big + Math.min(4, speed * 0.05) + (air ? 8 : 0);
+            this.distK = damp(this.distK ?? Math.min(4, speed * 0.05), Math.min(4, speed * 0.05), 2, dt);      // (r15 polish: the pull-back with speed eases in and out)
+            const dist = big + this.distK + (air ? 8 : 0);
             const height = (v.camHeight || 2.0) + (air ? 2.5 : 0) + this.orbitPitch * dist * 0.8;
-            this.yaw = this.yaw + wrapAngle(yaw - this.yaw) * (1 - Math.exp(-(air ? 6 : 5) * dt));
+            this.yaw = this.yaw + wrapAngle(yaw - this.yaw) * (1 - Math.exp(-(air ? 6 : 4) * dt));      // (r15 polish: a gentler swing behind a turning car, 5 -> 4 a second)
             const tgt = _t.copy(g.position);
             tgt.y += air ? 1.5 : 1.1;
             const want = _v.set(tgt.x - Math.sin(this.yaw) * dist, tgt.y + height, tgt.z - Math.cos(this.yaw) * dist);
