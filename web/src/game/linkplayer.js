@@ -116,6 +116,11 @@ class SpotifyAdapter extends Adapter {
         host.className = 'lp-host';
         stage.appendChild(host);
         this.watchdog(25000, 'Spotify\'s player did not load (no network, or Spotify is blocked here).');
+        // the title: Spotify's official oEmbed (it allows any page to ask; only its "title" is used, as text)
+        if (typeof fetch === 'function') {
+            withTimeout(fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(this.link.url)}`, { credentials: 'omit', referrerPolicy: 'no-referrer' }).then((r) => (r.ok ? r.json() : null)), 8000)
+                .then((j) => { const t = j && typeof j.title === 'string' ? j.title.trim().slice(0, 120) : ''; if (t && !this.dead) { this.title = t; this.lp.titled(t); } }, () => {});
+        }
         withTimeout(spotifyApi(), 15000).then((api) => {
             if (this.dead) return;
             api.createController(host, { uri: this.link.uri, width: '100%', height: 152 }, (c) => {
@@ -248,8 +253,12 @@ class AudioAdapter extends Adapter {
         stage.appendChild(box);
         this.title = this.link.name || '';
         this.canVolume = true;
-        this.watchdog(20000, 'The audio file did not load (not found, blocked, or very slow).');
-        this.open(true);
+        this.watchdog(25000, 'The audio file did not load (not found, blocked, or very slow).');
+        // (does its server allow CORS? a quick question first - a failed CORS load of the file itself takes seconds)
+        if (typeof fetch !== 'function') { this.open(true); return; }
+        withTimeout(fetch(this.link.url, { method: 'HEAD', mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' }), 5000)
+            .then(() => true, (e) => (e && e.message === 'timeout' ? true : false))
+            .then((cors) => this.open(cors));
     }
     open(cors) {
         if (this.dead) return;
@@ -374,6 +383,13 @@ export class LinkPlayer {
         this.tok = 0;
         this.onPaste = (e) => this.paste(e);
         document.addEventListener('paste', this.onPaste);
+        // (a service's own script may leave a request it cancels unanswered when its player is removed: that
+        // "AbortError" just after a close is theirs and harmless, not the game's error to report)
+        this.tornAt = -1e9;
+        window.addEventListener('unhandledrejection', (ev) => {
+            const r = ev.reason;
+            if (r && r.name === 'AbortError' && performance.now() - this.tornAt < 8000) { ev.preventDefault(); ev.stopImmediatePropagation(); }
+        }, true);
         const A = game.audio;
         if (A) {
             const prev = A.onStation;
@@ -606,7 +622,7 @@ export class LinkPlayer {
     teardownPlayer() {
         this.tok++;
         clearInterval(this.iv); this.iv = 0;
-        if (this.ad) { this.ad.destroy(); this.ad = null; }
+        if (this.ad) { this.ad.destroy(); this.ad = null; this.tornAt = performance.now(); }
         if (this.ui) this.ui.stage.textContent = '';
     }
     get isOpen() { return !!this.ui; }

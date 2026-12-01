@@ -193,7 +193,7 @@ const radio = () => ev(() => { const A = window.__NH.audio; return { station: A.
 const snap = async (name) => { await page.screenshot({ path: path.join(shotDir, `${name}.png`) }); };
 // a synthetic paste (the same event the browser sends for Ctrl+V; used where the real clipboard is not wanted)
 const pasteEvent = (text) => ev((t) => { const dt = new DataTransfer(); dt.setData('text/plain', t); document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, text);
-const phoneOut = async (want) => { const o = await ev(() => window.__NH.phone.isOpen); if (o !== want) { await key('KeyT'); await until((w) => window.__NH.phone.isOpen === w, want, 20000); } };
+const phoneOut = async (want) => { const o = await ev(() => window.__NH.phone.isOpen); if (o !== want) { await ev(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }); await key('KeyT'); await until((w) => window.__NH.phone.isOpen === w, want, 20000); } };
 async function boot(mode) {
     ctx = await browser.newContext({ viewport: { width: 1100, height: 680 } });
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -374,7 +374,7 @@ try {
     await ev(() => { window.__NH.settings.music = 0.5; });
     // without CORS: plainly
     await ev((u) => window.__NH.linkPlayer.play(u, 'test'), `${AU}/nocors.wav`);
-    await soft(until(() => window.__NH.linkPlayer.info().playing, null, 15000));
+    await soft(until(() => window.__NH.linkPlayer.info().playing, null, 40000));
     ai = await info();
     check(ai.playing && !ai.routed && ai.cors === false && /plays plainly/.test(ai.msg), `an audio file without CORS plays plainly, and the card says why (${JSON.stringify({ p: ai.playing, routed: ai.routed, msg: ai.msg })})`);
     // a missing file
@@ -449,7 +449,7 @@ try {
     await boot('blocked');
     for (const [url, want] of [[`https://open.spotify.com/track/${SP}`, 'spotify'], [`https://youtu.be/${YT}`, 'youtube'], ['https://soundcloud.com/forss/flickermood', 'soundcloud'], ['https://audio.test/cors.wav', 'audio']]) {
         await ev((u) => window.__NH.linkPlayer.play(u, 'test'), url);
-        await page.waitForTimeout(want === 'audio' ? 3000 : 16500);
+        await soft(until(() => { const i = window.__NH.linkPlayer.info(); return i.state === 'error' || i.mode === 'embed'; }, null, 32000));
         const b = await info();
         log(`blocked ${want}: state ${b.state}, mode ${b.mode || '-'}, "${b.msg}"`);
         check(b.service === want && (b.state === 'error' || b.mode === 'embed') && (b.state !== 'error' || b.msg.length > 20), `${want} blocked: the card says it did not load, or shows the plain embed (${b.state}/${b.mode})`);

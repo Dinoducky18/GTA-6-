@@ -89,7 +89,6 @@ export function spotifyApp(game, phone) {
         line(s, 'Copy a link (Spotify, YouTube, YouTube Music, SoundCloud or an audio file) and press Ctrl+V, or paste it into the box.');
         const box = pasteBox(lp, s, () => setTimeout(() => { if (phone.isOpen) phone.render(); }, 60));
         box.input.dataset.act = 'linkbox';
-        requestAnimationFrame(() => { if (box.input.isConnected) box.input.focus({ preventScroll: true }); });
         line(s, 'Spotify: 30-second previews unless you are logged in to Spotify in this browser.');
         if (location.protocol === 'file:') line(s, FILE_HINT);
         const rec = recentLinks();
