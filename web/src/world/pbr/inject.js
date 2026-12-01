@@ -66,13 +66,20 @@ export const SURF_GLSL = /* glsl */`
     // turned with the uv, and the normal is turned back. Cells under 4 % of the weight are not read (with weights to the
     // sixth power most pixels read one cell, the borders two, only the corners three).
     uniform vec4 uAntiRep;
-    vec2 nhHexH(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+    // (a hash with no sine, the same pattern as the cars' carHash, and a quarter turn per cell: no trigonometry at all,
+    // which is most of the cost on a weak chip; quarter turns of a ground texture hide its repeats as well as any angle)
+    vec2 nhHexH(vec2 p) {
+        vec3 q = fract(vec3(p.xy, p.x + p.y) * 0.3183099 + 0.1) * 17.0;
+        float a = fract(q.x * q.y * q.z * (q.x + q.y + q.z));
+        return vec2(a, fract(a * 61.7 + q.x * 0.137));
+    }
     void nhHexTap(inout Surf acc, int layer, vec2 uv, vec2 dx, vec2 dy, vec2 vtx, float w) {
         if (w < 0.04) return;
         vec2 h = nhHexH(vtx);
-        float a = h.x * 6.2831853, ca = cos(a), sa = sin(a);
-        mat2 R = mat2(ca, sa, -sa, ca);
-        Surf s = surf(layer, R * uv + h * vec2(7.31, 5.17), R * dx, R * dy);
+        float k = floor(h.x * 4.0);
+        vec2 cs = k < 1.0 ? vec2(1.0, 0.0) : k < 2.0 ? vec2(0.0, 1.0) : k < 3.0 ? vec2(-1.0, 0.0) : vec2(0.0, -1.0);
+        mat2 R = mat2(cs.x, cs.y, -cs.y, cs.x);
+        Surf s = surf(layer, R * uv + vec2(h.y, fract(h.y * 7.31 + h.x)) * vec2(7.31, 5.17), R * dx, R * dy);
         s.n.xy = transpose(R) * s.n.xy;
         acc.c += s.c * w; acc.n += s.n * w; acc.r += s.r * w; acc.ao += s.ao * w;
     }
