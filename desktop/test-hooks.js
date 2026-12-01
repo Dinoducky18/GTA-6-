@@ -1,0 +1,190 @@
+// Test hooks for the automated Linux tests (desktop/test/run-tests.mjs). Loaded only when
+// SBS_TEST=1, and only packaged into the test build (build-app.mjs --test-hooks); the Windows
+// build does not contain this file. Each run does one step (SBS_TEST_STEP), prints one line
+// "SBS_TEST_RESULT {json}" and quits.
+'use strict';
+
+const { net, session } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+
+exports.install = ({ app, win, prefs, startEdition, showLauncher, SCHEME }) => {
+    const step = process.env.SBS_TEST_STEP || 'launcher';
+    const out = process.env.SBS_TEST_OUT || '';
+    const wc = win.webContents;
+    const t0 = process.getCreationTime ? process.getCreationTime() : Date.now();
+    const result = { step, ok: false, notes: [] };
+    let done = false;
+    const finish = (ok, extra) => {
+        if (done) return;
+        done = true;
+        Object.assign(result, extra || {}, { ok: !!ok });
+        console.log('SBS_TEST_RESULT ' + JSON.stringify(result));
+        try { session.defaultSession.flushStorageData(); } catch (e) { /* ignore */ }
+        setTimeout(() => app.quit(), 400);
+    };
+    const js = (code) => wc.executeJavaScript(code, true);
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const shot = async (name) => {
+        if (!out) return;
+        try { const img = await wc.capturePage(); fs.writeFileSync(path.join(out, name + '.png'), img.toPNG()); } catch (e) { result.notes.push('screenshot failed: ' + e.message); }
+    };
+    const waitFor = async (code, timeoutMs, every = 250) => {
+        const end = Date.now() + timeoutMs;
+        while (Date.now() < end) {
+            try { if (await js(code)) return true; } catch (e) { /* page changing */ }
+            await sleep(every);
+        }
+        return false;
+    };
+    const launcherLoaded = async () => {
+        const end = Date.now() + 60000;
+        while (Date.now() < end) {
+            if (wc.getURL().startsWith(`${SCHEME}://launcher/`)) {
+                try { if (await js("document.readyState === 'complete' && !!window.sbsLauncher && document.querySelectorAll('.ed.sel').length === 1")) return; } catch (e) { /* loading */ }
+            }
+            await sleep(100);
+        }
+        throw new Error('the launcher did not load');
+    };
+    const domReady = () => new Promise((resolve) => wc.once('dom-ready', resolve));
+    setTimeout(() => finish(false, { error: 'timeout' }), Number(process.env.SBS_TEST_TIMEOUT || 900000));
+
+    const run = async () => {
+        if (step === 'launcher') {
+            await launcherLoaded();
+            const ok = await waitFor("document.querySelectorAll('.ed').length === 3 && !!document.querySelector('.ed.sel')", 15000);
+            const info = await js(`({ title: document.querySelector('h1').textContent, eds: [...document.querySelectorAll('.ed')].map((b) => ({ ed: b.dataset.ed, disabled: b.disabled, hint: b.querySelector('.hint').textContent, size: b.querySelector('.size').textContent })), selected: document.querySelector('.ed.sel') && document.querySelector('.ed.sel').dataset.ed, bridge: typeof window.sbsLauncher, node: typeof require + '/' + typeof process })`);
+            await shot('launcher');
+            return finish(ok && info.title === 'SBS - Sandbox Simulator' && info.node === 'undefined/undefined', { info, launcherMs: Date.now() - t0 });
+        }
+        if (step.startsWith('start:')) {
+            // Pick the edition on the launcher and press Play (the real path through the bridge).
+            const ed = step.split(':')[1];
+            await launcherLoaded();
+            const launcherMs = Date.now() - t0;
+            await js(`document.querySelector('.ed[data-ed="${ed}"]').click(); document.getElementById('auto').checked = ${process.env.SBS_TEST_AUTO === '1'}; true`);
+            const tPlay = Date.now();
+            await js("document.getElementById('play').click(); true");
+            const ok = await waitFor("!!(window.__NH && window.__NH.state === 'title')", Number(process.env.SBS_TEST_TITLE_TIMEOUT || 600000), 200);
+            const titleMs = Date.now() - tPlay;
+            const info = ok ? await js(`({ url: location.href, state: window.__NH.state, webgl2: !!document.createElement('canvas').getContext('webgl2'), renderer: (() => { try { const g = document.createElement('canvas').getContext('webgl2'); const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER); } catch (e) { return String(e); } })(), node: typeof require + '/' + typeof process, desktopBridge: typeof window.sbsDesktop, launcherBridge: typeof window.sbsLauncher })`) : { url: wc.getURL() };
+            // A save marker in this edition's storage (localStorage and IndexedDB), checked after a relaunch.
+            const token = process.env.SBS_TEST_TOKEN || '';
+            if (ok && token) {
+                info.wrote = await js(`new Promise((res) => { localStorage.setItem('sbs.desktopTest', ${JSON.stringify(token)});
+                    const r = indexedDB.open('sbs-desktop-test', 1);
+                    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+                    r.onsuccess = () => { const tx = r.result.transaction('kv', 'readwrite'); tx.objectStore('kv').put(${JSON.stringify(token)}, 'token'); tx.oncomplete = () => { r.result.close(); res(true); }; tx.onerror = () => res(false); };
+                    r.onerror = () => res(false); })`);
+                info.gameSettingsSaved = await js("localStorage.getItem('sbs.settings.v1') !== null");
+            }
+            await shot('title-' + ed);
+            return finish(ok, { edition: ed, launcherMs, titleMs, totalMs: Date.now() - t0, info });
+        }
+        if (step === 'check' || step.startsWith('check:')) {
+            // Read the markers back after a relaunch, one edition at a time (each its own origin).
+            await launcherLoaded();
+            const expect = JSON.parse(process.env.SBS_TEST_EXPECT || '{}');
+            const got = {};
+            for (const ed of Object.keys(expect)) {
+                const ready = domReady();
+                startEdition(ed);
+                await ready;
+                got[ed] = await js(`new Promise((res) => { const ls = localStorage.getItem('sbs.desktopTest');
+                    const r = indexedDB.open('sbs-desktop-test', 1);
+                    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+                    r.onsuccess = () => { try { const q = r.result.transaction('kv').objectStore('kv').get('token'); q.onsuccess = () => res({ ls, idb: q.result || null, origin: location.origin }); q.onerror = () => res({ ls, idb: null }); } catch (e) { res({ ls, idb: null, err: String(e) }); } };
+                    r.onerror = () => res({ ls, idb: null }); })`);
+            }
+            const ok = Object.keys(expect).every((ed) => got[ed] && got[ed].ls === expect[ed] && got[ed].idb === expect[ed]);
+            return finish(ok, { expect, got });
+        }
+        if (step.startsWith('nav:')) {
+            const ed = step.split(':')[1];
+            await launcherLoaded();
+            const ready = domReady();
+            startEdition(ed);
+            await ready;
+            const before = wc.getURL();
+            const checks = {};
+            checks.node = await js('typeof require + "/" + typeof process + "/" + typeof window.sbsLauncher');
+            await js(`(() => { const a = document.createElement('a'); a.href = 'https://example.com/link'; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); return true; })()`);
+            await js(`(() => { const a = document.createElement('a'); a.href = 'https://example.com/same-window'; document.body.appendChild(a); a.click(); a.remove(); return true; })()`);
+            await sleep(500);
+            checks.windowOpen = await js(`(() => { try { const w = window.open('https://example.com/popup'); return w === null ? 'null' : 'opened'; } catch (e) { return 'threw'; } })()`);
+            await js(`setTimeout(() => { location.href = 'https://example.com/location'; }, 0); true`);
+            await sleep(1500);
+            checks.fileNav = await js(`(() => { setTimeout(() => { location.href = 'file:///etc/passwd'; }, 0); return true; })()`);
+            await sleep(1000);
+            checks.fetchRemote = await js(`fetch('https://example.com/').then(() => 'allowed', (e) => 'blocked')`);
+            checks.badFrame = await js(`new Promise((res) => { const f = document.createElement('iframe'); f.src = 'https://example.com/frame'; document.body.appendChild(f); setTimeout(() => { let s; try { s = f.contentWindow.location.href; } catch (e) { s = 'cross-origin'; } f.remove(); res(s); }, 1500); })`);
+            checks.protoOk = await js(`fetch('/index.html', { method: 'HEAD' }).then((r) => r.status + ' ' + r.headers.get('content-type'))`);
+            checks.protoMissing = await js(`fetch('/secret.txt').then((r) => r.status)`);
+            checks.protoTraversal = await js(`fetch('/..%2f..%2fmain.js').then((r) => r.status)`);
+            checks.otherOrigin = await js(`fetch('app://launcher/launcher.js').then((r) => 'read ' + r.status, () => 'blocked')`);
+            // DevTools: the keys and the call both do nothing.
+            for (const k of [{ keyCode: 'I', modifiers: ['control', 'shift'] }, { keyCode: 'F12', modifiers: [] }]) {
+                wc.sendInputEvent({ type: 'keyDown', ...k }); wc.sendInputEvent({ type: 'keyUp', ...k });
+            }
+            await sleep(300);
+            try { wc.openDevTools(); } catch (e) { /* refused */ }
+            await sleep(800);
+            checks.devTools = wc.isDevToolsOpened() ? 'opened' : 'closed';
+            const after = wc.getURL();
+            checks.urlBefore = before; checks.urlAfter = after;
+            const ok = after === before && checks.node === 'undefined/undefined/undefined' && checks.windowOpen === 'null' && checks.fetchRemote === 'blocked'
+                && checks.badFrame !== 'https://example.com/frame' && /^200 text\/html/.test(checks.protoOk) && checks.protoMissing === 404 && checks.protoTraversal === 404
+                && checks.otherOrigin === 'blocked' && checks.devTools === 'closed';
+            return finish(ok, { checks });
+        }
+        if (step === 'protocol') {
+            await launcherLoaded();
+            const urls = ['app://launcher/', 'app://launcher/launcher.js', 'app://mini/', 'app://mini/index.html', 'app://launcher/../main.js', 'app://launcher/%2e%2e/main.js', 'app://launcher/..%2fmain.js', 'app://mini/../preload.js', 'app://evil/', 'app://full/other.html', 'app://launcher/%2e%2e%2fgame%2fcsp.json'];
+            const res = {};
+            for (const u of urls) {
+                try { const r = await net.fetch(u); res[u] = { status: r.status, type: r.headers.get('content-type'), csp: (r.headers.get('content-security-policy') || '').slice(0, 60) }; await r.arrayBuffer(); } catch (e) { res[u] = { error: e.message }; }
+            }
+            const expect200 = ['app://launcher/', 'app://launcher/launcher.js', 'app://mini/', 'app://mini/index.html'];
+            const ok = urls.every((u) => (expect200.includes(u) ? res[u].status === 200 : res[u].status === 404 || !!res[u].error)) && /script-src/.test(res['app://mini/'].csp || '');
+            return finish(ok, { res });
+        }
+        if (step === 'jit') {
+            await launcherLoaded();
+            const ms = await js(`(() => { const t = performance.now(); let s = 0; for (let i = 0; i < 30000000; i++) { s = (s + Math.imul(i, 2654435761) ^ (s >>> 3)) | 0; } const d = performance.now() - t; return [d, s]; })()`);
+            return finish(true, { loopMs: Math.round(ms[0]), argv: process.argv.slice(1).join(' ') });
+        }
+        if (step.startsWith('autostart:')) {
+            const ed = step.split(':')[1];
+            await launcherLoaded();
+            const end = Date.now() + 10000;
+            while (Date.now() < end && !wc.getURL().startsWith(`${SCHEME}://${ed}/`)) await sleep(100);
+            const url = wc.getURL();
+            return finish(url.startsWith(`${SCHEME}://${ed}/`), { url, prefs: { edition: prefs.edition, autoStart: prefs.autoStart } });
+        }
+        if (step === 'bounds-set') {
+            await launcherLoaded();
+            win.setBounds({ x: 60, y: 50, width: 1000, height: 640 });
+            await sleep(1200);
+            return finish(true, { bounds: win.getBounds() });
+        }
+        if (step === 'bounds-check') {
+            await launcherLoaded();
+            const b = win.getBounds();
+            return finish(b.width === 1000 && b.height === 640, { bounds: b, saved: prefs.bounds });
+        }
+        if (step === 'fullscreen') {
+            await launcherLoaded();
+            win.focus(); wc.focus();
+            wc.sendInputEvent({ type: 'keyDown', keyCode: 'F11' }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'F11' });
+            await sleep(1500);
+            const fs1 = win.isFullScreen();
+            wc.sendInputEvent({ type: 'keyDown', keyCode: 'F11' }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'F11' });
+            await sleep(1500);
+            const fs2 = win.isFullScreen();
+            return finish(fs1 && !fs2, { afterFirstF11: fs1, afterSecondF11: fs2, menuBar: win.isMenuBarVisible() });
+        }
+        finish(false, { error: 'unknown step' });
+    };
+    run().catch((e) => finish(false, { error: String(e && e.stack || e) }));
+};

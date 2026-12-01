@@ -1,0 +1,24 @@
+// SBS - Sandbox Simulator, desktop edition: the bridge between the pages and the app.
+// Runs sandboxed with context isolation: the pages get only the few calls below, never Node
+// or Electron themselves. The main process checks which page is asking before it acts.
+'use strict';
+
+const { contextBridge, ipcRenderer } = require('electron');
+
+const isLauncher = location.protocol === 'app:' && location.hostname === 'launcher';
+
+if (isLauncher) {
+    contextBridge.exposeInMainWorld('sbsLauncher', {
+        info: () => ipcRenderer.invoke('sbs:launcher-info'),
+        start: (edition, autoStart) => ipcRenderer.invoke('sbs:start', String(edition), !!autoStart),
+        setAutoStart: (on) => ipcRenderer.invoke('sbs:set-auto-start', !!on),
+        openExternal: (url) => ipcRenderer.invoke('sbs:open-external', String(url)),
+    });
+} else if (location.protocol === 'app:') {
+    // In the game: a way back to the launcher (also Ctrl+Shift+L) and to full screen (also F11).
+    contextBridge.exposeInMainWorld('sbsDesktop', {
+        app: 'SBS - Sandbox Simulator',
+        backToLauncher: () => ipcRenderer.send('sbs:back-to-launcher'),
+        toggleFullScreen: () => ipcRenderer.send('sbs:toggle-fullscreen'),
+    });
+}
