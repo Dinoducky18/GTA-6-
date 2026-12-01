@@ -234,7 +234,9 @@ const rig = (opts = {}) => {
 };
 {
     const R = rig();
-    check(R.sp.voices.length === 3 && !R.sp.voices.some((v) => !v.localService), 'only voices on the device are used', R.sp.voices.map((v) => v.name));
+    // (round 18: every voice the browser has while online, the device's own when offline)
+    check(R.sp.voices.length === 4, 'online, every English voice is used', R.sp.voices.map((v) => v.name));
+    { const off = new Speech(R.A, { synth: { getVoices: () => R.synth.getVoices() }, Utterance: function () {}, online: false }); check(off.voices.length === 3 && !off.voices.some((v) => !v.localService), 'offline, only voices on the device are used', off.voices.map((v) => v.name)); off.dispose(); }
     check(R.synth.added === 1, 'one listener for the voice list', R.synth.added);
     // volume: Voices x Sound x 1.15 for a line with no place
     R.sp.say('Volume check.', { kind: 'story', who: 'odile' }); R.step(2);

@@ -2211,6 +2211,17 @@ physics, so the session holds 60 by hand since, and the table is that run.)
 
 ## Sound
 
+**Round 18 (steadier sound, more voices).** The sound now asks the browser for a 60 ms output buffer
+(Settings, Sound, *Sound buffer*: Stable, Extra stable for a busy or weak computer, or Low latency, the
+old 10 ms); with the old one a busy moment ran it dry and the sound chopped. Short sounds at a place have a
+ceiling per quality level, fewer voices get HRTF panning, and when the browser reports that the sound
+could not keep up, HRTF goes and the ceiling falls until it is steady again (`audio/audio.js` watchStrain).
+Every speaker keeps a voice of their own: all the browser's voices are used (online ones while online),
+townsfolk are spread over them by a key of their own, and the main characters have fixed, clearly different
+pitches and rates (`audio/speech.js`). Tests: `web/test/audio_stability.mjs`, `web/test/voices.test.mjs`.
+Crash cars (soft bodies) are at most 100 nodes and 600 beams (`physics/softbody_vehicle.js`,
+`web/test/softbody_budget.test.mjs`). See REPORT-sbs-r18-fixes.md.
+
 Everything heard is computed by the page while it plays. There are still no audio
 files (the file has to work offline), but the sounds are no longer bare oscillators:
 

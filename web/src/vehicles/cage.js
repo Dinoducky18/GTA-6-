@@ -335,6 +335,9 @@ export function flushSoftCages(first = null, verts = SKIN_SLICE) {
 }
 
 // One slice of a car's pass: returns what is left of the vertex allowance.
+// (round 18) the furthest a cage node may move the mesh, metres: more than the deepest crush of a 110 km/h crash
+const MAX_NODE_OFF = 1.6;
+
 function skinStep(car, verts) {
     const sb = car.softBind, h = sb.want, d = sb.delta, moved = sb.moved, words = sb.words;
     const diff = sb.diff || (sb.diff = new Float32Array(d.length));
@@ -356,7 +359,14 @@ function skinStep(car, verts) {
         moved.fill(0); diff.fill(0);
         let any = false;
         for (let i = 0, n = d.length / 3; i < n; i++) {
-            const o = i * 3, x = cage[o] - rest[o], y = cage[o + 1] - rest[o + 1], z = cage[o + 2] - rest[o + 2];
+            const o = i * 3;
+            let x = cage[o] - rest[o], y = cage[o + 1] - rest[o + 1], z = cage[o + 2] - rest[o + 2];
+            // (round 18: a cage node flung by a blast, or a broken value, drew the black body out into a long
+            // dark spike or a triangle across the view: a node's own movement is never more than MAX_NODE_OFF,
+            // and a value that is not a number is no movement)
+            if (!(x === x && y === y && z === z) || !Number.isFinite(x + y + z)) { x = 0; y = 0; z = 0; }
+            const ln = Math.hypot(x, y, z);
+            if (ln > MAX_NODE_OFF) { const k = MAX_NODE_OFF / ln; x *= k; y *= k; z *= k; }
             // (a node that has not moved far enough yet keeps its old place: its small steps add up until they count)
             if (Math.abs(x - d[o]) > SKIN_EPS || Math.abs(y - d[o + 1]) > SKIN_EPS || Math.abs(z - d[o + 2]) > SKIN_EPS) {
                 diff[o] = x - d[o]; diff[o + 1] = y - d[o + 1]; diff[o + 2] = z - d[o + 2];

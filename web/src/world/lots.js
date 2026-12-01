@@ -746,7 +746,9 @@ export function populate(plan, seed, opts = {}) {
         const hgt = style === FAC.BRICK_BROWN ? 3.6 * rng.int(2, 5) : rng.float(9, 16);
         const b = box(r.cx, r.cz, w, dd, g, hgt, style, 0, { tint: rng.float(0.75, 1.1) });
         if (style === FAC.METAL_SHED) {
-            gable(r.cx, r.cz, w + 0.3, dd + 0.3, g + hgt, Math.min(w, dd) * 0.12, w > dd ? 0 : Math.PI / 2, rng.pick([0x7c858c, 0x5e6e78, 0x8a8d84]));
+            // (round 18: a gable turned a quarter takes its width along z: the two sizes swapped with it, or the roof
+            // overhung the walls by the difference, the owner's flat grey slabs floating above the buildings)
+            gable(r.cx, r.cz, w > dd ? w + 0.3 : dd + 0.3, w > dd ? dd + 0.3 : w + 0.3, g + hgt, Math.min(w, dd) * 0.12, w > dd ? 0 : Math.PI / 2, rng.pick([0x7c858c, 0x5e6e78, 0x8a8d84]));
             // a ridge vent along the roof and two ventilator housings on it, by the shed's own numbers (not the lot's random stream)
             const ry = g + hgt + Math.min(w, dd) * 0.12 - 0.15, along = w > dd, len = (along ? w : dd) * 0.6;
             plain(r.cx, ry, r.cz, along ? len : 0.7, 0.6, along ? 0.7 : len, 0x6a7178);
@@ -807,7 +809,8 @@ export function populate(plan, seed, opts = {}) {
         const hgt = floors * 3.1 + 0.4;
         box(x, z, w, dd, g, hgt, style, 0, { tint: rng.float(0.85, 1.12) });
         if (style !== FAC.MODERN && rng.chance(0.8)) {
-            gable(x, z, w + 0.8, dd + 0.8, g + hgt, rng.float(2.4, 3.6), w > dd ? 0 : Math.PI / 2, rng.pick([0xa0482e, 0x8c3b2b, 0x5d5f63, 0x6b4a36, 0x3f4a55]));
+            gable(x, z, (w > dd ? w : dd) + 0.8, (w > dd ? dd : w) + 0.8, g + hgt, rng.float(2.4, 3.6), w > dd ? 0 : Math.PI / 2,      // (round 18: sizes swapped with the turn)
+                rng.pick([0xa0482e, 0x8c3b2b, 0x5d5f63, 0x6b4a36, 0x3f4a55]));
         } else {
             plain(x, g + hgt - 0.3, z, w + 0.6, 0.35, dd + 0.6, 0xeeeeea);
             if (rng.chance(0.5)) box(x + w * 0.2, z + dd * 0.1, w * 0.5, dd * 0.6, g + hgt, 3.0, style, 0, { bury: 0.3, collide: false });
@@ -863,7 +866,14 @@ export function populate(plan, seed, opts = {}) {
             box(r.cx, r.cz, w, dd, g, hgt, style, 0, { tint: rng.float(0.7, 1.05) });
             // Saw-tooth roof lights.
             const n = Math.floor(w / 8);
-            for (let k = 0; k < n; k++) gable(r.cx - w / 2 + (k + 0.5) * (w / n), r.cz, w / n, dd, g + hgt, 2.2, Math.PI / 2, 0x6f7377);
+            // (round 18: each tooth spans its share of the width along x and the whole depth along z, its ridge along z:
+            // turned a quarter, they stuck out past the end walls by the depth, as flat grey slabs over the walls)
+            for (let k = 0; k < n; k++) gable(r.cx - w / 2 + (k + 0.5) * (w / n), r.cz, w / n, dd, g + hgt, 2.2, 0, 0x6f7377);
+            // (round 18) a parapet round the roof, so the teeth stand inside a wall top, not on a bare edge
+            { const pc = 0x6a6660, py = g + hgt - 0.05, ph = 0.9, pt = 0.3;
+                const A = { asIs: true };
+                plain(r.cx, py, r.cz - dd / 2 + pt / 2, w, ph, pt, pc, A); plain(r.cx, py, r.cz + dd / 2 - pt / 2, w, ph, pt, pc, A);
+                plain(r.cx - w / 2 + pt / 2, py, r.cz, pt, ph, dd, pc, A); plain(r.cx + w / 2 - pt / 2, py, r.cz, pt, ph, dd, pc, A); }
             if (rng.chance(0.4)) cyl(r.cx + w / 2 - 3, g, r.cz - dd / 2 + 3, rng.float(1.0, 1.8), hgt + rng.float(10, 25), 0x8a6a5a, { kind: 4 });
             if (rng.chance(0.4)) {
                 const faces = roadFaces(r);
@@ -937,7 +947,7 @@ export function populate(plan, seed, opts = {}) {
             const w = rng.float(7, 10), dd = rng.float(6, 8);
             const g = minH(x - w / 2, z - dd / 2, x + w / 2, z + dd / 2);
             box(x, z, w, dd, g, 3.2, FAC.WOOD, 0, { tint: rng.float(0.8, 1.1) });
-            gable(x, z, w + 1, dd + 1, g + 3.2, 2.6, w > dd ? 0 : Math.PI / 2, 0x4a3a2c);
+            gable(x, z, (w > dd ? w : dd) + 1, (w > dd ? dd : w) + 1, g + 3.2, 2.6, w > dd ? 0 : Math.PI / 2, 0x4a3a2c);      // (round 18: sizes swapped with the turn)
             if (rng.chance(0.6)) parkedCar(x + w / 2 + 3, z, Math.PI / 2, rng.pick(['pickup', 'suv']));
         }
     }
@@ -1437,12 +1447,14 @@ export function populate(plan, seed, opts = {}) {
             if (M) {
                 const T = { [MLC.PARK]: 'grass', [MLC.SPORT]: 'grass', [MLC.CEMETERY]: 'lawn', [MLC.GOLF]: 'fairway', [MLC.BEACH]: 'sand', [MLC.PORT]: 'concrete', [MLC.PAVED]: 'apron', [MLC.WOOD]: 'forest' };
                 const DENSE = new Set(['towers', 'midtown', 'deco', 'port']);
+                const PAVED_KINDS = new Set(['downtown', 'blocks', 'old', 'industry', 'foundry', 'docks', 'civic', 'airport', 'airfield']);
                 for (let j = 0; j < M.H; j++) {
                     let i = 0;
                     while (i < M.W) {
                         const k = j * M.W + i, v = M.lab[k];
                         let type = T[v];
-                        if (v === MLC.LAND) { const d = M.dist[k]; type = d !== 255 && DENSE.has(DISTRICTS[d].kind) ? 'plaza' : 'lawn'; }
+                        // (round 18: shops, offices and works sit on paving and car parks, not on lawn; only homes keep gardens)
+                        if (v === MLC.LAND) { const d = M.dist[k], dk = d !== 255 ? DISTRICTS[d].kind : ''; type = DENSE.has(dk) ? 'plaza' : PAVED_KINDS.has(dk) ? (hash2(i >> 3, j >> 3, 77) < 0.55 ? 'concrete' : 'apron') : 'lawn'; }
                         let n = 1;
                         while (i + n < M.W && M.lab[k + n] === v && (v !== MLC.LAND || M.dist[k + n] === M.dist[k])) n++;
                         if (type) allGrounds.push({ x0: M.x0 + i * M.cell, z0: M.z0 + j * M.cell, x1: M.x0 + (i + n) * M.cell, z1: M.z0 + (j + 1) * M.cell, type });

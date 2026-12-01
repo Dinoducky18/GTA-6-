@@ -51,10 +51,14 @@ export function paintSplat(plan, content, zones, size = 2048) {
             const pine = zones.veg(x, z, 0), dryVeg = zones.veg(x, z, 1), broad = zones.veg(x, z, 2);
             const n = fbm2(x / 60, z / 60, 3, 5), n2 = fbm2(x / 23, z / 23, 2, 9);
             let dry = 0, forest = 0, sand = 0, gravel = 0, dirt = 0, desert = 0;
-            if (zc === ZONE.INDUSTRIAL) { dirt = 0.55 + 0.4 * smoothstep(-0.2, 0.3, n); gravel = 1 - dirt; }
-            else if (zc === ZONE.CENTRE) dry = smoothstep(0.25, 0.5, n) * 0.4;
-            else if (zc === ZONE.OLD) dry = smoothstep(0.15, 0.5, n) * 0.6;
-            else if (zc === ZONE.RESIDENTIAL) dry = smoothstep(0.2, 0.45, n) * 0.8;
+            // (round 18) made ground between and round the lots in town: concrete, paving and cobbles (channel C).
+            // Before, whatever no lot covered in the centre, the old town and the blocks was the leftover lawn: the
+            // owner's big flat green lots right next to buildings
+            let conc = 0, pave = 0, cob = 0;
+            if (zc === ZONE.INDUSTRIAL) { dirt = 0.55 + 0.4 * smoothstep(-0.2, 0.3, n); gravel = 1 - dirt; conc = 0.35 * smoothstep(-0.1, 0.35, n2); dirt *= 1 - conc; gravel *= 1 - conc; }
+            else if (zc === ZONE.CENTRE) { conc = 0.5 + 0.3 * smoothstep(-0.2, 0.3, n2); pave = 1 - conc - 0.08; dry = 0.08 * smoothstep(0.35, 0.6, n); }
+            else if (zc === ZONE.OLD) { cob = 0.35 + 0.25 * smoothstep(-0.1, 0.3, n2); conc = 0.45; dry = Math.max(0, 1 - cob - conc) * smoothstep(0.15, 0.5, n); }
+            else if (zc === ZONE.RESIDENTIAL) { conc = 0.4 * smoothstep(-0.05, 0.3, n2); dry = smoothstep(0.2, 0.45, n) * 0.8 * (1 - conc); }
             else if (zc === ZONE.SUBURB) dry = smoothstep(0.3, 0.55, n) * 0.5;
             else if (zc === ZONE.FARM) dry = 0.3 + 0.4 * smoothstep(-0.1, 0.4, n);
             else dry = 0.35 + 0.5 * smoothstep(-0.1, 0.4, n);
@@ -84,7 +88,7 @@ export function paintSplat(plan, content, zones, size = 2048) {
             const k = (j * w + i) * 4;
             imgs[0].data[k] = dry * 255; imgs[0].data[k + 1] = forest * 255; imgs[0].data[k + 2] = sand * 255; imgs[0].data[k + 3] = 255;
             imgs[1].data[k] = gravel * 255; imgs[1].data[k + 1] = dirt * 255; imgs[1].data[k + 2] = desert * 255; imgs[1].data[k + 3] = 255;
-            imgs[2].data[k + 3] = 255;
+            imgs[2].data[k] = conc * 255; imgs[2].data[k + 1] = pave * 255; imgs[2].data[k + 2] = cob * 255; imgs[2].data[k + 3] = 255;
         }
     }
     const out = [];

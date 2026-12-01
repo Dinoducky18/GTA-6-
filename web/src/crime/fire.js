@@ -510,7 +510,7 @@ export class Fire {
         car.vel.y += 5.5; car.angVel.set((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 4);
         if (car.awake === false) car.awake = true;
         if (fx) {
-            fx.flash(P.x, P.y + 0.6, P.z, 0, 1, 0, 5);
+            (fx.blastFlash ? fx.blastFlash(P.x, P.y + 1.0, P.z, 5) : fx.flash(P.x, P.y + 0.6, P.z, 0, 1, 0, 1));      // (round 18: not a 9 m beam)
             fx.burst(P.x, P.y + 0.5, P.z, 0, 1, 0, 26, 0xffb040, 14, 0.09, 9.8, 0.9, 1);
             fx.burst(P.x, P.y + 0.5, P.z, 0, 1, 0, 16, 0x2a2622, 9, 0.12, 9.8, 1.2, 1);
         }

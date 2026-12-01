@@ -15,6 +15,7 @@
 // the player a few times a second; nothing here runs per person per frame.
 
 import { Dialogue, personaOf, AGE_OF, PERSONAS } from './dialogue.js';
+import { voiceKey } from '../audio/speech.js';
 import { momentOf, doingOf } from './dialogue_ctx.js';
 import { CharVoice } from './charvoice.js';
 
@@ -104,7 +105,7 @@ export class VoiceLines {
         const persona = personaOf(p.look, p.slot), W = WAYS[list] || WAYS.bumped;
         const text = this.D.line(`ped.${list}`, momentOf(g, { x: p.x, z: p.z, p: persona }), `ped${p.slot}`);
         if (!text) return null;
-        return sp.say(text, { kind: W.kind, who: `ped${p.slot}`, female: !!(p.look && p.look.female), pitch: p.look && p.look.voice, at: { x: p.x, y: p.y || 0, z: p.z }, actor: p, delay, emo: W.emo, mood: W.mood, age: AGE_OF[persona] });
+        return sp.say(text, { kind: W.kind, who: voiceKey(p), female: !!(p.look && p.look.female), pitch: p.look && p.look.voice, at: { x: p.x, y: p.y || 0, z: p.z }, actor: p, delay, emo: W.emo, mood: W.mood, age: AGE_OF[persona] });
     }
     nearestSays(x, z, r, list, delay) {
         const p = this.nearest(x, z, r);

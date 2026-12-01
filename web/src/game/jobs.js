@@ -37,6 +37,7 @@ import { setPartOpen } from '../vehicles/carparts.js';
 import { Hitch, WaterJet, Patrols, Hostiles, Marks, Pursuit } from './jobkit.js';
 import { Encounters } from './encounters.js';
 import { jobSelfTest } from './jobtests.js';
+import { voiceKey } from '../audio/speech.js';
 
 export const JOBS = {
     tow: { name: 'tow truck', title: 'TOW TRUCK', vehicle: 'wrecker', also: [], hint: 'start a tow shift', reward: 'damage to a towed car costs half as much' },
@@ -973,7 +974,7 @@ class TaxiRun extends Run {
         if (!sp) return;
         this.stage = 'pickup'; this.spot = sp; this.fare = null;
         const p = J.map.person(sp.x, sp.z, 40);
-        if (p) { p.mode = 'idle'; p.idle = 1e9; p.wave = 1; this.fare = p; this.female = !!(p.look && p.look.female); this.pitch = p.look && p.look.voice; }
+        if (p) { p.mode = 'idle'; p.idle = 1e9; p.wave = 1; this.fare = p; this.female = !!(p.look && p.look.female); this.pitch = p.look && p.look.voice; this.fareKey = voiceKey(p, 'fare'); }
         c.time = 0; c.limit = Math.round((40 + sp.dist / 8) * J.tight(c.level));
         c.target = p || sp; c.label = 'Fare'; c.what = 'taxi: pick up the fare here';
         J.act.placeFare(c.target);
@@ -1008,7 +1009,7 @@ class TaxiRun extends Run {
                 c.time = 0; c.limit = Math.round((30 + to.dist / 10) * J.tight(c.level));
                 this.par = c.limit;
                 J.act.placeFare(to);
-                J.sayDeck('job.taxiAsk', { female: this.female, pitch: this.pitch, who: 'fare', at: vp, name: 'Fare', prefix: `${this.where(to)}, ` }, { nocap: true });
+                J.sayDeck('job.taxiAsk', { female: this.female, pitch: this.pitch, who: this.fareKey || 'fare', at: vp, name: 'Fare', prefix: `${this.where(to)}, ` }, { nocap: true });
                 this.chatT = 12 + J.rng.next() * 10; this.chatN = 0;
             }
         } else {
@@ -1023,10 +1024,10 @@ class TaxiRun extends Run {
                 if (this.jolt > 9) this.smooth -= (this.jolt - 9) * 1.6 * dt;
             }
             this.smooth = Math.max(0, this.smooth);
-            if (this.smooth <= 0 && !this.fed) { this.fed = true; J.sayDeck('job.taxiRough', { female: this.female, pitch: this.pitch, who: 'fare', at: vp, name: 'Fare', emo: 'angry' }); }
+            if (this.smooth <= 0 && !this.fed) { this.fed = true; J.sayDeck('job.taxiRough', { female: this.female, pitch: this.pitch, who: this.fareKey || 'fare', at: vp, name: 'Fare', emo: 'angry' }); }
             // the fare talks on the way, now and then, when the ride is smooth enough to talk through
             this.chatT -= dt;
-            if (this.chatT <= 0 && this.smooth > 40 && this.chatN < 2) { this.chatN++; this.chatT = 20 + J.rng.next() * 15; J.sayDeck('taxi.chat', { female: this.female, pitch: this.pitch, who: 'fare', at: vp, name: 'Fare', chat: true }); }
+            if (this.chatT <= 0 && this.smooth > 40 && this.chatN < 2) { this.chatN++; this.chatT = 20 + J.rng.next() * 15; J.sayDeck('taxi.chat', { female: this.female, pitch: this.pitch, who: this.fareKey || 'fare', at: vp, name: 'Fare', chat: true }); }
             if (stoppedBy(v, c.target, 8, 2) && g.vehicle === v) {
                 if (sq) sq.fare(v, false);
                 const fare = (25 + this.rideDist * 0.05) * (v.kind === 'taxi' ? 1.25 : 1);
@@ -1035,7 +1036,7 @@ class TaxiRun extends Run {
                 if (J.perk('taxi')) tip *= 2;
                 tip = Math.round(tip);
                 this.fed = false;
-                J.sayDeck(this.smooth > 35 ? 'job.taxiThanks' : 'job.taxiNoTip', { female: this.female, pitch: this.pitch, who: 'fare', at: vp, name: 'Fare', secs: 2.5 });
+                J.sayDeck(this.smooth > 35 ? 'job.taxiThanks' : 'job.taxiNoTip', { female: this.female, pitch: this.pitch, who: this.fareKey || 'fare', at: vp, name: 'Fare', secs: 2.5 });
                 J.levelDone(c, fare + tip, `Fare $${Math.round(fare)}${tip ? ` and a tip of $${tip}` : ', no tip'}`);
                 this.next();
             }

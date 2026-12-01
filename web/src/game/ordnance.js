@@ -567,7 +567,7 @@ export class Ordnance {
         // the light and the flash: the destruction's one lamp (no new light), bright sprites
         if (W) {
             if (dist < 300) {
-                W.fx.flash(x, y + 0.3, z, 0, 1, 0, Math.min(6, R * 0.45), 0.09);
+                W.fx.blastFlash(x, y + 0.6, z, Math.min(6, R * 0.45), 0.09);      // (round 18: round, not a beam)
                 if (MINI_ED) { /* (round 15: the Mini edition's explosion is the flash alone - no fireball, smoke or sparks) */ } else {
                 // the fireball of its own (the destruction's flames are a small pool that burning cars may already fill):
                 // a few hot orange puffs that swell and go dark, and black smoke rising after
@@ -667,7 +667,7 @@ export class Ordnance {
     // ------------------------------------------------------------------ stun grenade
     stun(x, y, z, by) {
         const g = this.game, W = g.weapons, cam = g.camera;
-        W.fx.flash(x, y + 0.2, z, 0, 1, 0, 3.2, 0.12);
+        W.fx.blastFlash(x, y + 0.5, z, 3.2, 0.12);
         W.fx.glow(x, W.surfaceY(x, z, y + 1) + 0.05, z, 0, 1, 0, 0xffffff, 6, 0.3, 1.0);
         W.fx.spark(x, y + 0.2, z, 0, 1, 0, 10, 10, 0.4, 0xffffff);
         if (g.destruction && g.destruction.fx) { const fx = g.destruction.fx; fx.flash = Math.max(fx.flash, 0.7); fx.lightPos.set(x, y + 1, z); fx.dust(x, y + 0.3, z, 1.6, 2, 0.1); }

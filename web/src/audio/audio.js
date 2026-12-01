@@ -66,6 +66,8 @@ export class GameAudio {
         this.seed = 1;
         this.tcMin = 0;           // the shortest time constant set() uses (half a frame)
         this.duckK = 0; this.duckT = 0; this.duckSet = 1;      // a near explosion lowers the engine and the radio for a moment (duck())
+        this.strain = 0;          // (round 18) 0 fine, 1 or 2: the audio thread is falling behind (fewer voices, no HRTF)
+        this.strainT = 0; this.strainClean = 0; this.underruns = 0;
         this.timeScale = 1; this.pitchK = 1; this.talkDuck = 1; this.fxLevel = 1; this.ambLevel = 1;     // (round 11: setTimeScale, the faders)
     }
 
@@ -80,7 +82,14 @@ export class GameAudio {
     init(offlineCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!offlineCtx && !AC) return;
-        const ctx = offlineCtx || new AC();
+        // (round 18) the output buffer: the browser's default ("interactive", about 10 ms on Windows)
+        // leaves the audio thread no room at all when the processor is busy, and every late block is
+        // a crackle or a gap. "Stable" (the default) asks for about 60 ms, "Extra stable" for the
+        // browser's playback size; "Low latency" is the old way. Settings, Sound, Sound buffer.
+        const LAT = { low: 'interactive', stable: 0.06, extra: 'playback' };
+        this.latencyHint = LAT[this.settings && this.settings.audioBuffer] ?? LAT.stable;
+        let ctx = offlineCtx;
+        if (!ctx) { try { ctx = new AC({ latencyHint: this.latencyHint }); } catch (e) { ctx = new AC(); this.latencyHint = 'default'; } }
         this.ctx = ctx;
         this.offline = !!offlineCtx;
         this.seed = this.offline ? 20241121 : ((Date.now() ^ 0x9e3779b9) >>> 0) || 1;
@@ -162,14 +171,17 @@ export class GameAudio {
         st.started++;
         if (st.started - st.ended > st.peakPlaying) st.peakPlaying = st.started - st.ended;
         const v = dest && dest.nhVoice;
-        if (v) this.space.hold(v, tail, end);
+        if (v) { this.space.hold(v, tail, end); st.placed = (st.placed || 0) + 1; }
         src.onended = () => {
             st.ended++;
+            if (v) st.placed--;
             try { tail.disconnect(); } catch (e) { /* already */ }
             if (v) this.space.drop(v, tail);
         };
     }
     get playing() { return this.stats ? this.stats.started - this.stats.ended : 0; }
+    // (round 18) the short-lived sources of things that happen at a place (the radio's notes, scheduled ahead, are not counted)
+    get placedPlaying() { return this.stats ? this.stats.placed || 0 : 0; }
 
     // ------------------------------------------------------------------ places
     // A sound that happens at a place: audio.at(x, y, z) or audio.at(vector), then one of
@@ -347,6 +359,7 @@ export class GameAudio {
         if (!this.offline) this.t = this.ctx.currentTime;
         // (half a frame, at most 80 ms: see set())
         this.tcMin = this.adaptiveTc === false ? 0 : Math.min(0.08, Math.max(0, dt) * 0.45);
+        this.watchStrain(dt);
         this.score.update(dt, game);
         this.speech.update(dt, game);
         // (a near blast: the engine and the radio go down at once and come back over about two seconds)
@@ -414,6 +427,24 @@ export class GameAudio {
         else if (ven) this.sequence(STATIONS[ven.station]);
         else if (this.nextBeat) { this.nextBeat = 0; this.radio.cancelPending(); this.radio.cur = null; }
         this.radio.update(dt, game, inCar && !outside ? this.station : -1, v);
+    }
+
+    // (round 18) Is the audio thread keeping up? Where the browser counts the blocks the output
+    // asked for and did not get in time (AudioContext.playbackStats), more than two in two
+    // seconds raise the strain: fewer short sounds at once and no HRTF panning (spatial.js);
+    // twenty seconds without one lower it again. Elsewhere it stays 0.
+    watchStrain(dt) {
+        if (this.offline) return;
+        this.strainT += Math.min(0.5, Math.max(0, dt));
+        if (this.strainT < 2) return;
+        this.strainT = 0;
+        let st = null;
+        try { st = this.ctx.playbackStats; } catch (e) { st = null; }
+        if (!st || typeof st.underrunEvents !== 'number') return;
+        const n = st.underrunEvents, d = n - (this.underrunSeen ?? n);
+        this.underrunSeen = n;
+        if (d > 2) { this.underruns += d; this.strainClean = 0; if (this.strain < 2) this.strain++; }
+        else if (this.strain > 0 && (this.strainClean += 2) >= 20) { this.strain--; this.strainClean = 0; }
     }
 
     // The listener is the camera; its velocity (for the Doppler shift) is the vehicle's

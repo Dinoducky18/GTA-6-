@@ -405,7 +405,7 @@ export function meridianGenerators(G) {
         if (dxA > 430 && dxA < 760 && r.cz < A.z - 120 && r.cz > A.z - 290 && hash(r) < 0.7) {
             const gg = minH(r.x0, r.z0, r.x1, r.z1);
             box(r.cx, r.cz, r.w - 4, r.d - 6, gg, 15, FAC.HANGAR, 0, { tint: 0.95 });
-            G.gable(r.cx, r.cz, r.w - 3.4, r.d - 5.4, gg + 15, 3.5, Math.PI / 2, 0x8e979e);
+            G.gable(r.cx, r.cz, r.d - 5.4, r.w - 3.4, gg + 15, 3.5, Math.PI / 2, 0x8e979e);      // (round 18: sizes swapped with the turn, or the roof overhung the hangar)
         }
         if (r.cz > A.z + 80 && dxA < 600) {
             const gg = minH(r.x0, r.z0, r.x1, r.z1), roll = hash(r);

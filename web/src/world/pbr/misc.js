@@ -145,25 +145,108 @@ const FENCE_GLSL = /* glsl */`
     }`;
 
 // Cylinders: tanks, silos, chimneys, columns, masts.
+// Round 18: the owner saw round tanks wearing a stretched window façade: the layer was the
+// glass towers' blue curtain-wall set, laid on from the side the surface faces (a box
+// projection, with seams and a stretch of up to 1.4 times at every 45 degrees). Now the side
+// has its own coordinates, round the cylinder in metres (the angle times the radius, from the
+// instance's own size) and up in metres, so nothing is stretched, and its own material: a tank
+// or a silo (radius 1.5 m and more) is painted steel plate with welded rings every 2.4 m,
+// staggered vertical seams, rows of rivets, a caged ladder, a pipe and rust weeping from the
+// seams; a chimney, a column or a mast is concrete with pour joints. The tops are a steel or
+// concrete roof with its seams, seen from above.
+const CYL_VERT = /* glsl */`
+    vCyl = vec4(0.0, 0.0, 1.0, 1.0);
+    {
+        float r = 1.0, hgt = 1.0;
+        #ifdef USE_INSTANCING
+            r = length(instanceMatrix[0].xyz); hgt = length(instanceMatrix[1].xyz);
+        #endif
+        vCyl = vec4(atan(position.z, position.x), position.y + 0.5, r, hgt);
+    }
+`;
 export function pbrCylinderMaterial(P) {
     return base(P, {
         key: 'cyl',
         mat: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0.3 }),
+        vertDecl: 'varying vec4 vCyl;',
+        vertCode: CYL_VERT,
+        fragDecl: 'varying vec4 vCyl;',
         fragCode: /* glsl */`
-            ${FACE_GLSL}
-            float t = uSI[L_METAL].x;
-            Surf s = surf(L_METAL, uvp / t, fdx / t, fdy / t);
-            vec3 c = s.c / max(uSI[L_METAL].z, 0.05) * (0.9 + 0.2 * slow.a);
-            // rust runs down from seams
-            float rk = smoothstep(0.5, 0.8, texture2D(uPN, vec2(uvp.x * 0.23, uvp.y * 0.021) + 0.4).r) * (1.0 - an.y) * 0.75;
-            vec3 rust = surfCol(L_RUST, uvp / 2.0, fdx / 2.0, fdy / 2.0);
-            // welded rings every two metres and a bit
-            float ring = (1.0 - an.y) * step(abs(fract(vPW.y / 2.4) - 0.5), 0.012);
-            diffuseColor.rgb *= min(c, vec3(2.0)) * (1.0 - 0.3 * ring);
-            diffuseColor.rgb = mix(diffuseColor.rgb, rust * 0.8 / max(vColor.rgb, vec3(0.05)), rk);
-            pbrRough = mix(0.5, 0.9, rk); pbrMetal = mix(0.45, 0.05, rk);
-            pbrAO = mix(1.0, s.ao, 0.5);
-            pbrN = surfWorld(s.n, T, U, N, 0.6);`,
+            vec3 N = normalize(vNW); vec3 an = abs(N);
+            float r = max(vCyl.z, 0.05), hgt = vCyl.w;
+            bool cap = an.y > 0.7;
+            bool tank = r >= 1.5;
+            // round the side in metres, and up in metres; the caps from above
+            float ang = vCyl.x;
+            vec2 uvp = cap ? vPW.xz : vec2(ang * r, vCyl.y * hgt);
+            vec3 T = cap ? vec3(1.0, 0.0, 0.0) : normalize(vec3(-sin(ang), 0.0, cos(ang)));
+            vec3 U = cap ? vec3(0.0, 0.0, -1.0) : vec3(0.0, 1.0, 0.0);
+            // (the seam of the angle at -pi..pi: the derivatives of the unwrapped coordinate)
+            vec2 fdx = dFdx(uvp), fdy = dFdy(uvp);
+            if (!cap && abs(fdx.x) > r) fdx.x = 0.0; if (!cap && abs(fdy.x) > r) fdy.x = 0.0;
+            vec4 slow = texture2D(uPN, uvp / 37.0 + 0.13);
+            float hy = vCyl.y * hgt;          // metres above the foot
+            float circ = 6.2831853 * r;
+            if (tank) {
+                // painted plate: the paint is the thing's own colour, a little uneven, dirtier low down
+                Surf s = surf(L_CONC, uvp / 3.0, fdx / 3.0, fdy / 3.0);
+                float grime = 0.06 * (lum(s.c) / max(uSI[L_CONC].z, 0.05) - 1.0);
+                vec3 c = vec3(0.98 + grime) * (0.94 + 0.1 * slow.a) * (cap ? 0.92 : 1.0 - 0.12 * smoothstep(2.5, 0.0, hy));
+                float seam = 0.0, rivet = 0.0, ao = 1.0;
+                if (!cap) {
+                    // welded rings every 2.4 m, vertical seams every quarter or sixth of the way round, staggered per ring
+                    float ring = floor(hy / 2.4), fy = fract(hy / 2.4) * 2.4;
+                    float dRing = min(fy, 2.4 - fy);
+                    float nv = max(4.0, floor(circ / 3.2));
+                    float fu = fract(uvp.x / (circ / nv) + 0.5 * mod(ring, 2.0)) * (circ / nv);
+                    float dSeam = min(fu, circ / nv - fu);
+                    float px = max(length(vec2(fdx.y, fdy.y)), 0.004);
+                    seam = max(1.0 - smoothstep(0.0, 0.02 + px, dRing), 1.0 - smoothstep(0.0, 0.015 + px, dSeam));
+                    // rivets along both, every 15 cm
+                    vec2 rp = vec2(fract(uvp.x / 0.15) - 0.5, (dRing - 0.07) / 0.15);
+                    float rv = 1.0 - smoothstep(0.012, 0.022 + px, length(rp * 0.15));
+                    vec2 rq = vec2((dSeam - 0.06) / 0.15, fract(hy / 0.15) - 0.5);
+                    rivet = max(rv, (1.0 - smoothstep(0.012, 0.022 + px, length(rq * 0.15))));
+                    // a caged ladder up one side and a pipe down another
+                    float la = mod(ang - 0.7 + 3.14159, 6.2831853) - 3.14159, lx = la * r;
+                    float ladder = 1.0 - smoothstep(0.24, 0.26 + px, abs(lx));
+                    float rails = ladder * (1.0 - smoothstep(0.03, 0.05 + px, abs(abs(lx) - 0.2)));
+                    float rungs = ladder * (1.0 - smoothstep(0.015, 0.03 + px, abs(fract(hy / 0.3) - 0.5) * 0.3));
+                    float cage = ladder * step(2.2, hy) * (1.0 - smoothstep(0.02, 0.04 + px, abs(fract(hy / 0.9) - 0.5) * 0.9));
+                    float pa = mod(ang + 2.2 + 3.14159, 6.2831853) - 3.14159, pxl = pa * r;
+                    float pipe = 1.0 - smoothstep(0.07, 0.09 + px, abs(pxl));
+                    float pipeLit = pipe * (0.7 + 0.5 * (1.0 - abs(pxl) / 0.09));
+                    c *= 1.0 - 0.35 * seam;
+                    c *= 1.0 + 0.25 * rivet;
+                    c = mix(c, vec3(0.35), max(rails, max(rungs, cage)) * 0.9);
+                    c = mix(c, vec3(0.55) * pipeLit / max(vColor.rgb, vec3(0.08)), pipe);
+                    ao = 1.0 - 0.3 * ladder * (1.0 - max(rails, rungs)) - 0.25 * seam;
+                    // rust weeps down from the seams and the rivets (below each ring), more near the foot
+                    float drip = smoothstep(0.55, 0.85, texture2D(uPN, vec2(uvp.x * 0.37, hy * 0.035) + 0.4).r);
+                    float below = exp(-fy * 1.6) * drip + 0.25 * smoothstep(1.5, 0.0, hy) * drip;
+                    vec3 rust = surfCol(L_RUST, uvp / 2.0, fdx / 2.0, fdy / 2.0);
+                    diffuseColor.rgb *= min(c, vec3(1.6));
+                    diffuseColor.rgb = mix(diffuseColor.rgb, rust * 0.75, clamp(below * 0.6, 0.0, 0.6));
+                    pbrRough = mix(0.45, 0.85, below); pbrMetal = mix(0.35, 0.05, below);
+                    pbrAO = ao;
+                    pbrN = normalize(N + T * 0.25 * (rivet - seam) * 0.3);
+                } else {
+                    // the roof: plates in rings round the centre, a hatch
+                    diffuseColor.rgb *= min(c, vec3(1.6)) * (1.0 - 0.25 * step(abs(fract(length(vPW.xz - floor(vPW.xz / 1e4) * 1e4) / 2.0) - 0.5), 0.01));
+                    pbrRough = 0.6; pbrMetal = 0.3; pbrAO = 1.0; pbrN = N;
+                }
+            } else {
+                // concrete or brick-faced: pour joints every 1.5 m, darker at the top (soot) for a chimney
+                float t = uSI[L_CONC].x;
+                Surf s = surf(L_CONC, uvp / t, fdx / t, fdy / t);
+                vec3 c = s.c / max(uSI[L_CONC].z, 0.05) * (0.9 + 0.2 * slow.a);
+                float joint = cap ? 0.0 : step(abs(fract(hy / 1.5) - 0.5), 0.008);
+                float soot = cap ? 0.0 : smoothstep(hgt * 0.75, hgt, hy) * 0.45;
+                diffuseColor.rgb *= min(c, vec3(2.0)) * (1.0 - 0.3 * joint) * (1.0 - soot);
+                pbrRough = mix(s.r, 0.8, 0.3); pbrMetal = 0.02;
+                pbrAO = mix(1.0, s.ao, 0.6);
+                pbrN = surfWorld(s.n, T, U, N, 0.8);
+            }`,
     });
 }
 

@@ -23,8 +23,10 @@ import { buildSurfacesKtx2, buildSurfacesHybrid } from './surfaces_ktx2.js';
 import { hasCodec } from './codecs.js';
 
 export const TEXTURE_TIERS = [
-    { name: 'colour only, 256 (the most-seen surfaces, brick and the roads, at 512)', col: 256, hero: 512, nor: 0, ar: 0, aniso: 1, atlas: 256, model: 128, modelMaps: false },
-    { name: '512', col: 512, hero: 512, nor: 256, ar: 256, aniso: 2, atlas: 512, model: 256, modelMaps: false },
+    { name: 'colour only, 256 (the most-seen surfaces, brick and the roads, at 512)', col: 256, hero: 512, nor: 0, ar: 0, aniso: 2, atlas: 256, model: 128, modelMaps: false },
+    { name: '512', col: 512, hero: 512, nor: 256, ar: 256, aniso: 8, atlas: 512, model: 256, modelMaps: false },
+    // (round 18: Low 2 and Medium 8 instead of 1 and 2: façades and the road at a glancing angle were a blur;
+    // the extra taps cost little bandwidth at these texture sizes. Mini keeps its cap of 2: main.js)
     // (round 8: High and Ultra filter at glancing angles as sharply as the chip allows, up to 16; the road and
     // pavement seen along the street were a blur at 4)
     { name: '1024 and 512', col: 512, hero: 1024, nor: 512, ar: 256, aniso: 16, atlas: 512, model: 512, modelDiv: 2, modelMaps: true },

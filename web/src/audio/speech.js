@@ -1,7 +1,7 @@
 // Spoken lines: the townsfolk (greetings, bumped, shot at, a car taken), the police, the
 // people who give missions and the story's characters, the radio's DJs. They speak with
 // the browser's speech synthesis, and only with a voice that runs on the device
-// (`localService`: nothing goes over the network; the page must work offline).
+// (round 18: online voices too while the device is online; offline only the device's own).
 //
 // - Each character has a voice of their own: one of the device's voices picked by their
 //   name, with a pitch and a rate of their own (a woman's line prefers a voice whose name
@@ -29,13 +29,36 @@
 //   missions do the same for their speakers (missions/missions.js say()).
 
 import { Deck } from './deck.js';
-import { speakable, chunks, estimate, EMOTIONS, AGES, TYPES, moodOf, chooseVoice, ACCENT, hashStr } from './speechtext.js';
+import { speakable, chunks, estimate, EMOTIONS, AGES, TYPES, moodOf, chooseVoice, ACCENT, hashStr, isFemaleVoice, isMaleVoice } from './speechtext.js';
 
 // The named people who are given their voice first, in this order, so that two of them get two
 // different voices where the device has enough, and the same ones every time: the four who are
 // played (a female voice for the two women), then the cast of the missions, the police radio.
 const CASTING = [['Mara', true], ['Dez', false], ['Lena', true], ['Tomas', false], ['odile', true], ['hester', true], ['ines', true], ['bram', false], ['sunny', false], ['pell', false], ['ro', false], ['cass', true], ['gideon', false], ['noor', true], ['dispatch', true], ['copA', false], ['copB', false]];
 const CASTING_SEX = new Map(CASTING.map(([k, f]) => [k.toLowerCase(), f]));
+// Round 18: the main characters' own pitch and rate, fixed and clearly apart (at least 0.15 in
+// pitch or 0.1 in rate between any two of the same sex), so that they never sound alike even
+// on a device with one voice: Mara bright and quick, Lena lower and measured, Dez deep and
+// quick, Tomas mid and slow; the missions' cast and the police radio in between.
+const CAST_TUNE = {
+    mara: { pitch: 1.34, rate: 1.08, hz: 225, formant: 1.18, bright: 1.3 },
+    lena: { pitch: 1.06, rate: 0.93, hz: 188, formant: 1.06, bright: 0.8 },
+    dez: { pitch: 0.7, rate: 1.1, hz: 98, formant: 0.88, bright: 1.1 },
+    tomas: { pitch: 0.88, rate: 0.84, hz: 122, formant: 0.96, bright: 0.7 },
+    odile: { pitch: 1.2, rate: 0.96, hz: 205, formant: 1.12, bright: 0.9 },
+    hester: { pitch: 0.98, rate: 1.02, hz: 180, formant: 1.02, bright: 0.65 },
+    ines: { pitch: 1.48, rate: 1.0, hz: 232, formant: 1.2, bright: 1.2 },
+    bram: { pitch: 0.6, rate: 0.92, hz: 90, formant: 0.85, bright: 0.6 },
+    sunny: { pitch: 1.05, rate: 1.16, hz: 135, formant: 1.0, bright: 1.3 },
+    pell: { pitch: 0.82, rate: 1.0, hz: 110, formant: 0.92, bright: 0.9 },
+    ro: { pitch: 1.15, rate: 0.98, hz: 140, formant: 1.02, bright: 1.0 },
+    cass: { pitch: 1.26, rate: 1.14, hz: 215, formant: 1.15, bright: 1.0 },
+    gideon: { pitch: 0.76, rate: 0.85, hz: 100, formant: 0.9, bright: 0.55 },
+    noor: { pitch: 1.13, rate: 1.06, hz: 198, formant: 1.08, bright: 1.1 },
+    dispatch: { pitch: 1.02, rate: 1.08, hz: 190, formant: 1.04, bright: 0.7 },
+    copa: { pitch: 0.78, rate: 1.04, hz: 104, formant: 0.9, bright: 0.9 },
+    copb: { pitch: 0.95, rate: 0.96, hz: 118, formant: 0.98, bright: 0.8 },
+};
 
 // What each kind of line is. cls is how much it matters: a line of a higher class cuts a
 // lower one that is being said (the story over a reaction over chatter), never the other
@@ -54,6 +77,21 @@ const MAX_QUEUE = 4;
 const HEAR = 35;                   // metres: further away a line is not said
 const CUT_BEFORE = 0.7;            // a line more than this far through is left to finish, not cut
 const STUCK = 8;                   // a voice that has said one piece this long gets a kick (browsers stop after about 15 s)
+
+// Round 18: the key a townsperson's voice is chosen by. Before, it was their slot in the crowd
+// ("ped12"), which the next person to walk into that slot took over, while the same person
+// could come back in another slot with another voice. Now: a person of the roster (the
+// modelled people) by their id, the same person every time they appear; anyone else by a
+// number given to them the first time they speak, kept as long as they are about.
+let nextVoiceKey = 1;
+export function voiceKey(p, prefix = 'ped') {
+    if (!p) return prefix;
+    if (p.vkey) return p.vkey;
+    const L = p.look;
+    const id = L && (L.id ?? (L.seed !== undefined ? Math.round(L.seed * 1e6) : undefined));
+    p.vkey = id !== undefined && id !== null ? `${prefix}:${id}` : `${prefix}#${nextVoiceKey++}`;
+    return p.vkey;
+}
 
 export class Speech {
     // A: the audio system ({ settings, space, ctx, muted, ok, now(), set() }). o.synth, o.Utterance, o.wall:
@@ -77,6 +115,7 @@ export class Speech {
         this.wallNow = o.wall || (() => (typeof performance !== 'undefined' ? performance.now() / 1000 : 0));
         this.g = null;                // the game, from the first update (subtitles)
         this.subLine = null;
+        this.online = o.online;       // (tests) true / false in place of navigator.onLine
         this.onVoices = () => this.loadVoices();
         this.loadVoices();
         if (this.synth && this.synth.addEventListener) { try { this.synth.addEventListener('voiceschanged', this.onVoices); this.listening = true; } catch (e) { /* old browser */ } }
@@ -90,12 +129,20 @@ export class Speech {
         this.stop('dispose', true);
     }
 
-    // The device's own English voices (the list arrives late in some browsers).
+    // The device's English voices (the list arrives late in some browsers). Round 18: every
+    // voice the browser has, not only the device's own: Edge and Chrome add many online voices
+    // (Microsoft's "Natural" voices, Google's), used while the device is online. A local voice
+    // is preferred a little (it always answers), and when the device has only one or two
+    // voices the people are told apart by pitch, rate and (for the murmur) formants instead.
     loadVoices() {
         let list = [];
         try { list = this.synth ? this.synth.getVoices() || [] : []; } catch (e) { list = []; }
-        this.voices = list.filter((v) => v.localService && /^en/i.test(v.lang));
-        if (!this.voices.length) this.voices = list.filter((v) => v.localService);
+        const online = this.online !== undefined ? this.online : typeof navigator === 'undefined' || navigator.onLine !== false;
+        const usable = list.filter((v) => v && (v.localService || online));
+        this.voices = usable.filter((v) => /^en/i.test(v.lang || ''));
+        if (!this.voices.length) this.voices = usable;
+        this.fem = this.voices.filter(isFemaleVoice).length;
+        this.masc = this.voices.filter(isMaleVoice).length;
         // the named cast each get a voice of their own (the best that suits, a different one for each
         // while the device has enough), in a fixed order: the same person has the same voice every time
         this.profiles.clear();
@@ -105,26 +152,41 @@ export class Speech {
     hasVoice() { return !!(this.synth && this.voices.length); }
 
     // A character's voice: who is a name (a cast id, a player's name, 'cop', 'dj0' ...) or
-    // a townsperson's number; female for a woman's voice. Cached: the same every time.
-    profile(who, female) {
-        const key = String(who), h = hashStr(key), r = (k) => ((h >>> (k * 5)) & 1023) / 1023;
+    // a townsperson's key; female for a woman's voice; age ('child' | 'young' | 'adult' | 'elder').
+    // Cached: the same every time. Round 18: the main characters have fixed, clearly
+    // different pitches and rates (CAST_TUNE); everyone else a pitch, a rate and a timbre from
+    // their key, spread wider when the device has few voices of that sex, so that two people
+    // who share a voice still sound like two people.
+    profile(who, female, age) {
+        const key = String(who), h = hashStr(key), h2 = hashStr(key + '#v'), r = (k) => ((h >>> (k * 5)) & 1023) / 1023, r2 = (k) => ((h2 >>> (k * 5)) & 1023) / 1023;
         const lc = key.toLowerCase();
         const fem = female === undefined ? (CASTING_SEX.has(lc) ? CASTING_SEX.get(lc) : (h & 1) === 1) : !!female;
-        const ck = key + (fem ? ':f' : ':m');
+        const ck = key + (fem ? ':f' : ':m') + (age ? ':' + age : '');
         let p = this.profiles.get(ck);
         if (p) return p;
-        const voice = this.voices.length ? chooseVoice(this.voices, key, fem, ACCENT[lc] || null, CASTING_SEX.has(lc) ? this.used : null) : null;
-        if (voice && CASTING_SEX.has(lc)) this.used.set(voice, (this.used.get(voice) || 0) + 1);
+        const named = CASTING_SEX.has(lc);
+        const voice = this.voices.length ? chooseVoice(this.voices, key, fem, ACCENT[lc] || null, named ? this.used : null, age) : null;
+        if (voice && named) this.used.set(voice, (this.used.get(voice) || 0) + 1);
+        // how many voices of this sex there are to spread people over: few voices, a wider spread
+        const pool = Math.max(1, fem ? this.fem || 0 : this.masc || 0) || this.voices.length || 1;
+        const wide = pool <= 1 ? 1.6 : pool <= 2 ? 1.35 : pool <= 4 ? 1.1 : 1;
+        const tune = CAST_TUNE[lc];
+        const centre = fem ? 1.22 : 0.86;
         p = {
-            key, voice, female: fem,
-            pitch: fem ? 1.08 + 0.32 * r(1) : 0.72 + 0.3 * r(1),
-            rate: 0.92 + 0.2 * r(2),
-            hz: fem ? 190 + 50 * r(3) : 105 + 35 * r(3),         // the murmur's pitch
+            key, voice, female: fem, age: age || null,
+            pitch: tune ? tune.pitch : Math.max(0.45, Math.min(1.75, centre + (r(1) - 0.5) * (fem ? 0.36 : 0.32) * wide)),
+            rate: tune ? tune.rate : Math.max(0.78, Math.min(1.25, 1.0 + (r(2) - 0.5) * 0.24 * wide)),
+            hz: tune ? tune.hz : fem ? 175 + 70 * r(3) : 92 + 55 * r(3),          // the murmur's pitch
+            formant: tune ? tune.formant : (fem ? 1.12 : 0.94) * (0.9 + 0.2 * r2(1)), // the murmur's vowel formants (the size of the voice)
+            bright: tune ? tune.bright : 0.6 + 0.8 * r2(2),                          // the murmur's timbre: how much of the top formant
+            q: 5 + 5 * r2(3),                                                        // the murmur's formant sharpness (nasal or breathy)
         };
-        if (this.profiles.size > 300) this.profiles.clear();
+        if (this.profiles.size > 400) this.profiles.clear();
         this.profiles.set(ck, p);
         return p;
     }
+    // (tests) the voice, pitch and rate a speaker gets, as a short text
+    signature(who, female, age) { const p = this.profile(who, female, age); return `${p.voice ? p.voice.name : '-'}|${p.pitch.toFixed(2)}|${p.rate.toFixed(2)}`; }
 
     // A line from a list: a deck, so no line comes again within a few plays.
     pick(list, name) {
@@ -310,11 +372,13 @@ export class Speech {
 
     begin(line, game) {
         const A = this.A, s = A.settings || {};
-        const p = line.prof || (line.prof = this.profile(line.who, line.female));
+        const p = line.prof || (line.prof = this.profile(line.who, line.female, line.age === 'elder' || line.age === 'child' ? line.age : undefined));
         // how it is said: the speaker's own voice, then the mood, the age and the kind of speaker
         const emo = EMOTIONS[line.emo || line.mood && EMOTIONS[line.mood] && line.mood || moodOf(line.text)] || EMOTIONS.calm;
         const age = AGES[line.age] || AGES.adult, typ = TYPES[line.type] || TYPES.person;
-        let pitch = line.pitch ? Math.max(0.6, Math.min(1.6, line.pitch * (p.female ? 1.05 : 1.0))) : p.pitch;
+        // (round 18: a pitch given with the line, e.g. a townsperson's look, nudges the speaker's own pitch instead of
+        // replacing it: before, everyone of a sex was said within 0.1 of the same pitch)
+        let pitch = line.pitch ? Math.max(0.45, Math.min(1.75, p.pitch * Math.max(0.85, Math.min(1.15, line.pitch / (p.female ? 1.18 : 0.86))))) : p.pitch;
         pitch = Math.max(0.3, Math.min(1.9, pitch * emo.pitch * age.pitch * typ.pitch));
         const rate = Math.max(0.5, Math.min(1.6, p.rate * emo.rate * age.rate * typ.rate));
         line.rate = rate;
@@ -395,7 +459,8 @@ export class Speech {
         m.f = [0, 1, 2].map((i) => { const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = [700, 1200, 2600][i]; f.Q.value = [6, 8, 9][i]; return f; });
         const g = [0.9, 0.6, 0.25];
         m.osc.connect(m.env);
-        m.f.forEach((f, i) => { const k = ctx.createGain(); k.gain.value = g[i] * 3; m.env.connect(f).connect(k).connect(m.out); });
+        m.k = [];
+        m.f.forEach((f, i) => { const k = ctx.createGain(); k.gain.value = g[i] * 3; m.k.push(k); m.env.connect(f).connect(k).connect(m.out); });
         m.osc.start();
         m.em = A.space.emitter('voice');
         m.out.connect(m.em.input);
@@ -414,11 +479,13 @@ export class Speech {
         const VOW = [[730, 1090, 2440], [530, 1840, 2480], [300, 2200, 3000], [570, 840, 2410], [440, 1020, 2240]];
         const fq = m.osc.frequency, g = m.env.gain;
         fq.cancelScheduledValues(t0); g.cancelScheduledValues(t0);
+        // (round 18) the speaker's timbre: formant sharpness and how much of the top formant
+        if (m.k) { A.set(m.k[2].gain, 0.25 * 3 * (p.bright || 1), 0.02); for (let k = 0; k < 3; k++) A.set(m.f[k].Q, (p.q || 7) * [0.8, 1, 1.1][k], 0.02); }
         for (let i = 0; i < syl; i++) {
             const t = t0 + i * each, v = VOW[(hashStr(line.text) + i * 7) % VOW.length];
             const up = i === syl - 1 && line.text.endsWith('?') ? 1.25 : 1;
             fq.setTargetAtTime(p.hz * (1 + 0.12 * Math.sin(i * 1.7)) * up, t, 0.03);
-            for (let k = 0; k < 3; k++) m.f[k].frequency.setTargetAtTime(v[k] * (p.female ? 1.15 : 1), t, 0.02);
+            for (let k = 0; k < 3; k++) m.f[k].frequency.setTargetAtTime(v[k] * (p.formant || (p.female ? 1.15 : 1)), t, 0.02);
             g.setTargetAtTime(0.09 * vol, t, 0.012);
             g.setTargetAtTime(0.0, t + each * 0.7, 0.02);
         }

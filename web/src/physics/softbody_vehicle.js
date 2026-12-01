@@ -18,8 +18,14 @@ export function softbodyVehicleLib(core) {
 
     const { BodyBuilder, T_BOUNDED, T_SUPPORT, T_ROPE, BETA } = core;
     const G = 9.81;
-    const NX = 3, NY = 4;                    // cage lattice: across, up (the length varies by type)
-    const FRAC = [0, 0.3, 0.62, 1];          // heights of the four layers between floor and top
+    // Round 18: the owner's budget, at most 100 nodes and 600 beams a vehicle (it was 126-192 nodes and
+    // 1,047-1,371 beams). The cage is two nodes across (the body's sides), three up (floor and sills,
+    // the belt line, the roof or top) and six stations along: the bumper faces, the wheel arches and
+    // the pillars. Panels, bumpers and the engine are three nodes each, and the steering moves the
+    // tie rods' length instead of rack nodes; the spring's top is the cage node over the arch.
+    const NX = 2, NY = 3;                    // cage lattice: across, up (the length is the type's stations)
+    const FRAC = [0, 0.62, 1];               // heights of the three layers between floor and top
+    const BUDGET = { nodes: 100, beams: 600 };
     const TYRE_C = 1.45, TYRE_B = Math.tan(Math.PI / (2 * TYRE_C));   // force curve, peak at normalised slip 1
     const SLIP_PEAK = 0.10, ALPHA_PEAK = 0.14;   // slip ratio and tan(slip angle) at the peak
     const RELAX_X = 0.12, RELAX_Y = 0.35;        // tyre relaxation lengths, metres
@@ -31,63 +37,63 @@ export function softbodyVehicleLib(core) {
     const TYPES = {
         sedan: {
             L: 4.85, W: 1.84, H: 1.45, axleT: [0.21, 0.79], track: 1.58, mass: 1550, front: 0.60, bottom: 0.30, wr: 0.33, tw: 0.23, roofK: 0.78,
-            stations: [0, 0.13, 0.27, 0.47, 0.68, 0.79, 0.90, 1], zones: 'rrccfff', doors: [[3, 4], [2, 3]], bonnet: [4, 7], boot: 'lid',
+            stations: [0, 0.21, 0.42, 0.62, 0.79, 1], zones: 'rccgf', doors: [[2, 3], [1, 2]], bonnet: [3, 5], boot: 'lid',
             top: [[0, 0.9], [0.1, 0.97], [0.22, 1.0], [0.31, 1.37], [0.4, 1.44], [0.57, 1.44], [0.7, 1.03], [0.92, 0.87], [1, 0.75]],
             engine: 'front', power: 152000, torque: 250, redline: 6600, idle: 800, gears: [3.3, 2.0, 1.42, 1.07, 0.84, 0.68], final: 3.9, drive: 'F',
             grip: 1.0, brake: 1.0, drag: 0.78, downforce: 0.3, rideHz: 1.35, bump: 0.09, droop: 0.11,
         },
         hatch: {
             L: 4.26, W: 1.79, H: 1.48, axleT: [0.17, 0.795], track: 1.55, mass: 1400, front: 0.62, bottom: 0.30, wr: 0.33, tw: 0.23, roofK: 0.8,
-            stations: [0, 0.10, 0.22, 0.43, 0.64, 0.77, 0.89, 1], zones: 'rrccfff', doors: [[3, 4], [2, 3]], bonnet: [4, 7], boot: 'gate',
+            stations: [0, 0.17, 0.43, 0.64, 0.795, 1], zones: 'rccgf', doors: [[2, 3], [1, 2]], bonnet: [3, 5], boot: 'gate',
             top: [[0, 1.05], [0.05, 1.37], [0.11, 1.46], [0.5, 1.47], [0.64, 1.03], [0.9, 0.88], [1, 0.75]],
             engine: 'front', power: 180000, torque: 370, redline: 6800, idle: 850, gears: [3.4, 2.1, 1.5, 1.15, 0.9, 0.72], final: 3.6, drive: 'F',
             grip: 1.04, brake: 1.05, drag: 0.55, downforce: 0.3, rideHz: 1.45, bump: 0.085, droop: 0.10,
         },
         suv: {
             L: 4.9, W: 1.97, H: 1.8, axleT: [0.2, 0.79], track: 1.67, mass: 2100, front: 0.54, bottom: 0.44, wr: 0.39, tw: 0.27, roofK: 0.84,
-            stations: [0, 0.10, 0.24, 0.46, 0.70, 0.80, 0.90, 1], zones: 'rrccfff', doors: [[3, 4], [2, 3]], bonnet: [4, 7], boot: 'gate',
+            stations: [0, 0.2, 0.46, 0.67, 0.79, 1], zones: 'rccgf', doors: [[2, 3], [1, 2]], bonnet: [3, 5], boot: 'gate',
             top: [[0, 1.28], [0.05, 1.72], [0.1, 1.8], [0.62, 1.8], [0.74, 1.3], [0.93, 1.2], [1, 1.02]],
             engine: 'front', power: 216000, torque: 353, redline: 6400, idle: 750, gears: [4.7, 3.1, 2.1, 1.67, 1.29, 1.0, 0.84, 0.67], final: 3.45, drive: 'A',
-            grip: 0.95, brake: 0.95, drag: 1.1, downforce: 0.3, rideHz: 1.3, bump: 0.11, droop: 0.13,
+            grip: 0.88, brake: 0.95, drag: 1.1, downforce: 0.3, rideHz: 1.3, bump: 0.11, droop: 0.13,
         },
         pickup: {
             L: 5.9, W: 2.03, H: 1.95, axleT: [0.18, 0.8], track: 1.72, mass: 2250, front: 0.56, bottom: 0.48, wr: 0.42, tw: 0.28, roofK: 0.84,
-            stations: [0, 0.14, 0.28, 0.41, 0.57, 0.72, 0.82, 0.91, 1], zones: 'rbbccfff', doors: [[4, 5], [3, 4]], bonnet: [5, 8], boot: 'tailgate',
+            stations: [0, 0.18, 0.41, 0.57, 0.76, 1], zones: 'bbccf', doors: [[3, 4], [2, 3]], bonnet: [4, 5], boot: 'tailgate',
             top: [[0, 1.2], [0.385, 1.2], [0.425, 1.88], [0.48, 1.95], [0.66, 1.95], [0.73, 1.42], [0.94, 1.33], [1, 1.16]],
             engine: 'front', power: 298000, torque: 542, redline: 6000, idle: 700, gears: [4.7, 2.99, 2.15, 1.77, 1.52, 1.28, 1.0, 0.85, 0.69, 0.64], final: 3.55, drive: 'R',
             grip: 0.95, brake: 0.92, drag: 2.2, downforce: 0.3, rideHz: 1.5, bump: 0.11, droop: 0.13,
         },
         van: {
             L: 5.5, W: 2.05, H: 2.5, axleT: [0.2, 0.8], track: 1.74, mass: 2350, front: 0.52, bottom: 0.44, wr: 0.38, tw: 0.25, roofK: 0.93,
-            stations: [0, 0.12, 0.26, 0.44, 0.62, 0.80, 0.90, 1], zones: 'rbbbcff', doors: [[4, 5]], bonnet: [5, 7], boot: 'gate',
+            stations: [0, 0.2, 0.44, 0.64, 0.8, 1], zones: 'rbbcf', doors: [[3, 4]], bonnet: [4, 5], boot: 'gate',
             top: [[0, 2.4], [0.02, 2.5], [0.74, 2.5], [0.8, 2.3], [0.885, 1.46], [0.97, 1.22], [1, 1.1]],
             engine: 'front', power: 138000, torque: 375, redline: 4800, idle: 750, gears: [4.6, 2.7, 1.7, 1.25, 1.0, 0.78], final: 3.7, drive: 'R',
             grip: 0.92, brake: 0.9, drag: 1.6, downforce: 0.2, rideHz: 1.5, bump: 0.10, droop: 0.12,
         },
         truck: {
             L: 7.6, W: 2.4, H: 3.1, axleT: [0.22, 0.86], track: 1.95, mass: 7500, front: 0.42, bottom: 0.70, wr: 0.50, tw: 0.32, roofK: 0.96,
-            stations: [0, 0.10, 0.24, 0.40, 0.56, 0.72, 0.84, 0.94, 1], zones: 'rbbbbccf', doors: [[6, 7]], bonnet: null, boot: 'gate',
+            stations: [0, 0.22, 0.48, 0.72, 0.86, 1], zones: 'bbbcf', doors: [[3, 4]], bonnet: null, boot: 'gate',
             top: [[0, 3.0], [0.72, 3.1], [0.74, 2.75], [0.95, 2.7], [1, 2.2]],
             engine: 'front', power: 210000, torque: 1100, redline: 2800, idle: 600, gears: [6.8, 4.0, 2.6, 1.8, 1.3, 1.0, 0.78], final: 4.4, drive: 'R',
             grip: 0.85, brake: 0.8, drag: 3.6, downforce: 0, rideHz: 1.7, bump: 0.10, droop: 0.12, crush: 0.6,
         },
         bus: {
             L: 11.0, W: 2.5, H: 3.1, axleT: [0.26, 0.82], track: 2.05, mass: 11500, front: 0.38, bottom: 0.45, wr: 0.50, tw: 0.32, roofK: 0.96,
-            stations: [0, 0.09, 0.2, 0.34, 0.5, 0.66, 0.8, 0.91, 1], zones: 'rbbbbbbf', doors: [[7, 8]], bonnet: null, boot: null,
+            stations: [0, 0.26, 0.48, 0.68, 0.82, 1], zones: 'rbbbf', doors: [[4, 5]], bonnet: null, boot: null,
             top: [[0, 2.9], [0.03, 3.1], [0.96, 3.1], [1, 2.8]],
             engine: 'rear', power: 220000, torque: 1200, redline: 2600, idle: 600, gears: [6.3, 3.5, 2.1, 1.45, 1.0, 0.75], final: 5.0, drive: 'R',
             grip: 0.82, brake: 0.75, drag: 4.2, downforce: 0, rideHz: 1.5, bump: 0.10, droop: 0.12, crush: 0.5,
         },
         sports: {
             L: 4.78, W: 1.9, H: 1.35, axleT: [0.2, 0.79], track: 1.6, mass: 1700, front: 0.53, bottom: 0.26, wr: 0.35, tw: 0.27, roofK: 0.76,
-            stations: [0, 0.11, 0.24, 0.44, 0.65, 0.78, 0.89, 1], zones: 'rrccfff', doors: [[3, 4]], bonnet: [4, 7], boot: 'lid',
+            stations: [0, 0.2, 0.44, 0.65, 0.79, 1], zones: 'rccgf', doors: [[2, 3]], bonnet: [3, 5], boot: 'lid',
             top: [[0, 0.9], [0.12, 1.0], [0.19, 1.05], [0.32, 1.3], [0.42, 1.35], [0.55, 1.34], [0.66, 1.0], [0.93, 0.86], [1, 0.72]],
             engine: 'front', power: 339000, torque: 617, redline: 6500, idle: 750, gears: [2.97, 2.07, 1.43, 1.0, 0.71, 0.57], final: 3.73, drive: 'R', lsd: 0.35,
             grip: 1.05, brake: 1.08, drag: 0.62, downforce: 0.45, rideHz: 1.9, bump: 0.065, droop: 0.075, zeta: 0.5,
         },
         bike: {
             L: 2.06, W: 0.5, H: 1.2, axleT: [0.16, 0.84], track: 0, mass: 300, front: 0.5, bottom: 0.30, wr: 0.31, tw: 0.16, roofK: 0.8,
-            stations: [0, 0.14, 0.28, 0.42, 0.58, 0.72, 0.86, 1], zones: 'bbbbbbb', doors: [], bonnet: null, boot: null,
+            stations: [0, 0.16, 0.38, 0.62, 0.84, 1], zones: 'bbbbb', doors: [], bonnet: null, boot: null,
             top: [[0, 0.85], [0.3, 0.95], [0.6, 1.2], [0.85, 1.1], [1, 0.9]],
             engine: 'centre', power: 150000, torque: 120, redline: 13500, idle: 1300, gears: [2.6, 2.0, 1.67, 1.44, 1.29, 1.19], final: 4.4, drive: 'R',
             grip: 1.12, brake: 1.1, drag: 0.36, downforce: 0, rideHz: 2.2, bump: 0.07, droop: 0.08, single: true, crush: 1.6, vmax: 37,
@@ -135,10 +141,15 @@ export function softbodyVehicleLib(core) {
     // beam starts to bend for good, as a share of the vehicle's weight. Both are for body
     // softness 1; a softer body divides them.
     const ZONE = {
-        c: { f: 0.8, y: 1.2, group: 'cabin', rank: 3, w: 1.2 },
-        b: { f: 0.6, y: 0.6, group: 'body', rank: 2, w: 1.0 },
-        f: { f: 0.35, y: 0.25, group: 'front', rank: 1, w: 0.8 },
-        r: { f: 0.35, y: 0.25, group: 'rear', rank: 1, w: 0.8 },
+        // (round 18, the 100-node lattice: fewer, longer beams carry each load, so the cabin is made
+        // stronger and the crumple zones a little softer to keep the crash as it was)
+        c: { f: 0.9, y: 2.3, group: 'cabin', rank: 3, w: 1.2 },
+        b: { f: 0.6, y: 0.85, group: 'body', rank: 2, w: 1.0 },
+        f: { f: 0.3, y: 0.15, group: 'front', rank: 1, w: 0.8 },
+        // (round 18) g: the front between the A-pillar and the front wheel arch, which carries the front
+        // suspension: it crumples in a hard crash, but later than the nose
+        g: { f: 0.4, y: 0.36, group: 'front', rank: 1, w: 0.9 },
+        r: { f: 0.3, y: 0.17, group: 'rear', rank: 1, w: 0.8 },
     };
 
     // ------------------------------------------------------------------ builder
@@ -176,14 +187,14 @@ export function softbodyVehicleLib(core) {
         };
         // ---- cage lattice
         const cg = (i, j, k) => i + NX * (j + NY * k);
-        const layerW = [1.6, 1.0, 0.7, 0.5];
+        const layerW = [1.6, 0.9, 0.55];
         const cageW = [];
         for (let k = 0; k < NZ; k++) {
             const za = zoneOfCell(Math.max(0, k - 1)), zb = zoneOfCell(Math.min(NZ - 2, k));
             for (let j = 0; j < NY; j++) {
                 for (let i = 0; i < NX; i++) {
                     b.node((i / (NX - 1) - 0.5) * 2 * halfW(j, k), yOf(j, k), stZ[k], 1);
-                    cageW.push(layerW[j] * Math.max(za.w, zb.w) * (i === 1 ? 0.8 : 1));
+                    cageW.push(layerW[j] * Math.max(za.w, zb.w));      // (round 18: no centre column, both sides alike)
                 }
             }
         }
@@ -192,20 +203,23 @@ export function softbodyVehicleLib(core) {
             let z;
             if (ka === kb) {
                 const za = ka > 0 ? zoneOfCell(ka - 1) : zoneOfCell(0), zb = ka < NZ - 1 ? zoneOfCell(ka) : zoneOfCell(NZ - 2);
-                z = za.rank > zb.rank ? za : zb;
+                z = za.rank > zb.rank || (za.rank === zb.rank && za.y > zb.y) ? za : zb;
             } else {
                 z = zoneOfCell(Math.min(ka, kb));
-                if (Math.abs(ka - kb) > 1) { const z2 = zoneOfCell(Math.min(ka, kb) + 1); if (z2.rank < z.rank) z = z2; }
+                if (Math.abs(ka - kb) > 1) { const z2 = zoneOfCell(Math.min(ka, kb) + 1); if (z2.rank < z.rank || (z2.rank === z.rank && z2.y < z.y)) z = z2; }
             }
             // pillars, roof rails and the roof itself are lighter stuff than the floor and sills: a roll
             // over leaves its mark on them
             const ja = Math.floor(a / NX) % NY, jc = Math.floor(c / NX) % NY;
             const roof = z.rank === 3 && (ja === NY - 1 || jc === NY - 1);
-            b.beam(a, c, Object.assign({ f: Math.min(1, (roof ? 0.6 : z.f) / soft), yieldForce: (roof ? 0.4 : z.y) * yieldUnit, breakStrain: 0.6, group: z.group }, extra || {}));
+            const xk = extra && extra.cross ? extra.cross : 1;
+            b.beam(a, c, { f: Math.min(1, (roof ? 0.6 : z.f) / soft), yieldForce: (roof ? 0.4 : z.y) * yieldUnit * xk, breakStrain: 0.6, group: z.group });
         };
         for (let k = 0; k < NZ; k++) for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
             const a = cg(i, j, k);
-            if (i + 1 < NX) cageBeam(a, cg(i + 1, j, k), k, k);
+            // (round 18: with the sides only, the beams across are the cross-members and the engine hangs
+            // between them: they bend at two and a half times the load of the rest)
+            if (i + 1 < NX) cageBeam(a, cg(i + 1, j, k), k, k, { cross: 2.5 });
             if (j + 1 < NY) cageBeam(a, cg(i, j + 1, k), k, k);
             if (k + 1 < NZ) cageBeam(a, cg(i, j, k + 1), k, k + 1);
             if (i + 1 < NX && j + 1 < NY) { cageBeam(a, cg(i + 1, j + 1, k), k, k); cageBeam(cg(i + 1, j, k), cg(i, j + 1, k), k, k); }
@@ -254,20 +268,26 @@ export function softbodyVehicleLib(core) {
         const eHalf = 0.3 * es;
         ezc = Math.max(stZ[0] + eHalf + 0.15, Math.min(stZ[NZ - 1] - eHalf - 0.15, ezc));
         const eW = Math.min(0.27 * es, p.W / 2 - 0.1), eY0 = p.bottom + 0.06, eY1 = eY0 + 0.5 * es;
-        const eng = [];
-        for (const dz of [-eHalf, eHalf]) {
-            eng.push(fnode(-eW, eY0, ezc + dz, engMass / 6), fnode(eW, eY0, ezc + dz, engMass / 6), fnode(0, eY1, ezc + dz, engMass / 6));
-        }
-        for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) b.beam(eng[i], eng[j], { f: 1, group: 'engine' });
-        for (const e of eng) attach(e, 3, { f: 0.7, yieldForce: 20000 * ms, breakForce: 45000 * ms, group: 'mounts' });
+        // (round 18: four nodes, a rigid tetrahedron, instead of the six-node prism: the two front
+        // corners of the block low down, its rear low down on the centre line, and its top)
+        // (a motorbike's: its first two nodes front and rear on the centre line, where the drive's reaction acts)
+        const eng = single ? [fnode(0, eY0, ezc + eHalf, engMass / 4), fnode(0, eY0, ezc - eHalf, engMass / 4), fnode(-eW, eY1, ezc, engMass / 4), fnode(eW, eY1, ezc, engMass / 4)]
+            : [fnode(-eW, eY0, ezc + eHalf, engMass / 4), fnode(eW, eY0, ezc + eHalf, engMass / 4), fnode(0, eY0, ezc - eHalf, engMass / 4), fnode(0, eY1, ezc, engMass / 4)];
+        for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) b.beam(eng[i], eng[j], { f: 1, group: 'engine' });
+        // (round 18: the block sits on the centre line and the cage has only its two sides, so each of
+        // its nodes is mounted to a left and right pair of cage nodes: an odd count would pull it to one side)
+        const mountCount = single ? 3 : 4;
+        for (const e of eng) attach(e, mountCount, { f: single ? 0.7 : 1, yieldForce: 20000 * ms, breakForce: 45000 * ms, group: 'mounts' });
         // the mounts are rubber and oil: a damper beside each, or the block would bounce for seconds
-        for (const e of eng) attach(e, 3, { k: 0, c: 4.7 * engMass, breakStretch: 0.12, group: 'mounts', dup: true });
+        for (const e of eng) attach(e, mountCount, { k: 0, c: 4.7 * engMass, breakStretch: 0.12, group: 'mounts', dup: true });
         // pushed far enough, the block stacks up against the structure behind and ahead of it
         for (const e of eng) {
             const q = b.nodes[e];
-            for (const c of nearestCage(q.x, q.y, q.z, 5).slice(3)) {
+            for (const c of nearestCage(q.x, q.y, q.z, mountCount + 2).slice(mountCount)) {
                 const o = b.nodes[c];
-                b.beam(e, c, { f: 0.6, type: T_SUPPORT, rest: 0.7 * Math.hypot(o.x - q.x, o.y - q.y, o.z - q.z), group: 'engine' });
+                // (round 18: the coarse cage's nearest nodes are further away, as far as the nose: the stop
+                // comes after 60 % of the gap, not 30 %, or the front could crush no more than 20 cm)
+                b.beam(e, c, { f: 0.6, type: T_SUPPORT, rest: (single ? 0.7 : 0.4) * Math.hypot(o.x - q.x, o.y - q.y, o.z - q.z), group: 'engine' });
             }
         }
 
@@ -316,7 +336,8 @@ export function softbodyVehicleLib(core) {
                     LP2 = fnode(xin, yc - 0.10 * s, zA - 0.22 * s, 5 * mk + 2);
                     UP1 = fnode(xc - sx * 0.40 * s, yc + 0.17 * s, zA + 0.15 * s, 4 * mk + 2);
                     UP2 = fnode(xc - sx * 0.40 * s, yc + 0.17 * s, zA - 0.15 * s, 4 * mk + 2);
-                    T = fnode(xc - sx * 0.22 * s, yc + 0.50 * s, zA, 5 * mk + 2);
+                    // (round 18) the spring's top: the cage's belt-line node over the wheel arch
+                    T = nearestCage(xc, yc + 0.5 * s, zA, 1, (n) => Math.floor(n / NX) % NY !== 1 || (b.nodes[n].x > 0) !== (sx > 0))[0];
                 } else {
                     // one wheel on the centre line between two pairs of trailing links
                     B = fnode(0.09, yc, zA, m * 0.225);
@@ -333,8 +354,8 @@ export function softbodyVehicleLib(core) {
                 const kn = [A, B, Lo, U, S];
                 for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) b.beam(kn[i], kn[j], hardOpt);
                 b.beam(Lo, LP1, armOpt); b.beam(Lo, LP2, armOpt); b.beam(U, UP1, armOpt); b.beam(U, UP2, armOpt);
-                const tw = [LP1, LP2, UP1, UP2, T];
-                for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) b.beam(tw[i], tw[j], susOpt);
+                const tw = single ? [LP1, LP2, UP1, UP2, T] : [LP1, LP2, UP1, UP2];
+                for (let i = 0; i < tw.length; i++) for (let j = i + 1; j < tw.length; j++) b.beam(tw[i], tw[j], susOpt);
                 for (const n of tw) attach(n, 4, susOpt);
                 // steering: the front wheels' tie rods end on rack nodes that slide; the rear ones on fixed nodes
                 const q = b.nodes[S];
@@ -346,12 +367,11 @@ export function softbodyVehicleLib(core) {
                 const steerOpt = { f: 1, breakStrain: 0.3, group: 'steering' };
                 const rackNodes = [];
                 if (!single) {
-                    if (ax === 0) {
-                        const R = fnode(xc - sx * 0.46 * s, q.y + 0.03 * s, q.z, 4);
-                        b.beam(S, R, steerOpt);
-                        rackNodes.push(R);
-                        rackSide.push({ R, anchors: [LP1, LP2, T, UP2], far: [LP1, LP2] });
-                    } else b.beam(S, LP2, steerOpt);
+                    // (round 18) the front tie rod runs from the steering arm to the front lower pivot and the
+                    // rack is its length: steering changes the rest length as if the inner end moved across
+                    if (ax === 0) rack.push({ beam: b.beam(S, LP1, steerOpt), node: S, anchor: LP1 });
+                    else b.beam(S, LP2, steerOpt);
+                    void q; void rackSide;
                 } else {
                     for (const side of [1, -1]) {
                         const R = fnode(side * 0.2, q.y, q.z + dir * 0.45, 5);
@@ -395,12 +415,13 @@ export function softbodyVehicleLib(core) {
         // ---- panels on hinges and latches
         const parts = [];
         // fold: the force at which the panel's own beams bend (a bonnet folds easily, a door is a side-impact beam)
-        const panel = (name, pts, centre, mass, fold) => {
-            const ids = pts.map((q) => fnode(q[0], q[1], q[2], mass / 5));
-            ids.push(fnode(centre[0], centre[1], centre[2], mass / 5));
-            for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) b.beam(ids[i], ids[j], { f: Math.min(1, 0.7 / soft), yieldForce: fold * ms, breakStrain: 0.5, group: name });
+        // (round 18: three nodes a panel, a triangle: two at the hinge edge and one at the latch)
+        const panel = (name, pts, mass, fold) => {
+            const ids = pts.map((q) => fnode(q[0], q[1], q[2], mass / 3));
+            for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) b.beam(ids[i], ids[j], { f: Math.min(1, 0.7 / soft), yieldForce: fold * ms, breakStrain: 0.5, group: name });
             return ids;
         };
+        const JT = NY - 1, JB = 1;     // the top layer and the belt line
         const hingeOpt = (name, f) => ({ f: 1, breakForce: f * ms, group: name + '.hinge' });
         // A latch lets go under load, before the panel it holds crumples: the cabin squeezing a
         // door, the front structure pushing a bonnet back against its hinges.
@@ -418,16 +439,15 @@ export function softbodyVehicleLib(core) {
                 const name = 'door_' + dn[Math.min(1, di)] + (sx > 0 ? 'l' : 'r');
                 const ic = sx > 0 ? NX - 1 : 0;
                 const xo = sx * (p.W / 2 + 0.03), zf = stZ[k1] - 0.05, zr = stZ[k0] + 0.05;
-                const ylo = (yOf(0, k0) + yOf(0, k1)) / 2 + 0.06, yhi = (yOf(2, k0) + yOf(2, k1)) / 2;
-                // front-low, front-high, rear-low, rear-high, and one inboard at the middle
-                const ids = panel(name, [[xo, ylo, zf], [xo, yhi, zf], [xo, ylo, zr], [xo, yhi, zr]], [sx * (p.W / 2 - 0.12), (ylo + yhi) / 2, (zf + zr) / 2], 22 * Math.sqrt(mk), 20000);
-                const ho = hingeOpt(name, 30000), lo = latchOpt(name, 5000);
-                const kf = Math.min(NZ - 1, k1 + 1), kr = Math.max(0, k0 - 1);
-                for (const c of [cg(ic, 0, k1), cg(ic, 1, k1), cg(ic, 0, kf), cg(1, 0, k1)]) b.beam(ids[0], c, ho);
-                for (const c of [cg(ic, 2, k1), cg(ic, 1, k1), cg(ic, 2, kf), cg(1, 2, k1)]) b.beam(ids[1], c, ho);
-                for (const c of [cg(ic, 0, k0), cg(ic, 1, k0), cg(ic, 0, kr), cg(1, 0, k0)]) b.beam(ids[2], c, lo);
-                for (const c of [cg(ic, 2, k0), cg(ic, 1, k0), cg(ic, 2, kr), cg(1, 2, k0)]) b.beam(ids[3], c, lo);
-                stop(name, ids[2], cg(1, 1, k0)); stop(name, ids[3], cg(1, 1, k0)); stop(name, ids[4], cg(1, 1, k0));
+                const ylo = (yOf(0, k0) + yOf(0, k1)) / 2 + 0.06, yhi = (yOf(JB, k0) + yOf(JB, k1)) / 2;
+                // front-low and front-high (the hinges), and the latch at the rear edge half way up
+                const ids = panel(name, [[xo, ylo, zf], [xo, yhi, zf], [xo, (ylo + yhi) / 2, zr]], 22 * Math.sqrt(mk), 20000);
+                const ho = hingeOpt(name, 30000), lo = latchOpt(name, 15000);      // (round 18: three latch beams, not eight: each takes more)
+                const kf = Math.min(NZ - 1, k1 + 1), kr = Math.max(0, k0 - 1), io = NX - 1 - ic;
+                for (const c of [cg(ic, 0, k1), cg(ic, JB, k1), cg(ic, 0, kf), cg(io, 0, k1)]) b.beam(ids[0], c, ho);
+                for (const c of [cg(ic, JB, k1), cg(ic, 0, k1), cg(ic, JB, kf), cg(io, JB, k1)]) b.beam(ids[1], c, ho);
+                for (const c of [cg(ic, 0, k0), cg(ic, JB, k0), cg(ic, 0, kr)]) b.beam(ids[2], c, lo);
+                stop(name, ids[2], cg(io, JB, k0)); stop(name, ids[1], cg(io, JB, k1));
                 // a check strap: the open door swings to about 65 degrees and no further
                 b.beam(ids[2], cg(ic, 0, k0), { f: 0.3, type: T_ROPE, rest: 1.1 * (zf - zr), breakForce: 9000 * ms, group: name + '.hinge', dup: true });
                 addPart(name, ids, name + '.hinge', name + '.latch');
@@ -439,13 +459,13 @@ export function softbodyVehicleLib(core) {
             const dz = stZ[kl] > stZ[kh] ? 1 : -1;
             const zh = stZ[kh] + dz * 0.07, zl = stZ[kl] - dz * 0.07;
             const yh = stTop[kh] + 0.03, yl = stTop[kl] + 0.03;
-                        const ids = panel(name, [[xo, yh, zh], [-xo, yh, zh], [xo, yl, zl], [-xo, yl, zl]], [0, (yh + yl) / 2 - 0.13, (zh + zl) / 2], mass * Math.sqrt(mk), 12000);
+            const ids = panel(name, [[xo, yh, zh], [-xo, yh, zh], [0, yl, zl]], mass * Math.sqrt(mk), 12000);
             const ho = hingeOpt(name, hingeF), lo = lidLatch(name);
             const kn = Math.max(0, Math.min(NZ - 1, kh - dz));     // hinges hold on to the cabin side, not the crumple zone
-            for (const [n, ic] of [[ids[0], NX - 1], [ids[1], 0]]) for (const c of [cg(ic, 3, kh), cg(1, 3, kh), cg(ic, 3, kn), cg(ic, 2, kh)]) b.beam(n, c, ho);
-            for (const [n, ic] of [[ids[2], NX - 1], [ids[3], 0]]) for (const c of [cg(ic, 3, kl), cg(1, 3, kl), cg(ic, 2, kl)]) b.beam(n, c, lo);
+            for (const [n, ic] of [[ids[0], NX - 1], [ids[1], 0]]) for (const c of [cg(ic, JT, kh), cg(NX - 1 - ic, JT, kh), cg(ic, JT, kn), cg(ic, JB, kh)]) b.beam(n, c, ho);
+            for (const c of [cg(0, JT, kl), cg(NX - 1, JT, kl), cg(0, JB, kl), cg(NX - 1, JB, kl)]) b.beam(ids[2], c, lo);
             // the lid cannot swing down through the car: props against the structure at its hinge end
-            stop(name, ids[2], cg(1, 1, kh)); stop(name, ids[3], cg(1, 1, kh)); stop(name, ids[4], cg(1, 1, kh));
+            stop(name, ids[2], cg(0, JB, kh)); stop(name, ids[2], cg(NX - 1, JB, kh));
             addPart(name, ids, name + '.hinge', name + '.latch');
         };
         const firstCabin = p.zones.search(/[cb]/), lastCabin = Math.max(p.zones.lastIndexOf('c'), p.zones.lastIndexOf('b')) + 1;
@@ -455,13 +475,13 @@ export function softbodyVehicleLib(core) {
             // a door across the rear face: hinged at the top (a tailgate: at the bottom)
             const xo = halfW(1, 0) - 0.12, z = stZ[0] - 0.04;
             const tail = p.boot === 'tailgate';
-            const yt = stTop[0] - 0.03, yb = yOf(1, 0) + 0.02;
-            const ids = panel('boot', [[xo, tail ? yb : yt, z], [-xo, tail ? yb : yt, z], [xo, tail ? yt : yb, z], [-xo, tail ? yt : yb, z]], [0, (yt + yb) / 2, z + 0.14], 20 * Math.sqrt(mk), 6000);
+            const yt = stTop[0] - 0.03, yb = stBot[0] + 0.3 * (stTop[0] - stBot[0]) + 0.02;
+            const ids = panel('boot', [[xo, tail ? yb : yt, z], [-xo, tail ? yb : yt, z], [0, tail ? yt : yb, z]], 20 * Math.sqrt(mk), 6000);
             const ho = hingeOpt('boot', 22000), lo = lidLatch('boot');
-            const jh = tail ? 1 : 3, jl = tail ? 3 : 1;
-            for (const [n, ic] of [[ids[0], NX - 1], [ids[1], 0]]) for (const c of [cg(ic, jh, 0), cg(1, jh, 0), cg(ic, jh, 1), cg(ic, 2, 0)]) b.beam(n, c, ho);
-            for (const [n, ic] of [[ids[2], NX - 1], [ids[3], 0]]) for (const c of [cg(ic, jl, 0), cg(1, jl, 0), cg(ic, jl, 1)]) b.beam(n, c, lo);
-            stop('boot', ids[2], cg(1, 2, 2)); stop('boot', ids[3], cg(1, 2, 2)); stop('boot', ids[4], cg(1, 2, 2));
+            const jh = tail ? 0 : JT, jl = tail ? JT : 0;
+            for (const [n, ic] of [[ids[0], NX - 1], [ids[1], 0]]) for (const c of [cg(ic, jh, 0), cg(NX - 1 - ic, jh, 0), cg(ic, jh, 1), cg(ic, JB, 0)]) b.beam(n, c, ho);
+            for (const c of [cg(0, jl, 0), cg(NX - 1, jl, 0), cg(0, jl, 1), cg(NX - 1, jl, 1)]) b.beam(ids[2], c, lo);
+            stop('boot', ids[2], cg(0, JB, 2)); stop('boot', ids[2], cg(NX - 1, JB, 2));
             addPart('boot', ids, 'boot.hinge', 'boot.latch');
         }
         if (!single) {
@@ -469,11 +489,15 @@ export function softbodyVehicleLib(core) {
                 const xo = halfW(0, k) - 0.06, y = yOf(0, k) + 0.2, z = stZ[k] + dz * 0.07;
                 const ids = [fnode(xo, y, z, 3.5 * mk), fnode(0, y, z + dz * 0.05, 3.5 * mk), fnode(-xo, y, z, 3.5 * mk)];
                 for (const [i, j] of [[0, 1], [1, 2], [0, 2]]) b.beam(ids[i], ids[j], { f: 1, yieldStrain: 0.05, breakStrain: 0.5, group: name });
-                const mo = { f: 0.8, breakForce: 7000 * ms, breakStrainC: 0.5, group: name + '.mount' };
+                const mo = { f: 0.8, breakForce: 5000 * ms, breakStrainC: 0.5, group: name + '.mount' };
                 const kn = k - dz;
-                for (const c of [cg(NX - 1, 0, k), cg(NX - 1, 1, k), cg(1, 0, k), cg(NX - 1, 0, kn)]) b.beam(ids[0], c, mo);
-                for (const c of [cg(1, 0, k), cg(1, 1, k), cg(0, 0, k), cg(NX - 1, 0, k), cg(1, 0, kn)]) b.beam(ids[1], c, mo);
-                for (const c of [cg(0, 0, k), cg(0, 1, k), cg(1, 0, k), cg(0, 0, kn)]) b.beam(ids[2], c, mo);
+                const moLong = Object.assign({}, mo, { breakForce: 2500 * ms });     // (the long ones back to the next station: they let go first)
+                b.beam(ids[0], cg(NX - 1, 0, k), mo);
+                for (const c of [cg(NX - 1, 1, k), cg(NX - 1, 0, kn)]) b.beam(ids[0], c, moLong);
+                for (const c of [cg(0, 0, k), cg(NX - 1, 0, k)]) b.beam(ids[1], c, mo);
+                for (const c of [cg(0, 0, kn), cg(NX - 1, 0, kn)]) b.beam(ids[1], c, moLong);
+                b.beam(ids[2], cg(0, 0, k), mo);
+                for (const c of [cg(0, 1, k), cg(0, 0, kn)]) b.beam(ids[2], c, moLong);
                 parts.push({ name, nodes: ids, hinge: name + '.mount', latch: null });
             }
         }
@@ -663,7 +687,7 @@ export function softbodyVehicleLib(core) {
             for (let i = 0; i < nw; i++) {
                 const w = m.wheels[i];
                 this.wA[i] = w.A * 3; this.wB[i] = w.B * 3; this.wU[i] = w.U * 3; this.wLo[i] = w.Lo * 3;
-                this.wRa[i] = (m.single ? m.eng[4] : w.LP1) * 3; this.wRb[i] = (m.single ? m.eng[1] : w.LP2) * 3;
+                this.wRa[i] = (m.single ? m.eng[0] : w.LP1) * 3; this.wRb[i] = (m.single ? m.eng[1] : w.LP2) * 3;
                 this.wSx[i] = w.sx; this.wCw[i] = w.cw; this.wR[i] = w.radius; this.wKt[i] = w.kt; this.wCt[i] = w.ct; this.wI[i] = w.inertia;
                 this.wLoad0[i] = w.load; this.wMu[i] = 1.05 * p.grip; this.wAbs[i] = 1; this.wFront[i] = w.front ? 1 : 0;
             }
@@ -1303,7 +1327,9 @@ export function softbodyVehicleLib(core) {
             const ps = this.partState, pr = this.partRest, s = this.scr;
             for (let q = 0, o = 0; q < m.parts.length; q++, o += PS) {
                 const part = m.parts[q];
-                const hinge = body.gBroken[part.hinge] >= body.gCount[part.hinge];
+                // (round 18: a bumper on the 100-node lattice hangs on ten mounts; with eight of them gone it is off,
+                // the last two are squashed in the crushed nose and would never break)
+                const hc = body.gCount[part.hinge], hinge = body.gBroken[part.hinge] >= (part.name.startsWith('bumper') ? Math.ceil(0.8 * hc) : hc);
                 const latch = part.latch >= 0 && body.gBroken[part.latch] >= body.gCount[part.latch];
                 ps[o] = hinge ? 2 : latch ? 1 : 0;
                 this._partFrame(part, pos, true, s, 0);
@@ -1466,7 +1492,7 @@ export function softbodyVehicleLib(core) {
         dispose() { this.world.remove(this.body); this.body.hook = null; }
     }
     return {
-        TYPES, KIND_TYPE, NX, NY, FRAC, WS, PS, vehicleParams, paramsFromSpec, buildVehicle, bindPoints, skinPoints, template, templateJob, SoftVehicle,
+        TYPES, KIND_TYPE, NX, NY, FRAC, BUDGET, WS, PS, vehicleParams, paramsFromSpec, buildVehicle, bindPoints, skinPoints, template, templateJob, SoftVehicle,
     };
 }
 

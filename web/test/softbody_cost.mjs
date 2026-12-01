@@ -7,7 +7,7 @@
 // several rounds over (the first round is the first time the game sees each kind). For
 // every promotion it counts, on the main thread:
 //   - whether the vehicle was built there (the node-and-beam body, for its cage's
-//     geometry: about 180 nodes and 1,260 beams),
+//     geometry: about 100 nodes and 550 beams (round 18; it was about 180 and 1,260)),
 //   - ground heights sampled for the patch under the body, and bytes posted to the worker,
 //   - the most vertices of the car's mesh bound to the cage within one frame,
 // and how long the solver took to answer: frames until the body is there, and the longest

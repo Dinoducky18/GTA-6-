@@ -159,9 +159,12 @@ export { hashStr };
 
 // How well a voice suits a speaker: the right sex (by the name the device gives), the
 // accent asked for, a natural-sounding kind, the device's default
-export function scoreVoice(v, female, accent) {
+export function scoreVoice(v, female, accent, age) {
     let s = 0;
-    if (v.localService) s += 20;                    // (the page works offline: remote voices are never offered, this only ranks)
+    // (round 18) a child's or an old voice only for a speaker of that age
+    const va = voiceAge(v);
+    if (va !== 'adult') s += va === age ? 6 : -14;
+    if (v.localService) s += 3;                     // (round 18: online voices are offered when the device is online; a local one is a little surer)
     if (female ? isFemaleVoice(v) : isMaleVoice(v)) s += 12;
     else if (female ? isMaleVoice(v) : isFemaleVoice(v)) s -= 8;
     if (accent && v.lang) { const a = v.lang.replace('_', '-'); if (a.toLowerCase() === accent.toLowerCase()) s += 5; else if (a.slice(0, 2).toLowerCase() === accent.slice(0, 2).toLowerCase()) s += 2; }
@@ -171,14 +174,25 @@ export function scoreVoice(v, female, accent) {
     return s;
 }
 
-// A speaker's voice from the list: the best scoring ones, one of them by the speaker's name
-// (so it is the same person every time); `used` (a Map voice -> count) steers two named
-// people towards two different voices when the device has enough of them.
-export function chooseVoice(voices, key, female, accent, used) {
+// A speaker's voice from the list. Named people (`used` given: a Map voice -> count) get the
+// best scoring voice not yet taken by another named person while the device has enough.
+// Anyone else (a townsperson, a driver, a fare) is spread over every voice of the right sex
+// (and age, where the voice names say so), by the speaker's key, so that two townsfolk
+// seldom share one and the same townsperson always has theirs (round 18: before, everyone of
+// a sex got one of the top three or so).
+export function chooseVoice(voices, key, female, accent, used, age) {
     if (!voices.length) return null;
-    const scored = voices.map((v, i) => ({ v, s: scoreVoice(v, female, accent) - (used ? (used.get(v) || 0) * 14 : 0), i }));
+    const scored = voices.map((v, i) => ({ v, s: scoreVoice(v, female, accent, age) - (used ? (used.get(v) || 0) * 14 : 0), i }));
     let top = -1e9;
     for (const o of scored) if (o.s > top) top = o.s;
-    const best = scored.filter((o) => o.s >= top - 3).sort((a, b) => a.i - b.i);
+    // named: the best few; townsfolk: every voice that is not the wrong sex or a novelty voice
+    const band = used ? 3 : 14;
+    const best = scored.filter((o) => o.s >= top - band).sort((a, b) => a.i - b.i);
     return best[hashStr(String(key)) % best.length].v;
 }
+
+// Round 18: what a voice's name says about the speaker's age (Edge's "Ana" is a girl's voice,
+// some devices have "Junior", "Grandma", "Grandpa")
+const CHILD = /child|kid|junior|\bana\b|girl|boy/i;
+const ELDER = /grandma|grandpa|elder|\bold\b|fred\b|ralph/i;
+export const voiceAge = (v) => (CHILD.test(v.name) ? 'child' : ELDER.test(v.name) ? 'elder' : 'adult');
