@@ -23,15 +23,15 @@ try {
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 900000, polling: 500 });
     await page.evaluate(() => { const g = window.__NH; if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; } });
     await page.click('#btn-play', { force: true, timeout: 120000 });
-    await page.waitForFunction(() => window.__NH.state === 'playing' && window.__NH.vehicle, null, { timeout: 300000 });
+    await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 300000 });
     const ev = (fn, a) => page.evaluate(fn, a);
     const wait = (ms) => page.waitForTimeout(ms);
-    const goTo = (x, z, yaw) => ev(([x, z, yaw]) => { const g = window.__NH, v = g.vehicle; g.hour = 13; if (g.timeScale !== undefined) g.timeScale = 1; v.place(x, g.world.groundAt(x, z, 1e9) + 0.6, z, yaw); v.vel && v.vel.set && v.vel.set(0, 0, 0); g.input.poll = () => { const s = g.input.state; s.throttle = 0; s.brake = 1; s.steer = 0; }; }, [x, z, yaw]);
+    const goTo = (x, z, yaw) => ev(([x, z, yaw]) => { const g = window.__NH, v = g.vehicle || g.player; g.hour = 13; if (g.timeScale !== undefined) g.timeScale = 1; v.place(x, g.world.groundAt(x, z, 1e9) + (g.vehicle ? 0.6 : 0), z, yaw); if (v.vel && v.vel.set) v.vel.set(0, 0, 0); if (!g.vehicle) v.yaw = yaw; g.input.poll = () => { const s = g.input.state; s.throttle = 0; s.brake = 1; s.steer = 0; }; }, [x, z, yaw]);
     // 1. tanks: find the nearest big cylinder round the Rustbelt
     await goTo(977, 475, 0);
     await wait(45000);
     const tank = await ev(() => {
-        const g = window.__NH, P = g.vehicle.pos, m = new (g.camera.matrix.constructor)(), out = [];
+        const g = window.__NH, P = g.playerPos(), m = new (g.camera.matrix.constructor)(), out = [];
         g.scene.traverse((o) => {
             if (!o.isInstancedMesh || !o.geometry || o.geometry.type !== 'CylinderGeometry') return;
             for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); const e = m.elements, r = Math.hypot(e[0], e[1], e[2]); if (r >= 4) out.push({ x: e[12], y: e[13], z: e[14], r, d: Math.hypot(e[12] - P.x, e[14] - P.z) }); }
@@ -55,7 +55,7 @@ try {
     await wait(30000);
     await page.screenshot({ path: path.join(dir, `industry_${tag}.png`) });
     // 3. a car blown up 14 m ahead
-    const blast = await ev(() => { const g = window.__NH, v = g.vehicle, f = v.forward ? v.forward(new v.pos.constructor()) : { x: Math.sin(v.yaw), z: Math.cos(v.yaw) }; return { x: v.pos.x + f.x * 14, z: v.pos.z + f.z * 14 }; });
+    const blast = await ev(() => { const g = window.__NH, P = g.playerPos(), y = g.vehicle ? g.vehicle.yaw : g.player.yaw; return { x: P.x + Math.sin(y) * 14, z: P.z + Math.cos(y) * 14 }; });
     await ev(([x, z]) => { const g = window.__NH; g.ordnance.boom(x, g.world.groundAt(x, z, 1e9) + 0.5, z, 'c4'); }, [blast.x, blast.z]);
     await wait(250);
     await page.screenshot({ path: path.join(dir, `blast_${tag}.png`) });
