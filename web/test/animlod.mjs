@@ -141,7 +141,10 @@ try {
     if (st.car.frames > 20) check(st.car.skips === 0, `the car the player is in is never left waiting (${st.car.skips} waits in ${st.car.frames} frames; ${st.car.steps ? `${st.car.steps} turns on the schedule` : 'not on the schedule at all: a soft-body car, animated by its own code every frame'})`);
     else console.log('[animlod] (the player was not driving: the car check was not made)');
     const T0 = st.tier[0];
-    check(T0.obs > 20 && T0.upd === T0.obs, `townsfolk near the camera animate every frame (${T0.upd} of ${T0.obs})`);
+    // (a sparse street, the Mini edition's, may bring nobody near the self-driving car in the time: then that is said, and the
+    // far tier must have been judged instead)
+    if (T0.obs >= 20) check(T0.upd === T0.obs, `townsfolk near the camera animate every frame (${T0.upd} of ${T0.obs})`);
+    else console.log(`[animlod] tier 0: too few observed (${T0.obs}) to judge`);
     for (let t = 1; t < 4; t++) {
         const T = st.tier[t];
         if (T.obs < 100) { console.log(`[animlod] tier ${t}: too few observed (${T.obs}) to judge`); if (t === 3) fails.push('tier 3: too few far townsfolk observed'); continue; }
