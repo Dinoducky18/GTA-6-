@@ -42,6 +42,7 @@ import { Recorder, ClipViewer } from './replay.js';
 import { News } from './news.js';
 import { feedApp } from './feedapp.js';
 import * as T from './text.js';
+import { voiceKey } from '../../audio/speech.js';
 
 const MAX_POSTS = 50, KEEP_REPLAYS = 6, PIC_BUDGET = 260000;
 const _v = new THREE.Vector3();
@@ -333,7 +334,7 @@ export class Social {
     say(p, text, emo = 'joking', delay = 0.3) {
         const A = this.game.audio, sp = A && A.ok ? A.speech : null;
         if (!sp || !p || !text) return null;
-        try { return sp.say(text, { kind: 'ped', who: `ped${p.slot}`, female: !!(p.look && p.look.female), pitch: p.look && p.look.voice, at: { x: p.x, y: p.y || 0, z: p.z }, actor: p, delay, emo }); } catch (e) { return null; }
+        try { return sp.say(text, { kind: 'ped', who: voiceKey(p), female: !!(p.look && p.look.female), pitch: p.look && p.look.voice, at: { x: p.x, y: p.y || 0, z: p.z }, actor: p, delay, emo }); } catch (e) { return null; }
     }
 
     // A clip is made from the rolling record a few seconds after the moment.
