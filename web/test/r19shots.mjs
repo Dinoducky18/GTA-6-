@@ -9,6 +9,7 @@
 //   car     the player's car from four metres
 //   crowd   the densest group of people on foot near the street view
 //   park    the edge of the central park, looking in
+//   wetwall the wall view in the rain (walls soaked)
 // The clock is held at 14:30 and nothing moves (time scale ~0). Exit 1 on a page or shader error.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -36,12 +37,15 @@ try {
     await page.click('#btn-play', { force: true, timeout: 120000 });
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 300000 });
     await page.addStyleTag({ content: '#app > :not(#view) { display: none !important; }' });
-    await page.evaluate(() => { const g = window.__NH; g.timeScale = 0.0001; g.hour = 14.5; });
+    await page.evaluate(() => { const g = window.__NH, w = g.world.weather; g.timeScale = 0.0001; g.hour = 14.5; if (w && w.set) { w.setting = 'clear'; w.set('clear', true); w.wet = 0; } });
     const frames = (n, capMs) => page.evaluate(([n2, cap]) => new Promise((res) => { const g = window.__NH, f0 = g.stats.frames, t0 = performance.now(); const tick = () => (g.stats.frames - f0 >= n2 || performance.now() - t0 > cap ? res() : setTimeout(tick, 200)); tick(); }), [n, capMs]);
     await frames(6, 60000);
     for (const v of views) {
-        const cam = await page.evaluate((name) => {
-            const g = window.__NH, plan = g.world.plan, city = g.world.city;
+        const cam = await page.evaluate((name0) => {
+            const g = window.__NH, plan = g.world.plan, city = g.world.city, w = g.world.weather;
+            // (wetwall: the wall view in the rain, the walls soaked)
+            const name = name0 === 'wetwall' ? 'wall' : name0;
+            if (w && w.set) { if (name0 === 'wetwall') { w.setting = 'rain'; w.set('rain', true); w.wet = 1; } else if (w.setting !== 'clear') { w.setting = 'clear'; w.set('clear', true); w.wet = 0; } }
             const D = { x: -100, z: 750 };
             const H = (x, z) => plan.heightAt(x, z);
             const look = (x, y, z, tx, ty, tz) => ({ x, y, z, yaw: Math.atan2(tx - x, tz - z), pitch: Math.atan2(ty - y, Math.hypot(tx - x, tz - z)) });
