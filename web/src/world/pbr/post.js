@@ -17,6 +17,7 @@ import { QUALITY } from '../../core/settings.js';
 import { MINI } from '../../core/edition.js';
 import { Decals, DECAL_RING } from '../decals.js';
 import { setDetailQuality, DETAIL } from './detail.js';
+import { setSurfaceQuality } from './surfq.js';     // (round 19: anti-repetition and wall weathering by level)
 
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -174,6 +175,7 @@ export class Post {
         // (the uniforms ease towards these in render(): nothing changes at once)
         const k = DETAIL.uniforms.uDetK.value, k0 = k.clone();
         setDetailQuality(lvl, (g.floorK ? g.floorK.walls ?? 1 : 1) >= 1);
+        setSurfaceQuality(lvl, (g.floorK ? g.floorK.walls ?? 1 : 1) >= 1);
         if (!on) k.w = 0;
         this.detailTarget = k.clone();
         if (this._detailSet) k.copy(k0); else this._detailSet = true;

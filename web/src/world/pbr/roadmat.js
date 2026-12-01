@@ -45,7 +45,7 @@ export function pbrGroundMaterial(P, markTex) {
         key: 'ground',
         // lit by the game's own chunk: a film of water as a second layer, the mirror image of the street in it
         lighting: { coat: true, wet: true, planar: 'vPW' },
-        defines: { ...surfDefines(P), L_OLD: L.asphaltOld, R_COBBLE: RL.COBBLE, ...r10 },
+        defines: { ...surfDefines(P), L_OLD: L.asphaltOld, R_COBBLE: RL.COBBLE, R_DIRT: RL.DIRT, ...r10 },
         uniforms: {
             ...surfUniforms(P), ...detailUniforms(), uMark: { value: markTex }, uZone: { value: P.zones.zoneTex },
             uGL: { value: lay }, uGT: { value: tint }, uWalk: { value: walk }, uWet: mat.userData.uWet,
@@ -75,7 +75,9 @@ export function pbrGroundMaterial(P, markTex) {
             vec2 gdx = dFdx(uv), gdy = dFdy(uv);
             // (round 9) paving, pavers and cobbles near the camera: parallax occlusion (stones stand up from their joints)
             if (!vert && (gq.z > 1.5 || abs(Lr - float(R_COBBLE)) < 0.5)) uv = nhPom(layer, uv, gdx, gdy, tile, vPW);
-            Surf s = surf(layer, uv, gdx, gdy);
+            // (round 19) the asphalt and the farm tracks hex-tiled at Ultra (world/pbr/surfq.js): no repeat down a long road
+            float arK = !vert && ((gq.z > 0.5 && gq.z < 1.5) || abs(Lr - float(R_DIRT)) < 0.5) ? uAntiRep.y : 0.0;
+            Surf s = surfAR(layer, uv, gdx, gdy, arK);
             vec4 slow = texture2D(uPN, vPW.xz / 310.0);
             vec4 mid = texture2D(uPN, vPW.zx / 47.0 + 0.31);
             float asph = (gq.z > 0.5 && gq.z < 1.5) ? 1.0 : 0.0;

@@ -158,7 +158,12 @@ export function pbrTerrainMaterial(P, albedo, splat, opts = {}) {
             void tAdd(int layer, float w, vec3 tint, vec2 p, vec2 dx, vec2 dy) {
                 if (w < 0.02) return;
                 float t = uSI[layer].x;
-                Surf s = surf(layer, p / t, dx / t, dy / t);
+                // (round 19) natural ground hex-tiled at High and Ultra (world/pbr/surfq.js); paving keeps its grid
+                bool grid = layer == L_CONC || layer == L_PAVE || layer == L_COBBLE;
+                #ifdef R10
+                    grid = grid || layer == L_HEX;
+                #endif
+                Surf s = surfAR(layer, p / t, dx / t, dy / t, grid ? 0.0 : uAntiRep.x);
                 tC += s.c * tint * w; tN += s.n * w; tR += s.r * w; tA += s.ao * w; tSum += w;
             }`,
         fragCode: /* glsl */`

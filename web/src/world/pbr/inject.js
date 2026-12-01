@@ -11,6 +11,7 @@
 // that load no such maps).
 
 import { adoptPbr, pbrKey } from '../../render/pbr.glsl.js';
+import { SURFQ } from './surfq.js';
 
 export const SURF_GLSL = /* glsl */`
     uniform highp sampler2DArray uSCol; uniform highp sampler2DArray uSHero;
@@ -59,6 +60,42 @@ export const SURF_GLSL = /* glsl */`
     }
     // a tangent-space normal on a surface with u along T, image-up along U
     vec3 surfWorld(vec3 n, vec3 T, vec3 U, vec3 N, float k) { return normalize(n.x * k * T + n.y * k * U + n.z * N); }
+    // (round 19) anti-repetition: hex-tile sampling (world/pbr/surfq.js). The plane is cut into hexagonal cells; each
+    // cell reads the set shifted and turned by its own random amount, and a pixel blends the three cells round it
+    // with sharp weights (the cells' borders are narrow, so the blend does not wash the picture out). Gradients are
+    // turned with the uv, and the normal is turned back. Cells under 2 % of the weight are not read.
+    uniform vec4 uAntiRep;
+    vec2 nhHexH(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+    void nhHexTap(inout Surf acc, int layer, vec2 uv, vec2 dx, vec2 dy, vec2 vtx, float w) {
+        if (w < 0.02) return;
+        vec2 h = nhHexH(vtx);
+        float a = h.x * 6.2831853, ca = cos(a), sa = sin(a);
+        mat2 R = mat2(ca, sa, -sa, ca);
+        Surf s = surf(layer, R * uv + h * vec2(7.31, 5.17), R * dx, R * dy);
+        s.n.xy = transpose(R) * s.n.xy;
+        acc.c += s.c * w; acc.n += s.n * w; acc.r += s.r * w; acc.ao += s.ao * w;
+    }
+    Surf surfHex(int layer, vec2 uv, vec2 dx, vec2 dy, float cells) {
+        // the triangle of the skewed grid this point lies in, its three corners (the cells' centres) and the weights
+        vec2 sk = mat2(1.0, 0.0, -0.57735027, 1.15470054) * (uv * cells * 3.4641016);
+        vec2 b = floor(sk);
+        vec3 t = vec3(fract(sk), 0.0); t.z = 1.0 - t.x - t.y;
+        float s = step(0.0, -t.z), s2 = 2.0 * s - 1.0;
+        vec3 w = vec3(-t.z * s2, s - t.y * s2, s - t.x * s2);
+        w = w * w * w * w; w /= dot(w, vec3(1.0));
+        Surf acc; acc.c = vec3(0.0); acc.n = vec3(0.0); acc.r = 0.0; acc.ao = 0.0;
+        nhHexTap(acc, layer, uv, dx, dy, b + vec2(s), w.x);
+        nhHexTap(acc, layer, uv, dx, dy, b + vec2(s, 1.0 - s), w.y);
+        nhHexTap(acc, layer, uv, dx, dy, b + vec2(1.0 - s, s), w.z);
+        float sum = (w.x >= 0.02 ? w.x : 0.0) + (w.y >= 0.02 ? w.y : 0.0) + (w.z >= 0.02 ? w.z : 0.0);
+        acc.c /= sum; acc.r /= sum; acc.ao /= sum; acc.n = normalize(acc.n);
+        return acc;
+    }
+    // surf() or, when k is on (a uniform: the same branch for every pixel), its hex-tiled version
+    Surf surfAR(int layer, vec2 uv, vec2 dx, vec2 dy, float k) {
+        if (k > 0.5) return surfHex(layer, uv, dx, dy, uAntiRep.w);
+        return surf(layer, uv, dx, dy);
+    }
 `;
 
 let serial = 0;
@@ -70,7 +107,7 @@ export const FADE = { value: [1e6, 1e6 + 1] };
 
 // The uniforms every material that calls surf() needs.
 export function surfUniforms(P) {
-    return { uSCol: { value: P.surf.col }, uSHero: { value: P.surf.hero }, uSNor: { value: P.surf.nor }, uSAr: { value: P.surf.ar }, uSI: { value: P.surf.info }, uPN: { value: P.noise }, uDet: { value: P.detail || P.noise } };
+    return { uSCol: { value: P.surf.col }, uSHero: { value: P.surf.hero }, uSNor: { value: P.surf.nor }, uSAr: { value: P.surf.ar }, uSI: { value: P.surf.info }, uPN: { value: P.noise }, uDet: { value: P.detail || P.noise }, uAntiRep: SURFQ.uniforms.uAntiRep };
 }
 export function surfDefines(P) { return { NSETS: P.surf.info.length, NHERO: P.surf.heroCount, PBR_NOR: !!P.surf.nor, SURF_CH: P.surf.channels || 'rg', HAS_DET: !!P.detail }; }
 
