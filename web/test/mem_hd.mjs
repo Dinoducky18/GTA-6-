@@ -3,10 +3,10 @@
 //
 //   NH_HTML=web/dist/SBS-SandboxSimulator.html node web/test/mem_hd.mjs --hd 1 [--secs 180] [--quality high] [--json out.json]
 //
-// The car is carried along the GPS's route (the network's A*) at 30 m/s of game time, waypoint after
-// waypoint: Downtown Core, Midtown, the Miami quarter (Downtown Miami, Brickell), and in HD on over the
-// Banyan Bridge through Banyan, Calle Verde, Sawtooth Field, Orange Hollow, Tallow Lake, Coquina Grove and
-// back; without HD the route turns back in Brickell and goes round the old map again. Everything streams as
+// The car is carried along the GPS's route (the network's A*) at 60 m/s of game time, waypoint after
+// waypoint: Downtown Miami, Brickell, and in HD on over the Banyan Bridge through the Banyan Financial
+// District, Lumen Yards and Calle Verde and back; without HD the route goes round the Miami quarter
+// (Downtown Miami, Little Havana, Brickell) instead. Everything streams as
 // it would when driving (the chunks, the traffic, the people round the car).
 // Reports: the game tab's memory (resident, Chrome's private footprint), the JS heap, the game's own ledger
 // of graphics memory, the streamed chunks, and the per-part script time (core/perf.js) over the drive.
@@ -108,14 +108,16 @@ try {
     await page.evaluate(() => document.getElementById('btn-play').click());
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 300000 });
     res.drive = await page.evaluate(async ([SECS, HDON]) => {
-        const g = window.__NH, w = g.world, net = g.net;
+        const g = window.__NH, w = g.world, net = g.net, SPEED = 60;
         g.input.wantLock = false;
         const frames = (n) => new Promise((r) => { const f0 = g.stats.frames; const t = () => (g.stats.frames >= f0 + n ? r() : setTimeout(t, 4)); t(); });
         const car = g.ownCar; if (g.mode !== 'drive' && car) g.enterVehicle(car, true);
         await frames(10);
-        const OLD = [[-40, 600], [-1700, -2400], [-1860, 9190], [-1900, 12300]];
-        const NEW = [[-1050, 15150], [-5000, 15350], [-4300, 19100], [700, 18750], [2650, 19100], [1500, 15500], [-1900, 12300]];
-        const way = HDON ? OLD.concat(NEW, [[-1860, 9190], [-40, 600]]) : OLD.concat([[-1860, 9190], [-1700, -2400], [-40, 600], [-1700, -2400], [-1860, 9190], [-1900, 12300], [-1860, 9190], [-40, 600]]);
+        // (software drawing runs at about a frame a second at High: at 60 m/s of game time three minutes cover about
+        // 7 km, so the route starts in the Miami quarter, next to the new land)
+        const OLD = [[-1860, 9190], [-1900, 12300]];
+        const NEW = [[-1050, 15150], [-3000, 15250], [-5000, 15350], [-3000, 15250], [-1050, 15150], [-1900, 12300]];
+        const way = HDON ? OLD.concat(NEW, [[-1860, 9190]]) : OLD.concat([[-1860, 9190], [-4300, 9800], [-1900, 12300], [-1860, 9190], [-4300, 9800], [-1900, 12300]]);
         const pts = [];
         for (let k = 1; k < way.length; k++) {
             const a = net.nearestNode(way[k - 1][0], way[k - 1][1]), b = net.nearestNode(way[k][0], way[k][1]);
@@ -128,7 +130,7 @@ try {
         while (g.realTime - t0 < SECS && seg < pts.length) {
             const dt0 = g.realTime;
             await frames(1);
-            let step = Math.min(0.25, g.realTime - dt0) * 30;
+            let step = Math.min(0.25, g.realTime - dt0) * SPEED;
             dist += step;
             while (step > 0 && seg < pts.length) {
                 const [x0, z0] = pts[seg - 1], [x1, z1] = pts[seg], L = Math.hypot(x1 - x0, z1 - z0);
@@ -138,7 +140,7 @@ try {
             const [x0, z0] = pts[seg - 1], [x1, z1] = pts[seg], L = Math.hypot(x1 - x0, z1 - z0) || 1, t = along / L;
             const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, yaw = Math.atan2(x1 - x0, z1 - z0);
             y = w.groundAt(x, z, y + 1.5);
-            v.place(x, y, z, yaw); v.vel.set(Math.sin(yaw) * 30, 0, Math.cos(yaw) * 30);
+            v.place(x, y, z, yaw); v.vel.set(Math.sin(yaw) * SPEED, 0, Math.cos(yaw) * SPEED);
             if (z > maxZ) maxZ = z;
             const st = w.stream; if (st && (g.stats.frames & 31) === 0) { let n = 0; for (const r of st.chunks.values()) if (r.ch) n++; chunksMax = Math.max(chunksMax, n); }
         }
