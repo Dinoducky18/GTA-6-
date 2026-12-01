@@ -83,6 +83,13 @@ export class Post {
             fx.renderScale = fx.taa / base;
             fx.msaa = 0;
         }
+        // (r15 polish) 'Sharp' upscaling (settings.upscaling, fx.potato without the Mini edition): at most 67 % of the canvas
+        // (as Balanced), no multisampling, enlarged by the one-pass edge-adaptive upscale; never more than the level drew
+        if (fx.potato && !(fx.taa > 0) && q.level !== 'verylow') {
+            const base = (QUALITY[q.level] || QUALITY[q.name] || { resScale: 1 }).resScale || 1;
+            fx.renderScale = Math.min(fx.renderScale || 1, 0.67 / base);
+            fx.msaa = 0;
+        }
         // round 9, what the saving is spent on near the camera (High and Ultra with upscaling on; the frame floor's
         // first step, 'extras', takes it all back): contact occlusion, a sharper wet-road mirror drawn every frame,
         // (applyWorld) tighter near shadows, denser grass in the nearest ring, parallax on the paving, the decals

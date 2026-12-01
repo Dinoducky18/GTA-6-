@@ -1437,7 +1437,7 @@ to meet the call budgets there.
 
 ### Round 9: temporal upscaling and near detail (`render/taa.js`, `world/decals.js`, `world/pbr/detail.js`, `test/upscale.mjs`)
 
-Settings, Picture, **Upscaling**: By quality / Off / Quality (77 %) / Balanced (67 %) / Performance (50 %); by quality
+Settings, Picture, **Upscaling**: By quality / Off / Quality (77 %) / Balanced (67 %) / Performance (50 %) / (round 15 polish) Sharp, edge-adaptive (cheapest: no temporal pass, the Mini edition's one-pass edge-adaptive upscale and sharpen, `render/grade.js` mode 3; for weak laptops at Low and Medium); by quality
 Medium is Balanced, High and Ultra are Quality, Very low and Low are Off (the old spatial upscale and FXAA). With it on,
 the scene is drawn at that share of the canvas from a camera jittered by a fraction of a pixel (Halton 2, 3), and the
 `taa` pass rebuilds a full-size picture from the frames before (reprojection by depth with a second "did not move on

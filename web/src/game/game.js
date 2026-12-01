@@ -12,6 +12,7 @@ import { clamp, wrapAngle } from '../core/rng.js';
 import { ROAD_BY_ID } from '../world/plan.js';
 import { Car, flushDents } from '../vehicles/car.js';
 import { pumpCrumples } from '../vehicles/crumple.js';
+const NEAR_WANT = { whole: false, urgent: true };
 import { CameraRig } from './camera.js';
 import { Player } from './player.js';
 import { Debris } from './debris.js';
@@ -1364,6 +1365,9 @@ export class Game {
             // fill the view) but still casts its shadow
             this.player.setGhost(this.rig.mode === 1);
             const n = this.nearestEnterable();
+            // (r15 polish: a parked or traffic car the player is next to may be taken in a moment: its full body is asked
+            // for now, so that taking it does not grow the body in that frame, 50-85 ms; a no-op when it is ready)
+            if (n && (n.parked || n.traffic)) prebuild.want((n.parked || n.traffic).kind, 0, NEAR_WANT);
             let hint = '';
             if (n && n.vehicle) hint = n.vehicle.owned ? 'F: get in your car' : n.vehicle.rental ? `F: take the ${n.vehicle.name} (free to use)` : 'F: get in (not yours: the police will want a word)';
             else if (n) hint = 'F: take this car (not yours: the police will want a word)';

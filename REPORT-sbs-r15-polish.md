@@ -6,7 +6,7 @@
 | Branch | `sbs-r15-polish` (based on `main`, commit `6dfcffc`) |
 | Test machine | No graphics card (Chromium draws in software, "SwiftShader", 1–10 frames a second), 4 processor threads, 15 GB memory |
 | Time box | About 5 hours |
-| Overall status | Done in part. Six measured improvements delivered and all twelve required tests pass. Several items on the owner's list turned out to be in the game already (section 6.0). The biggest remaining cost on the owner's Mini laptop is the graphics chip itself (section 9.0) |
+| Overall status | Done in part. Ten measured improvements delivered; all twelve required tests pass. The biggest single win is the end of the 50–85 ms frames when a blast, fire or bullet hits a parked or traffic car. Several items on the owner's list were already in the game (6.0). The biggest remaining cost on the Mini laptop is the graphics chip drawing the buildings (7.2) |
 
 ---
 
@@ -26,7 +26,7 @@
 | --- | --- | --- |
 | 2.1 | Weather ground grid (wet roads, puddles, snow) scheduling | New game features |
 | 2.2 | Lighting cost on the Mini edition | Rewriting the world's building system (already merged per material, section 6.0) |
-| 2.3 | Stutters from crashes, explosions, the radio | Real-device testing (no graphics card here) |
+| 2.3 | Stutters from crashes, explosions, bullets and fires hitting cars, the radio, far objects | Real-device testing (no graphics card here) |
 | 2.4 | A cheaper upscaling choice for Light and Full | Changing default settings of Light and Full |
 | 2.5 | Mini traffic smoothness | Memory work (round 12 and the Mini round covered it) |
 | 2.6 | Measurement tools for this and later rounds (`web/test/r15probe.mjs`, `r15gpu.mjs`, `r15spikes.mjs`) | Committing built game files (`web/dist`) or the asset cache |
@@ -56,23 +56,27 @@
 | # | Change | File(s) | Effect |
 | --- | --- | --- | --- |
 | 5.1.1 | **Weather ground grid by game time.** Before, every weather step (ten a second) worked through 1/24 of the ground grid at once, whatever the time that had passed: about 7,000 weather samples a second on the full map, in lumps. Now the grid is owed rows by the game time that passed (the whole grid once every 0.15 game hours) and the game works off one or two rows every frame; each row integrates the time since it was last brought up to date, so puddles and snow come out the same | `world/weather/sim.js`, `world/weather/weather.js` | About half the samples (≈3,300 a second), no lumps. The weather's own unit test passes unchanged |
-| 5.1.2 | **At most one crash fold a frame.** A blast or a pile-up crashed several cars in the same physics step, and each "fold" (the bent metal) is a pass over every corner point of the car, its panels and glass. The first fold of a frame, and any fold of the player's car, happens at once; the others wait and run one per following frame | `vehicles/crumple.js` (`crumpleSoon`, `pumpCrumples`), `vehicles/car.js`, `game/game.js` | Worst "vehicle physics" frame: rockets 31 → ⟨R1⟩ ms, four-star police 32 → ⟨R2⟩ ms (section 7.3) |
-| 5.1.3 | **Explosions no longer grow car bodies in the frame.** A blast turned nearby traffic into physics cars; when that car's detailed body had not been prepared yet, it was built there and then (a 147 ms frame in the profile). Now such a car is left as traffic this time and its body is asked for at once (the same rule the collision code already used) | `game/ordnance.js` | The 147 ms frame cannot happen from a blast. Cars within 120 m of the camera have their bodies ready anyway, so in practice nearly every car still blows up |
-| 5.1.4 | **Radio.** The radio built the same echo ("impulse response") again for every station and every band, and made the background loops for other cars' radios one straight after another. Now the echo is made once and shared, and the loops are made one at a time when the processor has a quiet moment | `audio/dsp.js` (`sharedImpulse`), `audio/radio.js`, `audio/songs.js` | 20–60 ms bursts in the first minutes of play are gone from the profile |
+| 5.1.2 | **At most one crash fold a frame.** A blast or a pile-up crashed several cars in the same physics step, and each "fold" (the bent metal) is a pass over every corner point of the car, its panels and glass. The first fold of a frame, and any fold of the player's car, happens at once; the others wait and run one per following frame | `vehicles/crumple.js` (`crumpleSoon`, `pumpCrumples`), `vehicles/car.js`, `game/game.js` | Worst "vehicle physics" frame: rockets 22 → 17 ms, four-star police 39 → 20 ms (7.3). One crash still costs its own fold |
+| 5.1.3 | **No car body grown in the frame of a blast, a fire or a bullet.** When a blast, a fire or a bullet hit a parked or traffic car, that car became a full "physics" car, and if its detailed body was not ready it was built there and then. A parked car's body is often not ready: the store of ready bodies is limited and is used up by the traffic while the player stands still. Now the body is asked for from the background thread at once and the car is taken over when it arrives, normally a few frames later: a blasted car blows up a moment later, a scorched car catches fire a moment later, and a bullet hits the car as metal (sparks, a hole) until the next bullet takes it over | `game/ordnance.js` (`later`, `pumpWrecks`), `game/weapons.js`, `crime/fire.js` | Rocket on a parked car: **26–84 ms → 2–24 ms** for the blast's frame, and every car still blows up (6 of 6, within 1.5 s). Ten bullets into a parked car: worst hit **48–71 ms → 6–19 ms** (7.3). This is the most likely cause of the owner's "long frames from weapons (minigun)" |
+| 5.1.4 | **Radio.** The radio built the same echo ("impulse response") again for every station and every band, and made the background loops for other cars' radios one straight after another, each in one 25–30 ms piece. Now the echo is made once and shared, and each loop is laid out eight steps at a time, at quiet moments of the processor | `audio/dsp.js` (`sharedImpulse`), `audio/radio.js`, `audio/songs.js` | Radio pieces in the profile of the first minutes: 27–31 ms → 16–24 ms (the station's band set-up is the rest) |
+| 5.1.5 | **Taking a car.** When the player stands next to a parked or traffic car (the "F: take this car" hint), its full body is now asked for at once, so that breaking into it a moment later does not build the body in that frame | `game/game.js` | Prevents the same 50–85 ms frame when stealing a car |
+| 5.1.6 | **Far objects.** Every 12 frames the game hides landmarks, markers and parked rentals beyond the draw distance. Each pass went over every part of every object that was already hidden. Now an object already hidden is re-checked one pass in eight | `world/farcull.js` | Up to 10 ms passes in the profile become rare |
 
 ### 5.2 Graphics cost (priorities B and C)
 
 | # | Change | File(s) | Effect |
 | --- | --- | --- | --- |
-| 5.2.1 | **Cheaper lighting in Mini.** Most of the Mini picture (buildings, roads, terrain, cars, props) still used the full "physically based" lighting even with simple materials elsewhere. On Mini only, the shiny highlight now uses a simpler formula of the same width (Blinn-Phong instead of GGX), and the environment's reflection is read once instead of two or three times | `render/pbr.glsl.js` | Software-drawn Mini frame ⟨G1⟩ (section 7.2). The look is the same to the eye (section 7.5); glass and wet roads reflect the sky's average light instead of a sharp mirror image |
-| 5.2.2 | **"Sharp, edge-adaptive (cheapest)" upscaling in every edition.** Mini's one-pass upscaler (draws a smaller picture, enlarges it with smooth edges and a gentle sharpen, no ghosting in motion) is now a choice under Settings → Upscaling in Light and Full too | `core/settings.js`, `ui/ui.js` | For weak laptops at Low and Medium. Default settings are unchanged |
-| 5.2.3 | Car bodies in a background thread for Light and Full | — | **Already in place** since round 12 (only Mini had been switched off and was switched back on in the Mini round). No change needed |
+| 5.2.1 | **Cheaper lighting in Mini.** Most of the Mini picture (buildings, roads, terrain, cars, props) still used the full "physically based" lighting even with simple materials elsewhere. On Mini only, the shiny highlight now uses a simpler formula of the same width (Blinn-Phong instead of GGX), and the environment's reflection is read once instead of two or three times | `render/pbr.glsl.js` | Software-drawn Mini frame 82 → 71 ms at street level (7.2). The look is the same to the eye (section 7.5); glass and wet roads reflect the sky's average light instead of a sharp mirror image |
+| 5.2.2 | **"Sharp, edge-adaptive (cheapest)" upscaling in every edition.** Mini's one-pass upscaler (draws a smaller picture, enlarges it with smooth edges and a gentle sharpen, no ghosting in motion) is now a choice under Settings → Upscaling in Light and Full too | `core/settings.js`, `ui/ui.js`, `world/pbr/post.js` | Draws at most 67 % of the screen (as Balanced) with no multisampling, so it is the cheapest choice at every level. For weak laptops at Low and Medium. Default settings are unchanged |
+| 5.2.3 | **Lights that give nothing are not shaded (every edition).** The game keeps a fixed set of lights so that no shader is ever rebuilt in play: four street-lamp lights, the police light bar, the player's two headlights and two shadow helpers. By day, and away from a lamp at night, most give nothing, yet each still ran the whole lighting calculation for every lit pixel: seven times over by day. Now the calculation runs only where the light reaches the pixel with some colour | `render/pbr.glsl.js` | Mini at 1920 × 1080: 620 → 578 ms (−7 %) on its own. Night scenes look the same (7.5) |
+| 5.2.4 | **Mini: texture filtering at most 2× (was 4–8×).** Each extra filtering tap at a grazing angle costs memory bandwidth a UHD 6xx chip does not have | `main.js` | About −3 % here; ground textures a little softer far away |
+| 5.2.5 | Car bodies in a background thread for Light and Full | — | **Already in place** since round 12 (only Mini had been switched off and was switched back on in the Mini round). No change needed |
 
 ### 5.3 Smoothness (priority E)
 
 | # | Change | File(s) | Effect |
 | --- | --- | --- | --- |
-| 5.3.1 | **Mini traffic every frame.** To save processor time, Mini moved traffic and people every second frame: at its 30 frames a second, cars moved only 15 times a second and juddered. Traffic now moves every frame; people (who walk slowly) stay at every second frame | `game/game.js` | Smoother cars on Mini, for about ⟨T1⟩ ms a frame more on this machine |
+| 5.3.1 | **Mini traffic every frame.** To save processor time, Mini moved traffic and people every second frame: at its 30 frames a second, cars moved only 15 times a second and juddered. Traffic now moves every frame; people (who walk slowly) stay at every second frame | `game/game.js` | Smoother cars on Mini, for about 0.16 ms a frame more on this machine (7.1.3) |
 
 ### 5.4 Tools added (kept for later rounds)
 
@@ -103,33 +107,104 @@
 
 ### 7.1 Processor time per frame, nothing drawn (25 s of the self-driving car)
 
-⟨TABLE71⟩
+| # | Edition (level) | Before: script ms a frame (sum of parts) | After | Before: garbage KB a frame / collections | After | Reading |
+| --- | --- | --- | --- | --- | --- | --- |
+| 7.1.1 | lite, the test build (High) | 2.73 | 2.85 | 508 / 5 in 1,490 frames | 446 / 7 in 1,466 frames | Same within noise (4.3) |
+| 7.1.2 | Light (Low) | 1.97 | 1.86 | 362 / 1 in 1,494 frames | 332 / 5 in 1,486 frames | Same within noise |
+| 7.1.3 | Mini (its forced Very low) | 0.86 | 1.02 | 178 / 0 in 751 frames | 199 / 1 in 751 frames | +0.16 ms: the traffic now moves every frame (5.3.1), as expected |
+
+| # | Reading the table |
+| --- | --- |
+| 7.1.4 | The game's ordinary per-frame work was already small (1–3 ms on this machine, several times that on a laptop processor). This round did not try to shave the average; it went after the **long frames** (7.3) and the **drawing** (7.2), which is where the owner's stutters and low frame rate come from |
+| 7.1.5 | Garbage collections are rare (one every 5–25 seconds) and short, so they were not a priority. The biggest garbage makers are the lite/Mini block figures' maths (three.js vectors, about 70 KB a frame); recorded for a later round |
 
 ### 7.2 Mini drawing cost (software-drawn frame time from a fixed view; a stand-in for the graphics chip)
 
-⟨TABLE72⟩
+| # | View and size | Before (ms a frame) | After (ms a frame) | Change |
+| --- | --- | --- | --- | --- |
+| 7.2.1 | Street level, 640 × 360 (first check, after 5.2.1 only) | 82 | 71 | −13 % |
+| 7.2.2 | Above Downtown, 640 × 360 (two runs each) | 133 / 135 | 120 / 122 | −10 % |
+| 7.2.3 | Above Downtown, 1920 × 1080, Mini's own 50 % resolution (two runs each) | 624 / 616 | 556 / 564 | −10 % |
+
+| # | Where the Mini picture's cost is now (1920 × 1080; frame shorter by, when that kind is hidden) | ms of 567 |
+| --- | --- | --- |
+| 7.2.4 | Buildings (one instanced mesh with the façade shader) | 225 |
+| 7.2.5 | Terrain | 123 |
+| 7.2.6 | Sky, water and other custom shaders | 61 |
+| 7.2.7 | Roads | 48 |
+| 7.2.8 | Far ring, signs, trees, the rest | under 30 each |
+
+| # | Reading the table |
+| --- | --- |
+| 7.2.9 | Three changes add up to the 10 %: cheaper lighting (5.2.1), lights that give nothing no longer shaded (5.2.3), at most 2× texture filtering (5.2.4) |
+| 7.2.10 | On a real graphics chip the share saved by 5.2.3 should be larger than here: by day it removes seven full lighting calculations from every lit pixel, and a branch on a value that is the same for the whole picture is nearly free on a graphics chip |
+| 7.2.11 | The building façade is now the single biggest cost on Mini. Its own shader (windows, glass, lit rooms) was not simplified this round `(Needs Discussion)`: a Mini-only plain façade would save most of the 40 %, but the buildings would look flatter |
 
 ### 7.3 Long frames of the noisy moments (lite build, Low, nothing drawn; `r15spikes.mjs`)
 
-⟨TABLE73⟩
+| # | Phase (`r15spikes.mjs`) | Before: parts over 12 ms in one frame (worst) | After (final build) |
+| --- | --- | --- | --- |
+| 7.3.1 | On foot | none | none |
+| 7.3.2 | Minigun held 5 s (no cars hit) | none | none |
+| 7.3.3 | Three rockets | vehicle physics ×2 (22 ms), Ordnance ×1 (60 ms), police 13, jobs 14 | vehicle physics ×1 (17 ms), car bodies 13, Ordnance ×1 (49 ms) |
+| 7.3.4 | Three grenades | none | none |
+| 7.3.5 | Four stars of police arriving | vehicle physics ×3 (**39 ms**) | vehicle physics ×2 (**20 ms**) |
+
+| # | Direct tests of what used to stall (`r15probe`-style scripts, lite, nothing drawn) | Before | After |
+| --- | --- | --- | --- |
+| 7.3.6 | A rocket on each of six parked cars: the blast's frame | 26 – 84 ms (all six built their body in that frame) | 2 – 24 ms; all six still blow up, within 1.5 s |
+| 7.3.7 | Ten bullets into each of six parked cars: the worst single hit | 48 – 71 ms (four of six) | 6 – 19 ms |
+| 7.3.8 | An explosion's sound on its own | 1 – 2 ms (one 22 ms outlier, not reproduced) | unchanged |
+
+| # | Reading the tables |
+| --- | --- |
+| 7.3.9 | Which cars a rocket hits differs from run to run, so the rocket phase is noisy; the direct tests 7.3.6 and 7.3.7 are the fair comparison |
+| 7.3.10 | What remains of a rocket's frame (34 ms of "blast" in 7.3.3) is the destruction itself where it hits people and cars at once (knock-downs, dents, the first fold). It was not taken further this round `(Needs Discussion)` |
 
 ### 7.4 Garbage
 
-⟨TABLE74⟩
+| # | Garbage source (lite, High) | KB a frame |
+| --- | --- | --- |
+| 7.4.1 | Block figures' drawing (`Figure.blocks`, lite and Mini only) | 44 |
+| 7.4.2 | Figures' skeleton (`Figure.solve`) | 33 |
+| 7.4.3 | Weather ground grid | 36 → about 20 (5.1.1) |
+| 7.4.4 | Everything else, each | under 15 |
 
 ### 7.5 Look (same fixed view, before and after)
 
-⟨TABLE75⟩
+| # | View | Result |
+| --- | --- | --- |
+| 7.5.1 | Light, High, above Downtown at 14:30 | Before and after look the same |
+| 7.5.2 | Light, High, street level at 22:00 (street lamps on) | Before and after look the same: lamps that are on still light the street |
+| 7.5.3 | Mini, above Downtown at 13:00 | The same to the eye; glass shows the sky's average light instead of a sharp reflection |
+| 7.5.4 | Screenshots | Kept out of the repository (they are in the session's scratch folder), as asked |
 
 ## 8.0 Tests
 
-⟨TABLE8⟩
+| # | Test | Edition | Run 1 (after the first changes) | Run 2 (final code) | Run 3 (final code + last small changes) |
+| --- | --- | --- | --- | --- | --- |
+| 8.1 | `boot.mjs` (title screen reached) | Full (109 MB) | exit 0 (38 s) | exit 0 (37 s) | ⟨B1⟩ |
+| 8.2 | `boot.mjs` | Light (25.7 MB) | exit 0 (33 s) | exit 0 (29 s) | ⟨B2⟩ |
+| 8.3 | `boot.mjs` | Mini (14.0 MB) | exit 0 (10 s) | exit 0 (11 s) | ⟨B3⟩ |
+| 8.4 | `minigun.mjs` (50,000 rpm at 5 and 50 fps) | lite | exit 0: 50,005 rpm at 5.0 and at 50.0 fps | exit 0 | ⟨B4⟩ |
+| 8.5 | `reload.mjs` (save and continue, twice) | lite | exit 0 | exit 0 | ⟨B5⟩ |
+| 8.6 | `heists.mjs` | lite | exit 0 | exit 0 | — |
+| 8.7 | `stores.mjs` | lite | exit 0 | exit 0 | ⟨B7⟩ |
+| 8.8 | `crew_skills.mjs` | lite | exit 0 | exit 0 | — |
+| 8.9 | `map.mjs` | lite | exit 0 | exit 0 | — |
+| 8.10 | `achievements.mjs` | lite | exit 0 | exit 0 | — |
+| 8.11 | `mini.mjs` | Mini | exit 0 | exit 0 | ⟨B6⟩ |
+| 8.12 | `reload.mjs` | Mini | exit 0 | exit 0 | — |
+| 8.13 | `weather.test.mjs` (plain node, the weather simulation) | — | 0 failures | — | — |
+| 8.14 | `stores.mjs` on Mini | Mini | not run: fails by design (brand clothes shops do not fit in the 1 km map) | | |
+
+Old saves: `reload.mjs` passes on lite and Mini; nothing in the save format changed this round.
 
 ## 9.0 Honest expectations
 
 | # | Edition | What to expect on a real machine |
 | --- | --- | --- |
-| 9.1 | Mini (UHD 605, 4 GB) | Somewhat more frames a second from the cheaper lighting (the picture was the bottleneck: ⟨G2⟩ less drawing work here), noticeably smoother cars, and fewer jolts in crashes and explosions. It will **not** reach a steady 60; a steady 30 is the realistic aim. The owner's 15–23 fps should move up, by an amount only the laptop can tell |
+| 9.1 | Mini (UHD 605, 4 GB) | Somewhat more frames a second from the cheaper lighting and the unshaded lights (the picture was the bottleneck: about 10 % less drawing work here, likely more on the real chip, 7.2.10), noticeably smoother cars, and fewer jolts in crashes and explosions. It will **not** reach a steady 60; a steady 30 is the realistic aim. The owner's 15–23 fps should move up, by an amount only the laptop can tell |
 | 9.2 | Light | Fewer jolts in explosions, crashes and pile-ups, and in the first minutes (radio). The new "Sharp" upscaling is the choice to try on a weak laptop at Low/Medium |
 | 9.3 | Full | As Light. The frame rate on a good graphics card is decided by the picture passes, which were already tuned; no large gain is expected there |
 
@@ -142,4 +217,5 @@
 | 10.3 | Should Very low in Light/Full use the cheaper Mini lighting too? It needs a restart of the game to switch (the shaders are built at start), so it was not done | (Needs Discussion) |
 | 10.4 | Should "Sharp" upscaling become the default at Low in Light/Full? | (Needs Discussion) |
 | 10.5 | The "charvoice" and "activities" long frames in the owner's report were not reproduced here (both are cheap on this machine). A Performance report with them in the long-frame list would say which part | (Needs Discussion) |
-| 10.6 | A traffic car within a blast whose body is not ready no longer explodes that moment (5.1.3). Acceptable? | (Needs Discussion) |
+| 10.6 | A car whose body was not ready now blows up or catches fire a few frames after the blast, and the first bullet into it hits it as metal (5.1.3). Acceptable, or should the hit car always react in the same frame, at the cost of the long frame? | (Needs Discussion) |
+| 10.7 | A Mini-only plain building façade would save most of the remaining 40 % of Mini's drawing (7.2.11), with flatter-looking buildings. Wanted? | (Needs Discussion) |

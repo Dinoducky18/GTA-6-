@@ -1,6 +1,6 @@
 // Round 15 (polish): what the picture's cost is made of, on the software renderer.
 //
-//   NH_HTML=<file> node web/test/r15gpu.mjs [--quality high] [--view x,y,z,yaw,pitch] [--secs 4] [--shot out.png] [--only shot|base] [--w 640 --h 360]
+//   NH_HTML=<file> node web/test/r15gpu.mjs [--quality high] [--view x,y,z,yaw,pitch] [--secs 4] [--shot out.png] [--only shot|base] [--w 640 --h 360] [--hour 22]
 //
 // With no graphics card, Chromium draws in software (SwiftShader) and the time a frame takes is
 // mostly the time the "graphics chip" would spend: per pixel and per vertex. That makes it a rough
@@ -29,11 +29,13 @@ try {
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 900000, polling: 500 });
     await page.click('#btn-play', { force: true, timeout: 120000 });
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 300000 });
+    if (arg('hour')) await page.evaluate((h) => { window.__hour = h; }, Number(arg('hour')));
     await page.evaluate((v) => {
         const g = window.__NH, p = g.player && g.player.pos ? g.player.pos : g.camera.position;
         const a = v ? v.split(',').map(Number) : [p.x, p.y + 6, p.z, 0.6, -0.12];
         g.debugCam = { x: a[0], y: a[1], z: a[2], yaw: a[3], pitch: a[4] };
         g.timeScale = 0.0001;
+        if (window.__hour !== undefined) g.hour = window.__hour;
     }, view);
     await page.waitForTimeout(6000);
     const measure = () => page.evaluate((ms) => new Promise((res) => {
