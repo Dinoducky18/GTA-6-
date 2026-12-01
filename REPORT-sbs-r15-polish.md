@@ -6,7 +6,7 @@
 | Branch | `sbs-r15-polish` (based on `main`, commit `6dfcffc`) |
 | Test machine | No graphics card (Chromium draws in software, "SwiftShader", 1–10 frames a second), 4 processor threads, 15 GB memory |
 | Time box | About 5 hours |
-| Overall status | Done in part. Ten measured improvements delivered; all twelve required tests pass. The biggest single win is the end of the 50–85 ms frames when a blast, fire or bullet hits a parked or traffic car. Several items on the owner's list were already in the game (6.0). The biggest remaining cost on the Mini laptop is the graphics chip drawing the buildings (7.2) |
+| Overall status | Done in part. Ten measured improvements delivered, plus the owner's six smoothness additions (5.5); all twelve required tests pass. The biggest single win is the end of the 50–85 ms frames when a blast, fire or bullet hits a parked or traffic car. Several items on the owner's list were already in the game (6.0). The biggest remaining cost on the Mini laptop is the graphics chip drawing the buildings (7.2) |
 
 ---
 
@@ -85,6 +85,19 @@
 | 5.4.1 | `web/test/r15probe.mjs` | One fixed drive: processor time by part, garbage per frame, collections, scene size, draw calls |
 | 5.4.2 | `web/test/r15gpu.mjs` | From a fixed view: frame time with each kind of object hidden in turn, and each picture pass off (where the drawing cost is) |
 | 5.4.3 | `web/test/r15spikes.mjs` | On foot, minigun, rockets, grenades, four-star police: the heaviest frames of each phase and their causes |
+
+### 5.5 Owner's additions during the round (smoothness)
+
+| # | Asked for | What was done | File(s) | Editions |
+| --- | --- | --- | --- | --- |
+| 5.5.1 | Dynamic resolution in heavy moments, restored smoothly | **Already in the game** (Automatic resolution: one step down after a slow 3-second spell, one small step up only after a long good spell, a ceiling when a rise does not hold) and works with every upscaler. **Added:** a heavy moment is answered after about one second (checked every half second; median under 55 % of the frame-rate goal) instead of at the end of the 3-second window. The way back up is unchanged, so the picture does not flicker between sizes | `game/game.js` | All (Mini keeps its fixed resolution, as decided) |
+| 5.5.2 | Load ahead of the car | The camera's speed and direction (smoothed over about a second) give a point 2.5 seconds ahead, at most 260 m. Chunks near it are built first and to full detail as if the camera were already there, and kept while the point stays near. The far silhouette's reach is unchanged (its shared buffers are sized for it) | `world/stream.js` | Full, Light |
+| 5.5.3 | Decode sounds and textures at loading, not on first use | **Mostly already in the game:** every texture and shader is uploaded behind the loading screen (one hidden frame with everything shown); all twelve room and street reverbs and the engine sounds are made during loading. **Added this round:** the car bodies a blast, fire, bullet or the player may need are asked for ahead (5.1.3, 5.1.5); the radio's background loops are made at quiet moments (5.1.4) | `render/pipeline.js`, `audio/spaces.js`, see 5.1 | All |
+| 5.5.4 | Light motion blur, off at Low, on/off in Settings | **New:** Settings → Motion blur: By quality (Medium and up) / On / Off. Blur from the camera's own movement, half a frame's shutter: where each pixel's point was last frame (from the depth), four more taps towards it, never longer than 3.5 % of the screen. Not on what is within a few metres (the car the camera follows), none on a camera cut. No new shader programs (a switch inside the composite pass) | `render/grade.js`, `world/pbr/post.js`, `core/settings.js`, `ui/ui.js` | Full, Light (never in Mini) |
+| 5.5.5 | Smoother camera, frame-rate independent, no lag when aiming | The car camera already eased exponentially by time. **Changed:** the two roll easings that were per frame (aircraft, bonnet view) are now by time; the swing behind a turning car is a little gentler (5 → 4 a second); the pull-back with speed now eases in and out instead of jumping (a crash or a boost moved the camera at once). Aiming on foot is unchanged: direct, no added lag | `game/camera.js` | All |
+| 5.5.6 | "Smoothness first" preset | **New** button in Settings → Picture: 30 frames a second (paced on whole screen refreshes), Automatic resolution on, Sharp upscaling. Marked as chosen by hand, so the automatic tuner keeps them | `ui/ui.js` | All |
+| 5.5.7 | Confirm motion interpolation | **In the game:** physics runs at 120 steps a second and cars are drawn between the last two steps (`syncVisual(alpha)`); the player, people and camera move by the real frame time every frame, so they need none. On Mini the traffic now moves every frame (5.3.1) | `game/game.js` | All |
+| 5.5.8 | Confirm the 30/60/unlimited frame cap with even pacing | **In the game:** Settings → Frame rate: Automatic, 60, 45, 30, Unlimited, paced on whole screen refreshes (every frame on screen for the same time; 45 on a 60 Hz screen is the one uneven case and the settings say so) | `render/pacing.js` | All |
 
 ## 6.0 Items on the owner's list that were already in the game
 
@@ -198,7 +211,9 @@
 | 8.13 | `weather.test.mjs` (plain node, the weather simulation) | — | 0 failures | — | — |
 | 8.14 | `stores.mjs` on Mini | Mini | not run: fails by design (brand clothes shops do not fit in the 1 km map) | | |
 
-Old saves: `reload.mjs` passes on lite and Mini; nothing in the save format changed this round.
+| 8.15 | **Run 4, after the owner's additions (5.5): all twelve tests above again** | Full, Light, Mini, lite | boot Full/Light/Mini exit 0 (37 / 34 / 12 s); minigun, reload, heists, stores, crew_skills, map, achievements on lite exit 0; mini and reload on Mini exit 0 | | |
+
+Old saves: `reload.mjs` passes on lite and Mini; nothing in the save format changed this round (the new setting `motionBlur` takes its default when an old save lacks it).
 
 ## 9.0 Honest expectations
 
@@ -219,3 +234,5 @@ Old saves: `reload.mjs` passes on lite and Mini; nothing in the save format chan
 | 10.5 | The "charvoice" and "activities" long frames in the owner's report were not reproduced here (both are cheap on this machine). A Performance report with them in the long-frame list would say which part | (Needs Discussion) |
 | 10.6 | A car whose body was not ready now blows up or catches fire a few frames after the blast, and the first bullet into it hits it as metal (5.1.3). Acceptable, or should the hit car always react in the same frame, at the cost of the long frame? | (Needs Discussion) |
 | 10.7 | A Mini-only plain building façade would save most of the remaining 40 % of Mini's drawing (7.2.11), with flatter-looking buildings. Wanted? | (Needs Discussion) |
+| 10.8 | Motion blur is on by default at Medium and above in Full and Light (5.5.4). Keep it on by default, or off until chosen? It was checked for correctness only, not for comfort on a real screen | (Needs Discussion) |
+| 10.9 | Loading ahead of travel builds full detail up to 260 m ahead at speed (5.5.2): a little more memory while driving fast. Watch the Performance report's memory line on the owner's laptop | (Needs Discussion) |
