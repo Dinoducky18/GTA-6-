@@ -12,6 +12,7 @@
 // only when what they show changes, and everything that moves is a CSS transform or
 // opacity.
 
+import { aiSettingsRows } from '../assets/aiupscale/ui.js';
 import { DEFAULTS, QUALITY, saveSettings, crashDetailOf } from '../core/settings.js';
 import { WEATHERS } from '../world/sky.js';
 import { Maps, CATS, ICONS } from './maps.js';
@@ -251,6 +252,8 @@ export class UI {
                 'The picture is drawn larger than the window and scaled down: the cleanest edges and finest detail, at up to four times the drawing cost.');
             row('Texture filtering', select('aniso', ['auto', 1, 4, 8, 16], ['By quality (Low 4x, Medium 8x, High and Ultra 16x)', 'Off (1x)', '4x', '8x', '16x']),
                 'Keeps roads and walls sharp when they are seen at a slant (anisotropic filtering), up to what the graphics chip offers.');
+            // (round 20: AI texture enhancement, src/assets/aiupscale)
+            aiSettingsRows(row, select, (label, fn, cls) => this.button(label, fn, cls));
             row('Colour', select('colorPreset', ['natural', 'miami', 'film', 'vivid', 'noir'], ['Natural', 'Warm "Miami"', 'Film', 'Vivid', 'Noir (black and white)']),
                 'A colour look over the whole picture. Natural is the game\'s own; the others are applied in the last pass and cost nothing noticeable.');
             row('Screen reflections', select('ssr', ['auto', 'on', 'off'], ['By quality (High and Ultra; on wet ground at Medium)', 'On', 'Off']),

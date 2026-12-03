@@ -18,6 +18,7 @@
 'use strict';
 
 const { app, BrowserWindow, protocol, net, session, shell, ipcMain, screen, Menu, powerSaveBlocker } = require('electron');
+const aicache = require('./aicache.js');
 const os = require('node:os');
 const { execFile } = require('node:child_process');
 const path = require('node:path');
@@ -128,6 +129,15 @@ if (!process.env.SBS_NO_JSFLAGS) {
     const given = app.commandLine.getSwitchValue('js-flags');
     sw('js-flags', given ? `${JS_FLAGS} ${given}` : JS_FLAGS);
 }
+// Round 20 (AI textures, web/src/assets/aiupscale): WebNN, the browser's neural-network API, so the game can run its
+// texture network on the NPU (or the graphics card). Behind a feature switch in this Chromium; merged with any
+// enable-features given on the command line. WebNNOnnxRuntime: the Windows ML backend (NPU drivers through ONNX Runtime).
+{
+    const given = app.commandLine.getSwitchValue('enable-features');
+    sw('enable-features', [given, 'WebMachineLearningNeuralNetwork,WebNNOnnxRuntime'].filter(Boolean).join(','));
+    const blink = app.commandLine.getSwitchValue('enable-blink-features');
+    sw('enable-blink-features', [blink, 'MachineLearningNeuralNetwork'].filter(Boolean).join(','));
+}
 // Spotify/YouTube are third-party frames: let them play sound without a click inside them.
 sw('autoplay-policy', 'no-user-gesture-required');
 
@@ -216,6 +226,8 @@ function resolveRequest(url) {
         if (rel === '/favicon.ico') return { file: path.join(LAUNCHER_DIR, 'icon.png') };
         if (rel === '/game.js') return { file: path.join(GAME_DIR, `${u.hostname}.js`), cacheable: true };
         if (rel === '/codec-worker.js') return { body: CODEC_WORKER, type: MIME['.js'], csp: CODEC_WORKER_CSP };
+        // (round 20: the AI textures kept in the app data folder, desktop/aicache.js; checked names only)
+        if (rel.startsWith('/ai-cache/')) { const file = aicache.resolve(app, rel); return file ? { file } : null; }
         // (HD: its asset files, only below resources/hd-assets/; they never change, so they may be cached)
         if (u.hostname === 'hd' && rel.startsWith('/assets/')) {
             const file = path.normalize(path.join(HD_ASSETS, rel.slice('/assets/'.length)));
@@ -574,6 +586,7 @@ ipcMain.handle('sbs:relaunch', (event) => {
     app.quit();
     return true;
 });
+aicache.install(ipcMain, app, fromApp);
 ipcMain.on('sbs:back-to-launcher', (event) => { if (fromApp(event)) showLauncher(true); });
 ipcMain.on('sbs:toggle-fullscreen', (event) => { if (fromApp(event) && win) win.setFullScreen(!win.isFullScreen()); });
 

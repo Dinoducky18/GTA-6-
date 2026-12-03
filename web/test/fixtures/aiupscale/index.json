@@ -1,0 +1,21 @@
+{
+ "weights": "realesr-general-wdn-x4v3-2x",
+ "items": [
+  {
+   "name": "red_brick_diff",
+   "kind": "col"
+  },
+  {
+   "name": "rock_face_diff",
+   "kind": "col"
+  },
+  {
+   "name": "plastered_wall_04_nor_gl",
+   "kind": "nor"
+  },
+  {
+   "name": "red_brick_rough",
+   "kind": "ar"
+  }
+ ]
+}

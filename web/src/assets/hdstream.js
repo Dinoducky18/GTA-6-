@@ -28,6 +28,7 @@ import { loadModelBytes } from './models.js';
 import { textureTier } from './textures.js';
 import { DISTRICTS, D } from '../world/plan.js';
 import { inKeysZone } from '../world/keys/keysplan.js';
+import { aiPackTextures, aiSetReady, aiBytes } from './aiupscale/index.js';
 
 // Per quality level: texture slots (2048 px colour, normal map, 1024 px occlusion + roughness), 4096 px
 // colour slots for the three most-seen sets (HD only), HD model variants on the card at once, the
@@ -61,14 +62,22 @@ const KIND_GROUP = {
     glades: 'swamp', cypress: 'swamp', mangrove: 'swamp',
 };
 const HERO_USES = new Set(['asphalt', 'pavement', 'brick']);
+// (round 20: the full edition with AI textures uses the same slots for the AI copies only: colour at High, colour and
+// normal maps at Ultra; no models. The HD edition keeps HD_BUDGET.)
+export const AI_BUDGET = {
+    high: { slots: 16, size: 2048, nor: false, ar: false, hero: 0, models: 0, modelMB: 0, heapMB: 96 },
+    ultra: { slots: 24, size: 2048, nor: true, ar: false, hero: 0, models: 0, modelMB: 0, heapMB: 160 },
+};
 
 export const HD = {
     on: false, budget: null, level: '', reason: '',
     slots: 0, size: 0, heroSlots: 0, format: '', gpuBytes: 0,
     sets: [], resident: 0, loads: 0, evictions: 0, uploads: 0, uploadBytes: 0,
     models: [], modelsResident: 0, modelLoads: 0, modelEvictions: 0, modelGpuBytes: 0,
-    pendingBytes: 0, peakPendingBytes: 0, maxStepMs: 0, fetchMs: 0, transcodeMs: 0, lastNeed: [],
+    pendingBytes: 0, peakPendingBytes: 0, maxStepMs: 0, fetchMs: 0, transcodeMs: 0, lastNeed: [], lastWant: [],
 };
+// What the slots want near the camera now, most wanted first (uses), for the AI enhancer's order.
+export function hdWantOrder() { return HD.lastWant || []; }
 
 let P = null, R = null, pack = null, caps = null, utils = null;
 let arrays = null;                 // { col, nor, ar, hero } CompressedArrayTextures, the slots
@@ -121,7 +130,15 @@ export function hdInit(pbr, renderer, settings) {
     pack = readPack();
     const level = settings.quality;
     HD.level = level;
-    const B = HD_BUDGET[level] || null;
+    // (round 20: the AI copies of the sets the pack has no file for: src/assets/aiupscale)
+    const aiTex = aiPackTextures(pbr);
+    const isHD = typeof window !== 'undefined' && window.__NH_EDITION === 'hd';
+    if (aiTex.length) {
+        if (!pack) pack = { base: 'assets/hd/', textures: [], models: [] };
+        const have = new Set(pack.textures.map((t) => t.use));
+        pack.textures = pack.textures.concat(aiTex.filter((t) => !have.has(t.use)));
+    }
+    const B = (isHD ? HD_BUDGET : AI_BUDGET)[level] || null;
     if (!pack) { HD.reason = 'no HD pack in this build'; return; }
     if (!B) { HD.reason = `quality ${level}: the HD pack is off at this level`; return; }
     if (!hasCodec('basis')) { HD.reason = 'no Basis transcoder'; return; }
@@ -137,7 +154,7 @@ export function hdInit(pbr, renderer, settings) {
     for (const [use, layer] of Object.entries(P.surf.L)) {
         const t = byUse.get(use);
         if (!t) continue;
-        HD.sets.push({ use, id: t.id, layer, cls: t.cls, col: t.col, nor: t.nor, ar: t.ar, slot: -1, hero: -1, state: 'out', score: 0, need: 0, used: 0, maps: 0, want: 0 });
+        HD.sets.push({ use, id: t.id, layer, cls: t.cls, col: t.col, nor: t.nor, ar: t.ar, ai: !!t.ai, slot: -1, hero: -1, state: 'out', score: 0, need: 0, used: 0, maps: 0, want: 0 });
     }
     arrays = { col: slotArray(tcol, B.size, B.slots, true, aniso) };
     if (B.nor) arrays.nor = slotArray(txy, B.size, B.slots, false, aniso);
@@ -184,7 +201,9 @@ function computeNeed(city, cam) {
         s.score = (score.get(s.use) || 0) * (cls[s.cls] || 1);
         if (s.score > 0) s.used = now;
     }
-    const want = HD.sets.filter((s) => s.score > 0).sort((a, b) => b.score - a.score).slice(0, HD.slots);
+    const all = HD.sets.filter((s) => s.score > 0).sort((a, b) => b.score - a.score);
+    HD.lastWant = all.map((s) => s.use);        // (the AI enhancer makes the most wanted first)
+    const want = all.filter((s) => !s.ai || aiSetReady(s.id)).slice(0, HD.slots);
     HD.lastNeed = want.map((s) => s.use);
     return want;
 }
@@ -215,7 +234,7 @@ async function loadSet(s) {
         for (const [map, size, stored, tex] of maps) {
             if (s.state !== 'loading') break;
             const t0 = performance.now();
-            const bytes = await fetchBytes(`${HD.base}tex/${s.id}_${map}.ktx2`);
+            const bytes = s.ai ? await aiBytes(s.id, map) : await fetchBytes(`${HD.base}tex/${s.id}_${map}.ktx2`);
             HD.fetchMs += performance.now() - t0;
             const skip = Math.max(0, Math.round(Math.log2(stored / size)));
             const target = map === 'col' ? (s.hero >= 0 ? arrays.hero : tex).userData.hd.target : tex.userData.hd.target;
