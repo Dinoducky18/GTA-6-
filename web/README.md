@@ -8212,5 +8212,8 @@ Tests: `node web/test/ai_units.test.mjs` (no browser: the grid, routes, sight li
 host), `web/test/ai_cost.mjs` (main-thread AI milliseconds a frame at 10, 50 and 100 % of the population, calm and in a
 chase; `--noworker 1`), `web/test/ai_traffic.mjs` (signals, overlaps, flow, lane changes, people, the player's car in the
 way and head on, a fright, a car on the pavement), `web/test/ai_chase.mjs` (a scripted chase, boxing in, the search;
-`--force 1`, `--noworker 1`), `web/test/ai_worker_ab.mjs` (the same junction with workers off, as shipped, and forced).
+`--force 1`, `--noworker 1`), `web/test/ai_worker_ab.mjs` (the same junction with workers off, as shipped, and forced), `web/test/ai_garbage.mjs`
+(the garbage each AI system makes a frame). Every traffic car is one object shape and so is every person on the
+street: a field another system keeps on one must be added to the list in `Traffic.makeAgent` / `Peds.spawnAt`, never
+set for the first time later (a second shape makes every fraction read from any of them a new number on the heap).
 Report: `REPORT-sbs-r20-ai.md` at the repository root.

@@ -20,6 +20,7 @@ export class Grid {
         this.next = new Int32Array(64);
         this.stamp = 0;
         this.n = 0;
+        this.qx = 0.5; this.qz = 0.5; this.qr = 0.5;
     }
 
     begin(n) {
@@ -49,18 +50,59 @@ export class Grid {
         this.n++;
     }
 
-    near(x, z, r, out) {
+    // The whole of a list of things with .x and .z at once: their places are copied into xs and zs (typed arrays) and
+    // the hash is built. (One call with no fractions among its arguments: a fraction handed to a function is a new number
+    // on the heap, and add(i, x, z) for every person and car every frame was two.)
+    fillA(list, n, xs, zs) {
+        this.begin(n);
+        const c = this.cell, mask = this.mask, used = this.used, keys = this.key, head = this.head, next = this.next, st = this.stamp;
+        for (let i = 0; i < n; i++) {
+            const o = list[i], x = o.x, z = o.z;
+            xs[i] = x; zs[i] = z;
+            const key = (Math.floor(x / c) * 16384 + Math.floor(z / c)) | 0;
+            let h = (Math.imul(key, 0x9E3779B1) >>> 12) & mask;
+            while (used[h] === st && keys[h] !== key) h = (h + 1) & mask;
+            if (used[h] !== st) { used[h] = st; keys[h] = key; head[h] = -1; }
+            next[i] = head[h]; head[h] = i;
+        }
+        this.n = n;
+    }
+
+    // (the same again, word for word: a function that reads two kinds of thing reads both slowly and makes a number
+    // for every fraction it reads; each list of one kind has its own copy)
+    fillB(list, n, xs, zs) {
+        this.begin(n);
+        const c = this.cell, mask = this.mask, used = this.used, keys = this.key, head = this.head, next = this.next, st = this.stamp;
+        for (let i = 0; i < n; i++) {
+            const o = list[i], x = o.x, z = o.z;
+            xs[i] = x; zs[i] = z;
+            const key = (Math.floor(x / c) * 16384 + Math.floor(z / c)) | 0;
+            let h = (Math.imul(key, 0x9E3779B1) >>> 12) & mask;
+            while (used[h] === st && keys[h] !== key) h = (h + 1) & mask;
+            if (used[h] !== st) { used[h] = st; keys[h] = key; head[h] = -1; }
+            next[i] = head[h]; head[h] = i;
+        }
+        this.n = n;
+    }
+
+    // near() for the place left in this.qx, this.qz, this.qr (set the three fields, then call: no fractions are handed over)
+    nearQ(out) {
         if (!this.n) return 0;
-        const c = this.cell, st = this.stamp, used = this.used, head = this.head, next = this.next, cap = out.length;
+        const x = this.qx, z = this.qz, r = this.qr;
+        const c = this.cell, st = this.stamp, used = this.used, head = this.head, next = this.next, keys = this.key, mask = this.mask, cap = out.length;
         const i0 = Math.floor((x - r) / c), i1 = Math.floor((x + r) / c), j0 = Math.floor((z - r) / c), j1 = Math.floor((z + r) / c);
         let k = 0;
         for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-            const h = this.slot((i * 16384 + j) | 0);
+            const key = (i * 16384 + j) | 0;
+            let h = (Math.imul(key, 0x9E3779B1) >>> 12) & mask;
+            while (used[h] === st && keys[h] !== key) h = (h + 1) & mask;
             if (used[h] !== st) continue;
             for (let q = head[h]; q >= 0; q = next[q]) { if (k < cap) out[k++] = q; }
         }
         return k;
     }
+
+    near(x, z, r, out) { this.qx = x; this.qz = z; this.qr = r; return this.nearQ(out); }
 
     // is anything within r of (x, z)? xs, zs: the places by index (typed arrays filled by whoever built the grid)
     any(x, z, r, xs, zs, but = -1) {

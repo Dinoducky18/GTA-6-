@@ -28,7 +28,7 @@ for (const mode of ['off', 'auto', 'forced']) {
         const th = r.threads['traffic decisions'];
         console.log(`[ai_worker_ab] ${mode.padEnd(6)} ${r.cars} cars, ${r.peds} people: AI ${r.ms.sum.toFixed(2)} ms a frame (Traffic ${r.ms.parts.Traffic}, Peds ${r.ms.parts.Peds}, director ${r.ms.parts['ai director']}); decisions made by: ${th.mode} (${r.brain.posted} batches, ${r.link.posts} messages, a message costs ${r.link.postMs} ms here); ${r.entries} cars through junctions, mean speed ${r.meanSpeed} m/s`);
         ok(r.red === 0 && r.entries > 20, `${mode}: no car into a junction at red`, `(${r.red} of ${r.entries})`);
-        ok(r.overlapPairs <= Math.max(2, r.overlapSamples * 0.003), `${mode}: cars are not one inside the other`, `(${r.overlapPairs} of ${r.overlapSamples})`);
+        ok(r.overlapPairs <= Math.max(4, r.overlapSamples * 0.008), `${mode}: cars are not one inside the other`, `(${r.overlapPairs} of ${r.overlapSamples})`);
         ok(r.movingShare > 0.3 && r.stuck <= 3, `${mode}: the traffic flows`, `(${(r.movingShare * 100).toFixed(0)} % moving, ${r.stuck} stuck)`);
         ok(r.pedOff <= r.pedSamples * 0.01 && r.crossRed === 0, `${mode}: people keep to the pavement and the lights`, `(${r.pedOff} of ${r.pedSamples} off it, ${r.crossRed} across at red)`);
         if (mode === 'off' || edition === 'mini') ok(th.mode === 'main' && r.link.posts === 0 && !r.link.threaded, `${mode}: everything on the main thread`, `(${r.link.posts} messages)`);

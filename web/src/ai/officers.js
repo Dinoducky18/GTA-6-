@@ -73,7 +73,9 @@ export class Officers {
             setLook(this.mesh, slot, { skin: SKINS[Math.floor(Math.random() * SKINS.length)], shirt: 0x1a2b52, pants: 0x10182c, hair: 0x14161c });
             this.list.push({ slot, unit: u, x, z, y: this.world.groundAt(x, z, c.y + 1), yaw: Math.atan2(P.x - x, P.z - z), hx: x, hz: z, mode: 'out', hp: 70, fire: 1.1 + Math.random() * 0.8, timer: 0, down: 0, pitch: -0.9, phase: Math.random() * 6, cur: 0, vx: 0, vz: 0, pool: false,
                 // (round 20) what he is doing in the fight, the rounds left, the shots left of this burst, how long without a clear shot
-                act: 'cover', mag: AI.combat.magazine, burst: 0, blockedT: 0, sup: 0, rl: 0, crouch: 0, flanked: false, fx: 0, fz: 0, flankT: 0, add: null, lastFire: 0, shotsFired: 0 });
+                act: 'cover', mag: AI.combat.magazine, burst: 0, blockedT: 0, sup: 0, rl: 0, crouch: 0, flanked: false, fx: 0, fz: 0, flankT: 0, add: null, lastFire: 0, shotsFired: 0,
+                // (one shape for every officer: what other systems keep on one is here from the start)
+                stun: 0, reloadT: 0, shots: 0 });
             n++;
         }
         lookDirty(this.mesh);

@@ -98,18 +98,18 @@ export class AiDirector {
         if (peds) {
             const list = peds.list, n = list.length, ref = this.pedRef;
             if (this.pedX.length < n) { this.pedX = new Float32Array(n * 2); this.pedZ = new Float32Array(n * 2); }
-            const X = this.pedX, Z = this.pedZ, G = this.pedGrid;
-            G.begin(n); ref.length = n;
-            for (let i = 0; i < n; i++) { const p = list[i]; ref[i] = p; X[i] = p.x; Z[i] = p.z; G.add(i, p.x, p.z); }
+            ref.length = n;
+            for (let i = 0; i < n; i++) ref[i] = list[i];
+            this.pedGrid.fillA(list, n, this.pedX, this.pedZ);
         }
         // the traffic
         const tr = game.traffic;
         if (tr) {
             const list = tr.agents, n = list.length, ref = this.carRef;
             if (this.carX.length < n) { this.carX = new Float32Array(n * 2); this.carZ = new Float32Array(n * 2); }
-            const X = this.carX, Z = this.carZ, G = this.carGrid;
-            G.begin(n); ref.length = n;
-            for (let i = 0; i < n; i++) { const a = list[i]; ref[i] = a; X[i] = a.x; Z[i] = a.z; G.add(i, a.x, a.z); }
+            ref.length = n;
+            for (let i = 0; i < n; i++) ref[i] = list[i];
+            this.carGrid.fillB(list, n, this.carX, this.carZ);
         }
         // (someone is asking for sight lines: a chase is on, and the worker is being talked to anyway)
         this.brain.chase = this.frame - this.sight.asked < 240;

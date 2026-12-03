@@ -54,7 +54,7 @@ export class Peds {
         this.zero = new THREE.Matrix4().makeScale(0, 0, 0);
         for (let i = 0; i < this.cap; i++) this.mesh.setMatrixAt(i, this.zero);
         this.mesh.count = 0;
-        this.tick = 0;
+        this.tick = 0; this.sdt = 0.016;
         this.counts = { ducked: 0, fled: 0, sidesteps: 0, dives: 0, turned: 0 };
     }
 
@@ -101,9 +101,24 @@ export class Peds {
         const look = randomLook(this.lookRng);
         setLook(this.mesh, slot, look);
         lookDirty(this.mesh);
-        const p = { slot, e, side, t, dir, x: 0, y: 0, z: 0, yaw: 0, speed: 1.0 + Math.random() * 0.6, phase: Math.random() * 6, mode: 'walk', timer: 0, look, down: 0, vx: 0, vz: 0, wave: 0, cross: null, idle: 0,
+        // ROUND 20 (garbage): everybody is ONE shape. Every field a person on the street ever has is here, in this order,
+        // the fields other systems keep on a person included (a witness, a shopkeeper, a dog's owner, a mission's man): a
+        // field added later gives the engine a second shape for "a person", and then every fraction read from or written
+        // to anybody makes a new number on the heap. The crossing a person is making is one object, filled again.
+        const p = {
+            slot, e, side, t, dir, x: 0, y: 0, z: 0, yaw: 0, speed: 1.0 + Math.random() * 0.6, phase: Math.random() * 6, mode: 'walk', timer: 0, look, down: 0, vx: 0, vz: 0, wave: 0, cross: null, idle: 0, cur: 0,
             // (round 20) the time waiting for its turn, the frame a fast car was near, the sidestep, fear and its after-effects
-            lag: 0, hot: -1, d2: 0, off: 0, offTo: 0, avT: Math.random() * 0.25, fear: 0, hurry: 0, duckT: 0, lookT: 0, gone: false };
+            lag: 0, hot: -1, d2: 0, off: 0, offTo: 0, avT: Math.random() * 0.25, fear: 0, hurry: 0, duckT: 0, lookT: 0, gone: false,
+            // being hit, hurt and frightened; the way back to the pavement; the pavement's height where it was last read
+            hp: undefined, limp: false, pool: false, fx: 0, fz: 0, cower: false, re: null, rside: 1, rt: 0, gx: 1e9, gz: 1e9,
+            crossing: { node: null, arm: 0, tx: 0, tz: 0, e: null, side: 1, t: 0, dir: 1 },
+            // other systems' own (crime/, game/encounters.js, game/events/, game/jobkit.js, game/deaths.js, world/animals/,
+            // game/weather/, game/social/, game/ordnance.js, audio/life.js)
+            mission: undefined, fair: undefined, fighting: undefined, witness: undefined, calling: undefined, keeper: undefined, keeperOfJob: undefined, nature: undefined, wallet: undefined,
+            cowed: undefined, cowT: undefined, coverCower: undefined, mugged: undefined, picked: undefined, gunman: undefined, told: undefined, finder: undefined,
+            dog: undefined, dogChecked: undefined, umbrella: undefined, lookExtra: undefined, wading: undefined, stun: undefined, stunned: undefined, coughed: undefined,
+            social: undefined, streamer: undefined, filming: undefined, hitBy: undefined, death: undefined, nhStep: undefined, faceYaw: undefined, slow: undefined, pose: undefined, wx: undefined, nhPanner: undefined, nhKey: undefined, nhEngine: undefined,
+        };
         this.pave(e, side, t, p);
         p.y = this.world.groundAt(p.x, p.z, 50);
         this.list.push(p);
@@ -118,7 +133,7 @@ export class Peds {
             if (!nr || ROAD_BY_ID[nr.edge.cls].walk <= 0) continue;
             const d = this.plan.district(x, z);
             if (Math.random() > (DENSITY[d] ?? (DISTRICTS[d] && KIND_DENSITY[DISTRICTS[d].kind]) ?? 0.2)) continue;
-            const [i0, i1] = this.insets(nr.edge);
+            const i0 = this.inset0(nr.edge), i1 = this.inset1(nr.edge);
             if (i1 - i0 < 4) continue;
             const t = i0 + Math.random() * (i1 - i0);
             const p = this.spawnAt(nr.edge, Math.random() < 0.5 ? 1 : -1, t, Math.random() < 0.5 ? 1 : -1);
@@ -234,8 +249,9 @@ export class Peds {
         const want = this.target();
         this.spawnTimer -= dt;
         if (this.list.length < want && this.spawnTimer <= 0) {
-            this.spawnTimer = 0.06;
-            const n = Math.min(5, want - this.list.length);
+            // (round 20, drive: two every thirtieth of a second, not five every sixteenth: the same people a second, in smaller steps)
+            this.spawnTimer = 0.03;
+            const n = Math.min(2, want - this.list.length);
             for (let k = 0; k < n; k++) this.spawnAround(P);
         }
         game.camera.getWorldDirection(_p);
@@ -282,7 +298,8 @@ export class Peds {
             if (nearNow && p.d2 > 64) { const cx = p.x - camX, cz = p.z - camZ; if (cx * camFx + cz * camFz < -0.25 * Math.sqrt(cx * cx + cz * cz)) nearNow = false; }
             if (!(nearNow || hot || p.mission || p.fighting || p.witness) && (tick + p.slot) % (p.d2 < m2 ? e1 : e2) !== 0) continue;
             const ldt = p.lag; p.lag = 0;
-            this.step(p, ldt, hot ? threats : NO_THREATS, game);
+            this.sdt = ldt;          // (the step's time, left here: a fraction handed over for everybody is garbage)
+            this.step(p, hot ? threats : NO_THREATS, game);
         }
         this.draw();
     }
@@ -298,7 +315,8 @@ export class Peds {
         return v._or;
     }
 
-    step(p, dt, threats, game) {
+    step(p, threats, game) {
+        const dt = this.sdt;
         if (p.mode === 'dead') {
             // fallen: slides to a stop and lies there
             p.timer += dt;
@@ -521,54 +539,64 @@ export class Peds {
     }
 
     // Arrived at a corner of the junction at the end of the pavement: choose what next.
+    // (round 20: nothing is made here: the choices are numbers, the place found is left in this.pk, and the crossing
+    // is the person's own object, filled again)
     atCorner(p) {
         const e = p.e;
         const N = this.plan.nodes[p.dir > 0 ? e.b : e.a];
         const kIn = this.net.armOf(N, e.id);
         const qx = Math.sign(p.x - N.x) || 1, qz = Math.sign(p.z - N.z) || 1;
-        const opts = [];
         const perp = kIn === 1 || kIn === 3 ? (qz < 0 ? 0 : 2) : (qx > 0 ? 1 : 3);
         // 1. turn the corner onto the perpendicular street
-        const ePerp = N.arms[perp] >= 0 ? this.plan.edges[N.arms[perp]] : null;
-        if (ePerp && ROAD_BY_ID[ePerp.cls].walk > 0) opts.push({ kind: 'turn', e: ePerp });
+        let ePerp = N.arms[perp] >= 0 ? this.plan.edges[N.arms[perp]] : null;
+        if (ePerp && !(ROAD_BY_ID[ePerp.cls].walk > 0)) ePerp = null;
         // 2. cross the perpendicular street and carry straight on
         const kStraight = (kIn + 2) % 4;
-        const eStr = N.arms[kStraight] >= 0 ? this.plan.edges[N.arms[kStraight]] : null;
-        if (eStr && ROAD_BY_ID[eStr.cls].walk > 0) opts.push({ kind: ePerp ? 'crossPerp' : 'walkOn', e: eStr });
+        let eStr = N.arms[kStraight] >= 0 ? this.plan.edges[N.arms[kStraight]] : null;
+        if (eStr && !(ROAD_BY_ID[eStr.cls].walk > 0)) eStr = null;
         // 3. cross the street just walked along and go back on the other side
-        opts.push({ kind: 'crossBack', e });
-        let o = opts[Math.floor(Math.random() * opts.length)];
-        if (opts.length > 1 && o.kind === 'crossBack' && Math.random() < 0.5) o = opts[0];
-        const pick = (edge, wantQx, wantQz) => {
-            // side and travel direction on edge so that the pavement passes corner (wantQx, wantQz) of N and leads away from it
-            const away = edge.a === N.id ? 1 : -1;
-            const [i0, i1] = this.insets(edge);
-            const t = away > 0 ? i0 : i1;
-            let best = null;
-            for (const side of [-1, 1]) {
-                const q = this.pave(edge, side, t, { x: 0, z: 0 });
-                const sx = Math.sign(q.x - N.x) || 1, sz = Math.sign(q.z - N.z) || 1;
-                if (sx === wantQx && sz === wantQz) best = { side, t, dir: away, x: q.x, z: q.z };
-            }
-            if (!best) { const q = this.pave(edge, 1, t, { x: 0, z: 0 }); best = { side: 1, t, dir: away, x: q.x, z: q.z }; }
-            return best;
-        };
-        if (o.kind === 'turn' || o.kind === 'walkOn') {
-            const b = pick(o.e, qx, qz);
-            p.e = o.e; p.side = b.side; p.t = b.t; p.dir = b.dir;
+        // the choices, in the old order: turn (0), across and on / on (1), back across (2)
+        const nOpts = (ePerp ? 1 : 0) + (eStr ? 1 : 0) + 1;
+        let pick = Math.floor(Math.random() * nOpts);
+        if (nOpts > 1 && pick === nOpts - 1 && Math.random() < 0.5) pick = 0;
+        // (which choice that is)
+        let kind = 2;
+        if (ePerp && pick === 0) kind = 0; else if (eStr && pick === (ePerp ? 1 : 0)) kind = 1;
+        const pk = this.pk || (this.pk = { side: 1, t: 0, dir: 1, x: 0, z: 0 });
+        if (kind === 0 || (kind === 1 && !ePerp)) {
+            const edge = kind === 0 ? ePerp : eStr;
+            this.pickSide(edge, N, qx, qz, pk);
+            p.e = edge; p.side = pk.side; p.t = pk.t; p.dir = pk.dir;
             return;
         }
-        let tqx = qx, tqz = qz, armCrossed;
-        if (o.kind === 'crossPerp') {
-            armCrossed = perp;
+        let tqx = qx, tqz = qz, armCrossed, edge;
+        if (kind === 1) {
+            armCrossed = perp; edge = eStr;
             if (perp === 0 || perp === 2) tqx = -qx; else tqz = -qz;
         } else {
-            armCrossed = kIn;
+            armCrossed = kIn; edge = e;
             if (kIn === 1 || kIn === 3) tqz = -qz; else tqx = -qx;
         }
-        const b = pick(o.e, tqx, tqz);
-        p.cross = { node: N, arm: armCrossed, tx: b.x, tz: b.z, e: o.e, side: b.side, t: b.t, dir: b.dir };
+        this.pickSide(edge, N, tqx, tqz, pk);
+        const c = p.crossing;
+        c.node = N; c.arm = armCrossed; c.tx = pk.x; c.tz = pk.z; c.e = edge; c.side = pk.side; c.t = pk.t; c.dir = pk.dir;
+        p.cross = c;
         p.mode = this.canCross(N, armCrossed) ? 'cross' : 'wait';
+    }
+    // side and travel direction on edge so that the pavement passes corner (wantQx, wantQz) of N and leads away from it (into out)
+    pickSide(edge, N, wantQx, wantQz, out) {
+        const away = edge.a === N.id ? 1 : -1;
+        const t = away > 0 ? this.inset0(edge) : this.inset1(edge);
+        const q = this.pq || (this.pq = { x: 0, z: 0 });
+        let found = false;
+        for (let side = -1; side <= 1; side += 2) {
+            this.pave(edge, side, t, q);
+            const sx = Math.sign(q.x - N.x) || 1, sz = Math.sign(q.z - N.z) || 1;
+            if (sx === wantQx && sz === wantQz) { out.side = side; out.x = q.x; out.z = q.z; found = true; }
+        }
+        if (!found) { this.pave(edge, 1, t, q); out.side = 1; out.x = q.x; out.z = q.z; }
+        out.t = t; out.dir = away;
+        return out;
     }
 
     collide(p) {

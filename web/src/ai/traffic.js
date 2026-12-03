@@ -138,6 +138,8 @@ export class Traffic {
         this.ai = game.ai;
         this.brain = game.ai.brain;
         this.fresh = [];           // (cars made this frame: not yet in the frame's spatial hash)
+        this.h = 0.016;            // the time of the step being driven
+        this.q = { gap: 60.5, lead: 0.5, vmax: 9.5, acc: 0.5 };      // the driver model's question and answer
         this.counts = { despawned: 0, turnedRound: 0, backedUp: 0, overtakes: 0, laneChanges: 0, rejoined: 0, removedBumped: 0, swerves: 0, honksAtPlayer: 0, yielded: 0 };
     }
 
@@ -157,16 +159,31 @@ export class Traffic {
         const cls = ROAD_BY_ID[e.cls];
         const slow = kind === 'tractor' ? 0.42 : 1;       // a tractor holds everybody up
         this.net.pointOn(e, dir, lane, s, tmpPt);
+        // ROUND 20 (garbage): every car is ONE shape. Every field a car ever has is here, in this order, with a value of
+        // its kind (numbers as numbers), the fields other systems keep on a car included: a field added later, or a number
+        // put where there was none, gives the engine a second shape for "a car", and then every fraction read from or
+        // written to any car makes a new number on the heap (tens of kilobytes a frame). The objects a car uses again
+        // and again (its turn through a junction, its choice of the next street) are made here, once.
+        const v0 = v ?? Math.min(cls.limit * 0.7, 9) * slow;
         const ag = {
             id: this.nextId++, kind, color, len: SPECS[kind].L,
-            edge: e, dir, lane, s, s1: this.net.spanEnd(e, dir), v: v ?? Math.min(cls.limit * 0.7, 9) * slow, vmax: cls.limit * (0.85 + this.rnd() * 0.3) * slow,
+            edge: e, dir, lane, s, s1: this.net.spanEnd(e, dir), v: v0, vmax: cls.limit * (0.85 + this.rnd() * 0.3) * slow,
             state: 'lane', turn: null, next: null, x: tmpPt.x, y: tmpPt.y, z: tmpPt.z, yaw: tmpPt.yaw, spin: 0, brake: 0, wait: 0, indicator: 0,
             accel: 1.6 + this.rnd() * 1.2, gapT: 1.1 + this.rnd() * 0.6, steer: 0,
-            stopped: 0, stuck: 0, held: false, latShift: 0, yawErr: 0, pass: 0, passOff: 0, passFor: 0, rev: 0, reversing: false, triedTurn: false,
+            stopped: 0, stuck: 0, held: false, latShift: 0, yawErr: 0, pass: 0, passOff: 0, passFor: 0, passYaw: 0, rev: 0, reversing: false, triedTurn: false,
             leader: null, mayEnter: undefined, ghost: false, oppClear: false, tick: this.tick, wantOpt: null,
             // (round 20) what the last look decided, kept between looks; lane changes; the player's car and sirens
-            acc: 0, gapLeft: 1e9, tier: 0, look: true, blockedNow: false, E: null, arm: -1, lanes: 1,
+            acc: 0, gapLeft: 1e9, tier: 0, look: true, blockedNow: false, blockedBy: null, E: null, arm: -1, lanes: 1,
             laneTo: -1, laneT: 2 + this.rnd() * 4, indLane: 0, indT: 0, side: 0, sideTo: 0, sideT: 0, sirenT: 0, honkT: 0, pWait: 0, obWhat: null, obGap: 60,
+            // drawing (draw() below): the level of detail drawn, the wheels as last shown, the fit to the ground
+            lod: -1, spinShown: 0, steerShown: 0, fit: null, fp: null, gy: 0, gyx: 1e9, gyz: 1e9, went: 0,
+            // other systems' own: the animation schedule (core/animlod.js), the driver's look (game/people.js), a siren, fire
+            // (crime/fire.js), storms and floods (game/disasters/), the radio (audio/)
+            lodLag: 0, lodDue: -1e9, driverLook: null, copLook: null, siren: false, scorch: 0,
+            evacV: undefined, floodV: undefined, evac: false, queue: false, nhRadio: undefined, nhEngine: undefined, nhPanner: undefined, nhKey: undefined, nhStep: undefined,
+            // the objects used again and again: the turn, and the three choices of a next street (two in turn, one for turning round)
+            T: { p0x: 0, p0z: 0, p1x: 0, p1z: 0, p2x: 0, p2z: 0, len: 1, t: 0, nx: null, node: NO_NODE, arm: -1, s0: -1, avoid: -1, ignore: null },
+            nxA: { edge: e, dir: 1, lane: 0, turn: 0, node: null, arm: -1 }, nxB: { edge: e, dir: 1, lane: 0, turn: 0, node: null, arm: -1 }, nxU: { edge: e, dir: 1, lane: 0, turn: 2, node: null, arm: -1 },
         };
         this.onEdge(ag);
         ag.next = this.chooseNext(ag);
@@ -230,11 +247,12 @@ export class Traffic {
 
     // Where to go at the end of the edge. avoid: an edge not to take (the way that was blocked).
     chooseNext(ag, avoid = -1) {
-        let n = this.net.nextEdge(ag.edge, ag.dir, this.rnd());
-        if (avoid >= 0 && n.edge.id === avoid) n = this.net.nextEdge(ag.edge, ag.dir, (this.rnd() + 0.5) % 1);
-        const cls = ROAD_BY_ID[n.edge.cls];
-        const E = this.net.nodes[ag.dir > 0 ? ag.edge.b : ag.edge.a];
-        const arrive = this.net.armOf(E, ag.edge.id), leave = this.net.armOf(E, n.edge.id);
+        // (round 20: nothing is made; the answer is written into whichever of the car's two choices is not in use)
+        const net = this.net;
+        const ei = net.pickNext(ag.edge, ag.dir, this.rnd(), avoid), ne = net.edges[ei], ndir = net.pickDir;
+        const cls = ROAD_BY_ID[ne.cls];
+        const E = net.nodes[ag.dir > 0 ? ag.edge.b : ag.edge.a];
+        const arrive = net.armOf(E, ag.edge.id), leave = net.armOf(E, ei);
         // turn: 0 straight, 1 right, -1 left, 2 u-turn
         let turn = 0;
         if (arrive >= 0 && leave >= 0) {
@@ -243,7 +261,9 @@ export class Traffic {
         }
         let lane = 0;
         if (cls.lanes > 1) lane = turn === -1 ? 1 : turn === 1 ? 0 : Math.min(ag.lane, 1);
-        return { edge: n.edge, dir: n.dir, lane, turn, node: E, arm: arrive };
+        const out = ag.next === ag.nxA ? ag.nxB : ag.nxA;
+        out.edge = ne; out.dir = ndir; out.lane = lane; out.turn = turn; out.node = E; out.arm = arrive;
+        return out;
     }
 
     // ------------------------------------------------------------------ update
@@ -273,6 +293,10 @@ export class Traffic {
             if (gone) { a.tick = -1; this.agents.splice(i, 1); }
             else { a.tick = this.tick; a.tier = d2 < n2 ? 0 : d2 < m2 ? 1 : 2; }
         }
+        // (round 20) the cars the player's car, or a patrol car in a chase, may touch in the next second or two: their full
+        // bodies are asked for now (the drive session's hook, game.prewake; before it, the body worker's own queue), so
+        // that the touch does not grow a body in its frame
+        if (this.tick % 10 === 0) this.prewakeNear(game);
         // bumped cars at rest: back into the traffic, or away
         const t1 = performance.now();
         this.rejoinT -= dt;
@@ -286,7 +310,9 @@ export class Traffic {
             const a = this.agents[i];
             if (a.tier === 0 || (tick + a.id) % (a.tier === 1 ? e1 : e2) === 0) a.look = true;
         }
-        for (let k = 0; k < steps; k++) for (let i = 0; i < this.agents.length; i++) this.drive(this.agents[i], h, game);
+        // (the step's time is left in this.h: a fraction handed to a function for every car is a new number on the heap)
+        this.h = h;
+        for (let k = 0; k < steps; k++) for (let i = 0; i < this.agents.length; i++) this.drive(this.agents[i], game);
         // the decisions for the next frame (in the worker)
         this.brain.submit(this.agents, dt);
         const t3 = performance.now();
@@ -298,6 +324,28 @@ export class Traffic {
         if (t4 - t0 > 20 && game.perf && game.perf.note) {
             const parts = [['spawning', t1 - t0], ['bumped cars rejoining', t2 - t1], ['driving (a car woken into physics)', t3 - t2], ['drawing (bodies)', t4 - t3]].sort((x, y) => y[1] - x[1]);
             game.perf.note(`traffic: ${parts[0][0]} ${parts[0][1].toFixed(0)} ms`);
+        }
+    }
+
+    prewakeNear(game) {
+        const v = game.mode === 'drive' ? game.vehicle : null;
+        if (v && v.speed > 3 && (v.type === 'car' || v.type === 'bike')) this.prewakeRound(game, v);
+        const pol = game.police;
+        if (pol && pol.wanted > 0 && this.tick % 20 === 0) for (let i = 0; i < pol.units.length; i++) { const c = pol.units[i].car; if (c && c.speed > 8 && c.group) this.prewakeRound(game, c); }
+    }
+    // the traffic cars within two seconds' drive ahead of car v (and anything right round it)
+    prewakeRound(game, v) {
+        const p = v.group.position, sp = v.speed || 0, reach = 12 + sp * 2;
+        const k = sp > 0.1 ? 1 / sp : 0, ux = v.vel.x * k, uz = v.vel.z * k;
+        const ai = this.ai, G = ai.carGrid;
+        G.qx = p.x + ux * reach * 0.5; G.qz = p.z + uz * reach * 0.5; G.qr = reach * 0.5 + 6;
+        const n = G.nearQ(ai.near), near = ai.near, ref = ai.carRef;
+        for (let i = 0; i < n; i++) {
+            const a = ref[near[i]];
+            if (a.tick < 0) continue;
+            const dx = a.x - p.x, dz = a.z - p.z, ahead = dx * ux + dz * uz;
+            if (ahead < -6 || ahead > reach || Math.abs(-dx * uz + dz * ux) > 7) continue;
+            if (game.prewake) game.prewake(a); else prebuild.want(a.kind, 0, WAKE_WANT);
         }
     }
 
@@ -346,14 +394,24 @@ export class Traffic {
             if (gap < OB.gap) { OB.gap = gap; OB.v = v.vel.x * fx + v.vel.z * fz; OB.what = v; OB.still = v.speed < 0.5 && v !== game.vehicle; }
         }
         if (a.tier < 2) {
-            if (game.mode === 'foot') this.probePed(a, fx, fz, range, game.player.pos.x, game.player.pos.z, 'player');
-            const ai = this.ai, k = ai.pedsNear(a.x + fx * 9, a.z + fz * 9, 11), near = ai.near, ref = ai.pedRef;
+            // (round 20: the test of probePed() written out here, and the hash asked through its fields: handing five
+            // fractions to a function for every person near every car was sixty bytes of garbage each time)
+            const half = 0.2 + a.len / 2;
+            if (game.mode === 'foot') {
+                const dx = game.player.pos.x - a.x, dz = game.player.pos.z - a.z, ahead = dx * fx + dz * fz;
+                if (ahead >= 0.5 && ahead <= range + 0.5 && Math.abs(-dx * fz + dz * fx) <= 1.4 && ahead - half < OB.gap) { OB.gap = ahead - half; OB.v = 0; OB.what = 'player'; OB.still = false; }
+            }
+            const ai = this.ai, G = ai.pedGrid;
+            G.qx = a.x + fx * 9; G.qz = a.z + fz * 9; G.qr = 11;
+            const k = G.nearQ(ai.near), near = ai.near, ref = ai.pedRef;
             for (let i = 0; i < k; i++) {
                 const p = ref[near[i]];
                 if (p.gone || p.mode === 'down' || p.mode === 'dead') continue;
                 const dx = p.x - a.x, dz = p.z - a.z;
                 if (dx * dx + dz * dz > 400) continue;
-                this.probePed(a, fx, fz, range, p.x, p.z, p);
+                const ahead = dx * fx + dz * fz;
+                if (ahead < 0.5 || ahead > range + 0.5 || Math.abs(-dx * fz + dz * fx) > 1.4) continue;
+                if (ahead - half < OB.gap) { OB.gap = ahead - half; OB.v = 0; OB.what = p; OB.still = false; }
             }
         }
         return OB;
@@ -368,7 +426,9 @@ export class Traffic {
     }
 
     // the agent's place from its edge, lane and s, with its sideways shifts (a lane change, overtaking)
-    place(a, dt) {
+    // (moving: 1 for a step of this.h seconds, 0 to put the car where it is without moving anything on)
+    place(a, moving) {
+        const dt = moving ? this.h : 0;
         this.net.pointOn(a.edge, a.dir, a.lane, a.s, tmpPt);
         a.x = tmpPt.x; a.z = tmpPt.z; a.y = tmpPt.y; a.yaw = tmpPt.yaw;
         // overtaking: across into the opposite lane and back (a shift to the left)
@@ -406,15 +466,16 @@ export class Traffic {
     }
 
     // (round 20) the car's speed and the way it goes in dt, from the acceleration its last look chose; never past what
-    // was in its way then (the car in front, a stop line). Returns the metres gone.
-    advance(a, dt) {
+    // was in its way then (the car in front, a stop line). The metres gone are left in a.went; the step's time is this.h.
+    advance(a) {
+        const dt = this.h;
         let v = a.v + a.acc * dt;
         if (v < 0) v = 0;
         let step = v * dt;
         if (step > a.gapLeft - 0.05) { step = a.gapLeft > 0.05 ? a.gapLeft - 0.05 : 0; if (dt > 0) v = Math.min(v, step / dt); }
         a.gapLeft -= step;
         a.v = v;
-        return step;
+        a.went = step;
     }
 
     // A look round on a street: the lights and the junction's rules, what is in the way, the player's car, lane changes.
@@ -451,7 +512,9 @@ export class Traffic {
         const lead = obGap <= gapStop ? obV : 0;
         if (gapStop <= obGap) held = gapStop < 8;
         else if (obWhat && obWhat.held) held = true;          // a queue at a junction is a queue too
-        let acc = this.idm(a, gap, lead, vmax);
+        const Q = this.q; Q.gap = gap; Q.lead = lead; Q.vmax = vmax;
+        this.idm(a);
+        let acc = Q.acc;
         // (round 20) the player's car coming at this one head on, or cutting in close and slower: brake hard, to the
         // side away from it (the kerb when it is dead ahead), and the horn
         const pc = game.mode === 'drive' ? game.vehicle : null;
@@ -512,7 +575,9 @@ export class Traffic {
     lookTurn(a, game) {
         const T = a.turn;
         const ob = this.probe(a, game);
-        const acc = this.idm(a, ob.gap, ob.v, T.nx.turn === 0 ? 12 : T.nx.turn === 2 ? 4 : 6.5);
+        const Q = this.q; Q.gap = ob.gap; Q.lead = ob.v; Q.vmax = T.nx.turn === 0 ? 12 : T.nx.turn === 2 ? 4 : 6.5;
+        this.idm(a);
+        const acc = Q.acc;
         a.acc = acc; a.brake = acc < -0.8 ? 1 : 0;
         a.gapLeft = ob.gap; a.held = false; a.obGap = ob.gap; a.obWhat = ob.what;
         const blocked = a.v < 0.3 && ob.gap < 6 && ob.what !== 'player' && !(ob.what && ob.what.mode !== undefined);
@@ -522,27 +587,29 @@ export class Traffic {
         if (blocked && a.stuck > 8 && ob.what && ob.what.group && ob.what.speed < 0.3 && ob.what !== game.vehicle) T.ignore = ob.what;
     }
 
-    drive(a, dt, game) {
-        const TT = AI.traffic;
+    drive(a, game) {
+        const TT = AI.traffic, dt = this.h;
         if (a.state === 'lane') {
             if (a.look) this.lookLane(a, game);
-            a.s += this.advance(a, dt);
-            if (a.s >= a.s1) this.endOfEdge(a, a.E, a.s1);
+            this.advance(a);
+            a.s += a.went;
+            if (a.s >= a.s1) this.endOfEdge(a, a.E);
             if (a.pass) a.passFor += dt;
-            if (a.state === 'lane') this.place(a, dt);
+            if (a.state === 'lane') this.place(a, 1);
         } else if (a.state === 'turn') {
             const T = a.turn;
             if (a.look) this.lookTurn(a, game);
-            T.t += this.advance(a, dt) / T.len;
+            this.advance(a);
+            T.t += a.went / T.len;
             if (T.t >= 1) {
                 const nx = T.nx;
                 a.edge = nx.edge; a.dir = nx.dir; a.lane = Math.min(nx.lane, ROAD_BY_ID[nx.edge.cls].lanes - 1);
-                a.s = T.s0 !== undefined ? T.s0 : this.net.spanStart(nx.edge, nx.dir);
+                a.s = T.s0 >= 0 ? T.s0 : this.net.spanStart(nx.edge, nx.dir);
                 this.onEdge(a);
                 a.state = 'lane';
                 a.turn = null; a.pass = 0; a.passOff = 0; a.latShift = 0; a.gapLeft = 1e9;
                 a.next = this.chooseNext(a, T.avoid);
-                this.place(a, dt);
+                this.place(a, 1);
             } else {
                 const t = T.t, u = 1 - t;
                 const x = u * u * T.p0x + 2 * u * t * T.p1x + t * t * T.p2x;
@@ -561,7 +628,7 @@ export class Traffic {
             a.reversing = true; a.brake = 0; a.v = 0; a.acc = 0; a.blockedNow = false; a.held = false;
             const clear = !this.behindBusy(a, 2.5);
             if (clear) { a.s = Math.max(this.net.spanStart(a.edge, a.dir), a.s - 1.5 * dt); a.spin -= 1.5 * dt / 0.35; }
-            this.place(a, dt);
+            this.place(a, 1);
             if (a.rev <= 0 || !clear) { a.reversing = false; a.state = 'lane'; this.turnRound(a); }
         }
         a.look = false;
@@ -590,7 +657,8 @@ export class Traffic {
     }
 
     // the end of the edge: into the junction, or straight on to the next edge
-    endOfEdge(a, E, s1) {
+    endOfEdge(a, E) {
+        const s1 = a.s1;
         const nx = a.next || this.chooseNext(a);
         if (E.junction) {
             this.net.pointOn(a.edge, a.dir, a.lane, s1, tmpPt);
@@ -619,7 +687,11 @@ export class Traffic {
         }
         const len = Math.hypot(p1x - p0x, p1z - p0z) + Math.hypot(p2x - p1x, p2z - p1z);
         a.state = 'turn'; a.look = true; a.gapLeft = 1e9;
-        a.turn = { p0x, p0z, p1x, p1z, p2x, p2z, len: Math.max(1, len * 0.92), t: 0, nx, node: node || NO_NODE, arm: nx.arm, s0, avoid, ignore: null };
+        // (round 20: the car's own turn, filled again)
+        const T = a.T;
+        T.p0x = p0x; T.p0z = p0z; T.p1x = p1x; T.p1z = p1z; T.p2x = p2x; T.p2z = p2z; T.len = Math.max(1, len * 0.92); T.t = 0; T.nx = nx; T.node = node || NO_NODE; T.arm = nx.arm;
+        T.s0 = s0 === undefined ? -1 : s0; T.avoid = avoid; T.ignore = null;
+        a.turn = T;
     }
 
     // Stuck: back up briefly if the way behind is clear, then turn round.
@@ -637,7 +709,8 @@ export class Traffic {
         this.net.pointOn(e, nd, 0, s0, tmpPt);
         if (this.blockedAt(tmpPt.x, tmpPt.z, 4.5, a)) { a.triedTurn = false; a.stuck = STUCK_TURN - 3; return; }      // not now: something there
         const blockedEdge = a.next ? a.next.edge.id : -1;
-        const nx = { edge: e, dir: nd, lane: 0, turn: 2, node: null, arm: -1 };
+        const nx = a.nxU;
+        nx.edge = e; nx.dir = nd; nx.lane = 0; nx.turn = 2; nx.node = null; nx.arm = -1;
         // (a tight turn: it bulges under 2 m forwards, towards whatever is in the way)
         this.startTurn(a, a.x, a.z, Math.sin(a.yaw), Math.cos(a.yaw), tmpPt.x, tmpPt.z, Math.sin(tmpPt.yaw), Math.cos(tmpPt.yaw), nx, null, s0, blockedEdge, 3.5);
         a.turn.ignore = a.blockedBy || null; a.blockedBy = null;
@@ -668,8 +741,9 @@ export class Traffic {
     // The intelligent-driver model: the acceleration for a gap to something going at leadV, wanting vmax. The distance
     // kept grows with the speed and with the closing speed squared over the braking a driver plans with (the braking
     // distance), so a car coming up on a queue brakes early and gently, and hard only when it must.
-    idm(a, gap, leadV, vmax) {
-        const TT = AI.traffic;
+    // (what it is asked and what it answers are in this.q: gap, lead, vmax in, acc out; no fractions are handed over)
+    idm(a) {
+        const TT = AI.traffic, Q = this.q, gap = Q.gap, leadV = Q.lead, vmax = Q.vmax;
         const v = Math.max(0, a.v);
         const dv = v - leadV;
         const sStar = TT.stopGap + Math.max(0, v * a.gapT + (v * dv) / (2 * Math.sqrt(a.accel * TT.comfortBrake)));
@@ -677,7 +751,7 @@ export class Traffic {
         const r = v / Math.max(0.5, vmax), ss = sStar / g;
         let acc = a.accel * (1 - r * r * r * r - ss * ss);
         if (gap < 0.5) acc = Math.min(acc, -8);
-        return clamp(acc, -TT.hardBrake, a.accel);
+        Q.acc = acc < -TT.hardBrake ? -TT.hardBrake : acc > a.accel ? a.accel : acc;
     }
 
     // Bumped cars (physics cars now) that have come to rest: after three seconds back into
@@ -768,6 +842,8 @@ export class Traffic {
         inst.setWet(wx.wet || 0);
         inst.dirt = 0.12 + 0.5 * (wx.wet || 0);
         const parr = this.pools.instanceMatrix.array;
+        game.camera.getWorldDirection(_camFwd);
+        const cfx = _camFwd.x, cfz = _camFwd.z, behind2 = AI.tiers.drawBehind > 0 ? AI.tiers.drawBehind * AI.tiers.drawBehind : 1e18;
         // ---- round 12 (glitch fix): traffic tilt on crests and hills -------------------------------------------------
         // The tilt used to be eased over a tenth of a second; over a crest (and on a slow frame, when a car moves a metre
         // between two frames) it lagged the road by up to 7.6 deg. Now it is eased over 0.04 s and never lags the plane
@@ -775,7 +851,13 @@ export class Traffic {
         // plane under the wheels is too: a crest is still no jerk.
         const fitK = 1 - Math.exp(-Math.min(0.1, game.frameDt || 1 / 60) / FIT_TAU);
         // ---- end round 12 block
-        for (const a of this.agents) {
+        const ags = this.agents;
+        for (let ai = 0; ai < ags.length; ai++) {
+            const a = ags[ai];
+            const d2 = (a.x - cam.x) ** 2 + (a.z - cam.z) ** 2;
+            // (round 20) a car well behind the camera and not near is in nobody's picture (nor its shadow, nor its lamps'
+            // pool): nothing of it is worked out. It is drawn again the frame the camera turns its way.
+            if (d2 > behind2 && (a.x - cam.x) * cfx + (a.z - cam.z) * cfz < -0.35 * Math.sqrt(d2)) { a.lod = 3; continue; }
             if (night && pn < this.cap) {
                 _q.setFromAxisAngle(_y, a.yaw);
                 _p.set(a.x + Math.sin(a.yaw) * (4.6 + a.len / 2), a.y + 0.2, a.z + Math.cos(a.yaw) * (4.6 + a.len / 2));
@@ -783,7 +865,6 @@ export class Traffic {
                 _m.toArray(parr, pn * 16);
                 pn++;
             }
-            const d2 = (a.x - cam.x) ** 2 + (a.z - cam.z) ** 2;
             // (round 9: the ranges by the car's size on the screen, world/lod.js; a cross-fade band at each edge, carinst.js)
             const lk = Math.min(LOD.k, lodScale(a.len, 4.6)), lf = inst.lodFade(d2, r0 * lk, r1 * lk, near < max0, r2 * lk);
             let lod = lf.lod;
@@ -792,7 +873,7 @@ export class Traffic {
             // (120 m: at 30 m/s the player covers 60 m in two seconds, and a body grown on the
             // main thread when the car wakes is a frame of a hundred milliseconds on a laptop)
             if (d2 < 14400) {
-                const w = a.wantOpt || (a.wantOpt = { whole: true, urgent: false });
+                const w = a.wantOpt || (a.wantOpt = { whole: true, urgent: false });      // (made once a car, the first time it comes near)
                 w.urgent = d2 < 2500;
                 prebuild.want(a.kind, 0, w);
             }
@@ -808,7 +889,7 @@ export class Traffic {
             let fit = null;
             if (d2 < FIT_D2) {
                 fit = a.fit;
-                if (!fit) { fit = a.fit = newFit(); a.fp = footprintOf(a.kind); }
+                if (!fit) { fit = a.fit = newFit(); a.fp = footprintOf(a.kind); }      // (made once a car)
                 if (Math.abs(a.x - fit.x) + Math.abs(a.z - fit.z) + Math.abs(a.yaw - fit.yaw) > 0.003 || !fit.ready) fitGround(this.world, a.fp.hl, a.fp.hw, a.x, a.z, a.yaw, a.y, fit, fit.ready ? fitK : 1, a.fp.clear, FIT_LAG);   // (round 12: FIT_LAG)
             }
             let ay = a.y;
@@ -816,7 +897,7 @@ export class Traffic {
             // ---- round 12 (glitch fix): a far car (level, beyond FIT_D2) stands on the ground as drawn under its middle, not at the
             // road's height between its survey points (up to 9 cm above the drawn ground); read again once it has gone 20 cm
             else {
-                if (a.gyx === undefined || Math.abs(a.x - a.gyx) + Math.abs(a.z - a.gyz) > 0.2) { a.gy = this.world.groundAt(a.x, a.z, a.y + 1); a.gyx = a.x; a.gyz = a.z; }
+                if (Math.abs(a.x - a.gyx) + Math.abs(a.z - a.gyz) > 0.2) { a.gy = this.world.groundAt(a.x, a.z, a.y + 1); a.gyx = a.x; a.gyz = a.z; }
                 ay = a.gy;
             }
             // ---- end round 12 block

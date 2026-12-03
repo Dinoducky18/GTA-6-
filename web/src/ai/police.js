@@ -306,7 +306,9 @@ export class Police {
         this.units.push({ car, path: new Int32Array(48), pathLen: 0, pathTimer: 0, wp: 0, stuck: 0, reverse: 0, sees: false, hold: false, empty: false, crew: 0, again: 0,
             // (round 20) its part in the plan, the place it was sent to, the junction it has a way to
             id: this.nextId++, role: ROLE.PURSUE, tx: 0, tz: 0, tnode: -1, needWay: true, speedCap: 0, planned: false, dist: 0, pursue: true,
-            sightSlot: undefined, slotF: undefined, slotL: undefined, slotR: undefined, hF: 1, hL: 1, hR: 1, foreign: false, avErr: 0, avSlow: -1, gaveUp: false });
+            sightSlot: undefined, slotF: undefined, slotL: undefined, slotR: undefined, hF: 1, hL: 1, hR: 1, foreign: false, avErr: 0, avSlow: -1, gaveUp: false,
+            // (one shape for every patrol car in a chase: nothing is added to it later)
+            leaving: false, leaveT: 0, stuckAt: -1e9, stuckN: 0, sk: undefined, _d: 0, block: false });
     }
 
     // (round 20) a unit some other system put into the list (a road block's car, a job's): what the plan needs of it

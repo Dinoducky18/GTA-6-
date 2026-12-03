@@ -12,6 +12,8 @@ export const AI = {
         carNear: 70, carMid: 150, carMidEvery: 2, carFarEvery: 4,
         // people: within `near` every frame; within `mid` every 2nd; beyond every 4th (with the time of the frames missed)
         pedNear: 45, pedMid: 95, pedMidEvery: 2, pedFarEvery: 4,
+        // a traffic car further than this behind the camera is not drawn at all (0: every car always is)
+        drawBehind: 60,
         // the traffic's decisions (who is in front, who may enter a junction, lane changes) are asked this often (seconds):
         // of the worker; and of the main thread when there is no worker. Everything else for the worker (sight lines, the
         // police's plan) travels with them in the same message: waking a worker costs more than what is sent
