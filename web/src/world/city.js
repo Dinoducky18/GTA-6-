@@ -414,9 +414,9 @@ export class City {
         const q = this.quality;
         const geoFn = small ? smallLampGeometry : () => propGeometry(type);
         const mesh = makeInstanced(geoFn(), this.propMat, q.propCap, type === PROP.UMBRELLA);
-        mesh.castShadow = (type === PROP.LAMP || type === PROP.WINDSOCK || type === PROP.BUSSTOP || type === PROP.BILLBOARD || type === PROP.LIFEGUARD || type === PROP.TURBINE);
+        mesh.castShadow = (type === PROP.UPOLE || type === PROP.HSIGN || type === PROP.LAMP || type === PROP.WINDSOCK || type === PROP.BUSSTOP || type === PROP.BILLBOARD || type === PROP.LIFEGUARD || type === PROP.TURBINE);
         mesh.receiveShadow = true;
-        f = new NearField(mesh, { radiusFn: (qq) => (type === PROP.BILLBOARD ? Math.min(600, qq.drawDistance) : type === PROP.TURBINE ? Math.min(fullFrontRadius(qq) + 60, qq.drawDistance) : type === PROP.LAMP ? Math.min(420, qq.drawDistance * 0.45) : qq.propRadius), quality: q });
+        f = new NearField(mesh, { radiusFn: (qq) => (type === PROP.BILLBOARD || type === PROP.HSIGN ? Math.min(600, qq.drawDistance) : type === PROP.UPOLE || type === PROP.WIRE ? Math.min(420, qq.drawDistance * 0.45) : type === PROP.TURBINE ? Math.min(fullFrontRadius(qq) + 60, qq.drawDistance) : type === PROP.LAMP ? Math.min(420, qq.drawDistance * 0.45) : qq.propRadius), quality: q });
         f.geoFn = geoFn;
         f.swap = !small && pbrSwapField(this, type);       // the photographic model of a hydrant, a bin, a bench
         this.fields.push(f);
@@ -658,7 +658,8 @@ export class City {
                 const type = k >> 1, f = this.propField(type, !!(k & 1));
                 if (f.swap) f.swap.attach(key, items, cx, cz, rad);
                 else {
-                    f.add(key, chunkData(items, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(1, 1, 1)), type === PROP.UMBRELLA ? (b, c) => c.setHex(b.color || 0xffffff) : null, cx, cz, rad));
+                    // (round 20: a wire span is scaled to its length and sheared up or down to the next pole: world/roadside.js)
+                    f.add(key, chunkData(items, (b, m) => { m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(1, 1, b.len || 1)); if (b.rise) m.elements[9] = b.rise; }, type === PROP.UMBRELLA ? (b, c) => c.setHex(b.color || 0xffffff) : null, cx, cz, rad));
                     for (const p of items) { p.field = f; p.index = p; p.geoFn = f.geoFn; }
                 }
             }

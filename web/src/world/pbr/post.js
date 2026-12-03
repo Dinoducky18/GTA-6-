@@ -26,6 +26,8 @@ import { Anisotropy } from '../../render/aniso.js';
 import * as THREE from 'three';
 
 const lvlOf = (q) => q.level || q.name;
+// (round 20) the share of the golden-hour look by level (the grade and aerial perspective cost a few arithmetic steps)
+const LOOK20 = { verylow: 0.5, low: 0.7, medium: 0.85, high: 1, ultra: 1, hd: 1 };
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export class Post {
@@ -51,8 +53,11 @@ export class Post {
             sharpK: 1, sunDir: new THREE.Vector3(0, 1, 0), contact: 0,
             shaft: { k: 0, color: new THREE.Vector3(), dir: new THREE.Vector3(0, 1, 0), density: 0.004, falloff: 0.025, ground: 0, g: 0.62, reach: 90, shadows: true },
             heat: { k: 0, horizon: 0.5 }, dof: { on: false, focus: 10, range: 3, blur: 0.012 },
+            // (round 20) aerial perspective and the golden-hour grade (render/grade.js)
+            aerial: { k: 0, density: 0.0012, glow: 1.2, desat: 0.25, start: 80, color: new THREE.Vector3() }, gold: new THREE.Vector3(),
         };
         this.aniso = new Anisotropy(renderer);
+        this._v3 = new THREE.Vector3();
         this._anisoT = 0;
         this.fx = this.fxOf(quality);
         this.pipeline.configure(this.fx);
@@ -184,6 +189,8 @@ export class Post {
         // (the first time at once; a change of level in play fades the sky over a second: world/sky.js)
         if (sky.simpleTarget === undefined) sky.uniforms.uSimple.value = fx.simpleSky ? 1 : 0;
         sky.simpleTarget = fx.simpleSky ? 1 : 0;
+        // (round 20) the second cloud layer and the stronger glare: High, Ultra (and HD), never Mini
+        { const lv = lvlOf(this.quality); if (sky.uniforms.uCloudQ) sky.uniforms.uCloudQ.value = !MINI && (lv === 'high' || lv === 'ultra' || lv === 'hd') ? 1 : 0; }
         const far = g.world.city && g.world.city.far;
         if (far && far.sky) far.sky.visible = !fx.farLite;
         if (g.nightLights) g.nightLights.setQuality(fx);
@@ -319,8 +326,9 @@ export class Post {
         const e = sky.elevation ?? 40, night = sky.night;
         f.time = g.world.time;
         f.night = night;
-        f.look.day = sstep(5, 20, e);
-        f.look.sunset = sstep(-7, 0, e) * (1 - sstep(4, 18, e)) * (1 - w.overcast * 0.7);
+        // (round 20) the warm look holds through the golden hour (the sun up to about 20 degrees), both ends of the day
+        f.look.day = sstep(10, 28, e);
+        f.look.sunset = sstep(-7, 0, e) * (1 - sstep(12, 26, e)) * (1 - w.overcast * 0.7);
         f.look.night = night;
         f.look.overcast = w.overcast;
         f.wet = w.wet; f.rain = w.rain; f.flash = w.flash || 0;
@@ -340,9 +348,12 @@ export class Post {
         // bloom: lamps and windows glow more at night, the sun's glare by day
         // (round 19, bloom tuning: lights glow without washing the picture out) a higher threshold by day, so that sunlit
         // walls and the sky do not haze over; at night a little less spread but the lamps, neon and tail lights still bloom
-        f.threshold = 4.6 - 2.8 * night;
+        // (round 20) golden hour: a little lower threshold and more spread, the sun-bleached glow of the reference
+        const gold = MINI ? 0 : (sky.golden || 0) * (1 - w.overcast * 0.8);
+        f.threshold = 4.6 - 2.8 * night - 0.6 * gold;
         f.knee = f.threshold * 0.42;
-        f.bloom = 0.27 + 0.27 * night + 0.12 * sky.dusk * (1 - night);
+        f.bloom = 0.27 + 0.27 * night + 0.12 * sky.dusk * (1 - night) + 0.03 * gold;
+        this.look20(f, sky, w, e, gold);
         f.ao = 0.8;
         // ---- (round 19) the look's numbers
         {
@@ -395,6 +406,25 @@ export class Post {
         f.planeY = g.world.groundAt(p.x, p.z, c.y + 2) + 0.02;
         PBR_UNIFORMS.nhWeather.value.set(w.wet, w.rain, g.world.time % 3600, w.wind);
         return f;
+    }
+
+    // (round 20) aerial perspective and the golden-hour grade. LOOK20: the level's share of the look (Mini: none;
+    // Very low: the grade only; Low and Medium lighter versions). Everything here is numbers in the composite.
+    look20(f, sky, w, e, gold) {
+        const lvl = lvlOf(this.quality), L = MINI ? 0 : LOOK20[lvl] ?? 1, s = this.game.settings;
+        const day = 1 - sky.night, clear = Math.max(0, 1 - w.fog * 3 - w.rain * 2 - w.overcast);
+        const a = f.aerial;
+        a.k = lvl === 'verylow' || s.effects === 'reduced' ? 0 : L * (0.42 + 0.2 * gold) * day * (0.4 + 0.6 * clear);
+        // denser in a low sun, thinner at noon; begins further out at High and Ultra (their haze is lighter: world/sky.js)
+        a.density = (0.00055 + 0.0005 * gold) * (1300 / Math.max(500, this.quality.drawDistance || 1300)) * (1 + 2 * w.fog);
+        a.start = 60 + 40 * L;
+        a.glow = 0.5 + 1.0 * gold;
+        a.desat = 0.18 + 0.15 * gold;
+        // the haze's colour: the fog's (the horizon's), warmed and lit by the sun on the sun's side
+        const fc = sky.fog.color, sc = sky.sun.color, si = Math.min(3.5, sky.sun.intensity) * (sky.useMoon ? 0 : 1);
+        a.color.set(fc.r, fc.g, fc.b).multiplyScalar(0.8 + 0.1 * day).addScaledVector(this._v3.set(sc.r, sc.g, sc.b), si * (0.02 + 0.045 * gold));
+        // the grade: greens toward olive a little all day, more at golden hour; warm shadows and bleached highlights at golden hour
+        f.gold.set(L * day * (0.14 + 0.22 * gold) * (1 - 0.6 * w.overcast), L * (0.06 * day + 0.3 * gold), L * (0.03 * day + 0.12 * gold));
     }
 
     // night: 0 by day, 1 at night (kept for callers; the frame is filled from the game)

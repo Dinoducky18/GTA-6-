@@ -132,6 +132,36 @@ export function propGeometry(type) {
             p.push(part(new THREE.SphereGeometry(0.07, 6, 4), 0xfff1c8, 0, 0.36, 0, 0, 0, 0, GLOW));
             break;
         }
+        // ---- (round 20) the roadside of the flat suburbs and the country (world/roadside.js)
+        case PROP.UPOLE: {
+            // a wooden utility pole: tapered, its cross-arm across the line (local Z), three insulators, a lower arm
+            // for the cable, a brace; the wires are the separate WIRE spans
+            const WOOD = 0x5b4733, WR = [0, 0.95, 0, 0];
+            p.push(cyl(0.16, 10.6, WOOD, 0, 5.3, 0, WR, 7, 0, 0, 0, 0.115));
+            p.push(box(0.11, 0.11, 2.3, 0x4e3d2b, 0, 9.62, 0, WR));
+            for (const z of [-1.0, 0, 1.0]) p.push(cyl(0.05, 0.2, 0x9aa4a0, 0, 9.78, z, [0, 0.3, 0.1, 0], 6));
+            p.push(box(0.06, 0.06, 0.9, 0x6a6e70, 0, 9.3, -0.45, MET, 0.55));
+            p.push(box(0.08, 0.08, 0.7, 0x4e3d2b, 0, 6.95, 0, WR));
+            p.push(cyl(0.06, 0.12, 0x2a2a2a, 0, 6.85, 0, ROUGH, 6));
+            break;
+        }
+        case PROP.WIRE: return wireGeometry();
+        case PROP.HSIGN: {
+            // a green highway sign on two posts: white border, lines of white "text" and a route shield, an exit tab
+            const G = 0x0d6b3c, W = 0xf2f4ee, SIGNM = [0, 0.55, 0.1, 0.05], POST = [0, 0.5, 0.75, 0];
+            for (const sx of [-2.2, 2.2]) p.push(box(0.16, 6.1, 0.16, 0x8e9497, sx, 3.05, -0.12, POST));
+            p.push(box(5.9, 2.7, 0.06, W, 0, 4.75, 0, SIGNM));
+            p.push(box(5.7, 2.5, 0.08, G, 0, 4.75, 0.01, SIGNM));
+            p.push(box(3.3, 0.34, 0.09, W, 0.55, 5.35, 0.02, SIGNM));
+            p.push(box(2.5, 0.34, 0.09, W, 0.15, 4.7, 0.02, SIGNM));
+            p.push(box(1.6, 0.26, 0.09, W, -0.3, 4.12, 0.02, SIGNM));
+            p.push(box(0.8, 0.8, 0.09, W, -2.1, 5.0, 0.02, SIGNM));
+            p.push(box(0.62, 0.36, 0.1, 0x1d3f8a, -2.1, 5.1, 0.03, SIGNM));
+            p.push(box(1.5, 0.55, 0.08, G, 2.0, 6.35, 0.01, SIGNM));
+            p.push(box(1.1, 0.24, 0.09, W, 2.0, 6.35, 0.02, SIGNM));
+            p.push(box(5.9, 0.12, 0.3, 0x8e9497, 0, 3.4, -0.18, POST));
+            break;
+        }
         case PROP.PHONE: {
             p.push(box(0.9, 2.3, 0.9, 0x2a5aa0, 0, 1.15, 0, PAINTED));
             p.push(box(0.7, 1.6, 0.92, 0x9fc4d8, 0, 1.25, 0, [0, 0.05, 0.5, 0]));
@@ -140,6 +170,31 @@ export function propGeometry(type) {
         }
     }
     return merge(p);
+}
+
+// (round 20) A span of overhead wires from one utility pole to the next: unit length along +Z (the instance is
+// scaled to the span's length and sheared to the next pole's height: world/city.js), three conductors on the cross-arm
+// and a lower cable, each sagging in a catenary (a parabola is close enough at these spans), each a pair of crossed
+// thin ribbons so it reads from any side. y is from the first pole's foot.
+function wireGeometry() {
+    const SEG = 10, pos = [], nor = [];
+    const wires = [[-1.0, 9.86, 0.85], [0, 9.86, 0.8], [1.0, 9.86, 0.85], [0, 6.92, 0.65]];
+    const w = 0.024;
+    for (const [x0, y0, sag] of wires) {
+        for (let i = 0; i < SEG; i++) {
+            const t0 = i / SEG, t1 = (i + 1) / SEG;
+            const ya = y0 - 4 * sag * t0 * (1 - t0), yb = y0 - 4 * sag * t1 * (1 - t1);
+            // a vertical ribbon and a flat one
+            for (const [ox, oy, nx, ny] of [[0, w, 1, 0], [w, 0, 0, 1]]) {
+                const q = [[x0 - ox, ya - oy, t0], [x0 + ox, ya + oy, t0], [x0 + ox, yb + oy, t1], [x0 - ox, yb - oy, t1]];
+                for (const k of [0, 1, 2, 0, 2, 3]) { pos.push(...q[k]); nor.push(nx * 0.4, 0.9, ny * 0.1); }
+            }
+        }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    return merge([part(g, 0x1b1c1d, 0, 0, 0, 0, 0, 0, [0, 0.55, 0.35, 0])]);
 }
 
 // A bus shelter whose glass has gone (game/glass.js), or null without the models.
@@ -172,6 +227,7 @@ export const PROP_PHYS = {
     [PROP.TURBINE]: { r: 0.01, h: 0.01, breakSpeed: 99, mass: 9000 },
     [PROP.WINDSOCK]: { r: 0.12, h: 6.2, breakSpeed: 6, mass: 60 },
     [PROP.RLIGHT]: { r: 0.12, h: 0.45, breakSpeed: 0.6, mass: 4 },
+    [PROP.UPOLE]: { r: 0.2, h: 10.6, breakSpeed: 14, mass: 700, solid: true },
 };
 
 // ---------------------------------------------------------------------- trees

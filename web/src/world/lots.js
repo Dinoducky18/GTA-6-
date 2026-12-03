@@ -23,6 +23,8 @@ import { SWAMP_KINDS } from './plan.js';
 import { KEYS_SIGNS } from './districts/keys.js';
 
 import { miamiChunk } from './miami/build.js';
+import { makeRoadside } from './roadside.js';
+import { MINI } from '../core/edition.js';
 import { LC as MLC } from './miami/region.js';
 export const SIGN_NAMES = [...SHOPS, ...LOCAL, ...HOTELS, ...FIRMS, ...ROADSIDE, ...PLACE_SIGNS, ...KEYS_SIGNS];
 const SIGN_SHOP0 = 0, SIGN_SHOPN = SHOPS.length + LOCAL.length;
@@ -31,7 +33,7 @@ const SIGN_HOTEL0 = SIGN_SHOPN, SIGN_FIRM0 = SIGN_HOTEL0 + HOTELS.length;
 export const TREE = { BROAD: 0, PINE: 1, PALM: 2, CYPRESS: 3, CACTUS: 4, MANGROVE: 5, BALDCYPRESS: 6, SABAL: 7, LIVEOAK: 8 };
 // trees that stand in the water (the swamp's): they grow where the ground is under it
 export const WET_TREES = new Set([TREE.MANGROVE, TREE.BALDCYPRESS]);
-export const PROP = { LAMP: 0, BENCH: 1, BIN: 2, HYDRANT: 3, BUSSTOP: 4, MAILBOX: 5, UMBRELLA: 6, LIFEGUARD: 7, BOLLARD: 8, CONE: 9, BARRIER: 10, TLIGHT: 11, BILLBOARD: 12, PHONE: 13, TURBINE: 14, WINDSOCK: 15, RLIGHT: 16 };
+export const PROP = { LAMP: 0, BENCH: 1, BIN: 2, HYDRANT: 3, BUSSTOP: 4, MAILBOX: 5, UMBRELLA: 6, LIFEGUARD: 7, BOLLARD: 8, CONE: 9, BARRIER: 10, TLIGHT: 11, BILLBOARD: 12, PHONE: 13, TURBINE: 14, WINDSOCK: 15, RLIGHT: 16, UPOLE: 17, WIRE: 18, HSIGN: 19 };   // (round 20: utility poles, their wire spans, highway signs: world/roadside.js)
 export const CAR_KINDS = ['saloon', 'hatch', 'suv', 'pickup', 'van', 'muscle', 'super'];
 
 const PAINTS = [0xc8ccd2, 0x1d1f24, 0xf2f2f0, 0x7a0e12, 0x16335f, 0x9aa3ad, 0x2c4a2f, 0xb8860b, 0x5a1d6b, 0xd65a1a, 0x0f6f8f, 0x3a3a40, 0xe8d9b0, 0x8b1a1a];
@@ -521,7 +523,7 @@ export function populate(plan, seed, opts = {}) {
         } else if (ch.miami && !ch.miamiDone) {
             ch.miamiDone = miamiChunk(G, plan.miami, ch, MCTX);
         } else {
-            for (const e of ch.edges) { if (e.bridge) continue; street(e); }      // (a bridge of the Keys is built whole: world/keys/bridges.js)
+            for (const e of ch.edges) { if (e.bridge) continue; street(e); if (roadside) roadside(e); }      // (a bridge of the Keys is built whole: world/keys/bridges.js; round 20: the roadside, world/roadside.js)
             for (const n of ch.nodes) { if (n.signal) signals(n); if (n.edges.length === 1) barriers(n); }
             ch.stage = 1;
         }
@@ -1020,6 +1022,8 @@ export function populate(plan, seed, opts = {}) {
         C.parked.push({ x, z, y, rot, kind: kind || rng.pick(CAR_KINDS), color: rng.pick(PAINTS) });
     }
 
+    // (round 20) poles and wires, highway signs, billboards, parked lorries, fences, hedges and palms (not in Mini)
+    const roadside = MINI ? null : makeRoadside({ plan, seed, H, prop, tree, plain, parkedCar, sign, signCount: SIGN_NAMES.length - PLACE_SIGNS.length - KEYS_SIGNS.length, col: (c) => C.cols.push(c), PROP, TREE });
     // ------------------------------------------------------------ the streets
     // What lines a street, by the kind of district it runs through: lamps every so many
     // metres (0: none, but avenues are always lit), street trees, how much furniture

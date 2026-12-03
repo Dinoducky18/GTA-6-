@@ -583,7 +583,7 @@ export class Game {
             this.playTime = save.playTime || 0;
         } else {
             this.money = 500;
-            this.hour = 14.5;
+            this.hour = 17.25;          // (round 20: a new game starts in the late afternoon's golden hour)
             this.progress = { postcards: [], races: {}, stunts: [], jumps: 0 };
             this.carConfig = null;
             this.playTime = 0;
@@ -1338,7 +1338,8 @@ export class Game {
         if (this.nav.waypoint && !(this.crimes && this.crimes.busy()) && input.consume('cancel')) { this.nav.clear('player'); this.ui.toast('Waypoint cleared', { kind: 'nav', key: 'nav', secs: 2 }); }
         if (MINI) { this.hour = 13; input.consume('earlier'); input.consume('later'); }      // (round 15: the Mini edition has one fixed midday)
         else {
-        this.hour = (this.hour + dt * (24 / (this.settings.dayMinutes * 60))) % 24;
+        // (round 20: the clock runs at half pace through the golden hours, world/sky.js clockRate)
+        this.hour = (this.hour + dt * (24 / (this.settings.dayMinutes * 60)) * this.world.sky.clockRate()) % 24;
         if (input.consume('earlier')) this.hour = (this.hour + 23) % 24;
         if (input.consume('later')) this.hour = (this.hour + 1) % 24;
         }

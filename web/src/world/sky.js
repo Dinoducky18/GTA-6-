@@ -25,6 +25,7 @@ export const SKY_UNIFORMS = () => ({
     uSimple: { value: 0 },          // 1: no clouds, no stars (Very low: a sky of fixed, small cost)
     uMoonPhase: { value: 0.5 },     // 0 new moon, 0.5 full, 1 new again (over the game's days)
     uSkyLut: { value: null },       // the Rayleigh / Mie sky table (render/atmosphere.js)
+    uCloudQ: { value: 0 },          // (round 20) 1: the second, high cloud layer and stronger glare (High, Ultra)
 });
 
 // GLSL shared by the sky dome and the water's reflections.
@@ -33,7 +34,7 @@ uniform vec3 uSunDir; uniform vec3 uMoonDir;
 uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uSunColor;
 uniform vec3 uCloudLit; uniform vec3 uCloudDark;
 uniform float uCloud; uniform float uOvercast; uniform float uNight; uniform float uTime; uniform float uFlash;
-uniform vec2 uWind; uniform float uStars; uniform float uSimple; uniform float uMoonPhase;
+uniform vec2 uWind; uniform float uStars; uniform float uSimple; uniform float uMoonPhase; uniform float uCloudQ;
 ${SKY_LUT_GLSL}
 
 float sh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -61,21 +62,53 @@ vec3 skyBase(vec3 dir) {
     float clearSky = 1.0 - uOvercast * 0.85;
     // the glare close round the sun (finer than the table can hold)
     col += uSunColor * (pow(sd, 8.0) * 0.07 + pow(sd, 64.0) * 0.3) * clearSky;
+    // (round 20) a low sun: a broad warm glow over that side of the sky (golden hour)
+    float gold = smoothstep(0.42, 0.1, uSunDir.y) * smoothstep(-0.04, 0.04, uSunDir.y);
+    col += uSunColor * pow(sd, 4.0) * 0.045 * gold * clearSky;
     return col;
 }
+// (round 20) the clouds: fair-weather cumulus whose shapes are warped into billows, lit from the sun's side
+// (a second read of the field a little towards the sun: where there is less cloud between a point and the sun its
+// edge is bright, where there is more it is a grey underside), a silver lining round the sun, darker bases where the
+// cloud is thick. uCloudQ (a uniform, nothing is compiled when it changes): 0 one layer (Low, Medium), 1 a second,
+// high layer of thin streaks behind the cumulus and stronger glare through gaps (High, Ultra)
 vec4 clouds(vec3 dir) {
     if (dir.y <= 0.01) return vec4(0.0);
-    vec2 p = dir.xz / (dir.y + 0.12) * 1.6 + uWind * uTime * 0.006;
-    float n = cfbm(p);
-    float cov = mix(0.25, 1.15, uCloud);
-    float d = smoothstep(1.0 - cov * 0.62, 1.0 - cov * 0.62 + 0.32, n);
+    vec2 p = dir.xz / (dir.y + 0.12) * 1.1 + uWind * uTime * 0.006;
+    // billows: the field read through a slow warp
+    vec2 wp = p + 0.55 * vec2(vnoise(p * 0.63 + 3.1), vnoise(p * 0.63 + 7.7)) - 0.27;
+    float n = cfbm(wp);
+    float cov = mix(0.8, 1.22, uCloud);
+    float d = smoothstep(1.0 - cov * 0.62, 1.0 - cov * 0.62 + 0.2, n);
     d = clamp(d + uOvercast * 0.75, 0.0, 1.0);
     float sd = max(dot(dir, uSunDir), 0.0);
-    float shade = cfbm(p * 1.7 + 4.0);
-    vec3 col = mix(uCloudDark, uCloudLit, clamp(0.35 + 0.65 * shade - d * 0.35, 0.0, 1.0));
-    col += uSunColor * pow(sd, 10.0) * 0.6 * (1.0 - d) * (1.0 - uOvercast);
+    // towards the sun across the cloud layer (in the same projected plane)
+    vec2 ts = uSunDir.xz / max(0.15, uSunDir.y + 0.12);
+    float tl = length(ts);
+    ts = tl > 1e-4 ? ts / tl * min(0.22, 0.05 + tl * 0.04) : vec2(0.0);
+    float n2 = cfbm(wp + ts);
+    float lit = clamp(0.5 + (n - n2) * 4.0 - d * 0.3, 0.0, 1.0);
+    // thick parts darker underneath; thin edges brighter
+    float thick = smoothstep(0.35, 1.0, d);
+    vec3 col = mix(uCloudDark, uCloudLit, lit * (1.0 - 0.45 * thick * (1.0 - lit)));
+    // the silver lining: thin edges glow round the sun, and a softer forward glow
+    float edge = d * (1.0 - d) * 4.0;
+    float clearK = 1.0 - uOvercast;
+    col += uSunColor * (pow(sd, 10.0) * 0.6 * (1.0 - d) + pow(sd, 4.0) * edge * (0.35 + 0.5 * uCloudQ)) * clearK;
     float fade = smoothstep(0.01, 0.18, dir.y);
-    return vec4(col, d * fade);
+    float a = d * fade;
+    if (uCloudQ > 0.5) {
+        // a high, thin layer of streaks behind (stretched along the wind), lit warm by a low sun
+        vec2 q = dir.xz / (dir.y + 0.05) * 0.55 + uWind * uTime * 0.0025;
+        q = vec2(q.x * 0.45 + q.y * 0.2, q.y * 1.6 - q.x * 0.3);
+        float h = vnoise(q * 1.3) * 0.6 + vnoise(q * 3.1 + 5.0) * 0.3 + vnoise(q * 7.3 + 9.0) * 0.1;
+        float hd = smoothstep(0.58 - uCloud * 0.12, 0.92, h) * 0.55 * smoothstep(0.03, 0.3, dir.y) * clearK;
+        vec3 hcol = mix(uCloudLit, uSunColor * 0.35 + uCloudLit * 0.8, pow(sd, 2.0));
+        // the cumulus in front covers it
+        col = mix(hcol, col, a / max(a + hd * (1.0 - a), 1e-4));
+        a = a + hd * (1.0 - a);
+    }
+    return vec4(col, a);
 }
 vec3 skyColor(vec3 dir, bool withDisk) {
     vec3 col = skyBase(dir);
@@ -125,6 +158,8 @@ vec3 skyColor(vec3 dir, bool withDisk) {
     // (the simple sky of Very low; between the two while a change of level fades it in or out)
     vec4 cl = uSimple >= 0.999 ? vec4(uCloudDark, uOvercast * 0.85) : mix(clouds(dir), vec4(uCloudDark, uOvercast * 0.85), uSimple);
     col = mix(col, cl.rgb, cl.a * step(0.01, dir.y));
+    // (round 20) the sun's glare shines through the thinner cloud in front of it
+    if (withDisk) col += uSunColor * pow(max(dot(dir, uSunDir), 0.0), 28.0) * 0.35 * cl.a * (1.0 - cl.a * 0.6) * (1.0 - uOvercast);
     col += vec3(0.75, 0.8, 1.0) * uFlash * (0.4 + cl.a);
     return col;
 }
@@ -221,6 +256,9 @@ export class Sky {
         else if (this.hour < 6 && n > 18) this.day = (this.day || 0) - 1;
         this.hour = n;
     }
+    // (round 20) how fast the game's clock runs now: half pace through the golden hours of morning and evening (the
+    // low warm sun is the look the game is built round; at 12 minutes a day it was over in under a minute)
+    clockRate() { return 1 - 0.5 * (this.golden || 0); }
     // The moon's phase, 0 new, 0.5 full, 1 new: a cycle of eight game days (a real month
     // would hold one phase for a whole session), starting at a waxing gibbous.
     moonPhase() { return ((((this.day || 0) + 3) % 8) + 8) % 8 / 8 + this.hour / 24 / 8; }
@@ -291,6 +329,9 @@ export class Sky {
         u.uCloudLit.value.setRGB(1, 1, 1).multiplyScalar(0.25 + 0.95 * day).lerp(u.uSunColor.value, smoothstep(12, 0, e) * day * 0.7);
         u.uCloudLit.value.multiplyScalar(1 - oc * 0.45);
         u.uCloudDark.value.copy(u.uHorizon.value).multiplyScalar(0.55 + 0.1 * day).lerp(this._c1.setRGB(0.32, 0.34, 0.38), oc * 0.6 * day);
+        // (round 20) the grey-blue undersides of cumulus in a low sun (the horizon's orange there was a muddy brown)
+        this.golden = smoothstep(0, 5, e) * (1 - smoothstep(16, 32, e));
+        if (this.golden > 0) u.uCloudDark.value.lerp(this._c1.copy(u.uZenith.value).multiplyScalar(0.5).add(this._c2.setRGB(0.16, 0.15, 0.17)), 0.55 * this.golden * (1 - oc));
         // (towards the night's blue-grey from the middle of dusk on, smoothly: it was switched
         // on at half night at once, a step in the clouds' brightness every dusk and dawn)
         u.uCloudLit.value.lerp(this._c1.setRGB(0.09, 0.1, 0.14), smoothstep(0.3, 1, this.night));
@@ -303,7 +344,8 @@ export class Sky {
         const full = 0.35 + 0.65 * Math.sin(phase * Math.PI);       // a new moon still leaves starlight and sky glow
         u.uMoonPhase.value = phase;
         const sunUp = smoothstep(-4, 4, e);
-        const sunI = sunUp * (0.6 + 2.9 * smoothstep(0, 30, e)) * (1 - oc * 0.82);
+        // (round 20) a strong low sun at golden hour, both ends of the day (it faded with the height before)
+        const sunI = sunUp * (0.6 + 2.9 * smoothstep(0, 30, e) + 1.1 * this.golden) * (1 - oc * 0.82);
         const moonUp = smoothstep(-0.05, 0.2, this.moonDir.y);
         const moonI = (1 - sunUp) * 0.38 * full * (1 - oc * 0.75) * moonUp;
         const useSun = sunI >= moonI;
@@ -314,13 +356,15 @@ export class Sky {
         // seen; it was a step of direction, colour and shadows every dusk and dawn)
         this.sun.intensity = Math.max(sunI, moonI) - Math.min(sunI, moonI) + (weather.flashLight ?? weather.flash) * 3;
         // (and its colour is the two mixed by their strengths: continuous through the handover)
-        this.sun.color.copy(u.uSunColor.value).lerp(this._c1.setRGB(1, 1, 1), 0.25).lerp(this._c1.setRGB(0.6, 0.7, 1.0), moonI / Math.max(1e-6, sunI + moonI));
+        this.sun.color.copy(u.uSunColor.value).lerp(this._c1.setRGB(1, 1, 1), 0.25 - 0.13 * this.golden).lerp(this._c1.setRGB(0.6, 0.7, 1.0), moonI / Math.max(1e-6, sunI + moonI));
         const skyLum = 0.2 + 1.0 * day;
         this.hemi.color.copy(u.uZenith.value).lerp(this._c1.setRGB(1, 1, 1), 0.45).multiplyScalar(1);
         // at night the sky's own light: a deep blue from above (moon and city glow in the
         // haze), a warm brown from the ground the street lamps light
         if (this.night > 0) this.hemi.color.lerp(this._c1.setRGB(0.42, 0.52, 0.85), this.night * 0.85);
         this.hemi.groundColor.setRGB(0.32, 0.29, 0.25).multiplyScalar(0.3 + 0.7 * day);
+        // (round 20) at golden hour the sunlit ground throws warm light back into the shadows
+        if (this.golden > 0) { this.hemi.groundColor.lerp(this._c1.setRGB(0.5, 0.36, 0.22), 0.6 * this.golden * (1 - oc)); this.hemi.color.lerp(this._c1.setRGB(0.78, 0.8, 0.9), 0.3 * this.golden); }
         if (this.night > 0) this.hemi.groundColor.lerp(this._c1.setRGB(0.3, 0.22, 0.15), this.night * 0.7);
         this.hemi.intensity = (0.12 + 0.5 * day) * (1 + oc * 0.6) * skyLum + 0.1 + this.night * (0.1 + 0.08 * full * moonUp) + (weather.flashLight ?? weather.flash) * 2.5;
         // Shadow box follows the camera, snapped to its texels so edges do not crawl.
@@ -344,6 +388,12 @@ export class Sky {
         const base = (quality.name === 'ultra' || quality.name === 'high' ? 1.7 - 0.3 * clear : 1.7) / dd;
         this.fog.density = base * (1 + weather.fog * 9 + weather.rain * 1.6 + oc * 0.8) * (0.85 + 0.3 * this.night);
         this.fog.color.copy(u.uHorizon.value).lerp(u.uZenith.value, 0.15);
+        // (round 20) the golden-hour haze: warm, sun-bleached, a little thinner near and longer far (the reference's long view)
+        if (this.golden > 0) {
+            const gk = this.golden * clear;
+            this.fog.color.lerp(this._c1.copy(u.uSunColor.value).multiplyScalar(0.55).add(this._c2.setRGB(0.42, 0.4, 0.38)), 0.35 * gk);
+            this.fog.density *= 1 - 0.18 * gk;
+        }
         if (weather.fog > 0) this.fog.color.lerp(this._c1.setRGB(0.6, 0.63, 0.66).multiplyScalar(0.15 + 0.85 * day), weather.fog * 0.8);
         this.dome.position.copy(camPos);
         this.dome.scale.setScalar(quality.drawDistance * 0.0009 + 0.1);

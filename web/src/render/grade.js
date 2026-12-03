@@ -89,6 +89,12 @@ uniform float uContact;                                                    // co
 uniform highp sampler3D tLut; uniform float uLut;                          // the colour look (render/colorlut.js)
 uniform vec4 uHeat;                                                        // heat haze: strength, time, the horizon's height on screen, 0
 uniform vec4 uDof;                                                         // depth of field: focus (m), depth in focus (m), largest blur (uv), on
+// ---- round 20 (the look): aerial perspective and the golden-hour grade (each off with a zero)
+uniform vec4 uAerial;       // strength, density (1/m), the glow towards the sun, how much colour the distance takes away
+uniform vec3 uAerialCol;    // the haze's colour (HDR, the scene's units)
+uniform vec4 uRay;          // tan of half the field of view (x, y), where the haze begins (m), 0
+uniform vec3 uSunV;         // the sun's direction in view space
+uniform vec4 uGold;         // greens towards olive, warm lift of the shadows, sun-bleached highlights, 0
 ${ACES_GLSL}
 vec3 sceneAt(vec2 uv) { return texture(tScene, min(uv * uS.xy, uS.zw)).rgb; }
 float linZ(float d) { float n = uProj.z, f = uProj.w; return (2.0 * n * f) / (f + n - (d * 2.0 - 1.0) * (f - n)); }
@@ -213,6 +219,22 @@ void main() {
     }
     // ---- (round 19) light shafts and sunlit haze: light the air sends towards the eye
     if (uShaftCol.r + uShaftCol.g + uShaftCol.b > 0.0) c += texture(tShaft, min(uv * uShaftSt.xy, uShaftSt.zw)).r * uShaftCol;
+    // ---- (round 20) aerial perspective: the far city fades into warm haze, brighter towards the sun (a forward glow);
+    // the sky itself (depth 1) already has its own
+    if (uAerial.x > 0.0) {
+        float dz = texture(tDepth, min(uv * uS.xy, uS.zw)).x;
+        if (dz < 0.99999) {
+            vec3 rv = vec3((uv * 2.0 - 1.0) * uRay.xy, -1.0);
+            float dist = linZ(dz) * length(rv);
+            rv = normalize(rv);
+            float k = (1.0 - exp(-max(0.0, dist - uRay.z) * uAerial.y)) * uAerial.x;
+            float mu = max(dot(rv, uSunV), 0.0);
+            vec3 hz = uAerialCol * (0.55 + 0.3 * mu * mu + uAerial.z * pow(mu, 8.0));
+            float ly = dot(c, vec3(0.2126, 0.7152, 0.0722));
+            c = mix(c, mix(c, vec3(ly), uAerial.w), k);
+            c = mix(c, hz, k);
+        }
+    }
     // ---- bloom: take the spread share of the bright part out, add the blurred one
     if (uBloom > 0.0) {
         float l = max(c.r, max(c.g, c.b)), knee = uThreshold.y;
@@ -238,6 +260,15 @@ void main() {
     c = mix(vec3(l), c, uLook.x);
     c = mix(c, c * c * (3.0 - 2.0 * c), uLook.y);
     c *= mix(vec3(1.0), vec3(0.93, 0.98, 1.09), uLook.z * (1.0 - smoothstep(0.0, 0.45, l)));
+    // ---- (round 20) the golden-hour look: greens a little towards olive (less of the plastic green of lawns and
+    // trees), the shadows lifted warm, the brightest parts bleached towards a warm white by the low sun
+    if (uGold.x + uGold.y + uGold.z > 0.0) {
+        float lg = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        float gr = clamp((c.g - max(c.r, c.b)) * 5.0, 0.0, 1.0);
+        c = mix(c, vec3(lg) * vec3(1.06, 1.0, 0.84) + (c - vec3(lg)) * 0.35, gr * uGold.x);
+        c += uGold.y * vec3(0.05, 0.03, 0.008) * (1.0 - smoothstep(0.0, 0.5, lg));
+        c = mix(c, vec3(1.0, 0.96, 0.88) * max(lg, max(c.r, c.g)), uGold.z * smoothstep(0.55, 1.0, lg));
+    }
     // ---- (round 19) the colour look chosen in the settings: one read of its 3D table (Natural: not read)
     if (uLut > 0.0) {
         vec3 lc = clamp(c, 0.0, 1.0) * (31.0 / 32.0) + 0.5 / 32.0;
@@ -343,7 +374,7 @@ void main() {
 const LOOKS = {
     // sh / hi: added to the shadows / the highlights of the picture (split toning); roll: the shoulder's pull of bright colours to white
     day: { lift: [0.000, 0.003, 0.008], gamma: [1.0, 1.0, 0.985], gain: [1.04, 1.0, 0.955], sat: 1.16, con: 0.12, sh: [-0.006, 0.004, 0.014], hi: [0.016, 0.009, -0.012], roll: 0.18 },
-    sunset: { lift: [0.012, 0.000, 0.016], gamma: [1.02, 0.99, 0.96], gain: [1.08, 0.985, 0.88], sat: 1.14, con: 0.11, sh: [0.004, -0.006, 0.020], hi: [0.030, 0.012, -0.024], roll: 0.22 },
+    sunset: { lift: [0.012, 0.000, 0.016], gamma: [1.02, 0.99, 0.96], gain: [1.08, 0.985, 0.88], sat: 1.14, con: 0.17, sh: [0.004, -0.006, 0.020], hi: [0.030, 0.012, -0.024], roll: 0.22 },
     night: { lift: [0.000, 0.004, 0.016], gamma: [0.98, 1.0, 1.03], gain: [0.95, 0.99, 1.07], sat: 1.06, con: 0.12, sh: [-0.008, 0.002, 0.016], hi: [0.010, 0.004, -0.002], roll: 0.30 },
     neutral: { lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1], sat: 1, con: 0, sh: [0, 0, 0], hi: [0, 0, 0], roll: 0 },
 };
@@ -372,6 +403,7 @@ export class Grade {
             tShaft: { value: white }, uShaftSt: { value: new THREE.Vector4(1, 1, 1, 1) }, uShaftCol: { value: new THREE.Vector3() },
             uContact: { value: 0 }, tLut: { value: null }, uLut: { value: 0 },
             uHeat: { value: new THREE.Vector4(0, 0, 0.5, 0) }, uDof: { value: new THREE.Vector4(10, 4, 0, 0) },
+            uAerial: { value: new THREE.Vector4() }, uAerialCol: { value: new THREE.Vector3() }, uRay: { value: new THREE.Vector4(1, 0.6, 80, 0) }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uGold: { value: new THREE.Vector4() },
         });
         this.mbPrev = new THREE.Matrix4(); this.mbAt = new THREE.Vector3(1e9, 0, 0);
         this.mFxaa = fs.material('fxaa', FXAA_FRAG, { tSrc: { value: null }, uA: { value: null }, uTexel: { value: new THREE.Vector2() }, uSharp: { value: 0 }, uMode: { value: 0 } });
@@ -462,6 +494,10 @@ export class Grade {
         const h = f.heat; if (h) u.uHeat.value.set(h.k, f.time % 1000, h.horizon, 0); else u.uHeat.value.x = 0;
         const d = f.dof; if (d && d.on) u.uDof.value.set(d.focus, d.range, d.blur, 1); else u.uDof.value.w = 0;
         if (this.lut) { u.tLut.value = this.lut.texture; u.uLut.value = this.lut.strength; }
+        // (round 20) aerial perspective and the golden-hour grade (f.aerial, f.gold: world/pbr/post.js)
+        const a = f.aerial;
+        if (a && a.k > 0) { u.uAerial.value.set(a.k, a.density, a.glow, a.desat); u.uAerialCol.value.copy(a.color); u.uRay.value.z = a.start; } else u.uAerial.value.x = 0;
+        const gd = f.gold; if (gd) u.uGold.value.set(gd.x, gd.y, gd.z, 0); else u.uGold.value.set(0, 0, 0, 0);
     }
 
     composite(scene, ao, bloom, camera, f) {
@@ -471,6 +507,11 @@ export class Grade {
         if (ao) { u.tAO.value = ao.texture; u.uAOSize.value.copy(ao.size); u.uAO.value = f.ao; } else { u.tAO.value = this.white; u.uAO.value = 0; u.uContact.value = 0; }
         if (bloom) { u.tBloom.value = bloom.texture; u.uB.value.copy(bloom.st); u.uBloom.value = f.bloom; u.uThreshold.value.set(f.threshold, f.knee); } else { u.tBloom.value = this.white; u.uBloom.value = 0; }
         u.uExposure.value = f.exposure;
+        if (u.uAerial.value.x > 0) {
+            const ty = Math.tan(camera.fov * Math.PI / 360);
+            u.uRay.value.x = ty * camera.aspect; u.uRay.value.y = ty;
+            if (f.sunDir) u.uSunV.value.copy(f.sunDir).transformDirection(camera.matrixWorldInverse);
+        }
         u.uLens.value.set(f.vignette, f.aberration, f.drops, f.grain);
         u.uTime.value = f.time % 1000; u.uAspect.value = camera.aspect;
         // (r15 polish) motion blur: this frame's inverse projection, last frame's view-projection; none on a cut (the camera
