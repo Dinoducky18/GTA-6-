@@ -155,6 +155,24 @@
 | 5.6.7 | Not done | Pooled crash effects, the body's fold and normals in the worker, window glass | — |
 | 5.6.8 | One drive run on the final build (45 s, Medium) | 99th percentile 14.4 ms, 20 frames over 16.7 ms, 5 over 33 ms, 0 over 50 ms, worst 45.8 ms; 170 small collections (270 ms), 14 large pauses (longest 26 ms). Inside the spread of the three runs of 5.5 | — |
 
+### 5.7 Fifth pass: the muscle car failing `softbody_seam.mjs` on the combined build (`sbs-r20-combined`, commit `b6a7ddc`)
+
+| # | Question | Finding |
+| --- | --- | --- |
+| 5.7.1 | Is it the new skeleton, the braces, or the muscle car's layout? | **No.** Driven straight on its own on the combined build (the "straight" check alone), the muscle car ends 0.000 m off its line with 0 J bent. In a harness outside the game it holds its line for 1,100 m at 108 km/h with 0 J bent |
+| 5.7.2 | Which earlier check leaves the car broken? | **"scrape"** (the car rubs along a wall at 36 km/h for 1.6 s). `tune` + `straight` and `near` + `straight` pass; `scrape` + `straight` failed in four of five runs |
+| 5.7.3 | What happens | On this machine the scrape leaves the car wrecked and leaning up the wall or on its side (10,000-11,700 J bent, 29-32 beams broken, in every run where it was read). The test then repairs the car where it stands. The repaired car, still leaning, was made a soft body again in that attitude, fell, and was wrecked anew before it had moved: **5,700 to 27,500 J bent and 16-41 beams broken on a car just repaired.** The "straight" check then drove that wreck |
+| 5.7.4 | Is it from this round? | **No: the build from before the round does the same.** Same two checks on it: scrape leaves 10,497 J bent and 29 broken; after the repair 1,034 J and 11 broken; "straight" fails (146 m in 40 s, 29 m off its line). Its second run did not finish in time |
+| 5.7.5 | Fix 1 | **A car that is mended is also stood on its wheels** where it is, if it leans more than about 20 degrees (`physics/softbody_game.js`, the soft car's `repair`) |
+| 5.7.6 | Fix 2 | A soft body that has just been made or placed is moved out of anything solid it stands in, once, as one piece, before its first contacts (up to 1.2 m; `physics/softbody.js` `depenetrate`, asked for by `SoftVehicle.setPose`) |
+| 5.7.7 | After the fixes: `scrape` + `straight` | **Passed in 2 of 2 runs**: the repaired car is whole (0 J, 0 broken) and ends 0.006 and 0.013 m off its line |
+| 5.7.8 | After the fixes: the whole `softbody_seam.mjs`, three runs | **None of the three passed.** Run 1: the muscle car on its side in "straight". Run 2: "straight" passes for all five cars, but "centre" and "scrape" fail (no scrape reported; the far car still a soft body). Run 3: the muscle car 4.5 m off its line and the SUV 0.7 degrees and 0.48 m off. **The requirement of three passes is not met** `(Needs Discussion)` |
+| 5.7.9 | What that points to | The failures move from check to check and from car to car between runs of the same code, and the pre-round build shows them too. Two things are not explained: why the scrape itself wrecks and tips the car here (in the harness the same scrape bends 800 J and breaks 2 beams, on the old skeleton and the new alike), and what upsets a freshly made SUV on the straight in run 3. Both look like the game-side contact of a soft car at this machine's low and uneven frame rate (the test's longest frame was 200 ms), not the skeleton; neither was run down in the two hours `(Needs Discussion)` |
+| 5.7.10 | Tried and taken out again | Moving a body out of a wall it is told about late (a patch that arrives after the body is already inside): no effect on the scrape, removed |
+| 5.7.11 | Checked and ruled out | More solid things near the wall than the solver takes in one patch (7 to 21 of 64, the same on both builds); a different size of car from the models branch (half width 0.9485 m, length 4.784 m, 1,700 kg on both builds) |
+| 5.7.12 | Tests after the fixes | `softbody.test.mjs` 0 failed, `softbody_budget.test.mjs` passed (every kind 100 nodes and 600 beams). **Not run after this pass:** firstdrive, boot on the four builds, `cars_ground` |
+| 5.7.13 | Where the fix is | Commit `7d94ba9` on `sbs-r20-drive-f` (three files under `web/src/physics/`, 61 lines added). It was written on top of `sbs-r20-combined` and carried over unchanged. A branch `sbs-r20-combined-fix` was **not** pushed: this session may push only to `sbs-r20-drive-f` `(Needs Discussion)` |
+
 ## 6.0 Point 2: ground that is not drawn
 
 ### 6.1 What was tried
@@ -311,6 +329,7 @@
 | 12.1 | The stutter is better, not gone. Left: about 555 KB of garbage a frame on a drive (5.5.17: a third of it townsfolk and traffic), and crash effects, the body's fold and window glass still done in the frame of a crash (5.5.7) | `(Needs Discussion)` |
 | 12.2 | Is the road missing after a fast travel (now fixed) what the owner saw? Nothing else was reproduced. Where, at which quality, in which edition? | `(Needs Discussion)` |
 | 12.3 | The desktop changes are untested: background throttling on, below-normal priority when away, the 2 GB ceiling for JavaScript objects (the HD edition was not measured against it; `SBS_NO_HEAP_CAP=1` takes it off) | `(Needs Discussion)` |
+| 12.3.0 | `softbody_seam.mjs` does not pass three times running on the combined build even after the repair fix (5.7.8); the pre-round build fails the same sequence (5.7.4). Needs a run on a machine with a graphics card to tell a real fault of the soft car's wall contact from this machine's frame rate | `(Needs Discussion)` |
 | 12.3.1 | The seam test's "driven straight" check is not steady on this machine (5.6.6): it should be run a few times on a machine with a graphics card before the merge is trusted for the muscle car's straight-line behaviour | `(Needs Discussion)` |
 | 12.4 | Should the cheap rigid model of the other cars move to the worker too (8.5)? | `(Needs Discussion)` |
 | 12.5 | The default "Pause when the window is not in use": right for players with two screens who watch the game while typing elsewhere? | `(Needs Discussion)` |
