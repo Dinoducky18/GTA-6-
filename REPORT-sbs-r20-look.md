@@ -42,7 +42,7 @@
 | 3.1 | Software-drawing times show *relative* cost on this machine, not a real graphics card. Single runs vary by about ±5–10 % (section 6.3 shows the spread) |
 | 3.2 | "Light" and the desktop app use Full's code, so they get the same effects at the same levels. HD is treated like Ultra |
 | 3.3 | Golden hour = the sun between about 1° and 20° above the horizon. With the game's 12-minute day that is about 06:00–07:15 and 16:45–18:15 |
-| 3.4 | The CC0 texture pack could not be downloaded in time on this machine (section 7.2), so all pictures and Full/Light boots use the game's own painted textures. The new features do not depend on the pack |
+| 3.4 | The CC0 texture pack was only partly downloaded on this machine (section 7.2): the lite and Full builds used the game's own painted textures, the Light build had 188 real texture files. The new features do not depend on the pack |
 
 ## 4.0 Constraints and how they were met
 
@@ -148,7 +148,14 @@ Built **into the existing light-shafts pass** (a quarter-size ray march through 
 
 ### 6.4 Volumetric fog pass (`web/test/r19probe.mjs`, mist, suburban road)
 
-RESULTS_PROBE
+Night (21:30) in mist, so all of it runs: sun-less height fog, 2 lights at High, the lamps and headlights in range at Ultra. "Frame shorter by" is how much quicker the frame got with the pass switched off (`r15gpu.mjs --only passes`, 640 × 360). Single readings swing by ±15 ms on this machine (other passes read negative in the same run).
+
+| Level | Whole frame | Volumetric pass off: frame shorter by | Share | Issue time on the processor (`r19probe.mjs`) |
+| --- | --- | --- | --- | --- |
+| High | 133 ms | 1.8 ms | about 1 % | 0.06–0.08 ms |
+| Ultra | 231 ms | 24.3 ms | about 10 % | 0.06–0.09 ms |
+
+By pixel count on a real graphics card the pass is a quarter-size screen pass with 12 (High) or 16 (Ultra) steps and up to 2 / 5 lights per step: expected well under one full-screen pass at High, about one full-screen pass at Ultra. (Needs Discussion: confirm on the owner's graphics card.) At Medium the round-19 shafts are unchanged (8 steps, day only); Low and Mini do not run the pass.
 
 ---
 
@@ -156,14 +163,28 @@ RESULTS_PROBE
 
 ### 7.1 Results
 
-RESULTS_TESTS
+Command for each: `NH_HTML=<file> timeout 2400 node web/test/<test>.mjs`. One browser at a time.
+
+| # | Test | Build | Exit | Result |
+| --- | --- | --- | --- | --- |
+| 7.1.1 | `boot.mjs` | lite (`--lite`) | 0 | passed: title screen in 22.3 s |
+| 7.1.2 | `boot.mjs` | Full | 0 | passed: title screen in 23.7 s |
+| 7.1.3 | `boot.mjs` | Light | 0 | passed: title screen in 31.1 s |
+| 7.1.4 | `boot.mjs` | Mini | 0 | passed: title screen in 12.9 s |
+| 7.1.5 | `r20look.mjs` (new) High: suburb, highway, dirt, dust | lite | 0 | passed; poles, wires, signs and dust present; programs 154 → 154 |
+| 7.1.6 | `r20look.mjs` Ultra: suburb, highway, dirt, dust, night, dawn | lite | 0 | passed; programs 154 → 154; new game starts at 17.27 h |
+| 7.1.7 | `r20look.mjs` Ultra: suburb, highway, dirt, night (before pictures) | lite, old build | 0 | passed (the old build: programs 154 → 154) |
+| 7.1.8 | `r20look.mjs` High: suburb, dirt, dust | Light (with 188 real texture files) | 0 | passed; programs 163 → 163; ranch fences draw as rails (`light_high_dirt.jpg`) |
+| 7.1.9 | `r15gpu.mjs --only base` Low, Medium, High; two views; before and after | lite | 0 (all) | section 6 |
+| 7.1.10 | `r15gpu.mjs --only passes` High, Ultra at night | lite | 0, 0 | section 6.4 |
+| 7.1.11 | `r19probe.mjs` High and Ultra, 17:18 and 21:30, mist | lite | 0 (all 4) | the volumetric pass runs by day and at night; 2 lights in the air at night |
 
 ### 7.2 Notes on the tests
 
 | # | Note |
 | --- | --- |
-| 7.2.1 | The CC0 texture pack download was started (`web/tools/fetch_assets.mjs`) but converting it is slow on this machine (about 2 textures a minute of 178) and it was not finished. Full and Light were therefore built and booted **without** the pack, which makes them the same code with the game's own painted textures. (Needs Discussion: a boot of Full/Light with the pack on the owner's machine) |
-| 7.2.2 | Ranch fences use Full's photographic fence drawing; without the pack they show as plain pale boards (visible in `after_ultra_dirt.jpg`). With the pack they become rails, as existing county fences do (Needs Discussion: confirm in Full) |
+| 7.2.1 | The CC0 texture pack download (`web/tools/fetch_assets.mjs`) is slow to convert on this machine and was not finished. Full was built **without** the pack (the same code with the game's own painted textures); Light was built with the part that was there (188 files). (Needs Discussion: a boot of Full with the whole pack on the owner's machine) |
+| 7.2.2 | Ranch fences use the photographic fence drawing: in the painted-texture build they show as plain pale boards (`after_ultra_dirt.jpg`); in Light they are proper rails on posts (`light_high_dirt.jpg`) |
 
 ## 8.0 Pictures (`web/test/shots/r20/`, 960 × 540, device scale 1, Ultra, lite build)
 
@@ -175,6 +196,7 @@ RESULTS_TESTS
 | 8.4 | Dust behind a car on the dirt track | — | `after_ultra_dust.jpg` |
 | 8.5 | Night in mist: lamps glowing in the air | `before_ultra_night.jpg` | `after_ultra_night.jpg` |
 | 8.6 | Dawn, 06:06, mist | — | `after_ultra_dawn.jpg` |
+| 8.7 | Light edition (real textures), High: suburb, dirt track, dust | — | `light_high_suburb.jpg`, `light_high_dirt.jpg`, `light_high_dust.jpg` |
 
 What changed in the pictures: the sky now has clouds with lit edges (before: an empty pale sky); the light is warmer with stronger contrast; poles with sagging wires line the road; palms at the verge; at night the lamps glow in the air and the clouds are visible.
 
@@ -196,4 +218,6 @@ What changed in the pictures: the sky now has clouds with lit edges (before: an 
 | 10.4 | Dirt shoulder and grassy verge strips beside highways were not added (would need a road-mesh change, shared with other work) | (Needs Discussion) |
 | 10.5 | Richer grass close up depends on the photographic pack (Full); in the painted-texture build lawns stay flat green apart from the grade | (Needs Discussion) |
 | 10.6 | Whether the half-pace clock in golden hour should be a setting | (Needs Discussion) |
-| 10.7 | Full and Light booted without the texture pack (7.2.1) | (Needs Discussion) |
+| 10.7 | Full booted without the texture pack (7.2.1) | (Needs Discussion) |
+| 10.8 | In Light with real textures, the dirt track looks glossy when facing the low sun (the existing dirt material's highlight, now stronger with the golden sun). A rougher dirt surface would fix it; it is in the material code shared with the surfaces work | (Needs Discussion) |
+| 10.9 | Ultra suburb view: draw calls 168 → 180 (+7 %), a little over the 5 % aimed at for High; High itself is within noise | (Needs Discussion) |
