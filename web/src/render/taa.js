@@ -121,9 +121,11 @@ void main() {
     if (uReact.x > 0.5) {
         vec3 ca = texelFetch(tScn, kc, 0).rgb, cb = texelFetch(tOpq, kc, 0).rgb;
         float la = dot(ca, vec3(0.2126, 0.7152, 0.0722)), lb = dot(cb, vec3(0.2126, 0.7152, 0.0722));
-        // (a strong brightening: sparks, flashes, fire, rain streaks, flying glass catching the light; not the soft
-        // glow of the neon or a faint haze, which keep their history and their steadiness)
-        react = smoothstep(0.2, 0.7, (la - lb) / (lb + 0.1));
+        // (a strong brightening: sparks, flashes, fire, rain streaks, flying glass catching the light; not a faint haze,
+        // which keeps its history and its steadiness; the neon and the lamps' glows are drawn before the copy)
+        react = max(smoothstep(0.2, 0.7, (la - lb) / (lb + 0.1)),
+        // (and a strong darkening: smoke, the dust kicked up by cars on dirt, soot; a light veil keeps its history)
+                    smoothstep(0.3, 0.75, (lb - la) / (lb + 0.1)));
     }
     // ---- where it was: the camera's motion, from the nearest depth round it (edges follow what is in front)
     vec4 ndc = vec4(vUv * 2.0 - 1.0, dmin * 2.0 - 1.0, 1.0);

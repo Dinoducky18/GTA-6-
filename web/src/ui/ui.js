@@ -199,21 +199,21 @@ export class UI {
             // people, rigid cars, a fixed resolution (the weather stays as it is: it costs a draw
             // call or two, and holding it clear was taken for a broken weather system)
             const b = this.button('Potato: the lightest settings in one click', () => {
-                Object.assign(s, { quality: 'verylow', resScale: QUALITY.verylow.resScale, shadows: false, drawDistance: QUALITY.verylow.drawDistance, traffic: 0.3, people: 0.3, softBody: false, autoRes: false });
+                Object.assign(s, { quality: 'verylow', resScale: QUALITY.verylow.resScale, shadows: false, drawDistance: QUALITY.verylow.drawDistance, traffic: 0.3, people: 0.3, softBody: false, autoRes: false, dynRes: 'off' });
                 this.buildSettings();
                 this.changed('all');
             }, 'btn');
             b.id = 'btn-potato';
-            row('Slow computer?', b, 'Very low, traffic and people at 30 %, soft-body cars off, automatic resolution off.');
+            row('Slow computer?', b, 'Very low, traffic and people at 30 %, soft-body cars off, dynamic resolution off (a fixed picture size).');
         }
         {
             // (r15 polish) one click for an even picture before a sharp one: a steady 30 frames a second (paced on whole
             // screen refreshes), automatic resolution (it drops in heavy moments and comes back slowly), the cheap edge-adaptive
             // upscale; motion between the physics steps is always drawn in between (interpolation is not a setting)
             const b = this.button('Smoothness first', () => {
-                Object.assign(s, { fpsCap: 30, autoRes: true, upscaling: 'sharp' });
+                Object.assign(s, { fpsCap: 30, autoRes: true, dynRes: 'on', upscaling: 'sharp' });
                 s.manual = s.manual || {};
-                for (const k of ['fpsCap', 'autoRes', 'upscaling']) s.manual[k] = true;
+                for (const k of ['fpsCap', 'autoRes', 'dynRes', 'upscaling']) s.manual[k] = true;
                 this.buildSettings();
                 this.changed('all');
                 this.message('Smoothness first: 30 frames a second, automatic resolution, sharp upscaling.', 4);
@@ -232,10 +232,11 @@ export class UI {
         }
         if (this.extras) this.extras.deviceRows(f, row, select);
         row('Resolution scale', range('resScale', 0.4, 1.0, 0.05, pct));
-        row('Automatic resolution', select('autoRes', [true, false], ['On: lower it to keep the frame rate', 'Off']));
-        // (round 20) core/dynres.js
+        // (round 20) one setting for the picture's size in play (core/dynres.js): it replaces the older 'Automatic resolution'
+        // row (settings.autoRes now follows it: Off turns both rules off; saved settings with Automatic resolution off are
+        // read as Dynamic resolution Off, core/settings.js loadSettings)
         row('Dynamic resolution', select('dynRes', ['auto', 'on', 'off'], ['Automatic (on at Very low to Medium; at High and up only when the frame rate is missed)', 'On', 'Off']),
-            'The share of the picture that is drawn moves a little at a time, about every second, to hold the frame rate: down at once when a heavy moment comes, back up slowly. With upscaling on the change cannot be seen. While it is on it takes the place of Automatic resolution, and the frame floor takes other detail away only when it is at its lowest.');
+            'The share of the picture that is drawn moves a little at a time, about every second, to hold the frame rate: down at once when a heavy moment comes, back up slowly. With upscaling on the change cannot be seen. The frame floor takes other detail away only when it is at its lowest. Off: the picture keeps the size set above.');
         row('Shadows', select('shadows', [true, false], ['On', 'Off']));
         row('Frame rate', select('fpsCap', ['auto', 60, 45, 30, 0], ['Automatic: the highest even rate this device holds', '60 a second', '45 a second', '30 a second (cooler, quieter)', 'Unlimited']),
             this.extras && this.extras.paceText ? this.extras.paceText(this.extras.game) : '');

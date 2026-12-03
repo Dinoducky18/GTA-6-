@@ -224,7 +224,13 @@ export function dynResFrame(game, ms, cpuMs, floorSteps = null, quickFail = 8) {
         d._cfgT = 1;
         const s = game.settings, mini = typeof window !== 'undefined' && window.__NH_EDITION === 'mini';
         const fps = game.tuner ? game.tuner.goalFps(game) : s.fpsCap > 0 ? s.fpsCap : 60;
-        d.configure(dynResMode(s), mini ? 'mini' : s.quality, fps, s.frameFloor === 'strict');
+        // (one setting: a change of Dynamic resolution in the settings carries the older Automatic resolution flag with it, and
+        // that flag switched off (by an old save, a preset or a test that wants a fixed size) means off here too; Mini keeps
+        // the flag off for its own old rule and still has this)
+        const mode = dynResMode(s);
+        if (d._lastSet !== undefined && mode !== d._lastSet && !mini) s.autoRes = mode !== 'off';
+        d._lastSet = mode;
+        d.configure(!mini && s.autoRes === false ? 'off' : mode, mini ? 'mini' : s.quality, fps, s.frameFloor === 'strict');
         if (game.pacing && game.pacing.measured) d.setPeriod(game.pacing.period);
         if (F) F.dynRes = d.on;
         if (!d.hooks.stepDown) d.hooks.stepDown = () => {

@@ -172,6 +172,7 @@ export const DEFAULTS = {
     showFps: true,         // the frame counter in the corner of the screen (game.js)
     dynRes: 'auto',        // (round 20) dynamic resolution (core/dynres.js): 'auto' (on at Very low to Medium, at High and up once the cap is missed) | 'on' | 'off'
     perfGraph: false,      // (round 20) the frame-time graph (ui/framegraph.js; F3 shows and hides it)
+    drv: 1,                // (round 20) settings saved before the one Dynamic resolution setting are looked at once (loadSettings)
     autoAim: true,         // pulling the trigger also aims down the sights (or the scope)
     autosave: 1,           // minutes between automatic saves (0: off; 1, 2, 5, 10)
     uiAnim: true,          // menu and HUD animation (the system's "reduce motion" switches it off too)
@@ -301,6 +302,10 @@ export function loadSettings() {
     // Automatic once, which is 60 wherever the device holds it and an even 30 where it does not)
     if (saved && !saved.fpv) { if (saved.fpsCap === 60 || saved.fpsCap === undefined) out.fpsCap = 'auto'; out.fpv = 2; }
     if (out.fpsCap !== 'auto' && !(typeof out.fpsCap === 'number' && out.fpsCap >= 0)) out.fpsCap = 'auto';
+    // (round 20: one setting for the picture's size, Dynamic resolution; settings saved with the older "Automatic resolution"
+    // switched off keep a fixed size: Dynamic resolution Off, once. From then on autoRes follows dynRes: core/dynres.js)
+    if (saved && !saved.drv) { if (saved.autoRes === false && saved.dynRes === undefined) out.dynRes = 'off'; out.drv = 1; }
+    if (out.dynRes !== 'auto' && out.dynRes !== 'on' && out.dynRes !== 'off') out.dynRes = 'auto';
     if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') miniSettings(out);
     return out;
 }

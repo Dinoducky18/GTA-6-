@@ -209,8 +209,8 @@ Approach chosen: CPU occlusion with a coarse depth picture, as asked ("masked oc
 
 | # | Question |
 | --- | --- |
-| 9.1 | High quality: dynamic resolution waits for a missed frame rate (like Ultra). The ask said "on at Low–Medium, off at Ultra"; High was not named. Should High be on from the start? (Needs Discussion) |
-| 9.2 | There are now two related settings: the older "Automatic resolution" and the new "Dynamic resolution" (the new one replaces the old rule while it is on). Merge them into one in a later round? (Needs Discussion) |
+| 9.1 | High quality: dynamic resolution waits for a missed frame rate (like Ultra). The owner answered: keep it so |
+| 9.2 | ~~Two related settings~~ Done after the owner's answer: section 12 (one setting, Dynamic resolution) |
 | 9.3 | The desktop app was not run here (its test needs the Electron download and a virtual screen). It loads the same edition files, so it has the changes. A run on Windows is advised. (Needs Discussion) |
 | 9.4 | The Mini and lite builds have no people pack: their simple block people are one batch of up to 3600 and are not culled per person. Worth doing for Mini? (Needs Discussion) |
 | 9.5 | `pacing.test.mjs` fails 3 checks on `main` already (7.3.1); the owner of the frame pacing may want to look. (Needs Discussion) |
@@ -233,16 +233,17 @@ Approach chosen: CPU occlusion with a coarse depth picture, as asked ("masked oc
 | 10.11 | `web/test/r20occ.mjs`, `r20perf.mjs`, `dynres.test.mjs` (new), `occlusion.test.mjs` | Tests |
 | 10.12 | `web/src/render/motion.js` (new), `render/taa.js`, `render/pipeline.js`, `world/pbr/post.js` | Section 11: motion vectors, resolve, reactive mask, Ultra Performance |
 | 10.13 | `web/test/r20taa.mjs` (new) | Section 11 tests |
+| 10.14 | `web/src/core/settings.js`, `ui/ui.js`, `core/dynres.js`, `web/test/dynres.test.mjs` | Section 12: one resolution setting |
 
 ---
 
 ## 11.0 Temporal upscaler upgrade (added during the round)
 
-The owner asked, part-way through the round, for the temporal upscaler (`render/taa.js`) to come as close to FSR 2 / DLSS-class quality as a WebGL 2 game allows, and to work hand in hand with dynamic resolution.
+The owner asked, part-way through the round, for the temporal upscaler (`render/taa.js`) to come as close to FSR 2/3 upscaling (DLSS-class) quality as a WebGL 2 game allows, and to work hand in hand with dynamic resolution.
 
 | # | Note |
 | --- | --- |
-| 11.0.1 | Real DLSS needs NVIDIA's neural network running on the graphics card's tensor cores, and DLSS 3 frame generation needs the driver: neither can run in a WebGL game. Frame generation was not attempted |
+| 11.0.1 | Real DLSS and XeSS need the vendors' kits on DirectX or Vulkan and AI hardware on the graphics card, and frame generation needs the driver: none of them can run in a WebGL game. Frame generation was not attempted |
 
 ### 11.1 What was changed
 
@@ -251,23 +252,23 @@ The owner asked, part-way through the round, for the temporal upscaler (`render/
 | 11.1.1 | Real motion vectors for things that move by themselves | A small extra pass after the 3D scene, at the scene's internal size, writes for each pixel of a moving thing where that point was in the last frame. It draws only what moves: cars of the traffic (with their last positions), the player's car, its wheels and doors, helicopter rotors, debris, any moving mesh. People are drawn as 11 capsules between their joints (torso, neck, head, arms, legs), so walking limbs and ragdolls carry their own motion. Everything is checked against the scene's depth, so only the visible surface counts. Static things keep the camera-based reprojection | `render/motion.js` (new) |
 | 11.1.2 | A small "previous transform" hook for the other sessions | No material had to change. Every moving mesh is noticed automatically (its matrix changed). `FRAME.motion.track(object)` forces an object in; `FRAME.motion.noAccumulate(object)` makes its pixels never keep history; `object.userData.motion = 'none'` leaves it out. The models session can change car and people meshes freely: the pass uses whatever geometry and joints exist | `render/motion.js` |
 | 11.1.3 | Use them in the resolve | The motion vector is taken from the nearest point of the 3×3 around each pixel (edges follow what is in front). The history is read at the true previous position. A moving point whose old depth does not match the history's starts fresh (disocclusion by depth and motion). The old "did not move on screen" guess is kept only for things without a motion vector | `render/taa.js` |
-| 11.1.4 | Reactive / transparency mask | The scene is copied once a frame just before the late transparent effects (particles, smoke, fire, sparks, flashes, rain, flying glass: render order above 3.5). Where an effect brightened a pixel strongly, the resolve takes mostly the new frame (no ghost trails). Still glows (neon signs, lamp halos and pools) and road decals are kept out of the mask, so they stay steady. The old colour-based guess remains as a fallback. A "do not accumulate" flag exists for UI-like things | `render/pipeline.js`, `render/taa.js` |
+| 11.1.4 | Reactive / transparency mask | The scene is copied once a frame just before the late transparent effects (particles, smoke, fire, sparks, flashes, rain, flying glass: render order above 3.5). Where an effect brightened a pixel strongly (sparks, fire, flashes, rain) or darkened it strongly (smoke, the look session's new dust trails behind cars on dirt, which share the weather's particle pool), the resolve takes mostly the new frame (no ghost trails). Still glows (neon signs, lamp halos and pools) and road decals are kept out of the mask, so they stay steady. The old colour-based guess remains as a fallback. A "do not accumulate" flag exists for UI-like things | `render/pipeline.js`, `render/taa.js` |
 | 11.1.5 | Luminance-stable accumulation | Accumulation happens after tone mapping, so exposure changes are already in both the history and the new frame (this is what FSR's pre-exposure achieves). Added: still, valid pixels whose history fits the colour range keep more history, so small bright lights and the low sun do not shimmer. Anti-ghosting on fast pans is unchanged (moving pixels keep less history and a tighter range) | `render/taa.js` |
 | 11.1.6 | Modes, and dynamic resolution within a mode | Quality 77 %, Balanced 67 %, Performance 50 % kept; **Ultra Performance 33 %** added (Settings → Upscaling). The jitter pattern now follows the share actually drawn each frame (8 ÷ share², 8 to 64 phases), and the colour range widens a little the fewer pixels are drawn. A change of scale never resets the history, so dynamic resolution moves smoothly inside a mode | `render/taa.js`, `core/settings.js`, `ui/ui.js` |
 | 11.1.7 | No compile in play | The three new programs (moving meshes, instanced meshes, people capsules) and the marker are compiled behind the loading screen; switching between all seven modes in play compiled nothing (154 → 154 programs) | `render/pipeline.js` warmUp |
 
 ### 11.2 Measurements (High, 960 × 540 window, software drawing, the same downtown street)
 
-Still detail (wires, railings, windows, leaves) against Native (temporal anti-aliasing at 100 %), world time frozen, each mode settled. Higher PSNR = closer to Native.
+Still detail (wires, railings, windows, leaves) against Native (temporal anti-aliasing at 100 %), world time frozen, each mode settled. Higher PSNR = closer to Native. "After" is the range over three runs (the street's traffic and clouds differ a little between runs; the mode without upscaling moved by the same amount).
 
 | # | Mode | Drawn share | Before: PSNR | After: PSNR | Frame time after (software) |
 | --- | --- | --- | --- | --- | --- |
 | 11.2.1 | Native (reference) | 100 % | — | — | 490 ms |
-| 11.2.2 | Quality | 77 % | 30.1 dB | **32.6 dB** | 357 ms |
-| 11.2.3 | Balanced | 67 % | 29.1 dB | **31.4 dB** | 345 ms |
-| 11.2.4 | Performance | 50 % | 26.9 dB | **28.6 dB** | 275 ms |
-| 11.2.5 | Ultra Performance (new) | 33 % | — | 25.6 dB | 230 ms |
-| 11.2.6 | Temporal HQ | 67 % | 30.0 dB | **33.6 dB** | 323 ms |
+| 11.2.2 | Quality | 77 % | 30.1 dB | **31.5–32.6 dB** | 357 ms |
+| 11.2.3 | Balanced | 67 % | 29.1 dB | **30.6–31.4 dB** | 345 ms |
+| 11.2.4 | Performance | 50 % | 26.9 dB | **28.0–28.6 dB** | 275 ms |
+| 11.2.5 | Ultra Performance (new) | 33 % | — | 25.1–25.6 dB | 230 ms |
+| 11.2.6 | Temporal HQ | 67 % | 30.0 dB | **32.8–33.6 dB** | 323 ms |
 
 | # | Check | Result |
 | --- | --- | --- |
@@ -296,3 +297,16 @@ Pictures in `web/test/shots/r20/` (not committed, like other rounds' pictures): 
 | 11.4.2 | People's motion comes from capsules between joints: good for limbs and bodies, approximate at fingers, hair and clothing. Exact per-vertex motion would need the people's skinning shader to keep last frame's bones (models session). (Needs Discussion) |
 | 11.4.3 | The block people of Mini and the test build have no motion vectors (one batch of up to 3600 boxes). (Needs Discussion) |
 | 11.4.4 | The extra 33 MB at 1080p is only spent with temporal upscaling on (Medium and up). Acceptable on the weakest laptops that use Medium? (Needs Discussion) |
+
+---
+
+## 12.0 One setting for the picture's size (the owner's answer to 9.2)
+
+| # | Item | Detail |
+| --- | --- | --- |
+| 12.1 | What the player sees | One row, Settings → **Dynamic resolution**: Automatic / On / Off. The older "Automatic resolution" row is gone |
+| 12.2 | What Off means | A fixed picture size: neither the new controller nor the older rule moves it |
+| 12.3 | Saved settings | A save from before this round with "Automatic resolution" switched off loads as Dynamic resolution **Off** (once; a version mark `drv` records it). A save with it on, and a new player, get Automatic. Nothing else in a save changes |
+| 12.4 | Presets | "Potato" (the lightest settings) sets Off; "Smoothness first" sets On |
+| 12.5 | Compatibility | The old flag (`autoRes`) still exists and follows the setting; other code or a test that switches it off to fix the size is honoured (dynamic resolution is then off too). Mini keeps its own fixed-size flag and still has dynamic resolution (Automatic, between 80 % and 100 %) |
+| 12.6 | Tests | `dynres.test.mjs` section 12: old save off → Off, old save on → Automatic, a new save keeps its choice, Off in Settings turns both rules off, back to Automatic turns both on, the old flag off from other code means off. All passed; boot on Full, Light and Mini passed again |

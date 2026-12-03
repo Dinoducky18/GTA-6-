@@ -140,5 +140,31 @@ const scaleAt = (tr, t) => { let s = tr[0][1]; for (const r of tr) { if (r[0] > 
     check(!F.taken.some((id) => STEPS[id].set.res !== undefined), `floor link: no resolution step taken (${F.taken.join(',') || '-'})`);
     check(F.taken.length > 0 && d.scale <= d.min + 1e-6, `floor link: graphics steps once the scale is at its minimum (${F.taken.join(',') || '-'})`);
 }
+// 12. one setting (round 20): a save from before it with Automatic resolution off loads as Dynamic resolution Off;
+// a save with it on, or a new player, gets Automatic; the merged rule in the game (dynResFrame) honours either Off
+{
+    const store = new Map();
+    globalThis.window = { localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) } };
+    const { loadSettings } = await import('../src/core/settings.js');
+    store.set('sbs.migrated', '1');
+    store.set('sbs.settings.v1', JSON.stringify({ quality: 'medium', autoRes: false, wxv: 2, fpv: 2 }));
+    const a = loadSettings();
+    check(a.dynRes === 'off' && a.drv === 1, `old save with Automatic resolution off: Dynamic resolution Off (${a.dynRes})`);
+    store.set('sbs.settings.v1', JSON.stringify({ quality: 'medium', autoRes: true, wxv: 2, fpv: 2 }));
+    check(loadSettings().dynRes === 'auto', 'old save with Automatic resolution on: Automatic');
+    store.set('sbs.settings.v1', JSON.stringify({ quality: 'medium', autoRes: true, dynRes: 'off', drv: 1, wxv: 2, fpv: 2 }));
+    check(loadSettings().dynRes === 'off', 'a new save keeps its own choice');
+    const { dynResFrame } = await import('../src/core/dynres.js');
+    const game = { state: 'playing', settings: { quality: 'medium', dynRes: 'auto', autoRes: true, fpsCap: 60, frameFloor: 'gentle' }, eff: { resScale: 1 }, resScale: 1, dynRes: new DynRes(), boost: 1 };
+    dynResFrame(game, 16.7, 4);
+    check(game.dynRes.on, 'the game: Automatic at Medium is on');
+    game.settings.dynRes = 'off'; game.dynRes._cfgT = 0; dynResFrame(game, 16.7, 4);
+    check(!game.dynRes.on && game.settings.autoRes === false, 'Settings: Off turns both rules off');
+    game.settings.dynRes = 'auto'; game.dynRes._cfgT = 0; dynResFrame(game, 16.7, 4);
+    check(game.dynRes.on && game.settings.autoRes === true, 'Settings: back to Automatic turns both on');
+    game.settings.autoRes = false; game.dynRes._cfgT = 0; dynResFrame(game, 16.7, 4);
+    check(!game.dynRes.on, 'the old flag switched off by other code (a fixed size wanted): off here too');
+    delete globalThis.window;
+}
 console.log(fails ? `dynres: ${fails} FAILED` : 'dynres: all passed');
 process.exit(fails ? 1 : 0);
