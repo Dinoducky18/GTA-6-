@@ -833,6 +833,7 @@ export function softbodyVehicleLib(core) {
 
         // Position and attitude of the vehicle's frame, its velocity and spin (world axes).
         setPose(px, py, pz, qx, qy, qz, qw, vx, vy, vz, wx, wy, wz) {
+            this.body.depen = true;      // (round 20: not left standing inside a wall: softbody.js depenetrate)
             const b = this.body;
             // the first time: the shape it has standing on its wheels; after that: the shape it is in now
             if (this.placed) { if (!this.shape) this.shape = new Float64Array(b.n * 3); this.localPositions(this.shape); }

@@ -344,6 +344,15 @@ function promote(game, car, priority) {
         }
         for (const wm of this.wheelMeshes) wm.pivot.rotation.z = 0;
         demote(game, this, true);
+        // (round 20: a car that is mended is also stood on its wheels. One repaired while it lay on its side, or leaned up
+        // a wall it had scraped along, was made a soft body again in that attitude, fell from it and was wrecked anew
+        // before it had moved: 5,700 to 27,000 J of bent metal on a car just repaired, on the old skeleton as on the new)
+        const up = _e.set(0, 1, 0).applyQuaternion(this.quat);
+        if (up.y < 0.94) {
+            const f = this.forward(_v), yaw = Math.atan2(f.x, f.z);
+            this.vel.set(0, 0, 0); if (this.angVel) this.angVel.set(0, 0, 0);
+            this.place(this.pos.x, game.world.groundAt(this.pos.x, this.pos.z, this.pos.y + 1), this.pos.z, yaw);
+        }
     };
     S.cars.push(car);
     return true;
