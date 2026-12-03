@@ -20,6 +20,7 @@ import { Debris } from './debris.js';
 import { collideVehicles } from './collide.js';
 import { RoadNet } from '../ai/roadnet.js';
 import { Traffic } from '../ai/traffic.js';
+import { AiDirector } from '../ai/director.js';      // ROUND 20 (AI): the AI's worker, grids, sight lines and the police's plan
 import { Peds } from '../ai/peds.js';
 import { Police } from '../ai/police.js';
 import { Officers } from '../ai/officers.js';
@@ -283,6 +284,7 @@ export class Game {
     async initSystems() {
         this.net = new RoadNet(this.world.plan);
         this.nav = new Nav(this);          // waypoints and directions (nav.js): game.nav.setWaypoint(x, z, label) ...
+        this.ai = new AiDirector(this);    // ROUND 20 (AI): before the traffic, the people and the police, which use it
         this.traffic = new Traffic(this);
         this.peds = new Peds(this);
         this.police = new Police(this);
@@ -301,7 +303,7 @@ export class Game {
         const city = this.world.city, net = this.net;
         this.systems.push(
             { perfName: 'signals', update: (dt) => { net.update(dt); city.updateTrafficLights((t) => net.light(net.nodes[t.node], t.arm), this.camera.position); } },
-            this.traffic, this.peds, this.police, this.officers, this.parked, this.activities, this.fleet, this.range, this.nav,
+            this.ai, this.traffic, this.peds, this.police, this.officers, this.parked, this.activities, this.fleet, this.range, this.nav,
             { perfName: 'cleanup', update: () => this.cleanupVehicles() },
         );
         // (round 16) soft patches under cars and people where no shadow map is drawn (Low, Very low, the Mini edition)
