@@ -22,7 +22,7 @@ import { ROAD_BY_ID } from '../world/plan.js';
 import { threads } from '../core/threads.js';
 
 const SLOTS = 96;            // sight lines asked at once (a patrol car has four: the player, ahead, left, right)
-const SNAP_R = 235;          // the walls within this of the player are in the snapshot
+const SNAP_R = 200;          // the walls within this of the player are in the snapshot
 const SNAP_CAP = 12000;
 
 export class AiDirector {
@@ -60,7 +60,18 @@ export class AiDirector {
             Pn.stats.plans++; Pn.stats.ms = m.ms || 0;
             if (Pn.onPlan) Pn.onPlan(Pn.units[m.seq & 1], m.n, m.out, m.paths, m.pn);
         });
+        // ---- single routes (a patrol car the plan does not cover)
+        this.routes = new Map(); this.routeSeq = 0;
+        this.link.on('route', (m) => {
+            const h = this.routes.get(m.id);
+            this.routes.delete(m.id);
+            if (!h || !h.path) return;
+            const n = Math.min(m.path.length, h.path.length);
+            for (let k = 0; k < n; k++) h.path[k] = m.path[k];
+            h.pathLen = n; h.wp = n > 1 ? 1 : 0;
+        });
         this.link.onFail(() => {
+            this.routes.clear();
             S.busy = false; S.snapBusy = false; S.snapOk = false; Pn.busy = false;
             while (S.free.length < 2) S.free.push({ q: new Float32Array(SLOTS * SQ), out: new Float32Array(SLOTS), slots: new Int32Array(SLOTS) });
             while (S.snapFree.length < 2) S.snapFree.push(new Float32Array(SNAP_CAP * SC));
@@ -136,14 +147,14 @@ export class AiDirector {
         const cols = game.world.colliders, threaded = this.link.threaded;
         const P = game.playerPos();
         if (threaded) {
-            // the snapshot of the walls: every second and a half, or when the player has gone 40 m
+            // the snapshot of the walls: every two and a half seconds, or when the player has gone 45 m
             const now = game.realTime;
-            if (!S.snapBusy && S.snapFree.length && (now - S.snapAt > 1.5 || (P.x - S.snapX) ** 2 + (P.z - S.snapZ) ** 2 > 1600 || !S.snapOk)) {
+            if (!S.snapBusy && S.snapFree.length && (now - S.snapAt > 2.5 || (P.x - S.snapX) ** 2 + (P.z - S.snapZ) ** 2 > 2025 || !S.snapOk)) {
                 const t0 = performance.now();
                 const c = S.snapFree.pop();
                 const n = packColliders(cols.query(P.x, P.z, SNAP_R), c);
                 S.snapAt = now; S.snapX = P.x; S.snapZ = P.z; S.cols = n; S.snapBusy = true; S.stats.snaps++;
-                // (what the answers of the next frames are measured against is the new middle: lines within SNAP_R - 25 of it)
+                // (what the answers of the next frames are measured against is the new middle: lines within SNAP_R - 8 of it)
                 S.cx = P.x; S.cz = P.z;
                 this.link.send({ k: 'cols', c, n }, [c.buffer]);
                 S.stats.snapMs = performance.now() - t0;
@@ -151,7 +162,7 @@ export class AiDirector {
         }
         // the questions
         let set = null, n = 0;
-        const lim = (SNAP_R - 25) * (SNAP_R - 25);
+        const lim = (SNAP_R - 8) * (SNAP_R - 8);
         for (let s = 0; s < SLOTS; s++) {
             if (!S.want[s]) continue;
             const o = s * SQ, q = S.q;
@@ -173,6 +184,15 @@ export class AiDirector {
             if (n) { S.busy = true; S.stats.rays += n; this.link.send({ k: 'sight', q: set.q, out: set.out, slots: set.slots, n, seq: ++S.seq }, [set.q.buffer, set.out.buffer, set.slots.buffer]); }
             else S.free.push(set);
         }
+    }
+
+    // The way by road from (ax, az) to (bx, bz), found in the worker: written into holder.path (an Int32Array of
+    // junction ids), holder.pathLen and holder.wp when it comes.
+    routeTo(holder, ax, az, bx, bz) {
+        const id = ++this.routeSeq;
+        if (this.routes.size > 64) this.routes.clear();
+        this.routes.set(id, holder);
+        this.link.send({ k: 'route', id, ax, az, bx, bz });
     }
 
     // ------------------------------------------------------------------ the police's plan

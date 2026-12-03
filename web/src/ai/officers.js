@@ -3,18 +3,30 @@
 // and return fire. Hit, an officer goes down; when the player gets away they go back to
 // the car and the chase goes on. All of them are one instanced crowd and one instanced
 // pistol: two draw calls however many there are (never more than eight).
+//
+// ROUND 20 (AI): they fight like people who do not want to be shot (ai/tuning.js AI.combat).
+//   cover     behind their car (the side away from the player), crouched; up to fire a burst of a few shots, down again
+//   reload    a magazine of twelve; reloading is done crouched and takes a couple of seconds
+//   pinned    an officer who has just been hit, or whose partner has, keeps down a moment longer
+//   flank     when one of a pair has had no clear shot for a few seconds he works round to the side from which he has
+//             one (if the way there is clear), fires from there, and goes back to the car with the other
 
 import * as THREE from 'three';
 import { makeCrowd, setLook, lookDirty, gunHand } from '../game/characters.js';
 import { gunParts, gunGeometry, gunMaterial, GUN_SCALE } from '../game/gunmesh.js';
 import { gunOf } from '../game/weapondata.js';
 import { wrapAngle } from '../core/rng.js';
+import { AI } from './tuning.js';
+import { P as POSE } from '../game/figure.js';
 
 const MAX = 8;
 const SKINS = [0xf1c8a8, 0xe0ac86, 0xc68c64, 0x9a6a46, 0x6e4a32];
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0), _e = new THREE.Euler();
 const _hand = { x: 0, y: 0, z: 0 }, _f = new THREE.Vector3();
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const between = (r) => r[0] + Math.random() * (r[1] - r[0]);
+// (round 20) crouched behind cover: laid over whatever the figure is doing (game/poses.js Animator.adds), by o.crouch
+const CROUCH = (o) => { o[POSE.Y] -= 0.42; o[POSE.LHP] += 1.05; o[POSE.RHP] += 0.75; o[POSE.LK] += 1.75; o[POSE.RK] += 1.9; o[POSE.SP] += 0.22; o[POSE.PITCH] += 0.06; };
 
 export class Officers {
     constructor(game) {
@@ -36,6 +48,7 @@ export class Officers {
         for (let i = MAX - 1; i >= 0; i--) this.free.push(i);
         this.hit = { t: 0, kind: null, ref: null, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, head: false };
         this.warned = false;
+        this.stat = { reloads: 0, flanks: 0 };       // (round 20: for the tests)
     }
 
     clear() {
@@ -58,7 +71,9 @@ export class Officers {
             const slot = this.free.pop();
             const x = c.x + sx * side * off + fx * along, z = c.z + sz * side * off + fz * along;
             setLook(this.mesh, slot, { skin: SKINS[Math.floor(Math.random() * SKINS.length)], shirt: 0x1a2b52, pants: 0x10182c, hair: 0x14161c });
-            this.list.push({ slot, unit: u, x, z, y: this.world.groundAt(x, z, c.y + 1), yaw: Math.atan2(P.x - x, P.z - z), hx: x, hz: z, mode: 'out', hp: 70, fire: 1.1 + Math.random() * 0.8, timer: 0, down: 0, pitch: -0.9, phase: Math.random() * 6, cur: 0, vx: 0, vz: 0, pool: false });
+            this.list.push({ slot, unit: u, x, z, y: this.world.groundAt(x, z, c.y + 1), yaw: Math.atan2(P.x - x, P.z - z), hx: x, hz: z, mode: 'out', hp: 70, fire: 1.1 + Math.random() * 0.8, timer: 0, down: 0, pitch: -0.9, phase: Math.random() * 6, cur: 0, vx: 0, vz: 0, pool: false,
+                // (round 20) what he is doing in the fight, the rounds left, the shots left of this burst, how long without a clear shot
+                act: 'cover', mag: AI.combat.magazine, burst: 0, blockedT: 0, sup: 0, rl: 0, crouch: 0, flanked: false, fx: 0, fz: 0, flankT: 0, add: null, lastFire: 0, shotsFired: 0 });
             n++;
         }
         lookDirty(this.mesh);
@@ -81,6 +96,12 @@ export class Officers {
         // wounded: down for a while, then back to the car
         if (o.hp < 35) { o.mode = 'down'; o.timer = 9 + Math.random() * 5; o.yaw = Math.atan2(-dx, -dz); }
         else o.fire = Math.max(o.fire, 1.2);
+        // (round 20) hit: down behind cover; his partner keeps his head down too
+        if (o.act !== undefined) {
+            const CB = AI.combat;
+            if (o.act === 'peek') { o.act = 'cover'; o.fire = Math.max(o.fire, between(CB.duck)); }
+            for (const q of this.list) if (q.unit === o.unit && q.unit) q.sup = Math.max(q.sup || 0, q === o ? CB.suppressed : CB.suppressed * 0.6);
+        }
         return false;
     }
 
@@ -139,7 +160,7 @@ export class Officers {
                 continue;
             }
             o.down = 0;
-            if (o.mode === 'out' && (!hostile || gone || dist > 80 || (pSpeed > 12 && dist > 30))) { o.mode = 'back'; o.timer = 0; }
+            if (o.mode === 'out' && (!hostile || gone || dist > 80 || (pSpeed > 12 && dist > 30))) { o.mode = 'back'; o.timer = 0; o.act = 'cover'; o.flanked = false; o.crouch = 0; o.reloadT = 0; }
             if (o.mode === 'back') {
                 // to the car door, and in (or simply away, if the car has gone)
                 o.timer += dt;
@@ -157,20 +178,113 @@ export class Officers {
             // another target the game offers (one of the AI crew on a job: crew4/squad.js), nearer than the player
             const T = game.copTarget ? game.copTarget(o) : null;
             if (T) { this.atCrew(o, T, dt, game); continue; }
-            // out: face the player, bring the pistol up, fire when there is a line of sight
-            o.cur = 0;
-            o.yaw += wrapAngle(Math.atan2(dx, dz) - o.yaw) * Math.min(1, dt * 6);
-            const want = Math.atan2(ty - (o.y + 1.45), Math.max(1, dist));
-            o.pitch += (want - o.pitch) * Math.min(1, dt * 5);
+            // out: cover, bursts, reloading, flanking (round 20)
+            this.fight(o, dt, P, ty, dx, dz, dist, pSpeed, game);
+        }
+        this.poses(game);
+        this.draw();
+    }
+
+    // (round 20) One officer's part in the fight this frame. He faces the player; crouched behind the car he waits out
+    // the pause between bursts and reloads; up, he fires a burst when there is a clear shot; with none for a while one
+    // of a pair works round to the side.
+    fight(o, dt, P, ty, dx, dz, dist, pSpeed, game) {
+        const CB = AI.combat, W = game.weapons;
+        if (o.act === undefined) { o.act = 'cover'; o.mag = CB.magazine; o.burst = 0; o.blockedT = 0; o.sup = 0; o.rl = 0; o.crouch = 0; o.flanked = false; }
+        o.cur = 0;
+        if (o.sup > 0) o.sup -= dt;
+        const want = Math.atan2(ty - (o.y + 1.45), Math.max(1, dist));
+        let low = false;
+        if (o.act === 'flank') {
+            // round to the side: at a run, pistol down, then up and firing from there
+            const bx = o.fx - o.x, bz = o.fz - o.z, bd = Math.hypot(bx, bz);
+            o.flankT += dt;
+            if (bd < 0.5 || o.flankT > 7) { o.act = 'peek'; o.burst = Math.round(between(CB.burst)); o.fire = 0.35; }
+            else {
+                const st = Math.min(bd, CB.flankSpeed * dt);
+                o.x += bx / bd * st; o.z += bz / bd * st;
+                o.yaw += wrapAngle(Math.atan2(bx, bz) - o.yaw) * Math.min(1, dt * 8);
+                o.cur = CB.flankSpeed; o.phase += dt * 9; o.pitch += (-0.7 - o.pitch) * Math.min(1, dt * 5);
+                o.y = this.world.groundAt(o.x, o.z, o.y + 1);
+            }
+            o.crouch = Math.max(0, o.crouch - dt * 5);
+            o.lastFire = o.fire;
+            return;
+        }
+        o.yaw += wrapAngle(Math.atan2(dx, dz) - o.yaw) * Math.min(1, dt * 6);
+        if (o.act === 'reload') {
+            low = !o.flanked;
+            o.rl -= dt;
+            o.pitch += (-0.5 - o.pitch) * Math.min(1, dt * 5);
+            // (the reload itself is played by game/reloads.js while o.reloadT is above nought)
+            o.reloadT = Math.max(0.02, o.rl);
+            if (o.rl <= 0) { o.reloadT = 0; o.mag = CB.magazine; o.act = 'cover'; o.fire = 0.2 + Math.random() * 0.4; }
+        } else if (o.act === 'cover') {
+            low = !o.flanked;
+            o.pitch += (Math.min(want, -0.2) - o.pitch) * Math.min(1, dt * 4);
+            o.fire -= dt;
+            if (o.fire <= 0 && o.sup <= 0) { o.act = 'peek'; o.burst = Math.round(between(CB.burst)); o.fire = 0.3 + Math.random() * 0.25; }
+        } else {
+            // up: aim, and fire the burst when the shot is clear
+            o.pitch += (want - o.pitch) * Math.min(1, dt * 6);
             o.fire -= dt;
             if (o.fire <= 0 && Math.abs(o.pitch - want) < 0.2) {
-                o.fire = 0.9 + Math.random() * 1.1;
+                const gap = between(CB.shotGap);
+                o.fire = gap;
                 const O = game.ordnance;
                 const clear = this.world.colliders.raycast(o.x, o.y + 1.5, o.z, P.x, ty, P.z, 1.2) >= 1 && !(O && O.clouds.length && O.blocks(o.x, o.y + 1.5, o.z, P.x, ty, P.z));
-                if (clear && dist < 85 && W) this.fireAt(o, P, ty, dist, pSpeed, game);
+                if (clear && dist < CB.maxRange && W) { this.fireAt(o, P, ty, dist, pSpeed, game); o.mag--; o.blockedT = 0; o.shotsFired++; }
+                else if (!clear) o.blockedT += gap + 0.8;
+                o.burst--;
+                if (o.mag <= 0) { o.act = 'reload'; o.rl = CB.reloadTime; this.stat.reloads++; }
+                else if (o.burst <= 0) {
+                    o.act = 'cover'; o.fire = between(CB.duck);
+                    if (!clear && o.blockedT > CB.flankAfter && !o.flanked) this.flank(o, P, ty);
+                }
             }
         }
-        this.draw();
+        const k = Math.min(1, dt * 6);
+        o.crouch += ((low ? 1 : 0) - o.crouch) * k;
+        // (game/reloads.js counts an officer's shots by this to start reloads of its own: here the magazine decides)
+        o.lastFire = o.fire; o.shots = 0;
+    }
+
+    // (round 20) No clear shot from behind the car: to a place off to one side from which there is one, when the way there
+    // is clear and his partner is not already round the side. Returns true if he sets off.
+    flank(o, P, ty) {
+        const CB = AI.combat, cols = this.world.colliders;
+        for (const q of this.list) if (q !== o && q.unit === o.unit && (q.act === 'flank' || q.flanked)) return false;
+        const dx = P.x - o.x, dz = P.z - o.z, d = Math.hypot(dx, dz) || 1;
+        const sx = dz / d, sz = -dx / d;          // (across the line to the player)
+        for (let k = 0; k < 4; k++) {
+            const side = k & 1 ? -1 : 1, far = k < 2 ? CB.flankDist : CB.flankDist * 0.55;
+            // (to the side and a little towards him)
+            const fx = o.x + sx * side * far + dx / d * 2.5, fz = o.z + sz * side * far + dz / d * 2.5;
+            if (Math.hypot(fx - o.hx, fz - o.hz) > CB.flankMax) continue;
+            const fy = this.world.groundAt(fx, fz, o.y + 1);
+            if (Math.abs(fy - o.y) > 1.2) continue;
+            if (cols.raycast(o.x, o.y + 0.6, o.z, fx, fy + 0.6, fz, 0.5) < 1) continue;            // the way there
+            if (cols.raycast(fx, fy + 1.5, fz, P.x, ty, P.z, 1.2) < 1) continue;                    // the shot from there
+            o.act = 'flank'; o.fx = fx; o.fz = fz; o.flankT = 0; o.flanked = true; o.blockedT = 0;
+            this.stat.flanks++;
+            return true;
+        }
+        o.blockedT = 0;
+        return false;
+    }
+
+    // (round 20) the crouch behind cover, laid over the officers' figures (game/people.js makes them; game/poses.js adds)
+    poses(game) {
+        const figs = game.people && game.people.officerFigs;
+        if (!figs) return;
+        for (const o of this.list) {
+            if (!(o.crouch > 0.02) || o.mode !== 'out') { if (o.add) o.add.w = 0; continue; }
+            const e = figs.get(o);
+            if (!e || !e.anim || !e.anim.adds) continue;
+            const a = o.add || (o.add = { fn: CROUCH, t: 0, secs: 0.5, w: 0 });
+            a.t = 0; a.w = o.crouch;
+            if (e.anim.adds.indexOf(a) < 0) e.anim.adds.push(a);
+        }
     }
 
     // Face and fire at a crew member T ({ x, y, z, hit(dmg), near() }).

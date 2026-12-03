@@ -8,7 +8,8 @@
 // An answer: how far along the line the first wall is (0..1), or 1 when the line is clear. A line that leaves the
 // snapshot is clear as far as the snapshot knows (the main thread asks only about lines inside it).
 
-export const SC = 9, SQ = 7;
+export const SC = 9;      // (one export a statement: web/build.mjs reads the first name only)
+export const SQ = 7;
 const CELL = 16;
 
 export class Sight {

@@ -14,7 +14,7 @@
 //   plan  { inp, out, paths, n, seq }            -> { k: 'plan', seq, n, inp, out, paths, pn, ms }
 //   cols  { c, n }                               -> { k: 'cols', c: the snapshot before this one (to be filled again) }
 //   sight { q, out, slots, n, seq }              -> { k: 'sight', seq, n, q, out, slots, ms }
-//   route { a, b, id }                           -> { k: 'route', id, path }
+//   route { a, b, id } or { ax, az, bx, bz, id } -> { k: 'route', id, path }
 import { Brain, OUT } from './brain.js';
 import { Planner } from './planner.js';
 import { Sight } from './sight.js';
@@ -60,7 +60,8 @@ export class AiHost {
                 reply({ k: 'sight', seq: m.seq, n: m.n, q: m.q, out: m.out, slots: m.slots, ms: this.sight.stats.ms }, [m.q.buffer, m.out.buffer, m.slots.buffer]);
                 break;
             case 'route': {
-                const len = this.planner.route(m.a, m.b);
+                const a = m.ax !== undefined ? this.planner.nearestNode(m.ax, m.az) : m.a, b = m.bx !== undefined ? this.planner.nearestNode(m.bx, m.bz) : m.b;
+                const len = this.planner.route(a, b);
                 const path = this.planner.path.slice(0, len);
                 reply({ k: 'route', id: m.id, path }, [path.buffer]);
                 break;
