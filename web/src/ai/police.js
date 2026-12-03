@@ -56,8 +56,11 @@ export class Police {
         this.ai = game.ai;
         this.lastVel = new THREE.Vector3();      // the player's velocity when last seen (the search goes on that way first)
         this.planT = 0; this.tick = 0; this.nextId = 1; this.slots = [];
+        this.lostFor = 0;                        // seconds since any car saw him (a star lost does not start it again)
+        this.known = new THREE.Vector3();        // where they think he is: where he is when seen, else where he was last seen, carried on a moment
         this.onPlan = (units, n, out, paths, pn) => this.applyPlan(units, n, out, paths, pn);
-        this.counts = { plans: 0, cutoffs: 0, boxes: 0, searches: 0, gaveUp: 0, spawnedUnseen: 0, yielded: 0, routes: 0 };
+        this.counts = { plans: 0, cutoffs: 0, boxes: 0, searches: 0, gaveUp: 0, spawnedUnseen: 0, yielded: 0, routes: 0, publicReports: 0 };
+        this.publicT = 0;
     }
 
     // HEAT (round 12): is the patrol car's full body ready to be spawned in one frame? (asks for it if not)
@@ -107,13 +110,14 @@ export class Police {
         else if (type === 'ped') add = 1;
         else if (type === 'cop') add = 1;
         else if (type === 'speeding') add = this.wanted === 0 ? 1 : 0;
-        if (gun && (floor > this.wanted || add || this.wanted > 0)) { this.gunCrime = true; this.lastSeen.copy(pos); this.seenTimer = 0; }
+        if (gun && (floor > this.wanted || add || this.wanted > 0)) { this.gunCrime = true; this.lastSeen.copy(pos); this.seenTimer = 0; this.reported(); }
         if (!add && floor <= this.wanted) return;
         const before = this.wanted;
         if (before === 0) this.chaseTime = 0;      // a new chase
         this.wanted = Math.min(5, Math.max(this.wanted + (type === 'theft' && this.wanted > 0 ? 0 : add), floor, 1));
         this.lastSeen.copy(pos);
         this.seenTimer = 0;
+        this.reported();
         if (this.wanted > before) {
             g.ui.message(this.wanted === 1 ? 'The police have been called' : `Wanted level ${this.wanted}`, 2.5);
             if (g.audio) g.audio.alert();
@@ -125,14 +129,22 @@ export class Police {
     raise(add, floor, pos, gun = false) {
         const g = this.game, before = this.wanted;
         if (gun) this.gunCrime = true;
-        if (!add && floor <= this.wanted) { if (this.wanted > 0) { this.lastSeen.copy(pos); this.seenTimer = Math.min(this.seenTimer, 2); } return; }
+        if (!add && floor <= this.wanted) { if (this.wanted > 0) { this.lastSeen.copy(pos); this.seenTimer = Math.min(this.seenTimer, 2); this.reported(); } return; }
         this.wanted = Math.min(5, Math.max(this.wanted + add, floor, 1));
         this.lastSeen.copy(pos);
         this.seenTimer = 0;
+        this.reported();
         if (this.wanted > before) {
             g.ui.message(before === 0 ? 'The police have been called' : `Wanted level ${this.wanted}`, 2.5);
             if (g.audio) g.audio.alert();
         }
+    }
+
+    // (round 20) A fresh report of him: where (lastSeen, set by the caller) and which way he was going. The cars take it
+    // as a sighting: they chase along that road for a while (a hot pursuit) before they fall back on searching.
+    reported() {
+        const g = this.game, v = g.mode === 'drive' && g.vehicle ? g.vehicle.vel : g.player ? g.player.vel : null;
+        if (!this.seen) { this.lostFor = 0; if (v) this.lastVel.set(v.x, 0, v.z); else this.lastVel.set(0, 0, 0); }
     }
 
     // A shot was fired at pos and carries noise metres: a crime if someone hears it
@@ -185,7 +197,8 @@ export class Police {
         this.spawnTimer -= dt;
         if (this.active() < this.unitCap() && this.spawnTimer <= 0) {
             this.spawnTimer = 3.5 * (1 - 0.45 * this.heatK);      // (HEAT: sooner where the heat is high)
-            this.spawnUnit(P);
+            // (round 20: lost, they do not know where he is: the next car comes to where he was last seen)
+            this.spawnUnit(this.lostFor > 2.5 ? this.lastSeen : P);
         }
         // GETAWAY FIX (round 9, game/crew4/steps.js sets pursuitCap on a crew heist's escape):
         // only the nearest `pursuitCap` patrol cars chase; the others search round where the
@@ -222,8 +235,13 @@ export class Police {
             u.sees = sees;
             if (sees) this.seen = true;
         }
-        if (this.seen) { this.seenTimer = 0; this.lastSeen.copy(P); this.lastVel.set(pv.x, 0, pv.z); }
+        if (this.seen) { this.seenTimer = 0; this.lostFor = 0; this.lastSeen.copy(P); this.lastVel.set(pv.x, 0, pv.z); this.known.copy(P); }
         else {
+            // (round 20: out of sight they go by where he was last seen, carried on the way he was going for two seconds;
+            // they used to be steered at where he really was)
+            this.lostFor += dt;
+            const carry = Math.min(2, this.lostFor);
+            this.known.set(this.lastSeen.x + this.lastVel.x * carry, this.lastSeen.y, this.lastSeen.z + this.lastVel.z * carry);
             this.seenTimer += dt;
             const need = 6 + this.wanted * 3 + 5 * this.heatK;      // (HEAT: they search longer)
             if (this.seenTimer > need) {
@@ -235,15 +253,31 @@ export class Police {
         }
         // escalation over a long chase
         if (this.seen && this.chaseTime > 50 * this.wanted && this.wanted < 3) { this.wanted++; this.chaseTime = 0; }
+        // (round 20) the public: a wanted car driven fast past people is phoned in (where it is, which way it is going)
+        if (!this.seen && game.mode === 'drive' && game.vehicle) {
+            this.publicT -= dt;
+            if (this.publicT <= 0) {
+                this.publicT = PT.publicEvery;
+                if (game.vehicle.speed > PT.publicSpeed) {
+                    const r2 = PT.publicRange * PT.publicRange;
+                    let n = 0, k = ai.pedsNear(P.x, P.z, PT.publicRange);
+                    for (let i = 0; i < k && n < PT.publicMin; i++) { const p = ai.pedRef[ai.near[i]]; if (!p.gone && p.mode !== 'dead' && p.mode !== 'down' && (p.x - P.x) ** 2 + (p.z - P.z) ** 2 < r2) n++; }
+                    if (n < PT.publicMin) { k = ai.carsNear(P.x, P.z, PT.publicRange); for (let i = 0; i < k && n < PT.publicMin; i++) { const a = ai.carRef[ai.near[i]]; if (a.tick >= 0 && (a.x - P.x) ** 2 + (a.z - P.z) ** 2 < r2) n++; } }
+                    if (n >= PT.publicMin) { this.lastSeen.copy(P); this.reported(); this.counts.publicReports++; }
+                }
+            }
+        }
         // (round 20) the plan: who follows, who cuts off, who boxes in, who searches where (made in the AI worker)
         this.planT -= dt;
-        if (this.planT <= 0 && this.units.length) { if (ai.askPlan(this, P, pv, this.onPlan)) this.planT = PT.planEvery; }
+        const K = this.seen ? P : this.known, kv = this.seen ? pv : this.lastVel;
+        if (this.planT <= 0 && this.units.length) { if (ai.askPlan(this, K, kv, this.onPlan)) this.planT = PT.planEvery; }
         // drive the units
         for (let i = this.units.length - 1; i >= 0; i--) {
             const u = this.units[i];
-            if (u.dist > 450) { this.retire(i, P); continue; }
+            // (round 20: a car far from the chase leaves it; lost, the chase is where he was last seen)
+            if (u.dist > 450 && (this.lostFor < 2.5 || Math.hypot(u.car.group.position.x - this.lastSeen.x, u.car.group.position.z - this.lastSeen.z) > 450)) { this.retire(i, P); continue; }
             if (u.gaveUp) { this.giveUp(i); continue; }
-            this.driveUnit(u, dt, P, pv);
+            this.driveUnit(u, dt, K, kv);
             // (round 20) the traffic ahead of the siren makes way
             if (u.car.siren && (tick + u.id * 3) % 8 === 0 && game.traffic && !u.hold && !u.empty && u.car.speed > 6) this.clearTheWay(u);
         }
@@ -272,14 +306,14 @@ export class Police {
         this.units.push({ car, path: new Int32Array(48), pathLen: 0, pathTimer: 0, wp: 0, stuck: 0, reverse: 0, sees: false, hold: false, empty: false, crew: 0, again: 0,
             // (round 20) its part in the plan, the place it was sent to, the junction it has a way to
             id: this.nextId++, role: ROLE.PURSUE, tx: 0, tz: 0, tnode: -1, needWay: true, speedCap: 0, planned: false, dist: 0, pursue: true,
-            sightSlot: undefined, slotF: undefined, slotL: undefined, slotR: undefined, hitF: 1, hitL: 1, hitR: 1, gaveUp: false });
+            sightSlot: undefined, slotF: undefined, slotL: undefined, slotR: undefined, avErr: 0, avSlow: -1, gaveUp: false });
     }
 
     // (round 20) a unit some other system put into the list (a road block's car, a job's): what the plan needs of it
     adopt(u) {
         u.id = this.nextId++; u.role = ROLE.PURSUE; u.tx = 0; u.tz = 0; u.tnode = -1; u.needWay = true; u.speedCap = 0; u.planned = false; u.dist = 0;
         if (!(u.path instanceof Int32Array)) u.path = new Int32Array(48);
-        u.pathLen = 0; u.wp = 0; u.stuck = u.stuck || 0; u.reverse = u.reverse || 0; u.gaveUp = false;
+        u.pathLen = 0; u.wp = 0; u.stuck = u.stuck || 0; u.reverse = u.reverse || 0; u.gaveUp = false; u.avErr = 0; u.avSlow = -1;
     }
     // a sight line of the AI director's for this chase (given back when the chase is over; -1 when none is left: the
     // line is then looked at on the spot)
@@ -341,16 +375,21 @@ export class Police {
         prebuild.want('police', 0, { whole: true, urgent: true });
         if (!isBuilt('police', 0)) return;
         const camF = g.camera.getWorldDirection(_camF), cam = g.camera.position;
-        for (let k = 0; k < 10; k++) {
-            const a = Math.random() * Math.PI * 2, r = 120 + Math.random() * 90;
+        // (round 20) a fast player: most new cars come from ahead of him, the way he is going (round the corner, out of
+        // view), so that they meet him instead of trailing after him
+        const pvel = this.seen ? (g.mode === 'drive' && g.vehicle ? g.vehicle.vel : g.player.vel) : this.lastVel;
+        const psp = Math.hypot(pvel.x, pvel.z), heading = Math.atan2(pvel.z, pvel.x);
+        for (let k = 0; k < 14; k++) {
+            const ahead = psp > 8 && k < 10 && Math.random() < AI.police.aheadShare;
+            const a = ahead ? heading + (Math.random() - 0.5) * 1.6 : Math.random() * Math.PI * 2, r = ahead ? 150 + Math.random() * 110 : 120 + Math.random() * 90;
             const x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r;
-            if (Math.cos(a) * camF.x + Math.sin(a) * camF.z > 0.5) continue;
             const nr = this.world.plan.nearestRoad(x, z, 60);
             if (!nr) continue;
             const s = g.laneSpot(nr.edge, nr.t);
-            // (round 20) never where the camera can see the spot: behind it, or with a building in between
+            // (round 20) never where the camera can see the spot: it must be behind the camera or have a building in between
+            // (it used to be anywhere outside the middle of the view, seen or not)
             const sx = s.x - cam.x, sz = s.z - cam.z, sd = Math.hypot(sx, sz) || 1;
-            if ((sx * camF.x + sz * camF.z) / sd > 0.15 && k < 8 && this.world.colliders.raycast(cam.x, cam.y, cam.z, s.x, this.world.groundAt(s.x, s.z) + 1.2, s.z, 2.5) >= 1) continue;
+            if ((sx * camF.x + sz * camF.z) / sd > 0.15 && this.world.colliders.raycast(cam.x, cam.y, cam.z, s.x, this.world.groundAt(s.x, s.z) + 1.2, s.z, 2.5) >= 1) continue;
             this.counts.spawnedUnseen++;
             // face the player along the road
             const toP = Math.atan2(P.x - s.x, P.z - s.z);
@@ -367,11 +406,12 @@ export class Police {
         const d = u.car.group.position.distanceTo(P);
         u.car.siren = false;
         if (d > 120 || this.wanted === 0) {
-            if (d > 90 && this.game.vehicle !== u.car) { this.game.removeVehicle(u.car); this.dropUnit(i); return; }
+            // (round 20: taken away when nobody can see it, or far off; it used to vanish in plain sight from 90 m)
+            const gone = d > 260 || (d > 90 && (this.game.stats.frames + (u.id | 0)) % 8 === 0 && this.unseen(u));
+            if (gone && this.game.vehicle !== u.car) { this.game.removeVehicle(u.car); this.dropUnit(i); return; }
             // drive off slowly
-            u.car.controls.throttle = 0.3; u.car.controls.brake = 0; u.car.controls.steer = 0;
+            u.car.controls.throttle = 0.3; u.car.controls.brake = 0; u.car.controls.steer = 0; u.car.controls.handbrake = 0;
         }
-        if (this.wanted === 0 && d > 90) { this.game.removeVehicle(u.car); this.dropUnit(i); }
     }
 
     driveUnit(u, dt, P, pv) {
@@ -435,13 +475,38 @@ export class Police {
         // avoid walls ahead (round 20: three sight lines asked every few frames, the last answers used)
         const look = 10 + car.speed * 0.6;
         if (u.slotF === undefined) { u.slotF = this.slot(); u.slotL = this.slot(); u.slotR = this.slot(); }
-        if ((this.tick + u.id) % AI.tiers.policeProbeEvery === 0) {
+        // (a car far from the chase looks half as often)
+        if ((this.tick + u.id) % (dist > 190 ? AI.tiers.policeProbeEvery * 2 : AI.tiers.policeProbeEvery) === 0) {
             const y = c.y + 0.6;
             ai.sightAsk(u.slotF, c.x, y, c.z, c.x + Math.sin(yaw) * look, y, c.z + Math.cos(yaw) * look, 1.0);
             ai.sightAsk(u.slotL, c.x, y, c.z, c.x + Math.sin(yaw + 0.45) * look, y, c.z + Math.cos(yaw + 0.45) * look, 1.0);
             ai.sightAsk(u.slotR, c.x, y, c.z, c.x + Math.sin(yaw - 0.45) * look, y, c.z + Math.cos(yaw - 0.45) * look, 1.0);
         }
         if (ai.sightVal(u.slotF) < 1) err += ai.sightVal(u.slotL) > ai.sightVal(u.slotR) ? 0.6 : -0.6;
+        // (round 20) the traffic ahead: round it (to its left: it keeps right for a siren), slower behind one that is close
+        // (looked at every third frame, each car in its own; what was found is kept in between)
+        let slowFor = u.avSlow;
+        if (car.speed <= 3) { u.avErr = 0; slowFor = u.avSlow = -1; }
+        else if (this.game.traffic && (this.tick + u.id) % 3 === 0) {
+            u.avErr = 0; slowFor = u.avSlow = -1;
+            const fx = Math.sin(yaw), fz = Math.cos(yaw), reach = 8 + car.speed * PT.passLook;
+            const k = ai.carsNear(c.x + fx * reach * 0.5, c.z + fz * reach * 0.5, reach * 0.5 + 3), near = ai.near, ref = ai.carRef;
+            let best = 1e9, lat = 0, av = 0;
+            for (let i = 0; i < k; i++) {
+                const a = ref[near[i]];
+                if (a.tick < 0) continue;
+                const dx = a.x - c.x, dz = a.z - c.z, ahead = dx * fx + dz * fz;
+                if (ahead < 2 || ahead > reach + a.len * 0.5) continue;
+                const l = -dx * fz + dz * fx;
+                if (Math.abs(l) > 2.2 || ahead >= best) continue;
+                best = ahead; lat = l; av = a.v * (Math.sin(a.yaw) * fx + Math.cos(a.yaw) * fz);
+            }
+            if (best < 1e9) {
+                u.avErr = (lat > -0.5 ? 1 : -1) * PT.passSteer * (1 - best / (reach + 6) * 0.6);
+                if (best < PT.passGap + car.speed * 0.3 && car.speed - av > 3) slowFor = u.avSlow = Math.max(4, av + 2 + best * 0.6);
+            }
+        }
+        err += u.avErr;
         const ctl = car.controls;
         const reversing = u.reverse > 0;
         if (reversing) {
@@ -456,6 +521,7 @@ export class Police {
         let vDes = 34 * (1 - Math.min(Math.abs(err), 1.3) / 1.6) + 5;
         if (searching) vDes = Math.min(vDes, capped ? 16 : PT.searchSpeed);      // (GETAWAY FIX: searching, not chasing)
         if (vCap >= 0) vDes = Math.min(vDes, vCap);
+        if (slowFor >= 0) vDes = Math.min(vDes, slowFor);
         if (dist < 20 && u.sees && role !== ROLE.BOX) vDes = Math.max(8, pSpeed + PT.ramSpeed);
         // a gunfight: pull up at a distance instead of ramming, so the officers can get out
         if (this.gunCrime && this.wanted >= 3 && u.sees && dist < 38 && pSpeed < 9) vDes = 0;

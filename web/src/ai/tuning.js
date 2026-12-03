@@ -20,7 +20,9 @@ export const AI = {
         // runs: link.postMs; from a few hundredths of a millisecond to half a millisecond on a slow machine), so
         //   - with fewer cars than this and no chase on, the decisions are made on the main thread (a few microseconds);
         //   - messages are spaced so that sending them takes at most this share of the main thread's time
-        workerMinCars: 24, postBudget: 0.003, brainSecsMax: 0.16,
+        //   - and the worker is only used while the work handed over is worth more than the message (workerGain times
+        //     its price); every `probeSecs` seconds one message is sent anyway, to know the price
+        workerMinCars: 24, postBudget: 0.003, brainSecsMax: 0.16, workerGain: 1.3, probeSecs: 3,
         // patrol cars: sight lines and the walls ahead are looked at this often (frames), each car in its own frame
         policeSightEvery: 4, policeProbeEvery: 3,
     },
@@ -57,15 +59,25 @@ export const AI = {
     // ---- the police ---------------------------------------------------------------------------------------------------
     police: {
         planEvery: 0.5,           // seconds between plans (who chases, who cuts off, who searches where): made in the worker
+        // the public: a wanted car driven fast past people is phoned in. Every `publicEvery` seconds, when he drives at
+        // over `publicSpeed` with at least `publicMin` people or drivers within `publicRange`, the cars are told where he
+        // is and which way he is going (the stars still only hold while an officer sees him)
+        publicEvery: 3, publicSpeed: 10, publicRange: 35, publicMin: 2,
+        hotFor: 12,               // out of sight for less than this, a fast player is chased along the road he was on (a hot pursuit);
+                                  // after it the search begins
+        aheadShare: 0.7,          // of the cars sent after a fast player, this share come from ahead of him (out of view)
         leadTime: 4.5,            // the cut-off cars aim for where the player will be in this many seconds, along his road
         leadMax: 220,             // ... at most this far ahead
         boxRange: 26,             // within this of a slow player the cars take a side each: ahead, behind, beside
-        boxSpeed: 14,             // ... when the player goes slower than this
+        boxSpeed: 9,              // ... when the player goes slower than this
         chasers: 2,               // cars that follow the player directly; the others cut off, flank and block
         searchRing: [45, 90, 150],// lost him: the cars spread over the junctions this far from where he was last seen
         searchSpeed: 15,          // and drive at this speed, lights on
         searchHold: 5,            // seconds at a search point before taking the next one
         ramSpeed: 6,              // closing speed kept when right behind the player
+        // traffic in a patrol car's way: it steers round a car within `passLook` seconds ahead and slows behind one it
+        // cannot get round, instead of ramming it
+        passLook: 0.9, passSteer: 0.42, passGap: 5,
         stuckRetire: 3,           // stuck this many times in half a minute out of sight: the car gives up, another is sent
         sightRange: 170,
     },

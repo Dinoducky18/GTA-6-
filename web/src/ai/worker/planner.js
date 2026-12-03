@@ -17,7 +17,7 @@ export const PO = 8;         // role, tx, tz, target node, path start, path leng
 export const ROLE = { PURSUE: 0, CUTOFF: 1, BOX: 2, SEARCH: 3, HOLD: 4 };
 
 // the numbers the plan is tuned by (ai/tuning.js AI.police; sent with the graph, and again when changed)
-const TUNE = { leadTime: 4.5, leadMax: 220, boxRange: 26, boxSpeed: 14, chasers: 2, searchRing: [45, 90, 150], searchSpeed: 15, searchHold: 5 };
+const TUNE = { hotFor: 12, leadTime: 4.5, leadMax: 220, boxRange: 26, boxSpeed: 9, chasers: 2, searchRing: [45, 90, 150], searchSpeed: 15, searchHold: 5 };
 
 export class Planner {
     constructor(graph, tune) {
@@ -192,8 +192,21 @@ export class Planner {
     plan(inp, n, out, paths) {
         const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
         const T = this.tune;
-        const px = inp[0], pz = inp[1], pvx = inp[2], pvz = inp[3], seen = inp[5] > 0.5, lx = inp[6], lz = inp[7], lostFor = inp[8], time = inp[10], lvx = inp[11], lvz = inp[12];
+        let px = inp[0], pz = inp[1], pvx = inp[2], pvz = inp[3];
+        const seen = inp[5] > 0.5, lx = inp[6], lz = inp[7], lostFor = inp[8], time = inp[10], lvx = inp[11], lvz = inp[12];
         let routesLeft = inp[14] > 0 ? inp[14] : 99;
+        // just lost (a hot pursuit): they take it that he has kept to the road he was on, at the speed he had, and chase
+        // the place that puts him at; only after `hotFor` seconds without a sight of him does the search begin
+        const lsp = Math.hypot(lvx, lvz);
+        const hot = !seen && lostFor < T.hotFor && lsp > 4;
+        if (hot) {
+            const gone = lsp * lostFor, na0 = this.predict(lx, lz, lvx, lvz, gone + 40);
+            let k = 0;
+            while (k < na0 - 1 && this.aheadD[k] < gone) k++;
+            const node = this.ahead[k], prev = k > 0 ? this.ahead[k - 1] : -1;
+            px = this.x[node]; pz = this.z[node];
+            if (prev >= 0) { const ex = px - this.x[prev], ez = pz - this.z[prev], l = Math.hypot(ex, ez) || 1; pvx = ex / l * lsp; pvz = ez / l * lsp; } else { pvx = lvx; pvz = lvz; }
+        }
         const sp = Math.hypot(pvx, pvz);
         let pn = 0;
         if (this.order.length < n) { this.order = new Int32Array(n * 2); this.taken = new Int32Array(n * 2); }
@@ -220,7 +233,10 @@ export class Planner {
             if (inp[o + 5] === node && !(inp[o + 4] & 4)) return;         // it has this way already
             if (routesLeft <= 0) { out[r + 3] = inp[o + 5]; return; }           // (no worker: a few ways a plan, the rest next time)
             routesLeft--;
-            const from = this.nearestNode(inp[o], inp[o + 1]);
+            // (from the junction the car is heading for: the one nearest to a place 45 m ahead of a moving car, so that
+            // a new way never begins with a turn back to the junction just passed)
+            const usp = inp[o + 3], uy = inp[o + 2], ah = usp > 2 ? 45 : 0;
+            const from = this.nearestNode(inp[o] + Math.sin(uy) * ah, inp[o + 1] + Math.cos(uy) * ah);
             const len = this.route(from, node);
             if (len <= 0 || pn + len > paths.length) { out[r + 3] = -1; return; }
             // (the first junction is dropped when the car is already past it, on the way to the second)
@@ -233,7 +249,7 @@ export class Planner {
             out[r + 4] = pn; out[r + 5] = len - s;
             for (let k = s; k < len; k++) paths[pn++] = this.path[k];
         };
-        if (seen || lostFor < 2.5) {
+        if (seen || hot || lostFor < 2.5) {
             // ---- he is in sight (or was a moment ago)
             const lead = Math.min(T.leadMax, Math.max(50, sp * T.leadTime));
             // (his way is looked along further the more cars there are to place on it)
@@ -247,15 +263,9 @@ export class Planner {
                 const i = order[q], o = PIN + i * PU, r = i * PO;
                 const ux = inp[o], uz = inp[o + 1];
                 const d = Math.hypot(ux - px, uz - pz);
-                if (chasers < T.chasers) {
-                    // the nearest follow him
-                    chasers++;
-                    out[r] = ROLE.PURSUE; out[r + 1] = px; out[r + 2] = pz;
-                    way(i, this.ahead[0]);
-                    continue;
-                }
                 if (slow && d < T.boxRange * 2.5 && boxed < 4) {
-                    // he is slow: a side each. Ahead of him, then his left and right, then behind
+                    // he is slow (or has stopped): the cars near him take a side each. Ahead of him, then his left and
+                    // right, then behind
                     const hs = sp > 1.5 ? 1 / sp : 0;
                     let fx = pvx * hs, fz = pvz * hs;
                     if (!hs) { fx = sfx; fz = sfz; }
@@ -263,6 +273,13 @@ export class Planner {
                     const ax = slot === 0 ? 1 : slot === 3 ? -1 : 0.15, sx = slot === 1 ? 1 : slot === 2 ? -1 : 0;
                     out[r] = ROLE.BOX;
                     out[r + 1] = px + (fx * ax + fz * sx) * 7.5; out[r + 2] = pz + (fz * ax - fx * sx) * 7.5;
+                    way(i, this.ahead[0]);
+                    continue;
+                }
+                if (chasers < T.chasers) {
+                    // the nearest follow him
+                    chasers++;
+                    out[r] = ROLE.PURSUE; out[r + 1] = px; out[r + 2] = pz;
                     way(i, this.ahead[0]);
                     continue;
                 }

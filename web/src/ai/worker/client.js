@@ -27,6 +27,7 @@ export class BrainClient {
         this.fill();
         this.snaps = [[], []];        // the agents of each posted set, by index
         this.seq = 0; this.frame = 0; this.dtAcc = 0; this.chase = false;
+        this.useWorker = false; this.run = 0; this.sinceWorker = 0; this.localEma = 0.02; this.chaseMs = 0.08;      // (chaseMs: what a chase's sight lines and plan cost a batch when done here, ms: an estimate kept by ai/director.js)
         this.stats = { posted: 0, answered: 0, workerMs: 0, localMs: 0, mode: 'main', lag: 0 };
         // (PERF r12: the shared switch and the threads report, core/threads.js)
         threads.add('traffic decisions', () => ({ mode: this.stats.mode, ms: this.stats.mode === 'worker' ? this.stats.workerMs : this.stats.localMs, messageMs: +link.postMs.toFixed(3) }));
@@ -40,7 +41,9 @@ export class BrainClient {
         this.busy = false;
         this.free.push({ buf: m.buf, ids: m.ids, out: m.out });
         this.stats.answered++; this.stats.lag = this.seq - m.seq;
-        if (this.stats.mode === 'worker') this.stats.workerMs = m.ms || 0; else this.stats.localMs = m.ms || 0;
+        if (this.stats.mode === 'worker') this.stats.workerMs = m.ms || 0; else { this.stats.localMs = m.ms || 0; this.localEma += ((m.ms || 0) - this.localEma) * 0.1; }
+        // (in the worker the same work takes about as long: the estimate follows it, so that a growing street is noticed)
+        if (this.stats.mode === 'worker' && m.ms > this.localEma) this.localEma += (m.ms - this.localEma) * 0.1;
         this.apply(this.snaps[m.seq & 1], m.out, m.n);
     }
 
@@ -63,7 +66,11 @@ export class BrainClient {
         const TR = AI.tiers, link = this.link;
         // (round 20) in the worker when that pays: enough cars, or a chase whose sight lines go there anyway (chase);
         // otherwise here. A message costs the main thread a fixed price: they are spaced to keep within a budget
-        const threaded = link.threaded && (agents.length >= TR.workerMinCars || this.chase);
+        // ... and it must be worth the message: what this work costs when done here (measured whenever it is) against
+        // what a message costs (measured whenever one is sent; one is sent every few seconds to keep that known)
+        this.sinceWorker += dt;
+        const worth = this.localEma + (this.chase ? this.chaseMs : 0) > link.postMs * TR.workerGain || this.sinceWorker > TR.probeSecs;
+        const threaded = this.useWorker = link.threaded && (agents.length >= TR.workerMinCars || this.chase) && worth;
         if (this.dtAcc < (threaded ? Math.min(TR.brainSecsMax, Math.max(TR.brainSecs, link.postMs * 0.001 / TR.postBudget)) : TR.brainSecsMain)) return;
         if (threaded && this.busy) return;          // the last answer is not back: the cars keep the answers they have
         const set = this.free.pop();
@@ -71,6 +78,7 @@ export class BrainClient {
         const n = agents.length;
         if (set.ids.length < n) { set.buf = new Float32Array(n * 2 * IN); set.ids = new Float64Array(n * 2); set.out = new Float32Array(n * 2 * OUT); }
         const buf = set.buf, ids = set.ids, net = this.net;
+        this.run = threaded ? this.run + 1 : 0;          // (batches in a row that went to the worker)
         const seq = ++this.seq, snap = this.snaps[seq & 1];
         snap.length = n;
         for (let k = 0; k < n; k++) {
@@ -103,7 +111,7 @@ export class BrainClient {
         this.stats.posted++;
         this.stats.mode = threaded ? 'worker' : 'main';
         const sdt = this.dtAcc; this.dtAcc = 0;
-        if (threaded) { this.busy = true; link.send({ k: 'brain', buf, ids, out: set.out, n, dt: sdt, seq }, [buf.buffer, ids.buffer, set.out.buffer]); }
+        if (threaded) { this.busy = true; this.sinceWorker = 0; link.send({ k: 'brain', buf, ids, out: set.out, n, dt: sdt, seq }, [buf.buffer, ids.buffer, set.out.buffer]); }
         else link.sendLocal({ k: 'brain', buf, ids, out: set.out, n, dt: sdt, seq });
     }
 }

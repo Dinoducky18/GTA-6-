@@ -41,7 +41,7 @@ export class AiDirector {
         // ---- sight lines
         const S = this.sight = {
             q: new Float32Array(SLOTS * SQ), want: new Uint8Array(SLOTS), used: new Uint8Array(SLOTS), val: new Float32Array(SLOTS).fill(1), at: new Int32Array(SLOTS).fill(-1e6),
-            busy: false, free: [], seq: 0, asked: -1e6, nWant: 0, firstWant: 0,
+            busy: false, free: [], seq: 0, asked: -1e6, nWant: 0, firstWant: 0, rayMs: 0.012,
             snapBusy: false, snapFree: [new Float32Array(SNAP_CAP * SC), new Float32Array(SNAP_CAP * SC)], snapAt: -1e9, snapX: 1e9, snapZ: 1e9, snapOk: false, cx: 0, cz: 0, cols: 0,
             stats: { rays: 0, local: 0, snaps: 0, ms: 0, snapMs: 0 },
         };
@@ -77,7 +77,7 @@ export class AiDirector {
             while (S.snapFree.length < 2) S.snapFree.push(new Float32Array(SNAP_CAP * SC));
             while (Pn.free.length < 2) Pn.free.push({ inp: new Float32Array(PIN + 24 * PU), out: new Float32Array(24 * PO), paths: new Int32Array(2048) });
         });
-        threads.add('ai planning', () => ({ mode: this.link.threaded ? 'worker' : 'main', ms: Pn.stats.ms + S.stats.ms, plans: Pn.stats.plans, rays: S.stats.rays, snapshots: S.stats.snaps, walls: S.cols }));
+        threads.add('ai planning', () => ({ mode: this.link.threaded && this.brain.useWorker ? 'worker' : 'main', worker: this.link.threaded ? 'ready' : 'none', ms: Pn.stats.ms + S.stats.ms, plans: Pn.stats.plans, rays: S.stats.rays, snapshots: S.stats.snaps, walls: S.cols }));
         // (the numbers the worker plans by follow ai/tuning.js: sent again when they have been changed)
         this.tuneSent = JSON.stringify([AI.police, AI.traffic]); this.tuneT = 0;
     }
@@ -151,8 +151,11 @@ export class AiDirector {
     flushSight(game) {
         const S = this.sight;
         if (this.frame - S.asked > 240) { S.snapOk = false; return; }       // nobody is asking: no snapshot is kept up
-        const cols = game.world.colliders, threaded = this.link.threaded;
+        // (in the worker when the traffic's decisions are going there: ai/worker/client.js decides whether that pays)
+        // (and not for the one message that is sent now and then to learn what a message costs)
+        const cols = game.world.colliders, threaded = this.link.threaded && this.brain.useWorker && this.brain.run >= 2;
         const P = game.playerPos();
+        if (!threaded) S.snapOk = false;
         if (threaded) {
             // the snapshot of the walls: every two and a half seconds, or when the player has gone 45 m
             const now = game.realTime;
@@ -170,7 +173,8 @@ export class AiDirector {
         // the questions: with whatever else is going to the worker this frame, or on their own when they have waited a frame
         if (!S.nWant) return;
         const batch = this.brain.busy || this.frame - S.firstWant >= AI.tiers.flushFrames;
-        let set = null, n = 0, left = 0;
+        let set = null, n = 0, left = 0, nLocal = 0;
+        const tq = performance.now();
         const lim = (SNAP_R - 8) * (SNAP_R - 8);
         for (let s = 0; s < SLOTS; s++) {
             if (!S.want[s]) continue;
@@ -180,7 +184,7 @@ export class AiDirector {
                 // no worker, or a line outside the snapshot: looked at here
                 S.want[s] = 0;
                 S.val[s] = cols.raycast(q[o], q[o + 1], q[o + 2], q[o + 3], q[o + 4], q[o + 5], q[o + 6]);
-                S.at[s] = this.frame; S.stats.local++;
+                S.at[s] = this.frame; S.stats.local++; nLocal++;
                 continue;
             }
             if (S.busy || !batch) { left++; continue; }            // (the last batch is not back, or nothing else is going: this one waits a frame)
@@ -195,6 +199,8 @@ export class AiDirector {
         }
         S.nWant = left;
         if (left && n) S.firstWant = this.frame;
+        // (what a chase's sight lines cost when looked at here: the worker is used when that is more than a message)
+        if (nLocal && !threaded) { const per = (performance.now() - tq) / nLocal; S.rayMs += (per - S.rayMs) * 0.05; this.brain.chaseMs = S.rayMs * 6 + 0.03; }
     }
 
     // The way by road from (ax, az) to (bx, bz), found in the worker: written into holder.path (an Int32Array of
@@ -219,10 +225,11 @@ export class AiDirector {
         snap.length = n;
         const inp = set.inp;
         inp[0] = P.x; inp[1] = P.z; inp[2] = pv.x; inp[3] = pv.z; inp[4] = police.wanted; inp[5] = police.seen ? 1 : 0;
-        inp[6] = police.lastSeen.x; inp[7] = police.lastSeen.z; inp[8] = police.seenTimer; inp[9] = n; inp[10] = this.game.realTime;
+        inp[6] = police.lastSeen.x; inp[7] = police.lastSeen.z; inp[8] = police.lostFor ?? police.seenTimer; inp[9] = n; inp[10] = this.game.realTime;
         inp[11] = police.lastVel ? police.lastVel.x : 0; inp[12] = police.lastVel ? police.lastVel.z : 0; inp[13] = police.gunCrime ? 1 : 0;
         // (no worker: at most two new ways a plan, so that a plan is never a long frame)
-        inp[14] = this.link.threaded ? 0 : 2; inp[15] = 0;
+        const threaded = this.link.threaded && this.brain.useWorker && this.brain.run >= 2;
+        inp[14] = threaded ? 0 : 2; inp[15] = 0;
         for (let i = 0; i < n; i++) {
             const u = units[i], o = PIN + i * PU, c = u.car.group.position;
             snap[i] = u;
@@ -231,8 +238,8 @@ export class AiDirector {
             inp[o + 5] = u.tnode ?? -1; inp[o + 6] = u.id || 0; inp[o + 7] = 0;
         }
         Pn.onPlan = fn;
-        if (this.link.threaded) Pn.busy = true;
-        this.link.send({ k: 'plan', inp, out: set.out, paths: set.paths, n, seq }, [inp.buffer, set.out.buffer, set.paths.buffer]);
+        if (threaded) { Pn.busy = true; this.link.send({ k: 'plan', inp, out: set.out, paths: set.paths, n, seq }, [inp.buffer, set.out.buffer, set.paths.buffer]); }
+        else this.link.sendLocal({ k: 'plan', inp, out: set.out, paths: set.paths, n, seq });
         return true;
     }
 }

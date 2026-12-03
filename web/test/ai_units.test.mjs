@@ -168,8 +168,13 @@ const graph = { nodes, edges, laneW: [3.5] };
     const slots = close.map((_, i) => [out[i * PO + 1], out[i * PO + 2]]).filter((_, i) => r2[i] === ROLE.BOX);
     let apart = true; for (let a = 0; a < slots.length; a++) for (let b = a + 1; b < slots.length; b++) if (Math.hypot(slots[a][0] - slots[b][0], slots[a][1] - slots[b][1]) < 4) apart = false;
     ok(apart, 'plan: the places round him are apart from each other');
-    // lost for eight seconds
-    fill(false, 0, 0, 8, units);
+    // just lost, and he was going fast: a hot pursuit along his road (nobody searches yet)
+    fill(false, 0, 0, 4, units);
+    P.plan(inp, units.length, out, paths);
+    const rh = units.map((_, i) => out[i * PO]);
+    ok(rh.every((r) => r !== ROLE.SEARCH) && rh.some((r) => r === ROLE.CUTOFF), 'plan: just lost, he is chased along the road he was on', JSON.stringify(rh));
+    // lost for twenty seconds
+    fill(false, 0, 0, 20, units);
     P.plan(inp, units.length, out, paths);
     const r3 = units.map((_, i) => out[i * PO]);
     ok(r3.every((r) => r === ROLE.SEARCH), 'plan: lost, every car searches', JSON.stringify(r3));
