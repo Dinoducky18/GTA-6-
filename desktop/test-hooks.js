@@ -351,6 +351,44 @@ exports.install = ({ app, win, prefs, startEdition, showLauncher, SCHEME, perfSt
             const ok = r.yt === 'ready' && r.sp === 'ready' && r.sc === 'ready' && !problems.length;
             return finish(ok, { apis: r, problems });
         }
+        if (step.startsWith('ai:')) {
+            // Round 20: AI texture enhancement in the app. The edition at High with a test limit of one map on WebNN's
+            // CPU device (no NPU here): the Electron switches give WebNN, the map is kept in the app data folder through
+            // the checked IPC call, bad calls are refused, and a reload finds it again.
+            const ed = step.split(':')[1];
+            await launcherLoaded();
+            await js(`document.querySelector('.ed[data-ed="${ed}"]').click(); document.getElementById('auto').checked = false; true`);
+            await js("document.getElementById('play').click(); true");
+            let ok = await waitFor("!!(window.__NH && window.__NH.state === 'title')", 900000, 250);
+            const info = {};
+            if (ok) {
+                await js(`(() => { const s = window.__NH.settings; s.quality = 'high'; s.manual = { ...(s.manual || {}), quality: true }; s.aiTex = 'on'; localStorage.setItem('sbs.settings.v1', JSON.stringify(s)); localStorage.setItem('sbs.aiTest', JSON.stringify({ max: 1, prefer: ['webnn-cpu'] })); location.reload(); return true; })()`);
+                await sleep(3000);
+                ok = await waitFor("!!(window.__NH && window.__NH.state === 'title' && window.__NH_AI)", 900000, 250);
+                info.ml = await js('!!navigator.ml');
+                ok = ok && await waitFor("['test limit', 'done', 'done with errors', 'error'].includes(window.__NH_AI.state)", 1800000, 1000);
+                const A = `(() => { const A = window.__NH_AI; return { on: A.on, reason: A.reason, state: A.state, engine: A.engine, device: A.device, cache: A.cache, version: A.version, total: A.total, cached: A.cached, done: A.done, failed: A.failed, errors: A.errors, made: A.jobs.filter((j) => j.how).map((j) => ({ file: j.file, how: j.how, KB: Math.round(j.bytes / 1024), srMs: Math.round(j.t.sr), encMs: Math.round(j.t.encode) })), tried: A.tried, cpu: A.cpu, npuHint: A.npuHint }; })()`;
+                info.first = await js(A);
+                const made = info.first.made[0];
+                const dir = path.join(app.getPath('userData'), 'ai-textures', info.first.version || 'x');
+                info.onDisk = made ? fs.existsSync(path.join(dir, made.file)) : false;
+                // the checked calls: a bad name, bytes that are not KTX2, a path out of the folder: all refused
+                info.refused = await js(`(async () => { const d = window.sbsDesktop.aiCache, v = ${JSON.stringify(info.first.version)}; const k = new Uint8Array(4096);
+                    const a = await d.put(v, '../evil_col_1.ktx2', k), b = await d.put(v, 'x_col_1.ktx2', k), c = await d.put('../x', 'x_col_1.ktx2', k);
+                    const r1 = await fetch('/ai-cache/' + v + '/..%2f..%2fsbs-desktop.json').then((r) => r.status).catch(() => 'error');
+                    const r2 = await fetch('/ai-cache/' + v + '/' + ${JSON.stringify(made ? made.file : 'none')}).then((r) => r.status).catch(() => 'error');
+                    return { badName: a, notKtx2: b, badVersion: c, escape: r1, readBack: r2 }; })()`);
+                await js("localStorage.setItem('sbs.aiTest', JSON.stringify({ max: 0, prefer: ['webnn-cpu'] })); location.reload(); true");
+                await sleep(3000);
+                await waitFor("!!(window.__NH && window.__NH.state === 'title' && window.__NH_AI && window.__NH_AI.version)", 900000, 250);
+                info.second = await js(A);
+                await js("localStorage.removeItem('sbs.aiTest'); true");
+                const r = info.refused;
+                ok = ok && info.ml && info.first.engine === 'webnn' && info.first.cache === 'desktop app data folder' && info.first.made.length === 1 && info.first.failed === 0 && info.onDisk
+                    && r.badName === false && r.notKtx2 === false && r.badVersion === false && r.escape === 404 && r.readBack === 200 && info.second.cached >= 1;
+            }
+            return finish(ok && !problems.length, { edition: ed, info, problems });
+        }
         if (step === 'protocol') {
             await launcherLoaded();
             const urls = ['app://launcher/', 'app://launcher/launcher.js', 'app://mini/', 'app://mini/index.html', 'app://launcher/../main.js', 'app://launcher/%2e%2e/main.js', 'app://launcher/..%2fmain.js', 'app://mini/../preload.js', 'app://evil/', 'app://full/other.html', 'app://launcher/%2e%2e%2fgame%2fcsp.json'];

@@ -95,6 +95,8 @@ step('launcher');
 // The HD edition: listed first with its hint, reaches the title, and at High its pack streams in within its budget
 // (a 60-second self-drive, then four places of different kinds)
 if (hasHd) step('measure:hd:high:60', { SBS_TEST_TIMEOUT: '3000000' }, [], 3300);
+// (round 20: AI texture enhancement: WebNN in the app, the app-data cache and its checks)
+if (hasFull && !argv.includes('--skip-ai')) step('ai:full', { SBS_TEST_TIMEOUT: '3600000' }, [], 3700);
 const jit = step('jit');
 const jitless = step('jit', {}, ['--js-flags=--jitless']);
 const tokens = {};

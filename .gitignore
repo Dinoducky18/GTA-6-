@@ -14,3 +14,4 @@ web/assets/*
 web/dist/
 web/tools/__pycache__/
 web/test/shots/wip*
+web/tools/aiupscale/__pycache__/

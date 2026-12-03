@@ -1,5 +1,5 @@
 {
- "weights": "realesr-general-wdn-x4v3-2x",
+ "weights": "sbs-tex-sr2x-v1",
  "items": [
   {
    "name": "red_brick_diff",

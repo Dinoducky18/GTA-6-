@@ -30,6 +30,9 @@ export const AI = {
     initMs: 0, ms: 0, perMap: {}, bench: null, errors: [], startedAt: 0, finishedAt: 0, captured: 0, capturedBytes: 0,
 };
 let worker = null, serial = 0, cache = null, settingsRef = null, onReady = [], stopped = false;
+// (the tests: window.__NH_AI_TEST = { max: maps to make this session, prefer: [paths], cache: 'memory' })
+// (also localStorage 'sbs.aiTest', for the desktop app's tests, which cannot set a variable before the page runs)
+const TEST = (() => { try { return (typeof window !== 'undefined' && (window.__NH_AI_TEST || JSON.parse(localStorage.getItem('sbs.aiTest') || 'null'))) || {}; } catch (e) { return {}; } })();
 const pending = new Map();
 const sources = new Map();        // asset name -> Blob (the full build: copies taken while the start reads them)
 
@@ -161,7 +164,7 @@ export async function aiPlan(settings) {
     }
     AI.total = AI.jobs.length;
     if (!AI.total) { AI.reason = 'nothing to enhance'; return false; }
-    cache = desktopCache(AI.version) || idbCache(AI.version);
+    cache = TEST.cache === 'memory' ? null : (desktopCache(AI.version) || idbCache(AI.version));
     let have = [];
     try { if (cache && cache.probe) await cache.probe(); have = cache ? await cache.list() : []; }
     catch (e) { AI.errors.push(`cache: ${e.message || e}`); cache = null; }
@@ -289,7 +292,7 @@ export async function aiStart(needOrder) {
     if (!AI.on || stopped) return;
     if (AI.done >= AI.total) { AI.state = 'done'; return; }
     AI.state = 'starting'; AI.startedAt = performance.now();
-    try { await aiInitWorker(aiPrefer(settingsRef)); }
+    try { await aiInitWorker(TEST.prefer || aiPrefer(settingsRef)); }
     catch (e) { AI.state = 'error'; AI.errors.push(String(e.message || e)); return; }
     watchDuty();
     AI.state = 'running';
@@ -297,8 +300,11 @@ export async function aiStart(needOrder) {
         if (stopped) break;
         const todo = AI.jobs.filter((j) => j.state === 'todo');
         if (!todo.length) break;
+        if (TEST.max !== undefined && (AI.madeNow || 0) >= TEST.max) { AI.state = 'test limit'; return; }
         const order = needOrder ? needOrder() : [];
-        const rank = (j) => { const i = order.indexOf(j.use); return (i < 0 ? 1000 : i) * 4 + ({ col: 0, nor: 1, ar: 2 }[j.map] || 3); };
+        // (wanted near the camera first; else the most-seen classes first; colour before normal maps)
+        const cls = { hero: 0, hero2: 0, std: 1, minor: 2, x: 3 };
+        const rank = (j) => { const i = order.indexOf(j.use); return ((i < 0 ? 1000 : i) * 8 + (cls[j.cls] ?? 4)) * 4 + ({ col: 0, nor: 1, ar: 2 }[j.map] || 3); };
         todo.sort((a, b) => rank(a) - rank(b));
         await runJob(todo[0]);
     }
@@ -329,7 +335,7 @@ async function runJob(j) {
         const pm = AI.perMap[j.map] || (AI.perMap[j.map] = { n: 0, ms: 0, srMs: 0, encMs: 0 });
         pm.n++; pm.ms += performance.now() - t0; pm.srMs += r.t.sr; pm.encMs += r.t.encode;
         AI.ready.add(`${j.id}_${j.map}`);
-        AI.done++;
+        AI.done++; AI.madeNow = (AI.madeNow || 0) + 1;
         if (aiSetReady(j.id)) for (const fn of onReady) { try { fn(j.id); } catch (e) { /* a listener */ } }
     } catch (e) {
         j.state = 'failed'; AI.failed++; AI.done++;
