@@ -357,3 +357,14 @@ The rear and front of most cars changed visibly (body-coloured bumpers with a di
 ### 14.6 Honest assessment
 
 The near cars now have rounded, continuous highlights over the shoulders, bonnet and roof edges, body-coloured lower bumpers and layered lamps, and keep their soft shading, now baked by the game's own tool. Next to a modern big-budget game they still read as stylised: the remaining gap is the base shapes of the 160 models (proportions and surfacing are numbers in `carprofiles.js`), and the paint and reflection lighting, which belong to the render session `(Needs Discussion)`.
+
+
+## 15.0 Fix after pass 3: washed-out lower bumper corners
+
+| # | Item | What |
+| --- | --- | --- |
+| 15.1 | Symptom | In the side view (e.g. `compare/saloon.jpg`), the lower front and rear bumper corners rendered almost white or silver against the paint |
+| 15.2 | Cause | The pass-2 change (13.1.4) turned every downward-facing lower-bumper normal towards the end of the car, including the corners that face the side. Seen from beside the car, those faces then faced away from the viewer at a grazing angle and mirrored the bright sky and horizon (the reflection is strongest at grazing angles). The floored baked shade was not the cause |
+| 15.3 | Fix (`cardetail.js finishBody`) | Only the downward lean is taken out; each face keeps its own horizontal direction (a side corner still faces the side, the end face still faces the end). A face pointing almost straight down is leaned towards the end. The body-coloured end caps (13.1) are unchanged. The shading tables are unaffected (the bake sees the body before this step) |
+| 15.4 | Checked | Side, front and rear three-quarter, wheel and night views of all 10 classes (`compare/` regenerated) and the 17:30 street on the Full build (`golden/`) |
+| 15.5 | Tests | `r20models` **pass**; `carao` **pass** (480 of 480); `carbody` **pass**; `boot` on lite, Full, Light and Mini **pass** ×4 |

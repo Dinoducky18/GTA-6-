@@ -121,8 +121,13 @@ export function finishBody(m) {
                 col[i * 3] *= k; col[i * 3 + 1] *= k; col[i * 3 + 2] *= k; ao[i] = 150;
             }
             if (nor[i * 3 + 1] > -0.08) continue;
+            // (the downward lean taken out, the way the face looks kept: a side corner still faces the side. Turning
+            // these towards the end of the car made the side corners face away from a viewer beside the car and
+            // mirror the bright horizon, so they read silver against the paint)
             const w = 0.7 * Math.min(1, (top - y) / 0.12);
-            let x2 = nor[i * 3] * (1 - w), y2 = nor[i * 3 + 1] * (1 - w) + 0.05 * w, z2 = nor[i * 3 + 2] * (1 - w) + nz * w;
+            let x2 = nor[i * 3], y2 = nor[i * 3 + 1] * (1 - w), z2 = nor[i * 3 + 2];
+            const hz = Math.hypot(x2, z2);
+            if (hz < 0.2) z2 += nz * (0.2 - hz);       // facing almost straight down: lean it towards the end
             const l = Math.hypot(x2, y2, z2) || 1;
             nor[i * 3] = x2 / l; nor[i * 3 + 1] = y2 / l; nor[i * 3 + 2] = z2 / l;
         }
