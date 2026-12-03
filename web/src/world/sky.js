@@ -76,7 +76,7 @@ vec4 clouds(vec3 dir) {
     if (dir.y <= 0.01) return vec4(0.0);
     vec2 p = dir.xz / (dir.y + 0.12) * 1.1 + uWind * uTime * 0.006;
     // billows: the field read through a slow warp
-    vec2 wp = p + 0.55 * vec2(vnoise(p * 0.63 + 3.1), vnoise(p * 0.63 + 7.7)) - 0.27;
+    vec2 wp = uCloudQ > 0.5 ? p + 0.55 * vec2(vnoise(p * 0.63 + 3.1), vnoise(p * 0.63 + 7.7)) - 0.27 : p;      // (the warp: High and up)
     float n = cfbm(wp);
     float cov = mix(0.8, 1.22, uCloud);
     float d = smoothstep(1.0 - cov * 0.62, 1.0 - cov * 0.62 + 0.2, n);

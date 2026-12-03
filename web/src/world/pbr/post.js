@@ -415,12 +415,13 @@ export class Post {
     }
 
     // (round 20) aerial perspective and the golden-hour grade. LOOK20: the level's share of the look (Mini: none;
-    // Very low: the grade only; Low and Medium lighter versions). Everything here is numbers in the composite.
+    // Very low, Low and Medium: the grade only, at a lighter strength, and the warm haze of the fog (world/sky.js); the
+    // aerial perspective, a depth read per pixel, High and up). Everything here is numbers in the composite.
     look20(f, sky, w, e, gold) {
         const lvl = lvlOf(this.quality), L = MINI ? 0 : LOOK20[lvl] ?? 1, s = this.game.settings;
         const day = 1 - sky.night, clear = Math.max(0, 1 - w.fog * 3 - w.rain * 2 - w.overcast);
         const a = f.aerial;
-        a.k = lvl === 'verylow' || s.effects === 'reduced' ? 0 : L * (0.42 + 0.2 * gold) * day * (0.4 + 0.6 * clear);
+        a.k = !(lvl === 'high' || lvl === 'ultra' || lvl === 'hd') || s.effects === 'reduced' ? 0 : L * (0.42 + 0.2 * gold) * day * (0.4 + 0.6 * clear);
         // denser in a low sun, thinner at noon; begins further out at High and Ultra (their haze is lighter: world/sky.js)
         a.density = (0.00055 + 0.0005 * gold) * (1300 / Math.max(500, this.quality.drawDistance || 1300)) * (1 + 2 * w.fog);
         a.start = 60 + 40 * L;
