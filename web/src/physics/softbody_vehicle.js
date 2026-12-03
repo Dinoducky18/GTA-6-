@@ -223,8 +223,8 @@ export function softbodyVehicleLib(core) {
             // (round 20: a brace over two stations is long, thin stuff: it buckles at a share of the load of the rails)
             const xk = extra && extra.cross ? extra.cross : 1;
             // (round 20: a brace takes a set share of its lighter node's stiffness allowance, not an equal share with the
-            // cage's own beams: the cage keeps the stiffness it was tuned with; it bends for good at 1 % of strain)
-            if (extra && extra.share) return b.beam(a, c, { k: 0, share: extra.share * z.f / soft, yieldStrain: 0.01, breakStrain: 0.6, group: z.group, dup: !!extra.dup });
+            // cage's own beams: the cage keeps the stiffness it was tuned with; it bends for good at 2 % of strain: at 1 % the braces took a set from ordinary driving in the game, a few joules, and the car pulled 0.35 m to one side over 200 m)
+            if (extra && extra.share) return b.beam(a, c, { k: 0, share: extra.share * z.f / soft, yieldStrain: 0.02, breakStrain: 0.6, group: z.group, dup: !!extra.dup });
             return b.beam(a, c, { f: Math.min(1, (roof ? 0.6 : z.f) / soft), yieldForce: (roof ? 0.4 : z.y * (z.rank === 3 ? BRACED : 1)) * yieldUnit * xk, breakStrain: 0.6, group: z.group, dup: !!(extra && extra.dup) });
         };
         for (let k = 0; k < NZ; k++) for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
@@ -309,7 +309,7 @@ export function softbodyVehicleLib(core) {
         const unsprung = Math.max(10, Math.min(330, 0.027 * p.mass)) * (single ? 1.6 : 1);
         const s = p.wr / 0.33;
         const zeta = p.zeta || 0.42;
-        const susOpt = { f: 1, yieldStrain: 0.04, breakStrain: 0.3, group: 'suspension' };
+        const susOpt = { f: 1, yieldStrain: 0.02, breakStrain: 0.3, group: 'suspension' };
         // arms and tie rods bend under about twice the hardest driving load: a kerb or a crash
         // leaves the wheel out of line and the car pulling to one side
         const armOpt = { f: 1, yieldForce: 22000 * ms, breakStrain: 0.3, group: 'suspension' };
@@ -538,7 +538,7 @@ export function softbodyVehicleLib(core) {
                 const n = fnode(0, y, stZ[k], m);
                 const j0 = few ? 0 : Math.min(NY - 2, Math.floor(fr * (NY - 1)));
                 // (its beams share out most of the node's own allowance: it is the lighter end of each)
-                const o = { k: 0, share: 0.1 * z.f / ((few ? NY : 2) * NX + 2) / soft, damp: 4, yieldStrain: 0.01, breakStrain: 0.6, group: z.group };
+                const o = { k: 0, share: 0.05 * z.f / ((few ? NY : 2) * NX + 2) / soft, damp: 4, yieldStrain: 0.02, breakStrain: 0.6, group: z.group };
                 for (let j = j0; j < (few ? NY : j0 + 2); j++) for (let i = 0; i < NX; i++) b.beam(n, cg(i, j, k), o);
                 if (under.has(k)) b.beam(n, under.get(k), o);
                 under.set(k, n);
@@ -548,7 +548,7 @@ export function softbodyVehicleLib(core) {
         // ---- round 20: exactly BUDGET.beams beams. The braces, in the order they are taken; each entry is a
         // left and right pair (or a set that is its own mirror image), so the body stays the same on both sides.
         {
-            const braces = [], LONG_BRACE = { share: 0.004 };
+            const braces = [], LONG_BRACE = { share: 0.002 };
             // 1. shear: the four diagonals through each cell of the cage (two mirrored pairs a cell)
             for (let k = 0; k + 1 < NZ; k++) for (let j = 0; j + 1 < NY; j++) {
                 braces.push([[cg(0, j, k), cg(1, j + 1, k + 1), k, k + 1], [cg(1, j, k), cg(0, j + 1, k + 1), k, k + 1]]);
@@ -567,7 +567,7 @@ export function softbodyVehicleLib(core) {
             let missing = BUDGET.beams - b.beams.length;
             if (missing < 0) throw new Error(p.type + ': ' + b.beams.length + ' beams before the braces, over the budget of ' + BUDGET.beams);
             // an odd count: one more cross-member on the floor at the middle station (it is its own mirror image)
-            if (missing % 2) { const k = NZ >> 1; cageBeam(cg(0, 0, k), cg(1, 0, k), k, k, { share: 0.004, dup: true }); missing--; }
+            if (missing % 2) { const k = NZ >> 1; cageBeam(cg(0, 0, k), cg(1, 0, k), k, k, { share: 0.002, dup: true }); missing--; }
             // taken evenly along the body: within a tier every `stride`-th pair, so that a tier that is only partly
             // needed is not all at the tail
             const take = (from, to) => {

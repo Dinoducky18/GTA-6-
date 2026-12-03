@@ -150,4 +150,17 @@ class Prebuild {
 }
 
 export const prebuild = new Prebuild();
+
+// Round 20 (drive): a car that is about to become a physics car (a traffic car the player is closing on, a parked
+// car about to be hit). Its full body is asked for in the worker now, at the head of the queue, so that waking it
+// finds the body there: with it a physics car is made in 3 to 12 ms, without it the body was grown in the frame of
+// the contact, 98 to 174 ms measured. what: a kind ('saloon'), or anything with a .kind (a traffic agent, a parked
+// car, a Car). Returns true when the body is ready. Cheap to call every frame for the same car; the 26 most
+// recently asked-for bodies are kept (vehicles/carbody.js KEEP_FULL). Also on the game: game.prewake(what).
+const PREWAKE = { whole: false, urgent: true };
+export function prewake(what) {
+    const kind = typeof what === 'string' ? what : what && what.kind;
+    if (!kind) return false;
+    return prebuild.want(kind === 'police' ? 'police' : kind, 0, PREWAKE);
+}
 threads.add('car bodies', () => ({ mode: prebuild.worker && prebuild.ready ? 'worker' : 'main', built: prebuild.done, onMain: prebuild.syncBuilds, mainMs: Math.round(prebuild.syncMs) }));

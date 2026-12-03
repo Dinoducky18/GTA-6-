@@ -41,7 +41,7 @@ import { Loadout } from './loadout.js';
 import { GunShop } from './gunshop.js';
 import { BodyShop } from './bodyshop.js';
 import { prewarmCars } from '../vehicles/carinst.js';
-import { prebuild } from '../vehicles/carprebuild.js';
+import { prebuild, prewake } from '../vehicles/carprebuild.js';
 import { Range } from './range.js';
 import { installBuildings } from './buildings.js';      // walk-in buildings, shops and destruction
 import { installVenues } from './venues.js';            // bars, clubs, gyms, bowling alleys, arcades and cinemas as rooms
@@ -687,6 +687,19 @@ export class Game {
         return { x, z, y: plan.edgeHeight(e, tt), yaw: Math.atan2(dx, dz) };
     }
 
+    // Round 20 (drive): see vehicles/carprebuild.js prewake(). For whoever knows a car is about to be woken into
+    // physics (the traffic, a second or two before a likely contact): game.prewake(agent) or game.prewake('saloon').
+    prewake(what) { return prewake(what); }
+    // ... and the game's own standing share of it: every third of a second, the kinds of the traffic and parked cars
+    // within reach of the player's car (further the faster it goes) are asked for, nearest kinds first by the order
+    // of the list. Nothing is made here: the worker grows what is missing.
+    prewakeNear() {
+        const v = this.mode === 'drive' ? this.vehicle : null;
+        if (!v || !v.pos) return;
+        const reach = 70 + (v.speed || 0) * 3, r2 = reach * reach, x = v.pos.x, z = v.pos.z;
+        const ag = this.traffic && this.traffic.agents;
+        if (ag) for (let i = 0; i < ag.length; i++) { const a = ag[i], dx = a.x - x, dz = a.z - z; if (dx * dx + dz * dz < r2) prewake(a.kind); }
+    }
     spawnCar(kind, x, z, yaw, opts = {}) {
         // (the car materials the game was started with: a physical car on a game started on
         // Low would compile its programs on the road; game.applySettings never changes this)
@@ -1393,6 +1406,7 @@ export class Game {
         }
         // SOFT-BODY HOOK (optional, off unless settings.softBody): see web/src/physics/softbody_game.js
         pt = P.lap('controls', pt);
+        if ((this.stats.frames % 20) === 7) this.prewakeNear();      // (round 20: bodies of the cars ahead, grown in the worker before they are needed)
         softbodyFrame(this, dt);
         pt = P.lap('soft body', pt);
         // physics at a fixed rate
