@@ -162,8 +162,9 @@ try {
         const minor = [], major = [];
         for (const e of ev) {
             if (e.ph !== 'X' || !e.dur) continue;
-            if (e.name === 'MinorGC' || e.name === 'V8.GC_SCAVENGER' || e.name === 'V8.GCScavenger') minor.push(e.dur / 1000);
-            else if (e.name === 'MajorGC' || e.name === 'V8.GCCompactor' || e.name === 'V8.GC_MARK_COMPACTOR' || e.name === 'V8.GCFinalizeMC' || e.name === 'V8.GCIncrementalMarkingFinalize') major.push(e.dur / 1000);
+            // (one name each: the trace reports the same collection again under V8.GCScavenger, V8.GC_MARK_COMPACTOR and others)
+            if (e.name === 'MinorGC') minor.push(e.dur / 1000);
+            else if (e.name === 'MajorGC') major.push(e.dur / 1000);
         }
         const sum = (a) => a.reduce((x, y) => x + y, 0), mx = (a) => a.reduce((x, y) => Math.max(x, y), 0);
         out.gc = { minor: minor.length, minorMs: +sum(minor).toFixed(1), minorWorst: +mx(minor).toFixed(1), major: major.length, majorMs: +sum(major).toFixed(1), majorWorst: +mx(major).toFixed(1), over5: minor.concat(major).filter((x) => x > 5).length, over16: minor.concat(major).filter((x) => x > 16.7).length };
