@@ -23,6 +23,12 @@ export function softbodyVehicleLib(core) {
     // the belt line, the roof or top) and six stations along: the bumper faces, the wheel arches and
     // the pillars. Panels, bumpers and the engine are three nodes each, and the steering moves the
     // tie rods' length instead of rack nodes; the spring's top is the cage node over the arch.
+    // Round 20: every vehicle has exactly BUDGET.nodes nodes and BUDGET.beams beams. A type with fewer
+    // fittings (a van has two doors, a bus no bonnet) has more stations along its body instead, so the
+    // nodes are spread evenly over its real length; what is still missing after that are bulkhead
+    // nodes on the centre line (internal braces). The beams are made up to the count from a list of
+    // braces in a fixed order: the diagonals through each cell of the cage (shear), then diagonals over
+    // two stations on the sides, the floor and the roof, always a left and right pair together.
     const NX = 2, NY = 3;                    // cage lattice: across, up (the length is the type's stations)
     const FRAC = [0, 0.62, 1];               // heights of the three layers between floor and top
     const BUDGET = { nodes: 100, beams: 600 };
@@ -65,28 +71,28 @@ export function softbodyVehicleLib(core) {
         },
         van: {
             L: 5.5, W: 2.05, H: 2.5, axleT: [0.2, 0.8], track: 1.74, mass: 2350, front: 0.52, bottom: 0.44, wr: 0.38, tw: 0.25, roofK: 0.93,
-            stations: [0, 0.2, 0.44, 0.64, 0.8, 1], zones: 'rbbcf', doors: [[3, 4]], bonnet: [4, 5], boot: 'gate',
+            stations: [0, 0.2, 0.33, 0.47, 0.64, 0.8, 1], zones: 'rbbbcf', doors: [[4, 5]], bonnet: [5, 6], boot: 'gate',
             top: [[0, 2.4], [0.02, 2.5], [0.74, 2.5], [0.8, 2.3], [0.885, 1.46], [0.97, 1.22], [1, 1.1]],
             engine: 'front', power: 138000, torque: 375, redline: 4800, idle: 750, gears: [4.6, 2.7, 1.7, 1.25, 1.0, 0.78], final: 3.7, drive: 'R',
             grip: 0.92, brake: 0.9, drag: 1.6, downforce: 0.2, rideHz: 1.5, bump: 0.10, droop: 0.12,
         },
         truck: {
             L: 7.6, W: 2.4, H: 3.1, axleT: [0.22, 0.86], track: 1.95, mass: 7500, front: 0.42, bottom: 0.70, wr: 0.50, tw: 0.32, roofK: 0.96,
-            stations: [0, 0.22, 0.48, 0.72, 0.86, 1], zones: 'bbbcf', doors: [[3, 4]], bonnet: null, boot: 'gate',
+            stations: [0, 0.22, 0.39, 0.56, 0.72, 0.86, 1], zones: 'bbbbcf', doors: [[4, 5]], bonnet: null, boot: 'gate',
             top: [[0, 3.0], [0.72, 3.1], [0.74, 2.75], [0.95, 2.7], [1, 2.2]],
             engine: 'front', power: 210000, torque: 1100, redline: 2800, idle: 600, gears: [6.8, 4.0, 2.6, 1.8, 1.3, 1.0, 0.78], final: 4.4, drive: 'R',
             grip: 0.85, brake: 0.8, drag: 3.6, downforce: 0, rideHz: 1.7, bump: 0.10, droop: 0.12, crush: 0.6,
         },
         bus: {
             L: 11.0, W: 2.5, H: 3.1, axleT: [0.26, 0.82], track: 2.05, mass: 11500, front: 0.38, bottom: 0.45, wr: 0.50, tw: 0.32, roofK: 0.96,
-            stations: [0, 0.26, 0.48, 0.68, 0.82, 1], zones: 'rbbbf', doors: [[4, 5]], bonnet: null, boot: null,
+            stations: [0, 0.26, 0.4, 0.54, 0.68, 0.82, 1], zones: 'rbbbbf', doors: [[5, 6]], bonnet: null, boot: null,
             top: [[0, 2.9], [0.03, 3.1], [0.96, 3.1], [1, 2.8]],
             engine: 'rear', power: 220000, torque: 1200, redline: 2600, idle: 600, gears: [6.3, 3.5, 2.1, 1.45, 1.0, 0.75], final: 5.0, drive: 'R',
             grip: 0.82, brake: 0.75, drag: 4.2, downforce: 0, rideHz: 1.5, bump: 0.10, droop: 0.12, crush: 0.5,
         },
         sports: {
             L: 4.78, W: 1.9, H: 1.35, axleT: [0.2, 0.79], track: 1.6, mass: 1700, front: 0.53, bottom: 0.26, wr: 0.35, tw: 0.27, roofK: 0.76,
-            stations: [0, 0.2, 0.44, 0.65, 0.79, 1], zones: 'rccgf', doors: [[2, 3]], bonnet: [3, 5], boot: 'lid',
+            stations: [0, 0.2, 0.44, 0.55, 0.65, 0.79, 1], zones: 'rcccgf', doors: [[2, 4]], bonnet: [4, 6], boot: 'lid',
             top: [[0, 0.9], [0.12, 1.0], [0.19, 1.05], [0.32, 1.3], [0.42, 1.35], [0.55, 1.34], [0.66, 1.0], [0.93, 0.86], [1, 0.72]],
             engine: 'front', power: 339000, torque: 617, redline: 6500, idle: 750, gears: [2.97, 2.07, 1.43, 1.0, 0.71, 0.57], final: 3.73, drive: 'R', lsd: 0.35,
             grip: 1.05, brake: 1.08, drag: 0.62, downforce: 0.45, rideHz: 1.9, bump: 0.065, droop: 0.075, zeta: 0.5,
@@ -199,6 +205,8 @@ export function softbodyVehicleLib(core) {
             }
         }
         const nCage = NX * NY * NZ;
+        // (round 20: with the braces beside them the cabin's own beams bend at a little less load, so that a hard crash still reaches it)
+        const BRACED = 0.85;
         const cageBeam = (a, c, ka, kb, extra) => {
             let z;
             if (ka === kb) {
@@ -212,8 +220,12 @@ export function softbodyVehicleLib(core) {
             // over leaves its mark on them
             const ja = Math.floor(a / NX) % NY, jc = Math.floor(c / NX) % NY;
             const roof = z.rank === 3 && (ja === NY - 1 || jc === NY - 1);
+            // (round 20: a brace over two stations is long, thin stuff: it buckles at a share of the load of the rails)
             const xk = extra && extra.cross ? extra.cross : 1;
-            b.beam(a, c, { f: Math.min(1, (roof ? 0.6 : z.f) / soft), yieldForce: (roof ? 0.4 : z.y) * yieldUnit * xk, breakStrain: 0.6, group: z.group });
+            // (round 20: a brace takes a set share of its lighter node's stiffness allowance, not an equal share with the
+            // cage's own beams: the cage keeps the stiffness it was tuned with; it bends for good at 1 % of strain)
+            if (extra && extra.share) return b.beam(a, c, { k: 0, share: extra.share * z.f / soft, yieldStrain: 0.01, breakStrain: 0.6, group: z.group, dup: !!extra.dup });
+            return b.beam(a, c, { f: Math.min(1, (roof ? 0.6 : z.f) / soft), yieldForce: (roof ? 0.4 : z.y * (z.rank === 3 ? BRACED : 1)) * yieldUnit * xk, breakStrain: 0.6, group: z.group, dup: !!(extra && extra.dup) });
         };
         for (let k = 0; k < NZ; k++) for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
             const a = cg(i, j, k);
@@ -225,10 +237,7 @@ export function softbodyVehicleLib(core) {
             if (i + 1 < NX && j + 1 < NY) { cageBeam(a, cg(i + 1, j + 1, k), k, k); cageBeam(cg(i + 1, j, k), cg(i, j + 1, k), k, k); }
             if (i + 1 < NX && k + 1 < NZ) { cageBeam(a, cg(i + 1, j, k + 1), k, k + 1); cageBeam(cg(i + 1, j, k), cg(i, j, k + 1), k, k + 1); }
             if (j + 1 < NY && k + 1 < NZ) { cageBeam(a, cg(i, j + 1, k + 1), k, k + 1); cageBeam(cg(i, j + 1, k), cg(i, j, k + 1), k, k + 1); }
-            if (i + 1 < NX && j + 1 < NY && k + 1 < NZ) {
-                cageBeam(a, cg(i + 1, j + 1, k + 1), k, k + 1); cageBeam(cg(i + 1, j, k), cg(i, j + 1, k + 1), k, k + 1);
-                cageBeam(cg(i, j + 1, k), cg(i + 1, j, k + 1), k, k + 1); cageBeam(cg(i + 1, j + 1, k), cg(i, j, k + 1), k, k + 1);
-            }
+            // (round 20: the four diagonals through the cell are the first of the braces, see below)
             // rails, sills and roof rails run on past one station (bending stiffness)
             if (k + 2 < NZ) cageBeam(a, cg(i, j, k + 2), k, k + 2);
             if (single) {
@@ -502,6 +511,77 @@ export function softbodyVehicleLib(core) {
             }
         }
 
+        // ---- round 20: exactly BUDGET.nodes nodes. What is missing are bulkheads: a node on the centre line
+        // in the middle of a station's ring, braced to the six nodes of the ring (an internal brace: a seat
+        // cross-member, a cargo bulkhead), at stations spread evenly along the body, the ends last.
+        const hubs = [];
+        {
+            const missing = BUDGET.nodes - b.nodes.length;
+            if (missing < 0) throw new Error(p.type + ': ' + b.nodes.length + ' nodes, over the budget of ' + BUDGET.nodes);
+            const order = [];
+            for (let k = 1; k < NZ - 1; k++) order.push(k);
+            // (the middle of the body first, then outwards by turns)
+            order.sort((u, v) => Math.abs(u - (NZ - 1) / 2) - Math.abs(v - (NZ - 1) / 2) || u - v);
+            order.push(0, NZ - 1);
+            // (many of them, a motorbike: several up each station, the vehicle's own centre plane, each braced to the
+            // two layers of the ring nearest to it and to the one under it)
+            const laps = Math.ceil(missing / order.length), few = missing <= 12;
+            // (not lighter than 2.5 kg, or a motorbike's balance is upset; and the cage keeps a quarter of the vehicle's mass)
+            let fixedNow = 0; for (const n of fixedMass) fixedNow += b.nodes[n].m;
+            const m = Math.min(Math.max(2.5, Math.min(0.012 * p.mass, 0.1 * p.mass / Math.max(1, missing))), Math.max(0.5, (0.74 * p.mass - fixedNow) / Math.max(1, missing)));
+            const under = new Map();
+            for (let q = 0; q < missing; q++) {
+                const k = order[q % order.length], lap = Math.floor(q / order.length);
+                const z = zoneOfCell(Math.min(NZ - 2, k));
+                const fr = (lap + 1) / (laps + 1);
+                const y = yOf(0, k) + (yOf(NY - 1, k) - yOf(0, k)) * fr;
+                const n = fnode(0, y, stZ[k], m);
+                const j0 = few ? 0 : Math.min(NY - 2, Math.floor(fr * (NY - 1)));
+                // (its beams share out most of the node's own allowance: it is the lighter end of each)
+                const o = { k: 0, share: 0.1 * z.f / ((few ? NY : 2) * NX + 2) / soft, damp: 4, yieldStrain: 0.01, breakStrain: 0.6, group: z.group };
+                for (let j = j0; j < (few ? NY : j0 + 2); j++) for (let i = 0; i < NX; i++) b.beam(n, cg(i, j, k), o);
+                if (under.has(k)) b.beam(n, under.get(k), o);
+                under.set(k, n);
+                hubs.push(n);
+            }
+        }
+        // ---- round 20: exactly BUDGET.beams beams. The braces, in the order they are taken; each entry is a
+        // left and right pair (or a set that is its own mirror image), so the body stays the same on both sides.
+        {
+            const braces = [], LONG_BRACE = { share: 0.004 };
+            // 1. shear: the four diagonals through each cell of the cage (two mirrored pairs a cell)
+            for (let k = 0; k + 1 < NZ; k++) for (let j = 0; j + 1 < NY; j++) {
+                braces.push([[cg(0, j, k), cg(1, j + 1, k + 1), k, k + 1], [cg(1, j, k), cg(0, j + 1, k + 1), k, k + 1]]);
+                braces.push([[cg(0, j + 1, k), cg(1, j, k + 1), k, k + 1], [cg(1, j + 1, k), cg(0, j, k + 1), k, k + 1]]);
+            }
+            const tier1 = braces.length;
+            // 2. surface: diagonals over two stations on both sides (the sills to the belt line, the belt line to the roof)
+            for (let k = 0; k + 2 < NZ; k++) for (let j = 0; j + 1 < NY; j++) {
+                braces.push([[cg(0, j, k), cg(0, j + 1, k + 2), k, k + 2], [cg(1, j, k), cg(1, j + 1, k + 2), k, k + 2]]);
+                braces.push([[cg(0, j + 1, k), cg(0, j, k + 2), k, k + 2], [cg(1, j + 1, k), cg(1, j, k + 2), k, k + 2]]);
+            }
+            // 3. the floor, the belt line and the roof: diagonals across the body over two stations
+            for (let k = 0; k + 2 < NZ; k++) for (const j of [0, NY - 1, 1]) braces.push([[cg(0, j, k), cg(1, j, k + 2), k, k + 2], [cg(1, j, k), cg(0, j, k + 2), k, k + 2]]);
+            // 4. internal: from the floor of one side to the roof of the other in each station's ring
+            for (let k = 0; k < NZ; k++) braces.push([[cg(0, 0, k), cg(1, NY - 1, k), k, k], [cg(1, 0, k), cg(0, NY - 1, k), k, k]]);
+            let missing = BUDGET.beams - b.beams.length;
+            if (missing < 0) throw new Error(p.type + ': ' + b.beams.length + ' beams before the braces, over the budget of ' + BUDGET.beams);
+            // an odd count: one more cross-member on the floor at the middle station (it is its own mirror image)
+            if (missing % 2) { const k = NZ >> 1; cageBeam(cg(0, 0, k), cg(1, 0, k), k, k, { share: 0.004, dup: true }); missing--; }
+            // taken evenly along the body: within a tier every `stride`-th pair, so that a tier that is only partly
+            // needed is not all at the tail
+            const take = (from, to) => {
+                const n = to - from, want = Math.min(n, missing >> 1);
+                for (let q = 0; q < want; q++) {
+                    const e = braces[from + Math.min(n - 1, Math.floor((q + 0.5) * n / want))];
+                    for (const [a, c, ka, kb] of e) if (cageBeam(a, c, ka, kb, from ? LONG_BRACE : null) >= 0) missing--;
+                }
+            };
+            take(0, tier1);
+            if (missing > 0) take(tier1, braces.length);
+            if (missing !== 0) throw new Error(p.type + ': ' + (BUDGET.beams - missing) + ' beams, want ' + BUDGET.beams);
+        }
+
         // ---- masses: what is left after the fixed parts is shared over the cage, sloped along
         // the length so the weight on the front axle comes out as asked
         let mFixed = 0, zFixed = 0;
@@ -526,6 +606,8 @@ export function softbodyVehicleLib(core) {
         }
         for (const q of b.nodes) yTot += q.m * q.y;
 
+        // (round 20) the braces' stiffness, now that the masses are known: a share of what the stability rule allows the lighter node
+        for (const q of b.beams) if (q.share) { q.k = q.share * core.stiffnessLimit(Math.min(b.nodes[q.a].m, b.nodes[q.b].m), h); q.c = (q.damp || 2) * BETA * q.k; delete q.share; }
         const body = b.build(h);
         // ---- what the vehicle needs to find things again
         const firstC = p.zones.indexOf('c') >= 0 ? p.zones.indexOf('c') : Math.floor((NZ - 1) / 3);
@@ -548,7 +630,7 @@ export function softbodyVehicleLib(core) {
                 const a = b.nodes[q.node], c = b.nodes[q.anchor];
                 return { beam: q.beam, dx: a.x - c.x, dy: a.y - c.y, dz: a.z - c.z };
             }),
-            eng: Int32Array.from(eng),
+            eng: Int32Array.from(eng), hubs: Int32Array.from(hubs),
             parts: parts.map((q) => ({ name: q.name, nodes: Int32Array.from(q.nodes), hinge: gid(q.hinge), latch: q.latch ? gid(q.latch) : -1 })),
             mass: mTot, frontShare: 0.5 + (zTot / mTot) / wb, cgH: yTot / mTot, wheelbase: wb, unsprung, engMass,
             single,
