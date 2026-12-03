@@ -60,6 +60,9 @@ export function packModel(m, whole) {
         const attrs = {};
         for (const [k, a] of Object.entries(g.attributes)) { attrs[k] = { array: a.array, itemSize: a.itemSize }; transfer.push(a.array.buffer); }
         const e = { attrs, index: g.index ? g.index.array : null, skinVerts: g.userData.skinVerts, sphere: sphereOf(g) };
+        // (round 20: a panel's welding goes with it, like the shell's: carparts.js smoothSkin found it missing at the
+        // first crash of a model and worked it out there, for every panel, in one frame: 20 to 55 ms)
+        if (m.lod === 0 && g.userData.skinVerts && !g.index) { const wd = weldOf(g.attributes.position.array, g.userData.skinVerts); e.weld = wd.weld; e.weldCount = wd.count; transfer.push(wd.weld.buffer); }
         if (g.index) transfer.push(g.index.array.buffer);
         geos.push(e);
         return geos.length - 1;
@@ -84,6 +87,7 @@ export function unpackModel(data) {
         for (const [k, a] of Object.entries(e.attrs)) g.setAttribute(k, new THREE.BufferAttribute(a.array, a.itemSize));
         if (e.index) g.setIndex(new THREE.BufferAttribute(e.index, 1));
         if (e.skinVerts !== undefined) g.userData.skinVerts = e.skinVerts;
+        if (e.weld) { g.userData.weld = e.weld; g.userData.weldN = new Float32Array(e.weldCount * 3); }
         g.boundingSphere = new THREE.Sphere(new THREE.Vector3(e.sphere[0], e.sphere[1], e.sphere[2]), e.sphere[3]);
         return g;
     });

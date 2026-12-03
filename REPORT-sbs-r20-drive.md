@@ -5,8 +5,8 @@
 | Piece | Five points from the owner: stutter while driving, ground that is not drawn, soft bodies of exactly 100 nodes and 600 beams, vehicle physics off the main thread, and the game eating processor and memory in the background |
 | Branch | `sbs-r20-drive-f` (based on `main`, commit `2b0757c`) |
 | Test machine | No graphics card (Chromium draws in software), 4 processor threads, shared and noisy. Times are slow in absolute terms; what can be compared is before and after with the same script on the same machine |
-| Time box | About 7 hours, then a second pass of about 5 hours on points 1 and 2 at the parent session's request |
-| Overall status | **Point 3 done and tested** (every vehicle: exactly 100 nodes, 600 beams). **Point 5 done and measured** in the browser (hidden: no frames, processor from about 180-240 % to 12 %); the desktop app's part is written but **not run** here. **Point 4 mostly in place already, completed and packaged** (the player's car has run in a worker since earlier rounds; this round: a reusable worker module, the Mini edition on the worker too; the cheap model of far cars stays on the main thread). **Point 2: one real fault found and fixed** (the road under the car missing for up to 20 frames after a fast travel), roads streamed first, nothing else reproduced at High, Ultra, 324 km/h or from a helicopter's height. **Point 1: improved, not cured**: frames over 16.7 ms down by about a quarter (29 → 21 at Medium, 34 → 20 at High), the largest cause of garbage removed (1.4 MB a frame after a knock); the target of under 50 KB of garbage a frame was not reached (section 5.0). Open items are flagged `(Needs Discussion)` and listed in section 12.0 |
+| Time box | About 7 hours, then a second pass of about 5 hours on points 1 and 2 and a third of about 3 hours on the garbage, at the parent session's request |
+| Overall status | **Point 3 done and tested** (every vehicle: exactly 100 nodes, 600 beams). **Point 5 done and measured** in the browser (hidden: no frames, processor from about 180-240 % to 12 %); the desktop app's part is written but **not run** here. **Point 4 mostly in place already, completed and packaged** (the player's car has run in a worker since earlier rounds; this round: a reusable worker module, the Mini edition on the worker too; the cheap model of far cars stays on the main thread). **Point 2: one real fault found and fixed** (the road under the car missing for up to 20 frames after a fast travel), roads streamed first, nothing else reproduced at High, Ultra, 324 km/h or from a helicopter's height. **Point 1: improved, not cured**: at Medium the 99th percentile went from 17.1 to 14.0 ms, frames over 16.7 ms from 29 to 16, frames over 33 ms from 6 to 0, and no frame over 50 ms is left in three runs; the largest cause of garbage is removed (1.4 MB a frame after a knock); garbage on a drive is at about 555 KB a frame, so the target of under 50 KB was not reached (sections 5.4 and 5.5). Open items are flagged `(Needs Discussion)` and listed in section 12.0 |
 
 ---
 
@@ -111,6 +111,36 @@
 | 5.4.14 | The 1.4 MB of 5.2.1 does not show in 5.4.1-5.4.7: the scripted car mends itself and rarely carries a loose panel. A player who drives on after a knock had it all the time; that case is 5.4.9 |
 | 5.4.15 | The desktop app already runs with a young generation four times the browser's (64 MB), so it collects about a quarter as often; in a browser tab that cannot be set |
 | 5.4.16 | Not done: crash effects pooled and pre-built (`CarFx` and `crash` still take 9-25 ms in the frame of a hard crash), the body's fold and normals in the worker, window glass `(Needs Discussion)` |
+
+### 5.5 Third pass: the garbage in the systems this session owns
+
+| # | System | What made the garbage | Change | Measured |
+| --- | --- | --- | --- | --- |
+| 5.5.1 | Weather's ground grid (`world/weather/sim.js`) | Three things, found with a small harness outside the game (seconds a try): fronts, showers, storms, fog and dust were each a different shape of object, so every number read from one made a new number object; the helpers `sstep`, `clamp`, `lerp` and the noise were called some twenty times a place, more than the engine compiles into one caller; the place and its height were handed over as arguments | Every weather system is one shape of object with every field from the start; the helpers are written out inside the sampler; the noise and the sampler take their arguments from a typed array | **656 → 5 bytes a place sampled** in the harness (91 places a row). `weather.test.mjs`: 0 failures, and 21 % faster (2,649 → 2,084 ms for 48 game hours). In the game's profile the grid's rows fell from 27 to about 16 KB a frame with the weather held at "clear" (the test's setting) |
+| 5.5.2 | Minimap (`ui/maps.js`, `game/game.js`) | The place of every blip was read from the blip at every draw; the blips are objects of many shapes made afresh by a dozen systems ten times a second | Blip places worked out into a typed array when the blips change; no two-number array a frame; blips gathered six times a second, not ten | Minimap drawing 15 → under 3 KB a frame; blips 17 → 12 KB |
+| 5.5.3 | Streaming, roads (`world/roads.js`) | A chunk's road vertices were pushed number by number into four plain arrays, thrown away with every chunk; two small arrays made for every quad | Typed arrays kept in a pool of builders and used again | Attaching a chunk's silhouette 27 → 9.5 KB a frame |
+| 5.5.4 | Crash skin (`vehicles/cage.js`) | Not found. Two calls that box numbers were removed (`Number.isFinite`, `hypot` per cage node) | — | Still about 22-33 KB a frame while a soft car is being reshaped `(Needs Discussion)` |
+| 5.5.5 | A model's first crash (`vehicles/carpack.js`) | The welding of every panel's vertices was worked out in the frame of the first crash of a model: 20 to 55 ms ("car bodies: skin" in the worst frames) | The panels' welding now comes with the body from the worker, like the shell's | "car bodies: skin" no longer among the frames over 33 ms in the last three runs |
+| 5.5.6 | `Math.hypot` | Checked: the browser's own allocates 80 to 105 bytes a call, and the game calls it in 884 places; but an earlier round had already replaced it at start-up with a function that allocates nothing (`core/fastmath.js`). No change needed on the page; the workers still use the browser's own | — | — |
+| 5.5.7 | Not done | Crash effects pooled and pre-built, the body's fold and normals in the worker, window glass: not started, no time `(Needs Discussion)` | — | — |
+
+| # | Figure (45 s, Medium, lite, 3 runs each) | Before the round | After the second pass | **After the third pass** |
+| --- | --- | --- | --- | --- |
+| 5.5.8 | 99th percentile of script time, median of runs | 17.1 ms (14.5 / 17.1 / 19.4) | 15.1 ms (14.3 / 15.1 / 16.0) | **14.0 ms** (12.3 / 14.0 / 16.9) |
+| 5.5.9 | Frames over 16.7 ms | 29 (21 / 29 / 42) | 21 (19 / 21 / 23) | **16** (9 / 16 / 29) |
+| 5.5.10 | Frames over 33 ms | 6 (2 / 6 / 8) | 2 (2 / 2 / 4) | **0** (0 / 0 / 1) |
+| 5.5.11 | Frames over 50 ms | 0 / 2 / 2 | 0 / 1 / 0 | **0 / 0 / 0** |
+| 5.5.12 | Worst frame | 49 / 57 / 75 ms | 42 / 56 / 49 ms | **32 / 29 / 38 ms** |
+| 5.5.13 | Garbage a frame on the scripted drive (profile, picture drawn every 60th frame) | about 710 KB | about 710 KB | **about 555 KB** |
+| 5.5.14 | Small collections in 45 s / time in them | about 175 / about 240 ms | about 175 / about 260 ms | 148-179 / 213-286 ms |
+| 5.5.15 | Large pauses in 45 s / the longest | about 15 / 13-28 ms | about 15 / 13-26 ms | 13-15 / 17-32 ms |
+
+| # | Reading the table |
+| --- | --- |
+| 5.5.16 | The tail is where it shows: no frame over 50 ms in three runs, the worst frame 29-38 ms (was 49-75), frames over 33 ms from 6 to 0. The count over 16.7 ms still varies a great deal from run to run (9 to 29) |
+| 5.5.17 | **Garbage is at about 555 KB a frame, not under 50.** The collections did not become fewer: the browser sizes its young generation to the rate, so 20 % less garbage is not 20 % fewer pauses. What is left by part: townsfolk 70 KB and traffic about 107 KB (both with `sbs-r20-ai-f` now), the crash skin 33, the instance fields' refresh 21, the interiors' work 24, the weather grid 16, blips 12, the building kit 11, car-to-car checks 18 `(Needs Discussion)` |
+| 5.5.18 | A lesson for every system, measured here: **objects of one kind must have one shape.** Where a list holds objects with different sets of fields (weather systems, blips, and very likely traffic agents and townsfolk), every fractional number read from them is a new object. Giving them all the same fields in the same order removed 99 % of the weather sampler's garbage without changing a single formula |
+| 5.5.19 | For `sbs-r20-ai-f`: a traffic car woken into physics still took 30 ms and once 167 ms in one frame in these runs (its body grown on the main thread at the moment of contact), the worst single frame measured. The pre-growing added in the second pass (`ai/traffic.js`) did not prevent it; that file is theirs from here |
 
 ## 6.0 Point 2: ground that is not drawn
 
@@ -238,6 +268,9 @@
 | 10.6.1 | `mini.mjs` on the Mini build | **Passed** |
 | 10.6.2 | `reload.mjs`, `minigun.mjs` (lite) | **Passed** |
 | 10.6.3 | `firstdrive.mjs` (lite, Low, 30 s a phase) | Ran, no page error: first drive 613 frames, 4 over 50 ms, 1 over 100 ms (worst 115 ms), 0 new shader programs; warm drive 720 frames, 0 over 50 ms (worst 37 ms) |
+| 10.6.5 | `weather.test.mjs` | **Passed** (0 failures) after the change to the weather sampler |
+| 10.6.6 | `carbody.test.mjs`, `crumple.test.mjs` | **Could not run** here: they need the `three` package for Node, which is not installed in this container (the same before this round's changes) `(Needs Discussion)` |
+| 10.6.7 | After the third pass, on the final build: `ground_holes.mjs` (Medium, with fast travel), `reload.mjs`, `boot.mjs` (lite), `softbody.test.mjs` | **Passed**. `firstdrive`, `minigun`, `mini`, `background` and the boots of Full, Light and Mini were last run before the third pass |
 | 10.6.4 | `softbody.test.mjs`, `softbody_budget.test.mjs`, `background.mjs`, `boot.mjs` × 3 and `mini.mjs` again on the final build | **Passed** |
 | 10.7 | Desktop tests (`desktop/test/run-tests.mjs`, with the new step `background:mini`) | **Not run** (4.2) |
 
@@ -250,6 +283,7 @@
 | 11.3 | `web/src/core/workerpool.js` (new) | The reusable worker module |
 | 11.4 | `web/src/core/background.js` (new), `web/src/game/game.js`, `core/settings.js`, `ui/ui.js`, `game/linkplayer.js` | The game in the background |
 | 11.5 | `web/src/world/stream.js`, `world/city.js`, `world/terrain.js` | Roads first; roads at once after a jump; release when hidden |
+| 11.5.2 | `web/src/world/weather/sim.js`, `web/src/ui/maps.js`, `web/src/world/roads.js`, `web/src/vehicles/cage.js`, `carpack.js` | Third pass (section 5.5) |
 | 11.5.1 | `web/src/vehicles/groundfit.js`, `carpack.js`, `car.js`, `web/src/world/world.js`, `world/interiors/interiors.js`, `world/nearfield.js`, `world/visibility.js`, `web/src/ai/traffic.js`, `ai/peds.js`, `world/animals/animals.js` | Second pass: garbage and one-off spikes (section 5.3) |
 | 11.6 | `web/src/render/instcull.js` (shared with `sbs-r20-perf`: one function body and four lines) | No objects made a frame; the occlusion test asked by array and index |
 | 11.7 | `desktop/main.js`, `desktop/test-hooks.js`, `desktop/test/run-tests.mjs` | Background throttling, priority, memory ceiling, a test step |
@@ -259,7 +293,7 @@
 
 | # | Question | Flag |
 | --- | --- | --- |
-| 12.1 | The stutter is better by about a quarter, not gone. Left: about 700 KB of garbage a frame on a drive (spread over townsfolk, traffic, the minimap, the weather's ground, streaming: section 5.4.13), and crash effects, the body's fold and window glass still done in the frame of a crash (5.4.16). Each is a change inside another session's system | `(Needs Discussion)` |
+| 12.1 | The stutter is better, not gone. Left: about 555 KB of garbage a frame on a drive (5.5.17: a third of it townsfolk and traffic), and crash effects, the body's fold and window glass still done in the frame of a crash (5.5.7) | `(Needs Discussion)` |
 | 12.2 | Is the road missing after a fast travel (now fixed) what the owner saw? Nothing else was reproduced. Where, at which quality, in which edition? | `(Needs Discussion)` |
 | 12.3 | The desktop changes are untested: background throttling on, below-normal priority when away, the 2 GB ceiling for JavaScript objects (the HD edition was not measured against it; `SBS_NO_HEAP_CAP=1` takes it off) | `(Needs Discussion)` |
 | 12.4 | Should the cheap rigid model of the other cars move to the worker too (8.5)? | `(Needs Discussion)` |

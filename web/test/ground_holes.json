@@ -23,7 +23,7 @@
    "roadChecks": 125,
    "roadMissing": 0,
    "events": [],
-   "streamMax": 12.6,
+   "streamMax": 7.3,
    "terrainMeshes": 144
   },
   "back": {
@@ -44,7 +44,7 @@
    "roadChecks": 126,
    "roadMissing": 0,
    "events": [],
-   "streamMax": 12.6,
+   "streamMax": 10.5,
    "terrainMeshes": 149
   }
  },
