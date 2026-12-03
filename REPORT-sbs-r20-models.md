@@ -7,7 +7,7 @@
 | Editions | Full, Light, HD (runs Full's code) and the desktop app. **Mini keeps its cars as they were** (every new car detail is switched off there); Mini does get the fixes that are bugs (number plates) and the animation behaviour, which adds no models |
 | Test machine | No graphics card (Chromium draws in software, "SwiftShader"), shared container |
 | Time box | About 7 hours |
-| Overall status | **Done, with a deliberate choice of approach (2.1); the visible change to cars is modest (11.3).** Cars: number plates and lettering that read mirrored on every car are fixed; every car body gets rolled wheel-arch lips; tyres get a rounded sidewall; headlamps show chrome reflector bowls behind the lens; seats are padded instead of boxes. People: 8 new animation clips (two idles, crouch, cover, crouch-run, three talking gestures), a settle step on stopping and a push on starting, a cross-fade when one arm action replaces another (it used to snap), and heads that turn to shots, bangs and crashes. **+25 KB per edition, no new draw calls, no new shader programs, no new textures, no per-frame allocations.** New test `r20models.mjs` passes. See 9.0 for every test result |
+| Overall status | **Done in two passes (pass 2: section 13.0).** Approach in 2.1. Pass 2 found and fixed why the lower rear (and front) of most cars rendered as a big flat black box, and added the play-distance detail listed in 13.2. The cars are clearly better at the back and in the lamps; they are not yet at the level of a modern big-budget game (13.5). Cars: number plates and lettering that read mirrored on every car are fixed; every car body gets rolled wheel-arch lips; tyres get a rounded sidewall; headlamps show chrome reflector bowls behind the lens; seats are padded instead of boxes. People: 8 new animation clips (two idles, crouch, cover, crouch-run, three talking gestures), a settle step on stopping and a push on starting, a cross-fade when one arm action replaces another (it used to snap), and heads that turn to shots, bangs and crashes. **+25 KB per edition, no new draw calls, no new shader programs, no new textures, no per-frame allocations.** New test `r20models.mjs` passes. See 9.0 for every test result |
 
 ---
 
@@ -200,3 +200,91 @@ The shot folders are ignored by git (`web/test/.gitignore`); the compare sheets 
 | 12.3 | The player has no crouch key; the crouch and cover clips are used by townsfolk only. Adding one touches the input and controls of other sessions `(Needs Discussion)` |
 | 12.4 | The baked shading was not re-baked (Blender is not available in this container). The new details use a fixed shade; a re-bake with `web/tools/blender/cars/bake_ao.py` would shade them properly `(Needs Discussion)` |
 | 12.5 | The large flat lower front grilles of some generated faces (saloon, hatch) still look less real than the rest; they come from each model's face list and would need model-by-model work `(Needs Discussion)` |
+
+
+## 13.0 Second pass (asked for after the first report: "bolder")
+
+### 13.1 The black box under the bumpers: cause and fix
+
+| # | Item | Finding |
+| --- | --- | --- |
+| 13.1.1 | Symptom | In the rear three-quarter view of the saloon (and most classes), the lower rear bumper was a large flat black block; the same at the front under the grille |
+| 13.1.2 | Cause | The body generator closes each end of the loft with a flat **end cap** (meant to be a thin sliver where the upper and lower lines meet). It was coloured dark trim. On most body shapes the end of the loft is tall, so that "sliver" was the whole lower face of the bumper. Not a missing material or a bad bake: a colour choice that only looked right on a few shapes. Found by colouring the cap green (it covered exactly the black area) |
+| 13.1.3 | Contributing | The bumper's lower edge curls under the car, so its normals face the ground (about −0.6 down) and the baked shading darkens it to 25–40 %; that made the face read black even where it was painted |
+| 13.1.4 | Fix | End caps take the body colour (dark only on cars with black bumpers, the police livery's colour on police cars, steel on steel bodies) — for every class. The lower bumper's normals are turned towards the end of the car and its baked shade is floored at a sheltered-panel value (`cardetail.js finishBody`). Vertex counts unchanged, so the baked shading still fits all 480 bodies. Mini keeps it as it was |
+
+### 13.2 What was added (all at the near level, in meshes the car already has, follows the cage and dents)
+
+| # | Detail | Where |
+| --- | --- | --- |
+| 13.2.1 | Headlamps: an LED daytime-running strip along the lower edge (lit with the engine, dimmed with the dipped beam) and a chrome inner bezel — a layered cluster instead of one flat lens | `cardetail.js` |
+| 13.2.2 | Tail lamps: a light bar across the top and a dark divider inside the lens (two layers) | `cardetail.js` |
+| 13.2.3 | A third brake light in a dark housing at the top of the rear window, for cars with a rear window and none of their own | `cardetail.js` |
+| 13.2.4 | Rear plate: a dark recess round the plate and two plate lamps above it (lit with the lamps) | `cardetail.js` |
+| 13.2.5 | Rear valance turned into a diffuser: upright fins and a gloss strip | `cardetail.js` |
+| 13.2.6 | Mirror arms from the door to the housing (cars; vans, buses and trucks keep their two-arm mirrors) | `cardetail.js` |
+| 13.2.7 | Shut lines 60 % wider (4.2 mm), so door, bonnet and boot gaps read at 3–15 m | `carbody.js` |
+| 13.2.8 | Bare-metal calipers behind the spokes on ordinary cars (they were near-black and invisible); sports cars keep red or gold | `carparts.js` |
+| 13.2.9 | Broken-lamp handling covers the new lamp pieces (their ranges are counted from the right place: `carbody.js`) | `carbody.js` |
+
+### 13.3 What was already there (checked, not rebuilt)
+
+| # | Asked for | State |
+| --- | --- | --- |
+| 13.3.1 | Wheels: rim designs, brake disc and caliper, tread | 18 rim designs chosen per model; vented disc on a hat; caliper (now visible, 13.2.8); tread blocks drawn on the near tyre by the shader |
+| 13.3.2 | Interior | Dashboard with instruments and screen, steering wheel with spokes and column, centre console and armrest, gear lever, pedals, seats with bolsters and head rests (padded since pass 1) |
+| 13.3.3 | Roof rails, wipers, door handles, grilles with patterns, badges, fog lamps, indicators, exhaust tips | Present per model in the generator; unchanged |
+
+### 13.4 Not done in pass 2, and why `(Needs Discussion)`
+
+| # | Item | Reason |
+| --- | --- | --- |
+| 13.4.1 | More segments on the body itself (roof, bonnet, wings), rounded creases | Every body's soft shadow was baked in Blender **per vertex**. Changing the body's own grid changes every vertex and switches that shading off on all 160 near cars, which looks far worse than the facets it would remove. Blender is not available here to bake again. The way forward is a re-bake (`web/tools/blender/cars/bake_ao.py`) or a shading bake written in JavaScript in the build, then a finer grid. Estimated one round |
+| 13.4.2 | Per-model work on the faces (some lower front grilles are large flat panels) | Data for 160 models; a design task more than code |
+
+### 13.5 Honest assessment
+
+The rear and front of most cars changed visibly (body-coloured bumpers with a diffuser, plate recess and lamps instead of black slabs), lamps read as layered clusters, panel gaps read further away. Seen side by side (`web/test/shots/r20/compare/`), the change is clear at the back and in the lamps and modest elsewhere. Getting much closer to a modern big-budget look needs the finer body grid of 13.4.1 and, beyond this piece, the paint and reflection lighting of the render session.
+
+### 13.6 Sizes and costs after pass 2
+
+| Measure | Starting commit | After both passes | Change |
+| --- | --- | --- | --- |
+| Full file | 115,015,009 bytes | 115,051,333 | **+36,324 bytes** (limit +40 MB) |
+| Light file | 27,445,707 | 27,482,031 | +36,324 (limit +15 MB) |
+| Mini file | 15,185,106 | 15,221,430 | +36,324 |
+| Mean triangles, near body (160 models) | 18,893 | 21,196 | +12.2 % |
+| Mean triangles, mid / far | 1,670 / 409 | 1,670 / 409 | 0 |
+| Near traffic body (instanced) | 12,676 | 14,582 | +15 % |
+| Draw calls | — | — | **0 new meshes**; `budget.mjs` High: street 140 (worst 259), chase 183 (worst 207) against 231 / 195 before — the means move with traffic |
+| Body growing time (three levels, background worker) | 70 ms | 58–87 ms over runs | within noise |
+
+### 13.7 The script-time question
+
+| # | Item | Result |
+| --- | --- | --- |
+| 13.7.1 | Code review for allocations in the new animation code | None: the event ring is fixed typed arrays; the cross-fade buffer is one `Float32Array` per animator made once; the look-at writes into each person's existing vector; the talking-clip choice returns a string from a constant list. The hooks are made once |
+| 13.7.2 | Three more before/after pairs (Low, Medium; lite build), alternating | Low median before → after: 2.8 → 3.1, 2.7 → 2.8, **4.0 → 2.9** ms; Medium: 3.6 → 2.8, 3.6 → 3.7, **4.4 → 3.8** ms; garbage per frame at Low 354 → 411, 341 → 383, **577 → 381** KB |
+| 13.7.3 | Conclusion | No regression: in the third pair the *starting* build showed the same "slower, more garbage" pattern as the first run's "after". The differences are this shared machine's noise and the random street |
+
+### 13.8 cars_ground on the starting commit
+
+| # | Item | Result |
+| --- | --- | --- |
+| 13.8.1 | `cars_ground.mjs straight` on the starting commit's lite build | **Fails the same way** (exit 1): e.g. muscle at 100 km/h, keys released: body rolls 3.81°; van and pickup 0.5–0.9° (limit 0.5°). Pre-existing; this branch changes no physics. The second (after) run was stopped as redundant |
+
+### 13.9 Tests after pass 2
+
+| # | Test | Build | Result |
+| --- | --- | --- | --- |
+| 13.9.1 | `r20models.mjs` | lite | **pass** (160 vehicles × 3 levels; 11 classes deform with the cage, new detail included, and dent; every clip at every tier) |
+| 13.9.2 | `boot.mjs` | lite, Full, Light, Mini | **pass** ×4 |
+| 13.9.3 | `mini.mjs`, `reload.mjs`, `animlod.mjs` | Mini, lite, lite | **pass** |
+| 13.9.4 | `carbody`, `carao` (480 of 480 bodies keep their baked shading), `poses_r10` | node | **pass** |
+
+### 13.10 Pictures
+
+| # | Folder | What |
+| --- | --- | --- |
+| 13.10.1 | `web/test/shots/r20/compare/<model>.jpg` | Regenerated: before (top) and after both passes (bottom), front, rear, wheel, interior, rear at night, 10 classes |
+| 13.10.2 | `web/test/shots/r20/golden/` | A street, the player's car and a road at 18:36 at High, before and after, on the Full build (the sky at that hour is more dusk than gold in this build) |
