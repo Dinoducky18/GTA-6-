@@ -1,0 +1,470 @@
+{
+ "html": "SBS-SandboxSimulator-lite.html",
+ "quality": "medium",
+ "secs": 45,
+ "drawEvery": 60,
+ "legs": {
+  "out: city and highway": {
+   "points": 200,
+   "metres": 8957,
+   "from": [
+    47,
+    438
+   ],
+   "to": [
+    -780,
+    -7695
+   ],
+   "gameSecs": 45,
+   "frames": 2703,
+   "median": 2.9,
+   "p95": 8.1,
+   "p99": 14.4,
+   "worst": 45.8,
+   "over8": 138,
+   "over16": 20,
+   "over33": 5,
+   "over50": 0,
+   "drawMedian": 16,
+   "drawP99": 52,
+   "drawWorst": 52,
+   "collections": 0,
+   "collectionsInLongFrames": 0,
+   "allocKBPerFrame": 0,
+   "freedMB": 0,
+   "offFrame": {
+    "over8": 0,
+    "over16": 0,
+    "over33": 0,
+    "kinds": [
+     [
+      "worker 2: ok,id,lod,ms,data",
+      270,
+      112.3,
+      3.5
+     ],
+     [
+      "worker 1: seq,n,buf,ids,out",
+      2688,
+      78.1,
+      2.7
+     ],
+     [
+      "sbs-soft body worker: state",
+      2703,
+      46.9,
+      1.7
+     ],
+     [
+      "requestIdleCallback: string",
+      97,
+      0.3,
+      0.1
+     ]
+    ]
+   },
+   "programs": 0,
+   "stream": {
+    "longestStep": 9.2,
+    "longestKind": "state 5, step 16/6/9",
+    "max": 10.2,
+    "over": 2
+   },
+   "over12": "People x1 (worst 18), draw x45 (worst 52), audio x4 (worst 20), hud x1 (worst 34), Traffic x1 (worst 21), animals x1 (worst 33), traffic visuals x1 (worst 12), soft body x1 (worst 13), building kit x3 (worst 28), car bodies: skin x1 (worst 23)",
+   "avg": "People 0.67, draw 0.34, audio 0.31, hud 0.29, Traffic 0.27, animals 0.25, instances 0.17, traffic visuals 0.15, soft body 0.12, buildings 0.12",
+   "heavy": [
+    {
+     "i": 193,
+     "script": 45.8,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "car bodies: skin",
+       23
+      ],
+      [
+       "audio",
+       12.8
+      ],
+      [
+       "Traffic",
+       4.7
+      ],
+      [
+       "hud",
+       2.3
+      ],
+      [
+       "People",
+       0.9
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 12
+    },
+    {
+     "i": 2236,
+     "script": 39.6,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "hud",
+       34.4
+      ],
+      [
+       "instances",
+       1.8
+      ],
+      [
+       "buildings",
+       1.4
+      ],
+      [
+       "building kit",
+       0.4
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 35
+    },
+    {
+     "i": 584,
+     "script": 38.7,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "Traffic",
+       21.4
+      ],
+      [
+       "traffic visuals",
+       12.4
+      ],
+      [
+       "People",
+       1
+      ],
+      [
+       "soft body",
+       0.8
+      ],
+      [
+       "hud",
+       0.6
+      ]
+     ],
+     "note": "traffic: driving (a car woken into physics) 21 ms",
+     "leg": "out: city and highway",
+     "sp": 8
+    },
+    {
+     "i": 2218,
+     "script": 38.4,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "animals",
+       33.1
+      ],
+      [
+       "instances",
+       1.4
+      ],
+      [
+       "audio",
+       0.7
+      ],
+      [
+       "traffic visuals",
+       0.7
+      ],
+      [
+       "People",
+       0.7
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 35
+    },
+    {
+     "i": 344,
+     "script": 36.7,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "building kit",
+       28
+      ],
+      [
+       "Parked",
+       5.3
+      ],
+      [
+       "Traffic",
+       0.7
+      ],
+      [
+       "People",
+       0.4
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 15
+    },
+    {
+     "i": 167,
+     "script": 30,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "audio",
+       19.6
+      ],
+      [
+       "vehicle visuals",
+       4.4
+      ],
+      [
+       "Traffic",
+       2.7
+      ],
+      [
+       "style",
+       0.6
+      ],
+      [
+       "hud",
+       0.5
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 13
+    },
+    {
+     "i": 35,
+     "script": 27.9,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "People",
+       17.6
+      ],
+      [
+       "hud",
+       4.2
+      ],
+      [
+       "vehicle visuals",
+       3.5
+      ],
+      [
+       "audio",
+       0.7
+      ],
+      [
+       "Traffic",
+       0.5
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 2
+    },
+    {
+     "i": 93,
+     "script": 27.7,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "audio",
+       20
+      ],
+      [
+       "hud",
+       5
+      ],
+      [
+       "People",
+       0.9
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 7
+    },
+    {
+     "i": 8,
+     "script": 25.4,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "hud",
+       6.5
+      ],
+      [
+       "audio",
+       5.2
+      ],
+      [
+       "People",
+       2.7
+      ],
+      [
+       "Activities",
+       2.1
+      ],
+      [
+       "building kit",
+       2
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 0
+    },
+    {
+     "i": 347,
+     "script": 25,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "building kit",
+       16.6
+      ],
+      [
+       "debris",
+       4.7
+      ],
+      [
+       "soft body",
+       0.6
+      ],
+      [
+       "hud",
+       0.4
+      ],
+      [
+       "People",
+       0.4
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 15
+    },
+    {
+     "i": 2084,
+     "script": 23.9,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "building kit",
+       20.6
+      ],
+      [
+       "instances",
+       1.1
+      ],
+      [
+       "People",
+       0.5
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 35
+    },
+    {
+     "i": 37,
+     "script": 20.7,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "audio",
+       12.3
+      ],
+      [
+       "Traffic",
+       3.4
+      ],
+      [
+       "soft body",
+       0.9
+      ],
+      [
+       "vehicle visuals",
+       0.6
+      ],
+      [
+       "People",
+       0.6
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 3
+    }
+   ],
+   "at": [
+    -762,
+    219
+   ],
+   "endSpeed": 8,
+   "unstuck": 0,
+   "replaced": 0,
+   "cleared": 4,
+   "outs": 0,
+   "why": "",
+   "repairs": 0,
+   "reached": false,
+   "heapMB": 1074,
+   "geometries": 1214,
+   "textures": 83,
+   "threads": {
+    "car bodies": {
+     "mode": "worker",
+     "built": 446,
+     "onMain": 0,
+     "mainMs": 0
+    },
+    "traffic decisions": {
+     "mode": "worker",
+     "ms": 0.09999999962747097
+    },
+    "soft bodies": {
+     "mode": "worker",
+     "bodies": 1,
+     "load": 0.04,
+     "dropped": 0
+    }
+   }
+  }
+ },
+ "gc": {
+  "minor": 170,
+  "minorMs": 269.7,
+  "minorWorst": 15.4,
+  "major": 14,
+  "majorMs": 86.8,
+  "majorWorst": 26.2,
+  "over5": 20,
+  "over16": 1
+ }
+}

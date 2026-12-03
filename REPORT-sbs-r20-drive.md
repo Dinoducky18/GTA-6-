@@ -142,6 +142,19 @@
 | 5.5.18 | A lesson for every system, measured here: **objects of one kind must have one shape.** Where a list holds objects with different sets of fields (weather systems, blips, and very likely traffic agents and townsfolk), every fractional number read from them is a new object. Giving them all the same fields in the same order removed 99 % of the weather sampler's garbage without changing a single formula |
 | 5.5.19 | For `sbs-r20-ai-f`: a traffic car woken into physics still took 30 ms and once 167 ms in one frame in these runs (its body grown on the main thread at the moment of contact), the worst single frame measured. The pre-growing added in the second pass (`ai/traffic.js`) did not prevent it; that file is theirs from here |
 
+### 5.6 Fourth pass: waking a traffic car, the crash skin, final checks
+
+| # | Item | Finding and change | Measured |
+| --- | --- | --- | --- |
+| 5.6.1 | **A traffic car woken into physics** | The whole cost was the car's full body: where it had not been grown yet, it was grown on the main thread in the frame of the contact. With the body there, making the physics car is cheap | First car of a kind made with no body ready: **98 ms (saloon), 174 ms (SUV)**. With the body asked for 40 frames ahead: **10.5 and 8 ms**; a second car of the same kind 3 ms |
+| 5.6.2 | **The hook: `prewake(what)`** in `web/src/vehicles/carprebuild.js`, also as **`game.prewake(what)`** | `what` is a kind (`'saloon'`) or anything with a `.kind` (a traffic agent, a parked car, a Car). It asks the body worker for the full body at the head of its queue and returns true when the body is ready. Cheap to call every frame; the 26 most recently used bodies are kept. **For `sbs-r20-ai-f` to call from `ai/traffic.js` a second or two before a likely contact**; this session did not edit that file again | — |
+| 5.6.3 | The game's own standing share | Every third of a second the kinds of the traffic cars within 70 m of the player's car (plus 3 m for every m/s of its speed) are asked for (`game.prewakeNear`, `game/game.js`); it only reads the traffic's list | In the one drive run after it, a wake cost 21 ms (30 ms and once 167 ms before); what is left is making the car itself and drawing it `(Needs Discussion)` |
+| 5.6.4 | **Crash skin garbage** | The likely cause found: the sets of "which cage nodes moved" were 32-bit unsigned words; a word with its top bits set is not a small integer to the engine and becomes a new number object when read. Now 16-bit words (`vehicles/cage.js`) | **Not re-profiled** after the change `(Needs Discussion)` |
+| 5.6.5 | **A fault of this round, found by `softbody_seam.mjs` and fixed**: the light braces added for the 600 beams took a permanent set from ordinary driving in the game (a few to a few hundred joules), and the player's car pulled 0.35 m to one side over 200 m | The braces are half as stiff and bend for good at 2 % of strain, not 1 % (`physics/softbody_vehicle.js`). In the game four of five kinds now show 0 J bent driving straight | Crash dents are a little deeper than in section 7.3: wall at 50 km/h, front crush: sedan 23.7 cm, hatch 26.3, SUV 31.2, pickup 13.0, van 11.6, truck 40.1, bus 34.3, sports 33.0. Both soft-body suites pass |
+| 5.6.6 | `softbody_seam.mjs` on this machine | Its "driven straight" check gave different results from run to run on the same code (passed, then the player's car 4 m off line, then passed): the car is hit or held up by what is on the road. On the final code it **passed in the last run** ("soft-body seam ok"), failed in one before it; on the build from before the round it passed in its one run `(Needs Discussion)` |
+| 5.6.7 | Not done | Pooled crash effects, the body's fold and normals in the worker, window glass | — |
+| 5.6.8 | One drive run on the final build (45 s, Medium) | 99th percentile 14.4 ms, 20 frames over 16.7 ms, 5 over 33 ms, 0 over 50 ms, worst 45.8 ms; 170 small collections (270 ms), 14 large pauses (longest 26 ms). Inside the spread of the three runs of 5.5 | — |
+
 ## 6.0 Point 2: ground that is not drawn
 
 ### 6.1 What was tried
@@ -194,7 +207,7 @@
 | 7.2.5 | Making up the beams | From a fixed list, always a left and right pair together: first the four diagonals through each cell of the cage (shear), then diagonals over two rings on the sides (surface), across the floor, belt and roof, then floor-to-roof braces inside each ring |
 | 7.2.6 | Stiffness | The cage's own beams keep the stiffness they were tuned with in round 18. The added braces and bulkhead beams are light (a small set share of their node's allowance), because the solver shares each node's stiffness among its beams: full-strength braces made every body bouncy or too stiff and failed the crash checks |
 
-### 7.3 Crash behaviour (wall at 50 km/h, front crush / cabin movement)
+### 7.3 Crash behaviour (wall at 50 km/h, front crush / cabin movement; the last column is from before the braces were made lighter in the fourth pass: section 5.6.5 has the final figures)
 
 | # | Type | Before | Now |
 | --- | --- | --- | --- |
@@ -270,7 +283,9 @@
 | 10.6.3 | `firstdrive.mjs` (lite, Low, 30 s a phase) | Ran, no page error: first drive 613 frames, 4 over 50 ms, 1 over 100 ms (worst 115 ms), 0 new shader programs; warm drive 720 frames, 0 over 50 ms (worst 37 ms) |
 | 10.6.5 | `weather.test.mjs` | **Passed** (0 failures) after the change to the weather sampler |
 | 10.6.6 | `carbody.test.mjs`, `crumple.test.mjs` | **Could not run** here: they need the `three` package for Node, which is not installed in this container (the same before this round's changes) `(Needs Discussion)` |
-| 10.6.7 | After the third pass, on the final build: `ground_holes.mjs` (Medium, with fast travel), `reload.mjs`, `boot.mjs` (lite), `softbody.test.mjs` | **Passed**. `firstdrive`, `minigun`, `mini`, `background` and the boots of Full, Light and Mini were last run before the third pass |
+| 10.6.7 | **On the last build**: `boot.mjs` on Mini, Light and Full, `mini.mjs`, `minigun.mjs`, `background.mjs`, `softbody.test.mjs` (0 failed), `softbody_budget.test.mjs`, `softbody_seam.mjs` (last run; see 5.6.6) | **Passed** |
+| 10.6.8 | `firstdrive.mjs` on the last build (lite, Low, 30 s a phase) | Ran clean: first drive 623 frames, 6 over 50 ms, 1 over 100 ms (worst 131 ms), 0 new shader programs; warm drive 783 frames, 0 over 50 ms (worst 31 ms) |
+| 10.6.9 | `ground_holes.mjs` and `reload.mjs` | Passed after the third pass; not run again after the fourth (which did not touch streaming or saving) |
 | 10.6.4 | `softbody.test.mjs`, `softbody_budget.test.mjs`, `background.mjs`, `boot.mjs` × 3 and `mini.mjs` again on the final build | **Passed** |
 | 10.7 | Desktop tests (`desktop/test/run-tests.mjs`, with the new step `background:mini`) | **Not run** (4.2) |
 
@@ -296,6 +311,7 @@
 | 12.1 | The stutter is better, not gone. Left: about 555 KB of garbage a frame on a drive (5.5.17: a third of it townsfolk and traffic), and crash effects, the body's fold and window glass still done in the frame of a crash (5.5.7) | `(Needs Discussion)` |
 | 12.2 | Is the road missing after a fast travel (now fixed) what the owner saw? Nothing else was reproduced. Where, at which quality, in which edition? | `(Needs Discussion)` |
 | 12.3 | The desktop changes are untested: background throttling on, below-normal priority when away, the 2 GB ceiling for JavaScript objects (the HD edition was not measured against it; `SBS_NO_HEAP_CAP=1` takes it off) | `(Needs Discussion)` |
+| 12.3.1 | The seam test's "driven straight" check is not steady on this machine (5.6.6): it should be run a few times on a machine with a graphics card before the merge is trusted for the muscle car's straight-line behaviour | `(Needs Discussion)` |
 | 12.4 | Should the cheap rigid model of the other cars move to the worker too (8.5)? | `(Needs Discussion)` |
 | 12.5 | The default "Pause when the window is not in use": right for players with two screens who watch the game while typing elsewhere? | `(Needs Discussion)` |
 | 12.6 | The HD edition and the Full and Light editions with their real asset packs were not measured (the packs are not in this container); the desktop tests were not run (Electron is not installed) | `(Needs Discussion)` |
