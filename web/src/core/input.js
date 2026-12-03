@@ -14,7 +14,7 @@
 
 const EDGE_KEYS = {
     KeyF: 'enter', Enter: 'enter', KeyC: 'camera', KeyH: 'horn', KeyL: 'lights', KeyR: 'reset', Escape: 'pause', KeyP: 'pause',
-    KeyM: 'map', Comma: 'radioPrev', Period: 'radioNext', F1: 'fps', KeyE: 'start', KeyY: 'later', Space: 'space',
+    KeyM: 'map', Comma: 'radioPrev', Period: 'radioNext', F1: 'fps', F3: 'graph', KeyE: 'start', KeyY: 'later', Space: 'space',
     KeyT: 'phone',                         // the phone (game/phone.js); an hour earlier / later moved to [ and ] (Y still works)
     BracketLeft: 'earlier', BracketRight: 'later',
     KeyB: 'lookBack', KeyX: 'cancel',
@@ -122,7 +122,7 @@ export class Input {
             this.physDown.add(e.code);
             const a = EDGE_KEYS[code];
             if (a) this.edges.add(a);
-            if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F1', 'Tab'].includes(code)) e.preventDefault();
+            if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F1', 'F3', 'Tab'].includes(code)) e.preventDefault();
         });
         this.physDown = new Set();
         window.addEventListener('keyup', (e) => { this.keys.delete(this.keyPhys[e.code] || e.code); this.physDown.delete(e.code); });

@@ -233,6 +233,9 @@ export class UI {
         if (this.extras) this.extras.deviceRows(f, row, select);
         row('Resolution scale', range('resScale', 0.4, 1.0, 0.05, pct));
         row('Automatic resolution', select('autoRes', [true, false], ['On: lower it to keep the frame rate', 'Off']));
+        // (round 20) core/dynres.js
+        row('Dynamic resolution', select('dynRes', ['auto', 'on', 'off'], ['Automatic (on at Very low to Medium; at High and up only when the frame rate is missed)', 'On', 'Off']),
+            'The share of the picture that is drawn moves a little at a time, about every second, to hold the frame rate: down at once when a heavy moment comes, back up slowly. With upscaling on the change cannot be seen. While it is on it takes the place of Automatic resolution, and the frame floor takes other detail away only when it is at its lowest.');
         row('Shadows', select('shadows', [true, false], ['On', 'Off']));
         row('Frame rate', select('fpsCap', ['auto', 60, 45, 30, 0], ['Automatic: the highest even rate this device holds', '60 a second', '45 a second', '30 a second (cooler, quieter)', 'Unlimited']),
             this.extras && this.extras.paceText ? this.extras.paceText(this.extras.game) : '');
@@ -290,6 +293,7 @@ export class UI {
         row('Slow-motion moments', select('slowmo', ['off', 'rare', 'normal', 'often'], ['Off', 'Rare: only the biggest moments', 'Normal', 'Often']),
             'A car blown up, a big crash, a jump, the last enemy down: the world slows for two or three seconds with a camera of its own. Any key (but steering) ends it early. At most one every 20 s on Normal (45 s Rare, 12 s Often).');
         row('Frame counter', toggle('showFps'), 'Frames a second in the top-left corner, with the slowest 1 % of frames.');
+        row('Frame-time graph', toggle('perfGraph'), 'The last 240 frames as bars (green on time, yellow close, red late), the 1 % and 0.1 % lows, the average and what took the time. F3 shows and hides it.');
 
         section('Sound');
         row('Sound volume', range('volume', 0, 1, 0.05, pct));

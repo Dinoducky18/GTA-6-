@@ -170,6 +170,8 @@ export const DEFAULTS = {
     fpsCap: 'auto',        // the frame rate: 'auto' (the highest even rate the device holds), 60, 45, 30, or 0 for every refresh
     fpv: 2,                // (settings saved before the frame rate's Automatic are looked at once: loadSettings)
     showFps: true,         // the frame counter in the corner of the screen (game.js)
+    dynRes: 'auto',        // (round 20) dynamic resolution (core/dynres.js): 'auto' (on at Very low to Medium, at High and up once the cap is missed) | 'on' | 'off'
+    perfGraph: false,      // (round 20) the frame-time graph (ui/framegraph.js; F3 shows and hides it)
     autoAim: true,         // pulling the trigger also aims down the sights (or the scope)
     autosave: 1,           // minutes between automatic saves (0: off; 1, 2, 5, 10)
     uiAnim: true,          // menu and HUD animation (the system's "reduce motion" switches it off too)

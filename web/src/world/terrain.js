@@ -253,6 +253,8 @@ export class Terrain {
                 this.chunks.push({ near: null, far: null, i0, j0, i1, j1, cx, cz, minH, maxH });
             }
         }
+        // (round 20) what the occlusion's terrain horizon needs to read the height map (world/visibility.js)
+        this.wd = { x0: WORLD.x0, z0: WORLD.z0, cell: WORLD.cell, chunk: CHUNK, nx: HM_NX, nz: HM_NZ };
         this.lastX = 1e9; this.lastZ = 1e9;
         this.seenX = 1e9; this.seenZ = 1e9; this.seenReach = 0; this.pending = true; this.tickN = 0;
         this.made = 0;

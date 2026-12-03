@@ -55,6 +55,7 @@ when it tries to save.
 | X | clear the waypoint | give up what you are doing (a search, a lock, the wires); with nothing under way, clear the waypoint |
 | N | minimap zoom (550 m, 1.2 km, 3.5 km across) | |
 | F1 | frames per second, draw calls, triangles | |
+| F3 | the frame-time graph: the last 240 frames, 1 % and 0.1 % lows, where the time went (round 20, ui/framegraph.js) | |
 | T | the phone: out and away (see "The phone"). While it is out: arrows or W A S D move, Enter chooses, Backspace goes back, Esc puts it away | the same |
 | [ / ] | an hour earlier / later (Y is still "later"; T was "earlier" until the phone took it) | |
 | F2 | photo mode (also the phone's Photo Mode app): the game stops and the camera is free (see "Photo mode") | the same |

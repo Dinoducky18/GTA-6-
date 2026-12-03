@@ -332,7 +332,9 @@ export class Pipeline {
             // (drawn smaller than the canvas: a stronger contrast-adaptive sharpen stands in for the 5-tap Catmull-Rom upscale, 5 taps fewer at every canvas pixel)
             // (round 19: Settings, Sharpness scales it, f.sharpK 0..2, 1 the level's own)
             const sk = f.sharpK ?? 1;
-            this.grade.sharpen = (this.scale < 0.999 ? f.sharpen ?? 0.30 : (f.sharpen ?? 0.30) * 0.25) * sk;
+            // (round 20: the strength follows the scale smoothly from 100 % down to 90 %, so dynamic resolution's small steps do not switch it)
+            const upK = Math.min(1, Math.max(0, (1 - this.scale) / 0.1));
+            this.grade.sharpen = (f.sharpen ?? 0.30) * (0.25 + 0.75 * upK) * sk;
             this.grade.setExtras(refl, air, f);
             this.grade.composite(S, ao, glow, camera, f);
             this._end(p);

@@ -30,7 +30,9 @@ import { Fleet } from './fleet.js';
 import { GameAudio } from '../audio/audio.js';
 import { Perf } from '../core/perf.js';
 import { Pacing } from '../render/pacing.js';
-import { knobsAt, floorSettings } from '../core/floor.js';
+import { knobsAt, floorSettings, STEPS as FLOOR_STEPS, QUICK_FAIL } from '../core/floor.js';
+import { DynRes, dynResFrame } from '../core/dynres.js';      // (round 20) dynamic resolution
+import { FrameGraph } from '../ui/framegraph.js';             // (round 20) the frame-time graph (F3)
 import { setLodQuality } from '../world/lod.js';      // round 9 (sbs-r9-lod)
 import { hitchCause, floorLine } from '../core/hitchcause.js';
 import { softbodyFrame, softbodyWarm } from '../physics/softbody_game.js';   // SOFT-BODY HOOK (optional)
@@ -120,6 +122,8 @@ export class Game {
         if (this.world) this.world.perf = this.perf;
         this.autoResTimer = 0;
         this.boost = 1;                  // the picture drawn larger than the settings say while the device has room to spare (measure(): boost, main.js: resize)
+        this.dynRes = new DynRes();      // (round 20) dynamic resolution: a factor on the drawn size, moved to hold the cap (core/dynres.js)
+        this.graph = new FrameGraph(this);      // (round 20) the frame-time graph, F3 (ui/framegraph.js): nothing is made until it is first shown
         this.vehicles = [];          // every vehicle that has its own physics
         this.mode = 'foot';
         this.vehicle = null;
@@ -1179,6 +1183,7 @@ export class Game {
         const input = this.input;
         input.poll();
         if (input.consume('fps')) { this.fpsShown = !this.fpsShown; this.ui.toggleFps(this.fpsShown); }
+        if (input.consume('graph')) this.graph.toggle();      // (round 20) F3: the frame-time graph
         // (the phone: T takes it out and puts it away; while it is out it has the keys and the world runs slower)
         const phoneSlow = this.phone ? this.phone.frame(dt, input) : 1;
         // PHOTO MODE (round 12, photomode.js): F2 in and out; while it is on the state is 'photo' (the world stands still)
@@ -1271,6 +1276,7 @@ export class Game {
         if (this.slowmo && this.slowmo.on) this.slowmo.afterDraw();      // SLOW-MOTION MOMENTS: the motion-blur trail (slowmo.js)
         pt = P.lap('draw', pt);
         input.endFrame();
+        if (this.settings.perfGraph || this.graph.shown) this.graph.frame(interval, P, playing);      // (round 20, F3: before perf clears the frame's parts)
         P.frame(interval, script, this.renderer, playing);
         this.fpsMeter(interval, playing);
         this.measure(dt, performance.now() - t0);
@@ -1601,7 +1607,9 @@ export class Game {
         // (one long frame does not count), the resolution goes down a step when that is
         // under 42 fps, and up a small step only after a long spell at the screen's full
         // rate; a rise that had to be taken back sets a ceiling and doubles the wait.
-        if (this.settings.autoRes && this.state === 'playing') {
+        // (round 20) dynamic resolution (core/dynres.js): while it is on, the rule below stands aside
+        dynResFrame(this, raw * 1000, cpuMs, FLOOR_STEPS, QUICK_FAIL);
+        if (this.settings.autoRes && this.state === 'playing' && !this.dynRes.on) {
             const A = this.autoRes || (this.autoRes = { win: new Float32Array(360), n: 0, t: 0, goodFor: 0, hold: 30, raisedAt: -1e9, ceiling: 9, setting: this.eff.resScale });
             if (A.setting !== this.eff.resScale) { A.setting = this.eff.resScale; A.ceiling = 9; A.hold = 30; A.goodFor = 0; }
             if (A.n < A.win.length) A.win[A.n++] = raw * 1000;

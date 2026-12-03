@@ -960,8 +960,15 @@ export class Humans {
         // (round 9) the distances by the size a person has on the screen: the camera's zoom and the frame floor (world/lod.js)
         if (cam && cam.isPerspectiveCamera) lodCamera(cam);
         const lk = lodK(), d0 = q.d0 * lk, d1 = q.d1 * lk;
-        for (const f of list) {
+        // (round 20) the camera's pass draws only the figures it can see (render/instcull.js camTest: a widened frustum
+        // and the occlusion picture, checked again when the frame is drawn): those are written first, the rest after
+        // them for the shadows (and their levels are chosen after the seen ones')
+        const ct = this.camCull && cam ? this.camCull.begin(cam) : null, hid = this._hid || (this._hid = []);
+        hid.length = 0;
+        for (let pass = 0; pass < 2; pass++) {
+        for (const f of pass ? hid : list) {
             if (row >= MAXFIG) break;
+            if (!pass && ct && ct.test(f.f.pelvis.p.x, f.f.pelvis.p.y, f.f.pelvis.p.z, 2.2)) { hid.push(f); continue; }
             const keep = (lv) => (f.lod === lv ? 1.12 : 1);
             let lv = 2;
             if (f.detail > 0 && n0 < q.n0 && f._d < d0 * keep(0) * (f.hero ? 3 : 1)) lv = 0;
@@ -973,6 +980,8 @@ export class Humans {
             this.writeInstances(f, row, lv);
             f.row = row++;
         }
+        if (!pass) { for (const p of this.meshes) p.nCam = ct ? p.n : -1; st.nCam = row; }
+        }
         this.boneTex.needsUpdate = true;
         if (this.pending.length) this.flush();
         this.frame++;
@@ -983,6 +992,14 @@ export class Humans {
             if (p.n) { p.ib.clearUpdateRanges(); p.ib.addUpdateRange(0, p.n * STRIDE); p.ib.needsUpdate = true; tris += p.n * p.tris; draws++; }
         }
         st.tris = tris; st.draws = draws; st.n = row;
+    }
+    // (round 20) the camera's pass (on) draws the seen figures only; the shadows and the mirror draw them all
+    camApply(on) {
+        for (const p of this.meshes) {
+            const k = on && p.nCam >= 0 ? p.nCam : p.n;
+            p.geometry.instanceCount = k;
+            p.mesh.visible = k > 0 || this.frame < 4;
+        }
     }
 
     writeBones(f, row) {

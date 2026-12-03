@@ -407,6 +407,8 @@ export class Post {
         // night nothing is drawn into them (no program changes: render/csm.js)
         this.pipeline.noShadows = !!(this.game && this.game.world.sky.useMoon && !this.fx.moonShadows);
         if (this.game && this.game.nightLights) this.game.nightLights.update(f.dt, this.game.world.sky.dusk);
+        // (round 20) the people's renderer leaves out of the camera's pass whom the camera cannot see (render/instcull.js camTest)
+        if (!this._huCull && this.culler && this.game) { const pool = this.game.people && this.game.people.pool, hu = pool && pool.humans; if (hu && hu.camApply) { this._huCull = true; hu.camCull = this.culler.camTest(); this.culler.camOnly.push({ apply: (on) => hu.camApply(on) }); } }
         // (round 19) the extra lights, the mip bias while upscaling, the texture filtering over what streamed in
         if (this.xl && this.game) this.xl.update(camera, f.dt, this.game.world.sky.dusk);
         {
