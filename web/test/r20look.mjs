@@ -35,7 +35,8 @@ try {
     const start = await page.evaluate(() => ({ hour: window.__NH.hour, programs: window.__NH.renderer.info.programs.length }));
     console.log(`[r20look] ${path.basename(html)} ${quality}: a new game starts at ${start.hour.toFixed(2)} h, ${start.programs} programs`);
     for (const view of views) {
-        const spot = await page.evaluate(([view, hour]) => {
+        const spot = await page.evaluate(([view, hour, edges]) => {
+            const view0 = view; window.__r20edges = edges;
             const g = window.__NH, plan = g.world.plan;
             // (night: the lamps and headlights in the volumetric fog; dawn: height fog in the low ground at sunrise)
             const H = { night: 21.5, dawn: 6.1 }[view] ?? hour, WX = { dawn: 'mist', night: 'mist' }[view] || 'clear';
@@ -46,7 +47,10 @@ try {
             const clsOk = { suburb: [6, 1, 2], highway: [4], dirt: [5], dust: [5], city: [0] }[view] || [1];
             const D = window.__NH_DISTRICTS || null;
             let best = null;
-            for (const e of plan.edges) {
+            // (an older build has no district list: the street is given by its id, --edges view=id,...)
+            const fixed = window.__r20edges && window.__r20edges[view0];
+            if (fixed !== undefined) { const e = plan.edges[fixed]; best = { e, A: plan.nodes[e.a], B: plan.nodes[e.b], score: 0 }; }
+            if (!best) for (const e of plan.edges) {
                 if (!e.ew || !clsOk.includes(e.cls) || e.bridge) continue;
                 const A = plan.nodes[e.a], B = plan.nodes[e.b];
                 if (A.gi === undefined || A.gi >= 900) continue;
@@ -66,7 +70,7 @@ try {
             g.player.pos.set(x - 2, g.world.groundAt(x - 2, z + 2) + 1, z + 2);
             g.debugCam = { x, y, z, yaw: -Math.PI / 2 + 0.06, pitch: -0.035 };
             return { x, y, z, edge: e.id, cls: e.cls, ax: A.x, az: A.z, bx: B.x, bz: B.z };
-        }, [view, hour]);
+        }, [view, hour, Object.fromEntries((arg('edges', '') || '').split(',').filter(Boolean).map((kv) => { const [k, v] = kv.split('='); return [k, Number(v)]; }))]);
         if (!spot) { console.log(`[r20look] ${view}: no fitting street found`); continue; }
         await page.waitForTimeout(Number(arg('wait', 14000)));
         if (view === 'dust') {
@@ -94,7 +98,7 @@ try {
         });
         const file = path.join(out, `${tag}_${quality}_${view}.jpg`);
         await page.screenshot({ path: file, type: 'jpeg', quality: 88 });
-        console.log(`[r20look] ${view} at ${spot.x.toFixed(0)},${spot.y.toFixed(1)},${spot.z.toFixed(0)}: ${st.calls} draw calls, ${Math.round(st.tris / 1000)}k triangles, ${st.programs} programs, poles ${st.poles}, wire spans ${st.wires}, highway signs ${st.hsigns}, dust puffs ${st.dust} (alive particles ${st.particles}), sun ${st.elev.toFixed(1)} deg, golden ${(st.golden ?? 0).toFixed(2)} -> ${path.relative(process.cwd(), file)}`);
+        console.log(`[r20look] ${view} on street ${spot.edge}, at ${spot.x.toFixed(0)},${spot.y.toFixed(1)},${spot.z.toFixed(0)}: ${st.calls} draw calls, ${Math.round(st.tris / 1000)}k triangles, ${st.programs} programs, poles ${st.poles}, wire spans ${st.wires}, highway signs ${st.hsigns}, dust puffs ${st.dust} (alive particles ${st.particles}), sun ${st.elev.toFixed(1)} deg, golden ${(st.golden ?? 0).toFixed(2)} -> ${path.relative(process.cwd(), file)}`);
         if (st.programs > start.programs) { console.error(`[r20look] ${st.programs - start.programs} program(s) compiled in play`); code = 1; }
     }
 } catch (e) { console.error('[r20look] failed', e); code = 1; }
