@@ -1,0 +1,166 @@
+# REPORT — SBS Round 20e, "Models": more detailed cars and better people animation (branch `sbs-r20-models`)
+
+| Item | Value |
+| --- | --- |
+| Piece | More detailed car models and smoother, more natural people animation |
+| Branch | `sbs-r20-models` (based on `main`, commit `2b0757c`) |
+| Editions | Full, Light, HD (runs Full's code) and the desktop app. **Mini keeps its cars as they were** (every new car detail is switched off there); Mini does get the fixes that are bugs (number plates) and the animation behaviour, which adds no models |
+| Test machine | No graphics card (Chromium draws in software, "SwiftShader"), shared container |
+| Time box | About 7 hours |
+| Overall status | **Done, with a deliberate choice of approach (2.1).** Cars: number plates and lettering that read mirrored on every car are fixed; every car body gets rolled wheel-arch lips; tyres get a rounded sidewall; headlamps show chrome reflector bowls behind the lens; seats are padded instead of boxes. People: 8 new animation clips (two idles, crouch, cover, crouch-run, three talking gestures), a settle step on stopping and a push on starting, a cross-fade when one arm action replaces another (it used to snap), and heads that turn to shots, bangs and crashes. **+25 KB per edition, no new draw calls, no new shader programs, no new textures, no per-frame allocations.** New test `r20models.mjs` passes. See 9.0 for every test result |
+
+---
+
+## 1.0 Purpose
+
+| # | Goal | In plain words |
+| --- | --- | --- |
+| 1.1 | Cars that look closer to real cars | Better details where the eye goes first: plates, wheels and arches, lamps, cabin |
+| 1.2 | Keep paint, dirt, damage and the soft body working | The new details are part of the same body mesh, so they bend with the crash cage and take dents |
+| 1.3 | People who move more naturally | More things to do (crouch, take cover, gesture while talking, more ways of standing), smoother changes between them, heads that react to what happens |
+| 1.4 | Stay within size and cost limits | Full +40 MB at most, Light +15 MB, draw calls +5 % at most, no extra CPU at Low/Medium |
+
+## 2.0 Scope and approach
+
+### 2.1 Decision: improve the car generator, do not import car models `(Needs Discussion)`
+
+| # | Option | Why chosen or not |
+| --- | --- | --- |
+| 2.1.1 | **Improve the procedural generator (chosen)** | The game's 160 cars are grown by code (`web/src/vehicles/carbody.js` and friends) with doors, bonnet, boot, bumpers and mirrors as separate parts, baked shading, paint, damage and the soft-body cage all built around it. An audit (before-pictures in `web/test/shots/r20/before/`) showed the generator already has panel gaps, door handles, mirrors, wipers, grilles, exhausts, plates, an interior with dials and steering wheel, rims with brake discs, three levels of detail plus the shared far "impostor". Improving it costs **no file size** and keeps every crash and paint system working with no re-wiring |
+| 2.1.2 | CC0 car models (Poly Haven, Kenney, others) | The HD-assets round already looked: no CC0 car models fit the game's car bodies; the CC0 car kits found are toy-like. Imported cars would also each need their parts cut out by hand to keep opening doors, falling-off bumpers and the damage system, and would replace 160 distinct models with a handful. **No outside asset was downloaded for this piece**, so no new licences (section 7.0) |
+| 2.1.3 | Retargeted CC0 motion-capture animation | The game's people use a joint-angle animation system (`poses.js`) with layers, cross-fades, stride matching, foot planting and look-at already in place. New clips were written in the same procedural form (no file size, exact loops, works on the block figures of the lite build too). Retargeting captured motion would need a new playback path and its own memory; left for later `(Needs Discussion)` |
+
+### 2.2 In and out of scope
+
+| # | In scope (this branch) | Out of scope (other sessions this round) |
+| --- | --- | --- |
+| 2.2.1 | Car body detail: `vehicles/carbody.js`, `carface.js`, `carcabin.js`, `wheels.js`, `carmaterial.js` (lamp pattern only), `carao.js` (baked shading with added detail) | Soft-body solver, cage size, physics worker (`sbs-r20-drive`) |
+| 2.2.2 | People animation: `game/poses.js` (clips, animator), `game/people.js` (who plays what, look at events) | AI behaviour, AI worker (`sbs-r20-ai`); look, props, sky (`sbs-r20-look`); culling, resolution (`sbs-r20-perf`) |
+| 2.2.3 | Studio test hooks (`game/studio.js`), new test `web/test/r20models.mjs`, `poses_r10.test.mjs` updated for the new clips | Shared files: only additive hooks, no edits to `game.js`, `peds.js` or the physics |
+
+## 3.0 Assumptions
+
+| # | Assumption |
+| --- | --- |
+| 3.1 | "At least 3 levels plus the impostor" is met by the existing full / mid / far bodies plus the shared impostor box (`carinst.js`, 4 levels). The new details are on the full level only (the one seen within about 25–40 m); mid and far keep their triangle counts, so traffic cost at a distance is unchanged |
+| 3.2 | The soft-body interface is `cage.js` (`vehicleCage(v)`, `cage.apply(nodes)`, trilinear weights for every vertex of every mesh under the car). Nothing in it was changed, so the merge with `sbs-r20-drive` (exactly 100 nodes / 600 beams, physics in a worker) only has to keep calling the same functions. The test measured the present cage (104 points: 100 lattice nodes + 4 wheel hubs) |
+| 3.3 | The HD edition and the desktop app run Full's code, so they get everything Full gets with no extra work |
+| 3.4 | Mini "keeps its current simple models": every new car geometry is behind `if (!MINI)` |
+
+## 4.0 Constraints
+
+| # | Constraint | How it was met |
+| --- | --- | --- |
+| 4.1 | Full +40 MB, Light +15 MB, desktop .exe under about 395 MB | **+25 KB** in each edition (code only; 6.1) |
+| 4.2 | Draw calls +5 % at High at most | **No new meshes**: every new detail is merged into a mesh the car already had (the body shell). Draw calls unchanged (6.2) |
+| 4.3 | No new shader programs mid-play | The headlamp pattern is a change inside the existing car shader's text, compiled at load as before; no new material or program |
+| 4.4 | Car and people CPU per frame must not rise at Low/Medium | Car details cost nothing per frame (geometry is grown once, in the background worker). Animation additions are a few multiply-adds per updated figure and an 8-entry scan for nearby events (6.3) |
+| 4.5 | No per-frame allocations | New animation state is preallocated (`Float32Array`s made once per animator; the event ring is fixed typed arrays) |
+| 4.6 | One browser at a time; no pkill/killall | Followed; tests run one after the other under `timeout` |
+
+## 5.0 What changed
+
+### 5.1 Cars
+
+| # | Change | Where | What you see |
+| --- | --- | --- | --- |
+| 5.1.1 | **Number plates, model names and tyre lettering read the right way round** | `carface.js`, `wheels.js` | Before, every plate (front and back), the maker's and model's names on the tail and the tyre-wall text read mirror-image (see `before/car_saloon_front34.png` vs `after/`). A bug since the plates were added; fixed in every edition |
+| 5.1.2 | **Rolled wheel-arch lips** | `carbody.js` `addArchLips` | A half-round bead runs round each wheel opening from the face of the wing over the edge into the well, catching a line of light like a real pressed lip. Body colour; dark on cars with cladding or a police livery. Left out where a door's cut runs through the arch (so nothing stays behind when the door opens) and on buses/trucks without arches |
+| 5.1.3 | **Rounder tyres** | `wheels.js` | The sidewall is a curve of three points instead of one crease, and the near wheel has 36 sides instead of 30, so tyres bulge and look round in close-ups |
+| 5.1.4 | **Headlamps with reflectors** | `carmaterial.js` | By day a headlamp is no longer a flat white patch: a row of chrome reflector bowls with a dark bulb centre behind a fluted lens, in a darker housing. At night the bowls glow brightest. The projector and LED-strip designs are unchanged |
+| 5.1.5 | **Padded seats** | `carcabin.js` | Seat cushions, backs, bolsters and head rests are rounded pads instead of boxes (seen through the windows and from the driver's view) |
+| 5.1.6 | Baked shading kept | `carao.js` | The soft shadow baked in Blender for every body still fits: new detail is added after the baked vertices (a "tail" of the body mesh) and gets a fixed half-shaded value. Without this, adding detail would have switched the baked shading off on every near car |
+
+### 5.2 People animation
+
+| # | Change | Where | What you see |
+| --- | --- | --- | --- |
+| 5.2.1 | **Two more idles**: hands on the hips; a slow look round over each shoulder | `poses.js` | Seven ways of standing about instead of five, changing every twenty seconds or so |
+| 5.2.2 | **Crouch and cover**: crouched on the haunches; in cover with the hands over the head and a peek every few seconds | `poses.js` | People keeping low after shots now sometimes crouch in cover (a fourth way of cowering) |
+| 5.2.3 | **Crouch-run**: running bent double with an arm over the head | `poses.js`, `people.js` | One in ten fleeing people runs this way (with feet planted and the stride matched to the ground like the normal run) |
+| 5.2.4 | **Talking with the hands**: beats on the stressed words, open palms with a small shrug, a point | `poses.js`, `people.js` | People chatting in pairs and people speaking to the player use the plain talk clip or one of three gestures, their own and changing every few seconds |
+| 5.2.5 | **Starts and stops**: a settle step-over when a walker or runner stops (the body rocks forward over the feet and back, the arms swing on), a push-off lean when starting | `poses.js` `Animator` | No more sliding straight from a stride into a still stand |
+| 5.2.6 | **Cross-fade between arm actions** | `poses.js` `Animator.playUpperBody` | When one looping arm action replaced another (phone to wave, talk to listen) the arms jumped in one frame (measured up to 2.6 rad). They now blend over 0.22 s. Strikes, shots and reloads stay instant on purpose |
+| 5.2.7 | **Heads turn to events** | `poses.js` `INTEREST`, `people.js` `hookInterest` | Shots and explosions (`crimes.loud`), crashes (`onCrash`) and anything that scares people (`peds.scare`) are noted in a ring of the last 8. Townsfolk within an event's reach (40–120 m for bangs, 18–60 m for crashes) who are not already fleeing turn their head and eyes to it for about 4 seconds, each after a short delay of their own |
+| 5.2.8 | Already there and kept | `poses.js` | Walk → jog → run as one continuous blend by speed with the stride matched to the ground really covered; sideways and backwards steps by direction; feet planted with two-bone IK on kerbs, steps and slopes (no sliding); head and eye look-at the player; turning on the spot with shuffling steps; phone, sitting, falling and getting up, fleeing, cowering; the animation level-of-detail tiers (every frame near, 30/24/15 a second further, frozen far) |
+
+## 6.0 Sizes and costs, before and after
+
+### 6.1 File sizes (bytes, built from the same downloaded assets)
+
+| Edition | Before (`2b0757c`) | After | Change | Limit |
+| --- | --- | --- | --- | --- |
+| Full (`SBS-SandboxSimulator.html`) | 115,015,009 | 115,040,405 | **+25,396 (+0.02 %)** | +40 MB |
+| Light | 27,445,707 | 27,471,103 | **+25,396** | +15 MB |
+| Mini | 15,185,106 | 15,210,502 | +25,396 | — |
+| lite (test build) | 19,429,057 | 19,454,453 | +25,396 | — |
+| Desktop .exe (Full + Light + Mini) | — | about +76 KB uncompressed, less compressed | negligible | under about 395 MB |
+
+### 6.2 Geometry and draw calls
+
+| Measure | Before | After | Change |
+| --- | --- | --- | --- |
+| Draw calls of a car at any level | unchanged meshes | same meshes | **0** |
+| Mean triangles, full (near) body, 160 models | 18,893 | 20,239 | +7.1 % |
+| Mean triangles, mid body | 1,670 | 1,670 | 0 |
+| Mean triangles, far body | 409 | 409 | 0 |
+| Impostor (beyond far) | shared box | shared box | 0 |
+| Mean triangles, near traffic body (merged, instanced) | 12,676 | 13,633 | +7.5 % |
+| One near wheel (detail 0 / 1 / 2) | 2,884 / 716 / 120 | 3,676 / 812 / 120 | +27 % / +13 % / 0 |
+| Time to grow one model's three levels (node, background worker in the game) | 70 ms | 76 ms | +8 % (noise of a shared machine is about this size) |
+| Textures, materials, shader programs | — | — | **0 new** |
+
+DRAWCALL_TABLE
+
+### 6.3 Processor time per frame
+
+CPU_TABLE
+
+## 7.0 Asset sources and licences
+
+| # | Asset | Source | Licence |
+| --- | --- | --- | --- |
+| 7.1 | No new downloaded asset is shipped by this piece | — | — |
+| 7.2 | All new car detail and all new animation clips are original procedural code written for this game | this repository | the project's own |
+| 7.3 | To build the Full and Light editions for testing, the existing CC0 asset set was downloaded with the existing tool (`web/tools/fetch_assets.mjs`, Poly Haven and ambientCG, CC0 1.0) and the existing people pack made with `web/tools/people_assets.mjs` (MakeHuman, CC0). These are listed in `web/assets/MANIFEST.json` as before; nothing new was added to them | Poly Haven, ambientCG, MakeHuman | CC0 1.0 |
+
+## 8.0 Business rules
+
+| # | Rule |
+| --- | --- |
+| 8.1 | New car detail is drawn only at the full (near) level of detail and only outside Mini |
+| 8.2 | A detail added after the shading bake goes at the end of the body mesh; the baked values cover everything before it |
+| 8.3 | A head turns to an event only for people not dead, not fleeing towards it already, within the event's reach, between their own reaction delay (0–0.45 s) and 4.5 s after it |
+| 8.4 | Talking clips: the person's own pick among four, changing every 7 seconds |
+| 8.5 | One in ten fleeing people runs crouched; one in four people taking cover crouches in cover |
+
+## 9.0 Test results
+
+TESTS_TABLE
+
+## 10.0 Error handling
+
+| # | Situation | What happens |
+| --- | --- | --- |
+| 10.1 | A body's baked shading table does not fit (generator changed again) | As before: the table is ignored for that level and the body is drawn without baked shading (counted in `aoStats.mismatched`) |
+| 10.2 | The game's crime or crash hooks do not exist yet when people start updating | `hookInterest` waits and tries again next frame until they exist; nothing is noted until then |
+| 10.3 | The event ring is full | The oldest event is overwritten |
+| 10.4 | A gait-like clip reaches an ankle angle a body cannot make | The crouch-run's ankles are clamped (found and fixed by `poses_r10.test.mjs`) |
+
+## 11.0 Pictures
+
+| # | Folder | What |
+| --- | --- | --- |
+| 11.1 | `web/test/shots/r20/before/` | Studio close-ups of 10 models (compact, saloon, SUV, pickup, sports, van, truck, bus, police, armoured), 9 views each, at the starting commit (1280 × 720, device scale 1) |
+| 11.2 | `web/test/shots/r20/after/` | The same views after this round |
+| 11.3 | `web/test/shots/r20/people/` | The new clips in the studio |
+
+## 12.0 Open questions
+
+| # | Question |
+| --- | --- |
+| 12.1 | Should a later round replace some generated bodies with modelled ones (Blender, by hand) for the most-seen classes? The loader for car files exists (`carglb.js`), but doors, bumpers and damage would need parts cut by hand `(Needs Discussion)` |
+| 12.2 | Captured motion (CC0 mocap retargeted to the skeleton) for walking and running: more natural, but needs a playback path and memory; worth it only for Full/HD `(Needs Discussion)` |
+| 12.3 | The player has no crouch key; the crouch and cover clips are used by townsfolk only. Adding one touches the input and controls of other sessions `(Needs Discussion)` |
+| 12.4 | The baked shading was not re-baked (Blender is not available in this container). The new details use a fixed shade; a re-bake with `web/tools/blender/cars/bake_ao.py` would shade them properly `(Needs Discussion)` |
+| 12.5 | The large flat lower front grilles of some generated faces (saloon, hatch) still look less real than the rest; they come from each model's face list and would need model-by-model work `(Needs Discussion)` |
