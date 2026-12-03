@@ -576,9 +576,25 @@ export class City {
     // The name of the next step of attaching a chunk (for the streaming statistics).
     stepKind(ch, full) { return full ? FULL_KINDS[ch.fullStep || 0] || 'full' : SIL_KINDS[ch.silStep || 0] || 'silhouette'; }
 
+    // Round 20 (ground not drawn): a chunk's roads and paved ground on their own, ahead of everything else of it
+    // (world/stream.js groundPass: the road under and ahead of the player before any building or prop). One piece
+    // of it a call; true when it is all there. attachSil() then leaves its two ground steps out.
+    attachGround(ch) {
+        if (ch.groundDone) return true;
+        const part = ch.groundPart || 0;
+        _geos.length = 0;
+        if (!regionGround(this.plan, this.C, ch, part, _geos)) return false;
+        for (const gb of _geos) (ch.groundRanges || (ch.groundRanges = [])).push(this.slab.add(gb));
+        ch.groundPart = part + 1;
+        if (ch.groundPart >= 2) ch.groundDone = true;
+        return !!ch.groundDone;
+    }
+
     // One step of putting a chunk's silhouette on screen; true when it is all there.
     attachSil(ch) {
         const key = ch.key, C = ch, cx = ch.cx, cz = ch.cz, rad = ch.rad, F = this.F;
+        // (round 20: the ground went on ahead: world/stream.js groundPass)
+        while (ch.groundDone && (SIL_STEPS[ch.silStep || 0] === 'ground' || SIL_STEPS[ch.silStep || 0] === 'ground2')) ch.silStep = (ch.silStep || 0) + 1;
         const step = SIL_STEPS[ch.silStep || 0];
         ch.silStep = (ch.silStep || 0) + 1;
         if (step === 'boxes') {
@@ -601,8 +617,11 @@ export class City {
             }
         } else if (step === 'ground' || step === 'ground2') {
             _geos.length = 0;
+            // (round 20: a ground that attachGround() began is finished by it)
+            if (ch.groundPart > (step === 'ground' ? 0 : 1)) return false;
             if (!regionGround(this.plan, this.C, ch, step === 'ground' ? 0 : 1, _geos)) { ch.silStep--; return false; }      // (more of it next time)
             for (const gb of _geos) (ch.groundRanges || (ch.groundRanges = [])).push(this.slab.add(gb));
+            ch.groundPart = (step === 'ground' ? 1 : 2); if (ch.groundPart >= 2) ch.groundDone = true;
         } else {
             this.sil.set(key, ch);
             this.glowDirty = true;
@@ -699,7 +718,7 @@ export class City {
         // the chunk's roads give their part of the shared mesh back (it owns no geometry,
         // textures or materials of its own: everything else was instances in the fields)
         for (const r of ch.groundRanges || []) this.slab.remove(r);
-        ch.groundRanges = null; ch.groundWork = null;
+        ch.groundRanges = null; ch.groundWork = null; ch.groundPart = 0; ch.groundDone = false;
         ch.silStep = 0;
         this.glowDirty = true;
     }

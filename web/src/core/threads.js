@@ -17,7 +17,9 @@ export function workersAllowed(kind = '') {
     if (typeof window !== 'undefined' && window.__NH_NOWORKERS) return false;
     // (the Mini edition runs everything on the main thread: each worker is a second copy of the code it needs, in memory;
     // round 15: except the car bodies - grown on the main thread, one is a frame of 100-200 ms on a Celeron laptop)
-    if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini' && kind !== 'car') return false;
+    // (round 20: and the soft bodies, the player's car's physics: 165 kB of text in a thread of its own, and the main
+    // thread of the weakest computers is the one that has nothing to spare)
+    if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini' && kind !== 'car' && kind !== 'soft') return false;
     return true;
 }
 

@@ -113,6 +113,55 @@ exports.install = ({ app, win, prefs, startEdition, showLauncher, SCHEME, perfSt
             const assetsOk = ed === 'mini' || (info && info.pbrReady === true);
             return finish(ok && assetsOk && !problems.length, { edition: ed, launcherMs, titleMs, totalMs: Date.now() - t0, info, problems });
         }
+        if (step.startsWith('background:')) {
+            // Round 20: the game in the background. background:<edition>: start a game, measure the processor's use of the
+            // game's processes and their memory while playing in focus, then with the window hidden for `SBS_TEST_BG_S`
+            // seconds (default 30: the game releases what it can rebuild after 20), then shown again.
+            const ed = step.split(':')[1];
+            const holdS = Number(process.env.SBS_TEST_BG_S || 30);
+            await launcherLoaded();
+            await js(`document.querySelector('.ed[data-ed="${ed}"]').click(); document.getElementById('auto').checked = false; true`);
+            await js("document.getElementById('play').click(); true");
+            let ok = await waitFor("!!(window.__NH && window.__NH.state === 'title')", 900000, 250);
+            if (ok) { await js('window.__NH.startGame(false); true'); ok = await waitFor("window.__NH.state === 'playing'", 300000, 250); }
+            if (!ok) return finish(false, { edition: ed, error: 'the game did not start' });
+            win.focus(); wc.focus();
+            await sleep(4000);
+            const pidR = wc.getOSProcessId();
+            // processor seconds and memory of the game's processes (renderer, GPU, the app itself), from the system
+            const sample = () => {
+                const m = app.getAppMetrics();
+                const pick = (f) => m.filter(f).reduce((a, x) => ({ cpu: a.cpu + (x.cpu ? x.cpu.cumulativeCPUUsage || 0 : 0), kb: a.kb + (x.memory ? x.memory.workingSetSize || 0 : 0) }), { cpu: 0, kb: 0 });
+                return { at: Date.now(), renderer: pick((x) => x.pid === pidR), gpu: pick((x) => x.type === 'GPU'), all: pick(() => true) };
+            };
+            const span = async (secs) => {
+                const a = sample(), f0 = await js('window.__NH.stats.frames').catch(() => 0);
+                await sleep(secs * 1000);
+                const b = sample(), f1 = await js('window.__NH.stats.frames').catch(() => 0);
+                const dt = (b.at - a.at) / 1000;
+                const cpu = (k) => (a[k].cpu || b[k].cpu ? +((b[k].cpu - a[k].cpu) / dt * 100).toFixed(1) : null);
+                return { seconds: +dt.toFixed(1), frames: f1 - f0, cpuRenderer: cpu('renderer'), cpuGpu: cpu('gpu'), cpuAll: cpu('all'), rendererMB: Math.round(b.renderer.kb / 1024), gpuMB: Math.round(b.gpu.kb / 1024), allMB: Math.round(b.all.kb / 1024) };
+            };
+            const state = () => js("({ state: window.__NH.state, bg: window.__NH.bg ? window.__NH.bg.report() : null, hidden: document.hidden, audio: window.__NH.audio && window.__NH.audio.ctx ? window.__NH.audio.ctx.state : null, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, release: window.__NH.lastRelease || null })").catch((e) => ({ error: String(e.message) }));
+            const info = { edition: ed };
+            info.playing = { ...(await span(10)), ...(await state()), perf: perfState ? perfState() : null, prio: (() => { try { return os.getPriority(pidR); } catch (e) { return null; } })() };
+            win.hide();
+            await sleep(2000);
+            info.hiddenFirst = { ...(await span(6)), perf: perfState ? { playLevel: perfState().playLevel, lowered: perfState().lowered } : null, prio: (() => { try { return os.getPriority(pidR); } catch (e) { return null; } })() };
+            await sleep(Math.max(0, holdS - 8) * 1000);
+            info.hiddenLater = { ...(await span(6)) };
+            win.show(); win.focus(); wc.focus();
+            await sleep(1500);
+            info.shown = { ...(await state()), prio: (() => { try { return os.getPriority(pidR); } catch (e) { return null; } })(), perf: perfState ? { playLevel: perfState().playLevel } : null };
+            // (the page answers again only once it is shown: its state while hidden is what it reports now)
+            await js("window.__NH.state === 'paused' && window.__NH.resume(); true").catch(() => true);
+            await sleep(1500);
+            info.resumed = { ...(await span(5)), ...(await state()) };
+            const lowered = info.hiddenFirst.perf && info.hiddenFirst.perf.playLevel === -1;
+            const stopped = info.hiddenFirst.frames <= 2 && info.hiddenLater.frames === 0;
+            const back = info.resumed.state === 'playing' && info.resumed.frames > 5 && info.shown.bg && info.shown.bg.hidden >= 1;
+            return finish(lowered && stopped && back && !problems.length, { info, lowered, stopped, back, problems });
+        }
         if (step.startsWith('measure:')) {
             // measure:<edition>:<quality>[:seconds]  (HD edition check and the memory / load figures of the report)
             // Start the edition, set the quality and load it again at that quality, start a game, let the game drive

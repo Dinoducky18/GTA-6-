@@ -101,8 +101,10 @@ const sw = (name, value) => { if (value === undefined) app.commandLine.appendSwi
 sw('ignore-gpu-blocklist');
 sw('enable-gpu-rasterization');
 sw('enable-zero-copy');
-sw('disable-renderer-backgrounding');
-sw('disable-background-timer-throttling');
+// Round 20 (the game in the background): the renderer is no longer kept at full speed when its window is
+// minimised or hidden ('disable-renderer-backgrounding' and 'disable-background-timer-throttling' are gone,
+// and the window's backgroundThrottling is on). A window that is only covered by another, or has an overlay
+// over it, still counts as on screen (occlusion tracking stays off, below), so that never pauses the game.
 sw('disable-backgrounding-occluded-windows');
 // Dual-GPU computers: the fast (dedicated) graphics card. (The game also asks WebGL for
 // powerPreference 'high-performance' itself.)
@@ -123,7 +125,12 @@ if (prefs.perf.unlimitedFps) { sw('disable-frame-rate-limit'); sw('disable-gpu-v
 // which sizes it from the computer's memory (up to about 4 GB, the limit of Electron's
 // pointer-compressed heap); a per-edition size cannot be set without restarting the app.
 // js-flags given on the command line are kept (they come last and win).
-const JS_FLAGS = '--max-semi-space-size=64';
+// Round 20: a ceiling on the page's JavaScript heap (objects only: the big typed arrays of the land and the
+// textures on the graphics card are not counted in it). Measured in play: the heap of objects stays under
+// 0.5 GB in every edition (see the report); V8 would otherwise let it grow to about 4 GB before it
+// collects in earnest. 2 GB leaves a four-fold margin; SBS_NO_HEAP_CAP=1 takes the ceiling off.
+const HEAP_CAP_MB = 2048;
+const JS_FLAGS = '--max-semi-space-size=64' + (process.env.SBS_NO_HEAP_CAP ? '' : ` --max-old-space-size=${HEAP_CAP_MB}`);
 if (!process.env.SBS_NO_JSFLAGS) {
     const given = app.commandLine.getSwitchValue('js-flags');
     sw('js-flags', given ? `${JS_FLAGS} ${given}` : JS_FLAGS);
@@ -354,7 +361,8 @@ function createWindow() {
             navigateOnDragDrop: false,
             spellcheck: false,
             devTools: DEVTOOLS,
-            backgroundThrottling: false,
+            // (round 20: hidden or minimised, the page gets no frames and slow timers: the game stops there, core/background.js)
+            backgroundThrottling: true,
             webgl: true,
             autoplayPolicy: 'no-user-gesture-required',
         },
@@ -430,28 +438,53 @@ function startEdition(ed) {
 let sleepBlocker = -1;
 let boosted = [];
 function playingEdition() { try { const u = new URL(win.webContents.getURL()); return u.protocol === SCHEME + ':' && EDITIONS[u.hostname] ? u.hostname : null; } catch (e) { return null; } }
-function setPriorities(up) {
+// level: 1 above normal (playing, in focus), 0 normal, -1 below normal (round 20: an edition is open but its window
+// is not the one in use, minimised or hidden: the game has paused itself, and whatever it still does must not
+// get in the way of the program the player is using).
+let lowered = [];
+function gamePids() { return [win.webContents.getOSProcessId(), ...app.getAppMetrics().filter((m) => m.type === 'GPU').map((m) => m.pid)]; }
+function setPriorities(level) {
     const P = os.constants.priority;
-    const want = up ? P.PRIORITY_ABOVE_NORMAL : P.PRIORITY_NORMAL;
-    const pids = up ? [win.webContents.getOSProcessId(), ...app.getAppMetrics().filter((m) => m.type === 'GPU').map((m) => m.pid)] : boosted;
+    const want = level > 0 ? P.PRIORITY_ABOVE_NORMAL : level < 0 ? P.PRIORITY_BELOW_NORMAL : P.PRIORITY_NORMAL;
+    let pids;
+    try { pids = level === 0 ? [...new Set([...boosted, ...lowered])] : gamePids(); } catch (e) { pids = []; }
     const done = [];
     for (const pid of pids) { try { if (pid > 0) { os.setPriority(pid, want); done.push(pid); } } catch (e) { /* not allowed here */ } }
-    boosted = up ? done : [];
-    if (TEST) console.log(`SBS_TEST priority ${up ? 'up' : 'normal'} ${done.join(',')}`);
+    boosted = level > 0 ? done : [];
+    lowered = level < 0 ? done : [];
+    if (TEST) console.log(`SBS_TEST priority ${level > 0 ? 'up' : level < 0 ? 'low' : 'normal'} ${done.join(',')}`);
 }
+let playLevel = 0;
 function updatePlayState() {
     if (!win || win.isDestroyed()) return;
-    const playing = !!playingEdition() && !win.isMinimized();
+    const open = !!playingEdition();
+    const playing = open && !win.isMinimized();
     if (playing && sleepBlocker < 0) sleepBlocker = powerSaveBlocker.start('prevent-display-sleep');
     if (!playing && sleepBlocker >= 0) { powerSaveBlocker.stop(sleepBlocker); sleepBlocker = -1; }
-    const boost = playing && prefs.perf.priority && win.isFocused();
-    if (boost && !boosted.length) setPriorities(true);
-    else if (!boost && boosted.length) setPriorities(false);
+    const away = open && (win.isMinimized() || !win.isVisible() || !win.isFocused());
+    // (lowering needs no setting: it is the same right any program has over its own processes; raising is the launcher's "priority" setting)
+    const level = !open ? 0 : away ? -1 : prefs.perf.priority ? 1 : 0;
+    if (level !== playLevel) { playLevel = level; setPriorities(level); }
+    // hidden for good (minimised or not shown): the renderer's caches of decoded images and compiled code are let go
+    if (open && (win.isMinimized() || !win.isVisible())) scheduleTrim(); else clearTimeout(trimTimer);
+}
+// Minimised or hidden for 30 seconds: Chromium's own in-memory caches of the game's session are cleared (the game
+// frees what it can rebuild by itself after 20 seconds, core/background.js).
+let trimTimer = null;
+let trims = 0;
+function scheduleTrim() {
+    clearTimeout(trimTimer);
+    trimTimer = setTimeout(() => {
+        if (!win || win.isDestroyed() || !playingEdition() || !(win.isMinimized() || !win.isVisible())) return;
+        trims++;
+        try { win.webContents.session.clearCodeCaches({}).catch(() => {}); } catch (e) { /* older Electron */ }
+        if (TEST) console.log(`SBS_TEST trim ${trims}`);
+    }, 30000);
 }
 function watchPlayState() {
     for (const ev of ['focus', 'blur', 'minimize', 'restore', 'show', 'hide']) win.on(ev, updatePlayState);
-    win.webContents.on('did-finish-load', () => { boosted = []; updatePlayState(); });
-    win.webContents.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument && boosted.length) setPriorities(false); });
+    win.webContents.on('did-finish-load', () => { boosted = []; lowered = []; playLevel = 0; updatePlayState(); });
+    win.webContents.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument && (boosted.length || lowered.length)) { setPriorities(0); playLevel = 0; } });
 }
 
 // Windows' own per-app graphics setting (Settings > System > Display > Graphics): "High
@@ -597,7 +630,7 @@ if (!app.requestSingleInstanceLock()) {
         // countdown with a button to stay on the launcher).
         showLauncher(false);
         if (TEST) {
-            try { require('./test-hooks.js').install({ app, win, prefs, startEdition, showLauncher, SCHEME, perfState: () => ({ sleepBlocker: sleepBlocker >= 0 && powerSaveBlocker.isStarted(sleepBlocker), boosted: [...boosted], switches: [...PERF_SWITCHES], cacheBytes: cacheBytes() }) }); } catch (e) { console.log('SBS_TEST no test hooks in this build'); }
+            try { require('./test-hooks.js').install({ app, win, prefs, startEdition, showLauncher, SCHEME, perfState: () => ({ sleepBlocker: sleepBlocker >= 0 && powerSaveBlocker.isStarted(sleepBlocker), lowered: [...lowered], playLevel, trims, boosted: [...boosted], switches: [...PERF_SWITCHES], cacheBytes: cacheBytes() }) }); } catch (e) { console.log('SBS_TEST no test hooks in this build'); }
         }
     });
     app.on('before-quit', () => { try { session.defaultSession.flushStorageData(); } catch (e) { /* nothing to flush */ } });

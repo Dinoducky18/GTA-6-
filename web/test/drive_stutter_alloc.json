@@ -1,0 +1,611 @@
+{
+ "html": "SBS-SandboxSimulator-lite.html",
+ "quality": "medium",
+ "secs": 60,
+ "drawEvery": 4,
+ "legs": {
+  "out: city and highway": {
+   "points": 200,
+   "metres": 8957,
+   "from": [
+    47,
+    438
+   ],
+   "to": [
+    -780,
+    -7695
+   ],
+   "gameSecs": 60,
+   "frames": 3604,
+   "median": 4,
+   "p95": 8.8,
+   "p99": 16.6,
+   "worst": 57.6,
+   "over8": 228,
+   "over16": 36,
+   "over33": 6,
+   "over50": 2,
+   "drawMedian": 11,
+   "drawP99": 31,
+   "drawWorst": 48,
+   "collections": 0,
+   "collectionsInLongFrames": 0,
+   "allocKBPerFrame": 0,
+   "freedMB": 0,
+   "programs": 0,
+   "stream": {
+    "longestStep": 7.3,
+    "longestKind": "state 5, step 16/6/9",
+    "max": 9.7,
+    "over": 8
+   },
+   "over12": "draw x245 (worst 48), People x3 (worst 25), animals x1 (worst 30), hud x4 (worst 40), buildings x1 (worst 24), Peds x1 (worst 39), weather x2 (worst 15), soft body x1 (worst 19), vehicle physics x1 (worst 25), car bodies x3 (worst 33), ui x1 (worst 14), voices x1 (worst 13)",
+   "avg": "draw 2.93, People 0.85, audio 0.38, animals 0.35, hud 0.34, Traffic 0.29, instances 0.23, traffic visuals 0.19, buildings 0.17, vehicle visuals 0.16",
+   "heavy": [
+    {
+     "i": 93,
+     "script": 57.6,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "hud",
+       39.5
+      ],
+      [
+       "draw",
+       10.5
+      ],
+      [
+       "streaming",
+       8.3
+      ],
+      [
+       "weather",
+       2.7
+      ],
+      [
+       "Activities",
+       1.9
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 7
+    },
+    {
+     "i": 192,
+     "script": 51.4,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "car bodies",
+       33.1
+      ],
+      [
+       "WeatherGame",
+       5.8
+      ],
+      [
+       "instances",
+       4.3
+      ],
+      [
+       "audio",
+       4
+      ],
+      [
+       "People",
+       0.7
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 12
+    },
+    {
+     "i": 128,
+     "script": 45.2,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "Peds",
+       38.5
+      ],
+      [
+       "hud",
+       1.6
+      ],
+      [
+       "People",
+       1
+      ],
+      [
+       "audio",
+       0.8
+      ],
+      [
+       "animals",
+       0.7
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 10
+    },
+    {
+     "i": 3515,
+     "script": 42.1,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "soft body",
+       18.5
+      ],
+      [
+       "vehicle physics",
+       9.2
+      ],
+      [
+       "car bodies",
+       8.6
+      ],
+      [
+       "CarFx",
+       1.4
+      ],
+      [
+       "People",
+       0.9
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 3
+    },
+    {
+     "i": 349,
+     "script": 41.1,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "animals",
+       29.5
+      ],
+      [
+       "draw",
+       13.6
+      ],
+      [
+       "Parked",
+       6.1
+      ],
+      [
+       "Traffic",
+       1.6
+      ],
+      [
+       "WeatherGame",
+       1.4
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 15
+    },
+    {
+     "i": 195,
+     "script": 36.1,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "car bodies",
+       27
+      ],
+      [
+       "audio",
+       5.1
+      ],
+      [
+       "hud",
+       0.8
+      ],
+      [
+       "People",
+       0.8
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 12
+    },
+    {
+     "i": 193,
+     "script": 33.2,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "car bodies",
+       24.8
+      ],
+      [
+       "draw",
+       21.6
+      ],
+      [
+       "Activities",
+       4.3
+      ],
+      [
+       "People",
+       1
+      ],
+      [
+       "hud",
+       0.6
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 12
+    },
+    {
+     "i": 2028,
+     "script": 29,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "buildings",
+       24.3
+      ],
+      [
+       "instances",
+       1.4
+      ],
+      [
+       "hud",
+       0.7
+      ],
+      [
+       "animals",
+       0.5
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 35
+    },
+    {
+     "i": 1974,
+     "script": 28.5,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "People",
+       24.6
+      ],
+      [
+       "instances",
+       0.6
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 34
+    },
+    {
+     "i": 3056,
+     "script": 28.5,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "vehicle physics",
+       25.2
+      ],
+      [
+       "city other",
+       0.5
+      ],
+      [
+       "audio",
+       0.5
+      ],
+      [
+       "People",
+       0.5
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 24
+    },
+    {
+     "i": 486,
+     "script": 27.6,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "streaming",
+       9.7
+      ],
+      [
+       "Parked",
+       5.9
+      ],
+      [
+       "weather",
+       2.8
+      ],
+      [
+       "People",
+       1.9
+      ],
+      [
+       "building kit",
+       1.3
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 18
+    },
+    {
+     "i": 10,
+     "script": 25.9,
+     "gc": 0,
+     "freedMB": 0,
+     "parts": [
+      [
+       "weather",
+       14.7
+      ],
+      [
+       "People",
+       3.5
+      ],
+      [
+       "hud",
+       2.9
+      ],
+      [
+       "vehicle visuals",
+       0.6
+      ],
+      [
+       "traffic visuals",
+       0.6
+      ]
+     ],
+     "note": "",
+     "leg": "out: city and highway",
+     "sp": 0
+    }
+   ],
+   "at": [
+    -763,
+    -72
+   ],
+   "endSpeed": 0,
+   "unstuck": 1,
+   "replaced": 1,
+   "cleared": 2,
+   "outs": 0,
+   "why": "",
+   "repairs": 0,
+   "reached": false,
+   "heapMB": 978,
+   "geometries": 1313,
+   "textures": 83,
+   "threads": {
+    "car bodies": {
+     "mode": "worker",
+     "built": 476,
+     "onMain": 0,
+     "mainMs": 0
+    },
+    "traffic decisions": {
+     "mode": "worker",
+     "ms": 0
+    },
+    "soft bodies": {
+     "mode": "worker",
+     "bodies": 2,
+     "load": 0.07,
+     "dropped": 0
+    }
+   }
+  }
+ },
+ "alloc": [
+  [
+   115.2,
+   "build:148300 < beginView:148385 < render:147472 < render:149770"
+  ],
+  [
+   22.4,
+   "refresh:15626 < refreshFields:34748 < update:34768 < update:37721"
+  ],
+  [
+   19.1,
+   "getParameters:1253 < qt:1253 < (anonymous):1253 < renderBufferDirect:1253"
+  ],
+  [
+   16.2,
+   "sample:36480 < groundRow:36593 < stepGround:36626 < update:37237"
+  ],
+  [
+   13.3,
+   "skinStep:48011 < flushSoftCages:47998 < frame:143772 < g.frame:189"
+  ],
+  [
+   13.1,
+   "subarray:-1 < build:148300 < beginView:148385 < render:147472"
+  ],
+  [
+   12.3,
+   "writePieces:31266 < fill:31187 < update:31060 < update:34768"
+  ],
+  [
+   10.9,
+   "drawMinimap:7915 < drawMinimap:9828 < updateHud:144120 < frame:143772"
+  ],
+  [
+   9.8,
+   "draw:53407 < update:52998 < updatePlay:143927 < frame:143772"
+  ],
+  [
+   9.7,
+   "push:-1 < quad:18570 < strip:18621 < regionGround:18839"
+  ],
+  [
+   9.5,
+   "uo:1253 < setValue:1253 < setValue:1253 < upload:1253"
+  ],
+  [
+   9.4,
+   "updatePeds:81163 < update:80867 < updatePlay:143927 < frame:143772"
+  ],
+  [
+   9.4,
+   "blocks:77298 < draw:77067 < Figure.draw:134974 < updatePeds:81163"
+  ],
+  [
+   8.5,
+   "collideVehicles:51001 < updatePlay:143927 < frame:143772 < g.frame:189"
+  ],
+  [
+   8.4,
+   "step:53777 < update:53744 < updatePlay:143927 < frame:143772"
+  ],
+  [
+   7.9,
+   "wakeTouched:53520 < updatePlay:143927 < frame:143772 < g.frame:189"
+  ],
+  [
+   6.1,
+   "probe:53055 < tr.probe:110219 < drive:53138 < update:52998"
+  ],
+  [
+   6,
+   "uo:1253 < setValue:1253 < setValue:1253 < (anonymous):1253"
+  ],
+  [
+   5.9,
+   "liftPanel:47633 < applySoftState:48128 < update:80509 < updatePlay:143927"
+  ],
+  [
+   5.8,
+   "blips:143541 < updateHud:144120 < frame:143772 < g.frame:189"
+  ],
+  [
+   5.8,
+   "cull:89056 < work:88854 < update:92927 < updatePlay:143927"
+  ],
+  [
+   5.8,
+   "sample:36480 < groundRow:36593 < stepGround:36626 < pumpGround:36660"
+  ],
+  [
+   5.7,
+   "render:110096 < update:108844 < updatePlay:143927 < frame:143772"
+  ],
+  [
+   5.5,
+   "gather:21464 < prepare:21445 < beginView:148385 < render:147472"
+  ],
+  [
+   5.3,
+   "plan:31092 < update:31060 < update:34768 < update:37721"
+  ],
+  [
+   4.6,
+   "smoothNormals:49990 < skinStep:48011 < flushSoftCages:47998 < frame:143772"
+  ],
+  [
+   4.5,
+   "drive:53138 < update:52998 < updatePlay:143927 < frame:143772"
+  ],
+  [
+   4.4,
+   "makeNoise:43875 < renderLoop:46621 < makeLoops:46417 < (anonymous):-1"
+  ],
+  [
+   3.9,
+   "go:1253 < (anonymous):1253 < renderBufferDirect:1253 < Xt:1253"
+  ],
+  [
+   3.9,
+   "w.onmessage:51892 < (root):-1"
+  ],
+  [
+   3.8,
+   "blips:62234 < blips:64610 < blips:143541 < updateHud:144120"
+  ],
+  [
+   3.7,
+   "solve:76882 < updatePeds:81163 < update:80867 < updatePlay:143927"
+  ],
+  [
+   3.6,
+   "setup:1253 < renderBufferDirect:1253 < Xt:1253 < Wt:1253"
+  ],
+  [
+   3.6,
+   "quad:18570 < strip:18621 < regionGround:18839 < attachSil:34547"
+  ],
+  [
+   3.6,
+   "floorCar:47580 < skinStep:48011 < flushSoftCages:47998 < frame:143772"
+  ],
+  [
+   3.5,
+   "(anonymous):55843 < forEach:-1 < addChunk:55841 < add:55835"
+  ],
+  [
+   3.4,
+   "draw:95043 < update:80867 < updatePlay:143927 < frame:143772"
+  ],
+  [
+   3.2,
+   "update:108844 < updatePlay:143927 < frame:143772 < g.frame:189"
+  ],
+  [
+   3.2,
+   "raycast:21125 < vehicle:50294 < updatePlay:143927 < frame:143772"
+  ],
+  [
+   3,
+   "(anonymous):21538 < sort:-1 < draw:21514 < prepare:21445"
+  ],
+  [
+   3,
+   "join:-1 < getProgramCacheKey:1253 < qt:1253 < (anonymous):1253"
+  ],
+  [
+   3,
+   "subarray:-1 < build:148300 < beginShadow:148476 < draw:147969"
+  ],
+  [
+   2.9,
+   "compact:31214 < update:31060 < update:34768 < update:37721"
+  ],
+  [
+   2.9,
+   "blocks:77298 < draw:77067 < updatePeds:81163 < update:80867"
+  ],
+  [
+   2.7,
+   "raycast:21125 < occlusion:67354 < update:67502 < update:69029"
+  ]
+ ]
+}

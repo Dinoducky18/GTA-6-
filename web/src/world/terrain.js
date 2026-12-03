@@ -378,6 +378,22 @@ export class Terrain {
         }
     }
 
+    // Round 20 (the window hidden for a while): the meshes of every chunk that is not within 700 m are dropped; update()
+    // makes them again as they are wanted (the far ring's land shows meanwhile). Returns how many were dropped.
+    release(camPos) {
+        let n = 0;
+        const live = this.live || [];
+        for (let k = live.length - 1; k >= 0; k--) {
+            const c = live[k];
+            if (Math.hypot(c.cx - camPos.x, c.cz - camPos.z) < 700) continue;
+            if (c.near) { this.drop(c, true); n++; }
+            if (c.far) { this.drop(c, false); n++; }
+            live[k] = live[live.length - 1]; live.pop(); c.isLive = false;
+        }
+        this.pending = true;
+        return n;
+    }
+
     // d: from the camera to the chunk's centre; e: to its nearest point. A chunk is detailed when its centre is within
     // 420 m or any of it within NEAR_EDGE: the coarse mesh (16 m) is up to 2 m off the ground on a hill or an
     // embankment, and the lamps and poles drawn out to 420 m stood in the air on it (test/floating.mjs).

@@ -130,13 +130,15 @@ export const DRIVE = () => {
         // the traffic gives way: a traffic car right in front of the player's is taken off the road (the script does
         // not queue at lights; another car is spawned elsewhere, so the traffic's work stays as it is)
         if (g.traffic && g.traffic.agents && D.giveWay !== false) {
-            const ag = g.traffic.agents, reach = 10 + sp * 0.9;
+            const ag = g.traffic.agents, reach = 14 + sp * 1.6;
             for (let k = ag.length - 1; k >= 0; k--) {
                 const q = ag[k], qx = q.x - v.pos.x, qz = q.z - v.pos.z, along = qx * f.x + qz * f.z;
-                if (along < -2 || along > reach || Math.abs(qx * f.z - qz * f.x) > 3.2) continue;
+                if (along < -2 || along > reach || Math.abs(qx * f.z - qz * f.x) > 3.6) continue;
                 g.traffic.remove(q); D.cleared = (D.cleared || 0) + 1;
             }
         }
+        // (a knock on the way is mended: the script measures driving, not a wreck's limp; counted, and reported)
+        if (v.damage > 0.22 && v.repair) { v.repair(); D.repairs = (D.repairs || 0) + 1; }
         if (dot < -0.3) D.wrong = (D.wrong || 0) + 1; else D.wrong = 0;
         if (sp < 0.6) D.stuck = (D.stuck || 0) + 1; else if (D.stuck > 0 && !(D.back > 0)) D.stuck = 0;
         // stuck against something: back out for a moment; the second time (or when the car has spun round), back onto the route
@@ -168,7 +170,11 @@ export const DRIVE = () => {
         D.cum = [0]; for (let i = 1; i < pts.length; i++) D.cum.push(D.cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
     };
     D.railStep = (dt) => {
-        const P = D.pts, C = D.cum, v = g.vehicle;
+        const P = D.pts, C = D.cum;
+        // (thrown out, or the car wrecked by what it was carried through: mended and back in)
+        if (g.mode !== 'drive' || !g.vehicle) { if (g.ownCar && g.ownCar.repair) g.ownCar.repair(); if (g.weapons) { g.weapons.health = 100; g.weapons.down = false; } D.car(); D.outs = (D.outs || 0) + 1; }
+        const v = g.vehicle; if (!v) return;
+        if (v.damage > 0.2 && v.repair) { v.repair(); D.repairs = (D.repairs || 0) + 1; }
         D.railS += D.railSpeed * dt;
         if (D.railS >= C[C.length - 1]) { D.done = true; return; }
         let i = Math.max(0, D.railI || 0); if (C[i] > D.railS) i = 0;
@@ -177,7 +183,7 @@ export const DRIVE = () => {
         const a = P[i], b = P[i + 1], t = (D.railS - C[i]) / (C[i + 1] - C[i] || 1);
         const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, yaw = Math.atan2(b.x - a.x, b.z - a.z);
         v.place(x, g.world.groundAt(x, z, 1e9), z, yaw);
-        if (v.vel) v.vel.set(Math.sin(yaw) * D.railSpeed, 0, Math.cos(yaw) * D.railSpeed);
+        if (v.vel) v.vel.set(0, 0, 0);       // (carried, not driven: nothing it touches is hit at speed)
     };
 
     // ---- the clock
@@ -206,6 +212,7 @@ export const DRIVE = () => {
             if (D.on && D.mode === 'rail' && !D.done && g.state === 'playing') D.railStep(1 / (D.hz || 60));
             const drawn = !D.drawEvery || (n % D.drawEvery) === 0;
             if (D.on && D.drawEvery) g.noDraw = !drawn;
+            const mem = performance.memory, hb = mem ? mem.usedJSHeapSize : 0;
             const t0 = performance.now();
             frame(stamp);
             const t1 = performance.now();
@@ -213,9 +220,10 @@ export const DRIVE = () => {
             n++;
             if (!D.on || g.state !== 'playing') return;
             // script: the game's own code this frame without the drawing (game.lastScript); total: with it
-            const script = g.lastScript, total = t1 - t0;
-            D.rows.push(script, total - script, drawn ? 1 : 0);
-            if (script > 8 && parts) { parts.sort((a, b) => b[1] - a[1]); D.heavy.push({ i: D.rows.length / 3 - 1, script: +script.toFixed(1), parts: parts.slice(0, 5), note, leg: D.leg || '', sp: g.vehicle ? Math.round(g.vehicle.speed || 0) : 0 }); }
+            // gc: the heap is smaller after the frame than before it: a collection ran inside the frame
+            const script = g.lastScript, total = t1 - t0, ha = mem ? mem.usedJSHeapSize : 0, gc = ha < hb - 65536 ? 1 : 0;
+            D.rows.push(script, total - script, drawn ? 1 : 0, gc, gc ? (hb - ha) / 1048576 : Math.max(0, ha - hb) / 1024);
+            if (script > 8 && parts) { parts.sort((a, b) => b[1] - a[1]); D.heavy.push({ i: D.rows.length / 5 - 1, script: +script.toFixed(1), gc, freedMB: gc ? Math.round((hb - ha) / 1048576) : 0, parts: parts.slice(0, 5), note, leg: D.leg || '', sp: g.vehicle ? Math.round(g.vehicle.speed || 0) : 0 }); }
             if (D.onFrame) D.onFrame();
         };
         D.drawEvery = drawEvery;
@@ -244,6 +252,25 @@ export const DRIVE = () => {
         for (const o of out) { o.m.updateWorldMatrix(true, false); if (!o.m.geometry.boundingSphere) o.m.geometry.computeBoundingSphere(); }
         return out;
     };
+    // Is a road (or a paved ground patch of the streamed chunks) drawn under (x, z)? A ray straight down through
+    // the roads' mesh: the height of the highest hit within 1.5 m of the real ground, or NaN.
+    D.roadUnder = (x, z) => {
+        // (the roads of every chunk on screen are one mesh, world/roads.js GroundSlab: plain triangles, no index)
+        const slab = g.world.city.slab; if (!slab || !slab.mesh.visible) return NaN;
+        const geo = slab.mesh.geometry, pos = geo.attributes.position.array, n = Math.min(geo.drawRange.count, pos.length / 3);
+        const gy = g.world.groundAt(x, z, 1e9);
+        _a.set(x, gy + 30, z); const dn = _b.set(0, -1, 0), c3 = D._c3 || (D._c3 = new V3());
+        let best = NaN;
+        for (let k = 0; k + 2 < n; k += 3) {
+            const o = k * 3, ax = pos[o], az = pos[o + 2], bx = pos[o + 3], bz = pos[o + 5], cx = pos[o + 6], cz = pos[o + 8];
+            if ((x < ax && x < bx && x < cx) || (x > ax && x > bx && x > cx) || (z < az && z < bz && z < cz) || (z > az && z > bz && z > cz)) continue;
+            _c.set(ax, pos[o + 1], az); _p.set(bx, pos[o + 4], bz); c3.set(cx, pos[o + 7], cz);
+            const th = hitTri(_a, dn, _c, _p, c3);
+            if (th > 0) { const y = gy + 30 - th; if (Math.abs(y - gy) < 1.5 && !(y < best)) best = y; }
+        }
+        return best;
+    };
+
     // Rays from the camera through a grid over the picture below the horizon. A ray that points at land within
     // `reach` metres (by the height map) must hit something drawn: a terrain chunk, the far ring's land or water.
     // Also measured: how far the drawn surface is from the real ground at the hit ("gap": a detailed chunk that is

@@ -83,6 +83,7 @@ import { installSlowMo } from './slowmo.js';     // SLOW-MOTION MOMENTS (round 9
 import { installCrewCall } from './crewcall.js'; // CREW HEIST CALLS and labels (round 9)
 import { installAchieve } from './achieve.js';
 import { installHdActivities } from './hdact/index.js';   // sbs-hd-activities: side jobs, customs, property income (hdact/)    // SBS r14 ACHIEVEMENTS: statistics and achievements (achieve.js)
+import { Background } from '../core/background.js';      // round 20: the game in the background (hidden, unfocused)
 import { threads } from '../core/threads.js';     // PERF r12: the background threads' report (core/threads.js)
 import { installStory } from './story/index.js'; // WAVE C STORY: chapters after Last Light and the final heist (sbs-c1-story)
 import { miniOff, MINI } from '../core/edition.js';
@@ -909,6 +910,19 @@ export class Game {
         this.drawPauseMap();
         this.ui.focusFirst();
     }
+    // Round 20: the window has been hidden for a while (core/background.js): what can be made again is let go. The land
+    // beyond the nearest ring, the terrain's meshes out of reach, props of opened buildings, spare pooled bodies. All of
+    // it comes back through the usual streaming once the game is shown again (the pause menu is up meanwhile).
+    releaseMemory(why = '') {
+        const w = this.world, out = { why, chunks: 0, terrain: 0 };
+        if (!w || !w.city) return out;
+        const P = this.playerPos ? this.playerPos() : this.camera.position;
+        if (w.city.stream && w.city.stream.release) out.chunks = w.city.stream.release(P.x, P.z);
+        if (w.city.terrain && w.city.terrain.release) out.terrain = w.city.terrain.release(this.camera.position);
+        try { if (this.interiors && this.interiors.trim && !(this.interiors.list && this.interiors.list.some((o) => o.near))) this.interiors.trim(); } catch (e) { /* kept */ }
+        this.lastRelease = out;
+        return out;
+    }
     resume() {
         this.state = 'playing';
         this.mapOnly = false;
@@ -1057,6 +1071,7 @@ export class Game {
     run() {
         const gl = this.renderer.getContext();
         this.pacing = new Pacing();
+        this.bg = new Background(this);      // round 20: no frames while hidden, few while unfocused and paused (core/background.js)
         this.errorLog = [];      // what went wrong in a frame (the last twenty), for whoever reports it
         const errTimes = [];
         const loop = (stamp) => {
@@ -1065,6 +1080,7 @@ export class Game {
             if (!this.stopped && gl.isContextLost && gl.isContextLost()) this.contextLost();
             if (this.stopped) return;      // context lost, fatal error or restarting
             requestAnimationFrame(loop);
+            if (!this.bg.gate(stamp)) return;      // round 20: in the background
             try {
                 this.frame(stamp || performance.now());
             } catch (e) {

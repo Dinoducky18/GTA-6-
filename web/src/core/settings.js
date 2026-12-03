@@ -140,6 +140,8 @@ export const DEFAULTS = {
     voices: 0.9,           // Voices volume: spoken lines (people, police, missions, the DJs)
     sfxVolume: 1,          // (round 11) Effects volume: engines, guns, crashes, people (audio.js)
     ambienceVolume: 1,     // (round 11) Ambience volume: the place's beds and the crowd's murmur
+    background: 'pause',   // (round 20) the window on screen but not in use: 'pause' (paused, a frame five times a second) or 'run' (keeps running); hidden, the game always stops (core/background.js)
+    bgMusic: false,        // (round 20) a music link keeps playing while the game is in the background
     audioBuffer: 'stable', // (round 18) the sound's output buffer: low (about 10 ms), stable (about 60 ms), extra (the browser's playback size); audio/audio.js
     sensitivity: 1.0,
     weather: 'auto',       // 'auto' is Dynamic (the simulation), or one kind held everywhere (world/weather/sim.js KIND_IDS)

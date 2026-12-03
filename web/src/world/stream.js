@@ -42,6 +42,7 @@ const NONE = 0, STAGE1 = 1, BUILT = 2, PLANTED = 3, SIL = 4, FULL = 5;
 const BUDGET_MS = 2.5;
 export const FULL_CHUNKS = 2;
 export const SIL_CHUNKS = 6;
+const GROUND_REACH = 3.2;        // chunks (640 m): within this of the camera or of the lead point a chunk's roads are attached before anything else
 const NEAR_RING = 1.6;          // chunks (200 m) round the camera kept fully built whatever the way it looks
 const HOLD_MS = 6000;           // a chunk out of view this long beyond the usual full radius goes down to the silhouette
 const TURN_COS = Math.cos(0.26); // the camera turned this much (15 degrees) since the last scan: scanned again
@@ -102,6 +103,25 @@ export class Stream {
         return true;
     }
 
+    // Round 20 (ground not drawn): one piece of work towards the roads of the chunks round the camera and ahead of
+    // it being on screen: the chunk's cells are built, then its roads and paved ground attached, before its
+    // buildings, trees and props, and before anything of a chunk further away. False: every chunk within reach
+    // has its ground. (this.gwant: the wanted chunks within GROUND_REACH of the camera or of the lead point, nearest first.)
+    groundWork() {
+        const list = this.gwant;
+        while (this.gcursor < list.length) {
+            const r = list[this.gcursor];
+            if (r.level < 1 || (r.ch && r.ch.groundDone) || r.state >= SIL) { this.gcursor++; continue; }
+            if (r.state < BUILT) { this.kind = 'ground first: cells'; this.build(r); return true; }
+            this.kind = 'ground first: roads';
+            this.city.attachGround(r.ch);
+            // (the land's own chunk record is on screen from here on as far as its ground goes: lower() frees it)
+            if (r.ch.groundDone) this.gcursor++;
+            return true;
+        }
+        return false;
+    }
+
     // Take a chunk down to a level: 1 leaves the silhouette, 0 takes everything off the
     // screen but keeps what was built (for the trees of the chunks next to it), -1 frees
     // everything.
@@ -110,7 +130,7 @@ export class Stream {
         else if (r.state === SIL && r.ch.fullStep) { this.city.detachFull(r.ch); }      // (was on its way up)
         if (level >= 1) return;
         if (r.state === SIL) { this.city.detachSil(r.ch); this.stats.sil--; r.state = PLANTED; }
-        else if (r.ch && r.ch.silStep) this.city.detachSil(r.ch);
+        else if (r.ch && (r.ch.silStep || r.ch.groundRanges)) this.city.detachSil(r.ch);
         if (level >= 0) return;
         r.ch = null; r.state = NONE;
     }
@@ -146,6 +166,11 @@ export class Stream {
         }
         want.sort((a, b) => a.pri - b.pri);
         this.cursor = 0;
+        // (round 20) the chunks whose ground comes first: near the camera or the lead point, in the same order
+        const gw = this.gwant || (this.gwant = []);
+        gw.length = 0;
+        for (let i = 0; i < want.length; i++) { const r = want[i]; if (r.level >= 1 && Math.min(r.d, lead ? Math.hypot(r.cx - lx, r.cz - lz) : 1e9) < GROUND_REACH * S) gw.push(r); }
+        this.gcursor = 0;
         // step down what has fallen behind (with some slack, so that a chunk on the edge
         // is not built and dropped by turns)
         this.drop.length = 0;
@@ -158,7 +183,7 @@ export class Stream {
             if (r.state === NONE) { if (d0 > outer + S * 4) this.chunks.delete(r.key); continue; }
             if (d0 > sil + S * 2.6) this.drop.push(r, -1);
             // (what is on screen goes sooner: the roads' shared buffer is sized for it)
-            else if ((r.state >= SIL || (r.ch && r.ch.silStep)) && d0 > sil + S * 1.2) this.drop.push(r, 0);
+            else if ((r.state >= SIL || (r.ch && (r.ch.silStep || r.ch.groundRanges))) && d0 > sil + S * 1.2) this.drop.push(r, 0);
             // (full detail is kept to the front radius while in view or lately seen, then to the usual one, with the same slack as before)
             else if (r.state === FULL && d > (now - r.seen < HOLD_MS ? front : full) + S * 0.8) this.drop.push(r, 1);
         }
@@ -201,6 +226,7 @@ export class Stream {
                 this.lower(r, lv); steps++;
                 this.note(lv > 0 ? 'release: full detail' : lv === 0 ? 'release: off screen' : 'release: all', performance.now() - a);
             }
+            else if (this.gwant && this.gcursor < this.gwant.length && (() => { const a = performance.now(); if (!this.groundWork()) return false; steps++; this.note(this.kind, performance.now() - a); return true; })()) { /* a piece of ground first */ }
             else {
                 if (this.cursor >= want.length) break;
                 const r = want[this.cursor];
@@ -226,6 +252,21 @@ export class Stream {
         k[0]++; k[1] += ms; if (ms > k[2]) k[2] = ms;
     }
 
+    // Round 20 (the window hidden for a while, game.releaseMemory): everything beyond the nearest ring round (cx, cz) is
+    // freed, as if the camera had gone far away; the next update() builds what is wanted again, within its budget.
+    // Returns the number of chunks let go.
+    release(cx, cz) {
+        const keep = this.S * (NEAR_RING + 0.75);
+        let n = 0;
+        for (const r of this.chunks.values()) {
+            if (r.state === NONE || Math.hypot(r.cx - cx, r.cz - cz) < keep) continue;
+            this.lower(r, -1); n++;
+        }
+        this.drop.length = 0; this.want.length = 0; this.cursor = 0; if (this.gwant) this.gwant.length = 0; this.gcursor = 0;
+        this.lastT = 0;         // scanned again at the next update
+        return n;
+    }
+
     // Is everything wanted there (nothing left to do round the camera)?
-    get idle() { return this.cursor >= this.want.length && !this.drop.length; }
+    get idle() { return this.cursor >= this.want.length && !this.drop.length && !(this.gwant && this.gcursor < this.gwant.length); }
 }

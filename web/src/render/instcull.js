@@ -144,11 +144,13 @@ class Entry {
 
     // k consecutive source slots from `from` to view p's slots from this.count
     copy(p, from, k) {
+        // (round 20, drive: copied number by number. The subarray() views made here for set() were 130 KB of garbage a
+        // frame while driving, the largest single source: a run is at most a few hundred numbers, as fast in a loop)
         const src = this.src, v = this.views[p], c = this.count;
-        v.instanceMatrix.array.set(src.instanceMatrix.array.subarray(from * 16, (from + k) * 16), c * 16);
-        if (v.instanceColor) v.instanceColor.array.set(src.instanceColor.array.subarray(from * 3, (from + k) * 3), c * 3);
+        { const d = v.instanceMatrix.array, a = src.instanceMatrix.array; for (let i = from * 16, o = c * 16, e = (from + k) * 16; i < e; i++, o++) d[o] = a[i]; }
+        if (v.instanceColor) { const d = v.instanceColor.array, a = src.instanceColor.array; for (let i = from * 3, o = c * 3, e = (from + k) * 3; i < e; i++, o++) d[o] = a[i]; }
         const ex = this.extras, sg = src.geometry.attributes, dg = v.geometry.attributes;
-        for (let e = 0; e < ex.length; e++) { const a = sg[ex[e]], s = a.itemSize; dg[ex[e]].array.set(a.array.subarray(from * s, (from + k) * s), c * s); }
+        for (let x = 0; x < ex.length; x++) { const at = sg[ex[x]], s = at.itemSize, d = dg[ex[x]].array, a = at.array; for (let i = from * s, o = c * s, e = (from + k) * s; i < e; i++, o++) d[o] = a[i]; }
         this.count = c + k;
     }
 
@@ -161,7 +163,7 @@ class Entry {
         this.count = 0;
         // [r9 view] occlusion: the answers kept since the picture and the source last changed
         let OS = null, OH = null, now = 0;
-        if (occ) { const key = occ.version + ':' + this.version; if (key !== this.occKey) { this.occKey = key; this.occNow++; } OS = this.occStamp; OH = this.occHid; now = this.occNow; }
+        if (occ) { const key = occ.version * 4194304 + this.version; if (key !== this.occKey) { this.occKey = key; this.occNow++; } OS = this.occStamp; OH = this.occHid; now = this.occNow; }
         for (let r = 0; r * RUN < n; r++) {
             const rr = R[r * 4 + 3];
             if (rr < 0) continue;

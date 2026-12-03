@@ -503,7 +503,8 @@ export class LinkPlayer {
     // the game's volumes (master x music) and the card's slider; quieter under speech
     volumeNow() {
         const g = this.game, A = g.audio, s = g.settings || {};
-        if (A && A.muted) return 0;
+        // (round 20: in the background the link plays on if the player wants it, Settings > Sound > Music in the background)
+        if (A && A.muted && !(s.bgMusic && g.bg && g.bg.state !== 'active')) return 0;
         const talk = A && A.speech && A.speech.talking && A.speech.talking.kind !== 'dj' ? 0.5 : 1;
         const m = s.music === undefined ? 0.5 : s.music, v = s.volume === undefined ? 0.8 : s.volume;
         return Math.max(0, Math.min(1, v * m * this.vol * talk));

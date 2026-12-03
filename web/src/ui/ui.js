@@ -300,6 +300,10 @@ export class UI {
         row('Ambience volume', range('ambienceVolume', 0, 1, 0.05, pct), 'The sound of the place: the city, the sea, rain, insects and frogs, the murmur of a crowd, music from the bars.');
         row('Sound buffer', select('audioBuffer', ['stable', 'extra', 'low'], ['Stable (about 60 ms)', 'Extra stable (for a busy or weak computer)', 'Low latency (about 10 ms: may crackle)']),
             'How far ahead the sound is prepared. A longer buffer cannot run dry when the computer is busy, so the sound does not crackle or drop out. Takes effect when the game is opened again.');
+        // (round 20: the game in the background, core/background.js)
+        row('In the background', select('background', ['pause', 'run'], ['Pause (saves processor and battery)', 'Keep running while the window is on screen']),
+            'What the game does while its window is on screen but you are using another one. Hidden or minimised, it always stops: it uses almost no processor then, and after 20 seconds gives back memory it can rebuild.');
+        row('Music in the background', toggle('bgMusic'), 'A music link you are playing (Spotify, YouTube, SoundCloud, a file) keeps playing while the game is in the background. The game\'s own sounds always stop there.');
         row('Hit sound', toggle('hitSound'), 'A short tick when a shot lands on a person, a vehicle or a target.');
         if (this.soundRows) this.soundRows(f, row);
 

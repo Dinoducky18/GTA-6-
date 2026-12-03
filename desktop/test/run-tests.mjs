@@ -106,6 +106,8 @@ for (const ed of eds) {
     const pf = r.result && r.result.info && r.result.info.perf;
     results.push({ step: `while playing ${ed}: display kept awake, priority raised`, exit: r.exit, ok: !!pf && pf.sleepBlocker === true && pf.boosted.length > 0 && (process.getuid && process.getuid() !== 0 ? true : pf.rendererPriority < 0), seconds: 0, result: pf });
 }
+// Round 20: in the background (the window hidden): no frames, priority lowered, back to play when shown again
+if (!argv.includes('--no-background')) step('background:mini', { SBS_TEST_BG_S: '26' });
 // The launcher remembered the last edition started (and the "start straight into it" tick)?
 const p1 = prefs();
 results.push({ step: 'prefs file after starting', exit: 0, ok: !!p1 && p1.edition === eds[eds.length - 1] && p1.autoStart === (eds[eds.length - 1] === 'light'), seconds: 0, result: p1 });

@@ -1,0 +1,188 @@
+{
+ "html": "SBS-SandboxSimulator-lite.html",
+ "quality": "medium",
+ "phases": {
+  "play": {
+   "seconds": 15.3,
+   "frames": 80,
+   "fps": 5.2,
+   "cpuAll": 196,
+   "cpuRenderer": 104,
+   "cpuGpu": 91,
+   "mainThreadPct": 100,
+   "scriptPct": 13,
+   "ramAllMB": 2562,
+   "ramRendererMB": 1495,
+   "ramGpuMB": 753,
+   "heapMB": 714,
+   "heap": {
+    "objectsMB": 101,
+    "totalMB": 151,
+    "buffersMB": 592,
+    "embedderMB": 8
+   },
+   "state": "playing",
+   "bg": {
+    "state": "active",
+    "forMs": 37414,
+    "hidden": 0,
+    "unfocused": 0,
+    "released": 0,
+    "skipped": 0
+   },
+   "audio": "running",
+   "geometries": 1046,
+   "textures": 83,
+   "chunks": 304,
+   "release": null
+  },
+  "hidden": {
+   "seconds": 10,
+   "frames": 0,
+   "fps": 0,
+   "cpuAll": 120,
+   "cpuRenderer": 110,
+   "cpuGpu": 0,
+   "mainThreadPct": 8,
+   "scriptPct": 0,
+   "ramAllMB": 2746,
+   "ramRendererMB": 1678,
+   "ramGpuMB": 754,
+   "heapMB": 842,
+   "heap": {
+    "objectsMB": 98,
+    "totalMB": 109,
+    "buffersMB": 744,
+    "embedderMB": 9
+   },
+   "state": "paused",
+   "bg": {
+    "state": "hidden",
+    "forMs": 11184,
+    "hidden": 1,
+    "unfocused": 0,
+    "released": 0,
+    "skipped": 659
+   },
+   "audio": "suspended",
+   "geometries": 1047,
+   "textures": 83,
+   "chunks": 304,
+   "release": null
+  },
+  "released": {
+   "seconds": 8,
+   "frames": 0,
+   "fps": 0,
+   "cpuAll": 12,
+   "cpuRenderer": 12,
+   "cpuGpu": 0,
+   "mainThreadPct": 2,
+   "scriptPct": 0,
+   "ramAllMB": 2491,
+   "ramRendererMB": 1428,
+   "ramGpuMB": 750,
+   "heapMB": 819,
+   "heap": {
+    "objectsMB": 85,
+    "totalMB": 99,
+    "buffersMB": 735,
+    "embedderMB": 9
+   },
+   "state": "paused",
+   "bg": {
+    "state": "hidden",
+    "forMs": 33287,
+    "hidden": 1,
+    "unfocused": 0,
+    "released": 1,
+    "skipped": 1982
+   },
+   "audio": "suspended",
+   "geometries": 949,
+   "textures": 83,
+   "chunks": 304,
+   "release": {
+    "why": "hidden",
+    "chunks": 151,
+    "terrain": 101
+   }
+  },
+  "unfocused": {
+   "seconds": 8,
+   "frames": 39,
+   "fps": 4.9,
+   "cpuAll": 50,
+   "cpuRenderer": 50,
+   "cpuGpu": 0,
+   "mainThreadPct": 6,
+   "scriptPct": 3,
+   "ramAllMB": 2509,
+   "ramRendererMB": 1446,
+   "ramGpuMB": 750,
+   "heapMB": 828,
+   "heap": {
+    "objectsMB": 96,
+    "totalMB": 117,
+    "buffersMB": 734,
+    "embedderMB": 9
+   },
+   "state": "paused",
+   "bg": {
+    "state": "unfocused",
+    "forMs": 9117,
+    "hidden": 1,
+    "unfocused": 1,
+    "released": 1,
+    "skipped": 2452
+   },
+   "audio": "running",
+   "geometries": 963,
+   "textures": 83,
+   "chunks": 304,
+   "release": {
+    "why": "hidden",
+    "chunks": 151,
+    "terrain": 101
+   }
+  },
+  "back": {
+   "seconds": 10.2,
+   "frames": 59,
+   "fps": 5.8,
+   "cpuAll": 205,
+   "cpuRenderer": 107,
+   "cpuGpu": 98,
+   "mainThreadPct": 100,
+   "scriptPct": 12,
+   "ramAllMB": 2567,
+   "ramRendererMB": 1501,
+   "ramGpuMB": 753,
+   "heapMB": 840,
+   "heap": {
+    "objectsMB": 103,
+    "totalMB": 135,
+    "buffersMB": 740,
+    "embedderMB": 9
+   },
+   "state": "playing",
+   "bg": {
+    "state": "active",
+    "forMs": 16632,
+    "hidden": 1,
+    "unfocused": 1,
+    "released": 1,
+    "skipped": 2453
+   },
+   "audio": "running",
+   "geometries": 973,
+   "textures": 83,
+   "chunks": 304,
+   "release": {
+    "why": "hidden",
+    "chunks": 151,
+    "terrain": 101
+   }
+  }
+ }
+}
