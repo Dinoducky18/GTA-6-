@@ -118,6 +118,15 @@ Built **into the existing light-shafts pass** (a quarter-size ray march through 
 
 ---
 
+### 5.6 Follow-ups after the first hand-in (the parent session's list)
+
+| # | Item | What was done | Cost |
+| --- | --- | --- | --- |
+| 5.6.1 | Glossy dirt at golden hour | Farm tracks: a new "dusty" amount in the shared lighting (`render/pbr.glsl.js` `nhDust`) makes the surface rough and takes away the mirror-like sheen at grazing angles (less as the ground gets wet). Natural ground (earth, gravel, sand, desert, dry grass, turf, forest floor): roughness raised to at least 0.95 when dry, in both the full and the plain ground shader | A few arithmetic steps; no new program |
+| 5.6.2 | Wires left hanging by a knocked-down pole | Each pole knows the wire span it starts and the one that ends at it (also across regions). Knocking it down hides both; when it stands again (the debris clean-up) they come back; when the region is built again everything is fresh | No draw call; a list of 1–2 per pole |
+| 5.6.3 | Dirt shoulders | Country roads and highways outside the city: a worn band of earth and gravel a few metres wide on each side, painted once at load into the ground maps (`world/pbr/terrain.js`), and the outer edge of the tar dusty and broken with dark tyre streaks (`world/pbr/roadmat.js`) | Painted once at load; a few arithmetic steps on country-road tar; no texture |
+| 5.6.4 | Full with the real texture pack | The pack finished downloading; Full was built with it (109.7 MB file, 345 asset files) and tested (7.1.12–7.1.14) | — |
+
 ## 6.0 Cost (software drawing, `web/test/r15gpu.mjs --only base`, 640 × 360, 17:24, lite build)
 
 ### 6.1 Downtown avenue (`--view -60,6,640,2.2,-0.05`) — few new props here
@@ -178,12 +187,15 @@ Command for each: `NH_HTML=<file> timeout 2400 node web/test/<test>.mjs`. One br
 | 7.1.9 | `r15gpu.mjs --only base` Low, Medium, High; two views; before and after | lite | 0 (all) | section 6 |
 | 7.1.10 | `r15gpu.mjs --only passes` High, Ultra at night | lite | 0, 0 | section 6.4 |
 | 7.1.11 | `r19probe.mjs` High and Ultra, 17:18 and 21:30, mist | lite | 0 (all 4) | the volumetric pass runs by day and at night; 2 lights in the air at night |
+| 7.1.12 | `boot.mjs` after the follow-ups | Full **with the texture pack**, Light, Mini, lite | 0, 0, 0, 0 | passed: 36.4 s, 30.6 s, 12.7 s, 23.8 s |
+| 7.1.13 | `r20look.mjs` High: rural road, dirt track; knocked-down pole check | Light | 0 | passed; programs 163 → 163; the pole's wire span hidden and back |
+| 7.1.14 | `r20look.mjs` Ultra: suburb, rural road, dirt, dust, night; knocked-down pole check | Full with the texture pack | 0 | passed; programs 176 → 176 (`full_ultra_*.jpg`) |
 
 ### 7.2 Notes on the tests
 
 | # | Note |
 | --- | --- |
-| 7.2.1 | The CC0 texture pack download (`web/tools/fetch_assets.mjs`) is slow to convert on this machine and was not finished. Full was built **without** the pack (the same code with the game's own painted textures); Light was built with the part that was there (188 files). (Needs Discussion: a boot of Full with the whole pack on the owner's machine) |
+| 7.2.1 | The CC0 texture pack (`web/tools/fetch_assets.mjs`) finished during the follow-ups: the first round of tests (7.1.1–7.1.11) used Full without it; 7.1.12–7.1.14 use Full with it |
 | 7.2.2 | Ranch fences use the photographic fence drawing: in the painted-texture build they show as plain pale boards (`after_ultra_dirt.jpg`); in Light they are proper rails on posts (`light_high_dirt.jpg`) |
 
 ## 8.0 Pictures (`web/test/shots/r20/`, 960 × 540, device scale 1, Ultra, lite build)
@@ -197,6 +209,8 @@ Command for each: `NH_HTML=<file> timeout 2400 node web/test/<test>.mjs`. One br
 | 8.5 | Night in mist: lamps glowing in the air | `before_ultra_night.jpg` | `after_ultra_night.jpg` |
 | 8.6 | Dawn, 06:06, mist | — | `after_ultra_dawn.jpg` |
 | 8.7 | Light edition (real textures), High: suburb, dirt track, dust | — | `light_high_suburb.jpg`, `light_high_dirt.jpg`, `light_high_dust.jpg` |
+| 8.8 | Light, High, after the follow-ups: matte dirt track; rural road with dirt shoulder | `light_high_dirt.jpg` (glossy) | `light2_high_dirt.jpg`, `light2_high_rural.jpg` |
+| 8.9 | Full with the texture pack, Ultra: suburb, rural road (highway sign, hedge, poles), dirt, dust, night | — | `full_ultra_*.jpg` |
 
 What changed in the pictures: the sky now has clouds with lit edges (before: an empty pale sky); the light is warmer with stronger contrast; poles with sagging wires line the road; palms at the verge; at night the lamps glow in the air and the clouds are visible.
 
@@ -213,11 +227,12 @@ What changed in the pictures: the sky now has clouds with lit edges (before: an 
 | # | Question | Flag |
 | --- | --- | --- |
 | 10.1 | Real graphics-card cost of the volumetric fog and aerial perspective on the owner's PC (software timing only here) | (Needs Discussion) |
-| 10.2 | A knocked-down utility pole leaves its wires hanging in the air (wires have no physics) | (Needs Discussion) |
+| 10.2 | ~~Wires left hanging by a knocked-down pole~~: fixed (5.6.2) | done |
 | 10.3 | Wires cross a junction straight from pole to pole; where the lattice road bends a little, a wire can pass slightly off the next pole's cross-arm | (Needs Discussion) |
-| 10.4 | Dirt shoulder and grassy verge strips beside highways were not added (would need a road-mesh change, shared with other work) | (Needs Discussion) |
+| 10.4 | ~~Dirt shoulders~~: added (5.6.3). The band follows the ground maps' resolution (about 6 m a pixel at High), so its edge is soft, not a crisp line | (Needs Discussion: a crisper edge would need a road-mesh strip) |
 | 10.5 | Richer grass close up depends on the photographic pack (Full); in the painted-texture build lawns stay flat green apart from the grade | (Needs Discussion) |
 | 10.6 | Whether the half-pace clock in golden hour should be a setting | (Needs Discussion) |
-| 10.7 | Full booted without the texture pack (7.2.1) | (Needs Discussion) |
-| 10.8 | In Light with real textures, the dirt track looks glossy when facing the low sun (the existing dirt material's highlight, now stronger with the golden sun). A rougher dirt surface would fix it; it is in the material code shared with the surfaces work | (Needs Discussion) |
+| 10.7 | ~~Full not tested with the texture pack~~: tested (7.1.12, 7.1.14) | done |
+| 10.8 | ~~Glossy dirt track at golden hour~~: fixed (5.6.1) | done |
+| 10.10 | The follow-up shader changes (5.6.1, 5.6.3) were not timed separately on the photographic build; they add a few arithmetic steps and no texture reads except one small noise read on country-road tar | (Needs Discussion) |
 | 10.9 | Ultra suburb view: draw calls 168 → 180 (+7 %), a little over the 5 % aimed at for High; High itself is within noise | (Needs Discussion) |
