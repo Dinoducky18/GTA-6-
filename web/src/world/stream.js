@@ -122,6 +122,27 @@ export class Stream {
         return false;
     }
 
+    // Round 20 (ground not drawn): the roads of the chunks right round (x, z), now, whatever the budget: for the frames
+    // after the player has been put down somewhere else (fast travel, a respawn, a loaded game) while the camera, which
+    // the streaming follows, has not arrived yet. The road under the car was missing for up to 20 frames there.
+    // Cheap once it is done (nine chunks looked at). Returns the pieces of work done.
+    ensureGround(x, z) {
+        const S = this.S, ci = Math.floor(x / S), cj = Math.floor(z / S);
+        // (and kept, though far from the camera, until the game says the camera has had time to arrive: scan())
+        this.keepX = x; this.keepZ = z; this.keepOn = true;
+        let n = 0;
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+            const r = this.chunk(ci + di, cj + dj);
+            if (!r.land || r.state >= SIL || (r.ch && r.ch.groundDone)) continue;
+            if (Math.hypot(r.cx - x, r.cz - z) > S * 1.25) continue;
+            while (!this.build(r)) n++;
+            while (!this.city.attachGround(r.ch)) n++;
+            n++;
+        }
+        if (n) this.note('ground first: after a jump', 0);
+        return n;
+    }
+
     // Take a chunk down to a level: 1 leaves the silhouette, 0 takes everything off the
     // screen but keeps what was built (for the trees of the chunks next to it), -1 frees
     // everything.
@@ -181,6 +202,8 @@ export class Stream {
             // (the record of a chunk with nothing built, far away, is forgotten: the map
             // of records would otherwise grow with every chunk ever passed)
             if (r.state === NONE) { if (d0 > outer + S * 4) this.chunks.delete(r.key); continue; }
+            // (round 20: the ground built round the player after a jump stays while the camera is on its way: ensureGround)
+            if (this.keepOn && Math.abs(r.cx - this.keepX) < S * 1.8 && Math.abs(r.cz - this.keepZ) < S * 1.8) continue;
             if (d0 > sil + S * 2.6) this.drop.push(r, -1);
             // (what is on screen goes sooner: the roads' shared buffer is sized for it)
             else if ((r.state >= SIL || (r.ch && (r.ch.silStep || r.ch.groundRanges))) && d0 > sil + S * 1.2) this.drop.push(r, 0);

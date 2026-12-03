@@ -827,6 +827,15 @@ export class City {
         const fp = this.focus || camPos;
         // (the way the camera looks, from its last frame: world/visibility.js; none on the title screen)
         const view = this.focus ? null : (this.vis && this.vis.wedge) || null;
+        // (round 20: the player put down somewhere else, this.anchor, set by the game: the road there at once, and for
+        // the second and a half it may take the camera to arrive; see Stream.ensureGround)
+        const an = this.anchor;
+        if (an && !this.focus) {
+            const jumped = (an.x - this.ancX) ** 2 + (an.z - this.ancZ) ** 2 > 90000;
+            this.ancX = an.x; this.ancZ = an.z;
+            if (jumped) this.ancHold = 90;
+            if (this.ancHold > 0) { this.ancHold--; this.stream.ensureGround(an.x, an.z); if (!this.ancHold) this.stream.keepOn = false; }
+        }
         this.stream.update(fp.x, fp.z, fullRadius(this.quality), silRadius(this.quality), undefined, view, fullFrontRadius(this.quality));
         if (P) pt = P.lap('streaming', pt);
         FADE.value[0] = silRadius(this.quality) - 60; FADE.value[1] = silRadius(this.quality) + 60;

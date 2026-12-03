@@ -1,0 +1,238 @@
+{
+ "html": "SBS-SandboxSimulator-lite.html",
+ "quality": "ultra",
+ "speed": 90,
+ "km": 2.5,
+ "fps": 30,
+ "legs": {
+  "out": {
+   "metres": 2475,
+   "from": [
+    45,
+    450
+   ],
+   "to": [
+    -1935,
+    -45
+   ],
+   "checks": 35,
+   "rays": 980,
+   "holes": 0,
+   "low": 0,
+   "worstGap": 0.42,
+   "roadChecks": 103,
+   "roadMissing": 0,
+   "events": [],
+   "streamMax": 43.7,
+   "terrainMeshes": 130
+  },
+  "back": {
+   "metres": 2475,
+   "from": [
+    -1935,
+    -45
+   ],
+   "to": [
+    45,
+    450
+   ],
+   "checks": 36,
+   "rays": 1008,
+   "holes": 0,
+   "low": 0,
+   "worstGap": 0.41,
+   "roadChecks": 105,
+   "roadMissing": 0,
+   "events": [],
+   "streamMax": 43.7,
+   "terrainMeshes": 152
+  }
+ },
+ "teleports": [
+  {
+   "name": "north",
+   "at": [
+    1759,
+    -10038
+   ],
+   "looks": [
+    {
+     "frame": 2,
+     "rays": 28,
+     "holes": 0,
+     "low": 0,
+     "road": false
+    },
+    {
+     "frame": 6,
+     "rays": 28,
+     "holes": 0,
+     "low": 0,
+     "road": true
+    },
+    {
+     "frame": 20,
+     "rays": 28,
+     "holes": 0,
+     "low": 0,
+     "road": true
+    },
+    {
+     "frame": 60,
+     "rays": 28,
+     "holes": 0,
+     "low": 0,
+     "road": true
+    }
+   ]
+  },
+  {
+   "name": "south",
+   "at": [
+    -2052,
+    13981
+   ],
+   "looks": [
+    {
+     "frame": 2,
+     "rays": 28,
+     "holes": 0,
+     "low": 0,
+     "road": false
+    },
+    {
+     "frame": 6,
+     "rays": 28,
+     "holes": 0,
+     "low": 0,
+     "road": false
+    },
+    {
+     "frame": 20,
+     "rays": 28,
+     "holes": 0,
+     "low": 0,
+     "road": true
+    },
+    {
+     "frame": 60,
+     "rays": 28,
+     "holes": 0,
+     "low": 0,
+     "road": true
+    }
+   ]
+  },
+  {
+   "name": "east",
+   "at": [
+    6244,
+    -4090
+   ],
+   "looks": [
+    {
+     "frame": 2,
+     "rays": 28,
+     "holes": 0,
+     "low": 0,
+     "road": false
+    },
+    {
+     "frame": 6,
+     "rays": 28,
+     "holes": 0,
+     "low": 0,
+     "road": false
+    },
+    {
+     "frame": 20,
+     "rays": 28,
+     "holes": 0,
+     "low": 0,
+     "road": true
+    },
+    {
+     "frame": 60,
+     "rays": 28,
+     "holes": 0,
+     "low": 0,
+     "road": true
+    }
+   ]
+  },
+  {
+   "name": "west",
+   "at": [
+    -6437,
+    4331
+   ],
+   "looks": [
+    {
+     "frame": 2,
+     "rays": 28,
+     "holes": 0,
+     "low": 0,
+     "road": false
+    },
+    {
+     "frame": 6,
+     "rays": 28,
+     "holes": 0,
+     "low": 0,
+     "road": false
+    },
+    {
+     "frame": 20,
+     "rays": 28,
+     "holes": 0,
+     "low": 0,
+     "road": true
+    },
+    {
+     "frame": 60,
+     "rays": 28,
+     "holes": 0,
+     "low": 0,
+     "road": true
+    }
+   ]
+  },
+  {
+   "name": "furthest",
+   "at": [
+    -4922,
+    13828
+   ],
+   "looks": [
+    {
+     "frame": 2,
+     "rays": 28,
+     "holes": 0,
+     "low": 0,
+     "road": false
+    },
+    {
+     "frame": 6,
+     "rays": 28,
+     "holes": 0,
+     "low": 0,
+     "road": false
+    },
+    {
+     "frame": 20,
+     "rays": 28,
+     "holes": 0,
+     "low": 0,
+     "road": true
+    },
+    {
+     "frame": 60,
+     "rays": 28,
+     "holes": 0,
+     "low": 0,
+     "road": true
+    }
+   ]
+  }
+ ]
+}

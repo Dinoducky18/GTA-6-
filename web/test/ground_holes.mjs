@@ -27,6 +27,7 @@ const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return
 const flag = (name) => process.argv.includes(`--${name}`);
 const html = path.resolve(process.env.NH_HTML || path.join(here, '..', 'dist', 'SBS-SandboxSimulator-lite.html'));
 const quality = arg('quality', 'medium'), speed = +arg('speed', 70), km = +arg('km', 6), fps = +arg('fps', 30);
+const alt = +arg('alt', 0);
 const shots = path.join(here, 'shots', 'ground'); fs.mkdirSync(shots, { recursive: true });
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 let code = 0;
@@ -41,7 +42,7 @@ try {
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 300000 });
     if (process.env.NH_VERBOSE) console.log('  playing');
     await page.evaluate(DRIVE);
-    await page.evaluate(([fps]) => {
+    await page.evaluate(([fps, alt]) => {
         const g = window.__NH, D = window.__D;
         if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; }
         D.car(); D.fixedStep(fps); D.record(30);
@@ -51,6 +52,8 @@ try {
         const every = Math.max(1, Math.round(fps * 0.75));
         D.onFrame = () => {
             const G = D.G, v = g.vehicle; if (!v || D.done) return;
+            // (--alt: seen from a helicopter's height above the car, looking ahead and down)
+            if (alt > 0) { const f = v.forward ? v.forward(new v.pos.constructor()) : { x: 0, z: 1 }; g.debugCam = { x: v.pos.x - f.x * 30, y: v.pos.y + alt, z: v.pos.z - f.z * 30, yaw: Math.atan2(-f.x, -f.z), pitch: -0.6 }; }
             if (++G.n % every) return;
             const r = D.groundCheck(1000, 7, 4);
             G.checks++; G.rays += r.rays; G.holes += r.holes; G.low += r.low; if (r.worstGap > G.worstGap) G.worstGap = r.worstGap;
@@ -73,7 +76,7 @@ try {
             }
             if (ev) { ev.pos = [Math.round(v.pos.x), Math.round(v.pos.z)]; ev.frame = G.n; const st = g.world.stream.stats; ev.stream = `${st.full} full, ${st.sil} far`; if (G.events.length < 60) G.events.push(ev); G.want = ev.kind; }
         };
-    }, [fps]);
+    }, [fps, alt]);
     if (process.env.NH_VERBOSE) console.log('  set up');
     const legs = [['out', false], ['back', true]];
     const taken = {};
@@ -102,6 +105,37 @@ try {
         console.log(`[ground] ${quality}, ${name}: ${info.metres} m at ${speed} m/s (${fps} fps): ${r.checks} looks, ${r.rays} rays at the ground: ${r.holes} holes, ${r.low} on the far ring's low ground within 300 m; road drawn under and ahead of the car: ${r.roadChecks - r.roadMissing} of ${r.roadChecks} (${r.roadMissing} missing)`);
         for (const e of r.events.slice(0, 8)) console.log(`  ${e.kind} at ${e.pos}${e.ahead !== undefined ? ` (${e.ahead} m ahead)` : ''}${e.n ? ` x${e.n}` : ''}${e.where ? ' ' + JSON.stringify(e.where.slice(0, 3)) : ''} | ${e.stream}`);
         if (!flag('measure-only') && (r.holes || r.low || r.roadMissing)) code = 1;
+    }
+    // Fast travel: the car is put down at the far ends of the road map (north, south, east, west and the furthest
+    // from the start), and the ground is looked at in the very next frames, before the streaming has caught up.
+    if (!flag('no-teleport')) {
+        const tp = await page.evaluate(async () => {
+            const g = window.__NH, D = window.__D, N = g.world.plan.nodes;
+            D.on = false; D.done = true; D.onFrame = null; g.debugCam = null;
+            const pick = (f) => N.reduce((b, n) => (f(n) > f(b) ? n : b), N[0]);
+            const x0 = D.start.x, z0 = D.start.z;
+            const spots = [['north', pick((n) => -n.z)], ['south', pick((n) => n.z)], ['east', pick((n) => n.x)], ['west', pick((n) => -n.x)], ['furthest', pick((n) => Math.hypot(n.x - x0, n.z - z0))]];
+            const out = [];
+            const frames = (k) => new Promise((res) => { const f0 = g.stats.frames; const iv = setInterval(() => { if (g.stats.frames - f0 >= k) { clearInterval(iv); res(); } }, 30); });
+            for (const [name, n] of spots) {
+                const at = D.putOnRoad(n.x, n.z);
+                const r = { name, at: [Math.round(at.x), Math.round(at.z)], looks: [] };
+                let seen = 0;
+                for (const k of [2, 6, 20, 60]) {
+                    await frames(k - seen); seen = k;
+                    const c = D.groundCheck(1000, 7, 4), ry = D.roadUnder(g.vehicle.pos.x, g.vehicle.pos.z);
+                    r.looks.push({ frame: k, rays: c.rays, holes: c.holes, low: c.low, road: ry === ry });
+                }
+                out.push(r);
+            }
+            return out;
+        });
+        out.teleports = tp;
+        for (const t of tp) {
+            const holes = t.looks.reduce((a, l) => a + l.holes, 0), low = t.looks.reduce((a, l) => a + l.low, 0);
+            console.log(`[ground] ${quality}, fast travel to the ${t.name} (${t.at}): holes ${holes}, low ground ${low}; road under the car after 2 / 6 / 20 / 60 frames: ${t.looks.map((l) => (l.road ? 'yes' : 'NO')).join(' / ')}`);
+            if (!flag('measure-only') && (holes || low || !t.looks[t.looks.length - 1].road)) code = 1;
+        }
     }
 } catch (e) { console.error('[ground] failed', e.message); code = 1; }
 finally { await browser.close(); }
