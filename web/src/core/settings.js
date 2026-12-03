@@ -7,7 +7,7 @@
 // pixels for a difference few can see at this distance from the screen. The scene itself
 // is drawn below that (PASSES renderScale and pixels) and scaled up by the last pass.
 // (round 9: the shares of render/taa.js UPSCALE, kept here too so that this file imports nothing)
-export const UPSCALE_SHARE = { off: 0, quality: 0.77, balanced: 0.67, performance: 0.5, hq: 0.67, native: 1 };
+export const UPSCALE_SHARE = { off: 0, quality: 0.77, balanced: 0.67, performance: 0.5, ultraperf: 0.33, hq: 0.67, native: 1 };      // (round 20: Ultra Performance)
 // (round 19) the upscaling choices that run the temporal resolve's higher-quality mode (render/taa.js: lock on thin
 // detail, disocclusion by depth and by motion, Lanczos-style reconstruction, a stronger final sharpen)
 export const UPSCALE_HQ = { hq: true, native: true };

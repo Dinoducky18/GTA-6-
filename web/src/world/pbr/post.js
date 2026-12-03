@@ -151,6 +151,11 @@ export class Post {
         // lamps round the camera and the far skyline's towers; culled per instance like the fields
         for (const m of [city.bulbs, city.far && city.far.sky]) if (m && m.isInstancedMesh) this.culler.add(m);
         this.culler.minPx = fx.cullPx ?? 2;
+        // (round 20) the neon's additive glow (and its culled views), the lamps' halos and pools are not part of the upscaler's reactive mask (render/pipeline.js)
+        const neon = city.F && city.F.neon && city.F.neon.mesh;
+        const early = [city.glowMesh, city.poolMesh].filter(Boolean);      // (and the street lamps' halos and ground pools: still light, no effect)
+        if (neon) { const e = this.culler.entries.find((x) => x.src === neon); early.push(neon, ...(e ? e.views : [])); }
+        this.pipeline.reactEarly = early;
         this.pipeline.culler = this.culler;
         this.csm.culler = this.culler;
         if (city.buildings) city.buildings.userData.shadowFar = true;     // the far cascade draws these only (render/csm.js)
@@ -408,7 +413,7 @@ export class Post {
         this.pipeline.noShadows = !!(this.game && this.game.world.sky.useMoon && !this.fx.moonShadows);
         if (this.game && this.game.nightLights) this.game.nightLights.update(f.dt, this.game.world.sky.dusk);
         // (round 20) the people's renderer leaves out of the camera's pass whom the camera cannot see (render/instcull.js camTest)
-        if (!this._huCull && this.culler && this.game) { const pool = this.game.people && this.game.people.pool, hu = pool && pool.humans; if (hu && hu.camApply) { this._huCull = true; hu.camCull = this.culler.camTest(); this.culler.camOnly.push({ apply: (on) => hu.camApply(on) }); } }
+        if (!this._huCull && this.culler && this.game) { const pool = this.game.people && this.game.people.pool, hu = pool && pool.humans; if (hu && hu.camApply) { this._huCull = true; hu.camCull = this.culler.camTest(); this.culler.camOnly.push({ apply: (on) => hu.camApply(on) }); if (this.pipeline.motion) this.pipeline.motion.humans = hu; } }
         // (round 19) the extra lights, the mip bias while upscaling, the texture filtering over what streamed in
         if (this.xl && this.game) this.xl.update(camera, f.dt, this.game.world.sky.dusk);
         {

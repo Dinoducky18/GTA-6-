@@ -244,7 +244,7 @@ export class UI {
         row('Bloom', select('bloom', ['auto', 'on', 'off'], ['By quality', 'On', 'Off']));
         row('Edge smoothing (FXAA)', select('fxaa', ['auto', 'on', 'off'], ['By quality', 'On', 'Off']));
         // ---- round 9: temporal upscaling (render/taa.js)
-        row('Upscaling', select('upscaling', ['auto', 'off', 'quality', 'balanced', 'performance', 'hq', 'native', 'sharp'], ['By quality', 'Off', 'Quality (about 77 %)', 'Balanced (about 67 %)', 'Performance (50 %)', 'Temporal HQ, FSR 2 style (about 67 %)', 'Native: temporal anti-aliasing at 100 %', 'Sharp, edge-adaptive (cheapest)']),
+        row('Upscaling', select('upscaling', ['auto', 'off', 'quality', 'balanced', 'performance', 'ultraperf', 'hq', 'native', 'sharp'], ['By quality', 'Off', 'Quality (about 77 %)', 'Balanced (about 67 %)', 'Performance (50 %)', 'Ultra Performance (33 %: weak computers)', 'Temporal HQ, FSR 2 style (about 67 %)', 'Native: temporal anti-aliasing at 100 %', 'Sharp, edge-adaptive (cheapest)']),
             'The world is drawn smaller and a sharp full-size picture is rebuilt from several frames; the text and the HUD stay at full size. Lower is faster. Temporal HQ rebuilds thin detail (wires, railings, far edges) more steadily and sharpens more; Native draws every pixel and only smooths the edges. The frame floor tries a lower level before it takes world detail away.');
         // ---- round 19 (sbs-r19-render): the look
         if (window.__NH_EDITION !== 'mini') {

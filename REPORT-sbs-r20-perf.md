@@ -3,10 +3,10 @@
 | Item | Value |
 | --- | --- |
 | Piece | Smoother, more even frame rates in every edition (Full, Light, Mini, HD) and the desktop app |
-| The three asks | 1. Stop drawing what is hidden behind buildings and hills (occlusion culling). 2. Automatic picture size that holds the frame rate (dynamic resolution). 3. An on-screen frame-time graph (F3) |
+| The asks | 1. Stop drawing what is hidden behind buildings and hills (occlusion culling). 2. Automatic picture size that holds the frame rate (dynamic resolution). 3. An on-screen frame-time graph (F3). 4. (Added by the owner during the round) A better temporal upscaler, closer to FSR 2 quality, working with dynamic resolution — section 11 |
 | Branch | `sbs-r20-perf`, made from `main` (commit `2b0757c`) |
 | Test machine | No graphics card: Chromium draws in software ("SwiftShader"), 4 processor threads |
-| Overall status | Done. All three items are in, each with a Settings entry. Nothing visible is culled at any of the 16 test views (checked pixel by pixel). No new shader is compiled in play. No per-frame allocations. All required tests pass; one older test (`pacing.test.mjs`) fails the same 3 checks with or without this round (section 7.3) |
+| Overall status | Done. All four items are in, each with a Settings entry. Nothing visible is culled at any of the 16 test views (checked pixel by pixel). No new shader is compiled in play. No per-frame allocations. All required tests pass; one older test (`pacing.test.mjs`) fails the same 3 checks with or without this round (section 7.3) |
 
 ---
 
@@ -231,3 +231,68 @@ Approach chosen: CPU occlusion with a coarse depth picture, as asked ("masked oc
 | 10.9 | `web/src/game/game.js`, `main.js`, `render/pipeline.js` | Hooks: the controller each frame, its factor on the drawn size, the smooth sharpen |
 | 10.10 | `web/src/core/settings.js`, `ui/ui.js`, `core/input.js`, `web/README.md` | Two settings, F3 |
 | 10.11 | `web/test/r20occ.mjs`, `r20perf.mjs`, `dynres.test.mjs` (new), `occlusion.test.mjs` | Tests |
+| 10.12 | `web/src/render/motion.js` (new), `render/taa.js`, `render/pipeline.js`, `world/pbr/post.js` | Section 11: motion vectors, resolve, reactive mask, Ultra Performance |
+| 10.13 | `web/test/r20taa.mjs` (new) | Section 11 tests |
+
+---
+
+## 11.0 Temporal upscaler upgrade (added during the round)
+
+The owner asked, part-way through the round, for the temporal upscaler (`render/taa.js`) to come as close to FSR 2 / DLSS-class quality as a WebGL 2 game allows, and to work hand in hand with dynamic resolution.
+
+| # | Note |
+| --- | --- |
+| 11.0.1 | Real DLSS needs NVIDIA's neural network running on the graphics card's tensor cores, and DLSS 3 frame generation needs the driver: neither can run in a WebGL game. Frame generation was not attempted |
+
+### 11.1 What was changed
+
+| # | Ask | What was done (plain words) | Where |
+| --- | --- | --- | --- |
+| 11.1.1 | Real motion vectors for things that move by themselves | A small extra pass after the 3D scene, at the scene's internal size, writes for each pixel of a moving thing where that point was in the last frame. It draws only what moves: cars of the traffic (with their last positions), the player's car, its wheels and doors, helicopter rotors, debris, any moving mesh. People are drawn as 11 capsules between their joints (torso, neck, head, arms, legs), so walking limbs and ragdolls carry their own motion. Everything is checked against the scene's depth, so only the visible surface counts. Static things keep the camera-based reprojection | `render/motion.js` (new) |
+| 11.1.2 | A small "previous transform" hook for the other sessions | No material had to change. Every moving mesh is noticed automatically (its matrix changed). `FRAME.motion.track(object)` forces an object in; `FRAME.motion.noAccumulate(object)` makes its pixels never keep history; `object.userData.motion = 'none'` leaves it out. The models session can change car and people meshes freely: the pass uses whatever geometry and joints exist | `render/motion.js` |
+| 11.1.3 | Use them in the resolve | The motion vector is taken from the nearest point of the 3×3 around each pixel (edges follow what is in front). The history is read at the true previous position. A moving point whose old depth does not match the history's starts fresh (disocclusion by depth and motion). The old "did not move on screen" guess is kept only for things without a motion vector | `render/taa.js` |
+| 11.1.4 | Reactive / transparency mask | The scene is copied once a frame just before the late transparent effects (particles, smoke, fire, sparks, flashes, rain, flying glass: render order above 3.5). Where an effect brightened a pixel strongly, the resolve takes mostly the new frame (no ghost trails). Still glows (neon signs, lamp halos and pools) and road decals are kept out of the mask, so they stay steady. The old colour-based guess remains as a fallback. A "do not accumulate" flag exists for UI-like things | `render/pipeline.js`, `render/taa.js` |
+| 11.1.5 | Luminance-stable accumulation | Accumulation happens after tone mapping, so exposure changes are already in both the history and the new frame (this is what FSR's pre-exposure achieves). Added: still, valid pixels whose history fits the colour range keep more history, so small bright lights and the low sun do not shimmer. Anti-ghosting on fast pans is unchanged (moving pixels keep less history and a tighter range) | `render/taa.js` |
+| 11.1.6 | Modes, and dynamic resolution within a mode | Quality 77 %, Balanced 67 %, Performance 50 % kept; **Ultra Performance 33 %** added (Settings → Upscaling). The jitter pattern now follows the share actually drawn each frame (8 ÷ share², 8 to 64 phases), and the colour range widens a little the fewer pixels are drawn. A change of scale never resets the history, so dynamic resolution moves smoothly inside a mode | `render/taa.js`, `core/settings.js`, `ui/ui.js` |
+| 11.1.7 | No compile in play | The three new programs (moving meshes, instanced meshes, people capsules) and the marker are compiled behind the loading screen; switching between all seven modes in play compiled nothing (154 → 154 programs) | `render/pipeline.js` warmUp |
+
+### 11.2 Measurements (High, 960 × 540 window, software drawing, the same downtown street)
+
+Still detail (wires, railings, windows, leaves) against Native (temporal anti-aliasing at 100 %), world time frozen, each mode settled. Higher PSNR = closer to Native.
+
+| # | Mode | Drawn share | Before: PSNR | After: PSNR | Frame time after (software) |
+| --- | --- | --- | --- | --- | --- |
+| 11.2.1 | Native (reference) | 100 % | — | — | 490 ms |
+| 11.2.2 | Quality | 77 % | 30.1 dB | **32.6 dB** | 357 ms |
+| 11.2.3 | Balanced | 67 % | 29.1 dB | **31.4 dB** | 345 ms |
+| 11.2.4 | Performance | 50 % | 26.9 dB | **28.6 dB** | 275 ms |
+| 11.2.5 | Ultra Performance (new) | 33 % | — | 25.6 dB | 230 ms |
+| 11.2.6 | Temporal HQ | 67 % | 30.0 dB | **33.6 dB** | 323 ms |
+
+| # | Check | Result |
+| --- | --- | --- |
+| 11.2.7 | Motion vector of a test box moved 0.5 m | 35.95 px expected, 35.95 px written; correct last depth; nothing written where nothing moves |
+| 11.2.8 | A sign moving 4 px a frame at Performance | With motion vectors the lettering stays readable; without them it smears into a streak (pictures `taa_after_box_mv.png` / `taa_after_box_nomv.png`). Measured against a single fresh full-size frame the difference is small (6.30 vs 6.31), because that reference frame is itself unsmoothed |
+| 11.2.9 | People in the Full edition | 9 walking people drawn as 99 capsules into the motion target |
+| 11.2.10 | Reactive mask | In a storm the rain marks 8–9 % of the picture; in clear weather 0 % |
+| 11.2.11 | Steadiness (beach at dusk, 5 runs alternating) | Frame-to-frame change with the mask 0.86, without 0.86: the mask adds no flicker |
+| 11.2.12 | Cost of the motion pass | About 0.9–1.7 ms of script time in the test browser and 30–45 extra draw calls when cars are moving on screen (none when nothing moves). Graphics time could not be measured here |
+| 11.2.13 | Memory | Two targets at the canvas size while temporal upscaling is on (8 bytes a pixel each): about 33 MB at 1080p |
+
+Pictures in `web/test/shots/r20/` (not committed, like other rounds' pictures): `taa_after_<mode>.png` for every mode, `taa_after_moving_mv.png` and `_nomv.png`, `taa_after_box_mv.png` and `_nomv.png`, `taa_beach_reactive_on.jpg` and `_off.jpg`.
+
+### 11.3 Tests
+
+| # | Test | Result |
+| --- | --- | --- |
+| 11.3.1 | `web/test/r20taa.mjs` (new): exact motion vectors, reactive mask with rain, no compile across 7 modes, still detail ordered by drawn share, moving box with and without motion vectors, moving traffic and people drawn | Passed (lite at High; Full at High with people) |
+| 11.3.2 | All tests of section 7 again after this work | See 7.0 (all passed) |
+
+### 11.4 Open questions
+
+| # | Question |
+| --- | --- |
+| 11.4.1 | Wind in leaves and grass, and the water's waves, move inside their shaders; they still use the camera reprojection and the colour checks. Giving them true motion would need the look session's shaders to output last frame's wind phase. Worth doing together next round? (Needs Discussion) |
+| 11.4.2 | People's motion comes from capsules between joints: good for limbs and bodies, approximate at fingers, hair and clothing. Exact per-vertex motion would need the people's skinning shader to keep last frame's bones (models session). (Needs Discussion) |
+| 11.4.3 | The block people of Mini and the test build have no motion vectors (one batch of up to 3600 boxes). (Needs Discussion) |
+| 11.4.4 | The extra 33 MB at 1080p is only spent with temporal upscaling on (Medium and up). Acceptable on the weakest laptops that use Medium? (Needs Discussion) |
