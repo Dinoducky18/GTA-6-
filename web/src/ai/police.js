@@ -306,7 +306,7 @@ export class Police {
         this.units.push({ car, path: new Int32Array(48), pathLen: 0, pathTimer: 0, wp: 0, stuck: 0, reverse: 0, sees: false, hold: false, empty: false, crew: 0, again: 0,
             // (round 20) its part in the plan, the place it was sent to, the junction it has a way to
             id: this.nextId++, role: ROLE.PURSUE, tx: 0, tz: 0, tnode: -1, needWay: true, speedCap: 0, planned: false, dist: 0, pursue: true,
-            sightSlot: undefined, slotF: undefined, slotL: undefined, slotR: undefined, avErr: 0, avSlow: -1, gaveUp: false });
+            sightSlot: undefined, slotF: undefined, slotL: undefined, slotR: undefined, hF: 1, hL: 1, hR: 1, foreign: false, avErr: 0, avSlow: -1, gaveUp: false });
     }
 
     // (round 20) a unit some other system put into the list (a road block's car, a job's): what the plan needs of it
@@ -314,13 +314,20 @@ export class Police {
         u.id = this.nextId++; u.role = ROLE.PURSUE; u.tx = 0; u.tz = 0; u.tnode = -1; u.needWay = true; u.speedCap = 0; u.planned = false; u.dist = 0;
         if (!(u.path instanceof Int32Array)) u.path = new Int32Array(48);
         u.pathLen = 0; u.wp = 0; u.stuck = u.stuck || 0; u.reverse = u.reverse || 0; u.gaveUp = false; u.avErr = 0; u.avSlow = -1;
+        u.foreign = true; u.hF = 1; u.hL = 1; u.hR = 1;      // (its walls ahead are looked at on the spot: the chase's sight lines are not its own)
     }
     // a sight line of the AI director's for this chase (given back when the chase is over; -1 when none is left: the
     // line is then looked at on the spot)
     slot() { const s = this.ai.sightSlot(); if (s >= 0) this.slots.push(s); return s; }
     freeSlots() { for (let i = 0; i < this.slots.length; i++) this.ai.sightFree(this.slots[i]); this.slots.length = 0; for (const u of this.units) { u.sightSlot = undefined; u.slotF = undefined; } }
-    // a patrol car leaves the chase for good
-    dropUnit(i) { this.units.splice(i, 1); if (!this.units.length) this.freeSlots(); }
+    // a patrol car leaves the chase for good: its sight lines are given back
+    dropUnit(i) {
+        const u = this.units[i];
+        this.units.splice(i, 1);
+        for (const s of [u.sightSlot, u.slotF, u.slotL, u.slotR]) { if (s === undefined || s < 0) continue; const k = this.slots.indexOf(s); if (k >= 0) { this.slots.splice(k, 1); this.ai.sightFree(s); } }
+        u.sightSlot = undefined; u.slotF = undefined;
+        if (!this.units.length) this.freeSlots();
+    }
 
     // The plan has come (ai/worker/planner.js PO: role, place, junction, where its way starts in paths and how long it is, speed).
     applyPlan(units, n, out, paths, pn) {
@@ -402,21 +409,30 @@ export class Police {
     }
 
     retire(i, P) {
-        const u = this.units[i];
-        const d = u.car.group.position.distanceTo(P);
-        u.car.siren = false;
+        const u = this.units[i], car = u.car, c = car.group.position;
+        const d = c.distanceTo(P);
+        car.siren = false;
         if (d > 120 || this.wanted === 0) {
-            // (round 20: taken away when nobody can see it, or far off; it used to vanish in plain sight from 90 m)
-            const gone = d > 260 || (d > 90 && (this.game.stats.frames + (u.id | 0)) % 8 === 0 && this.unseen(u));
-            if (gone && this.game.vehicle !== u.car) { this.game.removeVehicle(u.car); this.dropUnit(i); return; }
-            // drive off slowly
-            u.car.controls.throttle = 0.3; u.car.controls.brake = 0; u.car.controls.steer = 0; u.car.controls.handbrake = 0;
+            // (round 20: taken away when nobody can see it, or far off; it used to vanish in plain sight from 90 m. Until
+            // then it drives away by road, at town speed; one that is still in view after 40 s goes anyway)
+            if (u.id === undefined) this.adopt(u);
+            u.leaveT = (u.leaveT || 0) + (this.game.frameDt || 0.016);
+            const gone = d > 260 || u.leaveT > 40 || (d > 90 && (this.game.stats.frames + u.id) % 8 === 0 && this.unseen(u));
+            if (gone && this.game.vehicle !== car) { this.game.removeVehicle(car); this.dropUnit(i); return; }
+            if (this.game.vehicle === car || !car.controls) return;
+            const l = d || 1, ax = (c.x - P.x) / l, az = (c.z - P.z) / l;
+            if (!u.leaving) { u.leaving = true; u.pathLen = 0; u.wp = 0; this.ai.routeTo(u, c.x, c.z, c.x + ax * 320, c.z + az * 320); }
+            let gx = c.x + ax * 40, gz = c.z + az * 40;
+            if (u.wp < u.pathLen) { const n = this.net.nodes[u.path[u.wp]]; gx = n.x; gz = n.z; if ((n.x - c.x) * (n.x - c.x) + (n.z - c.z) * (n.z - c.z) < 196) u.wp++; }
+            const err = wrapAngle(Math.atan2(gx - c.x, gz - c.z) - car.yaw), ctl = car.controls;
+            ctl.steer = clamp(-err * 2.2, -1, 1); ctl.throttle = car.speed < 11 * (1 - Math.min(Math.abs(err), 1.2) / 1.6) + 2 ? 0.6 : 0; ctl.brake = 0; ctl.handbrake = 0;
         }
     }
 
     driveUnit(u, dt, P, pv) {
         const car = u.car;
         if (this.game.vehicle === car) return;   // the player took it
+        u.leaving = false; u.leaveT = 0;
         const c = car.group.position;
         // (a job's own patrol cars are driven by this too, after a quarry that is not the player: game/jobkit.js)
         if (u.id === undefined) this.adopt(u);
@@ -443,6 +459,8 @@ export class Police {
             gx = u.tx + pv.x * 0.25; gz = u.tz + pv.z * 0.25; direct = true;
             const dSlot = Math.hypot(gx - c.x, gz - c.z);
             vCap = dSlot < 3.5 ? pSpeed : Math.min(30, pSpeed + 3 + dSlot * 0.9);
+            // (right up against him it holds its place, whichever side it has reached: it does not push through him to its own)
+            if (dist < 6.5) vCap = Math.min(vCap, pSpeed + 0.5);
         } else if (role === ROLE.CUTOFF) {
             // cutting off: to the junction on his way; there, when he comes, across his path; when he has turned off, the
             // next plan sends it on
@@ -474,15 +492,17 @@ export class Police {
         let err = wrapAngle(want - yaw);
         // avoid walls ahead (round 20: three sight lines asked every few frames, the last answers used)
         const look = 10 + car.speed * 0.6;
-        if (u.slotF === undefined) { u.slotF = this.slot(); u.slotL = this.slot(); u.slotR = this.slot(); }
+        if (u.slotF === undefined) { if (u.foreign) u.slotF = u.slotL = u.slotR = -1; else { u.slotF = this.slot(); u.slotL = this.slot(); u.slotR = this.slot(); } u.hF = u.hL = u.hR = 1; }
         // (a car far from the chase looks half as often)
         if ((this.tick + u.id) % (dist > 190 ? AI.tiers.policeProbeEvery * 2 : AI.tiers.policeProbeEvery) === 0) {
             const y = c.y + 0.6;
-            ai.sightAsk(u.slotF, c.x, y, c.z, c.x + Math.sin(yaw) * look, y, c.z + Math.cos(yaw) * look, 1.0);
-            ai.sightAsk(u.slotL, c.x, y, c.z, c.x + Math.sin(yaw + 0.45) * look, y, c.z + Math.cos(yaw + 0.45) * look, 1.0);
-            ai.sightAsk(u.slotR, c.x, y, c.z, c.x + Math.sin(yaw - 0.45) * look, y, c.z + Math.cos(yaw - 0.45) * look, 1.0);
+            // (a slot gives the answer of the last time it was asked; with no slot the line is looked at now)
+            u.hF = ai.sightAsk(u.slotF, c.x, y, c.z, c.x + Math.sin(yaw) * look, y, c.z + Math.cos(yaw) * look, 1.0);
+            u.hL = ai.sightAsk(u.slotL, c.x, y, c.z, c.x + Math.sin(yaw + 0.45) * look, y, c.z + Math.cos(yaw + 0.45) * look, 1.0);
+            u.hR = ai.sightAsk(u.slotR, c.x, y, c.z, c.x + Math.sin(yaw - 0.45) * look, y, c.z + Math.cos(yaw - 0.45) * look, 1.0);
         }
-        if (ai.sightVal(u.slotF) < 1) err += ai.sightVal(u.slotL) > ai.sightVal(u.slotR) ? 0.6 : -0.6;
+        if (u.slotF >= 0) { u.hF = ai.sightVal(u.slotF); u.hL = ai.sightVal(u.slotL); u.hR = ai.sightVal(u.slotR); }
+        if (u.hF < 1) err += u.hL > u.hR ? 0.6 : -0.6;
         // (round 20) the traffic ahead: round it (to its left: it keeps right for a siren), slower behind one that is close
         // (looked at every third frame, each car in its own; what was found is kept in between)
         let slowFor = u.avSlow;

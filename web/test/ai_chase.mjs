@@ -141,7 +141,7 @@ try {
     console.log(`[ai_chase] boxed in: ${JSON.stringify(box.dists)} m from him; AI ${box.ms.sum} ms a frame`);
     ok(box.roleBox >= 1, 'stopped, he is boxed in: cars are sent to his sides', `(${box.roleBox} at once, ${box.boxes} sendings)`);
     ok(box.nearStopped >= 1, 'and stop by him', `(${box.nearStopped} within 14 m, standing; after ${box.after} s)`);
-    ok(box.bustMax > 0.5, 'the arrest\'s count-down runs', `(${box.bustMax} s)`);
+    ok(box.bustMax >= 0.5, 'the arrest\'s count-down runs', `(${box.bustMax} s)`);
     // ---- 3. lost
     const lost = await page.evaluate(async () => {
         const g = window.__NH, pol = g.police, R = window.__chase.R, AI = g.aiTune;

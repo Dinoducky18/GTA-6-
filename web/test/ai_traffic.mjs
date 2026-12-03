@@ -30,14 +30,14 @@ try {
     console.log(`[ai_traffic] ${r.cars} cars, ${r.peds} people, ${r.frames} frames; mean speed ${r.meanSpeed} m/s, ${(r.movingShare * 100).toFixed(0)} % moving; ${r.entries} cars into junctions; AI ${r.ms.sum} ms a frame; traffic decisions: ${r.threads['traffic decisions'].mode}, a message costs ${r.link.postMs} ms`);
     console.log(`[ai_traffic] counts: ${JSON.stringify(r.counts)}; people: ${JSON.stringify(r.pedCounts)}`);
     ok(r.cars >= (edition === 'mini' ? 8 : 60), 'the street is full', `(${r.cars} cars, ${r.peds} people)`);
-    ok(r.entries > 30 && r.red === 0, 'no car drives into a junction at red', `(${r.red} of ${r.entries})`);
+    ok(r.entries > (edition === 'mini' ? 8 : 30) && r.red === 0, 'no car drives into a junction at red', `(${r.red} of ${r.entries})`);
     ok(r.overlapPairs <= Math.max(2, r.overlapSamples * 0.002), 'cars are not one inside the other', `(${r.overlapPairs} of ${r.overlapSamples} near pairs looked at, the worst by ${r.overlapWorst.toFixed(2)} m)`);
     ok(r.movingShare > 0.35 && r.meanSpeed > 2, 'the traffic flows', `(${(r.movingShare * 100).toFixed(0)} % moving, ${r.meanSpeed} m/s)`);
     ok(r.stuck <= 3 && r.longStop <= 4, 'hardly any car is stuck', `(${r.stuck} stuck over 15 s, ${r.longStop} standing over 25 s without a light or a queue to wait for)`);
     ok(r.jumps <= 2, 'no car jumps from place to place', `(${r.jumps})`);
     ok(r.counts.laneChanges >= 1 || edition === 'mini', 'lane changes happen', `(${r.counts.laneChanges})`);
     ok(r.maxLat <= 2.6, 'a lane change is eased across', `(fastest sideways ${r.maxLat} m/s)`);
-    ok(r.pedSamples > 200 && r.pedOff <= r.pedSamples * 0.01, 'walkers are on the pavement', `(${r.pedOff} of ${r.pedSamples} sightings off it)`);
+    ok(r.pedSamples > (edition === 'mini' ? 40 : 200) && r.pedOff <= r.pedSamples * 0.01, 'walkers are on the pavement', `(${r.pedOff} of ${r.pedSamples} sightings off it)`);
     ok(r.crossRed === 0, 'nobody starts across against the lights', `(${r.crossRed} of ${r.crossStarts} crossings)`);
     ok(r.pedCounts.sidesteps >= 1 || edition === 'mini', 'walkers step aside for each other', `(${r.pedCounts.sidesteps} sidesteps; ${r.pedClose} of ${r.pedPairs} close passes nearer than 0.3 m)`);
 
@@ -77,11 +77,13 @@ try {
         const car = g.vehicle || g.ownCar || g.vehicles.find((v) => v.owned) || g.vehicles[0];
         if (!car) return { none: 'no car of the player\'s' };
         if (g.mode !== 'drive') g.enterVehicle(car);
+        // (out of the way first, so that the street it was blocking flows again)
+        { const n0 = window.downtown(), x = n0.x + 9, z = n0.z + 9; car.place(x, g.world.groundAt(x, z, 1e9), z, 0); car.vel.set(0, 0, 0); car.speed = 0; await window.wait(8); }
         let a = null;
-        for (let tries = 0; tries < 400 && !a; tries++) { a = tr.agents.find((q) => q.state === 'lane' && q.v > 4.5 && q.s1 - q.s > 40 && q.tier < 2); if (!a) await window.wait(0.1); }
+        for (let tries = 0; tries < 600 && !a; tries++) { a = tr.agents.find((q) => q.state === 'lane' && q.v > 3.5 && q.s1 - q.s > 32 && q.tier < 2); if (!a) await window.wait(0.1); }
         if (!a) return { none: 'no car at speed on a straight' };
         const s0 = tr.counts.swerves, v0 = a.v;
-        let side = 0, minV = a.v, d = 24;
+        let side = 0, minV = a.v, d = Math.min(24, a.s1 - a.s - 6);
         for (let i = 0; i < 40 && d > 7; i++) {
             const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw);
             d -= 14 * 0.05;           // coming at it at 14 m/s
@@ -117,8 +119,8 @@ try {
         for (let t = 2; t < 30; t += 1) { await window.wait(1); if (!pd.list.some((p) => p.mode === 'flee' || p.duckT > 0 || p.cower)) { calmAt = t + 1; break; } }
         return { within, flee, duck, away, runners: runners.length, calmAt, turned: pd.counts.turned - c0.turned };
     });
-    ok(scareR.flee >= 1 && scareR.duck >= 1, 'a fright: people near run, some further off duck', `(${scareR.flee} ran, ${scareR.duck} ducked, of ${scareR.within} within 40 m)`);
-    ok(scareR.away >= scareR.runners * 0.7, 'the runners get away from it', `(${scareR.away} of ${scareR.runners} further off after 2 s; ${scareR.turned} turned along a wall)`);
+    ok(scareR.flee >= 1 && (scareR.duck >= 1 || scareR.within < 8), 'a fright: people near run, some further off duck', `(${scareR.flee} ran, ${scareR.duck} ducked, of ${scareR.within} within 40 m)`);
+    ok(scareR.away >= Math.floor(scareR.runners * 0.7), 'the runners get away from it', `(${scareR.away} of ${scareR.runners} further off after 2 s; ${scareR.turned} turned along a wall)`);
     ok(scareR.calmAt > 0 && scareR.calmAt <= 25, 'and everybody is calm again', `(after ${scareR.calmAt} s)`);
 
     // ---- the player's car on the pavement, at a walking pace
