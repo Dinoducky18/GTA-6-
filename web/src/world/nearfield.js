@@ -23,6 +23,17 @@ export function chunkData(items, matrixOf, colorOf, cx, cz, rad) {
     return { items, mats, cols, cx, cz, rad };
 }
 
+// (round 20) a utility pole knocked down (or stood up again) takes the wire spans it holds with it (world/roadside.js):
+// a span is drawn only while both of its poles stand
+function hangWires(pole, down) {
+    for (const w of pole.wires) {
+        w._down = (w._down || 0) + (down ? 1 : -1);
+        if (w._down < 0) w._down = 0;
+        w._hid = w._down > 0 ? 1 : 0;
+        if (w.field) { w.field.dirty = true; w.field.wait = 99; }
+    }
+}
+
 export class NearField {
     // opts: radius or radiusFn(quality); extra: [{ name, size, fill(item, array, offset) }]
     // (per-instance attributes, written when an instance is copied in).
@@ -59,8 +70,8 @@ export class NearField {
 
     // An item that is gone for good (a lamp knocked over) or back again. The argument is
     // the item itself.
-    hide(item) { if (item) { item._hid = 1; this.dirty = true; this.wait = 99; } }
-    show(item) { if (item) { item._hid = 0; this.dirty = true; this.wait = 99; } }
+    hide(item) { if (item) { item._hid = 1; this.dirty = true; this.wait = 99; if (item.wires) hangWires(item, 1); } }
+    show(item) { if (item) { item._hid = 0; this.dirty = true; this.wait = 99; if (item.wires) hangWires(item, 0); } }
     // Not drawn for the moment (a tree crown the camera is inside).
     blankItem(item) { (this.blank || (this.blank = new Set())).add(item); this.dirty = true; this.wait = 99; }
     restoreItem(item) { if (this.blank && this.blank.delete(item)) { this.dirty = true; this.wait = 99; } }
@@ -91,7 +102,10 @@ export class NearField {
         const dst = this.mesh.instanceMatrix.array;
         const dc = this.hasColor ? this.mesh.instanceColor.array : null;
         const cap = this.capacity, blank = this.blank && this.blank.size ? this.blank : null, dropped = this.dropped && this.dropped.size ? this.dropped : null;
-        const extra = this.extra, attrs = extra.length ? extra.map((e) => this.mesh.geometry.attributes[e.name].array) : null;
+        // (round 20: the extra attributes' arrays in a list kept from call to call)
+        const extra = this.extra;
+        let attrs = null;
+        if (extra.length) { attrs = this._attrs || (this._attrs = []); for (let e = 0; e < extra.length; e++) attrs[e] = this.mesh.geometry.attributes[extra[e].name].array; }
         let count = 0;
         // (round 12: an item marked onPlain (a roof on walls of the plain boxes' field) is drawn only while those walls are: its
         // chunk's plain boxes attached (a chunk in full detail) and within that field's radius)
@@ -123,7 +137,7 @@ export class NearField {
         // only what is in use goes to the graphics card
         upload(this.mesh.instanceMatrix, count * 16);
         if (dc) upload(this.mesh.instanceColor, count * 3);
-        if (attrs) for (const e of extra) upload(this.mesh.geometry.attributes[e.name], count * e.size);
+        if (attrs) for (let e = 0; e < extra.length; e++) upload(this.mesh.geometry.attributes[extra[e].name], count * extra[e].size);
         return seen + 1;
     }
 }
@@ -183,8 +197,14 @@ export class RingField extends NearField {
 }
 
 // Mark the first n numbers of an attribute for upload.
+// (round 20, drive: the attribute keeps one range object of its own. addUpdateRange() makes a new object every call,
+// and this is called for every instanced attribute that changed in a frame)
 export function upload(attr, n) {
-    if (attr.clearUpdateRanges) { attr.clearUpdateRanges(); attr.addUpdateRange(0, Math.max(n, attr.itemSize)); }
+    if (attr.updateRanges) {
+        const r = attr._nhRange || (attr._nhRange = { start: 0, count: 0 });
+        r.start = 0; r.count = Math.max(n, attr.itemSize);
+        attr.updateRanges.length = 0; attr.updateRanges.push(r);
+    }
     attr.needsUpdate = true;
 }
 

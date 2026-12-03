@@ -30,8 +30,8 @@ const fig = { seed: 2.74, look: { gait: {}, height: 1 } };
 const o = new Float32Array(P.N), a0 = new Float32Array(P.N), a1 = new Float32Array(P.N), prev = new Float32Array(P.N);
 
 // the new names, as the README and people.js use them
-const WANT_BODY = ['idleShift', 'idleFold', 'idlePockets', 'idleWatch', 'idleStretch', 'benchSit', 'benchSitDown', 'benchStandUp', 'leanWall', 'leanRail', 'danceStep', 'danceArms', 'danceSway', 'breaststroke', 'tread', 'cowerTremble', 'cowerKneel', 'fleeFlail', 'fleeLook', 'fightStance', 'kick', 'hitReact'];
-const WANT_UPPER = ['phoneTalk', 'phoneText', 'carryBags', 'carryBox', 'guard', 'leadJab', 'cross', 'hook', 'block'];
+const WANT_BODY = ['idleShift', 'idleFold', 'idlePockets', 'idleWatch', 'idleStretch', 'benchSit', 'benchSitDown', 'benchStandUp', 'leanWall', 'leanRail', 'danceStep', 'danceArms', 'danceSway', 'breaststroke', 'tread', 'cowerTremble', 'cowerKneel', 'fleeFlail', 'fleeLook', 'fightStance', 'kick', 'hitReact', 'idleHips', 'idleLook', 'crouchIdle', 'crouchCover', 'crouchRun'];
+const WANT_UPPER = ['phoneTalk', 'phoneText', 'carryBags', 'carryBox', 'guard', 'leadJab', 'cross', 'hook', 'block', 'talkBeat', 'talkOpen', 'talkPoint'];
 console.log('[poses_r10] registered');
 for (const n of WANT_BODY) if (typeof CLIPS[n] !== 'function' || !CLIP_INFO[n] || CLIP_INFO[n].layer !== 'body') fail(`body clip ${n} missing or not described`);
 for (const n of WANT_UPPER) if (typeof UPPER_CLIPS[n] !== 'function' || !CLIP_INFO[n] || CLIP_INFO[n].layer !== 'upper') fail(`upper clip ${n} missing or not described`);

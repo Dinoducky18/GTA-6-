@@ -1,5 +1,7 @@
-// Round 18: the owner's budget for the soft-body crash cars, at most 100 nodes and 600 beams
-// a vehicle (it was 126-192 nodes and 1,047-1,371 beams), and the crash still deforms: every
+// Round 20: the owner's budget for the soft-body crash cars, exactly 100 nodes and 600 beams for every
+// vehicle (round 18: at most that, 64-100 and 390-552; before it 126-192 and 1,047-1,371), for every
+// body type and for every one of the game's car kinds as the game builds them (paramsFromSpec: a
+// mid-engined car has no bonnet, a soft or stiff body), and the crash still deforms: every
 // game car kind into a wall at 50 km/h dents its front (more than 10 cm), keeps its cabin
 // (less than a quarter of the front, for the cars with a bonnet: on a pickup, van, truck or bus the cab
 // is at the front), and a crash at 25 km/h dents less than one at 50.
@@ -29,8 +31,8 @@ console.log('type      nodes  beams  lattice   25 km/h front   50 km/h front / c
 const kinds = [...new Set(Object.values(V.KIND_TYPE)), 'truck', 'bus'];
 for (const type of Object.keys(V.TYPES)) {
     const { body, meta } = V.buildVehicle(V.vehicleParams(type), 1 / 1920);
-    check(body.n <= 100, `${type}: ${body.n} nodes (at most 100)`);
-    check(body.nb <= 600, `${type}: ${body.nb} beams (at most 600)`);
+    check(body.n === 100, `${type}: ${body.n} nodes (exactly 100)`);
+    check(body.nb === 600, `${type}: ${body.nb} beams (exactly 600)`);
     let line = `${type.padEnd(8)} ${String(body.n).padStart(6)} ${String(body.nb).padStart(6)}  ${meta.dims.join('x').padEnd(8)}`;
     if (kinds.includes(type)) {
         const a = crash(type, 25), b = crash(type, 50);
@@ -41,5 +43,14 @@ for (const type of Object.keys(V.TYPES)) {
     }
     console.log(line);
 }
+// the game's own kinds, as softbody_game.js asks for them (a spec from the game's table: here the type's own numbers)
+for (const [kind, type] of Object.entries(V.KIND_TYPE)) for (const softness of [0.5, 1, 2]) {
+    const T = V.TYPES[type];
+    const S = { ...T, axles: T.axleT, bottom: T.bottom + 0.02 };
+    const { body } = V.buildVehicle(V.paramsFromSpec(kind, S, { softness }), 1 / 1920);
+    check(body.n === 100 && body.nb === 600, `game kind ${kind} (softness ${softness}): ${body.n} nodes, ${body.nb} beams`);
+    check(body.stability.worst <= 1.0000001 && body.stability.clamped === 0, `game kind ${kind}: stability ${body.stability.worst}, clamped ${body.stability.clamped}`);
+}
+console.log(`game kinds: ${Object.keys(V.KIND_TYPE).join(', ')}: 100 nodes and 600 beams each at softness 0.5, 1 and 2`);
 if (fails) { console.log(`softbody budget: ${fails} FAILED`); process.exit(1); }
 console.log('softbody budget: all passed');

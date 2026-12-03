@@ -12,7 +12,9 @@ import { pixelTexture, assetPixels } from '../../assets/textures.js';
 import { streamInit } from './stream.js';
 import { buildZones } from './zones.js';
 import { isStreamedBuild, prefetchAssets } from '../../assets/store.js';
-import { hdInit } from '../../assets/hdstream.js';
+import { hdInit, hdWantOrder } from '../../assets/hdstream.js';
+import { AI, aiPlan, aiPlanDone, aiStart } from '../../assets/aiupscale/index.js';
+import { aiIndicator } from '../../assets/aiupscale/ui.js';
 
 export const PBR = { ready: false, tier: -1, surf: null, noise: null, atlas: {}, models: {}, zones: null, stats: textureStats };
 
@@ -59,6 +61,8 @@ async function readPbr(renderer, settings, progress) {
         await prefetchAssets(need, (f) => { const now = performance.now(); if (now - lastP > 100) { lastP = now; progress(f * 0.3, 'Reading the textures'); } });
         PBR.prefetchMs = Math.round(performance.now() - t0);
     }
+    // (round 20: AI texture enhancement: what to make, the cache, copies of the sources as they are read)
+    try { await aiPlan(settings); } catch (e) { AI.on = false; AI.reason = `could not start: ${e.message || e}`; console.warn('AI textures:', e); }
     PBR.surf = await buildSurfaces(tier, renderer, () => step('Unpacking the textures'));
     PBR.noise = makeNoiseTexture(256);
     for (const a of ix.atlases) {
@@ -95,12 +99,23 @@ async function readPbr(renderer, settings, progress) {
     // the props of round 10 come after the start (world/pbr/stream.js): their blocks stay in the page until then
     streamInit(PBR);
     releaseAssets(new Set(ix.models.filter((m) => m.lazy).map((m) => `${m.id}.glb`)));
+    aiPlanDone();
     PBR.ready = true;
     // HD edition: the HD pack streams in from here on (src/assets/hdstream.js), by distance and need
-    if (typeof window !== 'undefined' && window.__NH_EDITION === 'hd') { try { hdInit(PBR, renderer, settings); } catch (e) { console.warn('HD pack not started:', e); } }
+    // (round 20: also the full edition when it has AI textures: their slots)
+    if (typeof window !== 'undefined' && (window.__NH_EDITION === 'hd' || AI.on)) { try { hdInit(PBR, renderer, settings); } catch (e) { console.warn('HD pack not started:', e); } }
+    // the AI work itself starts once the title screen is up (the start's own work comes first)
+    if (AI.on) { aiIndicator(); aiWhenTitle(() => aiStart(hdWantOrder)); }
     if (typeof window !== 'undefined') window.__NH_PBR = PBR;   // for the automated tests, like window.__NH
     progress(1, 'Unpacking done');
     return PBR;
+}
+
+function aiWhenTitle(fn) {
+    const t = setInterval(() => {
+        const st = typeof window !== 'undefined' && window.__NH && window.__NH.state;
+        if (st && st !== 'loading' && st !== 'boot') { clearInterval(t); fn(); }
+    }, 500);
 }
 
 // Called once the island's content exists: the zone map the materials and the

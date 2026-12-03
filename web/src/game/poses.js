@@ -369,6 +369,8 @@ export class Animator {
         this.foot = { L: this.newFoot(), R: this.newFoot() };
         this.drop = 0; this.tilt = 0;
         this.stepPhase = 0;
+        this.lastSpeed = 0; this.stopK = 0; this.stopV = 0; this.startK = 0; this.startV = 0;
+        this.upFrom = new Float32Array(P.N); this.upFade = 0;
     }
     newFoot() { return { lock: false, x: 0, z: 0, yaw: 0, w: 0, step: 0, sx: 0, sz: 0, t: new THREE.Vector3(), q: new THREE.Quaternion() }; }
 
@@ -393,6 +395,8 @@ export class Animator {
     playUpperBody(name, hold = 0) {
         if (name === (this.upper && this.upper.name) && !ONE_SHOT[name]) { this.upperHold = hold; return; }
         if (!name) { if (this.upper) { this.upper.after = null; this.upperHold = -1; } return; }      // (below zero: fading out)
+        // (round 20) one action replacing another that still shows: cross-faded from the pose as it was, not cut
+        if (this.upper && this.upperW > 0.05 && !ONE_SHOT[name]) { this.upFrom.set(this.fig.pose); this.upFade = 0.22; }
         this.upper = { name, fn: UPPER_CLIPS[name], after: ONE_SHOT[name] && this.upper && this.upperHold >= 0 ? (ONE_SHOT[this.upper.name] ? this.upper.after : this.upper.name) : null };
         this.upperT = 0; this.upperHold = hold || ONE_SHOT[name] || 0; this.upEvT = -1;
     }
@@ -415,7 +419,10 @@ export class Animator {
     move(speed, dt, fear = false, fade = 0.2, opts = null) {
         const fig = this.fig, L = fig.look, g = L.gait || {};
         const turning = Math.abs(this.yawRate) > 0.9 && !fig.parent;
-        if (speed < 0.15 && !turning) { this.play('stand', this.standArg || (this.standArg = {}), 0.3); return; }
+        // (round 20) a stop from a walk or a run settles with a small step-over; a start from standing pushes off
+        if (speed < 0.15 && !turning) { if (this.lastSpeed > 0.9) { this.stopK = 1; this.stopV = Math.min(1, this.lastSpeed / 5); } this.lastSpeed = 0; this.play('stand', this.standArg || (this.standArg = {}), 0.3); return; }
+        if (this.lastSpeed < 0.15 && speed > 0.5 && !(opts && opts.clip)) { this.startK = 1; this.startV = Math.min(1, speed / 5); }
+        this.lastSpeed = speed;
         const spot = speed < 0.15;
         const run = c01((speed - 2.6) / 3.2);
         // a step: longer the faster one goes; running adds the flight between steps
@@ -471,6 +478,7 @@ export class Animator {
                 this.upper.fn(up, this.upperT, fig);
                 const w = this.upperW;
                 for (const i of UPPER) cur[i] += (up[i] - cur[i]) * w;
+                if (this.upFade > 0) { this.upFade -= dt; const k = ss(1 - Math.max(0, this.upFade) / 0.22); for (const i of UPPER) cur[i] = this.upFrom[i] + (cur[i] - this.upFrom[i]) * k; }
                 this.timeline(this.upper.name, this.upperT, 'upEvT');
             }
         }
@@ -517,6 +525,19 @@ export class Animator {
             this.bank += (Math.max(-0.22, Math.min(0.22, -this.yawRate * this.vel * 0.03)) - this.bank) * Math.min(1, dt * 5);
             cur[P.PITCH] += this.lean * 0.5; cur[P.SP] += this.lean * 0.6; cur[P.HP] -= this.lean * 0.5;
             cur[P.ROLL] += this.bank * 0.6; cur[P.SR] += this.bank * 0.5; cur[P.HR] -= this.bank * 0.4; cur[P.HY] += Math.max(-0.5, Math.min(0.5, this.yawRate * 0.12));
+        }
+        // (round 20) the settle after a stop (half a second: the body rocks forward over the feet and back, the
+        // arms swing on) and the push at a start (a third of a second: a lean into the first step, the arms back)
+        if (this.stopK > 0) {
+            this.stopK = Math.max(0, this.stopK - dt / 0.55);
+            const u = 1 - this.stopK, b = sin(u * PI) * (1 - u) * 2 * (0.4 + this.stopV);
+            cur[P.PITCH] += 0.07 * b; cur[P.SP] += 0.06 * b; cur[P.HP] -= 0.05 * b; cur[P.Y] -= 0.025 * b;
+            cur[P.LSP] += 0.22 * b; cur[P.RSP] += 0.18 * b; cur[P.LK] += 0.1 * b; cur[P.RK] += 0.1 * b;
+        }
+        if (this.startK > 0 && !fig.parent) {
+            this.startK = Math.max(0, this.startK - dt / 0.35);
+            const u = 1 - this.startK, b = sin(u * PI) * (0.5 + this.startV);
+            cur[P.PITCH] += 0.06 * b; cur[P.SP] += 0.05 * b; cur[P.LSP] -= 0.12 * b; cur[P.RSP] -= 0.12 * b; cur[P.Y] -= 0.012 * b;
         }
         const ex = fig.exertion || 0;
         if (ex > 0.05) { const b = sin(this.t * (2.2 + ex * 5)); cur[P.SP] += b * 0.02 * ex; cur[P.LSR] += b * 0.02 * ex; cur[P.RSR] += b * 0.02 * ex; cur[P.MOUTH] = Math.max(cur[P.MOUTH], ex * 0.3 + b * 0.08 * ex); }
@@ -1028,6 +1049,108 @@ export const CAR_MOVES = {
     outHigh(o, u, s, k) { const g = (1 - ss((u - 0.55) / 0.35)) * k, A = s > 0 ? P.LSP : P.RSP, b = sin(ss(u) * PI) * k; o[A] = mix(o[A], 1.6, g); o[A + 1] = mix(o[A + 1], 0.35, g); o[A + 3] = mix(o[A + 3], 1.1, g); o[s > 0 ? P.LGRIP : P.RGRIP] = Math.max(o[s > 0 ? P.LGRIP : P.RGRIP], g); o[P.SP] += 0.15 * b; o[P.HP] += 0.15 * b; },
 };
 
+// ================================================================== more clips (round 20)
+// Two more idles (hands on the hips; a slow look round over each shoulder), crouching (on the
+// haunches; in cover with the hands over the head and a peek now and then; running bent
+// double with an arm over the head), and talking with the hands (beats on the stressed
+// words, open palms, a point). Looping clips repeat exactly every CLIP_INFO len seconds.
+
+// hands on the hips, elbows out, the head turning slowly
+function idleHips(o, t, f) {
+    const L = 7, w = cyc(t, L);
+    rest(o, t, f, L, 1.1);
+    o[P.LSP] = -0.32; o[P.RSP] = -0.32; o[P.LSR] = 0.85 + _br * 0.02; o[P.RSR] = 0.85 + _br * 0.02; o[P.LE] = 1.8; o[P.RE] = 1.8; o[P.LST] = -0.3; o[P.RST] = -0.3;
+    o[P.LGRIP] = 0.15; o[P.RGRIP] = 0.15;
+    o[P.HY] = sin(w + f.seed) * 0.22; o[P.SP] -= 0.025;
+}
+// a slow look round: the chest and head turn over one shoulder, back, then the other
+function idleLook(o, t, f) {
+    const L = 9, w = cyc(t, L), u = frac(t / L), a = win(u, 0.1, 0.34, 0.08) - win(u, 0.56, 0.8, 0.08);
+    rest(o, t, f, L, 0.9);
+    o[P.SY] += 0.3 * a; o[P.YAW] += 0.07 * a; o[P.HY] = 0.75 * a + sin(w * 3 + f.seed) * 0.04; o[P.HP] += 0.05 * Math.abs(a);
+    o[P.LSP] += 0.06 * a; o[P.RSP] -= 0.06 * a; o[P.BROW] = 0.15 * Math.abs(a);
+}
+// down on the haunches, forearms on the knees, looking about
+function crouchIdle(o, t, f) {
+    o.fill(0);
+    const L = 4, w = cyc(t, L), br = sin(w * 3 + f.seed), lk = sin(w + f.seed);
+    o[P.Y] = -0.46 + br * 0.004; o[P.PITCH] = 0.3; o[P.SP] = 0.38 + br * 0.015; o[P.HP] = -0.28;
+    o[P.LHP] = 1.42; o[P.RHP] = 1.32; o[P.LK] = 2.2; o[P.RK] = 2.1; o[P.LHR] = 0.2; o[P.RHR] = 0.16; o[P.LHT] = 0.15; o[P.RHT] = 0.15; flatFeet(o, 0.2);
+    o[P.LSP] = 0.72; o[P.RSP] = 0.66; o[P.LE] = 0.95; o[P.RE] = 1.05; o[P.LSR] = 0.15; o[P.RSR] = 0.15; o[P.LGRIP] = 0.3; o[P.RGRIP] = 0.3;
+    o[P.HY] = lk * 0.45; o[P.SY] = lk * 0.08;
+}
+// in cover: crouched low, hands over the head; once a loop the hands come down and the head comes up for a look
+function crouchCover(o, t, f) {
+    o.fill(0);
+    const L = 5, w = cyc(t, L), u = frac(t / L), pk = win(u, 0.5, 0.72, 0.07), br = sin(w * 3), sd = side(f);
+    o[P.Y] = -0.46 + 0.08 * pk + br * 0.004; o[P.PITCH] = 0.36 - 0.12 * pk; o[P.SP] = 0.6 - 0.28 * pk + br * 0.02; o[P.HP] = 0.32 - 0.5 * pk;
+    o[P.HY] = sd * 0.85 * pk; o[P.SY] = sd * 0.22 * pk;
+    o[P.LHP] = 1.38 - 0.12 * pk; o[P.RHP] = 1.38 - 0.12 * pk; o[P.LK] = 2.2 - 0.25 * pk; o[P.RK] = 2.2 - 0.25 * pk; o[P.LHR] = 0.2; o[P.RHR] = 0.2; flatFeet(o, 0.25);
+    o[P.LSP] = 2.3 - 1.1 * pk; o[P.RSP] = 2.3 - 1.1 * pk; o[P.LSR] = 0.42; o[P.RSR] = 0.42; o[P.LE] = 2.1 - 0.7 * pk; o[P.RE] = 2.1 - 0.7 * pk; o[P.LGRIP] = 0.5; o[P.RGRIP] = 0.5;
+    o[P.BROW] = 0.9; o[P.MOUTH] = 0.25 + 0.15 * pk; o[P.BLINK] = 0.5 * (1 - pk); o[P.PAIN] = 0.2;
+}
+// running bent double, an arm over the head (with the gait's arguments: anim.move(.., { clip: 'crouchRun' }))
+function crouchRun(o, t, f, a) {
+    gait(o, t, f, a);
+    o[P.Y] -= 0.17; o[P.PITCH] += 0.24; o[P.LHP] += 0.32; o[P.RHP] += 0.32; o[P.LK] += 0.42; o[P.RK] += 0.42;
+    o[P.LA] = Math.max(-1.85, o[P.LA] - 0.34); o[P.RA] = Math.max(-1.85, o[P.RA] - 0.34);       // (the soles kept as the gait set them against the ground)
+    o[P.SP] += 0.3; o[P.HP] -= 0.3;
+    const A = side(f) > 0 ? P.LSP : P.RSP;
+    o[A] = 2.35; o[A + 1] = 0.35; o[A + 2] = 0; o[A + 3] = 1.95;
+    o[P.MOUTH] = Math.max(o[P.MOUTH], 0.5); o[P.BROW] = 1;
+}
+// talking with the hands: the person's own hand beats on the stressed words, the palm turning up
+function talkBeat(o, t, f) {
+    const L = 3, w = cyc(t, L), b = Math.max(0, sin(w * 4 + f.seed)) ** 2, sd = side(f);
+    const A = sd > 0 ? P.RSP : P.LSP, B = sd > 0 ? P.LSP : P.RSP;
+    o[A] = 0.38 + 0.22 * b; o[A + 1] = 0.14; o[A + 2] = 0.45 + 0.3 * b; o[A + 3] = 1.4 - 0.3 * b;
+    o[B] = 0.04; o[B + 1] = 0.08; o[B + 3] = 0.3;
+    o[P.SP] = 0.04 + 0.03 * b; o[P.HP] = 0.06 * b; o[P.HY] = sin(w + f.seed) * 0.12;
+    o[P.MOUTH] = 0.1 + 0.35 * Math.max(0, sin(w * 9 + f.seed)); o[P.BROW] = 0.3 * b;
+}
+// both palms open and out, a small shrug of the shoulders in the middle of the loop
+function talkOpen(o, t, f) {
+    const L = 4, w = cyc(t, L), u = frac(t / L), k = win(u, 0.2, 0.7, 0.12), sh = bump(u, 0.45, 0.12);
+    o[P.LSP] = 0.2 + 0.3 * k; o[P.RSP] = 0.2 + 0.3 * k; o[P.LSR] = 0.12 + 0.25 * k; o[P.RSR] = 0.12 + 0.25 * k;
+    o[P.LE] = 0.5 + 0.8 * k; o[P.RE] = 0.5 + 0.8 * k; o[P.LST] = 0.7 * k; o[P.RST] = 0.7 * k;
+    o[P.SP] = 0.02 - 0.03 * sh; o[P.HR] = 0.12 * sh * side(f); o[P.HP] = -0.05 * sh + sin(w * 2 + f.seed) * 0.03;
+    o[P.MOUTH] = 0.1 + 0.3 * Math.max(0, sin(w * 8 + f.seed)); o[P.BROW] = 0.6 * sh;
+}
+// a point with the person's own hand at what they talk about, then the hand back down
+function talkPoint(o, t, f) {
+    const L = 5, w = cyc(t, L), u = frac(t / L), k = win(u, 0.15, 0.5, 0.1), sd = side(f);
+    const A = sd > 0 ? P.RSP : P.LSP, B = sd > 0 ? P.LSP : P.RSP;
+    o[A] = 0.1 + 1.15 * k; o[A + 1] = 0.1 + 0.15 * k; o[A + 2] = -0.1; o[A + 3] = 0.35 + 0.2 * k; o[sd > 0 ? P.RGRIP : P.LGRIP] = 0.75 * k;
+    o[B] = 0.02; o[B + 1] = 0.08; o[B + 3] = 0.3;
+    o[P.SY] = -sd * 0.12 * k; o[P.HY] = -sd * 0.15 * k + sin(w + f.seed) * 0.08; o[P.SP] = 0.03;
+    o[P.MOUTH] = 0.1 + 0.32 * Math.max(0, sin(w * 9 + f.seed)); o[P.BROW] = 0.4 * k;
+}
+
+// (round 20) Things worth a look: a shot, a bang, a crash. A small ring of the latest (people.js
+// writes it from the game's hooks); a person standing within an event's reach turns the head to it
+// for a few seconds, after a moment of their own. Fixed typed arrays: nothing is made.
+export const INTEREST = { n: 8, i: 0, x: new Float32Array(8), y: new Float32Array(8), z: new Float32Array(8), r: new Float32Array(8), t: new Float64Array(8).fill(-1e9) };
+export function noteInterest(x, y, z, r, now) {
+    const I = INTEREST, k = I.i = (I.i + 1) % I.n;
+    I.x[k] = x; I.y[k] = y; I.z[k] = z; I.r[k] = r; I.t[k] = now;
+}
+// the nearest event within its reach of (px, pz) that happened between `delay` and `age` seconds ago: into out, true
+export function interestNear(px, pz, now, out, delay = 0, age = 4.5) {
+    const I = INTEREST;
+    let best = -1, bd = 1e18;
+    for (let k = 0; k < I.n; k++) {
+        const dt = now - I.t[k];
+        if (dt < delay || dt > age) continue;
+        const d = (I.x[k] - px) ** 2 + (I.z[k] - pz) ** 2;
+        if (d < I.r[k] * I.r[k] && d < bd) { bd = d; best = k; }
+    }
+    if (best < 0) return false;
+    out.set(I.x[best], I.y[best], I.z[best]);
+    return true;
+}
+
+Object.assign(CLIPS, { idleHips, idleLook, crouchIdle, crouchCover, crouchRun });
+Object.assign(UPPER_CLIPS, { talkBeat, talkOpen, talkPoint });
 Object.assign(CLIPS, { idleShift, idleFold, idlePockets, idleWatch, idleStretch, benchSit, benchSitDown, benchStandUp, leanWall, leanRail, danceStep, danceArms, danceSway, breaststroke, tread, cowerTremble, cowerKneel, fleeFlail, fleeLook, fightStance, kick, hitReact });
 Object.assign(UPPER_CLIPS, { phoneTalk, phoneText, carryBags, carryBox, guard, leadJab, cross, hook, block });
 Object.assign(ONE_SHOT, { leadJab: 0.35, cross: 0.45, hook: 0.55, block: 0.6 });
@@ -1036,6 +1159,10 @@ Object.assign(PLANTED, { idleShift: 1, idleFold: 1, idlePockets: 1, idleWatch: 1
 Object.assign(HEAD_FREE, { benchSit: 1, leanWall: 1, tread: 1, danceSway: 1 });
 // run with the gait's own arguments (anim.move(speed, dt, fear, fade, { clip: 'fleeFlail' }))
 Object.assign(GAIT_LIKE, { fleeFlail: 1, fleeLook: 1 });
+// (round 20)
+Object.assign(PLANTED, { idleHips: 1, idleLook: 1, crouchIdle: 1, crouchRun: 1 });
+Object.assign(HEAD_FREE, { crouchCover: 1 });
+Object.assign(GAIT_LIKE, { crouchRun: 1 });
 
 // Length (seconds), whether it loops, and its layer ('body' | 'upper'), for each of the new clips.
 // A gait-like clip loops over `strides` strides (its arg.phase going round 2 PI each).
@@ -1054,10 +1181,16 @@ export const CLIP_INFO = {
     leadJab: { len: 0.35, loop: false, layer: 'upper', returns: true }, cross: { len: 0.45, loop: false, layer: 'upper', returns: true },
     hook: { len: 0.55, loop: false, layer: 'upper', returns: true }, block: { len: 0.6, loop: false, layer: 'upper', returns: true },
     kick: { len: 0.8, loop: false, layer: 'body', returns: true }, hitReact: { len: 0.7, loop: false, layer: 'body', returns: true },
+    // (round 20)
+    idleHips: { len: 7, loop: true, layer: 'body' }, idleLook: { len: 9, loop: true, layer: 'body' },
+    crouchIdle: { len: 4, loop: true, layer: 'body' }, crouchCover: { len: 5, loop: true, layer: 'body' }, crouchRun: { len: 1.6, loop: true, layer: 'body', strides: 2 },
+    talkBeat: { len: 3, loop: true, layer: 'upper' }, talkOpen: { len: 4, loop: true, layer: 'upper' }, talkPoint: { len: 5, loop: true, layer: 'upper' },
 };
 // the choices people.js makes among them
-export const IDLE_VARIANTS = ['idleShift', 'idleFold', 'idlePockets', 'idleWatch', 'idleStretch'];
+export const IDLE_VARIANTS = ['idleShift', 'idleFold', 'idlePockets', 'idleWatch', 'idleStretch', 'idleHips', 'idleLook'];
 export const DANCES = ['danceStep', 'danceArms', 'danceSway'];
-export const COWERS = ['cower', 'cowerTremble', 'cowerKneel'];
-export const FLEES = [null, 'fleeFlail', 'fleeLook'];            // null: the plain run
+export const COWERS = ['cower', 'cowerTremble', 'cowerKneel', 'crouchCover'];
+export const FLEES = [null, 'fleeFlail', 'fleeLook', 'crouchRun'];            // null: the plain run
+// (round 20) talking: the plain clip and three with the hands
+export const TALKS = ['talk', 'talkBeat', 'talkOpen', 'talkPoint'];
 export const FIGHT_STRIKES = ['jab', 'leadJab', 'cross', 'hook', 'kick'];

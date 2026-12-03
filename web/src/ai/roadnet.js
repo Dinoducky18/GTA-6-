@@ -14,6 +14,7 @@ export class RoadNet {
         this.nodes = plan.nodes;
         this.edges = plan.edges;
         this.time = 0;
+        this.pickDir = 1;
     }
 
     update(dt) { this.time += dt; }
@@ -97,6 +98,34 @@ export class RoadNet {
             const straight = opts.find((o) => this.armOf(E, o.edge.id) === (arrive + 2) % 4);
             if (straight) pick = straight;
         }
+        return pick;
+    }
+
+    // (round 20) The same choice as nextEdge(), with nothing made: the edge's id is returned and its direction left in
+    // this.pickDir (the traffic asks at every junction a car comes to). An edge not to take (avoid) is skipped when
+    // there is another.
+    pickNext(e, dir, rnd, avoid = -1) {
+        const E = this.nodes[dir > 0 ? e.b : e.a], es = E.edges, edges = this.edges;
+        // one-way streets are not entered against their way, unless there is no other way out
+        let n = 0, nOk = 0;
+        for (let k = 0; k < es.length; k++) { const ei = es[k]; if (ei === e.id) continue; n++; const ne = edges[ei]; if (!ne.oneway || (ne.oneway > 0) === (ne.a === E.id)) nOk++; }
+        if (!n) { this.pickDir = -dir; return e.id; }
+        const strict = nOk > 0 && nOk < n, count = strict ? nOk : n;
+        const arrive = this.armOf(E, e.id);
+        let pick = -1, straight = -1, alt = -1, want = Math.floor(rnd * count) % count, i = 0;
+        for (let k = 0; k < es.length; k++) {
+            const ei = es[k]; if (ei === e.id) continue;
+            const ne = edges[ei];
+            if (strict && ne.oneway && (ne.oneway > 0) !== (ne.a === E.id)) continue;
+            if (i === want) pick = ei;
+            if (ei !== avoid && alt < 0) alt = ei;
+            if (straight < 0 && this.armOf(E, ei) === (arrive + 2) % 4) straight = ei;
+            i++;
+        }
+        // prefer going straight on a little
+        if (rnd < 0.45 && straight >= 0) pick = straight;
+        if (pick === avoid && alt >= 0) pick = alt;
+        this.pickDir = edges[pick].a === E.id ? 1 : -1;
         return pick;
     }
 

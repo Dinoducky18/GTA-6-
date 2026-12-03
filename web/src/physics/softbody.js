@@ -534,8 +534,59 @@ export function softbodyCore() {
             }
         }
 
+        // Round 20: a body that has just been made or put somewhere (a promotion, a repair, a reset onto the road) may stand
+        // a little inside something solid: the car it replaces was dented against a wall, and the body as built is wider than
+        // the dent. Left to the contacts, the wall threw the new body out so hard that it was wrecked where it stood (5,700 J
+        // bent and 16 beams broken on a car repaired beside the wall it had scraped). So, once, before its first contacts:
+        // the whole body is moved out of what it stands in, as one piece, level, by the deepest node's depth (up to
+        // `most` metres in all: further in than that it is not a matter of a dent). Returns how far it was moved.
+        // only: (optional) one byte a static, 1 for those to look at. least: the first pass does nothing for less than this.
+        depenetrate(most = 1.2, only = null, least = 0.002) {
+            const ns = this.ns, st = this.st, pos = this.pos, n3 = this.n * 3;
+            let moved = 0;
+            for (let pass = 0; pass < 4 && ns > 0; pass++) {
+                let deep = 0, nx = 0, nz = 0;
+                for (let s = 0, o = 0; s < ns; s++, o += S_STRIDE) {
+                    if (only && !only[s]) continue;
+                    const type = st[o];
+                    if (type === S_BOX) {
+                        const bx = st[o + 1], bz = st[o + 2], hx = st[o + 3], hz = st[o + 4], cs = st[o + 5], sn = st[o + 6], y0 = st[o + 7], y1 = st[o + 8];
+                        for (let j = 0; j < n3; j += 3) {
+                            const y = pos[j + 1];
+                            if (y <= y0 || y >= y1) continue;
+                            const wx = pos[j] - bx, wz = pos[j + 2] - bz;
+                            const lx = wx * cs + wz * sn, lz = -wx * sn + wz * cs;
+                            const px = hx - (lx < 0 ? -lx : lx), pz = hz - (lz < 0 ? -lz : lz);
+                            if (px <= 0 || pz <= 0) continue;
+                            // (standing on top of it is not being in it: collideStatics takes that as a floor)
+                            if (y1 - y < px && y1 - y < pz) continue;
+                            if (px < pz) { if (px > deep) { const g = lx < 0 ? -1 : 1; deep = px; nx = cs * g; nz = sn * g; } }
+                            else if (pz > deep) { const g = lz < 0 ? -1 : 1; deep = pz; nx = -sn * g; nz = cs * g; }
+                        }
+                    } else if (type === S_CYL) {
+                        const cx = st[o + 1], cz = st[o + 2], r = st[o + 3], y0 = st[o + 7], y1 = st[o + 8];
+                        for (let j = 0; j < n3; j += 3) {
+                            const y = pos[j + 1];
+                            if (y <= y0 || y >= y1) continue;
+                            const wx = pos[j] - cx, wz = pos[j + 2] - cz, d = Math.sqrt(wx * wx + wz * wz);
+                            if (d >= r || d < 1e-6 || y1 - y < r - d) continue;
+                            if (r - d > deep) { deep = r - d; nx = wx / d; nz = wz / d; }
+                        }
+                    }
+                }
+                if (deep <= (pass === 0 ? least : 0.002) || moved + deep > most) break;
+                const k = deep + 0.01;
+                for (let j = 0; j < n3; j += 3) { pos[j] += nx * k; pos[j + 2] += nz * k; }
+                moved += k;
+            }
+            if (moved > 0) this.computeAABB();
+            return moved;
+        }
+
         collideStatics() {
             const ns = this.ns;
+            // (round 20: see depenetrate(); asked for by whoever placed the body, done once here, where its statics are known)
+            if (this.depen) { this.depen = false; this.depenMoved = this.depenetrate(); }
             if (ns === 0) return;
             this.computeAABB();
             const a = this.aabb, st = this.st, pos = this.pos, fric = this.fric, n3 = this.n * 3;

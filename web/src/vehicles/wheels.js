@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { part, merge, box, cyl } from '../core/geom.js';
 import { LAMPK, code, Bucket, tube, hexCol } from './carkit.js';
 import { TYRE_RECT } from './cardecals.js';
+import { MINI } from '../core/edition.js';
 
 const RUBBER = [0, 0.88, 0, 0], STEEL = [0, 0.35, 0.9, 0], DARK = [0, 0.6, 0.4, 0], TREAD = [0, 0.92, 0, code(LAMPK.TREAD)];
 export const RIM_DESIGNS = ['five', 'five2', 'six', 'seven', 'ten', 'multi', 'mesh', 'turbine', 'blade', 'dish', 'tele', 'minilite', 'wire', 'aero', 'steel', 'steelie', 'cap', 'truck'];
@@ -32,13 +33,14 @@ function tyre(bk, r, w, ri, seg, burst, letters) {
     const hw = w / 2, sh = Math.min(0.32 * w, (r - ri) * 0.55), bulge = burst ? 0.03 : 0.013;
     const prof = [];    // [radius, axial, tread]
     const V = (rad, ax, tr = 0) => prof.push([rad, ax, tr]);
+    // (round 20) the sidewall as a curve (three points) rather than one crease, so it bulges like a real tyre's
     V(ri - 0.006, -hw * 0.8); V(ri + 0.01, -hw * 0.9);
-    V(ri + (r - ri) * 0.5, -hw - bulge);
+    for (const f of MINI ? [0.5] : [0.22, 0.5, 0.78]) V(ri + (r - ri) * f, -hw - bulge * Math.sin(f * Math.PI) - (f < 0.5 ? (0.5 - f) * -0.01 : 0));
     for (let k = 0; k <= 4; k++) { const a = (k / 4) * Math.PI / 2; V(r - sh + Math.sin(a) * sh, -hw + sh - Math.cos(a) * sh, k === 4 ? 1 : 0); }
     const tw = hw - sh;
     if (seg > 14) for (const g of [-0.62, -0.2, 0.2, 0.62]) { const c = g * tw; V(r, c - 0.011, 1); V(r - 0.009, c - 0.007, 1); V(r - 0.009, c + 0.007, 1); V(r, c + 0.011, 1); }
     for (let k = 0; k <= 4; k++) { const a = (k / 4) * Math.PI / 2; V(r - sh + Math.cos(a) * sh, hw - sh + Math.sin(a) * sh, k === 0 ? 1 : 0); }
-    V(ri + (r - ri) * 0.5, hw + bulge);
+    for (const f of MINI ? [0.5] : [0.78, 0.5, 0.22]) V(ri + (r - ri) * f, hw + bulge * Math.sin(f * Math.PI) + (f < 0.5 ? (0.5 - f) * -0.01 : 0));
     V(ri + 0.01, hw * 0.9); V(ri - 0.006, hw * 0.8);
     const n = prof.length, col = [0.07, 0.07, 0.072];
     // normals of the section
@@ -58,7 +60,8 @@ function tyre(bk, r, w, ri, seg, burst, letters) {
         const N = 40;
         for (let s = 0; s < N; s++) {
             const a0 = (s / N) * TAU, a1 = ((s + 1) / N) * TAU;
-            const u0 = TYRE_RECT[0] + (TYRE_RECT[2] - TYRE_RECT[0]) * ((s / N * 2) % 1), u1 = u0 + (TYRE_RECT[2] - TYRE_RECT[0]) * (2 / N);
+            // (round 20) the text runs clockwise as seen from outside, so it reads the right way round at the top
+            const u0 = TYRE_RECT[2] - (TYRE_RECT[2] - TYRE_RECT[0]) * ((s / N * 2) % 1), u1 = u0 - (TYRE_RECT[2] - TYRE_RECT[0]) * (2 / N);
             const q = (a, rr, u, v) => [x, Math.cos(a) * rr, Math.sin(a) * rr, u, v];
             const A = q(a0, rm - hh, u0, TYRE_RECT[1]), B = q(a1, rm - hh, u1, TYRE_RECT[1]), C = q(a1, rm + hh, u1, TYRE_RECT[3]), D = q(a0, rm + hh, u0, TYRE_RECT[3]);
             for (const v of [A, B, C, A, C, D]) bk.v(v[0], v[1], v[2], 1, 0, 0, c, m, v[3], v[4]);
@@ -85,7 +88,7 @@ export function buildWheel(r, w, rimName = 'five', rimColor = 0xc8ccd0, detail =
         return g2;
     }
     const full = detail === 0;
-    const seg = full ? 30 : 12;      // (traffic close by: twelve sides are enough at the distances it is seen from)
+    const seg = full ? (MINI ? 30 : 36) : 12;      // (traffic close by: twelve sides are enough at the distances it is seen from)
     const bk = new Bucket();
     tyre(bk, rt, w, ri, seg, burst, full);
     parts.push(bk.geometry());

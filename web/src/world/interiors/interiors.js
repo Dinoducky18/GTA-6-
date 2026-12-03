@@ -165,7 +165,9 @@ export class Interiors {
             const B = o.B, D = o.D;
             if (x < B.x0 || x > B.x1 || z < B.z0 || z > B.z1) {
                 // the steps outside a door
-                for (const d of o.stoops) {
+                const sp = o.stoops;
+                for (let k = 0; k < sp.length; k++) {      // (round 20: by index, no iterator made a call)
+                    const d = sp[k];
                     const lx = (x - d.x) * d.nx + (z - d.z) * d.nz, lt = (x - d.x) * d.tx + (z - d.z) * d.tz;
                     if (lx < 0 || lx > d.len + 0.2 || Math.abs(lt) > d.hw) continue;
                     const sy = B.storeys[0].floor - d.drop * Math.max(0, Math.min(1, (lx - 0.13) / d.len));

@@ -258,14 +258,14 @@ export function bindSoftCage(car, h, count = Infinity) {
     let sb = car.softBind;
     if (!sb || sb.key !== key) {
         const list = [];
-        // (words: a set of the lattice's nodes takes this many 32-bit words; blocks: for every SKIN_BLOCK
+        // (words: a set of the lattice's nodes takes this many 16-bit words; blocks: for every SKIN_BLOCK
         // vertices of the mesh, the set of nodes they hang on: see applySoftCage)
-        const nodes = h.cageRest.length / 3, words = Math.ceil(nodes / 32);
-        const add = (mesh, base, part) => { if (mesh) list.push({ mesh, base, part: part || null, bind: { idx: new Uint16Array(base.length / 3 * 8), w: new Float32Array(base.length / 3 * 8) }, blocks: new Uint32Array(Math.ceil(base.length / 3 / SKIN_BLOCK) * words) }); };
+        const nodes = h.cageRest.length / 3, words = Math.ceil(nodes / 16);      // (round 20: 16-bit words. A 32-bit word with its top bits set is not a small integer to the engine: read back, it was a new number object each time, 22-33 KB a frame while a car was being reshaped)
+        const add = (mesh, base, part) => { if (mesh) list.push({ mesh, base, part: part || null, bind: { idx: new Uint16Array(base.length / 3 * 8), w: new Float32Array(base.length / 3 * 8) }, blocks: new Uint16Array(Math.ceil(base.length / 3 / SKIN_BLOCK) * words) }); };
         add(car.body, car.basePos);
         if (car.shellGlass) add(car.shellGlass, Float32Array.from(car.model.glass.attributes.position.array));
         for (const p of Object.values(car.parts || {})) { add(p.mesh, p.base, p); if (p.glass) add(p.glass, Float32Array.from(p.def.glass.attributes.position.array), p); }
-        sb = car.softBind = { key, list, mesh: 0, vert: 0, done: false, words, delta: new Float32Array(nodes * 3), moved: new Uint32Array(words), handle: null, queued: false, again: false, at: -1, sv: 0, cage: null, want: null, touched: false, parts: false };
+        sb = car.softBind = { key, list, mesh: 0, vert: 0, done: false, words, delta: new Float32Array(nodes * 3), moved: new Uint16Array(words), handle: null, queued: false, again: false, at: -1, sv: 0, cage: null, want: null, touched: false, parts: false };
     }
     if (sb.done) return true;
     const words = sb.words;
@@ -276,7 +276,7 @@ export function bindSoftCage(car, h, count = Infinity) {
             s.bind.idx.set(part.idx, sb.vert * 8); s.bind.w.set(part.w, sb.vert * 8);
             for (let v = 0; v < m; v++) {
                 const b = ((sb.vert + v) / SKIN_BLOCK | 0) * words;
-                for (let c = 0; c < 8; c++) if (part.w[v * 8 + c] !== 0) { const node = part.idx[v * 8 + c]; s.blocks[b + (node >> 5)] |= 1 << (node & 31); }
+                for (let c = 0; c < 8; c++) if (part.w[v * 8 + c] !== 0) { const node = part.idx[v * 8 + c]; s.blocks[b + (node >> 4)] |= 1 << (node & 15); }
             }
             sb.vert += m; count -= m;
         }
@@ -364,14 +364,16 @@ function skinStep(car, verts) {
             // (round 18: a cage node flung by a blast, or a broken value, drew the black body out into a long
             // dark spike or a triangle across the view: a node's own movement is never more than MAX_NODE_OFF,
             // and a value that is not a number is no movement)
-            if (!(x === x && y === y && z === z) || !Number.isFinite(x + y + z)) { x = 0; y = 0; z = 0; }
-            const ln = Math.hypot(x, y, z);
+            // (round 20: `s - s` is 0 only for a finite number; Number.isFinite() and hypot() are calls that box their numbers)
+            const sm = x + y + z;
+            if (sm - sm !== 0) { x = 0; y = 0; z = 0; }
+            const ln = Math.sqrt(x * x + y * y + z * z);
             if (ln > MAX_NODE_OFF) { const k = MAX_NODE_OFF / ln; x *= k; y *= k; z *= k; }
             // (a node that has not moved far enough yet keeps its old place: its small steps add up until they count)
             if (Math.abs(x - d[o]) > SKIN_EPS || Math.abs(y - d[o + 1]) > SKIN_EPS || Math.abs(z - d[o + 2]) > SKIN_EPS) {
                 diff[o] = x - d[o]; diff[o + 1] = y - d[o + 1]; diff[o + 2] = z - d[o + 2];
                 d[o] = x; d[o + 1] = y; d[o + 2] = z;
-                moved[i >> 5] |= 1 << (i & 31); any = true;
+                moved[i >> 4] |= 1 << (i & 15); any = true;
             }
         }
         sb.again = false;

@@ -24,6 +24,7 @@ const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return
 const html = path.resolve(process.env.NH_HTML || path.join(here, '..', 'dist', 'SBS-SandboxSimulator-Light.html'));
 const quality = arg('quality', 'medium'), out = arg('out', path.join(here, 'shots', 'r19')), prefix = arg('prefix', 'shot');
 const views = arg('views', 'street,wall,road,car,crowd,park').split(',');
+const hour = +arg('hour', 14.5);      // (round 20: --hour 18.6 for golden hour)
 fs.mkdirSync(out, { recursive: true });
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 let code = 0;
@@ -37,7 +38,7 @@ try {
     await page.click('#btn-play', { force: true, timeout: 120000 });
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 300000 });
     await page.addStyleTag({ content: '#app > :not(#view) { display: none !important; }' });
-    await page.evaluate(() => { const g = window.__NH, w = g.world.weather; g.timeScale = 0.0001; g.hour = 14.5; if (w && w.set) { w.setting = 'clear'; w.set('clear', true); w.wet = 0; } });
+    await page.evaluate((hour) => { const g = window.__NH, w = g.world.weather; g.timeScale = 0.0001; g.hour = hour; if (w && w.set) { w.setting = 'clear'; w.set('clear', true); w.wet = 0; } }, hour);
     const frames = (n, capMs) => page.evaluate(([n2, cap]) => new Promise((res) => { const g = window.__NH, f0 = g.stats.frames, t0 = performance.now(); const tick = () => (g.stats.frames - f0 >= n2 || performance.now() - t0 > cap ? res() : setTimeout(tick, 200)); tick(); }), [n, capMs]);
     await frames(6, 60000);
     for (const v of views) {

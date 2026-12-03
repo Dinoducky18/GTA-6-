@@ -414,9 +414,9 @@ export class City {
         const q = this.quality;
         const geoFn = small ? smallLampGeometry : () => propGeometry(type);
         const mesh = makeInstanced(geoFn(), this.propMat, q.propCap, type === PROP.UMBRELLA);
-        mesh.castShadow = (type === PROP.LAMP || type === PROP.WINDSOCK || type === PROP.BUSSTOP || type === PROP.BILLBOARD || type === PROP.LIFEGUARD || type === PROP.TURBINE);
+        mesh.castShadow = (type === PROP.UPOLE || type === PROP.LAMP || type === PROP.WINDSOCK || type === PROP.BUSSTOP || type === PROP.BILLBOARD || type === PROP.LIFEGUARD || type === PROP.TURBINE);
         mesh.receiveShadow = true;
-        f = new NearField(mesh, { radiusFn: (qq) => (type === PROP.BILLBOARD ? Math.min(600, qq.drawDistance) : type === PROP.TURBINE ? Math.min(fullFrontRadius(qq) + 60, qq.drawDistance) : type === PROP.LAMP ? Math.min(420, qq.drawDistance * 0.45) : qq.propRadius), quality: q });
+        f = new NearField(mesh, { radiusFn: (qq) => (type === PROP.BILLBOARD || type === PROP.HSIGN ? Math.min(600, qq.drawDistance) : type === PROP.UPOLE || type === PROP.WIRE ? Math.min(420, qq.drawDistance * 0.45) : type === PROP.TURBINE ? Math.min(fullFrontRadius(qq) + 60, qq.drawDistance) : type === PROP.LAMP ? Math.min(420, qq.drawDistance * 0.45) : qq.propRadius), quality: q });
         f.geoFn = geoFn;
         f.swap = !small && pbrSwapField(this, type);       // the photographic model of a hydrant, a bin, a bench
         this.fields.push(f);
@@ -576,9 +576,25 @@ export class City {
     // The name of the next step of attaching a chunk (for the streaming statistics).
     stepKind(ch, full) { return full ? FULL_KINDS[ch.fullStep || 0] || 'full' : SIL_KINDS[ch.silStep || 0] || 'silhouette'; }
 
+    // Round 20 (ground not drawn): a chunk's roads and paved ground on their own, ahead of everything else of it
+    // (world/stream.js groundPass: the road under and ahead of the player before any building or prop). One piece
+    // of it a call; true when it is all there. attachSil() then leaves its two ground steps out.
+    attachGround(ch) {
+        if (ch.groundDone) return true;
+        const part = ch.groundPart || 0;
+        _geos.length = 0;
+        if (!regionGround(this.plan, this.C, ch, part, _geos)) return false;
+        for (const gb of _geos) { (ch.groundRanges || (ch.groundRanges = [])).push(this.slab.add(gb)); gb.release(); }
+        ch.groundPart = part + 1;
+        if (ch.groundPart >= 2) ch.groundDone = true;
+        return !!ch.groundDone;
+    }
+
     // One step of putting a chunk's silhouette on screen; true when it is all there.
     attachSil(ch) {
         const key = ch.key, C = ch, cx = ch.cx, cz = ch.cz, rad = ch.rad, F = this.F;
+        // (round 20: the ground went on ahead: world/stream.js groundPass)
+        while (ch.groundDone && (SIL_STEPS[ch.silStep || 0] === 'ground' || SIL_STEPS[ch.silStep || 0] === 'ground2')) ch.silStep = (ch.silStep || 0) + 1;
         const step = SIL_STEPS[ch.silStep || 0];
         ch.silStep = (ch.silStep || 0) + 1;
         if (step === 'boxes') {
@@ -601,8 +617,11 @@ export class City {
             }
         } else if (step === 'ground' || step === 'ground2') {
             _geos.length = 0;
+            // (round 20: a ground that attachGround() began is finished by it)
+            if (ch.groundPart > (step === 'ground' ? 0 : 1)) return false;
             if (!regionGround(this.plan, this.C, ch, step === 'ground' ? 0 : 1, _geos)) { ch.silStep--; return false; }      // (more of it next time)
-            for (const gb of _geos) (ch.groundRanges || (ch.groundRanges = [])).push(this.slab.add(gb));
+            for (const gb of _geos) { (ch.groundRanges || (ch.groundRanges = [])).push(this.slab.add(gb)); gb.release(); }
+            ch.groundPart = (step === 'ground' ? 1 : 2); if (ch.groundPart >= 2) ch.groundDone = true;
         } else {
             this.sil.set(key, ch);
             this.glowDirty = true;
@@ -658,7 +677,8 @@ export class City {
                 const type = k >> 1, f = this.propField(type, !!(k & 1));
                 if (f.swap) f.swap.attach(key, items, cx, cz, rad);
                 else {
-                    f.add(key, chunkData(items, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(1, 1, 1)), type === PROP.UMBRELLA ? (b, c) => c.setHex(b.color || 0xffffff) : null, cx, cz, rad));
+                    // (round 20: a wire span is scaled to its length and sheared up or down to the next pole: world/roadside.js)
+                    f.add(key, chunkData(items, (b, m) => { m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(1, 1, b.len || 1)); if (b.rise) m.elements[9] = b.rise; }, type === PROP.UMBRELLA ? (b, c) => c.setHex(b.color || 0xffffff) : null, cx, cz, rad));
                     for (const p of items) { p.field = f; p.index = p; p.geoFn = f.geoFn; }
                 }
             }
@@ -699,7 +719,7 @@ export class City {
         // the chunk's roads give their part of the shared mesh back (it owns no geometry,
         // textures or materials of its own: everything else was instances in the fields)
         for (const r of ch.groundRanges || []) this.slab.remove(r);
-        ch.groundRanges = null; ch.groundWork = null;
+        ch.groundRanges = null; ch.groundWork = null; ch.groundPart = 0; ch.groundDone = false;
         ch.silStep = 0;
         this.glowDirty = true;
     }
@@ -808,6 +828,15 @@ export class City {
         const fp = this.focus || camPos;
         // (the way the camera looks, from its last frame: world/visibility.js; none on the title screen)
         const view = this.focus ? null : (this.vis && this.vis.wedge) || null;
+        // (round 20: the player put down somewhere else, this.anchor, set by the game: the road there at once, and for
+        // the second and a half it may take the camera to arrive; see Stream.ensureGround)
+        const an = this.anchor;
+        if (an && !this.focus) {
+            const jumped = (an.x - this.ancX) ** 2 + (an.z - this.ancZ) ** 2 > 90000;
+            this.ancX = an.x; this.ancZ = an.z;
+            if (jumped) this.ancHold = 90;
+            if (this.ancHold > 0) { this.ancHold--; this.stream.ensureGround(an.x, an.z); if (!this.ancHold) this.stream.keepOn = false; }
+        }
         this.stream.update(fp.x, fp.z, fullRadius(this.quality), silRadius(this.quality), undefined, view, fullFrontRadius(this.quality));
         if (P) pt = P.lap('streaming', pt);
         FADE.value[0] = silRadius(this.quality) - 60; FADE.value[1] = silRadius(this.quality) + 60;

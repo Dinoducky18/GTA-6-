@@ -364,6 +364,7 @@ export class FloorGovernor {
         for (const id of order) {
             if (this.taken.includes(id)) continue;
             if (id === 'extras' && !this.extrasLive) continue;      // (round 9: only while the game draws them)
+            if (this.dynRes && STEPS[id].set.res !== undefined) continue;      // (round 20: dynamic resolution owns the picture's size, core/dynres.js)
             if ((this.noHelp[id] || 0) > this.t) continue;
             const s = STEPS[id];
             // under 70 % of the picture (and the other deep steps): only with the chip's time proving it is the chip,
@@ -407,6 +408,8 @@ export class FloorGovernor {
             const sd = this.side();
             if (!sd) return;
             this.lastSide = sd.side;
+            // (round 20) the chip is slow and dynamic resolution can still lower the picture's size: that comes first
+            if (sd.side === 'gpu' && this.hooks.resRoom && this.hooks.resRoom()) { this.lastSide = 'res'; return; }
             // (a side whose steps were just shown not to help: the other side first, where it is not proven innocent)
             if (sd.other && (this.uselessSide[sd.side] || 0) > this.t) { const o = sd.side === 'gpu' ? 'cpu' : 'gpu'; const s2 = sd.otherSure; sd.side = o; sd.sure = s2; sd.otherSure = true; }
             let id = this.nextOf(sd.side, sd.sure), sure = sd.sure;
@@ -452,7 +455,8 @@ export class FloorGovernor {
         if (!this.level || this.trial) return;
         const g = this.gpu90(), b = this.busy95();
         // the chip's steps first (the picture is what the player sees)
-        const lastG = this.lastTaken('gpu');
+        // (round 20: a graphics step comes back only once dynamic resolution is at the top again)
+        const lastG = this.hooks.resTop && !this.hooks.resTop() ? '' : this.lastTaken('gpu');
         if (lastG) {
             // (a step whose try failed waits 15 s, then 30, 60 ... before the next)
             const fl = this.fails[lastG] || 0, w = fl ? Math.min(HOLD_MAX, 15 * 2 ** (fl - 1)) : QUICK;

@@ -74,6 +74,11 @@ export async function assetBytesAsync(name) {
 }
 export function isStreamedBuild() { const ix = assetIndex(); return !!(ix && ix.files.length && ix.files[0].url); }
 
+// (round 20, AI textures: a copy of each source the AI enhancer will need, taken as the start reads it; see
+// assets/aiupscale/index.js. null: no copies.)
+let assetTap = null;
+export function setAssetTap(fn) { assetTap = fn; }
+
 // The bytes of one embedded file (Uint8Array). The block leaves the page.
 export function assetBytes(name) {
     const ix = assetIndex();
@@ -91,6 +96,7 @@ export function assetBytes(name) {
     if (!el) throw new Error(`asset ${name}: its block has already been released`);
     const data = decode(el.textContent);
     el.remove();
+    if (assetTap) assetTap(name, data);
     return data;
 }
 export function assetBlob(name) {

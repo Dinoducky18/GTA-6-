@@ -132,7 +132,7 @@ async function main() {
     // ---- 2. stage ----
     fs.rmSync(STAGE, { recursive: true, force: true });
     fs.mkdirSync(path.join(STAGE, 'game'), { recursive: true });
-    for (const f of ['main.js', 'preload.js']) fs.copyFileSync(path.join(DESKTOP, f), path.join(STAGE, f));
+    for (const f of ['main.js', 'preload.js', 'aicache.js']) fs.copyFileSync(path.join(DESKTOP, f), path.join(STAGE, f));
     if (flag('--test-hooks')) fs.copyFileSync(path.join(DESKTOP, 'test-hooks.js'), path.join(STAGE, 'test-hooks.js'));
     copyDir(path.join(DESKTOP, 'launcher'), path.join(STAGE, 'launcher'));
     const csp = {};

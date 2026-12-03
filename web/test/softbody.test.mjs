@@ -73,9 +73,9 @@ test('counts: nodes and beams per body type', () => {
     for (const type of TYPES) {
         const { body, meta } = V.buildVehicle(V.vehicleParams(type), 1 / 1920);
         say(`${type.padEnd(8)} ${String(body.n).padStart(5)}  ${String(body.nb).padStart(5)}  ${meta.dims.join('x').padEnd(8)}  ${String(body.nt).padStart(9)}  ${meta.mass.toFixed(0).padStart(7)}  ${(meta.frontShare * 100).toFixed(1).padStart(7)}  ${meta.cgH.toFixed(2).padStart(9)}  ${body.stability.worst.toFixed(3).padStart(9)}  ${body.stability.absShare.toFixed(2)}`);
-        // (round 18: the owner's budget, at most 100 nodes and 600 beams; it was 126-192 and 1,047-1,371)
-        check(body.n <= V.BUDGET.nodes && body.n >= 50, `${type}: ${body.n} nodes, want 50 to ${V.BUDGET.nodes}`);
-        check(body.nb <= V.BUDGET.beams && body.nb >= 300, `${type}: ${body.nb} beams, want 300 to ${V.BUDGET.beams}`);
+        // (round 20: the owner's budget, exactly 100 nodes and 600 beams for every vehicle; round 18 left 64-100 and 390-552)
+        check(body.n === V.BUDGET.nodes, `${type}: ${body.n} nodes, want exactly ${V.BUDGET.nodes}`);
+        check(body.nb === V.BUDGET.beams, `${type}: ${body.nb} beams, want exactly ${V.BUDGET.beams}`);
         check(body.stability.worst <= 1.0000001, `${type}: stability rule broken (${body.stability.worst})`);
         check(body.stability.clamped === 0, `${type}: ${body.stability.clamped} beams had to be clamped`);
         check(body.stability.absShare < 0.65, `${type}: springs and tyres take ${body.stability.absShare.toFixed(2)} of a node's allowance`);

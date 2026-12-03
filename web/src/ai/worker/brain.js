@@ -22,11 +22,14 @@
 // The cars in (stride IN): x, z, yaw, v, len, state (0 lane, 1 turn, 2 reverse), edge, dir,
 // lane, toEnd (metres to the stop line), node (approached or being crossed; -1 none),
 // arm (arriving arm at that node), next edge, next turn (0 straight, 1 right, -1 left, 2
-// u-turn), wait (seconds stood still), s (metres along the edge).
-export const IN = 16;
+// u-turn), wait (seconds stood still), s (metres along the edge), the speed the driver wants,
+// lanes a way on its road, metres to the end of the edge, the lane it should be in for its
+// next turn (-1: any).
+export const IN = 20;
 // The answers out (stride OUT): leader index (-1 none), may enter (0/1), ghost through the
-// junction (0/1), opposite lane clear for overtaking (0/1).
-export const OUT = 4;
+// junction (0/1), opposite lane clear for overtaking (0/1), the lane to change to (-1: stay;
+// round 20: round a slower car, or into the lane for the turn ahead, when that lane is clear).
+export const OUT = 5;
 const CELL = 24;
 
 export class Brain {
@@ -36,6 +39,8 @@ export class Brain {
         this.nodes = graph.nodes;
         this.edges = graph.edges;
         this.laneW = graph.laneW;
+        // (round 20, ai/tuning.js AI.traffic: when a lane change is advised)
+        this.tune = Object.assign({ laneSlowBy: 3, laneClearAhead: 14, laneClearBehind: 9, laneNearJunction: 45 }, graph.tune || {});
         this.arrived = new Map();        // agent id -> time it first asked to enter
         this.arrivedAt = new Map();      // agent id -> the junction it asked at
         this.asked = new Set();
@@ -99,8 +104,9 @@ export class Brain {
         for (const [node, h] of ask) this.schedule(inp, ids, node, h);
         for (let i = 0; i < n; i++) {
             const o = i * IN, r = i * OUT;
-            out[r] = this.leader(inp, i, n);
+            const lead = out[r] = this.leader(inp, i, n);
             out[r + 1] = 0; out[r + 2] = 0; out[r + 3] = 0;
+            out[r + 4] = inp[o + 5] === 0 && inp[o + 17] > 1 ? this.laneAdvice(inp, i, lead) : -1;
             const st = inp[o + 5], node = inp[o + 10];
             if (st === 0 && node >= 0 && inp[o + 9] < 12) out[r + 1] = this.grant[i];
             else if (st === 1 && inp[o + 14] > 4) out[r + 2] = 1;
@@ -143,6 +149,42 @@ export class Brain {
             }
         }
         return who;
+    }
+
+    // Round 20: should car i change lane (a road of two lanes a way)? Into the lane for its next turn when the junction
+    // is near; otherwise round the car in front when that one is going well under what this driver wants. Only when
+    // the other lane is clear beside it, a little ahead and behind (more behind for a car coming up fast). Returns the
+    // lane, or -1.
+    laneAdvice(inp, i, lead) {
+        const o = i * IN, T = this.tune;
+        const lane = inp[o + 8], other = lane > 0.5 ? 0 : 1, distEnd = inp[o + 18], want = inp[o + 19], v = inp[o + 3];
+        if (distEnd < 14) return -1;
+        let go = false;
+        if (want >= 0 && want !== lane && distEnd < 90) go = true;
+        else if (lead >= 0 && (want < 0 || distEnd > T.laneNearJunction + 45)) {
+            const p = lead * IN;
+            if (inp[p + 5] === 0 && inp[p + 6] === inp[o + 6] && inp[p + 7] === inp[o + 7] && inp[p + 8] === lane) {
+                const gap = inp[p + 15] - inp[o + 15] - (inp[p + 4] + inp[o + 4]) / 2;
+                if (gap < 10 + v * 1.6 && inp[p + 3] < inp[o + 16] - T.laneSlowBy && distEnd > T.laneNearJunction) go = true;
+            }
+        }
+        if (!go) return -1;
+        const edge = inp[o + 6], dir = inp[o + 7], s = inp[o + 15];
+        const gx = Math.floor(inp[o] / CELL), gz = Math.floor(inp[o + 1] / CELL);
+        for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+            const h = this.slot(((gx + di) * 8192 + (gz + dj)) | 0);
+            if (!this.cellUsed[h]) continue;
+            for (let j = this.cellHead[h]; j >= 0; j = this.next[j]) {
+                if (j === i) continue;
+                const p = j * IN;
+                if (inp[p + 6] !== edge || inp[p + 7] !== dir || inp[p + 5] !== 0) continue;
+                // (a car in the other lane; or one in this lane already moving across)
+                if (inp[p + 8] !== other) continue;
+                const ds = inp[p + 15] - s, half = (inp[p + 4] + inp[o + 4]) / 2;
+                if (ds > -(T.laneClearBehind + half + Math.max(0, inp[p + 3] - v) * 1.5) && ds < T.laneClearAhead + half + Math.max(0, v - inp[p + 3]) * 1.2) return -1;
+            }
+        }
+        return other;
     }
 
     // do the paths of two cars through a junction cross? (arm they come from, their turn)
@@ -267,7 +309,7 @@ export class Brain {
 // The road graph as plain numbers, for the worker (from world/plan.js and ROAD_BY_ID).
 export function graphOf(plan, roadById) {
     const nodes = plan.nodes.map((n) => ({ x: n.x, z: n.z, junction: !!n.junction, signal: !!n.signal, hx: n.hx || 0, hz: n.hz || 0, arms: n.arms ? Array.from(n.arms) : [-1, -1, -1, -1] }));
-    const edges = plan.edges.map((e) => ({ a: e.a, b: e.b, len: e.len, cls: e.cls, ew: !!e.ew }));
+    const edges = plan.edges.map((e) => ({ a: e.a, b: e.b, len: e.len, cls: e.cls, ew: !!e.ew, oneway: e.oneway || 0 }));
     const laneW = [];
     for (const k in roadById) laneW[+k] = roadById[k].laneW;
     return { nodes, edges, laneW };

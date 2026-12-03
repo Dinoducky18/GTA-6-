@@ -10,7 +10,7 @@
 // patches, the shade under trees).
 
 import * as THREE from 'three';
-import { WORLD } from '../plan.js';
+import { WORLD, DISTRICTS } from '../plan.js';
 import { fbm2, smoothstep } from '../../core/rng.js';
 import { pbrInject, surfUniforms, surfDefines, lay, hasR10 } from './inject.js';
 import { detailUniforms, DETAIL_GLSL } from './detail.js';     // (round 9: near detail)
@@ -30,6 +30,32 @@ const LOT = {
     corn: [null, null, null], soy: [null, null, null], fairway: [null, null, null], green: [null, null, null], lawn: [null, null, null],
     bunker: [[0, 0, 255], null, null], gravel: [null, [235, 20, 0], null],
 };
+
+// (round 20) Dirt shoulders: a worn band of packed earth and gravel either side of the country roads and the highways
+// outside the city (between the asphalt and the grass), painted once into the ground maps: gravel and earth in map B,
+// the other grounds pushed back in maps A and C. Under the road itself it is hidden by the road; what shows is the band
+// a few metres wide beyond its edge. No texture of its own: the ground's own earth and gravel.
+const SHOULDER_KINDS = new Set(['suburb', 'villas', 'village', 'town', 'farm', 'ridge', 'forest', 'woods', 'airfield', 'golf', 'quarry', 'key', 'industry', 'foundry']);
+function shoulders(ctx, m, plan, W, H) {
+    if (!plan || !plan.edges) return;
+    const kx = W / (WORLD.x1 - WORLD.x0), kz = H / (WORLD.z1 - WORLD.z0);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = m === 1 ? 'rgba(110,190,0,0.85)' : 'rgba(0,0,0,0.7)';
+    for (const cls of [3, 4]) {
+        ctx.lineWidth = Math.max(1.2, ((cls === 4 ? 17 : 9) + 5) * kx);
+        ctx.beginPath();
+        for (const e of plan.edges) {
+            if (e.cls !== cls || e.bridge || e.causeway) continue;
+            const d = DISTRICTS[e.district];
+            if (!d || !SHOULDER_KINDS.has(d.kind)) continue;
+            const A = plan.nodes[e.a], B = plan.nodes[e.b];
+            ctx.moveTo((A.x - WORLD.x0) * kx, (A.z - WORLD.z0) * kz); ctx.lineTo((B.x - WORLD.x0) * kx, (B.z - WORLD.z0) * kz);
+        }
+        ctx.stroke();
+    }
+    ctx.restore();
+}
 
 export function paintSplat(plan, content, zones, size = 2048) {
     const W = size, H = Math.round(W * (WORLD.z1 - WORLD.z0) / (WORLD.x1 - WORLD.x0));
@@ -118,6 +144,7 @@ export function paintSplat(plan, content, zones, size = 2048) {
             if (gr.type === 'park' || gr.type === 'green' || gr.type === 'bunker') { ctx.beginPath(); ctx.ellipse((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, 0, 0, 7); ctx.fill(); }
             else ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
         }
+        shoulders(ctx, m, plan, W, H);
         const tex = new THREE.CanvasTexture(c);
         tex.flipY = false;
         tex.colorSpace = THREE.NoColorSpace;
@@ -262,6 +289,8 @@ export function pbrTerrainMaterial(P, albedo, splat, opts = {}) {
             base *= 1.0 - 0.35 * wetK;
             diffuseColor.rgb *= base;
             pbrRough = mix(tR / tSum, tR / tSum * 0.55, uWet * (0.5 + 0.5 * min(1.0, paved)));
+            // (round 20) dry earth, gravel, sand, dry grass and turf read matte and dusty in a low sun: rougher when dry
+            pbrRough = mix(pbrRough, max(pbrRough, 0.95), (1.0 - min(1.0, paved)) * (1.0 - wRock * 0.6) * (1.0 - uWet * 0.8));
             pbrAO = mix(1.0, tA / tSum, 0.75);
             // (round 9) soil and pebbles, or the pores of paved yards, near the camera
             { float detCav = 1.0; tN = nhDetailN(normalize(tN), vPW.xz / 0.8, min(1.0, paved) > 0.5 ? 1.0 : 3.0, 0.8, nhDetW(vPW) * (1.0 - wRock * 0.5), vPW, detCav); pbrAO *= detCav; }
@@ -329,6 +358,7 @@ function plainTerrain(P, mat, albedo, splat) {
             base *= 1.0 - 0.35 * wetK;
             diffuseColor.rgb *= base;
             pbrRough = mix(mix(uSI[pL1].y, uSI[pL2].y, w2), 0.5, uWet * 0.5);
+            pbrRough = mix(pbrRough, max(pbrRough, 0.95), (1.0 - min(1.0, paved)) * (1.0 - wRock * 0.6) * (1.0 - uWet * 0.8));
             pbrAO = 1.0;
             pbrN = N;`,
     });

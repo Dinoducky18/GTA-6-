@@ -26,7 +26,7 @@ export function hitchCause(perf, ms) {
     return NAMES[top[0]] || top[0];
 }
 
-const SHORT = { gpu: 'chip', cpu: 'processor', hitch: 'hitches only', strict: 'strict' };
+const SHORT = { gpu: 'chip', cpu: 'processor', hitch: 'hitches only', strict: 'strict', res: 'dynamic resolution' };
 
 // The second line of the frame counter: the floor's target and 1 % low, the steps taken on each side
 // (graphics chip, processor) and why the last look took or did not take one, the hitches and their

@@ -55,6 +55,7 @@ when it tries to save.
 | X | clear the waypoint | give up what you are doing (a search, a lock, the wires); with nothing under way, clear the waypoint |
 | N | minimap zoom (550 m, 1.2 km, 3.5 km across) | |
 | F1 | frames per second, draw calls, triangles | |
+| F3 | the frame-time graph: the last 240 frames, 1 % and 0.1 % lows, where the time went (round 20, ui/framegraph.js) | |
 | T | the phone: out and away (see "The phone"). While it is out: arrows or W A S D move, Enter chooses, Backspace goes back, Esc puts it away | the same |
 | [ / ] | an hour earlier / later (Y is still "later"; T was "earlier" until the phone took it) | |
 | F2 | photo mode (also the phone's Photo Mode app): the game stops and the camera is free (see "Photo mode") | the same |
@@ -8183,3 +8184,37 @@ the player chooses otherwise in Settings, Picture.
 
 Report: `REPORT-sbs-r19-render.md` at the repository root. `web/test/r15gpu.mjs --only passes` measures the passes;
 `web/test/gfx_look.mjs` gained a `harbour` scene.
+
+## Round 20 (sbs-r20-ai): the AI, faster and better
+
+Every edition. The traffic, the people on the street, the police and the officers on foot do less on the main thread
+and behave better; the numbers they are tuned by are in one table (`ai/tuning.js`, `game.aiTune` while the game runs).
+
+| File | What it does |
+| --- | --- |
+| `ai/tuning.js` | Every number the AI is tuned by: how often things think by distance, braking, lane changes, the horn, fear, the police's plan, officers' cover and reloads. Changed while the game runs, it takes effect at once |
+| `ai/director.js` | First system of the frame (`game.ai`): the AI worker's link, a spatial hash of the people and one of the cars rebuilt once a frame, sight lines asked in batches, the police's plan |
+| `ai/grid.js` | The spatial hash (typed arrays, nothing allocated): "who is near this place" without looking at everybody |
+| `ai/worker/link.js` | The AI worker's plumbing, all of it: made from the page's own modules as a Blob URL (works from `file://`; the desktop app's content policy allows `blob:` workers; nothing is evaluated from text), typed arrays transferred, messages batched into one, the same code run on the main thread when there is no worker |
+| `ai/worker/ai_worker.js` | The worker (and `AiHost`, the same thing on the main thread): the traffic's decisions, routes, the police's plan, sight lines |
+| `ai/worker/brain.js` | The traffic's decisions (as before), and lane-change advice: round a slower car, into the lane for the next turn, only when the other lane is clear |
+| `ai/worker/planner.js` | Routes (A* with a binary heap on typed arrays, remembered) and the police's plan: follow, cut off, box in, hot pursuit, search |
+| `ai/worker/sight.js` | Sight lines over a packed snapshot of the walls round the player |
+| `ai/traffic.js` | A car looks round every frame near the player, every 2nd or 4th frame further off, and is moved every frame; eased lane changes; honking at, braking for and swerving from the player's car; making way for sirens |
+| `ai/peds.js` | People moved by distance; stepping aside; ducking or running from danger and calming down; out of the way of a car on the pavement; never onto a crossing in front of a moving car |
+| `ai/police.js` | The plan applied: the nearest follow, others cut off or box in, lost cars search; sight lines from the worker; no teleporting; cars sent from ahead out of view; the public phone in a wanted car driven fast past them |
+| `ai/officers.js` | Cover behind the patrol car, bursts, reloads, keeping down when hit, flanking |
+
+The worker is used while that is cheaper for the main thread than doing the work itself: a message to a worker has a
+fixed price, measured as the game runs (`game.threads.report()` shows it as `messageMs`), and small work is done on the
+main thread instead. The Mini edition has no AI worker (its rule: no worker but the car bodies').
+
+Tests: `node web/test/ai_units.test.mjs` (no browser: the grid, routes, sight lines, the plan, lane advice, the worker's
+host), `web/test/ai_cost.mjs` (main-thread AI milliseconds a frame at 10, 50 and 100 % of the population, calm and in a
+chase; `--noworker 1`), `web/test/ai_traffic.mjs` (signals, overlaps, flow, lane changes, people, the player's car in the
+way and head on, a fright, a car on the pavement), `web/test/ai_chase.mjs` (a scripted chase, boxing in, the search;
+`--force 1`, `--noworker 1`), `web/test/ai_worker_ab.mjs` (the same junction with workers off, as shipped, and forced), `web/test/ai_garbage.mjs`
+(the garbage each AI system makes a frame). Every traffic car is one object shape and so is every person on the
+street: a field another system keeps on one must be added to the list in `Traffic.makeAgent` / `Peds.spawnAt`, never
+set for the first time later (a second shape makes every fraction read from any of them a new number on the heap).
+Report: `REPORT-sbs-r20-ai.md` at the repository root.

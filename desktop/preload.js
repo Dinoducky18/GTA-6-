@@ -28,5 +28,12 @@ if (isLauncher) {
         totalMemGB,
         backToLauncher: () => ipcRenderer.send('sbs:back-to-launcher'),
         toggleFullScreen: () => ipcRenderer.send('sbs:toggle-fullscreen'),
+        // (round 20: the AI texture cache in the app data folder; the main process checks every call: desktop/aicache.js)
+        aiCache: {
+            list: (version) => ipcRenderer.invoke('sbs:ai-cache-list', String(version)),
+            put: (version, name, bytes) => ipcRenderer.invoke('sbs:ai-cache-put', String(version), String(name), bytes instanceof Uint8Array ? bytes : new Uint8Array(0)),
+            prune: (version, keep) => ipcRenderer.invoke('sbs:ai-cache-prune', String(version), Array.isArray(keep) ? keep.map(String) : []),
+            clear: () => ipcRenderer.invoke('sbs:ai-cache-clear'),
+        },
     });
 }

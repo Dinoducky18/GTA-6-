@@ -144,6 +144,7 @@ struct PhysicalMaterial {
 };
 float nhCoat = 0.0; float nhCoatRough = 0.045; float nhCoatF0 = 0.04; vec3 nhCoatN = vec3(0.0);
 float nhFlake = 0.0; vec3 nhFlakeN = vec3(0.0); float nhPlanar = 0.0; float nhOcclusion = 1.0;
+float nhDust = 0.0;      // (round 20) 0..1 dry, dusty ground (earth, gravel, sand, grass): no glossy sheen at grazing angles
 float nhSsrMask = 0.0; float nhSsrRough = 1.0;      // (round 19) how much of a mirror this pixel is, for the screen-space reflections
 uniform vec4 nhLook;
 ${POTATO ? '' : 'uniform vec4 nhXL[36]; uniform samplerCube nhProbeMap; uniform vec4 nhProbeK; uniform vec4 nhProbeC; uniform vec3 nhProbeMin; uniform vec3 nhProbeMax;'}
@@ -251,6 +252,8 @@ if ( nhLook.x > 0.0 ) {
 }`}
 material.specularColor = mix( vec3( 0.04 ), diffuseColor.rgb, metalnessFactor );
 material.specularF90 = 1.0;
+// (round 20) dry dusty ground scatters light from its loose grains: it does not turn into a mirror at a low sun
+if ( nhDust > 0.0 ) { material.roughness = max( material.roughness, mix( material.roughness, 0.95, nhDust ) ); material.specularF90 = 1.0 - 0.75 * nhDust; material.specularColor *= 1.0 - 0.4 * nhDust; }
 material.dispersion = 0.0;
 material.coat = saturate( nhCoat );
 material.coatRoughness = min( max( nhCoatRough, 0.03 ) + geometryRoughness, 1.0 );

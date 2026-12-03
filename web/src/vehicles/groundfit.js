@@ -154,12 +154,20 @@ export function liftPanel(car, p) {
         // the ground under the panel's middle: vertices more than 1.5 m above it need no reading
         _c.set(0, 0, 0).applyMatrix4(p.mesh.matrixWorld);
         const gc = world.groundAt(_c.x, _c.z, _c.y + 1.2);
+        // (round 20, drive: the ground under a panel is read three times, as a plane through its middle, not once for every
+        // second vertex. A panel is under 2 m across; asking the world 500 to 1,000 times a frame for every loose panel
+        // was 1.4 MB of garbage a frame after a knock, the largest source of all, and milliseconds of the main thread)
+        const E = 0.8;
+        const sx = (world.groundAt(_c.x + E, _c.z, _c.y + 1.2) - world.groundAt(_c.x - E, _c.z, _c.y + 1.2)) / (2 * E);
+        const sz = (world.groundAt(_c.x, _c.z + E, _c.y + 1.2) - world.groundAt(_c.x, _c.z - E, _c.y + 1.2)) / (2 * E);
+        // (a step or a kerb between the samples is not a slope: beyond 45 degrees the plane is level)
+        const kx = sx > 1 || sx < -1 ? 0 : sx, kz = sz > 1 || sz < -1 ? 0 : sz, cx = _c.x, cz = _c.z;
         pen = 0;
         for (let i = 0; i < n; i += 6) {
             const x = a[i], y = a[i + 1], z = a[i + 2];
             const wy = m[1] * x + m[5] * y + m[9] * z + m[13];
             if (wy > gc + 1.5) continue;
-            const d = world.groundAt(m[0] * x + m[4] * y + m[8] * z + m[12], m[2] * x + m[6] * y + m[10] * z + m[14], wy + 1.2) - wy;
+            const d = gc + kx * (m[0] * x + m[4] * y + m[8] * z + m[12] - cx) + kz * (m[2] * x + m[6] * y + m[10] * z + m[14] - cz) - wy;
             if (d > pen) pen = d;
         }
         p.liftPen = pen;

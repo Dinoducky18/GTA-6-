@@ -15,6 +15,7 @@
 
 import { softbodyCore, SOFT } from './softbody.js';
 import { softbodyVehicleLib, SOFTVEHICLE } from './softbody_vehicle.js';
+import { spawn } from '../core/workerpool.js';
 
 // ---------------------------------------------------------------------- simulation side
 // One function again, so the worker can be built from its text.
@@ -294,14 +295,9 @@ export class SoftbodyHost {
         this._patch = new Float64Array(4);
         const options = { substeps: 16, maxBodies: Math.max(this.cap, 4) + 2 };
         if (o.worker !== false) {
-            try {
-                const source = workerSource();
-                if (o.makeWorker) this.worker = o.makeWorker(source);
-                else if (typeof Worker !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined') {
-                    this.blobUrl = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
-                    this.worker = new Worker(this.blobUrl);
-                }
-            } catch (e) { this.worker = null; }
+            // (round 20: made through the game's worker plumbing, core/workerpool.js: a Blob URL of the source text)
+            const hnd = spawn('soft body worker', workerSource(), { kind: 'soft', make: o.makeWorker, quiet: true });
+            this.worker = hnd ? hnd.worker : null;
         }
         if (this.worker) {
             this.mode = 'worker';
