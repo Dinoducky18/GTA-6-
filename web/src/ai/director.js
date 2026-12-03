@@ -25,6 +25,14 @@ const SLOTS = 96;            // sight lines asked at once (a patrol car has four
 const SNAP_R = 200;          // the walls within this of the player are in the snapshot
 const SNAP_CAP = 12000;
 
+// (a number that changes when any number of AI.police or AI.traffic does: nothing is made to work it out)
+function tuneSum() {
+    let s = 0, k = 1;
+    for (const key in AI.police) { const v = AI.police[key]; if (typeof v === 'number') s += v * (k++ * 0.37 + 1); else if (v && v.length) for (let i = 0; i < v.length; i++) s += v[i] * (k++ * 0.37 + 1); }
+    for (const key in AI.traffic) { const v = AI.traffic[key]; if (typeof v === 'number') s += v * (k++ * 0.37 + 1); }
+    return s;
+}
+
 export class AiDirector {
     constructor(game) {
         this.game = game;
@@ -79,7 +87,7 @@ export class AiDirector {
         });
         threads.add('ai planning', () => ({ mode: this.link.threaded && this.brain.useWorker ? 'worker' : 'main', worker: this.link.threaded ? 'ready' : 'none', ms: Pn.stats.ms + S.stats.ms, plans: Pn.stats.plans, rays: S.stats.rays, snapshots: S.stats.snaps, walls: S.cols }));
         // (the numbers the worker plans by follow ai/tuning.js: sent again when they have been changed)
-        this.tuneSent = JSON.stringify([AI.police, AI.traffic]); this.tuneT = 0;
+        this.tuneSent = tuneSum(); this.tuneT = 0;
     }
 
     // ------------------------------------------------------------------ the frame
@@ -114,7 +122,7 @@ export class AiDirector {
         this.tuneT -= dt;
         if (this.tuneT <= 0) {
             this.tuneT = 1;
-            const s = JSON.stringify([AI.police, AI.traffic]);
+            const s = tuneSum();
             if (s !== this.tuneSent) { this.tuneSent = s; this.link.send({ k: 'tune', tune: { police: AI.police, traffic: AI.traffic } }); }
         }
     }

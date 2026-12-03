@@ -272,11 +272,15 @@ export class Peds {
         }
         // (round 20) each in turn by distance, with the time of the frames missed
         const n2 = TR.pedNear * TR.pedNear, m2 = TR.pedMid * TR.pedMid, e1 = TR.pedMidEvery, e2 = TR.pedFarEvery, list = this.list;
+        const camX = game.camera.position.x, camZ = game.camera.position.z;
         for (let i = 0; i < list.length; i++) {
             const p = list[i];
             p.lag += dt;
             const hot = p.hot === tick;
-            if (!(p.d2 < n2 || hot || p.mission || p.fighting || p.witness) && (tick + p.slot) % (p.d2 < m2 ? e1 : e2) !== 0) continue;
+            // (someone behind the camera and not right by it is not drawn, game/people.js: moved as the middle distance is)
+            let nearNow = p.d2 < n2;
+            if (nearNow && p.d2 > 64) { const cx = p.x - camX, cz = p.z - camZ; if (cx * camFx + cz * camFz < -0.25 * Math.sqrt(cx * cx + cz * cz)) nearNow = false; }
+            if (!(nearNow || hot || p.mission || p.fighting || p.witness) && (tick + p.slot) % (p.d2 < m2 ? e1 : e2) !== 0) continue;
             const ldt = p.lag; p.lag = 0;
             this.step(p, ldt, hot ? threats : NO_THREATS, game);
         }

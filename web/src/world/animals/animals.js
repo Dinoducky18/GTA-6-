@@ -528,7 +528,10 @@ export class Animals {
             const m0 = g.members[0];
             const gx = m0 ? m0.x : g.cx, gz = m0 ? m0.z : g.cz;
             g.d2 = (gx - cam.x) ** 2 + (gz - cam.z) ** 2;
-            const every = g.d2 < 70 * 70 ? 1 : g.d2 < 140 * 140 ? 2 : g.d2 < 260 * 260 ? 4 : 8;      // (round 20: the far steps a little nearer)
+            let every = g.d2 < 70 * 70 ? 1 : g.d2 < 140 * 140 ? 2 : g.d2 < 260 * 260 ? 4 : 8;      // (round 20: the far steps a little nearer)
+            // (round 20) a group nobody can see (out of the picture, and not right by the camera) thinks a quarter as often:
+            // it goes on living, a little more coarsely, until the camera turns its way
+            if (every < 4 && g.d2 > 20 * 20 && m0 && !this.inView(gx, m0.y + 1, gz, 14)) every = 4;
             g.acc += dt;
             if ((f + i) % every !== 0) continue;
             const gdt = Math.min(0.5, g.acc);
