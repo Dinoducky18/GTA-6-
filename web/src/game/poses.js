@@ -1059,7 +1059,7 @@ export const CAR_MOVES = {
 function idleHips(o, t, f) {
     const L = 7, w = cyc(t, L);
     rest(o, t, f, L, 1.1);
-    o[P.LSP] = 0.12; o[P.RSP] = 0.12; o[P.LSR] = 0.6 + _br * 0.02; o[P.RSR] = 0.6 + _br * 0.02; o[P.LE] = 1.7; o[P.RE] = 1.7; o[P.LST] = 0.55; o[P.RST] = 0.55;
+    o[P.LSP] = -0.32; o[P.RSP] = -0.32; o[P.LSR] = 0.85 + _br * 0.02; o[P.RSR] = 0.85 + _br * 0.02; o[P.LE] = 1.8; o[P.RE] = 1.8; o[P.LST] = -0.3; o[P.RST] = -0.3;
     o[P.LGRIP] = 0.15; o[P.RGRIP] = 0.15;
     o[P.HY] = sin(w + f.seed) * 0.22; o[P.SP] -= 0.025;
 }

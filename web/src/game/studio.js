@@ -206,7 +206,8 @@ export function runStudio(renderer, canvas) {
             const t0 = pos.count - out.tail;
             const moved = (from = 0) => { let n = 0; for (let i = from; i < pos.count; i++) { const dx = pos.array[i * 3] - before[i * 3], dy = pos.array[i * 3 + 1] - before[i * 3 + 1], dz = pos.array[i * 3 + 2] - before[i * 3 + 2]; if (dx * dx + dy * dy + dz * dz > 1e-8) n++; } return n; };
             const cage = vehicleCage(car), nodes = Float32Array.from(cage.rest), [nx, ny, nz] = cage.dims;
-            for (let ix = 0; ix < nx; ix++) for (let iy = 0; iy < ny; iy++) { const k = cage.index(ix, iy, nz - 1) * 3; nodes[k + 2] -= 0.3; nodes[k + 1] -= 0.05; }
+            // a crash-like squash: the nose pushed back most, every row a little, so every vertex must follow
+            for (let ix = 0; ix < nx; ix++) for (let iy = 0; iy < ny; iy++) for (let iz = 0; iz < nz; iz++) { const k = cage.index(ix, iy, iz) * 3, f = (iz + 1) / nz; nodes[k + 2] -= 0.3 * f; nodes[k + 1] -= 0.05 * f; nodes[k] *= 1 - 0.03 * f; }
             cage.apply(nodes);
             out.cageMoved = moved(); out.tailMoved = out.tail ? moved(t0) : -1; out.verts = pos.count; out.nodes = cage.rest.length / 3;
             cage.reset();

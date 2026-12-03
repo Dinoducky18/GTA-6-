@@ -59,8 +59,8 @@ try {
         if (!kinds.includes(kind)) { fail(`${cls}: no ${kind} in the catalogue`); continue; }
         const r = await page.evaluate((k) => { const s = window.__NH_STUDIO; s.clear(); try { return s.r20(k); } catch (e) { return { error: String(e && e.stack) }; } }, kind);
         if (r.error) { fail(`${cls} (${kind}): ${r.error}`); continue; }
-        const ok = r.cageMoved > 50 && (r.tail === 0 || r.tailMoved > 0) && r.dentMoved > 0;
-        console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${cls.padEnd(9)} ${kind.padEnd(8)} lods ${r.lods.join(' / ')} tris; cage of ${r.nodes} nodes moved ${r.cageMoved} of ${r.verts} shell vertices, arch lips ${r.tailMoved} of ${r.tail}; a dent moved ${r.dentMoved}`);
+        const ok = r.cageMoved > r.verts * 0.9 && (r.tail === 0 || r.tailMoved > r.tail * 0.9) && r.dentMoved > 0;
+        console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${cls.padEnd(9)} ${kind.padEnd(8)} lods ${r.lods.join(' / ')} tris; cage of ${r.nodes} nodes moved ${r.cageMoved} of ${r.verts} shell vertices, the detail added this round (arch lips, seat pads) ${r.tailMoved} of ${r.tail}; a dent moved ${r.dentMoved}`);
         if (!ok) fail(`${cls} (${kind}) does not deform: ${JSON.stringify(r)}`);
     }
 
