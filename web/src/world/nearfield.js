@@ -23,6 +23,17 @@ export function chunkData(items, matrixOf, colorOf, cx, cz, rad) {
     return { items, mats, cols, cx, cz, rad };
 }
 
+// (round 20) a utility pole knocked down (or stood up again) takes the wire spans it holds with it (world/roadside.js):
+// a span is drawn only while both of its poles stand
+function hangWires(pole, down) {
+    for (const w of pole.wires) {
+        w._down = (w._down || 0) + (down ? 1 : -1);
+        if (w._down < 0) w._down = 0;
+        w._hid = w._down > 0 ? 1 : 0;
+        if (w.field) { w.field.dirty = true; w.field.wait = 99; }
+    }
+}
+
 export class NearField {
     // opts: radius or radiusFn(quality); extra: [{ name, size, fill(item, array, offset) }]
     // (per-instance attributes, written when an instance is copied in).
@@ -59,8 +70,8 @@ export class NearField {
 
     // An item that is gone for good (a lamp knocked over) or back again. The argument is
     // the item itself.
-    hide(item) { if (item) { item._hid = 1; this.dirty = true; this.wait = 99; } }
-    show(item) { if (item) { item._hid = 0; this.dirty = true; this.wait = 99; } }
+    hide(item) { if (item) { item._hid = 1; this.dirty = true; this.wait = 99; if (item.wires) hangWires(item, 1); } }
+    show(item) { if (item) { item._hid = 0; this.dirty = true; this.wait = 99; if (item.wires) hangWires(item, 0); } }
     // Not drawn for the moment (a tree crown the camera is inside).
     blankItem(item) { (this.blank || (this.blank = new Set())).add(item); this.dirty = true; this.wait = 99; }
     restoreItem(item) { if (this.blank && this.blank.delete(item)) { this.dirty = true; this.wait = 99; } }

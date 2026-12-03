@@ -43,8 +43,8 @@ try {
             g.timeScale = 0.0001; g.hour = H;
             g.world.weather.setting = WX; if (g.world.weather.set) g.world.weather.set(WX, true); g.world.weather.wet = 0;
             if (view === 'night' || view === 'dawn') view = 'suburb';
-            const kinds = { night: ['suburb'], dawn: ['suburb'], suburb: ['suburb'], highway: ['farm', 'suburb', 'ridge'], dirt: ['farm'], dust: ['farm'], city: ['downtown'] }[view] || ['suburb'];
-            const clsOk = { suburb: [6, 1, 2], highway: [4], dirt: [5], dust: [5], city: [0] }[view] || [1];
+            const kinds = { rural: ['farm', 'ridge', 'forest', 'woods'], night: ['suburb'], dawn: ['suburb'], suburb: ['suburb'], highway: ['farm', 'suburb', 'ridge'], dirt: ['farm'], dust: ['farm'], city: ['downtown'] }[view] || ['suburb'];
+            const clsOk = { rural: [4, 3], suburb: [6, 1, 2], highway: [4], dirt: [5], dust: [5], city: [0] }[view] || [1];
             const D = window.__NH_DISTRICTS || null;
             let best = null;
             // (an older build has no district list: the street is given by its id, --edges view=id,...)
@@ -65,7 +65,7 @@ try {
             }
             if (!best) return null;
             const { A, B, e } = best;
-            const off = view === 'highway' ? 4.5 : view === 'city' ? 2 : 1.6;
+            const off = view === 'highway' || view === 'rural' ? 4.5 : view === 'city' ? 2 : 1.6;
             const x = B.x - 4, z = B.z + off, y = g.world.groundAt(x, z) + (view === 'dust' ? 2.6 : 1.9);
             g.player.pos.set(x - 2, g.world.groundAt(x - 2, z + 2) + 1, z + 2);
             g.debugCam = { x, y, z, yaw: -Math.PI / 2 + 0.06, pitch: -0.035 };
@@ -101,6 +101,21 @@ try {
         console.log(`[r20look] ${view} on street ${spot.edge}, at ${spot.x.toFixed(0)},${spot.y.toFixed(1)},${spot.z.toFixed(0)}: ${st.calls} draw calls, ${Math.round(st.tris / 1000)}k triangles, ${st.programs} programs, poles ${st.poles}, wire spans ${st.wires}, highway signs ${st.hsigns}, dust puffs ${st.dust} (alive particles ${st.particles}), sun ${st.elev.toFixed(1)} deg, golden ${(st.golden ?? 0).toFixed(2)} -> ${path.relative(process.cwd(), file)}`);
         if (st.programs > start.programs) { console.error(`[r20look] ${st.programs - start.programs} program(s) compiled in play`); code = 1; }
     }
+    // a utility pole knocked down takes its wire spans with it, and stood up again brings them back
+    const kn = await page.evaluate(() => {
+        const g = window.__NH, c = g.world.city;
+        for (const ch of c.live.values()) for (const p of ch.props || []) {
+            if (p.type !== 17 || !p.wires || !p.wires.length || !p.field) continue;
+            p.field.hide(p);
+            const down = p.wires.every((w) => w._hid === 1);
+            p.field.show(p);
+            const up = p.wires.every((w) => !w._hid);
+            return { found: true, wires: p.wires.length, down, up };
+        }
+        return { found: false };
+    });
+    console.log(`[r20look] knocked-down pole: ${kn.found ? `${kn.wires} wire span(s) hidden ${kn.down}, back ${kn.up}` : 'no pole with wires in range'}`);
+    if (kn.found && !(kn.down && kn.up)) { console.error('[r20look] wires did not follow the pole'); code = 1; }
 } catch (e) { console.error('[r20look] failed', e); code = 1; }
 await browser.close();
 console.log(code ? '[r20look] FAILED' : '[r20look] passed');

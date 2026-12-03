@@ -21,6 +21,10 @@ const COUNTRY = new Set(['farm', 'ridge', 'forest', 'woods', 'airfield', 'quarry
 const LEAFY = new Set(['suburb', 'villas', 'key', 'keytown', 'village', 'marina']);
 const LORRIES = ['semi', 'semi', 'tanker', 'flatbed', 'pete379'];
 
+// the wire span ending at each street's pole, and each street's pole, by street id (the latest built; a region built
+// again replaces its entries, so these hold at most one entry per street of the map)
+const INCOMING = new Map(), POLE_AT = new Map();
+
 export function makeRoadside(ctx) {
     const { plan, seed, H, prop, tree, plain, parkedCar, sign, signCount, col, PROP, TREE } = ctx;
     const h = (a, b, k) => hash2(a, b, seed * 31 + k);
@@ -57,12 +61,24 @@ export function makeRoadside(ctx) {
         const P = poleOf(e);
         if (P) {
             // the cross-arm across the line: local +Z towards the road
-            prop(PROP.UPOLE, P.x, P.z, Math.atan2(-P.rx * P.side, -P.rz * P.side), { lean: 0 });
+            const pole = prop(PROP.UPOLE, P.x, P.z, Math.atan2(-P.rx * P.side, -P.rz * P.side), { wires: [] });
+            // its wire spans: the one it starts (here) and the one that ends at it (made by the previous street, perhaps
+            // in another region: found by this street's id). A pole knocked down takes both with it (world/nearfield.js)
+            const inc = INCOMING.get(e.id);
+            if (inc) pole.wires.push(inc);
+            POLE_AT.set(e.id, pole);
             const nx = e.ew ? plan.edgeAt(B.gi, B.gj, true) : plan.edgeAt(B.gi, B.gj, false);
             const Q = nx && nx.a === e.b ? poleOf(nx) : null;
             if (Q && Q.side === P.side) {
                 const len = Math.hypot(Q.x - P.x, Q.z - P.z);
-                if (len > 15 && len < 75) prop(PROP.WIRE, P.x, P.z, Math.atan2(Q.x - P.x, Q.z - P.z), { len, rise: Q.y - P.y });
+                if (len > 15 && len < 75) {
+                    const w = prop(PROP.WIRE, P.x, P.z, Math.atan2(Q.x - P.x, Q.z - P.z), { len, rise: Q.y - P.y });
+                    pole.wires.push(w);
+                    INCOMING.set(nx.id, w);
+                    // (the next pole may already be built: it takes this span too)
+                    const q = POLE_AT.get(nx.id);
+                    if (q && q.wires.indexOf(w) < 0) q.wires.push(w);
+                }
             }
         }
         if (!OPEN.has(kind)) return;
