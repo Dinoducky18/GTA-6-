@@ -743,10 +743,15 @@ export class Traffic {
             if (v.type !== 'car' && v.type !== 'bike') continue;
             if (v !== game.vehicle && v.npc && v.speed < 1) continue;
             const p = v.group.position;
+            // (round 20, drive: the traffic cars the player's car may touch in the next second or two have their full
+            // bodies grown ahead, in the worker: touched without one, the body was grown in that frame, 28 to 38 ms.
+            // Asked for a few times a second; a no-op for a kind that is ready)
+            const ahead = v === game.vehicle && ((this._wantT = (this._wantT || 0) + 1) % 12) === 0 ? 20 + (v.speed || 0) * 1.5 : 0;
             for (let i = this.agents.length - 1; i >= 0; i--) {
                 const a = this.agents[i];
                 const dx = a.x - p.x, dz = a.z - p.z;
                 const r = (v.hl || 2.3) + 2.6;
+                if (ahead && dx * dx + dz * dz < ahead * ahead) prebuild.want(a.kind, 0, WAKE_WANT);
                 if (dx * dx + dz * dz > r * r) continue;
                 // oriented test: agent as box 4.6 x 1.9
                 if (overlapBoxes(p.x, p.z, v.yaw, (v.hl || 2.3), (v.hw || 0.95), a.x, a.z, a.yaw, a.len / 2, 0.95)) {

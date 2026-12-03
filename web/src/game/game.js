@@ -83,7 +83,10 @@ import { installSlowMo } from './slowmo.js';     // SLOW-MOTION MOMENTS (round 9
 import { installCrewCall } from './crewcall.js'; // CREW HEIST CALLS and labels (round 9)
 import { installAchieve } from './achieve.js';
 import { installHdActivities } from './hdact/index.js';   // sbs-hd-activities: side jobs, customs, property income (hdact/)    // SBS r14 ACHIEVEMENTS: statistics and achievements (achieve.js)
-import { Background } from '../core/background.js';      // round 20: the game in the background (hidden, unfocused)
+import { Background } from '../core/background.js';
+// (round 20: see updatePlay) the ambient simulations a long frame may put off by one frame, and after how many ms of the frame
+const SPREADABLE = new Set(['Peds', 'Animals', 'Parked', 'Places', 'WeatherGame', 'SwampFlora']);
+const SPREAD_MS = 7;      // round 20: the game in the background (hidden, unfocused)
 import { threads } from '../core/threads.js';     // PERF r12: the background threads' report (core/threads.js)
 import { installStory } from './story/index.js'; // WAVE C STORY: chapters after Last Light and the final heist (sbs-c1-story)
 import { miniOff, MINI } from '../core/edition.js';
@@ -1260,7 +1263,8 @@ export class Game {
         else if (this.state === 'modal' && this.modal && this.modal.update) this.updateModal(dt);
         else if (this.state === 'bodyshop') this.bodyshop.tick(dt);
         // (soft cars' bodies follow their cages a few thousand vertices a frame: vehicles/cage.js)
-        { const ct = P.now(); pumpCrumples(this.vehicle, this.vehicles); const did = flushDents(1, this.vehicle); if (!did || P.now() - ct < 1.5 || (this.stats.frames & 1)) flushSoftCages(this.vehicle); P.lap('car bodies', ct); }
+        // (round 20: timed in three parts, so that a long frame names which of them it was)
+        { const ct = P.now(); pumpCrumples(this.vehicle, this.vehicles); const c1 = P.lap('car bodies: crumple', ct); const did = flushDents(1, this.vehicle); const c2 = P.lap('car bodies: dents', c1); if (!did || c2 - ct < 1.5 || (this.stats.frames & 1)) flushSoftCages(this.vehicle); P.lap('car bodies: skin', c2); }
         this.world.update(playing ? dt * slow : this.state === 'title' || this.state === 'garage' || this.state === 'gunshop' || this.state === 'switch' || this.state === 'bodyshop' || (this.state === 'modal' && this.modal && this.modal.update) ? dt : 0, this.camera.position, this.hour, this.quality);
         pt = P.now();
         if (playing) this.updateHud(dt);
@@ -1427,6 +1431,16 @@ export class Game {
         for (const sys of this.systems) if (sys.update) {
             // (the last step of the floor: the big simulations take every second frame, with the time of both)
             if (half && half.indexOf(sys) >= 0) { if (odd) { sys._lagDt = (sys._lagDt || 0) + dt; continue; } sys.update(dt + (sys._lagDt || 0), this); sys._lagDt = 0; }
+            // ---- round 20 (drive): a frame that is long already does not also take the ambient simulations' turn. The
+            // worst frames of a drive were often two or three unrelated things in one frame (animals 12 ms and people
+            // 11 ms; parked cars 15 ms and an activity 6 ms). Once SPREAD_MS of the frame are spent, a simulation of
+            // SPREADABLE (townsfolk, animals, parked cars, places, weather on people, swamp flora: none reads a key)
+            // waits for the next frame and takes the time of both there; never two frames running.
+            else if (SPREADABLE.has(sys.constructor.name)) {
+                if (!(sys._lagDt > 0) && pt - this.lastFrameAt > SPREAD_MS && !this.noSpread) { sys._lagDt = dt; this.spreadCount = (this.spreadCount || 0) + 1; continue; }
+                sys.update(dt + (sys._lagDt || 0), this); sys._lagDt = 0;
+            }
+            // ---- end round 20 block
             else sys.update(dt, this);
             pt = P.lap(sys.perfName || sys.constructor.name, pt);
         }

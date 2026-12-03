@@ -181,8 +181,9 @@ export class Peds {
         const want = this.target();
         this.spawnTimer -= dt;
         if (this.list.length < want && this.spawnTimer <= 0) {
-            this.spawnTimer = 0.06;
-            const n = Math.min(5, want - this.list.length);
+            // (round 20, drive: two every thirtieth of a second, not five every sixteenth: the same people a second, in smaller steps)
+            this.spawnTimer = 0.03;
+            const n = Math.min(2, want - this.list.length);
             for (let k = 0; k < n; k++) this.spawnAround(P);
         }
         game.camera.getWorldDirection(_p);

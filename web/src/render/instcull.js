@@ -37,6 +37,7 @@
 
 import * as THREE from 'three';
 import { MINI } from '../core/edition.js';
+import { upload } from '../world/nearfield.js';
 
 const RUN = 64;
 const PASSES = 5;           // the camera, three cascades, the wet-road mirror
@@ -175,7 +176,7 @@ class Entry {
                 if (d < rr) inside = false;
             }
             if (out) continue;
-            if (occ && occ.hidden(rx, ry, rz, rr)) continue;      // [r9 view] the whole run behind walls
+            if (occ && occ.hiddenAt(R, r * 4)) continue;      // [r9 view] the whole run behind walls (round 20: by array and index, no numbers boxed for the call)
             const e = Math.min(n, (r + 1) * RUN);
             if (inside && minR <= 0 && !occ) {
                 // the whole run, empty slots and all (they draw nothing)
@@ -193,7 +194,7 @@ class Entry {
                         if (pl.normal.x * x + pl.normal.y * y + pl.normal.z * z + pl.constant + pad < -rad) { ok = false; break; }
                     }
                 }
-                if (ok && occ) { if (OS[i] !== now) { OS[i] = now; OH[i] = occ.hidden(S[i * 4], S[i * 4 + 1], S[i * 4 + 2], rad) ? 1 : 0; } if (OH[i]) ok = false; }      // [r9 view]
+                if (ok && occ) { if (OS[i] !== now) { OS[i] = now; OH[i] = occ.hiddenAt(S, i * 4) ? 1 : 0; } if (OH[i]) ok = false; }      // [r9 view]
                 if (ok) { if (start < 0) start = i; }
                 else if (start >= 0) { this.copy(p, start, i - start); start = -1; }
             }
@@ -201,10 +202,11 @@ class Entry {
         }
         const count = v.count = this.count;
         if (count) {
-            const im = v.instanceMatrix;
-            im.clearUpdateRanges(); im.addUpdateRange(0, count * 16); im.needsUpdate = true;
-            if (v.instanceColor) { v.instanceColor.clearUpdateRanges(); v.instanceColor.addUpdateRange(0, count * 3); v.instanceColor.needsUpdate = true; }
-            for (let e = 0; e < ex.length; e++) { const a = dg[ex[e]]; a.clearUpdateRanges(); a.addUpdateRange(0, count * a.itemSize); a.needsUpdate = true; }
+            // (round 20, drive: one range object kept per attribute, world/nearfield.js upload(): addUpdateRange() made a new
+            // object for every attribute of every view of every field, every frame the camera moved)
+            upload(v.instanceMatrix, count * 16);
+            if (v.instanceColor) upload(v.instanceColor, count * 3);
+            for (let e = 0; e < ex.length; e++) { const a = dg[ex[e]]; upload(a, count * a.itemSize); }
         }
         return count;
     }

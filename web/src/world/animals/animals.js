@@ -494,8 +494,16 @@ export class Animals {
                 this.cands.set(pl.ch.key, list);
                 // what lives there and is about now comes at once (the nearest first)
                 list.sort((a, b) => ((a.home.x - P.x) ** 2 + (a.home.z - P.z) ** 2) - ((b.home.x - P.x) ** 2 + (b.home.z - P.z) ** 2));
-                for (const c of list) this.review(c, P);
+                // (round 20, drive: a few of them a frame, within a millisecond, not the whole chunk's animals in the
+                // frame its plan was done: that frame was 11 to 30 ms on a drive into the country)
+                const q = this.reviewQ || (this.reviewQ = []);
+                for (const c of list) { c._ck = pl.ch.key; q.push(c); }
             }
+        }
+        if (this.reviewQ && this.reviewQ.length) {
+            const t = performance.now();
+            let n = 0;
+            while (this.reviewQ.length && n < 6 && (n < 1 || performance.now() - t < 1)) { const c = this.reviewQ.shift(); if (this.cands.get(c._ck)) this.review(c, P); n++; }      // (not of a chunk that has gone meanwhile)
         }
         lap('plan');
         // bring candidates to life, or let them go, as the hour and the weather say (a few a frame)

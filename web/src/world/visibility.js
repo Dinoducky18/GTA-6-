@@ -249,6 +249,17 @@ export class Occlusion {
     // Is the sphere (x, y, z, r) surely hidden from every eye within EPS of the picture's?
     hidden(x, y, z, r) {
         if (!this.ready) return false;
+        const T = this._sph || (this._sph = new Float64Array(4));
+        T[0] = x; T[1] = y; T[2] = z; T[3] = r;
+        return this.hiddenAt(T, 0);
+    }
+
+    // (round 20, drive) The same for a sphere kept as four numbers in an array (S[o..o+3]: x, y, z, r). The culler asks
+    // once for every instance in view; handing the four numbers over as arguments made four boxed numbers a call
+    // (about 120 KB of garbage a frame while driving). An array and an index cost nothing.
+    hiddenAt(S, o) {
+        if (!this.ready) return false;
+        const x = S[o], y = S[o + 1], z = S[o + 2], r = S[o + 3];
         this._t++;
         const R = r + EPS, ex = this.eye.x, ey = this.eye.y, ez = this.eye.z;
         const dx = x - ex, dz = z - ez, dh = Math.sqrt(dx * dx + dz * dz);

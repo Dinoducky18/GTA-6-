@@ -98,7 +98,11 @@ export class World {
     // count when they are not far above y).
     groundAt(x, z, y = 1e9) {
         let h = this.plan.heightAt(x, z);
-        for (const p of this.platforms) {
+        // (round 20, drive: by index. This is asked thousands of times a frame, and `for...of` made an iterator each time
+        // wherever the call was not compiled into its caller: the "next" and "values" at the top of the allocation profile)
+        const pf = this.platforms;
+        for (let k = 0; k < pf.length; k++) {
+            const p = pf[k];
             if (x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1) continue;
             const t = (z - p.z0) / (p.z1 - p.z0);
             const ph = p.y0 + (p.y1 - p.y0) * t;

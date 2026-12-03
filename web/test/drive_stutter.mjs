@@ -34,6 +34,32 @@ try {
     const page = await browser.newPage({ viewport: { width: 480, height: 270 } });
     page.on('pageerror', (e) => { console.error('[drive] page error', e.message); code = 1; });
     if (flag('noworkers')) await page.addInitScript(() => { window.__NH_NOWORKERS = true; });
+    // What the main thread spends on the answers of the background threads (outside the game's frame: a long one delays
+    // the next frame just the same), and in idle callbacks and timers: by worker and kind of message.
+    await page.addInitScript(() => {
+        const M = window.__msg = { by: {}, long: [], on: false };
+        const rec = (who, data, ms) => {
+            if (!M.on) return;
+            const kind = who + ': ' + (data && typeof data === 'object' ? (data.type || Object.keys(data).slice(0, 5).join(',')) : typeof data);
+            const b = M.by[kind] || (M.by[kind] = [0, 0, 0]);
+            b[0]++; b[1] += ms; if (ms > b[2]) b[2] = ms;
+            if (ms > 8) M.long.push([+ms.toFixed(1), kind]);
+        };
+        const W = window.Worker; if (!W) return;
+        let n = 0;
+        const wrap = (w, fn) => (typeof fn !== 'function' ? fn : function (e) { const t = performance.now(); try { return fn.call(this, e); } finally { rec(w.__id, e.data, performance.now() - t); } });
+        class PW extends W {
+            constructor(u, o) { super(u, o); this.__id = (o && o.name) || 'worker ' + (++n); }
+            set onmessage(fn) { super.onmessage = wrap(this, fn); }
+            get onmessage() { return super.onmessage; }
+            addEventListener(type, fn, o) { return super.addEventListener(type, type === 'message' ? wrap(this, fn) : fn, o); }
+        }
+        window.Worker = PW;
+        for (const name of ['requestIdleCallback', 'setTimeout']) {
+            const f = window[name]; if (!f) continue;
+            window[name] = function (cb, ...a) { return f.call(window, typeof cb !== 'function' ? cb : function (...x) { const t = performance.now(); try { return cb.apply(this, x); } finally { rec(name, 'callback', performance.now() - t); } }, ...a); };
+        }
+    });
     await page.addInitScript(SEED, seedFor(quality, { resScale: 0.4, weather: 'clear' }));
     await page.goto(pathToFileURL(html).href);
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 900000, polling: 500 });
@@ -66,6 +92,8 @@ try {
     const cdp = flag('alloc') ? await page.context().newCDPSession(page) : null;
     if (cdp) { await cdp.send('HeapProfiler.enable'); await cdp.send('HeapProfiler.startSampling', { samplingInterval: 8192, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true }); }
     let allFrames = 0;
+    // --gc: the browser's own trace of its garbage collections over the drive (how many, how long each stopped the page)
+    if (flag('gc')) await browser.startTracing(page, { categories: ['devtools.timeline', 'v8', 'disabled-by-default-v8.gc'] });
     for (const [name, mk] of legs) {
         if (only && !name.startsWith(only)) continue;
         const info = await ev(([name, src]) => {
@@ -78,7 +106,7 @@ try {
             D.p0 = g.renderer.info.programs ? g.renderer.info.programs.length : 0;
             const st = g.world.stream.stats; st.longestStep = 0; st.max = 0; st.over = 0;
             D.heap0 = performance.memory ? performance.memory.usedJSHeapSize : 0;
-            D.on = true;
+            D.on = true; window.__msg.on = true; window.__msg.by = {}; window.__msg.long = [];
             return { points: pts.length, metres: Math.round(pts.length_m || 0), from: [Math.round(g.vehicle.pos.x), Math.round(g.vehicle.pos.z)], to: [Math.round(pts[pts.length - 1].x), Math.round(pts[pts.length - 1].z)] };
         }, [name, mk ? mk.toString() : null]);
         const took = await wait(secs, true);
@@ -96,6 +124,7 @@ try {
                 at: [Math.round(g.vehicle.pos.x), Math.round(g.vehicle.pos.z)], speed: Math.round(g.vehicle.speed || 0), unstuck: D.unstuck || 0, replaced: D.replaced || 0, cleared: D.cleared || 0, outs: D.outs || 0, why: D.why || '', repairs: D.repairs || 0, travelled: Math.round(D.cumAt ? D.cumAt() : 0), reached: D.done,
                 heapMB: performance.memory ? +(performance.memory.usedJSHeapSize / 1048576).toFixed(0) : 0,
                 geometries: g.renderer.info.memory.geometries, textures: g.renderer.info.memory.textures,
+                msg: Object.entries(window.__msg.by).map(([k, v]) => [k, v[0], +v[1].toFixed(1), +v[2].toFixed(1)]).sort((a, b) => b[3] - a[3]).slice(0, 14), msgLong: window.__msg.long.length, msgOver16: window.__msg.long.filter((x) => x[0] > 16.7).length, msgOver33: window.__msg.long.filter((x) => x[0] > 33.3).length,
             };
         });
         const sc = [], dr = [];
@@ -111,15 +140,34 @@ try {
             over8: sc.filter((x) => x > 8).length, over16: sc.filter((x) => x > 16.7).length, over33: sc.filter((x) => x > 33.3).length, over50: sc.filter((x) => x > 50).length,
             drawMedian: +pct(dr, 0.5).toFixed(0), drawP99: +pct(dr, 0.99).toFixed(0), drawWorst: +(dr[dr.length - 1] || 0).toFixed(0),
             collections: gcs, collectionsInLongFrames: gcLong, allocKBPerFrame: Math.round(allocKB / Math.max(1, allocN)), freedMB: Math.round(freedMB),
+            offFrame: { over8: r.msgLong, over16: r.msgOver16, over33: r.msgOver33, kinds: r.msg },
             programs: r.programs, stream: r.stream, over12: r.over12, avg: r.avg, heavy: r.heavy, at: r.at, endSpeed: r.speed, unstuck: r.unstuck, replaced: r.replaced, cleared: r.cleared, outs: r.outs, why: r.why, repairs: r.repairs, reached: r.reached, heapMB: r.heapMB, geometries: r.geometries, textures: r.textures, threads: r.threads,
         };
         out.legs[name] = leg; allFrames += leg.frames;
         console.log(`[drive] ${name}: ${leg.metres} m planned, ${leg.frames} frames (${leg.gameSecs} s), script median ${leg.median} p95 ${leg.p95} p99 ${leg.p99} worst ${leg.worst} ms; over 8 ms ${leg.over8}, over 16.7 ms ${leg.over16}, over 33 ms ${leg.over33}, over 50 ms ${leg.over50}; ${leg.programs} new shader programs`);
         console.log(`  draw (every ${drawEvery}th frame): median ${leg.drawMedian} p99 ${leg.drawP99} worst ${leg.drawWorst} ms; streaming longest step ${leg.stream.longestStep} ms (${leg.stream.longestKind}), over budget ${leg.stream.over}; heap ${leg.heapMB} MB, ${leg.geometries} geometries, ${leg.textures} textures; ended at ${leg.at} at ${leg.endSpeed} m/s${leg.unstuck ? `, backed out ${leg.unstuck}x, put back ${leg.replaced}x` : ''}, traffic cars cleared ${leg.cleared}, repairs ${leg.repairs}${leg.outs ? `, out of the car ${leg.outs}x (${leg.why})` : ''}`);
         if (leg.collections || leg.allocKBPerFrame) console.log(`  memory: ${leg.allocKBPerFrame} KB allocated a frame, ${leg.collections} collections (${leg.freedMB} MB freed), ${leg.collectionsInLongFrames} of the frames over 16.7 ms had a collection in them`);
+        console.log(`  outside the frame (answers of background threads, idle callbacks, timers): ${leg.offFrame.over8} over 8 ms, ${leg.offFrame.over16} over 16.7 ms, ${leg.offFrame.over33} over 33 ms`);
+        for (const k of leg.offFrame.kinds.slice(0, 7)) if (k[3] > 2) console.log(`    ${k[0]}: ${k[1]} times, ${k[2]} ms in all, worst ${k[3]} ms`);
         console.log(`  average parts: ${leg.avg}`);
         console.log(`  parts over 12 ms: ${leg.over12 || 'none'}`);
         for (const h of leg.heavy.slice(0, 8)) console.log(`  ${h.script} ms at ${h.sp} m/s${h.gc ? ` [collection, ${h.freedMB} MB]` : ''}: ${h.parts.map((p) => `${p[0]} ${p[1]}`).join(', ')}${h.note ? ' | ' + h.note : ''}`);
+    }
+    if (flag('gc')) {
+        const buf = await browser.stopTracing();
+        if (process.env.NH_TRACE) fs.writeFileSync(process.env.NH_TRACE, buf);
+        let ev = [];
+        try { const j = JSON.parse(buf.toString('utf8')); ev = j.traceEvents || j; } catch (e) { console.error('[drive] the trace could not be read: ' + e.message); }
+        // (complete events with a duration; a major collection is mostly done beside the page: what counts is what stopped it)
+        const minor = [], major = [];
+        for (const e of ev) {
+            if (e.ph !== 'X' || !e.dur) continue;
+            if (e.name === 'MinorGC' || e.name === 'V8.GC_SCAVENGER' || e.name === 'V8.GCScavenger') minor.push(e.dur / 1000);
+            else if (e.name === 'MajorGC' || e.name === 'V8.GCCompactor' || e.name === 'V8.GC_MARK_COMPACTOR' || e.name === 'V8.GCFinalizeMC' || e.name === 'V8.GCIncrementalMarkingFinalize') major.push(e.dur / 1000);
+        }
+        const sum = (a) => a.reduce((x, y) => x + y, 0), mx = (a) => a.reduce((x, y) => Math.max(x, y), 0);
+        out.gc = { minor: minor.length, minorMs: +sum(minor).toFixed(1), minorWorst: +mx(minor).toFixed(1), major: major.length, majorMs: +sum(major).toFixed(1), majorWorst: +mx(major).toFixed(1), over5: minor.concat(major).filter((x) => x > 5).length, over16: minor.concat(major).filter((x) => x > 16.7).length };
+        console.log(`[drive] collections over ${allFrames} frames: ${minor.length} small (${out.gc.minorMs} ms in all, worst ${out.gc.minorWorst} ms), ${major.length} large pauses (${out.gc.majorMs} ms in all, worst ${out.gc.majorWorst} ms); pauses over 5 ms: ${out.gc.over5}, over 16.7 ms: ${out.gc.over16}`);
     }
     if (cdp) {
         const { profile } = await cdp.send('HeapProfiler.stopSampling');
@@ -131,9 +179,27 @@ try {
             for (const ch of n.children || []) walk(ch, c);
         };
         walk(profile.head, []);
+        // the same by the part of the game it was allocated under (the frames below the loop: frame > updatePlay > the system)
+        const grp = new Map();
+        const walk2 = (n, path) => {
+            const nm = n.callFrame.functionName || '(anonymous)';
+            const p2 = path.concat(nm);
+            if (n.selfSize) {
+                const i = Math.max(p2.lastIndexOf('updatePlay'), p2.lastIndexOf('frame'), p2.indexOf('render'));
+                let k = i >= 0 ? p2.slice(i, i + 3).join(' > ') : p2.slice(1, 3).join(' > ');
+                // (the world's update is many things: two levels more)
+                if (k === 'frame > update > update') k = p2.slice(i, i + 6).join(' > ');
+                grp.set(k, (grp.get(k) || 0) + n.selfSize);
+            }
+            for (const ch of n.children || []) walk2(ch, p2);
+        };
+        walk2(profile.head, []);
+        out.allocGroups = [];
+        console.log('[drive] allocation by part (KB a frame):');
+        for (const [k, v] of [...grp.entries()].sort((a, b) => b[1] - a[1]).slice(0, 40)) { console.log(`  ${(v / allFrames / 1024).toFixed(1)}  ${k}`); out.allocGroups.push([+(v / allFrames / 1024).toFixed(1), k]); }
         console.log(`[drive] allocation: ${(total / allFrames / 1024).toFixed(0)} KB a frame over ${allFrames} frames; by the function that allocated (KB a frame):`);
         out.alloc = [];
-        for (const [k, v] of [...by.entries()].sort((a, b) => b[1] - a[1]).slice(0, 45)) { console.log(`  ${(v / allFrames / 1024).toFixed(1)}  ${k}`); out.alloc.push([+(v / allFrames / 1024).toFixed(1), k]); }
+        for (const [k, v] of [...by.entries()].sort((a, b) => b[1] - a[1]).slice(0, +arg("top", 45))) { console.log(`  ${(v / allFrames / 1024).toFixed(1)}  ${k}`); out.alloc.push([+(v / allFrames / 1024).toFixed(1), k]); }
     }
     if (flag('gate')) {
         const w = out.legs['back: warm'];
