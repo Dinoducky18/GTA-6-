@@ -221,7 +221,7 @@ The stock Real-ESRGAN weights (before fine-tuning) were sharper (detail 0.74) bu
 | --- | --- | --- |
 | 10.1 | Status | Not started: part 1 took the time. The current voices (round 18) are unchanged |
 | 10.2 | What would be needed | A multi-speaker model under about 60 MB with a permissive licence, e.g. Piper / VITS voices (MIT code; each voice's licence must be checked one by one, many are CC-BY or research-only) or Kokoro-82M (Apache 2.0, about 80-160 MB, too big without int8). The hard part is the phonemizer: Piper and Kokoro use **espeak-ng, which is GPL-3.0** and may not ship. A non-GPL path: a model that reads letters directly, or a permissively licensed English pronunciation dictionary (e.g. CMUdict, BSD-style) with a small letter-to-sound network for unknown words (Needs Discussion) |
-| 10.3 | Runtime | The same WebNN path (VITS-style decoders are convolutions; the attention parts are supported by WebNN), on the NPU; lines cached as Opus or PCM in the same app data folder |
+| 10.3 | Runtime | The same WebNN path (VITS-style decoders are convolutions; the attention parts are supported by WebNN), on the NPU; lines cached as compressed audio files in the same app data folder |
 | 10.4 | Estimate | 1-2 days: choose and check a model, export it, write the phonemizer, cache, fall back to the current voices (Needs Discussion) |
 
 ## 11.0 Open questions
