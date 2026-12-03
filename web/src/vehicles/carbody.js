@@ -95,6 +95,14 @@ function build(id, lod) {
     const S = shapeOf(id);
     const { L, xMid, fax, rax, archR, cowlX, roofX0, roofX1, rwX, twoBox } = S;
     const full = lod === 0;
+    // (round 20) the full body is lofted on a finer grid: each step round the cross-section split in FINE
+    // along a smooth curve (rounded edges and creases instead of facets), stations closer along the car and
+    // round the arches. The rules that cut panels, doors and glass read the original step (baseK), so every
+    // cut stays where it was. Its shading is baked for this grid by web/tools/bake_ao.mjs. Mini as it was.
+    const FINE = full && !MINI && P.style !== 'bus' ? 2 : 1;      // (buses are boxes: not worth it)
+    // which steps round the section are split: the lower and upper side, the shoulder and the edge to the bonnet
+    // or the glass, the rail and the roof's edge (flat glass, the floor and the roof's middle are left as they were)
+    const SEG = FINE > 1 ? FINE_SEGS : null;
     // ---------------------------------------------------------------- stations
     const xs = [];
     const add = (list, gap) => { for (const x of list) if (x >= 0 && x <= L && xs.every((q) => Math.abs(q - x) > gap)) xs.push(x); };
@@ -107,7 +115,7 @@ function build(id, lod) {
     if (P.sunroof) must.push(roofX0 + 0.16, roofX0 + 0.16 + (P.sunroof === true ? 0.72 : P.sunroof));
     if (P.glassRoof) must.push(roofX0 + 0.12, roofX1 - 0.08);
     add(must, full ? 0.012 : 0.05);
-    const na = full ? 14 : 4;
+    const na = full ? (FINE > 1 ? 18 : 14) : 4;
     for (const ax of [fax, rax]) {
         const a0 = Math.asin(Math.max(-0.95, Math.min(0, (S.sill - P.wr) / archR)));
         const arch = [];
@@ -131,13 +139,16 @@ function build(id, lod) {
     const rings = [], ghs = [], inArch = [];
     const info = [0];
     for (let i = 0; i < NS; i++) { const r = new Float32Array(NK * 2); ghs.push(S.ring(xs[i], r, info)); inArch.push(info[0]); rings.push(r); }
-    const NV = NS * RW;
+    const NKF = SEG ? SEG.rows : NK, RWF = NKF * 2 - 2;
+    const baseK = (f) => (SEG ? SEG.base[f] : f);
+    const frings = SEG ? rings.map((r) => fineRing(r, SEG)) : rings;
+    const NV = NS * RWF;
     const VP = new Float32Array(NV * 3), VB = new Float32Array(NV * 3);      // as lofted, and with the ends swept back
-    const vid = (i, k, s) => (s > 0 || k === 0 || k === NK - 1 ? i * RW + k : i * RW + NK - 1 + k);
-    for (let i = 0; i < NS; i++) for (let k = 0; k < NK; k++) for (const s of [1, -1]) {
-        if (s < 0 && (k === 0 || k === NK - 1)) continue;
-        const o = vid(i, k, s) * 3, lat = rings[i][k * 2];
-        VP[o] = VB[o] = s * lat; VP[o + 1] = VB[o + 1] = rings[i][k * 2 + 1]; VP[o + 2] = xMid - xs[i]; VB[o + 2] = xMid - S.bend(xs[i], lat);
+    const vid = (i, k, s) => (s > 0 || k === 0 || k === NKF - 1 ? i * RWF + k : i * RWF + NKF - 1 + k);
+    for (let i = 0; i < NS; i++) for (let k = 0; k < NKF; k++) for (const s of [1, -1]) {
+        if (s < 0 && (k === 0 || k === NKF - 1)) continue;
+        const o = vid(i, k, s) * 3, lat = frings[i][k * 2];
+        VP[o] = VB[o] = s * lat; VP[o + 1] = VB[o + 1] = frings[i][k * 2 + 1]; VP[o + 2] = xMid - xs[i]; VB[o + 2] = xMid - S.bend(xs[i], lat);
     }
     const warp = (px, pz) => xMid - S.bend(xMid - pz, Math.abs(px));
     const W3 = (p) => [p[0], p[1], warp(p[0], p[2])];
@@ -154,7 +165,7 @@ function build(id, lod) {
     const crease = !!P.crease, hard = !!P.hardEdge;
     const regOf = (k) => (crease && k >= K.WAIST ? 1 : 0) + (hard && k >= K.EDGE ? 2 : 0);
     // the mid body skips every other line of the ring
-    const KQ = full ? Array.from({ length: NK }, (_, k) => k) : [0, 1, 2, 4, 7, 10, 11, 14, 15, 17, 19, 21];
+    const KQ = full ? Array.from({ length: NKF }, (_, k) => k) : [0, 1, 2, 4, 7, 10, 11, 14, 15, 17, 19, 21];
     const sunX0 = roofX0 + 0.16, sunX1 = sunX0 + (P.sunroof === true ? 0.72 : P.sunroof || 0);
     const bonnetX0 = S.lipF + 0.02, bonnetX1 = cowlX - 0.04;
     for (let i = 0; i < NS - 1; i++) {
@@ -166,7 +177,7 @@ function build(id, lod) {
         for (let d = 0; d < S.doors.length; d++) if (xm > S.doors[d].x0 && xm < S.doors[d].x1) di = d;
         const atPillar = S.pillars.some((p) => Math.abs(xm - p) < 0.045);
         for (const s of [1, -1]) for (let j = 0; j < KQ.length - 1; j++) {
-            const k = KQ[j], k2 = KQ[j + 1];
+            const f = KQ[j], f2 = KQ[j + 1], k = full ? baseK(f) : f;
             if (k === 1 && arch) continue;                    // the wheel is here
             if (P.open && k >= K.GLASS && g1 > 0.001 && xm > roofX0 - gm) continue;      // an open car: no roof, no side glass
             let panel = 'shell', mat = PAINT, col = C_WHITE, pane = null, glass = false;
@@ -209,7 +220,7 @@ function build(id, lod) {
             if (mat === PAINT && P.steel) { mat = [0, 0.3, 0.95, 0]; col = [0.6, 0.61, 0.63]; }
             if (mat === PAINT && tone && k >= K.EDGE && g1 > 0.001 && xm > cowlX) { mat = [0, 0.35, 0.3, 0]; col = tone; }
             if (glass) { mat = GLASSM; col = C_GLASS; }
-            const a = vid(i, k, s), b = vid(i, k2, s), c = vid(i + 1, k, s), d = vid(i + 1, k2, s);
+            const a = vid(i, f, s), b = vid(i, f2, s), c = vid(i + 1, f, s), d = vid(i + 1, f2, s);
             quads.push(s > 0 ? { a, b: c, c: b, d, panel, mat, col, pane, glass, xm, k, s, reg: regOf(k) } : { a, b, c, d, panel, mat, col, pane, glass, xm, k, s, reg: regOf(k) });
         }
     }
@@ -276,9 +287,9 @@ function build(id, lod) {
     const capCol = MINI ? C_DARK : P.blackBumpers ? C_DARK : P.police ? [0.04, 0.045, 0.05] : P.steel ? [0.6, 0.61, 0.63] : C_WHITE;
     const capMat = MINI ? TRIM : P.blackBumpers ? TRIM : P.police ? [0, 0.28, 0.4, 0] : P.steel ? [0, 0.3, 0.95, 0] : PAINT;
     for (const [i, front] of [[0, true], [NS - 1, false]]) {
-        const r = rings[i], z = xMid - xs[i], nz = front ? 1 : -1;
+        const r = frings[i], z = xMid - xs[i], nz = front ? 1 : -1;
         const t = bk(full ? (front ? 'bumperF' : 'bumperR') : 'shell').skin;
-        for (let k = 0; k < NK - 1; k++) {
+        for (let k = 0; k < NKF - 1; k++) {
             const x0 = r[k * 2], y0 = r[k * 2 + 1], x1 = r[k * 2 + 2], y1 = r[k * 2 + 3];
             if (Math.abs(y1 - y0) < 1e-5) continue;
             const A = [-x0, y0], Bq = [x0, y0], Cq = [-x1, y1], D = [x1, y1];
@@ -321,7 +332,7 @@ function build(id, lod) {
     // the surface point on the side at height y, station x
     const latIn = (r, y) => {
         let best = -1;
-        for (let k = 1; k < NK - 1; k++) {
+        for (let k = 1, nk = r.length / 2; k < nk - 1; k++) {
             const y0 = r[k * 2 + 1], y1 = r[k * 2 + 3];
             if ((y >= y0 && y <= y1) || (y >= y1 && y <= y0)) {
                 const u = Math.abs(y1 - y0) < 1e-6 ? 0 : (y - y0) / (y1 - y0);
@@ -330,11 +341,13 @@ function build(id, lod) {
         }
         return best;
     };
-    ctx.latAt = (x, y) => { S.ring(x, tmp); return latIn(tmp, y); };
+    // (round 20: on the finer section where the full body has one, so what is laid on it sits on the rounded skin)
+    const onSkin = (r) => (SEG ? fineRing(r, SEG) : r);
+    ctx.latAt = (x, y) => { S.ring(x, tmp); return latIn(onSkin(tmp), y); };
     // how far in from an end the body first reaches (lat, y): cross-sections over the
     // first 60 cm of each end, closer together towards the tip, are worked out once
     const NT = 56, DEPTH = 0.6, tx = (i) => DEPTH * (i / NT) * (i / NT), table = { true: [], false: [] };
-    for (const front of [true, false]) for (let i = 0; i <= NT; i++) { const r = new Float32Array(NK * 2); S.ring(front ? tx(i) : L - tx(i), r); table[front].push(r); }
+    for (const front of [true, false]) for (let i = 0; i <= NT; i++) { const r = new Float32Array(NK * 2); S.ring(front ? tx(i) : L - tx(i), r); table[front].push(onSkin(r)); }
     ctx.depth = (front, lat, y) => {
         const t = table[front];
         let prev = latIn(t[0], y);
@@ -492,6 +505,40 @@ function build(id, lod) {
     out.plateAt = ctx.plateAt;
     out.points = ctx.points;
     out.moving = ctx.moving || {};       // small pieces the car turns itself: steering wheel, needles (full detail)
+    return out;
+}
+
+// ------------------------------------------------------------------ the finer cross-section (round 20)
+// A ring of NK points made NK-1 times `fine` steps: a Hermite curve through the points, its tangents
+// along the neighbours but no longer than the shorter step beside them (so it rounds a corner without
+// bulging past tight steps such as an arch lip)
+const FINE_SEGS = (() => {
+    const split = new Set([5, 6, 7, 8, 9, 10, 14, 15, 16, 17]), counts = [], base = [];
+    for (let k = 0; k < NK - 1; k++) { const c = split.has(k) ? 2 : 1; counts.push(c); for (let j = 0; j < c; j++) base.push(k); }
+    base.push(NK - 1);
+    return { counts, base, rows: base.length };
+})();
+function fineRing(r, seg) {
+    const out = new Float32Array(seg.rows * 2);
+    const P = (k) => { k = Math.max(0, Math.min(NK - 1, k)); return [r[k * 2], r[k * 2 + 1]]; };
+    const tan = (k) => {
+        const a = P(k - 1), b = P(k), c = P(k + 1);
+        let dx = c[0] - a[0], dy = c[1] - a[1]; const l = Math.hypot(dx, dy);
+        if (l < 1e-9) return [0, 0];
+        const m = Math.min(Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e9, Math.hypot(c[0] - b[0], c[1] - b[1]) || 1e9);
+        return [dx / l * m, dy / l * m];
+    };
+    let o = 0;
+    for (let k = 0; k < NK - 1; k++) {
+        const p1 = P(k), p2 = P(k + 1), t1 = tan(k), t2 = tan(k + 1), fine = seg.counts[k];
+        for (let j = 0; j < fine; j++) {
+            const t = j / fine, t2_ = t * t, t3 = t2_ * t;
+            const h1 = 2 * t3 - 3 * t2_ + 1, h2 = t3 - 2 * t2_ + t, h3 = -2 * t3 + 3 * t2_, h4 = t3 - t2_;
+            out[o++] = h1 * p1[0] + h2 * t1[0] + h3 * p2[0] + h4 * t2[0];
+            out[o++] = h1 * p1[1] + h2 * t1[1] + h3 * p2[1] + h4 * t2[1];
+        }
+    }
+    out[o++] = r[(NK - 1) * 2]; out[o++] = r[(NK - 1) * 2 + 1];
     return out;
 }
 

@@ -26,7 +26,7 @@ function workerSource() {
     const need = new Set();
     const visit = (id) => { if (need.has(id)) return; need.add(id); for (const d of mods.deps[id] || []) visit(d); };
     visit(ENTRY);
-    let src = '"use strict";\nself.__NH_CAR_WORKER = true;\nconst __m = Object.create(null);\n';
+    let src = '"use strict";\nself.__NH_CAR_WORKER = true;\nself.__NH_EDITION = ' + JSON.stringify((typeof window !== 'undefined' && window.__NH_EDITION) || 'full') + ';\nconst __m = Object.create(null);\n';      // (round 20: the worker grows bodies for this edition)
     for (const id of ['three', ...mods.order]) if (need.has(id)) src += `__m[${JSON.stringify(id)}] = (${mods.f[id].toString()})();\n`;
     return src;
 }

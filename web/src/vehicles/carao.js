@@ -11,6 +11,8 @@
 // hands it the same table, carprebuild.js). A table whose vertex counts do not match the
 // body as grown now (the generator changed since the bake) is ignored for that level.
 
+import { MINI } from '../core/edition.js';
+
 let table = null;                // id -> Uint8Array (compressed)
 const open = new Map();          // id -> [lod] -> [Uint8Array per piece] (the last few opened)
 export const aoStats = { applied: 0, mismatched: 0, models: 0 };
@@ -147,19 +149,21 @@ export function aoOfMerged(geos) {
 
 // Darken a freshly grown body's vertex colours (carbody.js buildBody). Returns true if applied.
 export function applyAo(id, lod, m) {
-    const all = lodsOf(id), lv = all && all[Math.min(2, lod)];
+    // (round 20) a fourth level, when there is one, is the Mini edition's full body (it keeps the coarser grid)
+    const all = lodsOf(id), lv = all && (lod === 0 && MINI && all[3] ? all[3] : all[Math.min(2, lod)]);
     if (!lv || !m || !m.geometry) return false;
     const geos = piecesOf(m);
     let ok = lv.length === geos.length;
     // (round 20) a piece may carry detail added after the bake at its end (userData.tailVerts): the
     // baked values cover the vertices before it, the added ones get a fixed, half-shaded value
     const extra = (g) => g.userData.tailVerts || 0;
-    for (let i = 0; i < geos.length && ok; i++) ok = lv[i].length === geos[i].attributes.position.count - extra(geos[i]);
+    // (a table baked with the detail, web/tools/bake_ao.mjs, covers every vertex: nothing to fill in)
+    for (let i = 0; i < geos.length && ok; i++) { const n = geos[i].attributes.position.count; ok = lv[i].length === n || lv[i].length === n - extra(geos[i]); }
     if (!ok) { aoStats.mismatched++; return false; }
     for (let i = 0; i < geos.length; i++) {
         let ao = lv[i];
         const col = geos[i].attributes.color;
-        if (extra(geos[i])) { const a = new Uint8Array(ao.length + extra(geos[i])); a.set(ao); a.fill(TAIL_AO, ao.length); ao = a; }
+        if (extra(geos[i]) && ao.length < geos[i].attributes.position.count) { const a = new Uint8Array(ao.length + extra(geos[i])); a.set(ao); a.fill(TAIL_AO, ao.length); ao = a; }
         if (!col) continue;
         const c = col.array;
         for (let v = 0; v < ao.length; v++) { const k = curve[ao[v]]; c[v * 3] *= k; c[v * 3 + 1] *= k; c[v * 3 + 2] *= k; }

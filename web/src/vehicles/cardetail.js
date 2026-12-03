@@ -41,9 +41,11 @@ export function addDetail(ctx) {
             if (type === 'head' && !o.r && !o.dome && h > 0.04) {
                 // a daytime-running LED strip along the lower edge of the headlamp, and a chrome inner bezel above it
                 for (const s of sides) {
-                    const r = patch(front, t, 'drl', a0 + (a1 - a0) * 0.06, a1 - (a1 - a0) * 0.06, y0 + h * 0.08, y0 + h * 0.2, { up: (o.up || 0) * 0.15, round: 0.6 }, s, { mat: LED, lift: 0.006 });
+                    // (the lamp's own shape: its rise, lean and taper, so the strip stays inside its outline)
+                    const shp = { up: o.up || 0, sx: o.sx, taper: o.taper, tin: o.tin, round: 0.5 };
+                    const r = patch(front, t, 'drl', a0 + (a1 - a0) * 0.1, a1 - (a1 - a0) * 0.1, y0 + h * 0.16, y0 + h * 0.28, shp, s, { mat: LED, lift: 0.006 });
                     ctx.lampRanges.push({ panel, start: r.start, count: r.count, kind: LAMPK.DRL, pos: ctx.W3(r.pos), front, tail: true });
-                    patch(front, t, 'chrome', a0 + (a1 - a0) * 0.04, a1 - (a1 - a0) * 0.04, y0 + h * 0.22, y0 + h * 0.27, { up: (o.up || 0) * 0.3 }, s, { lift: 0.005 });
+                    patch(front, t, 'chrome', a0 + (a1 - a0) * 0.08, a1 - (a1 - a0) * 0.08, y0 + h * 0.32, y0 + h * 0.36, { up: o.up || 0, sx: o.sx, taper: o.taper, tin: o.tin }, s, { lift: 0.005 });
                 }
             }
             if (type === 'tail' && h > 0.05) {
@@ -101,6 +103,7 @@ export function addDetail(ctx) {
 
 // The lower bumpers: lit as end faces, shaded no deeper than a sheltered panel
 export function finishBody(m) {
+    if (globalThis.__NH_BAKING) return;      // (the shading bake, web/tools/bake_ao.mjs, sees the body as grown)
     const S = m.shape;
     if (!S || !m.parts) return;
     for (const [name, front] of [['bumperF', true], ['bumperR', false]]) {
