@@ -124,7 +124,9 @@ async function main() {
             const px = w * h * dpr * dpr, cap = post.fx.pixels ? Math.sqrt(post.fx.pixels / Math.max(1, px)) : 1;
             // (game.boost: room to spare, game.js boostStep: more pixels, never more than the picture's own size, and the level's pixel budget moves with it)
             const bo = game.boost || 1;
-            post.setScale(Math.min(game.resScale * (post.fx.renderScale || 1) * bo, cap * bo));
+            // (round 20: dynamic resolution's factor on top, core/dynres.js)
+            const dr = game.dynRes && game.dynRes.on ? game.dynRes.scale : 1;
+            post.setScale(Math.min(game.resScale * (post.fx.renderScale || 1) * bo, cap * bo) * dr);
         }
         // (setting a canvas's size, even to what it is, throws its picture away: only when it changed)
         let changed = false;

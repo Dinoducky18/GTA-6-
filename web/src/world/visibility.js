@@ -31,17 +31,43 @@
 //
 // Costs (script time): drawing the picture, 0.3 to 1.5 ms when the eye has moved 3 m; a
 // test, a few hundred nanoseconds (most visible things are told so by the first cell).
+//
+// Round 20 (perf):
+//   the margin follows the speed   EPS is no longer fixed: the picture is drawn for an eye that may move
+//               this.eps metres (2 m on foot, up to 6 m in a fast car: 2 m plus 0.15 s of the eye's speed) and
+//               redrawn after three quarters of that. On foot, walls shrink by 2 m instead of 4, so houses of
+//               the suburbs (7 m and more on a side, 5 m and more high) hide what is behind them too, and
+//               small things are grown by 2 m instead of 4; at speed the picture is redrawn no more often
+//               than before.
+//   the terrain                    hills hide what is behind them. For every column of the picture the
+//               ground is walked outwards from the eye (to 1.2 km, in steps that grow with the distance) and
+//               the highest direction it surely blocks is kept for 28 distances (a horizon by distance). The
+//               ground used is the drawn terrain made smaller the same way as the walls: the lowest height of
+//               the height map round each point (over the column's width, the step and the margin; the
+//               terrain's coarse and detailed meshes never go under the lowest corner of their 16 m cell) and
+//               then the margin lower. Only chunks the terrain is drawing count; nothing where the ground
+//               is flat (a quick check of the chunks' heights), or when the eye is at the ground or under it.
+//               A thing is hidden when, column by column, the terrain's horizon or the walls cover it.
+//   hiddenFrom()                   the test for callers outside the culler's pass (the people's renderer,
+//               game/humans.js, decides before the frame): false unless the given eye is inside the margin of
+//               the picture as it is now.
 
 const TAU = Math.PI * 2;
-export const EPS = 4.0;            // metres the eye may move before the picture is redrawn (render/instcull.js redraws at 3.6)
+export const EPS = 4.0;            // metres the eye may move before the picture is redrawn: the default margin (round 20: this.eps, 2 to 6 m by speed)
+export const EPS_MIN = 2.0, EPS_MAX = 6.0;
 const COLS = 512, ROWS = 48;
 const EL0 = -1.15, EL1 = 1.25;      // elevation range of the picture (radians); outside it everything is visible
 const CW = TAU / COLS, RH = (EL1 - EL0) / ROWS;
 const BX = 8, BY = 8;               // a coarse level: the furthest depth of 8 x 8 cells
 const CB = COLS / BX, RB = ROWS / BY;
 const MAX_OCC = 320;                // walls drawn at most (the nearest, biggest)
-const MIN_SIDE = 2 * EPS + 4;       // metres: a building narrower than this on a side is no wall (it shrinks to nothing)
-const MIN_H = EPS * 2 + 4;          // and one lower than this
+const MIN_SIDE = 2 * EPS_MIN + 3;   // metres: a building narrower than this on a side is no wall (it shrinks to nothing; round 20: by the least margin)
+const MIN_H = EPS_MIN + 3;          // and one lower than this
+// (round 20) the terrain's horizon: distances it is kept for, how far the ground is walked
+const TK = 28, TD0 = 14, TDK = 1.2, TREACH = 1200, TCOLS = 256, TSLICE = 64;      // (TSLICE: terrain columns built a frame)
+const TDIST = new Float32Array(TK);
+for (let k = 0; k < TK; k++) TDIST[k] = TD0 * TDK ** k;
+const LOG_TDK = Math.log(TDK);
 // The bottom of a wall that stands on the ground (buried a little, or at the ground's height): it is not
 // shrunk but goes on down, since below a building is earth, drawn and opaque (a direction that passes under
 // the building's foot has gone into the ground before it gets there).
@@ -61,8 +87,15 @@ export class Occlusion {
         this.version = 0;               // goes up each time the picture is redrawn (the culler then rebuilds its view)
         this.minDepth = Infinity;
         this.reach = 520;               // metres: walls further than this are not drawn
-        this.stats = { draws: 0, occluders: 0, tested: 0, hidden: 0, drawMs: 0, lastDrawMs: 0, setsHidden: 0 };
+        this.stats = { draws: 0, occluders: 0, tested: 0, hidden: 0, drawMs: 0, lastDrawMs: 0, setsHidden: 0, terrainCols: 0, terrainMs: 0, terrainBuilds: 0 };
         this._t = 0; this._h = 0;
+        // (round 20) the margin by speed, the terrain's horizon
+        this.eps = EPS; this.adaptive = true; this.speed = 0; this._pt = 0; this._pp = { x: 0, y: 0, z: 0 };
+        this.terrain = true;
+        this.th = new Float32Array(TCOLS * TK).fill(-Infinity); this.thB = new Float32Array(TCOLS * TK);
+        this.tReady = false; this.tUsable = false; this.tMin = Infinity; this.tGroup = null; this.tEye = { x: 1e9, y: 0, z: 0 }; this.tEps = 0;
+        this.tb = { on: false, col: 0, x: 0, y: 0, z: 0, eps: 0, reach: 0, T: null, cols: 0, tmin: Infinity };
+        this.tCache = []; this.tCached = 0;
     }
 
     // Before the camera's pass (render/instcull.js beginView). cam: the camera (or just
@@ -76,13 +109,27 @@ export class Occlusion {
         const f = this.city.F && this.city.F.boxes;
         if (!f) { this.ready = false; return false; }
         const ver = f.mesh.instanceMatrix.version;
-        const far = Math.hypot(eye.x - this.eye.x, eye.y - this.eye.y, eye.z - this.eye.z) > EPS * 0.75;
+        // (round 20) the eye's speed, for the margin of the next picture
+        if (cam.isCamera && this.adaptive) {
+            const now = performance.now(), dt = (now - this._pt) / 1000, P = this._pp;
+            if (dt > 0.001 && dt < 1) this.speed = this.speed * 0.8 + 0.2 * Math.min(80, Math.hypot(eye.x - P.x, eye.y - P.y, eye.z - P.z) / dt);
+            this._pt = now; P.x = eye.x; P.y = eye.y; P.z = eye.z;
+        }
+        const far = Math.hypot(eye.x - this.eye.x, eye.y - this.eye.y, eye.z - this.eye.z) > this.eps * 0.75;
         let changed = false;
         if (ver !== this.srcVer) { this.gather(f); this.srcVer = ver; changed = true; }
         // a building taken out since (its interior opened, fallen): drawn again without it
         if (!changed && this.nc && f.dirty) changed = this.prune();
-        if (changed || far || moved || !this.ready) { this.draw(eye); return true; }
-        return false;
+        let drew = false;
+        if (changed || far || moved || !this.ready) {
+            if (cam.isCamera && this.adaptive) this.eps = Math.max(EPS_MIN, Math.min(EPS_MAX, EPS_MIN + this.speed * 0.15));
+            this.draw(eye); drew = true;
+        }
+        // (round 20) the terrain's horizon: a slice a frame (all of it at once for a test's eye)
+        const was = this.tUsable;
+        this.horizonStep(eye, !cam.isCamera);
+        if (this.tUsable !== was && !drew) { this.version++; drew = true; }      // (the culler's answers change with it)
+        return drew;
     }
 
     // The walls the buildings' mesh is drawing now: those of its last refresh (within its
@@ -151,9 +198,10 @@ export class Occlusion {
         order.length = 0;
         for (let i = 0; i < n; i++) {
             const k = i * 8, dx = C[k] - ex, dz = C[k + 1] - ez, d = Math.hypot(dx, dz);
-            const hw = C[k + 2] - EPS, hd = C[k + 3] - EPS;
+            const E = this.eps, hw = C[k + 2] - E, hd = C[k + 3] - E;
+            if (hw < 1 || hd < 1) continue;
             if (d - Math.hypot(C[k + 2], C[k + 3]) > this.reach) continue;
-            const top = C[k + 7] - EPS - ey;
+            const top = C[k + 7] - E - ey;
             if (top < -d * 1.2) continue;          // (far below a high eye: hides little)
             const score = Math.min(hw, hd) * Math.max(1, Math.min(C[k + 7] - Math.max(C[k + 6], -5), 60)) / Math.max(10, d * d);
             order.push(score, i);
@@ -185,9 +233,9 @@ export class Occlusion {
 
     // One wall (the candidate at offset k) into the picture. False: nothing drawn.
     wall(k, ex, ey, ez) {
-        const C = this.cands, D = this.depth;
-        const hw = C[k + 2] - EPS, hd = C[k + 3] - EPS;
-        const y0 = C[k + 6] === GROUNDED ? GROUNDED : C[k + 6] + EPS, y1 = C[k + 7] - EPS;
+        const C = this.cands, D = this.depth, E = this.eps;
+        const hw = C[k + 2] - E, hd = C[k + 3] - E;
+        const y0 = C[k + 6] === GROUNDED ? GROUNDED : C[k + 6] + E, y1 = C[k + 7] - E;
         if (hw < 1 || hd < 1 || y1 - y0 < 2) return false;
         const cx = C[k], cz = C[k + 1], c = C[k + 4], s = C[k + 5];
         // the eye in the wall's own frame (world = R(rot) local: x' = x cos + z sin, z' = -x sin + z cos)
@@ -246,11 +294,28 @@ export class Occlusion {
         return t0 <= t1 && t0 > 0 ? t0 : Infinity;
     }
 
-    // Is the sphere (x, y, z, r) surely hidden from every eye within EPS of the picture's?
+    // Is the sphere (x, y, z, r) surely hidden from every eye within this.eps of the picture's?
+    // (round 20: by the walls, or else by the terrain's horizon)
     hidden(x, y, z, r) {
         if (!this.ready) return false;
+        const T = this._sph || (this._sph = new Float64Array(4));
+        T[0] = x; T[1] = y; T[2] = z; T[3] = r;
+        return this.hiddenAt(T, 0);
+    }
+
+    // (round 20, drive) The same for a sphere kept as four numbers in an array (S[o..o+3]: x, y, z, r). The culler asks
+    // once for every instance in view; handing the four numbers over as arguments made four boxed numbers a call
+    // (about 120 KB of garbage a frame while driving). An array and an index cost nothing.
+    hiddenAt(S, o) {
+        if (!this.ready) return false;
+        const x = S[o], y = S[o + 1], z = S[o + 2], r = S[o + 3];
         this._t++;
-        const R = r + EPS, ex = this.eye.x, ey = this.eye.y, ez = this.eye.z;
+        if (this.wallsHide(x, y, z, r) || (this.tUsable && this.terrainHides(x, y, z, r))) { this._h++; return true; }
+        return false;
+    }
+
+    wallsHide(x, y, z, r) {
+        const R = r + this.eps, ex = this.eye.x, ey = this.eye.y, ez = this.eye.z;
         const dx = x - ex, dz = z - ez, dh = Math.sqrt(dx * dx + dz * dz);
         const dmin = dh - R;
         if (dmin <= 1 || dmin <= this.minDepth) return false;
@@ -266,20 +331,170 @@ export class Occlusion {
         let coarseOk = true;
         const b0 = Math.floor(r0 / BY), b1 = Math.floor(r1 / BY), q0 = Math.floor(k0 / BX), q1 = Math.floor(k1 / BX);
         for (let by = b0; by <= b1 && coarseOk; by++) for (let q = q0; q <= q1; q++) { const bx = ((q % CB) + CB) % CB; if (!(Cc[by * CB + bx] < dmin)) { coarseOk = false; break; } }
-        if (coarseOk) { this._h++; return true; }
+        if (coarseOk) return true;
         if ((k1 - k0 + 1) * (r1 - r0 + 1) > 600) return false;
         for (let row = r0; row <= r1; row++) {
             const base = row * COLS;
             for (let k = k0; k <= k1; k++) { const col = ((k % COLS) + COLS) % COLS; if (!(D[base + col] < dmin)) return false; }
         }
-        this._h++;
         return true;
+    }
+
+    // (round 20) the terrain's horizon, from its own eye and with its own margin (tEye, tEps: see horizonStep):
+    // the sphere's highest direction (its top over its nearest distance) under the horizon of every column it
+    // covers, at the largest kept distance that is not beyond it
+    terrainHides(x, y, z, r) {
+        if (this.tGroup && !this.tGroup.visible) return false;
+        const E = this.tEye, R = r + this.tEps;
+        const dx = x - E.x, dz = z - E.z, dh = Math.sqrt(dx * dx + dz * dz);
+        const dmin = dh - R;
+        if (dmin <= this.tMin) return false;
+        let kb = Math.min(TK - 1, Math.floor(Math.log(dmin / TD0) / LOG_TDK));
+        while (kb >= 0 && TDIST[kb] > dmin) kb--;
+        if (kb < 0) return false;
+        const highY = y + R - E.y, tanTop = highY / (highY > 0 ? dmin : dh + R);
+        const a = Math.atan2(dz, dx), da = Math.asin(R / dh), TW = TAU / TCOLS;
+        const k0 = Math.floor((a - da) / TW), k1 = Math.floor((a + da) / TW);
+        if (k1 - k0 >= TCOLS / 2) return false;
+        const TH = this.th;
+        for (let k = k0; k <= k1; k++) { const col = ((k % TCOLS) + TCOLS) % TCOLS; if (!(TH[col * TK + kb] >= tanTop)) return false; }
+        return true;
+    }
+
+    // (round 20) The same for a caller that decides outside the culler's pass (the people's renderer): only
+    // when the eye it decides for is inside the picture's margin (the picture was drawn for eyes within
+    // this.eps of where it was drawn; the culler keeps it so for the camera of the frame).
+    hiddenFrom(eye, x, y, z, r) {
+        if (!this.ready || !this.enabled) return false;
+        const e = this.eye, dx = eye.x - e.x, dy = eye.y - e.y, dz = eye.z - e.z;
+        if (dx * dx + dy * dy + dz * dz > this.eps * this.eps * 0.81) return false;
+        return this.hidden(x, y, z, r);
+    }
+
+    // (round 20) The terrain's horizon round an eye (see the top of the file), built a slice of columns a frame
+    // into a second array and swapped in whole when done, so it never costs more than a fraction of a
+    // millisecond in one frame. It is drawn for its own eye (tEye) and margin (tEps: the picture's margin, 3 m
+    // and a quarter of a second of the eye's speed more), so it holds for several pictures; the picture uses
+    // it while every eye its margin allows is inside the horizon's (tUsable), and a new one is begun once the
+    // eye has used up 40 % of the room. th[col * TK + k]: the tangent of the highest elevation every direction
+    // of the terrain column surely meets the shrunk ground at, within TDIST[k]. sync: the whole of it now (tests).
+    horizonStep(eye, sync = false) {
+        const B = this.tb;
+        if (!this.terrain || !this.city.terrain) { this.tReady = false; this.tUsable = false; return; }
+        // (the room left: start a new one in time)
+        if (!B.on) {
+            const E = this.tEye, d = Math.hypot(eye.x - E.x, eye.y - E.y, eye.z - E.z);
+            if (this.tReady && d + this.eps <= this.tEps - (this.tEps - this.eps) * 0.6) { this.tUsable = this.usable(); return; }
+            if (!this.horizonBegin(eye, sync)) { this.tUsable = this.tReady && this.usable(); return; }
+        }
+        const t0 = performance.now();
+        const n = sync ? TCOLS : TSLICE;
+        for (let i = 0; i < n && B.col < TCOLS; i++) this.horizonCol(B.col++);
+        this.stats.terrainMs += performance.now() - t0;
+        if (B.col >= TCOLS) {
+            // swap in
+            const t = this.th; this.th = this.thB; this.thB = t;
+            this.tEye.x = B.x; this.tEye.y = B.y; this.tEye.z = B.z; this.tEps = B.eps;
+            this.tMin = B.tmin; this.tReady = B.cols > 0; B.on = false;
+            this.stats.terrainCols = B.cols; this.stats.terrainBuilds++;
+        }
+        this.tUsable = this.tReady && this.usable();
+    }
+    usable() {
+        const E = this.tEye, P = this.eye;
+        return Math.hypot(P.x - E.x, P.y - E.y, P.z - E.z) + this.eps <= this.tEps;
+    }
+    // a new horizon for the eye: false when there is no ground worth it (the build is then not begun)
+    horizonBegin(eye, sync) {
+        const T = this.city.terrain, B = this.tb;
+        if (!T || !T.grid || !T.plan || !T.plan.hm || !T.wd) { this.tReady = false; return false; }
+        this.tGroup = T.group || null;
+        if (T.group && !T.group.visible) return false;
+        const ex = eye.x, ey = eye.y, ez = eye.z, plan = T.plan;
+        const g0 = plan.heightAt ? plan.heightAt(ex, ez) : -Infinity;
+        if (!(ey > g0 + 0.5)) { this.tReady = false; return false; }      // (at the ground or under it: nothing)
+        const reach = Math.min(TREACH, (T.seenReach || 0) - 300);
+        if (reach < 100) { this.tReady = false; return false; }
+        const eps = sync ? this.eps : Math.min(14, this.eps + 3 + this.speed * 0.25);
+        // a quick look at the chunks within reach: ground that rises no more than a few metres over the eye's own
+        // hides nothing worth the walk
+        const W = T.wd, span = W.chunk * W.cell;
+        const ci0 = Math.max(0, Math.floor((ex - reach - W.x0) / span)), ci1 = Math.min(T.gcx - 1, Math.floor((ex + reach - W.x0) / span));
+        const cj0 = Math.max(0, Math.floor((ez - reach - W.z0) / span)), cj1 = Math.min(T.gcz - 1, Math.floor((ez + reach - W.z0) / span));
+        let hi = -Infinity;
+        for (let cj = cj0; cj <= cj1; cj++) for (let ci = ci0; ci <= ci1; ci++) { const c = T.grid[cj * T.gcx + ci]; if (c && c.maxH > hi) hi = c.maxH; }
+        if (hi - eps < Math.min(ey, g0 + 2) + 4) { this.tReady = false; this.stats.terrainCols = 0; return false; }
+        B.on = true; B.col = 0; B.x = ex; B.y = ey; B.z = ez; B.eps = eps; B.reach = reach; B.T = T; B.cols = 0; B.tmin = Infinity;
+        return true;
+    }
+    horizonCol(col) {
+        const B = this.tb, T = B.T, TH = this.thB, E = B.eps, ex = B.x, ey = B.y, ez = B.z;
+        const TW = TAU / TCOLS, cw2 = Math.sin(TW / 2) * 1.02;
+        const az = (col + 0.5) * TW, ca = Math.cos(az), sa = Math.sin(az);
+        let best = -Infinity, kb = 0, any = false;
+        const o = col * TK;
+        for (let s = 2 * E + 2; s < B.reach;) {
+            const st = Math.max(8, s * 0.08), e = s + st, um = s + st * 0.5;
+            while (kb < TK && TDIST[kb] < e) TH[o + kb++] = best;
+            const L = this.groundMin(T, ex + ca * um, ez + sa * um, e * cw2 + st * 0.5 + E) - E;
+            if (L > -1e8) {
+                const thr = (L - ey) / (L >= ey ? s : e);
+                if (thr > best) { best = thr; if (!any && thr > -0.6) { any = true; if (e < B.tmin) B.tmin = e; } }
+            }
+            s = e;
+        }
+        while (kb < TK) TH[o + kb++] = best;
+        if (any) B.cols++;
+    }
+
+    // The lowest height of the drawn terrain within hs metres (a square) of (x, z); -Infinity where a chunk is
+    // not drawn. The height map's lowest corner of every 16 m cell (and of every 64 m cell, for the wide
+    // squares far out), kept per 256 m chunk once worked out.
+    groundMin(T, x, z, hs) {
+        const W = T.wd, coarse = hs > 24, cs = W.cell * (coarse ? 16 : 4);
+        const per = coarse ? W.chunk >> 4 : W.chunk >> 2, base = coarse ? (W.chunk >> 2) * (W.chunk >> 2) : 0;
+        const I0 = Math.floor((x - hs - W.x0) / cs), I1 = Math.floor((x + hs - W.x0) / cs);
+        const J0 = Math.floor((z - hs - W.z0) / cs), J1 = Math.floor((z + hs - W.z0) / cs);
+        if (I0 < 0 || J0 < 0) return -Infinity;
+        let m = Infinity;
+        for (let J = J0; J <= J1; J++) {
+            const cj = Math.floor(J / per);
+            if (cj >= T.gcz) return -Infinity;
+            for (let I = I0; I <= I1; I++) {
+                const ci = Math.floor(I / per);
+                if (ci >= T.gcx) return -Infinity;
+                const key = cj * T.gcx + ci, c = T.grid[key];
+                if (!c || !((c.near && c.near.visible) || (c.far && c.far.visible))) return -Infinity;
+                const mins = this.tCache[key] || this.chunkMins(T, c, key);
+                const v = mins[base + (J - cj * per) * per + (I - ci * per)];
+                if (v < m) m = v;
+            }
+        }
+        return m;
+    }
+    chunkMins(T, c, key) {
+        if (this.tCached > 600) { this.tCache.length = 0; this.tCached = 0; }
+        const W = T.wd, per = W.chunk >> 2, hm = T.plan.hm, NX = W.nx, NZ = W.nz, p4 = per >> 2;
+        const a = new Float32Array(per * per + p4 * p4).fill(Infinity);
+        for (let b = 0; b < per; b++) for (let q = 0; q < per; q++) {
+            let m = Infinity;
+            const i0 = c.i0 + q * 4, j0 = c.j0 + b * 4;
+            for (let j = j0; j <= j0 + 4; j++) {
+                const jj = Math.min(NZ - 1, j) * NX;
+                for (let i = i0; i <= i0 + 4; i++) { const h = hm[jj + Math.min(NX - 1, i)]; if (h < m) m = h; }
+            }
+            a[b * per + q] = m;
+            const o = per * per + (b >> 2) * p4 + (q >> 2);
+            if (m < a[o]) a[o] = m;
+        }
+        this.tCache[key] = a; this.tCached++;
+        return a;
     }
 
     // After a view was built: the counts of that build (for the tests).
     endBuild() { this.stats.tested = this._t; this.stats.hidden = this._h; this._t = 0; this._h = 0; }
 
-    report() { const s = this.stats; return { ready: this.ready, occluders: s.occluders, candidates: this.nc, tested: s.tested, hidden: s.hidden, setsHidden: s.setsHidden, smallHidden: s.smallHidden || 0, draws: s.draws, lastDrawMs: +s.lastDrawMs.toFixed(2), meanDrawMs: s.draws ? +(s.drawMs / s.draws).toFixed(2) : 0 }; }
+    report() { const s = this.stats; return { ready: this.ready, eps: +this.eps.toFixed(2), terrain: this.tUsable ? s.terrainCols : 0, terrainBuilds: s.terrainBuilds, terrainMsPerBuild: s.terrainBuilds ? +(s.terrainMs / s.terrainBuilds).toFixed(2) : 0, occluders: s.occluders, candidates: this.nc, tested: s.tested, hidden: s.hidden, setsHidden: s.setsHidden, smallHidden: s.smallHidden || 0, draws: s.draws, lastDrawMs: +s.lastDrawMs.toFixed(2), meanDrawMs: s.draws ? +(s.drawMs / s.draws).toFixed(2) : 0 }; }
 }
 
 // The directions the camera sees on the ground, as a wedge round its heading: for the

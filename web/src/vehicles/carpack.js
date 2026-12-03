@@ -32,6 +32,20 @@ export function indexed(g) {
     return out;
 }
 
+// Round 20 (drive): which of a body's first n vertices are one point (the key: the position in millimetres), for
+// the normals of bent metal (Car.smoothNormals). Worked out where the body is grown (the worker), not in the frame
+// of a car's first crash, where it was 20 to 30 ms. Returns { weld: Int32Array(n), count }.
+export function weldOf(pos, n) {
+    const map = new Map(), w = new Int32Array(n);
+    for (let i = 0; i < n; i++) {
+        const key = ((Math.round(pos[i * 3] * 1000) + 32768) * 65536 + (Math.round(pos[i * 3 + 1] * 1000) + 32768)) * 65536 + (Math.round(pos[i * 3 + 2] * 1000) + 32768);
+        let id = map.get(key);
+        if (id === undefined) { id = map.size; map.set(key, id); }
+        w[i] = id;
+    }
+    return { weld: w, count: map.size };
+}
+
 function sphereOf(g) {
     if (!g.boundingSphere) g.computeBoundingSphere();
     const s = g.boundingSphere;
@@ -46,11 +60,16 @@ export function packModel(m, whole) {
         const attrs = {};
         for (const [k, a] of Object.entries(g.attributes)) { attrs[k] = { array: a.array, itemSize: a.itemSize }; transfer.push(a.array.buffer); }
         const e = { attrs, index: g.index ? g.index.array : null, skinVerts: g.userData.skinVerts, sphere: sphereOf(g) };
+        // (round 20: a panel's welding goes with it, like the shell's: carparts.js smoothSkin found it missing at the
+        // first crash of a model and worked it out there, for every panel, in one frame: 20 to 55 ms)
+        if (m.lod === 0 && g.userData.skinVerts && !g.index) { const wd = weldOf(g.attributes.position.array, g.userData.skinVerts); e.weld = wd.weld; e.weldCount = wd.count; transfer.push(wd.weld.buffer); }
         if (g.index) transfer.push(g.index.array.buffer);
         geos.push(e);
         return geos.length - 1;
     };
     const data = { id: m.id, lod: m.lod, xMid: m.xMid, bodyVerts: m.bodyVerts, panes: m.panes, lamps: m.lamps, wheels: m.wheels, extraWheels: m.extraWheels, lights: m.lights, seats: m.seats, steer: m.steer, engineAt: m.engineAt, exhaustAt: m.exhaustAt, bonnetCam: m.bonnetCam, eyeCam: m.eyeCam, plateAt: m.plateAt, points: m.points };
+    // (round 20: the full body's welding goes with it)
+    if (m.lod === 0 && m.bodyVerts && m.geometry && !m.bodyWeld) { const wd = weldOf(m.geometry.attributes.position.array, m.bodyVerts); data.bodyWeld = wd.weld; data.bodyWeldCount = wd.count; transfer.push(wd.weld.buffer); }
     data.geometry = G(m.geometry); data.glass = G(m.glass);
     data.parts = {};
     for (const [name, p] of Object.entries(m.parts || {})) { const { geometry, glass, ...rest } = p; data.parts[name] = { ...rest, geometry: G(geometry), glass: G(glass) }; }
@@ -68,6 +87,7 @@ export function unpackModel(data) {
         for (const [k, a] of Object.entries(e.attrs)) g.setAttribute(k, new THREE.BufferAttribute(a.array, a.itemSize));
         if (e.index) g.setIndex(new THREE.BufferAttribute(e.index, 1));
         if (e.skinVerts !== undefined) g.userData.skinVerts = e.skinVerts;
+        if (e.weld) { g.userData.weld = e.weld; g.userData.weldN = new Float32Array(e.weldCount * 3); }
         g.boundingSphere = new THREE.Sphere(new THREE.Vector3(e.sphere[0], e.sphere[1], e.sphere[2]), e.sphere[3]);
         return g;
     });

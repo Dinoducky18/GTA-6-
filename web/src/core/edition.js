@@ -15,7 +15,8 @@
 //              upscale and sharpen, 30 frames a second, few cars and people, no workers but the car bodies',
 //              simple lit materials (POTATO), no crash physics (no dents, parts, debris, glass, wall damage)
 
-export const EDITION = (typeof window !== 'undefined' && window.__NH_EDITION) || 'full';
+// (round 20: a worker made from the game's modules has no window; carprebuild.js sets self.__NH_EDITION there)
+export const EDITION = (typeof window !== 'undefined' && window.__NH_EDITION) || (typeof self !== 'undefined' && self.__NH_EDITION) || 'full';
 export const MINI = EDITION === 'mini';
 // (round 15) "Potato" drawing: the Mini edition is for Intel UHD 6xx laptops and Chromebooks, so it always
 // draws the cheapest way: simple lit materials (render/potato.js), no post-processing passes (the scene is

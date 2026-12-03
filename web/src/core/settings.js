@@ -7,7 +7,7 @@
 // pixels for a difference few can see at this distance from the screen. The scene itself
 // is drawn below that (PASSES renderScale and pixels) and scaled up by the last pass.
 // (round 9: the shares of render/taa.js UPSCALE, kept here too so that this file imports nothing)
-export const UPSCALE_SHARE = { off: 0, quality: 0.77, balanced: 0.67, performance: 0.5, hq: 0.67, native: 1 };
+export const UPSCALE_SHARE = { off: 0, quality: 0.77, balanced: 0.67, performance: 0.5, ultraperf: 0.33, hq: 0.67, native: 1 };      // (round 20: Ultra Performance)
 // (round 19) the upscaling choices that run the temporal resolve's higher-quality mode (render/taa.js: lock on thin
 // detail, disocclusion by depth and by motion, Lanczos-style reconstruction, a stronger final sharpen)
 export const UPSCALE_HQ = { hq: true, native: true };
@@ -129,6 +129,7 @@ export const BUDGET = {
 
 export const DEFAULTS = {
     quality: 'high',
+    aiTex: 'on',           // round 20: AI texture enhancement (src/assets/aiupscale): 'on' | 'off'
     resScale: 1.0,
     shadows: true,
     drawDistance: 1400,
@@ -140,6 +141,8 @@ export const DEFAULTS = {
     voices: 0.9,           // Voices volume: spoken lines (people, police, missions, the DJs)
     sfxVolume: 1,          // (round 11) Effects volume: engines, guns, crashes, people (audio.js)
     ambienceVolume: 1,     // (round 11) Ambience volume: the place's beds and the crowd's murmur
+    background: 'pause',   // (round 20) the window on screen but not in use: 'pause' (paused, a frame five times a second) or 'run' (keeps running); hidden, the game always stops (core/background.js)
+    bgMusic: false,        // (round 20) a music link keeps playing while the game is in the background
     audioBuffer: 'stable', // (round 18) the sound's output buffer: low (about 10 ms), stable (about 60 ms), extra (the browser's playback size); audio/audio.js
     sensitivity: 1.0,
     weather: 'auto',       // 'auto' is Dynamic (the simulation), or one kind held everywhere (world/weather/sim.js KIND_IDS)
@@ -170,6 +173,9 @@ export const DEFAULTS = {
     fpsCap: 'auto',        // the frame rate: 'auto' (the highest even rate the device holds), 60, 45, 30, or 0 for every refresh
     fpv: 2,                // (settings saved before the frame rate's Automatic are looked at once: loadSettings)
     showFps: true,         // the frame counter in the corner of the screen (game.js)
+    dynRes: 'auto',        // (round 20) dynamic resolution (core/dynres.js): 'auto' (on at Very low to Medium, at High and up once the cap is missed) | 'on' | 'off'
+    perfGraph: false,      // (round 20) the frame-time graph (ui/framegraph.js; F3 shows and hides it)
+    drv: 1,                // (round 20) settings saved before the one Dynamic resolution setting are looked at once (loadSettings)
     autoAim: true,         // pulling the trigger also aims down the sights (or the scope)
     autosave: 1,           // minutes between automatic saves (0: off; 1, 2, 5, 10)
     uiAnim: true,          // menu and HUD animation (the system's "reduce motion" switches it off too)
@@ -299,6 +305,10 @@ export function loadSettings() {
     // Automatic once, which is 60 wherever the device holds it and an even 30 where it does not)
     if (saved && !saved.fpv) { if (saved.fpsCap === 60 || saved.fpsCap === undefined) out.fpsCap = 'auto'; out.fpv = 2; }
     if (out.fpsCap !== 'auto' && !(typeof out.fpsCap === 'number' && out.fpsCap >= 0)) out.fpsCap = 'auto';
+    // (round 20: one setting for the picture's size, Dynamic resolution; settings saved with the older "Automatic resolution"
+    // switched off keep a fixed size: Dynamic resolution Off, once. From then on autoRes follows dynRes: core/dynres.js)
+    if (saved && !saved.drv) { if (saved.autoRes === false && saved.dynRes === undefined) out.dynRes = 'off'; out.drv = 1; }
+    if (out.dynRes !== 'auto' && out.dynRes !== 'on' && out.dynRes !== 'off') out.dynRes = 'auto';
     if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') miniSettings(out);
     return out;
 }

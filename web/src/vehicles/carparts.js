@@ -141,7 +141,7 @@ export function attachParts(car) {
 function addCalipers(car) {
     const S = car.spec;
     const P = car.profile || {};
-    const colour = P.caliper ?? (P.tier === 'Supercar' || P.cls === 'muscle' ? (P.tier === 'Supercar' && P.price > 100000 ? 0xd8a010 : 0xb01414) : 0x3a3c40);
+    const colour = P.caliper ?? (P.tier === 'Supercar' || P.cls === 'muscle' ? (P.tier === 'Supercar' && P.price > 100000 ? 0xd8a010 : 0xb01414) : 0x8a8d92);      // (round 20: bare cast calipers, seen behind the spokes)
     car.wheelMeshes.forEach((wm, i) => {
         if (wm.pivot.userData.cal) return;
         const w = car.model.wheels[i];

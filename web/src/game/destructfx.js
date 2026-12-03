@@ -179,6 +179,13 @@ export class DestructFx {
             this.flames.add(x + Math.cos(a) * Math.cos(e) * d, y + Math.sin(e) * d, z + Math.sin(a) * Math.cos(e) * d, r * (0.5 + Math.random() * 0.5), 0.5 + Math.random() * 0.5, 1.0, 0.7, 0.25, 0.9, r * 1.2, 2.5, Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8);
         }
         this.dust(x, y + r * 0.3, z, r * 0.9, Math.round(4 + r * 0.6), 0.8);
+        // (round 20) a thick column of dark smoke that rises and spreads for several seconds after the flash (from the
+        // same pool: no new draw call; the pool's size by level keeps the cost)
+        const m = Math.round(3 + r * 0.7);
+        for (let i = 0; i < m; i++) {
+            const g = 0.1 + Math.random() * 0.07, a = Math.random() * 6.28, d = Math.random() * r * 0.35;
+            this.smoke.add(x + Math.cos(a) * d, y + r * (0.4 + Math.random() * 0.6), z + Math.sin(a) * d, r * (0.8 + Math.random() * 0.6), 5 + Math.random() * 4, g * 1.1, g, g * 0.9, 0.62, r * 0.7, 1.6 + Math.random() * 2.2, (Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 1.4);
+        }
         this.flash = Math.max(this.flash, Math.min(1, r / 8));
         this.lightPos.set(x, y + 1.5, z);
     }

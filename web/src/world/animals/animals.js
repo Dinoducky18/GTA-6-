@@ -494,8 +494,16 @@ export class Animals {
                 this.cands.set(pl.ch.key, list);
                 // what lives there and is about now comes at once (the nearest first)
                 list.sort((a, b) => ((a.home.x - P.x) ** 2 + (a.home.z - P.z) ** 2) - ((b.home.x - P.x) ** 2 + (b.home.z - P.z) ** 2));
-                for (const c of list) this.review(c, P);
+                // (round 20, drive: a few of them a frame, within a millisecond, not the whole chunk's animals in the
+                // frame its plan was done: that frame was 11 to 30 ms on a drive into the country)
+                const q = this.reviewQ || (this.reviewQ = []);
+                for (const c of list) { c._ck = pl.ch.key; q.push(c); }
             }
+        }
+        if (this.reviewQ && this.reviewQ.length) {
+            const t = performance.now();
+            let n = 0;
+            while (this.reviewQ.length && n < 6 && (n < 1 || performance.now() - t < 1)) { const c = this.reviewQ.shift(); if (this.cands.get(c._ck)) this.review(c, P); n++; }      // (not of a chunk that has gone meanwhile)
         }
         lap('plan');
         // bring candidates to life, or let them go, as the hour and the weather say (a few a frame)
@@ -528,7 +536,10 @@ export class Animals {
             const m0 = g.members[0];
             const gx = m0 ? m0.x : g.cx, gz = m0 ? m0.z : g.cz;
             g.d2 = (gx - cam.x) ** 2 + (gz - cam.z) ** 2;
-            const every = g.d2 < 70 * 70 ? 1 : g.d2 < 160 * 160 ? 2 : g.d2 < 320 * 320 ? 4 : 8;
+            let every = g.d2 < 70 * 70 ? 1 : g.d2 < 140 * 140 ? 2 : g.d2 < 260 * 260 ? 4 : 8;      // (round 20: the far steps a little nearer)
+            // (round 20) a group nobody can see (out of the picture, and not right by the camera) thinks a quarter as often:
+            // it goes on living, a little more coarsely, until the camera turns its way
+            if (every < 4 && g.d2 > 20 * 20 && m0 && !this.inView(gx, m0.y + 1, gz, 14)) every = 4;
             g.acc += dt;
             if ((f + i) % every !== 0) continue;
             const gdt = Math.min(0.5, g.acc);

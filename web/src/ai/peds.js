@@ -1,6 +1,17 @@
 // Pedestrians: they walk the pavements, turn corners, wait for the green man and cross
 // at the zebras, stop to chat, jump out of the way of a car that comes at them, run
 // from crashes, horns and police chases, and get up again after being knocked over.
+//
+// ROUND 20 (AI): faster and better.
+//   - someone near the player is moved every frame; further off every second or fourth frame, with the time of the
+//     frames missed (ai/tuning.js AI.tiers). Anyone near a fast car, in a mission or fighting is moved every frame;
+//   - the cars that endanger people are matched to the people near them through the frame's spatial hash
+//     (ai/director.js): a walker nowhere near a fast car no longer looks at every one of them;
+//   - walkers step aside for each other and for people standing on the pavement;
+//   - danger (a shot, a blast, a crash): those near run, a share of those further off duck where they are and then
+//     hurry on; fear wears off. Somebody running looks ahead for a wall and turns along it instead of into it;
+//   - a car driven on the pavement is got out of the way of, at any speed; nobody steps onto a crossing in front of a
+//     car that is coming.
 
 import * as THREE from 'three';
 import { makeCrowd, setLook, lookDirty, randomLook } from '../game/characters.js';
@@ -8,6 +19,7 @@ import { ROAD_BY_ID, D, DISTRICTS } from '../world/plan.js';
 import { circleVs } from '../world/collision.js';
 import { clamp, wrapAngle } from '../core/rng.js';
 import { MINI, MINI_CAPS } from '../core/edition.js';
+import { AI } from './tuning.js';
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const hit = { nx: 0, nz: 0, depth: 0 };
@@ -18,6 +30,7 @@ const KIND_DENSITY = { midtown: 0.85, blocks: 0.8, foundry: 0.25, suburb: 0.4, v
     deco: 1, towers: 0.95, civic: 0.8, marina: 0.35, port: 0.25, airport: 0.4 };
 
 const PEDS_MAX = { low: 40, medium: 70, high: 110, ultra: 160 };
+const NO_THREATS = [];
 
 export class Peds {
     constructor(game) {
@@ -41,6 +54,8 @@ export class Peds {
         this.zero = new THREE.Matrix4().makeScale(0, 0, 0);
         for (let i = 0; i < this.cap; i++) this.mesh.setMatrixAt(i, this.zero);
         this.mesh.count = 0;
+        this.tick = 0; this.sdt = 0.016;
+        this.counts = { ducked: 0, fled: 0, sidesteps: 0, dives: 0, turned: 0 };
     }
 
     setQuality(name) { this.max = MINI ? MINI_CAPS.peds : PEDS_MAX[name] || 80; }     // (the Mini edition: about 20 people at most)
@@ -86,7 +101,24 @@ export class Peds {
         const look = randomLook(this.lookRng);
         setLook(this.mesh, slot, look);
         lookDirty(this.mesh);
-        const p = { slot, e, side, t, dir, x: 0, y: 0, z: 0, yaw: 0, speed: 1.0 + Math.random() * 0.6, phase: Math.random() * 6, mode: 'walk', timer: 0, look, down: 0, vx: 0, vz: 0, wave: 0, cross: null, idle: 0 };
+        // ROUND 20 (garbage): everybody is ONE shape. Every field a person on the street ever has is here, in this order,
+        // the fields other systems keep on a person included (a witness, a shopkeeper, a dog's owner, a mission's man): a
+        // field added later gives the engine a second shape for "a person", and then every fraction read from or written
+        // to anybody makes a new number on the heap. The crossing a person is making is one object, filled again.
+        const p = {
+            slot, e, side, t, dir, x: 0, y: 0, z: 0, yaw: 0, speed: 1.0 + Math.random() * 0.6, phase: Math.random() * 6, mode: 'walk', timer: 0, look, down: 0, vx: 0, vz: 0, wave: 0, cross: null, idle: 0, cur: 0,
+            // (round 20) the time waiting for its turn, the frame a fast car was near, the sidestep, fear and its after-effects
+            lag: 0, hot: -1, d2: 0, off: 0, offTo: 0, avT: Math.random() * 0.25, fear: 0, hurry: 0, duckT: 0, lookT: 0, gone: false,
+            // being hit, hurt and frightened; the way back to the pavement; the pavement's height where it was last read
+            hp: undefined, limp: false, pool: false, fx: 0, fz: 0, cower: false, re: null, rside: 1, rt: 0, gx: 1e9, gz: 1e9,
+            crossing: { node: null, arm: 0, tx: 0, tz: 0, e: null, side: 1, t: 0, dir: 1 },
+            // other systems' own (crime/, game/encounters.js, game/events/, game/jobkit.js, game/deaths.js, world/animals/,
+            // game/weather/, game/social/, game/ordnance.js, audio/life.js)
+            mission: undefined, fair: undefined, fighting: undefined, witness: undefined, calling: undefined, keeper: undefined, keeperOfJob: undefined, nature: undefined, wallet: undefined,
+            cowed: undefined, cowT: undefined, coverCower: undefined, mugged: undefined, picked: undefined, gunman: undefined, told: undefined, finder: undefined,
+            dog: undefined, dogChecked: undefined, umbrella: undefined, lookExtra: undefined, wading: undefined, stun: undefined, stunned: undefined, coughed: undefined,
+            social: undefined, streamer: undefined, filming: undefined, hitBy: undefined, death: undefined, nhStep: undefined, faceYaw: undefined, slow: undefined, pose: undefined, wx: undefined, nhPanner: undefined, nhKey: undefined, nhEngine: undefined,
+        };
         this.pave(e, side, t, p);
         p.y = this.world.groundAt(p.x, p.z, 50);
         this.list.push(p);
@@ -101,7 +133,7 @@ export class Peds {
             if (!nr || ROAD_BY_ID[nr.edge.cls].walk <= 0) continue;
             const d = this.plan.district(x, z);
             if (Math.random() > (DENSITY[d] ?? (DISTRICTS[d] && KIND_DENSITY[DISTRICTS[d].kind]) ?? 0.2)) continue;
-            const [i0, i1] = this.insets(nr.edge);
+            const i0 = this.inset0(nr.edge), i1 = this.inset1(nr.edge);
             if (i1 - i0 < 4) continue;
             const t = i0 + Math.random() * (i1 - i0);
             const p = this.spawnAt(nr.edge, Math.random() < 0.5 ? 1 : -1, t, Math.random() < 0.5 ? 1 : -1);
@@ -123,6 +155,7 @@ export class Peds {
 
     remove(i) {
         const p = this.list[i];
+        p.gone = true;
         this.mesh.setMatrixAt(p.slot, this.zero);
         this.free.push(p.slot);
         this.list.splice(i, 1);
@@ -130,8 +163,9 @@ export class Peds {
 
     flee(p, fx, fz, secs) {
         if (p.mode === 'down' || p.mode === 'dead' || p.mode === 'stagger') return;
+        if (p.duckT > 0) { p.duckT = 0; p.cower = false; }
         p.mode = 'flee';
-        p.timer = secs;
+        p.timer = secs; p.lookT = 0; p.off = 0; p.offTo = 0; p.re = null;
         const dx = p.x - fx, dz = p.z - fz;
         const l = Math.hypot(dx, dz) || 1;
         // (someone who has been shot limps away)
@@ -166,12 +200,46 @@ export class Peds {
         p.vx = fx * 3; p.vz = fz * 3; p.yaw = Math.atan2(-fx, -fz); p.wave = 0; p.cross = null;
     }
 
+    // Something frightening at pos, felt r metres off (a shot, a blast, a crash, a car taken). Round 20: those near
+    // run; of those further off a share duck where they are for a few seconds and then hurry on, unless it happens
+    // again, when they run too. (People a mission, a shop or a crime is about run as they always did.)
     scare(pos, r) {
-        for (const p of this.list) if ((p.x - pos.x) ** 2 + (p.z - pos.z) ** 2 < r * r) this.flee(p, pos.x, pos.z, 4 + Math.random() * 4);
+        const PD = AI.peds, r2 = r * r, run2 = Math.max(PD.panicR, r * 0.45) ** 2;
+        const ai = this.game.ai;
+        // (the frame's spatial hash for a small radius; everybody for a big one)
+        const k = ai && r <= 40 ? ai.pedsNear(pos.x, pos.z, r) : -1, near = ai ? ai.near : null, ref = ai ? ai.pedRef : null;
+        const n = k >= 0 ? k : this.list.length;
+        for (let i = 0; i < n; i++) {
+            const p = k >= 0 ? ref[near[i]] : this.list[i];
+            if (p.gone) continue;
+            const d2 = (p.x - pos.x) ** 2 + (p.z - pos.z) ** 2;
+            if (d2 >= r2) continue;
+            p.fear = Math.min(3, (p.fear || 0) + 1);
+            const plain = !p.mission && !p.keeper && !p.witness && !p.fighting && !p.cowed && !p.fair && !p.limp;
+            const calmWalker = p.mode === 'walk' || p.mode === 'idle' || p.mode === 'wait';
+            if (plain && calmWalker && !p.cower && d2 > run2 && p.fear < 2 && ((p.slot * 0.618) % 1) < PD.duckShare) this.duck(p, PD.duckMin + Math.random() * (PD.duckMax - PD.duckMin), pos.x, pos.z);
+            else if (!(p.duckT > 0 && p.fear < 2)) { this.flee(p, pos.x, pos.z, 4 + Math.random() * 4); this.counts.fled++; }
+        }
+    }
+
+    // Down where they are, arms over the head (game/people.js plays it for p.cower), for so many seconds.
+    duck(p, secs, fx, fz) {
+        p.cower = true; p.duckT = secs; p.cross = null;
+        p.mode = 'idle'; p.idle = secs + 0.4; p.cur = 0; p.fx = fx; p.fz = fz;
+        this.counts.ducked++;
     }
 
     forNear(x, z, r, fn) {
         const r2 = r * r;
+        // (round 20: through the frame's spatial hash when the radius is small)
+        const ai = this.game.ai;
+        if (ai && r <= 40 && ai.pedRef.length) {
+            const k = ai.pedsNear(x, z, r), ref = ai.pedRef, near = this._near || (this._near = new Int32Array(256));
+            const m = Math.min(k, near.length);
+            for (let i = 0; i < m; i++) near[i] = ai.near[i];           // (fn may ask the hash itself)
+            for (let i = 0; i < m; i++) { const p = ref[near[i]]; if (!p.gone && p.mode !== 'down' && p.mode !== 'dead' && (p.x - x) ** 2 + (p.z - z) ** 2 < r2) fn(p); }
+            return;
+        }
         for (const p of this.list) if (p.mode !== 'down' && p.mode !== 'dead' && (p.x - x) ** 2 + (p.z - z) ** 2 < r2) fn(p);
     }
 
@@ -181,8 +249,9 @@ export class Peds {
         const want = this.target();
         this.spawnTimer -= dt;
         if (this.list.length < want && this.spawnTimer <= 0) {
-            this.spawnTimer = 0.06;
-            const n = Math.min(5, want - this.list.length);
+            // (round 20, drive: two every thirtieth of a second, not five every sixteenth: the same people a second, in smaller steps)
+            this.spawnTimer = 0.03;
+            const n = Math.min(2, want - this.list.length);
             for (let k = 0; k < n; k++) this.spawnAround(P);
         }
         game.camera.getWorldDirection(_p);
@@ -190,7 +259,7 @@ export class Peds {
         let dead = 0;
         for (let i = this.list.length - 1; i >= 0; i--) {
             const p = this.list[i];
-            const d2 = (p.x - P.x) ** 2 + (p.z - P.z) ** 2;
+            const d2 = p.d2 = (p.x - P.x) ** 2 + (p.z - P.z) ** 2;
             // (someone an activity is about, p.mission: a bounty, a robber, is kept further out)
             if (p.mission ? d2 > 900 * 900 : d2 > 175 * 175 || (this.list.length > want + 10 && d2 > 120 * 120)) { this.remove(i); continue; }
             // the dead are cleared away when out of sight (and never more than a dozen lie about)
@@ -204,12 +273,50 @@ export class Peds {
         // danger from fast vehicles (one list, filled again each frame)
         const threats = this.threats || (this.threats = []);
         threats.length = 0;
-        for (const v of game.vehicles) if (v.speed > 6) threats.push(v);
-        for (const p of this.list) this.step(p, dt, threats, game);
+        const PD = AI.peds, TR = AI.tiers, tick = ++this.tick, ai = game.ai, vs = game.vehicles;
+        for (let k = 0; k < vs.length; k++) {
+            const v = vs[k];
+            // (round 20) a car on the pavement is a danger at a crawl too
+            const onWalk = v.speed > PD.carOnWalkSpeed && this.offRoad(v, game);
+            v._onWalk = onWalk;
+            if (v.speed > 6 || onWalk) {
+                threats.push(v);
+                // the people near it are looked at this frame, whatever their turn
+                const g = v.group.position, kn = ai.pedsNear(g.x, g.z, 22), near = ai.near, ref = ai.pedRef;
+                for (let i = 0; i < kn; i++) ref[near[i]].hot = tick;
+            }
+        }
+        // (round 20) each in turn by distance, with the time of the frames missed
+        const n2 = TR.pedNear * TR.pedNear, m2 = TR.pedMid * TR.pedMid, e1 = TR.pedMidEvery, e2 = TR.pedFarEvery, list = this.list;
+        const camX = game.camera.position.x, camZ = game.camera.position.z;
+        for (let i = 0; i < list.length; i++) {
+            const p = list[i];
+            p.lag += dt;
+            const hot = p.hot === tick;
+            // (someone behind the camera and not right by it is not drawn, game/people.js: moved as the middle distance is)
+            let nearNow = p.d2 < n2;
+            if (nearNow && p.d2 > 64) { const cx = p.x - camX, cz = p.z - camZ; if (cx * camFx + cz * camFz < -0.25 * Math.sqrt(cx * cx + cz * cz)) nearNow = false; }
+            if (!(nearNow || hot || p.mission || p.fighting || p.witness) && (tick + p.slot) % (p.d2 < m2 ? e1 : e2) !== 0) continue;
+            const ldt = p.lag; p.lag = 0;
+            this.sdt = ldt;          // (the step's time, left here: a fraction handed over for everybody is garbage)
+            this.step(p, hot ? threats : NO_THREATS, game);
+        }
         this.draw();
     }
 
-    step(p, dt, threats, game) {
+    // (round 20) is this moving car off the carriageway (on the pavement, a square, a lawn)? Looked up a few times a second.
+    offRoad(v, game) {
+        const now = game.realTime;
+        if (v._orAt !== undefined && now - v._orAt < 0.3) return v._or;
+        v._orAt = now;
+        if (v.type && v.type !== 'car' && v.type !== 'bike') return (v._or = false);
+        const g = v.group.position, nr = this.plan.nearestRoad(g.x, g.z, 40);
+        v._or = !!nr && nr.dist > ROAD_BY_ID[nr.edge.cls].width / 2 + 0.2 && nr.dist < ROAD_BY_ID[nr.edge.cls].width / 2 + ROAD_BY_ID[nr.edge.cls].walk + 6;
+        return v._or;
+    }
+
+    step(p, threats, game) {
+        const dt = this.sdt;
         if (p.mode === 'dead') {
             // fallen: slides to a stop and lies there
             p.timer += dt;
@@ -243,12 +350,16 @@ export class Peds {
             const vx = v.vel.x / sp, vz = v.vel.z / sp;
             const ahead = dx * vx + dz * vz;
             const lat = Math.abs(-dx * vz + dz * vx);
-            if (p.mode !== 'down' && ahead > 0 && ahead < sp * 1.4 && lat < 2.6) {
+            // (round 20: a car on the pavement is got out of the way of sooner and from further to the side)
+            const onWalk = v._onWalk;
+            if (p.mode !== 'down' && ahead > 0 && ahead < Math.max(sp * 1.4, onWalk ? AI.peds.carOnWalk : 0) && lat < (onWalk ? 3.4 : 2.6)) {
                 // jump to the side away from the car's path
                 const side = (-dx * vz + dz * vx) > 0 ? 1 : -1;
-                p.mode = 'flee'; p.timer = 2.5;
+                if (p.mode !== 'flee') this.counts.dives++;
+                if (p.duckT > 0) { p.duckT = 0; p.cower = false; }
+                p.mode = 'flee'; p.timer = 2.5; p.lookT = 0.6; p.off = 0; p.offTo = 0;
                 p.vx = -vz * side * 6.5 + vx * 1.5; p.vz = vx * side * 6.5 + vz * 1.5;
-                p.wave = 1;
+                p.wave = 1; p.fear = Math.min(3, (p.fear || 0) + 1);
             }
             if (p.mode !== 'down' && Math.abs(ahead) < (v.hl || 2.3) + 0.2 && lat < (v.hw || 1) + 0.25 && Math.abs(p.y - g.y) < 2.5) {
                 // knocked down
@@ -269,6 +380,23 @@ export class Peds {
         }
         if (p.mode === 'flee') {
             p.timer -= dt;
+            // (round 20) a runner looks ahead: a wall in the way, and he turns along it to the clearer side
+            p.lookT -= dt;
+            if (p.lookT <= 0 && p.d2 < 95 * 95) {
+                p.lookT = 0.45;
+                const sp = Math.hypot(p.vx, p.vz);
+                if (sp > 1) {
+                    const L = AI.peds.fleeLook, cols = this.world.colliders, ux = p.vx / sp, uz = p.vz / sp, y = p.y + 1;
+                    if (cols.raycast(p.x, y, p.z, p.x + ux * L, y, p.z + uz * L, 1.2) < 1) {
+                        // (60 degrees to either side: the one that goes further)
+                        const c = 0.5, sn = 0.866;
+                        const lx = ux * c + uz * sn, lz = uz * c - ux * sn, rx = ux * c - uz * sn, rz = uz * c + ux * sn;
+                        const fl = cols.raycast(p.x, y, p.z, p.x + lx * L, y, p.z + lz * L, 1.2), fr = cols.raycast(p.x, y, p.z, p.x + rx * L, y, p.z + rz * L, 1.2);
+                        if (fl >= fr) { p.vx = lx * sp; p.vz = lz * sp; } else { p.vx = rx * sp; p.vz = rz * sp; }
+                        this.counts.turned++;
+                    }
+                }
+            }
             p.x += p.vx * dt; p.z += p.vz * dt;
             p.yaw = Math.atan2(p.vx, p.vz);
             // (a limp: slow, and the steps come unevenly)
@@ -276,29 +404,39 @@ export class Peds {
             this.collide(p);
             this.ground(p);
             p.cur = p.limp ? 1.6 : 5.5;
-            if (p.timer <= 0) { p.mode = 'return'; p.wave = 0; }
+            if (p.timer <= 0) { p.mode = 'return'; p.re = null; p.wave = 0; p.hurry = AI.peds.calm; }
             return;
         }
         if (p.mode === 'return') {
-            const nr = this.plan.nearestRoad(p.x, p.z, 80);
-            if (!nr || ROAD_BY_ID[nr.edge.cls].walk <= 0) { p.mode = 'idle'; p.idle = 30; return; }
-            const e = nr.edge;
-            const A = this.plan.nodes[e.a], B = this.plan.nodes[e.b];
-            const dxE = (B.x - A.x) / e.len, dzE = (B.z - A.z) / e.len;
-            const side = (-(p.x - A.x) * dzE + (p.z - A.z) * dxE) > 0 ? 1 : -1;
-            const [i0, i1] = this.insets(e);
-            const t = clamp(nr.t * e.len, i0 + 0.5, i1 - 0.5);
+            // (round 20: the place on the pavement to go back to is found once, not every frame)
+            if (p.re === undefined || p.re === null) {
+                const nr = this.plan.nearestRoad(p.x, p.z, 80);
+                if (!nr || ROAD_BY_ID[nr.edge.cls].walk <= 0) { p.mode = 'idle'; p.idle = 30; return; }
+                const e = nr.edge;
+                const A = this.plan.nodes[e.a], B = this.plan.nodes[e.b];
+                const dxE = (B.x - A.x) / e.len, dzE = (B.z - A.z) / e.len;
+                p.re = e; p.rside = (-(p.x - A.x) * dzE + (p.z - A.z) * dxE) > 0 ? 1 : -1;
+                p.rt = clamp(nr.t * e.len, this.inset0(e) + 0.5, this.inset1(e) - 0.5);
+            }
+            const e = p.re, side = p.rside, t = p.rt;
             const tgt = this.pave(e, side, t, this.tgt || (this.tgt = { x: 0, z: 0 }));
             const dx = tgt.x - p.x, dz = tgt.z - p.z, d = Math.hypot(dx, dz);
-            if (d < 0.6) { p.mode = 'walk'; p.e = e; p.side = side; p.t = t; p.dir = Math.random() < 0.5 ? 1 : -1; return; }
-            p.x += dx / d * 1.6 * dt; p.z += dz / d * 1.6 * dt;
-            p.yaw = Math.atan2(dx, dz); p.phase += dt * 7; p.cur = 1.6;
+            if (d < 0.6) { p.mode = 'walk'; p.e = e; p.side = side; p.t = t; p.dir = Math.random() < 0.5 ? 1 : -1; p.re = null; return; }
+            // (round 20: still shaken, back to the pavement at a brisk walk)
+            const rs = p.hurry > 0 && !p.limp ? 2.4 : 1.6, st = Math.min(d, rs * dt);
+            p.x += dx / d * st; p.z += dz / d * st;
+            p.yaw = Math.atan2(dx, dz); p.phase += dt * 7 * (rs / 1.6); p.cur = rs;
             this.ground(p);
             return;
         }
         if (p.mode === 'idle') {
             p.idle -= dt;
             p.cur = 0;
+            // (round 20) ducking from a danger: up again when it has been quiet, and on in a hurry (or away, if it came again)
+            if (p.duckT > 0) {
+                p.duckT -= dt;
+                if (p.duckT <= 0) { p.cower = false; p.idle = 0; if (p.fear >= 2) { this.flee(p, p.fx, p.fz, 4); return; } p.hurry = AI.peds.calm; }
+            }
             if (p.idle <= 0) p.mode = 'walk';
             return;
         }
@@ -319,9 +457,13 @@ export class Peds {
         }
         // walking along a pavement
         const i0 = this.inset0(p.e), i1 = this.inset1(p.e);
-        p.t += p.dir * p.speed * dt;
-        p.cur = p.speed;
-        p.phase += dt * 7 * (p.speed / 1.3);
+        // (round 20) fear wears off; while it lasts the walk is a hurried one
+        let speed = p.speed;
+        if (p.fear > 0) p.fear = Math.max(0, p.fear - dt / AI.peds.calm);
+        if (p.hurry > 0) { p.hurry -= dt; if (!p.limp) speed = Math.max(speed, 2.3); }
+        p.t += p.dir * speed * dt;
+        p.cur = speed;
+        p.phase += dt * 7 * (speed / 1.3);
         const end = p.dir > 0 ? i1 : i0;
         if ((p.dir > 0 && p.t >= end) || (p.dir < 0 && p.t <= end)) {
             p.t = end;
@@ -330,73 +472,131 @@ export class Peds {
         if (p.mode === 'walk') {
             const ox = p.x, oz = p.z;
             this.pave(p.e, p.side, p.t, p);
+            // (round 20) a step aside for whoever is coming the other way or standing in the way, and back
+            if (p.d2 < 95 * 95) { p.avT -= dt; if (p.avT <= 0) { p.avT = 0.25; this.avoid(p); } } else p.offTo = 0;
+            if (p.off || p.offTo) {
+                const st = AI.peds.avoidSpeed * dt;
+                p.off = Math.abs(p.offTo - p.off) <= st ? p.offTo : p.off + Math.sign(p.offTo - p.off) * st;
+                const e = p.e, A = this.plan.nodes[e.a], B = this.plan.nodes[e.b];
+                const wx = (B.x - A.x) / e.len * p.dir, wz = (B.z - A.z) / e.len * p.dir;
+                p.x -= wz * p.off; p.z += wx * p.off;          // (to the walker's right: (-wz, wx))
+            }
             const dx = p.x - ox, dz = p.z - oz;
             if (dx * dx + dz * dz > 1e-6) p.yaw = Math.atan2(dx, dz);
-            this.ground(p);
+            // (round 20) the height of the pavement is read again when a walker has gone a third of a metre (every step
+            // near the player): a pavement does not change height faster than that shows
+            if (p.d2 < 625 || p.gx === undefined || Math.abs(p.x - p.gx) + Math.abs(p.z - p.gz) > 0.33) { this.ground(p); p.gx = p.x; p.gz = p.z; }
         }
-        if (Math.random() < dt * 0.01) { p.mode = 'idle'; p.idle = 3 + Math.random() * 8; }
+        if (p.hurry <= 0 && Math.random() < dt * 0.01) { p.mode = 'idle'; p.idle = 3 + Math.random() * 8; }
     }
 
     canCross(n, arm) {
+        const d = DIRS[arm];
+        const cx = n.x + d[0] * 8, cz = n.z + d[1] * 8;
+        // (round 20) never in front of a car that is coming, green man or not: the player's, a patrol car in a chase
+        const vs = this.game.vehicles;
+        for (let k = 0; k < vs.length; k++) { const v = vs[k]; if (v.speed > 3) { const g = v.group.position; if ((g.x - cx) ** 2 + (g.z - cz) ** 2 < 16 * 16) return false; } }
         if (n.signal) return this.net.walk(n, arm);
-        // look both ways: no traffic close on that arm
-        const tr = this.game.traffic;
-        if (!tr) return true;
-        const [ax, az] = DIRS[arm];
-        const cx = n.x + ax * 8, cz = n.z + az * 8;
-        for (const a of tr.agents) if ((a.x - cx) ** 2 + (a.z - cz) ** 2 < 18 * 18 && a.v > 1) return false;
+        // look both ways: no traffic close on that arm (round 20: the cars near through the frame's spatial hash)
+        const ai = this.game.ai;
+        if (!ai || !this.game.traffic) return true;
+        const k = ai.carsNear(cx, cz, 18), near = ai.near, ref = ai.carRef;
+        for (let i = 0; i < k; i++) { const a = ref[near[i]]; if (a.tick >= 0 && a.v > 1 && (a.x - cx) ** 2 + (a.z - cz) ** 2 < 18 * 18) return false; }
         return true;
     }
 
+    // (round 20) Someone in a walker's way within a couple of metres: coming the other way on the same pavement, or
+    // standing there. Each steps to his own right (when the one in the way stands to the right, to the left), by at most
+    // what the pavement's width allows.
+    avoid(p) {
+        const PD = AI.peds, ai = this.game.ai;
+        const e = p.e, A = this.plan.nodes[e.a], B = this.plan.nodes[e.b];
+        const wx = (B.x - A.x) / e.len * p.dir, wz = (B.z - A.z) / e.len * p.dir;
+        const k = ai.pedsNear(p.x, p.z, PD.avoidRange), near = ai.near, ref = ai.pedRef, R2 = PD.avoidRange * PD.avoidRange;
+        let to = 0;
+        for (let i = 0; i < k; i++) {
+            const q = ref[near[i]];
+            if (q === p || q.gone) continue;
+            const walking = q.mode === 'walk';
+            if (!walking && q.mode !== 'idle' && q.mode !== 'wait') continue;
+            const dx = q.x - p.x, dz = q.z - p.z;
+            if (dx * dx + dz * dz > R2) continue;
+            const ahead = dx * wx + dz * wz;
+            if (ahead < 0.15) continue;
+            // (someone walking the same way is followed or passed without fuss)
+            if (walking && (q.e !== e || q.dir === p.dir)) continue;
+            const lat = -dx * wz + dz * wx;          // (to this walker's right when positive)
+            if (Math.abs(lat) > 0.75) continue;
+            to = !walking && lat > 0.15 ? -PD.avoidShift : PD.avoidShift;
+            break;
+        }
+        if (to) {
+            const room = Math.max(0, ROAD_BY_ID[e.cls].walk * 0.5 - 0.3);
+            to = Math.max(-room, Math.min(room, to));
+            if (to && !p.offTo) this.counts.sidesteps++;
+        }
+        p.offTo = to;
+    }
+
     // Arrived at a corner of the junction at the end of the pavement: choose what next.
+    // (round 20: nothing is made here: the choices are numbers, the place found is left in this.pk, and the crossing
+    // is the person's own object, filled again)
     atCorner(p) {
         const e = p.e;
         const N = this.plan.nodes[p.dir > 0 ? e.b : e.a];
         const kIn = this.net.armOf(N, e.id);
         const qx = Math.sign(p.x - N.x) || 1, qz = Math.sign(p.z - N.z) || 1;
-        const opts = [];
         const perp = kIn === 1 || kIn === 3 ? (qz < 0 ? 0 : 2) : (qx > 0 ? 1 : 3);
         // 1. turn the corner onto the perpendicular street
-        const ePerp = N.arms[perp] >= 0 ? this.plan.edges[N.arms[perp]] : null;
-        if (ePerp && ROAD_BY_ID[ePerp.cls].walk > 0) opts.push({ kind: 'turn', e: ePerp });
+        let ePerp = N.arms[perp] >= 0 ? this.plan.edges[N.arms[perp]] : null;
+        if (ePerp && !(ROAD_BY_ID[ePerp.cls].walk > 0)) ePerp = null;
         // 2. cross the perpendicular street and carry straight on
         const kStraight = (kIn + 2) % 4;
-        const eStr = N.arms[kStraight] >= 0 ? this.plan.edges[N.arms[kStraight]] : null;
-        if (eStr && ROAD_BY_ID[eStr.cls].walk > 0) opts.push({ kind: ePerp ? 'crossPerp' : 'walkOn', e: eStr });
+        let eStr = N.arms[kStraight] >= 0 ? this.plan.edges[N.arms[kStraight]] : null;
+        if (eStr && !(ROAD_BY_ID[eStr.cls].walk > 0)) eStr = null;
         // 3. cross the street just walked along and go back on the other side
-        opts.push({ kind: 'crossBack', e });
-        let o = opts[Math.floor(Math.random() * opts.length)];
-        if (opts.length > 1 && o.kind === 'crossBack' && Math.random() < 0.5) o = opts[0];
-        const pick = (edge, wantQx, wantQz) => {
-            // side and travel direction on edge so that the pavement passes corner (wantQx, wantQz) of N and leads away from it
-            const away = edge.a === N.id ? 1 : -1;
-            const [i0, i1] = this.insets(edge);
-            const t = away > 0 ? i0 : i1;
-            let best = null;
-            for (const side of [-1, 1]) {
-                const q = this.pave(edge, side, t, { x: 0, z: 0 });
-                const sx = Math.sign(q.x - N.x) || 1, sz = Math.sign(q.z - N.z) || 1;
-                if (sx === wantQx && sz === wantQz) best = { side, t, dir: away, x: q.x, z: q.z };
-            }
-            if (!best) { const q = this.pave(edge, 1, t, { x: 0, z: 0 }); best = { side: 1, t, dir: away, x: q.x, z: q.z }; }
-            return best;
-        };
-        if (o.kind === 'turn' || o.kind === 'walkOn') {
-            const b = pick(o.e, qx, qz);
-            p.e = o.e; p.side = b.side; p.t = b.t; p.dir = b.dir;
+        // the choices, in the old order: turn (0), across and on / on (1), back across (2)
+        const nOpts = (ePerp ? 1 : 0) + (eStr ? 1 : 0) + 1;
+        let pick = Math.floor(Math.random() * nOpts);
+        if (nOpts > 1 && pick === nOpts - 1 && Math.random() < 0.5) pick = 0;
+        // (which choice that is)
+        let kind = 2;
+        if (ePerp && pick === 0) kind = 0; else if (eStr && pick === (ePerp ? 1 : 0)) kind = 1;
+        const pk = this.pk || (this.pk = { side: 1, t: 0, dir: 1, x: 0, z: 0 });
+        if (kind === 0 || (kind === 1 && !ePerp)) {
+            const edge = kind === 0 ? ePerp : eStr;
+            this.pickSide(edge, N, qx, qz, pk);
+            p.e = edge; p.side = pk.side; p.t = pk.t; p.dir = pk.dir;
             return;
         }
-        let tqx = qx, tqz = qz, armCrossed;
-        if (o.kind === 'crossPerp') {
-            armCrossed = perp;
+        let tqx = qx, tqz = qz, armCrossed, edge;
+        if (kind === 1) {
+            armCrossed = perp; edge = eStr;
             if (perp === 0 || perp === 2) tqx = -qx; else tqz = -qz;
         } else {
-            armCrossed = kIn;
+            armCrossed = kIn; edge = e;
             if (kIn === 1 || kIn === 3) tqz = -qz; else tqx = -qx;
         }
-        const b = pick(o.e, tqx, tqz);
-        p.cross = { node: N, arm: armCrossed, tx: b.x, tz: b.z, e: o.e, side: b.side, t: b.t, dir: b.dir };
+        this.pickSide(edge, N, tqx, tqz, pk);
+        const c = p.crossing;
+        c.node = N; c.arm = armCrossed; c.tx = pk.x; c.tz = pk.z; c.e = edge; c.side = pk.side; c.t = pk.t; c.dir = pk.dir;
+        p.cross = c;
         p.mode = this.canCross(N, armCrossed) ? 'cross' : 'wait';
+    }
+    // side and travel direction on edge so that the pavement passes corner (wantQx, wantQz) of N and leads away from it (into out)
+    pickSide(edge, N, wantQx, wantQz, out) {
+        const away = edge.a === N.id ? 1 : -1;
+        const t = away > 0 ? this.inset0(edge) : this.inset1(edge);
+        const q = this.pq || (this.pq = { x: 0, z: 0 });
+        let found = false;
+        for (let side = -1; side <= 1; side += 2) {
+            this.pave(edge, side, t, q);
+            const sx = Math.sign(q.x - N.x) || 1, sz = Math.sign(q.z - N.z) || 1;
+            if (sx === wantQx && sz === wantQz) { out.side = side; out.x = q.x; out.z = q.z; found = true; }
+        }
+        if (!found) { this.pave(edge, 1, t, q); out.side = 1; out.x = q.x; out.z = q.z; }
+        out.t = t; out.dir = away;
+        return out;
     }
 
     collide(p) {

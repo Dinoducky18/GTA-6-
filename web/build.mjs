@@ -48,6 +48,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
@@ -248,6 +249,7 @@ function linkOrCopy(from, to) {
     fs.mkdirSync(path.dirname(to), { recursive: true });
     try { fs.rmSync(to, { force: true }); fs.linkSync(from, to); } catch (e) { fs.copyFileSync(from, to); }
 }
+const sha10 = (buf) => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 10);
 function assetBlocks(lite, size, hd = false) {
     const indexFile = path.join(WEB, 'assets', size, 'index.json');
     if (lite) return { html: '', count: 0, bytes: 0 };
@@ -272,12 +274,13 @@ function assetBlocks(lite, size, hd = false) {
         if (hd) {
             const b = fs.statSync(p).size;
             linkOrCopy(p, path.join(DIST, 'hd', 'assets', 'core', f.name));
-            files.push({ name: f.name, url: `assets/core/${encodeURIComponent(f.name)}`, bytes: b });
+            // (h: the start of the file's SHA-256, the AI texture cache's key of its source: src/assets/aiupscale)
+            files.push({ name: f.name, url: `assets/core/${encodeURIComponent(f.name)}`, bytes: b, h: sha10(fs.readFileSync(p)) });
             bytes += b;
             return;
         }
         const buf = fs.readFileSync(p);
-        files.push({ name: f.name, id: `nha${i}`, bytes: buf.length });
+        files.push({ name: f.name, id: `nha${i}`, bytes: buf.length, h: sha10(buf) });
         parts.push(`<script type="application/octet-stream" id="nha${i}">${buf.toString('base64')}</script>`);
         bytes += buf.length; since += buf.length;
         if (since > 3 << 20) { since = 0; parts.push(`<script>window.__NH_read&&__NH_read(${(bytes / total).toFixed(3)})</script>`); }
@@ -297,7 +300,8 @@ function hdPack() {
     fs.rmSync(out, { recursive: true, force: true });
     let bytes = 0, count = 0;
     const textures = [];
-    for (const t of index.textures) {
+    // (--hd-ai, round 20: the 2048 px texture files stay out; the AI enhancer makes them on the player's computer)
+    for (const t of process.argv.includes('--hd-ai') ? [] : index.textures) {
         const maps = [['col', t.col], ['nor', t.nor], ['ar', t.ar >= 1024 ? t.ar : 0]];
         let ok = true;
         for (const [k, res] of maps) {
@@ -325,14 +329,42 @@ function hdPack() {
     const json = JSON.stringify({ base: 'assets/hd/', textures, models }).replace(/</g, '\\u003c');
     return { html: `<script type="application/json" id="nh-hdpack">${json}</script>\n`, bytes, count, textures: textures.length, models: models.length };
 }
+// Round 20 (sbs-r20-npu): the AI texture enhancer (src/assets/aiupscale) in the Full and HD editions: the network's
+// weights (web/vendor/aiupscale/sr2x-tex.srw, about 2.4 MB) and a small description; HD with --hd-ai also gets the
+// colour sources made for it (web/assets/aisrc/<id>_col.webp, 1024 px, web/tools/aiupscale/make_aisrc.py) as files
+// beside the page. --no-ai leaves it all out.
+function aiBlocks(edition, hasAssets) {
+    const wfile = path.join(WEB, 'vendor', 'aiupscale', 'sr2x-tex.srw');
+    if (!hasAssets || !['full', 'hd'].includes(edition) || process.argv.includes('--no-ai') || !fs.existsSync(wfile)) return { html: '', bytes: 0 };
+    const w = fs.readFileSync(wfile);
+    const n = w.readUInt32LE(4);
+    const wm = JSON.parse(w.subarray(8, 8 + n).toString('utf8'));
+    const meta = { name: wm.name, licence: wm.licence, source: wm.source, sources: {} };
+    let srcBytes = 0;
+    const sdir = path.join(WEB, 'assets', 'aisrc');
+    if (edition === 'hd' && process.argv.includes('--hd-ai') && fs.existsSync(sdir)) {
+        const out = path.join(DIST, 'hd', 'assets', 'aisrc');
+        fs.rmSync(out, { recursive: true, force: true });
+        for (const f of fs.readdirSync(sdir).sort()) {
+            const m = f.match(/^(.+)_col\.webp$/);
+            if (!m) continue;
+            const b = fs.readFileSync(path.join(sdir, f));
+            linkOrCopy(path.join(sdir, f), path.join(out, f));
+            meta.sources[m[1]] = { name: f, url: `assets/aisrc/${encodeURIComponent(f)}`, h: sha10(b) };
+            srcBytes += b.length;
+        }
+    }
+    const json = JSON.stringify(meta).replace(/</g, '\\u003c');
+    return { html: `<script type="application/json" id="nh-ai">${json}</script>\n<script type="application/octet-stream" id="nh-ai-weights">${w.toString('base64')}</script>\n`, bytes: w.length, sources: Object.keys(meta.sources).length, srcBytes };
+}
 // ---- end of asset embedding ----
 
 // The decoders (web/vendor/CODECS.md): embedded only when the build's assets need them
 // (.ktx2 textures: the Basis transcoder; Draco- or meshopt-compressed models as the
 // asset index says), or all of them with --codecs. Inert base64 blocks like the assets;
 // the game runs them in a worker (src/assets/codecs.js).
-function codecBlocks(indexFile, force) {
-    const want = { basis: force, draco: force, meshopt: force };
+function codecBlocks(indexFile, force, ai = false) {
+    const want = { basis: force, draco: force, meshopt: force, aienc: ai };
     if (fs.existsSync(indexFile)) {
         const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
         if ((index.files || []).some((f) => /\.ktx2$/i.test(f.name || f.file || ''))) want.basis = true;
@@ -343,6 +375,8 @@ function codecBlocks(indexFile, force) {
     if (want.basis) files.push(['basis_transcoder.js', path.join(V, 'basis', 'basis_transcoder.js')], ['basis_transcoder.wasm', path.join(V, 'basis', 'basis_transcoder.wasm')]);
     if (want.draco) files.push(['draco_wasm_wrapper.js', path.join(V, 'draco', 'draco_wasm_wrapper.js')], ['draco_decoder.wasm', path.join(V, 'draco', 'draco_decoder.wasm')]);
     if (want.meshopt) files.push(['meshopt_decoder.js', path.join(V, 'meshopt', 'meshopt_decoder.module.js')]);
+    // (round 20: the Basis Universal encoder, for the AI texture enhancer's KTX2 copies: src/assets/aiupscale)
+    if (want.aienc) files.push(['basis_encoder.js', path.join(V, 'basis', 'basis_encoder.js')], ['basis_encoder.wasm', path.join(V, 'basis', 'basis_encoder.wasm')]);
     if (!files.length) return { html: '', bytes: 0, names: [] };
     let html = `<script type="application/json" id="nh-codecs">${JSON.stringify(want)}</script>\n`, bytes = 0;
     for (const [name, file] of files) {
@@ -463,14 +497,16 @@ async function main() {
     const oldFile = path.join(DIST, `NeonHarbor${suffix}.html`);
     // written in pieces: the whole page would be a string of over 100 MB
     const fd = fs.openSync(outFile, 'w');
-    const codecs = lite ? { html: '', bytes: 0, names: [] } : codecBlocks(path.join(WEB, 'assets', size, 'index.json'), process.argv.includes('--codecs'));
+    const ai = aiBlocks(edition, assets.count > 0);
+    if (ai.bytes) console.log(`embedding the AI texture enhancer: weights ${(ai.bytes / 1048576).toFixed(2)} MB${ai.sources ? `, ${ai.sources} colour sources beside the page (${(ai.srcBytes / 1048576).toFixed(1)} MB)` : ''}`);
+    const codecs = lite ? { html: '', bytes: 0, names: [] } : codecBlocks(path.join(WEB, 'assets', size, 'index.json'), process.argv.includes('--codecs'), !!ai.bytes);
     if (codecs.names.length) console.log(`embedding decoders: ${codecs.names.join(', ')} (${(codecs.bytes / 1024).toFixed(0)} KB before base64)`);
     const people = peopleBlocks(lite || light);
     const bkit = buildingKit();
     if (bkit.bytes) console.log(`embedding the building kit (${(bkit.bytes / 1024).toFixed(0)} KB)`);
     // (the Mini edition has no Miami quarter: its map data stays out of the file)
     const miami = mini ? { html: '', bytes: 0 } : miamiBlock();
-    fs.writeSync(fd, head); fs.writeSync(fd, miami.html); fs.writeSync(fd, codecs.html); fs.writeSync(fd, assets.html); fs.writeSync(fd, hdp.html); fs.writeSync(fd, people.html); fs.writeSync(fd, bkit.html); fs.writeSync(fd, tail);
+    fs.writeSync(fd, head); fs.writeSync(fd, miami.html); fs.writeSync(fd, codecs.html); fs.writeSync(fd, ai.html); fs.writeSync(fd, assets.html); fs.writeSync(fd, hdp.html); fs.writeSync(fd, people.html); fs.writeSync(fd, bkit.html); fs.writeSync(fd, tail);
     fs.closeSync(fd);
     fs.copyFileSync(outFile, oldFile);
     const mb = (fs.statSync(outFile).size / 1048576).toFixed(2);

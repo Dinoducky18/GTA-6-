@@ -13,7 +13,7 @@
 
 import * as THREE from 'three';
 import { FigurePool, P } from './figure.js';
-import { Animator, ANIM_EVENTS, ONE_SHOT, IDLE_VARIANTS, DANCES, COWERS, FIGHT_STRIKES } from './poses.js';
+import { Animator, ANIM_EVENTS, ONE_SHOT, IDLE_VARIANTS, DANCES, COWERS, FIGHT_STRIKES, TALKS, noteInterest, interestNear } from './poses.js';
 import { pickLook, rosterLook } from './humanroster.js';
 import { Ragdolls, carBox, placeForGetUp, installGetUp } from './ragdolls.js';
 import { D, DISTRICTS } from '../world/plan.js';
@@ -32,7 +32,7 @@ const copLook = () => ({ skin: 0xc68c64, shirt: 0x1c2a4a, pants: 0x141c30, hair:
 // (the districts of the counties and the newer parts of the city, by their kind)
 const KIND_WHERE = { midtown: 'downtown', blocks: '', foundry: 'industry', suburb: 'hills', village: 'old', golf: 'hills', town: 'old', farm: 'forest', forest: 'forest', woods: 'forest', quarry: 'industry', docks: 'harbor', villas: 'hills', ridge: 'forest' };
 // (round 10) the arguments of the newer clips, made once: none, and the two flee runs (poses.js, anim.move's clip)
-const NOARG = {}, FLEE_FLAIL = { clip: 'fleeFlail' }, FLEE_LOOK = { clip: 'fleeLook' };
+const NOARG = {}, FLEE_FLAIL = { clip: 'fleeFlail' }, FLEE_LOOK = { clip: 'fleeLook' }, FLEE_CROUCH = { clip: 'crouchRun' };
 const WHERE = { [D.DOWNTOWN]: 'downtown', [D.BOARDWALK]: 'beach', [D.OLD_QUARTER]: 'old', [D.HARBORSIDE]: 'harbor', [D.RUSTBELT]: 'industry', [D.SUNSET_HILLS]: 'hills', [D.AIRFIELD]: 'airfield', [D.PINE_RIDGE]: 'forest' };
 
 
@@ -259,6 +259,7 @@ export class People {
     // ------------------------------------------------------------------ every frame
     update(dt, game) {
         this.time += dt;
+        if (!this.hooked) this.hookInterest(game);
         this.rags.begin();
         this.ragBoxes(game);
         const sky = game.world.sky, w = game.world.weather;
@@ -622,7 +623,7 @@ export class People {
                 effort = 1;
             } else if (p.mode === 'flee') {
                 // (round 10) a fifth flee with the arms flung about, a fifth looking back over the shoulder (poses.js)
-                an.move(Math.max(4.6, p.cur || 5.5), adt, true, 0.12, e.habit < 0.2 ? FLEE_FLAIL : e.habit < 0.4 ? FLEE_LOOK : null);
+                an.move(Math.max(4.6, p.cur || 5.5), adt, true, 0.12, e.habit < 0.2 ? FLEE_FLAIL : e.habit < 0.4 ? FLEE_LOOK : e.habit < 0.5 ? FLEE_CROUCH : null);      // (round 20: a tenth run bent double)
                 an.playUpperBody(p.wave ? 'panic' : null);
                 effort = 1;
             } else if (p.mode === 'idle' || p.mode === 'wait') {
@@ -644,7 +645,7 @@ export class People {
             if (talking) {
                 const pp = game.playerPos();
                 if (p.mode !== 'walk') { const want = Math.atan2(pp.x - p.x, pp.z - p.z); let dy = want - fig.yaw; dy -= Math.round(dy / 6.2832) * 6.2832; fig.yaw += dy * Math.min(1, adt * 8); p.yaw = fig.yaw; }
-                an.playUpperBody(e.speakMood === 'angry' ? 'angry' : 'talk');
+                an.playUpperBody(e.speakMood === 'angry' ? 'angry' : this.talkClip(p, e));
             }
             if (this.deaths) this.deaths.cover(e, p, an);        // keeping low after shots (deaths.js)
             // eyes: on whoever they talk to, on the player when he comes close or does something alarming
@@ -652,6 +653,8 @@ export class People {
                 const pp = game.playerPos(), pd = (p.x - pp.x) ** 2 + (p.z - pp.z) ** 2;
                 if (e.partner && p.mode === 'idle') an.lookAt(e.eyes.set(e.partner.x, e.partner.y + 1.6, e.partner.z));
                 else if (pd < (p.mode === 'flee' || p.cower ? 400 : e.habit < 0.5 ? 20 : 9) && pd > 0.3) an.lookAt(e.eyes.set(pp.x, pp.y + 1.55, pp.z), p.mode === 'walk' ? 0.6 : 1);
+                // (round 20) otherwise a shot, a bang or a crash within its reach draws the eyes for a few seconds
+                else if (p.mode !== 'dead' && interestNear(p.x, p.z, this.time, e.eyes, e.habit * 0.45)) an.lookAt(e.eyes, 1);
                 else an.lookAt(null);
                 if (e.speakUntil > this.time && p.mode !== 'dead') { an.playFace('talk'); if (pd > 0.3) an.lookAt(e.eyes.set(pp.x, pp.y + 1.55, pp.z), 1); }
                 else an.playFace(p.mode === 'flee' || p.cower ? 'fear' : p.mode === 'stagger' || p.limp ? 'pain' : e.partner && p.mode === 'idle' ? 'smile' : null);
@@ -661,6 +664,23 @@ export class People {
             fig.solve(); this.ragBlend(e, fig, adt); fig.draw();
         }
         for (const [p, e] of live) if (!e.seen) { if (e.rag) { this.rags.give(e.rag); e.rag = null; } e.fig.free(); live.delete(p); }
+    }
+
+    // (round 20) How someone talks: the plain clip or one with the hands (poses.js TALKS), their own
+    // and changing every turn or so
+    talkClip(p, e) { return TALKS[Math.floor(e.habit * 7 + this.time / 7) % TALKS.length]; }
+
+    // (round 20) The game's loud moments, noted for the townsfolk to look at (poses.js INTEREST): shots
+    // and bangs (crimes.loud), crashes (onCrash), whatever scares people (peds.scare). Wrapped once,
+    // as the animals do (world/animals/animals.js), after those exist.
+    hookInterest(game) {
+        if (!game.crimes || !game.onCrash) return;
+        this.hooked = true;
+        const self = this;
+        if (game.crimes.loud) { const loud = game.crimes.loud.bind(game.crimes); game.crimes.loud = (pos, range, what, mine) => { if (pos) noteInterest(pos.x, (pos.y || 0) + 0.8, pos.z, Math.min(120, Math.max(40, (range || 60) * 0.8)), self.time); return loud(pos, range, what, mine); }; }
+        const onCrash = game.onCrash.bind(game);
+        game.onCrash = (car, impact, px, py, pz) => { if (impact > 5 && car && car.group) { const q = car.group.position; noteInterest(q.x, q.y + 0.7, q.z, Math.min(60, 18 + impact * 1.5), self.time); } return onCrash(car, impact, px, py, pz); };
+        if (game.peds && game.peds.scare) { const scare = game.peds.scare.bind(game.peds); game.peds.scare = (pos, r) => { if (pos) noteInterest(pos.x, (pos.y || 0) + 0.8, pos.z, Math.min(90, (r || 20) * 2), self.time); return scare(pos, r); }; }
     }
 
     // What someone standing about does: talk to whoever is beside them, phone, look round.
@@ -684,7 +704,7 @@ export class People {
             e.fig.yaw = Math.atan2(q.x - p.x, q.z - p.z);
             // they take turns
             const mine = Math.floor(this.time / 3.5 + (p.slot < q.slot ? 0 : 1)) % 2 === 0;
-            an.playUpperBody(mine ? 'talk' : 'listen');
+            an.playUpperBody(mine ? this.talkClip(p, e) : 'listen');
         } else an.playUpperBody(e.carry || (e.habit < 0.15 ? 'phoneTalk' : e.habit < 0.3 ? 'phone' : e.habit < 0.42 ? 'phoneText' : e.habit < 0.55 ? 'text' : e.habit < 0.65 ? 'listen' : null));      // (round 10: carrying, phoneTalk, phoneText)
     }
 

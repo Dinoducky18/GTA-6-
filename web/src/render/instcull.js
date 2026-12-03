@@ -34,11 +34,29 @@
 // the traffic and the parked cars, one InstancedMesh per model and level of detail, most
 // holding one or two cars) are simply left out of a pass in which none of their
 // instances can be seen; they are found by a walk of the scene every 60 frames.
+//
+// Round 20 (perf), the camera's pass only, everything with conservative bounds:
+//   larger single meshes   meshes of 8 m to 400 m across (landmarks, the building kit's pieces, bridges, big
+//               props, interiors' shells) that lie wholly behind walls or hills are left out like the small ones
+//               (the walk every 60 frames lists them; they still cast their shadows)
+//   a metre more           a single mesh's or a small set's sphere is grown by MOVE_PAD before the occlusion
+//               test: their matrices may be a frame old when the culler runs (a car moves a metre in a frame)
+//   camera-only counts     a renderer that draws many things in one instanced call (the people, game/humans.js)
+//               writes those the camera can see first and gives `camOnly` an object with apply(on): the
+//               culler calls apply(true) for the camera's pass and apply(false) for the shadow maps, the
+//               mirror and after the frame. camTest() gives such a renderer its test, decided before the frame
+//               (when its instances are written): a frustum widened by CAM_MARGIN and the occlusion picture;
+//               its valid() is asked again at the camera's pass and when the camera turned or moved more than
+//               the margins allow since, or the occlusion picture no longer holds for the eye, nothing is
+//               left out that frame (a camera cut never shows a missing person).
 
 import * as THREE from 'three';
 import { MINI } from '../core/edition.js';
+import { upload } from '../world/nearfield.js';
 
 const RUN = 64;
+const MOVE_PAD = 1.0;       // (round 20) metres added to a single mesh's or a small set's sphere for the occlusion test
+const CAM_MARGIN = THREE.MathUtils.degToRad(14), CAM_PAD = 4;      // (round 20) the camera-only test's widened frustum
 const PASSES = 5;           // the camera, three cascades, the wet-road mirror
 const noRaycast = () => {};
 const _m = new THREE.Matrix4(), _cam = new THREE.PerspectiveCamera(), _f = new THREE.Frustum(), _f2 = new THREE.Frustum(), _v = new THREE.Vector3(), _q = new THREE.Quaternion();
@@ -144,11 +162,13 @@ class Entry {
 
     // k consecutive source slots from `from` to view p's slots from this.count
     copy(p, from, k) {
+        // (round 20, drive: copied number by number. The subarray() views made here for set() were 130 KB of garbage a
+        // frame while driving, the largest single source: a run is at most a few hundred numbers, as fast in a loop)
         const src = this.src, v = this.views[p], c = this.count;
-        v.instanceMatrix.array.set(src.instanceMatrix.array.subarray(from * 16, (from + k) * 16), c * 16);
-        if (v.instanceColor) v.instanceColor.array.set(src.instanceColor.array.subarray(from * 3, (from + k) * 3), c * 3);
+        { const d = v.instanceMatrix.array, a = src.instanceMatrix.array; for (let i = from * 16, o = c * 16, e = (from + k) * 16; i < e; i++, o++) d[o] = a[i]; }
+        if (v.instanceColor) { const d = v.instanceColor.array, a = src.instanceColor.array; for (let i = from * 3, o = c * 3, e = (from + k) * 3; i < e; i++, o++) d[o] = a[i]; }
         const ex = this.extras, sg = src.geometry.attributes, dg = v.geometry.attributes;
-        for (let e = 0; e < ex.length; e++) { const a = sg[ex[e]], s = a.itemSize; dg[ex[e]].array.set(a.array.subarray(from * s, (from + k) * s), c * s); }
+        for (let x = 0; x < ex.length; x++) { const at = sg[ex[x]], s = at.itemSize, d = dg[ex[x]].array, a = at.array; for (let i = from * s, o = c * s, e = (from + k) * s; i < e; i++, o++) d[o] = a[i]; }
         this.count = c + k;
     }
 
@@ -161,7 +181,7 @@ class Entry {
         this.count = 0;
         // [r9 view] occlusion: the answers kept since the picture and the source last changed
         let OS = null, OH = null, now = 0;
-        if (occ) { const key = occ.version + ':' + this.version; if (key !== this.occKey) { this.occKey = key; this.occNow++; } OS = this.occStamp; OH = this.occHid; now = this.occNow; }
+        if (occ) { const key = occ.version * 4194304 + this.version; if (key !== this.occKey) { this.occKey = key; this.occNow++; } OS = this.occStamp; OH = this.occHid; now = this.occNow; }
         for (let r = 0; r * RUN < n; r++) {
             const rr = R[r * 4 + 3];
             if (rr < 0) continue;
@@ -173,7 +193,7 @@ class Entry {
                 if (d < rr) inside = false;
             }
             if (out) continue;
-            if (occ && occ.hidden(rx, ry, rz, rr)) continue;      // [r9 view] the whole run behind walls
+            if (occ && occ.hiddenAt(R, r * 4)) continue;      // [r9 view] the whole run behind walls (round 20: by array and index, no numbers boxed for the call)
             const e = Math.min(n, (r + 1) * RUN);
             if (inside && minR <= 0 && !occ) {
                 // the whole run, empty slots and all (they draw nothing)
@@ -191,7 +211,7 @@ class Entry {
                         if (pl.normal.x * x + pl.normal.y * y + pl.normal.z * z + pl.constant + pad < -rad) { ok = false; break; }
                     }
                 }
-                if (ok && occ) { if (OS[i] !== now) { OS[i] = now; OH[i] = occ.hidden(S[i * 4], S[i * 4 + 1], S[i * 4 + 2], rad) ? 1 : 0; } if (OH[i]) ok = false; }      // [r9 view]
+                if (ok && occ) { if (OS[i] !== now) { OS[i] = now; OH[i] = occ.hiddenAt(S, i * 4) ? 1 : 0; } if (OH[i]) ok = false; }      // [r9 view]
                 if (ok) { if (start < 0) start = i; }
                 else if (start >= 0) { this.copy(p, start, i - start); start = -1; }
             }
@@ -199,10 +219,11 @@ class Entry {
         }
         const count = v.count = this.count;
         if (count) {
-            const im = v.instanceMatrix;
-            im.clearUpdateRanges(); im.addUpdateRange(0, count * 16); im.needsUpdate = true;
-            if (v.instanceColor) { v.instanceColor.clearUpdateRanges(); v.instanceColor.addUpdateRange(0, count * 3); v.instanceColor.needsUpdate = true; }
-            for (let e = 0; e < ex.length; e++) { const a = dg[ex[e]]; a.clearUpdateRanges(); a.addUpdateRange(0, count * a.itemSize); a.needsUpdate = true; }
+            // (round 20, drive: one range object kept per attribute, world/nearfield.js upload(): addUpdateRange() made a new
+            // object for every attribute of every view of every field, every frame the camera moved)
+            upload(v.instanceMatrix, count * 16);
+            if (v.instanceColor) upload(v.instanceColor, count * 3);
+            for (let e = 0; e < ex.length; e++) { const a = dg[ex[e]]; upload(a, count * a.itemSize); }
         }
         return count;
     }
@@ -226,7 +247,73 @@ export class InstanceCuller {
         this.minR = [0, 1.5, 4];        // shadow casters smaller than this (m) are left out of cascade i
         this.mirrorMinR = 0.6;          // and things smaller than this out of the mirror
         this.occlusion = null;          // [r9 view] world/visibility.js Occlusion, set by the game (null: none)
+        this.bigs = [];                 // (round 20) larger single meshes, for the occlusion test only
+        this.camOnly = [];              // (round 20) { apply(on) }: counts for the camera's pass (see the top of the file)
+        this.camOnlyOn = false;
+        this._ct = null; this._camNow = null;
     }
+
+    // (round 20) the camera-only counts: on for the camera's pass (when the answers still hold), off for every other
+    _camOnly(on) {
+        if (!this.camOnly.length || (!on && !this.camOnlyOn)) return;
+        const ok = on && !!this._ct && this._ct.valid(this._camNow);
+        this.camOnlyOn = ok;
+        for (let i = 0; i < this.camOnly.length; i++) this.camOnly[i].apply(ok);
+    }
+
+    // (round 20) The test a renderer gives the things it draws in one call, decided before the frame: begin(camera)
+    // once (it keeps the camera's pose and a widened frustum), then test(x, y, z, r) per thing (true: the camera's
+    // pass may leave it out). At the camera's pass valid() says whether those answers still hold.
+    camTest() {
+        if (this._ct) return this._ct;
+        const self = this, planes = [], cam = new THREE.PerspectiveCamera(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), p0 = new THREE.Vector3(), eye = new THREE.Vector3();
+        const fr = new THREE.Frustum(), m = new THREE.Matrix4(), oe = new THREE.Vector3();
+        let fov = 0, aspect = 0, ready = false, useOcc = false, occEps = 0, occVer = -1;
+        const ct = this._ct = {
+            hidden: 0, tested: 0,
+            begin(camera) {
+                ready = false;
+                if (!self.enabled || self.warming || !camera || !camera.isPerspectiveCamera) return null;
+                camera.updateMatrixWorld();
+                camera.getWorldQuaternion(q0); camera.getWorldPosition(p0);
+                fov = camera.fov; aspect = camera.aspect;
+                const half = THREE.MathUtils.degToRad(camera.fov * 0.5) / (camera.zoom || 1), halfW = Math.atan(Math.tan(half) * camera.aspect);
+                const nh = Math.min(1.5, half + CAM_MARGIN), nw = Math.min(1.5, halfW + CAM_MARGIN);
+                cam.fov = THREE.MathUtils.radToDeg(nh * 2); cam.aspect = Math.tan(nw) / Math.tan(nh); cam.near = 0.1; cam.far = camera.far; cam.zoom = 1;
+                cam.updateProjectionMatrix();
+                m.multiplyMatrices(cam.projectionMatrix, camera.matrixWorldInverse);
+                fr.setFromProjectionMatrix(m);
+                for (let i = 0; i < 6; i++) planes[i] = fr.planes[i];
+                const occ = self.occlusion;
+                useOcc = !!(occ && occ.ready && occ.enabled);
+                if (useOcc) { oe.copy(occ.eye); occEps = occ.eps; occVer = occ.version; }
+                this.hidden = 0; this.tested = 0;
+                ready = true;
+                return this;
+            },
+            test(x, y, z, r) {
+                if (!ready) return false;
+                this.tested++;
+                for (let i = 0; i < 6; i++) { const pl = planes[i]; if (pl.normal.x * x + pl.normal.y * y + pl.normal.z * z + pl.constant + CAM_PAD < -r) { this.hidden++; return true; } }
+                const occ = self.occlusion;
+                if (useOcc && occ.version === occVer && occ.hiddenFrom(p0, x, y, z, r + MOVE_PAD)) { this.hidden++; return true; }
+                return false;
+            },
+            // at the camera's pass: the camera has not turned or moved past the margins, the lens is the same, and the
+            // eye of this frame is inside the margin of the occlusion picture the answers came from
+            valid(camera) {
+                if (!ready || !camera) return false;
+                camera.getWorldQuaternion(q1); camera.getWorldPosition(eye);
+                if (camera.fov !== fov || camera.aspect !== aspect) return false;
+                if (2 * Math.acos(Math.min(1, Math.abs(q1.dot(q0)))) > CAM_MARGIN * 0.8) return false;
+                if (eye.distanceTo(p0) > CAM_PAD * 0.5) return false;
+                if (useOcc && eye.distanceTo(oe) > occEps * 0.9) return false;
+                return true;
+            },
+        };
+        return ct;
+    }
+
 
     // src: an InstancedMesh filled by a NearField (or anything that keeps its instances in
     // instanceMatrix / instanceColor / instanced attributes of its geometry).
@@ -281,8 +368,10 @@ export class InstanceCuller {
             _m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
             this._cullSets(_f2.setFromProjectionMatrix(_m).planes, 0, this.viewHidden, false, useOcc);
             this._cullSmall(camera, this.viewHidden, useOcc);
+            if (useOcc) this._cullBig(this.viewHidden, useOcc);      // (round 20)
         }
         this.mode = 'view';
+        this._camNow = camera; this._camOnly(true);         // (round 20) the people's camera-only counts
     }
 
     // Before the wet-road mirror is drawn, with the mirror's camera (its plain perspective:
@@ -308,6 +397,7 @@ export class InstanceCuller {
             this._warmView(v);
         }
         this.stats.instances[4] = n;
+        this._camOnly(false);
         this._gather();
         if (!this.warming) { this._cullSets(planes, this.mirrorMinR, this.viewHidden, false); this._cullSmall(camera, this.viewHidden); }
         this.mode = 'mirror';
@@ -316,12 +406,14 @@ export class InstanceCuller {
     // Before a pass that draws the sources as they are.
     beginSource() {
         if (!this.enabled) { this.mode = null; return; }
+        this._camOnly(false);
         for (const e of this.entries) { e.wasVisible = e.src.visible; for (const v of e.views) v.visible = false; }
         this.mode = 'source';
     }
 
     // After a pass: everything as the world left it.
     end() {
+        this._camOnly(false);
         if (!this.mode) return;
         for (const e of this.entries) { e.src.visible = e.wasVisible; for (const v of e.views) v.visible = false; }
         this._restore(this.shadowHidden); this._restore(this.viewHidden);
@@ -349,6 +441,7 @@ export class InstanceCuller {
             e.views[0].visible = false; e.views[4].visible = false;
         }
         this.stats.instances[i + 1] = n;
+        this._camOnly(false);
         // the small sets: what the camera did not see may still cast into the view
         for (const o of this.viewHidden) o.visible = true;
         if (!this.warming) this._cullSets(planes, minR, this.shadowHidden, true);
@@ -364,6 +457,7 @@ export class InstanceCuller {
         }
         this._restore(this.shadowHidden);
         for (const o of this.viewHidden) o.visible = false;
+        if (this.mode === 'view') this._camOnly(true);
     }
 
     // Before the warm-up frame: every view drawn once, so that its buffers exist on the card.
@@ -382,6 +476,8 @@ export class InstanceCuller {
         S.length = 0;
         const M = this.smalls;
         M.length = 0;
+        const Bg = this.bigs;
+        Bg.length = 0;
         this.scene.traverse((o) => {
             if (o.isInstancedMesh) { if (!o.userData.nhCulled && !o.frustumCulled && o.instanceMatrix.count <= 1024) S.push(o); return; }
             // small single meshes, for leaving out what would be a pixel or two on the screen
@@ -391,6 +487,9 @@ export class InstanceCuller {
                 const e = o.matrixWorld.elements;
                 const r = g.boundingSphere.radius * Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]));
                 if (r < 8) M.push(o);
+                // (round 20: the occlusion test only; not a mesh with children, whose own spheres its sphere does not hold, nor one
+                // that does something when it is drawn)
+                else if (r <= 400 && !o.userData.noOcclude && !o.children.length && o.onBeforeRender === THREE.Object3D.prototype.onBeforeRender) Bg.push(o);
             }
         });
     }
@@ -408,7 +507,7 @@ export class InstanceCuller {
             const r = g.boundingSphere.radius * Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]));
             const rk = 2 * r * k;
             if (x * x + y * y + z * z > rk * rk) { o.visible = false; list.push(o); }
-            else if (occ && occ.hidden(x + cx, y + cy, z + cz, r)) { o.visible = false; list.push(o); oh++; }     // [r9 view] behind walls
+            else if (occ && occ.hidden(x + cx, y + cy, z + cz, r + MOVE_PAD)) { o.visible = false; list.push(o); oh++; }     // [r9 view] behind walls (round 20: a metre for a matrix a frame old)
         }
         if (occ) occ.stats.smallHidden = oh;
     }
@@ -428,12 +527,24 @@ export class InstanceCuller {
                 const x = m[k] * gx + m[k + 4] * gy + m[k + 8] * gz + m[k + 12], y = m[k + 1] * gx + m[k + 5] * gy + m[k + 9] * gz + m[k + 13], z = m[k + 2] * gx + m[k + 6] * gy + m[k + 10] * gz + m[k + 14];
                 seen = true;
                 for (let p = 0; p < 6; p++) { const pl = planes[p]; if (pl.normal.x * x + pl.normal.y * y + pl.normal.z * z + pl.constant < -r) { seen = false; break; } }
-                if (seen && occ && occ.hidden(x, y, z, r)) seen = false;     // [r9 view] behind walls
+                if (seen && occ && occ.hidden(x, y, z, r + MOVE_PAD)) seen = false;     // [r9 view] behind walls (round 20: + a metre)
             }
             if (!seen) { o.visible = false; list.push(o); }
         }
         this.stats.setsHidden = list.length;
         if (occ) occ.stats.setsHidden = list.length;
+    }
+    // (round 20) hides (into list) the larger single meshes wholly behind walls or hills
+    _cullBig(list, occ) {
+        let n = 0;
+        for (const o of this.bigs) {
+            if (!o.visible || !o.parent) continue;
+            const g = o.geometry, e = o.matrixWorld.elements, c = g.boundingSphere.center;
+            const x = e[0] * c.x + e[4] * c.y + e[8] * c.z + e[12], y = e[1] * c.x + e[5] * c.y + e[9] * c.z + e[13], z = e[2] * c.x + e[6] * c.y + e[10] * c.z + e[14];
+            const r = g.boundingSphere.radius * Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]));
+            if (occ.hidden(x, y, z, r + MOVE_PAD)) { o.visible = false; list.push(o); n++; }
+        }
+        occ.stats.bigHidden = n;
     }
     _restore(list) { for (const o of list) o.visible = true; list.length = 0; }
 

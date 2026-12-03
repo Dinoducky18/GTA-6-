@@ -62,7 +62,7 @@ function makeHost(game) {
         },
     };
     // (PERF r12: the shared worker switch, and the host in the threads report)
-    const host = new SoftbodyHost({ quality: game.settings.quality, env, worker: workersAllowed(), onError: (m) => console.warn('soft body worker: ' + m) });
+    const host = new SoftbodyHost({ quality: game.settings.quality, env, worker: workersAllowed('soft'), onError: (m) => console.warn('soft body worker: ' + m) });
     threads.add('soft bodies', () => ({ mode: host.mode, bodies: host.handles.length, load: +(host.stats.load || 0).toFixed(2), dropped: host.stats.dropped }));
     return host;
 }

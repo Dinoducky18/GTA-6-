@@ -36,6 +36,7 @@ import { Taa } from './taa.js';
 import { Ssr } from './ssr.js';
 import { Shafts } from './shafts.js';
 import { ColorLut } from './colorlut.js';
+import { Motion } from './motion.js';
 
 const HALF_FRAG = /* glsl */`
 uniform sampler2D tSrc; uniform vec4 uA; uniform vec2 uTexel;
@@ -56,7 +57,7 @@ export const PASS_PRESETS = {
     high: { msaa: 0, fxaa: true, upscale: true, ssao: 8, bloom: 5, exposure: true, cascades: 3, shadowFar: 170, shadowSize: [2048, 2048, 1024], farEvery: 2, reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true },
 };
 
-const NAMES = ['shadows', 'reflection', 'probes', 'scene', 'refraction', 'half', 'ssao', 'ssr', 'volumetric', 'bloom', 'exposure', 'composite', 'taa', 'fxaa'];
+const NAMES = ['shadows', 'reflection', 'probes', 'scene', 'refraction', 'half', 'ssao', 'motion', 'ssr', 'volumetric', 'bloom', 'exposure', 'composite', 'taa', 'fxaa'];
 
 export class Pipeline {
     constructor(renderer) {
@@ -72,6 +73,9 @@ export class Pipeline {
         this.ssr = new Ssr(this.fs);            // (round 19)
         this.shafts = new Shafts(this.fs);      // (round 19)
         this.lut = new ColorLut();              // (round 19)
+        this.motion = new Motion();             // (round 20) motion vectors for the upscaler (motion.js)
+        this.reactT = null; this._reacted = -1; this._reactMark = null;      // (round 20) the scene before the late transparent things
+        this.reactEarly = [];               // (round 20) additive glows that are no effect (the neon): drawn before the marker while it works
         this.grade.lut = this.lut;
         this._sunV = new THREE.Vector3();
         this.mHalf = this.fs.material('half', HALF_FRAG, { tSrc: { value: null }, uA: { value: null }, uTexel: { value: new THREE.Vector2() } });
@@ -80,7 +84,7 @@ export class Pipeline {
         this.W = 0; this.H = 0; this.scale = 1; this.w = 0; this.h = 0;
         this.fx = { ...PASS_PRESETS.high };
         this.built = null;                  // what the targets were allocated for
-        this.on = { shadows: true, reflection: true, probes: true, scene: true, refraction: true, half: true, ssao: true, ssr: true, volumetric: true, bloom: true, exposure: true, composite: true, taa: true, fxaa: true };
+        this.on = { shadows: true, reflection: true, probes: true, scene: true, refraction: true, half: true, ssao: true, motion: true, reactive: true, ssr: true, volumetric: true, bloom: true, exposure: true, composite: true, taa: true, fxaa: true };
         this.probe = null;                  // (round 19) localprobe.js, set by the game
         this.pass = {};
         for (const n of NAMES) this.pass[n] = { name: n, ms: 0, last: 0, calls: 0, triangles: 0, ran: false, gpuMs: -1 };
@@ -178,6 +182,14 @@ export class Pipeline {
         if (want.bloom) this.bloom.allocate(W, H, want.bloom); else this.bloom.release();
         this.grade.allocate(W, H, want.fxaa, want.exposure);
         if (want.taa) this.taa.allocate(W, H); else this.taa.release();
+        // (round 20) the motion vectors (with a depth buffer of their own) and the copy for the reactive mask, at the scene's size
+        if (this.motion.target) { this.motion.target.dispose(); this.motion.target = null; }
+        if (this.reactT) { this.reactT.dispose(); this.reactT = null; }
+        if (want.taa) {
+            this.motion.target = new Target('motion vectors', W, H, { depthBuffer: true, filter: THREE.NearestFilter });
+            this.reactT = new Target('reactive base', W, H, { filter: THREE.NearestFilter });
+            this.renderer.initRenderTarget(this.reactT.rt);
+        }
         if (want.ssr) this.ssr.allocate(W, H); else this.ssr.release();
         if (want.shafts) this.shafts.allocate(W, H); else this.shafts.release();
         this.built = want;
@@ -190,6 +202,8 @@ export class Pipeline {
         if (this.half) t.push(this.half);
         if (this.copy) t.push(this.copy);
         t.push(...this.ssao.targets, ...this.bloom.targets, ...this.grade.targets, ...this.taa.targets, ...this.ssr.targets, ...this.shafts.targets);
+        if (this.motion.target) t.push(this.motion.target);
+        if (this.reactT) t.push(this.reactT);
         if (this.probe) t.push(...this.probe.targets);
         if (this.planar) t.push(...this.planar.targets);
         return t;
@@ -230,6 +244,32 @@ export class Pipeline {
         p.last = performance.now() - p.t0; p.ran = true; p.calls = 1;
     }
     _begin2() { const p = this.pass.refraction; p.t0 = performance.now(); return p; }
+
+    // (round 20) The scene as it is after the opaque things, the sea, the near decals and the windows' glass (render order
+    // up to 3), before the late transparent ones (over 3.5: particles, smoke, fire, sparks, flashes, flying glass): the
+    // upscaler's reactive mask is the difference (taa.js). Called by a marker in the scene's transparent list (_marker); once a frame.
+    copyReact() {
+        const r = this.renderer;
+        if (!this.reactT || this._reacted === this.frames || r.getRenderTarget() !== this.scene.rt) return;
+        const gl = r.getContext(), src = r.properties.get(this.scene.rt), dst = r.properties.get(this.reactT.rt);
+        const from = src.__webglMultisampledFramebuffer || src.__webglFramebuffer, to = dst.__webglFramebuffer;
+        if (!from || !to) return;
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to);
+        gl.blitFramebuffer(0, 0, this.w, this.h, 0, 0, this.w, this.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, from);
+        this._reacted = this.frames;
+    }
+    _marker(scene) {
+        if (this._reactMark || !scene) return;
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3));
+        const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, colorWrite: false }));
+        m.name = 'reactive mask marker'; m.renderOrder = 3.5; m.frustumCulled = false; m.raycast = () => {};
+        m.userData.noCull = true; m.userData.motion = 'none';
+        m.onBeforeRender = () => this.copyReact();
+        scene.add(m);
+        this._reactMark = m;
+    }
 
     // f: what the frame looks like (see post.js, which fills it from the game):
     //   dt, time, night, look { day, sunset, night, overcast }, speed (0..1), wet, rain,
@@ -280,6 +320,10 @@ export class Pipeline {
         // ---- the scene (temporal upscaling: from a camera moved by a fraction of a pixel, taken out after the occlusion pass)
         const taa = on.taa && this.taa.ready && this.fx.taa > 0 && !!this.grade.ldr;
         if (taa) this.taa.jitter(camera, w, h); else this.taa.reset = true;
+        // (round 20) the reactive mask's marker in the scene, working only with the upscaler
+        this._marker(scene);
+        if (this._reactMark) this._reactMark.visible = taa && !!this.reactT;
+        if (this.reactT) this.reactT.use(w, h);
         this.ssao.spin = taa;
         {
             const p = this._begin('scene');
@@ -288,7 +332,12 @@ export class Pipeline {
             if (shadowsDone) sm.autoUpdate = false;
             r.setRenderTarget(S.rt);
             if (this.culler) this.culler.beginView(camera);
+            // (round 20) the neon's glow kept out of the reactive mask: drawn just before the marker (additive light: the order
+            // among the transparent things does not change it), back to its own order after the pass
+            const early = taa && this.reactT && this.reactEarly.length ? this.reactEarly : null;
+            if (early) for (const o of early) { o.userData._ro = o.renderOrder; o.renderOrder = 3.4; }
             r.render(scene, camera);
+            if (early) for (const o of early) o.renderOrder = o.userData._ro;
             if (this.culler) this.culler.end();
             sm.autoUpdate = auto;
             this._end(p, true);
@@ -297,6 +346,16 @@ export class Pipeline {
         if (f.sunDir) this.ssao.sunView.copy(f.sunDir).transformDirection(camera.matrixWorldInverse);
         if (on.ssao && this.ssao.a) { const p = this._begin('ssao'); const keep = this.ssao.sunSamples; if (!(f.contact > 0)) this.ssao.sunSamples = 0; ao = this.ssao.render(S, camera, w, h); this.ssao.sunSamples = keep; this._end(p); }
         if (taa) this.taa.unjitter(camera);
+        // (round 20) the motion vectors of what moves by itself, with the unjittered projection (motion.js)
+        this.taa.mot = null; this.taa.scn = null; this.taa.opq = null;
+        if (taa && this.motion.target && this.on.motion !== false) {
+            const p = this._begin('motion');
+            this.motion.target.use(w, h);
+            this.motion.culler = this.culler;
+            if (this.motion.render(r, camera, S.depth, this.taa.prevVP)) this.taa.mot = this.motion.target.texture;
+            this._end(p);
+        }
+        if (taa && this.reactT && this._reacted === this.frames && this.on.reactive !== false) { this.taa.scn = S.texture; this.taa.opq = this.reactT.texture; }
         if (on.half && this.half) {
             const p = this._begin('half');
             this.half.use(Math.ceil(w / 2), Math.ceil(h / 2));
@@ -309,7 +368,7 @@ export class Pipeline {
         if (on.ssr && this.ssr.ready && this.half && on.half && this.fx.ssr > 0 && (!this.fx.ssrWet || f.wet > 0.05)) {
             const p = this._begin('ssr'); refl = this.ssr.render(S, this.half, camera, w, h); this._end(p);
         }
-        if (on.volumetric && this.shafts.ready && this.fx.shafts > 0 && f.shaft && f.shaft.k > 0.001) {
+        if (on.volumetric && this.shafts.ready && this.fx.shafts > 0 && f.shaft && (f.shaft.k > 0.001 || (f.vol && f.vol.on > 0))) {
             const p = this._begin('volumetric');
             air = this.shafts.render(S, camera, w, h, f, this.csm && this.csm.enabled && this.csm.active > 0 && !this.noShadows ? this.csm.sun : null);
             this._end(p);
@@ -332,7 +391,9 @@ export class Pipeline {
             // (drawn smaller than the canvas: a stronger contrast-adaptive sharpen stands in for the 5-tap Catmull-Rom upscale, 5 taps fewer at every canvas pixel)
             // (round 19: Settings, Sharpness scales it, f.sharpK 0..2, 1 the level's own)
             const sk = f.sharpK ?? 1;
-            this.grade.sharpen = (this.scale < 0.999 ? f.sharpen ?? 0.30 : (f.sharpen ?? 0.30) * 0.25) * sk;
+            // (round 20: the strength follows the scale smoothly from 100 % down to 90 %, so dynamic resolution's small steps do not switch it)
+            const upK = Math.min(1, Math.max(0, (1 - this.scale) / 0.1));
+            this.grade.sharpen = (f.sharpen ?? 0.30) * (0.25 + 0.75 * upK) * sk;
             this.grade.setExtras(refl, air, f);
             this.grade.composite(S, ao, glow, camera, f);
             this._end(p);
@@ -383,11 +444,14 @@ export class Pipeline {
         f.contact = 0.5; f.dof = { on: true, focus: 10, range: 3, blur: 0.01 }; f.heat = { k: 0.5, horizon: 0.5 };
         const lutWas = this.lut.look; this.lut.set('film');
         if (this.culler) this.culler.warm();
+        this._marker(scene);
         try {
             if (this.planar) this.planar.frame = 0;
             this.render(scene, camera, f);
             // temporal upscaling's resolve, also when this level does not use it (switched on in play: no compile)
             if (this.grade.ldr) this.taa.warm(this.grade.ldr, this.scene.depth, camera);
+            // (round 20) the motion vectors' three programs
+            this.motion.warm(r, camera, this.scene.depth, this.taa.prevVP);
             // (round 19) the reflections and the shafts, also where this level has no target for them
             if (this.half) this.ssr.warm(this.scene, this.half, camera);
             if (f.shaft) this.shafts.warm(this.scene, camera, f, this.csm ? this.csm.sun : null);

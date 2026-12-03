@@ -17,6 +17,7 @@ import { crumple, crumpleSoon, repairCrumple } from './crumple.js';
 import { animLod, REACH } from '../core/animlod.js';      // (round 16: animation level of detail by distance)
 import { MINI } from '../core/edition.js';
 import { fitGround, newFit, PROBE_NX, PROBE_NZ } from './groundfit.js';
+import { weldOf } from './carpack.js';
 
 const G = 9.81;
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
@@ -624,16 +625,11 @@ export class Car {
             // model; the key is the position in millimetres as one number, three 16-bit fields. It used to be a
             // string per vertex and per car: 20 to 30 ms in the frame of a car's first crash)
             let w = this.model.bodyWeld;
+            // (round 20: it comes with a body grown in the worker, vehicles/carpack.js; here only for one grown on the page)
             if (!w || w.length !== n) {
-                const map = new Map(), bp = this.basePos;
-                w = new Int32Array(n);
-                for (let i = 0; i < n; i++) {
-                    const key = ((Math.round(bp[i * 3] * 1000) + 32768) * 65536 + (Math.round(bp[i * 3 + 1] * 1000) + 32768)) * 65536 + (Math.round(bp[i * 3 + 2] * 1000) + 32768);
-                    let id = map.get(key);
-                    if (id === undefined) { id = map.size; map.set(key, id); }
-                    w[i] = id;
-                }
-                this.model.bodyWeld = w; this.model.bodyWeldCount = map.size;
+                const wd = weldOf(this.basePos, n);
+                w = wd.weld;
+                this.model.bodyWeld = w; this.model.bodyWeldCount = wd.count;
             }
             this.weld = w;
             this.weldN = new Float32Array(this.model.bodyWeldCount * 3);

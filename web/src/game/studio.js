@@ -6,10 +6,10 @@
 import * as THREE from 'three';
 import { Car } from '../vehicles/car.js';
 import { SPECS, modelName } from '../vehicles/carmodels.js';
-import { FigurePool } from './figure.js';
+import { FigurePool, P } from './figure.js';
 import { bodyShapes, seatPlane, NSHAPE } from './hair.js';
 import { Bike, BIKE_NAMES } from '../vehicles/bike.js';
-import { Animator, ANIM_EVENTS } from './poses.js';
+import { Animator, ANIM_EVENTS, CLIPS, UPPER_CLIPS, CLIP_INFO, ONE_SHOT, noteInterest } from './poses.js';
 import { ROSTER } from './humanroster.js';
 import { Ragdoll, RagdollPool } from './ragdoll.js';
 import { RagBrain } from './ragbehave.js';
@@ -22,6 +22,8 @@ import { PARKED_NEAR } from '../ai/parked.js';
 import { VARIANTS } from '../vehicles/carprofiles.js';
 import { vehLod, vehStats } from '../vehicles/vehglb.js';
 import { carMaterial, setFinish } from '../vehicles/carmaterial.js';
+import { buildBody, wholeBody } from '../vehicles/carbody.js';
+import { vehicleCage } from '../vehicles/cage.js';
 
 export function runStudio(renderer, canvas) {
     document.querySelectorAll('.screen, #hud, #loading').forEach((e) => e.classList.add('hidden'));
@@ -117,6 +119,104 @@ export function runStudio(renderer, canvas) {
             return g.children.length;
         },
         modelStats: () => vehStats(),
+        // (round 20) triangles of a model's three levels of detail and of its whole (traffic) body
+        r20lods(kind) {
+            const tri = (g) => (g ? (g.index ? g.index.count : g.attributes.position.count) / 3 : 0);
+            const lods = [];
+            for (let l = 0; l <= 2; l++) { const m = buildBody(kind, l); let n = tri(m.geometry) + tri(m.glass); for (const pp of Object.values(m.parts || {})) n += tri(pp.geometry) + tri(pp.glass); lods.push(Math.round(n)); }
+            return { kind, lods, whole: Math.round(tri(wholeBody(kind, 0).geometry)) };
+        },
+        // (round 20) every clip and the speed blends, at each animation tier (updated every 1, 2, 4, 8 frames
+        // with the time carried over, as core/animlod.js does) and each of the figure's detail levels
+        r20anim() {
+            const out = { clips: 0, upper: 0, tiers: 4, updates: 0, bad: 0, firstBad: '', jump: 0, jumpAt: '', names: [], stopSeen: false, startSeen: false, lookYaw: 0 };
+            const people = [], prev = [];
+            const body = Object.keys(CLIPS).filter((n) => n !== 'gait'), upper = Object.keys(UPPER_CLIPS);
+            out.clips = body.length; out.upper = upper.length;
+            const gaitArg = (n) => ({ phase: 0, run: 0.5, speed: 3, amp: 0.5, dir: 0, spot: 0, limp: 0, drunk: 0, k: 0.5, u: 0.5, vy: 0, recline: 0.14 });
+            for (const [ti, every] of [1, 2, 4, 8].entries()) for (let lod = 0; lod <= 2; lod++) {
+                const p = this.person(ti * 3 - 5, lod * 3 - 3, 0, 'stand');
+                p.every = every; p.lod = lod; p.acc = 0; p.fig.hero = lod === 0;
+                people.push(p); prev.push(new Float32Array(p.fig.pose.length));
+            }
+            // jumps are looked for in the blend after each change (the first 0.3 s), not in the feet (a sprint flicks
+            // them) and not in a one-shot strike, a shot's kick or a landing (quick on purpose: snap)
+            let snap = false, blendWin = true;
+            const FEET = [P.LA, P.RA, P.LTOE, P.RTOE];
+            const check = (p, i, what) => {
+                const a = p.fig.pose;
+                for (let k = 0; k < a.length; k++) {
+                    if (!Number.isFinite(a[k])) { out.bad++; if (!out.firstBad) out.firstBad = what + ' #' + k; }
+                    if (p.every === 1 && p.started && !snap && blendWin && !FEET.includes(k)) { const d = Math.abs(a[k] - prev[i][k]); if (d > out.jump && k > 2) { out.jump = d; out.jumpAt = what + ' joint ' + k; } }
+                }
+                prev[i].set(a); p.started = true;
+            };
+            const dt = 1 / 60;
+            const run = (secs, act, what) => {
+                for (let f = 0; f < secs * 60; f++) people.forEach((p, i) => {
+                    p.fig.lod = p.lod; act(p, f * dt, dt); blendWin = f < 18;
+                    p.acc += dt;
+                    if (f % p.every === 0) { p.anim.update(p.acc); p.acc = 0; p.fig.solve(); out.updates++; check(p, i, what); }
+                });
+            };
+            // every whole-body clip in turn (a gait-like one with the gait's arguments), with a cross-fade from the last
+            for (const n of body) {
+                const info = CLIP_INFO[n] || {}, len = Math.min(3, info.len || 1.5);
+                snap = !!(info.returns || n === 'land' || n === 'air');
+                run(len, (p) => { p.anim.play(n, gaitArg(n), 0.25); }, n);
+                snap = false;
+                out.names.push(n);
+            }
+            // every upper-body clip over standing
+            for (const n of upper) {
+                const len = Math.min(2.5, ONE_SHOT[n] || (CLIP_INFO[n] && CLIP_INFO[n].len) || 1.5);
+                snap = !!ONE_SHOT[n];
+                run(len, (p, t) => { if (t === 0) { p.anim.play('stand', {}, 0.2); p.anim.playUpperBody(n); } }, 'upper ' + n);
+                snap = false;
+                out.names.push(n);
+            }
+            people.forEach((p) => p.anim.playUpperBody(null));
+            // walk, jog, run, stop, start: the figure really moves, so the stride follows the ground covered
+            const speeds = [[1.4, 1.5], [3.4, 1.5], [6, 1.5], [0, 1.2], [1.6, 1]];
+            for (const [v, secs] of speeds) run(secs, (p, t, d) => {
+                p.fig.pos.z += v * d; p.anim.move(v, d);
+                if (p.anim.stopK > 0) out.stopSeen = true;
+                if (p.anim.startK > 0) out.startSeen = true;
+            }, 'move ' + v);
+            // a bang to one side: the head turns towards it (people.js does the same with INTEREST)
+            const q = people[0], tgt = new THREE.Vector3(q.fig.pos.x + 8, 1.5, q.fig.pos.z + 2);
+            noteInterest(tgt.x, tgt.y, tgt.z, 40, 0);
+            run(1.5, (p) => { p.anim.move(0, 1 / 60); if (p === q) p.anim.lookAt(tgt, 1); }, 'look');
+            out.lookYaw = q.anim.hy;
+            return out;
+        },
+        // (round 20) a model's levels of detail (triangles each) and whether its body follows the soft-body
+        // cage and a dent, the rolled arch lips (the vertices added after the bake) included
+        r20(kind) {
+            const tri = (g) => (g ? (g.index ? g.index.count : g.attributes.position.count) / 3 : 0);
+            const out = { kind, lods: [], tail: 0, cageMoved: 0, tailMoved: 0, dentMoved: 0 };
+            for (let l = 0; l <= 2; l++) { const m = buildBody(kind, l); let n = tri(m.geometry) + tri(m.glass); for (const pp of Object.values(m.parts || {})) n += tri(pp.geometry) + tri(pp.glass); out.lods.push(Math.round(n)); }
+            out.whole = Math.round(tri(wholeBody(kind, 0).geometry));
+            const car = this.add(kind, 0, 0, 0);
+            let shell = null;
+            car.group.traverse((o) => { if (!shell && o.isMesh && o.geometry && o.geometry.userData.tailVerts) shell = o; });
+            if (!shell) car.group.traverse((o) => { if (!shell && o.isMesh && o.geometry && o.geometry.userData.skinVerts) shell = o; });
+            const pos = shell.geometry.attributes.position, before = Float32Array.from(pos.array);
+            out.tail = shell.geometry.userData.tailVerts || 0;
+            const t0 = pos.count - out.tail;
+            const moved = (from = 0) => { let n = 0; for (let i = from; i < pos.count; i++) { const dx = pos.array[i * 3] - before[i * 3], dy = pos.array[i * 3 + 1] - before[i * 3 + 1], dz = pos.array[i * 3 + 2] - before[i * 3 + 2]; if (dx * dx + dy * dy + dz * dz > 1e-8) n++; } return n; };
+            const cage = vehicleCage(car), nodes = Float32Array.from(cage.rest), [nx, ny, nz] = cage.dims;
+            // a crash-like squash: the nose pushed back most, every row a little, so every vertex must follow
+            for (let ix = 0; ix < nx; ix++) for (let iy = 0; iy < ny; iy++) for (let iz = 0; iz < nz; iz++) { const k = cage.index(ix, iy, iz) * 3, f = (iz + 1) / nz; nodes[k + 2] -= 0.3 * f; nodes[k + 1] -= 0.05 * f; nodes[k] *= 1 - 0.03 * f; }
+            cage.apply(nodes);
+            out.cageMoved = moved(); out.tailMoved = out.tail ? moved(t0) : -1; out.verts = pos.count; out.nodes = cage.rest.length / 3;
+            cage.reset();
+            before.set(pos.array);
+            const S = car.spec;
+            car.dent({ x: S.W * 0.45, y: 0.6, z: S.L * 0.45 }, { x: -1, y: 0, z: 0 }, 8);
+            out.dentMoved = moved();
+            return out;
+        },
         // a flight of steps and a kerb to walk over (the ground the feet are planted on)
         steps(x0 = 0, n = 5, rise = 0.17, run = 0.3, width = 4) {
             const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0x8a8d92, roughness: 0.9 });

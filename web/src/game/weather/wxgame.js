@@ -20,7 +20,8 @@ import { WeatherAudio } from '../../audio/weather.js';
 import { KIND_IDS, KIND_LABEL, SEASONS } from '../../world/weather/sim.js';
 import { ZONE } from '../../world/pbr/zones.js';
 import { installDisasters } from '../disasters/disasters.js';
-import { miniOff } from '../../core/edition.js';
+import { miniOff, MINI } from '../../core/edition.js';
+import { DustTrails } from '../../world/weather/dust.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new THREE.Vector3(1, 1, 1);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -41,6 +42,7 @@ export class WeatherGame {
         this.blown = 0;                // street furniture the wind has knocked over (for the tests)
         this.audioState = { wind: 0, hail: 0, snow: 0, dust: 0, roofed: false, tornado: null, quake: 0, flood: 0, fire: null, warning: 0, siren: null, debris: 0 };
         this.people = new WxPeople(game);
+        this.dust = MINI ? null : new DustTrails(game);        // (round 20: dust behind vehicles on dirt and grass, world/weather/dust.js)
         this.forecast = new Forecast(game);
         this.buildBeams(scene);
         this.buildGlass(game);
@@ -387,6 +389,7 @@ export class WeatherGame {
         }
         this.forecast.update(dt, game);
         if (game.disasters) game.disasters.update(dt, game);
+        if (this.dust) this.dust.update(dt, this.fx, (this.fx.cap / PARTICLE_CAP.high) * (this.effectsK || 1));
         this.fx.update(dt, wx, wz, 0.18 + 0.82 * (1 - world.sky.night) * (1 - 0.5 * w.overcast), (x, z) => world.groundAt(x, z));
         // ---- sound
         if (game.audio && game.audio.ok) {

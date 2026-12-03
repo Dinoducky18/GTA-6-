@@ -135,6 +135,17 @@ export function pbrGroundMaterial(P, markTex) {
                 s.c *= 1.0 + 0.2 * rav; s.ao *= 1.0 - 0.25 * rav;
             }
             vec3 c = s.c * gtint * (0.86 + 0.26 * slow.a + 0.08 * (mid.r - 0.5));
+            // (round 20) country roads and highways (no kerb, the open roadside: zone farmland, suburb, open): the outer edge
+            // of the tar dusty and broken towards the dirt shoulder, with the dark streaks of tyres that ran onto it
+            if (asph > 0.5 && !vert && (abs(Lr - 3.0) < 0.5 || abs(Lr - float(R_HWY)) < 0.5) && (zc > 4.5 || zc < 0.5)) {
+                float eu = min(vRUv.x, 1.0 - vRUv.x);
+                float ed = smoothstep(0.075, 0.0, eu + (texture2D(uPN, vPW.xz / 3.1).g - 0.5) * 0.05);
+                vec3 dust = vec3(0.42, 0.36, 0.28) * (0.85 + 0.3 * mid.r);
+                c = mix(c, dust, ed * 0.75);
+                float tyre = smoothstep(0.04, 0.0, abs(eu - 0.11 - 0.015 * sin(vPW.x * 0.07 + vPW.z * 0.05))) * smoothstep(0.35, 0.7, slow.g * 0.6 + mid.b * 0.6);
+                c *= 1.0 - 0.28 * tyre;
+                s.r = mix(s.r, 0.95, ed);
+            }
             // paint
             if (gq.w > 0.5) {
                 vec4 mk = texture(uMark, vec3(vRUv, Lr));
@@ -154,6 +165,8 @@ export function pbrGroundMaterial(P, markTex) {
             nhWetSurface(c, rgh, uWet, puddle, asph > 0.5 ? 1.0 : 0.75);
             diffuseColor.rgb *= c;
             pbrRough = rgh;
+            // (round 20) the farm tracks are dry, dusty earth: matte (render/pbr.glsl.js nhDust), less so as they get wet
+            if (abs(Lr - float(R_DIRT)) < 0.5) nhDust = (1.0 - puddle) * (1.0 - uWet * 0.8);
             pbrAO = mix(1.0, s.ao, 0.8 * (1.0 - puddle));
             // (round 9) the fine grain of the aggregate or the paving's pores near the camera, faded out by 40-50 m
             if (!vert) { float detCav = 1.0; s.n = nhDetailN(s.n, wuv / 0.7, asph > 0.5 ? 0.0 : 1.0, 0.7, nhDetW(vPW) * (1.0 - puddle), vPW, detCav); pbrAO *= detCav; }

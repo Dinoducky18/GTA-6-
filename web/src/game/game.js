@@ -20,6 +20,7 @@ import { Debris } from './debris.js';
 import { collideVehicles } from './collide.js';
 import { RoadNet } from '../ai/roadnet.js';
 import { Traffic } from '../ai/traffic.js';
+import { AiDirector } from '../ai/director.js';      // ROUND 20 (AI): the AI's worker, grids, sight lines and the police's plan
 import { Peds } from '../ai/peds.js';
 import { Police } from '../ai/police.js';
 import { Officers } from '../ai/officers.js';
@@ -30,7 +31,9 @@ import { Fleet } from './fleet.js';
 import { GameAudio } from '../audio/audio.js';
 import { Perf } from '../core/perf.js';
 import { Pacing } from '../render/pacing.js';
-import { knobsAt, floorSettings } from '../core/floor.js';
+import { knobsAt, floorSettings, STEPS as FLOOR_STEPS, QUICK_FAIL } from '../core/floor.js';
+import { DynRes, dynResFrame } from '../core/dynres.js';      // (round 20) dynamic resolution
+import { FrameGraph } from '../ui/framegraph.js';             // (round 20) the frame-time graph (F3)
 import { setLodQuality } from '../world/lod.js';      // round 9 (sbs-r9-lod)
 import { hitchCause, floorLine } from '../core/hitchcause.js';
 import { softbodyFrame, softbodyWarm } from '../physics/softbody_game.js';   // SOFT-BODY HOOK (optional)
@@ -41,7 +44,7 @@ import { Loadout } from './loadout.js';
 import { GunShop } from './gunshop.js';
 import { BodyShop } from './bodyshop.js';
 import { prewarmCars } from '../vehicles/carinst.js';
-import { prebuild } from '../vehicles/carprebuild.js';
+import { prebuild, prewake } from '../vehicles/carprebuild.js';
 import { Range } from './range.js';
 import { installBuildings } from './buildings.js';      // walk-in buildings, shops and destruction
 import { installVenues } from './venues.js';            // bars, clubs, gyms, bowling alleys, arcades and cinemas as rooms
@@ -83,6 +86,10 @@ import { installSlowMo } from './slowmo.js';     // SLOW-MOTION MOMENTS (round 9
 import { installCrewCall } from './crewcall.js'; // CREW HEIST CALLS and labels (round 9)
 import { installAchieve } from './achieve.js';
 import { installHdActivities } from './hdact/index.js';   // sbs-hd-activities: side jobs, customs, property income (hdact/)    // SBS r14 ACHIEVEMENTS: statistics and achievements (achieve.js)
+import { Background } from '../core/background.js';
+// (round 20: see updatePlay) the ambient simulations a long frame may put off by one frame, and after how many ms of the frame
+const SPREADABLE = new Set(['Peds', 'Animals', 'Parked', 'Places', 'WeatherGame', 'SwampFlora']);
+const SPREAD_MS = 7;      // round 20: the game in the background (hidden, unfocused)
 import { threads } from '../core/threads.js';     // PERF r12: the background threads' report (core/threads.js)
 import { installStory } from './story/index.js'; // WAVE C STORY: chapters after Last Light and the final heist (sbs-c1-story)
 import { miniOff, MINI } from '../core/edition.js';
@@ -120,6 +127,8 @@ export class Game {
         if (this.world) this.world.perf = this.perf;
         this.autoResTimer = 0;
         this.boost = 1;                  // the picture drawn larger than the settings say while the device has room to spare (measure(): boost, main.js: resize)
+        this.dynRes = new DynRes();      // (round 20) dynamic resolution: a factor on the drawn size, moved to hold the cap (core/dynres.js)
+        this.graph = new FrameGraph(this);      // (round 20) the frame-time graph, F3 (ui/framegraph.js): nothing is made until it is first shown
         this.vehicles = [];          // every vehicle that has its own physics
         this.mode = 'foot';
         this.vehicle = null;
@@ -283,6 +292,7 @@ export class Game {
     async initSystems() {
         this.net = new RoadNet(this.world.plan);
         this.nav = new Nav(this);          // waypoints and directions (nav.js): game.nav.setWaypoint(x, z, label) ...
+        this.ai = new AiDirector(this);    // ROUND 20 (AI): before the traffic, the people and the police, which use it
         this.traffic = new Traffic(this);
         this.peds = new Peds(this);
         this.police = new Police(this);
@@ -301,7 +311,7 @@ export class Game {
         const city = this.world.city, net = this.net;
         this.systems.push(
             { perfName: 'signals', update: (dt) => { net.update(dt); city.updateTrafficLights((t) => net.light(net.nodes[t.node], t.arm), this.camera.position); } },
-            this.traffic, this.peds, this.police, this.officers, this.parked, this.activities, this.fleet, this.range, this.nav,
+            this.ai, this.traffic, this.peds, this.police, this.officers, this.parked, this.activities, this.fleet, this.range, this.nav,
             { perfName: 'cleanup', update: () => this.cleanupVehicles() },
         );
         // (round 16) soft patches under cars and people where no shadow map is drawn (Low, Very low, the Mini edition)
@@ -583,7 +593,7 @@ export class Game {
             this.playTime = save.playTime || 0;
         } else {
             this.money = 500;
-            this.hour = 14.5;
+            this.hour = 17.25;          // (round 20: a new game starts in the late afternoon's golden hour)
             this.progress = { postcards: [], races: {}, stunts: [], jumps: 0 };
             this.carConfig = null;
             this.playTime = 0;
@@ -683,6 +693,19 @@ export class Game {
         return { x, z, y: plan.edgeHeight(e, tt), yaw: Math.atan2(dx, dz) };
     }
 
+    // Round 20 (drive): see vehicles/carprebuild.js prewake(). For whoever knows a car is about to be woken into
+    // physics (the traffic, a second or two before a likely contact): game.prewake(agent) or game.prewake('saloon').
+    prewake(what) { return prewake(what); }
+    // ... and the game's own standing share of it: every third of a second, the kinds of the traffic and parked cars
+    // within reach of the player's car (further the faster it goes) are asked for, nearest kinds first by the order
+    // of the list. Nothing is made here: the worker grows what is missing.
+    prewakeNear() {
+        const v = this.mode === 'drive' ? this.vehicle : null;
+        if (!v || !v.pos) return;
+        const reach = 70 + (v.speed || 0) * 3, r2 = reach * reach, x = v.pos.x, z = v.pos.z;
+        const ag = this.traffic && this.traffic.agents;
+        if (ag) for (let i = 0; i < ag.length; i++) { const a = ag[i], dx = a.x - x, dz = a.z - z; if (dx * dx + dz * dz < r2) prewake(a.kind); }
+    }
     spawnCar(kind, x, z, yaw, opts = {}) {
         // (the car materials the game was started with: a physical car on a game started on
         // Low would compile its programs on the road; game.applySettings never changes this)
@@ -909,6 +932,19 @@ export class Game {
         this.drawPauseMap();
         this.ui.focusFirst();
     }
+    // Round 20: the window has been hidden for a while (core/background.js): what can be made again is let go. The land
+    // beyond the nearest ring, the terrain's meshes out of reach, props of opened buildings, spare pooled bodies. All of
+    // it comes back through the usual streaming once the game is shown again (the pause menu is up meanwhile).
+    releaseMemory(why = '') {
+        const w = this.world, out = { why, chunks: 0, terrain: 0 };
+        if (!w || !w.city) return out;
+        const P = this.playerPos ? this.playerPos() : this.camera.position;
+        if (w.city.stream && w.city.stream.release) out.chunks = w.city.stream.release(P.x, P.z);
+        if (w.city.terrain && w.city.terrain.release) out.terrain = w.city.terrain.release(this.camera.position);
+        try { if (this.interiors && this.interiors.trim && !(this.interiors.list && this.interiors.list.some((o) => o.near))) this.interiors.trim(); } catch (e) { /* kept */ }
+        this.lastRelease = out;
+        return out;
+    }
     resume() {
         this.state = 'playing';
         this.mapOnly = false;
@@ -933,7 +969,8 @@ export class Game {
     // contents do (the minimap is drawn again only then, or when the player moves).
     blips() {
         const now = this.realTime;
-        if (this._blips && this._blipT >= 0 && now - this._blipT < 0.1 && now >= this._blipT) return this._blips;
+        // (round 20: six times a second, was ten: every system makes its blips as new objects each time, 17 KB a frame)
+        if (this._blips && this._blipT >= 0 && now - this._blipT < 0.16 && now >= this._blipT) return this._blips;
         this._blipT = now;
         const out = this._blips || (this._blips = []);
         out.length = 0;
@@ -1057,6 +1094,7 @@ export class Game {
     run() {
         const gl = this.renderer.getContext();
         this.pacing = new Pacing();
+        this.bg = new Background(this);      // round 20: no frames while hidden, few while unfocused and paused (core/background.js)
         this.errorLog = [];      // what went wrong in a frame (the last twenty), for whoever reports it
         const errTimes = [];
         const loop = (stamp) => {
@@ -1065,6 +1103,7 @@ export class Game {
             if (!this.stopped && gl.isContextLost && gl.isContextLost()) this.contextLost();
             if (this.stopped) return;      // context lost, fatal error or restarting
             requestAnimationFrame(loop);
+            if (!this.bg.gate(stamp)) return;      // round 20: in the background
             try {
                 this.frame(stamp || performance.now());
             } catch (e) {
@@ -1179,6 +1218,7 @@ export class Game {
         const input = this.input;
         input.poll();
         if (input.consume('fps')) { this.fpsShown = !this.fpsShown; this.ui.toggleFps(this.fpsShown); }
+        if (input.consume('graph')) this.graph.toggle();      // (round 20) F3: the frame-time graph
         // (the phone: T takes it out and puts it away; while it is out it has the keys and the world runs slower)
         const phoneSlow = this.phone ? this.phone.frame(dt, input) : 1;
         // PHOTO MODE (round 12, photomode.js): F2 in and out; while it is on the state is 'photo' (the world stands still)
@@ -1244,7 +1284,10 @@ export class Game {
         else if (this.state === 'modal' && this.modal && this.modal.update) this.updateModal(dt);
         else if (this.state === 'bodyshop') this.bodyshop.tick(dt);
         // (soft cars' bodies follow their cages a few thousand vertices a frame: vehicles/cage.js)
-        { const ct = P.now(); pumpCrumples(this.vehicle, this.vehicles); const did = flushDents(1, this.vehicle); if (!did || P.now() - ct < 1.5 || (this.stats.frames & 1)) flushSoftCages(this.vehicle); P.lap('car bodies', ct); }
+        // (round 20: timed in three parts, so that a long frame names which of them it was)
+        { const ct = P.now(); pumpCrumples(this.vehicle, this.vehicles); const c1 = P.lap('car bodies: crumple', ct); const did = flushDents(1, this.vehicle); const c2 = P.lap('car bodies: dents', c1); if (!did || c2 - ct < 1.5 || (this.stats.frames & 1)) flushSoftCages(this.vehicle); P.lap('car bodies: skin', c2); }
+        // (round 20: where the player is, for the roads after a fast travel: world/city.js anchor)
+        if (this.world.city) this.world.city.anchor = this.mode === 'drive' && this.vehicle && this.vehicle.pos ? this.vehicle.pos : this.player && this.player.pos ? this.player.pos : null;
         this.world.update(playing ? dt * slow : this.state === 'title' || this.state === 'garage' || this.state === 'gunshop' || this.state === 'switch' || this.state === 'bodyshop' || (this.state === 'modal' && this.modal && this.modal.update) ? dt : 0, this.camera.position, this.hour, this.quality);
         pt = P.now();
         if (playing) this.updateHud(dt);
@@ -1271,6 +1314,7 @@ export class Game {
         if (this.slowmo && this.slowmo.on) this.slowmo.afterDraw();      // SLOW-MOTION MOMENTS: the motion-blur trail (slowmo.js)
         pt = P.lap('draw', pt);
         input.endFrame();
+        if (this.settings.perfGraph || this.graph.shown) this.graph.frame(interval, P, playing);      // (round 20, F3: before perf clears the frame's parts)
         P.frame(interval, script, this.renderer, playing);
         this.fpsMeter(interval, playing);
         this.measure(dt, performance.now() - t0);
@@ -1338,7 +1382,8 @@ export class Game {
         if (this.nav.waypoint && !(this.crimes && this.crimes.busy()) && input.consume('cancel')) { this.nav.clear('player'); this.ui.toast('Waypoint cleared', { kind: 'nav', key: 'nav', secs: 2 }); }
         if (MINI) { this.hour = 13; input.consume('earlier'); input.consume('later'); }      // (round 15: the Mini edition has one fixed midday)
         else {
-        this.hour = (this.hour + dt * (24 / (this.settings.dayMinutes * 60))) % 24;
+        // (round 20: the clock runs at half pace through the golden hours, world/sky.js clockRate)
+        this.hour = (this.hour + dt * (24 / (this.settings.dayMinutes * 60)) * this.world.sky.clockRate()) % 24;
         if (input.consume('earlier')) this.hour = (this.hour + 23) % 24;
         if (input.consume('later')) this.hour = (this.hour + 1) % 24;
         }
@@ -1370,6 +1415,7 @@ export class Game {
         }
         // SOFT-BODY HOOK (optional, off unless settings.softBody): see web/src/physics/softbody_game.js
         pt = P.lap('controls', pt);
+        if ((this.stats.frames % 20) === 7) this.prewakeNear();      // (round 20: bodies of the cars ahead, grown in the worker before they are needed)
         softbodyFrame(this, dt);
         pt = P.lap('soft body', pt);
         // physics at a fixed rate
@@ -1411,6 +1457,16 @@ export class Game {
         for (const sys of this.systems) if (sys.update) {
             // (the last step of the floor: the big simulations take every second frame, with the time of both)
             if (half && half.indexOf(sys) >= 0) { if (odd) { sys._lagDt = (sys._lagDt || 0) + dt; continue; } sys.update(dt + (sys._lagDt || 0), this); sys._lagDt = 0; }
+            // ---- round 20 (drive): a frame that is long already does not also take the ambient simulations' turn. The
+            // worst frames of a drive were often two or three unrelated things in one frame (animals 12 ms and people
+            // 11 ms; parked cars 15 ms and an activity 6 ms). Once SPREAD_MS of the frame are spent, a simulation of
+            // SPREADABLE (townsfolk, animals, parked cars, places, weather on people, swamp flora: none reads a key)
+            // waits for the next frame and takes the time of both there; never two frames running.
+            else if (SPREADABLE.has(sys.constructor.name)) {
+                if (!(sys._lagDt > 0) && pt - this.lastFrameAt > SPREAD_MS && !this.noSpread) { sys._lagDt = dt; this.spreadCount = (this.spreadCount || 0) + 1; continue; }
+                sys.update(dt + (sys._lagDt || 0), this); sys._lagDt = 0;
+            }
+            // ---- end round 20 block
             else sys.update(dt, this);
             pt = P.lap(sys.perfName || sys.constructor.name, pt);
         }
@@ -1601,7 +1657,9 @@ export class Game {
         // (one long frame does not count), the resolution goes down a step when that is
         // under 42 fps, and up a small step only after a long spell at the screen's full
         // rate; a rise that had to be taken back sets a ceiling and doubles the wait.
-        if (this.settings.autoRes && this.state === 'playing') {
+        // (round 20) dynamic resolution (core/dynres.js): while it is on, the rule below stands aside
+        dynResFrame(this, raw * 1000, cpuMs, FLOOR_STEPS, QUICK_FAIL);
+        if (this.settings.autoRes && this.state === 'playing' && !this.dynRes.on) {
             const A = this.autoRes || (this.autoRes = { win: new Float32Array(360), n: 0, t: 0, goodFor: 0, hold: 30, raisedAt: -1e9, ceiling: 9, setting: this.eff.resScale });
             if (A.setting !== this.eff.resScale) { A.setting = this.eff.resScale; A.ceiling = 9; A.hold = 30; A.goodFor = 0; }
             if (A.n < A.win.length) A.win[A.n++] = raw * 1000;

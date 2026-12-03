@@ -12,6 +12,7 @@
 // only when what they show changes, and everything that moves is a CSS transform or
 // opacity.
 
+import { aiSettingsRows } from '../assets/aiupscale/ui.js';
 import { DEFAULTS, QUALITY, saveSettings, crashDetailOf } from '../core/settings.js';
 import { WEATHERS } from '../world/sky.js';
 import { Maps, CATS, ICONS } from './maps.js';
@@ -199,21 +200,21 @@ export class UI {
             // people, rigid cars, a fixed resolution (the weather stays as it is: it costs a draw
             // call or two, and holding it clear was taken for a broken weather system)
             const b = this.button('Potato: the lightest settings in one click', () => {
-                Object.assign(s, { quality: 'verylow', resScale: QUALITY.verylow.resScale, shadows: false, drawDistance: QUALITY.verylow.drawDistance, traffic: 0.3, people: 0.3, softBody: false, autoRes: false });
+                Object.assign(s, { quality: 'verylow', resScale: QUALITY.verylow.resScale, shadows: false, drawDistance: QUALITY.verylow.drawDistance, traffic: 0.3, people: 0.3, softBody: false, autoRes: false, dynRes: 'off' });
                 this.buildSettings();
                 this.changed('all');
             }, 'btn');
             b.id = 'btn-potato';
-            row('Slow computer?', b, 'Very low, traffic and people at 30 %, soft-body cars off, automatic resolution off.');
+            row('Slow computer?', b, 'Very low, traffic and people at 30 %, soft-body cars off, dynamic resolution off (a fixed picture size).');
         }
         {
             // (r15 polish) one click for an even picture before a sharp one: a steady 30 frames a second (paced on whole
             // screen refreshes), automatic resolution (it drops in heavy moments and comes back slowly), the cheap edge-adaptive
             // upscale; motion between the physics steps is always drawn in between (interpolation is not a setting)
             const b = this.button('Smoothness first', () => {
-                Object.assign(s, { fpsCap: 30, autoRes: true, upscaling: 'sharp' });
+                Object.assign(s, { fpsCap: 30, autoRes: true, dynRes: 'on', upscaling: 'sharp' });
                 s.manual = s.manual || {};
-                for (const k of ['fpsCap', 'autoRes', 'upscaling']) s.manual[k] = true;
+                for (const k of ['fpsCap', 'autoRes', 'dynRes', 'upscaling']) s.manual[k] = true;
                 this.buildSettings();
                 this.changed('all');
                 this.message('Smoothness first: 30 frames a second, automatic resolution, sharp upscaling.', 4);
@@ -232,7 +233,11 @@ export class UI {
         }
         if (this.extras) this.extras.deviceRows(f, row, select);
         row('Resolution scale', range('resScale', 0.4, 1.0, 0.05, pct));
-        row('Automatic resolution', select('autoRes', [true, false], ['On: lower it to keep the frame rate', 'Off']));
+        // (round 20) one setting for the picture's size in play (core/dynres.js): it replaces the older 'Automatic resolution'
+        // row (settings.autoRes now follows it: Off turns both rules off; saved settings with Automatic resolution off are
+        // read as Dynamic resolution Off, core/settings.js loadSettings)
+        row('Dynamic resolution', select('dynRes', ['auto', 'on', 'off'], ['Automatic (on at Very low to Medium; at High and up only when the frame rate is missed)', 'On', 'Off']),
+            'The share of the picture that is drawn moves a little at a time, about every second, to hold the frame rate: down at once when a heavy moment comes, back up slowly. With upscaling on the change cannot be seen. The frame floor takes other detail away only when it is at its lowest. Off: the picture keeps the size set above.');
         row('Shadows', select('shadows', [true, false], ['On', 'Off']));
         row('Frame rate', select('fpsCap', ['auto', 60, 45, 30, 0], ['Automatic: the highest even rate this device holds', '60 a second', '45 a second', '30 a second (cooler, quieter)', 'Unlimited']),
             this.extras && this.extras.paceText ? this.extras.paceText(this.extras.game) : '');
@@ -241,7 +246,7 @@ export class UI {
         row('Bloom', select('bloom', ['auto', 'on', 'off'], ['By quality', 'On', 'Off']));
         row('Edge smoothing (FXAA)', select('fxaa', ['auto', 'on', 'off'], ['By quality', 'On', 'Off']));
         // ---- round 9: temporal upscaling (render/taa.js)
-        row('Upscaling', select('upscaling', ['auto', 'off', 'quality', 'balanced', 'performance', 'hq', 'native', 'sharp'], ['By quality', 'Off', 'Quality (about 77 %)', 'Balanced (about 67 %)', 'Performance (50 %)', 'Temporal HQ, FSR 2 style (about 67 %)', 'Native: temporal anti-aliasing at 100 %', 'Sharp, edge-adaptive (cheapest)']),
+        row('Upscaling', select('upscaling', ['auto', 'off', 'quality', 'balanced', 'performance', 'ultraperf', 'hq', 'native', 'sharp'], ['By quality', 'Off', 'Quality (about 77 %)', 'Balanced (about 67 %)', 'Performance (50 %)', 'Ultra Performance (33 %: weak computers)', 'Temporal HQ, FSR 2 style (about 67 %)', 'Native: temporal anti-aliasing at 100 %', 'Sharp, edge-adaptive (cheapest)']),
             'The world is drawn smaller and a sharp full-size picture is rebuilt from several frames; the text and the HUD stay at full size. Lower is faster. Temporal HQ rebuilds thin detail (wires, railings, far edges) more steadily and sharpens more; Native draws every pixel and only smooths the edges. The frame floor tries a lower level before it takes world detail away.');
         // ---- round 19 (sbs-r19-render): the look
         if (window.__NH_EDITION !== 'mini') {
@@ -251,6 +256,8 @@ export class UI {
                 'The picture is drawn larger than the window and scaled down: the cleanest edges and finest detail, at up to four times the drawing cost.');
             row('Texture filtering', select('aniso', ['auto', 1, 4, 8, 16], ['By quality (Low 4x, Medium 8x, High and Ultra 16x)', 'Off (1x)', '4x', '8x', '16x']),
                 'Keeps roads and walls sharp when they are seen at a slant (anisotropic filtering), up to what the graphics chip offers.');
+            // (round 20: AI texture enhancement, src/assets/aiupscale)
+            aiSettingsRows(row, select, (label, fn, cls) => this.button(label, fn, cls));
             row('Colour', select('colorPreset', ['natural', 'miami', 'film', 'vivid', 'noir'], ['Natural', 'Warm "Miami"', 'Film', 'Vivid', 'Noir (black and white)']),
                 'A colour look over the whole picture. Natural is the game\'s own; the others are applied in the last pass and cost nothing noticeable.');
             row('Screen reflections', select('ssr', ['auto', 'on', 'off'], ['By quality (High and Ultra; on wet ground at Medium)', 'On', 'Off']),
@@ -290,6 +297,7 @@ export class UI {
         row('Slow-motion moments', select('slowmo', ['off', 'rare', 'normal', 'often'], ['Off', 'Rare: only the biggest moments', 'Normal', 'Often']),
             'A car blown up, a big crash, a jump, the last enemy down: the world slows for two or three seconds with a camera of its own. Any key (but steering) ends it early. At most one every 20 s on Normal (45 s Rare, 12 s Often).');
         row('Frame counter', toggle('showFps'), 'Frames a second in the top-left corner, with the slowest 1 % of frames.');
+        row('Frame-time graph', toggle('perfGraph'), 'The last 240 frames as bars (green on time, yellow close, red late), the 1 % and 0.1 % lows, the average and what took the time. F3 shows and hides it.');
 
         section('Sound');
         row('Sound volume', range('volume', 0, 1, 0.05, pct));
@@ -300,6 +308,10 @@ export class UI {
         row('Ambience volume', range('ambienceVolume', 0, 1, 0.05, pct), 'The sound of the place: the city, the sea, rain, insects and frogs, the murmur of a crowd, music from the bars.');
         row('Sound buffer', select('audioBuffer', ['stable', 'extra', 'low'], ['Stable (about 60 ms)', 'Extra stable (for a busy or weak computer)', 'Low latency (about 10 ms: may crackle)']),
             'How far ahead the sound is prepared. A longer buffer cannot run dry when the computer is busy, so the sound does not crackle or drop out. Takes effect when the game is opened again.');
+        // (round 20: the game in the background, core/background.js)
+        row('In the background', select('background', ['pause', 'run'], ['Pause (saves processor and battery)', 'Keep running while the window is on screen']),
+            'What the game does while its window is on screen but you are using another one. Hidden or minimised, it always stops: it uses almost no processor then, and after 20 seconds gives back memory it can rebuild.');
+        row('Music in the background', toggle('bgMusic'), 'A music link you are playing (Spotify, YouTube, SoundCloud, a file) keeps playing while the game is in the background. The game\'s own sounds always stop there.');
         row('Hit sound', toggle('hitSound'), 'A short tick when a shot lands on a person, a vehicle or a target.');
         if (this.soundRows) this.soundRows(f, row);
 
