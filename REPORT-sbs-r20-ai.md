@@ -40,7 +40,9 @@ millisecond the frame is later. "AI" is the sum of these lines of the game's own
 the street, Police, Officers, Parked cars, Animals, Crimes, Heat, Side life, Street events, Signals, and the new AI
 director. Measured with `web/test/ai_cost.mjs`: the player on a busy downtown corner at noon, nothing drawn (so frames
 come at the screen's rate), the car and people counts of the highest quality level (80 cars, 160 people at 100 %).
-Each figure is the median of two-second windows; two runs of each build, alternating.
+Each figure is the median of two-second windows; two runs of each build, alternating. The figures of 3.1 to 3.4 were
+measured one commit before the last (`172c5d2`); the last commit changed only how patrol cars box in, leave and hand
+back their sight lines, and the tests of 8.0 were run on it.
 
 ### 3.1 Before and after, by population (milliseconds a frame; lower is better)
 
