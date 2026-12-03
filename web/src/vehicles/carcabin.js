@@ -13,6 +13,22 @@ import * as THREE from 'three';
 import { part, merge, box, cyl } from '../core/geom.js';
 import { LAMPK, code, TRIM, CHROME, RUBBER, CLOTH, PLASTIC, GLOSSBLK, STEEL, LEATHER, tube, Bucket } from './carkit.js';
 import { dialRect } from './cardecals.js';
+import { MINI } from '../core/edition.js';
+
+// (round 20) a unit block with rounded edges and smooth normals: seat cushions, backs, head rests
+let CUSHION = null;
+function cushion() {
+    if (CUSHION) return CUSHION;
+    const g = new THREE.BoxGeometry(1, 1, 1, 3, 3, 3), p = g.attributes.position, n = g.attributes.normal, r = 0.24, lim = 0.5 - r;
+    for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+        const ix = Math.max(-lim, Math.min(lim, x)), iy = Math.max(-lim, Math.min(lim, y)), iz = Math.max(-lim, Math.min(lim, z));
+        let dx = x - ix, dy = y - iy, dz = z - iz; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
+        p.setXYZ(i, ix + dx * r, iy + dy * r, iz + dz * r); n.setXYZ(i, dx, dy, dz);
+    }
+    CUSHION = g;
+    return g;
+}
 
 // trim by class: seat colour and material, dashboard, carpet
 const TRIMS = {
@@ -182,22 +198,24 @@ export function addCabin(ctx) {
         if (P.manual || (old && P.manual !== false)) { pts.pedals.clutch = V3(seatLat + 0.14, floorY + 0.14, zOf(seatX - 0.82)); pd(pts.pedals.clutch, 0.06, 0.07); }
     }
     // ---------------------------------------------------------------- seats
+    // (round 20) cushions, backs, bolsters and head rests are padded (rounded) blocks, not boxes
+    const pad = (w, h, d, c, x, y, z, m, rx = 0) => (MINI ? box(w, h, d, c, x, y, z, m, rx) : part(cushion(), c, x, y, z, rx, 0, 0, m, w, h, d));
     const seat = (lat, x, wide = 0.5, bench = false) => {
         // the back and head rest are as tall as the roof behind them allows
         const k = Math.max(0.45, Math.min(1, (S.top(x + 0.38) - 0.1 - seatY) / 0.78));
         const lean = 0.3 + (1 - k) * 0.5;
-        parts.push(box(wide, 0.13, 0.5, SEAT, lat, seatY - 0.07, zOf(x - 0.06), SM, 0.08));
-        parts.push(box(wide, 0.6 * k, 0.12, SEAT, lat, seatY + 0.3 * k, zOf(x + 0.26 + (1 - k) * 0.12), SM, lean));
+        parts.push(pad(wide, 0.13, 0.5, SEAT, lat, seatY - 0.07, zOf(x - 0.06), SM, 0.08));
+        parts.push(pad(wide, 0.6 * k, 0.12, SEAT, lat, seatY + 0.3 * k, zOf(x + 0.26 + (1 - k) * 0.12), SM, lean));
         if (!bench) {
             // bolsters either side of the cushion and of the back
             for (const sx of [1, -1]) {
-                parts.push(box(0.07, 0.08, 0.44, SEAT, lat + sx * (wide / 2 - 0.03), seatY - 0.02, zOf(x - 0.06), SM, 0.08));
-                parts.push(box(0.07, 0.5 * k, 0.13, SEAT, lat + sx * (wide / 2 - 0.03), seatY + 0.28 * k, zOf(x + 0.235 + (1 - k) * 0.12), SM, lean));
+                parts.push(pad(0.07, 0.08, 0.44, SEAT, lat + sx * (wide / 2 - 0.03), seatY - 0.02, zOf(x - 0.06), SM, 0.08));
+                parts.push(pad(0.07, 0.5 * k, 0.13, SEAT, lat + sx * (wide / 2 - 0.03), seatY + 0.28 * k, zOf(x + 0.235 + (1 - k) * 0.12), SM, lean));
             }
-            parts.push(box(0.25, 0.16 * k, 0.09, SEAT, lat, seatY + 0.69 * k, zOf(x + 0.385 + (1 - k) * 0.2), SM, lean * 0.6));
+            parts.push(pad(0.25, 0.16 * k, 0.09, SEAT, lat, seatY + 0.69 * k, zOf(x + 0.385 + (1 - k) * 0.2), SM, lean * 0.6));
             for (const sx of [0.06, -0.06]) parts.push(cyl(0.006, 0.1, 0xb0b4b8, lat + sx, seatY + 0.6 * k, zOf(x + 0.36 + (1 - k) * 0.18), CHROME, 4, lean * 0.6));
             parts.push(box(wide + 0.04, 0.05, 0.4, 0x0c0c0e, lat, seatY - 0.16, zOf(x - 0.06), PLASTIC));           // the runners' cover
-        } else for (const sx of [0.3, -0.3]) if (wide > 0.9) parts.push(box(0.22, 0.13 * k, 0.08, SEAT, lat + sx * (wide / 1.2), seatY + 0.66 * k, zOf(x + 0.37 + (1 - k) * 0.2), SM, lean * 0.6));
+        } else for (const sx of [0.3, -0.3]) if (wide > 0.9) parts.push(pad(0.22, 0.13 * k, 0.08, SEAT, lat + sx * (wide / 1.2), seatY + 0.66 * k, zOf(x + 0.37 + (1 - k) * 0.2), SM, lean * 0.6));
     };
     seat(seatLat, seatX); seat(-seatLat, seatX);
     const rows = P.style === 'bus' ? 7 : P.seatRows ?? ((P.doors === 4 || P.style === 'saloon' || P.style === 'hatch' || P.style === 'suv') && cabEnd - seatX > 1.25 ? 1 : 0);

@@ -102,10 +102,11 @@ export function addFaces(ctx) {
                 const p = P3(front, (centred ? 1 : s) * a, y);
                 p.rim = rim;
                 if (uvRect) {
-                    // lettering reads from the reader's left: across the car towards -x at the front, towards +x at the rear
+                    // lettering reads from the reader's left: standing in front of the car that is its -x side,
+                    // behind it its +x side (round 20: this was the wrong way round, so plates and names read mirrored)
                     const ax = (centred ? a : s * a), lo2 = centred ? -a1 : Math.min(s * a0, s * a1), hi2 = centred ? a1 : Math.max(s * a0, s * a1);
                     const f = (ax - lo2) / (hi2 - lo2);
-                    p.u = lerp(uvRect[0], uvRect[2], front ? 1 - f : f); p.w = lerp(uvRect[1], uvRect[3], (V + 1) / 2);
+                    p.u = lerp(uvRect[0], uvRect[2], front ? f : 1 - f); p.w = lerp(uvRect[1], uvRect[3], (V + 1) / 2);
                 }
                 else if (T[2] === 'n' || extra.radial) { p.u = (U + 1) / 2; p.w = (V + 1) / 2; }
                 else { p.u = (centred ? a + a1 : a - a0) * hw; p.w = y - y0; }

@@ -167,10 +167,20 @@ ${LOOK_FUNCS}
                             col *= 0.75 + 0.25 * step(d, 0.32);
                             carEmissive = glow * lit * power * (0.45 + 0.55 * step(d, 0.32));
                         } else {
-                            // a fluted reflector behind a clear lens
+${MINI ? `// a fluted reflector behind a clear lens
                             float fl = 0.5 + 0.5 * sin(uv.x * 420.0), fv = 0.5 + 0.5 * sin(uv.y * 160.0);
                             col *= 0.7 + 0.2 * fl + 0.1 * fv;
-                            carEmissive = glow * lit * power * (0.7 + 0.3 * fl);
+                            carEmissive = glow * lit * power * (0.7 + 0.3 * fl);` : `// (round 20) a row of chrome reflector bowls behind a clear lens: by day bright silver
+                            // rings round a dark bulb, a darker housing between them, fine flutes in the lens
+                            float fl = 0.5 + 0.5 * sin(uv.x * 420.0);
+                            vec2 bq = vec2((fract(uv.x * 9.0) - 0.5) / 9.0, uv.y - 0.045);
+                            float br = length(bq) / 0.05;
+                            float bowl = 1.0 - smoothstep(0.92, 1.0, br);
+                            vec3 refl = mix(vec3(0.86, 0.88, 0.9), vec3(0.5, 0.52, 0.55), smoothstep(0.25, 0.9, br));
+                            refl = mix(vec3(0.08), refl, smoothstep(0.16, 0.24, br));
+                            col = mix(col * vec3(0.32, 0.33, 0.35), refl * col, bowl) * (0.92 + 0.08 * fl);
+                            metal = mix(0.6, 0.95, bowl); rough = mix(0.3, 0.06, bowl);
+                            carEmissive = glow * lit * power * (0.55 + 0.45 * bowl) * (0.8 + 0.2 * fl);`}
                         }
                         col *= mix(vec3(1.0), uHeadT.rgb, uHeadT.w * 0.6);
                         carEmissive += col * 0.05;

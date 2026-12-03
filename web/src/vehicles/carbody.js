@@ -380,13 +380,18 @@ function build(id, lod) {
     if (full) addUnderside(ctx);
     // ---------------------------------------------------------------- geometries
     const out = { id, lod, profile: P, shape: S, xMid, panes };
+    // (round 20) detail added after the shading was baked goes last, so the baked values still
+    // fit the vertices before it (carao.js applyAo)
+    if (full && !S.noArch && !MINI) addArchLips(ctx);      // (the Mini edition keeps its cars as they were)
     const geoOf = (panel) => {
         const b = B[panel];
         if (!b) return null;
         const list = [b.skin.geometry()];
         if (b.rest.count) list.push(b.rest.geometry());
+        if (b.tail && b.tail.count) list.push(b.tail.geometry());
         const g = merge(list);
         g.userData.skinVerts = b.skin.count;
+        if (b.tail && b.tail.count) g.userData.tailVerts = b.tail.count;
         return g;
     };
     const glassOf = (panel) => {
@@ -479,6 +484,50 @@ function build(id, lod) {
     out.points = ctx.points;
     out.moving = ctx.moving || {};       // small pieces the car turns itself: steering wheel, needles (full detail)
     return out;
+}
+
+// ------------------------------------------------------------------ arch lips (round 20)
+// The rolled edge of each wheel arch: a half-round bead that turns from the outside of the
+// wing over the edge into the well, so the opening catches a line of light as a real
+// wing's pressed lip does. In the body colour (dark on cars with cladding or a livery
+// there). Skipped where a door's cut runs through the arch, so nothing stays behind when it
+// opens. It is part of the shell, so it follows the soft-body cage and the dents.
+function addArchLips(ctx) {
+    const { P, S } = ctx, { xMid, archR } = S;
+    const t = ctx.bk('shell').tail || (ctx.bk('shell').tail = new Bucket(ctx.warp));
+    const dark = P.cladding || P.police || P.blackArches;
+    const col = dark ? C_DARK : P.steel ? [0.6, 0.61, 0.63] : C_WHITE, mat = dark ? TRIM : P.steel ? [0, 0.3, 0.95, 0] : PAINT;
+    const NA = 20, NP = 6, rr = Math.min(0.012, archR * 0.035), R = archR + 0.003;
+    const a0 = Math.asin(Math.max(-0.95, Math.min(0.2, (S.sill + 0.02 - P.wr) / archR)));
+    const inDoor = (x) => S.doors.some((d) => x > d.x0 - 0.01 && x < d.x1 + 0.01);
+    const ring = new Array(NP + 1);
+    for (const ax of [S.fax, S.rax]) for (const s of [1, -1]) {
+        let prev = null;
+        for (let i = 0; i <= NA; i++) {
+            const a = a0 + (i / NA) * (Math.PI - 2 * a0), ca = Math.cos(a), sa = Math.sin(a);
+            const x = ax - R * ca, y = P.wr + R * sa;
+            if (inDoor(x)) { prev = null; continue; }
+            let lat = ctx.latAt(x, y + 0.012);
+            if (!(lat > 0)) lat = S.half(x) + S.flare;
+            // local frame: out (sideways, away from the car), rad (away from the wheel's centre)
+            const rx = 0, ry = sa, rz = ca;
+            const cx = s * (lat - rr * 0.6), cy = y + ry * rr * 0.4, cz = xMid - x + rz * rr * 0.4;
+            const cur = [];
+            for (let k = 0; k <= NP; k++) {
+                const th = -0.5 + (k / NP) * (Math.PI + 0.5);      // from the wing's face, over the edge, into the well
+                const ox = Math.cos(th), orad = -Math.sin(th);
+                const nx = s * ox + rx * orad, ny = ry * orad, nz = rz * orad;
+                cur.push([cx + nx * rr, cy + ny * rr, cz + nz * rr, nx, ny, nz]);
+            }
+            if (prev) for (let k = 0; k < NP; k++) {
+                const A = prev[k], B2 = prev[k + 1], C = cur[k], D = cur[k + 1];
+                const quad = s > 0 ? [A, C, B2, B2, C, D] : [A, B2, C, C, B2, D];
+                for (const q of quad) t.v(q[0], q[1], q[2], q[3], q[4], q[5], col, mat);
+            }
+            prev = cur;
+        }
+    }
+    void ring;
 }
 
 // ------------------------------------------------------------------ wheel wells

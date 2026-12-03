@@ -132,6 +132,7 @@ const STRENGTH = 0.82;
 const curve = new Float32Array(256);
 for (let i = 0; i < 256; i++) { const a = Math.pow(i / 255, 0.85); curve[i] = 1 - STRENGTH * (1 - a); }
 
+const TAIL_AO = 150;
 // The factor a baked value darkened a colour by (to see the colour as it was grown).
 export function aoFactor(b) { return curve[b]; }
 // One array of baked values for geometries merged in this order, or null if one has none.
@@ -150,10 +151,15 @@ export function applyAo(id, lod, m) {
     if (!lv || !m || !m.geometry) return false;
     const geos = piecesOf(m);
     let ok = lv.length === geos.length;
-    for (let i = 0; i < geos.length && ok; i++) ok = lv[i].length === geos[i].attributes.position.count;
+    // (round 20) a piece may carry detail added after the bake at its end (userData.tailVerts): the
+    // baked values cover the vertices before it, the added ones get a fixed, half-shaded value
+    const extra = (g) => g.userData.tailVerts || 0;
+    for (let i = 0; i < geos.length && ok; i++) ok = lv[i].length === geos[i].attributes.position.count - extra(geos[i]);
     if (!ok) { aoStats.mismatched++; return false; }
     for (let i = 0; i < geos.length; i++) {
-        const ao = lv[i], col = geos[i].attributes.color;
+        let ao = lv[i];
+        const col = geos[i].attributes.color;
+        if (extra(geos[i])) { const a = new Uint8Array(ao.length + extra(geos[i])); a.set(ao); a.fill(TAIL_AO, ao.length); ao = a; }
         if (!col) continue;
         const c = col.array;
         for (let v = 0; v < ao.length; v++) { const k = curve[ao[v]]; c[v * 3] *= k; c[v * 3 + 1] *= k; c[v * 3 + 2] *= k; }
