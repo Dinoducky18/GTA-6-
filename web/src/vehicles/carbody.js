@@ -23,6 +23,7 @@ import { addCabin, addUnderside } from './carcabin.js';
 import { indexed } from './carpack.js';
 import { applyAo, aoFactor, aoOfMerged } from './carao.js';
 import { MINI } from '../core/edition.js';
+import { addDetail, finishBody } from './cardetail.js';
 
 export { LAMPK, carShape };
 const RW = NK * 2 - 2;
@@ -48,7 +49,7 @@ export function buildBody(id, lod = 0) {
     let m = cache.get(key);
     // (a full body trimmed from this cache may still be held whole: taken back from there, not grown again)
     if (!m && lod === 0 && wholeCache.has(key)) { m = wholeCache.get(key).model; cache.set(key, m); trim(cache, unpinnedFull, KEEP_FULL); }
-    if (!m) { m = lod >= 2 ? buildFarBody(id) : build(id, lod); applyAo(id, lod, m); cache.set(key, m); if (lod === 0) trim(cache, unpinnedFull, KEEP_FULL); }
+    if (!m) { m = lod >= 2 ? buildFarBody(id) : build(id, lod); applyAo(id, lod, m); if (lod === 0 && !MINI) finishBody(m); cache.set(key, m); if (lod === 0) trim(cache, unpinnedFull, KEEP_FULL); }
     else if (lod === 0) { cache.delete(key); cache.set(key, m); }      // most recently used last
     return m;
 }
@@ -270,6 +271,10 @@ function build(id, lod) {
         panes[name] = { c: [(pu.x0 + pu.x1) / 2, (pu.y0 + pu.y1) / 2, (pu.z0 + pu.z1) / 2], size: [pu.x1 - pu.x0, pu.y1 - pu.y0, pu.z1 - pu.z0], ranges: pu.list.map((e) => ({ panel: e.panel, at: e.at, n: e.n })) };
     }
     // the tips: the sliver where the upper and lower lines meet
+    // (round 20) in the body's colour, as the bumper round it: on some shapes this "sliver" is the whole lower
+    // face of the bumper, and dark it read as a big black box (Mini keeps it as it was)
+    const capCol = MINI ? C_DARK : P.blackBumpers ? C_DARK : P.police ? [0.04, 0.045, 0.05] : P.steel ? [0.6, 0.61, 0.63] : C_WHITE;
+    const capMat = MINI ? TRIM : P.blackBumpers ? TRIM : P.police ? [0, 0.28, 0.4, 0] : P.steel ? [0, 0.3, 0.95, 0] : PAINT;
     for (const [i, front] of [[0, true], [NS - 1, false]]) {
         const r = rings[i], z = xMid - xs[i], nz = front ? 1 : -1;
         const t = bk(full ? (front ? 'bumperF' : 'bumperR') : 'shell').skin;
@@ -277,7 +282,7 @@ function build(id, lod) {
             const x0 = r[k * 2], y0 = r[k * 2 + 1], x1 = r[k * 2 + 2], y1 = r[k * 2 + 3];
             if (Math.abs(y1 - y0) < 1e-5) continue;
             const A = [-x0, y0], Bq = [x0, y0], Cq = [-x1, y1], D = [x1, y1];
-            for (const p of front ? [A, Bq, Cq, Cq, Bq, D] : [A, Cq, Bq, Cq, D, Bq]) t.v(p[0], p[1], z, 0, 0, nz, C_DARK, TRIM);
+            for (const p of front ? [A, Bq, Cq, Cq, Bq, D] : [A, Cq, Bq, Cq, D, Bq]) t.v(p[0], p[1], z, 0, 0, nz, capCol, capMat);
         }
     }
     // shut lines round every panel and rubbers round every pane (full detail only)
@@ -305,7 +310,8 @@ function build(id, lod) {
             for (const q of quads) { if (!pick(q)) continue; const key = keyOf(q); E(key, q.panel, q.a, q.b, q.reg); E(key, q.panel, q.b, q.d, q.reg); E(key, q.panel, q.d, q.c, q.reg); E(key, q.panel, q.c, q.a, q.reg); }
             return edges;
         };
-        strip(edgesOf((q) => q.panel, (q) => q.panel !== 'shell' && q.k >= 2), 0.0026, 0.003, C_LINE, TRIM, (e) => bk(e.panel).rest);
+        // (round 20: shut lines a little wider, so the panel gaps read from a few metres away; the same vertices, so the baked shading still fits)
+        strip(edgesOf((q) => q.panel, (q) => q.panel !== 'shell' && q.k >= 2), MINI ? 0.0026 : 0.0042, 0.003, C_LINE, TRIM, (e) => bk(e.panel).rest);
         const rubCol = P.chromeTrim ? [0.82, 0.84, 0.86] : [0.02, 0.02, 0.022], rubMat = P.chromeTrim ? CHROME : RUBBER;
         strip(edgesOf((q) => q.pane, (q) => q.glass), P.chromeTrim ? 0.009 : 0.011, 0.004, rubCol, rubMat, (e) => bk(e.panel).rest);
     }
@@ -383,6 +389,7 @@ function build(id, lod) {
     // (round 20) detail added after the shading was baked goes last, so the baked values still
     // fit the vertices before it (carao.js applyAo)
     if (full && !S.noArch && !MINI) addArchLips(ctx);      // (the Mini edition keeps its cars as they were)
+    if (full && !MINI) addDetail(ctx);
     const geoOf = (panel) => {
         const b = B[panel];
         if (!b) return null;
@@ -455,6 +462,8 @@ function build(id, lod) {
         ctx.points.doors = doors;
         if (doors.fl) { ctx.points.doorHandle = doors.fl.handle; ctx.points.doorLock = doors.fl.lock; ctx.points.windowDriver = doors.fl.window; }
     }
+    // (round 20) lamps laid in a panel's tail count from the start of the rest, as the others do (carparts.js breakLamp)
+    for (const l of ctx.lampRanges) if (l.tail) { const b = B[full && B[l.panel] ? l.panel : 'shell']; l.start += b.rest.count; delete l.tail; }
     out.lamps = ctx.lampRanges;
     out.spec = null;
     out.wheels = [];

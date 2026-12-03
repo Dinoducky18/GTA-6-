@@ -142,6 +142,7 @@ export function addFaces(ctx) {
         return { start, count: bucket.count - start, pos: [mid[0], mid[1], mid[2]], n: mid.n };
     };
     ctx.facePatch = patch;
+    ctx.faceLayer = (v) => { layer = v; };      // (round 20: cardetail.js lays its pieces over the face's own)
 
     const spanOf = { true: [S.sill + (P.chin ?? 0.02), P.noseH], false: [S.sill + (P.diff ?? 0.07), S.knee] };
     for (const [front, list] of [[true, P.F || []], [false, P.R || []]]) {
