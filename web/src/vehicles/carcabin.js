@@ -19,7 +19,7 @@ import { MINI } from '../core/edition.js';
 let CUSHION = null;
 function cushion() {
     if (CUSHION) return CUSHION;
-    const g = new THREE.BoxGeometry(1, 1, 1, 3, 3, 3), p = g.attributes.position, n = g.attributes.normal, r = 0.24, lim = 0.5 - r;
+    const g = new THREE.BoxGeometry(1, 1, 1, 2, 2, 2), p = g.attributes.position, n = g.attributes.normal, r = 0.24, lim = 0.5 - r;
     for (let i = 0; i < p.count; i++) {
         const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
         const ix = Math.max(-lim, Math.min(lim, x)), iy = Math.max(-lim, Math.min(lim, y)), iz = Math.max(-lim, Math.min(lim, z));
@@ -199,7 +199,14 @@ export function addCabin(ctx) {
     }
     // ---------------------------------------------------------------- seats
     // (round 20) cushions, backs, bolsters and head rests are padded (rounded) blocks, not boxes
-    const pad = (w, h, d, c, x, y, z, m, rx = 0) => (MINI ? box(w, h, d, c, x, y, z, m, rx) : part(cushion(), c, x, y, z, rx, 0, 0, m, w, h, d));
+    // They go after the shading baked for the body (the shell's tail: carao.js); in their old place a smaller block,
+    // hidden inside the pad, keeps the vertices the bake was made for.
+    const pads = [];
+    const pad = (w, h, d, c, x, y, z, m, rx = 0) => {
+        if (MINI || !full) return box(w, h, d, c, x, y, z, m, rx);
+        pads.push(part(cushion(), c, x, y, z, rx, 0, 0, m, w, h, d));
+        return box(w * 0.76, h * 0.76, d * 0.76, c, x, y, z, m, rx);
+    };
     const seat = (lat, x, wide = 0.5, bench = false) => {
         // the back and head rest are as tall as the roof behind them allows
         const k = Math.max(0.45, Math.min(1, (S.top(x + 0.38) - 0.1 - seatY) / 0.78));
@@ -239,6 +246,7 @@ export function addCabin(ctx) {
         parts.push(cyl(0.006, 0.07, 0x0a0a0c, 0, my + 0.04, zOf(mx + 0.01), PLASTIC, 4));
     }
     t.geo(merge(parts));
+    if (pads.length) { const sb = ctx.bk('shell'); (sb.tail || (sb.tail = new Bucket(ctx.warp))).geo(merge(pads)); }
     // ---------------------------------------------------------------- door cards
     for (let di = 0; di < S.doors.length; di++) for (const s of [1, -1]) {
         const name = (di === 0 ? 'doorF' : 'doorR') + (s > 0 ? 'L' : 'R');

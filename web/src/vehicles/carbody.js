@@ -497,7 +497,7 @@ function addArchLips(ctx) {
     const t = ctx.bk('shell').tail || (ctx.bk('shell').tail = new Bucket(ctx.warp));
     const dark = P.cladding || P.police || P.blackArches;
     const col = dark ? C_DARK : P.steel ? [0.6, 0.61, 0.63] : C_WHITE, mat = dark ? TRIM : P.steel ? [0, 0.3, 0.95, 0] : PAINT;
-    const NA = 20, NP = 6, rr = Math.min(0.012, archR * 0.035), R = archR + 0.003;
+    const NA = 16, NP = 5, rr = Math.min(0.012, archR * 0.035), R = archR + 0.003;
     const a0 = Math.asin(Math.max(-0.95, Math.min(0.2, (S.sill + 0.02 - P.wr) / archR)));
     const inDoor = (x) => S.doors.some((d) => x > d.x0 - 0.01 && x < d.x1 + 0.01);
     const ring = new Array(NP + 1);
