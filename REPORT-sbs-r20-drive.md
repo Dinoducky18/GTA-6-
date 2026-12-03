@@ -120,7 +120,7 @@
 | 5.5.2 | Minimap (`ui/maps.js`, `game/game.js`) | The place of every blip was read from the blip at every draw; the blips are objects of many shapes made afresh by a dozen systems ten times a second | Blip places worked out into a typed array when the blips change; no two-number array a frame; blips gathered six times a second, not ten | Minimap drawing 15 → under 3 KB a frame; blips 17 → 12 KB |
 | 5.5.3 | Streaming, roads (`world/roads.js`) | A chunk's road vertices were pushed number by number into four plain arrays, thrown away with every chunk; two small arrays made for every quad | Typed arrays kept in a pool of builders and used again | Attaching a chunk's silhouette 27 → 9.5 KB a frame |
 | 5.5.4 | Crash skin (`vehicles/cage.js`) | Not found. Two calls that box numbers were removed (`Number.isFinite`, `hypot` per cage node) | — | Still about 22-33 KB a frame while a soft car is being reshaped `(Needs Discussion)` |
-| 5.5.5 | A model's first crash (`vehicles/carpack.js`) | The welding of every panel's vertices was worked out in the frame of the first crash of a model: 20 to 55 ms ("car bodies: skin" in the worst frames) | The panels' welding now comes with the body from the worker, like the shell's | "car bodies: skin" no longer among the frames over 33 ms in the last three runs |
+| 5.5.5 | A model's first crash (`vehicles/carpack.js`) | The welding of every panel's vertices was worked out in the frame of the first crash of a model: 20 to 55 ms ("car bodies: skin" in the worst frames) | The panels' welding now comes with the body from the worker, like the shell's | In the last three runs the worst "car bodies: skin" frame was 27 ms (55 ms before); still a long frame `(Needs Discussion)` |
 | 5.5.6 | `Math.hypot` | Checked: the browser's own allocates 80 to 105 bytes a call, and the game calls it in 884 places; but an earlier round had already replaced it at start-up with a function that allocates nothing (`core/fastmath.js`). No change needed on the page; the workers still use the browser's own | — | — |
 | 5.5.7 | Not done | Crash effects pooled and pre-built, the body's fold and normals in the worker, window glass: not started, no time `(Needs Discussion)` | — | — |
 
@@ -131,7 +131,7 @@
 | 5.5.10 | Frames over 33 ms | 6 (2 / 6 / 8) | 2 (2 / 2 / 4) | **0** (0 / 0 / 1) |
 | 5.5.11 | Frames over 50 ms | 0 / 2 / 2 | 0 / 1 / 0 | **0 / 0 / 0** |
 | 5.5.12 | Worst frame | 49 / 57 / 75 ms | 42 / 56 / 49 ms | **32 / 29 / 38 ms** |
-| 5.5.13 | Garbage a frame on the scripted drive (profile, picture drawn every 60th frame) | about 710 KB | about 710 KB | **about 555 KB** |
+| 5.5.13 | Garbage a frame on the scripted drive (profile) | 772-836 KB (picture drawn every 4th frame; not profiled with the later setting) | about 710 KB (drawn every 60th frame) | **about 555 KB** (drawn every 60th frame) |
 | 5.5.14 | Small collections in 45 s / time in them | about 175 / about 240 ms | about 175 / about 260 ms | 148-179 / 213-286 ms |
 | 5.5.15 | Large pauses in 45 s / the longest | about 15 / 13-28 ms | about 15 / 13-26 ms | 13-15 / 17-32 ms |
 
