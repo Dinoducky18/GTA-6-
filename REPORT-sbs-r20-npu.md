@@ -11,7 +11,7 @@ Branch `sbs-r20-npu`, made from `main` (2b0757c). Changes are in new modules (`w
 | 1.3 | Quality (held-out textures, 1024 to 2048 px vs the real 2048 px photo) | Bicubic **35.67 dB**, AI **36.35 dB** (+0.68 dB); fine detail 46 % of the real photo's for bicubic, **60 %** for the AI. No colour shift (mean shift under 0.01/255), no seams (tiles wrap round) |
 | 1.4 | Runtime | **WebNN** (Chromium's neural-network API, switched on in the desktop app: NPU, then GPU, then CPU), else **WebGL2** shaders, else bicubic + sharpening. No ONNX runtime needed: **0 MB** of runtime added. Paths checked here against the reference: WebNN 65 dB, WebGL2 60 dB (a perfect match is "infinite"; above 40 dB is invisible) |
 | 1.5 | Best combination for the one .exe | HD edition **without** its 574 MB texture pack, plus **1024 px colour sources** (WebP q95, 32.6 MB) for the AI to work from: about **363 MB** in all, under the 395 MB limit (7.0) |
-| 1.6 | Time for the first-start upgrade (82 colour maps) | Estimated **3-5 minutes on the Core Ultra 7 266V's NPU**, about 4-5 min on its graphics card at the title screen (about 15 min while playing, when the work takes only a quarter of the card), about 12 min on its processor (6.0). Measured here (4 shared processor cores, no NPU, no graphics chip): 25 s per map on WebNN's CPU path |
+| 1.6 | Time for the first-start upgrade (82 colour maps) | Estimated **3-5 minutes on the Core Ultra 7 266V's NPU**, about 4-5 min on its graphics card at the title screen (about 15 min while playing, when the work takes only a quarter of the card), about 12 min on its processor (6.0). Measured here (4 processor cores, no NPU, no graphics chip): about 20 s per map on WebNN's CPU path, in the game |
 | 1.7 | Tests | {{TESTS}} |
 | 1.8 | Not done | Neural NPC voices (part 2): not started, written down in 10.0 (Needs Discussion). Real NPU timing: needs the owner's laptop (Needs Discussion) |
 
@@ -87,8 +87,8 @@ ONNX Runtime was evaluated and **not** needed: `onnxruntime-web` would add its W
 | 6.4.2 | WebNN, NPU | (no NPU here) | NPU 4: about 24 trillion half-precision operations a second at best; at a realistic 30-40 %: **about 0.4 s per map, 35-60 s for all**; with the KTX2 packing (about 1.5 s per map on one core) **3-5 minutes** for Full, 5-7 min for HD (its normal and roughness maps are packed too) |
 | 6.4.3 | WebNN, GPU | (no graphics chip) | Arc 140V: similar to the NPU or a little faster, but it shares the card with the game |
 | 6.4.4 | WebGL2, GPU | 21 s per 224 px tile (software drawing: meaningless for a real card) | About 1-1.5 trillion operations a second usable: **about 4-5 min** at the title screen, **about 15 min** while playing (25 % share) |
-| 6.4.5 | WebNN, CPU | **1.5 s per 288 px tile, 24 s per megapixel**: about **25 s per map, about 35 min for all** on this container's shared 4 cores | 8 cores: **about 12 min** |
-| 6.4.6 | KTX2 packing of a 2048 px map | {{ENC}} | about 1-1.5 s |
+| 6.4.5 | WebNN, CPU | In the game: **16 s per 1024 px map** (network) + 1.7 s (packing) = about 20 s a map, **about 27 min for all 82** on this container's 4 cores (with a training run beside it: 1.5 s per tile, 24 s per megapixel) | 8 cores: **about 12 min** |
+| 6.4.6 | KTX2 packing of a 2048 px map | **1.7-1.8 s** (in the game, `aitex`) | about 1-1.5 s |
 | 6.4.7 | Bicubic normal / roughness maps | 20-30 ms per 256 px test map | under 1 s per map |
 
 ### 6.5 The cache

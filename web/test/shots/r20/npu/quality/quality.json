@@ -1,0 +1,69 @@
+{
+ "weights": "sbs-tex-sr2x-v1",
+ "crop": 192,
+ "rows": [
+  {
+   "set": "asphalt_02",
+   "bicubic_psnr": 24.8,
+   "ai_psnr": 25.44,
+   "bicubic_detail": 0.435,
+   "ai_detail": 0.577,
+   "small_detail": 0.465
+  },
+  {
+   "set": "clay_roof_tiles_02",
+   "bicubic_psnr": 34.76,
+   "ai_psnr": 35.71,
+   "bicubic_detail": 0.557,
+   "ai_detail": 0.692,
+   "small_detail": 0.572
+  },
+  {
+   "set": "plastered_wall_04",
+   "bicubic_psnr": 46.47,
+   "ai_psnr": 46.87,
+   "bicubic_detail": 0.292,
+   "ai_detail": 0.365,
+   "small_detail": 0.293
+  },
+  {
+   "set": "red_brick",
+   "bicubic_psnr": 35.74,
+   "ai_psnr": 36.24,
+   "bicubic_detail": 0.379,
+   "ai_detail": 0.487,
+   "small_detail": 0.394
+  },
+  {
+   "set": "rock_face",
+   "bicubic_psnr": 37.12,
+   "ai_psnr": 37.64,
+   "bicubic_detail": 0.448,
+   "ai_detail": 0.593,
+   "small_detail": 0.467
+  },
+  {
+   "set": "sand_01",
+   "bicubic_psnr": 36.14,
+   "ai_psnr": 37.2,
+   "bicubic_detail": 0.587,
+   "ai_detail": 0.778,
+   "small_detail": 0.61
+  },
+  {
+   "set": "weathered_brown_planks",
+   "bicubic_psnr": 34.67,
+   "ai_psnr": 35.33,
+   "bicubic_detail": 0.546,
+   "ai_detail": 0.694,
+   "small_detail": 0.561
+  }
+ ],
+ "mean": {
+  "bicubic_psnr": 35.671,
+  "ai_psnr": 36.347,
+  "bicubic_detail": 0.463,
+  "ai_detail": 0.598,
+  "small_detail": 0.48
+ }
+}
