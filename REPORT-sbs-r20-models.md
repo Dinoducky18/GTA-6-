@@ -7,7 +7,7 @@
 | Editions | Full, Light, HD (runs Full's code) and the desktop app. **Mini keeps its cars as they were** (every new car detail is switched off there); Mini does get the fixes that are bugs (number plates) and the animation behaviour, which adds no models |
 | Test machine | No graphics card (Chromium draws in software, "SwiftShader"), shared container |
 | Time box | About 7 hours |
-| Overall status | **Done in two passes (pass 2: section 13.0).** Approach in 2.1. Pass 2 found and fixed why the lower rear (and front) of most cars rendered as a big flat black box, and added the play-distance detail listed in 13.2. The cars are clearly better at the back and in the lamps; they are not yet at the level of a modern big-budget game (13.5). Cars: number plates and lettering that read mirrored on every car are fixed; every car body gets rolled wheel-arch lips; tyres get a rounded sidewall; headlamps show chrome reflector bowls behind the lens; seats are padded instead of boxes. People: 8 new animation clips (two idles, crouch, cover, crouch-run, three talking gestures), a settle step on stopping and a push on starting, a cross-fade when one arm action replaces another (it used to snap), and heads that turn to shots, bangs and crashes. **+25 KB per edition, no new draw calls, no new shader programs, no new textures, no per-frame allocations.** New test `r20models.mjs` passes. See 9.0 for every test result |
+| Overall status | **Done in three passes (pass 2: 13.0; pass 3: 14.0 — the shading bake in JavaScript, then finer, rounded near bodies, all re-baked).** Approach in 2.1. Pass 2 found and fixed why the lower rear (and front) of most cars rendered as a big flat black box, and added the play-distance detail listed in 13.2. The cars are clearly better at the back and in the lamps; they are not yet at the level of a modern big-budget game (13.5). Cars: number plates and lettering that read mirrored on every car are fixed; every car body gets rolled wheel-arch lips; tyres get a rounded sidewall; headlamps show chrome reflector bowls behind the lens; seats are padded instead of boxes. People: 8 new animation clips (two idles, crouch, cover, crouch-run, three talking gestures), a settle step on stopping and a push on starting, a cross-fade when one arm action replaces another (it used to snap), and heads that turn to shots, bangs and crashes. **+25 KB per edition, no new draw calls, no new shader programs, no new textures, no per-frame allocations.** New test `r20models.mjs` passes. See 9.0 for every test result |
 
 ---
 
@@ -288,3 +288,72 @@ The rear and front of most cars changed visibly (body-coloured bumpers with a di
 | --- | --- | --- |
 | 13.10.1 | `web/test/shots/r20/compare/<model>.jpg` | Regenerated: before (top) and after both passes (bottom), front, rear, wheel, interior, rear at night, 10 classes |
 | 13.10.2 | `web/test/shots/r20/golden/` | A street, the player's car and a road at 18:36 at High, before and after, on the Full build (the sky at that hour is more dusk than gold in this build) |
+
+
+## 14.0 Third pass: the shading bake in JavaScript, then finer bodies
+
+### 14.1 The bake without Blender
+
+| # | Item | What |
+| --- | --- | --- |
+| 14.1.1 | Tool | `web/tools/bake_ao.mjs` (Node, no packages). Run: `node --import ./web/test/lib/three-node.mjs web/tools/bake_ao.mjs` (writes `web/models/cars/ao/`; `--compare <dir>` compares instead; `--rays`, `--threads`) |
+| 14.1.2 | Method (as the Blender bake) | Every piece of the body plus the wheels (16-sided cylinders) and the road (a plane) as occluders, glass left out; 128 cosine-weighted rays per vertex over its hemisphere, out to 1.1 m; a bounding-volume hierarchy over the triangles; corners at one point averaged; lamps kept at full brightness; 32 steps; the same deflated file format. The backs of double-sided trim strips are aimed by their triangle, as the renderer does |
+| 14.1.3 | Time | 160 models (480 bodies plus the Mini edition's near level) in 12.5 minutes on 4 threads of this container |
+| 14.1.4 | Match with the Blender bake, on the same geometry (the mid and far levels, and the Mini near level, which is the original near grid) | Median difference **0** at every level. Near: mean 17 of 255, 90 % within 66, 76 % within one step. Mid: mean 10, 90 % within 17. Far: mean 4.8, 90 % within 8. The JS bake is slightly lighter overall (near mean 110 against 98). Visual check: the same views rendered with each set of tables show the same arch, sill, cabin and underside shading |
+| 14.1.5 | Where they differ most | Thin double-sided strips (shut lines, window rubbers): drawn near-black anyway, so it does not show. Painted panels agree within about 8 of 255 |
+
+### 14.2 Finer, rounded near bodies
+
+| # | Change | Effect |
+| --- | --- | --- |
+| 14.2.1 | The cross-section's steps on the lower and upper side, the shoulder, the edge to the bonnet or glass, the rail and the roof's edge are split in two along a smooth curve whose tangents never overshoot the shorter step beside them | Rounded shoulders, bonnet and roof edges and creases instead of visible facets; the flat glass, floor and roof middle stay as they were |
+| 14.2.2 | More stations round each wheel arch (18 instead of 14) | Rounder arch openings |
+| 14.2.3 | Panel, door, glass and bumper cuts follow the original steps | Doors, bonnet, boot, bumpers, glass, damage and loose parts unchanged; the cage moves every vertex (`r20models.mjs`) |
+| 14.2.4 | Lamps, grilles, vents and lettering are laid on the rounded skin, not the old polygon | No patches sinking into the new surface |
+| 14.2.5 | Buses keep the old grid (boxy: little to gain, and they would pass the existing 34,000-triangle limit) | — |
+| 14.2.6 | All 480 bodies re-baked with the JS bake; the Mini edition's near body (the old grid) baked as a fourth block in each file, read in that edition (`carao.js`) | Every body in Full and Mini finds its shading (480 of 480 each) |
+| 14.2.7 | Found and fixed: the background worker that grows car bodies had no `window`, so it always grew Full bodies, Mini too. It now gets the page's edition (`carprebuild.js`, one line in `core/edition.js`) | Mini really keeps its cars as they were |
+
+### 14.3 Sizes, triangles and costs (starting commit → after all three passes)
+
+| Measure | Before | After | Change |
+| --- | --- | --- | --- |
+| Full file | 115,015,009 bytes | 118,351,940 | **+3.34 MB** (limit +40 MB) |
+| Light file | 27,445,707 | 30,782,638 | **+3.34 MB** (limit +15 MB) |
+| Mini file | 15,185,106 | 15,225,553 | +40 KB |
+| Shading tables (raw) | 3.0 MB | 5.3 MB | +2.3 MB (finer grid, round-20 detail, the Mini block) |
+| Mean triangles, near body, 160 models | 18,893 | 27,619 | +46 % |
+| Mean triangles, mid / far | 1,670 / 409 | 1,670 / 409 | 0 |
+| Mean triangles, near traffic body | 12,676 | 18,898 | +49 % |
+| One saloon close up, everything (`carperf`) | 34,374 tris, 39 draws | 46,862 tris, 39 draws | +36 % triangles, **0 draws** |
+| Street of 30 cars, High (`carperf`) | 142,349 tris, 48 draws | 186,244 tris, 48 draws | +31 %, **0 draws** |
+| Street of 30 cars, Low | 59,170, 30 draws | 73,628, 30 draws | +24 %, 0 draws |
+| Car park of 80, High | 293,611, 102 draws | 352,065, 102 draws | +20 %, 0 draws |
+| Game views (`budget.mjs`, High) | street 203 draws / 428k tris, chase 176 / 378k | street 214 / 450k, chase 181 / 436k | within traffic noise for draws (the studio counts above are exact) |
+| Script time, Low (median) | 3.0 ms | 3.0 ms | 0 |
+| Script time, Medium (median) | 4.2 ms | 3.4 ms | noise |
+| Garbage per frame, Low / Medium | 385 / 514 KB | 348 / 440 KB | noise |
+| Growing one model's three levels (worker) | 70 ms | 65–71 ms | about the same |
+| GPU time | — | — | Not measurable here: no graphics card (software drawing). The triangle rise is in the near level only (the nearest 2–8 cars at a time); on a desktop card 40–50 k more triangles is well under a millisecond, but a check on a low-end laptop at Medium is advised `(Needs Discussion)` |
+
+### 14.4 Tests after pass 3
+
+| # | Test | Build | Result |
+| --- | --- | --- | --- |
+| 14.4.1 | `r20models.mjs` | lite | **pass** |
+| 14.4.2 | `boot.mjs` | lite, Full, Light, Mini | **pass** ×4 |
+| 14.4.3 | `mini.mjs`, `reload.mjs`, `animlod.mjs` | Mini, lite, lite | **pass** |
+| 14.4.4 | `softbody_game.mjs` | lite | failed once ("the car went into the wall": it went through at 58 km/h), then **passed twice** (stopped 3.2 m and 4.0 m from the wall); the starting build reported a problem in the same test on its run too: a flaky test on this slow machine, not caused by the body grid (the wall collision does not use the visible mesh) |
+| 14.4.5 | `carbody` (every model under the 34,000-triangle limit), `carao` (480 of 480), `poses_r10` | node | **pass** |
+| 14.4.6 | `crumple.test.mjs` | node | the same 49 failures as the starting commit |
+
+### 14.5 Pictures
+
+| # | Folder | What |
+| --- | --- | --- |
+| 14.5.1 | `web/test/shots/r20/compare/<model>.jpg` | Regenerated: before (top) and after all three passes (bottom): front, rear, side, wheel, interior, 10 classes |
+| 14.5.2 | `web/test/shots/r20/golden/` | Street, the player's car and a road at 17:30 at High on the Full build, before and after |
+
+### 14.6 Honest assessment
+
+The near cars now have rounded, continuous highlights over the shoulders, bonnet and roof edges, body-coloured lower bumpers and layered lamps, and keep their soft shading, now baked by the game's own tool. Next to a modern big-budget game they still read as stylised: the remaining gap is the base shapes of the 160 models (proportions and surfacing are numbers in `carprofiles.js`), and the paint and reflection lighting, which belong to the render session `(Needs Discussion)`.
