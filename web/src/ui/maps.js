@@ -200,7 +200,8 @@ export class Maps {
     drawMinimap(px, pz, heading, blips, zoom = 1, policeCircle, nav, blipVersion = 0) {
         if (!this.mapCanvas) return;
         const ctx = this.mini, S = ctx.canvas.width, u = S / 220;
-        const [mx, my] = this.toMap(px, pz);
+        // (round 20: toMap() written out: no two-number array made a frame)
+        const mx = (px - WORLD.x0) / this.mapScale.sx, my = (pz - WORLD.z0) / this.mapScale.sz;
         // nothing moved, nothing to draw
         // (numbers compared one by one: no string is built on a frame)
         const K = this.mk || (this.mk = [0, 0, 0, 0, 0, 0, 0]);
@@ -246,12 +247,23 @@ export class Maps {
         }
         const maxR = (S / 2 - 9 * u) / scale;
         const filtered = this.off.size > 0 || this.offGroups.size > 0;
+        // (round 20, drive: the blips' places on the map picture are worked out when the blips change (a few times a
+        // second), into a typed array, not read from every blip at every draw: the blips are objects of many shapes,
+        // made by a dozen systems, and reading a fractional number from such an object makes a new object each time)
+        let BX = this.bxy;
+        if (!BX || this.bxyV !== blipVersion || this.bxyN !== blips.length) {
+            if (!BX || BX.length < blips.length * 2) BX = this.bxy = new Float32Array(Math.max(256, blips.length * 4));
+            for (let i = 0; i < blips.length; i++) { const b = blips[i]; BX[i * 2] = (b.x - WORLD.x0) / this.mapScale.sx; BX[i * 2 + 1] = (b.z - WORLD.z0) / this.mapScale.sz; }
+            this.bxyV = blipVersion; this.bxyN = blips.length;
+        }
         for (let i = 0; i < blips.length; i++) {
+            let dx = BX[i * 2] - mx, dy = BX[i * 2 + 1] - my;
+            const d = Math.sqrt(dx * dx + dy * dy);
             const b = blips[i];
+            // (outside the circle and not one that is kept on its rim: most of them)
+            if (d > maxR && !b.edge) continue;
             if (filtered && !this.visible(b)) continue;          // (the legend's switches count here too)
-            let dx = (b.x - WORLD.x0) / this.mapScale.sx - mx, dy = (b.z - WORLD.z0) / this.mapScale.sz - my;
-            const d = Math.hypot(dx, dy);
-            if (d > maxR) { if (!b.edge) continue; dx *= maxR / d; dy *= maxR / d; }
+            if (d > maxR) { dx *= maxR / d; dy *= maxR / d; }
             const size = b.size || 4;
             // round 14: places of a kind with an icon are drawn a little larger, with the
             // same icon as on the big map, kept upright as the minimap turns

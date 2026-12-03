@@ -63,6 +63,9 @@ export const FIXED = {
 };
 
 // ----------------------------------------------------------------------- noise
+// (round 20: every entry the same shape of object, with the three optional temperatures there (undefined where not set))
+for (const k of Object.keys(FIXED)) { const f = FIXED[k]; FIXED[k] = { cloud: f.cloud, precip: f.precip, fog: f.fog, wind: f.wind, thunder: f.thunder, hail: f.hail, dust: f.dust, haze: f.haze, tmin: f.tmin, tmax: f.tmax, tset: f.tset }; }
+
 function hashI(i, seed) {
     let h = Math.imul(i | 0, 374761393) ^ Math.imul(seed | 0, 668265263);
     h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -75,6 +78,22 @@ function n1(t, seed) {
     return lerp(hashI(i, seed), hashI(i + 1, seed), u) * 2 - 1;
 }
 // smooth value noise of two variables, -1..1
+// (round 20, drive) The same two noises with their arguments and their result in NS, a typed array, for sample():
+// NS[0], NS[1] in, NS[2] out. A number handed to or back from a call that is not compiled into its caller is a new
+// object each time; an array's slot is not.
+const NS = new Float64Array(3);
+function n2s(seed) {
+    const x = NS[0], y = NS[1];
+    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    const a = hashI(xi + yi * 7919, seed), b = hashI(xi + 1 + yi * 7919, seed);
+    const c = hashI(xi + (yi + 1) * 7919, seed), d = hashI(xi + 1 + (yi + 1) * 7919, seed);
+    NS[2] = ((a + (b - a) * u) + ((c + (d - c) * u) - (a + (b - a) * u)) * v) * 2 - 1;
+}
+function n1s(seed) {
+    const t = NS[0], i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f), a = hashI(i, seed), b = hashI(i + 1, seed);
+    NS[2] = (a + (b - a) * u) * 2 - 1;
+}
 function n2(x, y, seed) {
     const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
     const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
@@ -194,9 +213,20 @@ export class WeatherSim {
     }
     // metres per game hour: systems move with the wind, a good deal slower than it blows
     travel() { return 260 + this.syn.speed * 42; }
-    add(sys) {
-        sys.id = this.nextId++;
-        sys.born = this.t;
+    // (round 20, drive: every system is the same kind of object, with every field there from the start and in the same
+    // order, whatever its kind. sample() reads a dozen of their numbers for every place it is asked about; with fronts,
+    // showers, storms, fog and dust each a different shape of object, each of those reads made a new number object:
+    // some 400 to 650 bytes a place, and the ground grid asks for 91 places a row.)
+    add(given) {
+        const sys = {
+            kind: given.kind, id: this.nextId++, born: this.t, life: +given.life || 1,
+            x: +given.x || 0, z: +given.z || 0, vx: +given.vx || 0, vz: +given.vz || 0, v: +given.v || 0,
+            r: +given.r || 0, w: +given.w || 0, nx: +given.nx || 0, nz: +given.nz || 0,
+            peak: +given.peak || 0, dT: +given.dT || 0, shift: +given.shift || 0,
+            storms: !!given.storms, hail: given.hail ? 1 : 0, local: given.local ? 1 : 0,
+        };
+        // (anything else a caller gave it)
+        for (const k in given) if (!(k in sys)) sys[k] = given[k];
         this.systems.push(sys);
         return sys;
     }
@@ -320,12 +350,28 @@ export class WeatherSim {
 
     // ------------------------------------------------------------ what it is like at a place
     sample(x, z, out = this._out, alt = undefined) {
-        const s = this.syn, t = this.t;
         if (alt === undefined) alt = this.height(x, z);
+        const A = this._arg || (this._arg = new Float64Array(3));
+        A[0] = x; A[1] = z; A[2] = alt;
+        return this.sampleArg(out);
+    }
+    // The same with the place and its height in this._arg (x, z, height): for the ground grid's rows, which ask 91 times
+    // a row (round 20: three numbers handed over as arguments were three new objects a call).
+    sampleArg(out) {
+        const A = this._arg, x = A[0], z = A[1];
+        let alt = A[2];
+        // (round 20, drive: the small helpers sstep() and clamp() are written out here, with `q` as their scratch. This
+        // function calls them some twenty times for every place sampled, more than the engine compiles into one caller;
+        // each call left over handed its fractional numbers over as new objects: about 650 bytes a place, 27 KB a frame)
+        let q = 0;
+        const s = this.syn, t = this.t;
         if (alt < 0) alt = 0;
         // the cloud field of the air mass itself, drifting with the wind
-        const n = n2((x - this.driftX) / 2500, (z - this.driftZ) / 2500, this.seed + 20) * 0.7 + n2((x - this.driftX) / 900 + 5, (z - this.driftZ) / 900, this.seed + 21) * 0.3;
-        let cloud = clamp(0.08 + (s.H - 0.36) * 1.05 + s.unsettled * 0.32 + n * 0.3, 0, 1);
+        NS[0] = (x - this.driftX) / 2500; NS[1] = (z - this.driftZ) / 2500; n2s(this.seed + 20);
+        let n = NS[2] * 0.7;
+        NS[0] = (x - this.driftX) / 900 + 5; NS[1] = (z - this.driftZ) / 900; n2s(this.seed + 21);
+        n += NS[2] * 0.3;
+        let cloud = ((q = 0.08 + (s.H - 0.36) * 1.05 + s.unsettled * 0.32 + n * 0.3) < 0 ? 0 : q > 1 ? 1 : q);
         let precip = 0, thunder = 0, hail = 0, fog = 0, dust = 0, dT = 0, gust = 0, shift = 0;
         const list = this.systems;
         for (let i = 0; i < list.length; i++) {
@@ -336,10 +382,11 @@ export class WeatherSim {
                 if (d > w * 2 || d < -w * 6) { if (d < 0) { dT += sys.dT * k; shift += sys.shift * k; } continue; }
                 const band = sstep(w * 0.35, -w * 0.05, d) * sstep(-w, -w * 0.55, d);
                 // (a line of broken showers rather than one sheet of rain)
-                const broken = 0.72 + 0.28 * n2((x * sys.nz - z * sys.nx) / 520, t * 0.4, sys.id + 40);
+                NS[0] = (x * sys.nz - z * sys.nx) / 520; NS[1] = t * 0.4; n2s(sys.id + 40);
+                const broken = 0.72 + 0.28 * NS[2];
                 precip = Math.max(precip, band * k * sys.peak * broken);
                 cloud = Math.max(cloud, sstep(w * 1.9, w * 0.5, d) * sstep(-w * 2.6, -w * 1.2, d) * k);
-                if (sys.storms) thunder = Math.max(thunder, band * k * sys.peak * sstep(0.45, 0.8, broken));
+                if (sys.storms) thunder = Math.max(thunder, band * k * sys.peak * ((q = ((broken) - 0.45) / (0.8 - 0.45)) <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q)));
                 const passed = sstep(w * 0.2, -w * 0.8, d);
                 dT += sys.dT * passed * k; shift += sys.shift * passed * k; gust += 7 * band * k;
                 continue;
@@ -348,45 +395,55 @@ export class WeatherSim {
             if (dx > lim || dx < -lim || dz > lim || dz < -lim) continue;
             const d = Math.sqrt(dx * dx + dz * dz) / sys.r;
             if (d >= 1.7) continue;
-            if (sys.kind === 'fog') { fog = Math.max(fog, sstep(1, 0.45, d) * k * sys.peak); continue; }
-            if (sys.kind === 'dust') { dust = Math.max(dust, sstep(1.3, 0.5, d) * k * sys.peak); gust += 5 * sstep(1.3, 0.5, d) * k; continue; }
-            const core = sstep(1, 0.3, d);
+            if (sys.kind === 'fog') { fog = Math.max(fog, ((q = ((d) - 1) / (0.45 - 1)) <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q)) * k * sys.peak); continue; }
+            if (sys.kind === 'dust') { dust = Math.max(dust, ((q = ((d) - 1.3) / (0.5 - 1.3)) <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q)) * k * sys.peak); gust += 5 * ((q = ((d) - 1.3) / (0.5 - 1.3)) <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q)) * k; continue; }
+            const core = ((q = ((d) - 1) / (0.3 - 1)) <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q));
             // (one that grows where it stands clouds the sky over before it rains, and rains before it thunders)
             const kc = sys.local ? Math.min(1, k * 2) : k, kp = sys.local ? k * k : k;
-            cloud = Math.max(cloud, sstep(1.7, 0.85, d) * kc * (0.75 + 0.25 * sys.peak));
+            cloud = Math.max(cloud, ((q = ((d) - 1.7) / (0.85 - 1.7)) <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q)) * kc * (0.75 + 0.25 * sys.peak));
             precip = Math.max(precip, core * kp * sys.peak);
             gust += 6 * core * kp * sys.peak;
             if (sys.kind === 'storm') {
-                thunder = Math.max(thunder, sstep(1.0, 0.35, d) * kp * kp * sys.peak);
-                if (sys.hail) hail = Math.max(hail, sstep(0.5, 0.2, d) * k);
+                thunder = Math.max(thunder, ((q = ((d) - 1.0) / (0.35 - 1.0)) <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q)) * kp * kp * sys.peak);
+                if (sys.hail) hail = Math.max(hail, ((q = ((d) - 0.5) / (0.2 - 0.5)) <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q)) * k);
             }
         }
         // the county: the city holds its warmth at night and makes little fog of its own, the
         // country cools and fogs more; the shore and the sea near it fog in the morning
         let cty = 1, coast = 0;
-        if (this.cty) { const ci = this.cellAt(x, z); cty = this.cty[ci]; coast = this.coast[ci]; }
+        if (this.cty) {
+            // (cellAt() written out: whole numbers only from here)
+            const bb = this.bounds;
+            let ci = Math.floor((x - bb.x0) / this.cell), cj = Math.floor((z - bb.z0) / this.cell);
+            ci = ci < 0 ? 0 : ci > this.gw - 1 ? this.gw - 1 : ci; cj = cj < 0 ? 0 : cj > this.gh - 1 ? this.gh - 1 : cj;
+            ci = cj * this.gw + ci;
+            cty = this.cty[ci]; coast = this.coast[ci];
+        }
         const C = COUNTY[cty + 1] || COUNTY[2];
-        const nightK = clamp(0.3 + 0.8 * Math.cos((this.hour - 5.5) / 24 * TAU), 0, 1);
+        const nightK = ((q = 0.3 + 0.8 * Math.cos((this.hour - 5.5) / 24 * TAU)) < 0 ? 0 : q > 1 ? 1 : q);
         // temperature: season, air mass, the hour (less swing under cloud), height, fronts, rain
         const swing = (3 + 5 * (1 - cloud)) * Math.cos((this.hour - 15) / 24 * TAU);
         let temp = s.tmean + s.Ta + swing - alt * 0.012 + dT - precip * 2.2 + C.warm * (0.4 + 0.6 * nightK);
-        let wind = s.speed * (1 + alt / 500) * (1 + 0.22 * n1(t * 9 + x / 700, this.seed + 30)) + gust;
+        NS[0] = t * 9 + x / 700; n1s(this.seed + 30);
+        let wind = s.speed * (1 + alt / 500) * (1 + 0.22 * NS[2]) + gust;
         let dir = s.dir + shift;
-        let humidity = clamp(s.H + precip * 0.3 - (temp - s.tmean - s.Ta) * 0.02, 0.08, 1);
+        let humidity = ((q = s.H + precip * 0.3 - (temp - s.tmean - s.Ta) * 0.02) < 0.08 ? 0.08 : q > 1 ? 1 : q);
         // fog that forms by itself: damp, still air cooling at night, in the low ground
-        const radiation = sstep(0.66, 0.84, humidity) * sstep(5.5, 1.5, wind) * nightK * (0.35 + 0.65 * sstep(140, 15, alt)) * C.fog;
+        const radiation = ((q = ((humidity) - 0.66) / (0.84 - 0.66)) <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q)) * ((q = ((wind) - 5.5) / (1.5 - 5.5)) <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q)) * nightK * (0.35 + 0.65 * ((q = ((alt) - 140) / (15 - 140)) <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q))) * C.fog;
         // sea fog: damp air over the cool water drifts onto the shore in the early morning and
         // burns off by late morning (a breeze clears it sooner)
-        const morning = sstep(3.5, 5.5, this.hour) * sstep(10.5, 7.5, this.hour);
-        const seaFog = coast * morning * sstep(0.5, 0.78, humidity) * sstep(7, 2.5, wind) * 0.8;
+        const morning = ((q = ((this.hour) - 3.5) / (5.5 - 3.5)) <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q)) * ((q = ((this.hour) - 10.5) / (7.5 - 10.5)) <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q));
+        const seaFog = coast * morning * ((q = ((humidity) - 0.5) / (0.78 - 0.5)) <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q)) * ((q = ((wind) - 7) / (2.5 - 7)) <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q)) * 0.8;
         fog = Math.max(fog, radiation, seaFog) * (1 - 0.7 * precip);
-        dust *= this.dryLand(x, z);
-        let haze = sstep(27.5, 32, temp) * sstep(6, 2.5, wind) * (1 - cloud) * (1 - precip);
+        if (dust > 0) dust *= this.dryLand(x, z);      // (asked only where there is dust)
+        let haze = ((q = ((temp) - 27.5) / (32 - 27.5)) <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q)) * ((q = ((wind) - 6) / (2.5 - 6)) <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q)) * (1 - cloud) * (1 - precip);
         // a kind of weather held everywhere
         if (this.fix && this.fixW > 0) {
             const f = FIXED[this.fix], w = this.fixW;
-            cloud = lerp(cloud, f.cloud, w); precip = lerp(precip, f.precip, w); fog = lerp(fog, f.fog, w); wind = lerp(wind, f.wind * (1 + 0.15 * n1(t * 9, this.seed + 31)), w);
-            thunder = lerp(thunder, f.thunder, w); hail = lerp(hail, f.hail, w); dust = lerp(dust, f.dust, w); haze = lerp(haze, f.haze, w);
+            // (round 20: lerp() and n1() written out, as the helpers above)
+            NS[0] = t * 9; n1s(this.seed + 31);
+            cloud += (f.cloud - cloud) * w; precip += (f.precip - precip) * w; fog += (f.fog - fog) * w; wind += (f.wind * (1 + 0.15 * NS[2]) - wind) * w;
+            thunder += (f.thunder - thunder) * w; hail += (f.hail - hail) * w; dust += (f.dust - dust) * w; haze += (f.haze - haze) * w;
             if (f.tmin !== undefined && temp < f.tmin) temp = lerp(temp, f.tmin, w);
             if (f.tmax !== undefined && temp > f.tmax) temp = lerp(temp, f.tmax, w);
             if (f.tset !== undefined) temp = lerp(temp, f.tset, w);
@@ -395,7 +452,7 @@ export class WeatherSim {
         out.wx = Math.sin(dir); out.wz = Math.cos(dir);
         out.cloud = cloud; out.precip = precip; out.thunder = thunder; out.fog = fog; out.dust = dust; out.haze = haze;
         // what falls
-        const frozen = sstep(2.6, 0.4, temp);
+        const frozen = ((q = ((temp) - 2.6) / (0.4 - 2.6)) <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q));
         out.hail = precip > 0.3 && temp > 3 ? hail : 0;
         out.snow = precip * frozen; out.rain = precip * (1 - frozen);
         out.ptype = precip < 0.05 ? '' : frozen > 0.85 ? 'snow' : frozen > 0.15 ? 'sleet' : 'rain';
@@ -433,35 +490,38 @@ export class WeatherSim {
         return out;
     }
     groundRow(j, dtH) {
+        let q = 0;      // (round 20: scratch of the helpers written out below, as in sample())
+        const A = this._arg || (this._arg = new Float64Array(3));
         const b = this.bounds, gw = this.gw, o = this._g || (this._g = makeSample());
         const sunUp = Math.max(0, Math.sin((this.hour - 6) / 12 * Math.PI));
         const z = b.z0 + (j + 0.5) * this.cell;
         for (let i = 0; i < gw; i++) {
             const k = j * gw + i;
-            this.sample(b.x0 + (i + 0.5) * this.cell, z, o, this.alt[k]);
+            A[0] = b.x0 + (i + 0.5) * this.cell; A[1] = z; A[2] = this.alt[k];
+            this.sampleArg(o);
             const sun = sunUp * (1 - o.cloud * 0.8), T = o.temp;
             const rain = o.rain, snow = o.snow;
             // wet: fills in a quarter of an hour of hard rain, dries in a few hours of sun and wind
             let w = this.wet[k] + rain * dtH * 5 + (this.snowD[k] > 0 && T > 1 ? dtH * 0.6 : 0);
-            w -= dtH * (0.07 + 0.3 * sun * clamp(T / 22, 0.2, 1.6) + 0.012 * o.wind) * (rain > 0.05 ? 0 : 1);
-            this.wet[k] = clamp(w, 0, 1);
+            w -= dtH * (0.07 + 0.3 * sun * ((q = T / 22) < 0.2 ? 0.2 : q > 1.6 ? 1.6 : q) + 0.012 * o.wind) * (rain > 0.05 ? 0 : 1);
+            this.wet[k] = ((q = w) < 0 ? 0 : q > 1 ? 1 : q);
             // puddles: only once the ground is soaked; they outlast the wet
             let p = this.puddle[k] + (this.wet[k] > 0.75 ? rain * dtH * 2.2 : 0) - dtH * (0.035 + 0.1 * sun) * (rain > 0.05 ? 0 : 1);
-            this.puddle[k] = clamp(p, 0, 1);
+            this.puddle[k] = ((q = p) < 0 ? 0 : q > 1 ? 1 : q);
             // snow in centimetres: settles below about one degree, melts in the warmth and in rain
             let sd = this.snowD[k] + (T < 1.2 ? snow * dtH * (9 + 14 * snow) : 0);
             if (T > 0.5) sd -= dtH * ((T - 0.5) * 1.1 + rain * 6 + sun * 1.5);
-            this.snowD[k] = clamp(sd, 0, 70);
+            this.snowD[k] = ((q = sd) < 0 ? 0 : q > 70 ? 70 : q);
             // ice: wet ground that freezes, sleet; gone a little above freezing
             let ic = this.ice[k];
-            if (T < 0) ic += dtH * (0.5 * this.wet[k] + 1.5 * (o.ptype === 'sleet' ? o.precip : 0) + 0.15 * snow) * sstep(0, -3, T);
+            if (T < 0) ic += dtH * (0.5 * this.wet[k] + 1.5 * (o.ptype === 'sleet' ? o.precip : 0) + 0.15 * snow) * ((q = ((T) - 0) / (-3 - 0)) <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q));
             else if (T > 1) ic -= dtH * (0.25 + 0.2 * (T - 1));
-            this.ice[k] = clamp(ic, 0, 1);
+            this.ice[k] = ((q = ic) < 0 ? 0 : q > 1 ? 1 : q);
             // how dry the country is: builds over days of heat without rain
-            let d = this.dry[k] + dtH * (0.004 + 0.012 * sstep(18, 32, T) + 0.006 * (1 - o.humidity)) * (this.wet[k] < 0.1 ? 1 : 0) - rain * dtH * 0.9 - (this.snowD[k] > 1 ? dtH * 0.2 : 0);
-            this.dry[k] = clamp(d, 0, 1);
+            let d = this.dry[k] + dtH * (0.004 + 0.012 * ((q = ((T) - 18) / (32 - 18)) <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q)) + 0.006 * (1 - o.humidity)) * (this.wet[k] < 0.1 ? 1 : 0) - rain * dtH * 0.9 - (this.snowD[k] > 1 ? dtH * 0.2 : 0);
+            this.dry[k] = ((q = d) < 0 ? 0 : q > 1 ? 1 : q);
             // rain of the last hours, for the rivers and the drains
-            this.rainAcc[k] = clamp(this.rainAcc[k] + rain * dtH * 10 - dtH * 1.1, 0, 60);
+            this.rainAcc[k] = ((q = this.rainAcc[k] + rain * dtH * 10 - dtH * 1.1) < 0 ? 0 : q > 60 ? 60 : q);
         }
         this.groundVersion++;
     }

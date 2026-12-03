@@ -12,23 +12,48 @@ import * as THREE from 'three';
 import { ROAD_BY_ID, ROAD, RUNWAY } from './plan.js';
 import { RL, RL_LEN } from './textures.js';
 
+// (round 20, drive: the vertices go into typed arrays that are kept and used again for the next chunk (GroundBuilder.take
+// and release), not into four plain arrays grown number by number and thrown away with every chunk streamed in:
+// that was about 20 KB of garbage a frame while driving. pos, nor, uv and lay are views of what is filled so far.)
+const GB_POOL = [];
+const QUAD_ORDER = [0, 1, 2, 0, 2, 3], UP_N = [0, 1, 0];
 export class GroundBuilder {
     constructor() {
-        this.pos = []; this.nor = []; this.uv = []; this.lay = [];
+        this.cap = 3000; this.n = 0;
+        this.P = new Float32Array(this.cap * 3); this.N = new Float32Array(this.cap * 3); this.U = new Float32Array(this.cap * 2); this.L = new Float32Array(this.cap);
+    }
+    // A builder to fill: one that was given back, or a new one.
+    static take() { const b = GB_POOL.pop() || new GroundBuilder(); b.n = 0; return b; }
+    // Done with (its numbers have been copied where they are wanted): kept for the next chunk.
+    release() { this.n = 0; if (GB_POOL.length < 4 && GB_POOL.indexOf(this) < 0) GB_POOL.push(this); }
+    get pos() { return this.P.subarray(0, this.n * 3); }
+    get nor() { return this.N.subarray(0, this.n * 3); }
+    get uv() { return this.U.subarray(0, this.n * 2); }
+    get lay() { return this.L.subarray(0, this.n); }
+    grow() {
+        const cap = this.cap * 2;
+        for (const [k, size] of [['P', 3], ['N', 3], ['U', 2], ['L', 1]]) { const a = new Float32Array(cap * size); a.set(this[k]); this[k] = a; }
+        this.cap = cap;
     }
     vert(x, y, z, u, v, layer, nx = 0, ny = 1, nz = 0) {
-        this.pos.push(x, y, z); this.nor.push(nx, ny, nz); this.uv.push(u, v); this.lay.push(layer);
+        if (this.n >= this.cap) this.grow();
+        const i = this.n++, P = this.P, N = this.N, U = this.U;
+        P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z;
+        N[i * 3] = nx; N[i * 3 + 1] = ny; N[i * 3 + 2] = nz;
+        U[i * 2] = u; U[i * 2 + 1] = v;
+        this.L[i] = layer;
     }
     // quad from four corners (counter-clockwise seen from above: p0 p1 p2 p3)
-    quad(p, uvs, layer, n = [0, 1, 0]) {
-        const order = [0, 1, 2, 0, 2, 3];
-        for (const k of order) this.vert(p[k][0], p[k][1], p[k][2], uvs[k][0], uvs[k][1], layer, n[0], n[1], n[2]);
+    quad(p, uvs, layer, n = UP_N) {
+        for (let q = 0; q < 6; q++) { const k = QUAD_ORDER[q]; this.vert(p[k][0], p[k][1], p[k][2], uvs[k][0], uvs[k][1], layer, n[0], n[1], n[2]); }
     }
     // a triangle seen from above, whichever way round its corners are given
     tri(a, b, c, layer, L) {
         const ccw = (b[0] - a[0]) * (-(c[2] - a[2])) - (c[0] - a[0]) * (-(b[2] - a[2])) > 0;
-        const q = ccw ? [a, b, c] : [a, c, b];
-        for (const p of q) this.vert(p[0], p[1], p[2], p[0] / L, p[2] / L, layer);
+        this.vert(a[0], a[1], a[2], a[0] / L, a[2] / L, layer);
+        const p = ccw ? b : c, r = ccw ? c : b;
+        this.vert(p[0], p[1], p[2], p[0] / L, p[2] / L, layer);
+        this.vert(r[0], r[1], r[2], r[0] / L, r[2] / L, layer);
     }
     geometry() {
         const g = new THREE.BufferGeometry();
@@ -290,7 +315,7 @@ function pier(gb, plan, p) {
 // done); its geometry, if there is any, has then been pushed onto `out`.
 const GROUND_BATCH = 8;
 export function regionGround(plan, content, ch, part, out) {
-    const st = ch.groundWork || (ch.groundWork = { gb: new GroundBuilder(), i: 0 });
+    const st = ch.groundWork || (ch.groundWork = { gb: GroundBuilder.take(), i: 0 });
     const gb = st.gb;
     let more = false;
     if (part === 0) {
@@ -324,7 +349,7 @@ export function regionGround(plan, content, ch, part, out) {
     if (more) return false;
     if (part === 0 && ch.edges) { st.i = 0; return true; }        // (the junctions go into the same builder)
     ch.groundWork = null;
-    if (gb.pos.length) out.push(gb);
+    if (gb.n) out.push(gb); else gb.release();
     return true;
 }
 
@@ -367,7 +392,7 @@ export class GroundSlab {
 
     // A chunk's road surface (a GroundBuilder): returns its range [start, count].
     add(gb) {
-        const n = gb.lay.length;
+        const n = gb.n;
         let k = this.free.findIndex((r) => r[1] >= n);
         if (k < 0) { this.grown++; this.alloc(Math.ceil(Math.max(this.cap * 1.5, this.cap + n * 4) / 3) * 3, this.mesh.geometry); k = this.free.findIndex((r) => r[1] >= n); }
         const r = this.free[k], start = r[0];

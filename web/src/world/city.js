@@ -584,7 +584,7 @@ export class City {
         const part = ch.groundPart || 0;
         _geos.length = 0;
         if (!regionGround(this.plan, this.C, ch, part, _geos)) return false;
-        for (const gb of _geos) (ch.groundRanges || (ch.groundRanges = [])).push(this.slab.add(gb));
+        for (const gb of _geos) { (ch.groundRanges || (ch.groundRanges = [])).push(this.slab.add(gb)); gb.release(); }
         ch.groundPart = part + 1;
         if (ch.groundPart >= 2) ch.groundDone = true;
         return !!ch.groundDone;
@@ -620,7 +620,7 @@ export class City {
             // (round 20: a ground that attachGround() began is finished by it)
             if (ch.groundPart > (step === 'ground' ? 0 : 1)) return false;
             if (!regionGround(this.plan, this.C, ch, step === 'ground' ? 0 : 1, _geos)) { ch.silStep--; return false; }      // (more of it next time)
-            for (const gb of _geos) (ch.groundRanges || (ch.groundRanges = [])).push(this.slab.add(gb));
+            for (const gb of _geos) { (ch.groundRanges || (ch.groundRanges = [])).push(this.slab.add(gb)); gb.release(); }
             ch.groundPart = (step === 'ground' ? 1 : 2); if (ch.groundPart >= 2) ch.groundDone = true;
         } else {
             this.sil.set(key, ch);

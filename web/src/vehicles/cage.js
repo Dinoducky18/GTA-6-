@@ -364,8 +364,10 @@ function skinStep(car, verts) {
             // (round 18: a cage node flung by a blast, or a broken value, drew the black body out into a long
             // dark spike or a triangle across the view: a node's own movement is never more than MAX_NODE_OFF,
             // and a value that is not a number is no movement)
-            if (!(x === x && y === y && z === z) || !Number.isFinite(x + y + z)) { x = 0; y = 0; z = 0; }
-            const ln = Math.hypot(x, y, z);
+            // (round 20: `s - s` is 0 only for a finite number; Number.isFinite() and hypot() are calls that box their numbers)
+            const sm = x + y + z;
+            if (sm - sm !== 0) { x = 0; y = 0; z = 0; }
+            const ln = Math.sqrt(x * x + y * y + z * z);
             if (ln > MAX_NODE_OFF) { const k = MAX_NODE_OFF / ln; x *= k; y *= k; z *= k; }
             // (a node that has not moved far enough yet keeps its old place: its small steps add up until they count)
             if (Math.abs(x - d[o]) > SKIN_EPS || Math.abs(y - d[o + 1]) > SKIN_EPS || Math.abs(z - d[o + 2]) > SKIN_EPS) {
