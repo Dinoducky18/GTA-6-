@@ -27,6 +27,7 @@ import * as THREE from 'three';
 
 const lvlOf = (q) => q.level || q.name;
 // (round 20) the share of the golden-hour look by level (the grade and aerial perspective cost a few arithmetic steps)
+const VOL = { high: 0.6, ultra: 1, hd: 1 };      // (round 20) the volumetric fog's share by level
 const LOOK20 = { verylow: 0.5, low: 0.7, medium: 0.85, high: 1, ultra: 1, hd: 1 };
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -55,6 +56,8 @@ export class Post {
             heat: { k: 0, horizon: 0.5 }, dof: { on: false, focus: 10, range: 3, blur: 0.012 },
             // (round 20) aerial perspective and the golden-hour grade (render/grade.js)
             aerial: { k: 0, density: 0.0012, glow: 1.2, desat: 0.25, start: 80, color: new THREE.Vector3() }, gold: new THREE.Vector3(),
+            // (round 20) volumetric fog in the light shafts' walk (render/shafts.js): height fog, lamps and headlights in the air
+            vol: { on: 0, height: 0, level: 1.5, falloff: 0.2, sunShare: 0.6, amb: new THREE.Vector3(), n: 0, lightK: 1, ext: 1, lights: Array.from({ length: 15 }, () => new THREE.Vector4()) },
         };
         this.aniso = new Anisotropy(renderer);
         this._v3 = new THREE.Vector3();
@@ -374,6 +377,7 @@ export class Post {
             sh.ground = g.world.groundAt(g.camera.position.x, g.camera.position.z, g.camera.position.y + 2);
             sh.g = 0.62 + 0.12 * low;
             sh.reach = 70 + 50 * low;
+            this.volume(f, sky, w, e, reduced);
             // heat haze: a hot, dry, sunny midday (the sun high), far over the road
             const hot = fx.heat && !reduced && !MINI ? sstep(35, 60, e) * (1 - w.overcast) * (1 - Math.min(1, w.wet * 3)) * (1 - w.rain) : 0;
             f.heat.k = hot;
@@ -425,6 +429,54 @@ export class Post {
         a.color.set(fc.r, fc.g, fc.b).multiplyScalar(0.8 + 0.1 * day).addScaledVector(this._v3.set(sc.r, sc.g, sc.b), si * (0.02 + 0.045 * gold));
         // the grade: greens toward olive a little all day, more at golden hour; warm shadows and bleached highlights at golden hour
         f.gold.set(L * day * (0.14 + 0.22 * gold) * (1 - 0.6 * w.overcast), L * (0.06 * day + 0.3 * gold), L * (0.03 * day + 0.12 * gold));
+    }
+
+    // (round 20) volumetric fog: Ultra (and HD) in full, High lighter (two lights), off below and in Mini. Height fog lies
+    // in low ground and over the water, thickest at night and in the early morning and in fog; the sun lights it through
+    // the shadow map (the shafts), the nearest street lamps and headlights light it at night. TAA averages the walk's
+    // per-frame jitter (the temporal reprojection); no new pass, target or program.
+    volume(f, sky, w, e, reduced) {
+        const v = f.vol, g = this.game, lvl = lvlOf(this.quality);
+        const K = MINI || reduced || !(this.fx.shafts > 0) ? 0 : VOL[lvl] || 0;
+        v.on = K;
+        if (!K) { v.n = 0; return; }
+        const night = sky.night, h = g.hour, morning = sstep(4.5, 6, h) * (1 - sstep(8, 10, h));
+        v.height = K * (0.0028 + 0.03 * (w.fog || 0) + 0.004 * w.rain) * (0.3 + 0.7 * Math.max(night, morning, sky.golden ? sky.golden * 0.5 : 0));
+        v.level = (g.world.waterLevel ?? 0) + 1.2;
+        v.falloff = 1 / (4 + 6 * (w.fog || 0));
+        v.sunShare = 0.7;
+        const fc = sky.fog.color;
+        v.amb.set(fc.r, fc.g, fc.b).multiplyScalar(0.35 + 0.25 * (1 - night));
+        v.ext = 1;
+        f.shaft.reach = Math.max(f.shaft.reach, lvl === 'high' ? 110 : 150);
+        // the lights in the air: the player's headlights, then the nearest street lamps, then the traffic's headlights
+        const max = lvl === 'high' ? 2 : 5, L = v.lights;
+        let n = 0;
+        v.lightK = K * (0.9 + 1.6 * (w.fog || 0) + 0.6 * w.rain) * sky.dusk;
+        if (sky.dusk > 0.05) {
+            const put = (x, y, z, R, r, gg, b, cosO, dx, dy, dz) => { const o = n * 3; L[o].set(x, y, z, R); L[o + 1].set(r, gg, b, cosO); L[o + 2].set(dx, dy, dz, 0); n++; };
+            for (const hl of g.headLights || []) {
+                if (n >= max || !(hl.intensity > 0)) continue;
+                const t = hl.target.position, p = hl.position;
+                const dx = t.x - p.x, dy = t.y - p.y, dz = t.z - p.z, d = Math.hypot(dx, dy, dz) || 1;
+                const I = Math.min(4, hl.intensity * 0.05);
+                put(p.x, p.y, p.z, 40, hl.color.r * I, hl.color.g * I, hl.color.b * I, Math.cos(hl.angle), dx / d, dy / d, dz / d);
+            }
+            const NL = g.nightLights && g.nightLights.lights;
+            if (NL) for (const l of NL) {
+                if (n >= max || !(l.intensity > 0)) continue;
+                const I = Math.min(4, l.intensity * 0.03);
+                put(l.position.x, l.position.y, l.position.z, Math.min(30, l.distance || 22), l.color.r * I, l.color.g * I, l.color.b * I, -2, 0, -1, 0);
+            }
+            const X = this.xl;
+            if (X && X.n) for (let i = 0; i < X.n && n < max; i++) {
+                const q = X.list, o = i * 13;
+                if (q[o + 7] < -1.5) continue;           // (neon: its colour on the walls is enough)
+                const I = 0.06 * q[o + 12];
+                put(q[o], q[o + 1], q[o + 2], Math.min(34, q[o + 3]), q[o + 4] * I, q[o + 5] * I, q[o + 6] * I, q[o + 7], q[o + 8], q[o + 9], q[o + 10]);
+            }
+        }
+        v.n = n;
     }
 
     // night: 0 by day, 1 at night (kept for callers; the frame is filled from the game)

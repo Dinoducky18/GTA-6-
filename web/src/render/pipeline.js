@@ -309,7 +309,7 @@ export class Pipeline {
         if (on.ssr && this.ssr.ready && this.half && on.half && this.fx.ssr > 0 && (!this.fx.ssrWet || f.wet > 0.05)) {
             const p = this._begin('ssr'); refl = this.ssr.render(S, this.half, camera, w, h); this._end(p);
         }
-        if (on.volumetric && this.shafts.ready && this.fx.shafts > 0 && f.shaft && f.shaft.k > 0.001) {
+        if (on.volumetric && this.shafts.ready && this.fx.shafts > 0 && f.shaft && (f.shaft.k > 0.001 || (f.vol && f.vol.on > 0))) {
             const p = this._begin('volumetric');
             air = this.shafts.render(S, camera, w, h, f, this.csm && this.csm.enabled && this.csm.active > 0 && !this.noShadows ? this.csm.sun : null);
             this._end(p);

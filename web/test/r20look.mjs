@@ -37,9 +37,12 @@ try {
     for (const view of views) {
         const spot = await page.evaluate(([view, hour]) => {
             const g = window.__NH, plan = g.world.plan;
-            g.timeScale = 0.0001; g.hour = hour;
-            g.world.weather.setting = 'clear'; if (g.world.weather.set) g.world.weather.set('clear', true); g.world.weather.wet = 0;
-            const kinds = { suburb: ['suburb'], highway: ['farm', 'suburb', 'ridge'], dirt: ['farm'], dust: ['farm'], city: ['downtown'] }[view] || ['suburb'];
+            // (night: the lamps and headlights in the volumetric fog; dawn: height fog in the low ground at sunrise)
+            const H = { night: 21.5, dawn: 6.1 }[view] ?? hour, WX = { dawn: 'mist', night: 'mist' }[view] || 'clear';
+            g.timeScale = 0.0001; g.hour = H;
+            g.world.weather.setting = WX; if (g.world.weather.set) g.world.weather.set(WX, true); g.world.weather.wet = 0;
+            if (view === 'night' || view === 'dawn') view = 'suburb';
+            const kinds = { night: ['suburb'], dawn: ['suburb'], suburb: ['suburb'], highway: ['farm', 'suburb', 'ridge'], dirt: ['farm'], dust: ['farm'], city: ['downtown'] }[view] || ['suburb'];
             const clsOk = { suburb: [6, 1, 2], highway: [4], dirt: [5], dust: [5], city: [0] }[view] || [1];
             const D = window.__NH_DISTRICTS || null;
             let best = null;

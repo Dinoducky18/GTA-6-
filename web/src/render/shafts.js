@@ -1,4 +1,5 @@
-// (round 19) Light shafts and sunlit haze ("volumetric fog"), from Medium up.
+// (round 19) Light shafts and sunlit haze ("volumetric fog"), from Medium up. (Round 20: also height fog and the
+// light of lamps and headlights in the air, at High (lighter) and Ultra; see uV below.)
 //
 // At a quarter of the scene's size: for each pixel the view ray is walked from the camera to what it hits (at most
 // uK.y metres) in a few steps, and at each step the sun's nearest shadow cascade (render/csm.js) says whether the
@@ -24,6 +25,13 @@ uniform vec3 uCam;                             // the camera's position
 uniform vec3 uSunDir;                          // towards the sun (world)
 uniform vec4 uK;                               // steps, longest walk (m), frame, shadows (1) or not (0)
 uniform vec4 uF;                               // density, height falloff (1/m), ground height, phase g
+// ---- (round 20) volumetric fog: the same walk also gathers height fog in low ground and over water, and the light of
+// the nearest lamps and headlights scattered by the air. uV.x 0 switches all of it off (a uniform: no new program)
+uniform vec3 uSunCol;                          // the sun's light (colour x strength x the shafts' k)
+uniform vec4 uH;                               // height fog: density, the height it lies on (m), falloff (1/m), share lit by the sun
+uniform vec3 uAmb;                             // the fog's own light (sky and city glow in it)
+uniform vec4 uV;                               // on, the number of lights, the lights' strength, extinction on (1) / off (0)
+uniform vec4 uVL[16];                          // per light: position, reach; colour x strength, cone cos (-2: all round); direction, 0
 const vec4 UF4 = vec4(255.0 / 256.0 / vec3(1.0, 256.0, 65536.0), 1.0 / 16777216.0);
 float shadowAt(vec3 wp) {
     vec4 sc = uShadowM * vec4(wp, 1.0);
@@ -48,26 +56,44 @@ void main() {
     ph = ph * 0.85 + 0.15 * 0.0796;
     int n = int(uK.x);
     float dt = L / uK.x, jit = ign(gl_FragCoord.xy + uK.z * 5.37);
-    float acc = 0.0, trans = 1.0;
+    vec3 acc = vec3(0.0); float trans = 1.0;
+    int nl = int(uV.y);
     for (int i = 0; i < 24; i++) {
         if (i >= n) break;
         float t = (float(i) + jit) * dt;
         vec3 q = uCam + dir * t;
         float dens = uF.x * exp(-max(q.y - uF.z, 0.0) * uF.y);
         float lit = uK.w > 0.5 ? shadowAt(q) : 1.0;
-        acc += lit * dens * dt * trans;
-        trans *= exp(-dens * dt * 0.6);
+        float hd = 0.0;
+        vec3 add = uSunCol * (lit * dens * ph);
+        if (uV.x > 0.0) {
+            hd = uH.x * exp(-max(q.y - uH.y, 0.0) * uH.z);
+            add += uAmb * hd + uSunCol * (lit * hd * ph * uH.w);
+            for (int k = 0; k < 5; k++) {
+                if (k >= nl) break;
+                vec4 lp = uVL[k * 3], lc = uVL[k * 3 + 1], ld = uVL[k * 3 + 2];
+                vec3 dv = q - lp.xyz;
+                float r2 = dot(dv, dv), R2 = lp.w * lp.w;
+                if (r2 < R2) {
+                    float fall = 1.0 - r2 / R2;
+                    float cone = lc.w < -1.5 ? 1.0 : smoothstep(lc.w, mix(lc.w, 1.0, 0.35), dot(dv * inversesqrt(max(r2, 1e-4)), ld.xyz));
+                    add += lc.rgb * (fall * fall * cone / (1.0 + r2 * 0.12)) * (dens + hd) * uV.z;
+                }
+            }
+        }
+        acc += add * dt * trans;
+        trans *= exp(-(dens * 0.6 + hd) * dt);
     }
-    o = vec4(vec3(acc * ph), 1.0);
+    o = vec4(acc, uV.w > 0.5 ? trans : 1.0);
 }`;
 
 const BLUR_FRAG = /* glsl */`
 uniform sampler2D tSrc; uniform vec4 uA; uniform vec2 uDir;
 void main() {
-    vec3 c = texture(tSrc, min(vUv * uA.xy, uA.zw)).rgb * 0.4;
-    c += texture(tSrc, min((vUv + uDir) * uA.xy, uA.zw)).rgb * 0.3;
-    c += texture(tSrc, min((vUv - uDir) * uA.xy, uA.zw)).rgb * 0.3;
-    o = vec4(c, 1.0);
+    vec4 c = texture(tSrc, min(vUv * uA.xy, uA.zw)) * 0.4;
+    c += texture(tSrc, min((vUv + uDir) * uA.xy, uA.zw)) * 0.3;
+    c += texture(tSrc, min((vUv - uDir) * uA.xy, uA.zw)) * 0.3;
+    o = c;
 }`;
 
 export class Shafts {
@@ -80,6 +106,8 @@ export class Shafts {
             tDepth: { value: null }, uD: { value: null }, tShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() },
             uInvVP: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) },
             uK: { value: new THREE.Vector4(12, 90, 0, 0) }, uF: { value: new THREE.Vector4(0.01, 0.02, 0, 0.6) },
+            uSunCol: { value: new THREE.Vector3() }, uH: { value: new THREE.Vector4() }, uAmb: { value: new THREE.Vector3() }, uV: { value: new THREE.Vector4() },
+            uVL: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) },
         });
         this.mBlur = fs.material('light shafts blur', BLUR_FRAG, { tSrc: { value: null }, uA: { value: null }, uDir: { value: new THREE.Vector2() } });
         this._m = new THREE.Matrix4();
@@ -107,6 +135,14 @@ export class Shafts {
         u.uSunDir.value.copy(s.dir);
         u.uK.value.set(this.steps, s.reach || 90, this.frame++ % 64, sh && s.shadows ? 1 : 0);
         u.uF.value.set(s.density, s.falloff, s.ground, s.g);
+        u.uSunCol.value.copy(s.color).multiplyScalar(s.k);
+        // (round 20) the volumetric fog's part (f.vol: world/pbr/post.js), or off
+        const v = f.vol;
+        if (v && v.on > 0) {
+            u.uH.value.set(v.height, v.level, v.falloff, v.sunShare); u.uAmb.value.copy(v.amb);
+            u.uV.value.set(1, Math.min(5, v.n), v.lightK, v.ext);
+            for (let i = 0; i < 15; i++) u.uVL.value[i].copy(v.lights[i]);
+        } else u.uV.value.set(0, 0, 0, 0);
         fs.draw(this.mShaft, a);
         const m = this.mBlur.uniforms;
         m.tSrc.value = a.texture; m.uA.value = a.st; m.uDir.value.set(1.5 / a.w, 0);

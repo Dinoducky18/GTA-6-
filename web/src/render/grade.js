@@ -218,7 +218,8 @@ void main() {
         c = c * (1.0 - w) + rf.rgb * uSsr;
     }
     // ---- (round 19) light shafts and sunlit haze: light the air sends towards the eye
-    if (uShaftCol.r + uShaftCol.g + uShaftCol.b > 0.0) c += texture(tShaft, min(uv * uShaftSt.xy, uShaftSt.zw)).r * uShaftCol;
+    // (round 20: the target holds coloured light, and in alpha what of the scene the volumetric fog lets through)
+    if (uShaftCol.r > 0.0) { vec4 sv = texture(tShaft, min(uv * uShaftSt.xy, uShaftSt.zw)); c = c * sv.a + sv.rgb; }
     // ---- (round 20) aerial perspective: the far city fades into warm haze, brighter towards the sun (a forward glow);
     // the sky itself (depth 1) already has its own
     if (uAerial.x > 0.0) {
@@ -489,7 +490,7 @@ export class Grade {
     setExtras(ssr, shafts, f) {
         const u = this.mComposite.uniforms;
         if (ssr) { u.tSsr.value = ssr.texture; u.uSsrSt.value.copy(ssr.st); u.uSsr.value = 1; } else { u.tSsr.value = this.white; u.uSsr.value = 0; }
-        if (shafts && f.shaft && f.shaft.k > 0) { u.tShaft.value = shafts.texture; u.uShaftSt.value.copy(shafts.st); u.uShaftCol.value.copy(f.shaft.color).multiplyScalar(f.shaft.k); } else { u.tShaft.value = this.white; u.uShaftCol.value.set(0, 0, 0); }
+        if (shafts && f.shaft && (f.shaft.k > 0 || (f.vol && f.vol.on > 0))) { u.tShaft.value = shafts.texture; u.uShaftSt.value.copy(shafts.st); u.uShaftCol.value.set(1, 1, 1); } else { u.tShaft.value = this.white; u.uShaftCol.value.set(0, 0, 0); }
         u.uContact.value = f.contact || 0;
         const h = f.heat; if (h) u.uHeat.value.set(h.k, f.time % 1000, h.horizon, 0); else u.uHeat.value.x = 0;
         const d = f.dof; if (d && d.on) u.uDof.value.set(d.focus, d.range, d.blur, 1); else u.uDof.value.w = 0;
