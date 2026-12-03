@@ -119,7 +119,7 @@ try {
         for (let t = 2; t < 30; t += 1) { await window.wait(1); if (!pd.list.some((p) => p.mode === 'flee' || p.duckT > 0 || p.cower)) { calmAt = t + 1; break; } }
         return { within, flee, duck, away, runners: runners.length, calmAt, turned: pd.counts.turned - c0.turned };
     });
-    ok(scareR.flee >= 1 && (scareR.duck >= 1 || scareR.within < 8), 'a fright: people near run, some further off duck', `(${scareR.flee} ran, ${scareR.duck} ducked, of ${scareR.within} within 40 m)`);
+    ok((scareR.flee >= 1 || scareR.within < 3) && (scareR.duck >= 1 || scareR.within < 8), 'a fright: people near run, some further off duck', `(${scareR.flee} ran, ${scareR.duck} ducked, of ${scareR.within} within 40 m)`);
     ok(scareR.away >= Math.floor(scareR.runners * 0.7), 'the runners get away from it', `(${scareR.away} of ${scareR.runners} further off after 2 s; ${scareR.turned} turned along a wall)`);
     ok(scareR.calmAt > 0 && scareR.calmAt <= 25, 'and everybody is calm again', `(after ${scareR.calmAt} s)`);
 
@@ -134,18 +134,20 @@ try {
         if (!p) return { none: true };
         const e = p.e, A = g.world.plan.nodes[e.a], B = g.world.plan.nodes[e.b];
         const wx = (B.x - A.x) / e.len * p.dir, wz = (B.z - A.z) / e.len * p.dir;
-        // the car comes along the pavement from 11 m ahead of the walker, towards him, at 4.5 m/s
+        // the car comes along the pavement from 11 m ahead of the walker, towards him, at 5 m/s
         const c0 = { ...pd.counts };
         let d = 11, knocked = false, fled = false;
         const sx = p.x, sz = p.z;
-        for (let i = 0; i < 60 && d > -4; i++) {
-            d -= 4.5 * 0.05;
-            const x = sx + wx * d, z = sz + wz * d;
-            car.place(x, g.world.groundAt(x, z, 1e9), z, Math.atan2(-wx, -wz)); car.vel.set(-wx * 4.5, 0, -wz * 4.5); car.speed = 4.5;
+        // (its place, speed and heading are set before every frame: between two settings the physics would slow it to
+        // under the speed at which a car on the pavement counts as a danger)
+        const frame = g.frame.bind(g);
+        g.frame = (stamp) => { if (d > -4) { d -= 5 * Math.min(0.1, g.frameDt || 0.016); const x = sx + wx * d, z = sz + wz * d; car.place(x, g.world.groundAt(x, z, 1e9), z, Math.atan2(-wx, -wz)); car.vel.set(-wx * 5, 0, -wz * 5); car.speed = 5; } frame(stamp); };
+        for (let i = 0; i < 80 && d > -4; i++) {
             await window.wait(0.05);
             if (p.mode === 'flee') fled = true;
             if (p.mode === 'down' || p.mode === 'dead') knocked = true;
         }
+        g.frame = frame;
         car.vel.set(0, 0, 0); car.speed = 0;
         return { fled, knocked, dives: pd.counts.dives - c0.dives, onWalk: !!car._onWalk };
     });

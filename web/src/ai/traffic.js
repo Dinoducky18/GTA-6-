@@ -661,6 +661,10 @@ export class Traffic {
         const s1 = a.s1;
         const nx = a.next || this.chooseNext(a);
         if (E.junction) {
+            // (round 20) a car keeps its lane through a turn: the middle lane into the middle lane, the kerb lane into the
+            // kerb lane. Two cars side by side at the line that both turned used to be sent into each other's lane and
+            // drove through each other in the junction
+            if (nx.turn !== 2) nx.lane = Math.min(a.lane, ROAD_BY_ID[nx.edge.cls].lanes - 1);
             this.net.pointOn(a.edge, a.dir, a.lane, s1, tmpPt);
             const p0x = tmpPt.x, p0z = tmpPt.z;
             this.net.pointOn(nx.edge, nx.dir, nx.lane, this.net.spanStart(nx.edge, nx.dir), tmpPt);

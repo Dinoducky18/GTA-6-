@@ -120,6 +120,8 @@ try {
     const box = await page.evaluate(async () => {
         const g = window.__NH, pol = g.police, R = window.__chase.R;
         window.__rail.on = false;
+        if (g.crimes && g.crimes.response) g.crimes.response.setRoadBlocks(false);
+        for (const u of pol.units) { u.hold = false; u.block = false; }
         if (g.vehicle) { g.vehicle.vel.set(0, 0, 0); g.vehicle.speed = 0; }
         const poll = g.input.poll.bind(g.input);
         g.input.poll = () => { poll(); const st = g.input.state; st.throttle = 0; st.brake = 1; st.handbrake = 1; st.steer = 0; };
@@ -128,7 +130,9 @@ try {
         g.perf.reset();
         for (let i = 0; i < 600; i++) {
             await window.wait(0.1);
-            if (pol.wanted < 2) { pol.wanted = 2; pol.seenTimer = 0; }
+            // (two stars, no more: the collisions of the chase raise the level, and from three and four stars patrol cars
+            // stand as road blocks or let their officers out instead of closing in)
+            if (pol.wanted !== 2) { pol.wanted = 2; pol.seenTimer = 0; }
             pol.gunCrime = false;
             roleBox = Math.max(roleBox, pol.units.filter((u) => u.planned && u.role === 2).length);
             nearStopped = Math.max(nearStopped, pol.units.filter((u) => u.dist < 14 && u.car.speed < 3).length);

@@ -354,10 +354,17 @@ export class Peds {
             const onWalk = v._onWalk;
             if (p.mode !== 'down' && ahead > 0 && ahead < Math.max(sp * 1.4, onWalk ? AI.peds.carOnWalk : 0) && lat < (onWalk ? 3.4 : 2.6)) {
                 // jump to the side away from the car's path
-                const side = (-dx * vz + dz * vx) > 0 ? 1 : -1;
+                let side = (-dx * vz + dz * vx) > 0 ? 1 : -1;
+                // (round 20: not against a wall: with one within 2.5 m on that side he goes to the other, across the car's
+                // way if need be, where there is room to get clear)
+                if (p.mode !== 'flee') {
+                    const wx = -vz * side, wz = vx * side;
+                    if (this.world.colliders.raycast(p.x, p.y + 1, p.z, p.x + wx * 2.5, p.y + 1, p.z + wz * 2.5, 1.2) < 1) side = -side;
+                }
                 if (p.mode !== 'flee') this.counts.dives++;
                 if (p.duckT > 0) { p.duckT = 0; p.cower = false; }
-                p.mode = 'flee'; p.timer = 2.5; p.lookT = 0.6; p.off = 0; p.offTo = 0;
+                // (no turning along a wall in the middle of a dive: that could turn him back into the car's way)
+                p.mode = 'flee'; p.timer = 2.5; p.lookT = 3; p.off = 0; p.offTo = 0;
                 p.vx = -vz * side * 6.5 + vx * 1.5; p.vz = vx * side * 6.5 + vz * 1.5;
                 p.wave = 1; p.fear = Math.min(3, (p.fear || 0) + 1);
             }
@@ -404,7 +411,8 @@ export class Peds {
             this.collide(p);
             this.ground(p);
             p.cur = p.limp ? 1.6 : 5.5;
-            if (p.timer <= 0) { p.mode = 'return'; p.re = null; p.wave = 0; p.hurry = AI.peds.calm; }
+            // (round 20: not back to the pavement while the car that was dodged is still near: he keeps away a little longer)
+            if (p.timer <= 0) { if (p.hot === this.tick && !p.limp) p.timer = 0.6; else { p.mode = 'return'; p.re = null; p.wave = 0; p.hurry = AI.peds.calm; } }
             return;
         }
         if (p.mode === 'return') {
