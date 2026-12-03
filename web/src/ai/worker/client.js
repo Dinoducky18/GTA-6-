@@ -11,7 +11,7 @@
 // Without a worker (or before it is ready, or when it fails) the same code runs here,
 // on the same packed state.
 //
-// Round 20: the cars are sent every second frame (every third without a worker), not every
+// Round 20: the cars are sent about fifteen times a second (ten without a worker), not every
 // frame: who is in front changes slowly, and the gap to that car is always this frame's.
 
 import { IN, OUT } from './brain.js';
@@ -26,10 +26,10 @@ export class BrainClient {
         this.free = [];              // buffer sets not in the worker: { buf, ids, out }
         this.fill();
         this.snaps = [[], []];        // the agents of each posted set, by index
-        this.seq = 0; this.frame = 0; this.dtAcc = 0;
+        this.seq = 0; this.frame = 0; this.dtAcc = 0; this.chase = false;
         this.stats = { posted: 0, answered: 0, workerMs: 0, localMs: 0, mode: 'main', lag: 0 };
         // (PERF r12: the shared switch and the threads report, core/threads.js)
-        threads.add('traffic decisions', () => ({ mode: link.threaded ? 'worker' : 'main', ms: link.threaded ? this.stats.workerMs : this.stats.localMs }));
+        threads.add('traffic decisions', () => ({ mode: this.stats.mode, ms: this.stats.mode === 'worker' ? this.stats.workerMs : this.stats.localMs, messageMs: +link.postMs.toFixed(3) }));
         link.on('brain', (m) => this.onMessage(m));
         link.onFail(() => { this.busy = false; this.fill(); });
     }
@@ -40,7 +40,7 @@ export class BrainClient {
         this.busy = false;
         this.free.push({ buf: m.buf, ids: m.ids, out: m.out });
         this.stats.answered++; this.stats.lag = this.seq - m.seq;
-        if (this.link.threaded) this.stats.workerMs = m.ms || 0; else this.stats.localMs = m.ms || 0;
+        if (this.stats.mode === 'worker') this.stats.workerMs = m.ms || 0; else this.stats.localMs = m.ms || 0;
         this.apply(this.snaps[m.seq & 1], m.out, m.n);
     }
 
@@ -60,8 +60,11 @@ export class BrainClient {
     // Once a frame, after the cars have moved.
     submit(agents, dt) {
         this.dtAcc += dt;
-        const threaded = this.link.threaded;
-        if (++this.frame % (threaded ? AI.tiers.brainEvery : AI.tiers.brainEveryMain) !== 0) return;
+        const TR = AI.tiers, link = this.link;
+        // (round 20) in the worker when that pays: enough cars, or a chase whose sight lines go there anyway (chase);
+        // otherwise here. A message costs the main thread a fixed price: they are spaced to keep within a budget
+        const threaded = link.threaded && (agents.length >= TR.workerMinCars || this.chase);
+        if (this.dtAcc < (threaded ? Math.min(TR.brainSecsMax, Math.max(TR.brainSecs, link.postMs * 0.001 / TR.postBudget)) : TR.brainSecsMain)) return;
         if (threaded && this.busy) return;          // the last answer is not back: the cars keep the answers they have
         const set = this.free.pop();
         if (!set) return;
@@ -100,7 +103,7 @@ export class BrainClient {
         this.stats.posted++;
         this.stats.mode = threaded ? 'worker' : 'main';
         const sdt = this.dtAcc; this.dtAcc = 0;
-        if (threaded) this.busy = true;
-        this.link.send({ k: 'brain', buf, ids, out: set.out, n, dt: sdt, seq }, [buf.buffer, ids.buffer, set.out.buffer]);
+        if (threaded) { this.busy = true; link.send({ k: 'brain', buf, ids, out: set.out, n, dt: sdt, seq }, [buf.buffer, ids.buffer, set.out.buffer]); }
+        else link.sendLocal({ k: 'brain', buf, ids, out: set.out, n, dt: sdt, seq });
     }
 }

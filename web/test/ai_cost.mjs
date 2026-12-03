@@ -20,7 +20,7 @@ const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return
 const html = path.resolve(process.env.NH_HTML || path.join(here, '..', 'dist', 'SBS-SandboxSimulator-lite.html'));
 const secs = Number(arg('secs', 12)), caps = arg('caps', 'ultra'), noWorker = arg('noworker', '0') === '1';
 // the parts of a frame that are AI (the names core/perf.js is given by game.js: a system's perfName or class name)
-export const AI_PARTS = ['Traffic', 'Peds', 'Police', 'Officers', 'Parked', 'animals', 'Crimes', 'heat', 'side life', 'street events', 'signals', 'ai worker'];
+export const AI_PARTS = ['Traffic', 'Peds', 'Police', 'Officers', 'Parked', 'animals', 'Crimes', 'heat', 'side life', 'street events', 'signals', 'ai director'];
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info'] });
 let code = 0;
 const rows = [];

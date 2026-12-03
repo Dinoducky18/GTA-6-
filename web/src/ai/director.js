@@ -41,7 +41,7 @@ export class AiDirector {
         // ---- sight lines
         const S = this.sight = {
             q: new Float32Array(SLOTS * SQ), want: new Uint8Array(SLOTS), used: new Uint8Array(SLOTS), val: new Float32Array(SLOTS).fill(1), at: new Int32Array(SLOTS).fill(-1e6),
-            busy: false, free: [], seq: 0, asked: -1e6,
+            busy: false, free: [], seq: 0, asked: -1e6, nWant: 0, firstWant: 0,
             snapBusy: false, snapFree: [new Float32Array(SNAP_CAP * SC), new Float32Array(SNAP_CAP * SC)], snapAt: -1e9, snapX: 1e9, snapZ: 1e9, snapOk: false, cx: 0, cz: 0, cols: 0,
             stats: { rays: 0, local: 0, snaps: 0, ms: 0, snapMs: 0 },
         };
@@ -103,7 +103,13 @@ export class AiDirector {
             G.begin(n); ref.length = n;
             for (let i = 0; i < n; i++) { const a = list[i]; ref[i] = a; X[i] = a.x; Z[i] = a.z; G.add(i, a.x, a.z); }
         }
+        // (someone is asking for sight lines: a chase is on, and the worker is being talked to anyway)
+        this.brain.chase = this.frame - this.sight.asked < 240;
         this.flushSight(game);
+        // everything asked of the worker (the cars, the plan, sight lines) goes as one message: when the cars are in it
+        // (about fifteen times a second), or when something else has waited a few frames
+        const L = this.link;
+        if (L.waiting) { if (!this.waitFrom) this.waitFrom = this.frame; if (this.brain.busy || this.frame - this.waitFrom >= AI.tiers.flushFrames) { L.flush(); this.waitFrom = 0; } } else this.waitFrom = 0;
         // (a changed number of ai/tuning.js reaches the worker within a second)
         this.tuneT -= dt;
         if (this.tuneT <= 0) {
@@ -126,7 +132,7 @@ export class AiDirector {
 
     // ------------------------------------------------------------------ sight lines
     sightSlot() { const S = this.sight; for (let i = 0; i < SLOTS; i++) if (!S.used[i]) { S.used[i] = 1; S.val[i] = 1; S.want[i] = 0; S.at[i] = -1e6; return i; } return -1; }
-    sightFree(slot) { if (slot >= 0) { this.sight.used[slot] = 0; this.sight.want[slot] = 0; } }
+    sightFree(slot) { const S = this.sight; if (slot >= 0) { if (S.want[slot]) { S.want[slot] = 0; if (S.nWant > 0) S.nWant--; } S.used[slot] = 0; } }
     // Ask (again) how far the line from a to b gets before a wall at least minH high (0..1; 1: clear). The answer of the
     // last time this slot was asked is returned now; this question's answer is there in a frame or two.
     sightAsk(slot, ax, ay, az, bx, by, bz, minH) {
@@ -134,7 +140,8 @@ export class AiDirector {
         if (slot < 0) return this.game.world.colliders.raycast(ax, ay, az, bx, by, bz, minH);
         const o = slot * SQ, q = S.q;
         q[o] = ax; q[o + 1] = ay; q[o + 2] = az; q[o + 3] = bx; q[o + 4] = by; q[o + 5] = bz; q[o + 6] = minH;
-        S.want[slot] = 1; S.asked = this.frame;
+        if (!S.want[slot]) { if (!S.nWant++) S.firstWant = this.frame; S.want[slot] = 1; }
+        S.asked = this.frame;
         return S.val[slot];
     }
     sightVal(slot) { return slot < 0 ? 1 : this.sight.val[slot]; }
@@ -160,8 +167,10 @@ export class AiDirector {
                 S.stats.snapMs = performance.now() - t0;
             }
         }
-        // the questions
-        let set = null, n = 0;
+        // the questions: with whatever else is going to the worker this frame, or on their own when they have waited a frame
+        if (!S.nWant) return;
+        const batch = this.brain.busy || this.frame - S.firstWant >= AI.tiers.flushFrames;
+        let set = null, n = 0, left = 0;
         const lim = (SNAP_R - 8) * (SNAP_R - 8);
         for (let s = 0; s < SLOTS; s++) {
             if (!S.want[s]) continue;
@@ -174,8 +183,8 @@ export class AiDirector {
                 S.at[s] = this.frame; S.stats.local++;
                 continue;
             }
-            if (S.busy) continue;            // (the last batch is not back: this one waits a frame)
-            if (!set) { set = S.free.pop(); if (!set) break; }
+            if (S.busy || !batch) { left++; continue; }            // (the last batch is not back, or nothing else is going: this one waits a frame)
+            if (!set) { set = S.free.pop(); if (!set) { left++; continue; } }
             const t = n * SQ;
             for (let k = 0; k < SQ; k++) set.q[t + k] = q[o + k];
             set.slots[n++] = s; S.want[s] = 0;
@@ -184,6 +193,8 @@ export class AiDirector {
             if (n) { S.busy = true; S.stats.rays += n; this.link.send({ k: 'sight', q: set.q, out: set.out, slots: set.slots, n, seq: ++S.seq }, [set.q.buffer, set.out.buffer, set.slots.buffer]); }
             else S.free.push(set);
         }
+        S.nWant = left;
+        if (left && n) S.firstWant = this.frame;
     }
 
     // The way by road from (ax, az) to (bx, bz), found in the worker: written into holder.path (an Int32Array of

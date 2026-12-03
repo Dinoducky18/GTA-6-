@@ -12,8 +12,15 @@ export const AI = {
         carNear: 70, carMid: 150, carMidEvery: 2, carFarEvery: 4,
         // people: within `near` every frame; within `mid` every 2nd; beyond every 4th (with the time of the frames missed)
         pedNear: 45, pedMid: 95, pedMidEvery: 2, pedFarEvery: 4,
-        // the traffic's decisions (who is in front, who may enter a junction) are asked of the worker this often (frames)
-        brainEvery: 2, brainEveryMain: 3,
+        // the traffic's decisions (who is in front, who may enter a junction, lane changes) are asked this often (seconds):
+        // of the worker; and of the main thread when there is no worker. Everything else for the worker (sight lines, the
+        // police's plan) travels with them in the same message: waking a worker costs more than what is sent
+        brainSecs: 0.064, brainSecsMain: 0.1, flushFrames: 4,
+        // the worker is used when it pays: a message to it costs the main thread a fixed price (measured as the game
+        // runs: link.postMs; from a few hundredths of a millisecond to half a millisecond on a slow machine), so
+        //   - with fewer cars than this and no chase on, the decisions are made on the main thread (a few microseconds);
+        //   - messages are spaced so that sending them takes at most this share of the main thread's time
+        workerMinCars: 24, postBudget: 0.003, brainSecsMax: 0.16,
         // patrol cars: sight lines and the walls ahead are looked at this often (frames), each car in its own frame
         policeSightEvery: 4, policeProbeEvery: 3,
     },

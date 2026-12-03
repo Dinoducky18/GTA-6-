@@ -7,7 +7,8 @@
 // app's content policy allows blob: workers; nothing is evaluated from text). In the page itself this module only
 // defines AiHost, which link.js runs on the main thread when there is no worker: the same code either way.
 //
-// Messages in (m.k) and their answers (typed arrays are handed over and handed back, never copied):
+// Messages in (m.k) and their answers (typed arrays are handed over and handed back, never copied). The main thread
+// sends them several at a time as { k: 'batch', m: [...] } and gets the answers back the same way:
 //   init  { graph, tune }                       -> { k: 'ready' }
 //   tune  { tune }
 //   brain { buf, ids, out, n, dt, seq }          -> { k: 'brain', seq, n, buf, ids, out, ms }
@@ -72,8 +73,21 @@ export class AiHost {
 }
 
 if (typeof self !== 'undefined' && self.__NH_AI_WORKER) {
-    const host = new AiHost((msg, transfer) => self.postMessage(msg, transfer || []));
+    // (the answers of a batch go back together, as one message: link.js flush())
+    let out = null, outT = null;
+    const host = new AiHost((msg, transfer) => {
+        if (out) { out.push(msg); if (transfer) for (let i = 0; i < transfer.length; i++) outT.push(transfer[i]); }
+        else self.postMessage(msg, transfer || []);
+    });
     self.onmessage = (e) => {
-        try { host.handle(e.data); } catch (err) { self.postMessage({ k: 'error', from: e.data && e.data.k, error: String(err && err.stack || err) }); }
+        const d = e.data;
+        if (d.k !== 'batch') { try { host.handle(d); } catch (err) { self.postMessage({ k: 'error', from: d && d.k, error: String(err && err.stack || err) }); } return; }
+        out = []; outT = [];
+        for (let i = 0; i < d.m.length; i++) {
+            try { host.handle(d.m[i]); } catch (err) { out.push({ k: 'error', from: d.m[i] && d.m[i].k, error: String(err && err.stack || err) }); }
+        }
+        const o = out, t = outT;
+        out = null; outT = null;
+        if (o.length) self.postMessage({ k: 'batch', m: o }, t);
     };
 }

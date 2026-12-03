@@ -236,8 +236,12 @@ export class Planner {
         if (seen || lostFor < 2.5) {
             // ---- he is in sight (or was a moment ago)
             const lead = Math.min(T.leadMax, Math.max(50, sp * T.leadTime));
-            const na = this.predict(px, pz, pvx, pvz, lead + 80);
+            // (his way is looked along further the more cars there are to place on it)
+            const na = this.predict(px, pz, pvx, pvz, lead + 80 + 120 * Math.max(0, m - T.chasers));
             const slow = sp < T.boxSpeed;
+            // (standing, "ahead of him" is the far side from the nearest car: the same for all of them)
+            let sfx = 1, sfz = 0;
+            if (m) { const o0 = PIN + order[0] * PU, l = Math.hypot(px - inp[o0], pz - inp[o0 + 1]) || 1; sfx = (px - inp[o0]) / l; sfz = (pz - inp[o0 + 1]) / l; }
             let chasers = 0, boxed = 0, cut = 0;
             for (let q = 0; q < m; q++) {
                 const i = order[q], o = PIN + i * PU, r = i * PO;
@@ -254,7 +258,7 @@ export class Planner {
                     // he is slow: a side each. Ahead of him, then his left and right, then behind
                     const hs = sp > 1.5 ? 1 / sp : 0;
                     let fx = pvx * hs, fz = pvz * hs;
-                    if (!hs) { const l = d || 1; fx = (px - ux) / l; fz = (pz - uz) / l; }       // (standing: "ahead" is the far side from this car)
+                    if (!hs) { fx = sfx; fz = sfz; }
                     const slot = boxed++;
                     const ax = slot === 0 ? 1 : slot === 3 ? -1 : 0.15, sx = slot === 1 ? 1 : slot === 2 ? -1 : 0;
                     out[r] = ROLE.BOX;
@@ -291,22 +295,25 @@ export class Planner {
             const from = this.nearestNode(lx, lz);
             const na = this.predict(lx, lz, lvx, lvz, 160);
             const turn = Math.floor(time / T.searchHold);
+            // (the junctions within the widest ring, by road; further when there are fewer of them than cars)
+            const R = T.searchRing[T.searchRing.length - 1] + 30;
+            let nc = this.ring(from, 0, R, this.cand.length);
+            if (nc < m + 1) nc = this.ring(from, 0, R * 1.8, this.cand.length);
             for (let q = 0; q < m; q++) {
                 const i = order[q], o = PIN + i * PU, r = i * PO, id = inp[o + 6] | 0;
                 let node = -1;
                 if (q === 0 && na > 1) node = this.ahead[Math.min(na - 1, 1 + (turn % 3))];
-                else {
-                    const ringI = (q + turn) % T.searchRing.length;
-                    const r1 = T.searchRing[ringI], r0 = ringI ? T.searchRing[ringI - 1] : 0;
-                    const nc = this.ring(from, r0, r1 + 30, this.cand.length);
-                    // the junction of this ring nearest to this car's compass point (which turns with the time)
+                if (node < 0 || isTaken(node)) {
+                    node = -1;
+                    // the junction nearest to this car's ring (the rings are taken in turn) and compass point (which turns with the time)
+                    const ringI = (q + turn) % T.searchRing.length, mid = (T.searchRing[ringI] + (ringI ? T.searchRing[ringI - 1] : 0)) / 2;
                     const ang = (id * 2.399963 + turn * 1.1) % 6.2832, wx = Math.sin(ang), wz = Math.cos(ang);
                     let bs = -1e9;
                     for (let k = 0; k < nc; k++) {
                         const c = this.cand[k];
                         if (isTaken(c)) continue;
                         const ex = this.x[c] - lx, ez = this.z[c] - lz, l = Math.hypot(ex, ez) || 1;
-                        const s = (ex * wx + ez * wz) / l;
+                        const s = (ex * wx + ez * wz) / l - Math.abs(this.candD[k] - mid) / 120;
                         if (s > bs) { bs = s; node = c; }
                     }
                 }

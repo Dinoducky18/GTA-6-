@@ -461,7 +461,9 @@ export class Peds {
             }
             const dx = p.x - ox, dz = p.z - oz;
             if (dx * dx + dz * dz > 1e-6) p.yaw = Math.atan2(dx, dz);
-            this.ground(p);
+            // (round 20) the height of the pavement is read again when a walker has gone a third of a metre (every step
+            // near the player): a pavement does not change height faster than that shows
+            if (p.d2 < 625 || p.gx === undefined || Math.abs(p.x - p.gx) + Math.abs(p.z - p.gz) > 0.33) { this.ground(p); p.gx = p.x; p.gz = p.z; }
         }
         if (p.hurry <= 0 && Math.random() < dt * 0.01) { p.mode = 'idle'; p.idle = 3 + Math.random() * 8; }
     }

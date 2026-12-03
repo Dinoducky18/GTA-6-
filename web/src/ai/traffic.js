@@ -166,7 +166,7 @@ export class Traffic {
             leader: null, mayEnter: undefined, ghost: false, oppClear: false, tick: this.tick, wantOpt: null,
             // (round 20) what the last look decided, kept between looks; lane changes; the player's car and sirens
             acc: 0, gapLeft: 1e9, tier: 0, look: true, blockedNow: false, E: null, arm: -1, lanes: 1,
-            laneTo: -1, laneT: 2 + this.rnd() * 4, indLane: 0, indT: 0, side: 0, sideTo: 0, sideT: 0, sirenT: 0, honkT: 0, obWhat: null,
+            laneTo: -1, laneT: 2 + this.rnd() * 4, indLane: 0, indT: 0, side: 0, sideTo: 0, sideT: 0, sirenT: 0, honkT: 0, pWait: 0, obWhat: null, obGap: 60,
         };
         this.onEdge(ag);
         ag.next = this.chooseNext(ag);
@@ -579,11 +579,13 @@ export class Traffic {
         if (a.sirenT > 0) a.sirenT -= dt;
         if (a.honkT > 0) a.honkT -= dt;
         // honk when stuck behind something that is not moving; soon, when it is the player (his car, or he himself)
+        if (a.v < 0.3 && a.obWhat !== null && (a.obWhat === 'player' || a.obWhat === game.vehicle) && a.obGap < 9 && !a.held) {
+            a.pWait += dt;
+            if (a.pWait > TT.honkAfter && a.honkT <= 0) { this.honks.push({ x: a.x, y: a.y, z: a.z }); a.honkT = TT.honkAgain + Math.random() * 2; this.counts.honksAtPlayer++; }
+        } else a.pWait = 0;
         if (a.v < 0.3 && a.brake) {
             a.wait += dt;
-            const pl = a.obWhat !== null && (a.obWhat === 'player' || a.obWhat === game.vehicle) && a.obGap < 9 && !a.held;
-            if (pl && a.wait > TT.honkAfter && a.honkT <= 0) { this.honks.push({ x: a.x, y: a.y, z: a.z }); a.honkT = TT.honkAgain + Math.random() * 2; this.counts.honksAtPlayer++; }
-            else if (a.wait > 6 && Math.random() < dt * 0.4) { this.honks.push({ x: a.x, y: a.y, z: a.z }); a.wait = 3; }
+            if (a.wait > 6 && Math.random() < dt * 0.4) { this.honks.push({ x: a.x, y: a.y, z: a.z }); a.wait = 3; }
         } else a.wait = 0;
     }
 

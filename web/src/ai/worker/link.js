@@ -4,8 +4,12 @@
 //   const link = new AiLink(graph, tune);        makes the worker (when workers are allowed: core/threads.js)
 //   link.on('plan', (m) => ...);                 an answer of that kind has come
 //   link.onFail(() => ...);                      the worker is gone: buffers that were with it are lost
-//   link.send({ k: 'plan', ... }, [buffers]);    to the worker; or, with no worker, done here at once (the answer's
-//                                                handler runs before send returns)
+//   link.send({ k: 'plan', ... }, [buffers]);    for the worker: kept until flush(); or, with no worker, done here at
+//                                                once (the answer's handler runs before send returns)
+//   link.flush();                                everything kept goes to the worker as ONE message (ai/director.js calls
+//                                                it once a frame): a message to a worker costs far more than what is in
+//                                                it, so the traffic's cars, the sight lines and the plan travel together,
+//                                                and the worker answers them together
 //   link.threaded                                true when the worker is doing the work
 //
 // The worker is made from the page's own modules (window.__NH_MODS, written by web/build.mjs) joined into a Blob URL, as
@@ -41,7 +45,9 @@ export class AiLink {
         this.handlers = new Map(); this.fails = [];
         this.worker = null; this.ready = false; this.why = '';
         this.local = null;
-        this.stats = { sent: 0, got: 0, bytes: 0 };
+        this.stats = { sent: 0, got: 0, posts: 0 };
+        this.postMs = 0.05;          // what sending a message costs the main thread here (a running average, ms)
+        this.out = []; this.outT = [];          // what waits for flush(): messages and the buffers handed over with them
         if (worker && workersAllowed('ai')) {
             try {
                 const src = workerSource();
@@ -63,6 +69,7 @@ export class AiLink {
     onFail(fn) { this.fails.push(fn); }
 
     got(m) {
+        if (m.k === 'batch') { for (let i = 0; i < m.m.length; i++) this.got(m.m[i]); return; }
         if (m.k === 'ready') { this.ready = true; return; }
         if (m.k === 'error') { this.fail(`${m.from}: ${m.error}`); return; }
         this.stats.got++;
@@ -81,13 +88,32 @@ export class AiLink {
 
     send(msg, transfer) {
         this.stats.sent++;
-        if (this.worker && this.ready) this.worker.postMessage(msg, transfer || []);
+        if (this.worker && this.ready) { this.out.push(msg); if (transfer) for (let i = 0; i < transfer.length; i++) this.outT.push(transfer[i]); }
         else this.host().handle(msg);
+    }
+
+    get waiting() { return this.out.length; }
+
+    // done here, on the main thread, whatever the worker (a little work is not worth a message)
+    sendLocal(msg) { this.stats.sent++; this.host().handle(msg); }
+
+    flush() {
+        if (!this.out.length) return;
+        if (this.worker && this.ready) {
+            try {
+                const t0 = performance.now();
+                this.worker.postMessage({ k: 'batch', m: this.out }, this.outT);
+                this.postMs += (Math.min(2, performance.now() - t0) - this.postMs) * 0.08;
+                this.stats.posts++;
+            } catch (e) { this.out.length = 0; this.outT.length = 0; this.fail(String(e)); return; }
+        }
+        this.out.length = 0; this.outT.length = 0;
     }
 
     fail(why) {
         if (this.worker) { try { this.worker.terminate(); } catch (e) { /* gone */ } }
         this.worker = null; this.ready = false; this.why = why;
+        this.out.length = 0; this.outT.length = 0;
         for (const f of this.fails) { try { f(why); } catch (e) { /* a caller's own trouble */ } }
     }
 

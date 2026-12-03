@@ -528,7 +528,7 @@ export class Animals {
             const m0 = g.members[0];
             const gx = m0 ? m0.x : g.cx, gz = m0 ? m0.z : g.cz;
             g.d2 = (gx - cam.x) ** 2 + (gz - cam.z) ** 2;
-            const every = g.d2 < 70 * 70 ? 1 : g.d2 < 160 * 160 ? 2 : g.d2 < 320 * 320 ? 4 : 8;
+            const every = g.d2 < 70 * 70 ? 1 : g.d2 < 140 * 140 ? 2 : g.d2 < 260 * 260 ? 4 : 8;      // (round 20: the far steps a little nearer)
             g.acc += dt;
             if ((f + i) % every !== 0) continue;
             const gdt = Math.min(0.5, g.acc);
