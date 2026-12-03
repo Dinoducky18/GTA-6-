@@ -123,7 +123,7 @@ export function makeRoadside(ctx) {
                         const s = startPad + usable * (k + 0.5 + (h(gi + k, gj, 133) - 0.5) * 0.5) / n;
                         const [x, z] = at(s, off + side * h(gi, gj + k, 134) * 1.5);
                         const r = h(gi + k, gj + k, 135);
-                        tree(x, z, r < 0.55 ? TREE.PALM : TREE.SABAL, r < 0.55 ? 0.85 + r * 0.6 : 0.7 + r * 0.4);
+                        tree(x, z, TREE.PALM, 0.75 + r * 0.6);      // (one kind: a second would wake another tree field, more draw calls)
                     }
                 } else if (side !== psd && h(gi, gj * 2 + (side > 0 ? 1 : 0), 136) < 0.22) {
                     const L = Math.min(usable - 4, 18);

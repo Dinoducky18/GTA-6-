@@ -193,6 +193,8 @@ export class Post {
         if (sky.simpleTarget === undefined) sky.uniforms.uSimple.value = fx.simpleSky ? 1 : 0;
         sky.simpleTarget = fx.simpleSky ? 1 : 0;
         // (round 20) the second cloud layer and the stronger glare: High, Ultra (and HD), never Mini
+        // (round 20) the utility poles' long shadows: High and up only (a draw call per cascade)
+        { const pf = g.world.city && g.world.city.propFields && g.world.city.propFields.get(17 * 2), lv = lvlOf(this.quality); if (pf) pf.mesh.castShadow = lv === 'high' || lv === 'ultra' || lv === 'hd'; }
         { const lv = lvlOf(this.quality); if (sky.uniforms.uCloudQ) sky.uniforms.uCloudQ.value = !MINI && (lv === 'high' || lv === 'ultra' || lv === 'hd') ? 1 : 0; }
         const far = g.world.city && g.world.city.far;
         if (far && far.sky) far.sky.visible = !fx.farLite;
