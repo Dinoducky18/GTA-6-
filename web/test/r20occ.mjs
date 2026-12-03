@@ -1,7 +1,7 @@
 // Round 20 (perf): occlusion culling, measured and checked.
 //
 //   NH_HTML=<built file> node web/test/r20occ.mjs [--quality medium] [--views street,tower,miami,suburb,hills,country]
-//        [--w 640 --h 360] [--frames 3] [--tag after] [--out web/test/shots/r20/occ_<tag>.json] [--shots 1]
+//        [--w 640 --h 360] [--frames 4] [--tag after] [--out web/test/shots/r20/occ_<tag>.json] [--shots 1]
 //
 // At each fixed view (looking forward and turned round) the game's loop is held and the very same
 // frame (time frozen) is drawn three ways:
@@ -26,7 +26,7 @@ const html = path.resolve(process.env.NH_HTML || path.join(here, '..', 'dist', '
 if (!fs.existsSync(html)) { console.error(`${html} is missing: run node web/build.mjs --lite first`); process.exit(2); }
 const quality = arg('quality', 'medium');
 const VIEWS = arg('views', 'street,tower,miami,suburb,hills,country').split(',').filter(Boolean);
-const W = Number(arg('w', 640)), H = Number(arg('h', 360)), FRAMES = Number(arg('frames', 3));
+const W = Number(arg('w', 640)), H = Number(arg('h', 360)), FRAMES = Number(arg('frames', 4));
 const tag = arg('tag', 'now');
 const OUT = path.join(here, 'shots', 'r20');
 fs.mkdirSync(OUT, { recursive: true });
@@ -108,7 +108,7 @@ try {
         if (vis) vis.enabled = on;
         if (cu) cu.lastPos.set(1e9, 0, 0);       // (the views are rebuilt for this mode)
         const gl = g.renderer.getContext(), px = new Uint8Array(4);
-        let ms = 0, calls = 0, tris = 0, people = 0;
+        let ms = 0, calls = 0, tris = 0, people = 0, peopleAll = 0, peopleTris = 0;
         const pl = g.post.pipeline;
         for (let i = 0; i < n; i++) {
             const t0 = performance.now();
@@ -117,7 +117,7 @@ try {
             ms = performance.now() - t0;
             calls = pl.pass.scene.calls; tris = pl.pass.scene.triangles;
             const hs = g.people && g.people.pool && g.people.pool.humans ? g.people.pool.humans.stats : null;
-            people = hs ? (hs.nCam ?? hs.n) : 0;
+            people = hs ? (hs.nCam ?? hs.n) : 0; peopleAll = hs ? hs.n : 0; peopleTris = hs ? hs.tris : 0;
         }
         // the picture, straight after the last frame (before the browser shows and clears it)
         const c = document.createElement('canvas'); c.width = g.renderer.domElement.width; c.height = g.renderer.domElement.height;
@@ -126,14 +126,23 @@ try {
         window.__pics[m] = x.getImageData(0, 0, c.width, c.height).data;
         const shot = keep ? c.toDataURL('image/jpeg', 0.85).split(',')[1] : null;
         const r = vis ? vis.report() : null;
-        return { ms: +ms.toFixed(1), calls, tris, people, vis: r, inst: cu ? cu.report().instances[0] : 0, shot };
+        return { ms: +ms.toFixed(1), calls, tris, people, peopleAll, peopleTris, vis: r, inst: cu ? cu.report().instances[0] : 0, shot };
     }, [m, FRAMES, keep]);
-    const diff = (a, b) => page.evaluate(([a, b]) => {
-        const A = window.__pics[a], B = window.__pics[b];
-        let big = 0, sum = 0;
-        for (let i = 0; i < A.length; i += 4) { const d = (Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2])) / 3; sum += d; if (d > 40) big++; }
-        return { big, mean: +(sum / (A.length / 4)).toFixed(3), pixels: A.length / 4 };
-    }, [a, b]);
+    // (frames: 4 a mode, so that every mode's last frame has the shadow cascades at the same turn of their refresh)
+    const diff = (a, b, img) => page.evaluate(([a, b, img]) => {
+        const A = window.__pics[a], B = window.__pics[b], g = window.__NH.renderer.domElement;
+        let big = 0, sum = 0, at = [];
+        for (let i = 0; i < A.length; i += 4) { const d = (Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2])) / 3; sum += d; if (d > 40) { big++; if (at.length < 8) at.push([(i / 4) % g.width, Math.floor(i / 4 / g.width)]); } }
+        let png = null;
+        if (img && big) {
+            // the changed pixels, red over the picture without occlusion
+            const c = document.createElement('canvas'); c.width = g.width; c.height = g.height;
+            const x = c.getContext('2d'), im = x.createImageData(g.width, g.height);
+            for (let i = 0; i < A.length; i += 4) { const d = (Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2])) / 3; im.data[i] = d > 40 ? 255 : A[i] * 0.5; im.data[i + 1] = d > 40 ? 0 : A[i + 1] * 0.5; im.data[i + 2] = d > 40 ? 0 : A[i + 2] * 0.5; im.data[i + 3] = 255; }
+            x.putImageData(im, 0, 0); png = c.toDataURL('image/png').split(',')[1];
+        }
+        return { big, mean: +(sum / (A.length / 4)).toFixed(3), pixels: A.length / 4, at, png };
+    }, [a, b, img]);
     // the time of a mode, its frames drawn alternately with the other's (the machine's own drift is shared)
     const timeModes = async () => {
         const t = { none: [], on: [] };
@@ -149,7 +158,9 @@ try {
             await settle();
             await page.evaluate(() => { window.__hold = true; });
             const a = await mode('none', false), b = await mode('on', SHOTS), c2 = await mode('none2', false);
-            const noise = await diff('none', 'none2'), d = await diff('none', 'on');
+            const noise = await diff('none', 'none2'), d = await diff('none', 'on', true);
+            if (d.png) fs.writeFileSync(path.join(OUT, `occ_${tag}_${quality}_${v}_${dir}_diff.png`), Buffer.from(d.png, 'base64'));
+            delete d.png; delete noise.png;
             const t = await timeModes();
             const name = `${v}_${dir}`;
             // (a pixel or two of noise: shimmer that moves with the frame's time; anything over the control by
@@ -157,8 +168,8 @@ try {
             const allowed = noise.big + Math.ceil(d.pixels * 0.0005);
             const ok = d.big <= allowed;
             if (!ok) failed++;
-            report.views[name] = { cam: cc, none: { calls: a.calls, tris: a.tris, people: a.people, ms: t.none }, on: { calls: b.calls, tris: b.tris, people: b.people, ms: t.on }, vis: b.vis, noise, diff: d, ok };
-            console.log(`[r20occ] ${tag} ${quality} ${name}: draws ${a.calls} -> ${b.calls}, tris ${(a.tris / 1000).toFixed(0)}k -> ${(b.tris / 1000).toFixed(0)}k, people ${a.people} -> ${b.people}, frame ${t.none} -> ${t.on} ms; pixels changed ${d.big} (control ${noise.big}) ${ok ? 'ok' : 'FAIL: something visible was culled'}${b.vis ? ` | hidden ${b.vis.hidden}/${b.vis.tested}, occluders ${b.vis.occluders}${b.vis.terrain !== undefined ? `, terrain cols ${b.vis.terrain}` : ''}, draw ${b.vis.lastDrawMs} ms` : ''}`);
+            report.views[name] = { cam: cc, none: { calls: a.calls, tris: a.tris, people: a.people, peopleAll: a.peopleAll, ms: t.none }, on: { calls: b.calls, tris: b.tris, people: b.people, ms: t.on }, vis: b.vis, noise, diff: d, ok };
+            console.log(`[r20occ] ${tag} ${quality} ${name}: draws ${a.calls} -> ${b.calls}, tris ${(a.tris / 1000).toFixed(0)}k -> ${(b.tris / 1000).toFixed(0)}k, people drawn ${a.peopleAll} (all) -> ${a.people} (frustum) -> ${b.people} (and occlusion), frame ${t.none} -> ${t.on} ms; pixels changed ${d.big}${d.big ? ' at ' + JSON.stringify(d.at) : ''} (control ${noise.big}) ${ok ? 'ok' : 'FAIL: something visible was culled'}${b.vis ? ` | hidden ${b.vis.hidden}/${b.vis.tested}, occluders ${b.vis.occluders}${b.vis.terrain !== undefined ? `, terrain cols ${b.vis.terrain}` : ''}, draw ${b.vis.lastDrawMs} ms` : ''}`);
             if (SHOTS && b.shot) fs.writeFileSync(path.join(OUT, `occ_${tag}_${quality}_${name}.jpg`), Buffer.from(b.shot, 'base64'));
             void c2;
         }

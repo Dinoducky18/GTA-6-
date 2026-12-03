@@ -12,7 +12,7 @@
 //              browser, the driver)
 //
 // Cost: nothing at all while hidden (the game asks one setting a frame; nothing is made until it is first
-// shown). Shown: one 2D canvas of 340 x 132 CSS pixels; each frame writes two numbers into rings and redraws
+// shown). Shown: one 2D canvas of 340 x 144 CSS pixels; each frame writes two numbers into rings and redraws
 // the bars as three filled paths; the figures and the breakdown are worked out and written twice a second.
 // Nothing is allocated per frame (the text is made only at those two updates a second).
 
@@ -20,7 +20,7 @@ import { saveSettings } from '../core/settings.js';
 
 const BARS = 240, LONG = 2048, CATS = 6;
 const CAT_NAMES = ['render', 'physics', 'AI', 'streaming', 'audio', 'GC/other'];
-const CAT_SHORT = ['render', 'physics', 'AI', 'stream', 'audio', 'GC/other'];
+const CAT_SHORT = ['render', 'physics', 'AI', 'streaming', 'audio', 'GC/other'];
 const CAT_COLORS = ['#00abeb', '#ffc837', '#ff8bd0', '#9be36b', '#c9a7ff', '#cfd8ee'];
 // a lap's name to its kind (core/perf.js names; the systems lap under their own names)
 function kindOf(name) {
@@ -45,7 +45,7 @@ export class FrameGraph {
         this.acc = new Float64Array(CATS); this.accN = 0; this.accT = 0;
         this.avg = new Float64Array(CATS);
         this.fig = { fps: 0, low1: 0, low01: 0, gpu: -1, scale: 1, dyn: false };
-        this.text = ['', '', ''];
+        this.text = ['', '', '', ''];
         this.dirty = true;
     }
 
@@ -62,9 +62,9 @@ export class FrameGraph {
         const c = document.createElement('canvas');
         c.id = 'framegraph';
         const dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
-        this.W = 340; this.H = 132; this.dpr = dpr;
+        this.W = 340; this.H = 144; this.dpr = dpr;
         c.width = Math.round(this.W * dpr); c.height = Math.round(this.H * dpr);
-        c.style.cssText = 'position:absolute;left:0.45rem;top:3.3rem;width:340px;height:132px;z-index:9;pointer-events:none;border-radius:0.35rem;background:rgba(5,26,83,0.78)';
+        c.style.cssText = 'position:absolute;left:0.45rem;top:3.3rem;width:340px;height:144px;z-index:9;pointer-events:none;border-radius:0.35rem;background:rgba(5,26,83,0.78)';
         (document.getElementById('app') || document.body).appendChild(c);
         this.el = c;
         this.ctx = c.getContext('2d');
@@ -123,14 +123,14 @@ export class FrameGraph {
         const fm = typeof document !== 'undefined' ? document.getElementById('fpsmeter') : null;
         const top = fm && !fm.classList.contains('hidden') && fm.offsetHeight ? fm.offsetTop + fm.offsetHeight + 6 : 6;
         if (top !== this.top) { this.top = top; this.el.style.top = `${top}px`; }
-        let t = '';
-        for (let k = 0; k < CATS; k++) t += `${k ? ' ' : ''}${CAT_SHORT[k]} ${this.avg[k].toFixed(1)}`;
-        this.text[2] = t;
+        const av = this.avg;
+        this.text[2] = `${CAT_SHORT[0]} ${av[0].toFixed(1)}  ${CAT_SHORT[1]} ${av[1].toFixed(1)}  ${CAT_SHORT[2]} ${av[2].toFixed(1)} ms`;
+        this.text[3] = `${CAT_SHORT[3]} ${av[3].toFixed(1)}  ${CAT_SHORT[4]} ${av[4].toFixed(1)}  ${CAT_SHORT[5]} ${av[5].toFixed(1)} ms`;
     }
 
     draw() {
         const x = this.ctx, W = this.W, H = this.H;
-        const top = 40, gh = H - top - 4;           // the bars' area
+        const top = 52, gh = H - top - 4;           // the bars' area
         const budget = this.budget || 16.7, late = this.late || budget + 8.3;
         const max = budget * 2.2, k = gh / max, bw = W / BARS;
         x.clearRect(0, 0, W, H);
@@ -154,7 +154,7 @@ export class FrameGraph {
         x.font = '600 9.5px ui-monospace, Menlo, Consolas, monospace';
         x.fillStyle = '#fff6ee'; x.fillText(this.text[0], 5, 12);
         x.fillStyle = '#cfd8ee'; x.fillText(this.text[1], 5, 24);
-        x.fillStyle = '#9fb3dd'; x.fillText(this.text[2], 5, 36);
+        x.fillStyle = '#9fb3dd'; x.fillText(this.text[2], 5, 36); x.fillText(this.text[3], 5, 48);
     }
 
     report() { return { shown: this.shown, frames: this.n, fps: +this.fig.fps.toFixed(1), low1: +this.fig.low1.toFixed(1), low01: +this.fig.low01.toFixed(1), parts: Array.from(this.avg, (v) => +v.toFixed(2)), names: CAT_NAMES.slice() }; }
