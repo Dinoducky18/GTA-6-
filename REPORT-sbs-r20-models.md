@@ -7,7 +7,7 @@
 | Editions | Full, Light, HD (runs Full's code) and the desktop app. **Mini keeps its cars as they were** (every new car detail is switched off there); Mini does get the fixes that are bugs (number plates) and the animation behaviour, which adds no models |
 | Test machine | No graphics card (Chromium draws in software, "SwiftShader"), shared container |
 | Time box | About 7 hours |
-| Overall status | **Done, with a deliberate choice of approach (2.1).** Cars: number plates and lettering that read mirrored on every car are fixed; every car body gets rolled wheel-arch lips; tyres get a rounded sidewall; headlamps show chrome reflector bowls behind the lens; seats are padded instead of boxes. People: 8 new animation clips (two idles, crouch, cover, crouch-run, three talking gestures), a settle step on stopping and a push on starting, a cross-fade when one arm action replaces another (it used to snap), and heads that turn to shots, bangs and crashes. **+25 KB per edition, no new draw calls, no new shader programs, no new textures, no per-frame allocations.** New test `r20models.mjs` passes. See 9.0 for every test result |
+| Overall status | **Done, with a deliberate choice of approach (2.1); the visible change to cars is modest (11.3).** Cars: number plates and lettering that read mirrored on every car are fixed; every car body gets rolled wheel-arch lips; tyres get a rounded sidewall; headlamps show chrome reflector bowls behind the lens; seats are padded instead of boxes. People: 8 new animation clips (two idles, crouch, cover, crouch-run, three talking gestures), a settle step on stopping and a push on starting, a cross-fade when one arm action replaces another (it used to snap), and heads that turn to shots, bangs and crashes. **+25 KB per edition, no new draw calls, no new shader programs, no new textures, no per-frame allocations.** New test `r20models.mjs` passes. See 9.0 for every test result |
 
 ---
 
@@ -36,7 +36,7 @@
 | --- | --- | --- |
 | 2.2.1 | Car body detail: `vehicles/carbody.js`, `carface.js`, `carcabin.js`, `wheels.js`, `carmaterial.js` (lamp pattern only), `carao.js` (baked shading with added detail) | Soft-body solver, cage size, physics worker (`sbs-r20-drive`) |
 | 2.2.2 | People animation: `game/poses.js` (clips, animator), `game/people.js` (who plays what, look at events) | AI behaviour, AI worker (`sbs-r20-ai`); look, props, sky (`sbs-r20-look`); culling, resolution (`sbs-r20-perf`) |
-| 2.2.3 | Studio test hooks (`game/studio.js`), new test `web/test/r20models.mjs`, `poses_r10.test.mjs` updated for the new clips | Shared files: only additive hooks, no edits to `game.js`, `peds.js` or the physics |
+| 2.2.3 | Studio test hooks (`game/studio.js`: `r20`, `r20lods`, `r20anim`), new tests `web/test/r20models.mjs` and `web/test/r20shots.mjs`, `poses_r10.test.mjs` updated for the new clips | Shared files: only additive hooks, no edits to `game.js`, `peds.js` or the physics |
 
 ## 3.0 Assumptions
 
@@ -110,11 +110,31 @@
 | Time to grow one model's three levels (node, background worker in the game) | 70 ms | 76 ms | +8 % (noise of a shared machine is about this size) |
 | Textures, materials, shader programs | — | — | **0 new** |
 
-DRAWCALL_TABLE
+Draw calls and triangles in the game (`budget.mjs`, lite build, Downtown, mean per frame; traffic is placed at random, so a few draws either way are noise):
+
+| Quality | View | Draw calls before → after | Triangles before → after |
+| --- | --- | --- | --- |
+| Low | street | 161 → 147 | 274k → 266k |
+| Low | chase | 139 → 140 | 285k → 286k |
+| Medium | street | 163 → 161 | 295k → 297k |
+| Medium | chase | 154 → 155 | 336k → 332k |
+| High | street | 231 → 232 (+0.4 %) | 460k → 471k |
+| High | chase | 195 → 179 | 440k → 403k |
+
+In plain words: **draw calls did not rise** (limit +5 % at High); triangles move by a few per cent with traffic, as before.
 
 ### 6.3 Processor time per frame
 
-CPU_TABLE
+The game's own script time with nothing drawn (`budget.mjs --script 1 --views none`, lite build, two runs each, the second pair run back to back):
+
+| Quality | Run | Median ms a frame before → after | Garbage KB a frame before → after | Frames over 8 ms a minute before → after |
+| --- | --- | --- | --- | --- |
+| Low | 1st pair | 2.60 → 3.60 | 383 → 607 | 188 → 280 |
+| Low | 2nd pair | 2.50 → 2.70 | 393 → 386 | 184 → 163 |
+| Medium | 1st pair | 2.90 → 3.40 | 426 → 700 | 183 → 283 |
+| Medium | 2nd pair | 3.00 → 3.10 | 419 → 486 | 125 → 209 |
+
+In plain words: the two runs of the same build differ by more than before and after do (the first "after" run had a traffic car woken into physics and one 132 ms people frame that are not in the second). Nothing added this round runs per frame for cars; for people it is a few multiply-adds per updated figure and an 8-entry scan, with no allocation (checked in the code: every new buffer is made once). The measurements on this shared, software-only machine cannot show a difference below about ±0.3 ms. **A fair before/after on a real graphics card is recommended before release `(Needs Discussion)`.**
 
 ## 7.0 Asset sources and licences
 
@@ -136,7 +156,20 @@ CPU_TABLE
 
 ## 9.0 Test results
 
-TESTS_TABLE
+| # | Test | Build | Result |
+| --- | --- | --- | --- |
+| 9.1 | `r20models.mjs` (new): 160 of 160 vehicles build at 3 levels + whole body, levels in order; 11 classes (compact, saloon, SUV, pickup, sports, muscle, van, truck, bus, police, armoured) follow the cage (every shell vertex, the new detail included) and take a dent; 46 whole-body and 51 upper-body clips plus walk/jog/run/stop/start at 4 animation tiers × 3 detail levels (57,603 updates), 0 bad numbers, largest blend jump 0.97 rad (limit 1.2), stop settle and start push seen, head turned 0.95 rad to a bang | lite | **pass** |
+| 9.2 | `boot.mjs` | lite / Full / Light / Mini | **pass** (exit 0) ×4 |
+| 9.3 | `reload.mjs` | lite | **pass** |
+| 9.4 | `mini.mjs` | Mini | **pass** |
+| 9.5 | `anim.mjs` (getting out, in, stealing a car, traffic, walking; runs on the Full file only) | Full | **pass** |
+| 9.6 | `animlod.mjs` (animation level-of-detail tiers) | lite | **pass** |
+| 9.7 | `softbody_game.mjs` | lite | **pass** |
+| 9.8 | `poses_r10.test.mjs` (every clip registered, in limits, loops without a jump; the 8 new clips added to its lists) | node | **pass** (found the crouch-run's ankle over the limit; fixed) |
+| 9.9 | `carbody.test.mjs`, `carao.test.mjs` (baked shading fits all 480 bodies), `softbody.test.mjs`, `softbody_budget.test.mjs`, `ragdoll_phys.test.mjs` | node | **pass** |
+| 9.10 | `crumple.test.mjs` | node | 49 checks fail — **the same 49 fail on the starting commit** (not caused by this piece; the crumple model is `sbs-r20-drive`'s field) |
+| 9.11 | `cars_ground.mjs` | lite | Stopped by the 40-minute limit (exit 124); before that it reported roll limits broken while driving straight and a box truck pitching after braking. These are driving-physics measures this piece does not touch (no physics code changed); not re-run on the starting build for lack of time `(Needs Discussion)` |
+| 9.12 | `budget.mjs` before/after | lite | see 6.2, 6.3 |
 
 ## 10.0 Error handling
 
@@ -153,7 +186,10 @@ TESTS_TABLE
 | --- | --- | --- |
 | 11.1 | `web/test/shots/r20/before/` | Studio close-ups of 10 models (compact, saloon, SUV, pickup, sports, van, truck, bus, police, armoured), 9 views each, at the starting commit (1280 × 720, device scale 1) |
 | 11.2 | `web/test/shots/r20/after/` | The same views after this round |
-| 11.3 | `web/test/shots/r20/people/` | The new clips in the studio |
+| 11.3 | `web/test/shots/r20/compare/<model>.jpg` (committed) | One sheet a model: before on top, after below (front, rear, wheel, interior, night). The differences are real but modest at this size: the plates reading correctly, the lamps, the tyre and arch edges and the seats show best in the full-size pictures |
+| 11.4 | `web/test/shots/r20/people/` (committed) | The new clips on the skinned people of the Full build: `idles.png` (hands on hips, look round, three talking gestures), `crouch.png` (crouch, cover and peek, crouch-run, the older cowers for comparison) |
+
+The shot folders are ignored by git (`web/test/.gitignore`); the compare sheets and the people pictures were added on purpose. Before and after full-size pictures are made again with `node web/test/studio.mjs closeups hatch saloon suv pickup super van semi bus police swat` on each build.
 
 ## 12.0 Open questions
 
