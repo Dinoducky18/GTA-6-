@@ -166,5 +166,70 @@ const scaleAt = (tr, t) => { let s = tr[0][1]; for (const r of tr) { if (r[0] > 
     check(!game.dynRes.on, 'the old flag switched off by other code (a fixed size wanted): off here too');
     delete globalThis.window;
 }
+// 13. (round 22) held by picture size alone ("Max quality, locked 30": Dynamic resolution On, the frame floor Off, the cap
+// at 30): the slowest 1 % of frames stays at 27 a second or better, the scale stays between 50 % and 100 %, down fast, up slowly
+{
+    const low1 = (tr, t0 = 0) => { const a = tr.filter((r) => r[0] > t0).map((r) => r[3]).sort((x, y) => x - y); return 1000 / a[Math.min(a.length - 1, Math.floor(a.length * 0.99))]; };
+    const minScale = (tr) => tr.reduce((m, r) => Math.min(m, r[1]), 1), maxScale = (tr, t0) => tr.filter((r) => r[0] > t0).reduce((m, r) => Math.max(m, r[1]), 0);
+    const lock = () => new DynRes().configure('on', 'hd', 30, false, true);
+    // a. a chip that needs 52 ms for the full picture (19 frames a second): two minutes
+    {
+        const d = lock();
+        check(d.lock && d.on && d.min === 0.5, `locked: on, bounds 50 % to 100 % (min ${d.min})`);
+        const tr = run(d, 120, () => ({ fixed: 6, pix: 46, cpu: 9 }), { cap: 30 });
+        check(scaleAt(tr, 0.6) < 0.9, `locked, slow chip: down within 0.6 s (${scaleAt(tr, 0.6).toFixed(3)})`);
+        check(low1(tr, 2) >= 27, `locked, slow chip: the slowest 1 % of frames after the first 2 s is ${low1(tr, 2).toFixed(1)} a second (27 or more)`);
+        check(low1(tr) >= 27, `locked, slow chip: and over the whole two minutes, the start included: ${low1(tr).toFixed(1)}`);
+        check(minScale(tr) >= 0.5 - 1e-6 && d.scale < 0.85 && d.scale > 0.5, `locked, slow chip: settles between the bounds (${d.scale.toFixed(3)}, lowest ${minScale(tr).toFixed(3)})`);
+        check(changesAfter(tr, 20) <= 6, `locked, slow chip: it does not swing (${changesAfter(tr, 20)} changes after 20 s)`);
+    }
+    // b. a chip so slow that half the picture is not enough (120 ms at full size): it stops at 50 % and stays
+    {
+        const d = lock();
+        const tr = run(d, 30, () => ({ fixed: 20, pix: 100, cpu: 9 }), { cap: 30 });
+        check(Math.abs(d.scale - 0.5) < 1e-6 && minScale(tr) >= 0.5 - 1e-6, `locked, hopeless chip: stops at 50 % (${d.scale.toFixed(3)})`);
+    }
+    // c. the load comes and goes slowly (a drive through town and out: 24 to 44 ms at full size, a round every 60 s)
+    {
+        const d = lock();
+        const tr = run(d, 240, (t) => ({ fixed: 5, pix: 29 + 10 * Math.sin(t / 60 * 2 * Math.PI), cpu: 9 }), { cap: 30 });
+        check(low1(tr, 2) >= 27, `locked, a load that comes and goes: slowest 1 % ${low1(tr, 2).toFixed(1)} a second`);
+        check(maxScale(tr, 5) > 0.9, `locked, a load that comes and goes: the picture comes back when there is room (up to ${maxScale(tr, 5).toFixed(3)})`);
+        let up = 0; for (let i = 1; i < tr.length; i++) if (tr[i][1] > tr[i - 1][1]) up = Math.max(up, tr[i][1] - tr[i - 1][1]);
+        check(up <= STEP + 1e-6, `locked: every step up is one notch (largest ${up.toFixed(3)})`);
+    }
+    // d. sudden heavy scenes, four in two minutes (a light 20 ms chip that jumps to 48 ms for 12 s)
+    {
+        const d = lock();
+        const tr = run(d, 120, (t) => ({ fixed: 5, pix: (t % 30) > 18 ? 43 : 15, cpu: 9 }), { cap: 30 });
+        check(low1(tr) >= 27, `locked, sudden heavy scenes: slowest 1 % ${low1(tr).toFixed(1)} a second`);
+        const slow = tr.filter((r) => r[3] > 37).length;
+        check(slow <= 4 * 5, `locked, sudden heavy scenes: at most five slow frames each (${slow} in four)`);
+    }
+    // e. hitches of the main thread do not shrink the picture (a chunk built, a collection: 3 frames in 100 take 60 ms more)
+    {
+        const d = lock();
+        const tr = run(d, 60, () => ({ fixed: 5, pix: 14, cpu: 9, spike: 0.03 }), { cap: 30 });
+        check(d.scale > 0.999 && minScale(tr) > 0.95, `locked: single long frames of the main thread leave the picture alone (${d.scale.toFixed(3)}, lowest ${minScale(tr).toFixed(3)})`);
+    }
+    // f. no chip timer: late frames alone drive it, and the slowest 1 % still holds once it has settled
+    {
+        const d = lock();
+        const tr = run(d, 180, () => ({ fixed: 6, pix: 40, cpu: 9 }), { cap: 30, noTimer: true });
+        check(d.scale < 0.9, `locked, no chip timer: down on late frames (${d.scale.toFixed(3)})`);
+        check(low1(tr, 60) >= 27, `locked, no chip timer: slowest 1 % after the first minute ${low1(tr, 60).toFixed(1)} a second`);
+    }
+    // g. the game's side: On with the floor Off is the locked rule; with the floor on it is the ordinary one
+    {
+        globalThis.window = {};
+        const { dynResFrame } = await import('../src/core/dynres.js');
+        const game = { state: 'playing', settings: { quality: 'ultra', dynRes: 'on', autoRes: true, fpsCap: 30, frameFloor: 'off' }, eff: { resScale: 1 }, resScale: 1, dynRes: new DynRes(), boost: 1 };
+        dynResFrame(game, 33.3, 4);
+        check(game.dynRes.lock && game.dynRes.min === 0.5, 'the game: Dynamic resolution On and the frame floor Off: held by picture size alone, down to 50 %');
+        game.settings.frameFloor = 'gentle'; game.dynRes._cfgT = 0; dynResFrame(game, 33.3, 4);
+        check(!game.dynRes.lock && game.dynRes.min === MIN_SCALE.ultra, `the game: with the frame floor on, the level's own bound (${game.dynRes.min})`);
+        delete globalThis.window;
+    }
+}
 console.log(fails ? `dynres: ${fails} FAILED` : 'dynres: all passed');
 process.exit(fails ? 1 : 0);

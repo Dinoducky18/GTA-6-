@@ -33,6 +33,7 @@ import { Perf } from '../core/perf.js';
 import { Pacing } from '../render/pacing.js';
 import { knobsAt, floorSettings, STEPS as FLOOR_STEPS, QUICK_FAIL } from '../core/floor.js';
 import { DynRes, dynResFrame } from '../core/dynres.js';      // (round 20) dynamic resolution
+import { aiFrame } from '../assets/aiupscale/index.js';      // (round 22) the AI texture step asks every frame whether it may work
 import { FrameGraph } from '../ui/framegraph.js';             // (round 20) the frame-time graph (F3)
 import { setLodQuality } from '../world/lod.js';      // round 9 (sbs-r9-lod)
 import { hitchCause, floorLine } from '../core/hitchcause.js';
@@ -1325,6 +1326,7 @@ export class Game {
         P.frame(interval, script, this.renderer, playing);
         this.fpsMeter(interval, playing);
         this.measure(dt, performance.now() - t0);
+        aiFrame(this, interval, performance.now() - t0);
     }
 
     // The graphics chip's time, kept with the device (settings.device.gpu) so that a report from a machine says what a

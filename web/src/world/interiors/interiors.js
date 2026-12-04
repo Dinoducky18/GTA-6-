@@ -65,6 +65,8 @@ const DOING = {
     dj(p, act, dt) { act.anim.play('stand', {}, 0.3); if (every(p, dt, 3)) act.anim.playUpperBody('wave', 1); },
 };
 
+// (cull: the doorway walk's stack: room, cone from, cone to, depth)
+const CR = new Int32Array(1024), CLO = new Float64Array(1024), CHI = new Float64Array(1024), CD = new Int32Array(1024);
 export class Interiors {
     // (round 16) the facade the buildings are drawn with now: the plain one at Low and Very low (world/facadeplain.js)
     get facadeMat() { const c = this.cityRef; return c && c.buildings ? c.buildings.material : c && c.facadeMat; }
@@ -292,8 +294,10 @@ export class Interiors {
     }
 
     // Which storeys are lived in right now.
-    realFor(o) {
-        const real = new Set();
+    // (into: a set to fill instead of a new one: the every-frame check in work() keeps one)
+    realFor(o, into = null) {
+        const real = into || new Set();
+        if (into) into.clear();
         if (!o.near) return real;
         const B = o.B, n = o.D && o.D.cut >= 0 ? o.D.cut : B.storeys.length;
         if (n <= 0) return real;
@@ -537,7 +541,7 @@ export class Interiors {
             const e = 0.35;
             F.portals.push({ x0: g.horiz ? g.x - g.w / 2 : g.x, z0: g.horiz ? g.z : g.z - g.w / 2, x1: g.horiz ? g.x + g.w / 2 : g.x, z1: g.horiz ? g.z : g.z + g.w / 2, a: roomAt(g.x - (g.horiz ? 0 : e), g.z - (g.horiz ? e : 0)), b: roomAt(g.x + (g.horiz ? 0 : e), g.z + (g.horiz ? e : 0)), door, vault: g.vault ? plan.items.find((it) => it.use === 'vault') : null });
         }
-        F.vis = null; F.visKey = '';
+        F.vis = null; F.visKey = ''; F.visMode = -1; F.visWas = null;
         // people, as many as the quality allows
         // (whoever keeps the shop first: a shop is not left without its keeper because the street is full of people)
         const folk = plan.people.slice().sort((a, b) => (b.role === 'keeper' ? 1 : 0) - (a.role === 'keeper' ? 1 : 0));
@@ -795,7 +799,7 @@ export class Interiors {
             const D = this.game.destruction ? this.game.destruction.forOpen(o.id) : null;
             const rev = D ? D.rev : -1;
             let need = rev !== o.rev || D !== o.D;
-            if (!need && o.near) { const want = this.realFor(o); if (want.size !== o.real.size) need = true; else for (const s of want) if (!o.real.has(s)) { need = true; break; } }
+            if (!need && o.near) { const want = this.realFor(o, this._want || (this._want = new Set())); if (want.size !== o.real.size) need = true; else for (const s of want) if (!o.real.has(s)) { need = true; break; } }
             if (need) this.schedule(o);
         }
         this.reg.ingest(1);
@@ -976,43 +980,59 @@ export class Interiors {
     // narrowed at every doorway it passes). From outside a building, the rooms of the
     // lit storey that lie in the camera's field of view. The furniture and the people
     // of the other rooms are left out of the instanced meshes.
+    // (round 22: the same rule as before, written to make nothing. It used to build, every frame and for every floor of
+    // every open building, a text of ones and noughts to compare with last frame's, a list of four corners for every
+    // room, and a stack of small lists for the doorways: about 10 KB a frame for the collector on a city street.
+    // Now: the rooms seen are kept in two byte arrays (this frame's and last frame's) and compared; the corners are
+    // written out; the doorway walk keeps its stack in typed arrays.)
     cull(game) {
         const cam = game.camera, cx = cam.position.x, cz = cam.position.z, cy = cam.position.y;
         cam.getWorldDirection(_p);
         const fl = Math.hypot(_p.x, _p.z) || 1, fx = _p.x / fl, fz = _p.z / fl;
         const half = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect) + 0.14 + Math.abs(Math.asin(Math.max(-1, Math.min(1, _p.y)))) * 0.5;
-        const ang = (x, z) => Math.atan2((x - cx) * fz - (z - cz) * fx, (x - cx) * fx + (z - cz) * fz);       // left of the view positive
         let changed = false;
-        for (const o of this.list) {
+        const list = this.list;
+        for (let li = 0; li < list.length; li++) {
+            const o = list[li];
             const inside = this.inside && this.inside.o === o;
-            for (const [s, F] of o.floors) {
+            const B = o.B, ns = B.storeys.length;
+            for (let s = 0; s < ns; s++) {
+                const F = o.floors.get(s);
+                if (!F) continue;
                 const rooms = F.plan.rooms, n = rooms.length;
                 const vis = F.vis || (F.vis = new Uint8Array(n));
-                let key = '';
-                const st = o.B.storeys[s], top = F.plan.ceil;
+                const was = F.visWas && F.visWas.length === n ? F.visWas : (F.visWas = new Uint8Array(n).fill(255));
+                let mode = 0;                      // 0: by room, 1: all, 2: none
+                const st = B.storeys[s], top = F.plan.ceil;
                 const camHere = inside && cy > st.floor - 0.3 && cy < top + 0.4;
-                if (!this.portals) { vis.fill(1); key = 'all'; } else if (inside && !camHere) {
+                if (!this.portals) { vis.fill(1); mode = 1; } else if (inside && !camHere) {
                     // another storey of the building the player is in: seen only up or down the stairs
-                    const c = o.B.core, P = game.player.pos;
+                    const c = B.core, P = game.player.pos;
                     const nearStairs = c && P.x > c.clear.x0 - 2.5 && P.x < c.clear.x1 + 2.5 && P.z > c.clear.z0 - 2.5 && P.z < c.clear.z1 + 2.5;
-                    vis.fill(nearStairs ? 1 : 0); key = nearStairs ? 'all' : 'none';
+                    vis.fill(nearStairs ? 1 : 0); mode = nearStairs ? 1 : 2;
                 } else if (camHere) {
                     vis.fill(0);
-                    const r0 = rooms.findIndex((r) => cx >= r.x0 - 0.05 && cx <= r.x1 + 0.05 && cz >= r.z0 - 0.05 && cz <= r.z1 + 0.05);
+                    let r0 = -1;
+                    for (let i = 0; i < n; i++) { const r = rooms[i]; if (cx >= r.x0 - 0.05 && cx <= r.x1 + 0.05 && cz >= r.z0 - 0.05 && cz <= r.z1 + 0.05) { r0 = i; break; } }
                     if (r0 < 0) vis.fill(1);
                     else {
                         // walk the doorways outwards, narrowing the cone
-                        const stack = [[r0, -half, half, 0]];
+                        let sp = 0;
+                        CR[0] = r0; CLO[0] = -half; CHI[0] = half; CD[0] = 0; sp = 1;
                         let guard = 0;
-                        while (stack.length && guard++ < 200) {
-                            const [r, lo, hi, depth] = stack.pop();
+                        const portals = F.portals;
+                        while (sp > 0 && guard++ < 200) {
+                            sp--;
+                            const r = CR[sp], lo = CLO[sp], hi = CHI[sp], depth = CD[sp];
                             vis[r] = 1;
                             if (depth > 10) continue;
-                            for (const q of F.portals) {
+                            for (let pi = 0; pi < portals.length; pi++) {
+                                const q = portals[pi];
                                 const other = q.a === r ? q.b : q.b === r ? q.a : -2;
                                 if (other < 0) continue;
                                 if ((q.door && !q.door.broken && q.door.open < 0.05) || (q.vault && !q.vault.hidden)) continue;     // shut
-                                let a0 = ang(q.x0, q.z0), a1 = ang(q.x1, q.z1);
+                                // (left of the view positive)
+                                let a0 = Math.atan2((q.x0 - cx) * fz - (q.z0 - cz) * fx, (q.x0 - cx) * fx + (q.z0 - cz) * fz), a1 = Math.atan2((q.x1 - cx) * fz - (q.z1 - cz) * fx, (q.x1 - cx) * fx + (q.z1 - cz) * fz);
                                 if (a0 > a1) { const t = a0; a0 = a1; a1 = t; }
                                 const near = Math.hypot((q.x0 + q.x1) / 2 - cx, (q.z0 + q.z1) / 2 - cz) < 0.9;
                                 if (a1 - a0 > Math.PI) { if (!near) continue; a0 = -half; a1 = half; }      // straddles the back of the head
@@ -1020,26 +1040,32 @@ export class Interiors {
                                 const nlo = Math.max(lo, a0 - 0.03), nhi = Math.min(hi, a1 + 0.03);
                                 if (nlo >= nhi) continue;
                                 if (vis[other] && depth > 0) continue;
-                                stack.push([other, nlo, nhi, depth + 1]);
+                                if (sp < CR.length) { CR[sp] = other; CLO[sp] = nlo; CHI[sp] = nhi; CD[sp] = depth + 1; sp++; }
                             }
                         }
                     }
-                    for (let i = 0; i < n; i++) key += vis[i];
                 } else {
                     // seen from outside: the rooms within the field of view
                     for (let i = 0; i < n; i++) {
                         const r = rooms[i];
                         let lo = 9, hi = -9, behind = 0;
-                        for (const [x, z] of [[r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1]]) { const a = ang(x, z); lo = Math.min(lo, a); hi = Math.max(hi, a); if (Math.abs(a) > 1.6) behind++; }
+                        for (let k = 0; k < 4; k++) {
+                            const x = k & 1 ? r.x1 : r.x0, z = k & 2 ? r.z1 : r.z0;
+                            const a = Math.atan2((x - cx) * fz - (z - cz) * fx, (x - cx) * fx + (z - cz) * fz);
+                            if (a < lo) lo = a; if (a > hi) hi = a; if (Math.abs(a) > 1.6) behind++;
+                        }
                         vis[i] = (behind === 4 || lo > half || hi < -half) && !(cx > r.x0 - 3 && cx < r.x1 + 3 && cz > r.z0 - 3 && cz < r.z1 + 3) ? 0 : 1;
                         if (behind > 0 && behind < 4) vis[i] = 1;
-                        key += vis[i];
                     }
                 }
-                if (key !== F.visKey) { F.visKey = key; changed = true; }
+                // (changed since last frame: the mode, or any room)
+                let diff = mode !== F.visMode;
+                if (!diff && mode === 0) for (let i = 0; i < n; i++) if (vis[i] !== was[i]) { diff = true; break; }
+                if (diff) { F.visMode = mode; if (mode === 0) was.set(vis); changed = true; }
                 const mesh = o.struct.get(s);
-                if (mesh) mesh.visible = key !== 'none';
-                for (const a of F.actors) a.fig.visible = a.spot.room === undefined || vis[a.spot.room] === 1;
+                if (mesh) mesh.visible = mode !== 2;
+                const actors = F.actors;
+                for (let k = 0; k < actors.length; k++) { const a = actors[k]; a.fig.visible = a.spot.room === undefined || vis[a.spot.room] === 1; }
             }
         }
         if (changed) this.propsDirty = true;

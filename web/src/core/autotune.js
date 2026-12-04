@@ -603,7 +603,8 @@ export class AutoTune {
             buttons.appendChild(u);
         }
         wrap.appendChild(buttons); wrap.appendChild(text);
-        row('This device', wrap);
+        // (round 22: what the two buttons do, in words)
+        row('This device', wrap, 'Recommended: the settings that suit this computer. Max quality, locked 30: the highest picture quality with everything on, an even 30 frames a second, and the frame floor off, so nothing is taken out of the picture automatically. Only the picture\'s size gives when a scene is too heavy: it moves between 50 % and 100 % (down at once, back up slowly) to keep the slowest 1 % of frames at 27 a second or better. F3 shows the size it is at.');
         row('Effects', select('effects', ['full', 'reduced'], ['Full', 'Reduced: half the rain, hardly any camera shake']));
         // the frame floor (core/floor.js): what may be taken away to hold the slowest frames
         row('Frame floor', select('frameFloor', ['gentle', 'strict', 'off'], ['Gentle: only what is proven to help, never under 70 % of the picture', 'Strict: anything, in a fixed order (picture down to 40 %)', 'Off: never lower the picture']));

@@ -70,25 +70,36 @@ export function boxBox(A, B, out = null, rvx = 0, rvz = 0, reach = 0) {
     return o;
 }
 
+// (round 22: the vehicles are of many kinds (cars, bikes, boats, aircraft), so reading a place or a size from one
+// inside the pair loop made a new number object every time, for every pair, 120 times a second. Each vehicle's
+// numbers are now read once into typed arrays and the pair loop reads those; a pair that touches is read afresh.)
+let PX = new Float64Array(96), PY = new Float64Array(96), PZ = new Float64Array(96), PR = new Float64Array(96);
 export function collideVehicles(game) {
-    const list = game.vehicles;
-    for (let i = 0; i < list.length; i++) {
-        const a = list[i];
-        if (!a.mass) continue;
-        for (let j = i + 1; j < list.length; j++) {
-            const b = list[j];
-            if (!b.mass) continue;
-            const pa = a.pos, pb = b.pos;
-            const dx = pa.x - pb.x, dz = pa.z - pb.z;
-            const r = (a.hl || 2.3) + (b.hl || 2.3);
+    const list = game.vehicles, n = list.length;
+    if (PX.length < n) { const m = n * 2; PX = new Float64Array(m); PY = new Float64Array(m); PZ = new Float64Array(m); PR = new Float64Array(m); }
+    for (let i = 0; i < n; i++) {
+        const a = list[i], p = a.pos;
+        if (!a.mass || !p) { PR[i] = -1; continue; }
+        PX[i] = p.x; PY[i] = p.y; PZ[i] = p.z; PR[i] = a.hl || 2.3;
+    }
+    for (let i = 0; i < n; i++) {
+        if (PR[i] < 0) continue;
+        for (let j = i + 1; j < n; j++) {
+            if (PR[j] < 0) continue;
+            const dx = PX[i] - PX[j], dz = PZ[i] - PZ[j];
+            const r = PR[i] + PR[j];
             if (dx * dx + dz * dz > r * r) continue;
-            if (Math.abs(pa.y - pb.y) > 2.5) continue;
+            if (Math.abs(PY[i] - PY[j]) > 2.5) continue;
+            const a = list[i], b = list[j];
+            if (!a || !b) continue;                 // (the list changed under us: a wreck taken away)
             // (a soft body against a car on the cheap model at speed: see boxBox)
             const rvx = a.vel.x - b.vel.x, rvz = a.vel.z - b.vel.z;
             const fast = (a._soft || b._soft) && !(a._soft && b._soft) && rvx * rvx + rvz * rvz > 25;
             const c = fast ? boxBox(boxOf(a, BA), boxOf(b, BB), CONTACT, rvx, rvz, Math.sqrt(rvx * rvx + rvz * rvz) * Math.min(0.25, game.frameDt || 0.016)) : boxBox(boxOf(a, BA), boxOf(b, BB), CONTACT);
             if (!c) continue;
             resolve(a, b, c, game);
+            // (the pair was pushed apart: their places as they are now, for the pairs still to come)
+            PX[i] = a.pos.x; PZ[i] = a.pos.z; PX[j] = b.pos.x; PZ[j] = b.pos.z;
         }
     }
 }

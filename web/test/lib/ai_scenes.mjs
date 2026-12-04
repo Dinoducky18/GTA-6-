@@ -27,7 +27,9 @@ export async function play(browser, opts = {}) {
     const errors = [];
     page.on('pageerror', (e) => { errors.push(e.message); console.error('[page error]', e.message); });
     if (opts.noWorker) await page.addInitScript(() => { window.__NH_NOWORKERS = true; });
-    await page.goto(pathToFileURL(html).href);
+    // (round 22: NH_CITY=newyork | atlanta | losangeles | lasvegas runs the scene on that city's real-map streets)
+    const city = process.env.NH_CITY || '';
+    await page.goto(pathToFileURL(html).href + (city && city !== 'miami' ? `?city=${city}` : ''));
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 900000, polling: 500 });
     await page.evaluate(() => {
         const g = window.__NH;

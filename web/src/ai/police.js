@@ -321,13 +321,13 @@ export class Police {
     // a sight line of the AI director's for this chase (given back when the chase is over; -1 when none is left: the
     // line is then looked at on the spot)
     slot() { const s = this.ai.sightSlot(); if (s >= 0) this.slots.push(s); return s; }
-    freeSlots() { for (let i = 0; i < this.slots.length; i++) this.ai.sightFree(this.slots[i]); this.slots.length = 0; for (const u of this.units) { u.sightSlot = undefined; u.slotF = undefined; } }
+    freeSlots() { for (let i = 0; i < this.slots.length; i++) this.ai.sightFree(this.slots[i]); this.slots.length = 0; for (const u of this.units) { u.sightSlot = undefined; u.slotF = undefined; u.slotB = undefined; } }
     // a patrol car leaves the chase for good: its sight lines are given back
     dropUnit(i) {
         const u = this.units[i];
         this.units.splice(i, 1);
-        for (const s of [u.sightSlot, u.slotF, u.slotL, u.slotR]) { if (s === undefined || s < 0) continue; const k = this.slots.indexOf(s); if (k >= 0) { this.slots.splice(k, 1); this.ai.sightFree(s); } }
-        u.sightSlot = undefined; u.slotF = undefined;
+        for (const s of [u.sightSlot, u.slotF, u.slotL, u.slotR, u.slotB]) { if (s === undefined || s < 0) continue; const k = this.slots.indexOf(s); if (k >= 0) { this.slots.splice(k, 1); this.ai.sightFree(s); } }
+        u.sightSlot = undefined; u.slotF = undefined; u.slotB = undefined;
         if (!this.units.length) this.freeSlots();
     }
 
@@ -342,6 +342,7 @@ export class Police {
             if (role !== u.role) { if (role === ROLE.CUTOFF) this.counts.cutoffs++; else if (role === ROLE.BOX) this.counts.boxes++; else if (role === ROLE.SEARCH) this.counts.searches++; }
             u.role = role; u.tx = out[r + 1]; u.tz = out[r + 2]; u.speedCap = out[r + 6]; u.planned = true;
             const len = out[r + 5];
+            if (u.ownWay > 0) continue;                 // (round 22: on a way of its own round a blocked street: the plan's way waits)
             if (len > 0) {
                 const start = out[r + 4], m = Math.min(len, u.path.length);
                 for (let k = 0; k < m; k++) u.path[k] = paths[start + k];
@@ -456,13 +457,32 @@ export class Police {
         const role = capped || !u.planned ? ROLE.PURSUE : u.role;
         const searching = capped || role === ROLE.SEARCH;
         let gx = tx, gz = tz, direct = false, vCap = -1;      // (vCap: the most speed its part allows; -1: no limit)
-        if (role === ROLE.BOX && u.sees && dist < PT.boxRange * 2.5) {
+        u.boxWay = '';
+        if (u.boxBlock > 0) u.boxBlock -= dt;
+        if (u.ownWay > 0) u.ownWay -= dt;
+        if (role === ROLE.BOX && dist < PT.boxRange * 2.5) {
             // boxing in: to its side of him (the place moves with him: the plan's place, carried on by his speed since)
-            gx = u.tx + pv.x * 0.25; gz = u.tz + pv.z * 0.25; direct = true;
-            const dSlot = Math.hypot(gx - c.x, gz - c.z);
-            vCap = dSlot < 3.5 ? pSpeed : Math.min(30, pSpeed + 3 + dSlot * 0.9);
-            // (right up against him it holds its place, whichever side it has reached: it does not push through him to its own)
-            if (dist < 6.5) vCap = Math.min(vCap, pSpeed + 0.5);
+            const sx = u.tx + pv.x * 0.25, sz = u.tz + pv.z * 0.25;
+            const dSlot = Math.hypot(sx - c.x, sz - c.z);
+            // (round 22) Straight at its place only when nothing stands in the straight line: a wall, a fence, a hedge
+            // (a sight line over low things is not a way for a car), and not for a while after going straight got it
+            // stuck. Otherwise by road, junction to junction, as it came. A car used to be sent straight from as far as
+            // 65 m as soon as it could see him, drove into whatever stood between, backed off, was sent straight again,
+            // and stood there, 40 to 60 m short, for good.
+            if (u.slotB === undefined) u.slotB = u.foreign ? -1 : this.slot();
+            if ((this.tick + u.id) % AI.tiers.policeProbeEvery === 0) { const v = ai.sightAsk(u.slotB, c.x, c.y + 0.6, c.z, sx, c.y + 0.6, sz, 0.5); if (u.slotB < 0) u.boxClear = v; }
+            const clear = (u.slotB >= 0 ? ai.sightVal(u.slotB) : u.boxClear === undefined ? 1 : u.boxClear) >= 0.999;
+            if ((u.sees && clear && !(u.boxBlock > 0) && !(u.ownWay > 0)) || dSlot < 5 || dist < 8) {
+                gx = sx; gz = sz; direct = true; u.boxWay = 'straight';
+                vCap = dSlot < 3.5 ? pSpeed : Math.min(30, pSpeed + 3 + dSlot * 0.9);
+                // (right up against him it holds its place, whichever side it has reached: it does not push through him to its own)
+                if (dist < 6.5) vCap = Math.min(vCap, pSpeed + 0.5);
+            } else {
+                u.boxWay = u.ownWay > 0 ? 'round' : 'road';
+                // (by road: the plan's way to the junction by him, then along his street; near him, slowly)
+                if (dist < 35) vCap = 10;
+                else if (u.wp >= u.pathLen && !(u.ownWay > 0)) u.needWay = true;
+            }
         } else if (role === ROLE.CUTOFF) {
             // cutting off: to the junction on his way; there, when he comes, across his path; when he has turned off, the
             // next plan sends it on
@@ -475,7 +495,7 @@ export class Police {
             const dT = Math.hypot(u.tx - c.x, u.tz - c.z);
             vCap = u.speedCap || PT.searchSpeed;
             if (dT < 16 || u.wp >= u.pathLen) { gx = u.tx; gz = u.tz; direct = true; if (dT < 9) vCap = 4; }
-        } else if (u.sees && dist <= 140) direct = true;
+        } else if (u.sees && dist <= 140 && !(u.boxBlock > 0) && !(u.ownWay > 0)) direct = true;
         if (!direct) {
             // along the way the plan gave (junction to junction), then straight at the place
             if (u.wp < u.pathLen) {
@@ -536,7 +556,7 @@ export class Police {
             u.reverse -= dt;
             if (!this.clearBehind(car)) u.reverse = 0;
             ctl.throttle = 0; ctl.brake = 1; ctl.steer = clamp(err * 1.5, -1, 1); ctl.handbrake = 0;
-            if (u.reverse <= 0) { u.pathLen = 0; u.wp = 0; u.tnode = -1; u.needWay = true; this.planT = Math.min(this.planT, 0.1); }       // then another way
+            if (u.reverse <= 0 && !(u.ownWay > 0)) { u.pathLen = 0; u.wp = 0; u.tnode = -1; u.needWay = true; this.planT = Math.min(this.planT, 0.1); }       // then another way
             return;
         }
         ctl.steer = clamp(-err * 2.2, -1, 1);
@@ -565,9 +585,19 @@ export class Police {
                 const now = this.game.realTime;
                 if (now - (u.stuckAt || -1e9) > 30) u.stuckN = 0;
                 u.stuckAt = now; u.stuckN = (u.stuckN || 0) + 1;
+                // (round 22) going straight at him got it stuck: by road for a while. The second time, it is the road itself
+                // that is shut (the queue behind him, say): a way of its own round to his far side, kept for a quarter of
+                // a minute whatever the plan says
+                if (direct || role === ROLE.BOX) u.boxBlock = 8;
+                if (u.stuckN >= 2 && dist > 14 && dist < 160 && !(u.ownWay > 0) && !u.foreign) {
+                    const k = 70 / (dist || 1);
+                    u.ownWay = 15; u.pathLen = 0; u.wp = 0; u.tnode = -1;
+                    ai.routeTo(u, c.x, c.z, P.x + (P.x - c.x) * k, P.z + (P.z - c.z) * k);
+                    this.counts.rounds = (this.counts.rounds || 0) + 1;
+                }
                 if (u.stuckN >= PT.stuckRetire && this.unseen(u)) u.gaveUp = true;
                 else if (this.clearBehind(car)) u.reverse = 1.0;
-                else { u.pathLen = 0; u.wp = 0; u.tnode = -1; u.needWay = true; }
+                else if (!(u.ownWay > 0)) { u.pathLen = 0; u.wp = 0; u.tnode = -1; u.needWay = true; }
             }
         } else u.stuck = 0;
     }

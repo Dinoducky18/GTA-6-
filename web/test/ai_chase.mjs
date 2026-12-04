@@ -1,6 +1,6 @@
 // Round 20 (AI): a scripted police chase, checked in the running game.
 //
-//   NH_HTML=<file> node web/test/ai_chase.mjs [--noworker 1] [--force 1] [--secs 60]
+//   NH_HTML=<file> [NH_CITY=newyork|atlanta|losangeles|lasvegas] node web/test/ai_chase.mjs [--noworker 1] [--force 1] [--secs 60] [--trace 1]
 //
 // (--force 1: everything that can go to the AI worker does, whatever a message costs on this machine; without it the
 // game uses the worker only while that is cheaper for the main thread than doing the work itself: ai/tuning.js)
@@ -26,7 +26,7 @@ const ok = (cond, what, extra = '') => { console.log(`  ${cond ? 'ok  ' : 'FAIL'
 try {
     const { page, errors, edition } = await play(browser, { noWorker });
     await page.evaluate(({ p, force }) => { window.__AI_PARTS = p; if (force) { const T = window.__NH.aiTune.tiers; T.workerGain = 0; T.workerMinCars = 0; } }, { p: AI_PARTS, force });
-    console.log(`[ai_chase] ${path.basename(htmlPath())} (${edition}), workers ${noWorker ? 'off' : force ? 'used for everything' : 'used when they pay'}`);
+    console.log(`[ai_chase] ${path.basename(htmlPath())} (${edition}), city ${process.env.NH_CITY || 'miami'}, workers ${noWorker ? 'off' : force ? 'used for everything' : 'used when they pay'}`);
     // ---- 1. the chase
     const chase = await page.evaluate(async (secs) => {
         const g = window.__NH, pol = g.police, net = g.net, plan = g.world.plan;
@@ -127,6 +127,11 @@ try {
         g.input.poll = () => { poll(); const st = g.input.state; st.throttle = 0; st.brake = 1; st.handbrake = 1; st.steer = 0; };
         const c0 = { ...pol.counts };
         let boxSeen = 0, nearStopped = 0, bustMax = 0, roleBox = 0;
+        // (round 22) every car sent to one of his sides is followed: how long it stands still short of its place. A car
+        // that stands for 8 s running more than 16 m from him, with the way to its place not yet covered, is the fault
+        // of round 20 ("they stop 40 to 60 m short": against a wall, or in the queue behind him)
+        const short = new Map(), trace = [];
+        let shortWorst = 0, shortWho = null, arrived = 0;
         g.perf.reset();
         for (let i = 0; i < 600; i++) {
             await window.wait(0.1);
@@ -137,15 +142,32 @@ try {
             roleBox = Math.max(roleBox, pol.units.filter((u) => u.planned && u.role === 2).length);
             nearStopped = Math.max(nearStopped, pol.units.filter((u) => u.dist < 14 && u.car.speed < 3).length);
             if (pol.bustTimer > bustMax) bustMax = pol.bustTimer;
-            if (roleBox >= 1 && nearStopped >= 1 && bustMax > 0.5) { boxSeen = i; break; }
+            for (const u of pol.units) {
+                if (!(u.planned && u.role === 2) || u.hold || u.empty) { short.delete(u); continue; }
+                const st = short.get(u) || { t: 0 };
+                short.set(u, st);
+                if (u.car.speed < 0.8 && u.dist > 16) st.t += 0.1; else st.t = 0;
+                if (st.t > shortWorst) { shortWorst = st.t; shortWho = { id: u.id, dist: Math.round(u.dist), sees: !!u.sees, stuckN: u.stuckN || 0, wall: +(u.hF ?? 1).toFixed(2), slowFor: Math.round(u.avSlow ?? -1), way: `${u.wp}/${u.pathLen}`, boxWay: u.boxWay || '' }; }
+            }
+            if (i % 10 === 0) trace.push(pol.units.map((u) => `${u.id}:${u.planned ? ['follow', 'cut', 'box', 'search', 'hold'][u.role] : 'unplanned'}${u.sees ? '' : '(unseen)'} ${Math.round(u.dist)}m ${u.car.speed.toFixed(0)}m/s${u.reverse > 0 ? ' rev' : ''}${u.boxWay ? ' ' + u.boxWay : ''}`).join(' | '));
+            arrived = Math.max(arrived, pol.units.filter((u) => u.planned && u.role === 2 && u.dist < 14 && u.car.speed < 3).length);
+            // (the arrest ends the wanted level, so the loop stops when its count-down has run a little; a second car is given 20 s more to arrive)
+            if (roleBox >= 1 && nearStopped >= 1 && bustMax > 0.5 && !boxSeen) boxSeen = i;
+            if (boxSeen && (arrived >= 2 || i - boxSeen > 200)) break;
+            // (the test holds the count-down under the arrest itself, so that the other cars can be watched arriving)
+            if (pol.bustTimer > 1.5) pol.bustTimer = 1.5;
         }
         g.input.poll = poll;
-        return { roleBox, nearStopped, bustMax: +bustMax.toFixed(2), after: boxSeen / 10, boxes: pol.counts.boxes - c0.boxes, jumps: R.jumps, ms: window.aiMs(window.__AI_PARTS), dists: pol.units.map((u) => u.dist | 0) };
+        return { roleBox, nearStopped, arrived, bustMax: +bustMax.toFixed(2), after: boxSeen / 10, boxes: pol.counts.boxes - c0.boxes, jumps: R.jumps, ms: window.aiMs(window.__AI_PARTS), dists: pol.units.map((u) => u.dist | 0), shortWorst: +shortWorst.toFixed(1), shortWho, trace, cars: pol.units.length };
     });
     console.log(`[ai_chase] boxed in: ${JSON.stringify(box.dists)} m from him; AI ${box.ms.sum} ms a frame`);
     ok(box.roleBox >= 1, 'stopped, he is boxed in: cars are sent to his sides', `(${box.roleBox} at once, ${box.boxes} sendings)`);
-    ok(box.nearStopped >= 1, 'and stop by him', `(${box.nearStopped} within 14 m, standing; after ${box.after} s)`);
+    ok(box.nearStopped >= 1 && box.after > 0, 'and stop by him', `(${box.nearStopped} within 14 m, standing; after ${box.after} s)`);
     ok(box.bustMax >= 0.5, 'the arrest\'s count-down runs', `(${box.bustMax} s)`);
+    // (round 22) the fault this guards: a car sent to his side that stands still well short of him
+    ok(box.shortWorst < 8, 'no car sent to his side stands still short of him', `(the longest stand more than 16 m away: ${box.shortWorst} s${box.shortWho ? `; car ${box.shortWho.id} at ${box.shortWho.dist} m, ${box.shortWho.sees ? 'seeing him' : 'not seeing him'}, wall ahead ${box.shortWho.wall}, slowed for traffic to ${box.shortWho.slowFor} m/s, way ${box.shortWho.way} ${box.shortWho.boxWay}` : ''})`);
+    ok(box.cars < 2 || box.arrived >= 2, 'a second car reaches his side too', `(${box.arrived} of ${box.cars} cars stood within 14 m of him)`);
+    if (failed || arg('trace', '0') === '1') for (const line of box.trace) console.log(`        ${line}`);
     // ---- 3. lost
     const lost = await page.evaluate(async () => {
         const g = window.__NH, pol = g.police, R = window.__chase.R, AI = g.aiTune;

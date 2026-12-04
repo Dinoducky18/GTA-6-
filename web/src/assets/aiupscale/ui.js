@@ -1,6 +1,6 @@
 // AI texture enhancement: the small progress line ("Enhancing textures with AI: 37 %", bottom right, never in the
 // way, gone when done) and the Settings rows (On / Off, Re-run). See aiupscale/index.js.
-import { AI, aiProgress, aiDeviceWords, aiStop, aiRerun } from './index.js';
+import { AI, GOV, aiProgress, aiDeviceWords, aiStop, aiRerun, aiStatusLine } from './index.js';
 
 let el = null, timer = 0, doneAt = 0;
 const settings = () => (typeof window !== 'undefined' && window.__NH && window.__NH.settings) || {};
@@ -25,7 +25,8 @@ function update() {
     const st = AI.state;
     let html = '';
     if (st === 'running' || st === 'starting') {
-        html = `<b>Enhancing textures with AI: ${Math.floor(aiProgress() * 100)} %</b><br><span style="opacity:.8">${note()}</span>`;
+        // (round 22: how far it is, on what, and whether it is working or waiting, and for what)
+        html = `<b>Enhancing textures with AI: ${Math.floor(aiProgress() * 100)} %</b> <span style="opacity:.8">(${AI.done - AI.failed} of ${AI.total})</span><br><span style="opacity:.8">${note()}</span><br><span style="opacity:.8">${GOV.words()}</span>`;
     } else if (st === 'done' || st === 'done with errors') {
         if (!doneAt) doneAt = performance.now();
         if (AI.startedAt && performance.now() - doneAt < 5000) html = `<b>AI textures ready</b>${AI.failed ? ` <span style="opacity:.8">(${AI.failed} could not be made)</span>` : ''}`;
@@ -38,9 +39,9 @@ function update() {
 // ui.js buildSettings: two rows in Picture (Full and HD editions only).
 export function aiSettingsRows(row, select, button) {
     if (typeof window === 'undefined' || !['full', 'hd'].includes(window.__NH_EDITION)) return;
-    const status = AI.on ? (AI.state === 'done' ? `ready: ${AI.total - AI.failed} maps made${AI.engine ? ` (${aiDeviceWords()})` : ''}, kept in ${AI.cache}` : `${Math.floor(aiProgress() * 100)} % made${AI.engine ? `, on ${aiDeviceWords()}` : ''}`) : (AI.reason || 'off');
+    const status = aiStatusLine();
     row('AI texture enhancement', select('aiTex', ['on', 'off'], ['On: surfaces made 2x sharper once on this computer', 'Off']),
-        `A small neural network makes the photographed surfaces twice as sharp (2048 px instead of 1024 px) on the first start, in the background while you play, and keeps the results for later starts. It uses the NPU where there is one, else the graphics card (slower), else the processor. Needs High or above. Now: ${status}.`);
+        `A small neural network makes the photographed surfaces twice as sharp (2048 px instead of 1024 px) once, and keeps the results for later starts. It works only while the game is on the title screen or paused, or while you stand or walk and the frames have time to spare: never while you drive or run, and never more than 4 milliseconds of a frame, so it cannot make the game stutter. The box in the corner says how far it is and whether it is working or waiting. It uses the NPU where there is one, else the graphics card (slower), else the processor. Needs High or above. Now: ${status}.`);
     row('AI textures: make again', button('Re-run', async (b) => { b.disabled = true; const now = await aiRerun(); b.textContent = now ? 'Running…' : 'At the next start'; }, 'btn small'),
         'Throws the kept AI textures away and makes them again (after a change of graphics card or driver, or if something looks wrong).');
 }

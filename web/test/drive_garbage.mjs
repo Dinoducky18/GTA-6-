@@ -4,8 +4,8 @@
 //   NH_HTML=<file> timeout 2400 node web/test/drive_garbage.mjs [--city miami|newyork|...] [--quality high] [--secs 120]
 //        [--warm 20] [--top 30] [--json out.json] [--gate] [--kb 100] [--pause 8]
 //
-// The car follows the nearest road at about 24 m/s (lib/frames.mjs AUTOPILOT); nothing is drawn (software drawing here
-// is slow and is not the game's code). Three instruments at once:
+// The car follows routes through the city on the road plan (lib/drive.mjs, as drive_stutter.mjs does); nothing is drawn (software drawing here
+// is slow and is not the game's code); every frame is 1/60 s of game time. Three instruments at once:
 //   1. V8's sampling allocation profiler, collected objects included: KB a frame, by module and by function;
 //   2. the browser's own trace of its collections: how many small and large ones, the longest pause;
 //   3. the script time of every frame: median, the slowest 1 % (99th percentile) and the worst.
@@ -14,7 +14,8 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { AUTOPILOT, SEED, seedFor } from './lib/frames.mjs';
+import { SEED, seedFor } from './lib/frames.mjs';
+import { DRIVE } from './lib/drive.mjs';
 
 const require = createRequire(import.meta.url);
 const playwright = require('playwright');
@@ -36,27 +37,31 @@ try {
     await page.addInitScript(SEED, seedFor(quality, { weather: 'clear' }));
     await page.goto(pathToFileURL(html).href + (city !== 'miami' ? `?city=${city}` : ''));
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 900000, polling: 500 });
-    await page.evaluate(AUTOPILOT);
     await page.evaluate(() => { window.__NH.noDraw = true; });
     await page.click('#btn-play', { force: true, timeout: 120000 });
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 300000 });
+    await page.evaluate(DRIVE);
     await page.evaluate(() => {
-        const g = window.__NH;
+        const g = window.__NH, D = window.__D;
         g.hour = 12.5;
+        if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; }
         if (g.weapons && g.weapons.damagePlayer) g.weapons.damagePlayer = () => {};
-        if (g.mode !== 'drive' && g.ownCar) g.enterVehicle(g.ownCar, true);
+        D.car();
+        // every frame is one sixtieth of a second of game time, however slow this machine is (so the figures per frame
+        // are those of a machine that holds 60 frames a second, and can be compared from run to run)
+        D.fixedStep(60);
         // script time of every frame
-        const T = window.__T = { on: false, ms: [] };
+        const T = window.__T = { on: false, ms: [], routes: 0, metres: 0 };
         const frame = g.frame.bind(g);
-        g.frame = (stamp) => { const f0 = g.stats.frames, t0 = performance.now(); frame(stamp); if (T.on && g.stats.frames !== f0) T.ms.push(performance.now() - t0); };
-        // a car that is wrecked or stuck is put back on the road, mended
-        let lastX = 0, lastZ = 0, still = 0;
-        setInterval(() => {
-            const v = g.vehicle; if (!v || !v.pos || g.mode !== 'drive') { if (g.ownCar && g.state === 'playing') g.enterVehicle(g.ownCar, true); return; }
-            const d = Math.hypot(v.pos.x - lastX, v.pos.z - lastZ); lastX = v.pos.x; lastZ = v.pos.z;
-            still = d < 4 ? still + 1 : 0;
-            if (still >= 3) { still = 0; T.resets = (T.resets || 0) + 1; if (v.repair) v.repair(); const nr = g.world.plan.nearestRoad(v.pos.x, v.pos.z, 400); if (nr) { const s = g.laneSpot(nr.edge, Math.min(0.9, nr.t + 0.1)); v.place(s.x, g.world.groundAt(s.x, s.z, 1e9), s.z, s.yaw); v.vel && v.vel.set(0, 0, 0); } }
-        }, 2000);
+        let lx = g.vehicle.pos.x, lz = g.vehicle.pos.z;
+        g.frame = (stamp) => {
+            const f0 = g.stats.frames, t0 = performance.now(); frame(stamp);
+            if (T.on && g.stats.frames !== f0) { T.ms.push(performance.now() - t0); const v = g.vehicle; if (v && v.pos) { const d = Math.hypot(v.pos.x - lx, v.pos.z - lz); if (d < 5) T.metres += d; lx = v.pos.x; lz = v.pos.z; } }
+        };
+        // a route through the city to a junction 1.5 to 3.5 km away by road; at its end, the next one from there
+        const next = () => { const v = D.car(), x0 = v.pos.x, z0 = v.pos.z; const pts = D.route((nd, l) => (l < 1500 ? -1 : Math.hypot(nd.x - x0, nd.z - z0) + (Math.sin(nd.x * 0.37 + T.routes) + 1) * 300), 3500); if (pts && pts.length > 2) { D.follow(pts, 1, T.routes === 0); T.routes++; } };
+        next();
+        setInterval(() => { if (D.done || !D.pts) next(); }, 500);
     });
     await page.waitForTimeout(warm * 1000);
     const cdp = await page.context().newCDPSession(page);
@@ -66,7 +71,7 @@ try {
     await cdp.send('HeapProfiler.startSampling', { samplingInterval: 4096, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
     await page.waitForTimeout(secs * 1000);
     const { profile } = await cdp.send('HeapProfiler.stopSampling');
-    const st = await page.evaluate(() => { const g = window.__NH, T = window.__T; T.on = false; return { frames: g.stats.frames, ms: T.ms, resets: T.resets || 0, cars: g.traffic && g.traffic.agents ? g.traffic.agents.length : 0, peds: g.peds && g.peds.list ? g.peds.list.length : 0, speed: g.vehicle ? g.vehicle.speed : 0, mode: g.mode }; });
+    const st = await page.evaluate(() => { const g = window.__NH, T = window.__T, D = window.__D; T.on = false; return { frames: g.stats.frames, ms: T.ms, resets: (D.replaced || 0) + (D.outs || 0), repairs: D.repairs || 0, cleared: D.cleared || 0, metres: Math.round(T.metres), routes: T.routes, cars: g.traffic && g.traffic.agents ? g.traffic.agents.length : 0, peds: g.peds && g.peds.list ? g.peds.list.length : 0, speed: g.vehicle ? g.vehicle.speed : 0, mode: g.mode }; });
     const buf = await browser.stopTracing();
     const minor = [], major = [];
     for (const e of JSON.parse(buf.toString()).traceEvents || []) {
@@ -89,13 +94,13 @@ try {
     const sum = (a) => a.reduce((s, x) => s + x, 0), mx = (a) => a.reduce((s, x) => Math.max(s, x), 0);
     const perMin = 60 / secs;
     const out = {
-        html: path.basename(html), city, quality, secs, frames, cars: st.cars, peds: st.peds, resets: st.resets,
+        html: path.basename(html), city, quality, secs, frames, cars: st.cars, peds: st.peds, resets: st.resets, repairs: st.repairs, metres: st.metres,
         kbFrame: +(total / frames / 1024).toFixed(1),
         script: { median: +pct(ms, 0.5).toFixed(2), p99: +pct(ms, 0.99).toFixed(2), worst: +mx(ms).toFixed(1), over16: ms.filter((x) => x > 16.7).length, over33: ms.filter((x) => x > 33.3).length },
         gc: { minor: minor.length, minorPerMin: +(minor.length * perMin).toFixed(1), minorMs: +sum(minor).toFixed(1), minorWorst: +mx(minor).toFixed(1), major: major.length, majorPerMin: +(major.length * perMin).toFixed(1), majorMs: +sum(major).toFixed(1), majorWorst: +mx(major).toFixed(1), over8: minor.concat(major).filter((x) => x > 8).length },
         modules: Object.fromEntries([...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, 60).map(([k, v]) => [k, +kb(v)])),
     };
-    console.log(`[garbage] ${out.html}, ${city}, ${quality}: ${frames} frames in ${secs} s (${st.cars} cars, ${st.peds} people, car put back ${st.resets} times); ${out.kbFrame} KB of garbage a frame`);
+    console.log(`[garbage] ${out.html}, ${city}, ${quality}: ${frames} frames in ${secs} s (${st.cars} cars, ${st.peds} people; ${st.metres} m driven on ${st.routes} routes, car put back ${st.resets} times, mended ${st.repairs} times, ${st.cleared} traffic cars moved out of its way); ${out.kbFrame} KB of garbage a frame`);
     console.log(`[garbage] script time: median ${out.script.median} ms, slowest 1 % ${out.script.p99} ms, worst ${out.script.worst} ms; frames over 16.7 ms ${out.script.over16}, over 33 ms ${out.script.over33}`);
     console.log(`[garbage] collections: ${out.gc.minor} small (${out.gc.minorPerMin} a minute, ${out.gc.minorMs} ms in all, longest ${out.gc.minorWorst} ms), ${out.gc.major} large (${out.gc.majorPerMin} a minute, longest ${out.gc.majorWorst} ms); pauses over 8 ms: ${out.gc.over8}`);
     console.log('[garbage] by module (KB a frame):');
