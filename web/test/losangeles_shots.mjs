@@ -1,0 +1,82 @@
+// Pictures of Los Angeles (round 21) into web/test/shots/r21/losangeles/: the skyline by day, at dusk and at
+// night, each landmark, street scenes, the map screen. The player is put on the street nearest each subject
+// (so that its chunks are built) and the game's debug camera looks at it from a chosen place.
+//   NH_HTML=web/dist/SBS-SandboxSimulator-lite.html node web/test/losangeles_shots.mjs [name ...]
+// Positions are real ones (latitude, longitude); heights are metres above the ground at that spot.
+import path from 'node:path';
+import fs from 'node:fs';
+import { openCity, play, shotDir } from './lib/city.mjs';
+
+const def = (await import('../src/data/cities/losangeles.js')).default;
+const A = def.area, pm = (A.s + A.n) / 2 * Math.PI / 180;
+const KX = 111412.84 * Math.cos(pm) - 93.5 * Math.cos(3 * pm), KZ = 111132.92 - 559.82 * Math.cos(2 * pm) + 1.175 * Math.cos(4 * pm);
+const G = (lat, lon) => [(lon - (A.w + A.e) / 2) * KX, ((A.s + A.n) / 2 - lat) * KZ];
+const L = Object.fromEntries(def.landmarks.map((l) => [l.id, l]));
+// a shot: name, hour, the subject (lat, lon, height), the camera as an offset from it in metres (east, up, south)
+const at = (id) => [L[id].lat, L[id].lon];
+const SHOTS = [
+    ['sign', 15, at('la_sign'), 8, [20, 2, 150]],
+    ['sign_far', 16.5, at('la_sign'), 8, [-100, -200, 1900], [34.1180, -118.3215]],
+    ['observatory', 15, at('la_observatory'), 12, [-110, 45, -150]],
+    ['observatory_south', 17.6, at('la_observatory'), 12, [90, 30, 150]],
+    ['tower', 15, at('la_tower'), 150, [-260, -60, 330]],
+    ['sail', 15, at('la_sail'), 150, [-230, -50, 300]],
+    ['cityhall', 15, at('la_cityhall'), 55, [130, 0, 170]],
+    ['concert', 15, at('la_concert'), 14, [110, 50, 130]],
+    ['capitol', 15, at('la_capitol'), 28, [70, 10, 90]],
+    ['boulevard', 16, [34.10165, -118.3325], 1, [-60, 14, 6]],
+    ['chinese', 15, at('la_chinese'), 8, [10, 6, 60]],
+    ['egyptian', 15, at('la_egyptian'), 6, [8, 10, -70]],
+    ['pantages', 20.5, at('la_pantages'), 8, [-25, 2, 45]],
+    ['stadium', 15, at('la_stadium'), 10, [-150, 190, 230]],
+    ['union', 15, at('la_union'), 12, [-150, 40, 40]],
+    ['stack', 15, at('la_stack'), 8, [150, 90, 170]],
+    ['river', 15, at('la_river'), 0, [10, 40, 260]],
+    ['helipad', 15, at('la_helipad'), 2, [30, 25, 40]],
+    ['skyline_day', 13, at('la_tower'), 120, [-1500, 60, -1900], [34.0660, -118.2700]],
+    ['skyline_dusk', 19.4, at('la_tower'), 120, [-1500, 60, -1900], [34.0660, -118.2700]],
+    ['skyline_night', 23, at('la_tower'), 120, [-1500, 60, -1900], [34.0660, -118.2700]],
+    ['basin_from_observatory', 18.2, [34.0900, -118.3000], 0, [0, 190, -3100], at('la_observatory')],
+    ['street_koreatown', 21, [34.0637, -118.3005], 4, [-40, 3, 8]],
+    ['street_silverlake', 15, [34.0905, -118.2765], 4, [-45, 4, 10]],
+    ['street_downtown', 12, [34.0480, -118.2520], 12, [30, -9, 38]],
+    ['street_hills', 16, [34.1160, -118.3350], 6, [-50, 10, 40]],
+    ['street_arts', 14, [34.0440, -118.2350], 5, [-40, 4, 10]],
+];
+const only = process.argv.slice(2);
+let code = 0, o = null;
+try {
+    o = await openCity('losangeles');
+    const page = o.page;
+    await play(page);
+    await page.evaluate(() => { const g = window.__NH; g.settings.weather = 'clear'; g.ui.changed('weather'); g.ui.showHud(false); if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; } });
+    for (const [name, hour, sub, sh, off, stand] of SHOTS) {
+        if (only.length && !only.includes(name)) continue;
+        const [sx, sz] = G(sub[0], sub[1]), [px, pz] = stand ? G(stand[0], stand[1]) : [sx, sz];
+        const r = await page.evaluate(([sx, sz, sh, off, px, pz, hour]) => {
+            const g = window.__NH, w = g.world;
+            g.hour = hour;
+            if (g.mode === 'drive') g.exitVehicle();
+            const nr = w.plan.nearestRoad(px, pz, 900), x = nr ? nr.x : px, z = nr ? nr.z : pz;
+            g.player.place(x, w.groundAt(x, z, 1e9), z, 0);
+            g.player.health = 100; if (g.crimes && g.crimes.law) { try { g.crimes.law.clear && g.crimes.law.clear(); } catch (e) { /* no matter */ } }
+            const sy = w.groundAt(sx, sz, 1e9) + sh, cx = sx + off[0], cz = sz + off[2];
+            const cy = Math.max(w.groundAt(cx, cz, 1e9) + 1.7, sy + off[1]);
+            g.debugCam = { x: cx, y: cy, z: cz, yaw: Math.atan2(sx - cx, sz - cz), pitch: Math.atan2(sy - cy, Math.hypot(sx - cx, sz - cz)) };
+            return { stand: [Math.round(x), Math.round(z)], district: w.districtName(sx, sz), ground: +w.groundAt(sx, sz, 1e9).toFixed(1) };
+        }, [sx, sz, sh, off, px, pz, hour]);
+        await page.waitForTimeout(stand ? 16000 : 11000);
+        await page.evaluate((h) => { window.__NH.hour = h; }, hour);
+        await page.waitForTimeout(1200);
+        await page.screenshot({ path: path.join(shotDir('losangeles'), `${name}.jpg`), type: 'jpeg', quality: 82 });
+        console.log(`[la_shots] ${name}: ${r.district}, ground ${r.ground} m`);
+    }
+    if (!only.length || only.includes('map')) {
+        await page.evaluate(() => { const g = window.__NH; g.debugCam = null; g.ui.showHud(true); try { g.ui.maps.open(); } catch (e) { try { g.input.press && g.input.press('map'); } catch (e2) { /* no map */ } } });
+        await page.waitForTimeout(3000);
+        await page.screenshot({ path: path.join(shotDir('losangeles'), 'map.jpg'), type: 'jpeg', quality: 82 });
+    }
+} catch (e) { console.log(`[la_shots] ${String(e.message).split('\n').slice(0, 3).join(' ')}`); code = 1; }
+if (o) { if (o.errors.length) { console.log(`[la_shots] page errors (${o.errors.length}): ${o.errors.slice(0, 6).join(' | ')}`); code = 1; } await o.browser.close(); }
+console.log(code ? '[la_shots] FAILED' : '[la_shots] done');
+process.exit(code);
