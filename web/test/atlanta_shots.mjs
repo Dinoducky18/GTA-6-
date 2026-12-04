@@ -16,22 +16,24 @@ const SHOTS = [
     ['plaza', 'atl_plaza', 330, 60, 200, 170, 14], ['plaza_night', 'atl_plaza', 330, 60, 200, 170, 22.5],
     ['westin', 'atl_westin', 260, 50, 150, 120, 14], ['westin_night', 'atl_westin', 260, 50, 150, 120, 22.5],
     ['capitol', 'atl_capitol', 130, 16, 270, 30, 15], ['capitol_night', 'atl_capitol', 130, 16, 270, 30, 22.5],
-    ['stadium', 'atl_stadium', 330, 130, 160, 30, 14], ['stadium_night', 'atl_stadium', 300, 60, 160, 30, 22.5],
+    ['stadium', 'atl_stadium', 340, 150, 250, 30, 14], ['stadium_night', 'atl_stadium', 330, 110, 250, 30, 22.5],
     ['fountain', 'atl_fountain', 95, 30, 180, 4, 15], ['wheel', 'atl_wheel', 110, 12, 150, 32, 16], ['wheel_night', 'atl_wheel', 110, 12, 150, 32, 22.5],
     ['fox', 'atl_fox', 85, 10, 100, 16, 15], ['fox_night', 'atl_fox', 85, 10, 100, 16, 22.5],
     ['aquarium', 'atl_aquarium', 190, 50, 150, 14, 14], ['pcm', 'atl_pcm', 210, 45, 20, 30, 15], ['pcm_night', 'atl_pcm', 210, 45, 20, 30, 22.5],
     ['piedmont_lake', 'atl_lake', 230, 45, 200, 0, 15], ['beltline', [33.7690, -84.3646], 60, 5, 190, 2, 16],
     ['connector', 'atl_connector', 160, 40, 10, 6, 15], ['marta', 'atl_marta', 120, 18, 160, 12, 15],
     ['street_peachtree', [33.7600, -84.3876], 40, 3, 5, 12, 16], ['street_inman_park', [33.7575, -84.3545], 45, 4, 60, 3, 15], ['street_west_midtown', [33.7790, -84.4110], 50, 5, 120, 6, 17],
-    ['cobb_marietta_square', 'atl_marietta', 90, 26, 160, 4, 15], ['cobb_ballpark', 'atl_ballpark', 260, 70, 150, 16, 15],
-    ['cherokee_woodstock', 'atl_woodstock', 110, 26, 170, 3, 15], ['cherokee_lake_allatoona', 'atl_allatoona', 330, 70, 180, 0, 16],
-    ['gwinnett_mall', 'atl_gwinnett', 200, 50, 170, 8, 15], ['gwinnett_suburbs', [33.8708, -84.3525], 300, 90, 200, 0, 15],
+    ['cobb_marietta_square', 'atl_marietta_at', 90, 26, 160, 4, 15], ['cobb_ballpark', 'atl_ballpark_at', 260, 70, 150, 16, 15],
+    ['cherokee_woodstock', 'atl_woodstock_at', 110, 26, 170, 3, 15], ['cherokee_lake_allatoona', 'atl_allatoona', 330, 70, 180, 0, 16],
+    ['gwinnett_mall', 'atl_gwinnett_at', 200, 50, 170, 8, 15], ['gwinnett_suburbs', [33.8708, -84.3525], 300, 90, 200, 0, 15],
 ];
 let o, code = 0;
 try {
-    o = await openCity('atlanta');
+    o = await openCity('atlanta', { width: 1600, height: 900 });
     const page = o.page, dir = shotDir('atlanta');
     await play(page);
+    // (pictures: the chosen quality and a long view, set by hand so that the automatic settings leave them on this slow software renderer)
+    await page.evaluate(([q, dd]) => { const g = window.__NH, s = g.settings; s.quality = q; s.drawDistance = dd; s.manual = { ...(s.manual || {}), quality: true, drawDistance: true, resScale: true, shadows: true }; g.applySettings(); }, [arg('quality', 'high'), +arg('draw', 2600)]);
     await page.evaluate(() => { const g = window.__NH; g.settings.dayMinutes = 100000; if (g.world.weather) { g.world.weather.setting = 'clear'; g.world.weather.set('clear', true); } if (g.ui && g.ui.hudHide) g.ui.hudHide(true); });
     const settle = async () => { for (let k = 0; k < 240; k++) { if (await page.evaluate(() => { const s = window.__NH.world.stream; return !s || s.idle; })) return; await page.waitForTimeout(500); } };
     for (const [name, at, off, up, bearing, lookY, hour] of SHOTS) {

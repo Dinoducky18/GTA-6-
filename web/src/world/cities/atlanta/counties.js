@@ -27,6 +27,8 @@ function signAtRoad(G, lines, x, z, reach = 260) {
 }
 // the lattice cell (a lot) a spot lies in
 const cellNear = (G, x, z) => G.cellAt(Math.round((x - GRID.x0) / GRID.pitch - 0.5), Math.round((z - GRID.z0) / GRID.pitch - 0.5));
+// where a builder put its place (the rules chose the lot): kept beside the hook's own entry, as '<id>_at', for the map and the tests
+const built = (G, ctx, x, z) => { G.C.landmarks[(ctx.def.id || ctx.def.build) + '_at'] = { x, z, y: G.H(x, z), name: ctx.def.name, city: true }; };
 // keep the rules from building on a lot (it becomes open grass)
 const reserve = (G, r) => { if (r && !G.special.has(r.lot)) { G.special.set(r.lot, 'airstrip-part'); return true; } return false; };
 
@@ -35,6 +37,7 @@ export const counties = {
     ballpark(ctx) {
         const G = ctx.G, d = dist(ctx.def.district), p = placeIn(G, 'stadium', d) || { x: d.seed[0], z: d.seed[1] };
         const T = tools({ G, x: p.x, z: p.z, y: G.H(p.x, p.z), yaw: 0 }), y = T.Y;
+        built(G, ctx, p.x, p.z);
         for (const [a, b] of [[-84, -84], [84, -84], [84, 84], [-84, 84]]) {
             T.cyl(a, y, b, 0.6, 34, 0x8a9098, { kind: 3, collide: true }); T.pbox(a, y + 33, b, 9, 5, 1.2, 0x30343a, { turn: Math.atan2(-a, -b) });
             T.light(a * 0.96, y + 35, b * 0.96, 'flood');
@@ -50,6 +53,7 @@ export const counties = {
     mariettaSquare(ctx) {
         const G = ctx.G, d = dist(ctx.def.district), p = placeIn(G, 'park', d) || { x: d.seed[0], z: d.seed[1] };
         const T = tools({ G, x: p.x, z: p.z, y: G.H(p.x, p.z), yaw: 0 }), y = T.Y;
+        built(G, ctx, p.x, p.z);
         // the bandstand
         T.cyl(-8, y, 0, 4.6, 0.9, COL.limestone, { kind: 1, collide: true });
         for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; T.cyl(-8 + Math.cos(a) * 3.9, y + 0.9, Math.sin(a) * 3.9, 0.14, 3.1, COL.white, { kind: 3 }); }
@@ -115,6 +119,7 @@ export const counties = {
         const dep = G.cellAt(i0, j - 1);
         if (dep && reserve(G, dep)) {
             const T = tools({ G, x: dep.cx, z: dep.cz, y: G.H(dep.cx, dep.cz), yaw: 0 }), y = T.Y;
+            built(G, ctx, dep.cx, dep.cz);
             T.fbox(0, 2, 25.6, 9, y + 0.6, 4.4, FAC.WOOD, { tint: 1.1, name: 'Woodstock Depot', bury: 1 });
             G.gable(...T.at(0, 2), 30, 13, y + 5, 3.2, 0, 0x5a3a2a);
             T.pbox(0, y, 9.5, 34, 0.7, 5, 0xb8b0a0, { collide: true });
@@ -152,6 +157,7 @@ export const counties = {
     gwinnett(ctx) {
         const G = ctx.G, d = dist(ctx.def.district), p = placeIn(G, 'mall', d) || { x: d.seed[0] + 300, z: d.seed[1] - 100 };
         const T = tools({ G, x: p.x, z: p.z, y: G.H(p.x, p.z), yaw: 0 }), y = T.Y;
+        built(G, ctx, p.x, p.z);
         // the pylon sign
         const nr = G.plan.nearestRoad(p.x, p.z + 120, 260), sxz = nr ? [nr.x - p.x, nr.z - p.z - 9] : [0, 90];
         for (const e of [-1, 1]) T.cyl(sxz[0] + e * 3, y, sxz[1], 0.4, 17, 0x8a9098, { kind: 3, collide: true });

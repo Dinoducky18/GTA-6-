@@ -113,7 +113,7 @@ export default {
     landmarks: [
         { id: 'atl_plaza', name: 'Bank of America Plaza', lat: 33.77085, lon: -84.38625, build: 'plaza', clear: 48, flat: 46 },
         { id: 'atl_westin', name: 'Westin Peachtree Plaza', lat: 33.75945, lon: -84.38825, build: 'westin', clear: 40, flat: 44 },
-        { id: 'atl_capitol', name: 'Georgia State Capitol', lat: 33.74900, lon: -84.38820, build: 'capitol', clear: 66, flat: 70 },
+        { id: 'atl_capitol', name: 'Georgia State Capitol', lat: 33.74900, lon: -84.38820, build: 'capitol', clear: 66, flat: 70, yaw: -1.5708 },
         { id: 'atl_stadium', name: 'Atlanta Stadium', lat: 33.75535, lon: -84.40060, build: 'stadium', clear: 165, flat: 150 },
         { id: 'atl_fountain', name: 'Centennial Olympic Park', lat: 33.76030, lon: -84.39330, build: 'fountain', clear: 44, flat: 56 },
         { id: 'atl_wheel', name: 'The Big Wheel', lat: 33.75905, lon: -84.39170, build: 'wheel', clear: 30, flat: 26, flatEdge: 30 },
@@ -134,9 +134,106 @@ export default {
         { id: 'atl_allatoona', name: 'Lake Allatoona', build: 'allatoona', district: 'Lake Allatoona', lat: 33.88535, lon: -84.37432, flat: 165, flatEdge: 70, dig: 2 },
         { id: 'atl_gwinnett', name: 'Gwinnett Place', build: 'gwinnett', district: 'Duluth', lat: 33.866, lon: -84.357 },
     ],
-    // the people of the street (world/cities/atlanta/people.js reads the same table: looks, clothes and
-    // lines by kind of district); the names of the made-up local teams on the sports shirts
-    teams: ['Atlanta Firebirds', 'Peachtree Rails', 'Georgia Kudzu', 'ATL Thrashers United'],
+    // THE PEOPLE OF THE STREET. Who walks where (the share of each kind of person in each class of place), what they
+    // wear here (suits in the towers' streets, the shirts of made-up local teams, hi-vis and work clothes by the yards,
+    // light colours for the heat), and what they say. No real person, no real team.
+    teams: ['Atlanta Firebirds (red and black)', 'Peachtree Rails (navy and gold)', 'Georgia Kudzu (green and white)', 'Five Points United (red and gold stripes)'],
+    people: {
+        // the class of place of each kind of district
+        where: { towers: 'downtown', midtown: 'downtown', old: 'old', villas: 'hills', blocks: '', foundry: 'industry', industry: 'industry', civic: 'park', suburb: 'burb', village: 'burb', town: 'old', woods: 'forest', forest: 'forest' },
+        places: {
+            downtown: { office: 6, street: 3, student: 2.2, tourist: 2, nightlife: 1.4, shop: 1, chef: 0.5, pensioner: 0.5, jogger: 0.6, builder: 0.5 },
+            old: { street: 3.5, nightlife: 2.2, student: 1.6, shop: 1.5, chef: 0.9, pensioner: 1.4, tourist: 1.2, biker: 0.6, office: 0.8 },
+            hills: { jogger: 3.2, pensioner: 2, street: 2.6, office: 1.6, student: 0.7, shop: 0.4, builder: 0.5 },
+            '': { street: 4.2, pensioner: 1.6, student: 1.1, builder: 1, mechanic: 0.7, shop: 0.8, jogger: 0.5, office: 0.6, biker: 0.3 },
+            industry: { builder: 3.2, mechanic: 2.8, street: 2, chef: 0.5, student: 0.8, biker: 0.8, office: 0.4 },
+            park: { student: 3.6, jogger: 3.2, tourist: 2.2, street: 2, pensioner: 1.1, shop: 0.4 },
+            burb: { street: 3, pensioner: 2, office: 1.6, jogger: 1.6, shop: 1, student: 1, mechanic: 0.5, farmer: 0.4 },
+            forest: { jogger: 2.2, farmer: 2, tourist: 1.6, street: 1.2, biker: 1, pensioner: 0.6 },
+        },
+        dress: [
+            // suits in the financial streets: navy, charcoal, pale blue and white shirts over dark trousers
+            { jobs: ['office'], where: ['downtown'], p: 0.85, shirt: [0x1e2a44, 0x2e3034, 0x8ab0d8, 0xe8e8e4, 0x3a3f4a, 0xc8d4e4], pants: [0x15161a, 0x1a2644, 0x2e3034, 0x3a3a40] },
+            // work clothes by the yards and the warehouses: hi-vis orange and lime over brown and navy canvas
+            { jobs: ['builder', 'mechanic'], where: ['industry', ''], p: 0.7, shirt: [0xe07818, 0xd8d020, 0x2c3a4a, 0x6a5a40, 0xe07818], pants: [0x4a4436, 0x1a2644, 0x3a2a24] },
+            // game day, any day: the shirts of the local teams (Firebirds red, Rails navy, Kudzu green, United red and gold)
+            { jobs: ['street', 'student', 'tourist', 'pensioner', 'shop'], p: 0.2, shirt: [0xb8202a, 0x1c2c58, 0x2a7a3a, 0x8a1a22, 0xb8202a, 0x15161a, 0xd4a62a], pants: [0x15161a, 0x2e3034, 0x8a7a58, 0x1a2644] },
+            // the campuses: college colours (old gold, white, navy, red)
+            { jobs: ['student'], where: ['park', 'downtown'], p: 0.4, shirt: [0xb3a369, 0xe8e8e4, 0x1c2c58, 0x8a1a22, 0xb3a369], pants: [0x8a7a58, 0x15161a, 0xd8ceb8] },
+            // the runners on the trails and round the park: bright tops, dark shorts
+            { jobs: ['jogger'], p: 0.6, shirt: [0xe8442c, 0x2ab0c0, 0xd8e020, 0xe86aa0, 0xe8e8e4, 0x7a3ac0], pants: [0x15161a, 0x2e3034, 0x1a2644] },
+            // the heat: everyone else leans to light cotton, peach and seersucker blue
+            { jobs: ['street', 'pensioner', 'tourist', 'shop', 'office'], p: 0.3, shirt: [0xe8e8e4, 0xf0c0a0, 0xb8d8e0, 0xe0c8a0, 0xc8d8b0, 0xf0a890], pants: [0xd8ceb8, 0x8a7a58, 0x6c7076, 0xa08460] },
+        ],
+    },
+    // what they say (original lines; p: the kind of person, d: the kind of district, w: the weather, h: the part of the day)
+    lines: {
+        'ped.greet': [
+            "Hey, how y'all doing?", "Hey now.", "How you doing today?", "Alright now.", "Y'all take care.", "What's good?",
+            "You good? You look turned around.", "Appreciate you.", "Have a blessed one.", "Morning. It's already sticky out.",
+            { t: "Welcome to Atlanta. Every street is Peachtree, you'll get used to it.", p: ['tourist', 'local'] },
+            { t: "Peachtree Street, Peachtree Road or Peachtree Circle? Makes a difference.", d: ['towers', 'midtown'] },
+            { t: "City in a forest, they say. I say city in a traffic jam.", p: ['local', 'suit'] },
+            { t: "If you're looking for the BeltLine, follow the strollers.", d: ['midtown', 'old', 'villas'] },
+            { t: "Don't call it Hotlanta. Nobody here calls it that.", p: ['local', 'student', 'tough'] },
+            { t: "You ever see the gold dome when the sun hits it? Go look.", d: ['old', 'towers'] },
+            { t: "Market's packed tonight. Get the hot chicken, thank me later.", d: 'midtown', h: ['evening', 'night'] },
+            { t: "Train's running late again. Smart people drive, and then they sit.", p: ['suit', 'student'] },
+            { t: "Game's on at the stadium. Firebirds by ten, I can feel it.", p: ['local', 'tough', 'student'] },
+            { t: "Rails lost again. Wait till next year, like every year.", p: ['elder', 'local'] },
+            { t: "Nice out here under the oaks, isn't it?", d: ['villas', 'civic'], w: 'clear' },
+            { t: "Mind the roots. These sidewalks belong to the trees.", d: 'villas' },
+            { t: "Used to be a mill, all this. Now it's lofts and oat milk.", d: ['foundry', 'old'], p: ['elder', 'worker', 'local'] },
+            { t: "Shift change at the yard. Watch the trucks.", d: ['industry', 'foundry'], p: 'worker' },
+            { t: "Buckhead prices, I tell you what.", d: ['towers', 'midtown'], p: ['suit', 'local', 'elder'] },
+            { t: "You're a long way out. This is the county, sugar.", d: ['suburb', 'village', 'town'] },
+            { t: "Square's got a concert Friday. Bring a chair.", d: 'village' },
+            { t: "Freight comes through at noon. Whole town stops for it.", d: 'town' },
+            { t: "Mall's right down the highway. Everything's right down the highway.", d: 'suburb' },
+            { t: "Evening. Lightning bugs are out.", h: 'evening', d: ['villas', 'suburb', 'town', 'village', 'woods', 'forest'] },
+        ],
+        'ped.weather': [
+            { t: "It's not the heat, it's the humidity. It's also the heat.", w: ['clear', 'hazy'] },
+            { t: "Air's so thick you could spread it on a biscuit.", w: 'hazy' },
+            { t: "Ninety degrees and it isn't even lunch.", w: ['clear', 'hazy'], h: ['morning', 'day'] },
+            { t: "Pollen's turned my car yellow. Whole city's yellow.", w: 'clear', h: ['morning', 'day'] },
+            { t: "That sky's going green. Get inside.", w: 'storm' },
+            { t: "Hear the sirens? That's a tornado watch. Stay off the Connector.", w: 'storm' },
+            { t: "Four o'clock thunderstorm, right on time.", w: ['rain', 'storm'], h: 'day' },
+            { t: "It'll pour for twenty minutes and steam for two hours.", w: 'rain' },
+            { t: "One snowflake and this whole city shuts down. Get your bread and milk.", w: 'snow' },
+            { t: "Ice on the overpasses. Nobody here can drive in it, me included.", w: 'snow' },
+            { t: "Fog in the trees this morning. Pretty, till you have to merge.", w: 'fog' },
+            { t: "Nice breeze for once. Enjoy it, it won't last.", w: 'clear', h: 'evening' },
+        ],
+        'ped.bumped': ["Excuse you!", "Watch it now.", "Bless your heart.", "Hey, I'm walking here, shug.", { t: "Easy! This is a pressed shirt.", p: 'suit' }],
+        'ped.speeding': ["This ain't the Connector!", "Slow down, it's a neighbourhood!", "Somebody's late for the airport."],
+        'driver.honk': ["Move it! Light's been green since Tuesday!", "Come on, it's Peachtree, not a parking lot!", "Let me over! That's my exit!", "Y'all merge like it's a surprise every day!"],
+        'driver.cutoff': ["Four lanes over for one exit? Really?", "Use a blinker! They come free with the car!", "This is why the Connector's always backed up!"],
+        'driver.crash': ["Oh, come on! I just got this out of the shop!", "You hit me! In this traffic, how were you even moving?", "That's it, I'm taking the train."],
+        'taxi.chat': [
+            "Traffic's backed up from the Connector to the moon. I know a way down Piedmont.",
+            "Airport run's my favourite. Straight shot, if nothing's on fire.",
+            "Everybody's moving here. Nobody brought a road with them.",
+            "You want the scenic route? Every route's scenic. It's all trees.",
+        ],
+        'shop.thanks': ["Thank you kindly.", "Y'all come back now.", "Appreciate your business.", "Stay cool out there."],
+    },
+    // two or three lines for each radio host about this city (original; said among the station's own)
+    radio: {
+        pop: ["Neon Daydream FM, shining over Atlanta. If you're stuck on the Connector, at least you're stuck with us.", "Good evening, Midtown! The skyline's glowing and so is this next one.", "From Buckhead to Grant Park, windows down, volume up."],
+        boom: ["Dusty Crates, ninety-one seven. Shout out to every record shop in Little Five Points still open past ten.", "This one's for the Westside. Dig in the crates, y'all.", "Dusty Crates. Head nods from Castleberry Hill to the county line."],
+        trap: ["Night Shift eight oh eight, live from the Westside, where the bass was born and raised.", "Three in the morning on the Connector and the lanes are finally empty. This is your soundtrack.", "Night Shift. The studio lights in this town never go out."],
+        cloud: ["Velvet Haze. The rain's coming down on Ponce and nobody's in a hurry.", "Slow one for the rooftops of the Old Fourth Ward.", "Velvet Haze. Atlanta after midnight, soft as the air."],
+        indie: ["Cherry Pillow Radio, for everybody walking the BeltLine with one earbud in.", "This goes out to the porches of Cabbagetown.", "Cherry Pillow. Songs for a slow Sunday in Piedmont Park."],
+        synth: ["Laser Lagoon FM. The gold spire's lit, the freeway's a river of tail lights. Drive.", "Synths over the city in a forest. Laser Lagoon.", "From the top of the round tower, the whole town looks like a circuit board."],
+        rage: ["Voltage Riot one five seven! Loud enough to hear in Gwinnett!", "This one shakes the pinwheel roof. Voltage Riot!", "Atlanta, make some noise. The neighbours in Cobb County can complain later."],
+        melo: ["Blue Smoke Radio. Long drive up seventy-five tonight, nothing but pines and tail lights.", "For everyone leaving the city on the last train north.", "Blue Smoke. Summer thunder over the skyline, and this song."],
+        plugg: ["Sugarpop Plugg. Sweet as peach tea, twice as bouncy.", "Bells for Buckhead, bounce for the Bluff. Sugarpop Plugg.", "Hot outside, cool in here. Stay tuned."],
+        'Pier Lounge': ["Pier Lounge. No pier in this town, just a good horn section and a thunderstorm on the way.", "Slow tunes for the slow crawl past the gold dome.", "Pier Lounge, late on Auburn Avenue, where this music has always lived."],
+        'Rust Radio': ["Rust Radio! Brick warehouses, freight trains and guitars. Welcome to the Westside.", "Stuck at the rail crossing in Woodstock? Turn it up till the train's gone.", "Rust Radio. Red clay on the tyres, pedal on the floor."],
+        'Low Tide': ["Low Tide. The cicadas are louder than the traffic tonight. Breathe.", "Easy listening for the long way home through the trees.", "Low Tide, drifting over Lake Clara Meer."],
+    },
     // the four people of Atlanta (the shape of game/roster.js CAST; the order is the game's: a driver, a
     // strong man, a shot, a quiet hand; the first and third are women, the second and fourth men)
     cast: [

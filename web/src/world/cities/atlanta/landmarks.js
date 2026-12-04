@@ -147,13 +147,14 @@ export const landmarks = {
     // over the pavement
     fox(ctx) {
         const T = tools(ctx), y = T.Y;
-        T.fbox(0, -6, 57.6, 64.8, y, 21.6, FAC.BRICK_BROWN, { tint: 1.28, name: 'Fox Theatre' });
-        T.fbox(0, 20, 43.2, 21.6, y, 25.2, FAC.BRICK_BROWN, { tint: 1.36, flags: 1, collide: false });
-        T.fbox(-6, -26, 36, 25.2, y + 21.6, 10.8, FAC.BRICK_BROWN, { tint: 1.2, collide: false });       // the stage house
-        for (let k = 0; k < 9; k++) T.pbox(-26 + k * 6.5, y + 25.2, 30.6, 3.2, 1.8 + (k % 2) * 1.2, 0.8, COL.cream);            // the crenellated parapet
+        T.fbox(0, -6, 57.6, 66, y, 19.8, FAC.STUCCO, { tint: 1.0, name: 'Fox Theatre' });
+        T.fbox(0, 20, 43.2, 21.6, y, 23.1, FAC.STUCCO, { tint: 1.06, flags: 1, collide: false });
+        for (let k = 0; k < 4; k++) T.pbox(0, y + 5 + k * 4.6, 31.0, 43.6, 0.5, 0.5, 0xb08a58);       // the bands of tan brick
+        T.fbox(-6, -26, 36, 25.2, y + 19.8, 10.8, FAC.BRICK_BROWN, { tint: 1.1, collide: false });       // the stage house
+        for (let k = 0; k < 9; k++) T.pbox(-20 + k * 5, y + 23.1, 30.6, 2.6, 1.8 + (k % 2) * 1.2, 0.8, COL.cream);            // the crenellated parapet
         // the corner towers with their onion domes, the big dome over the entrance, two minarets
         for (const [a, b, r] of [[-19, 28, 4.2], [19, 28, 4.2], [0, 22, 6.4]]) {
-            T.cyl(a, y + 25.2, b, r, 5.5, COL.cream, { kind: 1 });
+            T.cyl(a, y + 23.1, b, r, 7.6, COL.cream, { kind: 1 });
             T.cyl(a, y + 30.7, b, r * 1.12, 1.6, COL.copper);
             T.dome(a, y + 32.3, b, r * 1.12, r * 1.25, COL.copper, 7);
             T.cyl(a, y + 32.3 + r * 1.25, b, 0.25, 3.2, COL.gold, { kind: 3 });

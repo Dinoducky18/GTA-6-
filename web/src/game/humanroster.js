@@ -22,6 +22,21 @@
 //   SHAPES            ROSTER and WARDROBE: every entry the meshes are built for
 
 import { MINI } from '../core/edition.js';     // (round 19: the Mini edition keeps its people as they were)
+import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
+// (round 21) a city's own people (data/cities/<id>.js `people`): `places`, who walks in each class of place (the shares of each
+// job, as PLACE below; a class the city does not list keeps the game's), and `dress`, what they wear there: rules
+// { jobs: [...], where: [...], p, shirt: [colours], pants: [colours] }, the first that fits and wins its chance dyes the clothes
+const CITY_PEOPLE = CITYMAP ? CITY_DEF.people || null : null;
+function cityDress(look, e, where, rnd) {
+    for (const r of CITY_PEOPLE.dress) {
+        if ((r.jobs && !r.jobs.includes(e.job)) || (r.where && !r.where.includes(where)) || rnd() >= (r.p ?? 1)) continue;
+        const dye = { ...(look.dye || {}) };
+        if (r.shirt) dye.shirt = r.shirt[Math.floor(rnd() * r.shirt.length) % r.shirt.length];
+        if (r.pants) dye.pants = r.pants[Math.floor(rnd() * r.pants.length) % r.pants.length];
+        look.dye = dye;
+        return;
+    }
+}
 
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -237,7 +252,7 @@ export function pickLook(role = 'ped', where = '', rnd = Math.random) {
     let pool;
     if (ROLE[role]) pool = ROSTER.filter((e) => ROLE[role].includes(e.job));
     else {
-        const w = PLACE[where] || PLACE[''];
+        const w = (CITY_PEOPLE && CITY_PEOPLE.places && CITY_PEOPLE.places[where]) || PLACE[where] || PLACE[''];
         let total = 0;
         for (const k of Object.keys(w)) total += w[k];
         let t = rnd() * total, job = 'street';
@@ -251,7 +266,9 @@ export function pickLook(role = 'ped', where = '', rnd = Math.random) {
     let e = pool[Math.floor(rnd() * pool.length) % pool.length];
     for (let k = 0; k < 6 && RECENT.includes(e.id); k++) e = pool[Math.floor(rnd() * pool.length) % pool.length];
     RECENT.push(e.id); if (RECENT.length > 28) RECENT.shift();
-    return role === 'ped' || role === 'driver' ? varyLook(rosterLook(e), e, rnd) : rosterLook(e);
+    const look = role === 'ped' || role === 'driver' ? varyLook(rosterLook(e), e, rnd) : rosterLook(e);
+    if (CITY_PEOPLE && CITY_PEOPLE.dress && (role === 'ped' || role === 'driver') && !e.playable && !R10_OWN.has(e.outfit)) cityDress(look, e, where, rnd);
+    return look;
 }
 const RECENT = [];
 

@@ -11,6 +11,7 @@ import { DeckBook, textOf } from '../audio/deck.js';
 import { CHAR_LINES, SITUATIONS } from './dialogue_chars.js';
 import { PED, DRIVER, COP, SHOP, VENUE, JOB } from './dialogue_npc.js';
 import { LEAD, TIP, HELLO, GREET, RECEIPT, TAXI_CHAT, LIFT_SETS } from './dialogue_phone.js';
+import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
 
 export { SITUATIONS };
 export const PLAYERS = ['Mara', 'Dez', 'Lena', 'Tomas'];
@@ -23,6 +24,8 @@ export function buildTable() {
     add('ped', PED); add('driver', DRIVER); add('cop', COP); add('shop', SHOP); add('venue', VENUE); add('job', JOB);
     add('msg.lead', LEAD); add('phone.hello', HELLO); add('receipt', RECEIPT);
     T['msg.tip'] = TIP; T['phone.greet'] = GREET; T['taxi.chat'] = TAXI_CHAT;
+    // (round 21) a city's own lines (data/cities/<id>.js `lines`: { 'ped.greet': [...], 'driver.honk': [...] ... }), said among the others
+    if (CITYMAP && CITY_DEF.lines) for (const [k, list] of Object.entries(CITY_DEF.lines)) if (Array.isArray(list)) T[k] = (T[k] || []).concat(list);
     return T;
 }
 export const TABLE = buildTable();
