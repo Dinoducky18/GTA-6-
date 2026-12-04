@@ -250,10 +250,12 @@ export const PLACE = {
     forest: { farmer: 4, jogger: 2, tourist: 2, street: 1, biker: 0.6 },
     '': { street: 3, office: 2, student: 1, tourist: 1, pensioner: 1, jogger: 0.7, shop: 0.6, builder: 0.6, biker: 0.3, mechanic: 0.3 },
 };
-const ROLE = { officer: ['police'], police: ['police'], medic: ['medic'], beach: ['beach'], nightlife: ['nightlife'], club: ['nightlife'], shop: ['shop', 'chef'], chef: ['chef'], pilot: ['pilot'], farmer: ['farmer'], builder: ['builder'], mechanic: ['mechanic'] };
+const ROLE = { officer: ['police'], police: ['police'], medic: ['medic'], beach: ['beach'], nightlife: ['nightlife'], club: ['nightlife'], shop: ['shop', 'chef'], chef: ['chef'], pilot: ['pilot'], farmer: ['farmer'], builder: ['builder'], mechanic: ['mechanic'],
+    // (round 22: the roles the scenes of street life ask for, game/streetlife.js)
+    jogger: ['jogger'], tourist: ['tourist'], office: ['office'], student: ['student'], pensioner: ['pensioner'] };
 export function pickLook(role = 'ped', where = '', rnd = Math.random) {
     let pool;
-    if (ROLE[role]) pool = ROSTER.filter((e) => ROLE[role].includes(e.job));
+    if (ROLE[role]) pool = ROSTER.filter((e) => ROLE[role].includes(e.job) && !e.playable);
     else {
         const w = (CITY_PPL && CITY_PPL.places && CITY_PPL.places[where]) || PLACE[where] || PLACE[''];
         let total = 0;

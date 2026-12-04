@@ -658,6 +658,7 @@ export class People {
                 else if (pd < (p.mode === 'flee' || p.cower ? 400 : e.habit < 0.5 ? 20 : 9) && pd > 0.3) an.lookAt(e.eyes.set(pp.x, pp.y + 1.55, pp.z), p.mode === 'walk' ? 0.6 : 1);
                 // (round 20) otherwise a shot, a bang or a crash within its reach draws the eyes for a few seconds
                 else if (p.mode !== 'dead' && interestNear(p.x, p.z, this.time, e.eyes, e.habit * 0.45)) an.lookAt(e.eyes, 1);
+                else if (p.scene && p.scene.look && p.mode === 'idle') an.lookAt(e.eyes.set(p.scene.fx, p.scene.fy, p.scene.fz), 0.8);      // (round 22: what a scene is about)
                 else an.lookAt(null);
                 if (e.speakUntil > this.time && p.mode !== 'dead') { an.playFace('talk'); if (pd > 0.3) an.lookAt(e.eyes.set(pp.x, pp.y + 1.55, pp.z), 1); }
                 else an.playFace(p.mode === 'flee' || p.cower ? 'fear' : p.mode === 'stagger' || p.limp ? 'pain' : e.partner && p.mode === 'idle' ? 'smile' : null);
@@ -691,6 +692,7 @@ export class People {
         const an = e.anim;
         if (this.time < e.lookAt) return;
         if (p.wave) { an.playUpperBody('wave'); return; }            // hailing a taxi
+        if (p.scene) { e.partner = null; an.playUpperBody(p.cower ? null : p.scene.up); return; }      // (round 22: street life)
         // (round 10) a fighter keeps the guard up (the kick and the blow taken have arms of their own); a dancer's arms dance
         if (p.fighting && p.mode === 'idle') { an.playUpperBody(this.time < e.kickUntil || this.time < e.hitUntil ? null : 'guard'); return; }
         if (e.dancing) { an.playUpperBody(null); return; }
@@ -718,6 +720,7 @@ export class People {
     idleBody(p, e, game) {
         e.dancing = false;
         if (p.fighting) return this.time < e.kickUntil ? 'kick' : this.time > e.hitAt && this.time < e.hitUntil ? 'hitReact' : 'fightStance';
+        if (p.scene) return p.scene.body;                      // (round 22: someone in a scene of street life, streetlife.js)
         if (p.wave || p.mission) return null;
         const h = game.hour;
         if (e.night && (h >= 21 || h < 4) && e.habit > 0.3 && e.habit < 0.75) { e.dancing = true; return DANCES[p.slot % DANCES.length]; }

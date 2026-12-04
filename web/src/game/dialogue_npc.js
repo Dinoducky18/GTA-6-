@@ -173,6 +173,37 @@ export const PED = {
         { t: "Airport! How much to the airport?", p: ["suit", "tourist"] },
         { t: "Can you take me to the station?", p: "elder" },
     ],
+    // (round 22) the scenes of street life (game/streetlife.js): the player walks up to one
+    sceneBusk: [
+        "Any requests? I know four songs.", "Tips keep the music going!", "Stick around, the good part's coming.", "You look like you can clap. Clap!",
+        "Thank you, thank you. I'm here all day. Literally.", "This one's for the guy who just walked up.", "Hat's on the ground, friend. No pressure.",
+    ],
+    sceneFilm: [
+        "Hold it there, please. We're rolling.", "Just a minute, we're in the middle of a take.", "Can you go round? We're filming.", "Quiet on the pavement, please!",
+        "No, I can't tell you what it is. I don't know either.", "You're in the shot. Now you're not. Thank you.", "It's a commercial. For what? Nobody told me.",
+    ],
+    scenePhoto: [
+        "Hey, you're in the picture!", "Could you take one of all of us? No? Okay.", "One more! Everybody say cheese!", "Sorry, sorry, just one second.",
+        "We came a long way for this picture.", "Is this the good side of the street?",
+    ],
+    sceneProtest: [
+        "What do we want? You know what we want!", "Join us! There's room on the pavement!", "Louder! They can't hear us at the back!", "Not today! Not ever!",
+        "Whose streets? Our streets!", "Take a sign! We've got spares!",
+    ],
+    sceneCart: [
+        "End of the line's back there, friend.", "What'll it be?", "Fresh ten minutes ago. Maybe twenty.", "Cash only. The machine's been broken since March.",
+        "Best on this street. Only one on this street.", "You want onions with that?",
+    ],
+    sceneWedding: [
+        "Isn't she lovely?", "To the happy couple!", "I always cry at these.", "Mind the confetti!", "Are you with the bride or the groom?", "Twenty years I've known him. Never seen him in a tie.",
+    ],
+    sceneBus: [
+        "Twenty minutes I've been here.", "It says four minutes. It always says four minutes.", "Has the bus been? You see it go by?", "Should have walked.",
+        { t: "In my day the bus came when it said it would.", p: "elder" },
+    ],
+    sceneArgue: [
+        "Stay out of it!", "Nobody asked you!", "This is between me and him.", "Great, now there's an audience.", "You want some too?", "Forget it. Just forget it.",
+    ],
     // the player has a mask on
     mask: [
         "What's with the mask?", "Nice look. Very subtle.", "Are you a robber or a mime?", "I've seen that on the news.", "It's not Halloween.",
