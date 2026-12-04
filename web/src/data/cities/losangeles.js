@@ -17,6 +17,9 @@ export default {
     // the ground's heights are heights above the local water (the river, the lakes), not above the sea: the basin is
     // 60 to 120 m up and the game's water is one level (web/tools/city/convert.mjs)
     heights: 'above-water',
+    // footprints under 42 square metres (the back-yard garages and sheds behind nearly every house) are left out: about
+    // 15,000 of 115,000, a quarter of a megabyte
+    minBuilding: 42,
     // expressways are kept, on the ground (the 101, the 110, the 5, the 2 and their ramps)
     freeways: true,
     districts: [

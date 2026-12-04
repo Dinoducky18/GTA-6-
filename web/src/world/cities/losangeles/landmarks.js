@@ -72,15 +72,15 @@ function frame(ctx, yaw = ctx.yaw) {
 // Nine white letters about 14 m tall on the south face of Mount Lee, each standing on its own piece of the
 // slope on steel posts, and the radio mast on the summit behind.
 const FONT = {
-    H: ['10001', '10001', '10001', '11111', '10001', '10001', '10001'],
-    O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
-    L: ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
-    Y: ['10001', '10001', '01010', '00100', '00100', '00100', '00100'],
-    W: ['10001', '10001', '10001', '10101', '10101', '11011', '10001'],
-    D: ['11110', '10001', '10001', '10001', '10001', '10001', '11110'],
+    H: ['110011', '110011', '110011', '111111', '110011', '110011', '110011'],
+    O: ['011110', '110011', '110011', '110011', '110011', '110011', '011110'],
+    L: ['110000', '110000', '110000', '110000', '110000', '110000', '111111'],
+    Y: ['110011', '110011', '011110', '001100', '001100', '001100', '001100'],
+    W: ['1100011', '1100011', '1100011', '1101011', '1111111', '1110111', '1100011'],
+    D: ['111110', '110011', '110011', '110011', '110011', '110011', '111110'],
 };
 function hollywoodSign(ctx) {
-    const F = frame(ctx), PX = 1.9, PY = 1.95, PITCH = 12.7, word = 'HOLLYWOOD';
+    const F = frame(ctx), PX = 1.55, PY = 1.95, PITCH = 12.9, word = 'HOLLYWOOD';
     F.clear(0, 0, 130, 24);
     const u0 = -(word.length - 1) * PITCH / 2;
     for (let n = 0; n < word.length; n++) {
@@ -92,17 +92,17 @@ function hollywoodSign(ctx) {
         while (r0 < 7) {
             let r1 = r0; while (r1 + 1 < 7 && rows[r1 + 1] === rows[r0]) r1++;
             const row = rows[r0], hh = (r1 - r0 + 1) * PY, y = g + (6 - r1) * PY;
-            let c0 = 0;
-            while (c0 < 5) {
+            let c0 = 0; const NC = row.length;
+            while (c0 < NC) {
                 if (row[c0] !== '1') { c0++; continue; }
-                let c1 = c0; while (c1 + 1 < 5 && row[c1 + 1] === '1') c1++;
-                F.box(cu + ((c0 + c1 + 1) / 2 - 2.5) * PX, y, cv, (c1 - c0 + 1) * PX, hh + 0.01, 0.5, 0xf6f6f2, { collide: true });
+                let c1 = c0; while (c1 + 1 < NC && row[c1 + 1] === '1') c1++;
+                F.box(cu + ((c0 + c1 + 1) / 2 - NC / 2) * PX, y, cv, (c1 - c0 + 1) * PX, hh + 0.01, 0.5, 0xf6f6f2, { collide: true });
                 c0 = c1 + 1;
             }
             r0 = r1 + 1;
         }
         // the steel behind, and a flood light at the foot
-        for (const du of [-3.6, 0, 3.6]) F.cyl(cu + du, F.H(cu + du, cv - 1.2) - 0.5, cv - 1.2, 0.16, g + 13.7 - F.H(cu + du, cv - 1.2), 0x6a6e70, { kind: 3 });
+        for (const du of [-3.9, 3.9]) F.cyl(cu + du, F.H(cu + du, cv - 1.2) - 0.5, cv - 1.2, 0.16, g + 12.6 - F.H(cu + du, cv - 1.2), 0x6a6e70, { kind: 3 });
         F.light(cu, g + 0.6, cv + 7, 'flood');
         F.mark(cu, cv, 10, 4);
     }
@@ -292,11 +292,13 @@ function boulevard(ctx) {
         if ([a, b].some((nd) => nd.junction && Math.hypot(nd.x - nr.x, nd.z - nr.z) < Math.max(nd.hx || 9, nd.hz || 9) + 3)) continue;
         const half = [18.4, 11.6, 6, 8, 17, 6, 8.4][e.cls] / 2, ox = -dz / l, oz = dx / l;
         for (const s of [-1, 1]) {
-            const sx = nr.x + ox * s * (half + 1.9), sz = nr.z + oz * s * (half + 1.9), y = G.H(sx, sz) + 0.16;
+            // (the pavement's top is 0.18 m above the street's own line: world/roads.js)
+            const sx = nr.x + ox * s * (half + 1.9), sz = nr.z + oz * s * (half + 1.9), y = plan.edgeHeight(e, Math.max(0, Math.min(1, nr.t ?? 0.5))) + 0.185;
             const rot = Math.atan2(-dz, dx);
-            G.plain(sx, y, sz, 1.5, 0.03, 1.5, 0x34343a, { rot, asIs: true });
-            G.plain(sx, y + 0.03, sz, 0.95, 0.02, 0.95, 0xe08a80, { rot: rot + Math.PI / 4, asIs: true });
-            G.plain(sx, y + 0.05, sz, 0.3, 0.015, 0.3, 0xd8b050, { rot, asIs: true });
+            G.plain(sx, y, sz, 1.7, 0.02, 1.7, 0x34343a, { rot, asIs: true });
+            G.plain(sx, y + 0.02, sz, 1.05, 0.015, 1.05, 0xe08a80, { rot: rot + Math.PI / 4, asIs: true });
+            G.plain(sx, y + 0.035, sz, 1.05, 0.012, 1.05, 0xe08a80, { rot, asIs: true });
+            G.plain(sx, y + 0.047, sz, 0.34, 0.012, 0.34, 0xd8b050, { rot, asIs: true });
             if (n % 3 === 0) { const tx = nr.x + ox * s * (half + 0.9), tz = nr.z + oz * s * (half + 0.9); if (!G.isOcc(tx, tz)) G.tree(tx, tz, G.TREE.PALM, 1.55 + 0.25 * ((n * 7 + (s > 0 ? 3 : 0)) % 5) / 5); }
         }
         n++;

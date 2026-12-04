@@ -676,7 +676,8 @@ const blds = [];
         if (!poly) { gone++; continue; }
         const area = Math.abs(G.ringArea(poly));
         if (area < before * 0.98) cut++;
-        if (area < 12) { gone++; continue; }
+        // (the smallest footprint kept: 12 square metres, or the city's own `minBuilding`, for a city of very many back-yard sheds and garages)
+        if (area < (CITYDEF.minBuilding || 12)) { gone++; continue; }
         let h = num(t.height), lv = parseInt(t['building:levels']) || 0, est = false;
         if (!h && !lv) {
             const k = Math.floor(c0[0] / GS) * 100000 + Math.floor(c0[1] / GS);
