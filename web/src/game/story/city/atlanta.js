@@ -45,7 +45,7 @@ export default {
             steps: [
                 sc([['atl_lottie', 'That grip truck goes out tonight. Cable and stands, the manifest says.'], [1, 'Cable does not sit a truck down on its springs like that. That is paper. A lot of paper.'], ['atl_lottie', 'Can you stop it?'], [1, 'Ma\'am, I stopped a seven-thirty-seven once. It was an accident, but I did it.']]),
                 { type: 'goto', at: { district: 'industry', from: 'start', dist: [250, 500] }, text: 'Get to the yard gate before the truck leaves', car: true, r: 20, checkpoint: true, label: 'The yard gate' },
-                { type: 'chase', at: { same: 'prev' }, car: 'stepvan', paint: 0xe8e4da, speed: 17, hp: 0.9, then: 'loot', text: 'Stop the grip truck', label: 'Grip truck' },
+                { type: 'chase', at: { same: 'prev' }, car: 'stepvan', paint: 0xe8e4da, speed: 17, hp: 0.9, text: 'Stop the grip truck', label: 'Grip truck' },
                 { type: 'pickup', at: { same: 'prev' }, item: 'bag', text: 'Take one of the bags from the back', checkpoint: true },
                 { type: 'kill', at: { from: 'prev', dist: [20, 35] }, n: 3, accuracy: 0.14, hp: 55, text: 'Cricket\'s stunt men have caught up: get through them', label: 'The second unit' },
                 { type: 'lose', stars: 2, why: 'A truck was run off the road', text: 'Lose the police' },

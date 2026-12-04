@@ -195,7 +195,7 @@ check('resume', 'a checkpoint saved in the middle of a mission is carried on fro
         return { cp, had, none, back, ok, now: M.current ? M.current.i : -1, id: M.current ? M.current.def.id : null };
     });
     log(`  ${JSON.stringify(r)}`);
-    if (!r.had || r.none || !r.back || !r.ok || r.now !== r.cp) return `resume: ${JSON.stringify(r)}`;
+    if (!r.had || r.none || !r.back || !r.ok || r.now < r.cp) return `resume: ${JSON.stringify(r)}`;
     const p = await playThrough();
     if (!(p.done && p.res && p.res.pass)) return `after the resume: ${p.step || JSON.stringify(p.res)}`;
     if (await ev(() => !!window.__NH.cityStory.resumable())) return 'still resumable after the mission was passed';

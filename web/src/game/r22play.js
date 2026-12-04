@@ -5,8 +5,10 @@
 //   citygames/    each city's own collectables ("sights") and activities
 // A piece that fails to start is left out with a warning: the game still runs.
 import { installCityStory } from './story/city/index.js';
+import { installTravel } from './travel/index.js';
+import { installCityGames } from './citygames/index.js';
 
 export function installPlay22(game) {
-    const each = [['city story', installCityStory]];
+    const each = [['city story', installCityStory], ['travel', installTravel], ['city activities and sights', installCityGames]];
     for (const [name, fn] of each) { try { fn(game); } catch (e) { console.warn(`round 22: ${name}:`, e && (e.stack || e.message)); } }
 }
