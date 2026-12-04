@@ -19,13 +19,15 @@ export async function openCity(city = CITY, opts = {}) {
     const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
     const ctx = await browser.newContext({ viewport: { width: opts.width || 1280, height: opts.height || 720 } });
     const page = await ctx.newPage();
-    const errors = [];
+    const errors = [], warnings = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/favicon|net::ERR/.test(m.text())) errors.push('console: ' + m.text().slice(0, 300)); });
+    // (what a system said it could not do: not a failure, but a list for whoever polishes the city)
+    page.on('console', (m) => { if (m.type() === 'warning' && warnings.length < 200) warnings.push(m.text().slice(0, 240)); });
     const t0 = Date.now();
     await page.goto(urlOf(city));
     await waitTitle(page, opts.timeout || 600000);
-    return { browser, ctx, page, errors, bootMs: Date.now() - t0 };
+    return { browser, ctx, page, errors, warnings, bootMs: Date.now() - t0 };
 }
 export async function waitTitle(page, timeout = 600000) {
     await page.waitForFunction(() => (window.__NH_started && window.__NH && window.__NH.state === 'title') || !document.getElementById('fatal').classList.contains('hidden'), null, { timeout });

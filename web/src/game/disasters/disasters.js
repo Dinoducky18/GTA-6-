@@ -199,10 +199,12 @@ export class Disasters {
         const k = this.freq === 'often' ? 6 : 1, sim = w.sim, r = Math.random;
         const p = this.game.playerPos();
         const doy = sim.syn.doy;
-        if (w.thunder > 0.5 && w.temp > 12 && r() < 0.1 * k * dH) return this.trigger('tornado', { natural: true, warn: 18 });
-        if (w.ground.rainAcc > 16 && r() < 0.12 * k * dH) return this.trigger('flood', { natural: true, warn: 25 });
-        if (w.temp < 0 && w.snow > 0.35 && r() < 0.06 * k * dH) return this.trigger('blizzard', { natural: true, warn: 30 });
-        if (w.dry > 0.68 && w.temp > 25 && w.here.precip < 0.05 && r() < 0.02 * k * dH) {
+        // (round 21) a city's weather table (data/cities/<id>.js weather) can rule a kind out: tornado, flood, snow (no blizzards), wildfire: false
+        const CW = (CITYMAP && CITY_DEF.weather) || {};
+        if (CW.tornado !== false && w.thunder > 0.5 && w.temp > 12 && r() < 0.1 * k * dH) return this.trigger('tornado', { natural: true, warn: 18 });
+        if (CW.flood !== false && w.ground.rainAcc > 16 && r() < 0.12 * k * dH) return this.trigger('flood', { natural: true, warn: 25 });
+        if (CW.snow !== false && w.temp < 0 && w.snow > 0.35 && r() < 0.06 * k * dH) return this.trigger('blizzard', { natural: true, warn: 30 });
+        if (CW.wildfire !== false && w.dry > 0.68 && w.temp > 25 && w.here.precip < 0.05 && r() < 0.02 * k * dH) {
             const spot = this.fire.fuelSpot(p.x, p.z, 250, 800);
             if (spot) return this.trigger('wildfire', { natural: true, x: spot.x, z: spot.z, warn: 8 });
         }

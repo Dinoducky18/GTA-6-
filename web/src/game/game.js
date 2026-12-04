@@ -267,7 +267,7 @@ export class Game {
             // the body of the player's car grown in the worker while the title screen shows
             // (built in the click on Play it was a quarter of a second)
             this.prebuild = prebuild;
-            prebuild.want((sv && sv.car && sv.car.kind) || 'muscle', 0, { whole: true, urgent: true });
+            prebuild.want((sv && sv.car && sv.car.kind) || (CITYMAP && CITY_DEF.cast && CITY_DEF.cast[0] && CITY_DEF.cast[0].car && CITY_DEF.cast[0].car.kind) || 'muscle', 0, { whole: true, urgent: true });
             // (and the other characters' cars, built when the player is near one of them)
             if (this.roster) for (const c of this.roster.chars) if (c.def && c.def.car && c.def.car.kind) prebuild.want(c.def.car.kind, 0, { whole: true, urgent: true });
         } catch (e) { /* streamed round the camera */ }
@@ -619,7 +619,9 @@ export class Game {
         for (const l of this.loadouts) l.giveAll();
         this.weapons.use(this.loadouts[this.who]);
         if (this.destruction) this.destruction.restore(save ? save.wrecked : null);      // the buildings the player wrecked stay wrecked
-        const cfg = this.carConfig || { kind: 'muscle', paint: 0xc8102e, finish: 'metallic', rim: 'five', rimColor: 0x2a2a2a, tint: 0.35, tune: {} };
+        // (round 21: in another city a new game's first car is its first character's, data/cities/<id>.js cast[0].car)
+        const cc = CITYMAP && CITY_DEF.cast && CITY_DEF.cast[0] && CITY_DEF.cast[0].car;
+        const cfg = this.carConfig || { kind: 'muscle', paint: 0xc8102e, finish: 'metallic', rim: 'five', rimColor: 0x2a2a2a, tint: 0.35, tune: {}, ...(cc || {}) };
         this.carConfig = cfg;
         // (a save from an older map may have its car where there is no land any more)
         const spot = save && save.pos && this.world.onLand(save.pos.x, save.pos.z) ? save.pos : this.startSpot();

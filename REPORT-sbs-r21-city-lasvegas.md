@@ -1,6 +1,6 @@
 # Round 21, city: Las Vegas
 
-Branch `sbs-r21-city-lasvegas` (started from `sbs-r21-cities-core`, merged with it again at its step 2, commit `06be358`). No pull request was opened.
+Branch `sbs-r21-city-lasvegas` (started from `sbs-r21-cities-core`, merged with it twice more, last at commit `af3dfbe`). No pull request was opened.
 
 ## 1.0 Purpose
 
@@ -137,7 +137,7 @@ All four are invented. Homes and haunts are found by the game's rules; the chara
 | 4.3 | Build time and memory no worse than Miami's | 8.2 |
 | 4.4 | Size of the Full file | Map data 0.16 MB (limit about 1 MB); everything else about 0.2 MB of code (limit about 2 MB). |
 | 4.5 | Original content only | Every model, line and name of a person is new. No model, texture or logo comes from anywhere. |
-| 4.6 | Only the city's own files | Three small changes to shared files and one new shared file, all with no effect on other cities (7.0). |
+| 4.6 | Only the city's own files | Shared files differ from the foundation by one line (7.0). |
 
 ## 5.0 Business Rules
 
@@ -163,12 +163,15 @@ All four are invented. Homes and haunts are found by the game's rules; the chara
 
 ## 7.0 Shared files changed
 
-| # | File | Change | Effect on other cities |
-|---|------|--------|------------------------|
-| 7.1 | `web/tools/city/convert.mjs` | A landmark hook may say `clear: true` (leave out the building it stands in) or `clear: <metres>`. About 8 lines. | None unless a city asks. New York's file is rebuilt identically. |
-| 7.2 | `web/src/world/cities/runtime.js` (new) and 2 lines in `web/src/game/cities.js` | A place for a city's own running code (meshes, games), kept apart from the files the node.js tests load. | None: only Las Vegas is listed. |
-| 7.3 | `web/src/game/humanroster.js` | The word `export` in front of the table of who walks where. | None. |
-| 7.4 | Tests added | `web/test/lasvegas_casino.mjs`, `web/test/lasvegas_shots.mjs` | - |
+The foundation round has since taken these pieces into `sbs-r21-cities-core` itself, so after the last merge this branch differs from the foundation in shared files by one line only.
+
+| # | File | Change | State after the last merge |
+|---|------|--------|----------------------------|
+| 7.1 | `web/tools/city/convert.mjs` | A landmark hook may say `clear: true` (leave out the map's building it stands in) or `clear: <metres>`. | In the foundation, unchanged. |
+| 7.2 | `web/src/world/cities/runtime.js` and 2 lines in `web/src/game/cities.js` | A place for a city's own running code (meshes, games), kept apart from the files the node.js tests load. | In the foundation. This branch adds the one line that lists Las Vegas there. |
+| 7.3 | `web/src/game/humanroster.js` | The table of who walks where can be added to by a city. | In the foundation. |
+| 7.4 | Tests added (the city's own) | `web/test/lasvegas_casino.mjs`, `web/test/lasvegas_shots.mjs` | - |
+| 7.5 | Taxi colours | Read by the game itself from the city's `colors.taxis`. | In the foundation; the city's own workaround was removed. |
 
 ## 8.0 Sizes, timings and test results
 
@@ -194,7 +197,7 @@ All four are invented. Homes and haunts are found by the game's rules; the chara
 
 | # | Test | Result |
 |---|------|--------|
-| 8.3.1 | `cities.test.mjs` (plan) | New York passes. Las Vegas passes every check but one: the shared test asks for at least 100 square km and this city is 32 by the owner's choice. The foundation session has been told. `(Needs Discussion)` |
+| 8.3.1 | `cities.test.mjs` (plan) | Passed for New York and Las Vegas (the shared test now accepts a small city; Las Vegas states a minimum of 25 square km) |
 | 8.3.2 | `city_boot.mjs` Las Vegas | Passed |
 | 8.3.3 | `city_tour.mjs` Las Vegas | Passed: 3,259 m driven through five districts, ground under the car all the way, no holes |
 | 8.3.4 | `city_places.mjs` Las Vegas | Passed: hospital, police, gun shop, garage, taxi rank, bank, store, safehouse and flight point found and reachable; the four present; Flights on the phone |
@@ -223,10 +226,9 @@ In `web/test/shots/r21/lasvegas/` (about 60): the Strip by day, at dusk and at n
 |---|----------|------|
 | 10.1 | Map size: 32 square km against "about 20". Shrinking it would cut off either the airport terminal's roads or the west side of the freeway. | (Needs Discussion) |
 | 10.2 | Fremont Street: add it as a second, separate piece of map, or grow this one to about 46 square km? | (Needs Discussion) |
-| 10.3 | The shared plan test's 100 square km minimum fails for this city by design; the foundation should allow a smaller city. | (Needs Discussion) |
-| 10.4 | The freeway ends at the map's edge; the belt's own roads join the city at only three places. A rule for carrying a freeway on into the belt belongs in the shared world code. | (Needs Discussion) |
-| 10.5 | The map screen's credit line says "Miami map data" in every city (shared text). | (Needs Discussion) |
-| 10.6 | Voices: the four use the game's four voice pitches (which suit them); a city cannot yet set its own. | (Needs Discussion) |
-| 10.7 | Some rule-placed stores take a chain name that is not found in Nevada where the map names none. | (Needs Discussion) |
-| 10.8 | Dust storms and cloudbursts come from the game's own weather rules with this city's dry air; there is no separate setting for how often. | (Needs Discussion) |
-| 10.9 | Casino winnings are unlimited apart from the stakes offered. Should there be a table limit per day? | (Needs Discussion) |
+| 10.3 | The freeway ends at the map's edge; the belt's own roads join the city at only three places. A rule for carrying a freeway on into the belt belongs in the shared world code. | (Needs Discussion) |
+| 10.4 | The map screen's credit line says "Miami map data" in every city (shared text). | (Needs Discussion) |
+| 10.5 | Voices: the four use the game's four voice pitches (which suit them); a city cannot yet set its own. | (Needs Discussion) |
+| 10.6 | Some rule-placed stores take a chain name that is not found in Nevada where the map names none. | (Needs Discussion) |
+| 10.7 | Dust storms and cloudbursts come from the game's own weather rules with this city's dry air; there is no separate setting for how often. | (Needs Discussion) |
+| 10.8 | Casino winnings are unlimited apart from the stakes offered. Should there be a table limit per day? | (Needs Discussion) |

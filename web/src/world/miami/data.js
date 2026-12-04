@@ -16,6 +16,9 @@ let bytes = null, tried = false;
 
 export async function preloadMiami() {
     if (bytes || typeof document === 'undefined') return;
+    // (round 21: the other cities' data blocks are text this page will never read: out of the document, so they cost
+    // no memory while another city is played; a flight loads the page again, with all of them)
+    try { for (const o of document.querySelectorAll('script[id^="nh-city-"]')) if (o.id !== ELEMENT) o.remove(); if (ELEMENT !== 'nh-miami') { const m = document.getElementById('nh-miami'); if (m) m.remove(); } } catch (e) { /* they stay */ }
     const el = document.getElementById(ELEMENT);
     if (!el) { tried = true; return; }
     try {

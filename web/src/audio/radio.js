@@ -26,6 +26,7 @@ import { sharedImpulse, makeNoise, rng32 } from './dsp.js';
 import { Band, SONG_STATIONS } from './songs.js';
 import { MyMusic } from './mymusic.js';
 import { MINI } from '../core/edition.js';
+import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
 
 const LOOKAHEAD = 0.8;        // seconds of the song scheduled ahead of the clock (see sequence)
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
@@ -69,6 +70,12 @@ export const STATIONS = [
     // on this station: in a car it goes on playing, and tuning away from it pauses the link
     { id: 'link', name: 'Link', label: 'A pasted link', link: true, bpm: 120, seed: 2, level: 1, dj: [], titles: [] },
 ];
+// (round 21) a city's own lines for the hosts (data/cities/<id>.js `radio`: by station id or name, and `all` for every station)
+if (CITYMAP && CITY_DEF.radio) for (const st of STATIONS) {
+    if (st.mine || st.link || !st.dj) continue;
+    const add = [...(CITY_DEF.radio[st.id] || CITY_DEF.radio[st.name] || []), ...(CITY_DEF.radio.all || [])];
+    if (add.length) st.dj = st.dj.concat(add);
+}
 // the station of the player's own songs (its index is 12, after the made-up stations)
 export const MY_STATION = STATIONS.findIndex((s) => s.mine);
 // the station of a pasted link (the last one)

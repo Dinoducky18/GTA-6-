@@ -24,7 +24,6 @@ import { STARTING } from '../../../game/styledata.js';
 import { PED, DRIVER, COP, SHOP, VENUE } from '../../../game/dialogue_npc.js';
 import { STATIONS } from '../../../audio/radio.js';
 import { SONG_STATIONS } from '../../../audio/songs.js';
-import { PROFILES } from '../../../vehicles/carprofiles.js';
 import { DISTRICTS } from '../../plan.js';
 import def from '../../../data/cities/lasvegas.js';
 
@@ -138,12 +137,7 @@ if (HERE) {
     Object.assign(PLACE, LV_PLACE);
     // the four: each takes the figure of the game's character in the same position (the game knows them by those ids)
     // (what each has on at the start, from the game's own wardrobe: game/styledata.js)
-    const WEAR = [
-        { top: 'tee_orange', legs: 'jeans_blue', shoes: 'boots_tan', hat: 'cap_white' },
-        { top: 'velvet_burgundy', legs: 'trousers_black', shoes: 'oxfords_black' },
-        { top: 'long_olive', legs: 'work_tan', shoes: 'boots_brown' },
-        { top: 'shirt_white', legs: 'trousers_black', shoes: 'patent_black', glasses: 'specs_plain' },
-    ];
+    const WEAR = (def.cast || []).map((c) => (c.person && c.person.wear) || {});
     WEAR.forEach((w, i) => { if (STARTING[i]) Object.assign(STARTING[i], { hat: null, glasses: null, bag: null, mask: null, gloves: null }, w); });
     const SLOTS = ['mara', 'dez', 'lena', 'tomas'], KEYS = ['Mara', 'Dez', 'Lena', 'Tomas'];
     (def.cast || []).forEach((c, i) => {
@@ -180,13 +174,7 @@ export function installPeople(game) {
         const keep = st.dj.filter((l) => !NOT_HERE.test(l));
         st.dj.length = 0; st.dj.push(...keep, ...mine);
     }
-    // taxis in several bright colours: each taxi that is made takes the next
-    const cols = ((def.colors && def.colors.taxis) || []).map((c) => parseInt(String(c).slice(1), 16)).filter((n) => n === n);
-    if (cols.length) {
-        let k = 0;
-        for (const kind of ['taxi', 'taxicv']) { const p = PROFILES[kind]; if (p) Object.defineProperty(p, 'livery', { configurable: true, enumerable: true, get: () => cols[Math.floor(k++ / 2) % cols.length] }); }
-    }
-    // a new game's first car is the first of the four's own (the game's default is the Miami driver's)
+    // (taxis in several bright colours: the game reads data/cities/lasvegas.js colors.taxis itself, vehicles/carinst.js)
     // (the game clears its car when a new game starts and then takes its own default: here "no car" means hers)
     if (def.cast && def.cast[0] && def.cast[0].car) {
         let cfg = game.carConfig || null; const own = () => ({ ...def.cast[0].car, tune: {} });

@@ -381,8 +381,8 @@ export function populate(plan, seed, opts = {}) {
         else if (ds.kind === 'quarry') place('works', QUARRY.x - QUARRY.r - 120, QUARRY.z + 60, k);
         else if (ds.kind === 'blocks') place('watertower', sx, sz, k);
     }
-    place('lighthouse', DISTRICTS[D.NORTHSHORE].seed[0] - 1500, DISTRICTS[D.NORTHSHORE].seed[1] - 300, (r) => r.kind === 'suburb');
-    place('boathouse', HARLOW_LAKE.x - 60, HARLOW_LAKE.z + HARLOW_LAKE.r + 90, (r) => r.kind === 'farm');
+    if (!CITYMAP) place('lighthouse', DISTRICTS[D.NORTHSHORE].seed[0] - 1500, DISTRICTS[D.NORTHSHORE].seed[1] - 300, (r) => r.kind === 'suburb');
+    if (!CITYMAP) place('boathouse', HARLOW_LAKE.x - 60, HARLOW_LAKE.z + HARLOW_LAKE.r + 90, (r) => r.kind === 'farm');
     // (and those of world/districts/: the stadium, malls, hospitals, the airstrip...)
     let dist = null;
     // strip malls and petrol stations stand at corners where main roads cross
@@ -422,7 +422,9 @@ export function populate(plan, seed, opts = {}) {
     if (CITYMAP) for (const L of CITY_DEF.landmarks || []) {
         const fn = CITY_WORLD.landmarks[L.build]; if (!fn) continue;
         const [x, z] = regionToGame(L.lat, L.lon), y = H(x, z);
-        try { fn({ G, x, z, y, yaw: L.yaw || 0, def: L }); C.landmarks[L.id || L.build] = { x, z, y, name: L.name, city: true }; }
+        // (kept apart from the Miami land's own landmarks, C.landmarks.tower and the like, which world/landmarks.js builds by name:
+        // a city's are C.cityLandmarks[id], and C.landmarks['city_' + id] for rules that ask for a landmark)
+        try { fn({ G, x, z, y, yaw: L.yaw || 0, def: L }); const rec = { x, z, y, name: L.name, city: true }; (C.cityLandmarks || (C.cityLandmarks = {}))[L.id || L.build] = rec; C.landmarks['city_' + (L.id || L.build)] = rec; }
         catch (e) { console.warn(`landmark ${L.name || L.build}: ${e && e.message}`); }
     }
 

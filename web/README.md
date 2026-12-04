@@ -4276,6 +4276,10 @@ node web/test/shots.mjs --prefix after      # fixed cameras in every district, b
 node web/test/counties.mjs --quality low    # the three counties: load time, heap, draw calls per view; --drive tour, --dd 300,1000,6000
 node web/test/miami.mjs --quality low       # the Miami quarter: checks in node.js, the GPS drive Brickell -> Ocean Drive, pictures; --node 1 for the checks alone
 node web/tools/miami/convert.mjs            # the Miami map data again from the cached OpenStreetMap tiles (fetch_osm.mjs fetches them)
+node web/tools/city/fetch.mjs --city newyork        # (round 21) another city's OpenStreetMap data into a local cache (not committed); --dem for the ground heights
+node web/tools/city/convert.mjs --city newyork      # that city's map data (web/models/cities/<id>.bin.gz); docs/ADDING-A-CITY.md is the whole contract
+node web/test/cities.test.mjs                       # the plan of every ready city, in node.js
+NH_CITY=newyork node web/test/city_boot.mjs         # a city boots; also city_tour (a 3 km drive), city_places, city_travel (flights), city_shots (pictures)
 node web/test/animals.mjs                   # the animals on the lite build: where they are, how they behave, what they cost; --shots 1 for pictures
 xvfb-run -a node web/test/smoke.mjs firefox # Firefox (needs a display for WebGL), shots/firefox/
 ```

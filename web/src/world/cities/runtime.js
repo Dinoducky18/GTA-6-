@@ -3,7 +3,7 @@
 // tests and so cannot import three.js; a city's meshes, moving parts and games live behind this one instead.
 // A city's module exports  default { install(game) }  : called once when the game is installed (game/cities.js
 // installCities); what it returns, if anything, is added to the game's systems and updated every frame.
-// A city that needs none is simply not listed.
+// A city that has one adds its import line and its entry here (one line each; a city that needs none is not listed).
 import { CITY } from '../../core/city.js';
 import lasvegas from './lasvegas/runtime.js';
 
