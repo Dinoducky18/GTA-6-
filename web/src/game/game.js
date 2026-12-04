@@ -95,6 +95,7 @@ import { installStory } from './story/index.js'; // WAVE C STORY: chapters after
 import { miniOff, MINI } from '../core/edition.js';
 import { installMiniEdge } from './miniedge.js';
 import { installCities } from './cities.js';
+import { installPlay22 } from './r22play.js';      // (round 22) city stories, travel, city collectables and activities
 import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
 import { animLod } from '../core/animlod.js';        // ROUND 16: animation level of detail by distance    // sbs-mini: the systems the Mini edition leaves out (core/edition.js)
 
@@ -387,6 +388,7 @@ export class Game {
         if (!MINI) installHdActivities(this);   // sbs-hd-activities: courier, street-racing ladder, job summaries, Performance tab and nitrous, rent and inspections (hdact/; not in Mini)
         if (!MINI) installAchieve(this);     // SBS r14 ACHIEVEMENTS: statistics, achievements, their screens (achieve.js; after everything it reads; not in Mini)
         installCities(this);                 // (round 21) the cities: the title screen's chooser, the Flights app, the flight points (cities.js)
+        if (!MINI) installPlay22(this);      // (round 22) a story in each new city, the wallet and the flight scenes, city collectables and activities (r22play.js)
         if (MINI) installMiniEdge(this);    // sbs-mini: the edge of the island's sea (miniedge.js)
         // (round 15, the Mini edition: no police helicopter, one fixed midday, the page marked for its CSS (no big map))
         if (MINI) { if (this.crimes && this.crimes.response) this.crimes.response.setHelicopter('off'); this.hour = 13; document.body.classList.add('mini');
