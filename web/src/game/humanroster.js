@@ -221,7 +221,7 @@ export function rosterLook(idOrEntry) {
 
 // Who is about, by role and place. where: a district class or '' ('downtown', 'harbor',
 // 'industry', 'airfield', 'beach', 'hills', 'old', 'forest'); rnd: a random function.
-const PLACE = {
+export const PLACE = {      // (exported, round 21: a city adds its own kinds of place, world/cities/<id>/)
     downtown: { office: 6, street: 3, nightlife: 0.8, student: 1.5, tourist: 1.5, shop: 1, pensioner: 0.8, jogger: 0.6, biker: 0.3 },
     harbor: { builder: 3, mechanic: 2, street: 2, office: 0.5, biker: 0.6, tourist: 0.4 },
     industry: { builder: 3, mechanic: 3, street: 1.5, biker: 0.8 },

@@ -1,0 +1,11 @@
+// Each city's own running pieces (round 21): world/cities/<id>/runtime.js, for a city that has one. This is the
+// browser-side twin of world/cities/index.js: that file (and everything it imports) must load in node.js for the
+// tests and so cannot import three.js; a city's meshes, moving parts and games live behind this one instead.
+// A city's module exports  default { install(game) }  : called once when the game is installed (game/cities.js
+// installCities); what it returns, if anything, is added to the game's systems and updated every frame.
+// A city that needs none is simply not listed.
+import { CITY } from '../../core/city.js';
+import lasvegas from './lasvegas/runtime.js';
+
+const ALL = { lasvegas };
+export const CITY_RUNTIME = ALL[CITY] || null;

@@ -45,16 +45,16 @@ export default {
     // belt ends in bare mountains all round
     belt: {
         depth: 1900,
-        n: { name: 'North Desert', kind: 'farm', color: '#c8a878', landmark: 'the open desert', county: 2, desert: true },
-        e: { name: 'East Desert', kind: 'farm', color: '#c4a070', landmark: 'the open desert', county: 2, desert: true },
-        s: { name: 'South Desert', kind: 'farm', color: '#cca870', landmark: 'the open desert', county: 2, desert: true },
-        w: { name: 'Red Rock Desert', kind: 'farm', color: '#c89868', landmark: 'the open desert', county: 2, desert: true },
+        n: { name: 'North Desert', kind: 'forest', color: '#c8a878', landmark: 'the open desert', county: 2, desert: true },
+        e: { name: 'East Desert', kind: 'forest', color: '#c4a070', landmark: 'the open desert', county: 2, desert: true },
+        s: { name: 'South Desert', kind: 'forest', color: '#cca870', landmark: 'the open desert', county: 2, desert: true },
+        w: { name: 'Red Rock Desert', kind: 'forest', color: '#c89868', landmark: 'the open desert', county: 2, desert: true },
         rim: 'mountains',
     },
     waters: [{ name: 'the fountain lake', lat: 36.1131, lon: -115.1739 }],
     police: 'Las Vegas Metropolitan Police',
     // trees and ground: desert. Palms where they are planted, the rest cactus and Joshua trees (the city's own module)
-    biome: { trees: 'desert', ground: 'desert', beyond: 'mountains' },
+    biome: { trees: 'desert', ground: 'desert', beyond: 'mountains', treeMap: { BROAD: 'CACTUS', PINE: 'CACTUS', CYPRESS: 'CYPRESS', MANGROVE: 'CACTUS', BALDCYPRESS: 'CACTUS', LIVEOAK: 'PALM', SABAL: 'PALM' } },
     // very hot and dry; dust storms; a rare cloudburst with flash floods; no hurricanes, no snow
     weather: { climate: 'desert', tmeanYear: 21, tswing: 13, snow: false, hurricanes: false, dust: true, cloudburst: true },
     // street-name signs, taxis (several bright colours: the first is the default), police cars black and white
@@ -63,7 +63,32 @@ export default {
     flights: [{ name: 'Harry Reid International, Terminal 1', lat: 36.0852, lon: -115.1512 }],
     // a new game starts on the Strip, by the fountain lake
     start: { lat: 36.1118, lon: -115.1726 },
-    landmarks: [],
+    // landmark hooks: world/cities/lasvegas/ builds each as an original model at its real place. `clear`: the map's
+    // own building(s) on the plot are left out (true: the one the hook stands in; a number: within that many metres).
+    // `face: 'road'`: turned to the nearest street and set back from it. yaw: which way its front looks
+    // (1.5708 east, -1.5708 west, 0 south, 3.1416 north).
+    landmarks: [
+        { id: 'lv_pyramid', name: 'The pyramid (Luxor)', lat: 36.09554, lon: -115.17590, build: 'pyramid', yaw: 1.5708, clear: true },
+        { id: 'lv_castle', name: 'The castle (Excalibur)', lat: 36.0986, lon: -115.1750, build: 'castle', yaw: 1.5708, clear: 75 },
+        { id: 'lv_skyline', name: 'The little skyline and its coaster (New York-New York)', lat: 36.10200, lon: -115.17440, build: 'skyline', yaw: 1.5708, clear: true },
+        { id: 'lv_fountains', name: 'The fountain lake (Bellagio)', lat: 36.11313, lon: -115.17292, build: 'fountains', yaw: 1.5708 },
+        { id: 'lv_irontower', name: 'The iron tower (Paris)', lat: 36.11243, lon: -115.17216, build: 'irontower', yaw: -1.5708, clear: true },
+        { id: 'lv_palace', name: 'The Roman palace (Caesars Palace)', lat: 36.1166, lon: -115.1737, build: 'palace', yaw: 1.5708, clear: 45 },
+        { id: 'lv_wheel', name: 'The big wheel (High Roller)', lat: 36.11754, lon: -115.16816, build: 'wheel', yaw: -1.5708, clear: 40 },
+        { id: 'lv_volcano', name: 'The volcano (The Mirage)', lat: 36.1213, lon: -115.1731, build: 'volcano', yaw: 1.5708, clear: 50 },
+        { id: 'lv_canal', name: 'The canal and the bell tower (The Venetian)', lat: 36.1211, lon: -115.1715, build: 'canal', yaw: -1.5708, clear: 60 },
+        { id: 'lv_sphere', name: 'The Sphere', lat: 36.12124, lon: -115.16210, build: 'sphere', yaw: -1.5708, clear: true },
+        { id: 'lv_tower', name: 'The tall tower (The Strat)', lat: 36.14742, lon: -115.15550, build: 'tower', yaw: 1.5708, clear: true },
+        { id: 'lv_welcome', name: 'The welcome sign', lat: 36.08206, lon: -115.17277, build: 'welcome', kerb: 9, face: 'along' },
+        { id: 'lv_chapel1', name: 'Chapel of the Bells', lat: 36.14515, lon: -115.15602, build: 'chapel', face: 'road', setback: 17, clear: 14, sign: 'Chapel of the Bells' },
+        { id: 'lv_chapel2', name: 'Little Vegas Chapel', lat: 36.14571, lon: -115.15583, build: 'chapel', face: 'road', setback: 17, clear: 14, sign: 'Little Vegas Chapel' },
+        { id: 'lv_chapel3', name: 'The little chapel by the sign', lat: 36.0850, lon: -115.1722, build: 'chapel', face: 'road', setback: 17, clear: 14, sign: 'Wedding Chapel' },
+        { id: 'lv_pawn1', name: 'Gateway Pawn', lat: 36.1489, lon: -115.1541, build: 'pawn', face: 'road', setback: 16, clear: 16, sign: 'GOLD · GUITARS · LOANS' },
+        { id: 'lv_pawn2', name: 'Boulevard Pawn', lat: 36.1440, lon: -115.1566, build: 'pawn', face: 'road', setback: 16, clear: 16, sign: 'JEWELLERY · TOOLS · CASH' },
+        // by rule, not by place: the sign towers along Las Vegas Boulevard, and the desert round the city
+        { id: 'lv_stripsigns', name: 'The Strip', lat: 36.1100, lon: -115.1727, build: 'stripsigns' },
+        { id: 'lv_desert', name: 'The desert', lat: 36.1150, lon: -115.1670, build: 'desert' },
+    ],
     // the four people of Las Vegas (the shape of game/roster.js CAST; the order is the game's: a driver, a strong
     // man, a shot, a quiet hand; the first and third are women, the second and fourth men: the voices follow).
     // All four are invented for this game: no real person's name or likeness.
