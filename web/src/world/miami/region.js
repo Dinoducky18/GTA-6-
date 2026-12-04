@@ -356,6 +356,108 @@ export class MiamiRegion {
         }
     }
 
+    // (round 22, a city) A tunnel under the water that the map cuts off (at the area's edge, or where the map's own way
+    // stops at a border in mid-river) is carried on under the water outside the map. The tubes that stop close together
+    // are one tunnel: they meet at a point 60 m further out, and from there one two-way tube runs on
+    //   - to the nearest street of the belt on land within 3 km (the last 110 m climb to it in the open), or
+    //   - where there is no land that way, to the nearest other cut-off tunnel (out past the map's edge, along it, and in
+    //     again: New York's two tunnels to New Jersey are joined under the Hudson).
+    // The pieces are tunnels like the map's own (plan edges with `tube`): a floor 6.2 m under the river's bed, a lid.
+    cityTubes(plan, ROAD, ROAD_BY_ID) {
+        this.tubeLinks = [];
+        const base = this.nodeBase ?? 0;
+        const cuts = plan.nodes.filter((n) => n.tubeCut && n.edges.length === 1);
+        if (!cuts.length) return;
+        const X0 = this.x0, Z0 = this.z0, X1 = X0 + this.w, Z1 = Z0 + this.h, DEPTH = 6.2;
+        const node = (x, z, lift, ref) => {
+            const gy = plan.heightRaw(x, z);
+            const n = { id: plan.nodes.length, gi: 960, gj: 900 + (plan.nodes.length % 90), x, z, y: gy + lift, gy, lift, edges: [], arms: [-1, -1, -1, -1], junction: false, signal: false, district: ref.district, miami: true, causewayNode: true };
+            plan.nodes.push(n); return n;
+        };
+        const edge = (A, B, o) => {
+            const sa = A.arms.indexOf(-1), sb = B.arms.indexOf(-1); if (sa < 0 || sb < 0) return null;
+            const id = plan.edges.length, cls = o.fw ? ROAD.RURAL.id : ROAD.RURAL.id;
+            const e = { id, a: A.id, b: B.id, cls, ew: false, len: Math.max(1, Math.hypot(B.x - A.x, B.z - A.z)), district: A.district, miami: true, name: o.name, lanes: 2, oneway: o.fw ? 1 : 0, overWater: false, causeway: false, tunnel: true, tube: !o.open, cut: true };
+            if (o.fw) { e.fw = true; e.ramp = true; e.hw = FW_W(e) / 2; e.off = 1.75; }
+            plan.edges.push(e); A.edges.push(id); B.edges.push(id); A.arms[sa] = id; B.arms[sb] = id;
+            return e;
+        };
+        // a tube from A to (x, z) in pieces of at most 60 m; returns the last point made (liftAt: the lift at d metres before the end)
+        const run = (A, x, z, name, liftAt, last) => {
+            const len = Math.hypot(x - A.x, z - A.z), m = Math.max(1, Math.ceil(len / 60));
+            let prev = A;
+            for (let k = 1; k <= m; k++) {
+                const t = k / m, d = len * (1 - t);
+                const n = k === m && last ? last : node(A.x + (x - A.x) * t, A.z + (z - A.z) * t, liftAt(d), A);
+                edge(prev, n, { name, open: liftAt(d) > -2.2 && liftAt(len * (1 - (k - 1) / m)) > -4.5 });
+                prev = n;
+            }
+            return prev;
+        };
+        // the tubes that stop close together are one tunnel
+        const groups = [];
+        for (const c of cuts) { let g = groups.find((q) => Math.hypot(q.x - c.x, q.z - c.z) < 160); if (!g) groups.push(g = { list: [], x: c.x, z: c.z }); g.list.push(c); g.x = g.list.reduce((a, n) => a + n.x, 0) / g.list.length; g.z = g.list.reduce((a, n) => a + n.z, 0) / g.list.length; }
+        for (const g of groups) {
+            // which way it was going: the mean direction of its tubes at their ends, away from the land
+            let ox = 0, oz = 0;
+            for (const c of g.list) { const e = plan.edges[c.edges[0]], o = plan.nodes[e.a === c.id ? e.b : e.a], l = Math.hypot(c.x - o.x, c.z - o.z) || 1; ox += (c.x - o.x) / l; oz += (c.z - o.z) / l; }
+            const ol = Math.hypot(ox, oz) || 1; ox /= ol; oz /= ol;
+            g.name = plan.edges[g.list[0].edges[0]].name || 'Tunnel';
+            g.m = node(g.x + ox * 60, g.z + oz * 60, -DEPTH, g.list[0]);
+            let far = 60;
+            for (const c of g.list) {
+                // (a meeting point takes three tubes; a tunnel of more has a second one 30 m further out)
+                if (g.m.arms.filter((v) => v >= 0).length >= 3) { far += 30; const nx = node(g.x + ox * far, g.z + oz * far, -DEPTH, g.list[0]); edge(g.m, nx, { name: g.name }); g.m = nx; }
+                const e = plan.edges[c.edges[0]]; if (e.b === c.id) edge(c, g.m, { name: g.name, fw: true }); else edge(g.m, c, { name: g.name, fw: true });
+            }
+            g.ox = ox; g.oz = oz;
+            // the nearest street of the belt on land, ahead rather than behind
+            let best = null, bd = 3000;
+            for (let k = 0; k < base; k++) {
+                const n = plan.nodes[k];
+                if (n.x > X0 && n.x < X1 && n.z > Z0 && n.z < Z1) continue;
+                if (n.arms.indexOf(-1) < 0 || n.bridge || n.y < 2) continue;
+                const dx = n.x - g.m.x, dz = n.z - g.m.z, d = Math.hypot(dx, dz), fwd = (dx * ox + dz * oz) / (d || 1);
+                if (fwd < 0.3) continue;
+                const sc = d * (1.6 - 0.6 * fwd);
+                if (sc < bd && this.sdf(Math.max(6, Math.min(this.w - 6, n.x - X0)), Math.max(6, Math.min(this.h - 6, n.z - Z0))) > 30) { bd = sc; best = n; }
+            }
+            g.land = best;
+        }
+        const fix = (h) => {
+            // (a lattice street's end: its junction box and lights again, with the new arm)
+            const deg = h.edges.length;
+            const straight = deg === 2 && ((h.arms[0] >= 0 && h.arms[2] >= 0) || (h.arms[1] >= 0 && h.arms[3] >= 0));
+            h.junction = !(straight && plan.edges[h.edges[0]].cls === plan.edges[h.edges[1]].cls);
+            let wx = 0, wz = 0;
+            for (let k = 0; k < 4; k++) { const ei = h.arms[k]; if (ei < 0) continue; const w = ROAD_BY_ID[plan.edges[ei].cls].width; if (k === 0 || k === 2) wx = Math.max(wx, w); else wz = Math.max(wz, w); }
+            h.hx = h.junction ? wx / 2 : 0; h.hz = h.junction ? wz / 2 : 0; h.dead = false;
+        };
+        const deep = () => -DEPTH;
+        for (const g of groups) {
+            if (!g.land) continue;
+            const T = g.land;
+            run(g.m, T.x, T.z, g.name, (d) => -DEPTH * sstep(0, 110, d), T);
+            fix(T);
+            this.tubeLinks.push({ name: g.name, kind: 'land', from: { x: g.m.x, z: g.m.z }, to: { x: T.x, z: T.z, node: T.id }, len: Math.round(Math.hypot(T.x - g.m.x, T.z - g.m.z)) });
+            g.done = true;
+        }
+        // no land that way: joined to the nearest other tunnel that has none either
+        const out = (g) => { const dl = g.m.x - X0, dr = X1 - g.m.x, dt = g.m.z - Z0, db = Z1 - g.m.z, m = Math.min(dl, dr, dt, db); return m === dl ? [X0 - 220, g.m.z] : m === dr ? [X1 + 220, g.m.z] : m === dt ? [g.m.x, Z0 - 220] : [g.m.x, Z1 + 220]; };
+        for (const g of groups) {
+            if (g.done) continue;
+            let o = null, od = 1e9;
+            for (const q of groups) { if (q === g || q.done) continue; const d = Math.hypot(q.m.x - g.m.x, q.m.z - g.m.z); if (d < od) { od = d; o = q; } }
+            if (!o) { this.tubeLinks.push({ name: g.name, kind: 'none', from: { x: g.m.x, z: g.m.z } }); continue; }
+            const a = out(g), b = out(o);
+            let p = run(g.m, a[0], a[1], g.name, deep, null);
+            p = run(p, b[0], b[1], g.name, deep, null);
+            run(p, o.m.x, o.m.z, o.name, deep, o.m);
+            g.done = o.done = true;
+            this.tubeLinks.push({ name: g.name, kind: 'joined', with: o.name, from: { x: g.m.x, z: g.m.z }, to: { x: o.m.x, z: o.m.z }, len: Math.round(Math.hypot(a[0] - g.m.x, a[1] - g.m.z) + Math.hypot(b[0] - a[0], b[1] - a[1]) + Math.hypot(o.m.x - b[0], o.m.z - b[1])) });
+        }
+    }
+
     // ------------------------------------------------------------------ streets
     appendRoads(plan, ROAD, ROAD_BY_ID, D, DISTRICTS) {
         const { nodes: DN, edges: DE } = this.data;
@@ -372,11 +474,13 @@ export class MiamiRegion {
             const n = { id, gi: 1000 + (i % 4096), gj: 1000 + Math.floor(i / 4096), x, z, y: Math.max(sum / 9, 2.2), edges: [], arms: [-1, -1, -1, -1], junction: false, signal: false, osmSignal: !!(DN.f[i] & 1), district: d === D.SEA ? MIAMI_D0 : d, miami: true };
             // (round 22) a road point on another level: lifted above the ground (a deck, an embankment) or sunk below it
             // (a cutting, a tunnel: below the natural ground, the river's bed under the water). gy: the ground as it was.
-            if (LIFT) { const L = LIFT[i]; if (L) { n.gy = sum / 9; n.lift = L; n.y = L > 0 ? n.y + L : Math.min(n.y, sum / 9) + L; } if (DN.f[i] & 2) n.tubeCut = true; }
+            if (LIFT) { const L = LIFT[i]; if (L) { n.gy = sum / 9; n.lift = L; n.y = L > 0 ? n.y + L : Math.min(n.y, sum / 9) + L; } if (DN.f[i] & 2) n.tubeCut = true; if (DN.f[i] & 4) n.fwEnd = true; }
             nodes.push(n);
         }
         const strs = this.data.strs;
-        for (let k = 0; k < DE.n; k++) {
+        // (round 22: the streets first, then the freeways' pieces, which take whatever side is left where they need one)
+        for (let pass = 0; pass < (LIFT ? 2 : 1); pass++) for (let k = 0; k < DE.n; k++) {
+            if (LIFT && !!(DE.fl[k] & 64) !== (pass === 1)) continue;
             let A = nodes[DE.a[k]], B = nodes[DE.b[k]];
             const fl = DE.fl[k], ew = !!(fl & 16);
             let armA = ew ? 1 : 2, armB = ew ? 3 : 0;
@@ -399,7 +503,6 @@ export class MiamiRegion {
             if (CITYMAP && LIFT) {
                 if (fl & 128) { e.span = true; e.bridge = true; e.deckW = fw ? FW_W(e) + 1.2 : ROAD_BY_ID[e.cls].width + 2 * ROAD_BY_ID[e.cls].walk + 0.8; }
                 if ((fl & 32) && !(fl & 8)) { e.tube = true; e.span = false; e.bridge = false; }      // (a tunnel is never carried: its floor is the ground)
-                if (Math.min(A.lift || 0, B.lift || 0) < -0.5) e.cut = true;
             }
             edges.push(e);
             A.edges.push(id); B.edges.push(id);
@@ -427,18 +530,60 @@ export class MiamiRegion {
         }
         // (round 22) on hilly ground a carried piece can come out steeper than a road should be (its ends stand on ground
         // of different heights): the lower end is raised (a deck can always be higher)
-        if (CITYMAP && LIFT) for (let pass = 0; pass < 24; pass++) {
+        // (round 22) a carried piece that the levels left below the ground (a street's bridge over a cutting whose ends dip
+        // with the roads beside it): the ground is dug down to it where it is not over the cutting (world/plan.js carveRoads)
+        if (CITYMAP && LIFT) for (const e of edges) if (e.span && Math.min(nodes[e.a - base].lift || 0, nodes[e.b - base].lift || 0) < -0.3) e.sunk = true;
+        for (const e of edges) if (CITYMAP && LIFT) e.cut = !e.span && Math.min(nodes[e.a - base].lift || 0, nodes[e.b - base].lift || 0) < -0.5;
+        let enforce = null;
+        // (round 22) and where two roads cross on two levels the ground they stand on can differ by more than the map's
+        // levels allow for: the upper one is raised until 5 m lie between them (the lower one sunk, if it is the one in a cutting)
+        if (CITYMAP && LIFT) {
+            const GS = 64, grid = new Map(), key = (i, j) => (j + 2000) * 8000 + i + 2000;
+            const P2 = (e) => { const A = nodes[e.a - base], B = nodes[e.b - base]; return [A.x, A.z, B.x, B.z]; };
+            for (const e of edges) { e.len = Math.max(1, e.len); const [ax, az, bx, bz] = P2(e); for (let i = Math.floor(Math.min(ax, bx) / GS); i <= Math.floor(Math.max(ax, bx) / GS); i++) for (let j = Math.floor(Math.min(az, bz) / GS); j <= Math.floor(Math.max(az, bz) / GS); j++) { const k = key(i, j); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(e); } }
+            const EH = (e, t) => { const A = nodes[e.a - base], B = nodes[e.b - base], s = t * t * (3 - 2 * t); return A.y + (B.y - A.y) * (t + (s - t) * 0.5); };
+            enforce = (last) => {
+            for (let pass = 0; pass < 3; pass++) {
+                let fixed = 0;
+                for (const e of edges) {
+                    if (!e.span && !e.fw && !e.cut) continue;
+                    const [ax, az, bx, bz] = P2(e), rx = bx - ax, rz = bz - az;
+                    for (let i = Math.floor(Math.min(ax, bx) / GS); i <= Math.floor(Math.max(ax, bx) / GS); i++) for (let j = Math.floor(Math.min(az, bz) / GS); j <= Math.floor(Math.max(az, bz) / GS); j++) {
+                        const l = grid.get(key(i, j)); if (!l) continue;
+                        for (const f of l) {
+                            if (f === e || f.a === e.a || f.a === e.b || f.b === e.a || f.b === e.b) continue;
+                            if (f.id < e.id && (f.span || f.fw || f.cut)) continue;      // (each pair once)
+                            const [cx, cz, dx, dz] = P2(f), sx = dx - cx, sz = dz - cz, den = rx * sz - rz * sx;
+                            if (Math.abs(den) < 1e-6) continue;
+                            const t = ((cx - ax) * sz - (cz - az) * sx) / den, u = ((cx - ax) * rz - (cz - az) * rx) / den;
+                            if (t <= 0 || t >= 1 || u <= 0 || u >= 1) continue;
+                            const ye = EH(e, t), yf = EH(f, u), gap = Math.abs(ye - yf);
+                            if (gap >= 5 || (gap < 1.2 && ((e.fw && f.fw) || (e.name && e.name === f.name)))) continue;      // (under 1.2 m: two pieces of one road side by side, not a crossing on two levels)
+                            const U = ye > yf ? e : f, Dn = U === e ? f : e, need = 5 - gap;
+                            const carry = (g) => { if (!g.span && !g.tube) { g.span = g.bridge = true; g.cut = false; g.deckW = g.fw ? FW_W(g) + 1.2 : ROAD_BY_ID[g.cls].width + 2 * ROAD_BY_ID[g.cls].walk + 0.8; } };
+                            if (last ? Dn.span : (U.span || (U.fw && !Dn.cut) || !(Dn.cut || Dn.fw))) { nodes[U.a - base].y += need; nodes[U.b - base].y += need; carry(U); fixed++; }
+                            else { for (const v of [Dn.a, Dn.b]) { const n = nodes[v - base]; if (n.gy === undefined) n.gy = n.y; n.y -= need; n.lift = Math.min(n.lift || 0, -0.6) - need; } if (!Dn.span) Dn.cut = true; carry(U); fixed++; }
+                        }
+                    }
+                }
+                if (!fixed) break;
+            }
+                    };
+        }
+        const limit = () => { for (let pass = 0; pass < 40; pass++) {
             let n = 0;
             for (const e of edges) {
                 if (!e.span) continue;
-                const A = nodes[e.a - base], B = nodes[e.b - base], m = 0.125 * Math.max(8, e.len), d = Math.abs(A.y - B.y);
+                const A = nodes[e.a - base], B = nodes[e.b - base], m = 0.15 * e.len, d = Math.abs(A.y - B.y);
                 if (d <= m) continue;
                 const lo = A.y < B.y ? A : B, hi = lo === A ? B : A;
                 lo.y += d - m;
                 n++;
             }
             if (!n) break;
-        }
+        } };
+        // (last: where the map leaves too little room for both, the lower road dips under the upper one more steeply than a road should)
+        if (CITYMAP && LIFT) { limit(); enforce(false); limit(); }
         // (round 22) a point where only freeway pieces meet is no junction: the two that run straightest through it take
         // the north and south sides, a ramp that leaves or joins the east or west; a point all of whose roads are carried is on a deck
         if (CITYMAP && LIFT) for (const n of nodes) {
@@ -455,7 +600,7 @@ export class MiamiRegion {
             let k = 1; for (let i = 0; i < es.length; i++) { if (i === bi || i === bj) continue; n.arms[k] = es[i].id; k += 2; if (k > 3) break; }
         }
         // (a city: its streets go on into the belt's; Miami: the two causeways to the Keys)
-        if (CITYMAP) this.cityLinks(plan, ROAD, ROAD_BY_ID, plan.gridNode); else this.causeways(plan, ROAD, D);
+        if (CITYMAP) { this.cityLinks(plan, ROAD, ROAD_BY_ID, plan.gridNode); if (LIFT) this.cityTubes(plan, ROAD, ROAD_BY_ID); } else this.causeways(plan, ROAD, D);
         // junctions, their size, signals (as plan.buildRoads does for the lattice)
         const BIG = (cl) => cl === ROAD.AVENUE.id || cl === ROAD.HIGHWAY.id;
         for (let i = base; i < plan.nodes.length; i++) {

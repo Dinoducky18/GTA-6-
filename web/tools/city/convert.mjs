@@ -242,6 +242,7 @@ const FREEWAYS = !!CITYDEF.freeways;
 // tunnel, layer) cross with no junction; every road node gets a lift (metres above or below the ground) so that a
 // crossing has CL metres between the two roads; tunnels (under land or water) are kept, as tubes
 const GRADE = FREEWAYS, CL = 6.2;
+const areaCut = new Set();      // points where the area's edge cuts a road off
 const tubeCut = new Set();      // points where the area's edge cuts a tunnel off under the water (the game carries it on under the belt)
 
 // ------------------------------------------------------------------ streets
@@ -280,10 +281,13 @@ let roads = [];
         for (const ids of runs) {
         if (ids.length < 2) continue;
         if (causeway && ((ids.cutStart && wetAt(ids[0])) || (ids.cutEnd && wetAt(ids[ids.length - 1])))) continue;
+        if (ids.cutStart) areaCut.add(ids[0]); if (ids.cutEnd) areaCut.add(ids[ids.length - 1]);
         if (rtun) { if (ids.cutStart && wetAt(ids[0])) tubeCut.add(ids[0]); if (ids.cutEnd && wetAt(ids[ids.length - 1])) tubeCut.add(ids[ids.length - 1]); }
+        if (rtun && process.env.TUBE_DEBUG) console.log('  tube', w.id, t.name, hw, 'nds', w.nds.length, 'have', wp.ids.length, 'run', ids.length, ids.cutStart, ids.cutEnd, P(ids[0]).map(Math.round), P(ids[ids.length - 1]).map(Math.round), 'oneway', t.oneway, 'layer', t.layer);
         let oneway = t.oneway === 'yes' || t.oneway === '1' || t.oneway === 'true' ? 1 : t.oneway === '-1' ? -1 : 0;
         if (!t.oneway && (hw === 'motorway' || t.junction === 'roundabout')) oneway = 1;
         if (oneway === -1) { ids.reverse(); oneway = 1; }
+        if (fw && !oneway) oneway = 1;      // (a freeway's piece is always one way: a reversible tube, a two-way ramp, runs the way it is drawn)
         for (const id of ids) if (!pos.has(id)) pos.set(id, P(id));
         const lanes = parseInt(t.lanes) || 0;
         roads.push({ id: w.id, hw, rank: RANK[hw], ids, oneway, lanes, name: t.name || t.ref || '', bridge: (t.bridge && t.bridge !== 'no') || causeway, tunnel: !!(t.tunnel && t.tunnel !== 'no'), causeway, gone: false, fw, lvl, tun: GRADE && isTun, rtun, link: hw === 'motorway_link' });
@@ -370,7 +374,7 @@ let roads = [];
         }
     }
     for (const r of roads) if (!r.gone) r.ids = r.ids.map((id) => remap.get(id) ?? id).filter((id, k, a) => k === 0 || id !== a[k - 1]);
-    for (const [a, b] of remap) { if (signalsAt.has(a)) signalsAt.add(b); if (tubeCut.has(a)) tubeCut.add(b); }
+    for (const [a, b] of remap) { if (signalsAt.has(a)) signalsAt.add(b); if (tubeCut.has(a)) tubeCut.add(b); if (areaCut.has(a)) areaCut.add(b); }
     dbg('merge', roads);
     roads = roads.filter((r) => !r.gone && r.ids.length >= 2);
     log(`divided roads joined: ${merged}, nodes moved onto them ${remap.size}`);
@@ -429,7 +433,7 @@ let N = [], E = [];
     const use = new Map();
     for (const r of roads) r.ids.forEach((id, k) => use.set(id, (use.get(id) || 0) + (k === 0 || k === r.ids.length - 1 ? 2 : 1)));
     const nodeOf = new Map();
-    const getNode = (id) => { let k = nodeOf.get(id); if (k === undefined) { k = N.length; nodeOf.set(id, k); const p = pos.get(id); N.push({ x: p[0], z: p[1], signal: signalsAt.has(id), cut: tubeCut.has(id), edges: [] }); } return k; };
+    const getNode = (id) => { let k = nodeOf.get(id); if (k === undefined) { k = N.length; nodeOf.set(id, k); const p = pos.get(id); N.push({ x: p[0], z: p[1], signal: signalsAt.has(id), cut: tubeCut.has(id), acut: areaCut.has(id), edges: [] }); } return k; };
     for (const r of roads) {
         let start = 0;
         for (let k = 1; k < r.ids.length; k++) {
@@ -467,6 +471,13 @@ function relink() {
     for (const e of E) {
         const k = Math.min(e.a, e.b) * 1e7 + Math.max(e.a, e.b);
         const o = seen.get(k);
+        // (round 22: two freeway pieces between the same two points are the two ways of one road: kept apart by a point in the middle of the second, 4 m to its right)
+        if (o && o.r.fw && e.r.fw && o.a === e.a) { e.dead = true; continue; }      // (the same piece twice)
+        if (o && (o.r.fw || e.r.fw)) {
+            const A = N[e.a], B = N[e.b], l = Math.hypot(B.x - A.x, B.z - A.z) || 1, m = N.length;
+            N.push({ x: (A.x + B.x) / 2 - (B.z - A.z) / l * 4, z: (A.z + B.z) / 2 + (B.x - A.x) / l * 4, signal: false, edges: [] });
+            E.push({ ...e, a: m, b: e.b }); e.b = m; continue;
+        }
         if (o) { if (e.r.rank > o.r.rank) { o.r = e.r; } if (o.oneway && (e.oneway || o.a !== e.a)) o.oneway = e.oneway && o.a === e.a ? 1 : 0; e.dead = true; continue; }
         seen.set(k, e);
     }
@@ -513,7 +524,7 @@ relink();
         // (round 22: and a bridge's approach over the land that the area's edge cuts off before it comes down, like the
         // Brooklyn and Manhattan Bridges' in Brooklyn: its last piece comes down to the nearest main road as a plain street)
         const approach = GRADE && !e.r.causeway && !e.r.fw && e.r.lvl > 0;
-        if (!e.r.causeway && !approach) continue;
+        if ((!e.r.causeway && !approach) || e.r.fw) continue;
         const lr = approach ? { ...e.r, lvl: 0, bridge: false, tun: false, tunnel: false, up: false, down: false } : e.r;
         for (const v of [e.a, e.b]) {
             if (deg[v] !== 1) continue;
@@ -555,7 +566,7 @@ function mergeNodes(keep, gone) {
     const k = N[keep], g = N[gone];
     const dk = k.edges.length, dg = g.edges.length;
     if (dk >= 3 && dg >= 3) { k.x = (k.x + g.x) / 2; k.z = (k.z + g.z) / 2; } else if (dg >= 3 && dk < 3) { k.x = g.x; k.z = g.z; }
-    k.signal = k.signal || g.signal; k.cut = k.cut || g.cut; k.fwEnd = k.fwEnd || g.fwEnd;
+    k.signal = k.signal || g.signal; k.cut = k.cut || g.cut; k.fwEnd = k.fwEnd || g.fwEnd; k.acut = k.acut || g.acut;
     for (const e of E) { if (e.a === gone) e.a = keep; if (e.b === gone) e.b = keep; }
     g.dead = true;
 }
@@ -578,35 +589,89 @@ for (let pass = 0; pass < 12; pass++) {
 // (round 22) Freeways: ramps that lead nowhere (the area's edge cut them, or their street was left out) are taken out,
 // and where the area's edge cuts a freeway, the carriageway that leaves the map is joined to the one that comes in
 // (a turn-round at the edge of the map, so that no one-way road ends in a dead end)
+// (and, driving the right way: a piece that nothing leads into, or that leads into nothing. A street, a tunnel's cut end
+// and, for a carriageway, the area's edge are where traffic comes from and goes to)
 const pruneRamps = () => {
     let pruned = 0;
-    for (let pass = 0; pass < 400; pass++) {
+    const atEdge = (n) => n.acut || n.fwEnd || Math.min(n.x, n.z, W - n.x, H - n.z) < 260;
+    for (let pass = 0; pass < 600; pass++) {
         let n = 0;
-        for (const e of E) { if (e.dead || !e.r.fw || !e.r.link) continue; if (N[e.a].edges.length === 1 || N[e.b].edges.length === 1) { e.dead = true; n++; } }
+        const street = new Uint8Array(N.length), inn = new Uint8Array(N.length), out = new Uint8Array(N.length);
+        for (const e of E) { if (e.dead) continue; if (!e.r.fw) { street[e.a] = street[e.b] = 1; } else { out[e.a] = 1; inn[e.b] = 1; if (!e.oneway) { out[e.b] = 1; inn[e.a] = 1; } } }
+        for (const e of E) {
+            if (e.dead || !e.r.fw) continue;
+            const A = N[e.a], B = N[e.b];
+            if (e.r.link && (A.edges.length === 1 || B.edges.length === 1)) { e.dead = true; n++; continue; }
+            if (!e.oneway) continue;
+            const okA = street[e.a] || inn[e.a] || A.cut || (!e.r.link && atEdge(A)), okB = street[e.b] || out[e.b] || B.cut || (!e.r.link && atEdge(B));
+            if (!okA || !okB) { e.dead = true; n++; }
+        }
         if (!n) break; pruned += n; relink();
     }
     return pruned;
 };
 if (GRADE) {
+    // (a tunnel under the water that stops in the water, at the area's edge or where the map's own way ends at a border: the game carries it on)
+    for (const n of N) n.cut = false;
+    for (const e of E) { if (e.dead || !e.r.rtun) continue; for (const v of [e.a, e.b]) if (N[v].edges.length === 1 && !landAt(N[v].x, N[v].z)) N[v].cut = true; }
     const pruned = pruneRamps();
     const ends = [];
     for (let i = 0; i < N.length; i++) {
-        const n = N[i]; if (n.dead || n.edges.length !== 1) continue;
+        const n = N[i]; if (n.dead || n.edges.length !== 1 || n.cut) continue;
         const e = E[n.edges[0]]; if (!e.r.fw || e.r.link || !e.oneway) continue;
-        if (Math.min(n.x, n.z, W - n.x, H - n.z) > 160) continue;
+        if (!n.acut && Math.min(n.x, n.z, W - n.x, H - n.z) > 260) continue;      // (the area's edge cut it off, or it ends at the edge)
         ends.push({ i, out: e.b === i, e, done: false }); n.fwEnd = true;
     }
     let turns = 0;
     for (const o of ends) {
         if (!o.out || o.done) continue;
-        let best = null, bd = 140;
+        let best = null, bd = 450;
         for (const q of ends) { if (q.out || q.done) continue; const d = Math.hypot(N[q.i].x - N[o.i].x, N[q.i].z - N[o.i].z); if (d < bd && d > 1) { bd = d; best = q; } }
         if (!best) continue;
         o.done = best.done = true;
         E.push({ a: o.i, b: best.i, r: { id: -1, hw: 'motorway_link', rank: 4, oneway: 1, lanes: 1, name: o.e.r.name, bridge: false, tunnel: false, causeway: false, fw: true, lvl: 0, tun: false, rtun: false, link: true, turn: true }, oneway: 1 });
         turns++;
     }
-    relink(); classify();
+    relink();
+    // a freeway piece that ends inside the area (the map's road goes on as a kind the game leaves out: a service road, a
+    // bus ramp, a toll plaza) is joined to the nearest street within 120 m by a ramp; one that cannot be is taken out
+    // back to its last junction
+    let joinedIn = 0, cutBackN = 0;
+    {
+        const LINK = (name) => ({ id: -1, hw: 'motorway_link', rank: 4, oneway: 1, lanes: 1, name, bridge: false, tunnel: false, causeway: false, fw: true, lvl: 0, tun: false, rtun: false, link: true });
+        const loose = [];
+        for (let i = 0; i < N.length; i++) { const n = N[i]; if (n.dead || n.edges.length !== 1 || n.cut || n.fwEnd) continue; const e = E[n.edges[0]]; if (e.r.fw) loose.push(i); }
+        for (const v of loose) {
+            const p = N[v], e = E[N[v].edges[0]]; let best = null;
+            for (const f of E) {
+                if (f.dead || f.r.fw || f.r.lvl || f.r.causeway) continue;
+                const A = N[f.a], B = N[f.b];
+                if (Math.min(A.x, B.x) > p.x + 120 || Math.max(A.x, B.x) < p.x - 120 || Math.min(A.z, B.z) > p.z + 120 || Math.max(A.z, B.z) < p.z - 120) continue;
+                const q = G.distToSeg(p.x, p.z, A.x, A.z, B.x, B.z);
+                if (q.d < 120 && q.d > 6 && (!best || q.d < best.q.d)) best = { f, q };
+            }
+            if (!best) continue;
+            const f = best.f; let m;
+            if (Math.hypot(N[f.a].x - best.q.x, N[f.a].z - best.q.z) < 12) m = f.a; else if (Math.hypot(N[f.b].x - best.q.x, N[f.b].z - best.q.z) < 12) m = f.b;
+            else { m = N.length; N.push({ x: best.q.x, z: best.q.z, signal: false, edges: [] }); E.push({ a: f.a, b: m, r: f.r, oneway: f.oneway, cls: f.cls }, { a: m, b: f.b, r: f.r, oneway: f.oneway, cls: f.cls }); f.dead = true; }
+            const out = e.b === v, l = Math.hypot(N[m].x - p.x, N[m].z - p.z), pieces = Math.max(1, Math.ceil(l / 70)), lr = LINK(e.r.name);
+            let prev = v;
+            for (let s2 = 1; s2 <= pieces; s2++) {
+                let nk = m;
+                if (s2 < pieces) { nk = N.length; N.push({ x: p.x + (N[m].x - p.x) * s2 / pieces, z: p.z + (N[m].z - p.z) * s2 / pieces, signal: false, edges: [] }); }
+                E.push(out ? { a: prev, b: nk, r: lr, oneway: 1 } : { a: nk, b: prev, r: lr, oneway: 1 }); prev = nk;
+            }
+            joinedIn++;
+        }
+        relink();
+        for (let pass = 0; pass < 400; pass++) {
+            let n = 0;
+            for (const e of E) { if (e.dead || !e.r.fw) continue; for (const v of [e.a, e.b]) if (N[v].edges.length === 1 && !N[v].cut && !N[v].fwEnd) { e.dead = true; n++; break; } }
+            if (!n) break; cutBackN += n; relink();
+        }
+    }
+    classify();
+    log(`freeways: ${joinedIn} ends inside the area joined to a street, ${cutBackN} pieces that led nowhere taken out`);
     log(`freeways: ${pruned} pieces of ramp that led nowhere taken out, ${turns} turn-rounds at the area's edge (${ends.length} carriageway ends there)`);
 }
 // arms: 0 north (-z), 1 east, 2 south, 3 west; one road to each side
@@ -670,12 +735,13 @@ if (GRADE) {
         };
         let k = pick(S);
         if (k < 0) {
-            let g = null, gd = -2;
+            let g = null, gd = -5;
             for (const i of N[S].edges) {
                 const o = E[i]; if (!o || o.r.fw || o.dead || (o.a !== S && o.b !== S)) continue;
                 const Xn = N[o.a === S ? o.b : o.a], l = Math.hypot(Xn.x - N[S].x, Xn.z - N[S].z) || 1, fl = Math.hypot(N[F].x - N[S].x, N[F].z - N[S].z) || 1;
                 const d = ((Xn.x - N[S].x) * (N[F].x - N[S].x) + (Xn.z - N[S].z) * (N[F].z - N[S].z)) / l / fl;
-                if (l > 30 && d > gd) { gd = d; g = o; }
+                const sc = d + (l > 30 ? 2 : l > 12 ? 0 : -9);      // (a piece long enough to take a new point; a short one if there is no other)
+                if (sc > gd) { gd = sc; g = o; }
             }
             if (!g) { e.dead = true; lost++; continue; }
             const Xi = g.a === S ? g.b : g.a, l = Math.hypot(N[Xi].x - N[S].x, N[Xi].z - N[S].z), t = Math.min(0.5, 26 / l), m = N.length;
@@ -689,7 +755,30 @@ if (GRADE) {
         e.armA = e.a === S ? k : (k + 2) % 4;
     }
     relink();
+    // a point where more than four freeway pieces meet (several splits and joins close together, made one point when
+    // the short pieces were joined): the game's junctions take four; two of the pieces that leave it (or two that
+    // arrive) are moved to a new point 8 m on, joined to the first by a short piece
+    let many = 0;
+    for (let pass = 0; pass < 6; pass++) {
+        let n2 = 0;
+        for (let v = 0, n0 = N.length; v < n0; v++) {
+            const nd = N[v]; if (nd.dead || nd.edges.length <= 4) continue;
+            const es = nd.edges.map((i) => E[i]).filter((e) => e.r.fw), outs = es.filter((e) => e.a === v), ins = es.filter((e) => e.b === v);
+            const mv = (outs.length >= 2 ? outs : ins).slice(0, 2), isOut = outs.length >= 2;
+            if (mv.length < 2) continue;
+            let dx = 0, dz = 0, lmin = 1e9;
+            for (const e of mv) { const o = N[isOut ? e.b : e.a], l = Math.hypot(o.x - nd.x, o.z - nd.z) || 1; dx += (o.x - nd.x) / l; dz += (o.z - nd.z) / l; lmin = Math.min(lmin, l); }
+            const dl = Math.hypot(dx, dz) || 1, d = Math.min(8, lmin * 0.4), m = N.length;
+            N.push({ x: nd.x + dx / dl * d, z: nd.z + dz / dl * d, signal: false, edges: [] });
+            for (const e of mv) { if (isOut) e.a = m; else e.b = m; }
+            const c = isOut ? { a: v, b: m } : { a: m, b: v };
+            E.push({ ...c, r: mv[0].r, oneway: 1, cls: mv[0].cls, armA: 2 });
+            n2++; many++;
+        }
+        relink(); if (!n2) break;
+    }
     const pruned = pruneRamps();
+    log(`freeways: ${many} points of more than four pieces divided`);
     log(`freeways: ${E.filter((e) => e.r.fw).length} pieces; ${splitN} ramps between two junctions given a point, ${moved} ramps joined a street beside a full junction, ${lost + pruned} lost`);
 }
 // shape points that are left with one road on each side and nothing else: keep (they bend
@@ -760,7 +849,7 @@ if (GRADE) {
         tU = U === e ? hit.t : hit.u; tD = U === e ? hit.u : hit.t;
         // (a ramp that runs beside its carriageway can cut across its line just after it leaves it: not a crossing.
         // Two roads joined by less than 130 m of road cannot be a level apart)
-        if (near(U, D, 130)) { touch++; continue; }
+        if (U.r.fw && D.r.fw && near(U, D, 130)) { touch++; continue; }
         if (le === lf) U.bump = true;
         X.push({ U, D, tU, tD, dip: false });
     }
