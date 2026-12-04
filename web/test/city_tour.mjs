@@ -1,7 +1,8 @@
 // A drive through a city (round 21): about 3 km along its streets from where a new game starts.
 //   NH_HTML=web/dist/SBS-SandboxSimulator-lite.html NH_CITY=newyork node web/test/city_tour.mjs [--km 3]
 // The player's car is carried along a route of the road plan at 54 km/h (the helper of the round 20
-// drives, test/lib/drive.mjs: the game runs at a fixed 30 steps a second of game time). Twice a second
+// drives, test/lib/drive.mjs: the game runs at a fixed 30 steps a second of game time, and with software
+// drawing only every 5th frame is drawn, --draw 1 for every frame). Twice a second
 // of game time the test notes: the ground under the car (never water, never a hole: rays through the
 // lower half of the picture must hit ground, road or water that is drawn), the buildings built round
 // it, the traffic cars and the people on foot, the district and street. It prints the script time per
@@ -23,13 +24,13 @@ try {
     await play(page);
     await page.evaluate(DRIVE);
     const start = await info(page);
-    const route = await page.evaluate((km) => {
+    const route = await page.evaluate(([km, DRAW]) => {
         const D = window.__D, g = window.__NH;
         D.car();
         const x0 = g.vehicle.pos.x, z0 = g.vehicle.pos.z;
         const pts = D.route((nd, l) => (l < km * 900 ? -1 : Math.hypot(nd.x - x0, nd.z - z0) - Math.abs(l - km * 1000) * 0.5), km * 1100);
         if (!pts) return null;
-        D.fixedStep(30); D.record(); D.rail(pts, 15); D.on = true;
+        D.fixedStep(30); D.record(DRAW); D.rail(pts, 15); D.on = true;
         D.samples = []; D.t = 0;
         D.onFrame = () => {
             D.t += 1 / 30; if (D.t < 0.5) return; D.t = 0;
@@ -40,7 +41,7 @@ try {
             D.samples.push({ s: Math.round(D.railS), off: +(v.pos.y - gy).toFixed(2), gy: +gy.toFixed(1), water: w.plan.heightAt(x, z) < -0.3 && gy < 0.2, rays: c.rays, holes: c.holes, boxes, cars: g.traffic.agents.length, peds: g.peds.list.length, d: w.districtName(x, z) });
         };
         return { n: pts.length, len: Math.round(pts.length_m) };
-    }, KM);
+    }, [KM, +arg('draw', 5)]);
     if (!route) throw new Error('no route from the start');
     console.log(`[city_tour] ${CITY}: from ${start.district} (${start.x}, ${start.z}), a route of ${route.len} m over ${route.n} points`);
     let shot = 0, lastS = -1e9;

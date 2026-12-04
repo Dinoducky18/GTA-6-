@@ -30,6 +30,7 @@
 //   game.noSwitch = 'why'  forbid switching (a mission); null allows it again
 
 import { MINI } from '../core/edition.js';
+import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
 import { Loadout } from './loadout.js';
 import { PROP } from '../world/lots.js';
 import { CharWheel } from './charwheel.js';
@@ -82,6 +83,13 @@ export const CAST = [
         kit: [['knife', 0], ['lockpick', 0]], home: 1, haunt: 'hardware', doing: 'looking over the padlocks at the hardware shop',
     },
 ];
+
+// (round 21) Another city has its own four (data/cities/<id>.js `cast`, the same shape and order). Each takes the
+// place of the Miami character in the same position, whose id the game's other pieces know (voices, the phone's
+// contacts, the crew's lines): the id stays, everything a player sees is the city's own. The city's own id is `cityId`.
+if (CITYMAP && CITY_DEF.cast && CITY_DEF.cast.length === CAST.length) {
+    CITY_DEF.cast.forEach((c, i) => { const old = CAST[i]; CAST[i] = { ...old, ...c, id: old.id, cityId: c.id, look: { ...old.look, ...c.look, id: old.look.id }, car: { ...old.car, ...c.car }, skills: { ...old.skills, ...c.skills } }; });
+}
 
 const GREET = [
     ['"Still in one piece, then."', '"Just about."'],

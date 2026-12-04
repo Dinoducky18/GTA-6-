@@ -44,7 +44,8 @@ const server = http.createServer((req, res) => {
     fs.createReadStream(f).pipe(res);
 });
 await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-const url = `http://127.0.0.1:${server.address().port}/`;
+// (round 21) NH_CITY=<id>: the same checks with the game started in that city (?city=<id>); default Miami
+const url = `http://127.0.0.1:${server.address().port}/` + (process.env.NH_CITY && process.env.NH_CITY !== 'miami' ? `?city=${process.env.NH_CITY}` : '');
 
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--js-flags=--max-old-space-size=4096'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });

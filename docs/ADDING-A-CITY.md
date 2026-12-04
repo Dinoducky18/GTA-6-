@@ -1,0 +1,239 @@
+# Adding a city to SBS - Sandbox Simulator
+
+The contract for a round that adds or polishes one city (New York, Atlanta, Los Angeles, Houston, Las Vegas). It is written so that several rounds can work at the same time, each on its own city, without two of them ever editing the same file.
+
+## 1.0 Purpose
+
+| # | Item | What it means |
+|---|------|---------------|
+| 1.1 | One city, one map | A city is its own world. One city is loaded at a time; the player picks it on the title screen ("City") or flies to it (the phone's Flights app, a flight point on the map). Changing city saves the game and reloads the page in the new city. |
+| 1.2 | Miami is untouched | Miami is the default and is not built from this registry. Its map file, saves, land and story are exactly as before. Nothing in a city round may change that. |
+| 1.3 | A city is data plus a few hooks | A city round writes one description file, makes one map file with the shared converter, and may add landmark builders in its own folder. Everything else (traffic, people, police, shops, jobs, the phone, the map screen) comes from the shared rules. |
+
+## 2.0 Scope: the files of a city round
+
+`<id>` is one of `newyork`, `atlanta`, `losangeles`, `houston`, `lasvegas`. All five are already registered, so no shared list has to be edited.
+
+### 2.1 Files a city round owns (create or replace freely)
+
+| # | File | What it is | State today |
+|---|------|------------|-------------|
+| 2.1.1 | `web/src/data/cities/<id>.js` | The description of the city: area, districts, belt, waters, biome, weather, colours, flight points, start point, landmark hooks, cast. Plain data, no imports (node.js reads it too). | New York filled in; the other four are place holders with `ready: false` |
+| 2.1.2 | `web/models/cities/<id>.bin.gz` | The city's map data, written by the converter. Committed. About 2 MB (limit: about 3 MB). | New York: 1.82 MB |
+| 2.1.3 | `web/src/world/cities/<id>/` (starts with `index.js`) | The city's own world code: landmark builders, and any other module only this city needs. | A stub with an empty `landmarks` table for every city |
+| 2.1.4 | `web/test/shots/r21/<id>/` | Pictures from the city tests. | New York only |
+| 2.1.5 | `REPORT-sbs-r21-city-<id>.md` (repository root) | The round's report. | - |
+| 2.1.6 | `web/tools/city/cache/<id>/` | The downloaded OpenStreetMap tiles. Local only, never committed (it is in `.gitignore`). | - |
+
+### 2.2 Files a city round must not touch
+
+| # | File or folder | Why |
+|---|----------------|-----|
+| 2.2.1 | `web/models/miami/miami.bin.gz`, `web/tools/miami/*` | Miami's bytes stay identical. |
+| 2.2.2 | `web/src/core/city.js`, `web/src/data/cities/index.js`, `web/src/world/cities/index.js`, `web/src/world/cities/biome.js` | The shared registry. Every city is already listed. |
+| 2.2.3 | `web/src/world/plan.js`, `web/src/world/miami/*`, `web/src/world/region.js`, `web/src/world/lots.js`, `web/src/world/world.js` | The shared world. A change here changes every city and can change Miami. |
+| 2.2.4 | `web/tools/city/*.mjs` | The shared fetcher and converter. |
+| 2.2.5 | `web/src/game/cities.js`, `web/src/core/settings.js`, `web/build.mjs`, `web/src/index.html` | Travel, saves, the build. |
+| 2.2.6 | Another city's files (2.1.1 to 2.1.5 with another id) | That city's round owns them. |
+| 2.2.7 | `web/test/city_*.mjs`, `web/test/lib/city.mjs`, `web/test/cities.test.mjs` | The shared tests. They take the city from `NH_CITY`. |
+
+### 2.3 When shared code really has to change
+
+| # | Rule |
+|---|------|
+| 2.3.1 | First look for a field of the city's own module that already does it (section 4). |
+| 2.3.2 | If there is none, add a new optional field read by the shared code, whose default leaves every other city and Miami exactly as they are. Keep the change to a few lines. |
+| 2.3.3 | List every such change in the round's report under "Shared files changed", with the file, the lines and the reason, so the merges can be checked. |
+| 2.3.4 | Never change the meaning of an existing field. |
+
+## 3.0 Making the map
+
+### 3.1 Steps
+
+| # | Step | Command | Notes |
+|---|------|---------|-------|
+| 3.1.1 | Choose the area | edit `area` in `web/src/data/cities/<id>.js` | A lat/lon box of about 12 km x 10 km (at least 100 square km). Each side must stay under 16 km. |
+| 3.1.2 | Fetch | `node web/tools/city/fetch.mjs --city <id>` | About 150 requests to the main OpenStreetMap API, one at a time with a pause of 2.5 s (never lower than 2 s), about 10 minutes. Tiles are cached; a second run fetches nothing. `--source overpass` uses an Overpass server in a few big tiles when one has room. The client names itself generically; no project or personal name. |
+| 3.1.3 | List the districts | edit `districts` in the city's module | See 4.2. The converter needs them: each piece of land takes the name of the nearest district seed on that piece of land. |
+| 3.1.4 | Convert | `node --max-old-space-size=10000 web/tools/city/convert.mjs --city <id> --png /tmp/<id>.png` | About 10 s. Writes `web/models/cities/<id>.bin.gz` and a picture of the result: look at it. |
+| 3.1.5 | Mark it ready | `ready: true` in the city's module | The build embeds every file in `web/models/cities/`; a city is playable when its file is in the build and `ready` is true. |
+| 3.1.6 | Build and try | `node web/build.mjs --lite`, then open `web/dist/SBS-SandboxSimulator-lite.html?city=<id>` | Or run the tests of section 6. |
+
+### 3.2 What the converter does and does not do
+
+| # | Subject | Behaviour |
+|---|---------|-----------|
+| 3.2.1 | Scale | 1 game metre = 1 real metre, x east, z south. The area's middle is the world's origin. |
+| 3.2.2 | Sea and big rivers | From the map's coastline (New York's Hudson and East River are coastline). |
+| 3.2.3 | Lakes, small rivers, docks | From closed water areas of the map. A water area whose outline runs out of the box and is not closed is **not** filled yet (Needs Discussion: an inland city with a wide river mapped as an open riverbank may need this added to the shared converter; say so early). |
+| 3.2.4 | Streets | Residential streets up to primary roads. Divided roads become one road. Junctions have at most four arms (north, east, south, west). |
+| 3.2.5 | Bridges and tunnels | A bridge or a tunnel with water under it is kept as a crossing, so the shores stay joined. Tunnels under land are left out. In the game a crossing is today a road on an embankment across the water. |
+| 3.2.6 | Expressways | Left out, except where one is a water crossing. `freeways: true` in the city's module keeps them all as highways on the ground (they then meet every street they cross at a junction). |
+| 3.2.7 | Buildings | Every footprint as one or more boxes, with the map's height or storeys; where the map has none, a guess from the district's `rise` (4.2). |
+| 3.2.8 | Named places | Shops, restaurants, banks, hospitals, police stations, hotels, heliports and airports with their names. |
+| 3.2.9 | Real ground heights | Not in the data yet: the land is flat, 2 to 3 m above the water. The file format already has an optional height section (`HGHT`) and the game reads it; the converter step that fills it (from the public AWS Terrain Tiles) comes with step 2 of the foundation round. |
+
+### 3.3 Licence
+
+| # | Rule |
+|---|------|
+| 3.3.1 | Map data is (c) OpenStreetMap contributors, Open Database Licence (ODbL). The title screen says so for the city being played; the round's report must say it too. |
+| 3.3.2 | Never write mapper names, changeset ids or timestamps into any file. The converter does not. |
+
+## 4.0 The city's module: every field
+
+`web/src/data/cities/newyork.js` is the worked example.
+
+### 4.1 Top level
+
+| # | Field | Required | Meaning | Read by |
+|---|-------|----------|---------|---------|
+| 4.1.1 | `id`, `name`, `state` | yes | The id (the file's name), the name shown, the state. | everywhere |
+| 4.1.2 | `ready` | yes | `true` once the map file exists and the city can be played. | chooser, flights |
+| 4.1.3 | `blurb` | yes | One line for the chooser. | title screen |
+| 4.1.4 | `area` | yes | `{ w, e, s, n }` in degrees. | converter, world |
+| 4.1.5 | `districts` | yes | The neighbourhoods (4.2). | converter, world |
+| 4.1.6 | `belt` | yes | What the game makes round the real area (4.3). | world |
+| 4.1.7 | `waters` | yes if there is water | `[{ name, lat, lon }]`: a spot in the water is named after the nearest. Give a long river several points. | world |
+| 4.1.8 | `start` | recommended | `{ lat, lon }`: a new game starts on the street nearest to it, and the title screen circles it. Default: the first district. | world, game |
+| 4.1.9 | `biome` | yes | `{ trees, ground, beyond }` (4.4). | world |
+| 4.1.10 | `weather` | yes | `{ climate, snow, hurricanes, ... }` (4.5). | weather (step 2) |
+| 4.1.11 | `colors` | yes | `{ sign, taxi, police: [body, stripe] }`: street-name signs, taxis, police cars. | step 2 |
+| 4.1.12 | `police` | yes | The force's name ("NYPD"). | step 2 |
+| 4.1.13 | `flights` | yes | `[{ name, lat, lon }]`: where flights leave from. At least one. The map's own heliports and airports are added to it. | travel |
+| 4.1.14 | `landmarks` | optional | Landmark hooks (4.6). | world |
+| 4.1.15 | `cast` | yes | The four people of the city (4.7). | step 2 |
+| 4.1.16 | `freeways` | optional | `true`: keep expressways (3.2.6). | converter |
+
+### 4.2 `districts`
+
+| # | Field | Meaning |
+|---|-------|---------|
+| 4.2.1 | `name` | The real neighbourhood's name. Unique. |
+| 4.2.2 | `lat`, `lon` | Where the name stands. It must be on land, on the piece of land the district belongs to (a seed on the wrong side of a river names the wrong bank). |
+| 4.2.3 | `more` | Optional `[[lat, lon], ...]`: more seed points for a long or oddly shaped district. |
+| 4.2.4 | `kind` | One of the game's district kinds. It decides the buildings' look, the ground, traffic lights, what there is to do. Use: `towers` (glass towers, the centre), `midtown` (mixed offices and lofts), `blocks` (city blocks of flats), `old` (old low streets with shops), `villas` (houses with gardens), `deco` (beachfront hotels), `marina` (waterfront homes), `civic` (parks, stadiums, museums), `port`, `industry`, `foundry`. |
+| 4.2.5 | `color` | The district's colour on the map screen. |
+| 4.2.6 | `landmark` | A few words: what the district is known for. |
+| 4.2.7 | `rise` | Optional: `high`, `mid`, `low`, `flat`, `house`. How tall the buildings without a height on the map are guessed. Default from `kind`. |
+| 4.2.8 | `dense` | Optional `true`/`false`: side streets are city streets with pavements (not residential roads). Default from `kind`. |
+
+| # | Limit | Value |
+|---|-------|-------|
+| 4.2.9 | Districts per city | At most about 60 (district ids are one byte and the list is shared with the game's own). 20 to 40 reads well. |
+| 4.2.10 | Kinds a city lacks | Nothing to do: a rule that asks for a kind the city does not have (`beach`, `farm`, `airport` ...) is given the most similar kind it has (`KIND_LIKE` in `world/plan.js`). Having a few different kinds makes jobs and activities more varied. |
+
+### 4.3 `belt`
+
+The real area is a rectangle; the world goes on for `depth` metres round it.
+
+| # | Field | Meaning |
+|---|-------|---------|
+| 4.3.1 | `depth` | Metres of belt on every side. 1500 to 2000. |
+| 4.3.2 | `n`, `e`, `s`, `w` | The district the belt is on that side: `{ name, kind, color }`. The game lays its own streets there (`suburb`, `blocks`, `farm`, `woods`, `forest`, `village` ...), joined to the real streets that reach the area's edge, so roads continue and loop back. Leave a side out when that edge is all water. |
+| 4.3.3 | `rim` | What ends the belt: `hills`, `mountains`, `desert`, `forest`, `plain`, `sea`. The outer part of the belt rises into it and roads stop there. |
+| 4.3.4 | Water at the edge | Automatic: where the area's edge is water (a river, the sea), the water goes on to the world's edge. Never a sea that is not there: an inland edge is always land. |
+
+### 4.4 `biome`
+
+| # | Field | Values | Effect |
+|---|-------|--------|--------|
+| 4.4.1 | `trees` | `tropical` (as Miami), `temperate` (no palms), `desert`, `dry` | Every tree the rules plant is swapped by this table (`world/cities/biome.js`). |
+| 4.4.2 | `treeMap` | optional `{ PALM: 'BROAD', ... }` | The city's own table instead. Tree names: BROAD, PINE, PALM, CYPRESS, CACTUS, MANGROVE, BALDCYPRESS, SABAL, LIVEOAK. |
+| 4.4.3 | `ground`, `beyond` | text | Ground colours and the far backdrop. Read from step 2 of the foundation round on. |
+
+### 4.5 `weather`
+
+| # | Field | Meaning |
+|---|-------|---------|
+| 4.5.1 | `climate` | `tropical`, `temperate`, `desert`, `humid`. |
+| 4.5.2 | `tmeanYear`, `tswing` | Mean temperature of the year and how far summer and winter are from it, in degrees C. |
+| 4.5.3 | `snow`, `hurricanes` | `true`/`false`. No hurricanes in Las Vegas; snow possible in New York. |
+
+Wired to the weather simulation in step 2 of the foundation round; fill the fields in now.
+
+### 4.6 `landmarks`
+
+| # | Part | Where | Meaning |
+|---|------|-------|---------|
+| 4.6.1 | The hook | `landmarks: [{ id, name, lat, lon, build, yaw }]` in the city's module | `build` names a builder; `id` is how the game finds it later (`content.landmarks[id]`). |
+| 4.6.2 | The builder | `export default { landmarks: { <build>(ctx) { ... } } }` in `web/src/world/cities/<id>/index.js` | Called once while the static content is made. `ctx = { G, x, z, y, yaw, def }`: `G` is the world's set of primitives (`G.box`, `G.plain`, `G.cyl`, `G.gable`, `G.tree`, `G.prop`, `G.ground`, `G.sign`, `G.mark`: see how `world/lots.js` and `world/districts/*.js` use them), `x, z, y` the place in the game. |
+| 4.6.3 | Rules | - | Build with the shared primitives so it is drawn in the same instanced batches (no new materials or shaders: the 16-texture limit of Windows stays safe). A builder that throws is skipped with a warning; the city still loads. Real landmarks are fine; nothing from another game. |
+
+### 4.7 `cast`
+
+Four people, the same shape as `CAST` in `web/src/game/roster.js`: `{ id, name, short, story, face, look: {...}, own: { name }, skills: { driving, shooting, stealth, strength }, money, car: { kind, paint, ... }, kit: [[gunId, boxes], ...], home: <number>, haunt: 'taxi' | 'chop' | 'gunshop' | 'hardware', doing }`.
+
+| # | Rule |
+|---|------|
+| 4.7.1 | Homes and haunts are by rule (`home` is an index into the homes the game finds; `haunt` a kind of place). Never a coordinate. |
+| 4.7.2 | Ids must be unique across all cities and must not be `mara`, `dez`, `lena` or `tomas` (Miami's). Prefix them with the city: `ny_...`. |
+| 4.7.3 | Original characters only. |
+| 4.7.4 | The Miami story ("Last Light") stays in Miami. A city offers the sandbox, heists, side jobs and activities with its four. |
+
+The cast is wired into the game in step 2 of the foundation round; until then a city plays with the game's default figures.
+
+## 5.0 Business rules (what the shared code guarantees)
+
+| # | Rule |
+|---|------|
+| 5.1 | The choice of city is made before any game code runs: `?city=<id>` in the address, else what was chosen last (`localStorage` `sbs.city`), else Miami. A city whose data is not in the file, or an unknown id, falls back to Miami. |
+| 5.2 | Light and Mini editions are Miami only. The cities are in Full, HD and the tests' lite build. |
+| 5.3 | Saves: Miami's keys are unchanged (`sbs.save.v1`, `.slot1` ...). A city's are `sbs.save.v1.<id>` and `sbs.save.v1.<id>.slot1` ... Settings are shared. |
+| 5.4 | District ids: the game's own districts keep ids 0 to 43 (they are marked `off` in a city and each points at the city district most like it), the city's districts start at 44 in the order of its module, the belt's follow. |
+| 5.5 | In a city, `plan.miami` is the city's region and `d.miami`, `e.miami`, `n.miami` mean "built from the map data". New code should import the neutral names from `web/src/world/region.js` (`REGION`, `toGame`, `toLatLon`, `inRegion`, `REGION_DISTRICTS`, `CITY`, `CITYMAP`, `CITY_DEF`). |
+| 5.6 | Code that only makes sense on the Miami land is gated with `CITYMAP` (from `core/city.js`), the way the Mini edition is gated with `MINI`. Nothing is deleted. |
+| 5.7 | Anything placed in a city is placed by rule (a kind of district, a kind of place, the nearest street), never by a coordinate written in code. Real places come from lat/lon through `toGame`. |
+
+## 6.0 Testing a city
+
+Build first: `node web/build.mjs --lite`. One browser test at a time. Never `pkill`; use `timeout`.
+
+| # | Test | Command (`NH_HTML=web/dist/SBS-SandboxSimulator-lite.html NH_CITY=<id> timeout 2400 node ...`) | Passes when |
+|---|------|------|-------------|
+| 6.1 | Boot | `web/test/city_boot.mjs` | Title screen in the city, a new game starts on the ground, no page error. Picture `boot.jpg`. |
+| 6.2 | Tour | `web/test/city_tour.mjs` | A 3 km drive: ground under the car all the way, no holes, buildings, traffic and people seen. Frame times printed. Pictures `tour_<n>.jpg`. |
+| 6.3 | Travel | `web/test/city_travel.mjs` | Miami to the city and back, both saved games intact. |
+| 6.4 | Places | `web/test/city_places.mjs` (step 2) | Hospital, police, gun shop, garage, bank, store and a safehouse found and reachable. |
+| 6.5 | Plan | `node web/test/cities.test.mjs` (step 2; node only) | The plan of each ready city: land, roads connected, districts named, a flight point, places of each kind. |
+| 6.6 | Windows shader limit | `NH_HTML=... NH_CITY=<id> node web/test/gl_limits.mjs` | No shader reads more than 16 textures. |
+| 6.7 | Miami is unchanged | `node web/test/miami.mjs --node 1`, `web/test/boot.mjs` | As on main. |
+
+## 7.0 Assumptions
+
+| # | Assumption |
+|---|------------|
+| 7.1 | A city round does not need to change shared code. If it does, 2.3 applies. |
+| 7.2 | The OpenStreetMap API is reachable from the round's machine; if not, the cached tiles of another machine can be copied into `web/tools/city/cache/<id>/`. |
+| 7.3 | The foundation round's step 2 lands before the city rounds finish; fields marked "step 2" above are filled in now and take effect then. |
+
+## 8.0 Constraints
+
+| # | Constraint |
+|---|------------|
+| 8.1 | The Full file may grow by about 3 MB per city. |
+| 8.2 | World build time and memory of a city: no worse than Miami's by more than about 30 %. |
+| 8.3 | No per-frame allocations. No new shader that reads more than 16 textures. |
+| 8.4 | Original content only; real place names and real brands as the map has them are fine. |
+| 8.5 | No AI assistant or model name in commits, code comments or reports. |
+
+## 9.0 Error handling
+
+| # | Situation | What happens |
+|---|-----------|--------------|
+| 9.1 | `?city=` names a city that is unknown, not ready or not in the file | The page plays Miami. |
+| 9.2 | The city's data cannot be unpacked | The start-up error screen says the city's map data is not in the file. |
+| 9.3 | A district seed stands in the water or off the map | The converter prints "district seeds not on land (left out)". Move the seed. |
+| 9.4 | A landmark builder throws | A warning in the console; the landmark is left out; the city loads. |
+| 9.5 | A fetch is refused or times out | The fetcher retries with longer pauses, then stops with the tile's address; run it again later (cached tiles are kept). |
+| 9.6 | A flight is asked for to a city that is not ready | Shown as "coming"; nothing happens. |
+| 9.7 | Saving fails before a flight (storage full or blocked) | The flight still goes; the city left keeps its last good save. |
+
+## 10.0 Open questions
+
+| # | Question | Flag |
+|---|----------|------|
+| 10.1 | Expressways as elevated roads (Los Angeles, Houston, Atlanta are freeway cities): today they are either left out or laid on the ground. | (Needs Discussion) |
+| 10.2 | Rivers mapped as open riverbanks (3.2.3). | (Needs Discussion) |
+| 10.3 | A short story per city. Out of scope of round 21. | (Needs Discussion) |
+| 10.4 | An airport inside the area: today it is a flight point and its ground is whatever the map says (paved land); runways are not built by rule. | (Needs Discussion) |

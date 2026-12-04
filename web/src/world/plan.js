@@ -26,7 +26,7 @@ import { fbm2, noise2, hash2, smoothstep, clamp, lerp, Rng } from '../core/rng.j
 import { MIAMI, MIAMI_DISTRICTS, MIAMI_D0, toGame, inMiami } from './miami/consts.js';
 import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
 import { loadMiami } from './miami/region.js';
-import { DISTRICT_NAMES, LANDMARKS, COUNTY_NAMES } from '../data/miami.js';
+import { DISTRICT_NAMES, LANDMARKS, COUNTY_NAMES, setCityNames, CITY as MIAMI_NAME, POLICE as MIAMI_POLICE, SEA as MIAMI_BAY } from '../data/miami.js';
 import { swampMask, marshHeight, US41, isLevee, CANAL } from './everglades/swamp.js';
 import * as KP from './keys/keysplan.js';
 import { MINI, MINI_ISLE, HD } from '../core/edition.js';
@@ -164,15 +164,26 @@ if (CITYMAP) {
         DISTRICTS.push({ id: DISTRICTS.length, name: b.name, seed: [Math.round(mid[k][0]), Math.round(mid[k][1])], w: 1, color: b.color || '#9aa880', landmark: b.landmark || 'the edge of town', county, kind: b.kind, dens: b.dens, belt: true, side });
     });
     const real = DISTRICTS.filter((d) => d.id >= MIAMI_D0);
+    // (the Miami names in written texts become this city's: data/miami.js setCityNames; a name both cities have stays)
+    const taken = new Set(real.map((d) => d.name)), pairs = [];
     for (const d of DISTRICTS) {
         if (d.id >= MIAMI_D0) continue;
         let pool = real.filter((r) => r.kind === d.kind);
         for (const k of KIND_LIKE[d.kind] || []) { if (pool.length) break; pool = real.filter((r) => r.kind === k); }
         if (!pool.length) pool = real;
         const t = pool[d.id % pool.length];
+        if (!taken.has(d.name)) pairs.push([d.name, t.name]);
         d.off = true; d.alias = t.id; d.seed = t.seed.slice(); d.name = t.name; d.landmark = t.landmark; d.color = t.color;
     }
     // (the counties: the city, its suburbs, the country round it)
+    {
+        const st = CITY_DEF.state || CITY_DEF.name, cast = CITY_DEF.cast || [];
+        pairs.push([MIAMI_NAME, CITY_DEF.name], [MIAMI_POLICE, CITY_DEF.police || `${CITY_DEF.name} Police`], [MIAMI_BAY, (CITY_DEF.waters && CITY_DEF.waters[0] && CITY_DEF.waters[0].name) || 'the river'], ['Florida', st], ['FLORIDA', st.toUpperCase()],
+            ['Miami-Dade County', CITY_DEF.name], ['Miami-Dade', CITY_DEF.name], ['West Dade', `the ${CITY_DEF.name} suburbs`], ['South Dade', `the country round ${CITY_DEF.name}`], ['Jackson Memorial', `${CITY_DEF.name} General`]);
+        // the four: Miami's people's names in every line become this city's (the same order: data/cities/<id>.js cast)
+        [['Mara Vance', 'Mara'], ['Dez Okafor', 'Dez'], ['Lena Sorokin', 'Lena'], ['Tomas Reyes', 'Tomas']].forEach(([full, short], i) => { const c = cast[i]; if (c) pairs.push([full, c.name], [short, c.short || c.name]); });
+        setCityNames(pairs, CITY_DEF.name);
+    }
     COUNTIES[0].name = CITY_DEF.name; COUNTIES[1].name = `${CITY_DEF.name} suburbs`; COUNTIES[2].name = `${CITY_DEF.state || CITY_DEF.name} countryside`; COUNTIES[3].name = CITY_DEF.name;
 }
 // (HD map) the HD edition's new land south of the Miami quarter (world/hd/hdplan.js), after every other

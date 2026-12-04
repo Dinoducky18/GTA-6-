@@ -25,6 +25,10 @@ import { KEYS_SIGNS } from './districts/keys.js';
 import { miamiChunk } from './miami/build.js';
 import { CITYMAP } from '../core/city.js';
 import { treeHere } from './cities/biome.js';
+import { CITY_WORLD } from './cities/index.js';
+import { citySpots } from './cities/spots.js';
+import { CITY_DEF } from '../data/cities/index.js';
+import { toGame as regionToGame } from './miami/consts.js';
 import { makeRoadside } from './roadside.js';
 import { MINI } from '../core/edition.js';
 import { LC as MLC } from './miami/region.js';
@@ -413,6 +417,14 @@ export function populate(plan, seed, opts = {}) {
     // the Everglades (world/everglades/content.js): its places, and its lots built by its own rule
     const swamp = swampGenerators(G);
     if (!CITYMAP) swamp.places();      // (round 21: another city has no swamp)
+    // (round 21) another city's landmark hooks (data/cities/<id>.js `landmarks`): each builds at its real place with
+    // the builder of that name in world/cities/<id>/index.js; a builder that fails is left out and said so
+    if (CITYMAP) for (const L of CITY_DEF.landmarks || []) {
+        const fn = CITY_WORLD.landmarks[L.build]; if (!fn) continue;
+        const [x, z] = regionToGame(L.lat, L.lon), y = H(x, z);
+        try { fn({ G, x, z, y, yaw: L.yaw || 0, def: L }); C.landmarks[L.id || L.build] = { x, z, y, name: L.name, city: true }; }
+        catch (e) { console.warn(`landmark ${L.name || L.build}: ${e && e.message}`); }
+    }
 
     const DT = { x: DISTRICTS[0].seed[0], z: DISTRICTS[0].seed[1], rad: 420, k: 1, tall: 1 };
     const OQ = { floors: [2, 5], shop: 0.65, ground: 'cobble', unit: [6, 10] };
@@ -1386,6 +1398,8 @@ export function populate(plan, seed, opts = {}) {
         add(C.spots.gunshops, CF[0] + 50, CF[1] - 150, { name: 'Harbor Arms Cedar Fork' });
         // and every county more of them (world/districts/index.js)
         dist.spots(C, add);
+        // (round 21) another city: the map's own hospitals, police stations and garages, and the rest named after their districts (world/cities/spots.js)
+        if (CITYMAP) citySpots(C, plan, kerbSpot, DISTRICTS);
         // Stunt ramps on long straight runs.
         const ramps = [];
         const runs = [];

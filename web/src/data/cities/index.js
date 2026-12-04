@@ -20,3 +20,7 @@ export function metresPerDegree(area) {
     const p = (area.s + area.n) / 2 * Math.PI / 180;
     return [111412.84 * Math.cos(p) - 93.5 * Math.cos(3 * p), 111132.92 - 559.82 * Math.cos(2 * p) + 1.175 * Math.cos(4 * p)];
 }
+
+// the police force's name as the player reads it (Miami: what it always was)
+export const POLICE_NAME = CITYMAP ? (CITY_DEF.police || `${CITY_DEF.name} Police`) : 'Miami-Dade Police';
+export const CITY_NAME = CITYMAP ? CITY_DEF.name : 'Miami';

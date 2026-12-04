@@ -16,6 +16,10 @@
 import { CITY, CITY_IDS, CITIES_ON, cityCarried, chooseCity } from '../core/city.js';
 import { CITIES, CITY_DEF } from '../data/cities/index.js';
 import { hasSave } from '../core/settings.js';
+import { CITYMAP } from '../core/city.js';
+import { MINI } from '../core/edition.js';
+import { AIRPORT, AIRPORTS, RUNWAY } from '../world/plan.js';
+import { toGame } from '../world/miami/consts.js';
 
 const PLANE = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.500-1 3.500 1v-1.500L13 19v-5.500z"/></svg>';
 const canPlay = (c) => !!c && (c.native || (c.ready && cityCarried(c.id)));
@@ -114,6 +118,26 @@ export class Cities {
     // Where flights leave from on this map (set by whoever knows: the Miami land's airports, a city's
     // heliports and flight points), each a spot at a kerb.
     setPoints(list) { this.points = list || []; }
+    // The flight points of this map, by rule: in Miami the plan's airports and the old airfield; in a city the
+    // flight points of its module and the heliports and airports its map data names. Each at the nearest street.
+    findPoints() {
+        const w = this.game.world, plan = w.plan, out = [];
+        const add = (x, z, name) => {
+            const nr = plan.nearestRoad(x, z, 900); if (!nr) return;
+            if (out.some((p) => (p.x - nr.x) ** 2 + (p.z - nr.z) ** 2 < 300 * 300)) return;
+            out.push({ x: nr.x, z: nr.z, y: w.groundAt(nr.x, nr.z), name });
+        };
+        if (CITYMAP) {
+            for (const f of CITY_DEF.flights || []) { const p = toGame(f.lat, f.lon); add(p[0], p[1], f.name); }
+            const M = plan.miami;
+            if (M) for (const p of M.data.pois) if (p.kind === 'heliport' || p.kind === 'aerodrome' || p.kind === 'terminal') add(M.x0 + p.x, M.z0 + p.z, p.name);
+        } else {
+            for (const A of AIRPORTS) add(A.x, A.z - A.b + 40, A === AIRPORT ? 'Miami International Airport' : 'the airport');
+            if (!MINI) add((RUNWAY.x0 + RUNWAY.x1) / 2, RUNWAY.z + 90, 'the airfield');
+        }
+        this.points = out;
+        return out;
+    }
     // (four times a second) standing or driving slowly at a flight point: the offer, once per visit
     update(dt) {
         if (!this.on || !this.points.length || this.leaving) return;
@@ -134,6 +158,7 @@ export function installCities(game) {
     const c = game.cities = new Cities(game);
     c.perfName = 'cities';
     c.hookPhone();
+    try { c.findPoints(); } catch (e) { console.warn('flight points:', e && e.message); }
     game.systems.push(c);
     return c;
 }

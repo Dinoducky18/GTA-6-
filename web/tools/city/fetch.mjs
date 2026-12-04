@@ -1,6 +1,7 @@
 // Fetch the OpenStreetMap data of a city's area into a local cache that is never committed
 // (web/tools/city/cache/<id>/*.osm), for web/tools/city/convert.mjs.
 //   node web/tools/city/fetch.mjs --city newyork [--source api|overpass] [--pause 2500] [--tile 0.01] [--api URL]
+//   node web/tools/city/fetch.mjs --city newyork --dem      the real ground heights (see below)
 // The area (a lat/lon box) comes from the city's own module (web/src/data/cities/<id>.js).
 // It is asked for in tiles, one request at a time with a pause of at least two seconds between,
 // and each tile is kept on disk so that nothing is fetched twice (delete the cache folder to
@@ -78,6 +79,28 @@ async function apiTile(w, s, st, depth = 0) {
     const h = st / 2; let k = 0;
     for (const [dx, dy] of [[0, 0], [h, 0], [0, h], [h, h]]) k += await apiTile(w + dx, s + dy, h, depth + 1);
     return k;
+}
+
+// --dem: the real ground heights, from the public AWS Terrain Tiles ("terrarium" PNG tiles at zoom 12, about
+// 30 m a pixel; https://registry.opendata.aws/terrain-tiles/: Mapzen terrain tiles, built from open elevation
+// data (SRTM, USGS 3DEP/NED and others; see its attribution page), free to use with attribution). A handful
+// of tiles a city, kept in the cache (cache/<id>/dem/<z>_<x>_<y>.png); the converter writes them into the
+// map file as the height raster when they are there.
+if (process.argv.includes('--dem')) {
+    const Z = 12, dir = path.join(CACHE, 'dem');
+    fs.mkdirSync(dir, { recursive: true });
+    const tx = (lon) => Math.floor((lon + 180) / 360 * 2 ** Z), ty = (lat) => { const r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** Z); };
+    let k = 0;
+    for (let y = ty(A.n); y <= ty(A.s); y++) for (let x = tx(A.w); x <= tx(A.e); x++) {
+        const f = path.join(dir, `${Z}_${x}_${y}.png`);
+        if (fs.existsSync(f)) continue;
+        const code = execFileSync('curl', ['-s', '-o', f + '.tmp', '-w', '%{http_code}', '-A', 'mapgen/0.1', '--max-time', '120', `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${Z}/${x}/${y}.png`]).toString().trim();
+        await sleep(PAUSE);
+        if (code !== '200') { console.error('could not fetch height tile', Z, x, y, code); process.exit(2); }
+        fs.renameSync(f + '.tmp', f); k++;
+    }
+    console.log(`done: ${k} height tile(s) fetched into ${dir}`);
+    process.exit(0);
 }
 
 let n = 0;

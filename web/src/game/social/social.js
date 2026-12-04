@@ -33,6 +33,7 @@
 // shader program); the news helicopter and the television screen are made while the game
 // loads and drawn only when they are there.
 
+import { POLICE_NAME, CITY_NAME } from '../../data/cities/index.js';
 import * as THREE from 'three';
 import { box, merge } from '../../core/geom.js';
 import { gunMaterial } from '../gunmesh.js';
@@ -150,7 +151,7 @@ export class Social {
     changed(p) { this.dirty = true; void p; }
 
     whoName() { const R = this.game.roster; return R && R.cur && R.cur.def ? R.cur.def.short || R.cur.def.name : 'them'; }
-    place() { try { const P = this.game.playerPos(); return this.game.world.districtName(P.x, P.z) || 'Miami'; } catch (e) { return 'Miami'; } }
+    place() { try { const P = this.game.playerPos(); return this.game.world.districtName(P.x, P.z) || CITY_NAME; } catch (e) { return CITY_NAME; } }
 
     // ------------------------------------------------------------------ hooks into the game
     hook() {

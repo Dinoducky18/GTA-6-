@@ -50,11 +50,27 @@ const OLD = [
 const RX = new RegExp(`\\b(${OLD.map(([o]) => o.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\b(?! Miami\\b)`, 'g');
 const MAP = new Map(OLD);
 const cache = new Map();
+// (round 21) Another city: the Miami names in the game's written texts (missions, lines, the phone) become
+// that city's. world/plan.js gives the pairs once it knows which district of the city stands for each
+// of Miami's (the city, its police, its water, the state, the four people's names). Names the world makes
+// in a city are already the city's own and never come through here (miami_apply.js installMiami).
+let RX2 = null, MAP2 = null, RXRUN = null, RUNNAME = '';
+export function setCityNames(pairs, cityName) {
+    MAP2 = new Map(pairs.filter(([a, b]) => a && b && a !== b));
+    const keys = [...MAP2.keys()].sort((a, b) => b.length - a.length).map((o) => o.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    RX2 = keys.length ? new RegExp(`\\b(${keys.join('|')})\\b`, 'g') : null;
+    RXRUN = /\b(Port Meridian|Meridian|Miami-Dade|Miami)\b/g; RUNNAME = cityName;
+    cache.clear();
+}
+// a name the world made while the map was built, in another city: only the city's own name is put right
+export const cityRunName = (t) => (RXRUN && typeof t === 'string' ? t.replace(RXRUN, RUNNAME) : t);
+export const inOtherCity = () => !!RXRUN;
 export function miamify(t) {
     if (typeof t !== 'string' || t.length < 4) return t;
     let r = cache.get(t);
     if (r !== undefined) return r;
     r = t.replace(RX, (m) => MAP.get(m) || m);
+    if (RX2) r = r.replace(RX2, (m) => MAP2.get(m) || m);      // (round 21: another city's names on top)
     if (cache.size < 4000) cache.set(t, r);
     return r;
 }

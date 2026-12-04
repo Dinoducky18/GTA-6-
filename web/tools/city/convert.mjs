@@ -756,6 +756,50 @@ section('POIS', (b) => {
     for (const p of pois) { b.u16(p.x * Q); b.u16(p.z * Q); b.u16(str(p.name)); b.u16(str(p.kind)); b.u16(str(p.chain)); b.u32(p.b >= 0 ? blds[p.b].first : 0xffffffff); }
 });
 section('FEAT', (b) => { b.u32(feats.length); for (const f of feats) { b.u8(f.t); b.u16(f.x * Q); b.u16(f.z * Q); } });
+// ------------------------------------------------------------------ real ground heights (optional)
+// From the height tiles of `fetch.mjs --dem` (cache/<id>/dem/12_<x>_<y>.png, AWS Terrain Tiles, terrarium:
+// height = R * 256 + G + B / 256 - 32768 metres): a raster of 32 m over the area, in decimetres above the
+// sea, smoothed once (the tiles are about 30 m a pixel and carry roofs and noise in a city). Left out when
+// the land is flat (under 6 m everywhere) or the city says `heights: false`.
+{
+    const dir = path.join(HERE, 'cache', CITY_ID, 'dem');
+    const files = fs.existsSync(dir) && CITYDEF.heights !== false ? fs.readdirSync(dir).filter((f) => /^12_\d+_\d+\.png$/.test(f)) : [];
+    if (files.length) {
+        const png = (buf) => {
+            let p = 8, w = 0, h = 0, ct = 0; const idat = [];
+            while (p < buf.length) { const len = buf.readUInt32BE(p), type = buf.toString('latin1', p + 4, p + 8), d = buf.subarray(p + 8, p + 8 + len); if (type === 'IHDR') { w = d.readUInt32BE(0); h = d.readUInt32BE(4); ct = d[9]; if (d[8] !== 8 || (ct !== 2 && ct !== 6) || d[12]) throw new Error('height tile: not 8-bit RGB'); } else if (type === 'IDAT') idat.push(d); p += 12 + len; }
+            const bpp = ct === 6 ? 4 : 3, raw = zlib.inflateSync(Buffer.concat(idat)), line = w * bpp, out = Buffer.alloc(line * h);
+            for (let y = 0; y < h; y++) {
+                const f = raw[y * (line + 1)], o = y * line, i = y * (line + 1) + 1;
+                for (let x = 0; x < line; x++) {
+                    const a = x >= bpp ? out[o + x - bpp] : 0, b = y ? out[o - line + x] : 0, c = x >= bpp && y ? out[o - line + x - bpp] : 0;
+                    let v = raw[i + x];
+                    if (f === 1) v += a; else if (f === 2) v += b; else if (f === 3) v += (a + b) >> 1; else if (f === 4) { const pp = a + b - c, pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+                    out[o + x] = v & 255;
+                }
+            }
+            return { w, h, bpp, d: out };
+        };
+        const tiles = new Map();
+        for (const f of files) { const [, x, y] = f.match(/^12_(\d+)_(\d+)/); tiles.set(`${x},${y}`, png(fs.readFileSync(path.join(dir, f)))); }
+        const N = 2 ** 12;
+        const elev = (lat, lon) => {
+            const fx = (lon + 180) / 360 * N, r = lat * Math.PI / 180, fy = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * N;
+            const t = tiles.get(`${Math.floor(fx)},${Math.floor(fy)}`); if (!t) return 0;
+            const px = Math.min(t.w - 1, Math.floor((fx - Math.floor(fx)) * t.w)), py = Math.min(t.h - 1, Math.floor((fy - Math.floor(fy)) * t.h)), o = (py * t.w + px) * t.bpp;
+            return t.d[o] * 256 + t.d[o + 1] + t.d[o + 2] / 256 - 32768;
+        };
+        const HC = 32, HW = Math.ceil(W / HC) + 1, HH = Math.ceil(H / HC) + 1;
+        let g = new Float32Array(HW * HH);
+        for (let j = 0; j < HH; j++) for (let i = 0; i < HW; i++) g[j * HW + i] = Math.max(0, elev(AREA.n - j * HC / KZ, AREA.w + i * HC / KX));
+        for (let pass = 0; pass < 2; pass++) { const o = new Float32Array(g.length); for (let j = 0; j < HH; j++) for (let i = 0; i < HW; i++) { let s2 = 0, n2 = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = i + a, y = j + b; if (x < 0 || y < 0 || x >= HW || y >= HH) continue; s2 += g[y * HW + x]; n2++; } o[j * HW + i] = s2 / n2; } g = o; }
+        let top = 0; for (const v of g) top = Math.max(top, v);
+        if (top >= 6) {
+            section('HGHT', (b) => { b.u16(HW); b.u16(HH); b.u16(HC); let prev = 0; for (let k = 0; k < g.length; k++) { const v = Math.round(g[k] * 10), d = v - prev; prev = v; b.vu(d < 0 ? -d * 2 - 1 : d * 2); } });
+            log(`heights: ${files.length} tiles, raster ${HW} x ${HH} of ${HC} m, highest ground ${top.toFixed(0)} m`);
+        } else log(`heights: the land is flat (highest ${top.toFixed(1)} m): left out`);
+    } else log('heights: none (run fetch.mjs --dem for real ground heights)');
+}
 const head = new Buf();
 head.u32(0x4d425353); head.u32(2);           // 'SSBM', version (2: a city of the registry; the layout is version 1's)
 head.f64(AREA.w); head.f64(AREA.n); head.f64(KX); head.f64(KZ); head.f64(W); head.f64(H);

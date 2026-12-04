@@ -6,7 +6,8 @@
 // installMiami(game) does the same at the start of a game for the names other systems
 // make while the map is built (the places' names, the races, the things to do).
 
-import { miamify, miamifyData, CITY } from './miami.js';
+import '../world/plan.js';      // (round 21: in another city the plan gives the renamer that city's names: before any text is read)
+import { miamify, miamifyData, CITY, cityRunName, inOtherCity } from './miami.js';
 import { MISSIONS, HEISTS } from '../game/missions/data.js';
 import { ACTS, ENDINGS, STORY_MISSIONS, OUTROS, TRUST_CHOICE } from '../game/missions/campaign.js';
 import { CAST, SPECIALISTS } from '../game/missions/cast.js';
@@ -33,7 +34,9 @@ for (const list of [SONG_STATIONS, STATIONS]) for (const st of list || []) {
 }
 
 export function installMiami(game) {
-    const fix = (o) => { if (o && typeof o.name === 'string') o.name = miamify(o.name); if (o && typeof o.label === 'string') o.label = miamify(o.label); if (o && o.blip && o.blip !== o) fix(o.blip); };
+    // (round 21: in another city what the world named is already the city's own; only "Miami" itself is put right)
+    const ren = inOtherCity() ? cityRunName : miamify;
+    const fix = (o) => { if (o && typeof o.name === 'string') o.name = ren(o.name); if (o && typeof o.label === 'string') o.label = ren(o.label); if (o && o.blip && o.blip !== o) fix(o.blip); };
     const spots = game.world && game.world.content && game.world.content.spots;
     if (spots) for (const list of Object.values(spots)) if (Array.isArray(list)) list.forEach(fix);
     const A = game.activities;

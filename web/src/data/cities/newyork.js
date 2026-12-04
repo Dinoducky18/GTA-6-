@@ -78,7 +78,7 @@ export default {
         { name: 'Hudson River', lat: 40.7400, lon: -74.0200 }, { name: 'Hudson River', lat: 40.7650, lon: -74.0050 }, { name: 'Hudson River', lat: 40.7150, lon: -74.0250 },
         { name: 'East River', lat: 40.7080, lon: -73.9950 }, { name: 'East River', lat: 40.7300, lon: -73.9680 }, { name: 'East River', lat: 40.7550, lon: -73.9580 }, { name: 'East River', lat: 40.7720, lon: -73.9400 },
         { name: 'Upper New York Bay', lat: 40.6920, lon: -74.0300 }, { name: 'Buttermilk Channel', lat: 40.6880, lon: -74.0080 },
-        { name: 'Newtown Creek', lat: 40.7370, lon: -73.9480 }, { name: 'Wallabout Bay', lat: 40.7050, lon: -73.9720 },
+        { name: "Newtown Creek", lat: 40.7385, lon: -73.9590 }, { name: "Wallabout Bay", lat: 40.7068, lon: -73.9745 },
     ],
     police: 'NYPD',
     // trees and ground (world/cities/biome.js reads these): temperate, deciduous; no palms
@@ -93,6 +93,48 @@ export default {
     start: { lat: 40.7580, lon: -73.9855 },
     // landmark hooks: world/cities/newyork/landmarks.js builds them (lat, lon, the builder's name)
     landmarks: [],
-    // the four people of New York (filled in below with the cast: game/roster.js shape)
-    cast: [],
+    // the four people of New York (the shape of game/roster.js CAST; the order is the game's: a driver, a strong
+    // man, a shot, a quiet hand; the first and third are women, the second and fourth men: the voices follow)
+    cast: [
+        {
+            id: 'ny_ines', name: 'Ines Calloway', short: 'Ines',
+            story: 'Drove a yellow cab on the night shift out of Long Island City until the medallion was sold from under her; she still knows which avenue is moving.',
+            face: 'A woman in her mid thirties, warm brown skin, dark curly hair cut to the jaw, a watchful half-smile; medium height, quick hands.',
+            look: { skin: 0xb07850, shirt: 0xf7b500, pants: 0x20242c, hair: 0x15100c, height: 1, width: 1, build: 1, belly: 1, female: true, hairStyle: 1, sleeves: 0, shorts: false, shoes: 0x202020 },
+            own: { name: 'Cab-yellow top and dark jeans' },
+            skills: { driving: 0.85, shooting: 0.35, stealth: 0.4, strength: 0.3 },
+            money: 600, car: { kind: 'saloon', paint: 0x1a1a1e, finish: 'gloss', rim: 'five', rimColor: 0xc8ccd0, tint: 0.4, tune: {} },
+            kit: [['glock17', 2]], home: 0, haunt: 'taxi', doing: 'by the taxi rank, counting the off-duty lights',
+        },
+        {
+            id: 'ny_book', name: 'Booker Halloran', short: 'Book',
+            story: 'Walked the high steel on the West Side towers for fifteen years, until a fight that was not his cost him his union card.',
+            face: 'A broad man of about forty, dark brown skin, close-cropped hair going grey at the temples, a scar through one eyebrow; tall, heavy arms.',
+            look: { skin: 0x5a3a28, shirt: 0xc8502a, pants: 0x4a4436, hair: 0x1a1612, height: 1.09, width: 1.12, build: 1.32, belly: 1.1, female: false, hairStyle: 2, sleeves: 0, shorts: false, shoes: 0x5a4020 },
+            own: { name: 'Rust work shirt and canvas trousers' },
+            skills: { driving: 0.4, shooting: 0.3, stealth: 0.2, strength: 0.95 },
+            money: 1100, car: { kind: 'pickup', paint: 0x5a1a1a, finish: 'gloss', rim: 'five', rimColor: 0x2a2a2a, tint: 0.25, tune: {} },
+            kit: [['crowbar', 0], ['bat', 0]], home: 3, haunt: 'chop', doing: 'outside the breakers, arguing about a transmission',
+        },
+        {
+            id: 'ny_yuna', name: 'Yuna Brandt', short: 'Yuna',
+            story: 'Six years a transit officer with the best score on the range, gone the week her partner\'s report went missing from the file.',
+            face: 'A woman of about thirty, light skin, straight black hair in a low knot, steady dark eyes; lean, stands very still.',
+            look: { skin: 0xe8c4a0, shirt: 0x2a3a5a, pants: 0x18181c, hair: 0x101014, height: 0.99, width: 0.93, build: 0.9, belly: 1, female: true, hairStyle: 1, sleeves: 1, shorts: false, shoes: 0x141414 },
+            own: { name: 'Navy jacket and black trousers' },
+            skills: { driving: 0.5, shooting: 0.95, stealth: 0.5, strength: 0.25 },
+            money: 2200, car: { kind: 'hatch', paint: 0x3a5a7a, finish: 'metallic', rim: 'five', rimColor: 0x2a2a2a, tint: 0.4, tune: {} },
+            kit: [['glock17', 2], ['r700', 2]], home: 2, haunt: 'gunshop', doing: 'outside the gun shop, reading the range times',
+        },
+        {
+            id: 'ny_sal', name: 'Sal Ferrante', short: 'Sal',
+            story: 'Superintendent of the same Lower East Side building for thirty years: a key for every door, and he knows which alarms were never wired.',
+            face: 'A man of sixty, olive skin, thin white hair under a flat cap, heavy glasses, a ring of keys on his belt; short and unhurried.',
+            look: { skin: 0xb08058, shirt: 0x4a4a3a, pants: 0x2c2c30, hair: 0xd0d0d0, hat: 0x3a3428, height: 0.94, width: 1, build: 1, belly: 1.12, female: false, hairStyle: 3, sleeves: 1, shorts: false, shoes: 0x1c1c1c },
+            own: { name: 'Olive work jacket and flat cap' },
+            skills: { driving: 0.45, shooting: 0.3, stealth: 0.95, strength: 0.4 },
+            money: 950, car: { kind: 'van', paint: 0x6a6e72, finish: 'gloss', rim: 'five', rimColor: 0xc8ccd0, tint: 0.2, tune: {} },
+            kit: [['knife', 0], ['lockpick', 0]], home: 1, haunt: 'hardware', doing: 'at the hardware shop, weighing up a deadbolt',
+        },
+    ],
 };

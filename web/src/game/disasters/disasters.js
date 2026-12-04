@@ -24,6 +24,7 @@
 // For tests: game.disasters.trigger(kind, { x, z, warn }), .rate (time runs this much
 // faster for the disasters), .active, .history (what ended, and the harm it did).
 
+import { CITYMAP, CITY_DEF } from '../../data/cities/index.js';
 import * as THREE from 'three';
 import { ROAD_BY_ID, DISTRICTS } from '../../world/plan.js';
 import { prebuild } from '../../vehicles/carprebuild.js';
@@ -206,7 +207,8 @@ export class Disasters {
             if (spot) return this.trigger('wildfire', { natural: true, x: spot.x, z: spot.z, warn: 8 });
         }
         // a hurricane: its own setting (off, rare, in the season, often); the forecast warns of it a day and more ahead
-        const hf = this.hurricaneFreq, hk = hf === 'often' ? 8 : hf === 'season' ? 1.5 : hf === 'rare' ? 0.5 : 0;
+        // (round 21: a city whose weather table says no hurricanes has none of its own, whatever the setting: Las Vegas, New York)
+        const hf = CITYMAP && CITY_DEF.weather && CITY_DEF.weather.hurricanes === false ? 'off' : this.hurricaneFreq, hk = hf === 'often' ? 8 : hf === 'season' ? 1.5 : hf === 'rare' ? 0.5 : 0;
         const season = doy > 150 && doy < 335;
         if (hk && (season || hf === 'often') && (hf === 'often' || sim.syn.unsettled > 0.45) && w.temp > 12 && r() < 0.006 * k * hk * dH) return this.trigger('hurricane', { natural: true, buildup: hf === 'often' ? 12 : 30 });
         if (r() < 0.0025 * k * dH) return this.trigger('earthquake', { natural: true, warn: 5 });

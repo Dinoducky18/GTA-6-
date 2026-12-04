@@ -24,6 +24,8 @@
 // Every place is { x, z, y, out: {x, z} (unit vector from the wall to the street),
 // box (the building), kind, name }.
 
+import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
+import { kindHere } from '../world/plan.js';
 import { FAC } from '../world/styles.js';
 import { ROAD_BY_ID, DISTRICTS, GRID } from '../world/plan.js';
 
@@ -40,7 +42,7 @@ const STYLE_ZONE = {
 export const zoneOfBox = (b) => STYLE_ZONE[b.style] || 0;
 // A shed or a works that a fence or a chop shop can be in (not a hangar of the airfield,
 // not a one-off structure).
-const isWorks = (b) => zoneOfBox(b) === ZONE.INDUSTRIAL && b.style !== FAC.HANGAR && b.lot >= 0;
+const isWorks = (b) => zoneOfBox(b) === ZONE.INDUSTRIAL && b.style !== FAC.HANGAR && (b.lot >= 0 || CITYMAP);      // (round 21: in another city the map's own sheds count too)
 
 const CELL = 48;
 const hash = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -201,6 +203,14 @@ export class Places {
         const d = this.door(b, live);
         if (!d) return null;
         this.used.add(b.id);
+        // (round 21) another city: a bank or a shop in a building the map names as one keeps its real name; the rest are named after the city or their district
+        if (CITYMAP) {
+            const real = b.shopName && ((kind === 'bank' && b.shopKind === 'bank') || (kind === 'store' && /^shop:(convenience|supermarket|chemist|alcohol|deli|general)|^pharmacy/.test(b.shopKind || '')) || (kind === 'hardware' && /^shop:(hardware|doityourself)/.test(b.shopKind || '')) || (kind === 'clothes' && /^shop:(clothes|fashion|boutique)/.test(b.shopKind || '')));
+            const dn = () => { const di = this.world.plan.districtNear(b.x, b.z); return di === 255 ? CITY_DEF.name : DISTRICTS[di].name; };
+            if (real) name = b.shopName;
+            else if (kind === 'bank') name = [`First ${CITY_DEF.name} Bank`, `${CITY_DEF.name} Trust`, `${dn()} Savings`][this.banks.length % 3];
+            else if (kind === 'chop') name = `${dn()} Breakers`;
+        }
         return { x: d.x + d.out.x * 0.7, z: d.z + d.out.z * 0.7, y: d.y, out: d.out, wall: { x: d.x, z: d.z }, box: b, kind, name, yaw: Math.atan2(d.out.x, d.out.z) };
     }
 
@@ -225,6 +235,8 @@ export class Places {
         const dist = (b, c) => Math.hypot(b.x - c.x, b.z - c.z);
         // banks: the biggest shop-fronted buildings among the towers (any big central building if none)
         let cand = shops.filter((b) => zoneOfBox(b) === ZONE.CENTRE);
+        // (round 21, another city: the buildings the map names as banks first)
+        if (CITYMAP) { const real = this.boxes.filter((b) => b.shopKind === 'bank' && b.w * b.d > 150); if (real.length >= 2) cand = real; }
         if (cand.length < 2) cand = byZone(ZONE.CENTRE);
         if (cand.length < 2) cand = shops;
         this.banks = this.spread(cand, 2, 350, area, 'bank', BANK_NAMES);
@@ -290,7 +302,18 @@ export class Places {
             let a = lots.get(r.kind); if (!a) lots.set(r.kind, a = []);
             a.push({ i, j, lot: r.lot, x: r.cx, z: r.cz, mx: r.mx ?? r.cx, mz: r.mz ?? r.cz, county: DISTRICTS[r.d0].county });
         }
-        const of = (...kinds) => kinds.flatMap((k) => lots.get(k) || []);
+        // (round 21) another city: its real districts have no lots; a few spots of each stand for them (every 400 m,
+        // at most 16 a district), and a kind of place the city does not have is looked for in the kind most like it
+        if (CITYMAP) {
+            const plan = this.world.plan, M = plan.miami, n = new Map();
+            if (M) for (let z = M.z0 + 200; z < M.z0 + M.h; z += 400) for (let x = M.x0 + 200; x < M.x0 + M.w; x += 400) {
+                const d = plan.district(x, z); if (d === 255 || !DISTRICTS[d].miami) continue;
+                const c = n.get(d) || 0; if (c >= 16) continue; n.set(d, c + 1);
+                const k = DISTRICTS[d].kind; let a = lots.get(k); if (!a) lots.set(k, a = []);
+                a.push({ i: Math.round(x / 400), j: Math.round(z / 400), lot: -1 - a.length, x, z, mx: x, mz: z, county: DISTRICTS[d].county, city: true });
+            }
+        }
+        const of = (...kinds) => { let r = kinds.flatMap((k) => lots.get(k) || []); if (!r.length && CITYMAP) r = [...new Set(kinds.map(kindHere))].flatMap((k) => lots.get(k) || []); return r; };
         const mid = (list) => { let x = 0, z = 0; for (const l of list) { x += l.x; z += l.z; } return list.length ? { x: x / list.length, z: z / list.length } : null; };
         const tower = C.landmarks && C.landmarks.tower ? C.landmarks.tower : mid(of('downtown')) || { x: 0, z: 0 };
         const dist = (l, c) => Math.hypot(l.x - c.x, l.z - c.z);
@@ -326,7 +349,7 @@ export class Places {
                 if (seen.has(key)) continue;
                 if (seen.size >= tries) break;
                 seen.add(key);
-                const list = boxesIn(ci, cj).filter((b) => !this.used.has(b.id) && ok(b) && where(lotOf(b.lot) || {})).sort((a, b) => score(b) - score(a) || a.id - b.id);
+                const list = boxesIn(ci, cj).filter((b) => !this.used.has(b.id) && ok(b) && (CITYMAP || where(lotOf(b.lot) || {}))).sort((a, b) => score(b) - score(a) || a.id - b.id);
                 for (const b of list) { const p = this.place(b, kind, name, false); if (p) return p; }
             }
             return null;
@@ -345,6 +368,16 @@ export class Places {
             // a cabin (Cedar Fork County): the farm and wood lots nearest the small town, a timber house first
             first(byDist(of('farm', 'woods').filter((l) => l.county === 2), country), (l) => (l.kind === 'farm' || l.kind === 'woods') && l.county === 2, homeOk(ZONE.RESIDENTIAL), (b) => (b.style === FAC.WOOD ? 1000 : 0) + area(b), 'home', '', 24),
         ];
+        // (round 21) another city: a home the rule above found no place for (no farms, no villas there): a small
+        // building in another kind of district, a different one for each, the far ones for the later homes
+        if (CITYMAP) {
+            const ALT = [['suburb', 'villas', 'blocks'], ['old', 'blocks', 'midtown'], ['villas', 'marina', 'blocks', 'old'], ['blocks', 'old', 'midtown', 'towers']];
+            const small = (b) => area(b) < 900 && !(b.flags & 1);
+            for (let i = 0; i < 4; i++) {
+                if (this.homes[i]) continue;
+                for (const k of ALT[i]) { const c = lots.get(k); if (!c || !c.length) continue; this.homes[i] = first(byDist(c, tower, i >= 2), () => true, small, area, 'home', '', 10); if (this.homes[i]) break; }
+            }
+        }
         // (anything the rule could not find: among the buildings there are, as before)
         for (let i = 0; i < 4; i++) if (!this.homes[i]) this.homes[i] = this.spread(this.boxes.filter((b) => house(b) && zoneOfBox(b) !== ZONE.CENTRE), 1, 0, (b) => hash(b.x + i, b.z), 'home', [''])[0] || null;
         // fences and chop shops: one in each square of `size` metres whose works and farm

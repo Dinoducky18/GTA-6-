@@ -1,3 +1,7 @@
+import { CITYMAP, CITY_DEF } from '../../data/cities/index.js';
+// (round 21) the weather table of the city being played (null in Miami: the calendar it always had)
+const CITY_WX = CITYMAP ? (CITY_DEF.weather || {}) : null;
+const CITY_HUM = CITY_WX ? ({ desert: 0.2, dry: 0.32, temperate: 0.5, humid: 0.56, tropical: 0.45 }[CITY_WX.climate] ?? 0.5) : 0.45;
 // The weather as a simulated state, not a random pick. No drawing in here (and no
 // three.js), so it runs in node for the tests and can be copied to look ahead.
 //
@@ -191,10 +195,12 @@ export class WeatherSim {
         // (the game's own calendar is Miami's: warm all year, drier skies; a season asked for by name keeps the old temperate one)
         const miami = this.season === 'auto';
         s.tmean = miami ? 25 + 4 * Math.cos(TAU * (s.doy - 200) / 365) : 15 + 10 * Math.cos(TAU * (s.doy - 200) / 365);
+        // (round 21: another city's own year, data/cities/<id>.js `weather`: the year's mean and how far summer and winter are from it)
+        if (miami && CITY_WX) s.tmean = (CITY_WX.tmeanYear ?? 15) + (CITY_WX.tswing ?? 10) * Math.cos(TAU * (s.doy - 200) / 365);
         const P = 1013 + 11 * n1(t / 56 + 3.1, sd + 1) + 5 * n1(t / 17 + 9.7, sd + 2);
         s.dP = P - s.P; s.P = P;
         s.unsettled = clamp((1017 - P) / 15, 0, 1);
-        s.H = clamp((miami ? 0.45 : 0.52) + 0.24 * n1(t / 38 + 1.3, sd + 3) + 0.2 * (s.unsettled - 0.35), 0.12, 0.98);
+        s.H = clamp((miami ? (CITY_WX ? CITY_HUM : 0.45) : 0.52) + 0.24 * n1(t / 38 + 1.3, sd + 3) + 0.2 * (s.unsettled - 0.35), 0.12, 0.98);
         s.Ta = 5 * n1(t / 84 + 5.5, sd + 4);
         s.dir = 0.7 + 2.4 * n1(t / 64 + 2.2, sd + 5) + 0.5 * n1(t / 15, sd + 6);
         s.wx = Math.sin(s.dir); s.wz = Math.cos(s.dir);
