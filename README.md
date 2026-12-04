@@ -38,7 +38,7 @@ The Full and HD editions carry more than one city. Miami is the default and is t
 | --- | --- | --- |
 | Miami | playable | The whole original map, the story "Last Light" and its four characters |
 | New York | playable | Manhattan below 79th Street, the Brooklyn and Queens waterfront, Jersey City and Hoboken, from OpenStreetMap at 1:1 (11.8 km x 10 km), with its own four characters |
-| Atlanta, Los Angeles, Houston, Las Vegas | coming | Registered; each is added by its own round (see [`docs/ADDING-A-CITY.md`](docs/ADDING-A-CITY.md)) |
+| Atlanta, Los Angeles, Las Vegas | coming | Registered; each is added by its own round (see [`docs/ADDING-A-CITY.md`](docs/ADDING-A-CITY.md)) |
 
 Map data of every city is (c) OpenStreetMap contributors, ODbL (openstreetmap.org/copyright). Ground heights of the cities: AWS Terrain Tiles (Mapzen terrain tiles, open elevation data).
 

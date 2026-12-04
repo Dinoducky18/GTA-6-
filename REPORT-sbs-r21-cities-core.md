@@ -4,10 +4,10 @@
 
 | # | Item | Result |
 |---|------|--------|
-| 1.1 | What was asked | The foundation that makes a second city possible, and New York as the first working one. Four other rounds add Atlanta, Los Angeles, Houston and Las Vegas on top of it. |
+| 1.1 | What was asked | The foundation that makes a second city possible, and New York as the first working one. Three other rounds add Atlanta, Los Angeles and Las Vegas on top of it. |
 | 1.2 | What there is now | A registry of cities, a city chooser on the title screen, flights between cities, saved games per city, a map converter and a world builder that work for any city, and New York: Manhattan below 79th Street, the Brooklyn and Queens waterfront, Jersey City and Hoboken at 1:1 from OpenStreetMap, with real ground heights, bridges, its own hospitals and police precincts, four New York characters, and every sandbox system running. |
 | 1.3 | Miami | Unchanged: the same map file (byte for byte), the same saved-game keys, the same land, story and cast. The Light and Mini files in `play/` were not rebuilt and are unchanged. |
-| 1.4 | The contract for the other four rounds | `docs/ADDING-A-CITY.md`: which files a city round owns, which it must not touch, how to fetch and convert, every field of a city's description, how to test. Every city is already registered, so the four rounds never edit the same file. |
+| 1.4 | The contract for the other rounds | `docs/ADDING-A-CITY.md`: which files a city round owns, which it must not touch, how to fetch and convert, every field of a city's description, how to test. Every city is already registered, so the four rounds never edit the same file. |
 | 1.5 | Tests | Every new city test passes for New York; every existing Miami test in the list passes (one of them failed once in six runs, 10.2.11); the Windows shader limit holds in both cities at High quality. |
 | 1.6 | One thing to decide | The first commit on the branch has a line in its message that should not be there (section 12.1). |
 
@@ -38,7 +38,7 @@
 | # | Item | Flag |
 |---|------|------|
 | 3.2.1 | A short story for each city. A city has every side job and every heist in one act; Miami's story "Last Light" is not offered there. | (Needs Discussion) |
-| 3.2.2 | Atlanta, Los Angeles, Houston, Las Vegas themselves: their own rounds. | - |
+| 3.2.2 | Atlanta, Los Angeles, Las Vegas themselves: their own rounds. | - |
 
 ## 4.0 Assumptions
 
@@ -104,7 +104,7 @@
 | # | File | What it is |
 |---|------|------------|
 | 8.1.1 | `web/src/core/city.js` | Which city this page plays; the reload that changes it. |
-| 8.1.2 | `web/src/data/cities/index.js`, `miami.js`, `newyork.js`, `atlanta.js`, `losangeles.js`, `houston.js`, `lasvegas.js` | The registry and each city's description. |
+| 8.1.2 | `web/src/data/cities/index.js`, `miami.js`, `newyork.js`, `atlanta.js`, `losangeles.js`, `lasvegas.js` | The registry and each city's description. |
 | 8.1.3 | `web/src/world/region.js` | The region module's neutral names for new code. |
 | 8.1.4 | `web/src/world/cities/index.js`, `biome.js`, `spots.js`, `<id>/index.js` | Each city's own world pieces; trees by city; the city's real hospitals, police stations and garages. |
 | 8.1.5 | `web/src/game/cities.js` | The chooser, the Flights app, the flight points, helicopters and boats by rule. |
@@ -221,7 +221,7 @@ All browser tests on the tests' build unless a file is named; one browser at a t
 |---|----------|------|
 | 12.1 | The first commit on the branch (`47fa82b`, a safety save before a container restart) has a "Co-Authored-By" line naming an AI model in its message. It was noticed at once; rewriting pushed history was refused by the session's safety check, so it is still there. Every later commit is clean. To remove it, the branch needs a history rewrite, or a squash when it is merged, approved by a person. | (Needs Discussion) |
 | 12.2 | Tunnels are driven as bridges. A real tunnel (a road under the water) needs underground roads, which the game does not have. | (Needs Discussion) |
-| 12.3 | Expressways: left out except over water, or laid on the ground. Elevated expressways matter for Los Angeles, Houston and Atlanta. | (Needs Discussion) |
+| 12.3 | Expressways: left out except over water, or laid on the ground. Elevated expressways matter for Los Angeles and Atlanta. | (Needs Discussion) |
 | 12.4 | Heists, side jobs and activities start and find their places in New York, but they were written for Miami's kinds of place; each should be played once in a city before it is called finished. The New York polish round is the natural place. | (Needs Discussion) |
 | 12.5 | Taxi and police car colours per city are recorded but not applied. | (Needs Discussion) |
 | 12.6 | A short story per city (out of scope). | (Needs Discussion) |
