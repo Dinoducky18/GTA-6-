@@ -270,10 +270,7 @@ export function pickLook(role = 'ped', where = '', rnd = Math.random) {
     for (let k = 0; k < 6 && RECENT.includes(e.id); k++) e = pool[Math.floor(rnd() * pool.length) % pool.length];
     RECENT.push(e.id); if (RECENT.length > 28) RECENT.shift();
     const look = role === 'ped' || role === 'driver' ? varyLook(rosterLook(e), e, rnd) : rosterLook(e);
-<<<<<<< HEAD
-=======
     if (CITY_PPL && CITY_PPL.dress && (role === 'ped' || role === 'driver') && !e.playable && !R10_OWN.has(e.outfit)) cityDress(look, e, where, rnd);
->>>>>>> 00dfa79560133876a10e264490dec66fa6e8a3f0
     return CITY_PEOPLE.vary ? CITY_PEOPLE.vary(look, e, role, where, rnd) || look : look;
 }
 const RECENT = [];

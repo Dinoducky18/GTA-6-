@@ -92,9 +92,9 @@ export default {
         groundColors: {
             civic: [186, 164, 100], woods: [178, 156, 96], villas: [160, 156, 100], suburb: [156, 150, 106],
             blocks: [150, 144, 124], old: [152, 142, 122], industry: [140, 126, 100], foundry: [138, 124, 98], deco: [160, 152, 130],
-            // (kinds of ground: the scrub of the map's woods is chaparral, not forest floor)
-            forest: [164, 150, 92], dirt: [150, 128, 96],
         },
+        // (kinds of ground: the scrub of the map's woods is chaparral, not forest floor)
+        grounds: { forest: [164, 150, 92], dirt: [150, 128, 96] },
         // the hills stay golden to their tops: bare rock only on the highest ridges
         scree: [330, 480],
     },

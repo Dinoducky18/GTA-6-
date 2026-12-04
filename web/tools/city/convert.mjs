@@ -843,12 +843,9 @@ section('FEAT', (b) => { b.u32(feats.length); for (const f of feats) { b.u8(f.t)
         let g = new Float32Array(HW * HH);
         for (let j = 0; j < HH; j++) for (let i = 0; i < HW; i++) g[j * HW + i] = Math.max(0, elev(AREA.n - j * HC / KZ, AREA.w + i * HC / KX));
         for (let pass = 0; pass < 2; pass++) { const o = new Float32Array(g.length); for (let j = 0; j < HH; j++) for (let i = 0; i < HW; i++) { let s2 = 0, n2 = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = i + a, y = j + b; if (x < 0 || y < 0 || x >= HW || y >= HH) continue; s2 += g[y * HW + x]; n2++; } o[j * HW + i] = s2 / n2; } g = o; }
-<<<<<<< HEAD
-=======
         // (a city far above the sea, `heights: { base: 'min' }` or a number of metres in its module: the heights are taken
         // above that base, so the area's lowest ground is the game's ground level)
         { const hb = CITYDEF.heights && CITYDEF.heights.base; if (hb !== undefined) { let lo = Infinity; for (const v of g) lo = Math.min(lo, v); const base = hb === 'min' ? lo : +hb || 0; for (let k = 0; k < g.length; k++) g[k] = Math.max(0, g[k] - base); log(`heights: base ${base.toFixed(0)} m above the sea taken off`); } }
->>>>>>> 00dfa79560133876a10e264490dec66fa6e8a3f0
         // (optional, the city's `heights: 'above-water'`; default: heights above the sea, as before) An inland city's
         // rivers and lakes are not at sea level, but the game's water is one level: with heights above the sea a lake
         // 130 m up would lie at the bottom of a 130 m pit. So the heights become heights above the local water: a

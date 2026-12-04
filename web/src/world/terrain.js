@@ -8,10 +8,6 @@ import * as THREE from 'three';
 import { WORLD, HM_NX, HM_NZ, D, DISTRICTS } from './plan.js';
 import { keysSeabedColor } from './keys/keysplan.js';
 import { fbm2, clamp, smoothstep } from '../core/rng.js';
-<<<<<<< HEAD
-import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
-=======
->>>>>>> 00dfa79560133876a10e264490dec66fa6e8a3f0
 // (round 21) a city's own ground: data/cities/<id>.js biome.groundColors = { <district kind or kind of ground>: [r, g, b] } in place of the
 // colours below for those, and biome.scree = [from, to] metres for where the high ground turns to rock (default 90 to 170)
 const CITY_BIOME = (CITYMAP && CITY_DEF.biome) || {}, CITY_GROUND = CITY_BIOME.groundColors || null, SCREE = CITY_BIOME.scree || [90, 170];
