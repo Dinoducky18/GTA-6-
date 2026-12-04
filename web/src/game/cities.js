@@ -59,6 +59,8 @@ export class Cities {
         if (sub) sub.innerHTML = `An open-world sandbox &middot; ${this.here.name}`;
         const credit = document.getElementById('osmcredit');
         if (credit && CITY !== 'miami') credit.innerHTML = `${this.here.name} is built from OpenStreetMap: map data &copy; OpenStreetMap contributors, ODbL (openstreetmap.org/copyright).`;
+        // (the map screen's credit line names the city too)
+        if (CITY !== 'miami') for (const el of document.querySelectorAll('.maphelp')) if (/Miami map data/.test(el.textContent)) el.innerHTML = el.innerHTML.replace('Miami map data', `${this.here.name} map data`);
         const menu = document.getElementById('titlemenu');
         if (!menu || !this.on || document.getElementById('btn-city')) return;
         const b = document.createElement('button');

@@ -22,6 +22,7 @@ try {
     console.log(`[city_boot] memory: ${JSON.stringify(mem)}`);
     await o.page.screenshot({ path: path.join(shotDir(), 'boot.jpg'), type: 'jpeg', quality: 80 });
 } catch (e) { console.log(`[city_boot] ${String(e.message).split('\n').slice(0, 3).join(' ')}`); code = 1; }
+if (o && o.warnings.length) { const u = [...new Set(o.warnings.map((w) => w.replace(/[-\d.]+/g, '#')))]; console.log(`[city_boot] warnings from the game (${o.warnings.length}, ${u.length} different): ${u.slice(0, 12).join(' | ')}`); }
 if (o) { if (o.errors.length) { console.log(`[city_boot] page errors (${o.errors.length}): ${o.errors.slice(0, 6).join(' | ')}`); code = 1; } await o.browser.close(); }
 console.log(code ? '[city_boot] FAILED' : '[city_boot] passed');
 process.exit(code);
