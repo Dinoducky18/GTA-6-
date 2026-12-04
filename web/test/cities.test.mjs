@@ -49,8 +49,10 @@ plan.build();
 const tPlan = Date.now() - t0;
 const land = plan.countyAreas.reduce((a, b) => a + b, 0);
 console.log(`[cities] ${id}: plan in ${(tPlan / 1000).toFixed(1)} s; world ${(WORLD.x1 - WORLD.x0) / 1000} x ${(WORLD.z1 - WORLD.z0) / 1000} km, region ${(R.REGION.w / 1000).toFixed(1)} x ${(R.REGION.h / 1000).toFixed(1)} km; land ${land.toFixed(1)} km2 (${plan.countyAreas.join(' / ')}); ${plan.nodes.length} junctions, ${plan.edges.length} roads, ${plan.miami.links.length} links to the belt, ${plan.miami.data.bld.n} building boxes, ${plan.miami.data.pois.length} named places`);
-check(R.REGION.w * R.REGION.h >= 100e6, `the real area is ${(R.REGION.w * R.REGION.h / 1e6).toFixed(0)} km2, less than 100`);
-check(land >= 100, `only ${land.toFixed(0)} km2 of land`);
+// (each city has its own size, 20 to 70 square km and more: the least it must have is its module's `minArea`, default 15)
+const MIN = CITY_DEF.minArea || 15;
+check(R.REGION.w * R.REGION.h >= MIN * 1e6, `the real area is ${(R.REGION.w * R.REGION.h / 1e6).toFixed(0)} km2, less than ${MIN}`);
+check(land >= MIN, `only ${land.toFixed(0)} km2 of land`);
 // every height and every junction is a number
 {
     let bad = 0; for (let i = 0; i < plan.hm.length; i++) if (!Number.isFinite(plan.hm[i])) bad++;

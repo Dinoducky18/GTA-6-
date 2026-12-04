@@ -31,6 +31,7 @@
 
 import { MINI } from '../core/edition.js';
 import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
+import './citycast.js';      // (round 21: a city's four as people: body, hair, voice, starting clothes)
 import { Loadout } from './loadout.js';
 import { PROP } from '../world/lots.js';
 import { CharWheel } from './charwheel.js';

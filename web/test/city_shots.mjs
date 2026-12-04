@@ -9,6 +9,7 @@ import path from 'node:path';
 import { CITY, openCity, play, shotDir } from './lib/city.mjs';
 
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : def; };
+const ONLY = arg('only', '');      // --only lm_ : only the views whose name starts so
 let code = 0, o = null;
 try {
     o = await openCity(CITY, { width: 1600, height: 900 });
@@ -48,6 +49,9 @@ try {
         const B = M.data.bld; let ti = 0; for (let i = 1; i < B.n; i++) if (B.h[i] > B.h[ti]) ti = i;
         const tx = M.x0 + B.x[ti], tz = M.z0 + B.z[ti], nr = plan.nearestRoad(tx + 180, tz + 140, 400);
         if (nr) { look('tallest', nr.x, w.groundAt(nr.x, nr.z) + 2, nr.z, tx, B.h[ti] * 0.55, tz); V[V.length - 1].label = `${Math.round(B.h[ti])} m`; }
+        // each landmark of the city (content.cityLandmarks): from 260 m to its south-west, looking at its middle height
+        const CL = w.content.cityLandmarks || {};
+        for (const [id, L] of Object.entries(CL)) { look('lm_' + id, L.x - 190, Math.max(30, L.y + 70), L.z + 180, L.x, L.y + 90, L.z); V[V.length - 1].label = L.name; }
         // what is far outside the world
         const far = (p) => !p || !(Math.abs(p.x) < 2e4 && Math.abs(p.z) < 2e4);
         const out = { markers: g.activities && g.activities.markers ? g.activities.markers.filter((m) => far(m)).length : -1, vehicles: g.vehicles.filter((v) => far(v.pos)).length, markersAll: g.activities && g.activities.markers ? g.activities.markers.length : -1 };
@@ -55,7 +59,8 @@ try {
     });
     console.log(`[city_shots] ${CITY}: ${views.V.length} views; far outside the world: ${JSON.stringify(views.out)}`);
     for (const v of views.V) {
-        await page.evaluate((v) => { const g = window.__NH; g.debugCam = { x: v.x, y: v.y, z: v.z, yaw: v.yaw, pitch: v.pitch }; if (g.world.focus) g.world.focus(v.px, v.pz); const hud = document.getElementById('hud'); if (hud) hud.style.visibility = 'hidden'; }, v);
+        if (ONLY && !v.name.startsWith(ONLY)) continue;
+        await page.evaluate((v) => { const g = window.__NH; g.hour = 13; g.debugCam = { x: v.x, y: v.y, z: v.z, yaw: v.yaw, pitch: v.pitch }; if (g.world.focus) g.world.focus(v.px, v.pz); const hud = document.getElementById('hud'); if (hud) hud.style.visibility = 'hidden'; }, v);
         await page.waitForTimeout(v.name === 'centre_air' ? 22000 : 14000);
         await page.screenshot({ path: path.join(shotDir(), `${v.name}.jpg`), type: 'jpeg', quality: 82 });
         console.log(`[city_shots] ${v.name}${v.label ? ` (${v.label})` : ''}`);

@@ -260,9 +260,14 @@ let roads = [];
         if (mway && !causeway && !FREEWAYS) continue;
         // (the pieces of it on the land that is left: none of it in the cut along the area's edges)
         const runs = []; let run = null;
-        wp.ids.forEach((id, k) => { const p = wp.pts[k]; if (!inArea(p) || cutAt(p[0], p[1])) { run = null; return; } if (!run) runs.push(run = []); run.push(id); });
+        let outBefore = false;
+        wp.ids.forEach((id, k) => { const p = wp.pts[k]; if (!inArea(p) || cutAt(p[0], p[1])) { if (run) run.cutEnd = true; run = null; outBefore = true; return; } if (!run) { runs.push(run = []); run.cutStart = outBefore; } run.push(id); });
+        // (a crossing that the area's edge cuts off over the water, a bridge or tunnel to a shore outside the map: left out,
+        // or it would be a bridge that ends in mid-river)
+        const wetAt = (id) => { const p = P(id); return !!p && !landAt(p[0], p[1]); };
         for (const ids of runs) {
         if (ids.length < 2) continue;
+        if (causeway && ((ids.cutStart && wetAt(ids[0])) || (ids.cutEnd && wetAt(ids[ids.length - 1])))) continue;
         let oneway = t.oneway === 'yes' || t.oneway === '1' || t.oneway === 'true' ? 1 : t.oneway === '-1' ? -1 : 0;
         if (!t.oneway && (hw === 'motorway' || t.junction === 'roundabout')) oneway = 1;
         if (oneway === -1) { ids.reverse(); oneway = 1; }
@@ -270,6 +275,15 @@ let roads = [];
         const lanes = parseInt(t.lanes) || 0;
         roads.push({ id: w.id, hw, rank: RANK[hw], ids, oneway, lanes, name: t.name || t.ref || '', bridge: (t.bridge && t.bridge !== 'no') || causeway, tunnel: !!(t.tunnel && t.tunnel !== 'no'), causeway, gone: false });
         }
+    }
+    // (what is left of a crossing that the edge cut: pieces that end over the water where no other road meets them)
+    for (let pass = 0, cutN = 1; pass < 40 && cutN; pass++) {
+        const use = new Map();
+        for (const r of roads) { for (const id of [r.ids[0], r.ids[r.ids.length - 1]]) use.set(id, (use.get(id) || 0) + 1); for (let k = 1; k < r.ids.length - 1; k++) use.set(r.ids[k], (use.get(r.ids[k]) || 0) + 2); }
+        const loose = (id) => use.get(id) === 1 && !landAt(pos.get(id)[0], pos.get(id)[1]);
+        const n0 = roads.length;
+        roads = roads.filter((r) => !(r.causeway && (loose(r.ids[0]) || loose(r.ids[r.ids.length - 1]))));
+        cutN = n0 - roads.length;
     }
     log(`streets: ${roads.length} ways kept`);
     dbg('kept', roads);
@@ -664,11 +678,17 @@ const blds = [];
         out.push(r);
     };
     let bi = 0;
+    // a landmark hook of the city's module may ask for its plot to be left empty, for the model the city
+    // builds there itself: `clear: true` leaves out the building the hook stands in, `clear: <metres>` every
+    // building whose middle is within that distance of the hook (no hook asks: nothing changes)
+    const CLEAR = (CITYDEF.landmarks || []).filter((l) => l.clear).map((l) => ({ x: (l.lon - AREA.w) * KX, z: (AREA.n - l.lat) * KZ, r: l.clear === true ? 0 : +l.clear }));
+    let cleared = 0;
     for (const p of polys) {
         const t = p.tags;
         if (!t.building || t.building === 'roof' || t.building === 'no' || t.building === 'construction' && false) continue;
         const ring = p.outer[0]; if (!ring || ring.length < 4) continue;
         const c0 = G.centroid(ring);
+        if (CLEAR.length && CLEAR.some((q) => (q.r > 0 ? Math.hypot(c0[0] - q.x, c0[1] - q.z) < q.r : G.pointInRing(q.x, q.z, ring)))) { cleared++; continue; }
         if (!inArea(c0, -10) || cutAt(c0[0], c0[1]) || !landAt(c0[0], c0[1]) && p.area < 3000) continue;
         if (p.area < 14) continue;
         let poly = ring.slice(0, -1);
@@ -678,7 +698,8 @@ const blds = [];
         if (!poly) { gone++; continue; }
         const area = Math.abs(G.ringArea(poly));
         if (area < before * 0.98) cut++;
-        if (area < 12) { gone++; continue; }
+        // (the smallest footprint kept: 12 square metres, or the city's own `minBuilding`, for a city of very many back-yard sheds and garages)
+        if (area < (CITYDEF.minBuilding || 12)) { gone++; continue; }
         let h = num(t.height), lv = parseInt(t['building:levels']) || 0, est = false;
         if (!h && !lv) {
             const k = Math.floor(c0[0] / GS) * 100000 + Math.floor(c0[1] / GS);
@@ -699,6 +720,7 @@ const blds = [];
         bi++;
     }
     log(`buildings: ${blds.length} (${boxes.length} boxes; ${split} footprints split, ${cut} cut back from a street, ${gone} on a street or too small)`);
+    if (cleared) log(`buildings left out for the city's own landmarks: ${cleared}`);
 }
 
 // ------------------------------------------------------------------ places with names
@@ -824,6 +846,35 @@ section('FEAT', (b) => { b.u32(feats.length); for (const f of feats) { b.u8(f.t)
         // (a city far above the sea, `heights: { base: 'min' }` or a number of metres in its module: the heights are taken
         // above that base, so the area's lowest ground is the game's ground level)
         { const hb = CITYDEF.heights && CITYDEF.heights.base; if (hb !== undefined) { let lo = Infinity; for (const v of g) lo = Math.min(lo, v); const base = hb === 'min' ? lo : +hb || 0; for (let k = 0; k < g.length; k++) g[k] = Math.max(0, g[k] - base); log(`heights: base ${base.toFixed(0)} m above the sea taken off`); } }
+        // (optional, the city's `heights: 'above-water'`; default: heights above the sea, as before) An inland city's
+        // rivers and lakes are not at sea level, but the game's water is one level: with heights above the sea a lake
+        // 130 m up would lie at the bottom of a 130 m pit. So the heights become heights above the local water: a
+        // smooth surface is laid through the levels of all the water of the map (each water cell keeps the height
+        // the tiles give it; between them the surface is the harmonic one, by relaxation) and taken off the ground.
+        // Land below that surface (the plain between two lakes) is flat; the hills keep their real rise above it.
+        if (CITYDEF.heights === 'above-water') {
+            const fixed = new Uint8Array(HW * HH), D = new Float32Array(HW * HH), q = new Int32Array(HW * HH); let qh = 0, qt = 0, lo = 1e9;
+            for (let j = 0; j < HH; j++) for (let i = 0; i < HW; i++) {
+                let wet = 0, n = 0;
+                for (let b = -2; b <= 1; b++) for (let a = -2; a <= 1; a++) { const ci = Math.floor(i * HC / CELL) + a, cj = Math.floor(j * HC / CELL) + b; if (ci < 0 || cj < 0 || ci >= RW || cj >= RH) continue; n++; if (!isLandC(lab[cj * RW + ci])) wet++; }
+                const k = j * HW + i; lo = Math.min(lo, g[k]);
+                if (n && wet * 2 >= n) { fixed[k] = 1; D[k] = g[k]; q[qt++] = k; }
+            }
+            if (!qt) D.fill(lo);
+            else {
+                // a first guess: the level of the nearest water; then the relaxation
+                const seen = fixed.slice();
+                while (qh < qt) { const k = q[qh++], i = k % HW; for (const d of [-1, 1, -HW, HW]) { if ((d === -1 && i === 0) || (d === 1 && i === HW - 1)) continue; const nb = k + d; if (nb < 0 || nb >= D.length || seen[nb]) continue; seen[nb] = 1; D[nb] = D[k]; q[qt++] = nb; } }
+                for (let it = 0; it < 1500; it++) for (let j = 0; j < HH; j++) for (let i = 0; i < HW; i++) {
+                    const k = j * HW + i; if (fixed[k]) continue;
+                    const v = (D[i > 0 ? k - 1 : k + 1] + D[i < HW - 1 ? k + 1 : k - 1] + D[j > 0 ? k - HW : k + HW] + D[j < HH - 1 ? k + HW : k - HW]) / 4;
+                    D[k] += 1.9 * (v - D[k]);
+                }
+            }
+            let dmin = 1e9, dmax = -1e9; for (const v of D) { dmin = Math.min(dmin, v); dmax = Math.max(dmax, v); }
+            for (let k = 0; k < g.length; k++) { const d = g[k] - D[k]; g[k] = fixed[k] ? 0 : 0.5 * (d + Math.sqrt(d * d + 9)); }
+            log(`heights above the local water: ${qh ? 'water levels' : 'no water; the lowest ground'} ${dmin.toFixed(0)} to ${dmax.toFixed(0)} m above the sea`);
+        }
         let top = 0; for (const v of g) top = Math.max(top, v);
         if (top >= 6) {
             section('HGHT', (b) => { b.u16(HW); b.u16(HH); b.u16(HC); let prev = 0; for (let k = 0; k < g.length; k++) { const v = Math.round(g[k] * 10), d = v - prev; prev = v; b.vu(d < 0 ? -d * 2 - 1 : d * 2); } });

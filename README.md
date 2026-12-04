@@ -30,6 +30,18 @@ The Full file is over GitHub's 100 MB limit for files in a repository, so it is 
 
 The full list is on the Controls screen in the game.
 
+## Cities
+
+The Full and HD editions carry more than one city. Miami is the default and is the whole original game. The title screen has a **City** button, and in play the phone's **Flights** app (and every airport, heliport or flight point on the map) flies to another city: the game is saved and loads again there. Each city has its own saved games; settings are shared.
+
+| City | State | What it is |
+| --- | --- | --- |
+| Miami | playable | The whole original map, the story "Last Light" and its four characters |
+| New York | playable | Manhattan below 79th Street, the Brooklyn and Queens waterfront, Jersey City and Hoboken, from OpenStreetMap at 1:1 (11.8 km x 10 km), with its own four characters |
+| Atlanta, Los Angeles, Las Vegas | coming | Registered; each is added by its own round (see [`docs/ADDING-A-CITY.md`](docs/ADDING-A-CITY.md)) |
+
+Map data of every city is (c) OpenStreetMap contributors, ODbL (openstreetmap.org/copyright). Ground heights of the cities: AWS Terrain Tiles (Mapzen terrain tiles, open elevation data).
+
 ## Build from source
 
 The game is plain JavaScript modules with three.js as its drawing layer and no other dependencies.

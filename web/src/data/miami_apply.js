@@ -30,7 +30,7 @@ let k = 0;
 for (const list of [SONG_STATIONS, STATIONS]) for (const st of list || []) {
     if (!st || !Array.isArray(st.dj)) continue;
     for (let i = 0; i < st.dj.length; i++) st.dj[i] = miamify(st.dj[i]);
-    st.dj.push(MIAMI_DJ[k++ % MIAMI_DJ.length]);
+    if (!inOtherCity()) st.dj.push(MIAMI_DJ[k++ % MIAMI_DJ.length]);      // (round 21: the Miami line only in Miami; another city's hosts take its own, data/cities/<id>.js radio)
 }
 
 export function installMiami(game) {

@@ -1,7 +1,8 @@
 import { CITYMAP, CITY_DEF } from '../../data/cities/index.js';
 // (round 21) the weather table of the city being played (null in Miami: the calendar it always had)
 const CITY_WX = CITYMAP ? (CITY_DEF.weather || {}) : null;
-const CITY_HUM = CITY_WX ? ({ desert: 0.2, dry: 0.32, temperate: 0.5, humid: 0.56, tropical: 0.45 }[CITY_WX.climate] ?? 0.5) : 0.45;
+// (the air's dampness: from the climate, or the table's own `rain` 0 (a desert) .. 1 (wet))
+const CITY_HUM = CITY_WX ? (CITY_WX.rain !== undefined ? 0.16 + 0.44 * Math.max(0, Math.min(1, CITY_WX.rain)) : ({ desert: 0.2, dry: 0.32, temperate: 0.5, humid: 0.56, tropical: 0.45 }[CITY_WX.climate] ?? 0.5)) : 0.45;
 // The weather as a simulated state, not a random pick. No drawing in here (and no
 // three.js), so it runs in node for the tests and can be copied to look ahead.
 //

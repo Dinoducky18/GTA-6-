@@ -26,9 +26,9 @@ import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
 // (round 21) a city's own people (data/cities/<id>.js `people`): `places`, who walks in each class of place (the shares of each
 // job, as PLACE below; a class the city does not list keeps the game's), and `dress`, what they wear there: rules
 // { jobs: [...], where: [...], p, shirt: [colours], pants: [colours] }, the first that fits and wins its chance dyes the clothes
-const CITY_PEOPLE = CITYMAP ? CITY_DEF.people || null : null;
+const CITY_PPL = CITYMAP ? CITY_DEF.people || null : null;      // (the city module's `people` field; CITY_PEOPLE below is the hook a city's own code may set)
 function cityDress(look, e, where, rnd) {
-    for (const r of CITY_PEOPLE.dress) {
+    for (const r of CITY_PPL.dress) {
         if ((r.jobs && !r.jobs.includes(e.job)) || (r.where && !r.where.includes(where)) || rnd() >= (r.p ?? 1)) continue;
         const dye = { ...(look.dye || {}) };
         if (r.shirt) dye.shirt = r.shirt[Math.floor(rnd() * r.shirt.length) % r.shirt.length];
@@ -186,15 +186,6 @@ function build() {
         face: { 'head-round': 0.5, 'nose-scale-vert': 0.3, 'nose-hump': 0.35, 'nose-point': -0.25, 'eye-bag': 0.6, 'eye-scale': -0.2, 'eyebrows-angle': -0.2, 'mouth-laugh-lines': 0.7, 'mouth-scale-horiz': 0.1, 'chin-width': 0.1, 'cheek-volume': 0.2, 'ear-scale': 0.3, 'ear-lobe': 0.4, 'neck-double': 0.3, 'head-age': 0.2 } },
         { name: 'Tomas Reyes', hairStyle: 'short', hairColor: HAIR_COL.grey, browColor: HAIR_COL.grey, beard: 'moustache', stubble: 0.4, eye: 0, hat: 'cap', glasses: true, shoes: 'shoes01', shoeColor: 0x141414, body: { sex: 1, age: 0.46, muscle: 0.42, weight: 0.56, race: [0.72, 0, 0.28] }, skin: 9, tone: [0.8, 0.68, 0.54],
             props: [{ kind: 'cap', c: [0x1c1d21, 0x1c1d21, 0x141416] }, { kind: 'glasses', c: [0x101010, 0x3a2412, 0x0a0a0c] }] }));
-    // (round 21) a city's own four (data/cities/<id>.js cast[i].person): the same four entries (their ids stay, as the game's other
-    // pieces know them) with that city's people in them: skin, age, build, height, hair, beard, face and clothes
-    if (CITYMAP && Array.isArray(CITY_DEF.cast)) CITY_DEF.cast.forEach((c, i) => {
-        const e = list[i], p = c && c.person; if (!e || !p) return;
-        const { body, face, ...rest } = p;
-        Object.assign(e, rest, { name: c.name });
-        if (body) e.body = { ...e.body, ...body };
-        if (face) e.face = { ...face };
-    });
     for (const J of JOBS) {
         const n = J.job === 'street' ? 100 - list.length : J.n;      // (the street fills the hundred)
         const women = Math.round(n * J.f);
@@ -245,7 +236,10 @@ export function rosterLook(idOrEntry) {
 
 // Who is about, by role and place. where: a district class or '' ('downtown', 'harbor',
 // 'industry', 'airfield', 'beach', 'hills', 'old', 'forest'); rnd: a random function.
-const PLACE = {
+// (round 21: exported so that a city's own module, world/cities/<id>/, can set its own shares; and CITY_PEOPLE.vary(look, entry,
+// role, where, rnd), when a city sets it, has the last word on each look that is picked: the clothes of its climate. Unset: nothing changes)
+export const CITY_PEOPLE = { vary: null };
+export const PLACE = {
     downtown: { office: 6, street: 3, nightlife: 0.8, student: 1.5, tourist: 1.5, shop: 1, pensioner: 0.8, jogger: 0.6, biker: 0.3 },
     harbor: { builder: 3, mechanic: 2, street: 2, office: 0.5, biker: 0.6, tourist: 0.4 },
     industry: { builder: 3, mechanic: 3, street: 1.5, biker: 0.8 },
@@ -261,7 +255,7 @@ export function pickLook(role = 'ped', where = '', rnd = Math.random) {
     let pool;
     if (ROLE[role]) pool = ROSTER.filter((e) => ROLE[role].includes(e.job));
     else {
-        const w = (CITY_PEOPLE && CITY_PEOPLE.places && CITY_PEOPLE.places[where]) || PLACE[where] || PLACE[''];
+        const w = (CITY_PPL && CITY_PPL.places && CITY_PPL.places[where]) || PLACE[where] || PLACE[''];
         let total = 0;
         for (const k of Object.keys(w)) total += w[k];
         let t = rnd() * total, job = 'street';
@@ -276,8 +270,8 @@ export function pickLook(role = 'ped', where = '', rnd = Math.random) {
     for (let k = 0; k < 6 && RECENT.includes(e.id); k++) e = pool[Math.floor(rnd() * pool.length) % pool.length];
     RECENT.push(e.id); if (RECENT.length > 28) RECENT.shift();
     const look = role === 'ped' || role === 'driver' ? varyLook(rosterLook(e), e, rnd) : rosterLook(e);
-    if (CITY_PEOPLE && CITY_PEOPLE.dress && (role === 'ped' || role === 'driver') && !e.playable && !R10_OWN.has(e.outfit)) cityDress(look, e, where, rnd);
-    return look;
+    if (CITY_PPL && CITY_PPL.dress && (role === 'ped' || role === 'driver') && !e.playable && !R10_OWN.has(e.outfit)) cityDress(look, e, where, rnd);
+    return CITY_PEOPLE.vary ? CITY_PEOPLE.vary(look, e, role, where, rnd) || look : look;
 }
 const RECENT = [];
 

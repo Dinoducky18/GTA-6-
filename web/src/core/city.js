@@ -13,7 +13,7 @@
 // This file imports nothing (core/settings.js and the workers read it).
 
 // every city the game knows, in the order the chooser shows them (data/cities/<id>.js describes each)
-export const CITY_IDS = ['miami', 'newyork', 'atlanta', 'losangeles', 'houston', 'lasvegas'];
+export const CITY_IDS = ['miami', 'newyork', 'atlanta', 'losangeles', 'lasvegas'];
 const KEY = 'sbs.city';
 
 function edition() {
