@@ -793,6 +793,35 @@ section('FEAT', (b) => { b.u32(feats.length); for (const f of feats) { b.u8(f.t)
         let g = new Float32Array(HW * HH);
         for (let j = 0; j < HH; j++) for (let i = 0; i < HW; i++) g[j * HW + i] = Math.max(0, elev(AREA.n - j * HC / KZ, AREA.w + i * HC / KX));
         for (let pass = 0; pass < 2; pass++) { const o = new Float32Array(g.length); for (let j = 0; j < HH; j++) for (let i = 0; i < HW; i++) { let s2 = 0, n2 = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = i + a, y = j + b; if (x < 0 || y < 0 || x >= HW || y >= HH) continue; s2 += g[y * HW + x]; n2++; } o[j * HW + i] = s2 / n2; } g = o; }
+        // (optional, the city's `heights: 'above-water'`; default: heights above the sea, as before) An inland city's
+        // rivers and lakes are not at sea level, but the game's water is one level: with heights above the sea a lake
+        // 130 m up would lie at the bottom of a 130 m pit. So the heights become heights above the local water: a
+        // smooth surface is laid through the levels of all the water of the map (each water cell keeps the height
+        // the tiles give it; between them the surface is the harmonic one, by relaxation) and taken off the ground.
+        // Land below that surface (the plain between two lakes) is flat; the hills keep their real rise above it.
+        if (CITYDEF.heights === 'above-water') {
+            const fixed = new Uint8Array(HW * HH), D = new Float32Array(HW * HH), q = new Int32Array(HW * HH); let qh = 0, qt = 0, lo = 1e9;
+            for (let j = 0; j < HH; j++) for (let i = 0; i < HW; i++) {
+                let wet = 0, n = 0;
+                for (let b = -2; b <= 1; b++) for (let a = -2; a <= 1; a++) { const ci = Math.floor(i * HC / CELL) + a, cj = Math.floor(j * HC / CELL) + b; if (ci < 0 || cj < 0 || ci >= RW || cj >= RH) continue; n++; if (!isLandC(lab[cj * RW + ci])) wet++; }
+                const k = j * HW + i; lo = Math.min(lo, g[k]);
+                if (n && wet * 2 >= n) { fixed[k] = 1; D[k] = g[k]; q[qt++] = k; }
+            }
+            if (!qt) D.fill(lo);
+            else {
+                // a first guess: the level of the nearest water; then the relaxation
+                const seen = fixed.slice();
+                while (qh < qt) { const k = q[qh++], i = k % HW; for (const d of [-1, 1, -HW, HW]) { if ((d === -1 && i === 0) || (d === 1 && i === HW - 1)) continue; const nb = k + d; if (nb < 0 || nb >= D.length || seen[nb]) continue; seen[nb] = 1; D[nb] = D[k]; q[qt++] = nb; } }
+                for (let it = 0; it < 1500; it++) for (let j = 0; j < HH; j++) for (let i = 0; i < HW; i++) {
+                    const k = j * HW + i; if (fixed[k]) continue;
+                    const v = (D[i > 0 ? k - 1 : k + 1] + D[i < HW - 1 ? k + 1 : k - 1] + D[j > 0 ? k - HW : k + HW] + D[j < HH - 1 ? k + HW : k - HW]) / 4;
+                    D[k] += 1.9 * (v - D[k]);
+                }
+            }
+            let dmin = 1e9, dmax = -1e9; for (const v of D) { dmin = Math.min(dmin, v); dmax = Math.max(dmax, v); }
+            for (let k = 0; k < g.length; k++) { const d = g[k] - D[k]; g[k] = fixed[k] ? 0 : 0.5 * (d + Math.sqrt(d * d + 9)); }
+            log(`heights above the local water: ${qh ? 'water levels' : 'no water; the lowest ground'} ${dmin.toFixed(0)} to ${dmax.toFixed(0)} m above the sea`);
+        }
         let top = 0; for (const v of g) top = Math.max(top, v);
         if (top >= 6) {
             section('HGHT', (b) => { b.u16(HW); b.u16(HH); b.u16(HC); let prev = 0; for (let k = 0; k < g.length; k++) { const v = Math.round(g[k] * 10), d = v - prev; prev = v; b.vu(d < 0 ? -d * 2 - 1 : d * 2); } });
