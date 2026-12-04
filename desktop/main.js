@@ -38,6 +38,11 @@ const GAME_DIR = path.join(__dirname, 'game');
 // extra resource, never packed into the archive), served as app://hd/assets/... and read by the game as it
 // needs them. Running from source: web/dist/hd/assets/ (node web/build.mjs --hd).
 const HD_ASSETS = [app.isPackaged ? path.join(process.resourcesPath, 'hd-assets') : null, path.join(__dirname, '..', 'web', 'dist', 'hd', 'assets')].filter(Boolean).find((d) => fs.existsSync(d)) || path.join(process.resourcesPath || __dirname, 'hd-assets');
+// Round 22 (voices): the neural voices' files (the speech model, its runtime, the dictionary, the worker): files beside
+// app.asar (resources/voices/, an extra resource like the HD assets), served as app://hd/voices/... and
+// app://full/voices/...; the game falls back to its other voices when the folder is not there.
+// Running from source: web/dist/voices/ (node web/build.mjs after node web/tools/voices/fetch_voices.mjs).
+const VOICES_DIR = [app.isPackaged ? path.join(process.resourcesPath, 'voices') : null, path.join(__dirname, '..', 'web', 'dist', 'voices')].filter(Boolean).find((d) => fs.existsSync(d)) || path.join(process.resourcesPath || __dirname, 'voices');
 const LAUNCHER_DIR = path.join(__dirname, 'launcher');
 // The test build (SBS_TEST=1, never set in a shipped build) reports what happens to stdout.
 const TEST = process.env.SBS_TEST === '1';
@@ -199,7 +204,7 @@ const LAUNCHER_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; i
 // page to touch and may not connect anywhere.
 const CODEC_WORKER = "'use strict';\nself.onmessage = (e) => { self.onmessage = null; if (typeof e.data === 'string') (0, eval)(e.data); };\n";
 const CODEC_WORKER_CSP = "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' blob:; connect-src 'none'; worker-src 'none'";
-const MIME = { '.ktx2': 'image/ktx2', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
+const MIME = { '.ktx2': 'image/ktx2', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json', '.wasm': 'application/wasm', '.mjs': 'text/javascript; charset=utf-8' };
 
 // The HD edition's asset files on disk, in bytes (once; for the launcher's size line)
 let hdBytes = -1;
@@ -235,6 +240,12 @@ function resolveRequest(url) {
         if (rel === '/codec-worker.js') return { body: CODEC_WORKER, type: MIME['.js'], csp: CODEC_WORKER_CSP };
         // (round 20: the AI textures kept in the app data folder, desktop/aicache.js; checked names only)
         if (rel.startsWith('/ai-cache/')) { const file = aicache.resolve(app, rel); return file ? { file } : null; }
+        // (round 22: the neural voices' files, only below resources/voices/, for the Full and HD editions)
+        if ((u.hostname === 'hd' || u.hostname === 'full') && rel.startsWith('/voices/')) {
+            const file = path.normalize(path.join(VOICES_DIR, rel.slice('/voices/'.length)));
+            if (!file.startsWith(VOICES_DIR + path.sep)) return null;
+            return { file, cacheable: true, asset: true };
+        }
         // (HD: its asset files, only below resources/hd-assets/; they never change, so they may be cached)
         if (u.hostname === 'hd' && rel.startsWith('/assets/')) {
             const file = path.normalize(path.join(HD_ASSETS, rel.slice('/assets/'.length)));

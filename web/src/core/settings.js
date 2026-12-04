@@ -129,6 +129,7 @@ export const BUDGET = {
 
 export const DEFAULTS = {
     quality: 'high',
+    neuralVoice: 'on',     // round 22: neural voices (src/audio/neuralvoice): 'on' | 'off'
     aiTex: 'on',           // round 20: AI texture enhancement (src/assets/aiupscale): 'on' | 'off'
     resScale: 1.0,
     shadows: true,

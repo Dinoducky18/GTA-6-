@@ -51,6 +51,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { nvCopyVoices } from './tools/voices/worker_source.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(WEB, 'src');
@@ -556,6 +557,13 @@ async function main() {
     fs.writeSync(fd, head); fs.writeSync(fd, miami.html); fs.writeSync(fd, cities.html); fs.writeSync(fd, codecs.html); fs.writeSync(fd, ai.html); fs.writeSync(fd, assets.html); fs.writeSync(fd, hdp.html); fs.writeSync(fd, people.html); fs.writeSync(fd, bkit.html); fs.writeSync(fd, tail);
     fs.closeSync(fd);
     fs.copyFileSync(outFile, oldFile);
+    // Round 22 (voices): the neural voices' files (web/assets/voices/, from web/tools/voices/fetch_voices.mjs) go beside
+    // the page as web/dist/voices/, with the worker written from this build's code (src/audio/neuralvoice). The page
+    // reads them when it is served by the desktop app or over http; never inside the page (they are about 40 MB).
+    if ((edition === 'full' || edition === 'hd' || edition === 'lite') && !process.argv.includes('--no-voices')) {
+        const nv = nvCopyVoices(path.join(WEB, 'assets', 'voices'), path.join(DIST, 'voices'));
+        if (nv.count) console.log(`neural voices: ${nv.count} files beside the page in web/dist/voices/ (${(nv.bytes / 1048576).toFixed(1)} MB)`);
+    }
     const mb = (fs.statSync(outFile).size / 1048576).toFixed(2);
     console.log(`wrote ${path.relative(process.cwd(), outFile)} (and a copy as ${path.basename(oldFile)}): ${mb} MB, ${modules} modules + three.js (${three.from}), ${assets.count ? `${assets.count} asset files (${(assets.bytes / 1048576).toFixed(1)} MB before base64)` : 'no assets'}${people.count ? `, people pack ${(people.bytes / 1048576).toFixed(1)} MB` : ''}${miami.bytes ? `, Miami map data ${(miami.bytes / 1048576).toFixed(2)} MB` : ''} in ${Date.now() - t0} ms`);
 }
