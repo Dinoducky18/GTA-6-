@@ -16,7 +16,9 @@ async function openCity(city) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/favicon|net::ERR/.test(m.text())) errors.push('console: ' + m.text().slice(0, 300)); });
-    await page.addInitScript((s) => {
+    // (NH_PLAIN=1: the game's own choice of settings, for the pictures of the four: the test build has no people pack,
+    // and at fixed High settings its stand-in figures are not drawn)
+    if (!process.env.NH_PLAIN) await page.addInitScript((s) => {
         try {
             s.device = { v: 1, raw: 'test', name: 'test', kind: 'test', cores: 4, memory: 8, base: 3, tier: 3, ms: 5, why: [], chosen: {}, stepped: null };
             s.manual = { quality: true, resScale: true, shadows: true, drawDistance: true, traffic: true, people: true, effects: true, autoRes: true };
@@ -64,6 +66,52 @@ try {
         await page.waitForTimeout(WAIT);
         await page.screenshot({ path: path.join(shotDir('lasvegas'), `${name}.jpg`), type: 'jpeg', quality: 82 });
         console.log(`[lasvegas_shots] ${name}`);
+    }
+    // ---- three street scenes: the camera at head height on the pavement of the Strip, by day, at dusk and at night
+    const STREETS = [['street_day', 'fountains', 14, 30, 11], ['street_dusk', 'irontower', 50, 200, 19.3], ['street_night', 'volcano', 44, 160, 22.5], ['street_gateway_night', 'chapel1', 30, 20, 21.5]];
+    for (const [name, id, off, bearing, hour] of STREETS) {
+        if (only && !only.split(',').some((n) => name.startsWith(n))) continue;
+        const s = sites.find((q) => q.id === 'lv_' + id);
+        await page.evaluate(([sx, sz, off, bearing, hour]) => {
+            const g = window.__NH, nr = g.world.plan.nearestRoad(sx, sz, 200), a = g.world.plan.nodes[nr.edge.a], b = g.world.plan.nodes[nr.edge.b];
+            const len = Math.hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / len, uz = (b.z - a.z) / len, x = nr.x - uz * 11 + ux * off * 0, z = nr.z + ux * 11;
+            const north = uz < 0 ? 1 : -1;
+            g.debugCam = { x, y: g.world.groundAt(x, z) + 1.9, z, yaw: Math.atan2(ux * north + (-uz) * -0.25, uz * north + ux * -0.25), pitch: 0.06 };
+            g.hour = hour; g.settings.dayMinutes = 100000;
+            // (the game's people and traffic gather round the player: put the car beside the camera)
+            const v = g.vehicle || g.ownCar; if (v && v.place) { const s2 = g.laneSpot(nr.edge, nr.t); v.place(s2.x - ux * 14 * north, g.world.groundAt(s2.x, s2.z), s2.z - uz * 14 * north, s2.yaw); }
+            void bearing;
+        }, [s.x, s.z, off, bearing, hour]);
+        await page.waitForTimeout(WAIT + 9000);
+        await page.screenshot({ path: path.join(shotDir('lasvegas'), `${name}.jpg`), type: 'jpeg', quality: 82 });
+        console.log(`[lasvegas_shots] ${name}`);
+    }
+    // ---- the map screen
+    if (!only || only.split(',').includes('map')) {
+        await page.evaluate(() => { const g = window.__NH; g.debugCam = null; g.pause(true); });
+        await page.waitForTimeout(4000);
+        await page.screenshot({ path: path.join(shotDir('lasvegas'), 'map.jpg'), type: 'jpeg', quality: 85 });
+        await page.evaluate(() => { const g = window.__NH; g.resume(); });
+        await page.waitForTimeout(1000);
+        console.log('[lasvegas_shots] map');
+    }
+    // ---- the four characters: each switched to, seen from the front
+    if (!only || only.split(',').includes('chars')) {
+        const names = await page.evaluate(() => window.__NH.roster.chars.map((c) => c.def.name));
+        for (let i = 0; i < 4; i++) {
+            const st = await page.evaluate((i) => { const g = window.__NH, R = g.roster; if (R.cur !== R.chars[i]) R.apply(i); if (g.mode === 'drive') g.exitVehicle(); g.hour = 10.5; g.debugCam = null; return { state: g.state, name: R.cur.def.name }; }, i);
+            await page.waitForTimeout(7000);
+            // (out of the car, onto the pavement facing the street, the camera in front)
+            await page.evaluate(() => { const g = window.__NH; if (g.mode === 'drive') g.exitVehicle(); });
+            await page.waitForTimeout(1500);
+            await page.waitForTimeout(2500);
+            // (the game's own camera stands behind the player: the figure is turned to face it)
+            await page.evaluate(() => { const g = window.__NH, P = g.player.pos, C = g.camera.position; g.player.faceYaw = Math.atan2(C.x - P.x, C.z - P.z); });
+            await page.waitForTimeout(2500);
+            await page.screenshot({ path: path.join(shotDir('lasvegas'), `char_${i + 1}_${st.name.split(' ')[0].toLowerCase()}.jpg`), type: 'jpeg', quality: 85 });
+            console.log(`[lasvegas_shots] character ${i + 1}: ${st.name} (${st.state})`);
+        }
+        console.log(`[lasvegas_shots] the four: ${names.join(', ')}`);
     }
 } catch (e) { console.log(`[lasvegas_shots] ${String(e.message).split('\n').slice(0, 3).join(' ')}`); code = 1; }
 if (o) { if (o.errors.length) { console.log(`[lasvegas_shots] page errors (${o.errors.length}): ${o.errors.slice(0, 8).join(' | ')}`); code = 1; } await o.browser.close(); }

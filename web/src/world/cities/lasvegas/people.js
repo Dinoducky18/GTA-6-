@@ -9,11 +9,18 @@
 //   lines   original short lines added to the game's own decks of what townsfolk, drivers, police and
 //           shop staff say (game/dialogue_npc.js): greetings, the heat, the traffic, the place itself
 //   radio   two or three original lines for every radio host, about this city; the Miami ones are dropped
+//   the four  the city's four playable people get their own bodies, faces, hair and clothes (the `person` of each cast
+//           entry in data/cities/lasvegas.js, written onto the game's four figures) and their own spoken lines
+//           (charlines.js); their voices keep the four pitches the game has, which suit them in the same order
 //   taxis   several bright colours (data/cities/lasvegas.js colors.taxis); police cars are black and
 //           white already (the game's own livery)
 // No real person's name or likeness anywhere.
 import { CITY } from '../../../core/city.js';
-import { PLACE } from '../../../game/humanroster.js';
+import { PLACE, rosterEntry } from '../../../game/humanroster.js';
+import { CHAR_LINES } from '../../../game/dialogue_chars.js';
+import { ACCENT } from '../../../audio/speechtext.js';
+import { LV_CHAR_LINES } from './charlines.js';
+import { STARTING } from '../../../game/styledata.js';
 import { PED, DRIVER, COP, SHOP, VENUE } from '../../../game/dialogue_npc.js';
 import { STATIONS } from '../../../audio/radio.js';
 import { SONG_STATIONS } from '../../../audio/songs.js';
@@ -129,6 +136,29 @@ if (HERE) {
     const add = (o, more) => { for (const [k, list] of Object.entries(more)) { if (Array.isArray(o[k])) o[k].push(...list); else o[k] = list.slice(); } };
     add(PED, LINES.ped); add(DRIVER, LINES.driver); add(COP, LINES.cop); add(SHOP, LINES.shop); add(VENUE, LINES.venue);
     Object.assign(PLACE, LV_PLACE);
+    // the four: each takes the figure of the game's character in the same position (the game knows them by those ids)
+    // (what each has on at the start, from the game's own wardrobe: game/styledata.js)
+    const WEAR = [
+        { top: 'tee_orange', legs: 'jeans_blue', shoes: 'boots_tan', hat: 'cap_white' },
+        { top: 'velvet_burgundy', legs: 'trousers_black', shoes: 'oxfords_black' },
+        { top: 'long_olive', legs: 'work_tan', shoes: 'boots_brown' },
+        { top: 'shirt_white', legs: 'trousers_black', shoes: 'patent_black', glasses: 'specs_plain' },
+    ];
+    WEAR.forEach((w, i) => { if (STARTING[i]) Object.assign(STARTING[i], { hat: null, glasses: null, bag: null, mask: null, gloves: null }, w); });
+    const SLOTS = ['mara', 'dez', 'lena', 'tomas'], KEYS = ['Mara', 'Dez', 'Lena', 'Tomas'];
+    (def.cast || []).forEach((c, i) => {
+        const e = rosterEntry(SLOTS[i]), p = c.person; if (!e || !p) return;
+        const { body, face, ...rest } = p;
+        Object.assign(e, rest, { name: c.name });
+        if (body) e.body = { ...e.body, ...body };
+        if (face) e.face = { ...face };
+        if (!p.props) e.props = []; if (!p.hat) e.hat = null; if (!p.glasses) e.glasses = false; if (!p.beard) { e.beard = 'none'; e.stubble = p.stubble || 0; }
+        e.own = { outfit: e.outfit, shoes: e.shoes, top: e.top, bottom: e.bottom, shoeColor: e.shoeColor, hat: e.hat, props: e.props.slice(), hairStyle: e.hairStyle, hairColor: e.hairColor, browColor: e.browColor, brow: e.brow, beard: e.beard, stubble: e.stubble };
+        ACCENT[SLOTS[i]] = 'en-US';
+        // (their own lines, put into the game's lists in place: the game's table of lines holds these very lists)
+        const mine = LV_CHAR_LINES[KEYS[i]], theirs = CHAR_LINES[KEYS[i]];
+        if (mine && theirs) for (const sit of Object.keys(theirs)) if (Array.isArray(mine[sit]) && mine[sit].length) { theirs[sit].length = 0; theirs[sit].push(...mine[sit]); }
+    });
 }
 
 export function installPeople(game) {
