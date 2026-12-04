@@ -5,6 +5,7 @@
 //
 //   node desktop/build-app.mjs --platform linux --test-hooks --no-zip
 //   node desktop/test/run-tests.mjs [--app <path to the Linux binary>] [--skip-full]
+//   node desktop/test/run-tests.mjs --r22     only the round 22 steps (support report, older editions' saves)
 //
 // Writes desktop/out/test-results.json and prints a table. Runs Chromium with --no-sandbox
 // only because test containers run as root (the Chromium sandbox refuses root); the Windows
@@ -61,6 +62,34 @@ function trustCa(file) {
 const prefs = () => { try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')); } catch (e) { return null; } };
 const setPrefs = (p) => { fs.mkdirSync(path.dirname(PREFS), { recursive: true }); fs.writeFileSync(PREFS, JSON.stringify({ ...(prefs() || {}), ...p })); };
 const token = (ed) => `${ed}-${crypto.randomBytes(6).toString('hex')}`;
+
+function round22() {
+    // Round 22: the support report as a file, through the app's one checked call; the same text on the clipboard.
+    if (!argv.includes('--no-report')) step('report:mini');
+    // Round 22: saves of the app's older editions brought over to the HD game. Saved games are put into the Full and Light
+    // editions' own storage (app://full, app://light) in one run of the app; the next run starts the edition that stands for
+    // the HD game, is offered the newest of them, accepts, and finds it in its own storage and still in the old one. The HD
+    // edition itself is used when it is in the build; otherwise (its asset pack is not built here) the Mini edition stands in.
+    if (!argv.includes('--no-oldsaves')) {
+        const stand = hasHd ? 'hd' : 'mini';
+        const save = (money, savedAt, place) => JSON.stringify({ version: 1, savedAt, money, hour: 12, playTime: 754, summary: { who: 'Player', place, money, playTime: 754 } });
+        const marks = {
+            full: { 'sbs.save.v1': save(424242, Date.now() + 120000, 'Downtown'), 'sbs.save.v1.newyork': save(31337, Date.now() - 3600000, 'Midtown') },
+            // (slot 2 is damaged, slot 3 is of a version the game does not know: neither may be listed or handed over)
+            light: { 'sbs.save.v1.slot1': save(777, Date.now() - 86400000, 'Little Havana'), 'sbs.save.v1.slot2': '{"version":1,"money":', 'sbs.save.v1.slot3': JSON.stringify({ version: 3, money: 1, savedAt: Date.now() }) },
+        };
+        step('oldsaves-write', { SBS_TEST_OLD: JSON.stringify(marks) });
+        step(`oldsaves:${stand}`, { SBS_TEST_OLD: JSON.stringify(marks), SBS_TEST_OLDSAVES_TARGET: stand, SBS_TEST_OLDSAVES_OLD: 'full,light', SBS_TEST_TIMEOUT: '1500000' }, [], 1600);
+    }
+}
+// --r22: only the round 22 steps (the support report, the older editions' saves), in a fresh profile
+if (argv.includes('--r22')) {
+    round22();
+    fs.writeFileSync(path.join(OUTDIR, 'test-results.json'), JSON.stringify({ when: new Date().toISOString(), app: APP, passed: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results }, null, 2));
+    console.log(`\n${results.filter((r) => r.ok).length} passed, ${results.filter((r) => !r.ok).length} failed.`);
+    fs.rmSync(HOME, { recursive: true, force: true });
+    process.exit(results.every((r) => r.ok) ? 0 : 1);
+}
 
 if (argv.includes('--timing')) {
     // First, second and third start of each edition, each edition in its own fresh profile:
@@ -137,6 +166,7 @@ setPrefs({ perf: { ...(prefs().perf || {}), unlimitedFps: false } });
 setPrefs({ autoStart: true, edition: 'light' });
 step('autostart:light');
 setPrefs({ autoStart: false });
+round22();
 // The music embeds (needs the network). In a container whose HTTPS goes through an inspecting
 // proxy, its CA (SBS_TEST_CA, a PEM bundle) is trusted in this test profile only.
 if (!argv.includes('--offline')) {

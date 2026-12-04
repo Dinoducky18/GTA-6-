@@ -8,6 +8,9 @@
 //   app://full/      the Full edition   (game/full.html)
 //   app://light/     the Light edition  (game/light.html)
 //   app://mini/      the Mini edition   (game/mini.html)
+//   app://hd/        the HD edition     (game/hd.html; the one-game download holds only this one)
+// (round 22) app://full|light|mini/_saves.html is a fixed blank page, served whether or not that edition is in the
+// download: the app opens it in a hidden window to read that edition's saved games for the HD game (oldsaves.js).
 // The three editions are three origins, so their saves are kept apart as they are in the browser.
 //
 // Security: context isolation, no Node in pages, the Chromium sandbox, a strict Content Security
@@ -17,8 +20,10 @@
 
 'use strict';
 
-const { app, BrowserWindow, protocol, net, session, shell, ipcMain, screen, Menu, powerSaveBlocker } = require('electron');
+const { app, BrowserWindow, protocol, net, session, shell, ipcMain, screen, Menu, powerSaveBlocker, dialog } = require('electron');
 const aicache = require('./aicache.js');
+const oldsaves = require('./oldsaves.js');     // (round 22) the older editions' saves, read for the HD game
+const report = require('./report.js');         // (round 22) "Save report to a file"
 const os = require('node:os');
 const { execFile } = require('node:child_process');
 const path = require('node:path');
@@ -233,6 +238,8 @@ function resolveRequest(url) {
         if (rel === '/favicon.ico') return { file: path.join(LAUNCHER_DIR, 'icon.png') };
         if (rel === '/game.js') return { file: path.join(GAME_DIR, `${u.hostname}.js`), cacheable: true };
         if (rel === '/codec-worker.js') return { body: CODEC_WORKER, type: MIME['.js'], csp: CODEC_WORKER_CSP };
+        // (round 22: the blank page of an older edition's origin, for reading its saves: desktop/oldsaves.js)
+        if (oldsaves.servesPage(u.hostname, rel)) return { body: oldsaves.PAGE, type: MIME['.html'], csp: oldsaves.PAGE_CSP };
         // (round 20: the AI textures kept in the app data folder, desktop/aicache.js; checked names only)
         if (rel.startsWith('/ai-cache/')) { const file = aicache.resolve(app, rel); return file ? { file } : null; }
         // (HD: its asset files, only below resources/hd-assets/; they never change, so they may be cached)
@@ -426,6 +433,8 @@ function createWindow() {
         if (/^https?:/.test(url) || url === 'about:blank' || url.startsWith('about:srcdoc')) return;
         details.preventDefault();
     });
+    // (round 22: the older editions' saves are read again for each load of a game page, never kept across one)
+    wc.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument) oldsaves.reset(); });
     if (TEST) { wc.on('did-fail-load', (e, code, desc, url) => console.log(`SBS_TEST did-fail-load ${code} ${desc} ${url}`)); wc.on('did-finish-load', () => console.log(`SBS_TEST did-finish-load ${wc.getURL()}`)); }
     wc.on('render-process-gone', (e, d) => { if (TEST) console.log(`SBS_TEST render-process-gone ${d.reason}`); });
     if (TEST) wc.on('console-message', (e) => { const m = e.message || ''; if (/error|Refused|Content Security/i.test(m)) console.log(`SBS_TEST console ${m.slice(0, 300)}`); });
@@ -620,6 +629,15 @@ ipcMain.handle('sbs:relaunch', (event) => {
     return true;
 });
 aicache.install(ipcMain, app, fromApp);
+// (round 22) A game page of the app's own origin: one of the editions' root pages, in the main frame of the app's window.
+function fromGame(event) {
+    try {
+        const u = new URL(event.senderFrame.url);
+        return !!win && event.sender === win.webContents && event.senderFrame === event.sender.mainFrame && u.protocol === SCHEME + ':' && !!EDITIONS[u.hostname] && (u.pathname === '/' || u.pathname === '/index.html');
+    } catch (e) { return false; }
+}
+report.install(ipcMain, { app, dialog, fromGame, getWin: () => win });
+oldsaves.install(ipcMain, { BrowserWindow, session, scheme: SCHEME, getWin: () => win, log: TEST ? (m) => console.log('SBS_TEST ' + m) : null });
 ipcMain.on('sbs:back-to-launcher', (event) => { if (fromApp(event)) showLauncher(true); });
 ipcMain.on('sbs:toggle-fullscreen', (event) => { if (fromApp(event) && win) win.setFullScreen(!win.isFullScreen()); });
 
@@ -643,7 +661,7 @@ if (!app.requestSingleInstanceLock()) {
         // countdown with a button to stay on the launcher).
         showLauncher(false);
         if (TEST) {
-            try { require('./test-hooks.js').install({ app, win, prefs, startEdition, showLauncher, SCHEME, perfState: () => ({ sleepBlocker: sleepBlocker >= 0 && powerSaveBlocker.isStarted(sleepBlocker), lowered: [...lowered], playLevel, trims, boosted: [...boosted], switches: [...PERF_SWITCHES], cacheBytes: cacheBytes() }) }); } catch (e) { console.log('SBS_TEST no test hooks in this build'); }
+            try { require('./test-hooks.js').install({ app, win, prefs, startEdition, showLauncher, SCHEME, oldsaves, report, perfState: () => ({ sleepBlocker: sleepBlocker >= 0 && powerSaveBlocker.isStarted(sleepBlocker), lowered: [...lowered], playLevel, trims, boosted: [...boosted], switches: [...PERF_SWITCHES], cacheBytes: cacheBytes() }) }); } catch (e) { console.log('SBS_TEST no test hooks in this build'); }
         }
     });
     app.on('before-quit', () => { try { session.defaultSession.flushStorageData(); } catch (e) { /* nothing to flush */ } });

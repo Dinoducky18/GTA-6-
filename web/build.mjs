@@ -517,7 +517,9 @@ async function main() {
     // (ticks, stars, arrows in strings and comments) made the browser keep the whole 12 MB script as two bytes a
     // character, twice: the page's text and the script engine's copy of the source)
     const cities = cityBlocks(edition === 'full' || edition === 'hd' || edition === 'lite');
-    const code = `window.__NH_BUILD=${JSON.stringify(stamp)};window.__NH_EDITION=${JSON.stringify(edition)};window.__NH_CITIES=${JSON.stringify(cities.ids)};\n` + cars.js + veh.js + world.js + js;
+    // (round 22: the version the support report shows: the build's date and a short hash of the game's code)
+    const version = `${stamp}.${crypto.createHash('sha256').update(cars.js + veh.js + world.js + js).digest('hex').slice(0, 8)}`;
+    const code = `window.__NH_BUILD=${JSON.stringify(version)};window.__NH_EDITION=${JSON.stringify(edition)};window.__NH_CITIES=${JSON.stringify(cities.ids)};\n` + cars.js + veh.js + world.js + js;
     html = html.replace('/*__GAME__*/', () => safeForScriptTag(mini ? code.replace(/[^\x00-\xff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')) : code));
     if (html.includes('/*__')) throw new Error('index.html: placeholder left unreplaced');
     // (the Mini edition is built like the lite one: no assets, no people pack)
