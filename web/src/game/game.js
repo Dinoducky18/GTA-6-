@@ -845,7 +845,7 @@ export class Game {
             const off = cls.lanes === 2 ? cls.laneW * 1.5 : cls.laneW * 0.5;
             s.x += dz * off * 2; s.z -= dx * off * 2;
         }
-        v.place(s.x, this.world.groundAt(s.x, s.z, s.y + 1.2), s.z, yaw);      // (round 22: the street's own height, not a deck over it)
+        v.place(s.x, CITYMAP ? this.world.groundAt(s.x, s.z, s.y + 1.2) : this.world.groundAt(s.x, s.z), s.z, yaw);      // (round 22, a city: the street's own height, not a deck over it)
         if (this.activities) this.activities.airborne = false;
         if (v === this.ownCar || v.owned) v.repair();
         if (!quiet) this.ui.message('Back on the road', 1.5);

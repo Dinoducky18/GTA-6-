@@ -525,7 +525,7 @@ export class MiamiRegion {
                     if (s < -4) { n.bridge = true; n.y = Math.max(n.y, 2.6 + 11.5 * sstep(0, 140, -s)); wet = true; }
                 }
                 const ms = this.sdf((nodes[e.a - base].x + nodes[e.b - base].x) / 2 - X0, (nodes[e.a - base].z + nodes[e.b - base].z) / 2 - Z0);
-                if (wet || ms < -4) { e.bridge = true; e.deckW = e.fw ? FW_W(e) + 1.2 : ROAD_BY_ID[e.cls].width + 2.6; }
+                if (wet || ms < -4) { e.bridge = true; e.river = true; e.deckW = e.fw ? FW_W(e) + 1.2 : ROAD_BY_ID[e.cls].width + 2.6; }
             }
         }
         // (round 22) on hilly ground a carried piece can come out steeper than a road should be (its ends stand on ground

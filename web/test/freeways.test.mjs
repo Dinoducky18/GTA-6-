@@ -123,6 +123,39 @@ check(fw.every((e) => e.oneway === 1), 'a freeway piece that is not one way');
     if (dips) console.log(`[freeways] ${id}: ${dips} freeway pieces on the ground or in a cutting steeper than 16 % (a sharp dip under a bridge where the map leaves little room)`);
     check(dips <= Math.max(8, fw.length * 0.02), `${dips} freeway pieces steeper than 16 %`);
 }
+// ---- nothing built stands in a lane: no barrier across a ramp's mouth, no pier or wall on a carriageway or a street
+{
+    const { DeckPlan } = await import(src('world/keys/deckplan.js'));
+    const t1 = Date.now(), cols = new DeckPlan(plan).colliders();
+    const GS = 64, grid = new Map(), key = (i, j) => i * 100003 + j;
+    for (const c of cols) { const r = c[0] === 'obb' ? Math.hypot(c[3], c[4]) : c[3]; for (let i = Math.floor((c[1] - r - 1) / GS); i <= Math.floor((c[1] + r + 1) / GS); i++) for (let j = Math.floor((c[2] - r - 1) / GS); j <= Math.floor((c[2] + r + 1) / GS); j++) { const k = key(i, j); (grid.get(k) || grid.set(k, []).get(k)).push(c); } }
+    const hitAt = (x, z, y, m) => {
+        for (const c of grid.get(key(Math.floor(x / GS), Math.floor(z / GS))) || []) {
+            if (c[0] === 'obb') { if (c[7] < y + 0.25 || c[6] > y + 1.3) continue; const dx = x - c[1], dz = z - c[2], cs = Math.cos(c[5]), sn = Math.sin(c[5]); if (Math.abs(dx * cs - dz * sn) <= c[3] && Math.abs(dx * sn + dz * cs) <= c[4] + m) return c; }
+            else { if (c[5] < y + 0.25 || c[4] > y + 1.3) continue; if (Math.hypot(x - c[1], z - c[2]) <= c[3] + m) return c; }
+        }
+        return null;
+    };
+    let fwHit = [], stHit = [], samples = 0;
+    for (const e of reg) {
+        if (e.tube && !e.fw) continue;
+        const A = N[e.a], B = N[e.b], dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len, n = Math.max(1, Math.round(e.len / 5));
+        const lanes = e.fw ? (e.ramp ? [1.75] : [1.8, 5.4]) : e.oneway ? [1.7] : [1.7, -1.7];
+        for (let k = 0; k <= n; k++) {
+            const t = k / n, y = plan.edgeHeight(e, t);
+            for (const o of lanes) {
+                const x = A.x + (B.x - A.x) * t - dz * o, z = A.z + (B.z - A.z) * t + dx * o; samples++;
+                const c = hitAt(x, z, y, 0.85);
+                if (c && process.env.FW_DEBUG && !e.fw) console.log('  hit', e.name, 'span', !!e.span, 'tube', !!e.tube, 'cut', !!e.cut, 'y', y.toFixed(1), 'col', c[0], c.slice(3).map((v) => +v.toFixed(1)).join(' '), 'at', Math.round(x - M.x0), Math.round(z - M.z0));
+                if (c) (e.fw ? fwHit : stHit).push(`${c[0] === 'obb' ? 'a barrier or wall' : 'a pier or post'} in ${e.name || (e.fw ? (e.ramp ? 'a ramp' : 'a carriageway') : 'a street')} at ${Math.round(x - M.x0)}, ${Math.round(z - M.z0)}`);
+            }
+        }
+    }
+    if (process.env.FW_DEBUG) console.log([...new Set([...fwHit, ...stHit])].join("\n"));
+    console.log(`[freeways] ${id}: ${cols.length} colliders of decks, barriers, walls and piers; ${samples} lane points checked in ${((Date.now() - t1) / 1000).toFixed(1)} s: ${fwHit.length} on freeway lanes, ${stHit.length} on street lanes stand in something built`);
+    check(fwHit.length <= samples * 0.0005, `${fwHit.length} points of freeway lanes with something built in them: ${[...new Set(fwHit)].slice(0, 6).join('; ')}`);
+    check(stHit.length <= samples * 0.0005, `${stHit.length} points of street lanes with something built in them: ${[...new Set(stHit)].slice(0, 6).join('; ')}`);
+}
 // ---- tunnels the map cuts off under the water
 {
     const L = M.tubeLinks || [];

@@ -1360,7 +1360,9 @@ export class Plan {
     // (a chunk of open water with a bridge in it is built like land: world/lots.js).
     indexBridges() {
         const B = 64, idx = new Map(), chunks = new Set();
-        this.bridgeEdges = this.edges.filter((e) => e.bridge);
+        // (round 22, a city: bridgeEdges stays what it was, the river crossings, for whoever builds on them (a bridge's towers);
+        // the decks over land are among the decks below)
+        this.bridgeEdges = this.edges.filter((e) => e.bridge && (!CITYMAP || e.river));
         // (round 22) and the lids of a city's tunnels: the ground over a tunnel is its lid
         const decks = CITYMAP ? this.edges.filter((e) => e.bridge || e.tube) : this.bridgeEdges;
         for (const e of decks) {

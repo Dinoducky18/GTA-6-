@@ -29,6 +29,7 @@
 import * as THREE from 'three';
 import { ROAD_BY_ID, DISTRICTS, HIGHWAYS, ROAD } from '../world/plan.js';
 import { streetName } from '../data/miami.js';
+import { CITYMAP } from '../core/city.js';
 
 const BUDGET = 500;                 // nodes expanded per frame while a route is searched
 // Cost per metre by road class (ROAD_BY_ID order: avenue street lane rural highway dirt
@@ -162,7 +163,8 @@ export class RouteSearch {
     points(out = []) {
         out.length = 0;
         const nodes = this.plan.nodes;
-        const add = (x, z) => {
+        // (round 22: y, the road's height at the point where it is known: a junction of the route; the arrows on the road keep to that level)
+        const add = (x, z, y) => {
             const n = out.length;
             if (n && Math.hypot(out[n - 1].x - x, out[n - 1].z - z) < 0.5) return;
             if (n >= 2) {
@@ -170,16 +172,16 @@ export class RouteSearch {
                 const a = out[n - 2], b = out[n - 1];
                 const ux = b.x - a.x, uz = b.z - a.z, vx = x - b.x, vz = z - b.z;
                 const cr = ux * vz - uz * vx, dt = ux * vx + uz * vz;
-                if (dt > 0 && Math.abs(cr) < 0.08 * Math.hypot(ux, uz) * Math.hypot(vx, vz)) { b.x = x; b.z = z; return; }
+                if (dt > 0 && Math.abs(cr) < 0.08 * Math.hypot(ux, uz) * Math.hypot(vx, vz)) { b.x = x; b.z = z; b.y = y; return; }
             }
-            out.push({ x, z });
+            out.push({ x, z, y });
         };
         add(this.from.x, this.from.z);
         if (!this.direct) {
             const ids = [];
             let c = this.came[this.n];
             while (c >= 0 && ids.length < 5000) { ids.push(c); c = this.came[c]; }
-            for (let i = ids.length - 1; i >= 0; i--) add(nodes[ids[i]].x, nodes[ids[i]].z);
+            for (let i = ids.length - 1; i >= 0; i--) add(nodes[ids[i]].x, nodes[ids[i]].z, nodes[ids[i]].y);
         }
         add(this.to.x, this.to.z);
         if (this.to.dist > 6) add(this.tx, this.tz);
@@ -477,7 +479,9 @@ export class Nav {
             const ux = (b.x - a.x) / (seg || 1), uz = (b.z - a.z) / (seg || 1);
             // in the right-hand lane
             const x = a.x + ux * s - uz * 1.7, z = a.z + uz * s + ux * 1.7;
-            const y = (wp && wp.surfaceY ? wp.surfaceY(x, z, 1e9) : world.groundAt(x, z, 1e9)) + 0.06;
+            // (round 22: on the route's own level where a deck passes over it; elsewhere as before)
+            const hy = CITYMAP && a.y !== undefined && b.y !== undefined ? a.y + (b.y - a.y) * (s / (seg || 1)) + 1.5 : 1e9;
+            const y = (hy < 1e8 ? world.groundAt(x, z, hy) : wp && wp.surfaceY ? wp.surfaceY(x, z, 1e9) : world.groundAt(x, z, 1e9)) + 0.06;
             _q.setFromAxisAngle(_up, Math.atan2(ux, uz));
             const sc = 0.62 * (1 - k / (CHEVRONS * 1.6));
             _m.compose(_p.set(x, y, z), _q, _s.set(sc, 1, sc));

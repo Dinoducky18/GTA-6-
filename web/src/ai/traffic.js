@@ -660,8 +660,8 @@ export class Traffic {
     endOfEdge(a, E) {
         const s1 = a.s1;
         const nx = a.next || this.chooseNext(a);
-        // (round 22) the end of a one-way road with no way on (a freeway's carriageway cut off by the map's edge): the car has left the map
-        if (nx.edge === a.edge && nx.dir !== a.dir && a.edge.oneway) { a.leave = true; a.s = s1; return; }
+        // (round 22) the end of a city freeway's carriageway with no way on (cut off by the map's edge): the car has left the map
+        if (nx.edge === a.edge && nx.dir !== a.dir && a.edge.fw) { a.leave = true; a.s = s1; return; }
         if (E.junction) {
             // (round 20) a car keeps its lane through a turn: the middle lane into the middle lane, the kerb lane into the
             // kerb lane. Two cars side by side at the line that both turned used to be sent into each other's lane and
