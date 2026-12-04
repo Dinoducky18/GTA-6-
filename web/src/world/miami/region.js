@@ -192,7 +192,9 @@ export class MiamiRegion {
         const hm = plan.hm, cell = WORLD.cell;
         const X0 = this.x0, Z0 = this.z0, X1 = X0 + this.w, Z1 = Z0 + this.h;
         const B = CITY_DEF.belt || {}, depth = B.depth || 1800;
-        const RIM = { hills: 70, mountains: 160, desert: 45, forest: 55, plain: 18, sea: 0 }[B.rim || 'hills'] ?? 60;
+        // (the rim of each side: the belt's own `rim`, or that side's)
+        const RIMS = { hills: 70, mountains: 160, desert: 45, forest: 55, plain: 18, sea: 0 };
+        const RIMK = ['n', 'e', 's', 'w'].map((sd) => RIMS[(B[sd] && B[sd].rim) || B.rim || 'hills'] ?? 60);
         const IN = 6;       // (the edge's own cells can be half a cell: a little inside)
         const edge = this._edge = (x, z, o) => {
             const cx = Math.max(X0 + IN, Math.min(X1 - IN, x)), cz = Math.max(Z0 + IN, Math.min(Z1 - IN, z));
@@ -209,7 +211,7 @@ export class MiamiRegion {
             const land = sstep(0, 40, s);                       // (the bank keeps its slope)
             const roll = (2.5 + 4 * (0.5 + 0.5 * fbm2(x / 620, z / 620, 3, seed + 311))) * sstep(120, 800, d);
             const rr = 1 - Math.abs(fbm2(x / 430, z / 430, 4, seed + 313));
-            const rim = RIM * sstep(depth * 0.78, depth + 60, d) * (0.45 + 0.55 * rr * rr);
+            const rim = (RIMK[this.beltSide(x, z)] || 0) * sstep(depth * 0.78, depth + 60, d) * (0.45 + 0.55 * rr * rr);      // (on the rectangle's own line: no side, no rim)
             return h0 + (roll + rim) * land;
         };
         for (let j = 0; j < HM_NZ; j++) {
@@ -357,6 +359,22 @@ export class MiamiRegion {
         for (const n of nodes) plan.nodes.push(n);
         for (const e of edges) plan.edges.push(e);
         this.nodeBase = base; this.edgeBase = ebase;
+        // (a city) The crossings of the map (a bridge, or a tunnel under the water: the data's `causeway` flag) are bridges
+        // in the game, as US-1's are in the Keys (world/keys/bridges.js builds the deck and piers, plan.deckAt is the
+        // ground on it): the junctions over the water stand on the deck, which climbs from each shore to 14 m over
+        // 140 m, so the river stays open under it and boats pass. The ground under a bridge is left as it is.
+        if (CITYMAP) {
+            for (const e of edges) {
+                if (!e.causeway) continue;
+                let wet = false;
+                for (const n of [nodes[e.a - base], nodes[e.b - base]]) {
+                    const s = this.sdf(n.x - X0, n.z - Z0);
+                    if (s < -4) { n.bridge = true; n.y = Math.max(n.y, 2.6 + 11.5 * sstep(0, 140, -s)); wet = true; }
+                }
+                const ms = this.sdf((nodes[e.a - base].x + nodes[e.b - base].x) / 2 - X0, (nodes[e.a - base].z + nodes[e.b - base].z) / 2 - Z0);
+                if (wet || ms < -4) { e.bridge = true; e.deckW = ROAD_BY_ID[e.cls].width + 2.6; }
+            }
+        }
         // (a city: its streets go on into the belt's; Miami: the two causeways to the Keys)
         if (CITYMAP) this.cityLinks(plan, ROAD, ROAD_BY_ID, plan.gridNode); else this.causeways(plan, ROAD, D);
         // junctions, their size, signals (as plan.buildRoads does for the lattice)

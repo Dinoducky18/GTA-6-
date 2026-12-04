@@ -18,7 +18,8 @@ import { CITIES, CITY_DEF } from '../data/cities/index.js';
 import { hasSave } from '../core/settings.js';
 import { CITYMAP } from '../core/city.js';
 import { MINI } from '../core/edition.js';
-import { AIRPORT, AIRPORTS, RUNWAY } from '../world/plan.js';
+import { AIRPORT, AIRPORTS, RUNWAY, DISTRICTS } from '../world/plan.js';
+import { VEHICLE_SPAWNS, addVehicleSpawns } from './airsea/spawns.js';
 import { toGame } from '../world/miami/consts.js';
 
 const PLANE = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.500-1 3.500 1v-1.500L13 19v-5.500z"/></svg>';
@@ -135,9 +136,25 @@ export class Cities {
             for (const A of AIRPORTS) add(A.x, A.z - A.b + 40, A === AIRPORT ? 'Miami International Airport' : 'the airport');
             if (!MINI) add((RUNWAY.x0 + RUNWAY.x1) / 2, RUNWAY.z + 90, 'the airfield');
         }
+        // (round 21) another city: the helicopters and boats to use, by rule (the Miami land's own rows are nowhere here):
+        // a helicopter at each flight point, a news helicopter on a roof of the first district of towers, a speedboat
+        // and a jet ski at the boat spots the world found along the water
+        if (CITYMAP) {
+            VEHICLE_SPAWNS.length = 0;
+            const rows = [];
+            out.forEach((p, i) => rows.push({ id: `city-heli-${i}`, kind: 'heli', type: i % 2, x: p.x, z: p.z, yaw: 0, find: 'open', r: 140, label: `Helicopter (${p.name})` }));
+            const tw = DISTRICTS.find((d) => d.miami && d.kind === 'towers') || DISTRICTS.find((d) => d.miami);
+            if (tw) rows.push({ id: 'city-roof', kind: 'heli', type: 2, x: tw.seed[0] + 40, z: tw.seed[1] - 60, yaw: 0, find: 'roof', r: 300, minH: 14, maxH: 160, minSize: 9, label: `News helicopter (${tw.name})` });
+            const boats = (w.content.spots && w.content.spots.boats) || [];
+            boats.slice(0, 8).forEach((b, i) => rows.push({ id: `city-boat-${i}`, kind: 'boat', type: i % 2 ? 0 : 1, x: b.x, z: b.z, yaw: Math.PI, find: 'water', r: 160, label: i % 2 ? 'Jet ski' : 'Speedboat' }));
+            addVehicleSpawns(rows);
+        }
         this.points = out;
+        // (their marks on the map and the minimap: made once, handed out as they are)
+        this.marks = out.map((p) => ({ x: p.x, z: p.z, color: '#ffc837', size: 5, edge: true, cat: 'other', label: p.name, kind: 'flights to other cities' }));
         return out;
     }
+    blips(out) { if (this.on && this.marks) for (let k = 0; k < this.marks.length; k++) out.push(this.marks[k]); }
     // (four times a second) standing or driving slowly at a flight point: the offer, once per visit
     update(dt) {
         if (!this.on || !this.points.length || this.leaving) return;

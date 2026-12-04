@@ -27,12 +27,24 @@ import { ACTS, ENDINGS, STORY_MISSIONS, OUTROS, TRUST_CHOICE } from './campaign.
 import { rosterLook } from '../humanroster.js';
 import { COUNTY_NAMES } from '../../data/miami.js';
 import { MINI, MINI_MISSIONS, MINI_ACTS, MINI_TRUST_MISSION } from '../../core/edition.js';
+import { CITYMAP, CITY_NAME } from '../../data/cities/index.js';
 
 // sbs-mini: the Mini edition's shorter campaign (core/edition.js), the same array changed in place so that every
 // reader of ACTS (screens.js, story/) sees it; and only its missions and heists are kept (in HEISTS too)
 if (MINI) {
     ACTS.splice(0, ACTS.length, ...MINI_ACTS);
     for (let i = HEISTS.length - 1; i >= 0; i--) if (!MINI_MISSIONS.has(HEISTS[i].id)) HEISTS.splice(i, 1);
+}
+
+// (round 21) Another city: the story "Last Light" is Miami's and stays there. The city has every side job and
+// heist, in one act with no story missions; a job that waited for a story mission waits for nothing.
+const CITY_STORY = new Set();
+if (CITYMAP) {
+    for (const a of ACTS) for (const id of a.story) CITY_STORY.add(id);
+    for (const m of STORY_MISSIONS) CITY_STORY.add(m.id);
+    for (const m of MISSIONS) if (m.kind === 'story') CITY_STORY.add(m.id);
+    const side = MISSIONS.filter((m) => !CITY_STORY.has(m.id)).map((m) => m.id);
+    ACTS.splice(0, ACTS.length, { n: 1, name: CITY_NAME, blurb: `${CITY_NAME} is open: side jobs for whoever asks, and the heists when the four are ready.`, story: [], side, heists: HEISTS.map((h) => h.id) });
 }
 
 const _v = new THREE.Vector3();
@@ -52,6 +64,7 @@ export class Missions {
         this.listeners = {};
         for (const d of [STORY_MISSIONS[0], ...MISSIONS, STORY_MISSIONS[1]]) {
             if (MINI && !MINI_MISSIONS.has(d.id)) continue;      // (the Mini edition: 30 % of them)
+            if (CITYMAP && CITY_STORY.has(d.id)) continue;       // (round 21: Miami's story is not told in another city)
             const def = { ...d, group: 'mission' };
             if (d.id === (MINI ? MINI_TRUST_MISSION : 'grain_truth')) def.steps = [...d.steps, TRUST_CHOICE];
             this.defs.set(d.id, def);
@@ -87,7 +100,7 @@ export class Missions {
         if (!s.offered || typeof s.offered !== 'object') s.offered = {};
         return s;
     }
-    isDone(id) { return !!this.state.done[id]; }
+    isDone(id) { return !!this.state.done[id] || (CITYMAP && CITY_STORY.has(id)); }      // (round 21: in another city nothing waits for Miami's story)
     reset() {
         if (this.current) this.cleanup(true);
         this.current = null;

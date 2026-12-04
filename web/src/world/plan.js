@@ -1264,6 +1264,7 @@ export class Plan {
         // The Miami quarter's streets join the same network (nodes and edges after the
         // lattice's, so that every id above stays as it was), with the causeways to the island.
         if (this.miami) this.miami.appendRoads(this, ROAD, ROAD_BY_ID, D, DISTRICTS);
+        if (CITYMAP) this.indexBridges();      // (round 21: a city's river crossings are bridges, among the region's roads)
         // (HD map) the new land's lattice streets after everything else, then the bridge and the causeway
         // from the quarter to them
         if (HD) {
@@ -1360,7 +1361,7 @@ export class Plan {
     }
     // The deck of a bridge under (x, z): its height, or -Infinity where there is none.
     deckAt(x, z) {
-        if (z < KP.KEYS.zone.z0 || !this.bridgeIdx) return -Infinity;
+        if ((!CITYMAP && z < KP.KEYS.zone.z0) || !this.bridgeIdx) return -Infinity;
         const l = this.bridgeIdx.get((Math.floor(z / 64) + 4096) * 8192 + Math.floor(x / 64) + 4096);
         if (!l) return -Infinity;
         let y = -Infinity;
@@ -1370,8 +1371,9 @@ export class Plan {
             const t = ((x - A.x) * ex + (z - A.z) * ez) / (ex * ex + ez * ez);
             if (t < -0.02 || t > 1.02) continue;
             const ox = x - A.x - ex * t, oz = z - A.z - ez * t;
-            // the deck is 11 m wide (the two lanes, the shoulders and the parapets)
-            if (ox * ox + oz * oz > 5.6 * 5.6) continue;
+            // the deck is 11 m wide (the two lanes, the shoulders and the parapets) (round 21: a city's, as wide as its road)
+            const hw = e.deckW ? e.deckW / 2 + 0.1 : 5.6;
+            if (ox * ox + oz * oz > hw * hw) continue;
             const h = this.edgeHeight(e, clamp(t, 0, 1));
             if (h > y) y = h;
         }
