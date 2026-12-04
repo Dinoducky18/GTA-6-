@@ -99,7 +99,27 @@ export default {
         scree: [330, 480],
     },
     // dry and sunny: rain rare, hot winds from the desert in autumn, fire possible in the hills, no hurricanes, no snow
-    weather: { climate: 'dry', tmeanYear: 19, tswing: 5, snow: false, hurricanes: false, tornado: false, rain: 0.3, hotWind: true, wildfire: true },
+    weather: { climate: 'dry', tmeanYear: 19, tswing: 5, snow: false, hurricanes: false, tornado: false, rain: 0.3, hotWind: true, wildfire: true, quake: true },      // (round 22: quake: earthquakes are likelier here, game/disasters)
+    // (round 22) the city at night (render/citynight.js; the fields are described in data/cities/newyork.js)
+    night: {
+        glows: [
+            { at: 'la_sign', off: [0, 8.5, 3], w: 128, h: 21, color: '#fff7e6', k: 1.0, mode: 'wash' },
+            { at: 'la_sign', off: [0, 12, 6], w: 190, h: 64, color: '#ffeccc', k: 0.28 },
+            { at: 'la_cityhall', off: [0, 118, 0], w: 42, h: 64, color: '#fff0d0', k: 1.0 },
+            { at: 'la_tower', off: [0, 300, 0], w: 50, h: 44, color: '#e2f0ff', k: 1.15 },
+            { at: 'la_sail', off: [0, 322, 0], w: 40, h: 74, color: '#9fd0ff', k: 1.05 },
+            { at: 'la_capitol', off: [0, 58, 0], w: 12, h: 12, color: '#ff4a38', k: 1.3 },
+            { at: 'la_observatory', off: [0, 13, 0], w: 96, h: 30, color: '#fff0d8', k: 0.7, mode: 'wash' },
+            { at: 'la_stadium', off: [0, 46, 0], w: 330, h: 120, color: '#eef4ff', k: 0.3, until: 0.5 },
+        ],
+        screens: [
+            { at: 'la_chinese', off: [0, 7, 16], reach: 36, colors: ['#ff3a2a', '#ffc040', '#ff6a30'], pace: 3.2 },
+            { at: 'la_pantages', off: [0, 7, 14], reach: 36, colors: ['#ffd060', '#ff5aa0', '#fff0c0'], pace: 2.6 },
+            { at: 'la_egyptian', off: [0, 7, 16], reach: 34, colors: ['#ffb040', '#40c0ff', '#fff0c0'], pace: 3.6 },
+            { at: 'la_boulevard', off: [0, 9, 0], reach: 40, colors: ['#ff40a0', '#40e0ff', '#ffd040', '#ff5030'], pace: 2.4 },
+        ],
+        windows: { tall: [1.2, 0.72, 0.36], low: [0.62, 0.6, 0.3], nightlife: 0.6 },
+    },
     // green street-name signs (blue in Downtown in life; one colour here), yellow taxis, black and white police cars
     colors: { sign: '#1a4f9a', taxi: '#f2c200', police: ['#101012', '#f4f4f4'] },
     // no airport lies inside the area: flights leave from heliports, the main one Downtown

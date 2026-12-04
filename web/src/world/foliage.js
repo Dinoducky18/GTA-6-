@@ -16,6 +16,23 @@ import * as THREE from 'three';
 import { MINI } from '../core/edition.js';
 
 export const LEAF_SEASON = { value: new THREE.Vector2(0, 0) };
+// (round 22: the seasons of a city, world/season.js) x bare (the share of a deciduous tree's leaves that are down),
+// y blossom, z 1 when only deciduous trees follow the season (a city) or 0 (Miami: every tree takes the autumn tint
+// of the Season setting, as before), w unused. All zero in Miami: its trees are drawn exactly as they were.
+export const LEAF_SEASON2 = { value: new THREE.Vector4(0, 0, 0, 0) };
+// (round 22) a city's season: autumn colour, bare trees, blossom (world/weather/weather.js calls it each frame)
+export function setCitySeason(st) {
+    LEAF_SEASON.value.set(0.12 + 0.6 * st.winter * (st.leaves ? 1 : 0.35), st.autumn);
+    LEAF_SEASON2.value.set(st.bare, st.blossom, 1, 0);
+}
+// (round 22) which tree types lose their leaves: a float per vertex of a crown's geometry (1 deciduous, 0 evergreen),
+// read by the tint below. Call it on every geometry drawn with the leaves' or the far cards' material. `scale`: how
+// many times finer the clumps of leaves are cut (a far card's picture is a small part of its texture).
+export function markDeciduous(geo, on, scale = 1) {
+    const n = geo.attributes.position.count;
+    geo.setAttribute('aDecid', new THREE.BufferAttribute(new Float32Array(n).fill(on ? Math.max(1, scale) : 0), 1));
+    return geo;
+}
 export const FOLIAGE_ON = !MINI;
 
 // Miami's calendar: the dry season peaks in February (day ~45), the wet in August.
@@ -27,7 +44,7 @@ export function setLeafSeason(doy, season = 'auto') {
 }
 
 // vertex: after the sway (inside a block that has ip, the tree's place, and s, the wind's strength)
-export const TREE_TINT_DECL = /* glsl */`uniform vec2 uLeafSeason; varying vec3 vTreeTint;`;
+export const TREE_TINT_DECL = /* glsl */`uniform vec2 uLeafSeason; uniform vec4 uLeafSeason2; attribute float aDecid; varying vec3 vTreeTint; varying vec3 vBare; varying vec4 vSeason;`;
 export const TREE_TINT_VERT = /* glsl */`
     {
         float th = fract(sin(dot(ip.xz, vec2(12.9898, 78.233))) * 43758.5453), th2 = fract(th * 7.13 + 0.17);
@@ -37,13 +54,40 @@ export const TREE_TINT_VERT = /* glsl */`
         tt = mix(tt, vec3(1.18, 1.02, 0.66), step(0.875, fract(th * 13.7 + th2)) * 0.8);
         tt = mix(tt, tt * vec3(1.16, 1.02, 0.66), uLeafSeason.x * step(0.45, th2) * 0.55);
         vec3 au = th2 < 0.35 ? vec3(1.7, 1.15, 0.3) : th2 < 0.7 ? vec3(1.75, 0.78, 0.25) : vec3(1.6, 0.45, 0.25);
-        tt = mix(tt, au, uLeafSeason.y * step(0.3, th) * 0.85);
+        // (Miami, with the Season setting on autumn: the round-19 tint of every tree; a city colours its leaves below)
+        tt = mix(tt, au, uLeafSeason.y * step(0.3, th) * 0.85 * (1.0 - uLeafSeason2.z));
         vTreeTint = tt;
+        // (round 22) a city's season on its deciduous trees (world/season.js): the leaf's own colour is replaced, by
+        // how bright it is, with the season's (a green texture cannot be multiplied into red or white):
+        // autumn yellow, orange or red, each tree at its own time; blossom white or pink on about half of them; the
+        // last brown leaves of a bare tree. vBare: how much of the crown is down, a number of its own for the tree
+        // and the card, and how fine the clumps are cut.
+        float dcd = step(0.5, aDecid) * uLeafSeason2.z;
+        vec3 auc = th2 < 0.35 ? vec3(0.98, 0.66, 0.1) : th2 < 0.7 ? vec3(0.95, 0.4, 0.07) : vec3(0.74, 0.15, 0.07);
+        vec4 sc = vec4(auc, smoothstep(th * 0.55, th * 0.55 + 0.45, uLeafSeason.y) * step(0.12, th) * 0.92 * dcd);
+        float blo = uLeafSeason2.y * step(0.45, fract(th2 * 3.7 + th)) * dcd;
+        if (blo > 0.0) sc = vec4(fract(th * 5.3) < 0.5 ? vec3(1.0, 0.74, 0.84) : vec3(0.99, 0.96, 0.93), blo * 0.88);
+        float bare = uLeafSeason2.x * dcd;
+        // (each tree drops its leaves at its own time: the early ones are bare when the late ones have just turned)
+        float mine = smoothstep(th2 * 0.5, th2 * 0.5 + 0.5, bare);
+        if (bare > 0.0) sc = mix(sc, vec4(0.46, 0.3, 0.15, 0.92), mine);
+        vSeason = sc;
+        vBare = vec3(mine * (0.9 + 0.06 * th), th * 17.0, 4.0 * max(aDecid, 1.0));
     }`;
 export const LEAF_FLUTTER_VERT = /* glsl */`
     {
         float fl = sin(uTime * 7.3 + dot(position, vec3(3.1, 2.7, 4.3)) + ip.x * 0.3) * (0.012 + 0.045 * min(s, 1.5)) * smoothstep(1.5, 4.0, position.y);
         transformed += objectNormal * fl;
     }`;
-export const TREE_TINT_FRAG_DECL = /* glsl */`varying vec3 vTreeTint;`;
-export const TREE_TINT_FRAG = /* glsl */`diffuseColor.rgb *= vTreeTint;`;
+export const TREE_TINT_FRAG_DECL = /* glsl */`varying vec3 vTreeTint; varying vec3 vBare; varying vec4 vSeason;`;
+// (round 22: the season's colour on the leafy texels, and a bare tree's leaves gone in clumps; a trunk painted on a far
+// card is brown, not green, and is left as it is)
+export const TREE_TINT_FRAG = /* glsl */`
+    {
+        float leafy = step(diffuseColor.r * 0.98, diffuseColor.g);
+        if (vBare.x > 0.0 && leafy > 0.5) {
+            if (fract(sin(dot(floor(vMapUv * vBare.z) + vBare.y, vec2(12.9898, 78.233))) * 43758.5453) < vBare.x) discard;
+        }
+        float lm = min(max(diffuseColor.g, diffuseColor.r) * 2.4, 1.25);
+        diffuseColor.rgb = mix(diffuseColor.rgb * vTreeTint, vSeason.rgb * lm, vSeason.a * leafy);
+    }`;

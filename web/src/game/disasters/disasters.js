@@ -37,9 +37,17 @@ import { buildKit } from './hurricane_fx.js';
 import { Earthquake } from './quake.js';
 import { Flood, buildSheet } from './flood.js';
 import { Wildfire, FireGrid } from './wildfire.js';
+import { DustStorm, HotWind, Cloudburst, Snowstorm, OUTLOOK, ADVICE } from './events.js';      // (round 22: the cities' weather events)
 
 const KINDS = { tornado: Tornado, hurricane: Hurricane, earthquake: Earthquake, flood: Flood, wildfire: Wildfire, blizzard: Blizzard };
-const LABEL = { tornado: 'Tornado', hurricane: 'Hurricane', earthquake: 'Earthquake', flood: 'Flood', wildfire: 'Wildfire', blizzard: 'Blizzard' };
+const LABEL = { tornado: 'Tornado', hurricane: 'Hurricane', earthquake: 'Earthquake', flood: 'Flood', wildfire: 'Wildfire', blizzard: 'Blizzard',
+    duststorm: 'Dust storm', cloudburst: 'Flash flood', hotwind: 'Hot dry wind', snowstorm: 'Winter storm' };
+// (round 22) the weather events a city's table switches on (events.js): started like a disaster, listed apart from the
+// six (kinds() stays the six: the settings' buttons and the tests count them)
+const EVENTS = { duststorm: DustStorm, cloudburst: Cloudburst, hotwind: HotWind, snowstorm: Snowstorm };
+// which field of a city's weather table (data/cities/<id>.js) switches each one on
+const EVENT_FIELD = { duststorm: 'dust', cloudburst: 'cloudburst', hotwind: 'hotWind', snowstorm: 'snow' };
+const hhmm = (h) => `${String(Math.floor(((h % 24) + 24) % 24)).padStart(2, '0')}:00`;
 const _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1), _y = new THREE.Vector3(0, 1, 0);
 const TREE_BUCKET = 64;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -85,8 +93,37 @@ export class Disasters {
         this.outageCount = 0;
         this.cuts = new Map();          // districts without power (a hurricane): id -> { x, z, r, k, on }
         this.hurricaneFreq = 'season';  // the setting: off, rare, season (the late summer and autumn), often
+        this.pending = [];              // (round 22) events forecast and not yet begun: { kind, at (sim hours), opts, text }
     }
     kinds() { return Object.keys(KINDS); }
+    // (round 22) the city weather events: every kind there is, and those the city being played has switched on
+    eventKinds() { return Object.keys(EVENTS); }
+    cityEvents() {
+        const CW = (CITYMAP && CITY_DEF.weather) || {};
+        const out = Object.keys(EVENTS).filter((k) => CW[EVENT_FIELD[k]] === true);
+        if (CW.quake === true) out.push('earthquake');
+        if (CW.tornado === true) out.push('tornado');
+        return out;
+    }
+    // Forecast a disaster or an event `hours` game hours ahead: the weather radio says so now, the forecast beside the
+    // map and the phone list it until it begins (with its own warning) at that time.
+    schedule(kind, hours, opts = {}) {
+        if (!(KINDS[kind] || EVENTS[kind]) || this.find(kind) || this.pending.some((q) => q.kind === kind)) return null;
+        const sim = this.game.world.weather.sim, at = sim.t + hours;
+        const text = (OUTLOOK[kind] || ((a) => `${LABEL[kind]} expected around ${a}`))(hhmm(sim.hour + hours));
+        const q = { kind, at, opts, text, advice: ADVICE[kind] || '' };
+        this.pending.push(q);
+        this.cooldown = Math.max(this.cooldown, hours + 2);
+        this.wx.forecast.say(`${text}. ${q.advice}`, 10);
+        return q;
+    }
+    // what is forecast and what is on, for the phone and the radio: [{ kind, label, text, advice, level }]
+    outlook() {
+        const out = [];
+        for (const d of this.active) if (d.kind !== 'hurricane') out.push({ kind: d.kind, label: d.label, text: d.line ? d.line() : d.label, advice: ADVICE[d.kind] || '', level: d.phase === 'aftermath' ? 1 : 2 });
+        for (const q of this.pending) out.push({ kind: q.kind, label: LABEL[q.kind], text: q.text, advice: q.advice, level: 1 });
+        return out;
+    }
     label(k) { return LABEL[k] || k; }
     get wx() { return this.game.wx; }
     get fx() { return this.game.wx.fx; }
@@ -100,14 +137,18 @@ export class Disasters {
 
     // Start one. opts: { x, z (where: by default where the player is), warn (seconds of warning), natural }
     trigger(kind, opts = {}) {
-        const C = KINDS[kind];
+        const C = KINDS[kind] || EVENTS[kind];
         if (!C) return null;
+        // (round 22: the one sheet of flood water is a flood's or a cloudburst's, not both; one sky held at a time)
+        if ((kind === 'cloudburst' && this.find('flood')) || (kind === 'flood' && this.find('cloudburst'))) return null;
+        if (EVENTS[kind] && kind !== 'cloudburst' && this.active.some((d) => EVENTS[d.kind] && d.kind !== 'cloudburst')) return null;
+        for (let i = this.pending.length - 1; i >= 0; i--) if (this.pending[i].kind === kind) this.pending.splice(i, 1);
         // one of a kind at a time
         const same = this.active.find((d) => d.kind === kind);
         if (same) return same;
         const p = this.game.playerPos();
         const d = new C(this.game, this, { x: p.x, z: p.z, ...opts });
-        d.kind = kind; d.label = LABEL[kind];
+        d.kind = kind; d.label = LABEL[kind]; d.natural = !!opts.natural;
         d.phase = 'warning'; d.t = 0;
         d.harm = { cars: 0, props: 0, trees: 0, people: 0, player: 0, buildings: 0 };
         d.warn = opts.warn ?? d.warn ?? 6;
@@ -138,6 +179,13 @@ export class Disasters {
             this.natural(this.checkAcc, w);
             this.checkAcc = 0;
         } else if (this.checkAcc > 0.1) this.checkAcc = 0;
+        // (round 22) what was forecast begins at its hour
+        for (let i = this.pending.length - 1; i >= 0; i--) {
+            const q = this.pending[i];
+            if (w.sim.t < q.at) continue;
+            this.pending.splice(i, 1);
+            this.trigger(q.kind, { natural: true, ...q.opts });
+        }
         // (a frame's allowance: one car woken into a physics car, three things knocked loose;
         // when the tests run the disasters fast, as many as that takes)
         this.wakeLeft = this.rate > 4 ? 6 : 1; this.propLeft = this.rate > 4 ? 12 : 3; this.hitLeft = this.rate > 4 ? 12 : 1;
@@ -188,6 +236,7 @@ export class Disasters {
         const alerts = this.wx.forecast.alerts;
         alerts.length = 0;
         for (const d of this.active) alerts.push({ text: d.line ? d.line() : `${d.label} ${d.phase === 'warning' ? 'warning' : d.phase === 'aftermath' ? 'aftermath' : 'under way'}`, level: d.phase === 'aftermath' ? 1 : 2 });
+        for (const q of this.pending) alerts.push({ text: q.text, level: 1 });
         if (!this.active.length && this.freq !== 'off') {
             if (w.dry > 0.7 && w.temp > 24) alerts.push({ text: 'Fire danger: extreme', level: 1 });
             if (w.ground.rainAcc > 14) alerts.push({ text: 'Flood watch for low ground', level: 1 });
@@ -201,6 +250,20 @@ export class Disasters {
         const doy = sim.syn.doy;
         // (round 21) a city's weather table (data/cities/<id>.js weather) can rule a kind out: tornado, flood, snow (no blizzards), wildfire: false
         const CW = (CITYMAP && CITY_DEF.weather) || {};
+        // (round 22) the events a city has switched on, each in its season and its weather, forecast two to five game
+        // hours ahead (schedule): a desert city's dust in the dry, windy months and its cloudbursts in the monsoon of
+        // high summer; the hot wind of autumn and winter; a snowstorm in the cold months; a tornado watch in a
+        // thundery spring or autumn; earthquakes likelier where the table says so
+        if (!this.pending.length) {
+            const ahead = 2 + r() * 3;
+            const monsoon = doy > 180 && doy < 275, windSeason = doy > 265 || doy < 70, cold = doy > 325 || doy < 80;
+            if (CW.dust === true && w.dry > 0.45 && w.here.precip < 0.05 && r() < (w.windSpeed > 8 ? 0.05 : 0.012) * k * dH) return this.schedule('duststorm', ahead);
+            if (CW.cloudburst === true && w.temp > 16 && r() < (monsoon ? 0.035 : 0.006) * (1 + 2 * sim.syn.unsettled) * k * dH) return this.schedule('cloudburst', ahead);
+            if (CW.hotWind === true && w.here.precip < 0.05 && r() < (windSeason ? 0.04 : 0.008) * k * dH) return this.schedule('hotwind', ahead);
+            if (CW.snow === true && cold && w.temp < 4 && r() < 0.035 * k * dH) return this.schedule('snowstorm', ahead);
+            if (CW.tornado === true && w.temp > 14 && sim.syn.unsettled > 0.4 && (w.thunder > 0.2 || r() < 0.3) && r() < 0.03 * k * dH) return this.schedule('tornado', ahead, { warn: 18 });
+            if (CW.quake === true && r() < 0.006 * k * dH) return this.trigger('earthquake', { natural: true, warn: 5 });
+        }
         if (CW.tornado !== false && w.thunder > 0.5 && w.temp > 12 && r() < 0.1 * k * dH) return this.trigger('tornado', { natural: true, warn: 18 });
         if (CW.flood !== false && w.ground.rainAcc > 16 && r() < 0.12 * k * dH) return this.trigger('flood', { natural: true, warn: 25 });
         if (CW.snow !== false && w.temp < 0 && w.snow > 0.35 && r() < 0.06 * k * dH) return this.trigger('blizzard', { natural: true, warn: 30 });
@@ -213,7 +276,7 @@ export class Disasters {
         const hf = CITYMAP && CITY_DEF.weather && CITY_DEF.weather.hurricanes === false ? 'off' : this.hurricaneFreq, hk = hf === 'often' ? 8 : hf === 'season' ? 1.5 : hf === 'rare' ? 0.5 : 0;
         const season = doy > 150 && doy < 335;
         if (hk && (season || hf === 'often') && (hf === 'often' || sim.syn.unsettled > 0.45) && w.temp > 12 && r() < 0.006 * k * hk * dH) return this.trigger('hurricane', { natural: true, buildup: hf === 'often' ? 12 : 30 });
-        if (r() < 0.0025 * k * dH) return this.trigger('earthquake', { natural: true, warn: 5 });
+        if (CW.quake !== false && r() < 0.0025 * k * dH) return this.trigger('earthquake', { natural: true, warn: 5 });
         return null;
     }
 

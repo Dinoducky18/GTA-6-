@@ -264,7 +264,8 @@ export class Sky {
     moonPhase() { return ((((this.day || 0) + 3) % 8) + 8) % 8 / 8 + this.hour / 24 / 8; }
 
     computeSun() {
-        const lat = 34 * Math.PI / 180, dec = 12 * Math.PI / 180;
+        // (round 22: a city's sun follows its season, this.dec set by world/weather/weather.js from world/season.js; the moon keeps its path)
+        const lat = 34 * Math.PI / 180, decM = 12 * Math.PI / 180, dec = this.dec ?? decM;
         const H = (this.hour - 12) * 15 * Math.PI / 180;
         const sinE = Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(H);
         const elev = Math.asin(sinE);
@@ -277,9 +278,9 @@ export class Sky {
         // the moon: roughly opposite, a little offset
         const mh = (this.hour + 12.6) % 24;
         const Hm = (mh - 12) * 15 * Math.PI / 180;
-        const sinM = Math.sin(lat) * Math.sin(-dec * 0.5) + Math.cos(lat) * Math.cos(-dec * 0.5) * Math.cos(Hm);
+        const sinM = Math.sin(lat) * Math.sin(-decM * 0.5) + Math.cos(lat) * Math.cos(-decM * 0.5) * Math.cos(Hm);
         const em = Math.asin(sinM);
-        let azm = Math.acos(clamp((Math.sin(-dec * 0.5) - sinM * Math.sin(lat)) / (Math.cos(em) * Math.cos(lat)), -1, 1));
+        let azm = Math.acos(clamp((Math.sin(-decM * 0.5) - sinM * Math.sin(lat)) / (Math.cos(em) * Math.cos(lat)), -1, 1));
         if (Hm > 0) azm = Math.PI * 2 - azm;
         this.moonDir.set(Math.sin(azm) * Math.cos(em), sinM, -Math.cos(azm) * Math.cos(em)).normalize();
         return elev;

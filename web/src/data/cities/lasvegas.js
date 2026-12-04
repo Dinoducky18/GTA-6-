@@ -59,6 +59,25 @@ export default {
     biome: { trees: 'desert', ground: 'desert', beyond: 'mountains', treeMap: { BROAD: 'CACTUS', PINE: 'CACTUS', CYPRESS: 'CYPRESS', MANGROVE: 'CACTUS', BALDCYPRESS: 'CACTUS', LIVEOAK: 'PALM', SABAL: 'PALM' } },
     // very hot and dry; dust storms; a rare cloudburst with flash floods; no hurricanes, no snow
     weather: { climate: 'desert', tmeanYear: 23, tswing: 11, snow: false, hurricanes: false, dust: true, cloudburst: true },
+    // (round 22) the city at night (render/citynight.js; the fields are described in data/cities/newyork.js). The Strip's
+    // sign towers light the street by rule (their neon lights are big ones); the resorts stay lit all night
+    night: {
+        glows: [
+            { at: 'lv_pyramid', off: [0, 108, 0], w: 64, h: 64, color: '#e8eeff', k: 1.7 },
+            { at: 'lv_tower', off: [0, 300, 0], w: 54, h: 80, color: '#ff5a8a', k: 1.2 },
+            { at: 'lv_sphere', off: [0, 50, 0], w: 220, h: 170, color: '#7fb0ff', k: 0.26 },
+            { at: 'lv_wheel', off: [0, 88, 0], w: 200, h: 200, color: '#ff60d0', k: 0.2 },
+            { at: 'lv_irontower', off: [0, 84, 0], w: 60, h: 180, color: '#ffd890', k: 0.4 },
+            { at: 'lv_fountains', off: [0, 10, 0], w: 240, h: 50, color: '#ffe8c0', k: 0.3 },
+            { at: 'lv_welcome', off: [0, 6, 0], w: 22, h: 14, color: '#fff0c8', k: 0.8 },
+        ],
+        screens: [
+            { at: 'lv_welcome', off: [0, 6, 6], reach: 30, colors: ['#fff0c0', '#ff4040', '#fff0c0', '#40a0ff'], pace: 1.6 },
+            { at: 'lv_volcano', off: [0, 8, 30], reach: 46, colors: ['#ff5a20', '#ff9a30', '#ff3010'], pace: 1.8 },
+            { at: 'lv_fountains', off: [0, 8, 60], reach: 48, colors: ['#ffe8c0', '#80c0ff', '#ffffff'], pace: 3.0 },
+        ],
+        windows: { tall: [1.4, 1.36, 1.2], low: [0.56, 0.56, 0.4], nightlife: 0.72 },
+    },
     // street-name signs, taxis (several bright colours: the first is the default), police cars black and white
     colors: { sign: '#0a6a3a', taxi: '#f4d21c', taxis: ['#f4d21c', '#e8362c', '#28a84a', '#f07818', '#e84a9c', '#2a8fe0', '#f2f2f0'], police: ['#101012', '#f4f4f2'] },
     // flights leave from the airport's terminals at the area's south-east corner

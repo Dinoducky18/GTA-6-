@@ -76,6 +76,19 @@ export function weatherApp(game, phone) {
                 if (hu.phase === 'warning' && hu.prep) el('div', 'ph-note', `Landfall near ${hu.place} ${hu.prep.when()}. Winds ${hu.kmh} km/h, surge up to ${hu.rise.toFixed(1)} m. The cone of the track is on the map (pause menu).`, b);
                 if (hu.alerts && hu.alerts.length) el('div', 'ph-note', hu.alerts[hu.alerts.length - 1].text, b);
             }
+            // (round 22) what else is forecast or under way: the city's weather events and the other disasters
+            // (game/disasters: outlook()), each with what to do
+            const look = game.disasters && game.disasters.outlook ? game.disasters.outlook() : [];
+            for (const o of look) {
+                const b = el('div', 'ph-item ph-wx ph-wxevent', null, s);
+                b.dataset.event = o.kind;
+                b.style.borderLeft = `4px solid ${o.level >= 2 ? '#e8322a' : '#FFC837'}`;
+                el('div', 'ph-head', o.level >= 2 ? `${o.label}: now` : `${o.label}: forecast`, b);
+                el('div', null, o.text, b);
+                if (o.advice) el('div', 'ph-note', o.advice, b);
+            }
+            // (the season of a city, world/season.js)
+            if (game.season && game.season.city) el('div', 'ph-note ph-season', `${game.season.name[0].toUpperCase()}${game.season.name.slice(1)}${game.season.snowCover > 1 ? ', snow lying' : game.season.blossom > 0.4 ? ', trees in blossom' : game.season.bare > 0.6 ? ', trees bare' : game.season.autumn > 0.4 ? ', leaves turning' : ''}`, s);
             if (!data || !data.length) { el('div', 'ph-note', 'No forecast today.', s); return; }
             for (const c of data) {
                 const b = el('div', 'ph-item ph-wx', null, s);

@@ -7,6 +7,7 @@
 // up, dented underneath and may lose a tyre.
 
 import * as THREE from 'three';
+import { CITYMAP } from '../../core/city.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const _v = new THREE.Vector3();
@@ -25,6 +26,11 @@ export class Earthquake {
         this.sirenOn = false;
         this.clock = 0;
         this.toHit = [];
+        // (round 22) in a city the quake breaks glass and throws loose things about but brings no building down:
+        // what each wall takes stays under what a shop front stands (game/destruction.js: a pane 4, a shop front 45)
+        this.gentle = o.gentle ?? CITYMAP;
+        this.alarms = [];                 // cars whose alarm is going: { v, t, honk }
+        this.glassT = 0;
     }
     announce() {
         const f = this.mgr.wx.forecast;
@@ -48,6 +54,8 @@ export class Earthquake {
             this.woken += cars.length;
             // (what falls on them lands a moment later: a frame builds a car or dents one, not both)
             for (const c of cars) if (c.wasParked && Math.random() < 0.6) this.toHit.push(c);
+            // (round 22) car alarms: a parked car that is shaken sounds its horn and flashes its lamps for a while
+            for (const c of cars) if (c.wasParked && this.alarms.length < 8) { this.alarms.push({ v: c, t: 9 + Math.random() * 9, honk: Math.random() * 0.5 }); this.harm.alarms = (this.harm.alarms || 0) + 1; }
         }
         mgr.breakProps(P.x + (Math.random() - 0.5) * 60, P.z + (Math.random() - 0.5) * 60, 30, 450, s > 0.5 ? 2 : 1, (dx, dz, out) => out.set((Math.random() - 0.5) * 3, 0.5, (Math.random() - 0.5) * 3), this);
         mgr.treesNear(P.x, P.z, 90, (e) => { if (Math.random() < 0.012 * s) mgr.fell(e, 200 + Math.random() * 100, false, this); });
@@ -55,7 +63,19 @@ export class Earthquake {
         if (this.bldT <= 0) {
             this.bldT = 1;
             const a = Math.random() * 6.283, r = Math.random() * 150, x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r;
-            mgr.damageBuildings(x, game.world.groundAt(x, z) + 6, z, 45, 5e6 * s, 'quake', this);
+            mgr.damageBuildings(x, game.world.groundAt(x, z) + 6, z, 45, (this.gentle ? 3e5 : 5e6) * s, 'quake', this);
+            // (round 22) glass coming down off the fronts near the player: shards from a few storeys up, at the
+            // building line of the nearest street (the destruction system's own shards, where it is there)
+            const D = game.destruction;
+            if (D && D.fx && D.fx.glass && s > 0.25) {
+                const nr = game.world.plan.nearestRoad(P.x + (Math.random() - 0.5) * 50, P.z + (Math.random() - 0.5) * 50, 60);
+                if (nr) {
+                    const A = game.world.plan.nodes[nr.edge.a], B = game.world.plan.nodes[nr.edge.b], l = Math.hypot(B.x - A.x, B.z - A.z) || 1;
+                    const side = Math.random() < 0.5 ? 1 : -1, nx = -(B.z - A.z) / l * side, nz = (B.x - A.x) / l * side;
+                    const gx = nr.x + nx * 11, gz = nr.z + nz * 11;
+                    try { D.fx.glass(gx, game.world.groundAt(gx, gz) + 6 + Math.random() * 10, gz, 1.2, 0.8, 1.2, -nx * 2, 0, -nz * 2, 10); this.harm.glass = (this.harm.glass || 0) + 1; } catch (e) { /* no shards */ }
+                }
+            }
         }
     }
     dust(x, y, z, n) { const fx = this.mgr.fx; for (let i = 0; i < n; i++) fx.spawn(x + (Math.random() - 0.5) * 3, y + Math.random() * 2, z + (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2, 0.5 + Math.random(), (Math.random() - 0.5) * 2, DUST); }
@@ -148,6 +168,18 @@ export class Earthquake {
         if (this.crackQueue > 0) { this.crackQueue--; this.crack(game, this.crackAt.x, this.crackAt.z, 1); }
         const s = this.s;
         st.quake = Math.max(st.quake, s);
+        // (round 22) the alarms: lamps flashing twice a second, the horn in bursts (the nearest ones are heard)
+        for (let i = this.alarms.length - 1; i >= 0; i--) {
+            const a = this.alarms[i], v = a.v;
+            a.t -= dt;
+            if (a.t <= 0 || game.vehicles.indexOf(v) < 0 || v === game.vehicle) { if (v !== game.vehicle) v.lightsOn = false; this.alarms.splice(i, 1); continue; }
+            v.lightsOn = Math.floor(a.t * 4) % 2 === 0;
+            a.honk -= dt;
+            if (a.honk <= 0) {
+                a.honk = 0.55;
+                if (i < 3 && game.audio && game.audio.ok && v.pos.distanceToSquared(game.camera.position) < 70 * 70) { try { game.audio.at(v.pos.x, v.pos.y, v.pos.z).toot(0.7); } catch (e) { /* no sound */ } }
+            }
+        }
         if (s > 0.02) {
             if (game.rig) game.rig.addShake(dt * 6 * s);
             // on foot the ground moves under you
@@ -184,6 +216,8 @@ export class Earthquake {
     }
     end() {
         this.s = 0;
+        for (const a of this.alarms) if (a.v !== this.game.vehicle) a.v.lightsOn = false;
+        this.alarms.length = 0;
         for (const m of this.meshes || []) { this.game.scene.remove(m); m.geometry.dispose(); }
         this.segs.length = 0;
         if (this.site) this.mgr.response.close(this.site);

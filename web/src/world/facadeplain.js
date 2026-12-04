@@ -26,6 +26,7 @@
 // growing share of the pixels, by a fixed dither, takes the baked square; beyond IMPOSTOR.far
 // all of them. The lighting after that is the full one (the glass still reflects the sky).
 
+import { LIT_K } from './nightlit.js';
 import * as THREE from 'three';
 import { FAC, FAC_INFO, FAC_LAYERS, SHOP_H } from './styles.js';
 import { BAKE, BAKE_VERT_DECL, BAKE_VERT, BAKE_GLSL, bakeUniforms } from './bakelight.js';
@@ -113,7 +114,8 @@ export const TILE_GLSL = /* glsl */`
         float flags = vBox.z;
         float h = nhTh(vec3(cell, floor(vBox.y * 9973.0) + vFaceId * 17.0));
         float industrial = step(1.5, mod(flags, 4.0));
-        float share = isShop > 0.5 ? 0.7 : lit * (1.0 - 0.75 * industrial) * mix(0.55, 1.25, smoothstep(5.0, 30.0, vFace.y));
+        float share = isShop > 0.5 ? 0.7 : lit * (1.0 - 0.75 * industrial) * mix(uLitK.x, uLitK.y, smoothstep(5.0, 30.0, vFace.y));
+        share = max(share, step(15.5, mod(flags, 32.0)) * uLitK.z);
         vec3 wc = mix(vec3(1.0, 0.7, 0.38), vec3(0.75, 0.84, 1.0), step(0.75, fract(h * 13.7)));
         wc = mix(wc, vec3(1.0, 0.82, 0.55), isShop);
         float b = (0.3 + 0.6 * fract(h * 7.31)) * (isShop > 0.5 ? 0.6 : 0.8);
@@ -241,7 +243,7 @@ export function plainFacadeMaterial(styleTable, night, pal) {
     mat.userData.plain = true;
     const uPI = { value: styleInfo(styleTable) }, uTPal = { value: pal || new Array(8).fill(0).map(() => new THREE.Vector3(1, 1, 1)) };
     mat.onBeforeCompile = (sh) => {
-        Object.assign(sh.uniforms, bakeUniforms(), { uTiles: TILES.tex, uPI, uTPal, uNight: mat.userData.uNight, uLit: mat.userData.uLit, uFade: FADE });
+        Object.assign(sh.uniforms, bakeUniforms(), { uTiles: TILES.tex, uPI, uTPal, uNight: mat.userData.uNight, uLit: mat.userData.uLit, uLitK: LIT_K, uFade: FADE });
         sh.vertexShader = sh.vertexShader
             .replace('#include <common>', `#include <common>
                 attribute vec4 aBox; attribute float aTint;
@@ -261,7 +263,7 @@ export function plainFacadeMaterial(styleTable, night, pal) {
                 ${BAKE_VERT}`);
         sh.fragmentShader = sh.fragmentShader
             .replace('#include <common>', `#include <common>
-                uniform float uNight; uniform float uLit; uniform vec2 uFade;
+                uniform float uNight; uniform float uLit; uniform vec3 uLitK; uniform vec2 uFade;
                 varying vec3 vFac; flat varying vec4 vBox; flat varying float vTint; varying vec2 vFace; flat varying float vFaceId; varying vec3 vPW;
                 float nhGlass = 0.0; float nhAO = 1.0; vec3 nhEmis = vec3(0.0); vec3 nhSkyC = vec3(0.0);
                 ${BAKE_GLSL}

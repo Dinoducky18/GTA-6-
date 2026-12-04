@@ -103,7 +103,8 @@ export const landmarks = {
                 for (const e of [-1, 1]) T.pbox(e * (w / 2 + 0.35), yy + 1, lz, 0.5, bh * 0.8, d * 0.7, BOARD[(k * 3 + 4 + e) % BOARD.length]);
                 const word = words[k % words.length];
                 if (word) T.text(word, 0, yy + bh / 2, lz + (face ? -1 : 1) * (d / 2 + 0.7), Math.min(3.6, bh * 0.5), face ? 2 : 0, 1, w * 0.84);
-                T.light(0, yy + bh, lz + (face ? -1 : 1) * (d / 2 + 2), 'flood');
+                // (round 22: the board is a screen at night: it glows and throws its colour on the street, render/citynight.js)
+                T.light(0, yy + bh, lz + (face ? -1 : 1) * (d / 2 + 2), 'flood', { screen: { col, w: w * 0.92, h: bh, rot: T.yaw + (face ? Math.PI : 0), off: -1.3 } });
                 yy += bh + 1.6; k++;
             }
             T.cyl(0, y + h, lz, 0.4, 10, STEEL, { kind: 3 });

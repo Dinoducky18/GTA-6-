@@ -106,6 +106,24 @@ export default {
         grounds: { dirt: [166, 90, 56], plough: [152, 86, 56], path: [188, 142, 106], gravel: [160, 140, 126] } },
     // hot humid summers, heavy thunderstorms, a tornado now and then; no hurricanes; ice or snow rare
     weather: { climate: 'humid', rain: 0.64, tmeanYear: 17, tswing: 10, hurricanes: false, tornado: true, flood: true, wildfire: false, snow: false },
+    // (round 22) the city at night (render/citynight.js; the fields are described in data/cities/newyork.js)
+    night: {
+        glows: [
+            { at: 'atl_plaza', off: [0, 286, 0], w: 40, h: 84, color: '#ffc860', k: 1.35 },
+            { at: 'atl_westin', off: [0, 216, 0], w: 38, h: 30, color: '#e2ecff', k: 0.9 },
+            { at: 'atl_capitol', off: [0, 52, 0], w: 40, h: 44, color: '#ffd470', k: 1.1 },
+            { at: 'atl_wheel', off: [0, 32, 0], w: 74, h: 74, color: '#60c0ff', k: 0.45 },
+            { at: 'atl_stadium', off: [0, 44, 0], w: 330, h: 110, color: '#f4f6ff', k: 0.3, until: 0.5 },
+            { at: 'atl_fountain', off: [0, 6, 0], w: 64, h: 22, color: '#70b0ff', k: 0.5 },
+            { at: 'atl_aquarium', off: [0, 14, 30], w: 110, h: 30, color: '#4aa0ff', k: 0.5, mode: 'wash' },
+        ],
+        screens: [
+            { at: 'atl_fox', off: [0, 7, 16], reach: 36, colors: ['#ffb030', '#ff4030', '#fff0c0'], pace: 2.4 },
+            { at: 'atl_fountain', off: [0, 5, 0], reach: 40, colors: ['#4090ff', '#60e0c0', '#a060ff', '#ffffff'], pace: 3.2 },
+            { at: 'atl_wheel', off: [0, 8, 12], reach: 38, colors: ['#60c0ff', '#ff60c0', '#ffe060'], pace: 2.0 },
+        ],
+        windows: { tall: [1.22, 0.76, 0.4], low: [0.6, 0.6, 0.32], nightlife: 0.6 },
+    },
     // colours: street-name signs, taxis (white or yellow), police cars (white with blue and red)
     colors: { sign: '#0a6a3a', taxi: '#f4f4f0', taxis: ['#f4f4f0', '#f7c400'], police: ['#ffffff', '#1f4fa8', '#c8202a'] },
     // flights: the airport lies about 12 km south of the area, off the map; a flight point by rule stands

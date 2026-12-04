@@ -67,6 +67,29 @@ export default {
     biome: { trees: 'temperate', ground: 'temperate', beyond: 'hills' },
     // the weather table (world/weather/): four real seasons, snow in winter, no hurricanes
     weather: { climate: 'temperate', tmeanYear: 13, tswing: 12, rain: 0.55, snow: true, hurricanes: false, tornado: false, wildfire: false },
+    // (round 22) the city at night (render/citynight.js): lit landmarks seen from far, screens that light the street, and
+    // how many windows stay lit (tall and low buildings: in the evening, late, in the small hours). `at` is a landmark's
+    // id, `off` metres from its foot [right, up, front]; `until`: the hour its lights are switched off
+    night: {
+        glows: [
+            { at: 'empire', off: [0, 366, 0], w: 74, h: 120, color: '#ffe9c4', k: 1.5, until: 2 },
+            { at: 'empire', off: [0, 300, 0], w: 96, h: 150, color: '#ffd9a0', k: 0.45, mode: 'wash', until: 2 },
+            { at: 'chrysler', off: [0, 286, 0], w: 46, h: 86, color: '#eef3ff', k: 1.3, until: 2 },
+            { at: 'oneworld', off: [0, 470, 0], w: 40, h: 150, color: '#cfe2ff', k: 1.2 },
+            { at: 'oneworld', off: [0, 800, 0], w: 22, h: 560, color: '#bcd4ff', k: 0.3, mode: 'beam' },
+            { at: 'timessquare', off: [0, 46, 0], w: 300, h: 130, color: '#ff8fd0', k: 0.22 },
+            { at: 'grandcentral', off: [0, 20, 36], w: 96, h: 30, color: '#ffe2b0', k: 0.55, mode: 'wash' },
+            { at: 'flatiron', off: [0, 60, 20], w: 30, h: 90, color: '#ffe6c0', k: 0.35, mode: 'wash', until: 1 },
+        ],
+        screens: [
+            { at: 'timessquare', off: [-13, 11, -95], reach: 44, colors: ['#e8322c', '#18a0e0', '#f2c200', '#f0f0f0'], pace: 2.6 },
+            { at: 'timessquare', off: [13, 12, -45], reach: 44, colors: ['#1fb85a', '#e84aa0', '#18a0e0', '#f07818'], pace: 3.4 },
+            { at: 'timessquare', off: [-13, 11, 5], reach: 44, colors: ['#7a4ae0', '#f2c200', '#e8322c', '#18a0e0'], pace: 2.2 },
+            { at: 'timessquare', off: [13, 12, 55], reach: 44, colors: ['#f07818', '#f0f0f0', '#1fb85a', '#e84aa0'], pace: 3.0 },
+            { at: 'timessquare', off: [-13, 11, 100], reach: 44, colors: ['#18a0e0', '#e8322c', '#7a4ae0', '#f2c200'], pace: 2.8 },
+        ],
+        windows: { tall: [1.3, 1.12, 0.85], low: [0.6, 0.66, 0.45], nightlife: 0.66 },
+    },
     // colours: street-name signs, taxis, police cars
     colors: { sign: '#0a6a3a', taxi: '#f7b500', taxis: ['#f7b500', '#f7b500', '#f7b500', '#8cc63f'], police: ['#ffffff', '#1a4fa0', '#1a4fa0'] },
     // where flights leave from when the map has no airport of its own (the map's heliports are found by the converter too)

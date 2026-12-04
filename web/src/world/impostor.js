@@ -14,7 +14,7 @@
 //   impostorMaterial(texture, q)             their material (one for every kind)
 
 import * as THREE from 'three';
-import { LEAF_SEASON, FOLIAGE_ON, TREE_TINT_DECL, TREE_TINT_VERT, TREE_TINT_FRAG_DECL, TREE_TINT_FRAG } from './foliage.js';     // (round 19)
+import { LEAF_SEASON, LEAF_SEASON2, markDeciduous, FOLIAGE_ON, TREE_TINT_DECL, TREE_TINT_VERT, TREE_TINT_FRAG_DECL, TREE_TINT_FRAG } from './foliage.js';     // (round 19)
 
 const _box = new THREE.Box3();
 
@@ -144,7 +144,7 @@ export function impostorMaterial(texture, q, wind) {
     m.onBeforeCompile = (sh) => {
         sh.uniforms.uTime = m.userData.uTime;
         sh.uniforms.uWindL = m.userData.uWindL;
-        sh.uniforms.uLeafSeason = LEAF_SEASON;
+        sh.uniforms.uLeafSeason = LEAF_SEASON; sh.uniforms.uLeafSeason2 = LEAF_SEASON2;
         sh.vertexShader = sh.vertexShader
             .replace('#include <common>', `#include <common>\nuniform float uTime; uniform vec3 uWindL;${FOLIAGE_ON ? TREE_TINT_DECL : ''}`)
             .replace('#include <begin_vertex>', `#include <begin_vertex>

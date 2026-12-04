@@ -14,6 +14,7 @@
 //   - flat roofs of roofing felt and chippings with a coping round the edge.
 // Materials are chosen by facade style (a surface type), not by where a building is.
 
+import { LIT_K } from '../nightlit.js';
 import * as THREE from 'three';
 import { FAC, FAC_INFO, FAC_LAYERS, SHOP_H } from '../styles.js';
 import { pbrInject, surfUniforms, surfDefines, lay, hasR10 } from './inject.js';
@@ -88,7 +89,7 @@ export function pbrFacadeMaterial(P, opts = {}) {
         defines: { ...(opts.bake ? { NH_BAKE: true } : {}), ...surfDefines(P), L_ROOF: L.roofing, L_CONC: L.concrete, L_CORR: L.corrugated, L_RUST: L.rust, SHOP_H: SHOP_H.toFixed(2), ...(hasR10(P) ? { R10: true, L_PLINTH: lay(P, 'coralStone', 'concrete') } : {}) },
         uniforms: {
             ...surfUniforms(P), ...detailUniforms(), uFA: { value: fa }, uFB: { value: fb }, uFC: { value: fc }, uFD: { value: fd }, uFE: { value: fe }, uPal: { value: pal },
-            uNight: mat.userData.uNight, uLit: mat.userData.uLit, uDetail: mat.userData.uDetail, uWallAge: SURFQ.uniforms.uWallAge, uWx: PBR_UNIFORMS.nhWeather,
+            uNight: mat.userData.uNight, uLit: mat.userData.uLit, uLitK: LIT_K, uDetail: mat.userData.uDetail, uWallAge: SURFQ.uniforms.uWallAge, uWx: PBR_UNIFORMS.nhWeather,
             ...bakeUniforms(),
             uTiles: TILES.tex, uPI: { value: styleInfo(S) }, uImp: IMPOSTOR, uTPal: { value: pal },
         },
@@ -113,7 +114,7 @@ export function pbrFacadeMaterial(P, opts = {}) {
             ${BAKE_VERT}`,
         fragDecl: /* glsl */`
             uniform vec4 uFA[${FAC_LAYERS}]; uniform vec4 uFB[${FAC_LAYERS}]; uniform vec4 uFC[${FAC_LAYERS}]; uniform vec4 uFD[${FAC_LAYERS}]; uniform vec4 uFE[${FAC_LAYERS}];
-            uniform vec3 uPal[8]; uniform float uNight; uniform float uLit; uniform float uDetail; uniform vec4 uWallAge; uniform vec4 uWx;
+            uniform vec3 uPal[8]; uniform float uNight; uniform float uLit; uniform vec3 uLitK; uniform float uDetail; uniform vec4 uWallAge; uniform vec4 uWx;
             ${DETAIL_GLSL}
             ${BAKE_GLSL}
             varying vec3 vFac; flat varying vec4 vBox; flat varying float vTint; varying vec2 vFace; flat varying float vFaceId;
@@ -474,7 +475,7 @@ export function pbrFacadeMaterial(P, opts = {}) {
                             if (min(e2.x, e2.y) < fw || bars > 0.5) {
                                 fCol = frameC * (0.75 + 0.25 * smoothstep(0.0, fw, min(e2.x, e2.y))); fRough = 0.45; fMetal = curtain ? 0.7 : 0.0; fAO = 0.9; fNt = vec3(0.0, 0.0, 1.0);
                             } else {
-                                float share = uLit * (1.0 - 0.75 * industrial) * mix(0.55, 1.25, smoothstep(5.0, 30.0, vFace.y));      // (more lit in tall city blocks, fewer in the country)
+                                float share = max(uLit * (1.0 - 0.75 * industrial) * mix(uLitK.x, uLitK.y, smoothstep(5.0, 30.0, vFace.y)), step(15.5, mod(vBox.z, 32.0)) * uLitK.z);      // (more lit in tall city blocks, fewer in the country)
                                 vec3 o = vec3(q2.x, q2.y + bottom + hh - cs.y * 0.5, 0.0);
                                 room(o, vd, vec3(cs.x * 0.5, cs.y * 0.5, 4.2), wid, step(wh, share), 0.0, fe.rgb, fc.a);
                                 // low windows mirror the street, high ones the sky
