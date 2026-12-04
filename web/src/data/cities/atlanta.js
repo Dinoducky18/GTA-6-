@@ -5,7 +5,8 @@
 // Two parts (the owner's wish):
 //   - the city itself at 1:1 from the map: Grant Park and Summerhill in the south to Buckhead in the
 //     north, Georgia Tech and the Westside rail yards in the west to Inman Park and Virginia-Highland
-//     in the east (about 6.7 km x 13.3 km)
+//     and Candler Park
+//     in the east (about 7.6 km x 13.3 km, 101 square km: the foundation's rule asks for at least 100)
 //   - the counties to the north (Cobb, Cherokee with Woodstock, Gwinnett): far too large and too far
 //     away for 1:1, so they are the city's outer belt on its north side, brought near: generated
 //     land carrying the real names (`belt.n.parts`), not surveyed maps
@@ -16,7 +17,7 @@ export default {
     state: 'Georgia',
     ready: true,
     blurb: 'Downtown, Midtown and Buckhead along Peachtree Street under the trees; Cobb, Cherokee and Gwinnett to the north.',
-    area: { w: -84.418, e: -84.345, s: 33.730, n: 33.850 },
+    area: { w: -84.418, e: -84.336, s: 33.730, n: 33.850 },
     // every expressway of the map is kept (the Downtown Connector, I-20, the Buford Highway spur, GA 400)
     freeways: true,
     // real ground heights: the lowest ground of the area (Peachtree Creek) is the game's ground level,
@@ -42,6 +43,7 @@ export default {
         { name: 'Old Fourth Ward', lat: 33.7640, lon: -84.3690, kind: 'midtown', color: '#c86f9c', landmark: 'Ponce City Market', more: [[33.7725, -84.3680]] },
         { name: 'Inman Park', lat: 33.7575, lon: -84.3545, kind: 'villas', color: '#8fc0a0', landmark: 'the painted Victorians' },
         { name: 'Little Five Points', lat: 33.7645, lon: -84.3495, kind: 'old', color: '#c0855f', landmark: 'the record shops and bars', rise: 'low' },
+        { name: 'Candler Park', lat: 33.7655, lon: -84.3400, kind: 'villas', color: '#90bc84', landmark: 'the park and the golf links', more: [[33.7560, -84.3400]] },
         { name: 'Poncey-Highland', lat: 33.7725, lon: -84.3530, kind: 'old', color: '#b88f6f', landmark: 'the neon on Ponce', rise: 'low' },
         { name: 'Virginia-Highland', lat: 33.7830, lon: -84.3540, kind: 'villas', color: '#98b078', landmark: 'the bungalows and patios', more: [[33.7900, -84.3530]] },
         // Midtown and the Westside
@@ -77,10 +79,11 @@ export default {
         roll: 3.2,
         n: {
             depth: 4200,
+            // (the order matters to the rules that hand out one-off places: every third suburb or village gets the mall)
             parts: [
-                { name: 'Duluth', kind: 'suburb', color: '#8fb878', landmark: 'the big mall', at: [0.8, 0.55], county: 1, countyName: 'Gwinnett County' },
-                { name: 'Marietta', kind: 'village', color: '#c8b48a', landmark: 'the town square', at: [0.2, 0.6], county: 1, countyName: 'Cobb County' },
                 { name: 'Norcross', kind: 'suburb', color: '#9cc083', landmark: 'the strip centres on the highway', at: [0.86, 0.2], county: 1, countyName: 'Gwinnett County' },
+                { name: 'Marietta', kind: 'village', color: '#c8b48a', landmark: 'the town square', at: [0.2, 0.6], county: 1, countyName: 'Cobb County' },
+                { name: 'Duluth', kind: 'suburb', color: '#8fb878', landmark: 'the big mall', at: [0.8, 0.55], county: 1, countyName: 'Gwinnett County' },
                 { name: 'Lawrenceville', kind: 'suburb', color: '#a4c48c', landmark: 'the courthouse lawn', at: [0.9, 0.86], county: 1, countyName: 'Gwinnett County', dens: 0.6 },
                 { name: 'Cumberland', kind: 'civic', color: '#7fb0c8', landmark: 'the ballpark district', at: [0.14, 0.2], county: 1, countyName: 'Cobb County' },
                 { name: 'Kennesaw Woods', kind: 'woods', color: '#5f8a50', landmark: 'the mountain trail', at: [0.06, 0.92], county: 2, countyName: 'Cobb County' },
@@ -99,7 +102,10 @@ export default {
     waters: [],
     police: 'Atlanta Police Department',
     // trees and ground: oaks and pines, no palms; red clay where the ground is bare
-    biome: { trees: 'temperate', treeMap: { PALM: 'LIVEOAK', SABAL: 'PINE', MANGROVE: 'LIVEOAK', BALDCYPRESS: 'PINE', CACTUS: 'PINE', CYPRESS: 'PINE' }, ground: 'redclay', beyond: 'hills', canopy: 0.5 },
+    biome: { trees: 'temperate', treeMap: { PALM: 'LIVEOAK', SABAL: 'PINE', MANGROVE: 'LIVEOAK', BALDCYPRESS: 'PINE', CACTUS: 'PINE', CYPRESS: 'PINE' }, ground: 'redclay', beyond: 'hills', canopy: 0.62,
+        // red clay where the ground is bare: the yards, the rail land, the dirt roads and paths; deep green under the trees
+        groundColors: { industry: [152, 98, 68], foundry: [148, 104, 78], blocks: [126, 132, 96], old: [140, 122, 104], woods: [76, 108, 58], forest: [68, 98, 54], civic: [98, 148, 70], villas: [100, 146, 70] },
+        grounds: { dirt: [166, 90, 56], plough: [152, 86, 56], path: [188, 142, 106], gravel: [160, 140, 126] } },
     // hot humid summers, heavy thunderstorms, a tornado now and then; no hurricanes; ice or snow rare
     weather: { climate: 'humid', tmeanYear: 17, tswing: 10, snow: false, snowRare: true, hurricanes: false, tornadoes: true, storms: 1.4, humidity: 0.75 },
     // colours: street-name signs, taxis (white or yellow), police cars (white with blue and red)
@@ -131,7 +137,7 @@ export default {
         { id: 'atl_marietta', name: 'Marietta Square', build: 'mariettaSquare', district: 'Marietta', lat: 33.868, lon: -84.404 },
         { id: 'atl_ballpark', name: 'The Ballpark at Cumberland', build: 'ballpark', district: 'Cumberland', lat: 33.856, lon: -84.408 },
         { id: 'atl_woodstock', name: 'Woodstock Depot', build: 'woodstock', district: 'Woodstock', lat: 33.874, lon: -84.384 },
-        { id: 'atl_allatoona', name: 'Lake Allatoona', build: 'allatoona', district: 'Lake Allatoona', lat: 33.88535, lon: -84.37432, flat: 165, flatEdge: 70, dig: 2 },
+        { id: 'atl_allatoona', name: 'Lake Allatoona', build: 'allatoona', district: 'Lake Allatoona', lat: 33.88035, lon: -84.37495, flat: 165, flatEdge: 70, dig: 2 },
         { id: 'atl_gwinnett', name: 'Gwinnett Place', build: 'gwinnett', district: 'Duluth', lat: 33.866, lon: -84.357 },
     ],
     // THE PEOPLE OF THE STREET. Who walks where (the share of each kind of person in each class of place), what they

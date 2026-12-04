@@ -55,8 +55,17 @@ export function tools(ctx) {
     };
     const light = (lx, y, lz, kind = 'beacon', extra) => { const [x, z] = at(lx, lz); C().lights.push({ x, y, z, kind, ...(extra || {}) }); };
     const lamp = (lx, lz, hgt = 7.5) => { const [x, z] = at(lx, lz), g = G.H(x, z); G.cyl(x, g, z, 0.12, hgt, COL.dark, { collide: false, kind: 3 }); C().lights.push({ x, y: g + hgt, z, kind: 'lamp', gy: g }); };
-    // still water at height y: a round or a square sheet (drawn with the garden pools)
-    const water = (lx, lz, w, d, y, isRound = true) => { const [x, z] = at(lx, lz); C().pools.push({ x, z, y, w, d, round: isRound }); };
+    // still water at height y: a round or a square sheet. Near by it is the game's pool water (it ripples and takes the sky);
+    // under it lies a plain sheet of the water's colour that is drawn from any distance, so a lake does not vanish far off.
+    // An oval is laid as a row of discs. Nothing is planted in it (the ground under it is marked as taken).
+    const water = (lx, lz, w, d, y, isRound = true) => {
+        const [x, z] = at(lx, lz);
+        C().pools.push({ x, z, y, w, d, round: isRound });
+        const m = Math.max(w, d) / 2 + 2; G.mark(x - m, z - m, x + m, z + m, 2);
+        if (!isRound) { G.plain(x, y - 0.4, z, w, 0.34, d, COL.water, { rot: yaw, asIs: true }); return; }
+        const r = Math.min(w, d) / 2 * 0.9, L = Math.max(w, d) / 2 * 0.9 - r, n = Math.max(1, Math.ceil(L / (r * 0.6)));
+        for (let k = -n; k <= n; k++) { const t = n ? (k / n) * L : 0, p = w >= d ? at(lx + t, lz) : at(lx, lz + t); G.cyl(p[0], y - 0.4, p[1], r * (1 - 0.18 * Math.abs(k / (n || 1))), 0.34, COL.water, { collide: false }); if (!n) break; }
+    };
     const ground = (lx0, lz0, lx1, lz1, type) => { const a = at(lx0, lz0), b = at(lx1, lz1), p = at(lx0, lz1), q = at(lx1, lz0); G.ground(Math.min(a[0], b[0], p[0], q[0]), Math.min(a[1], b[1], p[1], q[1]), Math.max(a[0], b[0], p[0], q[0]), Math.max(a[1], b[1], p[1], q[1]), type); };
     const tree = (lx, lz, type, sc = 1) => { const [x, z] = at(lx, lz); if (!G.isOcc(x, z)) G.tree(x, z, type, sc); };
     // a green road sign on two posts beside a road (the text faces local direction `face`)

@@ -20,8 +20,8 @@ const SHOTS = [
     ['fountain', 'atl_fountain', 95, 30, 180, 4, 15], ['wheel', 'atl_wheel', 110, 12, 150, 32, 16], ['wheel_night', 'atl_wheel', 110, 12, 150, 32, 22.5],
     ['fox', 'atl_fox', 85, 10, 100, 16, 15], ['fox_night', 'atl_fox', 85, 10, 100, 16, 22.5],
     ['aquarium', 'atl_aquarium', 190, 50, 150, 14, 14], ['pcm', 'atl_pcm', 210, 45, 20, 30, 15], ['pcm_night', 'atl_pcm', 210, 45, 20, 30, 22.5],
-    ['piedmont_lake', 'atl_lake', 230, 45, 200, 0, 15], ['beltline', [33.7690, -84.3646], 60, 5, 190, 2, 16],
-    ['connector', 'atl_connector', 160, 40, 10, 6, 15], ['marta', 'atl_marta', 120, 18, 160, 12, 15],
+    ['piedmont_lake', 'atl_lake', 240, 60, 200, 0, 15], ['beltline', [33.7690, -84.3646], 60, 5, 190, 2, 16],
+    ['connector', 'atl_connector', 160, 40, 10, 6, 15], ['marta', 'atl_marta', 95, 26, 20, 10, 15], ['marta_night', 'atl_marta', 95, 26, 20, 10, 22.5],
     ['street_peachtree', [33.7600, -84.3876], 40, 3, 5, 12, 16], ['street_inman_park', [33.7575, -84.3545], 45, 4, 60, 3, 15], ['street_west_midtown', [33.7790, -84.4110], 50, 5, 120, 6, 17],
     ['cobb_marietta_square', 'atl_marietta_at', 90, 26, 160, 4, 15], ['cobb_ballpark', 'atl_ballpark_at', 260, 70, 150, 16, 15],
     ['cherokee_woodstock', 'atl_woodstock_at', 110, 26, 170, 3, 15], ['cherokee_lake_allatoona', 'atl_allatoona', 330, 70, 180, 0, 16],
@@ -53,6 +53,37 @@ try {
         await page.waitForTimeout(3000); await settle(); await page.waitForTimeout(5000);
         await page.screenshot({ path: path.join(dir, `${name}.jpg`), type: 'jpeg', quality: 82 });
         console.log(`[atlanta_shots] ${name}`);
+    }
+    // the map screen, the character wheel, and each of the four where they stand
+    if (!only || only.includes('map')) {
+        await page.evaluate(() => { const g = window.__NH; g.debugCam = null; g.hour = 15; g.pause(true); });
+        await page.waitForTimeout(4000);
+        await page.screenshot({ path: path.join(dir, 'map_screen.jpg'), type: 'jpeg', quality: 85 });
+        await page.evaluate(() => window.__NH.resume());
+        console.log('[atlanta_shots] map_screen');
+    }
+    if (!only || only.includes('cast')) {
+        await page.evaluate(() => { const g = window.__NH; g.debugCam = null; g.hour = 15; });
+        await page.mouse.click(800, 450); await page.keyboard.down('KeyZ'); await page.waitForTimeout(2500);
+        await page.screenshot({ path: path.join(dir, 'characters_wheel.jpg'), type: 'jpeg', quality: 85 });
+        await page.keyboard.up('KeyZ'); await page.waitForTimeout(1500);
+        const names = await page.evaluate(() => window.__NH.roster.chars.map((c) => c.name));
+        console.log(`[atlanta_shots] characters_wheel: ${names.join(', ')}`);
+        for (let i = 0; i < 4; i++) {
+            const k = (i + 1) % 4;      // (the one being played last)
+            const ok = await page.evaluate((k2) => { const g = window.__NH; g.debugCam = null; return g.roster.request(k2); }, k);
+            await page.waitForTimeout(14000); await settle();
+            const who = await page.evaluate(() => {
+                const g = window.__NH, P = g.playerPos(), yaw = (g.mode === 'drive' && g.vehicle ? g.vehicle.yaw : g.player.yaw) || 0;
+                const d = g.mode === 'drive' ? 7 : 3.1, a = yaw + 0.5;
+                const cx = P.x + Math.sin(a) * d, cz = P.z + Math.cos(a) * d, cy = P.y + (g.mode === 'drive' ? 2.2 : 1.5);
+                g.debugCam = { x: cx, y: cy, z: cz, yaw: Math.atan2(P.x - cx, P.z - cz), pitch: Math.atan2(P.y + 1.0 - cy, d) };
+                return { name: g.roster.cur && g.roster.cur.name, mode: g.mode, district: g.world.districtName(P.x, P.z) };
+            });
+            await page.waitForTimeout(3000);
+            await page.screenshot({ path: path.join(dir, `character_${k + 1}.jpg`), type: 'jpeg', quality: 85 });
+            console.log(`[atlanta_shots] character_${k + 1}: ${JSON.stringify(who)} (switch ${ok})`);
+        }
     }
 } catch (e) { console.log(`[atlanta_shots] ${String(e.message).split('\n').slice(0, 3).join(' ')}`); code = 1; }
 if (o) { if (o.errors.length) console.log(`[atlanta_shots] page errors (${o.errors.length}): ${o.errors.slice(0, 6).join(' | ')}`); await o.browser.close(); }

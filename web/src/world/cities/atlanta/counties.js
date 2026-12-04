@@ -155,11 +155,16 @@ export const counties = {
     // Gwinnett County: the big mall (the rules build it); its tall sign on the highway side, the county's water
     // tower, the county-line signs
     gwinnett(ctx) {
-        const G = ctx.G, d = dist(ctx.def.district), p = placeIn(G, 'mall', d) || { x: d.seed[0] + 300, z: d.seed[1] - 100 };
+        // (an inland county: the one-off places the rules keep for a coast, a lighthouse or a boat house, become parks)
+        for (const q of G.places) if ((q.name === 'lighthouse' || q.name === 'boathouse') && G.special.get(q.lot) === q.name) { G.special.set(q.lot, 'park'); q.name = 'park'; }
+        // (the rules give a mall to every third suburb: whichever of Gwinnett's three has it is where the sign goes)
+        const G = ctx.G, d = dist(ctx.def.district), p = placeIn(G, 'mall', d) || placeIn(G, 'mall', dist('Norcross')) || placeIn(G, 'mall', dist('Lawrenceville')) || { x: d.seed[0] + 300, z: d.seed[1] - 100 };
         const T = tools({ G, x: p.x, z: p.z, y: G.H(p.x, p.z), yaw: 0 }), y = T.Y;
         built(G, ctx, p.x, p.z);
         // the pylon sign
-        const nr = G.plan.nearestRoad(p.x, p.z + 120, 260), sxz = nr ? [nr.x - p.x, nr.z - p.z - 9] : [0, 90];
+        // the pylon sign: on the verge of the nearest road, on the mall's side of it
+        const nr = G.plan.nearestRoad(p.x, p.z, 300), nd = nr ? Math.hypot(p.x - nr.x, p.z - nr.z) || 1 : 1, off = nr ? [18.4, 11.6, 6, 8, 17, 6, 8.4][nr.edge.cls] / 2 + 5 : 0;
+        const sxz = nr ? [nr.x - p.x + (p.x - nr.x) / nd * off, nr.z - p.z + (p.z - nr.z) / nd * off] : [0, 90];
         for (const e of [-1, 1]) T.cyl(sxz[0] + e * 3, y, sxz[1], 0.4, 17, 0x8a9098, { kind: 3, collide: true });
         T.pbox(sxz[0], y + 11.5, sxz[1], 11, 5.5, 0.9, 0x1c3a6a);
         T.text('GWINNETT PLACE', sxz[0], y + 15, sxz[1] + 0.5, 1.5, 0, 1, 10); T.text('GWINNETT PLACE', sxz[0], y + 15, sxz[1] - 0.5, 1.5, 2, 1, 10);
