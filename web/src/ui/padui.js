@@ -257,6 +257,13 @@ export function installPadUi(game) {
         if (html !== mIn) { mIn = html; mOut = keysInHTML(game, html); }
         return baseMission(mOut);
     };
+    // (a screen that opens, a shop, the record, a board: what it has written by then is read once, where it stands)
+    const baseShow = ui.show.bind(ui);
+    ui.show = function (id) {
+        const r = baseShow(id);
+        if (id && !['loading', 'settings', 'controls', 'padactions'].includes(id)) setTimeout(() => { const el = document.getElementById(id); if (el && !el.classList.contains('hidden')) { try { keysInDOM(game, el); } catch (e) { /* the prompts are not the game */ } } }, 0);
+        return r;
+    };
     // (the tips of the loading screen are set by the interface itself: read them as they change)
     const tip = document.getElementById('loadtip');
     if (tip && typeof MutationObserver !== 'undefined') {
