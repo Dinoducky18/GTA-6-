@@ -377,7 +377,7 @@ export class Game {
         if (!miniOff('slowmo')) installSlowMo(this);      // SLOW-MOTION MOMENTS: big moments slow the world (slowmo.js)
         if (!miniOff('crewcall')) installCrewCall(this);    // CREW HEIST CALLS: call people in for a crew heist, its labels (crewcall.js)
         // ---- WAVE C STORY (sbs-c1-story): Acts 5 and 6, the final heist and its board, the phone's Story app (story/, finale/)
-        if (!miniOff('story')) installStory(this);
+        if (!miniOff('story') && !CITYMAP) installStory(this);      // (round 21: Miami's story stays in Miami)
         // ---- end WAVE C STORY
         // ---- sbs-hd-vehicles: flyable helicopters, the planes' and boats' extras, the helicopter getaway (airsea/; not in Mini)
         if (!MINI) installAirSea(this);

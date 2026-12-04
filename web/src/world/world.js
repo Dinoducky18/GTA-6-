@@ -79,7 +79,7 @@ export class World {
         this.farCull.watch(this.landmarks.group);
         this.farKeep = null;
         // the Florida Keys' bridges (world/keys/bridges.js)
-        this.keysBridges = MINI || CITYMAP ? null : new KeysBridges(this.scene, this.plan, this.city.colliders, this.farCull);     // (not in the Mini edition: no Keys)
+        this.keysBridges = MINI ? null : new KeysBridges(this.scene, this.plan, this.city.colliders, this.farCull);     // (not in the Mini edition: no Keys)
         this.rain = new Rain(this.scene, { low: 2500, medium: 5000, high: 8000, ultra: 12000 }[this.quality.name] || 6000);
         this.lastCam = new THREE.Vector3();
         this.weather.onLightning = () => {
@@ -117,7 +117,7 @@ export class World {
         }
         // the Keys' bridges (world/keys/: a deck counts when it is not far above y, so a boat
         // passes under one)
-        if (z > -800) { const dk = this.plan.deckAt(x, z); if (dk > h && dk < y + 1.2) h = dk; }
+        if (CITYMAP || z > -800) { const dk = this.plan.deckAt(x, z); if (dk > h && dk < y + 1.2) h = dk; }
         // inside an open building: its floors and stairs (world/interiors)
         if (this.interiors && this.interiors.list.length) h = this.interiors.groundAt(x, z, y, h);
         // inside a walk-in bank: its floors, stairs and vault level (world/interiors/banks.js; only while one is open)
