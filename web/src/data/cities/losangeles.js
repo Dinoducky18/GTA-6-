@@ -68,13 +68,12 @@ export default {
     // round the real area: the basin runs on east, south and west as plain low city; the hills go on north
     belt: {
         depth: 1800,
-        n: { name: 'Cahuenga Pass', kind: 'woods', color: '#b0a060', landmark: 'the dry ridges' },
+        n: { name: 'Cahuenga Pass', kind: 'woods', color: '#b0a060', landmark: 'the dry ridges', rim: 'mountains' },
         e: { name: 'East Los Angeles', kind: 'suburb', color: '#b0a880', landmark: 'the long boulevards' },
         s: { name: 'South Los Angeles', kind: 'suburb', color: '#a89878', landmark: 'the bungalow streets' },
         w: { name: 'Fairfax', kind: 'suburb', color: '#a8b080', landmark: 'the basin running on to the sea' },
+        // mountains to the north (the side's own rim, above); the flat basin fading into haze on the other three
         rim: 'plain',
-        // (the optional per-side rim: mountains to the north, the flat basin fading into haze on the other three)
-        rims: { n: 'mountains', e: 'plain', s: 'plain', w: 'plain' },
     },
     waters: [
         { name: 'Los Angeles River', lat: 34.0501, lon: -118.2291 }, { name: 'Los Angeles River', lat: 34.0805, lon: -118.2271 }, { name: 'Los Angeles River', lat: 34.1000, lon: -118.2429 }, { name: 'Los Angeles River', lat: 34.1180, lon: -118.2690 },
@@ -82,7 +81,20 @@ export default {
     ],
     police: 'LAPD',
     // palms stay palms (the tall thin ones of the avenues); the wet-country trees become live oaks; dry golden ground
-    biome: { trees: 'dry', ground: 'dry', beyond: 'mountains', haze: 0.5 },
+    biome: {
+        trees: 'dry', ground: 'dry', beyond: 'mountains',
+        // tall thin palms stay; pines become Italian cypress, the wet-country trees live oak
+        treeMap: { MANGROVE: 'LIVEOAK', BALDCYPRESS: 'LIVEOAK', SABAL: 'PALM', PINE: 'CYPRESS' },
+        // the ground by kind of district: golden dry grass on the parks' hills and in the belt, pale lawns and dust in town
+        groundColors: {
+            civic: [186, 164, 100], woods: [178, 156, 96], villas: [160, 156, 100], suburb: [156, 150, 106],
+            blocks: [150, 144, 124], old: [152, 142, 122], industry: [140, 126, 100], foundry: [138, 124, 98], deco: [160, 152, 130],
+            // (kinds of ground: the scrub of the map's woods is chaparral, not forest floor)
+            forest: [164, 150, 92], dirt: [150, 128, 96],
+        },
+        // the hills stay golden to their tops: bare rock only on the highest ridges
+        scree: [330, 480],
+    },
     // dry and sunny: rain rare, hot winds from the desert in autumn, fire possible in the hills, no hurricanes, no snow
     weather: { climate: 'dry', tmeanYear: 19, tswing: 5, snow: false, hurricanes: false, rain: 0.15, hotWind: true, wildfire: true },
     // green street-name signs (blue in Downtown in life; one colour here), yellow taxis, black and white police cars
@@ -157,28 +169,6 @@ export default {
             kit: [['knife', 0], ['lockpick', 0]], home: 1, haunt: 'hardware', doing: 'at the hardware shop, trying keys in a display lock',
         },
     ],
-    // the ordinary people of the street (read through the city's people hook; see world/cities/losangeles/people.js
-    // for the mix of looks by kind of district)
-    people: {
-        lines: {
-            greet: ['Hey, how\'s it going.', 'What\'s up.', 'Morning. Gonna be a hot one.', 'Hey there.', 'Buenos dias.', 'Hey, love the look.', 'How you doing, man.', 'Annyeong. Nice day, huh.'],
-            traffic: ['The 101 is a parking lot again.', 'Forty minutes to go four miles. Forty.', 'I took Fountain. Always take Fountain.', 'Somebody jackknifed on the 110, the whole of Downtown is backed up.', 'You can not turn left on Sunset. Nobody ever has.', 'It is two in the afternoon, why is there traffic?', 'I left at six to beat it. Everybody left at six.', 'The 5 to the 2 to the 134, and I still missed the call time.'],
-            weather: ['Seventy-five and sunny. Again.', 'Santa Anas are blowing. My skin feels like paper.', 'You smell smoke? Something is burning up in the hills.', 'It rained once in March. People still talk about it.', 'This haze, you can not even see the mountains today.', 'June gloom. Give it till noon.', 'It is a dry heat, they said. It is an oven, I said.', 'Clear day. You can see the Sign from all the way down here.'],
-            place: ['I am not a waiter. I am an actor who waits.', 'My agent says pilot season is coming back. She has said it for three years.', 'Best tacos in the city are off a truck on Sunset, do not let anyone tell you different.', 'They are shooting something on Spring Street, half of Downtown is coned off.', 'Rent went up again. Everybody is moving to Glassell Park.', 'You hiking Griffith this weekend? Go early, the lot fills up.', 'Dodgers are home tonight, stay off Sunset after five.', 'I saw a coyote on Beachwood this morning. Just walking, like it paid rent.', 'Is that guy somebody? He looks like somebody.', 'The river? It is concrete. But they are putting the frogs back.', 'Koreatown at two in the morning is the only honest place in this town.', 'I have a script. Everybody has a script.'],
-        },
-    },
-    // two or three lines per radio host about this city (read through the city's radio hook)
-    radio: {
-        lines: [
-            'Seventy-four at the Observatory, eighty-one in the basin, and the Sign is out of the haze for the first time this week.',
-            'Sig alert on the southbound 101 at the Four Level: a ladder in the number two lane. Somebody come and get your ladder.',
-            'Red flag warning for the hills tonight: the Santa Anas are up, so park facing out and keep the brush off the roof.',
-            'First pitch at Chavez Ravine is ten past seven; the lots open at five and Sunset is already slow from Echo Park.',
-            'If you are stuck on the 110 through Downtown, look left: that is the river. Yes, that. Yes, it is a river.',
-            'Karaoke on 6th goes till four, the taco trucks on Sunset go till the last customer, and this one goes out to everyone driving home on Fountain.',
-            'A hawk over Griffith Park, a helicopter over Hollywood, and not one cloud over any of it.',
-            'Street closures on Hollywood Boulevard tonight for a premiere: the stars are in the pavement, the rest of us go round by Franklin.',
-            'No rain in the forecast. There is never rain in the forecast. Wash the car anyway.',
-        ],
-    },
+    // the ordinary people of the street (who walks where, what they wear, what they say) and the radio hosts' lines about
+    // the city are in web/src/world/cities/losangeles/people.js
 };

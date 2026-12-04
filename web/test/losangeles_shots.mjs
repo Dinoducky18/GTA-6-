@@ -15,23 +15,23 @@ const L = Object.fromEntries(def.landmarks.map((l) => [l.id, l]));
 // a shot: name, hour, the subject (lat, lon, height), the camera as an offset from it in metres (east, up, south)
 const at = (id) => [L[id].lat, L[id].lon];
 const SHOTS = [
-    ['sign', 15, at('la_sign'), 8, [20, 2, 150]],
+    ['sign', 15, at('la_sign'), 8, [10, 4, 95]],
     ['sign_far', 16.5, at('la_sign'), 8, [-100, -200, 1900], [34.1180, -118.3215]],
     ['observatory', 15, at('la_observatory'), 12, [-110, 45, -150]],
     ['observatory_south', 17.6, at('la_observatory'), 12, [90, 30, 150]],
-    ['tower', 15, at('la_tower'), 150, [-260, -60, 330]],
-    ['sail', 15, at('la_sail'), 150, [-230, -50, 300]],
-    ['cityhall', 15, at('la_cityhall'), 55, [130, 0, 170]],
-    ['concert', 15, at('la_concert'), 14, [110, 50, 130]],
+    ['tower', 15, at('la_tower'), 160, [-150, 120, 330]],
+    ['sail', 15, at('la_sail'), 170, [-160, 110, 340]],
+    ['cityhall', 15, at('la_cityhall'), 60, [-60, 60, 230]],
+    ['concert', 15, at('la_concert'), 16, [70, 120, 130]],
     ['capitol', 15, at('la_capitol'), 28, [70, 10, 90]],
     ['boulevard', 16, [34.10165, -118.3325], 1, [-60, 14, 6]],
     ['chinese', 15, at('la_chinese'), 8, [10, 6, 60]],
-    ['egyptian', 15, at('la_egyptian'), 6, [8, 10, -70]],
+    ['egyptian', 15, at('la_egyptian'), 6, [30, 60, -90]],
     ['pantages', 20.5, at('la_pantages'), 8, [-25, 2, 45]],
-    ['stadium', 15, at('la_stadium'), 10, [-150, 190, 230]],
+    ['stadium', 15, at('la_stadium'), 10, [-90, 150, 200]],
     ['union', 15, at('la_union'), 12, [-150, 40, 40]],
     ['stack', 15, at('la_stack'), 8, [150, 90, 170]],
-    ['river', 15, at('la_river'), 0, [10, 40, 260]],
+    ['river', 15, at('la_river'), 0, [-60, 110, 240]],
     ['helipad', 15, at('la_helipad'), 2, [30, 25, 40]],
     ['skyline_day', 13, at('la_tower'), 120, [-1500, 60, -1900], [34.0660, -118.2700]],
     ['skyline_dusk', 19.4, at('la_tower'), 120, [-1500, 60, -1900], [34.0660, -118.2700]],
@@ -41,7 +41,7 @@ const SHOTS = [
     ['street_silverlake', 15, [34.0905, -118.2765], 4, [-45, 4, 10]],
     ['street_downtown', 12, [34.0480, -118.2520], 12, [30, -9, 38]],
     ['street_hills', 16, [34.1160, -118.3350], 6, [-50, 10, 40]],
-    ['street_arts', 14, [34.0440, -118.2350], 5, [-40, 4, 10]],
+    ['street_arts', 14, [34.0440, -118.2350], 5, [-60, 45, 50]],
 ];
 const only = process.argv.slice(2);
 let code = 0, o = null;
@@ -49,7 +49,7 @@ try {
     o = await openCity('losangeles');
     const page = o.page;
     await play(page);
-    await page.evaluate(() => { const g = window.__NH; g.settings.weather = 'clear'; g.ui.changed('weather'); g.ui.showHud(false); if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; } });
+    await page.evaluate((process_quality) => { const g = window.__NH; g.settings.weather = 'clear'; g.ui.changed('weather'); g.ui.showHud(false); Object.assign(g.settings, { quality: process_quality, resScale: 1, autoRes: false }); try { if (g.applySettings) g.applySettings('quality'); g.ui.changed('resScale'); } catch (e) { /* as it is */ } if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; } }, process.env.NH_QUALITY || 'high');
     for (const [name, hour, sub, sh, off, stand] of SHOTS) {
         if (only.length && !only.includes(name)) continue;
         const [sx, sz] = G(sub[0], sub[1]), [px, pz] = stand ? G(stand[0], stand[1]) : [sx, sz];
@@ -71,8 +71,32 @@ try {
         await page.screenshot({ path: path.join(shotDir('losangeles'), `${name}.jpg`), type: 'jpeg', quality: 82 });
         console.log(`[la_shots] ${name}: ${r.district}, ground ${r.ground} m`);
     }
+    // the four people of the city: each in turn, seen from the front
+    if (!only.length || only.includes('cast')) {
+        const n = await page.evaluate(() => window.__NH.roster.chars.length);
+        for (let i = 0; i < n; i++) {
+            const who = await page.evaluate((i) => {
+                const g = window.__NH, w = g.world; g.hour = 16.5; g.debugCam = null;
+                if (g.mode === 'drive') g.exitVehicle();
+                try { g.roster.apply(i); } catch (e) { return 'switch failed: ' + e.message; }
+                return g.roster.chars[i].name;
+            }, i);
+            await page.waitForTimeout(7000);
+            await page.evaluate(() => { const g = window.__NH; if (g.mode === 'drive') g.exitVehicle(); });
+            await page.waitForTimeout(3500);
+            await page.evaluate(() => {
+                const g = window.__NH, P = g.playerPos(), y = g.player.yaw, fx = Math.sin(y), fz = Math.cos(y);
+                g.hour = 16.5;
+                const cx = P.x + fx * 2.6 + fz * 0.5, cz = P.z + fz * 2.6 - fx * 0.5, cy = P.y + 1.35;
+                g.debugCam = { x: cx, y: cy, z: cz, yaw: Math.atan2(P.x - cx, P.z - cz), pitch: -0.08 };
+            });
+            await page.waitForTimeout(2500);
+            await page.screenshot({ path: path.join(shotDir('losangeles'), `cast_${i + 1}.jpg`), type: 'jpeg', quality: 85 });
+            console.log(`[la_shots] cast ${i + 1}: ${who}`);
+        }
+    }
     if (!only.length || only.includes('map')) {
-        await page.evaluate(() => { const g = window.__NH; g.debugCam = null; g.ui.showHud(true); try { g.ui.maps.open(); } catch (e) { try { g.input.press && g.input.press('map'); } catch (e2) { /* no map */ } } });
+        await page.evaluate(() => { const g = window.__NH; g.debugCam = null; g.ui.showHud(true); try { g.pause(true); } catch (e) { try { g.openMap(); } catch (e2) { /* no map */ } } });
         await page.waitForTimeout(3000);
         await page.screenshot({ path: path.join(shotDir('losangeles'), 'map.jpg'), type: 'jpeg', quality: 82 });
     }

@@ -7,6 +7,10 @@ import * as THREE from 'three';
 import { WORLD, HM_NX, HM_NZ, D, DISTRICTS } from './plan.js';
 import { keysSeabedColor } from './keys/keysplan.js';
 import { fbm2, clamp, smoothstep } from '../core/rng.js';
+import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
+// (round 21) a city's own ground: data/cities/<id>.js biome.groundColors = { <district kind or kind of ground>: [r, g, b] } in place of the
+// colours below for those, and biome.scree = [from, to] metres for where the high ground turns to rock (default 90 to 170)
+const CITY_BIOME = (CITYMAP && CITY_DEF.biome) || {}, CITY_GROUND = CITY_BIOME.groundColors || null, SCREE = CITY_BIOME.scree || [90, 170];
 
 const CHUNK = 64;   // cells of 4 m: 256 m chunks
 // The terrain's meshes reach no further than this (metres) whatever the draw distance:
@@ -71,7 +75,7 @@ export function paintAlbedo(plan, content, scale = 1) {
             const h = plan.heightRaw(x, z);
             const dist = plan.district(x, z);
             const kind = dist === D.SEA ? 'sea' : DISTRICTS[dist].kind;
-            let col = KIND_GROUND[kind] || KIND_GROUND.sea;
+            let col = (CITY_GROUND && CITY_GROUND[kind]) || KIND_GROUND[kind] || KIND_GROUND.sea;
             let r = col[0], g = col[1], b = col[2];
             // (the deep sea floor, under 8 m of water or more, is barely seen: one colour, no
             // noise worked out for it; most of the map is sea, and the Keys made it larger)
@@ -105,7 +109,7 @@ export function paintAlbedo(plan, content, scale = 1) {
             if (h < 0.6) { const t = smoothstep(0.6, -1.5, h); r *= 1 - 0.3 * t; g *= 1 - 0.28 * t; b *= 1 - 0.22 * t; }
             if (h < -3) { const t = smoothstep(-3, -20, h); r = r * (1 - t) + 120 * t; g = g * (1 - t) + 128 * t; b = b * (1 - t) + 110 * t; }
             // high ground: thinner grass, rock
-            if (h > 90) { const t = smoothstep(90, 170, h); r = r + (128 - r) * t; g = g + (122 - g) * t; b = b + (108 - b) * t; }
+            if (h > SCREE[0]) { const t = smoothstep(SCREE[0], SCREE[1], h); r = r + (128 - r) * t; g = g + (122 - g) * t; b = b + (108 - b) * t; }
             const k = (j * W + i) * 4;
             d[k] = clamp(r, 0, 255); d[k + 1] = clamp(g, 0, 255); d[k + 2] = clamp(b, 0, 255); d[k + 3] = 255;
         }
@@ -114,7 +118,7 @@ export function paintAlbedo(plan, content, scale = 1) {
     // Lots and grounds.
     const toPx = (x, z) => [(x - WORLD.x0) / sx, (z - WORLD.z0) / sz];
     for (const gr of content.grounds()) {
-        const col = GROUND_COLORS[gr.type];
+        const col = (CITY_GROUND && CITY_GROUND[gr.type]) || GROUND_COLORS[gr.type];
         if (!col) continue;
         const [x0, y0] = toPx(gr.x0, gr.z0), [x1, y1] = toPx(gr.x1, gr.z1);
         ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${gr.type === 'park' ? 0.75 : 0.92})`;

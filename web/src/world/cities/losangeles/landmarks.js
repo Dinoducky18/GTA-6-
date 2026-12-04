@@ -218,26 +218,37 @@ function cityHall(ctx) {
 // ------------------------------------------------------------------ the concert hall of curved steel
 // A box of a hall wrapped in tall curved sails of brushed steel that lean round it like a pile of sheet music.
 function concertHall(ctx) {
-    const F = frame(ctx, DT_YAW), g = F.lo(0, 0, 90, 70);
+    const F = frame(ctx, DT_YAW);
     F.clear(0, 0, 98, 80);
-    F.fac(0, 0, 50, 38, g, 20, FAC.CONCRETE, { bury: 6, tint: 1.1 });
-    F.box(0, g + 20, 0, 46, 9, 30, STEEL);
-    F.box(0, g, 0, 92, 1.4, 74, 0xd0c8b8);     // (the garden terrace it stands on)
-    const sail = (cu, cv, R, a0, a1, h0, h1, col = STEEL) => F.arcWall(cu, cv, R, a0, a1, g + 1.4, h0, h1, 1.0, col, 7, true);
+    const g = F.lo(0, 0, 90, 70), S2 = 0xd2d6da, S3 = 0xb8bec4, S4 = 0xdadde0;
+    F.box(0, g, 0, 92, 1.4, 74, 0xd0c8b8, { collide: true });     // (the garden terrace it stands on)
+    // the hall itself: a steel box, hardly seen behind the sails
+    F.box(0, g + 1.4, 0, 44, 22, 30, STEEL, { collide: true });
+    F.box(0, g + 23.4, 0, 30, 6, 20, S3);
+    F.fac(-30, -22, 22, 18, g, 14, FAC.CONCRETE, { bury: 6, tint: 1.1 });      // the offices at the back
+    const y0 = g + 1.4;
+    // a sail: a wall along an arc, its top rising from h0 to h1
+    const sail = (cu, cv, R, a0, a1, h0, h1, col = STEEL) => F.arcWall(cu, cv, R, a0, a1, y0, h0, h1, 1.0, col, 7, true);
+    // a petal: three sails one inside the other, each taller, so the form leans in as it rises
+    const petal = (cu, cv, R, a0, a1, h0, h1, col = STEEL) => { for (let k = 0; k < 3; k++) F.arcWall(cu, cv, R - k * 2.6, a0 + k * 0.05, a1 - k * 0.05, y0, h0 + k * 4.5, h1 + k * 4.5, 1.0, k === 1 ? S2 : col, 7, k === 0); };
     // the front (the Grand Avenue side: v > 0): the tall bows over the entrance
-    sail(-14, 30, 26, -2.5, -1.1, 14, 34);
-    sail(16, 34, 30, -2.2, -0.8, 30, 12, 0xd2d6da);
-    sail(2, 44, 22, -2.0, -1.0, 22, 26);
-    sail(-34, 6, 20, -1.2, 0.4, 16, 30, 0xb8bec4);
-    sail(34, 2, 22, 2.6, 4.2, 28, 14);
+    petal(-14, 30, 26, -2.5, -1.1, 14, 30);
+    petal(16, 34, 30, -2.2, -0.8, 28, 12, S2);
+    sail(2, 44, 22, -2.0, -1.0, 20, 26, S4);
+    petal(-34, 6, 20, -1.2, 0.4, 16, 28, S3);
+    petal(34, 2, 22, 2.6, 4.2, 26, 14);
     // the back and the sides
-    sail(-22, -24, 24, 0.6, 2.0, 18, 30, 0xd2d6da);
-    sail(20, -26, 26, 1.0, 2.5, 30, 16);
-    sail(-40, -14, 16, -0.4, 1.2, 12, 22);
-    sail(40, -16, 18, 1.9, 3.4, 24, 12, 0xb8bec4);
-    sail(0, -8, 30, 3.5, 5.0, 36, 22);
+    petal(-22, -24, 24, 0.6, 2.0, 18, 28, S2);
+    petal(20, -26, 26, 1.0, 2.5, 28, 16);
+    sail(-40, -14, 16, -0.4, 1.2, 12, 22, S4);
+    sail(40, -16, 18, 1.9, 3.4, 24, 12, S3);
+    // over the hall: the big curved roofs, bowing up from each end
+    petal(0, -34, 40, 0.95, 2.2, 30, 38, S2);
+    petal(0, 34, 40, -2.2, -0.95, 36, 30);
+    sail(-26, 0, 14, -0.9, 0.9, 30, 34, S4);
+    sail(26, 0, 14, 2.25, 4.05, 34, 30, S4);
     // the bowed prow at the corner
-    sail(40, 30, 14, -3.6, -1.6, 10, 26, 0xdadde0);
+    petal(40, 30, 14, -3.6, -1.6, 10, 24, S4);
     for (const [u, v] of [[-44, 40], [0, 46], [44, 40], [-46, -36], [46, -36], [0, -44]]) F.light(u, g + 2.4, v, 'flood');
     F.mark(0, 0, 96, 78);
 }
@@ -341,11 +352,14 @@ function pantages(ctx) {
 // A ball park cut into the hill: a horseshoe of four coloured decks round home plate, two low pavilions with
 // folded roofs beyond the outfield, light towers, the field. v > 0 is towards home plate.
 function stadium(ctx) {
-    const F = frame(ctx), g = F.lo(0, 0, 160, 160) + 0.2;
+    const F = frame(ctx);
+    // (the park is cut into the hill: the field lies at the highest ground under it and everything reaches down to the rest)
+    let top = -1e9; for (let a = 0; a < 24; a++) for (const r of [0, 40, 78]) top = Math.max(top, F.H(Math.cos(a / 24 * 6.283) * r, 18 + Math.sin(a / 24 * 6.283) * r));
+    const g = top + 0.3, DEEP = 40;
     F.clear(0, 0, 240, 240);
     const GRASS = 0x3f8a3c, DIRT = 0xb8865a, DECKS = [0xe8c040, 0xe89a50, 0x4ab0a8, 0x6aa8d8];
     // the field: grass, the infield diamond, the warning track
-    F.box(0, g - 2.6, 0, 150, 2.7, 150, 0xa07850);
+    F.cyl(0, g - DEEP, 18, 92, DEEP + 0.1, 0xa07850, { collide: true });
     F.cyl(0, g + 0.1, 18, 74, 0.06, GRASS);
     F.box(0, g + 0.16, 42, 27.4, 0.05, 27.4, DIRT, { turn: Math.PI / 4 });
     F.box(0, g + 0.21, 42, 18, 0.03, 18, GRASS, { turn: Math.PI / 4 });
@@ -353,24 +367,24 @@ function stadium(ctx) {
     // the decks round home plate (home is at v = +61)
     const hv = 61;
     for (let k = 0; k < 4; k++) {
-        const R = 30 + k * 13, top = 5 + k * 7.5, a0 = -0.42 - k * 0.05, a1 = Math.PI + 0.42 + k * 0.05, nseg = 20;
+        const R = 30 + k * 13, dtop = 5 + k * 7.5, a0 = -0.42 - k * 0.05, a1 = Math.PI + 0.42 + k * 0.05, nseg = 20;
         for (let q = 0; q < nseg; q++) {
             const am = a0 + (a1 - a0) * (q + 0.5) / nseg, len = (a1 - a0) / nseg * (R + 6.5) + 0.4;
-            F.box(Math.cos(am) * (R + 6.5), g - 2, hv - 22 + Math.sin(am) * (R + 6.5), len, top + 2, 13, DECKS[k], { turn: -am - Math.PI / 2, collide: k === 0 || k === 3 });
+            F.box(Math.cos(am) * (R + 6.5), g - DEEP, hv - 22 + Math.sin(am) * (R + 6.5), len, dtop + DEEP, 13, DECKS[k], { turn: -am - Math.PI / 2, collide: k === 0 || k === 3 });
         }
         // the back wall and the roof over the top deck
         if (k === 3) for (let q = 0; q < nseg; q++) {
             const am = a0 + (a1 - a0) * (q + 0.5) / nseg, len = (a1 - a0) / nseg * (R + 14) + 0.4;
-            F.box(Math.cos(am) * (R + 13.4), g - 2, hv - 22 + Math.sin(am) * (R + 13.4), len, top + 9, 1, 0xd8d4c8, { turn: -am - Math.PI / 2 });
-            F.box(Math.cos(am) * (R + 9), g + top + 6.4, hv - 22 + Math.sin(am) * (R + 9), len, 0.5, 10, 0xe8e6e0, { turn: -am - Math.PI / 2 });
+            F.box(Math.cos(am) * (R + 13.4), g - DEEP, hv - 22 + Math.sin(am) * (R + 13.4), len, dtop + 7 + DEEP, 1, 0xd8d4c8, { turn: -am - Math.PI / 2 });
+            F.box(Math.cos(am) * (R + 9), g + dtop + 6.4, hv - 22 + Math.sin(am) * (R + 9), len, 0.5, 10, 0xe8e6e0, { turn: -am - Math.PI / 2 });
         }
     }
     // the outfield pavilions with their folded roofs, and the two six-sided scoreboards
     for (const s of [-1, 1]) {
         const cu = s * 52, cv = -50, tn = s * 0.62;
-        F.box(cu, g - 2, cv, 62, 8, 14, 0x4a7ab0, { turn: tn, collide: true });
-        for (let q = -3; q <= 3; q++) F.gable(cu + Math.cos(tn) * q * 8.6, cv - Math.sin(tn) * q * 8.6, 8.6, 16, g + 9.5, 2.2, 0xe8e6e0, tn);
-        for (let q = -3; q <= 3; q += 2) F.cyl(cu + Math.cos(tn) * q * 8.6, g + 6, cv - Math.sin(tn) * q * 8.6, 0.25, 3.6, 0xd0d0d0, { kind: 3 });
+        F.box(cu, g - DEEP, cv, 62, 6 + DEEP, 14, 0x4a7ab0, { turn: tn, collide: true });
+        for (let q = -3; q <= 3; q++) F.gable(cu + Math.cos(tn) * q * 8.6, cv - Math.sin(tn) * q * 8.6, 8.6, 16, g + 6, 2.2, 0xe8e6e0, tn);
+        for (let q = -3; q <= 3; q += 2) 
         F.cyl(s * 70, g, -74, 0.7, 16, 0x8a8e92, { kind: 3, collide: true });
         F.box(s * 70, g + 14, -74, 15, 9, 1.2, 0x1c2028, { turn: s * 0.5 });
         F.box(s * 70, g + 23, -74, 9, 2, 1.2, 0x1c2028, { turn: s * 0.5 });
@@ -437,6 +451,8 @@ function stack(ctx) {
     const clear = (wx, wz) => { const nr = plan.nearestRoad(wx, wz, 30); return !nr || nr.dist > [18.4, 11.6, 6, 8, 17, 6, 8.4][nr.edge.cls] / 2 + 2.5; };
     const column = (u, v, top) => { const wx = F.px(u, v), wz = F.pz(u, v); if (!clear(wx, wz)) return; const cg = G.H(wx, wz); F.cyl(u, cg - 1, v, 1.05, top - cg + 1, CONC, { kind: 1, collide: true }); };
     const deck = (u, y, v, len, turn) => { F.box(u, y, v, len, 1.3, 10.5, 0xbab6ac, { turn }); for (const s of [-1, 1]) F.box(u + Math.sin(turn) * s * 5, y + 1.3, v + Math.cos(turn) * s * 5, len, 0.9, 0.4, 0xcac6bc, { turn }); };
+    // (each end of a deck comes down onto a block of fill, as a ramp's end does on its embankment)
+    const abut = (u, v, top, turn) => { const wx = F.px(u, v), wz = F.pz(u, v); if (!clear(wx, wz)) return; const ag = G.H(wx, wz); F.box(u, ag - 2, v, 24, top - ag + 2, 11.5, 0xb0aca2, { turn, collide: true }); };
     // the curved ramps (level three)
     const ramp = (cu, cv, R, a0, a1, y) => {
         const n = Math.max(6, Math.round(Math.abs(a1 - a0) * R / 16));
@@ -445,12 +461,14 @@ function stack(ctx) {
             deck(cu + Math.cos(am) * R, y, cv + Math.sin(am) * R, len, -am - Math.PI / 2);
             if (k % 2 === 0) column(cu + Math.cos(am) * R, cv + Math.sin(am) * R, y);
         }
+        for (const [ae, sg] of [[a0, -1], [a1, 1]]) { const aa = ae + sg * 12 / R * Math.sign(a1 - a0); abut(cu + Math.cos(aa) * R, cv + Math.sin(aa) * R, y, -aa - Math.PI / 2); }
     };
     ramp(95, 95, 95, Math.PI, Math.PI * 1.5, g + 8.5);
     ramp(-95, -95, 95, 0, Math.PI * 0.5, g + 8.5);
     ramp(95, -95, 95, Math.PI * 0.5, Math.PI, g + 8.5);
     ramp(-95, 95, 95, Math.PI * 1.5, Math.PI * 2, g + 8.5);
     // the top deck (level four), straight across
+    abut(-133, 0, g + 15.5, 0); abut(133, 0, g + 15.5, 0);
     for (let k = -5; k <= 5; k++) { deck(k * 22, g + 15.5, 0, 22.2, 0); if (k % 2) column(k * 22, 7.5, g + 15.5); if (k % 2) column(k * 22, -7.5, g + 15.5); }
     for (const [u, v] of [[60, 60], [-60, 60], [60, -60], [-60, -60]]) F.light(u, g + 12, v, 'flood');
 }
