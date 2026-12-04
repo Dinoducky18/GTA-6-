@@ -155,10 +155,10 @@ export const counties = {
     // Gwinnett County: the big mall (the rules build it); its tall sign on the highway side, the county's water
     // tower, the county-line signs
     gwinnett(ctx) {
-        // (an inland county: the one-off places the rules keep for a coast, a lighthouse or a boat house, become parks)
-        for (const q of G.places) if ((q.name === 'lighthouse' || q.name === 'boathouse') && G.special.get(q.lot) === q.name) { G.special.set(q.lot, 'park'); q.name = 'park'; }
         // (the rules give a mall to every third suburb: whichever of Gwinnett's three has it is where the sign goes)
         const G = ctx.G, d = dist(ctx.def.district), p = placeIn(G, 'mall', d) || placeIn(G, 'mall', dist('Norcross')) || placeIn(G, 'mall', dist('Lawrenceville')) || { x: d.seed[0] + 300, z: d.seed[1] - 100 };
+        // (an inland county: the one-off places the rules keep for a coast, a lighthouse or a boat house, become parks)
+        for (const q of G.places) if ((q.name === 'lighthouse' || q.name === 'boathouse') && G.special.get(q.lot) === q.name) { G.special.set(q.lot, 'park'); q.name = 'park'; }
         const T = tools({ G, x: p.x, z: p.z, y: G.H(p.x, p.z), yaw: 0 }), y = T.Y;
         built(G, ctx, p.x, p.z);
         // the pylon sign

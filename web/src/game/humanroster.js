@@ -186,6 +186,15 @@ function build() {
         face: { 'head-round': 0.5, 'nose-scale-vert': 0.3, 'nose-hump': 0.35, 'nose-point': -0.25, 'eye-bag': 0.6, 'eye-scale': -0.2, 'eyebrows-angle': -0.2, 'mouth-laugh-lines': 0.7, 'mouth-scale-horiz': 0.1, 'chin-width': 0.1, 'cheek-volume': 0.2, 'ear-scale': 0.3, 'ear-lobe': 0.4, 'neck-double': 0.3, 'head-age': 0.2 } },
         { name: 'Tomas Reyes', hairStyle: 'short', hairColor: HAIR_COL.grey, browColor: HAIR_COL.grey, beard: 'moustache', stubble: 0.4, eye: 0, hat: 'cap', glasses: true, shoes: 'shoes01', shoeColor: 0x141414, body: { sex: 1, age: 0.46, muscle: 0.42, weight: 0.56, race: [0.72, 0, 0.28] }, skin: 9, tone: [0.8, 0.68, 0.54],
             props: [{ kind: 'cap', c: [0x1c1d21, 0x1c1d21, 0x141416] }, { kind: 'glasses', c: [0x101010, 0x3a2412, 0x0a0a0c] }] }));
+    // (round 21) a city's own four (data/cities/<id>.js cast[i].person): the same four entries (their ids stay, as the game's other
+    // pieces know them) with that city's people in them: skin, age, build, height, hair, beard, face and clothes
+    if (CITYMAP && Array.isArray(CITY_DEF.cast)) CITY_DEF.cast.forEach((c, i) => {
+        const e = list[i], p = c && c.person; if (!e || !p) return;
+        const { body, face, ...rest } = p;
+        Object.assign(e, rest, { name: c.name });
+        if (body) e.body = { ...e.body, ...body };
+        if (face) e.face = { ...face };
+    });
     for (const J of JOBS) {
         const n = J.job === 'street' ? 100 - list.length : J.n;      // (the street fills the hundred)
         const women = Math.round(n * J.f);

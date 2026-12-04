@@ -23,6 +23,8 @@
 //   for       'f': cut for Mara and Lena only
 //   unlock    a key of UNLOCKS: on the shelf, but not sold until that is done
 
+import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
+
 export const BANDS = [
     { id: 'discount', name: 'Penny Rack', kind: 'clothes shop: cheap basics', blurb: 'Basics by the bundle. Nothing costs much and nothing pretends to.' },
     { id: 'chain', name: 'Marlow Lane', kind: 'clothes shop: the high street', blurb: 'The high street: shirts, chinos, trainers, a decent jacket.' },
@@ -223,6 +225,9 @@ export const STARTING = [
     { top: 'shirt_white', legs: 'trousers_black', shoes: 'oxfords_black', hat: null, glasses: null, bag: null, mask: null, gloves: null },
     { top: 'jacket_dark', legs: 'trousers_charcoal', shoes: 'loafers_black', hat: 'cap_black', glasses: 'specs_plain', bag: null, mask: null, gloves: null },
 ];
+
+// (round 21) a city's four begin in their own clothes (data/cities/<id>.js cast[i].wear: ids of the items above, by slot)
+if (CITYMAP && Array.isArray(CITY_DEF.cast)) CITY_DEF.cast.forEach((c, i) => { if (c && c.wear && STARTING[i]) Object.assign(STARTING[i], { hat: null, glasses: null }, c.wear); });
 
 // The cut of a top as a mesh of the pack (the skinned people), for a man and for a woman.
 export const TOP_MESH = {
