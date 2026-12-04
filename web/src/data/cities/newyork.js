@@ -97,7 +97,7 @@ export default {
     // man, a shot, a quiet hand; the first and third are women, the second and fourth men: the voices follow)
     cast: [
         {
-            id: 'ny_ines', name: 'Ines Calloway', short: 'Ines',
+            id: 'ny_rosa', name: 'Rosa Delgado', short: 'Rosa',
             story: 'Drove a yellow cab on the night shift out of Long Island City until the medallion was sold from under her; she still knows which avenue is moving.',
             face: 'A woman in her mid thirties, warm brown skin, dark curly hair cut to the jaw, a watchful half-smile; medium height, quick hands.',
             look: { skin: 0xb07850, shirt: 0xf7b500, pants: 0x20242c, hair: 0x15100c, height: 1, width: 1, build: 1, belly: 1, female: true, hairStyle: 1, sleeves: 0, shorts: false, shoes: 0x202020 },
@@ -117,7 +117,7 @@ export default {
             kit: [['crowbar', 0], ['bat', 0]], home: 3, haunt: 'chop', doing: 'outside the breakers, arguing about a transmission',
         },
         {
-            id: 'ny_yuna', name: 'Yuna Brandt', short: 'Yuna',
+            id: 'ny_yuna', name: 'Yuna Sato', short: 'Yuna',
             story: 'Six years a transit officer with the best score on the range, gone the week her partner\'s report went missing from the file.',
             face: 'A woman of about thirty, light skin, straight black hair in a low knot, steady dark eyes; lean, stands very still.',
             look: { skin: 0xe8c4a0, shirt: 0x2a3a5a, pants: 0x18181c, hair: 0x101014, height: 0.99, width: 0.93, build: 0.9, belly: 1, female: true, hairStyle: 1, sleeves: 1, shorts: false, shoes: 0x141414 },

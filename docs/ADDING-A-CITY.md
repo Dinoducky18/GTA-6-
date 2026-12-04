@@ -54,6 +54,7 @@ The contract for a round that adds or polishes one city (New York, Atlanta, Los 
 |---|------|---------|-------|
 | 3.1.1 | Choose the area | edit `area` in `web/src/data/cities/<id>.js` | A lat/lon box of about 12 km x 10 km (at least 100 square km). Each side must stay under 16 km. |
 | 3.1.2 | Fetch | `node web/tools/city/fetch.mjs --city <id>` | About 150 requests to the main OpenStreetMap API, one at a time with a pause of 2.5 s (never lower than 2 s), about 10 minutes. Tiles are cached; a second run fetches nothing. `--source overpass` uses an Overpass server in a few big tiles when one has room. The client names itself generically; no project or personal name. |
+| 3.1.2a | Fetch the ground heights | `node web/tools/city/fetch.mjs --city <id> --dem` | A handful of height tiles (AWS Terrain Tiles, about 30 m a pixel). The converter writes them into the map file when they are there and the land is not flat. Skip for a flat city, or set `heights: false`. |
 | 3.1.3 | List the districts | edit `districts` in the city's module | See 4.2. The converter needs them: each piece of land takes the name of the nearest district seed on that piece of land. |
 | 3.1.4 | Convert | `node --max-old-space-size=10000 web/tools/city/convert.mjs --city <id> --png /tmp/<id>.png` | About 10 s. Writes `web/models/cities/<id>.bin.gz` and a picture of the result: look at it. |
 | 3.1.5 | Mark it ready | `ready: true` in the city's module | The build embeds every file in `web/models/cities/`; a city is playable when its file is in the build and `ready` is true. |
@@ -65,13 +66,13 @@ The contract for a round that adds or polishes one city (New York, Atlanta, Los 
 |---|---------|-----------|
 | 3.2.1 | Scale | 1 game metre = 1 real metre, x east, z south. The area's middle is the world's origin. |
 | 3.2.2 | Sea and big rivers | From the map's coastline (New York's Hudson and East River are coastline). |
-| 3.2.3 | Lakes, small rivers, docks | From closed water areas of the map. A water area whose outline runs out of the box and is not closed is **not** filled yet (Needs Discussion: an inland city with a wide river mapped as an open riverbank may need this added to the shared converter; say so early). |
+| 3.2.3 | Lakes, small rivers, docks | From closed water areas of the map, and from rivers and canals drawn as lines (a channel of the line's width: the map's `width`, else 24 m for a river and 10 m for a canal). A wide river whose banks run out of the box and do not close is therefore only a channel down its middle; if that matters for your city, say so early (Needs Discussion: following open banks would be a change to the shared converter). |
 | 3.2.4 | Streets | Residential streets up to primary roads. Divided roads become one road. Junctions have at most four arms (north, east, south, west). |
-| 3.2.5 | Bridges and tunnels | A bridge or a tunnel with water under it is kept as a crossing, so the shores stay joined. Tunnels under land are left out. In the game a crossing is today a road on an embankment across the water. |
+| 3.2.5 | Bridges and tunnels | A bridge or a tunnel with more than 40 m of water under it is kept as a crossing, so the shores stay joined. Tunnels under land are left out. In the game every crossing is a bridge: a deck on piers, as wide as its road, climbing to 14 m above the water, with the river open under it (boats pass). A tunnel under a river is therefore driven as a bridge. Small bridges over a canal are a road on an embankment. |
 | 3.2.6 | Expressways | Left out, except where one is a water crossing. `freeways: true` in the city's module keeps them all as highways on the ground (they then meet every street they cross at a junction). |
 | 3.2.7 | Buildings | Every footprint as one or more boxes, with the map's height or storeys; where the map has none, a guess from the district's `rise` (4.2). |
 | 3.2.8 | Named places | Shops, restaurants, banks, hospitals, police stations, hotels, heliports and airports with their names. |
-| 3.2.9 | Real ground heights | Not in the data yet: the land is flat, 2 to 3 m above the water. The file format already has an optional height section (`HGHT`) and the game reads it; the converter step that fills it (from the public AWS Terrain Tiles) comes with step 2 of the foundation round. |
+| 3.2.9 | Real ground heights | From the height tiles of 3.1.2a: a raster of 32 m, smoothed. The land rises to it away from the shore; streets, buildings and the belt follow. Without tiles the land is flat, 2 to 3 m above the water. Water above sea level (a reservoir in the hills) is not handled: it is drawn as a pit down to sea level (Needs Discussion for Los Angeles and Atlanta). Source: AWS Terrain Tiles (Mapzen terrain tiles, open elevation data such as SRTM and USGS 3DEP; free to use with attribution). |
 
 ### 3.3 Licence
 
@@ -97,12 +98,13 @@ The contract for a round that adds or polishes one city (New York, Atlanta, Los 
 | 4.1.7 | `waters` | yes if there is water | `[{ name, lat, lon }]`: a spot in the water is named after the nearest. Give a long river several points. | world |
 | 4.1.8 | `start` | recommended | `{ lat, lon }`: a new game starts on the street nearest to it, and the title screen circles it. Default: the first district. | world, game |
 | 4.1.9 | `biome` | yes | `{ trees, ground, beyond }` (4.4). | world |
-| 4.1.10 | `weather` | yes | `{ climate, snow, hurricanes, ... }` (4.5). | weather (step 2) |
-| 4.1.11 | `colors` | yes | `{ sign, taxi, police: [body, stripe] }`: street-name signs, taxis, police cars. | step 2 |
-| 4.1.12 | `police` | yes | The force's name ("NYPD"). | step 2 |
+| 4.1.10 | `weather` | yes | `{ climate, snow, hurricanes, ... }` (4.5). | weather |
+| 4.1.11 | `colors` | yes | `{ sign, taxi, police: [body, stripe] }`: street-name signs, taxis, police cars. | `sign` is used; `taxi` and `police` are recorded but the cars keep the game's liveries for now (Needs Discussion) |
+| 4.1.12 | `police` | yes | The force's name ("NYPD"). | map screen, police radio, station names, texts |
 | 4.1.13 | `flights` | yes | `[{ name, lat, lon }]`: where flights leave from. At least one. The map's own heliports and airports are added to it. | travel |
 | 4.1.14 | `landmarks` | optional | Landmark hooks (4.6). | world |
-| 4.1.15 | `cast` | yes | The four people of the city (4.7). | step 2 |
+| 4.1.15 | `cast` | yes | The four people of the city (4.7). | roster, texts |
+| 4.1.17 | `heights` | optional | `false`: leave the real ground heights out even when the tiles are there. | converter |
 | 4.1.16 | `freeways` | optional | `true`: keep expressways (3.2.6). | converter |
 
 ### 4.2 `districts`
@@ -131,7 +133,7 @@ The real area is a rectangle; the world goes on for `depth` metres round it.
 |---|-------|---------|
 | 4.3.1 | `depth` | Metres of belt on every side. 1500 to 2000. |
 | 4.3.2 | `n`, `e`, `s`, `w` | The district the belt is on that side: `{ name, kind, color }`. The game lays its own streets there (`suburb`, `blocks`, `farm`, `woods`, `forest`, `village` ...), joined to the real streets that reach the area's edge, so roads continue and loop back. Leave a side out when that edge is all water. |
-| 4.3.3 | `rim` | What ends the belt: `hills`, `mountains`, `desert`, `forest`, `plain`, `sea`. The outer part of the belt rises into it and roads stop there. |
+| 4.3.3 | `rim` | What ends the belt and what is seen beyond it: `hills`, `mountains`, `desert`, `forest`, `plain`, `sea`. The outer part of the belt rises into it and roads stop there; beyond the world's edge an apron of land carries on for `reach` metres (default 9000) and rises into the backdrop (mountains: up to about 950 m, 8 km out). One side can have its own: `n: { name, kind, color, rim: 'mountains' }` (the San Gabriel Mountains north of Los Angeles). |
 | 4.3.4 | Water at the edge | Automatic: where the area's edge is water (a river, the sea), the water goes on to the world's edge. Never a sea that is not there: an inland edge is always land. |
 
 ### 4.4 `biome`
@@ -140,7 +142,7 @@ The real area is a rectangle; the world goes on for `depth` metres round it.
 |---|-------|--------|--------|
 | 4.4.1 | `trees` | `tropical` (as Miami), `temperate` (no palms), `desert`, `dry` | Every tree the rules plant is swapped by this table (`world/cities/biome.js`). |
 | 4.4.2 | `treeMap` | optional `{ PALM: 'BROAD', ... }` | The city's own table instead. Tree names: BROAD, PINE, PALM, CYPRESS, CACTUS, MANGROVE, BALDCYPRESS, SABAL, LIVEOAK. |
-| 4.4.3 | `ground`, `beyond` | text | Ground colours and the far backdrop. Read from step 2 of the foundation round on. |
+| 4.4.3 | `ground`, `beyond` | text | Recorded for the report; the ground's colours follow the district kinds and the backdrop follows `belt.rim` (4.3.3). |
 
 ### 4.5 `weather`
 
@@ -150,7 +152,7 @@ The real area is a rectangle; the world goes on for `depth` metres round it.
 | 4.5.2 | `tmeanYear`, `tswing` | Mean temperature of the year and how far summer and winter are from it, in degrees C. |
 | 4.5.3 | `snow`, `hurricanes` | `true`/`false`. No hurricanes in Las Vegas; snow possible in New York. |
 
-Wired to the weather simulation in step 2 of the foundation round; fill the fields in now.
+The year's temperatures follow `tmeanYear` and `tswing`, the air's dampness follows `climate`, and `hurricanes: false` stops the game's own hurricanes whatever the player's setting. Snow falls by the simulation's own rule when it is cold and wet enough, so a city with a cold winter gets it; `snow` is recorded for the report.
 
 ### 4.6 `landmarks`
 
@@ -171,7 +173,10 @@ Four people, the same shape as `CAST` in `web/src/game/roster.js`: `{ id, name, 
 | 4.7.3 | Original characters only. |
 | 4.7.4 | The Miami story ("Last Light") stays in Miami. A city offers the sandbox, heists, side jobs and activities with its four. |
 
-The cast is wired into the game in step 2 of the foundation round; until then a city plays with the game's default figures.
+| # | How the game uses it |
+|---|------|
+| 4.7.5 | The order matters: 1 the driver, 2 the strong one, 3 the shot, 4 the quiet hand. The first and third are women, the second and fourth men (each takes the voice and the place of the Miami character in that position; inside the game the id stays that character's, the city's own id is kept as `cityId`). |
+| 4.7.6 | In every written line (jobs, heists, phone) the Miami names are replaced by the city's: the city, its police, its first water, the state, each of the four by position, and every Miami district by the city district that stands for it. |
 
 ## 5.0 Business rules (what the shared code guarantees)
 
@@ -183,6 +188,8 @@ The cast is wired into the game in step 2 of the foundation round; until then a 
 | 5.4 | District ids: the game's own districts keep ids 0 to 43 (they are marked `off` in a city and each points at the city district most like it), the city's districts start at 44 in the order of its module, the belt's follow. |
 | 5.5 | In a city, `plan.miami` is the city's region and `d.miami`, `e.miami`, `n.miami` mean "built from the map data". New code should import the neutral names from `web/src/world/region.js` (`REGION`, `toGame`, `toLatLon`, `inRegion`, `REGION_DISTRICTS`, `CITY`, `CITYMAP`, `CITY_DEF`). |
 | 5.6 | Code that only makes sense on the Miami land is gated with `CITYMAP` (from `core/city.js`), the way the Mini edition is gated with `MINI`. Nothing is deleted. |
+| 5.6a | The Miami story ("Last Light" and the chapters after it) is not offered in a city. A city has one act with every side job and every heist; a job that waited for a story mission waits for nothing. |
+| 5.6b | Hospitals, police stations, garages, motorcycle and gun shops are the map's real ones where it names them (spread out, each at the kerb of its nearest street), the rest are put by the game's rules and named after their district. Banks and shops to rob keep their real names where the map has them. |
 | 5.7 | Anything placed in a city is placed by rule (a kind of district, a kind of place, the nearest street), never by a coordinate written in code. Real places come from lat/lon through `toGame`. |
 
 ## 6.0 Testing a city
@@ -194,9 +201,10 @@ Build first: `node web/build.mjs --lite`. One browser test at a time. Never `pki
 | 6.1 | Boot | `web/test/city_boot.mjs` | Title screen in the city, a new game starts on the ground, no page error. Picture `boot.jpg`. |
 | 6.2 | Tour | `web/test/city_tour.mjs` | A 3 km drive: ground under the car all the way, no holes, buildings, traffic and people seen. Frame times printed. Pictures `tour_<n>.jpg`. |
 | 6.3 | Travel | `web/test/city_travel.mjs` | Miami to the city and back, both saved games intact. |
-| 6.4 | Places | `web/test/city_places.mjs` (step 2) | Hospital, police, gun shop, garage, bank, store and a safehouse found and reachable. |
-| 6.5 | Plan | `node web/test/cities.test.mjs` (step 2; node only) | The plan of each ready city: land, roads connected, districts named, a flight point, places of each kind. |
+| 6.4 | Places | `web/test/city_places.mjs` | Hospital, police, gun shop, garage, bank, store and a safehouse found and reachable. |
+| 6.5 | Plan | `node web/test/cities.test.mjs [--city <id>]` (node only, a few seconds: run it after every change of the city's module) | The plan of each ready city: land, roads connected, districts named, a flight point, places of each kind. |
 | 6.6 | Windows shader limit | `NH_HTML=... NH_CITY=<id> node web/test/gl_limits.mjs` | No shader reads more than 16 textures. |
+| 6.6a | Pictures | `web/test/city_shots.mjs` | No pass or fail: the centre from the air, the longest bridge, the belt, the rim on each side, the water, the tallest building. Look at them. |
 | 6.7 | Miami is unchanged | `node web/test/miami.mjs --node 1`, `web/test/boot.mjs` | As on main. |
 
 ## 7.0 Assumptions
@@ -205,7 +213,7 @@ Build first: `node web/build.mjs --lite`. One browser test at a time. Never `pki
 |---|------------|
 | 7.1 | A city round does not need to change shared code. If it does, 2.3 applies. |
 | 7.2 | The OpenStreetMap API is reachable from the round's machine; if not, the cached tiles of another machine can be copied into `web/tools/city/cache/<id>/`. |
-| 7.3 | The foundation round's step 2 lands before the city rounds finish; fields marked "step 2" above are filled in now and take effect then. |
+| 7.3 | The city rounds start from the foundation branch `sbs-r21-cities-core` (or from main once it is merged there). |
 
 ## 8.0 Constraints
 

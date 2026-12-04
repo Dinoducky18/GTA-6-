@@ -151,6 +151,32 @@ const landClass = (t) => {
     }
     log(`land: ${n} areas filled`);
 }
+// rivers and canals drawn as lines (a river whose banks run out of the box and do not close, a canal mapped
+// as a line only): a channel of the line's width (the map's `width`, else 24 m for a river, 10 m for a canal),
+// where it is at least a cell wide and not in a pipe or a tunnel
+{
+    let n = 0;
+    for (const w of S.ways.values()) {
+        const t = w.tags, kind = t.waterway;
+        if ((kind !== 'river' && kind !== 'canal') || (t.tunnel && t.tunnel !== 'no') || t.covered === 'yes' || t.intermittent === 'yes') continue;
+        const wd = Math.min(120, parseFloat(t.width) || (kind === 'river' ? 24 : 10));
+        if (wd < CELL) continue;
+        const { pts } = wayPts(w);
+        for (let k = 0; k + 1 < pts.length; k++) {
+            const [ax, az] = pts[k], [bx, bz] = pts[k + 1], l = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.ceil(l / 3)), r = wd / 2;
+            for (let q = 0; q <= m; q++) {
+                const x = ax + (bx - ax) * q / m, z = az + (bz - az) * q / m;
+                for (let dz = -r; dz <= r; dz += CELL / 2) for (let dx = -r; dx <= r; dx += CELL / 2) {
+                    if (dx * dx + dz * dz > r * r) continue;
+                    const i = Math.floor((x + dx) / CELL), j = Math.floor((z + dz) / CELL);
+                    if (i < 0 || j < 0 || i >= RW || j >= RH) continue;
+                    if (lab[j * RW + i] !== LC.SEA && lab[j * RW + i] !== LC.WATER) { lab[j * RW + i] = LC.WATER; n++; }
+                }
+            }
+        }
+    }
+    log(`rivers and canals as lines: ${n} cells of water added`);
+}
 const isLandC = (v) => v !== LC.SEA && v !== LC.WATER;
 const landAt = (x, z) => { const i = Math.floor(x / CELL), j = Math.floor(z / CELL); if (i < 0 || j < 0 || i >= RW || j >= RH) return false; return isLandC(lab[j * RW + i]); };
 

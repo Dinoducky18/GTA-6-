@@ -18,6 +18,8 @@
 import * as THREE from 'three';
 import { WORLD, HM_NX, HM_NZ, GRID, DISTRICTS, D } from './plan.js';
 import { miamiSkyline } from './miami/build.js';
+import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
+import { fbm2 } from '../core/rng.js';
 import { KIND_GROUND, GROUND_COLORS } from './terrain.js';
 import { FAC, FAC_LAYERS } from './styles.js';
 import { farMaterial, farFacadeMaterial, FAR } from './pbr/far.js';
@@ -115,6 +117,62 @@ export class FarRing {
             mesh.userData.drawRank = 2;        // (round 16: the far silhouettes last, behind everything near; render/drawsort.js. Was drawn first)
             this.group.add(mesh);
         }
+        if (CITYMAP) this.skirt(plan, mat, at);
+    }
+
+    // (round 21) Another city: what lies beyond the world's edge. The plan ends at the belt's rim; past it the far
+    // ring goes on for some kilometres as a coarse apron (a vertex every 512 m) that carries the edge outwards:
+    // where the edge is land it is land, rising into the backdrop of that side (data/cities/<id>.js belt:
+    // `rim` for all sides or for one, `n: { rim: 'mountains' }`): wooded hills, desert, mountains; where the edge
+    // is water (a river, the bay) it stays below the water, so the water goes on to the horizon. Never a sea
+    // behind an inland edge. One mesh, drawn last, in the far ring's own material.
+    skirt(plan, mat, at) {
+        const B = CITY_DEF.belt || {}, S = 512, cell = WORLD.cell, REACH = B.reach || 9000;
+        const BACK = { hills: [110, 3500, 1], forest: [80, 3500, 1], mountains: [950, 8000, 0.6], desert: [140, 5000, 0], plain: [14, 4000, 0], sea: [0, 1, 0] };
+        const COL = { hills: [74, 96, 58], forest: [70, 92, 56], mountains: [112, 104, 92], desert: [186, 160, 118], plain: [128, 148, 84], sea: [150, 140, 110] };
+        const x0 = WORLD.x0 - Math.ceil(REACH / S) * S, z0 = WORLD.z0 - Math.ceil(REACH / S) * S;
+        const nx = Math.round((WORLD.x1 + Math.ceil(REACH / S) * S - x0) / S) + 1, nz = Math.round((WORLD.z1 + Math.ceil(REACH / S) * S - z0) / S) + 1;
+        const pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), can = new Float32Array(nx * nz), inside = new Uint8Array(nx * nz);
+        for (let b = 0; b < nz; b++) for (let a = 0; a < nx; a++) {
+            const k = b * nx + a, x = x0 + a * S, z = z0 + b * S;
+            const cx = Math.max(WORLD.x0, Math.min(WORLD.x1, x)), cz = Math.max(WORLD.z0, Math.min(WORLD.z1, z));
+            const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
+            inside[k] = x > WORLD.x0 + 1 && x < WORLD.x1 - 1 && z > WORLD.z0 + 1 && z < WORLD.z1 - 1 ? 1 : 0;
+            // the edge's own ground there: the lowest over 500 m along it (a river mouth stays a river mouth)
+            const ei = Math.round((cx - WORLD.x0) / cell), ej = Math.round((cz - WORLD.z0) / cell);
+            let h = at(ei, ej), hi = h;
+            for (let q = -4; q <= 4; q++) { const v = Math.abs(dx) >= Math.abs(dz) ? at(ei, ej + q * 30) : at(ei + q * 30, ej); if (v < h) h = v; if (v > hi) hi = v; }
+            const side = Math.abs(dx) >= Math.abs(dz) ? (dx < 0 ? 'w' : 'e') : (dz < 0 ? 'n' : 's');
+            const rim = (B[side] && B[side].rim) || B.rim || 'hills', bk = BACK[rim] || BACK.hills;
+            let y, c;
+            if (h < 0.5) { y = -8; c = COL.sea; }
+            else {
+                const t = Math.min(1, d / bk[1]), rise = bk[0] * t * t * (3 - 2 * t) * (0.55 + 0.45 * Math.abs(fbm2(x / 2600, z / 2600, 3, 977)));
+                y = hi - 3 + rise; c = COL[rim] || COL.hills; can[k] = bk[2] * Math.min(1, d / 400);
+            }
+            pos[k * 3] = x; pos[k * 3 + 1] = inside[k] ? -30 : y; pos[k * 3 + 2] = z;
+            col[k * 3] = Math.pow(c[0] / 255, 2.2); col[k * 3 + 1] = Math.pow(c[1] / 255, 2.2); col[k * 3 + 2] = Math.pow(c[2] / 255, 2.2);
+        }
+        const idx = [];
+        for (let b = 0; b < nz - 1; b++) for (let a = 0; a < nx - 1; a++) {
+            const p = b * nx + a, q = p + 1, r = p + nx, t = r + 1;
+            if (inside[p] || inside[q] || inside[r] || inside[t]) continue;
+            if (Math.max(pos[p * 3 + 1], pos[q * 3 + 1], pos[r * 3 + 1], pos[t * 3 + 1]) < -4) continue;      // open water
+            idx.push(p, r, q, q, r, t);
+        }
+        if (!idx.length) return;
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        g.setAttribute('aCanopy', new THREE.BufferAttribute(can, 1));
+        g.setIndex(idx);
+        g.computeVertexNormals();
+        g.boundingSphere = new THREE.Sphere(new THREE.Vector3((WORLD.x0 + WORLD.x1) / 2, 100, (WORLD.z0 + WORLD.z1) / 2), Math.hypot(WORLD.x1 - WORLD.x0, WORLD.z1 - WORLD.z0) / 2 + REACH * 1.5);
+        const mesh = new THREE.Mesh(g, mat);
+        mesh.matrixAutoUpdate = false;
+        mesh.userData.drawRank = 2;
+        this.group.add(mesh);
+        this.skirtMesh = mesh;
     }
 
     // The tall buildings of the towered districts, from the generator that builds them.

@@ -51,6 +51,16 @@ const land = plan.countyAreas.reduce((a, b) => a + b, 0);
 console.log(`[cities] ${id}: plan in ${(tPlan / 1000).toFixed(1)} s; world ${(WORLD.x1 - WORLD.x0) / 1000} x ${(WORLD.z1 - WORLD.z0) / 1000} km, region ${(R.REGION.w / 1000).toFixed(1)} x ${(R.REGION.h / 1000).toFixed(1)} km; land ${land.toFixed(1)} km2 (${plan.countyAreas.join(' / ')}); ${plan.nodes.length} junctions, ${plan.edges.length} roads, ${plan.miami.links.length} links to the belt, ${plan.miami.data.bld.n} building boxes, ${plan.miami.data.pois.length} named places`);
 check(R.REGION.w * R.REGION.h >= 100e6, `the real area is ${(R.REGION.w * R.REGION.h / 1e6).toFixed(0)} km2, less than 100`);
 check(land >= 100, `only ${land.toFixed(0)} km2 of land`);
+// every height and every junction is a number
+{
+    let bad = 0; for (let i = 0; i < plan.hm.length; i++) if (!Number.isFinite(plan.hm[i])) bad++;
+    check(bad === 0, `${bad} cells of the height map are not numbers`);
+    check(plan.nodes.every((n) => Number.isFinite(n.x) && Number.isFinite(n.y) && Number.isFinite(n.z)), 'a junction without a place or a height');
+    const br = plan.bridgeEdges || [];
+    let steep = 0; for (const e of br) if (Math.abs(plan.nodes[e.a].y - plan.nodes[e.b].y) / e.len > 0.16) steep++;
+    check(steep === 0, `${steep} bridge pieces steeper than 16 %`);
+    console.log(`[cities] ${id}: ${br.length} bridge pieces, ${(br.reduce((a, e) => a + e.len, 0) / 1000).toFixed(1)} km of deck: ${[...new Set(br.map((e) => e.name).filter(Boolean))].slice(0, 10).join(', ')}`);
+}
 // one network
 {
     const seen = new Uint8Array(plan.nodes.length), st = [0]; seen[0] = 1; let c = 1;
