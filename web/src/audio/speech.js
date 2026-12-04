@@ -402,7 +402,8 @@ export class Speech {
         if (this.said.size > 300) this.said.clear();
         if (line.who !== undefined && (line.kind === 'ped' || line.kind === 'greet')) this.recent.set(line.who, this.clock);
         if (this.recent.size > 200) this.recent.clear();
-        if (line.actor && game && game.people && game.people.speak) game.people.speak(line.actor, est + 0.3, line.mood || (line.kind === 'ped' ? 'angry' : 'talk'));
+        if (line.actor && game && game.people && game.people.speak) game.people.speak(line.actor, est + 0.3, line.mood || (line.kind === 'ped' ? 'angry' : 'talk'), line.text);
+        else if (line.kind === 'char' && game && game.people && game.people.speakPlayer) game.people.speakPlayer(est, line.text);      // (round 22: the played character's mouth moves with their own lines)
         if (line.onStart) { try { line.onStart(line); } catch (e) { /* the caller's */ } }
         if (vol <= 0.001) { this.timed(line, est, true); return; }          // silent: the line still takes its time (and its subtitle)
         if (this.hasVoice() && p.voice && s.speech !== false && this.Utterance) {

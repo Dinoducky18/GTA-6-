@@ -131,6 +131,10 @@ export default {
             id: 'la_sol', name: 'Marisol Quintero', short: 'Sol',
             story: 'Twelve years of car work for the studios, rolling saloons down Bunker Hill for other people\'s close-ups, until a rig failed on a night shoot and the insurers wrote her off with the car.',
             face: 'A woman of thirty-four, tan skin, sun-streaked brown hair in a high ponytail, a small scar on the chin, crow\'s feet from squinting into low sun; wiry, medium height.',
+            // (round 22: the person they are, as the other cities' four: game/citycast.js makes the place's figure over)
+            person: { height: 0.965, body: { age: 0.17, muscle: 0.68, weight: 0.38, race: [0.68, 0.07, 0.25] }, tone: [0.84, 0.67, 0.5], hairStyle: 'ponytail', hairColor: 0x5a3a20, browColor: 0x3a2414, brow: 1, beard: 'none', stubble: 0, scar: true, voice: 1.12,
+                wear: { top: 'tee_white', legs: 'jeans_blue', shoes: 'canvas_red' },
+                face: { shape: 'diamond', jaw: 0.15, chin: 0.4, cheekbones: 0.55, cheeks: -0.35, noseBridge: 0.3, noseLength: 0.15, noseWidth: -0.1, eyeShape: 0.15, eyeSize: -0.15, eyeLids: 0.3, lips: 0.05, mouthWidth: 0.35, brow: 0.2, scar: 'chin', eyebrows: 'soft', ageLines: 0.5, freckles: 0.15 } },
             look: { skin: 0xc08a5c, shirt: 0xe8e2d0, pants: 0x2a3550, hair: 0x5a3a20, height: 1.0, width: 0.96, build: 1.05, belly: 0.96, female: true, hairStyle: 1, sleeves: 0, shorts: false, shoes: 0x8a2a20 },
             own: { name: 'Cream racing tee and faded jeans' },
             voice: { pitch: 1.04, rate: 1.08, tone: 'dry, quick, a Valley drawl' },
@@ -142,6 +146,10 @@ export default {
             id: 'la_oso', name: 'Hector Villalobos', short: 'Oso',
             story: 'Built lowriders in his uncle\'s yard off Whittier Boulevard since he was fourteen; the shop went when the block was sold, and the candy-red saloon is all that came with him.',
             face: 'A heavy man of forty-six, brown skin, shaved head, a thick black moustache going grey, forearms inked from wrist to elbow; very broad, not tall.',
+            // (round 22: the person they are, as the other cities' four: game/citycast.js makes the place's figure over)
+            person: { height: 1.0, body: { age: 0.36, muscle: 0.8, weight: 0.86, race: [0.56, 0.16, 0.28] }, tone: [0.8, 0.63, 0.48], hairStyle: 'bald', hairColor: 0x2a2624, browColor: 0x1a1612, brow: 0, beard: 'moustache', stubble: 0.5, scar: false, tattoo: true, voice: 0.8,
+                wear: { top: 'tee_black', legs: 'work_tan', shoes: 'boots_black' },
+                face: { shape: 'round', fat: 0.7, cheeks: 0.6, jaw: 0.35, chinWidth: 0.5, doubleChin: 0.5, noseWidth: 0.45, noseSize: 0.35, noseTip: -0.2, lips: 0.3, eyeSize: -0.35, eyeSpacing: 0.2, brow: 0.3, ears: 0.2, neck: 0.85, eyebrows: 'heavy', ageLines: 0.45 } },
             look: { skin: 0x9a6844, shirt: 0x24262c, pants: 0x8a7a5a, hair: 0x14100c, height: 1.02, width: 1.16, build: 1.34, belly: 1.2, female: false, hairStyle: 2, sleeves: 0, shorts: false, shoes: 0x1a1a1a },
             own: { name: 'Black work shirt and pressed khakis' },
             voice: { pitch: 0.82, rate: 0.9, tone: 'slow, warm, East LA' },
@@ -153,6 +161,10 @@ export default {
             id: 'la_june', name: 'Eunji Bak', short: 'June',
             story: 'Shot air pistol for a national squad at nineteen, then came over and has run a karaoke bar on 6th Street for twenty years; the landlord tripled the rent and she has stopped being polite about it.',
             face: 'A woman of fifty-one, light skin, black hair with one grey streak cut in a sharp bob, reading glasses pushed up, very steady hands; small, straight-backed.',
+            // (round 22: the person they are, as the other cities' four: game/citycast.js makes the place's figure over)
+            person: { height: 0.93, body: { age: 0.42, muscle: 0.38, weight: 0.42, race: [0.1, 0.9, 0] }, tone: [0.99, 0.9, 0.79], hairStyle: 'bob', hairColor: 0x121214, browColor: 0x121214, brow: 1, beard: 'none', stubble: 0, scar: false, voice: 1.03,
+                wear: { top: 'stripe_burgundy', legs: 'trousers_black', shoes: 'loafers_black', glasses: 'specs_plain' },
+                face: { shape: 'heart', cheekbones: 0.45, jaw: -0.25, chinWidth: -0.35, chin: 0.05, noseBridge: -0.5, noseLength: -0.1, noseWidth: 0.15, noseSize: -0.35, eyeShape: 0.4, eyeLids: 0.6, eyeBags: 0.35, lips: -0.15, mouthWidth: -0.2, mouthCorners: -0.2, brow: 0, forehead: 0.25, eyebrows: 'fine', ageLines: 0.6 } },
             look: { skin: 0xe6c8a4, shirt: 0x7a1e3a, pants: 0x16161a, hair: 0x121214, height: 0.95, width: 0.94, build: 0.92, belly: 1.04, female: true, hairStyle: 0, sleeves: 1, shorts: false, shoes: 0x101010 },
             own: { name: 'Wine silk blouse and black slacks' },
             voice: { pitch: 0.96, rate: 0.94, tone: 'level, exact, amused' },
@@ -164,6 +176,10 @@ export default {
             id: 'la_cal', name: 'Caleb Ashworth', short: 'Cal',
             story: 'Came out from Ohio to act, has played "Burglar No. 2" in three pilots nobody bought, and parks other people\'s supercars outside the clubs on Cahuenga; every key in Hollywood has been through his hands.',
             face: 'A man of twenty-seven, fair skin with a valet\'s tan line at the collar, floppy sandy hair, a wide easy smile he can switch off; tall and slim.',
+            // (round 22: the person they are, as the other cities' four: game/citycast.js makes the place's figure over)
+            person: { height: 1.045, body: { age: 0.05, muscle: 0.42, weight: 0.3, race: [0.95, 0, 0.05] }, tone: [1.0, 0.9, 0.82], hairStyle: 'fringe', hairColor: 0xb89050, browColor: 0x8a6a3a, brow: 1, beard: 'none', stubble: 0.1, scar: false, voice: 1.0,
+                wear: { top: 'shirt_white', legs: 'trousers_black', shoes: 'oxfords_black' },
+                face: { shape: 'long', jaw: 0.2, chin: 0.5, cleft: 0.5, cheekbones: 0.3, cheeks: -0.25, noseLength: 0.45, noseBridge: 0.15, noseWidth: -0.35, noseTip: 0.15, eyeSize: 0.15, eyeSpacing: -0.2, lips: -0.1, mouthWidth: 0.7, mouthCorners: 0.45, brow: -0.15, ears: 0.2, neck: -0.2, eyes: 'blue', eyebrows: 'soft', ageLines: 0.05, freckles: 0.1 } },
             look: { skin: 0xe8b890, shirt: 0xf4f4f0, pants: 0x141418, hair: 0xb89050, height: 1.06, width: 0.92, build: 0.88, belly: 0.94, female: false, hairStyle: 0, sleeves: 1, shorts: false, shoes: 0x0c0c0c },
             own: { name: 'White valet shirt, black waistcoat and trousers' },
             voice: { pitch: 1.1, rate: 1.05, tone: 'bright, Midwestern, always auditioning' },

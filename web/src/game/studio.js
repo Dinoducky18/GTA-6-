@@ -24,6 +24,8 @@ import { vehLod, vehStats } from '../vehicles/vehglb.js';
 import { carMaterial, setFinish } from '../vehicles/carmaterial.js';
 import { buildBody, wholeBody } from '../vehicles/carbody.js';
 import { vehicleCage } from '../vehicles/cage.js';
+import { LIP_N, lipTrack, lipPose } from './lipsync.js';
+import { faceVarWeights } from './humans.js';
 
 export function runStudio(renderer, canvas) {
     document.querySelectorAll('.screen, #hud, #loading').forEach((e) => e.classList.add('hidden'));
@@ -63,6 +65,7 @@ export function runStudio(renderer, canvas) {
     const world = { groundAt: () => 0, normalAt: (x, z, n) => n.set(0, 1, 0), waterLevelAt: () => -100, colliders: { query: () => [] }, plan: { heightAt: () => 10 }, weather: { wet: 0 } };
     const st = {
         THREE, Ragdoll, RagdollPool, RagBrain, ragMod, bodyShapes, seatPlane, NSHAPE, scene, camera, renderer, world, cars: [], sun, hemi, sky, ground, updaters: [], time: 0,
+        lip: { LIP_N, lipTrack, lipPose }, faceVarWeights,      // (round 22: the mouth track of a spoken line, for the test)
         clear() { for (const c of st.cars) { scene.remove(c.group); if (c.dispose) c.dispose(); } st.cars = []; for (const p of st.people) p.fig.free(); st.people = []; st.need = 4; },
         people: [],
         // a figure doing something: clip and upper are names from poses.js; phase freezes a stride

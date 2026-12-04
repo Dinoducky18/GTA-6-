@@ -23,6 +23,7 @@ import { PROP } from '../world/lots.js';
 import { installCarFx } from './carfx.js';
 import { gunHand } from './characters.js';
 import { animLod, REACH } from '../core/animlod.js';      // (round 16: animation level of detail by distance)
+import { LIP_N, lipTrack, lipPose } from './lipsync.js';      // (round 22: mouths that move with what is said)
 
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _q = new THREE.Quaternion(), _one = new THREE.Vector3(1, 1, 1);
 const _cf = new THREE.Vector3(), _yAx = new THREE.Vector3(0, 1, 0);
@@ -231,13 +232,22 @@ export class People {
     // A townsperson says something (audio/speech.js): for secs seconds they turn to the
     // player, talk with their hands and head (mood 'angry': the angry arms), and the mouth
     // moves. Returns false if that person has no figure (the line is still heard).
-    speak(ped, secs = 2, mood = 'talk') {
+    // (round 22) text: what is said; the mouth then follows its letters (lipsync.js) and stops when the line does.
+    speak(ped, secs = 2, mood = 'talk', text = null) {
         const e = this.pedFigs.get(ped);
         if (!e) return false;
         e.speakUntil = this.time + secs; e.speakMood = mood;
         e.lookAt = this.time + secs;
+        if (text) { e.lip = lipTrack(text, e.lip || new Float32Array(LIP_N * 3)); e.lipT0 = this.time; e.lipSecs = Math.max(0.3, secs - 0.3); } else e.lipSecs = 0;
         return true;
     }
+    // (round 22) The played character says something: their mouth follows it too.
+    speakPlayer(secs = 2, text = null) {
+        if (!text) { this.playerLipSecs = 0; return; }
+        this.playerLip = lipTrack(text, this.playerLip || new Float32Array(LIP_N * 3)); this.playerLipT0 = this.time; this.playerLipSecs = Math.max(0.3, secs);
+    }
+    // how loud the voice is now (0 .. 1), where the speech knows it (the neural voice); -1 otherwise
+    loudNow() { const A = this.game.audio, sp = A && A.speech; return sp && sp.mouthNow ? sp.mouthNow() : -1; }
     // What a townsperson's arms are doing (the name of the upper-body action), or null.
     gestureOf(ped) { const e = this.pedFigs.get(ped); return e && e.anim.upper ? e.anim.upper.name : null; }
     // Something for a townsperson to carry in the right hand (null: nothing).
@@ -379,6 +389,8 @@ export class People {
         an.lookAt(game.rig && game.rig.mode === 1 ? null : this.lookPt, 0.7);
         if (this.handsHook) this.handsHook(fig, an);
         an.update(dt);
+        // (round 22) the played character's mouth follows what they say (speakPlayer)
+        if (this.playerLipSecs > 0) { const u = (this.time - this.playerLipT0) / this.playerLipSecs; if (u < 1) lipPose(this.playerLip, u, fig.pose, 1, this.loudNow()); else this.playerLipSecs = 0; }
         this.sweat(fig, dt, effort);
         fig.solve(); this.ragBlend(pr, fig, dt); fig.draw();
     }
@@ -664,6 +676,8 @@ export class People {
                 else an.playFace(p.mode === 'flee' || p.cower ? 'fear' : p.mode === 'stagger' || p.limp ? 'pain' : e.partner && p.mode === 'idle' ? 'smile' : null);
             }
             an.update(adt);
+            // (round 22) the mouth of someone speaking follows the line's letters
+            if (e.lipSecs > 0 && e.speakUntil > this.time && p.mode !== 'dead') lipPose(e.lip, (this.time - e.lipT0) / e.lipSecs, fig.pose, e.speakMood === 'angry' ? 1.2 : 1, this.loudNow());
             this.sweat(fig, adt, effort);
             fig.solve(); this.ragBlend(e, fig, adt); fig.draw();
         }
