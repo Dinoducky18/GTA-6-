@@ -42,7 +42,7 @@ import { nvAgeClass } from './neuralvoice/voices.js';
 // Round 22, the neural voices: how long a line's turn waits for its first piece (seconds; a story line longer: its
 // speaker should not change voice), how its pieces are cut (shorter than for the browser's voices: the first words
 // come sooner), how loud it is played, how a mood changes the playing speed (a little: pitch and pace together).
-const NV_HOLD = 0.3, NV_HOLD_STORY = 0.9, NV_WHOLE = 56, NV_MAX = 84, NV_LEVEL = 0.9, NV_NEXT_WAIT = 2.5, NV_WARM_REST = 1.6;
+const NV_HOLD = 0.3, NV_HOLD_STORY = 0.9, NV_WHOLE = 56, NV_MAX = 84, NV_LEVEL = 0.9, NV_NEXT_WAIT = 2.5, NV_WARM_REST = 2.4;
 const NV_EMO_RATE = { calm: 1, angry: 1, scared: 1.06, hurt: 1.03, joking: 1.02, whisper: 0.97, shout: 1.03, tired: 0.95, cold: 0.98 };
 
 // The named people who are given their voice first, in this order, so that two of them get two
