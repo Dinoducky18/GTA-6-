@@ -374,7 +374,9 @@ export class UI {
     focusables() {
         const r = this.root();
         if (!r) return [];
-        return Array.from(r.querySelectorAll('button, select, input[type=range], canvas[tabindex="0"]')).filter((el) => !el.disabled && el.offsetParent !== null);
+        // (a box over the screen, marked data-modal, has the keys and the pad to itself: the title's list of cities)
+        const m = r.querySelector('[data-modal]:not(.hidden)') || r;
+        return Array.from(m.querySelectorAll('button, select, input[type=range], canvas[tabindex="0"]')).filter((el) => !el.disabled && el.offsetParent !== null);
     }
     focusFirst() {
         const r = this.root();
@@ -458,6 +460,8 @@ export class UI {
     back() {
         const r = this.root();
         if (!r) return;
+        const m = r.querySelector('[data-modal]:not(.hidden)'), c = m && m.querySelector('[data-close]');
+        if (c) { c.click(); return; }
         const b = r.querySelector('button[data-act="back"], button[data-act="resume"], button[data-act="leave"], button[data-act="leaveshop"]') || r.querySelector('.menu.row button');
         if (b) b.click();
     }

@@ -21,6 +21,7 @@
 // and the plain textured material of the door signs: no new shader programs.
 
 import * as THREE from 'three';
+import { keyLine } from '../ui/padui.js';
 import { box, cyl, part, merge, SPHERE } from '../core/geom.js';
 import { makeInstanced } from '../world/nearfield.js';
 import { AMB } from '../world/interiors/material.js';
@@ -147,11 +148,12 @@ export class Venues {
         this.el = { hud: $('venuehud'), title: $('vhtitle'), line: $('vhline'), keys: $('vhkeys'), lanes: $('vhlanes'), meter: $('vhmeter'), fill: $('vhfill'), flash: $('vhflash') };
     }
     // the three lines of the game's panel (written only when they change)
-    hud(title, line, keys) {
-        const k = title + '|' + line + '|' + keys;
+    // (keys: the line for the keyboard, pad: the line for the controller; ui/padui.js keyLine draws the one in use)
+    hud(title, line, keys, pad = '') {
+        const k = title + '|' + line + '|' + keys + '|' + pad;
         if (k === this.hudKey || !this.el.hud) return;
         this.hudKey = k;
-        this.el.title.textContent = title; this.el.line.innerHTML = line; this.el.keys.textContent = keys;
+        this.el.title.textContent = title; this.el.line.innerHTML = line; this.el.keys.innerHTML = keyLine(this.game, keys, pad);
     }
     flash(text, good) { const f = this.el.flash; if (!f) return; f.textContent = text; f.className = good ? 'good' : 'bad'; void f.offsetWidth; f.classList.add('go'); }
     meter(v) { if (!this.el.meter) return; if (v === null) { this.el.meter.classList.add('hidden'); return; } this.el.meter.classList.remove('hidden'); this.el.fill.style.width = `${Math.round(Math.max(0, Math.min(1, v)) * 100)}%`; }
@@ -503,11 +505,14 @@ export class Venues {
         if (this.gone) { this.gone = false; G.keepPlace = true; this.quit(''); return; }      // (its room is no longer there)
         const t0 = performance.now();
         const s = g.input.state, I = g.input;
-        const click = s.click > 0.5, hold = click || I.down('Space');
+        // (held: the mouse button, Space, or A on the controller)
+        const click = s.click > 0.5, hold = click || I.down('Space') || (I.lastDevice === 'gamepad' && I.padRaw.buttons[0] > 0.5);
         const inp = this.inp || (this.inp = {});
         inp.e = I.consume('start'); inp.space = I.consume('space'); inp.x = I.consume('cancel');
         inp.click = (click && !this.clickWas) || this.clicked === true; inp.hold = hold; this.clicked = false; inp.release = !hold && this.holdWas;
-        inp.mx = s.pickX || 0; inp.my = s.pickY || 0; inp.moveX = s.moveX || 0; inp.moveY = s.moveY || 0;
+        // (the mouse gives pixels; the controller's right stick a rate, made to the same measure)
+        const stk = s.stick ? 900 * Math.min(0.05, dt) : 1;
+        inp.mx = (s.pickX || 0) * stk; inp.my = (s.pickY || 0) * stk; inp.moveX = s.moveX || 0; inp.moveY = s.moveY || 0;
         this.clickWas = click; this.holdWas = hold;
         if (inp.x) { this.quit('You stopped'); return; }
         G.update(dt, inp);

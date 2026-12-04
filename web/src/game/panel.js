@@ -5,6 +5,8 @@
 //   game.panel.open({ title, render: () => html, act: (dataset) => {}, onClose, update: (dt) => {}, wide })
 // Buttons in the html carry data-do (and whatever else act() wants to read).
 
+import { keysInHTML } from '../ui/padui.js';
+
 const $ = (id) => document.getElementById(id);
 
 export class Panel {
@@ -45,7 +47,20 @@ export class Panel {
     render() {
         if (!this.cfg) return;
         $('ipanelmoney').innerHTML = `Money: <b>$${Math.round(this.game.money).toLocaleString('en-US')}</b>`;
-        this.body.innerHTML = this.cfg.render();
+        // (the keyboard's and the controller's place in the window is kept: the button that was
+        // chosen is drawn again, and a second press of Enter or A must find it)
+        const a = document.activeElement, had = a && a !== document.body && this.el.contains(a) ? a : null;
+        const all = () => Array.from(this.body.querySelectorAll('button, select, input')).filter((x) => !x.disabled);
+        const at = had && this.body.contains(had) ? all().indexOf(had) : -1;
+        const d = had && had.dataset ? { do: had.dataset.do, v: had.dataset.v } : null;
+        this.body.innerHTML = keysInHTML(this.game, this.cfg.render());      // (a key a text names is drawn as the key or button it is on now)
+        const inp = this.game.input;
+        if (at >= 0 || (!had && inp && inp.lastDevice === 'gamepad')) {
+            const list = all();
+            const same = d && d.do !== undefined ? list.find((x) => x.dataset.do === d.do && x.dataset.v === d.v) : null;
+            const to = same || list[Math.min(Math.max(at, 0), list.length - 1)];
+            if (to) { try { to.focus({ preventScroll: true }); } catch (e) { /* not essential */ } }
+        }
     }
 
     update(dt) { if (this.cfg && this.cfg.update) this.cfg.update(dt); }
