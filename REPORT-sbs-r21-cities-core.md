@@ -9,7 +9,7 @@
 | 1.2a | Changes of scope during the round | The owner dropped Houston, set each city's own size (New York about 40 square km, first built at 118), and asked for landmarks, look and street people for New York from this round. Three city rounds (Atlanta, Los Angeles, Las Vegas) started from this branch while it was being finished; their shared-code pieces were taken into it (section 8.3). |
 | 1.3 | Miami | Unchanged: the same map file (byte for byte), the same saved-game keys, the same land, story and cast. The Light and Mini files in `play/` were not rebuilt and are unchanged. |
 | 1.4 | The contract for the other rounds | `docs/ADDING-A-CITY.md`: which files a city round owns, which it must not touch, how to fetch and convert, every field of a city's description, how to test. Every city is already registered, so the four rounds never edit the same file. |
-| 1.5 | Tests | Every new city test passes for New York; every existing Miami test in the list passes (one of them failed once in six runs, 10.2.11); the Windows shader limit holds in both cities at High quality. |
+| 1.5 | Tests | Every new city test passes for New York on the final code, and the Windows shader limit holds in both cities at High quality. The existing Miami tests pass, with two that wobble noted in 10.2.3 and 10.2.9. |
 | 1.6 | One thing to decide | The first commit on the branch has a line in its message that should not be there (section 12.1). |
 
 ## 2.0 Purpose
@@ -184,37 +184,35 @@ All on the test machine (software drawing, the tests' build, very low quality), 
 
 ## 10.0 Test results
 
-All browser tests on the tests' build unless a file is named; one browser at a time. "Miami" tests are the existing ones; "city" tests are new and take `NH_CITY`.
+The whole list was run twice: once on the first, larger New York (before the city rounds' pieces were merged) and once on the final code (the smaller New York, the merged pieces, the landmarks). The table gives the final run; where the first run differed it is said. All browser tests on the tests' build unless a file is named; one browser at a time.
 
-### 10.1 New tests (New York)
+### 10.1 New tests (New York, final code)
 
 | # | Test | Result | What it showed |
 |---|------|--------|----------------|
-| 10.1.1 | `cities.test.mjs` (node) | Passed | Plan in 2.7 s; 186 km2 of land; one road network; 40 districts, each with land and streets; 4 belt districts with 6,400 to 10,500 roads each; no Miami district has land; flight points at streets; hospitals 10, police 11, gun shops 11, garages 11, taxi ranks 10; 219 bridge pieces (14.5 km of deck), none steeper than 16 %; every height a number. The four cities not yet made are skipped. |
-| 10.1.2 | `city_boot.mjs` | Passed | Title screen in 20.0 s; a new game starts in Midtown on the ground; no page error; no warning from the game. |
-| 10.1.3 | `city_tour.mjs` | Passed (twice) | 3,288 m through Midtown, Hudson Yards, Chelsea and Greenwich Village: the car never more than 0.5 m off the ground, never over water, 0 of 11,508 ground rays hit nothing; 104 to 619 buildings within 250 m; 3 to 10 cars; 3 to 9 people. Script time per frame: median 1.8 ms, 95 % 8.0 ms, worst 63.6 ms (a second run while another job used the machine: 2.5 / 19.5 / 107 ms). |
-| 10.1.4 | `city_places.mjs` | Passed | Hospital, police, gun shop, garage, taxi rank, bank, store, safehouse and flight point each found on dry land at a street and reachable by road; the four are New York's; the Flights app is on the phone. |
-| 10.1.5 | `city_travel.mjs` | Passed | Miami to New York and back and out again: 21 to 23 s a flight; Miami's game came back with its money and its place, New York's too; stored under `sbs.save.v1` and `sbs.save.v1.newyork`. |
-| 10.1.6 | `city_shots.mjs` | Done | 10 views (the centre from the air, the Williamsburg Bridge from the side and from its deck, a join to the belt, the rim on four sides, the water, the tallest building); 0 markers and 0 vehicles outside the world. Pictures are in `web/test/shots/r21/newyork/` on the machine that ran the tests; that folder is not committed (the project ignores all test pictures). |
+| 10.1.1 | `cities.test.mjs` (node) | Passed | Plan in 1.3 s; 58 km2 of land; one road network (16,814 junctions); 25 districts, each with land and streets; 3 belt districts with 2,900 to 5,500 roads each; no Miami district has land; flight points at streets; hospitals 6, police 11, gun shops 10, garages 7, taxi ranks 11; 49 bridge pieces (3.3 km of deck: Brooklyn, Manhattan, Williamsburg), none steeper than 16 %; every height a number. The three cities not yet in this branch are skipped. |
+| 10.1.2 | `city_boot.mjs` | Passed | Title screen in 18.4 s; world build 2.6 s; a new game starts in Midtown on the ground; no page error; no warning from the game. |
+| 10.1.3 | `city_tour.mjs` | Passed | 3.3 km: the car never more than 0.65 m off the ground, never over water, 0 of 11,508 ground rays hit nothing; 105 to 619 buildings within 250 m; 3 to 8 cars; 2 to 9 people. Script time per frame: median 2.0 ms, 95 % 7.8 ms, worst 70.7 ms. |
+| 10.1.4 | `city_places.mjs` | Passed | Hospital, police ("Midtown South Precinct"), gun shop, garage, taxi rank, bank ("Citizens Bank", "Bank of America"), store, safehouse and flight point each on dry land at a street and reachable by road; the four are New York's; the Flights app is on the phone. |
+| 10.1.5 | `city_travel.mjs` | Passed | Miami to New York and back and out again: 18 to 23 s a flight; both saved games came back as they were left; stored under `sbs.save.v1` and `sbs.save.v1.newyork`. |
+| 10.1.6 | `city_shots.mjs` | Done | The centre, the bridges, the belt, the rim, the water and each of the 11 landmarks; 0 markers and 0 vehicles outside the world. The landmark pictures were looked at once (the Chrysler's crown, the Brooklyn Bridge's towers, the statue's lit island); some were taken after dark, since fixed in the test. Pictures stay on the test machine: the project ignores `web/test/shots/`. |
 | 10.1.7 | `gl_limits.mjs` with `NH_CITY=newyork`, Full file, High | Passed | 170 shaders; the most textures read by one: 13 (Windows allows 16); no shader refused. |
 
-### 10.2 Existing tests (Miami)
+### 10.2 Existing tests (Miami, final code)
 
 | # | Test | Result | Note |
 |---|------|--------|------|
-| 10.2.1 | `boot.mjs` Full | Passed | 19.0 s |
-| 10.2.2 | `boot.mjs` Light | Passed | 18.5 s |
-| 10.2.3 | `boot.mjs` Mini | Passed | 11.0 s |
-| 10.2.4 | `reload.mjs` | Passed | a saved game continues after a reload |
-| 10.2.5 | `miami.mjs` (node checks, the drive Brickell to Ocean Drive, pictures) | Passed | all checks |
-| 10.2.6 | `districts.mjs` (node; run with the three.js loader, `node --import ./web/test/lib/three-node.mjs`) | Passed | all checks |
-| 10.2.7 | `map.mjs` | Passed | all checks |
-| 10.2.8 | `firstdrive.mjs` | Passed | first drive median 4 ms; warm drive worst 22 ms |
-| 10.2.9 | `missions.mjs` | Passed | 6 of 6 |
-| 10.2.10 | `mini.mjs` (Mini file) | Passed | |
-| 10.2.11 | `ai_traffic.mjs` | Passed 5 of 6 runs | The first run, in the middle of the long chain, failed one check ("a walker gets out of the way of a car on the pavement"); five repeats passed. On main: 2 of 2 passed. The check depends on timing and the code it tests was not changed; it is listed here because it did fail once. (Needs Discussion) |
-| 10.2.12 | `gl_limits.mjs` Full file, High | Passed | 182 shaders; the most textures read by one: 13; none refused |
-| 10.2.13 | `keys.mjs`, `weather.test.mjs` | Passed | run because the bridge builder and the weather were touched |
+| 10.2.1 | `boot.mjs` Full, Light, Mini | Passed | all three |
+| 10.2.2 | `reload.mjs` | Passed | a saved game continues after a reload |
+| 10.2.3 | `miami.mjs` (node checks, the drive Brickell to Ocean Drive, pictures) | Passed 3 of 4 runs | Passed in the first run and in two repeats on the final code; main passed its one run. In the final chain it failed one check ("the car did not drive over the MacArthur Causeway"): in the first 70 s, where the car is driven on its own physics, it was knocked off its route and thrown out seven times, and the test then counted the route as nearly done and skipped the causeway. The node checks and the pictures passed in all three. It depends on what the traffic does in those 70 s; whether the merged city pieces make it likelier is not known. (Needs Discussion) |
+| 10.2.4 | `districts.mjs` (node; run with `node --import ./web/test/lib/three-node.mjs`) | Passed | all checks |
+| 10.2.5 | `map.mjs` | Passed | all checks |
+| 10.2.6 | `firstdrive.mjs` | Passed | first drive median 6 ms; warm drive median 5 ms |
+| 10.2.7 | `missions.mjs` | Passed | 6 of 6 |
+| 10.2.8 | `mini.mjs` (Mini file) | Passed | |
+| 10.2.9 | `ai_traffic.mjs` | Passed | In the first run one check ("a walker gets out of the way of a car on the pavement") failed once; five repeats then passed, and main passed 2 of 2. It depends on timing. |
+| 10.2.10 | `gl_limits.mjs` Full file, High | Passed | 182 shaders; the most textures read by one: 13; none refused |
+| 10.2.11 | `keys.mjs`, `weather.test.mjs` | Passed (first run) | run because the bridge builder and the weather were touched; not repeated on the final code |
 
 ### 10.3 What was not run
 
@@ -223,7 +221,7 @@ All browser tests on the tests' build unless a file is named; one browser at a t
 | 10.3.1 | The HD edition | Its texture and model pack is not on this machine. In a city the HD edition's extra Miami land is switched off by the same gate as everything else. (Needs Discussion) |
 | 10.3.2 | The desktop app | Not built here. Its address scheme (`app://`) ignores the `?city=` part when it finds the file, and navigation inside the app is allowed, so the reload should work; it was read, not run. (Needs Discussion) |
 | 10.3.3 | A real Windows PC | The shader limits are checked by count on this machine, as round 21's own test does. |
-
+| 10.3.4 | Atlanta, Los Angeles, Las Vegas | Their data and folders are on their own branches; only their shared-code pieces are here. |
 
 ## 11.0 Error handling
 
