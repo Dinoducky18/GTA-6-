@@ -252,7 +252,7 @@ export class Travel {
 }
 
 export function installTravel(game) {
-    if (!game.cities) return null;
+    if (!game.cities || !game.cities.on) return null;      // (an edition that never leaves Miami: nothing to add)
     const t = game.travel = new Travel(game);
     t.perfName = 'travel';
     game.systems.push(t);

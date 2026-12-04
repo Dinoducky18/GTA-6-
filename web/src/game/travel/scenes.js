@@ -153,16 +153,21 @@ export class FlightScene {
             const spin = 6 + 34 * Math.min(1, k * 5 + 0.2);
             c.userData.rotor.rotation.y += spin * dt; c.userData.tail.rotation.x += spin * 1.6 * dt;
         } else {
-            const run = k * k, lift = ease((k - 0.5) / 0.5);
-            x = p.x + sx * 14 + p.dx * (run * 420 - 30); z = p.z + sz * 14 + p.dz * (run * 420 - 30); y = p.y + 0.05 + lift * 70;
-            pitch = -lift * 0.3 * (1 - (k - 0.5) * 0.3);
+            // (along the street: it gathers speed toward the camera, lifts its nose beside it and climbs past)
+            const run = k * k, lift = ease((k - 0.55) / 0.45);
+            x = p.x + sx * 14 + p.dx * (run * 250 - 30); z = p.z + sz * 14 + p.dz * (run * 250 - 30); y = p.y + 0.05 + lift * 42;
+            pitch = -Math.min(1, lift * 3) * 0.24;
         }
         c.position.set(x, y, z);
         c.rotation.set(pitch, Math.atan2(p.dx, p.dz), roll, 'YXZ');
         // the camera: beside the flight point, a little above a person's eyes, turned to the aircraft
-        const cx = p.x - sx * 16 - p.dx * 10, cz = p.z - sz * 16 - p.dz * 10, cy = p.y + 2.6 + k * 3;
+        const ahead = this.craftKind === 'heli' ? -10 : 115, aside = this.craftKind === 'heli' ? 16 : 20;
+        const cx = p.x - sx * aside + p.dx * ahead, cz = p.z - sz * aside + p.dz * ahead, cy = p.y + 2.6 + (this.craftKind === 'heli' ? k * 3 : 0);
         cam.x = cx; cam.y = cy; cam.z = cz;
         const dx = x - cx, dy = y + 2 - cy, dz = z - cz;
         cam.yaw = Math.atan2(dx, dz); cam.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+        // (while a window is open the game does not move its camera: it is put there here)
+        const C3 = g.camera;
+        if (C3) { C3.up.set(0, 1, 0); C3.position.set(cx, cy, cz); C3.lookAt(x, y + 2, z); }
     }
 }

@@ -114,6 +114,7 @@ check('play', 'each mission: the character it needs, a failure and a retry, play
         await fresh(); await setDone(IDS.slice(0, k));
         const s = await startAs(id, { [FLAG]: ENDS[0] });
         if (!s.ok) { bad.push(`${id}: did not start (${s.why})`); log(`  ${id}: FAIL did not start: ${s.why}`); continue; }
+        if (s.wrong && /\b(Mara|Dez|Lena|Tomas)\b/.test(s.wrong)) bad.push(`${id}: the refusal names a Miami character: ${s.wrong}`);
         if (s.wrong === null && k < 4) bad.push(`${id}: another character could start it`);
         // up to the first checkpoint and a little beyond, then a failure, then the retry
         const a = await playThrough({ stopAt: 1 });

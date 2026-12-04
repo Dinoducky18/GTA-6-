@@ -5,7 +5,7 @@
 // card of the destination is shown, the arrival scene runs or is skipped, the character stands at the
 // destination's flight point, the money arrives with the destination's first character, and the record (its own
 // key) counts cities, flights and money. Saved games made before this round (no record, or a damaged one) load.
-import { CITY, openCity, play } from './lib/city.mjs';
+import { CITY, openCity, play, waitTitle } from './lib/city.mjs';
 
 let code = 0, o = null;
 const log = (...a) => console.log('[travel22]', ...a);
@@ -37,6 +37,8 @@ async function watchScene(page, how) {
 try {
     o = await openCity('miami', { width: 480, height: 270 });
     const page = o.page;
+    // (NH_URL=http://localhost:8123/SBS-SandboxSimulator-lite.html: the same over http, from a server of your own)
+    if (process.env.NH_URL) { await page.goto(process.env.NH_URL); await waitTitle(page); log(`over http: ${process.env.NH_URL}`); }
     await page.evaluate((k) => { localStorage.removeItem(k); }, KEY);
     const note0 = await page.evaluate(() => (document.getElementById('travelnote') || {}).textContent || null);
     log(`title screen: ${note0}`);

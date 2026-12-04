@@ -20,12 +20,14 @@ import { CITY } from '../../core/city.js';
 import { CITY_DEF, CITY_NAME } from '../../data/cities/index.js';
 import { DISTRICTS, ROAD_BY_ID } from '../../world/plan.js';
 import { SIGHT_LINES } from './sightlines.js';
+import { circleVs } from '../../world/collision.js';
 import { row, line, head, el } from '../phone/kit.js';
 
 export const SET = 40, EACH = 150, FULL = 10000;
 const PIC_KEY = `sbs.album.v1.${CITY}`;
 const KIND_NAME = { landmark: 'Landmark', roof: 'Rooftop', bridge: 'Bridge', view: 'Viewpoint', pier: 'Waterfront', flight: 'Flight point', district: 'District' };
 const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
+const HIT = { nx: 0, nz: 0, depth: 0 };
 
 // ---- the card's face and the album's drawings (canvas, brand colours)
 function cardTexture() {
@@ -141,6 +143,37 @@ export class Sights {
         return -1;
     }
     inBuilding(x, z, margin = 0) { return this.buildingAt(x, z, margin) >= 0; }
+    // Is a card at (x, z, y) inside something solid that has been built round the player (a landmark's own
+    // model, a wall, a tree trunk)? The world's colliders are only there near the player, so this is asked when
+    // the player comes near (settle), not when the places are found.
+    blocked(x, z, y) {
+        const cols = this.world.colliders ? this.world.colliders.query(x, z, 1.5) : null;
+        if (!cols) return false;
+        for (let i = 0; i < cols.length; i++) {
+            const c = cols[i];
+            if (Number.isFinite(c.y1) && y - 1.1 > c.y1) continue;      // (the card is above it)
+            if (Number.isFinite(c.y0) && y + 0.4 < c.y0) continue;
+            if (circleVs(c, x, z, 0.75, HIT)) return true;
+        }
+        return false;
+    }
+    // A ground card that turns out to stand in something solid is moved to the nearest free spot: on dry
+    // land, outside the map's buildings, with a street within reach. Returns true if it is free now.
+    settle(c) {
+        if (c.kind === 'roof' || c.kind === 'bridge' || !this.blocked(c.x, c.z, c.y)) return true;
+        const w = this.world, plan = this.plan;
+        for (let r = 4; r <= 48; r += 4) for (let a = 0; a < 8; a++) {
+            const x = c.x + Math.cos(a * 0.7854 + r) * r, z = c.z + Math.sin(a * 0.7854 + r) * r;
+            if (!this.dry(x, z) || this.inBuilding(x, z, 0.6)) continue;
+            const nr = plan.nearestRoad(x, z, 30);
+            if (!nr || nr.edge.bridge) continue;
+            const y = w.groundAt(x, z) + 1.3;
+            if (this.blocked(x, z, y)) continue;
+            c.x = x; c.z = z; c.y = y; c.mesh.position.set(x, y, z); c.blip.x = x; c.blip.z = z; c.moved = true;
+            return true;
+        }
+        return false;
+    }
     find() {
         const w = this.world, plan = this.plan, C = w.content, out = this.cards;
         const far = (x, z, d) => !out.some((c) => (c.x - x) ** 2 + (c.z - z) ** 2 < d * d);
@@ -252,6 +285,8 @@ export class Sights {
                 const dx = c.x - P.x, dz = c.z - P.z, d2 = dx * dx + dz * dz;
                 // (a roof card's height is the real roof's once its building is there)
                 if (c.kind === 'roof' && !c.fixed && d2 < 200 * 200) { const top = this.world.groundAt(c.x, c.z, c.y + 40); if (top > c.y - 30 && Math.abs(top + 1.3 - c.y) < 25) { c.y = top + 1.3; c.mesh.position.y = c.y; c.fixed = true; } }
+                // (what stands there is known once it is built round the player: looked at twice, coming near)
+                if (!c.got && (c.seen || 0) < 2 && d2 < (c.seen ? 14 * 14 : 55 * 55)) { c.seen = (c.seen || 0) + 1; this.settle(c); }
                 const show = !c.got && d2 < 350 * 350;
                 if (c.mesh.visible !== show) c.mesh.visible = show;
                 if (show && d2 < 60 * 60) near.push(c);

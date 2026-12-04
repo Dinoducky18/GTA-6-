@@ -63,6 +63,17 @@ export class CityStory {
             this.checkpoint(m, i);
         };
         M.on('done', (e) => this.done(e));
+        // the screens name the four by the Miami names of their places ("Only Dez takes this job"): in a city they
+        // are the city's own. Only what is shown is changed, after it is made; no id and no voice changes.
+        const R = game.roster;
+        const names = R ? R.chars.map((c) => c.def.short || c.name) : null;
+        if (names) {
+            const fix = this.fixNames = (t) => (typeof t === 'string' ? t.replace(/\b(Mara|Dez|Lena|Tomas)\b/g, (n) => names[PLAYERS.indexOf(n)] || n) : t);
+            const why = M.why.bind(M);
+            M.why = (def) => fix(why(def));
+            const Sc = M.screens;
+            if (Sc && Sc.renderList) { const render = Sc.renderList.bind(Sc); Sc.renderList = () => { render(); const el = document.getElementById('mlistbody'); if (el) { const h = el.innerHTML, f = fix(h); if (f !== h) el.innerHTML = f; } }; }
+        }
         const onStart = game.onStart;
         game.onStart = (cont) => { if (onStart) onStart(cont); this.loaded(cont); };
         this.hookPhone();

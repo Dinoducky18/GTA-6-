@@ -50,6 +50,21 @@ await run('sights', 'the set: found by rule, all reachable, collected, counted, 
             if (!nr) bad.push(`${c.id}: outside the map`);
             if (!c.text || !c.name) bad.push(`${c.id}: no name or no line`);
         }
+        // each ground card once more with the place built round the player: not inside anything solid
+        // (a landmark's own model, a wall, a tree), and it can be stood on
+        if (g.mode === 'drive') g.exitVehicle();
+        let moved = 0;
+        for (const c of S.cards) {
+            if (c.kind === 'roof' || c.kind === 'bridge') continue;
+            g.player.place(c.x + 9, w.groundAt(c.x + 9, c.z, 300), c.z, 0);
+            for (let i = 0; i < 45; i++) g.frame();
+            S.t = 0; S.update(0.03); S.t = 0; c.seen = 1; S.settle(c);
+            if (c.moved) moved++;
+            if (S.blocked(c.x, c.z, c.y)) bad.push(`${c.id}: inside something solid`);
+            if (S.buildingAt(c.x, c.z, 0) >= 0) bad.push(`${c.id}: moved into a building`);
+            if (plan.heightAt(c.x, c.z) < 0.3) bad.push(`${c.id}: moved into the water`);
+            if (Math.abs(c.y - 1.3 - w.groundAt(c.x, c.z)) > 1.5) bad.push(`${c.id}: not at the ground after the place was built`);
+        }
         const ids = new Set(S.cards.map((c) => c.id));
         // collect: walk onto the first, by the game's own frames
         const money0 = g.money, c0 = S.cards.find((c) => c.kind !== 'roof' && c.kind !== 'bridge');
@@ -75,10 +90,10 @@ await run('sights', 'the set: found by rule, all reachable, collected, counted, 
         g.save('slot3', true); g.startGame(false);
         const wiped = S.count();
         g.startGame(true, 'slot3');
-        return { total: S.cards.length, unique: ids.size, kinds, bad, one, roof, chip, album, blips: blips.length, full, wiped, back: S.count(), backFlag: !!g.progress.sightsFull, app: g.phone.apps.some((a) => a.id === 'cityguide'), legend: S.legend() };
+        return { total: S.cards.length, unique: ids.size, kinds, bad, moved, one, roof, chip, album, blips: blips.length, full, wiped, back: S.count(), backFlag: !!g.progress.sightsFull, app: g.phone.apps.some((a) => a.id === 'cityguide'), legend: S.legend() };
     });
     if (r.none) return 'no sights in this city';
-    log(`  ${r.total} cards: ${JSON.stringify(r.kinds)}; first collected ${JSON.stringify(r.one)}; roof ${JSON.stringify(r.roof)}; chip "${r.chip}"; album ${JSON.stringify(r.album)}; full set ${JSON.stringify(r.full)}; after reload ${r.back}`);
+    log(`  ${r.total} cards: ${JSON.stringify(r.kinds)}; ${r.moved} moved out of something solid once their place was built; first collected ${JSON.stringify(r.one)}; roof ${JSON.stringify(r.roof)}; chip "${r.chip}"; album ${JSON.stringify(r.album)}; full set ${JSON.stringify(r.full)}; after reload ${r.back}`);
     if (r.total < 36 || r.total > 44) return `${r.total} cards, not about forty`;
     if (r.unique !== r.total) return 'two cards share an id';
     if (r.bad.length) return `not reachable: ${r.bad.slice(0, 8).join('; ')}${r.bad.length > 8 ? ` (+${r.bad.length - 8})` : ''}`;
