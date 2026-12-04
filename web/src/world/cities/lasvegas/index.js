@@ -68,7 +68,7 @@ landmarks.stripsigns = ({ G, x, z }) => {
 landmarks.desert = ({ G, x, z }) => {
     const plan = G.plan, M = plan.miami, joshua = [], scrub = [];
     const inCity = (px, pz) => M && px > M.x0 && px < M.x0 + M.w && pz > M.z0 && pz < M.z0 + M.h;
-    const W = WORLD, N = 5200;
+    const W = WORLD, N = 3600;
     for (let i = 0; i < N; i++) {
         const px = W.x0 + 40 + hsh(i, 1) * (W.x1 - W.x0 - 80), pz = W.z0 + 40 + hsh(i, 2) * (W.z1 - W.z0 - 80);
         if (inCity(px, pz)) continue;

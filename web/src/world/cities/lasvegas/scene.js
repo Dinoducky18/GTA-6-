@@ -166,22 +166,26 @@ export class VegasScene {
 
     // ---- the desert round the city
     desert(D) {
-        // Joshua trees: a forked trunk with tufts, one instanced mesh
+        // Joshua trees: a forked trunk with tufts; scrub: low grey-green bushes. Instanced, in four meshes each (the
+        // belt's north, east, south and west), so that the ones behind the camera are not drawn at all
+        const W0 = D.world, mx = (W0.x0 + W0.x1) / 2, mz = (W0.z0 + W0.z1) / 2, ax = (W0.x1 - W0.x0) / 2, az = (W0.z1 - W0.z0) / 2;
+        const sideOf = (t) => { const u = (t.x - mx) / ax, v = (t.z - mz) / az; return Math.abs(u) > Math.abs(v) ? (u > 0 ? 1 : 3) : (v > 0 ? 2 : 0); };
+        const spread = (list, geo, mat, place, shadow) => {
+            for (let k = 0; k < 4; k++) {
+                const L = list.filter((t) => sideOf(t) === k); if (!L.length) continue;
+                const im = new THREE.InstancedMesh(geo, mat, L.length); im.castShadow = !!shadow;
+                L.forEach((t, i) => im.setMatrixAt(i, place(t)));
+                im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); this.group.add(im);
+            }
+        };
         if (D.joshua && D.joshua.length) {
-            const TR = 0x6a5a48, TU = 0x6a7a4a, ps = [];
-            const limb = (p0, p1, t) => { const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2], len = Math.hypot(dx, dy, dz); _q.setFromUnitVectors(_s.set(0, 1, 0), _p.set(dx / len, dy / len, dz / len)); const e = new THREE.Euler().setFromQuaternion(_q, 'XYZ'); ps.push(gcyl(t, len, TR, (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2, M.STONE, 5, e.x, e.y, e.z)); ps.push(part(new THREE.IcosahedronGeometry(1, 0), TU, p1[0], p1[1] + 0.1, p1[2], 0, 0, 0, M.STONE, 0.55, 0.6, 0.55)); };
-            limb([0, 0, 0], [0, 2.2, 0], 0.22); limb([0, 2, 0], [0.9, 3.4, 0.2], 0.16); limb([0, 2, 0], [-0.8, 3.6, -0.3], 0.16); limb([0.9, 3.3, 0.2], [1.5, 4.3, -0.3], 0.12); limb([-0.8, 3.5, -0.3], [-0.6, 4.6, 0.5], 0.12); limb([0, 2.1, 0], [0.1, 3.9, -0.8], 0.14);
-            const g = merge(ps); for (const p of ps) p.dispose();
-            const im = new THREE.InstancedMesh(g, landmarkMaterial(), D.joshua.length); im.castShadow = true;
-            D.joshua.forEach((t, i) => { _q.setFromAxisAngle(_s.set(0, 1, 0), t.r); im.setMatrixAt(i, _m.compose(_p.set(t.x, t.y, t.z), _q, _s.set(t.s, t.s, t.s))); });
-            im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); this.group.add(im);
+            const TR = 0x6a5a48, TU = 0x6a7a4a, ps = [], tuft = new THREE.OctahedronGeometry(1, 0);
+            const limb = (p0, p1, t) => { const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2], len = Math.hypot(dx, dy, dz); _q.setFromUnitVectors(_s.set(0, 1, 0), _p.set(dx / len, dy / len, dz / len)); const e = new THREE.Euler().setFromQuaternion(_q, 'XYZ'); ps.push(gcyl(t, len, TR, (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2, M.STONE, 4, e.x, e.y, e.z)); ps.push(part(tuft, TU, p1[0], p1[1] + 0.1, p1[2], 0, 0, 0, M.STONE, 0.6, 0.65, 0.6)); };
+            limb([0, 0, 0], [0, 2.2, 0], 0.22); limb([0, 2, 0], [0.9, 3.4, 0.2], 0.16); limb([0, 2, 0], [-0.8, 3.6, -0.3], 0.16); limb([0.9, 3.3, 0.2], [1.5, 4.3, -0.3], 0.12); limb([0, 2.1, 0], [0.1, 3.9, -0.8], 0.14);
+            const g = merge(ps); for (const p of ps) p.dispose(); tuft.dispose();
+            spread(D.joshua, g, landmarkMaterial(), (t) => _m.compose(_p.set(t.x, t.y, t.z), _q.setFromAxisAngle(_s.set(0, 1, 0), t.r), _s.set(t.s, t.s, t.s)), true);
         }
-        // scrub: low grey-green bushes, another instanced mesh
-        if (D.scrub && D.scrub.length) {
-            const im = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0x7a7e58 }), D.scrub.length);
-            D.scrub.forEach((t, i) => { im.setMatrixAt(i, _m.compose(_p.set(t.x, t.y + 0.2, t.z), _q.identity(), _s.set(t.s, t.s * 0.6, t.s))); });
-            im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); this.group.add(im);
-        }
+        if (D.scrub && D.scrub.length) spread(D.scrub, new THREE.OctahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0x7a7e58 }), (t) => _m.compose(_p.set(t.x, t.y + 0.2, t.z), _q.identity(), _s.set(t.s, t.s * 0.6, t.s)), false);
         // the mountains: two jagged ridges all the way round, beyond the edge of the world, bare rock in the haze
         const W = D.world, cx = (W.x0 + W.x1) / 2, cz = (W.z0 + W.z1) / 2, rx = (W.x1 - W.x0) / 2, rz = (W.z1 - W.z0) / 2;
         const ridge = (out, hMax, col0, col1, seed) => {
@@ -202,15 +206,7 @@ export class VegasScene {
             this.group.add(m); return m;
         };
         this.ridges = [ridge(900, 520, 0x8a6a58, 0xb08a70, 3), ridge(2600, 1150, 0x7a6a78, 0xa890a0, 11)];
-        // beyond the edge of the world the desert floor goes on (four wide aprons of sand round the world's rectangle, a
-        // little above the level the game keeps its sea at: no water is ever seen out there, from the ground or the air)
-        {
-            const far = 60000, y = D.y - 1.2, pos = [];
-            const quad = (x0, z0, x1, z1) => pos.push(x0, y, z0, x0, y, z1, x1, y, z1, x0, y, z0, x1, y, z1, x1, y, z0);
-            quad(W.x0 - far, W.z0 - far, W.x1 + far, W.z0 + 30); quad(W.x0 - far, W.z1 - 30, W.x1 + far, W.z1 + far); quad(W.x0 - far, W.z0, W.x0 + 30, W.z1); quad(W.x1 - 30, W.z0, W.x1 + far, W.z1);
-            const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-            const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xbfa67a, fog: true })); m.frustumCulled = false; m.renderOrder = -6; this.group.add(m);
-        }
+        // (the desert floor beyond the world's edge is the game's own: world/farring.js, from the belt's `rim`)
     }
 
     // ---------------------------------------------------------------- every frame

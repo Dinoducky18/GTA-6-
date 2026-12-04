@@ -186,5 +186,19 @@ export function installPeople(game) {
         let k = 0;
         for (const kind of ['taxi', 'taxicv']) { const p = PROFILES[kind]; if (p) Object.defineProperty(p, 'livery', { configurable: true, enumerable: true, get: () => cols[Math.floor(k++ / 2) % cols.length] }); }
     }
+    // a new game's first car is the first of the four's own (the game's default is the Miami driver's)
+    // (the game clears its car when a new game starts and then takes its own default: here "no car" means hers)
+    if (def.cast && def.cast[0] && def.cast[0].car) {
+        let cfg = game.carConfig || null; const own = () => ({ ...def.cast[0].car, tune: {} });
+        Object.defineProperty(game, 'carConfig', { configurable: true, enumerable: true, get: () => cfg, set: (v) => { cfg = v || own(); } });
+        if (!cfg) cfg = own();
+    }
+    // phone messages that still name Miami's four (the crew's heist calls) name this city's instead
+    if (game.phone && game.phone.notify && def.cast && def.cast.length === 4) {
+        const pairs = [['Mara Vance', 'Mara'], ['Dez Okafor', 'Dez'], ['Lena Sorokin', 'Lena'], ['Tomas Reyes', 'Tomas']].flatMap(([full, short], i) => [[full, def.cast[i].name], [short, def.cast[i].short]]);
+        const ren = (t) => { if (typeof t !== 'string') return t; for (const [a, b] of pairs) t = t.replace(new RegExp(`\\b${a}\\b`, 'g'), b); return t; };
+        const notify = game.phone.notify.bind(game.phone);
+        game.phone.notify = (o, ...rest) => notify(o && typeof o === 'object' ? { ...o, from: ren(o.from), text: ren(o.text) } : o, ...rest);
+    }
     game.lasvegas_people = { places: LV_PLACE, lines: LINES, radio: RADIO };
 }

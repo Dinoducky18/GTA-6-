@@ -403,6 +403,17 @@ export const LANDMARKS = {
         for (let i = 0; i < 9; i++) B.box(0.1, 0.9, 0.1, 0xffffff, -9 + i * 1.4, 0, 11);
         B.box(12, 0.1, 0.08, 0xffffff, -3.4, 0.7, 11).light(0, 5, zf + 2, 'lamp', { small: true }).light(7, 6.4, 9.4, 'neon', { col: [1, 0.2, 0.55], r: 6 });
         B.tree(-7.5, 6, TREE.PALM, 1).colc(7, 9, 0.3, 0, 5);
+        // a wedding party on the path: the bride in white with a veil and flowers, the groom in black, a guest throwing petals
+        const person = (x, z, body, legs, skin, o = {}) => {
+            if (o.dress) B.cone(0.42, 1.0, body, x, 0, z, { seg: 10, rTop: 0.16 }); else { B.box(0.16, 0.82, 0.18, legs, x - 0.1, 0, z).box(0.16, 0.82, 0.18, legs, x + 0.1, 0, z); }
+            B.box(0.4, 0.6, 0.24, body, x, o.dress ? 0.95 : 0.82, z).ball(0.13, skin, x, o.dress ? 1.72 : 1.6, z).box(0.1, 0.5, 0.1, body, x - 0.26, o.dress ? 1.0 : 0.88, z).box(0.1, 0.5, 0.1, body, x + 0.26, o.dress ? 1.0 : 0.88, z);
+            if (o.hair) B.ball(0.145, o.hair, x, (o.dress ? 1.72 : 1.6) + 0.04, z - 0.04, { sy: 0.13 });
+            B.colc(x, z, 0.25, 0, 1.8);
+        };
+        person(-0.45, zf + 3.2, 0xfafaf6, 0xfafaf6, 0xd8a880, { dress: true, hair: 0x2a1a10 }); person(0.45, zf + 3.2, 0x16161a, 0x16161a, 0x8a5a3c, { hair: 0x0c0c0c });
+        B.tris([[-0.6, 1.86, zf + 3.1], [-0.3, 1.86, zf + 3.1], [-0.45, 1.0, zf + 2.75]], 0xffffff, { two: true }).ball(0.12, 0xe03060, -0.2, 1.15, zf + 3.42).ball(0.1, 0xf0c040, -0.12, 1.2, zf + 3.4);
+        person(2.4, zf + 4.4, 0x3a6ab0, 0xc8b890, 0xe8c4a0, { hair: 0xb08a50 });
+        for (let i = 0; i < 14; i++) B.box(0.05, 0.01, 0.05, i % 2 ? 0xff80a0 : 0xffffff, -0.9 + hsh(i, 9) * 2.6, 0.02, zf + 2.4 + hsh(i, 8) * 2.2);
     },
 
     // ------------------------------------------------------------ a pawn shop
