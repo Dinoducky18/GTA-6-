@@ -17,8 +17,9 @@
 
 'use strict';
 
-const { app, BrowserWindow, protocol, net, session, shell, ipcMain, screen, Menu, powerSaveBlocker } = require('electron');
+const { app, BrowserWindow, protocol, net, session, shell, ipcMain, screen, Menu, powerSaveBlocker, dialog } = require('electron');
 const aicache = require('./aicache.js');
+const hdpack = require('./hdpack.js');
 const os = require('node:os');
 const { execFile } = require('node:child_process');
 const path = require('node:path');
@@ -236,6 +237,9 @@ function resolveRequest(url) {
         // (round 20: the AI textures kept in the app data folder, desktop/aicache.js; checked names only)
         if (rel.startsWith('/ai-cache/')) { const file = aicache.resolve(app, rel); return file ? { file } : null; }
         // (HD: its asset files, only below resources/hd-assets/; they never change, so they may be cached)
+        // (round 22: an installed HD texture pack, from the app data folder, desktop/hdpack.js; checked names only.
+        // With no pack installed the build's own empty placeholder below answers)
+        if (u.hostname === 'hd' && rel.startsWith('/assets/hdpack/')) { const file = hdpack.resolve(path.join(app.getPath('userData'), 'hd-pack'), rel); if (file) return { file }; }
         if (u.hostname === 'hd' && rel.startsWith('/assets/')) {
             const file = path.normalize(path.join(HD_ASSETS, rel.slice('/assets/'.length)));
             if (!file.startsWith(HD_ASSETS + path.sep)) return null;
@@ -620,6 +624,8 @@ ipcMain.handle('sbs:relaunch', (event) => {
     return true;
 });
 aicache.install(ipcMain, app, fromApp);
+// (round 22: the optional HD texture pack: status, choose a file with the system's dialog, verify, remove)
+hdpack.install(ipcMain, app, fromApp, dialog, () => win, TEST && process.env.SBS_TEST_HDPACK ? () => process.env.SBS_TEST_HDPACK : null);
 ipcMain.on('sbs:back-to-launcher', (event) => { if (fromApp(event)) showLauncher(true); });
 ipcMain.on('sbs:toggle-fullscreen', (event) => { if (fromApp(event) && win) win.setFullScreen(!win.isFullScreen()); });
 

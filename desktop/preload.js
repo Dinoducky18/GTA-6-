@@ -35,5 +35,13 @@ if (isLauncher) {
             prune: (version, keep) => ipcRenderer.invoke('sbs:ai-cache-prune', String(version), Array.isArray(keep) ? keep.map(String) : []),
             clear: () => ipcRenderer.invoke('sbs:ai-cache-clear'),
         },
+        // (round 22: the optional HD texture pack; no call takes a path or a name: the app opens the file dialog
+        // itself and checks the chosen file: desktop/hdpack.js)
+        hdPack: {
+            status: () => ipcRenderer.invoke('sbs:hd-pack-status'),
+            choose: () => ipcRenderer.invoke('sbs:hd-pack-choose'),
+            verify: () => ipcRenderer.invoke('sbs:hd-pack-verify'),
+            remove: () => ipcRenderer.invoke('sbs:hd-pack-remove'),
+        },
     });
 }

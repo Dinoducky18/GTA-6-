@@ -438,6 +438,65 @@ exports.install = ({ app, win, prefs, startEdition, showLauncher, SCHEME, perfSt
             }
             return finish(ok && !problems.length, { edition: ed, info, problems });
         }
+        if (step.startsWith('hdpack:')) {
+            // Round 22: the optional HD texture pack in the app. The file dialog's stand-in (SBS_TEST_HDPACK, a path the
+            // page never sees) is given a damaged pack, a pack with a path trick and a good one in turn (copied there from
+            // SBS_TEST_HDPACK_DIR): only the good one is installed, into the app data folder; it is served under
+            // assets/hdpack/ (and nothing else from that folder); the game finds it at its next start; a changed byte
+            // fails Verify; Remove takes it away.
+            const ed = step.split(':')[1];
+            const from = process.env.SBS_TEST_HDPACK_DIR || '', pick = process.env.SBS_TEST_HDPACK || '';
+            const dir = path.join(app.getPath('userData'), 'hd-pack');
+            const give = (name) => fs.copyFileSync(path.join(from, name), pick);
+            const P = (call) => js(`window.sbsDesktop.hdPack.${call}`);
+            const get = (rel) => js(`fetch(${JSON.stringify(rel)}, { cache: 'no-store' }).then(async (r) => ({ status: r.status, bytes: r.ok ? (await r.arrayBuffer()).byteLength : 0 })).catch(() => ({ status: 'error' }))`);
+            await launcherLoaded();
+            await js(`document.querySelector('.ed[data-ed="${ed}"]').click(); document.getElementById('auto').checked = false; true`);
+            await js("document.getElementById('play').click(); true");
+            let ok = await waitFor("!!(window.__NH && window.__NH.state === 'title')", 900000, 250);
+            const info = {};
+            if (ok) {
+                const want = JSON.parse(fs.readFileSync(path.join(from, 'good.json'), 'utf8'));
+                info.bridge = await js("Object.keys(window.sbsDesktop.hdPack).sort().join(',') + ' node:' + typeof require + '/' + typeof process");
+                info.before = { status: await P('status()'), game: await js('({ on: window.__NH_HDPACK.on, problem: window.__NH_HDPACK.problem })'), index: await js("fetch('assets/hdpack/index.json', { cache: 'no-store' }).then((r) => r.json()).catch((e) => String(e))") };
+                give('tampered.sbshdpack');
+                info.tampered = await P("choose('/etc/passwd', '../../x')");            // (arguments from the page are not even passed on)
+                give('traversal.sbshdpack');
+                info.traversal = await P('choose()');
+                info.afterBad = { status: await P('status()'), dir: fs.existsSync(dir), part: fs.existsSync(`${dir}.part`), evil: fs.existsSync(path.join(app.getPath('userData'), 'evil_col.ktx2')) || fs.existsSync(path.join(path.dirname(app.getPath('userData')), 'evil_col.ktx2')) };
+                give('good.sbshdpack');
+                info.good = await P('choose()');
+                const first = want.files[0];
+                info.onDisk = want.files.every((f) => { try { return fs.statSync(path.join(dir, f.path)).size === f.bytes; } catch (e) { return false; } });
+                info.served = { index: await get('assets/hdpack/index.json'), tex: await get(`assets/hdpack/${first.path}`), marker: await get('assets/hdpack/installed.json'), escape: await get('assets/hdpack/tex/..%2f..%2fsbs-desktop.json'), escape2: await get('assets/hdpack/..%2fsbs-desktop.json'), other: await get('assets/hdpack/tex/nothere_col.ktx2') };
+                // the game finds the pack at its next start, and its Settings row says so
+                await js('location.reload(); true');
+                await sleep(3000);
+                ok = await waitFor("!!(window.__NH && window.__NH.state === 'title' && window.__NH_HDPACK)", 900000, 250);
+                info.game = await js("(() => { const p = window.__NH_HDPACK; window.__NH.ui.buildSettings(); const r = document.getElementById('hdpackrow'); return { on: p.on, id: p.id, sets: p.sets, verified: p.verified, problem: p.problem, row: r ? document.getElementById('hdpack-status').textContent : null, buttons: r ? Array.from(r.querySelectorAll('button')).map((b) => b.textContent) : [] }; })()");
+                await sleep(500);
+                info.rowLater = await js("document.getElementById('hdpack-status') ? document.getElementById('hdpack-status').textContent : null");
+                // one changed byte in an installed file
+                const vf = path.join(dir, first.path), b = fs.readFileSync(vf);
+                b[b.length >> 1] ^= 1; fs.writeFileSync(vf, b);
+                info.verifyChanged = await P('verify()');
+                b[b.length >> 1] ^= 1; fs.writeFileSync(vf, b);
+                info.verifyBack = await P('verify()');
+                info.removed = await P('remove()');
+                info.after = { dir: fs.existsSync(dir), status: await P('status()'), index: await js("fetch('assets/hdpack/index.json', { cache: 'no-store' }).then((r) => r.json()).catch((e) => String(e))"), tex: await get(`assets/hdpack/${first.path}`) };
+                const s = info.served, g = info.game;
+                ok = ok && info.bridge === 'choose,remove,status,verify node:undefined/undefined'
+                    && info.before.status.installed === false && info.before.game.on === false && !info.before.game.problem && info.before.index && info.before.index.empty === true
+                    && info.tampered.ok === false && /does not match its hash/.test(info.tampered.error) && info.traversal.ok === false && /file path refused/.test(info.traversal.error)
+                    && info.afterBad.status.installed === false && !info.afterBad.dir && !info.afterBad.part && !info.afterBad.evil
+                    && info.good.ok === true && info.good.installed && info.good.id === want.id && info.good.sets === want.sets && info.good.bytes === want.bytes && info.good.verified === true && info.onDisk
+                    && s.index.status === 200 && s.tex.status === 200 && s.tex.bytes === first.bytes && s.marker.status === 404 && s.escape.status === 404 && s.escape2.status === 404 && s.other.status === 404
+                    && g.on === true && g.id === want.id && g.sets === want.sets && g.verified === true && /^installed, \d+ sets, \d+ MB, verified/.test(info.rowLater || '') && g.buttons.join('|') === 'Choose file…|Verify|Remove'
+                    && info.verifyChanged.verified === false && /does not match its hash/.test(info.verifyChanged.problem) && info.verifyBack.verified === true
+                    && info.removed.installed === false && !info.after.dir && info.after.status.installed === false && info.after.index && info.after.index.empty === true && info.after.tex.status === 404;
+            }
+            return finish(ok && !problems.length, { edition: ed, info, problems });
+        }
         if (step === 'protocol') {
             await launcherLoaded();
             const urls = ['app://launcher/', 'app://launcher/launcher.js', 'app://mini/', 'app://mini/index.html', 'app://launcher/../main.js', 'app://launcher/%2e%2e/main.js', 'app://launcher/..%2fmain.js', 'app://mini/../preload.js', 'app://evil/', 'app://full/other.html', 'app://launcher/%2e%2e%2fgame%2fcsp.json'];

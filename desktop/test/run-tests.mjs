@@ -4,7 +4,7 @@
 // must still be there in the next: that is the "saves survive a restart" test.
 //
 //   node desktop/build-app.mjs --platform linux --test-hooks --no-zip
-//   node desktop/test/run-tests.mjs [--app <path to the Linux binary>] [--skip-full]
+//   node desktop/test/run-tests.mjs [--app <path to the Linux binary>] [--skip-full] [--only-hdpack]
 //
 // Writes desktop/out/test-results.json and prints a table. Runs Chromium with --no-sandbox
 // only because test containers run as root (the Chromium sandbox refuses root); the Windows
@@ -90,6 +90,8 @@ if (argv.includes('--measure')) {
     process.exit(results.every((r) => r.ok) ? 0 : 1);
 }
 
+const onlyHdPack = argv.includes('--only-hdpack');        // (round 22: just the HD texture pack step)
+if (!onlyHdPack) {
 step('protocol');
 step('launcher');
 // The HD edition: listed first with its hint, reaches the title, and at High its pack streams in within its budget
@@ -97,6 +99,40 @@ step('launcher');
 if (hasHd) step('measure:hd:high:60', { SBS_TEST_TIMEOUT: '3000000' }, [], 3300);
 // (round 20: AI texture enhancement: WebNN in the app, the app-data cache and its checks)
 if (hasFull && !argv.includes('--skip-ai')) step('ai:full', { SBS_TEST_TIMEOUT: '3600000' }, [], 3700);
+}
+// (round 22: the optional HD texture pack: three small packs made here, a good one, one with a changed byte and one
+// with a path trick, handed to the app one after the other in place of the file dialog. web/test/hdpack.test.mjs
+// tests the same checks without the app, and many more bad packs)
+if (hasHd && !argv.includes('--skip-hdpack')) {
+    const { writeHdPack } = await import('../../web/tools/hdpack.mjs');
+    const dir = path.join(OUTDIR, 'hdpack');
+    fs.mkdirSync(dir, { recursive: true });
+    const KTX2 = Buffer.from([0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A]);
+    const blob = (n, k) => { const b = Buffer.alloc(n, k); KTX2.copy(b); return b; };
+    // (uses the game has no surface for: the pack is found and listed, and nothing of it is drawn)
+    const sets = [{ id: 'test_set_a', use: 'testUseA', cls: 'x', col: 2048, nor: 2048, ar: 0 }, { id: 'test_set_b', use: 'testUseB', cls: 'x', col: 2048, nor: 0, ar: 0 }];
+    for (const [i, n] of ['test_set_a_col', 'test_set_a_nor', 'test_set_b_col'].entries()) fs.writeFileSync(path.join(dir, `${n}.ktx2`), blob(5000 + i * 700, 65 + i));
+    const good = path.join(dir, 'good.sbshdpack');
+    const w = writeHdPack(good, sets, (id, k) => path.join(dir, `${id}_${k}.ktx2`));
+    const bytes = fs.readFileSync(good), hlen = bytes.readUInt32LE(8);
+    const header = JSON.parse(bytes.subarray(12, 12 + hlen).toString('utf8'));
+    fs.writeFileSync(path.join(dir, 'good.json'), JSON.stringify({ id: w.id, sets: w.sets, bytes: w.bytes, files: header.index.files }));
+    const t = Buffer.from(bytes); t[12 + hlen + 3000] ^= 1;
+    fs.writeFileSync(path.join(dir, 'tampered.sbshdpack'), t);
+    // a pack whose index hash is right and whose one file would land two folders up
+    const ev = blob(4000, 90), index = { sets: 1, bytes: ev.length, textures: [{ id: 'evil', use: 'testUseA', cls: 'x', col: 2048, nor: 0, ar: 0 }], files: [{ path: 'tex/../../evil_col.ktx2', bytes: ev.length, sha256: crypto.createHash('sha256').update(ev).digest('hex') }] };
+    const ih = crypto.createHash('sha256').update(Buffer.from(JSON.stringify(index))).digest('hex');
+    const eh = Buffer.from(JSON.stringify({ format: 'sbs-hd-pack', version: 1, id: ih.slice(0, 16), indexHash: ih, index })), head = Buffer.alloc(12);
+    head.write('SBSHDPK1', 0, 'latin1'); head.writeUInt32LE(eh.length, 8);
+    fs.writeFileSync(path.join(dir, 'traversal.sbshdpack'), Buffer.concat([head, eh, ev]));
+    step('hdpack:hd', { SBS_TEST_HDPACK: path.join(dir, 'pick.sbshdpack'), SBS_TEST_HDPACK_DIR: dir, SBS_TEST_TIMEOUT: '2400000' }, [], 2500);
+}
+if (onlyHdPack) {
+    fs.writeFileSync(path.join(OUTDIR, 'test-results.json'), JSON.stringify({ results }, null, 2));
+    console.log(`\n${results.filter((r) => r.ok).length} passed, ${results.filter((r) => !r.ok).length} failed.`);
+    fs.rmSync(HOME, { recursive: true, force: true });
+    process.exit(results.length && results.every((r) => r.ok) ? 0 : 1);
+}
 const jit = step('jit');
 const jitless = step('jit', {}, ['--js-flags=--jitless']);
 const tokens = {};

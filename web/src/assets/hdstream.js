@@ -29,6 +29,7 @@ import { textureTier } from './textures.js';
 import { DISTRICTS, D } from '../world/plan.js';
 import { inKeysZone } from '../world/keys/keysplan.js';
 import { aiPackTextures, aiSetReady, aiBytes } from './aiupscale/index.js';
+import { hdPackTextures, hdPackBytes } from './hdpack.js';
 
 // Per quality level: texture slots (2048 px colour, normal map, 1024 px occlusion + roughness), 4096 px
 // colour slots for the three most-seen sets (HD only), HD model variants on the card at once, the
@@ -133,6 +134,14 @@ export function hdInit(pbr, renderer, settings) {
     // (round 20: the AI copies of the sets the pack has no file for: src/assets/aiupscale)
     const aiTex = aiPackTextures(pbr);
     const isHD = typeof window !== 'undefined' && window.__NH_EDITION === 'hd';
+    // (round 22: the sets of an installed HD texture pack, assets/hdpack.js: real 2048 px files, so they come before
+    // the AI copies; a set the build itself has as a file stays the build's)
+    const pkTex = hdPackTextures();
+    if (pkTex.length) {
+        if (!pack) pack = { base: 'assets/hd/', textures: [], models: [] };
+        const have = new Set(pack.textures.map((t) => t.use));
+        pack.textures = pack.textures.concat(pkTex.filter((t) => !have.has(t.use)));
+    }
     if (aiTex.length) {
         if (!pack) pack = { base: 'assets/hd/', textures: [], models: [] };
         const have = new Set(pack.textures.map((t) => t.use));
@@ -154,7 +163,7 @@ export function hdInit(pbr, renderer, settings) {
     for (const [use, layer] of Object.entries(P.surf.L)) {
         const t = byUse.get(use);
         if (!t) continue;
-        HD.sets.push({ use, id: t.id, layer, cls: t.cls, col: t.col, nor: t.nor, ar: t.ar, ai: !!t.ai, slot: -1, hero: -1, state: 'out', score: 0, need: 0, used: 0, maps: 0, want: 0 });
+        HD.sets.push({ use, id: t.id, layer, cls: t.cls, col: t.col, nor: t.nor, ar: t.ar, ai: !!t.ai, pk: !!t.pk, slot: -1, hero: -1, state: 'out', score: 0, need: 0, used: 0, maps: 0, want: 0 });
     }
     arrays = { col: slotArray(tcol, B.size, B.slots, true, aniso) };
     if (B.nor) arrays.nor = slotArray(txy, B.size, B.slots, false, aniso);
@@ -234,7 +243,7 @@ async function loadSet(s) {
         for (const [map, size, stored, tex] of maps) {
             if (s.state !== 'loading') break;
             const t0 = performance.now();
-            const bytes = s.ai ? await aiBytes(s.id, map) : await fetchBytes(`${HD.base}tex/${s.id}_${map}.ktx2`);
+            const bytes = s.ai ? await aiBytes(s.id, map) : s.pk ? await hdPackBytes(s.id, map) : await fetchBytes(`${HD.base}tex/${s.id}_${map}.ktx2`);
             HD.fetchMs += performance.now() - t0;
             const skip = Math.max(0, Math.round(Math.log2(stored / size)));
             const target = map === 'col' ? (s.hero >= 0 ? arrays.hero : tex).userData.hd.target : tex.userData.hd.target;
