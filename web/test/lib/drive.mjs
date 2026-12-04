@@ -56,6 +56,7 @@ export const DRIVE = () => {
             for (const ei of nodes[i].edges) {
                 const e = edges[ei], fwd = e.a === i, j = fwd ? e.b : e.a;
                 if (done[j] || e.overWater && e.cls === 5) continue;
+                if (e.fw && e.oneway && (e.oneway > 0) !== fwd) continue;      // (round 22: never the wrong way along a freeway's carriageway)
                 const sp = D.speedFor[e.cls] || 15;
                 const nc = c + e.len / sp;
                 if (nc < dist[j]) { dist[j] = nc; len[j] = len[i] + e.len; came[j] = i; cameE[j] = ei; push(nc, j); }
@@ -63,7 +64,7 @@ export const DRIVE = () => {
         }
         if (best < 0) return null;
         const out = [];
-        for (let i = best; i >= 0; i = came[i]) out.push({ x: nodes[i].x, z: nodes[i].z, cls: cameE[i] >= 0 ? edges[cameE[i]].cls : 2 });
+        for (let i = best; i >= 0; i = came[i]) out.push({ x: nodes[i].x, z: nodes[i].z, y: nodes[i].y, cls: cameE[i] >= 0 ? edges[cameE[i]].cls : 2 });      // (round 22: with the road's height, so that the rail keeps to the route's own level under or on a deck)
         out.reverse();
         out.length_m = len[best];
         return out;
@@ -182,7 +183,7 @@ export const DRIVE = () => {
         D.railI = i;
         const a = P[i], b = P[i + 1], t = (D.railS - C[i]) / (C[i + 1] - C[i] || 1);
         const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, yaw = Math.atan2(b.x - a.x, b.z - a.z);
-        v.place(x, g.world.groundAt(x, z, 1e9), z, yaw);
+        v.place(x, g.world.groundAt(x, z, a.y !== undefined && b.y !== undefined ? a.y + (b.y - a.y) * t + 1.0 : 1e9), z, yaw);
         if (v.vel) v.vel.set(0, 0, 0);       // (carried, not driven: nothing it touches is hit at speed)
     };
 

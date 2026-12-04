@@ -170,7 +170,7 @@ export class Traffic {
             edge: e, dir, lane, s, s1: this.net.spanEnd(e, dir), v: v0, vmax: cls.limit * (0.85 + this.rnd() * 0.3) * slow,
             state: 'lane', turn: null, next: null, x: tmpPt.x, y: tmpPt.y, z: tmpPt.z, yaw: tmpPt.yaw, spin: 0, brake: 0, wait: 0, indicator: 0,
             accel: 1.6 + this.rnd() * 1.2, gapT: 1.1 + this.rnd() * 0.6, steer: 0,
-            stopped: 0, stuck: 0, held: false, latShift: 0, yawErr: 0, pass: 0, passOff: 0, passFor: 0, passYaw: 0, rev: 0, reversing: false, triedTurn: false,
+            stopped: 0, stuck: 0, held: false, leave: false, latShift: 0, yawErr: 0, pass: 0, passOff: 0, passFor: 0, passYaw: 0, rev: 0, reversing: false, triedTurn: false,
             leader: null, mayEnter: undefined, ghost: false, oppClear: false, tick: this.tick, wantOpt: null,
             // (round 20) what the last look decided, kept between looks; lane changes; the player's car and sirens
             acc: 0, gapLeft: 1e9, tier: 0, look: true, blockedNow: false, blockedBy: null, E: null, arm: -1, lanes: 1,
@@ -287,7 +287,7 @@ export class Traffic {
         for (let i = this.agents.length - 1; i >= 0; i--) {
             const a = this.agents[i];
             const d2 = (a.x - P.x) ** 2 + (a.z - P.z) ** 2;
-            let gone = (d2 > 400 * 400 || this.agents.length > want + 6) && d2 > 200 * 200;
+            let gone = a.leave || ((d2 > 400 * 400 || this.agents.length > want + 6) && d2 > 200 * 200);
             // hopelessly stuck, and nobody is looking: taken away (another will come)
             if (!gone && a.stuck > STUCK_GONE && !this.inSight(a.x, a.z, cam, camFwd)) { gone = true; this.counts.despawned++; }
             if (gone) { a.tick = -1; this.agents.splice(i, 1); }
@@ -660,6 +660,8 @@ export class Traffic {
     endOfEdge(a, E) {
         const s1 = a.s1;
         const nx = a.next || this.chooseNext(a);
+        // (round 22) the end of a one-way road with no way on (a freeway's carriageway cut off by the map's edge): the car has left the map
+        if (nx.edge === a.edge && nx.dir !== a.dir && a.edge.oneway) { a.leave = true; a.s = s1; return; }
         if (E.junction) {
             // (round 20) a car keeps its lane through a turn: the middle lane into the middle lane, the kerb lane into the
             // kerb lane. Two cars side by side at the line that both turned used to be sent into each other's lane and

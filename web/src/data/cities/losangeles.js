@@ -120,7 +120,8 @@ export default {
         { id: 'la_pantages', name: 'Pantages Theatre', lat: 34.10198, lon: -118.32578, build: 'pantages' },
         { id: 'la_stadium', name: 'Dodger Stadium', lat: 34.07334, lon: -118.24033, build: 'stadium', yaw: -0.454 },
         { id: 'la_union', name: 'Union Station', lat: 34.05600, lon: -118.23640, build: 'unionStation', yaw: -1.746 },
-        { id: 'la_stack', name: 'Four Level Interchange', lat: 34.06240, lon: -118.24894, build: 'stack' },
+        // (round 22: the Four Level Interchange is now the map's own roads, each level a road that can be driven: the
+        // scenery that stood for its upper levels is no longer built; its builder, `stack`, stays in world/cities/losangeles/landmarks.js)
         { id: 'la_river', name: 'Los Angeles River channel', lat: 34.04900, lon: -118.22870, build: 'riverChannel' },
         { id: 'la_helipad', name: 'Downtown Heliport', lat: 34.05270, lon: -118.25200, build: 'heliport' },
     ],

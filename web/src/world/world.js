@@ -144,6 +144,7 @@ export class World {
     }
     // (and as they are on the map, whatever the weather)
     baseWaterLevelAt(x, z) {
+        if (CITYMAP && this.plan.lowIdx) { const lw = this.plan.lowAt(x, z); if (lw === 1 || (lw === 2 && this.tubeDry)) return -1000; }      // (round 22: as waterLevelAt)
         const dx = x - LAKE.x, dz = z - LAKE.z;
         if (dx * dx + dz * dz < (LAKE.r + 20) ** 2) return LAKE.level;
         return 0;
@@ -230,6 +231,8 @@ export class World {
         if (P) pt = P.now();
         this.landmarks.update(dt, this.time, hour, this.sky.dusk);
         if (this.keysBridges) this.keysBridges.update(this.sky.night, camPos, Math.max(2500, quality.drawDistance * 4));
+        // (round 22, a city) down in a tunnel under the river: no water there for whatever asks (waterLevelAt), and the water's surface is not drawn
+        if (CITYMAP && this.plan.lowIdx) { const dry = camPos.y < -0.8 && this.plan.lowAt(camPos.x, camPos.z) === 2; if (dry !== !!this.tubeDry) { this.tubeDry = dry; if (this.water && this.water.mesh) this.water.mesh.visible = !dry; } }
         this.farCull.update(camPos, quality.drawDistance * 1.6, this.farKeep);
         this.lastCam.copy(camPos);
         this.rain.update(dt, this.time, camPos, this.weather, 1 - this.sky.night * 0.8);

@@ -8,7 +8,7 @@
 // there. Its legend is a row of switches, one per kind of place. Pointing at a place (or a
 // legend entry) shows a tooltip with its name and what it is (blip.label, blip.kind).
 
-import { POLICE_NAME, CITY_NAME } from '../data/cities/index.js';
+import { POLICE_NAME, CITY_NAME, CITYMAP } from '../data/cities/index.js';
 import { WORLD, ROAD_BY_ID, DISTRICTS, COUNTIES } from '../world/plan.js';
 
 const $ = (id) => document.getElementById(id);
@@ -150,12 +150,37 @@ export class Maps {
             ctx.lineWidth = cl === 4 ? 4.2 : cl === 5 ? 1.0 : Math.max(1.2, cls.width / sx * 0.8);
             ctx.beginPath();
             for (const e of plan.edges) {
-                if (e.cls !== cl) continue;
+                if (e.cls !== cl || e.fw || e.span || e.tube) continue;      // (round 22: a city's freeways, decks and tunnels are drawn after the streets, below)
                 const A = plan.nodes[e.a], B = plan.nodes[e.b];
                 const [x0, y0] = P(A.x, A.z), [x1, y1] = P(B.x, B.z);
                 ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
             }
             ctx.stroke();
+        }
+        // (round 22, a city) the roads on other levels, so that a deck and the street under it read as two roads: tunnels
+        // first, as a broken line; then the freeways on the ground and in cuttings; then everything that is carried, each
+        // with a dark edge, so that a deck is seen to pass over what lies under it
+        if (CITYMAP) {
+            const line = (pick, color, width, dash) => {
+                ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []);
+                ctx.beginPath();
+                for (const e of plan.edges) { if (!pick(e)) continue; const A = plan.nodes[e.a], B = plan.nodes[e.b]; const [x0, y0] = P(A.x, A.z), [x1, y1] = P(B.x, B.z); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); }
+                ctx.stroke(); ctx.setLineDash([]);
+            };
+            const wOf = (e) => (e.fw ? (e.ramp ? 1.6 : 3.0) : Math.max(1.2, ROAD_BY_ID[e.cls].width / sx * 0.8));
+            for (const wide of [false, true]) {
+                const pk = (f) => (e) => f(e) && (e.fw && !e.ramp) === wide;
+                line(pk((e) => e.tube), '#9aa3ad', wide ? 3.0 : 1.6, [5, 4]);
+                line(pk((e) => e.fw && !e.tube && !e.span), '#3a2c16', wide ? 4.4 : 2.8);
+                line(pk((e) => e.fw && !e.tube && !e.span), wide ? '#ffb347' : '#ffd08a', wide ? 3.0 : 1.6);
+            }
+            for (const wide of [false, true]) {
+                const pk = (e) => e.span && (!!e.fw && !e.ramp) === wide;
+                ctx.lineCap = 'butt';
+                for (const e of plan.edges) { if (!pk(e)) continue; const A = plan.nodes[e.a], B = plan.nodes[e.b]; const [x0, y0] = P(A.x, A.z), [x1, y1] = P(B.x, B.z), w = wOf(e); ctx.setLineDash([]); ctx.strokeStyle = '#2a2018'; ctx.lineWidth = w + 1.6; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+                ctx.lineCap = 'round';
+                for (const e of plan.edges) { if (!pk(e)) continue; const A = plan.nodes[e.a], B = plan.nodes[e.b]; const [x0, y0] = P(A.x, A.z), [x1, y1] = P(B.x, B.z); ctx.strokeStyle = e.fw ? (e.ramp ? '#ffd08a' : '#ffb347') : style[e.cls]; ctx.lineWidth = wOf(e); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+            }
         }
         // US-1 over the Keys (two lanes, but the way there): drawn as the highways are
         ctx.strokeStyle = style[4]; ctx.lineWidth = 3.4;
@@ -385,7 +410,7 @@ export class Maps {
             for (let pass = 0; pass < 2; pass++) {
                 ctx.beginPath();
                 for (const e of this.plan.edges) {
-                    if ((e.cls === 0) !== (pass === 1)) continue;
+                    if ((e.cls === 0) !== (pass === 1) || e.fw || e.tube) continue;      // (round 22: the freeways and tunnels keep the picture's own drawing)
                     const A = this.plan.nodes[e.a], B = this.plan.nodes[e.b];
                     if (Math.max(A.x, B.x) < x0 || Math.min(A.x, B.x) > x1 || Math.max(A.z, B.z) < z0 || Math.min(A.z, B.z) > z1) continue;
                     ctx.moveTo((A.x - this.view.cx) * s + W / 2, (A.z - this.view.cz) * s + H / 2);
