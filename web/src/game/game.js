@@ -95,6 +95,7 @@ import { installStory } from './story/index.js'; // WAVE C STORY: chapters after
 import { miniOff, MINI } from '../core/edition.js';
 import { installMiniEdge } from './miniedge.js';
 import { installCities } from './cities.js';
+import { installReport } from './report.js';
 import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
 import { animLod } from '../core/animlod.js';        // ROUND 16: animation level of detail by distance    // sbs-mini: the systems the Mini edition leaves out (core/edition.js)
 
@@ -387,6 +388,7 @@ export class Game {
         if (!MINI) installHdActivities(this);   // sbs-hd-activities: courier, street-racing ladder, job summaries, Performance tab and nitrous, rent and inspections (hdact/; not in Mini)
         if (!MINI) installAchieve(this);     // SBS r14 ACHIEVEMENTS: statistics, achievements, their screens (achieve.js; after everything it reads; not in Mini)
         installCities(this);                 // (round 21) the cities: the title screen's chooser, the Flights app, the flight points (cities.js)
+        installReport(this);                 // (round 22) Settings, Support: a report to copy or save for support (report.js)
         if (MINI) installMiniEdge(this);    // sbs-mini: the edge of the island's sea (miniedge.js)
         // (round 15, the Mini edition: no police helicopter, one fixed midday, the page marked for its CSS (no big map))
         if (MINI) { if (this.crimes && this.crimes.response) this.crimes.response.setHelicopter('off'); this.hour = 13; document.body.classList.add('mini');
@@ -1322,6 +1324,7 @@ export class Game {
         pt = P.lap('draw', pt);
         input.endFrame();
         if (this.settings.perfGraph || this.graph.shown) this.graph.frame(interval, P, playing);      // (round 20, F3: before perf clears the frame's parts)
+        if (playing && this.report) this.report.ring.push(interval);      // (round 22: the last minute's frame times for the support report)
         P.frame(interval, script, this.renderer, playing);
         this.fpsMeter(interval, playing);
         this.measure(dt, performance.now() - t0);

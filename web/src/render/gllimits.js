@@ -29,7 +29,12 @@ export function installGlLimits(renderer) {
         const part = (sh, name) => { const l = (g.getShaderInfoLog(sh) || '').trim(); return l ? `${name}: ${l.split('\n')[0]}` : ''; };
         const log = [(g.getProgramInfoLog(program) || '').trim().split('\n')[0], part(vs, 'vertex'), part(fs, 'fragment')].filter(Boolean).join(' | ') || 'no reason given';
         if (GL_LIMITS.failed.length < 40) GL_LIMITS.failed.push(log);
-        console.error(`A shader was refused by the graphics chip (${GL_LIMITS.renderer || 'unknown'}): ${log}`);
+        // (round 22: this line goes through boot.js's log of warnings and errors, so the support report carries it; where the
+        // console was replaced by something else the line is put there directly)
+        const line = `A shader was refused by the graphics chip (${GL_LIMITS.renderer || 'unknown'}): ${log}`;
+        const L = typeof window !== 'undefined' ? window.__NH_LOG : null, before = L ? L.total : 0;
+        console.error(line);
+        if (L && L.total === before) L.add('error', line);
         if (told) return;
         told = true;
         // (a few seconds on: the title screen or the game is up by then)

@@ -3,6 +3,32 @@
 (function () {
     'use strict';
     var shown = false;
+    // (round 22) The last 50 warnings and errors, kept from the first moment of the page for the support report
+    // (game/report.js): console.warn, console.error, page errors and unhandled rejections, each with the time since
+    // the page opened and how often the same line came. Kept in memory only; the report scrubs them before showing.
+    var LOG = window.__NH_LOG = { items: [], max: 50, total: 0 };
+    LOG.add = function (kind, text) {
+        try {
+            text = String(text).slice(0, 700);
+            LOG.total++;
+            var at = Math.round(performance.now()) / 1000;
+            for (var i = LOG.items.length - 1; i >= 0; i--) { var it = LOG.items[i]; if (it.kind === kind && it.text === text) { it.n++; it.last = at; return; } }
+            LOG.items.push({ kind: kind, text: text, at: at, last: at, n: 1 });
+            if (LOG.items.length > LOG.max) LOG.items.shift();
+        } catch (e) { /* never in the way */ }
+    };
+    ['warn', 'error'].forEach(function (k) {
+        var orig = console[k];
+        if (typeof orig !== 'function') return;
+        console[k] = function () {
+            try {
+                var out = [];
+                for (var i = 0; i < arguments.length; i++) { var a = arguments[i]; out.push(a && a.stack ? String(a.stack) : (a && typeof a === 'object' ? (function () { try { return JSON.stringify(a).slice(0, 240); } catch (e) { return String(a); } })() : String(a))); }
+                LOG.add(k, out.join(' '));
+            } catch (e) { /* never in the way */ }
+            return orig.apply(console, arguments);
+        };
+    });
     function show(title, text, detail) {
         try {
             var box = document.getElementById('fatal');
@@ -32,6 +58,7 @@
     window.addEventListener('error', function (ev) {
         var err = ev.error;
         var detail = (err && err.stack) ? err.stack : (ev.message + ' (' + (ev.filename || 'page') + ':' + ev.lineno + ')');
+        LOG.add('page error', detail);
         if (!window.__NH_started && !shown) {
             shown = true;
             show('SBS - Sandbox Simulator could not start', 'Something went wrong while the game was starting. Try reloading the page; if it happens again, try another browser (Chrome, Edge, Firefox or Safari).', detail);
@@ -42,6 +69,7 @@
     window.addEventListener('unhandledrejection', function (ev) {
         var r = ev.reason;
         var detail = (r && r.stack) ? r.stack : String(r);
+        LOG.add('unhandled rejection', detail);
         if (!window.__NH_started && !shown) {
             shown = true;
             show('SBS - Sandbox Simulator could not start', 'Something went wrong while the game was starting. Try reloading the page.', detail);
