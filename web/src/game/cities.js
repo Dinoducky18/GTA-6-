@@ -21,6 +21,7 @@ import { MINI } from '../core/edition.js';
 import { AIRPORT, AIRPORTS, RUNWAY, DISTRICTS } from '../world/plan.js';
 import { VEHICLE_SPAWNS, addVehicleSpawns } from './airsea/spawns.js';
 import { toGame } from '../world/miami/consts.js';
+import { CITY_RUNTIME } from '../world/cities/runtime.js';
 
 const PLANE = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.500-1 3.500 1v-1.500L13 19v-5.500z"/></svg>';
 const canPlay = (c) => !!c && (c.native || (c.ready && cityCarried(c.id)));
@@ -179,6 +180,8 @@ export function installCities(game) {
     c.hookPhone();
     try { c.findPoints(); } catch (e) { console.warn('flight points:', e && e.message); }
     game.systems.push(c);
+    // (a city's own running pieces: world/cities/runtime.js; what install returns is updated each frame)
+    if (CITYMAP && CITY_RUNTIME && CITY_RUNTIME.install) { try { const s = CITY_RUNTIME.install(game); if (s) game.systems.push(s); } catch (e) { console.warn('city install:', e && e.message); } }
     return c;
 }
 export { CITY, CITY_DEF, hasSave };

@@ -19,7 +19,7 @@
 
 import { parseMiami } from './format.js';
 import { miamiBytes } from './data.js';
-import { MIAMI, MIAMI_DISTRICTS, MIAMI_D0, KEYS_Z1, inMiami } from './consts.js';
+import { MIAMI, MIAMI_DISTRICTS, MIAMI_D0, KEYS_Z1, inMiami, toGame } from './consts.js';
 import { CITYMAP, CITY_DEF } from '../../data/cities/index.js';
 import { fbm2 } from '../../core/rng.js';
 
@@ -56,6 +56,22 @@ export class MiamiRegion {
         for (let k = 0; k < this.dist.length; k++) { const v = data.dist.a[k]; this.dist[k] = v === 255 || !isLand(L.a[k]) ? 255 : map[v]; }
         this.sdfBuild();
         this.edgeIds = null;
+        // (a city) ground made level for a landmark: data/cities/<id>.js landmarks[] with `flat: <radius in metres>` (and `flatEdge`,
+        // the width of the slope back to the natural ground, 60 m; `dig`: a basin that deep inside it, for a lake's bed)
+        this.flats = null;
+        if (CITYMAP) { const F = (CITY_DEF.landmarks || []).filter((l) => l.flat > 0).map((l) => { const [x, z] = toGame(l.lat, l.lon); return { x, z, r: l.flat, m: l.flatEdge || 60, dig: l.dig || 0, h: null }; }); if (F.length) this.flats = F; }
+    }
+    // the height h of the ground at (x, z) with the city's level places laid in (raw: the natural height at a point)
+    level(x, z, h, raw) {
+        const F = this.flats;
+        for (let i = 0; i < F.length; i++) {
+            const f = F[i], dx = x - f.x, dz = z - f.z, d2 = dx * dx + dz * dz, R = f.r + f.m;
+            if (d2 >= R * R) continue;
+            if (f.h === null) f.h = raw(f.x, f.z);
+            const d = Math.sqrt(d2);
+            h += (f.h - (f.dig ? f.dig * sstep(f.r, f.r - 12, d) : 0) - h) * sstep(R, f.r, d);
+        }
+        return h;
     }
 
     // ------------------------------------------------------------------ land and water
@@ -188,7 +204,7 @@ export class MiamiRegion {
         if (dx === 0 && dz === 0) return -1;
         return dx >= dz ? (x < this.x0 ? 3 : 1) : (z < this.z0 ? 0 : 2);
     }
-    applyCity(plan, WORLD, HM_NX, HM_NZ, D, beltIds, seed) {
+    applyCity(plan, WORLD, HM_NX, HM_NZ, D, beltIds, seed, beltParts) {
         const hm = plan.hm, cell = WORLD.cell;
         const X0 = this.x0, Z0 = this.z0, X1 = X0 + this.w, Z1 = Z0 + this.h;
         const B = CITY_DEF.belt || {}, depth = B.depth || 1800;
@@ -202,6 +218,12 @@ export class MiamiRegion {
             return o;
         };
         const o = [0, 0, 0];
+        // (a city whose belt's sides have depths of their own, or `roll`: how far it is to where the belt ends on the
+        // nearest side stands for "how far out" in the rim; the land rolls more. Every other city: as it was)
+        const sideDepth = ['n', 'e', 's', 'w'].map((k) => (B[k] && B[k].depth) || depth);
+        const shaped = sideDepth.some((v) => v !== depth), ROLL = B.roll || 1;
+        const rimAt = shaped ? (x, z, d) => { const left = Math.min(x - (X0 - sideDepth[3]), X1 + sideDepth[1] - x, z - (Z0 - sideDepth[0]), Z1 + sideDepth[2] - z); return sstep(depth * 0.22, -60, left) * sstep(0, 200, d); }
+            : (x, z, d) => sstep(depth * 0.78, depth + 60, d);
         // the height of the belt at a point outside the rectangle
         const beltH = this.beltHeight = (x, z) => {
             edge(x, z, o);
@@ -209,16 +231,21 @@ export class MiamiRegion {
             const h0 = this.heightAt(o[0], o[1]);
             if (s < 0) return h0;                               // the water goes on
             const land = sstep(0, 40, s);                       // (the bank keeps its slope)
-            const roll = (2.5 + 4 * (0.5 + 0.5 * fbm2(x / 620, z / 620, 3, seed + 311))) * sstep(120, 800, d);
+            const roll = (2.5 + 4 * (0.5 + 0.5 * fbm2(x / 620, z / 620, 3, seed + 311))) * sstep(120, 800, d) * ROLL;
             const rr = 1 - Math.abs(fbm2(x / 430, z / 430, 4, seed + 313));
-            const rim = (RIMK[this.beltSide(x, z)] || 0) * sstep(depth * 0.78, depth + 60, d) * (0.45 + 0.55 * rr * rr);      // (on the rectangle's own line: no side, no rim)
+            const rim = (RIMK[this.beltSide(x, z)] || 0) * rimAt(x, z, d) * (0.45 + 0.55 * rr * rr);      // (on the rectangle's own line: no side, no rim)
             return h0 + (roll + rim) * land;
         };
+        // (a side with several districts: the nearest of their seeds)
+        const partAt = (side, x, z) => { const P = beltParts && beltParts[side]; if (!P) return beltIds[side]; let b = P[0].id, bd = Infinity; for (const p of P) { const q = (p.x - x) ** 2 + (p.z - z) ** 2; if (q < bd) { bd = q; b = p.id; } } return b; };
+        const rawAt = (x, z) => (x > X0 && x < X1 && z > Z0 && z < Z1 ? this.heightAt(x, z) : beltH(x, z));
         for (let j = 0; j < HM_NZ; j++) {
             const z = WORLD.z0 + j * cell, row = j * HM_NX, inZ = z > Z0 && z < Z1;
             for (let i = 0; i < HM_NX; i++) {
                 const x = WORLD.x0 + i * cell;
-                hm[row + i] = inZ && x > X0 && x < X1 ? this.heightAt(x, z) : beltH(x, z);
+                let v = inZ && x > X0 && x < X1 ? this.heightAt(x, z) : beltH(x, z);
+                if (this.flats) v = this.level(x, z, v, rawAt);
+                hm[row + i] = v;
             }
         }
         // the districts and metres inland (16 m cells)
@@ -235,7 +262,7 @@ export class MiamiRegion {
                     edge(x, z, o);
                     const s = this.sdf(o[0] - X0, o[1] - Z0), side = this.beltSide(x, z);
                     plan.smap[k] = s;
-                    plan.dmap[k] = s < 4 || beltIds[side] < 0 ? D.SEA : beltIds[side];
+                    plan.dmap[k] = s < 4 || beltIds[side] < 0 ? D.SEA : partAt(side, x, z);
                     // (a side with no belt district: the map's own district carried out a little, then nothing)
                     if (s >= 4 && beltIds[side] < 0) { const d = this.districtAt(o[0], o[1]); plan.dmap[k] = d === 255 || o[2] > 60 ? D.SEA : d; }
                 }
