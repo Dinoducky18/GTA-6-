@@ -10,7 +10,7 @@
 // (audio/deck.js). Watching the game is a scan four times a second over a few numbers; no
 // strings are made unless something is said.
 
-import { SITUATIONS, PLAYERS } from './dialogue.js';
+import { SITUATIONS, PLAYERS, textOf, fill } from './dialogue.js';
 import { momentOf } from './dialogue_ctx.js';
 
 const LANDMARKS = { tower: 'the tower', clock: 'the clock tower', wheel: 'the big wheel', coaster: 'the coaster', stacks: 'the container stacks', sign: 'the hillside sign', control: 'the control tower', screen: 'the big screen', lookout: 'the fire lookout' };
@@ -75,6 +75,22 @@ export class CharVoice {
         return true;
     }
 
+    // Round 22: where the neural voices run (audio/neuralvoice), the remarks of the one who is played are made ahead,
+    // a piece at a time in the background, so that each is there the moment it is wanted (a remark that is not made
+    // yet is said by the present voice). Asked once for each character played; lines kept from an earlier start are
+    // not made again.
+    warmVoice() {
+        const g = this.game, sp = this.speech, D = g.dialogue;
+        if (!sp || !sp.nvReady || !sp.nvReady() || !D || !D.table) return;
+        const who = this.name, lines = [];
+        for (const sit of Object.keys(SITUATIONS)) {
+            const list = D.table[`char.${who}.${sit}`];
+            if (list) for (const l of list) { const t = textOf(l); if (t && !/\{/.test(t)) lines.push(fill(t)); }
+        }
+        const c = g.roster && g.roster.chars[g.who], female = c && c.def && c.def.look ? !!c.def.look.female : who === 'Mara' || who === 'Lena';
+        if (sp.nvWarm(lines, { who, female })) this.warmFor = g.who;
+    }
+
     update(dt, game) {
         this.t += dt;
         if (game.state !== 'playing') return;
@@ -83,6 +99,7 @@ export class CharVoice {
         if (this.scanT > 0) return;
         this.scanT = 0.25;
         const g = game, W = g.weapons, pv = this.prev;
+        if (this.warmFor !== g.who) this.warmVoice();
         if (!W) return;
         // hurt, and weak
         const hp = W.health;

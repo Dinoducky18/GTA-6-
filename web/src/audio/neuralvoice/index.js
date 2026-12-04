@@ -27,7 +27,7 @@ const NV_MEM_MAX = 32 * 1048576, NV_DISK_MAX = 48 * 1048576, NV_QUEUE_MAX = 10;
 const NV_SLOW_RTF = 1.15;          // a line that takes longer to make than this times its length: too slow
 
 export const NV = {
-    state: 'off', reason: '', base: '', model: '', threads: 0, initMs: 0, cache: '',
+    state: 'idle', reason: '', base: '', model: '', threads: 0, initMs: 0, cache: '',      // state: idle (not started) | loading | ready | off | failed
     stats: { requests: 0, made: 0, memHits: 0, diskHits: 0, dropped: 0, errors: 0, played: 0, fellBack: 0, madeMs: 0, madeSecs: 0, lastMs: 0, lastSecs: 0, memBytes: 0, diskBytes: 0 },
 };
 const nvTest = () => { try { return (typeof window !== 'undefined' && (window.__NH_NV_TEST || JSON.parse(window.localStorage.getItem('sbs.nvTest') || 'null'))) || {}; } catch (e) { return {}; } };
@@ -114,6 +114,11 @@ export class NeuralVoice {
     }
     get settings() { return this.getSettings() || {}; }
     get ready() { return NV.state === 'ready' && this.settings.neuralVoice !== 'off'; }
+    get loading() { return NV.state === 'loading'; }
+    // nothing being made, nothing waiting
+    get idle() { return !this.busy && !this.jobs.length; }
+    // is this piece made already (in memory, being made, or kept from an earlier start)?
+    known(text, voice) { const key = `${voice.id}|${text}`; return this.lines.has(key) || !!(this.disk && this.disk.index.has(key)); }
 
     // Find the files and start the worker (once; called when the game first plays). Never throws: on any failure the
     // state says why and the present voices carry on.

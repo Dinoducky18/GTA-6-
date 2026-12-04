@@ -157,6 +157,10 @@ const voicesDir = path.resolve(process.env.NH_VOICES || path.join(path.dirname(h
 const haveVoices = fs.existsSync(path.join(voicesDir, 'nv.json')) && fs.existsSync(path.join(voicesDir, 'nv-model.onnx'));
 const MIME = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.html': 'text/html; charset=utf-8' };
 let serveVoices = false;
+// The page is served with the desktop app's own Content Security Policy (desktop/main.js gameCsp, as it is when
+// running from source): no 'unsafe-eval' in the page, WebAssembly allowed, workers from the page's own address. The
+// files beside the page come without a policy, as the app serves them.
+const DESKTOP_CSP = ["default-src 'self'", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:", "worker-src 'self' blob:", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' data: blob: https:", "font-src 'self' data:", "connect-src 'self' data: blob:", "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"].join('; ');
 const requests = [];
 const server = http.createServer((req, res) => {
     const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -165,7 +169,7 @@ const server = http.createServer((req, res) => {
     else if (u.startsWith('/voices/') && serveVoices) { file = path.normalize(path.join(voicesDir, u.slice(8))); if (!file.startsWith(voicesDir + path.sep)) file = null; }
     requests.push(u);
     if (!file || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
-    res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'content-length': fs.statSync(file).size });
+    res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'content-length': fs.statSync(file).size, ...(file === html ? { 'content-security-policy': DESKTOP_CSP } : {}) });
     fs.createReadStream(file).pipe(res);
 });
 await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
@@ -183,7 +187,9 @@ async function open() {
     await page.waitForFunction(() => window.__NH_started && window.__NH_soundtest && window.__NH_soundtest.audio && window.__NH_soundtest.audio.ok, null, { timeout: 120000, polling: 100 });
     // (the page's own thread: the longest gap between two frames from now on)
     await page.evaluate(() => {
-        const W = window; W.__gap = 0; let last = performance.now();
+        const W = window; W.__gap = 0; W.__task = 0; let last = performance.now();
+        // (the longest piece of work on the page's own thread, as the browser itself reports it)
+        try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.duration > W.__task) W.__task = e.duration; }).observe({ entryTypes: ['longtask'] }); } catch (e) { /* not in this browser */ }
         const tick = () => { const n = performance.now(); if (n - last > W.__gap) W.__gap = n - last; last = n; requestAnimationFrame(tick); };
         requestAnimationFrame(tick);
         const sp = W.__NH_soundtest.audio.speech;
@@ -238,7 +244,13 @@ async function open() {
     });
     return page;
 }
-const waitNv = (page, states) => page.waitForFunction((st) => window.__NH_NV && st.includes(window.__NH_NV.state), states, { timeout: 180000, polling: 100 });
+// (wait until the neural voices have started or given up, let the page settle, then count frames and tasks from here:
+// what is measured is the page while lines are said, not its own start)
+const waitNv = async (page, states) => {
+    await page.waitForFunction((st) => window.__NH_NV && st.includes(window.__NH_NV.state), states, { timeout: 180000, polling: 100 });
+    await page.waitForTimeout(800);
+    await page.evaluate(() => { window.__gap = 0; window.__task = 0; });
+};
 let code = 0;
 try {
     // ---- 2. no voices folder: the present voices, no error
@@ -252,6 +264,7 @@ try {
     check(await page.evaluate(() => window.__NH_soundtest.audio.speech.mouthAt() === 0), 'mouthAt() is 0 when nobody speaks');
     check(fb.mouth > 0.2 && fb.real === false, `the present voices move the mouth with the stand-in (${fb.mouth.toFixed(2)})`);
     log(`no voices folder: ${off.state} (${off.reason}); the line was said by the present voices (${fb.how}) ${fb.firstMs} ms after it was asked for`);
+    const gap0 = await page.evaluate(() => window.__gap), task0 = await page.evaluate(() => window.__task);
     await page.close();
 
     // ---- 3. with the voices folder
@@ -310,11 +323,24 @@ try {
             check(['neural', 'murmur', 'spoken'].includes(r.how) && r.firstMs < 800, `a townsperson's line: ${r.how} after ${r.firstMs} ms`);
         }
         log('townsfolk, new lines, asked for 0.25 s ahead as the game does (then 0.3 s of waiting at most, then the present voice):\n    ' + peds.join('\n    '));
+        // lines made ahead (the played character's remarks, game/charvoice.js): there at once when wanted
+        const AHEAD = ['One fare, one tip. Good day.', 'Mirror, signal, gone.'];
+        const w = await page.evaluate(async (texts) => {
+            const sp = window.__NH_soundtest.audio.speech, N = window.__NH_NV, before = N.stats.made, t0 = performance.now();
+            const ok = sp.nvWarm(texts, { who: 'Dez', female: false });
+            while (sp.warm && performance.now() - t0 < 30000) await new Promise((r) => setTimeout(r, 100));
+            while (!sp.nv.idle && performance.now() - t0 < 30000) await new Promise((r) => setTimeout(r, 100));
+            return { ok, made: N.stats.made - before, ms: Math.round(performance.now() - t0) };
+        }, AHEAD);
+        check(w.ok && w.made === 2, `made ahead: ${JSON.stringify(w)}`);
+        const wa = await page.evaluate((t) => window.__say(t, { kind: 'char', who: 'Dez', female: false, emo: 'calm' }), AHEAD[0]);
+        check(wa.how === 'neural' && wa.first.from === 'memory' && wa.firstMs < 300 && wa.voice.a >= 6, `a line made ahead: ${wa.how} from ${wa.first && wa.first.from}, first sound after ${wa.firstMs} ms`);
+        log(`lines made ahead (2 lines in ${w.ms} ms, in the background): when wanted, first sound ${wa.firstMs} ms after the line was asked for`);
         const st = await page.evaluate(() => window.__nv());
         check(st.stats.memHits >= 3 && st.stats.made >= 4 && st.stats.errors === 0, `cache: ${JSON.stringify(st.stats)}`);
         // (the kept lines are written a moment after they are made)
         await page.waitForFunction(() => window.__NH_NV.stats.diskBytes > 100000, null, { timeout: 20000, polling: 100 }).catch(() => {});
-        const gap1 = await page.evaluate(() => window.__gap);
+        const gap1 = await page.evaluate(() => window.__gap), task1 = await page.evaluate(() => window.__task);
         await page.close();
         // after a reload: from the kept lines (IndexedDB)
         page = await open();
@@ -326,9 +352,10 @@ try {
         // switched off in Settings: the present voices
         const offNow = await page.evaluate((t) => { window.__NH_soundtest.audio.settings.neuralVoice = 'off'; return window.__say(t, { kind: 'story', who: 'Mara', female: true }); }, SHORT);
         check(['spoken', 'murmur'].includes(offNow.how), `switched off in Settings the line is said by ${offNow.how}`);
-        const gap2 = await page.evaluate(() => window.__gap);
-        check(Math.max(gap1, gap2) < 250, `the page's own thread: longest gap between frames ${Math.max(gap1, gap2).toFixed(0)} ms`);
-        log(`the page's own thread while lines were made: longest gap between two frames ${Math.max(gap1, gap2).toFixed(0)} ms`);
+        const gap2 = await page.evaluate(() => window.__gap), task2 = await page.evaluate(() => window.__task);
+        check(Math.max(task1, task2) < Math.max(120, task0 * 1.5), `the page's own thread: longest task ${Math.max(task1, task2).toFixed(0)} ms (without the neural voices ${task0.toFixed(0)} ms)`);
+        check(Math.max(gap1, gap2) < Math.max(250, gap0 * 1.5), `the page's own thread: longest gap between frames ${Math.max(gap1, gap2).toFixed(0)} ms`);
+        log(`the page's own thread while lines were made: longest gap between two frames ${Math.max(gap1, gap2).toFixed(0)} ms (the same page without the neural voices: ${gap0.toFixed(0)} ms); longest task on that thread ${Math.max(task1, task2).toFixed(0)} ms (without: ${task0.toFixed(0)} ms)`);
         const made = st.stats;
         log(`made ${made.made} pieces: ${Math.round(made.madeMs)} ms for ${made.madeSecs.toFixed(1)} s of sound = ${(made.madeMs / 10 / made.madeSecs).toFixed(0)} % of its length (this machine: 4 processor cores, no graphics card, one thread)`);
         await page.close();
