@@ -19,7 +19,7 @@
 
 import { parseMiami } from './format.js';
 import { miamiBytes } from './data.js';
-import { MIAMI, MIAMI_DISTRICTS, MIAMI_D0, KEYS_Z1, inMiami } from './consts.js';
+import { MIAMI, MIAMI_DISTRICTS, MIAMI_D0, KEYS_Z1, inMiami, toGame } from './consts.js';
 import { CITYMAP, CITY_DEF } from '../../data/cities/index.js';
 import { fbm2 } from '../../core/rng.js';
 
@@ -56,6 +56,22 @@ export class MiamiRegion {
         for (let k = 0; k < this.dist.length; k++) { const v = data.dist.a[k]; this.dist[k] = v === 255 || !isLand(L.a[k]) ? 255 : map[v]; }
         this.sdfBuild();
         this.edgeIds = null;
+        // (a city) ground made level for a landmark: data/cities/<id>.js landmarks[] with `flat: <radius in metres>` (and `flatEdge`,
+        // the width of the slope back to the natural ground, 60 m; `dig`: a basin that deep inside it, for a lake's bed)
+        this.flats = null;
+        if (CITYMAP) { const F = (CITY_DEF.landmarks || []).filter((l) => l.flat > 0).map((l) => { const [x, z] = toGame(l.lat, l.lon); return { x, z, r: l.flat, m: l.flatEdge || 60, dig: l.dig || 0, h: null }; }); if (F.length) this.flats = F; }
+    }
+    // the height h of the ground at (x, z) with the city's level places laid in (raw: the natural height at a point)
+    level(x, z, h, raw) {
+        const F = this.flats;
+        for (let i = 0; i < F.length; i++) {
+            const f = F[i], dx = x - f.x, dz = z - f.z, d2 = dx * dx + dz * dz, R = f.r + f.m;
+            if (d2 >= R * R) continue;
+            if (f.h === null) f.h = raw(f.x, f.z);
+            const d = Math.sqrt(d2);
+            h += (f.h - (f.dig ? f.dig * sstep(f.r, f.r - 12, d) : 0) - h) * sstep(R, f.r, d);
+        }
+        return h;
     }
 
     // ------------------------------------------------------------------ land and water
@@ -220,11 +236,14 @@ export class MiamiRegion {
         };
         // (a side with several districts: the nearest of their seeds)
         const partAt = (side, x, z) => { const P = beltParts && beltParts[side]; if (!P) return beltIds[side]; let b = P[0].id, bd = Infinity; for (const p of P) { const q = (p.x - x) ** 2 + (p.z - z) ** 2; if (q < bd) { bd = q; b = p.id; } } return b; };
+        const rawAt = (x, z) => (x > X0 && x < X1 && z > Z0 && z < Z1 ? this.heightAt(x, z) : beltH(x, z));
         for (let j = 0; j < HM_NZ; j++) {
             const z = WORLD.z0 + j * cell, row = j * HM_NX, inZ = z > Z0 && z < Z1;
             for (let i = 0; i < HM_NX; i++) {
                 const x = WORLD.x0 + i * cell;
-                hm[row + i] = inZ && x > X0 && x < X1 ? this.heightAt(x, z) : beltH(x, z);
+                let v = inZ && x > X0 && x < X1 ? this.heightAt(x, z) : beltH(x, z);
+                if (this.flats) v = this.level(x, z, v, rawAt);
+                hm[row + i] = v;
             }
         }
         // the districts and metres inland (16 m cells)
