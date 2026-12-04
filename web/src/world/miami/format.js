@@ -37,7 +37,7 @@ export function parseMiami(u8) {
             out.nodes = { n, x, z, f };
         } else if (tag === 'REDG') {
             const n = u32();
-            // fl: bits 0-1 one way (1 a to b, 2 b to a), 2 bridge, 3 causeway, 4 east-west (the road leaves a to the east; else to the south), 5 (a city's data) a tunnel under water, driven as a crossing
+            // fl: bits 0-1 one way (1 a to b, 2 b to a), 2 bridge, 3 causeway, 4 east-west (the road leaves a to the east; else to the south), 5 (a city's data) a tunnel, 6 (round 22) a freeway's carriageway or ramp, 7 (round 22) carried: a deck, or a road over a cutting
             const a = new Int32Array(n), b = new Int32Array(n), cls = new Uint8Array(n), lanes = new Uint8Array(n), fl = new Uint8Array(n), name = new Uint16Array(n);
             for (let i = 0; i < n; i++) { a[i] = vu(); b[i] = vu(); cls[i] = u8r(); lanes[i] = u8r(); fl[i] = u8r(); name[i] = u16(); }
             out.edges = { n, a, b, cls, lanes, fl, name };
@@ -56,6 +56,11 @@ export function parseMiami(u8) {
             const W = u16(), H = u16(), cell = u16(), a = new Int16Array(W * H);
             let v = 0; for (let i = 0; i < W * H; i++) { const d = vu(); v += (d & 1) ? -((d + 1) >> 1) : (d >> 1); a[i] = v; }
             out.hght = { W, H, cell, a };
+        } else if (tag === 'RLFT') {
+            // (round 22, a city's data) the lift of road points: metres above (a deck) or below (a cutting, a tunnel) the ground
+            const n = u32(), lift = new Float32Array(out.nodes.n);
+            let k = 0; for (let i = 0; i < n; i++) { k += vu(); lift[k] = i16() / 10; }
+            out.lift = lift;
         } else if (tag === 'FEAT') {
             const n = u32(), list = [];
             for (let i = 0; i < n; i++) { const t = u8r(); list.push({ t, x: u16() / Q, z: u16() / Q }); }

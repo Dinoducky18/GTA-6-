@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { part, merge, box, cyl, hintedMaterial } from '../../core/geom.js';
 import { BRIDGES, OLD_BRIDGE_OFFSET, KEYS, centreZ } from './keysplan.js';
 import { CITYMAP } from '../../core/city.js';
+import { CityDecks } from './citydecks.js';
 
 const CONCRETE = 0xc9c5bb, BEAM = 0xb4b0a6, PIER = 0xaaa69c, OLD = 0x9c8f80, RUST = 0x7a4a32;
 const MAT = [0, 0.85, 0, 0];
@@ -25,6 +26,19 @@ export class KeysBridges {
         this.far = null;
         this.mat = hintedMaterial();
         this.stats = { pieces: 0, verts: 0, colliders: 0, edges: 0 };
+        // (round 22) a city of the registry: its decks, cuttings and tunnels by the general builder (world/keys/citydecks.js)
+        if (CITYMAP) {
+            this.city = new CityDecks(this, plan, colliders);
+            this.stats.edges = this.city.stats.edges; this.stats.colliders = this.city.stats.colliders;
+            if (this.city.farGeom) {
+                this.far = new THREE.Mesh(this.city.farGeom, this.mat);
+                this.far.name = 'keys-bridges-far'; this.far.receiveShadow = false; this.far.castShadow = false;
+                this.stats.farVerts = this.city.farGeom.attributes.position.count;
+                scene.add(this.far);
+            }
+            scene.add(this.group);
+            return;
+        }
         const edges = plan.bridgeEdges || [];
         if (!edges.length) return;
         this.stats.edges = edges.length;
@@ -128,6 +142,7 @@ export class KeysBridges {
     // every bridge (the city's views pay nothing for it)
     update(night, camPos, reach) {
         this.mat.userData.uNight.value = night;
+        if (this.city) { if (camPos) this.city.update(camPos); return; }
         if (this.far && camPos) {
             let near = false;
             for (const m of this.group.children) { const c = m.geometry.boundingSphere; if (c && (c.center.x - camPos.x) ** 2 + (c.center.z - camPos.z) ** 2 < (reach + c.radius) ** 2) { near = true; break; } }

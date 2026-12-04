@@ -1361,7 +1361,9 @@ export class Plan {
     indexBridges() {
         const B = 64, idx = new Map(), chunks = new Set();
         this.bridgeEdges = this.edges.filter((e) => e.bridge);
-        for (const e of this.bridgeEdges) {
+        // (round 22) and the lids of a city's tunnels: the ground over a tunnel is its lid
+        const decks = CITYMAP ? this.edges.filter((e) => e.bridge || e.tube) : this.bridgeEdges;
+        for (const e of decks) {
             const A = this.nodes[e.a], Bn = this.nodes[e.b];
             for (let t = 0; t <= e.len + 1; t += 16) {
                 const u = Math.min(1, t / e.len), x = lerp(A.x, Bn.x, u), z = lerp(A.z, Bn.z, u);
@@ -1376,24 +1378,57 @@ export class Plan {
         this.bridgeIdx = idx; this.bridgeChunks = chunks;
     }
     // The deck of a bridge under (x, z): its height, or -Infinity where there is none.
-    deckAt(x, z) {
+    // (round 22: with y, the highest deck that is not more than 1.2 m above y, so that decks one over another, and a
+    // tunnel's floor under its lid, are each ground for what stands on them)
+    deckAt(x, z, y = 1e9) {
         if ((!CITYMAP && z < KP.KEYS.zone.z0) || !this.bridgeIdx) return -Infinity;
         const l = this.bridgeIdx.get((Math.floor(z / 64) + 4096) * 8192 + Math.floor(x / 64) + 4096);
         if (!l) return -Infinity;
-        let y = -Infinity;
+        let best = -Infinity;
         for (let k = 0; k < l.length; k++) {
             const e = l[k], A = this.nodes[e.a], Bn = this.nodes[e.b];
             const ex = Bn.x - A.x, ez = Bn.z - A.z;
             const t = ((x - A.x) * ex + (z - A.z) * ez) / (ex * ex + ez * ez);
             if (t < -0.02 || t > 1.02) continue;
-            const ox = x - A.x - ex * t, oz = z - A.z - ez * t;
+            // (round 22: a freeway's paved strip lies e.off metres to the right of its line)
+            const sx = e.off ? -ez / e.len * e.off : 0, sz = e.off ? ex / e.len * e.off : 0;
+            const ox = x - A.x - sx - ex * t, oz = z - A.z - sz - ez * t;
             // the deck is 11 m wide (the two lanes, the shoulders and the parapets) (round 21: a city's, as wide as its road)
-            const hw = e.deckW ? e.deckW / 2 + 0.1 : 5.6;
+            const hw = e.tube ? this.tubeHalf(e) + (e.cut ? 5.8 : 1.2) : e.deckW ? e.deckW / 2 + 0.1 : 5.6;
             if (ox * ox + oz * oz > hw * hw) continue;
-            const h = this.edgeHeight(e, clamp(t, 0, 1));
-            if (h > y) y = h;
+            const tc = clamp(t, 0, 1), h = e.tube ? this.lidTop(e, tc) : this.edgeHeight(e, tc);
+            if (h > best && h < y + 1.2) best = h;
         }
-        return y;
+        return best;
+    }
+    // (round 22) A tunnel: half the width of its floor, and the top of its lid at t (the natural ground over it, the
+    // river's bed under the water; never less than 5.8 m above the road)
+    tubeHalf(e) { return e.fw ? e.hw + 0.9 : ROAD_BY_ID[e.cls].width / 2 + ROAD_BY_ID[e.cls].walk + 0.9; }
+    lidTop(e, t) {
+        const A = this.nodes[e.a], B = this.nodes[e.b];
+        const g = (A.gy ?? A.y) + ((B.gy ?? B.y) - (A.gy ?? A.y)) * t;
+        return Math.max(g, this.edgeHeight(e, t) + 5.8);
+    }
+    // Is (x, z) in a cutting or a tunnel of a city (where the ground was dug below what it was)? 0 no, 1 on land (never
+    // any water there), 2 under the water (a tunnel under the river)
+    lowAt(x, z) {
+        if (!this.lowIdx) return 0;
+        const l = this.lowIdx.get((Math.floor(z / 64) + 4096) * 8192 + Math.floor(x / 64) + 4096);
+        if (!l) return 0;
+        let r = 0;
+        for (let k = 0; k < l.length; k++) {
+            const e = l[k], A = this.nodes[e.a], Bn = this.nodes[e.b];
+            const ex = Bn.x - A.x, ez = Bn.z - A.z;
+            const t = ((x - A.x) * ex + (z - A.z) * ez) / (ex * ex + ez * ez);
+            if (t < -0.1 || t > 1.1) continue;
+            const sx = e.off ? -ez / e.len * e.off : 0, sz = e.off ? ex / e.len * e.off : 0;
+            const ox = x - A.x - sx - ex * t, oz = z - A.z - sz - ez * t, hw = this.tubeHalf(e) + 9;
+            if (ox * ox + oz * oz > hw * hw) continue;
+            const tc = clamp(t, 0, 1), g = (A.gy ?? A.y) + ((Bn.gy ?? Bn.y) - (A.gy ?? A.y)) * tc;
+            if (g > 0.4) return 1;
+            r = 2;
+        }
+        return r;
     }
     // Is there a bridge in the 200 m chunk (ci, cj)?
     bridgeInChunk(ci, cj) { return !!this.bridgeChunks && this.bridgeChunks.has((cj + 512) * 1024 + ci + 512); }
@@ -1417,20 +1452,29 @@ export class Plan {
         const cell = WORLD.cell;
         // Along every edge the ground is brought to the road's height: fully within `core`
         // metres of the centre line, fading out over `margin` more.
+        // (round 22, a city) a carried road leaves the ground alone; a cutting or a tunnel is dug after everything else
+        // (pass 1), narrow and steep-sided, so that no street beside it is undermined and none fills it in again. What
+        // the ground was before is kept (lowCells, lowWas: the water's map of the ground is drawn from it, so that no
+        // water stands in a cutting; world/water.js)
+        const lowC = [], lowH = [];
+        for (let pass = 0; pass < (CITYMAP ? 2 : 1); pass++) {
+        if (pass === 1) this.carveNodes();
         for (const e of this.edges) {
+            if (CITYMAP && (e.span || !!e.cut !== (pass === 1))) continue;
             const A = this.nodes[e.a], B = this.nodes[e.b];
             const cls = ROAD_BY_ID[e.cls];
-            const core = cls.width / 2 + cls.walk + 1.5, margin = e.cls === ROAD.HIGHWAY.id ? 12 : 7;
+            const core = e.cut ? this.tubeHalf(e) + 1.6 : e.fw ? this.tubeHalf(e) + 1.6 : cls.width / 2 + cls.walk + 1.5, margin = e.cut ? 5 : e.cls === ROAD.HIGHWAY.id ? 12 : 7;
             const r = core + margin;
             const dx = B.x - A.x, dz = B.z - A.z, l2 = dx * dx + dz * dz;
-            const i0 = Math.max(0, Math.floor((Math.min(A.x, B.x) - r - WORLD.x0) / cell)), i1 = Math.min(HM_NX - 1, Math.ceil((Math.max(A.x, B.x) + r - WORLD.x0) / cell));
-            const j0 = Math.max(0, Math.floor((Math.min(A.z, B.z) - r - WORLD.z0) / cell)), j1 = Math.min(HM_NZ - 1, Math.ceil((Math.max(A.z, B.z) + r - WORLD.z0) / cell));
+            const sx = e.off ? -dz / e.len * e.off : 0, sz = e.off ? dx / e.len * e.off : 0, Ax = A.x + sx, Az = A.z + sz;
+            const i0 = Math.max(0, Math.floor((Math.min(Ax, B.x + sx) - r - WORLD.x0) / cell)), i1 = Math.min(HM_NX - 1, Math.ceil((Math.max(Ax, B.x + sx) + r - WORLD.x0) / cell));
+            const j0 = Math.max(0, Math.floor((Math.min(Az, B.z + sz) - r - WORLD.z0) / cell)), j1 = Math.min(HM_NZ - 1, Math.ceil((Math.max(Az, B.z + sz) + r - WORLD.z0) / cell));
             for (let j = j0; j <= j1; j++) {
                 const z = WORLD.z0 + j * cell;
                 for (let i = i0; i <= i1; i++) {
                     const x = WORLD.x0 + i * cell;
-                    const t = clamp(((x - A.x) * dx + (z - A.z) * dz) / l2, 0, 1);
-                    const ox = x - A.x - dx * t, oz = z - A.z - dz * t;
+                    const t = clamp(((x - Ax) * dx + (z - Az) * dz) / l2, 0, 1);
+                    const ox = x - Ax - dx * t, oz = z - Az - dz * t;
                     const across = Math.sqrt(ox * ox + oz * oz);
                     if (across >= r) continue;
                     const w = 1 - smoothstep(core, r, across);
@@ -1440,13 +1484,37 @@ export class Plan {
                     if (e.bridge && hm[k] < 0.8) continue;
                     // (HD map: the bridge and the causeway to the new land raise the water under them and leave the land as it was)
                     if (e.hdLink) { if (hm[k] >= 0.9) continue; hm[k] = Math.max(hm[k], lerp(hm[k], this.edgeHeight(e, t) - 0.06, w)); continue; }
+                    if (pass === 1) { const v = lerp(hm[k], this.edgeHeight(e, t) - 0.06, w); if (v < hm[k] - 0.02) { lowC.push(k); lowH.push(hm[k]); } hm[k] = v; continue; }
                     hm[k] = lerp(hm[k], this.edgeHeight(e, t) - 0.06, w);
                 }
             }
         }
+        }
+        if (CITYMAP) {
+            this.lowCells = Int32Array.from(lowC); this.lowWas = Float32Array.from(lowH);
+            // (the cuttings and tunnels in 64 m buckets, for lowAt)
+            const idx = new Map();
+            for (const e of this.edges) {
+                if (!e.cut) continue;
+                const A = this.nodes[e.a], Bn = this.nodes[e.b];
+                for (let t = 0; t <= e.len + 1; t += 16) {
+                    const u = Math.min(1, t / e.len), x = lerp(A.x, Bn.x, u), z = lerp(A.z, Bn.z, u);
+                    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+                        const k = (Math.floor(z / 64) + dz + 4096) * 8192 + Math.floor(x / 64) + dx + 4096;
+                        let l = idx.get(k); if (!l) idx.set(k, l = []);
+                        if (l[l.length - 1] !== e) l.push(e);
+                    }
+                }
+            }
+            this.lowIdx = idx.size ? idx : null;
+        } else this.carveNodes();
+    }
+    carveNodes() {
+        const hm = this.hm;
+        const cell = WORLD.cell;
         // Junction squares are level.
         for (const n of this.nodes) {
-            if (n.bridge) continue;
+            if (n.bridge || n.lift < -0.5) continue;      // (round 22: a point in a cutting is dug with its roads)
             const r = Math.max(n.hx, n.hz, 4) + 5;
             const i0 = Math.max(0, Math.floor((n.x - r - WORLD.x0) / cell)), i1 = Math.min(HM_NX - 1, Math.ceil((n.x + r - WORLD.x0) / cell));
             const j0 = Math.max(0, Math.floor((n.z - r - WORLD.z0) / cell)), j1 = Math.min(HM_NZ - 1, Math.ceil((n.z + r - WORLD.z0) / cell));

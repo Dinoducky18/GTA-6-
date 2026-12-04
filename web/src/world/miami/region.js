@@ -28,6 +28,8 @@ export const LC = { SEA: 0, LAND: 1, PARK: 2, BEACH: 3, PORT: 4, WATER: 5, WOOD:
 const isLand = (v) => v !== LC.SEA && v !== LC.WATER && v !== 255;
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const CH = 200;     // the chunk size of world/lots.js
+// (round 22) the paved width of a freeway's one-way carriageway (two lanes and the shoulders) and of a ramp (one lane)
+export const FW_W = (e) => (e.cls === 4 ? 11.6 : 7.2);
 const ckey = (ci, cj) => (cj + 512) * 1024 + ci + 512;
 // the strait's causeways: from a Keys street near x (the southernmost on land with no road
 // to the south), to the quarter's street on its north shore nearest to qx (world x)
@@ -279,7 +281,7 @@ export class MiamiRegion {
         const { nodes: DN, edges: DE } = this.data;
         const X0 = this.x0, Z0 = this.z0, W = this.w, H = this.h;
         const used = new Uint8Array(DN.n);
-        for (let k = 0; k < DE.n; k++) { const ew = !!(DE.fl[k] & 16); used[DE.a[k]] |= ew ? 2 : 4; used[DE.b[k]] |= ew ? 8 : 1; }
+        for (let k = 0; k < DE.n; k++) { const ew = !!(DE.fl[k] & 16); used[DE.a[k]] |= ew ? 2 : 4; used[DE.b[k]] |= ew ? 8 : 1; if (DE.fl[k] & 64) { used[DE.a[k]] = used[DE.b[k]] = 15; } }      // (round 22: a freeway's end at the map's edge is not carried on as a belt street)
         const links = [], taken = new Set();
         const REACH = 90, OUT = 190;
         for (let i = 0; i < DN.n; i++) {
@@ -358,26 +360,45 @@ export class MiamiRegion {
         const base = plan.nodes.length, ebase = plan.edges.length;
         const X0 = this.x0, Z0 = this.z0;
         const nodes = [], edges = [];
+        const LIFT = CITYMAP ? this.data.lift : null;
         for (let i = 0; i < DN.n; i++) {
             const x = X0 + DN.x[i], z = Z0 + DN.z[i];
             let sum = 0;
             for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) sum += plan.heightRaw(x + a * 14, z + b * 14);
             const d = plan.districtNear(x, z);
             const id = base + i;
-            nodes.push({ id, gi: 1000 + (i % 4096), gj: 1000 + Math.floor(i / 4096), x, z, y: Math.max(sum / 9, 2.2), edges: [], arms: [-1, -1, -1, -1], junction: false, signal: false, osmSignal: !!(DN.f[i] & 1), district: d === D.SEA ? MIAMI_D0 : d, miami: true });
+            const n = { id, gi: 1000 + (i % 4096), gj: 1000 + Math.floor(i / 4096), x, z, y: Math.max(sum / 9, 2.2), edges: [], arms: [-1, -1, -1, -1], junction: false, signal: false, osmSignal: !!(DN.f[i] & 1), district: d === D.SEA ? MIAMI_D0 : d, miami: true };
+            // (round 22) a road point on another level: lifted above the ground (a deck, an embankment) or sunk below it
+            // (a cutting, a tunnel: below the natural ground, the river's bed under the water). gy: the ground as it was.
+            if (LIFT) { const L = LIFT[i]; if (L) { n.gy = sum / 9; n.lift = L; n.y = L > 0 ? n.y + L : Math.min(n.y, sum / 9) + L; } if (DN.f[i] & 2) n.tubeCut = true; }
+            nodes.push(n);
         }
         const strs = this.data.strs;
         for (let k = 0; k < DE.n; k++) {
-            const A = nodes[DE.a[k]], B = nodes[DE.b[k]];
+            let A = nodes[DE.a[k]], B = nodes[DE.b[k]];
             const fl = DE.fl[k], ew = !!(fl & 16);
-            const armA = ew ? 1 : 2, armB = ew ? 3 : 0;
-            if (A.arms[armA] >= 0 || B.arms[armB] >= 0) continue;      // (never two roads to one side)
+            let armA = ew ? 1 : 2, armB = ew ? 3 : 0;
+            const fw = CITYMAP && !!(fl & 64);
+            // (round 22: a freeway's piece needs no side of its own between freeway points: any free one)
+            if (fw) { if (A.arms[armA] >= 0) armA = A.arms.indexOf(-1); if (B.arms[armB] >= 0) armB = B.arms.indexOf(-1); if (armA < 0 || armB < 0) continue; }
+            else if (A.arms[armA] >= 0 || B.arms[armB] >= 0) continue;      // (never two roads to one side)
             const id = ebase + edges.length;
+            // (round 22: a freeway's piece is stored the way its traffic runs, so that its lanes, to the right of its line, are always on the same side)
+            if (fw && (fl & 3) === 2) { const T = A; A = B; B = T; const ta = armA; armA = armB; armB = ta; }
             const len = Math.hypot(B.x - A.x, B.z - A.z);
             const mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2, dd = plan.districtNear(mx, mz);
             const e = { id, a: A.id, b: B.id, cls: DE.cls[k], ew, len, district: dd === D.SEA ? A.district : dd, miami: true,
-                name: strs[DE.name[k]] || '', lanes: DE.lanes[k], oneway: (fl & 3) === 1 ? 1 : (fl & 3) === 2 ? -1 : 0, overWater: !!(fl & 4), causeway: !!(fl & 8) };
+                name: strs[DE.name[k]] || '', lanes: DE.lanes[k], oneway: fw && (fl & 3) ? 1 : (fl & 3) === 1 ? 1 : (fl & 3) === 2 ? -1 : 0, overWater: !!(fl & 4), causeway: !!(fl & 8) };
             if (fl & 32) e.tunnel = true;      // (overWater, not bridge: e.bridge is a Keys bridge, built whole by world/keys/bridges.js)
+            // (round 22) fw: a freeway's one-way carriageway or ramp (its own road surface and barriers, no junction boxes);
+            // span: carried (a deck on piers, or a road over a cutting): a bridge, the ground under it left alone;
+            // tube: a tunnel (a cutting with a lid); cut: below the natural ground
+            if (fw) { e.fw = true; e.ramp = e.cls !== ROAD.HIGHWAY.id; e.hw = FW_W(e) / 2; e.off = e.ramp ? 1.75 : 4.4; }
+            if (CITYMAP && LIFT) {
+                if (fl & 128) { e.span = true; e.bridge = true; e.deckW = fw ? FW_W(e) + 1.2 : ROAD_BY_ID[e.cls].width + 2 * ROAD_BY_ID[e.cls].walk + 0.8; }
+                if ((fl & 32) && !(fl & 8)) { e.tube = true; e.span = false; e.bridge = false; }      // (a tunnel is never carried: its floor is the ground)
+                if (Math.min(A.lift || 0, B.lift || 0) < -0.5) e.cut = true;
+            }
             edges.push(e);
             A.edges.push(id); B.edges.push(id);
             A.arms[armA] = id; B.arms[armB] = id;
@@ -399,8 +420,37 @@ export class MiamiRegion {
                     if (s < -4) { n.bridge = true; n.y = Math.max(n.y, 2.6 + 11.5 * sstep(0, 140, -s)); wet = true; }
                 }
                 const ms = this.sdf((nodes[e.a - base].x + nodes[e.b - base].x) / 2 - X0, (nodes[e.a - base].z + nodes[e.b - base].z) / 2 - Z0);
-                if (wet || ms < -4) { e.bridge = true; e.deckW = ROAD_BY_ID[e.cls].width + 2.6; }
+                if (wet || ms < -4) { e.bridge = true; e.deckW = e.fw ? FW_W(e) + 1.2 : ROAD_BY_ID[e.cls].width + 2.6; }
             }
+        }
+        // (round 22) on hilly ground a carried piece can come out steeper than a road should be (its ends stand on ground
+        // of different heights): the lower end is raised (a deck can always be higher), or the upper one brought down
+        if (CITYMAP && LIFT) for (let pass = 0; pass < 6; pass++) {
+            let n = 0;
+            for (const e of edges) {
+                if (!e.span && !e.fw) continue;
+                const A = nodes[e.a - base], B = nodes[e.b - base], m = 0.125 * Math.max(8, e.len), d = Math.abs(A.y - B.y);
+                if (d <= m) continue;
+                const lo = A.y < B.y ? A : B, hi = lo === A ? B : A;
+                if (lo.lift > 0) lo.y += d - m; else if (hi.lift) hi.y -= d - m; else continue;
+                n++;
+            }
+            if (!n) break;
+        }
+        // (round 22) a point where only freeway pieces meet is no junction: the two that run straightest through it take
+        // the north and south sides, a ramp that leaves or joins the east or west; a point all of whose roads are carried is on a deck
+        if (CITYMAP && LIFT) for (const n of nodes) {
+            if (!n.edges.length) continue;
+            const es = n.edges.map((id) => edges[id - ebase]);
+            if (es.every((e) => e.span)) n.bridge = true;
+            if (!es.every((e) => e.fw)) continue;
+            n.fw = true;
+            const dir = es.map((e) => { const o = nodes[(e.a === n.id ? e.b : e.a) - base], l = Math.hypot(o.x - n.x, o.z - n.z) || 1; return [(o.x - n.x) / l, (o.z - n.z) / l]; });
+            let bi = 0, bj = -1, bd = 2;
+            for (let i = 0; i < es.length; i++) for (let j = i + 1; j < es.length; j++) { const d = dir[i][0] * dir[j][0] + dir[i][1] * dir[j][1]; if (d < bd) { bd = d; bi = i; bj = j; } }
+            n.arms[0] = n.arms[1] = n.arms[2] = n.arms[3] = -1;
+            n.arms[0] = es[bi].id; if (bj >= 0) n.arms[2] = es[bj].id;
+            let k = 1; for (let i = 0; i < es.length; i++) { if (i === bi || i === bj) continue; n.arms[k] = es[i].id; k += 2; if (k > 3) break; }
         }
         // (a city: its streets go on into the belt's; Miami: the two causeways to the Keys)
         if (CITYMAP) this.cityLinks(plan, ROAD, ROAD_BY_ID, plan.gridNode); else this.causeways(plan, ROAD, D);
@@ -409,7 +459,7 @@ export class MiamiRegion {
         for (let i = base; i < plan.nodes.length; i++) {
             const n = plan.nodes[i], deg = n.edges.length;
             const straight = deg === 2 && ((n.arms[0] >= 0 && n.arms[2] >= 0) || (n.arms[1] >= 0 && n.arms[3] >= 0));
-            n.junction = !(straight && plan.edges[n.edges[0]].cls === plan.edges[n.edges[1]].cls);
+            n.junction = !n.fw && !(straight && plan.edges[n.edges[0]].cls === plan.edges[n.edges[1]].cls);
             let wx = 0, wz = 0;
             for (let k = 0; k < 4; k++) {
                 const ei = n.arms[k]; if (ei < 0) continue;

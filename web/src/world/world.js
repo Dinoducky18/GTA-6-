@@ -117,7 +117,7 @@ export class World {
         }
         // the Keys' bridges (world/keys/: a deck counts when it is not far above y, so a boat
         // passes under one)
-        if (CITYMAP || z > -800) { const dk = this.plan.deckAt(x, z); if (dk > h && dk < y + 1.2) h = dk; }
+        if (CITYMAP || z > -800) { const dk = this.plan.deckAt(x, z, y); if (dk > h && dk < y + 1.2) h = dk; }
         // inside an open building: its floors and stairs (world/interiors)
         if (this.interiors && this.interiors.list.length) h = this.interiors.groundAt(x, z, y, h);
         // inside a walk-in bank: its floors, stairs and vault level (world/interiors/banks.js; only while one is open)
@@ -132,6 +132,9 @@ export class World {
     }
     // (the sea and the lake as they stand now: a storm surge or a flood raises them)
     waterLevelAt(x, z) {
+        // (round 22, a city) no water in a cutting or a tunnel dug below the water's level on land; nor in a tunnel under
+        // the river while the player is down in one (tubeDry: game/game.js sets it each frame)
+        if (CITYMAP && this.plan.lowIdx) { const lw = this.plan.lowAt(x, z); if (lw === 1 || (lw === 2 && this.tubeDry)) return -1000; }
         const rise = this.weather && this.weather.seaRise ? this.weather.seaRise : 0;
         const dx = x - LAKE.x, dz = z - LAKE.z;
         const sea = dx * dx + dz * dz < (LAKE.r + 20) ** 2 ? LAKE.level + rise * 0.6 : rise;

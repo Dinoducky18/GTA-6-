@@ -559,7 +559,7 @@ export function populate(plan, seed, opts = {}) {
         } else if (ch.miami && !ch.miamiDone) {
             ch.miamiDone = miamiChunk(G, plan.miami, ch, MCTX);
         } else {
-            for (const e of ch.edges) { if (e.bridge) continue; street(e); if (roadside) roadside(e); }      // (a bridge of the Keys is built whole: world/keys/bridges.js; round 20: the roadside, world/roadside.js)
+            for (const e of ch.edges) { if (e.bridge || e.fw || e.tube) continue; street(e); if (roadside) roadside(e); }      // (a bridge of the Keys is built whole: world/keys/bridges.js; round 20: the roadside, world/roadside.js)
             for (const n of ch.nodes) { if (n.signal) signals(n); if (n.edges.length === 1) barriers(n); }
             ch.stage = 1;
         }
