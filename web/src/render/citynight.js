@@ -61,12 +61,18 @@ const VERT = /* glsl */`
             // a halo or a wash: facing the camera
             vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
             wp = c + r * q.x * aSize.x + u * q.y * aSize.y;
+            // (it stands in front of what it lights, not through its middle: a lit crown is not a ring round a dark tower;
+            // whatever is nearer the camera than the landmark still hides it)
+            vec3 toC = cameraPosition - c; float dc = length(toC);
+            wp += toC / max(dc, 1.0) * min(aSize.x * 0.5, dc * 0.5);
         }
         vUv = q + 0.5;
         float d = distance(cameraPosition, c);
         // far off a glow keeps a little more of its size than perspective gives it (a lit crown reads from across the city),
         // and the air between takes some of it
         float k = aCol.a * uNight * exp(-d * 0.00011);
+        // (inside a glow there is no glow: it fades as the camera comes within its own size)
+        if (mode < 0.5 || mode > 1.5) k *= smoothstep(0.45, 1.6, d / max(aSize.x, mode > 1.5 && mode < 2.5 ? aSize.x * 6.0 : aSize.y));
         vCol = vec4(aCol.rgb, k);
         vInfo = vec3(mode, aSize.w, d);
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
@@ -139,7 +145,7 @@ export class CityNight {
         try { this.build(); } catch (e) { console.warn('city night:', e && e.message); }
     }
 
-    setQuality(fx) { this.level = (fx.xLights | 0) >= 8; }
+    setQuality(fx) { this.level = (fx.xLights | 0) >= 8; this.most = Math.max(2, Math.min(8, (fx.xLights | 0) >> 1)); }
 
     glow(x, y, z, w, h, col, k, mode, rot = 0, until = -1) {
         if (this.n >= MAX_GLOW) return;
@@ -207,9 +213,25 @@ export class CityNight {
     offer(C, D, S, n, cam, night, cap) {
         if (!this.on) return n;
         const E = this.emitters, R = 110;
+        // (at most `most` screens are offered, the nearest: the lamps' and the cars' lights keep the rest of the list)
+        const most = this.most || 4;
+        let cut = 1e18;
+        if (E.length > most) {
+            const near = this.near || (this.near = new Float32Array(8)).fill(1e18);
+            for (let k = 0; k < most; k++) near[k] = 1e18;
+            for (let i = 0; i < E.length; i++) {
+                const d2 = (E[i].x - cam.x) ** 2 + (E[i].z - cam.z) ** 2;
+                // (kept sorted: the largest of the `most` nearest is the cut)
+                let j = most - 1;
+                if (d2 >= near[j]) continue;
+                while (j > 0 && near[j - 1] > d2) { near[j] = near[j - 1]; j--; }
+                near[j] = d2;
+            }
+            cut = near[most - 1];
+        }
         for (let i = 0; i < E.length && n < cap; i++) {
             const e = E[i], d2 = (e.x - cam.x) ** 2 + (e.z - cam.z) ** 2;
-            if (d2 > (R + e.reach) ** 2) continue;
+            if (d2 > (R + e.reach) ** 2 || d2 > cut) continue;
             const o = n * 13, I = 9.0 * night * e.k;
             C[o] = e.x; C[o + 1] = e.y; C[o + 2] = e.z; C[o + 3] = e.reach;
             C[o + 4] = I; C[o + 5] = I; C[o + 6] = I; C[o + 7] = -2;

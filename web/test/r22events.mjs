@@ -85,7 +85,7 @@ try {
         log(`${kind}: ${JSON.stringify({ ...peak, vis: Math.round(peak.vis), dust: +peak.dust.toFixed(2), depth: +peak.depth.toFixed(2), wind: +peak.wind.toFixed(1), temp: +peak.temp.toFixed(1), snow: +peak.snow.toFixed(1), shake: +peak.shake.toFixed(2) })}; after: ${JSON.stringify(end)}`);
         check(!!ended, `${kind}: it did not end`);
         check(peak.alerts > 0 && peak.outlook > 0, `${kind}: the forecast and the phone's outlook did not list it`);
-        check(end.active === 0 && !end.flood && end.sea < 0.01 && end.sites === 0 && end.barriers === 0 && !(end.fixT > 0), `${kind}: it left something behind (${JSON.stringify(end)})`);
+        check(end.active === 0 && !end.flood && end.sea < 0.01 && end.sites === 0 && end.barriers === 0 && !['dust', 'storm', 'hotwind', 'blizzard'].includes(end.fix), `${kind}: it left something behind (${JSON.stringify(end)})`);
         check(end.programs === stage.programs, `${kind}: ${end.programs - stage.programs} shader program(s) were compiled while it ran`);
         if (kind === 'duststorm') check(peak.fix.includes('dust') && peak.dust > 0.5 && peak.vis < 1500, `duststorm: no dust in the air or the view stays long (${JSON.stringify(peak)})`);
         if (kind === 'cloudburst') check(peak.fix.includes('storm') && peak.depth > 1, `cloudburst: no held storm or no water in the low street (${JSON.stringify(peak)})`);

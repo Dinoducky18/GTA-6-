@@ -41,6 +41,20 @@ try {
                 const T = w.content.trees || []; let best = null, bn = 0;
                 for (let i = 0; i < T.length; i += 37) { const t = T[i]; if (Math.hypot(t.x - P.x, t.z - P.z) > 2500) continue; let n = 0; for (let k = Math.max(0, i - 60); k < Math.min(T.length, i + 60); k++) if (Math.hypot(T[k].x - t.x, T[k].z - t.z) < 60) n++; if (n > bn) { bn = n; best = t; } }
                 if (best) look('park', best.x - 26, gy(best.x, best.z) + 5, best.z + 30, best.x, gy(best.x, best.z) + 6, best.z);
+            } else if (v === 'under' || v === 'deck') {
+                // the longest bridge: from under its deck at its landward end looking along it (light leaks, shadow), and from its deck
+                const by = new Map();
+                for (const e of plan.bridgeEdges || []) { const k = e.name || '?'; (by.get(k) || by.set(k, []).get(k)).push(e); }
+                let best = null; for (const [k, l] of by) { const len = l.reduce((a, e) => a + e.len, 0); if (!best || len > best.len) best = { k, l, len }; }
+                if (best) {
+                    // the edge of it whose middle stands lowest over land or shallow water (the approach), else the middle one
+                    let e = best.l[Math.floor(best.l.length / 2)];
+                    for (const q of best.l) { const A = plan.nodes[q.a], B = plan.nodes[q.b]; if (plan.heightAt((A.x + B.x) / 2, (A.z + B.z) / 2) > 0.5 && plan.edgeHeight(q, 0.5) - plan.heightAt((A.x + B.x) / 2, (A.z + B.z) / 2) > 4) { e = q; break; } }
+                    const A = plan.nodes[e.a], B = plan.nodes[e.b], mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2, dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len, dy = plan.edgeHeight(e, 0.5);
+                    const base = Math.max(plan.heightAt(mx, mz), 0) + 1.8;
+                    if (v === 'under') look('under', mx - dx * 30 - dz * 3, base, mz - dz * 30 + dx * 3, mx + dx * 60, base + 2.5, mz + dz * 60);
+                    else look('deck', mx - dx * 40, dy + 3.2, mz - dz * 40, mx + dx * 200, dy + 6, mz + dz * 200);
+                }
             } else if (v.startsWith('lm_')) {
                 const L = (w.content.cityLandmarks || {})[v.slice(3)];
                 if (L) look(v, L.x - 190, Math.max(30, L.y + 70), L.z + 180, L.x, L.y + 90, L.z);

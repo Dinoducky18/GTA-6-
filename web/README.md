@@ -8222,3 +8222,44 @@ way and head on, a fright, a car on the pavement), `web/test/ai_chase.mjs` (a sc
 street: a field another system keeps on one must be added to the list in `Traffic.makeAgent` / `Peds.spawnAt`, never
 set for the first time later (a second shape makes every fraction read from any of them a new number on the heap).
 Report: `REPORT-sbs-r20-ai.md` at the repository root.
+
+## Round 22: seasons, city weather events, the city at night (`world/season.js`, `game/disasters/events.js`, `render/citynight.js`)
+
+**Seasons** (`world/season.js`, node-readable). A city's calendar starts on today's real date
+(`?doy=<0..364>` in the address starts it on another day; the Season setting holds a season) and
+moves six days in a game day. `seasonAt(doy, cityWeather)` fills the state object that is the
+game's `game.season`: `name`, `doy`, `autumn`, `bare`, `blossom`, `winter` (0..1), `snowCover`
+(cm), `clothes` ('summer' | 'mild' | 'cold' | 'winter'). What follows the season depends on the
+climate of the city's weather table (`CLIMATE_SEASONS`; a table's own `seasons` overrides it):
+temperate and humid cities get autumn colour, bare trees, blossom and snow that lies in deep
+winter; dry and desert cities only a sun that follows the calendar (`sky.dec`) and their
+temperatures; Miami nothing. In the shaders it is one more uniform (`uLeafSeason2`, beside round
+19's `uLeafSeason`) and one float a vertex on the crowns' and the far cards' geometry (`aDecid`:
+which trees are deciduous): the leaf's colour is replaced by the season's by its brightness, a bare
+tree's leafy texels are dropped in clumps, a bare crown stops casting its shadow. The snow is the
+weather's own ground grid with a floor (`sim.snowFloor`), drawn by `world/weather/cover.js` as any
+snow is. Nothing is compiled or built when the season changes.
+
+**City weather events** (`game/disasters/events.js`). Four classes in the disasters' own shape
+(warning, event, aftermath, end), switched on by a city's weather table: `DustStorm` (`dust`),
+`Cloudburst` (`cloudburst`: the flood's sheet in the lowest street within reach, under a held
+storm), `HotWind` (`hotWind`: the sky held to `hotwind`, the ground drying, a wildfire lit in the
+hills), `Snowstorm` (`snow`: the blizzard, milder). `quake: true` makes earthquakes likelier and,
+in a city, an earthquake breaks glass and sets off car alarms but brings no building down;
+`tornado: true` puts a tornado watch on the forecast before a tornado. `Disasters.schedule(kind,
+hours)` forecasts one ahead (radio line, the forecast's alerts, the phone's weather page through
+`Disasters.outlook()`); `Disasters.eventKinds()` lists the four, `cityEvents()` the city's own.
+`kinds()` is still the six disasters.
+
+**The city at night** (`render/citynight.js`, High and Ultra, cities only). Screens: lights of the
+world with a `screen` field, the points of the city's `night.screens` table and big neon signs are
+offered to the extra lights (`render/xlights.js`), at most half of the level's list, each moving
+through its palette. Glows: one instanced mesh of quads (halo, wash, beam, board) from the city's
+`night.glows` table and the screens' boards, one program compiled with the game. Windows: the share
+lit follows the hour, the kind of district round the camera and the building's height through
+`world/nightlit.js` `LIT_K` (low, tall, nightlife), read by all three facade shaders; Miami keeps
+(0.55, 1.25, 0), its old rule. `game.cityNight.disabled = true` switches all of it off (before and
+after pictures).
+
+Tests: `r22seasons.mjs` (`--node` for the arithmetic alone), `r22events.mjs`, `r22night.mjs`,
+`r22cost.mjs`, pictures with `r22view.mjs`; `lib/r22.mjs` opens a city at a pinned quality and day.
