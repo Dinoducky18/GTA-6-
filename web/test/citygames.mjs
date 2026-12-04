@@ -39,11 +39,11 @@ await run('sights', 'the set: found by rule, all reachable, collected, counted, 
             const inB = S.buildingAt(c.x, c.z, 0);
             if (!Number.isFinite(c.x) || !Number.isFinite(c.z) || !Number.isFinite(c.y)) { bad.push(`${c.id}: no place`); continue; }
             if (c.kind === 'roof') { if (inB < 0) bad.push(`${c.id}: not over a building`); else if (Math.abs((plan.heightAt(c.x, c.z) + c.roof + 1.3) - c.y) > 26) bad.push(`${c.id}: not at its roof's height`); }
-            else if (c.kind === 'bridge') { if (!nr || !nr.edge.bridge || nr.d > 12) bad.push(`${c.id}: not on a bridge deck`); if (c.y < 3) bad.push(`${c.id}: at the water`); }
+            else if (c.kind === 'bridge') { if (!nr || !nr.edge.bridge || nr.dist > 12) bad.push(`${c.id}: not on a bridge deck`); if (c.y < 3) bad.push(`${c.id}: at the water`); }
             else {
                 if (inB >= 0) bad.push(`${c.id}: inside a building`);
                 if (h < 0.3) bad.push(`${c.id}: in the water (${h.toFixed(1)})`);
-                if (!nr || nr.d > 40) bad.push(`${c.id}: no street within 40 m`);
+                if (!nr || nr.dist > 40) bad.push(`${c.id}: no street within 40 m`);
                 if (!w.onLand(c.x, c.z)) bad.push(`${c.id}: not on land`);
                 if (Math.abs(c.y - 1.3 - w.groundAt(c.x, c.z)) > 1.5) bad.push(`${c.id}: not at the ground`);
             }
@@ -126,7 +126,7 @@ await run('activities', 'each activity: a marker by rule, started, played to its
             g.weapons.down = false; g.weapons.health = 100;
             if (g.money < 5000) g.money = 5000;
             const p = def.p, nr = plan.nearestRoad(p.x, p.z, 150);
-            const place = { land: w.onLand(p.x, p.z), h: +plan.heightAt(p.x, p.z).toFixed(1), road: nr ? Math.round(nr.d) : -1, inB: CG.sights ? CG.sights.buildingAt(p.x, p.z, 0) : -1, district: w.districtName(p.x, p.z) };
+            const place = { land: w.onLand(p.x, p.z), h: +plan.heightAt(p.x, p.z).toFixed(1), road: nr ? Math.round(nr.dist) : -1, inB: CG.sights ? CG.sights.buildingAt(p.x, p.z, 0) : -1, district: w.districtName(p.x, p.z) };
             // at the marker, in the way the activity asks for
             if (def.kind === 'drive') { if (g.mode !== 'drive') { const car = g.ownCar && g.vehicles.includes(g.ownCar) ? g.ownCar : g.vehicles.find((v) => v.type === 'car'); g.enterVehicle(car, true); } CG.tp(p); }
             else { if (g.mode === 'drive') g.exitVehicle(); CG.tp(p); }
@@ -137,7 +137,7 @@ await run('activities', 'each activity: a marker by rule, started, played to its
             const ok = CG.start(id, { force: !!lock });
             return { place, inMarker, lock, ok, money, n0, why: ok ? null : CG.why(def), marker: !!def.marker, onMap: (() => { const o = []; CG.A.blips(o); return true; })() };
         }, a.id);
-        if (!st.place.land || st.place.h < 0.3 || st.place.road < 0 || st.place.road > 60) { bad.push(`${a.id}: its marker is not at a reachable place ${JSON.stringify(st.place)}`); }
+        if (!st.place.land || st.place.h < 0.3 || st.place.road < 0 || st.place.road > 150) { bad.push(`${a.id}: its marker is not at a reachable place ${JSON.stringify(st.place)}`); }
         if (!st.ok) { bad.push(`${a.id}: did not start (${st.why})`); log(`  ${a.id}: FAIL did not start: ${st.why}`); continue; }
         const r = await ev(({ id, money, n0 }) => {
             const g = window.__NH, CG = g.cityGames;

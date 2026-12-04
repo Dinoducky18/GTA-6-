@@ -128,7 +128,7 @@ export class CityGames {
         const key = run.timer === null ? run.note : `${Math.ceil(run.timer)}|${run.note}`;
         if (key !== this.lastHud) {
             this.lastHud = key;
-            g.ui.mission(`${run.def.name}${run.timer !== null ? `<br><span style="font-size:28px${run.timer < 10 ? ';color:#ffc837' : ''}">${fmtTime(Math.max(0, run.timer))}</span>` : ''}${run.note ? `<br><span style="font-size:14px">${run.note}</span>` : ''}`);
+            g.ui.mission(`${run.def.name}${run.timer !== null ? `<br><span style="font-size:28px${run.timer < 10 && !run.up ? ';color:#ffc837' : ''}">${fmtTime(Math.max(0, run.timer))}</span>` : ''}${run.note ? `<br><span style="font-size:14px">${run.note}</span>` : ''}`);
         }
     }
     finish() {
