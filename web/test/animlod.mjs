@@ -70,7 +70,7 @@ try {
             for (let t = 0; t < 4; t++) { perFrame[t] += c[t]; if (f > 10) maxFrame[t] = Math.max(maxFrame[t], c[t]); }
         }
         const secs = F * dt, rate = [0, 0, 0, 0], lagErr = [0, 0, 0, 0];
-        for (const o of objs) { rate[o.tier] += o.n / secs / 100; lagErr[o.tier] = Math.max(lagErr[o.tier], Math.abs(o.got + (o.lodLag || 0) - secs)); }
+        for (const o of objs) { rate[o.tier] += o.n / secs / 100; lagErr[o.tier] = Math.max(lagErr[o.tier], Math.abs(o.got + (A.lagOf ? A.lagOf(o) : o.lodLag || 0) - secs)); }
         // the car the player is in (begin's keep), however far, and anything with always, update every frame
         const keep = {}, far = {}; let kept = 0, al = 0;
         for (let f = 0; f < 60; f++) { A.begin(dt, { x: 0, z: 0 }, 1300, keep); if (A.step(keep, R * 0.95, 0, dt, R) >= 0) kept++; if (A.step(far, R * 0.95, 0, dt, R, true) >= 0) al++; }

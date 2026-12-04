@@ -306,7 +306,20 @@ export class Animals {
 
     // ------------------------------------------------------------------ making and dropping
     take() {
-        const a = this.pool.pop() || {};
+        let a = this.pool.pop();
+        if (!a) {
+            // (round 22: a new animal has every field it may ever get from the start, in one order. They used to be added
+            // as each kind of animal first needed them, so the list held objects of a dozen layouts, and every number
+            // read from one in the per-frame loops (the place, the distance, the speed) was a new object for the collector.
+            // The values a field is given later are not changed; the ones here only reserve the places, and the numbers
+            // are fractions so that each place is kept as a number from the start: the lines below set the real ones.)
+            a = { x: 0.5, y: 0.5, z: 0.5, yaw: 0.5, pitch: 0.5, roll: 0.5, scale: 0.5, crouch: 0.5, phase: 0.5, amp: 0.5, gait: 0.5, head: 0.5, a0: 0.5, a1: 0.5, a2: 0.5, a3: 0.5,
+                speed: 0.5, vy: 0.5, vx: 0.5, vz: 0.5, state: 'idle', t: 0.5, tx: 0.5, tz: 0.5, ty: 0.5, dead: false, deadT: 0.5, group: null, owner: null, acc: 0.5, d2: 0.5, onRoad: false, roadT: 0.5,
+                soundT: 0.5, bark: 0.5, perch: null, prey: null, hurt: 0.5, target: null, ox: 0.5, oy: 0.5, oz: 0.5, flying: false, fold: 0.5, wag: 0.5, lastSeen: 0.5, charge: 0.5, swipeT: 0.5, tree: null,
+                sp: null, ca: null, cb: null, pat: 0.5, hp: 0.5, legLen: 0.5, len: 0.5, rad: 0.5, cy: 0.5, big: false,
+                ang: undefined, bite: undefined, climb: undefined, glideT: undefined, gliding: undefined, goal: undefined, lastOwner: undefined, role: undefined, side: undefined,
+                splashed: undefined, surf: undefined, trot: undefined, trunkA: undefined, unseen: undefined };
+        }
         a.x = 0; a.y = 0; a.z = 0; a.yaw = 0; a.pitch = 0; a.roll = 0; a.scale = 1; a.crouch = 0;
         a.phase = Math.random() * TAU; a.amp = 0; a.gait = 0; a.head = 0; a.a0 = 0; a.a1 = 0; a.a2 = 0; a.a3 = 0;
         a.speed = 0; a.vy = 0; a.vx = 0; a.vz = 0; a.state = 'idle'; a.t = 0; a.tx = 0; a.tz = 0; a.ty = 0;

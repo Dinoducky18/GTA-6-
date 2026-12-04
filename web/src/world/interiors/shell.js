@@ -91,26 +91,40 @@ function cutsOf(cell, glassBits, real, far) {
 // One part of a building as the facade material draws it. real: Set of storeys (global
 // indices) whose windows are open; D: its damage or null; far: seen from a distance
 // (doors stay painted). Returns { geo, glass } (glass in world coordinates, or null).
+// A list of numbers that grows in a typed array and is used again (buildPartShell).
+class NumList {
+    constructor(T, n) { this.a = new T(n); this.n = 0; }
+    add3(x, y, z) {
+        let a = this.a;
+        if (this.n + 3 > a.length) { a = new a.constructor(a.length * 2); a.set(this.a); this.a = a; }
+        a[this.n] = x; a[this.n + 1] = y; a[this.n + 2] = z; this.n += 3;
+    }
+}
+const POS = new NumList(Float32Array, 3 * 4096), NOR = new NumList(Float32Array, 3 * 4096), IDX = new NumList(Uint32Array, 6 * 2048);
+
 export function buildPartShell(B, k, D, real, far) {
     const lay = layoutOf(B);
     const p = B.parts[k], b = p.b, L = lay.parts[k];
     const nSt = L.st.length;
     const left = D ? D.left(B, k) : nSt;
     if (left <= 0) return null;
-    const pos = [], nor = [], idx = [];
+    // (round 22: the lists are three typed arrays kept from one building to the next. They were plain lists that
+    // grew number by number and were thrown away with every wall: a few kilobytes of garbage for every building passed)
+    const pos = POS, nor = NOR, idx = IDX;
+    pos.n = 0; nor.n = 0; idx.n = 0;
     const h = b.h, bury = b.bury, W = b.w, Dp = b.d;
     const gl = new GeoBuf();
     const vert = (f, a, y) => {
         const ly = (y + bury) / h;
         let lx, lz;
         if (f === 0) { lx = a / W - 0.5; lz = -0.5; } else if (f === 1) { lx = 0.5; lz = a / Dp - 0.5; } else if (f === 2) { lx = -(a / W - 0.5); lz = 0.5; } else { lx = -0.5; lz = -(a / Dp - 0.5); }
-        pos.push(lx, ly, lz); nor.push(FACE_N[f][0], 0, FACE_N[f][1]);
-        return pos.length / 3 - 1;
+        pos.add3(lx, ly, lz); nor.add3(FACE_N[f][0], 0, FACE_N[f][1]);
+        return pos.n / 3 - 1;
     };
     const quad = (f, a0, a1, y0, y1) => {
         if (a1 - a0 < 0.004 || y1 - y0 < 0.004) return;
         const v = vert(f, a0, y0); vert(f, a0, y1); vert(f, a1, y1); vert(f, a1, y0);
-        idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
+        idx.add3(v, v + 1, v + 2); idx.add3(v, v + 2, v + 3);
     };
     const topY = left < nSt ? L.st[left].y : p.H;
     const pt = {};
@@ -161,10 +175,10 @@ export function buildPartShell(B, k, D, real, far) {
         const sTop = p.s0 !== undefined ? p.s0 + nSt - 1 : -1;
         const slab = D && sTop >= 0 ? D.slabs[sTop] : null;
         const push = (x0, z0, x1, z1) => {
-            const v = pos.length / 3;
-            pos.push(x0, 1, z0, x0, 1, z1, x1, 1, z1, x1, 1, z0);
-            nor.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
-            idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
+            const v = pos.n / 3;
+            pos.add3(x0, 1, z0); pos.add3(x0, 1, z1); pos.add3(x1, 1, z1); pos.add3(x1, 1, z0);
+            nor.add3(0, 1, 0); nor.add3(0, 1, 0); nor.add3(0, 1, 0); nor.add3(0, 1, 0);
+            idx.add3(v, v + 1, v + 2); idx.add3(v, v + 2, v + 3);
         };
         const hole = B.core && B.roofStair && k === B.roofPart ? B.core.flights[B.core.flights.length - 1].lane : null;
         if (!slab && !hole) push(-0.5, -0.5, 0.5, 0.5);
@@ -182,12 +196,12 @@ export function buildPartShell(B, k, D, real, far) {
             }
         }
     }
-    if (!idx.length) return null;
+    if (!idx.n) return null;
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
-    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
-    geo.setIndex(pos.length / 3 > 65535 ? new THREE.BufferAttribute(new Uint32Array(idx), 1) : new THREE.BufferAttribute(new Uint16Array(idx), 1));
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos.a.subarray(0, pos.n)), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor.a.subarray(0, nor.n)), 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(pos.n / 3 * 2), 2));
+    geo.setIndex(pos.n / 3 > 65535 ? new THREE.BufferAttribute(new Uint32Array(idx.a.subarray(0, idx.n)), 1) : new THREE.BufferAttribute(new Uint16Array(idx.a.subarray(0, idx.n)), 1));
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5, 0), 0.9);
     return { geo, glass: gl.count ? gl.geometry() : null };
 }

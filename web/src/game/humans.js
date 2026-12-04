@@ -392,6 +392,7 @@ class Piece {
 }
 
 // ------------------------------------------------------------------ the renderer
+const BY_D = (a, b) => a._d - b._d;      // (nearest first: humans.end)
 export class Humans {
     constructor(scene, pack, renderer, quality = 'high') {
         this.pack = pack; this.scene = scene; this.q = LOD[quality] || LOD.high; this.quality = quality;
@@ -954,7 +955,7 @@ export class Humans {
         let n = 0;
         for (const f of list) { f._d = cp ? Math.hypot(f.f.pelvis.p.x - cp.x, f.f.pelvis.p.y - cp.y, f.f.pelvis.p.z - cp.z) : n++; }
         // the nearest get the most; a little stickiness so nobody flickers between levels
-        list.sort((a, b) => a._d - b._d);
+        list.sort(BY_D);
         let n0 = 0, n1 = 0, row = 0;
         const st = this.stats; st.l0 = st.l1 = st.l2 = 0;
         // (round 9) the distances by the size a person has on the screen: the camera's zoom and the frame floor (world/lod.js)
@@ -969,13 +970,14 @@ export class Humans {
         for (const f of pass ? hid : list) {
             if (row >= MAXFIG) break;
             if (!pass && ct && ct.test(f.f.pelvis.p.x, f.f.pelvis.p.y, f.f.pelvis.p.z, 2.2)) { hid.push(f); continue; }
-            const keep = (lv) => (f.lod === lv ? 1.12 : 1);
+            // (round 22: written out: a small function made for every person every frame, and a text made to count the
+            // level, were two objects a person a frame for the collector)
             let lv = 2;
-            if (f.detail > 0 && n0 < q.n0 && f._d < d0 * keep(0) * (f.hero ? 3 : 1)) lv = 0;
-            else if (f.detail > 0 && n1 < q.n1 && f._d < d1 * keep(1)) lv = 1;
+            if (f.detail > 0 && n0 < q.n0 && f._d < d0 * (f.lod === 0 ? 1.12 : 1) * (f.hero ? 3 : 1)) lv = 0;
+            else if (f.detail > 0 && n1 < q.n1 && f._d < d1 * (f.lod === 1 ? 1.12 : 1)) lv = 1;
             if (lv === 0) n0++; else if (lv === 1) n1++;
             if (lv === 0 && f.lod !== 0) { f.lod = 0; f.bones(); }      // (its fingers were not worked out while it was further off)
-            f.lod = lv; st[`l${lv}`]++;
+            f.lod = lv; if (lv === 0) st.l0++; else if (lv === 1) st.l1++; else st.l2++;
             this.writeBones(f, row);
             this.writeInstances(f, row, lv);
             f.row = row++;

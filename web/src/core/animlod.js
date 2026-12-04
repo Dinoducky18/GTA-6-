@@ -33,6 +33,7 @@ export const NEAR = 12;                          // metres: closer than this alw
 export const REACH = { people: 175, cars: 400 };
 const GOLD = 0.6180339887;
 
+const SLOT_MASK = (1 << 20) - 1;
 export class AnimLod {
     constructor() {
         this.on = true;
@@ -46,6 +47,7 @@ export class AnimLod {
         this.upd = new Int32Array(4); this.skip = new Int32Array(4);
         this.tot = new Float64Array(8);     // the same, added up since the start: upd 0..3, skip 4..7
         this.keep = null;         // the car the player is in: always every frame
+        this.lag = new Float64Array(1024); this.due = new Float64Array(1024); this.slots = 0;      // (round 22: see step)
         this.REACH = REACH;       // (the tests shorten a reach to see every tier)
     }
 
@@ -71,17 +73,28 @@ export class AnimLod {
 
     // One object's turn: the time to animate it by now (all of it since its last update), or -1 to
     // leave its animation as it is this frame. always: the player, the player's car, a falling body.
+    // (round 22: an object's two numbers (the time waited, when its next turn is due) are kept here, in two typed arrays,
+    // under a number the object is given at its first turn (st.lodI). They used to be kept on the object itself; the
+    // objects are of seven kinds (walkers, drivers, cars, animals ...), and reading a fraction from an object whose kind
+    // the engine cannot tell in advance makes a new number object every time: two or three for every person and car, every frame.)
     step(st, x, z, dt, reach, always = false) {
-        const lag = (st.lodLag || 0) + dt;
+        let i = st.lodI;
+        if (i === undefined) {
+            i = st.lodI = this.slots++ & SLOT_MASK;          // (after a million objects the numbers are used again: the first are long gone)
+            if (i >= this.lag.length) { const n = this.lag.length * 2, l = new Float64Array(n), d = new Float64Array(n); l.set(this.lag); d.set(this.due); this.lag = l; this.due = d; }
+            this.lag[i] = 0; this.due[i] = NaN;
+        }
+        const LAG = this.lag, DUE = this.due;
+        const lag = LAG[i] + dt;
         let tier = 0;
         if (this.on && !always && st !== this.keep) { const dx = x - this.cx, dz = z - this.cz; tier = this.tierAt(dx * dx + dz * dz, reach); }
-        if (tier === 0) { st.lodLag = 0; st.lodDue = this.now; this.upd[0]++; return lag; }
+        if (tier === 0) { LAG[i] = 0; DUE[i] = this.now; this.upd[0]++; return lag; }
         const I = 1 / TIER_RATES[tier];
-        let due = st.lodDue;
+        let due = DUE[i];
         // first seen, or not animated for a long while: animated now (there is no pose to keep yet), the next turn offset
         // from the others' so that the turns are spread over the frames
-        if (due === undefined || due < this.now - 2 * I) {
-            st.lodDue = this.now + (0.05 + 0.95 * ((this.seq++ * GOLD) % 1)) * I; st.lodLag = 0;
+        if (due !== due || due < this.now - 2 * I) {
+            DUE[i] = this.now + (0.05 + 0.95 * ((this.seq++ * GOLD) % 1)) * I; LAG[i] = 0;
             this.upd[tier]++;
             return lag;
         }
@@ -90,14 +103,16 @@ export class AnimLod {
         if (this.now + this.half >= due) {
             due += I;
             if (due < this.now) due = this.now;      // (frames slower than the tier's rate: every frame)
-            st.lodDue = due; st.lodLag = 0;
+            DUE[i] = due; LAG[i] = 0;
             this.upd[tier]++;
             return lag;
         }
-        st.lodDue = due; st.lodLag = lag;
+        DUE[i] = due; LAG[i] = lag;
         this.skip[tier]++;
         return -1;
     }
+    // the time an object has waited since its last turn (the tests)
+    lagOf(st) { return st.lodI === undefined ? 0 : this.lag[st.lodI]; }
 }
 
 // The one schedule of the page (game.js calls begin() once a frame).
