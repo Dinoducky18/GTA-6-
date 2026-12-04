@@ -40,7 +40,7 @@ Los Angeles is added as a city of its own: the real streets from Hollywood to Do
 | # | Constraint | Met |
 |---|---|---|
 | 5.1 | Miami's map file byte-identical | Yes: web/models/miami/miami.bin.gz is not touched (485,014 bytes, no change in the repository). |
-| 5.2 | New York's output unchanged | Yes by construction: every converter change runs only when a city sets the new optional field, and New York sets none. Not re-run here: New York's downloaded tiles are not on this machine. (Needs Discussion, 11.8) |
+| 5.2 | New York's output unchanged | Yes by construction: every converter change runs only when a city sets the new optional field, and New York sets none. Not re-run here (New York's tiles are not on this machine); the foundation round re-ran it after taking the changes in and reports the same bytes. |
 | 5.3 | No shader reads more than 16 textures (Windows) | Yes: see 8.0. Landmarks use only the world's own boxes, cylinders and roofs, so no new material or shader exists. |
 | 5.4 | Build time and memory no worse than Miami | Yes: see 9.0. |
 | 5.5 | Full file growth: about 1.5 MB map data, about 2 MB the rest | Map data 1.53 MB; the rest 0.08 MB. |
@@ -146,13 +146,13 @@ Homes and haunts are chosen by rule (a home in the hills or the flats, the taxi 
 
 ## 7.0 Shared files changed
 
-Each change is an optional setting; without it every other city and Miami behave exactly as before.
+Each change is an optional setting; without it every other city and Miami behave exactly as before. All five were written in this round and have since been taken into the foundation branch (its commit "the city rounds' shared pieces taken into the foundation"). After the last merge this branch carries the foundation's own versions of those files: it now differs from the foundation only in Los Angeles's own files (section 13.0).
 
 | # | File | Change | Lines | Why |
 |---|---|---|---|---|
 | 7.1 | web/tools/city/convert.mjs | New optional city field `heights: 'above-water'`: the height raster holds heights above the local water instead of above the sea | About 30, inside the heights block | The basin is 60 to 120 m above the sea and the game's water is one level; without this Silver Lake lay at the bottom of a 140 m pit |
 | 7.2 | web/tools/city/convert.mjs | New optional city field `minBuilding` (square metres; default 12 as before) | 1 | Leaves out 15,000 back-yard sheds and garages; brings the map file from 1.69 to 1.53 MB |
-| 7.3 | web/src/world/terrain.js | New optional `biome.groundColors` (a colour by kind of district or ground) and `biome.scree` (where high ground turns to rock) | 6 | Dry golden hills instead of green ones turning grey above 90 m |
+| 7.3 | web/src/world/terrain.js | New optional `biome.groundColors` (a colour by kind of district), `biome.grounds` (by kind of ground, the foundation's name for it) and `biome.scree` (where high ground turns to rock) | 6 | Dry golden hills instead of green ones turning grey above 90 m |
 | 7.4 | web/src/world/pbr/terrain.js | Reads `biome.scree` | 3 | The same, for the ground's material |
 | 7.5 | web/src/game/humanroster.js | The table of who walks where is exported; an optional last touch on each look picked (`CITY_PEOPLE.vary`) | 4 | The city's own people |
 
@@ -175,6 +175,8 @@ Not shared changes, but worth knowing: the city's own folder (web/src/world/citi
 | 8.11 | Pictures | Full, High | 46 pictures in web/test/shots/r21/losangeles/: the skyline by day, at dusk and at night, every landmark, eight street scenes, the map screen, the four characters, and the pictures of the tour and places tests (web/test/losangeles_shots.mjs makes them) |
 
 Tests 8.1 to 8.7 were run again on the final build after the last change; the figures above are from that run.
+
+After the last merge of the foundation branch (its commit 00dfa79) every edition was built again and tests 8.1 to 8.10 were run once more: all passed (title screen 19.2 s on the lite build in Los Angeles, 30.5 s Full, 25.4 s Light, 10.5 s Mini; tour median 2.1 ms a frame; shader limits at one place: 171 shaders, 13 textures at most).
 
 ## 9.0 Sizes and timings
 
@@ -221,7 +223,7 @@ Tests 8.1 to 8.7 were run again on the final build after the last change; the fi
 | 11.5 | The map screen's credit line says "Miami map data" in every city (shared screen; reported to the foundation) | (Needs Discussion) |
 | 11.6 | The Hollywood Sign is not lit in life; it is flood-lit here because the brief asks for night lighting | (Needs Discussion) |
 | 11.7 | In the Full build the four characters' faces are the Miami four's face shapes with the new age, build, skin and hair; faces of their own need a sculpting pass | (Needs Discussion) |
-| 11.8 | New York was not re-converted on this machine after the two converter changes (its tiles are not here); both changes run only when a city asks for them | (Needs Discussion) |
+| 11.8 | A merge of the foundation on this branch was first committed with conflict marks in three shared files (commit 7c104f9) and put right in the next commit (d0fab25); the branch should be merged at or after d0fab25, never at 7c104f9 | (Needs Discussion) |
 | 11.9 | The first commit of this branch carries an automatic co-author line; it should be squashed away when the branch is merged | (Needs Discussion) |
 
 ## 12.0 Sources and licences
