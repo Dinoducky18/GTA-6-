@@ -203,7 +203,7 @@ The foundation round has since taken these pieces into `sbs-r21-cities-core` its
 | 8.3.4 | `city_places.mjs` Las Vegas | Passed: hospital, police, gun shop, garage, taxi rank, bank, store, safehouse and flight point found and reachable; the four present; Flights on the phone |
 | 8.3.5 | `city_travel.mjs` Las Vegas | Passed: Miami to Las Vegas and back twice, both saved games intact |
 | 8.3.6 | `lasvegas_casino.mjs` | Passed: rules and returns; in the game, 12 rounds of each game on each floor through the panel's own buttons, money moving by exactly what the game says |
-| 8.3.7 | `gl_limits.mjs`, Full build started in Las Vegas | Passed: 177 shaders, at most 13 textures in one (Windows allows 16) |
+| 8.3.7 | `gl_limits.mjs`, Full build started in Las Vegas | Passed: 178 shaders, at most 13 textures in one (Windows allows 16) |
 | 8.3.8 | `boot.mjs` Full, Light, Mini | Passed on all three (title screen in 29.6 s, 24.8 s and 10.8 s) |
 | 8.3.9 | `miami.mjs` | All checks passed (node checks and the 815 s drive from Brickell to Ocean Drive) |
 | 8.3.10 | `city_boot.mjs` New York | Passed |
