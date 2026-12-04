@@ -96,7 +96,7 @@ export default {
     // All four are invented for this game: no real person's name or likeness.
     cast: [
         {
-            id: 'lv_sol', name: 'Marisol Quintero', short: 'Sol', age: 29,
+            id: 'lv_jaz', name: 'Jacinta Verdugo', short: 'Jaz', age: 29,
             story: 'Raced desert trucks from the dry lake to the state line until her sponsor folded mid-season; she still reads a dirt road the way the dealers read a table.',
             face: 'A woman of twenty-nine, sun-browned skin, a long dark braid under a faded cap, squint lines from the glare, a small scar on the chin; lean and wiry, quick on her feet.',
             look: { skin: 0xb8804e, shirt: 0xe07020, pants: 0x4a5a68, hair: 0x1c1410, hat: 0xc8b890, height: 0.98, width: 0.95, build: 0.96, belly: 1, female: true, hairStyle: 3, sleeves: 0, shorts: false, shoes: 0x6a4a2a },

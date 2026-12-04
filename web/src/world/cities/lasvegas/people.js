@@ -175,12 +175,6 @@ export function installPeople(game) {
         st.dj.length = 0; st.dj.push(...keep, ...mine);
     }
     // (taxis in several bright colours: the game reads data/cities/lasvegas.js colors.taxis itself, vehicles/carinst.js)
-    // (the game clears its car when a new game starts and then takes its own default: here "no car" means hers)
-    if (def.cast && def.cast[0] && def.cast[0].car) {
-        let cfg = game.carConfig || null; const own = () => ({ ...def.cast[0].car, tune: {} });
-        Object.defineProperty(game, 'carConfig', { configurable: true, enumerable: true, get: () => cfg, set: (v) => { cfg = v || own(); } });
-        if (!cfg) cfg = own();
-    }
     // phone messages that still name Miami's four (the crew's heist calls) name this city's instead
     if (game.phone && game.phone.notify && def.cast && def.cast.length === 4) {
         const pairs = [['Mara Vance', 'Mara'], ['Dez Okafor', 'Dez'], ['Lena Sorokin', 'Lena'], ['Tomas Reyes', 'Tomas']].flatMap(([full, short], i) => [[full, def.cast[i].name], [short, def.cast[i].short]]);

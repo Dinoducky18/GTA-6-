@@ -99,7 +99,7 @@ Every model is made in code from simple solids, in the game's own material. None
 
 | # | Name | Age | Who | Look | Car | Best at |
 |---|------|-----|-----|------|-----|---------|
-| 2.6.1 | Marisol "Sol" Quintero | 29 | Desert off-road racer whose sponsor folded mid-season | Lean, sun-browned, long dark braid, white cap, orange jersey, jeans, boots | Orange pickup | Driving |
+| 2.6.1 | Jacinta "Jaz" Verdugo | 29 | Desert off-road racer whose sponsor folded mid-season | Lean, sun-browned, long dark braid, white cap, orange jersey, jeans, boots | Orange pickup | Driving |
 | 2.6.2 | Otis Brannigan | 54 | Undercard boxer, then twenty years of casino security, let go a week before his pension | Very broad, dark skin, shaved head, grey moustache, burgundy blazer | Dark saloon | Strength |
 | 2.6.3 | Wren Hadley | 41 | Trick-shot performer whose dinner show was torn down for a parking garage | Tall and spare, pale and freckled, cropped copper hair, olive shirt | Green muscle car | Shooting |
 | 2.6.4 | Theo Nakagawa | 36 | Graveyard-shift blackjack dealer who counts every shoe; once a stage illusionist's assistant | Slight, neat black hair, wire glasses, white dealer's shirt | Grey hatchback | Stealth |
@@ -227,8 +227,7 @@ In `web/test/shots/r21/lasvegas/` (about 60): the Strip by day, at dusk and at n
 | 10.1 | Map size: 32 square km against "about 20". Shrinking it would cut off either the airport terminal's roads or the west side of the freeway. | (Needs Discussion) |
 | 10.2 | Fremont Street: add it as a second, separate piece of map, or grow this one to about 46 square km? | (Needs Discussion) |
 | 10.3 | The freeway ends at the map's edge; the belt's own roads join the city at only three places. A rule for carrying a freeway on into the belt belongs in the shared world code. | (Needs Discussion) |
-| 10.4 | The map screen's credit line says "Miami map data" in every city (shared text). | (Needs Discussion) |
-| 10.5 | Voices: the four use the game's four voice pitches (which suit them); a city cannot yet set its own. | (Needs Discussion) |
-| 10.6 | Some rule-placed stores take a chain name that is not found in Nevada where the map names none. | (Needs Discussion) |
-| 10.7 | Dust storms and cloudbursts come from the game's own weather rules with this city's dry air; there is no separate setting for how often. | (Needs Discussion) |
-| 10.8 | Casino winnings are unlimited apart from the stakes offered. Should there be a table limit per day? | (Needs Discussion) |
+| 10.4 | Voices: the four use the game's four voice pitches (which suit them); a city cannot yet set its own. | (Needs Discussion) |
+| 10.5 | Some rule-placed stores take a chain name that is not found in Nevada where the map names none. | (Needs Discussion) |
+| 10.6 | Dust storms and cloudbursts come from the game's own weather rules with this city's dry air; there is no separate setting for how often. | (Needs Discussion) |
+| 10.7 | Casino winnings are unlimited apart from the stakes offered. Should there be a table limit per day? | (Needs Discussion) |

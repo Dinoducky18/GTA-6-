@@ -2,7 +2,7 @@
 // Written for this game. The KEYS are the game's four slots (Mara, Dez, Lena, Tomas), as
 // in game/dialogue_chars.js, but the people speaking here are the Las Vegas four:
 //
-//   Mara slot   Marisol "Sol" Quintero, 29. Raced desert trucks from the dry lake to the
+//   Mara slot   Jacinta "Jaz" Verdugo, 29. Raced desert trucks from the dry lake to the
 //               state line until her sponsor folded mid-season. Quick, bright, cocky;
 //               thinks in lines, tyre pressure, dust, heat and lap times.
 //   Dez slot    Otis Brannigan, 54. Eleven years on the undercards, twenty on a casino
@@ -16,7 +16,7 @@
 //               Soft-spoken, precise, polite; talks of odds, the count and the pit boss.
 //
 // The situations are the same nineteen as in game/dialogue_chars.js. In otherchar, the
-// tag f is the SLOT of the person addressed (sol "mara", otis "dez", wren "lena",
+// tag f is the SLOT of the person addressed (jaz "mara", otis "dez", wren "lena",
 // theo "tomas"); the text uses their Las Vegas names. {lm} is a landmark's name, filled
 // in when it is said. A line is never longer than a subtitle (about 90 characters).
 
@@ -298,8 +298,8 @@ export const LV_CHAR_LINES = {
             "Evening. Stay where I can see you. Old habit.",
             "Good to have somebody in my corner.",
             "You all right? You look like a long night.",
-            { t: "Sol. Slow down a touch. For an old man's nerves.", f: "mara" },
-            { t: "Sol, you drive like the bell just rang.", f: "mara" },
+            { t: "Jaz. Slow down a touch. For an old man's nerves.", f: "mara" },
+            { t: "Jaz, you drive like the bell just rang.", f: "mara" },
             { t: "Wren. I caught your second show once. Didn't blink.", f: "lena" },
             { t: "Wren, I'd have hired you for the floor. Steady hands.", f: "lena" },
             { t: "Theo. I watched your table for years. Never saw a thing.", f: "tomas" },
@@ -458,8 +458,8 @@ export const LV_CHAR_LINES = {
             "Stand where I can see you. Not there. There.",
             "Good. An audience I can trust.",
             "Stay behind the muzzle and we'll get on fine.",
-            { t: "Sol. You drive, I'll aim. Try to keep it level.", f: "mara" },
-            { t: "Sol, every bump you find costs me an inch.", f: "mara" },
+            { t: "Jaz. You drive, I'll aim. Try to keep it level.", f: "mara" },
+            { t: "Jaz, every bump you find costs me an inch.", f: "mara" },
             { t: "Otis. You stand very still. I admire that in a man.", f: "dez" },
             { t: "Otis, you watched a room for twenty years. Watch mine.", f: "dez" },
             { t: "Theo. Hold up a card. No? Sensible.", f: "tomas" },
@@ -618,8 +618,8 @@ export const LV_CHAR_LINES = {
             "Good evening. I've saved you a seat, so to speak.",
             "Ah. The odds just improved.",
             "Shall we? After you. I insist.",
-            { t: "Sol. I've run the numbers on your driving. Slow down.", f: "mara" },
-            { t: "Sol, your keys. They were behind your ear.", f: "mara" },
+            { t: "Jaz. I've run the numbers on your driving. Slow down.", f: "mara" },
+            { t: "Jaz, your keys. They were behind your ear.", f: "mara" },
             { t: "Otis. You never once caught me. I respect the effort.", f: "dez" },
             { t: "Otis, you were the only one who said good morning.", f: "dez" },
             { t: "Wren. One in a thousand could do your act. I checked.", f: "lena" },
